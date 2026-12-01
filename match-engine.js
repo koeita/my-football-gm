@@ -2724,11 +2724,49 @@ const matchLiveState = {
   liveHomeOnTarget: 0,
   liveAwayOnTarget: 0,
   momentumBuckets: [],
+  momentumGoals: [],
   homeBaseTokens: [],
   awayBaseTokens: [],
   onComplete: null,
   eventsBound: false
 };
+
+function buildMomentumGoalIconSvg() {
+  return '<svg class="momentum-goal-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="#ffffff" stroke="#101316" stroke-width="1.8"/><polygon points="12,6.8 16.3,9.9 14.7,14.9 9.3,14.9 7.7,9.9" fill="#101316"/><line x1="12" y1="2" x2="12" y2="6.8" stroke="#101316" stroke-width="1.4"/><line x1="21" y1="8.8" x2="16.3" y2="9.9" stroke="#101316" stroke-width="1.4"/><line x1="18" y1="19.2" x2="14.7" y2="14.9" stroke="#101316" stroke-width="1.4"/><line x1="6" y1="19.2" x2="9.3" y2="14.9" stroke="#101316" stroke-width="1.4"/><line x1="3" y1="8.8" x2="7.7" y2="9.9" stroke="#101316" stroke-width="1.4"/></svg>';
+}
+
+function collectMomentumGoalEvents(md, timelineByMinute) {
+  const goals = [];
+  if (timelineByMinute && typeof timelineByMinute === 'object') {
+    Object.keys(timelineByMinute).forEach(k => {
+      const m = parseInt(k, 10);
+      const ev = timelineByMinute[k];
+      if (!Number.isNaN(m) && ev && ev.type === 'goal') {
+        const min = clamp(m, 1, 90);
+        goals.push({
+          minute: min,
+          bucketIdx: Math.min(17, Math.floor((min - 1) / 5)),
+          side: ev.side === 'away' ? 'away' : 'home'
+        });
+      }
+    });
+  } else if (md) {
+    (md.homeScorers || []).forEach(g => {
+      if (g && typeof g.minute === 'number') {
+        const min = clamp(g.minute, 1, 90);
+        goals.push({ minute: min, bucketIdx: Math.min(17, Math.floor((min - 1) / 5)), side: 'home' });
+      }
+    });
+    (md.awayScorers || []).forEach(g => {
+      if (g && typeof g.minute === 'number') {
+        const min = clamp(g.minute, 1, 90);
+        goals.push({ minute: min, bucketIdx: Math.min(17, Math.floor((min - 1) / 5)), side: 'away' });
+      }
+    });
+  }
+  goals.sort((a, b) => a.minute - b.minute);
+  return goals;
+}
 
 function buildMatchMomentumBuckets(matchData, timelineByMinute) {
   const buckets = new Array(18).fill(0);
@@ -2780,8 +2818,10 @@ function initMatchMomentumBar(matchData) {
   for (let i = 0; i < 18; i++) {
     html += `
       <div class="momentum-slot is-pending" data-bucket-idx="${i}">
+        <span class="momentum-goal-marks up" data-goal-count="0"></span>
         <div class="momentum-half up"><div class="momentum-fill momentum-fill-home" style="background-color:${homeColor};height:0%;"></div></div>
         <div class="momentum-half down"><div class="momentum-fill momentum-fill-away" style="background-color:${awayColor};height:0%;"></div></div>
+        <span class="momentum-goal-marks down" data-goal-count="0"></span>
       </div>`;
   }
   barsEl.innerHTML = html;
@@ -2793,10 +2833,34 @@ function updateMatchMomentumBar(minute) {
   if (!barsEl || buckets.length === 0) return;
 
   const activeIdx = minute <= 0 ? -1 : Math.min(17, Math.floor((minute - 1) / 5));
+  const goalsUp = new Array(18).fill(0);
+  const goalsDown = new Array(18).fill(0);
+  (matchLiveState.momentumGoals || []).forEach(g => {
+    if (g && g.minute <= minute && g.bucketIdx >= 0 && g.bucketIdx < 18) {
+      if (g.side === 'away') goalsDown[g.bucketIdx] += 1;
+      else goalsUp[g.bucketIdx] += 1;
+    }
+  });
+  const goalIconSvg = buildMomentumGoalIconSvg();
+
   const slots = barsEl.querySelectorAll('.momentum-slot');
   slots.forEach((slot, idx) => {
     const homeFill = slot.querySelector('.momentum-fill-home');
     const awayFill = slot.querySelector('.momentum-fill-away');
+    const marksUp = slot.querySelector('.momentum-goal-marks.up');
+    const marksDown = slot.querySelector('.momentum-goal-marks.down');
+
+    const upCount = goalsUp[idx] || 0;
+    const downCount = goalsDown[idx] || 0;
+    if (marksUp && Number(marksUp.dataset.goalCount || 0) !== upCount) {
+      marksUp.dataset.goalCount = String(upCount);
+      marksUp.innerHTML = upCount > 0 ? goalIconSvg.repeat(Math.min(2, upCount)) : '';
+    }
+    if (marksDown && Number(marksDown.dataset.goalCount || 0) !== downCount) {
+      marksDown.dataset.goalCount = String(downCount);
+      marksDown.innerHTML = downCount > 0 ? goalIconSvg.repeat(Math.min(2, downCount)) : '';
+    }
+
     if (idx > activeIdx) {
       slot.classList.add('is-pending');
       slot.classList.remove('is-current');
@@ -2833,6 +2897,17 @@ function buildSummaryMomentumHtml(md, homeTheme, awayTheme) {
     md.momentumBuckets = buckets;
   }
 
+  const goals = Array.isArray(md.momentumGoals) ? md.momentumGoals : collectMomentumGoalEvents(md, null);
+  const goalsUp = new Array(18).fill(0);
+  const goalsDown = new Array(18).fill(0);
+  goals.forEach(g => {
+    if (g && g.bucketIdx >= 0 && g.bucketIdx < 18) {
+      if (g.side === 'away') goalsDown[g.bucketIdx] += 1;
+      else goalsUp[g.bucketIdx] += 1;
+    }
+  });
+  const goalIconSvg = buildMomentumGoalIconSvg();
+
   const homeColor = (homeTheme && homeTheme.barColor) ? homeTheme.barColor : '#2ecc71';
   const awayColor = (awayTheme && awayTheme.barColor) ? awayTheme.barColor : '#38bdf8';
 
@@ -2841,10 +2916,14 @@ function buildSummaryMomentumHtml(md, homeTheme, awayTheme) {
     const pct = Math.max(20, Math.min(100, Math.abs(val)));
     const hPct = val >= 0 ? pct : 0;
     const aPct = val < 0 ? pct : 0;
+    const upSvg = goalsUp[idx] > 0 ? `<span class="momentum-goal-marks up">${goalIconSvg.repeat(Math.min(2, goalsUp[idx]))}</span>` : '';
+    const downSvg = goalsDown[idx] > 0 ? `<span class="momentum-goal-marks down">${goalIconSvg.repeat(Math.min(2, goalsDown[idx]))}</span>` : '';
     return `
       <div class="momentum-slot" data-bucket-idx="${idx}">
+        ${upSvg}
         <div class="momentum-half up"><div class="momentum-fill momentum-fill-home" style="background-color:${homeColor};height:${hPct}%;"></div></div>
         <div class="momentum-half down"><div class="momentum-fill momentum-fill-away" style="background-color:${awayColor};height:${aPct}%;"></div></div>
+        ${downSvg}
       </div>`;
   }).join('');
 
@@ -5321,7 +5400,9 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
   matchLiveState.timelineByMinute = byMinute;
   matchLiveState.allHighlights = highlights;
   matchLiveState.momentumBuckets = buildMatchMomentumBuckets(matchData, byMinute);
+  matchLiveState.momentumGoals = collectMomentumGoalEvents(matchData, byMinute);
   matchData.momentumBuckets = matchLiveState.momentumBuckets;
+  matchData.momentumGoals = matchLiveState.momentumGoals;
   initMatchMomentumBar(matchData);
   const htDetailsReset = document.getElementById('halftime-details');
   if (htDetailsReset) htDetailsReset.innerHTML = '';
