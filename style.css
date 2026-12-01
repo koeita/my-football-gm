@@ -17653,6 +17653,67 @@ body {
   text-decoration: underline;
 }
 
+/* スキップ前 未設定確認モーダル */
+.skip-confirm-card {
+  max-width: 440px !important;
+  width: 92vw !important;
+  height: auto !important;
+  max-height: 82vh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  background-color: #1a1d20;
+}
+
+.skip-confirm-body {
+  padding: 8px 14px 10px;
+  overflow-y: auto;
+  flex: 0 1 auto !important;
+  display: flex;
+  flex-direction: column;
+}
+
+.skip-confirm-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12.5px;
+}
+
+.skip-confirm-row:last-child {
+  border-bottom: none;
+}
+
+.skip-confirm-label {
+  color: #8b949e;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.skip-confirm-val {
+  color: #ffffff;
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.skip-confirm-footer {
+  padding: 10px 14px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.skip-confirm-footer .btn {
+  width: 100%;
+  justify-content: center;
+}
+
 .gm-tasks-footer-bar {
   display: flex;
   align-items: center;

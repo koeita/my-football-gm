@@ -1234,38 +1234,49 @@ function getUnconfirmedClubSetupItems() {
     items.push({
       key: 'sponsor',
       label: 'スポンサー契約',
-      detail: `未契約 ${spWin.pendingSlots.length}枠（期限 ${spWin.deadlineLabel}）`
+      detail: `未契約 ${spWin.pendingSlots.length}枠（〜${spWin.deadlineLabel}）`
     });
   }
   if (gameState.pendingCommercialSetup) {
     items.push({
       key: 'commercial',
-      label: 'スタジアム・チケット・グッズ設定',
-      detail: '未設定（スタジアム・チケット価格・グッズ方針）'
+      label: 'スタジアム・興行',
+      detail: '未設定'
     });
   }
   return items;
 }
 
+function closeSkipConfirmModal() {
+  const modal = document.getElementById('skip-confirm-modal');
+  const wasOpen = Boolean(modal && !modal.classList.contains('hidden'));
+  if (modal) modal.classList.add('hidden');
+  if (wasOpen && typeof setBodyModalLock === 'function') setBodyModalLock(false);
+}
+
 function confirmPendingSetupBeforeSkip(onProceed) {
   const items = getUnconfirmedClubSetupItems();
-  if (!items.length || typeof showGmModal !== 'function') {
+  const modal = document.getElementById('skip-confirm-modal');
+  const bodyEl = document.getElementById('skip-confirm-body');
+  const actionsEl = document.getElementById('skip-confirm-actions');
+  if (!items.length || !modal || !bodyEl || !actionsEl) {
     if (typeof onProceed === 'function') onProceed();
     return;
   }
   const esc = (s) => (typeof escapeCommHtml === 'function')
     ? escapeCommHtml(s)
     : String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  bodyEl.innerHTML = items.map(it =>
+    `<div class="skip-confirm-row"><span class="skip-confirm-label">${esc(it.label)}</span><span class="skip-confirm-val mono">${esc(it.detail)}</span></div>`
+  ).join('');
+
   const hasSponsor = items.some(it => it.key === 'sponsor');
   const hasCommercial = items.some(it => it.key === 'commercial');
-  const detailHtml = `<div class="gm-modal-flat-list">${items.map(it =>
-    `<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">${esc(it.label)}</span><span class="gm-modal-flat-val">${esc(it.detail)}</span></div>`
-  ).join('')}</div>`;
-  const actions = [];
+  const btnDefs = [];
   if (hasSponsor) {
-    actions.push({
+    btnDefs.push({
       label: 'スポンサー契約を設定',
-      className: 'btn btn-primary',
+      cls: 'btn btn-primary btn-sm',
       onClick: () => {
         const pClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
         if (pClub && typeof openSponsorSelectionModal === 'function') openSponsorSelectionModal(pClub);
@@ -1273,29 +1284,37 @@ function confirmPendingSetupBeforeSkip(onProceed) {
     });
   }
   if (hasCommercial) {
-    actions.push({
+    btnDefs.push({
       label: 'スタジアム・興行を設定',
-      className: hasSponsor ? 'btn btn-secondary' : 'btn btn-primary',
+      cls: hasSponsor ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm',
       onClick: () => {
         if (typeof openCommercialSetupModal === 'function') openCommercialSetupModal();
       }
     });
   }
-  actions.push({
+  btnDefs.push({
     label: 'このままスキップ',
-    className: 'btn btn-secondary',
+    cls: 'btn btn-secondary btn-sm',
     onClick: () => {
       if (typeof onProceed === 'function') onProceed();
     }
   });
-  showGmModal({
-    category: '確認',
-    title: 'スキップ前の確認',
-    description: '未設定のクラブ業務があります。設定してから進めますか？',
-    detailHtml,
-    hideSecretary: true,
-    actions
+
+  actionsEl.innerHTML = '';
+  btnDefs.forEach((def) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = def.cls;
+    btn.textContent = def.label;
+    btn.addEventListener('click', () => {
+      closeSkipConfirmModal();
+      if (typeof def.onClick === 'function') def.onClick();
+    });
+    actionsEl.appendChild(btn);
   });
+
+  modal.classList.remove('hidden');
+  if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
 }
 
 function advanceCalendarDay(skipRender = false) {
@@ -17926,6 +17945,14 @@ function initGame() {
       if (e.target === skipReportOverlay) closeSkipReportModal();
     });
   }
+  const btnCloseSkipConfirm = document.getElementById('btn-close-skip-confirm');
+  if (btnCloseSkipConfirm) btnCloseSkipConfirm.addEventListener('click', closeSkipConfirmModal);
+  const skipConfirmOverlay = document.getElementById('skip-confirm-modal');
+  if (skipConfirmOverlay) {
+    skipConfirmOverlay.addEventListener('click', (e) => {
+      if (e.target === skipConfirmOverlay) closeSkipConfirmModal();
+    });
+  }
   const btnNextSeason = document.getElementById('btn-next-season');
   if (btnNextSeason) btnNextSeason.addEventListener('click', startNextSeason);
   const btnRestart = document.getElementById('btn-restart-game');
@@ -19242,6 +19269,7 @@ function initGame() {
       const recordsOverlay = document.getElementById('records-modal-overlay');
       const settingsOverlay = document.getElementById('settings-modal-overlay');
       const profileModalTop = document.getElementById('player-profile-modal') || document.getElementById('player-profile-modal-overlay');
+      const skipConfirmModalTop = document.getElementById('skip-confirm-modal');
       const skipReportModalTop = document.getElementById('skip-report-modal');
       const skipDateModalTop = document.getElementById('skip-to-date-modal');
       const seasonSummaryModal = document.getElementById('season-summary-box');
@@ -19264,6 +19292,8 @@ function initGame() {
         }
       } else if ((profileModalTop && !profileModalTop.classList.contains('hidden')) || gameState.profileModalPlayerId) {
         closePlayerProfileModal();
+      } else if (skipConfirmModalTop && !skipConfirmModalTop.classList.contains('hidden')) {
+        closeSkipConfirmModal();
       } else if (skipReportModalTop && !skipReportModalTop.classList.contains('hidden')) {
         closeSkipReportModal();
       } else if (skipDateModalTop && !skipDateModalTop.classList.contains('hidden')) {
