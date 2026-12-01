@@ -1859,7 +1859,7 @@ function renderWeeklySchedule() {
   const currentDay = gameState.calendar[currentIdx];
   const prevIdx = lastRenderedWeeklyDayIndex;
   lastRenderedWeeklyDayIndex = currentIdx;
-  const shouldSlide = prevIdx !== null && currentIdx > prevIdx && !isFastForwardingSeason && !gameState.isSimulating;
+  const shouldSlide = prevIdx !== null && currentIdx > prevIdx && (!isFastForwardingSeason || Boolean(skipRunState)) && !gameState.isSimulating;
 
   // 移籍市場バッジの更新
   if (marketBadgeEl && currentDay) {
@@ -1970,7 +1970,7 @@ function renderWeeklySchedule() {
     weeklySlideCleanupTimer = setTimeout(() => {
       trackEl.querySelectorAll('.day-card.is-day-sliding').forEach(el => el.classList.remove('is-day-sliding'));
       weeklySlideCleanupTimer = null;
-    }, 250);
+    }, skipRunState ? 90 : 250);
   }
 }
 
@@ -2106,10 +2106,19 @@ function advanceOneSkipDay(stateRef = null) {
   advanceCalendarDay(true);
 }
 
+function setSkipActionButtonsDisabled(disabled) {
+  ['btn-advance-to-match', 'btn-advance-day', 'btn-skip-to-date'].forEach((id) => {
+    const btn = document.getElementById(id);
+    if (btn) btn.disabled = Boolean(disabled);
+  });
+}
+
 function showSkipProgressPanel() {
-  const overlay = document.getElementById('skip-progress-overlay');
-  if (!overlay) return;
-  overlay.classList.remove('hidden');
+  const bar = document.getElementById('weekly-schedule-bar');
+  const inlineEl = document.getElementById('skip-inline-progress');
+  if (bar) bar.classList.add('is-skip-running');
+  if (inlineEl) inlineEl.classList.remove('hidden');
+  setSkipActionButtonsDisabled(true);
   updateSkipProgressPanel();
 }
 
@@ -2135,11 +2144,16 @@ function updateSkipProgressPanel() {
       ? `直近結果: ${skipRunState.lastMatchText}`
       : `${Math.max(0, curIdx - startIdx)}日経過`;
   }
+  if (typeof renderHeader === 'function') renderHeader();
+  if (typeof renderWeeklySchedule === 'function') renderWeeklySchedule();
 }
 
 function hideSkipProgressPanel() {
-  const overlay = document.getElementById('skip-progress-overlay');
-  if (overlay) overlay.classList.add('hidden');
+  const bar = document.getElementById('weekly-schedule-bar');
+  const inlineEl = document.getElementById('skip-inline-progress');
+  if (bar) bar.classList.remove('is-skip-running');
+  if (inlineEl) inlineEl.classList.add('hidden');
+  setSkipActionButtonsDisabled(false);
 }
 
 function buildSkipReport(state) {
@@ -2373,13 +2387,13 @@ function startSkipRun({ targetIdx = null, toSeasonEnd = false } = {}) {
   const calLen = Math.max(1, (gameState.calendar || []).length - 1);
   const totalSpan = toSeasonEnd ? Math.max(1, calLen - curIdx) : Math.max(1, (targetIdx || curIdx + 1) - curIdx);
   let daysPerTick = 1;
-  let tickDelayMs = 65;
-  if (totalSpan > 90) {
-    daysPerTick = 2;
-    tickDelayMs = 35;
+  let tickDelayMs = 110;
+  if (toSeasonEnd || totalSpan > 90) {
+    daysPerTick = 5;
+    tickDelayMs = 25;
   } else if (totalSpan > 30) {
-    daysPerTick = 1;
-    tickDelayMs = 40;
+    daysPerTick = 2;
+    tickDelayMs = 60;
   }
 
   skipRunState = {
@@ -2397,9 +2411,9 @@ function startSkipRun({ targetIdx = null, toSeasonEnd = false } = {}) {
     seenMatchDays: new Set()
   };
   isFastForwardingSeason = true;
-  if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+  if (typeof switchTab === 'function') switchTab('office');
   showSkipProgressPanel();
-  skipRunState.timerId = setTimeout(stepSkipRun, 40);
+  skipRunState.timerId = setTimeout(stepSkipRun, 60);
 }
 
 /**

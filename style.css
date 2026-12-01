@@ -17442,42 +17442,53 @@ body {
   gap: 8px;
 }
 
-/* スキップ進行パネル */
-.skip-progress-card {
-  width: min(340px, 90vw);
-  background-color: #24282c;
-  border-radius: 6px;
-  padding: 16px 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+/* スキップ中：週間スケジュール内インライン進行バー */
+.weekly-schedule-bar.is-skip-running .weekly-schedule-track .day-card.is-day-sliding {
+  animation-duration: 100ms;
 }
 
-.skip-progress-header {
+.weekly-schedule-bar.is-skip-running .weekly-schedule-track .day-card.is-day-sliding:last-child {
+  animation-duration: 100ms;
+}
+
+.skip-inline-progress {
   display: flex;
-  align-items: baseline;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.skip-inline-top {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
-.skip-progress-title {
-  font-size: 13px;
+.skip-inline-meta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.skip-progress-date {
+  font-size: 12px;
   font-weight: 700;
-  color: var(--text-main);
+  color: #ffffff;
+  white-space: nowrap;
 }
 
 .skip-progress-pct {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   color: #2ecc71;
   white-space: nowrap;
   flex-shrink: 0;
-}
-
-.skip-progress-date {
-  font-size: 14px;
-  font-weight: 700;
-  color: #ffffff;
 }
 
 .skip-progress-bar {
@@ -17492,22 +17503,15 @@ body {
   width: 0%;
   height: 100%;
   background-color: #2ecc71;
-  transition: width 120ms linear;
+  transition: width 90ms linear;
 }
 
 .skip-progress-last {
-  font-size: 11.5px;
+  font-size: 11px;
   color: #8b949e;
-  min-height: 16px;
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.skip-progress-actions {
-  display: flex;
-  justify-content: flex-end;
-  padding-top: 2px;
+  white-space: nowrap;
 }
 
 /* 期間レポートモーダル */
