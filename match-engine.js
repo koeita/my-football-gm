@@ -1268,6 +1268,28 @@ function applyCupMatchFinancialsAndSupporters(playerClub, isHome, userWon, userD
   return { matchIncome, awayBroadcastingFee, playerSupportersDelta, commercialBreakdown };
 }
 
+function sortLeagueClubsList(clubs) {
+  return [...(clubs || [])].filter(Boolean).sort((a, b) => {
+    if ((b.pts || 0) !== (a.pts || 0)) return (b.pts || 0) - (a.pts || 0);
+    if ((b.gd || 0) !== (a.gd || 0)) return (b.gd || 0) - (a.gd || 0);
+    if ((b.gf || 0) !== (a.gf || 0)) return (b.gf || 0) - (a.gf || 0);
+    return String(a.id || '').localeCompare(String(b.id || ''));
+  });
+}
+
+function snapshotLeaguePrevRanks(clubs) {
+  if (!Array.isArray(clubs) || clubs.length === 0) return;
+  const anyPlayed = clubs.some(c => c && (c.played || 0) > 0);
+  if (!anyPlayed) {
+    clubs.forEach(c => { if (c) c.prevRank = null; });
+    return;
+  }
+  const sorted = sortLeagueClubsList(clubs);
+  sorted.forEach((c, idx) => {
+    if (c) c.prevRank = idx + 1;
+  });
+}
+
 function advanceFirstDivisionBackgroundWeek() {
   if (!Array.isArray(gameState.clubs) || gameState.clubs.length < 2) return;
   const playedSoFar = gameState.clubs[0] ? (gameState.clubs[0].played || 0) : 0;
@@ -1278,6 +1300,7 @@ function advanceFirstDivisionBackgroundWeek() {
   }
   const weekMatches = gameState.d1BackgroundSchedule[playedSoFar];
   if (!Array.isArray(weekMatches)) return;
+  snapshotLeaguePrevRanks(gameState.clubs);
 
   for (const m of weekMatches) {
     if (m.played) continue;
@@ -2408,6 +2431,9 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
 
   advanceInjuryRecovery();
 
+  const activeLeagueClubs = typeof getActivePlayerLeagueClubs === 'function' ? getActivePlayerLeagueClubs() : gameState.clubs;
+  snapshotLeaguePrevRanks(activeLeagueClubs);
+
   const weekIndex = gameState.currentWeek;
   const weekMatches = gameState.schedule[weekIndex];
   const results = [];
@@ -2614,6 +2640,14 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
   gameState.currentWeek += 1;
   gameState.lastWeekResults = results;
 
+  if (playerMatchData) {
+    const afterSorted = sortLeagueClubsList(activeLeagueClubs);
+    const pClubAfterIdx = afterSorted.findIndex(c => c && c.isPlayer);
+    const pClubAfter = pClubAfterIdx >= 0 ? afterSorted[pClubAfterIdx] : null;
+    playerMatchData.prevRank = (pClubAfter && typeof pClubAfter.prevRank === 'number') ? pClubAfter.prevRank : null;
+    playerMatchData.newRank = pClubAfterIdx >= 0 ? (pClubAfterIdx + 1) : null;
+  }
+
   const tickerEvents = playerMatchData
     ? generateMatchTickerEvents(playerMatchData, playerHomeScorers, playerAwayScorers)
     : [];
@@ -2687,11 +2721,292 @@ const matchLiveState = {
   liveAwayScore: 0,
   liveHomeShots: 0,
   liveAwayShots: 0,
+  liveHomeOnTarget: 0,
+  liveAwayOnTarget: 0,
+  momentumBuckets: [],
+  momentumGoals: [],
   homeBaseTokens: [],
   awayBaseTokens: [],
   onComplete: null,
   eventsBound: false
 };
+
+function buildMomentumGoalIconSvg() {
+  return '<svg class="momentum-goal-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="#ffffff" stroke="#101316" stroke-width="1.8"/><polygon points="12,6.8 16.3,9.9 14.7,14.9 9.3,14.9 7.7,9.9" fill="#101316"/><line x1="12" y1="2" x2="12" y2="6.8" stroke="#101316" stroke-width="1.4"/><line x1="21" y1="8.8" x2="16.3" y2="9.9" stroke="#101316" stroke-width="1.4"/><line x1="18" y1="19.2" x2="14.7" y2="14.9" stroke="#101316" stroke-width="1.4"/><line x1="6" y1="19.2" x2="9.3" y2="14.9" stroke="#101316" stroke-width="1.4"/><line x1="3" y1="8.8" x2="7.7" y2="9.9" stroke="#101316" stroke-width="1.4"/></svg>';
+}
+
+function collectMomentumGoalEvents(md, timelineByMinute) {
+  const goals = [];
+  if (timelineByMinute && typeof timelineByMinute === 'object') {
+    Object.keys(timelineByMinute).forEach(k => {
+      const m = parseInt(k, 10);
+      const ev = timelineByMinute[k];
+      if (!Number.isNaN(m) && ev && ev.type === 'goal') {
+        const min = clamp(m, 1, 90);
+        goals.push({
+          minute: min,
+          bucketIdx: Math.min(17, Math.floor((min - 1) / 5)),
+          side: ev.side === 'away' ? 'away' : 'home'
+        });
+      }
+    });
+  } else if (md) {
+    (md.homeScorers || []).forEach(g => {
+      if (g && typeof g.minute === 'number') {
+        const min = clamp(g.minute, 1, 90);
+        goals.push({ minute: min, bucketIdx: Math.min(17, Math.floor((min - 1) / 5)), side: 'home' });
+      }
+    });
+    (md.awayScorers || []).forEach(g => {
+      if (g && typeof g.minute === 'number') {
+        const min = clamp(g.minute, 1, 90);
+        goals.push({ minute: min, bucketIdx: Math.min(17, Math.floor((min - 1) / 5)), side: 'away' });
+      }
+    });
+  }
+  goals.sort((a, b) => a.minute - b.minute);
+  return goals;
+}
+
+function buildMatchMomentumBuckets(matchData, timelineByMinute) {
+  const buckets = new Array(18).fill(0);
+  const posBias = (((matchData && typeof matchData.homePossession === 'number') ? matchData.homePossession : 50) - 50) * 0.7;
+  const phase = Math.random() * Math.PI * 2;
+  let prev = posBias;
+
+  for (let b = 0; b < 18; b++) {
+    const wave = Math.sin(phase + b * 0.85) * 34 + Math.cos(phase * 0.7 + b * 1.45) * 18;
+    let val = (prev * 0.28) + posBias + wave + randInt(-20, 20);
+    const startMin = b * 5 + 1;
+    const endMin = b * 5 + 5;
+    for (let m = startMin; m <= endMin; m++) {
+      const ev = timelineByMinute && timelineByMinute[m];
+      if (!ev) continue;
+      const sign = ev.side === 'home' ? 1 : -1;
+      if (ev.type === 'goal') val += sign * 72;
+      else if (ev.type === 'save') val += sign * 52;
+      else if (ev.type === 'shot') val += sign * 36;
+      else if (ev.type === 'red') val -= sign * 48;
+    }
+    val = clamp(Math.round(val), -100, 100);
+    buckets[b] = val;
+    prev = val;
+  }
+
+  // 最大絶対値が90前後まで届くようスケーリングし、山谷の起伏をはっきりさせる
+  const maxAbs = buckets.reduce((mx, v) => Math.max(mx, Math.abs(v)), 0);
+  if (maxAbs > 0 && maxAbs < 85) {
+    const scale = 92 / maxAbs;
+    for (let b = 0; b < 18; b++) {
+      buckets[b] = clamp(Math.round(buckets[b] * scale), -100, 100);
+    }
+  }
+  return buckets;
+}
+
+function initMatchMomentumBar(matchData) {
+  const wrap = document.getElementById('match-momentum-bar-wrap');
+  const barsEl = document.getElementById('match-momentum-bars');
+  if (!wrap || !barsEl || !matchData) return;
+
+  const { homeClub, awayClub } = matchData;
+  const { homeTheme, awayTheme } = resolveSummaryKitThemes(homeClub, awayClub);
+  const homeColor = homeTheme.barColor || '#2ecc71';
+  const awayColor = awayTheme.barColor || '#38bdf8';
+
+  let html = '';
+  for (let i = 0; i < 18; i++) {
+    html += `
+      <div class="momentum-slot is-pending" data-bucket-idx="${i}">
+        <span class="momentum-goal-marks up" data-goal-count="0"></span>
+        <div class="momentum-half up"><div class="momentum-fill momentum-fill-home" style="background-color:${homeColor};height:0%;"></div></div>
+        <div class="momentum-half down"><div class="momentum-fill momentum-fill-away" style="background-color:${awayColor};height:0%;"></div></div>
+        <span class="momentum-goal-marks down" data-goal-count="0"></span>
+      </div>`;
+  }
+  barsEl.innerHTML = html;
+}
+
+function updateMatchMomentumBar(minute) {
+  const barsEl = document.getElementById('match-momentum-bars');
+  const buckets = matchLiveState.momentumBuckets || [];
+  if (!barsEl || buckets.length === 0) return;
+
+  const activeIdx = minute <= 0 ? -1 : Math.min(17, Math.floor((minute - 1) / 5));
+  const goalsUp = new Array(18).fill(0);
+  const goalsDown = new Array(18).fill(0);
+  (matchLiveState.momentumGoals || []).forEach(g => {
+    if (g && g.minute <= minute && g.bucketIdx >= 0 && g.bucketIdx < 18) {
+      if (g.side === 'away') goalsDown[g.bucketIdx] += 1;
+      else goalsUp[g.bucketIdx] += 1;
+    }
+  });
+  const goalIconSvg = buildMomentumGoalIconSvg();
+
+  const slots = barsEl.querySelectorAll('.momentum-slot');
+  slots.forEach((slot, idx) => {
+    const homeFill = slot.querySelector('.momentum-fill-home');
+    const awayFill = slot.querySelector('.momentum-fill-away');
+    const marksUp = slot.querySelector('.momentum-goal-marks.up');
+    const marksDown = slot.querySelector('.momentum-goal-marks.down');
+
+    const upCount = goalsUp[idx] || 0;
+    const downCount = goalsDown[idx] || 0;
+    if (marksUp && Number(marksUp.dataset.goalCount || 0) !== upCount) {
+      marksUp.dataset.goalCount = String(upCount);
+      marksUp.innerHTML = upCount > 0 ? goalIconSvg.repeat(Math.min(2, upCount)) : '';
+    }
+    if (marksDown && Number(marksDown.dataset.goalCount || 0) !== downCount) {
+      marksDown.dataset.goalCount = String(downCount);
+      marksDown.innerHTML = downCount > 0 ? goalIconSvg.repeat(Math.min(2, downCount)) : '';
+    }
+
+    if (idx > activeIdx) {
+      slot.classList.add('is-pending');
+      slot.classList.remove('is-current');
+      if (homeFill) homeFill.style.height = '0%';
+      if (awayFill) awayFill.style.height = '0%';
+      return;
+    }
+    slot.classList.remove('is-pending');
+    slot.classList.toggle('is-current', idx === activeIdx && minute < 90);
+    const val = buckets[idx] || 0;
+    const pct = Math.max(20, Math.min(100, Math.abs(val)));
+    if (val >= 0) {
+      if (homeFill) homeFill.style.height = `${pct}%`;
+      if (awayFill) awayFill.style.height = '0%';
+    } else {
+      if (homeFill) homeFill.style.height = '0%';
+      if (awayFill) awayFill.style.height = `${pct}%`;
+    }
+  });
+}
+
+function buildSummaryMomentumHtml(md, homeTheme, awayTheme) {
+  if (!md) return '';
+  let buckets = Array.isArray(md.momentumBuckets) && md.momentumBuckets.length === 18 ? md.momentumBuckets : null;
+  if (!buckets) {
+    const pseudoTl = {};
+    (md.homeScorers || []).forEach(g => {
+      if (g && typeof g.minute === 'number') pseudoTl[clamp(g.minute, 1, 90)] = { type: 'goal', side: 'home' };
+    });
+    (md.awayScorers || []).forEach(g => {
+      if (g && typeof g.minute === 'number') pseudoTl[clamp(g.minute, 1, 90)] = { type: 'goal', side: 'away' };
+    });
+    buckets = buildMatchMomentumBuckets(md, pseudoTl);
+    md.momentumBuckets = buckets;
+  }
+
+  const goals = Array.isArray(md.momentumGoals) ? md.momentumGoals : collectMomentumGoalEvents(md, null);
+  const goalsUp = new Array(18).fill(0);
+  const goalsDown = new Array(18).fill(0);
+  goals.forEach(g => {
+    if (g && g.bucketIdx >= 0 && g.bucketIdx < 18) {
+      if (g.side === 'away') goalsDown[g.bucketIdx] += 1;
+      else goalsUp[g.bucketIdx] += 1;
+    }
+  });
+  const goalIconSvg = buildMomentumGoalIconSvg();
+
+  const homeColor = (homeTheme && homeTheme.barColor) ? homeTheme.barColor : '#2ecc71';
+  const awayColor = (awayTheme && awayTheme.barColor) ? awayTheme.barColor : '#38bdf8';
+
+  const slotsHtml = buckets.map((rawVal, idx) => {
+    const val = rawVal || 0;
+    const pct = Math.max(20, Math.min(100, Math.abs(val)));
+    const hPct = val >= 0 ? pct : 0;
+    const aPct = val < 0 ? pct : 0;
+    const upSvg = goalsUp[idx] > 0 ? `<span class="momentum-goal-marks up">${goalIconSvg.repeat(Math.min(2, goalsUp[idx]))}</span>` : '';
+    const downSvg = goalsDown[idx] > 0 ? `<span class="momentum-goal-marks down">${goalIconSvg.repeat(Math.min(2, goalsDown[idx]))}</span>` : '';
+    return `
+      <div class="momentum-slot" data-bucket-idx="${idx}">
+        ${upSvg}
+        <div class="momentum-half up"><div class="momentum-fill momentum-fill-home" style="background-color:${homeColor};height:${hPct}%;"></div></div>
+        <div class="momentum-half down"><div class="momentum-fill momentum-fill-away" style="background-color:${awayColor};height:${aPct}%;"></div></div>
+        ${downSvg}
+      </div>`;
+  }).join('');
+
+  return `
+    <div class="summary-momentum-body">
+      <div class="summary-momentum-bars" id="summary-momentum-bars">${slotsHtml}</div>
+      <div class="summary-momentum-axis mono">
+        <span>0'</span>
+        <span>HT</span>
+        <span>90'</span>
+      </div>
+    </div>`;
+}
+
+function buildHalftimeDetailsHtml(md) {
+  if (!md) return '';
+  const isPlayerHome = Boolean(md.homeClub && md.homeClub.isPlayer);
+  const focusClub = isPlayerHome
+    ? md.homeClub
+    : (md.awayClub && md.awayClub.isPlayer ? md.awayClub : md.homeClub);
+  if (!focusClub || !Array.isArray(focusClub.players)) return '';
+  const focusSide = (focusClub === md.homeClub) ? 'home' : 'away';
+
+  const starters = ensureClubStartersForMatch(focusClub);
+  const tl = matchLiveState.timelineByMinute || {};
+  const playerGoals = {};
+  const playerBoost = {};
+  let redWarning = '';
+
+  for (let m = 1; m <= 45; m++) {
+    const ev = tl[m];
+    if (!ev) continue;
+    if (ev.type === 'red' && ev.side === focusSide) {
+      const rName = (ev.actor && ev.actor.name) ? ev.actor.name : '選手';
+      redWarning = `前半${m}' ${rName} が退場処分（10人での戦い）`;
+    }
+    if (ev.side === focusSide) {
+      if (ev.type === 'goal' && ev.actor && ev.actor.id) {
+        playerGoals[ev.actor.id] = (playerGoals[ev.actor.id] || 0) + 1;
+        playerBoost[ev.actor.id] = (playerBoost[ev.actor.id] || 0) + 1.1;
+        if (ev.assister && ev.assister.id) {
+          playerBoost[ev.assister.id] = (playerBoost[ev.assister.id] || 0) + 0.65;
+        }
+      } else if (ev.type === 'save' || ev.type === 'shot') {
+        if (ev.actor && ev.actor.id) {
+          playerBoost[ev.actor.id] = (playerBoost[ev.actor.id] || 0) + (ev.type === 'save' ? 0.35 : 0.2);
+        }
+      }
+    } else if (ev.type === 'save') {
+      const gk = starters.find(p => (p.assignedPos || p.pos) === 'GK');
+      if (gk && gk.id) {
+        playerBoost[gk.id] = (playerBoost[gk.id] || 0) + 0.35;
+      }
+    }
+  }
+
+  const ranked = starters.map(p => {
+    const baseOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : (p.ovr || 70);
+    const estRaw = 6.3 + ((baseOvr - 68) * 0.025) + (playerBoost[p.id] || 0);
+    const estRating = clamp(Number(estRaw.toFixed(1)), 5.8, 9.5);
+    return { p, goals: playerGoals[p.id] || 0, estRating };
+  }).sort((a, b) => b.estRating - a.estRating).slice(0, 3);
+
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const rowsHtml = ranked.map(item => {
+    const pos = item.p.assignedPos || item.p.pos || '-';
+    const goalTag = item.goals > 0 ? `${item.goals}G ` : '';
+    return `
+      <div class="halftime-row">
+        <div class="halftime-row-left">
+          <span class="halftime-pos mono">${esc(pos)}</span>
+          <span class="halftime-name">${esc(item.p.name || '')}</span>
+        </div>
+        <div class="halftime-row-right mono">${goalTag}${item.estRating.toFixed(1)}</div>
+      </div>`;
+  }).join('');
+
+  return `
+    <div class="halftime-section-title">前半の注目選手（${esc(getClubShortCode(focusClub))}）</div>
+    <div class="halftime-list">${rowsHtml}</div>
+    ${redWarning ? `<div class="halftime-warn mono">${esc(redWarning)}</div>` : ''}
+  `;
+}
 
 function clearMatchLiveTimers() {
   if (matchLiveState.timerId) {
@@ -3849,6 +4164,7 @@ function startMatchLiveTimer() {
 
     const ev = matchLiveState.timelineByMinute[min] || null;
     animatePitchStep(min, ev);
+    updateMatchMomentumBar(min);
 
     const isHighSpeed = (matchLiveState.speed || 1) >= 4;
     const playMatchSfx = (key, opts) => {
@@ -3863,9 +4179,11 @@ function startMatchLiveTimer() {
         if (ev.side === 'home') {
           matchLiveState.liveHomeScore += 1;
           matchLiveState.liveHomeShots += 1;
+          matchLiveState.liveHomeOnTarget += 1;
         } else {
           matchLiveState.liveAwayScore += 1;
           matchLiveState.liveAwayShots += 1;
+          matchLiveState.liveAwayOnTarget += 1;
         }
         const shEl = document.getElementById('match-live-score-home');
         const saEl = document.getElementById('match-live-score-away');
@@ -3894,8 +4212,13 @@ function startMatchLiveTimer() {
         presentMatchGoalSequence(ev);
         return;
       } else if (ev.type === 'save') {
-        if (ev.side === 'home') matchLiveState.liveHomeShots += 1;
-        else matchLiveState.liveAwayShots += 1;
+        if (ev.side === 'home') {
+          matchLiveState.liveHomeShots += 1;
+          matchLiveState.liveHomeOnTarget += 1;
+        } else {
+          matchLiveState.liveAwayShots += 1;
+          matchLiveState.liveAwayOnTarget += 1;
+        }
         appendLiveCommentary(`${min}'`, ev.text, 'ev-save');
         if (!isHighSpeed) {
           playMatchSfx('sfx_kick');
@@ -3955,10 +4278,14 @@ function startMatchLiveTimer() {
       const htOverlay = document.getElementById('match-halftime-overlay');
       const htScore = document.getElementById('halftime-score-display');
       const htStats = document.getElementById('halftime-stats-mini');
+      const htDetails = document.getElementById('halftime-details');
       const md = matchLiveState.matchData;
       if (htScore) htScore.textContent = `${matchLiveState.liveHomeScore} - ${matchLiveState.liveAwayScore}`;
       if (htStats && md) {
-        htStats.textContent = `支配率 ${md.homePossession}% : ${md.awayPossession}% ｜ シュート ${matchLiveState.liveHomeShots} : ${matchLiveState.liveAwayShots}`;
+        htStats.textContent = `支配率 ${md.homePossession}% : ${md.awayPossession}% ｜ シュート ${matchLiveState.liveHomeShots}(枠内${matchLiveState.liveHomeOnTarget}) : ${matchLiveState.liveAwayShots}(枠内${matchLiveState.liveAwayOnTarget})`;
+      }
+      if (htDetails && md) {
+        htDetails.innerHTML = buildHalftimeDetailsHtml(md);
       }
       if (htOverlay) htOverlay.classList.remove('hidden');
       return;
@@ -3967,6 +4294,7 @@ function startMatchLiveTimer() {
     // ★ 後半90分到達時：試合終了（FULL TIME）➔ サマリーへ
     if (min >= 90 && matchLiveState.status === 'SECOND_HALF') {
       clearInterval(matchLiveState.timerId);
+      updateMatchMomentumBar(90);
       matchLiveState.timerId = null;
       matchLiveState.status = 'FULLTIME';
       playMatchSfx('sfx_whistle_long');
@@ -3983,6 +4311,8 @@ function startMatchLiveTimer() {
         appendLiveCommentary(`90'`, `試合終了！ ${md.homeClub.name} ${md.homeScore} - ${md.awayScore} ${md.awayClub.name}`, 'ev-period');
       }
 
+      const btnSkipLive = document.getElementById('btn-match-skip-to-summary');
+      if (btnSkipLive) btnSkipLive.classList.add('hidden');
       const btnSummaryFooter = document.getElementById('btn-match-to-summary-footer');
       if (btnSummaryFooter) {
         btnSummaryFooter.classList.remove('hidden');
@@ -4432,6 +4762,10 @@ function buildMatchSummaryHtml(md) {
 
   const ratingsHtml = buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, kits);
 
+  const summaryRankHtml = (!md.isKnockout && !md.isEuroLeague && typeof md.newRank === 'number' && md.newRank > 0)
+    ? `<div class="summary-rank-line mono">現在 ${md.newRank}位${typeof buildRankDeltaHtml === 'function' ? buildRankDeltaHtml(md.newRank, md.prevRank) : ''}</div>`
+    : '';
+
   const scoreHeroHtml = `
     <div class="summary-hero-box">
       <div class="summary-score-row">
@@ -4445,6 +4779,7 @@ function buildMatchSummaryHtml(md) {
         <div class="summary-score-center">
           <div class="summary-final-score mono">${homeScore} - ${awayScore}</div>
           <span class="summary-result-pill res-${resType}">${resLabel}</span>
+          ${summaryRankHtml}
         </div>
         <div class="summary-club-col away ${awayClub.isPlayer ? 'is-player' : ''}" style="${awayTheme.inlineVars}">
           <div class="summary-club-header-wrap">
@@ -4528,13 +4863,11 @@ function buildMatchSummaryHtml(md) {
             </div>
           </div>
 
-          <!-- 右列：ハイライト ＆ GM収支・MOM -->
+          <!-- 右列：試合の流れ ＆ GM収支・MOM -->
           <div class="summary-col-right">
-            <div class="summary-section-card summary-highlights-card">
-              <div class="flat-section-label mono">マッチハイライト</div>
-              <div class="summary-highlights-list">
-                ${highlightsHtml}
-              </div>
+            <div class="summary-section-card summary-momentum-card">
+              <div class="flat-section-label mono">試合の流れ</div>
+              ${typeof buildSummaryMomentumHtml === 'function' ? buildSummaryMomentumHtml(md, homeTheme, awayTheme) : ''}
             </div>
 
             <div class="summary-section-card summary-gm-card">
@@ -5059,11 +5392,20 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
   matchLiveState.liveAwayScore = 0;
   matchLiveState.liveHomeShots = 0;
   matchLiveState.liveAwayShots = 0;
+  matchLiveState.liveHomeOnTarget = 0;
+  matchLiveState.liveAwayOnTarget = 0;
   matchLiveState.onComplete = onComplete;
 
   const { byMinute, highlights } = buildLiveMatchTimeline(matchData, matchLiveState.homeScorers, matchLiveState.awayScorers);
   matchLiveState.timelineByMinute = byMinute;
   matchLiveState.allHighlights = highlights;
+  matchLiveState.momentumBuckets = buildMatchMomentumBuckets(matchData, byMinute);
+  matchLiveState.momentumGoals = collectMomentumGoalEvents(matchData, byMinute);
+  matchData.momentumBuckets = matchLiveState.momentumBuckets;
+  matchData.momentumGoals = matchLiveState.momentumGoals;
+  initMatchMomentumBar(matchData);
+  const htDetailsReset = document.getElementById('halftime-details');
+  if (htDetailsReset) htDetailsReset.innerHTML = '';
 
   const modal = document.getElementById('match-event-modal');
   const phasePitch = document.getElementById('match-phase-pitch');

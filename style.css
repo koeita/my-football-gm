@@ -17714,6 +17714,305 @@ body {
   justify-content: center;
 }
 
+/* 第2弾：順位変動・試合の流れバー・ハーフタイム強化 */
+.rank-cell-inner {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.rank-delta {
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.rank-delta-up {
+  color: #2ecc71;
+}
+
+.rank-delta-down {
+  color: #e74c3c;
+}
+
+@media (max-width: 768px) {
+  .standings-table .rank-cell-inner {
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    line-height: 1.05;
+  }
+  .standings-table .rank-delta {
+    font-size: 8.5px;
+  }
+}
+
+.summary-rank-line {
+  font-size: 11px;
+  color: #8b949e;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
+/* 試合の流れ（モメンタム）バー */
+.match-momentum-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px 8px 6px;
+  background-color: #14171a;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.match-momentum-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  font-size: 10px;
+  line-height: 1.1;
+}
+
+.momentum-title {
+  color: #8b949e;
+  font-size: 10px;
+}
+
+.match-momentum-bars {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(18, minmax(0, 1fr));
+  gap: 2px;
+  height: 54px;
+  margin: 10px 0 4px;
+  align-items: stretch;
+}
+
+@media (max-width: 768px) {
+  .match-momentum-bars {
+    height: 44px;
+    margin: 9px 0 3px;
+  }
+}
+
+.match-momentum-bars::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background-color: rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+}
+
+.momentum-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+}
+
+.momentum-goal-marks {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.momentum-goal-marks.up {
+  top: -11px;
+}
+
+.momentum-goal-marks.down {
+  bottom: -11px;
+}
+
+.momentum-goal-svg {
+  width: 9.5px;
+  height: 9.5px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.momentum-half {
+  flex: 1 1 0;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.momentum-half.up {
+  align-items: flex-end;
+}
+
+.momentum-half.down {
+  align-items: flex-start;
+}
+
+.momentum-fill {
+  width: 84%;
+  height: 0%;
+  border-radius: 2px;
+  transition: height 180ms ease-out;
+}
+
+.momentum-slot.is-current .momentum-fill {
+  opacity: 1;
+}
+
+.momentum-slot.is-pending .momentum-fill {
+  height: 0% !important;
+}
+
+/* ハーフタイム詳細（フラット表示・非スクロール保証） */
+#match-phase-pitch.match-phase-container {
+  position: relative;
+}
+
+#match-phase-pitch > .match-halftime-overlay {
+  z-index: 30;
+}
+
+.halftime-card {
+  max-width: 340px !important;
+  max-height: none !important;
+  overflow: visible !important;
+  padding: 12px 16px !important;
+  gap: 6px !important;
+}
+
+.halftime-details {
+  width: 100%;
+  text-align: left;
+  margin: 2px 0;
+}
+
+.halftime-section-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #8b949e;
+  padding-bottom: 3px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.halftime-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11.5px;
+}
+
+.halftime-row:last-child {
+  border-bottom: none;
+}
+
+.halftime-row-left {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.halftime-pos {
+  color: #8b949e;
+  font-size: 10.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.halftime-name {
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.halftime-row-right {
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-weight: 700;
+  color: #2ecc71;
+}
+
+.halftime-warn {
+  font-size: 11px;
+  color: #f39c12;
+  padding-top: 4px;
+  text-align: center;
+}
+
+/* マッチサマリー用：試合の流れバー */
+.summary-momentum-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 6px;
+}
+
+.summary-momentum-bars {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(18, minmax(0, 1fr));
+  gap: 3px;
+  height: 76px;
+  margin: 11px 0 7px;
+  align-items: stretch;
+}
+
+.summary-momentum-bars::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background-color: rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+}
+
+.summary-momentum-bars::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background-color: rgba(255, 255, 255, 0.1);
+  pointer-events: none;
+}
+
+.summary-momentum-axis {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #8b949e;
+}
+
+@media (max-width: 768px) {
+  .summary-momentum-bars {
+    height: 62px;
+    margin: 10px 0 6px;
+    gap: 2px;
+  }
+}
+
 .gm-tasks-footer-bar {
   display: flex;
   align-items: center;

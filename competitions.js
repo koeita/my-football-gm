@@ -577,6 +577,9 @@ function advanceChampionshipWeek() {
 
   const weekMatches = comp.schedule[weekIdx];
   if (!Array.isArray(weekMatches)) return;
+  if (typeof snapshotLeaguePrevRanks === 'function') {
+    snapshotLeaguePrevRanks(comp.clubs);
+  }
   comp.currentWeek = weekIdx + 1;
 
   for (const m of weekMatches) {

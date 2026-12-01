@@ -1983,9 +1983,6 @@
           <span class="match-modal-venue" id="match-modal-venue">スタジアム</span>
           <span class="match-modal-attendance mono" id="match-modal-attendance">観客 18,000人</span>
         </div>
-        <div class="match-modal-header-right">
-          <button type="button" class="btn btn-secondary btn-sm mono" id="btn-match-skip-to-summary" title="試合経過をスキップして結果サマリーを表示">結果へスキップ</button>
-        </div>
       </div>
 
       <!-- 【Phase 1】サッカーコート試合経過ビュー -->
@@ -2040,19 +2037,15 @@
 
             <!-- ゴール・ブロードキャスト演出（通常ゴール用・ピッチ連動） -->
             <div class="match-goal-broadcast hidden" id="match-pitch-goal-broadcast" role="status" aria-live="polite"></div>
-
-            <!-- ハーフタイム一時停止オーバーレイ（45分到達時に表示） -->
-            <div class="match-halftime-overlay hidden" id="match-halftime-overlay">
-              <div class="halftime-card">
-                <span class="halftime-badge mono">前半終了</span>
-                <div class="halftime-score mono" id="halftime-score-display">0 - 0</div>
-                <div class="halftime-stats-mini mono" id="halftime-stats-mini">支配率 50% : 50%</div>
-                <button type="button" class="btn btn-primary btn-halftime-resume" id="btn-match-resume-second-half">
-                  ▶ 後半キックオフ
-                </button>
-              </div>
-            </div>
           </div>
+        </div>
+
+        <!-- 試合の流れ（モメンタム）バー -->
+        <div class="match-momentum-wrap" id="match-momentum-bar-wrap" aria-label="試合の流れ">
+          <div class="match-momentum-head mono">
+            <span class="momentum-title">試合の流れ</span>
+          </div>
+          <div class="match-momentum-bars" id="match-momentum-bars"></div>
         </div>
 
         <!-- リアルタイム実況ティッカー -->
@@ -2073,8 +2066,22 @@
             <button type="button" class="btn-speed" data-speed="4">4x</button>
           </div>
           <div class="match-live-action-right">
+            <button type="button" class="btn btn-secondary btn-sm mono" id="btn-match-skip-to-summary" title="試合経過をスキップして結果サマリーを表示">結果へスキップ</button>
             <button type="button" class="btn btn-primary btn-sm hidden" id="btn-match-to-summary-footer">
               試合結果サマリーへ ▶
+            </button>
+          </div>
+        </div>
+
+        <!-- ハーフタイム一時停止オーバーレイ（45分到達時に表示） -->
+        <div class="match-halftime-overlay hidden" id="match-halftime-overlay">
+          <div class="halftime-card">
+            <span class="halftime-badge mono">前半終了</span>
+            <div class="halftime-score mono" id="halftime-score-display">0 - 0</div>
+            <div class="halftime-stats-mini mono" id="halftime-stats-mini">支配率 50% : 50%</div>
+            <div class="halftime-details" id="halftime-details"></div>
+            <button type="button" class="btn btn-primary btn-halftime-resume" id="btn-match-resume-second-half">
+              ▶ 後半キックオフ
             </button>
           </div>
         </div>
