@@ -2047,12 +2047,23 @@
                 <span class="halftime-badge mono">前半終了</span>
                 <div class="halftime-score mono" id="halftime-score-display">0 - 0</div>
                 <div class="halftime-stats-mini mono" id="halftime-stats-mini">支配率 50% : 50%</div>
+                <div class="halftime-details" id="halftime-details"></div>
                 <button type="button" class="btn btn-primary btn-halftime-resume" id="btn-match-resume-second-half">
                   ▶ 後半キックオフ
                 </button>
               </div>
             </div>
           </div>
+        </div>
+
+        <!-- 試合の流れ（モメンタム）バー -->
+        <div class="match-momentum-wrap" id="match-momentum-bar-wrap" aria-label="試合の流れ">
+          <div class="match-momentum-head mono">
+            <span class="momentum-team momentum-home" id="momentum-home-label">HOME</span>
+            <span class="momentum-title">試合の流れ</span>
+            <span class="momentum-team momentum-away" id="momentum-away-label">AWAY</span>
+          </div>
+          <div class="match-momentum-bars" id="match-momentum-bars"></div>
         </div>
 
         <!-- リアルタイム実況ティッカー -->

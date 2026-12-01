@@ -17714,6 +17714,210 @@ body {
   justify-content: center;
 }
 
+/* 第2弾：順位変動・試合の流れバー・ハーフタイム強化 */
+.rank-cell-inner {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.rank-delta {
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.rank-delta-up {
+  color: #2ecc71;
+}
+
+.rank-delta-down {
+  color: #e74c3c;
+}
+
+@media (max-width: 768px) {
+  .standings-table .rank-cell-inner {
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    line-height: 1.05;
+  }
+  .standings-table .rank-delta {
+    font-size: 8.5px;
+  }
+}
+
+.summary-rank-line {
+  font-size: 11px;
+  color: #8b949e;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
+/* 試合の流れ（モメンタム）バー */
+.match-momentum-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 8px;
+  background-color: #14171a;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.match-momentum-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  gap: 8px;
+}
+
+.momentum-team {
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.momentum-title {
+  color: #8b949e;
+  font-size: 10px;
+}
+
+.match-momentum-bars {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(18, minmax(0, 1fr));
+  gap: 2px;
+  height: 28px;
+  align-items: stretch;
+}
+
+.match-momentum-bars::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background-color: rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+}
+
+.momentum-slot {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+}
+
+.momentum-half {
+  flex: 1 1 0;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.momentum-half.up {
+  align-items: flex-end;
+}
+
+.momentum-half.down {
+  align-items: flex-start;
+}
+
+.momentum-fill {
+  width: 78%;
+  height: 0%;
+  border-radius: 1px;
+  transition: height 180ms ease-out;
+}
+
+.momentum-slot.is-current .momentum-fill {
+  opacity: 1;
+}
+
+.momentum-slot.is-pending .momentum-fill {
+  height: 0% !important;
+}
+
+/* ハーフタイム詳細（フラット表示） */
+.halftime-card {
+  max-width: 340px !important;
+  max-height: 92%;
+  overflow-y: auto;
+  padding: 12px 16px !important;
+}
+
+.halftime-details {
+  width: 100%;
+  text-align: left;
+  margin: 2px 0;
+}
+
+.halftime-section-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #8b949e;
+  padding-bottom: 3px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.halftime-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11.5px;
+}
+
+.halftime-row:last-child {
+  border-bottom: none;
+}
+
+.halftime-row-left {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.halftime-pos {
+  color: #8b949e;
+  font-size: 10.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.halftime-name {
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.halftime-row-right {
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-weight: 700;
+  color: #2ecc71;
+}
+
+.halftime-warn {
+  font-size: 11px;
+  color: #f39c12;
+  padding-top: 5px;
+  text-align: center;
+}
+
 .gm-tasks-footer-bar {
   display: flex;
   align-items: center;

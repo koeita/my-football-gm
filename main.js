@@ -1839,6 +1839,14 @@ function calculateClubCashflowProjection(playerClub, summary = null) {
 /**
  * 本部最上部：クラブ状況サマリー（5チームミニ順位表 ＋ 4主要指標）の描画
  */
+function buildRankDeltaHtml(curRank, prevRank) {
+  if (typeof prevRank !== 'number' || prevRank <= 0 || typeof curRank !== 'number' || curRank <= 0) return '';
+  const diff = prevRank - curRank;
+  if (diff > 0) return `<span class="rank-delta rank-delta-up mono">▲${diff}</span>`;
+  if (diff < 0) return `<span class="rank-delta rank-delta-down mono">▼${Math.abs(diff)}</span>`;
+  return '';
+}
+
 function renderOfficeOverview() {
   const panelEl = document.getElementById('office-overview-panel');
   const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
@@ -1861,6 +1869,7 @@ function renderOfficeOverview() {
     const rankNum = startIdx + offset + 1;
     const isMe = c.id === playerClub.id;
     const rankBadgeClass = rankNum === 1 ? 'rank-badge rank-1' : 'rank-badge';
+    const rankDeltaHtml = buildRankDeltaHtml(rankNum, c.prevRank);
     const gdVal = c.gd || 0;
     const gdSign = gdVal > 0 ? `+${gdVal}` : `${gdVal}`;
     const zoneClass = isD2
@@ -1870,7 +1879,7 @@ function renderOfficeOverview() {
     const emblemHtml = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(c, 20, 'standings-emblem') : '';
     return `
       <tr class="${rowClass}" data-office-jump="standings">
-        <td class="col-rank"><span class="${rankBadgeClass}">${rankNum}</span></td>
+        <td class="col-rank"><span class="rank-cell-inner"><span class="${rankBadgeClass}">${rankNum}</span>${rankDeltaHtml}</span></td>
         <td class="col-team"><span class="team-cell-wrap">${emblemHtml}<span class="team-name-text">${escapeCommHtml(c.name || '')}</span></span></td>
         <td class="col-num col-played">${c.played || 0}</td>
         <td class="col-num col-won">${c.won || 0}</td>
@@ -1897,12 +1906,13 @@ function renderOfficeOverview() {
   const chemVal = Math.round(playerClub.teamChemistry ?? 75);
   const chemCls = chemVal >= 80 ? 'accent-green' : (chemVal >= 60 ? 'accent-gold' : 'text-danger');
   const targetRankTxt = playerClub.targetRank ? `目標 ${playerClub.targetRank}位` : '';
+  const overviewDeltaHtml = buildRankDeltaHtml(pIdx + 1, playerClub.prevRank);
 
   panelEl.innerHTML = `
     <div class="office-overview-head">
       <div class="office-overview-title-group">
         <span class="office-overview-div mono">${divCode}</span>
-        <strong class="office-overview-rank mono">現在 第${pIdx + 1}位</strong>
+        <strong class="office-overview-rank mono">現在 第${pIdx + 1}位${overviewDeltaHtml}</strong>
         ${targetRankTxt ? `<span class="office-overview-target mono">${targetRankTxt}</span>` : ''}
       </div>
       <button type="button" class="office-overview-link" data-office-jump="standings">順位表</button>
@@ -10477,11 +10487,12 @@ function renderStandings() {
           const zoneClass = rank <= 4 ? 'zone-ucl' : (rank === 5 ? 'zone-uel' : (rank >= 18 ? 'zone-rel' : ''));
           const rowClass = [club.isPlayer ? 'row-player-club' : '', zoneClass].filter(Boolean).join(' ');
           const rankBadgeClass = rank === 1 ? 'rank-badge rank-1' : 'rank-badge';
+          const rankDeltaHtml = buildRankDeltaHtml(rank, club.prevRank);
           const gdSign = club.gd > 0 ? `+${club.gd}` : `${club.gd}`;
 
           return `
             <tr class="${rowClass}">
-              <td class="col-rank"><span class="${rankBadgeClass}">${rank}</span></td>
+              <td class="col-rank"><span class="rank-cell-inner"><span class="${rankBadgeClass}">${rank}</span>${rankDeltaHtml}</span></td>
               <td class="col-team"><span class="team-cell-wrap">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-text">${club.name}</span></span></td>
               <td class="col-num col-played">${club.played}</td>
               <td class="col-num col-won">${club.won}</td>
@@ -10515,13 +10526,14 @@ function renderStandings() {
         tbody.innerHTML = sorted.map((club, idx) => {
           const rank = idx + 1;
           const rankBadgeClass = rank === 1 ? 'rank-badge rank-1' : 'rank-badge';
+          const rankDeltaHtml = buildRankDeltaHtml(rank, club.prevRank);
           const gdSign = club.gd > 0 ? `+${club.gd}` : `${club.gd || 0}`;
           const zoneClass = rank <= 3 ? 'zone-promotion' : (rank >= 22 ? 'zone-relegation-p2' : '');
           const rowClass = [club.isPlayer ? 'row-player-club' : '', zoneClass].filter(Boolean).join(' ');
 
           return `
             <tr class="${rowClass}">
-              <td class="col-rank"><span class="${rankBadgeClass}">${rank}</span></td>
+              <td class="col-rank"><span class="rank-cell-inner"><span class="${rankBadgeClass}">${rank}</span>${rankDeltaHtml}</span></td>
               <td class="col-team"><span class="team-cell-wrap">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-text">${club.name}</span></span></td>
               <td class="col-num col-played">${club.played || 0}</td>
               <td class="col-num col-won">${club.won || 0}</td>
