@@ -2818,6 +2818,47 @@ function updateMatchMomentumBar(minute) {
   });
 }
 
+function buildSummaryMomentumHtml(md, homeTheme, awayTheme) {
+  if (!md) return '';
+  let buckets = Array.isArray(md.momentumBuckets) && md.momentumBuckets.length === 18 ? md.momentumBuckets : null;
+  if (!buckets) {
+    const pseudoTl = {};
+    (md.homeScorers || []).forEach(g => {
+      if (g && typeof g.minute === 'number') pseudoTl[clamp(g.minute, 1, 90)] = { type: 'goal', side: 'home' };
+    });
+    (md.awayScorers || []).forEach(g => {
+      if (g && typeof g.minute === 'number') pseudoTl[clamp(g.minute, 1, 90)] = { type: 'goal', side: 'away' };
+    });
+    buckets = buildMatchMomentumBuckets(md, pseudoTl);
+    md.momentumBuckets = buckets;
+  }
+
+  const homeColor = (homeTheme && homeTheme.barColor) ? homeTheme.barColor : '#2ecc71';
+  const awayColor = (awayTheme && awayTheme.barColor) ? awayTheme.barColor : '#38bdf8';
+
+  const slotsHtml = buckets.map((rawVal, idx) => {
+    const val = rawVal || 0;
+    const pct = Math.max(20, Math.min(100, Math.abs(val)));
+    const hPct = val >= 0 ? pct : 0;
+    const aPct = val < 0 ? pct : 0;
+    return `
+      <div class="momentum-slot" data-bucket-idx="${idx}">
+        <div class="momentum-half up"><div class="momentum-fill momentum-fill-home" style="background-color:${homeColor};height:${hPct}%;"></div></div>
+        <div class="momentum-half down"><div class="momentum-fill momentum-fill-away" style="background-color:${awayColor};height:${aPct}%;"></div></div>
+      </div>`;
+  }).join('');
+
+  return `
+    <div class="summary-momentum-body">
+      <div class="summary-momentum-bars" id="summary-momentum-bars">${slotsHtml}</div>
+      <div class="summary-momentum-axis mono">
+        <span>0'</span>
+        <span>HT</span>
+        <span>90'</span>
+      </div>
+    </div>`;
+}
+
 function buildHalftimeDetailsHtml(md) {
   if (!md) return '';
   const isPlayerHome = Boolean(md.homeClub && md.homeClub.isPlayer);
@@ -4743,13 +4784,11 @@ function buildMatchSummaryHtml(md) {
             </div>
           </div>
 
-          <!-- 右列：ハイライト ＆ GM収支・MOM -->
+          <!-- 右列：試合の流れ ＆ GM収支・MOM -->
           <div class="summary-col-right">
-            <div class="summary-section-card summary-highlights-card">
-              <div class="flat-section-label mono">マッチハイライト</div>
-              <div class="summary-highlights-list">
-                ${highlightsHtml}
-              </div>
+            <div class="summary-section-card summary-momentum-card">
+              <div class="flat-section-label mono">試合の流れ</div>
+              ${typeof buildSummaryMomentumHtml === 'function' ? buildSummaryMomentumHtml(md, homeTheme, awayTheme) : ''}
             </div>
 
             <div class="summary-section-card summary-gm-card">
@@ -5282,6 +5321,7 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
   matchLiveState.timelineByMinute = byMinute;
   matchLiveState.allHighlights = highlights;
   matchLiveState.momentumBuckets = buildMatchMomentumBuckets(matchData, byMinute);
+  matchData.momentumBuckets = matchLiveState.momentumBuckets;
   initMatchMomentumBar(matchData);
   const htDetailsReset = document.getElementById('halftime-details');
   if (htDetailsReset) htDetailsReset.innerHTML = '';
