@@ -118,6 +118,7 @@ const appSettings = {
   matchSpeed: 2,
   autoHalftimeResume: false,
   cinematicMode: 'all',
+  pressConferenceEnabled: true,
   skipStop: {
     offers: true,
     injury: true,
@@ -142,6 +143,7 @@ function loadSettingsFromStorage() {
       if (typeof parsed.matchSpeed === 'number') appSettings.matchSpeed = parsed.matchSpeed;
       if (typeof parsed.autoHalftimeResume === 'boolean') appSettings.autoHalftimeResume = parsed.autoHalftimeResume;
       if (parsed.cinematicMode === 'all' || parsed.cinematicMode === 'major' || parsed.cinematicMode === 'off') appSettings.cinematicMode = parsed.cinematicMode;
+      if (typeof parsed.pressConferenceEnabled === 'boolean') appSettings.pressConferenceEnabled = parsed.pressConferenceEnabled;
       if (parsed.skipStop && typeof parsed.skipStop === 'object') {
         if (typeof parsed.skipStop.offers === 'boolean') appSettings.skipStop.offers = parsed.skipStop.offers;
         if (typeof parsed.skipStop.injury === 'boolean') appSettings.skipStop.injury = parsed.skipStop.injury;
@@ -325,7 +327,8 @@ function saveGameToStorage(force = false) {
         seasonAwardsHistory: Array.isArray(gameState.seasonAwardsHistory) ? gameState.seasonAwardsHistory.slice(0, 20) : [],
         monthlyAwardsHistory: Array.isArray(gameState.monthlyAwardsHistory) ? gameState.monthlyAwardsHistory.slice(0, 24) : [],
         monthlyPlayerBaseline: (gameState.monthlyPlayerBaseline && typeof gameState.monthlyPlayerBaseline === 'object') ? gameState.monthlyPlayerBaseline : {},
-        clubHallOfFame: (gameState.clubHallOfFame && typeof gameState.clubHallOfFame === 'object') ? gameState.clubHallOfFame : { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, titleRaceNewsSeason: null }
+        clubHallOfFame: (gameState.clubHallOfFame && typeof gameState.clubHallOfFame === 'object') ? gameState.clubHallOfFame : { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, titleRaceNewsSeason: null, seasonTimeline: [], seasonTopTransfer: null },
+        pressConferenceState: (gameState.pressConferenceState && typeof gameState.pressConferenceState === 'object') ? gameState.pressConferenceState : { lastDayIdx: -99, triggeredKeys: {}, streakWin: 0, streakLoss: 0 }
       }
     };
     if (typeof dehydrateCompetitionsForSave === 'function') {
@@ -1134,11 +1137,21 @@ function loadGameFromStorage() {
     if (!Array.isArray(gameState.monthlyAwardsHistory)) gameState.monthlyAwardsHistory = [];
     if (!gameState.monthlyPlayerBaseline || typeof gameState.monthlyPlayerBaseline !== 'object') gameState.monthlyPlayerBaseline = {};
     if (!gameState.clubHallOfFame || typeof gameState.clubHallOfFame !== 'object') {
-      gameState.clubHallOfFame = { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, titleRaceNewsSeason: null };
+      gameState.clubHallOfFame = { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, titleRaceNewsSeason: null, seasonTimeline: [], seasonTopTransfer: null };
     } else {
       if (!gameState.clubHallOfFame.players || typeof gameState.clubHallOfFame.players !== 'object') gameState.clubHallOfFame.players = {};
       if (!gameState.clubHallOfFame.singleSeasonRecords || typeof gameState.clubHallOfFame.singleSeasonRecords !== 'object') gameState.clubHallOfFame.singleSeasonRecords = {};
       if (!gameState.clubHallOfFame.milestonesIssued || typeof gameState.clubHallOfFame.milestonesIssued !== 'object') gameState.clubHallOfFame.milestonesIssued = {};
+      if (!Array.isArray(gameState.clubHallOfFame.seasonTimeline)) gameState.clubHallOfFame.seasonTimeline = [];
+      if (typeof gameState.clubHallOfFame.seasonTopTransfer === 'undefined') gameState.clubHallOfFame.seasonTopTransfer = null;
+    }
+    if (!gameState.pressConferenceState || typeof gameState.pressConferenceState !== 'object') {
+      gameState.pressConferenceState = { lastDayIdx: -99, triggeredKeys: {}, streakWin: 0, streakLoss: 0 };
+    } else {
+      if (typeof gameState.pressConferenceState.lastDayIdx !== 'number') gameState.pressConferenceState.lastDayIdx = -99;
+      if (!gameState.pressConferenceState.triggeredKeys || typeof gameState.pressConferenceState.triggeredKeys !== 'object') gameState.pressConferenceState.triggeredKeys = {};
+      if (typeof gameState.pressConferenceState.streakWin !== 'number') gameState.pressConferenceState.streakWin = 0;
+      if (typeof gameState.pressConferenceState.streakLoss !== 'number') gameState.pressConferenceState.streakLoss = 0;
     }
     if (typeof gameState.totalPlayerMatchesPlayed !== 'number') gameState.totalPlayerMatchesPlayed = 0;
     if (typeof gameState.lastConsultationMatchCount !== 'number') gameState.lastConsultationMatchCount = 0;
@@ -1468,6 +1481,11 @@ function openSettingsModal() {
   if (autoHtLabel) autoHtLabel.textContent = appSettings.autoHalftimeResume ? 'ENABLED' : 'OFF';
   const cinematicSelect = document.getElementById('setting-cinematic-mode');
   if (cinematicSelect) cinematicSelect.value = appSettings.cinematicMode || 'all';
+  const pressConfCheck = document.getElementById('setting-press-conference');
+  const pressConfLabel = document.getElementById('setting-press-conference-label');
+  const pressEnabled = appSettings.pressConferenceEnabled !== false;
+  if (pressConfCheck) pressConfCheck.checked = pressEnabled;
+  if (pressConfLabel) pressConfLabel.textContent = pressEnabled ? 'ON' : 'OFF';
   const mainMenuEl = document.getElementById('main-menu-screen');
   const isOnMainMenu = Boolean(mainMenuEl && !mainMenuEl.classList.contains('hidden'));
   const titleReturnRow = overlay ? overlay.querySelector('.settings-title-return-row') : null;
@@ -1725,6 +1743,16 @@ function initMainMenuAndModals() {
     cinematicSelect.addEventListener('change', (e) => {
       const val = e.target.value;
       appSettings.cinematicMode = (val === 'major' || val === 'off') ? val : 'all';
+      saveSettingsToStorage();
+    });
+  }
+
+  const pressConfCheck = document.getElementById('setting-press-conference');
+  const pressConfLabel = document.getElementById('setting-press-conference-label');
+  if (pressConfCheck) {
+    pressConfCheck.addEventListener('change', (e) => {
+      appSettings.pressConferenceEnabled = !!e.target.checked;
+      if (pressConfLabel) pressConfLabel.textContent = appSettings.pressConferenceEnabled ? 'ON' : 'OFF';
       saveSettingsToStorage();
     });
   }

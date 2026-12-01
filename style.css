@@ -26629,6 +26629,253 @@ button.hof-record-name {
   color: #8b949e;
 }
 
+/* ==========================================
+   第5弾：記者会見・年度別ヒストリー
+   ========================================== */
+.press-conf-modal-card {
+  max-width: 480px;
+  width: 94vw;
+  background: #1a1d20;
+}
+
+.press-conf-date {
+  font-size: 11px;
+  color: #8b949e;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.press-conf-body {
+  padding: 14px 18px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.press-conf-title {
+  margin: 0 0 8px;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #f0f3f6;
+}
+
+.press-conf-question {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #cbd5e1;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.press-conf-options {
+  display: flex;
+  flex-direction: column;
+}
+
+.press-conf-choice-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  width: 100%;
+  padding: 10px 4px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, opacity 0.14s ease;
+}
+
+.press-conf-choice-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.press-conf-choice-btn.is-selected {
+  background: rgba(46, 204, 113, 0.09);
+}
+
+.press-conf-choice-btn.is-dimmed {
+  opacity: 0.42;
+}
+
+.press-conf-choice-stance {
+  font-size: 12px;
+  font-weight: 800;
+  color: #2ecc71;
+}
+
+.press-conf-choice-speech {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #f0f3f6;
+}
+
+.press-conf-choice-hint {
+  font-size: 11px;
+  color: #8b949e;
+}
+
+.press-conf-result {
+  padding-top: 8px;
+}
+
+.press-conf-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 18px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.club-timeline-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 8px 0 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.club-timeline-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.club-timeline-metric-label {
+  font-size: 10.5px;
+  color: #8b949e;
+  white-space: nowrap;
+}
+
+.club-timeline-metric-val {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #f0f3f6;
+  white-space: nowrap;
+}
+
+.club-timeline-chart-wrap {
+  padding: 8px 0 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.club-timeline-chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.club-timeline-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.club-timeline-row {
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.club-timeline-row.is-current {
+  background: rgba(46, 204, 113, 0.05);
+  padding: 10px 8px;
+  margin: 0 -8px;
+}
+
+.club-timeline-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.club-timeline-season-group,
+.club-timeline-rank-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.club-timeline-year {
+  font-size: 12.5px;
+  color: #f0f3f6;
+  white-space: nowrap;
+}
+
+.club-timeline-div,
+.club-timeline-status {
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.club-timeline-rank {
+  font-size: 13px;
+  color: #f0f3f6;
+  white-space: nowrap;
+}
+
+.club-timeline-row-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #adb5bd;
+  flex-wrap: wrap;
+}
+
+.club-timeline-row-sub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.club-timeline-titles {
+  font-weight: 700;
+}
+
+@media (max-width: 480px) {
+  .club-timeline-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+  }
+}
+
+.records-subnav-bar {
+  max-width: 100%;
+  overflow: visible;
+}
+
+.records-subtab-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  padding: 9px 4px;
+  margin-bottom: 0;
+  font-size: 11.5px;
+}
+
+.records-panel-body {
+  padding: 4px 16px 16px;
+}
+
+@media (max-width: 480px) {
+  .records-subtab-btn {
+    font-size: 11px;
+    padding: 9px 2px;
+  }
+  .records-panel-body {
+    padding: 2px 14px 14px;
+  }
+}
+
 /* 数値フラッシュ＆大型移籍サイン演出 */
 
 .num-flash-up {
