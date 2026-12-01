@@ -5,13 +5,43 @@
  */
 
 const SAVE_STORAGE_KEY = 'my_football_gm_save_v1';
+const ACTIVE_SLOT_STORAGE_KEY = 'my_football_gm_active_slot_v1';
+const SAVE_SLOT_COUNT = 3;
 const RECORDS_STORAGE_KEY = 'my_football_gm_records_v1';
 const SETTINGS_STORAGE_KEY = 'my_football_gm_settings_v1';
 const IDB_DB_NAME = 'my_football_gm_idb_v1';
 const IDB_STORE_NAME = 'saves';
 
 let __idbCachedSave = null;
+const __idbCachedSavesBySlot = { 1: null, 2: null, 3: null };
 let __idbHydratePromise = null;
+
+function normalizeSaveSlotId(slotId) {
+  const n = Number(slotId);
+  if (n >= 1 && n <= SAVE_SLOT_COUNT) return Math.floor(n);
+  return 1;
+}
+
+function getSlotStorageKey(slotId = null) {
+  const id = normalizeSaveSlotId(slotId || getActiveSaveSlot());
+  return id === 1 ? SAVE_STORAGE_KEY : `${SAVE_STORAGE_KEY}_slot${id}`;
+}
+
+function getActiveSaveSlot() {
+  try {
+    const raw = localStorage.getItem(ACTIVE_SLOT_STORAGE_KEY);
+    if (raw) return normalizeSaveSlotId(raw);
+  } catch (e) {}
+  return 1;
+}
+
+function setActiveSaveSlot(slotId) {
+  const id = normalizeSaveSlotId(slotId);
+  try {
+    localStorage.setItem(ACTIVE_SLOT_STORAGE_KEY, String(id));
+  } catch (e) {}
+  return id;
+}
 
 function openSaveIdb() {
   return new Promise((resolve, reject) => {
@@ -35,15 +65,18 @@ function openSaveIdb() {
   });
 }
 
-function writeSaveToIndexedDB(payload) {
+function writeSaveToIndexedDB(payload, slotId = null) {
   try {
+    const id = normalizeSaveSlotId(slotId || getActiveSaveSlot());
+    const key = getSlotStorageKey(id);
     const cloned = JSON.parse(JSON.stringify(payload));
-    __idbCachedSave = cloned;
+    __idbCachedSavesBySlot[id] = cloned;
+    if (id === getActiveSaveSlot()) __idbCachedSave = cloned;
     return openSaveIdb().then(db => new Promise((resolve) => {
       try {
         const tx = db.transaction(IDB_STORE_NAME, 'readwrite');
         const store = tx.objectStore(IDB_STORE_NAME);
-        store.put(cloned, SAVE_STORAGE_KEY);
+        store.put(cloned, key);
         tx.oncomplete = () => { db.close(); resolve(true); };
         tx.onerror = () => { db.close(); resolve(false); };
         tx.onabort = () => { db.close(); resolve(false); };
@@ -57,16 +90,19 @@ function writeSaveToIndexedDB(payload) {
   }
 }
 
-function readSaveFromIndexedDB() {
+function readSaveFromIndexedDB(slotId = null) {
+  const id = normalizeSaveSlotId(slotId || getActiveSaveSlot());
+  const key = getSlotStorageKey(id);
   return openSaveIdb().then(db => new Promise((resolve) => {
     try {
       const tx = db.transaction(IDB_STORE_NAME, 'readonly');
       const store = tx.objectStore(IDB_STORE_NAME);
-      const req = store.get(SAVE_STORAGE_KEY);
+      const req = store.get(key);
       req.onsuccess = () => {
         const res = req.result || null;
         if (res && res.state && Array.isArray(res.state.clubs)) {
-          __idbCachedSave = res;
+          __idbCachedSavesBySlot[id] = res;
+          if (id === getActiveSaveSlot()) __idbCachedSave = res;
         }
         db.close();
         resolve(res);
@@ -79,12 +115,19 @@ function readSaveFromIndexedDB() {
   })).catch(() => null);
 }
 
-function deleteSaveFromIndexedDB() {
-  __idbCachedSave = null;
+function deleteSaveFromIndexedDB(slotId = 'all') {
+  const targetSlots = slotId === 'all'
+    ? [1, 2, 3]
+    : [normalizeSaveSlotId(slotId || getActiveSaveSlot())];
+  targetSlots.forEach((id) => {
+    __idbCachedSavesBySlot[id] = null;
+    if (id === getActiveSaveSlot()) __idbCachedSave = null;
+  });
   return openSaveIdb().then(db => new Promise((resolve) => {
     try {
       const tx = db.transaction(IDB_STORE_NAME, 'readwrite');
-      tx.objectStore(IDB_STORE_NAME).delete(SAVE_STORAGE_KEY);
+      const store = tx.objectStore(IDB_STORE_NAME);
+      targetSlots.forEach((id) => store.delete(getSlotStorageKey(id)));
       tx.oncomplete = () => { db.close(); resolve(true); };
       tx.onerror = () => { db.close(); resolve(false); };
     } catch (e) {
@@ -96,12 +139,18 @@ function deleteSaveFromIndexedDB() {
 
 function hydrateSaveFromIndexedDBAsync() {
   if (__idbHydratePromise) return __idbHydratePromise;
-  __idbHydratePromise = readSaveFromIndexedDB().then((idbData) => {
+  __idbHydratePromise = Promise.all([1, 2, 3].map(id => readSaveFromIndexedDB(id))).then((results) => {
     __idbHydratePromise = null;
-    if (idbData && typeof updateContinueButtonUI === 'function') {
+    const activeId = getActiveSaveSlot();
+    __idbCachedSave = __idbCachedSavesBySlot[activeId] || null;
+    if (typeof updateContinueButtonUI === 'function') {
       updateContinueButtonUI();
     }
-    return idbData;
+    const slotsOverlay = document.getElementById('save-slots-modal');
+    if (slotsOverlay && !slotsOverlay.classList.contains('hidden') && typeof renderSaveSlotsList === 'function') {
+      renderSaveSlotsList();
+    }
+    return results[activeId - 1] || null;
   }).catch(() => {
     __idbHydratePromise = null;
     return null;
@@ -219,7 +268,7 @@ if (typeof window !== 'undefined' && !window.__autoSaveUnloadBound) {
   }
 }
 
-function saveGameToStorage(force = false) {
+function saveGameToStorage(force = false, targetSlot = null) {
   if (autoSaveDebounceTimer) {
     clearTimeout(autoSaveDebounceTimer);
     autoSaveDebounceTimer = null;
@@ -227,8 +276,12 @@ function saveGameToStorage(force = false) {
   if (!force && !appSettings.autoSaveEnabled) return false;
   if (!gameState.clubs || gameState.clubs.length === 0) return false;
   try {
+    const slotId = normalizeSaveSlotId(targetSlot || getActiveSaveSlot());
+    setActiveSaveSlot(slotId);
+    const slotKey = getSlotStorageKey(slotId);
     const payload = {
       version: '1.1.0',
+      slotId,
       savedAt: Date.now(),
       playerIdCounter,
       state: {
@@ -328,7 +381,9 @@ function saveGameToStorage(force = false) {
         monthlyAwardsHistory: Array.isArray(gameState.monthlyAwardsHistory) ? gameState.monthlyAwardsHistory.slice(0, 24) : [],
         monthlyPlayerBaseline: (gameState.monthlyPlayerBaseline && typeof gameState.monthlyPlayerBaseline === 'object') ? gameState.monthlyPlayerBaseline : {},
         clubHallOfFame: (gameState.clubHallOfFame && typeof gameState.clubHallOfFame === 'object') ? gameState.clubHallOfFame : { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, titleRaceNewsSeason: null, seasonTimeline: [], seasonTopTransfer: null },
-        pressConferenceState: (gameState.pressConferenceState && typeof gameState.pressConferenceState === 'object') ? gameState.pressConferenceState : { lastDayIdx: -99, triggeredKeys: {}, streakWin: 0, streakLoss: 0 }
+        pressConferenceState: (gameState.pressConferenceState && typeof gameState.pressConferenceState === 'object') ? gameState.pressConferenceState : { lastDayIdx: -99, triggeredKeys: {}, streakWin: 0, streakLoss: 0 },
+        rivalryRecord: (gameState.rivalryRecord && typeof gameState.rivalryRecord === 'object') ? gameState.rivalryRecord : {},
+        pendingGmJobOffers: Array.isArray(gameState.pendingGmJobOffers) ? gameState.pendingGmJobOffers : []
       }
     };
     if (typeof dehydrateCompetitionsForSave === 'function') {
@@ -481,10 +536,10 @@ function saveGameToStorage(force = false) {
 
     requestPersistentStorageOnce();
     // モバイルブラウザでの容量制限・消失対策としてIndexedDBにもデュアル保存
-    writeSaveToIndexedDB(payload);
+    writeSaveToIndexedDB(payload, slotId);
 
     const tryWritePayload = (obj) => {
-      localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(obj));
+      localStorage.setItem(slotKey, JSON.stringify(obj));
     };
 
     let localStorageSaved = false;
@@ -612,7 +667,7 @@ function saveGameToStorage(force = false) {
         }
       }
     }
-    if (localStorageSaved || __idbCachedSave) {
+    if (localStorageSaved || __idbCachedSavesBySlot[slotId]) {
       autoSaveDirty = false;
       updateCareerRecordsFromCurrentState();
       return true;
@@ -629,11 +684,13 @@ function saveGameToStorage(force = false) {
   }
 }
 
-function getSavedGameSummary() {
+function getSavedGameSummary(slotId = null) {
   try {
+    const id = normalizeSaveSlotId(slotId || getActiveSaveSlot());
+    const slotKey = getSlotStorageKey(id);
     let lsParsed = null;
     try {
-      const raw = localStorage.getItem(SAVE_STORAGE_KEY);
+      const raw = localStorage.getItem(slotKey);
       if (raw) {
         const p = JSON.parse(raw);
         if (p && p.state && Array.isArray(p.state.clubs)) {
@@ -642,8 +699,9 @@ function getSavedGameSummary() {
       }
     } catch (e) {}
 
-    const idbParsed = (__idbCachedSave && __idbCachedSave.state && Array.isArray(__idbCachedSave.state.clubs))
-      ? __idbCachedSave
+    const idbRaw = __idbCachedSavesBySlot[id];
+    const idbParsed = (idbRaw && idbRaw.state && Array.isArray(idbRaw.state.clubs))
+      ? idbRaw
       : null;
 
     let parsed = null;
@@ -655,22 +713,109 @@ function getSavedGameSummary() {
     if (!parsed || !parsed.state || !Array.isArray(parsed.state.clubs)) return null;
     const st = parsed.state;
     const d2Clubs = st.competitions && st.competitions.championship && st.competitions.championship.clubs;
-    const playerClub = st.clubs.find(c => c && c.isPlayer)
-      || (Array.isArray(d2Clubs) ? d2Clubs.find(c => c && c.isPlayer) : null)
-      || st.clubs[0];
+    const d2Player = Array.isArray(d2Clubs) ? d2Clubs.find(c => c && c.isPlayer) : null;
+    const d1Player = st.clubs.find(c => c && c.isPlayer) || null;
+    const playerClub = d1Player || d2Player || st.clubs[0];
+    const inD2 = Boolean(d2Player && !d1Player) || st.playerDivision === 'd2';
+    const divisionLabel = inD2 ? 'ENG-D2' : 'ENG-D1';
     const clubName = playerClub ? playerClub.name : 'チェルシー B';
+    const clubId = playerClub ? playerClub.id : (st.selectedClubId || 'london_fc');
+    const gmName = st.gmName || 'L. Vance';
     const season = st.season || 1;
-    const week = Math.min(st.totalWeeks || 38, (st.currentWeek || 0) + (st.isSeasonOver ? 0 : 1));
-    const weekLabel = st.isSeasonOver ? 'シーズン終了' : `第${week}節`;
+    const week = Math.min(st.totalWeeks || (inD2 ? 46 : 38), (st.currentWeek || 0) + (st.isSeasonOver ? 0 : 1));
+    const weekLabel = st.isSeasonOver ? 'オフシーズン' : `第${week}節`;
+    const funds = playerClub && typeof playerClub.funds === 'number' ? playerClub.funds : null;
+    const savedAt = parsed.savedAt || 0;
     return {
+      slotId: id,
+      clubId,
       clubName,
+      clubObj: playerClub || null,
+      divisionLabel,
+      gmName,
       season,
       weekLabel,
-      summaryText: `${clubName} ・ ${season}年目 ・ ${weekLabel}`,
+      funds,
+      savedAt,
+      summaryText: `Slot ${id} · ${clubName} (${divisionLabel}) ・ ${season}年目 ・ ${weekLabel}`,
       parsed
     };
   } catch (e) {
     return null;
+  }
+}
+
+function getAllSaveSlotSummaries() {
+  const activeId = getActiveSaveSlot();
+  const list = [];
+  for (let id = 1; id <= SAVE_SLOT_COUNT; id++) {
+    list.push({
+      slotId: id,
+      isActive: id === activeId,
+      summary: getSavedGameSummary(id)
+    });
+  }
+  return list;
+}
+
+function deleteSaveSlot(slotId) {
+  const id = normalizeSaveSlotId(slotId);
+  try {
+    localStorage.removeItem(getSlotStorageKey(id));
+  } catch (e) {}
+  deleteSaveFromIndexedDB(id);
+  if (typeof updateContinueButtonUI === 'function') updateContinueButtonUI();
+  if (typeof renderSaveSlotsList === 'function') renderSaveSlotsList();
+}
+
+function exportSaveSlotToJson(slotId) {
+  const id = normalizeSaveSlotId(slotId || getActiveSaveSlot());
+  const info = getSavedGameSummary(id);
+  if (!info || !info.parsed) {
+    if (typeof showToast === 'function') showToast('書き出せるセーブデータがありません。', 'warning');
+    return false;
+  }
+  try {
+    const jsonStr = JSON.stringify(info.parsed);
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `football_gm_slot${id}_s${info.season}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (typeof showToast === 'function') showToast(`スロット${id}のJSONを保存しました`, 'success');
+    return true;
+  } catch (e) {
+    if (typeof showToast === 'function') showToast('バックアップの書き出しに失敗しました', 'error');
+    return false;
+  }
+}
+
+function importSaveSlotFromJsonText(rawText, targetSlot = null) {
+  const id = normalizeSaveSlotId(targetSlot || getActiveSaveSlot());
+  try {
+    const parsed = JSON.parse(rawText);
+    if (!parsed || !parsed.state || !Array.isArray(parsed.state.clubs) || parsed.state.clubs.length === 0) {
+      if (typeof showToast === 'function') showToast('有効なセーブデータJSONではありません', 'error');
+      return false;
+    }
+    parsed.slotId = id;
+    parsed.savedAt = Date.now();
+    writeSaveToIndexedDB(parsed, id);
+    try {
+      localStorage.setItem(getSlotStorageKey(id), JSON.stringify(parsed));
+    } catch (e) {}
+    setActiveSaveSlot(id);
+    if (typeof updateContinueButtonUI === 'function') updateContinueButtonUI();
+    if (typeof renderSaveSlotsList === 'function') renderSaveSlotsList();
+    if (typeof showToast === 'function') showToast(`スロット${id}にデータを読み込みました`, 'success');
+    return true;
+  } catch (e) {
+    if (typeof showToast === 'function') showToast('JSONファイルの解析に失敗しました', 'error');
+    return false;
   }
 }
 
@@ -855,9 +1000,12 @@ function migrateLegacyClubsData() {
   });
 }
 
-function loadGameFromStorage() {
-  const info = getSavedGameSummary();
+function loadGameFromStorage(targetSlot = null) {
+  const slotId = normalizeSaveSlotId(targetSlot || getActiveSaveSlot());
+  const info = getSavedGameSummary(slotId);
   if (!info || !info.parsed) return false;
+  setActiveSaveSlot(slotId);
+  __idbCachedSave = info.parsed;
   try {
     const { state, playerIdCounter: savedCounter } = info.parsed;
     if (typeof savedCounter === 'number') {
@@ -1153,6 +1301,8 @@ function loadGameFromStorage() {
       if (typeof gameState.pressConferenceState.streakWin !== 'number') gameState.pressConferenceState.streakWin = 0;
       if (typeof gameState.pressConferenceState.streakLoss !== 'number') gameState.pressConferenceState.streakLoss = 0;
     }
+    if (!gameState.rivalryRecord || typeof gameState.rivalryRecord !== 'object') gameState.rivalryRecord = {};
+    if (!Array.isArray(gameState.pendingGmJobOffers)) gameState.pendingGmJobOffers = [];
     if (typeof gameState.totalPlayerMatchesPlayed !== 'number') gameState.totalPlayerMatchesPlayed = 0;
     if (typeof gameState.lastConsultationMatchCount !== 'number') gameState.lastConsultationMatchCount = 0;
     if (typeof gameState.consultationSeq !== 'number') gameState.consultationSeq = 0;
@@ -1175,9 +1325,19 @@ function loadGameFromStorage() {
 function updateContinueButtonUI() {
   const btnContinue = document.getElementById('btn-menu-continue');
   const metaEl = document.getElementById('menu-continue-meta');
+  const slotsMetaEl = document.getElementById('menu-slots-meta');
+  const allSlots = getAllSaveSlotSummaries();
+  const usedCount = allSlots.filter(s => Boolean(s.summary)).length;
+  if (slotsMetaEl) {
+    slotsMetaEl.textContent = usedCount > 0
+      ? `${usedCount}/${SAVE_SLOT_COUNT} 枠使用中 · バックアップ対応`
+      : '3スロット・バックアップ';
+  }
   if (!btnContinue || !metaEl) return;
 
-  const summary = getSavedGameSummary();
+  const activeSummary = getSavedGameSummary(getActiveSaveSlot());
+  const fallback = allSlots.find(s => Boolean(s.summary));
+  const summary = activeSummary || (fallback ? fallback.summary : null);
   if (summary) {
     btnContinue.disabled = false;
     btnContinue.classList.remove('is-disabled');
@@ -1187,6 +1347,182 @@ function updateContinueButtonUI() {
     btnContinue.classList.add('is-disabled');
     metaEl.textContent = '記録データなし';
   }
+}
+
+let _pendingImportTargetSlot = 1;
+
+function closeSaveSlotsModal() {
+  const overlay = document.getElementById('save-slots-modal');
+  if (overlay) overlay.classList.add('hidden');
+  const hasOther = Boolean(document.querySelector('.modal-overlay:not(.hidden)'));
+  if (!hasOther && typeof setBodyModalLock === 'function') setBodyModalLock(false);
+}
+
+function renderSaveSlotsList() {
+  const listEl = document.getElementById('save-slots-list');
+  if (!listEl) return;
+  const slots = getAllSaveSlotSummaries();
+  const esc = (s) => (typeof escapeCommHtml === 'function')
+    ? escapeCommHtml(s)
+    : String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const inGame = Boolean(!document.body.classList.contains('main-menu-active') && gameState.hasStartedOnce && Array.isArray(gameState.clubs) && gameState.clubs.length > 0);
+
+  const fmtTime = (ts) => {
+    if (!ts) return '-';
+    try {
+      const d = new Date(ts);
+      const m = d.getMonth() + 1;
+      const day = d.getDate();
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      return `${m}/${day} ${hh}:${mm}`;
+    } catch (e) {
+      return '-';
+    }
+  };
+
+  listEl.innerHTML = slots.map(({ slotId, isActive, summary }) => {
+    const activeText = isActive ? '<span class="save-slot-active mono">使用中</span>' : '';
+    if (!summary) {
+      return `
+        <div class="save-slot-row is-empty">
+          <div class="save-slot-top">
+            <div class="save-slot-title-group">
+              <strong class="save-slot-num mono">SLOT ${slotId}</strong>
+              ${activeText}
+              <span class="save-slot-empty-label">空きスロット</span>
+            </div>
+          </div>
+          <div class="save-slot-actions">
+            ${inGame ? `<button type="button" class="btn btn-primary btn-xs" data-slot-save="${slotId}">ここに保存</button>` : ''}
+            <button type="button" class="btn btn-secondary btn-xs" data-slot-new="${slotId}">この枠で新規</button>
+            <button type="button" class="btn btn-secondary btn-xs" data-slot-import="${slotId}">読込</button>
+          </div>
+        </div>
+      `;
+    }
+    const emblem = (typeof getClubEmblemSvg === 'function' && summary.clubObj)
+      ? getClubEmblemSvg(summary.clubObj, 24, 'save-slot-emblem')
+      : '';
+    const fundsText = (summary.funds !== null && typeof formatMoney === 'function') ? formatMoney(summary.funds) : '-';
+    return `
+      <div class="save-slot-row ${isActive ? 'is-active' : ''}">
+        <div class="save-slot-top">
+          <div class="save-slot-title-group">
+            <strong class="save-slot-num mono">SLOT ${slotId}</strong>
+            ${emblem}
+            <strong class="save-slot-club">${esc(summary.clubName)}</strong>
+            <span class="save-slot-div mono ${summary.divisionLabel === 'ENG-D2' ? 'accent-gold' : 'accent-green'}">${esc(summary.divisionLabel)}</span>
+            ${activeText}
+          </div>
+          <span class="save-slot-time mono">${fmtTime(summary.savedAt)}</span>
+        </div>
+        <div class="save-slot-meta mono">
+          <span>${summary.season}年目 · ${esc(summary.weekLabel)}</span>
+          <span>GM ${esc(summary.gmName)}</span>
+          <span>資金 ${esc(fundsText)}</span>
+        </div>
+        <div class="save-slot-actions">
+          <button type="button" class="btn btn-primary btn-xs" data-slot-load="${slotId}">ロード</button>
+          ${inGame ? `<button type="button" class="btn btn-secondary btn-xs" data-slot-save="${slotId}">上書き保存</button>` : ''}
+          <button type="button" class="btn btn-secondary btn-xs" data-slot-new="${slotId}">この枠で新規</button>
+          <button type="button" class="btn btn-secondary btn-xs" data-slot-export="${slotId}">書き出し</button>
+          <button type="button" class="btn btn-secondary btn-xs" data-slot-import="${slotId}">読込</button>
+          <button type="button" class="btn btn-danger btn-xs" data-slot-delete="${slotId}">削除</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  if (!listEl._boundSlotHandlers) {
+    listEl._boundSlotHandlers = true;
+    listEl.addEventListener('click', (e) => {
+      const loadBtn = e.target.closest('[data-slot-load]');
+      if (loadBtn) {
+        const sid = normalizeSaveSlotId(loadBtn.dataset.slotLoad);
+        if (loadGameFromStorage(sid)) {
+          closeSaveSlotsModal();
+          if (typeof hideMainMenuScreen === 'function') hideMainMenuScreen();
+          if (typeof switchTab === 'function') switchTab(gameState.activeTab || 'office');
+          if (typeof renderAll === 'function') renderAll();
+          updateContinueButtonUI();
+          if (typeof showToast === 'function') showToast(`スロット${sid}をロードしました`, 'success');
+        }
+        return;
+      }
+      const saveBtn = e.target.closest('[data-slot-save]');
+      if (saveBtn) {
+        const sid = normalizeSaveSlotId(saveBtn.dataset.slotSave);
+        const existing = getSavedGameSummary(sid);
+        if (existing && !window.confirm(`スロット${sid}（${existing.clubName}）へ現在の進行状況を上書き保存しますか？`)) return;
+        saveGameToStorage(true, sid);
+        updateContinueButtonUI();
+        renderSaveSlotsList();
+        if (typeof showToast === 'function') showToast(`スロット${sid}に保存しました`, 'success');
+        return;
+      }
+      const newBtn = e.target.closest('[data-slot-new]');
+      if (newBtn) {
+        const sid = normalizeSaveSlotId(newBtn.dataset.slotNew);
+        const existing = getSavedGameSummary(sid);
+        if (existing && !window.confirm(`スロット${sid}（${existing.clubName}）を上書きして新しく始めますか？`)) return;
+        window._pendingNewCareerSlot = sid;
+        closeSaveSlotsModal();
+        if (typeof openIntroModal === 'function') openIntroModal(true);
+        return;
+      }
+      const exportBtn = e.target.closest('[data-slot-export]');
+      if (exportBtn) {
+        exportSaveSlotToJson(normalizeSaveSlotId(exportBtn.dataset.slotExport));
+        return;
+      }
+      const importBtn = e.target.closest('[data-slot-import]');
+      if (importBtn) {
+        _pendingImportTargetSlot = normalizeSaveSlotId(importBtn.dataset.slotImport);
+        const fileIn = document.getElementById('input-import-save-json');
+        if (fileIn) {
+          fileIn.value = '';
+          fileIn.click();
+        }
+        return;
+      }
+      const delBtn = e.target.closest('[data-slot-delete]');
+      if (delBtn) {
+        const sid = normalizeSaveSlotId(delBtn.dataset.slotDelete);
+        if (!window.confirm(`スロット${sid}のセーブデータを削除しますか？`)) return;
+        deleteSaveSlot(sid);
+      }
+    });
+  }
+}
+
+function openSaveSlotsModal() {
+  const overlay = document.getElementById('save-slots-modal');
+  if (!overlay) return;
+  if (!overlay._boundSaveSlotsOverlay) {
+    overlay._boundSaveSlotsOverlay = true;
+    const closeBtn = document.getElementById('btn-close-save-slots');
+    if (closeBtn) closeBtn.addEventListener('click', closeSaveSlotsModal);
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) closeSaveSlotsModal();
+    });
+    const fileIn = document.getElementById('input-import-save-json');
+    if (fileIn) {
+      fileIn.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          importSaveSlotFromJsonText(String(reader.result || ''), _pendingImportTargetSlot);
+        };
+        reader.readAsText(file);
+      });
+    }
+  }
+  renderSaveSlotsList();
+  hydrateSaveFromIndexedDBAsync();
+  overlay.classList.remove('hidden');
+  if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
 }
 
 function showMainMenuScreen() {
@@ -1611,11 +1947,28 @@ function initMainMenuAndModals() {
   if (btnContinue) {
     btnContinue.addEventListener('click', () => {
       if (btnContinue.disabled) return;
-      if (loadGameFromStorage()) {
+      const activeId = getActiveSaveSlot();
+      const targetSummary = getSavedGameSummary(activeId) || (getAllSaveSlotSummaries().find(s => Boolean(s.summary)) || {}).summary;
+      const loadId = targetSummary ? targetSummary.slotId : activeId;
+      if (loadGameFromStorage(loadId)) {
         hideMainMenuScreen();
         switchTab(gameState.activeTab || 'office');
         renderAll();
       }
+    });
+  }
+
+  const btnMenuSlots = document.getElementById('btn-menu-slots');
+  if (btnMenuSlots) {
+    btnMenuSlots.addEventListener('click', openSaveSlotsModal);
+  }
+
+  const btnOpenSaveSlots = document.getElementById('btn-open-save-slots');
+  if (btnOpenSaveSlots) {
+    btnOpenSaveSlots.addEventListener('click', () => {
+      saveSettingsToStorage();
+      closeSettingsModal();
+      openSaveSlotsModal();
     });
   }
 
@@ -1778,10 +2131,13 @@ function initMainMenuAndModals() {
       const ok = window.confirm('保存されている進行データと殿堂記録をすべて消去しますか？');
       if (!ok) return;
       try {
-        localStorage.removeItem(SAVE_STORAGE_KEY);
+        for (let sid = 1; sid <= SAVE_SLOT_COUNT; sid++) {
+          localStorage.removeItem(getSlotStorageKey(sid));
+        }
+        localStorage.removeItem(ACTIVE_SLOT_STORAGE_KEY);
         localStorage.removeItem(RECORDS_STORAGE_KEY);
       } catch (e) {}
-      deleteSaveFromIndexedDB();
+      deleteSaveFromIndexedDB('all');
       updateContinueButtonUI();
       closeSettingsModal();
     });

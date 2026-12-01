@@ -5237,6 +5237,10 @@ function processSeasonEnd(isSkipped = false) {
   // シーズン終了時は移籍市場閉幕中のため未締結オファー・メガオファーを整理し、不要なオファータスクを残さない
   gameState.pendingMegaOffer = null;
 
+  if (!gameState.isGameOver && typeof evaluateOffseasonGmJobOffers === 'function') {
+    evaluateOffseasonGmJobOffers(playerClub, playerRank, wasInD2, finishedSeasonNum);
+  }
+
   if (!isSkipped && !gameState.isGameOver && typeof enqueueSeasonReviewDigest === 'function') {
     enqueueSeasonReviewDigest(playerClub, gameState.lastSettlement, seasonAwardsObj, seasonDivLabel);
   }
@@ -5580,7 +5584,11 @@ function openTransferNegotiationModal(candidateId) {
   const baseOvr = getPlayerOverallRating(target);
   const rep = playerClub.reputation || 4000;
   const repBlocked = (baseOvr >= 85 && rep < 5800) || (baseOvr >= 82 && rep < 4200);
-  const demandedFee = isFreeAgent ? 0 : calculateTransferFee(target);
+  const rivalInfo = (!isFreeAgent && sellerClub && typeof getRivalryInfo === 'function')
+    ? getRivalryInfo(playerClub.id, sellerClub.id)
+    : null;
+  const rawDemandedFee = isFreeAgent ? 0 : calculateTransferFee(target);
+  const demandedFee = (rivalInfo && rawDemandedFee > 0) ? Math.round(rawDemandedFee * 1.25) : rawDemandedFee;
   const demandedWage = Math.max(5, Math.round((target.wage || 20) * (isFreeAgent ? 1.05 : 1.15)));
   const demandedSalary = demandedWage * 52;
   const maxAllowedYears = isFreeAgent ? 3 : 4;
@@ -5616,6 +5624,8 @@ function openTransferNegotiationModal(candidateId) {
     playerId: target.id,
     sellerClubId: sellerClub ? sellerClub.id : null,
     sellerClubName: clubName,
+    isRivalClub: Boolean(rivalInfo),
+    rivalLabel: rivalInfo ? rivalInfo.label : '',
     offeredWage: demandedWage,
     offeredSalary: demandedSalary,
     offeredYears: demandedYears,
@@ -6149,7 +6159,7 @@ function renderNegotiationModal() {
     dealControlsHtml = `
       <div class="neg-control-group">
         <div class="neg-control-header">
-          <span class="neg-control-label">提示移籍金</span>
+          <span class="neg-control-label">提示移籍金 ${session.isRivalClub ? '<span class="neg-rival-note">ライバル割増 +25%</span>' : ''}</span>
           <span class="neg-control-val" id="neg-offered-fee-display">${formatMoney(session.offeredFee)}</span>
         </div>
         <div class="neg-slider-row">
@@ -8754,6 +8764,13 @@ function handleGmDutyAction(actionKey) {
     return;
   }
 
+  if (actionKey === 'open-gm-job-offers') {
+    if (typeof openGmJobOfferModal === 'function') {
+      openGmJobOfferModal();
+    }
+    return;
+  }
+
   if (actionKey === 'open-sponsor-selection') {
     if (typeof openSponsorSelectionModal === 'function') {
       openSponsorSelectionModal(getPlayerClub());
@@ -9534,6 +9551,7 @@ function startNextSeason() {
   gameState.selectedPlayerId = null;
   gameState.selectedSlotIndex = null;
   gameState.pendingMegaOffer = null;
+  gameState.pendingGmJobOffers = [];
   gameState.pendingLineupConsultation = null;
   gameState.pendingBoardCrisis = false;
   gameState.deadlineDayState = null;
@@ -13826,6 +13844,16 @@ function renderGmDuties() {
   duties.push(criticalDuty);
 
   // 2. 推奨タスク（RECOMMENDED）
+  if (gameState.isSeasonOver && Array.isArray(gameState.pendingGmJobOffers) && gameState.pendingGmJobOffers.length > 0) {
+    const offerNames = gameState.pendingGmJobOffers.map(o => o.clubName).slice(0, 3).join(' / ');
+    duties.push({
+      level: 'recommended',
+      badge: '推奨',
+      title: `他クラブGMオファー着信（${gameState.pendingGmJobOffers.length}件）`,
+      desc: offerNames || '他クラブからの就任打診を確認できます',
+      action: 'open-gm-job-offers'
+    });
+  }
   const activeIncomingOffers = isMarketWindowOpen
     ? (gameState.incomingOffers || []).filter(o =>
       (o.status === 'pending' || o.status === 'negotiating' || o.status === 'counter_agreed') && ((o.daysLeft ?? 1) > 0)
@@ -17311,12 +17339,68 @@ function closePlayerProfileModal() {
 }
 
 let introClubFilter = 'all';
+let introLeagueMode = 'd1';
+
+function getD2IntroClubDefinitions() {
+  const defs = (typeof CHAMPIONSHIP_CLUBS_DEFINITIONS !== 'undefined' && Array.isArray(CHAMPIONSHIP_CLUBS_DEFINITIONS))
+    ? CHAMPIONSHIP_CLUBS_DEFINITIONS
+    : [];
+  const tactics = ['gegenpress', 'possession', 'counter', 'wingplay'];
+  const formations = ['4-2-3-1', '4-3-3', '4-4-2', '3-5-2'];
+  return defs.map((c, idx) => {
+    const power = Number(c.basePower || 68);
+    let category = 'relegation';
+    let targetRank = 18;
+    let targetLabel = '21位以上(残留)';
+    let tier = 'ENG-D2 挑戦者';
+    if (power >= 73) {
+      category = 'title_ucl';
+      targetRank = 3;
+      targetLabel = '3位以内(自動昇格)';
+      tier = 'ENG-D2 昇格候補';
+    } else if (power >= 71) {
+      category = 'euro_race';
+      targetRank = 6;
+      targetLabel = '6位以内(昇格争い)';
+      tier = 'ENG-D2 上位陣';
+    } else if (power >= 69) {
+      category = 'mid_table';
+      targetRank = 12;
+      targetLabel = '12位以内';
+      tier = 'ENG-D2 中堅';
+    }
+    const emblem = (typeof CLUB_EMBLEM_MAP !== 'undefined' && CLUB_EMBLEM_MAP[c.id])
+      ? CLUB_EMBLEM_MAP[c.id]
+      : { symbol: c.shortName, primaryColor: c.primaryColor, secondaryColor: c.secondaryColor, pattern: c.pattern, shape: c.shape };
+    return {
+      ...c,
+      division: 'd2',
+      category,
+      targetRank,
+      targetLabel,
+      tier,
+      initialFunds: Math.round((20000 + Math.max(0, power - 66) * 2800) / 500) * 500,
+      supporters: 14000 + Math.max(0, power - 66) * 3500,
+      defaultFormation: formations[idx % formations.length],
+      defaultTactic: tactics[idx % tactics.length],
+      desc: `${c.city}を本拠地にENG-D1昇格を目指すセカンドディビジョン所属クラブ。`,
+      emblem
+    };
+  });
+}
+
+function getActiveIntroClubCatalog() {
+  return introLeagueMode === 'd2' ? getD2IntroClubDefinitions() : CLUB_DEFINITIONS;
+}
 
 /**
  * クラブを目標・実力別の排他的4区分でフィルター判定
  */
 function matchesClubFilter(clubDef, filter) {
   if (!filter || filter === 'all') return true;
+  if (clubDef && clubDef.division === 'd2' && clubDef.category) {
+    return clubDef.category === filter;
+  }
   if (typeof getClubSelectCategory === 'function') {
     return getClubSelectCategory(clubDef) === filter;
   }
@@ -17327,19 +17411,36 @@ function matchesClubFilter(clubDef, filter) {
  * チーム選択モーダルのフィルタータグに最新クラブ件数を同期
  */
 function syncIntroFilterTagCounts() {
+  const catalog = getActiveIntroClubCatalog();
+  const isD2 = introLeagueMode === 'd2';
+  const overlay = document.getElementById('intro-modal-overlay');
+  if (overlay) {
+    const catEl = overlay.querySelector('.modal-header .modal-category');
+    const badgeEl = overlay.querySelector('.modal-header .intro-badge');
+    if (catEl) catEl.textContent = isD2 ? 'ENG-D2 / GM就任' : 'ENG-D1 / GM就任';
+    if (badgeEl) badgeEl.textContent = `全${catalog.length}クラブ`;
+  }
   const container = document.getElementById('club-filter-tags');
   if (!container) return;
   const counts = {
-    all: CLUB_DEFINITIONS.length,
+    all: catalog.length,
     title_ucl: 0,
     euro_race: 0,
     mid_table: 0,
     relegation: 0
   };
-  CLUB_DEFINITIONS.forEach(c => {
-    const cat = typeof getClubSelectCategory === 'function' ? getClubSelectCategory(c) : 'mid_table';
+  catalog.forEach(c => {
+    const cat = isD2
+      ? (c.category || 'mid_table')
+      : (typeof getClubSelectCategory === 'function' ? getClubSelectCategory(c) : 'mid_table');
     if (typeof counts[cat] === 'number') counts[cat] += 1;
   });
+  const d2Labels = {
+    title_ucl: { label: '自動昇格圏', mobileLabel: '自動昇格' },
+    euro_race: { label: 'PO圏狙い', mobileLabel: 'PO圏' },
+    mid_table: { label: '中位定着', mobileLabel: '中位定着' },
+    relegation: { label: 'D2残留', mobileLabel: 'D2残留' }
+  };
   container.querySelectorAll('.btn-filter-tag[data-filter]').forEach(btn => {
     const f = btn.dataset.filter;
     const pcSpan = btn.querySelector('.filter-label-pc');
@@ -17347,6 +17448,16 @@ function syncIntroFilterTagCounts() {
     if (f === 'all') {
       const pcText = `すべて (${counts.all})`;
       const spText = 'すべて';
+      if (pcSpan && spSpan) {
+        pcSpan.textContent = pcText;
+        spSpan.textContent = spText;
+      } else {
+        btn.textContent = pcText;
+      }
+    } else if (isD2 && d2Labels[f]) {
+      const cat = d2Labels[f];
+      const pcText = `${cat.label} (${counts[f] || 0})`;
+      const spText = cat.mobileLabel || cat.label;
       if (pcSpan && spSpan) {
         pcSpan.textContent = pcText;
         spSpan.textContent = spText;
@@ -17368,10 +17479,10 @@ function syncIntroFilterTagCounts() {
 }
 
 /**
- * GM就任モーダル：左ペインの20クラブ選択リストを描画
+ * GM就任モーダル：クラブ選択リストの取得
  */
 function getFilteredIntroClubs() {
-  return CLUB_DEFINITIONS.filter(c => matchesClubFilter(c, introClubFilter));
+  return getActiveIntroClubCatalog().filter(c => matchesClubFilter(c, introClubFilter));
 }
 
 function showPrevIntroClub() {
@@ -17429,7 +17540,8 @@ function renderIntroClubDetail() {
 
   const filtered = getFilteredIntroClubs();
   const currentIndex = Math.max(0, filtered.findIndex(c => c.id === gameState.selectedClubId));
-  const club = filtered[currentIndex] || CLUB_DEFINITIONS.find(c => c.id === gameState.selectedClubId) || CLUB_DEFINITIONS[0];
+  const catalog = getActiveIntroClubCatalog();
+  const club = filtered[currentIndex] || catalog.find(c => c.id === gameState.selectedClubId) || catalog[0] || CLUB_DEFINITIONS[0];
   const tacticDef = TACTICS_DEFINITIONS[club.defaultTactic] || TACTICS_DEFINITIONS.possession;
 
   if (pagerText) {
@@ -17440,10 +17552,20 @@ function renderIntroClubDetail() {
     selectEl.value = club.id;
   }
 
-  const catKey = typeof getClubSelectCategory === 'function' ? getClubSelectCategory(club) : 'mid_table';
-  const catMeta = (typeof CLUB_SELECT_CATEGORIES !== 'undefined' && CLUB_SELECT_CATEGORIES[catKey])
-    ? CLUB_SELECT_CATEGORIES[catKey]
-    : { label: '中位定着', badgeClass: 'cat-mid-table' };
+  const d2CatMetaMap = {
+    title_ucl: { label: '自動昇格圏', badgeClass: 'cat-title-ucl' },
+    euro_race: { label: 'PO圏狙い', badgeClass: 'cat-euro-race' },
+    mid_table: { label: '中位定着', badgeClass: 'cat-mid-table' },
+    relegation: { label: 'D2残留', badgeClass: 'cat-relegation' }
+  };
+  const catKey = (club.division === 'd2' && club.category)
+    ? club.category
+    : (typeof getClubSelectCategory === 'function' ? getClubSelectCategory(club) : 'mid_table');
+  const catMeta = (club.division === 'd2' && d2CatMetaMap[catKey])
+    ? d2CatMetaMap[catKey]
+    : ((typeof CLUB_SELECT_CATEGORIES !== 'undefined' && CLUB_SELECT_CATEGORIES[catKey])
+      ? CLUB_SELECT_CATEGORIES[catKey]
+      : { label: '中位定着', badgeClass: 'cat-mid-table' });
 
   detailEl.innerHTML = `
     <div class="detail-header-card">
@@ -17509,6 +17631,12 @@ function openIntroModal(allowCancel = false) {
     cancelBtn.classList.toggle('hidden', !allowCancel);
   }
 
+  introLeagueMode = 'd1';
+  document.querySelectorAll('#intro-league-toggle .intro-league-btn').forEach(b => {
+    const isD1Btn = b.dataset.introLeague === 'd1';
+    b.classList.toggle('active', isD1Btn);
+    b.setAttribute('aria-selected', isD1Btn ? 'true' : 'false');
+  });
   introClubFilter = 'all';
   syncIntroFilterTagCounts();
   document.querySelectorAll('#club-filter-tags .btn-filter-tag').forEach(b => {
@@ -17533,6 +17661,11 @@ function confirmIntroAndStartGame() {
   if (overlay) overlay.classList.add('hidden');
   setBodyModalLock(false);
   gameState.hasStartedOnce = true;
+
+  if (window._pendingNewCareerSlot && typeof setActiveSaveSlot === 'function') {
+    setActiveSaveSlot(window._pendingNewCareerSlot);
+    window._pendingNewCareerSlot = null;
+  }
 
   if (typeof hideMainMenuScreen === 'function') {
     hideMainMenuScreen();
@@ -17571,11 +17704,17 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
   const usedNames = new Set();
   playerIdCounter = 1;
 
-  const validClub = CLUB_DEFINITIONS.find(d => d.id === playerClubId) || CLUB_DEFINITIONS[4];
+  const d2DefMatch = getD2IntroClubDefinitions().find(d => d.id === playerClubId) || null;
+  const d1DefMatch = CLUB_DEFINITIONS.find(d => d.id === playerClubId) || null;
+  const isD2Start = Boolean(d2DefMatch && !d1DefMatch);
+  const validClub = d2DefMatch || d1DefMatch || CLUB_DEFINITIONS[4];
   gameState.selectedClubId = validClub.id;
+  gameState.playerDivision = isD2Start ? 'd2' : 'd1';
+  gameState.selectedLeagueDivision = gameState.playerDivision;
 
   gameState.season = 1;
   gameState.currentWeek = 0;
+  gameState.totalWeeks = isD2Start ? 46 : 38;
   gameState.isSeasonOver = false;
   gameState.isGameOver = false;
   gameState.isSimulating = false;
@@ -17671,7 +17810,7 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
   const usedManagerIndexes = new Set();
 
   gameState.clubs = CLUB_DEFINITIONS.map((def, cIdx) => {
-    const isPlayer = def.id === gameState.selectedClubId;
+    const isPlayer = !isD2Start && def.id === gameState.selectedClubId;
     const normTactic = normalizeTacticKey(def.defaultTactic);
     const formKey = def.defaultFormation && FORMATIONS[def.defaultFormation] ? def.defaultFormation : '4-3-3';
 
@@ -17742,10 +17881,36 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
     });
   }
 
-  gameState.schedule = generateSeasonSchedule(gameState.clubs);
-  gameState.calendar = generateSeasonCalendar(2025 + gameState.season, gameState.schedule);
-  if (typeof initSeasonCompetitions === 'function') {
-    initSeasonCompetitions();
+  if (isD2Start && typeof initChampionshipLeague === 'function') {
+    gameState.competitions = {};
+    initChampionshipLeague();
+    const d2Clubs = (gameState.competitions.championship && gameState.competitions.championship.clubs) || [];
+    const chosenD2 = d2Clubs.find(c => c && c.id === gameState.selectedClubId);
+    if (chosenD2) {
+      chosenD2.isPlayer = true;
+      chosenD2.division = 'd2';
+      chosenD2.funds = validClub.initialFunds;
+      chosenD2.supporters = validClub.supporters;
+      chosenD2.targetRank = validClub.targetRank;
+      chosenD2.targetLabel = validClub.targetLabel;
+      chosenD2.coaches = createInitialCoaches(true);
+      if (typeof ensureValidSquadAndStarters === 'function') ensureValidSquadAndStarters(chosenD2);
+    }
+    const d2Schedule = generateSeasonSchedule(d2Clubs);
+    gameState.schedule = d2Schedule;
+    gameState.calendar = generateSeasonCalendar(2025 + gameState.season, gameState.schedule, 46);
+    if (typeof initSeasonCompetitions === 'function') {
+      initSeasonCompetitions();
+      if (gameState.competitions.championship) {
+        gameState.competitions.championship.schedule = d2Schedule;
+      }
+    }
+  } else {
+    gameState.schedule = generateSeasonSchedule(gameState.clubs);
+    gameState.calendar = generateSeasonCalendar(2025 + gameState.season, gameState.schedule, 38);
+    if (typeof initSeasonCompetitions === 'function') {
+      initSeasonCompetitions();
+    }
   }
   if (typeof ensureClubRealismFields === 'function') {
     getAllManagedLeagueClubs().forEach(c => ensureClubRealismFields(c));
@@ -17788,6 +17953,8 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
   gameState.monthlyPlayerBaseline = {};
   gameState.clubHallOfFame = { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, titleRaceNewsSeason: null, seasonTimeline: [], seasonTopTransfer: null };
   gameState.pressConferenceState = { lastDayIdx: -99, triggeredKeys: {}, streakWin: 0, streakLoss: 0, queuedScenario: null };
+  gameState.rivalryRecord = {};
+  gameState.pendingGmJobOffers = [];
   gameState.recordsSubtab = 'hall';
   gameState.hallOfFameSortKey = 'goals';
   gameState.selectedAwardSeason = null;
@@ -18489,7 +18656,29 @@ function initGame() {
     btnOpenIntro.addEventListener('click', () => openIntroModal(true));
   }
 
-  // GM就任モーダル内のイベント（フィルタータグ・クラブ選択・詳細同期）
+  // GM就任モーダル内のイベント（リーグ切替・フィルタータグ・クラブ選択・詳細同期）
+  const introLeagueToggle = document.getElementById('intro-league-toggle');
+  if (introLeagueToggle) {
+    introLeagueToggle.addEventListener('click', (e) => {
+      const btn = e.target.closest('.intro-league-btn[data-intro-league]');
+      if (!btn || btn.dataset.introLeague === introLeagueMode) return;
+      introLeagueMode = btn.dataset.introLeague === 'd2' ? 'd2' : 'd1';
+      introLeagueToggle.querySelectorAll('.intro-league-btn').forEach(b => {
+        const isAct = b.dataset.introLeague === introLeagueMode;
+        b.classList.toggle('active', isAct);
+        b.setAttribute('aria-selected', isAct ? 'true' : 'false');
+      });
+      introClubFilter = 'all';
+      document.querySelectorAll('#club-filter-tags .btn-filter-tag').forEach(b => {
+        b.classList.toggle('active', b.dataset.filter === 'all');
+      });
+      syncIntroFilterTagCounts();
+      const firstList = getFilteredIntroClubs();
+      if (firstList.length > 0) gameState.selectedClubId = firstList[0].id;
+      renderIntroClubList();
+    });
+  }
+
   const clubFilterTags = document.getElementById('club-filter-tags');
   if (clubFilterTags) {
     clubFilterTags.addEventListener('click', (e) => {
@@ -18569,6 +18758,7 @@ function initGame() {
   const btnCancelIntro = document.getElementById('btn-cancel-intro');
   if (btnCancelIntro) {
     btnCancelIntro.addEventListener('click', () => {
+      window._pendingNewCareerSlot = null;
       const overlayEl = document.getElementById('intro-modal-overlay');
       if (overlayEl) overlayEl.classList.add('hidden');
       setBodyModalLock(false);
@@ -23470,7 +23660,18 @@ function handleBoardRelegationRestart(newClubId) {
   gameState.selectedLeagueDivision = nextClub.division;
   nextClub.boardConfidence = 75;
   gameState.pendingBoardCrisis = false;
-  gameState.clubHallOfFame = { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, titleRaceNewsSeason: null };
+  gameState.pendingGmJobOffers = [];
+  const prevCareerTimeline = (gameState.clubHallOfFame && Array.isArray(gameState.clubHallOfFame.seasonTimeline))
+    ? [...gameState.clubHallOfFame.seasonTimeline]
+    : [];
+  gameState.clubHallOfFame = {
+    players: {},
+    singleSeasonRecords: {},
+    milestonesIssued: {},
+    titleRaceNewsSeason: null,
+    seasonTimeline: prevCareerTimeline,
+    seasonTopTransfer: null
+  };
   gameState.incomingOffers = [];
   gameState.outgoingOffers = [];
   gameState.incomingTransferOffer = null;
@@ -26999,6 +27200,8 @@ function recordClubSeasonTimelineEntry(playerClub, activeStandings, playerRank, 
   const entry = {
     season: sNum,
     yearStr: yearStr || getCurrentSeasonYearStr(sNum),
+    clubId: playerClub.id || '',
+    clubName: playerClub.name || '',
     division: divLabel,
     clubCount,
     rank: Number(playerRank || 1),
@@ -27040,6 +27243,8 @@ function buildCurrentSeasonTimelinePreview(playerClub) {
   return {
     season: sNum,
     yearStr: getCurrentSeasonYearStr(sNum),
+    clubId: playerClub.id || '',
+    clubName: playerClub.name || '',
     division: isD2 ? 'ENG-D2' : 'ENG-D1',
     clubCount: Math.max(18, sorted.length || (isD2 ? 24 : 20)),
     rank,
@@ -28398,11 +28603,16 @@ function renderClubRecordsView() {
         : '';
       const subLine = [titlesHtml, mvpHtml, transferHtml].filter(Boolean).join('');
 
+      const clubBadgeHtml = e.clubName
+        ? `<span class="club-timeline-club">${escapeCommHtml(e.clubName)}</span>`
+        : '';
+
       return `
         <div class="club-timeline-row ${e.isCurrent ? 'is-current' : ''}">
           <div class="club-timeline-row-top">
             <div class="club-timeline-season-group">
               <strong class="club-timeline-year mono">S${e.season} (${escapeCommHtml(e.yearStr)})</strong>
+              ${clubBadgeHtml}
               <span class="club-timeline-div mono ${divCls}">${escapeCommHtml(e.division)}</span>
             </div>
             <div class="club-timeline-rank-group mono">
@@ -28418,6 +28628,37 @@ function renderClubRecordsView() {
         </div>
       `;
     }).join('');
+
+    const rivalryMap = (gameState.rivalryRecord && typeof gameState.rivalryRecord === 'object')
+      ? gameState.rivalryRecord
+      : {};
+    const rivalryEntries = Object.values(rivalryMap)
+      .filter(r => r && ((r.wins || 0) + (r.draws || 0) + (r.losses || 0)) > 0)
+      .sort((a, b) => ((b.wins || 0) + (b.draws || 0) + (b.losses || 0)) - ((a.wins || 0) + (a.draws || 0) + (a.losses || 0)));
+    const rivalryHtml = rivalryEntries.length > 0
+      ? `
+        <div class="flat-section-label mono">ライバル対戦通算成績</div>
+        <div class="rivalry-record-list">
+          ${rivalryEntries.map(r => {
+            const total = (r.wins || 0) + (r.draws || 0) + (r.losses || 0);
+            const oppObj = typeof getClubById === 'function' ? getClubById(r.clubId) : null;
+            const oppDisplayName = (oppObj && oppObj.name) || r.clubName || r.clubId;
+            return `
+              <div class="rivalry-record-row">
+                <div class="rivalry-record-left">
+                  <strong class="rivalry-record-opp">${escapeCommHtml(oppDisplayName)}</strong>
+                  <span class="rivalry-record-label">${escapeCommHtml(r.label || 'ダービー')}</span>
+                </div>
+                <div class="rivalry-record-right mono">
+                  <span class="rivalry-record-wdl">${total}戦 <strong class="accent-green">${r.wins || 0}勝</strong> ${r.draws || 0}分 <strong class="text-danger">${r.losses || 0}敗</strong></span>
+                  <span class="rivalry-record-goals">${r.gf || 0}得点 ${r.ga || 0}失点</span>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `
+      : '';
 
     contentHtml = `
       <div class="club-timeline-summary">
@@ -28444,6 +28685,7 @@ function renderClubRecordsView() {
       <div class="club-timeline-list">
         ${rowsHtml || '<div class="comm-empty-msg">シーズンを進めると年度別の記録が蓄積されます。</div>'}
       </div>
+      ${rivalryHtml}
     `;
   } else {
     if (monthlyAwardsList.length === 0) {
@@ -30971,6 +31213,82 @@ function buildPressConferenceScenario(triggerType, payload = {}) {
       };
     }
 
+    if (subType === 'derby_win') {
+      const rivalLabel = payload.rivalLabel || 'ダービーマッチ';
+      return {
+        key: `derby_win_${seasonNum}_${payload.rivalKey || oppName}_${week}`,
+        bypassCooldown: true,
+        category: `${rivalLabel} 勝利会見`,
+        dateLabel,
+        title: `${oppName} との${rivalLabel}制覇後会見`,
+        question: `宿敵${oppName}を撃破しました。ファンが熱狂するこの勝利についてコメントをお願いします。`,
+        choices: [
+          {
+            stance: 'サポーターと歓喜共有',
+            speech: `この街の誇りを守る勝利です。スタンドの声援が選手を最後まで押し上げました。`,
+            hint: 'ファン支持が大きく上昇・選手士気+2',
+            effects: { board: 2, fansPct: 2.2, chem: 1 },
+            newsHeadline: `${clubName} GM「街の誇りを守った」${rivalLabel}勝利に歓喜`,
+            newsLead: `宿敵${oppName}撃破の立役者としてサポーターへの感謝を語った。`
+          },
+          {
+            stance: '覇権維持へ冷静',
+            speech: `ダービー勝利は大きな意味を持ちますが、我々の目標はシーズン最終順位です。次へ向かいます。`,
+            hint: '理事会評価+3・堅実な評価',
+            effects: { board: 3, fansPct: 1.0, chem: 2 },
+            newsHeadline: `${clubName} GM、${rivalLabel}勝利にも浮かれず次節へ照準`,
+            newsLead: `ライバル撃破の価値を認めつつも、冷静なクラブ運営姿勢を示した。`
+          },
+          {
+            stance: 'チームの団結を称賛',
+            speech: `重圧のかかる一戦で選手たちが闘志を前面に出してくれました。最高の一体表現です。`,
+            hint: '選手士気・連携が大きく上昇',
+            effects: { board: 1, fansPct: 1.4, chem: 4 },
+            newsHeadline: `${clubName} GM、${rivalLabel}制覇の原動力に「結束」を挙げる`,
+            newsLead: `宿敵との大一番を勝ち抜いた選手たちのメンタルを称賛した。`
+          }
+        ]
+      };
+    }
+
+    if (subType === 'derby_loss') {
+      const rivalLabel = payload.rivalLabel || 'ダービーマッチ';
+      return {
+        key: `derby_loss_${seasonNum}_${payload.rivalKey || oppName}_${week}`,
+        bypassCooldown: true,
+        category: `${rivalLabel} 敗戦後会見`,
+        dateLabel,
+        title: `${oppName} との${rivalLabel}敗戦会見`,
+        question: `宿敵${oppName}に苦杯を喫しました。サポーターの落胆も大きい中、次へ向けた方針を聞かせてください。`,
+        choices: [
+          {
+            stance: 'リベンジを宣言',
+            speech: `悔しい敗戦を絶対に忘れません。次の直接対決とシーズン終盤で必ずやり返します。`,
+            hint: 'ファン支持を回復・選手士気やや上昇',
+            effects: { board: 1, fansPct: 1.2, chem: 2 },
+            newsHeadline: `${clubName} GM、${rivalLabel}敗戦を受け「次の対決で必ず雪辱」`,
+            newsLead: `宿敵に敗れた悔しさを隠さず、リベンジへの闘志を語った。`
+          },
+          {
+            stance: '現場保護と修正',
+            speech: `結果の責任はクラブ全体で負います。選手たちには顔を上げて次節に集中してもらいます。`,
+            hint: '選手士気・連携の悪化を抑制',
+            effects: { board: 0, fansPct: 0.4, chem: 3 },
+            newsHeadline: `${clubName} GM、ダービー敗戦の選手をかばい前を向く`,
+            newsLead: `ロッカールームの動揺を抑えるべく現場への信頼を強調した。`
+          },
+          {
+            stance: '基準の厳格化',
+            speech: `ダービーで求められる強度に達していませんでした。全員で基準を見直します。`,
+            hint: '理事会評価回復 / 選手士気微減',
+            effects: { board: 3, fansPct: 0.6, chem: -1 },
+            newsHeadline: `${clubName} GM「ダービーの強度が不足」と危機感`,
+            newsLead: `宿敵相手の内容を厳しく総括し、次戦への修正を要求した。`
+          }
+        ]
+      };
+    }
+
     if (subType === 'loss_streak') {
       return {
         key: `loss_streak_${seasonNum}_${Math.floor((curDay ? curDay.dayIndex : week) / 20)}`,
@@ -31180,16 +31498,65 @@ function maybeTriggerPostMatchPressConference(matchData) {
     pcs.streakLoss = 0;
   }
 
+  const compType = matchData.compType || matchData.competition || '';
+  const roundKey = String(matchData.roundKey || matchData.roundLabel || '').toUpperCase();
+  const isOfficialMatch = !compType.includes('preseason');
+  const rivalInfo = (isOfficialMatch && oppClub && typeof getRivalryInfo === 'function')
+    ? getRivalryInfo(playerClub.id, oppClub.id)
+    : null;
+
+  if (rivalInfo && oppClub) {
+    const outcome = myGoals > oppGoals ? 'win' : (myGoals < oppGoals ? 'loss' : 'draw');
+    if (typeof recordRivalryMatchOutcome === 'function') {
+      recordRivalryMatchOutcome(oppClub, rivalInfo, outcome, myGoals, oppGoals);
+    }
+    if (outcome === 'win') {
+      playerClub.boardConfidence = clamp(Math.round((playerClub.boardConfidence ?? 75) + 3), 0, 100);
+      const baseFans = Math.max(1000, playerClub.supporters || 50000);
+      playerClub.supporters = Math.max(1000, baseFans + Math.round(baseFans * 0.015));
+      (playerClub.players || []).forEach(pl => {
+        if (!pl || pl.isRetired || (pl.loanStatus && pl.loanStatus.isLoanOut)) return;
+        pl.morale = clamp(Math.round((typeof pl.morale === 'number' ? pl.morale : 75) + 4), 10, 99);
+      });
+      if (typeof calculateClubChemistryAndFamiliarity === 'function') {
+        calculateClubChemistryAndFamiliarity(playerClub);
+      }
+      if (typeof addDailyLog === 'function') {
+        addDailyLog(`【${rivalInfo.label}勝利】${oppClub.name} 撃破（${myGoals}-${oppGoals}）。理事会信頼+3・選手士気+4・ファン支持上昇。`);
+      }
+    } else if (outcome === 'loss') {
+      playerClub.boardConfidence = clamp(Math.round((playerClub.boardConfidence ?? 75) - 3), 0, 100);
+      (playerClub.players || []).forEach(pl => {
+        if (!pl || pl.isRetired || (pl.loanStatus && pl.loanStatus.isLoanOut)) return;
+        pl.morale = clamp(Math.round((typeof pl.morale === 'number' ? pl.morale : 75) - 3), 10, 99);
+      });
+      if (typeof calculateClubChemistryAndFamiliarity === 'function') {
+        calculateClubChemistryAndFamiliarity(playerClub);
+      }
+      if (typeof addDailyLog === 'function') {
+        addDailyLog(`【${rivalInfo.label}敗戦】${oppClub.name} に敗北（${myGoals}-${oppGoals}）。理事会信頼-3・選手士気-3。`);
+      }
+    }
+  }
+
   if (typeof appSettings !== 'undefined' && appSettings.pressConferenceEnabled === false) return false;
   if (typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason) return false;
 
-  const compType = matchData.compType || matchData.competition || '';
-  const roundKey = String(matchData.roundKey || matchData.roundLabel || '').toUpperCase();
-  if (myGoals > oppGoals && roundKey.includes('FINAL') && !compType.includes('preseason')) {
+  if (myGoals > oppGoals && roundKey.includes('FINAL') && isOfficialMatch) {
     return maybeTriggerPressConference('post_match_milestone', {
       subType: 'cup_win',
       compCode: compType || 'cup',
       compLabel: matchData.compLabel || 'カップ戦',
+      week: gameState.currentWeek
+    });
+  }
+
+  if (rivalInfo && oppClub && myGoals !== oppGoals) {
+    return maybeTriggerPressConference('post_match_milestone', {
+      subType: myGoals > oppGoals ? 'derby_win' : 'derby_loss',
+      rivalKey: rivalInfo.key,
+      rivalLabel: rivalInfo.label,
+      oppName: oppClub.name || '宿敵クラブ',
       week: gameState.currentWeek
     });
   }
@@ -31337,4 +31704,326 @@ function openPressConferenceModal(scenario) {
 
   modal.classList.remove('hidden');
   if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+}
+
+// ==========================================================================
+// 拡張: ダービー判定 / ライバル通算戦績 / オフシーズン他クラブGM就任オファー
+// ==========================================================================
+function getRivalryInfo(clubIdA, clubIdB) {
+  if (!clubIdA || !clubIdB || clubIdA === clubIdB) return null;
+  const matchups = (typeof DERBY_MATCHUPS !== 'undefined' && Array.isArray(DERBY_MATCHUPS)) ? DERBY_MATCHUPS : [];
+  for (const d of matchups) {
+    if (!d) continue;
+    if ((d.a === clubIdA && d.b === clubIdB) || (d.a === clubIdB && d.b === clubIdA)) {
+      return d;
+    }
+  }
+  const londonIds = (typeof LONDON_DERBY_CLUB_IDS !== 'undefined' && Array.isArray(LONDON_DERBY_CLUB_IDS)) ? LONDON_DERBY_CLUB_IDS : [];
+  if (londonIds.includes(clubIdA) && londonIds.includes(clubIdB)) {
+    return {
+      key: `london_derby_${[clubIdA, clubIdB].sort().join('_')}`,
+      label: 'ロンドン・ダービー',
+      kind: 'derby',
+      theme: 'crimson',
+      attendanceBoost: 0.14,
+      fanWinMult: 1.6
+    };
+  }
+  return null;
+}
+
+function recordRivalryMatchOutcome(oppClub, rivalInfo, outcome, gf = 0, ga = 0) {
+  if (!oppClub || !oppClub.id) return null;
+  if (!gameState.rivalryRecord || typeof gameState.rivalryRecord !== 'object') {
+    gameState.rivalryRecord = {};
+  }
+  const id = oppClub.id;
+  if (!gameState.rivalryRecord[id] || typeof gameState.rivalryRecord[id] !== 'object') {
+    gameState.rivalryRecord[id] = {
+      clubId: id,
+      clubName: oppClub.name || id,
+      label: (rivalInfo && rivalInfo.label) || 'ダービー',
+      wins: 0,
+      draws: 0,
+      losses: 0,
+      gf: 0,
+      ga: 0,
+      lastSeason: gameState.season || 1,
+      lastScore: `${gf}-${ga}`
+    };
+  }
+  const rec = gameState.rivalryRecord[id];
+  rec.clubName = oppClub.name || rec.clubName;
+  if (rivalInfo && rivalInfo.label) rec.label = rivalInfo.label;
+  if (outcome === 'win') rec.wins += 1;
+  else if (outcome === 'loss') rec.losses += 1;
+  else rec.draws += 1;
+  rec.gf = (rec.gf || 0) + Number(gf || 0);
+  rec.ga = (rec.ga || 0) + Number(ga || 0);
+  rec.lastSeason = gameState.season || 1;
+  rec.lastScore = `${gf}-${ga}`;
+  return rec;
+}
+
+function evaluateOffseasonGmJobOffers(playerClub, playerRank, wasInD2, finishedSeasonNum) {
+  if (!playerClub || gameState.isGameOver) {
+    gameState.pendingGmJobOffers = [];
+    return [];
+  }
+  const boardConf = typeof playerClub.boardConfidence === 'number' ? playerClub.boardConfidence : 75;
+  const targetRank = Number(playerClub.targetRank || (wasInD2 ? 3 : 4));
+  const achieved = Number(playerRank || 10) <= targetRank;
+  const allClubs = (typeof getAllManagedLeagueClubs === 'function') ? getAllManagedLeagueClubs() : [];
+  const d2Comp = gameState.competitions && gameState.competitions.championship;
+  const d2Set = new Set(((d2Comp && Array.isArray(d2Comp.clubs)) ? d2Comp.clubs : []).map(c => c && c.id).filter(Boolean));
+  const candidates = allClubs.filter(c => c && c.id && c.id !== playerClub.id && !c.isPlayer);
+  if (candidates.length === 0) {
+    gameState.pendingGmJobOffers = [];
+    return [];
+  }
+
+  // 極端な不振時は打診なし、それ以外は手腕に応じたオファー候補を選出
+  if (!achieved && boardConf < 42 && Number(playerRank || 20) > (wasInD2 ? 16 : 14)) {
+    gameState.pendingGmJobOffers = [];
+    return [];
+  }
+
+  const playerRep = Number(playerClub.reputation || 4500);
+  const seasonScore = (achieved ? 1400 : 0) + (wasInD2 ? Math.max(0, 10 - Number(playerRank || 10)) * 120 : Math.max(0, 12 - Number(playerRank || 12)) * 150) + boardConf * 12;
+  const targetRepCenter = clamp(playerRep + (achieved ? 650 : -300) + (seasonScore > 2000 ? 450 : 0), 2200, 9200);
+
+  const scored = candidates.map(c => {
+    const cRep = Number(c.reputation || 4000);
+    const inD2 = d2Set.has(c.id) || c.division === 'd2';
+    const repGap = Math.abs(cRep - targetRepCenter);
+    // 1部上位や野心的な2部上位がオファーを出しやすいよう調整
+    const divBonus = (!wasInD2 || achieved || Number(playerRank || 24) <= 6) ? (inD2 ? 450 : 0) : (inD2 ? 0 : 800);
+    return { club: c, inD2, score: repGap + divBonus - Math.min(400, (c.transferBudget || 0) / 100) };
+  }).sort((a, b) => a.score - b.score);
+
+  const picked = [];
+  const wantD1 = scored.find(x => !x.inD2);
+  const wantD2 = scored.find(x => x.inD2);
+  if (wantD1 && (achieved || !wasInD2 || Number(playerRank || 24) <= 6)) picked.push(wantD1);
+  if (wantD2 && !picked.includes(wantD2)) picked.push(wantD2);
+  for (const item of scored) {
+    if (picked.length >= 3) break;
+    if (!picked.includes(item)) picked.push(item);
+  }
+
+  const offers = picked.slice(0, 3).map(({ club, inD2 }) => {
+    const divLabel = inD2 ? 'ENG-D2' : 'ENG-D1';
+    const rankNum = Number(club.rank || 0);
+    const rankLabel = rankNum > 0 ? `${divLabel} ${rankNum}位` : divLabel;
+    const reason = achieved
+      ? `${playerClub.name}での${wasInD2 ? '手腕と昇格圏争い' : `Season ${finishedSeasonNum}の目標達成`}を高く評価`
+      : `豊富なリーグ指揮経験と再建能力を見込んで打診`;
+    return {
+      clubId: club.id,
+      clubName: club.name,
+      shortCode: club.shortCode || '',
+      division: inD2 ? 'd2' : 'd1',
+      divisionLabel: divLabel,
+      lastRankLabel: rankLabel,
+      reputation: Math.round(club.reputation || 4000),
+      transferBudget: Math.round(club.transferBudget || 0),
+      wageBudgetWeekly: Math.round(club.wageBudgetWeekly || 0),
+      targetRank: club.targetRank || (inD2 ? 6 : 10),
+      targetLabel: club.targetLabel || (inD2 ? '昇格プレーオフ圏' : 'リーグ上位挑戦'),
+      reason
+    };
+  });
+
+  gameState.pendingGmJobOffers = offers;
+  if (offers.length > 0 && typeof addNewsItem === 'function') {
+    addNewsItem({
+      category: '人事ニュース',
+      headline: `他クラブ ${offers.length}団体が当クラブGMへ正式就任オファー`,
+      lead: `${offers.map(o => o.clubName).join('、')} が来季に向けたGM招聘を打診していることが判明。本部のタスクから詳細を確認できる。`,
+      highlight: true,
+      clubId: playerClub.id
+    });
+  }
+  return offers;
+}
+
+function bindGmJobOfferModalEvents() {
+  const modal = document.getElementById('gm-job-offer-modal');
+  if (!modal || modal._boundGmOfferEvents) return;
+  modal._boundGmOfferEvents = true;
+
+  const closeBtn = document.getElementById('btn-close-gm-job-offer');
+  const declineBtn = document.getElementById('btn-decline-gm-job-offers');
+  if (closeBtn) closeBtn.addEventListener('click', closeGmJobOfferModal);
+  if (declineBtn) {
+    declineBtn.addEventListener('click', () => {
+      gameState.pendingGmJobOffers = [];
+      closeGmJobOfferModal();
+      if (typeof showToast === 'function') {
+        showToast('他クラブからのGMオファーを辞退し、現クラブへの残留を決定しました。', 'info');
+      }
+      if (typeof renderAll === 'function') renderAll();
+      if (typeof saveGameToStorage === 'function') saveGameToStorage(false);
+    });
+  }
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeGmJobOfferModal();
+  });
+}
+
+function closeGmJobOfferModal() {
+  const modal = document.getElementById('gm-job-offer-modal');
+  if (modal) modal.classList.add('hidden');
+  if (typeof setBodyModalLock === 'function') setBodyModalLock(false);
+}
+
+function openGmJobOfferModal() {
+  bindGmJobOfferModalEvents();
+  const modal = document.getElementById('gm-job-offer-modal');
+  const subEl = document.getElementById('gm-job-offer-subtitle');
+  const listEl = document.getElementById('gm-job-offer-list');
+  if (!modal || !listEl) return;
+
+  const offers = Array.isArray(gameState.pendingGmJobOffers) ? gameState.pendingGmJobOffers : [];
+  const curClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (subEl) {
+    subEl.textContent = offers.length > 0
+      ? `${curClub ? curClub.name : '現クラブ'}での手腕を評価するクラブからの招聘オファーが届いています（通算年別ヒストリーは引継）`
+      : '現在届いている他クラブからのGM就任オファーはありません。';
+  }
+
+  if (offers.length === 0) {
+    listEl.innerHTML = '<div class="comm-empty-msg">現在有効なGMオファーはありません。</div>';
+  } else {
+    listEl.innerHTML = offers.map(o => {
+      const clubObj = typeof getClubById === 'function' ? getClubById(o.clubId) : null;
+      const embHtml = (clubObj && typeof getClubEmblemSvg === 'function')
+        ? getClubEmblemSvg(clubObj, 32, 'gm-job-offer-emblem')
+        : '';
+      const divCls = o.division === 'd2' ? 'accent-gold' : 'accent-green';
+      return `
+        <div class="gm-job-offer-row">
+          <div class="gm-job-offer-head">
+            <div class="gm-job-offer-club-group">
+              ${embHtml}
+              <div class="gm-job-offer-names">
+                <strong class="gm-job-offer-club">${escapeCommHtml(o.clubName)}</strong>
+                <span class="gm-job-offer-div mono ${divCls}">${escapeCommHtml(o.lastRankLabel || o.divisionLabel)}</span>
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm gm-job-offer-accept-btn" data-accept-gm-club="${escapeCommHtml(o.clubId)}">就任を受諾</button>
+          </div>
+          <div class="gm-job-offer-metrics mono">
+            <span>補強予算 ${formatMoney(o.transferBudget)}</span>
+            <span>週給枠 ${formatMoney(o.wageBudgetWeekly)}/週</span>
+            <span>来季目標 ${escapeCommHtml(o.targetLabel)}</span>
+          </div>
+          <div class="gm-job-offer-reason">${escapeCommHtml(o.reason || '')}</div>
+        </div>
+      `;
+    }).join('');
+
+    listEl.querySelectorAll('[data-accept-gm-club]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        acceptGmJobOffer(btn.dataset.acceptGmClub);
+      });
+    });
+  }
+
+  modal.classList.remove('hidden');
+  if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+}
+
+function acceptGmJobOffer(targetClubId) {
+  const allClubs = (typeof getAllManagedLeagueClubs === 'function') ? getAllManagedLeagueClubs() : [];
+  const nextClub = allClubs.find(c => c && c.id === targetClubId);
+  if (!nextClub) return false;
+
+  const prevClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  closeGmJobOfferModal();
+
+  allClubs.forEach(c => { if (c) c.isPlayer = (c.id === nextClub.id); });
+  gameState.selectedClubId = nextClub.id;
+
+  const d2Comp = gameState.competitions && gameState.competitions.championship;
+  const d2Clubs = (d2Comp && Array.isArray(d2Comp.clubs)) ? d2Comp.clubs : [];
+  const isNextD2 = d2Clubs.some(c => c && c.id === nextClub.id) || nextClub.division === 'd2';
+  nextClub.division = isNextD2 ? 'd2' : 'd1';
+  gameState.playerDivision = nextClub.division;
+  gameState.selectedLeagueDivision = nextClub.division;
+  nextClub.boardConfidence = 75;
+  nextClub.mustPromoteImmediate = false;
+  nextClub._relegationGraceUsed = false;
+
+  const preservedTimeline = (gameState.clubHallOfFame && Array.isArray(gameState.clubHallOfFame.seasonTimeline))
+    ? [...gameState.clubHallOfFame.seasonTimeline]
+    : [];
+  gameState.clubHallOfFame = {
+    players: {},
+    singleSeasonRecords: {},
+    milestonesIssued: {},
+    titleRaceNewsSeason: null,
+    seasonTimeline: preservedTimeline,
+    seasonTopTransfer: null
+  };
+
+  gameState.pendingGmJobOffers = [];
+  gameState.incomingOffers = [];
+  gameState.outgoingOffers = [];
+  gameState.incomingTransferOffer = null;
+  gameState.pendingMegaOffer = null;
+  gameState.pendingLineupConsultation = null;
+  gameState.pendingBoardCrisis = false;
+  gameState.installments = [];
+  gameState.sellOnRights = [];
+  gameState.preContractPlayers = [];
+  gameState.managerWishes = null;
+  gameState.monthlyLedger = null;
+  gameState.monthlyReports = [];
+  gameState.facilities = { stadium: 1, training: 1, youth: 1, scouting: 1 };
+
+  if (typeof ensurePlayableClubStructure === 'function') ensurePlayableClubStructure(nextClub);
+  if (typeof ensureClubRealismFields === 'function') ensureClubRealismFields(nextClub);
+  if ((!nextClub.transferBudget || nextClub.transferBudget <= 0) && typeof allocateSeasonBudgets === 'function') {
+    allocateSeasonBudgets(nextClub);
+  }
+  if (Array.isArray(nextClub.players)) {
+    nextClub.players.forEach(p => {
+      if (!p) return;
+      p._hofSynced = { apps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
+      p._clubSeasonStats = { season: gameState.season || 1, apps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
+    });
+  }
+  if (typeof syncPlayerClubStatsToHallOfFame === 'function') syncPlayerClubStatsToHallOfFame(nextClub);
+  if (typeof captureMonthlyPlayerBaseline === 'function') captureMonthlyPlayerBaseline();
+  if (typeof calculateClubChemistryAndFamiliarity === 'function') calculateClubChemistryAndFamiliarity(nextClub);
+
+  if (typeof addDailyLog === 'function') {
+    addDailyLog(`【新天地就任】${prevClub ? `${prevClub.name}を退任し、` : ''}${nextClub.name}（${isNextD2 ? 'ENG-D2' : 'ENG-D1'}）のGMに就任しました。`);
+  }
+  if (typeof addNewsItem === 'function') {
+    addNewsItem({
+      category: 'GM就任',
+      headline: `${nextClub.name}、新GM就任を正式発表`,
+      lead: `${prevClub ? `${prevClub.name}を率いた` : ''}手腕を買われ、来季に向けた新体制が始動する。`,
+      highlight: true,
+      clubId: nextClub.id
+    });
+  }
+
+  if (typeof switchTab === 'function') switchTab('office');
+  if (typeof renderAll === 'function') renderAll();
+  if (typeof saveGameToStorage === 'function') saveGameToStorage(true);
+  if (typeof showToast === 'function') {
+    showToast(`${nextClub.name} のGMに就任しました。`, 'success');
+  }
+  return true;
+}
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindGmJobOfferModalEvents);
+  } else {
+    bindGmJobOfferModalEvents();
+  }
 }
