@@ -1793,6 +1793,28 @@
         </div>
         <div class="settings-row">
           <div class="settings-label-col">
+            <span class="settings-label">記者会見イベント</span>
+            <span class="settings-desc">節目や大型移籍・試合後に記者会見での回答イベントを発生させます</span>
+          </div>
+          <div class="settings-control-col">
+            <label class="settings-toggle-label settings-switch-label mono">
+              <input type="checkbox" id="setting-press-conference" class="settings-switch-input">
+              <span class="settings-switch-text" id="setting-press-conference-label">ON</span>
+              <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
+            </label>
+          </div>
+        </div>
+        <div class="settings-row">
+          <div class="settings-label-col">
+            <span class="settings-label">操作ガイド</span>
+            <span class="settings-desc">開幕前準備や画面の基本操作ガイドを再表示します</span>
+          </div>
+          <div class="settings-control-col">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-open-onboarding-guide">開く</button>
+          </div>
+        </div>
+        <div class="settings-row">
+          <div class="settings-label-col">
             <span class="settings-label">クラブ経営用語</span>
             <span class="settings-desc">信頼度・戦術浸透度・理事会評価の見方</span>
           </div>
@@ -1819,6 +1841,58 @@
             <button type="button" class="btn btn-danger btn-sm" id="btn-reset-all-data">全データ初期化</button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 初回プレイ向け簡易操作ガイド モーダル -->
+  <div id="onboarding-guide-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="onboarding-guide-title">
+    <div class="modal-card guide-modal-card">
+      <div class="profile-top-club-bar">
+        <div class="profile-top-club-left">
+          <span class="modal-category mono" id="onboarding-guide-kicker">操作ガイド</span>
+        </div>
+        <div class="profile-top-club-right">
+          <span class="guide-step-counter mono" id="onboarding-guide-counter">1 / 4</span>
+          <button type="button" class="btn-modal-close mono" id="btn-close-onboarding-guide" aria-label="閉じる">✕</button>
+        </div>
+      </div>
+      <div class="guide-modal-body" id="onboarding-guide-body">
+        <h2 class="guide-step-title" id="onboarding-guide-title">-</h2>
+        <p class="guide-step-desc" id="onboarding-guide-desc"></p>
+        <div class="guide-step-points" id="onboarding-guide-points"></div>
+      </div>
+      <div class="guide-modal-footer">
+        <div class="guide-dots" id="onboarding-guide-dots" aria-hidden="true"></div>
+        <div class="guide-footer-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-guide-skip">スキップ</button>
+          <button type="button" class="btn btn-secondary btn-sm hidden" id="btn-guide-prev">戻る</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-guide-next">次へ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 記者会見・メディア対応モーダル -->
+  <div id="press-conference-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="press-conf-title">
+    <div class="modal-card press-conf-modal-card">
+      <div class="profile-top-club-bar">
+        <div class="profile-top-club-left">
+          <span class="modal-category mono" id="press-conf-category">記者会見</span>
+        </div>
+        <div class="profile-top-club-right">
+          <span class="press-conf-date mono" id="press-conf-date"></span>
+          <button type="button" class="btn-modal-close mono hidden" id="btn-close-press-conf" aria-label="閉じる">✕</button>
+        </div>
+      </div>
+      <div class="press-conf-body">
+        <h2 class="press-conf-title" id="press-conf-title">記者会見</h2>
+        <div class="press-conf-question" id="press-conf-question"></div>
+        <div class="press-conf-options" id="press-conf-options"></div>
+        <div class="press-conf-result hidden" id="press-conf-result"></div>
+      </div>
+      <div class="press-conf-footer hidden" id="press-conf-footer">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-press-conf-done">会見を終了</button>
       </div>
     </div>
   </div>

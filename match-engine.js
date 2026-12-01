@@ -5091,12 +5091,16 @@ function closeMatchEventModal() {
   document.documentElement.classList.remove('modal-locked');
   document.body.classList.remove('modal-locked');
 
+  const completedMatchData = matchLiveState.matchData;
   const cb = matchLiveState.onComplete;
   matchLiveState.onComplete = null;
   if (typeof cb === 'function') {
     cb();
   } else {
     renderAll();
+  }
+  if (completedMatchData && typeof maybeTriggerPostMatchPressConference === 'function') {
+    maybeTriggerPostMatchPressConference(completedMatchData);
   }
 }
 
