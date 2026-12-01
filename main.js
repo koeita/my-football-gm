@@ -16122,7 +16122,23 @@ function getSortedCompareCandidates(targetPlayer, playerClub) {
     });
 }
 
-function buildMarketPlayerComparisonBodyHtml(targetPlayer, scoutView, candPlayer) {
+function getPlayerScoutAttrRanges(player, attrs, scoutView) {
+  if (!player || !scoutView || scoutView.isScouted) return null;
+  const resolvedAttrs = attrs || (typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(player) : {});
+  const attrSpread = scoutView.scoutLevel === 1 ? 3 : 7;
+  const baseSeed = String(player.id || 'p').split('').reduce((acc, ch) => acc + ch.charCodeAt(0) * 17, 0);
+  const ranges = {};
+  ['finishing', 'dribbling', 'passing', 'defending', 'pace', 'stamina'].forEach((k, idx) => {
+    const realVal = resolvedAttrs[k] || 50;
+    const shift = ((baseSeed + idx * 13) % (attrSpread + 1)) - Math.floor(attrSpread / 2);
+    const minV = clamp(realVal - attrSpread + shift, 20, realVal);
+    const maxV = clamp(Math.max(minV + (scoutView.scoutLevel === 1 ? 3 : 6), realVal + attrSpread + shift), realVal, 99);
+    ranges[k] = { min: minV, max: maxV };
+  });
+  return ranges;
+}
+
+function buildMarketPlayerComparisonBodyHtml(targetPlayer, scoutView, candPlayer, scoutAttrRanges = null) {
   if (!targetPlayer || !candPlayer) return '';
   const isScouted = Boolean(scoutView && scoutView.isScouted);
   const tOvr = getPlayerOverallRating(targetPlayer);
@@ -16133,6 +16149,7 @@ function buildMarketPlayerComparisonBodyHtml(targetPlayer, scoutView, candPlayer
   const cVal = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(candPlayer) : calculateTransferFee(candPlayer);
   const tAttrs = typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(targetPlayer) : {};
   const cAttrs = typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(candPlayer) : {};
+  const ranges = isScouted ? null : (scoutAttrRanges || getPlayerScoutAttrRanges(targetPlayer, tAttrs, scoutView));
 
   const formatNumDiff = (diff, suffix = '') => {
     if (diff === 0) return { text: '±0', cls: 'is-even' };
@@ -16149,9 +16166,14 @@ function buildMarketPlayerComparisonBodyHtml(targetPlayer, scoutView, candPlayer
     };
   };
 
-  const ovrDiffInfo = isScouted
-    ? formatNumDiff(tOvr - cOvr)
-    : { text: '-', cls: 'is-even' };
+  let ovrDiffInfo = { text: '未確定', cls: 'is-even' };
+  if (isScouted) {
+    ovrDiffInfo = formatNumDiff(tOvr - cOvr);
+  } else if (scoutView && typeof scoutView.ovrMin === 'number' && typeof scoutView.ovrMax === 'number') {
+    if (scoutView.ovrMin > cOvr) ovrDiffInfo = { text: `+${scoutView.ovrMin - cOvr}以上`, cls: 'is-better' };
+    else if (scoutView.ovrMax < cOvr) ovrDiffInfo = { text: `${scoutView.ovrMax - cOvr}以下`, cls: 'is-worse' };
+  }
+
   const ageDiffInfo = formatLowerBetterDiff(
     (targetPlayer.age || 0) - (candPlayer.age || 0),
     (d) => `${d > 0 ? '+' : ''}${d}歳`
@@ -16165,6 +16187,37 @@ function buildMarketPlayerComparisonBodyHtml(targetPlayer, scoutView, candPlayer
   const valDiff = Math.round(tVal - cVal);
   const valDiffText = valDiff === 0 ? '±0' : `${valDiff > 0 ? '+' : '-'}${formatMoney(Math.abs(valDiff))}`;
 
+  const ovrLeftDisp = isScouted ? `${tOvr}` : `${scoutView.ovrMin}~${scoutView.ovrMax}`;
+  const ovrLeftCls = isScouted ? (tOvr > cOvr ? 'is-win-target' : '') : (scoutView && scoutView.ovrMin > cOvr ? 'is-win-target' : '');
+  const ovrRightCls = isScouted ? (cOvr > tOvr ? 'is-win-cand' : '') : (scoutView && scoutView.ovrMax < cOvr ? 'is-win-cand' : '');
+
+  const metaRows = [
+    {
+      label: '年齢',
+      tDisp: `${targetPlayer.age || '-'}歳`,
+      cDisp: `${candPlayer.age || '-'}歳`,
+      diff: ageDiffInfo,
+      tCls: (targetPlayer.age || 0) < (candPlayer.age || 0) ? 'is-win-target' : '',
+      cCls: (candPlayer.age || 0) < (targetPlayer.age || 0) ? 'is-win-cand' : ''
+    },
+    {
+      label: '週給',
+      tDisp: formatWage(tWage),
+      cDisp: formatWage(cWage),
+      diff: wageDiffInfo,
+      tCls: tWage < cWage ? 'is-win-target' : '',
+      cCls: cWage < tWage ? 'is-win-cand' : ''
+    },
+    {
+      label: '市場価値',
+      tDisp: formatMoney(tVal),
+      cDisp: formatMoney(cVal),
+      diff: { text: valDiffText, cls: 'is-even' },
+      tCls: '',
+      cCls: ''
+    }
+  ];
+
   const attrMeta = [
     { key: 'finishing', label: '決定力' },
     { key: 'dribbling', label: 'ドリブル' },
@@ -16174,83 +16227,102 @@ function buildMarketPlayerComparisonBodyHtml(targetPlayer, scoutView, candPlayer
     { key: 'stamina', label: 'スタミナ' }
   ];
 
-  const rows = [
-    {
-      label: 'OVR',
-      tDisp: isScouted ? `${tOvr}` : `${scoutView.ovrMin}~${scoutView.ovrMax}`,
-      cDisp: `${cOvr}`,
-      diff: ovrDiffInfo
-    },
-    {
-      label: '年齢',
-      tDisp: `${targetPlayer.age || '-'}歳`,
-      cDisp: `${candPlayer.age || '-'}歳`,
-      diff: ageDiffInfo
-    },
-    {
-      label: '週給',
-      tDisp: formatWage(tWage),
-      cDisp: formatWage(cWage),
-      diff: wageDiffInfo
-    },
-    {
-      label: '市場価値',
-      tDisp: formatMoney(tVal),
-      cDisp: formatMoney(cVal),
-      diff: { text: valDiffText, cls: 'is-even' }
-    },
-    ...attrMeta.map(({ key, label }) => {
-      const tv = Math.round(tAttrs[key] || 0);
-      const cv = Math.round(cAttrs[key] || 0);
-      return {
-        label,
-        tDisp: isScouted ? `${tv}` : '?',
-        cDisp: `${cv}`,
-        diff: isScouted ? formatNumDiff(tv - cv) : { text: '-', cls: 'is-even' }
-      };
-    })
-  ];
+  const statRowsHtml = attrMeta.map(({ key, label }) => {
+    const cv = clamp(Math.round(cAttrs[key] || 0), 1, 99);
+    let tDisp;
+    let tBarVal;
+    let tCls = '';
+    let cCls = '';
+
+    if (isScouted) {
+      const tv = clamp(Math.round(tAttrs[key] || 0), 1, 99);
+      tDisp = `${tv}`;
+      tBarVal = tv;
+      if (tv > cv) tCls = 'is-win-target';
+      else if (cv > tv) cCls = 'is-win-cand';
+    } else {
+      const r = ranges && ranges[key];
+      if (r) {
+        tDisp = `${r.min}~${r.max}`;
+        tBarVal = clamp(Math.round((r.min + r.max) / 2), 1, 99);
+        if (r.min > cv) tCls = 'is-win-target';
+        else if (r.max < cv) cCls = 'is-win-cand';
+      } else {
+        tDisp = `${scoutView.ovrMin}~${scoutView.ovrMax}`;
+        tBarVal = clamp(Math.round(((scoutView.ovrMin || 50) + (scoutView.ovrMax || 60)) / 2), 1, 99);
+      }
+    }
+
+    return `
+      <div class="compare-stat-row">
+        <span class="compare-stat-val is-left mono ${tCls}">${tDisp}</span>
+        <div class="compare-bar-track is-left">
+          <div class="compare-bar-fill is-target ${!isScouted ? 'is-estimated' : ''}" style="width:${tBarVal}%;"></div>
+        </div>
+        <span class="compare-stat-label">${label}</span>
+        <div class="compare-bar-track is-right">
+          <div class="compare-bar-fill is-cand" style="width:${cv}%;"></div>
+        </div>
+        <span class="compare-stat-val is-right mono ${cCls}">${cv}</span>
+      </div>
+    `;
+  }).join('');
 
   return `
-    <div class="profile-compare-cols-head mono">
-      <span>項目</span>
-      <span class="profile-compare-name is-target">${escapeCommHtml(targetPlayer.name || '')}</span>
-      <span class="profile-compare-name">${escapeCommHtml(candPlayer.name || '')}</span>
-      <span style="text-align:right;">差</span>
-    </div>
-    ${rows.map(r => `
-      <div class="profile-compare-row">
-        <span class="profile-compare-label">${r.label}</span>
-        <span class="profile-compare-val mono">${r.tDisp}</span>
-        <span class="profile-compare-val mono">${r.cDisp}</span>
-        <span class="profile-compare-diff mono ${r.diff.cls}">${r.diff.text}</span>
+    <div class="compare-vs-row">
+      <div class="compare-vs-side is-left">
+        <span class="compare-vs-name is-target">${escapeCommHtml(targetPlayer.name || '')}</span>
+        <span class="compare-vs-ovr mono ${ovrLeftCls}">${ovrLeftDisp}</span>
       </div>
-    `).join('')}
+      <div class="compare-vs-center">
+        <span class="compare-vs-tag mono">OVR</span>
+        <span class="profile-compare-diff mono ${ovrDiffInfo.cls}">${ovrDiffInfo.text}</span>
+      </div>
+      <div class="compare-vs-side is-right">
+        <span class="compare-vs-name is-cand">${escapeCommHtml(candPlayer.name || '')}</span>
+        <span class="compare-vs-ovr mono ${ovrRightCls}">${cOvr}</span>
+      </div>
+    </div>
+    <div class="compare-meta-list">
+      ${metaRows.map(r => `
+        <div class="compare-meta-row">
+          <span class="compare-meta-val is-left mono ${r.tCls}">${r.tDisp}</span>
+          <div class="compare-meta-center">
+            <span class="compare-meta-label">${r.label}</span>
+            <span class="profile-compare-diff mono ${r.diff.cls}">${r.diff.text}</span>
+          </div>
+          <span class="compare-meta-val is-right mono ${r.cCls}">${r.cDisp}</span>
+        </div>
+      `).join('')}
+    </div>
+    <div class="compare-stats-list">
+      ${statRowsHtml}
+    </div>
   `;
 }
 
-function buildMarketPlayerComparisonSectionHtml(targetPlayer, scoutView, playerClub, selectedCompareId = null) {
+function buildMarketPlayerComparisonSectionHtml(targetPlayer, scoutView, playerClub, selectedCompareId = null, scoutAttrRanges = null) {
   const candidates = getSortedCompareCandidates(targetPlayer, playerClub);
   if (!candidates.length) return '';
   const selected = candidates.find(c => String(c.id) === String(selectedCompareId)) || candidates[0];
   const optionsHtml = candidates.map(c => {
     const cPos = c.primaryPosition || c.preferredPosition || c.pos || 'CM';
     const cOvr = getPlayerOverallRating(c);
-    const starterHint = c.isStarter ? ' · 先発' : '';
+    const starterHint = c.isStarter ? '/先発' : '';
     const isSel = String(c.id) === String(selected.id) ? 'selected' : '';
-    return `<option value="${escapeCommHtml(String(c.id))}" ${isSel}>${escapeCommHtml(cPos)} ${escapeCommHtml(c.name || '')} (OVR ${cOvr}${starterHint})</option>`;
+    return `<option value="${escapeCommHtml(String(c.id))}" ${isSel}>${escapeCommHtml(cPos)} ${escapeCommHtml(c.name || '')} (${cOvr}${starterHint})</option>`;
   }).join('');
 
   return `
     <div class="profile-compare-section" id="profile-compare-section">
       <div class="profile-compare-head">
-        <span class="profile-compare-title">同ポジション比較</span>
+        <span class="profile-compare-title">比較対象</span>
         <select class="profile-compare-select mono" id="profile-compare-select" aria-label="比較する自クラブ選手">
           ${optionsHtml}
         </select>
       </div>
       <div id="profile-compare-body">
-        ${buildMarketPlayerComparisonBodyHtml(targetPlayer, scoutView, selected)}
+        ${buildMarketPlayerComparisonBodyHtml(targetPlayer, scoutView, selected, scoutAttrRanges)}
       </div>
     </div>
   `;
@@ -16451,19 +16523,7 @@ function openPlayerProfileModal(playerId) {
   }
 
   // 6大能力パラメータの六角形レーダーチャート（決定力・ドリブル・パス・守備・スピード・スタミナ）
-  let scoutAttrRanges = null;
-  if (!scoutView.isScouted) {
-    const attrSpread = scoutView.scoutLevel === 1 ? 3 : 7;
-    const baseSeed = String(p.id || 'p').split('').reduce((acc, ch) => acc + ch.charCodeAt(0) * 17, 0);
-    scoutAttrRanges = {};
-    ['finishing', 'dribbling', 'passing', 'defending', 'pace', 'stamina'].forEach((k, idx) => {
-      const realVal = attrs[k] || 50;
-      const shift = ((baseSeed + idx * 13) % (attrSpread + 1)) - Math.floor(attrSpread / 2);
-      const minV = clamp(realVal - attrSpread + shift, 20, realVal);
-      const maxV = clamp(Math.max(minV + (scoutView.scoutLevel === 1 ? 3 : 6), realVal + attrSpread + shift), realVal, 99);
-      scoutAttrRanges[k] = { min: minV, max: maxV };
-    });
-  }
+  const scoutAttrRanges = getPlayerScoutAttrRanges(p, attrs, scoutView);
   const hexagonChartHtml = buildPlayerHexagonChartSvg(attrs, scoutAttrRanges);
 
   // ポジション特訓・適性強化セクション（自クラブ選手のみに表示）
@@ -16808,7 +16868,7 @@ function openPlayerProfileModal(playerId) {
   const injuryProneColor = canRevealProfileMeta ? injuryProneInfo.color : '#8b949e';
 
   const marketCompareSectionHtml = (!isMyClubPlayer && !isYouth && !isCandidate && !isArchivedPlayer)
-    ? buildMarketPlayerComparisonSectionHtml(p, scoutView, playerClub)
+    ? buildMarketPlayerComparisonSectionHtml(p, scoutView, playerClub, null, scoutAttrRanges)
     : '';
 
   const bodyEl = document.getElementById('profile-modal-body');
@@ -17069,7 +17129,7 @@ function openPlayerProfileModal(playerId) {
         const cand = getSortedCompareCandidates(p, playerClub).find(x => String(x.id) === String(compareSelEl.value));
         const compareBodyEl = bodyEl.querySelector('#profile-compare-body');
         if (compareBodyEl && cand) {
-          compareBodyEl.innerHTML = buildMarketPlayerComparisonBodyHtml(p, scoutView, cand);
+          compareBodyEl.innerHTML = buildMarketPlayerComparisonBodyHtml(p, scoutView, cand, scoutAttrRanges);
         }
       });
     }
