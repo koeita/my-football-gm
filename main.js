@@ -1196,6 +1196,108 @@ function blockIfPendingInitialStaffSetup() {
   return true;
 }
 
+function blockIfMandatoryDutiesPending() {
+  if (isFastForwardingSeason) return false;
+  if (blockIfPendingInitialStaffSetup()) {
+    return true;
+  }
+  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (gameState.pendingMegaOffer && playerClub) {
+    const offer = gameState.pendingMegaOffer;
+    const stillHere = (playerClub.players || []).some(p => p && p.id === offer.playerId);
+    if (stillHere) {
+      if (typeof stopAdvancingCalendar === 'function') stopAdvancingCalendar();
+      if (typeof openMegaOfferModal === 'function') openMegaOfferModal();
+      return true;
+    }
+    gameState.pendingMegaOffer = null;
+  }
+  if (gameState.pendingBoardCrisis && !gameState.isGameOver) {
+    if (typeof stopAdvancingCalendar === 'function') stopAdvancingCalendar();
+    if (typeof openBoardCrisisModal === 'function') openBoardCrisisModal();
+    return true;
+  }
+  return false;
+}
+
+function getUnconfirmedClubSetupItems() {
+  if (gameState.isSeasonOver || gameState.isGameOver) return [];
+  const items = [];
+  const spWin = typeof getSponsorContractWindowInfo === 'function'
+    ? getSponsorContractWindowInfo()
+    : {
+        isOpen: Array.isArray(gameState.pendingSponsorSlots) && gameState.pendingSponsorSlots.length > 0 && !gameState.isSeasonOver,
+        pendingSlots: gameState.pendingSponsorSlots || [],
+        deadlineLabel: '8/31'
+      };
+  if (spWin && spWin.isOpen && Array.isArray(spWin.pendingSlots) && spWin.pendingSlots.length > 0) {
+    items.push({
+      key: 'sponsor',
+      label: 'スポンサー契約',
+      detail: `未契約 ${spWin.pendingSlots.length}枠（期限 ${spWin.deadlineLabel}）`
+    });
+  }
+  if (gameState.pendingCommercialSetup) {
+    items.push({
+      key: 'commercial',
+      label: 'スタジアム・チケット・グッズ設定',
+      detail: '未設定（スタジアム・チケット価格・グッズ方針）'
+    });
+  }
+  return items;
+}
+
+function confirmPendingSetupBeforeSkip(onProceed) {
+  const items = getUnconfirmedClubSetupItems();
+  if (!items.length || typeof showGmModal !== 'function') {
+    if (typeof onProceed === 'function') onProceed();
+    return;
+  }
+  const esc = (s) => (typeof escapeCommHtml === 'function')
+    ? escapeCommHtml(s)
+    : String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const hasSponsor = items.some(it => it.key === 'sponsor');
+  const hasCommercial = items.some(it => it.key === 'commercial');
+  const detailHtml = `<div class="gm-modal-flat-list">${items.map(it =>
+    `<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">${esc(it.label)}</span><span class="gm-modal-flat-val">${esc(it.detail)}</span></div>`
+  ).join('')}</div>`;
+  const actions = [];
+  if (hasSponsor) {
+    actions.push({
+      label: 'スポンサー契約を設定',
+      className: 'btn btn-primary',
+      onClick: () => {
+        const pClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+        if (pClub && typeof openSponsorSelectionModal === 'function') openSponsorSelectionModal(pClub);
+      }
+    });
+  }
+  if (hasCommercial) {
+    actions.push({
+      label: 'スタジアム・興行を設定',
+      className: hasSponsor ? 'btn btn-secondary' : 'btn btn-primary',
+      onClick: () => {
+        if (typeof openCommercialSetupModal === 'function') openCommercialSetupModal();
+      }
+    });
+  }
+  actions.push({
+    label: 'このままスキップ',
+    className: 'btn btn-secondary',
+    onClick: () => {
+      if (typeof onProceed === 'function') onProceed();
+    }
+  });
+  showGmModal({
+    category: '確認',
+    title: 'スキップ前の確認',
+    description: '未設定のクラブ業務があります。設定してから進めますか？',
+    detailHtml,
+    hideSecretary: true,
+    actions
+  });
+}
+
 function advanceCalendarDay(skipRender = false) {
   if (gameState.isGameOver || gameState.isSeasonOver) {
     stopAdvancingCalendar();
@@ -2377,6 +2479,7 @@ function stepSkipRun() {
 
 function startSkipRun({ targetIdx = null, toSeasonEnd = false } = {}) {
   if (gameState.isGameOver || gameState.isSeasonOver || gameState.isSimulating || skipRunState) return;
+  if (!toSeasonEnd && typeof blockIfMandatoryDutiesPending === 'function' && blockIfMandatoryDutiesPending()) return;
   stopAdvancingCalendar();
   clearDeferredDaySlideModals();
   gmModalQueue.length = 0;
@@ -2486,8 +2589,10 @@ function updateSkipDateSummary() {
   }
   const targetDay = cal[targetIdx];
   const dateLabel = targetDay ? (targetDay.displayDate || formatCalendarIsoDate(targetDay)) : '';
+  const unconfirmed = (daysSpan > 0 && typeof getUnconfirmedClubSetupItems === 'function') ? getUnconfirmedClubSetupItems() : [];
+  const unconfirmedNote = unconfirmed.length > 0 ? ` · 未設定: ${unconfirmed.map(u => u.label).join(' / ')}` : '';
   summaryEl.textContent = daysSpan > 0
-    ? `${dateLabel} まで ${daysSpan}日間スキップ · 期間中の試合 ${matchesInSpan}戦を自動進行`
+    ? `${dateLabel} まで ${daysSpan}日間スキップ · 期間中の試合 ${matchesInSpan}戦を自動進行${unconfirmedNote}`
     : '翌日以降の日付を選択してください';
   if (confirmBtn) confirmBtn.disabled = daysSpan <= 0;
 }
@@ -2514,7 +2619,8 @@ function selectSkipCalendarDayIndex(targetIdx, { scrollIntoView = false } = {}) 
 }
 
 function openSkipToDateModal() {
-  if (gameState.isGameOver || gameState.isSeasonOver || gameState.isSimulating || gameState.isAdvancingCalendar) return;
+  if (gameState.isGameOver || gameState.isSeasonOver || gameState.isSimulating || gameState.isAdvancingCalendar || skipRunState) return;
+  if (typeof blockIfMandatoryDutiesPending === 'function' && blockIfMandatoryDutiesPending()) return;
   const modal = document.getElementById('skip-to-date-modal');
   const gridEl = document.getElementById('skip-cal-days-grid');
   const cal = gameState.calendar || [];
@@ -17790,7 +17896,11 @@ function initGame() {
       const targetIdx = skipSelectedDayIndex;
       closeSkipToDateModal();
       if (typeof targetIdx === 'number') {
-        skipToTargetDate(targetIdx);
+        if (typeof confirmPendingSetupBeforeSkip === 'function') {
+          confirmPendingSetupBeforeSkip(() => skipToTargetDate(targetIdx));
+        } else {
+          skipToTargetDate(targetIdx);
+        }
       }
     });
   }
