@@ -2732,21 +2732,36 @@ const matchLiveState = {
 
 function buildMatchMomentumBuckets(matchData, timelineByMinute) {
   const buckets = new Array(18).fill(0);
-  const posBias = (((matchData && typeof matchData.homePossession === 'number') ? matchData.homePossession : 50) - 50) * 0.45;
+  const posBias = (((matchData && typeof matchData.homePossession === 'number') ? matchData.homePossession : 50) - 50) * 0.7;
+  const phase = Math.random() * Math.PI * 2;
+  let prev = posBias;
+
   for (let b = 0; b < 18; b++) {
-    let val = posBias + randInt(-6, 6);
+    const wave = Math.sin(phase + b * 0.85) * 34 + Math.cos(phase * 0.7 + b * 1.45) * 18;
+    let val = (prev * 0.28) + posBias + wave + randInt(-20, 20);
     const startMin = b * 5 + 1;
     const endMin = b * 5 + 5;
     for (let m = startMin; m <= endMin; m++) {
       const ev = timelineByMinute && timelineByMinute[m];
       if (!ev) continue;
       const sign = ev.side === 'home' ? 1 : -1;
-      if (ev.type === 'goal') val += sign * 48;
-      else if (ev.type === 'save') val += sign * 28;
-      else if (ev.type === 'shot') val += sign * 18;
-      else if (ev.type === 'red') val -= sign * 32;
+      if (ev.type === 'goal') val += sign * 72;
+      else if (ev.type === 'save') val += sign * 52;
+      else if (ev.type === 'shot') val += sign * 36;
+      else if (ev.type === 'red') val -= sign * 48;
     }
-    buckets[b] = clamp(Math.round(val), -100, 100);
+    val = clamp(Math.round(val), -100, 100);
+    buckets[b] = val;
+    prev = val;
+  }
+
+  // 最大絶対値が90前後まで届くようスケーリングし、山谷の起伏をはっきりさせる
+  const maxAbs = buckets.reduce((mx, v) => Math.max(mx, Math.abs(v)), 0);
+  if (maxAbs > 0 && maxAbs < 85) {
+    const scale = 92 / maxAbs;
+    for (let b = 0; b < 18; b++) {
+      buckets[b] = clamp(Math.round(buckets[b] * scale), -100, 100);
+    }
   }
   return buckets;
 }
@@ -2754,23 +2769,12 @@ function buildMatchMomentumBuckets(matchData, timelineByMinute) {
 function initMatchMomentumBar(matchData) {
   const wrap = document.getElementById('match-momentum-bar-wrap');
   const barsEl = document.getElementById('match-momentum-bars');
-  const homeLbl = document.getElementById('momentum-home-label');
-  const awayLbl = document.getElementById('momentum-away-label');
   if (!wrap || !barsEl || !matchData) return;
 
   const { homeClub, awayClub } = matchData;
   const { homeTheme, awayTheme } = resolveSummaryKitThemes(homeClub, awayClub);
-  const homeColor = (homeClub && homeClub.isPlayer) ? '#2ecc71' : (homeTheme.barColor || '#38bdf8');
-  const awayColor = (awayClub && awayClub.isPlayer) ? '#2ecc71' : (awayTheme.barColor || '#f59e0b');
-
-  if (homeLbl) {
-    homeLbl.textContent = typeof getClubShortCode === 'function' ? getClubShortCode(homeClub) : (homeClub.name || 'HOME');
-    homeLbl.style.color = (homeClub && homeClub.isPlayer) ? '#2ecc71' : (homeTheme.accentColor || '#ffffff');
-  }
-  if (awayLbl) {
-    awayLbl.textContent = typeof getClubShortCode === 'function' ? getClubShortCode(awayClub) : (awayClub.name || 'AWAY');
-    awayLbl.style.color = (awayClub && awayClub.isPlayer) ? '#2ecc71' : (awayTheme.accentColor || '#ffffff');
-  }
+  const homeColor = homeTheme.barColor || '#2ecc71';
+  const awayColor = awayTheme.barColor || '#38bdf8';
 
   let html = '';
   for (let i = 0; i < 18; i++) {
@@ -2803,7 +2807,7 @@ function updateMatchMomentumBar(minute) {
     slot.classList.remove('is-pending');
     slot.classList.toggle('is-current', idx === activeIdx && minute < 90);
     const val = buckets[idx] || 0;
-    const pct = Math.max(14, Math.min(100, Math.abs(val)));
+    const pct = Math.max(20, Math.min(100, Math.abs(val)));
     if (val >= 0) {
       if (homeFill) homeFill.style.height = `${pct}%`;
       if (awayFill) awayFill.style.height = '0%';
@@ -4187,6 +4191,8 @@ function startMatchLiveTimer() {
         appendLiveCommentary(`90'`, `試合終了！ ${md.homeClub.name} ${md.homeScore} - ${md.awayScore} ${md.awayClub.name}`, 'ev-period');
       }
 
+      const btnSkipLive = document.getElementById('btn-match-skip-to-summary');
+      if (btnSkipLive) btnSkipLive.classList.add('hidden');
       const btnSummaryFooter = document.getElementById('btn-match-to-summary-footer');
       if (btnSummaryFooter) {
         btnSummaryFooter.classList.remove('hidden');

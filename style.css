@@ -17762,8 +17762,8 @@ body {
 .match-momentum-wrap {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 5px 8px;
+  gap: 3px;
+  padding: 5px 8px 6px;
   background-color: #14171a;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -17773,15 +17773,9 @@ body {
 .match-momentum-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   font-size: 10px;
-  gap: 8px;
-}
-
-.momentum-team {
-  font-weight: 700;
-  white-space: nowrap;
-  flex-shrink: 0;
+  line-height: 1.1;
 }
 
 .momentum-title {
@@ -17794,8 +17788,14 @@ body {
   display: grid;
   grid-template-columns: repeat(18, minmax(0, 1fr));
   gap: 2px;
-  height: 28px;
+  height: 58px;
   align-items: stretch;
+}
+
+@media (max-width: 768px) {
+  .match-momentum-bars {
+    height: 48px;
+  }
 }
 
 .match-momentum-bars::after {
@@ -17805,7 +17805,7 @@ body {
   right: 0;
   top: 50%;
   height: 1px;
-  background-color: rgba(255, 255, 255, 0.14);
+  background-color: rgba(255, 255, 255, 0.16);
   pointer-events: none;
 }
 
@@ -17832,9 +17832,9 @@ body {
 }
 
 .momentum-fill {
-  width: 78%;
+  width: 84%;
   height: 0%;
-  border-radius: 1px;
+  border-radius: 2px;
   transition: height 180ms ease-out;
 }
 

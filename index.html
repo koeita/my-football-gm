@@ -1983,9 +1983,6 @@
           <span class="match-modal-venue" id="match-modal-venue">スタジアム</span>
           <span class="match-modal-attendance mono" id="match-modal-attendance">観客 18,000人</span>
         </div>
-        <div class="match-modal-header-right">
-          <button type="button" class="btn btn-secondary btn-sm mono" id="btn-match-skip-to-summary" title="試合経過をスキップして結果サマリーを表示">結果へスキップ</button>
-        </div>
       </div>
 
       <!-- 【Phase 1】サッカーコート試合経過ビュー -->
@@ -2059,9 +2056,7 @@
         <!-- 試合の流れ（モメンタム）バー -->
         <div class="match-momentum-wrap" id="match-momentum-bar-wrap" aria-label="試合の流れ">
           <div class="match-momentum-head mono">
-            <span class="momentum-team momentum-home" id="momentum-home-label">HOME</span>
             <span class="momentum-title">試合の流れ</span>
-            <span class="momentum-team momentum-away" id="momentum-away-label">AWAY</span>
           </div>
           <div class="match-momentum-bars" id="match-momentum-bars"></div>
         </div>
@@ -2084,6 +2079,7 @@
             <button type="button" class="btn-speed" data-speed="4">4x</button>
           </div>
           <div class="match-live-action-right">
+            <button type="button" class="btn btn-secondary btn-sm mono" id="btn-match-skip-to-summary" title="試合経過をスキップして結果サマリーを表示">結果へスキップ</button>
             <button type="button" class="btn btn-primary btn-sm hidden" id="btn-match-to-summary-footer">
               試合結果サマリーへ ▶
             </button>
