@@ -1907,6 +1907,39 @@ function renderOfficeOverview() {
   const chemCls = chemVal >= 80 ? 'accent-green' : (chemVal >= 60 ? 'accent-gold' : 'text-danger');
   const targetRankTxt = playerClub.targetRank ? `目標 ${playerClub.targetRank}位` : '';
   const overviewDeltaHtml = buildRankDeltaHtml(pIdx + 1, playerClub.prevRank);
+  const totalLeagueMatches = Math.max(1, (sorted.length - 1) * 2);
+  const playedMatches = playerClub.played || 0;
+  const seasonProgressPct = clamp(Math.round((playedMatches / totalLeagueMatches) * 100), 0, 100);
+  const targetRankNum = playerClub.targetRank || 10;
+  const currentRankNum = pIdx + 1;
+  const targetBoundaryClub = sorted[Math.min(sorted.length - 1, Math.max(0, targetRankNum - 1))];
+  const nextBelowTargetClub = targetRankNum < sorted.length ? sorted[targetRankNum] : null;
+  let objStatusText = `開幕前（目標 ${targetRankNum}位以内）`;
+  let objStatusClass = '';
+  let objBarColor = '#64748b';
+  if (playedMatches > 0) {
+    if (currentRankNum <= targetRankNum) {
+      if (gameState.isSeasonOver || playedMatches >= totalLeagueMatches) {
+        objStatusText = `目標達成（第${currentRankNum}位）`;
+      } else {
+        const marginPts = nextBelowTargetClub ? Math.max(0, (playerClub.pts || 0) - (nextBelowTargetClub.pts || 0)) : 0;
+        objStatusText = (nextBelowTargetClub && marginPts > 0) ? `達成圏内 · 余裕 +${marginPts}pt` : '達成圏内';
+      }
+      objStatusClass = 'is-on-track';
+      objBarColor = '#2ecc71';
+    } else {
+      if (gameState.isSeasonOver || playedMatches >= totalLeagueMatches) {
+        objStatusText = `目標未達（第${currentRankNum}位）`;
+        objStatusClass = 'is-behind';
+        objBarColor = '#e74c3c';
+      } else {
+        const gapPts = targetBoundaryClub ? Math.max(0, (targetBoundaryClub.pts || 0) - (playerClub.pts || 0)) : 0;
+        objStatusText = `目標圏外 · 差 ${gapPts}pt`;
+        objStatusClass = gapPts <= 6 ? 'is-close' : 'is-behind';
+        objBarColor = gapPts <= 6 ? '#f39c12' : '#e74c3c';
+      }
+    }
+  }
 
   panelEl.innerHTML = `
     <div class="office-overview-head">
@@ -1937,6 +1970,15 @@ function renderOfficeOverview() {
           ${standRowsHtml}
         </tbody>
       </table>
+    </div>
+    <div class="office-objective-strip">
+      <div class="office-objective-top">
+        <span class="office-objective-status ${objStatusClass}">${objStatusText}</span>
+        <span class="office-objective-played mono">消化 ${playedMatches}/${totalLeagueMatches}試合</span>
+      </div>
+      <div class="office-objective-bar">
+        <div class="office-objective-fill" style="width:${seasonProgressPct}%; background:${objBarColor};"></div>
+      </div>
     </div>
     <div class="office-overview-metrics">
       <button type="button" class="office-metric-item" data-office-jump="finance" title="財務画面を開く">
@@ -10095,6 +10137,97 @@ function animateNumberText(el, fromVal, toVal, formatter, durationMs = 380) {
   el._numAnimRaf = requestAnimationFrame(step);
 }
 
+function updateNavigationTabBadges(playerClub, currentDay, squadCount) {
+  if (!playerClub) return;
+
+  // 1. 編成タブ：スタメンの負傷/出場停止/人数不足は赤「要変更」、契約残り1年以下がいればゴールド強調
+  const rosterBadge = document.getElementById('tab-badge-roster');
+  if (rosterBadge) {
+    const activeSquad = (playerClub.players || []).filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+    const starters = activeSquad.filter(p => p.isStarter);
+    const compCat = (currentDay && currentDay.isMatchDay && typeof getCompDisciplineCategory === 'function')
+      ? getCompDisciplineCategory(currentDay.matchComp || 'league')
+      : 'league';
+    const hasStarterIssue = starters.length < 11 || starters.some(p =>
+      (p.injuryDays || 0) > 0 ||
+      (p.injuryWeeks || 0) > 0 ||
+      (typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, compCat))
+    );
+    const hasExpiring = !hasStarterIssue && activeSquad.some(p =>
+      !(p.loanStatus && p.loanStatus.isLoan) &&
+      !p.preContractDeparture &&
+      (p.contractYears || 0) <= 1
+    );
+    rosterBadge.classList.remove('badge-alert', 'badge-highlight');
+    if (hasStarterIssue) {
+      rosterBadge.textContent = '要変更';
+      rosterBadge.classList.add('badge-alert');
+    } else {
+      rosterBadge.textContent = `${squadCount}名`;
+      if (hasExpiring) {
+        rosterBadge.classList.add('badge-highlight');
+      }
+    }
+  }
+
+  // 2. 本部タブ：緊急対応（人選/大型オファー/理事会危機）または試合日表示
+  const officeBadge = document.getElementById('tab-badge-office');
+  if (officeBadge) {
+    const urgentCount =
+      (gameState.pendingInitialStaffSetup ? 1 : 0) +
+      (gameState.pendingMegaOffer ? 1 : 0) +
+      (gameState.pendingBoardCrisis && !gameState.isGameOver ? 1 : 0);
+    officeBadge.classList.remove('hidden', 'badge-alert', 'badge-matchday');
+    if (urgentCount > 0) {
+      officeBadge.textContent = `${urgentCount}件`;
+      officeBadge.classList.add('badge-alert');
+    } else if (currentDay && currentDay.isMatchDay && !gameState.isSeasonOver && !gameState.isGameOver) {
+      officeBadge.textContent = '試合';
+      officeBadge.classList.add('badge-matchday');
+    } else {
+      officeBadge.textContent = '';
+      officeBadge.classList.add('hidden');
+    }
+  }
+
+  // 3. 経営タブ：スポンサー・スタジアム等の未設定件数
+  const facilitiesBadge = document.getElementById('tab-badge-facilities');
+  if (facilitiesBadge) {
+    const setupItems = typeof getUnconfirmedClubSetupItems === 'function' ? getUnconfirmedClubSetupItems() : [];
+    facilitiesBadge.classList.remove('hidden', 'badge-warn');
+    if (setupItems.length > 0) {
+      facilitiesBadge.textContent = `${setupItems.length}件`;
+      facilitiesBadge.classList.add('badge-warn');
+    } else {
+      facilitiesBadge.textContent = '';
+      facilitiesBadge.classList.add('hidden');
+    }
+  }
+
+  // 4. 移籍市場バッジ：受信オファーがある場合は赤色強調「〇件打診」、通常時は全流通選手数
+  const marketBadge = document.getElementById('tab-badge-market');
+  if (marketBadge) {
+    const offersCount = (gameState.incomingOffers || []).filter(o => (o.status === 'pending' || o.status === 'negotiating' || o.status === 'counter_agreed') && ((o.daysLeft ?? 1) > 0)).length;
+    if (offersCount > 0) {
+      marketBadge.textContent = `${offersCount}件打診`;
+      marketBadge.classList.add('badge-offer-incoming');
+      marketBadge.classList.remove('badge-highlight');
+    } else {
+      const managedCount = getAllManagedLeagueClubs().reduce((sum, c) => sum + (c.players ? c.players.length : 0), 0);
+      const euroCount = Array.isArray(gameState.euroTransferList) ? gameState.euroTransferList.length : 0;
+      const freeCount = Array.isArray(gameState.transferMarket) ? gameState.transferMarket.length : 0;
+      const totalMarketPlayers = managedCount + euroCount + freeCount;
+      marketBadge.textContent = `${totalMarketPlayers}名`;
+      marketBadge.classList.remove('badge-offer-incoming');
+      if (gameState.isSeasonOver || (currentDay && currentDay.windowOpen)) {
+        marketBadge.classList.add('badge-highlight');
+      } else {
+        marketBadge.classList.remove('badge-highlight');
+      }
+    }
+  }
+}
+
 /**
  * 上部ステータスの描画
  */
@@ -10217,30 +10350,7 @@ function renderHeader() {
   setHeaderText('header-squad-size', `${squadCount}名`);
   setHeaderText('header-supporters', typeof formatGlobalFans === 'function' && typeof getClubGlobalFans === 'function' ? formatGlobalFans(getClubGlobalFans(playerClub)) : `${playerClub.supporters.toLocaleString()}人`);
 
-  setHeaderText('tab-badge-roster', `${squadCount}名`);
-
-  // 移籍市場バッジ：受信オファーがある場合は赤色強調「〇件打診」、通常時は全流通選手数
-  const marketBadge = document.getElementById('tab-badge-market');
-  if (marketBadge) {
-    const offersCount = (gameState.incomingOffers || []).filter(o => (o.status === 'pending' || o.status === 'negotiating' || o.status === 'counter_agreed') && ((o.daysLeft ?? 1) > 0)).length;
-    if (offersCount > 0) {
-      marketBadge.textContent = `${offersCount}件打診`;
-      marketBadge.classList.add('badge-offer-incoming');
-      marketBadge.classList.remove('badge-highlight');
-    } else {
-      const managedCount = getAllManagedLeagueClubs().reduce((sum, c) => sum + (c.players ? c.players.length : 0), 0);
-      const euroCount = Array.isArray(gameState.euroTransferList) ? gameState.euroTransferList.length : 0;
-      const freeCount = Array.isArray(gameState.transferMarket) ? gameState.transferMarket.length : 0;
-      const totalMarketPlayers = managedCount + euroCount + freeCount;
-      marketBadge.textContent = `${totalMarketPlayers}名`;
-      marketBadge.classList.remove('badge-offer-incoming');
-      if (gameState.isSeasonOver || (currentDay && currentDay.windowOpen)) {
-        marketBadge.classList.add('badge-highlight');
-      } else {
-        marketBadge.classList.remove('badge-highlight');
-      }
-    }
-  }
+  updateNavigationTabBadges(playerClub, currentDay, squadCount);
 
 
 
@@ -15977,6 +16087,247 @@ function buildPlayerMarketValueTabHtml(p, currentClubName) {
   `;
 }
 
+function getComparePositionGroup(pos) {
+  const p = String(pos || 'CM').toUpperCase();
+  if (p === 'GK') return 'GK';
+  if (['CB', 'LB', 'RB', 'LWB', 'RWB', 'SB', 'DF'].includes(p)) return 'DF';
+  if (['DM', 'CM', 'AM', 'LM', 'RM', 'SM', 'MF'].includes(p)) return 'MF';
+  return 'FW';
+}
+
+function getSortedCompareCandidates(targetPlayer, playerClub) {
+  if (!playerClub || !Array.isArray(playerClub.players)) return [];
+  const targetPrimary = String(targetPlayer.primaryPosition || targetPlayer.preferredPosition || targetPlayer.pos || 'CM').toUpperCase();
+  const targetGroup = getComparePositionGroup(targetPrimary);
+  return playerClub.players
+    .filter(c => c && !c.isRetired && !(c.loanStatus && c.loanStatus.isLoanOut) && c.id !== targetPlayer.id)
+    .sort((a, b) => {
+      const aPrimary = String(a.primaryPosition || a.preferredPosition || a.pos || 'CM').toUpperCase();
+      const bPrimary = String(b.primaryPosition || b.preferredPosition || b.pos || 'CM').toUpperCase();
+      const aExact = aPrimary === targetPrimary ? 0 : 1;
+      const bExact = bPrimary === targetPrimary ? 0 : 1;
+      if (aExact !== bExact) return aExact - bExact;
+
+      const aSubs = Array.isArray(a.secondaryPositions) ? a.secondaryPositions.map(x => String(x).toUpperCase()) : [];
+      const bSubs = Array.isArray(b.secondaryPositions) ? b.secondaryPositions.map(x => String(x).toUpperCase()) : [];
+      const aNear = (getComparePositionGroup(aPrimary) === targetGroup || aSubs.includes(targetPrimary)) ? 0 : 1;
+      const bNear = (getComparePositionGroup(bPrimary) === targetGroup || bSubs.includes(targetPrimary)) ? 0 : 1;
+      if (aNear !== bNear) return aNear - bNear;
+
+      const aStart = a.isStarter ? 0 : 1;
+      const bStart = b.isStarter ? 0 : 1;
+      if (aStart !== bStart) return aStart - bStart;
+
+      return getPlayerOverallRating(b) - getPlayerOverallRating(a);
+    });
+}
+
+function getPlayerScoutAttrRanges(player, attrs, scoutView) {
+  if (!player || !scoutView || scoutView.isScouted) return null;
+  const resolvedAttrs = attrs || (typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(player) : {});
+  const attrSpread = scoutView.scoutLevel === 1 ? 3 : 7;
+  const baseSeed = String(player.id || 'p').split('').reduce((acc, ch) => acc + ch.charCodeAt(0) * 17, 0);
+  const ranges = {};
+  ['finishing', 'dribbling', 'passing', 'defending', 'pace', 'stamina'].forEach((k, idx) => {
+    const realVal = resolvedAttrs[k] || 50;
+    const shift = ((baseSeed + idx * 13) % (attrSpread + 1)) - Math.floor(attrSpread / 2);
+    const minV = clamp(realVal - attrSpread + shift, 20, realVal);
+    const maxV = clamp(Math.max(minV + (scoutView.scoutLevel === 1 ? 3 : 6), realVal + attrSpread + shift), realVal, 99);
+    ranges[k] = { min: minV, max: maxV };
+  });
+  return ranges;
+}
+
+function buildMarketPlayerComparisonBodyHtml(targetPlayer, scoutView, candPlayer, scoutAttrRanges = null) {
+  if (!targetPlayer || !candPlayer) return '';
+  const isScouted = Boolean(scoutView && scoutView.isScouted);
+  const tOvr = getPlayerOverallRating(targetPlayer);
+  const cOvr = getPlayerOverallRating(candPlayer);
+  const tWage = targetPlayer.wage || Math.max(1, Math.round((targetPlayer.salary || 520) / 52));
+  const cWage = candPlayer.wage || Math.max(1, Math.round((candPlayer.salary || 520) / 52));
+  const tVal = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(targetPlayer) : calculateTransferFee(targetPlayer);
+  const cVal = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(candPlayer) : calculateTransferFee(candPlayer);
+  const tAttrs = typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(targetPlayer) : {};
+  const cAttrs = typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(candPlayer) : {};
+  const ranges = isScouted ? null : (scoutAttrRanges || getPlayerScoutAttrRanges(targetPlayer, tAttrs, scoutView));
+
+  const formatNumDiff = (diff, suffix = '') => {
+    if (diff === 0) return { text: '±0', cls: 'is-even' };
+    return {
+      text: `${diff > 0 ? '+' : ''}${diff}${suffix}`,
+      cls: diff > 0 ? 'is-better' : 'is-worse'
+    };
+  };
+  const formatLowerBetterDiff = (diff, formatter) => {
+    if (diff === 0) return { text: '±0', cls: 'is-even' };
+    return {
+      text: formatter(diff),
+      cls: diff < 0 ? 'is-better' : 'is-worse'
+    };
+  };
+
+  let ovrDiffInfo = { text: '未確定', cls: 'is-even' };
+  if (isScouted) {
+    ovrDiffInfo = formatNumDiff(tOvr - cOvr);
+  } else if (scoutView && typeof scoutView.ovrMin === 'number' && typeof scoutView.ovrMax === 'number') {
+    if (scoutView.ovrMin > cOvr) ovrDiffInfo = { text: `+${scoutView.ovrMin - cOvr}以上`, cls: 'is-better' };
+    else if (scoutView.ovrMax < cOvr) ovrDiffInfo = { text: `${scoutView.ovrMax - cOvr}以下`, cls: 'is-worse' };
+  }
+
+  const ageDiffInfo = formatLowerBetterDiff(
+    (targetPlayer.age || 0) - (candPlayer.age || 0),
+    (d) => `${d > 0 ? '+' : ''}${d}歳`
+  );
+  const rawWageDiff = Math.round((tWage - cWage) * 10) / 10;
+  const wageDiffInfo = formatLowerBetterDiff(rawWageDiff, (d) => {
+    const absVal = Math.abs(d);
+    const numStr = Number.isInteger(absVal) ? `${absVal}` : absVal.toFixed(1);
+    return `${d > 0 ? '+' : '-'}£${numStr}k`;
+  });
+  const valDiff = Math.round(tVal - cVal);
+  const valDiffText = valDiff === 0 ? '±0' : `${valDiff > 0 ? '+' : '-'}${formatMoney(Math.abs(valDiff))}`;
+
+  const ovrLeftDisp = isScouted ? `${tOvr}` : `${scoutView.ovrMin}~${scoutView.ovrMax}`;
+  const ovrLeftCls = isScouted ? (tOvr > cOvr ? 'is-win-target' : '') : (scoutView && scoutView.ovrMin > cOvr ? 'is-win-target' : '');
+  const ovrRightCls = isScouted ? (cOvr > tOvr ? 'is-win-cand' : '') : (scoutView && scoutView.ovrMax < cOvr ? 'is-win-cand' : '');
+
+  const metaRows = [
+    {
+      label: '年齢',
+      tDisp: `${targetPlayer.age || '-'}歳`,
+      cDisp: `${candPlayer.age || '-'}歳`,
+      diff: ageDiffInfo,
+      tCls: (targetPlayer.age || 0) < (candPlayer.age || 0) ? 'is-win-target' : '',
+      cCls: (candPlayer.age || 0) < (targetPlayer.age || 0) ? 'is-win-cand' : ''
+    },
+    {
+      label: '週給',
+      tDisp: formatWage(tWage),
+      cDisp: formatWage(cWage),
+      diff: wageDiffInfo,
+      tCls: tWage < cWage ? 'is-win-target' : '',
+      cCls: cWage < tWage ? 'is-win-cand' : ''
+    },
+    {
+      label: '市場価値',
+      tDisp: formatMoney(tVal),
+      cDisp: formatMoney(cVal),
+      diff: { text: valDiffText, cls: 'is-even' },
+      tCls: '',
+      cCls: ''
+    }
+  ];
+
+  const attrMeta = [
+    { key: 'finishing', label: '決定力' },
+    { key: 'dribbling', label: 'ドリブル' },
+    { key: 'passing', label: 'パス' },
+    { key: 'pace', label: 'スピード' },
+    { key: 'defending', label: '守備' },
+    { key: 'stamina', label: 'スタミナ' }
+  ];
+
+  const statRowsHtml = attrMeta.map(({ key, label }) => {
+    const cv = clamp(Math.round(cAttrs[key] || 0), 1, 99);
+    let tDisp;
+    let tBarVal;
+    let tCls = '';
+    let cCls = '';
+
+    if (isScouted) {
+      const tv = clamp(Math.round(tAttrs[key] || 0), 1, 99);
+      tDisp = `${tv}`;
+      tBarVal = tv;
+      if (tv > cv) tCls = 'is-win-target';
+      else if (cv > tv) cCls = 'is-win-cand';
+    } else {
+      const r = ranges && ranges[key];
+      if (r) {
+        tDisp = `${r.min}~${r.max}`;
+        tBarVal = clamp(Math.round((r.min + r.max) / 2), 1, 99);
+        if (r.min > cv) tCls = 'is-win-target';
+        else if (r.max < cv) cCls = 'is-win-cand';
+      } else {
+        tDisp = `${scoutView.ovrMin}~${scoutView.ovrMax}`;
+        tBarVal = clamp(Math.round(((scoutView.ovrMin || 50) + (scoutView.ovrMax || 60)) / 2), 1, 99);
+      }
+    }
+
+    return `
+      <div class="compare-stat-row">
+        <span class="compare-stat-val is-left mono ${tCls}">${tDisp}</span>
+        <div class="compare-bar-track is-left">
+          <div class="compare-bar-fill is-target ${!isScouted ? 'is-estimated' : ''}" style="width:${tBarVal}%;"></div>
+        </div>
+        <span class="compare-stat-label">${label}</span>
+        <div class="compare-bar-track is-right">
+          <div class="compare-bar-fill is-cand" style="width:${cv}%;"></div>
+        </div>
+        <span class="compare-stat-val is-right mono ${cCls}">${cv}</span>
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <div class="compare-vs-row">
+      <div class="compare-vs-side is-left">
+        <span class="compare-vs-name is-target">${escapeCommHtml(targetPlayer.name || '')}</span>
+        <span class="compare-vs-ovr mono ${ovrLeftCls}">${ovrLeftDisp}</span>
+      </div>
+      <div class="compare-vs-center">
+        <span class="compare-vs-tag mono">OVR</span>
+        <span class="profile-compare-diff mono ${ovrDiffInfo.cls}">${ovrDiffInfo.text}</span>
+      </div>
+      <div class="compare-vs-side is-right">
+        <span class="compare-vs-name is-cand">${escapeCommHtml(candPlayer.name || '')}</span>
+        <span class="compare-vs-ovr mono ${ovrRightCls}">${cOvr}</span>
+      </div>
+    </div>
+    <div class="compare-meta-list">
+      ${metaRows.map(r => `
+        <div class="compare-meta-row">
+          <span class="compare-meta-val is-left mono ${r.tCls}">${r.tDisp}</span>
+          <div class="compare-meta-center">
+            <span class="compare-meta-label">${r.label}</span>
+            <span class="profile-compare-diff mono ${r.diff.cls}">${r.diff.text}</span>
+          </div>
+          <span class="compare-meta-val is-right mono ${r.cCls}">${r.cDisp}</span>
+        </div>
+      `).join('')}
+    </div>
+    <div class="compare-stats-list">
+      ${statRowsHtml}
+    </div>
+  `;
+}
+
+function buildMarketPlayerComparisonSectionHtml(targetPlayer, scoutView, playerClub, selectedCompareId = null, scoutAttrRanges = null) {
+  const candidates = getSortedCompareCandidates(targetPlayer, playerClub);
+  if (!candidates.length) return '';
+  const selected = candidates.find(c => String(c.id) === String(selectedCompareId)) || candidates[0];
+  const optionsHtml = candidates.map(c => {
+    const cPos = c.primaryPosition || c.preferredPosition || c.pos || 'CM';
+    const cOvr = getPlayerOverallRating(c);
+    const starterHint = c.isStarter ? '/先発' : '';
+    const isSel = String(c.id) === String(selected.id) ? 'selected' : '';
+    return `<option value="${escapeCommHtml(String(c.id))}" ${isSel}>${escapeCommHtml(cPos)} ${escapeCommHtml(c.name || '')} (${cOvr}${starterHint})</option>`;
+  }).join('');
+
+  return `
+    <div class="profile-compare-section" id="profile-compare-section">
+      <div class="profile-compare-head">
+        <span class="profile-compare-title">比較対象</span>
+        <select class="profile-compare-select mono" id="profile-compare-select" aria-label="比較する自クラブ選手">
+          ${optionsHtml}
+        </select>
+      </div>
+      <div id="profile-compare-body">
+        ${buildMarketPlayerComparisonBodyHtml(targetPlayer, scoutView, selected, scoutAttrRanges)}
+      </div>
+    </div>
+  `;
+}
+
 let lastProfileOpenScrollY = 0;
 let lastProfileOpenContainerScrolls = [];
 
@@ -16172,19 +16523,7 @@ function openPlayerProfileModal(playerId) {
   }
 
   // 6大能力パラメータの六角形レーダーチャート（決定力・ドリブル・パス・守備・スピード・スタミナ）
-  let scoutAttrRanges = null;
-  if (!scoutView.isScouted) {
-    const attrSpread = scoutView.scoutLevel === 1 ? 3 : 7;
-    const baseSeed = String(p.id || 'p').split('').reduce((acc, ch) => acc + ch.charCodeAt(0) * 17, 0);
-    scoutAttrRanges = {};
-    ['finishing', 'dribbling', 'passing', 'defending', 'pace', 'stamina'].forEach((k, idx) => {
-      const realVal = attrs[k] || 50;
-      const shift = ((baseSeed + idx * 13) % (attrSpread + 1)) - Math.floor(attrSpread / 2);
-      const minV = clamp(realVal - attrSpread + shift, 20, realVal);
-      const maxV = clamp(Math.max(minV + (scoutView.scoutLevel === 1 ? 3 : 6), realVal + attrSpread + shift), realVal, 99);
-      scoutAttrRanges[k] = { min: minV, max: maxV };
-    });
-  }
+  const scoutAttrRanges = getPlayerScoutAttrRanges(p, attrs, scoutView);
   const hexagonChartHtml = buildPlayerHexagonChartSvg(attrs, scoutAttrRanges);
 
   // ポジション特訓・適性強化セクション（自クラブ選手のみに表示）
@@ -16528,6 +16867,10 @@ function openPlayerProfileModal(playerId) {
   const injuryProneDisplay = canRevealProfileMeta ? injuryProneInfo.label : '未調査';
   const injuryProneColor = canRevealProfileMeta ? injuryProneInfo.color : '#8b949e';
 
+  const marketCompareSectionHtml = (!isMyClubPlayer && !isYouth && !isCandidate && !isArchivedPlayer)
+    ? buildMarketPlayerComparisonSectionHtml(p, scoutView, playerClub, null, scoutAttrRanges)
+    : '';
+
   const bodyEl = document.getElementById('profile-modal-body');
   if (bodyEl) {
     bodyEl.innerHTML = `
@@ -16589,6 +16932,7 @@ function openPlayerProfileModal(playerId) {
         </div>
 
         ${trainingSectionHtml ? `<div class="profile-training-compact-wrap ui-kv-list">${trainingSectionHtml}</div>` : ''}
+        ${marketCompareSectionHtml}
         ${abilityActionsHtml}
       </div>
 
@@ -16777,6 +17121,18 @@ function openPlayerProfileModal(playerId) {
         }
       });
     });
+
+    const compareSelEl = bodyEl.querySelector('#profile-compare-select');
+    if (compareSelEl) {
+      compareSelEl.addEventListener('change', (e) => {
+        e.stopPropagation();
+        const cand = getSortedCompareCandidates(p, playerClub).find(x => String(x.id) === String(compareSelEl.value));
+        const compareBodyEl = bodyEl.querySelector('#profile-compare-body');
+        if (compareBodyEl && cand) {
+          compareBodyEl.innerHTML = buildMarketPlayerComparisonBodyHtml(p, scoutView, cand, scoutAttrRanges);
+        }
+      });
+    }
 
     // プロフィール画面からのダイレクト移籍交渉・契約延長・候補トグル
     const btnDirectOffer = bodyEl.querySelector('[data-profile-direct-offer]');
