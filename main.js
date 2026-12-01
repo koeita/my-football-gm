@@ -9767,6 +9767,11 @@ function switchTab(tabName) {
   // 各タブ要素の表示・非表示切り替え
   const tabs = ['team', 'roster', 'office', 'facilities', 'market'];
   const tabChanged = Boolean(previousTab && previousTab !== tabName);
+  const prevIdx = tabs.indexOf(previousTab);
+  const nextIdx = tabs.indexOf(tabName);
+  const enterClass = (prevIdx !== -1 && nextIdx !== -1 && nextIdx < prevIdx)
+    ? 'is-tab-entering-left'
+    : 'is-tab-entering-right';
   for (const t of tabs) {
     const btn = document.getElementById(`tab-btn-${t}`);
     const view = document.getElementById(`view-${t}`);
@@ -9775,13 +9780,13 @@ function switchTab(tabName) {
       btn.classList.add('active');
       view.classList.remove('hidden');
       if (tabChanged) {
-        view.classList.remove('is-tab-entering');
+        view.classList.remove('is-tab-entering', 'is-tab-entering-left', 'is-tab-entering-right');
         void view.offsetWidth;
-        view.classList.add('is-tab-entering');
+        view.classList.add(enterClass);
       }
     } else {
       btn.classList.remove('active');
-      view.classList.remove('is-tab-entering');
+      view.classList.remove('is-tab-entering', 'is-tab-entering-left', 'is-tab-entering-right');
       view.classList.add('hidden');
     }
   }
