@@ -17406,6 +17406,221 @@ body {
   gap: 8px;
 }
 
+/* スキップ進行パネル */
+.skip-progress-card {
+  width: min(340px, 90vw);
+  background-color: #24282c;
+  border-radius: 6px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skip-progress-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.skip-progress-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.skip-progress-pct {
+  font-size: 12px;
+  font-weight: 700;
+  color: #2ecc71;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.skip-progress-date {
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.skip-progress-bar {
+  width: 100%;
+  height: 3px;
+  background-color: rgba(255, 255, 255, 0.1);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.skip-progress-fill {
+  width: 0%;
+  height: 100%;
+  background-color: #2ecc71;
+  transition: width 120ms linear;
+}
+
+.skip-progress-last {
+  font-size: 11.5px;
+  color: #8b949e;
+  min-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.skip-progress-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 2px;
+}
+
+/* 期間レポートモーダル */
+.skip-report-card {
+  max-width: 560px;
+  width: 94vw;
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  background-color: #1a1d20;
+}
+
+.skip-report-body {
+  padding: 12px 14px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.skip-report-stop-note {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f39c12;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.skip-report-stop-note.is-cancelled {
+  color: #8b949e;
+}
+
+.skip-report-period {
+  font-size: 12px;
+  color: #8b949e;
+}
+
+.skip-report-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12.5px;
+}
+
+.skip-report-metric {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.skip-report-label {
+  color: #8b949e;
+  font-size: 11.5px;
+}
+
+.skip-report-val {
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.skip-report-section-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #8b949e;
+  margin-bottom: 4px;
+}
+
+.skip-report-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.skip-report-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12.5px;
+}
+
+.skip-report-row:last-child {
+  border-bottom: none;
+}
+
+.skip-report-row-left {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.skip-report-meta {
+  font-size: 11px;
+  color: #8b949e;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.skip-report-opp {
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skip-report-row-right {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.skip-report-wdl-w { color: #2ecc71; font-weight: 700; }
+.skip-report-wdl-d { color: #8b949e; font-weight: 700; }
+.skip-report-wdl-l { color: #e74c3c; font-weight: 700; }
+
+.skip-report-empty {
+  font-size: 12px;
+  color: #8b949e;
+  padding: 6px 0;
+}
+
+.skip-report-player-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--text-main);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+
+.skip-report-player-link:hover {
+  color: #2ecc71;
+  text-decoration: underline;
+}
+
 .gm-tasks-footer-bar {
   display: flex;
   align-items: center;
