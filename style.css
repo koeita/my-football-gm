@@ -26285,40 +26285,7 @@ button.hof-record-name {
   }
 }
 
-/* タブ切り替え＆数値フラッシュ＆大型移籍サイン演出 */
-.app-container {
-  overflow-x: clip;
-}
-
-@keyframes tabSlideFromRight {
-  from {
-    opacity: 0;
-    transform: translateX(24px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes tabSlideFromLeft {
-  from {
-    opacity: 0;
-    transform: translateX(-24px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.tab-view.is-tab-entering-right {
-  animation: tabSlideFromRight 220ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.tab-view.is-tab-entering-left {
-  animation: tabSlideFromLeft 220ms cubic-bezier(0.22, 1, 0.36, 1);
-}
+/* 数値フラッシュ＆大型移籍サイン演出 */
 
 .num-flash-up {
   color: #2ecc71 !important;
@@ -26379,8 +26346,6 @@ button.hof-record-name {
   .cinematic-confetti-piece {
     display: none !important;
   }
-  .tab-view.is-tab-entering-left,
-  .tab-view.is-tab-entering-right,
   .cinematic-signature-path,
   .goal-fs-stage,
   .goal-fs-band,
