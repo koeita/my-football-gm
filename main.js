@@ -7073,22 +7073,26 @@ function completeOutgoingTransferSigning(offerId) {
     addDailyLog(`【事前合意締結完了】${target.pos} ${target.name} と来シーズンの事前合意（ボスマン移籍）を締結しました！来季7月1日付で正式合流（内定済）となります。`);
     const preOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(target) : 70;
     const isStarPre = Number(preOvr) >= 82;
+    const isMarqueePre = Number(preOvr) >= 80;
     const playedPreCin = typeof CinematicOverlay !== 'undefined' && CinematicOverlay && CinematicOverlay.enqueue({
       type: 'player_signing',
       tier: 'major',
-      theme: isStarPre ? 'gold' : 'green',
-      eyebrow: 'PRE-CONTRACT SIGNED',
+      theme: (isStarPre || isMarqueePre) ? 'gold' : 'green',
+      eyebrow: isMarqueePre ? 'MARQUEE PRE-CONTRACT' : 'PRE-CONTRACT SIGNED',
       title: `${target.name} 来季加入内定`,
       subtitle: `${playerClub.name} へ来季7月1日合流`,
       player: target,
       club: playerClub,
+      isMarqueeSigning: isMarqueePre,
+      squadNumber: target.squadNumber || null,
+      confetti: isMarqueePre,
       metrics: [
         { label: 'POS / 年齢', value: `${target.pos || 'MF'} · ${target.age || '-'}歳` },
-        { label: 'OVR', value: String(preOvr), tone: isStarPre ? 'gold' : 'green' },
+        { label: 'OVR', value: String(preOvr), tone: (isStarPre || isMarqueePre) ? 'gold' : 'green' },
         { label: '契約年数', value: `${offer.offeredYears || 3}年` }
       ],
-      sfx: isStarPre ? 'jingle_awaken' : 'sfx_deal',
-      durationMs: 2600
+      sfx: (isStarPre || isMarqueePre) ? 'jingle_awaken' : 'sfx_deal',
+      durationMs: isMarqueePre ? 2900 : 2600
     });
     if (!playedPreCin && typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('sfx_deal');
     if (typeof generateEventSnsReactions === 'function') {
@@ -7328,7 +7332,10 @@ function completeOutgoingTransferSigning(offerId) {
 
   const signedOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(target) : 70;
   const isStarSign = Number(signedOvr) >= 82;
-  const signEyebrow = dealType === 'loan' ? 'LOAN SIGNING' : (dealType === 'free_agent' ? 'FREE TRANSFER' : 'NEW SIGNING');
+  const isMarqueeSign = Number(signedOvr) >= 80 || (offer.offeredFee || 0) >= 20000;
+  const signEyebrow = isMarqueeSign
+    ? 'MARQUEE SIGNING'
+    : (dealType === 'loan' ? 'LOAN SIGNING' : (dealType === 'free_agent' ? 'FREE TRANSFER' : 'NEW SIGNING'));
   const signMetricLbl = dealType === 'loan' ? 'レンタル負担' : '移籍金';
   const signMetricVal = dealType === 'loan'
     ? `週給 ${offer.loanCoveragePercent || 100}%`
@@ -7336,19 +7343,22 @@ function completeOutgoingTransferSigning(offerId) {
   const playedSignCin = typeof CinematicOverlay !== 'undefined' && CinematicOverlay && CinematicOverlay.enqueue({
     type: 'player_signing',
     tier: 'major',
-    theme: isStarSign ? 'gold' : 'green',
+    theme: (isStarSign || isMarqueeSign) ? 'gold' : 'green',
     eyebrow: signEyebrow,
     title: `${target.name} 加入決定`,
     subtitle: `${playerClub.name} 新背番号 #${target.squadNumber || '-'}`,
     player: target,
     club: playerClub,
+    isMarqueeSigning: isMarqueeSign,
+    squadNumber: target.squadNumber || null,
+    confetti: isMarqueeSign,
     metrics: [
-      { label: 'POS / OVR', value: `${target.pos || 'MF'} · ${signedOvr}`, tone: isStarSign ? 'gold' : 'green' },
+      { label: 'POS / OVR', value: `${target.pos || 'MF'} · ${signedOvr}`, tone: (isStarSign || isMarqueeSign) ? 'gold' : 'green' },
       { label: signMetricLbl, value: signMetricVal, tone: 'gold' },
       { label: '契約', value: `${target.contractYears || offer.offeredYears || 1}年` }
     ],
-    sfx: isStarSign ? 'jingle_awaken' : 'sfx_deal',
-    durationMs: isStarSign ? 3000 : 2500
+    sfx: (isStarSign || isMarqueeSign) ? 'jingle_awaken' : 'sfx_deal',
+    durationMs: isMarqueeSign ? 3100 : (isStarSign ? 3000 : 2500)
   });
   if (!playedSignCin && typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('sfx_deal');
   if (typeof generateEventSnsReactions === 'function') {
@@ -10033,6 +10043,58 @@ function renderAll() {
   }
 }
 
+function isReducedMotionPreferred() {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch (e) {
+    return false;
+  }
+}
+
+function animateNumberText(el, fromVal, toVal, formatter, durationMs = 380) {
+  if (!el || typeof formatter !== 'function') return;
+  if (el._numAnimRaf) {
+    cancelAnimationFrame(el._numAnimRaf);
+    el._numAnimRaf = null;
+  }
+  if (el._numAnimFallback) {
+    clearTimeout(el._numAnimFallback);
+    el._numAnimFallback = null;
+  }
+  const fastForward = typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason;
+  if (!Number.isFinite(fromVal) || !Number.isFinite(toVal) || fromVal === toVal || fastForward || isReducedMotionPreferred()) {
+    el.textContent = formatter(toVal);
+    return;
+  }
+  const startTs = performance.now();
+  const dur = Math.max(120, durationMs || 380);
+  const finishAnim = () => {
+    if (el._numAnimRaf) {
+      cancelAnimationFrame(el._numAnimRaf);
+      el._numAnimRaf = null;
+    }
+    if (el._numAnimFallback) {
+      clearTimeout(el._numAnimFallback);
+      el._numAnimFallback = null;
+    }
+    el.textContent = formatter(toVal);
+  };
+  el._numAnimFallback = setTimeout(finishAnim, dur + 30);
+  const step = (now) => {
+    const t = Math.min(1, (now - startTs) / dur);
+    const eased = 1 - Math.pow(1 - t, 3);
+    const cur = fromVal + (toVal - fromVal) * eased;
+    el.textContent = formatter(cur);
+    if (t < 1) {
+      el._numAnimRaf = requestAnimationFrame(step);
+    } else {
+      finishAnim();
+    }
+  };
+  el._numAnimRaf = requestAnimationFrame(step);
+}
+
 /**
  * 上部ステータスの描画
  */
@@ -10085,8 +10147,25 @@ function renderHeader() {
 
   const fundsEl = document.getElementById('header-funds');
   if (fundsEl) {
-    fundsEl.textContent = formatMoney(playerClub.funds);
-    if (playerClub.funds < 0) {
+    const newFunds = Number(playerClub.funds) || 0;
+    const prevFunds = typeof fundsEl._lastMoneyVal === 'number' ? fundsEl._lastMoneyVal : null;
+    fundsEl._lastMoneyVal = newFunds;
+    if (prevFunds !== null && prevFunds !== newFunds) {
+      animateNumberText(fundsEl, prevFunds, newFunds, (v) => formatMoney(Math.round(v)), 380);
+      if (!isReducedMotionPreferred() && !(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
+        const flashCls = newFunds > prevFunds ? 'num-flash-up' : 'num-flash-down';
+        fundsEl.classList.remove('num-flash-up', 'num-flash-down');
+        fundsEl.classList.add(flashCls);
+        if (fundsEl._flashTimer) clearTimeout(fundsEl._flashTimer);
+        fundsEl._flashTimer = setTimeout(() => {
+          fundsEl.classList.remove('num-flash-up', 'num-flash-down');
+          fundsEl._flashTimer = null;
+        }, 420);
+      }
+    } else {
+      fundsEl.textContent = formatMoney(newFunds);
+    }
+    if (newFunds < 0) {
       fundsEl.classList.remove('accent-gold');
       fundsEl.classList.add('text-danger');
     } else {

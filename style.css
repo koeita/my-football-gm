@@ -25951,6 +25951,7 @@ button.hof-record-name {
   align-items: center;
   justify-content: center;
   padding: 20px;
+  overflow: hidden;
   background: rgba(14, 17, 21, 0.94);
   cursor: pointer;
   user-select: none;
@@ -26284,14 +26285,82 @@ button.hof-record-name {
   }
 }
 
+/* 数値フラッシュ＆大型移籍サイン演出 */
+
+.num-flash-up {
+  color: #2ecc71 !important;
+}
+
+.num-flash-down {
+  color: #e74c3c !important;
+}
+
+.cinematic-marquee-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.cinematic-marquee-num {
+  font-size: 28px;
+  font-weight: 900;
+  color: #f1c40f;
+  padding: 6px 12px;
+  border-bottom: 2px solid rgba(241, 196, 15, 0.55);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.cinematic-signature-wrap {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.cinematic-signature-svg {
+  overflow: visible;
+}
+
+@keyframes signatureDraw {
+  from {
+    stroke-dashoffset: 320;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.cinematic-signature-path {
+  stroke-dasharray: 320;
+  stroke-dashoffset: 0;
+  animation: signatureDraw 750ms ease-out 180ms both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cinematic-band,
   .cinematic-stage {
-    transition: opacity 0.15s ease;
+    transition: opacity 0.12s ease;
     transform: none !important;
   }
   .cinematic-confetti-piece {
-    display: none;
+    display: none !important;
+  }
+  .cinematic-signature-path,
+  .goal-fs-stage,
+  .goal-fs-band,
+  .goal-fs-score,
+  .match-goal-broadcast,
+  .match-pitch-event-popup {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+  .momentum-fill,
+  .skip-progress-fill,
+  .pitch-2d-token,
+  .pitch-ball {
+    transition: none !important;
   }
 }
 

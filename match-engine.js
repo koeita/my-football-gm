@@ -4875,7 +4875,7 @@ function buildMatchSummaryHtml(md) {
               <div class="ui-plate-grid cols-2" style="margin: 8px 0;">
                 <div class="ui-stat-plate is-gold">
                   <span class="ui-plate-label">${revenueTypeLabel}</span>
-                  <span class="ui-plate-val accent-gold">+${formatMoney(revenueAmount)}</span>
+                  <span class="ui-plate-val accent-gold" data-countup-money="${Math.max(0, Math.round(revenueAmount || 0))}">+${formatMoney(revenueAmount)}</span>
                 </div>
                 <div class="ui-stat-plate">
                   <span class="ui-plate-label">ファン増減</span>
@@ -4959,6 +4959,14 @@ function transitionToMatchSummary(isQuickResult = false) {
   }
 
   summaryBody.innerHTML = buildMatchSummaryHtml(md);
+  if (typeof animateNumberText === 'function' && typeof formatMoney === 'function') {
+    summaryBody.querySelectorAll('[data-countup-money]').forEach((el) => {
+      const targetVal = parseFloat(el.dataset.countupMoney);
+      if (Number.isFinite(targetVal) && targetVal > 0) {
+        animateNumberText(el, 0, targetVal, (v) => `+${formatMoney(Math.round(v))}`, 420);
+      }
+    });
+  }
 
   bindSummarySubnavEvents(summaryBody);
 
