@@ -118,7 +118,6 @@ const appSettings = {
   matchSpeed: 2,
   autoHalftimeResume: false,
   cinematicMode: 'all',
-  onboardingCompleted: false,
   pressConferenceEnabled: true,
   skipStop: {
     offers: true,
@@ -144,7 +143,6 @@ function loadSettingsFromStorage() {
       if (typeof parsed.matchSpeed === 'number') appSettings.matchSpeed = parsed.matchSpeed;
       if (typeof parsed.autoHalftimeResume === 'boolean') appSettings.autoHalftimeResume = parsed.autoHalftimeResume;
       if (parsed.cinematicMode === 'all' || parsed.cinematicMode === 'major' || parsed.cinematicMode === 'off') appSettings.cinematicMode = parsed.cinematicMode;
-      if (typeof parsed.onboardingCompleted === 'boolean') appSettings.onboardingCompleted = parsed.onboardingCompleted;
       if (typeof parsed.pressConferenceEnabled === 'boolean') appSettings.pressConferenceEnabled = parsed.pressConferenceEnabled;
       if (parsed.skipStop && typeof parsed.skipStop === 'object') {
         if (typeof parsed.skipStop.offers === 'boolean') appSettings.skipStop.offers = parsed.skipStop.offers;
@@ -1756,16 +1754,6 @@ function initMainMenuAndModals() {
       appSettings.pressConferenceEnabled = !!e.target.checked;
       if (pressConfLabel) pressConfLabel.textContent = appSettings.pressConferenceEnabled ? 'ON' : 'OFF';
       saveSettingsToStorage();
-    });
-  }
-
-  const btnOpenGuide = document.getElementById('btn-open-onboarding-guide');
-  if (btnOpenGuide) {
-    btnOpenGuide.addEventListener('click', () => {
-      closeSettingsModal();
-      if (typeof openOnboardingGuideModal === 'function') {
-        openOnboardingGuideModal(0);
-      }
     });
   }
 

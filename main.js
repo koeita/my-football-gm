@@ -4206,9 +4206,6 @@ function showSecretaryOnboardingBriefing(playerClub) {
         onClick: () => {
           if (typeof switchTab === 'function') switchTab('office');
           if (typeof renderAll === 'function') renderAll();
-          if (gameState.season === 1 && typeof appSettings !== 'undefined' && !appSettings.onboardingCompleted && typeof openOnboardingGuideModal === 'function') {
-            openOnboardingGuideModal(0);
-          }
         }
       }
     ]
@@ -30822,129 +30819,8 @@ function triggerDeadlineWindowClosedSummary(playerClub, curDay, opts = {}) {
 }
 
 // ==========================================================================
-// 第5弾：初回プレイ簡易ガイド ＆ 記者会見イベントシステム
+// 第5弾：記者会見イベントシステム
 // ==========================================================================
-const ONBOARDING_GUIDE_STEPS = [
-  {
-    title: '指導陣と戦術の土台',
-    desc: '最初に本部タスクから監督とコーチ陣を選任します。監督の得意フォーメーションと戦術がチーム戦力の基準になります。',
-    points: [
-      { label: '操作先', val: '本部 → 監督・コーチ選任' },
-      { label: 'ポイント', val: '得意陣形に合う選手配置が効果的' }
-    ]
-  },
-  {
-    title: 'スポンサーと興行収入',
-    desc: '夏の移籍市場締切までにスポンサー契約とスタジアム設定を済ませると、安定した収入で補強を進められます。',
-    points: [
-      { label: '操作先', val: '経営タブ（スポンサー / スタジアム）' },
-      { label: '期限', val: '夏の移籍市場締切（8/31）まで' }
-    ]
-  },
-  {
-    title: '選手編成と補強比較',
-    desc: '編成タブでスタメンや役割を調整します。移籍市場では他クラブ選手画面の下部から自クラブ選手との能力比較ができます。',
-    points: [
-      { label: '操作先', val: '編成 / 移籍タブ' },
-      { label: 'スカウト', val: '調査完了で詳細能力と幅が確定' }
-    ]
-  },
-  {
-    title: '日程進行と通知バッジ',
-    desc: '本部の「次戦へ進める」や日付指定スキップで日程を進めます。負傷や未設定がある場合は各タブに通知バッジが表示されます。',
-    points: [
-      { label: '操作先', val: '本部 → 業務一覧・カレンダー' },
-      { label: '再表示', val: '右上の設定アイコンからいつでも閲覧可' }
-    ]
-  }
-];
-
-let _onboardingGuideStepIdx = 0;
-
-function renderOnboardingGuideStep() {
-  const step = ONBOARDING_GUIDE_STEPS[_onboardingGuideStepIdx] || ONBOARDING_GUIDE_STEPS[0];
-  const total = ONBOARDING_GUIDE_STEPS.length;
-  const counterEl = document.getElementById('onboarding-guide-counter');
-  const titleEl = document.getElementById('onboarding-guide-title');
-  const descEl = document.getElementById('onboarding-guide-desc');
-  const pointsEl = document.getElementById('onboarding-guide-points');
-  const dotsEl = document.getElementById('onboarding-guide-dots');
-  const prevBtn = document.getElementById('btn-guide-prev');
-  const nextBtn = document.getElementById('btn-guide-next');
-
-  if (counterEl) counterEl.textContent = `${_onboardingGuideStepIdx + 1} / ${total}`;
-  if (titleEl) titleEl.textContent = step.title;
-  if (descEl) descEl.textContent = step.desc;
-  if (pointsEl) {
-    pointsEl.innerHTML = (step.points || []).map(pt => `
-      <div class="gm-modal-flat-row">
-        <span class="gm-modal-flat-label">${escapeCommHtml(pt.label)}</span>
-        <span class="gm-modal-flat-val accent-green">${escapeCommHtml(pt.val)}</span>
-      </div>
-    `).join('');
-  }
-  if (dotsEl) {
-    dotsEl.innerHTML = ONBOARDING_GUIDE_STEPS.map((_, idx) =>
-      `<span class="guide-dot ${idx === _onboardingGuideStepIdx ? 'is-active' : ''}"></span>`
-    ).join('');
-  }
-  if (prevBtn) prevBtn.classList.toggle('hidden', _onboardingGuideStepIdx === 0);
-  if (nextBtn) nextBtn.textContent = (_onboardingGuideStepIdx >= total - 1) ? '始める' : '次へ';
-}
-
-function closeOnboardingGuideModal(markDone = true) {
-  const modal = document.getElementById('onboarding-guide-modal');
-  if (modal) modal.classList.add('hidden');
-  if (markDone && typeof appSettings !== 'undefined') {
-    appSettings.onboardingCompleted = true;
-    if (typeof saveSettingsToStorage === 'function') saveSettingsToStorage();
-  }
-  if (typeof setBodyModalLock === 'function') setBodyModalLock(false);
-  if (typeof flushQueuedPressConference === 'function') flushQueuedPressConference();
-}
-
-function openOnboardingGuideModal(startStep = 0) {
-  const modal = document.getElementById('onboarding-guide-modal');
-  if (!modal) return;
-  _onboardingGuideStepIdx = clamp(Number(startStep) || 0, 0, ONBOARDING_GUIDE_STEPS.length - 1);
-
-  if (!modal._boundGuideHandlers) {
-    modal._boundGuideHandlers = true;
-    const prevBtn = document.getElementById('btn-guide-prev');
-    const nextBtn = document.getElementById('btn-guide-next');
-    const skipBtn = document.getElementById('btn-guide-skip');
-    const closeBtn = document.getElementById('btn-close-onboarding-guide');
-
-    if (prevBtn) {
-      prevBtn.addEventListener('click', () => {
-        if (_onboardingGuideStepIdx > 0) {
-          _onboardingGuideStepIdx -= 1;
-          renderOnboardingGuideStep();
-        }
-      });
-    }
-    if (nextBtn) {
-      nextBtn.addEventListener('click', () => {
-        if (_onboardingGuideStepIdx < ONBOARDING_GUIDE_STEPS.length - 1) {
-          _onboardingGuideStepIdx += 1;
-          renderOnboardingGuideStep();
-        } else {
-          closeOnboardingGuideModal(true);
-        }
-      });
-    }
-    if (skipBtn) skipBtn.addEventListener('click', () => closeOnboardingGuideModal(true));
-    if (closeBtn) closeBtn.addEventListener('click', () => closeOnboardingGuideModal(true));
-    modal.addEventListener('click', (e) => {
-      if (e.target === modal) closeOnboardingGuideModal(true);
-    });
-  }
-
-  renderOnboardingGuideStep();
-  modal.classList.remove('hidden');
-  if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
-}
-
 function ensurePressConferenceState() {
   if (!gameState.pressConferenceState || typeof gameState.pressConferenceState !== 'object') {
     gameState.pressConferenceState = { lastDayIdx: -99, triggeredKeys: {}, streakWin: 0, streakLoss: 0, queuedScenario: null };

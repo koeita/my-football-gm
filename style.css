@@ -26630,77 +26630,18 @@ button.hof-record-name {
 }
 
 /* ==========================================
-   第5弾：初回ガイド・記者会見・年度別ヒストリー
+   第5弾：記者会見・年度別ヒストリー
    ========================================== */
-.guide-modal-card,
 .press-conf-modal-card {
   max-width: 480px;
   width: 94vw;
   background: #1a1d20;
 }
 
-.guide-step-counter,
 .press-conf-date {
   font-size: 11px;
   color: #8b949e;
   white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.guide-modal-body {
-  padding: 16px 18px 12px;
-}
-
-.guide-step-title {
-  margin: 0 0 8px;
-  font-size: 16px;
-  font-weight: 800;
-  color: #f0f3f6;
-}
-
-.guide-step-desc {
-  margin: 0 0 12px;
-  font-size: 13px;
-  line-height: 1.6;
-  color: #cbd5e1;
-}
-
-.guide-step-points {
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.guide-modal-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 18px 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.guide-dots {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.guide-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.18);
-}
-
-.guide-dot.is-active {
-  width: 16px;
-  border-radius: 999px;
-  background: #2ecc71;
-}
-
-.guide-footer-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   flex-shrink: 0;
 }
 
