@@ -55,6 +55,15 @@ const CinematicOverlay = (() => {
     }
   }
 
+  function prefersReducedMotion() {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    try {
+      return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function canPlay(tier = 'normal') {
     if (typeof document === 'undefined') return false;
     if (typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason) {
@@ -187,6 +196,30 @@ const CinematicOverlay = (() => {
       `;
     }
 
+    if (type === 'player_signing' && cfg.isMarqueeSigning) {
+      const avatarHtml = (cfg.player && typeof getPlayerAvatarHtml === 'function')
+        ? `<div class="cinematic-avatar-frame">${getPlayerAvatarHtml(cfg.player, cfg.club, 'cinematic-avatar', 96)}</div>`
+        : '';
+      const emblemHtml = cfg.club
+        ? `<div class="cinematic-emblem-wrap">${renderEmblem(cfg.club, 56)}</div>`
+        : '';
+      const numText = cfg.squadNumber ? `#${escapeHtml(String(cfg.squadNumber))}` : (cfg.player && cfg.player.squadNumber ? `#${escapeHtml(String(cfg.player.squadNumber))}` : 'NEW');
+      const sigSvg = `
+        <svg class="cinematic-signature-svg" viewBox="0 0 220 34" width="200" height="30" aria-hidden="true">
+          <path class="cinematic-signature-path" d="M12 24 C28 6, 36 30, 50 14 C58 6, 62 24, 76 18 C92 12, 100 8, 114 20 C128 30, 146 8, 168 18 C182 24, 196 14, 210 16" fill="none" stroke="#f1c40f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`;
+      return `
+        <div class="cinematic-marquee-stage">
+          <div class="cinematic-media-pair">
+            ${emblemHtml}
+            ${avatarHtml}
+            <div class="cinematic-marquee-num mono">${numText}</div>
+          </div>
+          <div class="cinematic-signature-wrap">${sigSvg}</div>
+        </div>
+      `;
+    }
+
     const avatarHtml = (cfg.player && typeof getPlayerAvatarHtml === 'function')
       ? `<div class="cinematic-avatar-frame">${getPlayerAvatarHtml(cfg.player, cfg.club, 'cinematic-avatar', 96)}</div>`
       : '';
@@ -224,7 +257,7 @@ const CinematicOverlay = (() => {
   }
 
   function buildConfettiHtml(enabled) {
-    if (!enabled) return '';
+    if (!enabled || prefersReducedMotion()) return '';
     const pieces = [];
     for (let i = 0; i < 20; i++) {
       const left = ((i * 19 + 7) % 94) + 3;
@@ -394,7 +427,8 @@ const CinematicOverlay = (() => {
     };
     document.addEventListener('keydown', keyListener, true);
 
-    const dur = Math.max(800, Number(cfg.durationMs) || 2400);
+    const rawDur = Math.max(800, Number(cfg.durationMs) || 2400);
+    const dur = prefersReducedMotion() ? Math.min(rawDur, 1100) : rawDur;
     autoTimerId = setTimeout(skip, dur);
   }
 
