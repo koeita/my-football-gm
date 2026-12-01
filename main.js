@@ -2302,6 +2302,10 @@ function closeSkipReportModal() {
 
 function finishSkipRun() {
   const finishedState = skipRunState;
+  if (finishedState && finishedState.timerId) {
+    clearTimeout(finishedState.timerId);
+    finishedState.timerId = null;
+  }
   skipRunState = null;
   isFastForwardingSeason = false;
   if (typeof markPassedMilestonesSilently === 'function') {
@@ -2321,8 +2325,11 @@ function finishSkipRun() {
 
 function stepSkipRun() {
   if (!skipRunState) return;
-  const DAYS_PER_FRAME = 3;
-  for (let i = 0; i < DAYS_PER_FRAME; i++) {
+  skipRunState.timerId = null;
+  const daysPerTick = skipRunState.daysPerTick || 1;
+  const tickDelayMs = skipRunState.tickDelayMs || 55;
+
+  for (let i = 0; i < daysPerTick; i++) {
     if (skipRunState.cancelled || gameState.isSeasonOver || gameState.isGameOver || skipRunState.steps >= 500) {
       finishSkipRun();
       return;
@@ -2351,7 +2358,7 @@ function stepSkipRun() {
     }
   }
   updateSkipProgressPanel();
-  requestAnimationFrame(stepSkipRun);
+  skipRunState.timerId = setTimeout(stepSkipRun, tickDelayMs);
 }
 
 function startSkipRun({ targetIdx = null, toSeasonEnd = false } = {}) {
@@ -2362,9 +2369,25 @@ function startSkipRun({ targetIdx = null, toSeasonEnd = false } = {}) {
   const existingGmOverlay = document.getElementById('gm-modal-overlay');
   if (existingGmOverlay) existingGmOverlay.classList.add('hidden');
 
+  const curIdx = gameState.currentDayIndex || 0;
+  const calLen = Math.max(1, (gameState.calendar || []).length - 1);
+  const totalSpan = toSeasonEnd ? Math.max(1, calLen - curIdx) : Math.max(1, (targetIdx || curIdx + 1) - curIdx);
+  let daysPerTick = 1;
+  let tickDelayMs = 65;
+  if (totalSpan > 90) {
+    daysPerTick = 2;
+    tickDelayMs = 35;
+  } else if (totalSpan > 30) {
+    daysPerTick = 1;
+    tickDelayMs = 40;
+  }
+
   skipRunState = {
     targetIdx,
     toSeasonEnd: Boolean(toSeasonEnd),
+    daysPerTick,
+    tickDelayMs,
+    timerId: null,
     snapshot: captureSkipSnapshot(),
     stopReason: null,
     cancelled: false,
@@ -2376,7 +2399,7 @@ function startSkipRun({ targetIdx = null, toSeasonEnd = false } = {}) {
   isFastForwardingSeason = true;
   if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
   showSkipProgressPanel();
-  requestAnimationFrame(stepSkipRun);
+  skipRunState.timerId = setTimeout(stepSkipRun, 40);
 }
 
 /**
@@ -2513,6 +2536,7 @@ function openSkipToDateModal() {
     });
   }
 
+  if (typeof syncSkipStopCheckboxes === 'function') syncSkipStopCheckboxes();
   updateSkipDateSummary();
   modal.classList.remove('hidden');
   if (typeof setBodyModalLock === 'function') setBodyModalLock(true);

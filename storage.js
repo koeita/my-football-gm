@@ -1423,6 +1423,17 @@ function closeRecordsModal() {
   setBodyModalLock(false);
 }
 
+function syncSkipStopCheckboxes() {
+  const skipStop = (appSettings.skipStop && typeof appSettings.skipStop === 'object') ? appSettings.skipStop : {};
+  ['offers', 'injury', 'board', 'deadline'].forEach((key) => {
+    const chk = document.getElementById(`setting-skip-stop-${key}`);
+    const lbl = document.getElementById(`setting-skip-stop-${key}-label`);
+    const enabled = skipStop[key] !== false;
+    if (chk) chk.checked = enabled;
+    if (lbl) lbl.textContent = enabled ? 'ON' : 'OFF';
+  });
+}
+
 function openSettingsModal() {
   loadSettingsFromStorage();
   const overlay = document.getElementById('settings-modal-overlay');
@@ -1457,14 +1468,6 @@ function openSettingsModal() {
   if (autoHtLabel) autoHtLabel.textContent = appSettings.autoHalftimeResume ? 'ENABLED' : 'OFF';
   const cinematicSelect = document.getElementById('setting-cinematic-mode');
   if (cinematicSelect) cinematicSelect.value = appSettings.cinematicMode || 'all';
-  const skipStop = (appSettings.skipStop && typeof appSettings.skipStop === 'object') ? appSettings.skipStop : {};
-  ['offers', 'injury', 'board', 'deadline'].forEach((key) => {
-    const chk = document.getElementById(`setting-skip-stop-${key}`);
-    const lbl = document.getElementById(`setting-skip-stop-${key}-label`);
-    const enabled = skipStop[key] !== false;
-    if (chk) chk.checked = enabled;
-    if (lbl) lbl.textContent = enabled ? 'ON' : 'OFF';
-  });
   const mainMenuEl = document.getElementById('main-menu-screen');
   const isOnMainMenu = Boolean(mainMenuEl && !mainMenuEl.classList.contains('hidden'));
   const titleReturnRow = overlay ? overlay.querySelector('.settings-title-return-row') : null;

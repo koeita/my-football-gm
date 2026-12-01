@@ -1778,58 +1778,6 @@
         </div>
         <div class="settings-row">
           <div class="settings-label-col">
-            <span class="settings-label">スキップ停止：オファー到着</span>
-            <span class="settings-desc">日付スキップ中に自クラブ選手への買取打診が届いたら停止します</span>
-          </div>
-          <div class="settings-control-col">
-            <label class="settings-toggle-label settings-switch-label mono">
-              <input type="checkbox" id="setting-skip-stop-offers" class="settings-switch-input" checked>
-              <span class="settings-switch-text" id="setting-skip-stop-offers-label">ON</span>
-              <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
-            </label>
-          </div>
-        </div>
-        <div class="settings-row">
-          <div class="settings-label-col">
-            <span class="settings-label">スキップ停止：主力の長期負傷</span>
-            <span class="settings-desc">先発メンバーが2週間以上の負傷離脱となった際に停止します</span>
-          </div>
-          <div class="settings-control-col">
-            <label class="settings-toggle-label settings-switch-label mono">
-              <input type="checkbox" id="setting-skip-stop-injury" class="settings-switch-input" checked>
-              <span class="settings-switch-text" id="setting-skip-stop-injury-label">ON</span>
-              <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
-            </label>
-          </div>
-        </div>
-        <div class="settings-row">
-          <div class="settings-label-col">
-            <span class="settings-label">スキップ停止：取締役会の警告</span>
-            <span class="settings-desc">解任危機などの取締役会緊急判定が発生した際に停止します</span>
-          </div>
-          <div class="settings-control-col">
-            <label class="settings-toggle-label settings-switch-label mono">
-              <input type="checkbox" id="setting-skip-stop-board" class="settings-switch-input" checked>
-              <span class="settings-switch-text" id="setting-skip-stop-board-label">ON</span>
-              <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
-            </label>
-          </div>
-        </div>
-        <div class="settings-row">
-          <div class="settings-label-col">
-            <span class="settings-label">スキップ停止：移籍市場締切日</span>
-            <span class="settings-desc">デッドラインデイ当日に到達した時点でスキップを停止します</span>
-          </div>
-          <div class="settings-control-col">
-            <label class="settings-toggle-label settings-switch-label mono">
-              <input type="checkbox" id="setting-skip-stop-deadline" class="settings-switch-input" checked>
-              <span class="settings-switch-text" id="setting-skip-stop-deadline-label">ON</span>
-              <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
-            </label>
-          </div>
-        </div>
-        <div class="settings-row">
-          <div class="settings-label-col">
             <span class="settings-label">クラブ経営用語</span>
             <span class="settings-desc">信頼度・戦術浸透度・理事会評価の見方</span>
           </div>
@@ -2205,6 +2153,13 @@
             <span class="cal-weekday col-sat">土</span>
           </div>
           <div class="calendar-days-grid skip-cal-days-grid" id="skip-cal-days-grid"></div>
+        </div>
+        <div class="skip-stop-options" role="group" aria-label="自動停止条件">
+          <span class="skip-stop-title">自動停止</span>
+          <label class="skip-stop-chip"><input type="checkbox" id="setting-skip-stop-offers" checked>オファー</label>
+          <label class="skip-stop-chip"><input type="checkbox" id="setting-skip-stop-injury" checked>主力負傷</label>
+          <label class="skip-stop-chip"><input type="checkbox" id="setting-skip-stop-board" checked>警告</label>
+          <label class="skip-stop-chip"><input type="checkbox" id="setting-skip-stop-deadline" checked>締切日</label>
         </div>
         <div class="skip-date-summary mono" id="skip-date-summary">スキップ先の日付をタップしてください</div>
       </div>
