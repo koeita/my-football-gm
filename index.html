@@ -256,6 +256,19 @@
         <div class="weekly-schedule-track" id="weekly-schedule-track">
           <!-- JSで直近7日分のカレンダーカードを描画 -->
         </div>
+        <div id="skip-inline-progress" class="skip-inline-progress hidden" role="status" aria-live="polite">
+          <div class="skip-inline-top">
+            <span class="skip-inline-meta">
+              <strong class="skip-progress-date mono" id="skip-progress-date">-</strong>
+              <span class="skip-progress-pct mono" id="skip-progress-pct">0%</span>
+              <span class="skip-progress-last mono" id="skip-progress-last"></span>
+            </span>
+            <button type="button" class="btn btn-secondary btn-xs" id="btn-skip-progress-cancel">中断</button>
+          </div>
+          <div class="skip-progress-bar">
+            <div class="skip-progress-fill" id="skip-progress-fill"></div>
+          </div>
+        </div>
       </section>
 
       <!-- 移籍市場最終日 カウントダウンパネル -->
@@ -2154,12 +2167,49 @@
           </div>
           <div class="calendar-days-grid skip-cal-days-grid" id="skip-cal-days-grid"></div>
         </div>
+        <div class="skip-stop-options" role="group" aria-label="自動停止条件">
+          <span class="skip-stop-title">自動停止</span>
+          <label class="skip-stop-chip"><input type="checkbox" id="setting-skip-stop-offers" checked>オファー</label>
+          <label class="skip-stop-chip"><input type="checkbox" id="setting-skip-stop-injury" checked>主力負傷</label>
+          <label class="skip-stop-chip"><input type="checkbox" id="setting-skip-stop-board" checked>警告</label>
+          <label class="skip-stop-chip"><input type="checkbox" id="setting-skip-stop-deadline" checked>締切日</label>
+        </div>
         <div class="skip-date-summary mono" id="skip-date-summary">スキップ先の日付をタップしてください</div>
       </div>
       <div class="modal-footer skip-date-modal-footer">
         <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-skip-date">キャンセル</button>
         <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-skip-date">スキップ実行</button>
       </div>
+    </div>
+  </div>
+
+  <!-- 期間レポート モーダル -->
+  <div id="skip-report-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="skip-report-title">
+    <div class="modal-card skip-report-card">
+      <div class="info-popup-header">
+        <div class="info-popup-title-wrap">
+          <h2 class="info-popup-title" id="skip-report-title">期間レポート</h2>
+        </div>
+        <button type="button" class="btn-modal-close mono" id="btn-close-skip-report" aria-label="閉じる" title="閉じる (Esc)">✕</button>
+      </div>
+      <div class="modal-body skip-report-body" id="skip-report-body"></div>
+      <div class="modal-footer skip-date-modal-footer">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-ok-skip-report">確認</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- スキップ前 未設定確認モーダル -->
+  <div id="skip-confirm-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="skip-confirm-title">
+    <div class="modal-card skip-confirm-card">
+      <div class="info-popup-header">
+        <div class="info-popup-title-wrap">
+          <h2 class="info-popup-title" id="skip-confirm-title">スキップ前の確認</h2>
+        </div>
+        <button type="button" class="btn-modal-close mono" id="btn-close-skip-confirm" aria-label="閉じる" title="閉じる (Esc)">✕</button>
+      </div>
+      <div class="modal-body skip-confirm-body" id="skip-confirm-body"></div>
+      <div class="modal-footer skip-confirm-footer" id="skip-confirm-actions"></div>
     </div>
   </div>
 

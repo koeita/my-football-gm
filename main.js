@@ -1196,6 +1196,127 @@ function blockIfPendingInitialStaffSetup() {
   return true;
 }
 
+function blockIfMandatoryDutiesPending() {
+  if (isFastForwardingSeason) return false;
+  if (blockIfPendingInitialStaffSetup()) {
+    return true;
+  }
+  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (gameState.pendingMegaOffer && playerClub) {
+    const offer = gameState.pendingMegaOffer;
+    const stillHere = (playerClub.players || []).some(p => p && p.id === offer.playerId);
+    if (stillHere) {
+      if (typeof stopAdvancingCalendar === 'function') stopAdvancingCalendar();
+      if (typeof openMegaOfferModal === 'function') openMegaOfferModal();
+      return true;
+    }
+    gameState.pendingMegaOffer = null;
+  }
+  if (gameState.pendingBoardCrisis && !gameState.isGameOver) {
+    if (typeof stopAdvancingCalendar === 'function') stopAdvancingCalendar();
+    if (typeof openBoardCrisisModal === 'function') openBoardCrisisModal();
+    return true;
+  }
+  return false;
+}
+
+function getUnconfirmedClubSetupItems() {
+  if (gameState.isSeasonOver || gameState.isGameOver) return [];
+  const items = [];
+  const spWin = typeof getSponsorContractWindowInfo === 'function'
+    ? getSponsorContractWindowInfo()
+    : {
+        isOpen: Array.isArray(gameState.pendingSponsorSlots) && gameState.pendingSponsorSlots.length > 0 && !gameState.isSeasonOver,
+        pendingSlots: gameState.pendingSponsorSlots || [],
+        deadlineLabel: '8/31'
+      };
+  if (spWin && spWin.isOpen && Array.isArray(spWin.pendingSlots) && spWin.pendingSlots.length > 0) {
+    items.push({
+      key: 'sponsor',
+      label: 'スポンサー契約',
+      detail: `未契約 ${spWin.pendingSlots.length}枠（〜${spWin.deadlineLabel}）`
+    });
+  }
+  if (gameState.pendingCommercialSetup) {
+    items.push({
+      key: 'commercial',
+      label: 'スタジアム・興行',
+      detail: '未設定'
+    });
+  }
+  return items;
+}
+
+function closeSkipConfirmModal() {
+  const modal = document.getElementById('skip-confirm-modal');
+  const wasOpen = Boolean(modal && !modal.classList.contains('hidden'));
+  if (modal) modal.classList.add('hidden');
+  if (wasOpen && typeof setBodyModalLock === 'function') setBodyModalLock(false);
+}
+
+function confirmPendingSetupBeforeSkip(onProceed) {
+  const items = getUnconfirmedClubSetupItems();
+  const modal = document.getElementById('skip-confirm-modal');
+  const bodyEl = document.getElementById('skip-confirm-body');
+  const actionsEl = document.getElementById('skip-confirm-actions');
+  if (!items.length || !modal || !bodyEl || !actionsEl) {
+    if (typeof onProceed === 'function') onProceed();
+    return;
+  }
+  const esc = (s) => (typeof escapeCommHtml === 'function')
+    ? escapeCommHtml(s)
+    : String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  bodyEl.innerHTML = items.map(it =>
+    `<div class="skip-confirm-row"><span class="skip-confirm-label">${esc(it.label)}</span><span class="skip-confirm-val mono">${esc(it.detail)}</span></div>`
+  ).join('');
+
+  const hasSponsor = items.some(it => it.key === 'sponsor');
+  const hasCommercial = items.some(it => it.key === 'commercial');
+  const btnDefs = [];
+  if (hasSponsor) {
+    btnDefs.push({
+      label: 'スポンサー契約を設定',
+      cls: 'btn btn-primary btn-sm',
+      onClick: () => {
+        const pClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+        if (pClub && typeof openSponsorSelectionModal === 'function') openSponsorSelectionModal(pClub);
+      }
+    });
+  }
+  if (hasCommercial) {
+    btnDefs.push({
+      label: 'スタジアム・興行を設定',
+      cls: hasSponsor ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm',
+      onClick: () => {
+        if (typeof openCommercialSetupModal === 'function') openCommercialSetupModal();
+      }
+    });
+  }
+  btnDefs.push({
+    label: 'このままスキップ',
+    cls: 'btn btn-secondary btn-sm',
+    onClick: () => {
+      if (typeof onProceed === 'function') onProceed();
+    }
+  });
+
+  actionsEl.innerHTML = '';
+  btnDefs.forEach((def) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = def.cls;
+    btn.textContent = def.label;
+    btn.addEventListener('click', () => {
+      closeSkipConfirmModal();
+      if (typeof def.onClick === 'function') def.onClick();
+    });
+    actionsEl.appendChild(btn);
+  });
+
+  modal.classList.remove('hidden');
+  if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+}
+
 function advanceCalendarDay(skipRender = false) {
   if (gameState.isGameOver || gameState.isSeasonOver) {
     stopAdvancingCalendar();
@@ -1479,7 +1600,8 @@ function advanceCalendarDay(skipRender = false) {
   }
   if (nextDay.isTransferDeadline && !gameState.pendingDeadlineOffer) {
     gameState.pendingDeadlineOffer = true;
-    if (!isFastForwardingSeason) {
+    const allowDeadlineState = !isFastForwardingSeason || (typeof getSkipStopSettings === 'function' && getSkipStopSettings().deadline);
+    if (allowDeadlineState) {
       gameState.deadlineDayState = {
         active: true,
         hour: 10,
@@ -1858,7 +1980,7 @@ function renderWeeklySchedule() {
   const currentDay = gameState.calendar[currentIdx];
   const prevIdx = lastRenderedWeeklyDayIndex;
   lastRenderedWeeklyDayIndex = currentIdx;
-  const shouldSlide = prevIdx !== null && currentIdx > prevIdx && !isFastForwardingSeason && !gameState.isSimulating;
+  const shouldSlide = prevIdx !== null && currentIdx > prevIdx && (!isFastForwardingSeason || Boolean(skipRunState)) && !gameState.isSimulating;
 
   // 移籍市場バッジの更新
   if (marketBadgeEl && currentDay) {
@@ -1969,12 +2091,452 @@ function renderWeeklySchedule() {
     weeklySlideCleanupTimer = setTimeout(() => {
       trackEl.querySelectorAll('.day-card.is-day-sliding').forEach(el => el.classList.remove('is-day-sliding'));
       weeklySlideCleanupTimer = null;
-    }, 250);
+    }, (skipRunState && skipRunState.toSeasonEnd) ? 80 : 250);
   }
 }
 
+let skipRunState = null;
+
+function getSkipStopSettings() {
+  const s = (typeof appSettings === 'object' && appSettings && appSettings.skipStop && typeof appSettings.skipStop === 'object')
+    ? appSettings.skipStop
+    : {};
+  return {
+    offers: s.offers !== false,
+    injury: s.injury !== false,
+    board: s.board !== false,
+    deadline: s.deadline !== false
+  };
+}
+
+function getPlayerLeagueRank() {
+  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!playerClub) return null;
+  const rawClubs = typeof getActivePlayerLeagueClubs === 'function' ? getActivePlayerLeagueClubs() : (gameState.clubs || []);
+  const sorted = [...rawClubs].sort((a, b) => {
+    if ((b.pts || 0) !== (a.pts || 0)) return (b.pts || 0) - (a.pts || 0);
+    if ((b.gd || 0) !== (a.gd || 0)) return (b.gd || 0) - (a.gd || 0);
+    if ((b.gf || 0) !== (a.gf || 0)) return (b.gf || 0) - (a.gf || 0);
+    return String(a.id || '').localeCompare(String(b.id || ''));
+  });
+  const idx = sorted.findIndex(c => c && c.id === playerClub.id);
+  return idx >= 0 ? (idx + 1) : null;
+}
+
+function captureSkipSnapshot() {
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  const curIdx = gameState.currentDayIndex || 0;
+  const curDay = getCurrentCalendarDay();
+  return {
+    startIdx: curIdx,
+    startDate: curDay ? (curDay.displayDate || '') : '',
+    funds: club && typeof club.funds === 'number' ? club.funds : 0,
+    rank: getPlayerLeagueRank(),
+    injuredIds: new Set(club ? (club.players || []).filter(p => p && (p.injuryDays || 0) > 0).map(p => p.id) : []),
+    incomingOfferIds: new Set((gameState.incomingOffers || []).map(o => o && o.id).filter(Boolean)),
+    hadBoardCrisis: Boolean(gameState.pendingBoardCrisis)
+  };
+}
+
+function detectSkipStopReason(snapshot) {
+  if (!snapshot) return null;
+  const s = getSkipStopSettings();
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+
+  if (s.offers) {
+    const hasNewOffer = (gameState.incomingOffers || []).some(o => o && o.id && !snapshot.incomingOfferIds.has(o.id));
+    if (hasNewOffer) return '自クラブ選手へのオファー到着';
+  }
+  if (s.injury && club) {
+    const injuredStarter = (club.players || []).find(p =>
+      p && p.isStarter && !p.isRetired && (p.injuryDays || 0) >= 14 && !snapshot.injuredIds.has(p.id)
+    );
+    if (injuredStarter) {
+      const wks = Math.ceil((injuredStarter.injuryDays || 14) / 7);
+      return `主力の長期離脱（${injuredStarter.name}・約${wks}週間）`;
+    }
+  }
+  if (s.board && !snapshot.hadBoardCrisis && Boolean(gameState.pendingBoardCrisis)) {
+    return '取締役会からの警告';
+  }
+  if (s.deadline) {
+    const curDay = getCurrentCalendarDay();
+    if (curDay && curDay.isTransferDeadline && (gameState.currentDayIndex || 0) > snapshot.startIdx) {
+      return '移籍市場の締切日';
+    }
+  }
+  return null;
+}
+
+function collectSkipDayMatchRecord(dayObj, dayIdx) {
+  if (!dayObj || typeof getCalendarDayPlayerMatch !== 'function') return null;
+  const mInfo = getCalendarDayPlayerMatch(dayObj);
+  if (!mInfo || !mInfo.match) return null;
+  const m = mInfo.match;
+  if (!m.played || m.homeScore == null || m.awayScore == null) return null;
+  const ourScore = mInfo.isHome ? m.homeScore : m.awayScore;
+  const oppScore = mInfo.isHome ? m.awayScore : m.homeScore;
+  const wdl = ourScore > oppScore ? 'W' : (ourScore === oppScore ? 'D' : 'L');
+  const oppName = (mInfo.oppClub && mInfo.oppClub.name) ? mInfo.oppClub.name : '対戦相手';
+  return {
+    dayIdx,
+    date: dayObj.displayDate || '',
+    compCode: mInfo.compCode || '',
+    isHome: Boolean(mInfo.isHome),
+    oppName,
+    ourScore,
+    oppScore,
+    wdl
+  };
+}
+
+function advanceOneSkipDay(stateRef = null) {
+  const curIdx = gameState.currentDayIndex || 0;
+  const curDay = getCurrentCalendarDay();
+  if (!curDay) {
+    processSeasonEnd(true);
+    return;
+  }
+  if (!curDay.played) {
+    if (curDay.isCupMatchDay) {
+      const mInfo = getCalendarDayPlayerMatch(curDay);
+      if (mInfo && !mInfo.played) {
+        playCurrentCupMatchday(true);
+      } else {
+        curDay.played = true;
+      }
+    } else if (curDay.isMatchDay) {
+      if (typeof playCurrentMatchday === 'function') {
+        playCurrentMatchday(true);
+      } else {
+        playNextMatchweek(true);
+      }
+      curDay.played = true;
+    }
+    const rec = collectSkipDayMatchRecord(curDay, curIdx);
+    if (rec && stateRef) {
+      if (!stateRef.seenMatchDays.has(curIdx)) {
+        stateRef.seenMatchDays.add(curIdx);
+        stateRef.matchRecords.push(rec);
+      }
+      const wdlText = rec.wdl === 'W' ? '勝' : (rec.wdl === 'D' ? '分' : '敗');
+      stateRef.lastMatchText = `${rec.compCode} ${rec.ourScore}-${rec.oppScore} ${rec.oppName} (${wdlText})`;
+    }
+  }
+  if (gameState.isSeasonOver || gameState.isGameOver) return;
+  advanceCalendarDay(true);
+}
+
+function setSkipActionButtonsDisabled(disabled) {
+  ['btn-advance-to-match', 'btn-advance-day', 'btn-skip-to-date'].forEach((id) => {
+    const btn = document.getElementById(id);
+    if (btn) btn.disabled = Boolean(disabled);
+  });
+}
+
+function showSkipProgressPanel() {
+  const bar = document.getElementById('weekly-schedule-bar');
+  const inlineEl = document.getElementById('skip-inline-progress');
+  if (bar) bar.classList.add('is-skip-running');
+  if (inlineEl) inlineEl.classList.remove('hidden');
+  setSkipActionButtonsDisabled(true);
+  updateSkipProgressPanel();
+}
+
+function updateSkipProgressPanel() {
+  if (!skipRunState) return;
+  const dateEl = document.getElementById('skip-progress-date');
+  const pctEl = document.getElementById('skip-progress-pct');
+  const fillEl = document.getElementById('skip-progress-fill');
+  const lastEl = document.getElementById('skip-progress-last');
+  const curDay = getCurrentCalendarDay();
+  const curIdx = gameState.currentDayIndex || 0;
+  const calLen = Math.max(1, (gameState.calendar || []).length - 1);
+  const startIdx = skipRunState.snapshot ? skipRunState.snapshot.startIdx : curIdx;
+  const endIdx = skipRunState.toSeasonEnd ? calLen : Math.max(startIdx + 1, skipRunState.targetIdx || calLen);
+  const totalSpan = Math.max(1, endIdx - startIdx);
+  const pct = clamp(Math.round(((curIdx - startIdx) / totalSpan) * 100), 0, 100);
+
+  if (dateEl) dateEl.textContent = curDay ? (curDay.displayDate || '-') : '-';
+  if (pctEl) pctEl.textContent = `${pct}%`;
+  if (fillEl) fillEl.style.width = `${pct}%`;
+  if (lastEl) {
+    lastEl.textContent = skipRunState.lastMatchText
+      ? `直近結果: ${skipRunState.lastMatchText}`
+      : `${Math.max(0, curIdx - startIdx)}日経過`;
+  }
+  if (typeof renderHeader === 'function') renderHeader();
+  if (typeof renderWeeklySchedule === 'function') renderWeeklySchedule();
+}
+
+function hideSkipProgressPanel() {
+  const bar = document.getElementById('weekly-schedule-bar');
+  const inlineEl = document.getElementById('skip-inline-progress');
+  if (bar) bar.classList.remove('is-skip-running');
+  if (inlineEl) inlineEl.classList.add('hidden');
+  setSkipActionButtonsDisabled(false);
+}
+
+function buildSkipReport(state) {
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  const snap = state.snapshot || captureSkipSnapshot();
+  const curDay = getCurrentCalendarDay();
+  const endDate = curDay ? (curDay.displayDate || '') : '';
+  const endFunds = club && typeof club.funds === 'number' ? club.funds : snap.funds;
+  const endRank = getPlayerLeagueRank();
+  const matches = Array.isArray(state.matchRecords) ? state.matchRecords : [];
+  let wins = 0;
+  let draws = 0;
+  let losses = 0;
+  matches.forEach((m) => {
+    if (m.wdl === 'W') wins++;
+    else if (m.wdl === 'D') draws++;
+    else losses++;
+  });
+  const newInjuries = club
+    ? (club.players || []).filter(p => p && (p.injuryDays || 0) > 0 && !snap.injuredIds.has(p.id)).map(p => ({
+        id: p.id,
+        name: p.name,
+        pos: p.pos,
+        injuryDays: p.injuryDays,
+        isStarter: Boolean(p.isStarter)
+      }))
+    : [];
+  const newOffersCount = (gameState.incomingOffers || []).filter(o => o && o.id && !snap.incomingOfferIds.has(o.id)).length;
+  return {
+    startDate: snap.startDate,
+    endDate,
+    daysElapsed: Math.max(0, (gameState.currentDayIndex || 0) - snap.startIdx),
+    wins,
+    draws,
+    losses,
+    matches,
+    startRank: snap.rank,
+    endRank,
+    fundsDelta: endFunds - snap.funds,
+    newInjuries,
+    newOffersCount,
+    stopReason: state.stopReason || null,
+    cancelled: Boolean(state.cancelled)
+  };
+}
+
+function formatSkipSignedMoney(delta) {
+  const absTxt = typeof formatMoney === 'function' ? formatMoney(Math.abs(delta)) : `£${Math.abs(delta)}`;
+  if (delta > 0) return `+${absTxt}`;
+  if (delta < 0) return `-${absTxt}`;
+  return absTxt;
+}
+
+function openSkipReportModal(report) {
+  const modal = document.getElementById('skip-report-modal');
+  const bodyEl = document.getElementById('skip-report-body');
+  if (!modal || !bodyEl || !report) return;
+
+  const esc = (s) => (typeof escapeCommHtml === 'function')
+    ? escapeCommHtml(s)
+    : String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+  const stopHtml = report.stopReason
+    ? `<div class="skip-report-stop-note">自動停止: ${esc(report.stopReason)}</div>`
+    : (report.cancelled ? `<div class="skip-report-stop-note is-cancelled">進行を中断しました</div>` : '');
+
+  let rankHtml = '-';
+  if (report.startRank && report.endRank) {
+    const diff = report.startRank - report.endRank;
+    const diffBadge = diff > 0
+      ? `<span class="accent-green">▲${diff}</span>`
+      : (diff < 0 ? `<span style="color:#e74c3c;">▼${Math.abs(diff)}</span>` : `<span style="color:#8b949e;">-</span>`);
+    rankHtml = `${report.startRank}位 → ${report.endRank}位 ${diffBadge}`;
+  } else if (report.endRank) {
+    rankHtml = `${report.endRank}位`;
+  }
+
+  const fundsClass = report.fundsDelta > 0 ? 'accent-green' : (report.fundsDelta < 0 ? '' : '');
+  const fundsStyle = report.fundsDelta < 0 ? 'style="color:#e74c3c;"' : '';
+  const offersMetric = report.newOffersCount > 0
+    ? `<span class="skip-report-metric"><span class="skip-report-label">新規オファー</span><span class="skip-report-val mono" style="color:#f39c12;">${report.newOffersCount}件</span></span>`
+    : '';
+
+  const matchesHtml = report.matches.length > 0
+    ? `<div class="skip-report-list">${report.matches.map(m => {
+        const wdlCls = m.wdl === 'W' ? 'skip-report-wdl-w' : (m.wdl === 'D' ? 'skip-report-wdl-d' : 'skip-report-wdl-l');
+        const wdlChar = m.wdl === 'W' ? '勝' : (m.wdl === 'D' ? '分' : '敗');
+        const ha = m.isHome ? 'H' : 'A';
+        return `
+          <div class="skip-report-row">
+            <div class="skip-report-row-left">
+              <span class="skip-report-meta mono">${esc(m.date)} ${esc(m.compCode)}</span>
+              <span class="skip-report-opp">${ha} ${esc(m.oppName)}</span>
+            </div>
+            <div class="skip-report-row-right mono">
+              <span class="${wdlCls}">${m.ourScore}-${m.oppScore} ${wdlChar}</span>
+            </div>
+          </div>`;
+      }).join('')}</div>`
+    : `<div class="skip-report-empty">期間中の試合はありませんでした</div>`;
+
+  const injuriesHtml = report.newInjuries.length > 0
+    ? `<div>
+        <div class="skip-report-section-title">新規負傷者</div>
+        <div class="skip-report-list">${report.newInjuries.map(p => {
+          const wks = Math.max(1, Math.ceil((p.injuryDays || 1) / 7));
+          const roleNote = p.isStarter ? '先発' : '控え';
+          return `
+            <div class="skip-report-row">
+              <div class="skip-report-row-left">
+                <span class="skip-report-meta mono">${esc(p.pos)} · ${roleNote}</span>
+                <button type="button" class="skip-report-player-link" data-skip-player-id="${esc(p.id)}">${esc(p.name)}</button>
+              </div>
+              <div class="skip-report-row-right mono">
+                <span style="color:#e74c3c;">約${wks}週間（${p.injuryDays}日）</span>
+              </div>
+            </div>`;
+        }).join('')}</div>
+      </div>`
+    : '';
+
+  bodyEl.innerHTML = `
+    ${stopHtml}
+    <div class="skip-report-period mono">${esc(report.startDate)} → ${esc(report.endDate)}（${report.daysElapsed}日間）</div>
+    <div class="skip-report-summary">
+      <span class="skip-report-metric"><span class="skip-report-label">戦績</span><span class="skip-report-val mono"><span class="accent-green">${report.wins}勝</span> ${report.draws}分 <span style="color:#e74c3c;">${report.losses}敗</span></span></span>
+      <span class="skip-report-metric"><span class="skip-report-label">順位</span><span class="skip-report-val mono">${rankHtml}</span></span>
+      <span class="skip-report-metric"><span class="skip-report-label">収支</span><span class="skip-report-val mono ${fundsClass}" ${fundsStyle}>${esc(formatSkipSignedMoney(report.fundsDelta))}</span></span>
+      ${offersMetric}
+    </div>
+    <div>
+      <div class="skip-report-section-title">試合結果</div>
+      ${matchesHtml}
+    </div>
+    ${injuriesHtml}
+  `;
+
+  if (!bodyEl._boundPlayerClick) {
+    bodyEl._boundPlayerClick = true;
+    bodyEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-skip-player-id]');
+      if (!btn) return;
+      const pid = btn.dataset.skipPlayerId;
+      if (pid && typeof openPlayerProfileModal === 'function') {
+        openPlayerProfileModal(pid);
+      }
+    });
+  }
+
+  modal.classList.remove('hidden');
+  if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+}
+
+function closeSkipReportModal() {
+  const modal = document.getElementById('skip-report-modal');
+  const wasOpen = Boolean(modal && !modal.classList.contains('hidden'));
+  if (modal) modal.classList.add('hidden');
+  if (wasOpen && typeof setBodyModalLock === 'function') setBodyModalLock(false);
+}
+
+function finishSkipRun() {
+  const finishedState = skipRunState;
+  if (finishedState && finishedState.timerId) {
+    clearTimeout(finishedState.timerId);
+    finishedState.timerId = null;
+  }
+  skipRunState = null;
+  isFastForwardingSeason = false;
+  if (typeof markPassedMilestonesSilently === 'function') {
+    markPassedMilestonesSilently(typeof getPlayerClub === 'function' ? getPlayerClub() : null);
+  }
+  hideSkipProgressPanel();
+  renderAll();
+  const hasElapsed = finishedState && finishedState.snapshot && (gameState.currentDayIndex || 0) > finishedState.snapshot.startIdx;
+  if (!gameState.isSeasonOver && !gameState.isGameOver && hasElapsed) {
+    openSkipReportModal(buildSkipReport(finishedState));
+  } else {
+    const seasonModal = document.getElementById('season-summary-box');
+    const seasonOpen = Boolean(seasonModal && !seasonModal.classList.contains('hidden'));
+    if (!seasonOpen && typeof setBodyModalLock === 'function') setBodyModalLock(false);
+  }
+}
+
+function stepSkipRun() {
+  if (!skipRunState) return;
+  skipRunState.timerId = null;
+  const daysPerTick = skipRunState.daysPerTick || 1;
+  const tickDelayMs = skipRunState.tickDelayMs || 55;
+
+  for (let i = 0; i < daysPerTick; i++) {
+    if (skipRunState.cancelled || gameState.isSeasonOver || gameState.isGameOver || skipRunState.steps >= 500) {
+      finishSkipRun();
+      return;
+    }
+    if (!skipRunState.toSeasonEnd && (gameState.currentDayIndex || 0) >= skipRunState.targetIdx) {
+      finishSkipRun();
+      return;
+    }
+    advanceOneSkipDay(skipRunState);
+    skipRunState.steps++;
+
+    if (gameState.isSeasonOver || gameState.isGameOver) {
+      finishSkipRun();
+      return;
+    }
+    const atTarget = !skipRunState.toSeasonEnd && (gameState.currentDayIndex || 0) >= skipRunState.targetIdx;
+    const stopReason = detectSkipStopReason(skipRunState.snapshot);
+    if (stopReason) {
+      skipRunState.stopReason = stopReason;
+      finishSkipRun();
+      return;
+    }
+    if (atTarget) {
+      finishSkipRun();
+      return;
+    }
+  }
+  updateSkipProgressPanel();
+  skipRunState.timerId = setTimeout(stepSkipRun, tickDelayMs);
+}
+
+function startSkipRun({ targetIdx = null, toSeasonEnd = false } = {}) {
+  if (gameState.isGameOver || gameState.isSeasonOver || gameState.isSimulating || skipRunState) return;
+  if (!toSeasonEnd && typeof blockIfMandatoryDutiesPending === 'function' && blockIfMandatoryDutiesPending()) return;
+  stopAdvancingCalendar();
+  clearDeferredDaySlideModals();
+  gmModalQueue.length = 0;
+  const existingGmOverlay = document.getElementById('gm-modal-overlay');
+  if (existingGmOverlay) existingGmOverlay.classList.add('hidden');
+
+  const curIdx = gameState.currentDayIndex || 0;
+  const calLen = Math.max(1, (gameState.calendar || []).length - 1);
+  const totalSpan = toSeasonEnd ? Math.max(1, calLen - curIdx) : Math.max(1, (targetIdx || curIdx + 1) - curIdx);
+  let daysPerTick = 1;
+  let tickDelayMs = 450;
+  if (toSeasonEnd) {
+    daysPerTick = 5;
+    tickDelayMs = 25;
+  }
+
+  skipRunState = {
+    targetIdx,
+    toSeasonEnd: Boolean(toSeasonEnd),
+    daysPerTick,
+    tickDelayMs,
+    timerId: null,
+    snapshot: captureSkipSnapshot(),
+    stopReason: null,
+    cancelled: false,
+    steps: 0,
+    lastMatchText: '',
+    matchRecords: [],
+    seenMatchDays: new Set()
+  };
+  isFastForwardingSeason = true;
+  if (typeof switchTab === 'function') switchTab('office');
+  showSkipProgressPanel();
+  skipRunState.timerId = setTimeout(stepSkipRun, toSeasonEnd ? 40 : 200);
+}
+
 /**
- * シーズン終了まで一気にスキップ
+ * 後方互換用・汎用同期高速スキップ
  */
 function runFastForwardLoop(shouldContinue) {
   if (gameState.isGameOver || gameState.isSeasonOver || gameState.isSimulating) return;
@@ -1989,30 +2551,8 @@ function runFastForwardLoop(shouldContinue) {
     let safetyGuard = 0;
     while (!gameState.isSeasonOver && !gameState.isGameOver && safetyGuard < 500 && shouldContinue()) {
       safetyGuard++;
-      const curDay = getCurrentCalendarDay();
-      if (!curDay) {
-        processSeasonEnd(true);
-        break;
-      }
-      if (!curDay.played) {
-        if (curDay.isCupMatchDay) {
-          const mInfo = getCalendarDayPlayerMatch(curDay);
-          if (mInfo && !mInfo.played) {
-            playCurrentCupMatchday(true);
-          } else {
-            curDay.played = true;
-          }
-        } else if (curDay.isMatchDay) {
-          if (typeof playCurrentMatchday === 'function') {
-            playCurrentMatchday(true);
-          } else {
-            playNextMatchweek(true);
-          }
-          curDay.played = true;
-        }
-      }
+      advanceOneSkipDay(null);
       if (gameState.isSeasonOver || gameState.isGameOver) break;
-      advanceCalendarDay(true);
     }
   } finally {
     isFastForwardingSeason = false;
@@ -2024,7 +2564,7 @@ function runFastForwardLoop(shouldContinue) {
 }
 
 function skipToSeasonEnd() {
-  runFastForwardLoop(() => true);
+  startSkipRun({ toSeasonEnd: true });
 }
 
 /**
@@ -2040,7 +2580,7 @@ function skipToTargetDate(targetDayIndex) {
   const curIdx = gameState.currentDayIndex || 0;
   const targetIdx = clamp(targetDayIndex, curIdx + 1, gameState.calendar.length - 1);
   if (targetIdx <= curIdx) return;
-  runFastForwardLoop(() => gameState.currentDayIndex < targetIdx);
+  startSkipRun({ targetIdx });
 }
 
 let skipSelectedDayIndex = null;
@@ -2068,8 +2608,10 @@ function updateSkipDateSummary() {
   }
   const targetDay = cal[targetIdx];
   const dateLabel = targetDay ? (targetDay.displayDate || formatCalendarIsoDate(targetDay)) : '';
+  const unconfirmed = (daysSpan > 0 && typeof getUnconfirmedClubSetupItems === 'function') ? getUnconfirmedClubSetupItems() : [];
+  const unconfirmedNote = unconfirmed.length > 0 ? ` · 未設定: ${unconfirmed.map(u => u.label).join(' / ')}` : '';
   summaryEl.textContent = daysSpan > 0
-    ? `${dateLabel} まで ${daysSpan}日間スキップ · 期間中の試合 ${matchesInSpan}戦を自動進行`
+    ? `${dateLabel} まで ${daysSpan}日間スキップ · 期間中の試合 ${matchesInSpan}戦を自動進行${unconfirmedNote}`
     : '翌日以降の日付を選択してください';
   if (confirmBtn) confirmBtn.disabled = daysSpan <= 0;
 }
@@ -2096,7 +2638,8 @@ function selectSkipCalendarDayIndex(targetIdx, { scrollIntoView = false } = {}) 
 }
 
 function openSkipToDateModal() {
-  if (gameState.isGameOver || gameState.isSeasonOver || gameState.isSimulating || gameState.isAdvancingCalendar) return;
+  if (gameState.isGameOver || gameState.isSeasonOver || gameState.isSimulating || gameState.isAdvancingCalendar || skipRunState) return;
+  if (typeof blockIfMandatoryDutiesPending === 'function' && blockIfMandatoryDutiesPending()) return;
   const modal = document.getElementById('skip-to-date-modal');
   const gridEl = document.getElementById('skip-cal-days-grid');
   const cal = gameState.calendar || [];
@@ -2129,6 +2672,7 @@ function openSkipToDateModal() {
     });
   }
 
+  if (typeof syncSkipStopCheckboxes === 'function') syncSkipStopCheckboxes();
   updateSkipDateSummary();
   modal.classList.remove('hidden');
   if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
@@ -17371,7 +17915,11 @@ function initGame() {
       const targetIdx = skipSelectedDayIndex;
       closeSkipToDateModal();
       if (typeof targetIdx === 'number') {
-        skipToTargetDate(targetIdx);
+        if (typeof confirmPendingSetupBeforeSkip === 'function') {
+          confirmPendingSetupBeforeSkip(() => skipToTargetDate(targetIdx));
+        } else {
+          skipToTargetDate(targetIdx);
+        }
       }
     });
   }
@@ -17379,6 +17927,30 @@ function initGame() {
   if (skipDateOverlay) {
     skipDateOverlay.addEventListener('click', (e) => {
       if (e.target === skipDateOverlay) closeSkipToDateModal();
+    });
+  }
+  const btnSkipProgressCancel = document.getElementById('btn-skip-progress-cancel');
+  if (btnSkipProgressCancel) {
+    btnSkipProgressCancel.addEventListener('click', () => {
+      if (skipRunState) skipRunState.cancelled = true;
+    });
+  }
+  const btnCloseSkipReport = document.getElementById('btn-close-skip-report');
+  if (btnCloseSkipReport) btnCloseSkipReport.addEventListener('click', closeSkipReportModal);
+  const btnOkSkipReport = document.getElementById('btn-ok-skip-report');
+  if (btnOkSkipReport) btnOkSkipReport.addEventListener('click', closeSkipReportModal);
+  const skipReportOverlay = document.getElementById('skip-report-modal');
+  if (skipReportOverlay) {
+    skipReportOverlay.addEventListener('click', (e) => {
+      if (e.target === skipReportOverlay) closeSkipReportModal();
+    });
+  }
+  const btnCloseSkipConfirm = document.getElementById('btn-close-skip-confirm');
+  if (btnCloseSkipConfirm) btnCloseSkipConfirm.addEventListener('click', closeSkipConfirmModal);
+  const skipConfirmOverlay = document.getElementById('skip-confirm-modal');
+  if (skipConfirmOverlay) {
+    skipConfirmOverlay.addEventListener('click', (e) => {
+      if (e.target === skipConfirmOverlay) closeSkipConfirmModal();
     });
   }
   const btnNextSeason = document.getElementById('btn-next-season');
@@ -18690,9 +19262,15 @@ function initGame() {
         closeInfoPopup();
         return;
       }
+      if (skipRunState) {
+        skipRunState.cancelled = true;
+        return;
+      }
       const recordsOverlay = document.getElementById('records-modal-overlay');
       const settingsOverlay = document.getElementById('settings-modal-overlay');
       const profileModalTop = document.getElementById('player-profile-modal') || document.getElementById('player-profile-modal-overlay');
+      const skipConfirmModalTop = document.getElementById('skip-confirm-modal');
+      const skipReportModalTop = document.getElementById('skip-report-modal');
       const skipDateModalTop = document.getElementById('skip-to-date-modal');
       const seasonSummaryModal = document.getElementById('season-summary-box');
       const gmOverlay = document.getElementById('gm-modal-overlay');
@@ -18714,6 +19292,10 @@ function initGame() {
         }
       } else if ((profileModalTop && !profileModalTop.classList.contains('hidden')) || gameState.profileModalPlayerId) {
         closePlayerProfileModal();
+      } else if (skipConfirmModalTop && !skipConfirmModalTop.classList.contains('hidden')) {
+        closeSkipConfirmModal();
+      } else if (skipReportModalTop && !skipReportModalTop.classList.contains('hidden')) {
+        closeSkipReportModal();
       } else if (skipDateModalTop && !skipDateModalTop.classList.contains('hidden')) {
         closeSkipToDateModal();
       } else if (seasonSummaryModal && !seasonSummaryModal.classList.contains('hidden')) {

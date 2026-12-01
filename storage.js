@@ -117,10 +117,19 @@ const appSettings = {
   autoSaveEnabled: true,
   matchSpeed: 2,
   autoHalftimeResume: false,
-  cinematicMode: 'all'
+  cinematicMode: 'all',
+  skipStop: {
+    offers: true,
+    injury: true,
+    board: true,
+    deadline: true
+  }
 };
 
 function loadSettingsFromStorage() {
+  if (!appSettings.skipStop || typeof appSettings.skipStop !== 'object') {
+    appSettings.skipStop = { offers: true, injury: true, board: true, deadline: true };
+  }
   try {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (raw) {
@@ -133,6 +142,12 @@ function loadSettingsFromStorage() {
       if (typeof parsed.matchSpeed === 'number') appSettings.matchSpeed = parsed.matchSpeed;
       if (typeof parsed.autoHalftimeResume === 'boolean') appSettings.autoHalftimeResume = parsed.autoHalftimeResume;
       if (parsed.cinematicMode === 'all' || parsed.cinematicMode === 'major' || parsed.cinematicMode === 'off') appSettings.cinematicMode = parsed.cinematicMode;
+      if (parsed.skipStop && typeof parsed.skipStop === 'object') {
+        if (typeof parsed.skipStop.offers === 'boolean') appSettings.skipStop.offers = parsed.skipStop.offers;
+        if (typeof parsed.skipStop.injury === 'boolean') appSettings.skipStop.injury = parsed.skipStop.injury;
+        if (typeof parsed.skipStop.board === 'boolean') appSettings.skipStop.board = parsed.skipStop.board;
+        if (typeof parsed.skipStop.deadline === 'boolean') appSettings.skipStop.deadline = parsed.skipStop.deadline;
+      }
     }
   } catch (e) {}
   if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.syncFromSettings === 'function') {
@@ -1408,6 +1423,17 @@ function closeRecordsModal() {
   setBodyModalLock(false);
 }
 
+function syncSkipStopCheckboxes() {
+  const skipStop = (appSettings.skipStop && typeof appSettings.skipStop === 'object') ? appSettings.skipStop : {};
+  ['offers', 'injury', 'board', 'deadline'].forEach((key) => {
+    const chk = document.getElementById(`setting-skip-stop-${key}`);
+    const lbl = document.getElementById(`setting-skip-stop-${key}-label`);
+    const enabled = skipStop[key] !== false;
+    if (chk) chk.checked = enabled;
+    if (lbl) lbl.textContent = enabled ? 'ON' : 'OFF';
+  });
+}
+
 function openSettingsModal() {
   loadSettingsFromStorage();
   const overlay = document.getElementById('settings-modal-overlay');
@@ -1702,6 +1728,21 @@ function initMainMenuAndModals() {
       saveSettingsToStorage();
     });
   }
+
+  ['offers', 'injury', 'board', 'deadline'].forEach((key) => {
+    const chk = document.getElementById(`setting-skip-stop-${key}`);
+    const lbl = document.getElementById(`setting-skip-stop-${key}-label`);
+    if (!chk) return;
+    chk.addEventListener('change', (e) => {
+      if (!appSettings.skipStop || typeof appSettings.skipStop !== 'object') {
+        appSettings.skipStop = { offers: true, injury: true, board: true, deadline: true };
+      }
+      const checked = !!e.target.checked;
+      appSettings.skipStop[key] = checked;
+      if (lbl) lbl.textContent = checked ? 'ON' : 'OFF';
+      saveSettingsToStorage();
+    });
+  });
 
   const btnResetAll = document.getElementById('btn-reset-all-data');
   if (btnResetAll) {
