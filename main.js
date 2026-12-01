@@ -1970,7 +1970,7 @@ function renderWeeklySchedule() {
     weeklySlideCleanupTimer = setTimeout(() => {
       trackEl.querySelectorAll('.day-card.is-day-sliding').forEach(el => el.classList.remove('is-day-sliding'));
       weeklySlideCleanupTimer = null;
-    }, skipRunState ? 90 : 250);
+    }, (skipRunState && skipRunState.toSeasonEnd) ? 80 : 250);
   }
 }
 
@@ -2387,13 +2387,10 @@ function startSkipRun({ targetIdx = null, toSeasonEnd = false } = {}) {
   const calLen = Math.max(1, (gameState.calendar || []).length - 1);
   const totalSpan = toSeasonEnd ? Math.max(1, calLen - curIdx) : Math.max(1, (targetIdx || curIdx + 1) - curIdx);
   let daysPerTick = 1;
-  let tickDelayMs = 110;
-  if (toSeasonEnd || totalSpan > 90) {
+  let tickDelayMs = 450;
+  if (toSeasonEnd) {
     daysPerTick = 5;
     tickDelayMs = 25;
-  } else if (totalSpan > 30) {
-    daysPerTick = 2;
-    tickDelayMs = 60;
   }
 
   skipRunState = {
@@ -2413,7 +2410,7 @@ function startSkipRun({ targetIdx = null, toSeasonEnd = false } = {}) {
   isFastForwardingSeason = true;
   if (typeof switchTab === 'function') switchTab('office');
   showSkipProgressPanel();
-  skipRunState.timerId = setTimeout(stepSkipRun, 60);
+  skipRunState.timerId = setTimeout(stepSkipRun, toSeasonEnd ? 40 : 200);
 }
 
 /**

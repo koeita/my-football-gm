@@ -17443,14 +17443,6 @@ body {
 }
 
 /* スキップ中：週間スケジュール内インライン進行バー */
-.weekly-schedule-bar.is-skip-running .weekly-schedule-track .day-card.is-day-sliding {
-  animation-duration: 100ms;
-}
-
-.weekly-schedule-bar.is-skip-running .weekly-schedule-track .day-card.is-day-sliding:last-child {
-  animation-duration: 100ms;
-}
-
 .skip-inline-progress {
   display: flex;
   flex-direction: column;
@@ -17503,7 +17495,7 @@ body {
   width: 0%;
   height: 100%;
   background-color: #2ecc71;
-  transition: width 90ms linear;
+  transition: width 360ms linear;
 }
 
 .skip-progress-last {
