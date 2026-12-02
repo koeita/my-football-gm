@@ -1460,6 +1460,14 @@ function advanceCalendarDay(skipRender = false) {
   if (typeof advanceYouthScoutingDaily === 'function') {
     advanceYouthScoutingDaily();
   }
+  if (!skipRender && (typeof isFastForwardingSeason === 'undefined' || !isFastForwardingSeason)) {
+    const curDayIdx = gameState.currentDayIndex || 0;
+    const lastSnsIdx = typeof gameState.lastAmbientSnsDayIndex === 'number' ? gameState.lastAmbientSnsDayIndex : -99;
+    if (typeof generateSnsPosts === 'function' && (curDayIdx - lastSnsIdx) >= 4) {
+      gameState.lastAmbientSnsDayIndex = curDayIdx;
+      generateSnsPosts(gameState, { trigger: 'ambient', count: 18 });
+    }
+  }
   let winterMarketEvent = false;
   if (nextDay.day === 1) {
     for (const club of getAllManagedLeagueClubs()) {
@@ -2865,13 +2873,17 @@ function syncPendingMegaOfferToIncomingOffers() {
       counterFee,
       daysLeft: 14,
       dateStr: curDay ? curDay.formattedDate : '',
-      status: 'pending'
+      status: 'pending',
+      playerAvatarSnapshot: typeof buildOfferPlayerAvatarSnapshot === 'function' ? buildOfferPlayerAvatarSnapshot(target) : null
     };
     gameState.incomingOffers.unshift(linked);
   } else {
     linked.id = linkedId;
     linked.isMegaClub = true;
     linked.isMegaOfferEvent = true;
+    if (!linked.playerAvatarSnapshot && typeof buildOfferPlayerAvatarSnapshot === 'function') {
+      linked.playerAvatarSnapshot = buildOfferPlayerAvatarSnapshot(target);
+    }
     if (!linked.offerFee || linked.offerFee <= 0 || linked.status === 'pending') {
       linked.offerFee = offer.offerAmount;
     }
@@ -2906,6 +2918,10 @@ function triggerMegaOfferEvent(autoOpenModal = false) {
 
   const target = candidates[0];
   if (!target) return;
+  const targetOvr = getPlayerOverallRating(target);
+  if (typeof isClubSecondDivision === 'function' && isClubSecondDivision(playerClub)) {
+    if (targetOvr < 74 && !((target.age || 25) <= 21 && targetOvr >= 70)) return;
+  }
 
   const megaClubObj = gameState.europeanMegaClubs[randInt(0, gameState.europeanMegaClubs.length - 1)];
   const feeFromContract = typeof calculateTransferFee === 'function' ? calculateTransferFee(target) : 0;
@@ -2913,7 +2929,7 @@ function triggerMegaOfferEvent(autoOpenModal = false) {
   const baseValue = Math.max(feeFromContract || 0, Math.round((marketVal || 0) * 0.85), 600);
   // 通常の1.8倍〜2.4倍の破格オファー（ポンド建て、£0防止のため下限£1,000K保証）
   const offerAmount = Math.max(1000, Math.round((baseValue * (1.8 + Math.random() * 0.6)) / 100) * 100);
-  const ovr = getPlayerOverallRating(target);
+  const ovr = targetOvr;
   const avgRating = target.appearances > 0 ? (target.totalRating / target.appearances).toFixed(1) : 'N/A';
   const linkedOfferId = `mega_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
@@ -2930,7 +2946,8 @@ function triggerMegaOfferEvent(autoOpenModal = false) {
     avgRating,
     megaClubName: megaClubObj.name,
     megaClubCountry: megaClubObj.country,
-    offerAmount
+    offerAmount,
+    playerAvatarSnapshot: typeof buildOfferPlayerAvatarSnapshot === 'function' ? buildOfferPlayerAvatarSnapshot(target) : null
   };
 
   syncPendingMegaOfferToIncomingOffers();
@@ -3016,6 +3033,9 @@ function acceptPendingMegaOffer(options = {}) {
       ? gameState.incomingOffers.find(o => o && (o.id === offer.linkedOfferId || (o.isMegaOfferEvent && o.playerId === target.id && o.status !== 'rejected' && o.status !== 'cancelled')))
       : null;
     if (linkedInc) {
+      if (!linkedInc.playerAvatarSnapshot && typeof buildOfferPlayerAvatarSnapshot === 'function') {
+        linkedInc.playerAvatarSnapshot = buildOfferPlayerAvatarSnapshot(target);
+      }
       linkedInc.status = 'accepted';
       linkedInc.offerFee = offer.offerAmount;
     }
@@ -5606,12 +5626,73 @@ function triggerLoanListingOffers(force = false) {
   const target = listedPlayers[randInt(0, listedPlayers.length - 1)];
   if (gameState.incomingOffers.some(o => o.playerId === target.id)) return false;
 
-  const cpuClubs = gameState.clubs.filter(c => !c.isPlayer);
-  const loanBuyerClub = cpuClubs[randInt(0, cpuClubs.length - 1)];
-  const buyerName = loanBuyerClub ? loanBuyerClub.name : '海外クラブ';
-
-  const buyerCountry = loanBuyerClub ? (loanBuyerClub.country || '国内リーグ') : '国内リーグ';
   const ovrVal = getPlayerOverallRating(target);
+  const allManaged = (typeof getAllManagedLeagueClubs === 'function' ? getAllManagedLeagueClubs() : (gameState.clubs || []))
+    .filter(c => c && !c.isPlayer && c.id !== playerClub.id);
+  const isD2 = (c) => typeof isClubSecondDivision === 'function'
+    ? isClubSecondDivision(c)
+    : Boolean(c && (c.division === 'ENG-D2' || c.league === 'ENG-D2'));
+  const d2Clubs = allManaged.filter(c => isD2(c));
+  const d1Clubs = allManaged.filter(c => !isD2(c));
+  const d1LowerClubs = [...d1Clubs].sort((a, b) => (a.reputation || a.power || 70) - (b.reputation || b.power || 70)).slice(0, Math.max(4, Math.ceil(d1Clubs.length * 0.5)));
+  const d2UpperClubs = [...d2Clubs].sort((a, b) => (b.reputation || b.power || 60) - (a.reputation || a.power || 60)).slice(0, Math.max(4, Math.ceil(d2Clubs.length * 0.5)));
+
+  const lowerTierLoanPool = [
+    { name: 'ブリストル・R', country: 'イングランド3部' },
+    { name: 'ボルトン・W', country: 'イングランド3部' },
+    { name: 'ウィガン・A', country: 'イングランド3部' },
+    { name: 'チャールトン・A', country: 'イングランド3部' },
+    { name: 'ピーターバラ・U', country: 'イングランド3部' },
+    { name: 'ダンディー・U', country: 'スコットランド' },
+    { name: 'マザーウェル・F', country: 'スコットランド' },
+    { name: 'シントトロイデン・V', country: 'ベルギー' },
+    { name: 'スパルタ・R', country: 'オランダ' }
+  ];
+
+  const isPlayerD2 = isD2(playerClub);
+  let loanBuyerClub = null;
+  let buyerName = '';
+  let buyerCountry = 'イングランド';
+
+  if (isPlayerD2) {
+    // 2部チームプレイ時は原則2部クラブまたは3部・中小海外クラブから打診（1部・名門からばかり来る現象を防止）
+    const allowRareD1 = ovrVal >= 75 && (target.age || 20) <= 20 && d1LowerClubs.length > 0 && Math.random() < 0.15;
+    if (allowRareD1) {
+      loanBuyerClub = d1LowerClubs[randInt(0, d1LowerClubs.length - 1)];
+    } else if (d2Clubs.length > 0 && Math.random() < 0.62) {
+      loanBuyerClub = d2Clubs[randInt(0, d2Clubs.length - 1)];
+    } else {
+      const ext = lowerTierLoanPool[randInt(0, lowerTierLoanPool.length - 1)];
+      buyerName = ext.name;
+      buyerCountry = ext.country;
+    }
+  } else {
+    // 1部チームプレイ時は選手OVRに応じて2部または1部中下位から打診
+    if (ovrVal <= 74) {
+      if (d2Clubs.length > 0 && Math.random() < 0.75) {
+        loanBuyerClub = d2Clubs[randInt(0, d2Clubs.length - 1)];
+      } else if (d1LowerClubs.length > 0) {
+        loanBuyerClub = d1LowerClubs[randInt(0, d1LowerClubs.length - 1)];
+      }
+    } else {
+      if (d1LowerClubs.length > 0 && Math.random() < 0.65) {
+        loanBuyerClub = d1LowerClubs[randInt(0, d1LowerClubs.length - 1)];
+      } else if (d2UpperClubs.length > 0) {
+        loanBuyerClub = d2UpperClubs[randInt(0, d2UpperClubs.length - 1)];
+      }
+    }
+  }
+
+  if (loanBuyerClub) {
+    buyerName = loanBuyerClub.name;
+    buyerCountry = isD2(loanBuyerClub) ? 'ENG-D2' : (loanBuyerClub.country || 'ENG-D1');
+  } else if (!buyerName) {
+    const ext = lowerTierLoanPool[randInt(0, lowerTierLoanPool.length - 1)];
+    buyerName = ext.name;
+    buyerCountry = ext.country;
+  }
+
+  const avatarSnap = typeof buildOfferPlayerAvatarSnapshot === 'function' ? buildOfferPlayerAvatarSnapshot(target) : null;
 
   const loanOffer = {
     id: `loan_in_${Date.now()}_${target.id}`,
@@ -5633,7 +5714,8 @@ function triggerLoanListingOffers(force = false) {
     status: 'pending',
     isLoanOffer: true,
     loanCoveragePercent: 100, // 相手クラブが給与100%負担
-    createdDayIndex: gameState.currentDayIndex
+    createdDayIndex: gameState.currentDayIndex,
+    playerAvatarSnapshot: avatarSnap
   };
 
   gameState.incomingOffers.unshift(loanOffer);
@@ -6968,7 +7050,8 @@ function submitNegotiationOffer() {
     status: 'pending',
     pendingDays: 5,
     createdDayIndex: gameState.currentDayIndex,
-    resolvedDayIndex: null
+    resolvedDayIndex: null,
+    playerAvatarSnapshot: typeof buildOfferPlayerAvatarSnapshot === 'function' ? buildOfferPlayerAvatarSnapshot(target) : null
   };
 
   if (existingIdx !== -1) {
@@ -7678,6 +7761,71 @@ function cancelOutgoingOffer(offerId) {
 }
 
 
+function buildOfferPlayerAvatarSnapshot(player) {
+  if (!player || typeof player !== 'object') return null;
+  let avatarCopy = null;
+  if (player.avatarData && typeof player.avatarData === 'object') {
+    try {
+      avatarCopy = JSON.parse(JSON.stringify(player.avatarData));
+    } catch (e) {
+      avatarCopy = { ...player.avatarData };
+    }
+  }
+  return {
+    id: player.id,
+    name: player.name,
+    fullName: player.fullName || player.name,
+    pos: player.primaryPosition || player.preferredPosition || player.pos || 'MF',
+    primaryPosition: player.primaryPosition || player.pos || 'MF',
+    preferredPosition: player.preferredPosition || player.pos || 'MF',
+    age: player.age || 24,
+    nationality: player.nationality || 'England',
+    squadNumber: player.squadNumber || 10,
+    avatarData: avatarCopy
+  };
+}
+
+function isClubSecondDivision(club) {
+  if (!club) return false;
+  if (club.division === 'ENG-D2' || club.league === 'ENG-D2') return true;
+  const champClubs = gameState.competitions && gameState.competitions.championship && gameState.competitions.championship.clubs;
+  if (Array.isArray(champClubs) && champClubs.some(c => c && c.id === club.id)) return true;
+  if (Array.isArray(gameState.secondDivisionClubs) && gameState.secondDivisionClubs.some(c => c && c.id === club.id)) return true;
+  return false;
+}
+
+function getClubRealisticMaxTransferFee(club) {
+  if (!club) return 15000;
+  if (isClubSecondDivision(club)) {
+    const baseCap = Math.round((club.transferBudget || club.funds || 6000) * 0.65);
+    return clamp(baseCap, 1500, 15000);
+  }
+  const rep = Number(club.reputation || club.power || 72);
+  if (rep < 75) {
+    const midCap = Math.round(Math.max(club.transferBudget || 18000, 15000) * 1.15);
+    return clamp(midCap, 12000, 45000);
+  }
+  const topCap = Math.round(Math.max(club.transferBudget || 45000, 35000) * 1.35);
+  return clamp(topCap, 35000, 120000);
+}
+
+function canClubRealisticallyBidForPlayer(club, target, estimatedFee) {
+  if (!club || !target) return false;
+  const ovr = getPlayerOverallRating(target);
+  const age = target.age || 24;
+  const maxFee = getClubRealisticMaxTransferFee(club);
+  if (estimatedFee > maxFee * 1.12) return false;
+
+  if (isClubSecondDivision(club)) {
+    if (ovr >= 79) return false;
+    return true;
+  }
+  const rep = Number(club.reputation || club.power || 74);
+  if (rep >= 80 && ovr < 68 && !(age <= 20 && ovr >= 64)) return false;
+  if (rep >= 72 && ovr < 63 && !(age <= 20 && ovr >= 60)) return false;
+  return true;
+}
+
 function generateIncomingOfferForPlayer(target, opts = {}) {
   const playerClub = getPlayerClub();
   if (!playerClub || !target || target.isRetired) return null;
@@ -7692,30 +7840,8 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
   }
 
   const currentDay = getCurrentCalendarDay();
-  let buyerClubName = '';
-  let buyerClubCountry = 'イングランド';
-  let buyerClubId = null;
-  let isMegaClub = false;
-
-  const allLeagueClubs = (typeof getAllManagedLeagueClubs === 'function')
-    ? getAllManagedLeagueClubs().filter(c => c && !c.isPlayer)
-    : (gameState.clubs || []).filter(c => c && !c.isPlayer);
-  if (Math.random() < 0.35 && gameState.europeanMegaClubs && gameState.europeanMegaClubs.length > 0) {
-    isMegaClub = true;
-    const mega = gameState.europeanMegaClubs[randInt(0, gameState.europeanMegaClubs.length - 1)];
-    buyerClubName = mega.name;
-    buyerClubCountry = mega.country;
-  } else if (allLeagueClubs.length > 0) {
-    const cpuClub = allLeagueClubs[randInt(0, allLeagueClubs.length - 1)];
-    buyerClubName = cpuClub.name;
-    buyerClubCountry = 'イングランド';
-    buyerClubId = cpuClub.id;
-  } else {
-    buyerClubName = 'マドリード W';
-    buyerClubCountry = 'スペイン';
-    isMegaClub = true;
-  }
-
+  const targetOvr = getPlayerOverallRating(target);
+  const targetAge = target.age || 24;
   const marketVal = calculatePlayerMarketValue(target);
   const isExpiring = (target.contractYears !== undefined ? target.contractYears : 2) <= 1;
   let multiplier;
@@ -7734,7 +7860,55 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
   const baseValue = calculateTransferFee(target);
   let offerFee = Math.round((marketVal * multiplier) / 100) * 100;
   offerFee = clamp(offerFee, 300, 120000);
-  const counterFee = clamp(Math.round((offerFee * 1.18) / 100) * 100, offerFee + 200, 125000);
+
+  let buyerClubName = '';
+  let buyerClubCountry = 'イングランド';
+  let buyerClubId = null;
+  let isMegaClub = false;
+  let selectedCpuClub = null;
+
+  const allLeagueClubs = (typeof getAllManagedLeagueClubs === 'function')
+    ? getAllManagedLeagueClubs().filter(c => c && !c.isPlayer && c.id !== playerClub.id)
+    : (gameState.clubs || []).filter(c => c && !c.isPlayer && c.id !== playerClub.id);
+
+  const realisticDomestic = allLeagueClubs.filter(c => canClubRealisticallyBidForPlayer(c, target, offerFee));
+  const eligibleForMega = (targetOvr >= 76 || (targetAge <= 21 && targetOvr >= 71) || offerFee >= 25000);
+  const hasMegaPool = Array.isArray(gameState.europeanMegaClubs) && gameState.europeanMegaClubs.length > 0;
+
+  if (eligibleForMega && hasMegaPool && (Math.random() < 0.35 || realisticDomestic.length === 0)) {
+    isMegaClub = true;
+    const mega = gameState.europeanMegaClubs[randInt(0, gameState.europeanMegaClubs.length - 1)];
+    buyerClubName = mega.name;
+    buyerClubCountry = mega.country;
+  } else if (realisticDomestic.length > 0) {
+    // 2部プレイヤーや低OVR選手には2部・1部下位が自然な割合で選ばれるよう同格帯をやや優先
+    const sameTier = realisticDomestic.filter(c => isClubSecondDivision(c) === isClubSecondDivision(playerClub));
+    const pool = (sameTier.length > 0 && Math.random() < 0.6) ? sameTier : realisticDomestic;
+    selectedCpuClub = pool[randInt(0, pool.length - 1)];
+  } else if (allLeagueClubs.length > 0) {
+    // フォールバック：対象金額を支払える格上のクラブ（D1）を優先、それ以外は2部クラブを選んで金額をキャップ
+    const d1Fallback = allLeagueClubs.filter(c => !isClubSecondDivision(c));
+    const fallbackPool = (offerFee > 15000 && d1Fallback.length > 0) ? d1Fallback : allLeagueClubs;
+    selectedCpuClub = fallbackPool[randInt(0, fallbackPool.length - 1)];
+  } else {
+    buyerClubName = 'マドリード W';
+    buyerClubCountry = 'スペイン';
+    isMegaClub = true;
+  }
+
+  if (selectedCpuClub) {
+    buyerClubName = selectedCpuClub.name;
+    buyerClubCountry = isClubSecondDivision(selectedCpuClub) ? 'ENG-D2' : 'ENG-D1';
+    buyerClubId = selectedCpuClub.id;
+    const clubMax = getClubRealisticMaxTransferFee(selectedCpuClub);
+    if (offerFee > clubMax) {
+      offerFee = Math.max(300, Math.round(clubMax / 100) * 100);
+    }
+  }
+
+  const counterMax = selectedCpuClub ? Math.max(offerFee + 200, Math.round(getClubRealisticMaxTransferFee(selectedCpuClub) * 1.12)) : 125000;
+  const counterFee = clamp(Math.round((offerFee * 1.18) / 100) * 100, offerFee + 200, Math.min(125000, counterMax));
+  const avatarSnap = buildOfferPlayerAvatarSnapshot(target);
 
   const newOffer = {
     id: 'offer-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
@@ -7748,7 +7922,7 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
     playerPos: target.pos,
     squadNumber: target.squadNumber || '-',
     playerAge: target.age,
-    ovr: getPlayerOverallRating(target),
+    ovr: targetOvr,
     wage: target.wage || Math.round((target.salary || 1000) / 52),
     preferredFoot: target.preferredFoot || 'Right',
     baseFee: baseValue,
@@ -7756,7 +7930,8 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
     counterFee,
     daysLeft: 5,
     dateStr: currentDay ? currentDay.formattedDate : '',
-    status: 'pending'
+    status: 'pending',
+    playerAvatarSnapshot: avatarSnap
   };
 
   gameState.incomingOffers.push(newOffer);
@@ -8061,6 +8236,9 @@ function acceptIncomingOffer(offerId) {
     updateMarketBadges();
     renderAll();
     return;
+  }
+  if (!offer.playerAvatarSnapshot && typeof buildOfferPlayerAvatarSnapshot === 'function') {
+    offer.playerAvatarSnapshot = buildOfferPlayerAvatarSnapshot(target);
   }
 
   const check = validatePlayerDeparture(playerClub, target, { isLoanTransfer: Boolean(offer.isLoanOffer) });
@@ -12674,6 +12852,13 @@ function toggleShortlist(playerId) {
   } else {
     gameState.targetShortlist.push(playerId);
     addDailyLog(`【ターゲット登録】${pName} を獲得ターゲットリストに追加しました。`);
+    if (typeof generateSnsPosts === 'function') {
+      generateSnsPosts(gameState, {
+        trigger: 'shortlist',
+        playerId,
+        shortlistPlayer: ctx ? ctx.player : null
+      });
+    }
   }
   updateMarketBadges();
   renderMarket();
@@ -12981,6 +13166,48 @@ function renderIncomingOffers() {
 
   const playerClub = getPlayerClub();
 
+  const allManagedClubs = typeof getAllManagedLeagueClubs === 'function' ? getAllManagedLeagueClubs() : (gameState.clubs || []);
+  const resolveOfferPlayerVisual = (offer, preferredClubId = null, preferPlayerClub = false) => {
+    let found = null;
+    let foundClub = null;
+    if (preferPlayerClub && playerClub && Array.isArray(playerClub.players)) {
+      found = playerClub.players.find(p => p && p.id === offer.playerId) || null;
+      if (found) foundClub = playerClub;
+    }
+    if (!found && preferredClubId) {
+      const prefClub = allManagedClubs.find(c => c && c.id === preferredClubId);
+      if (prefClub && Array.isArray(prefClub.players)) {
+        found = prefClub.players.find(p => p && p.id === offer.playerId) || null;
+        if (found) foundClub = prefClub;
+      }
+    }
+    if (!found) {
+      for (const c of allManagedClubs) {
+        const p = (c && c.players || []).find(x => x && x.id === offer.playerId);
+        if (p) { found = p; foundClub = c; break; }
+      }
+    }
+    if (!found && typeof findTransferTargetWithSeller === 'function') {
+      const res = findTransferTargetWithSeller(offer.playerId);
+      if (res && res.player) {
+        found = res.player;
+        foundClub = res.sellerClub || foundClub;
+      }
+    }
+    if (!found && Array.isArray(gameState.transferMarket)) {
+      found = gameState.transferMarket.find(c => c && c.id === offer.playerId) || null;
+    }
+    const avatarTarget = found || offer.playerAvatarSnapshot || {
+      id: offer.playerId,
+      name: offer.playerName || '選手',
+      fullName: offer.playerName || '選手',
+      pos: offer.playerPos || 'MF',
+      age: offer.playerAge || 24,
+      squadNumber: offer.squadNumber || 10
+    };
+    return { target: found, club: foundClub, avatarTarget };
+  };
+
   if (subtab === 'outgoing') {
     // 送信オファー一覧の描画
     const offers = gameState.outgoingOffers || [];
@@ -12994,28 +13221,10 @@ function renderIncomingOffers() {
     }
 
     container.innerHTML = offers.map(offer => {
-      let target = null;
-      let sellerClub = null;
-      if (offer.sellerClubId) {
-        sellerClub = gameState.clubs.find(c => c.id === offer.sellerClubId);
-        if (sellerClub) target = sellerClub.players.find(p => p.id === offer.playerId);
-      }
-      if (!target) {
-        for (const c of gameState.clubs) {
-          const p = c.players.find(x => x.id === offer.playerId);
-          if (p) { target = p; sellerClub = c; break; }
-        }
-      }
-      if (!target && typeof findTransferTargetWithSeller === 'function') {
-        const found = findTransferTargetWithSeller(offer.playerId);
-        if (found) {
-          target = found.player;
-          sellerClub = found.sellerClub;
-        }
-      }
-      if (!target && Array.isArray(gameState.transferMarket)) {
-        target = gameState.transferMarket.find(c => c.id === offer.playerId);
-      }
+      const vis = resolveOfferPlayerVisual(offer, offer.sellerClubId, offer.status === 'signed');
+      const target = vis.target;
+      const sellerClub = vis.club;
+      const avatarHtml = getPlayerAvatarHtml(vis.avatarTarget, offer.status === 'signed' ? playerClub : sellerClub, 'avatar-md');
 
       // ステータスバッジ
       let statusBadge = '';
@@ -13078,7 +13287,7 @@ function renderIncomingOffers() {
 
           <div class="offer-card-player-row">
             <button type="button" class="offer-player-avatar-wrap clickable-player-name" data-profile-id="${offer.playerId}" title="選手詳細プロフィール表示" style="background: none; border: none; padding: 0; cursor: pointer;">
-              ${target ? getPlayerAvatarHtml(target, sellerClub, 'avatar-md') : ''}
+              ${avatarHtml}
             </button>
             <div class="offer-player-meta">
               <div class="offer-player-name">
@@ -13123,6 +13332,7 @@ function renderIncomingOffers() {
       `;
     }).join('');
 
+    if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(container);
     return;
   }
 
@@ -13138,8 +13348,10 @@ function renderIncomingOffers() {
   }
 
   container.innerHTML = offers.map(offer => {
-    const target = playerClub ? playerClub.players.find(p => p.id === offer.playerId) : null;
-    const avatarHtml = target ? getPlayerAvatarHtml(target, playerClub, 'avatar-md') : '';
+    const vis = resolveOfferPlayerVisual(offer, offer.buyerClubId, offer.status !== 'accepted' || Boolean(offer.isLoanOffer));
+    const target = vis.target;
+    const avatarClub = vis.club || (offer.buyerClubId ? allManagedClubs.find(c => c && c.id === offer.buyerClubId) : null) || playerClub;
+    const avatarHtml = getPlayerAvatarHtml(vis.avatarTarget, avatarClub, 'avatar-md');
     const footBadge = target ? formatFootBadge(target) : '';
 
     let deadlineBadge = '';
@@ -19408,47 +19620,52 @@ function initGame() {
         return;
       }
 
-      const starterBtn = e.target.closest('.btn-starter-toggle');
+      const starterBtn = e.target.closest('button.btn-starter-toggle');
       if (starterBtn) {
         e.stopPropagation();
-        togglePlayerStarter(starterBtn.dataset.starterId);
+        if (!starterBtn.disabled) togglePlayerStarter(starterBtn.dataset.starterId);
         return;
       }
 
-      const loanListBtn = e.target.closest('.btn-loan-listing');
+      const loanListBtn = e.target.closest('button.btn-loan-listing');
       if (loanListBtn) {
         e.stopPropagation();
-        toggleLoanListing(loanListBtn.dataset.loanListId);
+        if (!loanListBtn.disabled) toggleLoanListing(loanListBtn.dataset.loanListId);
         return;
       }
 
-      const transferListBtn = e.target.closest('.btn-transfer-listing');
+      const transferListBtn = e.target.closest('button.btn-transfer-listing');
       if (transferListBtn) {
         e.stopPropagation();
-        if (typeof toggleTransferListing === 'function') {
+        if (!transferListBtn.disabled && typeof toggleTransferListing === 'function') {
           toggleTransferListing(transferListBtn.dataset.transferListId);
         }
         return;
       }
 
-      const extendBtn = e.target.closest('.btn-extend-contract');
+      const extendBtn = e.target.closest('button.btn-extend-contract');
       if (extendBtn) {
         e.stopPropagation();
-        extendPlayerContract(extendBtn.dataset.extendId);
+        if (!extendBtn.disabled) extendPlayerContract(extendBtn.dataset.extendId);
         return;
       }
 
-      const demoteBtn = e.target.closest('.btn-demote-youth');
+      const demoteBtn = e.target.closest('button.btn-demote-youth');
       if (demoteBtn) {
         e.stopPropagation();
-        demotePlayerToYouth(demoteBtn.dataset.demoteId);
+        if (!demoteBtn.disabled) demotePlayerToYouth(demoteBtn.dataset.demoteId);
         return;
       }
 
-      const releaseBtn = e.target.closest('.btn-release-player');
+      const releaseBtn = e.target.closest('button.btn-release-player');
       if (releaseBtn) {
         e.stopPropagation();
-        releaseRosterPlayer(releaseBtn.dataset.releaseId);
+        if (!releaseBtn.disabled) releaseRosterPlayer(releaseBtn.dataset.releaseId);
+        return;
+      }
+
+      // アクション列内の余白や無効ボタンをタップした際に行選択・再描画を起こさない（誤タップ防止）
+      if (e.target.closest('.col-action') || e.target.closest('.action-btn-grid')) {
         return;
       }
 
@@ -27155,14 +27372,14 @@ function renderOfficeCommPanel() {
     }
 
     const pClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
-    snsListEl.innerHTML = filteredSns.slice(0, 35).map(post => {
+    snsListEl.innerHTML = filteredSns.slice(0, 40).map(post => {
       const roleCls = `is-role-${post.authorType || 'fan'}`;
       const avatarHtml = typeof buildSnsAccountAvatarHtml === 'function'
         ? buildSnsAccountAvatarHtml(post, pClub)
         : `<div class="sns-avatar-circle ${roleCls} mono">${escapeCommHtml((post.displayName || 'U').slice(0, 1))}</div>`;
       const isOfficial = post.authorType === 'official';
-      const isVerified = Boolean(post.verified || isOfficial || post.authorType === 'media');
-      const badgeColor = isOfficial ? '#f59e0b' : '#38bdf8';
+      const isVerified = Boolean(post.verified || isOfficial || post.authorType === 'media' || post.authorType === 'transfer');
+      const badgeColor = isOfficial ? '#f59e0b' : (post.authorType === 'transfer' ? '#fb923c' : '#38bdf8');
       const badgeTitle = isOfficial ? '公式アカウント' : '認証済みアカウント';
       const verifiedInlineHtml = isVerified
         ? `<span class="sns-verified-inline" title="${badgeTitle}" aria-label="${badgeTitle}"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="${badgeColor}"/><path d="M5 8.2l2.1 2.1 4-4.2" fill="none" stroke="#08120c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
@@ -27777,19 +27994,21 @@ function buildSnsAccountAvatarHtml(post, playerClub) {
     `.trim();
   }
 
-  const pools = typeof SNS_ACCOUNT_POOLS !== 'undefined' ? SNS_ACCOUNT_POOLS : { fan: [], media: [], ob: [] };
+  const pools = typeof SNS_ACCOUNT_POOLS !== 'undefined' ? SNS_ACCOUNT_POOLS : { fan: [], media: [], transfer: [], ob: [] };
   const handle = post && post.handle ? post.handle : '';
   const nameKey = post && post.displayName ? post.displayName : '';
   const hashVal = hashSnsString(handle || nameKey || 'club_user');
 
-  if (role === 'media') {
-    const mediaList = Array.isArray(pools.media) ? pools.media : [];
-    const matched = mediaList.find(m => m && (m.handle === handle || m.displayName === nameKey))
-      || (mediaList.length > 0 ? mediaList[hashVal % mediaList.length] : null);
-    const iconType = (matched && matched.iconType) || 'press';
-    const accent = (matched && matched.accent) || '#38bdf8';
+  if (role === 'media' || role === 'transfer') {
+    const roleList = role === 'transfer'
+      ? (Array.isArray(pools.transfer) ? pools.transfer : [])
+      : (Array.isArray(pools.media) ? pools.media : []);
+    const matched = roleList.find(m => m && (m.handle === handle || m.displayName === nameKey))
+      || (roleList.length > 0 ? roleList[hashVal % roleList.length] : null);
+    const iconType = (matched && matched.iconType) || (role === 'transfer' ? 'transfer' : 'press');
+    const accent = (matched && matched.accent) || (role === 'transfer' ? '#f59e0b' : '#38bdf8');
     return `
-      <div class="sns-avatar-circle is-role-media" style="--sns-media-accent:${escapeCommHtml(accent)};">
+      <div class="sns-avatar-circle is-role-media is-role-${escapeCommHtml(role)}" style="--sns-media-accent:${escapeCommHtml(accent)};">
         <div class="sns-avatar-inner">${buildSnsMediaIconSvg(iconType)}</div>
       </div>
     `.trim();
@@ -30309,19 +30528,136 @@ function maybeTriggerSpecialMatchEveBriefing(nextDay) {
   return true;
 }
 
-function addSnsPost({ authorType = 'fan', displayName = 'サポーター', handle = '@club_supporter', body = '', tags = [], likes = 120, reposts = 18, replies = 6, clubId = null, playerId = null, highlight = false, verified = false }) {
-  if (!body) return null;
-  if (!Array.isArray(gameState.snsFeed)) gameState.snsFeed = [];
+function ensureSnsRecentHistory(state = gameState) {
+  if (!state || typeof state !== 'object') return { signatures: [], partKeys: [] };
+  if (!Array.isArray(state.snsRecentSignatures)) state.snsRecentSignatures = [];
+  if (!Array.isArray(state.snsRecentPartKeys)) state.snsRecentPartKeys = [];
+  return {
+    signatures: state.snsRecentSignatures,
+    partKeys: state.snsRecentPartKeys
+  };
+}
+
+function normalizeSnsDedupKey(text) {
+  return String(text || '')
+    .replace(/\s+/g, '')
+    .replace(/[。、．，・!！?？「」()（）【】\[\]]/g, '')
+    .trim();
+}
+
+function sanitizeSnsPostBody(text) {
+  let clean = String(text || '')
+    .replace(/【[^】]*】/g, '')
+    .replace(/\[[^\]]*\]/g, '')
+    .replace(/（[^）]*）/g, '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/[（()）【】\[\]]/g, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\r\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .split('\n')
+    .map(line => line.trim())
+    .filter(Boolean)
+    .slice(0, 3)
+    .join('\n')
+    .trim();
+
+  if (clean.length > 120) {
+    const cut = clean.slice(0, 119);
+    const lastStop = Math.max(cut.lastIndexOf('。'), cut.lastIndexOf('！'), cut.lastIndexOf('\n'));
+    clean = (lastStop >= 36 ? cut.slice(0, lastStop + 1) : cut.slice(0, 117).trim()).slice(0, 120).trim();
+  }
+  return clean;
+}
+
+function resolveSnsPositionGroup(pos) {
+  const p = String(pos || '').toUpperCase().trim();
+  if (p === 'GK') return 'GK';
+  if (['CB', 'LB', 'RB', 'LWB', 'RWB', 'SB', 'SW', 'DF'].includes(p)) return 'DF';
+  if (['DM', 'CDM', 'CM', 'AM', 'CAM', 'LM', 'RM', 'SM', 'MF'].includes(p)) return 'MF';
+  return 'FW';
+}
+
+function getSnsPositionTerms(pos) {
+  const group = resolveSnsPositionGroup(pos);
+  const dict = typeof SNS_POSITION_LEXICON !== 'undefined' && SNS_POSITION_LEXICON ? SNS_POSITION_LEXICON : null;
+  const fallback = {
+    GK: {
+      titles: ['守護神', '最後の砦'],
+      praisePhrases: ['ビッグセーブ連発でチームを救った', 'ゴールに鍵をかけたような安定感だった'],
+      signingPhrases: ['ゴール前に頼れる守護神が加わるのはデカすぎる'],
+      tags: ['#守護神', '#最後の砦']
+    },
+    DF: {
+      titles: ['鉄壁DF', '守備の要'],
+      praisePhrases: ['対人最強すぎて相手FWが完全に沈黙してた', 'クリーンシートの立役者として文句なしの出来'],
+      signingPhrases: ['対人最強のDFが来て最終ラインが鉄壁になりそう'],
+      tags: ['#鉄壁', '#クリーンシート']
+    },
+    MF: {
+      titles: ['中盤の心臓', 'ゲームメーカー'],
+      praisePhrases: ['中盤の心臓としてゲームを完全に支配してた', 'タクトを振るうパスセンスがえぐすぎる'],
+      signingPhrases: ['中盤の心臓になれるゲームメーカー獲得は激アツ'],
+      tags: ['#中盤の心臓', '#ゲームメーカー']
+    },
+    FW: {
+      titles: ['新エース', '点取り屋'],
+      praisePhrases: ['ここ一番の決定力がまさに点取り屋そのもの', 'サイドの切り込み隊長として相手守備陣を切り裂いた'],
+      signingPhrases: ['待望の新エース候補が来て得点力アップ確定だな'],
+      tags: ['#新エース', '#点取り屋']
+    }
+  };
+  const entry = (dict && dict[group]) || fallback[group] || fallback.FW;
+  const pick = (arr) => (Array.isArray(arr) && arr.length > 0 ? arr[Math.floor(Math.random() * arr.length)] : '');
+  return {
+    posGroup: group,
+    posTitle: pick(entry.titles),
+    praisePhrase: pick(entry.praisePhrases),
+    signingPhrase: pick(entry.signingPhrases),
+    posTag: pick(entry.tags)
+  };
+}
+
+function isSnsBodyDuplicate(body, state = gameState) {
+  const key = normalizeSnsDedupKey(body);
+  if (!key) return true;
+  const recentFeed = Array.isArray(state && state.snsFeed) ? state.snsFeed.slice(0, 40) : [];
+  for (let i = 0; i < recentFeed.length; i++) {
+    const p = recentFeed[i];
+    if (p && normalizeSnsDedupKey(p.body) === key) return true;
+  }
+  const hist = ensureSnsRecentHistory(state);
+  return hist.signatures.includes(key);
+}
+
+function recordSnsBodySignature(body, state = gameState) {
+  const key = normalizeSnsDedupKey(body);
+  if (!key) return;
+  const hist = ensureSnsRecentHistory(state);
+  if (!hist.signatures.includes(key)) {
+    hist.signatures.unshift(key);
+    if (hist.signatures.length > 80) {
+      state.snsRecentSignatures = hist.signatures.slice(0, 80);
+    }
+  }
+}
+
+function addSnsPost({ authorType = 'fan', displayName = 'サポーター', handle = '@club_supporter', body = '', tags = [], likes = 120, reposts = 18, replies = 6, clubId = null, playerId = null, highlight = false, verified = false }, targetState = gameState) {
+  const cleanBody = sanitizeSnsPostBody(body);
+  if (!cleanBody) return null;
+  const state = targetState && typeof targetState === 'object' ? targetState : gameState;
+  if (!Array.isArray(state.snsFeed)) state.snsFeed = [];
+  if (isSnsBodyDuplicate(cleanBody, state)) return null;
   const item = {
     id: `sns_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     date: typeof getCurrentCommDateLabel === 'function' ? getCurrentCommDateLabel() : '',
-    dayIndex: gameState.currentDayIndex || 0,
-    season: gameState.season || 1,
+    dayIndex: state.currentDayIndex || 0,
+    season: state.season || 1,
     authorType,
     displayName,
     handle,
-    body,
-    tags: Array.isArray(tags) ? tags.slice(0, 3) : [],
+    body: cleanBody,
+    tags: Array.isArray(tags) ? tags.filter(Boolean).slice(0, 3) : [],
     likes: Math.max(0, Math.round(likes)),
     reposts: Math.max(0, Math.round(reposts)),
     replies: Math.max(0, Math.round(replies)),
@@ -30329,14 +30665,15 @@ function addSnsPost({ authorType = 'fan', displayName = 'サポーター', handl
     clubId: clubId || null,
     playerId: playerId || null,
     highlight: Boolean(highlight),
-    verified: Boolean(verified || authorType === 'official' || authorType === 'media')
+    verified: Boolean(verified || authorType === 'official' || authorType === 'media' || authorType === 'transfer')
   };
-  gameState.snsFeed.unshift(item);
-  if (gameState.snsFeed.length > 60) {
-    gameState.snsFeed = gameState.snsFeed.slice(0, 60);
+  state.snsFeed.unshift(item);
+  recordSnsBodySignature(cleanBody, state);
+  if (state.snsFeed.length > 40) {
+    state.snsFeed = state.snsFeed.slice(0, 40);
   }
-  if (gameState.officeCommTab !== 'sns') {
-    gameState.snsUnreadCount = (gameState.snsUnreadCount || 0) + 1;
+  if (state.officeCommTab !== 'sns') {
+    state.snsUnreadCount = (state.snsUnreadCount || 0) + 1;
   }
   return item;
 }
@@ -30385,8 +30722,8 @@ function buildPlayerOshiAccount(player, club) {
   const safeId = String((player && player.id) || 'pl').replace(/[^a-zA-Z0-9]/g, '').slice(-5) || 'star';
   const patterns = [
     `${nick.name} / ${pName}`,
-    `${nick.name} (${pName})`,
-    num ? `${nick.name} #${num}` : `${nick.name} / ${pName}`
+    `${nick.name} #${num || '10'}`,
+    num ? `${nick.name}・${pName} #${num}` : `${nick.name} / ${pName}`
   ];
   return {
     displayName: patterns[Math.floor(Math.random() * patterns.length)],
@@ -30399,7 +30736,7 @@ function buildRivalFanAccount(oppClub) {
   const nick = pickRandomNicknamePair();
   const oppCode = oppClub && typeof getClubShortCode === 'function' ? getClubShortCode(oppClub) : 'OPP';
   const num = 10 + Math.floor(Math.random() * 89);
-  const displayName = Math.random() < 0.4 ? `${nick.name} (${oppCode})` : nick.name;
+  const displayName = Math.random() < 0.4 ? `${nick.name}・${oppCode}` : nick.name;
   return {
     displayName,
     handle: `@${nick.romaji}_${String(oppCode).toLowerCase()}${num}`,
@@ -30427,25 +30764,33 @@ function pickClubObAccount(club) {
 }
 
 function pickSnsAccounts(role, count = 1, opts = {}) {
-  const pools = typeof SNS_ACCOUNT_POOLS !== 'undefined' && SNS_ACCOUNT_POOLS ? SNS_ACCOUNT_POOLS : { fan: [], media: [] };
-  const list = Array.isArray(pools[role]) && pools[role].length > 0
-    ? pools[role]
-    : [{ displayName: role === 'media' ? 'FOOTBALL WIRE' : 'クラブサポ', handle: role === 'media' ? '@football_wire' : '@club_supporter', persona: 'casual' }];
+  const pools = typeof SNS_ACCOUNT_POOLS !== 'undefined' && SNS_ACCOUNT_POOLS ? SNS_ACCOUNT_POOLS : { fan: [], media: [], transfer: [] };
+  const fallback = role === 'transfer'
+    ? { displayName: '移籍市場インサイダー', handle: '@transfer_insider_uk', iconType: 'transfer', verified: true }
+    : (role === 'media'
+      ? { displayName: 'FOOTBALL WIRE', handle: '@football_wire', iconType: 'press', verified: true }
+      : { displayName: 'もち', handle: '@mochi_fc', persona: 'casual' });
+  const list = Array.isArray(pools[role]) && pools[role].length > 0 ? pools[role] : [fallback];
   const picked = [];
-  const usedHandles = new Set();
+  const usedHandles = new Set(opts.excludeHandles || []);
   const club = opts.club || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
 
   for (let i = 0; i < count; i++) {
-    const useProcedural = role === 'fan' && (i % 2 === 1 || Math.random() < 0.45);
+    const useProcedural = role === 'fan' && (i % 2 === 1 || Math.random() < 0.55);
     let cand = null;
     if (useProcedural) {
       cand = generateProceduralFanAccount(club);
     } else {
       const idx = Math.floor(Math.random() * list.length);
-      cand = list[(idx + i * 5) % list.length];
+      cand = list[(idx + i * 3) % list.length];
     }
     if (cand && usedHandles.has(cand.handle)) {
-      cand = useProcedural ? generateProceduralFanAccount(club) : list[(i + Math.floor(Math.random() * list.length)) % list.length];
+      if (role === 'fan') {
+        cand = generateProceduralFanAccount(club);
+      } else {
+        const alt = list.find(item => item && !usedHandles.has(item.handle));
+        if (alt) cand = alt;
+      }
     }
     if (cand) {
       usedHandles.add(cand.handle);
@@ -30455,101 +30800,238 @@ function pickSnsAccounts(role, count = 1, opts = {}) {
   return picked;
 }
 
-function buildPersonaFanMatchComment(persona, ctx) {
-  const { outcome, myScore, oppScore, oppName, compLabel, momName, playerClub, isHome } = ctx;
-  const targetLabel = (playerClub && playerClub.targetLabel) || '上位';
-  if (outcome === 'win') {
-    if (persona === 'stats') {
-      return `${oppName}相手に${myScore}-${oppScore}。攻守の切り替え速度と決定機の質が相手を上回っていたのが数値にも出ている。`;
-    }
-    if (persona === 'critical') {
-      return `勝点3は素直に評価したい。${oppScore > 0 ? '終盤の失点場面だけは次節までに修正してほしいが、' : 'クリーンシートで締めたのは大きく、'}まずは上々の内容。`;
-    }
-    if (persona === 'youth') {
-      return `この勝利の勢いに乗って若手にもさらに出場時間を与えてほしい！チーム全体の底上げが進んでいる実感がある。`;
-    }
-    if (persona === 'casual') {
-      return `${compLabel}の${oppName}戦勝利は最高！${isHome ? 'スタジアムの雰囲気が抜群だったし、' : ''}次の試合もこの調子で頼む。`;
-    }
-    return momName
-      ? `${oppName}戦 ${myScore}-${oppScore} 勝利！今日の ${momName} は完全に別格だった。この調子なら${targetLabel}どころか上も狙えるぞ！`
-      : `${oppName}戦 ${myScore}-${oppScore} 勝利！最後の笛が鳴るまで集中が切れなかったのが最高。今夜は祝杯だ。`;
+function pickUniqueDictPart(list, batchUsedSet, prefixKey, state = gameState) {
+  if (!Array.isArray(list) || list.length === 0) return { text: '', idx: -1, partKey: '' };
+  const hist = ensureSnsRecentHistory(state);
+  const recentSet = new Set(hist.partKeys);
+  const candidates = list.map((text, idx) => ({
+    text,
+    idx,
+    partKey: `${prefixKey}:${idx}`
+  }));
+
+  let pool = candidates.filter(c => !recentSet.has(c.partKey) && (!batchUsedSet || !batchUsedSet.has(c.partKey)));
+  if (pool.length === 0) {
+    pool = candidates.filter(c => !batchUsedSet || !batchUsedSet.has(c.partKey));
   }
-  if (outcome === 'draw') {
-    if (persona === 'stats') {
-      return `${myScore}-${oppScore}の引き分け。決定機の数自体は作れていただけに、あと1本を決め切れるかが次の焦点になりそう。`;
-    }
-    if (persona === 'critical') {
-      return `${oppName}に勝点1は悪くないが、${isHome ? 'ホームで勝ち切れなかったのは少し痛い。' : '終盤の交代策はもう少し早くても良かったのでは。'}`;
-    }
-    if (persona === 'youth') {
-      return `拮抗した試合で若手が経験を積めたのは財産。次節のスタメン起用にも期待したい。`;
-    }
-    return `${compLabel}の${oppName}戦は${myScore}-${oppScore}のドロー。あと一歩で勝ち切れそうだったが、勝点1を持ち帰れたのは前向きに捉えよう。`;
+  if (pool.length === 0) {
+    pool = candidates;
   }
-  if (persona === 'stats') {
-    return `${oppName}戦は${myScore}-${oppScore}。セカンドボール回収率と被決定機の多さを次節までに改善したいところ。`;
-  }
-  if (persona === 'critical') {
-    return `${myScore}-${oppScore}の敗戦は厳しい現実。失点の入り方が軽かっただけに、次戦へ向けたメンバーの見直しが必須だ。`;
-  }
-  if (persona === 'youth') {
-    return `苦しい敗戦だが、こういう時こそフレッシュな若手の勢いに賭けてみるのも手だと思う。`;
-  }
-  return `${oppName}戦 ${myScore}-${oppScore} の黒星は悔しい…。だがシーズンは長い。監督と選手たちを信じて次節に切り替えよう。`;
+  const picked = pool[Math.floor(Math.random() * pool.length)];
+  if (batchUsedSet && picked.partKey) batchUsedSet.add(picked.partKey);
+  return picked;
 }
 
-function generateEventSnsReactions(eventType, ctx = {}) {
-  const playerClub = ctx.club || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
-  if (!playerClub) return;
+function interpolateSnsTemplate(template, vars = {}) {
+  return String(template || '').replace(/\{([a-zA-Z0-9_]+)\}/g, (m, key) => {
+    if (vars[key] !== undefined && vars[key] !== null && vars[key] !== '') {
+      return String(vars[key]);
+    }
+    return '';
+  }).replace(/[ \t]{2,}/g, ' ').trim();
+}
+
+function composeDynamicSnsPost(persona, scenarioKey, vars = {}, state = gameState, opts = {}) {
+  const dict = typeof SNS_DYNAMIC_DICTIONARY !== 'undefined' && SNS_DYNAMIC_DICTIONARY ? SNS_DYNAMIC_DICTIONARY : null;
+  const personaDict = dict && dict[persona] ? dict[persona] : null;
+  const scenario = personaDict && personaDict[scenarioKey] ? personaDict[scenarioKey] : null;
+  if (!scenario) {
+    return {
+      body: sanitizeSnsPostBody(opts.fallbackBody || ''),
+      tags: Array.isArray(opts.baseTags) ? opts.baseTags.filter(Boolean).slice(0, 2) : []
+    };
+  }
+
+  const batchUsedSet = opts.batchUsedSet instanceof Set ? opts.batchUsedSet : new Set();
+  const hist = ensureSnsRecentHistory(state);
+  let chosenBody = '';
+  let usedKeys = [];
+
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const localUsed = new Set(batchUsedSet);
+    let rawText = '';
+    if (Array.isArray(scenario.lines) && scenario.lines.length > 0) {
+      const ln = pickUniqueDictPart(scenario.lines, localUsed, `${persona}.${scenarioKey}.ln`, state);
+      rawText = ln.text;
+      usedKeys = [ln.partKey].filter(Boolean);
+    } else {
+      const op = pickUniqueDictPart(scenario.openings, localUsed, `${persona}.${scenarioKey}.op`, state);
+      const secondArr = Array.isArray(scenario.reasons) && scenario.reasons.length > 0 ? scenario.reasons : scenario.closings;
+      const rs = pickUniqueDictPart(secondArr, localUsed, `${persona}.${scenarioKey}.rs`, state);
+      const cl = (Array.isArray(scenario.reasons) && Array.isArray(scenario.closings))
+        ? pickUniqueDictPart(scenario.closings, localUsed, `${persona}.${scenarioKey}.cl`, state)
+        : { text: '', partKey: '' };
+      rawText = [op.text, rs.text, cl.text].filter(Boolean).join('\n');
+      usedKeys = [op.partKey, rs.partKey, cl.partKey].filter(Boolean);
+    }
+
+    const rendered = sanitizeSnsPostBody(interpolateSnsTemplate(rawText, vars));
+    if (rendered && !isSnsBodyDuplicate(rendered, state)) {
+      chosenBody = rendered;
+      usedKeys.forEach(k => batchUsedSet.add(k));
+      break;
+    }
+  }
+
+  if (chosenBody && usedKeys.length > 0) {
+    for (let i = 0; i < usedKeys.length; i++) {
+      const k = usedKeys[i];
+      if (!hist.partKeys.includes(k)) hist.partKeys.unshift(k);
+    }
+    if (hist.partKeys.length > 50) {
+      state.snsRecentPartKeys = hist.partKeys.slice(0, 50);
+    }
+  }
+
+  const tags = [];
+  const baseTags = Array.isArray(opts.baseTags) ? opts.baseTags : [];
+  baseTags.forEach(t => {
+    if (t && !tags.includes(t)) tags.push(t);
+  });
+  if (Array.isArray(scenario.tags) && scenario.tags.length > 0 && tags.length < 3) {
+    const dictTag = scenario.tags[Math.floor(Math.random() * scenario.tags.length)];
+    if (dictTag && !tags.includes(dictTag)) tags.push(dictTag);
+  }
+
+  return {
+    body: chosenBody,
+    tags: tags.slice(0, 3)
+  };
+}
+
+function composeDynamicVariantParts(openings, reasonsOrClosings, closingsOptional, vars, state, batchUsedSet, prefixKey) {
+  const hist = ensureSnsRecentHistory(state);
+  let chosen = '';
+  let usedKeys = [];
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const localUsed = new Set(batchUsedSet);
+    const op = pickUniqueDictPart(openings, localUsed, `${prefixKey}.op`, state);
+    const rs = pickUniqueDictPart(reasonsOrClosings, localUsed, `${prefixKey}.rs`, state);
+    const cl = Array.isArray(closingsOptional) && closingsOptional.length > 0
+      ? pickUniqueDictPart(closingsOptional, localUsed, `${prefixKey}.cl`, state)
+      : { text: '', partKey: '' };
+    const rendered = sanitizeSnsPostBody(interpolateSnsTemplate([op.text, rs.text, cl.text].filter(Boolean).join('\n'), vars));
+    if (rendered && !isSnsBodyDuplicate(rendered, state)) {
+      chosen = rendered;
+      usedKeys = [op.partKey, rs.partKey, cl.partKey].filter(Boolean);
+      usedKeys.forEach(k => batchUsedSet.add(k));
+      break;
+    }
+  }
+  usedKeys.forEach(k => {
+    if (!hist.partKeys.includes(k)) hist.partKeys.unshift(k);
+  });
+  if (hist.partKeys.length > 50) state.snsRecentPartKeys = hist.partKeys.slice(0, 50);
+  return chosen;
+}
+
+function resolveTacticMatchupDescription(myTacticKey, oppTacticKey) {
+  const m = String(myTacticKey || 'balanced').toLowerCase();
+  const o = String(oppTacticKey || 'balanced').toLowerCase();
+  if (m === 'possession' && o === 'counter') {
+    return '保持で主導権を握りつつ相手のカウンター管理が鍵だった。';
+  }
+  if (m === 'counter' && o === 'possession') {
+    return '相手にボールを持たせてからの素早い縦への仕掛けが刺さった。';
+  }
+  if (m === 'gegenpress' && o === 'possession') {
+    return '相手のビルドアップに対する前線ハイプレスが有効に機能した。';
+  }
+  if (m === 'wingplay' && (o === 'balanced' || o === 'gegenpress')) {
+    return 'サイドの幅を使った展開で相手ブロックを外から揺さぶれた。';
+  }
+  if (m === o) {
+    return '近い戦術同士の噛み合わせで、局面ごとの強度が勝敗を分けた。';
+  }
+  return '中盤の主導権と攻守の切り替え速度が試合の流れを左右した。';
+}
+
+function resolveClubPlayerByIdFromState(playerId, state = gameState) {
+  if (!playerId || !state) return null;
+  const clubs = Array.isArray(state.clubs) ? state.clubs : [];
+  for (let i = 0; i < clubs.length; i++) {
+    const found = (clubs[i].players || []).find(p => p && p.id === playerId);
+    if (found) return found;
+  }
+  const market = Array.isArray(state.transferMarket) ? state.transferMarket : [];
+  return market.find(p => p && p.id === playerId) || null;
+}
+
+function extractSnsGameContext(state = gameState, opts = {}) {
+  const clubs = Array.isArray(state && state.clubs) ? state.clubs : [];
+  const playerClub = opts.club || clubs.find(c => c && c.isPlayer) || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
+  if (!playerClub) return null;
+
   const shortCode = typeof getClubShortCode === 'function' ? getClubShortCode(playerClub) : 'CLUB';
   const clubTag = `#${shortCode}`;
   const fanPopScale = Math.max(1, Math.round((playerClub.supporters || 20000) / 8000));
   const officialName = `${playerClub.name} 公式`;
   const officialHandle = `@${String(shortCode).toLowerCase()}_official`;
 
-  if (eventType === 'career_start') {
-    const fans = pickSnsAccounts('fan', 2, { club: playerClub });
-    const media = pickSnsAccounts('media', 1)[0];
-    addSnsPost({
-      authorType: 'official',
-      displayName: officialName,
-      handle: officialHandle,
-      body: `新GMとして ${gameState.gmName || '新GM'} 氏が就任。目標「${playerClub.targetLabel || '上位進出'}」へ向け、新たなシーズンが始動します。ファン・サポーターの皆様、今季も熱い応援をよろしくお願いいたします。`,
-      tags: [clubTag, '#新体制始動'],
-      likes: 420 * fanPopScale,
-      reposts: 110 * fanPopScale,
-      replies: 42 * fanPopScale,
-      clubId: playerClub.id,
-      highlight: true
-    });
-    addSnsPost({
-      authorType: 'media',
-      displayName: media.displayName,
-      handle: media.handle,
-      body: `${playerClub.name}は ${gameState.gmName || '新GM'} 体制で夏市場へ突入。指揮官・コーチ陣の選定と補強第1号のターゲットに大きな注目が集まる。`,
-      tags: [clubTag, '#移籍市場'],
-      likes: 260 * fanPopScale,
-      reposts: 68 * fanPopScale,
-      replies: 29,
-      clubId: playerClub.id
-    });
-    addSnsPost({
-      authorType: 'fan',
-      displayName: fans[0].displayName,
-      handle: fans[0].handle,
-      body: `新GMの補強方針に期待。安全予算を守りつつ、手薄なポジションに即戦力を呼べるかどうかが今夏のカギになりそう。`,
-      tags: [clubTag],
-      likes: 94 * fanPopScale,
-      reposts: 19,
-      replies: 11,
-      clubId: playerClub.id
-    });
-    return;
-  }
+  // 順位・勝点・他クラブ動向
+  let rank = 1;
+  let pts = playerClub.points || 0;
+  let gdNum = (playerClub.goalsFor || 0) - (playerClub.goalsAgainst || 0);
+  let otherClub = null;
+  let otherRank = 2;
+  let otherPts = 0;
 
-  if (eventType === 'match_result' && ctx.matchData) {
-    const md = ctx.matchData;
+  let standings = [];
+  if (typeof getSortedStandings === 'function' && state === gameState) {
+    standings = getSortedStandings() || [];
+  } else {
+    const sameDivClubs = clubs.filter(c => c && (!playerClub.division || c.division === playerClub.division));
+    standings = [...sameDivClubs].sort((a, b) => ((b.points || 0) - (a.points || 0)) || (((b.goalsFor || 0) - (b.goalsAgainst || 0)) - ((a.goalsFor || 0) - (a.goalsAgainst || 0))));
+  }
+  if (Array.isArray(standings) && standings.length > 0) {
+    const idx = standings.findIndex(c => c && c.id === playerClub.id);
+    if (idx !== -1) {
+      rank = idx + 1;
+      pts = standings[idx].points || pts;
+      gdNum = (standings[idx].goalsFor || 0) - (standings[idx].goalsAgainst || 0);
+    }
+    const others = standings.map((c, i) => ({ club: c, rank: i + 1 })).filter(x => x.club && x.club.id !== playerClub.id);
+    if (others.length > 0) {
+      const topPool = others.slice(0, Math.min(5, others.length));
+      const pickedOther = topPool[Math.floor(Math.random() * topPool.length)];
+      otherClub = pickedOther.club;
+      otherRank = pickedOther.rank;
+      otherPts = otherClub.points || 0;
+    }
+  }
+  const gd = gdNum >= 0 ? `+${gdNum}` : `${gdNum}`;
+
+  // 連勝・連敗・無敗
+  const history = Array.isArray(state && state.matchHistory) ? state.matchHistory : [];
+  let winStreak = 0;
+  let lossStreak = 0;
+  let unbeatenStreak = 0;
+  for (let i = history.length - 1; i >= 0; i--) {
+    const m = history[i];
+    if (!m) continue;
+    const isH = Boolean(m.isPlayerHome);
+    const ms = isH ? (m.homeScore || 0) : (m.awayScore || 0);
+    const os = isH ? (m.awayScore || 0) : (m.homeScore || 0);
+    const won = (m.pkHome != null && m.pkAway != null) ? Boolean(m.userWon) : (ms > os);
+    const draw = !won && m.pkHome == null && ms === os;
+    if (won) {
+      if (lossStreak === 0 && unbeatenStreak === (history.length - 1 - i)) winStreak++;
+      if (lossStreak === 0) unbeatenStreak++;
+      else break;
+    } else if (draw) {
+      if (winStreak > 0 || lossStreak > 0) break;
+      unbeatenStreak++;
+    } else {
+      if (winStreak === 0 && unbeatenStreak === 0) lossStreak++;
+      else break;
+    }
+  }
+  const streakNum = winStreak >= 2 ? winStreak : (lossStreak >= 2 ? lossStreak : Math.max(1, unbeatenStreak));
+
+  // 直近試合
+  const md = opts.matchData || (history.length > 0 ? history[history.length - 1] : null);
+  let matchInfo = null;
+  if (md) {
     const isHome = Boolean(md.isPlayerHome);
     const myScore = isHome ? (md.homeScore || 0) : (md.awayScore || 0);
     const oppScore = isHome ? (md.awayScore || 0) : (md.homeScore || 0);
@@ -30557,228 +31039,660 @@ function generateEventSnsReactions(eventType, ctx = {}) {
     const oppName = oppClub ? oppClub.name : '相手クラブ';
     const oppTag = oppClub ? `#${typeof getClubShortCode === 'function' ? getClubShortCode(oppClub) : 'OPP'}` : clubTag;
     const userWon = (md.pkHome != null && md.pkAway != null) ? Boolean(md.userWon) : (myScore > oppScore);
-    const userDraw = !userWon && (md.pkHome == null) && myScore === oppScore;
+    const userDraw = !userWon && md.pkHome == null && myScore === oppScore;
     const outcome = userWon ? 'win' : (userDraw ? 'draw' : 'loss');
-    const compLabel = md.compTitle || (md.week ? `第${md.week}節` : '公式戦');
-    const sf = md.specialContext || (oppClub ? evaluateSpecialFixtureContext(md.homeClub, md.awayClub, { title: compLabel }) : null);
+    const myXgVal = Number(isHome ? (md.homeXg ?? (myScore * 0.78 + 0.42)) : (md.awayXg ?? (myScore * 0.78 + 0.42)));
+    const oppXgVal = Number(isHome ? (md.awayXg ?? (oppScore * 0.78 + 0.42)) : (md.homeXg ?? (oppScore * 0.78 + 0.42)));
+    const myPoss = Math.round(Number(isHome ? (md.homePossession ?? 50) : (md.awayPossession ?? 50)));
+    const oppPoss = Math.max(0, 100 - myPoss);
+    const rawMyTactic = playerClub.tactic || (playerClub.manager && playerClub.manager.preferredTactic) || 'balanced';
+    const rawOppTactic = (oppClub && (oppClub.tactic || (oppClub.manager && oppClub.manager.preferredTactic))) || 'balanced';
+    const myTacticLabel = typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(rawMyTactic) : rawMyTactic;
+    const oppTacticLabel = typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(rawOppTactic) : rawOppTactic;
     const momPlayer = (md.momPlayer && md.momClub && md.momClub.id === playerClub.id) ? md.momPlayer : null;
-    const momName = momPlayer ? momPlayer.name : null;
-    const fans = pickSnsAccounts('fan', 3, { club: playerClub });
-    const media = pickSnsAccounts('media', 1)[0];
-    const diff = Math.abs(myScore - oppScore);
-    const commentCtx = { outcome, myScore, oppScore, oppName, compLabel, momName, playerClub, isHome };
+    const attendanceText = isHome && md.commercialBreakdown && md.commercialBreakdown.totalAttendance
+      ? `${Number(md.commercialBreakdown.totalAttendance).toLocaleString()}人の大声援`
+      : 'サポーターの熱い声援';
 
-    if (userWon) {
-      addSnsPost({
-        authorType: 'official',
-        displayName: officialName,
-        handle: officialHandle,
-        body: `FULL TIME｜${compLabel} ${playerClub.name} ${myScore}-${oppScore} ${oppName}。${isHome && md.commercialBreakdown ? `${md.commercialBreakdown.totalAttendance.toLocaleString()}人の大声援、誠にありがとうございました！` : 'アウェイまで駆けつけたファンの声援が勝利を後押ししました。'}`,
-        tags: [clubTag, sf ? `#${sf.label.replace(/[・\s()（）]/g, '')}` : '#勝利'],
-        likes: (sf ? 980 : 560) * fanPopScale,
-        reposts: (sf ? 310 : 145) * fanPopScale,
-        replies: 64 * fanPopScale,
-        clubId: playerClub.id,
-        highlight: Boolean(sf || diff >= 3)
-      });
-      addSnsPost({
+    matchInfo = {
+      raw: md,
+      isHome,
+      myScore,
+      oppScore,
+      scoreLine: `${myScore}-${oppScore}`,
+      oppScoreLine: `${oppScore}-${myScore}`,
+      diff: Math.abs(myScore - oppScore),
+      oppClub,
+      oppName,
+      oppTag,
+      outcome,
+      compLabel: md.compTitle || (md.week ? `第${md.week}節` : '公式戦'),
+      myXg: myXgVal.toFixed(2),
+      oppXg: oppXgVal.toFixed(2),
+      xgDiffVal: myXgVal - oppXgVal,
+      xgDiff: `${myXgVal - oppXgVal >= 0 ? '+' : ''}${(myXgVal - oppXgVal).toFixed(2)}`,
+      myPoss,
+      oppPoss,
+      myTacticLabel,
+      oppTacticLabel,
+      tacticMatchupNote: resolveTacticMatchupDescription(rawMyTactic, rawOppTactic),
+      momPlayer,
+      specialContext: md.specialContext || (oppClub && typeof evaluateSpecialFixtureContext === 'function' ? evaluateSpecialFixtureContext(md.homeClub, md.awayClub, { title: md.compTitle || '' }) : null),
+      attendanceText
+    };
+  }
+
+  // 選手成績・怪我・契約
+  const activePlayers = (playerClub.players || []).filter(p => p && !p.isRetired);
+  const getOvr = (p) => (typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : (p.ovr || 70));
+  const topScorer = [...activePlayers].sort((a, b) => ((b.goals || 0) - (a.goals || 0)) || (getOvr(b) - getOvr(a)))[0] || null;
+  const starPlayer = [...activePlayers].sort((a, b) => getOvr(b) - getOvr(a))[0] || null;
+  const injuredPlayers = activePlayers.filter(p => (p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0).sort((a, b) => getOvr(b) - getOvr(a));
+  const injuredKeyPlayer = injuredPlayers[0] || null;
+  const expiringPlayers = activePlayers.filter(p => typeof p.contractYears === 'number' && p.contractYears <= 1 && !(p.loanStatus && p.loanStatus.isLoanedIn)).sort((a, b) => getOvr(b) - getOvr(a));
+  const expiringKeyPlayer = expiringPlayers[0] || null;
+
+  // 移籍動向
+  const shortlistIds = Array.isArray(state && state.targetShortlist) ? state.targetShortlist : [];
+  let shortlistPlayer = opts.shortlistPlayer || null;
+  if (!shortlistPlayer && opts.playerId) {
+    shortlistPlayer = resolveClubPlayerByIdFromState(opts.playerId, state);
+  }
+  if (!shortlistPlayer && shortlistIds.length > 0) {
+    const pickId = shortlistIds[Math.floor(Math.random() * shortlistIds.length)];
+    shortlistPlayer = resolveClubPlayerByIdFromState(pickId, state);
+  }
+  const outgoingOffers = Array.isArray(state && state.outgoingOffers) ? state.outgoingOffers : [];
+  const outgoingOffer = outgoingOffers.length > 0 ? outgoingOffers[0] : null;
+  const outgoingPlayer = outgoingOffer ? (outgoingOffer.player || resolveClubPlayerByIdFromState(outgoingOffer.playerId, state)) : null;
+
+  const incomingOffers = Array.isArray(state && state.incomingOffers) ? state.incomingOffers : [];
+  const incomingOffer = incomingOffers[0] || (state && state.pendingMegaOffer) || (state && state.incomingTransferOffer) || null;
+  const incomingPlayer = incomingOffer ? (incomingOffer.player || resolveClubPlayerByIdFromState(incomingOffer.playerId, state)) : null;
+
+  // 監督・ボード信頼度
+  const manager = playerClub.manager || null;
+  const managerName = manager ? manager.name : '監督';
+  const managerTrust = manager && typeof manager.trust === 'number' ? Math.round(manager.trust) : 80;
+  const boardConfidence = typeof playerClub.boardConfidence === 'number' ? Math.round(playerClub.boardConfidence) : 75;
+  const myTacticRaw = playerClub.tactic || (manager && manager.preferredTactic) || 'balanced';
+  const myTacticName = typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(myTacticRaw) : myTacticRaw;
+
+  const formatVal = (v) => (typeof formatMoney === 'function' ? formatMoney(v || 0) : `£${Math.round(v || 0)}k`);
+  const marketValFor = (p) => {
+    if (!p) return formatVal(0);
+    if (typeof calculatePlayerMarketValue === 'function') return formatVal(calculatePlayerMarketValue(p));
+    return formatVal(p.marketValue || 5000);
+  };
+
+  return {
+    playerClub,
+    shortCode,
+    clubTag,
+    fanPopScale,
+    officialName,
+    officialHandle,
+    rank,
+    pts,
+    gd,
+    otherClub,
+    otherRank,
+    otherPts,
+    winStreak,
+    lossStreak,
+    unbeatenStreak,
+    streakNum,
+    matchInfo,
+    topScorer,
+    starPlayer,
+    injuredKeyPlayer,
+    expiringKeyPlayer,
+    shortlistPlayer,
+    outgoingOffer,
+    outgoingPlayer,
+    incomingOffer,
+    incomingPlayer,
+    manager,
+    managerName,
+    managerTrust,
+    boardConfidence,
+    formation: (manager && manager.preferredFormation) || playerClub.formation || '4-3-3',
+    myTacticName,
+    targetLabel: playerClub.targetLabel || '上位進出',
+    gmName: (state && state.gmName) || 'GM',
+    season: (state && state.season) || 1,
+    formatVal,
+    marketValFor
+  };
+}
+
+function buildSnsVarsFromContext(ctx, extras = {}) {
+  const m = ctx.matchInfo || {};
+  const focusPlayer = extras.player || (m && m.momPlayer) || ctx.topScorer || ctx.starPlayer || ctx.expiringKeyPlayer || ctx.injuredKeyPlayer || ctx.shortlistPlayer || null;
+  const injWeeks = focusPlayer ? (focusPlayer.injuryWeeks || Math.max(1, Math.ceil((focusPlayer.injuryDays || 7) / 7))) : 2;
+  const conYears = focusPlayer && typeof focusPlayer.contractYears === 'number' ? Math.max(1, focusPlayer.contractYears) : 1;
+  const posRaw = extras.pos || (focusPlayer && focusPlayer.pos) || 'MF';
+  const posTerms = getSnsPositionTerms(posRaw);
+
+  return {
+    club: ctx.playerClub.name,
+    opp: extras.opp || m.oppName || '相手クラブ',
+    score: extras.score || m.scoreLine || '0-0',
+    oppScoreLine: extras.oppScoreLine || m.oppScoreLine || '0-0',
+    comp: extras.comp || m.compLabel || 'ENG-D1',
+    rank: ctx.rank,
+    pts: ctx.pts,
+    gd: ctx.gd,
+    otherClub: extras.otherClub || (ctx.otherClub && ctx.otherClub.name) || 'ライバル勢',
+    otherRank: extras.otherRank || ctx.otherRank || 2,
+    otherPts: extras.otherPts != null ? extras.otherPts : (ctx.otherPts || 0),
+    streak: ctx.streakNum,
+    myXg: m.myXg || '1.20',
+    oppXg: m.oppXg || '1.05',
+    xgDiff: m.xgDiff || '+0.15',
+    myPoss: m.myPoss != null ? m.myPoss : 52,
+    oppPoss: m.oppPoss != null ? m.oppPoss : 48,
+    myTactic: extras.myTactic || m.myTacticLabel || ctx.myTacticName || 'バランス',
+    oppTactic: m.oppTacticLabel || 'バランス',
+    tacticMatchupNote: m.tacticMatchupNote || '中盤の強度と切り替えの速さが勝負を分けた。',
+    player: (focusPlayer && (focusPlayer.fullName || focusPlayer.name)) || '主力選手',
+    pos: posRaw,
+    posGroup: posTerms.posGroup,
+    posTitle: posTerms.posTitle,
+    praisePhrase: posTerms.praisePhrase,
+    signingPhrase: posTerms.signingPhrase,
+    posTag: posTerms.posTag,
+    age: (focusPlayer && focusPlayer.age) || 24,
+    squadNo: (focusPlayer && focusPlayer.squadNumber) || '-',
+    goals: (focusPlayer && focusPlayer.goals) || 0,
+    assists: (focusPlayer && focusPlayer.assists) || 0,
+    contractYears: conYears,
+    injuryWeeks: injWeeks,
+    manager: ctx.managerName,
+    formation: ctx.formation,
+    trust: ctx.managerTrust,
+    boardConf: ctx.boardConfidence,
+    fee: extras.fee || (focusPlayer ? ctx.marketValFor(focusPlayer) : '£15.0M'),
+    buyer: extras.buyer || '他クラブ',
+    stadium: extras.stadium || 'ホームスタジアム',
+    capacity: extras.capacity || '30,000',
+    attendanceText: m.attendanceText || 'サポーターの熱い声援',
+    targetLabel: ctx.targetLabel,
+    gmName: ctx.gmName,
+    season: ctx.season,
+    divLabel: extras.divLabel || ctx.playerClub.division || 'ENG-D1',
+    milestoneTitle: extras.milestoneTitle || 'クラブ記録達成',
+    dealText: extras.dealText || '完全移籍加入',
+    windowLabel: extras.windowLabel || '移籍市場',
+    inCount: extras.inCount != null ? extras.inCount : 0,
+    outCount: extras.outCount != null ? extras.outCount : 0,
+    topDealText: extras.topDealText || '',
+    best11Count: extras.best11Count != null ? extras.best11Count : 0,
+    cmvpName: extras.cmvpName || 'クラブMVP',
+    apps: extras.apps || 0,
+    retiredNote: extras.retiredNote || 'クラブのレジェンドとして殿堂へ刻まれます。'
+  };
+}
+
+function shuffleArrayInPlace(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
+function generateSnsPosts(state = gameState, opts = {}) {
+  const ctx = extractSnsGameContext(state, opts);
+  if (!ctx) return [];
+
+  const trigger = opts.trigger || (opts.matchData ? 'match_result' : 'ambient');
+  const batchUsedSet = new Set();
+  const created = [];
+
+  const emitSpec = (spec) => {
+    if (!spec || !spec.account) return null;
+    const composed = spec.directBody
+      ? { body: sanitizeSnsPostBody(spec.directBody), tags: spec.baseTags || [] }
+      : composeDynamicSnsPost(spec.authorType, spec.scenarioKey, spec.vars, state, {
+          batchUsedSet,
+          baseTags: spec.baseTags || []
+        });
+    if (!composed.body) return null;
+    const item = addSnsPost({
+      authorType: spec.authorType,
+      displayName: spec.account.displayName,
+      handle: spec.account.handle,
+      body: composed.body,
+      tags: composed.tags,
+      likes: spec.likes || 120,
+      reposts: spec.reposts || 20,
+      replies: spec.replies || 10,
+      clubId: spec.clubId || ctx.playerClub.id,
+      playerId: spec.playerId || null,
+      highlight: Boolean(spec.highlight),
+      verified: Boolean(spec.verified || spec.account.verified)
+    }, state);
+    if (item) created.push(item);
+    return item;
+  };
+
+  if (trigger === 'shortlist' && ctx.shortlistPlayer) {
+    const p = ctx.shortlistPlayer;
+    const trAcc = pickSnsAccounts('transfer', 1, { club: ctx.playerClub })[0];
+    const fans = pickSnsAccounts('fan', 2, { club: ctx.playerClub });
+    const vars = buildSnsVarsFromContext(ctx, { player: p, fee: ctx.marketValFor(p) });
+    emitSpec({
+      authorType: 'fan',
+      account: fans[0],
+      scenarioKey: 'quick_chatter',
+      vars,
+      baseTags: [ctx.clubTag],
+      likes: 85 * ctx.fanPopScale,
+      reposts: 12,
+      replies: 6,
+      playerId: p.id
+    });
+    if (fans[1]) {
+      emitSpec({
         authorType: 'fan',
-        displayName: fans[0].displayName,
-        handle: fans[0].handle,
-        body: buildPersonaFanMatchComment(fans[0].persona || 'passionate', commentCtx),
-        tags: [clubTag, momName ? `#${momName.replace(/\s+/g, '')}` : '#ナイスゲーム'],
-        likes: (sf ? 430 : 210) * fanPopScale,
-        reposts: 44 * fanPopScale,
+        account: fans[1],
+        scenarioKey: 'transfer_hype',
+        vars,
+        baseTags: [ctx.clubTag, vars.posTag],
+        likes: 165 * ctx.fanPopScale,
+        reposts: 28,
+        replies: 14,
+        playerId: p.id
+      });
+    }
+    emitSpec({
+      authorType: 'transfer',
+      account: trAcc,
+      scenarioKey: 'shortlist_leak',
+      vars,
+      baseTags: [ctx.clubTag, `#${p.name.replace(/\s+/g, '')}`],
+      likes: 340 * ctx.fanPopScale,
+      reposts: 88 * ctx.fanPopScale,
+      replies: 32,
+      playerId: p.id,
+      verified: true
+    });
+    return created;
+  }
+
+  // =========================================================================
+  // 大量バッチ生成（15〜25件、デフォルト20件）：40% 1行 / 40% 2行 / 20% 公式・移籍・分析
+  // =========================================================================
+  const totalTarget = Math.max(15, Math.min(25, opts.count || 20));
+  const bandCCount = Math.max(3, Math.round(totalTarget * 0.2)); // 20% = 4件
+  const bandBCount = Math.max(6, Math.round(totalTarget * 0.4)); // 40% = 8件
+  const bandACount = Math.max(6, totalTarget - bandCCount - bandBCount); // 40% = 8件
+
+  const focusPlayer = opts.player || (ctx.matchInfo && ctx.matchInfo.momPlayer) || ctx.topScorer || ctx.starPlayer;
+  const focusVars = buildSnsVarsFromContext(ctx, {
+    player: focusPlayer,
+    dealText: opts.dealText,
+    fee: opts.fee ? ctx.formatVal(opts.fee) : (focusPlayer ? ctx.marketValFor(focusPlayer) : undefined)
+  });
+
+  const m = ctx.matchInfo;
+  const outcome = trigger === 'match_result' && m
+    ? m.outcome
+    : (m ? m.outcome : (ctx.winStreak >= 2 ? 'win' : (ctx.lossStreak >= 2 ? 'loss' : 'win')));
+
+  const officialAccount = { displayName: ctx.officialName, handle: ctx.officialHandle, verified: true };
+  const mediaAccounts = pickSnsAccounts('media', 3, { club: ctx.playerClub });
+  const trAccounts = pickSnsAccounts('transfer', 2, { club: ctx.playerClub });
+  const fanAccounts = pickSnsAccounts('fan', bandACount + bandBCount + 4, { club: ctx.playerClub });
+  let fanCursor = 0;
+  const nextFan = () => fanAccounts[fanCursor++ % fanAccounts.length];
+
+  let topAnchorSpec = null;
+  const mixedQueue = [];
+
+  // --- 帯C (20%): 2〜3行の公式アナウンス・移籍リーク・地元紙分析 ---
+  if (trigger === 'player_signing' && opts.player) {
+    const p = opts.player;
+    const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : 75;
+    topAnchorSpec = {
+      authorType: 'official',
+      account: officialAccount,
+      scenarioKey: 'signing',
+      vars: focusVars,
+      baseTags: [ctx.clubTag, focusVars.posTag],
+      likes: (ovr >= 82 ? 1250 : 620) * ctx.fanPopScale,
+      reposts: (ovr >= 82 ? 380 : 165) * ctx.fanPopScale,
+      replies: 72 * ctx.fanPopScale,
+      playerId: p.id,
+      highlight: ovr >= 82,
+      verified: true
+    };
+    mixedQueue.push({
+      authorType: 'transfer',
+      account: trAccounts[0],
+      scenarioKey: 'signing_done',
+      vars: focusVars,
+      baseTags: [ctx.clubTag, `#${p.name.replace(/\s+/g, '')}`],
+      likes: 420 * ctx.fanPopScale,
+      reposts: 110 * ctx.fanPopScale,
+      replies: 31,
+      playerId: p.id,
+      verified: true
+    });
+    mixedQueue.push({
+      authorType: 'media',
+      account: mediaAccounts[0],
+      scenarioKey: 'signing_eval',
+      vars: focusVars,
+      baseTags: [ctx.clubTag, focusVars.posTag],
+      likes: 330 * ctx.fanPopScale,
+      reposts: 70 * ctx.fanPopScale,
+      replies: 19,
+      playerId: p.id,
+      verified: true
+    });
+    mixedQueue.push({
+      authorType: 'media',
+      account: mediaAccounts[1] || mediaAccounts[0],
+      scenarioKey: ctx.injuredKeyPlayer ? 'injury_impact' : 'streak_analysis',
+      vars: buildSnsVarsFromContext(ctx, { player: ctx.injuredKeyPlayer || focusPlayer }),
+      baseTags: [ctx.clubTag],
+      likes: 210 * ctx.fanPopScale,
+      reposts: 44,
+      replies: 15,
+      verified: true
+    });
+  } else if (trigger === 'match_result' && m) {
+    const officialScenario = m.outcome === 'win' ? 'match_win' : (m.outcome === 'draw' ? 'match_draw' : 'match_loss');
+    topAnchorSpec = {
+      authorType: 'official',
+      account: officialAccount,
+      scenarioKey: officialScenario,
+      vars: focusVars,
+      baseTags: [ctx.clubTag, m.specialContext ? `#${m.specialContext.label.replace(/[・\s()（）]/g, '')}` : ''],
+      likes: (m.outcome === 'win' ? 680 : 280) * ctx.fanPopScale,
+      reposts: (m.outcome === 'win' ? 160 : 48) * ctx.fanPopScale,
+      replies: 58 * ctx.fanPopScale,
+      highlight: Boolean(m.specialContext || (m.outcome === 'win' && m.diff >= 3)),
+      verified: true
+    };
+    const xgGap = Math.abs(m.xgDiffVal);
+    let mediaSc1 = 'match_analysis_xg_win';
+    if ((m.outcome === 'win' && m.xgDiffVal < -0.2) || (m.outcome === 'loss' && m.xgDiffVal > 0.2) || (m.outcome !== 'win' && xgGap >= 0.4)) {
+      mediaSc1 = 'match_analysis_xg_upset';
+    } else if (m.xgDiffVal < 0.25 && m.outcome === 'win') {
+      mediaSc1 = 'match_analysis_xg_upset';
+    }
+    mixedQueue.push({
+      authorType: 'media',
+      account: mediaAccounts[0],
+      scenarioKey: mediaSc1,
+      vars: focusVars,
+      baseTags: [ctx.clubTag],
+      likes: 280 * ctx.fanPopScale,
+      reposts: 66 * ctx.fanPopScale,
+      replies: 22,
+      verified: true
+    });
+    mixedQueue.push({
+      authorType: 'media',
+      account: mediaAccounts[1] || mediaAccounts[0],
+      scenarioKey: 'match_analysis_possession_tactic',
+      vars: focusVars,
+      baseTags: [ctx.clubTag],
+      likes: 230 * ctx.fanPopScale,
+      reposts: 49,
+      replies: 17,
+      verified: true
+    });
+    const trSc = ctx.outgoingOffer ? 'outgoing_offer_leak' : (ctx.incomingOffer ? 'incoming_offer_leak' : (ctx.shortlistPlayer ? 'shortlist_leak' : 'expiring_contract'));
+    const trPlayer = ctx.outgoingPlayer || ctx.incomingPlayer || ctx.shortlistPlayer || ctx.expiringKeyPlayer || focusPlayer;
+    mixedQueue.push({
+      authorType: 'transfer',
+      account: trAccounts[0],
+      scenarioKey: trSc,
+      vars: buildSnsVarsFromContext(ctx, {
+        player: trPlayer,
+        fee: ctx.outgoingOffer ? ctx.formatVal(ctx.outgoingOffer.fee || ctx.outgoingOffer.amount || 0) : (trPlayer ? ctx.marketValFor(trPlayer) : undefined),
+        buyer: ctx.incomingOffer ? (ctx.incomingOffer.buyerName || ctx.incomingOffer.clubName || '他クラブ') : '他クラブ'
+      }),
+      baseTags: [ctx.clubTag, trPlayer ? `#${trPlayer.name.replace(/\s+/g, '')}` : ''],
+      likes: 290 * ctx.fanPopScale,
+      reposts: 72,
+      replies: 24,
+      playerId: trPlayer ? trPlayer.id : null,
+      verified: true
+    });
+  } else {
+    topAnchorSpec = {
+      authorType: 'official',
+      account: officialAccount,
+      scenarioKey: 'club_update',
+      vars: focusVars,
+      baseTags: [ctx.clubTag],
+      likes: 360 * ctx.fanPopScale,
+      reposts: 72 * ctx.fanPopScale,
+      replies: 26,
+      verified: true
+    };
+    const trSc = ctx.outgoingOffer ? 'outgoing_offer_leak' : (ctx.incomingOffer ? 'incoming_offer_leak' : (ctx.shortlistPlayer ? 'shortlist_leak' : 'expiring_contract'));
+    const trPlayer = ctx.outgoingPlayer || ctx.incomingPlayer || ctx.shortlistPlayer || ctx.expiringKeyPlayer || focusPlayer;
+    mixedQueue.push({
+      authorType: 'transfer',
+      account: trAccounts[0],
+      scenarioKey: trSc,
+      vars: buildSnsVarsFromContext(ctx, {
+        player: trPlayer,
+        fee: ctx.outgoingOffer ? ctx.formatVal(ctx.outgoingOffer.fee || ctx.outgoingOffer.amount || 0) : (trPlayer ? ctx.marketValFor(trPlayer) : undefined),
+        buyer: ctx.incomingOffer ? (ctx.incomingOffer.buyerName || ctx.incomingOffer.clubName || '他クラブ') : '他クラブ'
+      }),
+      baseTags: [ctx.clubTag, trPlayer ? `#${trPlayer.name.replace(/\s+/g, '')}` : ''],
+      likes: 340 * ctx.fanPopScale,
+      reposts: 85 * ctx.fanPopScale,
+      replies: 29,
+      playerId: trPlayer ? trPlayer.id : null,
+      verified: true
+    });
+    const medSc1 = ctx.injuredKeyPlayer ? 'injury_impact' : (ctx.managerTrust <= 50 || ctx.boardConfidence <= 50 ? 'manager_pressure' : 'streak_analysis');
+    mixedQueue.push({
+      authorType: 'media',
+      account: mediaAccounts[0],
+      scenarioKey: medSc1,
+      vars: buildSnsVarsFromContext(ctx, { player: ctx.injuredKeyPlayer || focusPlayer }),
+      baseTags: [ctx.clubTag],
+      likes: 245 * ctx.fanPopScale,
+      reposts: 52,
+      replies: 18,
+      verified: true
+    });
+    mixedQueue.push({
+      authorType: 'media',
+      account: mediaAccounts[1] || mediaAccounts[0],
+      scenarioKey: m ? 'match_analysis_possession_tactic' : 'streak_analysis',
+      vars: focusVars,
+      baseTags: [ctx.clubTag],
+      likes: 215 * ctx.fanPopScale,
+      reposts: 46,
+      replies: 14,
+      verified: true
+    });
+  }
+
+  // --- 帯B (40% = 8件): 2行の試合感想・ポジション別選手評価・他クラブ動向・監督評価・相手サポ ---
+  const bandBScenarios = [];
+  if (trigger === 'player_signing' && opts.player) {
+    bandBScenarios.push(
+      { sc: 'transfer_hype', player: focusPlayer },
+      { sc: 'oshi_praise', player: focusPlayer, isOshi: true },
+      { sc: 'player_praise', player: focusPlayer },
+      { sc: 'transfer_hype', player: focusPlayer },
+      { sc: 'other_club_react', player: focusPlayer },
+      { sc: ctx.managerTrust <= 45 ? 'manager_criticism' : 'manager_backing', player: focusPlayer },
+      { sc: ctx.expiringKeyPlayer ? 'contract_worry' : 'other_club_react', player: ctx.expiringKeyPlayer || focusPlayer },
+      { sc: 'ob_commentary', player: focusPlayer, isOb: true }
+    );
+  } else if (trigger === 'match_result' && m) {
+    const matchFanSc = m.outcome === 'win' ? 'win_praise' : (m.outcome === 'draw' ? 'draw_react' : 'loss_frustration');
+    const rivalSc = m.outcome === 'win' ? 'rival_win' : (m.outcome === 'draw' ? 'rival_draw' : 'rival_loss');
+    bandBScenarios.push(
+      { sc: matchFanSc, player: focusPlayer },
+      { sc: matchFanSc, player: focusPlayer },
+      { sc: 'player_praise', player: focusPlayer },
+      { sc: 'oshi_praise', player: focusPlayer, isOshi: true },
+      m.oppClub ? { sc: rivalSc, player: focusPlayer, isRival: true } : { sc: 'other_club_react', player: focusPlayer },
+      { sc: 'other_club_react', player: focusPlayer },
+      { sc: (ctx.lossStreak >= 2 || ctx.managerTrust <= 48) ? 'manager_criticism' : 'manager_backing', player: focusPlayer },
+      { sc: ctx.injuredKeyPlayer ? 'injury_worry' : (ctx.expiringKeyPlayer ? 'contract_worry' : 'ob_commentary'), player: ctx.injuredKeyPlayer || ctx.expiringKeyPlayer || focusPlayer, isOb: !ctx.injuredKeyPlayer && !ctx.expiringKeyPlayer }
+    );
+  } else {
+    const recentMatchFanSc = outcome === 'win' ? 'win_praise' : (outcome === 'draw' ? 'draw_react' : 'loss_frustration');
+    bandBScenarios.push(
+      { sc: 'player_praise', player: focusPlayer },
+      { sc: 'other_club_react', player: focusPlayer },
+      { sc: 'other_club_react', player: focusPlayer },
+      { sc: (ctx.lossStreak >= 2 || ctx.managerTrust <= 48) ? 'manager_criticism' : 'manager_backing', player: focusPlayer },
+      { sc: ctx.injuredKeyPlayer ? 'injury_worry' : recentMatchFanSc, player: ctx.injuredKeyPlayer || focusPlayer },
+      { sc: ctx.expiringKeyPlayer ? 'contract_worry' : 'transfer_hype', player: ctx.expiringKeyPlayer || ctx.shortlistPlayer || focusPlayer },
+      { sc: (ctx.shortlistPlayer || ctx.outgoingPlayer) ? 'transfer_hype' : recentMatchFanSc, player: ctx.outgoingPlayer || ctx.shortlistPlayer || focusPlayer },
+      { sc: 'ob_commentary', player: focusPlayer, isOb: true }
+    );
+  }
+
+  for (let i = 0; i < Math.min(bandBCount, bandBScenarios.length); i++) {
+    const entry = bandBScenarios[i];
+    const pObj = entry.player || focusPlayer;
+    const itemVars = buildSnsVarsFromContext(ctx, { player: pObj });
+    if (entry.isRival && m && m.oppClub) {
+      mixedQueue.push({
+        authorType: 'fan',
+        account: buildRivalFanAccount(m.oppClub),
+        scenarioKey: entry.sc,
+        vars: itemVars,
+        baseTags: [m.oppTag],
+        likes: (m.outcome === 'loss' ? 145 : 78) * ctx.fanPopScale,
+        reposts: 16,
+        replies: 14,
+        clubId: m.oppClub.id
+      });
+    } else if (entry.isOb) {
+      const ob = pickClubObAccount(ctx.playerClub);
+      mixedQueue.push({
+        authorType: 'fan',
+        account: ob,
+        scenarioKey: entry.sc,
+        vars: itemVars,
+        baseTags: [ctx.clubTag],
+        likes: 280 * ctx.fanPopScale,
+        reposts: 52,
         replies: 18,
-        clubId: playerClub.id
+        verified: ob.verified
       });
-      if (fans[1]) {
-        const secondPersona = fans[1].persona === fans[0].persona ? 'stats' : (fans[1].persona || 'stats');
-        addSnsPost({
-          authorType: 'fan',
-          displayName: fans[1].displayName,
-          handle: fans[1].handle,
-          body: buildPersonaFanMatchComment(secondPersona, commentCtx),
-          tags: [clubTag, '#試合感想'],
-          likes: 145 * fanPopScale,
-          reposts: 26 * fanPopScale,
-          replies: 11,
-          clubId: playerClub.id
-        });
-      }
-      if (momPlayer) {
-        const oshi = buildPlayerOshiAccount(momPlayer, playerClub);
-        addSnsPost({
-          authorType: 'fan',
-          displayName: oshi.displayName,
-          handle: oshi.handle,
-          body: `${momPlayer.name}のMOM選出が誇らしすぎる！試合を決める働きに何度でも拍手を送りたい。次の試合も期待してます。`,
-          tags: [clubTag, `#${momPlayer.name.replace(/\s+/g, '')}`],
-          likes: 320 * fanPopScale,
-          reposts: 68 * fanPopScale,
-          replies: 16,
-          clubId: playerClub.id,
-          playerId: momPlayer.id
-        });
-      }
-      if (oppClub) {
-        const rival = buildRivalFanAccount(oppClub);
-        addSnsPost({
-          authorType: 'fan',
-          displayName: rival.displayName,
-          handle: rival.handle,
-          body: `${playerClub.name}はやはり勝負強いな…。うちもチャンスはあったが決め切れず悔しい敗戦。次の直接対決では必ずリベンジする。`,
-          tags: [oppTag],
-          likes: 88 * fanPopScale,
-          reposts: 12,
-          replies: 14,
-          clubId: oppClub.id
-        });
-      }
-      if (sf || diff >= 2) {
-        addSnsPost({
-          authorType: 'media',
-          displayName: media.displayName,
-          handle: media.handle,
-          body: `${playerClub.name}が${compLabel}で ${oppName} に ${myScore}-${oppScore} で勝利。戦術の噛み合いと攻守の切り替えが際立った90分だった。`,
-          tags: [clubTag, '#試合分析'],
-          likes: 310 * fanPopScale,
-          reposts: 82 * fanPopScale,
-          replies: 24,
-          clubId: playerClub.id
-        });
-      }
-      if (sf || diff >= 3) {
-        const ob = pickClubObAccount(playerClub);
-        addSnsPost({
-          authorType: 'fan',
-          displayName: ob.displayName,
-          handle: ob.handle,
-          verified: ob.verified,
-          body: `かつての黄金期を思い出すような見事な勝利だった。今の${playerClub.name}には大一番で結果を出し切る勝負強さが宿っている。`,
-          tags: [clubTag],
-          likes: 390 * fanPopScale,
-          reposts: 92 * fanPopScale,
-          replies: 21,
-          clubId: playerClub.id
-        });
-      }
-    } else if (userDraw) {
-      addSnsPost({
+    } else if (entry.isOshi && pObj) {
+      mixedQueue.push({
         authorType: 'fan',
-        displayName: fans[0].displayName,
-        handle: fans[0].handle,
-        body: buildPersonaFanMatchComment(fans[0].persona || 'casual', commentCtx),
-        tags: [clubTag, '#次戦必勝'],
-        likes: 140 * fanPopScale,
-        reposts: 22,
+        account: buildPlayerOshiAccount(pObj, ctx.playerClub),
+        scenarioKey: entry.sc,
+        vars: itemVars,
+        baseTags: [ctx.clubTag, itemVars.posTag],
+        likes: 230 * ctx.fanPopScale,
+        reposts: 41,
         replies: 15,
-        clubId: playerClub.id
-      });
-      if (fans[1]) {
-        addSnsPost({
-          authorType: 'fan',
-          displayName: fans[1].displayName,
-          handle: fans[1].handle,
-          body: buildPersonaFanMatchComment(fans[1].persona === 'casual' ? 'stats' : (fans[1].persona || 'stats'), commentCtx),
-          tags: [clubTag],
-          likes: 96 * fanPopScale,
-          reposts: 14,
-          replies: 9,
-          clubId: playerClub.id
-        });
-      }
-      if (oppClub) {
-        const rival = buildRivalFanAccount(oppClub);
-        addSnsPost({
-          authorType: 'fan',
-          displayName: rival.displayName,
-          handle: rival.handle,
-          body: `互いに譲らない${myScore}-${oppScore}のドロー。${playerClub.name}相手の勝点1は悪くない結果だが、あと一歩で勝ち点3も見えていた。`,
-          tags: [oppTag],
-          likes: 76 * fanPopScale,
-          reposts: 9,
-          replies: 10,
-          clubId: oppClub.id
-        });
-      }
-      addSnsPost({
-        authorType: 'media',
-        displayName: media.displayName,
-        handle: media.handle,
-        body: `${playerClub.name}は ${oppName} と ${myScore}-${oppScore} で痛み分け。過密日程のなか疲労管理とベンチワークが次の焦点になる。`,
-        tags: [clubTag],
-        likes: 165 * fanPopScale,
-        reposts: 31,
-        replies: 12,
-        clubId: playerClub.id
+        playerId: pObj.id
       });
     } else {
-      addSnsPost({
+      mixedQueue.push({
         authorType: 'fan',
-        displayName: fans[0].displayName,
-        handle: fans[0].handle,
-        body: buildPersonaFanMatchComment(fans[0].persona || 'passionate', commentCtx),
-        tags: [clubTag, '#切り替えよう'],
-        likes: 115 * fanPopScale,
-        reposts: 16,
-        replies: 27,
-        clubId: playerClub.id
+        account: nextFan(),
+        scenarioKey: entry.sc,
+        vars: itemVars,
+        baseTags: [ctx.clubTag, entry.sc === 'player_praise' ? itemVars.posTag : ''],
+        likes: 145 * ctx.fanPopScale,
+        reposts: 24,
+        replies: 13,
+        playerId: pObj ? pObj.id : null
       });
-      if (fans[1]) {
-        addSnsPost({
-          authorType: 'fan',
-          displayName: fans[1].displayName,
-          handle: fans[1].handle,
-          body: buildPersonaFanMatchComment(fans[1].persona === 'passionate' ? 'critical' : (fans[1].persona || 'critical'), commentCtx),
-          tags: [clubTag],
-          likes: 92 * fanPopScale,
-          reposts: 14,
-          replies: 18,
-          clubId: playerClub.id
-        });
-      }
-      if (oppClub) {
-        const rival = buildRivalFanAccount(oppClub);
-        addSnsPost({
-          authorType: 'fan',
-          displayName: rival.displayName,
-          handle: rival.handle,
-          body: `${playerClub.name}に${oppScore}-${myScore}で勝利！内容でもしっかり上回れて、サポーターとして最高の週末になった。`,
-          tags: [oppTag],
-          likes: 145 * fanPopScale,
-          reposts: 28,
-          replies: 22,
-          clubId: oppClub.id
-        });
-      }
-      addSnsPost({
-        authorType: 'media',
-        displayName: media.displayName,
-        handle: media.handle,
-        body: `${playerClub.name}、${compLabel} で ${oppName} に ${myScore}-${oppScore} の黒星。失点場面の対応と先発ローテーションの再点検が急務か。`,
-        tags: [clubTag, '#戦術レビュー'],
-        likes: 205 * fanPopScale,
-        reposts: 46,
-        replies: 33,
-        clubId: playerClub.id
-      });
-      if (sf || diff >= 2) {
-        const ob = pickClubObAccount(playerClub);
-        addSnsPost({
-          authorType: 'fan',
-          displayName: ob.displayName,
-          handle: ob.handle,
-          verified: ob.verified,
-          body: `敗戦の悔しさをロッカールームに持ち帰り、基本の球際と切り替えから立て直してほしい。このチームにはまだ反発する力がある。`,
-          tags: [clubTag],
-          likes: 180 * fanPopScale,
-          reposts: 35,
-          replies: 19,
-          clubId: playerClub.id
-        });
-      }
     }
+  }
+
+  // --- 帯A (40% = 8件): 1行の短いリアクション・感情つぶやき ---
+  const quickPool = [];
+  if (trigger === 'player_signing') {
+    quickPool.push('quick_signing', 'quick_signing', 'quick_signing', 'quick_signing', 'quick_chatter', 'quick_chatter', 'quick_chatter', outcome === 'win' ? 'quick_win' : 'quick_chatter');
+  } else if (trigger === 'match_result') {
+    const qMatch = outcome === 'win' ? 'quick_win' : (outcome === 'draw' ? 'quick_draw' : 'quick_loss');
+    quickPool.push(qMatch, qMatch, qMatch, qMatch, qMatch, 'quick_chatter', 'quick_chatter', 'quick_chatter');
+  } else {
+    const qRecent = outcome === 'win' ? 'quick_win' : (outcome === 'draw' ? 'quick_draw' : 'quick_loss');
+    quickPool.push(qRecent, qRecent, 'quick_chatter', 'quick_chatter', 'quick_chatter', 'quick_chatter', ctx.shortlistPlayer ? 'quick_signing' : qRecent, 'quick_chatter');
+  }
+
+  for (let i = 0; i < bandACount; i++) {
+    const qSc = quickPool[i % quickPool.length];
+    mixedQueue.push({
+      authorType: 'fan',
+      account: nextFan(),
+      scenarioKey: qSc,
+      vars: focusVars,
+      baseTags: [ctx.clubTag],
+      likes: (65 + Math.floor(Math.random() * 140)) * ctx.fanPopScale,
+      reposts: 6 + Math.floor(Math.random() * 24),
+      replies: 3 + Math.floor(Math.random() * 14),
+      playerId: focusPlayer ? focusPlayer.id : null
+    });
+  }
+
+  // タイムラインに自然な混在感が出るようシャッフルして投入（最後に公式トップポストを載せることで先頭に表示）
+  shuffleArrayInPlace(mixedQueue);
+  for (let i = 0; i < mixedQueue.length; i++) {
+    emitSpec(mixedQueue[i]);
+  }
+
+  // 15件未満だった場合は 1行つぶやきで補充して15件以上を担保
+  let safetyLoop = 0;
+  while (created.length < Math.min(totalTarget - 1, 15) && safetyLoop < 12) {
+    safetyLoop++;
+    emitSpec({
+      authorType: 'fan',
+      account: generateProceduralFanAccount(ctx.playerClub),
+      scenarioKey: safetyLoop % 2 === 0 ? 'quick_chatter' : (outcome === 'win' ? 'quick_win' : (outcome === 'draw' ? 'quick_draw' : 'quick_loss')),
+      vars: focusVars,
+      baseTags: [ctx.clubTag],
+      likes: 75 * ctx.fanPopScale,
+      reposts: 9,
+      replies: 5
+    });
+  }
+
+  if (topAnchorSpec) {
+    emitSpec(topAnchorSpec);
+  }
+
+  return created;
+}
+
+function buildPersonaFanMatchComment(persona, ctx) {
+  const outcome = (ctx && ctx.outcome) || 'draw';
+  const scenarioKey = outcome === 'win' ? 'win_praise' : (outcome === 'draw' ? 'draw_react' : 'loss_frustration');
+  const club = (ctx && ctx.playerClub) || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
+  const dynamicCtx = extractSnsGameContext(gameState, { club });
+  if (!dynamicCtx) return '';
+  const vars = buildSnsVarsFromContext(dynamicCtx, {
+    opp: ctx && ctx.oppName,
+    score: ctx ? `${ctx.myScore}-${ctx.oppScore}` : undefined,
+    comp: ctx && ctx.compLabel
+  });
+  return composeDynamicSnsPost('fan', scenarioKey, vars, gameState).body;
+}
+
+function generateEventSnsReactions(eventType, ctx = {}) {
+  const playerClub = ctx.club || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
+  if (!playerClub) return;
+
+  if (eventType === 'match_result' && ctx.matchData) {
+    generateSnsPosts(gameState, { trigger: 'match_result', matchData: ctx.matchData, club: playerClub });
     return;
   }
 
@@ -30794,109 +31708,91 @@ function generateEventSnsReactions(eventType, ctx = {}) {
         fee: ctx.fee || 0
       });
     }
-    const fans = pickSnsAccounts('fan', 2, { club: playerClub });
-    const media = pickSnsAccounts('media', 1)[0];
     const dealText = ctx.dealType === 'pre_contract'
-      ? `来季加入内定（事前合意）`
-      : (ctx.dealType === 'loan' ? `期限付き加入` : (ctx.dealType === 'free_agent' ? `フリー加入` : `完全移籍加入`));
+      ? '来季加入内定'
+      : (ctx.dealType === 'loan' ? '期限付き加入' : (ctx.dealType === 'free_agent' ? 'フリー加入' : '完全移籍加入'));
+    generateSnsPosts(gameState, {
+      trigger: 'player_signing',
+      player: p,
+      dealText,
+      fee: ctx.fee || 0,
+      club: playerClub
+    });
+    return;
+  }
+
+  const dynCtx = extractSnsGameContext(gameState, { club: playerClub });
+  if (!dynCtx) return;
+  const { clubTag, fanPopScale, officialName, officialHandle } = dynCtx;
+  const batchUsedSet = new Set();
+
+  if (eventType === 'career_start') {
+    generateSnsPosts(gameState, { trigger: 'ambient', count: 16, club: playerClub });
+    const vars = buildSnsVarsFromContext(dynCtx);
+    const offComp = composeDynamicSnsPost('official', 'career_start', vars, gameState, { batchUsedSet, baseTags: [clubTag] });
     addSnsPost({
       authorType: 'official',
       displayName: officialName,
       handle: officialHandle,
-      body: `【契約発表】${p.fullName || p.name} 選手（${p.pos} / ${p.age}歳）の${dealText}が決定しました。当クラブでの活躍にご期待ください！`,
-      tags: [clubTag, '#新加入'],
-      likes: (ovr >= 82 ? 1250 : 620) * fanPopScale,
-      reposts: (ovr >= 82 ? 410 : 180) * fanPopScale,
-      replies: 78 * fanPopScale,
+      body: offComp.body,
+      tags: offComp.tags,
+      likes: 420 * fanPopScale,
+      reposts: 110 * fanPopScale,
+      replies: 42 * fanPopScale,
       clubId: playerClub.id,
-      playerId: p.id,
-      highlight: ovr >= 82
+      highlight: true,
+      verified: true
     });
-    addSnsPost({
-      authorType: 'fan',
-      displayName: fans[0].displayName,
-      handle: fans[0].handle,
-      body: `${p.name}獲得きたあああ！${ctx.dealType === 'pre_contract' ? '移籍金£0での来季内定はフロントのファインプレー。' : 'ユニフォーム即買い決定！週末の試合が楽しみすぎる。'}`,
-      tags: [clubTag, `#${p.pos}`],
-      likes: 290 * fanPopScale,
-      reposts: 54 * fanPopScale,
-      replies: 21,
-      clubId: playerClub.id,
-      playerId: p.id
-    });
-    if (fans[1]) {
-      addSnsPost({
-        authorType: 'fan',
-        displayName: fans[1].displayName,
-        handle: fans[1].handle,
-        body: `${p.age}歳の${p.pos}が加わることで起用の幅が一気に広がる。既存メンバーとの連携がどう噛み合うか要注目だ。`,
-        tags: [clubTag, '#戦力補強'],
-        likes: 160 * fanPopScale,
-        reposts: 28,
-        replies: 12,
-        clubId: playerClub.id,
-        playerId: p.id
-      });
-    }
-    if (ovr >= 78) {
-      const oshi = buildPlayerOshiAccount(p, playerClub);
-      addSnsPost({
-        authorType: 'fan',
-        displayName: oshi.displayName,
-        handle: oshi.handle,
-        body: `${p.name}の新天地での挑戦を全力で応援します！初ゴール＆初アシストの瞬間が待ちきれない。`,
-        tags: [clubTag, `#${p.name.replace(/\s+/g, '')}`],
-        likes: 240 * fanPopScale,
-        reposts: 46,
-        replies: 15,
-        clubId: playerClub.id,
-        playerId: p.id
-      });
-    }
-    if (ovr >= 80) {
-      addSnsPost({
-        authorType: 'media',
-        displayName: media.displayName,
-        handle: media.handle,
-        body: `【移籍評】${playerClub.name}が獲得した ${p.name} は現スカッドの質を一段引き上げる補強。GMの予算配分と交渉手腕が光った。`,
-        tags: [clubTag, '#移籍評価'],
-        likes: 340 * fanPopScale,
-        reposts: 72 * fanPopScale,
-        replies: 19,
-        clubId: playerClub.id,
-        playerId: p.id
-      });
-    }
     return;
   }
 
   if (eventType === 'youth_promotion' && ctx.player) {
     const p = ctx.player;
-    const fans = pickSnsAccounts('fan', 1);
-    addSnsPost({
-      authorType: 'official',
-      displayName: officialName,
-      handle: officialHandle,
-      body: `アカデミー出身の ${p.name} 選手（${p.pos} / ${p.age}歳・背番号 #${p.squadNumber || '-'}）がトップチーム昇格およびプロ契約を締結しました。`,
-      tags: [clubTag, '#アカデミー昇格'],
-      likes: 690 * fanPopScale,
-      reposts: 195 * fanPopScale,
-      replies: 48 * fanPopScale,
-      clubId: playerClub.id,
-      playerId: p.id,
-      highlight: true
-    });
+    const fans = pickSnsAccounts('fan', 2);
+    const vars = buildSnsVarsFromContext(dynCtx, { player: p });
+    const fanBody = composeDynamicVariantParts(
+      [
+        '生え抜きの {player} がトップ昇格きたあああ！',
+        'アカデミーの {player} がついにプロ契約！嬉しすぎる！',
+        '{pos} の期待株 {player} がトップチームに上がってきたぞ！'
+      ],
+      [
+        'ずっと下から見てきた選手が昇格する瞬間が一番泣けるよ。\n背番号 #{squadNo} 全力で応援するぞ！',
+        '{age} 歳で昇格とか期待しかない。\n早くピッチで暴れる姿を見せてくれ！',
+        '{signingPhrase}、生え抜きスター誕生に期待！'
+      ],
+      [],
+      vars,
+      gameState,
+      batchUsedSet,
+      'ev.youth.fan'
+    );
     addSnsPost({
       authorType: 'fan',
       displayName: fans[0].displayName,
       handle: fans[0].handle,
-      body: `生え抜きの ${p.name} がトップ昇格！ずっとU-21から見てきた選手がプロ契約を結ぶ瞬間が一番泣ける。背番号 #${p.squadNumber || '-'} 応援するぞ！`,
+      body: fanBody,
       tags: [clubTag, '#生え抜き'],
       likes: 260 * fanPopScale,
       reposts: 49,
       replies: 17,
       clubId: playerClub.id,
       playerId: p.id
+    });
+    const offComp = composeDynamicSnsPost('official', 'youth', vars, gameState, { batchUsedSet, baseTags: [clubTag] });
+    addSnsPost({
+      authorType: 'official',
+      displayName: officialName,
+      handle: officialHandle,
+      body: offComp.body,
+      tags: offComp.tags,
+      likes: 690 * fanPopScale,
+      reposts: 195 * fanPopScale,
+      replies: 48 * fanPopScale,
+      clubId: playerClub.id,
+      playerId: p.id,
+      highlight: true,
+      verified: true
     });
     return;
   }
@@ -30912,15 +31808,67 @@ function generateEventSnsReactions(eventType, ctx = {}) {
         clubName: ctx.buyerName || ''
       });
     }
-    const fans = pickSnsAccounts('fan', 1);
-    const bodyText = ctx.reason === 'release'
-      ? `${p.name} が自由契約で退団か…。クラブへの貢献に感謝しつつ、今後の新天地での活躍を祈りたい。`
-      : `${p.name} が ${ctx.buyerName || '他クラブ'} へ移籍決定（+${formatMoney(ctx.fee || 0)}）。寂しさはあるが、この資金をどう次の補強へ回すかGMの腕の見せ所だな。`;
+    const fans = pickSnsAccounts('fan', 2);
+    const trAcc = pickSnsAccounts('transfer', 1)[0];
+    const vars = buildSnsVarsFromContext(dynCtx, {
+      player: p,
+      buyer: ctx.buyerName || '他クラブ',
+      fee: dynCtx.formatVal(ctx.fee || 0)
+    });
+
+    if (ctx.reason !== 'release' && trAcc) {
+      const trComp = composeDynamicSnsPost('transfer', 'departure_done', vars, gameState, { batchUsedSet, baseTags: [clubTag] });
+      addSnsPost({
+        authorType: 'transfer',
+        displayName: trAcc.displayName,
+        handle: trAcc.handle,
+        body: trComp.body,
+        tags: trComp.tags,
+        likes: 270 * fanPopScale,
+        reposts: 62,
+        replies: 24,
+        clubId: playerClub.id,
+        playerId: p.id,
+        verified: true
+      });
+    }
+
+    const fanBody = ctx.reason === 'release'
+      ? composeDynamicVariantParts(
+        [
+          '{player} が契約満了で退団か…寂しくなるな。',
+          '{player} 今まで本当にありがとう、お疲れさま！'
+        ],
+        [
+          'クラブのために戦ってくれた時間は忘れないよ。\n新天地でも輝き続けてくれ！',
+          'ピッチ内外の献身に感謝しかない。ずっと応援してるぞ！'
+        ],
+        [],
+        vars,
+        gameState,
+        batchUsedSet,
+        'ev.dep.rel'
+      )
+      : composeDynamicVariantParts(
+        [
+          '{player} が {buyer} へ {fee} で移籍決定か…。',
+          '{buyer} への移籍が決まった {player}、今までありがとう！'
+        ],
+        [
+          '寂しさはあるけどこの資金をどう次の補強へ回すか楽しみだ。\n{buyer} でも頑張ってくれ！',
+          'クラブ財政も踏まえた納得の取引。\n後釜の補強もフロントに期待したい！'
+        ],
+        [],
+        vars,
+        gameState,
+        batchUsedSet,
+        'ev.dep.sale'
+      );
     addSnsPost({
       authorType: 'fan',
       displayName: fans[0].displayName,
       handle: fans[0].handle,
-      body: bodyText,
+      body: fanBody,
       tags: [clubTag, '#感謝'],
       likes: 185 * fanPopScale,
       reposts: 28,
@@ -30934,84 +31882,133 @@ function generateEventSnsReactions(eventType, ctx = {}) {
   if (eventType === 'commercial_confirmed' && ctx.stadium) {
     const fans = pickSnsAccounts('fan', 1);
     const isNewBuild = (ctx.buildCostK || 0) > 0;
-    addSnsPost({
-      authorType: 'official',
-      displayName: officialName,
-      handle: officialHandle,
-      body: `今季のホーム本拠地を「${ctx.stadium.name}」（収容 ${ctx.stadium.capacity.toLocaleString()}席）にて確定しました。チケット・グッズ展開もあわせて始動します！`,
-      tags: [clubTag, '#スタジアム'],
-      likes: (isNewBuild ? 920 : 410) * fanPopScale,
-      reposts: (isNewBuild ? 280 : 95) * fanPopScale,
-      replies: 41 * fanPopScale,
-      clubId: playerClub.id,
-      highlight: isNewBuild
+    const vars = buildSnsVarsFromContext(dynCtx, {
+      stadium: ctx.stadium.name,
+      capacity: Number(ctx.stadium.capacity || 0).toLocaleString()
     });
+    const fanBody = composeDynamicVariantParts(
+      [
+        '今季の本拠地が {stadium} に決まったぞ！',
+        '{capacity} 席の {stadium} が今季の舞台か、楽しみすぎる！'
+      ],
+      [
+        '満員のスタンドで選手を後押ししたい。\nホーム開幕戦絶対行くぞ！',
+        'チケットと興行のバランスも良さそう。\n{stadium} をチームカラーに染め上げよう！'
+      ],
+      [],
+      vars,
+      gameState,
+      batchUsedSet,
+      'ev.comm.fan'
+    );
     addSnsPost({
       authorType: 'fan',
       displayName: fans[0].displayName,
       handle: fans[0].handle,
-      body: `${ctx.stadium.name} での今シーズン興行プランが決定！チケット価格とスタジアム規模のバランスもいい感じだし、ホーム開幕が待ちきれない。`,
-      tags: [clubTag],
+      body: fanBody,
+      tags: [clubTag, '#ホーム開幕'],
       likes: 155 * fanPopScale,
       reposts: 24,
       replies: 14,
       clubId: playerClub.id
+    });
+    const offComp = composeDynamicSnsPost('official', 'commercial', vars, gameState, { batchUsedSet, baseTags: [clubTag] });
+    addSnsPost({
+      authorType: 'official',
+      displayName: officialName,
+      handle: officialHandle,
+      body: offComp.body,
+      tags: offComp.tags,
+      likes: (isNewBuild ? 920 : 410) * fanPopScale,
+      reposts: (isNewBuild ? 280 : 95) * fanPopScale,
+      replies: 41 * fanPopScale,
+      clubId: playerClub.id,
+      highlight: isNewBuild,
+      verified: true
     });
     return;
   }
 
   if (eventType === 'manager_appointed' && ctx.manager) {
     const fans = pickSnsAccounts('fan', 1);
-    addSnsPost({
-      authorType: 'official',
-      displayName: officialName,
-      handle: officialHandle,
-      body: `新監督に ${ctx.manager.name} 氏が就任しました（得意戦術：${ctx.tacticLabel || '攻撃的サッカー'} / 陣形：${ctx.manager.preferredFormation || '4-3-3'}）。`,
-      tags: [clubTag, '#新監督'],
-      likes: 580 * fanPopScale,
-      reposts: 160 * fanPopScale,
-      replies: 49,
-      clubId: playerClub.id,
-      highlight: true
+    const vars = buildSnsVarsFromContext(dynCtx, {
+      myTactic: ctx.tacticLabel || dynCtx.myTacticName
     });
+    vars.manager = ctx.manager.name || vars.manager;
+    vars.formation = ctx.manager.preferredFormation || vars.formation;
+
+    const fanComp = composeDynamicSnsPost('fan', 'manager_backing', vars, gameState, { batchUsedSet, baseTags: [clubTag, '#新監督'] });
     addSnsPost({
       authorType: 'fan',
       displayName: fans[0].displayName,
       handle: fans[0].handle,
-      body: `${ctx.manager.name} 監督のサッカー楽しみすぎる！得意陣形 ${ctx.manager.preferredFormation || '4-3-3'} に合う補強が来るか注目。`,
-      tags: [clubTag],
+      body: fanComp.body,
+      tags: fanComp.tags,
       likes: 195 * fanPopScale,
       reposts: 35,
       replies: 18,
       clubId: playerClub.id
+    });
+    const offComp = composeDynamicSnsPost('official', 'manager_appointed', vars, gameState, { batchUsedSet, baseTags: [clubTag] });
+    addSnsPost({
+      authorType: 'official',
+      displayName: officialName,
+      handle: officialHandle,
+      body: offComp.body,
+      tags: offComp.tags,
+      likes: 580 * fanPopScale,
+      reposts: 160 * fanPopScale,
+      replies: 49,
+      clubId: playerClub.id,
+      highlight: true,
+      verified: true
     });
     return;
   }
 
   if (eventType === 'trophy_championship') {
     const fans = pickSnsAccounts('fan', 2);
-    addSnsPost({
-      authorType: 'official',
-      displayName: officialName,
-      handle: officialHandle,
-      body: `CHAMPIONS｜${playerClub.name} が Season ${ctx.season || gameState.season} リーグ優勝を達成しました！選手・スタッフ・全サポーターで掴み取った最高の結果です！`,
-      tags: [clubTag, '#CHAMPIONS'],
-      likes: 2400 * fanPopScale,
-      reposts: 980 * fanPopScale,
-      replies: 310 * fanPopScale,
-      clubId: playerClub.id,
-      highlight: true
-    });
+    const vars = buildSnsVarsFromContext(dynCtx);
+    vars.season = ctx.season || dynCtx.season;
+    const fanBody = composeDynamicVariantParts(
+      [
+        '優勝したああああ！！最高すぎる！！',
+        '{club} がついにリーグチャンピオンだああ！！'
+      ],
+      [
+        'GMの補強も {manager} 監督の采配も全部が報われた瞬間！\n今夜は朝まで祝杯だ！！',
+        'このクラブを応援し続けて本当に良かった。\n選手もスタッフも全員ありがとう！！'
+      ],
+      [],
+      vars,
+      gameState,
+      batchUsedSet,
+      'ev.champ.fan'
+    );
     addSnsPost({
       authorType: 'fan',
       displayName: fans[0].displayName,
       handle: fans[0].handle,
-      body: `優勝したああああ！！このクラブを応援し続けて本当に良かった。GMの補強も監督の采配も選手たちの走りもすべてが報われた瞬間！`,
+      body: fanBody,
       tags: [clubTag, '#優勝パレード'],
       likes: 880 * fanPopScale,
       reposts: 210 * fanPopScale,
       replies: 64,
       clubId: playerClub.id
+    });
+    const offComp = composeDynamicSnsPost('official', 'championship', vars, gameState, { batchUsedSet, baseTags: [clubTag] });
+    addSnsPost({
+      authorType: 'official',
+      displayName: officialName,
+      handle: officialHandle,
+      body: offComp.body,
+      tags: offComp.tags,
+      likes: 2400 * fanPopScale,
+      reposts: 980 * fanPopScale,
+      replies: 310 * fanPopScale,
+      clubId: playerClub.id,
+      highlight: true,
+      verified: true
     });
     return;
   }
@@ -31019,30 +32016,34 @@ function generateEventSnsReactions(eventType, ctx = {}) {
   if (eventType === 'player_milestone' && ctx.player) {
     const p = ctx.player;
     const fans = pickSnsAccounts('fan', 1);
-    addSnsPost({
-      authorType: 'official',
-      displayName: officialName,
-      handle: officialHandle,
-      body: `【クラブ記録】#${p.squadNumber || '-'} ${p.name} 選手が「${ctx.title || '記録達成'}」を達成しました！今後のさらなる活躍にご期待ください。`,
-      tags: [clubTag, '#偉業達成'],
-      likes: 640 * fanPopScale,
-      reposts: 185 * fanPopScale,
-      replies: 42 * fanPopScale,
-      clubId: playerClub.id,
-      playerId: p.id,
-      highlight: true
-    });
+    const vars = buildSnsVarsFromContext(dynCtx, { player: p, milestoneTitle: ctx.title || '記録達成' });
+    const fanComp = composeDynamicSnsPost('fan', 'player_praise', vars, gameState, { batchUsedSet, baseTags: [clubTag, `#${(p.name || 'PLAYER').replace(/\s+/g, '')}`] });
     addSnsPost({
       authorType: 'fan',
       displayName: fans[0].displayName,
       handle: fans[0].handle,
-      body: `${p.name} の ${ctx.title || '記録達成'} 本当におめでとう！このクラブのユニフォームを着て積み上げた歴史に感謝しかない。`,
-      tags: [clubTag, `#${(p.name || 'PLAYER').replace(/\s+/g, '')}`],
+      body: fanComp.body,
+      tags: fanComp.tags,
       likes: 270 * fanPopScale,
       reposts: 44,
       replies: 19,
       clubId: playerClub.id,
       playerId: p.id
+    });
+    const offComp = composeDynamicSnsPost('official', 'milestone', vars, gameState, { batchUsedSet, baseTags: [clubTag] });
+    addSnsPost({
+      authorType: 'official',
+      displayName: officialName,
+      handle: officialHandle,
+      body: offComp.body,
+      tags: offComp.tags,
+      likes: 640 * fanPopScale,
+      reposts: 185 * fanPopScale,
+      replies: 42 * fanPopScale,
+      clubId: playerClub.id,
+      playerId: p.id,
+      highlight: true,
+      verified: true
     });
     return;
   }
@@ -31051,26 +32052,36 @@ function generateEventSnsReactions(eventType, ctx = {}) {
     const leg = ctx.legend;
     const fans = pickSnsAccounts('fan', 1);
     const retiredNote = ctx.retiredNumber && leg.squadNumber
-      ? `クラブは長年の功績を称え、背番号 #${leg.squadNumber} を永久欠番とすることを決定しました。`
-      : 'クラブのレジェンドとして殿堂へ刻まれます。';
-    addSnsPost({
-      authorType: 'official',
-      displayName: officialName,
-      handle: officialHandle,
-      body: `【功労者引退】通算${leg.apps || 0}試合出場・${leg.goals || 0}得点の ${leg.fullName || leg.name} が今季限りで現役を引退します。${retiredNote}`,
-      tags: [clubTag, ctx.retiredNumber ? '#永久欠番' : '#レジェンド引退'],
-      likes: 1850 * fanPopScale,
-      reposts: 720 * fanPopScale,
-      replies: 210 * fanPopScale,
-      clubId: playerClub.id,
-      playerId: leg.id,
-      highlight: true
+      ? `背番号 #${leg.squadNumber} は永久欠番となります。`
+      : 'クラブの殿堂へ刻まれます。';
+    const vars = buildSnsVarsFromContext(dynCtx, {
+      player: leg,
+      apps: leg.apps || 0,
+      retiredNote
     });
+    vars.goals = leg.goals || 0;
+
+    const fanBody = composeDynamicVariantParts(
+      [
+        '{player} 本当にお疲れさまでした！',
+        '{apps} 試合も戦ってくれた伝説の {player} に感謝しかない！'
+      ],
+      [
+        ctx.retiredNumber && leg.squadNumber
+          ? '背番号 #{squadNo} の永久欠番は最高の敬意だと思う！\nこれまでありがとう！'
+          : '見せてくれた闘志は次の世代へ受け継がれていくはず。\n第二の人生も応援してます！'
+      ],
+      [],
+      vars,
+      gameState,
+      batchUsedSet,
+      'ev.retire.fan'
+    );
     addSnsPost({
       authorType: 'fan',
       displayName: fans[0].displayName,
       handle: fans[0].handle,
-      body: `${leg.name} 本当にお疲れさまでした！${ctx.retiredNumber && leg.squadNumber ? `#${leg.squadNumber} の永久欠番は最高の敬意だと思う。` : '次の世代にもあなたの魂は受け継がれていくはず。'}これまでありがとう！`,
+      body: fanBody,
       tags: [clubTag, '#感謝'],
       likes: 560 * fanPopScale,
       reposts: 120 * fanPopScale,
@@ -31078,17 +32089,48 @@ function generateEventSnsReactions(eventType, ctx = {}) {
       clubId: playerClub.id,
       playerId: leg.id
     });
+    const offComp = composeDynamicSnsPost('official', 'retirement', vars, gameState, { batchUsedSet, baseTags: [clubTag, ctx.retiredNumber ? '#永久欠番' : '#レジェンド引退'] });
+    addSnsPost({
+      authorType: 'official',
+      displayName: officialName,
+      handle: officialHandle,
+      body: offComp.body,
+      tags: offComp.tags,
+      likes: 1850 * fanPopScale,
+      reposts: 720 * fanPopScale,
+      replies: 210 * fanPopScale,
+      clubId: playerClub.id,
+      playerId: leg.id,
+      highlight: true,
+      verified: true
+    });
     return;
   }
 
   if (eventType === 'drama_promise_kept' && ctx.player) {
     const p = ctx.player;
     const fans = pickSnsAccounts('fan', 1);
+    const vars = buildSnsVarsFromContext(dynCtx, { player: p });
+    const fanBody = composeDynamicVariantParts(
+      [
+        '若手 {player} に待望のチャンスが回ってきたな！',
+        '{player} の起用めっちゃ嬉しい！気迫が凄かった！'
+      ],
+      [
+        '迷いなくプレーできてたし監督の信頼も一気に上がったはず。\nこのままレギュラー争いに食い込んでくれ！',
+        '若い選手の台頭はチーム全体に良い刺激になるよね！'
+      ],
+      [],
+      vars,
+      gameState,
+      batchUsedSet,
+      'ev.promise.fan'
+    );
     addSnsPost({
       authorType: 'fan',
       displayName: fans[0].displayName,
       handle: fans[0].handle,
-      body: `若手 ${p.name} にチャンスが回ってきた！ピッチ上での気迫がすごかったし、ここから一気にレギュラー争いへ絡んでほしい！`,
+      body: fanBody,
       tags: [clubTag, '#期待の若手'],
       likes: 220 * fanPopScale,
       reposts: 32,
@@ -31106,24 +32148,35 @@ function generateEventSnsReactions(eventType, ctx = {}) {
     const fans = pickSnsAccounts('fan', 1);
     const media = pickSnsAccounts('media', 1)[0];
     const best11Count = Array.isArray(aw.bestEleven) ? aw.bestEleven.filter(b => b && b.isPlayerClub).length : 0;
-    const cmvpName = aw.clubMvp && (aw.clubMvp.name || aw.clubMvp.playerName);
-    addSnsPost({
-      authorType: 'official',
-      displayName: officialName,
-      handle: officialHandle,
-      body: `Season ${st.season} 総括｜${divLbl} 最終順位 第${st.rank}位${st.targetAchieved ? '（クラブ目標達成）' : ''}。${cmvpName ? `クラブMVPには ${cmvpName} が選出され、` : ''}年間ベスト11にも ${best11Count}名が名を連ねました！`,
-      tags: [clubTag, '#SeasonReview'],
-      likes: 940 * fanPopScale,
-      reposts: 260 * fanPopScale,
-      replies: 72 * fanPopScale,
-      clubId: playerClub.id,
-      highlight: true
+    const cmvpName = (aw.clubMvp && (aw.clubMvp.name || aw.clubMvp.playerName)) || '主力選手';
+    const vars = buildSnsVarsFromContext(dynCtx, {
+      divLabel: divLbl,
+      best11Count,
+      cmvpName
     });
+    vars.season = st.season;
+    vars.rank = st.rank;
+
+    const fanBody = composeDynamicVariantParts(
+      [
+        '{season}年目シーズンお疲れさま！第{rank}位でフィニッシュ！',
+        '{divLabel} 第{rank}位で完走！濃い1年間だったなぁ…！'
+      ],
+      [
+        '{cmvpName} の活躍はもちろん、ベスト11へ {best11Count} 名も入ったのが誇らしい。\nオフの補強も待ちきれない！',
+        '全力で戦ってくれた選手たちに拍手。\n来季さらに上を目指して突き進もう！'
+      ],
+      [],
+      vars,
+      gameState,
+      batchUsedSet,
+      'ev.review.fan'
+    );
     addSnsPost({
       authorType: 'fan',
       displayName: fans[0].displayName,
       handle: fans[0].handle,
-      body: `${st.season}年目シーズン本当にお疲れさま！${cmvpName ? `${cmvpName} の活躍はもちろん、` : ''}来季へ向けたオフの補強と契約更新が今から待ちきれない。`,
+      body: fanBody,
       tags: [clubTag, '#年間アワード'],
       likes: 310 * fanPopScale,
       reposts: 58 * fanPopScale,
@@ -31131,46 +32184,99 @@ function generateEventSnsReactions(eventType, ctx = {}) {
       clubId: playerClub.id
     });
     if (media && aw.mvp) {
+      const mvpVars = {
+        ...vars,
+        mvpName: aw.mvp.name || aw.mvp.playerName || '最優秀選手',
+        mvpClub: aw.mvp.clubName || ''
+      };
+      const medBody = composeDynamicVariantParts(
+        [
+          '年間アワード総括。{divLabel} MVPは {mvpName} が受賞。',
+          'Season {season} 総括。{mvpClub} の {mvpName} がMVPに輝いた。'
+        ],
+        [
+          '{club} からもベスト11へ {best11Count} 名が選出され存在感を示した。\n来季の編成が楽しみだ。'
+        ],
+        [],
+        mvpVars,
+        gameState,
+        batchUsedSet,
+        'ev.review.med'
+      );
       addSnsPost({
         authorType: 'media',
         displayName: media.displayName,
         handle: media.handle,
-        body: `【年間総括】${divLbl}の年間MVPは ${aw.mvp.name || aw.mvp.playerName}（${aw.mvp.clubName || ''}）が受賞。${playerClub.name}からも ${best11Count}名がベスト11入りを果たし、新シーズンへの期待が高まる。`,
+        body: medBody,
         tags: [clubTag, '#アワード発表'],
         likes: 280 * fanPopScale,
         reposts: 62 * fanPopScale,
         replies: 18,
-        clubId: playerClub.id
+        clubId: playerClub.id,
+        verified: true
       });
     }
+    const offComp = composeDynamicSnsPost('official', 'season_review', vars, gameState, { batchUsedSet, baseTags: [clubTag] });
+    addSnsPost({
+      authorType: 'official',
+      displayName: officialName,
+      handle: officialHandle,
+      body: offComp.body,
+      tags: offComp.tags,
+      likes: 940 * fanPopScale,
+      reposts: 260 * fanPopScale,
+      replies: 72 * fanPopScale,
+      clubId: playerClub.id,
+      highlight: true,
+      verified: true
+    });
     return;
   }
 
   if (eventType === 'deadline_21h_warning') {
-    const media = pickSnsAccounts('media', 1)[0];
+    const trAcc = pickSnsAccounts('transfer', 1)[0];
     const fans = pickSnsAccounts('fan', 1);
-    addSnsPost({
-      authorType: 'media',
-      displayName: media.displayName,
-      handle: media.handle,
-      body: `【デッドライン速報】現地21:00を経過し、閉幕まで残り3時間。${playerClub.name}をはじめ各クラブの駆け込み交渉が最終コーナーを迎えている。`,
-      tags: [clubTag, '#DeadlineDay'],
-      likes: 420 * fanPopScale,
-      reposts: 135 * fanPopScale,
-      replies: 38,
-      clubId: playerClub.id,
-      highlight: true
-    });
+    const vars = buildSnsVarsFromContext(dynCtx);
+
+    const fanBody = composeDynamicVariantParts(
+      [
+        '移籍市場閉幕まであと3時間切ってるぞ！！',
+        'デッドライン残り3時間、TLが完全にソワソワしてきた！'
+      ],
+      [
+        '最後の電撃加入まだワンチャンあるのか？\n24時まで更新ボタン連打して待機だ！',
+        'ターゲットに動きがないか続報が気になりすぎる！'
+      ],
+      [],
+      vars,
+      gameState,
+      batchUsedSet,
+      'ev.dl21.fan'
+    );
     addSnsPost({
       authorType: 'fan',
       displayName: fans[0].displayName,
       handle: fans[0].handle,
-      body: `あと3時間で移籍市場閉まるぞ！最後の電撃加入はあるのか、それとも現有戦力で最後まで戦うのか、TLが騒がしくなってきた。`,
+      body: fanBody,
       tags: [clubTag, '#移籍最終日'],
       likes: 230 * fanPopScale,
       reposts: 41,
       replies: 26,
       clubId: playerClub.id
+    });
+    const trComp = composeDynamicSnsPost('transfer', 'deadline_alert', vars, gameState, { batchUsedSet, baseTags: [clubTag] });
+    addSnsPost({
+      authorType: 'transfer',
+      displayName: trAcc.displayName,
+      handle: trAcc.handle,
+      body: trComp.body,
+      tags: trComp.tags,
+      likes: 420 * fanPopScale,
+      reposts: 135 * fanPopScale,
+      replies: 38,
+      clubId: playerClub.id,
+      highlight: true,
+      verified: true
     });
     return;
   }
@@ -31179,44 +32285,59 @@ function generateEventSnsReactions(eventType, ctx = {}) {
     const wLabel = ctx.windowLabel || '移籍市場';
     const inN = Array.isArray(ctx.signings) ? ctx.signings.length : 0;
     const outN = Array.isArray(ctx.departures) ? ctx.departures.length : 0;
-    const fans = pickSnsAccounts('fan', 1);
-    const media = pickSnsAccounts('media', 1)[0];
-    addSnsPost({
-      authorType: 'official',
-      displayName: officialName,
-      handle: officialHandle,
-      body: `【ウィンドウ閉幕】${wLabel}が終了しました（加入 ${inN}名 / 放出・退団 ${outN}名）。確定した新スカッドで目標達成へ挑みます。`,
-      tags: [clubTag, '#WindowClosed'],
-      likes: 610 * fanPopScale,
-      reposts: 170 * fanPopScale,
-      replies: 54 * fanPopScale,
-      clubId: playerClub.id,
-      highlight: true
+    const vars = buildSnsVarsFromContext(dynCtx, {
+      windowLabel: wLabel,
+      inCount: inN,
+      outCount: outN,
+      topDealText: ctx.topDeal && ctx.topDeal.text ? ctx.topDeal.text : ''
     });
-    addSnsPost({
-      authorType: 'fan',
-      displayName: fans[0].displayName,
-      handle: fans[0].handle,
-      body: `${wLabel}が閉幕！加入 ${inN}名・放出 ${outN}名でスカッド確定か。このメンバーを全力で応援してシーズン後半戦を駆け抜けよう！`,
-      tags: [clubTag],
-      likes: 245 * fanPopScale,
-      reposts: 37,
-      replies: 19,
-      clubId: playerClub.id
-    });
-    if (media && ctx.topDeal && ctx.topDeal.text) {
+
+    generateSnsPosts(gameState, { trigger: 'ambient', count: 16, club: playerClub });
+
+    const trAcc = pickSnsAccounts('transfer', 1)[0];
+    if (trAcc && ctx.topDeal && ctx.topDeal.text) {
+      const trSummaryBody = composeDynamicVariantParts(
+        [
+          '{windowLabel} が閉幕、加入 {inCount} 名・放出 {outCount} 名で決着。',
+          '{windowLabel} 終了。今回の注目動向は {topDealText} となった。'
+        ],
+        [
+          '新スカッドがピッチでどう噛み合うか、次節以降の戦いに注目したい。'
+        ],
+        [],
+        vars,
+        gameState,
+        batchUsedSet,
+        'ev.dlclose.tr'
+      );
       addSnsPost({
-        authorType: 'media',
-        displayName: media.displayName,
-        handle: media.handle,
-        body: `【移籍市場総括】${wLabel}の全手続きが完了。注目動向：${ctx.topDeal.text}`,
+        authorType: 'transfer',
+        displayName: trAcc.displayName,
+        handle: trAcc.handle,
+        body: trSummaryBody,
         tags: [clubTag, '#移籍総括'],
         likes: 190 * fanPopScale,
         reposts: 42,
         replies: 11,
-        clubId: playerClub.id
+        clubId: playerClub.id,
+        verified: true
       });
     }
+
+    const offComp = composeDynamicSnsPost('official', 'window_closed', vars, gameState, { batchUsedSet, baseTags: [clubTag] });
+    addSnsPost({
+      authorType: 'official',
+      displayName: officialName,
+      handle: officialHandle,
+      body: offComp.body,
+      tags: offComp.tags,
+      likes: 610 * fanPopScale,
+      reposts: 170 * fanPopScale,
+      replies: 54 * fanPopScale,
+      clubId: playerClub.id,
+      highlight: true,
+      verified: true
+    });
   }
 }
 
@@ -32150,39 +33271,136 @@ function buildPressConferenceScenario(triggerType, payload = {}) {
     const target = payload.player;
     if (!target) return null;
     const feeTxt = payload.fee ? formatMoney(payload.fee) : '大型契約';
+    const rawPos = target.primaryPosition || target.preferredPosition || target.pos || 'FW';
+    const posGroup = typeof resolveSnsPositionGroup === 'function'
+      ? resolveSnsPositionGroup(rawPos)
+      : (rawPos === 'GK' ? 'GK' : (['CB', 'LB', 'RB', 'LWB', 'RWB', 'SB', 'DF'].includes(String(rawPos).toUpperCase()) ? 'DF' : (['DM', 'CDM', 'CM', 'AM', 'CAM', 'LM', 'RM', 'SM', 'MF'].includes(String(rawPos).toUpperCase()) ? 'MF' : 'FW')));
+
+    let question = `${feeTxt}での${target.name}獲得にサポーターの注目が集まっています。起用方針やチームへの影響をどう説明しますか？`;
+    let choices = [];
+
+    if (posGroup === 'GK') {
+      question = `${feeTxt}での守護神${target.name}獲得にサポーターの注目が集まっています。GK陣の起用方針や守備面への影響をどう説明しますか？`;
+      choices = [
+        {
+          stance: '守護神起用宣言',
+          speech: `${target.name}はゴールに鍵をかけられる最後の砦です。ビッグセーブと最後尾からの統率力に全幅の信頼を置いています。`,
+          hint: 'ファン大幅増加 / 既存選手にわずかな競争圧',
+          effects: { board: 2, fansPct: 2.4, chem: -1 },
+          newsHeadline: `${clubName}、大型補強${target.name}を「正守護神」と明言`,
+          newsLead: `入団会見で即戦力の守護神としてゴールマウスを託す方針を発表した。`
+        },
+        {
+          stance: 'GK陣の競争歓迎',
+          speech: `ゴールマウスを守る立場同士のハイレベルな競争が、守備陣全体の集中力と安定感を引き上げます。`,
+          hint: '理事会評価とチーム連携がバランス良く上昇',
+          effects: { board: 2, fansPct: 1.0, chem: 3 },
+          newsHeadline: `${clubName} GM「GK陣の競争で守備全体の質を底上げ」`,
+          newsLead: `${target.name}の加入によって生まれる最後尾の相乗効果に期待を寄せた。`
+        },
+        {
+          stance: '守備連携の構築重視',
+          speech: `最終ラインとの声掛けや距離感を丁寧にすり合わせ、シーズンを通して鉄壁の守備網を築いてほしいです。`,
+          hint: 'チーム連携が大きく上昇',
+          effects: { board: 1, fansPct: 0.6, chem: 4 },
+          newsHeadline: `${clubName} GM、新守護神${target.name}と最終ラインの連携構築を重視`,
+          newsLead: `守備ブロック全体との呼吸を合わせる順応プロセスを最優先する見解を示した。`
+        }
+      ];
+    } else if (posGroup === 'DF') {
+      question = `${feeTxt}でのDF${target.name}獲得にサポーターの注目が集まっています。最終ラインの起用方針や守備強化の狙いをどう説明しますか？`;
+      choices = [
+        {
+          stance: '守備の要に指名',
+          speech: `${target.name}は対人の強さと統率力を兼ね備えた最終ラインのリーダーです。クリーンシートを増やす守備の要として期待しています。`,
+          hint: 'ファン大幅増加 / 既存選手にわずかな競争圧',
+          effects: { board: 2, fansPct: 2.4, chem: -1 },
+          newsHeadline: `${clubName}、大型補強${target.name}を「守備の要」に指名`,
+          newsLead: `入団会見で最終ラインの中心として鉄壁の守備を築く方針を明言した。`
+        },
+        {
+          stance: '最終ラインの競争歓迎',
+          speech: `守備陣のハイレベルなポジション争いが、試合終盤でも崩れない強固なディフェンス組織を作り上げます。`,
+          hint: '理事会評価とチーム連携がバランス良く上昇',
+          effects: { board: 2, fansPct: 1.0, chem: 3 },
+          newsHeadline: `${clubName} GM「最終ラインの競争で失点減へ」`,
+          newsLead: `${target.name}の加入によって守備陣全体の強度が引き上がる見通しを示した。`
+        },
+        {
+          stance: '守備戦術の浸透重視',
+          speech: `ラインコントロールやセットプレーの約束事を共有し、守備戦術の軸として徐々にフィットしてもらいます。`,
+          hint: 'チーム連携が大きく上昇',
+          effects: { board: 1, fansPct: 0.6, chem: 4 },
+          newsHeadline: `${clubName} GM、新戦力${target.name}の守備システム順応を重視`,
+          newsLead: `焦らずディフェンスラインとの連携を固める段階的な融合方針を語った。`
+        }
+      ];
+    } else if (posGroup === 'MF') {
+      question = `${feeTxt}でのMF${target.name}獲得にサポーターの注目が集まっています。中盤の構成や戦術的な役割をどう説明しますか？`;
+      choices = [
+        {
+          stance: '中盤の心臓に指名',
+          speech: `${target.name}は試合のリズムとテンポを司るゲームメーカーです。攻守をつなぐ中盤の心臓としてタクトを振るってほしいです。`,
+          hint: 'ファン大幅増加 / 既存選手にわずかな競争圧',
+          effects: { board: 2, fansPct: 2.4, chem: -1 },
+          newsHeadline: `${clubName}、大型補強${target.name}を「中盤の心臓」と明言`,
+          newsLead: `入団会見でゲームメイクと中盤統率の中心に据える起用方針を発表した。`
+        },
+        {
+          stance: '中盤の競争と厚み',
+          speech: `特徴の異なる中盤の選手同士が切磋琢磨することで、戦術の幅と90分間落ちない運動量を手に入れられます。`,
+          hint: '理事会評価とチーム連携がバランス良く上昇',
+          effects: { board: 2, fansPct: 1.0, chem: 3 },
+          newsHeadline: `${clubName} GM「中盤の競争激化で戦術バリエーションを拡大」`,
+          newsLead: `${target.name}の加入による中盤構成の選択肢増加に手応えを示した。`
+        },
+        {
+          stance: 'システム適応を重視',
+          speech: `味方との距離感やボールの受け方を丁寧に合わせてもらい、中盤からチーム全体を機能させる潤滑油になってほしいです。`,
+          hint: 'チーム連携が大きく上昇',
+          effects: { board: 1, fansPct: 0.6, chem: 4 },
+          newsHeadline: `${clubName} GM、新MF${target.name}の中盤連携を最重視`,
+          newsLead: `過度な負担を避け、戦術の噛み合わせを優先しながら融合を図る姿勢を示した。`
+        }
+      ];
+    } else {
+      question = `${feeTxt}での${target.name}獲得にサポーターの注目が集まっています。攻撃陣の起用方針や得点力への影響をどう説明しますか？`;
+      choices = [
+        {
+          stance: 'エース起用宣言',
+          speech: `${target.name}はクラブを次の段階へ引き上げる点取り屋です。前線の主役としてゴールと決定力に期待しています。`,
+          hint: 'ファン大幅増加 / 既存選手にわずかな競争圧',
+          effects: { board: 2, fansPct: 2.4, chem: -1 },
+          newsHeadline: `${clubName}、大型補強${target.name}を「攻撃の主役」と明言`,
+          newsLead: `入団会見で即戦力の点取り屋として前線の軸に据える方針を発表した。`
+        },
+        {
+          stance: '攻撃陣の競争歓迎',
+          speech: `高い決定力を持つ前線の選手同士の健全な競争が、攻撃陣全体の破壊力と得点数の底上げにつながります。`,
+          hint: '理事会評価とチーム連携がバランス良く上昇',
+          effects: { board: 2, fansPct: 1.0, chem: 3 },
+          newsHeadline: `${clubName} GM「攻撃陣のポジション争いで得点力アップへ」`,
+          newsLead: `${target.name}の加入によって生まれる前線の相乗効果に期待を寄せた。`
+        },
+        {
+          stance: '攻撃連携の融合重視',
+          speech: `焦らず周囲の選手との連係や崩しの呼吸を深めてもらい、シーズンを通して最大の攻撃力を発揮してほしいです。`,
+          hint: 'チーム連携が大きく上昇',
+          effects: { board: 1, fansPct: 0.6, chem: 4 },
+          newsHeadline: `${clubName} GM、新戦力${target.name}の段階的な融合を重視`,
+          newsLead: `過度な重圧を避け、攻撃戦術への順応を最優先する見解を示した。`
+        }
+      ];
+    }
+
     return {
       key: `marquee_${seasonNum}_${target.id}`,
       bypassCooldown: true,
       category: '大型補強入団会見',
       dateLabel,
       title: `${target.name} 加入会見`,
-      question: `${feeTxt}での${target.name}獲得にサポーターの注目が集まっています。起用方針やチームへの影響をどう説明しますか？`,
-      choices: [
-        {
-          stance: 'エース起用宣言',
-          speech: `${target.name}はクラブを次の段階へ引き上げる主役です。攻撃の中心として期待しています。`,
-          hint: 'ファン大幅増加 / 既存選手にわずかな競争圧',
-          effects: { board: 2, fansPct: 2.4, chem: -1 },
-          newsHeadline: `${clubName}、大型補強${target.name}を「主役」と明言`,
-          newsLead: `入団会見で即戦力のエースとして起用していく方針を発表した。`
-        },
-        {
-          stance: 'チーム内競争歓迎',
-          speech: `高い実力を持つ選手同士の健全な競争が、スカッド全体の底上げにつながります。`,
-          hint: '理事会評価とチーム連携がバランス良く上昇',
-          effects: { board: 2, fansPct: 1.0, chem: 3 },
-          newsHeadline: `${clubName} GM「ポジション争いでチーム力を底上げ」`,
-          newsLead: `${target.name}の加入によって生まれる相乗効果に期待を寄せた。`
-        },
-        {
-          stance: '戦術適応重視',
-          speech: `焦らず戦術と環境に馴染んでもらい、シーズンを通して最大の力を発揮してほしいです。`,
-          hint: 'チーム連携が大きく上昇',
-          effects: { board: 1, fansPct: 0.6, chem: 4 },
-          newsHeadline: `${clubName} GM、新戦力${target.name}の段階的な融合を重視`,
-          newsLead: `過度な重圧を避け、チーム戦術への順応を最優先する見解を示した。`
-        }
-      ]
+      question,
+      choices
     };
   }
 

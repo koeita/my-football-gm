@@ -203,6 +203,75 @@ class TestPhase1DramaAndSnsFeatures(unittest.TestCase):
         self.assertIsNone(emoji_pattern.search(self.data_js[self.data_js.index('SNS_ACCOUNT_POOLS'):]))
         self.assertIsNone(emoji_pattern.search(self.main_js[self.main_js.index('function addSnsPost('):]))
 
+    def test_10_dynamic_sns_generation_system(self):
+        """動的SNS生成システム（4系統ペルソナ・辞書・generateSnsPosts・重複防止・規約遵守）を検証"""
+        self.assertIn('const SNS_DYNAMIC_DICTIONARY =', self.data_js)
+        self.assertIn('transfer: [', self.data_js[self.data_js.index('SNS_ACCOUNT_POOLS'):])
+        for persona in ['official:', 'transfer:', 'media:', 'fan:']:
+            self.assertIn(persona, self.data_js[self.data_js.index('SNS_DYNAMIC_DICTIONARY'):])
+        for scenario in ['shortlist_leak:', 'outgoing_offer_leak:', 'incoming_offer_leak:', 'expiring_contract:', 'match_analysis_xg_win:', 'match_analysis_possession_tactic:', 'manager_criticism:', 'injury_impact:']:
+            self.assertIn(scenario, self.data_js[self.data_js.index('SNS_DYNAMIC_DICTIONARY'):])
+
+        self.assertIn('data-sns-filter="transfer"', self.html)
+        for fn in [
+            'function ensureSnsRecentHistory(',
+            'function isSnsBodyDuplicate(',
+            'function composeDynamicSnsPost(',
+            'function extractSnsGameContext(',
+            'function generateSnsPosts(',
+        ]:
+            self.assertIn(fn, self.main_js)
+
+        self.assertIn('snsRecentSignatures', self.storage_js)
+        self.assertIn('snsRecentPartKeys', self.storage_js)
+
+        dict_block = self.data_js[self.data_js.index('SNS_DYNAMIC_DICTIONARY'):]
+        emoji_pattern = re.compile(r'[\U0001F300-\U0001FAFF\u2600-\u27BF]')
+        self.assertIsNone(emoji_pattern.search(dict_block))
+        self.assertNotIn('【', dict_block)
+        self.assertNotIn('】', dict_block)
+
+    def test_11_sns_x_style_position_short_batch(self):
+        """X風短文・ポジション別語彙分離・括弧排除・15〜25件バッチ＆40件上限を検証"""
+        self.assertIn('const SNS_POSITION_LEXICON =', self.data_js)
+        lex_block = self.data_js[self.data_js.index('const SNS_POSITION_LEXICON ='):self.data_js.index('const SNS_DYNAMIC_DICTIONARY =')]
+        for grp in ['GK:', 'DF:', 'MF:', 'FW:']:
+            self.assertIn(grp, lex_block)
+        gk_block = lex_block[lex_block.index('GK:'):lex_block.index('DF:')]
+        self.assertIn('守護神', gk_block)
+        self.assertIn('最後の砦', gk_block)
+        for forbid in ['エース', '点取り屋', '攻撃の軸', '切り込み隊長']:
+            self.assertNotIn(forbid, gk_block)
+
+        dict_block = self.data_js[self.data_js.index('SNS_DYNAMIC_DICTIONARY'):]
+        for s in re.findall(r"'([^']*)'", dict_block):
+            for br in ['（', '）', '(', ')', '【', '】', '[', ']']:
+                self.assertNotIn(br, s)
+
+        for fn in ['function resolveSnsPositionGroup(', 'function getSnsPositionTerms(', 'function sanitizeSnsPostBody(']:
+            self.assertIn(fn, self.main_js)
+        self.assertIn('state.snsFeed = state.snsFeed.slice(0, 40)', self.main_js)
+        self.assertIn('white-space: pre-line;', self.css)
+
+    def test_12_transfer_realism_avatar_press_and_roster_buttons(self):
+        """移籍格上限・レンタル先適正化・オファー後アバター保持・獲得会見ポジション別・ロスターボタン判定を検証"""
+        for fn in [
+            'function buildOfferPlayerAvatarSnapshot(',
+            'function isClubSecondDivision(',
+            'function getClubRealisticMaxTransferFee(',
+            'function canClubRealisticallyBidForPlayer(',
+        ]:
+            self.assertIn(fn, self.main_js)
+        self.assertIn('lowerTierLoanPool', self.main_js)
+        self.assertIn('playerAvatarSnapshot', self.main_js)
+        self.assertIn('resolveOfferPlayerVisual', self.main_js)
+
+        for stance in ['守護神起用宣言', '守備の要に指名', '中盤の心臓に指名', 'エース起用宣言']:
+            self.assertIn(stance, self.main_js)
+
+        self.assertIn("if (e.target.closest('.col-action') || e.target.closest('.action-btn-grid'))", self.main_js)
+        self.assertIn('min-height: 28px !important;', self.css)
+
 
 if __name__ == '__main__':
     unittest.main()
