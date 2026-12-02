@@ -2949,7 +2949,7 @@ function openMegaOfferModal() {
     actions: [
       {
         label: `承諾して売却 (+${formatMoney(offer.offerAmount)})`,
-        className: 'btn btn-accent',
+        className: 'btn btn-primary',
         onClick: () => {
           acceptPendingMegaOffer({ showReply: true });
         }
@@ -25291,12 +25291,12 @@ function openLineupConsultationModal(consultation) {
           },
           {
             label: consultation.coachAcceptLabel || `${coachObj.name}コーチ案を採用`,
-            className: 'btn btn-secondary',
+            className: 'btn btn-primary',
             onClick: () => resolveLineupConsultationDecision(consultation, 'coach')
           },
           {
             label: consultation.mediateLabel || '折衷案で仲裁する',
-            className: 'btn btn-accent',
+            className: 'btn btn-primary',
             onClick: () => resolveLineupConsultationDecision(consultation, 'mediate')
           },
           {
@@ -25355,7 +25355,7 @@ function openLineupConsultationModal(consultation) {
     ].filter(Boolean).join('');
     const dramaActions = consultation.choices.map(ch => ({
       label: ch.label,
-      className: ch.className || 'btn btn-secondary',
+      className: 'btn btn-primary',
       onClick: () => resolveLineupConsultationDecision(consultation, ch.key)
     }));
     dramaActions.push({
@@ -25434,7 +25434,7 @@ function openLineupConsultationModal(consultation) {
       },
       {
         label: declineLabel,
-        className: 'btn btn-secondary',
+        className: 'btn btn-primary',
         onClick: () => resolveLineupConsultationDecision(consultation, 'decline')
       },
       {
