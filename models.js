@@ -3356,6 +3356,9 @@ function applyPlayerSaleBudgetProceeds(club, netFee) {
   ensureClubBudgetFields(club);
   const info = getTransferRetentionInfo(club);
   club.funds = (club.funds || 0) + fee;
+  if (fee > 0) {
+    club.seasonTransferProfit = (club.seasonTransferProfit || 0) + fee;
+  }
   const addedTransferBudget = Math.round(fee * info.rate);
   club.transferBudget = Math.max(0, Math.round((club.transferBudget || 0) + addedTransferBudget));
   syncTransferBudgetWithFunds(club);
@@ -4748,9 +4751,9 @@ function evaluateClubPSR(club) {
   if (!club || !Array.isArray(club.psrHistory)) return { total3YrNet: 0, isBreach: false, pointsDeduction: 0 };
   const recent3 = club.psrHistory.slice(-3);
   const total3YrNet = recent3.reduce((acc, row) => acc + (row.netProfit || 0), 0);
-  const limit = typeof PSR_MAX_3YR_DEFICIT === 'number' ? PSR_MAX_3YR_DEFICIT : -35000;
+  const limit = typeof PSR_MAX_3YR_DEFICIT === 'number' ? PSR_MAX_3YR_DEFICIT : -105000;
   const isBreach = total3YrNet < limit;
-  const pointsDeduction = isBreach ? (total3YrNet < limit - 15000 ? 10 : 6) : 0;
+  const pointsDeduction = isBreach ? (total3YrNet < limit - 30000 ? 10 : 6) : 0;
   return { total3YrNet, isBreach, pointsDeduction };
 }
 
