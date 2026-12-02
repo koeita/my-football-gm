@@ -6832,6 +6832,28 @@ function renderNegotiationModal() {
       });
     });
 
+    if (session.completed && session.statusType === 'success' && !isRenewal) {
+      const signedPlayer = playerClub ? playerClub.players.find(pl => pl && pl.id === session.playerId) : null;
+      const fbBox = bodyEl.querySelector('#neg-feedback-box');
+      if (signedPlayer && fbBox) {
+        const numWrap = document.createElement('div');
+        numWrap.style.marginTop = '8px';
+        numWrap.innerHTML = `<button type="button" class="btn btn-secondary btn-sm mono" id="btn-neg-pick-squad-num">背番号を変更 (#${signedPlayer.squadNumber || '-'})</button>`;
+        fbBox.insertAdjacentElement('afterend', numWrap);
+        const pickBtn = numWrap.querySelector('#btn-neg-pick-squad-num');
+        if (pickBtn) {
+          pickBtn.addEventListener('click', () => {
+            if (typeof openSinglePlayerNumberModal === 'function') {
+              openSinglePlayerNumberModal(signedPlayer.id, {
+                isNewArrival: true,
+                onChanged: () => renderNegotiationModal()
+              });
+            }
+          });
+        }
+      }
+    }
+
     // レンタルスライダーのイベント登録
     const loanSlider = bodyEl.querySelector('#neg-loan-slider');
     if (loanSlider) {
@@ -7765,7 +7787,16 @@ function completeOutgoingTransferSigning(offerId) {
   target.negotiationFailed = false;
 
   const usedNumbers = new Set(playerClub.players.map(p => p.squadNumber).filter(Boolean));
-  target.squadNumber = pickAvailableSquadNumber(target.pos, usedNumbers);
+  if (Array.isArray(playerClub.retiredNumbers)) {
+    playerClub.retiredNumbers.forEach(r => { if (r && r.number) usedNumbers.add(Number(r.number)); });
+  }
+  const prefNum = typeof getPlayerPreferredNumber === 'function' ? getPlayerPreferredNumber(target) : null;
+  if (prefNum && !usedNumbers.has(prefNum)) {
+    target.squadNumber = prefNum;
+  } else {
+    target.squadNumber = pickAvailableSquadNumber(target.pos, usedNumbers);
+  }
+  target._canInitialNumberPick = true;
 
   if (typeof initPlayerClubHofBaseline === 'function') initPlayerClubHofBaseline(target, true);
   playerClub.players.push(target);
@@ -9002,11 +9033,17 @@ function promoteYouthPlayer(youthId) {
   if (Array.isArray(playerClub.retiredNumbers)) {
     playerClub.retiredNumbers.forEach(r => { if (r && r.number) usedNumbers.add(Number(r.number)); });
   }
-  let num = 18;
-  while (usedNumbers.has(num) && num < 99) {
-    num++;
+  const prefYouthNum = typeof getPlayerPreferredNumber === 'function' ? getPlayerPreferredNumber(youth) : null;
+  if (prefYouthNum && !usedNumbers.has(prefYouthNum)) {
+    youth.squadNumber = prefYouthNum;
+  } else {
+    let num = 18;
+    while (usedNumbers.has(num) && num < 99) {
+      num++;
+    }
+    youth.squadNumber = num;
   }
-  youth.squadNumber = num;
+  youth._canInitialNumberPick = true;
 
   if (typeof initPlayerClubHofBaseline === 'function') initPlayerClubHofBaseline(youth, true);
   playerClub.players.push(youth);
@@ -17656,11 +17693,17 @@ function openPlayerProfileModal(playerId) {
     const retireActionBtn = p.retirementStatus === 'considering'
       ? `<button type="button" class="btn btn-primary btn-sm mono" data-profile-retirement-consult="${p.id}" style="flex: 1; font-weight: 700; padding: 8px 10px;">進退相談を開く</button>`
       : '';
+    const numEditStatus = typeof canEditSquadNumbers === 'function'
+      ? canEditSquadNumbers(playerClub, { isNewArrival: Boolean(p._canInitialNumberPick) })
+      : { ok: false };
     return `
     <div class="profile-ability-actions" style="flex-wrap: wrap;">
       ${retireActionBtn}
       <button type="button" class="btn btn-secondary btn-sm mono" data-profile-direct-renewal="${p.id}" ${p.contractRefused ? 'disabled' : ''} style="flex: 1; font-weight: 700; padding: 8px 10px;">
         ${p.contractRefused ? '契約延長打ち切り済' : '契約延長交渉'}
+      </button>
+      <button type="button" class="btn btn-secondary btn-sm mono" data-profile-squad-number="${p.id}" ${(!p.isRetired && numEditStatus.ok) ? '' : 'disabled'} title="${numEditStatus.ok ? '背番号を変更' : 'プレシーズン・移籍期間中のみ変更可能'}" style="flex: 1; font-weight: 700; padding: 8px 10px;">
+        背番号変更
       </button>
       <button type="button" class="btn btn-secondary btn-sm mono" data-profile-transfer-list="${p.id}" ${isOutOnLoan ? 'disabled' : ''} style="flex: 1; font-weight: 700; padding: 8px 10px;">
         ${listBtnLabel}
@@ -17979,6 +18022,20 @@ function openPlayerProfileModal(playerId) {
         if (typeof toggleLoanListing === 'function') {
           toggleLoanListing(pid);
           openPlayerProfileModal(pid);
+        }
+      });
+    }
+    const btnProfileSquadNum = bodyEl.querySelector('[data-profile-squad-number]');
+    if (btnProfileSquadNum) {
+      btnProfileSquadNum.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const pid = btnProfileSquadNum.dataset.profileSquadNumber;
+        const playerObj = playerClub && Array.isArray(playerClub.players) ? playerClub.players.find(x => x && x.id === pid) : null;
+        if (typeof openSinglePlayerNumberModal === 'function') {
+          openSinglePlayerNumberModal(pid, {
+            isNewArrival: Boolean(playerObj && playerObj._canInitialNumberPick),
+            onChanged: () => openPlayerProfileModal(pid)
+          });
         }
       });
     }
@@ -19739,6 +19796,15 @@ function initGame() {
   };
   bindBenchOrReservesProfileClick(document.getElementById('pitch-bench-list'));
   bindBenchOrReservesProfileClick(document.getElementById('pitch-reserves-list'));
+
+  const openSquadNumbersBtn = document.getElementById('btn-open-squad-numbers');
+  if (openSquadNumbersBtn) {
+    openSquadNumbersBtn.addEventListener('click', () => {
+      if (typeof openSquadNumberManagerModal === 'function') {
+        openSquadNumberManagerModal();
+      }
+    });
+  }
 
   const tacticsBtnGroup = document.getElementById('tactics-btn-group');
   if (tacticsBtnGroup) {
@@ -33748,6 +33814,87 @@ function generateEventSnsReactions(eventType, ctx = {}) {
       highlight: true,
       verified: true
     });
+    return;
+  }
+
+  if (eventType === 'squad_number_assigned' && ctx.player) {
+    const p = ctx.player;
+    const assignedNum = Number(ctx.number || p.squadNumber || 10);
+    const isGk = String(p.pos || '').toUpperCase() === 'GK';
+    const fans = pickSnsAccounts('fan', 1, { club: playerClub });
+    const vars = {
+      ...buildSnsVarsFromContext(dynCtx, { player: p }),
+      assignedNum
+    };
+    const fanBody = isGk
+      ? composeDynamicVariantParts(
+        [
+          '{player} が新背番号 {assignedNum} を背負うことになったぞ！',
+          '守護神 {player} に背番号 {assignedNum} は最高にしっくりくるな！'
+        ],
+        [
+          '今季もゴールに鍵をかけてくれ！最後の砦として頼りにしてるぞ！'
+        ],
+        [],
+        vars,
+        gameState,
+        batchUsedSet,
+        'ev.snum.gk.fan'
+      )
+      : composeDynamicVariantParts(
+        [
+          '{player} が背番号 {assignedNum} を継承きたあああ！！',
+          '新 {assignedNum} 番は {player} に決定！期待しかないだろこれ！'
+        ],
+        [
+          'この番号に負けない輝きをピッチで見せてくれ！ユニフォーム買いたくなってきたぞ！'
+        ],
+        [],
+        vars,
+        gameState,
+        batchUsedSet,
+        'ev.snum.fp.fan'
+      );
+    addSnsPost({
+      authorType: 'fan',
+      displayName: fans[0].displayName,
+      handle: fans[0].handle,
+      body: fanBody,
+      tags: [clubTag, `#背番号${assignedNum}`],
+      likes: 320 * fanPopScale,
+      reposts: 58,
+      replies: 21,
+      clubId: playerClub.id,
+      playerId: p.id
+    });
+    const offBody = composeDynamicVariantParts(
+      [
+        '{player} 選手の背番号が {assignedNum} 番に決定いたしました。',
+        '新背番号 {assignedNum} を背負う {player} 選手への熱いご声援をお願いいたします。'
+      ],
+      [
+        '今後のピッチでの活躍にぜひご注目ください。'
+      ],
+      [],
+      vars,
+      gameState,
+      batchUsedSet,
+      'ev.snum.off'
+    );
+    addSnsPost({
+      authorType: 'official',
+      displayName: officialName,
+      handle: officialHandle,
+      body: offBody,
+      tags: [clubTag, `#背番号${assignedNum}`],
+      likes: 610 * fanPopScale,
+      reposts: 165 * fanPopScale,
+      replies: 42,
+      clubId: playerClub.id,
+      playerId: p.id,
+      highlight: true,
+      verified: true
+    });
   }
 }
 
@@ -36186,4 +36333,481 @@ function resolveRetirementConsultationDecision(playerId, decision, forceOutcome 
   if (typeof renderAll === 'function') renderAll();
   if (typeof saveGameToStorage === 'function') saveGameToStorage(false);
   return { ok: true, decision: resultOutcome };
+}
+
+// ==========================================================================
+// 背番号管理システム（B+C・ルール2・希望番号/士気/グッズ/SNS連動）
+// ==========================================================================
+function canEditSquadNumbers(club = getPlayerClub(), options = {}) {
+  const dayObj = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
+  const inOpenWindow = Boolean(
+    gameState.isSeasonOver ||
+    (gameState.currentWeek || 0) === 0 ||
+    (dayObj && (dayObj.windowOpen || dayObj.isPreseason))
+  );
+  if (inOpenWindow) {
+    return { ok: true, isNewArrivalOnly: false, label: '変更可能期間' };
+  }
+  if (options && options.isNewArrival) {
+    return { ok: true, isNewArrivalOnly: true, label: '新規加入・空き番号のみ' };
+  }
+  return { ok: false, isNewArrivalOnly: false, reason: 'プレシーズン・移籍期間中のみ変更できます' };
+}
+
+function getSquadNumberRetiredMap(club) {
+  const map = new Map();
+  if (club && Array.isArray(club.retiredNumbers)) {
+    club.retiredNumbers.forEach(r => {
+      if (r && r.number) map.set(Number(r.number), r);
+    });
+  }
+  return map;
+}
+
+function assignPlayerSquadNumber(club, playerId, rawNumber, options = {}) {
+  const targetClub = club || getPlayerClub();
+  if (!targetClub || !Array.isArray(targetClub.players)) return { ok: false, reason: 'クラブが見つかりません' };
+  const p = targetClub.players.find(x => x && x.id === playerId && !x.isRetired);
+  if (!p) return { ok: false, reason: '対象選手が見つかりません' };
+
+  const newNum = parseInt(rawNumber, 10);
+  if (!Number.isInteger(newNum) || newNum < 1 || newNum > 99) {
+    return { ok: false, reason: '背番号は1〜99で指定してください' };
+  }
+
+  const retiredMap = getSquadNumberRetiredMap(targetClub);
+  if (retiredMap.has(newNum)) {
+    const leg = retiredMap.get(newNum);
+    return { ok: false, reason: `#${newNum} は ${leg.playerName || 'レジェンド'} の永久欠番です` };
+  }
+
+  const editCheck = canEditSquadNumbers(targetClub, options);
+  if (!editCheck.ok) {
+    return { ok: false, reason: editCheck.reason };
+  }
+
+  const oldNum = Number(p.squadNumber) || null;
+  if (oldNum === newNum) {
+    return { ok: true, unchanged: true, newNum };
+  }
+
+  const activePlayers = targetClub.players.filter(x => x && !x.isRetired && !(x.loanStatus && x.loanStatus.isLoanOut));
+  const other = activePlayers.find(x => x.id !== p.id && Number(x.squadNumber) === newNum);
+
+  if (other && editCheck.isNewArrivalOnly) {
+    return { ok: false, reason: '移籍期間外のため空き番号のみ選択できます' };
+  }
+
+  let swappedWith = null;
+  if (other) {
+    const usedSet = new Set(activePlayers.map(x => Number(x.squadNumber)).filter(Boolean));
+    retiredMap.forEach((_, n) => usedSet.add(n));
+    usedSet.delete(oldNum);
+    usedSet.add(newNum);
+    other.squadNumber = oldNum || (typeof pickAvailableSquadNumber === 'function' ? pickAvailableSquadNumber(other.pos, usedSet) : 99);
+    swappedWith = other.name;
+
+    const otherOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(other) : 65;
+    const otherPref = typeof getPlayerPreferredNumber === 'function' ? getPlayerPreferredNumber(other) : null;
+    const iconicSet = [1, 7, 9, 10, 11];
+    if ((other.isStarter || otherOvr >= 75) && (iconicSet.includes(newNum) || otherPref === newNum)) {
+      other.morale = clamp(Math.round((other.morale || 75) - 4), 10, 99);
+    }
+  }
+
+  p.squadNumber = newNum;
+  if (p._canInitialNumberPick) p._canInitialNumberPick = false;
+
+  const prefNum = typeof getPlayerPreferredNumber === 'function' ? getPlayerPreferredNumber(p) : null;
+  let preferredMatched = false;
+  if (prefNum === newNum) {
+    preferredMatched = true;
+    if (!p._prefNumMoraleGranted) {
+      p.morale = clamp(Math.round((p.morale || 75) + 5), 10, 99);
+      p._prefNumMoraleGranted = true;
+    }
+  }
+
+  const isGk = String(p.pos || '').toUpperCase() === 'GK';
+  const isIconic = (isGk && newNum === 1) || (!isGk && [7, 9, 10, 11].includes(newNum));
+  if (isIconic && p._lastIconicSnsNum !== newNum && typeof generateEventSnsReactions === 'function') {
+    p._lastIconicSnsNum = newNum;
+    generateEventSnsReactions('squad_number_assigned', {
+      club: targetClub,
+      player: p,
+      number: newNum,
+      prevNumber: oldNum
+    });
+  }
+
+  if (typeof addDailyLog === 'function') {
+    const swapNote = swappedWith ? `（${swappedWith} と交換）` : '';
+    addDailyLog(`【背番号変更】${p.name} の背番号を #${newNum} に設定しました${swapNote}。`);
+  }
+  if (typeof scheduleAutoSave === 'function') {
+    scheduleAutoSave(400);
+  }
+  if (typeof renderRoster === 'function') renderRoster();
+  if (typeof dirtyViews === 'object' && dirtyViews) {
+    dirtyViews.office = true;
+    dirtyViews.market = true;
+    dirtyViews.team = true;
+    dirtyViews.facilities = true;
+  }
+
+  return { ok: true, newNum, oldNum, swappedWith, preferredMatched };
+}
+
+function autoOrganizeStarterSquadNumbers(club = getPlayerClub()) {
+  if (!club || !Array.isArray(club.players)) return { ok: false, reason: 'クラブが見つかりません' };
+  const editCheck = canEditSquadNumbers(club, { isNewArrival: false });
+  if (!editCheck.ok) {
+    return { ok: false, reason: editCheck.reason };
+  }
+
+  const retiredMap = getSquadNumberRetiredMap(club);
+  const used = new Set();
+  retiredMap.forEach((_, n) => used.add(n));
+
+  const active = club.players.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+  const getPriorityScore = (p) => {
+    const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : 65;
+    const pref = typeof getPlayerPreferredNumber === 'function' ? getPlayerPreferredNumber(p) : null;
+    const starterBonus = p.isStarter ? 28 : 0;
+    const ageBonus = clamp(Number(p.age) || 22, 17, 36) * 1.1;
+    const holdBonus = (pref && Number(p.squadNumber) === pref) ? 18 : 0;
+    const appBonus = Math.min(20, Math.floor((Number(p.appearances) || 0) * 0.4));
+    const loanPenalty = (p.loanStatus && p.loanStatus.isLoan) ? -12 : 0;
+    return (ovr * 3.0) + starterBonus + ageBonus + holdBonus + appBonus + loanPenalty;
+  };
+
+  const prioritized = [...active].sort((a, b) => {
+    const diff = getPriorityScore(b) - getPriorityScore(a);
+    if (Math.abs(diff) > 0.001) return diff;
+    return (Number(b.age) || 22) - (Number(a.age) || 22);
+  });
+
+  const pickFrom = (candidates) => {
+    for (const n of candidates) {
+      if (!used.has(n)) {
+        used.add(n);
+        return n;
+      }
+    }
+    return null;
+  };
+
+  const assignedSet = new Set();
+  let matchedCount = 0;
+
+  // 第1パス：総合優先度順に希望背番号を優先割り当て
+  prioritized.forEach(p => {
+    const pref = typeof getPlayerPreferredNumber === 'function' ? getPlayerPreferredNumber(p) : null;
+    if (pref && pref >= 1 && pref <= 99 && !used.has(pref)) {
+      used.add(pref);
+      p.squadNumber = pref;
+      assignedSet.add(p.id);
+      matchedCount += 1;
+      if (!p._prefNumMoraleGranted) {
+        p.morale = clamp(Math.round((p.morale || 75) + 5), 10, 99);
+        p._prefNumMoraleGranted = true;
+      }
+    }
+  });
+
+  // 第2パス：希望が重複した選手へポジション別候補・現番号・空き番号から割り当て
+  prioritized.forEach(p => {
+    if (assignedSet.has(p.id)) return;
+    const pos = String(p.assignedPos || p.pos || 'CM').toUpperCase();
+    let candidates = [8, 14, 16, 18, 21, 24];
+    if (pos === 'GK') candidates = [1, 13, 23, 12, 31];
+    else if (pos === 'CB') candidates = [4, 5, 2, 6, 15, 16, 24];
+    else if (['LB', 'RB', 'SB', 'LWB', 'RWB'].includes(pos)) candidates = [2, 3, 12, 18, 22, 19, 25];
+    else if (['DM', 'CDM'].includes(pos)) candidates = [6, 4, 5, 16, 14, 26];
+    else if (pos === 'CM') candidates = [8, 6, 10, 14, 16, 18, 21];
+    else if (['AM', 'CAM'].includes(pos)) candidates = [10, 8, 20, 21, 14, 18];
+    else if (['LW', 'RW', 'WG', 'LM', 'RM'].includes(pos)) candidates = [7, 11, 17, 20, 14, 27];
+    else if (['CF', 'ST'].includes(pos)) candidates = [9, 10, 11, 19, 29, 18];
+
+    const oldNum = Number(p.squadNumber);
+    let assigned = null;
+    if (!p.isStarter && oldNum >= 12 && oldNum <= 99 && !used.has(oldNum)) {
+      used.add(oldNum);
+      assigned = oldNum;
+    }
+    if (!assigned) assigned = pickFrom(candidates);
+    if (!assigned) {
+      for (let n = 12; n <= 99; n++) {
+        if (!used.has(n)) {
+          used.add(n);
+          assigned = n;
+          break;
+        }
+      }
+    }
+    if (!assigned) {
+      for (let n = 1; n <= 11; n++) {
+        if (!used.has(n)) {
+          used.add(n);
+          assigned = n;
+          break;
+        }
+      }
+    }
+    p.squadNumber = assigned || p.squadNumber;
+  });
+
+  if (typeof addDailyLog === 'function') {
+    addDailyLog(`【背番号一括整理】各選手の希望背番号を優先し、重複分はOVR・年齢・先発状況を考慮して再編成しました（希望一致 ${matchedCount}/${active.length}名）。`);
+  }
+  if (typeof scheduleAutoSave === 'function') scheduleAutoSave(400);
+  if (typeof renderRoster === 'function') renderRoster();
+  return { ok: true, matchedCount, totalCount: active.length };
+}
+
+function ensureSquadNumberManagerModalDom() {
+  let overlay = document.getElementById('squad-number-modal-overlay');
+  if (overlay) return overlay;
+  overlay = document.createElement('div');
+  overlay.id = 'squad-number-modal-overlay';
+  overlay.className = 'modal-overlay hidden';
+  overlay.innerHTML = `
+    <div class="modal-card squad-num-modal-card" role="dialog" aria-modal="true" aria-labelledby="squad-num-modal-title">
+      <div class="modal-header">
+        <h3 class="modal-title" id="squad-num-modal-title">背番号管理</h3>
+        <button type="button" class="btn-modal-close" id="btn-close-squad-num-modal" aria-label="閉じる">×</button>
+      </div>
+      <div id="squad-num-modal-body" class="squad-num-modal-body"></div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  const closeFn = () => {
+    overlay.classList.add('hidden');
+    if (typeof setBodyModalLock === 'function') setBodyModalLock(false);
+  };
+  overlay.querySelector('#btn-close-squad-num-modal').addEventListener('click', closeFn);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeFn();
+  });
+  return overlay;
+}
+
+function openSquadNumberManagerModal() {
+  const club = getPlayerClub();
+  if (!club) return;
+  const overlay = ensureSquadNumberManagerModalDom();
+  const body = overlay.querySelector('#squad-num-modal-body');
+  if (!body) return;
+
+  const renderContent = () => {
+    const prevScrollTop = body.scrollTop;
+    const editStatus = canEditSquadNumbers(club, { isNewArrival: false });
+    const retiredMap = getSquadNumberRetiredMap(club);
+    const merchBonus = typeof calculateClubSquadNumberMerchBonus === 'function'
+      ? calculateClubSquadNumberMerchBonus(club)
+      : { bonusPct: 0 };
+
+    const active = (club.players || [])
+      .filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut))
+      .sort((a, b) => {
+        const oa = (typeof POS_DISPLAY_ORDER !== 'undefined' && POS_DISPLAY_ORDER[a.pos]) || 99;
+        const ob = (typeof POS_DISPLAY_ORDER !== 'undefined' && POS_DISPLAY_ORDER[b.pos]) || 99;
+        if (oa !== ob) return oa - ob;
+        if (a.isStarter !== b.isStarter) return a.isStarter ? -1 : 1;
+        return (Number(a.squadNumber) || 99) - (Number(b.squadNumber) || 99);
+      });
+
+    const holderByNum = new Map();
+    active.forEach(p => {
+      if (p.squadNumber) holderByNum.set(Number(p.squadNumber), p);
+    });
+
+    const retiredHtml = retiredMap.size > 0
+      ? `<div class="squad-num-retired-bar">
+          <span class="squad-num-meta-label">永久欠番</span>
+          ${Array.from(retiredMap.values()).map(r => `<span class="squad-num-retired-item mono">#${r.number} ${escapeCommHtml(r.playerName || '')}</span>`).join('')}
+        </div>`
+      : '';
+
+    const rowsHtml = active.map(p => {
+      const curNum = Number(p.squadNumber) || 0;
+      const prefNum = typeof getPlayerPreferredNumber === 'function' ? getPlayerPreferredNumber(p) : null;
+      const isPrefMatch = prefNum && curNum === prefNum;
+      const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : '-';
+      let optionsHtml = '';
+      for (let n = 1; n <= 99; n++) {
+        if (retiredMap.has(n)) {
+          optionsHtml += `<option value="${n}" disabled>#${n} 永久欠番</option>`;
+        } else {
+          const holder = holderByNum.get(n);
+          const selected = n === curNum ? 'selected' : '';
+          const suffix = (holder && holder.id !== p.id) ? ` (${holder.name}と交換)` : '';
+          const prefSuffix = (prefNum === n) ? ' (希望)' : '';
+          optionsHtml += `<option value="${n}" ${selected}>#${n}${prefSuffix}${suffix}</option>`;
+        }
+      }
+      const avatarHtml = typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(p, club, 'avatar-sm table-avatar') : '';
+      return `
+        <div class="squad-num-row">
+          <span class="pos-inline pos-${p.pos} squad-num-pos mono">${p.pos}</span>
+          <button type="button" class="squad-num-player-btn" data-squad-profile-id="${p.id}" title="選手プロフィールを表示">
+            ${avatarHtml}
+            <span class="squad-num-player-stack">
+              <span class="squad-num-player-top">
+                <span class="squad-num-player-name">${escapeCommHtml(p.name)}</span>
+                ${p.isStarter ? '<span class="squad-num-starter-label">先発</span>' : ''}
+              </span>
+              <span class="squad-num-player-sub mono">
+                <span>OVR ${ovr}</span>
+                <span class="squad-num-pref ${isPrefMatch ? 'is-matched' : ''}">希望 #${prefNum || '-'}</span>
+              </span>
+            </span>
+          </button>
+          <select class="squad-num-select mono" data-squad-player-id="${p.id}" ${editStatus.ok ? '' : 'disabled'}>
+            ${optionsHtml}
+          </select>
+        </div>
+      `;
+    }).join('');
+
+    body.innerHTML = `
+      <div class="squad-num-toolbar">
+        <div class="squad-num-toolbar-meta">
+          <span class="squad-num-period ${editStatus.ok ? 'is-open' : 'is-locked'}">${editStatus.ok ? '変更可能期間' : '移籍期間外・閲覧のみ'}</span>
+          <span class="squad-num-merch mono">グッズ収入 <strong class="accent-green">+${merchBonus.bonusPct}%</strong></span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-auto-organize-numbers" ${editStatus.ok ? '' : 'disabled'}>希望優先整理</button>
+      </div>
+      ${retiredHtml}
+      <div class="squad-num-list">${rowsHtml}</div>
+    `;
+    if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(body);
+    body.scrollTop = prevScrollTop;
+
+    const autoBtn = body.querySelector('#btn-auto-organize-numbers');
+    if (autoBtn) {
+      autoBtn.addEventListener('click', () => {
+        const res = autoOrganizeStarterSquadNumbers(club);
+        if (!res.ok && typeof showToast === 'function') {
+          showToast(res.reason, 'warning');
+          return;
+        }
+        renderContent();
+      });
+    }
+
+    body.querySelectorAll('[data-squad-profile-id]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const pid = btn.dataset.squadProfileId;
+        if (pid && typeof openPlayerProfileModal === 'function') {
+          openPlayerProfileModal(pid);
+        }
+      });
+    });
+
+    body.querySelectorAll('.squad-num-select').forEach(sel => {
+      sel.addEventListener('change', (e) => {
+        const pid = e.target.dataset.squadPlayerId;
+        const val = parseInt(e.target.value, 10);
+        const res = assignPlayerSquadNumber(club, pid, val, { isNewArrival: false });
+        if (!res.ok && typeof showToast === 'function') {
+          showToast(res.reason, 'warning');
+        }
+        renderContent();
+      });
+    });
+  };
+
+  renderContent();
+  overlay.classList.remove('hidden');
+  if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+}
+
+function openSinglePlayerNumberModal(playerId, options = {}) {
+  const club = getPlayerClub();
+  if (!club) return;
+  const p = (club.players || []).find(x => x && x.id === playerId && !x.isRetired);
+  if (!p) return;
+
+  let overlay = document.getElementById('single-squad-num-modal-overlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'single-squad-num-modal-overlay';
+    overlay.className = 'modal-overlay hidden';
+    overlay.innerHTML = `
+      <div class="modal-card single-squad-num-card" role="dialog" aria-modal="true" aria-labelledby="single-squad-num-title">
+        <div class="modal-header">
+          <h3 class="modal-title" id="single-squad-num-title">背番号設定</h3>
+          <button type="button" class="btn-modal-close" id="btn-close-single-num-modal" aria-label="閉じる">×</button>
+        </div>
+        <div id="single-squad-num-body" class="single-squad-num-body"></div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    const closeFn = () => {
+      overlay.classList.add('hidden');
+    };
+    overlay.querySelector('#btn-close-single-num-modal').addEventListener('click', closeFn);
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) closeFn();
+    });
+  }
+
+  const body = overlay.querySelector('#single-squad-num-body');
+  const retiredMap = getSquadNumberRetiredMap(club);
+  const editStatus = canEditSquadNumbers(club, { isNewArrival: Boolean(options.isNewArrival) });
+  const active = (club.players || []).filter(x => x && !x.isRetired && !(x.loanStatus && x.loanStatus.isLoanOut));
+  const holderByNum = new Map();
+  active.forEach(x => { if (x.squadNumber) holderByNum.set(Number(x.squadNumber), x); });
+
+  const prefNum = typeof getPlayerPreferredNumber === 'function' ? getPlayerPreferredNumber(p) : null;
+  let gridHtml = '';
+  for (let n = 1; n <= 99; n++) {
+    const isCurrent = Number(p.squadNumber) === n;
+    const isRetired = retiredMap.has(n);
+    const holder = holderByNum.get(n);
+    const isTakenOther = Boolean(holder && holder.id !== p.id);
+    const isLocked = !editStatus.ok || isRetired || (editStatus.isNewArrivalOnly && isTakenOther);
+    const cls = ['single-num-cell', 'mono'];
+    if (isCurrent) cls.push('is-current');
+    if (prefNum === n) cls.push('is-preferred');
+    if (isRetired) cls.push('is-retired');
+    else if (isTakenOther) cls.push('is-taken');
+    const titleStr = isRetired
+      ? `#${n} 永久欠番 (${retiredMap.get(n).playerName || ''})`
+      : (isTakenOther ? `#${n} ${holder.name}が使用中` : `#${n} 空き`);
+    gridHtml += `<button type="button" class="${cls.join(' ')}" data-pick-num="${n}" ${isLocked ? 'disabled' : ''} title="${escapeCommHtml(titleStr)}">${n}</button>`;
+  }
+
+  body.innerHTML = `
+    <div class="single-num-summary">
+      <span class="pos-inline pos-${p.pos} mono">${p.pos}</span>
+      <span class="single-num-player-label">${escapeCommHtml(p.name)}</span>
+      <span class="single-num-meta mono">現在 #${p.squadNumber || '-'}</span>
+      <span class="single-num-meta mono">希望 #${prefNum || '-'}</span>
+    </div>
+    <div class="single-num-legend">
+      <span class="single-num-leg-item is-current-leg">現在</span>
+      <span class="single-num-leg-item is-pref-leg">希望枠</span>
+      <span class="single-num-leg-item is-taken-leg">${editStatus.isNewArrivalOnly ? '使用中(不可)' : '使用中(交換)'}</span>
+      <span class="single-num-leg-item is-retired-leg">永久欠番</span>
+    </div>
+    <div class="single-num-grid">${gridHtml}</div>
+  `;
+
+  body.querySelectorAll('[data-pick-num]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const picked = parseInt(btn.dataset.pickNum, 10);
+      const res = assignPlayerSquadNumber(club, p.id, picked, { isNewArrival: Boolean(options.isNewArrival) });
+      if (!res.ok) {
+        if (typeof showToast === 'function') showToast(res.reason, 'warning');
+        return;
+      }
+      overlay.classList.add('hidden');
+      if (typeof options.onChanged === 'function') options.onChanged(res);
+    });
+  });
+
+  overlay.classList.remove('hidden');
 }

@@ -4238,6 +4238,10 @@ function calculateProjectedMatchdayCommercial(club, options = {}) {
     ? clamp(0.65 + (fillRatePct / 60) * 0.35, 0.65, 1.0)
     : 1.0;
 
+  const squadNumBonus = typeof calculateClubSquadNumberMerchBonus === 'function'
+    ? calculateClubSquadNumberMerchBonus(club)
+    : { bonusPct: 0, mult: 1.0 };
+
   let merchRevenueK = 0;
   let merchCostK = 0;
   let enabledMerchCount = 0;
@@ -4255,7 +4259,8 @@ function calculateProjectedMatchdayCommercial(club, options = {}) {
     const demandMult = Math.max(0.12, Math.pow(1 / Math.max(0.5, priceRatio), item.elasticity || 1.2))
       * (stadium.merchDemandBonus || 1.0)
       * (stadium.facilityMerchMult || 1.0)
-      * emptyAtmosphereMerchMult;
+      * emptyAtmosphereMerchMult
+      * squadNumBonus.mult;
     const unitsSold = Math.max(0, Math.round(targetAudience * (item.baseBuyRate || 0.1) * demandMult));
     const revenueK = Math.round((unitsSold * price) / 1000);
     const variableCostK = Math.round((unitsSold * (item.unitCost || 0)) / 1000);
@@ -4316,6 +4321,7 @@ function calculateProjectedMatchdayCommercial(club, options = {}) {
     merchRevenueK,
     merchCostK,
     merchNetK,
+    squadNumberMerchBonusPct: squadNumBonus.bonusPct,
     enabledMerchCount,
     sponsorBonusK,
     sponsorMult,
@@ -5492,5 +5498,68 @@ function evaluateManagerReinforcementWishes(club) {
     season: (typeof gameState !== 'undefined' ? gameState.season : 1) || 1,
     createdDayIndex: (typeof gameState !== 'undefined' ? gameState.currentDayIndex : 0) || 0
   };
+}
+
+const ICONIC_SQUAD_NUMBERS = [1, 7, 9, 10, 11];
+
+/**
+ * 選手の希望背番号を取得（未設定時はIDとポジションから決定論的に設定）
+ */
+function getPlayerPreferredNumber(player) {
+  if (!player) return 10;
+  const existing = Number(player.preferredNumber);
+  if (Number.isInteger(existing) && existing >= 1 && existing <= 99) {
+    return existing;
+  }
+  const pos = String(player.primaryPosition || player.pos || 'CM').toUpperCase();
+  const pools = {
+    GK: [1, 13, 23, 31],
+    CB: [4, 5, 2, 6, 15],
+    SB: [2, 3, 12, 22],
+    LB: [3, 12, 22, 18],
+    RB: [2, 12, 22, 19],
+    DM: [6, 4, 5, 16],
+    CM: [8, 6, 10, 14],
+    AM: [10, 8, 20, 21],
+    WG: [7, 11, 17, 20],
+    LW: [7, 11, 17, 20],
+    RW: [7, 11, 17, 20],
+    CF: [9, 10, 11, 19, 29],
+    ST: [9, 10, 11, 19, 29]
+  };
+  const pool = pools[pos] || [8, 14, 18, 24];
+  const rawId = String(player.id || player.name || 'player');
+  let hash = 0;
+  for (let i = 0; i < rawId.length; i++) {
+    hash = ((hash * 31) + rawId.charCodeAt(i)) >>> 0;
+  }
+  const chosen = pool[hash % pool.length];
+  player.preferredNumber = chosen;
+  return chosen;
+}
+
+/**
+ * 背番号構成によるユニフォーム・グッズ売上ボーナスを算出（0〜12%）
+ */
+function calculateClubSquadNumberMerchBonus(club) {
+  if (!club || !Array.isArray(club.players)) {
+    return { bonusPct: 0, mult: 1.0 };
+  }
+  let bonusPct = 0;
+  for (const p of club.players) {
+    if (!p || p.isRetired || (p.loanStatus && p.loanStatus.isLoanOut)) continue;
+    const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : 65;
+    if (ovr < 76) continue;
+    const num = Number(p.squadNumber);
+    if (!Number.isInteger(num) || num < 1 || num > 99) continue;
+    const isGk = String(p.pos || '').toUpperCase() === 'GK';
+    if ((isGk && num === 1) || (!isGk && [7, 9, 10, 11].includes(num))) {
+      bonusPct += 2;
+    } else if (num >= 2 && num <= 8) {
+      bonusPct += 1;
+    }
+  }
+  const clamped = Math.max(0, Math.min(12, bonusPct));
+  return { bonusPct: clamped, mult: 1 + (clamped / 100) };
 }
 
