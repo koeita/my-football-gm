@@ -2200,6 +2200,9 @@ function captureSkipSnapshot() {
 
 function detectSkipStopReason(snapshot) {
   if (!snapshot) return null;
+  if (Boolean(gameState.pendingBoardCrisis)) {
+    return '理事会からの解任通告';
+  }
   const s = getSkipStopSettings();
   const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
 
@@ -2508,6 +2511,10 @@ function finishSkipRun() {
   }
   hideSkipProgressPanel();
   renderAll();
+  if (gameState.pendingBoardCrisis && !gameState.isGameOver && typeof openBoardCrisisModal === 'function') {
+    openBoardCrisisModal();
+    return;
+  }
   const hasElapsed = finishedState && finishedState.snapshot && (gameState.currentDayIndex || 0) > finishedState.snapshot.startIdx;
   if (!gameState.isSeasonOver && !gameState.isGameOver && hasElapsed) {
     openSkipReportModal(buildSkipReport(finishedState));
@@ -2525,7 +2532,7 @@ function stepSkipRun() {
   const tickDelayMs = skipRunState.tickDelayMs || 55;
 
   for (let i = 0; i < daysPerTick; i++) {
-    if (skipRunState.cancelled || gameState.isSeasonOver || gameState.isGameOver || skipRunState.steps >= 500) {
+    if (skipRunState.cancelled || gameState.isSeasonOver || gameState.isGameOver || gameState.pendingBoardCrisis || skipRunState.steps >= 500) {
       finishSkipRun();
       return;
     }
@@ -2609,10 +2616,10 @@ function runFastForwardLoop(shouldContinue) {
 
   try {
     let safetyGuard = 0;
-    while (!gameState.isSeasonOver && !gameState.isGameOver && safetyGuard < 500 && shouldContinue()) {
+    while (!gameState.isSeasonOver && !gameState.isGameOver && !gameState.pendingBoardCrisis && safetyGuard < 500 && shouldContinue()) {
       safetyGuard++;
       advanceOneSkipDay(null);
-      if (gameState.isSeasonOver || gameState.isGameOver) break;
+      if (gameState.isSeasonOver || gameState.isGameOver || gameState.pendingBoardCrisis) break;
     }
   } finally {
     isFastForwardingSeason = false;
@@ -2621,6 +2628,9 @@ function runFastForwardLoop(shouldContinue) {
     }
   }
   renderAll();
+  if (gameState.pendingBoardCrisis && !gameState.isGameOver && typeof openBoardCrisisModal === 'function') {
+    openBoardCrisisModal();
+  }
 }
 
 function skipToSeasonEnd() {
@@ -4530,9 +4540,9 @@ const GM_GLOSSARY_DEFINITIONS = [
     key: 'psr',
     group: '経営・財務',
     title: 'PSR財務規律（3年累積）',
-    summary: '直近3年の累積収支。上限-£35.0Mを超えると処分対象',
+    summary: '直近3年の累積収支。上限-£105.0Mを超えると処分対象',
     rows: [
-      { label: '基準', text: '直近3シーズンのクラブ純損益の合計。累積赤字の上限は -£35.0M' },
+      { label: '基準', text: '直近3シーズンのクラブ純損益の合計。累積赤字の上限は -£105.0M' },
       { label: '影響', text: '上限を超えると勝ち点剥奪（6点・大幅超過時は10点）や補強禁止処分の対象となり、選手売却時に移籍予算へ回せる割合も下がる' }
     ]
   }
@@ -5265,6 +5275,11 @@ function processSeasonEnd(isSkipped = false) {
   gameState._pendingRetiredLegends = [];
   if (!isSkipped && !gameState.isGameOver && pendingLegends.length > 0 && typeof triggerLegendRetirementCeremony === 'function') {
     pendingLegends.forEach(leg => triggerLegendRetirementCeremony(playerClub, leg));
+  }
+
+  if (!isSkipped && !gameState.isGameOver && gameState.pendingBoardCrisis && typeof openBoardCrisisModal === 'function') {
+    openBoardCrisisModal();
+    return;
   }
 
   if (!isSkipped && !gameState.isGameOver && typeof showSecretaryModal === 'function') {
@@ -9298,6 +9313,10 @@ function togglePlayerStarter(playerId) {
  */
 function startNextSeason() {
   if (!gameState.isSeasonOver || gameState.isGameOver || gameState.isSimulating) return;
+  if (gameState.pendingBoardCrisis) {
+    if (typeof openBoardCrisisModal === 'function') openBoardCrisisModal();
+    return;
+  }
 
   const playerClub = getPlayerClub();
 
@@ -23570,7 +23589,7 @@ function renderBoardPsrSponsorPanel(club) {
       <div class="board-psr-card">
         <div class="board-psr-title mono" data-glossary-key="psr" role="button" tabindex="0">PSR財務規律（3年累積）</div>
         <div class="board-psr-main mono ${psr.isBreach ? 'text-danger' : 'accent-green'}">${formatMoney(psr.total3YrNet)}</div>
-        <div class="board-psr-sub mono">許容赤字上限: ${formatMoney(typeof PSR_MAX_3YR_DEFICIT !== 'undefined' ? PSR_MAX_3YR_DEFICIT : -35000)}</div>
+        <div class="board-psr-sub mono">許容赤字上限: ${formatMoney(typeof PSR_MAX_3YR_DEFICIT !== 'undefined' ? PSR_MAX_3YR_DEFICIT : -105000)}</div>
         <div class="board-psr-sub">状態: ${sanctionText}</div>
         ${psrHistHtml}
       </div>
@@ -23723,7 +23742,17 @@ function processSeasonEndFinanceAndPSR(sortedD1, sortedD2) {
       clubOperatingCost = isD2Club ? Math.round(rawOp * 0.55) : rawOp;
     }
     club.funds = (club.funds || 0) + tvSolidarityShare - clubOperatingCost;
-    const estMatchRev = Math.round((club.supporters || 14000) * gateUnit * homeMatches + awayTvUnit * awayMatches + leaguePrize + spRev + tvSolidarityShare);
+    const euroCompMatchAndPrizeRev = isD2Club ? 0 : (uclIds.has(club.id) ? 28000 : (uelIds.has(club.id) ? 14000 : (ueclIds.has(club.id) ? 7000 : 0)));
+    const cupWinners = gameState.lastSeasonCupWinners || {};
+    let cupWinnerRev = 0;
+    if (cupWinners.nationalCupId === club.id) cupWinnerRev += 6000;
+    if (cupWinners.leagueCupId === club.id) cupWinnerRev += 3500;
+    if (cupWinners.championsCupId === club.id) cupWinnerRev += 15000;
+    if (cupWinners.europaCupId === club.id) cupWinnerRev += 8000;
+    if (cupWinners.conferenceCupId === club.id) cupWinnerRev += 5000;
+    const saleProfitRev = Math.max(0, Math.round(club.seasonTransferProfit || 0));
+    club.seasonTransferProfit = 0;
+    const estMatchRev = Math.round((club.supporters || 14000) * gateUnit * homeMatches + awayTvUnit * awayMatches + leaguePrize + spRev + tvSolidarityShare + euroCompMatchAndPrizeRev + cupWinnerRev + saleProfitRev);
     const netProfit = estMatchRev - (annualPayroll + clubOperatingCost);
     if (!Array.isArray(club.psrHistory)) club.psrHistory = [];
     club.psrHistory.push({

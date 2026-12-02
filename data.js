@@ -2436,8 +2436,8 @@ const NATIONAL_TEAM_STRENGTHS = {
   Mexico: 76, Canada: 75
 };
 
-// PSR（収益性と持続可能性に関する規則）許容赤字上限（3シーズン累積：£35.0M = 35000 £K）
-const PSR_MAX_3YR_DEFICIT = -35000;
+// PSR（収益性と持続可能性に関する規則）許容赤字上限（3シーズン累積：£105.0M = 105000 £K）
+const PSR_MAX_3YR_DEFICIT = -105000;
 
 // プレミアリーグ準拠：25人シニア登録ルール＆ホームグロウン（HG）／外国籍枠ルール
 const SQUAD_NATIONALITY_RULES = {
