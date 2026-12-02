@@ -30049,6 +30049,247 @@ button.hof-record-name {
 }
 
 /* ==========================================
+   背番号管理モーダル・個別設定モーダル（フラット設計）
+   ========================================== */
+#squad-number-modal-overlay {
+  z-index: 33000;
+}
+
+#single-squad-num-modal-overlay {
+  z-index: 33500;
+}
+
+.squad-num-modal-card {
+  max-width: 560px;
+  width: 94%;
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.squad-num-modal-body {
+  padding: 10px 14px 14px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.squad-num-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-wrap: wrap;
+}
+
+.squad-num-toolbar-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+}
+
+.squad-num-period {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.squad-num-period.is-open {
+  color: #2ecc71;
+}
+
+.squad-num-period.is-locked {
+  color: #8b949e;
+}
+
+.squad-num-merch {
+  color: #8b949e;
+  white-space: nowrap;
+}
+
+.squad-num-retired-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11px;
+}
+
+.squad-num-meta-label {
+  color: #8b949e;
+  font-weight: 700;
+}
+
+.squad-num-retired-item {
+  color: #f39c12;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.squad-num-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.squad-num-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.squad-num-row:last-child {
+  border-bottom: none;
+}
+
+.squad-num-player-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.squad-num-player-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f1f5f9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.squad-num-starter-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: #2ecc71;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.squad-num-pref {
+  font-size: 10.5px;
+  color: #8b949e;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.squad-num-pref.is-matched {
+  color: #2ecc71;
+  font-weight: 700;
+}
+
+.squad-num-select {
+  background: #1a1d20;
+  color: #f1f5f9;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
+  padding: 4px 6px;
+  font-size: 11.5px;
+  max-width: 148px;
+  flex-shrink: 0;
+}
+
+.single-squad-num-card {
+  max-width: 440px;
+  width: 94%;
+  max-height: 84vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.single-squad-num-body {
+  padding: 12px 14px 14px;
+  overflow-y: auto;
+}
+
+.single-num-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-wrap: wrap;
+}
+
+.single-num-player-label {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f1f5f9;
+}
+
+.single-num-meta {
+  font-size: 11.5px;
+  color: #8b949e;
+  white-space: nowrap;
+}
+
+.single-num-legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0 9px;
+  font-size: 10.5px;
+  color: #8b949e;
+  flex-wrap: wrap;
+}
+
+.single-num-leg-item.is-current-leg { color: #2ecc71; font-weight: 700; }
+.single-num-leg-item.is-pref-leg { color: #f39c12; font-weight: 700; }
+.single-num-leg-item.is-taken-leg { color: #cbd5e1; }
+.single-num-leg-item.is-retired-leg { color: #64748b; }
+
+.single-num-grid {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 4px;
+}
+
+.single-num-cell {
+  height: 30px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #1a1d20;
+  color: #f1f5f9;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+
+.single-num-cell.is-preferred {
+  border-color: #f39c12;
+  color: #f39c12;
+}
+
+.single-num-cell.is-taken {
+  background: #24282c;
+  color: #94a3b8;
+}
+
+.single-num-cell.is-current {
+  background: rgba(46, 204, 113, 0.22);
+  border-color: #2ecc71;
+  color: #2ecc71;
+}
+
+.single-num-cell:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+
+@media (max-width: 420px) {
+  .single-num-grid {
+    grid-template-columns: repeat(7, 1fr);
+  }
+}
+
+/* ==========================================
    グローバル：全スクロールバー非表示（操作は維持）
    ========================================== */
 html,
