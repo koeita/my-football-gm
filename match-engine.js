@@ -4270,9 +4270,6 @@ function startMatchLiveTimer() {
         return;
       }
 
-      const periodEl = document.getElementById('match-live-period');
-      if (periodEl) periodEl.textContent = 'HALF TIME';
-
       appendLiveCommentary(`45'`, '前半終了のホイッスル！ハーフタイムに入ります。', 'ev-period');
 
       const htOverlay = document.getElementById('match-halftime-overlay');
@@ -4298,9 +4295,6 @@ function startMatchLiveTimer() {
       matchLiveState.timerId = null;
       matchLiveState.status = 'FULLTIME';
       playMatchSfx('sfx_whistle_long');
-
-      const periodEl = document.getElementById('match-live-period');
-      if (periodEl) periodEl.textContent = 'FULL TIME';
 
       const md = matchLiveState.matchData;
       if (md) {
@@ -4338,8 +4332,6 @@ function resumeSecondHalfMatch() {
   if (popupEl) popupEl.classList.add('hidden');
 
   matchLiveState.status = 'SECOND_HALF';
-  const periodEl = document.getElementById('match-live-period');
-  if (periodEl) periodEl.textContent = '後半';
 
   const ballEl = document.getElementById('match-pitch-ball');
   if (ballEl) {
@@ -4612,16 +4604,8 @@ function buildMatchSummaryHtml(md) {
   const myScore = isPlayerHome ? homeScore : awayScore;
   const oppScore = isPlayerHome ? awayScore : homeScore;
   let resType = myScore > oppScore ? 'win' : (myScore < oppScore ? 'lose' : 'draw');
-  let resLabel = myScore > oppScore ? 'WIN! 勝利 (+3pt)' : (myScore < oppScore ? 'LOSE 敗戦 (+0pt)' : 'DRAW 引分 (+1pt)');
   if (md.isKnockout) {
-    const userWon = Boolean(md.userWon);
-    resType = userWon ? 'win' : 'lose';
-    const myPk = isPlayerHome ? md.pkHome : md.pkAway;
-    const oppPk = isPlayerHome ? md.pkAway : md.pkHome;
-    const pkInfo = (myPk != null && oppPk != null) ? ` (PK ${myPk}-${oppPk})` : '';
-    resLabel = userWon ? `WIN! 勝利・次進出${pkInfo}` : `LOSE 惜敗・敗退${pkInfo}`;
-  } else if (md.isEuroLeague) {
-    resLabel = myScore > oppScore ? 'WIN! 勝利 (+3pt)' : (myScore < oppScore ? 'LOSE 敗戦 (+0pt)' : 'DRAW 引分 (+1pt)');
+    resType = Boolean(md.userWon) ? 'win' : 'lose';
   }
 
   const homeScorersHtml = homeScorers.length > 0
@@ -4762,10 +4746,6 @@ function buildMatchSummaryHtml(md) {
 
   const ratingsHtml = buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, kits);
 
-  const summaryRankHtml = (!md.isKnockout && !md.isEuroLeague && typeof md.newRank === 'number' && md.newRank > 0)
-    ? `<div class="summary-rank-line mono">現在 ${md.newRank}位${typeof buildRankDeltaHtml === 'function' ? buildRankDeltaHtml(md.newRank, md.prevRank) : ''}</div>`
-    : '';
-
   const scoreHeroHtml = `
     <div class="summary-hero-box">
       <div class="summary-score-row">
@@ -4778,8 +4758,6 @@ function buildMatchSummaryHtml(md) {
         </div>
         <div class="summary-score-center">
           <div class="summary-final-score mono">${homeScore} - ${awayScore}</div>
-          <span class="summary-result-pill res-${resType}">${resLabel}</span>
-          ${summaryRankHtml}
         </div>
         <div class="summary-club-col away ${awayClub.isPlayer ? 'is-player' : ''}" style="${awayTheme.inlineVars}">
           <div class="summary-club-header-wrap">
@@ -4905,7 +4883,6 @@ function buildMatchSummaryHtml(md) {
           <span class="mini-score-club home mono ${homeClub.isPlayer ? 'accent-green' : ''}" style="color:${homeTheme.accentColor};">${getClubShortCode(homeClub)}</span>
           <span class="mini-score-nums mono"><strong>${homeScore} - ${awayScore}</strong></span>
           <span class="mini-score-club away mono ${awayClub.isPlayer ? 'accent-green' : ''}" style="color:${awayTheme.accentColor};">${getClubShortCode(awayClub)}</span>
-          <span class="summary-result-pill res-${resType}" style="margin-left:8px;">${resLabel}</span>
         </div>
         ${ratingsHtml}
       </div>
@@ -5454,7 +5431,6 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
   const awaySub = document.getElementById('match-live-away-sub');
   const shEl = document.getElementById('match-live-score-home');
   const saEl = document.getElementById('match-live-score-away');
-  const periodEl = document.getElementById('match-live-period');
   const clockEl = document.getElementById('match-live-clock');
 
   const hTac = (TACTICS_DEFINITIONS[normalizeTacticKey(homeClub.tactic)] || TACTICS_DEFINITIONS.possession).badge;
@@ -5481,7 +5457,6 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
   if (awaySub) awaySub.textContent = `${awayClub.formation || '4-3-3'} / ${aTac}`;
   if (shEl) shEl.textContent = '0';
   if (saEl) saEl.textContent = '0';
-  if (periodEl) periodEl.textContent = '前半';
   if (clockEl) clockEl.textContent = "00'";
 
   // 表示状態リセット
