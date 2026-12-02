@@ -341,6 +341,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
         hasPreContractDepartureThisSeason: Boolean(gameState.hasPreContractDepartureThisSeason),
         incomingTransferOffer: gameState.incomingTransferOffer || null,
         pendingMegaOffer: gameState.pendingMegaOffer || null,
+        pendingRetirementConsultations: Array.isArray(gameState.pendingRetirementConsultations) ? [...gameState.pendingRetirementConsultations] : [],
         pendingSponsorSlots: Array.isArray(gameState.pendingSponsorSlots) ? [...gameState.pendingSponsorSlots] : [],
         sponsorDeadlineDayIndex: typeof gameState.sponsorDeadlineDayIndex === 'number' ? gameState.sponsorDeadlineDayIndex : null,
         sponsorWindowClosed: Boolean(gameState.sponsorWindowClosed),
@@ -1252,6 +1253,7 @@ function loadGameFromStorage(targetSlot = null) {
     }
     if (!gameState.rivalryRecord || typeof gameState.rivalryRecord !== 'object') gameState.rivalryRecord = {};
     if (!Array.isArray(gameState.pendingGmJobOffers)) gameState.pendingGmJobOffers = [];
+    if (!Array.isArray(gameState.pendingRetirementConsultations)) gameState.pendingRetirementConsultations = [];
     if (typeof gameState.totalPlayerMatchesPlayed !== 'number') gameState.totalPlayerMatchesPlayed = 0;
     if (typeof gameState.lastConsultationMatchCount !== 'number') gameState.lastConsultationMatchCount = 0;
     if (typeof gameState.consultationSeq !== 'number') gameState.consultationSeq = 0;

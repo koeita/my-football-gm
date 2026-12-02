@@ -1529,9 +1529,17 @@ function advanceCalendarDay(skipRender = false) {
   const secretaryAlertTriggered = (!isFastForwardingSeason && typeof checkAndShowSecretaryImportantAlerts === 'function')
     ? checkAndShowSecretaryImportantAlerts(nextDay)
     : false;
-  let eventTriggered = winterMarketEvent || secretaryAlertTriggered;
+  const retirementConsultTriggered = (typeof evaluateMidseasonRetirementConsultations === 'function')
+    ? evaluateMidseasonRetirementConsultations(nextDay)
+    : false;
+  let eventTriggered = winterMarketEvent || secretaryAlertTriggered || retirementConsultTriggered;
   if (incomingResponded || outgoingResponded) {
     eventTriggered = true;
+  }
+  if (nextDay.day === 1 && nextDay.month === 1 && typeof triggerPriorityTransferListedOffers === 'function') {
+    if (triggerPriorityTransferListedOffers()) {
+      eventTriggered = true;
+    }
   }
   if (nextDay.windowOpen && !gameState.pendingMegaOffer) {
     const offerFired = triggerIncomingTransferOffer(false);
@@ -5426,11 +5434,52 @@ function toggleLoanListing(playerId) {
 
   p.isLoanListed = !p.isLoanListed;
   if (p.isLoanListed) {
+    p.transferListed = false;
     addDailyLog(`【レンタル放出登録】#${p.squadNumber || '-'} ${p.name} (22歳以下) をレンタル放出（レンタル）リストに設定しました。他クラブから打診が届くようになります。`);
   } else {
     addDailyLog(`【レンタル放出解除】#${p.squadNumber || '-'} ${p.name} のレンタル放出設定を解除しました。`);
   }
   renderAll();
+}
+
+/**
+ * 汎用「売却放出リスト」への登録・解除トグル（全年齢の自クラブ現役選手対象）
+ */
+function toggleTransferListing(playerId) {
+  const playerClub = getPlayerClub();
+  if (!playerClub) return false;
+  const p = (playerClub.players || []).find(x => x && x.id === playerId);
+  if (!p || p.isRetired) return false;
+  if (p.loanStatus && (p.loanStatus.isLoan || p.loanStatus.isLoanOut)) {
+    if (typeof showToast === 'function') {
+      showToast('レンタル契約中の選手は売却放出リストへ登録できません', 'warning');
+    }
+    return false;
+  }
+
+  p.transferListed = !p.transferListed;
+  if (p.transferListed) {
+    p.isLoanListed = false;
+    if (typeof addDailyLog === 'function') {
+      addDailyLog(`【売却放出リスト登録】#${p.squadNumber || '-'} ${p.name} (${p.age}歳) を売却放出リストに登録しました。移籍期間中に他クラブから買取オファーが届きやすくなります。`);
+    }
+    if (typeof showToast === 'function') {
+      showToast(`${p.name} を売却放出リストに登録しました`, 'info');
+    }
+  } else {
+    if (p.retirementStatus === 'transfer_pushed') {
+      p.retirementStatus = null;
+    }
+    if (typeof addDailyLog === 'function') {
+      addDailyLog(`【売却放出リスト解除】#${p.squadNumber || '-'} ${p.name} の売却放出登録を解除しました。`);
+    }
+    if (typeof showToast === 'function') {
+      showToast(`${p.name} の売却放出リスト登録を解除しました`, 'info');
+    }
+  }
+  if (typeof renderAll === 'function') renderAll();
+  if (typeof saveGameToStorage === 'function') saveGameToStorage(false);
+  return true;
 }
 
 /**
@@ -7492,72 +7541,62 @@ function cancelOutgoingOffer(offerId) {
 }
 
 
-function triggerIncomingTransferOffer(force = false) {
+function generateIncomingOfferForPlayer(target, opts = {}) {
   const playerClub = getPlayerClub();
-  if (!playerClub || playerClub.players.length <= 11) return false;
+  if (!playerClub || !target || target.isRetired) return null;
+  if (playerClub.players.length <= 11) return null;
+  if (target.loanStatus && (target.loanStatus.isLoan || target.loanStatus.isLoanOut)) return null;
   if (!Array.isArray(gameState.incomingOffers)) gameState.incomingOffers = [];
   if (!Array.isArray(gameState.outgoingOffers)) gameState.outgoingOffers = [];
   if (!gameState.offersSubtab) gameState.offersSubtab = 'incoming';
-  if (gameState.incomingOffers.length >= 6) return false;
-
-  const currentDay = getCurrentCalendarDay();
-  if (!force) {
-    if (!currentDay || !currentDay.windowOpen) return false;
-    // 移籍期間中、1日あたり約14%の確率でオファー発生
-    if (Math.random() > 0.14) return false;
+  if (gameState.incomingOffers.length >= 6 && !opts.ignoreMaxQueue) return null;
+  if (gameState.incomingOffers.some(o => o && o.playerId === target.id && (o.status === 'pending' || o.status === 'negotiating' || o.status === 'counter_agreed'))) {
+    return null;
   }
 
-  // オファー対象候補：自クラブ所有の現役選手（レンタル加入・レンタル放出中は除外）
-  const candidates = [...playerClub.players].filter(p => p && !p.isRetired && !(p.loanStatus && (p.loanStatus.isLoan || p.loanStatus.isLoanOut)));
-  if (candidates.length === 0) return false;
-
-  // 既にオファー受信中の選手は除外
-  const existingPlayerIds = new Set(gameState.incomingOffers.map(o => o.playerId));
-  const availableCandidates = candidates.filter(p => !existingPlayerIds.has(p.id));
-  if (availableCandidates.length === 0) return false;
-
-  availableCandidates.sort((a, b) => {
-    const scoreA = getPlayerOverallRating(a) * 1.5 + (a.goals || 0) * 4 + (a.age <= 23 ? 10 : 0);
-    const scoreB = getPlayerOverallRating(b) * 1.5 + (b.goals || 0) * 4 + (b.age <= 23 ? 10 : 0);
-    return scoreB - scoreA;
-  });
-
-  const pickPool = availableCandidates.slice(0, Math.min(6, availableCandidates.length));
-  const target = pickPool[randInt(0, pickPool.length - 1)];
-  if (!target) return false;
-
-  // 買い手クラブ（35%で海外メガクラブ、65%で国内他19クラブ）
+  const currentDay = getCurrentCalendarDay();
   let buyerClubName = '';
   let buyerClubCountry = 'イングランド';
   let buyerClubId = null;
   let isMegaClub = false;
 
-  const otherClubs = gameState.clubs.filter(c => !c.isPlayer);
+  const allLeagueClubs = (typeof getAllManagedLeagueClubs === 'function')
+    ? getAllManagedLeagueClubs().filter(c => c && !c.isPlayer)
+    : (gameState.clubs || []).filter(c => c && !c.isPlayer);
   if (Math.random() < 0.35 && gameState.europeanMegaClubs && gameState.europeanMegaClubs.length > 0) {
     isMegaClub = true;
     const mega = gameState.europeanMegaClubs[randInt(0, gameState.europeanMegaClubs.length - 1)];
     buyerClubName = mega.name;
     buyerClubCountry = mega.country;
-  } else if (otherClubs.length > 0) {
-    const cpuClub = otherClubs[randInt(0, otherClubs.length - 1)];
+  } else if (allLeagueClubs.length > 0) {
+    const cpuClub = allLeagueClubs[randInt(0, allLeagueClubs.length - 1)];
     buyerClubName = cpuClub.name;
     buyerClubCountry = 'イングランド';
     buyerClubId = cpuClub.id;
   } else {
-    buyerClubName = 'レアル・マドリード';
+    buyerClubName = 'マドリード W';
     buyerClubCountry = 'スペイン';
     isMegaClub = true;
   }
 
   const marketVal = calculatePlayerMarketValue(target);
   const isExpiring = (target.contractYears !== undefined ? target.contractYears : 2) <= 1;
-  // オファー額算出：通常は市場価値の 0.90倍〜1.35倍。契約残り1年の場合は手堅く0.78倍〜0.92倍（タダ同然の半額は防止）
-  const multiplier = isExpiring
-    ? (0.78 + Math.random() * 0.14) // 0.78..0.92（市場価値ベースで手堅いオファー）
-    : (0.90 + Math.random() * 0.45); // 0.90..1.35
+  let multiplier;
+  if (typeof opts.feeMultMin === 'number' && typeof opts.feeMultMax === 'number') {
+    multiplier = opts.feeMultMin + Math.random() * Math.max(0.05, opts.feeMultMax - opts.feeMultMin);
+  } else if (target.retirementStatus === 'transfer_pushed') {
+    multiplier = 0.58 + Math.random() * 0.24;
+  } else if (target.transferListed) {
+    multiplier = isExpiring ? (0.70 + Math.random() * 0.16) : (0.82 + Math.random() * 0.24);
+  } else if (isExpiring) {
+    multiplier = 0.78 + Math.random() * 0.14;
+  } else {
+    multiplier = 0.90 + Math.random() * 0.45;
+  }
+
   const baseValue = calculateTransferFee(target);
   let offerFee = Math.round((marketVal * multiplier) / 100) * 100;
-  offerFee = clamp(offerFee, 300, 120000); // 最小300k、最大120M
+  offerFee = clamp(offerFee, 300, 120000);
   const counterFee = clamp(Math.round((offerFee * 1.18) / 100) * 100, offerFee + 200, 125000);
 
   const newOffer = {
@@ -7566,6 +7605,7 @@ function triggerIncomingTransferOffer(force = false) {
     buyerClubCountry,
     buyerClubId,
     isMegaClub,
+    isTransferListedOffer: Boolean(target.transferListed),
     playerId: target.id,
     playerName: target.name,
     playerPos: target.pos,
@@ -7577,7 +7617,7 @@ function triggerIncomingTransferOffer(force = false) {
     baseFee: baseValue,
     offerFee,
     counterFee,
-    daysLeft: 5, // 回答期限: 残り5日
+    daysLeft: 5,
     dateStr: currentDay ? currentDay.formattedDate : '',
     status: 'pending'
   };
@@ -7596,7 +7636,7 @@ function triggerIncomingTransferOffer(force = false) {
       actionPayload: 'incoming'
     });
   }
-  if (typeof showSecretaryModal === 'function') {
+  if (!opts.silentModal && !isFastForwardingSeason && typeof showSecretaryModal === 'function') {
     const secInc = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
     const incDlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
       ? SecretaryDialogue.getEventDialogue('incoming_offer', {
@@ -7636,7 +7676,67 @@ function triggerIncomingTransferOffer(force = false) {
   }
   updateMarketBadges();
   renderAll();
-  return true;
+  return newOffer;
+}
+
+function triggerPriorityTransferListedOffers() {
+  const playerClub = getPlayerClub();
+  if (!playerClub || playerClub.players.length <= 11) return false;
+  const currentDay = getCurrentCalendarDay();
+  if (!currentDay || !currentDay.windowOpen) return false;
+
+  const existingIds = new Set((gameState.incomingOffers || []).filter(o => o && o.status === 'pending').map(o => o.playerId));
+  const candidates = (playerClub.players || [])
+    .filter(p => p && !p.isRetired && (p.transferListed || p.retirementStatus === 'transfer_pushed') && !(p.loanStatus && (p.loanStatus.isLoan || p.loanStatus.isLoanOut)) && !existingIds.has(p.id))
+    .sort((a, b) => (b.retirementStatus === 'transfer_pushed' ? 1 : 0) - (a.retirementStatus === 'transfer_pushed' ? 1 : 0) || getPlayerOverallRating(b) - getPlayerOverallRating(a));
+
+  if (candidates.length === 0) return false;
+  const offer = generateIncomingOfferForPlayer(candidates[0], { silentModal: isFastForwardingSeason });
+  return Boolean(offer);
+}
+
+function triggerIncomingTransferOffer(force = false) {
+  const playerClub = getPlayerClub();
+  if (!playerClub || playerClub.players.length <= 11) return false;
+  if (!Array.isArray(gameState.incomingOffers)) gameState.incomingOffers = [];
+  if (!Array.isArray(gameState.outgoingOffers)) gameState.outgoingOffers = [];
+  if (!gameState.offersSubtab) gameState.offersSubtab = 'incoming';
+  if (gameState.incomingOffers.length >= 6) return false;
+
+  // オファー対象候補：自クラブ所有の現役選手（レンタル加入・レンタル放出中は除外）
+  const candidates = [...playerClub.players].filter(p => p && !p.isRetired && !(p.loanStatus && (p.loanStatus.isLoan || p.loanStatus.isLoanOut)));
+  if (candidates.length === 0) return false;
+
+  // 既にオファー受信中の選手は除外
+  const existingPlayerIds = new Set(gameState.incomingOffers.map(o => o.playerId));
+  const availableCandidates = candidates.filter(p => !existingPlayerIds.has(p.id));
+  if (availableCandidates.length === 0) return false;
+
+  const listedCandidates = availableCandidates.filter(p => p.transferListed);
+  const currentDay = getCurrentCalendarDay();
+  if (!force) {
+    if (!currentDay || !currentDay.windowOpen) return false;
+    // 売却放出リスト選手がいる場合は確率を 14% -> 32% へ引き上げ
+    const dailyProb = listedCandidates.length > 0 ? 0.32 : 0.14;
+    if (Math.random() > dailyProb) return false;
+  }
+
+  let target = null;
+  if (listedCandidates.length > 0 && Math.random() < 0.72) {
+    listedCandidates.sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a));
+    target = listedCandidates[randInt(0, Math.min(2, listedCandidates.length - 1))];
+  } else {
+    availableCandidates.sort((a, b) => {
+      const scoreA = getPlayerOverallRating(a) * 1.5 + (a.goals || 0) * 4 + (a.age <= 23 ? 10 : 0) + (a.transferListed ? 35 : 0);
+      const scoreB = getPlayerOverallRating(b) * 1.5 + (b.goals || 0) * 4 + (b.age <= 23 ? 10 : 0) + (b.transferListed ? 35 : 0);
+      return scoreB - scoreA;
+    });
+    const pickPool = availableCandidates.slice(0, Math.min(6, availableCandidates.length));
+    target = pickPool[randInt(0, pickPool.length - 1)];
+  }
+  if (!target) return false;
+
+  return Boolean(generateIncomingOfferForPlayer(target));
 }
 
 /**
@@ -8757,6 +8857,14 @@ function handleGmDutyAction(actionKey) {
     return;
   }
 
+  if (actionKey && actionKey.startsWith('open-retirement-consult:')) {
+    const pid = actionKey.slice('open-retirement-consult:'.length);
+    if (pid && typeof openRetirementConsultationModal === 'function') {
+      openRetirementConsultationModal(pid);
+    }
+    return;
+  }
+
   if (actionKey === 'open-initial-staff-setup') {
     if (typeof openInitialStaffSetupModal === 'function') {
       openInitialStaffSetupModal(getPlayerClub(), { mode: 'staff' });
@@ -9553,6 +9661,15 @@ function startNextSeason() {
   gameState.pendingMegaOffer = null;
   gameState.pendingGmJobOffers = [];
   gameState.pendingLineupConsultation = null;
+  gameState.pendingRetirementConsultations = [];
+  if (typeof getAllManagedLeagueClubs === 'function') {
+    for (const mc of getAllManagedLeagueClubs()) {
+      if (!mc || !Array.isArray(mc.players)) continue;
+      mc.players.forEach(pl => {
+        if (pl && pl.retirementStatus) pl.retirementStatus = null;
+      });
+    }
+  }
   gameState.pendingBoardCrisis = false;
   gameState.deadlineDayState = null;
   gameState.windowTransferRecap = { signings: [], departures: [] };
@@ -12267,6 +12384,16 @@ function renderRoster() {
       }
     }
 
+    // 汎用「売却放出リスト」ボタン（レンタル契約中を除く全自クラブ現役選手）
+    let transferListingBtnHtml = '';
+    if (!p.isRetired && (!p.loanStatus || (!p.loanStatus.isLoan && !p.loanStatus.isLoanOut))) {
+      if (p.transferListed) {
+        transferListingBtnHtml = `<button type="button" class="btn btn-outline btn-sm btn-transfer-listing" data-transfer-list-id="${p.id}" title="売却放出リストから解除" style="color:#f39c12;border-color:#f39c12;">放出解除</button>`;
+      } else {
+        transferListingBtnHtml = `<button type="button" class="btn btn-secondary btn-sm btn-transfer-listing" data-transfer-list-id="${p.id}" title="他クラブからの完全移籍オファーを受け付ける売却放出リストへ登録">放出リスト</button>`;
+      }
+    }
+
 
 
     let fitBadge = '';
@@ -12292,6 +12419,9 @@ function renderRoster() {
     const loanInBadge = p.loanStatus?.isLoan ? '<span class="sub-badge badge-loan">LOAN</span>' : '';
     const loanOutBadge = p.loanStatus?.isLoanOut ? `<span class="sub-badge badge-loanout">レンタル中(${p.loanStatus.toClubName})</span>` : '';
     const loanListedBadge = (p.isLoanListed && !p.loanStatus?.isLoanOut) ? '<span class="sub-badge badge-loanlisted">レンタル募集中</span>' : '';
+    const retireOrListingBadge = typeof buildPlayerRetirementOrListingLabelHtml === 'function'
+      ? buildPlayerRetirementOrListingLabelHtml(p)
+      : '';
     const preDepartBadge = p.preContractDeparture ? `<span class="sub-badge badge-refused">来季流出(${p.preContractDeparture.toClubName})</span>` : '';
 
     const ovrTierCls = getOvrTierClass(effOvr);
@@ -12340,7 +12470,7 @@ function renderRoster() {
           <button type="button" class="player-name-link clickable-player-name" data-profile-id="${p.id}" title="クリックで選手詳細プロフィールを表示">
             ${getPlayerAvatarHtml(p, playerClub, 'avatar-sm table-avatar')}<span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span> <span class="player-name-text">${p.name}</span>
           </button>
-          ${hgTag}${u21Tag}${fitBadge}${trainingBadge}${injuryBadge}${refusedBadge}${moraleBadge}${loanInBadge}${loanOutBadge}${loanListedBadge}${preDepartBadge}
+          ${hgTag}${u21Tag}${fitBadge}${trainingBadge}${injuryBadge}${refusedBadge}${moraleBadge}${loanInBadge}${loanOutBadge}${loanListedBadge}${retireOrListingBadge}${preDepartBadge}
         </td>
         <td class="col-num" style="white-space:nowrap;">${p.age}歳</td>
         <td class="col-num">${ovrDisplay}</td>
@@ -12359,6 +12489,7 @@ function renderRoster() {
         <td class="col-action">
           <div class="action-btn-group action-btn-grid">
             <div class="action-slot slot-extend">${extendBtnHtml}</div>
+            <div class="action-slot slot-transfer">${transferListingBtnHtml}</div>
             <div class="action-slot slot-loan">${loanListingBtnHtml}</div>
             <div class="action-slot slot-release">
               <button type="button" class="btn btn-danger btn-sm btn-release-player" data-release-id="${p.id}" ${canRelease ? '' : 'disabled'}>
@@ -13908,6 +14039,20 @@ function renderGmDuties() {
       desc: lc.dutyDesc || '監督または選手から起用法に関する相談が届いています',
       action: 'open-lineup-consultation'
     });
+  }
+  if (Array.isArray(gameState.pendingRetirementConsultations) && gameState.pendingRetirementConsultations.length > 0 && !gameState.isSeasonOver && !gameState.isGameOver) {
+    for (const rc of gameState.pendingRetirementConsultations) {
+      if (!rc || !rc.playerId) continue;
+      const rcPlayer = (playerClub.players || []).find(p => p && p.id === rc.playerId && !p.isRetired && p.retirementStatus === 'considering');
+      if (!rcPlayer) continue;
+      duties.push({
+        level: 'recommended',
+        badge: '進退',
+        title: `進退相談：${rcPlayer.name} (${rcPlayer.age}歳)`,
+        desc: '現役続行・引退・売却を判断',
+        action: `open-retirement-consult:${rcPlayer.id}`
+      });
+    }
   }
   const starters = playerClub.players.filter(p => p.isStarter);
   const injuredStarters = starters.filter(p => p.injuryWeeks > 0);
@@ -16942,13 +17087,29 @@ function openPlayerProfileModal(playerId) {
         ${isInShortlist(p.id) ? 'ターゲット登録済' : 'ターゲットに追加'}
       </button>
     </div>`;
-  })() : (isMyClubPlayer && !isCandidate && !(p.loanStatus && p.loanStatus.isLoan) ? `
-    <div class="profile-ability-actions">
-      <button type="button" class="btn btn-secondary btn-sm mono" data-profile-direct-renewal="${p.id}" ${p.contractRefused ? 'disabled' : ''} style="width: 100%; font-weight: 700; padding: 8px 12px;">
-        ${p.contractRefused ? '契約延長交渉打ち切り済' : '契約延長交渉を開く'}
+  })() : (isMyClubPlayer && !isCandidate && !(p.loanStatus && p.loanStatus.isLoan) ? (() => {
+    const isOutOnLoan = Boolean(p.loanStatus && p.loanStatus.isLoanOut);
+    const listBtnLabel = p.transferListed ? '放出リスト解除' : '売却放出リスト';
+    const loanEligible = p.age <= 22 && !p.isStarter && !isOutOnLoan;
+    const loanBtnLabel = p.isLoanListed ? 'レンタル解除' : 'レンタルリスト';
+    const loanActionBtn = loanEligible
+      ? `<button type="button" class="btn btn-secondary btn-sm mono" data-profile-loan-list="${p.id}" style="flex: 1; font-weight: 700; padding: 8px 10px;">${loanBtnLabel}</button>`
+      : '';
+    const retireActionBtn = p.retirementStatus === 'considering'
+      ? `<button type="button" class="btn btn-primary btn-sm mono" data-profile-retirement-consult="${p.id}" style="flex: 1; font-weight: 700; padding: 8px 10px;">進退相談を開く</button>`
+      : '';
+    return `
+    <div class="profile-ability-actions" style="flex-wrap: wrap;">
+      ${retireActionBtn}
+      <button type="button" class="btn btn-secondary btn-sm mono" data-profile-direct-renewal="${p.id}" ${p.contractRefused ? 'disabled' : ''} style="flex: 1; font-weight: 700; padding: 8px 10px;">
+        ${p.contractRefused ? '契約延長打ち切り済' : '契約延長交渉'}
       </button>
-    </div>
-  ` : '')));
+      <button type="button" class="btn btn-secondary btn-sm mono" data-profile-transfer-list="${p.id}" ${isOutOnLoan ? 'disabled' : ''} style="flex: 1; font-weight: 700; padding: 8px 10px;">
+        ${listBtnLabel}
+      </button>
+      ${loanActionBtn}
+    </div>`;
+  })() : '')));
 
   const canRevealProfileMeta = Boolean(scoutView.isScouted || isMyClubPlayer || isYouth);
   const growthCurveDisplay = canRevealProfileMeta
@@ -17096,7 +17257,7 @@ function openPlayerProfileModal(playerId) {
                 </div>
               </div>
               <div class="mono" style="margin-top:8px; display:flex; justify-content:space-between; gap:8px; font-size:11.5px;">
-                <span class="text-muted">${roleStatusText}</span>
+                <span class="text-muted">${roleStatusText}${typeof buildPlayerRetirementOrListingLabelHtml === 'function' ? buildPlayerRetirementOrListingLabelHtml(p) : ''}</span>
                 <span class="${conditionClass} font-bold wage-nowrap">${conditionText}</span>
               </div>
             </div>
@@ -17240,6 +17401,38 @@ function openPlayerProfileModal(playerId) {
       btnDirectRenewal.addEventListener('click', (e) => {
         e.stopPropagation();
         openContractNegotiationModal(btnDirectRenewal.dataset.profileDirectRenewal);
+      });
+    }
+    const btnProfileTransferList = bodyEl.querySelector('[data-profile-transfer-list]');
+    if (btnProfileTransferList) {
+      btnProfileTransferList.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const pid = btnProfileTransferList.dataset.profileTransferList;
+        if (typeof toggleTransferListing === 'function' && toggleTransferListing(pid)) {
+          openPlayerProfileModal(pid);
+        }
+      });
+    }
+    const btnProfileLoanList = bodyEl.querySelector('[data-profile-loan-list]');
+    if (btnProfileLoanList) {
+      btnProfileLoanList.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const pid = btnProfileLoanList.dataset.profileLoanList;
+        if (typeof toggleLoanListing === 'function') {
+          toggleLoanListing(pid);
+          openPlayerProfileModal(pid);
+        }
+      });
+    }
+    const btnProfileRetireConsult = bodyEl.querySelector('[data-profile-retirement-consult]');
+    if (btnProfileRetireConsult) {
+      btnProfileRetireConsult.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const pid = btnProfileRetireConsult.dataset.profileRetirementConsult;
+        closePlayerProfileModal();
+        if (typeof openRetirementConsultationModal === 'function') {
+          openRetirementConsultationModal(pid);
+        }
       });
     }
     const btnProfileScout = bodyEl.querySelector('[data-profile-scout-dispatch]');
@@ -19033,6 +19226,15 @@ function initGame() {
       if (loanListBtn) {
         e.stopPropagation();
         toggleLoanListing(loanListBtn.dataset.loanListId);
+        return;
+      }
+
+      const transferListBtn = e.target.closest('.btn-transfer-listing');
+      if (transferListBtn) {
+        e.stopPropagation();
+        if (typeof toggleTransferListing === 'function') {
+          toggleTransferListing(transferListBtn.dataset.transferListId);
+        }
         return;
       }
 
@@ -25359,7 +25561,7 @@ function openLineupConsultationModal(consultation) {
       onClick: () => resolveLineupConsultationDecision(consultation, ch.key)
     }));
     dramaActions.push({
-      label: 'あとで判断（保留）',
+      label: 'あとで判断',
       className: 'btn btn-secondary',
       onClick: () => resolveLineupConsultationDecision(consultation, 'defer')
     });
@@ -25438,7 +25640,7 @@ function openLineupConsultationModal(consultation) {
         onClick: () => resolveLineupConsultationDecision(consultation, 'decline')
       },
       {
-        label: '作戦ボードで確認（保留）',
+        label: '作戦ボードで確認',
         className: 'btn btn-secondary',
         onClick: () => resolveLineupConsultationDecision(consultation, 'defer')
       }
@@ -31888,7 +32090,7 @@ function openGmJobOfferModal() {
   const curClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
   if (subEl) {
     subEl.textContent = offers.length > 0
-      ? `${curClub ? curClub.name : '現クラブ'}での手腕を評価するクラブからの招聘オファーが届いています（通算年別ヒストリーは引継）`
+      ? `${curClub ? curClub.name : '現クラブ'}での手腕を評価するクラブからの招聘オファーが届いています`
       : '現在届いている他クラブからのGM就任オファーはありません。';
   }
 
@@ -32026,4 +32228,324 @@ if (typeof document !== 'undefined') {
   } else {
     bindGmJobOfferModalEvents();
   }
+}
+
+// ==========================================================================
+// 拡張: 汎用「売却放出リスト」表示・シーズン中引退相談（引き留め / 受け入れ / 売却）
+// ==========================================================================
+function buildPlayerRetirementOrListingLabelHtml(player) {
+  if (!player) return '';
+  if (player.retirementStatus === 'considering') {
+    return '<span class="roster-status-inline is-retire-considering">引退検討中</span>';
+  }
+  if (player.retirementStatus === 'accepted') {
+    return '<span class="roster-status-inline is-retire-accepted">今季限り引退</span>';
+  }
+  if (player.retirementStatus === 'persuaded') {
+    return '<span class="roster-status-inline is-retire-persuaded">現役続行</span>';
+  }
+  if (player.retirementStatus === 'transfer_pushed') {
+    return '<span class="roster-status-inline is-retire-sell">売却方針</span>';
+  }
+  if (player.transferListed && !(player.loanStatus && player.loanStatus.isLoanOut)) {
+    return '<span class="roster-status-inline is-transfer-listed">放出リスト</span>';
+  }
+  return '';
+}
+
+function evaluateMidseasonRetirementConsultations(dayObj) {
+  if (!dayObj || gameState.isGameOver || gameState.isSeasonOver) return false;
+  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!playerClub || !Array.isArray(playerClub.players)) return false;
+
+  const m = Number(dayObj.month || 0);
+  const d = Number(dayObj.day || 0);
+  const inWindow = (m === 12 && d >= 5) || (m === 1 && d <= 15);
+  if (!inWindow) return false;
+
+  if (!Array.isArray(gameState.pendingRetirementConsultations)) {
+    gameState.pendingRetirementConsultations = [];
+  }
+  const sNum = gameState.season || 1;
+  const seasonChosenCount = (playerClub.players || []).filter(p =>
+    p && !p.isRetired && p._retireTriggeredSeason === sNum
+  ).length;
+  if (seasonChosenCount >= 2) return false;
+
+  const candidates = (playerClub.players || [])
+    .filter(p => p && !p.isRetired && (p.age || 0) >= 33 && p._retireEvalSeason !== sNum)
+    .map(p => {
+      const score = (typeof calculateRetirementConsultationScore === 'function')
+        ? calculateRetirementConsultationScore(p, playerClub)
+        : { eligible: false, prob: 0, priority: 0 };
+      return { player: p, score };
+    })
+    .filter(item => item.score && item.score.eligible)
+    .sort((a, b) => b.score.priority - a.score.priority);
+
+  if (candidates.length === 0) return false;
+
+  // 1日に1名まで優先度順に評価（該当シーズンは1人1回判定して自然なタイミングに分散）
+  let pickedPlayer = null;
+  for (const item of candidates) {
+    item.player._retireEvalSeason = sNum;
+    if (Math.random() < item.score.prob) {
+      pickedPlayer = item.player;
+      break;
+    }
+    // 1日あたりの過剰抽選を避けるため1日最大2名判定したら翌日へ持ち越し
+    if (Math.random() < 0.55) break;
+  }
+  if (!pickedPlayer) return false;
+
+  pickedPlayer._retireTriggeredSeason = sNum;
+  pickedPlayer.retirementStatus = 'considering';
+  if (!gameState.pendingRetirementConsultations.some(x => x && x.playerId === pickedPlayer.id)) {
+    gameState.pendingRetirementConsultations.push({
+      playerId: pickedPlayer.id,
+      season: sNum,
+      createdDayIndex: dayObj.dayIndex || gameState.currentDayIndex || 0
+    });
+  }
+
+  if (typeof addDailyLog === 'function') {
+    addDailyLog(`【進退相談】${pickedPlayer.pos} #${pickedPlayer.squadNumber || '-'} ${pickedPlayer.name} (${pickedPlayer.age}歳) が今季限りでの現役引退を検討しています。`);
+  }
+  if (typeof addInboxMessage === 'function') {
+    addInboxMessage({
+      senderType: 'board',
+      senderName: '強化部門',
+      title: `進退相談：${pickedPlayer.name} (${pickedPlayer.age}歳)`,
+      body: `ベテランの ${pickedPlayer.name} が今季終了後の現役引退を検討しているとの相談が届きました。本部のタスクから引き留め・受け入れ・売却を判断してください。`,
+      actionType: `open-retirement-consult:${pickedPlayer.id}`,
+      actionLabel: '相談を開く'
+    });
+  }
+
+  if (!isFastForwardingSeason && typeof stopAdvancingCalendar === 'function') {
+    stopAdvancingCalendar();
+    openRetirementConsultationModal(pickedPlayer.id);
+    return true;
+  }
+  return false;
+}
+
+function openRetirementConsultationModal(playerId) {
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!club || typeof showSecretaryModal !== 'function') return false;
+  const p = (club.players || []).find(x => x && x.id === playerId && !x.isRetired);
+  if (!p) return false;
+
+  const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : '-';
+  const mv = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(p) : 0;
+  const clubStats = (p._clubSeasonStats && typeof p._clubSeasonStats === 'object') ? p._clubSeasonStats : null;
+  const hofRec = (gameState.clubHallOfFame && gameState.clubHallOfFame.players && gameState.clubHallOfFame.players[p.id]) || null;
+  const totalClubApps = Number((hofRec && hofRec.apps) || (clubStats && clubStats.apps) || p.appearances || 0);
+  const totalClubGoals = Number((hofRec && hofRec.goals) || (clubStats && clubStats.goals) || p.goals || 0);
+  const wageNow = p.wage || Math.max(1, Math.round((p.salary || 0) / 52));
+
+  const detailHtml = `
+    <div class="gm-modal-flat-list">
+      <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">選手・能力</span><span class="gm-modal-flat-val mono">${escapeCommHtml(p.pos)} #${p.squadNumber || '-'} ${escapeCommHtml(p.fullName || p.name)} / OVR ${ovr}</span></div>
+      <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">年齢・残契約</span><span class="gm-modal-flat-val mono">${p.age}歳 / 残${p.contractYears || 0}年 (${formatWage(wageNow)})</span></div>
+      <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">今季成績 / クラブ通算</span><span class="gm-modal-flat-val mono">${p.appearances || 0}試 ${p.goals || 0}G ${p.assists || 0}A / 通算 ${totalClubApps}試 ${totalClubGoals}G</span></div>
+      <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">現在市場価値</span><span class="gm-modal-flat-val mono accent-gold">${formatMoney(mv)}</span></div>
+    </div>
+  `;
+
+  showSecretaryModal({
+    speaker: {
+      kind: 'player',
+      person: p,
+      name: p.fullName || p.name,
+      roleLabel: `#${p.squadNumber || '-'} ${p.pos}`,
+      club
+    },
+    topic: '現役引退の進退相談',
+    title: `${p.name} からの進退相談`,
+    speech: `GM、今シーズン終了後に現役を引退すべきか真剣に考えています。チームでの立ち位置や今後のクラブ方針を踏まえ、GMのご判断をお聞かせください。`,
+    detailHtml,
+    actions: [
+      {
+        label: '現役続行を説得する',
+        className: 'btn btn-primary',
+        onClick: () => resolveRetirementConsultationDecision(p.id, 'persuade')
+      },
+      {
+        label: '引退を受け入れて花道を用意する',
+        className: 'btn btn-primary',
+        onClick: () => resolveRetirementConsultationDecision(p.id, 'accept')
+      },
+      {
+        label: '売却放出リストへ登録する',
+        className: 'btn btn-primary',
+        onClick: () => resolveRetirementConsultationDecision(p.id, 'sell')
+      },
+      {
+        label: 'あとで判断',
+        className: 'btn btn-secondary',
+        onClick: () => resolveRetirementConsultationDecision(p.id, 'defer')
+      }
+    ]
+  });
+  return true;
+}
+
+function resolveRetirementConsultationDecision(playerId, decision, forceOutcome = null) {
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!club) return { ok: false };
+  const p = (club.players || []).find(x => x && x.id === playerId && !x.isRetired);
+  if (!p) return { ok: false };
+
+  if (decision === 'defer') {
+    if (typeof addDailyLog === 'function') {
+      addDailyLog(`【進退相談・保留】${p.name} の引退相談を一旦保留にしました。本部タスクから再確認できます。`);
+    }
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof saveGameToStorage === 'function') saveGameToStorage(false);
+    return { ok: true, decision: 'defer' };
+  }
+
+  // 保留リストから解決済みとして除去
+  if (Array.isArray(gameState.pendingRetirementConsultations)) {
+    gameState.pendingRetirementConsultations = gameState.pendingRetirementConsultations.filter(x => x && x.playerId !== p.id);
+  }
+
+  let resultOutcome = decision;
+  if (decision === 'persuade') {
+    const chance = typeof calculateRetirementPersuasionChance === 'function'
+      ? calculateRetirementPersuasionChance(p, club)
+      : 0.5;
+    const succeeded = forceOutcome === 'success'
+      ? true
+      : (forceOutcome === 'fail' ? false : (Math.random() < chance));
+
+    if (succeeded) {
+      resultOutcome = 'persuaded';
+      p.retirementStatus = 'persuaded';
+      p.persuadedRetirementCount = Number(p.persuadedRetirementCount || 0) + 1;
+      p.morale = clamp(Math.round((p.morale || 75) + 8), 10, 99);
+      if (typeof adjustClubSupporters === 'function') adjustClubSupporters(club, 40);
+
+      let renewedMsg = '';
+      if ((p.contractYears || 0) <= 1) {
+        const oldWage = p.wage || Math.max(5, Math.round((p.salary || 260) / 52));
+        const newWage = Math.max(5, Math.round(oldWage * 0.9));
+        p.wage = newWage;
+        p.salary = newWage * 52;
+        p.contractYears = Math.max(2, (p.contractYears || 0) + 1);
+        p.contractRefused = false;
+        renewedMsg = `来季1年契約延長（週給 ${formatWage(newWage)}）にも合意しました。`;
+      }
+      if (typeof calculateClubChemistryAndFamiliarity === 'function') {
+        calculateClubChemistryAndFamiliarity(club);
+      }
+      if (typeof addDailyLog === 'function') {
+        addDailyLog(`【現役続行合意】${p.name} がGMの説得に応じ、今季末の引退を撤回しました。${renewedMsg}`);
+      }
+      if (typeof addNewsItem === 'function') {
+        addNewsItem({
+          category: 'チームニュース',
+          headline: `${club.name} の ${p.name} が現役続行を決断`,
+          lead: `引退を検討していたベテランがGMの熱意に応え、来季もピッチに立ち続ける意志を固めた。${renewedMsg}`,
+          highlight: true,
+          clubId: club.id
+        });
+      }
+      if (typeof showToast === 'function') {
+        showToast(`${p.name} の引き留めに成功しました。${renewedMsg}`, 'success');
+      }
+    } else {
+      resultOutcome = 'persuade_failed';
+      p.retirementStatus = 'accepted';
+      p.morale = clamp(Math.round((p.morale || 75) + 4), 10, 99);
+      if (typeof addDailyLog === 'function') {
+        addDailyLog(`【引退決意堅く】${p.name} はGMの慰留に感謝しつつも、今季限りでの現役引退を決断しました。`);
+      }
+      if (typeof showToast === 'function') {
+        showToast(`${p.name} は慰留に感謝しつつ、今季限りでの引退を選択しました`, 'info');
+      }
+    }
+  } else if (decision === 'accept') {
+    resultOutcome = 'accepted';
+    p.retirementStatus = 'accepted';
+    p.morale = clamp(Math.round((p.morale || 75) + 12), 10, 99);
+    (club.players || []).forEach(pl => {
+      if (!pl || pl.isRetired || pl.id === p.id || (pl.loanStatus && pl.loanStatus.isLoanOut)) return;
+      pl.morale = clamp(Math.round((pl.morale || 75) + 2), 10, 99);
+    });
+    if (typeof calculateClubChemistryAndFamiliarity === 'function') {
+      calculateClubChemistryAndFamiliarity(club);
+    }
+    if (typeof adjustClubSupporters === 'function') adjustClubSupporters(club, 120);
+    if (typeof addDailyLog === 'function') {
+      addDailyLog(`【引退受け入れ】${p.name} の決断を尊重し、今季末での引退を受け入れました。ラストシーズンを全力で送り出します。`);
+    }
+    if (typeof addNewsItem === 'function') {
+      addNewsItem({
+        category: '引退表明',
+        headline: `${p.name} が今季限りでの現役引退を表明`,
+        lead: `${club.name} との話し合いを経て決断。選手・サポーターはベテランの最終シーズンを称えている。`,
+        highlight: true,
+        clubId: club.id
+      });
+    }
+    if (typeof showToast === 'function') {
+      showToast(`${p.name} の今季限りでの引退を受け入れました`, 'success');
+    }
+  } else if (decision === 'sell') {
+    resultOutcome = 'transfer_pushed';
+    p.retirementStatus = 'transfer_pushed';
+    p.transferListed = true;
+    p.isLoanListed = false;
+    p.morale = clamp(Math.round((p.morale || 75) - 15), 10, 99);
+
+    const hofRec = (gameState.clubHallOfFame && gameState.clubHallOfFame.players && gameState.clubHallOfFame.players[p.id]) || null;
+    const totalClubApps = Number((hofRec && hofRec.apps) || p.appearances || 0);
+    if (totalClubApps >= 30) {
+      (club.players || []).forEach(pl => {
+        if (!pl || pl.isRetired || pl.id === p.id || (pl.loanStatus && pl.loanStatus.isLoanOut)) return;
+        pl.morale = clamp(Math.round((pl.morale || 75) - 2), 10, 99);
+      });
+      if (typeof adjustClubSupporters === 'function') adjustClubSupporters(club, -60);
+    }
+    if (typeof calculateClubChemistryAndFamiliarity === 'function') {
+      calculateClubChemistryAndFamiliarity(club);
+    }
+
+    const curDay = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
+    const isWindowOpen = Boolean(curDay && curDay.windowOpen);
+    let immediateOffer = null;
+    if (isWindowOpen && typeof generateIncomingOfferForPlayer === 'function') {
+      immediateOffer = generateIncomingOfferForPlayer(p, {
+        feeMultMin: 0.58,
+        feeMultMax: 0.82,
+        silentModal: true,
+        ignoreMaxQueue: true
+      });
+    }
+
+    if (typeof addDailyLog === 'function') {
+      addDailyLog(`【売却方針決定】${p.name} を売却放出リストに登録しました。${immediateOffer ? `${immediateOffer.buyerClubName} から移籍金 ${formatMoney(immediateOffer.offerFee)} のオファーが到着しています。` : '1月の冬市場開幕時に他クラブから買取オファーが届きます。'}`);
+    }
+    if (typeof addNewsItem === 'function') {
+      addNewsItem({
+        category: '移籍噂',
+        headline: `${club.name} がベテラン ${p.name} を売却放出リストに登録`,
+        lead: `進退相談の結果、クラブは現金化の道を選択。複数の移籍先候補が関心を寄せている。`,
+        highlight: true,
+        clubId: club.id
+      });
+    }
+    if (typeof showToast === 'function') {
+      showToast(immediateOffer
+        ? `${p.name} に ${immediateOffer.buyerClubName} から ${formatMoney(immediateOffer.offerFee)} の買取オファーが届きました`
+        : `${p.name} を売却放出リストに登録しました`,
+      'info');
+    }
+  }
+
+  if (typeof renderAll === 'function') renderAll();
+  if (typeof saveGameToStorage === 'function') saveGameToStorage(false);
+  return { ok: true, decision: resultOutcome };
 }

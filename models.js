@@ -3575,6 +3575,9 @@ function computeStatGrowth(player, isPlayerClub = false, clubContext = null) {
  * 33歳以上の選手の現役引退判定
  */
 function shouldPlayerRetire(player) {
+  if (!player) return false;
+  if (player.retirementStatus === 'persuaded') return false;
+  if (player.retirementStatus === 'accepted') return true;
   if (player.age < 33) return false;
   let baseProb = 0.25;
   if (player.age === 34) baseProb = 0.40;
@@ -3587,6 +3590,92 @@ function shouldPlayerRetire(player) {
   if (normCurve === 'fragile_genius') baseProb += 0.10;
 
   return Math.random() < baseProb;
+}
+
+/**
+ * シーズン中の現役引退相談（検討）対象スコア・確率を算出
+ * 年齢が上がるほど確率が上がり、出場機会や市場価値は年齢に応じて優先度と確率を調整する
+ */
+function calculateRetirementConsultationScore(player, club = null) {
+  if (!player || player.isRetired || (player.age || 0) < 33) {
+    return { eligible: false, prob: 0, priority: 0 };
+  }
+  if (player.loanStatus && (player.loanStatus.isLoan || player.loanStatus.isLoanOut)) {
+    return { eligible: false, prob: 0, priority: 0 };
+  }
+  if (player.retirementStatus) {
+    return { eligible: false, prob: 0, priority: 0 };
+  }
+
+  const age = Number(player.age || 33);
+  let prob = 0.26;
+  if (age === 34) prob = 0.42;
+  else if (age === 35) prob = 0.62;
+  else if (age >= 36) prob = 0.84 + Math.min(0.10, (age - 36) * 0.04);
+
+  const normCurve = typeof normalizeGrowthCurveId === 'function' ? normalizeGrowthCurveId(player.growthCurve) : player.growthCurve;
+  if (normCurve === 'late_bloom' || normCurve === 'steady_iron') prob -= 0.12;
+  if (normCurve === 'early_fade') prob += 0.12;
+  if (normCurve === 'fragile_genius') prob += 0.08;
+
+  const prevPersuaded = Number(player.persuadedRetirementCount || 0);
+  prob += prevPersuaded * 0.18;
+
+  const apps = Number(player.appearances || 0);
+  const activeStarter = Boolean(player.isStarter) || apps >= 12;
+  const mv = typeof calculatePlayerMarketValue === 'function' ? Number(calculatePlayerMarketValue(player) || 0) : 0;
+  const highValue = mv >= 5000;
+  const midValue = mv >= 1800;
+
+  let priority = (age - 32) * 18 + prevPersuaded * 12;
+
+  if (age <= 34) {
+    // 33〜34歳で出場機会が多い・価値が残る選手は「まだやれる」ため確率はやや抑えつつ、相談対象としての優先度を上げる
+    if (activeStarter) {
+      prob -= 0.08;
+      priority += 32;
+    }
+    if (highValue) {
+      prob -= 0.06;
+      priority += 28;
+    } else if (midValue) {
+      priority += 14;
+    }
+  } else {
+    // 35歳以降は年齢上昇に応じて確率も上がり、主力・有価値選手ほど重要な決断対象として優先度を高くする
+    prob += Math.min(0.12, (age - 34) * 0.05);
+    if (activeStarter) priority += 26 + (age - 34) * 6;
+    if (highValue) priority += 24 + (age - 34) * 5;
+    else if (midValue) priority += 12;
+  }
+
+  return {
+    eligible: true,
+    prob: clamp(prob, 0.08, 0.96),
+    priority
+  };
+}
+
+/**
+ * 現役引退を検討している選手の引き留め成功率（0.10〜0.92）を算出
+ */
+function calculateRetirementPersuasionChance(player, club = null) {
+  if (!player) return 0.5;
+  const age = Number(player.age || 33);
+  let chance = 0.72;
+  if (age === 34) chance = 0.58;
+  else if (age === 35) chance = 0.42;
+  else if (age >= 36) chance = 0.24 - Math.min(0.08, (age - 36) * 0.04);
+
+  if (player.isStarter || (player.appearances || 0) >= 12) chance += 0.12;
+  if ((player.morale || 70) >= 80) chance += 0.08;
+  if (club && typeof club.rank === 'number' && typeof club.targetRank === 'number' && club.rank > 0 && club.rank <= club.targetRank) {
+    chance += 0.06;
+  }
+  const prevPersuaded = Number(player.persuadedRetirementCount || 0);
+  chance -= prevPersuaded * 0.25;
+
+  return clamp(chance, 0.10, 0.92);
 }
 
 // ==========================================================================
