@@ -62,7 +62,7 @@ class TestBalanceAndTactics(unittest.TestCase):
         self.assertIn('estGuaranteedEndRev', self.models_js)
         self.assertIn('initialFunds: 298000', self.data_js)
         self.assertIn('initialFunds: 94000', self.data_js)
-        self.assertIn('club.funds = 28000;', self.comp_js)
+        self.assertIn('20000 + Math.max(0, d2Power - 66) * 2800', self.comp_js)
 
     def test_6_manager_delegation_default_on_fatigue_and_bench_selection(self):
         """監督一任デフォルトON・疲労蓄積適正化・ベンチ枠動的選抜が実装されていること"""

@@ -1577,8 +1577,13 @@ function ensurePlayableClubStructure(club) {
   if (!Array.isArray(club.youthSquad) && typeof createYouthSquad === 'function') {
     club.youthSquad = createYouthSquad(usedNames);
   }
-  if (typeof club.funds !== 'number') club.funds = 28000;
-  if (typeof club.supporters !== 'number') club.supporters = 18000;
+  const d2Power = typeof club.basePower === 'number' ? club.basePower : 68;
+  if (typeof club.funds !== 'number') {
+    club.funds = Math.round((20000 + Math.max(0, d2Power - 66) * 2800) / 500) * 500;
+  }
+  if (typeof club.supporters !== 'number') {
+    club.supporters = Math.round((10500 + Math.max(0, d2Power - 66) * 1125) / 500) * 500;
+  }
   if (!club.formation) club.formation = '4-3-3';
   if (!club.tactic) club.tactic = 'counter';
   if (!club.manager && typeof MANAGERS_DATABASE !== 'undefined' && Array.isArray(MANAGERS_DATABASE) && MANAGERS_DATABASE.length > 0 && typeof createManager === 'function') {

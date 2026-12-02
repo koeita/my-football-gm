@@ -3911,7 +3911,7 @@ function ensurePlayerRealismFields(player, isStarterHint = false) {
 function getClubMaxSupporters(club) {
   if (!club) return 45000;
   const isD2 = club.division === 'd2' || club.tier === 'D2';
-  const initSup = club.initialSupporters || club.supporters || (isD2 ? 18000 : 26000);
+  const initSup = club.initialSupporters || club.supporters || (isD2 ? 14000 : 26000);
   if (club.isPlayer) {
     const stadiumLv = (typeof gameState !== 'undefined' && gameState.facilities && gameState.facilities.stadium)
       ? Math.max(1, Math.min(5, Number(gameState.facilities.stadium || 1)))
@@ -3923,12 +3923,12 @@ function getClubMaxSupporters(club) {
         stCap = stInfo.capacity;
       }
     }
-    const baseCap = Math.max(26000, Math.round(initSup * 1.15), Math.round(stCap * 1.05));
+    const baseCap = Math.max(isD2 ? 18000 : 26000, Math.round(initSup * 1.15), Math.round(stCap * 1.05));
     const lvBonus = (stadiumLv - 1) * 4500;
     return Math.min(75000, baseCap + lvBonus);
   }
   if (isD2) {
-    return Math.min(34000, Math.max(18000, Math.round(initSup * 1.15)));
+    return Math.min(24000, Math.max(12000, Math.round(initSup * 1.20)));
   }
   return Math.min(65000, Math.max(24000, Math.round(initSup * 1.25)));
 }
@@ -4332,11 +4332,11 @@ function ensureClubRealismFields(club) {
   ensureClubCommercialState(club);
   if (typeof club.initialSupporters !== 'number') {
     const isD2Init = club.division === 'd2' || club.tier === 'D2';
-    club.initialSupporters = club.supporters || (isD2Init ? 18000 : 26000);
+    club.initialSupporters = club.supporters || (isD2Init ? 14000 : 26000);
   }
   if (typeof club.basePower !== 'number') {
     const defMatch = (typeof CLUB_DEFINITIONS !== 'undefined' && Array.isArray(CLUB_DEFINITIONS) ? CLUB_DEFINITIONS.find(d => d.id === club.id) : null)
-      || (typeof CHAMPIONSHIP_CLUB_DEFINITIONS !== 'undefined' && Array.isArray(CHAMPIONSHIP_CLUB_DEFINITIONS) ? CHAMPIONSHIP_CLUB_DEFINITIONS.find(d => d.id === club.id) : null)
+      || (typeof CHAMPIONSHIP_CLUBS_DEFINITIONS !== 'undefined' && Array.isArray(CHAMPIONSHIP_CLUBS_DEFINITIONS) ? CHAMPIONSHIP_CLUBS_DEFINITIONS.find(d => d.id === club.id) : null)
       || (typeof getEuropeanMajorClubDefinitions === 'function' ? getEuropeanMajorClubDefinitions().find(d => d.id === club.id) : null);
     if (defMatch && typeof defMatch.basePower === 'number') {
       club.basePower = defMatch.basePower;
@@ -4345,7 +4345,13 @@ function ensureClubRealismFields(club) {
   if (typeof club.reputation !== 'number') {
     const bp = typeof club.basePower === 'number' ? club.basePower : 70;
     const isD2 = club.division === 'd2' || club.tier === 'D2';
-    club.reputation = clamp(Math.round((bp - 50) * 180 + (isD2 ? 1200 : 2800)), 1200, 9500);
+    if (isD2) {
+      const isD2OvrScale = String(club.id || '').startsWith('c') || bp >= 64;
+      const effBp = isD2OvrScale ? Math.max(50, bp - 14) : Math.max(50, bp);
+      club.reputation = clamp(Math.round((effBp - 50) * 180 + 1600), 1200, 4200);
+    } else {
+      club.reputation = clamp(Math.round((bp - 50) * 180 + 2800), 1200, 9500);
+    }
   }
   if (typeof club.tacticalFamiliarity !== 'number') club.tacticalFamiliarity = 75;
   if (typeof club.teamChemistry !== 'number') club.teamChemistry = 75;

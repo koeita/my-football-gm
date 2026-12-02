@@ -17684,7 +17684,7 @@ function getD2IntroClubDefinitions() {
       targetLabel,
       tier,
       initialFunds: Math.round((20000 + Math.max(0, power - 66) * 2800) / 500) * 500,
-      supporters: 14000 + Math.max(0, power - 66) * 3500,
+      supporters: Math.round((10500 + Math.max(0, power - 66) * 1125) / 500) * 500,
       defaultFormation: formations[idx % formations.length],
       defaultTactic: tactics[idx % tactics.length],
       desc: `${c.city}を本拠地にENG-D1昇格を目指すセカンドディビジョン所属クラブ。`,
