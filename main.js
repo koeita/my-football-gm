@@ -30555,6 +30555,7 @@ function generateEventSnsReactions(eventType, ctx = {}) {
     const oppScore = isHome ? (md.awayScore || 0) : (md.homeScore || 0);
     const oppClub = isHome ? md.awayClub : md.homeClub;
     const oppName = oppClub ? oppClub.name : '相手クラブ';
+    const oppTag = oppClub ? `#${typeof getClubShortCode === 'function' ? getClubShortCode(oppClub) : 'OPP'}` : clubTag;
     const userWon = (md.pkHome != null && md.pkAway != null) ? Boolean(md.userWon) : (myScore > oppScore);
     const userDraw = !userWon && (md.pkHome == null) && myScore === oppScore;
     const outcome = userWon ? 'win' : (userDraw ? 'draw' : 'loss');
@@ -30627,7 +30628,7 @@ function generateEventSnsReactions(eventType, ctx = {}) {
           displayName: rival.displayName,
           handle: rival.handle,
           body: `${playerClub.name}はやはり勝負強いな…。うちもチャンスはあったが決め切れず悔しい敗戦。次の直接対決では必ずリベンジする。`,
-          tags: [clubTag],
+          tags: [oppTag],
           likes: 88 * fanPopScale,
           reposts: 12,
           replies: 14,
@@ -30694,7 +30695,7 @@ function generateEventSnsReactions(eventType, ctx = {}) {
           displayName: rival.displayName,
           handle: rival.handle,
           body: `互いに譲らない${myScore}-${oppScore}のドロー。${playerClub.name}相手の勝点1は悪くない結果だが、あと一歩で勝ち点3も見えていた。`,
-          tags: [clubTag],
+          tags: [oppTag],
           likes: 76 * fanPopScale,
           reposts: 9,
           replies: 10,
@@ -30744,7 +30745,7 @@ function generateEventSnsReactions(eventType, ctx = {}) {
           displayName: rival.displayName,
           handle: rival.handle,
           body: `${playerClub.name}に${oppScore}-${myScore}で勝利！内容でもしっかり上回れて、サポーターとして最高の週末になった。`,
-          tags: [clubTag],
+          tags: [oppTag],
           likes: 145 * fanPopScale,
           reposts: 28,
           replies: 22,
