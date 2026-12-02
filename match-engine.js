@@ -4197,7 +4197,7 @@ function startMatchLiveTimer() {
         );
         playMatchSfx('sfx_kick');
         if (isPlayerGoal) {
-          playMatchSfx('sfx_goal_cheer', { delayMs: isHomeGoal ? 60 : 75, volumeScale: isHomeGoal ? 1.0 : 0.78 });
+          playMatchSfx('sfx_goal_cheer', { delayMs: isHomeGoal ? 50 : 65, volumeScale: isHomeGoal ? 1.15 : 0.9 });
           if (ev.isDramaticFullscreen && isHomeGoal) {
             playMatchSfx('sfx_applause', { delayMs: 360, volumeScale: 0.72 });
           }
