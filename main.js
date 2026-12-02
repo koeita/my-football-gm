@@ -3809,15 +3809,105 @@ function showGmModal(opts, fromQueue = false) {
   const useDetailStep = isCharacterVnMode && hasDetail;
   const totalSteps = useDetailStep ? (pages.length + 1) : pages.length;
   let currentStepIdx = 0;
+  let isModalResolved = false;
+  let isTapAdvanceActive = false;
+  let suppressStageClick = false;
+  let suppressStageClickTimer = null;
+  let stagePointerDown = null;
 
   const actionsContainer = document.getElementById('modal-actions');
   const stickyFooter = overlay.querySelector('.gm-vn-sticky-footer');
+  const stageBody = overlay.querySelector('.gm-vn-stage-body');
   const inlinePromptEl = document.getElementById('gm-vn-inline-prompt');
   const nameplateRow = dialogueCard ? dialogueCard.querySelector('.gm-vn-nameplate-row') : null;
+  const IGNORED_TAP_SELECTOR = 'button:not([data-vn-page-next]), a, [data-consult-player-id], input, select, textarea';
+
+  const getActiveActionList = () => (Array.isArray(actions) && actions.length > 0)
+    ? actions
+    : [{ label: '確認', className: 'btn btn-primary', onClick: () => {} }];
+
+  const completeModalWithAction = (act) => {
+    if (isModalResolved || (act && act.disabled)) return false;
+    isModalResolved = true;
+    overlay.classList.add('hidden');
+    if (act && act.onClick) act.onClick();
+    flushNextGmModalOrUnlock();
+    return true;
+  };
+
+  const triggerTapAdvance = () => {
+    if (isModalResolved || overlay.classList.contains('hidden')) return false;
+    const actList = getActiveActionList();
+    const isSingleNextPrompt = actList.length === 1 && actList[0].isNextPrompt;
+    if (currentStepIdx < totalSteps - 1) {
+      if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_page');
+      currentStepIdx = Math.min(totalSteps - 1, currentStepIdx + 1);
+      renderDialoguePage();
+      return true;
+    }
+    if (isSingleNextPrompt) {
+      return completeModalWithAction(actList[0]);
+    }
+    return false;
+  };
+
+  if (stageBody) {
+    stageBody.onpointerdown = (e) => {
+      suppressStageClick = false;
+      if (suppressStageClickTimer) {
+        clearTimeout(suppressStageClickTimer);
+        suppressStageClickTimer = null;
+      }
+      if (!isTapAdvanceActive || e.isPrimary === false) {
+        stagePointerDown = null;
+        return;
+      }
+      if (e.pointerType === 'mouse' && e.button !== 0) {
+        stagePointerDown = null;
+        return;
+      }
+      const ignored = Boolean(e.target && e.target.closest && e.target.closest(IGNORED_TAP_SELECTOR));
+      stagePointerDown = { x: e.clientX, y: e.clientY, time: Date.now(), ignored };
+    };
+    stageBody.onpointerup = (e) => {
+      if (!isTapAdvanceActive || e.isPrimary === false) {
+        stagePointerDown = null;
+        return;
+      }
+      if (e.pointerType === 'mouse' && e.button !== 0) {
+        stagePointerDown = null;
+        return;
+      }
+      const down = stagePointerDown;
+      stagePointerDown = null;
+      const targetIgnored = Boolean(e.target && e.target.closest && e.target.closest(IGNORED_TAP_SELECTOR));
+      if (targetIgnored || (down && down.ignored)) return;
+      if (down && (Math.abs(e.clientX - down.x) >= 14 || Math.abs(e.clientY - down.y) >= 14)) return;
+      suppressStageClick = true;
+      if (suppressStageClickTimer) clearTimeout(suppressStageClickTimer);
+      suppressStageClickTimer = setTimeout(() => {
+        suppressStageClick = false;
+        suppressStageClickTimer = null;
+      }, 120);
+      e.preventDefault();
+      triggerTapAdvance();
+    };
+    stageBody.onpointercancel = () => {
+      stagePointerDown = null;
+    };
+    stageBody.onclick = (e) => {
+      if (!isTapAdvanceActive) return;
+      if (suppressStageClick) {
+        suppressStageClick = false;
+        return;
+      }
+      if (e.target && e.target.closest && e.target.closest(IGNORED_TAP_SELECTOR)) return;
+      triggerTapAdvance();
+    };
+  }
 
   const renderDialoguePage = () => {
     const isDetailStep = useDetailStep && currentStepIdx >= pages.length;
-    const stageBody = overlay.querySelector('.gm-vn-stage-body');
     if (stageBody) stageBody.scrollTop = 0;
     if (dialogueCard) dialogueCard.scrollTop = 0;
 
@@ -3863,9 +3953,7 @@ function showGmModal(opts, fromQueue = false) {
     }
 
     let singleTapNextBtn = null;
-    const actList = (Array.isArray(actions) && actions.length > 0)
-      ? actions
-      : [{ label: '確認', className: 'btn btn-primary', onClick: () => {} }];
+    const actList = getActiveActionList();
     const isSingleNextPrompt = actList.length === 1 && actList[0].isNextPrompt;
     const hasMoreSteps = currentStepIdx < totalSteps - 1;
     const useInlineTapAdvance = !isDetailStep && (hasMoreSteps || isSingleNextPrompt);
@@ -3892,23 +3980,19 @@ function showGmModal(opts, fromQueue = false) {
       if (hasMoreSteps) {
         const promptText = (useDetailStep && currentStepIdx === pages.length - 1) ? '詳細・確認へ' : 'タップで次へ';
         nextBtn.innerHTML = `<span>${promptText}</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
-        nextBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_page');
-          currentStepIdx = Math.min(totalSteps - 1, currentStepIdx + 1);
-          renderDialoguePage();
-        });
       } else {
         const finalAct = actList[0];
         nextBtn.innerHTML = `<span>${escapeCommHtml(finalAct.label || 'タップで次へ')}</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
         if (finalAct.disabled) nextBtn.disabled = true;
-        nextBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          overlay.classList.add('hidden');
-          if (finalAct.onClick) finalAct.onClick();
-          flushNextGmModalOrUnlock();
-        });
       }
+      nextBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (suppressStageClick) {
+          suppressStageClick = false;
+          return;
+        }
+        triggerTapAdvance();
+      });
 
       singleTapNextBtn = nextBtn;
       navWrap.appendChild(nextBtn);
@@ -3948,6 +4032,7 @@ function showGmModal(opts, fromQueue = false) {
           btn.type = 'button';
           if (isSingleNextPrompt && !isDetailStep && !isCharacterVnMode) {
             btn.className = 'gm-vn-next-prompt-btn';
+            btn.dataset.vnPageNext = '1';
             btn.innerHTML = `<span>${escapeCommHtml(act.label || 'タップで次へ')}</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
             singleTapNextBtn = btn;
           } else if (isSingleNextPrompt && isDetailStep) {
@@ -3960,9 +4045,7 @@ function showGmModal(opts, fromQueue = false) {
           if (act.disabled) btn.disabled = true;
           btn.addEventListener('click', (e) => {
             e.stopPropagation();
-            overlay.classList.add('hidden');
-            if (act.onClick) act.onClick();
-            flushNextGmModalOrUnlock();
+            completeModalWithAction(act);
           });
           actionsContainer.appendChild(btn);
         });
@@ -3973,8 +4056,8 @@ function showGmModal(opts, fromQueue = false) {
           stickyFooter.classList.toggle('is-tap-advance', Boolean(singleTapNextBtn));
           stickyFooter.onclick = singleTapNextBtn
             ? (e) => {
-                if (e.target.closest('button')) return;
-                singleTapNextBtn.click();
+                if (e.target.closest('button:not([data-vn-page-next])')) return;
+                triggerTapAdvance();
               }
             : null;
         }
@@ -3984,14 +4067,13 @@ function showGmModal(opts, fromQueue = false) {
       }
     }
 
+    isTapAdvanceActive = Boolean(singleTapNextBtn);
+    if (stageBody) {
+      stageBody.classList.toggle('is-tap-advance', isTapAdvanceActive);
+    }
     if (dialogueCard) {
-      dialogueCard.classList.toggle('is-tap-advance', Boolean(singleTapNextBtn));
-      dialogueCard.onclick = singleTapNextBtn
-        ? (e) => {
-            if (e.target.closest('button, a, [data-consult-player-id]')) return;
-            singleTapNextBtn.click();
-          }
-        : null;
+      dialogueCard.classList.toggle('is-tap-advance', isTapAdvanceActive);
+      dialogueCard.onclick = null;
     }
   };
   renderDialoguePage();
@@ -24228,6 +24310,60 @@ function addNewsItem({ category = 'リーグ', headline = '', lead = '', body = 
 /**
  * 試合終了後のクラブ・注目選手スポーツニュース生成（試合詳報・選手特集）
  */
+function buildLongPostMatchNewsBody(playerClub, matchData, oppClub, myScore, oppScore, userWon, userDraw) {
+  const oppName = oppClub ? oppClub.name : '対戦相手';
+  const compLabel = matchData.compTitle || (matchData.week ? `第${matchData.week}節` : '公式戦');
+  const venueLabel = matchData.isPlayerHome ? 'ホーム' : 'アウェイ';
+  const attText = (matchData.isPlayerHome && matchData.commercialBreakdown && matchData.commercialBreakdown.totalAttendance)
+    ? `、${Number(matchData.commercialBreakdown.totalAttendance).toLocaleString()}人の大観衆が見守るなかで`
+    : 'で';
+
+  const p1 = userWon
+    ? `${compLabel}で${playerClub.name}が${venueLabel}${attText}${oppName}を${myScore}-${oppScore}で下し、価値ある勝点3を手にした。`
+    : (userDraw
+      ? `${compLabel}の${venueLabel}戦は互いに譲らず${myScore}-${oppScore}のドローに終わった。勝ち切りたい一戦だったが、両チームとも90分間集中を切らさなかった。`
+      : `${compLabel}の${venueLabel}戦は${oppName}の前に${myScore}-${oppScore}で屈する結果となった。試合の入りと決定力の差がスコアに表れた形だ。`);
+
+  const tacticLabels = {
+    possession: 'ボール保持を軸としたビルドアップ',
+    gegenpress: '前線からの激しいハイプレス',
+    counter: '鋭い縦へのカウンター',
+    wingplay: '両サイドからの厚みある攻撃',
+    balanced: '攻守のバランスを意識した試合運び'
+  };
+  const tacticPhrase = tacticLabels[playerClub.tactic] || 'チーム一丸の組織的なフットボール';
+  const momName = matchData.momPlayer ? (matchData.momPlayer.fullName || matchData.momPlayer.name) : null;
+  const scorersList = Array.isArray(matchData.homeGoals) || Array.isArray(matchData.awayGoals)
+    ? (matchData.isPlayerHome ? (matchData.homeGoals || []) : (matchData.awayGoals || [])).map(g => g && (g.scorerName || g.name)).filter(Boolean)
+    : [];
+  const uniqueScorers = [...new Set(scorersList)].slice(0, 3);
+  const scorerText = uniqueScorers.length > 0 ? `得点者には${uniqueScorers.join('、')}らが名を連ね、` : '';
+  const p2 = momName
+    ? `ピッチ上では${tacticPhrase}が随所に機能した。${scorerText}とりわけ攻守にわたる献身と決定的な働きを見せた${momName}がMOMに選出され、スタジアムから惜しみない拍手を浴びた。`
+    : `${tacticPhrase}を徹底した90分間は、球際の攻防でも見応え十分な展開となった。${scorerText}ベンチメンバーを含めた総力戦で試合を締めくくっている。`;
+
+  const inD2 = typeof isPlayerInSecondDivision === 'function' && isPlayerInSecondDivision();
+  const divCode = inD2 ? 'ENG-D2' : 'ENG-D1';
+  const table = inD2 && gameState.competitions && gameState.competitions.championship
+    ? [...gameState.competitions.championship.clubs].sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.gd || 0) - (a.gd || 0) || (b.gf || 0) - (a.gf || 0))
+    : (typeof getSortedStandings === 'function' ? getSortedStandings() : []);
+  const myRank = table.findIndex(c => c && c.id === playerClub.id) + 1;
+  const targetLabel = playerClub.targetLabel || `${playerClub.targetRank || 4}位以内`;
+  const gdSign = (playerClub.gd || 0) >= 0 ? `+${playerClub.gd || 0}` : `${playerClub.gd || 0}`;
+  const p3 = myRank > 0
+    ? `この結果を受け、${playerClub.name}は${divCode}で現在${myRank}位（勝点${playerClub.pts || 0} / 得失点差${gdSign}）。今季掲げる「${targetLabel}」の達成に向け、一戦ごとの勝点の重みが増している。`
+    : `カップ戦とリーグ戦が交錯する連戦のなか、チーム全体の選手層の厚さとコンディション維持が今後の結果に直結してくる局面だ。`;
+
+  const mgrName = (playerClub.manager && playerClub.manager.name) ? `${playerClub.manager.name}監督` : '指揮官';
+  const p4 = userWon
+    ? `試合後の${mgrName}は「選手たちが90分間狙い通りの規律を保ってくれた。満足しすぎず、次の公式戦へ良い準備を続けたい」と手応えを口にした。`
+    : (userDraw
+      ? `試合後の${mgrName}は「勝ち点1を持ち帰れたことは前向きだが、決め切る場面を逃した点は次節までの修正課題になる」と冷静に振り返った。`
+      : `試合後の${mgrName}は「結果を真摯に受け止め、失点場面と攻守の切り替えを映像で徹底的に見直す」と次戦での巻き返しを誓った。`);
+
+  return [p1, p2, p3, p4].join('\n\n');
+}
+
 function emitPostMatchTeamAndPlayerNews(playerClub, matchData, oppClub, myScore, oppScore, userWon, userDraw) {
   if (!playerClub || !matchData || typeof addNewsItem !== 'function') return;
   const oppName = oppClub ? oppClub.name : '対戦相手';
@@ -24251,7 +24387,7 @@ function emitPostMatchTeamAndPlayerNews(playerClub, matchData, oppClub, myScore,
     clubId: playerClub.id,
     headline: matchHeadline,
     lead: matchLead,
-    body: `${compLabel}の${oppName}戦（${matchData.isPlayerHome ? 'ホーム' : 'アウェイ'}）は${myScore}-${oppScore}で決着。${matchData.momPlayer ? `MOMには ${matchData.momPlayer.name} が選出された。` : '選手たちは次の公式戦へ向けコンディション調整に入る。'}`,
+    body: buildLongPostMatchNewsBody(playerClub, matchData, oppClub, myScore, oppScore, userWon, userDraw),
     actionLabel: '試合詳報',
     highlight: userWon
   });
@@ -24269,10 +24405,12 @@ function emitPostMatchTeamAndPlayerNews(playerClub, matchData, oppClub, myScore,
   }
 
   if (spotlight && ((gameState.totalPlayerMatchesPlayed || 0) % 2 === 1 || userWon || (matchData.momPlayer && matchData.momPlayer.id === spotlight.id))) {
-    const ovr = getPlayerOverallRating(spotlight);
     const avgRat = (spotlight.appearances || 0) > 0 && spotlight.totalRating
       ? (spotlight.totalRating / spotlight.appearances).toFixed(2)
       : null;
+    const spFull = spotlight.fullName || spotlight.name;
+    const statSentence = `今季ここまで${spotlight.appearances || 1}試合に出場し、${spotlight.goals || 0}得点・${spotlight.assists || 0}アシスト${avgRat ? `（平均評価点 ${avgRat}）` : ''}を記録しており、スカッド内でも確かな信頼を勝ち得ている。`;
+    const isMom = Boolean(matchData.momPlayer && matchData.momPlayer.id === spotlight.id);
     if ((spotlight.age || 25) <= 21) {
       addNewsItem({
         category: '選手',
@@ -24280,7 +24418,11 @@ function emitPostMatchTeamAndPlayerNews(playerClub, matchData, oppClub, myScore,
         playerId: spotlight.id,
         headline: `${playerClub.name}・${spotlight.name}、大舞台で意地見せる　単独取材に応じる`,
         lead: `${playerClub.name} · ${spotlight.age}歳 · ${spotlight.pos}`,
-        body: `期待の若手 ${spotlight.fullName || spotlight.name}（${spotlight.age}歳 / ${spotlight.pos}）が${compLabel}でも高い存在感を示した。「1試合ごとに手応えが増している」とさらなる活躍を誓った。`,
+        body: [
+          `期待の若手 ${spFull}（${spotlight.age}歳 / ${spotlight.pos}）が${compLabel}の${oppName}戦でも堂々たるパフォーマンスを披露した。${isMom ? '試合のMOMにも輝くなど、' : ''}激しい局面でも臆せず前へ仕掛ける姿勢がスタンドの歓声を呼んでいる。`,
+          statSentence,
+          `取材に応じた${spotlight.name}は「監督や先輩たちからの助言のおかげで迷いなくプレーできている。1試合ごとに手応えが増しているので、チームの目標達成に貢献したい」とさらなる飛躍を誓った。`
+        ].join('\n\n'),
         highlight: true
       });
     } else if ((spotlight.appearances || 0) >= 3) {
@@ -24290,7 +24432,11 @@ function emitPostMatchTeamAndPlayerNews(playerClub, matchData, oppClub, myScore,
         playerId: spotlight.id,
         headline: `${playerClub.name}・${spotlight.name}が先発を重ねる　直近${spotlight.appearances}試合の足跡`,
         lead: `先発出場を重ね、今季 ${spotlight.appearances}試合${spotlight.goals || 0}得点${avgRat ? ` (平均評価 ${avgRat})` : ''}`,
-        body: `攻撃とゲームメイクの要を担う ${spotlight.fullName || spotlight.name}（${spotlight.pos}）が安定したパフォーマンスを継続。${playerClub.name}の上位躍進を支えている。`,
+        body: [
+          `チームの軸を担う ${spFull}（${spotlight.pos} / ${spotlight.age}歳）が、${compLabel}の${oppName}戦でも安定したプレーで存在感を放った。状況判断の確かさと運動量の高さが、現在の${playerClub.name}を根底から支えている。`,
+          statSentence,
+          `ロッカールームでの信頼も厚く、「個人成績よりもチームとして勝点を積み上げることがすべて。次戦へ向けて細部を突き詰める」と頼もしい姿勢を崩さない。`
+        ].join('\n\n'),
         highlight: true
       });
     } else {
@@ -24300,7 +24446,11 @@ function emitPostMatchTeamAndPlayerNews(playerClub, matchData, oppClub, myScore,
         playerId: spotlight.id,
         headline: `${playerClub.name}・${spotlight.name}がピッチで存在感　仕上がりの良さ示す`,
         lead: `${spotlight.pos} · ${spotlight.age}歳`,
-        body: `${compLabel}の${oppName}戦に出場した ${spotlight.fullName || spotlight.name} が攻守にわたり精力的な動きを披露。今後の主力起用に向けて好アピールとなった。`,
+        body: [
+          `${compLabel}の${oppName}戦に出場した ${spFull} が、攻守にわたり精力的な動きでアピールに成功した。${isMom ? 'チームを牽引する働きが評価されMOMを獲得するなど、' : ''}ポジション争いの中で確かな存在感を示している。`,
+          statSentence,
+          `コンディション面の上向きも顕著で、今後の連戦に向けたローテーションや主力起用の選択肢を広げる好材料となりそうだ。`
+        ].join('\n\n'),
         highlight: false
       });
     }
@@ -26210,6 +26360,122 @@ function sendMonthlyBoardReport(dayObj, closingDayObj = null) {
 /**
  * リーグ節終了時の自動ニュース生成（首位動向・番狂わせ・連勝・得点ランキング）
  */
+function generateFeatureColumnNews(weekNum, table, divCode, playerClub) {
+  if (!Array.isArray(table) || table.length < 4) return;
+  if (gameState._lastFeatureColumnWeek === weekNum) return;
+  gameState._lastFeatureColumnWeek = weekNum;
+
+  const themeIdx = Math.floor(weekNum / 3) % 4;
+  const totalWeeks = divCode === 'ENG-D2' ? 46 : 38;
+  const remainWeeks = Math.max(0, totalWeeks - weekNum);
+  const myRank = playerClub ? table.findIndex(c => c && c.id === playerClub.id) + 1 : 0;
+
+  if (themeIdx === 0) {
+    const scorers = [];
+    for (const c of table) {
+      for (const p of (c.players || [])) {
+        if (p && !p.isRetired && (p.goals || 0) > 0) {
+          scorers.push({ player: p, club: c, goals: p.goals || 0, apps: p.appearances || weekNum });
+        }
+      }
+    }
+    scorers.sort((a, b) => b.goals - a.goals || (b.player.assists || 0) - (a.player.assists || 0));
+    const top3 = scorers.slice(0, 3);
+    if (top3.length >= 2) {
+      const lead = top3[0];
+      const pace = ((lead.goals / Math.max(1, weekNum)) * totalWeeks).toFixed(0);
+      const listTxt = top3.map((e, i) => `${i + 1}位 ${e.player.name}（${e.club.name}・${e.goals}G）`).join('、');
+      addNewsItem({
+        category: '選手',
+        clubId: lead.club.id,
+        playerId: lead.player.id,
+        headline: `【特集】${divCode} 得点王レース展望：${lead.player.name}を軸に混戦模様`,
+        lead: `第${weekNum}節時点の得点ランキング分析`,
+        body: [
+          `${divCode}も第${weekNum}節を消化し、ゴールデンブーツを巡る争いが熱を帯びてきた。現在のトップ3は ${listTxt} となっており、各クラブのエース級が順調に数字を伸ばしている。`,
+          `首位を走る${lead.player.name}はここまで${lead.goals}得点を記録。現在の得点ペースを維持すればシーズン換算で約${pace}得点に到達する計算で、ゴール前での決定力と周囲との連係が際立っている。`,
+          `残り${remainWeeks}節では過密日程や相手の徹底マークも予想されるだけに、PK担当や2列目からの飛び出しを含めたチーム全体の得点パターンがタイトルの行方を左右しそうだ。`
+        ].join('\n\n'),
+        highlight: Boolean(lead.club.isPlayer)
+      });
+      return;
+    }
+  }
+
+  if (themeIdx === 1) {
+    const youngStars = [];
+    for (const c of table) {
+      for (const p of (c.players || [])) {
+        if (!p || p.isRetired || (p.age || 25) > 21) continue;
+        const score = (p.goals || 0) * 6 + (p.assists || 0) * 4 + (p.appearances || 0) * 1.5;
+        if ((p.appearances || 0) >= 2) {
+          youngStars.push({ player: p, club: c, score });
+        }
+      }
+    }
+    youngStars.sort((a, b) => b.score - a.score);
+    const star = youngStars[0];
+    if (star) {
+      const p = star.player;
+      const c = star.club;
+      addNewsItem({
+        category: '選手',
+        clubId: c.id,
+        playerId: p.id,
+        headline: `【特集】${divCode}を席巻する若き才能　${c.name}の${p.age}歳・${p.name}に注目`,
+        lead: `U-21注目株レポート · ${p.pos}`,
+        body: [
+          `今季の${divCode}で各クラブのスカウトが熱い視線を注いでいるのが、${c.name}に所属する${p.age}歳の${p.fullName || p.name}（${p.pos}）だ。序盤から物怖じしないプレーでポジションを掴み、リーグ屈指のヤングスターとして評価を高めている。`,
+          `ここまで公式戦${p.appearances || 1}試合に出場し、${p.goals || 0}得点・${p.assists || 0}アシストを記録。攻守の切り替えの速さと局面打開力はすでにベテラン勢に引けを取らず、クラブの新たな象徴になりつつある。`,
+          `若い戦力の台頭はチームの活性化だけでなく、将来的なクラブ価値やPSR面でも大きな資産となる。シーズン後半戦に向けてどこまで成長曲線を描くか目が離せない。`
+        ].join('\n\n'),
+        highlight: Boolean(c.isPlayer)
+      });
+      return;
+    }
+  }
+
+  if (themeIdx === 2) {
+    const cutIdx = divCode === 'ENG-D2' ? 5 : 3;
+    const relIdx = Math.max(0, table.length - 3);
+    const topCutClub = table[Math.min(cutIdx, table.length - 1)];
+    const relClub = table[relIdx];
+    const leader = table[0];
+    const zoneName = divCode === 'ENG-D2' ? '昇格プレーオフ圏（6位）' : 'ECT出場圏（4位）';
+    const myStatusText = (playerClub && myRank > 0)
+      ? `${playerClub.name}は現在${myRank}位（勝点${playerClub.pts || 0}）につけており、上位陣との差をどう詰めるか・下位からの追撃をどう振り切るかが今後の焦点となる。`
+      : `中位集団の勝点差も非常に接近しており、1つの連勝・連敗で順位表が大きく入れ替わる状況だ。`;
+    addNewsItem({
+      category: 'リーグ',
+      clubId: playerClub ? playerClub.id : leader.id,
+      headline: `【特集】${divCode} 順位争いボーダー検証：${zoneName}は勝点${topCutClub.pts}が基準`,
+      lead: `第${weekNum}節終了時 · 昇格・残留ライン分析`,
+      body: [
+        `${divCode}の第${weekNum}節を終え、順位表の上位圏と残留争いのボーダーラインがくっきりと浮かび上がってきた。首位${leader.name}が勝点${leader.pts}で牽引する一方、${zoneName}ラインに位置する${topCutClub.name}の勝点は${topCutClub.pts}となっている。`,
+        `一方、降格圏境界の${relClub.name}は勝点${relClub.pts}。直接対決や下位同士の勝ち点奪い合いが激化しており、残り${remainWeeks}節では6ポイントマッチの勝敗がシーズン全体の明暗を分けることになる。`,
+        myStatusText
+      ].join('\n\n'),
+      highlight: true
+    });
+    return;
+  }
+
+  const bestAtk = [...table].sort((a, b) => (b.gf || 0) - (a.gf || 0))[0];
+  const bestDef = [...table].sort((a, b) => (a.ga || 0) - (b.ga || 0))[0];
+  addNewsItem({
+    category: 'リーグ',
+    clubId: playerClub ? playerClub.id : bestAtk.id,
+    headline: `【特集】データで見る${divCode}：攻撃の${bestAtk.name}か、堅守の${bestDef.name}か`,
+    lead: `第${weekNum}節 · 攻守チームスタッツ分析`,
+    body: [
+      `第${weekNum}節を終えた${divCode}のチームスタッツを比較すると、攻撃力と守備力の対照的なカラーが際立っている。リーグ最多得点は${bestAtk.name}の${bestAtk.gf || 0}得点、最少失点は${bestDef.name}の${bestDef.ga || 0}失点だ。`,
+      `現代フットボールではハイプレスからのショートカウンターで得点数を伸ばすクラブがある一方、コンパクトなブロックで失点を抑え勝ち点を拾う堅実派も上位に踏みとどまっている。`,
+      `${playerClub ? `${playerClub.name}（ここまで${playerClub.gf || 0}得点・${playerClub.ga || 0}失点）を含め、` : ''}怪我人や疲労が蓄積しやすい今後の連戦において、各クラブのスカッドマネジメントとベンチワークの質が一層問われることになる。`
+    ].join('\n\n'),
+    highlight: false
+  });
+}
+
 function generateMatchweekNews(weekNum) {
   const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
   if (!playerClub) return;
@@ -26228,14 +26494,18 @@ function generateMatchweekNews(weekNum) {
     const myScore = pm.isPlayerHome ? pm.homeScore : pm.awayScore;
     const oppScore = pm.isPlayerHome ? pm.awayScore : pm.homeScore;
     const myRank = table.findIndex(c => c && c.id === playerClub.id) + 1;
-    const rankSuffix = myRank > 0 ? `順位は${myRank}位となった。` : '';
+    const rankSuffix = myRank > 0 ? `この結果、順位は${myRank}位（勝点${playerClub.pts || 0}）となった。` : '';
     if (myScore - oppScore >= 3) {
       addNewsItem({
         category: 'リーグ',
         clubId: playerClub.id,
         headline: `${playerClub.name}が${opp.name}に${myScore}-${oppScore}の快勝`,
         lead: `${divCode} 第${weekNum}節 · 試合詳報`,
-        body: `${divCode}第${weekNum}節で${playerClub.name}が攻撃陣爆発の${myScore}得点で圧勝。${rankSuffix}`,
+        body: [
+          `${divCode}第${weekNum}節で${playerClub.name}が${opp.name}を相手に${myScore}-${oppScore}と圧倒し、サポーターを沸かせる快勝劇を演じた。`,
+          `序盤から攻撃陣が連動してゴールネットを揺らし続け、守備でも相手の反撃を最小限に封じ込めた会心の90分間だった。${rankSuffix}`,
+          `大量得点での勝利は得失点差の観点でも大きな意味を持ち、次節へ向けたチーム内の士気も最高潮に達している。`
+        ].join('\n\n'),
         actionLabel: '試合詳報',
         highlight: true
       });
@@ -26245,7 +26515,11 @@ function generateMatchweekNews(weekNum) {
         clubId: playerClub.id,
         headline: `${playerClub.name}、${opp.name}に${myScore}-${oppScore}と痛恨の大敗`,
         lead: `${divCode} 第${weekNum}節 · 試合詳報`,
-        body: `${divCode}第${weekNum}節は守備陣が崩れ手痛い敗戦となった。${rankSuffix}`,
+        body: [
+          `${divCode}第${weekNum}節は${opp.name}に${myScore}-${oppScore}と大きくリードを許し、手痛い黒星を喫する結果となった。`,
+          `中盤のセカンドボール争いと背後のスペース管理で後手に回り、立て直しの糸口を掴めないまま失点を重ねてしまった。${rankSuffix}`,
+          `次戦までの限られた期間で戦術の修正とメンバー構成の見直しを行い、早急に流れを引き戻すことが求められる。`
+        ].join('\n\n'),
         actionLabel: '試合詳報',
         highlight: true
       });
@@ -26263,7 +26537,11 @@ function generateMatchweekNews(weekNum) {
         clubId: leader.id,
         headline: `${divCode}首位交代：${leader.name}が勝点${leader.pts}でトップ浮上`,
         lead: `第${weekNum}節終了時 · 順位表変動`,
-        body: `第${weekNum}節の結果、${leader.name}が2位${second.name}（勝点${second.pts}）を抑えて首位に立った。`,
+        body: [
+          `第${weekNum}節の結果を受け、${leader.name}が2位${second.name}（勝点${second.pts}）を上回り、${divCode}の新たな首位に躍り出た。`,
+          `ここまで${leader.won || 0}勝${leader.drawn || 0}分${leader.lost || 0}敗と安定した戦績を残しており、攻守両面で高い完成度を維持している。`,
+          `上位陣の勝点差が詰まるなか、追う立場のライバルクラブが次節以降どのような巻き返しを見せるかにも注目が集まる。`
+        ].join('\n\n'),
         highlight: leader.isPlayer
       });
     } else if (weekNum % 4 === 0) {
@@ -26273,7 +26551,11 @@ function generateMatchweekNews(weekNum) {
         clubId: leader.id,
         headline: `${divCode}第${weekNum}節終了：${leader.name}が勝点${leader.pts}で首位維持`,
         lead: `2位との勝点差 ${gap} · 優勝争い`,
-        body: `2位${second.name}との勝点差は${gap}。中盤戦から終盤へ向けて激しい上位争いが続いている。`,
+        body: [
+          `第${weekNum}節を終え、首位${leader.name}（勝点${leader.pts}）がトップの座を守り抜いた。2位${second.name}との勝点差は${gap}ポイントとなっている。`,
+          `ここまで総得点${leader.gf || 0}・総失点${leader.ga || 0}と安定したバランスを保ち、取りこぼしの少なさが首位キープの原動力だ。`,
+          `日程が進むにつれて上位同士の直接対決も増えていくため、今後も1節ごとの勝点積み上げがタイトルレースを左右する。`
+        ].join('\n\n'),
         highlight: leader.isPlayer
       });
     }
@@ -26311,7 +26593,11 @@ function generateMatchweekNews(weekNum) {
       clubId: upsetMatch.winner.id,
       headline: `番狂わせ：${upsetMatch.winner.name}が格上${upsetMatch.loser.name}を${upsetMatch.wScore}-${upsetMatch.lScore}で撃破`,
       lead: `${divCode} 第${weekNum}節 · 試合詳報`,
-      body: `${divCode}第${weekNum}節で${upsetMatch.winner.name}が金星を挙げ、リーグ順位表に波乱を呼んだ。`
+      body: [
+        `${divCode}第${weekNum}節で大きな波乱が起きた。下馬評では劣勢と見られていた${upsetMatch.winner.name}が、強豪${upsetMatch.loser.name}を${upsetMatch.wScore}-${upsetMatch.lScore}で打ち破る大金星を挙げた。`,
+        `粘り強い守備ブロックで相手の攻撃を跳ね返し、少ないチャンスを確実に仕留めるゲームプランが見事にはまった。`,
+        `この予想外の黒星は上位争い・残留争いの双方に波紋を広げており、リーグ全体の勢力図に影響を与えそうだ。`
+      ].join('\n\n')
     });
   } else if (blowoutMatch) {
     addNewsItem({
@@ -26319,7 +26605,11 @@ function generateMatchweekNews(weekNum) {
       clubId: blowoutMatch.winner.id,
       headline: `${blowoutMatch.winner.name}が${blowoutMatch.loser.name}に${blowoutMatch.wScore}-${blowoutMatch.lScore}で大勝`,
       lead: `${divCode} 第${weekNum}節 · 試合詳報`,
-      body: `${divCode}第${weekNum}節、${blowoutMatch.winner.name}が圧巻の攻撃力を披露した。`
+      body: [
+        `${divCode}第${weekNum}節の他会場では、${blowoutMatch.winner.name}が${blowoutMatch.loser.name}を相手に${blowoutMatch.wScore}-${blowoutMatch.lScore}の圧勝劇を見せた。`,
+        `前線のコンビネーションが冴え渡り、序盤から主導権を握り続けたまま大量リードを築く盤石の内容だった。`,
+        `勝点3に加えて得失点差を大きく稼いだことで、今後の順位争いに向けた好アピールとなった。`
+      ].join('\n\n')
     });
   }
 
@@ -26345,10 +26635,19 @@ function generateMatchweekNews(weekNum) {
         playerId: topScorer.id,
         headline: `得点王争い：${topClub.name}・${topScorer.name}が今季${topScorer.goals}得点で首位`,
         lead: `${topClub.name} · ${topScorer.age}歳 · ${topScorer.appearances || weekNum}試合${topScorer.goals}得点`,
-        body: `第${weekNum}節終了時点で${topScorer.name}が${divCode}の得点ランキングトップを走っている。`,
+        body: [
+          `第${weekNum}節終了時点で、${topClub.name}の${topScorer.fullName || topScorer.name}（${topScorer.pos}）が今季${topScorer.goals}得点を記録し、${divCode}の得点ランキング単独トップに立っている。`,
+          `ここまで${topScorer.appearances || weekNum}試合に出場し、ゴール前での嗅覚とシュート精度の高さでチームを牽引。アシストも${topScorer.assists || 0}を記録しており、攻撃の起点としても欠かせない存在だ。`,
+          `シーズン後半戦へ向けてライバルクラブからのマークが一層厳しくなる中、このまま得点王のタイトルを独走できるか注目される。`
+        ].join('\n\n'),
         highlight: topClub.isPlayer
       });
     }
+  }
+
+  // 5. 3節ごとの読み物・特集コラム配信
+  if (weekNum >= 3 && weekNum % 3 === 0) {
+    generateFeatureColumnNews(weekNum, table, divCode, playerClub);
   }
 }
 
@@ -26857,8 +27156,9 @@ function renderOfficeCommPanel() {
 
     const roleLabelMap = { fan: 'ファン', media: 'メディア', official: '公式' };
     const pClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
-    snsListEl.innerHTML = filteredSns.slice(0, 30).map(post => {
-      const roleCls = `is-role-${post.authorType || 'fan'}`;
+    snsListEl.innerHTML = filteredSns.slice(0, 35).map(post => {
+      const roleCls = `is-role-${post.roleTag || post.authorType || 'fan'}`;
+      const roleText = post.roleLabel || roleLabelMap[post.authorType] || 'ファン';
       const avatarHtml = typeof buildSnsAccountAvatarHtml === 'function'
         ? buildSnsAccountAvatarHtml(post, pClub)
         : `<div class="sns-avatar-circle ${roleCls} mono">${escapeCommHtml((post.displayName || 'U').slice(0, 1))}</div>`;
@@ -26873,7 +27173,7 @@ function renderOfficeCommPanel() {
             <div class="sns-post-head">
               <div class="sns-author-wrap">
                 <span class="sns-author-name">${escapeCommHtml(post.displayName)}</span>
-                <span class="sns-author-role ${roleCls}">${roleLabelMap[post.authorType] || 'ファン'}</span>
+                <span class="sns-author-role ${roleCls}">${escapeCommHtml(roleText)}</span>
                 <span class="sns-author-handle mono">${escapeCommHtml(post.handle)}</span>
               </div>
               <span class="comm-date-text mono">${escapeCommHtml(post.date || '')}</span>
@@ -27057,14 +27357,27 @@ function openNewsDetailSheet(newsId) {
     '選手': 'comm-cat-league'
   };
   const thumb = resolveNewsVisualInfo(n);
-  const bodyText = n.body || n.lead || '';
-  const bodyHtml = `
-    <div class="comm-sheet-news-hero">
-      ${thumb.html}
-      <p class="comm-sheet-body-text">${escapeCommHtml(bodyText)}</p>
-    </div>
-    ${thumb.hasPlayer ? `<div class="news-detail-actions"><button type="button" class="btn btn-secondary btn-sm mono" data-news-profile="${escapeCommHtml(thumb.player.id)}" style="white-space:nowrap;">選手詳細を見る</button></div>` : ''}
-  `;
+  const rawBodyText = String(n.body || n.lead || '');
+  const paragraphs = rawBodyText.split(/\n{2,}/).map(s => s.trim()).filter(Boolean);
+  const leadSummary = n.lead && paragraphs.length > 1 ? n.lead : '';
+  const bodyHtml = paragraphs.length > 1
+    ? `
+      <div class="comm-sheet-news-hero">
+        ${thumb.html}
+        <p class="${leadSummary ? 'comm-sheet-news-lead' : 'comm-sheet-body-text'}">${escapeCommHtml(leadSummary || paragraphs[0])}</p>
+      </div>
+      <div class="comm-sheet-news-body">
+        ${(leadSummary ? paragraphs : paragraphs.slice(1)).map(p => `<p class="comm-sheet-body-text">${escapeCommHtml(p)}</p>`).join('')}
+      </div>
+      ${thumb.hasPlayer ? `<div class="news-detail-actions"><button type="button" class="btn btn-secondary btn-sm mono" data-news-profile="${escapeCommHtml(thumb.player.id)}" style="white-space:nowrap;">選手詳細を見る</button></div>` : ''}
+    `
+    : `
+      <div class="comm-sheet-news-hero">
+        ${thumb.html}
+        <p class="comm-sheet-body-text">${escapeCommHtml(rawBodyText)}</p>
+      </div>
+      ${thumb.hasPlayer ? `<div class="news-detail-actions"><button type="button" class="btn btn-secondary btn-sm mono" data-news-profile="${escapeCommHtml(thumb.player.id)}" style="white-space:nowrap;">選手詳細を見る</button></div>` : ''}
+    `;
 
   openCommDetailSheet({
     labelText: n.category,
@@ -27412,10 +27725,43 @@ function buildSnsMediaIconSvg(iconType) {
   return `<svg class="sns-media-icon-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 }
 
+function buildDeterministicSnsFanSpec(hashVal) {
+  const skins = ['#f1c27d', '#ffdbac', '#e0ac69', '#f5cfa0', '#c68642', '#8d5524'];
+  const hairs = ['#2c1b18', '#1f2937', '#5a3825', '#b45309', '#78350f', '#0f172a', '#64748b'];
+  const hairStyles = ['short', 'beanie', 'cap', 'spiky', 'bob', 'long'];
+  const accessories = ['none', 'scarf', 'glasses', 'headset', 'mustache'];
+  const shirtModes = ['club', 'away', 'dark', 'retro'];
+  const bgs = ['#1e293b', '#172554', '#14532d', '#3f1d2b', '#0f2942', '#27272a', '#1e1b4b', '#164e63'];
+  const h = Math.abs(Number(hashVal) || 0);
+  return {
+    skin: skins[h % skins.length],
+    hair: hairs[(h >> 3) % hairs.length],
+    hairStyle: hairStyles[(h >> 6) % hairStyles.length],
+    accessory: accessories[(h >> 9) % accessories.length],
+    shirtMode: shirtModes[(h >> 12) % shirtModes.length],
+    bg: bgs[(h >> 15) % bgs.length]
+  };
+}
+
+function resolveClubKitColorsForSns(clubId, fallbackClub) {
+  let target = fallbackClub;
+  if (clubId && (!fallbackClub || fallbackClub.id !== clubId)) {
+    const found = typeof getClubById === 'function' ? getClubById(clubId) : null;
+    if (found) target = found;
+  }
+  const mapEntry = (target && typeof CLUB_EMBLEM_MAP !== 'undefined' && CLUB_EMBLEM_MAP[target.id])
+    || (clubId && typeof CLUB_EMBLEM_MAP !== 'undefined' && CLUB_EMBLEM_MAP[clubId])
+    || null;
+  const primary = (target && target.primaryColor) || (mapEntry && mapEntry.primaryColor) || '#2ecc71';
+  const secondary = (target && target.secondaryColor) || (mapEntry && mapEntry.secondaryColor) || '#f1c40f';
+  return { primary, secondary, club: target };
+}
+
 function buildSnsAccountAvatarHtml(post, playerClub) {
   const role = (post && post.authorType) || 'fan';
-  if (role === 'official' && playerClub && typeof getClubEmblemSvg === 'function') {
-    const emblem = getClubEmblemSvg(playerClub, 26, 'sns-official-emblem');
+  const targetColors = resolveClubKitColorsForSns(post && post.clubId, playerClub);
+  if (role === 'official' && (targetColors.club || playerClub) && typeof getClubEmblemSvg === 'function') {
+    const emblem = getClubEmblemSvg(targetColors.club || playerClub, 26, 'sns-official-emblem');
     return `
       <div class="sns-avatar-circle is-official">
         <div class="sns-avatar-inner">${emblem}</div>
@@ -27426,7 +27772,7 @@ function buildSnsAccountAvatarHtml(post, playerClub) {
     `.trim();
   }
 
-  const pools = typeof SNS_ACCOUNT_POOLS !== 'undefined' ? SNS_ACCOUNT_POOLS : { fan: [], media: [] };
+  const pools = typeof SNS_ACCOUNT_POOLS !== 'undefined' ? SNS_ACCOUNT_POOLS : { fan: [], media: [], ob: [] };
   const handle = post && post.handle ? post.handle : '';
   const nameKey = post && post.displayName ? post.displayName : '';
   const hashVal = hashSnsString(handle || nameKey || 'club_user');
@@ -27445,11 +27791,11 @@ function buildSnsAccountAvatarHtml(post, playerClub) {
   }
 
   const fanList = Array.isArray(pools.fan) ? pools.fan : [];
+  const obList = Array.isArray(pools.ob) ? pools.ob : [];
   const matchedFan = fanList.find(f => f && (f.handle === handle || f.displayName === nameKey))
-    || (fanList.length > 0 ? fanList[hashVal % fanList.length] : null);
-  const cPrim = (playerClub && playerClub.primaryColor) || '#2ecc71';
-  const cSec = (playerClub && playerClub.secondaryColor) || '#f1c40f';
-  const svgHtml = buildSnsFanPixelAvatarSvg(matchedFan ? matchedFan.avatar : null, cPrim, cSec);
+    || obList.find(o => o && handle.includes(o.handleBase));
+  const avatarSpec = matchedFan ? matchedFan.avatar : buildDeterministicSnsFanSpec(hashVal);
+  const svgHtml = buildSnsFanPixelAvatarSvg(avatarSpec, targetColors.primary, targetColors.secondary);
   return `
     <div class="sns-avatar-circle is-role-fan">
       <div class="sns-avatar-inner">${svgHtml}</div>
@@ -29958,7 +30304,7 @@ function maybeTriggerSpecialMatchEveBriefing(nextDay) {
   return true;
 }
 
-function addSnsPost({ authorType = 'fan', displayName = 'サポーター', handle = '@club_supporter', body = '', tags = [], likes = 120, reposts = 18, replies = 6, clubId = null, playerId = null, highlight = false }) {
+function addSnsPost({ authorType = 'fan', displayName = 'サポーター', handle = '@club_supporter', body = '', tags = [], likes = 120, reposts = 18, replies = 6, clubId = null, playerId = null, highlight = false, roleLabel = '', roleTag = '' }) {
   if (!body) return null;
   if (!Array.isArray(gameState.snsFeed)) gameState.snsFeed = [];
   const item = {
@@ -29977,11 +30323,13 @@ function addSnsPost({ authorType = 'fan', displayName = 'サポーター', handl
     likedByPlayer: false,
     clubId: clubId || null,
     playerId: playerId || null,
-    highlight: Boolean(highlight)
+    highlight: Boolean(highlight),
+    roleLabel: roleLabel || '',
+    roleTag: roleTag || ''
   };
   gameState.snsFeed.unshift(item);
-  if (gameState.snsFeed.length > 40) {
-    gameState.snsFeed = gameState.snsFeed.slice(0, 40);
+  if (gameState.snsFeed.length > 60) {
+    gameState.snsFeed = gameState.snsFeed.slice(0, 60);
   }
   if (gameState.officeCommTab !== 'sns') {
     gameState.snsUnreadCount = (gameState.snsUnreadCount || 0) + 1;
@@ -30000,17 +30348,146 @@ function toggleSnsPostLike(postId) {
   return true;
 }
 
-function pickSnsAccounts(role, count = 1) {
+function generateProceduralFanAccount(club) {
+  const parts = typeof SNS_PROCEDURAL_NAME_PARTS !== 'undefined' && SNS_PROCEDURAL_NAME_PARTS
+    ? SNS_PROCEDURAL_NAME_PARTS
+    : { prefixes: ['週末の'], suffixes: ['サポ'], handleWords: ['supporter'] };
+  const pIdx = Math.floor(Math.random() * parts.prefixes.length);
+  const sIdx = Math.floor(Math.random() * parts.suffixes.length);
+  const hIdx = Math.floor(Math.random() * parts.handleWords.length);
+  const numTag = 10 + Math.floor(Math.random() * 89);
+  const personas = ['passionate', 'critical', 'stats', 'youth', 'casual'];
+  const shortCode = club && typeof getClubShortCode === 'function' ? String(getClubShortCode(club)).toLowerCase() : 'fc';
+  return {
+    displayName: `${parts.prefixes[pIdx]}${parts.suffixes[sIdx]}`,
+    handle: `@${shortCode}_${parts.handleWords[hIdx]}_${numTag}`,
+    persona: personas[Math.floor(Math.random() * personas.length)]
+  };
+}
+
+function buildPlayerOshiAccount(player, club) {
+  const pName = (player && player.name) || 'エース';
+  const numLabel = (player && player.squadNumber) ? `#${player.squadNumber} ` : '';
+  const safeId = String((player && player.id) || 'pl').replace(/[^a-zA-Z0-9]/g, '').slice(-5) || 'star';
+  const shortCode = club && typeof getClubShortCode === 'function' ? String(getClubShortCode(club)).toLowerCase() : 'fc';
+  return {
+    displayName: `${numLabel}${pName}推し`,
+    handle: `@oshi_${shortCode}_${safeId}`,
+    persona: 'passionate',
+    roleLabel: '推し垢',
+    roleTag: 'oshi'
+  };
+}
+
+function buildRivalFanAccount(oppClub) {
+  const oppCode = oppClub && typeof getClubShortCode === 'function' ? getClubShortCode(oppClub) : 'OPP';
+  const oppName = (oppClub && oppClub.name) || '相手クラブ';
+  const parts = typeof SNS_PROCEDURAL_NAME_PARTS !== 'undefined' && SNS_PROCEDURAL_NAME_PARTS
+    ? SNS_PROCEDURAL_NAME_PARTS
+    : { suffixes: ['サポ'] };
+  const suf = parts.suffixes[Math.floor(Math.random() * parts.suffixes.length)];
+  const num = 10 + Math.floor(Math.random() * 89);
+  return {
+    displayName: `${oppName}${suf}`,
+    handle: `@${String(oppCode).toLowerCase()}_away_${num}`,
+    clubId: oppClub ? oppClub.id : null,
+    roleLabel: '他サポ',
+    roleTag: 'rival'
+  };
+}
+
+function pickClubObAccount(club) {
+  const pools = typeof SNS_ACCOUNT_POOLS !== 'undefined' && SNS_ACCOUNT_POOLS ? SNS_ACCOUNT_POOLS : {};
+  const obs = Array.isArray(pools.ob) ? pools.ob : [];
+  const shortCode = club && typeof getClubShortCode === 'function' ? getClubShortCode(club) : 'CLUB';
+  if (obs.length === 0) {
+    return {
+      displayName: `${shortCode} クラブOB`,
+      handle: `@ob_${String(shortCode).toLowerCase()}`,
+      roleLabel: 'クラブOB',
+      roleTag: 'ob'
+    };
+  }
+  const picked = obs[Math.floor(Math.random() * obs.length)];
+  return {
+    displayName: `${shortCode} ${picked.displayNamePrefix}`,
+    handle: `@${picked.handleBase}_${String(shortCode).toLowerCase()}`,
+    roleLabel: 'クラブOB',
+    roleTag: 'ob'
+  };
+}
+
+function pickSnsAccounts(role, count = 1, opts = {}) {
   const pools = typeof SNS_ACCOUNT_POOLS !== 'undefined' && SNS_ACCOUNT_POOLS ? SNS_ACCOUNT_POOLS : { fan: [], media: [] };
   const list = Array.isArray(pools[role]) && pools[role].length > 0
     ? pools[role]
-    : [{ displayName: role === 'media' ? 'FOOTBALL WIRE' : 'クラブサポ', handle: role === 'media' ? '@football_wire' : '@club_supporter' }];
+    : [{ displayName: role === 'media' ? 'FOOTBALL WIRE' : 'クラブサポ', handle: role === 'media' ? '@football_wire' : '@club_supporter', persona: 'casual' }];
   const picked = [];
-  const baseIdx = Math.floor(Math.random() * list.length);
+  const usedHandles = new Set();
+  const club = opts.club || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
+
   for (let i = 0; i < count; i++) {
-    picked.push(list[(baseIdx + i * 3) % list.length]);
+    const useProcedural = role === 'fan' && (i % 2 === 1 || Math.random() < 0.45);
+    let cand = null;
+    if (useProcedural) {
+      cand = generateProceduralFanAccount(club);
+    } else {
+      const idx = Math.floor(Math.random() * list.length);
+      cand = list[(idx + i * 5) % list.length];
+    }
+    if (cand && usedHandles.has(cand.handle)) {
+      cand = useProcedural ? generateProceduralFanAccount(club) : list[(i + Math.floor(Math.random() * list.length)) % list.length];
+    }
+    if (cand) {
+      usedHandles.add(cand.handle);
+      picked.push(cand);
+    }
   }
   return picked;
+}
+
+function buildPersonaFanMatchComment(persona, ctx) {
+  const { outcome, myScore, oppScore, oppName, compLabel, momName, playerClub, isHome } = ctx;
+  const targetLabel = (playerClub && playerClub.targetLabel) || '上位';
+  if (outcome === 'win') {
+    if (persona === 'stats') {
+      return `${oppName}相手に${myScore}-${oppScore}。攻守の切り替え速度と決定機の質が相手を上回っていたのが数値にも出ている。`;
+    }
+    if (persona === 'critical') {
+      return `勝点3は素直に評価したい。${oppScore > 0 ? '終盤の失点場面だけは次節までに修正してほしいが、' : 'クリーンシートで締めたのは大きく、'}まずは上々の内容。`;
+    }
+    if (persona === 'youth') {
+      return `この勝利の勢いに乗って若手にもさらに出場時間を与えてほしい！チーム全体の底上げが進んでいる実感がある。`;
+    }
+    if (persona === 'casual') {
+      return `${compLabel}の${oppName}戦勝利は最高！${isHome ? 'スタジアムの雰囲気が抜群だったし、' : ''}次の試合もこの調子で頼む。`;
+    }
+    return momName
+      ? `${oppName}戦 ${myScore}-${oppScore} 勝利！今日の ${momName} は完全に別格だった。この調子なら${targetLabel}どころか上も狙えるぞ！`
+      : `${oppName}戦 ${myScore}-${oppScore} 勝利！最後の笛が鳴るまで集中が切れなかったのが最高。今夜は祝杯だ。`;
+  }
+  if (outcome === 'draw') {
+    if (persona === 'stats') {
+      return `${myScore}-${oppScore}の引き分け。決定機の数自体は作れていただけに、あと1本を決め切れるかが次の焦点になりそう。`;
+    }
+    if (persona === 'critical') {
+      return `${oppName}に勝点1は悪くないが、${isHome ? 'ホームで勝ち切れなかったのは少し痛い。' : '終盤の交代策はもう少し早くても良かったのでは。'}`;
+    }
+    if (persona === 'youth') {
+      return `拮抗した試合で若手が経験を積めたのは財産。次節のスタメン起用にも期待したい。`;
+    }
+    return `${compLabel}の${oppName}戦は${myScore}-${oppScore}のドロー。あと一歩で勝ち切れそうだったが、勝点1を持ち帰れたのは前向きに捉えよう。`;
+  }
+  if (persona === 'stats') {
+    return `${oppName}戦は${myScore}-${oppScore}。セカンドボール回収率と被決定機の多さを次節までに改善したいところ。`;
+  }
+  if (persona === 'critical') {
+    return `${myScore}-${oppScore}の敗戦は厳しい現実。失点の入り方が軽かっただけに、次戦へ向けたメンバーの見直しが必須だ。`;
+  }
+  if (persona === 'youth') {
+    return `苦しい敗戦だが、こういう時こそフレッシュな若手の勢いに賭けてみるのも手だと思う。`;
+  }
+  return `${oppName}戦 ${myScore}-${oppScore} の黒星は悔しい…。だがシーズンは長い。監督と選手たちを信じて次節に切り替えよう。`;
 }
 
 function generateEventSnsReactions(eventType, ctx = {}) {
@@ -30023,7 +30500,7 @@ function generateEventSnsReactions(eventType, ctx = {}) {
   const officialHandle = `@${String(shortCode).toLowerCase()}_official`;
 
   if (eventType === 'career_start') {
-    const fans = pickSnsAccounts('fan', 2);
+    const fans = pickSnsAccounts('fan', 2, { club: playerClub });
     const media = pickSnsAccounts('media', 1)[0];
     addSnsPost({
       authorType: 'official',
@@ -30071,15 +30548,17 @@ function generateEventSnsReactions(eventType, ctx = {}) {
     const oppName = oppClub ? oppClub.name : '相手クラブ';
     const userWon = (md.pkHome != null && md.pkAway != null) ? Boolean(md.userWon) : (myScore > oppScore);
     const userDraw = !userWon && (md.pkHome == null) && myScore === oppScore;
+    const outcome = userWon ? 'win' : (userDraw ? 'draw' : 'loss');
     const compLabel = md.compTitle || (md.week ? `第${md.week}節` : '公式戦');
     const sf = md.specialContext || (oppClub ? evaluateSpecialFixtureContext(md.homeClub, md.awayClub, { title: compLabel }) : null);
-    const momName = (md.momPlayer && md.momClub && md.momClub.id === playerClub.id) ? md.momPlayer.name : null;
-    const fans = pickSnsAccounts('fan', 2);
+    const momPlayer = (md.momPlayer && md.momClub && md.momClub.id === playerClub.id) ? md.momPlayer : null;
+    const momName = momPlayer ? momPlayer.name : null;
+    const fans = pickSnsAccounts('fan', 3, { club: playerClub });
     const media = pickSnsAccounts('media', 1)[0];
+    const diff = Math.abs(myScore - oppScore);
+    const commentCtx = { outcome, myScore, oppScore, oppName, compLabel, momName, playerClub, isHome };
 
     if (userWon) {
-      const diff = myScore - oppScore;
-      const winHeadline = sf ? `${sf.label}制覇！` : (diff >= 3 ? `${myScore}-${oppScore} の大勝！` : `${oppName}戦 ${myScore}-${oppScore} 勝利！`);
       addSnsPost({
         authorType: 'official',
         displayName: officialName,
@@ -30096,15 +30575,60 @@ function generateEventSnsReactions(eventType, ctx = {}) {
         authorType: 'fan',
         displayName: fans[0].displayName,
         handle: fans[0].handle,
-        body: momName
-          ? `${winHeadline} 今日の ${momName} は完全に別格だった。この調子なら目標順位どころか上も狙えるぞ！`
-          : `${winHeadline} 最後の笛が鳴るまで集中が切れなかったのが最高。今夜のビールが美味い。`,
+        body: buildPersonaFanMatchComment(fans[0].persona || 'passionate', commentCtx),
         tags: [clubTag, momName ? `#${momName.replace(/\s+/g, '')}` : '#ナイスゲーム'],
         likes: (sf ? 430 : 210) * fanPopScale,
         reposts: 44 * fanPopScale,
         replies: 18,
         clubId: playerClub.id
       });
+      if (fans[1]) {
+        const secondPersona = fans[1].persona === fans[0].persona ? 'stats' : (fans[1].persona || 'stats');
+        addSnsPost({
+          authorType: 'fan',
+          displayName: fans[1].displayName,
+          handle: fans[1].handle,
+          body: buildPersonaFanMatchComment(secondPersona, commentCtx),
+          tags: [clubTag, '#試合感想'],
+          likes: 145 * fanPopScale,
+          reposts: 26 * fanPopScale,
+          replies: 11,
+          clubId: playerClub.id
+        });
+      }
+      if (momPlayer) {
+        const oshi = buildPlayerOshiAccount(momPlayer, playerClub);
+        addSnsPost({
+          authorType: 'fan',
+          displayName: oshi.displayName,
+          handle: oshi.handle,
+          roleLabel: oshi.roleLabel,
+          roleTag: oshi.roleTag,
+          body: `${momPlayer.name}のMOM選出が誇らしすぎる！試合を決める働きに何度でも拍手を送りたい。次の試合も期待してます。`,
+          tags: [clubTag, `#${momPlayer.name.replace(/\s+/g, '')}`],
+          likes: 320 * fanPopScale,
+          reposts: 68 * fanPopScale,
+          replies: 16,
+          clubId: playerClub.id,
+          playerId: momPlayer.id
+        });
+      }
+      if (oppClub) {
+        const rival = buildRivalFanAccount(oppClub);
+        addSnsPost({
+          authorType: 'fan',
+          displayName: rival.displayName,
+          handle: rival.handle,
+          roleLabel: rival.roleLabel,
+          roleTag: rival.roleTag,
+          body: `${playerClub.name}はやはり勝負強いな…。うちもチャンスはあったが決め切れず悔しい敗戦。次の直接対決では必ずリベンジする。`,
+          tags: [clubTag],
+          likes: 88 * fanPopScale,
+          reposts: 12,
+          replies: 14,
+          clubId: oppClub.id
+        });
+      }
       if (sf || diff >= 2) {
         addSnsPost({
           authorType: 'media',
@@ -30118,18 +30642,63 @@ function generateEventSnsReactions(eventType, ctx = {}) {
           clubId: playerClub.id
         });
       }
+      if (sf || diff >= 3) {
+        const ob = pickClubObAccount(playerClub);
+        addSnsPost({
+          authorType: 'fan',
+          displayName: ob.displayName,
+          handle: ob.handle,
+          roleLabel: ob.roleLabel,
+          roleTag: ob.roleTag,
+          body: `かつての黄金期を思い出すような見事な勝利だった。今の${playerClub.name}には大一番で結果を出し切る勝負強さが宿っている。`,
+          tags: [clubTag, '#OB解説'],
+          likes: 390 * fanPopScale,
+          reposts: 92 * fanPopScale,
+          replies: 21,
+          clubId: playerClub.id
+        });
+      }
     } else if (userDraw) {
       addSnsPost({
         authorType: 'fan',
         displayName: fans[0].displayName,
         handle: fans[0].handle,
-        body: `${compLabel} ${oppName}戦は ${myScore}-${oppScore} のドロー。あと一歩で勝ち切れそうだっただけに少し悔しいが、勝ち点1を拾えたのは悪くない。`,
+        body: buildPersonaFanMatchComment(fans[0].persona || 'casual', commentCtx),
         tags: [clubTag, '#次戦必勝'],
         likes: 140 * fanPopScale,
         reposts: 22,
         replies: 15,
         clubId: playerClub.id
       });
+      if (fans[1]) {
+        addSnsPost({
+          authorType: 'fan',
+          displayName: fans[1].displayName,
+          handle: fans[1].handle,
+          body: buildPersonaFanMatchComment(fans[1].persona === 'casual' ? 'stats' : (fans[1].persona || 'stats'), commentCtx),
+          tags: [clubTag],
+          likes: 96 * fanPopScale,
+          reposts: 14,
+          replies: 9,
+          clubId: playerClub.id
+        });
+      }
+      if (oppClub) {
+        const rival = buildRivalFanAccount(oppClub);
+        addSnsPost({
+          authorType: 'fan',
+          displayName: rival.displayName,
+          handle: rival.handle,
+          roleLabel: rival.roleLabel,
+          roleTag: rival.roleTag,
+          body: `互いに譲らない${myScore}-${oppScore}のドロー。${playerClub.name}相手の勝点1は悪くない結果だが、あと一歩で勝ち点3も見えていた。`,
+          tags: [clubTag],
+          likes: 76 * fanPopScale,
+          reposts: 9,
+          replies: 10,
+          clubId: oppClub.id
+        });
+      }
       addSnsPost({
         authorType: 'media',
         displayName: media.displayName,
@@ -30146,13 +30715,42 @@ function generateEventSnsReactions(eventType, ctx = {}) {
         authorType: 'fan',
         displayName: fans[0].displayName,
         handle: fans[0].handle,
-        body: `${oppName}戦 ${myScore}-${oppScore} 敗戦は厳しい…。だがシーズンは長い。監督と選手たちを信じて次節のホーム戦に切り替えよう。`,
+        body: buildPersonaFanMatchComment(fans[0].persona || 'passionate', commentCtx),
         tags: [clubTag, '#切り替えよう'],
         likes: 115 * fanPopScale,
         reposts: 16,
         replies: 27,
         clubId: playerClub.id
       });
+      if (fans[1]) {
+        addSnsPost({
+          authorType: 'fan',
+          displayName: fans[1].displayName,
+          handle: fans[1].handle,
+          body: buildPersonaFanMatchComment(fans[1].persona === 'passionate' ? 'critical' : (fans[1].persona || 'critical'), commentCtx),
+          tags: [clubTag],
+          likes: 92 * fanPopScale,
+          reposts: 14,
+          replies: 18,
+          clubId: playerClub.id
+        });
+      }
+      if (oppClub) {
+        const rival = buildRivalFanAccount(oppClub);
+        addSnsPost({
+          authorType: 'fan',
+          displayName: rival.displayName,
+          handle: rival.handle,
+          roleLabel: rival.roleLabel,
+          roleTag: rival.roleTag,
+          body: `${playerClub.name}に${oppScore}-${myScore}で勝利！内容でもしっかり上回れて、サポーターとして最高の週末になった。`,
+          tags: [clubTag],
+          likes: 145 * fanPopScale,
+          reposts: 28,
+          replies: 22,
+          clubId: oppClub.id
+        });
+      }
       addSnsPost({
         authorType: 'media',
         displayName: media.displayName,
@@ -30164,6 +30762,22 @@ function generateEventSnsReactions(eventType, ctx = {}) {
         replies: 33,
         clubId: playerClub.id
       });
+      if (sf || diff >= 2) {
+        const ob = pickClubObAccount(playerClub);
+        addSnsPost({
+          authorType: 'fan',
+          displayName: ob.displayName,
+          handle: ob.handle,
+          roleLabel: ob.roleLabel,
+          roleTag: ob.roleTag,
+          body: `敗戦の悔しさをロッカールームに持ち帰り、基本の球際と切り替えから立て直してほしい。このチームにはまだ反発する力がある。`,
+          tags: [clubTag, '#OBコメント'],
+          likes: 180 * fanPopScale,
+          reposts: 35,
+          replies: 19,
+          clubId: playerClub.id
+        });
+      }
     }
     return;
   }
@@ -30180,7 +30794,7 @@ function generateEventSnsReactions(eventType, ctx = {}) {
         fee: ctx.fee || 0
       });
     }
-    const fans = pickSnsAccounts('fan', 2);
+    const fans = pickSnsAccounts('fan', 2, { club: playerClub });
     const media = pickSnsAccounts('media', 1)[0];
     const dealText = ctx.dealType === 'pre_contract'
       ? `来季加入内定（事前合意）`
@@ -30210,6 +30824,37 @@ function generateEventSnsReactions(eventType, ctx = {}) {
       clubId: playerClub.id,
       playerId: p.id
     });
+    if (fans[1]) {
+      addSnsPost({
+        authorType: 'fan',
+        displayName: fans[1].displayName,
+        handle: fans[1].handle,
+        body: `${p.age}歳の${p.pos}が加わることで起用の幅が一気に広がる。既存メンバーとの連携がどう噛み合うか要注目だ。`,
+        tags: [clubTag, '#戦力補強'],
+        likes: 160 * fanPopScale,
+        reposts: 28,
+        replies: 12,
+        clubId: playerClub.id,
+        playerId: p.id
+      });
+    }
+    if (ovr >= 78) {
+      const oshi = buildPlayerOshiAccount(p, playerClub);
+      addSnsPost({
+        authorType: 'fan',
+        displayName: oshi.displayName,
+        handle: oshi.handle,
+        roleLabel: oshi.roleLabel,
+        roleTag: oshi.roleTag,
+        body: `${p.name}の新天地での挑戦を全力で応援します！初ゴール＆初アシストの瞬間が待ちきれない。`,
+        tags: [clubTag, `#${p.name.replace(/\s+/g, '')}`],
+        likes: 240 * fanPopScale,
+        reposts: 46,
+        replies: 15,
+        clubId: playerClub.id,
+        playerId: p.id
+      });
+    }
     if (ovr >= 80) {
       addSnsPost({
         authorType: 'media',
