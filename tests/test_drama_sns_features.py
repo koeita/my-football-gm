@@ -253,6 +253,25 @@ class TestPhase1DramaAndSnsFeatures(unittest.TestCase):
         self.assertIn('state.snsFeed = state.snsFeed.slice(0, 40)', self.main_js)
         self.assertIn('white-space: pre-line;', self.css)
 
+    def test_12_transfer_realism_avatar_press_and_roster_buttons(self):
+        """移籍格上限・レンタル先適正化・オファー後アバター保持・獲得会見ポジション別・ロスターボタン判定を検証"""
+        for fn in [
+            'function buildOfferPlayerAvatarSnapshot(',
+            'function isClubSecondDivision(',
+            'function getClubRealisticMaxTransferFee(',
+            'function canClubRealisticallyBidForPlayer(',
+        ]:
+            self.assertIn(fn, self.main_js)
+        self.assertIn('lowerTierLoanPool', self.main_js)
+        self.assertIn('playerAvatarSnapshot', self.main_js)
+        self.assertIn('resolveOfferPlayerVisual', self.main_js)
+
+        for stance in ['守護神起用宣言', '守備の要に指名', '中盤の心臓に指名', 'エース起用宣言']:
+            self.assertIn(stance, self.main_js)
+
+        self.assertIn("if (e.target.closest('.col-action') || e.target.closest('.action-btn-grid'))", self.main_js)
+        self.assertIn('min-height: 28px !important;', self.css)
+
 
 if __name__ == '__main__':
     unittest.main()

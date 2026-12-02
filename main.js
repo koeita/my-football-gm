@@ -2873,13 +2873,17 @@ function syncPendingMegaOfferToIncomingOffers() {
       counterFee,
       daysLeft: 14,
       dateStr: curDay ? curDay.formattedDate : '',
-      status: 'pending'
+      status: 'pending',
+      playerAvatarSnapshot: typeof buildOfferPlayerAvatarSnapshot === 'function' ? buildOfferPlayerAvatarSnapshot(target) : null
     };
     gameState.incomingOffers.unshift(linked);
   } else {
     linked.id = linkedId;
     linked.isMegaClub = true;
     linked.isMegaOfferEvent = true;
+    if (!linked.playerAvatarSnapshot && typeof buildOfferPlayerAvatarSnapshot === 'function') {
+      linked.playerAvatarSnapshot = buildOfferPlayerAvatarSnapshot(target);
+    }
     if (!linked.offerFee || linked.offerFee <= 0 || linked.status === 'pending') {
       linked.offerFee = offer.offerAmount;
     }
@@ -2914,6 +2918,10 @@ function triggerMegaOfferEvent(autoOpenModal = false) {
 
   const target = candidates[0];
   if (!target) return;
+  const targetOvr = getPlayerOverallRating(target);
+  if (typeof isClubSecondDivision === 'function' && isClubSecondDivision(playerClub)) {
+    if (targetOvr < 74 && !((target.age || 25) <= 21 && targetOvr >= 70)) return;
+  }
 
   const megaClubObj = gameState.europeanMegaClubs[randInt(0, gameState.europeanMegaClubs.length - 1)];
   const feeFromContract = typeof calculateTransferFee === 'function' ? calculateTransferFee(target) : 0;
@@ -2921,7 +2929,7 @@ function triggerMegaOfferEvent(autoOpenModal = false) {
   const baseValue = Math.max(feeFromContract || 0, Math.round((marketVal || 0) * 0.85), 600);
   // 通常の1.8倍〜2.4倍の破格オファー（ポンド建て、£0防止のため下限£1,000K保証）
   const offerAmount = Math.max(1000, Math.round((baseValue * (1.8 + Math.random() * 0.6)) / 100) * 100);
-  const ovr = getPlayerOverallRating(target);
+  const ovr = targetOvr;
   const avgRating = target.appearances > 0 ? (target.totalRating / target.appearances).toFixed(1) : 'N/A';
   const linkedOfferId = `mega_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
@@ -2938,7 +2946,8 @@ function triggerMegaOfferEvent(autoOpenModal = false) {
     avgRating,
     megaClubName: megaClubObj.name,
     megaClubCountry: megaClubObj.country,
-    offerAmount
+    offerAmount,
+    playerAvatarSnapshot: typeof buildOfferPlayerAvatarSnapshot === 'function' ? buildOfferPlayerAvatarSnapshot(target) : null
   };
 
   syncPendingMegaOfferToIncomingOffers();
@@ -3024,6 +3033,9 @@ function acceptPendingMegaOffer(options = {}) {
       ? gameState.incomingOffers.find(o => o && (o.id === offer.linkedOfferId || (o.isMegaOfferEvent && o.playerId === target.id && o.status !== 'rejected' && o.status !== 'cancelled')))
       : null;
     if (linkedInc) {
+      if (!linkedInc.playerAvatarSnapshot && typeof buildOfferPlayerAvatarSnapshot === 'function') {
+        linkedInc.playerAvatarSnapshot = buildOfferPlayerAvatarSnapshot(target);
+      }
       linkedInc.status = 'accepted';
       linkedInc.offerFee = offer.offerAmount;
     }
@@ -5614,12 +5626,73 @@ function triggerLoanListingOffers(force = false) {
   const target = listedPlayers[randInt(0, listedPlayers.length - 1)];
   if (gameState.incomingOffers.some(o => o.playerId === target.id)) return false;
 
-  const cpuClubs = gameState.clubs.filter(c => !c.isPlayer);
-  const loanBuyerClub = cpuClubs[randInt(0, cpuClubs.length - 1)];
-  const buyerName = loanBuyerClub ? loanBuyerClub.name : '海外クラブ';
-
-  const buyerCountry = loanBuyerClub ? (loanBuyerClub.country || '国内リーグ') : '国内リーグ';
   const ovrVal = getPlayerOverallRating(target);
+  const allManaged = (typeof getAllManagedLeagueClubs === 'function' ? getAllManagedLeagueClubs() : (gameState.clubs || []))
+    .filter(c => c && !c.isPlayer && c.id !== playerClub.id);
+  const isD2 = (c) => typeof isClubSecondDivision === 'function'
+    ? isClubSecondDivision(c)
+    : Boolean(c && (c.division === 'ENG-D2' || c.league === 'ENG-D2'));
+  const d2Clubs = allManaged.filter(c => isD2(c));
+  const d1Clubs = allManaged.filter(c => !isD2(c));
+  const d1LowerClubs = [...d1Clubs].sort((a, b) => (a.reputation || a.power || 70) - (b.reputation || b.power || 70)).slice(0, Math.max(4, Math.ceil(d1Clubs.length * 0.5)));
+  const d2UpperClubs = [...d2Clubs].sort((a, b) => (b.reputation || b.power || 60) - (a.reputation || a.power || 60)).slice(0, Math.max(4, Math.ceil(d2Clubs.length * 0.5)));
+
+  const lowerTierLoanPool = [
+    { name: 'ブリストル・R', country: 'イングランド3部' },
+    { name: 'ボルトン・W', country: 'イングランド3部' },
+    { name: 'ウィガン・A', country: 'イングランド3部' },
+    { name: 'チャールトン・A', country: 'イングランド3部' },
+    { name: 'ピーターバラ・U', country: 'イングランド3部' },
+    { name: 'ダンディー・U', country: 'スコットランド' },
+    { name: 'マザーウェル・F', country: 'スコットランド' },
+    { name: 'シントトロイデン・V', country: 'ベルギー' },
+    { name: 'スパルタ・R', country: 'オランダ' }
+  ];
+
+  const isPlayerD2 = isD2(playerClub);
+  let loanBuyerClub = null;
+  let buyerName = '';
+  let buyerCountry = 'イングランド';
+
+  if (isPlayerD2) {
+    // 2部チームプレイ時は原則2部クラブまたは3部・中小海外クラブから打診（1部・名門からばかり来る現象を防止）
+    const allowRareD1 = ovrVal >= 75 && (target.age || 20) <= 20 && d1LowerClubs.length > 0 && Math.random() < 0.15;
+    if (allowRareD1) {
+      loanBuyerClub = d1LowerClubs[randInt(0, d1LowerClubs.length - 1)];
+    } else if (d2Clubs.length > 0 && Math.random() < 0.62) {
+      loanBuyerClub = d2Clubs[randInt(0, d2Clubs.length - 1)];
+    } else {
+      const ext = lowerTierLoanPool[randInt(0, lowerTierLoanPool.length - 1)];
+      buyerName = ext.name;
+      buyerCountry = ext.country;
+    }
+  } else {
+    // 1部チームプレイ時は選手OVRに応じて2部または1部中下位から打診
+    if (ovrVal <= 74) {
+      if (d2Clubs.length > 0 && Math.random() < 0.75) {
+        loanBuyerClub = d2Clubs[randInt(0, d2Clubs.length - 1)];
+      } else if (d1LowerClubs.length > 0) {
+        loanBuyerClub = d1LowerClubs[randInt(0, d1LowerClubs.length - 1)];
+      }
+    } else {
+      if (d1LowerClubs.length > 0 && Math.random() < 0.65) {
+        loanBuyerClub = d1LowerClubs[randInt(0, d1LowerClubs.length - 1)];
+      } else if (d2UpperClubs.length > 0) {
+        loanBuyerClub = d2UpperClubs[randInt(0, d2UpperClubs.length - 1)];
+      }
+    }
+  }
+
+  if (loanBuyerClub) {
+    buyerName = loanBuyerClub.name;
+    buyerCountry = isD2(loanBuyerClub) ? 'ENG-D2' : (loanBuyerClub.country || 'ENG-D1');
+  } else if (!buyerName) {
+    const ext = lowerTierLoanPool[randInt(0, lowerTierLoanPool.length - 1)];
+    buyerName = ext.name;
+    buyerCountry = ext.country;
+  }
+
+  const avatarSnap = typeof buildOfferPlayerAvatarSnapshot === 'function' ? buildOfferPlayerAvatarSnapshot(target) : null;
 
   const loanOffer = {
     id: `loan_in_${Date.now()}_${target.id}`,
@@ -5641,7 +5714,8 @@ function triggerLoanListingOffers(force = false) {
     status: 'pending',
     isLoanOffer: true,
     loanCoveragePercent: 100, // 相手クラブが給与100%負担
-    createdDayIndex: gameState.currentDayIndex
+    createdDayIndex: gameState.currentDayIndex,
+    playerAvatarSnapshot: avatarSnap
   };
 
   gameState.incomingOffers.unshift(loanOffer);
@@ -6976,7 +7050,8 @@ function submitNegotiationOffer() {
     status: 'pending',
     pendingDays: 5,
     createdDayIndex: gameState.currentDayIndex,
-    resolvedDayIndex: null
+    resolvedDayIndex: null,
+    playerAvatarSnapshot: typeof buildOfferPlayerAvatarSnapshot === 'function' ? buildOfferPlayerAvatarSnapshot(target) : null
   };
 
   if (existingIdx !== -1) {
@@ -7686,6 +7761,71 @@ function cancelOutgoingOffer(offerId) {
 }
 
 
+function buildOfferPlayerAvatarSnapshot(player) {
+  if (!player || typeof player !== 'object') return null;
+  let avatarCopy = null;
+  if (player.avatarData && typeof player.avatarData === 'object') {
+    try {
+      avatarCopy = JSON.parse(JSON.stringify(player.avatarData));
+    } catch (e) {
+      avatarCopy = { ...player.avatarData };
+    }
+  }
+  return {
+    id: player.id,
+    name: player.name,
+    fullName: player.fullName || player.name,
+    pos: player.primaryPosition || player.preferredPosition || player.pos || 'MF',
+    primaryPosition: player.primaryPosition || player.pos || 'MF',
+    preferredPosition: player.preferredPosition || player.pos || 'MF',
+    age: player.age || 24,
+    nationality: player.nationality || 'England',
+    squadNumber: player.squadNumber || 10,
+    avatarData: avatarCopy
+  };
+}
+
+function isClubSecondDivision(club) {
+  if (!club) return false;
+  if (club.division === 'ENG-D2' || club.league === 'ENG-D2') return true;
+  const champClubs = gameState.competitions && gameState.competitions.championship && gameState.competitions.championship.clubs;
+  if (Array.isArray(champClubs) && champClubs.some(c => c && c.id === club.id)) return true;
+  if (Array.isArray(gameState.secondDivisionClubs) && gameState.secondDivisionClubs.some(c => c && c.id === club.id)) return true;
+  return false;
+}
+
+function getClubRealisticMaxTransferFee(club) {
+  if (!club) return 15000;
+  if (isClubSecondDivision(club)) {
+    const baseCap = Math.round((club.transferBudget || club.funds || 6000) * 0.65);
+    return clamp(baseCap, 1500, 15000);
+  }
+  const rep = Number(club.reputation || club.power || 72);
+  if (rep < 75) {
+    const midCap = Math.round(Math.max(club.transferBudget || 18000, 15000) * 1.15);
+    return clamp(midCap, 12000, 45000);
+  }
+  const topCap = Math.round(Math.max(club.transferBudget || 45000, 35000) * 1.35);
+  return clamp(topCap, 35000, 120000);
+}
+
+function canClubRealisticallyBidForPlayer(club, target, estimatedFee) {
+  if (!club || !target) return false;
+  const ovr = getPlayerOverallRating(target);
+  const age = target.age || 24;
+  const maxFee = getClubRealisticMaxTransferFee(club);
+  if (estimatedFee > maxFee * 1.12) return false;
+
+  if (isClubSecondDivision(club)) {
+    if (ovr >= 79) return false;
+    return true;
+  }
+  const rep = Number(club.reputation || club.power || 74);
+  if (rep >= 80 && ovr < 68 && !(age <= 20 && ovr >= 64)) return false;
+  if (rep >= 72 && ovr < 63 && !(age <= 20 && ovr >= 60)) return false;
+  return true;
+}
+
 function generateIncomingOfferForPlayer(target, opts = {}) {
   const playerClub = getPlayerClub();
   if (!playerClub || !target || target.isRetired) return null;
@@ -7700,30 +7840,8 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
   }
 
   const currentDay = getCurrentCalendarDay();
-  let buyerClubName = '';
-  let buyerClubCountry = 'イングランド';
-  let buyerClubId = null;
-  let isMegaClub = false;
-
-  const allLeagueClubs = (typeof getAllManagedLeagueClubs === 'function')
-    ? getAllManagedLeagueClubs().filter(c => c && !c.isPlayer)
-    : (gameState.clubs || []).filter(c => c && !c.isPlayer);
-  if (Math.random() < 0.35 && gameState.europeanMegaClubs && gameState.europeanMegaClubs.length > 0) {
-    isMegaClub = true;
-    const mega = gameState.europeanMegaClubs[randInt(0, gameState.europeanMegaClubs.length - 1)];
-    buyerClubName = mega.name;
-    buyerClubCountry = mega.country;
-  } else if (allLeagueClubs.length > 0) {
-    const cpuClub = allLeagueClubs[randInt(0, allLeagueClubs.length - 1)];
-    buyerClubName = cpuClub.name;
-    buyerClubCountry = 'イングランド';
-    buyerClubId = cpuClub.id;
-  } else {
-    buyerClubName = 'マドリード W';
-    buyerClubCountry = 'スペイン';
-    isMegaClub = true;
-  }
-
+  const targetOvr = getPlayerOverallRating(target);
+  const targetAge = target.age || 24;
   const marketVal = calculatePlayerMarketValue(target);
   const isExpiring = (target.contractYears !== undefined ? target.contractYears : 2) <= 1;
   let multiplier;
@@ -7742,7 +7860,55 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
   const baseValue = calculateTransferFee(target);
   let offerFee = Math.round((marketVal * multiplier) / 100) * 100;
   offerFee = clamp(offerFee, 300, 120000);
-  const counterFee = clamp(Math.round((offerFee * 1.18) / 100) * 100, offerFee + 200, 125000);
+
+  let buyerClubName = '';
+  let buyerClubCountry = 'イングランド';
+  let buyerClubId = null;
+  let isMegaClub = false;
+  let selectedCpuClub = null;
+
+  const allLeagueClubs = (typeof getAllManagedLeagueClubs === 'function')
+    ? getAllManagedLeagueClubs().filter(c => c && !c.isPlayer && c.id !== playerClub.id)
+    : (gameState.clubs || []).filter(c => c && !c.isPlayer && c.id !== playerClub.id);
+
+  const realisticDomestic = allLeagueClubs.filter(c => canClubRealisticallyBidForPlayer(c, target, offerFee));
+  const eligibleForMega = (targetOvr >= 76 || (targetAge <= 21 && targetOvr >= 71) || offerFee >= 25000);
+  const hasMegaPool = Array.isArray(gameState.europeanMegaClubs) && gameState.europeanMegaClubs.length > 0;
+
+  if (eligibleForMega && hasMegaPool && (Math.random() < 0.35 || realisticDomestic.length === 0)) {
+    isMegaClub = true;
+    const mega = gameState.europeanMegaClubs[randInt(0, gameState.europeanMegaClubs.length - 1)];
+    buyerClubName = mega.name;
+    buyerClubCountry = mega.country;
+  } else if (realisticDomestic.length > 0) {
+    // 2部プレイヤーや低OVR選手には2部・1部下位が自然な割合で選ばれるよう同格帯をやや優先
+    const sameTier = realisticDomestic.filter(c => isClubSecondDivision(c) === isClubSecondDivision(playerClub));
+    const pool = (sameTier.length > 0 && Math.random() < 0.6) ? sameTier : realisticDomestic;
+    selectedCpuClub = pool[randInt(0, pool.length - 1)];
+  } else if (allLeagueClubs.length > 0) {
+    // フォールバック：対象金額を支払える格上のクラブ（D1）を優先、それ以外は2部クラブを選んで金額をキャップ
+    const d1Fallback = allLeagueClubs.filter(c => !isClubSecondDivision(c));
+    const fallbackPool = (offerFee > 15000 && d1Fallback.length > 0) ? d1Fallback : allLeagueClubs;
+    selectedCpuClub = fallbackPool[randInt(0, fallbackPool.length - 1)];
+  } else {
+    buyerClubName = 'マドリード W';
+    buyerClubCountry = 'スペイン';
+    isMegaClub = true;
+  }
+
+  if (selectedCpuClub) {
+    buyerClubName = selectedCpuClub.name;
+    buyerClubCountry = isClubSecondDivision(selectedCpuClub) ? 'ENG-D2' : 'ENG-D1';
+    buyerClubId = selectedCpuClub.id;
+    const clubMax = getClubRealisticMaxTransferFee(selectedCpuClub);
+    if (offerFee > clubMax) {
+      offerFee = Math.max(300, Math.round(clubMax / 100) * 100);
+    }
+  }
+
+  const counterMax = selectedCpuClub ? Math.max(offerFee + 200, Math.round(getClubRealisticMaxTransferFee(selectedCpuClub) * 1.12)) : 125000;
+  const counterFee = clamp(Math.round((offerFee * 1.18) / 100) * 100, offerFee + 200, Math.min(125000, counterMax));
+  const avatarSnap = buildOfferPlayerAvatarSnapshot(target);
 
   const newOffer = {
     id: 'offer-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
@@ -7756,7 +7922,7 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
     playerPos: target.pos,
     squadNumber: target.squadNumber || '-',
     playerAge: target.age,
-    ovr: getPlayerOverallRating(target),
+    ovr: targetOvr,
     wage: target.wage || Math.round((target.salary || 1000) / 52),
     preferredFoot: target.preferredFoot || 'Right',
     baseFee: baseValue,
@@ -7764,7 +7930,8 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
     counterFee,
     daysLeft: 5,
     dateStr: currentDay ? currentDay.formattedDate : '',
-    status: 'pending'
+    status: 'pending',
+    playerAvatarSnapshot: avatarSnap
   };
 
   gameState.incomingOffers.push(newOffer);
@@ -8069,6 +8236,9 @@ function acceptIncomingOffer(offerId) {
     updateMarketBadges();
     renderAll();
     return;
+  }
+  if (!offer.playerAvatarSnapshot && typeof buildOfferPlayerAvatarSnapshot === 'function') {
+    offer.playerAvatarSnapshot = buildOfferPlayerAvatarSnapshot(target);
   }
 
   const check = validatePlayerDeparture(playerClub, target, { isLoanTransfer: Boolean(offer.isLoanOffer) });
@@ -12996,6 +13166,48 @@ function renderIncomingOffers() {
 
   const playerClub = getPlayerClub();
 
+  const allManagedClubs = typeof getAllManagedLeagueClubs === 'function' ? getAllManagedLeagueClubs() : (gameState.clubs || []);
+  const resolveOfferPlayerVisual = (offer, preferredClubId = null, preferPlayerClub = false) => {
+    let found = null;
+    let foundClub = null;
+    if (preferPlayerClub && playerClub && Array.isArray(playerClub.players)) {
+      found = playerClub.players.find(p => p && p.id === offer.playerId) || null;
+      if (found) foundClub = playerClub;
+    }
+    if (!found && preferredClubId) {
+      const prefClub = allManagedClubs.find(c => c && c.id === preferredClubId);
+      if (prefClub && Array.isArray(prefClub.players)) {
+        found = prefClub.players.find(p => p && p.id === offer.playerId) || null;
+        if (found) foundClub = prefClub;
+      }
+    }
+    if (!found) {
+      for (const c of allManagedClubs) {
+        const p = (c && c.players || []).find(x => x && x.id === offer.playerId);
+        if (p) { found = p; foundClub = c; break; }
+      }
+    }
+    if (!found && typeof findTransferTargetWithSeller === 'function') {
+      const res = findTransferTargetWithSeller(offer.playerId);
+      if (res && res.player) {
+        found = res.player;
+        foundClub = res.sellerClub || foundClub;
+      }
+    }
+    if (!found && Array.isArray(gameState.transferMarket)) {
+      found = gameState.transferMarket.find(c => c && c.id === offer.playerId) || null;
+    }
+    const avatarTarget = found || offer.playerAvatarSnapshot || {
+      id: offer.playerId,
+      name: offer.playerName || '選手',
+      fullName: offer.playerName || '選手',
+      pos: offer.playerPos || 'MF',
+      age: offer.playerAge || 24,
+      squadNumber: offer.squadNumber || 10
+    };
+    return { target: found, club: foundClub, avatarTarget };
+  };
+
   if (subtab === 'outgoing') {
     // 送信オファー一覧の描画
     const offers = gameState.outgoingOffers || [];
@@ -13009,28 +13221,10 @@ function renderIncomingOffers() {
     }
 
     container.innerHTML = offers.map(offer => {
-      let target = null;
-      let sellerClub = null;
-      if (offer.sellerClubId) {
-        sellerClub = gameState.clubs.find(c => c.id === offer.sellerClubId);
-        if (sellerClub) target = sellerClub.players.find(p => p.id === offer.playerId);
-      }
-      if (!target) {
-        for (const c of gameState.clubs) {
-          const p = c.players.find(x => x.id === offer.playerId);
-          if (p) { target = p; sellerClub = c; break; }
-        }
-      }
-      if (!target && typeof findTransferTargetWithSeller === 'function') {
-        const found = findTransferTargetWithSeller(offer.playerId);
-        if (found) {
-          target = found.player;
-          sellerClub = found.sellerClub;
-        }
-      }
-      if (!target && Array.isArray(gameState.transferMarket)) {
-        target = gameState.transferMarket.find(c => c.id === offer.playerId);
-      }
+      const vis = resolveOfferPlayerVisual(offer, offer.sellerClubId, offer.status === 'signed');
+      const target = vis.target;
+      const sellerClub = vis.club;
+      const avatarHtml = getPlayerAvatarHtml(vis.avatarTarget, offer.status === 'signed' ? playerClub : sellerClub, 'avatar-md');
 
       // ステータスバッジ
       let statusBadge = '';
@@ -13093,7 +13287,7 @@ function renderIncomingOffers() {
 
           <div class="offer-card-player-row">
             <button type="button" class="offer-player-avatar-wrap clickable-player-name" data-profile-id="${offer.playerId}" title="選手詳細プロフィール表示" style="background: none; border: none; padding: 0; cursor: pointer;">
-              ${target ? getPlayerAvatarHtml(target, sellerClub, 'avatar-md') : ''}
+              ${avatarHtml}
             </button>
             <div class="offer-player-meta">
               <div class="offer-player-name">
@@ -13138,6 +13332,7 @@ function renderIncomingOffers() {
       `;
     }).join('');
 
+    if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(container);
     return;
   }
 
@@ -13153,8 +13348,10 @@ function renderIncomingOffers() {
   }
 
   container.innerHTML = offers.map(offer => {
-    const target = playerClub ? playerClub.players.find(p => p.id === offer.playerId) : null;
-    const avatarHtml = target ? getPlayerAvatarHtml(target, playerClub, 'avatar-md') : '';
+    const vis = resolveOfferPlayerVisual(offer, offer.buyerClubId, offer.status !== 'accepted' || Boolean(offer.isLoanOffer));
+    const target = vis.target;
+    const avatarClub = vis.club || (offer.buyerClubId ? allManagedClubs.find(c => c && c.id === offer.buyerClubId) : null) || playerClub;
+    const avatarHtml = getPlayerAvatarHtml(vis.avatarTarget, avatarClub, 'avatar-md');
     const footBadge = target ? formatFootBadge(target) : '';
 
     let deadlineBadge = '';
@@ -19423,47 +19620,52 @@ function initGame() {
         return;
       }
 
-      const starterBtn = e.target.closest('.btn-starter-toggle');
+      const starterBtn = e.target.closest('button.btn-starter-toggle');
       if (starterBtn) {
         e.stopPropagation();
-        togglePlayerStarter(starterBtn.dataset.starterId);
+        if (!starterBtn.disabled) togglePlayerStarter(starterBtn.dataset.starterId);
         return;
       }
 
-      const loanListBtn = e.target.closest('.btn-loan-listing');
+      const loanListBtn = e.target.closest('button.btn-loan-listing');
       if (loanListBtn) {
         e.stopPropagation();
-        toggleLoanListing(loanListBtn.dataset.loanListId);
+        if (!loanListBtn.disabled) toggleLoanListing(loanListBtn.dataset.loanListId);
         return;
       }
 
-      const transferListBtn = e.target.closest('.btn-transfer-listing');
+      const transferListBtn = e.target.closest('button.btn-transfer-listing');
       if (transferListBtn) {
         e.stopPropagation();
-        if (typeof toggleTransferListing === 'function') {
+        if (!transferListBtn.disabled && typeof toggleTransferListing === 'function') {
           toggleTransferListing(transferListBtn.dataset.transferListId);
         }
         return;
       }
 
-      const extendBtn = e.target.closest('.btn-extend-contract');
+      const extendBtn = e.target.closest('button.btn-extend-contract');
       if (extendBtn) {
         e.stopPropagation();
-        extendPlayerContract(extendBtn.dataset.extendId);
+        if (!extendBtn.disabled) extendPlayerContract(extendBtn.dataset.extendId);
         return;
       }
 
-      const demoteBtn = e.target.closest('.btn-demote-youth');
+      const demoteBtn = e.target.closest('button.btn-demote-youth');
       if (demoteBtn) {
         e.stopPropagation();
-        demotePlayerToYouth(demoteBtn.dataset.demoteId);
+        if (!demoteBtn.disabled) demotePlayerToYouth(demoteBtn.dataset.demoteId);
         return;
       }
 
-      const releaseBtn = e.target.closest('.btn-release-player');
+      const releaseBtn = e.target.closest('button.btn-release-player');
       if (releaseBtn) {
         e.stopPropagation();
-        releaseRosterPlayer(releaseBtn.dataset.releaseId);
+        if (!releaseBtn.disabled) releaseRosterPlayer(releaseBtn.dataset.releaseId);
+        return;
+      }
+
+      // アクション列内の余白や無効ボタンをタップした際に行選択・再描画を起こさない（誤タップ防止）
+      if (e.target.closest('.col-action') || e.target.closest('.action-btn-grid')) {
         return;
       }
 
@@ -33069,39 +33271,136 @@ function buildPressConferenceScenario(triggerType, payload = {}) {
     const target = payload.player;
     if (!target) return null;
     const feeTxt = payload.fee ? formatMoney(payload.fee) : '大型契約';
+    const rawPos = target.primaryPosition || target.preferredPosition || target.pos || 'FW';
+    const posGroup = typeof resolveSnsPositionGroup === 'function'
+      ? resolveSnsPositionGroup(rawPos)
+      : (rawPos === 'GK' ? 'GK' : (['CB', 'LB', 'RB', 'LWB', 'RWB', 'SB', 'DF'].includes(String(rawPos).toUpperCase()) ? 'DF' : (['DM', 'CDM', 'CM', 'AM', 'CAM', 'LM', 'RM', 'SM', 'MF'].includes(String(rawPos).toUpperCase()) ? 'MF' : 'FW')));
+
+    let question = `${feeTxt}での${target.name}獲得にサポーターの注目が集まっています。起用方針やチームへの影響をどう説明しますか？`;
+    let choices = [];
+
+    if (posGroup === 'GK') {
+      question = `${feeTxt}での守護神${target.name}獲得にサポーターの注目が集まっています。GK陣の起用方針や守備面への影響をどう説明しますか？`;
+      choices = [
+        {
+          stance: '守護神起用宣言',
+          speech: `${target.name}はゴールに鍵をかけられる最後の砦です。ビッグセーブと最後尾からの統率力に全幅の信頼を置いています。`,
+          hint: 'ファン大幅増加 / 既存選手にわずかな競争圧',
+          effects: { board: 2, fansPct: 2.4, chem: -1 },
+          newsHeadline: `${clubName}、大型補強${target.name}を「正守護神」と明言`,
+          newsLead: `入団会見で即戦力の守護神としてゴールマウスを託す方針を発表した。`
+        },
+        {
+          stance: 'GK陣の競争歓迎',
+          speech: `ゴールマウスを守る立場同士のハイレベルな競争が、守備陣全体の集中力と安定感を引き上げます。`,
+          hint: '理事会評価とチーム連携がバランス良く上昇',
+          effects: { board: 2, fansPct: 1.0, chem: 3 },
+          newsHeadline: `${clubName} GM「GK陣の競争で守備全体の質を底上げ」`,
+          newsLead: `${target.name}の加入によって生まれる最後尾の相乗効果に期待を寄せた。`
+        },
+        {
+          stance: '守備連携の構築重視',
+          speech: `最終ラインとの声掛けや距離感を丁寧にすり合わせ、シーズンを通して鉄壁の守備網を築いてほしいです。`,
+          hint: 'チーム連携が大きく上昇',
+          effects: { board: 1, fansPct: 0.6, chem: 4 },
+          newsHeadline: `${clubName} GM、新守護神${target.name}と最終ラインの連携構築を重視`,
+          newsLead: `守備ブロック全体との呼吸を合わせる順応プロセスを最優先する見解を示した。`
+        }
+      ];
+    } else if (posGroup === 'DF') {
+      question = `${feeTxt}でのDF${target.name}獲得にサポーターの注目が集まっています。最終ラインの起用方針や守備強化の狙いをどう説明しますか？`;
+      choices = [
+        {
+          stance: '守備の要に指名',
+          speech: `${target.name}は対人の強さと統率力を兼ね備えた最終ラインのリーダーです。クリーンシートを増やす守備の要として期待しています。`,
+          hint: 'ファン大幅増加 / 既存選手にわずかな競争圧',
+          effects: { board: 2, fansPct: 2.4, chem: -1 },
+          newsHeadline: `${clubName}、大型補強${target.name}を「守備の要」に指名`,
+          newsLead: `入団会見で最終ラインの中心として鉄壁の守備を築く方針を明言した。`
+        },
+        {
+          stance: '最終ラインの競争歓迎',
+          speech: `守備陣のハイレベルなポジション争いが、試合終盤でも崩れない強固なディフェンス組織を作り上げます。`,
+          hint: '理事会評価とチーム連携がバランス良く上昇',
+          effects: { board: 2, fansPct: 1.0, chem: 3 },
+          newsHeadline: `${clubName} GM「最終ラインの競争で失点減へ」`,
+          newsLead: `${target.name}の加入によって守備陣全体の強度が引き上がる見通しを示した。`
+        },
+        {
+          stance: '守備戦術の浸透重視',
+          speech: `ラインコントロールやセットプレーの約束事を共有し、守備戦術の軸として徐々にフィットしてもらいます。`,
+          hint: 'チーム連携が大きく上昇',
+          effects: { board: 1, fansPct: 0.6, chem: 4 },
+          newsHeadline: `${clubName} GM、新戦力${target.name}の守備システム順応を重視`,
+          newsLead: `焦らずディフェンスラインとの連携を固める段階的な融合方針を語った。`
+        }
+      ];
+    } else if (posGroup === 'MF') {
+      question = `${feeTxt}でのMF${target.name}獲得にサポーターの注目が集まっています。中盤の構成や戦術的な役割をどう説明しますか？`;
+      choices = [
+        {
+          stance: '中盤の心臓に指名',
+          speech: `${target.name}は試合のリズムとテンポを司るゲームメーカーです。攻守をつなぐ中盤の心臓としてタクトを振るってほしいです。`,
+          hint: 'ファン大幅増加 / 既存選手にわずかな競争圧',
+          effects: { board: 2, fansPct: 2.4, chem: -1 },
+          newsHeadline: `${clubName}、大型補強${target.name}を「中盤の心臓」と明言`,
+          newsLead: `入団会見でゲームメイクと中盤統率の中心に据える起用方針を発表した。`
+        },
+        {
+          stance: '中盤の競争と厚み',
+          speech: `特徴の異なる中盤の選手同士が切磋琢磨することで、戦術の幅と90分間落ちない運動量を手に入れられます。`,
+          hint: '理事会評価とチーム連携がバランス良く上昇',
+          effects: { board: 2, fansPct: 1.0, chem: 3 },
+          newsHeadline: `${clubName} GM「中盤の競争激化で戦術バリエーションを拡大」`,
+          newsLead: `${target.name}の加入による中盤構成の選択肢増加に手応えを示した。`
+        },
+        {
+          stance: 'システム適応を重視',
+          speech: `味方との距離感やボールの受け方を丁寧に合わせてもらい、中盤からチーム全体を機能させる潤滑油になってほしいです。`,
+          hint: 'チーム連携が大きく上昇',
+          effects: { board: 1, fansPct: 0.6, chem: 4 },
+          newsHeadline: `${clubName} GM、新MF${target.name}の中盤連携を最重視`,
+          newsLead: `過度な負担を避け、戦術の噛み合わせを優先しながら融合を図る姿勢を示した。`
+        }
+      ];
+    } else {
+      question = `${feeTxt}での${target.name}獲得にサポーターの注目が集まっています。攻撃陣の起用方針や得点力への影響をどう説明しますか？`;
+      choices = [
+        {
+          stance: 'エース起用宣言',
+          speech: `${target.name}はクラブを次の段階へ引き上げる点取り屋です。前線の主役としてゴールと決定力に期待しています。`,
+          hint: 'ファン大幅増加 / 既存選手にわずかな競争圧',
+          effects: { board: 2, fansPct: 2.4, chem: -1 },
+          newsHeadline: `${clubName}、大型補強${target.name}を「攻撃の主役」と明言`,
+          newsLead: `入団会見で即戦力の点取り屋として前線の軸に据える方針を発表した。`
+        },
+        {
+          stance: '攻撃陣の競争歓迎',
+          speech: `高い決定力を持つ前線の選手同士の健全な競争が、攻撃陣全体の破壊力と得点数の底上げにつながります。`,
+          hint: '理事会評価とチーム連携がバランス良く上昇',
+          effects: { board: 2, fansPct: 1.0, chem: 3 },
+          newsHeadline: `${clubName} GM「攻撃陣のポジション争いで得点力アップへ」`,
+          newsLead: `${target.name}の加入によって生まれる前線の相乗効果に期待を寄せた。`
+        },
+        {
+          stance: '攻撃連携の融合重視',
+          speech: `焦らず周囲の選手との連係や崩しの呼吸を深めてもらい、シーズンを通して最大の攻撃力を発揮してほしいです。`,
+          hint: 'チーム連携が大きく上昇',
+          effects: { board: 1, fansPct: 0.6, chem: 4 },
+          newsHeadline: `${clubName} GM、新戦力${target.name}の段階的な融合を重視`,
+          newsLead: `過度な重圧を避け、攻撃戦術への順応を最優先する見解を示した。`
+        }
+      ];
+    }
+
     return {
       key: `marquee_${seasonNum}_${target.id}`,
       bypassCooldown: true,
       category: '大型補強入団会見',
       dateLabel,
       title: `${target.name} 加入会見`,
-      question: `${feeTxt}での${target.name}獲得にサポーターの注目が集まっています。起用方針やチームへの影響をどう説明しますか？`,
-      choices: [
-        {
-          stance: 'エース起用宣言',
-          speech: `${target.name}はクラブを次の段階へ引き上げる主役です。攻撃の中心として期待しています。`,
-          hint: 'ファン大幅増加 / 既存選手にわずかな競争圧',
-          effects: { board: 2, fansPct: 2.4, chem: -1 },
-          newsHeadline: `${clubName}、大型補強${target.name}を「主役」と明言`,
-          newsLead: `入団会見で即戦力のエースとして起用していく方針を発表した。`
-        },
-        {
-          stance: 'チーム内競争歓迎',
-          speech: `高い実力を持つ選手同士の健全な競争が、スカッド全体の底上げにつながります。`,
-          hint: '理事会評価とチーム連携がバランス良く上昇',
-          effects: { board: 2, fansPct: 1.0, chem: 3 },
-          newsHeadline: `${clubName} GM「ポジション争いでチーム力を底上げ」`,
-          newsLead: `${target.name}の加入によって生まれる相乗効果に期待を寄せた。`
-        },
-        {
-          stance: '戦術適応重視',
-          speech: `焦らず戦術と環境に馴染んでもらい、シーズンを通して最大の力を発揮してほしいです。`,
-          hint: 'チーム連携が大きく上昇',
-          effects: { board: 1, fansPct: 0.6, chem: 4 },
-          newsHeadline: `${clubName} GM、新戦力${target.name}の段階的な融合を重視`,
-          newsLead: `過度な重圧を避け、チーム戦術への順応を最優先する見解を示した。`
-        }
-      ]
+      question,
+      choices
     };
   }
 
