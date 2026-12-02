@@ -5596,7 +5596,7 @@ function updateRosterRowListingState(playerId) {
   if (transferBtn) {
     if (p.transferListed) {
       transferBtn.className = 'btn btn-outline btn-sm btn-transfer-listing active';
-      transferBtn.textContent = '放出解除';
+      transferBtn.textContent = '放出リスト';
       transferBtn.title = '売却放出リストから解除';
       transferBtn.style.color = '#f39c12';
       transferBtn.style.borderColor = '#f39c12';
@@ -5613,7 +5613,7 @@ function updateRosterRowListingState(playerId) {
   if (loanBtn) {
     if (p.isLoanListed) {
       loanBtn.className = 'btn btn-outline btn-sm btn-loan-listing active';
-      loanBtn.textContent = 'レンタル解除';
+      loanBtn.textContent = 'レンタル';
       loanBtn.title = 'レンタルリストから解除';
       loanBtn.style.color = '#f39c12';
       loanBtn.style.borderColor = '#f39c12';
@@ -12855,7 +12855,7 @@ function renderRoster() {
     let loanListingBtnHtml = '';
     if (p.age <= 22 && !p.isStarter && (!p.loanStatus || !p.loanStatus.isLoanOut) && !p.loanStatus?.isLoan) {
       if (p.isLoanListed) {
-        loanListingBtnHtml = `<button type="button" class="btn btn-outline btn-sm btn-loan-listing active" data-player-id="${p.id}" data-loan-list-id="${p.id}" title="レンタルリストから解除" style="color:#f39c12;border-color:#f39c12;">レンタル解除</button>`;
+        loanListingBtnHtml = `<button type="button" class="btn btn-outline btn-sm btn-loan-listing active" data-player-id="${p.id}" data-loan-list-id="${p.id}" title="レンタルリストから解除" style="color:#f39c12;border-color:#f39c12;">レンタル</button>`;
       } else {
         loanListingBtnHtml = `<button type="button" class="btn btn-secondary btn-sm btn-loan-listing" data-player-id="${p.id}" data-loan-list-id="${p.id}" title="他クラブへの1年間レンタル（レンタル放出）リストに設定（成長加速ボーナス+30%）">レンタル</button>`;
       }
@@ -12865,7 +12865,7 @@ function renderRoster() {
     let transferListingBtnHtml = '';
     if (!p.isRetired && (!p.loanStatus || (!p.loanStatus.isLoan && !p.loanStatus.isLoanOut))) {
       if (p.transferListed) {
-        transferListingBtnHtml = `<button type="button" class="btn btn-outline btn-sm btn-transfer-listing active" data-player-id="${p.id}" data-transfer-list-id="${p.id}" title="売却放出リストから解除" style="color:#f39c12;border-color:#f39c12;">放出解除</button>`;
+        transferListingBtnHtml = `<button type="button" class="btn btn-outline btn-sm btn-transfer-listing active" data-player-id="${p.id}" data-transfer-list-id="${p.id}" title="売却放出リストから解除" style="color:#f39c12;border-color:#f39c12;">放出リスト</button>`;
       } else {
         transferListingBtnHtml = `<button type="button" class="btn btn-secondary btn-sm btn-transfer-listing" data-player-id="${p.id}" data-transfer-list-id="${p.id}" title="他クラブからの完全移籍オファーを受け付ける売却放出リストへ登録">放出リスト</button>`;
       }
