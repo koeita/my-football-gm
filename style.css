@@ -395,7 +395,7 @@
   }
 }
 
-/* すべての数字 (0-9) のみを Barlow Condensed（太文字）に統一し、日本語・英語は元のフォントを維持する */
+/* 数字 (0-9) は太字の Barlow Digits、英字は通常ウェイトの Barlow Condensed に統一し、日本語は M PLUS Rounded 1c にフォールバックする */
 @font-face {
   font-family: 'Barlow Digits';
   font-style: normal;
@@ -465,8 +465,8 @@
   --accent-cyan: #00d2d3;
   --danger-red: #e74c3c;
   --danger-red-dark: #c0392b;
-  --font-sans: 'Barlow Digits', 'M PLUS Rounded 1c', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: 'Barlow Digits', 'Roboto Mono', Menlo, Consolas, monospace;
+  --font-sans: 'Barlow Digits', 'Barlow Condensed', 'M PLUS Rounded 1c', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: 'Barlow Digits', 'Barlow Condensed', 'Roboto Mono', Menlo, Consolas, monospace;
   --font-display: 'Barlow Condensed', 'Roboto Mono', sans-serif;
 
   /* セーフエリア & 画面レイアウト一元管理変数 */
