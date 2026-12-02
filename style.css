@@ -1170,12 +1170,10 @@ body {
   border-bottom: none;
 }
 
-.data-table tbody tr {
-  transition: background-color 0.1s ease;
-}
-
-.data-table tbody tr:hover {
-  background-color: var(--bg-row-hover);
+.data-table tbody tr,
+.data-table tbody td,
+.data-table .player-name-link {
+  -webkit-tap-highlight-color: transparent !important;
 }
 
 .col-rank {
@@ -8633,6 +8631,58 @@ body.is-tactical-dragging .bench-sub-item * {
     display: none !important;
   }
 
+  /* モバイル：選手一覧アクション列をコンパクトな横一列配置に統一 */
+  .roster-table .col-action {
+    min-width: 0 !important;
+    width: auto !important;
+    padding: 4px 6px !important;
+  }
+
+  .roster-table .action-btn-grid {
+    display: inline-flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 4px !important;
+    white-space: nowrap !important;
+  }
+
+  .roster-table .action-slot {
+    height: 28px !important;
+    flex: 0 0 auto !important;
+  }
+
+  .roster-table .action-slot.slot-extend {
+    width: 56px !important;
+    min-width: 56px !important;
+  }
+
+  .roster-table .action-slot.slot-transfer {
+    width: 64px !important;
+    min-width: 64px !important;
+  }
+
+  .roster-table .action-slot.slot-loan {
+    width: 64px !important;
+    min-width: 64px !important;
+  }
+
+  .roster-table .action-slot.slot-release {
+    width: 56px !important;
+    min-width: 56px !important;
+  }
+
+  .roster-table .action-slot > button,
+  .roster-table .action-slot > a {
+    width: 100% !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    font-size: 10px !important;
+    padding: 0 4px !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+  }
+
   .market-table td.col-name .player-name-link {
     display: flex !important;
     align-items: center !important;
@@ -15136,6 +15186,16 @@ button.hidden,
   text-overflow: ellipsis;
 }
 
+.roster-table .col-action .btn {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.roster-table .col-action .btn:hover:not(:disabled) {
+  transform: none !important;
+}
+
 
 /* ==========================================================================
    クラブエンブレム（バッジ）共通スタイル
@@ -16645,28 +16705,16 @@ body {
 }
 
 .standings-table tbody tr {
-  transition: background-color 0.1s ease !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.04) !important;
-}
-
-.standings-table tbody tr:hover {
-  background-color: rgba(255, 255, 255, 0.03) !important;
+  -webkit-tap-highlight-color: transparent !important;
 }
 
 .standings-table tbody tr.row-player-club {
   background: rgba(34, 197, 94, 0.06) !important;
 }
 
-.standings-table tbody tr.row-player-club:hover {
-  background: rgba(34, 197, 94, 0.09) !important;
-}
-
 .standings-table.euro-standings-table tbody tr.row-player-club {
   background: rgba(46, 204, 113, 0.14) !important;
-}
-
-.standings-table.euro-standings-table tbody tr.row-player-club:hover {
-  background: rgba(46, 204, 113, 0.2) !important;
 }
 
 .standings-table.euro-standings-table tbody tr.row-player-club td.col-team .team-name-text {
@@ -25021,14 +25069,7 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 .awards-title-row.is-clickable,
 .monthly-award-row.is-clickable {
   cursor: pointer;
-  transition: background-color 0.14s ease;
-}
-
-.hof-record-row.is-clickable:hover,
-.hof-rank-row.is-clickable:hover,
-.awards-title-row.is-clickable:hover,
-.monthly-award-row.is-clickable:hover {
-  background-color: rgba(255, 255, 255, 0.04);
+  -webkit-tap-highlight-color: transparent !important;
 }
 
 button.hof-record-name {
@@ -28654,10 +28695,7 @@ button.hof-record-name {
 
 .finance-earner-row {
   cursor: pointer;
-}
-
-.finance-earner-row:hover {
-  background: rgba(255, 255, 255, 0.03);
+  -webkit-tap-highlight-color: transparent !important;
 }
 
 .finance-earner-rank {
