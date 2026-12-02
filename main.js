@@ -5577,22 +5577,103 @@ function isPreContractEligible(player) {
 }
 
 /**
+ * 選手一覧の対象行のみを部分更新（全再描画によるクリック抜け・スクロール飛び・行ズレを防止）
+ */
+function updateRosterRowListingState(playerId) {
+  if (!playerId) return false;
+  const tbody = document.getElementById('roster-tbody');
+  if (!tbody) return false;
+  const row = Array.from(tbody.querySelectorAll('tr[data-player-id]')).find(tr => tr.dataset.playerId === playerId);
+  if (!row) return false;
+
+  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  const p = playerClub && Array.isArray(playerClub.players)
+    ? playerClub.players.find(x => x && x.id === playerId)
+    : null;
+  if (!p) return false;
+
+  const transferBtn = row.querySelector('button.btn-transfer-listing');
+  if (transferBtn) {
+    if (p.transferListed) {
+      transferBtn.className = 'btn btn-outline btn-sm btn-transfer-listing active';
+      transferBtn.textContent = '放出解除';
+      transferBtn.title = '売却放出リストから解除';
+      transferBtn.style.color = '#f39c12';
+      transferBtn.style.borderColor = '#f39c12';
+    } else {
+      transferBtn.className = 'btn btn-secondary btn-sm btn-transfer-listing';
+      transferBtn.textContent = '放出リスト';
+      transferBtn.title = '他クラブからの完全移籍オファーを受け付ける売却放出リストへ登録';
+      transferBtn.style.color = '';
+      transferBtn.style.borderColor = '';
+    }
+  }
+
+  const loanBtn = row.querySelector('button.btn-loan-listing');
+  if (loanBtn) {
+    if (p.isLoanListed) {
+      loanBtn.className = 'btn btn-outline btn-sm btn-loan-listing active';
+      loanBtn.textContent = 'レンタル解除';
+      loanBtn.title = 'レンタルリストから解除';
+      loanBtn.style.color = '#f39c12';
+      loanBtn.style.borderColor = '#f39c12';
+    } else {
+      loanBtn.className = 'btn btn-secondary btn-sm btn-loan-listing';
+      loanBtn.textContent = 'レンタル';
+      loanBtn.title = '他クラブへの1年間レンタル（レンタル放出）リストに設定（成長加速ボーナス+30%）';
+      loanBtn.style.color = '';
+      loanBtn.style.borderColor = '';
+    }
+  }
+
+  const statusSlot = row.querySelector('.roster-listing-status-slot');
+  if (statusSlot) {
+    statusSlot.innerHTML = typeof buildPlayerRetirementOrListingLabelHtml === 'function'
+      ? buildPlayerRetirementOrListingLabelHtml(p)
+      : '';
+  }
+  return true;
+}
+
+/**
  * 22歳以下の若手選手のレンタル（レンタル放出）リスト登録トグル
  */
 function toggleLoanListing(playerId) {
   const playerClub = getPlayerClub();
-  if (!playerClub) return;
-  const p = playerClub.players.find(x => x.id === playerId);
-  if (!p || p.age > 22) return;
+  if (!playerClub) return false;
+  const p = (playerClub.players || []).find(x => x && x.id === playerId);
+  if (!p || p.age > 22) return false;
 
   p.isLoanListed = !p.isLoanListed;
   if (p.isLoanListed) {
     p.transferListed = false;
-    addDailyLog(`【レンタル放出登録】#${p.squadNumber || '-'} ${p.name} (22歳以下) をレンタル放出（レンタル）リストに設定しました。他クラブから打診が届くようになります。`);
+    if (typeof addDailyLog === 'function') {
+      addDailyLog(`【レンタル放出登録】#${p.squadNumber || '-'} ${p.name} (22歳以下) をレンタル放出（レンタル）リストに設定しました。他クラブから打診が届くようになります。`);
+    }
+    if (typeof showToast === 'function') {
+      showToast(`${p.name} をレンタルリストに登録しました`, 'info');
+    }
   } else {
-    addDailyLog(`【レンタル放出解除】#${p.squadNumber || '-'} ${p.name} のレンタル放出設定を解除しました。`);
+    if (typeof addDailyLog === 'function') {
+      addDailyLog(`【レンタル放出解除】#${p.squadNumber || '-'} ${p.name} のレンタル放出設定を解除しました。`);
+    }
+    if (typeof showToast === 'function') {
+      showToast(`${p.name} のレンタルリスト登録を解除しました`, 'info');
+    }
   }
-  renderAll();
+  updateRosterRowListingState(p.id);
+  if (typeof dirtyViews === 'object' && dirtyViews) {
+    dirtyViews.office = true;
+    dirtyViews.market = true;
+    dirtyViews.team = true;
+    dirtyViews.facilities = true;
+  }
+  if (typeof scheduleAutoSave === 'function') {
+    scheduleAutoSave(600);
+  } else if (typeof saveGameToStorage === 'function') {
+    saveGameToStorage(false);
+  }
+  return true;
 }
 
 /**
@@ -5630,8 +5711,18 @@ function toggleTransferListing(playerId) {
       showToast(`${p.name} の売却放出リスト登録を解除しました`, 'info');
     }
   }
-  if (typeof renderAll === 'function') renderAll();
-  if (typeof saveGameToStorage === 'function') saveGameToStorage(false);
+  updateRosterRowListingState(p.id);
+  if (typeof dirtyViews === 'object' && dirtyViews) {
+    dirtyViews.office = true;
+    dirtyViews.market = true;
+    dirtyViews.team = true;
+    dirtyViews.facilities = true;
+  }
+  if (typeof scheduleAutoSave === 'function') {
+    scheduleAutoSave(600);
+  } else if (typeof saveGameToStorage === 'function') {
+    saveGameToStorage(false);
+  }
   return true;
 }
 
@@ -12757,16 +12848,16 @@ function renderRoster() {
     } else if (p.contractRefused) {
       extendBtnHtml = `<button type="button" class="btn btn-secondary btn-sm" disabled title="交渉決裂のためオフシーズンにフリー流出確定">交渉決裂</button>`;
     } else if (canExtend) {
-      extendBtnHtml = `<button type="button" class="btn btn-accent btn-sm btn-extend-contract" data-extend-id="${p.id}" title="契約延長・週給交渉モーダルを開く">契約交渉</button>`;
+      extendBtnHtml = `<button type="button" class="btn btn-accent btn-sm btn-extend-contract" data-player-id="${p.id}" data-extend-id="${p.id}" title="契約延長・週給交渉モーダルを開く">契約交渉</button>`;
     }
 
     // 22歳以下の若手に対する「レンタル（レンタル放出）」ボタン
     let loanListingBtnHtml = '';
     if (p.age <= 22 && !p.isStarter && (!p.loanStatus || !p.loanStatus.isLoanOut) && !p.loanStatus?.isLoan) {
       if (p.isLoanListed) {
-        loanListingBtnHtml = `<button type="button" class="btn btn-outline btn-sm btn-loan-listing" data-loan-list-id="${p.id}" title="レンタルリストから解除" style="color:#f39c12;border-color:#f39c12;">レンタル解除</button>`;
+        loanListingBtnHtml = `<button type="button" class="btn btn-outline btn-sm btn-loan-listing active" data-player-id="${p.id}" data-loan-list-id="${p.id}" title="レンタルリストから解除" style="color:#f39c12;border-color:#f39c12;">レンタル解除</button>`;
       } else {
-        loanListingBtnHtml = `<button type="button" class="btn btn-secondary btn-sm btn-loan-listing" data-loan-list-id="${p.id}" title="他クラブへの1年間レンタル（レンタル放出）リストに設定（成長加速ボーナス+30%）">レンタル</button>`;
+        loanListingBtnHtml = `<button type="button" class="btn btn-secondary btn-sm btn-loan-listing" data-player-id="${p.id}" data-loan-list-id="${p.id}" title="他クラブへの1年間レンタル（レンタル放出）リストに設定（成長加速ボーナス+30%）">レンタル</button>`;
       }
     }
 
@@ -12774,9 +12865,9 @@ function renderRoster() {
     let transferListingBtnHtml = '';
     if (!p.isRetired && (!p.loanStatus || (!p.loanStatus.isLoan && !p.loanStatus.isLoanOut))) {
       if (p.transferListed) {
-        transferListingBtnHtml = `<button type="button" class="btn btn-outline btn-sm btn-transfer-listing" data-transfer-list-id="${p.id}" title="売却放出リストから解除" style="color:#f39c12;border-color:#f39c12;">放出解除</button>`;
+        transferListingBtnHtml = `<button type="button" class="btn btn-outline btn-sm btn-transfer-listing active" data-player-id="${p.id}" data-transfer-list-id="${p.id}" title="売却放出リストから解除" style="color:#f39c12;border-color:#f39c12;">放出解除</button>`;
       } else {
-        transferListingBtnHtml = `<button type="button" class="btn btn-secondary btn-sm btn-transfer-listing" data-transfer-list-id="${p.id}" title="他クラブからの完全移籍オファーを受け付ける売却放出リストへ登録">放出リスト</button>`;
+        transferListingBtnHtml = `<button type="button" class="btn btn-secondary btn-sm btn-transfer-listing" data-player-id="${p.id}" data-transfer-list-id="${p.id}" title="他クラブからの完全移籍オファーを受け付ける売却放出リストへ登録">放出リスト</button>`;
       }
     }
 
@@ -12804,10 +12895,10 @@ function renderRoster() {
     const moraleBadge = (!p.contractRefused && p.megaOfferRejected) ? `<span class="sub-badge badge-morale-down">昇給要求</span>` : '';
     const loanInBadge = p.loanStatus?.isLoan ? '<span class="sub-badge badge-loan">LOAN</span>' : '';
     const loanOutBadge = p.loanStatus?.isLoanOut ? `<span class="sub-badge badge-loanout">レンタル中(${p.loanStatus.toClubName})</span>` : '';
-    const loanListedBadge = (p.isLoanListed && !p.loanStatus?.isLoanOut) ? '<span class="sub-badge badge-loanlisted">レンタル募集中</span>' : '';
     const retireOrListingBadge = typeof buildPlayerRetirementOrListingLabelHtml === 'function'
       ? buildPlayerRetirementOrListingLabelHtml(p)
       : '';
+    const listingStatusSlotHtml = `<span class="roster-listing-status-slot" data-listing-status-for="${p.id}">${retireOrListingBadge}</span>`;
     const preDepartBadge = p.preContractDeparture ? `<span class="sub-badge badge-refused">来季流出(${p.preContractDeparture.toClubName})</span>` : '';
 
     const ovrTierCls = getOvrTierClass(effOvr);
@@ -12856,7 +12947,7 @@ function renderRoster() {
           <button type="button" class="player-name-link clickable-player-name" data-profile-id="${p.id}" title="クリックで選手詳細プロフィールを表示">
             ${getPlayerAvatarHtml(p, playerClub, 'avatar-sm table-avatar')}<span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span> <span class="player-name-text">${p.name}</span>
           </button>
-          ${hgTag}${u21Tag}${fitBadge}${trainingBadge}${injuryBadge}${refusedBadge}${moraleBadge}${loanInBadge}${loanOutBadge}${loanListedBadge}${retireOrListingBadge}${preDepartBadge}
+          ${hgTag}${u21Tag}${fitBadge}${trainingBadge}${injuryBadge}${refusedBadge}${moraleBadge}${loanInBadge}${loanOutBadge}${listingStatusSlotHtml}${preDepartBadge}
         </td>
         <td class="col-num" style="white-space:nowrap;">${p.age}歳</td>
         <td class="col-num">${ovrDisplay}</td>
@@ -12875,7 +12966,7 @@ function renderRoster() {
             <div class="action-slot slot-transfer">${transferListingBtnHtml}</div>
             <div class="action-slot slot-loan">${loanListingBtnHtml}</div>
             <div class="action-slot slot-release">
-              <button type="button" class="btn btn-danger btn-sm btn-release-player" data-release-id="${p.id}" ${canRelease ? '' : 'disabled'}>
+              <button type="button" class="btn btn-danger btn-sm btn-release-player" data-player-id="${p.id}" data-release-id="${p.id}" ${canRelease ? '' : 'disabled'}>
                 ${releaseBtnLabel}
               </button>
             </div>
@@ -19666,36 +19757,38 @@ function initGame() {
 
     const triggerRosterActionButton = (btn) => {
       if (!btn || btn.disabled) return false;
+      const pid = btn.dataset.playerId || btn.dataset.loanListId || btn.dataset.transferListId || btn.dataset.extendId || btn.dataset.releaseId || btn.dataset.starterId || btn.dataset.demoteId;
+      if (!pid) return false;
+      let handled = false;
       if (btn.classList.contains('btn-starter-toggle')) {
-        togglePlayerStarter(btn.dataset.starterId);
-        return true;
-      }
-      if (btn.classList.contains('btn-loan-listing')) {
-        toggleLoanListing(btn.dataset.loanListId);
-        return true;
-      }
-      if (btn.classList.contains('btn-transfer-listing')) {
+        togglePlayerStarter(pid);
+        handled = true;
+      } else if (btn.classList.contains('btn-loan-listing')) {
+        toggleLoanListing(pid);
+        handled = true;
+      } else if (btn.classList.contains('btn-transfer-listing')) {
         if (typeof toggleTransferListing === 'function') {
-          toggleTransferListing(btn.dataset.transferListId);
+          toggleTransferListing(pid);
         }
-        return true;
+        handled = true;
+      } else if (btn.classList.contains('btn-extend-contract')) {
+        extendPlayerContract(pid);
+        handled = true;
+      } else if (btn.classList.contains('btn-demote-youth')) {
+        demotePlayerToYouth(pid);
+        handled = true;
+      } else if (btn.classList.contains('btn-release-player')) {
+        releaseRosterPlayer(pid);
+        handled = true;
       }
-      if (btn.classList.contains('btn-extend-contract')) {
-        extendPlayerContract(btn.dataset.extendId);
-        return true;
+      if (handled && typeof btn.blur === 'function') {
+        btn.blur();
       }
-      if (btn.classList.contains('btn-demote-youth')) {
-        demotePlayerToYouth(btn.dataset.demoteId);
-        return true;
-      }
-      if (btn.classList.contains('btn-release-player')) {
-        releaseRosterPlayer(btn.dataset.releaseId);
-        return true;
-      }
-      return false;
+      return handled;
     };
 
     rosterTbodyEl.addEventListener('pointerdown', (e) => {
+      if (e.isPrimary === false) return;
       const btn = e.target.closest('.col-action button:not(:disabled)');
       if (btn && btn.matches(ROSTER_ACTION_BTN_SELECTOR)) {
         pendingActionPress = {
@@ -19736,13 +19829,17 @@ function initGame() {
         return;
       }
 
-      // ボタン上で押下後に数px動いて枠外(.action-slot等)で離された場合も押下対象を実行
+      // ボタン上で押下後に数px動いて枠外(.action-slot等)で離された場合も同一行内のみ押下対象を実行
       if (e.target.closest('.col-action') || e.target.closest('.action-btn-grid')) {
+        const clickRow = e.target.closest('tr[data-player-id]');
+        const pressRow = press && press.btn ? press.btn.closest('tr[data-player-id]') : null;
         if (
           press &&
           press.btn &&
           press.btn.isConnected &&
           !press.btn.disabled &&
+          clickRow &&
+          pressRow === clickRow &&
           (Date.now() - press.time) <= 800 &&
           Math.hypot(e.clientX - press.x, e.clientY - press.y) <= 14
         ) {
@@ -35770,6 +35867,9 @@ function buildPlayerRetirementOrListingLabelHtml(player) {
   }
   if (player.transferListed && !(player.loanStatus && player.loanStatus.isLoanOut)) {
     return '<span class="roster-status-inline is-transfer-listed">放出リスト</span>';
+  }
+  if (player.isLoanListed && !(player.loanStatus && player.loanStatus.isLoanOut)) {
+    return '<span class="roster-status-inline is-loan-listed">レンタルリスト</span>';
   }
   return '';
 }
