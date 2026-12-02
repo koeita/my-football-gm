@@ -7432,6 +7432,9 @@ function completeOutgoingTransferSigning(offerId) {
       const estRating = (hadApps && target.totalRating > 0)
         ? (target.totalRating / target.appearances).toFixed(2)
         : clamp(6.5 + (ovr - 68) * 0.04, 6.2, 8.2).toFixed(2);
+      const estMom = (hadApps && typeof target.momCount === 'number' && target.momCount > 0)
+        ? target.momCount
+        : (typeof estimateHistoricalSeasonMomCount === 'function' ? estimateHistoricalSeasonMomCount(estApps, estGoals, estAssists, estRating, ovr, (target.age || 24) * 37 + estApps) : 0);
       target.seasonHistory.push({
         seasonYear: curYearStr,
         clubName: prevClubForHist,
@@ -7439,6 +7442,7 @@ function completeOutgoingTransferSigning(offerId) {
         appearances: estApps,
         goals: estGoals,
         assists: estAssists,
+        momCount: estMom,
         avgRating: estRating,
         ovr
       });
@@ -9441,10 +9445,14 @@ function startNextSeason() {
         const loanGoals = pos === 'GK' ? 0 : Math.round(loanApps * gRate);
         const loanAssists = pos === 'GK' ? 0 : Math.round(loanApps * aRate);
         const loanRating = clamp(6.45 + (ovr - 65) * 0.035, 6.2, 7.9).toFixed(2);
+        const loanMom = typeof estimateHistoricalSeasonMomCount === 'function'
+          ? estimateHistoricalSeasonMomCount(loanApps, loanGoals, loanAssists, loanRating, ovr, seasonAge * 41 + loanApps)
+          : 0;
         if (!p.careerStats) p.careerStats = { appearances: 0, goals: 0, assists: 0 };
         p.careerStats.appearances = (p.careerStats.appearances || 0) + loanApps;
         p.careerStats.goals = (p.careerStats.goals || 0) + loanGoals;
         p.careerStats.assists = (p.careerStats.assists || 0) + loanAssists;
+        p.careerStats.momCount = (p.careerStats.momCount || 0) + loanMom;
         p.seasonHistory.push({
           seasonYear: finishedYearStrForOut,
           clubName: `${destClubName} (レンタル)`,
@@ -9452,6 +9460,7 @@ function startNextSeason() {
           appearances: loanApps,
           goals: loanGoals,
           assists: loanAssists,
+          momCount: loanMom,
           avgRating: loanRating,
           ovr
         });
@@ -9890,6 +9899,9 @@ function startNextSeason() {
         const estGoals = pos === 'GK' ? 0 : Math.round(estApps * gRate);
         const estAssists = pos === 'GK' ? 0 : Math.round(estApps * aRate);
         const estRating = clamp(6.5 + (ovr - 68) * 0.04, 6.2, 8.2).toFixed(2);
+        const estMom = typeof estimateHistoricalSeasonMomCount === 'function'
+          ? estimateHistoricalSeasonMomCount(estApps, estGoals, estAssists, estRating, ovr, (fp.age || 25) * 43 + estApps)
+          : 0;
         fp.seasonHistory.push({
           seasonYear: prevYearStr,
           clubName: formerName,
@@ -9897,6 +9909,7 @@ function startNextSeason() {
           appearances: estApps,
           goals: estGoals,
           assists: estAssists,
+          momCount: estMom,
           avgRating: estRating,
           ovr
         });
@@ -9905,6 +9918,7 @@ function startNextSeason() {
         fp.careerStats.appearances = (fp.careerStats.appearances || 0) + estApps;
         fp.careerStats.goals = (fp.careerStats.goals || 0) + estGoals;
         fp.careerStats.assists = (fp.careerStats.assists || 0) + estAssists;
+        fp.careerStats.momCount = (fp.careerStats.momCount || 0) + estMom;
       }
       fp._generatedInOffseasonOfSeason = null;
     }
@@ -9928,6 +9942,12 @@ function startNextSeason() {
       if (!ep.seasonHistory.some(r => r && r.seasonYear === prevYearStr)) {
         const histApps = Math.min(44, ep.appearances || 0);
         const prevAvg = histApps > 0 && ep.totalRating > 0 ? (ep.totalRating / (ep.appearances || histApps)).toFixed(2) : '-';
+        const epOvr = getPlayerOverallRating(ep);
+        const epMom = (typeof ep.momCount === 'number' && ep.momCount > 0)
+          ? ep.momCount
+          : (typeof estimateHistoricalSeasonMomCount === 'function'
+            ? estimateHistoricalSeasonMomCount(histApps, ep.goals || 0, ep.assists || 0, prevAvg, epOvr, (ep.age || 25) * 47 + histApps)
+            : 0);
         ep.seasonHistory.push({
           seasonYear: prevYearStr,
           clubName: eClubName,
@@ -9935,8 +9955,9 @@ function startNextSeason() {
           appearances: histApps,
           goals: ep.goals || 0,
           assists: ep.assists || 0,
+          momCount: epMom,
           avgRating: prevAvg,
-          ovr: getPlayerOverallRating(ep)
+          ovr: epOvr
         });
       }
       if (ep.seasonHistory.length > 3) {
@@ -15452,6 +15473,25 @@ function switchProfileModalTab(tabKey) {
 }
 
 /**
+ * 過去シーズンの出場数・得点・アシスト・平均評価点・OVRから年間MOM獲得回数を決定論的に推定する
+ */
+function estimateHistoricalSeasonMomCount(apps, goals = 0, assists = 0, avgRating = '6.70', ovr = 70, seed = 0) {
+  const safeApps = Number(apps || 0);
+  if (safeApps <= 4) return 0;
+  const ratNum = parseFloat(avgRating);
+  const safeRat = Number.isNaN(ratNum) ? 6.7 : ratNum;
+  const baseRate = clamp(
+    0.015 + Math.max(0, safeRat - 6.55) * 0.14 + Math.max(0, (ovr || 70) - 68) * 0.004,
+    0.01,
+    0.26
+  );
+  const contribBoost = (goals || 0) * 0.14 + (assists || 0) * 0.09;
+  const expected = safeApps * baseRate + contribBoost;
+  const jitter = 0.75 + (Math.abs(seed || 0) % 51) / 100;
+  return clamp(Math.round(expected * jitter), 0, Math.min(16, safeApps));
+}
+
+/**
  * 選手の年別成績（seasonHistory）および経歴タイムライン（careerEvents）を一貫生成・補完する
  */
 function ensurePlayerHistoryAndCareer(p, currentClubName) {
@@ -15857,6 +15897,8 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
         const baseR = 6.52 + ovrBonus + goalContrib + assistContrib + defPosBonus + seasonJitter;
         const avgR = apps > 0 ? clamp(baseR, 6.20, 8.55).toFixed(2) : 'N/A';
         const clubAtSeason = resolveClubForSeasonIdx(i);
+        const momSeed = (absHash ^ Math.imul(i + 1, 1597334677)) >>> 0;
+        const estMom = estimateHistoricalSeasonMomCount(apps, goals, assists, avgR, estOvr, momSeed);
 
         history.push({
           seasonYear: seasonYearStr,
@@ -15865,6 +15907,7 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
           appearances: apps,
           goals: goals,
           assists: assists,
+          momCount: estMom,
           avgRating: avgR,
           ovr: estOvr
         });
@@ -15878,7 +15921,9 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
         history[history.length - 1].assists += remAssists;
       }
       const finalPastAppsSum = history.reduce((sum, r) => sum + (r.appearances || 0), 0);
+      const finalPastMomSum = history.reduce((sum, r) => sum + (r.momCount || 0), 0);
       p.careerStats.appearances = finalPastAppsSum + (p.appearances || 0);
+      p.careerStats.momCount = finalPastMomSum + (p.momCount || 0);
     }
 
     p.seasonHistory = history;
@@ -15887,6 +15932,22 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
     p._transferYear = hasTransferred
       ? (effectiveBaseYear - Math.max(1, Math.floor(pastSeasonsCount / clubTimeline.length)))
       : null;
+    }
+  } else if (!isYouthSquadMember && Array.isArray(p.seasonHistory) && p.seasonHistory.length > 0) {
+    let repairedMom = false;
+    let totalHistMom = 0;
+    p.seasonHistory.forEach((row, idx) => {
+      if (!row) return;
+      if (typeof row.momCount !== 'number') {
+        const rSeed = (absHash ^ Math.imul(idx + 1, 1597334677)) >>> 0;
+        row.momCount = estimateHistoricalSeasonMomCount(row.appearances || 0, row.goals || 0, row.assists || 0, row.avgRating, row.ovr || baseOvr, rSeed);
+        repairedMom = true;
+      }
+      totalHistMom += (row.momCount || 0);
+    });
+    if (repairedMom || !p.careerStats || typeof p.careerStats.momCount !== 'number') {
+      if (!p.careerStats) p.careerStats = { appearances: p.appearances || 0, goals: p.goals || 0, assists: p.assists || 0 };
+      p.careerStats.momCount = totalHistMom + (p.momCount || 0);
     }
   }
 
