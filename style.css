@@ -8631,7 +8631,7 @@ body.is-tactical-dragging .bench-sub-item * {
     display: none !important;
   }
 
-  /* モバイル：選手一覧アクション列を2列グリッドに収め、固定列(col-name)裏への潜り込みを防止 */
+  /* モバイル：選手一覧アクション列をコンパクトな横一列配置に統一 */
   .roster-table .col-action {
     min-width: 0 !important;
     width: auto !important;
@@ -8639,21 +8639,37 @@ body.is-tactical-dragging .bench-sub-item * {
   }
 
   .roster-table .action-btn-grid {
-    display: grid !important;
-    grid-template-columns: repeat(2, minmax(66px, 74px)) !important;
-    gap: 4px !important;
-    justify-content: end !important;
+    display: inline-flex !important;
+    flex-wrap: nowrap !important;
     align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 4px !important;
+    white-space: nowrap !important;
   }
 
   .roster-table .action-slot {
-    width: 100% !important;
-    min-width: 0 !important;
     height: 28px !important;
+    flex: 0 0 auto !important;
   }
 
-  .roster-table .action-slot:empty {
-    display: none !important;
+  .roster-table .action-slot.slot-extend {
+    width: 56px !important;
+    min-width: 56px !important;
+  }
+
+  .roster-table .action-slot.slot-transfer {
+    width: 64px !important;
+    min-width: 64px !important;
+  }
+
+  .roster-table .action-slot.slot-loan {
+    width: 64px !important;
+    min-width: 64px !important;
+  }
+
+  .roster-table .action-slot.slot-release {
+    width: 56px !important;
+    min-width: 56px !important;
   }
 
   .roster-table .action-slot > button,
