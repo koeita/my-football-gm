@@ -31408,6 +31408,53 @@ function isBlockingModalVisibleForPress() {
   return visibleModals.length > 0;
 }
 
+function attachPressConfPresentationMeta(scenario, triggerType, payload, playerClub) {
+  if (!scenario) return null;
+  const subType = payload.subType || '';
+  const mgr = payload.mgr || (playerClub && playerClub.manager) || null;
+  let speaker = scenario.speaker || null;
+  if (!speaker) {
+    if (triggerType === 'marquee_signing' && payload.player) {
+      speaker = {
+        kind: 'player',
+        person: payload.player,
+        name: payload.player.name || '新加入選手',
+        roleLabel: '新加入選手'
+      };
+    } else if (mgr) {
+      speaker = {
+        kind: 'manager',
+        person: mgr,
+        name: mgr.name || '監督',
+        roleLabel: '監督'
+      };
+    } else {
+      const sec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
+      if (sec) {
+        speaker = { kind: 'secretary', person: sec, name: sec.name, roleLabel: sec.roleLabel || '秘書' };
+      }
+    }
+  }
+  let mood = scenario.mood || 'normal';
+  if (!scenario.mood) {
+    if (subType === 'loss_streak' || subType === 'derby_loss' || subType === 'big_defeat' || (triggerType === 'season_end_review' && !payload.achieved)) {
+      mood = 'tense';
+    } else if (
+      triggerType === 'marquee_signing' ||
+      triggerType === 'preseason_launch' ||
+      subType === 'cup_win' ||
+      subType === 'derby_win' ||
+      subType === 'win_streak' ||
+      subType === 'upset_top' ||
+      subType === 'giant_killing' ||
+      (triggerType === 'season_end_review' && payload.achieved)
+    ) {
+      mood = 'high';
+    }
+  }
+  return { ...scenario, triggerType, subType, speaker, mood };
+}
+
 function buildPressConferenceScenario(triggerType, payload = {}) {
   const playerClub = getPlayerClub();
   if (!playerClub) return null;
@@ -31417,6 +31464,7 @@ function buildPressConferenceScenario(triggerType, payload = {}) {
   const clubName = playerClub.name || '当クラブ';
   const targetLabel = playerClub.targetLabel || `${playerClub.targetRank || 4}位以内`;
 
+  const scenario = (() => {
   if (triggerType === 'preseason_launch') {
     const mgrName = (payload.mgr && payload.mgr.name) || (playerClub.manager && playerClub.manager.name) || '新監督';
     return {
@@ -31756,6 +31804,8 @@ function buildPressConferenceScenario(triggerType, payload = {}) {
   }
 
   return null;
+  })();
+  return attachPressConfPresentationMeta(scenario, triggerType, payload, playerClub);
 }
 
 function flushQueuedPressConference() {
@@ -31910,12 +31960,112 @@ function maybeTriggerPostMatchPressConference(matchData) {
   return false;
 }
 
+function buildPressConfBackdropHtml(club) {
+  const emblemHtml = (typeof getClubEmblemSvg === 'function' && club) ? getClubEmblemSvg(club, 18) : '';
+  const leagueCode = (typeof isPlayerInSecondDivision === 'function' && isPlayerInSecondDivision()) ? 'ENG-D2' : 'ENG-D1';
+  const clubCode = (club && (club.shortName || (typeof CLUB_SHORT_CODES !== 'undefined' && CLUB_SHORT_CODES[club.id]))) || leagueCode;
+  const sp = (club && club.sponsors) || {};
+  const names = [sp.chest, sp.sleeve, sp.training, sp.stadium]
+    .map(s => (s && s.name ? String(s.name) : ''))
+    .filter(Boolean);
+  const fallbacks = [clubCode, leagueCode, `${clubCode} FC`, 'OFFICIAL PRESS'];
+  while (names.length < 4) {
+    names.push(fallbacks[names.length % fallbacks.length]);
+  }
+  const renderRow = (items) => `
+    <div class="press-conf-wall-row">
+      ${items.map(label => `<span class="press-conf-wall-item">${emblemHtml}<span>${escapeCommHtml(label)}</span></span>`).join('')}
+    </div>
+  `;
+  return renderRow([names[0], names[1], names[2]]) + renderRow([names[2], names[3], names[0]]);
+}
+
+function buildPressConfReporterMeta(scenario) {
+  const mood = scenario && scenario.mood ? scenario.mood : 'normal';
+  const trig = scenario && scenario.triggerType ? scenario.triggerType : '';
+  const sub = scenario && scenario.subType ? scenario.subType : '';
+  if (mood === 'tense') {
+    return { outlet: 'Daily Pitch / 辛口記者', moodLabel: 'ムード: 緊迫・追及', moodCls: 'is-tense' };
+  }
+  if (trig === 'marquee_signing') {
+    return { outlet: 'Albion Football Gazette / 移籍担当', moodLabel: 'ムード: 注目集中', moodCls: 'is-high' };
+  }
+  if (sub === 'cup_win') {
+    return { outlet: 'National Sports Desk / 大会担当', moodLabel: 'ムード: 祝賀', moodCls: 'is-high' };
+  }
+  if (mood === 'high') {
+    return { outlet: 'Albion Football Gazette / 番記者', moodLabel: 'ムード: 高揚', moodCls: 'is-high' };
+  }
+  return { outlet: 'Tactics Weekly / 番記者', moodLabel: 'ムード: 通常', moodCls: '' };
+}
+
+function buildPressConfFanReactions(choice, scenario, club) {
+  const eff = (choice && choice.effects) || {};
+  const stance = (choice && choice.stance) || 'コメント';
+  const clubCode = (club && (club.shortName || (typeof CLUB_SHORT_CODES !== 'undefined' && CLUB_SHORT_CODES[club.id]))) || 'CLUB';
+  const reactions = [];
+
+  if (typeof eff.fansPct === 'number' && eff.fansPct >= 1.8) {
+    reactions.push({
+      handle: `@${clubCode.toLowerCase()}_supporter`,
+      text: `「${stance}」の言葉に胸が熱くなった。次のホーム戦は満員で迎えよう。`
+    });
+  } else if (typeof eff.fansPct === 'number' && eff.fansPct <= 0.6) {
+    reactions.push({
+      handle: `@matchday_${clubCode.toLowerCase()}`,
+      text: `慎重なメッセージだな。まずは次の試合のピッチ上で結果を見せてほしい。`
+    });
+  } else {
+    reactions.push({
+      handle: `@${clubCode.toLowerCase()}_stand`,
+      text: `妥当な受け答え。クラブの方向性がはっきり伝わってきた。`
+    });
+  }
+
+  if (typeof eff.chem === 'number' && eff.chem >= 3) {
+    reactions.push({
+      handle: '@tactics_watcher',
+      text: `ロッカールームを守る発言。選手からの信頼も一段と厚くなりそうだ。`
+    });
+  } else if (typeof eff.chem === 'number' && eff.chem < 0) {
+    reactions.push({
+      handle: '@pitch_observer',
+      text: `選手への要求水準はかなり高い。チーム内に良い緊張感が生まれそう。`
+    });
+  }
+
+  if (typeof eff.board === 'number' && eff.board >= 3) {
+    reactions.push({
+      handle: '@club_finance_jp',
+      text: `理事会受けも良さそうな堅実発言。中長期の運営として筋が通っている。`
+    });
+  } else if (reactions.length < 2) {
+    reactions.push({
+      handle: '@albion_footy',
+      text: `${(scenario && scenario.category) || '記者会見'}でのコメントがSNSでも大きく拡散されている。`
+    });
+  }
+
+  return reactions.slice(0, 3);
+}
+
+function triggerPressConfFlash(modal) {
+  const flashEl = modal ? modal.querySelector('#press-conf-flash-layer') : null;
+  if (!flashEl) return;
+  flashEl.classList.remove('is-flashing');
+  void flashEl.offsetWidth;
+  flashEl.classList.add('is-flashing');
+}
+
 function openPressConferenceModal(scenario) {
   const modal = document.getElementById('press-conference-modal');
   if (!modal || !scenario) return;
 
   const catEl = document.getElementById('press-conf-category');
   const dateEl = document.getElementById('press-conf-date');
+  const backdropEl = document.getElementById('press-conf-backdrop');
+  const speakerRowEl = document.getElementById('press-conf-speaker-row');
+  const reporterRowEl = document.getElementById('press-conf-reporter-row');
   const titleEl = document.getElementById('press-conf-title');
   const qEl = document.getElementById('press-conf-question');
   const optsEl = document.getElementById('press-conf-options');
@@ -31923,6 +32073,37 @@ function openPressConferenceModal(scenario) {
   const footerEl = document.getElementById('press-conf-footer');
   const closeTopEl = document.getElementById('btn-close-press-conf');
   const doneBtn = document.getElementById('btn-press-conf-done');
+
+  const initClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (backdropEl) {
+    backdropEl.innerHTML = buildPressConfBackdropHtml(initClub);
+  }
+  if (speakerRowEl) {
+    const spk = scenario.speaker || (initClub && initClub.manager ? { kind: 'manager', person: initClub.manager, name: initClub.manager.name, roleLabel: '監督' } : null);
+    let bustHtml = '';
+    if (spk && spk.person && typeof resolveModalSpeakerBustHtml === 'function') {
+      bustHtml = resolveModalSpeakerBustHtml(spk.kind || 'manager', spk.person, initClub);
+    }
+    if (!bustHtml && typeof getClubEmblemSvg === 'function' && initClub) {
+      bustHtml = getClubEmblemSvg(initClub, 56);
+    }
+    const roleText = (spk && spk.roleLabel) || 'クラブ代表';
+    const nameText = (spk && spk.name) || (initClub ? initClub.name : 'GM');
+    speakerRowEl.innerHTML = `
+      <div class="press-conf-bust-wrap">${bustHtml}</div>
+      <div class="press-conf-speaker-meta">
+        <span class="press-conf-speaker-role">${escapeCommHtml(roleText)}</span>
+        <span class="press-conf-speaker-name">${escapeCommHtml(nameText)}</span>
+      </div>
+    `;
+  }
+  if (reporterRowEl) {
+    const repMeta = buildPressConfReporterMeta(scenario);
+    reporterRowEl.innerHTML = `
+      <span class="press-conf-reporter-outlet">${escapeCommHtml(repMeta.outlet)}</span>
+      <span class="press-conf-mood-tag ${escapeCommHtml(repMeta.moodCls)}">${escapeCommHtml(repMeta.moodLabel)}</span>
+    `;
+  }
 
   if (catEl) catEl.textContent = scenario.category || '記者会見';
   if (dateEl) dateEl.textContent = scenario.dateLabel || '';
@@ -31969,6 +32150,11 @@ function openPressConferenceModal(scenario) {
           if (bIdx !== idx) b.classList.add('is-dimmed');
         });
 
+        triggerPressConfFlash(modal);
+        if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.playCameraShutter === 'function') {
+          SoundEngine.playCameraShutter(2);
+        }
+
         const playerClub = getPlayerClub();
         const eff = choice.effects || {};
         const deltaChips = [];
@@ -32009,7 +32195,16 @@ function openPressConferenceModal(scenario) {
         }
 
         if (resEl) {
-          resEl.innerHTML = deltaChips.length > 0
+          const headlineText = choice.newsHeadline || scenario.title || '会見記事が公開されました';
+          const leadText = choice.newsLead || `「${choice.speech}」`;
+          const headlineHtml = `
+            <div class="press-conf-headline-box">
+              <span class="press-conf-breaking-label mono">速報記事</span>
+              <div class="press-conf-breaking-title">${escapeCommHtml(headlineText)}</div>
+              <div class="press-conf-breaking-lead">${escapeCommHtml(leadText)}</div>
+            </div>
+          `;
+          const deltasHtml = deltaChips.length > 0
             ? deltaChips.map(d => `
                 <div class="gm-modal-flat-row">
                   <span class="gm-modal-flat-label">${escapeCommHtml(d.label)}</span>
@@ -32017,7 +32212,25 @@ function openPressConferenceModal(scenario) {
                 </div>
               `).join('')
             : '<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">会見反応</span><span class="gm-modal-flat-val">記事がニュース欄に掲載されました</span></div>';
+          const fanList = buildPressConfFanReactions(choice, scenario, playerClub);
+          const fansHtml = fanList.length > 0
+            ? `
+              <div class="press-conf-fan-list">
+                <div class="press-conf-fan-head">サポーター反応</div>
+                ${fanList.map(r => `
+                  <div class="press-conf-fan-item">
+                    <span class="press-conf-fan-handle mono">${escapeCommHtml(r.handle)}</span>
+                    <span>${escapeCommHtml(r.text)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            `
+            : '';
+          resEl.innerHTML = `${headlineHtml}${deltasHtml}${fansHtml}`;
           resEl.classList.remove('hidden');
+          if (typeof resEl.scrollIntoView === 'function') {
+            resEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
         }
         if (footerEl) footerEl.classList.remove('hidden');
         if (closeTopEl) closeTopEl.classList.remove('hidden');
@@ -32026,6 +32239,13 @@ function openPressConferenceModal(scenario) {
   }
 
   modal.classList.remove('hidden');
+  if (typeof renderAvatarCanvases === 'function') {
+    renderAvatarCanvases(modal);
+  }
+  triggerPressConfFlash(modal);
+  if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.playCameraShutter === 'function') {
+    SoundEngine.playCameraShutter(3);
+  }
   if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
 }
 
