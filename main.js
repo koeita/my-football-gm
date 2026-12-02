@@ -3809,15 +3809,105 @@ function showGmModal(opts, fromQueue = false) {
   const useDetailStep = isCharacterVnMode && hasDetail;
   const totalSteps = useDetailStep ? (pages.length + 1) : pages.length;
   let currentStepIdx = 0;
+  let isModalResolved = false;
+  let isTapAdvanceActive = false;
+  let suppressStageClick = false;
+  let suppressStageClickTimer = null;
+  let stagePointerDown = null;
 
   const actionsContainer = document.getElementById('modal-actions');
   const stickyFooter = overlay.querySelector('.gm-vn-sticky-footer');
+  const stageBody = overlay.querySelector('.gm-vn-stage-body');
   const inlinePromptEl = document.getElementById('gm-vn-inline-prompt');
   const nameplateRow = dialogueCard ? dialogueCard.querySelector('.gm-vn-nameplate-row') : null;
+  const IGNORED_TAP_SELECTOR = 'button:not([data-vn-page-next]), a, [data-consult-player-id], input, select, textarea';
+
+  const getActiveActionList = () => (Array.isArray(actions) && actions.length > 0)
+    ? actions
+    : [{ label: '確認', className: 'btn btn-primary', onClick: () => {} }];
+
+  const completeModalWithAction = (act) => {
+    if (isModalResolved || (act && act.disabled)) return false;
+    isModalResolved = true;
+    overlay.classList.add('hidden');
+    if (act && act.onClick) act.onClick();
+    flushNextGmModalOrUnlock();
+    return true;
+  };
+
+  const triggerTapAdvance = () => {
+    if (isModalResolved || overlay.classList.contains('hidden')) return false;
+    const actList = getActiveActionList();
+    const isSingleNextPrompt = actList.length === 1 && actList[0].isNextPrompt;
+    if (currentStepIdx < totalSteps - 1) {
+      if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_page');
+      currentStepIdx = Math.min(totalSteps - 1, currentStepIdx + 1);
+      renderDialoguePage();
+      return true;
+    }
+    if (isSingleNextPrompt) {
+      return completeModalWithAction(actList[0]);
+    }
+    return false;
+  };
+
+  if (stageBody) {
+    stageBody.onpointerdown = (e) => {
+      suppressStageClick = false;
+      if (suppressStageClickTimer) {
+        clearTimeout(suppressStageClickTimer);
+        suppressStageClickTimer = null;
+      }
+      if (!isTapAdvanceActive || e.isPrimary === false) {
+        stagePointerDown = null;
+        return;
+      }
+      if (e.pointerType === 'mouse' && e.button !== 0) {
+        stagePointerDown = null;
+        return;
+      }
+      const ignored = Boolean(e.target && e.target.closest && e.target.closest(IGNORED_TAP_SELECTOR));
+      stagePointerDown = { x: e.clientX, y: e.clientY, time: Date.now(), ignored };
+    };
+    stageBody.onpointerup = (e) => {
+      if (!isTapAdvanceActive || e.isPrimary === false) {
+        stagePointerDown = null;
+        return;
+      }
+      if (e.pointerType === 'mouse' && e.button !== 0) {
+        stagePointerDown = null;
+        return;
+      }
+      const down = stagePointerDown;
+      stagePointerDown = null;
+      const targetIgnored = Boolean(e.target && e.target.closest && e.target.closest(IGNORED_TAP_SELECTOR));
+      if (targetIgnored || (down && down.ignored)) return;
+      if (down && (Math.abs(e.clientX - down.x) >= 14 || Math.abs(e.clientY - down.y) >= 14)) return;
+      suppressStageClick = true;
+      if (suppressStageClickTimer) clearTimeout(suppressStageClickTimer);
+      suppressStageClickTimer = setTimeout(() => {
+        suppressStageClick = false;
+        suppressStageClickTimer = null;
+      }, 120);
+      e.preventDefault();
+      triggerTapAdvance();
+    };
+    stageBody.onpointercancel = () => {
+      stagePointerDown = null;
+    };
+    stageBody.onclick = (e) => {
+      if (!isTapAdvanceActive) return;
+      if (suppressStageClick) {
+        suppressStageClick = false;
+        return;
+      }
+      if (e.target && e.target.closest && e.target.closest(IGNORED_TAP_SELECTOR)) return;
+      triggerTapAdvance();
+    };
+  }
 
   const renderDialoguePage = () => {
     const isDetailStep = useDetailStep && currentStepIdx >= pages.length;
-    const stageBody = overlay.querySelector('.gm-vn-stage-body');
     if (stageBody) stageBody.scrollTop = 0;
     if (dialogueCard) dialogueCard.scrollTop = 0;
 
@@ -3863,9 +3953,7 @@ function showGmModal(opts, fromQueue = false) {
     }
 
     let singleTapNextBtn = null;
-    const actList = (Array.isArray(actions) && actions.length > 0)
-      ? actions
-      : [{ label: '確認', className: 'btn btn-primary', onClick: () => {} }];
+    const actList = getActiveActionList();
     const isSingleNextPrompt = actList.length === 1 && actList[0].isNextPrompt;
     const hasMoreSteps = currentStepIdx < totalSteps - 1;
     const useInlineTapAdvance = !isDetailStep && (hasMoreSteps || isSingleNextPrompt);
@@ -3892,23 +3980,19 @@ function showGmModal(opts, fromQueue = false) {
       if (hasMoreSteps) {
         const promptText = (useDetailStep && currentStepIdx === pages.length - 1) ? '詳細・確認へ' : 'タップで次へ';
         nextBtn.innerHTML = `<span>${promptText}</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
-        nextBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_page');
-          currentStepIdx = Math.min(totalSteps - 1, currentStepIdx + 1);
-          renderDialoguePage();
-        });
       } else {
         const finalAct = actList[0];
         nextBtn.innerHTML = `<span>${escapeCommHtml(finalAct.label || 'タップで次へ')}</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
         if (finalAct.disabled) nextBtn.disabled = true;
-        nextBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          overlay.classList.add('hidden');
-          if (finalAct.onClick) finalAct.onClick();
-          flushNextGmModalOrUnlock();
-        });
       }
+      nextBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (suppressStageClick) {
+          suppressStageClick = false;
+          return;
+        }
+        triggerTapAdvance();
+      });
 
       singleTapNextBtn = nextBtn;
       navWrap.appendChild(nextBtn);
@@ -3948,6 +4032,7 @@ function showGmModal(opts, fromQueue = false) {
           btn.type = 'button';
           if (isSingleNextPrompt && !isDetailStep && !isCharacterVnMode) {
             btn.className = 'gm-vn-next-prompt-btn';
+            btn.dataset.vnPageNext = '1';
             btn.innerHTML = `<span>${escapeCommHtml(act.label || 'タップで次へ')}</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
             singleTapNextBtn = btn;
           } else if (isSingleNextPrompt && isDetailStep) {
@@ -3960,9 +4045,7 @@ function showGmModal(opts, fromQueue = false) {
           if (act.disabled) btn.disabled = true;
           btn.addEventListener('click', (e) => {
             e.stopPropagation();
-            overlay.classList.add('hidden');
-            if (act.onClick) act.onClick();
-            flushNextGmModalOrUnlock();
+            completeModalWithAction(act);
           });
           actionsContainer.appendChild(btn);
         });
@@ -3973,8 +4056,8 @@ function showGmModal(opts, fromQueue = false) {
           stickyFooter.classList.toggle('is-tap-advance', Boolean(singleTapNextBtn));
           stickyFooter.onclick = singleTapNextBtn
             ? (e) => {
-                if (e.target.closest('button')) return;
-                singleTapNextBtn.click();
+                if (e.target.closest('button:not([data-vn-page-next])')) return;
+                triggerTapAdvance();
               }
             : null;
         }
@@ -3984,14 +4067,13 @@ function showGmModal(opts, fromQueue = false) {
       }
     }
 
+    isTapAdvanceActive = Boolean(singleTapNextBtn);
+    if (stageBody) {
+      stageBody.classList.toggle('is-tap-advance', isTapAdvanceActive);
+    }
     if (dialogueCard) {
-      dialogueCard.classList.toggle('is-tap-advance', Boolean(singleTapNextBtn));
-      dialogueCard.onclick = singleTapNextBtn
-        ? (e) => {
-            if (e.target.closest('button, a, [data-consult-player-id]')) return;
-            singleTapNextBtn.click();
-          }
-        : null;
+      dialogueCard.classList.toggle('is-tap-advance', isTapAdvanceActive);
+      dialogueCard.onclick = null;
     }
   };
   renderDialoguePage();

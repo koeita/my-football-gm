@@ -21628,6 +21628,7 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
+  touch-action: manipulation;
 }
 
 .gm-secretary-modal-card .gm-modal-header-row {
@@ -21671,7 +21672,14 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   overscroll-behavior-y: contain;
   flex: 1;
   min-height: 0;
+  touch-action: manipulation;
   background: radial-gradient(ellipse at 50% 24%, rgba(46, 204, 113, 0.12) 0%, rgba(15, 19, 24, 0) 68%);
+}
+
+.gm-vn-stage-body.is-tap-advance {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .gm-secretary-modal-card.is-detail-step .gm-vn-stage-body,
@@ -21727,6 +21735,7 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   justify-content: space-between;
   gap: 14px;
   flex: 1 0 auto;
+  touch-action: manipulation;
   transition: background-color 0.14s ease, border-color 0.14s ease;
 }
 
@@ -21752,6 +21761,8 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 
 .gm-vn-dialogue-card.is-tap-advance {
   cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .gm-vn-dialogue-card.is-tap-advance:active {
@@ -22108,6 +22119,7 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   font-size: 13px;
   font-weight: 700;
   line-height: 1.35;
+  touch-action: manipulation;
   box-shadow: none !important;
   transform: none !important;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
@@ -22173,6 +22185,7 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   margin-left: auto;
   white-space: nowrap;
   flex-shrink: 0;
+  touch-action: manipulation;
   transition: color 0.15s ease, transform 0.12s ease;
 }
 
