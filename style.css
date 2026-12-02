@@ -6432,6 +6432,10 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
     overflow: hidden !important;
   }
 
+  #roster-subview-players {
+    padding-bottom: 96px !important;
+  }
+
   /* テーブルを持つパネルはoverflow:visibleでジェスチャー遮断・引っかかりを排除 */
   .panel:has(.table-wrapper),
   .view-team-layout .panel,

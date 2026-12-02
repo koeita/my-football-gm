@@ -5668,7 +5668,11 @@ function toggleLoanListing(playerId) {
     dirtyViews.team = true;
     dirtyViews.facilities = true;
   }
-  if (typeof saveGameToStorage === 'function') saveGameToStorage(false);
+  if (typeof scheduleAutoSave === 'function') {
+    scheduleAutoSave(600);
+  } else if (typeof saveGameToStorage === 'function') {
+    saveGameToStorage(false);
+  }
   return true;
 }
 
@@ -5714,7 +5718,11 @@ function toggleTransferListing(playerId) {
     dirtyViews.team = true;
     dirtyViews.facilities = true;
   }
-  if (typeof saveGameToStorage === 'function') saveGameToStorage(false);
+  if (typeof scheduleAutoSave === 'function') {
+    scheduleAutoSave(600);
+  } else if (typeof saveGameToStorage === 'function') {
+    saveGameToStorage(false);
+  }
   return true;
 }
 
@@ -19751,36 +19759,36 @@ function initGame() {
       if (!btn || btn.disabled) return false;
       const pid = btn.dataset.playerId || btn.dataset.loanListId || btn.dataset.transferListId || btn.dataset.extendId || btn.dataset.releaseId || btn.dataset.starterId || btn.dataset.demoteId;
       if (!pid) return false;
+      let handled = false;
       if (btn.classList.contains('btn-starter-toggle')) {
         togglePlayerStarter(pid);
-        return true;
-      }
-      if (btn.classList.contains('btn-loan-listing')) {
+        handled = true;
+      } else if (btn.classList.contains('btn-loan-listing')) {
         toggleLoanListing(pid);
-        return true;
-      }
-      if (btn.classList.contains('btn-transfer-listing')) {
+        handled = true;
+      } else if (btn.classList.contains('btn-transfer-listing')) {
         if (typeof toggleTransferListing === 'function') {
           toggleTransferListing(pid);
         }
-        return true;
-      }
-      if (btn.classList.contains('btn-extend-contract')) {
+        handled = true;
+      } else if (btn.classList.contains('btn-extend-contract')) {
         extendPlayerContract(pid);
-        return true;
-      }
-      if (btn.classList.contains('btn-demote-youth')) {
+        handled = true;
+      } else if (btn.classList.contains('btn-demote-youth')) {
         demotePlayerToYouth(pid);
-        return true;
-      }
-      if (btn.classList.contains('btn-release-player')) {
+        handled = true;
+      } else if (btn.classList.contains('btn-release-player')) {
         releaseRosterPlayer(pid);
-        return true;
+        handled = true;
       }
-      return false;
+      if (handled && typeof btn.blur === 'function') {
+        btn.blur();
+      }
+      return handled;
     };
 
     rosterTbodyEl.addEventListener('pointerdown', (e) => {
+      if (e.isPrimary === false) return;
       const btn = e.target.closest('.col-action button:not(:disabled)');
       if (btn && btn.matches(ROSTER_ACTION_BTN_SELECTOR)) {
         pendingActionPress = {
