@@ -27400,6 +27400,13 @@ button.hof-record-name {
   white-space: nowrap;
 }
 
+.sns-verified-inline {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
 .sns-author-role {
   font-size: 10px;
   font-weight: 700;
@@ -27413,18 +27420,6 @@ button.hof-record-name {
 
 .sns-author-role.is-role-media {
   color: #38bdf8;
-}
-
-.sns-author-role.is-role-ob {
-  color: #fbbf24;
-}
-
-.sns-author-role.is-role-rival {
-  color: #f87171;
-}
-
-.sns-author-role.is-role-oshi {
-  color: #c084fc;
 }
 
 .sns-author-handle {
