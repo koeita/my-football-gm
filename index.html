@@ -1386,10 +1386,18 @@
             <label for="input-gm-name" class="intro-inline-label">GM氏名:</label>
             <input type="text" id="input-gm-name" class="intro-text-input" value="L. Vance" maxlength="20" placeholder="GM氏名">
           </div>
-          <div class="intro-league-toggle" id="intro-league-toggle" role="tablist" aria-label="開始リーグ選択">
-            <button type="button" class="intro-league-btn active" data-intro-league="d1" role="tab" aria-selected="true">ENG-D1 (20)</button>
-            <button type="button" class="intro-league-btn" data-intro-league="d2" role="tab" aria-selected="false">ENG-D2 (24)</button>
-          </div>
+        </div>
+
+        <!-- 開始リーグ切替タブ -->
+        <div class="intro-league-toggle" id="intro-league-toggle" role="tablist" aria-label="開始リーグ選択">
+          <button type="button" class="intro-league-btn active" data-intro-league="d1" role="tab" aria-selected="true">
+            <span class="intro-league-btn-code mono">ENG-D1</span>
+            <span class="intro-league-btn-sub">1部 · 20クラブ</span>
+          </button>
+          <button type="button" class="intro-league-btn" data-intro-league="d2" role="tab" aria-selected="false">
+            <span class="intro-league-btn-code mono">ENG-D2</span>
+            <span class="intro-league-btn-sub">2部 · 24クラブ</span>
+          </button>
         </div>
 
         <!-- カテゴリフィルタータグ -->
@@ -1432,9 +1440,6 @@
       <!-- 下部アクションバー -->
 
       <div class="modal-actions intro-modal-actions">
-        <div class="intro-selected-summary" id="intro-selected-summary">
-          <!-- JSで選択中クラブのサマリーを描画 -->
-        </div>
         <div class="action-btn-group">
           <button type="button" class="btn btn-secondary hidden" id="btn-cancel-intro">キャンセル</button>
           <button type="button" class="btn btn-primary btn-lg" id="btn-confirm-intro">GMに就任してシーズンを開幕する</button>

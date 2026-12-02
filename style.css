@@ -29422,33 +29422,58 @@ button.hof-record-name {
 }
 
 .intro-league-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  width: 100%;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   flex-shrink: 0;
 }
 
 .intro-league-btn {
-  background: #1a1d20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: transparent;
   color: #8b949e;
   border: none;
   border-bottom: 2px solid transparent;
-  padding: 5px 10px;
-  font-size: 12px;
+  border-radius: 0;
+  margin-bottom: -1px;
+  padding: 9px 10px;
+  font-size: 12.5px;
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
-.intro-league-btn:hover {
+.intro-league-btn-code {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.intro-league-btn-sub {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.intro-league-btn:hover:not(.active) {
   color: #f0f3f6;
 }
 
 .intro-league-btn.active {
+  background: transparent;
   color: #2ecc71;
   border-bottom-color: #2ecc71;
+}
+
+.intro-league-btn.active .intro-league-btn-sub {
+  color: #2ecc71;
+  opacity: 0.9;
 }
 
 .club-timeline-club {
@@ -29514,19 +29539,6 @@ button.hof-record-name {
   flex-shrink: 0;
 }
 
-@media (max-width: 768px) {
-  .intro-top-bar {
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 6px !important;
-  }
-  .intro-league-toggle {
-    width: 100%;
-    margin-top: 0;
-    justify-content: flex-start;
-  }
-}
-
 @media (max-width: 480px) {
   .save-slots-body,
   .gm-job-offer-body {
@@ -29535,6 +29547,10 @@ button.hof-record-name {
   .save-slot-row.is-active {
     padding: 11px 6px;
     margin: 0 -6px;
+  }
+  .intro-league-btn {
+    padding: 8px 6px;
+    gap: 5px;
   }
 }
 
