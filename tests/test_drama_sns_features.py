@@ -231,6 +231,28 @@ class TestPhase1DramaAndSnsFeatures(unittest.TestCase):
         self.assertNotIn('【', dict_block)
         self.assertNotIn('】', dict_block)
 
+    def test_11_sns_x_style_position_short_batch(self):
+        """X風短文・ポジション別語彙分離・括弧排除・15〜25件バッチ＆40件上限を検証"""
+        self.assertIn('const SNS_POSITION_LEXICON =', self.data_js)
+        lex_block = self.data_js[self.data_js.index('const SNS_POSITION_LEXICON ='):self.data_js.index('const SNS_DYNAMIC_DICTIONARY =')]
+        for grp in ['GK:', 'DF:', 'MF:', 'FW:']:
+            self.assertIn(grp, lex_block)
+        gk_block = lex_block[lex_block.index('GK:'):lex_block.index('DF:')]
+        self.assertIn('守護神', gk_block)
+        self.assertIn('最後の砦', gk_block)
+        for forbid in ['エース', '点取り屋', '攻撃の軸', '切り込み隊長']:
+            self.assertNotIn(forbid, gk_block)
+
+        dict_block = self.data_js[self.data_js.index('SNS_DYNAMIC_DICTIONARY'):]
+        for s in re.findall(r"'([^']*)'", dict_block):
+            for br in ['（', '）', '(', ')', '【', '】', '[', ']']:
+                self.assertNotIn(br, s)
+
+        for fn in ['function resolveSnsPositionGroup(', 'function getSnsPositionTerms(', 'function sanitizeSnsPostBody(']:
+            self.assertIn(fn, self.main_js)
+        self.assertIn('state.snsFeed = state.snsFeed.slice(0, 40)', self.main_js)
+        self.assertIn('white-space: pre-line;', self.css)
+
 
 if __name__ == '__main__':
     unittest.main()
