@@ -1272,6 +1272,32 @@ body {
   white-space: nowrap;
 }
 
+.roster-name-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.roster-name-meta-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.roster-name-meta-row .badge-hg,
+.roster-name-meta-row .badge-u21 {
+  margin-left: 0;
+}
+
+.roster-name-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
 .roster-table tbody tr.row-selected {
   outline: 2px solid var(--accent-gold);
   outline-offset: -2px;
@@ -6432,10 +6458,6 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
     overflow: hidden !important;
   }
 
-  #roster-subview-players {
-    padding-bottom: 96px !important;
-  }
-
   /* テーブルを持つパネルはoverflow:visibleでジェスチャー遮断・引っかかりを排除 */
   .panel:has(.table-wrapper),
   .view-team-layout .panel,
@@ -8629,11 +8651,28 @@ body.is-tactical-dragging .bench-sub-item * {
     margin: 0 !important;
   }
 
-  .roster-table td.col-name .roster-squad-num {
+  .roster-table td.col-name .roster-name-main {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 1px !important;
+    width: 100% !important;
+  }
+
+  .roster-table td.col-name .roster-name-meta-row {
     grid-row: 1 !important;
     grid-column: 2 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 2px !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .roster-table td.col-name .roster-squad-num {
     font-size: 8.5px !important;
     line-height: 1.1 !important;
+    flex-shrink: 0 !important;
   }
 
   .roster-table td.col-name .player-name-text {
@@ -8657,17 +8696,36 @@ body.is-tactical-dragging .bench-sub-item * {
     height: 54px !important;
   }
 
+  .roster-table td.col-name .badge-hg,
+  .roster-table td.col-name .badge-u21 {
+    font-size: 7.5px !important;
+    padding: 0 2px !important;
+    line-height: 1.2 !important;
+    margin: 0 !important;
+    flex-shrink: 0 !important;
+  }
+
+  .roster-table td.col-name .roster-name-badges {
+    display: flex !important;
+    align-items: center !important;
+    width: 100% !important;
+    height: 13px !important;
+    min-height: 13px !important;
+    line-height: 13px !important;
+    overflow: hidden !important;
+  }
+
   .roster-table td.col-name .roster-listing-status-slot {
-    min-height: 14px;
-    height: 14px;
-    line-height: 14px;
-    vertical-align: middle;
+    min-height: 13px !important;
+    height: 13px !important;
+    line-height: 13px !important;
+    vertical-align: middle !important;
   }
 
   .roster-table td.col-name .roster-status-inline {
-    margin-left: 3px;
-    font-size: 9.5px;
-    line-height: 14px;
+    margin-left: 0 !important;
+    font-size: 9.5px !important;
+    line-height: 13px !important;
   }
 
   /* モバイル：選手一覧アクション列をコンパクトな横一列配置に統一 */
@@ -25226,6 +25284,31 @@ button.hof-record-name {
   }
   .roster-table td.col-name {
     max-width: 142px;
+  }
+  .roster-table tbody tr {
+    height: 50px;
+    min-height: 50px;
+  }
+  .roster-table td.col-name .roster-name-main {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    max-width: 100%;
+  }
+  .roster-table td.col-name .roster-name-badges {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    min-height: 14px;
+    line-height: 14px;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  .roster-table td.col-name .roster-status-inline {
+    margin-left: 0;
+    font-size: 9.5px;
+    line-height: 14px;
   }
   .roster-table td.col-name .player-name-link {
     gap: 3px;
