@@ -5620,7 +5620,7 @@ function updateRosterRowListingState(playerId) {
     } else {
       loanBtn.className = 'btn btn-secondary btn-sm btn-loan-listing';
       loanBtn.textContent = 'レンタル';
-      loanBtn.title = '他クラブへの1年間レンタル（レンタル放出）リストに設定（成長加速ボーナス+30%）';
+      loanBtn.title = '他クラブへの1年間期限付き移籍（レンタル放出）リストに設定';
       loanBtn.style.color = '';
       loanBtn.style.borderColor = '';
     }
@@ -5636,19 +5636,25 @@ function updateRosterRowListingState(playerId) {
 }
 
 /**
- * 22歳以下の若手選手のレンタル（レンタル放出）リスト登録トグル
+ * 汎用「レンタル（レンタル放出）リスト」への登録・解除トグル（レンタル契約中を除く全自クラブ現役選手対象）
  */
 function toggleLoanListing(playerId) {
   const playerClub = getPlayerClub();
   if (!playerClub) return false;
   const p = (playerClub.players || []).find(x => x && x.id === playerId);
-  if (!p || p.age > 22) return false;
+  if (!p || p.isRetired) return false;
+  if (p.loanStatus && (p.loanStatus.isLoan || p.loanStatus.isLoanOut)) {
+    if (typeof showToast === 'function') {
+      showToast('レンタル契約中の選手はレンタルリストへ登録できません', 'warning');
+    }
+    return false;
+  }
 
   p.isLoanListed = !p.isLoanListed;
   if (p.isLoanListed) {
     p.transferListed = false;
     if (typeof addDailyLog === 'function') {
-      addDailyLog(`【レンタル放出登録】#${p.squadNumber || '-'} ${p.name} (22歳以下) をレンタル放出（レンタル）リストに設定しました。他クラブから打診が届くようになります。`);
+      addDailyLog(`【レンタル放出登録】#${p.squadNumber || '-'} ${p.name} (${p.age}歳) をレンタル放出（レンタル）リストに設定しました。他クラブから打診が届くようになります。`);
     }
     if (typeof showToast === 'function') {
       showToast(`${p.name} をレンタルリストに登録しました`, 'info');
@@ -5737,7 +5743,7 @@ function triggerLoanListingOffers(force = false) {
   if (!currentDay || !currentDay.windowOpen) return false;
   if (gameState.incomingOffers.length >= 6) return false;
 
-  const listedPlayers = playerClub.players.filter(p => p.isLoanListed && !p.isStarter && !p.isRetired && (!p.loanStatus || !p.loanStatus.isLoanOut));
+  const listedPlayers = playerClub.players.filter(p => p.isLoanListed && !p.isRetired && (!p.loanStatus || (!p.loanStatus.isLoan && !p.loanStatus.isLoanOut)));
   if (listedPlayers.length === 0) return false;
 
   // 約18%の確率で打診オファー発生（force時はバイパス）
@@ -12851,13 +12857,13 @@ function renderRoster() {
       extendBtnHtml = `<button type="button" class="btn btn-accent btn-sm btn-extend-contract" data-player-id="${p.id}" data-extend-id="${p.id}" title="契約延長・週給交渉モーダルを開く">契約交渉</button>`;
     }
 
-    // 22歳以下の若手に対する「レンタル（レンタル放出）」ボタン
+    // 汎用「レンタル（レンタル放出）リスト」ボタン（レンタル契約中を除く全自クラブ現役選手）
     let loanListingBtnHtml = '';
-    if (p.age <= 22 && !p.isStarter && (!p.loanStatus || !p.loanStatus.isLoanOut) && !p.loanStatus?.isLoan) {
+    if (!p.isRetired && (!p.loanStatus || (!p.loanStatus.isLoan && !p.loanStatus.isLoanOut))) {
       if (p.isLoanListed) {
         loanListingBtnHtml = `<button type="button" class="btn btn-outline btn-sm btn-loan-listing active" data-player-id="${p.id}" data-loan-list-id="${p.id}" title="レンタルリストから解除" style="color:#f39c12;border-color:#f39c12;">レンタル</button>`;
       } else {
-        loanListingBtnHtml = `<button type="button" class="btn btn-secondary btn-sm btn-loan-listing" data-player-id="${p.id}" data-loan-list-id="${p.id}" title="他クラブへの1年間レンタル（レンタル放出）リストに設定（成長加速ボーナス+30%）">レンタル</button>`;
+        loanListingBtnHtml = `<button type="button" class="btn btn-secondary btn-sm btn-loan-listing" data-player-id="${p.id}" data-loan-list-id="${p.id}" title="他クラブへの1年間期限付き移籍（レンタル放出）リストに設定">レンタル</button>`;
       }
     }
 
@@ -17642,7 +17648,7 @@ function openPlayerProfileModal(playerId) {
   })() : (isMyClubPlayer && !isCandidate && !(p.loanStatus && p.loanStatus.isLoan) ? (() => {
     const isOutOnLoan = Boolean(p.loanStatus && p.loanStatus.isLoanOut);
     const listBtnLabel = p.transferListed ? '放出リスト解除' : '売却放出リスト';
-    const loanEligible = p.age <= 22 && !p.isStarter && !isOutOnLoan;
+    const loanEligible = !p.isRetired && !isOutOnLoan;
     const loanBtnLabel = p.isLoanListed ? 'レンタル解除' : 'レンタルリスト';
     const loanActionBtn = loanEligible
       ? `<button type="button" class="btn btn-secondary btn-sm mono" data-profile-loan-list="${p.id}" style="flex: 1; font-weight: 700; padding: 8px 10px;">${loanBtnLabel}</button>`
@@ -32936,7 +32942,7 @@ function generateEventSnsReactions(eventType, ctx = {}) {
     const fanBody = composeDynamicVariantParts(
       [
         '{player} が {buyer} へ1年レンタル決定！',
-        '{buyer} への武者修行、 {player} にとって最高の機会になりそう！'
+        '{buyer} への期限付き移籍、 {player} にとって良い出場機会になりそう！'
       ],
       [
         '試合経験を積んで一回り大きくなって戻ってきてくれ！\n新天地でも全力で応援してるぞ！'
