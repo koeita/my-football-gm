@@ -26619,15 +26619,194 @@ button.hof-record-name {
 
 .press-conf-body {
   padding: 14px 18px;
-  max-height: 70vh;
+  max-height: 76vh;
   overflow-y: auto;
 }
 
+/* 記者会見ステージ（バックボード＋登壇者＋記者席マイク＋フラッシュ） */
+.press-conf-stage {
+  position: relative;
+  margin: -14px -18px 12px;
+  padding: 12px 14px 0;
+  background: #14171a;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.press-conf-flash-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.25) 45%, rgba(255, 255, 255, 0) 75%);
+}
+
+.press-conf-flash-layer.is-flashing {
+  animation: pressConfFlash 0.55s ease-out forwards;
+}
+
+@keyframes pressConfFlash {
+  0% { opacity: 0; }
+  12% { opacity: 0.72; }
+  26% { opacity: 0.1; }
+  40% { opacity: 0.45; }
+  100% { opacity: 0; }
+}
+
+.press-conf-backdrop {
+  position: absolute;
+  inset: 0;
+  padding: 8px 10px 26px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  opacity: 0.24;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.press-conf-wall-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.press-conf-wall-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #cbd5e1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.press-conf-speaker-row {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 92px;
+}
+
+.press-conf-bust-wrap {
+  width: 96px;
+  height: 108px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.press-conf-bust-wrap canvas.player-avatar,
+.press-conf-bust-wrap canvas.secretary-bust-canvas {
+  width: 100%;
+  height: 100%;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.press-conf-speaker-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 10px;
+  min-width: 0;
+}
+
+.press-conf-speaker-role {
+  font-size: 11px;
+  font-weight: 700;
+  color: #2ecc71;
+  white-space: nowrap;
+}
+
+.press-conf-speaker-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: #f0f3f6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.press-conf-desk {
+  position: relative;
+  z-index: 3;
+  width: calc(100% + 28px);
+  height: 14px;
+  background: #24282c;
+  border-top: 2px solid #2ecc71;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 32px;
+}
+
+.press-conf-mic {
+  width: 7px;
+  height: 11px;
+  margin-top: -8px;
+  border-radius: 3px 3px 0 0;
+  background: #475569;
+  border-top: 2px solid #94a3b8;
+}
+
 .press-conf-title {
-  margin: 0 0 8px;
+  margin: 0 0 6px;
   font-size: 15.5px;
   font-weight: 800;
   color: #f0f3f6;
+}
+
+.press-conf-reporter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 11px;
+  color: #8b949e;
+}
+
+.press-conf-reporter-outlet {
+  font-weight: 700;
+  color: #94a3b8;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.press-conf-mood-tag {
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+  color: #94a3b8;
+}
+
+.press-conf-mood-tag.is-high {
+  color: #2ecc71;
+}
+
+.press-conf-mood-tag.is-tense {
+  color: #f59e0b;
 }
 
 .press-conf-question {
@@ -26688,7 +26867,69 @@ button.hof-record-name {
 }
 
 .press-conf-result {
+  padding-top: 10px;
+}
+
+.press-conf-headline-box {
+  padding: 8px 0 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.press-conf-breaking-label {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #2ecc71;
+  letter-spacing: 0.06em;
+  margin-bottom: 3px;
+}
+
+.press-conf-breaking-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #f0f3f6;
+  line-height: 1.4;
+}
+
+.press-conf-breaking-lead {
+  font-size: 11.5px;
+  color: #8b949e;
+  line-height: 1.45;
+  margin-top: 3px;
+}
+
+.press-conf-fan-list {
+  margin-top: 8px;
   padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+}
+
+.press-conf-fan-head {
+  font-size: 11px;
+  font-weight: 800;
+  color: #8b949e;
+  margin-bottom: 4px;
+}
+
+.press-conf-fan-item {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #cbd5e1;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.press-conf-fan-item:last-child {
+  border-bottom: none;
+}
+
+.press-conf-fan-handle {
+  color: #8b949e;
+  font-weight: 700;
+  margin-right: 6px;
+  white-space: nowrap;
 }
 
 .press-conf-footer {
@@ -26696,6 +26937,27 @@ button.hof-record-name {
   justify-content: flex-end;
   padding: 10px 18px 14px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+@media (max-width: 768px) {
+  .press-conf-body {
+    padding: 12px 14px;
+    max-height: 74vh;
+  }
+  .press-conf-stage {
+    margin: -12px -14px 10px;
+    padding: 10px 10px 0;
+  }
+  .press-conf-bust-wrap {
+    width: 84px;
+    height: 94px;
+  }
+  .press-conf-speaker-name {
+    font-size: 13px;
+  }
+  .press-conf-footer {
+    padding: 10px 14px 12px;
+  }
 }
 
 .club-timeline-summary {

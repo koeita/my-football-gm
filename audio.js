@@ -1349,11 +1349,60 @@ const SoundEngine = (() => {
     };
   }
 
+  /**
+   * 記者会見用の軽量なカメラ連続シャッターSEをWeb Audio APIで合成再生する
+   */
+  function playCameraShutter(burstCount = 3) {
+    if (!state.settings.soundEnabled || !state.unlocked || state.pausedByBackground) return false;
+    if (isFastForwardSuppressed({})) return false;
+    const ctx = ensureAudioContext();
+    if (!ctx) return false;
+
+    const scale = typeof getChannelScale === 'function' ? getChannelScale('se') : 0.7;
+    const vol = clampNum(0.16 * scale, 0.02, 0.22);
+    const bursts = Math.round(clampNum(burstCount, 1, 4));
+    const sampleRate = ctx.sampleRate || 44100;
+    const durSec = 0.026;
+    const frameCount = Math.max(256, Math.floor(sampleRate * durSec));
+    const buf = ctx.createBuffer(1, frameCount, sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < frameCount; i++) {
+      const env = Math.pow(1 - i / frameCount, 2.2);
+      ch[i] = (Math.random() * 2 - 1) * env;
+    }
+
+    const dest = state.seChannelGainNode || ctx.destination;
+    const now = ctx.currentTime;
+    for (let b = 0; b < bursts; b++) {
+      const startAt = now + b * 0.095;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(b % 2 === 0 ? 3200 : 2800, startAt);
+      bp.Q.setValueAtTime(1.4, startAt);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, startAt);
+      gain.gain.linearRampToValueAtTime(vol, startAt + 0.003);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + durSec);
+
+      src.connect(bp);
+      bp.connect(gain);
+      gain.connect(dest);
+      src.start(startAt);
+      src.stop(startAt + durSec + 0.005);
+    }
+    return true;
+  }
+
   return {
     init,
     unlock,
     setScene,
     playSfx,
+    playCameraShutter,
     syncFromSettings,
     getDebugState,
     manifest: AUDIO_MANIFEST
