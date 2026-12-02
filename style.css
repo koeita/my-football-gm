@@ -23943,6 +23943,23 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   gap: 10px;
 }
 
+.comm-sheet-news-lead {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #94a3b8;
+}
+
+.comm-sheet-news-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
 .comm-sheet-body-text {
   margin: 0;
   font-size: 13px;
@@ -27383,6 +27400,18 @@ button.hof-record-name {
 
 .sns-author-role.is-role-media {
   color: #38bdf8;
+}
+
+.sns-author-role.is-role-ob {
+  color: #fbbf24;
+}
+
+.sns-author-role.is-role-rival {
+  color: #f87171;
+}
+
+.sns-author-role.is-role-oshi {
+  color: #c084fc;
 }
 
 .sns-author-handle {

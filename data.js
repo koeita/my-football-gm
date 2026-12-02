@@ -2711,30 +2711,54 @@ const DERBY_MATCHUPS = [
 
 const SNS_ACCOUNT_POOLS = {
   fan: [
-    { displayName: 'ゴール裏の古参', handle: '@kop_veteran92', avatar: { skin: '#f1c27d', hair: '#5a3825', hairStyle: 'beanie', accessory: 'scarf', shirtMode: 'club', bg: '#1e293b' } },
-    { displayName: '週末スタジアム通い', handle: '@weekend_terrace', avatar: { skin: '#ffdbac', hair: '#2c1b18', hairStyle: 'short', accessory: 'none', shirtMode: 'club', bg: '#172554' } },
-    { displayName: '戦術メモ帳', handle: '@tactics_memo_fc', avatar: { skin: '#f5cfa0', hair: '#1f2937', hairStyle: 'short', accessory: 'glasses', shirtMode: 'dark', bg: '#1e1b4b' } },
-    { displayName: 'アカデミー箱推し', handle: '@youth_watcher', avatar: { skin: '#ffdbac', hair: '#b45309', hairStyle: 'bob', accessory: 'none', shirtMode: 'away', bg: '#14532d' } },
-    { displayName: 'アウェイ遠征組', handle: '@awaydays_ontour', avatar: { skin: '#e0ac69', hair: '#1c1917', hairStyle: 'cap', accessory: 'scarf', shirtMode: 'away', bg: '#3f1d2b' } },
-    { displayName: 'スタッツ好きサポ', handle: '@xg_supporter', avatar: { skin: '#f1c27d', hair: '#4a3728', hairStyle: 'spiky', accessory: 'glasses', shirtMode: 'dark', bg: '#0f2942' } },
-    { displayName: '南スタンド14列目', handle: '@south_stand_14', avatar: { skin: '#c68642', hair: '#111827', hairStyle: 'short', accessory: 'scarf', shirtMode: 'club', bg: '#27272a' } },
-    { displayName: '地元パブの常連', handle: '@matchday_pint', avatar: { skin: '#ffdbac', hair: '#7c2d12', hairStyle: 'short', accessory: 'mustache', shirtMode: 'retro', bg: '#292524' } },
-    { displayName: '青空ユニフォーム収集家', handle: '@kit_collector_uk', avatar: { skin: '#f5cfa0', hair: '#d97706', hairStyle: 'long', accessory: 'none', shirtMode: 'retro', bg: '#164e63' } },
-    { displayName: '移籍噂ウォッチャー', handle: '@window_insider_fan', avatar: { skin: '#e0ac69', hair: '#0f172a', hairStyle: 'spiky', accessory: 'headset', shirtMode: 'dark', bg: '#1e293b' } },
-    { displayName: '北ゴール裏の応援団長', handle: '@north_end_chant', avatar: { skin: '#f1c27d', hair: '#18181b', hairStyle: 'cap', accessory: 'scarf', shirtMode: 'club', bg: '#14532d' } },
-    { displayName: 'GK愛が止まらない人', handle: '@gk_union_jp', avatar: { skin: '#ffdbac', hair: '#374151', hairStyle: 'short', accessory: 'headset', shirtMode: 'away', bg: '#365314' } },
-    { displayName: 'ボランチ観察日記', handle: '@pivot_watch_6', avatar: { skin: '#e0ac69', hair: '#292524', hairStyle: 'bob', accessory: 'glasses', shirtMode: 'club', bg: '#1e3a5f' } },
-    { displayName: '深夜のライブ観戦勢', handle: '@midnight_kickoff', avatar: { skin: '#f5cfa0', hair: '#1e293b', hairStyle: 'long', accessory: 'headset', shirtMode: 'dark', bg: '#171717' } },
-    { displayName: '親子でシーチケ勢', handle: '@family_stand_26', avatar: { skin: '#ffdbac', hair: '#92400e', hairStyle: 'short', accessory: 'scarf', shirtMode: 'club', bg: '#1c2d27' } },
-    { displayName: 'セットプレー研究班', handle: '@setpiece_nerd', avatar: { skin: '#c68642', hair: '#1f2937', hairStyle: 'spiky', accessory: 'glasses', shirtMode: 'dark', bg: '#312e81' } },
-    { displayName: '現地観戦フォトログ', handle: '@terrace_shutter', avatar: { skin: '#f1c27d', hair: '#78350f', hairStyle: 'long', accessory: 'none', shirtMode: 'retro', bg: '#3b1f2b' } },
-    { displayName: '背番号10に憧れて', handle: '@number10_dream', avatar: { skin: '#8d5524', hair: '#111827', hairStyle: 'spiky', accessory: 'none', shirtMode: 'club', bg: '#1f2937' } },
-    { displayName: 'カウンターサッカー信者', handle: '@fast_break_fan', avatar: { skin: '#ffdbac', hair: '#b91c1c', hairStyle: 'short', accessory: 'scarf', shirtMode: 'club', bg: '#3f1d1d' } },
-    { displayName: '雨のナイトゲーム好き', handle: '@floodlight_rain', avatar: { skin: '#e0ac69', hair: '#334155', hairStyle: 'beanie', accessory: 'none', shirtMode: 'dark', bg: '#0f172a' } },
-    { displayName: 'クラブ史アーカイブ', handle: '@club_history_1898', avatar: { skin: '#f5cfa0', hair: '#94a3b8', hairStyle: 'short', accessory: 'mustache', shirtMode: 'retro', bg: '#2c2520' } },
-    { displayName: '移籍市場の電卓マン', handle: '@psr_calc_fan', avatar: { skin: '#f1c27d', hair: '#1e293b', hairStyle: 'bob', accessory: 'glasses', shirtMode: 'dark', bg: '#14323f' } },
-    { displayName: '育成年代スカウト目線', handle: '@u21_prospect_log', avatar: { skin: '#c68642', hair: '#27272a', hairStyle: 'cap', accessory: 'none', shirtMode: 'away', bg: '#1a2e25' } },
-    { displayName: 'ハーフタイム解説民', handle: '@halftime_talker', avatar: { skin: '#8d5524', hair: '#09090b', hairStyle: 'beanie', accessory: 'glasses', shirtMode: 'club', bg: '#292038' } }
+    { displayName: 'ゴール裏の古参', handle: '@kop_veteran92', persona: 'passionate', avatar: { skin: '#f1c27d', hair: '#5a3825', hairStyle: 'beanie', accessory: 'scarf', shirtMode: 'club', bg: '#1e293b' } },
+    { displayName: '週末スタジアム通い', handle: '@weekend_terrace', persona: 'casual', avatar: { skin: '#ffdbac', hair: '#2c1b18', hairStyle: 'short', accessory: 'none', shirtMode: 'club', bg: '#172554' } },
+    { displayName: '戦術メモ帳', handle: '@tactics_memo_fc', persona: 'stats', avatar: { skin: '#f5cfa0', hair: '#1f2937', hairStyle: 'short', accessory: 'glasses', shirtMode: 'dark', bg: '#1e1b4b' } },
+    { displayName: 'アカデミー箱推し', handle: '@youth_watcher', persona: 'youth', avatar: { skin: '#ffdbac', hair: '#b45309', hairStyle: 'bob', accessory: 'none', shirtMode: 'away', bg: '#14532d' } },
+    { displayName: 'アウェイ遠征組', handle: '@awaydays_ontour', persona: 'passionate', avatar: { skin: '#e0ac69', hair: '#1c1917', hairStyle: 'cap', accessory: 'scarf', shirtMode: 'away', bg: '#3f1d2b' } },
+    { displayName: 'スタッツ好きサポ', handle: '@xg_supporter', persona: 'stats', avatar: { skin: '#f1c27d', hair: '#4a3728', hairStyle: 'spiky', accessory: 'glasses', shirtMode: 'dark', bg: '#0f2942' } },
+    { displayName: '南スタンド14列目', handle: '@south_stand_14', persona: 'passionate', avatar: { skin: '#c68642', hair: '#111827', hairStyle: 'short', accessory: 'scarf', shirtMode: 'club', bg: '#27272a' } },
+    { displayName: '地元パブの常連', handle: '@matchday_pint', persona: 'critical', avatar: { skin: '#ffdbac', hair: '#7c2d12', hairStyle: 'short', accessory: 'mustache', shirtMode: 'retro', bg: '#292524' } },
+    { displayName: '青空ユニフォーム収集家', handle: '@kit_collector_uk', persona: 'casual', avatar: { skin: '#f5cfa0', hair: '#d97706', hairStyle: 'long', accessory: 'none', shirtMode: 'retro', bg: '#164e63' } },
+    { displayName: '移籍噂ウォッチャー', handle: '@window_insider_fan', persona: 'critical', avatar: { skin: '#e0ac69', hair: '#0f172a', hairStyle: 'spiky', accessory: 'headset', shirtMode: 'dark', bg: '#1e293b' } },
+    { displayName: '北ゴール裏の応援団長', handle: '@north_end_chant', persona: 'passionate', avatar: { skin: '#f1c27d', hair: '#18181b', hairStyle: 'cap', accessory: 'scarf', shirtMode: 'club', bg: '#14532d' } },
+    { displayName: 'GK愛が止まらない人', handle: '@gk_union_jp', persona: 'stats', avatar: { skin: '#ffdbac', hair: '#374151', hairStyle: 'short', accessory: 'headset', shirtMode: 'away', bg: '#365314' } },
+    { displayName: 'ボランチ観察日記', handle: '@pivot_watch_6', persona: 'stats', avatar: { skin: '#e0ac69', hair: '#292524', hairStyle: 'bob', accessory: 'glasses', shirtMode: 'club', bg: '#1e3a5f' } },
+    { displayName: '深夜のライブ観戦勢', handle: '@midnight_kickoff', persona: 'casual', avatar: { skin: '#f5cfa0', hair: '#1e293b', hairStyle: 'long', accessory: 'headset', shirtMode: 'dark', bg: '#171717' } },
+    { displayName: '親子でシーチケ勢', handle: '@family_stand_26', persona: 'casual', avatar: { skin: '#ffdbac', hair: '#92400e', hairStyle: 'short', accessory: 'scarf', shirtMode: 'club', bg: '#1c2d27' } },
+    { displayName: 'セットプレー研究班', handle: '@setpiece_nerd', persona: 'stats', avatar: { skin: '#c68642', hair: '#1f2937', hairStyle: 'spiky', accessory: 'glasses', shirtMode: 'dark', bg: '#312e81' } },
+    { displayName: '現地観戦フォトログ', handle: '@terrace_shutter', persona: 'casual', avatar: { skin: '#f1c27d', hair: '#78350f', hairStyle: 'long', accessory: 'none', shirtMode: 'retro', bg: '#3b1f2b' } },
+    { displayName: '背番号10に憧れて', handle: '@number10_dream', persona: 'youth', avatar: { skin: '#8d5524', hair: '#111827', hairStyle: 'spiky', accessory: 'none', shirtMode: 'club', bg: '#1f2937' } },
+    { displayName: 'カウンターサッカー信者', handle: '@fast_break_fan', persona: 'critical', avatar: { skin: '#ffdbac', hair: '#b91c1c', hairStyle: 'short', accessory: 'scarf', shirtMode: 'club', bg: '#3f1d1d' } },
+    { displayName: '雨のナイトゲーム好き', handle: '@floodlight_rain', persona: 'passionate', avatar: { skin: '#e0ac69', hair: '#334155', hairStyle: 'beanie', accessory: 'none', shirtMode: 'dark', bg: '#0f172a' } },
+    { displayName: 'クラブ史アーカイブ', handle: '@club_history_1898', persona: 'critical', avatar: { skin: '#f5cfa0', hair: '#94a3b8', hairStyle: 'short', accessory: 'mustache', shirtMode: 'retro', bg: '#2c2520' } },
+    { displayName: '移籍市場の電卓マン', handle: '@psr_calc_fan', persona: 'stats', avatar: { skin: '#f1c27d', hair: '#1e293b', hairStyle: 'bob', accessory: 'glasses', shirtMode: 'dark', bg: '#14323f' } },
+    { displayName: '育成年代スカウト目線', handle: '@u21_prospect_log', persona: 'youth', avatar: { skin: '#c68642', hair: '#27272a', hairStyle: 'cap', accessory: 'none', shirtMode: 'away', bg: '#1a2e25' } },
+    { displayName: 'ハーフタイム解説民', handle: '@halftime_talker', persona: 'critical', avatar: { skin: '#8d5524', hair: '#09090b', hairStyle: 'beanie', accessory: 'glasses', shirtMode: 'club', bg: '#292038' } },
+    { displayName: 'ハイプレス信奉者', handle: '@high_press_fan', persona: 'stats', avatar: { skin: '#f1c27d', hair: '#3b2f2f', hairStyle: 'short', accessory: 'glasses', shirtMode: 'club', bg: '#0f172a' } },
+    { displayName: 'クリーンシート祈願', handle: '@clean_sheet_pray', persona: 'passionate', avatar: { skin: '#e0ac69', hair: '#111827', hairStyle: 'beanie', accessory: 'scarf', shirtMode: 'away', bg: '#1e293b' } },
+    { displayName: 'U-18応援アカウント', handle: '@u18_academy_watch', persona: 'youth', avatar: { skin: '#ffdbac', hair: '#d97706', hairStyle: 'short', accessory: 'none', shirtMode: 'club', bg: '#14532d' } },
+    { displayName: '駅前パブの重鎮', handle: '@station_pub_regular', persona: 'critical', avatar: { skin: '#f5cfa0', hair: '#64748b', hairStyle: 'short', accessory: 'mustache', shirtMode: 'retro', bg: '#27272a' } },
+    { displayName: 'SBの上がり推し', handle: '@overlapping_fb', persona: 'stats', avatar: { skin: '#c68642', hair: '#1e293b', hairStyle: 'spiky', accessory: 'glasses', shirtMode: 'dark', bg: '#1e3a5f' } },
+    { displayName: '試合前チャント練習', handle: '@prematch_chant_ok', persona: 'passionate', avatar: { skin: '#ffdbac', hair: '#4a3728', hairStyle: 'cap', accessory: 'scarf', shirtMode: 'club', bg: '#3f1d2b' } },
+    { displayName: '現地観戦30年組', handle: '@terrace_30years', persona: 'critical', avatar: { skin: '#f1c27d', hair: '#94a3b8', hairStyle: 'beanie', accessory: 'mustache', shirtMode: 'retro', bg: '#1f2937' } },
+    { displayName: '若手ローン追跡班', handle: '@loan_army_tracker', persona: 'youth', avatar: { skin: '#e0ac69', hair: '#18181b', hairStyle: 'bob', accessory: 'headset', shirtMode: 'away', bg: '#172554' } },
+    { displayName: '終盤アディショナル民', handle: '@stoppage_time_94', persona: 'passionate', avatar: { skin: '#8d5524', hair: '#0f172a', hairStyle: 'spiky', accessory: 'scarf', shirtMode: 'club', bg: '#3b1f2b' } },
+    { displayName: 'データで見る欧州蹴球', handle: '@euro_xg_notebook', persona: 'stats', avatar: { skin: '#f5cfa0', hair: '#334155', hairStyle: 'short', accessory: 'glasses', shirtMode: 'dark', bg: '#14323f' } },
+    { displayName: '東スタンド最前列', handle: '@east_stand_front', persona: 'casual', avatar: { skin: '#ffdbac', hair: '#7c2d12', hairStyle: 'long', accessory: 'none', shirtMode: 'club', bg: '#1c2d27' } },
+    { displayName: '辛口戦術ウォッチャー', handle: '@sharp_tactics_jp', persona: 'critical', avatar: { skin: '#f1c27d', hair: '#1f2937', hairStyle: 'short', accessory: 'glasses', shirtMode: 'dark', bg: '#171717' } },
+    { displayName: '週末の楽しみはここ', handle: '@weekend_match_joy', persona: 'casual', avatar: { skin: '#e0ac69', hair: '#5a3825', hairStyle: 'bob', accessory: 'none', shirtMode: 'club', bg: '#164e63' } },
+    { displayName: '下部組織から見てる人', handle: '@since_academy_fan', persona: 'youth', avatar: { skin: '#f5cfa0', hair: '#2c1b18', hairStyle: 'cap', accessory: 'none', shirtMode: 'away', bg: '#1a2e25' } },
+    { displayName: 'コーナーキック職人推し', handle: '@corner_delivery', persona: 'stats', avatar: { skin: '#c68642', hair: '#09090b', hairStyle: 'short', accessory: 'glasses', shirtMode: 'dark', bg: '#312e81' } },
+    { displayName: 'アウェイバス遠征常連', handle: '@coach_trip_away', persona: 'passionate', avatar: { skin: '#ffdbac', hair: '#b45309', hairStyle: 'beanie', accessory: 'scarf', shirtMode: 'away', bg: '#292524' } },
+    { displayName: 'ポゼッション原理主義', handle: '@ball_control_fan', persona: 'critical', avatar: { skin: '#f1c27d', hair: '#374151', hairStyle: 'long', accessory: 'glasses', shirtMode: 'dark', bg: '#1e1b4b' } },
+    { displayName: 'ミッドウィーク観戦勢', handle: '@midweek_floodlit', persona: 'casual', avatar: { skin: '#8d5524', hair: '#111827', hairStyle: 'short', accessory: 'headset', shirtMode: 'club', bg: '#0f2942' } },
+    { displayName: 'クラブ財政チェック民', handle: '@balance_sheet_fc', persona: 'stats', avatar: { skin: '#f5cfa0', hair: '#292524', hairStyle: 'short', accessory: 'glasses', shirtMode: 'dark', bg: '#2c2520' } },
+    { displayName: 'ゴール裏の声出し担当', handle: '@loud_terrace_end', persona: 'passionate', avatar: { skin: '#e0ac69', hair: '#1c1917', hairStyle: 'spiky', accessory: 'scarf', shirtMode: 'club', bg: '#3f1d1d' } },
+    { displayName: '10代選手に夢を見る垢', handle: '@teen_talent_watch', persona: 'youth', avatar: { skin: '#ffdbac', hair: '#78350f', hairStyle: 'long', accessory: 'none', shirtMode: 'club', bg: '#14532d' } },
+    { displayName: '選手評価点チェック勢', handle: '@rating_7plus_club', persona: 'stats', avatar: { skin: '#f1c27d', hair: '#4a3728', hairStyle: 'bob', accessory: 'glasses', shirtMode: 'dark', bg: '#1e293b' } },
+    { displayName: '地元商店街のファン', handle: '@high_street_fan', persona: 'casual', avatar: { skin: '#c68642', hair: '#27272a', hairStyle: 'cap', accessory: 'mustache', shirtMode: 'retro', bg: '#27272a' } },
+    { displayName: '控えメンバー応援団', handle: '@bench_squad_love', persona: 'youth', avatar: { skin: '#f5cfa0', hair: '#1e293b', hairStyle: 'beanie', accessory: 'scarf', shirtMode: 'away', bg: '#292038' } }
   ],
   media: [
     { displayName: 'フットボール・タイムズ番記', handle: '@ft_club_beat', iconType: 'press', accent: '#38bdf8' },
@@ -2743,7 +2767,39 @@ const SNS_ACCOUNT_POOLS = {
     { displayName: '英国フットボール通信', handle: '@uk_football_wire', iconType: 'wire', accent: '#a78bfa' },
     { displayName: 'マッチデイ・レビュー', handle: '@matchday_review', iconType: 'mic', accent: '#fb7185' },
     { displayName: '欧州フットボール戦術誌', handle: '@euro_tactics_mag', iconType: 'tactics', accent: '#2dd4bf' },
-    { displayName: 'スタジアム現場レポート', handle: '@touchline_press', iconType: 'camera', accent: '#fbbf24' }
+    { displayName: 'スタジアム現場レポート', handle: '@touchline_press', iconType: 'camera', accent: '#fbbf24' },
+    { displayName: 'アルビオン・サッカー日報', handle: '@albion_daily_fc', iconType: 'press', accent: '#60a5fa' },
+    { displayName: 'ネクストジェン・スカウト誌', handle: '@nextgen_scout_jp', iconType: 'chart', accent: '#34d399' },
+    { displayName: 'フットボール財務ウォッチ', handle: '@club_econ_desk', iconType: 'wire', accent: '#c084fc' }
+  ],
+  ob: [
+    { displayNamePrefix: '元主将解説者', handleBase: 'ex_captain_talk', avatar: { skin: '#f1c27d', hair: '#94a3b8', hairStyle: 'short', accessory: 'mustache', shirtMode: 'retro', bg: '#2c2520' } },
+    { displayNamePrefix: '90年代レジェンドOB', handleBase: 'legend_90s_ob', avatar: { skin: '#ffdbac', hair: '#64748b', hairStyle: 'short', accessory: 'glasses', shirtMode: 'retro', bg: '#1e293b' } },
+    { displayNamePrefix: '元守護神ご意見番', handleBase: 'former_gk_voice', avatar: { skin: '#e0ac69', hair: '#334155', hairStyle: 'beanie', accessory: 'headset', shirtMode: 'dark', bg: '#172554' } },
+    { displayNamePrefix: '黄金期MFの解説席', handleBase: 'golden_era_mid', avatar: { skin: '#c68642', hair: '#475569', hairStyle: 'short', accessory: 'glasses', shirtMode: 'retro', bg: '#1e1b4b' } },
+    { displayNamePrefix: '元点取り屋コラム', handleBase: 'old_striker_col', avatar: { skin: '#f5cfa0', hair: '#78350f', hairStyle: 'short', accessory: 'mustache', shirtMode: 'club', bg: '#3f1d2b' } },
+    { displayNamePrefix: '歴代出場記録保持者', handleBase: 'club_record_ob', avatar: { skin: '#8d5524', hair: '#94a3b8', hairStyle: 'short', accessory: 'none', shirtMode: 'retro', bg: '#14532d' } }
+  ]
+};
+
+const SNS_PROCEDURAL_NAME_PARTS = {
+  prefixes: [
+    '北スタンドの', '南ゴール裏の', '東テラスの', '西メイン席の', '週末の',
+    '深夜組の', '現地観戦', '古参の', '若手推しの', '仕事帰りの',
+    '雨天決行の', 'アウェイ旅', 'スタッツ派の', '地元育ちの', 'シーチケ持ち',
+    'パブ常連の', 'ハイライト勢の', '戦術好きの', 'ユニ集めの', '声出し組の'
+  ],
+  suffixes: [
+    'サポ', 'ファン', '観戦記', 'ウォッチャー', '応援垢',
+    '民', 'フリーク', 'マニア', '日記', 'メモ',
+    '勢', '見守り隊', '解説好き', '愛好家', '常連',
+    'リスナー', '応援団', 'トラベラー', 'チェッカー', '実況垢'
+  ],
+  handleWords: [
+    'terrace', 'matchday', 'kickoff', 'stadium', 'goalpost',
+    'tactics', 'supporter', 'awayday', 'clean_sheet', 'corner_flag',
+    'midfield', 'striker', 'keeper', 'academy', 'pitchside',
+    'floodlight', 'scarf', 'derby', 'squad', 'fixture'
   ]
 };
 
