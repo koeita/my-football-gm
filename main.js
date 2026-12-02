@@ -19621,7 +19621,62 @@ function initGame() {
 
   const rosterTbodyEl = document.getElementById('roster-tbody');
   if (rosterTbodyEl) {
+    const ROSTER_ACTION_BTN_SELECTOR = 'button.btn-starter-toggle, button.btn-loan-listing, button.btn-transfer-listing, button.btn-extend-contract, button.btn-demote-youth, button.btn-release-player';
+    let pendingActionPress = null;
+
+    const triggerRosterActionButton = (btn) => {
+      if (!btn || btn.disabled) return false;
+      if (btn.classList.contains('btn-starter-toggle')) {
+        togglePlayerStarter(btn.dataset.starterId);
+        return true;
+      }
+      if (btn.classList.contains('btn-loan-listing')) {
+        toggleLoanListing(btn.dataset.loanListId);
+        return true;
+      }
+      if (btn.classList.contains('btn-transfer-listing')) {
+        if (typeof toggleTransferListing === 'function') {
+          toggleTransferListing(btn.dataset.transferListId);
+        }
+        return true;
+      }
+      if (btn.classList.contains('btn-extend-contract')) {
+        extendPlayerContract(btn.dataset.extendId);
+        return true;
+      }
+      if (btn.classList.contains('btn-demote-youth')) {
+        demotePlayerToYouth(btn.dataset.demoteId);
+        return true;
+      }
+      if (btn.classList.contains('btn-release-player')) {
+        releaseRosterPlayer(btn.dataset.releaseId);
+        return true;
+      }
+      return false;
+    };
+
+    rosterTbodyEl.addEventListener('pointerdown', (e) => {
+      const btn = e.target.closest('.col-action button:not(:disabled)');
+      if (btn && btn.matches(ROSTER_ACTION_BTN_SELECTOR)) {
+        pendingActionPress = {
+          btn,
+          x: e.clientX,
+          y: e.clientY,
+          time: Date.now()
+        };
+      } else {
+        pendingActionPress = null;
+      }
+    });
+
+    rosterTbodyEl.addEventListener('pointercancel', () => {
+      pendingActionPress = null;
+    });
+
     rosterTbodyEl.addEventListener('click', (e) => {
+      const press = pendingActionPress;
+      pendingActionPress = null;
+
       const profileBtn = e.target.closest('[data-profile-id]');
       if (profileBtn) {
         e.stopPropagation();
@@ -19634,52 +19689,26 @@ function initGame() {
         return;
       }
 
-      const starterBtn = e.target.closest('button.btn-starter-toggle');
-      if (starterBtn) {
+      const directBtn = e.target.closest(ROSTER_ACTION_BTN_SELECTOR);
+      if (directBtn) {
         e.stopPropagation();
-        if (!starterBtn.disabled) togglePlayerStarter(starterBtn.dataset.starterId);
+        triggerRosterActionButton(directBtn);
         return;
       }
 
-      const loanListBtn = e.target.closest('button.btn-loan-listing');
-      if (loanListBtn) {
-        e.stopPropagation();
-        if (!loanListBtn.disabled) toggleLoanListing(loanListBtn.dataset.loanListId);
-        return;
-      }
-
-      const transferListBtn = e.target.closest('button.btn-transfer-listing');
-      if (transferListBtn) {
-        e.stopPropagation();
-        if (!transferListBtn.disabled && typeof toggleTransferListing === 'function') {
-          toggleTransferListing(transferListBtn.dataset.transferListId);
-        }
-        return;
-      }
-
-      const extendBtn = e.target.closest('button.btn-extend-contract');
-      if (extendBtn) {
-        e.stopPropagation();
-        if (!extendBtn.disabled) extendPlayerContract(extendBtn.dataset.extendId);
-        return;
-      }
-
-      const demoteBtn = e.target.closest('button.btn-demote-youth');
-      if (demoteBtn) {
-        e.stopPropagation();
-        if (!demoteBtn.disabled) demotePlayerToYouth(demoteBtn.dataset.demoteId);
-        return;
-      }
-
-      const releaseBtn = e.target.closest('button.btn-release-player');
-      if (releaseBtn) {
-        e.stopPropagation();
-        if (!releaseBtn.disabled) releaseRosterPlayer(releaseBtn.dataset.releaseId);
-        return;
-      }
-
-      // アクション列内の余白や無効ボタンをタップした際に行選択・再描画を起こさない（誤タップ防止）
+      // ボタン上で押下後に数px動いて枠外(.action-slot等)で離された場合も押下対象を実行
       if (e.target.closest('.col-action') || e.target.closest('.action-btn-grid')) {
+        if (
+          press &&
+          press.btn &&
+          press.btn.isConnected &&
+          !press.btn.disabled &&
+          (Date.now() - press.time) <= 800 &&
+          Math.hypot(e.clientX - press.x, e.clientY - press.y) <= 14
+        ) {
+          e.stopPropagation();
+          triggerRosterActionButton(press.btn);
+        }
         return;
       }
 
