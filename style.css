@@ -29231,6 +29231,314 @@ button.hof-record-name {
 }
 
 /* ==========================================
+   拡張機能 UI（セーブスロット / D2開始 / GMオファー / ライバル戦績）
+   ========================================== */
+#save-slots-modal,
+#gm-job-offer-modal {
+  z-index: 34000 !important;
+}
+
+#intro-modal-overlay {
+  z-index: 34500 !important;
+}
+
+.save-slots-modal-card,
+.gm-job-offer-modal-card {
+  max-width: 560px;
+  width: calc(100% - 20px);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #1a1d20;
+}
+
+.save-slots-body,
+.gm-job-offer-body {
+  padding: 14px 16px 16px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.save-slots-title,
+.gm-job-offer-title {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 800;
+  color: #f0f3f6;
+}
+
+.gm-job-offer-subtitle {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #8b949e;
+  margin-bottom: 10px;
+}
+
+.save-slots-list,
+.gm-job-offer-list,
+.rivalry-record-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.save-slot-row,
+.gm-job-offer-row,
+.rivalry-record-row {
+  padding: 11px 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.save-slot-row:last-child,
+.gm-job-offer-row:last-child,
+.rivalry-record-row:last-child {
+  border-bottom: none;
+}
+
+.save-slot-row.is-active {
+  background: rgba(46, 204, 113, 0.05);
+  padding: 11px 8px;
+  margin: 0 -8px;
+}
+
+.save-slot-top,
+.gm-job-offer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.save-slot-title-group,
+.gm-job-offer-club-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+}
+
+.save-slot-num {
+  font-size: 11px;
+  font-weight: 800;
+  color: #8b949e;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.save-slot-club,
+.gm-job-offer-club {
+  font-size: 14px;
+  font-weight: 800;
+  color: #f0f3f6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.save-slot-div,
+.save-slot-active,
+.gm-job-offer-div {
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.save-slot-active {
+  color: #2ecc71;
+}
+
+.save-slot-empty-label {
+  font-size: 12.5px;
+  color: #8b949e;
+}
+
+.save-slot-time {
+  font-size: 11px;
+  color: #8b949e;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.save-slot-meta,
+.gm-job-offer-metrics {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 11.5px;
+  color: #adb5bd;
+  margin-bottom: 8px;
+}
+
+.save-slot-meta span,
+.gm-job-offer-metrics span {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.save-slot-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.save-slot-actions .btn,
+.gm-job-offer-accept-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.save-slot-emblem,
+.gm-job-offer-emblem {
+  flex-shrink: 0;
+  image-rendering: pixelated;
+}
+
+.gm-job-offer-names {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.gm-job-offer-reason {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+.gm-job-offer-footer {
+  padding: 10px 16px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.intro-league-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 0;
+  flex-shrink: 0;
+}
+
+.intro-league-btn {
+  background: #1a1d20;
+  color: #8b949e;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.intro-league-btn:hover {
+  color: #f0f3f6;
+}
+
+.intro-league-btn.active {
+  color: #2ecc71;
+  border-bottom-color: #2ecc71;
+}
+
+.club-timeline-club {
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rivalry-record-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rivalry-record-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rivalry-record-opp {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f0f3f6;
+}
+
+.rivalry-record-label {
+  font-size: 11px;
+  color: #e67e22;
+  font-weight: 700;
+}
+
+.rivalry-record-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.rivalry-record-wdl {
+  color: #f0f3f6;
+}
+
+.rivalry-record-goals {
+  font-size: 11px;
+  color: #8b949e;
+}
+
+.neg-rival-note {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #e67e22;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .intro-top-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+  }
+  .intro-league-toggle {
+    width: 100%;
+    margin-top: 0;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .save-slots-body,
+  .gm-job-offer-body {
+    padding: 12px 12px 14px;
+  }
+  .save-slot-row.is-active {
+    padding: 11px 6px;
+    margin: 0 -6px;
+  }
+}
+
+/* ==========================================
    グローバル：全スクロールバー非表示（操作は維持）
    ========================================== */
 html,

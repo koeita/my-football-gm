@@ -26,7 +26,7 @@
   <section id="main-menu-screen" class="main-menu-screen" aria-label="タイトル画面">
     <div class="main-menu-inner">
       <header class="main-menu-header">
-        <span class="main-menu-eyebrow mono">ENG-D1 / 全20クラブ</span>
+        <span class="main-menu-eyebrow mono">ENG-D1 / ENG-D2 全44クラブ</span>
         <h1 class="main-menu-title mono">FOOTBALL GM SIMULATOR</h1>
         <p class="main-menu-subtitle">欧州クラブ経営シミュレーション</p>
       </header>
@@ -1386,6 +1386,10 @@
             <label for="input-gm-name" class="intro-inline-label">GM氏名:</label>
             <input type="text" id="input-gm-name" class="intro-text-input" value="L. Vance" maxlength="20" placeholder="GM氏名">
           </div>
+          <div class="intro-league-toggle" id="intro-league-toggle" role="tablist" aria-label="開始リーグ選択">
+            <button type="button" class="intro-league-btn active" data-intro-league="d1" role="tab" aria-selected="true">ENG-D1 (20)</button>
+            <button type="button" class="intro-league-btn" data-intro-league="d2" role="tab" aria-selected="false">ENG-D2 (24)</button>
+          </div>
         </div>
 
         <!-- カテゴリフィルタータグ -->
@@ -1832,6 +1836,46 @@
             <button type="button" class="btn btn-danger btn-sm" id="btn-reset-all-data">全データ初期化</button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 複数セーブスロット選択モーダル -->
+  <div id="save-slots-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="save-slots-modal-title">
+    <div class="modal-card save-slots-modal-card">
+      <div class="profile-top-club-bar">
+        <div class="profile-top-club-left">
+          <span class="modal-category mono" id="save-slots-modal-category">セーブスロット</span>
+        </div>
+        <div class="profile-top-club-right">
+          <button type="button" class="btn-modal-close mono" id="btn-close-save-slots" aria-label="閉じる">✕</button>
+        </div>
+      </div>
+      <div class="save-slots-body">
+        <h2 class="save-slots-title" id="save-slots-modal-title">セーブスロット選択</h2>
+        <div class="save-slots-list" id="save-slots-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 他クラブからのGM就任オファーモーダル -->
+  <div id="gm-job-offer-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gm-job-offer-title">
+    <div class="modal-card gm-job-offer-modal-card">
+      <div class="profile-top-club-bar">
+        <div class="profile-top-club-left">
+          <span class="modal-category mono">他クラブ招聘</span>
+        </div>
+        <div class="profile-top-club-right">
+          <button type="button" class="btn-modal-close mono" id="btn-close-gm-job-offer" aria-label="閉じる">✕</button>
+        </div>
+      </div>
+      <div class="gm-job-offer-body">
+        <h2 class="gm-job-offer-title" id="gm-job-offer-title">GM就任オファー</h2>
+        <div class="gm-job-offer-subtitle" id="gm-job-offer-subtitle"></div>
+        <div class="gm-job-offer-list" id="gm-job-offer-list"></div>
+      </div>
+      <div class="gm-job-offer-footer">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-decline-gm-job-offers">現クラブに残留する</button>
       </div>
     </div>
   </div>

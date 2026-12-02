@@ -2702,7 +2702,11 @@ const DERBY_MATCHUPS = [
   { a: 'southcoast_c', b: 'c04', key: 'south_coast_derby', label: 'サウスコースト・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 },
   { a: 'southcoast_c', b: 'c20', key: 'south_coast_derby_b', label: 'サウスコースト・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 },
   { a: 'c04', b: 'c20', key: 'south_coast_derby_c', label: 'サウスコースト・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
-  { a: 'aston_v', b: 'c18', key: 'second_city_derby', label: 'セカンドシティ・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.15, fanWinMult: 1.7 }
+  { a: 'aston_v', b: 'c18', key: 'second_city_derby', label: 'セカンドシティ・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.15, fanWinMult: 1.7 },
+  { a: 'c13', b: 'c14', key: 'south_wales_derby', label: 'サウスウェールズ・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
+  { a: 'c01', b: 'c15', key: 'east_south_london_derby', label: 'ドックヤーズ・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.17, fanWinMult: 1.9 },
+  { a: 'c07', b: 'c02', key: 'black_country_derby', label: 'ブラックカントリー・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
+  { a: 'c03', b: 'c16', key: 'east_lancashire_derby', label: 'イーストランカシャー・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.15, fanWinMult: 1.7 }
 ];
 
 const SNS_ACCOUNT_POOLS = {
