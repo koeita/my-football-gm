@@ -27154,14 +27154,19 @@ function renderOfficeCommPanel() {
       return;
     }
 
-    const roleLabelMap = { fan: 'ファン', media: 'メディア', official: '公式' };
     const pClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
     snsListEl.innerHTML = filteredSns.slice(0, 35).map(post => {
       const roleCls = `is-role-${post.authorType || 'fan'}`;
-      const roleText = roleLabelMap[post.authorType] || 'ファン';
       const avatarHtml = typeof buildSnsAccountAvatarHtml === 'function'
         ? buildSnsAccountAvatarHtml(post, pClub)
         : `<div class="sns-avatar-circle ${roleCls} mono">${escapeCommHtml((post.displayName || 'U').slice(0, 1))}</div>`;
+      const isOfficial = post.authorType === 'official';
+      const isVerified = Boolean(post.verified || isOfficial || post.authorType === 'media');
+      const badgeColor = isOfficial ? '#f59e0b' : '#38bdf8';
+      const badgeTitle = isOfficial ? '公式アカウント' : '認証済みアカウント';
+      const verifiedInlineHtml = isVerified
+        ? `<span class="sns-verified-inline" title="${badgeTitle}" aria-label="${badgeTitle}"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="${badgeColor}"/><path d="M5 8.2l2.1 2.1 4-4.2" fill="none" stroke="#08120c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
+        : '';
       const tagsLine = (Array.isArray(post.tags) && post.tags.length > 0)
         ? `<div class="sns-post-tags mono">${post.tags.slice(0, 3).map(t => `<span>${escapeCommHtml(t)}</span>`).join('')}</div>`
         : '';
@@ -27173,7 +27178,7 @@ function renderOfficeCommPanel() {
             <div class="sns-post-head">
               <div class="sns-author-wrap">
                 <span class="sns-author-name">${escapeCommHtml(post.displayName)}</span>
-                <span class="sns-author-role ${roleCls}">${escapeCommHtml(roleText)}</span>
+                ${verifiedInlineHtml}
                 <span class="sns-author-handle mono">${escapeCommHtml(post.handle)}</span>
               </div>
               <span class="comm-date-text mono">${escapeCommHtml(post.date || '')}</span>
@@ -30304,7 +30309,7 @@ function maybeTriggerSpecialMatchEveBriefing(nextDay) {
   return true;
 }
 
-function addSnsPost({ authorType = 'fan', displayName = 'サポーター', handle = '@club_supporter', body = '', tags = [], likes = 120, reposts = 18, replies = 6, clubId = null, playerId = null, highlight = false }) {
+function addSnsPost({ authorType = 'fan', displayName = 'サポーター', handle = '@club_supporter', body = '', tags = [], likes = 120, reposts = 18, replies = 6, clubId = null, playerId = null, highlight = false, verified = false }) {
   if (!body) return null;
   if (!Array.isArray(gameState.snsFeed)) gameState.snsFeed = [];
   const item = {
@@ -30323,7 +30328,8 @@ function addSnsPost({ authorType = 'fan', displayName = 'サポーター', handl
     likedByPlayer: false,
     clubId: clubId || null,
     playerId: playerId || null,
-    highlight: Boolean(highlight)
+    highlight: Boolean(highlight),
+    verified: Boolean(verified || authorType === 'official' || authorType === 'media')
   };
   gameState.snsFeed.unshift(item);
   if (gameState.snsFeed.length > 60) {
@@ -30348,17 +30354,10 @@ function toggleSnsPostLike(postId) {
 
 function pickRandomNicknamePair() {
   const parts = typeof SNS_PROCEDURAL_NAME_PARTS !== 'undefined' && SNS_PROCEDURAL_NAME_PARTS ? SNS_PROCEDURAL_NAME_PARTS : null;
-  const jpList = (parts && Array.isArray(parts.jpNicknames) && parts.jpNicknames.length > 0)
-    ? parts.jpNicknames
-    : [{ name: 'ゆうき', romaji: 'yuki' }];
-  const enList = (parts && Array.isArray(parts.enNicknames) && parts.enNicknames.length > 0)
-    ? parts.enNicknames
-    : ['Harry'];
-  if (Math.random() < 0.6) {
-    return jpList[Math.floor(Math.random() * jpList.length)];
-  }
-  const en = enList[Math.floor(Math.random() * enList.length)];
-  return { name: en, romaji: en.toLowerCase() };
+  const anonList = (parts && Array.isArray(parts.anonNicknames) && parts.anonNicknames.length > 0)
+    ? parts.anonNicknames
+    : [{ name: 'もち', romaji: 'mochi' }];
+  return anonList[Math.floor(Math.random() * anonList.length)];
 }
 
 function generateProceduralFanAccount(club) {
@@ -30415,13 +30414,15 @@ function pickClubObAccount(club) {
   if (obs.length === 0) {
     return {
       displayName: 'Gary Dawson',
-      handle: `@garydawson_${String(shortCode).toLowerCase()}`
+      handle: `@garydawson_${String(shortCode).toLowerCase()}`,
+      verified: true
     };
   }
   const picked = obs[Math.floor(Math.random() * obs.length)];
   return {
     displayName: picked.displayName || 'Gary Dawson',
-    handle: picked.handle || `@ob_${String(shortCode).toLowerCase()}`
+    handle: picked.handle || `@ob_${String(shortCode).toLowerCase()}`,
+    verified: picked.verified !== false
   };
 }
 
@@ -30652,6 +30653,7 @@ function generateEventSnsReactions(eventType, ctx = {}) {
           authorType: 'fan',
           displayName: ob.displayName,
           handle: ob.handle,
+          verified: ob.verified,
           body: `かつての黄金期を思い出すような見事な勝利だった。今の${playerClub.name}には大一番で結果を出し切る勝負強さが宿っている。`,
           tags: [clubTag],
           likes: 390 * fanPopScale,
@@ -30766,6 +30768,7 @@ function generateEventSnsReactions(eventType, ctx = {}) {
           authorType: 'fan',
           displayName: ob.displayName,
           handle: ob.handle,
+          verified: ob.verified,
           body: `敗戦の悔しさをロッカールームに持ち帰り、基本の球際と切り替えから立て直してほしい。このチームにはまだ反発する力がある。`,
           tags: [clubTag],
           likes: 180 * fanPopScale,

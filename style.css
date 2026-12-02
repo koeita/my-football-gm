@@ -27400,6 +27400,13 @@ button.hof-record-name {
   white-space: nowrap;
 }
 
+.sns-verified-inline {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
 .sns-author-role {
   font-size: 10px;
   font-weight: 700;
