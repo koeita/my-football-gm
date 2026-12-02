@@ -36470,8 +36470,22 @@ function autoOrganizeStarterSquadNumbers(club = getPlayerClub()) {
   retiredMap.forEach((_, n) => used.add(n));
 
   const active = club.players.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
-  const starters = active.filter(p => p.isStarter);
-  const bench = active.filter(p => !p.isStarter);
+  const getPriorityScore = (p) => {
+    const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : 65;
+    const pref = typeof getPlayerPreferredNumber === 'function' ? getPlayerPreferredNumber(p) : null;
+    const starterBonus = p.isStarter ? 28 : 0;
+    const ageBonus = clamp(Number(p.age) || 22, 17, 36) * 1.1;
+    const holdBonus = (pref && Number(p.squadNumber) === pref) ? 18 : 0;
+    const appBonus = Math.min(20, Math.floor((Number(p.appearances) || 0) * 0.4));
+    const loanPenalty = (p.loanStatus && p.loanStatus.isLoan) ? -12 : 0;
+    return (ovr * 3.0) + starterBonus + ageBonus + holdBonus + appBonus + loanPenalty;
+  };
+
+  const prioritized = [...active].sort((a, b) => {
+    const diff = getPriorityScore(b) - getPriorityScore(a);
+    if (Math.abs(diff) > 0.001) return diff;
+    return (Number(b.age) || 22) - (Number(a.age) || 22);
+  });
 
   const pickFrom = (candidates) => {
     for (const n of candidates) {
@@ -36483,44 +36497,52 @@ function autoOrganizeStarterSquadNumbers(club = getPlayerClub()) {
     return null;
   };
 
-  starters.forEach(p => {
-    const pos = String(p.assignedPos || p.pos || 'CM').toUpperCase();
-    let candidates = [4, 5, 6, 8, 2, 3, 7, 9, 10, 11];
-    if (pos === 'GK') candidates = [1, 13, 23, 12];
-    else if (['CB'].includes(pos)) candidates = [4, 5, 6, 2, 3, 15];
-    else if (['LB', 'RB', 'SB', 'LWB', 'RWB'].includes(pos)) candidates = [2, 3, 12, 18, 22, 4, 5];
-    else if (['DM', 'CDM'].includes(pos)) candidates = [6, 4, 5, 8, 16];
-    else if (['CM'].includes(pos)) candidates = [8, 6, 10, 14, 16];
-    else if (['AM', 'CAM'].includes(pos)) candidates = [10, 8, 7, 11, 20];
-    else if (['LW', 'RW', 'WG', 'LM', 'RM'].includes(pos)) candidates = [7, 11, 10, 17, 20];
-    else if (['CF', 'ST'].includes(pos)) candidates = [9, 10, 11, 7, 19];
+  const assignedSet = new Set();
+  let matchedCount = 0;
 
-    let assigned = pickFrom(candidates);
+  // 第1パス：総合優先度順に希望背番号を優先割り当て
+  prioritized.forEach(p => {
+    const pref = typeof getPlayerPreferredNumber === 'function' ? getPlayerPreferredNumber(p) : null;
+    if (pref && pref >= 1 && pref <= 99 && !used.has(pref)) {
+      used.add(pref);
+      p.squadNumber = pref;
+      assignedSet.add(p.id);
+      matchedCount += 1;
+      if (!p._prefNumMoraleGranted) {
+        p.morale = clamp(Math.round((p.morale || 75) + 5), 10, 99);
+        p._prefNumMoraleGranted = true;
+      }
+    }
+  });
+
+  // 第2パス：希望が重複した選手へポジション別候補・現番号・空き番号から割り当て
+  prioritized.forEach(p => {
+    if (assignedSet.has(p.id)) return;
+    const pos = String(p.assignedPos || p.pos || 'CM').toUpperCase();
+    let candidates = [8, 14, 16, 18, 21, 24];
+    if (pos === 'GK') candidates = [1, 13, 23, 12, 31];
+    else if (pos === 'CB') candidates = [4, 5, 2, 6, 15, 16, 24];
+    else if (['LB', 'RB', 'SB', 'LWB', 'RWB'].includes(pos)) candidates = [2, 3, 12, 18, 22, 19, 25];
+    else if (['DM', 'CDM'].includes(pos)) candidates = [6, 4, 5, 16, 14, 26];
+    else if (pos === 'CM') candidates = [8, 6, 10, 14, 16, 18, 21];
+    else if (['AM', 'CAM'].includes(pos)) candidates = [10, 8, 20, 21, 14, 18];
+    else if (['LW', 'RW', 'WG', 'LM', 'RM'].includes(pos)) candidates = [7, 11, 17, 20, 14, 27];
+    else if (['CF', 'ST'].includes(pos)) candidates = [9, 10, 11, 19, 29, 18];
+
+    const oldNum = Number(p.squadNumber);
+    let assigned = null;
+    if (!p.isStarter && oldNum >= 12 && oldNum <= 99 && !used.has(oldNum)) {
+      used.add(oldNum);
+      assigned = oldNum;
+    }
+    if (!assigned) assigned = pickFrom(candidates);
     if (!assigned) {
-      for (let n = 1; n <= 99; n++) {
+      for (let n = 12; n <= 99; n++) {
         if (!used.has(n)) {
           used.add(n);
           assigned = n;
           break;
         }
-      }
-    }
-    p.squadNumber = assigned;
-  });
-
-  bench.forEach(p => {
-    const pref = typeof getPlayerPreferredNumber === 'function' ? getPlayerPreferredNumber(p) : null;
-    if (pref && pref >= 12 && !used.has(pref)) {
-      used.add(pref);
-      p.squadNumber = pref;
-      return;
-    }
-    let assigned = null;
-    for (let n = 12; n <= 99; n++) {
-      if (!used.has(n)) {
-        used.add(n);
-        assigned = n;
-        break;
       }
     }
     if (!assigned) {
@@ -36536,11 +36558,11 @@ function autoOrganizeStarterSquadNumbers(club = getPlayerClub()) {
   });
 
   if (typeof addDailyLog === 'function') {
-    addDailyLog('【背番号一括整理】スタメンを中心に1〜11番の背番号を再編成しました。');
+    addDailyLog(`【背番号一括整理】各選手の希望背番号を優先し、重複分はOVR・年齢・先発状況を考慮して再編成しました（希望一致 ${matchedCount}/${active.length}名）。`);
   }
   if (typeof scheduleAutoSave === 'function') scheduleAutoSave(400);
   if (typeof renderRoster === 'function') renderRoster();
-  return { ok: true };
+  return { ok: true, matchedCount, totalCount: active.length };
 }
 
 function ensureSquadNumberManagerModalDom() {
@@ -36654,7 +36676,7 @@ function openSquadNumberManagerModal() {
           <span class="squad-num-period ${editStatus.ok ? 'is-open' : 'is-locked'}">${editStatus.ok ? '変更可能期間' : '移籍期間外・閲覧のみ'}</span>
           <span class="squad-num-merch mono">グッズ収入 <strong class="accent-green">+${merchBonus.bonusPct}%</strong></span>
         </div>
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-auto-organize-numbers" ${editStatus.ok ? '' : 'disabled'}>スタメン1-11整理</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-auto-organize-numbers" ${editStatus.ok ? '' : 'disabled'}>希望優先整理</button>
       </div>
       ${retiredHtml}
       <div class="squad-num-list">${rowsHtml}</div>
