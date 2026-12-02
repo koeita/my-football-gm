@@ -395,55 +395,7 @@
   }
 }
 
-/* 数字 (0-9) は太字の Barlow Digits、英字は通常ウェイトの Barlow Condensed に統一し、日本語は M PLUS Rounded 1c にフォールバックする */
-@font-face {
-  font-family: 'Barlow Digits';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url(https://fonts.gstatic.com/s/barlowcondensed/v13/HTxwL3I-JCGChYJ8VI-L6OO_au7B46r2z3bWuQ.woff2) format('woff2');
-  unicode-range: U+0030-0039;
-}
-@font-face {
-  font-family: 'Barlow Digits';
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url(https://fonts.gstatic.com/s/barlowcondensed/v13/HTxwL3I-JCGChYJ8VI-L6OO_au7B46r2z3bWuQ.woff2) format('woff2');
-  unicode-range: U+0030-0039;
-}
-@font-face {
-  font-family: 'Barlow Digits';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url(https://fonts.gstatic.com/s/barlowcondensed/v13/HTxwL3I-JCGChYJ8VI-L6OO_au7B46r2z3bWuQ.woff2) format('woff2');
-  unicode-range: U+0030-0039;
-}
-@font-face {
-  font-family: 'Barlow Digits';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url(https://fonts.gstatic.com/s/barlowcondensed/v13/HTxwL3I-JCGChYJ8VI-L6OO_au7B46r2z3bWuQ.woff2) format('woff2');
-  unicode-range: U+0030-0039;
-}
-@font-face {
-  font-family: 'Barlow Digits';
-  font-style: normal;
-  font-weight: 800;
-  font-display: swap;
-  src: url(https://fonts.gstatic.com/s/barlowcondensed/v13/HTxwL3I-JCGChYJ8VI-L6OO_au7B47b1z3bWuQ.woff2) format('woff2');
-  unicode-range: U+0030-0039;
-}
-@font-face {
-  font-family: 'Barlow Digits';
-  font-style: normal;
-  font-weight: 900;
-  font-display: swap;
-  src: url(https://fonts.gstatic.com/s/barlowcondensed/v13/HTxwL3I-JCGChYJ8VI-L6OO_au7B45L0z3bWuQ.woff2) format('woff2');
-  unicode-range: U+0030-0039;
-}
+/* 英数字は各要素本来のウェイトの Barlow Condensed に統一し、日本語は M PLUS Rounded 1c にフォールバックする */
 
 :root {
   --bg-main: #121417;
@@ -465,8 +417,8 @@
   --accent-cyan: #00d2d3;
   --danger-red: #e74c3c;
   --danger-red-dark: #c0392b;
-  --font-sans: 'Barlow Digits', 'Barlow Condensed', 'M PLUS Rounded 1c', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: 'Barlow Digits', 'Barlow Condensed', 'Roboto Mono', Menlo, Consolas, monospace;
+  --font-sans: 'Barlow Condensed', 'M PLUS Rounded 1c', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: 'Barlow Condensed', 'Roboto Mono', Menlo, Consolas, monospace;
   --font-display: 'Barlow Condensed', 'Roboto Mono', sans-serif;
 
   /* セーフエリア & 画面レイアウト一元管理変数 */
