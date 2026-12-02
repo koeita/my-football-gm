@@ -48,14 +48,6 @@
           <span class="menu-btn-sub mono">クラブ選定・GM就任へ</span>
         </button>
 
-        <button type="button" class="menu-dashboard-btn" id="btn-menu-slots">
-          <span class="menu-btn-top">
-            <span class="menu-btn-jp">セーブデータ管理</span>
-            <span class="menu-btn-en mono">SAVE SLOTS</span>
-          </span>
-          <span class="menu-btn-sub mono" id="menu-slots-meta">3スロット・バックアップ</span>
-        </button>
-
         <button type="button" class="menu-dashboard-btn" id="btn-menu-records">
           <span class="menu-btn-top">
             <span class="menu-btn-jp">クラブ殿堂・実績</span>
@@ -1818,15 +1810,6 @@
         </div>
         <div class="settings-row">
           <div class="settings-label-col">
-            <span class="settings-label">セーブスロット・バックアップ</span>
-            <span class="settings-desc">3つのセーブ枠の切替・JSONファイルの書き出しと読み込み</span>
-          </div>
-          <div class="settings-control-col">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-open-save-slots">管理</button>
-          </div>
-        </div>
-        <div class="settings-row">
-          <div class="settings-label-col">
             <span class="settings-label">クラブ経営用語</span>
             <span class="settings-desc">信頼度・戦術浸透度・理事会評価の見方</span>
           </div>
@@ -1857,12 +1840,12 @@
     </div>
   </div>
 
-  <!-- 複数セーブスロット・JSONバックアップモーダル -->
+  <!-- 複数セーブスロット選択モーダル -->
   <div id="save-slots-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="save-slots-modal-title">
     <div class="modal-card save-slots-modal-card">
       <div class="profile-top-club-bar">
         <div class="profile-top-club-left">
-          <span class="modal-category mono">セーブデータ管理</span>
+          <span class="modal-category mono" id="save-slots-modal-category">セーブスロット</span>
         </div>
         <div class="profile-top-club-right">
           <button type="button" class="btn-modal-close mono" id="btn-close-save-slots" aria-label="閉じる">✕</button>
@@ -1871,7 +1854,6 @@
       <div class="save-slots-body">
         <h2 class="save-slots-title" id="save-slots-modal-title">セーブスロット選択</h2>
         <div class="save-slots-list" id="save-slots-list"></div>
-        <input type="file" id="input-import-save-json" accept="application/json,.json" class="hidden">
       </div>
     </div>
   </div>
