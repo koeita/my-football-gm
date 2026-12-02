@@ -3752,6 +3752,10 @@ function showGmModal(opts, fromQueue = false) {
         }
       : (sec ? { kind: 'secretary', name: sec.name, roleLabel: sec.roleLabel, person: sec, club: null } : null);
 
+  if (modalCard) {
+    modalCard.classList.toggle('is-no-speaker', Boolean(hideSecretary || !activeSpeaker));
+  }
+
   if (secBox) {
     if (hideSecretary || !activeSpeaker) {
       secBox.innerHTML = '';
@@ -3813,6 +3817,8 @@ function showGmModal(opts, fromQueue = false) {
 
   const renderDialoguePage = () => {
     const isDetailStep = useDetailStep && currentStepIdx >= pages.length;
+    const stageBody = overlay.querySelector('.gm-vn-stage-body');
+    if (stageBody) stageBody.scrollTop = 0;
 
     if (modalCard) {
       modalCard.classList.toggle('is-detail-step', isDetailStep);

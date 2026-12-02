@@ -21768,7 +21768,7 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   flex-direction: column;
   justify-content: space-between;
   gap: 14px;
-  flex: 1;
+  flex: 1 0 auto;
   transition: background-color 0.14s ease, border-color 0.14s ease;
 }
 
@@ -21776,7 +21776,7 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   margin-bottom: 0;
   border-bottom: none;
   border-radius: 14px 14px 0 0;
-  padding-bottom: 10px;
+  padding-bottom: 14px;
 }
 
 .gm-vn-dialogue-top {
@@ -21809,18 +21809,21 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   gap: 8px;
 }
 
-.gm-secretary-modal-card.is-detail-step .gm-vn-dialogue-card {
+.gm-secretary-modal-card.is-detail-step .gm-vn-dialogue-card,
+.gm-secretary-modal-card.is-no-speaker .gm-vn-dialogue-card {
   margin-top: 12px;
   min-height: 0;
   justify-content: flex-start;
   gap: 12px;
 }
 
-.gm-secretary-modal-card.is-detail-step .gm-vn-dialogue-bottom {
+.gm-secretary-modal-card.is-detail-step .gm-vn-dialogue-bottom,
+.gm-secretary-modal-card.is-no-speaker .gm-vn-dialogue-bottom {
   margin-top: 0;
 }
 
-.gm-secretary-modal-card.is-detail-step .gm-vn-nameplate-row {
+.gm-secretary-modal-card.is-detail-step .gm-vn-nameplate-row,
+.gm-secretary-modal-card.is-no-speaker .gm-vn-nameplate-row {
   margin: 0 0 2px 0;
   align-items: flex-start;
 }
@@ -22248,7 +22251,8 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
     margin-bottom: 0;
   }
 
-  .gm-secretary-modal-card.is-detail-step .gm-vn-dialogue-card {
+  .gm-secretary-modal-card.is-detail-step .gm-vn-dialogue-card,
+  .gm-secretary-modal-card.is-no-speaker .gm-vn-dialogue-card {
     margin-top: 10px;
     min-height: 0;
   }
@@ -22257,7 +22261,8 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
     margin-top: -28px;
   }
 
-  .gm-secretary-modal-card.is-detail-step .gm-vn-nameplate-row {
+  .gm-secretary-modal-card.is-detail-step .gm-vn-nameplate-row,
+  .gm-secretary-modal-card.is-no-speaker .gm-vn-nameplate-row {
     margin-top: 0;
   }
 
@@ -24596,7 +24601,6 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 }
 
 .gm-secretary-modal-card.is-monthly-mvp-ceremony .gm-vn-stage-body {
-  padding-top: 12px;
   background: radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.16), transparent 64%);
 }
 
