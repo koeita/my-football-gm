@@ -203,6 +203,34 @@ class TestPhase1DramaAndSnsFeatures(unittest.TestCase):
         self.assertIsNone(emoji_pattern.search(self.data_js[self.data_js.index('SNS_ACCOUNT_POOLS'):]))
         self.assertIsNone(emoji_pattern.search(self.main_js[self.main_js.index('function addSnsPost('):]))
 
+    def test_10_dynamic_sns_generation_system(self):
+        """動的SNS生成システム（4系統ペルソナ・辞書・generateSnsPosts・重複防止・規約遵守）を検証"""
+        self.assertIn('const SNS_DYNAMIC_DICTIONARY =', self.data_js)
+        self.assertIn('transfer: [', self.data_js[self.data_js.index('SNS_ACCOUNT_POOLS'):])
+        for persona in ['official:', 'transfer:', 'media:', 'fan:']:
+            self.assertIn(persona, self.data_js[self.data_js.index('SNS_DYNAMIC_DICTIONARY'):])
+        for scenario in ['shortlist_leak:', 'outgoing_offer_leak:', 'incoming_offer_leak:', 'expiring_contract:', 'match_analysis_xg_win:', 'match_analysis_possession_tactic:', 'manager_criticism:', 'injury_impact:']:
+            self.assertIn(scenario, self.data_js[self.data_js.index('SNS_DYNAMIC_DICTIONARY'):])
+
+        self.assertIn('data-sns-filter="transfer"', self.html)
+        for fn in [
+            'function ensureSnsRecentHistory(',
+            'function isSnsBodyDuplicate(',
+            'function composeDynamicSnsPost(',
+            'function extractSnsGameContext(',
+            'function generateSnsPosts(',
+        ]:
+            self.assertIn(fn, self.main_js)
+
+        self.assertIn('snsRecentSignatures', self.storage_js)
+        self.assertIn('snsRecentPartKeys', self.storage_js)
+
+        dict_block = self.data_js[self.data_js.index('SNS_DYNAMIC_DICTIONARY'):]
+        emoji_pattern = re.compile(r'[\U0001F300-\U0001FAFF\u2600-\u27BF]')
+        self.assertIsNone(emoji_pattern.search(dict_block))
+        self.assertNotIn('【', dict_block)
+        self.assertNotIn('】', dict_block)
+
 
 if __name__ == '__main__':
     unittest.main()
