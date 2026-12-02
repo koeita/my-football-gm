@@ -12014,7 +12014,7 @@ function renderTacticalBoard() {
                 <span class="pitch-node-pos">${bp.pos}</span>
                 <span class="pitch-node-num mono">#${bp.squadNumber || '-'}</span>
               </div>
-              <div class="pitch-node-name-btn">
+              <div class="pitch-node-name-btn clickable-player-name" data-profile-id="${bp.id}" title="タップで選手詳細プロフィールを表示">
                 <span class="pitch-node-name-viewport"><span class="pitch-node-name-text">${bp.name}</span></span>
               </div>
               <div class="pitch-node-meta">
@@ -12068,7 +12068,7 @@ function renderTacticalBoard() {
                 <span class="pitch-node-pos">${bp.pos}</span>
                 <span class="pitch-node-num mono">#${bp.squadNumber || '-'}</span>
               </div>
-              <div class="pitch-node-name-btn">
+              <div class="pitch-node-name-btn clickable-player-name" data-profile-id="${bp.id}" title="タップで選手詳細プロフィールを表示">
                 <span class="pitch-node-name-viewport"><span class="pitch-node-name-text">${bp.name}</span></span>
               </div>
               <div class="pitch-node-meta">
