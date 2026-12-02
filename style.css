@@ -1252,6 +1252,24 @@ body {
 /* 選手一覧テーブル固有 */
 .roster-table tbody tr {
   cursor: pointer;
+  height: 48px;
+  min-height: 48px;
+}
+
+.roster-table tbody td {
+  vertical-align: middle;
+}
+
+.roster-table td.col-name {
+  white-space: nowrap;
+}
+
+.roster-listing-status-slot {
+  display: inline-block;
+  min-height: 15px;
+  line-height: 15px;
+  vertical-align: middle;
+  white-space: nowrap;
 }
 
 .roster-table tbody tr.row-selected {
@@ -8629,6 +8647,23 @@ body.is-tactical-dragging .bench-sub-item * {
   /* 名前セル内のバッジ類（SUB-POS・負傷等）は固定列幅を圧迫するため非表示（詳細はプロフィールで確認） */
   .roster-table td.col-name .sub-badge {
     display: none !important;
+  }
+
+  .roster-table tbody tr {
+    height: 54px !important;
+  }
+
+  .roster-table td.col-name .roster-listing-status-slot {
+    min-height: 14px;
+    height: 14px;
+    line-height: 14px;
+    vertical-align: middle;
+  }
+
+  .roster-table td.col-name .roster-status-inline {
+    margin-left: 3px;
+    font-size: 9.5px;
+    line-height: 14px;
   }
 
   /* モバイル：選手一覧アクション列をコンパクトな横一列配置に統一 */
@@ -29890,7 +29925,8 @@ button.hof-record-name {
   padding: 0 !important;
 }
 
-.roster-status-inline.is-transfer-listed {
+.roster-status-inline.is-transfer-listed,
+.roster-status-inline.is-loan-listed {
   color: #f39c12;
 }
 
