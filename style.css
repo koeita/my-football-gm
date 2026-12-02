@@ -21716,9 +21716,15 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   flex: 1;
   min-height: 0;
   background: radial-gradient(ellipse at 50% 24%, rgba(46, 204, 113, 0.12) 0%, rgba(15, 19, 24, 0) 68%);
+}
+
+.gm-secretary-modal-card.is-detail-step .gm-vn-stage-body,
+.gm-secretary-modal-card.is-no-speaker .gm-vn-stage-body {
+  overflow: hidden;
 }
 
 .gm-modal-secretary-row {
@@ -21812,7 +21818,11 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 .gm-secretary-modal-card.is-detail-step .gm-vn-dialogue-card,
 .gm-secretary-modal-card.is-no-speaker .gm-vn-dialogue-card {
   margin-top: 12px;
+  flex: 1 1 auto;
   min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
   justify-content: flex-start;
   gap: 12px;
 }
@@ -21820,6 +21830,7 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 .gm-secretary-modal-card.is-detail-step .gm-vn-dialogue-bottom,
 .gm-secretary-modal-card.is-no-speaker .gm-vn-dialogue-bottom {
   margin-top: 0;
+  padding-bottom: 4px;
 }
 
 .gm-secretary-modal-card.is-detail-step .gm-vn-nameplate-row,

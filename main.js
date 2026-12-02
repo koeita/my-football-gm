@@ -3819,6 +3819,7 @@ function showGmModal(opts, fromQueue = false) {
     const isDetailStep = useDetailStep && currentStepIdx >= pages.length;
     const stageBody = overlay.querySelector('.gm-vn-stage-body');
     if (stageBody) stageBody.scrollTop = 0;
+    if (dialogueCard) dialogueCard.scrollTop = 0;
 
     if (modalCard) {
       modalCard.classList.toggle('is-detail-step', isDetailStep);
