@@ -2517,6 +2517,20 @@ function finishSkipRun() {
   if (typeof markPassedMilestonesSilently === 'function') {
     markPassedMilestonesSilently(typeof getPlayerClub === 'function' ? getPlayerClub() : null);
   }
+  const elapsedSkipDays = (finishedState && finishedState.snapshot)
+    ? Math.max(0, (gameState.currentDayIndex || 0) - (finishedState.snapshot.startIdx || 0))
+    : 0;
+  if (!gameState.isSeasonOver && !gameState.isGameOver && elapsedSkipDays >= 1 && typeof generateSnsPosts === 'function') {
+    const lastSkipMatch = Array.isArray(gameState.matchHistory) && gameState.matchHistory.length > 0
+      ? gameState.matchHistory[gameState.matchHistory.length - 1]
+      : null;
+    gameState.lastAmbientSnsDayIndex = gameState.currentDayIndex || 0;
+    if (lastSkipMatch && finishedState && Array.isArray(finishedState.matchRecords) && finishedState.matchRecords.length > 0) {
+      generateSnsPosts(gameState, { trigger: 'match_result', matchData: lastSkipMatch });
+    } else {
+      generateSnsPosts(gameState, { trigger: 'ambient', count: 18 });
+    }
+  }
   hideSkipProgressPanel();
   renderAll();
   if (gameState.pendingBoardCrisis && !gameState.isGameOver && typeof openBoardCrisisModal === 'function') {
@@ -30551,7 +30565,7 @@ function sanitizeSnsPostBody(text) {
     .replace(/\[[^\]]*\]/g, '')
     .replace(/（[^）]*）/g, '')
     .replace(/\([^)]*\)/g, '')
-    .replace(/[（()）【】\[\]]/g, '')
+    .replace(/[（()）【】\[\]「」『』]/g, '')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/\r\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
@@ -30957,6 +30971,23 @@ function resolveClubPlayerByIdFromState(playerId, state = gameState) {
   return market.find(p => p && p.id === playerId) || null;
 }
 
+function resolveMatchCompetitionKind(md) {
+  if (!md || typeof md !== 'object') return 'league';
+  const key = String(md.compKey || md.cupCompType || '').trim();
+  const code = String(md.compCode || '').toUpperCase().trim();
+  const title = String(md.compTitle || md.compLabel || '').trim();
+  if (md.isPreseason || key === 'preseasonCup' || code === 'WCT' || /WCT|プレシーズン|親善/.test(title)) {
+    return 'preseason';
+  }
+  if (md.isEuroLeague || ['championsCup', 'europaCup', 'conferenceCup', 'euroLeaguePhase', 'euroPlayoff'].includes(key) || ['ECT', 'EPC', 'ECS'].includes(code) || /ECT|EPC|ECS|欧州|チャンピオンズ|ヨーロッパ|カンファレンス/.test(`${title} ${code}`)) {
+    return 'euro';
+  }
+  if (md.isKnockout || md.isCup || ['faCup', 'leagueCup', 'domesticCup'].includes(key) || /カップ|杯|決勝|準決勝|準々決勝|回戦|プレーオフ/.test(title)) {
+    return 'cup';
+  }
+  return 'league';
+}
+
 function extractSnsGameContext(state = gameState, opts = {}) {
   const clubs = Array.isArray(state && state.clubs) ? state.clubs : [];
   const playerClub = opts.club || clubs.find(c => c && c.isPlayer) || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
@@ -31036,11 +31067,12 @@ function extractSnsGameContext(state = gameState, opts = {}) {
     const myScore = isHome ? (md.homeScore || 0) : (md.awayScore || 0);
     const oppScore = isHome ? (md.awayScore || 0) : (md.homeScore || 0);
     const oppClub = isHome ? md.awayClub : md.homeClub;
-    const oppName = oppClub ? oppClub.name : '相手クラブ';
+    const oppName = oppClub ? oppClub.name : '対戦相手';
     const oppTag = oppClub ? `#${typeof getClubShortCode === 'function' ? getClubShortCode(oppClub) : 'OPP'}` : clubTag;
     const userWon = (md.pkHome != null && md.pkAway != null) ? Boolean(md.userWon) : (myScore > oppScore);
     const userDraw = !userWon && md.pkHome == null && myScore === oppScore;
     const outcome = userWon ? 'win' : (userDraw ? 'draw' : 'loss');
+    const compKind = resolveMatchCompetitionKind(md);
     const myXgVal = Number(isHome ? (md.homeXg ?? (myScore * 0.78 + 0.42)) : (md.awayXg ?? (myScore * 0.78 + 0.42)));
     const oppXgVal = Number(isHome ? (md.awayXg ?? (oppScore * 0.78 + 0.42)) : (md.homeXg ?? (oppScore * 0.78 + 0.42)));
     const myPoss = Math.round(Number(isHome ? (md.homePossession ?? 50) : (md.awayPossession ?? 50)));
@@ -31056,6 +31088,7 @@ function extractSnsGameContext(state = gameState, opts = {}) {
 
     matchInfo = {
       raw: md,
+      compKind,
       isHome,
       myScore,
       oppScore,
@@ -31081,6 +31114,15 @@ function extractSnsGameContext(state = gameState, opts = {}) {
       attendanceText
     };
   }
+
+  const leaguePlayed = (typeof playerClub.played === 'number' && playerClub.played > 0)
+    ? playerClub.played
+    : ((playerClub.wins || 0) + (playerClub.draws || 0) + (playerClub.losses || 0));
+  const hasLeagueHistory = history.some(hm => hm && resolveMatchCompetitionKind(hm) === 'league')
+    || (matchInfo && matchInfo.compKind === 'league');
+  const isPreseasonPhase = leaguePlayed === 0 && !hasLeagueHistory;
+  const hasValidMatch = Boolean(matchInfo && matchInfo.oppClub);
+  const hasOtherClubLeaguePts = Boolean(!isPreseasonPhase && otherClub && (otherClub.points || 0) > 0);
 
   // 選手成績・怪我・契約
   const activePlayers = (playerClub.players || []).filter(p => p && !p.isRetired);
@@ -31143,6 +31185,9 @@ function extractSnsGameContext(state = gameState, opts = {}) {
     unbeatenStreak,
     streakNum,
     matchInfo,
+    isPreseasonPhase,
+    hasValidMatch,
+    hasOtherClubLeaguePts,
     topScorer,
     starPlayer,
     injuredKeyPlayer,
@@ -31339,6 +31384,9 @@ function generateSnsPosts(state = gameState, opts = {}) {
   });
 
   const m = ctx.matchInfo;
+  const activeKind = (trigger === 'match_result' && m)
+    ? m.compKind
+    : ((ctx.isPreseasonPhase || !ctx.hasValidMatch) ? 'preseason' : (m ? m.compKind : 'league'));
   const outcome = trigger === 'match_result' && m
     ? m.outcome
     : (m ? m.outcome : (ctx.winStreak >= 2 ? 'win' : (ctx.lossStreak >= 2 ? 'loss' : 'win')));
@@ -31352,6 +31400,25 @@ function generateSnsPosts(state = gameState, opts = {}) {
 
   let topAnchorSpec = null;
   const mixedQueue = [];
+
+  const trSc = ctx.outgoingOffer ? 'outgoing_offer_leak' : (ctx.incomingOffer ? 'incoming_offer_leak' : (ctx.shortlistPlayer ? 'shortlist_leak' : 'expiring_contract'));
+  const trPlayer = ctx.outgoingPlayer || ctx.incomingPlayer || ctx.shortlistPlayer || ctx.expiringKeyPlayer || focusPlayer;
+  const trSpec = {
+    authorType: 'transfer',
+    account: trAccounts[0],
+    scenarioKey: trSc,
+    vars: buildSnsVarsFromContext(ctx, {
+      player: trPlayer,
+      fee: ctx.outgoingOffer ? ctx.formatVal(ctx.outgoingOffer.fee || ctx.outgoingOffer.amount || 0) : (trPlayer ? ctx.marketValFor(trPlayer) : undefined),
+      buyer: ctx.incomingOffer ? (ctx.incomingOffer.buyerName || ctx.incomingOffer.clubName || '他クラブ') : '他クラブ'
+    }),
+    baseTags: [ctx.clubTag, trPlayer ? `#${trPlayer.name.replace(/\s+/g, '')}` : ''],
+    likes: 310 * ctx.fanPopScale,
+    reposts: 76,
+    replies: 26,
+    playerId: trPlayer ? trPlayer.id : null,
+    verified: true
+  };
 
   // --- 帯C (20%): 2〜3行の公式アナウンス・移籍リーク・地元紙分析 ---
   if (trigger === 'player_signing' && opts.player) {
@@ -31397,7 +31464,7 @@ function generateSnsPosts(state = gameState, opts = {}) {
     mixedQueue.push({
       authorType: 'media',
       account: mediaAccounts[1] || mediaAccounts[0],
-      scenarioKey: ctx.injuredKeyPlayer ? 'injury_impact' : 'streak_analysis',
+      scenarioKey: ctx.injuredKeyPlayer ? 'injury_impact' : (ctx.isPreseasonPhase ? 'preseason_preview' : 'streak_analysis'),
       vars: buildSnsVarsFromContext(ctx, { player: ctx.injuredKeyPlayer || focusPlayer }),
       baseTags: [ctx.clubTag],
       likes: 210 * ctx.fanPopScale,
@@ -31406,64 +31473,191 @@ function generateSnsPosts(state = gameState, opts = {}) {
       verified: true
     });
   } else if (trigger === 'match_result' && m) {
-    const officialScenario = m.outcome === 'win' ? 'match_win' : (m.outcome === 'draw' ? 'match_draw' : 'match_loss');
+    if (m.compKind === 'preseason') {
+      topAnchorSpec = {
+        authorType: 'official',
+        account: officialAccount,
+        scenarioKey: 'preseason_match',
+        vars: focusVars,
+        baseTags: [ctx.clubTag],
+        likes: 380 * ctx.fanPopScale,
+        reposts: 78 * ctx.fanPopScale,
+        replies: 32,
+        verified: true
+      };
+      mixedQueue.push({
+        authorType: 'media',
+        account: mediaAccounts[0],
+        scenarioKey: 'preseason_preview',
+        vars: focusVars,
+        baseTags: [ctx.clubTag],
+        likes: 220 * ctx.fanPopScale,
+        reposts: 48,
+        replies: 16,
+        verified: true
+      });
+      mixedQueue.push({
+        authorType: 'media',
+        account: mediaAccounts[1] || mediaAccounts[0],
+        scenarioKey: ctx.injuredKeyPlayer ? 'injury_impact' : 'preseason_preview',
+        vars: buildSnsVarsFromContext(ctx, { player: ctx.injuredKeyPlayer || focusPlayer }),
+        baseTags: [ctx.clubTag],
+        likes: 195 * ctx.fanPopScale,
+        reposts: 41,
+        replies: 12,
+        verified: true
+      });
+      mixedQueue.push(trSpec);
+    } else if (m.compKind === 'cup') {
+      topAnchorSpec = {
+        authorType: 'official',
+        account: officialAccount,
+        scenarioKey: m.outcome === 'win' ? 'cup_win' : 'cup_loss',
+        vars: focusVars,
+        baseTags: [ctx.clubTag, m.specialContext ? `#${m.specialContext.label.replace(/[・\s()（）]/g, '')}` : ''],
+        likes: (m.outcome === 'win' ? 680 : 280) * ctx.fanPopScale,
+        reposts: (m.outcome === 'win' ? 160 : 48) * ctx.fanPopScale,
+        replies: 54 * ctx.fanPopScale,
+        highlight: Boolean(m.specialContext || (m.outcome === 'win' && m.diff >= 3)),
+        verified: true
+      };
+      mixedQueue.push({
+        authorType: 'media',
+        account: mediaAccounts[0],
+        scenarioKey: 'cup_analysis',
+        vars: focusVars,
+        baseTags: [ctx.clubTag],
+        likes: 260 * ctx.fanPopScale,
+        reposts: 58 * ctx.fanPopScale,
+        replies: 20,
+        verified: true
+      });
+      mixedQueue.push({
+        authorType: 'media',
+        account: mediaAccounts[1] || mediaAccounts[0],
+        scenarioKey: ctx.injuredKeyPlayer ? 'injury_impact' : 'cup_analysis',
+        vars: buildSnsVarsFromContext(ctx, { player: ctx.injuredKeyPlayer || focusPlayer }),
+        baseTags: [ctx.clubTag],
+        likes: 210 * ctx.fanPopScale,
+        reposts: 42,
+        replies: 15,
+        verified: true
+      });
+      mixedQueue.push(trSpec);
+    } else if (m.compKind === 'euro') {
+      topAnchorSpec = {
+        authorType: 'official',
+        account: officialAccount,
+        scenarioKey: m.outcome === 'win' ? 'euro_win' : (m.outcome === 'draw' ? 'euro_draw' : 'euro_loss'),
+        vars: focusVars,
+        baseTags: [ctx.clubTag, m.specialContext ? `#${m.specialContext.label.replace(/[・\s()（）]/g, '')}` : ''],
+        likes: (m.outcome === 'win' ? 760 : 320) * ctx.fanPopScale,
+        reposts: (m.outcome === 'win' ? 190 : 62) * ctx.fanPopScale,
+        replies: 64 * ctx.fanPopScale,
+        highlight: Boolean(m.specialContext || m.outcome === 'win'),
+        verified: true
+      };
+      mixedQueue.push({
+        authorType: 'media',
+        account: mediaAccounts[0],
+        scenarioKey: 'euro_analysis',
+        vars: focusVars,
+        baseTags: [ctx.clubTag],
+        likes: 310 * ctx.fanPopScale,
+        reposts: 72 * ctx.fanPopScale,
+        replies: 24,
+        verified: true
+      });
+      mixedQueue.push({
+        authorType: 'media',
+        account: mediaAccounts[1] || mediaAccounts[0],
+        scenarioKey: ctx.injuredKeyPlayer ? 'injury_impact' : 'euro_analysis',
+        vars: buildSnsVarsFromContext(ctx, { player: ctx.injuredKeyPlayer || focusPlayer }),
+        baseTags: [ctx.clubTag],
+        likes: 240 * ctx.fanPopScale,
+        reposts: 51,
+        replies: 17,
+        verified: true
+      });
+      mixedQueue.push(trSpec);
+    } else {
+      const officialScenario = m.outcome === 'win' ? 'match_win' : (m.outcome === 'draw' ? 'match_draw' : 'match_loss');
+      topAnchorSpec = {
+        authorType: 'official',
+        account: officialAccount,
+        scenarioKey: officialScenario,
+        vars: focusVars,
+        baseTags: [ctx.clubTag, m.specialContext ? `#${m.specialContext.label.replace(/[・\s()（）]/g, '')}` : ''],
+        likes: (m.outcome === 'win' ? 680 : 280) * ctx.fanPopScale,
+        reposts: (m.outcome === 'win' ? 160 : 48) * ctx.fanPopScale,
+        replies: 58 * ctx.fanPopScale,
+        highlight: Boolean(m.specialContext || (m.outcome === 'win' && m.diff >= 3)),
+        verified: true
+      };
+      const xgGap = Math.abs(m.xgDiffVal);
+      let mediaSc1 = 'match_analysis_xg_win';
+      if ((m.outcome === 'win' && m.xgDiffVal < -0.2) || (m.outcome === 'loss' && m.xgDiffVal > 0.2) || (m.outcome !== 'win' && xgGap >= 0.4)) {
+        mediaSc1 = 'match_analysis_xg_upset';
+      } else if (m.xgDiffVal < 0.25 && m.outcome === 'win') {
+        mediaSc1 = 'match_analysis_xg_upset';
+      }
+      mixedQueue.push({
+        authorType: 'media',
+        account: mediaAccounts[0],
+        scenarioKey: mediaSc1,
+        vars: focusVars,
+        baseTags: [ctx.clubTag],
+        likes: 280 * ctx.fanPopScale,
+        reposts: 66 * ctx.fanPopScale,
+        replies: 22,
+        verified: true
+      });
+      mixedQueue.push({
+        authorType: 'media',
+        account: mediaAccounts[1] || mediaAccounts[0],
+        scenarioKey: 'match_analysis_possession_tactic',
+        vars: focusVars,
+        baseTags: [ctx.clubTag],
+        likes: 230 * ctx.fanPopScale,
+        reposts: 49,
+        replies: 17,
+        verified: true
+      });
+      mixedQueue.push(trSpec);
+    }
+  } else if (ctx.isPreseasonPhase || !ctx.hasValidMatch) {
     topAnchorSpec = {
       authorType: 'official',
       account: officialAccount,
-      scenarioKey: officialScenario,
+      scenarioKey: 'preseason_update',
       vars: focusVars,
-      baseTags: [ctx.clubTag, m.specialContext ? `#${m.specialContext.label.replace(/[・\s()（）]/g, '')}` : ''],
-      likes: (m.outcome === 'win' ? 680 : 280) * ctx.fanPopScale,
-      reposts: (m.outcome === 'win' ? 160 : 48) * ctx.fanPopScale,
-      replies: 58 * ctx.fanPopScale,
-      highlight: Boolean(m.specialContext || (m.outcome === 'win' && m.diff >= 3)),
+      baseTags: [ctx.clubTag],
+      likes: 340 * ctx.fanPopScale,
+      reposts: 68 * ctx.fanPopScale,
+      replies: 24,
       verified: true
     };
-    const xgGap = Math.abs(m.xgDiffVal);
-    let mediaSc1 = 'match_analysis_xg_win';
-    if ((m.outcome === 'win' && m.xgDiffVal < -0.2) || (m.outcome === 'loss' && m.xgDiffVal > 0.2) || (m.outcome !== 'win' && xgGap >= 0.4)) {
-      mediaSc1 = 'match_analysis_xg_upset';
-    } else if (m.xgDiffVal < 0.25 && m.outcome === 'win') {
-      mediaSc1 = 'match_analysis_xg_upset';
-    }
+    mixedQueue.push(trSpec);
     mixedQueue.push({
       authorType: 'media',
       account: mediaAccounts[0],
-      scenarioKey: mediaSc1,
+      scenarioKey: 'preseason_preview',
       vars: focusVars,
       baseTags: [ctx.clubTag],
-      likes: 280 * ctx.fanPopScale,
-      reposts: 66 * ctx.fanPopScale,
-      replies: 22,
+      likes: 235 * ctx.fanPopScale,
+      reposts: 51,
+      replies: 18,
       verified: true
     });
     mixedQueue.push({
       authorType: 'media',
       account: mediaAccounts[1] || mediaAccounts[0],
-      scenarioKey: 'match_analysis_possession_tactic',
-      vars: focusVars,
+      scenarioKey: ctx.injuredKeyPlayer ? 'injury_impact' : 'preseason_preview',
+      vars: buildSnsVarsFromContext(ctx, { player: ctx.injuredKeyPlayer || focusPlayer }),
       baseTags: [ctx.clubTag],
-      likes: 230 * ctx.fanPopScale,
-      reposts: 49,
-      replies: 17,
-      verified: true
-    });
-    const trSc = ctx.outgoingOffer ? 'outgoing_offer_leak' : (ctx.incomingOffer ? 'incoming_offer_leak' : (ctx.shortlistPlayer ? 'shortlist_leak' : 'expiring_contract'));
-    const trPlayer = ctx.outgoingPlayer || ctx.incomingPlayer || ctx.shortlistPlayer || ctx.expiringKeyPlayer || focusPlayer;
-    mixedQueue.push({
-      authorType: 'transfer',
-      account: trAccounts[0],
-      scenarioKey: trSc,
-      vars: buildSnsVarsFromContext(ctx, {
-        player: trPlayer,
-        fee: ctx.outgoingOffer ? ctx.formatVal(ctx.outgoingOffer.fee || ctx.outgoingOffer.amount || 0) : (trPlayer ? ctx.marketValFor(trPlayer) : undefined),
-        buyer: ctx.incomingOffer ? (ctx.incomingOffer.buyerName || ctx.incomingOffer.clubName || '他クラブ') : '他クラブ'
-      }),
-      baseTags: [ctx.clubTag, trPlayer ? `#${trPlayer.name.replace(/\s+/g, '')}` : ''],
-      likes: 290 * ctx.fanPopScale,
-      reposts: 72,
-      replies: 24,
-      playerId: trPlayer ? trPlayer.id : null,
+      likes: 205 * ctx.fanPopScale,
+      reposts: 42,
+      replies: 13,
       verified: true
     });
   } else {
@@ -31478,24 +31672,7 @@ function generateSnsPosts(state = gameState, opts = {}) {
       replies: 26,
       verified: true
     };
-    const trSc = ctx.outgoingOffer ? 'outgoing_offer_leak' : (ctx.incomingOffer ? 'incoming_offer_leak' : (ctx.shortlistPlayer ? 'shortlist_leak' : 'expiring_contract'));
-    const trPlayer = ctx.outgoingPlayer || ctx.incomingPlayer || ctx.shortlistPlayer || ctx.expiringKeyPlayer || focusPlayer;
-    mixedQueue.push({
-      authorType: 'transfer',
-      account: trAccounts[0],
-      scenarioKey: trSc,
-      vars: buildSnsVarsFromContext(ctx, {
-        player: trPlayer,
-        fee: ctx.outgoingOffer ? ctx.formatVal(ctx.outgoingOffer.fee || ctx.outgoingOffer.amount || 0) : (trPlayer ? ctx.marketValFor(trPlayer) : undefined),
-        buyer: ctx.incomingOffer ? (ctx.incomingOffer.buyerName || ctx.incomingOffer.clubName || '他クラブ') : '他クラブ'
-      }),
-      baseTags: [ctx.clubTag, trPlayer ? `#${trPlayer.name.replace(/\s+/g, '')}` : ''],
-      likes: 340 * ctx.fanPopScale,
-      reposts: 85 * ctx.fanPopScale,
-      replies: 29,
-      playerId: trPlayer ? trPlayer.id : null,
-      verified: true
-    });
+    mixedQueue.push(trSpec);
     const medSc1 = ctx.injuredKeyPlayer ? 'injury_impact' : (ctx.managerTrust <= 50 || ctx.boardConfidence <= 50 ? 'manager_pressure' : 'streak_analysis');
     mixedQueue.push({
       authorType: 'media',
@@ -31511,7 +31688,7 @@ function generateSnsPosts(state = gameState, opts = {}) {
     mixedQueue.push({
       authorType: 'media',
       account: mediaAccounts[1] || mediaAccounts[0],
-      scenarioKey: m ? 'match_analysis_possession_tactic' : 'streak_analysis',
+      scenarioKey: (m && m.compKind === 'cup') ? 'cup_analysis' : ((m && m.compKind === 'euro') ? 'euro_analysis' : (m ? 'match_analysis_possession_tactic' : 'streak_analysis')),
       vars: focusVars,
       baseTags: [ctx.clubTag],
       likes: 215 * ctx.fanPopScale,
@@ -31524,39 +31701,95 @@ function generateSnsPosts(state = gameState, opts = {}) {
   // --- 帯B (40% = 8件): 2行の試合感想・ポジション別選手評価・他クラブ動向・監督評価・相手サポ ---
   const bandBScenarios = [];
   if (trigger === 'player_signing' && opts.player) {
+    const otherOrPre = ctx.hasOtherClubLeaguePts ? 'other_club_react' : 'preseason_hype';
     bandBScenarios.push(
       { sc: 'transfer_hype', player: focusPlayer },
       { sc: 'oshi_praise', player: focusPlayer, isOshi: true },
       { sc: 'player_praise', player: focusPlayer },
       { sc: 'transfer_hype', player: focusPlayer },
-      { sc: 'other_club_react', player: focusPlayer },
+      { sc: otherOrPre, player: focusPlayer },
       { sc: ctx.managerTrust <= 45 ? 'manager_criticism' : 'manager_backing', player: focusPlayer },
-      { sc: ctx.expiringKeyPlayer ? 'contract_worry' : 'other_club_react', player: ctx.expiringKeyPlayer || focusPlayer },
+      { sc: ctx.expiringKeyPlayer ? 'contract_worry' : otherOrPre, player: ctx.expiringKeyPlayer || focusPlayer },
       { sc: 'ob_commentary', player: focusPlayer, isOb: true }
     );
   } else if (trigger === 'match_result' && m) {
-    const matchFanSc = m.outcome === 'win' ? 'win_praise' : (m.outcome === 'draw' ? 'draw_react' : 'loss_frustration');
-    const rivalSc = m.outcome === 'win' ? 'rival_win' : (m.outcome === 'draw' ? 'rival_draw' : 'rival_loss');
+    if (m.compKind === 'preseason') {
+      bandBScenarios.push(
+        { sc: 'preseason_hype', player: focusPlayer },
+        { sc: 'preseason_hype', player: focusPlayer },
+        { sc: 'player_praise', player: focusPlayer },
+        m.momPlayer ? { sc: 'oshi_praise', player: focusPlayer, isOshi: true } : { sc: 'transfer_hype', player: ctx.shortlistPlayer || focusPlayer },
+        { sc: 'manager_backing', player: focusPlayer },
+        { sc: 'transfer_hype', player: ctx.shortlistPlayer || focusPlayer },
+        { sc: ctx.injuredKeyPlayer ? 'injury_worry' : (ctx.expiringKeyPlayer ? 'contract_worry' : 'preseason_hype'), player: ctx.injuredKeyPlayer || ctx.expiringKeyPlayer || focusPlayer },
+        { sc: 'ob_commentary', player: focusPlayer, isOb: true }
+      );
+    } else if (m.compKind === 'cup') {
+      const cupFanSc = m.outcome === 'win' ? 'cup_win' : 'cup_loss';
+      const rivalSc = m.outcome === 'win' ? 'rival_win' : 'rival_loss';
+      bandBScenarios.push(
+        { sc: cupFanSc, player: focusPlayer },
+        { sc: cupFanSc, player: focusPlayer },
+        { sc: 'player_praise', player: focusPlayer },
+        { sc: 'oshi_praise', player: focusPlayer, isOshi: true },
+        m.oppClub ? { sc: rivalSc, player: focusPlayer, isRival: true } : { sc: cupFanSc, player: focusPlayer },
+        { sc: (ctx.lossStreak >= 2 || ctx.managerTrust <= 48) ? 'manager_criticism' : 'manager_backing', player: focusPlayer },
+        { sc: ctx.injuredKeyPlayer ? 'injury_worry' : (ctx.expiringKeyPlayer ? 'contract_worry' : 'transfer_hype'), player: ctx.injuredKeyPlayer || ctx.expiringKeyPlayer || focusPlayer },
+        { sc: 'ob_commentary', player: focusPlayer, isOb: true }
+      );
+    } else if (m.compKind === 'euro') {
+      const euroFanSc = m.outcome === 'win' ? 'euro_win' : (m.outcome === 'draw' ? 'euro_draw' : 'euro_loss');
+      const rivalSc = m.outcome === 'win' ? 'rival_win' : (m.outcome === 'draw' ? 'rival_draw' : 'rival_loss');
+      bandBScenarios.push(
+        { sc: euroFanSc, player: focusPlayer },
+        { sc: euroFanSc, player: focusPlayer },
+        { sc: 'player_praise', player: focusPlayer },
+        { sc: 'oshi_praise', player: focusPlayer, isOshi: true },
+        m.oppClub ? { sc: rivalSc, player: focusPlayer, isRival: true } : { sc: euroFanSc, player: focusPlayer },
+        { sc: (ctx.lossStreak >= 2 || ctx.managerTrust <= 48) ? 'manager_criticism' : 'manager_backing', player: focusPlayer },
+        { sc: ctx.injuredKeyPlayer ? 'injury_worry' : (ctx.expiringKeyPlayer ? 'contract_worry' : 'transfer_hype'), player: ctx.injuredKeyPlayer || ctx.expiringKeyPlayer || focusPlayer },
+        { sc: 'ob_commentary', player: focusPlayer, isOb: true }
+      );
+    } else {
+      const matchFanSc = m.outcome === 'win' ? 'win_praise' : (m.outcome === 'draw' ? 'draw_react' : 'loss_frustration');
+      const rivalSc = m.outcome === 'win' ? 'rival_win' : (m.outcome === 'draw' ? 'rival_draw' : 'rival_loss');
+      bandBScenarios.push(
+        { sc: matchFanSc, player: focusPlayer },
+        { sc: matchFanSc, player: focusPlayer },
+        { sc: 'player_praise', player: focusPlayer },
+        { sc: 'oshi_praise', player: focusPlayer, isOshi: true },
+        m.oppClub ? { sc: rivalSc, player: focusPlayer, isRival: true } : { sc: ctx.hasOtherClubLeaguePts ? 'other_club_react' : matchFanSc, player: focusPlayer },
+        { sc: ctx.hasOtherClubLeaguePts ? 'other_club_react' : 'transfer_hype', player: focusPlayer },
+        { sc: (ctx.lossStreak >= 2 || ctx.managerTrust <= 48) ? 'manager_criticism' : 'manager_backing', player: focusPlayer },
+        { sc: ctx.injuredKeyPlayer ? 'injury_worry' : (ctx.expiringKeyPlayer ? 'contract_worry' : 'ob_commentary'), player: ctx.injuredKeyPlayer || ctx.expiringKeyPlayer || focusPlayer, isOb: !ctx.injuredKeyPlayer && !ctx.expiringKeyPlayer }
+      );
+    }
+  } else if (ctx.isPreseasonPhase || !ctx.hasValidMatch) {
     bandBScenarios.push(
-      { sc: matchFanSc, player: focusPlayer },
-      { sc: matchFanSc, player: focusPlayer },
-      { sc: 'player_praise', player: focusPlayer },
-      { sc: 'oshi_praise', player: focusPlayer, isOshi: true },
-      m.oppClub ? { sc: rivalSc, player: focusPlayer, isRival: true } : { sc: 'other_club_react', player: focusPlayer },
-      { sc: 'other_club_react', player: focusPlayer },
-      { sc: (ctx.lossStreak >= 2 || ctx.managerTrust <= 48) ? 'manager_criticism' : 'manager_backing', player: focusPlayer },
-      { sc: ctx.injuredKeyPlayer ? 'injury_worry' : (ctx.expiringKeyPlayer ? 'contract_worry' : 'ob_commentary'), player: ctx.injuredKeyPlayer || ctx.expiringKeyPlayer || focusPlayer, isOb: !ctx.injuredKeyPlayer && !ctx.expiringKeyPlayer }
+      { sc: 'preseason_hype', player: focusPlayer },
+      { sc: 'preseason_hype', player: focusPlayer },
+      { sc: 'transfer_hype', player: ctx.shortlistPlayer || ctx.outgoingPlayer || focusPlayer },
+      { sc: 'transfer_hype', player: ctx.shortlistPlayer || focusPlayer },
+      { sc: ctx.managerTrust <= 48 ? 'manager_criticism' : 'manager_backing', player: focusPlayer },
+      { sc: ctx.injuredKeyPlayer ? 'injury_worry' : 'preseason_hype', player: ctx.injuredKeyPlayer || focusPlayer },
+      { sc: ctx.expiringKeyPlayer ? 'contract_worry' : 'preseason_hype', player: ctx.expiringKeyPlayer || focusPlayer },
+      { sc: 'ob_commentary', player: focusPlayer, isOb: true }
     );
   } else {
-    const recentMatchFanSc = outcome === 'win' ? 'win_praise' : (outcome === 'draw' ? 'draw_react' : 'loss_frustration');
+    const recentSc = (m && m.compKind === 'cup')
+      ? (outcome === 'win' ? 'cup_win' : 'cup_loss')
+      : ((m && m.compKind === 'euro')
+        ? (outcome === 'win' ? 'euro_win' : (outcome === 'draw' ? 'euro_draw' : 'euro_loss'))
+        : (outcome === 'win' ? 'win_praise' : (outcome === 'draw' ? 'draw_react' : 'loss_frustration')));
+    const otherOrTransfer = ctx.hasOtherClubLeaguePts ? 'other_club_react' : 'transfer_hype';
     bandBScenarios.push(
       { sc: 'player_praise', player: focusPlayer },
-      { sc: 'other_club_react', player: focusPlayer },
-      { sc: 'other_club_react', player: focusPlayer },
+      { sc: otherOrTransfer, player: focusPlayer },
+      { sc: otherOrTransfer, player: focusPlayer },
       { sc: (ctx.lossStreak >= 2 || ctx.managerTrust <= 48) ? 'manager_criticism' : 'manager_backing', player: focusPlayer },
-      { sc: ctx.injuredKeyPlayer ? 'injury_worry' : recentMatchFanSc, player: ctx.injuredKeyPlayer || focusPlayer },
+      { sc: ctx.injuredKeyPlayer ? 'injury_worry' : recentSc, player: ctx.injuredKeyPlayer || focusPlayer },
       { sc: ctx.expiringKeyPlayer ? 'contract_worry' : 'transfer_hype', player: ctx.expiringKeyPlayer || ctx.shortlistPlayer || focusPlayer },
-      { sc: (ctx.shortlistPlayer || ctx.outgoingPlayer) ? 'transfer_hype' : recentMatchFanSc, player: ctx.outgoingPlayer || ctx.shortlistPlayer || focusPlayer },
+      { sc: (ctx.shortlistPlayer || ctx.outgoingPlayer) ? 'transfer_hype' : recentSc, player: ctx.outgoingPlayer || ctx.shortlistPlayer || focusPlayer },
       { sc: 'ob_commentary', player: focusPlayer, isOb: true }
     );
   }
@@ -31620,7 +31853,16 @@ function generateSnsPosts(state = gameState, opts = {}) {
   // --- 帯A (40% = 8件): 1行の短いリアクション・感情つぶやき ---
   const quickPool = [];
   if (trigger === 'player_signing') {
-    quickPool.push('quick_signing', 'quick_signing', 'quick_signing', 'quick_signing', 'quick_chatter', 'quick_chatter', 'quick_chatter', outcome === 'win' ? 'quick_win' : 'quick_chatter');
+    const qAlt = ctx.isPreseasonPhase ? 'quick_preseason' : (outcome === 'win' ? 'quick_win' : 'quick_chatter');
+    quickPool.push('quick_signing', 'quick_signing', 'quick_signing', 'quick_signing', 'quick_chatter', 'quick_chatter', 'quick_chatter', qAlt);
+  } else if (activeKind === 'preseason') {
+    quickPool.push('quick_preseason', 'quick_preseason', 'quick_preseason', 'quick_preseason', 'quick_preseason', 'quick_chatter', 'quick_chatter', 'quick_chatter');
+  } else if (activeKind === 'cup') {
+    const qCup = outcome === 'win' ? 'quick_cup_win' : 'quick_cup_loss';
+    quickPool.push(qCup, qCup, qCup, qCup, qCup, 'quick_chatter', 'quick_chatter', 'quick_chatter');
+  } else if (activeKind === 'euro') {
+    const qEuro = outcome === 'win' ? 'quick_euro_win' : (outcome === 'draw' ? 'quick_euro_draw' : 'quick_euro_loss');
+    quickPool.push(qEuro, qEuro, qEuro, qEuro, qEuro, 'quick_chatter', 'quick_chatter', 'quick_chatter');
   } else if (trigger === 'match_result') {
     const qMatch = outcome === 'win' ? 'quick_win' : (outcome === 'draw' ? 'quick_draw' : 'quick_loss');
     quickPool.push(qMatch, qMatch, qMatch, qMatch, qMatch, 'quick_chatter', 'quick_chatter', 'quick_chatter');
@@ -31650,14 +31892,21 @@ function generateSnsPosts(state = gameState, opts = {}) {
     emitSpec(mixedQueue[i]);
   }
 
-  // 15件未満だった場合は 1行つぶやきで補充して15件以上を担保
+  // 15件未満だった場合は現在のフェーズ・大会に合った1行つぶやきで補充して15件以上を担保
   let safetyLoop = 0;
-  while (created.length < Math.min(totalTarget - 1, 15) && safetyLoop < 12) {
+  while (created.length < Math.min(totalTarget - 1, 15) && safetyLoop < 14) {
     safetyLoop++;
+    let fallbackQuick = 'quick_chatter';
+    if (safetyLoop % 2 !== 0) {
+      if (activeKind === 'preseason') fallbackQuick = 'quick_preseason';
+      else if (activeKind === 'cup') fallbackQuick = outcome === 'win' ? 'quick_cup_win' : 'quick_cup_loss';
+      else if (activeKind === 'euro') fallbackQuick = outcome === 'win' ? 'quick_euro_win' : (outcome === 'draw' ? 'quick_euro_draw' : 'quick_euro_loss');
+      else fallbackQuick = outcome === 'win' ? 'quick_win' : (outcome === 'draw' ? 'quick_draw' : 'quick_loss');
+    }
     emitSpec({
       authorType: 'fan',
       account: generateProceduralFanAccount(ctx.playerClub),
-      scenarioKey: safetyLoop % 2 === 0 ? 'quick_chatter' : (outcome === 'win' ? 'quick_win' : (outcome === 'draw' ? 'quick_draw' : 'quick_loss')),
+      scenarioKey: fallbackQuick,
       vars: focusVars,
       baseTags: [ctx.clubTag],
       likes: 75 * ctx.fanPopScale,

@@ -272,6 +272,22 @@ class TestPhase1DramaAndSnsFeatures(unittest.TestCase):
         self.assertIn("if (e.target.closest('.col-action') || e.target.closest('.action-btn-grid'))", self.main_js)
         self.assertIn('min-height: 28px !important;', self.css)
 
+    def test_13_sns_preseason_comp_kind_skip_and_no_brackets(self):
+        """SNSプレシーズン分離・大会種別分岐・日程スキップ更新・カギカッコ排除を検証"""
+        dict_block = self.data_js[self.data_js.index('SNS_DYNAMIC_DICTIONARY'):]
+        for s in re.findall(r"'([^']*)'", dict_block):
+            for q in ['「', '」', '『', '』']:
+                self.assertNotIn(q, s)
+        for scenario in ['preseason_update:', 'preseason_match:', 'preseason_preview:', 'cup_win:', 'cup_loss:', 'cup_analysis:', 'euro_win:', 'euro_analysis:', 'quick_preseason:', 'quick_cup_win:', 'quick_euro_win:']:
+            self.assertIn(scenario, dict_block)
+
+        self.assertIn('function resolveMatchCompetitionKind(', self.main_js)
+        self.assertIn('isPreseasonPhase', self.main_js)
+        self.assertIn('hasOtherClubLeaguePts', self.main_js)
+        skip_start = self.main_js.index('function finishSkipRun(')
+        skip_end = self.main_js.index('function stepSkipRun(', skip_start)
+        self.assertIn('generateSnsPosts(', self.main_js[skip_start:skip_end])
+
 
 if __name__ == '__main__':
     unittest.main()
