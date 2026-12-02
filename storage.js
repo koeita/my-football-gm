@@ -65,11 +65,11 @@ function openSaveIdb() {
   });
 }
 
-function writeSaveToIndexedDB(payload, slotId = null) {
+function writeSaveToIndexedDB(payload, slotId = null, preSerialized = null) {
   try {
     const id = normalizeSaveSlotId(slotId || getActiveSaveSlot());
     const key = getSlotStorageKey(id);
-    const cloned = JSON.parse(JSON.stringify(payload));
+    const cloned = preSerialized ? JSON.parse(preSerialized) : JSON.parse(JSON.stringify(payload));
     __idbCachedSavesBySlot[id] = cloned;
     if (id === getActiveSaveSlot()) __idbCachedSave = cloned;
     return openSaveIdb().then(db => new Promise((resolve) => {
@@ -87,6 +87,49 @@ function writeSaveToIndexedDB(payload, slotId = null) {
     })).catch(() => false);
   } catch (e) {
     return Promise.resolve(false);
+  }
+}
+
+/**
+ * アクティブスロット以外が localStorage に残っていれば、IndexedDB へ確実に退避した上で削除し空き容量を確保する
+ */
+function purgeInactiveSlotsFromLocalStorage(activeSlotId) {
+  const activeId = normalizeSaveSlotId(activeSlotId || getActiveSaveSlot());
+  for (let otherId = 1; otherId <= SAVE_SLOT_COUNT; otherId++) {
+    if (otherId === activeId) continue;
+    const otherKey = getSlotStorageKey(otherId);
+    let rawOther = null;
+    try {
+      rawOther = localStorage.getItem(otherKey);
+    } catch (_) {}
+    if (!rawOther) continue;
+
+    let parsedOther = null;
+    try {
+      parsedOther = JSON.parse(rawOther);
+    } catch (_) {
+      parsedOther = null;
+    }
+
+    if (!parsedOther || !parsedOther.state || !Array.isArray(parsedOther.state.clubs)) {
+      try { localStorage.removeItem(otherKey); } catch (_) {}
+      continue;
+    }
+
+    const idbCached = __idbCachedSavesBySlot[otherId];
+    const hasNewerOrEqualIdb = Boolean(
+      idbCached && idbCached.state && Array.isArray(idbCached.state.clubs)
+      && (idbCached.savedAt || 0) >= (parsedOther.savedAt || 0)
+    );
+    if (hasNewerOrEqualIdb) {
+      try { localStorage.removeItem(otherKey); } catch (_) {}
+    } else {
+      writeSaveToIndexedDB(parsedOther, otherId, rawOther).then((ok) => {
+        if (ok && getActiveSaveSlot() !== otherId) {
+          try { localStorage.removeItem(otherKey); } catch (_) {}
+        }
+      });
+    }
   }
 }
 
@@ -266,6 +309,208 @@ if (typeof window !== 'undefined' && !window.__autoSaveUnloadBound) {
       }
     });
   }
+}
+
+const PLAYER_SAVE_FALSE_DEFAULTS = [
+  'isYouthGraduate', 'isRetired', 'isStarter', 'isYouth', 'isBench',
+  'transferRequested', 'onIntlDuty', 'isFreeAgent', 'isLoanListed',
+  'transferListed', 'contractRefused', 'megaOfferRejected'
+];
+const PLAYER_SAVE_NULL_DEFAULTS = [
+  'lastDiff', 'unhappyReason', 'loanTerms', 'loanStatus',
+  'preContract', 'preContractDeparture', 'positionTraining', 'retirementStatus'
+];
+const PLAYER_SAVE_ZERO_DEFAULTS = [
+  'fatigue', 'injuryWeeks', 'injuryDays', 'appearances', 'goals', 'assists',
+  'totalRating', 'adaptationDays', 'yellowCards', 'redCards', 'cleanSheets', 'momCount'
+];
+const PLAYER_SAVE_EMPTY_ARRAY_DEFAULTS = ['subPositions', 'traits', 'awards'];
+
+function arraysEqualShallow(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+function isPlainEmptyTriStat(obj) {
+  return Boolean(
+    obj && typeof obj === 'object' && !Array.isArray(obj)
+    && Object.keys(obj).length === 3
+    && obj.league === 0 && obj.domesticCup === 0 && obj.euroCup === 0
+  );
+}
+
+function isDefaultContractClauses(obj) {
+  return Boolean(
+    obj && typeof obj === 'object' && !Array.isArray(obj)
+    && Object.keys(obj).length === 4
+    && obj.releaseClause === null && obj.appearanceBonus === 0
+    && obj.goalBonus === 0 && obj.sellOnPct === 0
+  );
+}
+
+/**
+ * 保存時に選手オブジェクトの重複エイリアス・デフォルト値・avatarData構造をロスレスで省略する
+ */
+function compactPlayerForSave(p, compressHist = false) {
+  if (!p || typeof p !== 'object') return p;
+  const { attributes, ...rest } = p;
+  if (compressHist) {
+    delete rest.valueHistory;
+    delete rest.seasonHistory;
+    delete rest.avatarData;
+    delete rest._av;
+  }
+
+  // 重複エイリアスの省略（元値と完全一致する場合のみ）
+  if (rest.position === rest.pos) delete rest.position;
+  if (rest.preferredPosition === rest.pos) delete rest.preferredPosition;
+  if (rest.primaryPosition === rest.pos) delete rest.primaryPosition;
+  if (rest.growthType === rest.growthCurve) delete rest.growthType;
+  if (rest.firstName && rest.lastName && rest.fullName === `${rest.firstName} ${rest.lastName}`) {
+    delete rest.fullName;
+  }
+  if (typeof rest.wage === 'number' && rest.salary === rest.wage * 52) {
+    delete rest.salary;
+  }
+  if (Array.isArray(rest.mainPositions) && arraysEqualShallow(rest.majorPositions, rest.mainPositions)) {
+    delete rest.majorPositions;
+  }
+  if (Array.isArray(rest.subPositions) && arraysEqualShallow(rest.secondaryPositions, rest.subPositions)) {
+    delete rest.secondaryPositions;
+  }
+  if (Array.isArray(rest.mainPositions) && rest.mainPositions.length === 1 && rest.mainPositions[0] === rest.pos) {
+    delete rest.mainPositions;
+  }
+
+  // デフォルト値の省略
+  for (const k of PLAYER_SAVE_FALSE_DEFAULTS) {
+    if (rest[k] === false) delete rest[k];
+  }
+  for (const k of PLAYER_SAVE_NULL_DEFAULTS) {
+    if (rest[k] === null) delete rest[k];
+  }
+  for (const k of PLAYER_SAVE_ZERO_DEFAULTS) {
+    if (rest[k] === 0) delete rest[k];
+  }
+  for (const k of PLAYER_SAVE_EMPTY_ARRAY_DEFAULTS) {
+    if (Array.isArray(rest[k]) && rest[k].length === 0) delete rest[k];
+  }
+  if (isPlainEmptyTriStat(rest.suspensionMatches)) delete rest.suspensionMatches;
+  if (isPlainEmptyTriStat(rest.compYellowAccum)) delete rest.compYellowAccum;
+  if (isDefaultContractClauses(rest.contractClauses)) delete rest.contractClauses;
+
+  // avatarData の配列パック化
+  if (!compressHist && rest.avatarData && typeof rest.avatarData === 'object' && !Array.isArray(rest.avatarData)) {
+    const av = rest.avatarData;
+    const packed = [
+      av.skinColor,
+      av.hairStyle,
+      av.hairColor,
+      av.facialHair || 'none',
+      av.accessories || 'none',
+      av.eyeVariant || 0
+    ];
+    if (av.jerseyColor != null) packed.push(av.jerseyColor);
+    rest._av = packed;
+    delete rest.avatarData;
+  }
+  return rest;
+}
+
+/**
+ * ロード時にコンパクト化された選手オブジェクトを元の構造へ完全復元する（既存セーブ後方互換）
+ */
+function hydrateCompactedPlayer(p) {
+  if (!p || typeof p !== 'object') return p;
+  if (Array.isArray(p._av)) {
+    if (!p.avatarData || typeof p.avatarData !== 'object') {
+      p.avatarData = {
+        skinColor: p._av[0],
+        hairStyle: p._av[1],
+        hairColor: p._av[2],
+        facialHair: p._av[3] || 'none',
+        accessories: p._av[4] || 'none',
+        eyeVariant: typeof p._av[5] === 'number' ? p._av[5] : 0,
+        jerseyColor: p._av.length > 6 ? p._av[6] : null
+      };
+    }
+    delete p._av;
+  }
+
+  if (p.pos !== undefined) {
+    if (p.position === undefined) p.position = p.pos;
+    if (p.preferredPosition === undefined) p.preferredPosition = p.pos;
+    if (p.primaryPosition === undefined) p.primaryPosition = p.pos;
+    if (p.mainPositions === undefined) p.mainPositions = [p.pos];
+  }
+  if (p.subPositions === undefined) p.subPositions = [];
+  if (p.majorPositions === undefined && Array.isArray(p.mainPositions)) {
+    p.majorPositions = [...p.mainPositions];
+  }
+  if (p.secondaryPositions === undefined && Array.isArray(p.subPositions)) {
+    p.secondaryPositions = [...p.subPositions];
+  }
+  if (p.growthCurve !== undefined && p.growthType === undefined) {
+    p.growthType = p.growthCurve;
+  }
+  if (p.fullName === undefined && p.firstName && p.lastName) {
+    p.fullName = `${p.firstName} ${p.lastName}`;
+  }
+  if (p.salary === undefined && typeof p.wage === 'number') {
+    p.salary = p.wage * 52;
+  }
+
+  for (const k of PLAYER_SAVE_FALSE_DEFAULTS) {
+    if (p[k] === undefined) p[k] = false;
+  }
+  for (const k of PLAYER_SAVE_NULL_DEFAULTS) {
+    if (p[k] === undefined) p[k] = null;
+  }
+  for (const k of PLAYER_SAVE_ZERO_DEFAULTS) {
+    if (p[k] === undefined) p[k] = 0;
+  }
+  for (const k of PLAYER_SAVE_EMPTY_ARRAY_DEFAULTS) {
+    if (p[k] === undefined) p[k] = [];
+  }
+  if (p.suspensionMatches === undefined) {
+    p.suspensionMatches = { league: 0, domesticCup: 0, euroCup: 0 };
+  }
+  if (p.compYellowAccum === undefined) {
+    p.compYellowAccum = { league: 0, domesticCup: 0, euroCup: 0 };
+  }
+  if (p.contractClauses === undefined) {
+    p.contractClauses = { releaseClause: null, appearanceBonus: 0, goalBonus: 0, sellOnPct: 0 };
+  }
+  return p;
+}
+
+function hydrateCompactedPlayersInState(stateObj) {
+  if (!stateObj || typeof stateObj !== 'object') return;
+  const hydrateList = (arr) => {
+    if (!Array.isArray(arr)) return;
+    for (let i = 0; i < arr.length; i++) {
+      hydrateCompactedPlayer(arr[i]);
+    }
+  };
+  const hydrateClubs = (clubs) => {
+    if (!Array.isArray(clubs)) return;
+    for (const c of clubs) {
+      if (!c || typeof c !== 'object') continue;
+      hydrateList(c.players);
+      hydrateList(c.youthSquad);
+    }
+  };
+  hydrateClubs(stateObj.clubs);
+  if (stateObj.competitions && stateObj.competitions.championship) {
+    hydrateClubs(stateObj.competitions.championship.clubs);
+  }
+  hydrateList(stateObj.transferMarket);
+  hydrateList(stateObj.euroTransferList);
+  hydrateList(stateObj.youthCandidates);
+  hydrateList(stateObj.preContractPlayers);
 }
 
 function saveGameToStorage(force = false, targetSlot = null) {
@@ -496,19 +741,10 @@ function saveGameToStorage(force = false, targetSlot = null) {
         return rest;
       });
     }
-    // 2) 選手の attributes キャッシュは atk/def/sta/pos から再計算可能なため保存データから除外
+    // 2) 選手の重複エイリアス・デフォルト値・attributes・avatarData構造をロスレスでコンパクト化
     const stripPlayerListAttrs = (arr, compressHist = false) => {
       if (!Array.isArray(arr)) return arr;
-      return arr.map(p => {
-        if (!p || typeof p !== 'object') return p;
-        const { attributes, ...rest } = p;
-        if (compressHist) {
-          delete rest.valueHistory;
-          delete rest.seasonHistory;
-          delete rest.avatarData;
-        }
-        return rest;
-      });
+      return arr.map(p => compactPlayerForSave(p, compressHist));
     };
     const stripClubPlayerAttrs = (clubsArr, compressCpuHist = false) => {
       if (!Array.isArray(clubsArr)) return clubsArr;
@@ -528,6 +764,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
     payload.state.transferMarket = stripPlayerListAttrs(gameState.transferMarket, false);
     payload.state.euroTransferList = stripPlayerListAttrs(gameState.euroTransferList, false);
     payload.state.youthCandidates = stripPlayerListAttrs(gameState.youthCandidates, false);
+    payload.state.preContractPlayers = stripPlayerListAttrs(gameState.preContractPlayers, false);
     if (payload.state.competitions && payload.state.competitions.championship && Array.isArray(payload.state.competitions.championship.clubs)) {
       payload.state.competitions.championship = {
         ...payload.state.competitions.championship,
@@ -536,16 +773,14 @@ function saveGameToStorage(force = false, targetSlot = null) {
     }
 
     requestPersistentStorageOnce();
-    // モバイルブラウザでの容量制限・消失対策としてIndexedDBにもデュアル保存
-    writeSaveToIndexedDB(payload, slotId);
-
-    const tryWritePayload = (obj) => {
-      localStorage.setItem(slotKey, JSON.stringify(obj));
-    };
+    const serialized = JSON.stringify(payload);
+    // 全スロット本体はIndexedDBへ完全保存し、localStorageにはアクティブな1スロットのみ保持（溢れリトライを廃止）
+    writeSaveToIndexedDB(payload, slotId, serialized);
+    purgeInactiveSlotsFromLocalStorage(slotId);
 
     let localStorageSaved = false;
     try {
-      tryWritePayload(payload);
+      localStorage.setItem(slotKey, serialized);
       localStorageSaved = true;
     } catch (storageErr) {
       const isQuotaErr = storageErr && (
@@ -555,118 +790,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
         || storageErr.code === 1014
       );
       if (!isQuotaErr) throw storageErr;
-      // Stage 1: 試合履歴・ログ・CPU非プレイヤー日程イベントを圧縮してリトライ
-      payload.state.matchHistory = payload.state.matchHistory.slice(-12);
-      payload.state.lastWeekResults = [];
-      payload.state.schedule = slimScheduleWeeks(gameState.schedule, true);
-      payload.state.d1BackgroundSchedule = slimScheduleWeeks(gameState.d1BackgroundSchedule, true);
-      if (payload.state.competitions && payload.state.competitions.championship && Array.isArray(payload.state.competitions.championship.schedule)) {
-        payload.state.competitions.championship = {
-          ...payload.state.competitions.championship,
-          schedule: slimScheduleWeeks(payload.state.competitions.championship.schedule, true)
-        };
-      }
-      payload.state.dailyLogs = Array.isArray(payload.state.dailyLogs) ? payload.state.dailyLogs.slice(0, 20) : [];
-      payload.state.inboxMessages = Array.isArray(payload.state.inboxMessages) ? payload.state.inboxMessages.slice(0, 20) : [];
-      payload.state.newsFeed = Array.isArray(payload.state.newsFeed) ? payload.state.newsFeed.slice(0, 20) : [];
-      payload.state.snsFeed = Array.isArray(payload.state.snsFeed) ? payload.state.snsFeed.slice(0, 20) : [];
-      if (Array.isArray(payload.state.calendar)) {
-        payload.state.calendar = payload.state.calendar.map(d => {
-          if (!d || !d.matchResult) return d;
-          return { ...d, matchResult: { ...d.matchResult, scorers: [], homeScorers: [], awayScorers: [] } };
-        });
-      }
-      try {
-        tryWritePayload(payload);
-        localStorageSaved = true;
-      } catch (err2) {
-        // Stage 2: CPU選手の履歴・不要な大会個人統計を圧縮してリトライ
-        payload.state.clubs = stripClubPlayerAttrs(gameState.clubs, true);
-        if (payload.state.competitions && payload.state.competitions.championship && Array.isArray(payload.state.competitions.championship.clubs)) {
-          payload.state.competitions.championship = {
-            ...payload.state.competitions.championship,
-            clubs: stripClubPlayerAttrs(payload.state.competitions.championship.clubs, true)
-          };
-        }
-        if (payload.state.competitionStats && typeof payload.state.competitionStats === 'object') {
-          const compactStats = {};
-          for (const [ck, tbl] of Object.entries(payload.state.competitionStats)) {
-            if (!tbl || typeof tbl !== 'object') continue;
-            const filtered = {};
-            for (const [pid, st] of Object.entries(tbl)) {
-              if (st && ((st.goals || 0) > 0 || (st.assists || 0) > 0 || (st.cleanSheets || 0) > 0 || (st.appearances || 0) >= 15)) {
-                filtered[pid] = st;
-              }
-            }
-            compactStats[ck] = filtered;
-          }
-          payload.state.competitionStats = compactStats;
-        }
-        const protectedIds = new Set();
-        if (Array.isArray(gameState.outgoingOffers)) {
-          gameState.outgoingOffers.forEach(o => { if (o && o.playerId) protectedIds.add(o.playerId); });
-        }
-        if (Array.isArray(gameState.targetShortlist)) {
-          gameState.targetShortlist.forEach(id => { if (id) protectedIds.add(id); });
-        }
-        if (Array.isArray(gameState.activeScoutAssignments)) {
-          gameState.activeScoutAssignments.forEach(a => { if (a && a.playerId) protectedIds.add(a.playerId); });
-        }
-        if (Array.isArray(gameState.preContractPlayers)) {
-          gameState.preContractPlayers.forEach(p => { if (p && p.id) protectedIds.add(p.id); });
-        }
-        if (gameState.scoutingIntel && typeof gameState.scoutingIntel === 'object') {
-          Object.keys(gameState.scoutingIntel).forEach(id => { if (id) protectedIds.add(id); });
-        }
-        const slimPool = (arr, limit) => {
-          if (!Array.isArray(arr)) return arr;
-          const important = [];
-          const others = [];
-          for (const p of arr) {
-            if (p && p.id && protectedIds.has(p.id)) {
-              important.push(p);
-            } else {
-              others.push(p);
-            }
-          }
-          const remainingSlots = Math.max(0, limit - important.length);
-          const selected = important.concat(others.slice(0, remainingSlots));
-          return selected.map(p => {
-            if (!p || typeof p !== 'object') return p;
-            const { attributes, valueHistory, seasonHistory, avatarData, ...rest } = p;
-            return rest;
-          });
-        };
-        payload.state.transferMarket = slimPool(payload.state.transferMarket, 60);
-        payload.state.euroTransferList = slimPool(payload.state.euroTransferList, 40);
-        try {
-          tryWritePayload(payload);
-          localStorageSaved = true;
-        } catch (err3) {
-          // Stage 3: 最終防衛ライン（履歴・ログ・外国選手キャッシュ圧縮、市場リスト最小化）
-          payload.state.matchHistory = [];
-          payload.state.dailyLogs = [];
-          payload.state.inboxMessages = [];
-          payload.state.newsFeed = [];
-          payload.state.snsFeed = [];
-          payload.state.monthlyPlayerBaseline = {};
-          payload.state.competitionStats = {};
-          if (payload.state.competitions && payload.state.competitions._foreignClubPlayers) {
-            payload.state.competitions = { ...payload.state.competitions };
-            delete payload.state.competitions._foreignClubPlayers;
-          }
-          payload.state.transferMarket = slimPool(payload.state.transferMarket, 35);
-          payload.state.euroTransferList = slimPool(payload.state.euroTransferList, 25);
-          payload.state.youthCandidates = slimPool(payload.state.youthCandidates, 15);
-          try {
-            tryWritePayload(payload);
-            localStorageSaved = true;
-          } catch (err4) {
-            // localStorageが完全満杯でもIndexedDB側には保存を試みている
-            localStorageSaved = false;
-          }
-        }
-      }
+      localStorageSaved = false;
     }
     if (localStorageSaved || __idbCachedSavesBySlot[slotId]) {
       autoSaveDirty = false;
@@ -962,6 +1086,7 @@ function loadGameFromStorage(targetSlot = null) {
       playerIdCounter = savedCounter;
     }
     Object.assign(gameState, state);
+    hydrateCompactedPlayersInState(gameState);
     if (!gameState.activeTab) gameState.activeTab = 'office';
     if (!gameState.teamSubtab) gameState.teamSubtab = 'standings';
     if (!gameState.rosterSubtab) gameState.rosterSubtab = 'board';
