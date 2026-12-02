@@ -36578,6 +36578,7 @@ function openSquadNumberManagerModal() {
   if (!body) return;
 
   const renderContent = () => {
+    const prevScrollTop = body.scrollTop;
     const editStatus = canEditSquadNumbers(club, { isNewArrival: false });
     const retiredMap = getSquadNumberRetiredMap(club);
     const merchBonus = typeof calculateClubSquadNumberMerchBonus === 'function'
@@ -36610,6 +36611,7 @@ function openSquadNumberManagerModal() {
       const curNum = Number(p.squadNumber) || 0;
       const prefNum = typeof getPlayerPreferredNumber === 'function' ? getPlayerPreferredNumber(p) : null;
       const isPrefMatch = prefNum && curNum === prefNum;
+      const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : '-';
       let optionsHtml = '';
       for (let n = 1; n <= 99; n++) {
         if (retiredMap.has(n)) {
@@ -36622,15 +36624,23 @@ function openSquadNumberManagerModal() {
           optionsHtml += `<option value="${n}" ${selected}>#${n}${prefSuffix}${suffix}</option>`;
         }
       }
-      const posColor = typeof getPosColorClass === 'function' ? getPosColorClass(p.pos) : '';
+      const avatarHtml = typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(p, club, 'avatar-sm table-avatar') : '';
       return `
         <div class="squad-num-row">
-          <div class="squad-num-player-info">
-            <span class="pos-inline ${posColor}">${p.pos}</span>
-            <span class="squad-num-player-name">${escapeCommHtml(p.name)}</span>
-            ${p.isStarter ? '<span class="squad-num-starter-label">先発</span>' : ''}
-            <span class="squad-num-pref ${isPrefMatch ? 'is-matched' : ''} mono">希望 #${prefNum || '-'}</span>
-          </div>
+          <span class="pos-inline pos-${p.pos} squad-num-pos mono">${p.pos}</span>
+          <button type="button" class="squad-num-player-btn" data-squad-profile-id="${p.id}" title="選手プロフィールを表示">
+            ${avatarHtml}
+            <span class="squad-num-player-stack">
+              <span class="squad-num-player-top">
+                <span class="squad-num-player-name">${escapeCommHtml(p.name)}</span>
+                ${p.isStarter ? '<span class="squad-num-starter-label">先発</span>' : ''}
+              </span>
+              <span class="squad-num-player-sub mono">
+                <span>OVR ${ovr}</span>
+                <span class="squad-num-pref ${isPrefMatch ? 'is-matched' : ''}">希望 #${prefNum || '-'}</span>
+              </span>
+            </span>
+          </button>
           <select class="squad-num-select mono" data-squad-player-id="${p.id}" ${editStatus.ok ? '' : 'disabled'}>
             ${optionsHtml}
           </select>
@@ -36649,6 +36659,8 @@ function openSquadNumberManagerModal() {
       ${retiredHtml}
       <div class="squad-num-list">${rowsHtml}</div>
     `;
+    if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(body);
+    body.scrollTop = prevScrollTop;
 
     const autoBtn = body.querySelector('#btn-auto-organize-numbers');
     if (autoBtn) {
@@ -36661,6 +36673,16 @@ function openSquadNumberManagerModal() {
         renderContent();
       });
     }
+
+    body.querySelectorAll('[data-squad-profile-id]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const pid = btn.dataset.squadProfileId;
+        if (pid && typeof openPlayerProfileModal === 'function') {
+          openPlayerProfileModal(pid);
+        }
+      });
+    });
 
     body.querySelectorAll('.squad-num-select').forEach(sel => {
       sel.addEventListener('change', (e) => {
@@ -36738,6 +36760,7 @@ function openSinglePlayerNumberModal(playerId, options = {}) {
 
   body.innerHTML = `
     <div class="single-num-summary">
+      <span class="pos-inline pos-${p.pos} mono">${p.pos}</span>
       <span class="single-num-player-label">${escapeCommHtml(p.name)}</span>
       <span class="single-num-meta mono">現在 #${p.squadNumber || '-'}</span>
       <span class="single-num-meta mono">希望 #${prefNum || '-'}</span>
