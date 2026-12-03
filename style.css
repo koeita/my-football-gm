@@ -25515,7 +25515,10 @@ button.hof-record-name {
 .commercial-root {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .commercial-setup-bar {
@@ -25659,7 +25662,12 @@ button.hof-record-name {
 }
 
 .commercial-section-body {
-  padding: 2px 16px 14px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px 16px 14px;
 }
 
 .commercial-stadium-hero {
@@ -25828,13 +25836,13 @@ button.hof-record-name {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  padding: 10px 0;
+  padding: 8px 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .commercial-seatmap-svg {
   width: 100%;
-  max-width: 280px;
+  max-width: 440px;
   height: auto;
   display: block;
 }
@@ -25877,7 +25885,19 @@ button.hof-record-name {
   cursor: pointer;
 }
 
-.commercial-step-btn:hover {
+.commercial-step-btn.is-lg {
+  width: 34px;
+  height: 34px;
+  font-size: 17px;
+  border-radius: 6px;
+}
+
+.commercial-step-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.commercial-step-btn:hover:not(:disabled) {
   border-color: var(--accent-green);
   color: var(--accent-green);
 }
@@ -25892,10 +25912,303 @@ button.hof-record-name {
   flex-shrink: 0;
 }
 
+.commercial-ticket-editor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.commercial-ticket-editor-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.commercial-ticket-editor-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.commercial-ticket-editor-sub {
+  font-size: 11.5px;
+  color: #8b949e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.commercial-ticket-editor-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.commercial-editor-price {
+  min-width: 52px;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.commercial-ticket-voice {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.commercial-ticket-voice-head {
+  font-size: 11px;
+  font-weight: 700;
+  color: #8b949e;
+}
+
+.commercial-ticket-voice-body {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
 .commercial-price-range {
-  width: 110px;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 120px;
+  height: 28px;
+  background: transparent;
   accent-color: #2ecc71;
+  touch-action: pan-y;
   cursor: pointer;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.commercial-price-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: #33383e;
+}
+
+.commercial-price-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #2ecc71;
+  border: 2px solid #1a1d20;
+  margin-top: -6px;
+}
+
+.commercial-price-range::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: #33383e;
+}
+
+.commercial-price-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #2ecc71;
+  border: 2px solid #1a1d20;
+}
+
+.commercial-ticket-row,
+.commercial-merch-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 10px 4px;
+}
+
+.commercial-ticket-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.commercial-ticket-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.commercial-ticket-price {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.commercial-ticket-fill {
+  font-size: 11.5px;
+  color: #8b949e;
+}
+
+.commercial-ticket-rating {
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.commercial-ticket-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.commercial-ticket-control .commercial-price-range {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+}
+
+.commercial-merch-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 6px 10px 10px;
+  border-left: 3px solid transparent;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+
+.commercial-merch-row.is-merch-on {
+  border-left-color: #2ecc71;
+}
+
+.commercial-merch-left {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.commercial-merch-title-line {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.commercial-merch-control-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.commercial-stepper.is-compact {
+  gap: 4px;
+}
+
+.commercial-stepper.is-compact .commercial-step-price {
+  min-width: 36px;
+  font-size: 12.5px;
+}
+
+.commercial-merch-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+.commercial-merch-profit {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.commercial-merch-profit-label {
+  color: #8b949e;
+  font-size: 10.5px;
+}
+
+.commercial-merch-row.is-merch-off .commercial-merch-left {
+  opacity: 0.48;
+}
+
+.commercial-switch-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 48px;
+  padding: 2px 0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.commercial-switch-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.commercial-switch-track {
+  position: relative;
+  display: inline-block;
+  width: 38px;
+  height: 20px;
+  border-radius: 999px;
+  background: #363b42;
+  transition: background-color 0.16s ease;
+}
+
+.commercial-switch-btn.is-on .commercial-switch-track {
+  background: #2ecc71;
+}
+
+.commercial-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #f1f5f9;
+  transition: transform 0.16s ease;
+}
+
+.commercial-switch-btn.is-on .commercial-switch-thumb {
+  transform: translateX(18px);
+}
+
+.commercial-switch-text {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #8b949e;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.commercial-switch-btn.is-on .commercial-switch-text {
+  color: #2ecc71;
 }
 
 .commercial-merch-toggle {
@@ -25954,10 +26267,24 @@ button.hof-record-name {
     gap: 8px;
     padding: 8px 2px;
   }
-  .commercial-flat-row:not([data-stadium-preview-row]) {
+  .commercial-flat-row.commercial-merch-row {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    padding: 10px 4px 10px 8px;
+  }
+  .commercial-ticket-editor {
+    padding: 10px 2px;
+    gap: 8px;
+  }
+  .commercial-editor-price {
+    min-width: 46px;
+    font-size: 16px;
+  }
+  .commercial-flat-row:not([data-stadium-preview-row]):not(.commercial-ticket-row):not(.commercial-merch-row) {
     flex-wrap: wrap;
   }
-  .commercial-flat-row:not([data-stadium-preview-row]) > .commercial-row-main {
+  .commercial-flat-row:not([data-stadium-preview-row]):not(.commercial-ticket-row):not(.commercial-merch-row) > .commercial-row-main {
     flex: 1 1 calc(100% - 68px);
     min-width: 0;
   }
@@ -25972,9 +26299,6 @@ button.hof-record-name {
   .commercial-ticket-rev,
   .commercial-merch-net {
     min-width: 0;
-  }
-  .commercial-price-range {
-    width: 84px;
   }
   .commercial-setup-bar {
     flex-direction: column;
@@ -29171,16 +29495,16 @@ button.hof-record-name {
 }
 
 .commercial-modal-body {
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   padding: 0;
   flex: 1 1 auto;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .commercial-modal-sticky-top {
-  position: sticky;
-  top: 0;
+  flex-shrink: 0;
   z-index: 4;
   background: #1a1d20;
 }
@@ -29353,9 +29677,9 @@ button.hof-record-name {
     gap: 6px;
   }
   .commercial-price-range {
-    flex: 1 1 auto;
+    flex: 1 1 90px;
     width: auto;
-    min-width: 60px;
+    min-width: 90px;
   }
 }
 
