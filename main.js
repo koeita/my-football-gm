@@ -5629,7 +5629,7 @@ function updateRosterRowListingState(playerId) {
   const statusSlot = row.querySelector('.roster-listing-status-slot');
   if (statusSlot) {
     statusSlot.innerHTML = typeof buildPlayerRetirementOrListingLabelHtml === 'function'
-      ? buildPlayerRetirementOrListingLabelHtml(p)
+      ? buildPlayerRetirementOrListingLabelHtml(p, { includeListing: false })
       : '';
   }
   return true;
@@ -12939,7 +12939,7 @@ function renderRoster() {
     const loanInBadge = p.loanStatus?.isLoan ? '<span class="sub-badge badge-loan">LOAN</span>' : '';
     const loanOutBadge = p.loanStatus?.isLoanOut ? `<span class="sub-badge badge-loanout">レンタル中(${p.loanStatus.toClubName})</span>` : '';
     const retireOrListingBadge = typeof buildPlayerRetirementOrListingLabelHtml === 'function'
-      ? buildPlayerRetirementOrListingLabelHtml(p)
+      ? buildPlayerRetirementOrListingLabelHtml(p, { includeListing: false })
       : '';
     const listingStatusSlotHtml = `<span class="roster-listing-status-slot" data-listing-status-for="${p.id}">${retireOrListingBadge}</span>`;
     const preDepartBadge = p.preContractDeparture ? `<span class="sub-badge badge-refused">来季流出(${p.preContractDeparture.toClubName})</span>` : '';
@@ -36131,7 +36131,7 @@ if (typeof document !== 'undefined') {
 // ==========================================================================
 // 拡張: 汎用「売却放出リスト」表示・シーズン中引退相談（引き留め / 受け入れ / 売却）
 // ==========================================================================
-function buildPlayerRetirementOrListingLabelHtml(player) {
+function buildPlayerRetirementOrListingLabelHtml(player, options) {
   if (!player) return '';
   if (player.retirementStatus === 'considering') {
     return '<span class="roster-status-inline is-retire-considering">引退検討中</span>';
@@ -36145,10 +36145,11 @@ function buildPlayerRetirementOrListingLabelHtml(player) {
   if (player.retirementStatus === 'transfer_pushed') {
     return '<span class="roster-status-inline is-retire-sell">売却方針</span>';
   }
-  if (player.transferListed && !(player.loanStatus && player.loanStatus.isLoanOut)) {
+  const includeListing = !options || options.includeListing !== false;
+  if (includeListing && player.transferListed && !(player.loanStatus && player.loanStatus.isLoanOut)) {
     return '<span class="roster-status-inline is-transfer-listed">放出リスト</span>';
   }
-  if (player.isLoanListed && !(player.loanStatus && player.loanStatus.isLoanOut)) {
+  if (includeListing && player.isLoanListed && !(player.loanStatus && player.loanStatus.isLoanOut)) {
     return '<span class="roster-status-inline is-loan-listed">レンタルリスト</span>';
   }
   return '';
