@@ -20488,8 +20488,12 @@ function initGame() {
       }
       const seatZone = e.target.closest('[data-seat-zone]');
       if (seatZone && seatZone.dataset.seatZone) {
+        if (e.target.closest('button, input, label, select')) return;
         gameState.activeTicketSeatZone = seatZone.dataset.seatZone;
-        renderCommercialManagementPanel();
+        const playerClub = getPlayerClub();
+        if (!syncCommercialLiveProjectionDom(playerClub)) {
+          renderCommercialManagementPanel();
+        }
       }
     });
     commercialView.addEventListener('input', (e) => {
@@ -29974,6 +29978,113 @@ function selectOrBuildCommercialStadium(stadiumId) {
   if (typeof scheduleAutoSave === 'function') scheduleAutoSave(300);
 }
 
+function syncCommercialLiveProjectionDom(playerClub, activeInputEl = null) {
+  const root = document.getElementById('commercial-management-root');
+  if (!root || !playerClub) return false;
+  const locked = isCommercialPlanLocked();
+  const proj = typeof calculateProjectedMatchdayCommercial === 'function'
+    ? calculateProjectedMatchdayCommercial(playerClub, { useDraft: !locked })
+    : null;
+  if (!proj) return false;
+
+  const netCls = proj.netMatchdayIncomeK >= 0 ? 'accent-green' : 'accent-red';
+  const netSign = proj.netMatchdayIncomeK >= 0 ? '+' : '';
+  const merchNetCls = proj.merchNetK >= 0 ? 'accent-green' : 'accent-red';
+  const merchSign = proj.merchNetK >= 0 ? '+' : '';
+
+  const attEl = root.querySelector('[data-comm-attendance]');
+  if (attEl) {
+    attEl.innerHTML = `${proj.totalAttendance.toLocaleString()}人<span class="commercial-summary-pct">(${proj.fillRatePct}%)</span>`;
+  }
+  const netEl = root.querySelector('[data-comm-net]');
+  if (netEl) {
+    netEl.className = `commercial-summary-val mono ${netCls}`;
+    netEl.textContent = `${netSign}${formatMoney(proj.netMatchdayIncomeK)}`;
+  }
+
+  const subtab = ['stadium', 'tickets', 'merch'].includes(gameState.commercialSubtab) ? gameState.commercialSubtab : 'tickets';
+  if (subtab === 'tickets') {
+    const mapWrap = root.querySelector('.commercial-seatmap-wrap');
+    if (mapWrap && typeof getStadiumSeatingMapSvg === 'function') {
+      mapWrap.innerHTML = getStadiumSeatingMapSvg(proj.stadium.id, playerClub, proj.zoneResults, gameState.activeTicketSeatZone);
+    }
+    proj.zoneResults.forEach(z => {
+      const row = root.querySelector(`.commercial-flat-row[data-seat-zone="${z.id}"]`);
+      if (!row) return;
+      row.classList.toggle('is-selected', gameState.activeTicketSeatZone === z.id);
+      const subEl = row.querySelector('.commercial-row-sub');
+      if (subEl) {
+        subEl.textContent = `${z.attendance.toLocaleString()} / ${z.capacity.toLocaleString()}席 (${z.occupancyPct}%) · 基準 £${z.fairPrice}`;
+      }
+      const priceEl = row.querySelector('.commercial-step-price');
+      if (priceEl) {
+        priceEl.textContent = `£${z.price}`;
+      }
+      const revEl = row.querySelector('.commercial-ticket-rev');
+      if (revEl) {
+        revEl.innerHTML = `<span class="accent-green">+${formatMoney(z.revenueK)}</span> <span class="${z.ratingClass}">${z.ratingLabel}</span>`;
+      }
+      const rangeEl = row.querySelector(`[data-ticket-range-zone="${z.id}"]`);
+      if (rangeEl && rangeEl !== activeInputEl && document.activeElement !== rangeEl) {
+        rangeEl.value = String(z.price);
+      }
+    });
+  } else if (subtab === 'merch') {
+    proj.merchResults.forEach(m => {
+      const row = root.querySelector(`[data-merch-row-id="${m.id}"]`);
+      if (!row) return;
+      row.classList.toggle('is-merch-on', Boolean(m.enabled));
+      row.classList.toggle('is-merch-off', !m.enabled);
+      row.classList.toggle('is-selected', Boolean(m.enabled));
+
+      const switchBtn = row.querySelector('.commercial-switch-btn');
+      if (switchBtn) {
+        switchBtn.classList.toggle('is-on', Boolean(m.enabled));
+        switchBtn.setAttribute('aria-checked', m.enabled ? 'true' : 'false');
+        const txtEl = switchBtn.querySelector('.commercial-switch-text');
+        if (txtEl) txtEl.textContent = m.enabled ? '販売中' : '停止中';
+      }
+
+      const subEl = row.querySelector('.commercial-row-sub');
+      if (subEl) {
+        subEl.textContent = `固定 -${formatMoney(m.fixedCostK)} · 予想 ${m.unitsSold.toLocaleString()}個`;
+      }
+      const priceEl = row.querySelector('.commercial-step-price');
+      if (priceEl) {
+        priceEl.textContent = `£${m.price}`;
+      }
+      row.querySelectorAll('[data-commercial-action="merch-step"]').forEach(stepBtn => {
+        stepBtn.disabled = locked || !m.enabled;
+      });
+      const netRowEl = row.querySelector('.commercial-merch-net');
+      if (netRowEl) {
+        if (!m.enabled) {
+          netRowEl.className = 'commercial-metric-num commercial-merch-net mono text-muted';
+          netRowEl.textContent = '停止中';
+        } else {
+          const rowNetCls = m.netProfitK >= 0 ? 'accent-green' : 'accent-red';
+          const rowPrefix = m.netProfitK >= 0 ? '+' : '';
+          const deficitText = m.isDeficit ? ' 赤字見込' : '';
+          netRowEl.className = `commercial-metric-num commercial-merch-net mono ${rowNetCls}`;
+          netRowEl.textContent = `${rowPrefix}${formatMoney(m.netProfitK)}${deficitText}`;
+        }
+      }
+    });
+    const merchCountEl = root.querySelector('[data-comm-merch-count]');
+    if (merchCountEl) {
+      merchCountEl.textContent = `展開中 ${proj.enabledMerchCount}品目`;
+    }
+    const merchNetEl = root.querySelector('[data-comm-merch-net]');
+    if (merchNetEl) {
+      merchNetEl.className = merchNetCls;
+      merchNetEl.textContent = `${merchSign}${formatMoney(proj.merchNetK)}`;
+    }
+  }
+
+  renderCommercialSummaryCard();
+  return true;
+}
+
 function adjustTicketTierPrice(zoneId, newPrice) {
   if (isCommercialPlanLocked()) return;
   const playerClub = getPlayerClub();
@@ -29983,7 +30094,10 @@ function adjustTicketTierPrice(zoneId, newPrice) {
   const comm = ensureClubCommercialState(playerClub);
   comm.ticketPrices[zoneId] = clamp(Math.round(newPrice), tier.minPrice, tier.maxPrice);
   gameState.activeTicketSeatZone = zoneId;
-  renderCommercialManagementPanel();
+  const activeRange = document.querySelector(`#commercial-management-root [data-ticket-range-zone="${zoneId}"]`);
+  if (!syncCommercialLiveProjectionDom(playerClub, activeRange)) {
+    renderCommercialManagementPanel();
+  }
   if (typeof scheduleAutoSave === 'function') scheduleAutoSave(500);
 }
 
@@ -30001,7 +30115,9 @@ function applyTicketPricePreset(presetKey) {
     const raw = Math.round((fair * mult) / (tier.step || 1)) * (tier.step || 1);
     comm.ticketPrices[tier.id] = clamp(raw, tier.minPrice, tier.maxPrice);
   }
-  renderCommercialManagementPanel();
+  if (!syncCommercialLiveProjectionDom(playerClub)) {
+    renderCommercialManagementPanel();
+  }
   if (typeof scheduleAutoSave === 'function') scheduleAutoSave(400);
 }
 
@@ -30012,7 +30128,9 @@ function toggleMerchandiseItem(itemId) {
   const comm = ensureClubCommercialState(playerClub);
   if (!comm.merchandise || !comm.merchandise[itemId]) return;
   comm.merchandise[itemId].enabled = !comm.merchandise[itemId].enabled;
-  renderCommercialManagementPanel();
+  if (!syncCommercialLiveProjectionDom(playerClub)) {
+    renderCommercialManagementPanel();
+  }
   if (typeof scheduleAutoSave === 'function') scheduleAutoSave(400);
 }
 
@@ -30027,7 +30145,9 @@ function adjustMerchandisePrice(itemId, newPrice) {
     comm.merchandise[itemId] = { enabled: true, price: item.defaultPrice };
   }
   comm.merchandise[itemId].price = clamp(Math.round(newPrice), item.minPrice, item.maxPrice);
-  renderCommercialManagementPanel();
+  if (!syncCommercialLiveProjectionDom(playerClub)) {
+    renderCommercialManagementPanel();
+  }
   if (typeof scheduleAutoSave === 'function') scheduleAutoSave(500);
 }
 
@@ -30416,11 +30536,11 @@ function renderCommercialManagementPanel() {
       </div>
       <div class="commercial-summary-cell">
         <span class="commercial-summary-label">予想来場</span>
-        <span class="commercial-summary-val mono">${proj.totalAttendance.toLocaleString()}人<span class="commercial-summary-pct">(${proj.fillRatePct}%)</span></span>
+        <span class="commercial-summary-val mono" data-comm-attendance>${proj.totalAttendance.toLocaleString()}人<span class="commercial-summary-pct">(${proj.fillRatePct}%)</span></span>
       </div>
       <div class="commercial-summary-cell">
         <span class="commercial-summary-label">1試合純収益</span>
-        <span class="commercial-summary-val mono ${netCls}">${netSign}${formatMoney(proj.netMatchdayIncomeK)}</span>
+        <span class="commercial-summary-val mono ${netCls}" data-comm-net>${netSign}${formatMoney(proj.netMatchdayIncomeK)}</span>
       </div>
     </div>
   `;
@@ -30532,13 +30652,18 @@ function renderCommercialManagementPanel() {
   } else {
     const disabledAttr = locked ? 'disabled' : '';
     const merchRowsHtml = proj.merchResults.map(m => {
+      const stepDisabledAttr = (locked || !m.enabled) ? 'disabled' : '';
       const netCls = m.netProfitK >= 0 ? 'accent-green' : 'accent-red';
       const netPrefix = m.netProfitK >= 0 ? '+' : '';
       const deficitText = m.isDeficit ? ' 赤字見込' : '';
+      const netDisplayHtml = m.enabled
+        ? `<span class="commercial-metric-num commercial-merch-net mono ${netCls}">${netPrefix}${formatMoney(m.netProfitK)}${deficitText}</span>`
+        : `<span class="commercial-metric-num commercial-merch-net mono text-muted">停止中</span>`;
       return `
-        <div class="commercial-flat-row ${m.enabled ? 'is-selected' : ''}">
-          <button type="button" class="commercial-merch-toggle ${m.enabled ? 'is-on' : ''}" data-commercial-action="merch-toggle" data-merch-id="${m.id}" ${disabledAttr}>
-            ${m.enabled ? '販売中' : '停止'}
+        <div class="commercial-flat-row commercial-merch-row ${m.enabled ? 'is-merch-on is-selected' : 'is-merch-off'}" data-merch-row-id="${m.id}">
+          <button type="button" class="commercial-switch-btn ${m.enabled ? 'is-on' : ''}" data-commercial-action="merch-toggle" data-merch-id="${m.id}" role="switch" aria-checked="${m.enabled ? 'true' : 'false'}" ${disabledAttr}>
+            <span class="commercial-switch-track"><span class="commercial-switch-thumb"></span></span>
+            <span class="commercial-switch-text">${m.enabled ? '販売中' : '停止中'}</span>
           </button>
           <div class="commercial-row-main">
             <div class="commercial-row-name">${escapeCommHtml(m.name)}</div>
@@ -30546,11 +30671,11 @@ function renderCommercialManagementPanel() {
           </div>
           <div class="commercial-row-metrics">
             <div class="commercial-stepper">
-              <button type="button" class="commercial-step-btn" data-commercial-action="merch-step" data-merch-id="${m.id}" data-delta="-${m.step}" aria-label="${m.name}を値下げ" ${disabledAttr}>-</button>
+              <button type="button" class="commercial-step-btn" data-commercial-action="merch-step" data-merch-id="${m.id}" data-delta="-${m.step}" aria-label="${m.name}を値下げ" ${stepDisabledAttr}>-</button>
               <span class="commercial-step-price mono">£${m.price}</span>
-              <button type="button" class="commercial-step-btn" data-commercial-action="merch-step" data-merch-id="${m.id}" data-delta="${m.step}" aria-label="${m.name}を値上げ" ${disabledAttr}>+</button>
+              <button type="button" class="commercial-step-btn" data-commercial-action="merch-step" data-merch-id="${m.id}" data-delta="${m.step}" aria-label="${m.name}を値上げ" ${stepDisabledAttr}>+</button>
             </div>
-            <span class="commercial-metric-num commercial-merch-net mono ${netCls}">${netPrefix}${formatMoney(m.netProfitK)}${deficitText}</span>
+            ${netDisplayHtml}
           </div>
         </div>
       `;
@@ -30567,8 +30692,8 @@ function renderCommercialManagementPanel() {
       </div>
       <div class="commercial-flat-list">${merchRowsHtml}</div>
       <div class="commercial-total-footer">
-        <span class="commercial-kv-label">展開中 ${proj.enabledMerchCount}品目</span>
-        <span class="mono">グッズ純利益 <span class="${merchNetCls}">${merchSign}${formatMoney(proj.merchNetK)}</span></span>
+        <span class="commercial-kv-label" data-comm-merch-count>展開中 ${proj.enabledMerchCount}品目</span>
+        <span class="mono">グッズ純利益 <span class="${merchNetCls}" data-comm-merch-net>${merchSign}${formatMoney(proj.merchNetK)}</span></span>
       </div>
     `;
   }
