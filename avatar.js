@@ -1630,54 +1630,132 @@ function getStadiumIllustrationSvg(stadiumId = 'heritage_ground', club = null, s
 function getStadiumSeatingMapSvg(stadiumId = 'heritage_ground', club = null, zoneResults = [], activeZoneId = null) {
   const safeHex = (val, fallback) => (/^#[0-9a-fA-F]{3,8}$/.test(String(val || '').trim()) ? String(val).trim() : fallback);
   const primary = safeHex(club && club.primaryColor, '#2ecc71');
-  const getZoneOcc = (id) => {
-    const found = Array.isArray(zoneResults) ? zoneResults.find(z => z && z.id === id) : null;
-    return found ? `${found.occupancyPct}%` : '--%';
+  const results = Array.isArray(zoneResults) ? zoneResults : [];
+  const resolvedActiveId = results.some(z => z && z.id === activeZoneId)
+    ? activeZoneId
+    : ((results[0] && results[0].id) || 'goal');
+
+  const getZoneInfo = (id, fallbackName) => {
+    const found = results.find(z => z && z.id === id);
+    if (!found) {
+      return {
+        id,
+        name: fallbackName,
+        priceText: '£--',
+        capText: '--席',
+        occText: '--%',
+        ratingColor: '#e6edf3'
+      };
+    }
+    const ratingColor = found.ratingClass === 'accent-red'
+      ? '#f87171'
+      : (found.ratingClass === 'accent-gold' ? '#fbbf24' : '#2ecc71');
+    return {
+      id,
+      name: found.name || fallbackName,
+      priceText: `£${found.price}`,
+      capText: `${Number(found.capacity || 0).toLocaleString()}席`,
+      occText: `${found.occupancyPct}%`,
+      ratingColor
+    };
   };
-  const zoneFill = (id, baseColor) => (activeZoneId === id ? primary : baseColor);
-  const zoneStroke = (id) => (activeZoneId === id ? '#ffffff' : 'rgba(255,255,255,0.22)');
+
+  const goalInfo = getZoneInfo('goal', 'ゴール裏');
+  const backInfo = getZoneInfo('back', 'バックスタンド');
+  const mainInfo = getZoneInfo('main', 'メインスタンド');
+  const vipInfo = getZoneInfo('vip', 'VIPボックス');
+
+  const isZoneActive = (id) => resolvedActiveId === id;
+  const zoneFill = (id, baseColor) => (isZoneActive(id) ? primary : baseColor);
+  const zoneStroke = (id, baseStroke = 'rgba(255,255,255,0.22)') => (isZoneActive(id) ? '#2ecc71' : baseStroke);
+  const boxFill = (id) => (isZoneActive(id) ? '#232c26' : '#202429');
+  const boxStroke = (id) => (isZoneActive(id) ? '#2ecc71' : 'rgba(255,255,255,0.18)');
+  const boxStrokeWidth = (id) => (isZoneActive(id) ? '1.8' : '1');
+  const lineStroke = (id) => (isZoneActive(id) ? '#2ecc71' : 'rgba(255,255,255,0.3)');
+  const lineDash = (id) => (isZoneActive(id) ? '' : 'stroke-dasharray="2.5 2.5"');
+  const titleColor = (id) => (isZoneActive(id) ? '#2ecc71' : '#cbd5e1');
+
+  const renderCalloutBox = (info, x, y, w = 122, h = 48) => {
+    const cx = x + w / 2;
+    return `
+      <g class="seat-map-zone ${isZoneActive(info.id) ? 'is-active' : ''}" data-seat-zone="${info.id}" style="cursor:pointer;">
+        <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="${boxFill(info.id)}" stroke="${boxStroke(info.id)}" stroke-width="${boxStrokeWidth(info.id)}"/>
+        <text x="${cx}" y="${y + 14}" text-anchor="middle" fill="${titleColor(info.id)}" font-size="10" font-weight="700">${info.name}</text>
+        <text x="${cx}" y="${y + 30}" text-anchor="middle" fill="${info.ratingColor}" font-size="13.5" font-weight="800">${info.priceText}</text>
+        <text x="${cx}" y="${y + 42}" text-anchor="middle" fill="#8b949e" font-size="9" font-weight="600">${info.capText} · ${info.occText}</text>
+      </g>
+    `;
+  };
 
   return `
-    <svg viewBox="0 0 320 164" class="commercial-seatmap-svg" role="img" aria-label="スタジアム座席配置マップ">
-      <rect x="0" y="0" width="320" height="164" rx="6" fill="#161a1e"/>
+    <svg viewBox="0 0 340 246" class="commercial-seatmap-svg" role="img" aria-label="スタジアム座席配置マップ">
+      <rect x="0" y="0" width="340" height="246" rx="6" fill="#161a1e"/>
+
+      <!-- 薄いグリッド線 -->
+      <g stroke="rgba(255,255,255,0.035)" stroke-width="1">
+        <line x1="68" y1="0" x2="68" y2="246"/>
+        <line x1="136" y1="0" x2="136" y2="246"/>
+        <line x1="204" y1="0" x2="204" y2="246"/>
+        <line x1="272" y1="0" x2="272" y2="246"/>
+        <line x1="0" y1="62" x2="340" y2="62"/>
+        <line x1="0" y1="123" x2="340" y2="123"/>
+        <line x1="0" y1="184" x2="340" y2="184"/>
+      </g>
 
       <!-- バックスタンド（上段） -->
-      <g class="seat-map-zone ${activeZoneId === 'back' ? 'is-active' : ''}" data-seat-zone="back" style="cursor:pointer;">
-        <rect x="60" y="10" width="200" height="28" rx="3" fill="${zoneFill('back', '#27313b')}" stroke="${zoneStroke('back')}" stroke-width="1.2"/>
-        <text x="160" y="27" text-anchor="middle" fill="#e6edf3" font-size="10" font-weight="700">バックスタンド · ${getZoneOcc('back')}</text>
+      <g class="seat-map-zone ${isZoneActive('back') ? 'is-active' : ''}" data-seat-zone="back" style="cursor:pointer;">
+        <rect x="94" y="64" width="152" height="22" rx="3" fill="${zoneFill('back', '#2a394a')}" stroke="${zoneStroke('back')}" stroke-width="${isZoneActive('back') ? '1.8' : '1.1'}"/>
       </g>
 
       <!-- ゴール裏（左右エンド） -->
-      <g class="seat-map-zone ${activeZoneId === 'goal' ? 'is-active' : ''}" data-seat-zone="goal" style="cursor:pointer;">
-        <rect x="12" y="42" width="44" height="78" rx="3" fill="${zoneFill('goal', '#2e3842')}" stroke="${zoneStroke('goal')}" stroke-width="1.2"/>
-        <rect x="264" y="42" width="44" height="78" rx="3" fill="${zoneFill('goal', '#2e3842')}" stroke="${zoneStroke('goal')}" stroke-width="1.2"/>
-        <text x="34" y="77" text-anchor="middle" fill="#e6edf3" font-size="9" font-weight="700">ゴール裏</text>
-        <text x="34" y="91" text-anchor="middle" fill="#2ecc71" font-size="9" font-weight="700">${getZoneOcc('goal')}</text>
-        <text x="286" y="77" text-anchor="middle" fill="#e6edf3" font-size="9" font-weight="700">ゴール裏</text>
-        <text x="286" y="91" text-anchor="middle" fill="#2ecc71" font-size="9" font-weight="700">${getZoneOcc('goal')}</text>
+      <g class="seat-map-zone ${isZoneActive('goal') ? 'is-active' : ''}" data-seat-zone="goal" style="cursor:pointer;">
+        <rect x="62" y="82" width="28" height="82" rx="3" fill="${zoneFill('goal', '#2f3d4c')}" stroke="${zoneStroke('goal')}" stroke-width="${isZoneActive('goal') ? '1.8' : '1.1'}"/>
+        <rect x="250" y="82" width="28" height="82" rx="3" fill="${zoneFill('goal', '#2f3d4c')}" stroke="${zoneStroke('goal')}" stroke-width="${isZoneActive('goal') ? '1.8' : '1.1'}"/>
       </g>
 
       <!-- 中央ピッチ -->
-      <rect x="64" y="44" width="192" height="74" rx="2" fill="#1e6b3a" stroke="rgba(255,255,255,0.45)" stroke-width="1"/>
-      <rect x="96" y="44" width="32" height="74" fill="#237842"/>
-      <rect x="160" y="44" width="32" height="74" fill="#237842"/>
-      <rect x="224" y="44" width="32" height="74" fill="#237842"/>
-      <line x1="160" y1="44" x2="160" y2="118" stroke="rgba(255,255,255,0.5)" stroke-width="1"/>
-      <circle cx="160" cy="81" r="14" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1"/>
-      <rect x="64" y="65" width="18" height="32" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1"/>
-      <rect x="238" y="65" width="18" height="32" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1"/>
+      <rect x="94" y="90" width="152" height="66" rx="2" fill="#1e6b3a" stroke="rgba(255,255,255,0.45)" stroke-width="1"/>
+      <rect x="119" y="90" width="25" height="66" fill="#237842"/>
+      <rect x="170" y="90" width="25" height="66" fill="#237842"/>
+      <rect x="220" y="90" width="26" height="66" fill="#237842"/>
+      <line x1="170" y1="90" x2="170" y2="156" stroke="rgba(255,255,255,0.5)" stroke-width="1"/>
+      <circle cx="170" cy="123" r="12" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1"/>
+      <rect x="94" y="108" width="14" height="30" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1"/>
+      <rect x="232" y="108" width="14" height="30" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1"/>
 
       <!-- VIPボックス（メインスタンド中央前面） -->
-      <g class="seat-map-zone ${activeZoneId === 'vip' ? 'is-active' : ''}" data-seat-zone="vip" style="cursor:pointer;">
-        <rect x="104" y="122" width="112" height="16" rx="2" fill="${zoneFill('vip', '#4d3b18')}" stroke="${activeZoneId === 'vip' ? '#ffffff' : '#f1c40f'}" stroke-width="1.2"/>
-        <text x="160" y="133" text-anchor="middle" fill="#f7dc6f" font-size="9" font-weight="700">VIPボックス · ${getZoneOcc('vip')}</text>
+      <g class="seat-map-zone ${isZoneActive('vip') ? 'is-active' : ''}" data-seat-zone="vip" style="cursor:pointer;">
+        <rect x="124" y="159" width="92" height="14" rx="2" fill="${zoneFill('vip', '#544018')}" stroke="${zoneStroke('vip', '#d4ac0d')}" stroke-width="${isZoneActive('vip') ? '1.8' : '1.1'}"/>
       </g>
 
       <!-- メインスタンド（下段） -->
-      <g class="seat-map-zone ${activeZoneId === 'main' ? 'is-active' : ''}" data-seat-zone="main" style="cursor:pointer;">
-        <path d="M 60 122 L 100 122 L 100 140 L 220 140 L 220 122 L 260 122 L 260 158 L 60 158 Z" fill="${zoneFill('main', '#29333d')}" stroke="${zoneStroke('main')}" stroke-width="1.2"/>
-        <text x="160" y="152" text-anchor="middle" fill="#e6edf3" font-size="10" font-weight="700">メインスタンド · ${getZoneOcc('main')}</text>
+      <g class="seat-map-zone ${isZoneActive('main') ? 'is-active' : ''}" data-seat-zone="main" style="cursor:pointer;">
+        <path d="M 94 159 L 120 159 L 120 176 L 220 176 L 220 159 L 246 159 L 246 183 L 94 183 Z" fill="${zoneFill('main', '#293744')}" stroke="${zoneStroke('main')}" stroke-width="${isZoneActive('main') ? '1.8' : '1.1'}"/>
       </g>
+
+      <!-- 引き出し線 ＋ 終点丸点 -->
+      <g fill="none" stroke-width="${isZoneActive('goal') ? '1.6' : '1.1'}">
+        <polyline points="76,54 76,94" stroke="${lineStroke('goal')}" ${lineDash('goal')}/>
+        <circle cx="76" cy="94" r="3.2" fill="${isZoneActive('goal') ? '#2ecc71' : '#8b949e'}" stroke="#161a1e" stroke-width="1"/>
+      </g>
+      <g fill="none" stroke-width="${isZoneActive('back') ? '1.6' : '1.1'}">
+        <polyline points="212,30 186,30 186,74" stroke="${lineStroke('back')}" ${lineDash('back')}/>
+        <circle cx="186" cy="74" r="3.2" fill="${isZoneActive('back') ? '#2ecc71' : '#8b949e'}" stroke="#161a1e" stroke-width="1"/>
+      </g>
+      <g fill="none" stroke-width="${isZoneActive('main') ? '1.6' : '1.1'}">
+        <polyline points="128,216 144,216 144,179" stroke="${lineStroke('main')}" ${lineDash('main')}/>
+        <circle cx="144" cy="179" r="3.2" fill="${isZoneActive('main') ? '#2ecc71' : '#8b949e'}" stroke="#161a1e" stroke-width="1"/>
+      </g>
+      <g fill="none" stroke-width="${isZoneActive('vip') ? '1.6' : '1.1'}">
+        <polyline points="212,216 196,216 196,166" stroke="${lineStroke('vip')}" ${lineDash('vip')}/>
+        <circle cx="196" cy="166" r="3.2" fill="${isZoneActive('vip') ? '#2ecc71' : '#8b949e'}" stroke="#161a1e" stroke-width="1"/>
+      </g>
+
+      <!-- 4エリアのラベルボックス -->
+      ${renderCalloutBox(goalInfo, 6, 6)}
+      ${renderCalloutBox(backInfo, 212, 6)}
+      ${renderCalloutBox(mainInfo, 6, 192)}
+      ${renderCalloutBox(vipInfo, 212, 192)}
     </svg>
   `.trim();
 }

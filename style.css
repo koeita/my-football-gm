@@ -25828,13 +25828,13 @@ button.hof-record-name {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  padding: 10px 0;
+  padding: 8px 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .commercial-seatmap-svg {
   width: 100%;
-  max-width: 280px;
+  max-width: 440px;
   height: auto;
   display: block;
 }
@@ -25877,7 +25877,19 @@ button.hof-record-name {
   cursor: pointer;
 }
 
-.commercial-step-btn:hover {
+.commercial-step-btn.is-lg {
+  width: 34px;
+  height: 34px;
+  font-size: 17px;
+  border-radius: 6px;
+}
+
+.commercial-step-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.commercial-step-btn:hover:not(:disabled) {
   border-color: var(--accent-green);
   color: var(--accent-green);
 }
@@ -25890,6 +25902,75 @@ button.hof-record-name {
   color: var(--text-primary);
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.commercial-ticket-editor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.commercial-ticket-editor-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.commercial-ticket-editor-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.commercial-ticket-editor-sub {
+  font-size: 11.5px;
+  color: #8b949e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.commercial-ticket-editor-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.commercial-editor-price {
+  min-width: 52px;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.commercial-ticket-voice {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.commercial-ticket-voice-head {
+  font-size: 11px;
+  font-weight: 700;
+  color: #8b949e;
+}
+
+.commercial-ticket-voice-body {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-primary);
 }
 
 .commercial-price-range {
@@ -25991,8 +26072,13 @@ button.hof-record-name {
 }
 
 .commercial-merch-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 6px 10px 10px;
   border-left: 3px solid transparent;
-  padding-left: 8px;
   transition: opacity 0.15s ease, border-color 0.15s ease;
 }
 
@@ -26000,18 +26086,42 @@ button.hof-record-name {
   border-left-color: #2ecc71;
 }
 
-.commercial-merch-top {
+.commercial-merch-left {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.commercial-merch-bottom {
+.commercial-merch-title-line {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.commercial-merch-control-line {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  flex-wrap: wrap;
+}
+
+.commercial-stepper.is-compact {
+  gap: 4px;
+}
+
+.commercial-stepper.is-compact .commercial-step-price {
+  min-width: 36px;
+  font-size: 12.5px;
+}
+
+.commercial-merch-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-shrink: 0;
 }
 
 .commercial-merch-profit {
@@ -26025,12 +26135,11 @@ button.hof-record-name {
 
 .commercial-merch-profit-label {
   color: #8b949e;
-  font-size: 11px;
+  font-size: 10.5px;
 }
 
-.commercial-merch-row.is-merch-off .commercial-row-name,
-.commercial-merch-row.is-merch-off .commercial-merch-bottom {
-  opacity: 0.45;
+.commercial-merch-row.is-merch-off .commercial-merch-left {
+  opacity: 0.48;
 }
 
 .commercial-switch-btn {
@@ -26150,11 +26259,19 @@ button.hof-record-name {
     gap: 8px;
     padding: 8px 2px;
   }
-  .commercial-flat-row.commercial-ticket-row,
   .commercial-flat-row.commercial-merch-row {
-    flex-direction: column;
+    flex-direction: row;
     flex-wrap: nowrap;
-    align-items: stretch;
+    align-items: center;
+    padding: 10px 4px 10px 8px;
+  }
+  .commercial-ticket-editor {
+    padding: 10px 2px;
+    gap: 8px;
+  }
+  .commercial-editor-price {
+    min-width: 46px;
+    font-size: 16px;
   }
   .commercial-flat-row:not([data-stadium-preview-row]):not(.commercial-ticket-row):not(.commercial-merch-row) {
     flex-wrap: wrap;
