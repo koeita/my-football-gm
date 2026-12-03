@@ -30012,17 +30012,18 @@ function syncCommercialLiveProjectionDom(playerClub, activeInputEl = null) {
       const row = root.querySelector(`.commercial-flat-row[data-seat-zone="${z.id}"]`);
       if (!row) return;
       row.classList.toggle('is-selected', gameState.activeTicketSeatZone === z.id);
-      const subEl = row.querySelector('.commercial-row-sub');
-      if (subEl) {
-        subEl.textContent = `${z.attendance.toLocaleString()} / ${z.capacity.toLocaleString()}席 (${z.occupancyPct}%) · 基準 £${z.fairPrice}`;
-      }
-      const priceEl = row.querySelector('.commercial-step-price');
+      const priceEl = row.querySelector('[data-ticket-price]');
       if (priceEl) {
         priceEl.textContent = `£${z.price}`;
       }
-      const revEl = row.querySelector('.commercial-ticket-rev');
-      if (revEl) {
-        revEl.innerHTML = `<span class="accent-green">+${formatMoney(z.revenueK)}</span> <span class="${z.ratingClass}">${z.ratingLabel}</span>`;
+      const fillEl = row.querySelector('[data-ticket-fill]');
+      if (fillEl) {
+        fillEl.textContent = `埋まり ${z.occupancyPct}%`;
+      }
+      const ratingEl = row.querySelector('[data-ticket-rating]');
+      if (ratingEl) {
+        ratingEl.className = `commercial-ticket-rating ${z.ratingClass}`;
+        ratingEl.textContent = z.ratingLabel;
       }
       const rangeEl = row.querySelector(`[data-ticket-range-zone="${z.id}"]`);
       if (rangeEl && rangeEl !== activeInputEl && document.activeElement !== rangeEl) {
@@ -30045,10 +30046,6 @@ function syncCommercialLiveProjectionDom(playerClub, activeInputEl = null) {
         if (txtEl) txtEl.textContent = m.enabled ? '販売中' : '停止中';
       }
 
-      const subEl = row.querySelector('.commercial-row-sub');
-      if (subEl) {
-        subEl.textContent = `固定 -${formatMoney(m.fixedCostK)} · 予想 ${m.unitsSold.toLocaleString()}個`;
-      }
       const priceEl = row.querySelector('.commercial-step-price');
       if (priceEl) {
         priceEl.textContent = `£${m.price}`;
@@ -30056,15 +30053,16 @@ function syncCommercialLiveProjectionDom(playerClub, activeInputEl = null) {
       row.querySelectorAll('[data-commercial-action="merch-step"]').forEach(stepBtn => {
         stepBtn.disabled = locked || !m.enabled;
       });
-      const netRowEl = row.querySelector('.commercial-merch-net');
+      const profitWrap = row.querySelector('[data-merch-profit]');
+      const netRowEl = profitWrap ? profitWrap.querySelector('.commercial-merch-net') : row.querySelector('.commercial-merch-net');
       if (netRowEl) {
         if (!m.enabled) {
           netRowEl.className = 'commercial-metric-num commercial-merch-net mono text-muted';
-          netRowEl.textContent = '停止中';
+          netRowEl.textContent = '販売停止中';
         } else {
           const rowNetCls = m.netProfitK >= 0 ? 'accent-green' : 'accent-red';
           const rowPrefix = m.netProfitK >= 0 ? '+' : '';
-          const deficitText = m.isDeficit ? ' 赤字見込' : '';
+          const deficitText = m.isDeficit ? ' (赤字見込)' : '';
           netRowEl.className = `commercial-metric-num commercial-merch-net mono ${rowNetCls}`;
           netRowEl.textContent = `${rowPrefix}${formatMoney(m.netProfitK)}${deficitText}`;
         }
@@ -30617,19 +30615,19 @@ function renderCommercialManagementPanel() {
     const rowsHtml = proj.zoneResults.map(z => {
       const isActive = gameState.activeTicketSeatZone === z.id;
       return `
-        <div class="commercial-flat-row ${isActive ? 'is-selected' : ''}" data-seat-zone="${z.id}">
-          <div class="commercial-row-main">
+        <div class="commercial-flat-row commercial-ticket-row ${isActive ? 'is-selected' : ''}" data-seat-zone="${z.id}">
+          <div class="commercial-ticket-head">
             <div class="commercial-row-name">${escapeCommHtml(z.name)}</div>
-            <div class="commercial-row-sub mono">${z.attendance.toLocaleString()} / ${z.capacity.toLocaleString()}席 (${z.occupancyPct}%) · 基準 £${z.fairPrice}</div>
-          </div>
-          <div class="commercial-row-metrics">
-            <div class="commercial-stepper">
-              <button type="button" class="commercial-step-btn" data-commercial-action="ticket-step" data-zone-id="${z.id}" data-delta="-${z.step}" aria-label="${z.name}を値下げ" ${disabledAttr}>-</button>
-              <span class="commercial-step-price mono">£${z.price}</span>
-              <button type="button" class="commercial-step-btn" data-commercial-action="ticket-step" data-zone-id="${z.id}" data-delta="${z.step}" aria-label="${z.name}を値上げ" ${disabledAttr}>+</button>
+            <div class="commercial-ticket-status mono">
+              <span class="commercial-ticket-price" data-ticket-price>£${z.price}</span>
+              <span class="commercial-ticket-fill" data-ticket-fill>埋まり ${z.occupancyPct}%</span>
+              <span class="commercial-ticket-rating ${z.ratingClass}" data-ticket-rating>${z.ratingLabel}</span>
             </div>
+          </div>
+          <div class="commercial-ticket-control">
+            <button type="button" class="commercial-step-btn" data-commercial-action="ticket-step" data-zone-id="${z.id}" data-delta="-${z.step}" aria-label="${z.name}を値下げ" ${disabledAttr}>-</button>
             <input type="range" class="commercial-price-range" min="${z.minPrice}" max="${z.maxPrice}" step="${z.step}" value="${z.price}" data-ticket-range-zone="${z.id}" aria-label="${z.name}価格スライダー" ${disabledAttr}>
-            <div class="commercial-metric-num commercial-ticket-rev mono"><span class="accent-green">+${formatMoney(z.revenueK)}</span> <span class="${z.ratingClass}">${z.ratingLabel}</span></div>
+            <button type="button" class="commercial-step-btn" data-commercial-action="ticket-step" data-zone-id="${z.id}" data-delta="${z.step}" aria-label="${z.name}を値上げ" ${disabledAttr}>+</button>
           </div>
         </div>
       `;
@@ -30655,27 +30653,26 @@ function renderCommercialManagementPanel() {
       const stepDisabledAttr = (locked || !m.enabled) ? 'disabled' : '';
       const netCls = m.netProfitK >= 0 ? 'accent-green' : 'accent-red';
       const netPrefix = m.netProfitK >= 0 ? '+' : '';
-      const deficitText = m.isDeficit ? ' 赤字見込' : '';
-      const netDisplayHtml = m.enabled
-        ? `<span class="commercial-metric-num commercial-merch-net mono ${netCls}">${netPrefix}${formatMoney(m.netProfitK)}${deficitText}</span>`
-        : `<span class="commercial-metric-num commercial-merch-net mono text-muted">停止中</span>`;
+      const deficitText = m.isDeficit ? ' (赤字見込)' : '';
+      const profitHtml = m.enabled
+        ? `<span class="commercial-merch-profit-label">1試合予想純益</span><span class="commercial-metric-num commercial-merch-net mono ${netCls}">${netPrefix}${formatMoney(m.netProfitK)}${deficitText}</span>`
+        : `<span class="commercial-merch-profit-label">1試合予想純益</span><span class="commercial-metric-num commercial-merch-net mono text-muted">販売停止中</span>`;
       return `
         <div class="commercial-flat-row commercial-merch-row ${m.enabled ? 'is-merch-on is-selected' : 'is-merch-off'}" data-merch-row-id="${m.id}">
-          <button type="button" class="commercial-switch-btn ${m.enabled ? 'is-on' : ''}" data-commercial-action="merch-toggle" data-merch-id="${m.id}" role="switch" aria-checked="${m.enabled ? 'true' : 'false'}" ${disabledAttr}>
-            <span class="commercial-switch-track"><span class="commercial-switch-thumb"></span></span>
-            <span class="commercial-switch-text">${m.enabled ? '販売中' : '停止中'}</span>
-          </button>
-          <div class="commercial-row-main">
+          <div class="commercial-merch-top">
             <div class="commercial-row-name">${escapeCommHtml(m.name)}</div>
-            <div class="commercial-row-sub mono">固定 -${formatMoney(m.fixedCostK)} · 予想 ${m.unitsSold.toLocaleString()}個</div>
+            <button type="button" class="commercial-switch-btn ${m.enabled ? 'is-on' : ''}" data-commercial-action="merch-toggle" data-merch-id="${m.id}" role="switch" aria-checked="${m.enabled ? 'true' : 'false'}" ${disabledAttr}>
+              <span class="commercial-switch-track"><span class="commercial-switch-thumb"></span></span>
+              <span class="commercial-switch-text">${m.enabled ? '販売中' : '停止中'}</span>
+            </button>
           </div>
-          <div class="commercial-row-metrics">
+          <div class="commercial-merch-bottom">
+            <div class="commercial-merch-profit" data-merch-profit>${profitHtml}</div>
             <div class="commercial-stepper">
               <button type="button" class="commercial-step-btn" data-commercial-action="merch-step" data-merch-id="${m.id}" data-delta="-${m.step}" aria-label="${m.name}を値下げ" ${stepDisabledAttr}>-</button>
               <span class="commercial-step-price mono">£${m.price}</span>
               <button type="button" class="commercial-step-btn" data-commercial-action="merch-step" data-merch-id="${m.id}" data-delta="${m.step}" aria-label="${m.name}を値上げ" ${stepDisabledAttr}>+</button>
             </div>
-            ${netDisplayHtml}
           </div>
         </div>
       `;

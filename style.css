@@ -25936,6 +25936,60 @@ button.hof-record-name {
   border: 2px solid #1a1d20;
 }
 
+.commercial-ticket-row,
+.commercial-merch-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 10px 4px;
+}
+
+.commercial-ticket-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.commercial-ticket-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.commercial-ticket-price {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.commercial-ticket-fill {
+  font-size: 11.5px;
+  color: #8b949e;
+}
+
+.commercial-ticket-rating {
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.commercial-ticket-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.commercial-ticket-control .commercial-price-range {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+}
+
 .commercial-merch-row {
   border-left: 3px solid transparent;
   padding-left: 8px;
@@ -25946,8 +26000,36 @@ button.hof-record-name {
   border-left-color: #2ecc71;
 }
 
-.commercial-merch-row.is-merch-off .commercial-row-main,
-.commercial-merch-row.is-merch-off .commercial-row-metrics {
+.commercial-merch-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.commercial-merch-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.commercial-merch-profit {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.commercial-merch-profit-label {
+  color: #8b949e;
+  font-size: 11px;
+}
+
+.commercial-merch-row.is-merch-off .commercial-row-name,
+.commercial-merch-row.is-merch-off .commercial-merch-bottom {
   opacity: 0.45;
 }
 
@@ -26068,10 +26150,16 @@ button.hof-record-name {
     gap: 8px;
     padding: 8px 2px;
   }
-  .commercial-flat-row:not([data-stadium-preview-row]) {
+  .commercial-flat-row.commercial-ticket-row,
+  .commercial-flat-row.commercial-merch-row {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+  .commercial-flat-row:not([data-stadium-preview-row]):not(.commercial-ticket-row):not(.commercial-merch-row) {
     flex-wrap: wrap;
   }
-  .commercial-flat-row:not([data-stadium-preview-row]) > .commercial-row-main {
+  .commercial-flat-row:not([data-stadium-preview-row]):not(.commercial-ticket-row):not(.commercial-merch-row) > .commercial-row-main {
     flex: 1 1 calc(100% - 68px);
     min-width: 0;
   }
@@ -26086,9 +26174,6 @@ button.hof-record-name {
   .commercial-ticket-rev,
   .commercial-merch-net {
     min-width: 0;
-  }
-  .commercial-price-range {
-    width: 100px;
   }
   .commercial-setup-bar {
     flex-direction: column;
@@ -30499,4 +30584,105 @@ body::-webkit-scrollbar,
   width: 0 !important;
   height: 0 !important;
   background: transparent !important;
+}
+
+/* ==========================================
+   モバイル作戦ボード 案A（縦積みコンパクトカード・OVR/POS強調）
+   ========================================== */
+@media (max-width: 768px) {
+  body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-container {
+    min-height: 490px !important;
+  }
+
+  body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node:not(.tactical-drag-ghost-card) {
+    display: grid !important;
+    grid-template-columns: 24px minmax(0, 1fr) !important;
+    grid-template-rows: auto auto auto !important;
+    align-items: center !important;
+    column-gap: 4px !important;
+    row-gap: 0 !important;
+    width: 74px !important;
+    min-width: 74px !important;
+    max-width: 74px !important;
+    height: auto !important;
+    min-height: 44px !important;
+    padding: 3px 4px 2px !important;
+    overflow: hidden !important;
+  }
+
+  body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node:not(.tactical-drag-ghost-card) .pitch-node-avatar-wrap,
+  body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node:not(.tactical-drag-ghost-card) .pitch-node-body {
+    display: contents !important;
+  }
+
+  body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node:not(.tactical-drag-ghost-card) .player-avatar.pitch-node-avatar {
+    grid-column: 1 !important;
+    grid-row: 1 / span 2 !important;
+    width: 24px !important;
+    height: 24px !important;
+    align-self: center !important;
+    justify-self: center !important;
+    margin: 0 !important;
+  }
+
+  body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node:not(.tactical-drag-ghost-card) .pitch-node-top {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 2px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+  }
+
+  body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node:not(.tactical-drag-ghost-card) .pitch-node-pos {
+    font-size: 10.5px !important;
+    font-weight: 800 !important;
+    line-height: 1.1 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node:not(.tactical-drag-ghost-card) .pitch-node-num {
+    display: none !important;
+  }
+
+  body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node:not(.tactical-drag-ghost-card) .pitch-node-ovr {
+    grid-column: 2 !important;
+    grid-row: 2 !important;
+    justify-self: start !important;
+    align-self: center !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    font-size: 13px !important;
+    font-weight: 900 !important;
+    line-height: 1.05 !important;
+  }
+
+  body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node:not(.tactical-drag-ghost-card) .pitch-node-name-btn {
+    grid-column: 1 / -1 !important;
+    grid-row: 3 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    justify-content: center !important;
+    text-align: center !important;
+    padding: 1px 0 0 0 !important;
+  }
+
+  body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node:not(.tactical-drag-ghost-card) .pitch-node-name-text {
+    font-size: 9px !important;
+    font-weight: 700 !important;
+    line-height: 1.1 !important;
+  }
+
+  body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node:not(.tactical-drag-ghost-card) .pitch-node-meta {
+    display: none !important;
+  }
 }
