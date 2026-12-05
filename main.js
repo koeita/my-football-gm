@@ -23039,7 +23039,15 @@ function buildContinuousCalendarCellsHtml(allDays, playerClub, inGameDayIndex, o
   }
 
   // 全日程の各日マス目を連続描画
-  allDays.forEach(d => {
+  const isV2Cal = (gameState.calendarVersion || 1) >= 2;
+  const checkIntlDay = (dayObj) => {
+    if (!dayObj) return false;
+    return isV2Cal
+      ? Boolean(dayObj.isIntlBreak)
+      : (Boolean(dayObj.isIntlBreak) || (dayObj.month === 9 && dayObj.day >= 4 && dayObj.day <= 8) || (dayObj.month === 10 && dayObj.day >= 9 && dayObj.day <= 13) || (dayObj.month === 11 && dayObj.day >= 13 && dayObj.day <= 17) || (dayObj.month === 3 && dayObj.day >= 19 && dayObj.day <= 24));
+  };
+
+  allDays.forEach((d, idx) => {
     const isCurrentDay = (d.dayIndex === inGameDayIndex);
     const dayColClass = d.dayOfWeek === 0 ? 'col-sun' : (d.dayOfWeek === 6 ? 'col-sat' : '');
     const isMonthStart = (d.day === 1);
@@ -23053,19 +23061,32 @@ function buildContinuousCalendarCellsHtml(allDays, playerClub, inGameDayIndex, o
 
     // 特別イベント期日の判定
     let eventTagHtml = '';
-    const isIntlDay = (gameState.calendarVersion >= 2)
-      ? Boolean(d.isIntlBreak)
-      : (Boolean(d.isIntlBreak) || (d.month === 9 && d.day >= 4 && d.day <= 8) || (d.month === 10 && d.day >= 9 && d.day <= 13) || (d.month === 11 && d.day >= 13 && d.day <= 17) || (d.month === 3 && d.day >= 19 && d.day <= 24));
+    const isIntlDay = checkIntlDay(d);
+    const prevDay = idx > 0 ? allDays[idx - 1] : null;
+    const prevIsIntl = checkIntlDay(prevDay);
+    const prevIsTourn = Boolean(prevDay && prevDay.tournamentDay);
+    const hasIntlPeriod = isIntlDay || Boolean(d.tournamentDay);
+    const intlPeriodClass = hasIntlPeriod ? 'has-intl-period' : '';
+    const hasMatchCell = Boolean(d.isCupMatchDay || (d.isMatchDay && d.matchWeek));
+
+    const showIntlLabel = isIntlDay && (!prevIsIntl || d.dayOfWeek === 0);
+    const showTournLabel = Boolean(d.tournamentDay && d.tournamentCode) && (
+      !prevIsTourn || d.dayOfWeek === 0 || (Array.isArray(d.tournamentStarts) && d.tournamentStarts.length > 0)
+    );
+
     if (d.isTransferDeadline) {
       eventTagHtml = '<div class="cal-event-tag" title="移籍市場閉幕 (デッドラインデー)">移籍閉幕</div>';
     } else if (d.month === 7 && d.day === 1) {
       eventTagHtml = '<div class="cal-event-tag" title="夏の移籍市場解禁">市場解禁</div>';
     } else if (d.month === 1 && d.day === 1) {
       eventTagHtml = '<div class="cal-event-tag" title="冬の移籍市場解禁">冬市場解禁</div>';
-    } else if (isIntlDay) {
+    } else if (!hasMatchCell && showIntlLabel) {
       eventTagHtml = '<div class="cal-event-tag cal-event-intl" title="代表ウィーク（代表招集期間・公式戦休止）">代表戦</div>';
-    } else if (d.tournamentDay && d.tournamentCode) {
-      eventTagHtml = `<div class="cal-event-tag cal-event-intl" title="${d.tournamentName || d.tournamentCode}">${d.tournamentCode}</div>`;
+    } else if (!hasMatchCell && showTournLabel) {
+      const tournLabel = Array.isArray(d.tournamentCodes) && d.tournamentCodes.length > 1
+        ? d.tournamentCodes.join('/')
+        : d.tournamentCode;
+      eventTagHtml = `<div class="cal-event-tag cal-event-intl" title="${d.tournamentName || tournLabel}">${d.tournamentCode}</div>`;
     }
 
     if (d.isCupMatchDay) {
@@ -23186,7 +23207,7 @@ function buildContinuousCalendarCellsHtml(allDays, playerClub, inGameDayIndex, o
     }
 
     cellsHtml.push(`
-      <div class="cal-day-cell ${dayColClass} ${currentDayClass} ${monthToneClass} ${monthStartClass} ${matchClass} ${skipClass}" data-cal-day-index="${d.dayIndex}" data-cal-year="${d.year}" data-cal-month="${d.month}" ${monthStartAttr} ${cellAttr}>
+      <div class="cal-day-cell ${dayColClass} ${currentDayClass} ${monthToneClass} ${monthStartClass} ${matchClass} ${intlPeriodClass} ${skipClass}" data-cal-day-index="${d.dayIndex}" data-cal-year="${d.year}" data-cal-month="${d.month}" ${monthStartAttr} ${cellAttr}>
         <div class="cal-cell-header">
           <span class="cal-day-num">${dayLabel}</span>
           ${isCurrentDay ? '<span class="cal-today-badge mono">TODAY</span>' : ''}

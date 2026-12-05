@@ -19472,7 +19472,6 @@ body {
   .neg-clauses-grid { grid-template-columns: 1fr; }
 }
 .day-event-intl,
-.cal-event-tag.cal-event-intl,
 .cal-event-intl {
   background: transparent !important;
   color: #38bdf8;
@@ -19482,18 +19481,30 @@ body {
   font-weight: 700;
 }
 .cal-event-tag.cal-event-intl {
-  width: calc(100% + 10px);
-  margin-left: -5px;
-  margin-right: -5px;
+  background: transparent !important;
+  color: #38bdf8;
+  border: none !important;
+  border-radius: 0 !important;
+  font-weight: 700;
+  width: 100%;
   margin-top: auto;
   padding: 1px 0 3px;
   box-sizing: border-box;
 }
+.cal-day-cell.has-intl-period::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: #38bdf8;
+  pointer-events: none;
+  z-index: 2;
+}
 @media (max-width: 768px) {
   .cal-event-tag.cal-event-intl {
-    width: calc(100% + 4px);
-    margin-left: -2px;
-    margin-right: -2px;
+    width: 100%;
     padding: 1px 0 2px;
   }
 }
