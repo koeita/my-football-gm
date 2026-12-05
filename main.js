@@ -2747,7 +2747,7 @@ function updateSkipDateSummary() {
   const unconfirmedNote = unconfirmed.length > 0 ? ` · 未設定: ${unconfirmed.map(u => u.label).join(' / ')}` : '';
   summaryEl.textContent = daysSpan > 0
     ? `${dateLabel} まで ${daysSpan}日間スキップ · 期間中の試合 ${matchesInSpan}戦を自動進行${unconfirmedNote}`
-    : '翌日以降の日付を選択してください';
+    : '翌日以降を指定';
   if (confirmBtn) confirmBtn.disabled = daysSpan <= 0;
 }
 
@@ -6851,7 +6851,7 @@ function renderNegotiationModal() {
         <div class="neg-panel-box">
           <div class="neg-box-header">
             <span class="neg-box-title">提示条件</span>
-            <span class="mono text-muted" style="font-size: 10px;">GBP (£)</span>
+            <span class="mono text-muted" style="font-size: 10px;">£</span>
           </div>
 
           ${dealControlsHtml}
@@ -8796,15 +8796,8 @@ function renderIncomingOfferBody(offer, resultData = null) {
         <div class="result-body-text" style="padding: 12px 2px; border-top: 1px solid rgba(255,255,255,0.08); border-bottom: 1px solid rgba(255,255,255,0.08); line-height: 1.6; font-size: 13px; margin: 10px 0;">
           ${resultData.message}
         </div>
-        <div class="incoming-offer-actions mt-3">
-          <button type="button" class="btn btn-accent btn-lg" id="btn-close-incoming-result">完了して閉じる</button>
-        </div>
       </div>
     `;
-    const closeBtn = document.getElementById('btn-close-incoming-result');
-    if (closeBtn) {
-      closeBtn.addEventListener('click', closeIncomingOfferModal);
-    }
     return;
   }
 
@@ -11769,7 +11762,7 @@ const LEAGUE_STATS_CATEGORIES = {
     filter: p => ['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB'].includes(p.assignedPos || p.pos) || POS_ROLE_GROUP[p.pos] === 'GK' || POS_ROLE_GROUP[p.pos] === 'DF',
     mainColHeader: 'クリーンシート',
     getScore: p => p.cleanSheets || 0,
-    formatScore: (val) => `<strong class="accent-gold">${val} <small style="font-size:10px; color:var(--text-muted);">試合</small></strong>`,
+    formatScore: (val) => `<strong class="accent-gold">${val} <small class="text-muted">試合</small></strong>`,
     secondaryColHeader: '平均評価',
     formatSecondary: (p, avgR) => formatStatsAvgRatingHtml(avgR)
   },
@@ -13449,8 +13442,8 @@ function renderIncomingOffers() {
     const offers = gameState.outgoingOffers || [];
     if (offers.length === 0) {
       container.innerHTML = `
-        <div class="empty-log-message" style="text-align: center; padding: 32px; background: #161b22; border-radius: 8px; border: 1px dashed rgba(255,255,255,0.15);">
-          現在、送信中のオファーはありません。<br>「選手市場」や「獲得ターゲット」から選手を選び、獲得交渉を行うとここにオファーが表示されます。
+        <div class="empty-log-message is-flat-empty">
+          送信中のオファーはありません
         </div>
       `;
       return;
@@ -13467,31 +13460,31 @@ function renderIncomingOffers() {
       let actionButtons = '';
 
       if (offer.status === 'pending') {
-        statusBadge = `<span class="offer-deadline-badge mono accent-gold" style="border: 1px solid rgba(243, 156, 18, 0.4); background: rgba(243, 156, 18, 0.1);">相手回答待ち（残り約${offer.pendingDays || 1}日）</span>`;
+        statusBadge = `<span class="offer-deadline-badge mono accent-gold">相手回答待ち · 残${offer.pendingDays || 1}日</span>`;
         actionButtons = `
           <button type="button" class="btn btn-sm btn-offer-reject" data-outgoing-cancel="${offer.id}">オファー撤回</button>
         `;
       } else if (offer.status === 'cpu_counter') {
-        statusBadge = `<span class="offer-deadline-badge mono accent-gold" style="border: 1px solid rgba(243, 156, 18, 0.4); background: rgba(243, 156, 18, 0.15); font-weight: 700;">相手より増額逆提示あり（回答期限: 残り${offer.pendingDays || 1}日）</span>`;
+        statusBadge = `<span class="offer-deadline-badge mono accent-gold">増額逆提示 · 残${offer.pendingDays || 1}日</span>`;
         actionButtons = `
           <button type="button" class="btn btn-sm btn-offer-accept" data-outgoing-accept-counter="${offer.id}" style="font-weight: 700;">増額を受け入れて合意 (<span class="mono">${formatMoney(offer.counterFee)}</span>)</button>
           <button type="button" class="btn btn-sm btn-offer-reject" data-outgoing-cancel="${offer.id}">拒否・交渉終了</button>
         `;
       } else if (offer.status === 'agreed') {
         const remAgreeDays = Math.max(1, offer.agreedDaysLeft ?? 5);
-        statusBadge = `<span class="offer-deadline-badge mono accent-green" style="border: 1px solid rgba(46, 204, 113, 0.4); background: rgba(46, 204, 113, 0.15); font-weight: 700;">合意済 · 確定まで残り${remAgreeDays}日</span>`;
+        statusBadge = `<span class="offer-deadline-badge mono accent-green">合意済 · 残${remAgreeDays}日</span>`;
         actionButtons = `
           <button type="button" class="btn btn-sm btn-offer-accept" data-outgoing-sign="${offer.id}" style="font-weight: 700;">契約を確定して加入</button>
           <button type="button" class="btn btn-sm btn-offer-reject" data-outgoing-cancel="${offer.id}">見送り</button>
         `;
       } else if (offer.status === 'signed') {
-        statusBadge = `<span class="offer-deadline-badge mono accent-green" style="opacity: 0.9;">加入完了</span>`;
+        statusBadge = `<span class="offer-deadline-badge mono accent-green">加入完了</span>`;
         actionButtons = `
           <span class="mono accent-green" style="font-size: 11.5px; padding: 4px;">契約成立・チーム加入済み</span>
           <button type="button" class="btn btn-outline btn-sm btn-outgoing-remove" data-outgoing-remove="${offer.id}" style="font-size: 11px; padding: 2px 8px; opacity: 0.7;" title="この履歴を一覧から消去">履歴削除</button>
         `;
       } else if (offer.status === 'rejected') {
-        statusBadge = `<span class="offer-deadline-badge mono text-danger" style="border: 1px solid rgba(231, 76, 60, 0.4); background: rgba(231, 76, 60, 0.1);">交渉決裂（相手拒絶）</span>`;
+        statusBadge = `<span class="offer-deadline-badge mono text-danger">交渉決裂</span>`;
         actionButtons = `
           <span class="mono text-muted" style="font-size: 11.5px; padding: 4px;">オファーは拒絶されました</span>
           <button type="button" class="btn btn-outline btn-sm btn-outgoing-remove" data-outgoing-remove="${offer.id}" style="font-size: 11px; padding: 2px 8px; opacity: 0.7;" title="この履歴を一覧から消去">履歴削除</button>
@@ -13576,8 +13569,8 @@ function renderIncomingOffers() {
   const offers = gameState.incomingOffers || [];
   if (offers.length === 0) {
     container.innerHTML = `
-      <div class="empty-log-message" style="text-align: center; padding: 32px; background: #161b22; border-radius: 8px; border: 1px dashed rgba(255,255,255,0.15);">
-        現在他クラブからの受信オファーはありません。移籍ウィンドウが開いている期間中、主力選手の活躍に応じて海外のクラブ等から打診が届きます。
+      <div class="empty-log-message is-flat-empty">
+        受信オファーはありません
       </div>
     `;
     return;
@@ -13594,14 +13587,14 @@ function renderIncomingOffers() {
     let actionButtons = '';
 
     if (offer.status === 'negotiating') {
-      deadlineBadge = `<span class="offer-deadline-badge mono accent-gold" style="border: 1px solid rgba(243, 156, 18, 0.4); background: rgba(243, 156, 18, 0.1);">上乗せ回答待ち (残り${offer.pendingDays || 1}日)</span>`;
+      deadlineBadge = `<span class="offer-deadline-badge mono accent-gold">上乗せ回答待ち · 残${offer.pendingDays || 1}日</span>`;
       actionButtons = `
-        <div style="flex: 1; text-align: center; padding: 6px 10px; background: rgba(243, 156, 18, 0.15); border: 1px solid rgba(243, 156, 18, 0.4); border-radius: 4px; color: #f39c12; font-size: 11.5px; font-weight: 700;" class="mono">
-          相手クラブ回答待ち中 (要求額: ${formatMoney(offer.demandedFee || offer.counterFee)})
-        </div>
+        <span class="mono accent-gold" style="font-size: 11.5px; padding: 4px 0;">
+          相手クラブ回答待ち（要求額: ${formatMoney(offer.demandedFee || offer.counterFee)}）
+        </span>
       `;
     } else if (offer.status === 'counter_agreed') {
-      deadlineBadge = `<span class="offer-deadline-badge mono accent-green" style="border: 1px solid rgba(46, 204, 113, 0.4); background: rgba(46, 204, 113, 0.15); font-weight: 700;">上乗せ合意 · 残り${offer.daysLeft}日</span>`;
+      deadlineBadge = `<span class="offer-deadline-badge mono accent-green">上乗せ合意 · 残${offer.daysLeft}日</span>`;
       actionButtons = `
         <button type="button" class="btn btn-sm btn-offer-accept" data-offer-accept="${offer.id}">新金額で承諾 (<span class="mono">${formatMoney(offer.offerFee)}</span>)</button>
         <button type="button" class="btn btn-sm btn-offer-reject" data-offer-reject="${offer.id}">拒否する</button>
@@ -14058,13 +14051,13 @@ function renderMarket() {
     const isPreContracted = Array.isArray(gameState.preContractPlayers) && gameState.preContractPlayers.some(x => x.id === p.id);
     const preContractBadge = isPreContracted ? '<span class="sub-badge badge-precontract">内定済</span>' : '';
     const freeBadge = p.isFreeAgent ? '<span class="sub-badge badge-free">無所属</span>' : '';
-    const euroBadge = entry.category === 'EUROPE' ? `<span class="sub-badge badge-cat-tier" style="background:rgba(56,189,248,0.15);color:#38bdf8;border-color:rgba(56,189,248,0.35);">${c.country || 'EUR'}</span>` : '';
-    const d2Badge = entry.category === 'ENG_D2' ? `<span class="sub-badge badge-cat-tier" style="background:rgba(148,163,184,0.14);color:#cbd5e1;border-color:rgba(148,163,184,0.3);">2部</span>` : '';
+    const euroBadge = entry.category === 'EUROPE' ? `<span class="sub-badge badge-cat-tier" style="color:var(--tier-df, #38bdf8);">${c.country || 'EUR'}</span>` : '';
+    const d2Badge = entry.category === 'ENG_D2' ? `<span class="sub-badge badge-cat-tier" style="color:#cbd5e1;">2部</span>` : '';
     const fee = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(p) : calculateTransferFee(p);
     const feeDisplay = formatMoney(fee);
     const isBargain = p.contractYears === 1 && !p.isFreeAgent;
     const bargainBadge = isBargain ? '<span class="sub-badge badge-bargain">契約最終年</span>' : '';
-    const myClubBadge = entry.isMyClub ? '<span class="sub-badge" style="background:rgba(46,204,113,0.2);color:#2ecc71;border:1px solid #2ecc71;">自クラブ所属</span>' : '';
+    const myClubBadge = entry.isMyClub ? '<span class="inline-my-club-tag mono">自クラブ</span>' : '';
     const failedBadge = p.negotiationFailed ? '<span class="sub-badge badge-refused">交渉決裂</span>' : '';
     const footBadge = formatFootBadge(p);
 
@@ -14277,9 +14270,9 @@ function renderYouthScoutingPanel() {
               <span>${flag} ${nat}</span> · <span>${y.age}歳</span>${footHtml ? ` · <span class="profile-meta-foot">${footHtml}</span>` : ''} · <span>${y.scoutRegionName || '発掘'}</span>
             </div>
             <div class="staff-stats-chips" style="margin-top:0;">
-              <span class="staff-stat-chip stat-rank-${rAtk.rank}">ATK <strong>${rAtk.rank}</strong> <span style="font-size:10px;opacity:0.75;">${y.atk}</span></span>
-              <span class="staff-stat-chip stat-rank-${rDef.rank}">DEF <strong>${rDef.rank}</strong> <span style="font-size:10px;opacity:0.75;">${y.def}</span></span>
-              <span class="staff-stat-chip stat-rank-${rSta.rank}">STA <strong>${rSta.rank}</strong> <span style="font-size:10px;opacity:0.75;">${y.sta}</span></span>
+              <span class="staff-stat-chip stat-rank-${rAtk.rank}">ATK <strong>${rAtk.rank}</strong> <span class="text-muted">${y.atk}</span></span>
+              <span class="staff-stat-chip stat-rank-${rDef.rank}">DEF <strong>${rDef.rank}</strong> <span class="text-muted">${y.def}</span></span>
+              <span class="staff-stat-chip stat-rank-${rSta.rank}">STA <strong>${rSta.rank}</strong> <span class="text-muted">${y.sta}</span></span>
               ${traits.map(tr => `<span class="staff-specialty-tag">${tr}</span>`).join('')}
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:2px;">
@@ -24073,7 +24066,9 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
     }
     const deferBtnInRender = document.getElementById('btn-defer-sponsor-modal');
     if (deferBtnInRender) {
-      deferBtnInRender.textContent = st.editableSet.size === 0 ? '閉じる' : 'あとで選ぶ';
+      const deferLabel = st.editableSet.size === 0 ? '閉じる' : 'あとで選ぶ';
+      deferBtnInRender.setAttribute('aria-label', deferLabel);
+      deferBtnInRender.title = `${deferLabel} (Esc)`;
     }
   };
 
@@ -24302,7 +24297,7 @@ function renderBoardPsrSponsorPanel(club) {
         <div class="board-psr-title mono" data-glossary-key="board_confidence" role="button" tabindex="0">理事会評価・クラブ格</div>
         <div class="board-psr-main mono ${conf >= 60 ? 'accent-green' : (conf >= 35 ? 'accent-gold' : 'text-danger')}">${conf}%</div>
         <div class="board-psr-sub mono">今季目標順位: ${targetRank}位以内</div>
-        <div class="board-psr-sub mono" data-glossary-key="club_reputation" role="button" tabindex="0">クラブ格(Rep): ${club.reputation || 4000}</div>
+        <div class="board-psr-sub mono" data-glossary-key="club_reputation" role="button" tabindex="0">クラブ格: ${club.reputation || 4000}</div>
       </div>
     </div>
   `;
@@ -30818,7 +30813,6 @@ function renderCommercialManagementPanel() {
     modalFooterEl.innerHTML = `
       <div class="commercial-footer-info">${footerInfoHtml}</div>
       <div class="commercial-footer-actions">
-        <button type="button" class="btn btn-secondary btn-sm" data-commercial-action="close-modal">閉じる</button>
         ${confirmBtnHtml}
       </div>
     `;

@@ -1871,10 +1871,10 @@ function openSettingsModal() {
   if (seInput) seInput.value = seVolVal;
   if (seVal) seVal.textContent = `${seVolVal}%`;
   if (autoSaveCheck) autoSaveCheck.checked = appSettings.autoSaveEnabled;
-  if (autoSaveLabel) autoSaveLabel.textContent = appSettings.autoSaveEnabled ? 'ENABLED' : 'OFF';
+  if (autoSaveLabel) autoSaveLabel.textContent = appSettings.autoSaveEnabled ? 'ON' : 'OFF';
   if (speedSelect) speedSelect.value = String(appSettings.matchSpeed || 2);
   if (autoHtCheck) autoHtCheck.checked = Boolean(appSettings.autoHalftimeResume);
-  if (autoHtLabel) autoHtLabel.textContent = appSettings.autoHalftimeResume ? 'ENABLED' : 'OFF';
+  if (autoHtLabel) autoHtLabel.textContent = appSettings.autoHalftimeResume ? 'ON' : 'OFF';
   const cinematicSelect = document.getElementById('setting-cinematic-mode');
   if (cinematicSelect) cinematicSelect.value = appSettings.cinematicMode || 'all';
   const pressConfCheck = document.getElementById('setting-press-conference');
@@ -2107,7 +2107,7 @@ function initMainMenuAndModals() {
   if (autoSaveCheck) {
     autoSaveCheck.addEventListener('change', (e) => {
       appSettings.autoSaveEnabled = !!e.target.checked;
-      if (autoSaveLabel) autoSaveLabel.textContent = appSettings.autoSaveEnabled ? 'ENABLED' : 'OFF';
+      if (autoSaveLabel) autoSaveLabel.textContent = appSettings.autoSaveEnabled ? 'ON' : 'OFF';
       saveSettingsToStorage();
     });
   }
@@ -2125,7 +2125,7 @@ function initMainMenuAndModals() {
   if (autoHtCheck) {
     autoHtCheck.addEventListener('change', (e) => {
       appSettings.autoHalftimeResume = !!e.target.checked;
-      if (autoHtLabel) autoHtLabel.textContent = appSettings.autoHalftimeResume ? 'ENABLED' : 'OFF';
+      if (autoHtLabel) autoHtLabel.textContent = appSettings.autoHalftimeResume ? 'ON' : 'OFF';
       saveSettingsToStorage();
     });
   }
