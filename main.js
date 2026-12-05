@@ -14941,6 +14941,7 @@ function renderFinanceBudgetPanel() {
     sponsorAnnual,
     tvSolidarity,
     estOpCost,
+    instAnnualNet,
     estGrossExp,
     estAdjRev,
     estNetAnnual,
