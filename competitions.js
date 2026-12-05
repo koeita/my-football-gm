@@ -300,9 +300,9 @@ function simQuickMatch(homeClub, awayClub, compCategory = 'league', isKnockout =
 
   const getPower = (c) => {
     if (c && Array.isArray(c.players) && c.players.length >= 11 && typeof getPlayerOverallRating === 'function') {
-      const starters = c.players.filter(p => p && p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && (p.injuryWeeks || 0) === 0);
-      const fallback = c.players.filter(p => p && p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
-      const lineup = starters.length >= 11 ? starters.slice(0, 11) : (fallback.length >= 11 ? fallback.slice(0, 11) : c.players.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut)).slice(0, 11));
+      const starters = c.players.filter(p => p && p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && (p.injuryWeeks || 0) === 0 && !p.onIntlDuty);
+      const fallback = c.players.filter(p => p && p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty);
+      const lineup = starters.length >= 11 ? starters.slice(0, 11) : (fallback.length >= 11 ? fallback.slice(0, 11) : c.players.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty).slice(0, 11));
       if (lineup.length > 0) {
         const avgOvr = Math.round(lineup.reduce((sum, p) => sum + getPlayerOverallRating(p), 0) / lineup.length);
         if (avgOvr > 0) return avgOvr;
@@ -1012,31 +1012,95 @@ function injectCupMatchesIntoCalendar() {
     delete d.preseasonRound;
   });
 
-  // 0. プレシーズン親善杯（WCT）：7月中旬〜8月上旬の土曜日（全3試合）
+  // 年度非依存スケジュールエンジン（calendar-rules.js）と同期
+  let plannedCupSlots = Array.isArray(gameState._plannedCupSlots) ? gameState._plannedCupSlots : null;
+  const seasonYear = gameState.calendar[0] ? gameState.calendar[0].year : (2025 + (gameState.season || 1));
+  const targetRounds = gameState.totalWeeks || (Array.isArray(gameState.schedule) && gameState.schedule.length > 0 ? gameState.schedule.length : 38);
+  const canResyncLeague = (gameState.currentWeek || 0) === 0 && gameState.calendar.every(d => !d.played);
+
+  if (typeof planSeasonSlots === 'function') {
+    const needReplan = !plannedCupSlots || (canResyncLeague && gameState._plannedEuroCompKey !== playerEuroCompKey);
+    if (needReplan) {
+      const plan = planSeasonSlots(seasonYear, targetRounds, { playerEuroCompKey });
+      plannedCupSlots = plan.cupSlots;
+      gameState._plannedCupSlots = plannedCupSlots;
+      gameState._plannedEuroCompKey = playerEuroCompKey;
+
+      // プレイヤーの欧州大会（例: EPC/ECSの木曜開催）に合わせて週末リーグ日程を未消化時のみ再同期
+      if (canResyncLeague && Array.isArray(gameState.schedule)) {
+        const matchOffsetMap = new Map();
+        plan.matchdayOffsets.forEach((off, idx) => matchOffsetMap.set(off, idx));
+        const matchOffsetSet = new Set(plan.matchdayOffsets);
+        gameState.calendar.forEach(d => {
+          const matchIdx = matchOffsetMap.has(d.dayIndex) ? matchOffsetMap.get(d.dayIndex) : -1;
+          const isMatchDay = matchIdx !== -1 && matchIdx < targetRounds;
+          d.isMatchDay = isMatchDay;
+          d.matchWeek = isMatchDay ? matchIdx + 1 : null;
+          d.matchFixture = isMatchDay ? (gameState.schedule[matchIdx] || null) : null;
+          d.isFestive = Boolean(isMatchDay && (d.dayIndex === plan.boxingOff || d.dayIndex === plan.newYearOff));
+          if (isMatchDay) {
+            d.eventType = 'match';
+          } else if (d.isTransferDeadline) {
+            d.eventType = 'deadline';
+          } else if (d.isIntlBreak) {
+            d.eventType = 'intl';
+          } else if (matchOffsetSet.has(d.dayIndex - 1)) {
+            d.eventType = 'recovery';
+          } else {
+            d.eventType = 'training';
+          }
+        });
+      }
+    }
+  }
+
+  if (Array.isArray(plannedCupSlots) && plannedCupSlots.length > 0) {
+    // プレシーズン親善杯（WCT）・欧州戦・国内カップを計画スロットへ配置
+    const preseasonScheduleList = plannedCupSlots.filter(s => s.compType === 'preseasonCup');
+    const cupOtherSlots = plannedCupSlots.filter(s => s.compType !== 'preseasonCup');
+
+    preseasonScheduleList.forEach((sc, idx) => {
+      const targetDay = gameState.calendar[sc.dayIndex];
+      if (targetDay && !targetDay.isMatchDay && !targetDay.isCupMatchDay && !targetDay.isIntlBreak && !targetDay.summerTournamentBlocked) {
+        targetDay.isCupMatchDay = true;
+        targetDay.cupCompType = 'preseasonCup';
+        targetDay.preseasonRound = sc.preseasonRound || (idx + 1);
+        targetDay.cupLabel = sc.label || (idx === 0 ? 'WCT 第1戦' : (idx === 1 ? 'WCT 第2戦' : 'WCT 決勝戦'));
+        targetDay.cupCode = sc.code || 'WCT';
+        targetDay.eventType = 'match';
+      }
+    });
+
+    cupOtherSlots.forEach(sc => {
+      const targetDay = gameState.calendar[sc.dayIndex];
+      if (!targetDay || targetDay.isMatchDay || targetDay.isCupMatchDay || targetDay.isIntlBreak || targetDay.summerTournamentBlocked) return;
+      // 万一の再注入時にも最低中2日を厳守
+      const gapOk = (typeof isRestGapOk === 'function')
+        ? !gameState.calendar.some(other => (other.isMatchDay || other.isCupMatchDay) && Math.abs(other.dayIndex - targetDay.dayIndex) < 3)
+        : true;
+      if (!gapOk) return;
+      targetDay.isCupMatchDay = true;
+      targetDay.cupCompType = sc.compType;
+      targetDay.cupRoundKey = sc.roundKey || null;
+      targetDay.euroMd = sc.euroMd || null;
+      targetDay.cupLabel = sc.label;
+      targetDay.cupCode = sc.code;
+      targetDay.eventType = 'match';
+    });
+    return;
+  }
+
+  // フォールバック（calendar-rules.js 未読込時または旧形式カレンダー保護用）
   const preseasonScheduleList = [
     { month: 7, minDay: 15, maxDay: 21, round: 1, label: 'WCT 第1戦', code: 'WCT' },
     { month: 7, minDay: 22, maxDay: 28, round: 2, label: 'WCT 第2戦', code: 'WCT' },
     { month: 8, minDay: 1, maxDay: 7, round: 3, label: 'WCT 決勝戦', code: 'WCT' }
   ];
-
   preseasonScheduleList.forEach(sc => {
-    let targetDay = gameState.calendar.find(d =>
-      d.month === sc.month &&
-      d.day >= sc.minDay &&
-      d.day <= sc.maxDay &&
-      d.dayOfWeek === 6 &&
-      !d.isMatchDay &&
-      !d.isCupMatchDay
+    const targetDay = gameState.calendar.find(d =>
+      d.month === sc.month && d.day >= sc.minDay && d.day <= sc.maxDay &&
+      !d.isMatchDay && !d.isCupMatchDay && !d.isIntlBreak
     );
-    if (!targetDay) {
-      targetDay = gameState.calendar.find(d =>
-        d.month === sc.month &&
-        d.day >= sc.minDay &&
-        d.day <= sc.maxDay &&
-        !d.isMatchDay &&
-        !d.isCupMatchDay
-      );
-    }
     if (targetDay) {
       targetDay.isCupMatchDay = true;
       targetDay.cupCompType = 'preseasonCup';
@@ -1047,7 +1111,6 @@ function injectCupMatchesIntoCalendar() {
     }
   });
 
-  // 1. 欧州コンペ：全8試合スイス方式リーグフェーズ (MD1〜MD8) ＆ PO ＆ 決勝T（R16 / QF / SF / FINAL）
   const euroScheduleList = [
     { month: 9, minDay: 15, maxDay: 22, preferredDays: [2], compType: 'euroLeaguePhase', md: 1, label: `${playerEuroCode} MD1`, code: playerEuroCode },
     { month: 10, minDay: 1, maxDay: 10, preferredDays: [2], compType: 'euroLeaguePhase', md: 2, label: `${playerEuroCode} MD2`, code: playerEuroCode },
@@ -1063,40 +1126,12 @@ function injectCupMatchesIntoCalendar() {
     { month: 5, minDay: 1, maxDay: 9, preferredDays: [2, 3], compType: playerEuroCompKey, roundKey: 'SF', label: `${playerEuroCode} 準決勝`, code: playerEuroCode },
     { month: 5, minDay: 24, maxDay: 31, preferredDays: [2, 3], compType: playerEuroCompKey, roundKey: 'FINAL', label: `${playerEuroCode} 決勝`, code: playerEuroCode }
   ];
-
-  // 欧州コンペの日程を最優先固定で割り振り（時系列順序を保証）
   let lastEuroDayIdx = -1;
   euroScheduleList.forEach(sc => {
-    let targetDay = gameState.calendar.find(d => 
-      d.dayIndex > lastEuroDayIdx &&
-      d.month === sc.month &&
-      d.day >= sc.minDay &&
-      d.day <= sc.maxDay &&
-      sc.preferredDays.includes(d.dayOfWeek) &&
-      !d.isMatchDay &&
-      !d.isCupMatchDay
+    const targetDay = gameState.calendar.find(d =>
+      d.dayIndex > lastEuroDayIdx && d.month === sc.month && d.day >= sc.minDay && d.day <= sc.maxDay &&
+      sc.preferredDays.includes(d.dayOfWeek) && !d.isMatchDay && !d.isCupMatchDay && !d.isIntlBreak
     );
-
-    if (!targetDay) {
-      targetDay = gameState.calendar.find(d =>
-        d.dayIndex > lastEuroDayIdx &&
-        d.month === sc.month &&
-        sc.preferredDays.includes(d.dayOfWeek) &&
-        !d.isMatchDay &&
-        !d.isCupMatchDay
-      );
-    }
-
-    if (!targetDay) {
-      targetDay = gameState.calendar.find(d =>
-        d.dayIndex > lastEuroDayIdx &&
-        d.month === sc.month &&
-        [2, 3, 4].includes(d.dayOfWeek) &&
-        !d.isMatchDay &&
-        !d.isCupMatchDay
-      );
-    }
-
     if (targetDay) {
       targetDay.isCupMatchDay = true;
       targetDay.cupCompType = sc.compType;
@@ -1109,101 +1144,47 @@ function injectCupMatchesIntoCalendar() {
     }
   });
 
-  // 2. 国内カップ戦（L-CUP / N-CUP）：試合間隔インターバル検査とスライド処理
-  // 週の計算ヘルパー（月曜始まり: 7/1(水)は週の3日目、offset + 2 を 7 で割る）
   const getCalendarWeekIndex = (dayIndex) => Math.floor((dayIndex + 2) / 7);
-
-  // 指定日が国内カップ戦のスロットとして有効（最低中2日・週上限スロット制限を満たす）か検査
   const isCupSlotValid = (d, minAfterDayIdx = -1) => {
-    if (!d || d.isMatchDay || d.isCupMatchDay) return false;
-    if (d.dayIndex <= minAfterDayIdx) return false;
-    // プレシーズン（8/15以前）またはシーズン終了期（オフシーズン）除外
-    if (d.dayIndex < 45 || d.dayIndex >= 340) return false;
-    // 平日ミッドウィーク（火曜: 2 または 水曜: 3）であること
+    if (!d || d.isMatchDay || d.isCupMatchDay || d.isIntlBreak) return false;
+    if (d.dayIndex <= minAfterDayIdx || d.dayIndex < 45 || d.dayIndex >= 340) return false;
     if (d.dayOfWeek !== 2 && d.dayOfWeek !== 3) return false;
-
-    // 【最低中2日ルール】：既存の全試合（リーグ戦・欧州戦・他カップ戦）と最低3日以上（中2日以上）離れていること
     for (const other of gameState.calendar) {
-      if (other.isMatchDay || other.isCupMatchDay) {
-        if (Math.abs(d.dayIndex - other.dayIndex) < 3) {
-          return false;
-        }
-      }
+      if ((other.isMatchDay || other.isCupMatchDay) && Math.abs(d.dayIndex - other.dayIndex) < 3) return false;
     }
-
-    // 【週上限スロット制限】：同一週（月曜〜日曜）にすでにミッドウィーク試合（火・水・木）が入っていないこと
     const targetWeek = getCalendarWeekIndex(d.dayIndex);
     for (const other of gameState.calendar) {
       if ((other.isMatchDay || other.isCupMatchDay) && [2, 3, 4].includes(other.dayOfWeek)) {
-        if (getCalendarWeekIndex(other.dayIndex) === targetWeek) {
-          return false;
-        }
+        if (getCalendarWeekIndex(other.dayIndex) === targetWeek) return false;
       }
     }
-
     return true;
   };
-
   const domesticCupScheduleList = [
-    // リーグ・トロフィー (L-CUP: R32 -> R16 -> QF -> SF -> FINAL)
     { month: 9, minDay: 22, maxDay: 30, preferredDays: [3], compType: 'leagueCup', roundKey: 'R32', label: 'L-CUP 1回戦', code: 'L-CUP' },
     { month: 10, minDay: 25, maxDay: 31, preferredDays: [3], compType: 'leagueCup', roundKey: 'R16', label: 'L-CUP 2回戦', code: 'L-CUP' },
     { month: 12, minDay: 16, maxDay: 24, preferredDays: [3], compType: 'leagueCup', roundKey: 'QF', label: 'L-CUP 準々決勝', code: 'L-CUP' },
     { month: 1, minDay: 13, maxDay: 22, preferredDays: [2, 3], compType: 'leagueCup', roundKey: 'SF', label: 'L-CUP 準決勝', code: 'L-CUP' },
     { month: 2, minDay: 22, maxDay: 28, preferredDays: [2, 3], compType: 'leagueCup', roundKey: 'FINAL', label: 'L-CUP 決勝', code: 'L-CUP' },
-    // ナショナル・カップ (N-CUP: R32 -> R16 -> QF -> SF -> FINAL)
     { month: 1, minDay: 5, maxDay: 12, preferredDays: [3], compType: 'nationalCup', roundKey: 'R32', label: 'N-CUP 1回戦', code: 'N-CUP' },
     { month: 2, minDay: 3, maxDay: 12, preferredDays: [3], compType: 'nationalCup', roundKey: 'R16', label: 'N-CUP 2回戦', code: 'N-CUP' },
     { month: 3, minDay: 12, maxDay: 22, preferredDays: [3], compType: 'nationalCup', roundKey: 'QF', label: 'N-CUP 準々決勝', code: 'N-CUP' },
     { month: 4, minDay: 14, maxDay: 23, preferredDays: [2, 3], compType: 'nationalCup', roundKey: 'SF', label: 'N-CUP 準決勝', code: 'N-CUP' },
     { month: 5, minDay: 12, maxDay: 20, preferredDays: [3], compType: 'nationalCup', roundKey: 'FINAL', label: 'N-CUP 決勝', code: 'N-CUP' }
   ];
-
   const lastDomesticDayByComp = { leagueCup: -1, nationalCup: -1 };
   domesticCupScheduleList.forEach(sc => {
     const minAfter = lastDomesticDayByComp[sc.compType] ?? -1;
-
-    let targetDay = gameState.calendar.find(d => 
-      d.month === sc.month &&
-      d.day >= sc.minDay &&
-      d.day <= sc.maxDay &&
-      sc.preferredDays.includes(d.dayOfWeek) &&
-      isCupSlotValid(d, minAfter)
+    let targetDay = gameState.calendar.find(d =>
+      d.month === sc.month && d.day >= sc.minDay && d.day <= sc.maxDay &&
+      sc.preferredDays.includes(d.dayOfWeek) && isCupSlotValid(d, minAfter)
     );
-
-    if (!targetDay) {
-      targetDay = gameState.calendar.find(d =>
-        d.month === sc.month &&
-        sc.preferredDays.includes(d.dayOfWeek) &&
-        isCupSlotValid(d, minAfter)
-      );
-    }
-
     if (!targetDay) {
       const baseDay = gameState.calendar.find(d => d.month === sc.month && d.day >= sc.minDay && d.day <= sc.maxDay) || gameState.calendar[120];
       const baseIdx = baseDay ? baseDay.dayIndex : 120;
-
-      const candidates = gameState.calendar
-        .filter(d => isCupSlotValid(d, minAfter))
-        .map(d => ({ day: d, dist: Math.abs(d.dayIndex - baseIdx) }))
-        .sort((a, b) => a.dist - b.dist);
-
-      if (candidates.length > 0) {
-        targetDay = candidates[0].day;
-      }
+      const candidates = gameState.calendar.filter(d => isCupSlotValid(d, minAfter)).map(d => ({ day: d, dist: Math.abs(d.dayIndex - baseIdx) })).sort((a, b) => a.dist - b.dist);
+      if (candidates.length > 0) targetDay = candidates[0].day;
     }
-
-    if (!targetDay) {
-      targetDay = gameState.calendar.find(d =>
-        d.dayIndex > minAfter &&
-        d.dayIndex >= 45 &&
-        d.dayIndex < 345 &&
-        !d.isMatchDay &&
-        !d.isCupMatchDay &&
-        [2, 3, 4].includes(d.dayOfWeek)
-      );
-    }
-
     if (targetDay) {
       targetDay.isCupMatchDay = true;
       targetDay.cupCompType = sc.compType;

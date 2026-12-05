@@ -252,6 +252,8 @@ const gameState = {
   installments: [],
   sellOnRights: [],
   intlBreakState: null,
+  calendarVersion: 2,
+  nationalTournamentHistory: [],
   pendingBoardCrisis: false,
   pendingDeadlineOffer: false,
   deadlineDayState: null,
@@ -486,81 +488,106 @@ function generateSeasonSchedule(clubs) {
 }
 
 /**
- * 年間カレンダーエンジン（365日分の日程・試合日・移籍ウィンドウ）の生成
+ * 年間カレンダーエンジン（年度非依存・現実準拠スケジュール）の生成
  * @param {number} seasonYear 開幕年（例: 2026）
- * @param {Array} seasonSchedule 全38節の対戦カード配列
+ * @param {Array} seasonSchedule 全38節または46節の対戦カード配列
+ * @param {number|null} totalRounds 目標節数（38 または 46）
  */
 function generateSeasonCalendar(seasonYear, seasonSchedule, totalRounds = null) {
   const days = [];
   const dayNames = ['日', '月', '火', '水', '木', '金', '土'];
   const targetRounds = totalRounds || (Array.isArray(seasonSchedule) && seasonSchedule.length > 0 ? seasonSchedule.length : 38);
 
-  const matchdayOffsets = [];
-  let roundCount = 0;
-
-  for (let offset = 0; offset < 340 && roundCount < targetRounds; offset++) {
-    const curD = new Date(seasonYear, 6, 1 + offset); // 7月1日ベース
-    const dayOfWeek = curD.getDay(); // 0:日, 1:月, ..., 6:土
-    const month = curD.getMonth() + 1; // 1-12
-    const dateNum = curD.getDate();
-
-    // プレシーズン期間（7月中および8月14日まで）は公式戦なし
-    const isPreSeason = (month === 7) || (month === 8 && dateNum < 15);
-    if (isPreSeason) {
-      continue;
-    }
-
-    // 代表ウィーク等の休止期間
-    const isIntlBreak = (
-      (month === 9 && dateNum >= 4 && dateNum <= 8) ||
-      (month === 10 && dateNum >= 9 && dateNum <= 13) ||
-      (month === 11 && dateNum >= 13 && dateNum <= 17) ||
-      (month === 3 && dateNum >= 19 && dateNum <= 24)
-    );
-    if (isIntlBreak) {
-      continue;
-    }
-
-    // ミッドウィーク（水曜開催）スロット（2部46節モード時は追加水曜開催枠も解禁）
-    let isMidweek = false;
-    if (dayOfWeek === 3) {
-      if ((month === 12 && (dateNum === 2 || dateNum === 16 || dateNum === 30)) ||
-          (month === 1 && dateNum === 13) ||
-          (month === 2 && dateNum === 24) ||
-          (month === 4 && (dateNum === 7 || dateNum === 21))) {
-        isMidweek = true;
-      } else if (targetRounds > 38 && (
-          (month === 8 && dateNum >= 18 && dateNum <= 26) ||
-          (month === 9 && dateNum >= 9 && dateNum <= 16) ||
-          (month === 10 && dateNum >= 14 && dateNum <= 21) ||
-          (month === 11 && dateNum >= 18 && dateNum <= 25) ||
-          (month === 1 && dateNum >= 20 && dateNum <= 28) ||
-          (month === 2 && dateNum >= 10 && dateNum <= 18) ||
-          (month === 3 && dateNum >= 3 && dateNum <= 11) ||
-          (month === 4 && dateNum >= 25 && dateNum <= 30)
-      )) {
-        isMidweek = true;
+  let playerEuroCompKey = 'championsCup';
+  if (typeof gameState !== 'undefined' && gameState && gameState.competitions) {
+    const pClub = typeof getPlayerClub === 'function' ? getPlayerClub() : (gameState.clubs && gameState.clubs.find(c => c.isPlayer));
+    if (pClub) {
+      for (const ek of ['championsCup', 'europaCup', 'conferenceCup']) {
+        const comp = gameState.competitions[ek];
+        if (comp && comp.participants && comp.participants.some(p => p.id === pClub.id)) {
+          playerEuroCompKey = ek;
+          break;
+        }
       }
     }
+  }
 
-    if (dayOfWeek === 6 || isMidweek) {
-      matchdayOffsets.push(offset);
-      roundCount++;
+  let plan = null;
+  if (typeof planSeasonSlots === 'function') {
+    plan = planSeasonSlots(seasonYear, targetRounds, { playerEuroCompKey });
+    if (typeof gameState !== 'undefined' && gameState) {
+      gameState._plannedCupSlots = plan.cupSlots;
+      gameState._plannedEuroCompKey = playerEuroCompKey;
+      gameState.calendarVersion = plan.version || 2;
     }
   }
 
-  // もし目標節数に満たない場合のフォールバック（以降の土曜・水曜を順次追加）
-  let fallbackOffset = matchdayOffsets.length > 0 ? matchdayOffsets[matchdayOffsets.length - 1] + 1 : 45;
-  while (matchdayOffsets.length < targetRounds && fallbackOffset < 365) {
-    const d = new Date(seasonYear, 6, 1 + fallbackOffset);
-    if (d.getDay() === 6 || (targetRounds > 38 && d.getDay() === 3)) {
-      matchdayOffsets.push(fallbackOffset);
+  const totalDays = plan ? plan.totalDays : 365;
+  const matchdayOffsets = plan ? plan.matchdayOffsets : [];
+  const matchOffsetMap = new Map();
+  matchdayOffsets.forEach((off, idx) => matchOffsetMap.set(off, idx));
+  const matchOffsetSet = new Set(matchdayOffsets);
+
+  const intlStartSet = new Set();
+  const intlEndSet = new Set();
+  const intlKeyByOffset = new Map();
+  if (plan && Array.isArray(plan.intlWindows)) {
+    for (const w of plan.intlWindows) {
+      intlStartSet.add(w.startOffset);
+      intlEndSet.add(w.endOffset);
+      for (let o = w.startOffset; o <= w.endOffset; o++) {
+        intlKeyByOffset.set(o, w.key);
+      }
     }
-    fallbackOffset++;
   }
 
-  // 365日分のカレンダー配列を構築（7月1日スタート）
-  for (let offset = 0; offset < 365; offset++) {
+  const tournamentsByOffset = new Map();
+  const startsByOffset = new Map();
+  const finalsByOffset = new Map();
+  const continuingTournaments = [];
+  if (plan && Array.isArray(plan.tournaments)) {
+    for (const t of plan.tournaments) {
+      if (t.continuesFromPrevSeason) {
+        continuingTournaments.push({
+          code: t.code,
+          name: t.name,
+          calYear: t.calYear,
+          seasonTiming: t.seasonTiming,
+          regions: t.regions,
+          maxTeams: t.maxTeams,
+          endOffset: t.endOffset
+        });
+      }
+      if (t.startsInSeason) {
+        if (!startsByOffset.has(t.startDayOffset)) startsByOffset.set(t.startDayOffset, []);
+        startsByOffset.get(t.startDayOffset).push({
+          code: t.code,
+          name: t.name,
+          calYear: t.calYear,
+          seasonTiming: t.seasonTiming,
+          regions: t.regions,
+          maxTeams: t.maxTeams
+        });
+      }
+      if (t.endsInSeason) {
+        if (!finalsByOffset.has(t.finalDayOffset)) finalsByOffset.set(t.finalDayOffset, []);
+        finalsByOffset.get(t.finalDayOffset).push({
+          code: t.code,
+          name: t.name,
+          calYear: t.calYear,
+          seasonTiming: t.seasonTiming,
+          regions: t.regions,
+          maxTeams: t.maxTeams
+        });
+      }
+      for (let o = t.startOffset; o <= t.endOffset; o++) {
+        if (!tournamentsByOffset.has(o)) tournamentsByOffset.set(o, []);
+        tournamentsByOffset.get(o).push(t);
+      }
+    }
+  }
+
+  for (let offset = 0; offset < totalDays; offset++) {
     const curDate = new Date(seasonYear, 6, 1 + offset);
     const y = curDate.getFullYear();
     const m = curDate.getMonth() + 1;
@@ -573,17 +600,19 @@ function generateSeasonCalendar(seasonYear, seasonSchedule, totalRounds = null) 
     // 移籍ウィンドウ判定（夏: 7/1〜8/31, 冬: 1/1〜1/31）
     const windowOpen = (m === 7) || (m === 8) || (m === 1);
     const isTransferDeadline = (m === 8 && d === 31) || (m === 1 && d === 31);
-    const isIntlBreakDay = (
-      (m === 9 && d >= 4 && d <= 8) ||
-      (m === 10 && d >= 9 && d <= 13) ||
-      (m === 11 && d >= 13 && d <= 17) ||
-      (m === 3 && d >= 19 && d <= 24)
-    );
+    const isIntlBreakDay = plan ? plan.intlBreakSet.has(offset) : false;
 
-    const matchIdx = matchdayOffsets.indexOf(offset);
+    const matchIdx = matchOffsetMap.has(offset) ? matchOffsetMap.get(offset) : -1;
     const isMatchDay = matchIdx !== -1 && matchIdx < targetRounds;
     const matchWeek = isMatchDay ? matchIdx + 1 : null;
-    const matchFixture = isMatchDay ? (seasonSchedule[matchIdx] || null) : null;
+    const matchFixture = isMatchDay && Array.isArray(seasonSchedule) ? (seasonSchedule[matchIdx] || null) : null;
+    const isFestive = Boolean(isMatchDay && plan && (offset === plan.boxingOff || offset === plan.newYearOff));
+
+    const dayTourns = tournamentsByOffset.get(offset) || [];
+    const summerTournamentBlocked = Boolean(plan && plan.summerTournamentSet.has(offset));
+    const tournamentDay = dayTourns.length > 0;
+    const tournamentCodes = dayTourns.map(t => t.code);
+    const primaryTourn = dayTourns[0] || null;
 
     let eventType = 'training';
     if (isMatchDay) {
@@ -592,7 +621,7 @@ function generateSeasonCalendar(seasonYear, seasonSchedule, totalRounds = null) 
       eventType = 'deadline';
     } else if (isIntlBreakDay) {
       eventType = 'intl';
-    } else if (matchdayOffsets.indexOf(offset - 1) !== -1) {
+    } else if (matchOffsetSet.has(offset - 1)) {
       eventType = 'recovery';
     }
 
@@ -613,6 +642,18 @@ function generateSeasonCalendar(seasonYear, seasonSchedule, totalRounds = null) 
       windowOpen,
       isTransferDeadline,
       isIntlBreak: isIntlBreakDay,
+      intlBreakStart: intlStartSet.has(offset),
+      intlBreakEnd: intlEndSet.has(offset),
+      intlBreakKey: intlKeyByOffset.get(offset) || null,
+      isFestive,
+      summerTournamentBlocked,
+      tournamentDay,
+      tournamentCode: primaryTourn ? primaryTourn.code : null,
+      tournamentName: primaryTourn ? primaryTourn.name : null,
+      tournamentCodes,
+      tournamentStarts: startsByOffset.get(offset) || null,
+      tournamentFinals: finalsByOffset.get(offset) || null,
+      continuingTournaments: offset === 0 && continuingTournaments.length > 0 ? continuingTournaments : null,
       eventType
     });
   }
@@ -1592,7 +1633,7 @@ function advanceCalendarDay(skipRender = false) {
       advanceChampionshipWeek();
       const d2Comp = gameState.competitions && gameState.competitions.championship;
       const d2Played = d2Comp ? (d2Comp.currentWeek || 0) : 0;
-      if (nextDay.dayOfWeek !== 6 && d2Played < 46) {
+      if ((nextDay.dayOfWeek === 2 || nextDay.dayOfWeek === 3) && d2Played < 46) {
         advanceChampionshipWeek();
       }
     }
@@ -2129,8 +2170,10 @@ function renderWeeklySchedule() {
       eventHtml = `<span class="day-event-badge day-event-match ${badgeCls}">${compBadge}vs ${oppCode} (${isHome ? 'H' : 'A'})</span>`;
     } else if (day.isTransferDeadline) {
       eventHtml = `<span class="day-event-badge day-event-market">市場最終日</span>`;
-    } else if (day.isIntlBreak || (day.month === 9 && day.day >= 4 && day.day <= 8) || (day.month === 10 && day.day >= 9 && day.day <= 13) || (day.month === 11 && day.day >= 13 && day.day <= 17) || (day.month === 3 && day.day >= 19 && day.day <= 24)) {
+    } else if ((gameState.calendarVersion >= 2 && day.isIntlBreak) || (gameState.calendarVersion < 2 && (day.isIntlBreak || (day.month === 9 && day.day >= 4 && day.day <= 8) || (day.month === 10 && day.day >= 9 && day.day <= 13) || (day.month === 11 && day.day >= 13 && day.day <= 17) || (day.month === 3 && day.day >= 19 && day.day <= 24)))) {
       eventHtml = `<span class="day-event-badge day-event-intl">代表ウィーク</span>`;
+    } else if (day.tournamentDay && day.tournamentCode) {
+      eventHtml = `<span class="day-event-badge day-event-intl">${day.tournamentCode}</span>`;
     } else if (day.windowOpen) {
       eventHtml = `<span class="day-event-market">移籍交渉期間</span>`;
     } else if (day.eventType === 'recovery') {
@@ -10436,6 +10479,9 @@ function startNextSeason() {
   if (typeof initSeasonCompetitions === 'function') {
     initSeasonCompetitions();
   }
+  if (typeof activateContinuingSummerTournaments === 'function') {
+    activateContinuingSummerTournaments();
+  }
   gameState.selectedCupRounds = {};
   gameState.selectedEuroScheduleRound = {};
   gameState.currentDayIndex = 0;
@@ -18605,6 +18651,8 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
   gameState.installments = [];
   gameState.sellOnRights = [];
   gameState.intlBreakState = null;
+  gameState.calendarVersion = 2;
+  gameState.nationalTournamentHistory = [];
   gameState.pendingBoardCrisis = false;
   gameState.pendingDeadlineOffer = false;
   gameState.deadlineDayState = null;
@@ -18722,6 +18770,9 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
   }
   if (typeof ensureClubRealismFields === 'function') {
     getAllManagedLeagueClubs().forEach(c => ensureClubRealismFields(c));
+  }
+  if (typeof activateContinuingSummerTournaments === 'function') {
+    activateContinuingSummerTournaments();
   }
   if (typeof allocateSeasonBudgets === 'function') {
     getAllManagedLeagueClubs().forEach(c => {
@@ -23002,7 +23053,9 @@ function buildContinuousCalendarCellsHtml(allDays, playerClub, inGameDayIndex, o
 
     // 特別イベント期日の判定
     let eventTagHtml = '';
-    const isIntlDay = Boolean(d.isIntlBreak) || (d.month === 9 && d.day >= 4 && d.day <= 8) || (d.month === 10 && d.day >= 9 && d.day <= 13) || (d.month === 11 && d.day >= 13 && d.day <= 17) || (d.month === 3 && d.day >= 19 && d.day <= 24);
+    const isIntlDay = (gameState.calendarVersion >= 2)
+      ? Boolean(d.isIntlBreak)
+      : (Boolean(d.isIntlBreak) || (d.month === 9 && d.day >= 4 && d.day <= 8) || (d.month === 10 && d.day >= 9 && d.day <= 13) || (d.month === 11 && d.day >= 13 && d.day <= 17) || (d.month === 3 && d.day >= 19 && d.day <= 24));
     if (d.isTransferDeadline) {
       eventTagHtml = '<div class="cal-event-tag" title="移籍市場閉幕 (デッドラインデー)">移籍閉幕</div>';
     } else if (d.month === 7 && d.day === 1) {
@@ -23011,6 +23064,8 @@ function buildContinuousCalendarCellsHtml(allDays, playerClub, inGameDayIndex, o
       eventTagHtml = '<div class="cal-event-tag" title="冬の移籍市場解禁">冬市場解禁</div>';
     } else if (isIntlDay) {
       eventTagHtml = '<div class="cal-event-tag cal-event-intl" title="代表ウィーク（代表招集期間・公式戦休止）">代表戦</div>';
+    } else if (d.tournamentDay && d.tournamentCode) {
+      eventTagHtml = `<div class="cal-event-tag cal-event-intl" title="${d.tournamentName || d.tournamentCode}">${d.tournamentCode}</div>`;
     }
 
     if (d.isCupMatchDay) {
@@ -24414,17 +24469,22 @@ function processSeasonEndFinanceAndPSR(sortedD1, sortedD2) {
   return { playerSponsorIncome };
 }
 
-function processInternationalBreakEvent(day) {
-  if (!day) return false;
-  const m = day.month;
-  const d = day.day;
-  const isBreakStart = (m === 9 && d === 4) || (m === 10 && d === 9) || (m === 11 && d === 13) || (m === 3 && d === 19);
-  const isBreakEnd = (m === 9 && d === 8) || (m === 10 && d === 13) || (m === 11 && d === 17) || (m === 3 && d === 24);
-  const playerClub = getPlayerClub();
-  if (!playerClub) return false;
-
-  if (isBreakStart) {
-    const called = [];
+function callUpSquadsForIntlBreak() {
+  const called = [];
+  if (typeof selectNationalSquad === 'function' && typeof NATIONAL_TEAM_STRENGTHS !== 'undefined') {
+    const clubs = getAllManagedLeagueClubs();
+    const getOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating : null;
+    for (const country of Object.keys(NATIONAL_TEAM_STRENGTHS)) {
+      const squad = selectNationalSquad(country, clubs, getOvr);
+      for (const item of squad) {
+        if (item && item.player) {
+          item.player.onIntlDuty = true;
+          if (!item.player.intlDutyCode) item.player.intlDutyCode = 'INTL';
+          if (item.club && item.club.isPlayer) called.push(item.player.name);
+        }
+      }
+    }
+  } else {
     for (const club of getAllManagedLeagueClubs()) {
       for (const p of (club.players || [])) {
         if (!p || p.isRetired || (p.injuryDays || 0) > 0) continue;
@@ -24436,10 +24496,32 @@ function processInternationalBreakEvent(day) {
         }
       }
     }
+  }
+  return called;
+}
+
+function processInternationalBreakEvent(day) {
+  if (!day) return false;
+  const m = day.month;
+  const d = day.day;
+  const isV2 = (typeof gameState !== 'undefined' && gameState && (gameState.calendarVersion || 1) >= 2);
+  const isBreakStart = isV2
+    ? Boolean(day.intlBreakStart)
+    : ((m === 9 && d === 4) || (m === 10 && d === 9) || (m === 11 && d === 13) || (m === 3 && d === 19));
+  const isBreakEnd = isV2
+    ? Boolean(day.intlBreakEnd)
+    : ((m === 9 && d === 8) || (m === 10 && d === 13) || (m === 11 && d === 17) || (m === 3 && d === 24));
+  const playerClub = getPlayerClub();
+  if (!playerClub) return false;
+
+  let anyTriggered = false;
+
+  if (isBreakStart) {
+    const called = callUpSquadsForIntlBreak();
     if (called.length > 0 && typeof addDailyLog === 'function') {
-      addDailyLog(`【代表ウィーク突入】自クラブから ${called.slice(0, 5).join(', ')}${called.length > 5 ? ` 他${called.length - 5}名` : ''} が各国代表に招集されました。`);
+      addDailyLog(`代表ウィーク突入：自クラブから ${called.slice(0, 5).join(', ')}${called.length > 5 ? ` 他${called.length - 5}名` : ''} が各国代表に招集されました。`);
+      anyTriggered = true;
     }
-    return called.length > 0;
   }
 
   if (isBreakEnd) {
@@ -24449,6 +24531,7 @@ function processInternationalBreakEvent(day) {
       for (const p of (club.players || [])) {
         if (p && p.onIntlDuty) {
           p.onIntlDuty = false;
+          p.intlDutyCode = null;
           p.fatigue = clamp((p.fatigue || 0) + randInt(12, 22), 0, 100);
           const riskMult = typeof getInjuryPronenessInfo === 'function' ? getInjuryPronenessInfo(p).riskMultiplier : 1.0;
           if (Math.random() < 0.035 * riskMult) {
@@ -24468,11 +24551,160 @@ function processInternationalBreakEvent(day) {
       }
     }
     if (returned.length > 0 && typeof addDailyLog === 'function') {
-      addDailyLog(`【代表ウィーク終了】代表組 ${returned.length}名がクラブへ帰還しました。${injuredNames.length > 0 ? `負傷帰還: ${injuredNames.join(', ')}` : '全員無事に合流しています。'}`);
+      addDailyLog(`代表ウィーク終了：代表組 ${returned.length}名がクラブへ帰還しました。${injuredNames.length > 0 ? `負傷帰還: ${injuredNames.join(', ')}` : '全員無事に合流しています。'}`);
+      anyTriggered = true;
     }
-    return returned.length > 0;
   }
-  return false;
+
+  if (typeof processInternationalTournamentEvents === 'function') {
+    if (processInternationalTournamentEvents(day)) anyTriggered = true;
+  }
+  return anyTriggered;
+}
+
+/**
+ * 国際大会（WCH / EUN / SAN / NCN / ACN / AFN）の開幕招集・決勝抽選・帰還処理
+ */
+function callUpSquadsForTournament(tDef) {
+  if (!tDef || typeof getTournamentParticipants !== 'function' || typeof selectNationalSquad !== 'function') return [];
+  const strengths = typeof NATIONAL_TEAM_STRENGTHS !== 'undefined' ? NATIONAL_TEAM_STRENGTHS : {};
+  const participants = getTournamentParticipants(tDef, strengths);
+  const clubs = getAllManagedLeagueClubs();
+  const getOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating : null;
+  const playerCalled = [];
+
+  for (const country of participants) {
+    const squad = selectNationalSquad(country, clubs, getOvr);
+    for (const item of squad) {
+      if (item && item.player) {
+        item.player.onIntlDuty = true;
+        item.player.intlDutyCode = tDef.code;
+        if (item.club && item.club.isPlayer) playerCalled.push(item.player.name);
+      }
+    }
+  }
+  return playerCalled;
+}
+
+/**
+ * 7/1のシーズン開始時点で前年度から継続している夏大会（WCH/EUN等）の代表招集状態を同期
+ */
+function activateContinuingSummerTournaments() {
+  if (!Array.isArray(gameState.calendar) || gameState.calendar.length === 0) return;
+  const firstDay = gameState.calendar[0];
+  if (!firstDay || !Array.isArray(firstDay.continuingTournaments)) return;
+  for (const tDef of firstDay.continuingTournaments) {
+    const called = callUpSquadsForTournament(tDef);
+    if (typeof addDailyLog === 'function') {
+      const msg = called.length > 0
+        ? `${tDef.name}（${tDef.code}）開催中：自クラブから ${called.slice(0, 4).join(', ')}${called.length > 4 ? ` 他${called.length - 4}名` : ''} が代表参加中です。`
+        : `${tDef.name}（${tDef.code}）が開催中です。`;
+      addDailyLog(msg);
+    }
+  }
+}
+
+function processInternationalTournamentEvents(day) {
+  if (!day) return false;
+  let triggered = false;
+  const strengths = typeof NATIONAL_TEAM_STRENGTHS !== 'undefined' ? NATIONAL_TEAM_STRENGTHS : {};
+  const jaName = (c) => (typeof getCountryNameJa === 'function' ? getCountryNameJa(c) : c);
+
+  if (Array.isArray(day.tournamentStarts)) {
+    for (const tDef of day.tournamentStarts) {
+      const playerCalled = callUpSquadsForTournament(tDef);
+      if (tDef.seasonTiming === 'winter' && typeof optimizeClubStarters === 'function') {
+        for (const club of getAllManagedLeagueClubs()) {
+          optimizeClubStarters(club, 'league');
+        }
+      }
+      if (typeof addDailyLog === 'function') {
+        const callInfo = playerCalled.length > 0
+          ? `自クラブから ${playerCalled.slice(0, 4).join(', ')}${playerCalled.length > 4 ? ` 他${playerCalled.length - 4}名` : ''} が招集されました。`
+          : '自クラブからの招集はありません。';
+        addDailyLog(`${tDef.name}（${tDef.code}）開幕：${callInfo}`);
+      }
+      if (typeof addNewsItem === 'function') {
+        addNewsItem({
+          category: 'カップ',
+          headline: `${tDef.calYear}年 ${tDef.name}（${tDef.code}）が開幕`,
+          body: playerCalled.length > 0
+            ? `各国代表による${tDef.name}が開幕。自クラブからは ${playerCalled.join(', ')} が招集されてチームを離れた。`
+            : `各国代表による${tDef.name}が開幕し、頂点を目指す戦いが始まった。`,
+          highlight: tDef.code === 'WCH' || playerCalled.length > 0
+        });
+      }
+      if (playerCalled.length > 0) triggered = true;
+    }
+  }
+
+  if (Array.isArray(day.tournamentFinals)) {
+    if (!Array.isArray(gameState.nationalTournamentHistory)) {
+      gameState.nationalTournamentHistory = [];
+    }
+    for (const tDef of day.tournamentFinals) {
+      const alreadySaved = gameState.nationalTournamentHistory.some(
+        h => h && h.year === tDef.calYear && h.code === tDef.code
+      );
+      let podiumRes = null;
+      if (!alreadySaved && typeof getTournamentParticipants === 'function' && typeof drawTournamentPodium === 'function') {
+        const participants = getTournamentParticipants(tDef, strengths);
+        podiumRes = drawTournamentPodium(tDef.code, tDef.calYear, participants, strengths);
+        gameState.nationalTournamentHistory.unshift({
+          year: tDef.calYear,
+          code: tDef.code,
+          name: tDef.name,
+          winner: podiumRes.winner,
+          runnerUp: podiumRes.runnerUp,
+          podium: podiumRes.podium
+        });
+        if (gameState.nationalTournamentHistory.length > 60) {
+          gameState.nationalTournamentHistory = gameState.nationalTournamentHistory.slice(0, 60);
+        }
+      }
+
+      // 該当大会の代表選手を帰還させ、夏大会後は十分な休養を付与
+      const returned = [];
+      for (const club of getAllManagedLeagueClubs()) {
+        for (const p of (club.players || [])) {
+          if (p && p.onIntlDuty && (!p.intlDutyCode || p.intlDutyCode === tDef.code)) {
+            p.onIntlDuty = false;
+            p.intlDutyCode = null;
+            if (tDef.seasonTiming === 'summer') {
+              p.fatigue = 0;
+            } else {
+              p.fatigue = clamp((p.fatigue || 0) + randInt(10, 20), 0, 100);
+            }
+            if (club.isPlayer) returned.push(p.name);
+          }
+        }
+      }
+      if (tDef.seasonTiming === 'winter' && typeof optimizeClubStarters === 'function') {
+        for (const club of getAllManagedLeagueClubs()) {
+          optimizeClubStarters(club, 'league');
+        }
+      }
+
+      if (podiumRes && podiumRes.winner) {
+        const wJa = jaName(podiumRes.winner);
+        const rJa = podiumRes.runnerUp ? jaName(podiumRes.runnerUp) : '-';
+        if (typeof addDailyLog === 'function') {
+          addDailyLog(`${tDef.name}（${tDef.code}）閉幕：${wJa}が優勝（準優勝: ${rJa}）。${returned.length > 0 ? `自クラブ代表 ${returned.length}名が帰還しました。` : ''}`);
+        }
+        if (typeof addNewsItem === 'function') {
+          addNewsItem({
+            category: 'カップ',
+            headline: `${tDef.calYear}年 ${tDef.name}（${tDef.code}）、${wJa}が優勝`,
+            body: `${tDef.name}の決勝が行われ、${wJa}が${rJa}を抑えて栄冠を掴んだ。上位4か国: ${podiumRes.podium.map(jaName).join('、')}。`,
+            highlight: tDef.code === 'WCH' || returned.length > 0
+          });
+        }
+        triggered = true;
+      }
+    }
+  }
+
+  return triggered;
 }
 
 function openBoardCrisisModal() {

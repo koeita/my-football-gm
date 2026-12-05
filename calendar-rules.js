@@ -1,0 +1,824 @@
+/**
+ * 年度非依存の現実準拠カレンダー・国際大会スケジュール規則
+ * ブラウザ（グローバル関数）および Node.js（module.exports）の両方で利用可能
+ */
+(function (root) {
+  'use strict';
+
+  const CALENDAR_RULES_VERSION = 2;
+
+  /**
+   * ローカル日付を生成（month は 1-12）
+   */
+  function makeLocalDate(year, month, day) {
+    return new Date(year, month - 1, day, 0, 0, 0, 0);
+  }
+
+  /**
+   * 2つの日付のカレンダー日数差（dateB - dateA、UTC基準でDSTズレを防止）
+   */
+  function diffDays(dateA, dateB) {
+    const utcA = Date.UTC(dateA.getFullYear(), dateA.getMonth(), dateA.getDate());
+    const utcB = Date.UTC(dateB.getFullYear(), dateB.getMonth(), dateB.getDate());
+    return Math.round((utcB - utcA) / 86400000);
+  }
+
+  /**
+   * 指定日以降で最初に到来する targetDow（0:日〜6:土）の日付を返す
+   */
+  function firstWeekdayOnOrAfter(year, month, day, targetDow) {
+    const base = makeLocalDate(year, month, day);
+    const curDow = base.getDay();
+    const delta = (targetDow - curDow + 7) % 7;
+    return makeLocalDate(year, month, day + delta);
+  }
+
+  /**
+   * 指定日以前で最後に到来した targetDow（0:日〜6:土）の日付を返す
+   */
+  function lastWeekdayOnOrBefore(year, month, day, targetDow) {
+    const base = makeLocalDate(year, month, day);
+    const curDow = base.getDay();
+    const delta = (curDow - targetDow + 7) % 7;
+    return makeLocalDate(year, month, day - delta);
+  }
+
+  /**
+   * 指定月の第n指定曜日を返す（n は 1始まり）
+   */
+  function nthWeekdayOfMonth(year, month, targetDow, n) {
+    const first = firstWeekdayOnOrAfter(year, month, 1, targetDow);
+    return makeLocalDate(first.getFullYear(), first.getMonth() + 1, first.getDate() + (n - 1) * 7);
+  }
+
+  /**
+   * シーズン基準日（seasonYear年7月1日）からのオフセット日数を返す
+   */
+  function dayOffsetFromJuly1(seasonYear, date) {
+    return diffDays(makeLocalDate(seasonYear, 7, 1), date);
+  }
+
+  /**
+   * シーズン日数（通常365日、2/29を含む年度は366日）
+   */
+  function getSeasonTotalDays(seasonYear) {
+    return diffDays(makeLocalDate(seasonYear, 7, 1), makeLocalDate(seasonYear + 1, 7, 1));
+  }
+
+  /**
+   * 指定暦年（calYear）に開催される国際大会（架空名称）一覧を返す
+   * - WCH: calYear % 4 === 2 (2026, 2030, ...) 6/10〜6/16の木曜開幕、39日間（日曜決勝）
+   * - EUN / SAN / NCN: calYear % 4 === 0 (2028, 2032, ...) 6/9〜6/15の金曜開幕、31日間（日曜決勝）
+   * - ACN: calYear % 4 === 0 (2028, 2032, ...) 1/3〜1/9の土曜開幕、29日間（土曜決勝）
+   * - AFN: calYear % 2 === 1 (2027, 2029, 2031, ...) 1/3〜1/9の土曜開幕、29日間（土曜決勝）
+   */
+  function getInternationalTournamentsForCalendarYear(calYear) {
+    const list = [];
+
+    // 1月大会：アジア選手権 (ACN) — 2028年から4年おき偶数年
+    if (calYear % 4 === 0) {
+      const start = firstWeekdayOnOrAfter(calYear, 1, 3, 6);
+      const end = makeLocalDate(start.getFullYear(), start.getMonth() + 1, start.getDate() + 28);
+      list.push({
+        code: 'ACN',
+        name: 'アジア選手権',
+        calYear,
+        seasonTiming: 'winter',
+        blocksClubMatches: false,
+        regions: ['ASIA_OCEANIA'],
+        maxTeams: null,
+        startDate: start,
+        endDate: end
+      });
+    }
+
+    // 1月大会：アフリカ選手権 (AFN) — 奇数年開催
+    if (calYear % 2 === 1) {
+      const start = firstWeekdayOnOrAfter(calYear, 1, 3, 6);
+      const end = makeLocalDate(start.getFullYear(), start.getMonth() + 1, start.getDate() + 28);
+      list.push({
+        code: 'AFN',
+        name: 'アフリカ選手権',
+        calYear,
+        seasonTiming: 'winter',
+        blocksClubMatches: false,
+        regions: ['AFRICA'],
+        maxTeams: null,
+        startDate: start,
+        endDate: end
+      });
+    }
+
+    // 夏大会：世界選手権 (WCH) — 2026, 2030, ...
+    if (calYear % 4 === 2) {
+      const start = firstWeekdayOnOrAfter(calYear, 6, 10, 4); // 木曜開幕（2026年は6/11）
+      const end = makeLocalDate(start.getFullYear(), start.getMonth() + 1, start.getDate() + 38); // 日曜決勝（2026年は7/19）
+      list.push({
+        code: 'WCH',
+        name: '世界選手権',
+        calYear,
+        seasonTiming: 'summer',
+        blocksClubMatches: true,
+        regions: ['ALL'],
+        maxTeams: 48,
+        startDate: start,
+        endDate: end
+      });
+    }
+
+    // 夏大会：欧州・南米・北中米選手権 (EUN / SAN / NCN) — 2028, 2032, ...
+    if (calYear % 4 === 0) {
+      const start = firstWeekdayOnOrAfter(calYear, 6, 9, 5); // 金曜開幕
+      const end = makeLocalDate(start.getFullYear(), start.getMonth() + 1, start.getDate() + 30); // 日曜決勝
+      const summerDefs = [
+        { code: 'EUN', name: '欧州選手権', regions: ['EUROPE'] },
+        { code: 'SAN', name: '南米選手権', regions: ['SOUTH_AMERICA'] },
+        { code: 'NCN', name: '北中米選手権', regions: ['NORTH_AMERICA'] }
+      ];
+      for (const sd of summerDefs) {
+        list.push({
+          code: sd.code,
+          name: sd.name,
+          calYear,
+          seasonTiming: 'summer',
+          blocksClubMatches: true,
+          regions: sd.regions,
+          maxTeams: null,
+          startDate: start,
+          endDate: end
+        });
+      }
+    }
+
+    return list;
+  }
+
+  /**
+   * シーズン（seasonYear/7/1 〜 seasonYear+1/6/30）に重なる国際大会をすべて取得
+   */
+  function getSeasonTournaments(seasonYear) {
+    const totalDays = getSeasonTotalDays(seasonYear);
+    const seasonStart = makeLocalDate(seasonYear, 7, 1);
+    const seasonEnd = makeLocalDate(seasonYear + 1, 6, 30);
+
+    const candidates = [
+      ...getInternationalTournamentsForCalendarYear(seasonYear),
+      ...getInternationalTournamentsForCalendarYear(seasonYear + 1)
+    ];
+
+    const results = [];
+    for (const t of candidates) {
+      const sOff = dayOffsetFromJuly1(seasonYear, t.startDate);
+      const eOff = dayOffsetFromJuly1(seasonYear, t.endDate);
+      if (eOff < 0 || sOff >= totalDays) continue;
+
+      const clampedStart = Math.max(0, sOff);
+      const clampedEnd = Math.min(totalDays - 1, eOff);
+      results.push({
+        code: t.code,
+        name: t.name,
+        calYear: t.calYear,
+        seasonTiming: t.seasonTiming,
+        blocksClubMatches: t.blocksClubMatches,
+        regions: t.regions,
+        maxTeams: t.maxTeams,
+        actualStartDate: t.startDate,
+        actualEndDate: t.endDate,
+        startOffset: clampedStart,
+        endOffset: clampedEnd,
+        startsInSeason: sOff >= 0 && sOff < totalDays,
+        startDayOffset: sOff,
+        endsInSeason: eOff >= 0 && eOff < totalDays,
+        finalDayOffset: eOff,
+        continuesFromPrevSeason: sOff < 0 && eOff >= 0,
+        seasonStart,
+        seasonEnd
+      });
+    }
+    return results;
+  }
+
+  /**
+   * 国際基準ウィンドウ準拠の代表ウィーク4窓を取得（すべて金曜〜火曜で土曜を必ず含む）
+   */
+  function getIntlWindows(seasonYear) {
+    const defs = [
+      { key: 'sep', sat: firstWeekdayOnOrAfter(seasonYear, 9, 4, 6) },
+      { key: 'oct', sat: firstWeekdayOnOrAfter(seasonYear, 10, 9, 6) },
+      { key: 'nov', sat: firstWeekdayOnOrAfter(seasonYear, 11, 13, 6) },
+      { key: 'mar', sat: firstWeekdayOnOrAfter(seasonYear + 1, 3, 21, 6) }
+    ];
+    return defs.map(def => {
+      const satOff = dayOffsetFromJuly1(seasonYear, def.sat);
+      return {
+        key: def.key,
+        saturdayOffset: satOff,
+        startOffset: satOff - 1, // 金曜
+        endOffset: satOff + 3    // 火曜
+      };
+    });
+  }
+
+  /**
+   * リーグの開幕土曜・最終節土曜の目標範囲を取得
+   */
+  function getLeagueSeasonBounds(seasonYear, totalRounds) {
+    const isD2 = (totalRounds || 38) > 38;
+    const hasPriorSummerMajor = (seasonYear % 4 === 2) || (seasonYear % 4 === 0);
+    const hasNextSummerMajor = ((seasonYear + 1) % 4 === 2) || ((seasonYear + 1) % 4 === 0);
+
+    let openDate;
+    let closeDate;
+
+    if (isD2) {
+      openDate = hasPriorSummerMajor
+        ? firstWeekdayOnOrAfter(seasonYear, 8, 15, 6)
+        : firstWeekdayOnOrAfter(seasonYear, 8, 8, 6);
+      // 2部は5月上旬（5/2〜5/8の土曜）
+      closeDate = firstWeekdayOnOrAfter(seasonYear + 1, 5, 2, 6);
+    } else {
+      openDate = hasPriorSummerMajor
+        ? firstWeekdayOnOrAfter(seasonYear, 8, 22, 6)
+        : firstWeekdayOnOrAfter(seasonYear, 8, 15, 6);
+      // 1部は通常5月第3〜4週（5/18〜5/24）、次夏に大会があれば5月第3週（5/14〜5/20）
+      closeDate = hasNextSummerMajor
+        ? firstWeekdayOnOrAfter(seasonYear + 1, 5, 14, 6)
+        : firstWeekdayOnOrAfter(seasonYear + 1, 5, 18, 6);
+    }
+
+    return {
+      isD2,
+      hasPriorSummerMajor,
+      hasNextSummerMajor,
+      openDate,
+      closeDate,
+      openOffset: dayOffsetFromJuly1(seasonYear, openDate),
+      closeOffset: dayOffsetFromJuly1(seasonYear, closeDate)
+    };
+  }
+
+  /**
+   * 指定日が既存試合と最低 minDiff 日（既定3日=中2日）離れているか検査
+   */
+  function isRestGapOk(dayIndex, occupiedDayIndices, minDiff = 3) {
+    if (!occupiedDayIndices) return true;
+    if (occupiedDayIndices instanceof Set) {
+      for (const other of occupiedDayIndices) {
+        if (Math.abs(dayIndex - other) < minDiff) return false;
+      }
+      return true;
+    }
+    for (let i = 0; i < occupiedDayIndices.length; i++) {
+      if (Math.abs(dayIndex - occupiedDayIndices[i]) < minDiff) return false;
+    }
+    return true;
+  }
+
+  /**
+   * 週番号（月曜始まり、オフセット0=7/1の曜日を利用して均一に週分割）
+   */
+  function getWeekIndex(seasonYear, offset) {
+    const july1Dow = makeLocalDate(seasonYear, 7, 1).getDay(); // 0=日..6=土
+    const monBased = (july1Dow + 6) % 7; // 月=0..日=6
+    return Math.floor((offset + monBased) / 7);
+  }
+
+  /**
+   * シーズン全体の全スロット計画（代表ウィーク・国際大会・WCT・N-CUP・L-CUP・欧州コンペ・リーグ戦）を算出
+   * すべての試合間で最低中2日（日付差>=3日）、代表ウィーク/夏大会中の公式戦ゼロを保証する
+   */
+  function planSeasonSlots(seasonYear, totalRounds = 38, options = {}) {
+    const targetRounds = totalRounds || 38;
+    const isD2 = targetRounds > 38;
+    const playerEuroCompKey = options.playerEuroCompKey || 'championsCup';
+    const playerEuroCode =
+      playerEuroCompKey === 'europaCup' ? 'EPC' :
+      playerEuroCompKey === 'conferenceCup' ? 'ECS' : 'ECT';
+
+    const totalDays = getSeasonTotalDays(seasonYear);
+    const dayDates = new Array(totalDays);
+    for (let o = 0; o < totalDays; o++) {
+      dayDates[o] = makeLocalDate(seasonYear, 7, 1 + o);
+    }
+
+    const intlWindows = getIntlWindows(seasonYear);
+    const tournaments = getSeasonTournaments(seasonYear);
+    const bounds = getLeagueSeasonBounds(seasonYear, targetRounds);
+
+    // 1. 禁止日（代表ウィーク・夏国際大会期間）および冬大会期間を収集
+    const blockedSet = new Set();
+    const intlBreakSet = new Set();
+    const summerTournamentSet = new Set();
+    const winterTournamentSet = new Set();
+
+    for (const w of intlWindows) {
+      for (let o = w.startOffset; o <= w.endOffset; o++) {
+        if (o >= 0 && o < totalDays) {
+          intlBreakSet.add(o);
+          blockedSet.add(o);
+        }
+      }
+    }
+
+    for (const t of tournaments) {
+      for (let o = t.startOffset; o <= t.endOffset; o++) {
+        if (t.blocksClubMatches) {
+          summerTournamentSet.add(o);
+          blockedSet.add(o);
+        } else {
+          winterTournamentSet.add(o);
+        }
+      }
+    }
+
+    // 予約済み全試合（中2日チェック・同一日衝突チェック用）
+    const occupied = new Set();
+    const euroOccupiedWeeks = new Set();
+    const ncupOccupiedWeeks = new Set();
+    const lcupOccupiedWeeks = new Set();
+
+    // 2. N-CUP（週末・土曜開催の5ラウンド: R32, R16, QF, SF, FINAL）を最優先予約
+    // D1なら最終節の1週前がFINAL。D2ならD2最終節(5/2-8)の翌週土曜(5/9-15)がFINAL
+    const ncupFinalSatOffset = isD2
+      ? dayOffsetFromJuly1(seasonYear, firstWeekdayOnOrAfter(seasonYear + 1, 5, 9, 6))
+      : bounds.closeOffset - 7;
+
+    const ncupTargets = [
+      { roundKey: 'R32', label: 'N-CUP 1回戦', targetDate: firstWeekdayOnOrAfter(seasonYear + 1, 1, 4, 6), minSat: firstWeekdayOnOrAfter(seasonYear + 1, 1, 4, 6), maxSat: firstWeekdayOnOrAfter(seasonYear + 1, 1, 18, 6) },
+      { roundKey: 'R16', label: 'N-CUP 2回戦', targetDate: firstWeekdayOnOrAfter(seasonYear + 1, 2, 1, 6), minSat: firstWeekdayOnOrAfter(seasonYear + 1, 1, 25, 6), maxSat: firstWeekdayOnOrAfter(seasonYear + 1, 2, 14, 6) },
+      { roundKey: 'QF', label: 'N-CUP 準々決勝', targetDate: firstWeekdayOnOrAfter(seasonYear + 1, 3, 7, 6), minSat: firstWeekdayOnOrAfter(seasonYear + 1, 3, 1, 6), maxSat: firstWeekdayOnOrAfter(seasonYear + 1, 3, 20, 6) },
+      { roundKey: 'SF', label: 'N-CUP 準決勝', targetDate: firstWeekdayOnOrAfter(seasonYear + 1, 4, 11, 6), minSat: firstWeekdayOnOrAfter(seasonYear + 1, 4, 4, 6), maxSat: firstWeekdayOnOrAfter(seasonYear + 1, 4, 25, 6) },
+      { roundKey: 'FINAL', label: 'N-CUP 決勝', targetDate: dayDates[ncupFinalSatOffset], minSat: makeLocalDate(seasonYear + 1, 5, 2), maxSat: makeLocalDate(seasonYear + 1, 5, 23) }
+    ];
+
+    const ncupSlots = [];
+    let prevNcupOff = -1;
+    for (const nt of ncupTargets) {
+      const idealOff = dayOffsetFromJuly1(seasonYear, nt.targetDate);
+      const minOff = Math.max(prevNcupOff + 7, dayOffsetFromJuly1(seasonYear, nt.minSat));
+      const maxOff = Math.min(totalDays - 1, dayOffsetFromJuly1(seasonYear, nt.maxSat));
+      let bestOff = -1;
+      let bestDist = 9999;
+      for (let o = minOff; o <= maxOff; o++) {
+        if (dayDates[o].getDay() !== 6) continue;
+        if (blockedSet.has(o)) continue;
+        if (!isRestGapOk(o, occupied, 3)) continue;
+        // D2最終節と同日にはしない
+        if (o === bounds.closeOffset) continue;
+        const dist = Math.abs(o - idealOff);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestOff = o;
+        }
+      }
+      if (bestOff === -1) {
+        // フォールバック：期間内で空いている土曜
+        for (let o = prevNcupOff + 7; o < totalDays; o++) {
+          if (dayDates[o].getDay() === 6 && !blockedSet.has(o) && o !== bounds.closeOffset && isRestGapOk(o, occupied, 3)) {
+            bestOff = o;
+            break;
+          }
+        }
+      }
+      if (bestOff !== -1) {
+        occupied.add(bestOff);
+        ncupOccupiedWeeks.add(getWeekIndex(seasonYear, bestOff));
+        prevNcupOff = bestOff;
+        ncupSlots.push({
+          dayIndex: bestOff,
+          compType: 'nationalCup',
+          roundKey: nt.roundKey,
+          label: nt.label,
+          code: 'N-CUP'
+        });
+      }
+    }
+
+    // 3. Festive リーグ節（12/26 ボクシングデー・1/1 元日）と 開幕土曜・最終節土曜の予約
+    const boxingOff = dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 12, 26));
+    const newYearOff = dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 1, 1));
+    const fixedLeagueOffsets = new Set([bounds.openOffset, bounds.closeOffset]);
+    if (!blockedSet.has(boxingOff) && isRestGapOk(boxingOff, occupied, 3)) {
+      fixedLeagueOffsets.add(boxingOff);
+    }
+    if (!blockedSet.has(newYearOff) && isRestGapOk(newYearOff, occupied, 3)) {
+      fixedLeagueOffsets.add(newYearOff);
+    }
+    for (const fl of fixedLeagueOffsets) {
+      occupied.add(fl);
+    }
+
+    // 4. 欧州コンペ（MD1〜MD8, PO, R16, QF, SF, FINAL）13スロット
+    // ECT = 火・水 ([2, 3]), 決勝は土曜（D1最終節の翌週土曜）
+    // EPC / ECS = 木 ([4]), 決勝は水曜（EPC=D1最終節の週または翌週、ECS=翌週水曜）
+    const isThursdayEuro = (playerEuroCompKey === 'europaCup' || playerEuroCompKey === 'conferenceCup');
+    const euroLeagueDows = isThursdayEuro ? [4] : [2, 3];
+
+    // 基準となるD1最終節オフセット（D2参加クラブであっても欧州戦決勝は5月第4〜最終週基準）
+    const hasNextSummerMajor = bounds.hasNextSummerMajor;
+    const d1CloseForEuro = isD2
+      ? dayOffsetFromJuly1(seasonYear, hasNextSummerMajor
+          ? firstWeekdayOnOrAfter(seasonYear + 1, 5, 14, 6)
+          : firstWeekdayOnOrAfter(seasonYear + 1, 5, 18, 6))
+      : bounds.closeOffset;
+
+    const sepSat = intlWindows[0].saturdayOffset;
+    const octSat = intlWindows[1].saturdayOffset;
+    const novSat = intlWindows[2].saturdayOffset;
+    const marSat = intlWindows[3].saturdayOffset;
+
+    // 各ラウンドの理想基準日（すべて代表ウィークとの位置関係・月第n週に基づく）
+    const euroPlanDefs = [
+      { compType: 'euroLeaguePhase', md: 1, label: `${playerEuroCode} MD1`, targetOff: sepSat + 10, minOff: sepSat + 7, maxOff: octSat - 10, dows: euroLeagueDows },
+      { compType: 'euroLeaguePhase', md: 2, label: `${playerEuroCode} MD2`, targetOff: octSat - 10, minOff: sepSat + 14, maxOff: octSat - 3, dows: euroLeagueDows },
+      { compType: 'euroLeaguePhase', md: 3, label: `${playerEuroCode} MD3`, targetOff: octSat + 10, minOff: octSat + 6, maxOff: novSat - 10, dows: euroLeagueDows },
+      { compType: 'euroLeaguePhase', md: 4, label: `${playerEuroCode} MD4`, targetOff: novSat - 10, minOff: octSat + 13, maxOff: novSat - 3, dows: euroLeagueDows },
+      { compType: 'euroLeaguePhase', md: 5, label: `${playerEuroCode} MD5`, targetOff: novSat + 10, minOff: novSat + 6, maxOff: boxingOff - 14, dows: euroLeagueDows },
+      { compType: 'euroLeaguePhase', md: 6, label: `${playerEuroCode} MD6`, targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 12, 9)), minOff: novSat + 13, maxOff: boxingOff - 5, dows: euroLeagueDows },
+      { compType: 'euroLeaguePhase', md: 7, label: `${playerEuroCode} MD7`, targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 1, 21)), minOff: newYearOff + 14, maxOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 1, 25)), dows: euroLeagueDows },
+      { compType: 'euroLeaguePhase', md: 8, label: `${playerEuroCode} MD8`, targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 1, 28)), minOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 1, 24)), maxOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 2, 2)), dows: euroLeagueDows },
+      { compType: 'euroPlayoff', roundKey: null, label: `${playerEuroCode} 決勝T進出PO`, targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 2, 18)), minOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 2, 10)), maxOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 2, 26)), dows: euroLeagueDows },
+      { compType: playerEuroCompKey, roundKey: 'R16', label: `${playerEuroCode} 決勝T 1回戦`, targetOff: marSat - 10, minOff: marSat - 17, maxOff: marSat - 3, dows: euroLeagueDows },
+      { compType: playerEuroCompKey, roundKey: 'QF', label: `${playerEuroCode} 準々決勝`, targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 4, 8)), minOff: marSat + 6, maxOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 4, 21)), dows: euroLeagueDows },
+      { compType: playerEuroCompKey, roundKey: 'SF', label: `${playerEuroCode} 準決勝`, targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 4, 30)), minOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 4, 22)), maxOff: d1CloseForEuro - 9, dows: euroLeagueDows },
+      {
+        compType: playerEuroCompKey,
+        roundKey: 'FINAL',
+        label: `${playerEuroCode} 決勝`,
+        targetOff: playerEuroCompKey === 'championsCup'
+          ? d1CloseForEuro + 7
+          : (playerEuroCompKey === 'europaCup' ? d1CloseForEuro + 4 : d1CloseForEuro + 11),
+        minOff: d1CloseForEuro + 3,
+        maxOff: Math.min(totalDays - 1, d1CloseForEuro + 21),
+        dows: playerEuroCompKey === 'championsCup' ? [6] : [3]
+      }
+    ];
+
+    // 欧州木曜戦が入った週の週末を日曜に移した際、日曜がその後の代表ウィーク（金〜火）と被らないよう
+    // 「木曜日の3日後（日曜）が代表ウィークやN-CUPでないこと」も保証する
+    const isEuroCandidateValid = (o, prevEuroOff, dows) => {
+      if (o <= prevEuroOff || o < 0 || o >= totalDays) return false;
+      if (!dows.includes(dayDates[o].getDay())) return false;
+      if (blockedSet.has(o)) return false;
+      if (!isRestGapOk(o, occupied, 3)) return false;
+      // Festive近接期間（12/23〜1/3）のミッドウィークは避ける
+      if (o >= boxingOff - 3 && o <= newYearOff + 2) return false;
+      const wIdx = getWeekIndex(seasonYear, o);
+      if (euroOccupiedWeeks.has(wIdx)) return false;
+      // 同一週にすでにN-CUPがある場合：木曜欧州戦＋土曜N-CUPは中1日(差2日)になりNG
+      if (ncupOccupiedWeeks.has(wIdx)) return false;
+      // 木曜欧州戦の場合、その週の日曜(o+3)に代表ウィーク(金曜開始)が重ならないようにする
+      if (dayDates[o].getDay() === 4 && blockedSet.has(o + 3)) return false;
+      // さらに木曜欧州戦の翌週火曜等に代表ウィークが終わったばかりという関係はOKだが、直前の火水と衝突しないよう確認
+      return true;
+    };
+
+    const euroSlots = [];
+    const thursdayLeagueSundays = new Set(); // 木曜欧州戦の週にリーグを日曜へ寄せるためのマップ
+    let prevEuroOff = -1;
+
+    for (const ep of euroPlanDefs) {
+      let bestOff = -1;
+      let bestDist = 9999;
+      for (let o = Math.max(prevEuroOff + 1, ep.minOff); o <= Math.min(totalDays - 1, ep.maxOff); o++) {
+        if (!isEuroCandidateValid(o, prevEuroOff, ep.dows)) continue;
+        // 前の欧州戦から最低6日は離す（同一週や連日防止）
+        if (prevEuroOff !== -1 && o - prevEuroOff < 6) continue;
+        const dist = Math.abs(o - ep.targetOff);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestOff = o;
+        }
+      }
+      // 緩和検索（範囲外でも条件を満たす最近傍）
+      if (bestOff === -1) {
+        for (let o = Math.max(prevEuroOff + 6, bounds.openOffset + 7); o < totalDays; o++) {
+          if (!isEuroCandidateValid(o, prevEuroOff, ep.dows)) continue;
+          const dist = Math.abs(o - ep.targetOff);
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestOff = o;
+          }
+        }
+      }
+      if (bestOff !== -1) {
+        occupied.add(bestOff);
+        const wIdx = getWeekIndex(seasonYear, bestOff);
+        euroOccupiedWeeks.add(wIdx);
+        prevEuroOff = bestOff;
+        if (dayDates[bestOff].getDay() === 4 && bestOff + 3 < totalDays) {
+          // この週の週末リーグ候補は土曜(o+2)ではなく日曜(o+3)を使う
+          thursdayLeagueSundays.add(wIdx);
+        }
+        euroSlots.push({
+          dayIndex: bestOff,
+          compType: ep.compType,
+          roundKey: ep.roundKey || null,
+          euroMd: ep.md || null,
+          label: ep.label,
+          code: playerEuroCode
+        });
+      }
+    }
+
+    // 5. L-CUP（5ラウンド: R32, R16, QF, SF, FINAL）
+    // R32〜SFは火・水曜（欧州戦・代表ウィークのない週）、FINALは2月下旬〜3月上旬の週末（日曜または土曜）
+    const lcupTargets = [
+      { roundKey: 'R32', label: 'L-CUP 1回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 9, 23)), minOff: bounds.openOffset + 10, maxOff: novSat - 14, dows: [2, 3] },
+      { roundKey: 'R16', label: 'L-CUP 2回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 10, 28)), minOff: sepSat + 14, maxOff: boxingOff - 21, dows: [2, 3] },
+      { roundKey: 'QF', label: 'L-CUP 準々決勝', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 12, 16)), minOff: novSat + 7, maxOff: boxingOff - 3, dows: [2, 3] },
+      { roundKey: 'SF', label: 'L-CUP 準決勝', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 1, 13)), minOff: newYearOff + 6, maxOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 2, 14)), dows: [2, 3] },
+      { roundKey: 'FINAL', label: 'L-CUP 決勝', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 2, 28)), minOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 2, 18)), maxOff: marSat - 5, dows: [0, 6, 3, 2] }
+    ];
+
+    const lcupSlots = [];
+    let prevLcupOff = -1;
+    for (const lt of lcupTargets) {
+      let bestOff = -1;
+      let bestScore = 999999;
+      for (let o = Math.max(prevLcupOff + 7, lt.minOff); o <= Math.min(totalDays - 1, lt.maxOff); o++) {
+        const dow = dayDates[o].getDay();
+        if (!lt.dows.includes(dow)) continue;
+        if (blockedSet.has(o)) continue;
+        if (!isRestGapOk(o, occupied, 3)) continue;
+        if (o >= boxingOff - 2 && o <= newYearOff + 2) continue;
+        const wIdx = getWeekIndex(seasonYear, o);
+        if (lt.roundKey !== 'FINAL') {
+          if (euroOccupiedWeeks.has(wIdx) || lcupOccupiedWeeks.has(wIdx)) continue;
+          // 木曜欧州戦やN-CUPと週が被る場合、中2日はチェック済みだが同週1ミッドウィーク制約を優先
+          if (ncupOccupiedWeeks.has(wIdx)) continue;
+        } else {
+          // FINAL は日曜（または土曜）を強く優先（週末にN-CUPもリーグも置かないようにできる）
+          if (ncupOccupiedWeeks.has(wIdx)) continue;
+        }
+        const dowPenalty = lt.roundKey === 'FINAL' ? (dow === 0 ? 0 : (dow === 6 ? 1 : 50)) : (dow === 3 ? 0 : 2);
+        const score = Math.abs(o - lt.targetOff) + dowPenalty;
+        if (score < bestScore) {
+          bestScore = score;
+          bestOff = o;
+        }
+      }
+      if (bestOff === -1) {
+        for (let o = Math.max(prevLcupOff + 7, bounds.openOffset + 7); o < bounds.closeOffset; o++) {
+          const dow = dayDates[o].getDay();
+          if (![2, 3, 0, 6].includes(dow)) continue;
+          if (blockedSet.has(o) || !isRestGapOk(o, occupied, 3)) continue;
+          const wIdx = getWeekIndex(seasonYear, o);
+          if (euroOccupiedWeeks.has(wIdx) || lcupOccupiedWeeks.has(wIdx) || ncupOccupiedWeeks.has(wIdx)) continue;
+          bestOff = o;
+          break;
+        }
+      }
+      if (bestOff !== -1) {
+        occupied.add(bestOff);
+        lcupOccupiedWeeks.add(getWeekIndex(seasonYear, bestOff));
+        prevLcupOff = bestOff;
+        lcupSlots.push({
+          dayIndex: bestOff,
+          compType: 'leagueCup',
+          roundKey: lt.roundKey,
+          label: lt.label,
+          code: 'L-CUP'
+        });
+      }
+    }
+
+    // 6. プレシーズン親善杯（WCT、全3試合）
+    // 通常年: 7/15〜7/21 の土曜から3週連続。夏大会が7月に跨る年: 夏大会最終日+3日以降〜開幕-3日までに3試合。
+    const wctSlots = [];
+    let wctEarliest = dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 7, 15));
+    for (const t of tournaments) {
+      if (t.blocksClubMatches && t.startOffset <= 30) {
+        wctEarliest = Math.max(wctEarliest, t.endOffset + 3);
+      }
+    }
+    const wctLatest = bounds.openOffset - 3;
+
+    // まず土曜のみで3試合取れるか試す
+    const satWctCandidates = [];
+    for (let o = wctEarliest; o <= wctLatest; o++) {
+      if (dayDates[o].getDay() === 6 && !blockedSet.has(o) && isRestGapOk(o, occupied, 3)) {
+        satWctCandidates.push(o);
+      }
+    }
+    let chosenWct = [];
+    if (satWctCandidates.length >= 3) {
+      chosenWct = satWctCandidates.slice(0, 3);
+    } else {
+      // 夏大会が7月下旬まで伸びた年向け：土曜＋水曜で中2日以上確保して3日選ぶ
+      const pool = [];
+      for (let o = wctEarliest; o <= wctLatest; o++) {
+        if (!blockedSet.has(o) && [6, 3, 0, 2, 4].includes(dayDates[o].getDay()) && isRestGapOk(o, occupied, 3)) {
+          if (pool.every(p => Math.abs(o - p) >= 3)) {
+            pool.push(o);
+          }
+        }
+      }
+      // なるべく間隔が空くよう先頭/中間/末尾または頭から3つ
+      if (pool.length >= 3) {
+        chosenWct = pool.slice(0, 3);
+      }
+    }
+    const wctLabels = ['WCT 第1戦', 'WCT 第2戦', 'WCT 決勝戦'];
+    chosenWct.forEach((off, idx) => {
+      occupied.add(off);
+      wctSlots.push({
+        dayIndex: off,
+        compType: 'preseasonCup',
+        preseasonRound: idx + 1,
+        label: wctLabels[idx],
+        code: 'WCT'
+      });
+    });
+
+    // 7. リーグ戦（38節 または 46節）の割当
+    // fixedLeagueOffsets にすでに 開幕土曜・最終節土曜・12/26・1/1 が入っている
+    const leagueSet = new Set(fixedLeagueOffsets);
+
+    // 開幕〜最終節の間で、週末スロット（木曜欧州戦の週は日曜、それ以外は土曜）を収集
+    const weekendCandidates = [];
+    const seenWeeks = new Set();
+    for (let o = bounds.openOffset + 1; o < bounds.closeOffset; o++) {
+      const wIdx = getWeekIndex(seasonYear, o);
+      if (seenWeeks.has(wIdx)) continue;
+
+      const preferSunday = thursdayLeagueSundays.has(wIdx);
+      const targetDow = preferSunday ? 0 : 6;
+      if (dayDates[o].getDay() !== targetDow) continue;
+
+      // すでにその週の N-CUP や L-CUP FINAL があるならその週末はリーグなし
+      if (ncupOccupiedWeeks.has(wIdx)) continue;
+      const hasWeekendLcupFinal = lcupSlots.some(s => s.roundKey === 'FINAL' && getWeekIndex(seasonYear, s.dayIndex) === wIdx && (dayDates[s.dayIndex].getDay() === 0 || dayDates[s.dayIndex].getDay() === 6));
+      if (hasWeekendLcupFinal) continue;
+
+      if (blockedSet.has(o)) continue;
+      if (!isRestGapOk(o, occupied, 3)) continue;
+
+      seenWeeks.add(wIdx);
+      weekendCandidates.push(o);
+    }
+
+    // 必要数と週末候補の比較
+    const neededAfterFixed = targetRounds - leagueSet.size;
+    if (weekendCandidates.length >= neededAfterFixed) {
+      // 週末候補が余る年（例：次夏大会がなく最終節が遅い年）は均等に間引いて最終節を固定
+      if (weekendCandidates.length === neededAfterFixed) {
+        for (const o of weekendCandidates) {
+          leagueSet.add(o);
+          occupied.add(o);
+        }
+      } else {
+        const dropCount = weekendCandidates.length - neededAfterFixed;
+        const dropIndices = new Set();
+        for (let k = 1; k <= dropCount; k++) {
+          const idx = Math.floor((k * weekendCandidates.length) / (dropCount + 1));
+          dropIndices.add(idx);
+        }
+        weekendCandidates.forEach((o, idx) => {
+          if (!dropIndices.has(idx)) {
+            leagueSet.add(o);
+            occupied.add(o);
+          }
+        });
+      }
+    } else {
+      // まず使える週末候補をすべて採用
+      for (const o of weekendCandidates) {
+        leagueSet.add(o);
+        occupied.add(o);
+      }
+    }
+
+    // まだ節数が足りない場合（通常年の1〜3週＋D2 46節の10〜14週）はミッドウィーク（水曜優先、次点火曜）を追加
+    if (leagueSet.size < targetRounds) {
+      const midweekCandidates = [];
+      for (let o = bounds.openOffset + 3; o < bounds.closeOffset - 2; o++) {
+        const dow = dayDates[o].getDay();
+        if (dow !== 3 && dow !== 2) continue;
+        if (blockedSet.has(o)) continue;
+        if (!isRestGapOk(o, occupied, 3)) continue;
+        const wIdx = getWeekIndex(seasonYear, o);
+        // すでに同週に欧州戦・L-CUPのミッドウィーク試合があれば避ける
+        if (euroOccupiedWeeks.has(wIdx) || lcupOccupiedWeeks.has(wIdx)) continue;
+        // 同一週に複数ミッドウィークを入れない
+        const month = dayDates[o].getMonth() + 1;
+        // D1は12, 1, 2, 4月を優先、D2は全月均等に使える
+        let priority = 0;
+        if (!isD2) {
+          if ([12, 1, 2, 4].includes(month)) priority += 100;
+          else if ([11, 3].includes(month)) priority += 40;
+        } else {
+          if ([8, 9, 10, 11, 12, 1, 2, 3, 4].includes(month)) priority += 50;
+        }
+        if (dow === 3) priority += 10; // 水曜優先
+        midweekCandidates.push({ o, wIdx, priority });
+      }
+
+      // 同一週内で最良の1日（水曜優先）だけ残す
+      const byWeek = new Map();
+      for (const cand of midweekCandidates) {
+        const prev = byWeek.get(cand.wIdx);
+        if (!prev || cand.priority > prev.priority) {
+          byWeek.set(cand.wIdx, cand);
+        }
+      }
+      const uniqueWeekCands = Array.from(byWeek.values()).sort((a, b) => a.o - b.o);
+
+      const needMid = targetRounds - leagueSet.size;
+      // 優先度が高い月から均等分散でピックアップ
+      const highTier = uniqueWeekCands.filter(c => c.priority >= (isD2 ? 50 : 100));
+      const lowTier = uniqueWeekCands.filter(c => c.priority < (isD2 ? 50 : 100));
+
+      const pickEvenly = (pool, count) => {
+        if (count <= 0 || pool.length === 0) return [];
+        if (pool.length <= count) return [...pool];
+        const picked = [];
+        for (let k = 0; k < count; k++) {
+          const idx = Math.floor(((k + 0.5) * pool.length) / count);
+          picked.push(pool[idx]);
+        }
+        return picked;
+      };
+
+      const selectedHigh = pickEvenly(highTier, Math.min(needMid, highTier.length));
+      for (const c of selectedHigh) {
+        if (leagueSet.size < targetRounds && isRestGapOk(c.o, occupied, 3)) {
+          leagueSet.add(c.o);
+          occupied.add(c.o);
+        }
+      }
+      if (leagueSet.size < targetRounds) {
+        const remain = targetRounds - leagueSet.size;
+        const selectedLow = pickEvenly(lowTier, Math.min(remain, lowTier.length));
+        for (const c of selectedLow) {
+          if (leagueSet.size < targetRounds && isRestGapOk(c.o, occupied, 3)) {
+            leagueSet.add(c.o);
+            occupied.add(c.o);
+          }
+        }
+      }
+      // 万一まだ足りなければ残りの有効日から近いものを追加（例：12/29等の空き日）
+      if (leagueSet.size < targetRounds) {
+        for (let o = bounds.openOffset + 3; o < bounds.closeOffset - 2 && leagueSet.size < targetRounds; o++) {
+          if (!blockedSet.has(o) && !leagueSet.has(o) && isRestGapOk(o, occupied, 3)) {
+            const dow = dayDates[o].getDay();
+            if ([2, 3, 0, 6].includes(dow)) {
+              leagueSet.add(o);
+              occupied.add(o);
+            }
+          }
+        }
+      }
+    }
+
+    const matchdayOffsets = Array.from(leagueSet).sort((a, b) => a - b);
+
+    // 結合したカップ・欧州戦スロット一覧
+    const cupSlots = [...wctSlots, ...euroSlots, ...lcupSlots, ...ncupSlots].sort((a, b) => a.dayIndex - b.dayIndex);
+
+    return {
+      version: CALENDAR_RULES_VERSION,
+      seasonYear,
+      totalDays,
+      totalRounds: targetRounds,
+      playerEuroCompKey,
+      playerEuroCode,
+      bounds,
+      intlWindows,
+      tournaments,
+      intlBreakSet,
+      summerTournamentSet,
+      winterTournamentSet,
+      boxingOff,
+      newYearOff,
+      matchdayOffsets,
+      cupSlots
+    };
+  }
+
+  const exported = {
+    CALENDAR_RULES_VERSION,
+    makeLocalDate,
+    diffDays,
+    firstWeekdayOnOrAfter,
+    lastWeekdayOnOrBefore,
+    nthWeekdayOfMonth,
+    dayOffsetFromJuly1,
+    getSeasonTotalDays,
+    getInternationalTournamentsForCalendarYear,
+    getSeasonTournaments,
+    getIntlWindows,
+    getLeagueSeasonBounds,
+    isRestGapOk,
+    planSeasonSlots
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = exported;
+  }
+  if (root) {
+    for (const k of Object.keys(exported)) {
+      root[k] = exported[k];
+    }
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));
