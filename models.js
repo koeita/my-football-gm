@@ -2919,7 +2919,9 @@ function optimizeClubStarters(club, compCategory = 'league') {
   }
   const formationDef = getClubFormationDef(club);
   const slots = formationDef.slots;
-  const availablePlayers = club.players.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+  const nonRetiredPool = club.players.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+  const intlAvailable = nonRetiredPool.filter(p => !p.onIntlDuty);
+  const availablePlayers = intlAvailable.length >= 11 ? intlAvailable : nonRetiredPool;
 
   // 最適マッチングの実行
   const assignment = findOptimalAssignment(availablePlayers, slots, compCategory, { isCpuTurnover: !club.isPlayer });

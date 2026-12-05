@@ -602,6 +602,8 @@ function saveGameToStorage(force = false, targetSlot = null) {
         installments: gameState.installments || [],
         sellOnRights: gameState.sellOnRights || [],
         intlBreakState: gameState.intlBreakState || null,
+        calendarVersion: gameState.calendarVersion || 1,
+        nationalTournamentHistory: Array.isArray(gameState.nationalTournamentHistory) ? gameState.nationalTournamentHistory.slice(0, 60) : [],
         pendingBoardCrisis: Boolean(gameState.pendingBoardCrisis),
         pendingDeadlineOffer: Boolean(gameState.pendingDeadlineOffer),
         deadlineDayState: gameState.deadlineDayState || null,
@@ -1330,6 +1332,13 @@ function loadGameFromStorage(targetSlot = null) {
     if (!Array.isArray(gameState.youthScoutReports)) gameState.youthScoutReports = [];
     (gameState.freeManagers || []).forEach(m => { if (typeof ensureManagerRankAndStats === 'function') ensureManagerRankAndStats(m); });
     if (gameState.intlBreakState === undefined) gameState.intlBreakState = null;
+    if (typeof gameState.calendarVersion !== 'number') {
+      // 旧セーブデータは途中再生成せず、次年度切替から新規則（v2）を適用する
+      gameState.calendarVersion = 1;
+    }
+    if (!Array.isArray(gameState.nationalTournamentHistory)) {
+      gameState.nationalTournamentHistory = [];
+    }
     gameState.pendingBoardCrisis = Boolean(gameState.pendingBoardCrisis);
     gameState.pendingDeadlineOffer = Boolean(gameState.pendingDeadlineOffer);
     if (gameState.deadlineDayState === undefined) gameState.deadlineDayState = null;
