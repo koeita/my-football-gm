@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261203_2330">
+  <link rel="stylesheet" href="style.css?v=20261206_0825">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -236,7 +236,7 @@
     </div>
 
 
-    <!-- タブ3：本部（GM執務室）★初期表示・中央タブ -->
+    <!-- タブ3：本部（GM執務室）初期表示・中央タブ -->
     <main id="view-office" class="tab-view office-hub-view">
       <!-- クラブ状況サマリー（ミニ順位表 ＋ 主要指標） -->
       <section class="office-overview-panel" id="office-overview-panel" aria-label="クラブ状況サマリー">
@@ -1141,7 +1141,7 @@
               <label class="filter-label mono">検索</label>
               <div class="filter-search-row">
                 <input type="text" id="market-filter-search" class="market-search-input" placeholder="選手名・クラブ検索...">
-                <button type="button" id="btn-market-filter-reset" class="btn btn-secondary btn-sm mono" style="white-space:nowrap;flex-shrink:0;">リセット</button>
+                <button type="button" id="btn-market-filter-reset" class="btn btn-secondary btn-sm mono market-filter-reset-btn">リセット</button>
               </div>
             </div>
           </div>
@@ -1211,9 +1211,9 @@
            <!-- サブタブ3：オファー一覧（受信オファー / 送信オファー） -->
       <div class="market-subview hidden" id="market-subview-offers" role="tabpanel">
         <div class="panel">
-          <div class="panel-header" style="flex-wrap: wrap; gap: 8px;">
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <h2 class="panel-title" style="margin: 0;">移籍オファー</h2>
+          <div class="panel-header market-offers-header">
+            <div class="market-offers-title-wrap">
+              <h2 class="panel-title">移籍オファー</h2>
               <div class="offers-toggle-group" id="offers-filter-tabs">
                 <button type="button" class="btn-offers-toggle active" data-offers-tab="incoming" id="offers-tab-btn-incoming">受信オファー <span class="offers-toggle-badge" id="badge-incoming-offers-count">(0)</span></button>
                 <button type="button" class="btn-offers-toggle" data-offers-tab="outgoing" id="offers-tab-btn-outgoing">送信オファー <span class="offers-toggle-badge" id="badge-outgoing-offers-count">(0)</span></button>
@@ -1255,7 +1255,7 @@
             <div id="finance-budget-dashboard-root">
               <!-- JSで分割予算・配分スライダー・人件費・収支予測を描画 -->
             </div>
-            <div class="board-psr-sponsor-panel" id="board-psr-sponsor-panel" style="margin-top: 16px;">
+            <div class="board-psr-sponsor-panel" id="board-psr-sponsor-panel">
               <!-- JSでスポンサー契約・PSR財務・理事会評価を描画 -->
             </div>
           </div>
@@ -1282,7 +1282,7 @@
           </div>
         </div>
 
-        <div class="panel" style="margin-top: 14px;">
+        <div class="panel facilities-sub-panel-top">
           <div id="commercial-summary-root">
             <!-- JSで確定済み/設定中のスタジアム・チケット・グッズ一覧と設定モーダル起動ボタンを描画 -->
           </div>
@@ -1326,7 +1326,7 @@
 
       <!-- サブタブ3：ユースチーム -->
       <div class="facilities-subview hidden" id="facilities-subview-youth" role="tabpanel">
-        <div class="panel youth-scouting-panel" id="youth-scouting-panel" style="margin-bottom: 14px;">
+        <div class="panel youth-scouting-panel" id="youth-scouting-panel">
           <!-- JSでユーススカウト派遣・進捗・発掘レポートを描画 -->
         </div>
         <div class="panel youth-squad-panel" id="youth-squad-panel">
@@ -1365,7 +1365,7 @@
   <!-- ゲーム開始時：GM就任・クラブ選択モーダル（スライド式1クラブカードUI） -->
   <div id="intro-modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="intro-modal-title">
     <div class="modal-card intro-modal-card">
-      <div class="modal-header">
+      <div class="modal-header intro-modal-header">
         <div class="intro-header-row">
           <div class="intro-header-left">
             <span class="modal-category mono">ENG-D1 / GM就任</span>
@@ -1373,6 +1373,7 @@
           </div>
           <span class="intro-badge mono">全20クラブ</span>
         </div>
+        <button type="button" class="btn-modal-close mono hidden" id="btn-cancel-intro" aria-label="閉じる" title="閉じる (Esc)">✕</button>
       </div>
 
       <div class="modal-body intro-modal-body intro-slider-body">
@@ -1437,7 +1438,6 @@
 
       <div class="modal-actions intro-modal-actions">
         <div class="action-btn-group">
-          <button type="button" class="btn btn-secondary hidden" id="btn-cancel-intro">キャンセル</button>
           <button type="button" class="btn btn-primary btn-lg" id="btn-confirm-intro">GMに就任してシーズンを開幕する</button>
         </div>
       </div>
@@ -1576,52 +1576,47 @@
 
   <!-- 移籍オファー上乗せ要求モーダル -->
   <div id="counter-offer-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="counter-offer-modal-title">
-    <div class="modal-card counter-offer-modal-card" style="max-width: 480px; width: 92vw;">
+    <div class="modal-card counter-offer-modal-card counter-offer-card-size">
       <div class="profile-top-club-bar" id="counter-top-club-bar">
         <div class="profile-top-club-left">
-          <h2 class="modal-title" id="counter-offer-modal-title" style="font-size:13.5px;margin:0;color:#f1f5f9;">移籍金の上乗せ要求</h2>
+          <h2 class="modal-title counter-offer-modal-title" id="counter-offer-modal-title">移籍金の上乗せ要求</h2>
         </div>
         <div class="profile-top-club-right">
           <button type="button" class="btn-modal-close mono" id="btn-close-counter-modal" aria-label="閉じる" title="閉じる (Esc)">✕</button>
         </div>
       </div>
-      <div class="modal-body" style="padding: 12px 16px 16px;">
-        <div id="counter-offer-modal-player-info" style="margin-bottom: 12px;"></div>
+      <div class="modal-body counter-offer-modal-body">
+        <div id="counter-offer-modal-player-info" class="counter-offer-player-info"></div>
 
         <div class="counter-fee-selector-box">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <span class="text-muted mono" style="font-size: 11px;">相手クラブの提示額</span>
-            <span class="mono accent-gold" id="counter-current-fee" style="font-weight: 700; font-size: 14px;">£0.0M</span>
+          <div class="counter-offer-row">
+            <span class="text-muted mono counter-offer-label-sm">相手クラブの提示額</span>
+            <span class="mono accent-gold counter-offer-current-val" id="counter-current-fee">£0.0M</span>
           </div>
 
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-            <span style="font-weight: 700; font-size: 13px;">希望移籍金</span>
-            <span class="mono accent-green font-bold" id="counter-target-fee" style="font-size: 22px;">£0.0M</span>
+          <div class="counter-offer-target">
+            <span class="counter-offer-target-label">希望移籍金</span>
+            <span class="mono accent-green font-bold counter-offer-target-val" id="counter-target-fee">£0.0M</span>
           </div>
 
-          <div class="counter-preset-btns" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px;">
+          <div class="counter-preset-btns">
             <button type="button" class="btn btn-sm btn-counter-preset" data-ratio="1.10">+10%</button>
             <button type="button" class="btn btn-sm btn-counter-preset active" data-ratio="1.20">+20%</button>
             <button type="button" class="btn btn-sm btn-counter-preset" data-ratio="1.30">+30%</button>
             <button type="button" class="btn btn-sm btn-counter-preset" data-ratio="1.50">+50%</button>
           </div>
 
-          <input type="range" id="counter-fee-slider" min="105" max="200" step="5" value="120" style="width: 100%; accent-color: #2ecc71; cursor: pointer;">
+          <input type="range" id="counter-fee-slider" class="counter-fee-slider" min="105" max="200" step="5" value="120">
 
-          <div style="display: flex; justify-content: space-between; font-size: 10.5px; color: #8b949e; margin-top: 6px;" class="mono">
-            <span>+5% (確実)</span>
+          <div class="counter-slider-scale mono">
+            <span>+5%</span>
             <span id="counter-agree-chance" class="accent-green">合意期待度: 高 (~70%)</span>
-            <span>+100% (強気)</span>
+            <span>+100%</span>
           </div>
         </div>
 
-        <div style="font-size: 11px; color: #8b949e; line-height: 1.5; margin-bottom: 14px;">
-          上乗せ提示後、相手クラブからの回答が届くまで約2日間オファーリストに保持されます。合意時は新金額で成立、決裂時はオファー撤回となります。
-        </div>
-
-        <div style="display: flex; gap: 8px;">
-          <button type="button" class="btn btn-secondary" style="flex: 1;" id="btn-cancel-counter-modal">キャンセル</button>
-          <button type="button" class="btn btn-primary" style="flex: 2; font-weight: 700;" id="btn-submit-counter-offer">この金額で提示する</button>
+        <div class="counter-offer-actions">
+          <button type="button" class="btn btn-primary counter-offer-submit-btn" id="btn-submit-counter-offer">この金額で提示する</button>
         </div>
       </div>
     </div>
@@ -1746,13 +1741,13 @@
         </div>
         <div class="settings-row">
           <div class="settings-label-col">
-            <span class="settings-label">オートセーブ（自動保存）</span>
+            <span class="settings-label">オートセーブ</span>
             <span class="settings-desc">日程進行・編成変更時に進行データを自動保存します</span>
           </div>
           <div class="settings-control-col">
             <label class="settings-toggle-label settings-switch-label mono">
               <input type="checkbox" id="setting-autosave-enabled" class="settings-switch-input" checked>
-              <span class="settings-switch-text" id="setting-autosave-label">ENABLED</span>
+              <span class="settings-switch-text" id="setting-autosave-label">ON</span>
               <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
             </label>
           </div>
@@ -1923,12 +1918,12 @@
         <div class="info-popup-title-wrap">
           <h2 class="info-popup-title" id="staff-setup-title">指導陣の選任</h2>
         </div>
+        <button type="button" class="btn-modal-close mono hidden" id="btn-defer-initial-staff" aria-label="あとで選ぶ" title="あとで選ぶ (Esc)">✕</button>
       </div>
       <div class="staff-setup-body" id="staff-setup-body" style="overflow-y: auto; padding: 14px 16px; flex: 1;">
         <!-- JSで監督候補3名 ＆ 初期コーチ陣を描画 -->
       </div>
-      <div class="staff-setup-footer" style="padding: 12px 16px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 10px; background: rgba(0,0,0,0.25);">
-        <button type="button" class="btn btn-secondary hidden" id="btn-defer-initial-staff">あとで選ぶ</button>
+      <div class="staff-setup-footer initial-staff-footer">
         <button type="button" class="btn btn-primary mono" id="btn-confirm-initial-staff" style="padding: 8px 20px; font-weight: 700;">
           担当秘書を確定する
         </button>
@@ -1943,12 +1938,12 @@
         <div class="info-popup-title-wrap">
           <h2 class="info-popup-title" id="sponsor-modal-title">スポンサー契約</h2>
         </div>
+        <button type="button" class="btn-modal-close mono" id="btn-defer-sponsor-modal" aria-label="あとで選ぶ" title="あとで選ぶ (Esc)">✕</button>
       </div>
       <div class="sponsor-modal-body" id="sponsor-modal-body">
         <!-- JSで胸・袖・公式パートナー枠タブおよび候補リストを描画 -->
       </div>
       <div class="sponsor-modal-footer" id="sponsor-modal-footer">
-        <button type="button" class="btn btn-secondary" id="btn-defer-sponsor-modal">あとで選ぶ</button>
         <button type="button" class="btn btn-primary mono" id="btn-confirm-sponsor-modal">契約を確定する</button>
       </div>
     </div>
@@ -1962,12 +1957,13 @@
           <h2 class="info-popup-title" id="commercial-modal-title">興行計画</h2>
           <span class="commercial-modal-status mono accent-green" id="commercial-modal-status">開幕前設定</span>
         </div>
+        <button type="button" class="btn-modal-close mono" data-commercial-action="close-modal" aria-label="閉じる" title="閉じる (Esc)">✕</button>
       </div>
       <div class="commercial-modal-body" id="commercial-management-root">
         <!-- JSでスタジアムグラフィック選定・席別チケット価格・グッズ収支バランスを描画 -->
       </div>
       <div class="commercial-modal-footer" id="commercial-modal-footer">
-        <!-- JSで選択サマリーと確定・閉じるボタンを描画 -->
+        <!-- JSで選択サマリーと確定ボタンを描画 -->
       </div>
     </div>
   </div>
@@ -1979,12 +1975,10 @@
         <div class="info-popup-title-wrap">
           <h2 class="info-popup-title" id="secretary-modal-title">担当秘書の選任</h2>
         </div>
+        <button type="button" class="btn-modal-close mono" id="btn-close-secretary-modal" aria-label="閉じる" title="閉じる (Esc)">✕</button>
       </div>
       <div class="modal-body" id="secretary-modal-body" style="padding: 12px 16px;">
         <!-- JSで秘書候補3名をフラットリスト描画 -->
-      </div>
-      <div class="modal-footer-bar">
-        <button type="button" class="btn btn-secondary" id="btn-close-secretary-modal">閉じる</button>
       </div>
     </div>
   </div>
@@ -1997,12 +1991,10 @@
           <span class="info-popup-tag mono hidden" id="manager-modal-tag"></span>
           <h2 class="info-popup-title" id="manager-modal-title">監督スカウト</h2>
         </div>
+        <button type="button" class="btn-modal-close mono" id="btn-close-manager-modal" aria-label="閉じる" title="閉じる (Esc)">✕</button>
       </div>
       <div class="manager-modal-body" id="manager-modal-body">
         <!-- JSで候補リストを描画 -->
-      </div>
-      <div class="modal-footer-bar">
-        <button type="button" class="btn btn-secondary" id="btn-close-manager-modal">閉じる</button>
       </div>
     </div>
   </div>
@@ -2015,12 +2007,10 @@
           <span class="info-popup-tag mono hidden" id="coach-modal-tag"></span>
           <h2 class="info-popup-title" id="coach-modal-title">コーチ招聘</h2>
         </div>
+        <button type="button" class="btn-modal-close mono" id="btn-close-coach-modal" aria-label="閉じる" title="閉じる (Esc)">✕</button>
       </div>
       <div class="coach-modal-body" id="coach-modal-body">
         <!-- JSで候補リストを描画 -->
-      </div>
-      <div class="modal-footer-bar">
-        <button type="button" class="btn btn-secondary" id="btn-close-coach-modal">閉じる</button>
       </div>
     </div>
   </div>
@@ -2201,7 +2191,6 @@
     <div class="modal-card past-match-modal-card">
       <div class="info-popup-header">
         <div class="info-popup-title-wrap">
-          <span class="hidden info-popup-tag mono" id="past-match-modal-category">MATCH REPLAY / SUMMARY</span>
           <h2 class="info-popup-title" id="past-match-modal-title">第1節 公式戦サマリー</h2>
         </div>
         <button type="button" class="btn-modal-close mono" id="btn-close-past-match-modal" aria-label="閉じる" title="閉じる (Esc)">✕</button>
@@ -2217,7 +2206,6 @@
     <div class="modal-card fixture-preview-modal-card">
       <div class="info-popup-header">
         <div class="info-popup-title-wrap">
-          <span class="hidden info-popup-tag mono" id="fixture-preview-tag">NEXT FIXTURE SCOUTING</span>
           <h2 class="info-popup-title" id="fixture-preview-title">第1節 対戦スカウティングレポート</h2>
         </div>
         <button type="button" class="btn-modal-close mono" id="btn-close-fixture-preview-modal" aria-label="閉じる" title="閉じる (Esc)">✕</button>
@@ -2225,22 +2213,21 @@
       <div class="modal-body" id="fixture-preview-modal-body">
         <!-- JSで相手クラブの順位・戦術・想定スタメン11人スカッドを描画 -->
       </div>
-      <div class="modal-footer" style="padding: 12px 20px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: flex-end; align-items: center;">
-        <button type="button" class="btn btn-primary btn-sm mono" id="btn-go-to-tactics-board" style="font-weight: 700; padding: 8px 16px;">作戦ボードへ移動</button>
+      <div class="modal-footer fixture-preview-footer">
+        <button type="button" class="btn btn-primary btn-sm mono fixture-preview-go-btn" id="btn-go-to-tactics-board">作戦ボードへ移動</button>
       </div>
     </div>
   </div>
 
   <!-- 理事会解任・再就職選択モーダル -->
   <div id="board-crisis-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="board-crisis-title">
-    <div class="modal-card" style="max-width: 560px;">
+    <div class="modal-card board-crisis-modal-card">
       <div class="info-popup-header">
         <div class="info-popup-title-wrap">
-          <span class="hidden info-popup-tag mono text-danger">BOARD DISMISSAL</span>
           <h2 class="info-popup-title" id="board-crisis-title">理事会からの解任通告</h2>
         </div>
       </div>
-      <div class="modal-body" id="board-crisis-body" style="padding: 18px 20px;">
+      <div class="modal-body board-crisis-modal-body" id="board-crisis-body">
         <!-- JSで再就職先クラブ選択またはキャリア終了を描画 -->
       </div>
     </div>
@@ -2275,10 +2262,9 @@
           <label class="skip-stop-chip"><input type="checkbox" id="setting-skip-stop-board" checked>警告</label>
           <label class="skip-stop-chip"><input type="checkbox" id="setting-skip-stop-deadline" checked>締切日</label>
         </div>
-        <div class="skip-date-summary mono" id="skip-date-summary">スキップ先の日付をタップしてください</div>
+        <div class="skip-date-summary mono" id="skip-date-summary">スキップ先：未選択</div>
       </div>
       <div class="modal-footer skip-date-modal-footer">
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-skip-date">キャンセル</button>
         <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-skip-date">スキップ実行</button>
       </div>
     </div>
@@ -2361,12 +2347,12 @@
   <script src="models.js?v=20261203_0735"></script>
   <script src="competitions.js?v=20261119_3890"></script>
   <script src="match-engine.js?v=20261119_3820"></script>
-  <script src="storage.js?v=20261119_3930"></script>
+  <script src="storage.js?v=20261206_0820"></script>
   <div id="cinematic-overlay" class="cinematic-overlay hidden" role="dialog" aria-modal="true" aria-live="polite"></div>
 
   <script src="audio.js?v=20261119_0300"></script>
   <script src="cinematic.js?v=20261127_0010"></script>
   <script src="secretary-dialogue.js?v=20261127_0020"></script>
-  <script src="main.js?v=20261203_2315"></script>
+  <script src="main.js?v=20261206_0820"></script>
 </body>
 </html>
