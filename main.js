@@ -8895,11 +8895,16 @@ function triggerIncomingTransferOffer(force = false) {
   if (availableCandidates.length === 0) return false;
 
   const listedCandidates = availableCandidates.filter(p => p.transferListed);
+  const hasWchBreakoutCandidate = availableCandidates.some(
+    p => typeof isWchMarketBoostActive === 'function' && isWchMarketBoostActive(p)
+  );
   const currentDay = getCurrentCalendarDay();
   if (!force) {
     if (!currentDay || !currentDay.windowOpen) return false;
-    // 売却放出リスト選手がいる場合は確率を 14% -> 32% へ引き上げ
-    const dailyProb = listedCandidates.length > 0 ? 0.32 : 0.14;
+    // 売却放出リスト選手やWCHブレイク若手在籍時は受信確率を引き上げ
+    const dailyProb = listedCandidates.length > 0
+      ? (hasWchBreakoutCandidate ? 0.38 : 0.32)
+      : (hasWchBreakoutCandidate ? 0.26 : 0.14);
     if (Math.random() > dailyProb) return false;
   }
 
@@ -8909,8 +8914,10 @@ function triggerIncomingTransferOffer(force = false) {
     target = listedCandidates[randInt(0, Math.min(2, listedCandidates.length - 1))];
   } else {
     availableCandidates.sort((a, b) => {
-      const scoreA = getPlayerOverallRating(a) * 1.5 + (a.goals || 0) * 4 + (a.age <= 23 ? 10 : 0) + (a.transferListed ? 35 : 0);
-      const scoreB = getPlayerOverallRating(b) * 1.5 + (b.goals || 0) * 4 + (b.age <= 23 ? 10 : 0) + (b.transferListed ? 35 : 0);
+      const wchBonusA = (typeof isWchMarketBoostActive === 'function' && isWchMarketBoostActive(a)) ? 40 : 0;
+      const wchBonusB = (typeof isWchMarketBoostActive === 'function' && isWchMarketBoostActive(b)) ? 40 : 0;
+      const scoreA = getPlayerOverallRating(a) * 1.5 + (a.goals || 0) * 4 + (a.age <= 23 ? 10 : 0) + (a.transferListed ? 35 : 0) + wchBonusA;
+      const scoreB = getPlayerOverallRating(b) * 1.5 + (b.goals || 0) * 4 + (b.age <= 23 ? 10 : 0) + (b.transferListed ? 35 : 0) + wchBonusB;
       return scoreB - scoreA;
     });
     const pickPool = availableCandidates.slice(0, Math.min(6, availableCandidates.length));
@@ -25848,6 +25855,196 @@ function activateContinuingSummerTournaments() {
   }
 }
 
+function processWchYoungBreakoutEvent(tDef, podiumRes, wchYoungPool) {
+  if (!tDef || tDef.code !== 'WCH' || !Array.isArray(wchYoungPool) || wchYoungPool.length === 0) {
+    return [];
+  }
+  const sNum = gameState.season || 1;
+  const year = tDef.calYear || 2026;
+  const seasonYrStr = typeof getCurrentSeasonYearStr === 'function' ? getCurrentSeasonYearStr(sNum) : `${year}-${year + 1}`;
+  const podiumArr = (podiumRes && Array.isArray(podiumRes.podium)) ? podiumRes.podium : [];
+  const jaName = (c) => (typeof getCountryNameJa === 'function' ? getCountryNameJa(c) : c);
+
+  const scoredPool = wchYoungPool
+    .map(item => {
+      const p = item.player;
+      const natRank = podiumArr.indexOf(p.nationality);
+      const podiumBonus = natRank === 0 ? 40 : (natRank === 1 ? 28 : (natRank === 2 ? 20 : (natRank === 3 ? 14 : 0)));
+      const ageBonus = (p.age || 22) <= 21 ? 15 : 6;
+      const playerClubBonus = item.club && item.club.isPlayer ? 18 : 0;
+      const ovrVal = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : (p.ovr || 70);
+      const score = podiumBonus + ageBonus + playerClubBonus + Math.max(0, ovrVal - 65) * 0.6 + Math.random() * 45;
+      return { club: item.club, player: p, score };
+    })
+    .sort((a, b) => b.score - a.score);
+
+  const desiredCount = Math.min(scoredPool.length, randInt(2, 4));
+  const picked = [];
+  const clubPickCounts = new Map();
+  for (const item of scoredPool) {
+    const cid = item.club ? item.club.id : 'unknown';
+    const curCnt = clubPickCounts.get(cid) || 0;
+    if (curCnt >= 2) continue;
+    picked.push(item);
+    clubPickCounts.set(cid, curCnt + 1);
+    if (picked.length >= desiredCount) break;
+  }
+  if (picked.length === 0) return [];
+
+  const entries = [];
+  for (let idx = 0; idx < picked.length; idx++) {
+    const { club, player: p } = picked[idx];
+    const isTopAward = idx === 0;
+    const beforeVal = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(p) : 0;
+    const beforeOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : (p.ovr || 70);
+
+    // 能力値成長（永続）：最優秀若手は主要2項目 +1〜+2、注目若手は +1
+    const isDefensive = ['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB', 'SB', 'DM', 'CDM'].includes(p.pos);
+    const delta1 = isTopAward ? randInt(1, 2) : 1;
+    const delta2 = 1;
+    if (isDefensive) {
+      p.def = clamp((p.def || 70) + delta1, 1, 99);
+      p.sta = clamp((p.sta || 70) + delta2, 1, 99);
+    } else {
+      p.atk = clamp((p.atk || 70) + delta1, 1, 99);
+      p.sta = clamp((p.sta || 70) + delta2, 1, 99);
+    }
+    if (p.attributes && typeof p.attributes === 'object') {
+      const attrKeys = p.pos === 'GK'
+        ? ['defending', 'stamina']
+        : (isDefensive ? ['defending', 'pace'] : ['finishing', 'dribbling']);
+      for (const ak of attrKeys) {
+        if (typeof p.attributes[ak] === 'number') {
+          p.attributes[ak] = clamp(p.attributes[ak] + (ak === attrKeys[0] ? delta1 : delta2), 1, 99);
+        }
+      }
+      if (typeof p.attributes.stamina === 'number' && !attrKeys.includes('stamina')) {
+        p.attributes.stamina = clamp(p.attributes.stamina + delta2, 1, 99);
+      }
+    }
+
+    const multRaw = isTopAward ? (1.35 + Math.random() * 0.20) : (1.20 + Math.random() * 0.15);
+    const mult = Math.round(multRaw * 100) / 100;
+    const awardLabel = isTopAward ? `${year}年 WCH最優秀若手` : `${year}年 WCHブレイク若手`;
+    p.wchMarketBoost = {
+      mult,
+      expiresSeason: sNum,
+      year,
+      awardLabel,
+      isTopAward
+    };
+    p.morale = Math.min(100, (p.morale || 75) + (isTopAward ? 12 : 8));
+    if (!Array.isArray(p.awards)) p.awards = [];
+    if (!p.awards.some(a => a && a.label === awardLabel)) {
+      p.awards.push({
+        season: sNum,
+        seasonYear: seasonYrStr,
+        code: isTopAward ? 'WCH_YOUNG' : 'WCH_BREAKOUT',
+        label: awardLabel,
+        isMonthly: false
+      });
+    }
+
+    const afterVal = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(p) : beforeVal;
+    const afterOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : beforeOvr;
+    const pct = beforeVal > 0 ? Math.round(((afterVal - beforeVal) / beforeVal) * 100) : Math.round((mult - 1) * 100);
+
+    entries.push({
+      player: p,
+      club,
+      isTopAward,
+      awardLabel,
+      beforeVal,
+      afterVal,
+      beforeOvr,
+      afterOvr,
+      pct,
+      countryJa: jaName(p.nationality || '')
+    });
+  }
+
+  const fmtVal = (v) => (typeof formatMoney === 'function' ? formatMoney(v) : `£${Math.round(v / 100) / 10}M`);
+  const summaryLines = entries.map(e =>
+    `${e.isTopAward ? '【最優秀若手】' : '【注目株】'}${e.player.pos} ${e.player.name}（${e.club ? e.club.name : '-'} / ${e.countryJa}）: 市場価値 ${fmtVal(e.beforeVal)} → ${fmtVal(e.afterVal)} (+${e.pct}%)`
+  );
+
+  if (typeof addDailyLog === 'function') {
+    addDailyLog(`【WCHブレイクアウト】${year}年大会で活躍した若手${entries.length}名の市場価値が急騰しました（${entries.map(e => `${e.player.name} +${e.pct}%`).join('、')}）。`);
+  }
+  if (typeof addNewsItem === 'function') {
+    addNewsItem({
+      category: '移籍',
+      headline: `${year}年WCHで新星が躍動、若手${entries.length}名の市場価値が急騰`,
+      body: `世界選手権での活躍を受け、以下の若手選手が移籍市場で注目の的となっている。\n${summaryLines.join('\n')}`,
+      highlight: true
+    });
+  }
+
+  const playerClubEntries = entries.filter(e => e.club && e.club.isPlayer);
+  const spotlight = playerClubEntries[0] || entries[0];
+  if (typeof generateEventSnsReactions === 'function' && spotlight) {
+    generateEventSnsReactions('wch_young_breakout', {
+      club: typeof getPlayerClub === 'function' ? getPlayerClub() : null,
+      spotlight,
+      entries,
+      year
+    });
+  }
+
+  if (playerClubEntries.length > 0) {
+    const lead = playerClubEntries[0];
+    if (typeof addInboxMessage === 'function') {
+      addInboxMessage({
+        senderType: 'board',
+        senderName: 'スカウト・強化部門',
+        title: `WCH若手ブレイク：${playerClubEntries.map(e => e.player.name).join('、')}`,
+        body: `世界選手権での活躍により、自クラブの ${lead.player.pos} ${lead.player.name} らがブレイクしました（市場価値 ${fmtVal(lead.beforeVal)} → ${fmtVal(lead.afterVal)}）。夏の移籍市場では他クラブからのオファーが活発化する見込みです。`,
+        actionType: null,
+        actionLabel: '',
+        actionPayload: null
+      });
+    }
+    if (!isFastForwardingSeason && typeof showSecretaryModal === 'function') {
+      const rowsHtml = playerClubEntries.map(e => `
+        <div class="gm-modal-flat-row">
+          <span class="gm-modal-flat-label">${escapeCommHtml(e.awardLabel)}</span>
+          <span class="gm-modal-flat-val">${escapeCommHtml(e.player.pos)} ${escapeCommHtml(e.player.name)}（OVR ${e.beforeOvr}→${e.afterOvr} / ${escapeCommHtml(fmtVal(e.beforeVal))}→${escapeCommHtml(fmtVal(e.afterVal))}）</span>
+        </div>
+      `).join('');
+      showSecretaryModal({
+        speaker: {
+          kind: 'player',
+          person: lead.player,
+          name: lead.player.fullName || lead.player.name,
+          roleLabel: `${lead.player.pos} #${lead.player.squadNumber || '-'}`,
+          club: lead.club
+        },
+        topic: 'WCH ブレイクアウト',
+        title: `${lead.player.name} がWCHで世界に見つかりました`,
+        speech: `世界選手権での大舞台を経験して、自分のプレーに大きな手応えを感じています！今季の戦いでもクラブに結果で貢献したいです。`,
+        detailHtml: `<div class="gm-modal-flat-list">${rowsHtml}</div>`,
+        actions: [
+          {
+            label: '選手プロフィールを見る',
+            className: 'btn btn-primary',
+            onClick: () => {
+              if (typeof openPlayerProfileModal === 'function') openPlayerProfileModal(lead.player.id);
+            }
+          },
+          {
+            label: '確認',
+            className: 'btn btn-secondary',
+            onClick: () => {
+              if (typeof renderAll === 'function') renderAll();
+            }
+          }
+        ]
+      });
+    }
+  }
+  return entries;
+}
+
 function processInternationalTournamentEvents(day) {
   if (!day) return false;
   let triggered = false;
@@ -25907,6 +26104,23 @@ function processInternationalTournamentEvents(day) {
         }
       }
 
+      // WCH閉幕時限定：帰還処理の前に23歳以下のWCH招集選手を収集
+      const wchYoungPool = [];
+      if (tDef.code === 'WCH') {
+        for (const club of getAllManagedLeagueClubs()) {
+          for (const p of (club.players || [])) {
+            if (
+              p && !p.isRetired && p.onIntlDuty
+              && (!p.intlDutyCode || p.intlDutyCode === 'WCH')
+              && (p.age || 25) <= 23
+              && !(p.loanStatus && (p.loanStatus.isLoan || p.loanStatus.isLoanOut))
+            ) {
+              wchYoungPool.push({ club, player: p });
+            }
+          }
+        }
+      }
+
       // 該当大会の代表選手を帰還させ、夏大会後は十分な休養を付与
       const returned = [];
       for (const club of getAllManagedLeagueClubs()) {
@@ -25942,6 +26156,9 @@ function processInternationalTournamentEvents(day) {
             body: `${tDef.name}の決勝が行われ、${wJa}が${rJa}を抑えて栄冠を掴んだ。上位4か国: ${podiumRes.podium.map(jaName).join('、')}。`,
             highlight: tDef.code === 'WCH' || returned.length > 0
           });
+        }
+        if (tDef.code === 'WCH' && wchYoungPool.length > 0) {
+          processWchYoungBreakoutEvent(tDef, podiumRes, wchYoungPool);
         }
         triggered = true;
       }
@@ -34145,6 +34362,84 @@ function generateEventSnsReactions(eventType, ctx = {}) {
   if (!dynCtx) return;
   const { clubTag, fanPopScale, officialName, officialHandle } = dynCtx;
   const batchUsedSet = new Set();
+
+  if (eventType === 'wch_young_breakout' && ctx.spotlight && ctx.spotlight.player) {
+    const sp = ctx.spotlight;
+    const pObj = sp.player;
+    const trAcc = pickSnsAccounts('transfer', 1)[0];
+    const fans = pickSnsAccounts('fan', 1);
+    const fmtVal = (v) => (typeof formatMoney === 'function' ? formatMoney(v) : `£${Math.round(v / 100) / 10}M`);
+    const vars = buildSnsVarsFromContext(dynCtx, {
+      player: pObj,
+      feeText: fmtVal(sp.afterVal),
+      pct: `+${sp.pct}%`
+    });
+    const isOwn = Boolean(sp.club && sp.club.isPlayer);
+    if (trAcc) {
+      const trBody = composeDynamicVariantParts(
+        [
+          `${ctx.year || ''}年WCHで市場価値が跳ね上がった {player}（現評価額 ${fmtVal(sp.afterVal)} / +${sp.pct}%）。`,
+          `世界選手権で大ブレイクを果たした若手 {player} の評価額が ${fmtVal(sp.afterVal)} まで急騰中。`
+        ],
+        [
+          isOwn
+            ? `${sp.club.name} にビッグオファーが届く可能性も高まっており、今夏の去就に注目が集まる。`
+            : `${sp.club ? sp.club.name : '所属クラブ'} はこの特需をどう扱うか、夏の移籍市場で争奪戦の予感。`
+        ],
+        [],
+        vars,
+        gameState,
+        batchUsedSet,
+        'ev.wch.breakout.tr'
+      );
+      addSnsPost({
+        authorType: 'transfer',
+        displayName: trAcc.displayName,
+        handle: trAcc.handle,
+        body: trBody,
+        tags: ['#WCHブレイク', '#市場価値急騰'],
+        likes: 410 * fanPopScale,
+        reposts: 118,
+        replies: 36,
+        clubId: sp.club ? sp.club.id : playerClub.id,
+        playerId: pObj.id || null,
+        highlight: true,
+        verified: true
+      });
+    }
+    if (fans[0]) {
+      const fanBody = composeDynamicVariantParts(
+        [
+          isOwn
+            ? `うちの {player} がWCHで完全に世界に見つかったな…評価額 ${fmtVal(sp.afterVal)} ってヤバすぎる！`
+            : `WCHで話題になった {player}、市場価値 ${fmtVal(sp.afterVal)} まで跳ね上がってるのか！`
+        ],
+        [
+          isOwn
+            ? '今夏の高値で売るか、それとも将来のエースとして囲い込むか悩ましい！'
+            : 'こういう大会ブレイク枠の若手、ぜひ獲得候補に入れてみてほしいな。'
+        ],
+        [],
+        vars,
+        gameState,
+        batchUsedSet,
+        'ev.wch.breakout.fan'
+      );
+      addSnsPost({
+        authorType: 'fan',
+        displayName: fans[0].displayName,
+        handle: fans[0].handle,
+        body: fanBody,
+        tags: [clubTag, '#WCH若手覚醒'],
+        likes: 265 * fanPopScale,
+        reposts: 44,
+        replies: 21,
+        clubId: sp.club ? sp.club.id : playerClub.id,
+        playerId: pObj.id || null
+      });
+    }
+    return;
+  }
 
   if (eventType === 'transfer_club_agreed_in' && (ctx.player || ctx.playerName)) {
     const pObj = ctx.player || { id: ctx.playerId || null, name: ctx.playerName, fullName: ctx.playerName, pos: ctx.playerPos || 'MF' };

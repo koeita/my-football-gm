@@ -978,6 +978,15 @@ function calculateMarketValueFromOvrAndAge(ovr, age = 25, contractYears = 2, per
   return clamp(fee, 200, 220000);
 }
 
+function isWchMarketBoostActive(player) {
+  const boost = player && player.wchMarketBoost;
+  if (!boost || typeof boost.mult !== 'number' || boost.mult <= 1) return false;
+  const curSeason = (typeof gameState !== 'undefined' && gameState && typeof gameState.season === 'number')
+    ? gameState.season
+    : 1;
+  return typeof boost.expiresSeason === 'number' ? boost.expiresSeason >= curSeason : true;
+}
+
 function calculatePlayerMarketValue(player) {
   if (!player) return 1000;
 
@@ -1066,7 +1075,11 @@ function calculatePlayerMarketValue(player) {
       careerApps
     };
   }
-  return calculateMarketValueFromOvrAndAge(ovr, age, contractYears, perfStats);
+  const baseMarketVal = calculateMarketValueFromOvrAndAge(ovr, age, contractYears, perfStats);
+  if (isWchMarketBoostActive(player)) {
+    return clamp(Math.round((baseMarketVal * player.wchMarketBoost.mult) / 100) * 100, 100, 250000);
+  }
+  return baseMarketVal;
 }
 
 /**
