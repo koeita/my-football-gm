@@ -1601,7 +1601,10 @@ function advanceCalendarDay(skipRender = false) {
   const retirementConsultTriggered = (typeof evaluateMidseasonRetirementConsultations === 'function')
     ? evaluateMidseasonRetirementConsultations(nextDay)
     : false;
-  let eventTriggered = winterMarketEvent || secretaryAlertTriggered || retirementConsultTriggered;
+  const exitLoanReqTriggered = (typeof evaluatePlayerExitOrLoanRequests === 'function')
+    ? evaluatePlayerExitOrLoanRequests(nextDay)
+    : false;
+  let eventTriggered = winterMarketEvent || secretaryAlertTriggered || retirementConsultTriggered || exitLoanReqTriggered;
   if (incomingResponded || outgoingResponded) {
     eventTriggered = true;
   }
@@ -26793,6 +26796,183 @@ function buildManagerConsultation(club) {
   return null;
 }
 
+function buildPlayerExitOrLoanRequest(club, forceType = null) {
+  if (!club) return null;
+  const active = (club.players || []).filter(p =>
+    p && !p.isRetired && !(p.loanStatus && (p.loanStatus.isLoan || p.loanStatus.isLoanOut))
+    && (p.injuryWeeks || 0) < 4 && !p.preContractDeparture
+  );
+  if (!forceType && active.length < 16) return null;
+
+  const sNum = (typeof gameState !== 'undefined' && gameState.season) ? gameState.season : 1;
+  const recentSet = typeof getRecentConsultedPlayerSet === 'function' ? getRecentConsultedPlayerSet() : new Set();
+  const matchesPlayed = (typeof gameState !== 'undefined' && gameState.totalPlayerMatchesPlayed) ? gameState.totalPlayerMatchesPlayed : 0;
+
+  const filterFresh = (list) => {
+    const fresh = list.filter(p => p._exitReqSeason !== sNum && !recentSet.has(p.id));
+    if (fresh.length > 0) return fresh;
+    return forceType ? list : [];
+  };
+
+  let loanCandidates = filterFresh(
+    active.filter(p => !p.isStarter && !p.isLoanListed && !p.transferListed && (p.age || 25) <= 24)
+  ).sort((a, b) => {
+    const scoreA = ((a.age || 25) <= 22 ? 12 : 0) - (a.appearances || 0) * 3 - (a.slotIndex == null || a.slotIndex < 0 ? -4 : 0) - (a.morale ?? 75) * 0.1;
+    const scoreB = ((b.age || 25) <= 22 ? 12 : 0) - (b.appearances || 0) * 3 - (b.slotIndex == null || b.slotIndex < 0 ? -4 : 0) - (b.morale ?? 75) * 0.1;
+    return scoreB - scoreA;
+  });
+
+  let transferCandidates = filterFresh(
+    active.filter(p => {
+      if (p.transferListed) return false;
+      const apps = p.appearances || 0;
+      const morale = p.morale ?? 75;
+      const lowPlayTime = !p.isStarter && (p.age || 25) >= 23 && apps <= Math.max(2, Math.floor(matchesPlayed * 0.35));
+      const lowMorale = morale <= 60 || p.unhappyReason === 'playing_time';
+      const expiringReserve = !p.isStarter && (p.contractYears || 1) <= 1;
+      return lowPlayTime || lowMorale || expiringReserve;
+    })
+  ).sort((a, b) => {
+    const calcScore = (p) => (
+      (p.unhappyReason === 'playing_time' ? 25 : 0)
+      + Math.max(0, 70 - (p.morale ?? 75)) * 1.2
+      + (!p.isStarter ? 10 : 0)
+      + ((p.contractYears || 1) <= 1 ? 12 : 0)
+      - (p.appearances || 0) * 2
+    );
+    return calcScore(b) - calcScore(a);
+  });
+
+  if (forceType === 'loan' && loanCandidates.length === 0) {
+    loanCandidates = active.filter(p => !p.isLoanListed && !p.transferListed).sort((a, b) => (a.age || 25) - (b.age || 25));
+  }
+  if (forceType === 'transfer' && transferCandidates.length === 0) {
+    transferCandidates = active.filter(p => !p.transferListed).sort((a, b) => (a.isStarter ? 1 : 0) - (b.isStarter ? 1 : 0) || (a.morale ?? 75) - (b.morale ?? 75));
+  }
+
+  let reqType = forceType;
+  if (!reqType) {
+    if (transferCandidates.length > 0 && loanCandidates.length > 0) {
+      const topT = transferCandidates[0];
+      const strongExitReason = (topT.morale ?? 75) <= 60 || topT.unhappyReason === 'playing_time' || (!topT.isStarter && (topT.contractYears || 1) <= 1);
+      if (strongExitReason) {
+        reqType = 'transfer';
+      } else {
+        reqType = ((typeof gameState !== 'undefined' ? (gameState.consultationSeq || 0) : 0) % 2 === 0) ? 'loan' : 'transfer';
+      }
+    } else if (transferCandidates.length > 0) {
+      reqType = 'transfer';
+    } else if (loanCandidates.length > 0) {
+      reqType = 'loan';
+    }
+  }
+
+  const requester = reqType === 'transfer'
+    ? (transferCandidates[0] || null)
+    : (reqType === 'loan' ? (loanCandidates[0] || null) : null);
+  if (!requester) return null;
+
+  const fullName = requester.fullName || requester.name;
+  const moraleVal = Math.round(requester.morale ?? 75);
+  const appsVal = requester.appearances || 0;
+  const yearsVal = requester.contractYears ?? 1;
+  const detailRows = [
+    ['希望内容', reqType === 'transfer' ? '売却放出リストへの登録' : 'レンタルリストへの登録'],
+    ['今季状態', `出場 ${appsVal}試合 / 士気 ${moraleVal} / 契約残 ${yearsVal}年`]
+  ];
+
+  if (reqType === 'transfer') {
+    return {
+      id: `consult_ply_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      kind: 'player',
+      scenario: 'P_TRANSFER_REQ',
+      requestType: 'transfer',
+      senderName: `${requester.name} (${requester.pos})`,
+      topic: '退団希望の面談',
+      title: `${fullName}：移籍・退団の申し出`,
+      speech: `GM、単刀直入にお話しします。今の状況では納得のいく出場機会を得られず、選手として新たな環境で勝負したいと考えています。移籍に向けて売却放出リストへ登録してもらえないでしょうか。`,
+      dutyTitle: `${requester.name} の退団希望面談`,
+      dutyDesc: '売却放出リスト登録の可否について回答待ち',
+      playerId: requester.id,
+      detailRows,
+      acceptLabel: '売却放出リストに入れる',
+      declineLabel: 'リストに入れず残留を求める'
+    };
+  }
+
+  return {
+    id: `consult_ply_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+    kind: 'player',
+    scenario: 'P_LOAN_REQ',
+    requestType: 'loan',
+    senderName: `${requester.name} (${requester.pos})`,
+    topic: 'レンタル移籍の希望',
+    title: `${fullName}：期限付き移籍の申し出`,
+    speech: `GM、お時間よろしいでしょうか。今はベンチを温める試合が多く、成長のためには実戦経験を積むことが必要だと感じています。他クラブへ期限付きで移籍できるよう、レンタルリストに入れてもらえませんか。`,
+    dutyTitle: `${requester.name} のレンタル希望面談`,
+    dutyDesc: 'レンタルリスト登録の可否について回答待ち',
+    playerId: requester.id,
+    detailRows,
+    acceptLabel: 'レンタルリストに入れる',
+    declineLabel: 'リストに入れずチームに残す'
+  };
+}
+
+function evaluatePlayerExitOrLoanRequests(dayObj) {
+  if (!dayObj || isFastForwardingSeason || gameState.isGameOver || gameState.isSeasonOver) return false;
+  if (gameState.pendingLineupConsultation) return false;
+  if (dayObj.isMatchDay || dayObj.isCupMatchDay) return false;
+
+  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!playerClub || !Array.isArray(playerClub.players)) return false;
+
+  const m = Number(dayObj.month || 0);
+  const d = Number(dayObj.day || 0);
+  const inPreWindow = (m === 12 && d >= 15) || (m === 5 && d >= 15) || m === 6;
+  if (!dayObj.windowOpen && !inPreWindow) return false;
+
+  const sNum = gameState.season || 1;
+  const seasonCount = playerClub.players.filter(p => p && !p.isRetired && p._exitReqSeason === sNum).length;
+  if (seasonCount >= 3) return false;
+
+  const curDayIdx = gameState.currentDayIndex || 0;
+  if (typeof gameState.lastExitRequestDayIndex === 'number' && (curDayIdx - gameState.lastExitRequestDayIndex) < 10) {
+    return false;
+  }
+
+  const prob = dayObj.windowOpen ? 0.12 : 0.08;
+  if (Math.random() >= prob) return false;
+
+  const consultation = buildPlayerExitOrLoanRequest(playerClub);
+  if (!consultation) return false;
+
+  const target = playerClub.players.find(p => p && p.id === consultation.playerId);
+  if (target) target._exitReqSeason = sNum;
+
+  gameState.lastExitRequestDayIndex = curDayIdx;
+  gameState.consultationSeq = (gameState.consultationSeq || 0) + 1;
+  gameState.pendingLineupConsultation = consultation;
+  if (typeof recordRecentConsultedPlayer === 'function') {
+    recordRecentConsultedPlayer(consultation.playerId);
+  }
+
+  if (typeof addInboxMessage === 'function') {
+    addInboxMessage({
+      senderType: 'player',
+      senderName: consultation.senderName,
+      title: consultation.title,
+      body: consultation.speech,
+      actionType: 'open-lineup-consultation',
+      actionLabel: '希望を確認・回答する'
+    });
+  }
+
+  if (typeof openLineupConsultationModal === 'function') {
+    openLineupConsultationModal(consultation);
+  }
+  return true;
+}
+
 function buildPlayerConsultation(club) {
   if (!club) return null;
   const active = (club.players || []).filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && (p.injuryWeeks || 0) === 0);
@@ -26821,6 +27001,20 @@ function buildPlayerConsultation(club) {
       detailRows: [],
       acceptLabel: '監督に配置見直しを打診する'
     };
+  }
+
+  // 1.5 移籍市場期間中や士気低下時の退団・レンタル希望相談
+  const calDay = (typeof gameState !== 'undefined' && Array.isArray(gameState.calendar))
+    ? gameState.calendar[Math.min(gameState.currentDayIndex || 0, Math.max(0, gameState.calendar.length - 1))]
+    : null;
+  const hasUnhappy = active.some(p => !p.transferListed && ((p.morale ?? 75) <= 60 || p.unhappyReason === 'playing_time'));
+  if ((calDay && calDay.windowOpen) || hasUnhappy || ((gameState.consultationSeq || 0) % 3 === 2)) {
+    const exitOrLoanReq = buildPlayerExitOrLoanRequest(club);
+    if (exitOrLoanReq) {
+      const reqPlayer = (club.players || []).find(p => p && p.id === exitOrLoanReq.playerId);
+      if (reqPlayer) reqPlayer._exitReqSeason = gameState.season || 1;
+      return exitOrLoanReq;
+    }
   }
 
   // 2. 出場機会が少ない選手からの不満・起用相談 (P3)
@@ -27243,9 +27437,11 @@ function resolveLineupConsultationDecision(consultation, decision) {
   const club = getPlayerClub();
   if (!consultation || !club) return;
 
+  const isExitOrLoanReq = consultation.scenario === 'P_TRANSFER_REQ' || consultation.scenario === 'P_LOAN_REQ';
+
   if (decision === 'defer') {
     gameState.pendingLineupConsultation = consultation;
-    if (consultation.kind !== 'conflict' && consultation.kind !== 'drama') {
+    if (consultation.kind !== 'conflict' && consultation.kind !== 'drama' && !isExitOrLoanReq) {
       if (typeof switchTab === 'function') switchTab('roster');
       if (typeof switchRosterSubtab === 'function') switchRosterSubtab('board');
     }
@@ -27254,6 +27450,14 @@ function resolveLineupConsultationDecision(consultation, decision) {
   }
 
   gameState.pendingLineupConsultation = null;
+  if (Array.isArray(gameState.inboxMessages)) {
+    gameState.inboxMessages.forEach(m => {
+      if (m && m.actionType === 'open-lineup-consultation') {
+        m.actionType = null;
+        m.actionLabel = '';
+      }
+    });
+  }
   const mgr = club.manager;
   const activePlayers = (club.players || []).filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
   let replyPayload = null;
@@ -27403,7 +27607,46 @@ function resolveLineupConsultationDecision(consultation, decision) {
       }
     } else if (consultation.kind === 'player') {
       const mgrSpeaker = mgr ? { kind: 'manager', person: mgr, name: mgr.name, roleLabel: '監督', club } : null;
-      if (consultation.scenario === 'P2') {
+      if (consultation.scenario === 'P_TRANSFER_REQ' || consultation.scenario === 'P_LOAN_REQ') {
+        const p = club.players.find(x => x.id === consultation.playerId);
+        if (p) {
+          const isTransferReq = consultation.scenario === 'P_TRANSFER_REQ';
+          if (isTransferReq) {
+            p.transferListed = true;
+            p.isLoanListed = false;
+            p.morale = Math.min(100, (p.morale || 75) + 4);
+            addDailyLog(`【退団希望承認・放出登録】#${p.squadNumber || '-'} ${p.name} の退団希望を受け入れ、売却放出リストに登録しました。`);
+          } else {
+            p.isLoanListed = true;
+            p.transferListed = false;
+            p.morale = Math.min(100, (p.morale || 75) + 6);
+            addDailyLog(`【レンタル希望承認・リスト登録】#${p.squadNumber || '-'} ${p.name} の期限付き移籍希望を受け入れ、レンタルリストに登録しました。`);
+          }
+          if (typeof updateRosterRowListingState === 'function') {
+            updateRosterRowListingState(p.id);
+          }
+          if (typeof dirtyViews === 'object' && dirtyViews) {
+            dirtyViews.office = true;
+            dirtyViews.market = true;
+            dirtyViews.team = true;
+            dirtyViews.facilities = true;
+          }
+          replyPayload = {
+            speaker: {
+              kind: 'player',
+              person: p,
+              name: p.fullName || p.name,
+              roleLabel: `${p.pos} #${p.squadNumber || '-'}`,
+              club
+            },
+            topic: '面談の返答',
+            title: `${p.fullName || p.name} の返答`,
+            speech: isTransferReq
+              ? 'ご理解いただきありがとうございます。他クラブからのオファーを待ちつつ、それまではチームの一員としてプロらしく振る舞います。'
+              : '背中を押していただきありがとうございます！実戦で結果を残して、さらに成長した姿をお見せできるよう全力を尽くします。'
+          };
+        }
+      } else if (consultation.scenario === 'P2') {
         const p = club.players.find(x => x.id === consultation.playerId);
         if (p) {
           const curPos = p.assignedPos || p.pos;
@@ -27495,20 +27738,53 @@ function resolveLineupConsultationDecision(consultation, decision) {
     } else if (consultation.kind === 'player') {
       const p = club.players.find(x => x.id === (consultation.inPlayerId || consultation.playerId));
       if (p) {
-        p.morale = Math.max(20, (p.morale || 75) - 5);
-        addDailyLog(`【選手要望回答】${p.name} に対し、チーム方針と激しい競争下での努力を求める旨を伝えました。`);
-        replyPayload = {
-          speaker: {
-            kind: 'player',
-            person: p,
-            name: p.fullName || p.name,
-            roleLabel: `${p.pos} #${p.squadNumber || '-'}`,
-            club
-          },
-          topic: '面談の返答',
-          title: `${p.fullName || p.name} の返答`,
-          speech: '……厳しい言葉ですが、言われたことは受け止めます。練習から見返して、自分の力でポジションを掴み取ってみせます。'
-        };
+        if (consultation.scenario === 'P_TRANSFER_REQ') {
+          p.morale = Math.max(15, (p.morale || 75) - 10);
+          p.unhappyReason = 'transfer_request_denied';
+          addDailyLog(`【退団希望却下】#${p.squadNumber || '-'} ${p.name} の売却放出リスト登録を見送り、チームへの残留を求めました。`);
+          replyPayload = {
+            speaker: {
+              kind: 'player',
+              person: p,
+              name: p.fullName || p.name,
+              roleLabel: `${p.pos} #${p.squadNumber || '-'}`,
+              club
+            },
+            topic: '面談の返答',
+            title: `${p.fullName || p.name} の返答`,
+            speech: '……クラブの方針は分かりました。ただ、この状況が続くようであれば気持ちを切り替えるのは簡単ではありません。ピッチでの起用で示してほしいです。'
+          };
+        } else if (consultation.scenario === 'P_LOAN_REQ') {
+          p.morale = Math.max(20, (p.morale || 75) - 6);
+          addDailyLog(`【レンタル希望却下】#${p.squadNumber || '-'} ${p.name} のレンタルリスト登録を見送り、クラブに残留させました。`);
+          replyPayload = {
+            speaker: {
+              kind: 'player',
+              person: p,
+              name: p.fullName || p.name,
+              roleLabel: `${p.pos} #${p.squadNumber || '-'}`,
+              club
+            },
+            topic: '面談の返答',
+            title: `${p.fullName || p.name} の返答`,
+            speech: 'そうですか……チーム事情があるのは理解しますが、試合に出られない時間が長引くのは正直つらいです。練習からアピールを続けます。'
+          };
+        } else {
+          p.morale = Math.max(20, (p.morale || 75) - 5);
+          addDailyLog(`【選手要望回答】${p.name} に対し、チーム方針と激しい競争下での努力を求める旨を伝えました。`);
+          replyPayload = {
+            speaker: {
+              kind: 'player',
+              person: p,
+              name: p.fullName || p.name,
+              roleLabel: `${p.pos} #${p.squadNumber || '-'}`,
+              club
+            },
+            topic: '面談の返答',
+            title: `${p.fullName || p.name} の返答`,
+            speech: '……厳しい言葉ですが、言われたことは受け止めます。練習から見返して、自分の力でポジションを掴み取ってみせます。'
+          };
+        }
       }
     }
   }
@@ -27675,9 +27951,18 @@ function openLineupConsultationModal(consultation) {
     const outP = (consultation.outPlayerId && consultation.outPlayerId !== mainPid)
       ? (club.players || []).find(p => p && p.id === consultation.outPlayerId)
       : null;
+    const extraDetailHtml = Array.isArray(consultation.detailRows)
+      ? consultation.detailRows.map(([k, v]) => `
+        <div class="gm-modal-flat-row">
+          <span class="gm-modal-flat-label">${escapeCommHtml(k)}</span>
+          <span class="gm-modal-flat-val">${escapeCommHtml(v)}</span>
+        </div>
+      `).join('')
+      : '';
     rowsHtml = [
       buildConsultationPlayerRowHtml('相談選手', mainP),
-      buildConsultationPlayerRowHtml('現行先発', outP)
+      buildConsultationPlayerRowHtml('現行先発', outP),
+      extraDetailHtml
     ].filter(Boolean).join('');
   } else {
     rowsHtml = (consultation.detailRows || []).map(([k, v]) => {
@@ -27711,9 +27996,11 @@ function openLineupConsultationModal(consultation) {
       `;
     }).join('');
   }
-  const declineLabel = consultation.kind === 'manager'
-    ? '現行布陣を維持する'
-    : (consultation.kind === 'coach' ? '現行方針を維持する' : '競争を勝ち取るよう伝える');
+  const isExitOrLoanReq = consultation.scenario === 'P_TRANSFER_REQ' || consultation.scenario === 'P_LOAN_REQ';
+  const declineLabel = consultation.declineLabel
+    || (consultation.kind === 'manager'
+      ? '現行布陣を維持する'
+      : (consultation.kind === 'coach' ? '現行方針を維持する' : '競争を勝ち取るよう伝える'));
   showSecretaryModal({
     speaker: modalSpeaker,
     topic: consultation.topic,
@@ -27732,7 +28019,7 @@ function openLineupConsultationModal(consultation) {
         onClick: () => resolveLineupConsultationDecision(consultation, 'decline')
       },
       {
-        label: '作戦ボードで確認',
+        label: isExitOrLoanReq ? 'あとで判断' : '作戦ボードで確認',
         className: 'btn btn-secondary',
         onClick: () => resolveLineupConsultationDecision(consultation, 'defer')
       }
