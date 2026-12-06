@@ -13341,7 +13341,7 @@ function renderTacticalBoard() {
         const capBadgeHtml = (playerClub.roles && playerClub.roles.captainId === starter.id) ? '<span class="pitch-node-cap" title="チームキャプテン">©</span>' : '';
         const isSusp = typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(starter, 'league');
         const suspBadgeHtml = isSusp ? '<span class="pitch-node-susp" title="累積警告/退場により出場停止">停</span>' : '';
-        const intlBadgeHtml = starter.onIntlDuty ? '<span class="pitch-node-susp" title="代表招集中">代表</span>' : '';
+        const intlBadgeHtml = starter.onIntlDuty ? '<span class="pitch-node-intl" title="代表招集中">代表</span>' : '';
 
         const injuryDurText = typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(starter) : '';
         const injuryBadgeHtml = ((starter.injuryDays || 0) > 0 || (starter.injuryWeeks || 0) > 0)
@@ -13403,7 +13403,7 @@ function renderTacticalBoard() {
         const capBadgeHtml = (playerClub.roles && playerClub.roles.captainId === starter.id) ? '<span class="pitch-node-cap" title="チームキャプテン">©</span>' : '';
         const isSusp = typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(starter, 'league');
         const suspBadgeHtml = isSusp ? '<span class="pitch-node-susp" title="累積警告/退場により出場停止">停</span>' : '';
-        const intlBadgeHtml = starter.onIntlDuty ? '<span class="pitch-node-susp" title="代表招集中">代表</span>' : '';
+        const intlBadgeHtml = starter.onIntlDuty ? '<span class="pitch-node-intl" title="代表招集中">代表</span>' : '';
 
         const injuryDurText = typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(starter) : '';
         const injuryBadgeHtml = ((starter.injuryDays || 0) > 0 || (starter.injuryWeeks || 0) > 0)
@@ -13494,7 +13494,7 @@ function renderTacticalBoard() {
         const injuryBadgeHtml = ((bp.injuryDays || 0) > 0 || (bp.injuryWeeks || 0) > 0)
           ? `<span class="pitch-node-injury" title="負傷離脱中（${injuryDurText}）">傷</span>`
           : '';
-        const intlBadgeHtml = bp.onIntlDuty ? '<span class="pitch-node-susp" title="代表招集中">代表</span>' : '';
+        const intlBadgeHtml = bp.onIntlDuty ? '<span class="pitch-node-intl" title="代表招集中">代表</span>' : '';
 
         return `
           <div class="pitch-node pos-group-${roleGroup} bench-sub-item ${itemClass}" data-player-id="${bp.id}" title="ドラッグまたはクリックで選手交代">
@@ -13550,7 +13550,7 @@ function renderTacticalBoard() {
         const injuryBadgeHtml = ((bp.injuryDays || 0) > 0 || (bp.injuryWeeks || 0) > 0)
           ? `<span class="pitch-node-injury" title="負傷離脱中（${injuryDurText}）">傷</span>`
           : '';
-        const intlBadgeHtml = bp.onIntlDuty ? '<span class="pitch-node-susp" title="代表招集中">代表</span>' : '';
+        const intlBadgeHtml = bp.onIntlDuty ? '<span class="pitch-node-intl" title="代表招集中">代表</span>' : '';
 
         return `
           <div class="pitch-node pos-group-${roleGroup} bench-sub-item" data-player-id="${bp.id}" title="ドラッグまたはクリックで選手交代">
@@ -13626,7 +13626,7 @@ function renderTacticalBoard() {
         const injuryBadgeHtml = ((rp.injuryDays || 0) > 0 || (rp.injuryWeeks || 0) > 0)
           ? `<span class="pitch-node-injury" title="負傷離脱中（${injuryDurText}）">傷</span>`
           : '';
-        const intlBadgeHtml = rp.onIntlDuty ? '<span class="pitch-node-susp" title="代表招集中">代表</span>' : '';
+        const intlBadgeHtml = rp.onIntlDuty ? '<span class="pitch-node-intl" title="代表招集中">代表</span>' : '';
 
         return `
           <div class="pitch-node pos-group-${roleGroup} bench-sub-item reserve-node ${fitClass}" data-player-id="${rp.id}" title="ドラッグまたはクリックで選手交代">
