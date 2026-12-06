@@ -17105,15 +17105,29 @@ function buildPlayerHexagonChartSvg(attrs, scoutRanges = null) {
       lyVal = 101;
     }
 
-    const rankText = a.isRange ? `${rankInfo.rank}?` : rankInfo.rank;
+    const rankSvgHtml = a.isRange
+      ? (() => {
+          const minRank = getAttributeRankInfo(a.min);
+          const maxRank = getAttributeRankInfo(a.max);
+          if (minRank.rank === maxRank.rank) {
+            return `<text x="${lx}" y="${lyRank}" text-anchor="${anchor}" class="hex-label-rank" style="fill:${minRank.color};">${minRank.rank}</text>`;
+          }
+          return `<text x="${lx}" y="${lyRank}" text-anchor="${anchor}" class="hex-label-rank"><tspan style="fill:${minRank.color};">${minRank.rank}</tspan><tspan style="fill:#8b949e;font-size:11px;">~</tspan><tspan style="fill:${maxRank.color};">${maxRank.rank}</tspan></text>`;
+        })()
+      : `<text x="${lx}" y="${lyRank}" text-anchor="${anchor}" class="hex-label-rank" style="fill:${rankInfo.color};">${rankInfo.rank}</text>`;
+
     const valSvgHtml = a.isRange
-      ? `<text x="${lx}" y="${lyVal}" text-anchor="${anchor}" class="hex-label-val-sub"><tspan class="${getOvrTierClass(a.min)}">${a.min}</tspan><tspan fill="#8b949e">~</tspan><tspan class="${getOvrTierClass(a.max)}">${a.max}</tspan></text>`
-      : `<text x="${lx}" y="${lyVal}" text-anchor="${anchor}" class="hex-label-val-sub">${a.displayVal}</text>`;
+      ? (() => {
+          const minRank = getAttributeRankInfo(a.min);
+          const maxRank = getAttributeRankInfo(a.max);
+          return `<text x="${lx}" y="${lyVal}" text-anchor="${anchor}" class="hex-label-val-sub"><tspan style="fill:${minRank.color};">${a.min}</tspan><tspan style="fill:#8b949e;">~</tspan><tspan style="fill:${maxRank.color};">${a.max}</tspan></text>`;
+        })()
+      : `<text x="${lx}" y="${lyVal}" text-anchor="${anchor}" class="hex-label-val-sub" style="fill:${rankInfo.color};">${a.displayVal}</text>`;
 
     return `
       <g class="hex-label-group">
         <text x="${lx}" y="${lyName}" text-anchor="${anchor}" class="hex-label-name">${a.label}</text>
-        <text x="${lx}" y="${lyRank}" text-anchor="${anchor}" class="hex-label-rank" fill="${rankInfo.color}">${rankText}</text>
+        ${rankSvgHtml}
         ${valSvgHtml}
       </g>
     `;
@@ -18218,9 +18232,22 @@ function buildMarketPlayerComparisonBodyHtml(targetPlayer, scoutView, candPlayer
   const valDiff = Math.round(tVal - cVal);
   const valDiffText = valDiff === 0 ? '±0' : `${valDiff > 0 ? '+' : '-'}${formatMoney(Math.abs(valDiff))}`;
 
-  const ovrLeftDisp = isScouted ? `${tOvr}` : `${scoutView.ovrMin}~${scoutView.ovrMax}`;
-  const ovrLeftCls = isScouted ? (tOvr > cOvr ? 'is-win-target' : '') : (scoutView && scoutView.ovrMin > cOvr ? 'is-win-target' : '');
-  const ovrRightCls = isScouted ? (cOvr > tOvr ? 'is-win-cand' : '') : (scoutView && scoutView.ovrMax < cOvr ? 'is-win-cand' : '');
+  const formatColoredStatHtml = (valOrMin, maxVal = null) => {
+    if (maxVal != null && maxVal !== valOrMin) {
+      const cMin = getAttributeRankInfo(valOrMin).color;
+      const cMax = getAttributeRankInfo(maxVal).color;
+      return `<span style="color:${cMin};">${valOrMin}</span><span style="color:#8b949e;">~</span><span style="color:${cMax};">${maxVal}</span>`;
+    }
+    const cSingle = getAttributeRankInfo(valOrMin).color;
+    return `<span style="color:${cSingle};">${valOrMin}</span>`;
+  };
+
+  const ovrLeftDisp = isScouted
+    ? formatColoredStatHtml(tOvr)
+    : formatColoredStatHtml(scoutView.ovrMin, scoutView.ovrMax);
+  const ovrRightDisp = formatColoredStatHtml(cOvr);
+  const ovrLeftCls = '';
+  const ovrRightCls = '';
 
   const metaRows = [
     {
@@ -18260,33 +18287,28 @@ function buildMarketPlayerComparisonBodyHtml(targetPlayer, scoutView, candPlayer
 
   const statRowsHtml = attrMeta.map(({ key, label }) => {
     const cv = clamp(Math.round(cAttrs[key] || 0), 1, 99);
+    const cDisp = formatColoredStatHtml(cv);
     let tDisp;
     let tBarVal;
-    let tCls = '';
-    let cCls = '';
 
     if (isScouted) {
       const tv = clamp(Math.round(tAttrs[key] || 0), 1, 99);
-      tDisp = `${tv}`;
+      tDisp = formatColoredStatHtml(tv);
       tBarVal = tv;
-      if (tv > cv) tCls = 'is-win-target';
-      else if (cv > tv) cCls = 'is-win-cand';
     } else {
       const r = ranges && ranges[key];
       if (r) {
-        tDisp = `${r.min}~${r.max}`;
+        tDisp = formatColoredStatHtml(r.min, r.max);
         tBarVal = clamp(Math.round((r.min + r.max) / 2), 1, 99);
-        if (r.min > cv) tCls = 'is-win-target';
-        else if (r.max < cv) cCls = 'is-win-cand';
       } else {
-        tDisp = `${scoutView.ovrMin}~${scoutView.ovrMax}`;
+        tDisp = formatColoredStatHtml(scoutView.ovrMin, scoutView.ovrMax);
         tBarVal = clamp(Math.round(((scoutView.ovrMin || 50) + (scoutView.ovrMax || 60)) / 2), 1, 99);
       }
     }
 
     return `
       <div class="compare-stat-row">
-        <span class="compare-stat-val is-left mono ${tCls}">${tDisp}</span>
+        <span class="compare-stat-val is-left mono">${tDisp}</span>
         <div class="compare-bar-track is-left">
           <div class="compare-bar-fill is-target ${!isScouted ? 'is-estimated' : ''}" style="width:${tBarVal}%;"></div>
         </div>
@@ -18294,7 +18316,7 @@ function buildMarketPlayerComparisonBodyHtml(targetPlayer, scoutView, candPlayer
         <div class="compare-bar-track is-right">
           <div class="compare-bar-fill is-cand" style="width:${cv}%;"></div>
         </div>
-        <span class="compare-stat-val is-right mono ${cCls}">${cv}</span>
+        <span class="compare-stat-val is-right mono">${cDisp}</span>
       </div>
     `;
   }).join('');
@@ -18311,7 +18333,7 @@ function buildMarketPlayerComparisonBodyHtml(targetPlayer, scoutView, candPlayer
       </div>
       <div class="compare-vs-side is-right">
         <span class="compare-vs-name is-cand">${escapeCommHtml(candPlayer.name || '')}</span>
-        <span class="compare-vs-ovr mono ${ovrRightCls}">${cOvr}</span>
+        <span class="compare-vs-ovr mono ${ovrRightCls}">${ovrRightDisp}</span>
       </div>
     </div>
     <div class="compare-meta-list">
@@ -25865,18 +25887,27 @@ function processWchYoungBreakoutEvent(tDef, podiumRes, wchYoungPool) {
   const podiumArr = (podiumRes && Array.isArray(podiumRes.podium)) ? podiumRes.podium : [];
   const jaName = (c) => (typeof getCountryNameJa === 'function' ? getCountryNameJa(c) : c);
 
-  const scoredPool = wchYoungPool
+  const scoredAll = wchYoungPool
     .map(item => {
       const p = item.player;
+      const baseVal = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(p) : 0;
       const natRank = podiumArr.indexOf(p.nationality);
       const podiumBonus = natRank === 0 ? 40 : (natRank === 1 ? 28 : (natRank === 2 ? 20 : (natRank === 3 ? 14 : 0)));
       const ageBonus = (p.age || 22) <= 21 ? 15 : 6;
       const playerClubBonus = item.club && item.club.isPlayer ? 18 : 0;
       const ovrVal = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : (p.ovr || 70);
-      const score = podiumBonus + ageBonus + playerClubBonus + Math.max(0, ovrVal - 65) * 0.6 + Math.random() * 45;
-      return { club: item.club, player: p, score };
+      const valBonus = Math.min(24, baseVal / 1200);
+      const score = podiumBonus + ageBonus + playerClubBonus + valBonus + Math.max(0, ovrVal - 65) * 0.6 + Math.random() * 45;
+      return { club: item.club, player: p, baseVal, score };
     })
     .sort((a, b) => b.score - a.score);
+
+  // 数百K£の無名選手を除外し、原則£3.0M以上（不足時は£1.5M以上まで緩和）を優先選出
+  const highTierPool = scoredAll.filter(item => item.baseVal >= 3000);
+  const scoredPool = highTierPool.length >= 2
+    ? highTierPool
+    : scoredAll.filter(item => item.baseVal >= 1500);
+  if (scoredPool.length === 0) return [];
 
   const desiredCount = Math.min(scoredPool.length, randInt(2, 4));
   const picked = [];
