@@ -2565,37 +2565,43 @@ function ensureValidSquadAndStarters(club, noticeLogs = null) {
     starters = starters.slice(0, 11);
   }
 
-  // 控え（ベンチ最大9名）とベンチ外（リザーブ）の厳格な選抜・振り分け（レンタル放出中は除外）
+  // 控え（ベンチ最大benchLimit名）とベンチ外（リザーブ）の厳格な選抜・振り分け（レンタル放出中は除外）
+  const benchLimit = typeof getEffectiveBenchLimit === 'function' ? getEffectiveBenchLimit(club) : 9;
   const nonStarters = club.players.filter(p => !p.isStarter && isActiveSquadMember(p));
   let currentBench = nonStarters.filter(p => p.isBench === true);
   let currentReserves = nonStarters.filter(p => p.isBench !== true);
 
-  // 初回や控えが9名未満の場合はリザーブ上位から補充（負傷者は後回し）
-  if (currentBench.length < 9 && currentReserves.length > 0) {
-    currentReserves.sort((a, b) => {
-      const injA = ((a.injuryDays || 0) > 0 || (a.injuryWeeks || 0) > 0) ? 1 : 0;
-      const injB = ((b.injuryDays || 0) > 0 || (b.injuryWeeks || 0) > 0) ? 1 : 0;
-      if (injA !== injB) return injA - injB;
-      const orderA = (typeof POS_DISPLAY_ORDER !== 'undefined' ? POS_DISPLAY_ORDER[a.pos] : 99) || 99;
-      const orderB = (typeof POS_DISPLAY_ORDER !== 'undefined' ? POS_DISPLAY_ORDER[b.pos] : 99) || 99;
-      if (orderA !== orderB) return orderA - orderB;
-      return getPlayerOverallRating(b) - getPlayerOverallRating(a);
-    });
-    while (currentBench.length < 9 && currentReserves.length > 0) {
+  const isBenchInjured = (p) => ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0);
+  const sortByHealthAndOvr = (a, b) => {
+    const injA = isBenchInjured(a) ? 1 : 0;
+    const injB = isBenchInjured(b) ? 1 : 0;
+    if (injA !== injB) return injA - injB;
+    return getPlayerOverallRating(b) - getPlayerOverallRating(a);
+  };
+
+  if (currentBench.length < benchLimit && currentReserves.length > 0) {
+    currentReserves.sort(sortByHealthAndOvr);
+    const hasHealthyGk = currentBench.some(p => (p.primaryPosition || p.pos) === 'GK' && !isBenchInjured(p));
+    if (!hasHealthyGk) {
+      const gkIdx = currentReserves.findIndex(p => (p.primaryPosition || p.pos) === 'GK' && !isBenchInjured(p));
+      if (gkIdx !== -1) {
+        currentBench.push(currentReserves.splice(gkIdx, 1)[0]);
+      }
+    }
+    while (currentBench.length < benchLimit && currentReserves.length > 0) {
       currentBench.push(currentReserves.shift());
     }
-  } else if (currentBench.length > 9) {
-    // 9名を超えている場合は健康な上位9名のみベンチとし、溢れた選手・負傷者はリザーブへ
-    currentBench.sort((a, b) => {
-      const injA = ((a.injuryDays || 0) > 0 || (a.injuryWeeks || 0) > 0) ? 1 : 0;
-      const injB = ((b.injuryDays || 0) > 0 || (b.injuryWeeks || 0) > 0) ? 1 : 0;
-      if (injA !== injB) return injA - injB;
-      const orderA = (typeof POS_DISPLAY_ORDER !== 'undefined' ? POS_DISPLAY_ORDER[a.pos] : 99) || 99;
-      const orderB = (typeof POS_DISPLAY_ORDER !== 'undefined' ? POS_DISPLAY_ORDER[b.pos] : 99) || 99;
-      if (orderA !== orderB) return orderA - orderB;
-      return getPlayerOverallRating(b) - getPlayerOverallRating(a);
-    });
-    const overflow = currentBench.splice(9);
+  } else if (currentBench.length > benchLimit) {
+    // 上限を超えている場合は健康なGK1名＋OVR上位の健康な選手のみベンチとし、溢れた選手はリザーブへ
+    currentBench.sort(sortByHealthAndOvr);
+    const bestGkIdx = currentBench.findIndex(p => (p.primaryPosition || p.pos) === 'GK' && !isBenchInjured(p));
+    let keptBench = [];
+    if (bestGkIdx !== -1) {
+      keptBench.push(currentBench.splice(bestGkIdx, 1)[0]);
+    }
+    keptBench.push(...currentBench.slice(0, Math.max(0, benchLimit - keptBench.length)));
+    const overflow = currentBench.slice(Math.max(0, benchLimit - (bestGkIdx !== -1 ? 1 : 0)));
+    currentBench = keptBench;
     currentReserves.push(...overflow);
   }
 
@@ -2720,6 +2726,19 @@ function replenishCpuSquadOffseason(club, usedNames = null) {
 }
 
 /**
+ * スタメン・控え最適編成時に代表招集中（onIntlDuty）の選手を除外すべきか判定する
+ * 公式戦のない夏大会・代表ウィーク期間は除外せず、公式戦と並行する冬大会等のみ除外する
+ */
+function shouldExcludeIntlDutyForLineup(options = {}) {
+  if (options && options.ignoreIntlDuty) return false;
+  const curDay = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
+  if (curDay && !curDay.isMatchDay && !curDay.isCupMatchDay && (curDay.summerTournamentBlocked || curDay.isIntlBreak)) {
+    return false;
+  }
+  return true;
+}
+
+/**
  * スロットと選手の最適マッチング用スコア計算
  */
 function calculateSlotPlayerScore(player, slotPos, compCategory = 'league', options = {}) {
@@ -2735,7 +2754,7 @@ function calculateSlotPlayerScore(player, slotPos, compCategory = 'league', opti
   if (typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(player, discCat)) {
     score -= 8000;
   }
-  if (player.onIntlDuty) {
+  if (player.onIntlDuty && shouldExcludeIntlDutyForLineup(options)) {
     score -= 8000;
   }
   if (player.loanStatus && player.loanStatus.isLoanOut) {
@@ -2758,43 +2777,54 @@ function calculateSlotPlayerScore(player, slotPos, compCategory = 'league', opti
     }
   }
 
-  // 3. 適性タイプ（main / sub / adjacent / none）と実効OVR
+  // 3. 適性タイプ（main / sub / adjacent / none）と実効OVR（適性係数適用済みのため加算幅は抑える）
   const fitInfo = getPositionFitInfo(player, slotPos);
   const effOvr = getEffectivePlayerRatingForSlot(player, slotPos);
   score += effOvr;
 
   if (fitInfo.type === 'main') {
-    score += 25; // 本職適性を優遇
+    score += 4;  // 本職適性を軽く優遇
   } else if (fitInfo.type === 'sub') {
-    score += 8;  // サブ適性（factor: 0.92）
+    score += 1;  // サブ適性（factor: 0.92）
   } else if (fitInfo.type === 'semi' || fitInfo.type === 'adjacent') {
-    score -= 25; // 同系列未習得（ペナルティ）
+    score -= 5;  // 同系列未習得
   } else {
-    score -= 60; // 完全不適性（大幅ペナルティ）
+    score -= 20; // 完全不適性
   }
 
   const isEuroComp = (compCategory === 'championsCup' || compCategory === 'europaCup' || compCategory === 'conferenceCup');
   // 4. 蓄積疲労度を考慮したローテーション補正 ＆ 基礎スタミナ微調整
   const ftg = typeof player.fatigue === 'number' ? player.fatigue : 0;
-  if (isEuroComp && options && options.isCpuTurnover) {
-    // 欧州大会では主力温存による大幅戦力ダウンを抑え、高負荷域のみ休養させる
+  if (options && options.isCpuTurnover) {
+    if (isEuroComp) {
+      if (ftg >= 80) {
+        score -= 26;
+      } else if (ftg >= 65) {
+        score -= 12;
+      } else if (ftg <= 12) {
+        score += 2;
+      }
+    } else if (ftg >= 80) {
+      score -= 28;
+    } else if (ftg >= 60) {
+      score -= 18;
+    } else if (ftg >= 42) {
+      score -= 10;
+    } else if (ftg >= 28) {
+      score -= 5;
+    } else if (ftg <= 12) {
+      score += 4;
+    }
+  } else {
     if (ftg >= 80) {
-      score -= 26;
+      score -= 18;
     } else if (ftg >= 65) {
-      score -= 12;
+      score -= 8;
+    } else if (ftg >= 50) {
+      score -= 3;
     } else if (ftg <= 12) {
       score += 2;
     }
-  } else if (ftg >= 80) {
-    score -= 28; // 限界・負傷危険域の選手は確実に休養させる
-  } else if (ftg >= 60) {
-    score -= 18; // 高疲労の主力を控えの実力者とターンオーバー
-  } else if (ftg >= 42) {
-    score -= 10; // 中程度の疲労蓄積でローテーション候補
-  } else if (ftg >= 28) {
-    score -= 5;  // 連戦時の軽微ローテ補正
-  } else if (ftg <= 12) {
-    score += 4;  // フレッシュな選手を優遇
   }
 
   if (player.sta) {
@@ -2920,7 +2950,8 @@ function optimizeClubStarters(club, compCategory = 'league') {
   const formationDef = getClubFormationDef(club);
   const slots = formationDef.slots;
   const nonRetiredPool = club.players.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
-  const intlAvailable = nonRetiredPool.filter(p => !p.onIntlDuty);
+  const excludeIntl = shouldExcludeIntlDutyForLineup({ isCpuTurnover: !club.isPlayer });
+  const intlAvailable = excludeIntl ? nonRetiredPool.filter(p => !p.onIntlDuty) : nonRetiredPool;
   const availablePlayers = intlAvailable.length >= 11 ? intlAvailable : nonRetiredPool;
 
   // 最適マッチングの実行
@@ -2964,10 +2995,11 @@ function optimizeClubBench(club, compCategory = 'league') {
   const nonStarters = club.players.filter(p => p && !p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
   const discCat = typeof resolveDisciplineCategory === 'function' ? resolveDisciplineCategory(compCategory) : compCategory;
 
+  const excludeIntl = shouldExcludeIntlDutyForLineup({ isCpuTurnover: !club.isPlayer });
   const isUnavailable = (p) => {
     const injured = (p.injuryWeeks > 0) || (p.injuryDays > 0);
     const suspended = typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, discCat);
-    return injured || suspended || Boolean(p.onIntlDuty);
+    return injured || suspended || (excludeIntl && Boolean(p.onIntlDuty));
   };
 
   const scoreBenchCandidate = (p) => {

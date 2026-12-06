@@ -6634,9 +6634,11 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
   }
 
   .pitch-node-warn,
-  .pitch-node-injury {
+  .pitch-node-injury,
+  .pitch-node-susp,
+  .pitch-node-intl {
     font-size: 8px;
-    padding: 0 2px;
+    padding: 1px 3px;
   }
 
   .tactical-side-column {
@@ -8034,10 +8036,12 @@ body.is-tactical-dragging .bench-sub-item * {
 
   .pitch-node-warn,
   .pitch-node-subpos,
-  .pitch-node-injury {
-    font-size: 6.5px !important;
-    padding: 0 1px !important;
-    line-height: 1.1 !important;
+  .pitch-node-injury,
+  .pitch-node-susp,
+  .pitch-node-intl {
+    font-size: 7px !important;
+    padding: 1px 3px !important;
+    line-height: 1.15 !important;
   }
 
   /* 控え選手パネル：ピッチ直下にドック形式で常駐 */
@@ -13734,13 +13738,20 @@ button.hidden,
     gap: 2px !important;
   }
 
-  body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node .pitch-node-cap,
-  body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node .pitch-node-loan,
-  body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node .pitch-node-susp,
-  body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node .pitch-node-injury {
-    font-size: 6.5px !important;
-    padding: 0 2px !important;
-    line-height: 1.1 !important;
+  body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node .pitch-node-cap,
+  body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node .pitch-node-loan,
+  body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node .pitch-node-susp,
+  body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node .pitch-node-intl,
+  body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node .pitch-node-injury {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 7px !important;
+    padding: 1px 3px !important;
+    line-height: 1.15 !important;
+    border-radius: 2px !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
   }
 
   body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node .pitch-node-num,
@@ -19421,20 +19432,49 @@ body {
   max-width: 135px;
 }
 .pitch-node-cap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: #f1c40f;
   color: #0d1117;
+  font-family: var(--font-mono);
   font-weight: 800;
   font-size: 9px;
-  padding: 0 4px;
+  line-height: 1.2;
+  padding: 1px 4px;
   border-radius: 3px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .pitch-node-susp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: #e74c3c;
   color: #fff;
+  font-family: var(--font-mono);
   font-weight: 800;
   font-size: 9px;
-  padding: 0 4px;
+  line-height: 1.2;
+  padding: 1px 4px;
   border-radius: 3px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.pitch-node-intl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #38bdf8;
+  color: #fff;
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 9px;
+  line-height: 1.2;
+  padding: 1px 4px;
+  border-radius: 3px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .neg-clauses-grid {
   display: grid;
