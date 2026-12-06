@@ -62,7 +62,7 @@ class TestPhase1DramaAndSnsFeatures(unittest.TestCase):
             'office-comm-tab-sns',
             'office-sns-badge',
             'office-sns-controls',
-            'sns-filter-bar',
+            'sns-filter-select',
             'office-sns-trends',
             'office-sns-list',
         ]:
@@ -212,7 +212,8 @@ class TestPhase1DramaAndSnsFeatures(unittest.TestCase):
         for scenario in ['shortlist_leak:', 'outgoing_offer_leak:', 'incoming_offer_leak:', 'expiring_contract:', 'match_analysis_xg_win:', 'match_analysis_possession_tactic:', 'manager_criticism:', 'injury_impact:']:
             self.assertIn(scenario, self.data_js[self.data_js.index('SNS_DYNAMIC_DICTIONARY'):])
 
-        self.assertIn('data-sns-filter="transfer"', self.html)
+        self.assertIn('id="sns-filter-select"', self.html)
+        self.assertIn('<option value="transfer">移籍</option>', self.html)
         for fn in [
             'function ensureSnsRecentHistory(',
             'function isSnsBodyDuplicate(',

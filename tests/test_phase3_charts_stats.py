@@ -19,11 +19,11 @@ class TestPhase3ChartsAndStats(unittest.TestCase):
             self.css = f.read()
 
     def test_stats_category_nav_bar_in_html(self):
-        """個人スタッツ画面に7大カテゴリーナビゲーションバーが定義されていること"""
-        self.assertIn('id="stats-category-nav-bar"', self.html)
+        """個人スタッツ画面に7大カテゴリーセレクトが定義されていること"""
+        self.assertIn('id="stats-category-select"', self.html)
         required_cats = ['goals', 'assists', 'ratings', 'cleansheets', 'moms', 'appearances', 'cards']
         for cat in required_cats:
-            self.assertIn(f'data-stats-cat="{cat}"', self.html, f"Missing category tab: {cat}")
+            self.assertIn(f'value="{cat}"', self.html, f"Missing category option: {cat}")
 
     def test_profile_market_value_tab_in_html(self):
         """選手プロフィールモーダルに「市場価値推移」タブボタンが存在すること"""
@@ -65,9 +65,9 @@ class TestPhase3ChartsAndStats(unittest.TestCase):
         self.assertIn('target.redCards = (target.redCards || 0) + 1', self.js)
 
     def test_phase3_css_styles_exist(self):
-        """個人スタッツバーと市場価値SVGグラフのCSSが定義されていること"""
-        self.assertIn('.stats-category-nav-bar', self.css)
-        self.assertIn('.stats-cat-btn', self.css)
+        """個人スタッツセレクトと市場価値SVGグラフのCSSが定義されていること"""
+        self.assertIn('.ui-header-select', self.css)
+        self.assertIn('.ui-header-toolbar', self.css)
         self.assertIn('.market-value-chart-wrapper', self.css)
         self.assertIn('.market-value-svg', self.css)
         self.assertIn('.profile-metrics-row-4col', self.css)

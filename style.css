@@ -31138,6 +31138,150 @@ button.hof-record-name {
 }
 
 /* ==========================================
+   ヘッダー統合ドロップダウン＆軽量テキストサブタブ
+   ========================================== */
+.panel-header.ui-header-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.ui-header-select-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ui-header-select {
+  height: 30px;
+  padding: 0 26px 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-main);
+  background-color: #1a1d20;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius-sm);
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%232ecc71' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ui-header-select:focus {
+  border-color: var(--accent-green);
+  outline: none;
+}
+
+.ui-header-select optgroup,
+.ui-header-select option {
+  background-color: #1a1d20;
+  color: var(--text-main);
+}
+
+.ui-header-select.comm-filter-select {
+  height: 26px;
+  font-size: 11.5px;
+  padding: 0 24px 0 8px;
+  background-position: right 7px center;
+}
+
+.ui-inline-subtabs {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin: 0 16px 10px;
+  padding: 0 2px;
+}
+
+.ui-inline-subtabs.hidden {
+  display: none;
+}
+
+.ui-inline-subtabs .euro-phase-btn {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 0;
+  padding: 6px 2px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  border-radius: 0;
+}
+
+.ui-inline-subtabs .euro-phase-btn:hover {
+  background: transparent;
+  color: var(--text-main);
+}
+
+.ui-inline-subtabs .euro-phase-btn.active {
+  background: transparent;
+  color: var(--accent-green);
+  border-bottom-color: var(--accent-green);
+}
+
+.ui-header-toolbar .panel-subtitle {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 520px) {
+  .panel-header.ui-header-toolbar {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+
+  .ui-header-toolbar .panel-subtitle {
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-size: 11px;
+  }
+
+  .ui-header-select-group {
+    gap: 6px;
+  }
+
+  .ui-header-select-group .ui-header-select {
+    flex: 1 1 0;
+  }
+
+  #stats-panel-subtitle {
+    display: none;
+  }
+
+  .ui-inline-subtabs {
+    margin: 0 12px 8px;
+    gap: 14px;
+  }
+
+  .office-comm-controls {
+    justify-content: space-between;
+    flex-wrap: nowrap;
+  }
+
+  #office-sns-controls.office-comm-controls {
+    flex-wrap: wrap;
+  }
+}
+
+/* ==========================================
    グローバル：全スクロールバー非表示（操作は維持）
    ========================================== */
 html,

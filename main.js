@@ -12468,6 +12468,7 @@ function renderSeasonSettlement() {
  */
 function renderStandings() {
   const compView = gameState.selectedCompView || 'league';
+  const compSelect = document.getElementById('standings-comp-select');
   const tableWrapper = document.querySelector('#team-subview-standings .table-wrapper');
   const bracketWrapper = document.getElementById('comp-bracket-wrapper');
   const subnavRow = document.getElementById('comp-subnav-row');
@@ -12478,28 +12479,13 @@ function renderStandings() {
     // リーグ（ENG-D1 / ENG-D2）の切り替え表示
     if (tableWrapper) tableWrapper.classList.remove('hidden');
     if (bracketWrapper) bracketWrapper.classList.add('hidden');
-    const defaultDiv = isPlayerInSecondDivision() ? 'd2' : 'd1';
     if (subnavRow) {
-      subnavRow.classList.remove('hidden');
-      const curDiv = gameState.selectedLeagueDivision || (compView === 'championship' ? 'd2' : defaultDiv);
-      subnavRow.innerHTML = `
-        <div class="comp-subnav-group">
-          <span class="comp-subnav-label mono">ディビジョン:</span>
-          <div class="comp-subnav-btns">
-            <button type="button" class="comp-sub-btn mono ${curDiv === 'd1' ? 'active' : ''}" data-league-div="d1">ファースト (ENG-D1)</button>
-            <button type="button" class="comp-sub-btn mono ${curDiv === 'd2' ? 'active' : ''}" data-league-div="d2">セカンド (ENG-D2)</button>
-          </div>
-        </div>
-      `;
-      subnavRow.querySelectorAll('.comp-sub-btn').forEach(b => {
-        b.onclick = () => {
-          gameState.selectedLeagueDivision = b.dataset.leagueDiv;
-          renderStandings();
-        };
-      });
+      subnavRow.classList.add('hidden');
+      subnavRow.innerHTML = '';
     }
-
+    const defaultDiv = isPlayerInSecondDivision() ? 'd2' : 'd1';
     const curDiv = gameState.selectedLeagueDivision || (compView === 'championship' ? 'd2' : defaultDiv);
+    if (compSelect) compSelect.value = `league:${curDiv}`;
 
     if (curDiv === 'd1') {
       // イングランド・ファーストディビジョン（ENG-D1）順位表
@@ -12589,26 +12575,12 @@ function renderStandings() {
     if (tableWrapper) tableWrapper.classList.add('hidden');
     if (bracketWrapper) bracketWrapper.classList.remove('hidden');
     if (legendEl) legendEl.classList.add('hidden');
-
     if (subnavRow) {
-      subnavRow.classList.remove('hidden');
-      const curDom = gameState.selectedDomesticCup || 'leagueCup';
-      subnavRow.innerHTML = `
-        <div class="comp-subnav-group">
-          <div class="comp-subnav-btns">
-            <button type="button" class="comp-sub-btn mono ${curDom === 'leagueCup' ? 'active' : ''}" data-sub-cup="leagueCup">リーグ・トロフィー (L-CUP)</button>
-            <button type="button" class="comp-sub-btn mono ${curDom === 'nationalCup' ? 'active' : ''}" data-sub-cup="nationalCup">ナショナル・カップ (N-CUP)</button>
-          </div>
-        </div>
-      `;
-      subnavRow.querySelectorAll('.comp-sub-btn').forEach(b => {
-        b.onclick = () => {
-          gameState.selectedDomesticCup = b.dataset.subCup;
-          renderStandings();
-        };
-      });
+      subnavRow.classList.add('hidden');
+      subnavRow.innerHTML = '';
     }
     const curDom = gameState.selectedDomesticCup || 'leagueCup';
+    if (compSelect) compSelect.value = `domestic:${curDom}`;
     if (bracketWrapper) {
       bracketWrapper.classList.remove('standings-view');
       bracketWrapper.innerHTML = renderCupBracketHtml(curDom);
@@ -12634,33 +12606,15 @@ function renderStandings() {
 
     const curEuro = gameState.selectedEuroCup || 'championsCup';
     const curTab = gameState.selectedEuroSubtab || 'standings';
+    if (compSelect) compSelect.value = `europe:${curEuro}`;
 
     if (subnavRow) {
       subnavRow.classList.remove('hidden');
       subnavRow.innerHTML = `
-        <div class="comp-subnav-group">
-          <span class="comp-subnav-label mono">欧州大会:</span>
-          <div class="comp-subnav-btns">
-            <button type="button" class="comp-sub-btn mono ${curEuro === 'championsCup' ? 'active' : ''}" data-sub-cup="championsCup">ECT</button>
-            <button type="button" class="comp-sub-btn mono ${curEuro === 'europaCup' ? 'active' : ''}" data-sub-cup="europaCup">EPC</button>
-            <button type="button" class="comp-sub-btn mono ${curEuro === 'conferenceCup' ? 'active' : ''}" data-sub-cup="conferenceCup">ECS</button>
-          </div>
-        </div>
-        <div class="comp-subnav-group">
-          <span class="comp-subnav-label mono">表示切替:</span>
-          <div class="comp-subnav-btns">
-            <button type="button" class="euro-phase-btn mono ${curTab === 'standings' ? 'active' : ''}" data-euro-tab="standings">順位表</button>
-            <button type="button" class="euro-phase-btn mono ${curTab === 'schedule' ? 'active' : ''}" data-euro-tab="schedule">日程・結果</button>
-            <button type="button" class="euro-phase-btn mono ${curTab === 'bracket' ? 'active' : ''}" data-euro-tab="bracket">トーナメント表</button>
-          </div>
-        </div>
+        <button type="button" class="euro-phase-btn mono ${curTab === 'standings' ? 'active' : ''}" data-euro-tab="standings">順位表</button>
+        <button type="button" class="euro-phase-btn mono ${curTab === 'schedule' ? 'active' : ''}" data-euro-tab="schedule">日程・結果</button>
+        <button type="button" class="euro-phase-btn mono ${curTab === 'bracket' ? 'active' : ''}" data-euro-tab="bracket">トーナメント表</button>
       `;
-      subnavRow.querySelectorAll('[data-sub-cup]').forEach(b => {
-        b.onclick = () => {
-          gameState.selectedEuroCup = b.dataset.subCup;
-          renderStandings();
-        };
-      });
       subnavRow.querySelectorAll('[data-euro-tab]').forEach(b => {
         b.onclick = () => {
           gameState.selectedEuroSubtab = b.dataset.euroTab;
@@ -12777,15 +12731,21 @@ function bindEuroTreeControls(wrapper) {
  * 大会セグメント切り替えナビゲーションの初期化
  */
 function setupCompetitionNavListeners() {
-  const nav = document.getElementById('comp-segment-nav');
-  if (!nav) return;
+  const selectEl = document.getElementById('standings-comp-select');
+  if (!selectEl) return;
 
-  nav.addEventListener('click', (e) => {
-    const btn = e.target.closest('.comp-tab-btn');
-    if (!btn || !btn.dataset.comp) return;
-
-    nav.querySelectorAll('.comp-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
-    gameState.selectedCompView = btn.dataset.comp;
+  selectEl.addEventListener('change', () => {
+    const val = selectEl.value || 'league:d1';
+    const [group, key] = val.split(':');
+    if (!group || !key) return;
+    gameState.selectedCompView = group;
+    if (group === 'league') {
+      gameState.selectedLeagueDivision = key;
+    } else if (group === 'domestic') {
+      gameState.selectedDomesticCup = key;
+    } else if (group === 'europe') {
+      gameState.selectedEuroCup = key;
+    }
     renderStandings();
   });
 }
@@ -12898,18 +12858,12 @@ function resolveStatsCompetitionAndRenderNav() {
     compGroup = 'league';
     gameState.statsCompView = 'league';
   }
-  const segNav = document.getElementById('stats-comp-segment-nav');
-  if (segNav) {
-    segNav.querySelectorAll('.comp-tab-btn').forEach(b => {
-      b.classList.toggle('active', b.dataset.statsComp === compGroup);
-    });
-  }
 
-  const subnavRow = document.getElementById('stats-comp-subnav-row');
   const playerClub = getPlayerClub();
   let compKey = 'd1';
   let compShortLabel = 'ENG-D1';
   let compFullLabel = 'イングランド・ディビジョン1';
+  let selectValue = 'league:d1';
 
   if (compGroup === 'league') {
     const defaultDiv = isPlayerInSecondDivision() ? 'd2' : 'd1';
@@ -12917,46 +12871,13 @@ function resolveStatsCompetitionAndRenderNav() {
     compKey = curDiv;
     compShortLabel = curDiv === 'd2' ? 'ENG-D2' : 'ENG-D1';
     compFullLabel = curDiv === 'd2' ? 'イングランド・セカンドディビジョン' : 'イングランド・ディビジョン1';
-    if (subnavRow) {
-      subnavRow.classList.remove('hidden');
-      subnavRow.innerHTML = `
-        <div class="comp-subnav-group">
-          <span class="comp-subnav-label mono">ディビジョン:</span>
-          <div class="comp-subnav-btns">
-            <button type="button" class="comp-sub-btn mono ${curDiv === 'd1' ? 'active' : ''}" data-stats-div="d1">ファースト (ENG-D1)</button>
-            <button type="button" class="comp-sub-btn mono ${curDiv === 'd2' ? 'active' : ''}" data-stats-div="d2">セカンド (ENG-D2)</button>
-          </div>
-        </div>
-      `;
-      subnavRow.querySelectorAll('[data-stats-div]').forEach(b => {
-        b.onclick = () => {
-          gameState.statsLeagueDivision = b.dataset.statsDiv;
-          renderLeagueStats(currentLeagueStatsCategory);
-        };
-      });
-    }
+    selectValue = `league:${curDiv}`;
   } else if (compGroup === 'domestic') {
     const curDom = gameState.statsDomesticCup || 'leagueCup';
     compKey = curDom;
     compShortLabel = curDom === 'nationalCup' ? 'N-CUP' : 'L-CUP';
     compFullLabel = curDom === 'nationalCup' ? 'ナショナル・カップ (N-CUP)' : 'リーグ・トロフィー (L-CUP)';
-    if (subnavRow) {
-      subnavRow.classList.remove('hidden');
-      subnavRow.innerHTML = `
-        <div class="comp-subnav-group">
-          <div class="comp-subnav-btns">
-            <button type="button" class="comp-sub-btn mono ${curDom === 'leagueCup' ? 'active' : ''}" data-stats-dom="leagueCup">リーグ・トロフィー (L-CUP)</button>
-            <button type="button" class="comp-sub-btn mono ${curDom === 'nationalCup' ? 'active' : ''}" data-stats-dom="nationalCup">ナショナル・カップ (N-CUP)</button>
-          </div>
-        </div>
-      `;
-      subnavRow.querySelectorAll('[data-stats-dom]').forEach(b => {
-        b.onclick = () => {
-          gameState.statsDomesticCup = b.dataset.statsDom;
-          renderLeagueStats(currentLeagueStatsCategory);
-        };
-      });
-    }
+    selectValue = `domestic:${curDom}`;
   } else if (compGroup === 'europe') {
     if (!gameState.statsEuroCup && playerClub && gameState.competitions) {
       for (const ek of ['championsCup', 'europaCup', 'conferenceCup']) {
@@ -12973,26 +12894,11 @@ function resolveStatsCompetitionAndRenderNav() {
     compFullLabel = curEuro === 'europaCup'
       ? 'ユーロ・プレステージ・カップ (EPC)'
       : (curEuro === 'conferenceCup' ? 'ユーロ・カンファレンス・シールド (ECS)' : 'ユーロ・チャンピオンズ・トロフィー (ECT)');
-    if (subnavRow) {
-      subnavRow.classList.remove('hidden');
-      subnavRow.innerHTML = `
-        <div class="comp-subnav-group">
-          <span class="comp-subnav-label mono">欧州大会:</span>
-          <div class="comp-subnav-btns">
-            <button type="button" class="comp-sub-btn mono ${curEuro === 'championsCup' ? 'active' : ''}" data-stats-euro="championsCup">ECT</button>
-            <button type="button" class="comp-sub-btn mono ${curEuro === 'europaCup' ? 'active' : ''}" data-stats-euro="europaCup">EPC</button>
-            <button type="button" class="comp-sub-btn mono ${curEuro === 'conferenceCup' ? 'active' : ''}" data-stats-euro="conferenceCup">ECS</button>
-          </div>
-        </div>
-      `;
-      subnavRow.querySelectorAll('[data-stats-euro]').forEach(b => {
-        b.onclick = () => {
-          gameState.statsEuroCup = b.dataset.statsEuro;
-          renderLeagueStats(currentLeagueStatsCategory);
-        };
-      });
-    }
+    selectValue = `europe:${curEuro}`;
   }
+
+  const compSelect = document.getElementById('stats-comp-select');
+  if (compSelect) compSelect.value = selectValue;
 
   return { compKey, compGroup, compShortLabel, compFullLabel };
 }
@@ -13001,21 +12907,14 @@ function renderLeagueStats(catKey = 'goals') {
   const config = LEAGUE_STATS_CATEGORIES[catKey] || LEAGUE_STATS_CATEGORIES.goals;
   const { compKey, compShortLabel, compFullLabel } = resolveStatsCompetitionAndRenderNav();
 
-  const titleEl = document.getElementById('stats-panel-title');
   const subtitleEl = document.getElementById('stats-panel-subtitle');
   const theadEl = document.getElementById('stats-ranking-thead');
   const tbody = document.getElementById('top-scorers-tbody');
 
-  const baseTitleSuffix = config.title.replace(/^リーグ/, '');
-  if (titleEl) titleEl.textContent = `${compShortLabel} ${baseTitleSuffix}`;
-  if (subtitleEl) subtitleEl.textContent = `${compShortLabel} TOP 10`;
+  if (subtitleEl) subtitleEl.textContent = 'TOP 10';
 
-  const navBar = document.getElementById('stats-category-nav-bar');
-  if (navBar) {
-    navBar.querySelectorAll('.stats-cat-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.statsCat === catKey);
-    });
-  }
+  const catSelect = document.getElementById('stats-category-select');
+  if (catSelect) catSelect.value = catKey;
 
   if (theadEl) {
     theadEl.innerHTML = `
@@ -21618,24 +21517,31 @@ function initGame() {
     });
   }
 
-  // 個人スタッツ（大会切り替え：リーグ / 国内カップ / 欧州コンペ / プレシーズン）
-  const statsCompNav = document.getElementById('stats-comp-segment-nav');
-  if (statsCompNav) {
-    statsCompNav.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-stats-comp]');
-      if (!btn || !btn.dataset.statsComp) return;
-      gameState.statsCompView = btn.dataset.statsComp;
+  // 個人スタッツ（大会セレクト：リーグ / 国内カップ / 欧州コンペ）
+  const statsCompSelect = document.getElementById('stats-comp-select');
+  if (statsCompSelect) {
+    statsCompSelect.addEventListener('change', () => {
+      const val = statsCompSelect.value || 'league:d1';
+      const [group, key] = val.split(':');
+      if (!group || !key) return;
+      gameState.statsCompView = group;
+      if (group === 'league') {
+        gameState.statsLeagueDivision = key;
+      } else if (group === 'domestic') {
+        gameState.statsDomesticCup = key;
+      } else if (group === 'europe') {
+        gameState.statsEuroCup = key;
+      }
       renderLeagueStats(currentLeagueStatsCategory);
     });
   }
 
-  // 個人スタッツ（7大カテゴリー：得点・アシスト・評価点・完封・MOM・出場・警告退場）の切り替え
-  const statsCatNavBar = document.getElementById('stats-category-nav-bar');
-  if (statsCatNavBar) {
-    statsCatNavBar.addEventListener('click', (e) => {
-      const btn = e.target.closest('.stats-cat-btn');
-      if (btn && btn.dataset.statsCat) {
-        renderLeagueStats(btn.dataset.statsCat);
+  // 個人スタッツ（7大カテゴリーセレクト）の切り替え
+  const statsCatSelect = document.getElementById('stats-category-select');
+  if (statsCatSelect) {
+    statsCatSelect.addEventListener('change', () => {
+      if (statsCatSelect.value) {
+        renderLeagueStats(statsCatSelect.value);
       }
     });
   }
@@ -29562,15 +29468,12 @@ function renderOfficeCommPanel() {
   if (newsControlsEl) newsControlsEl.classList.toggle('hidden', activeTab !== 'news');
   if (snsControlsEl) snsControlsEl.classList.toggle('hidden', activeTab !== 'sns');
 
-  document.querySelectorAll('#inbox-filter-bar .btn-inbox-filter').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.inboxFilter === (gameState.inboxCategoryFilter || 'ALL'));
-  });
-  document.querySelectorAll('#news-filter-bar .btn-inbox-filter').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.newsFilter === (gameState.newsCategoryFilter || 'ALL'));
-  });
-  document.querySelectorAll('#sns-filter-bar .btn-inbox-filter').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.snsFilter === (gameState.snsCategoryFilter || 'ALL'));
-  });
+  const inboxSelect = document.getElementById('inbox-filter-select');
+  if (inboxSelect) inboxSelect.value = gameState.inboxCategoryFilter || 'ALL';
+  const newsSelect = document.getElementById('news-filter-select');
+  if (newsSelect) newsSelect.value = gameState.newsCategoryFilter || 'ALL';
+  const snsSelect = document.getElementById('sns-filter-select');
+  if (snsSelect) snsSelect.value = gameState.snsCategoryFilter || 'ALL';
 
   if (activeTab === 'messages') {
     inboxListEl.classList.remove('hidden');
@@ -30025,32 +29928,26 @@ function initOfficeCommAndSecretaryEvents() {
     });
   }
 
-  const filterBar = document.getElementById('inbox-filter-bar');
-  if (filterBar) {
-    filterBar.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-inbox-filter]');
-      if (!btn || !btn.dataset.inboxFilter) return;
-      gameState.inboxCategoryFilter = btn.dataset.inboxFilter;
+  const inboxFilterSelect = document.getElementById('inbox-filter-select');
+  if (inboxFilterSelect) {
+    inboxFilterSelect.addEventListener('change', () => {
+      gameState.inboxCategoryFilter = inboxFilterSelect.value || 'ALL';
       renderOfficeCommPanel();
     });
   }
 
-  const newsFilterBar = document.getElementById('news-filter-bar');
-  if (newsFilterBar) {
-    newsFilterBar.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-news-filter]');
-      if (!btn || !btn.dataset.newsFilter) return;
-      gameState.newsCategoryFilter = btn.dataset.newsFilter;
+  const newsFilterSelect = document.getElementById('news-filter-select');
+  if (newsFilterSelect) {
+    newsFilterSelect.addEventListener('change', () => {
+      gameState.newsCategoryFilter = newsFilterSelect.value || 'ALL';
       renderOfficeCommPanel();
     });
   }
 
-  const snsFilterBar = document.getElementById('sns-filter-bar');
-  if (snsFilterBar) {
-    snsFilterBar.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-sns-filter]');
-      if (!btn || !btn.dataset.snsFilter) return;
-      gameState.snsCategoryFilter = btn.dataset.snsFilter;
+  const snsFilterSelect = document.getElementById('sns-filter-select');
+  if (snsFilterSelect) {
+    snsFilterSelect.addEventListener('change', () => {
+      gameState.snsCategoryFilter = snsFilterSelect.value || 'ALL';
       renderOfficeCommPanel();
     });
   }
@@ -31940,17 +31837,14 @@ function renderClubRecordsView() {
   }
 
   panelEl.innerHTML = `
-    <div class="panel-header">
-      <div>
-        <h2 class="panel-title">クラブ記録・シーズン表彰</h2>
-      </div>
+    <div class="panel-header ui-header-toolbar">
+      <select id="records-section-select" class="ui-header-select" aria-label="記録・表彰セクション">
+        <option value="hall" ${subtab === 'hall' ? 'selected' : ''}>クラブ殿堂</option>
+        <option value="timeline" ${subtab === 'timeline' ? 'selected' : ''}>年度別履歴</option>
+        <option value="season-awards" ${subtab === 'season-awards' ? 'selected' : ''}>シーズン表彰</option>
+        <option value="monthly-awards" ${subtab === 'monthly-awards' ? 'selected' : ''}>月間MVP</option>
+      </select>
       <span class="panel-subtitle mono">Season ${gameState.season || 1}</span>
-    </div>
-    <div class="records-subnav-bar" role="tablist" aria-label="記録・表彰メニュー">
-      <button type="button" class="records-subtab-btn ${subtab === 'hall' ? 'active' : ''}" data-records-subtab="hall" role="tab" aria-selected="${subtab === 'hall' ? 'true' : 'false'}">クラブ殿堂</button>
-      <button type="button" class="records-subtab-btn ${subtab === 'timeline' ? 'active' : ''}" data-records-subtab="timeline" role="tab" aria-selected="${subtab === 'timeline' ? 'true' : 'false'}">年度別履歴</button>
-      <button type="button" class="records-subtab-btn ${subtab === 'season-awards' ? 'active' : ''}" data-records-subtab="season-awards" role="tab" aria-selected="${subtab === 'season-awards' ? 'true' : 'false'}">シーズン表彰</button>
-      <button type="button" class="records-subtab-btn ${subtab === 'monthly-awards' ? 'active' : ''}" data-records-subtab="monthly-awards" role="tab" aria-selected="${subtab === 'monthly-awards' ? 'true' : 'false'}">月間MVP</button>
     </div>
     <div class="records-panel-body">${contentHtml}</div>
   `;
@@ -31960,13 +31854,14 @@ function renderClubRecordsView() {
 
   if (!panelEl._recordsHandlersBound) {
     panelEl._recordsHandlersBound = true;
-    panelEl.addEventListener('click', (e) => {
-      const subBtn = e.target.closest('[data-records-subtab]');
-      if (subBtn && subBtn.dataset.recordsSubtab) {
-        gameState.recordsSubtab = subBtn.dataset.recordsSubtab;
+    panelEl.addEventListener('change', (e) => {
+      const sel = e.target.closest('#records-section-select');
+      if (sel && sel.value) {
+        gameState.recordsSubtab = sel.value;
         renderClubRecordsView();
-        return;
       }
+    });
+    panelEl.addEventListener('click', (e) => {
       const sortBtn = e.target.closest('[data-hof-sort]');
       if (sortBtn && sortBtn.dataset.hofSort) {
         gameState.hallOfFameSortKey = sortBtn.dataset.hofSort;

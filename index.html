@@ -400,34 +400,34 @@
             </button>
           </div>
           <div class="office-comm-controls" id="office-inbox-controls">
-            <div class="inbox-filter-group" id="inbox-filter-bar">
-              <button type="button" class="btn-inbox-filter active" data-inbox-filter="ALL">すべて</button>
-              <button type="button" class="btn-inbox-filter" data-inbox-filter="manager">監督</button>
-              <button type="button" class="btn-inbox-filter" data-inbox-filter="player">選手</button>
-              <button type="button" class="btn-inbox-filter" data-inbox-filter="scout">スカウト</button>
-              <button type="button" class="btn-inbox-filter" data-inbox-filter="board">理事会・移籍</button>
-              <button type="button" class="btn-inbox-filter" data-inbox-filter="secretary">秘書</button>
-            </div>
+            <select id="inbox-filter-select" class="ui-header-select comm-filter-select" aria-label="メッセージ種別">
+              <option value="ALL">すべて</option>
+              <option value="manager">監督</option>
+              <option value="player">選手</option>
+              <option value="scout">スカウト</option>
+              <option value="board">理事会・移籍</option>
+              <option value="secretary">秘書</option>
+            </select>
             <button type="button" class="btn-mark-all-read mono" id="btn-mark-all-read">すべて既読</button>
           </div>
           <div class="office-comm-controls hidden" id="office-news-controls">
-            <div class="inbox-filter-group" id="news-filter-bar">
-              <button type="button" class="btn-inbox-filter active" data-news-filter="ALL">すべて</button>
-              <button type="button" class="btn-inbox-filter" data-news-filter="移籍">移籍</button>
-              <button type="button" class="btn-inbox-filter" data-news-filter="リーグ">リーグ</button>
-              <button type="button" class="btn-inbox-filter" data-news-filter="カップ">カップ</button>
-              <button type="button" class="btn-inbox-filter" data-news-filter="チーム・選手">チーム・選手</button>
-              <button type="button" class="btn-inbox-filter" data-news-filter="監督">監督</button>
-            </div>
+            <select id="news-filter-select" class="ui-header-select comm-filter-select" aria-label="ニュース種別">
+              <option value="ALL">すべて</option>
+              <option value="移籍">移籍</option>
+              <option value="リーグ">リーグ</option>
+              <option value="カップ">カップ</option>
+              <option value="チーム・選手">チーム・選手</option>
+              <option value="監督">監督</option>
+            </select>
           </div>
           <div class="office-comm-controls hidden" id="office-sns-controls">
-            <div class="inbox-filter-group" id="sns-filter-bar">
-              <button type="button" class="btn-inbox-filter active" data-sns-filter="ALL">すべて</button>
-              <button type="button" class="btn-inbox-filter" data-sns-filter="fan">ファン</button>
-              <button type="button" class="btn-inbox-filter" data-sns-filter="media">メディア</button>
-              <button type="button" class="btn-inbox-filter" data-sns-filter="transfer">移籍</button>
-              <button type="button" class="btn-inbox-filter" data-sns-filter="official">公式</button>
-            </div>
+            <select id="sns-filter-select" class="ui-header-select comm-filter-select" aria-label="SNS種別">
+              <option value="ALL">すべて</option>
+              <option value="fan">ファン</option>
+              <option value="media">メディア</option>
+              <option value="transfer">移籍</option>
+              <option value="official">公式</option>
+            </select>
             <div class="comm-sns-trends mono" id="office-sns-trends"></div>
           </div>
         </div>
@@ -480,20 +480,26 @@
       <!-- サブタブ1：順位表 -->
       <div class="team-subview" id="team-subview-standings" role="tabpanel">
         <div class="panel">
-          <div class="panel-header">
-            <div>
-              <h2 class="panel-title">リーグ順位表</h2>
-            </div>
+          <div class="panel-header ui-header-toolbar">
+            <select id="standings-comp-select" class="ui-header-select mono" aria-label="大会選択">
+              <optgroup label="リーグ">
+                <option value="league:d1">ファースト (ENG-D1)</option>
+                <option value="league:d2">セカンド (ENG-D2)</option>
+              </optgroup>
+              <optgroup label="国内カップ">
+                <option value="domestic:leagueCup">リーグ・トロフィー (L-CUP)</option>
+                <option value="domestic:nationalCup">ナショナル・カップ (N-CUP)</option>
+              </optgroup>
+              <optgroup label="欧州コンペ">
+                <option value="europe:championsCup">ECT 欧州チャンピオンズ</option>
+                <option value="europe:europaCup">EPC 欧州プレステージ</option>
+                <option value="europe:conferenceCup">ECS 欧州カンファレンス</option>
+              </optgroup>
+            </select>
             <span class="panel-subtitle mono" id="standings-status-text">第1節 / 全38節</span>
           </div>
-          <!-- 大会切り替えセグメントコントロール -->
-          <div class="comp-segment-nav" id="comp-segment-nav" role="tablist" aria-label="大会切り替え">
-            <button type="button" class="comp-tab-btn active mono" data-comp="league" id="comp-btn-league">リーグ</button>
-            <button type="button" class="comp-tab-btn mono" data-comp="domestic" id="comp-btn-domestic">国内カップ</button>
-            <button type="button" class="comp-tab-btn mono" data-comp="europe" id="comp-btn-europe">欧州コンペ</button>
-          </div>
-          <!-- リーグ・国内カップ・欧州コンペ用のサブセレクタ -->
-          <div class="comp-subnav-row" id="comp-subnav-row">
+          <!-- 欧州コンペ選択時のみ表示する軽量テキストサブタブ -->
+          <div class="ui-inline-subtabs hidden" id="comp-subnav-row">
             <!-- JSで動的生成 -->
           </div>
           <div class="table-wrapper">
@@ -573,33 +579,35 @@
 
       <!-- サブタブ3：個人スタッツ（大会別ランキング・個人記録） -->
       <div class="team-subview hidden" id="team-subview-stats" role="tabpanel">
-        <!-- スタッツカテゴリー切り替えナビゲーションバー -->
-        <div class="stats-category-nav-bar" id="stats-category-nav-bar" role="tablist" aria-label="個人スタッツカテゴリー">
-          <button type="button" class="stats-cat-btn active" data-stats-cat="goals">得点</button>
-          <button type="button" class="stats-cat-btn" data-stats-cat="assists">アシスト</button>
-          <button type="button" class="stats-cat-btn" data-stats-cat="ratings">平均評価点</button>
-          <button type="button" class="stats-cat-btn" data-stats-cat="cleansheets">クリーンシート</button>
-          <button type="button" class="stats-cat-btn" data-stats-cat="moms">MOM</button>
-          <button type="button" class="stats-cat-btn" data-stats-cat="appearances">出場記録</button>
-          <button type="button" class="stats-cat-btn" data-stats-cat="cards">警告・退場</button>
-        </div>
-
         <div class="panel stats-ranking-panel">
-          <div class="panel-header">
-            <div>
-              <h2 class="panel-title" id="stats-panel-title">リーグ得点ランキング</h2>
+          <div class="panel-header ui-header-toolbar">
+            <div class="ui-header-select-group">
+              <select id="stats-comp-select" class="ui-header-select mono" aria-label="個人スタッツ大会選択">
+                <optgroup label="リーグ">
+                  <option value="league:d1">ファースト (ENG-D1)</option>
+                  <option value="league:d2">セカンド (ENG-D2)</option>
+                </optgroup>
+                <optgroup label="国内カップ">
+                  <option value="domestic:leagueCup">リーグ・トロフィー (L-CUP)</option>
+                  <option value="domestic:nationalCup">ナショナル・カップ (N-CUP)</option>
+                </optgroup>
+                <optgroup label="欧州コンペ">
+                  <option value="europe:championsCup">ECT 欧州チャンピオンズ</option>
+                  <option value="europe:europaCup">EPC 欧州プレステージ</option>
+                  <option value="europe:conferenceCup">ECS 欧州カンファレンス</option>
+                </optgroup>
+              </select>
+              <select id="stats-category-select" class="ui-header-select" aria-label="スタッツ指標選択">
+                <option value="goals">得点</option>
+                <option value="assists">アシスト</option>
+                <option value="ratings">平均評価点</option>
+                <option value="cleansheets">クリーンシート</option>
+                <option value="moms">MOM</option>
+                <option value="appearances">出場記録</option>
+                <option value="cards">警告・退場</option>
+              </select>
             </div>
-            <span class="panel-subtitle mono" id="stats-panel-subtitle">上位10名</span>
-          </div>
-          <!-- 個人スタッツ：大会切り替えセグメントコントロール -->
-          <div class="comp-segment-nav" id="stats-comp-segment-nav" role="tablist" aria-label="個人スタッツ大会切り替え">
-            <button type="button" class="comp-tab-btn active mono" data-stats-comp="league" id="stats-comp-btn-league">リーグ</button>
-            <button type="button" class="comp-tab-btn mono" data-stats-comp="domestic" id="stats-comp-btn-domestic">国内カップ</button>
-            <button type="button" class="comp-tab-btn mono" data-stats-comp="europe" id="stats-comp-btn-europe">欧州コンペ</button>
-          </div>
-          <!-- 大会サブセレクタ（ディビジョン・各カップ選択） -->
-          <div class="comp-subnav-row" id="stats-comp-subnav-row">
-            <!-- JSで動的生成 -->
+            <span class="panel-subtitle mono" id="stats-panel-subtitle">TOP 10</span>
           </div>
           <div class="table-wrapper">
             <table class="data-table top-scorers-table stats-ranking-table">
