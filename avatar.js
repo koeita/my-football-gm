@@ -57,6 +57,8 @@ const AVATAR_EYE_COLORS = [
 ];
 const AVATAR_NOSE_STYLES = ['standard', 'sharp', 'broad'];
 const AVATAR_MOUTH_STYLES = ['neutral', 'smile', 'smirk', 'determined', 'open_smile'];
+const AVATAR_FACE_MARKS = ['none', 'freckles', 'mole_cheek', 'mole_chin', 'scar_brow', 'laugh_lines'];
+const AVATAR_EAR_ACCESSORIES = ['none', 'stud_l', 'stud_both'];
 
 // 国籍ごとの肌色出現ウェイト [色白, 小麦色, 褐色, アフリカ系, 濃褐色]
 const AVATAR_SKIN_WEIGHTS_BY_NATIONALITY = {
@@ -437,6 +439,16 @@ function generateAvatarData(nationality, age, rng = Math.random) {
   const noseStyleIdx = avatarWeightedPick(profile.noseStyleWeights || [45, 35, 20], rng);
   const mouthStyleIdx = avatarWeightedPick([36, 24, 16, 16, 8], rng);
 
+  // 特徴パーツ（そばかす・ほくろ・古傷・目尻シワ）
+  const freckleW = (skinIdx <= 1 && (AVATAR_HAIR_COLORS[hairColorIdx].key === 'auburn' || AVATAR_HAIR_COLORS[hairColorIdx].key === 'blond')) ? 14 : (skinIdx === 0 ? 7 : 2);
+  const laughW = a >= 33 ? 18 : a >= 29 ? 8 : 0;
+  const scarW = a >= 25 ? 4 : 2;
+  const faceMarkIdx = avatarWeightedPick([76, freckleW, 6, 5, scarW, laughW], rng);
+
+  // 耳元ピアス（若手・中堅の南米/欧州/アフリカ等で出やすい）
+  const earBoost = (bandF >= 1.1 && a <= 31) ? 1.5 : 1.0;
+  const earAccIdx = avatarWeightedPick([86, Math.round(9 * earBoost), Math.round(5 * earBoost)], rng);
+
   return {
     skinColor: AVATAR_SKIN_TONES[skinIdx].key,
     hairStyle: chosenHairStyle,
@@ -449,6 +461,8 @@ function generateAvatarData(nationality, age, rng = Math.random) {
     browStyle: AVATAR_BROW_STYLES[browStyleIdx],
     noseStyle: AVATAR_NOSE_STYLES[noseStyleIdx],
     mouthStyle: AVATAR_MOUTH_STYLES[mouthStyleIdx],
+    faceMark: AVATAR_FACE_MARKS[faceMarkIdx],
+    earAccessory: AVATAR_EAR_ACCESSORIES[earAccIdx],
     jerseyColor: null
   };
 }
@@ -466,13 +480,15 @@ function ensurePlayerAvatarData(player) {
     return player.avatarData;
   }
   const ad = player.avatarData;
-  if (!ad.faceShape || !ad.browStyle || !ad.eyeColor || !ad.noseStyle || !ad.mouthStyle) {
+  if (!ad.faceShape || !ad.browStyle || !ad.eyeColor || !ad.noseStyle || !ad.mouthStyle || !ad.faceMark || !ad.earAccessory) {
     const fallback = generateAvatarData(player.nationality, player.age, seededRng);
     if (!ad.faceShape) ad.faceShape = fallback.faceShape;
     if (!ad.browStyle) ad.browStyle = fallback.browStyle;
     if (!ad.eyeColor) ad.eyeColor = fallback.eyeColor;
     if (!ad.noseStyle) ad.noseStyle = fallback.noseStyle;
     if (!ad.mouthStyle) ad.mouthStyle = fallback.mouthStyle;
+    if (!ad.faceMark) ad.faceMark = fallback.faceMark;
+    if (!ad.earAccessory) ad.earAccessory = fallback.earAccessory;
   }
   return ad;
 }
@@ -664,20 +680,47 @@ function drawPixelAvatarOnContext(ctx, genes, age, kit, roleType = 'player') {
   px(19, 32, 10, 3); // 顎の直下の濃い影
   px(19, 35, 2, 4); px(27, 35, 2, 4); // 首の両脇の影
 
-  // 4. 【ユニフォーム襟元（Kit Collar）】
+  // 4. 【ユニフォーム襟元（Kit Collar & Kit Pattern）】
   set(kitMain);
   px(16, 37, 16, 2);
   px(12, 39, 24, 2);
   px(8, 41, 32, 2);
   px(4, 43, 40, 5);
 
+  if (roleType === 'player') {
+    const patternSeed = avatarHashString(`${kitMain}|${kitAccent}`) % 4;
+    if (patternSeed === 1) {
+      // 縦ストライプ
+      set(kitAccent);
+      for (const sx of [10, 16, 22, 28, 34]) {
+        px(sx, 42, 2, 6);
+      }
+    } else if (patternSeed === 2) {
+      // 横ボーダー
+      set(kitAccent);
+      px(6, 43, 36, 2);
+      px(4, 46, 40, 1);
+    } else if (patternSeed === 3) {
+      // 斜めサッシュ風
+      set(kitAccent);
+      px(14, 40, 4, 2);
+      px(17, 42, 4, 2);
+      px(20, 44, 4, 2);
+      px(23, 46, 4, 2);
+    }
+    // 胸元ハイライト（左肩・鎖骨周辺）
+    set(shadeHex(kitMain, 18));
+    px(11, 40, 5, 1);
+    px(32, 40, 4, 1);
+  }
+
   // ユニフォーム裾・影側の立体陰影
   set(shadeHex(kitMain, -32));
-  px(4, 45, 40, 3);
-  px(33, 41, 11, 7); // 右半身の陰影
+  px(4, 46, 40, 2);
+  px(34, 41, 10, 7); // 右半身の陰影
 
   if (roleType === 'manager') {
-    // 監督専用：ダークスーツのラペル・白ワイシャツ・ネクタイ
+    // 監督専用：ダークスーツのラペル・白ワイシャツ・ネクタイ・ポケットチーフ
     set('#f8fafc');
     px(19, 37, 10, 5);
     px(21, 42, 6, 6);
@@ -685,13 +728,26 @@ function drawPixelAvatarOnContext(ctx, genes, age, kit, roleType = 'player') {
     px(16, 37, 3, 3); px(29, 37, 3, 3);
     px(18, 40, 3, 3); px(27, 40, 3, 3);
     px(19, 43, 2, 5); px(27, 43, 2, 5);
+    // ポケットチーフ
+    set('#e2e8f0');
+    px(30, 44, 3, 1);
     // ネクタイ（深紅）
     set('#991b1b');
     px(22, 39, 4, 2);
     set('#b91c1c');
     px(23, 41, 2, 7);
+  } else if (roleType === 'coach') {
+    // コーチ専用：スタンドカラー・センタージップ・肩ライン
+    set(shadeHex(kitMain, 20));
+    px(17, 37, 14, 3);
+    px(11, 40, 5, 1); px(32, 40, 5, 1);
+    set('#0f172a');
+    px(20, 38, 8, 2);
+    set(kitAccent);
+    px(23, 40, 2, 8);
+    px(8, 42, 4, 1); px(36, 42, 4, 1);
   } else if (roleType === 'secretary') {
-    // 秘書専用：オフィスジャケット＋白インナー＋スカーフ/ネクタイアクセント
+    // 秘書専用：オフィスジャケット＋白インナー＋スカーフ/ネクタイ＋ブローチ
     set('#f8fafc');
     px(19, 37, 10, 5);
     px(21, 42, 6, 6);
@@ -699,6 +755,8 @@ function drawPixelAvatarOnContext(ctx, genes, age, kit, roleType = 'player') {
     px(16, 37, 3, 3); px(29, 37, 3, 3);
     px(18, 40, 3, 3); px(27, 40, 3, 3);
     px(19, 43, 2, 5); px(27, 43, 2, 5);
+    set('#fbbf24');
+    px(17, 44, 1, 2); // ラペルブローチ
     if (genes.isFemale) {
       set(kitAccent);
       px(21, 39, 6, 2);
@@ -729,6 +787,12 @@ function drawPixelAvatarOnContext(ctx, genes, age, kit, roleType = 'player') {
     set(kitAccent);
     px(7, 42, 3, 6);
     px(38, 42, 3, 6);
+
+    // 左胸の小型クラブエンブレム
+    set('#fbbf24');
+    px(29, 43, 3, 3);
+    set(shadeHex(kitMain, -28));
+    px(30, 44, 1, 1);
   }
 
   // 5〜13: 顔（耳・輪郭・眉・目・鼻・口・髭・前髪・アクセサリー）共通レイヤーを描画
@@ -755,12 +819,19 @@ function drawPixelAvatarFaceAndHairLayers(ctx, ox, oy, genes, hair, age, kitAcce
   const style = genes.hairStyle || 'short';
   const faceShape = genes.faceShape || 'oval';
 
-  // 5. 【耳】
+  // 5. 【耳 ＋ ピアス】
   const earOffset = faceShape === 'round' ? 1 : (faceShape === 'long' ? -1 : 0);
   set(skin.base);
   px(12 - earOffset, 19, 3, 6); px(33 + earOffset, 19, 3, 6);
   set(skin.shadow);
   px(13 - earOffset, 20, 2, 4); px(33 + earOffset, 20, 2, 4);
+  if (genes.earAccessory === 'stud_l' || genes.earAccessory === 'stud_both') {
+    set('#e2e8f0');
+    px(13 - earOffset, 24, 1, 1);
+    if (genes.earAccessory === 'stud_both') {
+      px(34 + earOffset, 24, 1, 1);
+    }
+  }
 
   // 6. 【顔の輪郭（4種：oval / square / long / round）】
   set(skin.base);
@@ -830,6 +901,36 @@ function drawPixelAvatarFaceAndHairLayers(ctx, ox, oy, genes, hair, age, kitAcce
     px(16, 17, 2, 5);
   }
 
+  // 頬骨・目の下の立体シェーディング
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+  px(17, 23, 3, 1); px(28, 23, 3, 1); // 目の下の薄い影
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+  px(16, 23, 2, 2); px(30, 23, 2, 2); // 頬骨ハイライト
+
+  // 特徴パーツ（そばかす・ほくろ・古傷・ほうれい線）
+  const faceMark = genes.faceMark || 'none';
+  if (faceMark === 'freckles') {
+    ctx.fillStyle = 'rgba(130, 68, 36, 0.45)';
+    px(17, 23); px(19, 24); px(16, 25); px(18, 25);
+    px(29, 23); px(31, 24); px(28, 25); px(30, 25);
+    px(23, 23); px(25, 23);
+  } else if (faceMark === 'mole_cheek') {
+    set('#4a2c1d');
+    px(18, 25, 1, 1);
+  } else if (faceMark === 'mole_chin') {
+    set('#4a2c1d');
+    px(28, 30, 1, 1);
+  } else if (faceMark === 'scar_brow') {
+    set(skin.highlight);
+    px(17, 16, 1, 1); px(18, 17, 1, 1); px(18, 19, 1, 1);
+    set(skin.shadow);
+    px(18, 16, 1, 1); px(19, 17, 1, 2);
+  } else if (faceMark === 'laugh_lines' || age >= 32) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+    px(19, 26, 1, 3); px(28, 26, 1, 3);
+    px(15, 21, 1, 1); px(32, 21, 1, 1);
+  }
+
   // 女性・若手チーク表現
   if (isBust && genes.isFemale) {
     ctx.fillStyle = 'rgba(244, 114, 182, 0.24)';
@@ -859,64 +960,77 @@ function drawPixelAvatarFaceAndHairLayers(ctx, ox, oy, genes, hair, age, kitAcce
     px(20, 18, 1, 1); px(27, 18, 1, 1);
   }
 
-  // 8. 【目（6パターン × 4虹彩色）】
+  // 8. 【目（6パターン × 4虹彩色：全パターンで下段白線にならないよう瞳・虹彩を縦芯まで描画）】
   const ev = (genes.eyeVariant || 0) % 6;
   const irisColor = findEyeColorHex(genes.eyeColor, genes.skinColor);
+  const scleraColor = '#e8edf3';
+  const lidLine = '#111827';
+  const pupilDark = '#0f172a';
   set(skin.shadow);
   px(17, 19, 4, 1); px(27, 19, 4, 1);
 
   if (ev === 1) {
-    // 鋭い切れ長目
-    set('#111827');
+    // 精悍な切れ長目（上まぶた暗＋下段に虹彩と瞳孔、白目は外側のみ）
+    set(lidLine);
     px(16, 20, 5, 1); px(27, 20, 5, 1);
-    set('#f8fafc');
-    px(17, 21, 1, 1); px(30, 21, 1, 1);
+    set(scleraColor);
+    px(16, 21, 1, 1); px(31, 21, 1, 1);
+    px(20, 21, 1, 1); px(27, 21, 1, 1);
     set(irisColor);
+    px(17, 21, 3, 1); px(28, 21, 3, 1);
+    set(pupilDark);
     px(18, 21, 2, 1); px(28, 21, 2, 1);
-    set('#0f172a');
-    px(19, 21, 1, 1); px(28, 21, 1, 1);
   } else if (ev === 2) {
-    // 大きめ爽やか目（キャッチライト付）
-    set('#f8fafc');
+    // 大きめ爽やか目（上下2pxしっかり瞳＋1pxキャッチライト）
+    set(scleraColor);
     px(16, 20, 5, 2); px(27, 20, 5, 2);
     set(irisColor);
     px(18, 20, 2, 2); px(28, 20, 2, 2);
-    set('#0f172a');
-    px(18, 21, 1, 1); px(29, 21, 1, 1);
+    set(pupilDark);
+    px(18, 21, 2, 1); px(28, 21, 2, 1);
     set('#ffffff');
     px(19, 20, 1, 1); px(28, 20, 1, 1);
   } else if (ev === 3) {
-    // 優しめ垂れ目
-    set('#f8fafc');
+    // 優しめ垂れ目（目尻を落とした2px瞳）
+    set(scleraColor);
     px(17, 20, 4, 2); px(27, 20, 4, 2);
     set(irisColor);
     px(18, 20, 2, 2); px(28, 20, 2, 2);
+    set(pupilDark);
+    px(18, 20, 1, 2); px(29, 20, 1, 2);
     set(skin.shadow);
     px(16, 21, 1, 1); px(31, 21, 1, 1);
   } else if (ev === 4) {
-    // クールな細目
-    set('#f8fafc');
-    px(16, 21, 5, 1); px(27, 21, 5, 1);
-    set(irisColor);
-    px(18, 21, 2, 1); px(28, 21, 2, 1);
-    set('#111827');
-    px(18, 20, 3, 1); px(27, 20, 3, 1);
-  } else if (ev === 5) {
-    // 三白眼・闘志目
-    set('#f8fafc');
-    px(17, 20, 4, 2); px(27, 20, 4, 2);
-    set('#111827');
+    // クールな細目（細めでも中央2pxに虹彩・瞳孔を配置し白線化しない）
+    set(lidLine);
     px(17, 20, 4, 1); px(27, 20, 4, 1);
+    set(scleraColor);
+    px(16, 21, 1, 1); px(31, 21, 1, 1);
+    px(20, 21, 1, 1); px(27, 21, 1, 1);
     set(irisColor);
+    px(17, 21, 3, 1); px(28, 21, 3, 1);
+    set(pupilDark);
+    px(18, 21, 1, 1); px(29, 21, 1, 1);
+  } else if (ev === 5) {
+    // 鋭い闘志目（強めの黒まぶた＋縦2px虹彩＆瞳孔で力強い視線）
+    set(lidLine);
+    px(16, 19, 4, 1); px(28, 19, 4, 1);
+    set(scleraColor);
+    px(16, 20, 5, 2); px(27, 20, 5, 2);
+    set(irisColor);
+    px(18, 20, 2, 2); px(28, 20, 2, 2);
+    set(pupilDark);
     px(18, 20, 2, 1); px(28, 20, 2, 1);
+    set(lidLine);
+    px(16, 20, 1, 1); px(31, 20, 1, 1);
   } else {
     // 標準目
-    set('#f8fafc');
+    set(scleraColor);
     px(17, 20, 4, 2); px(27, 20, 4, 2);
     set(irisColor);
     px(18, 20, 2, 2); px(28, 20, 2, 2);
-    set('#0f172a');
-    px(18, 20, 1, 1); px(29, 20, 1, 1);
+    set(pupilDark);
+    px(18, 20, 1, 2); px(29, 20, 1, 2);
   }
 
   // 女性はまつ毛を少し強調
@@ -1647,11 +1761,12 @@ function resolveAvatarRoleType(player) {
 function getAvatarCacheKey(genes, kit, age, roleType = 'player') {
   const ageBand = age >= 34 ? 'g' : age >= 31 ? 's' : age >= 28 ? 'm' : 'y';
   return [
-    'v2',
+    'v3',
     genes.skinColor, genes.hairStyle, genes.hairColor, genes.facialHair,
     genes.accessories, genes.eyeVariant, genes.eyeColor || 'dark',
     genes.faceShape || 'oval', genes.browStyle || 'normal',
     genes.noseStyle || 'standard', genes.mouthStyle || 'neutral',
+    genes.faceMark || 'none', genes.earAccessory || 'none',
     kit[0], kit[1], ageBand, roleType, genes.isFemale ? 'f' : 'm'
   ].join('|');
 }
