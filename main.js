@@ -1257,9 +1257,87 @@ function blockIfPendingInitialStaffSetup() {
   return true;
 }
 
+function blockIfPreseasonCommercialOrSponsorRequired({ forceCheck = false, targetDayIndex = null } = {}) {
+  if (isFastForwardingSeason || gameState.isGameOver || gameState.isSeasonOver || gameState.pendingInitialStaffSetup) {
+    return false;
+  }
+  const items = typeof getUnconfirmedClubSetupItems === 'function' ? getUnconfirmedClubSetupItems() : [];
+  if (!items.length) return false;
+
+  const kickoffIdx = typeof resolveSeasonKickoffDayIndex === 'function' ? resolveSeasonKickoffDayIndex() : null;
+  const curIdx = gameState.currentDayIndex || 0;
+  const mustBlock = Boolean(
+    forceCheck
+    || (kickoffIdx != null && curIdx >= kickoffIdx)
+    || (kickoffIdx != null && typeof targetDayIndex === 'number' && targetDayIndex >= kickoffIdx)
+  );
+  if (!mustBlock) return false;
+
+  if (typeof stopAdvancingCalendar === 'function') {
+    stopAdvancingCalendar();
+  }
+  if (typeof showSecretaryModal === 'function') {
+    const pClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+    const esc = (s) => (typeof escapeCommHtml === 'function')
+      ? escapeCommHtml(s)
+      : String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const detailHtml = `<div class="gm-modal-flat-list">${items.map(it =>
+      `<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">${esc(it.label)}</span><span class="gm-modal-flat-val accent-gold mono">${esc(it.detail)}</span></div>`
+    ).join('')}</div>`;
+    const hasSponsor = items.some(it => it.key === 'sponsor');
+    const hasCommercial = items.some(it => it.key === 'commercial');
+    const actions = [];
+    if (hasSponsor) {
+      actions.push({
+        label: 'スポンサー契約を設定する',
+        className: 'btn btn-primary',
+        onClick: () => {
+          if (pClub && typeof openSponsorSelectionModal === 'function') {
+            openSponsorSelectionModal(pClub);
+          }
+        }
+      });
+    }
+    if (hasCommercial) {
+      actions.push({
+        label: '興行計画を設定する',
+        className: hasSponsor ? 'btn btn-secondary' : 'btn btn-primary',
+        onClick: () => {
+          if (typeof openCommercialSetupModal === 'function') {
+            openCommercialSetupModal();
+          } else {
+            if (typeof switchTab === 'function') switchTab('facilities');
+            if (typeof switchFacilitiesSubtab === 'function') switchFacilitiesSubtab('commercial');
+          }
+        }
+      });
+    }
+    actions.push({
+      label: '本部へ戻る',
+      className: 'btn btn-secondary',
+      onClick: () => {
+        if (typeof switchTab === 'function') switchTab('office');
+        if (typeof renderAll === 'function') renderAll();
+      }
+    });
+
+    showSecretaryModal({
+      topic: 'シーズン開幕前の必須設定',
+      title: 'スポンサー契約・興行計画の設定が必要です',
+      speechPages: ['リーグ開幕を迎える前に、スポンサー契約およびスタジアム・興行計画の確定が必要です。未設定の項目を完了してから日程・試合をお進めください。'],
+      detailHtml,
+      actions
+    });
+  }
+  return true;
+}
+
 function blockIfMandatoryDutiesPending() {
   if (isFastForwardingSeason) return false;
   if (blockIfPendingInitialStaffSetup()) {
+    return true;
+  }
+  if (blockIfPreseasonCommercialOrSponsorRequired()) {
     return true;
   }
   const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
@@ -1315,7 +1393,7 @@ function closeSkipConfirmModal() {
   if (wasOpen && typeof setBodyModalLock === 'function') setBodyModalLock(false);
 }
 
-function confirmPendingSetupBeforeSkip(onProceed) {
+function confirmPendingSetupBeforeSkip(onProceed, targetDayIndex = null) {
   const items = getUnconfirmedClubSetupItems();
   const modal = document.getElementById('skip-confirm-modal');
   const bodyEl = document.getElementById('skip-confirm-body');
@@ -1324,6 +1402,12 @@ function confirmPendingSetupBeforeSkip(onProceed) {
     if (typeof onProceed === 'function') onProceed();
     return;
   }
+  const kickoffIdx = typeof resolveSeasonKickoffDayIndex === 'function' ? resolveSeasonKickoffDayIndex() : null;
+  const curIdx = gameState.currentDayIndex || 0;
+  const mustRequireBeforeSkip = Boolean(
+    kickoffIdx != null
+    && ((typeof targetDayIndex === 'number' && targetDayIndex >= kickoffIdx) || curIdx >= kickoffIdx)
+  );
   const esc = (s) => (typeof escapeCommHtml === 'function')
     ? escapeCommHtml(s)
     : String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -1353,13 +1437,15 @@ function confirmPendingSetupBeforeSkip(onProceed) {
       }
     });
   }
-  btnDefs.push({
-    label: 'このままスキップ',
-    cls: 'btn btn-secondary btn-sm',
-    onClick: () => {
-      if (typeof onProceed === 'function') onProceed();
-    }
-  });
+  if (!mustRequireBeforeSkip) {
+    btnDefs.push({
+      label: 'このままスキップ',
+      cls: 'btn btn-secondary btn-sm',
+      onClick: () => {
+        if (typeof onProceed === 'function') onProceed();
+      }
+    });
+  }
 
   actionsEl.innerHTML = '';
   btnDefs.forEach((def) => {
@@ -1388,6 +1474,9 @@ function advanceCalendarDay(skipRender = false) {
     return true;
   }
   if (!skipRender && blockIfPendingInitialStaffSetup()) {
+    return true;
+  }
+  if (!skipRender && blockIfPreseasonCommercialOrSponsorRequired()) {
     return true;
   }
 
@@ -1758,6 +1847,25 @@ function advanceCalendarDay(skipRender = false) {
       stopAdvancingCalendar();
     }
   }
+  const kickoffIdxForGate = typeof resolveSeasonKickoffDayIndex === 'function' ? resolveSeasonKickoffDayIndex() : null;
+  const setupPendingAtKickoff = !isFastForwardingSeason
+    && !gameState.pendingInitialStaffSetup
+    && kickoffIdxForGate != null
+    && (gameState.currentDayIndex || 0) >= kickoffIdxForGate
+    && (typeof getUnconfirmedClubSetupItems === 'function' && getUnconfirmedClubSetupItems().length > 0);
+  if (setupPendingAtKickoff) {
+    stopAdvancingCalendar();
+    if (deferGmModalsUntilDaySlide) {
+      deferredDaySlideCallbacks.push(() => {
+        if (typeof blockIfPreseasonCommercialOrSponsorRequired === 'function') {
+          blockIfPreseasonCommercialOrSponsorRequired({ forceCheck: true });
+        }
+      });
+    } else if (typeof blockIfPreseasonCommercialOrSponsorRequired === 'function') {
+      blockIfPreseasonCommercialOrSponsorRequired({ forceCheck: true });
+    }
+    eventTriggered = true;
+  }
 
   if (isNextDayMatch || eventTriggered) {
     if (gameState.hasStartedOnce) autoSaveDirty = true;
@@ -1803,6 +1911,9 @@ function startAdvancingToNextMatch() {
     return;
   }
   if (blockIfPendingInitialStaffSetup()) {
+    return;
+  }
+  if (blockIfPreseasonCommercialOrSponsorRequired()) {
     return;
   }
   // 既に本日の試合が未消化なら、キックオフを実行
@@ -11890,13 +12001,18 @@ function updateNavigationTabBadges(playerClub, currentDay, squadCount) {
     }
   }
 
-  // 2. 本部タブ：緊急対応（人選/大型オファー/理事会危機）または試合日表示
+  // 2. 本部タブ：緊急対応（人選/大型オファー/理事会危機/開幕前必須設定）または試合日表示
   const officeBadge = document.getElementById('tab-badge-office');
   if (officeBadge) {
+    const kickoffIdxForBadge = typeof resolveSeasonKickoffDayIndex === 'function' ? resolveSeasonKickoffDayIndex() : null;
+    const unconfirmedAtKickoff = (!gameState.pendingInitialStaffSetup && kickoffIdxForBadge != null && (gameState.currentDayIndex || 0) >= kickoffIdxForBadge && typeof getUnconfirmedClubSetupItems === 'function')
+      ? getUnconfirmedClubSetupItems().length
+      : 0;
     const urgentCount =
       (gameState.pendingInitialStaffSetup ? 1 : 0) +
       (gameState.pendingMegaOffer ? 1 : 0) +
-      (gameState.pendingBoardCrisis && !gameState.isGameOver ? 1 : 0);
+      (gameState.pendingBoardCrisis && !gameState.isGameOver ? 1 : 0) +
+      unconfirmedAtKickoff;
     officeBadge.classList.remove('hidden', 'badge-alert', 'badge-matchday');
     if (urgentCount > 0) {
       officeBadge.textContent = `${urgentCount}件`;
@@ -20497,7 +20613,7 @@ function initGame() {
       closeSkipToDateModal();
       if (typeof targetIdx === 'number') {
         if (typeof confirmPendingSetupBeforeSkip === 'function') {
-          confirmPendingSetupBeforeSkip(() => skipToTargetDate(targetIdx));
+          confirmPendingSetupBeforeSkip(() => skipToTargetDate(targetIdx), targetIdx);
         } else {
           skipToTargetDate(targetIdx);
         }
@@ -24716,7 +24832,16 @@ function closePendingMatchPreviewModal() {
 // 経営・スポンサー・PSR・理事会解任再スタート・代表ウィーク
 // ==========================================================================
 
+function resolveSeasonKickoffDayIndex() {
+  const cal = Array.isArray(gameState.calendar) ? gameState.calendar : [];
+  if (cal.length === 0) return null;
+  const firstMatch = cal.find(d => d && d.isMatchDay && typeof d.dayIndex === 'number');
+  return firstMatch ? firstMatch.dayIndex : null;
+}
+
 function resolveSponsorDeadlineDayIndex() {
+  const kickoffIdx = resolveSeasonKickoffDayIndex();
+  if (kickoffIdx != null) return kickoffIdx;
   const cal = Array.isArray(gameState.calendar) ? gameState.calendar : [];
   if (cal.length === 0) return null;
   const aug31 = cal.find(d => d && d.month === 8 && d.day === 31);

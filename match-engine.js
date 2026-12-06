@@ -1353,6 +1353,12 @@ function playCurrentMatchday(skipAnimation = false, quickSummary = false) {
     return;
   }
 
+  if (!quickSummary && !(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
+    if (typeof blockIfPreseasonCommercialOrSponsorRequired === 'function' && blockIfPreseasonCommercialOrSponsorRequired({ forceCheck: true })) {
+      return;
+    }
+  }
+
   const pClubForMatch = getPlayerClub();
   if (gameState.managerDelegationEnabled && pClubForMatch) {
     applyManagerPreMatchDelegation(pClubForMatch, true);
