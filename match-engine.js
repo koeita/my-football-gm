@@ -497,6 +497,10 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
   if (recordOfficial && typeof applyPostMatchDiscipline === 'function') {
     applyPostMatchDiscipline(compCat, homeClub, awayClub, [...homeStarters, ...homeSubs], [...awayStarters, ...awaySubs], cardsMap, preSuspendedIds);
   }
+  if (recordOfficial && typeof updatePlayerMoraleAndStatuses === 'function') {
+    updatePlayerMoraleAndStatuses(homeClub, homeStarters, homeSubs, homeScore > awayScore, homeScore === awayScore);
+    updatePlayerMoraleAndStatuses(awayClub, awayStarters, awaySubs, awayScore > homeScore, homeScore === awayScore);
+  }
 
   if (compKey) {
     recordCompetitionPlayerMatchStats(compKey, homeClub, awayClub, homeStarters, awayStarters, homeSubs, awaySubs, homeScore, awayScore, homeScorers, awayScorers, ratingRes, cardsMap);
@@ -1437,7 +1441,9 @@ function getTeamStarterStats(club) {
     const posPenaltyFactor = fitInfo.factor;
     // 怪我人を強行出場させている場合は25%低下
     const injuryFactor = p.injuryWeeks > 0 ? 0.75 : 1.0;
-    const effFactor = posPenaltyFactor * injuryFactor;
+    // 疲労・調子・士気によるパフォーマンス倍率
+    const condFactor = typeof getPlayerConditionPerformanceFactor === 'function' ? getPlayerConditionPerformanceFactor(p) : 1.0;
+    const effFactor = posPenaltyFactor * injuryFactor * condFactor;
 
     const attrs = getPlayerFiveAttributes(p);
     const effOvr = getEffectivePlayerRatingForSlot(p, slot);
@@ -1975,6 +1981,25 @@ function calculateAndAssignMatchRatings(homeClub, awayClub, homeStarters, awaySt
       entry.p.momCount = (entry.p.momCount || 0) + 1;
       if (!entry.p.careerStats) entry.p.careerStats = { appearances: entry.p.appearances || 0, goals: entry.p.goals || 0, assists: entry.p.assists || 0 };
       entry.p.careerStats.momCount = (entry.p.careerStats.momCount || 0) + 1;
+    }
+    if (isMom && typeof clamp === 'function') {
+      entry.p.morale = clamp((entry.p.morale || 75) + 3, 10, 100);
+    }
+    if (typeof updatePlayerFormAfterMatch === 'function') {
+      const isHomeP = entry.club === homeClub;
+      const conceded = isHomeP ? awayScore : homeScore;
+      const role = POS_ROLE_GROUP[entry.p.assignedPos || entry.p.pos];
+      const goalsInMatch = (allMatchGoals || []).filter(s => s && s.scorer && s.scorer.id === entry.p.id).length;
+      const assistsInMatch = (allMatchGoals || []).filter(s => s && s.assister && s.assister.id === entry.p.id).length;
+      updatePlayerFormAfterMatch(entry.p, {
+        rating: entry.p.lastMatchRating,
+        goals: goalsInMatch,
+        assists: assistsInMatch,
+        isMom,
+        isWin: entry.isWinner,
+        isDraw,
+        isCleanSheet: conceded === 0 && (role === 'GK' || role === 'DF')
+      });
     }
   });
 

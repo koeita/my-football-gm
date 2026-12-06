@@ -1533,6 +1533,9 @@ function advanceCalendarDay(skipRender = false) {
       } else if (p.fatigue == null) {
         p.fatigue = 0;
       }
+      if (typeof tickPlayerFormDaily === 'function') {
+        tickPlayerFormDaily(p);
+      }
 
       if (p.injuryDays && p.injuryDays > 0) {
         p.injuryDays -= 1;
@@ -1549,7 +1552,8 @@ function advanceCalendarDay(skipRender = false) {
         const cEff = typeof getClubCoachingEffects === 'function' ? getClubCoachingEffects(club) : { analysisBonus: 0 };
         const baseTrainStep = 2 + Math.round((cEff.analysisBonus || 0) * 3);
         const ageMod = (p.age <= 23) ? 1 : ((p.age >= 30) ? -1 : 0);
-        const dailyTrainStep = Math.max(1, baseTrainStep + ageMod);
+        const formBonus = (typeof getPlayerFormValue === 'function' && getPlayerFormValue(p) >= 80) ? 1 : 0;
+        const dailyTrainStep = Math.max(1, baseTrainStep + ageMod + formBonus);
         p.positionTraining.progress = Math.min(100, (p.positionTraining.progress || 0) + dailyTrainStep);
         if (p.positionTraining.progress >= 100) {
           const tPos = p.positionTraining.targetPos;
@@ -13482,6 +13486,7 @@ function renderTacticalBoard() {
           <div class="pitch-node-avatar-wrap">
             ${getPlayerAvatarHtml(starter, playerClub, 'pitch-node-avatar', 48)}
             <span class="pitch-node-ovr ${getOvrTierClass(effOvr)}">${effOvr}</span>
+            ${typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(starter, { compact: true, corner: true }) : ''}
           </div>
           <div class="pitch-node-body">
             <div class="pitch-node-top">
@@ -13541,6 +13546,7 @@ function renderTacticalBoard() {
             <div class="pitch-node-avatar-wrap">
               ${getPlayerAvatarHtml(starter, playerClub, 'pitch-node-avatar', 48)}
               <span class="pitch-node-ovr ${getOvrTierClass(effOvr)}">${effOvr}</span>
+              ${typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(starter, { compact: true, corner: true }) : ''}
             </div>
             <div class="pitch-node-body">
               <div class="pitch-node-top">
@@ -13627,6 +13633,7 @@ function renderTacticalBoard() {
             <div class="pitch-node-avatar-wrap">
               ${getPlayerAvatarHtml(bp, playerClub, 'pitch-node-avatar', 48)}
               <span class="pitch-node-ovr ${getOvrTierClass(simOvr)}">${simOvr}</span>
+              ${typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(bp, { compact: true, corner: true }) : ''}
             </div>
             <div class="pitch-node-body">
               <div class="pitch-node-top">
@@ -13683,6 +13690,7 @@ function renderTacticalBoard() {
             <div class="pitch-node-avatar-wrap">
               ${getPlayerAvatarHtml(bp, playerClub, 'pitch-node-avatar', 48)}
               <span class="pitch-node-ovr ${getOvrTierClass(baseOvr)}">${baseOvr}</span>
+              ${typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(bp, { compact: true, corner: true }) : ''}
             </div>
             <div class="pitch-node-body">
               <div class="pitch-node-top">
@@ -13759,6 +13767,7 @@ function renderTacticalBoard() {
             <div class="pitch-node-avatar-wrap">
               ${getPlayerAvatarHtml(rp, playerClub, 'pitch-node-avatar', 48)}
               <span class="pitch-node-ovr ${getOvrTierClass(ovrVal)}">${ovrVal}</span>
+              ${typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(rp, { compact: true, corner: true }) : ''}
             </div>
             <div class="pitch-node-body">
               <div class="pitch-node-top">
@@ -14068,6 +14077,11 @@ function renderRoster() {
       : '';
     const refusedBadge = p.contractRefused ? `<span class="sub-badge badge-refused">流出確定</span>` : '';
     const moraleBadge = (!p.contractRefused && p.megaOfferRejected) ? `<span class="sub-badge badge-morale-down">昇給要求</span>` : '';
+    const pMoraleSt = typeof getPlayerMoraleStatus === 'function'
+      ? getPlayerMoraleStatus(p)
+      : { val: (p.morale ?? 75), label: '良好', color: '#a3e635', reasonLabel: '' };
+    const moraleCellHtml = `<span class="mono font-bold" style="color:${pMoraleSt.color}; white-space:nowrap;" title="士気: ${pMoraleSt.val}/100 (${pMoraleSt.label}${pMoraleSt.reasonLabel ? '・' + pMoraleSt.reasonLabel : ''})">${pMoraleSt.val}</span>`;
+    const formCellHtml = typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(p) : '';
     const loanInBadge = p.loanStatus?.isLoan ? '<span class="sub-badge badge-loan">LOAN</span>' : '';
     const loanOutBadge = p.loanStatus?.isLoanOut ? `<span class="sub-badge badge-loanout">レンタル中(${p.loanStatus.toClubName})</span>` : '';
     const retireOrListingBadge = typeof buildPlayerRetirementOrListingLabelHtml === 'function'
@@ -14132,6 +14146,8 @@ function renderRoster() {
         <td class="col-num accent-gold"><strong>${p.goals}</strong></td>
         <td class="col-num ${avgRatInfo.textClass} font-bold">${avgRating}</td>
         <td class="col-num">${formatFatigueCellHtml(p)}</td>
+        <td class="col-num">${moraleCellHtml}</td>
+        <td class="col-num">${formCellHtml}</td>
         <td class="col-num ${contractClass}">${contractText}</td>
         <td class="col-num mono" title="年間総給与: ${formatMoney(p.salary)}">
           <strong>${formatWage(p.wage || Math.round(p.salary / 52))}</strong><br>
@@ -18448,11 +18464,17 @@ function openPlayerProfileModal(playerId) {
   const avgRating = p.appearances > 0 ? (p.totalRating / p.appearances).toFixed(2) : 'N/A';
   const pFtgVal = getPlayerFatigue(p);
   const pFtgStatus = getPlayerFatigueStatus(pFtgVal);
+  const pFormStatus = typeof getPlayerFormStatus === 'function'
+    ? getPlayerFormStatus(p)
+    : { val: 50, label: '普通', arrow: '→', color: '#facc15' };
+  const pMoraleStatus = typeof getPlayerMoraleStatus === 'function'
+    ? getPlayerMoraleStatus(p)
+    : { val: 75, label: '良好', color: '#a3e635', reasonLabel: '' };
+  const moraleDisplayText = `${pMoraleStatus.val} (${pMoraleStatus.label})`;
+  const moraleReasonNoteHtml = pMoraleStatus.reasonLabel
+    ? `<div class="profile-cond-note" style="color:${pMoraleStatus.color};">${pMoraleStatus.reasonLabel}</div>`
+    : '';
   const isInjured = Boolean((p.injuryDays && p.injuryDays > 0) || (p.injuryWeeks && p.injuryWeeks > 0));
-  const clubPlayedMatches = Math.max(1, (playerClub && playerClub.played) || gameState.currentWeek || 0);
-  const appRate = (p.appearances || 0) > 0
-    ? Math.min(100, Math.round(((p.appearances || 0) / clubPlayedMatches) * 100))
-    : 0;
   const estMarketValue = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(p) : calculateTransferFee(p);
   const weeklyWageVal = p.wage || Math.max(1, Math.round((p.salary || 520) / 52));
   const roleStatusText = isArchivedPlayer
@@ -18664,12 +18686,10 @@ function openPlayerProfileModal(playerId) {
   }
 
 
-  // 今季成績・コンディション補助指標
+  // 今季成績補助指標
   const goalsPerMatch = (p.appearances || 0) > 0
     ? ((p.goals || 0) / p.appearances).toFixed(2)
     : '0.00';
-  const condPct = isInjured ? 20 : clamp(100 - pFtgVal, 0, 100);
-  const condColor = isInjured ? '#f87171' : (condPct >= 70 ? '#2ecc71' : (condPct >= 40 ? '#38bdf8' : '#fbbf24'));
 
   // 年別成績テーブル行の組み立て（過去シーズン ＋ 今季行 ＋ 通算行）
   const lastHistoryRow = seasonHistory.length > 0 ? seasonHistory[seasonHistory.length - 1] : null;
@@ -18987,13 +19007,6 @@ function openPlayerProfileModal(playerId) {
         <div class="profile-condition-gauges-bar">
           <div class="profile-cond-item">
             <div class="profile-cond-top">
-              <span class="profile-cond-label">コンディション</span>
-              <span class="profile-cond-val mono" style="color:${condColor};">${condPct}%</span>
-            </div>
-            <div class="ui-slim-gauge"><div class="ui-slim-gauge-fill" style="width:${condPct}%; background:${condColor};"></div></div>
-          </div>
-          <div class="profile-cond-item">
-            <div class="profile-cond-top">
               <span class="profile-cond-label">疲労</span>
               <span class="profile-cond-val mono" style="color:${pFtgStatus.color};">${pFtgVal} (${pFtgStatus.label})</span>
             </div>
@@ -19001,10 +19014,18 @@ function openPlayerProfileModal(playerId) {
           </div>
           <div class="profile-cond-item">
             <div class="profile-cond-top">
-              <span class="profile-cond-label">出場率</span>
-              <span class="profile-cond-val mono accent-green">${appRate}%</span>
+              <span class="profile-cond-label">士気</span>
+              <span class="profile-cond-val mono" style="color:${pMoraleStatus.color};" title="${moraleDisplayText}">${moraleDisplayText}</span>
             </div>
-            <div class="ui-slim-gauge"><div class="ui-slim-gauge-fill ovr-tier-high" style="width:${appRate}%"></div></div>
+            <div class="ui-slim-gauge"><div class="ui-slim-gauge-fill" style="width:${Math.max(4, pMoraleStatus.val)}%; background:${pMoraleStatus.color};"></div></div>
+            ${moraleReasonNoteHtml}
+          </div>
+          <div class="profile-cond-item">
+            <div class="profile-cond-top">
+              <span class="profile-cond-label">調子</span>
+              <span class="profile-cond-val mono" style="color:${pFormStatus.color};">${pFormStatus.arrow} ${pFormStatus.label}</span>
+            </div>
+            <div class="ui-slim-gauge"><div class="ui-slim-gauge-fill" style="width:${Math.max(4, pFormStatus.val)}%; background:${pFormStatus.color};"></div></div>
           </div>
         </div>
 
@@ -19061,22 +19082,30 @@ function openPlayerProfileModal(playerId) {
           </div>
 
           <div class="ui-kv-row">
-            <div class="ui-kv-label">稼働状態</div>
+            <div class="ui-kv-label">状態</div>
             <div class="ui-kv-content">
-              <div class="ui-attr-bars-grid">
-                <div class="ui-attr-bar-item">
-                  <div class="ui-attr-bar-top">
-                    <span class="ui-attr-bar-name">出場率</span>
-                    <span class="ui-attr-bar-num accent-green">${appRate}%</span>
+              <div class="profile-condition-gauges-bar" style="border-bottom:none; padding:0;">
+                <div class="profile-cond-item">
+                  <div class="profile-cond-top">
+                    <span class="profile-cond-label">疲労</span>
+                    <span class="profile-cond-val mono" style="color:${pFtgStatus.color};">${pFtgVal} (${pFtgStatus.label})</span>
                   </div>
-                  <div class="ui-slim-gauge"><div class="ui-slim-gauge-fill ovr-tier-high" style="width:${appRate}%"></div></div>
+                  <div class="ui-slim-gauge"><div class="ui-slim-gauge-fill" style="width:${Math.max(4, pFtgVal)}%; background:${pFtgStatus.color};"></div></div>
                 </div>
-                <div class="ui-attr-bar-item">
-                  <div class="ui-attr-bar-top">
-                    <span class="ui-attr-bar-name">蓄積疲労</span>
-                    <span class="ui-attr-bar-num" style="color:${pFtgStatus.color};">${pFtgVal} (${pFtgStatus.label})</span>
+                <div class="profile-cond-item">
+                  <div class="profile-cond-top">
+                    <span class="profile-cond-label">士気</span>
+                    <span class="profile-cond-val mono" style="color:${pMoraleStatus.color};" title="${moraleDisplayText}">${moraleDisplayText}</span>
                   </div>
-                  <div class="ui-slim-gauge"><div class="ui-slim-gauge-fill" style="width:${pFtgVal}%; background:${pFtgStatus.color};"></div></div>
+                  <div class="ui-slim-gauge"><div class="ui-slim-gauge-fill" style="width:${Math.max(4, pMoraleStatus.val)}%; background:${pMoraleStatus.color};"></div></div>
+                  ${moraleReasonNoteHtml}
+                </div>
+                <div class="profile-cond-item">
+                  <div class="profile-cond-top">
+                    <span class="profile-cond-label">調子</span>
+                    <span class="profile-cond-val mono" style="color:${pFormStatus.color};">${pFormStatus.arrow} ${pFormStatus.label}</span>
+                  </div>
+                  <div class="ui-slim-gauge"><div class="ui-slim-gauge-fill" style="width:${Math.max(4, pFormStatus.val)}%; background:${pFormStatus.color};"></div></div>
                 </div>
               </div>
               <div class="mono" style="margin-top:8px; display:flex; justify-content:space-between; gap:8px; font-size:11.5px;">
@@ -33552,6 +33581,12 @@ function extractSnsGameContext(state = gameState, opts = {}) {
   const injuredKeyPlayer = injuredPlayers[0] || null;
   const expiringPlayers = activePlayers.filter(p => typeof p.contractYears === 'number' && p.contractYears <= 1 && !(p.loanStatus && p.loanStatus.isLoanedIn)).sort((a, b) => getOvr(b) - getOvr(a));
   const expiringKeyPlayer = expiringPlayers[0] || null;
+  const formTopPlayer = activePlayers
+    .filter(p => !(p.loanStatus && p.loanStatus.isLoanOut) && typeof getPlayerFormValue === 'function' && getPlayerFormValue(p) >= 80)
+    .sort((a, b) => (getPlayerFormValue(b) - getPlayerFormValue(a)) || (getOvr(b) - getOvr(a)))[0] || null;
+  const formSlumpPlayer = activePlayers
+    .filter(p => !(p.loanStatus && p.loanStatus.isLoanOut) && typeof getPlayerFormValue === 'function' && getPlayerFormValue(p) <= 20)
+    .sort((a, b) => (getPlayerFormValue(a) - getPlayerFormValue(b)) || (getOvr(b) - getOvr(a)))[0] || null;
 
   // 移籍動向
   const shortlistIds = Array.isArray(state && state.targetShortlist) ? state.targetShortlist : [];
@@ -33611,6 +33646,8 @@ function extractSnsGameContext(state = gameState, opts = {}) {
     starPlayer,
     injuredKeyPlayer,
     expiringKeyPlayer,
+    formTopPlayer,
+    formSlumpPlayer,
     shortlistPlayer,
     outgoingOffer,
     outgoingPlayer,
@@ -34136,10 +34173,10 @@ function generateSnsPosts(state = gameState, opts = {}) {
       bandBScenarios.push(
         { sc: 'preseason_hype', player: focusPlayer },
         { sc: 'preseason_hype', player: focusPlayer },
-        { sc: 'player_praise', player: focusPlayer },
+        ctx.formTopPlayer ? { sc: 'form_top_praise', player: ctx.formTopPlayer } : { sc: 'player_praise', player: focusPlayer },
         m.momPlayer ? { sc: 'oshi_praise', player: focusPlayer, isOshi: true } : { sc: 'transfer_hype', player: ctx.shortlistPlayer || focusPlayer },
         { sc: 'manager_backing', player: focusPlayer },
-        { sc: 'transfer_hype', player: ctx.shortlistPlayer || focusPlayer },
+        ctx.formSlumpPlayer ? { sc: 'form_slump_worry', player: ctx.formSlumpPlayer } : { sc: 'transfer_hype', player: ctx.shortlistPlayer || focusPlayer },
         { sc: ctx.injuredKeyPlayer ? 'injury_worry' : (ctx.expiringKeyPlayer ? 'contract_worry' : 'preseason_hype'), player: ctx.injuredKeyPlayer || ctx.expiringKeyPlayer || focusPlayer },
         { sc: 'ob_commentary', player: focusPlayer, isOb: true }
       );
@@ -34149,10 +34186,10 @@ function generateSnsPosts(state = gameState, opts = {}) {
       bandBScenarios.push(
         { sc: cupFanSc, player: focusPlayer },
         { sc: cupFanSc, player: focusPlayer },
-        { sc: 'player_praise', player: focusPlayer },
+        ctx.formTopPlayer ? { sc: 'form_top_praise', player: ctx.formTopPlayer } : { sc: 'player_praise', player: focusPlayer },
         { sc: 'oshi_praise', player: focusPlayer, isOshi: true },
         m.oppClub ? { sc: rivalSc, player: focusPlayer, isRival: true } : { sc: cupFanSc, player: focusPlayer },
-        { sc: (ctx.lossStreak >= 2 || ctx.managerTrust <= 48) ? 'manager_criticism' : 'manager_backing', player: focusPlayer },
+        ctx.formSlumpPlayer ? { sc: 'form_slump_worry', player: ctx.formSlumpPlayer } : { sc: (ctx.lossStreak >= 2 || ctx.managerTrust <= 48) ? 'manager_criticism' : 'manager_backing', player: focusPlayer },
         { sc: ctx.injuredKeyPlayer ? 'injury_worry' : (ctx.expiringKeyPlayer ? 'contract_worry' : 'transfer_hype'), player: ctx.injuredKeyPlayer || ctx.expiringKeyPlayer || focusPlayer },
         { sc: 'ob_commentary', player: focusPlayer, isOb: true }
       );
@@ -34162,10 +34199,10 @@ function generateSnsPosts(state = gameState, opts = {}) {
       bandBScenarios.push(
         { sc: euroFanSc, player: focusPlayer },
         { sc: euroFanSc, player: focusPlayer },
-        { sc: 'player_praise', player: focusPlayer },
+        ctx.formTopPlayer ? { sc: 'form_top_praise', player: ctx.formTopPlayer } : { sc: 'player_praise', player: focusPlayer },
         { sc: 'oshi_praise', player: focusPlayer, isOshi: true },
         m.oppClub ? { sc: rivalSc, player: focusPlayer, isRival: true } : { sc: euroFanSc, player: focusPlayer },
-        { sc: (ctx.lossStreak >= 2 || ctx.managerTrust <= 48) ? 'manager_criticism' : 'manager_backing', player: focusPlayer },
+        ctx.formSlumpPlayer ? { sc: 'form_slump_worry', player: ctx.formSlumpPlayer } : { sc: (ctx.lossStreak >= 2 || ctx.managerTrust <= 48) ? 'manager_criticism' : 'manager_backing', player: focusPlayer },
         { sc: ctx.injuredKeyPlayer ? 'injury_worry' : (ctx.expiringKeyPlayer ? 'contract_worry' : 'transfer_hype'), player: ctx.injuredKeyPlayer || ctx.expiringKeyPlayer || focusPlayer },
         { sc: 'ob_commentary', player: focusPlayer, isOb: true }
       );
@@ -34175,10 +34212,10 @@ function generateSnsPosts(state = gameState, opts = {}) {
       bandBScenarios.push(
         { sc: matchFanSc, player: focusPlayer },
         { sc: matchFanSc, player: focusPlayer },
-        { sc: 'player_praise', player: focusPlayer },
+        ctx.formTopPlayer ? { sc: 'form_top_praise', player: ctx.formTopPlayer } : { sc: 'player_praise', player: focusPlayer },
         { sc: 'oshi_praise', player: focusPlayer, isOshi: true },
         m.oppClub ? { sc: rivalSc, player: focusPlayer, isRival: true } : { sc: ctx.hasOtherClubLeaguePts ? 'other_club_react' : matchFanSc, player: focusPlayer },
-        { sc: ctx.hasOtherClubLeaguePts ? 'other_club_react' : 'transfer_hype', player: focusPlayer },
+        ctx.formSlumpPlayer ? { sc: 'form_slump_worry', player: ctx.formSlumpPlayer } : { sc: ctx.hasOtherClubLeaguePts ? 'other_club_react' : 'transfer_hype', player: focusPlayer },
         { sc: (ctx.lossStreak >= 2 || ctx.managerTrust <= 48) ? 'manager_criticism' : 'manager_backing', player: focusPlayer },
         { sc: ctx.injuredKeyPlayer ? 'injury_worry' : (ctx.expiringKeyPlayer ? 'contract_worry' : 'ob_commentary'), player: ctx.injuredKeyPlayer || ctx.expiringKeyPlayer || focusPlayer, isOb: !ctx.injuredKeyPlayer && !ctx.expiringKeyPlayer }
       );
