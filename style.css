@@ -13911,10 +13911,36 @@ button.hidden,
 }
 
 .offer-card-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1.2fr;
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 4px;
+}
+
+.offer-card-actions > .btn {
+  flex: 1 1 auto;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.offer-card-history-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 5px 0 4px 8px;
+  border-left: 3px solid var(--accent-gold);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.offer-card-history-trail {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .btn-offer-accept {
@@ -30950,6 +30976,25 @@ button.hof-record-name {
 
 .counter-offer-submit-btn {
   flex: 1;
+  font-weight: 700;
+}
+
+.counter-offer-submeta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
+}
+
+.counter-budget-warn {
+  margin-top: 8px;
+  font-size: 11px;
   font-weight: 700;
 }
 
