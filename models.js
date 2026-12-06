@@ -632,6 +632,175 @@ function formatFatigueCellHtml(player) {
 }
 
 /**
+ * 選手の調子（form: 0〜100、初期50）を取得
+ */
+function getPlayerFormValue(player) {
+  if (!player) return 50;
+  return typeof player.form === 'number' && Number.isFinite(player.form)
+    ? clamp(Math.round(player.form), 0, 100)
+    : 50;
+}
+
+/**
+ * 選手の調子5段階ステータス（上から緑・黄緑・黄色・オレンジ・赤）を取得
+ */
+function getPlayerFormStatus(playerOrVal) {
+  const val = (playerOrVal && typeof playerOrVal === 'object')
+    ? getPlayerFormValue(playerOrVal)
+    : (typeof playerOrVal === 'number' && Number.isFinite(playerOrVal) ? clamp(Math.round(playerOrVal), 0, 100) : 50);
+  if (val >= 80) {
+    return { val, level: 'top', label: '絶好調', arrow: '↑↑', color: '#2ecc71', factor: 1.05, cssClass: 'form-top' };
+  }
+  if (val >= 62) {
+    return { val, level: 'good', label: '好調', arrow: '↗', color: '#a3e635', factor: 1.025, cssClass: 'form-good' };
+  }
+  if (val >= 39) {
+    return { val, level: 'normal', label: '普通', arrow: '→', color: '#facc15', factor: 1.00, cssClass: 'form-normal' };
+  }
+  if (val >= 21) {
+    return { val, level: 'poor', label: '不調', arrow: '↘', color: '#fb923c', factor: 0.975, cssClass: 'form-poor' };
+  }
+  return { val, level: 'slump', label: '絶不調', arrow: '↓↓', color: '#f87171', factor: 0.95, cssClass: 'form-slump' };
+}
+
+/**
+ * 選手の士気（morale: 10〜100、初期75）を取得
+ */
+function getPlayerMoraleValue(player) {
+  if (!player) return 75;
+  return typeof player.morale === 'number' && Number.isFinite(player.morale)
+    ? clamp(Math.round(player.morale), 10, 100)
+    : 75;
+}
+
+/**
+ * 選手の士気5段階ステータスと不満理由を取得
+ */
+function getPlayerMoraleStatus(player) {
+  const val = getPlayerMoraleValue(player);
+  let reasonLabel = '';
+  if (player && player.unhappyReason === 'playing_time') {
+    reasonLabel = '出場機会不足';
+  } else if (player && player.megaOfferRejected) {
+    reasonLabel = '昇給・移籍不満';
+  }
+  if (val >= 85) {
+    return { val, level: 'top', label: '最高', color: '#2ecc71', factor: 1.03, reasonLabel };
+  }
+  if (val >= 70) {
+    return { val, level: 'good', label: '良好', color: '#a3e635', factor: 1.01, reasonLabel };
+  }
+  if (val >= 55) {
+    return { val, level: 'normal', label: '普通', color: '#facc15', factor: 1.00, reasonLabel };
+  }
+  if (val >= 40) {
+    return { val, level: 'low', label: '低下', color: '#fb923c', factor: 0.98, reasonLabel };
+  }
+  return { val, level: 'unhappy', label: '不満', color: '#f87171', factor: 0.96, reasonLabel };
+}
+
+/**
+ * 疲労・調子・士気を統合した試合パフォーマンス倍率を算出
+ */
+function getPlayerConditionPerformanceFactor(player) {
+  if (!player) return 1.0;
+  const ftg = getPlayerFatigue(player);
+  const fatigueFactor = ftg > 80 ? 0.90 : (ftg > 60 ? 0.96 : 1.00);
+  const formFactor = getPlayerFormStatus(player).factor;
+  const moraleFactor = getPlayerMoraleStatus(player).factor;
+  return clamp(fatigueFactor * formFactor * moraleFactor, 0.82, 1.09);
+}
+
+/**
+ * 枠線なしのインライン調子矢印HTMLを生成
+ */
+function formatFormArrowHtml(player, opts = {}) {
+  const st = getPlayerFormStatus(player);
+  const compact = Boolean(opts && opts.compact);
+  const withLabel = Boolean(opts && opts.withLabel);
+  const corner = Boolean(opts && opts.corner);
+  const cls = [
+    'form-arrow-inline',
+    compact ? 'is-compact' : '',
+    corner ? 'pitch-node-form-corner' : ''
+  ].filter(Boolean).join(' ');
+  const titleText = `調子: ${st.label} (${st.val}/100)`;
+  const text = withLabel ? `${st.arrow} ${st.label}` : st.arrow;
+  return `<span class="${cls}" style="color:${st.color};" title="${titleText}">${text}</span>`;
+}
+
+/**
+ * 案A（実績連動型＋わずかな波）：試合後の個人調子を更新
+ */
+function updatePlayerFormAfterMatch(player, ctx = {}) {
+  if (!player || player.isRetired) return;
+  const cur = getPlayerFormValue(player);
+  const rating = (typeof ctx.rating === 'number' && Number.isFinite(ctx.rating))
+    ? clamp(ctx.rating, 5.0, 9.9)
+    : 6.7;
+  if (!Array.isArray(player.recentFormRatings)) {
+    player.recentFormRatings = [];
+  }
+  player.recentFormRatings.push(Number(rating.toFixed(1)));
+  if (player.recentFormRatings.length > 5) {
+    player.recentFormRatings = player.recentFormRatings.slice(-5);
+  }
+  const sumR = player.recentFormRatings.reduce((acc, v) => acc + v, 0);
+  const avgR = player.recentFormRatings.length > 0 ? (sumR / player.recentFormRatings.length) : rating;
+  const target = 50 + (avgR - 6.7) * 24;
+
+  const goals = Math.max(0, Number(ctx.goals) || 0);
+  const assists = Math.max(0, Number(ctx.assists) || 0);
+  const bonus =
+    goals * 4 +
+    assists * 3 +
+    (ctx.isMom ? 6 : 0) +
+    (ctx.isWin ? 2 : (!ctx.isDraw ? -2 : 0)) +
+    (ctx.isCleanSheet ? 3 : 0);
+  const jitter = randInt(-3, 3);
+  player.form = clamp(Math.round(cur * 0.45 + target * 0.55 + bonus + jitter), 0, 100);
+}
+
+/**
+ * 試合後の個人士気を更新（出場・勝敗・MOM・未出場不満を反映）
+ */
+function updatePlayerMoraleAfterMatch(player, ctx = {}) {
+  if (!player || player.isRetired) return;
+  const cur = getPlayerMoraleValue(player);
+  let delta = 0;
+  if (ctx.played !== false) {
+    if (ctx.isWin) {
+      delta += 2;
+      if (ctx.isMom) delta += 3;
+    } else if (!ctx.isDraw) {
+      delta -= ctx.isHeavyLoss ? 3 : 2;
+    }
+  } else {
+    // 負傷・代表招集・レンタル中以外の健康な主力/準主力級の未出場はわずかに低下
+    const isUnavailable = Boolean((player.injuryDays || 0) > 0 || (player.injuryWeeks || 0) > 0 || player.onIntlDuty || (player.loanStatus && player.loanStatus.isLoanOut));
+    if (!isUnavailable && (player.squadStatus === 'key' || player.squadStatus === 'first_team' || Boolean(ctx.isHighOvrBenched))) {
+      delta -= 1;
+    }
+  }
+  player.morale = clamp(cur + delta, 10, 100);
+}
+
+/**
+ * 日次進行による調子の緩やかな中央回帰＋微細な練習の波
+ */
+function tickPlayerFormDaily(player) {
+  if (!player || player.isRetired) return;
+  const cur = getPlayerFormValue(player);
+  let next = cur;
+  if (cur > 50) next -= 1;
+  else if (cur < 50) next += 1;
+  if (Math.random() < 0.10) {
+    next += randInt(-2, 2);
+  }
+  player.form = clamp(Math.round(next), 0, 100);
+}
+
+/**
  * 指定スロット（slotPos）に対する選手の厳格なポジション適性判定と補正係数を返す
  * 1. 【本適性】: 配置スロットが選手の mainPositions に含まれる場合 ➜ factor: 1.0
  * 2. 【サブ適性】: 配置スロットが選手の subPositions に含まれる場合 ➜ factor: 0.92
@@ -759,13 +928,8 @@ function getEffectivePlayerRating(p) {
     factor *= 0.75;
   }
 
-  // 疲労度ペナルティ（60超で微減、80超で明確にパフォーマンス低下）
-  const ftg = typeof p.fatigue === 'number' ? p.fatigue : 0;
-  if (ftg > 80) {
-    factor *= 0.90;
-  } else if (ftg > 60) {
-    factor *= 0.96;
-  }
+  // 疲労度・調子・士気の統合補正
+  factor *= getPlayerConditionPerformanceFactor(p);
 
   return clamp(Math.round(baseOvr * factor), 1, 99);
 }
@@ -785,12 +949,8 @@ function getEffectivePlayerRatingForSlot(p, slotPos) {
     factor *= 0.75;
   }
 
-  const ftg = typeof p.fatigue === 'number' ? p.fatigue : 0;
-  if (ftg > 80) {
-    factor *= 0.90;
-  } else if (ftg > 60) {
-    factor *= 0.96;
-  }
+  // 疲労度・調子・士気の統合補正
+  factor *= getPlayerConditionPerformanceFactor(p);
 
   return clamp(Math.round(baseOvr * factor), 1, 99);
 }
@@ -1703,6 +1863,8 @@ function createPlayer(pos, basePower, isStarter, usedNames, customAgeRange = nul
     def,
     sta,
     fatigue: 0,
+    form: 50,
+    recentFormRatings: [],
     wage,
     salary,
     contractYears,
@@ -1801,6 +1963,8 @@ function createYouthPlayer(pos, usedNames, forcedNationality = null) {
     def,
     sta,
     fatigue: 0,
+    form: 50,
+    recentFormRatings: [],
     wage,
     salary: wage * 52,
     contractYears: 3,
@@ -3601,6 +3765,33 @@ function computeStatGrowth(player, isPlayerClub = false, clubContext = null) {
     }
   }
 
+  // 調子（form）・士気（morale）との成長連動（全クラブ共通）
+  const pPos = player.primaryPosition || player.pos || 'CM';
+  const formVal = getPlayerFormValue(player);
+  const moraleVal = getPlayerMoraleValue(player);
+  const recentRatings = Array.isArray(player.recentFormRatings) ? player.recentFormRatings : [];
+  const recentAvgRating = recentRatings.length > 0
+    ? (recentRatings.reduce((acc, v) => acc + v, 0) / recentRatings.length)
+    : 0;
+  if (age <= 26 && (formVal >= 80 || recentAvgRating >= 7.2)) {
+    const boostProb = formVal >= 80 ? 0.55 : 0.35;
+    if (Math.random() < boostProb) {
+      if (pPos === 'GK') {
+        dDef += 1;
+      } else {
+        const roll = Math.random();
+        if (roll < 0.4) dAtk += 1;
+        else if (roll < 0.8) dDef += 1;
+        else dSta += 1;
+      }
+    }
+  } else if (formVal <= 20 && moraleVal <= 45) {
+    if (Math.random() < 0.55) {
+      if (dAtk > -2) dAtk -= 1;
+      if (dDef > -2) dDef -= 1;
+    }
+  }
+
   // 高OVR帯（80+）の収穫逓減（成長インフレ・全員99化を防止）＆2部CPUクラブの能力収束抑制
   const isD2CpuClub = !isPlayerClub && clubContext && (clubContext.division === 'd2' || clubContext.tier === 'D2');
   const applySoftCap = (delta, curVal) => {
@@ -3931,6 +4122,8 @@ function ensurePlayerRealismFields(player, isStarterHint = false) {
     else player.squadStatus = 'rotation';
   }
   if (typeof player.morale !== 'number') player.morale = 75;
+  if (typeof player.form !== 'number') player.form = 50;
+  if (!Array.isArray(player.recentFormRatings)) player.recentFormRatings = [];
   if (player.unhappyReason === undefined) player.unhappyReason = null;
   if (typeof player.transferRequested !== 'boolean') player.transferRequested = false;
   if (typeof player.adaptationDays !== 'number') player.adaptationDays = 0;
