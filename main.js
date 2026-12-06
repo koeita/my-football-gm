@@ -1264,12 +1264,12 @@ function blockIfPreseasonCommercialOrSponsorRequired({ forceCheck = false, targe
   const items = typeof getUnconfirmedClubSetupItems === 'function' ? getUnconfirmedClubSetupItems() : [];
   if (!items.length) return false;
 
-  const kickoffIdx = typeof resolveSeasonKickoffDayIndex === 'function' ? resolveSeasonKickoffDayIndex() : null;
+  const deadlineIdx = typeof resolvePreseasonSetupDeadlineDayIndex === 'function' ? resolvePreseasonSetupDeadlineDayIndex() : null;
   const curIdx = gameState.currentDayIndex || 0;
   const mustBlock = Boolean(
     forceCheck
-    || (kickoffIdx != null && curIdx >= kickoffIdx)
-    || (kickoffIdx != null && typeof targetDayIndex === 'number' && targetDayIndex >= kickoffIdx)
+    || (deadlineIdx != null && curIdx >= deadlineIdx)
+    || (deadlineIdx != null && typeof targetDayIndex === 'number' && targetDayIndex >= deadlineIdx)
   );
   if (!mustBlock) return false;
 
@@ -1324,7 +1324,7 @@ function blockIfPreseasonCommercialOrSponsorRequired({ forceCheck = false, targe
     showSecretaryModal({
       topic: 'シーズン開幕前の必須設定',
       title: 'スポンサー契約・興行計画の設定が必要です',
-      speechPages: ['リーグ開幕を迎える前に、スポンサー契約およびスタジアム・興行計画の確定が必要です。未設定の項目を完了してから日程・試合をお進めください。'],
+      speechPages: ['リーグ開幕戦の前日までに、スポンサー契約およびスタジアム・興行計画の確定が必要です。未設定の項目を完了してから日程・試合をお進めください。'],
       detailHtml,
       actions
     });
@@ -1402,11 +1402,11 @@ function confirmPendingSetupBeforeSkip(onProceed, targetDayIndex = null) {
     if (typeof onProceed === 'function') onProceed();
     return;
   }
-  const kickoffIdx = typeof resolveSeasonKickoffDayIndex === 'function' ? resolveSeasonKickoffDayIndex() : null;
+  const deadlineIdx = typeof resolvePreseasonSetupDeadlineDayIndex === 'function' ? resolvePreseasonSetupDeadlineDayIndex() : null;
   const curIdx = gameState.currentDayIndex || 0;
   const mustRequireBeforeSkip = Boolean(
-    kickoffIdx != null
-    && ((typeof targetDayIndex === 'number' && targetDayIndex >= kickoffIdx) || curIdx >= kickoffIdx)
+    deadlineIdx != null
+    && ((typeof targetDayIndex === 'number' && targetDayIndex >= deadlineIdx) || curIdx >= deadlineIdx)
   );
   const esc = (s) => (typeof escapeCommHtml === 'function')
     ? escapeCommHtml(s)
@@ -1847,13 +1847,13 @@ function advanceCalendarDay(skipRender = false) {
       stopAdvancingCalendar();
     }
   }
-  const kickoffIdxForGate = typeof resolveSeasonKickoffDayIndex === 'function' ? resolveSeasonKickoffDayIndex() : null;
-  const setupPendingAtKickoff = !isFastForwardingSeason
+  const setupDeadlineIdxForGate = typeof resolvePreseasonSetupDeadlineDayIndex === 'function' ? resolvePreseasonSetupDeadlineDayIndex() : null;
+  const setupPendingAtDeadline = !isFastForwardingSeason
     && !gameState.pendingInitialStaffSetup
-    && kickoffIdxForGate != null
-    && (gameState.currentDayIndex || 0) >= kickoffIdxForGate
+    && setupDeadlineIdxForGate != null
+    && (gameState.currentDayIndex || 0) >= setupDeadlineIdxForGate
     && (typeof getUnconfirmedClubSetupItems === 'function' && getUnconfirmedClubSetupItems().length > 0);
-  if (setupPendingAtKickoff) {
+  if (setupPendingAtDeadline) {
     stopAdvancingCalendar();
     if (deferGmModalsUntilDaySlide) {
       deferredDaySlideCallbacks.push(() => {
@@ -12004,15 +12004,15 @@ function updateNavigationTabBadges(playerClub, currentDay, squadCount) {
   // 2. 本部タブ：緊急対応（人選/大型オファー/理事会危機/開幕前必須設定）または試合日表示
   const officeBadge = document.getElementById('tab-badge-office');
   if (officeBadge) {
-    const kickoffIdxForBadge = typeof resolveSeasonKickoffDayIndex === 'function' ? resolveSeasonKickoffDayIndex() : null;
-    const unconfirmedAtKickoff = (!gameState.pendingInitialStaffSetup && kickoffIdxForBadge != null && (gameState.currentDayIndex || 0) >= kickoffIdxForBadge && typeof getUnconfirmedClubSetupItems === 'function')
+    const deadlineIdxForBadge = typeof resolvePreseasonSetupDeadlineDayIndex === 'function' ? resolvePreseasonSetupDeadlineDayIndex() : null;
+    const unconfirmedAtDeadline = (!gameState.pendingInitialStaffSetup && deadlineIdxForBadge != null && (gameState.currentDayIndex || 0) >= deadlineIdxForBadge && typeof getUnconfirmedClubSetupItems === 'function')
       ? getUnconfirmedClubSetupItems().length
       : 0;
     const urgentCount =
       (gameState.pendingInitialStaffSetup ? 1 : 0) +
       (gameState.pendingMegaOffer ? 1 : 0) +
       (gameState.pendingBoardCrisis && !gameState.isGameOver ? 1 : 0) +
-      unconfirmedAtKickoff;
+      unconfirmedAtDeadline;
     officeBadge.classList.remove('hidden', 'badge-alert', 'badge-matchday');
     if (urgentCount > 0) {
       officeBadge.textContent = `${urgentCount}件`;
@@ -24839,9 +24839,15 @@ function resolveSeasonKickoffDayIndex() {
   return firstMatch ? firstMatch.dayIndex : null;
 }
 
-function resolveSponsorDeadlineDayIndex() {
+function resolvePreseasonSetupDeadlineDayIndex() {
   const kickoffIdx = resolveSeasonKickoffDayIndex();
-  if (kickoffIdx != null) return kickoffIdx;
+  if (kickoffIdx == null) return null;
+  return Math.max(0, kickoffIdx - 1);
+}
+
+function resolveSponsorDeadlineDayIndex() {
+  const preseasonDeadlineIdx = resolvePreseasonSetupDeadlineDayIndex();
+  if (preseasonDeadlineIdx != null) return preseasonDeadlineIdx;
   const cal = Array.isArray(gameState.calendar) ? gameState.calendar : [];
   if (cal.length === 0) return null;
   const aug31 = cal.find(d => d && d.month === 8 && d.day === 31);
