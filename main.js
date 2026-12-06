@@ -7681,6 +7681,17 @@ function updateOutgoingOffersExpiry(opts = {}) {
         respondedItems.push({ offer, outcome: outcomeTxt, color: '#2ecc71', fee: offer.offeredFee });
         const nextActionHint = dealType === 'buy' ? '「個人条件を交渉する」へ進んでください。' : '5日以内に契約を確定してください。';
         addDailyLog(`【${outcomeTxt}！】${offer.sellerClubName} が ${offer.playerName} の移籍金条件（${formatMoney(offer.offeredFee)}）に合意しました！「オファー」タブより${nextActionHint}`);
+        if (typeof generateEventSnsReactions === 'function') {
+          generateEventSnsReactions('transfer_club_agreed_in', {
+            club: typeof getPlayerClub === 'function' ? getPlayerClub() : null,
+            playerName: offer.playerName,
+            playerPos: offer.playerPos,
+            playerId: offer.playerId,
+            sellerName: offer.sellerClubName,
+            fee: offer.offeredFee || 0,
+            dealType
+          });
+        }
         if (typeof addInboxMessage === 'function') {
           addInboxMessage({
             senderType: 'board',
@@ -7841,6 +7852,17 @@ function acceptCpuCounterOffer(offerId) {
   if (!Array.isArray(offer.negotiationHistory)) offer.negotiationHistory = [];
   offer.negotiationHistory.push({ round: (offer.round || 1) + 1, side: 'player_accept', fee: offer.offeredFee });
   addDailyLog(`【クラブ間合意】${offer.sellerClubName} の提示条件（移籍金 ${formatMoney(offer.offeredFee)}）を受諾しました！次のステップ「個人条件を交渉する」へ進んでください。`);
+  if (typeof generateEventSnsReactions === 'function') {
+    generateEventSnsReactions('transfer_club_agreed_in', {
+      club: playerClub,
+      playerName: offer.playerName,
+      playerPos: offer.playerPos,
+      playerId: offer.playerId,
+      sellerName: offer.sellerClubName,
+      fee: offer.offeredFee || 0,
+      dealType
+    });
+  }
   updateMarketBadges();
   renderAll();
 }
@@ -9224,6 +9246,15 @@ function acceptIncomingOffer(offerId) {
   const waitTxt = timing.unit === 'hours' ? '約1時間後' : `約${offer.pendingDays}日後`;
   const dealDesc = offer.isLoanOffer ? 'レンタル打診' : `獲得オファー（${formatMoney(offer.offerFee || offer.counterFee || 0)}）`;
   addDailyLog(`【クラブ間合意】${offer.buyerClubName} からの ${target.name} ${dealDesc}を承諾しました。選手との個人条件交渉に入ります（${waitTxt}に結果到着）。`);
+  if (typeof generateEventSnsReactions === 'function') {
+    generateEventSnsReactions('transfer_club_agreed_out', {
+      club: playerClub,
+      player: target,
+      buyerName: offer.buyerClubName,
+      fee: offer.offerFee || offer.counterFee || 0,
+      isLoanOffer: Boolean(offer.isLoanOffer)
+    });
+  }
   updateMarketBadges();
   renderAll();
 }
@@ -11832,9 +11863,11 @@ function updateNavigationTabBadges(playerClub, currentDay, squadCount) {
     const compCat = (currentDay && currentDay.isMatchDay && typeof getCompDisciplineCategory === 'function')
       ? getCompDisciplineCategory(currentDay.matchComp || 'league')
       : 'league';
+    const excludeIntlNow = typeof shouldExcludeIntlDutyForLineup === 'function' ? shouldExcludeIntlDutyForLineup({}) : true;
     const hasStarterIssue = starters.length < 11 || starters.some(p =>
       (p.injuryDays || 0) > 0 ||
       (p.injuryWeeks || 0) > 0 ||
+      (excludeIntlNow && Boolean(p.onIntlDuty)) ||
       (typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, compCat))
     );
     const hasExpiring = !hasStarterIssue && activeSquad.some(p =>
@@ -13461,6 +13494,7 @@ function renderTacticalBoard() {
         const injuryBadgeHtml = ((bp.injuryDays || 0) > 0 || (bp.injuryWeeks || 0) > 0)
           ? `<span class="pitch-node-injury" title="負傷離脱中（${injuryDurText}）">傷</span>`
           : '';
+        const intlBadgeHtml = bp.onIntlDuty ? '<span class="pitch-node-susp" title="代表招集中">代表</span>' : '';
 
         return `
           <div class="pitch-node pos-group-${roleGroup} bench-sub-item ${itemClass}" data-player-id="${bp.id}" title="ドラッグまたはクリックで選手交代">
@@ -13472,6 +13506,7 @@ function renderTacticalBoard() {
               <div class="pitch-node-top">
                 <span class="pitch-node-pos">${bp.pos}</span>
                 <span class="pitch-node-num mono">#${bp.squadNumber || '-'}</span>
+                ${intlBadgeHtml}
               </div>
               <div class="pitch-node-name-btn clickable-player-name" data-profile-id="${bp.id}" title="タップで選手詳細プロフィールを表示">
                 <span class="pitch-node-name-viewport"><span class="pitch-node-name-text">${bp.name}</span></span>
@@ -13515,6 +13550,7 @@ function renderTacticalBoard() {
         const injuryBadgeHtml = ((bp.injuryDays || 0) > 0 || (bp.injuryWeeks || 0) > 0)
           ? `<span class="pitch-node-injury" title="負傷離脱中（${injuryDurText}）">傷</span>`
           : '';
+        const intlBadgeHtml = bp.onIntlDuty ? '<span class="pitch-node-susp" title="代表招集中">代表</span>' : '';
 
         return `
           <div class="pitch-node pos-group-${roleGroup} bench-sub-item" data-player-id="${bp.id}" title="ドラッグまたはクリックで選手交代">
@@ -13526,6 +13562,7 @@ function renderTacticalBoard() {
               <div class="pitch-node-top">
                 <span class="pitch-node-pos">${bp.pos}</span>
                 <span class="pitch-node-num mono">#${bp.squadNumber || '-'}</span>
+                ${intlBadgeHtml}
               </div>
               <div class="pitch-node-name-btn clickable-player-name" data-profile-id="${bp.id}" title="タップで選手詳細プロフィールを表示">
                 <span class="pitch-node-name-viewport"><span class="pitch-node-name-text">${bp.name}</span></span>
@@ -13589,6 +13626,7 @@ function renderTacticalBoard() {
         const injuryBadgeHtml = ((rp.injuryDays || 0) > 0 || (rp.injuryWeeks || 0) > 0)
           ? `<span class="pitch-node-injury" title="負傷離脱中（${injuryDurText}）">傷</span>`
           : '';
+        const intlBadgeHtml = rp.onIntlDuty ? '<span class="pitch-node-susp" title="代表招集中">代表</span>' : '';
 
         return `
           <div class="pitch-node pos-group-${roleGroup} bench-sub-item reserve-node ${fitClass}" data-player-id="${rp.id}" title="ドラッグまたはクリックで選手交代">
@@ -13600,6 +13638,7 @@ function renderTacticalBoard() {
               <div class="pitch-node-top">
                 <span class="pitch-node-pos">${rp.pos}</span>
                 <span class="pitch-node-num mono">#${rp.squadNumber || '-'}</span>
+                ${intlBadgeHtml}
               </div>
               <div class="pitch-node-name-btn clickable-player-name" data-profile-id="${rp.id}" title="タップで選手詳細プロフィールを表示">
                 <span class="pitch-node-name-viewport"><span class="pitch-node-name-text">${rp.name}</span></span>
@@ -13898,6 +13937,9 @@ function renderRoster() {
     const injuryBadge = isRowInjured
       ? `<span class="sub-badge badge-injury">負傷 (${typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(p) : ''})</span>`
       : '';
+    const intlDutyBadge = p.onIntlDuty
+      ? `<span class="sub-badge" style="color:#38bdf8;border:none;background:none;white-space:nowrap;" title="代表招集中">代表(${escapeCommHtml(p.intlDutyCode || '招集')})</span>`
+      : '';
     const refusedBadge = p.contractRefused ? `<span class="sub-badge badge-refused">流出確定</span>` : '';
     const moraleBadge = (!p.contractRefused && p.megaOfferRejected) ? `<span class="sub-badge badge-morale-down">昇給要求</span>` : '';
     const loanInBadge = p.loanStatus?.isLoan ? '<span class="sub-badge badge-loan">LOAN</span>' : '';
@@ -13955,7 +13997,7 @@ function renderRoster() {
             <button type="button" class="player-name-link clickable-player-name" data-profile-id="${p.id}" title="クリックで選手詳細プロフィールを表示">
               ${getPlayerAvatarHtml(p, playerClub, 'avatar-sm table-avatar')}<span class="roster-name-meta-row"><span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span>${hgTag}${u21Tag}</span> <span class="player-name-text">${p.name}</span>
             </button>
-            <span class="roster-name-badges">${fitBadge}${trainingBadge}${injuryBadge}${refusedBadge}${moraleBadge}${loanInBadge}${loanOutBadge}${listingStatusSlotHtml}${preDepartBadge}</span>
+            <span class="roster-name-badges">${fitBadge}${trainingBadge}${injuryBadge}${intlDutyBadge}${refusedBadge}${moraleBadge}${loanInBadge}${loanOutBadge}${listingStatusSlotHtml}${preDepartBadge}</span>
           </div>
         </td>
         <td class="col-num" style="white-space:nowrap;">${p.age}歳</td>
@@ -33685,6 +33727,222 @@ function generateEventSnsReactions(eventType, ctx = {}) {
   if (!dynCtx) return;
   const { clubTag, fanPopScale, officialName, officialHandle } = dynCtx;
   const batchUsedSet = new Set();
+
+  if (eventType === 'transfer_club_agreed_in' && (ctx.player || ctx.playerName)) {
+    const pObj = ctx.player || { id: ctx.playerId || null, name: ctx.playerName, fullName: ctx.playerName, pos: ctx.playerPos || 'MF' };
+    const sellerName = ctx.sellerName || '相手クラブ';
+    const isLoan = ctx.dealType === 'loan';
+    const trAcc = pickSnsAccounts('transfer', 1)[0];
+    const fans = pickSnsAccounts('fan', 1);
+    const vars = Object.assign(
+      buildSnsVarsFromContext(dynCtx, {
+        player: pObj,
+        pos: pObj.pos || ctx.playerPos || 'MF',
+        buyer: sellerName,
+        fee: dynCtx.formatVal(ctx.fee || 0)
+      }),
+      { seller: sellerName }
+    );
+    if (trAcc) {
+      const trBody = isLoan
+        ? composeDynamicVariantParts(
+          [
+            '【速報】{club} が {seller} 所属 {pos} {player} の期限付き移籍でクラブ間合意に達した模様。',
+            '【クラブ間合意】{club}、{seller} の {player}（{pos}）レンタル獲得でクラブ間が基本合意。'
+          ],
+          [
+            '残る最終調整を経て、近日中の公式発表が見込まれる。',
+            '登録期限に向けた最終手続きが急ピッチで進んでいる。'
+          ],
+          [],
+          vars,
+          gameState,
+          batchUsedSet,
+          'ev.clubagreed.in.loan.tr'
+        )
+        : composeDynamicVariantParts(
+          [
+            '【速報】{club} が {seller} と {pos} {player} の移籍金 {fee} でクラブ間合意に達した！',
+            '【移籍速報】{club}、{seller} の {player}（{pos}）について {fee} でクラブ間合意に到達。'
+          ],
+          [
+            '残すは選手側との個人条件交渉（週給・契約年数）のみとなり、合意すれば正式契約へ進む。',
+            'すでに交渉の焦点は選手本人の待遇条件へ移っており、ここからの詰めが鍵を握る。'
+          ],
+          [],
+          vars,
+          gameState,
+          batchUsedSet,
+          'ev.clubagreed.in.tr'
+        );
+      addSnsPost({
+        authorType: 'transfer',
+        displayName: trAcc.displayName,
+        handle: trAcc.handle,
+        body: trBody,
+        tags: [clubTag, '#移籍速報', '#クラブ間合意'],
+        likes: 340 * fanPopScale,
+        reposts: 92,
+        replies: 28,
+        clubId: playerClub.id,
+        playerId: pObj.id || null,
+        highlight: true,
+        verified: true
+      });
+    }
+    if (fans[0]) {
+      const fanBody = isLoan
+        ? composeDynamicVariantParts(
+          [
+            '{seller} の {player}、レンタルでクラブ間合意まできた！',
+            '{player} の期限付き獲得がクラブ間で合意したらしいぞ！'
+          ],
+          [
+            'このままスムーズに正式契約まで決まってほしい！',
+            '今すぐ戦力になる {pos} だから早くユニ姿が見たい。'
+          ],
+          [],
+          vars,
+          gameState,
+          batchUsedSet,
+          'ev.clubagreed.in.loan.fan'
+        )
+        : composeDynamicVariantParts(
+          [
+            '{player} の移籍金 {fee} でクラブ間合意きたああ！',
+            '{seller} とのクラブ間交渉が {fee} でついにまとまったぞ！'
+          ],
+          [
+            'あとは本人の週給と契約年数だけ。\n個人交渉もこのまま決めてくれフロント！',
+            '最大の関門は突破したはず！正式サインの続報を待ってるぞ。'
+          ],
+          [],
+          vars,
+          gameState,
+          batchUsedSet,
+          'ev.clubagreed.in.fan'
+        );
+      addSnsPost({
+        authorType: 'fan',
+        displayName: fans[0].displayName,
+        handle: fans[0].handle,
+        body: fanBody,
+        tags: [clubTag, '#補強期待'],
+        likes: 215 * fanPopScale,
+        reposts: 34,
+        replies: 19,
+        clubId: playerClub.id,
+        playerId: pObj.id || null
+      });
+    }
+    return;
+  }
+
+  if (eventType === 'transfer_club_agreed_out' && ctx.player) {
+    const p = ctx.player;
+    const isLoan = Boolean(ctx.isLoanOffer);
+    const trAcc = pickSnsAccounts('transfer', 1)[0];
+    const fans = pickSnsAccounts('fan', 1);
+    const vars = buildSnsVarsFromContext(dynCtx, {
+      player: p,
+      pos: p.pos || 'MF',
+      buyer: ctx.buyerName || '他クラブ',
+      fee: dynCtx.formatVal(ctx.fee || 0)
+    });
+    if (trAcc) {
+      const trBody = isLoan
+        ? composeDynamicVariantParts(
+          [
+            '【速報】{club} が {pos} {player} の {buyer} へのレンタル放出でクラブ間合意。',
+            '【放出速報】{buyer} と {club} が {player}（{pos}）の期限付き移籍で基本合意に至った。'
+          ],
+          [
+            'これから {player} 側との個人条件・最終確認に入り、合意すれば正式移籍となる。',
+            '選手本人の同意が得られ次第、手続き完了の運びとなる見通しだ。'
+          ],
+          [],
+          vars,
+          gameState,
+          batchUsedSet,
+          'ev.clubagreed.out.loan.tr'
+        )
+        : composeDynamicVariantParts(
+          [
+            '【速報】{buyer} が {club} 所属 {pos} {player} の獲得に向け、移籍金 {fee} でクラブ間合意に到達。',
+            '【移籍速報】{club}、{player}（{pos}）について {buyer} からの {fee} オファーを受諾しクラブ間合意。'
+          ],
+          [
+            '交渉は {buyer} と選手側の個人条件へと移行しており、まとまり次第移籍成立となる。',
+            'クラブ間の枠組みは固まったが、最終的な去就は選手本人の合意次第となる。'
+          ],
+          [],
+          vars,
+          gameState,
+          batchUsedSet,
+          'ev.clubagreed.out.tr'
+        );
+      addSnsPost({
+        authorType: 'transfer',
+        displayName: trAcc.displayName,
+        handle: trAcc.handle,
+        body: trBody,
+        tags: [clubTag, '#移籍速報', '#クラブ間合意'],
+        likes: 295 * fanPopScale,
+        reposts: 74,
+        replies: 26,
+        clubId: playerClub.id,
+        playerId: p.id,
+        highlight: true,
+        verified: true
+      });
+    }
+    if (fans[0]) {
+      const fanBody = isLoan
+        ? composeDynamicVariantParts(
+          [
+            '{player} の {buyer} レンタルでクラブ間合意したのか…。',
+            '{player} が {buyer} へ貸し出される話、クラブ間はOKになったらしい。'
+          ],
+          [
+            '出番を増やして成長できるならありだけど、本人はどう判断するかな。',
+            '個人合意で決まるか、それともチームに残るのか見守りたい。'
+          ],
+          [],
+          vars,
+          gameState,
+          batchUsedSet,
+          'ev.clubagreed.out.loan.fan'
+        )
+        : composeDynamicVariantParts(
+          [
+            '{player} について {buyer} と {fee} でクラブ間合意か…複雑だな。',
+            '{buyer} からの {fee} オファーにクラブが合意したらしいぞ…。'
+          ],
+          [
+            'あとは {player} の個人条件次第。このまま成立するのか、交渉破談で残留するのか気になるな。',
+            '移籍が決まるなら {fee} を次の補強に活かしてほしいし、残るなら全力で応援するのみ。'
+          ],
+          [],
+          vars,
+          gameState,
+          batchUsedSet,
+          'ev.clubagreed.out.fan'
+        );
+      addSnsPost({
+        authorType: 'fan',
+        displayName: fans[0].displayName,
+        handle: fans[0].handle,
+        body: fanBody,
+        tags: [clubTag, '#去就注目'],
+        likes: 185 * fanPopScale,
+        reposts: 25,
+        replies: 21,
+        clubId: playerClub.id,
+        playerId: p.id
+      });
+    }
+    return;
+  }
 
   if (eventType === 'career_start') {
     generateSnsPosts(gameState, { trigger: 'ambient', count: 16, club: playerClub });

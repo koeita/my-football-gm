@@ -409,7 +409,7 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
   const homeBenchLimit = typeof getEffectiveBenchLimit === 'function' ? getEffectiveBenchLimit(homeClub) : 9;
   const awayBenchLimit = typeof getEffectiveBenchLimit === 'function' ? getEffectiveBenchLimit(awayClub) : 9;
   const getBenchForQuick = (c, limit) => {
-    const elig = (c.players || []).filter(p => !p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && !(typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, compCat)));
+    const elig = (c.players || []).filter(p => !p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty && !(typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, compCat)));
     const benchSet = elig.filter(p => p.isBench !== false);
     const reserveSet = elig.filter(p => p.isBench === false);
     return benchSet.concat(reserveSet).slice(0, limit);
@@ -2110,8 +2110,8 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
   const awayStarters = awayClub.players.filter(p => p.isStarter && !p.isRetired);
   const homeBenchLimit = typeof getEffectiveBenchLimit === 'function' ? getEffectiveBenchLimit(homeClub) : 9;
   const awayBenchLimit = typeof getEffectiveBenchLimit === 'function' ? getEffectiveBenchLimit(awayClub) : 9;
-  const homeBench = homeClub.players.filter(p => !p.isStarter && !p.isRetired && !(typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, compCat))).slice(0, homeBenchLimit);
-  const awayBench = awayClub.players.filter(p => !p.isStarter && !p.isRetired && !(typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, compCat))).slice(0, awayBenchLimit);
+  const homeBench = homeClub.players.filter(p => !p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty && !(typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, compCat))).slice(0, homeBenchLimit);
+  const awayBench = awayClub.players.filter(p => !p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty && !(typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, compCat))).slice(0, awayBenchLimit);
 
   const homeSubRes = executeAutoSubstitutions(homeClub, homeStarters, homeBench, 62, homeScore - awayScore, homeClub.subPolicy, 0);
   const awaySubRes = executeAutoSubstitutions(awayClub, awayStarters, awayBench, 62, awayScore - homeScore, awayClub.subPolicy, 0);
@@ -3177,8 +3177,37 @@ function ensureClubStartersForMatch(club) {
     if (typeof ensureValidSquadAndStarters === 'function' && targetClub.isPlayer) {
       ensureValidSquadAndStarters(targetClub);
     }
-    // スタメン11名を厳格に抽出
-    const starters = targetClub.players.filter(p => p.isStarter && !p.isRetired);
+    // スタメン11名を厳格に抽出（代表招集中選手がいる場合は出場可能な選手で試合用代替）
+    let starters = targetClub.players.filter(p => p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+    if (starters.some(p => p.onIntlDuty)) {
+      const availPool = targetClub.players.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty);
+      if (availPool.length >= 11) {
+        const usedIds = new Set(starters.filter(p => !p.onIntlDuty).map(p => p.id));
+        starters = starters.map(p => {
+          if (!p.onIntlDuty) return p;
+          const slotPos = p.assignedPos || p.pos;
+          const isGk = slotPos === 'GK' || p.pos === 'GK';
+          const cands = availPool.filter(c => !usedIds.has(c.id) && !((c.injuryDays || 0) > 0 || (c.injuryWeeks || 0) > 0));
+          const pool = cands.length > 0 ? cands : availPool.filter(c => !usedIds.has(c.id));
+          pool.sort((a, b) => {
+            if (isGk) {
+              const aGk = a.pos === 'GK' ? 1 : 0;
+              const bGk = b.pos === 'GK' ? 1 : 0;
+              if (aGk !== bGk) return bGk - aGk;
+            }
+            const aEff = typeof getEffectivePlayerRatingForSlot === 'function' ? getEffectivePlayerRatingForSlot(a, slotPos) : (a.atk || 65);
+            const bEff = typeof getEffectivePlayerRatingForSlot === 'function' ? getEffectivePlayerRatingForSlot(b, slotPos) : (b.atk || 65);
+            return bEff - aEff;
+          });
+          const sub = pool[0];
+          if (sub) {
+            usedIds.add(sub.id);
+            return sub;
+          }
+          return p;
+        });
+      }
+    }
     if (starters.length === 11) return starters;
     if (starters.length > 0 && starters.length <= 11) {
       const remaining = targetClub.players.filter(p => !starters.some(s => s.id === p.id) && !p.isRetired);
