@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261206_0825">
+  <link rel="stylesheet" href="style.css?v=20261206_0910">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -1568,6 +1568,7 @@
 
       <div class="modal-actions profile-modal-footer" id="neg-modal-footer" style="justify-content: flex-end;">
         <div class="action-btn-group" id="neg-footer-actions">
+          <button type="button" class="btn btn-danger btn-sm hidden" id="btn-withdraw-personal-terms">交渉を撤回</button>
           <button type="button" class="btn btn-primary btn-sm" id="btn-submit-neg-offer">条件を提示</button>
         </div>
       </div>
@@ -1590,16 +1591,17 @@
 
         <div class="counter-fee-selector-box">
           <div class="counter-offer-row">
-            <span class="text-muted mono counter-offer-label-sm">相手クラブの提示額</span>
+            <span class="text-muted mono counter-offer-label-sm" id="counter-current-fee-label">相手クラブの提示額</span>
             <span class="mono accent-gold counter-offer-current-val" id="counter-current-fee">£0.0M</span>
           </div>
+          <div class="counter-offer-submeta mono hidden" id="counter-submeta-row"></div>
 
           <div class="counter-offer-target">
-            <span class="counter-offer-target-label">希望移籍金</span>
+            <span class="counter-offer-target-label" id="counter-target-fee-label">希望移籍金</span>
             <span class="mono accent-green font-bold counter-offer-target-val" id="counter-target-fee">£0.0M</span>
           </div>
 
-          <div class="counter-preset-btns">
+          <div class="counter-preset-btns" id="counter-preset-btns">
             <button type="button" class="btn btn-sm btn-counter-preset" data-ratio="1.10">+10%</button>
             <button type="button" class="btn btn-sm btn-counter-preset active" data-ratio="1.20">+20%</button>
             <button type="button" class="btn btn-sm btn-counter-preset" data-ratio="1.30">+30%</button>
@@ -1609,10 +1611,11 @@
           <input type="range" id="counter-fee-slider" class="counter-fee-slider" min="105" max="200" step="5" value="120">
 
           <div class="counter-slider-scale mono">
-            <span>+5%</span>
+            <span id="counter-scale-min">+5%</span>
             <span id="counter-agree-chance" class="accent-green">合意期待度: 高 (~70%)</span>
-            <span>+100%</span>
+            <span id="counter-scale-max">+100%</span>
           </div>
+          <div class="counter-budget-warn text-danger mono hidden" id="counter-budget-warn"></div>
         </div>
 
         <div class="counter-offer-actions">
@@ -2353,6 +2356,6 @@
   <script src="audio.js?v=20261119_0300"></script>
   <script src="cinematic.js?v=20261127_0010"></script>
   <script src="secretary-dialogue.js?v=20261127_0020"></script>
-  <script src="main.js?v=20261206_0835"></script>
+  <script src="main.js?v=20261206_0920"></script>
 </body>
 </html>
