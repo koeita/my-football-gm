@@ -13308,6 +13308,7 @@ function renderTacticalBoard() {
         const capBadgeHtml = (playerClub.roles && playerClub.roles.captainId === starter.id) ? '<span class="pitch-node-cap" title="チームキャプテン">©</span>' : '';
         const isSusp = typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(starter, 'league');
         const suspBadgeHtml = isSusp ? '<span class="pitch-node-susp" title="累積警告/退場により出場停止">停</span>' : '';
+        const intlBadgeHtml = starter.onIntlDuty ? '<span class="pitch-node-susp" title="代表招集中">代表</span>' : '';
 
         const injuryDurText = typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(starter) : '';
         const injuryBadgeHtml = ((starter.injuryDays || 0) > 0 || (starter.injuryWeeks || 0) > 0)
@@ -13330,6 +13331,7 @@ function renderTacticalBoard() {
               ${capBadgeHtml}
               ${fitBadgeHtml}
               ${suspBadgeHtml}
+              ${intlBadgeHtml}
               ${injuryBadgeHtml}
             </div>
             <div class="pitch-node-name-btn clickable-player-name" data-profile-id="${starter.id}" title="タップで選手詳細プロフィールを表示">
@@ -13368,6 +13370,7 @@ function renderTacticalBoard() {
         const capBadgeHtml = (playerClub.roles && playerClub.roles.captainId === starter.id) ? '<span class="pitch-node-cap" title="チームキャプテン">©</span>' : '';
         const isSusp = typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(starter, 'league');
         const suspBadgeHtml = isSusp ? '<span class="pitch-node-susp" title="累積警告/退場により出場停止">停</span>' : '';
+        const intlBadgeHtml = starter.onIntlDuty ? '<span class="pitch-node-susp" title="代表招集中">代表</span>' : '';
 
         const injuryDurText = typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(starter) : '';
         const injuryBadgeHtml = ((starter.injuryDays || 0) > 0 || (starter.injuryWeeks || 0) > 0)
@@ -13387,6 +13390,7 @@ function renderTacticalBoard() {
                 ${capBadgeHtml}
                 ${fitBadgeHtml}
                 ${suspBadgeHtml}
+                ${intlBadgeHtml}
                 ${injuryBadgeHtml}
               </div>
               <div class="pitch-node-name-btn clickable-player-name" data-profile-id="${starter.id}" title="タップで選手詳細プロフィールを表示">
@@ -19692,7 +19696,7 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
       youthSquad: createYouthSquad(usedNames)
     };
     ensureValidSquadAndStarters(club);
-    if (!club.isPlayer) {
+    if (typeof autoSelectStarters === 'function') {
       autoSelectStarters(club);
     }
     return club;
@@ -19733,6 +19737,7 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
       chosenD2.targetLabel = validClub.targetLabel;
       chosenD2.coaches = createInitialCoaches(true);
       if (typeof ensureValidSquadAndStarters === 'function') ensureValidSquadAndStarters(chosenD2);
+      if (typeof autoSelectStarters === 'function') autoSelectStarters(chosenD2);
     }
     const d2Schedule = generateSeasonSchedule(d2Clubs);
     gameState.schedule = d2Schedule;
