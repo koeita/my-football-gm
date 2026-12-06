@@ -66,7 +66,7 @@ class TestSecretaryInboxNewsAndWishes(unittest.TestCase):
             'office-comm-tab-news',
             'office-unread-badge',
             'office-news-badge',
-            'inbox-filter-bar',
+            'inbox-filter-select',
             'btn-mark-all-read',
             'office-inbox-list',
             'office-news-list',
@@ -169,7 +169,8 @@ class TestSecretaryInboxNewsAndWishes(unittest.TestCase):
             self.assertIn(sym, self.main_js)
 
         # 3. 監督・選手からの起用法の相談・要望と受信箱フィルタ・業務一覧連動
-        self.assertIn('data-inbox-filter="player"', self.html)
+        self.assertIn('id="inbox-filter-select"', self.html)
+        self.assertIn('<option value="player">選手</option>', self.html)
         self.assertIn('.comm-sender-player', self.css)
         for sym in [
             'function checkAndTriggerLineupConsultation(',
@@ -469,9 +470,9 @@ class TestSecretaryInboxNewsAndWishes(unittest.TestCase):
     def test_17_news_category_filter_and_deadline_day_hourly_advance(self):
         """ニュースカテゴリ絞り込みと移籍最終日（デッドラインデー）の1時間ごと進行を検証"""
         self.assertIn('id="office-news-controls"', self.html)
-        self.assertIn('id="news-filter-bar"', self.html)
+        self.assertIn('id="news-filter-select"', self.html)
         for cat in ['ALL', '移籍', 'リーグ', 'カップ', 'チーム・選手', '監督']:
-            self.assertIn(f'data-news-filter="{cat}"', self.html)
+            self.assertIn(f'value="{cat}"', self.html)
         self.assertIn("newsCategoryFilter: 'ALL'", self.main_js)
         self.assertIn("if (newsCatFilter === 'チーム・選手') return n.category === 'チーム' || n.category === '選手';", self.main_js)
 

@@ -54,11 +54,10 @@ class TestBugfixesAndCompStats(unittest.TestCase):
 
     def test_6_single_appearance_increment_and_per_competition_stats(self):
         """出場数の二重加算が排除され、大会別個人スタッツのUI・集計・保存が統合されていること"""
-        self.assertIn('id="stats-comp-segment-nav"', self.html)
-        self.assertIn('id="stats-comp-subnav-row"', self.html)
-        for comp in ['league', 'domestic', 'europe']:
-            self.assertIn(f'data-stats-comp="{comp}"', self.html)
-        self.assertNotIn('data-stats-comp="preseason"', self.html)
+        self.assertIn('id="stats-comp-select"', self.html)
+        for comp in ['league:d1', 'league:d2', 'domestic:leagueCup', 'domestic:nationalCup', 'europe:championsCup', 'europe:europaCup', 'europe:conferenceCup']:
+            self.assertIn(f'value="{comp}"', self.html)
+        self.assertNotIn('value="preseason:', self.html)
 
         self.assertIn('function applyOfficialAppearancesAndTraining(', self.main_js)
         self.assertIn('function recordCompetitionPlayerMatchStats(', self.main_js)

@@ -77,10 +77,10 @@ class TestPhase4Targeted(unittest.TestCase):
 
     def test_competition_fictional_names_and_unified_league_tab(self):
         """リーグタブの統合と架空大会名称・略称タグへの置換を検証"""
-        # 1. リーグタブ統合
-        self.assertIn('data-comp="league"', self.index_html)
-        self.assertIn('data-league-div="d1"', self.main_js)
-        self.assertIn('data-league-div="d2"', self.main_js)
+        # 1. リーグタブ統合（ヘッダードロップダウン）
+        self.assertIn('id="standings-comp-select"', self.index_html)
+        self.assertIn('value="league:d1"', self.index_html)
+        self.assertIn('value="league:d2"', self.index_html)
         self.assertNotIn('id="comp-btn-prem"', self.index_html)
         self.assertNotIn('id="comp-btn-championship"', self.index_html)
 
@@ -112,9 +112,9 @@ class TestPhase4Targeted(unittest.TestCase):
         self.assertNotIn('rgba(34, 197, 94, 0.08) !important', self.style_css)
         self.assertNotIn('rgba(239, 68, 68, 0.08) !important', self.style_css)
 
-        # サブナビにグループ化と nowrap が適用されていること
-        self.assertIn('comp-subnav-group', self.main_js)
-        self.assertIn('comp-subnav-group', self.style_css)
+        # サブナビ（ヘッダーセレクト＆軽量テキストタブ）に nowrap が適用されていること
+        self.assertIn('ui-inline-subtabs', self.index_html)
+        self.assertIn('ui-header-select', self.style_css)
         self.assertIn('white-space: nowrap;', self.style_css)
 
         # カップ・欧州コンペのサブタブ下の青いラベルが非表示または削除されていること
