@@ -8685,6 +8685,7 @@ body.is-tactical-dragging .bench-sub-item * {
     display: flex !important;
     flex-direction: column !important;
     align-items: flex-start !important;
+    justify-content: center !important;
     gap: 1px !important;
     width: 100% !important;
   }
@@ -8739,17 +8740,25 @@ body.is-tactical-dragging .bench-sub-item * {
     display: flex !important;
     align-items: center !important;
     width: 100% !important;
-    height: 13px !important;
-    min-height: 13px !important;
+    height: auto !important;
+    min-height: 0 !important;
     line-height: 13px !important;
     overflow: hidden !important;
   }
 
+  .roster-table td.col-name .roster-name-badges:not(:has(.roster-status-inline)) {
+    display: none !important;
+  }
+
   .roster-table td.col-name .roster-listing-status-slot {
-    min-height: 13px !important;
-    height: 13px !important;
+    min-height: 0 !important;
+    height: auto !important;
     line-height: 13px !important;
     vertical-align: middle !important;
+  }
+
+  .roster-table td.col-name .roster-listing-status-slot:empty {
+    display: none !important;
   }
 
   .roster-table td.col-name .roster-status-inline {
@@ -25457,6 +25466,7 @@ button.hof-record-name {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
+    justify-content: center;
     gap: 1px;
     max-width: 100%;
   }
@@ -25464,10 +25474,13 @@ button.hof-record-name {
     display: flex;
     align-items: center;
     gap: 3px;
-    min-height: 14px;
+    min-height: 0;
     line-height: 14px;
     max-width: 100%;
     overflow: hidden;
+  }
+  .roster-table td.col-name .roster-name-badges:not(:has(.roster-status-inline)) {
+    display: none;
   }
   .roster-table td.col-name .roster-status-inline {
     margin-left: 0;
