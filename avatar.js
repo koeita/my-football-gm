@@ -2,15 +2,16 @@
 
 /**
  * 選手ドット絵アバター（Pixel Avatar）ジェネレーター
- * - 32x32 の論理グリッドに Canvas 2D で1ピクセルずつ描画する16-bitレトロモダン・ピクセルポートレート
+ * - 48x48 の論理グリッドに Canvas 2D で1ピクセルずつ描画する高精細レトロモダン・ピクセルポートレート
  * - 円形バストアップ（Base Circle）＋3段スキントーン（ハイライト・ベース・影）
  * - 選手ごとの「アバター遺伝子（avatarData）」から決定論的に描画
+ * - 国籍（地域プロファイル）と肌色・年齢に応じた髪型・髪色・目色・骨格・ヒゲの傾向を反映
  * - 生成済み画像はマスターCanvasおよびDataURLとしてインメモリキャッシュし、再描画コストを最小化
  * - 外部画像や重いライブラリは一切使用しない
  */
 
 // ---------------------------------------------------------------------------
-// パレット定義（スキントーン・髪型・髪色・クラブカラー）
+// パレット定義（スキントーン・髪型・髪色・顔パーツ・クラブカラー）
 // ---------------------------------------------------------------------------
 
 // スキントーン（肌色パレット）：ハイライト・中間色・影色の3段構成
@@ -22,23 +23,40 @@ const AVATAR_SKIN_TONES = [
   { key: 'deep_black', label: '濃褐色',     base: '#4d2b1a', shadow: '#33190e', highlight: '#613923', shade: '#33190e' }
 ];
 
-const AVATAR_HAIR_STYLES = ['short', 'spiky', 'perm', 'afro', 'dreads', 'buzz', 'centerpart', 'long'];
+const AVATAR_HAIR_STYLES = [
+  'short', 'spiky', 'perm', 'afro', 'dreads', 'buzz', 'centerpart', 'long',
+  'fade', 'sidepart', 'slickback', 'cornrows', 'mohawk', 'ponytail', 'bald'
+];
 const AVATAR_HAIR_STYLE_LABELS = {
-  short: '短髪フェード', spiky: 'ツンツン', perm: 'パーマ', afro: 'アフロ',
-  dreads: 'ドレッド', buzz: '坊主', centerpart: 'センター分け', long: 'ウェーブ長髪'
+  short: '短髪クラシック', spiky: 'ツンツン', perm: 'パーマ', afro: 'アフロ',
+  dreads: 'ドレッド', buzz: '坊主', centerpart: 'センター分け', long: 'ウェーブ長髪',
+  fade: 'スキンフェード', sidepart: '七三・サイドパート', slickback: 'オールバック',
+  cornrows: 'コーンロウ', mohawk: 'モヒカン', ponytail: 'ポニーテール', bald: 'スキンヘッド'
 };
 
-// 髪色パレット：黒、濃茶、金髪、赤茶、アッシュ/白髪
+// 髪色パレット：黒、濃茶、明茶、金髪、プラチナ、赤茶、アッシュ/白髪
 const AVATAR_HAIR_COLORS = [
-  { key: 'black',  label: '黒',           base: '#1a1a1a', shadow: '#0c0c0c', highlight: '#333333', shade: '#0c0c0c' },
-  { key: 'brown',  label: '濃茶',         base: '#3d2817', shadow: '#24170d', highlight: '#5c3d25', shade: '#24170d' },
-  { key: 'blond',  label: '金髪',         base: '#c99a4a', shadow: '#96702d', highlight: '#e2bb69', shade: '#96702d' },
-  { key: 'auburn', label: '赤茶',         base: '#8d3d24', shadow: '#612513', highlight: '#ab5233', shade: '#612513' },
-  { key: 'grey',   label: 'アッシュ/白髪', base: '#888888', shadow: '#5e5e5e', highlight: '#aaaaaa', shade: '#5e5e5e' }
+  { key: 'black',       label: '黒',             base: '#1a1a1a', shadow: '#0c0c0c', highlight: '#333333', shade: '#0c0c0c' },
+  { key: 'brown',       label: '濃茶',           base: '#3d2817', shadow: '#24170d', highlight: '#5c3d25', shade: '#24170d' },
+  { key: 'light_brown', label: 'ライトブラウン', base: '#6f4a2a', shadow: '#4c3119', highlight: '#8d623b', shade: '#4c3119' },
+  { key: 'blond',       label: '金髪',           base: '#c99a4a', shadow: '#96702d', highlight: '#e2bb69', shade: '#96702d' },
+  { key: 'platinum',    label: 'プラチナブロンド', base: '#dfc784', shadow: '#b39954', highlight: '#f5e4ad', shade: '#b39954' },
+  { key: 'auburn',      label: '赤茶',           base: '#8d3d24', shadow: '#612513', highlight: '#ab5233', shade: '#612513' },
+  { key: 'grey',        label: 'アッシュ/白髪',  base: '#888888', shadow: '#5e5e5e', highlight: '#aaaaaa', shade: '#5e5e5e' }
 ];
 
-const AVATAR_FACIAL_HAIR = ['none', 'mustache', 'goatee', 'beard'];
-const AVATAR_ACCESSORIES = ['none', 'glasses', 'band'];
+const AVATAR_FACIAL_HAIR = ['none', 'stubble', 'mustache', 'goatee', 'beard', 'full_beard'];
+const AVATAR_ACCESSORIES = ['none', 'glasses', 'round_glasses', 'band', 'hairtie'];
+const AVATAR_FACE_SHAPES = ['oval', 'square', 'long', 'round'];
+const AVATAR_BROW_STYLES = ['normal', 'thick', 'angled', 'thin'];
+const AVATAR_EYE_COLORS = [
+  { key: 'dark',  color: '#111827' },
+  { key: 'brown', color: '#6b3e1b' },
+  { key: 'blue',  color: '#2563eb' },
+  { key: 'green', color: '#15803d' }
+];
+const AVATAR_NOSE_STYLES = ['standard', 'sharp', 'broad'];
+const AVATAR_MOUTH_STYLES = ['neutral', 'smile', 'smirk', 'determined', 'open_smile'];
 
 // 国籍ごとの肌色出現ウェイト [色白, 小麦色, 褐色, アフリカ系, 濃褐色]
 const AVATAR_SKIN_WEIGHTS_BY_NATIONALITY = {
@@ -96,22 +114,138 @@ const AVATAR_SKIN_WEIGHTS_BY_NATIONALITY = {
   Canada:      [38, 28, 14, 11, 9]
 };
 
-// 肌色ごとの髪色ウェイト [黒, 濃茶, 金髪, 赤茶, アッシュ/白髪]
+// 国籍 -> 地域プロファイル分類
+const AVATAR_REGION_BY_NATIONALITY = {
+  Japan: 'east_asia', SouthKorea: 'east_asia',
+  England: 'uk_ireland', Scotland: 'uk_ireland', Wales: 'uk_ireland', Ireland: 'uk_ireland', Australia: 'uk_ireland', Canada: 'uk_ireland',
+  Denmark: 'nordic', Norway: 'nordic', Sweden: 'nordic', Iceland: 'nordic', Finland: 'nordic',
+  France: 'western_central_eu', Germany: 'western_central_eu', Netherlands: 'western_central_eu', Belgium: 'western_central_eu', Austria: 'western_central_eu', Switzerland: 'western_central_eu', USA: 'western_central_eu',
+  Spain: 'mediterranean', Italy: 'mediterranean', Portugal: 'mediterranean', Greece: 'mediterranean', Turkey: 'mediterranean', Cyprus: 'mediterranean', Israel: 'mediterranean', Azerbaijan: 'mediterranean',
+  Croatia: 'eastern_eu', Ukraine: 'eastern_eu', Poland: 'eastern_eu', Czechia: 'eastern_eu', Serbia: 'eastern_eu', Hungary: 'eastern_eu', Romania: 'eastern_eu', Bulgaria: 'eastern_eu', Slovakia: 'eastern_eu', Slovenia: 'eastern_eu',
+  Brazil: 'south_america', Argentina: 'south_america', Uruguay: 'south_america', Colombia: 'south_america', Ecuador: 'south_america', Chile: 'south_america', Mexico: 'south_america',
+  Nigeria: 'west_central_africa', Senegal: 'west_central_africa', IvoryCoast: 'west_central_africa', Ghana: 'west_central_africa', Cameroon: 'west_central_africa',
+  Morocco: 'north_africa', Egypt: 'north_africa'
+};
+
+// 地域別の髪型・髪色・目色・骨格・ヒゲ・アクセ傾向
+const AVATAR_REGION_STYLE_PROFILES = {
+  east_asia: {
+    // 黒・濃茶中心、ツンツン/センター分け/短髪/フェード多め、アフロ/ドレッド/コーンロウ極少、ヒゲ控えめ
+    hairStyleBias: { short: 1.3, spiky: 1.5, perm: 1.1, afro: 0.0, dreads: 0.0, buzz: 1.1, centerpart: 1.8, long: 1.1, fade: 1.2, sidepart: 1.3, slickback: 0.9, cornrows: 0.0, mohawk: 0.6, ponytail: 0.6, bald: 0.4 },
+    hairColorBias: { black: 2.8, brown: 1.2, light_brown: 0.7, blond: 0.12, platinum: 0.08, auburn: 0.15, grey: 1.0 },
+    eyeColorWeights: [76, 22, 1, 1], // dark, brown, blue, green
+    faceShapeWeights: [38, 18, 22, 22], // oval, square, long, round
+    browStyleWeights: [42, 26, 16, 16],
+    noseStyleWeights: [55, 25, 20],
+    beardFactor: 0.45,
+    bandFactor: 1.1
+  },
+  uk_ireland: {
+    // 短髪/フェード/七三/赤茶・金髪・ライトブラウンの比率高め
+    hairStyleBias: { short: 1.3, spiky: 1.1, perm: 0.9, afro: 0.9, dreads: 0.9, buzz: 1.2, centerpart: 1.0, long: 0.9, fade: 1.6, sidepart: 1.4, slickback: 1.1, cornrows: 0.9, mohawk: 0.9, ponytail: 0.7, bald: 1.1 },
+    hairColorBias: { black: 0.8, brown: 1.2, light_brown: 1.6, blond: 1.5, platinum: 1.1, auburn: 2.2, grey: 1.1 },
+    eyeColorWeights: [20, 26, 38, 16],
+    faceShapeWeights: [30, 32, 22, 16],
+    browStyleWeights: [34, 30, 22, 14],
+    noseStyleWeights: [46, 36, 18],
+    beardFactor: 1.05,
+    bandFactor: 0.9
+  },
+  nordic: {
+    // 金髪・プラチナ・長髪・センター分け・オールバック・青目・面長/角型が多い
+    hairStyleBias: { short: 1.0, spiky: 0.9, perm: 0.7, afro: 0.3, dreads: 0.3, buzz: 0.8, centerpart: 1.5, long: 1.8, fade: 1.1, sidepart: 1.3, slickback: 1.6, cornrows: 0.3, mohawk: 0.7, ponytail: 1.7, bald: 0.8 },
+    hairColorBias: { black: 0.35, brown: 0.8, light_brown: 1.6, blond: 2.8, platinum: 2.6, auburn: 1.1, grey: 1.0 },
+    eyeColorWeights: [8, 16, 58, 18],
+    faceShapeWeights: [28, 30, 30, 12],
+    browStyleWeights: [36, 22, 22, 20],
+    noseStyleWeights: [40, 48, 12],
+    beardFactor: 1.1,
+    bandFactor: 1.3
+  },
+  western_central_eu: {
+    hairStyleBias: { short: 1.2, spiky: 1.1, perm: 1.1, afro: 1.0, dreads: 1.0, buzz: 1.0, centerpart: 1.2, long: 1.0, fade: 1.5, sidepart: 1.3, slickback: 1.2, cornrows: 1.0, mohawk: 1.0, ponytail: 0.9, bald: 1.0 },
+    hairColorBias: { black: 0.9, brown: 1.2, light_brown: 1.4, blond: 1.5, platinum: 1.1, auburn: 1.1, grey: 1.0 },
+    eyeColorWeights: [24, 30, 32, 14],
+    faceShapeWeights: [32, 28, 24, 16],
+    browStyleWeights: [36, 28, 22, 14],
+    noseStyleWeights: [45, 35, 20],
+    beardFactor: 1.0,
+    bandFactor: 1.0
+  },
+  mediterranean: {
+    // 濃茶・黒・パーマ・オールバック・七三・髭率高・オリーブ〜小麦色肌と相性良
+    hairStyleBias: { short: 1.1, spiky: 1.0, perm: 1.4, afro: 0.5, dreads: 0.5, buzz: 1.0, centerpart: 1.1, long: 1.3, fade: 1.3, sidepart: 1.3, slickback: 1.7, cornrows: 0.5, mohawk: 0.9, ponytail: 1.2, bald: 1.1 },
+    hairColorBias: { black: 1.6, brown: 1.8, light_brown: 1.1, blond: 0.45, platinum: 0.25, auburn: 0.5, grey: 1.1 },
+    eyeColorWeights: [34, 46, 10, 10],
+    faceShapeWeights: [32, 28, 26, 14],
+    browStyleWeights: [28, 42, 22, 8],
+    noseStyleWeights: [38, 46, 16],
+    beardFactor: 1.45,
+    bandFactor: 1.2
+  },
+  eastern_eu: {
+    // 坊主/スキンヘッド/フェード/短髪/角張った輪郭・鋭い眉・無精髭が多い
+    hairStyleBias: { short: 1.3, spiky: 1.0, perm: 0.6, afro: 0.2, dreads: 0.2, buzz: 1.8, centerpart: 0.9, long: 0.9, fade: 1.4, sidepart: 1.1, slickback: 1.3, cornrows: 0.2, mohawk: 1.0, ponytail: 0.8, bald: 1.4 },
+    hairColorBias: { black: 0.9, brown: 1.4, light_brown: 1.5, blond: 1.2, platinum: 0.8, auburn: 0.7, grey: 1.0 },
+    eyeColorWeights: [22, 30, 32, 16],
+    faceShapeWeights: [24, 40, 22, 14],
+    browStyleWeights: [26, 36, 30, 8],
+    noseStyleWeights: [42, 42, 16],
+    beardFactor: 1.25,
+    bandFactor: 0.7
+  },
+  south_america: {
+    // フェード/モヒカン/パーマ/ツンツン/ヘアバンド/陽気な表情多め
+    hairStyleBias: { short: 1.0, spiky: 1.3, perm: 1.4, afro: 1.2, dreads: 1.3, buzz: 1.1, centerpart: 0.9, long: 1.2, fade: 1.8, sidepart: 0.9, slickback: 1.0, cornrows: 1.4, mohawk: 1.7, ponytail: 1.1, bald: 0.8 },
+    hairColorBias: { black: 1.8, brown: 1.5, light_brown: 1.0, blond: 0.6, platinum: 0.9, auburn: 0.4, grey: 0.9 },
+    eyeColorWeights: [42, 44, 7, 7],
+    faceShapeWeights: [32, 26, 20, 22],
+    browStyleWeights: [34, 34, 22, 10],
+    noseStyleWeights: [44, 28, 28],
+    beardFactor: 1.15,
+    bandFactor: 1.6
+  },
+  west_central_africa: {
+    // 坊主/フェード/アフロ/ドレッド/コーンロウ/モヒカン中心、黒・一部金ブリーチ/プラチナ系アクセント
+    hairStyleBias: { short: 0.9, spiky: 0.5, perm: 0.7, afro: 2.2, dreads: 2.5, buzz: 1.7, centerpart: 0.2, long: 0.4, fade: 1.9, sidepart: 0.2, slickback: 0.2, cornrows: 2.6, mohawk: 1.3, ponytail: 0.7, bald: 1.3 },
+    hairColorBias: { black: 2.8, brown: 0.9, light_brown: 0.4, blond: 0.25, platinum: 0.2, auburn: 0.1, grey: 0.8 },
+    eyeColorWeights: [64, 34, 1, 1],
+    faceShapeWeights: [28, 30, 18, 24],
+    browStyleWeights: [36, 36, 18, 10],
+    noseStyleWeights: [26, 14, 60],
+    beardFactor: 1.2,
+    bandFactor: 1.4
+  },
+  north_africa: {
+    // フェード/パーマ/短髪/濃い眉・濃い髭多め
+    hairStyleBias: { short: 1.2, spiky: 1.1, perm: 1.6, afro: 0.8, dreads: 0.5, buzz: 1.3, centerpart: 0.8, long: 0.8, fade: 1.8, sidepart: 1.0, slickback: 1.2, cornrows: 0.6, mohawk: 1.1, ponytail: 0.6, bald: 0.9 },
+    hairColorBias: { black: 2.2, brown: 1.6, light_brown: 0.7, blond: 0.25, platinum: 0.15, auburn: 0.25, grey: 1.0 },
+    eyeColorWeights: [48, 42, 5, 5],
+    faceShapeWeights: [30, 32, 24, 14],
+    browStyleWeights: [24, 46, 24, 6],
+    noseStyleWeights: [36, 40, 24],
+    beardFactor: 1.5,
+    bandFactor: 1.1
+  }
+};
+
+// 肌色ごとの髪色ベースウェイト [black, brown, light_brown, blond, platinum, auburn, grey]
 const AVATAR_HAIR_COLOR_WEIGHTS_BY_SKIN = [
-  [26, 36, 26, 11, 1],
-  [44, 40, 12, 3, 1],
-  [62, 32, 5, 0, 1],
-  [88, 11, 1, 0, 0],
-  [95, 5, 0, 0, 0]
+  [18, 28, 18, 20, 6, 9, 1],
+  [36, 34, 14, 10, 2, 3, 1],
+  [58, 30, 6, 4, 1, 0, 1],
+  [84, 12, 2, 1, 1, 0, 0],
+  [92, 6, 1, 1, 0, 0, 0]
 ];
 
-// 肌色ごとの髪型ウェイト [短髪, ツンツン, パーマ, アフロ, ドレッド, 坊主, センター分け, 長髪]
+// 肌色ごとの髪型ベースウェイト
+// [short, spiky, perm, afro, dreads, buzz, centerpart, long, fade, sidepart, slickback, cornrows, mohawk, ponytail, bald]
 const AVATAR_HAIR_STYLE_WEIGHTS_BY_SKIN = [
-  [26, 16, 10, 0, 0, 14, 20, 14],
-  [24, 18, 12, 1, 1, 14, 18, 12],
-  [22, 16, 14, 3, 4, 16, 14, 11],
-  [16, 10, 10, 16, 18, 22, 4, 4],
-  [14, 8, 8, 20, 22, 24, 2, 2]
+  [18, 12, 8, 0, 0, 10, 14, 10, 12, 10, 9, 0, 6, 6, 5],
+  [17, 13, 10, 1, 1, 10, 12, 9, 14, 9, 8, 1, 7, 5, 5],
+  [15, 11, 12, 3, 4, 12, 9, 8, 15, 7, 7, 4, 7, 5, 5],
+  [10, 5, 7, 15, 17, 16, 2, 2, 16, 2, 2, 17, 7, 4, 6],
+  [9, 4, 6, 18, 20, 17, 1, 1, 16, 1, 1, 19, 6, 3, 6]
 ];
 
 // 全20クラブのユニフォーム（ファースト）カラー [メイン, 襟・アクセント]
@@ -156,10 +290,23 @@ function findHairPalette(key) {
   if (!key) return AVATAR_HAIR_COLORS[0];
   if (key === 'black') return AVATAR_HAIR_COLORS[0];
   if (key === 'brown') return AVATAR_HAIR_COLORS[1];
-  if (key === 'blond') return AVATAR_HAIR_COLORS[2];
-  if (key === 'auburn' || key === 'red') return AVATAR_HAIR_COLORS[3];
-  if (key === 'grey' || key === 'gray') return AVATAR_HAIR_COLORS[4];
+  if (key === 'light_brown') return AVATAR_HAIR_COLORS[2];
+  if (key === 'blond') return AVATAR_HAIR_COLORS[3];
+  if (key === 'platinum') return AVATAR_HAIR_COLORS[4];
+  if (key === 'auburn' || key === 'red') return AVATAR_HAIR_COLORS[5];
+  if (key === 'grey' || key === 'gray') return AVATAR_HAIR_COLORS[6];
   return AVATAR_HAIR_COLORS.find(h => h.key === key) || AVATAR_HAIR_COLORS[0];
+}
+
+function findEyeColorHex(key, skinColorKey = 'tan') {
+  const found = AVATAR_EYE_COLORS.find(e => e.key === key);
+  if (found) return found.color;
+  return (skinColorKey === 'fair' || skinColorKey === 'tan') ? '#2563eb' : '#111827';
+}
+
+function getRegionProfileForNationality(nationality) {
+  const regionKey = AVATAR_REGION_BY_NATIONALITY[nationality] || 'western_central_eu';
+  return AVATAR_REGION_STYLE_PROFILES[regionKey] || AVATAR_REGION_STYLE_PROFILES.western_central_eu;
 }
 
 function avatarHashString(str) {
@@ -184,6 +331,7 @@ function createSeededRandom(seed) {
 
 function avatarWeightedPick(weights, rng) {
   const total = weights.reduce((a, b) => a + b, 0);
+  if (total <= 0) return 0;
   let r = rng() * total;
   for (let i = 0; i < weights.length; i++) {
     r -= weights[i];
@@ -217,48 +365,116 @@ function shadeHex(hex, amount) {
  * @param {function} [rng] 乱数関数（省略時 Math.random）
  */
 function generateAvatarData(nationality, age, rng = Math.random) {
+  const a = typeof age === 'number' ? age : 25;
+  const profile = getRegionProfileForNationality(nationality);
   const skinWeights = AVATAR_SKIN_WEIGHTS_BY_NATIONALITY[nationality] || [28, 30, 16, 14, 12];
   const skinIdx = avatarWeightedPick(skinWeights, rng);
 
-  let hairColorIdx = avatarWeightedPick(AVATAR_HAIR_COLOR_WEIGHTS_BY_SKIN[skinIdx], rng);
-  const hairStyleIdx = avatarWeightedPick(AVATAR_HAIR_STYLE_WEIGHTS_BY_SKIN[skinIdx], rng);
+  // 髪色：肌色ベースウェイト × 国籍地域バイアス（若手は白髪を除外）
+  const baseHairColorW = AVATAR_HAIR_COLOR_WEIGHTS_BY_SKIN[skinIdx] || AVATAR_HAIR_COLOR_WEIGHTS_BY_SKIN[1];
+  const mergedHairColorW = AVATAR_HAIR_COLORS.map((hc, idx) => {
+    const bias = (profile.hairColorBias && typeof profile.hairColorBias[hc.key] === 'number')
+      ? profile.hairColorBias[hc.key]
+      : 1;
+    let w = baseHairColorW[idx] * bias;
+    if (hc.key === 'grey' && a < 30) w = 0;
+    return w;
+  });
+  let hairColorIdx = avatarWeightedPick(mergedHairColorW, rng);
+  if (AVATAR_HAIR_COLORS[hairColorIdx].key === 'grey' && a < 30) hairColorIdx = 0;
 
-  // 年齢が高いほどヒゲ率が上昇
-  const a = typeof age === 'number' ? age : 25;
-  const beardBoost = a >= 34 ? 22 : a >= 30 ? 12 : a <= 19 ? -14 : 0;
-  const facialWeights = [
-    Math.max(10, 56 - beardBoost),
-    10 + Math.round(beardBoost * 0.2),
-    16 + Math.round(beardBoost * 0.3),
-    18 + Math.round(beardBoost * 0.5)
+  // 髪型：肌色ベースウェイト × 国籍地域バイアス × 年齢補正（若手はスキンヘッド抑止、ベテランは少し上昇）
+  const baseHairStyleW = AVATAR_HAIR_STYLE_WEIGHTS_BY_SKIN[skinIdx] || AVATAR_HAIR_STYLE_WEIGHTS_BY_SKIN[1];
+  const mergedHairStyleW = AVATAR_HAIR_STYLES.map((hs, idx) => {
+    const bias = (profile.hairStyleBias && typeof profile.hairStyleBias[hs] === 'number')
+      ? profile.hairStyleBias[hs]
+      : 1;
+    let ageMult = 1;
+    if (hs === 'bald') ageMult = a <= 23 ? 0.15 : a >= 32 ? 2.2 : 0.9;
+    else if ((hs === 'spiky' || hs === 'mohawk') && a >= 33) ageMult = 0.45;
+    else if ((hs === 'sidepart' || hs === 'slickback') && a >= 28) ageMult = 1.3;
+    return baseHairStyleW[idx] * bias * ageMult;
+  });
+  const hairStyleIdx = avatarWeightedPick(mergedHairStyleW, rng);
+  const chosenHairStyle = AVATAR_HAIR_STYLES[hairStyleIdx];
+
+  // 年齢・国籍に応じたヒゲ率
+  const beardBoost = a >= 34 ? 24 : a >= 30 ? 14 : a <= 19 ? -18 : 0;
+  const beardFactor = profile.beardFactor || 1.0;
+  const rawFacial = [
+    Math.max(8, Math.round(48 - beardBoost * beardFactor)),
+    Math.max(1, Math.round((14 + beardBoost * 0.25) * beardFactor)),
+    Math.max(1, Math.round((8 + beardBoost * 0.15) * beardFactor)),
+    Math.max(1, Math.round((12 + beardBoost * 0.25) * beardFactor)),
+    Math.max(1, Math.round((12 + beardBoost * 0.25) * beardFactor)),
+    Math.max(1, Math.round((6 + Math.max(0, beardBoost) * 0.2) * beardFactor))
   ];
-  const facialIdx = avatarWeightedPick(facialWeights, rng);
-  const accessoryIdx = avatarWeightedPick([84, 6, 10], rng);
+  const facialIdx = avatarWeightedPick(rawFacial, rng);
 
-  // 若手選手がグレーになるのは不自然なので黒に寄せる
-  if (hairColorIdx === 4 && a < 30) hairColorIdx = 0;
+  // アクセサリー（長髪・ポニテはヘアバンド／ヘアゴム率アップ）
+  const bandF = profile.bandFactor || 1.0;
+  const longBoost = (chosenHairStyle === 'long' || chosenHairStyle === 'ponytail' || chosenHairStyle === 'dreads') ? 2.2 : 1.0;
+  const accWeights = [
+    80,
+    a >= 35 ? 6 : 3, // glasses
+    a >= 35 ? 4 : 2, // round_glasses
+    Math.round(8 * bandF * longBoost), // band
+    (chosenHairStyle === 'long' || chosenHairStyle === 'ponytail') ? 10 : 1 // hairtie
+  ];
+  const accessoryIdx = avatarWeightedPick(accWeights, rng);
+
+  // 目色（肌色濃淡でも自然さを補正しつつ地域傾向を反映）
+  const baseEyeW = [...(profile.eyeColorWeights || [35, 35, 20, 10])];
+  if (skinIdx >= 3) {
+    baseEyeW[0] *= 2.0;
+    baseEyeW[1] *= 1.4;
+    baseEyeW[2] = Math.max(0, Math.round(baseEyeW[2] * 0.1));
+    baseEyeW[3] = Math.max(0, Math.round(baseEyeW[3] * 0.1));
+  }
+  const eyeColorIdx = avatarWeightedPick(baseEyeW, rng);
+  const faceShapeIdx = avatarWeightedPick(profile.faceShapeWeights || [32, 26, 24, 18], rng);
+  const browStyleIdx = avatarWeightedPick(profile.browStyleWeights || [36, 28, 22, 14], rng);
+  const noseStyleIdx = avatarWeightedPick(profile.noseStyleWeights || [45, 35, 20], rng);
+  const mouthStyleIdx = avatarWeightedPick([36, 24, 16, 16, 8], rng);
 
   return {
     skinColor: AVATAR_SKIN_TONES[skinIdx].key,
-    hairStyle: AVATAR_HAIR_STYLES[hairStyleIdx],
+    hairStyle: chosenHairStyle,
     hairColor: AVATAR_HAIR_COLORS[hairColorIdx].key,
     facialHair: AVATAR_FACIAL_HAIR[facialIdx],
     accessories: AVATAR_ACCESSORIES[accessoryIdx],
-    eyeVariant: Math.floor(rng() * 3),
+    eyeVariant: Math.floor(rng() * 6),
+    eyeColor: AVATAR_EYE_COLORS[eyeColorIdx].key,
+    faceShape: AVATAR_FACE_SHAPES[faceShapeIdx],
+    browStyle: AVATAR_BROW_STYLES[browStyleIdx],
+    noseStyle: AVATAR_NOSE_STYLES[noseStyleIdx],
+    mouthStyle: AVATAR_MOUTH_STYLES[mouthStyleIdx],
     jerseyColor: null
   };
 }
 
 /**
- * 旧セーブデータ等で avatarData を持たない選手へ、選手IDをシードとした決定論的遺伝子を付与
+ * 旧セーブデータ等で avatarData を持たない選手、または旧バージョンの遺伝子へ
+ * 選手IDをシードとした決定論的遺伝子・新パーツを補完
  */
 function ensurePlayerAvatarData(player) {
   if (!player) return null;
+  const seed = avatarHashString(String(player.id || player.name || 'player'));
+  const seededRng = createSeededRandom(seed);
   if (!player.avatarData || !player.avatarData.skinColor) {
-    const seed = avatarHashString(String(player.id || player.name || 'player'));
-    player.avatarData = generateAvatarData(player.nationality, player.age, createSeededRandom(seed));
+    player.avatarData = generateAvatarData(player.nationality, player.age, seededRng);
+    return player.avatarData;
   }
-  return player.avatarData;
+  const ad = player.avatarData;
+  if (!ad.faceShape || !ad.browStyle || !ad.eyeColor || !ad.noseStyle || !ad.mouthStyle) {
+    const fallback = generateAvatarData(player.nationality, player.age, seededRng);
+    if (!ad.faceShape) ad.faceShape = fallback.faceShape;
+    if (!ad.browStyle) ad.browStyle = fallback.browStyle;
+    if (!ad.eyeColor) ad.eyeColor = fallback.eyeColor;
+    if (!ad.noseStyle) ad.noseStyle = fallback.noseStyle;
+    if (!ad.mouthStyle) ad.mouthStyle = fallback.mouthStyle;
+  }
+  return ad;
 }
 
 // ---------------------------------------------------------------------------
@@ -344,7 +560,7 @@ function getAvatarKitColors(player, club) {
 // 16-bit レトロモダン・ピクセルポートレート描画コア（32x32 グリッド）
 // ---------------------------------------------------------------------------
 /**
- * 共通ヘルパー：後ろ髪レイヤー描画（円形32x32 ＆ バスト立ち絵48x54共用）
+ * 共通ヘルパー：後ろ髪レイヤー描画（円形48x48 ＆ バスト立ち絵48x54共用）
  */
 function drawPixelAvatarBackHair(ctx, ox, oy, genes, hair, extraLongBottom = false) {
   const px = (x, y, w = 1, h = 1) => ctx.fillRect(ox + x, oy + y, w, h);
@@ -353,41 +569,61 @@ function drawPixelAvatarBackHair(ctx, ox, oy, genes, hair, extraLongBottom = fal
 
   set(hair.base);
   if (style === 'afro') {
-    px(8, 2, 16, 2);
-    px(6, 4, 20, 2);
-    px(4, 6, 24, 8);
-    px(5, 14, 22, 3);
-    px(6, 17, 4, 2); px(22, 17, 4, 2);
+    px(11, 3, 26, 3);
+    px(8, 6, 32, 4);
+    px(6, 10, 36, 12);
+    px(8, 22, 32, 4);
+    px(10, 26, 6, 3); px(32, 26, 6, 3);
     set(hair.shadow);
-    for (let y = 3; y < 18; y += 2) {
-      for (let x = 5 + (y % 4 === 1 ? 1 : 0); x < 27; x += 3) {
-        if ((x - 16) * (x - 16) + (y - 10) * (y - 10) <= 120) px(x, y);
+    for (let y = 5; y < 27; y += 2) {
+      for (let x = 7 + (y % 4 === 1 ? 2 : 0); x < 41; x += 4) {
+        if ((x - 24) * (x - 24) + (y - 15) * (y - 15) <= 270) px(x, y, 2, 1);
       }
     }
     set(hair.highlight);
-    for (let y = 3; y < 10; y += 2) {
-      for (let x = 9 + (y % 3); x < 23; x += 4) px(x, y);
+    for (let y = 5; y < 15; y += 3) {
+      for (let x = 13 + (y % 4); x < 35; x += 5) px(x, y, 2, 1);
     }
   } else if (style === 'long') {
-    const extH = extraLongBottom ? 21 : 17;
-    px(7, 7, 18, extH);
-    if (!extraLongBottom) px(8, 24, 16, 2);
+    const extH = extraLongBottom ? 32 : 26;
+    px(11, 10, 26, extH);
+    if (!extraLongBottom) px(12, 36, 24, 3);
     set(hair.shadow);
-    px(7, 14, 2, extH - 6); px(23, 14, 2, extH - 6);
+    px(11, 21, 3, extH - 9); px(34, 21, 3, extH - 9);
     set(hair.highlight);
-    px(9, 10, 1, 13); px(22, 10, 1, 13);
-  } else if (style === 'dreads') {
-    const len = extraLongBottom ? 20 : 16;
-    for (const x of [6, 8, 23, 25]) {
-      set(hair.base); px(x, 8, 2, len);
-      set(hair.shadow); for (let y = 9; y < 8 + len; y += 3) px(x, y, 2, 1);
-      set(hair.highlight); for (let y = 10; y < 8 + len; y += 3) px(x, y, 1, 1);
+    px(13, 15, 2, 18); px(33, 15, 2, 18);
+  } else if (style === 'dreads' || style === 'cornrows') {
+    const len = extraLongBottom ? 30 : (style === 'cornrows' ? 22 : 25);
+    const cols = style === 'cornrows' ? [10, 13, 33, 36] : [9, 12, 34, 37];
+    for (const x of cols) {
+      set(hair.base); px(x, 12, 2, len);
+      set(hair.shadow); for (let y = 14; y < 12 + len; y += 4) px(x, y, 2, 1);
+      set(hair.highlight); for (let y = 15; y < 12 + len; y += 4) px(x, y, 1, 2);
     }
+  } else if (style === 'ponytail') {
+    const tailLen = extraLongBottom ? 26 : 19;
+    px(20, 14, 8, 6);
+    px(18, 20, 12, tailLen);
+    px(19, 20 + tailLen, 10, 3);
+    set(hair.shadow);
+    px(18, 22, 2, tailLen);
+    px(28, 22, 2, tailLen);
+    set(hair.highlight);
+    px(22, 21, 2, Math.max(6, tailLen - 4));
+    if (genes.accessories === 'hairtie' || genes.isFemale) {
+      set('#f43f5e');
+      px(20, 19, 8, 2);
+    }
+  } else if (extraLongBottom && style === 'centerpart') {
+    px(12, 13, 24, 26);
+    set(hair.shadow);
+    px(12, 26, 3, 12);
+    px(33, 26, 3, 12);
   }
 }
 
 /**
- * 32x32 グリッドへ円形バストアップのドット絵を描画
+ * 48x48 グリッドへ円形バストアップのドット絵を描画
  * @param {CanvasRenderingContext2D} ctx 既に scale 済みのコンテキスト
  */
 function drawPixelAvatarOnContext(ctx, genes, age, kit, roleType = 'player') {
@@ -397,16 +633,15 @@ function drawPixelAvatarOnContext(ctx, genes, age, kit, roleType = 'player') {
   const skin = findSkinPalette(genes.skinColor);
   let hair = findHairPalette(genes.hairColor);
   if (age >= 34) hair = findHairPalette('grey');
-  const isVeteranSaltPepper = age >= 31 && age < 34 && hair.key !== 'grey' && hair.key !== 'blond';
 
   const [kitMain, kitAccent] = kit || AVATAR_DEFAULT_KIT;
 
-  ctx.clearRect(0, 0, 32, 32);
+  ctx.clearRect(0, 0, 48, 48);
 
   // 1. 【背景円（Base Circle）】
   ctx.save();
   ctx.beginPath();
-  ctx.arc(16, 16, 14.8, 0, Math.PI * 2);
+  ctx.arc(24, 24, 22.5, 0, Math.PI * 2);
   ctx.closePath();
   set('#1c2026');
   ctx.fill();
@@ -415,92 +650,85 @@ function drawPixelAvatarOnContext(ctx, genes, age, kit, roleType = 'player') {
   // アンビエントライト（クラブカラーの微かな光 ＋ 上部ソフトハイライト）
   const [kr, kg, kb] = hexToRgb(kitMain);
   ctx.fillStyle = `rgba(${kr}, ${kg}, ${kb}, 0.16)`;
-  ctx.fillRect(0, 0, 32, 32);
+  ctx.fillRect(0, 0, 48, 48);
   set('rgba(255, 255, 255, 0.04)');
-  px(0, 0, 32, 11);
+  px(0, 0, 48, 17);
 
   // 2. 【後ろ髪レイヤー（頭部・首の背面）】
   drawPixelAvatarBackHair(ctx, 0, 0, genes, hair, false);
 
   // 3. 【首と顎下の深い影】
-  // 首のベース幅 6px (X=13〜18, Y=22〜26)
   set(skin.base);
-  px(13, 22, 6, 4);
-  // 首元・耳の内側・顎下の濃い影ピクセル（立体感のコア）
+  px(19, 32, 10, 7);
   set(skin.shadow);
-  px(13, 22, 6, 2); // 顎の直下の濃い影
-  px(13, 24, 1, 2); px(18, 24, 1, 2); // 首の両脇の影
+  px(19, 32, 10, 3); // 顎の直下の濃い影
+  px(19, 35, 2, 4); px(27, 35, 2, 4); // 首の両脇の影
 
   // 4. 【ユニフォーム襟元（Kit Collar）】
-  // 円の下部（Y座標25〜31付近）に所属クラブカラー（メイン・サブ）を描画
   set(kitMain);
-  px(11, 25, 10, 1);
-  px(8, 26, 16, 1);
-  px(5, 27, 22, 1);
-  px(3, 28, 26, 4);
+  px(16, 37, 16, 2);
+  px(12, 39, 24, 2);
+  px(8, 41, 32, 2);
+  px(4, 43, 40, 5);
 
   // ユニフォーム裾・影側の立体陰影
   set(shadeHex(kitMain, -32));
-  px(3, 30, 26, 2);
-  px(22, 27, 7, 4); // 右半身の陰影
+  px(4, 45, 40, 3);
+  px(33, 41, 11, 7); // 右半身の陰影
 
   if (roleType === 'manager') {
     // 監督専用：ダークスーツのラペル・白ワイシャツ・ネクタイ
     set('#f8fafc');
-    px(13, 25, 6, 3);
-    px(14, 28, 4, 4);
-    // ラペル（襟の折り返し陰影）
+    px(19, 37, 10, 5);
+    px(21, 42, 6, 6);
     set(shadeHex(kitMain, 18));
-    px(11, 25, 2, 2); px(19, 25, 2, 2);
-    px(12, 27, 2, 2); px(18, 27, 2, 2);
-    px(13, 29, 1, 3); px(18, 29, 1, 3);
+    px(16, 37, 3, 3); px(29, 37, 3, 3);
+    px(18, 40, 3, 3); px(27, 40, 3, 3);
+    px(19, 43, 2, 5); px(27, 43, 2, 5);
     // ネクタイ（深紅）
     set('#991b1b');
-    px(15, 26, 2, 1);
+    px(22, 39, 4, 2);
     set('#b91c1c');
-    px(15, 27, 2, 5);
+    px(23, 41, 2, 7);
   } else if (roleType === 'secretary') {
     // 秘書専用：オフィスジャケット＋白インナー＋スカーフ/ネクタイアクセント
     set('#f8fafc');
-    px(13, 25, 6, 3);
-    px(14, 28, 4, 4);
+    px(19, 37, 10, 5);
+    px(21, 42, 6, 6);
     set(shadeHex(kitMain, 16));
-    px(11, 25, 2, 2); px(19, 25, 2, 2);
-    px(12, 27, 2, 2); px(18, 27, 2, 2);
-    px(13, 29, 1, 3); px(18, 29, 1, 3);
+    px(16, 37, 3, 3); px(29, 37, 3, 3);
+    px(18, 40, 3, 3); px(27, 40, 3, 3);
+    px(19, 43, 2, 5); px(27, 43, 2, 5);
     if (genes.isFemale) {
-      // 襟元リボン・スカーフアクセント
       set(kitAccent);
-      px(14, 26, 4, 1);
-      px(15, 27, 2, 2);
+      px(21, 39, 6, 2);
+      px(22, 41, 4, 3);
       set(shadeHex(kitAccent, -24));
-      px(14, 27, 1, 1); px(17, 27, 1, 1);
+      px(21, 41, 1, 2); px(26, 41, 1, 2);
     } else {
-      // シックなアクセントネクタイ
       set(shadeHex(kitAccent, -20));
-      px(15, 26, 2, 1);
+      px(22, 39, 4, 2);
       set(kitAccent);
-      px(15, 27, 2, 5);
+      px(23, 41, 2, 7);
     }
   } else {
-    // 襟元（Collar）ストライプ
+    // 襟元（Collar）Vネックまたはリブカラー
     set(kitAccent);
-    // 首元のVネックまたはリブカラー
-    px(11, 25, 2, 1); px(19, 25, 2, 1);
-    px(12, 26, 2, 1); px(18, 26, 2, 1);
-    px(13, 27, 2, 1); px(17, 27, 2, 1);
-    px(15, 28, 2, 1); // Vの先端
+    px(16, 37, 3, 2); px(29, 37, 3, 2);
+    px(18, 39, 3, 2); px(27, 39, 3, 2);
+    px(20, 41, 3, 2); px(25, 41, 3, 2);
+    px(22, 43, 4, 1);
 
     // 襟元中央の隙間（首元の影肌）
     set(skin.shadow);
-    px(14, 25, 4, 1);
-    px(14, 26, 4, 1);
-    px(15, 27, 2, 1);
+    px(21, 37, 6, 2);
+    px(21, 39, 6, 2);
+    px(22, 41, 4, 2);
 
-    // 肩・袖のアクセントストライプ（4〜5px）
+    // 肩・袖のアクセントストライプ
     set(kitAccent);
-    px(5, 28, 2, 4);
-    px(25, 28, 2, 4);
+    px(7, 42, 3, 6);
+    px(38, 42, 3, 6);
   }
 
   // 5〜13: 顔（耳・輪郭・眉・目・鼻・口・髭・前髪・アクセサリー）共通レイヤーを描画
@@ -510,258 +738,515 @@ function drawPixelAvatarOnContext(ctx, genes, age, kit, roleType = 'player') {
 
   // 14. 【外周リング】
   ctx.beginPath();
-  ctx.arc(16, 16, 15.2, 0, Math.PI * 2);
-  ctx.lineWidth = 1;
+  ctx.arc(24, 24, 22.8, 0, Math.PI * 2);
+  ctx.lineWidth = 1.4;
   ctx.strokeStyle = '#252a32';
   ctx.stroke();
 }
 
 /**
- * 共通ヘルパー：顔の輪郭〜表情〜前髪〜アクセサリーを描画（32x32円形・バスト立ち絵共用）
+ * 共通ヘルパー：顔の輪郭〜表情〜前髪〜アクセサリーを描画（48x48円形・バスト立ち絵共用）
  */
 function drawPixelAvatarFaceAndHairLayers(ctx, ox, oy, genes, hair, age, kitAccent, isBust = false) {
   const px = (x, y, w = 1, h = 1) => ctx.fillRect(ox + x, oy + y, w, h);
   const set = (c) => { ctx.fillStyle = c; };
   const skin = findSkinPalette(genes.skinColor);
-  const isVeteranSaltPepper = age >= 31 && age < 34 && hair.key !== 'grey' && hair.key !== 'blond';
+  const isVeteranSaltPepper = age >= 31 && age < 34 && hair.key !== 'grey' && hair.key !== 'blond' && hair.key !== 'platinum';
   const style = genes.hairStyle || 'short';
+  const faceShape = genes.faceShape || 'oval';
 
   // 5. 【耳】
+  const earOffset = faceShape === 'round' ? 1 : (faceShape === 'long' ? -1 : 0);
   set(skin.base);
-  px(8, 13, 2, 4); px(22, 13, 2, 4);
+  px(12 - earOffset, 19, 3, 6); px(33 + earOffset, 19, 3, 6);
   set(skin.shadow);
-  px(9, 14, 1, 2); px(22, 14, 1, 2);
+  px(13 - earOffset, 20, 2, 4); px(33 + earOffset, 20, 2, 4);
 
-  // 6. 【顔の輪郭】
+  // 6. 【顔の輪郭（4種：oval / square / long / round）】
   set(skin.base);
-  px(11, 8, 10, 2);
-  px(10, 10, 12, 10);
-  px(11, 20, 10, 1);
-  px(12, 21, 8, 1);
-  px(13, 22, 6, 1);
-
-  set(skin.shadow);
-  px(21, 10, 1, 10);
-  if (!genes.isFemale) {
-    px(20, 20, 1, 1);
-    px(11, 20, 1, 1);
+  if (faceShape === 'square') {
+    px(16, 12, 16, 3);
+    px(15, 15, 18, 14);
+    px(16, 29, 16, 2);
+    px(18, 31, 12, 1);
+    px(20, 32, 8, 1);
+    px(21, 33, 6, 1);
+    set(skin.shadow);
+    px(31, 15, 2, 14);
+    if (!genes.isFemale) {
+      px(15, 27, 2, 2); px(30, 27, 2, 2);
+    }
+    px(18, 31, 2, 1); px(28, 31, 2, 1);
+    px(20, 32, 8, 1);
+    set(skin.highlight);
+    px(18, 13, 10, 2);
+    px(16, 17, 2, 6);
+  } else if (faceShape === 'long') {
+    px(17, 11, 14, 4);
+    px(16, 15, 16, 14);
+    px(17, 29, 14, 2);
+    px(19, 31, 10, 1);
+    px(20, 32, 8, 1);
+    px(21, 33, 6, 1);
+    set(skin.shadow);
+    px(30, 15, 2, 14);
+    px(17, 29, 2, 2); px(29, 29, 2, 2);
+    px(20, 32, 8, 1);
+    set(skin.highlight);
+    px(19, 12, 8, 2);
+    px(17, 17, 2, 6);
+  } else if (faceShape === 'round') {
+    px(15, 13, 18, 3);
+    px(14, 16, 20, 11);
+    px(15, 27, 18, 3);
+    px(17, 30, 14, 2);
+    px(19, 32, 10, 1);
+    px(21, 33, 6, 1);
+    set(skin.shadow);
+    px(32, 16, 2, 11);
+    px(16, 30, 2, 1); px(30, 30, 2, 1);
+    px(19, 32, 10, 1);
+    set(skin.highlight);
+    px(17, 14, 10, 2);
+    px(15, 18, 2, 6);
+  } else {
+    // oval（標準）
+    px(16, 12, 16, 3);
+    px(15, 15, 18, 13);
+    px(16, 28, 16, 2);
+    px(17, 30, 14, 1);
+    px(19, 31, 10, 1);
+    px(20, 32, 8, 1);
+    px(21, 33, 6, 1);
+    set(skin.shadow);
+    px(31, 15, 2, 13);
+    if (!genes.isFemale) {
+      px(16, 29, 2, 1); px(30, 29, 2, 1);
+    }
+    px(18, 31, 2, 1); px(28, 31, 2, 1);
+    px(20, 32, 8, 1);
+    set(skin.highlight);
+    px(18, 13, 9, 2);
+    px(16, 17, 2, 5);
   }
-  px(12, 21, 1, 1); px(19, 21, 1, 1);
-  px(13, 22, 6, 1);
 
-  set(skin.highlight);
-  px(12, 9, 6, 1);
-  px(11, 11, 1, 4);
-
+  // 女性・若手チーク表現
   if (isBust && genes.isFemale) {
     ctx.fillStyle = 'rgba(244, 114, 182, 0.24)';
-    px(11, 17, 2, 1);
-    px(19, 17, 2, 1);
+    px(16, 25, 3, 2);
+    px(29, 25, 3, 2);
   }
 
-  // 7. 【眉】
-  const browColor = hair.key === 'blond' ? '#8a6425' : hair.key === 'grey' ? '#4a4a4a' : hair.shadow;
+  // 7. 【眉（4種：normal / thick / angled / thin）】
+  const browColor = hair.key === 'blond' || hair.key === 'platinum'
+    ? '#8a6425'
+    : hair.key === 'grey'
+      ? '#4a4a4a'
+      : hair.shadow;
+  const browStyle = genes.browStyle || 'normal';
   set(browColor);
-  px(11, 12, 3, 1);
-  px(18, 12, 3, 1);
-  px(13, 13, 1, 1);
-  px(18, 13, 1, 1);
+  if (browStyle === 'thick') {
+    px(16, 17, 5, 2); px(27, 17, 5, 2);
+    px(20, 18, 2, 1); px(26, 18, 2, 1);
+  } else if (browStyle === 'angled') {
+    px(16, 17, 2, 1); px(18, 18, 3, 1); px(20, 19, 1, 1);
+    px(30, 17, 2, 1); px(27, 18, 3, 1); px(27, 19, 1, 1);
+  } else if (browStyle === 'thin') {
+    px(17, 18, 4, 1); px(27, 18, 4, 1);
+  } else {
+    px(17, 17, 4, 1); px(27, 17, 4, 1);
+    px(16, 18, 2, 1); px(30, 18, 2, 1);
+    px(20, 18, 1, 1); px(27, 18, 1, 1);
+  }
 
-  // 8. 【目】
-  const ev = genes.eyeVariant || 0;
+  // 8. 【目（6パターン × 4虹彩色）】
+  const ev = (genes.eyeVariant || 0) % 6;
+  const irisColor = findEyeColorHex(genes.eyeColor, genes.skinColor);
   set(skin.shadow);
-  px(11, 13, 2, 1); px(19, 13, 2, 1);
+  px(17, 19, 4, 1); px(27, 19, 4, 1);
 
   if (ev === 1) {
-    set('#f8fafc'); px(11, 14, 1, 1); px(20, 14, 1, 1);
-    set('#111827'); px(12, 14, 2, 1); px(18, 14, 2, 1);
-  } else if (ev === 2) {
-    set('#f8fafc');
-    px(11, 14, 1, 1); px(13, 14, 1, 1);
-    px(18, 14, 1, 1); px(20, 14, 1, 1);
-    const irisColor = (genes.skinColor === 'fair' || genes.skinColor === 'tan') ? '#2563eb' : '#b45309';
-    set(irisColor);
-    px(12, 14, 1, 1); px(19, 14, 1, 1);
-  } else {
-    set('#f8fafc');
-    px(11, 14, 1, 1); px(13, 14, 1, 1);
-    px(18, 14, 1, 1); px(20, 14, 1, 1);
+    // 鋭い切れ長目
     set('#111827');
-    px(12, 14, 1, 1); px(19, 14, 1, 1);
+    px(16, 20, 5, 1); px(27, 20, 5, 1);
+    set('#f8fafc');
+    px(17, 21, 1, 1); px(30, 21, 1, 1);
+    set(irisColor);
+    px(18, 21, 2, 1); px(28, 21, 2, 1);
+    set('#0f172a');
+    px(19, 21, 1, 1); px(28, 21, 1, 1);
+  } else if (ev === 2) {
+    // 大きめ爽やか目（キャッチライト付）
+    set('#f8fafc');
+    px(16, 20, 5, 2); px(27, 20, 5, 2);
+    set(irisColor);
+    px(18, 20, 2, 2); px(28, 20, 2, 2);
+    set('#0f172a');
+    px(18, 21, 1, 1); px(29, 21, 1, 1);
+    set('#ffffff');
+    px(19, 20, 1, 1); px(28, 20, 1, 1);
+  } else if (ev === 3) {
+    // 優しめ垂れ目
+    set('#f8fafc');
+    px(17, 20, 4, 2); px(27, 20, 4, 2);
+    set(irisColor);
+    px(18, 20, 2, 2); px(28, 20, 2, 2);
+    set(skin.shadow);
+    px(16, 21, 1, 1); px(31, 21, 1, 1);
+  } else if (ev === 4) {
+    // クールな細目
+    set('#f8fafc');
+    px(16, 21, 5, 1); px(27, 21, 5, 1);
+    set(irisColor);
+    px(18, 21, 2, 1); px(28, 21, 2, 1);
+    set('#111827');
+    px(18, 20, 3, 1); px(27, 20, 3, 1);
+  } else if (ev === 5) {
+    // 三白眼・闘志目
+    set('#f8fafc');
+    px(17, 20, 4, 2); px(27, 20, 4, 2);
+    set('#111827');
+    px(17, 20, 4, 1); px(27, 20, 4, 1);
+    set(irisColor);
+    px(18, 20, 2, 1); px(28, 20, 2, 1);
+  } else {
+    // 標準目
+    set('#f8fafc');
+    px(17, 20, 4, 2); px(27, 20, 4, 2);
+    set(irisColor);
+    px(18, 20, 2, 2); px(28, 20, 2, 2);
+    set('#0f172a');
+    px(18, 20, 1, 1); px(29, 20, 1, 1);
   }
 
-  // 9. 【鼻】
-  set(skin.highlight);
-  px(15, 14, 1, 3);
-  set(skin.shadow);
-  px(15, 17, 2, 1);
-  px(14, 17, 1, 1);
-  px(17, 17, 1, 1);
-
-  // 10. 【口】
+  // 女性はまつ毛を少し強調
   if (genes.isFemale) {
     set('#1e293b');
-    px(10, 13, 1, 1); px(21, 13, 1, 1);
-    set('#b84a5a');
-    px(14, 19, 4, 1);
-    if (isBust) {
-      px(13, 18, 1, 1);
-      px(18, 18, 1, 1);
-    }
+    px(15, 20, 2, 1); px(31, 20, 2, 1);
+  }
+
+  // 9. 【鼻（3種：standard / sharp / broad）】
+  const noseStyle = genes.noseStyle || 'standard';
+  if (noseStyle === 'sharp') {
+    set(skin.highlight);
+    px(23, 20, 1, 5);
+    set(skin.shadow);
+    px(23, 25, 2, 1);
+    px(22, 25, 1, 1); px(25, 25, 1, 1);
+  } else if (noseStyle === 'broad') {
+    set(skin.highlight);
+    px(23, 21, 2, 3);
+    set(skin.shadow);
+    px(22, 25, 4, 1);
+    px(21, 24, 1, 1); px(26, 24, 1, 1);
+    px(23, 26, 2, 1);
   } else {
-    set('#7a3328');
-    px(14, 19, 4, 1);
+    set(skin.highlight);
+    px(23, 21, 1, 4);
+    set(skin.shadow);
+    px(23, 25, 2, 1);
+    px(21, 25, 1, 1); px(26, 25, 1, 1);
+  }
+
+  // 10. 【口・表情（5種：neutral / smile / smirk / determined / open_smile）】
+  const mouthStyle = genes.mouthStyle || 'neutral';
+  const lipColor = genes.isFemale ? '#b84a5a' : '#7a3328';
+  set(lipColor);
+  if (mouthStyle === 'smile') {
+    px(21, 29, 6, 1);
+    px(20, 28, 1, 1); px(27, 28, 1, 1);
+    if (genes.isFemale && isBust) {
+      px(22, 30, 4, 1);
+    }
+  } else if (mouthStyle === 'smirk') {
+    px(21, 29, 6, 1);
+    px(27, 28, 1, 1);
+  } else if (mouthStyle === 'determined') {
+    px(20, 29, 8, 1);
+    set(skin.shadow);
+    px(20, 28, 1, 1); px(27, 28, 1, 1);
+  } else if (mouthStyle === 'open_smile') {
+    px(20, 28, 1, 1); px(27, 28, 1, 1);
+    px(21, 30, 6, 1);
+    set('#f8fafc');
+    px(21, 29, 6, 1);
+  } else {
+    px(21, 29, 6, 1);
+    if (genes.isFemale && isBust) {
+      px(20, 28, 1, 1); px(27, 28, 1, 1);
+    }
   }
   set(skin.shadow);
-  px(15, 20, 2, 1);
+  px(22, 31, 4, 1);
 
-  // 11. 【髭】
+  // 11. 【髭（6種）】
   const facial = genes.isFemale ? 'none' : (genes.facialHair || 'none');
   const beardColor = hair.base;
   const beardShadow = hair.shadow;
 
-  if (facial === 'mustache') {
+  if (facial === 'stubble') {
+    ctx.fillStyle = hair.key === 'blond' || hair.key === 'platinum'
+      ? 'rgba(130, 100, 50, 0.25)'
+      : 'rgba(15, 20, 28, 0.24)';
+    px(16, 26, 2, 4); px(30, 26, 2, 4);
+    px(18, 27, 12, 6);
+    set(lipColor);
+    px(21, 29, 6, 1);
+  } else if (facial === 'mustache') {
     set(beardColor);
-    px(13, 18, 6, 1);
+    px(19, 27, 10, 2);
     set(beardShadow);
-    px(13, 19, 1, 1); px(18, 19, 1, 1);
+    px(19, 28, 2, 1); px(27, 28, 2, 1);
   } else if (facial === 'goatee') {
     set(beardColor);
-    px(13, 18, 6, 1);
-    px(15, 20, 2, 1);
-    px(14, 21, 4, 1);
+    px(20, 27, 8, 2);
+    px(22, 30, 4, 2);
+    px(21, 32, 6, 2);
     set(beardShadow);
-    px(14, 22, 4, 1);
+    px(21, 33, 6, 1);
   } else if (facial === 'beard') {
     set(beardColor);
-    px(10, 15, 1, 5); px(21, 15, 1, 5);
-    px(11, 18, 2, 3); px(19, 18, 2, 3);
-    px(13, 18, 6, 1);
-    px(12, 20, 8, 2);
+    px(15, 22, 2, 7); px(31, 22, 2, 7);
+    px(17, 27, 3, 4); px(28, 27, 3, 4);
+    px(20, 27, 8, 2);
+    px(18, 30, 12, 3);
     set(beardShadow);
-    px(13, 22, 6, 1);
-    set('#7a3328');
-    px(14, 19, 4, 1);
+    px(20, 32, 8, 2);
+    set(lipColor);
+    px(21, 29, 6, 1);
+  } else if (facial === 'full_beard') {
+    set(beardColor);
+    px(15, 20, 2, 10); px(31, 20, 2, 10);
+    px(16, 25, 4, 6); px(28, 25, 4, 6);
+    px(19, 27, 10, 2);
+    px(17, 29, 14, 4);
+    px(20, 33, 8, 2);
+    set(beardShadow);
+    px(19, 33, 10, 2);
+    set(lipColor);
+    px(21, 29, 6, 1);
   } else if (age >= 28 && !genes.isFemale) {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.09)';
-    px(11, 18, 10, 3);
+    px(17, 27, 14, 5);
   }
 
-  // 12. 【前髪・トップヘアレイヤー】
+  // 12. 【前髪・トップヘアレイヤー（15種）】
   set(hair.base);
   switch (style) {
     case 'short':
-      px(11, 5, 10, 1);
-      px(10, 6, 12, 3);
-      px(10, 9, 2, 3); px(20, 9, 2, 3);
+      px(16, 7, 16, 2);
+      px(15, 9, 18, 5);
+      px(14, 14, 3, 4); px(31, 14, 3, 4);
       set(hair.highlight);
-      px(12, 6, 7, 1);
+      px(18, 9, 10, 2);
       set(skin.shadow);
-      px(9, 10, 1, 3); px(22, 10, 1, 3);
+      px(14, 15, 1, 4); px(33, 15, 1, 4);
+      break;
+    case 'fade':
+      px(16, 6, 16, 2);
+      px(15, 8, 18, 6);
+      px(15, 14, 2, 2); px(31, 14, 2, 2);
+      set(hair.highlight);
+      px(18, 7, 11, 2);
+      set(hair.shadow);
+      px(16, 13, 16, 1);
+      ctx.fillStyle = hair.base;
+      ctx.globalAlpha = 0.42;
+      px(14, 14, 2, 4); px(32, 14, 2, 4);
+      ctx.globalAlpha = 1.0;
+      break;
+    case 'sidepart':
+      px(16, 7, 16, 2);
+      px(15, 9, 18, 5);
+      px(14, 14, 3, 4); px(31, 14, 3, 4);
+      px(21, 13, 10, 2);
+      set(skin.base);
+      px(18, 10, 2, 3); // サイドの分け目
+      set(hair.highlight);
+      px(21, 9, 10, 2);
+      set(hair.shadow);
+      px(15, 13, 5, 1);
+      break;
+    case 'slickback':
+      px(17, 6, 14, 2);
+      px(15, 8, 18, 4);
+      px(14, 12, 2, 6); px(32, 12, 2, 6);
+      set(hair.highlight);
+      px(18, 8, 3, 3); px(23, 8, 3, 3); px(28, 8, 3, 3);
+      set(hair.shadow);
+      px(16, 11, 16, 1);
       break;
     case 'spiky':
-      px(10, 7, 12, 2);
-      px(10, 9, 1, 2); px(21, 9, 1, 2);
-      px(11, 4, 2, 3);
-      px(14, 3, 2, 4);
-      px(17, 3, 2, 4);
-      px(19, 5, 2, 2);
+      px(15, 10, 18, 4);
+      px(14, 14, 2, 3); px(32, 14, 2, 3);
+      px(16, 6, 3, 4);
+      px(20, 4, 3, 6);
+      px(25, 4, 3, 6);
+      px(29, 7, 3, 4);
       set(hair.highlight);
-      px(14, 4, 1, 2); px(17, 4, 1, 2);
+      px(21, 5, 1, 3); px(26, 5, 1, 3);
       set(hair.shadow);
-      px(10, 8, 12, 1);
+      px(15, 12, 18, 2);
       break;
     case 'perm':
-      px(10, 5, 12, 1);
-      px(9, 6, 14, 4);
-      px(8, 10, 3, 4); px(21, 10, 3, 4);
+      px(15, 7, 18, 2);
+      px(13, 9, 22, 6);
+      px(12, 15, 4, 6); px(32, 15, 4, 6);
       set(hair.highlight);
-      for (let y = 6; y < 12; y += 2) {
-        for (let x = 10 + (y % 4 === 0 ? 0 : 2); x < 22; x += 3) px(x, y);
+      for (let y = 9; y < 17; y += 3) {
+        for (let x = 15 + (y % 4 === 0 ? 0 : 2); x < 33; x += 4) px(x, y, 2, 1);
       }
       set(hair.shadow);
-      for (let y = 7; y < 13; y += 2) {
-        for (let x = 11 + (y % 4 === 0 ? 0 : 2); x < 21; x += 3) px(x, y);
+      for (let y = 10; y < 18; y += 3) {
+        for (let x = 16 + (y % 4 === 0 ? 0 : 2); x < 32; x += 4) px(x, y, 2, 1);
       }
       break;
     case 'afro':
-      px(10, 7, 12, 2);
+      px(15, 10, 18, 4);
       set(hair.shadow);
-      px(10, 8, 12, 1);
+      px(15, 12, 18, 2);
       break;
     case 'dreads':
-      px(10, 6, 12, 2);
-      for (const x of [9, 12, 17, 20]) {
-        set(hair.base); px(x, 7, 2, 8);
-        set(hair.shadow); px(x, 10, 2, 1); px(x, 14, 2, 1);
-        set(hair.highlight); px(x, 8, 1, 2);
+      px(15, 9, 18, 3);
+      for (const x of [13, 18, 26, 31]) {
+        set(hair.base); px(x, 10, 3, 12);
+        set(hair.shadow); px(x, 15, 3, 1); px(x, 20, 3, 1);
+        set(hair.highlight); px(x, 12, 1, 3);
       }
+      break;
+    case 'cornrows':
+      px(16, 8, 16, 5);
+      set(skin.shadow);
+      for (const x of [18, 22, 26, 30]) {
+        px(x, 8, 1, 5);
+      }
+      set(hair.highlight);
+      for (const x of [16, 20, 24, 28]) {
+        px(x, 9, 2, 3);
+      }
+      break;
+    case 'mohawk':
+      px(21, 3, 6, 11);
+      px(22, 2, 4, 2);
+      set(hair.highlight);
+      px(23, 4, 2, 7);
+      set(hair.shadow);
+      px(21, 12, 6, 2);
+      ctx.fillStyle = hair.base;
+      ctx.globalAlpha = 0.28;
+      px(15, 10, 6, 4); px(27, 10, 6, 4);
+      ctx.globalAlpha = 1.0;
       break;
     case 'buzz':
       ctx.fillStyle = hair.base;
-      ctx.globalAlpha = 0.5;
-      px(11, 6, 10, 1);
-      px(10, 7, 12, 2);
-      px(10, 9, 1, 3); px(21, 9, 1, 3);
+      ctx.globalAlpha = 0.48;
+      px(16, 9, 16, 2);
+      px(15, 11, 18, 3);
+      px(14, 14, 2, 4); px(32, 14, 2, 4);
       ctx.globalAlpha = 1.0;
       break;
+    case 'bald':
+      set(skin.highlight);
+      px(19, 10, 8, 2);
+      px(17, 12, 14, 2);
+      set('rgba(255, 255, 255, 0.22)');
+      px(20, 10, 5, 1);
+      break;
     case 'centerpart':
-      px(11, 5, 10, 1);
-      px(10, 6, 12, 3);
-      px(9, 9, 3, isBust ? 9 : 4); px(20, 9, 3, isBust ? 9 : 4);
+      px(16, 7, 16, 2);
+      px(15, 9, 18, 5);
+      px(14, 14, 4, isBust ? 13 : 6); px(30, 14, 4, isBust ? 13 : 6);
       if (isBust) {
-        px(8, 14, 3, 7); px(21, 14, 3, 7);
+        px(12, 21, 4, 10); px(32, 21, 4, 10);
       }
       set(skin.base);
-      px(15, 7, 2, 3);
+      px(23, 10, 2, 4);
       set(hair.shadow);
-      px(14, 9, 1, 2); px(17, 9, 1, 2);
+      px(21, 13, 2, 3); px(25, 13, 2, 3);
       set(hair.highlight);
-      px(12, 6, 3, 1); px(17, 6, 3, 1);
+      px(18, 9, 4, 2); px(26, 9, 4, 2);
       if (isBust) {
-        px(9, 11, 1, 6); px(22, 11, 1, 6);
+        px(13, 16, 2, 9); px(33, 16, 2, 9);
       }
       break;
-    case 'long':
-      px(11, 5, 10, 1);
-      px(10, 6, 12, 3);
-      px(8, 9, 3, isBust ? 16 : 12); px(21, 9, 3, isBust ? 16 : 12);
+    case 'ponytail':
+      px(16, 8, 16, 2);
+      px(15, 10, 18, 3);
+      px(14, 13, 2, 5); px(32, 13, 2, 5);
       set(hair.highlight);
-      px(12, 6, 7, 1);
-      px(9, 11, 1, isBust ? 11 : 8); px(22, 11, 1, isBust ? 11 : 8);
+      px(18, 9, 11, 2);
       set(hair.shadow);
-      px(11, 8, 10, 1);
+      px(16, 12, 16, 1);
+      break;
+    case 'long':
+      px(16, 7, 16, 2);
+      px(15, 9, 18, 5);
+      px(12, 14, 4, isBust ? 24 : 18); px(32, 14, 4, isBust ? 24 : 18);
+      set(hair.highlight);
+      px(18, 9, 10, 2);
+      px(13, 16, 2, isBust ? 17 : 12); px(33, 16, 2, isBust ? 17 : 12);
+      set(hair.shadow);
+      px(16, 12, 16, 2);
       break;
     default:
-      px(11, 5, 10, 1);
-      px(10, 6, 12, 3);
+      px(16, 7, 16, 2);
+      px(15, 9, 18, 5);
       set(hair.highlight);
-      px(12, 6, 8, 1);
+      px(18, 9, 12, 2);
   }
 
-  if (isVeteranSaltPepper && style !== 'buzz') {
+  if (isVeteranSaltPepper && style !== 'buzz' && style !== 'bald') {
     set('rgba(220, 225, 230, 0.65)');
-    px(11, 6); px(14, 7); px(18, 6); px(20, 8); px(10, 10); px(21, 11);
+    px(16, 10); px(21, 11); px(27, 10); px(31, 12); px(15, 15); px(32, 16);
   }
 
-  // 13. 【アクセサリー】
+  // 13. 【アクセサリー（5種）】
   if (genes.accessories === 'glasses') {
     set('#232830');
-    px(10, 13, 4, 1); px(10, 16, 4, 1);
-    px(10, 14, 1, 2); px(13, 14, 1, 2);
-    px(17, 13, 4, 1); px(17, 16, 4, 1);
-    px(17, 14, 1, 2); px(20, 14, 1, 2);
-    px(14, 14, 3, 1);
-    px(9, 14, 1, 1); px(21, 14, 1, 1);
+    px(15, 19, 6, 1); px(15, 23, 6, 1);
+    px(15, 20, 1, 3); px(21, 20, 1, 3);
+    px(27, 19, 6, 1); px(27, 23, 6, 1);
+    px(26, 20, 1, 3); px(32, 20, 1, 3);
+    px(22, 20, 4, 1);
+    px(14, 20, 1, 1); px(33, 20, 1, 1);
     ctx.fillStyle = 'rgba(210, 235, 255, 0.28)';
-    px(11, 14, 2, 2); px(18, 14, 2, 2);
+    px(16, 20, 5, 3); px(27, 20, 5, 3);
+  } else if (genes.accessories === 'round_glasses') {
+    set('#78716c');
+    px(16, 19, 5, 1); px(16, 23, 5, 1);
+    px(15, 20, 1, 3); px(21, 20, 1, 3);
+    px(27, 19, 5, 1); px(27, 23, 5, 1);
+    px(26, 20, 1, 3); px(32, 20, 1, 3);
+    px(22, 21, 4, 1);
+    px(14, 21, 1, 1); px(33, 21, 1, 1);
+    ctx.fillStyle = 'rgba(210, 235, 255, 0.24)';
+    px(16, 20, 5, 3); px(27, 20, 5, 3);
   } else if (genes.accessories === 'band') {
     const bandColor = kitAccent === '#ffffff' || kitAccent === '#f2f2f2' ? '#f8fafc' : kitAccent;
     set(bandColor);
-    px(10, 9, 12, 1);
+    px(15, 14, 18, 2);
     set(shadeHex(bandColor, -35));
-    px(10, 10, 12, 1);
+    px(15, 16, 18, 1);
+  } else if (genes.accessories === 'hairtie' && style !== 'bald' && style !== 'buzz') {
+    set('#38bdf8');
+    px(15, 13, 18, 1);
   }
+}
+
+/**
+ * 48x54 バスト立ち絵の指定位置（32x32換算 ox, oy）へ 48x48 高精細頭部レイヤーを描画
+ */
+function drawScaledHeadForBust(ctx, ox32, oy32, genes, hair, age, kitAccent, isBust, isBackHair = false, extraLongBottom = false) {
+  ctx.save();
+  ctx.scale(2 / 3, 2 / 3);
+  const ox48 = ox32 * 1.5;
+  const oy48 = oy32 * 1.5;
+  if (isBackHair) {
+    drawPixelAvatarBackHair(ctx, ox48, oy48, genes, hair, extraLongBottom);
+  } else {
+    drawPixelAvatarFaceAndHairLayers(ctx, ox48, oy48, genes, hair, age, kitAccent, isBust);
+  }
+  ctx.restore();
 }
 
 /**
@@ -787,14 +1272,7 @@ function drawSecretaryBustOnContext(ctx, secretary) {
   const oy = 1;
 
   // 1. 後ろ髪（肩にかかるボブ・ロング表現）
-  drawPixelAvatarBackHair(ctx, ox, oy, genes, hair, true);
-  if (genes.hairStyle === 'centerpart') {
-    set(hair.base);
-    px(ox + 8, oy + 9, 16, 17);
-    set(hair.shadow);
-    px(ox + 8, oy + 18, 2, 8);
-    px(ox + 22, oy + 18, 2, 8);
-  }
+  drawScaledHeadForBust(ctx, ox, oy, genes, hair, age, kitAccent, true, true, true);
 
   // 2. 首と鎖骨周辺の陰影
   set(skin.base);
@@ -914,7 +1392,7 @@ function drawSecretaryBustOnContext(ctx, secretary) {
   }
 
   // 7. 頭部・表情・前髪・眼鏡
-  drawPixelAvatarFaceAndHairLayers(ctx, ox, oy, genes, hair, age, kitAccent, true);
+  drawScaledHeadForBust(ctx, ox, oy, genes, hair, age, kitAccent, true, false, false);
 }
 
 /**
@@ -925,7 +1403,7 @@ function drawManagerBustOnContext(ctx, manager, club = null) {
   const skin = findSkinPalette(genes.skinColor);
   const age = manager.age || 50;
   let hair = findHairPalette(genes.hairColor);
-  if (age >= 48 && hair.key !== 'blond') hair = findHairPalette('grey');
+  if (age >= 48 && hair.key !== 'blond' && hair.key !== 'platinum') hair = findHairPalette('grey');
   const clubColors = club ? [club.primaryColor || '#2ecc71', club.secondaryColor || '#38bdf8'] : ['#2ecc71', '#38bdf8'];
   const suitMain = '#1e293b';
   const tieColor = clubColors[0] === '#1e293b' ? '#2ecc71' : clubColors[0];
@@ -938,7 +1416,7 @@ function drawManagerBustOnContext(ctx, manager, club = null) {
   const oy = 1;
 
   // 1. 後ろ髪
-  drawPixelAvatarBackHair(ctx, ox, oy, genes, hair, true);
+  drawScaledHeadForBust(ctx, ox, oy, genes, hair, age, tieColor, true, true, true);
 
   // 2. 首
   set(skin.base);
@@ -993,7 +1471,7 @@ function drawManagerBustOnContext(ctx, manager, club = null) {
   px(16, 35, 1, 2);
 
   // 7. 頭部・表情
-  drawPixelAvatarFaceAndHairLayers(ctx, ox, oy, genes, hair, age, tieColor, true);
+  drawScaledHeadForBust(ctx, ox, oy, genes, hair, age, tieColor, true, false, false);
 }
 
 /**
@@ -1003,7 +1481,8 @@ function drawPlayerBustOnContext(ctx, player, club = null) {
   const genes = ensurePlayerAvatarData(player);
   const skin = findSkinPalette(genes.skinColor);
   const age = player.age || 24;
-  const hair = findHairPalette(genes.hairColor);
+  let hair = findHairPalette(genes.hairColor);
+  if (age >= 34) hair = findHairPalette('grey');
   const kit = getAvatarKitColors(player, club);
   const kitMain = kit[0] || '#2ecc71';
   const kitSub = kit[1] || '#ffffff';
@@ -1018,7 +1497,7 @@ function drawPlayerBustOnContext(ctx, player, club = null) {
   const oy = 1;
 
   // 1. 後ろ髪
-  drawPixelAvatarBackHair(ctx, ox, oy, genes, hair, false);
+  drawScaledHeadForBust(ctx, ox, oy, genes, hair, age, kitMain, false, true, false);
 
   // 2. 首
   set(skin.base);
@@ -1069,7 +1548,7 @@ function drawPlayerBustOnContext(ctx, player, club = null) {
   px(10, 35, 3, 2);
 
   // 5. 頭部・表情
-  drawPixelAvatarFaceAndHairLayers(ctx, ox, oy, genes, hair, age, kitMain, false);
+  drawScaledHeadForBust(ctx, ox, oy, genes, hair, age, kitMain, false, false, false);
 }
 
 /**
@@ -1080,7 +1559,7 @@ function drawCoachBustOnContext(ctx, coach, club = null) {
   const skin = findSkinPalette(genes.skinColor);
   const age = coach.age || 46;
   let hair = findHairPalette(genes.hairColor);
-  if (age >= 50 && hair.key !== 'blond') hair = findHairPalette('grey');
+  if (age >= 50 && hair.key !== 'blond' && hair.key !== 'platinum') hair = findHairPalette('grey');
   const kit = getCoachKitColors(coach.category);
   const trackMain = kit[0] || '#2c3e50';
   const trackAccent = kit[1] || '#ffffff';
@@ -1095,7 +1574,7 @@ function drawCoachBustOnContext(ctx, coach, club = null) {
   const oy = 1;
 
   // 1. 後ろ髪
-  drawPixelAvatarBackHair(ctx, ox, oy, genes, hair, true);
+  drawScaledHeadForBust(ctx, ox, oy, genes, hair, age, trackAccent, true, true, true);
 
   // 2. 首
   set(skin.base);
@@ -1146,11 +1625,11 @@ function drawCoachBustOnContext(ctx, coach, club = null) {
   px(12, 35, 3, 3);
 
   // 4. 頭部・表情
-  drawPixelAvatarFaceAndHairLayers(ctx, ox, oy, genes, hair, age, trackAccent, true);
+  drawScaledHeadForBust(ctx, ox, oy, genes, hair, age, trackAccent, true, false, false);
 }
 
 // ---------------------------------------------------------------------------
-// インメモリ 32x32 マスターCanvas & DataURL キャッシュ
+// インメモリ 48x48 マスターCanvas & DataURL キャッシュ
 // ---------------------------------------------------------------------------
 const PLAYER_AVATAR_CANVAS_CACHE = new Map();
 const PLAYER_AVATAR_CACHE = new Map();
@@ -1168,8 +1647,12 @@ function resolveAvatarRoleType(player) {
 function getAvatarCacheKey(genes, kit, age, roleType = 'player') {
   const ageBand = age >= 34 ? 'g' : age >= 31 ? 's' : age >= 28 ? 'm' : 'y';
   return [
+    'v2',
     genes.skinColor, genes.hairStyle, genes.hairColor, genes.facialHair,
-    genes.accessories, genes.eyeVariant, kit[0], kit[1], ageBand, roleType, genes.isFemale ? 'f' : 'm'
+    genes.accessories, genes.eyeVariant, genes.eyeColor || 'dark',
+    genes.faceShape || 'oval', genes.browStyle || 'normal',
+    genes.noseStyle || 'standard', genes.mouthStyle || 'neutral',
+    kit[0], kit[1], ageBand, roleType, genes.isFemale ? 'f' : 'm'
   ].join('|');
 }
 
@@ -1180,8 +1663,8 @@ function getOrCreateMasterAvatarCanvas(genes, age, kit, roleType = 'player') {
 
   if (typeof document === 'undefined') return null;
   const master = document.createElement('canvas');
-  master.width = 32;
-  master.height = 32;
+  master.width = 48;
+  master.height = 48;
   const mctx = master.getContext('2d');
   mctx.imageSmoothingEnabled = false;
   drawPixelAvatarOnContext(mctx, genes, age, kit, roleType);
@@ -1194,7 +1677,7 @@ function getOrCreateMasterAvatarCanvas(genes, age, kit, roleType = 'player') {
 }
 
 /**
- * 選手のアバターを指定Canvas（32x32 / 48x48 / 64x64 等）に鮮明描画
+ * 選手のアバターを指定Canvas（48x48 / 64x64 / 96x96 等）に鮮明描画
  * @param {object} player
  * @param {HTMLCanvasElement} canvas
  * @param {object} [club] 所属クラブ（省略時は自動検索）
@@ -1216,7 +1699,7 @@ function generatePlayerAvatar(player, canvas, club = null) {
   if (master) {
     ctx.drawImage(master, 0, 0, canvas.width, canvas.height);
   } else {
-    const scale = canvas.width / 32;
+    const scale = canvas.width / 48;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     drawPixelAvatarOnContext(ctx, genes, age, kit, roleType);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1428,13 +1911,13 @@ function buildRoleBustHtml(person, bustRole, club, drawFn, fallbackHtmlFn, extra
     let url = '';
     if (typeof document !== 'undefined') {
       const c = document.createElement('canvas');
-      c.width = 96;
-      c.height = 108;
+      c.width = 144;
+      c.height = 162;
       renderBustOnCanvas(person, c, club, drawFn);
       url = c.toDataURL('image/png');
     }
     const bgStyle = url ? ` style="background-image:url('${url}');background-size:100% 100%;"` : '';
-    return `<canvas class="player-avatar ${extraClass}" width="96" height="108" data-avatar-pid="${pid}"${bgStyle} aria-hidden="true"></canvas>`;
+    return `<canvas class="player-avatar ${extraClass}" width="144" height="162" data-avatar-pid="${pid}"${bgStyle} aria-hidden="true"></canvas>`;
   } catch (e) {
     return typeof fallbackHtmlFn === 'function' ? fallbackHtmlFn() : '';
   }
