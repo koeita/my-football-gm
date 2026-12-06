@@ -19857,6 +19857,10 @@ body {
   transform: none !important;
 }
 
+.incoming-offer-card-item.is-offer-closed {
+  opacity: 0.68;
+}
+
 .staff-candidate-card.selected,
 .initial-coach-choice.selected {
   background: rgba(46, 204, 113, 0.08) !important;

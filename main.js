@@ -14568,10 +14568,23 @@ function renderIncomingOffers() {
     return { target: found, club: foundClub, avatarTarget };
   };
 
+  const orderActiveOffersFirst = (list, activeStatuses) => {
+    const active = [];
+    const closed = [];
+    (list || []).forEach(o => {
+      if (!o) return;
+      const st = o.status || 'pending';
+      if (activeStatuses.has(st)) active.push(o);
+      else closed.push(o);
+    });
+    return active.concat(closed);
+  };
+
   if (subtab === 'outgoing') {
-    // 送信オファー一覧の描画
-    const offers = gameState.outgoingOffers || [];
-    if (offers.length === 0) {
+    // 送信オファー一覧の描画（進行中を上、終了・期限切れを下）
+    const outgoingActiveStatuses = new Set(['pending', 'cpu_counter', 'agreed']);
+    const rawOffers = gameState.outgoingOffers || [];
+    if (rawOffers.length === 0) {
       container.innerHTML = `
         <div class="empty-log-message is-flat-empty">
           送信中のオファーはありません
@@ -14579,8 +14592,10 @@ function renderIncomingOffers() {
       `;
       return;
     }
+    const offers = orderActiveOffersFirst(rawOffers, outgoingActiveStatuses);
 
     container.innerHTML = offers.map(offer => {
+      const isClosedOffer = !outgoingActiveStatuses.has(offer.status || 'pending');
       const vis = resolveOfferPlayerVisual(offer, offer.sellerClubId, offer.status === 'signed');
       const target = vis.target;
       const sellerClub = vis.club;
@@ -14645,7 +14660,7 @@ function renderIncomingOffers() {
       }
 
       return `
-        <div class="incoming-offer-card-item">
+        <div class="incoming-offer-card-item ${isClosedOffer ? 'is-offer-closed' : ''}">
           <div class="offer-card-header">
             <div class="offer-club-badge">
               <span style="display:inline-flex;align-items:center;gap:6px;vertical-align:middle;">相手クラブ: ${getClubEmblemSvg(offer.sellerClubId || offer.sellerClubName, 18, 'offer-club-emblem')}<strong>${offer.sellerClubName}</strong></span>
@@ -14713,9 +14728,10 @@ function renderIncomingOffers() {
     return;
   }
 
-  // 受信オファー一覧の描画（incoming）
-  const offers = gameState.incomingOffers || [];
-  if (offers.length === 0) {
+  // 受信オファー一覧の描画（incoming：進行中を上、終了・期限切れを下）
+  const incomingActiveStatuses = new Set(['pending', 'cpu_revised', 'counter_agreed', 'negotiating', 'personal_terms']);
+  const rawIncomingOffers = gameState.incomingOffers || [];
+  if (rawIncomingOffers.length === 0) {
     container.innerHTML = `
       <div class="empty-log-message is-flat-empty">
         受信オファーはありません
@@ -14723,8 +14739,10 @@ function renderIncomingOffers() {
     `;
     return;
   }
+  const offers = orderActiveOffersFirst(rawIncomingOffers, incomingActiveStatuses);
 
   container.innerHTML = offers.map(offer => {
+    const isClosedOffer = !incomingActiveStatuses.has(offer.status || 'pending');
     const vis = resolveOfferPlayerVisual(offer, offer.buyerClubId, offer.status !== 'accepted' || Boolean(offer.isLoanOffer));
     const target = vis.target;
     const avatarClub = vis.club || (offer.buyerClubId ? allManagedClubs.find(c => c && c.id === offer.buyerClubId) : null) || playerClub;
@@ -14810,7 +14828,7 @@ function renderIncomingOffers() {
     }
 
     return `
-      <div class="incoming-offer-card-item ${offer.isMegaClub ? 'is-mega' : ''}">
+      <div class="incoming-offer-card-item ${offer.isMegaClub ? 'is-mega' : ''} ${isClosedOffer ? 'is-offer-closed' : ''}">
         <div class="offer-card-header">
           <div class="offer-club-badge">
             <span style="display:inline-flex;align-items:center;flex-wrap:wrap;gap:5px;vertical-align:middle;">${offer.isMegaClub ? '<span class="accent-gold" style="font-weight:700;white-space:nowrap;flex-shrink:0;">欧州名門</span>' : ''}${getClubEmblemSvg(offer.buyerClubName, 18, 'offer-club-emblem')}<strong style="white-space:nowrap;">${offer.buyerClubName}</strong><span style="white-space:nowrap;">(${offer.buyerClubCountry})</span></span>
