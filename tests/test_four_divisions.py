@@ -621,6 +621,41 @@ console.log(JSON.stringify({
         self.assertGreater(data['d1Mega']['net'], 0)
         self.assertTrue(data['svgsOk'])
 
+    def test_9_lower_division_polish_facilities_youth_and_offers(self):
+        """施設改修費スケーリング・ユース候補連動・クラブ選択詳細の初期本拠地表記を検証"""
+        script = r"""
+setupNewGame('l2_01');
+generateYouthAcademyCandidates();
+const d4FacilityCost = getFacilityUpgradeCost('training', 1);
+const d4YouthOvrs = (gameState.youthCandidates || []).map(p => getPlayerOverallRating(p));
+const d4YouthWages = (gameState.youthCandidates || []).map(p => p.wage);
+
+introLeagueMode = 'd4';
+gameState.selectedClubId = 'l2_01';
+renderIntroClubDetail();
+const introDetailHtml = document.getElementById('intro-club-detail-pane').innerHTML;
+
+setupNewGame('london_fc');
+generateYouthAcademyCandidates();
+const d1FacilityCost = getFacilityUpgradeCost('training', 1);
+const d1YouthWages = (gameState.youthCandidates || []).map(p => p.wage);
+
+console.log(JSON.stringify({
+  d4FacilityCost,
+  d1FacilityCost,
+  d4YouthOvrs,
+  d4YouthWages,
+  d1YouthWages,
+  hasInitialStadiumText: introDetailHtml.includes('初期本拠地:') && introDetailHtml.includes('コミュニティ・パーク'),
+}));
+"""
+        data = json.loads(run_vm_test(script).strip())
+        self.assertLess(data['d4FacilityCost'], data['d1FacilityCost'])
+        self.assertEqual(data['d1FacilityCost'], 8000)
+        self.assertLessEqual(max(data['d4YouthOvrs']), 62)
+        self.assertLess(max(data['d4YouthWages']), min(data['d1YouthWages']))
+        self.assertTrue(data['hasInitialStadiumText'])
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -2524,6 +2524,14 @@ function generateYouthAcademyCandidates() {
   const trainingLv = (gameState.facilities && gameState.facilities.training) ? gameState.facilities.training : 1;
   const scoutingLv = (gameState.facilities && gameState.facilities.scouting) ? gameState.facilities.scouting : 1;
   const facilityBonus = Math.floor(((trainingLv - 1) + (scoutingLv - 1)) * 0.8);
+  const pDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
+  const youthRangeByDiv = {
+    d4: { min: 46, max: 53, capMin: 45, capMax: 61, salary: 150, wageMin: 3 },
+    d3: { min: 51, max: 58, capMin: 50, capMax: 65, salary: 280, wageMin: 5 },
+    d2: { min: 56, max: 63, capMin: 55, capMax: 69, salary: 500, wageMin: 8 },
+    d1: { min: 60, max: 68, capMin: 59, capMax: 73, salary: 800, wageMin: 10 }
+  };
+  const yCfg = youthRangeByDiv[pDiv] || youthRangeByDiv.d1;
 
   const youthCurves = ['early', 'late', 'early', 'fragile'];
   const usedYouthNums = new Set([41, 42, 45, 47]);
@@ -2532,7 +2540,7 @@ function generateYouthAcademyCandidates() {
   for (let i = 0; i < 2; i++) {
     const pos = ALL_POSITIONS[randInt(0, ALL_POSITIONS.length - 1)];
     const curve = youthCurves[randInt(0, youthCurves.length - 1)];
-    const basePower = clamp(randInt(60, 68) + facilityBonus, 59, 73);
+    const basePower = clamp(randInt(yCfg.min, yCfg.max) + facilityBonus, yCfg.capMin, yCfg.capMax);
     const prospect = createPlayer(pos, basePower, false, usedNames, [16, 18], curve);
     prospect.isYouth = true;
     prospect.isYouthGraduate = true;
@@ -2540,8 +2548,8 @@ function generateYouthAcademyCandidates() {
     prospect.promotedFromYouth = false;
     prospect.seasonHistory = [];
     prospect.careerStats = { appearances: 0, goals: 0, assists: 0 };
-    prospect.salary = 800; // 最低年俸 £800K
-    prospect.wage = Math.max(10, Math.round(prospect.salary / 52));
+    prospect.salary = yCfg.salary;
+    prospect.wage = Math.max(yCfg.wageMin, Math.round(prospect.salary / 52));
     prospect.contractYears = 4;
     prospect.transferFee = 0;
     prospect.squadNumber = pickAvailableSquadNumber(pos, usedYouthNums);
