@@ -15845,6 +15845,29 @@ button.hidden,
   box-shadow: none;
 }
 
+.badge-comp-d3,
+.badge-comp-eng-d3 {
+  background: transparent;
+  color: #5eead4;
+  border: none;
+  box-shadow: none;
+}
+
+.badge-comp-d4,
+.badge-comp-eng-d4 {
+  background: transparent;
+  color: #bef264;
+  border: none;
+  box-shadow: none;
+}
+
+.badge-comp-eft {
+  background: transparent;
+  color: #fde047;
+  border: none;
+  box-shadow: none;
+}
+
 /* 過密日程アラートバッジ */
 .congested-alert-tag {
   display: inline-flex;
@@ -21250,6 +21273,34 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   background: rgba(51, 65, 85, 0.62) !important;
 }
 
+.day-card.match-comp-eng-d3,
+.day-card.match-comp-d3,
+.cal-day-cell.has-match.match-comp-eng-d3,
+.cal-day-cell.has-match.match-comp-d3 {
+  background: rgba(17, 94, 89, 0.40) !important;
+  border-color: rgba(45, 212, 191, 0.44) !important;
+}
+.day-card.match-comp-eng-d3:hover,
+.day-card.match-comp-d3:hover,
+.cal-day-cell.has-match.match-comp-eng-d3:hover,
+.cal-day-cell.has-match.match-comp-d3:hover {
+  background: rgba(17, 94, 89, 0.56) !important;
+}
+
+.day-card.match-comp-eng-d4,
+.day-card.match-comp-d4,
+.cal-day-cell.has-match.match-comp-eng-d4,
+.cal-day-cell.has-match.match-comp-d4 {
+  background: rgba(63, 98, 18, 0.40) !important;
+  border-color: rgba(163, 230, 53, 0.42) !important;
+}
+.day-card.match-comp-eng-d4:hover,
+.day-card.match-comp-d4:hover,
+.cal-day-cell.has-match.match-comp-eng-d4:hover,
+.cal-day-cell.has-match.match-comp-d4:hover {
+  background: rgba(63, 98, 18, 0.56) !important;
+}
+
 .day-card.match-comp-l-cup,
 .day-card.match-comp-lgc,
 .cal-day-cell.has-match.match-comp-l-cup,
@@ -21276,6 +21327,16 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 .cal-day-cell.has-match.match-comp-n-cup:hover,
 .cal-day-cell.has-match.match-comp-nat:hover {
   background: rgba(185, 28, 28, 0.48) !important;
+}
+
+.day-card.match-comp-eft,
+.cal-day-cell.has-match.match-comp-eft {
+  background: rgba(161, 98, 7, 0.38) !important;
+  border-color: rgba(250, 204, 21, 0.52) !important;
+}
+.day-card.match-comp-eft:hover,
+.cal-day-cell.has-match.match-comp-eft:hover {
+  background: rgba(161, 98, 7, 0.54) !important;
 }
 
 .day-card.match-comp-ect,
