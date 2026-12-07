@@ -1238,10 +1238,16 @@ function calculatePlayerMarketValue(player) {
     };
   }
   const baseMarketVal = calculateMarketValueFromOvrAndAge(ovr, age, contractYears, perfStats);
+  const injMult = typeof getInjuryMarketValueMultiplier === 'function'
+    ? getInjuryMarketValueMultiplier(player)
+    : 1.0;
+  let adjustedMarketVal = injMult < 1.0
+    ? clamp(Math.round((baseMarketVal * injMult) / 100) * 100, 100, 250000)
+    : baseMarketVal;
   if (isWchMarketBoostActive(player)) {
-    return clamp(Math.round((baseMarketVal * player.wchMarketBoost.mult) / 100) * 100, 100, 250000);
+    return clamp(Math.round((adjustedMarketVal * player.wchMarketBoost.mult) / 100) * 100, 100, 250000);
   }
-  return baseMarketVal;
+  return adjustedMarketVal;
 }
 
 /**
@@ -4014,10 +4020,11 @@ function ensurePlayerInjuryProneness(player) {
     ? normalizeGrowthCurveId(player.growthCurve || player.growthType)
     : (player.growthCurve || 'standard');
 
+  const hasMajorInj = Boolean(player.injuryHistory && player.injuryHistory.majorInjuryCount > 0);
   if (typeof player.injuryProneness === 'number' && !Number.isNaN(player.injuryProneness)) {
     if (normCurve === 'fragile_genius') {
       player.injuryProneness = clamp(Math.round(player.injuryProneness), 76, 96);
-    } else if (normCurve === 'steady_iron') {
+    } else if (normCurve === 'steady_iron' && !hasMajorInj) {
       player.injuryProneness = clamp(Math.round(player.injuryProneness), 10, 26);
     } else {
       player.injuryProneness = clamp(Math.round(player.injuryProneness), 10, 96);
@@ -4141,6 +4148,330 @@ function getInjuryAvailabilityFactor(scoreOrPlayer) {
 }
 
 /**
+ * 4段階の現実準拠・負傷重症度テーブル
+ */
+const INJURY_SEVERITY_TABLE = {
+  1: {
+    grade: 1,
+    label: '軽傷',
+    minDays: 3,
+    maxDays: 10,
+    diagnoses: ['打撲', 'ふくらはぎの張り', '太ももの張り', '足首の軽度ねんざ', '筋肉疲労'],
+    specialistBaseCostK: 0
+  },
+  2: {
+    grade: 2,
+    label: '中傷',
+    minDays: 14,
+    maxDays: 42,
+    diagnoses: ['ハムストリング肉離れ', '内転筋損傷', '足首靭帯損傷', '大腿四頭筋損傷', '鼠径部痛'],
+    specialistBaseCostK: 400
+  },
+  3: {
+    grade: 3,
+    label: '重傷',
+    minDays: 60,
+    maxDays: 120,
+    diagnoses: ['半月板損傷', '重度ハムストリング断裂', '中足骨骨折', '膝内側側副靭帯損傷', '肩関節脱臼'],
+    specialistBaseCostK: 900
+  },
+  4: {
+    grade: 4,
+    label: '超長期',
+    minDays: 150,
+    maxDays: 240,
+    diagnoses: ['前十字靭帯断裂', 'アキレス腱断裂', '脛骨疲労骨折'],
+    specialistBaseCostK: 1500
+  }
+};
+
+/**
+ * 選手の負傷履歴オブジェクトを補完
+ */
+function ensurePlayerInjuryHistory(player) {
+  if (!player) return null;
+  if (!player.injuryHistory || typeof player.injuryHistory !== 'object') {
+    player.injuryHistory = {
+      seasonInjuryDays: 0,
+      prevSeasonInjuryDays: 0,
+      seasonGrade2PlusCount: 0,
+      majorInjuryCount: 0,
+      lastMajorInjurySeason: null
+    };
+  } else {
+    const h = player.injuryHistory;
+    if (typeof h.seasonInjuryDays !== 'number' || Number.isNaN(h.seasonInjuryDays)) h.seasonInjuryDays = 0;
+    if (typeof h.prevSeasonInjuryDays !== 'number' || Number.isNaN(h.prevSeasonInjuryDays)) h.prevSeasonInjuryDays = 0;
+    if (typeof h.seasonGrade2PlusCount !== 'number' || Number.isNaN(h.seasonGrade2PlusCount)) h.seasonGrade2PlusCount = 0;
+    if (typeof h.majorInjuryCount !== 'number' || Number.isNaN(h.majorInjuryCount)) h.majorInjuryCount = 0;
+    if (h.lastMajorInjurySeason === undefined) h.lastMajorInjurySeason = null;
+  }
+  if (player.injuryType === undefined) player.injuryType = null;
+  if (typeof player.injuryGrade !== 'number') player.injuryGrade = 0;
+  if (typeof player.injuryInitialDays !== 'number') player.injuryInitialDays = 0;
+  if (typeof player.injurySpecialistUsed !== 'boolean') player.injurySpecialistUsed = false;
+  return player.injuryHistory;
+}
+
+/**
+ * 状況（公式戦/練習/代表）・疲労度・怪我体質から負傷の程度（Grade 1〜4）と診断名・日数を抽選
+ */
+function rollInjurySeverityAndDetails(player, context = {}) {
+  const source = context.source || 'match';
+  const fatigue = player && typeof player.fatigue === 'number' ? player.fatigue : 30;
+  const score = player ? ensurePlayerInjuryProneness(player) : 50;
+
+  let weights = source === 'intl'
+    ? [0.58, 0.34, 0.07, 0.01]
+    : [0.55, 0.33, 0.09, 0.03];
+
+  if (context.isPreseason) {
+    weights = [0.70, 0.25, 0.045, 0.005];
+  } else {
+    let shift = 0;
+    if (fatigue >= 65) shift += 0.06;
+    else if (fatigue >= 50) shift += 0.03;
+    if (score >= 75) shift += 0.06;
+    else if (score >= 60) shift += 0.03;
+    shift = Math.min(0.12, shift);
+    if (shift > 0) {
+      weights = [
+        Math.max(0.35, weights[0] - shift),
+        weights[1] + shift * 0.60,
+        weights[2] + shift * 0.28,
+        weights[3] + shift * 0.12
+      ];
+    }
+  }
+
+  const totalW = weights.reduce((a, b) => a + b, 0);
+  let r = Math.random() * totalW;
+  let grade = 1;
+  for (let i = 0; i < weights.length; i++) {
+    r -= weights[i];
+    if (r <= 0) {
+      grade = i + 1;
+      break;
+    }
+  }
+
+  const def = INJURY_SEVERITY_TABLE[grade] || INJURY_SEVERITY_TABLE[1];
+  const days = randInt(def.minDays, def.maxDays);
+  const weeks = Math.max(1, Math.ceil(days / 7));
+  const diagList = def.diagnoses || ['負傷'];
+  const diagnosis = diagList[randInt(0, diagList.length - 1)];
+
+  const divKey = context.division || (typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1');
+  const divScaleMap = { d4: 0.35, d3: 0.55, d2: 0.80, d1: 1.0 };
+  const divScale = divScaleMap[divKey] || 1.0;
+  const specialistCostK = def.specialistBaseCostK > 0
+    ? Math.max(100, Math.round((def.specialistBaseCostK * divScale) / 50) * 50)
+    : 0;
+
+  return {
+    grade: def.grade,
+    label: def.label,
+    diagnosis,
+    days,
+    weeks,
+    specialistCostK
+  };
+}
+
+/**
+ * 選手に負傷を適用し、負傷歴・能力変動・怪我しやすさ上昇を反映
+ */
+function applyPlayerInjury(player, injurySpec, options = {}) {
+  if (!player || !injurySpec) return null;
+  const hist = ensurePlayerInjuryHistory(player);
+  const grade = Number(injurySpec.grade || 1);
+  const specialistUsed = Boolean(options.specialistUsed && grade >= 2);
+
+  const rawDays = Math.max(1, Number(injurySpec.days || 7));
+  const finalDays = specialistUsed
+    ? Math.max(3, Math.round(rawDays * 0.75))
+    : rawDays;
+  const finalWeeks = Math.max(1, Math.ceil(finalDays / 7));
+
+  player.injuryDays = finalDays;
+  player.injuryWeeks = finalWeeks;
+  player.injuryType = injurySpec.diagnosis || '負傷';
+  player.injuryGrade = grade;
+  player.injuryInitialDays = finalDays;
+  player.injurySpecialistUsed = specialistUsed;
+
+  hist.seasonInjuryDays += finalDays;
+  if (grade >= 2) {
+    hist.seasonGrade2PlusCount += 1;
+  }
+  const curSeason = (typeof gameState !== 'undefined' && gameState && gameState.season) ? gameState.season : 1;
+  if (grade >= 3) {
+    hist.majorInjuryCount += 1;
+    hist.lastMajorInjurySeason = curSeason;
+  }
+
+  const oldOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(player) : 70;
+  const age = typeof player.age === 'number' ? player.age : 25;
+  const pos = String(player.primaryPosition || player.pos || 'CM').toUpperCase();
+  const isDefensivePos = ['GK', 'CB', 'LB', 'RB', 'SB', 'DM'].includes(pos);
+
+  let staDrop = 0;
+  let primaryDrop = 0;
+  let paceDrop = 0;
+  let driDrop = 0;
+  let proneGain = 0;
+
+  if (grade === 2) {
+    if (!specialistUsed && (age >= 28 || hist.seasonGrade2PlusCount >= 2) && Math.random() < 0.45) {
+      staDrop = 1;
+      paceDrop = 1;
+    }
+    if (hist.seasonGrade2PlusCount >= 2) {
+      proneGain = specialistUsed ? 1 : randInt(1, 2);
+    }
+  } else if (grade === 3) {
+    staDrop = (specialistUsed || age <= 23) ? 1 : randInt(1, 2);
+    paceDrop = staDrop;
+    primaryDrop = (specialistUsed && age <= 23) ? 0 : 1;
+    proneGain = specialistUsed ? randInt(1, 3) : randInt(3, 6);
+  } else if (grade >= 4) {
+    staDrop = specialistUsed ? randInt(1, 2) : randInt(2, 3);
+    primaryDrop = specialistUsed ? 1 : randInt(1, 2);
+    paceDrop = specialistUsed ? randInt(1, 2) : randInt(2, 4);
+    driDrop = specialistUsed ? 1 : randInt(1, 2);
+    proneGain = specialistUsed ? randInt(4, 6) : randInt(8, 12);
+  }
+
+  const prevAtk = player.atk || 50;
+  const prevDef = player.def || 50;
+  const prevSta = player.sta || 50;
+
+  if (staDrop > 0) {
+    player.sta = clamp(prevSta - staDrop, 25, 99);
+  }
+  if (primaryDrop > 0) {
+    if (isDefensivePos) {
+      player.def = clamp(prevDef - primaryDrop, 25, 99);
+    } else {
+      player.atk = clamp(prevAtk - primaryDrop, 25, 99);
+    }
+  }
+
+  const attrs = typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(player) : player.attributes;
+  if (attrs && typeof attrs === 'object') {
+    player.attributes = attrs;
+    if (staDrop > 0 && typeof attrs.stamina === 'number') {
+      attrs.stamina = clamp(attrs.stamina - staDrop, 25, 99);
+    }
+    if (paceDrop > 0 && typeof attrs.pace === 'number') {
+      attrs.pace = clamp(attrs.pace - paceDrop, 25, 99);
+    }
+    if (driDrop > 0 && typeof attrs.dribbling === 'number') {
+      attrs.dribbling = clamp(attrs.dribbling - driDrop, 25, 99);
+    }
+    if (primaryDrop > 0) {
+      if (isDefensivePos && typeof attrs.defending === 'number') {
+        attrs.defending = clamp(attrs.defending - primaryDrop, 25, 99);
+      } else if (!isDefensivePos && typeof attrs.finishing === 'number') {
+        attrs.finishing = clamp(attrs.finishing - primaryDrop, 25, 99);
+      }
+    }
+  }
+
+  const prevProne = ensurePlayerInjuryProneness(player);
+  if (proneGain > 0) {
+    player.injuryProneness = clamp(prevProne + proneGain, 10, 96);
+  }
+
+  const newOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(player) : oldOvr;
+  if (typeof player.ovr === 'number') {
+    player.ovr = newOvr;
+  }
+
+  const aftermath = {
+    grade,
+    finalDays,
+    finalWeeks,
+    specialistUsed,
+    oldOvr,
+    newOvr,
+    ovrDelta: newOvr - oldOvr,
+    staDelta: (player.sta || 50) - prevSta,
+    atkDelta: (player.atk || 50) - prevAtk,
+    defDelta: (player.def || 50) - prevDef,
+    proneDelta: (player.injuryProneness || prevProne) - prevProne
+  };
+  player.lastInjuryAftermath = aftermath;
+  return aftermath;
+}
+
+/**
+ * 現在の負傷離脱状態と過去の負傷歴に基づく市場価値補正倍率（0.45〜1.00）を算出
+ */
+function getInjuryMarketValueMultiplier(player) {
+  if (!player) return 1.0;
+  let activeMult = 1.0;
+  const days = (typeof player.injuryDays === 'number' && player.injuryDays > 0)
+    ? player.injuryDays
+    : ((player.injuryWeeks || 0) * 7);
+
+  if (days > 10 && days <= 45) {
+    const t = clamp((days - 10) / 35, 0, 1);
+    activeMult = 0.92 - t * 0.07; // 0.92 .. 0.85
+  } else if (days > 45 && days <= 120) {
+    const t = clamp((days - 45) / 75, 0, 1);
+    activeMult = 0.80 - t * 0.10; // 0.80 .. 0.70
+  } else if (days > 120) {
+    const t = clamp((days - 120) / 120, 0, 1);
+    activeMult = 0.65 - t * 0.10; // 0.65 .. 0.55
+  }
+
+  const h = (player.injuryHistory && typeof player.injuryHistory === 'object') ? player.injuryHistory : null;
+  let histMult = 1.0;
+  if (h) {
+    const recentDays = (h.seasonInjuryDays || 0) + (h.prevSeasonInjuryDays || 0);
+    const majorCnt = h.majorInjuryCount || 0;
+    if (recentDays >= 180 || majorCnt >= 2) {
+      histMult = 0.80;
+    } else if (recentDays >= 100 || majorCnt >= 1) {
+      histMult = 0.88;
+    } else if (recentDays >= 60) {
+      histMult = 0.94;
+    }
+  }
+
+  const prone = (typeof player.injuryProneness === 'number' && !Number.isNaN(player.injuryProneness))
+    ? player.injuryProneness
+    : 50;
+  if (prone >= 75) {
+    histMult *= 0.95;
+  }
+
+  return Number(clamp(activeMult * histMult, 0.45, 1.00).toFixed(3));
+}
+
+/**
+ * シーズン終了時の負傷履歴ローリング＆健康稼働によるリスク回復
+ */
+function rollSeasonEndInjuryHistoryDecay(player) {
+  if (!player) return;
+  const h = ensurePlayerInjuryHistory(player);
+  const prevG2 = h.seasonGrade2PlusCount || 0;
+  h.prevSeasonInjuryDays = h.seasonInjuryDays || 0;
+  h.seasonInjuryDays = 0;
+  h.seasonGrade2PlusCount = 0;
+
+  if ((player.appearances || 0) >= 25 && prevG2 === 0) {
+    if (h.majorInjuryCount > 0) {
+      h.majorInjuryCount = Math.max(0, h.majorInjuryCount - 1);
+    }
+    if (typeof player.injuryProneness === 'number') {
+      player.injuryProneness = clamp(player.injuryProneness - 2, 10, 96);
+    }
+  }
+}
+
+/**
  * 負傷離脱期間をメタ表現（節・試合）を使わず自然な表現へ整形
  */
 function formatPlayerInjuryDurationText(player) {
@@ -4149,6 +4480,9 @@ function formatPlayerInjuryDurationText(player) {
     ? player.injuryDays
     : ((player.injuryWeeks || 0) * 7);
   if (days <= 0) return '';
+  if (days >= 60) {
+    return `あと約${Math.max(2, Math.round(days / 30))}か月（${days}日）`;
+  }
   if (days >= 14) {
     return `あと約${Math.max(2, Math.round(days / 7))}週間`;
   }
@@ -4161,6 +4495,7 @@ function formatPlayerInjuryDurationText(player) {
 function ensurePlayerRealismFields(player, isStarterHint = false) {
   if (!player) return;
   ensurePlayerInjuryProneness(player);
+  ensurePlayerInjuryHistory(player);
   if (!player.squadStatus) {
     const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(player) : 70;
     if (player.isYouth || player.age <= 20) player.squadStatus = 'prospect';
@@ -5963,5 +6298,14 @@ function calculateClubSquadNumberMerchBonus(club) {
   }
   const clamped = Math.max(0, Math.min(12, bonusPct));
   return { bonusPct: clamped, mult: 1 + (clamped / 100) };
+}
+
+if (typeof window !== 'undefined') {
+  window.INJURY_SEVERITY_TABLE = INJURY_SEVERITY_TABLE;
+  window.ensurePlayerInjuryHistory = ensurePlayerInjuryHistory;
+  window.rollInjurySeverityAndDetails = rollInjurySeverityAndDetails;
+  window.applyPlayerInjury = applyPlayerInjury;
+  window.getInjuryMarketValueMultiplier = getInjuryMarketValueMultiplier;
+  window.rollSeasonEndInjuryHistoryDecay = rollSeasonEndInjuryHistoryDecay;
 }
 

@@ -569,6 +569,11 @@ function applyPostMatchPlayerFatigue(club, playedStarters = null, playedSubs = [
       }
     }
   });
+
+  if (typeof processMatchInjuriesForClub === 'function') {
+    const playedList = [...starters, ...(playedSubs || [])];
+    processMatchInjuriesForClub(club, playedList, { isPreseasonMatch });
+  }
 }
 
 /**
@@ -653,6 +658,13 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       isHome ? cupRatings.homeStarters : cupRatings.awayStarters,
       isHome ? cupRatings.homeSubs : cupRatings.awaySubs
     );
+    if (oppClub && Array.isArray(oppClub.players) && oppClub.players.length > 0 && typeof processMatchInjuriesForClub === 'function') {
+      const oppPlayed = [
+        ...(isHome ? (cupRatings.awayStarters || []) : (cupRatings.homeStarters || [])),
+        ...(isHome ? (cupRatings.awaySubs || []) : (cupRatings.homeSubs || []))
+      ];
+      processMatchInjuriesForClub(oppClub, oppPlayed, { isPreseasonMatch: true });
+    }
 
     const myScore = isHome ? homeScore : awayScore;
     const oppScore = isHome ? awayScore : homeScore;
@@ -855,6 +867,13 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       isHome ? cupRatings.homeStarters : cupRatings.awayStarters,
       isHome ? cupRatings.homeSubs : cupRatings.awaySubs
     );
+    if (oppClub && Array.isArray(oppClub.players) && oppClub.players.length > 0 && typeof processMatchInjuriesForClub === 'function') {
+      const oppPlayed = [
+        ...(isHome ? (cupRatings.awayStarters || []) : (cupRatings.homeStarters || [])),
+        ...(isHome ? (cupRatings.awaySubs || []) : (cupRatings.homeSubs || []))
+      ];
+      processMatchInjuriesForClub(oppClub, oppPlayed, { isPreseasonMatch: false });
+    }
 
     const myScore = isHome ? homeScore : awayScore;
     const oppScore = isHome ? awayScore : homeScore;
@@ -978,6 +997,13 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       isHome ? poRatings.homeStarters : poRatings.awayStarters,
       isHome ? poRatings.homeSubs : poRatings.awaySubs
     );
+    if (oppClub && Array.isArray(oppClub.players) && oppClub.players.length > 0 && typeof processMatchInjuriesForClub === 'function') {
+      const oppPlayed = [
+        ...(isHome ? (poRatings.awayStarters || []) : (poRatings.homeStarters || [])),
+        ...(isHome ? (poRatings.awaySubs || []) : (poRatings.homeSubs || []))
+      ];
+      processMatchInjuriesForClub(oppClub, oppPlayed, { isPreseasonMatch: false });
+    }
 
     const myScore = isHome ? homeScore : awayScore;
     const oppScore = isHome ? awayScore : homeScore;
@@ -1115,6 +1141,13 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     isHome ? cupFinalRatings.homeStarters : cupFinalRatings.awayStarters,
     isHome ? cupFinalRatings.homeSubs : cupFinalRatings.awaySubs
   );
+  if (oppClub && Array.isArray(oppClub.players) && oppClub.players.length > 0 && typeof processMatchInjuriesForClub === 'function') {
+    const oppPlayed = [
+      ...(isHome ? (cupFinalRatings.awayStarters || []) : (cupFinalRatings.homeStarters || [])),
+      ...(isHome ? (cupFinalRatings.awaySubs || []) : (cupFinalRatings.homeSubs || []))
+    ];
+    processMatchInjuriesForClub(oppClub, oppPlayed, { isPreseasonMatch: false });
+  }
 
   currentDay.played = true;
 
