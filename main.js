@@ -3780,14 +3780,22 @@ function triggerYouthAwakeningEvent() {
  */
 function triggerSupporterPetitionEvent() {
   const playerClub = getPlayerClub();
-  const investCost = 1200; // £1.2M
+  const pDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
+  const scaleByDiv = {
+    d4: { investCost: 250, gainSup: 220, dropSup: 60 },
+    d3: { investCost: 500, gainSup: 350, dropSup: 90 },
+    d2: { investCost: 850, gainSup: 480, dropSup: 120 },
+    d1: { investCost: 1200, gainSup: 600, dropSup: 150 }
+  };
+  const evScale = scaleByDiv[pDiv] || scaleByDiv.d1;
+  const investCost = evScale.investCost;
   const curFans = playerClub.supporters || 18000;
   const gainDeltaText = typeof formatGlobalFansDelta === 'function'
-    ? formatGlobalFansDelta(curFans + 600, 600)
-    : '+600人';
+    ? formatGlobalFansDelta(curFans + evScale.gainSup, evScale.gainSup)
+    : `+${evScale.gainSup}人`;
   const dropDeltaText = typeof formatGlobalFansDelta === 'function'
-    ? formatGlobalFansDelta(Math.max(1000, curFans - 150), -150)
-    : '-150人';
+    ? formatGlobalFansDelta(Math.max(1000, curFans - evScale.dropSup), -evScale.dropSup)
+    : `-${evScale.dropSup}人`;
 
   const detailHtml = `
     <div class="gm-modal-flat-list">
@@ -3816,9 +3824,9 @@ function triggerSupporterPetitionEvent() {
           playerClub.funds -= investCost;
           if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
           if (typeof adjustClubSupporters === 'function') {
-            adjustClubSupporters(playerClub, 600);
+            adjustClubSupporters(playerClub, evScale.gainSup);
           } else {
-            playerClub.supporters = Math.min(75000, (playerClub.supporters || 18000) + 600);
+            playerClub.supporters = Math.min(75000, (playerClub.supporters || 18000) + evScale.gainSup);
           }
           if (typeof addDailyLog === 'function') {
             addDailyLog(`【スタジアム設備拡張】${formatMoney(investCost)} を投資し、ファン層が拡大しました（${gainDeltaText}）。`);
@@ -3838,7 +3846,11 @@ function triggerSupporterPetitionEvent() {
         label: `予算温存のため見送る（ファン ${dropDeltaText}）`,
         className: 'btn btn-secondary',
         onClick: () => {
-          playerClub.supporters = Math.max(1000, playerClub.supporters - 150);
+          if (typeof adjustClubSupporters === 'function') {
+            adjustClubSupporters(playerClub, -evScale.dropSup);
+          } else {
+            playerClub.supporters = Math.max(1000, playerClub.supporters - evScale.dropSup);
+          }
           if (typeof addDailyLog === 'function') {
             addDailyLog(`【スタジアム設備拡張見送り】予算温存のため改修を見送りました（ファン ${dropDeltaText}）。`);
           }
@@ -4787,7 +4799,7 @@ function showFacilityInfoPopup(facilityKey) {
   if (!def) return;
   const lv = (gameState.facilities && gameState.facilities[facilityKey]) || 1;
   const isMax = lv >= def.maxLevel;
-  const nextCost = isMax ? 0 : def.costs[lv];
+  const nextCost = isMax ? 0 : getFacilityUpgradeCost(facilityKey, lv);
   const curEffect = typeof def.getEffectText === 'function' ? def.getEffectText(lv) : '';
   const nextEffect = typeof def.getNextEffectText === 'function' ? def.getNextEffectText(lv) : (isMax ? '最大レベル達成済' : '効果増大');
 
@@ -8829,13 +8841,14 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
     buyerClubName = mega.name;
     buyerClubCountry = mega.country;
   } else if (realisticDomestic.length > 0) {
-    // 2部プレイヤーや低OVR選手には2部・1部下位が自然な割合で選ばれるよう同格帯をやや優先
-    const sameTier = realisticDomestic.filter(c => isClubSecondDivision(c) === isClubSecondDivision(playerClub));
+    // 所属ディビジョンと一致する国内クラブをやや優先（下部では同格帯、1部では1部中心）
+    const playerDivKey = typeof getClubDivision === 'function' ? getClubDivision(playerClub) : 'd1';
+    const sameTier = realisticDomestic.filter(c => (typeof getClubDivision === 'function' ? getClubDivision(c) : 'd1') === playerDivKey);
     const pool = (sameTier.length > 0 && Math.random() < 0.6) ? sameTier : realisticDomestic;
     selectedCpuClub = pool[randInt(0, pool.length - 1)];
   } else if (allLeagueClubs.length > 0) {
-    // フォールバック：対象金額を支払える格上のクラブ（D1）を優先、それ以外は2部クラブを選んで金額をキャップ
-    const d1Fallback = allLeagueClubs.filter(c => !isClubSecondDivision(c));
+    // フォールバック：対象金額を支払える格上のクラブ（D1）を優先、それ以外は全体から金額キャップ
+    const d1Fallback = allLeagueClubs.filter(c => (typeof getClubDivision === 'function' ? getClubDivision(c) : 'd1') === 'd1');
     const fallbackPool = (offerFee > 15000 && d1Fallback.length > 0) ? d1Fallback : allLeagueClubs;
     selectedCpuClub = fallbackPool[randInt(0, fallbackPool.length - 1)];
   } else {
@@ -8846,7 +8859,8 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
 
   if (selectedCpuClub) {
     buyerClubName = selectedCpuClub.name;
-    buyerClubCountry = isClubSecondDivision(selectedCpuClub) ? 'ENG-D2' : 'ENG-D1';
+    const buyerDivKey = typeof getClubDivision === 'function' ? getClubDivision(selectedCpuClub) : 'd1';
+    buyerClubCountry = typeof getDivisionCode === 'function' ? getDivisionCode(buyerDivKey) : 'ENG-D1';
     buyerClubId = selectedCpuClub.id;
     const clubMax = getClubRealisticMaxTransferFee(selectedCpuClub);
     if (offerFee > clubMax) {
@@ -9312,16 +9326,22 @@ function evaluateIncomingPersonalTermsAgreement(playerClub, target, offer) {
   if ((target.contractYears || 2) <= 1 || !target.isStarter) prob += 0.06;
   if (offer.isLoanOffer && ((target.age || 24) <= 22 || !target.isStarter)) prob += 0.10;
 
-  const isPlayerD1 = typeof isClubSecondDivision === 'function' ? !isClubSecondDivision(playerClub) : true;
-  const isBuyerD2 = offer.buyerClubCountry === 'ENG-D2' || (buyer && typeof isClubSecondDivision === 'function' && isClubSecondDivision(buyer));
-  if (isPlayerD1 && isBuyerD2 && ovr >= 74) prob -= 0.30;
+  const divOrder = { d1: 1, d2: 2, d3: 3, d4: 4 };
+  const playerDivKey = typeof getClubDivision === 'function' ? getClubDivision(playerClub) : 'd1';
+  let buyerDivKey = buyer ? (typeof getClubDivision === 'function' ? getClubDivision(buyer) : 'd1') : null;
+  if (!buyerDivKey && typeof offer.buyerClubCountry === 'string' && offer.buyerClubCountry.startsWith('ENG-D')) {
+    buyerDivKey = offer.buyerClubCountry.replace('ENG-', '').toLowerCase();
+  }
+  const isStepDownMove = Boolean(buyerDivKey && (divOrder[buyerDivKey] || 1) > (divOrder[playerDivKey] || 1));
+  const stepDownOvrThreshold = playerDivKey === 'd1' ? 74 : (playerDivKey === 'd2' ? 68 : 62);
+  if (isStepDownMove && ovr >= stepDownOvrThreshold) prob -= 0.30;
   if (target.isStarter && (target.morale || 70) >= 80 && !target.transferListed) prob -= 0.16;
   if ((target.age || 24) >= 30 && target.isStarter && !target.transferListed) prob -= 0.12;
 
   prob = clamp(prob, 0.20, 0.97);
   const agreed = Math.random() < prob;
   let rejectReason = '相手クラブとの年俸・待遇条件が折り合わず破談';
-  if (isPlayerD1 && isBuyerD2 && ovr >= 74) {
+  if (isStepDownMove && ovr >= stepDownOvrThreshold) {
     rejectReason = '下位ディビジョンへの移籍に選手が難色を示し破談';
   } else if (target.isStarter && !target.transferListed) {
     rejectReason = '選手本人が現クラブでのプレー継続を希望し破談';
@@ -10369,6 +10389,28 @@ function releaseRosterPlayer(playerId) {
 }
 
 /**
+ * 所属ディビジョンと現在レベルに応じた施設改修費用を返す
+ */
+function getFacilityUpgradeCost(facilityKey, currentLv, divisionOverride = null) {
+  const def = FACILITY_DEFINITIONS[facilityKey];
+  if (!def || !Array.isArray(def.costs)) return 0;
+  const lv = Number(currentLv || 1);
+  if (lv >= def.maxLevel) return 0;
+  const baseCost = def.costs[lv] || 0;
+  const div = divisionOverride || (typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1');
+  if (div === 'd1') return baseCost;
+  let mult = 1.0;
+  if (lv <= 1) {
+    mult = div === 'd4' ? 0.22 : (div === 'd3' ? 0.42 : 0.70);
+  } else if (lv === 2) {
+    mult = div === 'd4' ? 0.40 : (div === 'd3' ? 0.58 : 0.80);
+  } else {
+    mult = div === 'd4' ? 0.75 : (div === 'd3' ? 0.82 : 0.90);
+  }
+  return Math.max(500, Math.round((baseCost * mult) / 50) * 50);
+}
+
+/**
  * クラブ施設（スタジアム / トレーニング＆メディカル / グローバルスカウト網）をアップグレードする
  */
 function upgradeFacility(facilityKey) {
@@ -10387,7 +10429,8 @@ function upgradeFacility(facilityKey) {
   const currentLv = gameState.facilities[facilityKey] || 1;
   if (currentLv >= def.maxLevel) return;
 
-  const cost = def.costs[currentLv];
+  const pDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
+  const cost = getFacilityUpgradeCost(facilityKey, currentLv, pDiv);
   if (playerClub.funds < cost) return;
 
   playerClub.funds -= cost;
@@ -10396,10 +10439,12 @@ function upgradeFacility(facilityKey) {
   gameState.facilities[facilityKey] = nextLv;
 
   if (facilityKey === 'stadium') {
+    const supGainByDiv = { d4: 350, d3: 650, d2: 1050, d1: 1500 };
+    const supGain = supGainByDiv[pDiv] || 1500;
     if (typeof adjustClubSupporters === 'function') {
-      adjustClubSupporters(playerClub, 1500);
+      adjustClubSupporters(playerClub, supGain);
     } else {
-      playerClub.supporters = Math.min(75000, (playerClub.supporters || 18000) + 1500);
+      playerClub.supporters = Math.min(75000, (playerClub.supporters || 18000) + supGain);
     }
     addDailyLog(`【商業設備改修】スタジアム周辺・商業設備を Lv.${nextLv} へ拡充しました（サポーター上限拡大・物販効率UP・新規ファン獲得）。`);
   } else if (facilityKey === 'scouting') {
@@ -10412,9 +10457,13 @@ function upgradeFacility(facilityKey) {
     for (const y of (gameState.youthCandidates || [])) usedNames.add(y.name);
 
     const scoutingBonusOvr = (nextLv - 1) * 2;
+    const minBandByDiv = { d4: 50, d3: 55, d2: 60, d1: 64 };
+    const maxBandByDiv = { d4: 59, d3: 64, d2: 69, d1: 74 };
+    const baseMin = minBandByDiv[pDiv] || 64;
+    const baseMax = maxBandByDiv[pDiv] || 74;
     for (let i = 0; i < 2; i++) {
       const pos = ALL_POSITIONS[randInt(0, ALL_POSITIONS.length - 1)];
-      const baseTarget = clamp(randInt(64 + scoutingBonusOvr, 74 + scoutingBonusOvr), 58, 86);
+      const baseTarget = clamp(randInt(baseMin + scoutingBonusOvr, baseMax + scoutingBonusOvr), 46, 86);
       const age = randInt(19, 28);
       const candidate = createPlayer(pos, baseTarget, false, usedNames, [age, age]);
       candidate.isFreeAgent = true;
@@ -15985,9 +16034,9 @@ function renderGmDuties() {
   const canPromote = topCount < MAX_SQUAD_SIZE;
   const f = gameState.facilities || { stadium: 1, training: 1, scouting: 1 };
   const minUpgradeCost = Math.min(
-    f.stadium < 5 ? FACILITY_DEFINITIONS.stadium.costs[f.stadium] : Infinity,
-    f.training < 5 ? FACILITY_DEFINITIONS.training.costs[f.training] : Infinity,
-    f.scouting < 5 ? FACILITY_DEFINITIONS.scouting.costs[f.scouting] : Infinity
+    f.stadium < 5 ? getFacilityUpgradeCost('stadium', f.stadium) : Infinity,
+    f.training < 5 ? getFacilityUpgradeCost('training', f.training) : Infinity,
+    f.scouting < 5 ? getFacilityUpgradeCost('scouting', f.scouting) : Infinity
   );
 
   let optionalDuty = null;
@@ -16722,7 +16771,7 @@ function renderFacilitiesAndYouth() {
       const def = FACILITY_DEFINITIONS[key];
       const lv = f[key] || 1;
       const isMax = lv >= def.maxLevel;
-      const nextCost = isMax ? 0 : def.costs[lv];
+      const nextCost = isMax ? 0 : getFacilityUpgradeCost(facilityKey, lv);
       const canAfford = !isMax && playerClub.funds >= nextCost && !gameState.isGameOver && !gameState.isSimulating;
 
       let pipsHtml = '';
@@ -19788,6 +19837,12 @@ function renderIntroClubDetail() {
       ? CLUB_SELECT_CATEGORIES[catKey]
       : { label: '中位定着', badgeClass: 'cat-mid-table' });
 
+  const defaultStId = typeof getDefaultStadiumIdForClub === 'function'
+    ? getDefaultStadiumIdForClub(club, club.division || 'd1')
+    : 'heritage_ground';
+  const stPreset = (typeof STADIUM_PRESETS !== 'undefined' ? STADIUM_PRESETS : []).find(p => p.id === defaultStId);
+  const stadiumText = stPreset ? `${stPreset.name} (${Number(stPreset.capacity || 20000).toLocaleString()}席)` : 'ヘリテージ・ブリック・グラウンド (20,000席)';
+
   detailEl.innerHTML = `
     <div class="detail-header-card">
       <div class="detail-title-row">
@@ -19827,6 +19882,10 @@ function renderIntroClubDetail() {
     <div class="detail-tactic-box">
       <span class="detail-tactic-label">初期戦術方針:</span>
       <strong class="detail-tactic-name mono">${tacticDef.name}</strong>
+    </div>
+    <div class="detail-tactic-box">
+      <span class="detail-tactic-label">初期本拠地:</span>
+      <strong class="detail-tactic-name mono">${stadiumText}</strong>
     </div>
   `;
 
