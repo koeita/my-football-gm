@@ -826,6 +826,103 @@ console.log(JSON.stringify({
         self.assertTrue(data['hasD3Offer'])
         self.assertTrue(data['timelineHasD4'])
 
+    def test_13_e2e_debug_regressions_gm_transfer_crisis_timeline(self):
+        """デバッグで検出した軽量クラブ参照・GMオファー就任・解任再建・年表確定・D3/D4/EFTカレンダー色クラスを検証"""
+        script = r"""
+const _origGet = document.getElementById;
+document.getElementById = function(id) {
+  const el = _origGet.call(this, id);
+  if (el && !el.removeAttribute) el.removeAttribute = function() {};
+  if (el && !el.querySelector) el.querySelector = function() { return null; };
+  if (el && !el.querySelectorAll) el.querySelectorAll = function() { return []; };
+  if (el && el.style && !el.style.setProperty) el.style.setProperty = function() {};
+  return el;
+};
+
+// 1. D4優勝で renderMarket() を呼ばない状態でも processSeasonEnd(true) により D3 ステップアップオファーが出現し、年表が「優勝・昇格」になること
+setupNewGame('l2_01');
+const gs = gameState;
+const activeClubs = getActivePlayerLeagueClubs();
+activeClubs.forEach((c, idx) => {
+  c.played = 46;
+  c.pts = 100 - idx * 2;
+  c.gd = 45 - idx;
+  c.gf = 75 - idx;
+  c.wins = 30;
+  c.draws = 10;
+  c.losses = 6;
+});
+gs.currentWeek = 46;
+processSeasonEnd(true);
+const timelineEntry = (gs.clubHallOfFame && gs.clubHallOfFame.seasonTimeline || []).slice(-1)[0];
+const pendingOffers = gs.pendingGmJobOffers || [];
+const d3Offer = pendingOffers.find(o => o.division === 'd3');
+
+// 2. 軽量状態だった D3 クラブへの GM オファー受諾（acceptGmJobOffer）が正しく動作すること
+let acceptOk = false;
+let acceptedDiv = null;
+let acceptedRosterLen = 0;
+let multiPlayerCount = 0;
+if (d3Offer) {
+  acceptOk = acceptGmJobOffer(d3Offer.clubId);
+  const newPc = getPlayerClub();
+  acceptedDiv = getPlayerDivision();
+  acceptedRosterLen = newPc && Array.isArray(newPc.players) ? newPc.players.length : 0;
+  multiPlayerCount = getAllEnglishLeagueClubs().filter(c => c.isPlayer).length;
+}
+
+// 3. 軽量クラブを含む再建オファー（handleBoardRelegationRestart）でロスターが展開されること
+setupNewGame('c01');
+const d4Target = gameState.competitions.leagueTwo.clubs.find(c => !c.players);
+handleBoardRelegationRestart(d4Target.id);
+const restartedClub = getPlayerClub();
+const restartedDiv = getPlayerDivision();
+const restartedRosterLen = restartedClub && Array.isArray(restartedClub.players) ? restartedClub.players.length : 0;
+
+// 4. D4・D3・EFT のカレンダー＆週間スケジュール色クラス出力確認
+setupNewGame('l2_01');
+renderMonthCalendar();
+const calD4Html = document.getElementById('calendar-days-grid').innerHTML;
+const r1EftDay = gameState.calendar.find(d => d.isCupMatchDay && d.cupCompType === 'leagueTrophy' && d.cupRoundKey === 'R1');
+if (r1EftDay) gameState.currentDayIndex = r1EftDay.dayIndex;
+renderWeeklySchedule();
+const weeklyEftHtml = document.getElementById('weekly-schedule-track').innerHTML;
+
+setupNewGame('l1_01');
+renderMonthCalendar();
+const calD3Html = document.getElementById('calendar-days-grid').innerHTML;
+
+console.log(JSON.stringify({
+  timelineOutcome: timelineEntry ? timelineEntry.outcomeLabel : null,
+  hasD3Offer: Boolean(d3Offer),
+  acceptOk,
+  acceptedDiv,
+  acceptedRosterLen,
+  multiPlayerCount,
+  restartedOk: Boolean(restartedClub && restartedClub.id === d4Target.id),
+  restartedDiv,
+  restartedRosterLen,
+  calD4HasEngD4: calD4Html.includes('match-comp-eng-d4'),
+  calD4HasEft: calD4Html.includes('match-comp-eft') && calD4Html.includes('badge-comp-eft'),
+  weeklyHasEft: weeklyEftHtml.includes('match-comp-eft') && weeklyEftHtml.includes('badge-comp-eft'),
+  calD3HasEngD3: calD3Html.includes('match-comp-eng-d3'),
+}));
+"""
+        data = json.loads(run_vm_test(script).strip())
+        self.assertEqual(data['timelineOutcome'], '優勝・昇格')
+        self.assertTrue(data['hasD3Offer'])
+        self.assertTrue(data['acceptOk'])
+        self.assertEqual(data['acceptedDiv'], 'd3')
+        self.assertGreaterEqual(data['acceptedRosterLen'], 18)
+        self.assertEqual(data['multiPlayerCount'], 1)
+        self.assertTrue(data['restartedOk'])
+        self.assertEqual(data['restartedDiv'], 'd4')
+        self.assertGreaterEqual(data['restartedRosterLen'], 18)
+        self.assertTrue(data['calD4HasEngD4'])
+        self.assertTrue(data['calD4HasEft'])
+        self.assertTrue(data['weeklyHasEft'])
+        self.assertTrue(data['calD3HasEngD3'])
+
 
 if __name__ == '__main__':
     unittest.main()

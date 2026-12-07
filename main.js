@@ -5456,7 +5456,7 @@ function processSeasonEnd(isSkipped = false) {
   };
 
   switchTab('office');
-  const seasonDivLabel = wasInD2 ? 'ENG-D2' : 'ENG-D1';
+  const seasonDivLabel = typeof getDivisionCode === 'function' ? getDivisionCode(wasDiv) : (wasInD2 ? 'ENG-D2' : 'ENG-D1');
   let playedVictoryCin = false;
   if (playerRank === 1 && typeof generateEventSnsReactions === 'function') {
     generateEventSnsReactions('trophy_championship', { club: playerClub, season: gameState.season, rank: playerRank });
@@ -5521,6 +5521,18 @@ function processSeasonEnd(isSkipped = false) {
   const promoRelResult = (typeof evaluatePromotionAndRelegation === 'function')
     ? evaluatePromotionAndRelegation()
     : ((typeof processPromotionAndRelegation === 'function') ? processPromotionAndRelegation() : null);
+  if (promoRelResult && gameState.clubHallOfFame && Array.isArray(gameState.clubHallOfFame.seasonTimeline)) {
+    const curTimelineEntry = gameState.clubHallOfFame.seasonTimeline.find(
+      item => item && item.season === finishedSeasonNum && item.clubId === (playerClub ? playerClub.id : '')
+    );
+    if (curTimelineEntry) {
+      if (promoRelResult.isPlayerPromoted) {
+        curTimelineEntry.outcomeLabel = Number(playerRank || 1) === 1 ? '優勝・昇格' : '昇格決定';
+      } else if (promoRelResult.isPlayerRelegated) {
+        curTimelineEntry.outcomeLabel = '降格決定';
+      }
+    }
+  }
   if (promoRelResult && promoRelResult.playoffs) {
     const poOrder = [
       { key: 'd2', code: 'ENG-D2' },
@@ -5581,7 +5593,7 @@ function processSeasonEnd(isSkipped = false) {
     }
     const isD1ToD2Drop = (pFromDiv === 'd1' && pToDiv === 'd2');
     const dropDesc = isD1ToD2Drop
-      ? `今シーズンの成績不振により、当クラブは${pToName}（${pToCode}）への降格が決定いたしました。理事会は極めて遺憾の意を表明するとともに、来季1年での「ファーストディビジョン（ENG-D1）復帰（3位以内自動昇格）」を絶対厳命といたします。達成できなかった場合は即時解任となります。`
+      ? `今シーズンの成績不振により、当クラブは${pToName}（${pToCode}）への降格が決定いたしました。理事会は極めて遺憾の意を表明するとともに、来季1年での「ファーストディビジョン（ENG-D1）復帰（2位以内自動昇格・3〜6位PO制覇）」を絶対厳命といたします。達成できなかった場合は即時解任となります。`
       : `今シーズンの成績不振により、当クラブは${pToName}（${pToCode}）への降格が決定いたしました。来季は${pFromCode}への早期復帰を目指し、チーム再建を図ります。`;
     showGmModal({
       allowDuringSkip: true,
@@ -5668,7 +5680,7 @@ function processSeasonEnd(isSkipped = false) {
         category: 'BOARD OF DIRECTORS / DISMISSAL NOTICE',
         title: '【GM解任通告】1年でのファーストディビジョン復帰失敗',
         description: `セカンドディビジョン ${playerRank}位 に終わり、理事会より厳命されていた「ファーストディビジョン（ENG-D1）復帰」を達成できませんでした。本日付でGM契約解除・退任となります。`,
-        detailHtml: `最終順位: ENG-D2 ${playerRank}位（昇格ライン: 3位以内）`,
+        detailHtml: `最終順位: ENG-D2 ${playerRank}位（自動昇格2位以内・3〜6位PO制覇）`,
         actions: [
           {
             label: '結果を受け入れる',
@@ -6066,7 +6078,9 @@ function triggerLoanListingOffers(force = false) {
   if (gameState.incomingOffers.some(o => o.playerId === target.id)) return false;
 
   const ovrVal = getPlayerOverallRating(target);
-  const allManaged = (typeof getAllManagedLeagueClubs === 'function' ? getAllManagedLeagueClubs() : (gameState.clubs || []))
+  const allManaged = (typeof getAllEnglishLeagueClubs === 'function'
+    ? getAllEnglishLeagueClubs()
+    : (typeof getAllManagedLeagueClubs === 'function' ? getAllManagedLeagueClubs() : (gameState.clubs || [])))
     .filter(c => c && !c.isPlayer && c.id !== playerClub.id);
   const resolveDiv = (c) => (typeof getClubDivision === 'function' ? getClubDivision(c) : 'd1');
   const d1Clubs = allManaged.filter(c => resolveDiv(c) === 'd1');
@@ -26631,7 +26645,7 @@ function handleBoardRelegationRestart(newClubId) {
     modal.classList.add('hidden');
     setBodyModalLock(false);
   }
-  const allClubs = getAllManagedLeagueClubs();
+  const allClubs = typeof getAllEnglishLeagueClubs === 'function' ? getAllEnglishLeagueClubs() : getAllManagedLeagueClubs();
   const nextClub = allClubs.find(c => c && c.id === newClubId);
   if (!nextClub) return;
 
@@ -26676,6 +26690,7 @@ function handleBoardRelegationRestart(newClubId) {
   gameState.monthlyLedger = null;
   gameState.monthlyReports = [];
   gameState.facilities = { stadium: 1, training: 1, youth: 1, scouting: 1 };
+  if (typeof ensurePlayableClubStructure === 'function') ensurePlayableClubStructure(nextClub, nextDiv);
   if (typeof ensureClubRealismFields === 'function') ensureClubRealismFields(nextClub);
   if (Array.isArray(nextClub.players)) {
     nextClub.players.forEach(p => {
@@ -30693,7 +30708,7 @@ function ensureClubHallOfFame() {
   return hof;
 }
 
-function recordClubSeasonTimelineEntry(playerClub, activeStandings, playerRank, wasDivOrBool, seasonNum, yearStr, seasonAwardsObj) {
+function recordClubSeasonTimelineEntry(playerClub, activeStandings, playerRank, wasDivOrBool, seasonNum, yearStr, seasonAwardsObj, promoRelOverride = null) {
   if (!playerClub) return null;
   const hof = ensureClubHallOfFame();
   const sNum = Number(seasonNum || gameState.season || 1);
@@ -30746,10 +30761,13 @@ function recordClubSeasonTimelineEntry(playerClub, activeStandings, playerRank, 
     }
   }
 
-  const promoRel = (typeof gameState !== 'undefined' && gameState.lastPromotionRelegation) ? gameState.lastPromotionRelegation : null;
+  const promoRel = promoRelOverride || null;
   let seasonStatusLabel = Number(playerRank || 1) === 1 ? '優勝' : (Number(playerRank || 1) <= targetRank ? '目標達成' : '残留');
-  if (promoRel && promoRel.isPlayerPromoted) seasonStatusLabel = '昇格決定';
-  else if (promoRel && promoRel.isPlayerRelegated) seasonStatusLabel = '降格決定';
+  if (promoRel && promoRel.isPlayerPromoted) {
+    seasonStatusLabel = Number(playerRank || 1) === 1 ? '優勝・昇格' : '昇格決定';
+  } else if (promoRel && promoRel.isPlayerRelegated) {
+    seasonStatusLabel = '降格決定';
+  }
 
   const entry = {
     season: sNum,
@@ -38644,7 +38662,9 @@ function evaluateOffseasonGmJobOffers(playerClub, playerRank, wasDivOrBool, fini
   const defaultTarget = pDiv === 'd1' ? 4 : (pDiv === 'd4' ? 4 : 3);
   const targetRank = Number(playerClub.targetRank || defaultTarget);
   const achieved = Number(playerRank || 10) <= targetRank;
-  const allClubs = (typeof getAllManagedLeagueClubs === 'function') ? getAllManagedLeagueClubs() : [];
+  const allClubs = (typeof getAllEnglishLeagueClubs === 'function')
+    ? getAllEnglishLeagueClubs()
+    : ((typeof getAllManagedLeagueClubs === 'function') ? getAllManagedLeagueClubs() : []);
   const candidates = allClubs.filter(c => c && c.id && c.id !== playerClub.id && !c.isPlayer);
   if (candidates.length === 0) {
     gameState.pendingGmJobOffers = [];
@@ -38813,7 +38833,9 @@ function openGmJobOfferModal() {
 }
 
 function acceptGmJobOffer(targetClubId) {
-  const allClubs = (typeof getAllManagedLeagueClubs === 'function') ? getAllManagedLeagueClubs() : [];
+  const allClubs = (typeof getAllEnglishLeagueClubs === 'function')
+    ? getAllEnglishLeagueClubs()
+    : ((typeof getAllManagedLeagueClubs === 'function') ? getAllManagedLeagueClubs() : []);
   const nextClub = allClubs.find(c => c && c.id === targetClubId);
   if (!nextClub) return false;
 
