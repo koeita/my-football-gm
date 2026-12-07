@@ -31368,6 +31368,205 @@ button.hof-record-name {
 }
 
 /* ==========================================
+   GM選手起用提案モーダル（DESIGN.md フラット仕様）
+   ========================================== */
+.gm-prop-modal-card {
+  max-width: 440px;
+}
+
+.gm-prop-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 6px 14px 14px;
+}
+
+.gm-prop-form-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.gm-prop-form-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.gm-prop-field-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.03em;
+}
+
+.gm-prop-select {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  background: #161a1e;
+  color: var(--text-main);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.gm-prop-select:focus {
+  outline: none;
+  border-color: var(--border-focus);
+}
+
+.gm-prop-stance-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.gm-prop-stance-btn {
+  min-width: 0;
+  padding: 7px 6px;
+  background: transparent;
+  color: var(--text-muted);
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid transparent;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.gm-prop-stance-btn.is-active {
+  color: var(--text-main);
+  background: rgba(46, 204, 113, 0.08);
+  border-left-color: var(--accent-green);
+}
+
+.gm-prop-compare-box {
+  display: flex;
+  flex-direction: column;
+}
+
+.gm-prop-compare-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 12px;
+}
+
+.gm-prop-compare-label {
+  flex: 0 0 76px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.gm-prop-compare-vals {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gm-prop-val-out {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #cbd5e1;
+}
+
+.gm-prop-val-arrow {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.gm-prop-val-in {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-main);
+  font-weight: 700;
+  text-align: right;
+}
+
+.gm-prop-likelihood-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 8px;
+  margin-top: 4px;
+  background: #161a1e;
+  border-left: 3px solid var(--text-muted);
+  font-size: 12px;
+}
+
+.gm-prop-likelihood-row.tone-high {
+  border-left-color: var(--accent-green);
+}
+
+.gm-prop-likelihood-row.tone-mid {
+  border-left-color: var(--accent-gold);
+}
+
+.gm-prop-likelihood-row.tone-low {
+  border-left-color: var(--danger-red);
+}
+
+.gm-prop-like-title {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-weight: 800;
+}
+
+.gm-prop-likelihood-row.tone-high .gm-prop-like-title {
+  color: var(--accent-green);
+}
+
+.gm-prop-likelihood-row.tone-mid .gm-prop-like-title {
+  color: var(--accent-gold);
+}
+
+.gm-prop-likelihood-row.tone-low .gm-prop-like-title {
+  color: var(--danger-red);
+}
+
+.gm-prop-like-reason {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: right;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.gm-prop-submit-row {
+  padding-top: 12px;
+}
+
+.gm-prop-submit-btn {
+  width: 100%;
+  height: 40px;
+  font-weight: 700;
+}
+
+/* ==========================================
    グローバル：全スクロールバー非表示（操作は維持）
    ========================================== */
 html,

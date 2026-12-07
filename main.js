@@ -274,6 +274,8 @@ const gameState = {
   monthlyLedger: null,
   monthlyReports: [],
   pendingLineupConsultation: null,
+  gmLineupProposalMatchCount: 0,
+  trackedLineupProposals: [],
   totalPlayerMatchesPlayed: 0,
   lastConsultationMatchCount: 0,
   consultationSeq: 0,
@@ -10913,6 +10915,13 @@ function handleGmDutyAction(actionKey) {
     return;
   }
 
+  if (actionKey === 'open-gm-lineup-proposal') {
+    if (typeof openGmLineupProposalModal === 'function') {
+      openGmLineupProposalModal();
+    }
+    return;
+  }
+
   if (actionKey && actionKey.startsWith('open-retirement-consult:')) {
     const pid = actionKey.slice('open-retirement-consult:'.length);
     if (pid && typeof openRetirementConsultationModal === 'function') {
@@ -11726,6 +11735,8 @@ function startNextSeason() {
   gameState.pendingMegaOffer = null;
   gameState.pendingGmJobOffers = [];
   gameState.pendingLineupConsultation = null;
+  gameState.gmLineupProposalMatchCount = 0;
+  gameState.trackedLineupProposals = [];
   gameState.pendingRetirementConsultations = [];
   if (typeof getAllManagedLeagueClubs === 'function') {
     for (const mc of getAllManagedLeagueClubs()) {
@@ -16307,6 +16318,19 @@ function renderGmDuties() {
       action: 'open-lineup-consultation'
     });
   }
+  if (!gameState.isSeasonOver && !gameState.isGameOver && playerClub && playerClub.manager) {
+    const usedProps = Number(gameState.gmLineupProposalMatchCount || 0);
+    const remProps = Math.max(0, 2 - usedProps);
+    duties.push({
+      level: remProps > 0 ? 'recommended' : 'normal',
+      badge: '提案',
+      title: '監督へ選手起用を提案',
+      desc: remProps > 0
+        ? `次戦に向けて先発入れ替えを監督へ協議（残り${remProps}/2件）`
+        : '次戦までの起用提案枠（2件）は使用済みです',
+      action: 'open-gm-lineup-proposal'
+    });
+  }
   if (Array.isArray(gameState.pendingRetirementConsultations) && gameState.pendingRetirementConsultations.length > 0 && !gameState.isSeasonOver && !gameState.isGameOver) {
     for (const rc of gameState.pendingRetirementConsultations) {
       if (!rc || !rc.playerId) continue;
@@ -20599,6 +20623,8 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
   gameState.expandedMessageId = null;
   gameState.monthlyReports = [];
   gameState.pendingLineupConsultation = null;
+  gameState.gmLineupProposalMatchCount = 0;
+  gameState.trackedLineupProposals = [];
   gameState.pendingSponsorSlots = [];
   gameState.sponsorDeadlineDayIndex = null;
   gameState.sponsorWindowClosed = false;
@@ -27796,17 +27822,27 @@ function buildManagerConsultation(club) {
     }
   }
 
-  // 2. 成績不振スタメンの入れ替え提案 (M4)
+  // 2. 直近試合のパフォーマンス不振スタメン入れ替え提案 (M4)
   const underperformers = [...starters]
-    .filter(s => s.pos !== 'GK' && (s.appearances || 0) >= 3 && (s.avgRating || 6.5) < 6.45)
-    .sort((a, b) => (a.avgRating || 6.5) - (b.avgRating || 6.5));
-  for (const slumping of underperformers) {
+    .map(s => ({ player: s, perf: getPlayerRecentPerfSummary(s) }))
+    .filter(({ player, perf }) => {
+      if (perf.recentAvg !== null && perf.recentAvg < 6.20) return true;
+      if (perf.isConsecutiveSlump) return true;
+      return (player.appearances || 0) >= 3 && perf.seasonAvg !== null && perf.seasonAvg < 6.35 && perf.form < 44;
+    })
+    .sort((a, b) => {
+      const ra = a.perf.recentAvg !== null ? a.perf.recentAvg : (a.perf.seasonAvg || 6.5);
+      const rb = b.perf.recentAvg !== null ? b.perf.recentAvg : (b.perf.seasonAvg || 6.5);
+      return ra - rb;
+    });
+  for (const { player: slumping, perf: slumpPerf } of underperformers) {
     const slotPos = slumping.assignedPos || slumping.pos;
     const candidate = findBestFitReplacementCandidate(nonStarters, slotPos, [slumping.id]);
     if (candidate) {
-      const cOvr = getPlayerOverallRating(candidate);
-      const tOvr = getPlayerOverallRating(slumping);
-      const avgStr = (slumping.avgRating || 6.0).toFixed(2);
+      const refAvg = slumpPerf.recentAvg !== null ? slumpPerf.recentAvg : (slumpPerf.seasonAvg || 6.0);
+      const avgStr = refAvg.toFixed(2);
+      const candPerf = getPlayerRecentPerfSummary(candidate);
+      const candAvgStr = candPerf.recentAvg !== null ? candPerf.recentAvg.toFixed(2) : (candPerf.seasonAvg !== null ? candPerf.seasonAvg.toFixed(2) : '-');
       return {
         id: `consult_mgr_${Date.now()}`,
         kind: 'manager',
@@ -27814,14 +27850,14 @@ function buildManagerConsultation(club) {
         senderName: `${mgr.name} 監督`,
         topic: '起用法相談',
         title: `${mgr.name}監督：不振選手の先発入れ替え提案`,
-        speech: `GM、直近の試合で ${slumping.fullName || slumping.name}（平均評価 ${avgStr}）のパフォーマンスが上がってきていない。一度先発から外して、${slotPos} をこなせる ${candidate.fullName || candidate.name} にチャンスを与えたいのだがどうだろうか。`,
+        speech: `GM、直近の試合で ${slumping.fullName || slumping.name}（直近平均 ${avgStr} / 調子 ${slumpPerf.form}）のパフォーマンスが上がってきていない。一度先発から外して、${slotPos} をこなせる ${candidate.fullName || candidate.name} にチャンスを与えたいのだがどうだろうか。`,
         dutyTitle: `${mgr.name}監督の起用法相談`,
         dutyDesc: `${slumping.name} と ${candidate.name} の入れ替え相談`,
         outPlayerId: slumping.id,
         inPlayerId: candidate.id,
         detailRows: [
-          ['交代推奨 (OUT)', slumping.fullName || slumping.name],
-          ['起用推奨 (IN)', candidate.fullName || candidate.name]
+          ['交代推奨 (OUT)', `${slumping.fullName || slumping.name}（評価 ${avgStr}）`],
+          ['起用推奨 (IN)', `${candidate.fullName || candidate.name}（評価 ${candAvgStr} / OVR ${getPlayerOverallRating(candidate)}）`]
         ],
         acceptLabel: `監督案を採用（${candidate.name} を先発起用）`
       };
@@ -28512,6 +28548,17 @@ function buildLineupConsultationCandidate(club, forceType = null) {
 
 function showConsultationReplyModal(reply) {
   if (!reply || typeof showSecretaryModal !== 'function') return;
+  const resolvedActions = (Array.isArray(reply.actions) && reply.actions.length > 0)
+    ? reply.actions
+    : [
+        {
+          label: reply.buttonLabel || '確認',
+          className: 'btn btn-primary',
+          onClick: () => {
+            if (typeof renderAll === 'function') renderAll();
+          }
+        }
+      ];
   showSecretaryModal({
     speaker: reply.speaker || null,
     topic: reply.topic || '面談の返答',
@@ -28520,15 +28567,7 @@ function showConsultationReplyModal(reply) {
     speechPages: Array.isArray(reply.speechPages) ? reply.speechPages : null,
     detailHtml: reply.detailHtml || '',
     soundKey: reply.soundKey || null,
-    actions: [
-      {
-        label: reply.buttonLabel || '確認',
-        className: 'btn btn-primary',
-        onClick: () => {
-          if (typeof renderAll === 'function') renderAll();
-        }
-      }
-    ]
+    actions: resolvedActions
   });
 }
 
@@ -28678,12 +28717,23 @@ function resolveLineupConsultationDecision(consultation, decision) {
         if (outP && inP) {
           swapStarterWithCandidate(club, outP, inP);
           inP.morale = Math.min(100, (inP.morale || 75) + 8);
+          registerTrackedLineupProposal(club, outP, inP, { source: 'manager', isTrial: false, forced: false });
           addDailyLog(`【起用相談承認】${mgr ? mgr.name : '監督'}の推薦により #${inP.squadNumber || '-'} ${inP.name} をスタメンへ抜擢しました。`);
+          const followActions = consultation.scenario === 'M4'
+            ? [
+                {
+                  label: `${outP.name} のフォローへ進む`,
+                  className: 'btn btn-primary',
+                  onClick: () => presentDroppedStarterFollowupModal(club, outP, inP)
+                }
+              ]
+            : null;
           replyPayload = {
             speaker: mgr ? { kind: 'manager', person: mgr, name: mgr.name, roleLabel: '監督', club } : null,
             topic: '相談への返答',
             title: `${mgr ? mgr.name : '監督'}監督の返答`,
-            speech: `ありがとうございます。${inP.name} には今すぐ先発の準備を始めるよう伝えます。必ず期待に応えてくれるはずです。`
+            speech: `ありがとうございます。${inP.name} には今すぐ先発の準備を始めるよう伝えます。必ず期待に応えてくれるはずです。`,
+            actions: followActions
           };
         }
       }
@@ -28782,33 +28832,51 @@ function resolveLineupConsultationDecision(consultation, decision) {
         const inP = club.players.find(p => p.id === consultation.inPlayerId);
         if (outP && inP) {
           const slotPos = outP.assignedPos || outP.pos;
-          const fit = getPositionFitInfo(inP, slotPos);
-          const hasFit = hasUsablePositionFit(inP, slotPos);
-          const inScore = getPlayerOverallRating(inP) + (fit.type === 'main' ? 4 : (fit.type === 'sub' ? 0 : -15)) - (inP.fatigue || 0) * 0.15;
-          const outScore = getPlayerOverallRating(outP) - (outP.fatigue || 0) * 0.15;
-          const approved = hasFit && (
-            inScore >= outScore - 3
-            || (outP.fatigue || 0) >= 35
-            || (consultation.scenario === 'P3' && inScore >= outScore - 6)
-          );
-          if (approved) {
+          const evalRes = evaluateManagerLineupProposal(club, outP, inP, {
+            source: 'player_request',
+            scenario: consultation.scenario,
+            stance: consultation.scenario === 'P3' ? 'form_care' : 'hot_hand'
+          });
+          if (evalRes.decision === 'approve' || (evalRes.decision === 'conditional' && evalRes.score >= -0.8 && evalRes.hasFit)) {
+            const isTrial = evalRes.decision === 'conditional';
             swapStarterWithCandidate(club, outP, inP);
-            inP.morale = Math.min(100, (inP.morale || 75) + 10);
-            addDailyLog(`【監督判断・先発抜擢】GMからの伝達を受け、${mgr ? mgr.name : '監督'}監督が #${inP.squadNumber || '-'} ${inP.name} の先発起用を決めました。`);
+            inP.morale = Math.min(100, (inP.morale || 75) + (isTrial ? 7 : 10));
+            registerTrackedLineupProposal(club, outP, inP, { source: 'player_request', isTrial, forced: false });
+            addDailyLog(`【監督判断・${isTrial ? '試験先発' : '先発抜擢'}】GMからの伝達を受け、${mgr ? mgr.name : '監督'}監督が #${inP.squadNumber || '-'} ${inP.name} の${isTrial ? '1試合テスト先発' : '先発起用'}を決めました。`);
             replyPayload = {
               speaker: mgrSpeaker,
               topic: '監督からの回答',
-              title: `${mgr ? mgr.name : '監督'}監督の判断：先発抜擢を承認`,
-              speech: `GMから話を聞き、改めて練習での状態も確認しました。${slotPos} での適性も問題ないため、次戦は ${inP.name} をスタメンで試してみようと思います。`
+              title: isTrial
+                ? `${mgr ? mgr.name : '監督'}監督の判断：次戦1試合のテスト起用`
+                : `${mgr ? mgr.name : '監督'}監督の判断：先発抜擢を承認`,
+              speech: isTrial
+                ? `GMの進言も一理あります。${evalRes.reasonText} まずは次の1試合だけ ${slotPos} でテスト起用して見極めましょう。`
+                : `GMから話を聞き、改めて状態や成績を見直しました。${evalRes.reasonText} 次戦は ${inP.name} をスタメンで起用します。`,
+              actions: [
+                {
+                  label: `${outP.name} のフォローへ進む`,
+                  className: 'btn btn-primary',
+                  onClick: () => presentDroppedStarterFollowupModal(club, outP, inP)
+                }
+              ]
+            };
+          } else if (evalRes.decision === 'conditional') {
+            inP.morale = Math.min(100, Math.max(25, (inP.morale || 75) + 2));
+            addDailyLog(`【監督判断・途中出場起用】GMから伝達を受けた${mgr ? mgr.name : '監督'}監督は現行スタメンを維持し、#${inP.squadNumber || '-'} ${inP.name} にはベンチからの途中出場で機会を与える判断を下しました。`);
+            replyPayload = {
+              speaker: mgrSpeaker,
+              topic: '監督からの回答',
+              title: `${mgr ? mgr.name : '監督'}監督の判断：まずは途中出場で起用`,
+              speech: `GMの伝達は受け止めましたが、${evalRes.reasonText} いきなり先発は変えず、まずはベンチから途中出場で勝負強さを見せてもらうつもりです。`
             };
           } else {
-            inP.morale = Math.min(100, Math.max(25, (inP.morale || 75) + (consultation.scenario === 'P3' ? 2 : -2)));
-            addDailyLog(`【監督判断・先発見送り】GMから伝達を受けた${mgr ? mgr.name : '監督'}監督は、現行スタメン維持を判断し、#${inP.squadNumber || '-'} ${inP.name} には途中出場での準備を指示しました。`);
+            inP.morale = Math.min(100, Math.max(25, (inP.morale || 75) + (consultation.scenario === 'P3' ? -1 : -4)));
+            addDailyLog(`【監督判断・見送り】GMから伝達を受けた${mgr ? mgr.name : '監督'}監督は、現行の ${outP.name} を先発維持と判断しました（理由：${evalRes.summaryText}）。`);
             replyPayload = {
               speaker: mgrSpeaker,
               topic: '監督からの回答',
-              title: `${mgr ? mgr.name : '監督'}監督の判断：現状の先発を維持`,
-              speech: `GMの伝達は受け止めましたが、${slotPos} は現在の ${outP.name} の安定感が上回っています。${inP.name} にはまず途中出場から流れを変える役割でチャンスを与えるつもりです。`
+              title: `${mgr ? mgr.name : '監督'}監督の判断：起用提案を見送り`,
+              speech: `GM、今回はお受けできません。${evalRes.reasonText} ${inP.name} には練習からさらにアピールを続けてもらいます。`
             };
           }
         }
@@ -29185,6 +29253,7 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
   if (Array.isArray(playerClub.promisedNextMatchSwaps) && playerClub.promisedNextMatchSwaps.length > 0) {
     playerClub.promisedNextMatchSwaps = [];
   }
+  gameState.gmLineupProposalMatchCount = 0;
 
   const isHome = Boolean(matchData.isPlayerHome);
   const myScore = isHome ? (matchData.homeScore || 0) : (matchData.awayScore || 0);
@@ -29348,7 +29417,591 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
   if (typeof flushPendingMatchInjuryModals === 'function') {
     flushPendingMatchInjuryModals(false);
   }
+  if (!matchData.isPreseason && typeof evaluateTrackedLineupProposalsAfterMatch === 'function') {
+    evaluateTrackedLineupProposalsAfterMatch(playerClub, {
+      suppressModal: Boolean(suppressModal || isFastForwardingSeason || isSeasonClosing)
+    });
+  }
   checkAndTriggerLineupConsultation(matchData);
+}
+
+// ==========================================================================
+// 柔軟な選手起用提案（直近成績評価・監督承認/拒否分岐・GM提案モーダル・事後フィードバック）
+// ==========================================================================
+
+function getPlayerRecentPerfSummary(player) {
+  if (!player) {
+    return { recentAvg: null, lastRating: null, isConsecutiveSlump: false, seasonAvg: null, form: 50, ga: 0 };
+  }
+  const arr = Array.isArray(player.recentFormRatings)
+    ? player.recentFormRatings.map(v => Number(v)).filter(v => !Number.isNaN(v))
+    : [];
+  const last3 = arr.slice(-3);
+  const recentAvg = last3.length > 0 ? Number((last3.reduce((s, v) => s + v, 0) / last3.length).toFixed(2)) : null;
+  const lastRating = arr.length > 0 ? arr[arr.length - 1] : null;
+  const isConsecutiveSlump = arr.length >= 2 && arr[arr.length - 1] < 6.0 && arr[arr.length - 2] < 6.0;
+  const apps = Number(player.appearances || 0);
+  const seasonAvg = (apps > 0 && typeof player.totalRating === 'number')
+    ? Number((player.totalRating / apps).toFixed(2))
+    : null;
+  const form = typeof getPlayerFormValue === 'function' ? getPlayerFormValue(player) : (typeof player.form === 'number' ? player.form : 50);
+  const ga = (player.goals || 0) + (player.assists || 0);
+  return { recentAvg, lastRating, isConsecutiveSlump, seasonAvg, form, ga };
+}
+
+function getClubRecentTeamMomentum(club) {
+  const hist = (typeof gameState !== 'undefined' && gameState && Array.isArray(gameState.matchHistory))
+    ? gameState.matchHistory
+    : [];
+  const recent = hist.slice(-5);
+  let winStreak = 0;
+  let loseStreak = 0;
+  let recentPoints = 0;
+
+  for (let i = recent.length - 1; i >= 0; i--) {
+    const m = recent[i];
+    if (!m) continue;
+    const isHome = Boolean(m.isPlayerHome);
+    const myS = isHome ? (m.homeScore || 0) : (m.awayScore || 0);
+    const oppS = isHome ? (m.awayScore || 0) : (m.homeScore || 0);
+    if (myS > oppS) {
+      recentPoints += 3;
+      if (loseStreak === 0 && i === recent.length - 1 - winStreak) winStreak++;
+    } else if (myS === oppS) {
+      recentPoints += 1;
+    } else {
+      if (winStreak === 0 && i === recent.length - 1 - loseStreak) loseStreak++;
+    }
+  }
+  return { winStreak, loseStreak, recentPoints };
+}
+
+function evaluateManagerLineupProposal(club, outP, inP, context = {}) {
+  const slotPos = (outP && (outP.assignedPos || outP.pos)) || 'CM';
+  const fit = typeof getPositionFitInfo === 'function' ? getPositionFitInfo(inP, slotPos) : { type: 'main', factor: 1.0 };
+  const hasFit = typeof hasUsablePositionFit === 'function' ? hasUsablePositionFit(inP, slotPos) : true;
+  if (!outP || !inP || !hasFit) {
+    return {
+      decision: 'reject',
+      score: -12,
+      hasFit: false,
+      slotPos,
+      likelihoodLabel: '難色',
+      likelihoodTone: 'low',
+      summaryText: 'ポジション適性不足',
+      reasonText: `${inP ? inP.name : '候補選手'}は ${slotPos} への適性が不足しており、戦術バランスを保てないため見送ります。`
+    };
+  }
+
+  const outFit = typeof getPositionFitInfo === 'function' ? getPositionFitInfo(outP, slotPos) : { factor: 1.0 };
+  const outEff = getPlayerOverallRating(outP) * (outFit.factor || 1.0);
+  const inEff = getPlayerOverallRating(inP) * (fit.factor || 1.0);
+  const ovrDelta = inEff - outEff;
+
+  const outPerf = getPlayerRecentPerfSummary(outP);
+  const inPerf = getPlayerRecentPerfSummary(inP);
+  const outRef = outPerf.recentAvg !== null ? outPerf.recentAvg : (outPerf.seasonAvg !== null ? outPerf.seasonAvg : 6.6);
+  const inRef = inPerf.recentAvg !== null ? inPerf.recentAvg : (inPerf.seasonAvg !== null ? inPerf.seasonAvg : 6.5);
+
+  const ratingScore = (inRef - outRef) * 3.5 + (outPerf.isConsecutiveSlump ? 3.5 : 0) + (outRef < 6.20 ? 2.5 : 0);
+  const formScore = (inPerf.form - outPerf.form) * 0.14;
+
+  const outFatigue = outP.fatigue || 0;
+  const inFatigue = inP.fatigue || 0;
+  const fatigueBonus = (outFatigue >= 65 ? 5.5 : (outFatigue >= 55 ? 2.8 : (outFatigue >= 45 ? 1.0 : 0))) - (inFatigue >= 55 ? 2.5 : 0);
+
+  const momentum = getClubRecentTeamMomentum(club);
+  const momentumScore = momentum.winStreak >= 3 ? -3.5 : (momentum.winStreak === 2 ? -1.5 : (momentum.loseStreak >= 2 ? 3.0 : 0));
+
+  const mgr = club && club.manager ? club.manager : null;
+  const trust = mgr && typeof mgr.trust === 'number' ? mgr.trust : 75;
+  const trustScore = (trust - 65) * 0.08;
+
+  const stance = context.stance || 'form_care';
+  let stanceBonus = 0;
+  if (stance === 'form_care') {
+    stanceBonus = (outRef < 6.30 || outFatigue >= 50 || outPerf.form < 44) ? 2.2 : -1.2;
+  } else if (stance === 'hot_hand') {
+    stanceBonus = (inPerf.form >= 62 || inRef >= 6.80 || inEff >= outEff - 1) ? 2.2 : -1.0;
+  } else if (stance === 'youth_test') {
+    stanceBonus = ((inP.age || 25) <= 22 && momentum.winStreak < 3) ? 2.4 : -1.5;
+  }
+
+  const sourceMod = context.source === 'player_request' ? -0.5 : 0;
+  const rawScore = ovrDelta * 0.9 + ratingScore + formScore + fatigueBonus + momentumScore + trustScore + stanceBonus + sourceMod;
+  const score = Number(rawScore.toFixed(2));
+
+  let decision = 'reject';
+  let likelihoodLabel = '難色';
+  let likelihoodTone = 'low';
+  if (score >= 1.5) {
+    decision = 'approve';
+    likelihoodLabel = '高い';
+    likelihoodTone = 'high';
+  } else if (score >= -2.5) {
+    decision = 'conditional';
+    likelihoodLabel = '五分';
+    likelihoodTone = 'mid';
+  }
+
+  let reasonText = '';
+  let summaryText = '';
+  if (decision === 'approve') {
+    if (outPerf.isConsecutiveSlump || outRef < 6.20) {
+      summaryText = `${outP.name}の直近不振を考慮`;
+      reasonText = `${outP.name}の直近評価（${outRef.toFixed(2)}）が落ちており、${inP.name}を先発へ入れる理にかなっています。`;
+    } else if (outFatigue >= 55) {
+      summaryText = `${outP.name}の疲労ケア`;
+      reasonText = `${outP.name}の疲労（${outFatigue}）が溜まっているため、フレッシュな${inP.name}を先発起用するのは妥当です。`;
+    } else if (ovrDelta >= 1) {
+      summaryText = `${inP.name}の実力・調子優位`;
+      reasonText = `${inP.name}は${slotPos}の実効能力・調子ともに先発にふさわしい水準を示しています。`;
+    } else {
+      summaryText = '戦術・調子面の総合判断';
+      reasonText = `直近のコンディション差とチームの状況を踏まえ、${inP.name}を抜擢する価値があると判断しました。`;
+    }
+  } else if (decision === 'conditional') {
+    if (momentum.winStreak >= 2) {
+      summaryText = '連勝中のため慎重判断';
+      reasonText = `直近${momentum.winStreak}連勝中と結果が出ているため慎重になりたいところです。`;
+    } else if (ovrDelta < -1.5) {
+      summaryText = '実力差が僅差でテスト段階';
+      reasonText = `総合力ではまだ${outP.name}に一日の長がありますが、${inP.name}の勢いも見極めたい局面です。`;
+    } else {
+      summaryText = '拮抗した比較結果';
+      reasonText = `両者の評価と調子が拮抗しており、リスクを抑えつつ見極める必要があります。`;
+    }
+  } else {
+    if (momentum.winStreak >= 3) {
+      summaryText = `${momentum.winStreak}連勝中の現行布陣を優先`;
+      reasonText = `現在${momentum.winStreak}連勝中と結果が出ている中で、好調な${outP.name}を外す理由が乏しい状況です。`;
+    } else if (ovrDelta <= -3) {
+      summaryText = `実力差（${outP.name}が上位）`;
+      reasonText = `${slotPos}での実力差（OVR ${Math.round(outEff)} vs ${Math.round(inEff)}）が大きく、現時点で${outP.name}を外すと戦力が落ちます。`;
+    } else if (outRef >= 6.80 || outPerf.form >= 62) {
+      summaryText = `${outP.name}のパフォーマンス好調`;
+      reasonText = `${outP.name}が直近（評価 ${outRef.toFixed(2)}・調子 ${outPerf.form}）で安定した働きを見せており、先発を維持すべきです。`;
+    } else {
+      summaryText = '現行スタメンの安定感を重視';
+      reasonText = `現時点のパフォーマンスや疲労面を踏まえても、${outP.name}の継続起用がチームにとって最善です。`;
+    }
+  }
+
+  return { decision, score, hasFit, slotPos, likelihoodLabel, likelihoodTone, summaryText, reasonText };
+}
+
+function registerTrackedLineupProposal(club, outP, inP, opts = {}) {
+  if (!gameState || !club || !outP || !inP) return;
+  if (!Array.isArray(gameState.trackedLineupProposals)) gameState.trackedLineupProposals = [];
+  gameState.trackedLineupProposals = gameState.trackedLineupProposals.filter(x => x && x.inPlayerId !== inP.id);
+  gameState.trackedLineupProposals.push({
+    outPlayerId: outP.id,
+    outPlayerName: outP.name,
+    inPlayerId: inP.id,
+    inPlayerName: inP.name,
+    slotPos: outP.assignedPos || outP.pos,
+    source: opts.source || 'gm',
+    isTrial: Boolean(opts.isTrial),
+    forced: Boolean(opts.forced)
+  });
+}
+
+function presentDroppedStarterFollowupModal(club, outP, inP) {
+  if (!club || !outP || typeof showGmModal !== 'function') return;
+  const outName = outP.fullName || outP.name;
+  const outPerf = getPlayerRecentPerfSummary(outP);
+  const avgTxt = outPerf.recentAvg !== null ? outPerf.recentAvg.toFixed(2) : '-';
+  showGmModal({
+    category: '選手フォロー',
+    title: `先発を外れた ${outName} への対応`,
+    description: `${inP ? `${inP.name} の先発起用に伴い、` : ''}今回スタメンから外れた ${outP.pos} ${outName}（直近評価 ${avgTxt} / 調子 ${outPerf.form}）へクラブとしての声を掛けます。`,
+    actions: [
+      {
+        label: '休養・立て直しを伝える（士気低下を緩和）',
+        className: 'btn btn-primary',
+        onClick: () => {
+          outP.morale = clamp((outP.morale || 70) + 3, 25, 100);
+          outP.fatigue = Math.max(0, (outP.fatigue || 0) - 6);
+          addDailyLog(`【選手ケア】先発から外した #${outP.squadNumber || '-'} ${outP.name} に休養と期待を伝え、メンタルの落ち込みを抑えました。`);
+          if (typeof renderAll === 'function') renderAll();
+        }
+      },
+      {
+        label: 'ポジション競争を促す（奮起を促す）',
+        className: 'btn btn-secondary',
+        onClick: () => {
+          outP.form = clamp((outP.form || 50) + 5, 1, 99);
+          outP.morale = clamp((outP.morale || 70) - 3, 25, 100);
+          addDailyLog(`【競争意識喚起】先発から外れた #${outP.squadNumber || '-'} ${outP.name} に練習での奮起を促しました（調子+5）。`);
+          if (typeof renderAll === 'function') renderAll();
+        }
+      }
+    ]
+  });
+}
+
+let activeGmProposalStance = 'form_care';
+
+function bindGmLineupProposalModalEvents() {
+  const modal = document.getElementById('gm-lineup-proposal-modal');
+  if (!modal || modal._boundGmProposalEvents) return;
+  modal._boundGmProposalEvents = true;
+
+  const closeBtn = document.getElementById('btn-close-gm-prop-modal');
+  if (closeBtn) closeBtn.addEventListener('click', closeGmLineupProposalModal);
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeGmLineupProposalModal();
+  });
+
+  const outSel = document.getElementById('gm-prop-out-select');
+  const inSel = document.getElementById('gm-prop-in-select');
+  if (outSel) outSel.addEventListener('change', () => renderGmLineupProposalPreview(true));
+  if (inSel) inSel.addEventListener('change', () => renderGmLineupProposalPreview(false));
+
+  const stanceGroup = document.getElementById('gm-prop-stance-group');
+  if (stanceGroup) {
+    stanceGroup.querySelectorAll('.gm-prop-stance-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeGmProposalStance = btn.dataset.stance || 'form_care';
+        stanceGroup.querySelectorAll('.gm-prop-stance-btn').forEach(b => {
+          b.classList.toggle('is-active', b === btn);
+        });
+        renderGmLineupProposalPreview(false);
+      });
+    });
+  }
+
+  const submitBtn = document.getElementById('btn-submit-gm-lineup-proposal');
+  if (submitBtn) {
+    submitBtn.addEventListener('click', () => submitGmLineupProposal());
+  }
+}
+
+function closeGmLineupProposalModal() {
+  const modal = document.getElementById('gm-lineup-proposal-modal');
+  if (modal) modal.classList.add('hidden');
+  if (typeof setBodyModalLock === 'function') setBodyModalLock(false);
+}
+
+function openGmLineupProposalModal() {
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!club || !club.manager) {
+    if (typeof showToast === 'function') showToast('現在、提案先の監督が在任していません。', 'warning');
+    return;
+  }
+  bindGmLineupProposalModalEvents();
+
+  const outSel = document.getElementById('gm-prop-out-select');
+  const inSel = document.getElementById('gm-prop-in-select');
+  if (!outSel || !inSel) return;
+
+  const active = (club.players || []).filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+  const starters = active.filter(p => p.isStarter).sort((a, b) => (a.slotIndex || 0) - (b.slotIndex || 0));
+  const candidates = active.filter(p => !p.isStarter && (p.injuryDays || 0) === 0 && (p.injuryWeeks || 0) === 0 && !p.onIntlDuty)
+    .sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a));
+
+  if (starters.length === 0 || candidates.length === 0) {
+    if (typeof showToast === 'function') showToast('入れ替え可能な先発または控え選手が見つかりません。', 'warning');
+    return;
+  }
+
+  outSel.innerHTML = starters.map(p => {
+    const perf = getPlayerRecentPerfSummary(p);
+    const avgTxt = perf.recentAvg !== null ? perf.recentAvg.toFixed(1) : '-';
+    const pos = p.assignedPos || p.pos;
+    return `<option value="${p.id}">[${pos}] ${p.name} (OVR ${getPlayerOverallRating(p)} / 評価 ${avgTxt} / 疲労 ${p.fatigue || 0})</option>`;
+  }).join('');
+
+  // 不振または疲労のあるスタメンがいれば初期選択
+  const slumpStarter = starters.find(s => {
+    const pf = getPlayerRecentPerfSummary(s);
+    return (pf.recentAvg !== null && pf.recentAvg < 6.25) || (s.fatigue || 0) >= 50;
+  });
+  if (slumpStarter) outSel.value = slumpStarter.id;
+
+  activeGmProposalStance = 'form_care';
+  const stanceGroup = document.getElementById('gm-prop-stance-group');
+  if (stanceGroup) {
+    stanceGroup.querySelectorAll('.gm-prop-stance-btn').forEach(b => {
+      b.classList.toggle('is-active', b.dataset.stance === activeGmProposalStance);
+    });
+  }
+
+  renderGmLineupProposalPreview(true);
+
+  const modal = document.getElementById('gm-lineup-proposal-modal');
+  if (modal) modal.classList.remove('hidden');
+  if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+}
+
+function renderGmLineupProposalPreview(refreshInOptions = false) {
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  const outSel = document.getElementById('gm-prop-out-select');
+  const inSel = document.getElementById('gm-prop-in-select');
+  const quotaEl = document.getElementById('gm-prop-quota-label');
+  const compareEl = document.getElementById('gm-prop-compare-box');
+  const likeEl = document.getElementById('gm-prop-likelihood-box');
+  const submitBtn = document.getElementById('btn-submit-gm-lineup-proposal');
+  if (!club || !outSel || !inSel || !compareEl || !likeEl) return;
+
+  const used = Number((gameState && gameState.gmLineupProposalMatchCount) || 0);
+  const rem = Math.max(0, 2 - used);
+  if (quotaEl) quotaEl.textContent = `次戦残り ${rem}/2`;
+  if (submitBtn) submitBtn.disabled = rem <= 0;
+
+  const outP = (club.players || []).find(p => p && p.id === outSel.value);
+  const slotPos = outP ? (outP.assignedPos || outP.pos) : 'CM';
+
+  if (refreshInOptions) {
+    const candidates = (club.players || []).filter(p =>
+      p && !p.isRetired && !p.isStarter && !(p.loanStatus && p.loanStatus.isLoanOut) && (p.injuryDays || 0) === 0 && (p.injuryWeeks || 0) === 0 && !p.onIntlDuty
+    ).sort((a, b) => {
+      const fitA = hasUsablePositionFit(a, slotPos) ? 1 : 0;
+      const fitB = hasUsablePositionFit(b, slotPos) ? 1 : 0;
+      if (fitA !== fitB) return fitB - fitA;
+      return getPlayerOverallRating(b) - getPlayerOverallRating(a);
+    });
+    const prevIn = inSel.value;
+    inSel.innerHTML = candidates.map(p => {
+      const fit = getPositionFitInfo(p, slotPos);
+      const fitTxt = fit.type === 'main' ? '適' : (fit.type === 'sub' ? 'サブ' : '外');
+      const perf = getPlayerRecentPerfSummary(p);
+      const avgTxt = perf.recentAvg !== null ? perf.recentAvg.toFixed(1) : '-';
+      return `<option value="${p.id}">[${p.pos}/${fitTxt}] ${p.name} (OVR ${getPlayerOverallRating(p)} / 評価 ${avgTxt} / 調子 ${perf.form})</option>`;
+    }).join('');
+    if (prevIn && candidates.some(c => c.id === prevIn)) {
+      inSel.value = prevIn;
+    } else if (candidates[0]) {
+      inSel.value = candidates[0].id;
+    }
+  }
+
+  const inP = (club.players || []).find(p => p && p.id === inSel.value);
+  if (!outP || !inP) return;
+
+  const outPerf = getPlayerRecentPerfSummary(outP);
+  const inPerf = getPlayerRecentPerfSummary(inP);
+  const outFit = getPositionFitInfo(outP, slotPos);
+  const inFit = getPositionFitInfo(inP, slotPos);
+  const fitLabel = (f) => f.type === 'main' ? '本職' : (f.type === 'sub' ? 'サブ適性' : '適性外');
+
+  compareEl.innerHTML = `
+    <div class="gm-prop-compare-row">
+      <span class="gm-prop-compare-label">対象選手</span>
+      <div class="gm-prop-compare-vals">
+        <span class="gm-prop-val-out">${escapeCommHtml(outP.name)}</span>
+        <span class="gm-prop-val-arrow">→</span>
+        <span class="gm-prop-val-in">${escapeCommHtml(inP.name)}</span>
+      </div>
+    </div>
+    <div class="gm-prop-compare-row">
+      <span class="gm-prop-compare-label">総合 OVR</span>
+      <div class="gm-prop-compare-vals mono">
+        <span class="gm-prop-val-out">${getPlayerOverallRating(outP)} (${fitLabel(outFit)})</span>
+        <span class="gm-prop-val-arrow">→</span>
+        <span class="gm-prop-val-in">${getPlayerOverallRating(inP)} (${fitLabel(inFit)})</span>
+      </div>
+    </div>
+    <div class="gm-prop-compare-row">
+      <span class="gm-prop-compare-label">直近評価</span>
+      <div class="gm-prop-compare-vals mono">
+        <span class="gm-prop-val-out">${outPerf.recentAvg !== null ? outPerf.recentAvg.toFixed(2) : (outPerf.seasonAvg !== null ? outPerf.seasonAvg.toFixed(2) : '-')}</span>
+        <span class="gm-prop-val-arrow">→</span>
+        <span class="gm-prop-val-in">${inPerf.recentAvg !== null ? inPerf.recentAvg.toFixed(2) : (inPerf.seasonAvg !== null ? inPerf.seasonAvg.toFixed(2) : '-')}</span>
+      </div>
+    </div>
+    <div class="gm-prop-compare-row">
+      <span class="gm-prop-compare-label">調子 / 疲労</span>
+      <div class="gm-prop-compare-vals mono">
+        <span class="gm-prop-val-out">調子${outPerf.form} · 疲${outP.fatigue || 0}</span>
+        <span class="gm-prop-val-arrow">→</span>
+        <span class="gm-prop-val-in">調子${inPerf.form} · 疲${inP.fatigue || 0}</span>
+      </div>
+    </div>
+  `;
+
+  const evalRes = evaluateManagerLineupProposal(club, outP, inP, { source: 'gm', stance: activeGmProposalStance });
+  likeEl.className = `gm-prop-likelihood-row tone-${evalRes.likelihoodTone}`;
+  likeEl.innerHTML = `
+    <span class="gm-prop-like-title">監督の納得見込み：${evalRes.likelihoodLabel}</span>
+    <span class="gm-prop-like-reason">${escapeCommHtml(evalRes.summaryText)}</span>
+  `;
+}
+
+function submitGmLineupProposal(outIdOverride = null, inIdOverride = null, stanceOverride = null) {
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!club || !club.manager) return null;
+  const used = Number((gameState && gameState.gmLineupProposalMatchCount) || 0);
+  if (used >= 2) {
+    if (typeof showToast === 'function') showToast('次の試合までの起用提案は2件までです。', 'warning');
+    return null;
+  }
+
+  const outSel = document.getElementById('gm-prop-out-select');
+  const inSel = document.getElementById('gm-prop-in-select');
+  const outId = outIdOverride || (outSel ? outSel.value : null);
+  const inId = inIdOverride || (inSel ? inSel.value : null);
+  const outP = (club.players || []).find(p => p && p.id === outId);
+  const inP = (club.players || []).find(p => p && p.id === inId);
+  if (!outP || !inP) return null;
+
+  const stance = stanceOverride || activeGmProposalStance || 'form_care';
+  gameState.gmLineupProposalMatchCount = used + 1;
+  closeGmLineupProposalModal();
+
+  const mgr = club.manager;
+  const mgrSpeaker = { kind: 'manager', person: mgr, name: mgr.name, roleLabel: '監督', club };
+  const evalRes = evaluateManagerLineupProposal(club, outP, inP, { source: 'gm', stance });
+
+  if (evalRes.decision === 'approve' || (evalRes.decision === 'conditional' && evalRes.score >= -0.8 && evalRes.hasFit)) {
+    const isTrial = evalRes.decision === 'conditional';
+    swapStarterWithCandidate(club, outP, inP);
+    inP.morale = Math.min(100, (inP.morale || 75) + (isTrial ? 6 : 8));
+    if (evalRes.decision === 'approve') {
+      mgr.trust = Math.min(100, (mgr.trust ?? 75) + 2);
+    }
+    registerTrackedLineupProposal(club, outP, inP, { source: 'gm', isTrial, forced: false });
+    addDailyLog(`【GM起用提案${isTrial ? '・試験採用' : '承認'}】${mgr.name}監督がGMの提案を受け入れ、${outP.name}に代わり #${inP.squadNumber || '-'} ${inP.name} を次戦先発に指名しました。`);
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof showConsultationReplyModal === 'function') {
+      showConsultationReplyModal({
+        speaker: mgrSpeaker,
+        topic: 'GM起用提案への回答',
+        title: isTrial ? `${mgr.name}監督：次戦1試合のみテスト起用` : `${mgr.name}監督：提案を承認`,
+        speech: isTrial
+          ? `GM、${evalRes.reasonText} 完全に納得したわけではありませんが、次の1試合だけ ${inP.name} を先発で試して結果を見てみましょう。`
+          : `GMのご提案に同意します。${evalRes.reasonText} 次戦に向けて ${inP.name} に先発の準備をさせます。`,
+        actions: [
+          {
+            label: `${outP.name} のフォローへ進む`,
+            className: 'btn btn-primary',
+            onClick: () => presentDroppedStarterFollowupModal(club, outP, inP)
+          }
+        ]
+      });
+    }
+    return evalRes;
+  }
+
+  if (evalRes.decision === 'conditional') {
+    inP.morale = Math.min(100, (inP.morale || 75) + 2);
+    addDailyLog(`【GM起用提案・折衷】${mgr.name}監督は先発維持とし、#${inP.squadNumber || '-'} ${inP.name} には次戦の途中出場でチャンスを与える回答を示しました。`);
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof showConsultationReplyModal === 'function') {
+      showConsultationReplyModal({
+        speaker: mgrSpeaker,
+        topic: 'GM起用提案への回答',
+        title: `${mgr.name}監督：まずは途中出場で起用`,
+        speech: `GMの狙いは分かりますが、${evalRes.reasonText} いきなり先発は代えず、次戦はベンチからの途中出場で試させてください。`,
+        actions: [
+          { label: '監督の起用方針を尊重する', className: 'btn btn-primary', onClick: () => { if (typeof renderAll === 'function') renderAll(); } },
+          {
+            label: 'GM権限で先発起用を指示する（信頼低下）',
+            className: 'btn btn-secondary',
+            onClick: () => {
+              mgr.trust = Math.max(10, (mgr.trust ?? 75) - 8);
+              swapStarterWithCandidate(club, outP, inP);
+              registerTrackedLineupProposal(club, outP, inP, { source: 'gm', isTrial: false, forced: true });
+              addDailyLog(`【GM権限行使】${mgr.name}監督の慎重案を押し切り、#${inP.squadNumber || '-'} ${inP.name} の先発起用を指示しました（監督信頼度 -8）。`);
+              if (typeof renderAll === 'function') renderAll();
+              presentDroppedStarterFollowupModal(club, outP, inP);
+            }
+          }
+        ]
+      });
+    }
+    return evalRes;
+  }
+
+  // 明確に拒否（引き下がる or GM権限で強行）
+  addDailyLog(`【GM起用提案・拒否】${mgr.name}監督は ${outP.name}→${inP.name} の入れ替えに難色を示しました（理由：${evalRes.summaryText}）。`);
+  if (typeof renderAll === 'function') renderAll();
+  if (typeof showConsultationReplyModal === 'function') {
+    showConsultationReplyModal({
+      speaker: mgrSpeaker,
+      topic: 'GM起用提案への回答',
+      title: `${mgr.name}監督：起用提案を拒否`,
+      speech: `GM、この入れ替えはお受けできません。${evalRes.reasonText}`,
+      actions: [
+        {
+          label: '監督の判断を尊重する',
+          className: 'btn btn-primary',
+          onClick: () => {
+            mgr.trust = Math.min(100, (mgr.trust ?? 75) + 1);
+            if (typeof renderAll === 'function') renderAll();
+          }
+        },
+        {
+          label: 'GM権限で起用を押し通す（信頼 -10）',
+          className: 'btn btn-danger',
+          onClick: () => {
+            mgr.trust = Math.max(10, (mgr.trust ?? 75) - 10);
+            swapStarterWithCandidate(club, outP, inP);
+            registerTrackedLineupProposal(club, outP, inP, { source: 'gm', isTrial: false, forced: true });
+            addDailyLog(`【GM強行起用】${mgr.name}監督の反対を押し切り、#${inP.squadNumber || '-'} ${inP.name} を先発に配置しました（監督信頼度 -10）。`);
+            if (typeof renderAll === 'function') renderAll();
+            presentDroppedStarterFollowupModal(club, outP, inP);
+          }
+        }
+      ]
+    });
+  }
+  return evalRes;
+}
+
+function evaluateTrackedLineupProposalsAfterMatch(club, { suppressModal = false } = {}) {
+  if (!club || !gameState || !Array.isArray(gameState.trackedLineupProposals) || gameState.trackedLineupProposals.length === 0) {
+    return [];
+  }
+  const tracked = gameState.trackedLineupProposals.splice(0, gameState.trackedLineupProposals.length);
+  const mgr = club.manager;
+  const mgrSpeaker = mgr ? { kind: 'manager', person: mgr, name: mgr.name, roleLabel: '監督', club } : null;
+  const results = [];
+
+  for (const item of tracked) {
+    if (!item || !item.inPlayerId) continue;
+    const inP = (club.players || []).find(p => p && p.id === item.inPlayerId && !p.isRetired);
+    if (!inP) continue;
+    const perf = getPlayerRecentPerfSummary(inP);
+    const rating = perf.lastRating;
+    if (rating === null) continue;
+
+    if (rating >= 6.8) {
+      const trustGain = item.forced ? 6 : 4;
+      if (mgr) mgr.trust = Math.min(100, (mgr.trust ?? 75) + trustGain);
+      inP.morale = Math.min(100, (inP.morale || 75) + 6);
+      addDailyLog(`【起用結果・成功】抜擢した #${inP.squadNumber || '-'} ${inP.name} が評価 ${rating.toFixed(1)} の活躍を見せ、監督の評価が高まりました（信頼度+${trustGain}）。`);
+      results.push({ playerId: inP.id, rating, outcome: 'success' });
+      if (!suppressModal && mgrSpeaker && typeof showConsultationReplyModal === 'function') {
+        showConsultationReplyModal({
+          speaker: mgrSpeaker,
+          topic: '抜擢結果への反応',
+          title: `${mgr.name}監督：${inP.name} の活躍を称賛`,
+          speech: item.forced
+            ? `GM、正直に認めます。強硬に推された ${inP.name} が評価 ${rating.toFixed(1)} の素晴らしい働きを見せてくれました。GMの眼力に脱帽です。`
+            : `先日の相談で起用を決めた ${inP.name} が評価 ${rating.toFixed(1)} と見事に応えてくれましたね。良い判断でした。`
+        });
+      }
+    } else if (rating < 6.0) {
+      if (mgr && item.forced) mgr.trust = Math.max(10, (mgr.trust ?? 75) - 4);
+      addDailyLog(`【起用結果・課題】抜擢した #${inP.squadNumber || '-'} ${inP.name} は評価 ${rating.toFixed(1)} と振るわず、次戦の起用見直しが焦点となりました。`);
+      results.push({ playerId: inP.id, rating, outcome: 'poor' });
+      if (!suppressModal && mgrSpeaker && typeof showConsultationReplyModal === 'function') {
+        showConsultationReplyModal({
+          speaker: mgrSpeaker,
+          topic: '抜擢結果への反応',
+          title: `${mgr.name}監督：${inP.name} の起用について見解`,
+          speech: item.forced
+            ? `GM、懸念していた通り ${inP.name} は評価 ${rating.toFixed(1)} とまだ荷が重かったようです。次戦は私の判断で元の基準に戻させてください。`
+            : `抜擢した ${inP.name} は評価 ${rating.toFixed(1)} と結果が出ませんでした。一度ベンチで落ち着かせることも検討しましょう。`
+        });
+      }
+    } else {
+      addDailyLog(`【起用結果】抜擢した #${inP.squadNumber || '-'} ${inP.name} は評価 ${rating.toFixed(1)} で無難に役割を果たしました。`);
+      results.push({ playerId: inP.id, rating, outcome: 'neutral' });
+    }
+  }
+  return results;
 }
 
 /**
@@ -40086,4 +40739,9 @@ if (typeof window !== 'undefined') {
   window.flushPendingMatchInjuryModals = flushPendingMatchInjuryModals;
   window.processWeeklyTrainingInjuries = processWeeklyTrainingInjuries;
   window.presentPlayerInjuryReportModal = presentPlayerInjuryReportModal;
+  window.getPlayerRecentPerfSummary = getPlayerRecentPerfSummary;
+  window.evaluateManagerLineupProposal = evaluateManagerLineupProposal;
+  window.openGmLineupProposalModal = openGmLineupProposalModal;
+  window.submitGmLineupProposal = submitGmLineupProposal;
+  window.evaluateTrackedLineupProposalsAfterMatch = evaluateTrackedLineupProposalsAfterMatch;
 }

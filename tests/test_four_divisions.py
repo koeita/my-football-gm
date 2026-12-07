@@ -1034,6 +1034,125 @@ console.log(JSON.stringify({
         self.assertLess(data['cpuValAfter'], data['cpuValBefore'])
         self.assertIn('か月', data['durTextLong'])
 
+    def test_15_flexible_lineup_proposals_and_manager_branching(self):
+        """直近不振M4提案・監督承認/条件付き/拒否分岐・選手直訴拒否・業務タスクGM提案・事後評価を検証"""
+        script = r"""
+setupNewGame('manc');
+const gs = gameState;
+const pc = getPlayerClub();
+if (!pc.manager) pc.manager = { name: 'テスト監督', trust: 75, preferredFormation: '4-3-3', preferredTactic: 'possession' };
+pc.manager.trust = 75;
+
+const starters = pc.players.filter(p => p && p.isStarter);
+const bench = pc.players.filter(p => p && !p.isStarter && !p.isRetired);
+
+// 1. M4: 直近3戦不振のスタメンがいれば監督から不振除外提案が出ること
+const outSt = starters.find(s => (s.assignedPos || s.pos) !== 'GK' && bench.some(b => hasUsablePositionFit(b, s.assignedPos || s.pos)));
+const slotPos = outSt.assignedPos || outSt.pos;
+const inBench = bench.find(b => hasUsablePositionFit(b, slotPos));
+outSt.recentFormRatings = [5.8, 5.7, 5.9];
+outSt.form = 38;
+outSt.fatigue = 10;
+const m4 = buildLineupConsultationCandidate(pc, 'manager');
+
+// 2. 統一評価エンジンの3分岐: approve / conditional / reject
+// (a) approve: out不振 + in好調・高実力
+outSt.atk = 62; outSt.def = 62; outSt.sta = 62;
+outSt.recentFormRatings = [5.6, 5.8, 5.9];
+outSt.form = 32;
+outSt.fatigue = 62;
+inBench.pos = slotPos; inBench.primaryPosition = slotPos;
+inBench.atk = 82; inBench.def = 82; inBench.sta = 82;
+inBench.recentFormRatings = [7.4, 7.2, 7.5];
+inBench.form = 78;
+inBench.fatigue = 10;
+const evalApprove = evaluateManagerLineupProposal(pc, outSt, inBench, { source: 'gm', stance: 'form_care' });
+
+// (b) reject: out好調・高実力 + チーム3連勝中 + in低調・低実力
+outSt.atk = 86; outSt.def = 86; outSt.sta = 84;
+outSt.recentFormRatings = [7.4, 7.6, 7.3];
+outSt.form = 75;
+outSt.fatigue = 12;
+inBench.atk = 65; inBench.def = 65; inBench.sta = 65;
+inBench.recentFormRatings = [6.0, 5.9, 6.1];
+inBench.form = 38;
+gs.matchHistory = [
+  { isPlayerHome: true, homeScore: 2, awayScore: 0 },
+  { isPlayerHome: true, homeScore: 3, awayScore: 1 },
+  { isPlayerHome: true, homeScore: 1, awayScore: 0 }
+];
+const evalReject = evaluateManagerLineupProposal(pc, outSt, inBench, { source: 'gm', stance: 'youth_test' });
+
+// (c) conditional: 互角・僅差条件
+gs.matchHistory = [];
+outSt.atk = 74; outSt.def = 74; outSt.sta = 74;
+outSt.recentFormRatings = [6.5, 6.6, 6.5];
+outSt.form = 52;
+inBench.atk = 74; inBench.def = 74; inBench.sta = 74;
+inBench.recentFormRatings = [6.6, 6.5, 6.6];
+inBench.form = 54;
+const evalCond = evaluateManagerLineupProposal(pc, outSt, inBench, { source: 'gm', stance: 'form_care' });
+
+// 3. 選手直訴を監督に伝えて拒否されるケースがあること
+outSt.atk = 88; outSt.def = 88; outSt.sta = 86;
+outSt.recentFormRatings = [7.6, 7.5, 7.7];
+outSt.form = 78;
+inBench.atk = 62; inBench.def = 62; inBench.sta = 62;
+inBench.recentFormRatings = [5.9, 6.0, 5.9];
+inBench.form = 35;
+resolveLineupConsultationDecision({
+  id: 'test_p1_reject',
+  kind: 'player',
+  scenario: 'P1',
+  outPlayerId: outSt.id,
+  inPlayerId: inBench.id,
+  playerId: inBench.id
+}, 'accept');
+const rejectedKeptStarter = Boolean(outSt.isStarter && !inBench.isStarter);
+
+// 4. 業務タスクに「監督へ選手起用を提案」が含まれ、2件制限が機能すること
+renderGmDuties();
+const dutyHtml = document.getElementById('gm-tasks-list').innerHTML;
+const hasProposalDuty = dutyHtml.includes('open-gm-lineup-proposal') && dutyHtml.includes('選手起用を提案');
+submitGmLineupProposal(outSt.id, inBench.id, 'hot_hand');
+submitGmLineupProposal(outSt.id, inBench.id, 'form_care');
+const usedCount = gs.gmLineupProposalMatchCount;
+const blockedThird = submitGmLineupProposal(outSt.id, inBench.id, 'youth_test');
+
+// 5. 次戦パフォーマンス連動フィードバック（6.8以上で信頼度・士気UP）
+const trackedTarget = bench[0];
+registerTrackedLineupProposal(pc, outSt, trackedTarget, { source: 'gm', forced: true });
+const trustBeforeFb = pc.manager.trust;
+trackedTarget.recentFormRatings = [7.4];
+const fbRes = evaluateTrackedLineupProposalsAfterMatch(pc, { suppressModal: true });
+
+console.log(JSON.stringify({
+  m4Scenario: m4 ? m4.scenario : null,
+  m4HasRecentScore: Boolean(m4 && m4.speech.includes('直近平均')),
+  approveDecision: evalApprove.decision,
+  rejectDecision: evalReject.decision,
+  condDecision: evalCond.decision,
+  rejectedKeptStarter,
+  hasProposalDuty,
+  usedCount,
+  blockedThirdIsNull: blockedThird === null,
+  fbOutcome: fbRes[0] ? fbRes[0].outcome : null,
+  trustGainedAfterSuccess: pc.manager.trust > trustBeforeFb,
+}));
+"""
+        data = json.loads(run_vm_test(script).strip())
+        self.assertEqual(data['m4Scenario'], 'M4')
+        self.assertTrue(data['m4HasRecentScore'])
+        self.assertEqual(data['approveDecision'], 'approve')
+        self.assertEqual(data['rejectDecision'], 'reject')
+        self.assertEqual(data['condDecision'], 'conditional')
+        self.assertTrue(data['rejectedKeptStarter'])
+        self.assertTrue(data['hasProposalDuty'])
+        self.assertEqual(data['usedCount'], 2)
+        self.assertTrue(data['blockedThirdIsNull'])
+        self.assertEqual(data['fbOutcome'], 'success')
+        self.assertTrue(data['trustGainedAfterSuccess'])
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261207_0700">
+  <link rel="stylesheet" href="style.css?v=20261207_1100">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -2061,6 +2061,44 @@
     </div>
   </div>
 
+  <!-- GM選手起用提案モーダル -->
+  <div id="gm-lineup-proposal-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gm-prop-modal-title">
+    <div class="modal-card info-popup-card gm-prop-modal-card">
+      <div class="info-popup-header">
+        <div class="info-popup-title-wrap">
+          <span class="info-popup-tag mono" id="gm-prop-quota-label">次戦残り 2/2</span>
+          <h2 class="info-popup-title" id="gm-prop-modal-title">監督へ起用を提案</h2>
+        </div>
+        <button type="button" class="btn-modal-close mono" id="btn-close-gm-prop-modal" aria-label="閉じる" title="閉じる (Esc)">✕</button>
+      </div>
+      <div class="info-popup-body gm-prop-body">
+        <div class="gm-prop-form-list">
+          <div class="gm-prop-form-row">
+            <label class="gm-prop-field-label" for="gm-prop-out-select">外す先発 (OUT)</label>
+            <select id="gm-prop-out-select" class="gm-prop-select mono"></select>
+          </div>
+          <div class="gm-prop-form-row">
+            <label class="gm-prop-field-label" for="gm-prop-in-select">入れる控え (IN)</label>
+            <select id="gm-prop-in-select" class="gm-prop-select mono"></select>
+          </div>
+          <div class="gm-prop-form-row gm-prop-stance-block">
+            <span class="gm-prop-field-label">提案スタンス</span>
+            <div class="gm-prop-stance-row" id="gm-prop-stance-group" role="radiogroup" aria-label="提案スタンス">
+              <button type="button" class="gm-prop-stance-btn is-active" data-stance="form_care">不振・疲労ケア</button>
+              <button type="button" class="gm-prop-stance-btn" data-stance="hot_hand">好調控え抜擢</button>
+              <button type="button" class="gm-prop-stance-btn" data-stance="youth_test">若手テスト</button>
+            </div>
+          </div>
+        </div>
+        <div class="gm-prop-compare-box" id="gm-prop-compare-box"></div>
+        <div class="gm-prop-likelihood-row" id="gm-prop-likelihood-box"></div>
+        <div class="gm-prop-submit-row">
+          <button type="button" class="btn btn-primary gm-prop-submit-btn" id="btn-submit-gm-lineup-proposal">監督へ提案する</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 試合前 作戦最終確認モーダル -->
   <div id="match-precheck-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="precheck-modal-title">
     <div class="modal-card match-precheck-card">
@@ -2383,6 +2421,6 @@
   <script src="audio.js?v=20261119_0300"></script>
   <script src="cinematic.js?v=20261127_0010"></script>
   <script src="secretary-dialogue.js?v=20261207_1000"></script>
-  <script src="main.js?v=20261207_1000"></script>
+  <script src="main.js?v=20261207_1100"></script>
 </body>
 </html>
