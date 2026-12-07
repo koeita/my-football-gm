@@ -842,6 +842,41 @@ function isFixedBracketCompetition(comp) {
   return Boolean(comp && (['ECT', 'EPC', 'ECS'].includes(comp.shortCode) || comp.isFixedBracket));
 }
 
+function initLeagueTrophyCup() {
+  const d3Clubs = (gameState.competitions && gameState.competitions.leagueOne && Array.isArray(gameState.competitions.leagueOne.clubs))
+    ? gameState.competitions.leagueOne.clubs
+    : (typeof LEAGUE_ONE_CLUBS_DEFINITIONS !== 'undefined' ? LEAGUE_ONE_CLUBS_DEFINITIONS.map(c => ({ ...c, division: 'd3' })) : []);
+  const d4Clubs = (gameState.competitions && gameState.competitions.leagueTwo && Array.isArray(gameState.competitions.leagueTwo.clubs))
+    ? gameState.competitions.leagueTwo.clubs
+    : (typeof LEAGUE_TWO_CLUBS_DEFINITIONS !== 'undefined' ? LEAGUE_TWO_CLUBS_DEFINITIONS.map(c => ({ ...c, division: 'd4' })) : []);
+  // D3上位16クラブはR32シード、D4全24 + D3残り8 = 32クラブがR1参戦（48クラブ制・欧州枠なし）
+  const d3Upper16 = d3Clubs.slice(0, 16);
+  const d3Lower8 = d3Clubs.slice(16, 24);
+  const eftR1Pool = [...d4Clubs, ...d3Lower8];
+  const compObj = {
+    name: 'フットボール・トロフィー',
+    enName: 'FOOTBALL TROPHY',
+    shortCode: 'EFT',
+    isEftSeeded: true,
+    seedClubIds: d3Upper16.map(c => c.id),
+    currentRoundKey: eftR1Pool.length >= 2 ? 'R1' : 'R32',
+    rounds: {
+      R1: eftR1Pool.length >= 2 ? generateKnockoutRound(eftR1Pool) : [],
+      R32: [],
+      R16: [],
+      QF: [],
+      SF: [],
+      FINAL: []
+    },
+    winner: null,
+    prizeMoney: 1500 // £1.5M
+  };
+  if (gameState.competitions) {
+    gameState.competitions.leagueTrophy = compObj;
+  }
+  return compObj;
+}
+
 function initDomesticCups() {
   const p1Clubs = gameState.clubs || [];
   const d3Clubs = (gameState.competitions && gameState.competitions.leagueOne && Array.isArray(gameState.competitions.leagueOne.clubs))
@@ -898,6 +933,9 @@ function initDomesticCups() {
     winner: null,
     prizeMoney: 15000 // £15.0M
   };
+
+  // フットボール・トロフィー（EFT: 3部・4部全48クラブ限定カップ・欧州出場権なし）
+  initLeagueTrophyCup();
 }
 
 // ==========================================
@@ -1206,18 +1244,21 @@ function injectCupMatchesIntoCalendar() {
   // 年度非依存スケジュールエンジン（calendar-rules.js）と同期
   let plannedCupSlots = Array.isArray(gameState._plannedCupSlots) ? gameState._plannedCupSlots : null;
   let plannedEarlyCupSlots = Array.isArray(gameState._plannedEarlyCupSlots) ? gameState._plannedEarlyCupSlots : null;
+  let plannedEftSlots = Array.isArray(gameState._plannedEftSlots) ? gameState._plannedEftSlots : null;
   const seasonYear = gameState.calendar[0] ? gameState.calendar[0].year : (2025 + (gameState.season || 1));
   const targetRounds = gameState.totalWeeks || (Array.isArray(gameState.schedule) && gameState.schedule.length > 0 ? gameState.schedule.length : 38);
   const canResyncLeague = (gameState.currentWeek || 0) === 0 && gameState.calendar.every(d => !d.played);
 
   if (typeof planSeasonSlots === 'function') {
-    const needReplan = !plannedCupSlots || !plannedEarlyCupSlots || (canResyncLeague && (gameState._plannedEuroCompKey !== playerEuroCompKey || gameState._plannedPlayerDiv !== playerDiv || gameState._plannedPlayerHasEuro !== playerHasEuro));
+    const needReplan = !plannedCupSlots || !plannedEarlyCupSlots || !plannedEftSlots || (canResyncLeague && (gameState._plannedEuroCompKey !== playerEuroCompKey || gameState._plannedPlayerDiv !== playerDiv || gameState._plannedPlayerHasEuro !== playerHasEuro));
     if (needReplan) {
       const plan = planSeasonSlots(seasonYear, targetRounds, { playerEuroCompKey, playerDivision: playerDiv, playerHasEuro });
       plannedCupSlots = plan.cupSlots;
       plannedEarlyCupSlots = plan.earlyCupSlots || [];
+      plannedEftSlots = plan.eftSlots || [];
       gameState._plannedCupSlots = plannedCupSlots;
       gameState._plannedEarlyCupSlots = plannedEarlyCupSlots;
+      gameState._plannedEftSlots = plannedEftSlots;
       gameState._plannedEuroCompKey = playerEuroCompKey;
       gameState._plannedPlayerDiv = playerDiv;
       gameState._plannedPlayerHasEuro = playerHasEuro;
@@ -1337,6 +1378,55 @@ function injectCupMatchesIntoCalendar() {
           roundKey: sc.roundKey,
           label: sc.label,
           code: sc.code
+        });
+      });
+    }
+
+    // 3部・4部限定カップ戦（EFT）スロットの注入
+    const hasEftCup = Boolean(gameState.competitions && gameState.competitions.leagueTrophy && gameState.competitions.leagueTrophy.rounds);
+    const isEuroCompType = (t) => t === 'euroLeaguePhase' || t === 'euroPlayoff' || t === 'championsCup' || t === 'euroTrophy' || t === 'euroShield';
+    if (hasEftCup && Array.isArray(plannedEftSlots) && plannedEftSlots.length > 0) {
+      plannedEftSlots.forEach(sc => {
+        const targetDay = gameState.calendar[sc.dayIndex];
+        if (!targetDay) return;
+        const canPlaceAsPlayerEft = Boolean(sc.playerParticipates)
+          && !targetDay.isMatchDay
+          && !targetDay.isIntlBreak
+          && !targetDay.summerTournamentBlocked
+          && (!targetDay.isCupMatchDay || (!playerHasEuro && isEuroCompType(targetDay.cupCompType)));
+        if (canPlaceAsPlayerEft) {
+          if (targetDay.isCupMatchDay) {
+            if (!Array.isArray(targetDay.backgroundEuroSlots)) targetDay.backgroundEuroSlots = [];
+            targetDay.backgroundEuroSlots.push({
+              cupCompType: targetDay.cupCompType,
+              cupRoundKey: targetDay.cupRoundKey || null,
+              euroMd: targetDay.euroMd || null
+            });
+          }
+          const playerGapOk = !gameState.calendar.some(other => {
+            if (!other || other.dayIndex === targetDay.dayIndex) return false;
+            const otherIsPlayerMatch = other.isMatchDay || (other.isCupMatchDay && (!isEuroCompType(other.cupCompType) || playerHasEuro));
+            return otherIsPlayerMatch && Math.abs(other.dayIndex - targetDay.dayIndex) < 3;
+          });
+          if (playerGapOk) {
+            targetDay.isCupMatchDay = true;
+            targetDay.cupCompType = 'leagueTrophy';
+            targetDay.cupRoundKey = sc.roundKey;
+            targetDay.euroMd = null;
+            targetDay.cupLabel = sc.label;
+            targetDay.cupCode = 'EFT';
+            targetDay.eventType = 'match';
+            return;
+          }
+        }
+        if (!Array.isArray(targetDay.backgroundCupDraws)) {
+          targetDay.backgroundCupDraws = [];
+        }
+        targetDay.backgroundCupDraws.push({
+          compType: 'leagueTrophy',
+          roundKey: sc.roundKey,
+          label: sc.label,
+          code: 'EFT'
         });
       });
     }
@@ -1664,12 +1754,25 @@ function advanceCupBracketIfRoundComplete(comp, roundKey) {
   if (matches.length === 0 || !matches.every(m => m.played)) return;
 
   const winners = matches.map(m => resolveCanonicalClubForKnockout(m.winnerClub || (m.winnerId === m.homeId ? m.homeClub : m.awayClub))).filter(Boolean);
-  const nextKey = ROUND_NEXT_KEYS[roundKey];
+  const nextKey = (comp.shortCode === 'EFT' && roundKey === 'R1') ? 'R32' : ROUND_NEXT_KEYS[roundKey];
   if (nextKey) {
     if (!comp.rounds[nextKey] || comp.rounds[nextKey].length === 0) {
       let nextParticipants = [...winners];
       const isDomesticCup = (comp.shortCode === 'L-CUP' || comp.shortCode === 'N-CUP');
-      if (isDomesticCup && roundKey === 'R1' && nextKey === 'R2') {
+      if (comp.shortCode === 'EFT' && roundKey === 'R1' && nextKey === 'R32') {
+        const d3Clubs = (gameState.competitions && gameState.competitions.leagueOne && Array.isArray(gameState.competitions.leagueOne.clubs))
+          ? gameState.competitions.leagueOne.clubs
+          : [];
+        const seedIds = Array.isArray(comp.seedClubIds) ? comp.seedClubIds : d3Clubs.slice(0, 16).map(c => c.id);
+        const usedIds = new Set(nextParticipants.map(c => c.id));
+        seedIds.forEach(sid => {
+          const found = d3Clubs.find(c => c && c.id === sid);
+          if (found && !usedIds.has(found.id)) {
+            usedIds.add(found.id);
+            nextParticipants.push(found);
+          }
+        });
+      } else if (isDomesticCup && roundKey === 'R1' && nextKey === 'R2') {
         const d2Clubs = (gameState.competitions && gameState.competitions.championship && Array.isArray(gameState.competitions.championship.clubs))
           ? gameState.competitions.championship.clubs
           : [];
@@ -1848,7 +1951,7 @@ function ensurePlayableClubStructure(club, divisionOverride = null) {
     }
   }
   if (!Array.isArray(club.youthSquad) && typeof createYouthSquad === 'function') {
-    club.youthSquad = createYouthSquad(usedNames);
+    club.youthSquad = createYouthSquad(usedNames, { division: resolvedDiv });
   }
   if (typeof club.funds !== 'number') {
     if (resolvedDiv === 'd4') {
@@ -2140,7 +2243,7 @@ function rehydrateCompetitionsClubRefs() {
     if (m.otherAwayClub || oAwayId) m.otherAwayClub = resolveClubRef(m.otherAwayClub, oAwayId);
   };
 
-  ['leagueCup', 'nationalCup', 'championsCup', 'europaCup', 'conferenceCup'].forEach(k => {
+  ['leagueCup', 'nationalCup', 'leagueTrophy', 'championsCup', 'europaCup', 'conferenceCup'].forEach(k => {
     const comp = gameState.competitions[k];
     if (!comp) return;
     if (Array.isArray(comp.participants)) {
@@ -2204,7 +2307,67 @@ function sortDivStandingsList(clubs) {
   );
 }
 
-// 昇降格判定のみ（シーズン終了時はクラブ配列を入れ替えず、最終順位表の整合性を保持する）
+// 2部〜4部 昇格プレーオフ（現実準拠：準決勝H&A2戦合計＋決勝中立地一発勝負）
+function runDivisionPromotionPlayoff(sortedClubs, divKey, autoCount) {
+  if (!Array.isArray(sortedClubs) || sortedClubs.length < autoCount + 4) return null;
+  const poClubs = sortedClubs.slice(autoCount, autoCount + 4);
+  const simTwoLeg = (lowSeed, highSeed) => {
+    const leg1 = simQuickMatch(lowSeed, highSeed, 'league', false);
+    const leg2 = simQuickMatch(highSeed, lowSeed, 'league', false);
+    const lowAgg = leg1.homeScore + leg2.awayScore;
+    const highAgg = leg1.awayScore + leg2.homeScore;
+    let winner = highSeed;
+    let decidedByPk = false;
+    if (lowAgg > highAgg) winner = lowSeed;
+    else if (highAgg > lowAgg) winner = highSeed;
+    else {
+      decidedByPk = true;
+      const lp = typeof getClubPowerForSim === 'function' ? getClubPowerForSim(lowSeed, true) : (lowSeed.basePower || 65);
+      const hp = typeof getClubPowerForSim === 'function' ? getClubPowerForSim(highSeed, true) : (highSeed.basePower || 65);
+      winner = Math.random() < (0.5 + (lp - hp) * 0.01) ? lowSeed : highSeed;
+    }
+    return {
+      lowSeedId: lowSeed.id,
+      lowSeedName: lowSeed.name,
+      highSeedId: highSeed.id,
+      highSeedName: highSeed.name,
+      leg1: `${leg1.homeScore}-${leg1.awayScore}`,
+      leg2: `${leg2.homeScore}-${leg2.awayScore}`,
+      lowAgg,
+      highAgg,
+      decidedByPk,
+      winner
+    };
+  };
+
+  const sfA = simTwoLeg(poClubs[3], poClubs[0]);
+  const sfB = simTwoLeg(poClubs[2], poClubs[1]);
+  const fin = simKnockoutMatch(sfA.winner, sfB.winner, 'domesticCup');
+  const finWinner = fin.winnerClub || (fin.winnerId === sfA.winner.id ? sfA.winner : sfB.winner);
+  return {
+    divKey,
+    autoCount,
+    participants: poClubs.map(c => ({ id: c.id, name: c.name })),
+    semifinals: [
+      { lowSeedName: sfA.lowSeedName, highSeedName: sfA.highSeedName, agg: `${sfA.lowAgg}-${sfA.highAgg}`, decidedByPk: sfA.decidedByPk, winnerId: sfA.winner.id, winnerName: sfA.winner.name },
+      { lowSeedName: sfB.lowSeedName, highSeedName: sfB.highSeedName, agg: `${sfB.lowAgg}-${sfB.highAgg}`, decidedByPk: sfB.decidedByPk, winnerId: sfB.winner.id, winnerName: sfB.winner.name }
+    ],
+    finalMatch: {
+      homeId: sfA.winner.id,
+      homeName: sfA.winner.name,
+      awayId: sfB.winner.id,
+      awayName: sfB.winner.name,
+      homeScore: fin.homeScore,
+      awayScore: fin.awayScore,
+      decidedByPk: fin.pkHome !== null,
+      winnerId: finWinner.id,
+      winnerName: finWinner.name
+    },
+    winner: finWinner
+  };
+}
+
+// 昇降格判定のみ（自動昇格＋昇格PO勝者。シーズン終了時はクラブ配列を入れ替えず最終順位表の整合性を保持）
 function evaluatePromotionAndRelegation() {
   const p1Sorted = typeof getSortedStandings === 'function' ? getSortedStandings() : sortDivStandingsList(gameState.clubs);
   const p2Sorted = sortDivStandingsList((gameState.competitions && gameState.competitions.championship && gameState.competitions.championship.clubs) || CHAMPIONSHIP_CLUBS_DEFINITIONS);
@@ -2212,11 +2375,19 @@ function evaluatePromotionAndRelegation() {
   const p4Sorted = sortDivStandingsList((gameState.competitions && gameState.competitions.leagueTwo && gameState.competitions.leagueTwo.clubs) || LEAGUE_TWO_CLUBS_DEFINITIONS);
 
   const d1Rel = p1Sorted.slice(Math.max(0, p1Sorted.length - 3));
-  const d2Pro = p2Sorted.slice(0, 3);
+  const d2Auto = p2Sorted.slice(0, 2);
+  const d2Po = runDivisionPromotionPlayoff(p2Sorted, 'd2', 2);
+  const d2Pro = [...d2Auto, (d2Po && d2Po.winner) ? d2Po.winner : p2Sorted[2]].filter(Boolean);
+
   const d2Rel = p2Sorted.slice(Math.max(0, p2Sorted.length - 3));
-  const d3Pro = p3Sorted.slice(0, 3);
+  const d3Auto = p3Sorted.slice(0, 2);
+  const d3Po = runDivisionPromotionPlayoff(p3Sorted, 'd3', 2);
+  const d3Pro = [...d3Auto, (d3Po && d3Po.winner) ? d3Po.winner : p3Sorted[2]].filter(Boolean);
+
   const d3Rel = p3Sorted.slice(Math.max(0, p3Sorted.length - 4));
-  const d4Pro = p4Sorted.slice(0, 4);
+  const d4Auto = p4Sorted.slice(0, 3);
+  const d4Po = runDivisionPromotionPlayoff(p4Sorted, 'd4', 3);
+  const d4Pro = [...d4Auto, (d4Po && d4Po.winner) ? d4Po.winner : p4Sorted[3]].filter(Boolean);
 
   const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : gameState.clubs.find(c => c && c.isPlayer);
   const playerFromDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
@@ -2238,19 +2409,28 @@ function evaluatePromotionAndRelegation() {
       relegated: d1Rel.map(c => c.name),
       promoted: d2Pro.map(c => c.name),
       relegatedIds: d1Rel.map(c => c.id),
-      promotedIds: d2Pro.map(c => c.id)
+      promotedIds: d2Pro.map(c => c.id),
+      autoPromotedNames: d2Auto.map(c => c.name),
+      playoffWinnerId: d2Po && d2Po.winner ? d2Po.winner.id : null,
+      playoffWinnerName: d2Po && d2Po.winner ? d2Po.winner.name : null
     },
     d2_d3: {
       relegated: d2Rel.map(c => c.name),
       promoted: d3Pro.map(c => c.name),
       relegatedIds: d2Rel.map(c => c.id),
-      promotedIds: d3Pro.map(c => c.id)
+      promotedIds: d3Pro.map(c => c.id),
+      autoPromotedNames: d3Auto.map(c => c.name),
+      playoffWinnerId: d3Po && d3Po.winner ? d3Po.winner.id : null,
+      playoffWinnerName: d3Po && d3Po.winner ? d3Po.winner.name : null
     },
     d3_d4: {
       relegated: d3Rel.map(c => c.name),
       promoted: d4Pro.map(c => c.name),
       relegatedIds: d3Rel.map(c => c.id),
-      promotedIds: d4Pro.map(c => c.id)
+      promotedIds: d4Pro.map(c => c.id),
+      autoPromotedNames: d4Auto.map(c => c.name),
+      playoffWinnerId: d4Po && d4Po.winner ? d4Po.winner.id : null,
+      playoffWinnerName: d4Po && d4Po.winner ? d4Po.winner.name : null
     }
   };
 
@@ -2270,7 +2450,8 @@ function evaluatePromotionAndRelegation() {
     isPlayerPromoted,
     playerFromDiv,
     playerToDiv,
-    transitions
+    transitions,
+    playoffs: { d2: d2Po, d3: d3Po, d4: d4Po }
   };
 
   gameState.lastPromotionRelegation = result;
@@ -2463,7 +2644,7 @@ function renderChampionshipStandingsHtml() {
     const rankBadgeClass = rank === 1 ? 'rank-badge rank-1' : 'rank-badge';
     const gdSign = c.gd > 0 ? `+${c.gd}` : `${c.gd || 0}`;
     const emblemSvg = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(c, 20, 'standings-emblem') : '';
-    const zoneClass = [c.isPlayer ? 'row-player-club' : '', rank <= 3 ? 'zone-ucl' : (rank >= 22 ? 'zone-rel' : '')].filter(Boolean).join(' ');
+    const zoneClass = [c.isPlayer ? 'row-player-club' : '', rank <= 2 ? 'zone-ucl' : (rank <= 6 ? 'zone-uel' : (rank >= 22 ? 'zone-rel' : ''))].filter(Boolean).join(' ');
 
     html += `
       <tr class="${zoneClass}">
@@ -2485,7 +2666,8 @@ function renderChampionshipStandingsHtml() {
       </tbody>
     </table>
     <div class="standings-legend">
-      <div class="legend-item"><span class="legend-color-box zone-ucl-bg"></span><span class="legend-text">1-3位: ファーストディビジョン（ENG-D1）自動昇格</span></div>
+      <div class="legend-item"><span class="legend-color-box zone-ucl-bg"></span><span class="legend-text">1-2位: ファーストディビジョン（ENG-D1）自動昇格</span></div>
+      <div class="legend-item"><span class="legend-color-box zone-uel-bg"></span><span class="legend-text">3-6位: 昇格プレーオフ圏（勝者1枠）</span></div>
       <div class="legend-item"><span class="legend-color-box zone-rel-bg"></span><span class="legend-text">22-24位: 降格圏</span></div>
     </div>
   `;
@@ -3128,14 +3310,21 @@ function renderCupBracketHtml(compKey) {
   }
 
   const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : (gameState.clubs && gameState.clubs.find(c => c.isPlayer));
-  const hasEarlyRounds = Boolean(comp.rounds.R1 || comp.is92ClubSeeded);
-  const roundShortLabels = hasEarlyRounds
-    ? { R1: '1回戦', R2: '2回戦', R3: '3回戦', R32: '4回戦', R16: '5回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
-    : { R32: '1回戦', R16: '2回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' };
-  const roundFullLabels = hasEarlyRounds
-    ? { R1: '1回戦 (D3・D4参戦)', R2: '2回戦 (D2合流)', R3: '3回戦', R32: '4回戦 (D1合流 / ベスト32)', R16: '5回戦 / ベスト16', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
-    : { R32: '1回戦 / ベスト32', R16: '2回戦 / ベスト16', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' };
-  const keys = hasEarlyRounds ? ['R1', 'R2', 'R3', 'R32', 'R16', 'QF', 'SF', 'FINAL'] : ['R32', 'R16', 'QF', 'SF', 'FINAL'];
+  const isEft = comp.shortCode === 'EFT' || Boolean(comp.isEftSeeded);
+  const hasEarlyRounds = Boolean(!isEft && (comp.rounds.R1 || comp.is92ClubSeeded));
+  const roundShortLabels = isEft
+    ? { R1: '1回戦', R32: '2回戦', R16: '3回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
+    : (hasEarlyRounds
+      ? { R1: '1回戦', R2: '2回戦', R3: '3回戦', R32: '4回戦', R16: '5回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
+      : { R32: '1回戦', R16: '2回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' });
+  const roundFullLabels = isEft
+    ? { R1: '1回戦 (D4全+D3下位8)', R32: '2回戦 (D3上位16シード合流 / ベスト32)', R16: '3回戦 / ベスト16', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
+    : (hasEarlyRounds
+      ? { R1: '1回戦 (D3・D4参戦)', R2: '2回戦 (D2合流)', R3: '3回戦', R32: '4回戦 (D1合流 / ベスト32)', R16: '5回戦 / ベスト16', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
+      : { R32: '1回戦 / ベスト32', R16: '2回戦 / ベスト16', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' });
+  const keys = isEft
+    ? ['R1', 'R32', 'R16', 'QF', 'SF', 'FINAL']
+    : (hasEarlyRounds ? ['R1', 'R2', 'R3', 'R32', 'R16', 'QF', 'SF', 'FINAL'] : ['R32', 'R16', 'QF', 'SF', 'FINAL']);
   let latestRoundKey = keys[0];
   for (let i = keys.length - 1; i >= 0; i--) {
     if (getCupRoundMatches(comp, keys[i]).length > 0) {
@@ -3259,6 +3448,7 @@ window.getAllBigFiveClubs = getAllBigFiveClubs;
 window.simQuickMatch = simQuickMatch;
 window.simKnockoutMatch = simKnockoutMatch;
 window.initSeasonCompetitions = initSeasonCompetitions;
+window.initLeagueTrophyCup = initLeagueTrophyCup;
 window.initChampionshipLeague = initChampionshipLeague;
 window.initLeagueOne = initLeagueOne;
 window.initLeagueTwo = initLeagueTwo;
@@ -3271,6 +3461,7 @@ window.advanceEuroLeaguePhase = advanceEuroLeaguePhase;
 window.finalizeEuroLeaguePhaseToKnockout = finalizeEuroLeaguePhaseToKnockout;
 window.advanceEuroPlayoffRound = advanceEuroPlayoffRound;
 window.finalizeEuroPlayoffToR16 = finalizeEuroPlayoffToR16;
+window.runDivisionPromotionPlayoff = runDivisionPromotionPlayoff;
 window.evaluatePromotionAndRelegation = evaluatePromotionAndRelegation;
 window.processPromotionAndRelegation = processPromotionAndRelegation;
 window.ensurePlayableClubStructure = ensurePlayableClubStructure;

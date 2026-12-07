@@ -1181,6 +1181,9 @@ function loadGameFromStorage(targetSlot = null) {
       if (!gameState.competitions.leagueTwo && typeof initLeagueTwo === 'function') {
         gameState.competitions.leagueTwo = initLeagueTwo(false);
       }
+      if (!gameState.competitions.leagueTrophy && typeof initLeagueTrophyCup === 'function') {
+        initLeagueTrophyCup();
+      }
       if (typeof rehydrateCompetitionsClubRefs === 'function') {
         rehydrateCompetitionsClubRefs();
       }
@@ -1816,6 +1819,15 @@ function openRecordsModal() {
     ? savedAwards.map(a => `<div class="records-scorer-item mono"><span>S${a.season} (${a.seasonYear}) MVP: ${a.mvp}</span><strong class="accent-gold">クラブMVP: ${a.clubMvp}</strong></div>`).join('')
     : '<div class="records-empty mono">シーズン終了後に歴代年間アワードが刻まれます</div>';
 
+  const timelineList = hofState && Array.isArray(hofState.seasonTimeline) ? [...hofState.seasonTimeline].reverse() : [];
+  const timelineHtml = timelineList.length > 0
+    ? timelineList.slice(0, 12).map(t => {
+        const titleText = Array.isArray(t.titles) && t.titles.length > 0 ? ` / ${t.titles.join('・')}` : '';
+        const fundsText = typeof t.funds === 'number' ? ` / 資産 ${formatMoney(t.funds)}` : '';
+        return `<div class="records-scorer-item mono"><span>S${t.season} (${t.yearStr || ''}) ${t.clubName || ''} · ${t.division || 'ENG-D1'} ${t.rank}位${titleText}${fundsText}</span><strong class="${t.achieved ? 'accent-green' : 'accent-gold'}">${t.pts || 0}pt (${t.outcomeLabel || (t.achieved ? '目標達成' : '終了')})</strong></div>`;
+      }).join('')
+    : '<div class="records-empty mono">シーズン終了ごとにキャリア・クラブ年表が刻まれます</div>';
+
   bodyEl.innerHTML = `
     <div class="records-grid">
       <div class="records-stat-box">
@@ -1838,6 +1850,10 @@ function openRecordsModal() {
     <div class="records-section">
       <h4 class="records-section-title">現在の担当クラブ成績（${activeClub ? activeClub.name : 'チェルシー B'}）</h4>
       <div class="records-current-line mono">${currentStats}</div>
+    </div>
+    <div class="records-section">
+      <h4 class="records-section-title">クラブ・GMキャリア年表</h4>
+      <div class="records-scorers-list">${timelineHtml}</div>
     </div>
     <div class="records-section">
       <h4 class="records-section-title">クラブ歴代通算・単年記録</h4>

@@ -1899,21 +1899,29 @@ function createPlayer(pos, basePower, isStarter, usedNames, customAgeRange = nul
 /**
  * 1名のユース選手（U-21アカデミー生：16〜19歳）を生成
  */
-function createYouthPlayer(pos, usedNames, forcedNationality = null) {
+function createYouthPlayer(pos, usedNames, forcedNationality = null, divisionOverride = null) {
   const age = randInt(16, 19);
   const homeRatio = (typeof SQUAD_NATIONALITY_RULES !== 'undefined' ? SQUAD_NATIONALITY_RULES.YOUTH_HOME_RATIO : 0.80);
   const nationality = forcedNationality || pickWeightedNationality(homeRatio);
   const nameData = generatePlayerName(nationality, usedNames);
-  const baseCenter = 56 + randInt(-4, 6);
+  const divKey = (typeof normalizeDivisionKey === 'function') ? normalizeDivisionKey(divisionOverride || 'd1') : (divisionOverride || 'd1');
+  const youthCurveByDiv = {
+    d4: { center: 38, minDelta: -4, maxDelta: 4, capMin: 28, capMax: 48, staMax: 54, gkCap: 50, roleAdd: 3, wageMin: 1, wageMax: 1 },
+    d3: { center: 43, minDelta: -4, maxDelta: 4, capMin: 32, capMax: 54, staMax: 58, gkCap: 56, roleAdd: 3, wageMin: 1, wageMax: 1 },
+    d2: { center: 49, minDelta: -4, maxDelta: 4, capMin: 35, capMax: 61, staMax: 65, gkCap: 63, roleAdd: 4, wageMin: 1, wageMax: 2 },
+    d1: { center: 55, minDelta: -4, maxDelta: 5, capMin: 38, capMax: 68, staMax: 72, gkCap: 70, roleAdd: 5, wageMin: 1, wageMax: 3 }
+  };
+  const cfg = youthCurveByDiv[divKey] || youthCurveByDiv.d1;
+  const baseCenter = cfg.center + randInt(cfg.minDelta, cfg.maxDelta);
 
-  let atk = clamp(baseCenter + randInt(-5, 6), 38, 72);
-  let def = clamp(baseCenter + randInt(-5, 6), 38, 72);
-  let sta = clamp(baseCenter + randInt(-4, 7), 40, 75);
+  let atk = clamp(baseCenter + randInt(-4, 5), cfg.capMin, cfg.capMax);
+  let def = clamp(baseCenter + randInt(-4, 5), cfg.capMin, cfg.capMax);
+  let sta = clamp(baseCenter + randInt(-3, 6), cfg.capMin + 2, cfg.staMax);
 
   const role = POS_ROLE_GROUP[pos] || 'MF';
-  if (role === 'FW') atk += 6;
-  else if (role === 'DF') def += 6;
-  else if (role === 'GK') { atk = 25; def = clamp(baseCenter + 8, 45, 74); }
+  if (role === 'FW') atk = clamp(atk + cfg.roleAdd, cfg.capMin, cfg.capMax + 2);
+  else if (role === 'DF') def = clamp(def + cfg.roleAdd, cfg.capMin, cfg.capMax + 2);
+  else if (role === 'GK') { atk = 25; def = clamp(baseCenter + cfg.roleAdd + 2, cfg.capMin + 4, cfg.gkCap); }
 
   const potentialRoll = Math.random();
   let potential = 'B';
@@ -1930,7 +1938,7 @@ function createYouthPlayer(pos, usedNames, forcedNationality = null) {
   const growthCurve = pickRandomGrowthCurve();
   const traits = generatePlayerTraits(pos, atk, def, sta, secondaryPositions, height, preferredFoot);
 
-  const wage = randInt(1, 3); // ユース週給 £1K〜£3K
+  const wage = randInt(cfg.wageMin, cfg.wageMax); // ディビジョン別ユース週給 £1K〜£3K
 
   return {
     id: `p_${playerIdCounter++}`,
@@ -2006,9 +2014,10 @@ function createYouthSquad(usedNames, options = {}) {
   const homeRatio = typeof options.homeRatio === 'number'
     ? options.homeRatio
     : (typeof SQUAD_NATIONALITY_RULES !== 'undefined' ? SQUAD_NATIONALITY_RULES.YOUTH_HOME_RATIO : 0.80);
+  const divKey = options.division || 'd1';
   for (const pos of youthPositions) {
     const nat = pickWeightedNationality(homeRatio);
-    squad.push(createYouthPlayer(pos, usedNames, nat));
+    squad.push(createYouthPlayer(pos, usedNames, nat, divKey));
   }
   return squad;
 }
@@ -4264,6 +4273,48 @@ function formatGlobalFansDelta(clubOrSupporters, supportersDelta) {
 }
 
 /**
+ * 2クラブが同一都市またはライバル関係のローカルダービーか判定する
+ */
+function isLocalDerbyMatch(clubA, clubB) {
+  if (!clubA || !clubB || clubA.id === clubB.id) return false;
+  if (typeof getRivalryInfo === 'function' && getRivalryInfo(clubA.id, clubB.id)) return true;
+  if (typeof DERBY_MATCHUPS !== 'undefined' && Array.isArray(DERBY_MATCHUPS)) {
+    if (DERBY_MATCHUPS.some(d => (d.a === clubA.id && d.b === clubB.id) || (d.a === clubB.id && d.b === clubA.id))) {
+      return true;
+    }
+  }
+  const londonIds = typeof LONDON_DERBY_CLUB_IDS !== 'undefined' && Array.isArray(LONDON_DERBY_CLUB_IDS) ? LONDON_DERBY_CLUB_IDS : [];
+  if (londonIds.includes(clubA.id) && londonIds.includes(clubB.id)) return true;
+  if (clubA.city && clubB.city && String(clubA.city).trim() === String(clubB.city).trim()) return true;
+  const extractMetro = (nameStr) => {
+    const s = String(nameStr || '');
+    if (s.includes('ロンドン') || s.includes('チェルシー') || s.includes('アーセナル') || s.includes('トッテナム') || s.includes('ウェストハム') || s.includes('クリスタルパレス') || s.includes('フラム') || s.includes('ブレントフォード')) return 'ロンドン';
+    if (s.includes('マンチェスター')) return 'マンチェスター';
+    if (s.includes('リヴァプール') || s.includes('エヴァートン')) return 'マージーサイド';
+    if (s.includes('バーミンガム') || s.includes('アストンヴィラ')) return 'ウェストミッドランズ';
+    if (s.includes('シェフィールド')) return 'シェフィールド';
+    if (s.includes('ブリストル')) return 'ブリストル';
+    return '';
+  };
+  const mA = extractMetro(clubA.name);
+  const mB = extractMetro(clubB.name);
+  return Boolean(mA && mB && mA === mB);
+}
+
+/**
+ * カップ戦等において挑戦クラブ（lowerClub）が相手（upperClub）より何段階下位かを返す（格上対戦時のみ正数）
+ */
+function getCupUpsetDivisionGap(lowerClub, upperClub) {
+  if (!lowerClub || !upperClub) return 0;
+  const rankMap = { d1: 1, d2: 2, d3: 3, d4: 4 };
+  const dLow = typeof getClubDivision === 'function' ? getClubDivision(lowerClub) : (lowerClub.division || 'd1');
+  const dUp = typeof getClubDivision === 'function' ? getClubDivision(upperClub) : (upperClub.division || 'd1');
+  const rLow = rankMap[dLow] || 1;
+  const rUp = rankMap[dUp] || 1;
+  return Math.max(0, rLow - rUp);
+}
+
+/**
  * クラブの初期ファン規模に応じた標準初期スタジアムIDを返す
  */
 function getDefaultStadiumIdForClub(club, clubDiv = null) {
@@ -4452,7 +4503,8 @@ function calculateProjectedMatchdayCommercial(club, options = {}) {
   const sponsorMult = typeof getClubSponsorMatchIncomeMultiplier === 'function'
     ? getClubSponsorMatchIncomeMultiplier(club)
     : 1.0;
-  const baseTurnoutRate = clamp(baseMatchTurnout + (stadium.turnoutBonus || 0) + oppTurnoutBonus + (Number(options.specialTurnoutBonus) || 0), 0.35, 0.98);
+  const extraSpecialBonus = (options.isDerby ? 0.08 : 0) + (options.isGiantKillingMatch ? 0.10 : 0);
+  const baseTurnoutRate = clamp(baseMatchTurnout + (stadium.turnoutBonus || 0) + oppTurnoutBonus + (Number(options.specialTurnoutBonus) || 0) + extraSpecialBonus, 0.35, 0.98);
 
   // クラブ自身のディビジョン・格に基づく固有のファン層構成（大型スタジアムへ移ってもVIPファンが急に湧かない）
   const clubRep = Number((club && club.reputation) || 4000);
@@ -5317,7 +5369,8 @@ function createYouthScoutProspect(regionDef, targetRole = 'ANY') {
 
   const sLv = (gameState.facilities && gameState.facilities.scouting) ? gameState.facilities.scouting : 1;
   const tLv = (gameState.facilities && gameState.facilities.training) ? gameState.facilities.training : 1;
-  const prospect = createYouthPlayer(pos, usedNames, nat);
+  const pDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
+  const prospect = createYouthPlayer(pos, usedNames, nat, pDiv);
   prospect.age = randInt(15, 18);
   prospect.isHomegrown = (nat === 'England');
   prospect.isYouthGraduate = true;
@@ -5327,10 +5380,12 @@ function createYouthScoutProspect(regionDef, targetRole = 'ANY') {
 
   // スカウト網・練習施設Lvと地域ボーナスを反映した能力＆ポテンシャル再評価
   const boost = Math.floor((sLv - 1) * 1.1 + (tLv - 1) * 0.6 + (regionDef.potentialBonus || 0) * 0.6);
+  const scoutCapByDiv = { d4: 55, d3: 61, d2: 67, d1: 74 };
+  const sCap = scoutCapByDiv[pDiv] || 74;
   if (boost > 0) {
-    prospect.atk = clamp(prospect.atk + randInt(0, boost), 40, 74);
-    prospect.def = clamp(prospect.def + randInt(0, boost), 40, 74);
-    prospect.sta = clamp(prospect.sta + randInt(0, boost), 42, 78);
+    prospect.atk = clamp(prospect.atk + randInt(0, boost), 30, sCap);
+    prospect.def = clamp(prospect.def + randInt(0, boost), 30, sCap);
+    prospect.sta = clamp(prospect.sta + randInt(0, boost), 32, sCap + 4);
     if (pos === 'GK') prospect.atk = 25;
     prospect.attributes = getPlayerFiveAttributes({ primaryPosition: pos, atk: prospect.atk, def: prospect.def, sta: prospect.sta, traits: prospect.traits });
   }

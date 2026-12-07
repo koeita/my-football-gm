@@ -889,6 +889,72 @@
       }
     }
 
+    // 9. 3部・4部限定カップ戦（EFT: フットボール・トロフィー, 48クラブ・6ラウンド）の配置
+    const eftJoin = (playerDivOpt === 'd3' || playerDivOpt === 'd4');
+    const eftDefs = [
+      { roundKey: 'R1', label: 'EFT 1回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 8, 28)), minOff: bounds.openOffset + 5, maxOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 9, 25)) },
+      { roundKey: 'R32', label: 'EFT 2回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 10, 9)), minOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 9, 26)), maxOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 11, 5)) },
+      { roundKey: 'R16', label: 'EFT 3回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 12, 5)), minOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 11, 15)), maxOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 12, 22)) },
+      { roundKey: 'QF', label: 'EFT 準々決勝', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 1, 22)), minOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 1, 8)), maxOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 2, 10)) },
+      { roundKey: 'SF', label: 'EFT 準決勝', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 2, 26)), minOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 2, 12)), maxOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 3, 25)) },
+      { roundKey: 'FINAL', label: 'EFT 決勝', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 4, 8)), minOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 3, 26)), maxOff: bounds.closeOffset - 8 }
+    ];
+    const eftSlots = [];
+    let lastEftOff = -1;
+    for (const ed of eftDefs) {
+      const minBound = Math.max(ed.minOff, lastEftOff + 3);
+      const maxBound = Math.min(bounds.closeOffset - 6, ed.maxOff);
+      let bestOff = -1;
+      let bestScore = 999999;
+      if (eftJoin) {
+        for (let o = minBound; o <= maxBound; o++) {
+          if (blockedSet.has(o) || cupDaySet.has(o)) continue;
+          const dow = dayDates[o].getDay();
+          if (![2, 3, 4, 6].includes(dow)) continue;
+          if (!isRestGapOk(o, playerOccupied, 3)) continue;
+          const dowPenalty = (dow === 2 || dow === 3) ? 0 : (dow === 4 ? 1 : 4);
+          const score = Math.abs(o - ed.targetOff) + dowPenalty;
+          if (score < bestScore) { bestScore = score; bestOff = o; }
+        }
+        if (bestOff === -1) {
+          for (let o = Math.max(wctLastOff + 3, lastEftOff + 3); o <= bounds.closeOffset - 6; o++) {
+            if (blockedSet.has(o) || cupDaySet.has(o)) continue;
+            if (!isRestGapOk(o, playerOccupied, 3)) continue;
+            const score = Math.abs(o - ed.targetOff);
+            if (score < bestScore) { bestScore = score; bestOff = o; }
+          }
+        }
+      }
+      if (bestOff === -1) {
+        const fbStart = Math.max(lastEftOff + 3, minBound);
+        for (let o = fbStart; o <= bounds.closeOffset - 6; o++) {
+          if (!blockedSet.has(o) && !leagueSet.has(o) && !cupDaySet.has(o)) {
+            const score = Math.abs(o - ed.targetOff);
+            if (score < bestScore) { bestScore = score; bestOff = o; }
+          }
+        }
+        if (bestOff === -1) {
+          bestOff = Math.max(lastEftOff + 3, Math.min(bounds.closeOffset - 6, ed.targetOff));
+        }
+      }
+      if (bestOff !== -1) {
+        lastEftOff = bestOff;
+        cupDaySet.add(bestOff);
+        if (eftJoin) {
+          playerOccupied.add(bestOff);
+        }
+        eftSlots.push({
+          dayIndex: bestOff,
+          compType: 'leagueTrophy',
+          roundKey: ed.roundKey,
+          label: ed.label,
+          code: 'EFT',
+          isEftCup: true,
+          playerParticipates: eftJoin
+        });
+      }
+    }
+
     // 結合したカップ・欧州戦スロット一覧（R32〜FINALの既存契約を維持）
     const cupSlots = [...wctSlots, ...euroSlots, ...lcupSlots, ...ncupSlots].sort((a, b) => a.dayIndex - b.dayIndex);
 
@@ -909,7 +975,8 @@
       newYearOff,
       matchdayOffsets,
       cupSlots,
-      earlyCupSlots
+      earlyCupSlots,
+      eftSlots
     };
   }
 

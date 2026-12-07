@@ -284,7 +284,7 @@ console.log(JSON.stringify(results));
         self.assertEqual(d4['scheduleLen'], 46)
         self.assertEqual(d4['activeLeagueLen'], 24)
         self.assertEqual(d4['leagueDays'], 46)
-        self.assertEqual(d4['r1Cups'], 2)  # L-CUP R1 + N-CUP R1
+        self.assertEqual(d4['r1Cups'], 3)  # L-CUP R1 + N-CUP R1 + EFT R1
         self.assertEqual(d4['fullRosterCounts']['d1Full'], 20)
         self.assertEqual(d4['fullRosterCounts']['d4Full'], 24)
         self.assertLessEqual(d4['fullRosterCounts']['d2Full'], 2)
@@ -294,7 +294,7 @@ console.log(JSON.stringify(results));
         d3 = by_id['l1_01']
         self.assertEqual(d3['div'], 'd3')
         self.assertEqual(d3['totalWeeks'], 46)
-        self.assertEqual(d3['r1Cups'], 2)
+        self.assertEqual(d3['r1Cups'], 3)  # L-CUP R1 + N-CUP R1 + EFT R1
         self.assertEqual(d3['fullRosterCounts']['d1Full'], 20)
         self.assertEqual(d3['fullRosterCounts']['d3Full'], 24)
         self.assertLessEqual(d3['fullRosterCounts']['d2Full'], 2)
@@ -485,11 +485,12 @@ for (const div of divs) {
     leagueDays.forEach((d, idx) => recordDate(d, `L${idx + 1}`));
     const earlySlots = Array.isArray(plan.earlyCupSlots) ? plan.earlyCupSlots : [];
     const mainCupSlots = Array.isArray(plan.cupSlots) ? plan.cupSlots : [];
-    const allCupSlots = [...earlySlots, ...mainCupSlots];
+    const eftSlots = Array.isArray(plan.eftSlots) ? plan.eftSlots : [];
+    const allCupSlots = [...earlySlots, ...mainCupSlots, ...eftSlots];
     for (const s of allCupSlots) {
       if (!s) continue;
-      if (s.compType !== 'leagueCup' && s.compType !== 'nationalCup') continue;
-      if (s.isEarlyRound && !s.playerParticipates) continue;
+      if (s.compType !== 'leagueCup' && s.compType !== 'nationalCup' && s.compType !== 'leagueTrophy') continue;
+      if ((s.isEarlyRound || s.isEftCup) && !s.playerParticipates) continue;
       recordDate(s, `${s.code || s.compType}:${s.roundKey}`);
     }
 
@@ -655,6 +656,175 @@ console.log(JSON.stringify({
         self.assertLessEqual(max(data['d4YouthOvrs']), 62)
         self.assertLess(max(data['d4YouthWages']), min(data['d1YouthWages']))
         self.assertTrue(data['hasInitialStadiumText'])
+
+    def test_10_lower_division_initial_youth_ovr_realistic(self):
+        """初期D4/D3/D2のユースOVRが各ディビジョンのトップチーム主力より低く現実的であること"""
+        script = r"""
+const stats = {};
+for (const cid of ['l2_01', 'l1_01', 'c01', 'london_fc']) {
+  setupNewGame(cid);
+  const c = getPlayerClub();
+  const yOvrs = (c.youthSquad || []).map(p => getPlayerOverallRating(p));
+  const avgYouth = Math.round((yOvrs.reduce((s, v) => s + v, 0) / Math.max(1, yOvrs.length)) * 10) / 10;
+  const maxYouth = Math.max(...yOvrs);
+  const starterOvrs = c.players.filter(p => p.isStarter).map(p => getPlayerOverallRating(p));
+  const avgStarter = Math.round((starterOvrs.reduce((s, v) => s + v, 0) / Math.max(1, starterOvrs.length)) * 10) / 10;
+  stats[getPlayerDivision()] = { avgYouth, maxYouth, avgStarter };
+}
+console.log(JSON.stringify(stats));
+"""
+        data = json.loads(run_vm_test(script).strip())
+        self.assertLess(data['d4']['maxYouth'], data['d4']['avgStarter'])
+        self.assertLess(data['d4']['avgYouth'], 48)
+        self.assertLess(data['d3']['maxYouth'], data['d3']['avgStarter'])
+        self.assertLess(data['d3']['avgYouth'], 54)
+        self.assertLess(data['d4']['avgYouth'], data['d3']['avgYouth'])
+        self.assertLess(data['d3']['avgYouth'], data['d2']['avgYouth'])
+        self.assertLess(data['d2']['avgYouth'], data['d1']['avgYouth'])
+
+    def test_11_promotion_playoffs_and_league_trophy_eft(self):
+        """D2/D3(3-6位)・D4(4-7位)の昇格プレーオフおよびEFT(48クラブ)完全進行を検証"""
+        script = r"""
+setupNewGame('l2_01');
+const gs = gameState;
+const assignPts = (clubs, preferId = null) => {
+  clubs.forEach((c, idx) => {
+    c.played = 46;
+    c.pts = (preferId && c.id === preferId) ? 120 : (100 - idx * 2);
+    c.gf = 65 - idx;
+    c.ga = 20 + idx;
+  });
+};
+assignPts(gs.clubs);
+assignPts(gs.competitions.championship.clubs);
+assignPts(gs.competitions.leagueOne.clubs);
+assignPts(gs.competitions.leagueTwo.clubs, 'l2_01');
+
+const evalRes = evaluatePromotionAndRelegation();
+
+// EFT 48クラブ・6ラウンド進行検証
+const eft = gs.competitions.leagueTrophy;
+const eftOrder = ['R1', 'R32', 'R16', 'QF', 'SF', 'FINAL'];
+const eftSnaps = {};
+for (const rKey of eftOrder) {
+  const matches = eft.rounds[rKey] || [];
+  const teamIds = [];
+  for (const m of matches) {
+    if (!m.played) {
+      m.homeScore = 1;
+      m.awayScore = 0;
+      m.winnerClub = m.homeClub;
+      m.played = true;
+    }
+    if (m.homeClub) teamIds.push(m.homeClub.id);
+    if (m.awayClub) teamIds.push(m.awayClub.id);
+  }
+  eftSnaps[rKey] = {
+    matchCount: matches.length,
+    uniqueTeams: new Set(teamIds).size
+  };
+  advanceCupBracketIfRoundComplete(eft, rKey);
+}
+
+console.log(JSON.stringify({
+  d2PoParticipants: (evalRes.playoffs.d2.participants || []).length,
+  d2PromoCount: evalRes.transitions.d1_d2.promotedIds.length,
+  d2PoWinnerInPro: evalRes.transitions.d1_d2.promotedIds.includes(evalRes.playoffs.d2.winner.id),
+  d3PoParticipants: (evalRes.playoffs.d3.participants || []).length,
+  d3PromoCount: evalRes.transitions.d2_d3.promotedIds.length,
+  d4PoParticipants: (evalRes.playoffs.d4.participants || []).length,
+  d4PromoCount: evalRes.transitions.d3_d4.promotedIds.length,
+  eftSnaps,
+  eftWinnerId: eft.winner ? eft.winner.id : null,
+  eftDayCountInD4: gs.calendar.filter(d => d.isCupMatchDay && d.cupCompType === 'leagueTrophy').length,
+}));
+"""
+        data = json.loads(run_vm_test(script).strip())
+        self.assertEqual(data['d2PoParticipants'], 4)
+        self.assertEqual(data['d2PromoCount'], 3)
+        self.assertTrue(data['d2PoWinnerInPro'])
+        self.assertEqual(data['d3PoParticipants'], 4)
+        self.assertEqual(data['d3PromoCount'], 3)
+        self.assertEqual(data['d4PoParticipants'], 4)
+        self.assertEqual(data['d4PromoCount'], 4)
+        self.assertEqual(data['eftSnaps'], {
+            'R1': {'matchCount': 16, 'uniqueTeams': 32},
+            'R32': {'matchCount': 16, 'uniqueTeams': 32},
+            'R16': {'matchCount': 8, 'uniqueTeams': 16},
+            'QF': {'matchCount': 4, 'uniqueTeams': 8},
+            'SF': {'matchCount': 2, 'uniqueTeams': 4},
+            'FINAL': {'matchCount': 1, 'uniqueTeams': 2},
+        })
+        self.assertIsNotNone(data['eftWinnerId'])
+        self.assertEqual(data['eftDayCountInD4'], 6)
+
+    def test_12_derby_giant_killing_loan_and_club_timeline(self):
+        """ローカルダービー・ジャイアントキリング(現金賞金なし)・ピラミッドローン・GMキャリア年表を検証"""
+        script = r"""
+setupNewGame('l2_01');
+const gs = gameState;
+const d4Club = getPlayerClub();
+const d1Club = gs.clubs[0];
+const sameCityMock = { id: 'mock_city_rival', name: 'テストシティ A', city: d4Club.city || 'ロンドン' };
+
+const isDerbyTrue = isLocalDerbyMatch(d4Club, sameCityMock);
+const gap = getCupUpsetDivisionGap(d4Club, d1Club);
+
+// ジャイアントキリング勝利：資金はチケット・アウェイ放映権以外は架空臨時賞金なし、信頼度とファン増
+const prevFunds = d4Club.funds;
+const prevConf = d4Club.boardConfidence || 60;
+const prevSup = d4Club.supporters;
+const fin = applyCupMatchFinancialsAndSupporters(d4Club, false, true, false, 'domestic', {
+  opponentClub: d1Club,
+  isGiantKillingMatch: true,
+  upsetGap: gap
+});
+
+// 4部ローン放出候補の打診（中黒なし）
+const calTransferDay = gs.calendar.find(d => d.windowOpen);
+if (calTransferDay) gs.currentDayIndex = calTransferDay.dayIndex;
+d4Club.players[0].isLoanListed = true;
+const loanTriggered = triggerLoanListingOffers(true);
+const loanOffer = gs.incomingOffers.find(o => o.isLoanOffer);
+
+// LOAN_PROSPECTS 移籍市場表示
+gs.marketFilter.category = 'LOAN_PROSPECTS';
+renderMarket();
+const marketBodyHtml = document.getElementById('market-tbody').innerHTML;
+
+// 年表＆GMステップアップオファー＆殿堂モーダル
+recordClubSeasonTimelineEntry(d4Club, gs.competitions.leagueTwo.clubs, 1, 'd4', 1, '2026-27', null);
+const offers = evaluateOffseasonGmJobOffers(d4Club, 1, 'd4', 1);
+openRecordsModal();
+const recordsHtml = document.getElementById('records-modal-body').innerHTML;
+
+console.log(JSON.stringify({
+  isDerbyTrue,
+  gap,
+  fundsAdded: d4Club.funds - prevFunds,
+  awayTvFee: fin.awayBroadcastingFee,
+  confGain: (d4Club.boardConfidence || 60) - prevConf,
+  supGain: d4Club.supporters - prevSup,
+  loanTriggered,
+  loanBuyerHasNakaguro: loanOffer ? String(loanOffer.buyerClubName || '').includes('・') : false,
+  marketHasRows: marketBodyHtml.includes('tr'),
+  gmOfferCount: offers.length,
+  hasD3Offer: offers.some(o => o.division === 'd3'),
+  timelineHasD4: recordsHtml.includes('ENG-D4 1位') && recordsHtml.includes('クラブ・GMキャリア年表'),
+}));
+"""
+        data = json.loads(run_vm_test(script).strip())
+        self.assertTrue(data['isDerbyTrue'])
+        self.assertEqual(data['gap'], 3)
+        self.assertEqual(data['fundsAdded'], data['awayTvFee'])  # 架空の臨時賞金ゼロ
+        self.assertGreater(data['confGain'], 0)
+        self.assertGreater(data['supGain'], 200)
+        self.assertTrue(data['loanTriggered'])
+        self.assertFalse(data['loanBuyerHasNakaguro'])
+        self.assertTrue(data['marketHasRows'])
+        self.assertGreater(data['gmOfferCount'], 0)
+        self.assertTrue(data['hasD3Offer'])
+        self.assertTrue(data['timelineHasD4'])
 
 
 if __name__ == '__main__':
