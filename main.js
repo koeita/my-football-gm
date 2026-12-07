@@ -1559,6 +1559,10 @@ function advanceCalendarDay(skipRender = false) {
         p.injuryWeeks = Math.ceil(p.injuryDays / 7);
         if (p.injuryDays === 0) {
           p.injuryWeeks = 0;
+          p.injuryType = null;
+          p.injuryGrade = 0;
+          p.injuryInitialDays = 0;
+          p.injurySpecialistUsed = false;
           if (club.isPlayer) {
             addDailyLog(`【復帰】#${p.squadNumber || '-'} ${p.name} が怪我から全体練習に復帰しました！`);
           }
@@ -1599,6 +1603,11 @@ function advanceCalendarDay(skipRender = false) {
         }
       }
     }
+  }
+
+  // 毎週水曜（代表ウィーク除く）に全クラブの週次トレーニング負傷判定を実施
+  if (nextDay.dayOfWeek === 3 && !nextDay.isIntlBreak && typeof processWeeklyTrainingInjuries === 'function') {
+    processWeeklyTrainingInjuries(Boolean(skipRender));
   }
 
   // 毎週日曜（dayOfWeek === 0）に週次人件費（選手・監督・コーチ週給合計、年間最大52回）を自動引き落とし
@@ -3037,25 +3046,13 @@ function checkPostMatchEvents() {
     return;
   }
 
-  // 全38節の長丁場に合わせ、通常節は18%の確率でランダムGMイベントが発生（トレーニング＆メディカル施設Lv・選手ごとの怪我しやすさ・ゲーゲンプレス・過密日程で変動）
+  // 全38/46節の長丁場に合わせ、試合後イベントではユース覚醒またはサポーター嘆願を発生（負傷判定は試合・週次練習側で実施）
   const playerClub = getPlayerClub();
   const isGegenpress = playerClub && normalizeTacticKey(playerClub.tactic) === 'gegenpress';
-  const eventTriggerProb = isGegenpress ? 0.21 : 0.18;
+  const eventTriggerProb = isGegenpress ? 0.14 : 0.12;
   if (Math.random() < eventTriggerProb) {
-    const trainingLv = (gameState.facilities && gameState.facilities.training) ? gameState.facilities.training : 1;
-    const baseInjuryThreshold = Math.max(0.10, 0.36 * (1 - (trainingLv - 1) * 0.18));
-    const congestion = typeof checkScheduleCongestion === 'function' ? checkScheduleCongestion() : { injuryChanceMultiplier: 1.0 };
-    const starters = playerClub ? (playerClub.players || []).filter(p => p && p.isStarter && !p.isRetired && (p.injuryWeeks || 0) === 0 && (p.injuryDays || 0) === 0) : [];
-    const avgRisk = (starters.length > 0 && typeof getInjuryPronenessInfo === 'function')
-      ? starters.reduce((sum, p) => sum + getInjuryPronenessInfo(p).riskMultiplier, 0) / starters.length
-      : 1.0;
-    const squadProneMult = clamp(avgRisk, 0.75, 1.45);
-    let injuryThreshold = isGegenpress ? Math.min(0.52, baseInjuryThreshold * 1.22) : baseInjuryThreshold;
-    injuryThreshold = Math.min(0.62, injuryThreshold * (congestion.injuryChanceMultiplier || 1.0) * squadProneMult);
     const roll = Math.random();
-    if (roll < injuryThreshold) {
-      triggerInjuryEvent();
-    } else if (roll < 0.68) {
+    if (roll < 0.65) {
       if (!triggerYouthAwakeningEvent()) {
         triggerSupporterPetitionEvent();
       }
@@ -3377,7 +3374,374 @@ function rejectPendingMegaOffer(options = {}) {
 }
 
 /**
- * ランダムイベント1「選手の負傷報告（監督による自動入れ替え連動）」
+ * 負傷日数を自然な日本語表現へ整形（モーダル・ニュース用）
+ */
+function formatInjuryDaysSummary(days) {
+  const d = Math.max(1, Math.round(Number(days || 1)));
+  if (d >= 60) {
+    return `約${Math.max(2, Math.round(d / 30))}か月（${d}日）`;
+  }
+  if (d >= 14) {
+    return `約${Math.max(2, Math.round(d / 7))}週間（${d}日）`;
+  }
+  return `約${d}日`;
+}
+
+/**
+ * 負傷適用後のログ・ニュース・SNS反応を発行
+ */
+function emitClubInjuryNewsAndLog(club, victim, injurySpec, aftermath, sourceLabel = '公式戦') {
+  if (!club || !victim || !injurySpec) return;
+  const grade = Number(injurySpec.grade || 1);
+  const days = aftermath ? aftermath.finalDays : (victim.injuryDays || injurySpec.days || 7);
+  const durStr = formatInjuryDaysSummary(days);
+  const victimDisplayName = victim.fullName || victim.name;
+  const isPlayer = Boolean(club.isPlayer);
+
+  let ovrNote = '';
+  if (aftermath && aftermath.ovrDelta < 0) {
+    ovrNote = `（OVR ${aftermath.oldOvr}→${aftermath.newOvr} / 負荷後遺症あり）`;
+  }
+
+  if (isPlayer && typeof addDailyLog === 'function') {
+    const secName = (typeof getActiveSecretary === 'function' && getActiveSecretary().name) || '秘書';
+    addDailyLog(`【秘書報告・負傷】${secName}：${sourceLabel}で ${victim.pos} ${victim.name} が「${injurySpec.diagnosis}（${injurySpec.label}）」と診断され、離脱見込みは${durStr}となりました。${ovrNote}`);
+  }
+
+  if (isPlayer && grade === 1 && typeof addInboxMessage === 'function' && !(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
+    const secObj = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
+    addInboxMessage({
+      senderType: 'secretary',
+      senderName: secObj ? secObj.name : null,
+      title: `${victim.name} の軽傷報告（${injurySpec.diagnosis}）`,
+      body: `${sourceLabel}で ${victim.pos} ${victimDisplayName} が「${injurySpec.diagnosis}（${injurySpec.label}）」を負いました。離脱見込みは${durStr}です。${victim.isStarter ? '監督側で代役を繰り上げ調整しています。' : ''}`
+    });
+  }
+
+  const ovrNow = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(victim) : 70;
+  const shouldEmitNews = (isPlayer && grade >= 3) || (!isPlayer && grade >= 4 && ovrNow >= 76);
+  if (shouldEmitNews && typeof addNewsItem === 'function') {
+    addNewsItem({
+      category: '選手',
+      clubId: club.id,
+      playerId: victim.id,
+      headline: `${club.name}・${victim.name}、${injurySpec.diagnosis}で${durStr}離脱`,
+      lead: `${sourceLabel}中に${injurySpec.label}を負い長期離脱へ`,
+      body: `${club.name}の ${victim.pos} ${victimDisplayName}（${victim.age}歳）は${sourceLabel}で${injurySpec.diagnosis}を負い、復帰まで${durStr}を要する見通しとなった。${aftermath && aftermath.specialistUsed ? '専門医の先進治療により離脱短縮と後遺症軽減を図る。' : ''}`,
+      highlight: grade >= 4
+    });
+  }
+  if (isPlayer && grade >= 2 && typeof generateEventSnsReactions === 'function') {
+    generateEventSnsReactions('player_injury', {
+      club,
+      player: victim,
+      durationLabel: durStr,
+      usedSpecialist: Boolean(aftermath && aftermath.specialistUsed)
+    });
+  }
+}
+
+/**
+ * プレイヤー自クラブのGrade 2以上負傷に対するGM報告＆専門医判断モーダル
+ */
+function presentPlayerInjuryReportModal(playerClub, victim, injurySpec, options = {}) {
+  if (!playerClub || !victim || !injurySpec) return;
+  const sourceLabel = options.sourceLabel || '公式戦';
+  const grade = Number(injurySpec.grade || 2);
+  const autoApplyOnly = Boolean(options.autoApplyOnly) || (typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason) || typeof showGmModal !== 'function';
+
+  if (autoApplyOnly || grade <= 1) {
+    const am = typeof applyPlayerInjury === 'function'
+      ? applyPlayerInjury(victim, injurySpec, { specialistUsed: false })
+      : null;
+    if (victim.isStarter && typeof autoReplaceInjuredStarterByManager === 'function') {
+      autoReplaceInjuredStarterByManager(playerClub, victim);
+    }
+    emitClubInjuryNewsAndLog(playerClub, victim, injurySpec, am, sourceLabel);
+    return;
+  }
+
+  const normalDays = Math.max(3, Number(injurySpec.days || 14));
+  const fastDays = Math.max(3, Math.round(normalDays * 0.75));
+  const normalDurText = formatInjuryDaysSummary(normalDays);
+  const fastDurText = formatInjuryDaysSummary(fastDays);
+  const medicalCost = Number(injurySpec.specialistCostK || 400);
+  const victimDisplayName = victim.fullName || victim.name;
+  const curOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(victim) : 70;
+  const isStarterText = victim.isStarter ? '主力先発' : '控え登録';
+
+  const detailHtml = `
+    <div class="gm-modal-flat-list">
+      <div class="gm-modal-flat-row">
+        <span class="gm-modal-flat-label">負傷選手</span>
+        <span class="gm-modal-flat-val">${escapeCommHtml(victim.pos)} ${escapeCommHtml(victimDisplayName)}（OVR ${curOvr}・${isStarterText}）</span>
+      </div>
+      <div class="gm-modal-flat-row">
+        <span class="gm-modal-flat-label">診断結果</span>
+        <span class="gm-modal-flat-val text-danger font-bold">${escapeCommHtml(injurySpec.diagnosis)}（${escapeCommHtml(injurySpec.label)}）</span>
+      </div>
+      <div class="gm-modal-flat-row">
+        <span class="gm-modal-flat-label">通常リハビリ</span>
+        <span class="gm-modal-flat-val">${normalDurText}${grade >= 3 ? '・能力／体質への影響リスクあり' : ''}</span>
+      </div>
+      <div class="gm-modal-flat-row">
+        <span class="gm-modal-flat-label">専門医治療</span>
+        <span class="gm-modal-flat-val accent-green">${formatMoney(medicalCost)}（${fastDurText}へ短縮・後遺症軽減）</span>
+      </div>
+    </div>
+  `;
+
+  const notifyInjuryDecisionOutcome = (swapInfo, fastTrack, aftermath) => {
+    if (typeof showConsultationReplyModal !== 'function') return;
+    const finalDur = formatInjuryDaysSummary(aftermath ? aftermath.finalDays : (fastTrack ? fastDays : normalDays));
+    const statMsg = (aftermath && aftermath.ovrDelta < 0)
+      ? `負傷の影響によりOVRが ${aftermath.oldOvr} → ${aftermath.newOvr} へ変動しました。`
+      : '';
+    if (swapInfo && swapInfo.replacement) {
+      const mgr = playerClub.manager;
+      const repName = swapInfo.replacement.fullName || swapInfo.replacement.name;
+      const mgrSpeaker = mgr
+        ? { kind: 'manager', person: mgr, name: mgr.name, roleLabel: '監督', club: playerClub }
+        : null;
+      const mgrTitleName = mgr ? `${mgr.name}監督` : '監督代行';
+      showConsultationReplyModal({
+        speaker: mgrSpeaker,
+        topic: '離脱に伴う起用調整',
+        title: `${mgrTitleName}：代役の先発起用`,
+        speech: fastTrack
+          ? `${victim.name} の治療手配を承知しました（${finalDur}見込み）。離脱中は ${swapInfo.slotPos} に ${repName} を先発へ繰り上げて対応します。${statMsg}`
+          : `${victim.name} はリハビリに専念させます（${finalDur}見込み）。復帰まで ${swapInfo.slotPos} の先発には ${repName} を起用します。${statMsg}`
+      });
+      return;
+    }
+    showConsultationReplyModal({
+      topic: fastTrack ? '特別治療 手配完了' : 'リハビリ方針 確定',
+      title: fastTrack ? `${victimDisplayName} の専門治療を手配しました` : `${victimDisplayName} のリハビリ計画を確定しました`,
+      soundKey: 'ui_confirm',
+      speech: fastTrack
+        ? `欧州専門医との調整が完了し、特別治療（-${formatMoney(medicalCost)}）を開始しました。${finalDur}の見通しです。${statMsg}`
+        : `クラブ医療チームのもとで通常リハビリに入りました。復帰までは${finalDur}の見込みです。${statMsg}`
+    });
+  };
+
+  const sec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
+  const injuryDlg = (typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue && typeof SecretaryDialogue.getEventDialogue === 'function')
+    ? SecretaryDialogue.getEventDialogue('player_injury', {
+        playerName: victimDisplayName,
+        pos: victim.pos,
+        diagnosis: injurySpec.diagnosis,
+        severityLabel: injurySpec.label,
+        normalDurText,
+        fastDurText,
+        medicalCostText: formatMoney(medicalCost),
+        grade,
+        sourceLabel
+      }, sec)
+    : {
+        pages: [
+          `GM、${sourceLabel}で ${victim.pos} ${victimDisplayName}（${victim.age}歳）が「${injurySpec.diagnosis}（${injurySpec.label}）」と診断され、通常リハビリでは${normalDurText}の離脱見込みです。`,
+          `専門医治療（${formatMoney(medicalCost)} / ${fastDurText}）か通常リハビリか、方針をご指示ください。`
+        ]
+      };
+
+  const reportPayload = {
+    topic: '秘書メディカル報告',
+    title: `負傷報告：${victimDisplayName}`,
+    speechPages: injuryDlg.pages,
+    detailHtml,
+    soundKey: 'sfx_alert',
+    actions: [
+      {
+        label: `専門医の特別治療（-${formatMoney(medicalCost)} / ${fastDurText}）`,
+        className: 'btn btn-primary',
+        disabled: playerClub.funds < medicalCost,
+        onClick: () => {
+          playerClub.funds -= medicalCost;
+          if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
+          const aftermath = typeof applyPlayerInjury === 'function'
+            ? applyPlayerInjury(victim, injurySpec, { specialistUsed: true })
+            : null;
+          const swapInfo = victim.isStarter && typeof autoReplaceInjuredStarterByManager === 'function'
+            ? autoReplaceInjuredStarterByManager(playerClub, victim)
+            : null;
+          emitClubInjuryNewsAndLog(playerClub, victim, injurySpec, aftermath, sourceLabel);
+          renderAll();
+          notifyInjuryDecisionOutcome(swapInfo, true, aftermath);
+        }
+      },
+      {
+        label: `通常リハビリで回復（費用£0 / ${normalDurText}）`,
+        className: 'btn btn-secondary',
+        onClick: () => {
+          const aftermath = typeof applyPlayerInjury === 'function'
+            ? applyPlayerInjury(victim, injurySpec, { specialistUsed: false })
+            : null;
+          const swapInfo = victim.isStarter && typeof autoReplaceInjuredStarterByManager === 'function'
+            ? autoReplaceInjuredStarterByManager(playerClub, victim)
+            : null;
+          emitClubInjuryNewsAndLog(playerClub, victim, injurySpec, aftermath, sourceLabel);
+          renderAll();
+          notifyInjuryDecisionOutcome(swapInfo, false, aftermath);
+        }
+      }
+    ]
+  };
+
+  if (typeof showSecretaryModal === 'function') {
+    showSecretaryModal(reportPayload);
+  } else {
+    showGmModal({
+      category: reportPayload.topic,
+      title: reportPayload.title,
+      description: reportPayload.speechPages[0] || '',
+      detailHtml: reportPayload.detailHtml,
+      soundKey: reportPayload.soundKey,
+      actions: reportPayload.actions
+    });
+  }
+}
+
+/**
+ * 試合終了後のクラブ別負傷判定（自クラブ・CPUクラブ共通）
+ */
+function processMatchInjuriesForClub(club, participants, context = {}) {
+  if (!club || !Array.isArray(participants) || participants.length === 0) return [];
+  const isPlayer = Boolean(club.isPlayer);
+  const tKey = typeof normalizeTacticKey === 'function' ? normalizeTacticKey(club.tactic) : 'possession';
+  const tacticMult = tKey === 'gegenpress' ? 1.20 : 1.00;
+  const isPreseason = Boolean(context.isPreseasonMatch || context.isPreseason);
+  const congestion = (!isPreseason && isPlayer && typeof checkScheduleCongestion === 'function')
+    ? checkScheduleCongestion()
+    : { injuryChanceMultiplier: isPreseason ? 1.0 : 1.05 };
+  const congestionMult = isPreseason ? 1.0 : Math.min(1.18, congestion.injuryChanceMultiplier || 1.0);
+
+  let facilityMult = 1.0;
+  const clubDiv = typeof getClubDivision === 'function' ? getClubDivision(club) : 'd1';
+  if (isPlayer) {
+    const trainingLv = (gameState && gameState.facilities && gameState.facilities.training) ? gameState.facilities.training : 1;
+    facilityMult = Math.max(0.60, 1 - (trainingLv - 1) * 0.10);
+  } else {
+    facilityMult = clubDiv === 'd1' ? 0.82 : (clubDiv === 'd2' ? 0.90 : (clubDiv === 'd3' ? 0.96 : 1.00));
+  }
+
+  const baseProb = isPreseason ? 0.0035 : 0.010;
+  const injuredResults = [];
+  const seenIds = new Set();
+
+  for (const p of participants) {
+    if (!p || p.isRetired || seenIds.has(p.id)) continue;
+    if ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0) continue;
+    if (p.loanStatus && p.loanStatus.isLoanOut) continue;
+    seenIds.add(p.id);
+
+    const riskMult = typeof getInjuryPronenessInfo === 'function' ? getInjuryPronenessInfo(p).riskMultiplier : 1.0;
+    const f = typeof p.fatigue === 'number' ? p.fatigue : 30;
+    const fatigueMult = f <= 30 ? 0.85 : (f <= 60 ? 1.0 + (f - 30) * 0.015 : 1.45 + (f - 60) * 0.035);
+    const prob = Math.min(0.18, baseProb * riskMult * fatigueMult * tacticMult * congestionMult * facilityMult);
+
+    if (Math.random() < prob) {
+      const spec = typeof rollInjurySeverityAndDetails === 'function'
+        ? rollInjurySeverityAndDetails(p, { source: 'match', isPreseason, division: clubDiv })
+        : { grade: 1, label: '軽傷', diagnosis: '打撲', days: 5, weeks: 1, specialistCostK: 0 };
+
+      if (isPlayer && spec.grade >= 2) {
+        if (context.suppressModal || (typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
+          const am = typeof applyPlayerInjury === 'function' ? applyPlayerInjury(p, spec, { specialistUsed: false }) : null;
+          if (p.isStarter && typeof autoReplaceInjuredStarterByManager === 'function') {
+            autoReplaceInjuredStarterByManager(club, p);
+          }
+          emitClubInjuryNewsAndLog(club, p, spec, am, '公式戦');
+        } else {
+          if (!Array.isArray(gameState._pendingMatchInjuryReports)) {
+            gameState._pendingMatchInjuryReports = [];
+          }
+          // 既に待機中でも負傷再発を防ぐため仮マークはせず、flush時に適用
+          gameState._pendingMatchInjuryReports.push({ clubId: club.id, playerId: p.id, spec, sourceLabel: isPreseason ? '親善試合' : '公式戦' });
+        }
+      } else {
+        const am = typeof applyPlayerInjury === 'function' ? applyPlayerInjury(p, spec, { specialistUsed: false }) : null;
+        if (p.isStarter && typeof autoReplaceInjuredStarterByManager === 'function') {
+          autoReplaceInjuredStarterByManager(club, p);
+        }
+        emitClubInjuryNewsAndLog(club, p, spec, am, isPreseason ? '親善試合' : '公式戦');
+      }
+
+      injuredResults.push({ player: p, spec });
+      if (injuredResults.length >= 2) break;
+    }
+  }
+  return injuredResults;
+}
+
+/**
+ * 試合後に保留されていたGrade 2以上のプレイヤー負傷報告モーダルを表示または自動処理
+ */
+function flushPendingMatchInjuryModals(autoApplyOnly = false) {
+  if (!gameState || !Array.isArray(gameState._pendingMatchInjuryReports) || gameState._pendingMatchInjuryReports.length === 0) {
+    return;
+  }
+  const queue = gameState._pendingMatchInjuryReports.splice(0, gameState._pendingMatchInjuryReports.length);
+  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!playerClub) return;
+
+  for (const item of queue) {
+    if (!item || !item.spec) continue;
+    const victim = (playerClub.players || []).find(pl => pl && pl.id === item.playerId && !pl.isRetired);
+    if (!victim || (victim.injuryDays || 0) > 0) continue;
+    presentPlayerInjuryReportModal(playerClub, victim, item.spec, {
+      sourceLabel: item.sourceLabel || '公式戦',
+      autoApplyOnly
+    });
+  }
+}
+
+/**
+ * 週次トレーニング負傷判定（水曜日に自クラブ・CPUクラブの全選手を対象に判定）
+ */
+function processWeeklyTrainingInjuries(suppressModal = false) {
+  const managedClubs = typeof getAllManagedLeagueClubs === 'function' ? getAllManagedLeagueClubs() : (gameState.clubs || []);
+  const trainingLv = (gameState && gameState.facilities && gameState.facilities.training) ? gameState.facilities.training : 1;
+
+  for (const club of managedClubs) {
+    if (!club || !Array.isArray(club.players)) continue;
+    const isPlayer = Boolean(club.isPlayer);
+    const clubDiv = typeof getClubDivision === 'function' ? getClubDivision(club) : 'd1';
+    const facilityMult = isPlayer
+      ? Math.max(0.55, 1 - (trainingLv - 1) * 0.11)
+      : (clubDiv === 'd1' ? 0.85 : (clubDiv === 'd2' ? 0.92 : 1.00));
+
+    for (const p of club.players) {
+      if (!p || p.isRetired || p.onIntlDuty) continue;
+      if ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0) continue;
+      if (p.loanStatus && p.loanStatus.isLoanOut) continue;
+
+      const riskMult = typeof getInjuryPronenessInfo === 'function' ? getInjuryPronenessInfo(p).riskMultiplier : 1.0;
+      const prob = 0.0021 * riskMult * facilityMult;
+      if (Math.random() < prob) {
+        const spec = typeof rollInjurySeverityAndDetails === 'function'
+          ? rollInjurySeverityAndDetails(p, { source: 'training', division: clubDiv })
+          : { grade: 1, label: '軽傷', diagnosis: '打撲', days: 5, weeks: 1, specialistCostK: 0 };
+
+        if (isPlayer && spec.grade >= 2) {
+          presentPlayerInjuryReportModal(club, p, spec, {
+            sourceLabel: 'トレーニング',
+            autoApplyOnly: Boolean(suppressModal)
+          });
+        } else {
+          const am = typeof applyPlayerInjury === 'function' ? applyPlayerInjury(p, spec, { specialistUsed: false }) : null;
+          if (p.isStarter && typeof autoReplaceInjuredStarterByManager === 'function') {
+            autoReplaceInjuredStarterByManager(club, p);
+          }
+          emitClubInjuryNewsAndLog(club, p, spec, am, 'トレーニング');
+        }
+        break; // 1クラブ週1名まで
+      }
+    }
+  }
+}
+
+/**
+ * ランダムイベント「選手の負傷報告（監督による自動入れ替え連動）」
  */
 function triggerInjuryEvent() {
   const playerClub = getPlayerClub();
@@ -3401,127 +3765,19 @@ function triggerInjuryEvent() {
     }
   }
 
-  const proneInfo = typeof getInjuryPronenessInfo === 'function' ? getInjuryPronenessInfo(victim) : { score: 50 };
-  const weeks = proneInfo.score >= 75
-    ? randInt(3, 5)
-    : (proneInfo.score < 28 ? randInt(1, 2) : randInt(2, 4));
-  const fastDays = weeks <= 1 ? 3 : 7;
-  const fastLabel = weeks <= 1 ? '約3日で復帰' : '約1週間で復帰';
-  const medicalCost = 600; // £600K
-  const victimDisplayName = victim.fullName || victim.name;
-
-  const detailHtml = `
-    <div class="gm-modal-flat-list">
-      <div class="gm-modal-flat-row">
-        <span class="gm-modal-flat-label">負傷選手</span>
-        <span class="gm-modal-flat-val">${escapeCommHtml(victim.pos)} ${escapeCommHtml(victimDisplayName)}（OVR ${getPlayerOverallRating(victim)}）</span>
-      </div>
-      <div class="gm-modal-flat-row">
-        <span class="gm-modal-flat-label">診断見込み</span>
-        <span class="gm-modal-flat-val text-danger font-bold">全治約${weeks}週間</span>
-      </div>
-      <div class="gm-modal-flat-row">
-        <span class="gm-modal-flat-label">特別治療</span>
-        <span class="gm-modal-flat-val accent-green">${formatMoney(medicalCost)}（${fastLabel}見込み）</span>
-      </div>
-    </div>
-  `;
-
-  const notifyInjuryDecisionOutcome = (swapInfo, fastTrack) => {
-    if (typeof showConsultationReplyModal !== 'function') return;
-    if (swapInfo && swapInfo.replacement) {
-      const mgr = playerClub.manager;
-      const repName = swapInfo.replacement.fullName || swapInfo.replacement.name;
-      const mgrSpeaker = mgr
-        ? { kind: 'manager', person: mgr, name: mgr.name, roleLabel: '監督', club: playerClub }
-        : null;
-      const mgrTitleName = mgr ? `${mgr.name}監督` : '監督代行';
-      showConsultationReplyModal({
-        speaker: mgrSpeaker,
-        topic: '離脱に伴う起用調整',
-        title: `${mgrTitleName}：代役の先発起用`,
-        speech: fastTrack
-          ? `${victim.name} の早期復帰を優先する方針ですね。離脱中は ${swapInfo.slotPos} に ${repName} を先発へ繰り上げて対応します。`
-          : `承知しました。${victim.name} はリハビリに専念させ、復帰するまで ${swapInfo.slotPos} の先発には ${repName} を起用します。`
-      });
-      return;
+  const clubDiv = typeof getClubDivision === 'function' ? getClubDivision(playerClub) : 'd1';
+  const spec = typeof rollInjurySeverityAndDetails === 'function'
+    ? rollInjurySeverityAndDetails(victim, { source: 'training', division: clubDiv })
+    : { grade: 2, label: '中傷', diagnosis: 'ハムストリング肉離れ', days: 21, weeks: 3, specialistCostK: 400 };
+  if (spec.grade <= 1) {
+    const am = typeof applyPlayerInjury === 'function' ? applyPlayerInjury(victim, spec, { specialistUsed: false }) : null;
+    if (typeof autoReplaceInjuredStarterByManager === 'function') {
+      autoReplaceInjuredStarterByManager(playerClub, victim);
     }
-    showConsultationReplyModal({
-      topic: fastTrack ? '特別治療 手配完了' : 'リハビリ方針 確定',
-      title: fastTrack ? `${victimDisplayName} の専門治療を手配しました` : `${victimDisplayName} のリハビリ計画を確定しました`,
-      soundKey: 'ui_confirm',
-      speech: fastTrack
-        ? `欧州専門医との調整が完了し、特別治療（-${formatMoney(medicalCost)}）を開始しました。${fastLabel}の見通しです。`
-        : `クラブ医療チームのもとで通常リハビリに入りました。復帰までは全治約${weeks}週間の見込みです。`
-    });
-  };
-
-  showGmModal({
-    category: 'メディカル報告',
-    title: `負傷報告：${victimDisplayName}`,
-    description: `トレーニング中に ${victim.pos} ${victimDisplayName}（${victim.age}歳）が筋肉系のトラブルを訴え、全治約${weeks}週間との診断を受けました。`,
-    detailHtml,
-    soundKey: 'sfx_alert',
-    actions: [
-      {
-        label: `欧州専門医の特別治療（-${formatMoney(medicalCost)} / ${fastLabel}）`,
-        className: 'btn btn-primary',
-        disabled: playerClub.funds < medicalCost,
-        onClick: () => {
-          playerClub.funds -= medicalCost;
-          if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
-          victim.injuryDays = fastDays;
-          victim.injuryWeeks = Math.ceil(fastDays / 7);
-          const swapInfo = typeof autoReplaceInjuredStarterByManager === 'function'
-            ? autoReplaceInjuredStarterByManager(playerClub, victim)
-            : null;
-          if (typeof addNewsItem === 'function') {
-            addNewsItem({
-              category: '選手',
-              clubId: playerClub.id,
-              playerId: victim.id,
-              headline: `${playerClub.name}・${victim.name}負傷　専門治療で早期復帰へ`,
-              lead: `トレーニング中に負傷、${fastLabel}見込み`,
-              body: `トレーニング中にトラブルを起こした${victim.pos} ${victimDisplayName}（${victim.age}歳）は欧州専門医の特別治療を受け、${fastLabel}を目指して調整を続ける。`,
-              highlight: true
-            });
-          }
-          if (typeof generateEventSnsReactions === 'function') {
-            generateEventSnsReactions('player_injury', { club: playerClub, player: victim, durationLabel: fastLabel, usedSpecialist: true });
-          }
-          renderAll();
-          notifyInjuryDecisionOutcome(swapInfo, true);
-        }
-      },
-      {
-        label: `通常リハビリで回復（費用£0 / 約${weeks}週間）`,
-        className: 'btn btn-secondary',
-        onClick: () => {
-          victim.injuryWeeks = weeks;
-          victim.injuryDays = weeks * 7;
-          const swapInfo = typeof autoReplaceInjuredStarterByManager === 'function'
-            ? autoReplaceInjuredStarterByManager(playerClub, victim)
-            : null;
-          if (typeof addNewsItem === 'function') {
-            addNewsItem({
-              category: '選手',
-              clubId: playerClub.id,
-              playerId: victim.id,
-              headline: `${playerClub.name}・${victim.name}負傷　戦線離脱へ`,
-              lead: `約${weeks}週間の離脱見込み`,
-              body: `${playerClub.name}の主力 ${victim.pos} ${victimDisplayName}（${victim.age}歳）が筋肉系トラブルにより約${weeks}週間の離脱見込みとなった。当面は代替メンバーを含めた総力戦となる。`,
-              highlight: true
-            });
-          }
-          if (typeof generateEventSnsReactions === 'function') {
-            generateEventSnsReactions('player_injury', { club: playerClub, player: victim, durationLabel: `約${weeks}週間`, usedSpecialist: false });
-          }
-          renderAll();
-          notifyInjuryDecisionOutcome(swapInfo, false);
-        }
-      }
-    ]
-  });
+    emitClubInjuryNewsAndLog(playerClub, victim, spec, am, 'トレーニング');
+    return;
+  }
+  presentPlayerInjuryReportModal(playerClub, victim, spec, { sourceLabel: 'トレーニング' });
 }
 
 /**
@@ -5202,7 +5458,9 @@ function processSeasonEnd(isSkipped = false) {
       processedAgedIds.add(p.id);
       const seasonAge = p.age || 18;
       p.age += 1;
-      p.injuryWeeks = 0;
+      if (typeof rollSeasonEndInjuryHistoryDecay === 'function') {
+        rollSeasonEndInjuryHistoryDecay(p);
+      }
       p.contractYears = Math.max(0, (p.contractYears || 1) - 1);
 
       if (!p.preContract && !preContractIds.has(p.id) && shouldPlayerRetire(p)) {
@@ -11620,8 +11878,23 @@ function startNextSeason() {
       p.yellowCards = 0;
       p.redCards = 0;
       p.compYellowAccum = { league: 0, domesticCup: 0, euroCup: 0 };
-      p.injuryWeeks = 0;
-      p.injuryDays = 0;
+      if (p.injuryDays && p.injuryDays > 0) {
+        p.injuryDays = Math.max(0, p.injuryDays - 45);
+        p.injuryWeeks = Math.ceil(p.injuryDays / 7);
+        if (p.injuryDays === 0) {
+          p.injuryType = null;
+          p.injuryGrade = 0;
+          p.injuryInitialDays = 0;
+          p.injurySpecialistUsed = false;
+        }
+      } else {
+        p.injuryWeeks = 0;
+        p.injuryDays = 0;
+        p.injuryType = null;
+        p.injuryGrade = 0;
+        p.injuryInitialDays = 0;
+        p.injurySpecialistUsed = false;
+      }
       p.lastDiff = null;
     }
   }
@@ -26181,6 +26454,7 @@ function processInternationalBreakEvent(day) {
   if (isBreakEnd) {
     const returned = [];
     const injuredNames = [];
+    const playerIntlInjured = [];
     for (const club of getAllManagedLeagueClubs()) {
       for (const p of (club.players || [])) {
         if (p && p.onIntlDuty) {
@@ -26189,15 +26463,13 @@ function processInternationalBreakEvent(day) {
           p.fatigue = clamp((p.fatigue || 0) + randInt(12, 22), 0, 100);
           const riskMult = typeof getInjuryPronenessInfo === 'function' ? getInjuryPronenessInfo(p).riskMultiplier : 1.0;
           if (Math.random() < 0.035 * riskMult) {
-            const pScore = typeof ensurePlayerInjuryProneness === 'function' ? ensurePlayerInjuryProneness(p) : 50;
-            p.injuryDays = pScore >= 75 ? randInt(7, 21) : randInt(5, 14);
-            p.injuryWeeks = Math.ceil(p.injuryDays / 7);
-            if (p.isStarter && typeof autoReplaceInjuredStarterByManager === 'function') {
-              autoReplaceInjuredStarterByManager(club, p);
-            }
+            const cDiv = typeof getClubDivision === 'function' ? getClubDivision(club) : 'd1';
+            const spec = rollInjurySeverityAndDetails(p, { source: 'intl', division: cDiv });
+            applyPlayerInjury(p, spec, { specialistUsed: false });
+            if (p.isStarter) autoReplaceInjuredStarterByManager(club, p);
             if (club.isPlayer) {
-              const durTxt = typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(p) : `約${p.injuryDays}日`;
-              injuredNames.push(`${p.name}(${durTxt})`);
+              injuredNames.push(`${p.name}(${spec.diagnosis}/${formatPlayerInjuryDurationText(p)})`);
+              playerIntlInjured.push({ player: p, spec });
             }
           }
           if (club.isPlayer) returned.push(p.name);
@@ -26208,12 +26480,57 @@ function processInternationalBreakEvent(day) {
       addDailyLog(`代表ウィーク終了：代表組 ${returned.length}名がクラブへ帰還しました。${injuredNames.length > 0 ? `負傷帰還: ${injuredNames.join(', ')}` : '全員無事に合流しています。'}`);
       anyTriggered = true;
     }
+    if (playerIntlInjured.length > 0) {
+      notifyIntlBreakPlayerInjuries(playerClub, playerIntlInjured);
+    }
   }
 
   if (typeof processInternationalTournamentEvents === 'function') {
     if (processInternationalTournamentEvents(day)) anyTriggered = true;
   }
   return anyTriggered;
+}
+
+function notifyIntlBreakPlayerInjuries(playerClub, injuredEntries) {
+  if (!playerClub || !Array.isArray(injuredEntries) || injuredEntries.length === 0) return;
+  const sec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
+  for (const item of injuredEntries) {
+    if (!item || !item.player || !item.spec) continue;
+    const { player: p, spec } = item;
+    const durText = typeof formatInjuryDaysSummary === 'function' ? formatInjuryDaysSummary(p.injuryDays || spec.days) : `約${p.injuryDays}日`;
+    emitClubInjuryNewsAndLog(playerClub, p, spec, p.lastInjuryAftermath || null, '代表戦');
+    if (spec.grade >= 2 && typeof showSecretaryModal === 'function' && !(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
+      const pName = p.fullName || p.name;
+      const curOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : 70;
+      const dlg = (typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue && typeof SecretaryDialogue.getEventDialogue === 'function')
+        ? SecretaryDialogue.getEventDialogue('player_injury', {
+            playerName: pName,
+            pos: p.pos,
+            diagnosis: spec.diagnosis,
+            severityLabel: spec.label,
+            normalDurText: durText,
+            fastDurText: durText,
+            medicalCostText: formatMoney(spec.specialistCostK || 400),
+            grade: spec.grade,
+            sourceLabel: '代表戦'
+          }, sec)
+        : { pages: [`GM、代表戦から帰還した ${p.pos} ${pName} が「${spec.diagnosis}」を負っており、${durText}の離脱見込みです。`] };
+      showSecretaryModal({
+        topic: '秘書メディカル報告',
+        title: `代表帰還負傷報告：${pName}`,
+        speechPages: [dlg.pages[0] || `GM、代表戦から帰還した ${p.pos} ${pName} が「${spec.diagnosis}（${spec.label}）」で${durText}の離脱となりました。`],
+        detailHtml: `
+          <div class="gm-modal-flat-list">
+            <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">負傷選手</span><span class="gm-modal-flat-val">${escapeCommHtml(p.pos)} ${escapeCommHtml(pName)}（OVR ${curOvr}）</span></div>
+            <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">診断結果</span><span class="gm-modal-flat-val text-danger font-bold">${escapeCommHtml(spec.diagnosis)}（${escapeCommHtml(spec.label)}）</span></div>
+            <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">離脱見込み</span><span class="gm-modal-flat-val">${escapeCommHtml(durText)}</span></div>
+          </div>
+        `,
+        soundKey: 'sfx_alert',
+        actions: [{ label: '確認する', className: 'btn btn-primary', onClick: () => { if (typeof renderAll === 'function') renderAll(); } }]
+      });
+    }
+  }
 }
 
 /**
@@ -28916,6 +29233,9 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
   }
 
   if (suppressModal || isFastForwardingSeason || isSeasonClosing || typeof showSecretaryModal !== 'function') {
+    if (typeof flushPendingMatchInjuryModals === 'function') {
+      flushPendingMatchInjuryModals(true);
+    }
     return;
   }
 
@@ -29024,6 +29344,9 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
     if (typeof checkLateSeasonTitleRaceNews === 'function') {
       checkLateSeasonTitleRaceNews();
     }
+  }
+  if (typeof flushPendingMatchInjuryModals === 'function') {
+    flushPendingMatchInjuryModals(false);
   }
   checkAndTriggerLineupConsultation(matchData);
 }
@@ -39756,4 +40079,11 @@ function openSinglePlayerNumberModal(playerId, options = {}) {
   });
 
   overlay.classList.remove('hidden');
+}
+
+if (typeof window !== 'undefined') {
+  window.processMatchInjuriesForClub = processMatchInjuriesForClub;
+  window.flushPendingMatchInjuryModals = flushPendingMatchInjuryModals;
+  window.processWeeklyTrainingInjuries = processWeeklyTrainingInjuries;
+  window.presentPlayerInjuryReportModal = presentPlayerInjuryReportModal;
 }

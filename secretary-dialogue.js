@@ -490,6 +490,72 @@ const SecretaryDialogue = (() => {
         return { pages: [speechText] };
       }
 
+      case 'player_injury': {
+        const pName = ctx.playerName || '選手';
+        const pos = ctx.pos || '';
+        const posPrefix = pos ? `${pos} ` : '';
+        const diagnosis = ctx.diagnosis || '負傷';
+        const sevLabel = ctx.severityLabel || '中傷';
+        const normalDur = ctx.normalDurText || '数週間';
+        const fastDur = ctx.fastDurText || '短縮見込み';
+        const costTxt = ctx.medicalCostText || '£400K';
+        const grade = Number(ctx.grade || 2);
+        const sourceLabel = ctx.sourceLabel || '公式戦';
+
+        if (grade >= 4) {
+          return {
+            pages: pickByTone(sec, {
+              active: [
+                `GM、緊急のメディカル報告です！${sourceLabel}で ${posPrefix}${pName} が「${diagnosis}（${sevLabel}）」を負ってしまいました…。`,
+                `通常リハビリでは ${normalDur} もの超長期離脱になり、能力・体質面への後遺症も心配されます。費用は ${costTxt} かかりますが、専門医治療で ${fastDur} へ縮めて負荷を和らげるかご判断ください！`
+              ],
+              calm: [
+                `GM、緊急の負傷報告です。${sourceLabel}で ${posPrefix}${pName} が「${diagnosis}（${sevLabel}）」と診断され、通常リハビリでは ${normalDur} の離脱が見込まれます。`,
+                `長期離脱に伴う走力・フィジカル低下および再発リスクを抑えるには、欧州専門医の手配（${costTxt} / ${fastDur}）が有効です。治療方針をご指示ください。`
+              ],
+              polite: [
+                `GM、大変申し上げにくい緊急のご報告がございます。${sourceLabel}におきまして、${posPrefix}${pName} が「${diagnosis}（${sevLabel}）」と診断されました。`,
+                `通常リハビリでは ${normalDur} の長期離脱が避けられない見込みでございます。能力低下や再発リスクを軽減するため、専門医による治療（${costTxt} / ${fastDur}）を手配されるかご判断をお願いいたします。`
+              ]
+            })
+          };
+        }
+        if (grade === 3) {
+          return {
+            pages: pickByTone(sec, {
+              active: [
+                `GM、メディカルチームから厳しい知らせが届きました。${sourceLabel}で ${posPrefix}${pName} が「${diagnosis}（${sevLabel}）」との診断です。`,
+                `このまま通常リハビリだと ${normalDur} の離脱となりますが、専門医治療（${costTxt}）なら ${fastDur} へ短縮して後遺症も軽減できます。どう進めましょうか？`
+              ],
+              calm: [
+                `GM、負傷報告です。${sourceLabel}で ${posPrefix}${pName} が「${diagnosis}（${sevLabel}）」を負い、通常リハビリでは ${normalDur} の離脱見込みとなっています。`,
+                `専門医（${costTxt}）を手配すれば ${fastDur} への短縮に加え、能力・体質への影響を最小限に抑えられます。方針をお選びください。`
+              ],
+              polite: [
+                `GM、メディカル部門よりご報告が上がっております。${sourceLabel}で ${posPrefix}${pName} が「${diagnosis}（${sevLabel}）」と診断され、通常リハビリで ${normalDur} の離脱見込みでございます。`,
+                `専門医による先進治療（${costTxt}）をご利用になれば ${fastDur} まで短縮し後遺症も抑えられますが、いかがいたしましょうか。`
+              ]
+            })
+          };
+        }
+        return {
+          pages: pickByTone(sec, {
+            active: [
+              `GM、${sourceLabel}から負傷報告が入りました。${posPrefix}${pName} が「${diagnosis}（${sevLabel}）」で ${normalDur} の離脱見込みです。`,
+              `専門医治療（${costTxt}）で ${fastDur} に早めるか、費用を抑えて通常リハビリでじっくり治すか、方針を決めておきましょう！`
+            ],
+            calm: [
+              `GM、メディカル報告です。${sourceLabel}で ${posPrefix}${pName} が「${diagnosis}（${sevLabel}）」を負い、復帰まで ${normalDur} を見込んでいます。`,
+              `専門医治療（${costTxt} / ${fastDur}）か通常リハビリかをご選択ください。代役起用については監督側でも連動して調整可能です。`
+            ],
+            polite: [
+              `GM、${sourceLabel}における負傷についてご報告申し上げます。${posPrefix}${pName} が「${diagnosis}（${sevLabel}）」により ${normalDur} ほど戦列を離れる見通しでございます。`,
+              `専門医の治療（${costTxt} / ${fastDur}）を手配されるか、通常リハビリにて復帰を待たれるか、ご指示いただけますでしょうか。`
+            ]
+          })
+        };
+      }
+
       default:
         return { pages: [ctx.fallbackSpeech || ''] };
     }

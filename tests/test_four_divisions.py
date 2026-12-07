@@ -923,6 +923,117 @@ console.log(JSON.stringify({
         self.assertTrue(data['weeklyHasEft'])
         self.assertTrue(data['calD3HasEngD3'])
 
+    def test_14_realistic_injury_system_stats_and_market_value(self):
+        """現実準拠4段階負傷・能力/体質変動・市場価値連動・45日オフ持ち越し・CPU適用を検証"""
+        script = r"""
+setupNewGame('manc');
+const gs = gameState;
+const pc = getPlayerClub();
+const cpuClub = gs.clubs.find(c => c && !c.isPlayer && Array.isArray(c.players) && c.players.length >= 18);
+
+// 1. rollInjurySeverityAndDetails が4段階を返すこと
+const grades = new Set();
+const sampleP = pc.players[0];
+for (let i = 0; i < 400; i++) {
+  const sp = rollInjurySeverityAndDetails(sampleP, { source: 'match', division: 'd1' });
+  grades.add(sp.grade);
+}
+
+// 2. Grade 4 負傷適用・専門医25%短縮・能力/体質低下・市場価値下落＆回復
+const targetA = pc.players[1];
+targetA.age = 27;
+targetA.sta = 80;
+targetA.atk = 82;
+targetA.def = 78;
+targetA.growthCurve = 'standard';
+targetA.growthType = 'standard';
+targetA.traits = [];
+targetA.injuryProneness = 45;
+targetA.attributes = null;
+targetA.injuryHistory = { seasonInjuryDays: 0, prevSeasonInjuryDays: 0, seasonGrade2PlusCount: 0, majorInjuryCount: 0, lastMajorInjurySeason: null };
+const valBefore = calculatePlayerMarketValue(targetA);
+const ovrBefore = getPlayerOverallRating(targetA);
+const proneBefore = targetA.injuryProneness;
+
+const aclSpec = { grade: 4, label: '超長期', diagnosis: '前十字靭帯断裂', days: 200, weeks: 29, specialistCostK: 1500 };
+const amNormal = applyPlayerInjury(targetA, aclSpec, { specialistUsed: false });
+const valDuringAcl = calculatePlayerMarketValue(targetA);
+const ovrAfterAcl = getPlayerOverallRating(targetA);
+const multDuringAcl = getInjuryMarketValueMultiplier(targetA);
+
+// 専門医オプション検証（別選手）
+const targetB = pc.players[2];
+targetB.age = 26;
+targetB.sta = 80;
+targetB.growthCurve = 'standard';
+targetB.growthType = 'standard';
+targetB.traits = [];
+targetB.injuryProneness = 45;
+targetB.injuryHistory = { seasonInjuryDays: 0, prevSeasonInjuryDays: 0, seasonGrade2PlusCount: 0, majorInjuryCount: 0, lastMajorInjurySeason: null };
+const amSpec = applyPlayerInjury(targetB, aclSpec, { specialistUsed: true });
+
+// 復帰後も負傷歴ペナルティが残り、健康なシーズン経過で回復すること
+targetA.injuryDays = 0;
+targetA.injuryWeeks = 0;
+const multPostRecovery = getInjuryMarketValueMultiplier(targetA);
+targetA.appearances = 30;
+rollSeasonEndInjuryHistoryDecay(targetA); // season1 end -> prevSeasonInjuryDays=200, seasonGrade2Plus=0
+targetA.appearances = 30;
+rollSeasonEndInjuryHistoryDecay(targetA); // season2 healthy -> majorInjuryCount減少, prevSeason=0
+const multAfterHealthySeason = getInjuryMarketValueMultiplier(targetA);
+
+// 3. startNextSeason のオフシーズン45日減算（長期離脱の翌季持ち越し）
+const carryPlayer = pc.players[3];
+carryPlayer.injuryDays = 180;
+carryPlayer.injuryWeeks = 26;
+carryPlayer.contractYears = 3;
+// 必須：seasonHistory整合のため最低限の配列だけ残して startNextSeason 実施
+const carryId = carryPlayer.id;
+gs.isSeasonOver = true;
+startNextSeason();
+const carriedAfter = pc.players.find(x => x.id === carryId);
+
+// 4. CPUクラブへの負傷適用（processMatchInjuriesForClub + 週次トレーニング）
+const cpuTarget = cpuClub.players[0];
+cpuTarget.injuryDays = 0;
+cpuTarget.injuryWeeks = 0;
+const cpuValBefore = calculatePlayerMarketValue(cpuTarget);
+applyPlayerInjury(cpuTarget, { grade: 3, label: '重傷', diagnosis: '半月板損傷', days: 90, weeks: 13, specialistCostK: 900 }, { specialistUsed: false });
+const cpuValAfter = calculatePlayerMarketValue(cpuTarget);
+
+console.log(JSON.stringify({
+  hasAllFourGrades: grades.has(1) && grades.has(2) && grades.has(3) && grades.has(4),
+  amNormalDays: amNormal.finalDays,
+  amSpecDays: amSpec.finalDays,
+  proneIncreased: targetA.injuryProneness > proneBefore && amSpec.proneDelta < amNormal.proneDelta,
+  staDropped: amNormal.staDelta < 0 && ovrAfterAcl <= ovrBefore,
+  valBefore,
+  valDuringAcl,
+  multDuringAcl,
+  multPostRecovery,
+  multAfterHealthySeason,
+  carriedDays: carriedAfter ? carriedAfter.injuryDays : -1,
+  carriedWeeks: carriedAfter ? carriedAfter.injuryWeeks : -1,
+  cpuValBefore,
+  cpuValAfter,
+  durTextLong: formatPlayerInjuryDurationText({ injuryDays: 120 }),
+}));
+"""
+        data = json.loads(run_vm_test(script).strip())
+        self.assertTrue(data['hasAllFourGrades'])
+        self.assertEqual(data['amNormalDays'], 200)
+        self.assertEqual(data['amSpecDays'], 150)  # 25%減
+        self.assertTrue(data['proneIncreased'])
+        self.assertTrue(data['staDropped'])
+        self.assertLess(data['valDuringAcl'], data['valBefore'] * 0.65)
+        self.assertLess(data['multDuringAcl'], 0.60)
+        self.assertLess(data['multPostRecovery'], 0.90)
+        self.assertGreater(data['multAfterHealthySeason'], data['multPostRecovery'])
+        self.assertEqual(data['carriedDays'], 135)  # 180 - 45
+        self.assertEqual(data['carriedWeeks'], 20)
+        self.assertLess(data['cpuValAfter'], data['cpuValBefore'])
+        self.assertIn('か月', data['durTextLong'])
+
 
 if __name__ == '__main__':
     unittest.main()
