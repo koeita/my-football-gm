@@ -144,7 +144,7 @@ class TestSecretaryInboxNewsAndWishes(unittest.TestCase):
         self.assertIn('function syncPendingMegaOfferToIncomingOffers(', self.main_js)
         self.assertIn('isMegaOfferEvent: true', self.main_js)
         mega_start = self.main_js.index('function triggerMegaOfferEvent(')
-        mega_block = self.main_js[mega_start:mega_start + 1800]
+        mega_block = self.main_js[mega_start:mega_start + 2400]
         self.assertIn('calculatePlayerMarketValue(target)', mega_block)
         self.assertIn('Math.max(1000,', mega_block)
         # 4. シーズン終了スキップ時の夏・冬市場秘書報告モーダル抑止

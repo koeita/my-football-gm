@@ -1444,6 +1444,133 @@ const PRIZE_MONEY_TABLE_D2 = [
   2300, 2100, 1900, 1800, 1650, 1500
 ];
 
+// サードディビジョン（ENG-D3）順位賞金テーブル（全24位、単位：£1K -> 1位 £4.5M 〜 24位 £0.5M）
+const PRIZE_MONEY_TABLE_D3 = [
+  4500, 4000, 3600, 3100, 2800, 2550,
+  2300, 2100, 1950, 1800, 1650, 1500,
+  1400, 1300, 1200, 1100, 1000, 920,
+  840, 760, 680, 620, 560, 500
+];
+
+// フォースディビジョン（ENG-D4）順位賞金テーブル（全24位、単位：£1K -> 1位 £2.0M 〜 24位 £0.25M）
+const PRIZE_MONEY_TABLE_D4 = [
+  2000, 1800, 1650, 1500, 1320, 1200,
+  1100, 1000, 920, 850, 780, 720,
+  660, 600, 550, 500, 460, 420,
+  380, 350, 320, 290, 270, 250
+];
+
+// イングランド4部ディビジョン定義メタデータ
+const DIVISION_META = {
+  d1: {
+    key: 'd1',
+    code: 'ENG-D1',
+    name: 'イングランド・ファーストディビジョン',
+    shortLabel: 'ファースト',
+    clubsCount: 20,
+    totalWeeks: 38,
+    promoteCount: 0,
+    relegateCount: 3,
+    compKey: null,
+    gateUnit: 0.085,
+    awayTvFee: 1600,
+    centralTvShare: 18000,
+    baseOperatingCost: 12000,
+    playerOpCostMult: 1.0,
+    sponsorScaleMult: 1.0,
+    baseTurnout: 0.85,
+    minSupporters: 5000,
+    maxCpuSupporters: 65000,
+    defaultSupporters: 26000,
+    minLeaguePrize: 5000,
+    ticketFairKey: 'd1FairPrice'
+  },
+  d2: {
+    key: 'd2',
+    code: 'ENG-D2',
+    name: 'イングランド・セカンドディビジョン',
+    shortLabel: 'セカンド',
+    clubsCount: 24,
+    totalWeeks: 46,
+    promoteCount: 3,
+    relegateCount: 3,
+    compKey: 'championship',
+    gateUnit: 0.055,
+    awayTvFee: 450,
+    centralTvShare: 2000,
+    baseOperatingCost: 4000,
+    playerOpCostMult: 0.55,
+    sponsorScaleMult: 0.78,
+    baseTurnout: 0.78,
+    minSupporters: 5000,
+    maxCpuSupporters: 24000,
+    defaultSupporters: 14000,
+    minLeaguePrize: 1500,
+    ticketFairKey: 'd2FairPrice'
+  },
+  d3: {
+    key: 'd3',
+    code: 'ENG-D3',
+    name: 'イングランド・サードディビジョン',
+    shortLabel: 'サード',
+    clubsCount: 24,
+    totalWeeks: 46,
+    promoteCount: 3,
+    relegateCount: 4,
+    compKey: 'leagueOne',
+    gateUnit: 0.036,
+    awayTvFee: 160,
+    centralTvShare: 700,
+    baseOperatingCost: 1500,
+    playerOpCostMult: 0.30,
+    sponsorScaleMult: 0.45,
+    baseTurnout: 0.68,
+    minSupporters: 2000,
+    maxCpuSupporters: 13000,
+    defaultSupporters: 7000,
+    minLeaguePrize: 500,
+    ticketFairKey: 'd2FairPrice',
+    ticketPriceMult: 0.72
+  },
+  d4: {
+    key: 'd4',
+    code: 'ENG-D4',
+    name: 'イングランド・フォースディビジョン',
+    shortLabel: 'フォース',
+    clubsCount: 24,
+    totalWeeks: 46,
+    promoteCount: 4,
+    relegateCount: 0,
+    compKey: 'leagueTwo',
+    gateUnit: 0.025,
+    awayTvFee: 70,
+    centralTvShare: 300,
+    baseOperatingCost: 650,
+    playerOpCostMult: 0.16,
+    sponsorScaleMult: 0.25,
+    baseTurnout: 0.58,
+    minSupporters: 1200,
+    maxCpuSupporters: 7500,
+    defaultSupporters: 3500,
+    minLeaguePrize: 250,
+    ticketFairKey: 'd2FairPrice',
+    ticketPriceMult: 0.55
+  }
+};
+
+function normalizeDivisionKey(divOrCode) {
+  const s = String(divOrCode || '').toLowerCase();
+  if (s === 'd4' || s === 'eng-d4' || s === 'leaguetwo') return 'd4';
+  if (s === 'd3' || s === 'eng-d3' || s === 'leagueone') return 'd3';
+  if (s === 'd2' || s === 'eng-d2' || s === 'championship') return 'd2';
+  return 'd1';
+}
+
+function getDivisionMeta(divOrCode) {
+  const key = normalizeDivisionKey(divOrCode);
+  return DIVISION_META[key] || DIVISION_META.d1;
+}
+
 // 6つの成長曲線（growthCurve）再定義マスタ
 const GROWTH_CURVES = [
   { id: 'early_fade',     label: '早熟・急落型', peakAge: 23, riseSlope: 2.3, fallSlope: 1.9 },
@@ -2009,12 +2136,60 @@ const FACILITY_DEFINITIONS = {
 
 const STADIUM_PRESETS = [
   {
+    id: 'community_park',
+    name: 'コミュニティ・パーク',
+    styleLabel: '地域密着スタンド',
+    capacity: 3500,
+    baseCapacity: 3500,
+    buildCostK: 1000,
+    maintenancePerMatchK: 18,
+    turnoutBonus: 0.06,
+    ticketDemandBonus: 1.00,
+    merchDemandBonus: 0.96,
+    vipToleranceBonus: -0.02,
+    supporterGrowthBonus: 12,
+    seatShare: { goal: 0.42, back: 0.32, main: 0.22, vip: 0.04 },
+    summary: '4部規模に最適な地域密着型グラウンド（固定3,500席・建設費£1.0M）。維持費が極めて低く満員の熱気を作りやすい設計です。'
+  },
+  {
+    id: 'borough_ground',
+    name: 'バロウ・テラス・グラウンド',
+    styleLabel: '屋根付き4面スタンド',
+    capacity: 7500,
+    baseCapacity: 7500,
+    buildCostK: 3200,
+    maintenancePerMatchK: 45,
+    turnoutBonus: 0.04,
+    ticketDemandBonus: 1.00,
+    merchDemandBonus: 0.98,
+    vipToleranceBonus: 0.00,
+    supporterGrowthBonus: 14,
+    seatShare: { goal: 0.38, back: 0.32, main: 0.24, vip: 0.06 },
+    summary: '3部クラブの標準となる屋根付き4面スタンド（固定7,500席・建設費£3.2M）。4部からの昇格時における最初の拡張目標です。'
+  },
+  {
+    id: 'county_arena',
+    name: 'カウンティ・スポーツパーク',
+    styleLabel: '地方中核スタジアム',
+    capacity: 13000,
+    baseCapacity: 13000,
+    buildCostK: 8000,
+    maintenancePerMatchK: 85,
+    turnoutBonus: 0.02,
+    ticketDemandBonus: 1.00,
+    merchDemandBonus: 1.00,
+    vipToleranceBonus: 0.01,
+    supporterGrowthBonus: 16,
+    seatShare: { goal: 0.36, back: 0.30, main: 0.27, vip: 0.07 },
+    summary: '2部定着を見据えた機能的な地方中核スタジアム（固定13,000席・建設費£8.0M）。1万人規模の動員で高い稼働率を保ちます。'
+  },
+  {
     id: 'heritage_ground',
     name: 'ヘリテージ・ブリック・グラウンド',
     styleLabel: '伝統レンガ建築',
     capacity: 20000,
     baseCapacity: 20000,
-    buildCostK: 0,
+    buildCostK: 14000,
     maintenancePerMatchK: 140,
     turnoutBonus: 0.00,
     ticketDemandBonus: 1.00,
@@ -2022,7 +2197,7 @@ const STADIUM_PRESETS = [
     vipToleranceBonus: 0.00,
     supporterGrowthBonus: 15,
     seatShare: { goal: 0.34, back: 0.30, main: 0.28, vip: 0.08 },
-    summary: '初期保有の堅実な伝統型スタジアム（固定20,000席）。維持費が低く安定経営に向きます。'
+    summary: '伝統的なレンガ建築の堅実なスタジアム（固定20,000席・建設費£14.0M）。1部・2部上位クラブの標準拠点です。'
   },
   {
     id: 'compact_fortress',

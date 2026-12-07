@@ -132,7 +132,7 @@ function getManagerBuyoutFee(manager) {
   if (!manager) return 0;
   const annual = (manager.weeklyWage || 80) * 52;
   const years = typeof manager.contractYears === 'number' ? Math.max(0, manager.contractYears) : 1;
-  return years === 0 ? 0 : Math.max(1000, Math.round(annual * 0.40 * years));
+  return years === 0 ? 0 : Math.max(150, Math.round(annual * 0.40 * years));
 }
 
 function ensureCoachStats(coach, focusHint = null) {
@@ -961,7 +961,9 @@ function getEffectivePlayerRatingForSlot(p, slotPos) {
 function calculatePlayerWage(pos, atk, def, sta, age) {
   const ovr = getPlayerOverallRating({ pos, atk, def, sta });
   let baseWage;
-  if (ovr <= 58) {
+  if (ovr <= 50) {
+    baseWage = 1 + Math.max(0, ovr - 40) * 0.30;
+  } else if (ovr <= 58) {
     baseWage = 4 + Math.max(0, ovr - 50) * 0.9;
   } else if (ovr <= 68) {
     baseWage = 12 + Math.pow(ovr - 58, 1.35) * 2.2;
@@ -979,7 +981,7 @@ function calculatePlayerWage(pos, atk, def, sta, age) {
   else if (age >= 32) ageFactor = 0.92;
 
   const rounded = Math.round(baseWage * ageFactor);
-  return clamp(rounded, 4, 260);
+  return clamp(rounded, 1, 260);
 }
 
 /**
@@ -2830,10 +2832,16 @@ function replenishCpuSquadOffseason(club, usedNames = null) {
   }
 
   const isActive = (p) => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut);
-  const isD2 = club.division === 'd2' || club.tier === 'D2';
-  const baseTierOvr = isD2
-    ? clamp(Math.round((club.basePower || 60) - 2), 54, 65)
-    : clamp(Math.round((club.basePower || 70) - 4), 60, 74);
+  const clubDiv = typeof getClubDivision === 'function' ? getClubDivision(club) : (club.division || 'd1');
+  const baseTierOvr = clubDiv === 'd4'
+    ? clamp(Math.round((club.basePower || 53) - 10), 40, 51)
+    : (clubDiv === 'd3'
+      ? clamp(Math.round((club.basePower || 61) - 10), 47, 58)
+      : (clubDiv === 'd2'
+        ? clamp(Math.round((club.basePower || 60) - 2), 54, 65)
+        : clamp(Math.round((club.basePower || 70) - 4), 60, 74)));
+  const minGradOvr = clubDiv === 'd4' ? 39 : (clubDiv === 'd3' ? 46 : (clubDiv === 'd2' ? 53 : 58));
+  const maxGradOvr = clubDiv === 'd4' ? 56 : (clubDiv === 'd3' ? 62 : (clubDiv === 'd2' ? 68 : 77));
 
   const dfPositions = ['CB', 'LB', 'RB'];
   const mfPositions = ['DM', 'CM', 'LM', 'RM', 'AM'];
@@ -2841,7 +2849,7 @@ function replenishCpuSquadOffseason(club, usedNames = null) {
   const fallbackPositions = ['CB', 'CM', 'CF', 'LB', 'RB', 'DM', 'LW', 'RW', 'AM'];
 
   const createGraduate = (pos, ageRange = [17, 20]) => {
-    const targetOvr = clamp(baseTierOvr + randInt(-4, 4), isD2 ? 53 : 58, isD2 ? 68 : 77);
+    const targetOvr = clamp(baseTierOvr + randInt(-4, 4), minGradOvr, maxGradOvr);
     const p = createPlayer(pos, targetOvr + 2, false, nameSet, ageRange);
     p.clubId = club.id;
     p.isFreeAgent = false;
@@ -3268,39 +3276,52 @@ function getSafeTransferBudget(club) {
   const stadiumLv = (hasState && gameState.facilities && gameState.facilities.stadium) ? gameState.facilities.stadium : 1;
   const stadiumMult = club.isPlayer ? (1 + (stadiumLv - 1) * 0.15) : 1.0;
 
-  const isCurrentD2 = club.isPlayer
-    ? (typeof isPlayerInSecondDivision === 'function' && isPlayerInSecondDivision())
-    : (club.division === 'd2');
+  const currentDiv = club.isPlayer
+    ? (typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1')
+    : (typeof getClubDivision === 'function' ? getClubDivision(club) : (club.division || 'd1'));
   const rel = (hasState && gameState.isSeasonOver) ? gameState.lastPromotionRelegation : null;
-  let isEffectiveD2 = isCurrentD2;
+  let effectiveDiv = currentDiv;
   if (rel) {
-    if (club.isPlayer) {
-      if (rel.isPlayerRelegated) isEffectiveD2 = true;
-      else if (rel.isPlayerPromoted) isEffectiveD2 = false;
+    if (club.isPlayer && rel.playerToDiv) {
+      effectiveDiv = rel.playerToDiv;
+    } else if (rel.transitions) {
+      const { d1_d2, d2_d3, d3_d4 } = rel.transitions;
+      if (d1_d2 && Array.isArray(d1_d2.relegatedIds) && d1_d2.relegatedIds.includes(club.id)) effectiveDiv = 'd2';
+      else if (d1_d2 && Array.isArray(d1_d2.promotedIds) && d1_d2.promotedIds.includes(club.id)) effectiveDiv = 'd1';
+      else if (d2_d3 && Array.isArray(d2_d3.relegatedIds) && d2_d3.relegatedIds.includes(club.id)) effectiveDiv = 'd3';
+      else if (d2_d3 && Array.isArray(d2_d3.promotedIds) && d2_d3.promotedIds.includes(club.id)) effectiveDiv = 'd2';
+      else if (d3_d4 && Array.isArray(d3_d4.relegatedIds) && d3_d4.relegatedIds.includes(club.id)) effectiveDiv = 'd4';
+      else if (d3_d4 && Array.isArray(d3_d4.promotedIds) && d3_d4.promotedIds.includes(club.id)) effectiveDiv = 'd3';
     } else {
-      if (Array.isArray(rel.relegatedIds) && rel.relegatedIds.includes(club.id)) isEffectiveD2 = true;
-      else if (Array.isArray(rel.promotedIds) && rel.promotedIds.includes(club.id)) isEffectiveD2 = false;
+      if (club.isPlayer) {
+        if (rel.isPlayerRelegated) effectiveDiv = 'd2';
+        else if (rel.isPlayerPromoted) effectiveDiv = 'd1';
+      } else {
+        if (Array.isArray(rel.relegatedIds) && rel.relegatedIds.includes(club.id)) effectiveDiv = 'd2';
+        else if (Array.isArray(rel.promotedIds) && rel.promotedIds.includes(club.id)) effectiveDiv = 'd1';
+      }
     }
   }
 
-  const isD2Club = isEffectiveD2;
-  const gateUnit = isD2Club ? 0.055 : 0.085;
-  let estHomeGate = Math.round(((club.supporters || 14000) * gateUnit) * stadiumMult);
+  const divMeta = typeof getDivisionMeta === 'function' ? getDivisionMeta(effectiveDiv) : null;
+  const isLowerClub = effectiveDiv !== 'd1';
+  const gateUnit = divMeta ? divMeta.gateUnit : (isLowerClub ? 0.055 : 0.085);
+  let estHomeGate = Math.round(((club.supporters || (divMeta ? divMeta.defaultSupporters : 14000)) * gateUnit) * stadiumMult);
   if (club.isPlayer && typeof calculateProjectedMatchdayCommercial === 'function') {
-    const proj = calculateProjectedMatchdayCommercial(club, { matchType: isD2Club ? 'league_d2' : 'league_d1' });
+    const proj = calculateProjectedMatchdayCommercial(club, { matchType: `league_${effectiveDiv}` });
     if (proj && typeof proj.netMatchdayIncomeK === 'number') {
-      estHomeGate = Math.max(250, Math.min(proj.netMatchdayIncomeK, estHomeGate * 1.45));
+      estHomeGate = Math.max(80, Math.min(proj.netMatchdayIncomeK, estHomeGate * 1.45));
     }
   }
-  const estAwayTv = isD2Club ? 450 : 1600;
+  const estAwayTv = divMeta ? divMeta.awayTvFee : (isLowerClub ? 450 : 1600);
   let estSponsorBase = typeof getClubTotalBaseSponsorIncome === 'function'
-    ? getClubTotalBaseSponsorIncome(club, isD2Club)
+    ? getClubTotalBaseSponsorIncome(club, isLowerClub)
     : ((club.sponsor && typeof club.sponsor.baseAnnual === 'number') ? club.sponsor.baseAnnual : 3200);
-  const estMinLeaguePrize = isD2Club ? 1500 : 5000;
+  const estMinLeaguePrize = divMeta ? divMeta.minLeaguePrize : (isLowerClub ? 1500 : 5000);
   const estGuaranteedEndRev = estSponsorBase + estMinLeaguePrize;
 
   if (hasState && gameState.isSeasonOver) {
-    const totalMatches = isEffectiveD2 ? 46 : 38;
+    const totalMatches = effectiveDiv !== 'd1' ? 46 : 38;
     const halfMatches = Math.floor(totalMatches / 2);
     const estNextLeagueRev = halfMatches * estHomeGate + halfMatches * estAwayTv + estGuaranteedEndRev;
     const nextAnnualPayroll = weeklyPayroll * 52;
@@ -3312,7 +3333,7 @@ function getSafeTransferBudget(club) {
 
   const paidWeeks = clamp((hasState && gameState.paidPayrollWeeks) || 0, 0, 52);
   const remWeeks = Math.max(0, 52 - paidWeeks);
-  const totalWeeks = (hasState && gameState.totalWeeks) || (isCurrentD2 ? 46 : 38);
+  const totalWeeks = (hasState && gameState.totalWeeks) || (currentDiv !== 'd1' ? 46 : 38);
   const remMatches = Math.max(0, totalWeeks - ((hasState && gameState.currentWeek) || 0));
   const remHome = Math.floor(remMatches / 2);
   const remAway = remMatches - remHome;
@@ -3792,11 +3813,19 @@ function computeStatGrowth(player, isPlayerClub = false, clubContext = null) {
     }
   }
 
-  // 高OVR帯（80+）の収穫逓減（成長インフレ・全員99化を防止）＆2部CPUクラブの能力収束抑制
-  const isD2CpuClub = !isPlayerClub && clubContext && (clubContext.division === 'd2' || clubContext.tier === 'D2');
+  // 高OVR帯（80+）の収穫逓減（成長インフレ・全員99化を防止）＆下部CPUクラブの能力収束抑制
+  const cpuDiv = !isPlayerClub && clubContext
+    ? (typeof getClubDivision === 'function' ? getClubDivision(clubContext) : (clubContext.division || 'd1'))
+    : 'd1';
   const applySoftCap = (delta, curVal) => {
     if (delta <= 0) return delta;
-    if (isD2CpuClub) {
+    if (!isPlayerClub && cpuDiv === 'd4') {
+      if (curVal >= 58) return Math.min(1, Math.round(delta * 0.30));
+      if (curVal >= 54) return Math.min(2, Math.round(delta * 0.60));
+    } else if (!isPlayerClub && cpuDiv === 'd3') {
+      if (curVal >= 65) return Math.min(1, Math.round(delta * 0.35));
+      if (curVal >= 61) return Math.min(2, Math.round(delta * 0.65));
+    } else if (!isPlayerClub && cpuDiv === 'd2') {
       if (curVal >= 72) return Math.min(1, Math.round(delta * 0.35));
       if (curVal >= 67) return Math.min(2, Math.round(delta * 0.65));
     }
@@ -4150,8 +4179,10 @@ function ensurePlayerRealismFields(player, isStarterHint = false) {
  */
 function getClubMaxSupporters(club) {
   if (!club) return 45000;
-  const isD2 = club.division === 'd2' || club.tier === 'D2';
-  const initSup = club.initialSupporters || club.supporters || (isD2 ? 14000 : 26000);
+  const div = typeof getClubDivision === 'function' ? getClubDivision(club) : (club.division || 'd1');
+  const divMeta = typeof getDivisionMeta === 'function' ? getDivisionMeta(div) : null;
+  const defaultSup = divMeta ? divMeta.defaultSupporters : 26000;
+  const initSup = club.initialSupporters || club.supporters || defaultSup;
   if (club.isPlayer) {
     const stadiumLv = (typeof gameState !== 'undefined' && gameState.facilities && gameState.facilities.stadium)
       ? Math.max(1, Math.min(5, Number(gameState.facilities.stadium || 1)))
@@ -4163,20 +4194,24 @@ function getClubMaxSupporters(club) {
         stCap = stInfo.capacity;
       }
     }
-    const baseCap = Math.max(isD2 ? 18000 : 26000, Math.round(initSup * 1.15), Math.round(stCap * 1.05));
+    const minPlayerCap = div === 'd4' ? 8500 : (div === 'd3' ? 12000 : (div === 'd2' ? 18000 : 26000));
+    const baseCap = Math.max(minPlayerCap, Math.round(initSup * 1.18), Math.round(stCap * 1.05));
     const lvBonus = (stadiumLv - 1) * 4500;
     return Math.min(75000, baseCap + lvBonus);
   }
-  if (isD2) {
-    return Math.min(24000, Math.max(12000, Math.round(initSup * 1.20)));
+  if (divMeta && div !== 'd1') {
+    return Math.min(divMeta.maxCpuSupporters, Math.max(Math.round(divMeta.minSupporters * 2), Math.round(initSup * 1.20)));
   }
   return Math.min(65000, Math.max(24000, Math.round(initSup * 1.25)));
 }
 
 function adjustClubSupporters(club, delta) {
   if (!club) return 10000;
+  const div = typeof getClubDivision === 'function' ? getClubDivision(club) : (club.division || 'd1');
+  const divMeta = typeof getDivisionMeta === 'function' ? getDivisionMeta(div) : null;
+  const minSup = divMeta ? divMeta.minSupporters : 5000;
   const maxSup = getClubMaxSupporters(club);
-  club.supporters = clamp(Math.round((club.supporters || 10000) + (delta || 0)), 5000, maxSup);
+  club.supporters = clamp(Math.round((club.supporters || 10000) + (delta || 0)), minSup, maxSup);
   return club.supporters;
 }
 
@@ -4184,9 +4219,10 @@ function adjustClubSupporters(club, delta) {
  * 内部動員規模（club.supporters）から世界規模のファン総数へ単調変換する
  */
 function convertSupportersToGlobalFans(supportersVal) {
-  const s = Math.max(5000, Number(supportersVal || 18000));
-  const ratio = Math.max(1000, s - 7500) / 15500;
-  return Math.round(5000000 * Math.pow(ratio, 2.65));
+  const s = Math.max(1000, Number(supportersVal || 18000));
+  // 地元コアファン基盤（線形）＋国内・世界展開ファン（べき乗）による単調連続カーブ
+  // 目安: D4(約4万〜13万人), D3(約13万〜54万人), D2(約73万〜412万人), D1(約412万〜4,812万人), 上限75k(約2.49億人)
+  return Math.round(s * 16 + 480000 * Math.pow(s / 10000, 3.1));
 }
 
 function getClubGlobalFans(club) {
@@ -4208,14 +4244,36 @@ function formatGlobalFans(fans) {
 function formatGlobalFansDelta(clubOrSupporters, supportersDelta) {
   const delta = Number(supportersDelta || 0);
   if (delta === 0) return '±0人';
-  const curSup = typeof clubOrSupporters === 'object' && clubOrSupporters
+  const rawSup = typeof clubOrSupporters === 'object' && clubOrSupporters
     ? (clubOrSupporters.supporters || 18000)
     : Number(clubOrSupporters || 18000);
-  const prevSup = Math.max(5000, curSup - delta);
+  const curSup = Math.max(1000, rawSup);
+  const prevSup = Math.max(1000, curSup - delta);
   const diff = convertSupportersToGlobalFans(curSup) - convertSupportersToGlobalFans(prevSup);
   if (diff === 0) return '±0人';
   const sign = diff > 0 ? '+' : '-';
   return `${sign}${formatGlobalFans(Math.abs(diff))}`;
+}
+
+/**
+ * クラブの初期ファン規模に応じた標準初期スタジアムIDを返す
+ */
+function getDefaultStadiumIdForClub(club, clubDiv = null) {
+  const resolvedDiv = clubDiv
+    || (club && club.isPlayer
+      ? (typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1')
+      : (typeof getClubDivision === 'function' ? getClubDivision(club) : (club && club.division) || 'd1'));
+  const divMeta = typeof getDivisionMeta === 'function' ? getDivisionMeta(resolvedDiv) : null;
+  const defaultSup = divMeta ? divMeta.defaultSupporters : 26000;
+  const sup = Number((club && (club.initialSupporters || club.supporters)) || defaultSup);
+  if (sup >= 56000) return 'grand_cathedral';
+  if (sup >= 42000) return 'sky_arch_dome';
+  if (sup >= 34000) return 'modern_bowl';
+  if (sup >= 26000) return 'compact_fortress';
+  if (sup >= 17500) return 'heritage_ground';
+  if (sup >= 10000) return 'county_arena';
+  if (sup >= 5200) return 'borough_ground';
+  return 'community_park';
 }
 
 /**
@@ -4226,9 +4284,12 @@ function ensureClubCommercialState(club) {
   const presets = typeof STADIUM_PRESETS !== 'undefined' && Array.isArray(STADIUM_PRESETS) ? STADIUM_PRESETS : [];
   const tiers = typeof TICKET_SEAT_TIERS !== 'undefined' && Array.isArray(TICKET_SEAT_TIERS) ? TICKET_SEAT_TIERS : [];
   const catalog = typeof MERCHANDISE_CATALOG !== 'undefined' && Array.isArray(MERCHANDISE_CATALOG) ? MERCHANDISE_CATALOG : [];
-  const isD2 = club.isPlayer
-    ? (typeof isPlayerInSecondDivision === 'function' && isPlayerInSecondDivision())
-    : (club.division === 'd2' || club.tier === 'D2');
+  const clubDiv = club.isPlayer
+    ? (typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1')
+    : (typeof getClubDivision === 'function' ? getClubDivision(club) : (club.division || 'd1'));
+  const divMeta = typeof getDivisionMeta === 'function' ? getDivisionMeta(clubDiv) : null;
+  const isLower = clubDiv !== 'd1';
+  const defaultStadiumId = getDefaultStadiumIdForClub(club, clubDiv);
 
   if (!club.commercial || typeof club.commercial !== 'object') {
     club.commercial = {};
@@ -4236,10 +4297,10 @@ function ensureClubCommercialState(club) {
   const c = club.commercial;
   const validPresetIds = new Set(presets.map(p => p.id));
   if (!c.stadiumId || (validPresetIds.size > 0 && !validPresetIds.has(c.stadiumId))) {
-    c.stadiumId = 'heritage_ground';
+    c.stadiumId = (validPresetIds.size === 0 || validPresetIds.has(defaultStadiumId)) ? defaultStadiumId : 'heritage_ground';
   }
   if (!Array.isArray(c.ownedStadiumIds) || c.ownedStadiumIds.length === 0) {
-    c.ownedStadiumIds = ['heritage_ground'];
+    c.ownedStadiumIds = [c.stadiumId];
   }
   if (!c.ownedStadiumIds.includes(c.stadiumId)) {
     c.ownedStadiumIds.push(c.stadiumId);
@@ -4250,12 +4311,14 @@ function ensureClubCommercialState(club) {
   if (!c.ticketPrices || typeof c.ticketPrices !== 'object') {
     c.ticketPrices = {};
   }
+  const priceMult = (divMeta && divMeta.ticketPriceMult) ? divMeta.ticketPriceMult : 1.0;
   for (const tier of tiers) {
     const raw = c.ticketPrices[tier.id];
-    const fair = isD2 ? tier.d2FairPrice : tier.d1FairPrice;
+    const baseFair = isLower ? tier.d2FairPrice : tier.d1FairPrice;
+    const fair = Math.round((baseFair * priceMult) / (tier.step || 1)) * (tier.step || 1);
     c.ticketPrices[tier.id] = typeof raw === 'number' && !Number.isNaN(raw)
       ? clamp(Math.round(raw), tier.minPrice, tier.maxPrice)
-      : fair;
+      : clamp(fair, tier.minPrice, tier.maxPrice);
   }
   if (!c.merchandise || typeof c.merchandise !== 'object') {
     c.merchandise = {};
@@ -4283,12 +4346,12 @@ function ensureClubCommercialState(club) {
  */
 function getEffectivePlanningStadiumId(club) {
   const comm = ensureClubCommercialState(club);
-  if (!comm) return 'heritage_ground';
+  if (!comm) return getDefaultStadiumIdForClub(club);
   const hasPending = typeof gameState !== 'undefined' && Boolean(gameState && gameState.pendingCommercialSetup);
   if (hasPending && comm.draftStadiumId) {
     return comm.draftStadiumId;
   }
-  return comm.stadiumId || 'heritage_ground';
+  return comm.stadiumId || getDefaultStadiumIdForClub(club);
 }
 
 /**
@@ -4297,13 +4360,15 @@ function getEffectivePlanningStadiumId(club) {
 function getClubStadiumInfo(club, overrideStadiumId = null) {
   const presets = typeof STADIUM_PRESETS !== 'undefined' && Array.isArray(STADIUM_PRESETS) ? STADIUM_PRESETS : [];
   const comm = ensureClubCommercialState(club);
-  const fallback = presets[0] || {
+  const defaultId = getDefaultStadiumIdForClub(club);
+  const defaultPreset = presets.find(p => p.id === defaultId) || presets.find(p => p.id === 'heritage_ground') || presets[0];
+  const fallback = defaultPreset || {
     id: 'heritage_ground',
     name: 'ヘリテージ・ブリック・グラウンド',
     styleLabel: '伝統レンガ建築',
     capacity: 20000,
     baseCapacity: 20000,
-    buildCostK: 0,
+    buildCostK: 14000,
     maintenancePerMatchK: 140,
     turnoutBonus: 0,
     ticketDemandBonus: 1.0,
@@ -4313,7 +4378,7 @@ function getClubStadiumInfo(club, overrideStadiumId = null) {
     seatShare: { goal: 0.34, back: 0.30, main: 0.28, vip: 0.08 },
     summary: ''
   };
-  const targetId = overrideStadiumId || (comm && comm.stadiumId);
+  const targetId = overrideStadiumId || (comm && comm.stadiumId) || defaultId;
   const preset = presets.find(p => p.id === targetId) || fallback;
   const stadiumLv = (club && club.isPlayer && typeof gameState !== 'undefined' && gameState.facilities && gameState.facilities.stadium)
     ? Math.max(1, Math.min(5, Number(gameState.facilities.stadium || 1)))
@@ -4342,16 +4407,20 @@ function calculateProjectedMatchdayCommercial(club, options = {}) {
   const tiers = typeof TICKET_SEAT_TIERS !== 'undefined' && Array.isArray(TICKET_SEAT_TIERS) ? TICKET_SEAT_TIERS : [];
   const catalog = typeof MERCHANDISE_CATALOG !== 'undefined' && Array.isArray(MERCHANDISE_CATALOG) ? MERCHANDISE_CATALOG : [];
 
-  const isD2 = club && club.isPlayer
-    ? (typeof isPlayerInSecondDivision === 'function' && isPlayerInSecondDivision())
-    : Boolean(club && (club.division === 'd2' || club.tier === 'D2'));
-  const matchType = options.matchType || (isD2 ? 'league_d2' : 'league_d1');
+  const clubDiv = (club && club.isPlayer)
+    ? (typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1')
+    : (typeof getClubDivision === 'function' ? getClubDivision(club) : (club && club.division) || 'd1');
+  const divMeta = typeof getDivisionMeta === 'function' ? getDivisionMeta(clubDiv) : null;
+  const isLower = clubDiv !== 'd1';
+  const matchType = options.matchType || `league_${clubDiv}`;
   const matchBaseTurnoutMap = {
     preseason: 0.55,
+    league_d4: 0.58,
+    league_d3: 0.68,
     league_d2: 0.78,
     league_d1: 0.85,
-    league: isD2 ? 0.78 : 0.85,
-    domestic: 0.82,
+    league: divMeta ? divMeta.baseTurnout : (isLower ? 0.78 : 0.85),
+    domestic: clubDiv === 'd4' ? 0.60 : (clubDiv === 'd3' ? 0.70 : 0.82),
     euroLeague: 0.90,
     euroPlayoff: 0.93
   };
@@ -4369,16 +4438,17 @@ function calculateProjectedMatchdayCommercial(club, options = {}) {
       oppTurnoutBonus = 0.025;
     }
   }
-  const supporters = Math.max(5000, Math.round(Number((club && club.supporters) || 15000)));
+  const minSup = divMeta ? divMeta.minSupporters : 5000;
+  const supporters = Math.max(minSup, Math.round(Number((club && club.supporters) || (divMeta ? divMeta.defaultSupporters : 15000))));
   const maxSupporters = typeof getClubMaxSupporters === 'function' ? getClubMaxSupporters(club) : 50000;
   const sponsorMult = typeof getClubSponsorMatchIncomeMultiplier === 'function'
     ? getClubSponsorMatchIncomeMultiplier(club)
     : 1.0;
-  const baseTurnoutRate = clamp(baseMatchTurnout + (stadium.turnoutBonus || 0) + oppTurnoutBonus + (Number(options.specialTurnoutBonus) || 0), 0.40, 0.98);
+  const baseTurnoutRate = clamp(baseMatchTurnout + (stadium.turnoutBonus || 0) + oppTurnoutBonus + (Number(options.specialTurnoutBonus) || 0), 0.35, 0.98);
 
   // クラブ自身のディビジョン・格に基づく固有のファン層構成（大型スタジアムへ移ってもVIPファンが急に湧かない）
   const clubRep = Number((club && club.reputation) || 4000);
-  const fanShare = isD2
+  const fanShare = isLower
     ? { goal: 0.38, back: 0.32, main: 0.24, vip: 0.06 }
     : (clubRep >= 6200
       ? { goal: 0.32, back: 0.29, main: 0.27, vip: 0.12 }
@@ -4401,8 +4471,9 @@ function calculateProjectedMatchdayCommercial(club, options = {}) {
     assignedPotentialSum += zonePotential;
 
     const price = comm && comm.ticketPrices ? (comm.ticketPrices[tier.id] || tier.d1FairPrice) : tier.d1FairPrice;
-    const baseFair = isD2 ? tier.d2FairPrice : tier.d1FairPrice;
-    const fairPrice = Math.round(baseFair * (oppFactor > 1.05 ? 1.06 : 1.0));
+    const priceMult = (divMeta && divMeta.ticketPriceMult) ? divMeta.ticketPriceMult : 1.0;
+    const baseFair = (isLower ? tier.d2FairPrice : tier.d1FairPrice) * priceMult;
+    const fairPrice = Math.max(tier.minPrice, Math.round(baseFair * (oppFactor > 1.05 ? 1.06 : 1.0)));
 
     const priceRatio = price / Math.max(1, fairPrice);
     const tol = (stadium.facilityPriceTolerance || 0) + (tier.id === 'vip' ? (stadium.vipToleranceBonus || 0) : 0);
@@ -4485,6 +4556,7 @@ function calculateProjectedMatchdayCommercial(club, options = {}) {
   let merchRevenueK = 0;
   let merchCostK = 0;
   let enabledMerchCount = 0;
+  const merchFixedScale = clamp((stadium.capacity || 20000) / 20000, 0.18, 1.0);
 
   const merchResults = catalog.map(item => {
     const cfg = comm && comm.merchandise && comm.merchandise[item.id]
@@ -4504,7 +4576,10 @@ function calculateProjectedMatchdayCommercial(club, options = {}) {
     const unitsSold = Math.max(0, Math.round(targetAudience * (item.baseBuyRate || 0.1) * demandMult));
     const revenueK = Math.round((unitsSold * price) / 1000);
     const variableCostK = Math.round((unitsSold * (item.unitCost || 0)) / 1000);
-    const totalCostK = (item.fixedCostK || 0) + variableCostK;
+    const effectiveFixedCostK = (item.fixedCostK || 0) > 0
+      ? Math.max(1, Math.round((item.fixedCostK || 0) * merchFixedScale))
+      : 0;
+    const totalCostK = effectiveFixedCostK + variableCostK;
     const netProfitK = revenueK - totalCostK;
 
     if (enabled) {
@@ -4526,7 +4601,7 @@ function calculateProjectedMatchdayCommercial(club, options = {}) {
       minPrice: item.minPrice,
       maxPrice: item.maxPrice,
       step: item.step,
-      fixedCostK: item.fixedCostK,
+      fixedCostK: effectiveFixedCostK,
       unitCost: item.unitCost,
       unitsSold,
       revenueK,
@@ -4540,7 +4615,10 @@ function calculateProjectedMatchdayCommercial(club, options = {}) {
   const merchNetK = merchRevenueK - merchCostK;
   const sponsorBonusK = Math.round((ticketRevenueK + merchRevenueK) * Math.max(0, sponsorMult - 1.0));
   const varianceMult = options.addVariance ? (0.97 + Math.random() * 0.06) : 1.0;
-  const rawNetK = (ticketRevenueK + merchNetK + sponsorBonusK - stadium.maintenancePerMatchK) * varianceMult;
+  const effectiveMaintenanceK = stadium.id === 'heritage_ground'
+    ? (clubDiv === 'd4' ? Math.round(stadium.maintenancePerMatchK * 0.25) : (clubDiv === 'd3' ? Math.round(stadium.maintenancePerMatchK * 0.50) : stadium.maintenancePerMatchK))
+    : stadium.maintenancePerMatchK;
+  const rawNetK = (ticketRevenueK + merchNetK + sponsorBonusK - effectiveMaintenanceK) * varianceMult;
   const netMatchdayIncomeK = Math.round(rawNetK / 10) * 10;
   const isOwned = Boolean(comm && Array.isArray(comm.ownedStadiumIds) && comm.ownedStadiumIds.includes(stadium.id));
   const buildCostK = isOwned ? 0 : (stadium.buildCostK || 0);
@@ -4565,7 +4643,7 @@ function calculateProjectedMatchdayCommercial(club, options = {}) {
     enabledMerchCount,
     sponsorBonusK,
     sponsorMult,
-    maintenanceK: stadium.maintenancePerMatchK,
+    maintenanceK: effectiveMaintenanceK,
     netMatchdayIncomeK,
     supporterMoodDelta: clamp(Math.round(supporterMoodDelta), -120, 160),
     zoneResults,
@@ -4576,13 +4654,16 @@ function calculateProjectedMatchdayCommercial(club, options = {}) {
 function ensureClubRealismFields(club) {
   if (!club) return;
   ensureClubCommercialState(club);
+  const clubDivInit = typeof getClubDivision === 'function' ? getClubDivision(club) : (club.division || 'd1');
+  const divMetaInit = typeof getDivisionMeta === 'function' ? getDivisionMeta(clubDivInit) : null;
   if (typeof club.initialSupporters !== 'number') {
-    const isD2Init = club.division === 'd2' || club.tier === 'D2';
-    club.initialSupporters = club.supporters || (isD2Init ? 14000 : 26000);
+    club.initialSupporters = club.supporters || (divMetaInit ? divMetaInit.defaultSupporters : 26000);
   }
   if (typeof club.basePower !== 'number') {
     const defMatch = (typeof CLUB_DEFINITIONS !== 'undefined' && Array.isArray(CLUB_DEFINITIONS) ? CLUB_DEFINITIONS.find(d => d.id === club.id) : null)
       || (typeof CHAMPIONSHIP_CLUBS_DEFINITIONS !== 'undefined' && Array.isArray(CHAMPIONSHIP_CLUBS_DEFINITIONS) ? CHAMPIONSHIP_CLUBS_DEFINITIONS.find(d => d.id === club.id) : null)
+      || (typeof LEAGUE_ONE_CLUBS_DEFINITIONS !== 'undefined' && Array.isArray(LEAGUE_ONE_CLUBS_DEFINITIONS) ? LEAGUE_ONE_CLUBS_DEFINITIONS.find(d => d.id === club.id) : null)
+      || (typeof LEAGUE_TWO_CLUBS_DEFINITIONS !== 'undefined' && Array.isArray(LEAGUE_TWO_CLUBS_DEFINITIONS) ? LEAGUE_TWO_CLUBS_DEFINITIONS.find(d => d.id === club.id) : null)
       || (typeof getEuropeanMajorClubDefinitions === 'function' ? getEuropeanMajorClubDefinitions().find(d => d.id === club.id) : null);
     if (defMatch && typeof defMatch.basePower === 'number') {
       club.basePower = defMatch.basePower;
@@ -4590,8 +4671,11 @@ function ensureClubRealismFields(club) {
   }
   if (typeof club.reputation !== 'number') {
     const bp = typeof club.basePower === 'number' ? club.basePower : 70;
-    const isD2 = club.division === 'd2' || club.tier === 'D2';
-    if (isD2) {
+    if (clubDivInit === 'd4') {
+      club.reputation = clamp(Math.round((bp - 48) * 90 + 600), 500, 1500);
+    } else if (clubDivInit === 'd3') {
+      club.reputation = clamp(Math.round((bp - 56) * 110 + 1200), 1100, 2400);
+    } else if (clubDivInit === 'd2') {
       const isD2OvrScale = String(club.id || '').startsWith('c') || bp >= 64;
       const effBp = isD2OvrScale ? Math.max(50, bp - 14) : Math.max(50, bp);
       club.reputation = clamp(Math.round((effBp - 50) * 180 + 1600), 1200, 4200);
@@ -4622,6 +4706,7 @@ function ensureClubRealismFields(club) {
   }
   const skipSet = new Set(Array.isArray(club._skipAutoSponsorSlots) ? club._skipAutoSponsorSlots : []);
   const rep = club.reputation || 4000;
+  const spScaleMult = divMetaInit ? (divMetaInit.sponsorScaleMult || 1.0) : 1.0;
   for (const slotKey of ['chest', 'sleeve', 'training', 'stadium']) {
     if (!club.sponsors[slotKey] && !skipSet.has(slotKey)) {
       const templates = typeof getSponsorSlotTemplates === 'function'
@@ -4629,13 +4714,23 @@ function ensureClubRealismFields(club) {
         : (typeof SPONSOR_TEMPLATES !== 'undefined' ? SPONSOR_TEMPLATES : []);
       const matched = templates.find(s => rep >= (s.minReputation || 1000)) || templates[templates.length - 1];
       if (matched) {
-        club.sponsors[slotKey] = createSponsorContractFromTemplate(matched, slotKey);
+        const scaledTpl = spScaleMult < 0.7
+          ? {
+              ...matched,
+              baseAnnual: Math.max(60, Math.round(((matched.baseAnnual || 0) * spScaleMult) / 10) * 10),
+              signingBonus: Math.round(((matched.signingBonus || 0) * spScaleMult) / 10) * 10,
+              clBonus: Math.round(((matched.clBonus || 0) * spScaleMult) / 10) * 10,
+              titleBonus: Math.round(((matched.titleBonus || 0) * spScaleMult) / 10) * 10
+            }
+          : matched;
+        club.sponsors[slotKey] = createSponsorContractFromTemplate(scaledTpl, slotKey);
       }
     }
   }
   if (club.sponsors.partners.length === 0 && !skipSet.has('partners')) {
     const pTemplates = typeof getSponsorSlotTemplates === 'function' ? getSponsorSlotTemplates('partners') : [];
-    const scale = 0.16 * (rep >= 6600 ? 16000 : rep >= 5200 ? 11500 : rep >= 3800 ? 7500 : 4000);
+    const rawScale = 0.16 * (rep >= 6600 ? 16000 : rep >= 5200 ? 11500 : rep >= 3800 ? 7500 : rep >= 2000 ? 4000 : rep >= 1100 ? 2200 : 1200);
+    const scale = Math.max(80, rawScale);
     pTemplates.slice(0, 2).forEach(pt => {
       club.sponsors.partners.push(createSponsorContractFromTemplate({
         ...pt,
@@ -4724,7 +4819,7 @@ function isPlayerSuspendedForComp(player, compCategory = 'league') {
 }
 
 function resolveDisciplineCategory(compKey) {
-  if (!compKey || compKey === 'd1' || compKey === 'd2' || compKey === 'league') return 'league';
+  if (!compKey || compKey === 'd1' || compKey === 'd2' || compKey === 'd3' || compKey === 'd4' || compKey === 'league') return 'league';
   if (compKey === 'leagueCup' || compKey === 'nationalCup' || compKey === 'domesticCup') return 'domesticCup';
   if (compKey === 'championsCup' || compKey === 'europaCup' || compKey === 'conferenceCup' || compKey === 'euroCup') return 'euroCup';
   return 'preseason';
@@ -5018,8 +5113,12 @@ function updateBoardConfidenceAfterMatch(club, compCategory, won, drawn) {
   let rank = 0;
   const target = (club.boardExpectations && club.boardExpectations.targetRank) || club.targetRank || 8;
   if (compCategory === 'league' && typeof getSortedStandings === 'function') {
-    const table = (club.division === 'd2' && gameState.competitions && gameState.competitions.championship)
-      ? [...gameState.competitions.championship.clubs].sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.gd || 0) - (a.gd || 0))
+    const clubDiv = typeof getClubDivision === 'function' ? getClubDivision(club) : (club.division || 'd1');
+    const rawClubs = (clubDiv !== 'd1' && typeof getLeagueClubsByDivision === 'function')
+      ? getLeagueClubsByDivision(clubDiv)
+      : null;
+    const table = (Array.isArray(rawClubs) && rawClubs.length > 0)
+      ? [...rawClubs].sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.gd || 0) - (a.gd || 0))
       : getSortedStandings();
     rank = table.findIndex(c => c.id === club.id) + 1;
   }

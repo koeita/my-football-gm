@@ -504,8 +504,12 @@ function hydrateCompactedPlayersInState(stateObj) {
     }
   };
   hydrateClubs(stateObj.clubs);
-  if (stateObj.competitions && stateObj.competitions.championship) {
-    hydrateClubs(stateObj.competitions.championship.clubs);
+  if (stateObj.competitions) {
+    ['championship', 'leagueOne', 'leagueTwo'].forEach(divCompKey => {
+      if (stateObj.competitions[divCompKey]) {
+        hydrateClubs(stateObj.competitions[divCompKey].clubs);
+      }
+    });
   }
   hydrateList(stateObj.transferMarket);
   hydrateList(stateObj.euroTransferList);
@@ -534,7 +538,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
         selectedClubId: gameState.selectedClubId,
         hasStartedOnce: true,
         season: gameState.season,
-        playerDivision: gameState.playerDivision || (isPlayerInSecondDivision() ? 'd2' : 'd1'),
+        playerDivision: (typeof getPlayerDivision === 'function' ? getPlayerDivision() : (gameState.playerDivision || (isPlayerInSecondDivision() ? 'd2' : 'd1'))),
         currentWeek: gameState.currentWeek,
         totalWeeks: gameState.totalWeeks,
         isSeasonOver: gameState.isSeasonOver,
@@ -770,11 +774,15 @@ function saveGameToStorage(force = false, targetSlot = null) {
     payload.state.euroTransferList = stripPlayerListAttrs(gameState.euroTransferList, false);
     payload.state.youthCandidates = stripPlayerListAttrs(gameState.youthCandidates, false);
     payload.state.preContractPlayers = stripPlayerListAttrs(gameState.preContractPlayers, false);
-    if (payload.state.competitions && payload.state.competitions.championship && Array.isArray(payload.state.competitions.championship.clubs)) {
-      payload.state.competitions.championship = {
-        ...payload.state.competitions.championship,
-        clubs: stripClubPlayerAttrs(payload.state.competitions.championship.clubs, false)
-      };
+    if (payload.state.competitions) {
+      ['championship', 'leagueOne', 'leagueTwo'].forEach(divCompKey => {
+        if (payload.state.competitions[divCompKey] && Array.isArray(payload.state.competitions[divCompKey].clubs)) {
+          payload.state.competitions[divCompKey] = {
+            ...payload.state.competitions[divCompKey],
+            clubs: stripClubPlayerAttrs(payload.state.competitions[divCompKey].clubs, false)
+          };
+        }
+      });
     }
 
     requestPersistentStorageOnce();
@@ -843,16 +851,20 @@ function getSavedGameSummary(slotId = null) {
     if (!parsed || !parsed.state || !Array.isArray(parsed.state.clubs)) return null;
     const st = parsed.state;
     const d2Clubs = st.competitions && st.competitions.championship && st.competitions.championship.clubs;
-    const d2Player = Array.isArray(d2Clubs) ? d2Clubs.find(c => c && c.isPlayer) : null;
+    const d3Clubs = st.competitions && st.competitions.leagueOne && st.competitions.leagueOne.clubs;
+    const d4Clubs = st.competitions && st.competitions.leagueTwo && st.competitions.leagueTwo.clubs;
     const d1Player = st.clubs.find(c => c && c.isPlayer) || null;
-    const playerClub = d1Player || d2Player || st.clubs[0];
-    const inD2 = Boolean(d2Player && !d1Player) || st.playerDivision === 'd2';
-    const divisionLabel = inD2 ? 'ENG-D2' : 'ENG-D1';
+    const d2Player = Array.isArray(d2Clubs) ? d2Clubs.find(c => c && c.isPlayer) : null;
+    const d3Player = Array.isArray(d3Clubs) ? d3Clubs.find(c => c && c.isPlayer) : null;
+    const d4Player = Array.isArray(d4Clubs) ? d4Clubs.find(c => c && c.isPlayer) : null;
+    const playerClub = d1Player || d2Player || d3Player || d4Player || st.clubs[0];
+    const pDiv = d4Player ? 'd4' : (d3Player ? 'd3' : (d2Player ? 'd2' : (d1Player ? 'd1' : (st.playerDivision || 'd1'))));
+    const divisionLabel = pDiv === 'd4' ? 'ENG-D4' : (pDiv === 'd3' ? 'ENG-D3' : (pDiv === 'd2' ? 'ENG-D2' : 'ENG-D1'));
     const clubName = playerClub ? playerClub.name : 'チェルシー B';
     const clubId = playerClub ? playerClub.id : (st.selectedClubId || 'london_fc');
     const gmName = st.gmName || 'L. Vance';
     const season = st.season || 1;
-    const week = Math.min(st.totalWeeks || (inD2 ? 46 : 38), (st.currentWeek || 0) + (st.isSeasonOver ? 0 : 1));
+    const week = Math.min(st.totalWeeks || (pDiv !== 'd1' ? 46 : 38), (st.currentWeek || 0) + (st.isSeasonOver ? 0 : 1));
     const weekLabel = st.isSeasonOver ? 'オフシーズン' : `第${week}節`;
     const funds = playerClub && typeof playerClub.funds === 'number' ? playerClub.funds : null;
     const savedAt = parsed.savedAt || 0;
@@ -964,6 +976,8 @@ function migrateLegacyClubsData() {
   if (typeof CLUB_DEFINITIONS !== 'undefined') registerDefs(CLUB_DEFINITIONS);
   if (typeof EUROPEAN_MEGA_CLUBS !== 'undefined') registerDefs(EUROPEAN_MEGA_CLUBS);
   if (typeof CHAMPIONSHIP_CLUBS_DEFINITIONS !== 'undefined') registerDefs(CHAMPIONSHIP_CLUBS_DEFINITIONS);
+  if (typeof LEAGUE_ONE_CLUBS_DEFINITIONS !== 'undefined') registerDefs(LEAGUE_ONE_CLUBS_DEFINITIONS);
+  if (typeof LEAGUE_TWO_CLUBS_DEFINITIONS !== 'undefined') registerDefs(LEAGUE_TWO_CLUBS_DEFINITIONS);
   if (typeof SPAIN_CLUBS_DEFINITIONS !== 'undefined') registerDefs(SPAIN_CLUBS_DEFINITIONS);
   if (typeof ITALY_CLUBS_DEFINITIONS !== 'undefined') registerDefs(ITALY_CLUBS_DEFINITIONS);
   if (typeof GERMANY_CLUBS_DEFINITIONS !== 'undefined') registerDefs(GERMANY_CLUBS_DEFINITIONS);
@@ -1160,6 +1174,13 @@ function loadGameFromStorage(targetSlot = null) {
         initSeasonCompetitions();
       }
     } else {
+      // 旧セーブ互換：3部・4部が存在しない場合は軽量ディビジョンとして初期補完
+      if (!gameState.competitions.leagueOne && typeof initLeagueOne === 'function') {
+        gameState.competitions.leagueOne = initLeagueOne(false);
+      }
+      if (!gameState.competitions.leagueTwo && typeof initLeagueTwo === 'function') {
+        gameState.competitions.leagueTwo = initLeagueTwo(false);
+      }
       if (typeof rehydrateCompetitionsClubRefs === 'function') {
         rehydrateCompetitionsClubRefs();
       }
@@ -1167,10 +1188,19 @@ function loadGameFromStorage(targetSlot = null) {
       if (!hasAnyCupDay && typeof injectCupMatchesIntoCalendar === 'function') {
         injectCupMatchesIntoCalendar();
       }
-      // 2部クラブに選手配列が未生成の旧セーブ互換補完
-      const d2Clubs = gameState.competitions && gameState.competitions.championship && gameState.competitions.championship.clubs;
-      if (Array.isArray(d2Clubs) && typeof ensurePlayableClubStructure === 'function') {
-        d2Clubs.forEach(c => ensurePlayableClubStructure(c));
+      // プレイヤー所属ディビジョン（およびD1/D2スタート時の2部クラブ）に選手配列が未生成の旧セーブ互換補完
+      const activeDiv = (typeof getPlayerDivision === 'function') ? getPlayerDivision() : (gameState.playerDivision || 'd1');
+      if (activeDiv === 'd1' || activeDiv === 'd2') {
+        const d2Clubs = gameState.competitions && gameState.competitions.championship && gameState.competitions.championship.clubs;
+        if (Array.isArray(d2Clubs) && typeof ensurePlayableClubStructure === 'function') {
+          d2Clubs.forEach(c => ensurePlayableClubStructure(c, 'd2'));
+        }
+      } else {
+        const compKey = activeDiv === 'd4' ? 'leagueTwo' : 'leagueOne';
+        const divClubs = gameState.competitions && gameState.competitions[compKey] && gameState.competitions[compKey].clubs;
+        if (Array.isArray(divClubs) && typeof ensurePlayableClubStructure === 'function') {
+          divClubs.forEach(c => ensurePlayableClubStructure(c, activeDiv));
+        }
       }
     }
     // セーブ時に省略した calendar[].matchFixture を schedule から再結合
@@ -1723,19 +1753,27 @@ function openRecordsModal() {
   const st = summary && summary.parsed && summary.parsed.state ? summary.parsed.state : null;
   const stD1 = st && Array.isArray(st.clubs) ? st.clubs : [];
   const stD2 = st && st.competitions && st.competitions.championship && Array.isArray(st.competitions.championship.clubs)
-    ? st.competitions.championship.clubs
-    : [];
-  const activeClub = [...stD1, ...stD2].find(c => c && c.isPlayer) || getPlayerClub();
+    ? st.competitions.championship.clubs : [];
+  const stD3 = st && st.competitions && st.competitions.leagueOne && Array.isArray(st.competitions.leagueOne.clubs)
+    ? st.competitions.leagueOne.clubs : [];
+  const stD4 = st && st.competitions && st.competitions.leagueTwo && Array.isArray(st.competitions.leagueTwo.clubs)
+    ? st.competitions.leagueTwo.clubs : [];
+  const activeClub = [...stD1, ...stD2, ...stD3, ...stD4].find(c => c && c.isPlayer) || getPlayerClub();
 
   const currentStats = activeClub
     ? `${activeClub.played}試合 ${activeClub.won}勝 ${activeClub.drawn}分 ${activeClub.lost}敗（勝点 ${activeClub.pts}）`
     : '記録なし';
 
   // 現在進行中または保存データの得点ランキング上位3名
-  const isSavedD2 = st ? stD2.some(c => c && c.isPlayer) : (typeof isPlayerInSecondDivision === 'function' && isPlayerInSecondDivision());
-  const clubsSource = isSavedD2
-    ? (stD2.length > 0 ? stD2 : (typeof getActivePlayerLeagueClubs === 'function' ? getActivePlayerLeagueClubs() : []))
-    : (stD1.length > 0 ? stD1 : (gameState.clubs || []));
+  let clubsSource;
+  if (st) {
+    if (stD4.some(c => c && c.isPlayer)) clubsSource = stD4;
+    else if (stD3.some(c => c && c.isPlayer)) clubsSource = stD3;
+    else if (stD2.some(c => c && c.isPlayer)) clubsSource = stD2;
+    else clubsSource = stD1;
+  } else {
+    clubsSource = (typeof getActivePlayerLeagueClubs === 'function') ? getActivePlayerLeagueClubs() : (gameState.clubs || []);
+  }
   const allPlayers = [];
   for (const c of clubsSource) {
     for (const p of (c.players || [])) {

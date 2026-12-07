@@ -702,13 +702,14 @@
         if (euroOccupiedWeeks.has(wIdx) || lcupOccupiedWeeks.has(wIdx)) continue;
         // 同一週に複数ミッドウィークを入れない
         const month = dayDates[o].getMonth() + 1;
-        // D1は12, 1, 2, 4月を優先、D2は全月均等に使える
+        // D1は12, 1, 2, 4月を優先、D2〜D4は10〜4月を優先し8〜9月はL-CUP R1〜R3用に温存
         let priority = 0;
         if (!isD2) {
           if ([12, 1, 2, 4].includes(month)) priority += 100;
           else if ([11, 3].includes(month)) priority += 40;
         } else {
-          if ([8, 9, 10, 11, 12, 1, 2, 3, 4].includes(month)) priority += 50;
+          if ([10, 11, 12, 1, 2, 3, 4].includes(month)) priority += 100;
+          else if ([8, 9].includes(month)) priority += 10;
         }
         if (dow === 3) priority += 10; // 水曜優先
         midweekCandidates.push({ o, wIdx, priority });
@@ -773,7 +774,122 @@
 
     const matchdayOffsets = Array.from(leagueSet).sort((a, b) => a - b);
 
-    // 結合したカップ・欧州戦スロット一覧
+    // 8. 国内カップ早期ラウンド（R1: D3+D4, R2: +D2, R3: 3回戦）の配置
+    const playerDivOpt = options.playerDivision || 'd1';
+    const playerHasEuro = options.playerHasEuro !== undefined ? Boolean(options.playerHasEuro) : Boolean(options.playerEuroCompKey);
+    const cupDaySet = new Set();
+    const playerOccupied = new Set(leagueSet);
+    for (const s of wctSlots) { playerOccupied.add(s.dayIndex); cupDaySet.add(s.dayIndex); }
+    for (const s of lcupSlots) { playerOccupied.add(s.dayIndex); cupDaySet.add(s.dayIndex); }
+    for (const s of ncupSlots) { playerOccupied.add(s.dayIndex); cupDaySet.add(s.dayIndex); }
+    if (playerHasEuro) {
+      for (const s of euroSlots) playerOccupied.add(s.dayIndex);
+    }
+
+    const lcupR32Off = lcupSlots[0] ? lcupSlots[0].dayIndex : dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 9, 23));
+    const ncupR32Off = ncupSlots[0] ? ncupSlots[0].dayIndex : dayOffsetFromJuly1(seasonYear + 1, makeLocalDate(seasonYear + 1, 1, 4));
+    const wctLastOff = wctSlots.length > 0 ? wctSlots[wctSlots.length - 1].dayIndex : (bounds.openOffset - 3);
+
+    const earlyCupDefs = [
+      { compType: 'leagueCup', code: 'L-CUP', roundKey: 'R1', label: 'L-CUP 1回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 8, 12)), minOff: Math.max(wctLastOff + 3, bounds.openOffset - 4), maxOff: lcupR32Off - 10, dows: [2, 3, 4], joinedDivs: ['d3', 'd4'] },
+      { compType: 'leagueCup', code: 'L-CUP', roundKey: 'R2', label: 'L-CUP 2回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 8, 26)), minOff: Math.max(wctLastOff + 3, bounds.openOffset + 3), maxOff: lcupR32Off - 6, dows: [2, 3, 4], joinedDivs: ['d2', 'd3', 'd4'] },
+      { compType: 'leagueCup', code: 'L-CUP', roundKey: 'R3', label: 'L-CUP 3回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 9, 10)), minOff: bounds.openOffset + 10, maxOff: lcupR32Off - 3, dows: [2, 3, 4], joinedDivs: ['d2', 'd3', 'd4'] },
+      { compType: 'nationalCup', code: 'N-CUP', roundKey: 'R1', label: 'N-CUP 1回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 11, 4)), minOff: sepSat + 7, maxOff: ncupR32Off - 10, dows: [6, 3, 2, 4, 0], joinedDivs: ['d3', 'd4'] },
+      { compType: 'nationalCup', code: 'N-CUP', roundKey: 'R2', label: 'N-CUP 2回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 11, 25)), minOff: octSat + 7, maxOff: ncupR32Off - 6, dows: [6, 3, 2, 4, 0], joinedDivs: ['d2', 'd3', 'd4'] },
+      { compType: 'nationalCup', code: 'N-CUP', roundKey: 'R3', label: 'N-CUP 3回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 12, 16)), minOff: novSat + 7, maxOff: ncupR32Off - 3, dows: [6, 3, 2, 4, 0], joinedDivs: ['d2', 'd3', 'd4'] }
+    ];
+
+    const earlyCupSlots = [];
+    const lastEarlyByComp = { leagueCup: -1, nationalCup: -1 };
+    const earlyCupOccupiedWeeks = new Set();
+
+    for (const ed of earlyCupDefs) {
+      const playerParticipates = ed.joinedDivs.includes(playerDivOpt);
+      const r32Limit = ed.compType === 'leagueCup' ? lcupR32Off : ncupR32Off;
+      const minBound = Math.max(ed.minOff, lastEarlyByComp[ed.compType] + 3);
+      const maxBound = Math.min(r32Limit - 3, ed.maxOff);
+
+      let bestOff = -1;
+      let bestScore = 999999;
+
+      if (playerParticipates) {
+        // プレイヤー参戦ラウンド：playerOccupied との中2日制約を厳守（同一週重複も回避優先）
+        for (let o = minBound; o <= maxBound; o++) {
+          if (blockedSet.has(o)) continue;
+          const dow = dayDates[o].getDay();
+          if (!ed.dows.includes(dow)) continue;
+          if (!isRestGapOk(o, playerOccupied, 3)) continue;
+          const wIdx = getWeekIndex(seasonYear, o);
+          if (earlyCupOccupiedWeeks.has(wIdx)) continue;
+          const dowPenalty = (dow === 3 || dow === 6) ? 0 : (dow === 2 ? 2 : 5);
+          const score = Math.abs(o - ed.targetOff) + dowPenalty;
+          if (score < bestScore) {
+            bestScore = score;
+            bestOff = o;
+          }
+        }
+        // 緩和探索（曜日・同週制限を緩和しつつ中2日制約とR32より前は厳守）
+        if (bestOff === -1) {
+          for (let o = Math.max(wctLastOff + 3, lastEarlyByComp[ed.compType] + 3); o <= r32Limit - 3; o++) {
+            if (blockedSet.has(o)) continue;
+            if (!isRestGapOk(o, playerOccupied, 3)) continue;
+            const score = Math.abs(o - ed.targetOff);
+            if (score < bestScore) {
+              bestScore = score;
+              bestOff = o;
+            }
+          }
+        }
+      }
+
+      if (bestOff === -1) {
+        // 不参加または極端な過密時の裏日程フォールバック（R32より前・他カップと重複しない日）
+        const fallbackStart = Math.max(lastEarlyByComp[ed.compType] + 3, ed.minOff);
+        for (let o = fallbackStart; o <= r32Limit - 3; o++) {
+          if (!blockedSet.has(o) && !leagueSet.has(o) && !cupDaySet.has(o) && [2, 3, 4, 6].includes(dayDates[o].getDay())) {
+            const score = Math.abs(o - ed.targetOff);
+            if (score < bestScore) {
+              bestScore = score;
+              bestOff = o;
+            }
+          }
+        }
+        if (bestOff === -1) {
+          for (let o = fallbackStart; o <= r32Limit - 3; o++) {
+            if (!blockedSet.has(o) && !cupDaySet.has(o)) {
+              const score = Math.abs(o - ed.targetOff);
+              if (score < bestScore) {
+                bestScore = score;
+                bestOff = o;
+              }
+            }
+          }
+        }
+        if (bestOff === -1) {
+          bestOff = Math.max(lastEarlyByComp[ed.compType] + 3, Math.min(r32Limit - 3, ed.targetOff));
+        }
+      }
+
+      if (bestOff !== -1) {
+        lastEarlyByComp[ed.compType] = bestOff;
+        cupDaySet.add(bestOff);
+        if (playerParticipates) {
+          playerOccupied.add(bestOff);
+          earlyCupOccupiedWeeks.add(getWeekIndex(seasonYear, bestOff));
+        }
+        earlyCupSlots.push({
+          dayIndex: bestOff,
+          compType: ed.compType,
+          roundKey: ed.roundKey,
+          label: ed.label,
+          code: ed.code,
+          isEarlyRound: true,
+          playerParticipates
+        });
+      }
+    }
+
+    // 結合したカップ・欧州戦スロット一覧（R32〜FINALの既存契約を維持）
     const cupSlots = [...wctSlots, ...euroSlots, ...lcupSlots, ...ncupSlots].sort((a, b) => a.dayIndex - b.dayIndex);
 
     return {
@@ -792,7 +908,8 @@
       boxingOff,
       newYearOff,
       matchdayOffsets,
-      cupSlots
+      cupSlots,
+      earlyCupSlots
     };
   }
 

@@ -25,9 +25,9 @@ class TestMatchGoalPresentation(unittest.TestCase):
         self.assertGreater(bc_pos, pitch_pos)
         self.assertGreater(fs_pos, modal_pos)
 
-        self.assertRegex(self.index_html, r'style\.css\?v=20261119_\d+')
+        self.assertRegex(self.index_html, r'style\.css\?v=2026\d+_\d+')
         for asset in ['match-engine.js', 'main.js']:
-            self.assertRegex(self.index_html, rf'{re.escape(asset)}\?v=20261119_\d+')
+            self.assertRegex(self.index_html, rf'{re.escape(asset)}\?v=2026\d+_\d+')
 
         # スポンサー契約モーダルに上部黄色ラインと×ボタンがなく、スタッフ選任モーダルと統一されていること
         sponsor_modal_match = re.search(
@@ -36,7 +36,7 @@ class TestMatchGoalPresentation(unittest.TestCase):
         )
         self.assertIsNotNone(sponsor_modal_match)
         self.assertNotIn('btn-close-sponsor-modal', sponsor_modal_match.group(0))
-        self.assertNotIn('btn-modal-close', sponsor_modal_match.group(0))
+        self.assertIn('btn-defer-sponsor-modal', sponsor_modal_match.group(0))
         sponsor_card_match = re.search(r'\.sponsor-select-card\s*\{[^}]+\}', self.style_css)
         self.assertIsNotNone(sponsor_card_match)
         self.assertIn('border: 1px solid var(--border-color);', sponsor_card_match.group(0))
@@ -55,15 +55,13 @@ class TestMatchGoalPresentation(unittest.TestCase):
         ]:
             self.assertNotIn(f'id="{hidden_close_id}"', self.index_html)
 
-        for footer_close_id in [
+        for modal_close_id in [
             'btn-close-secretary-modal',
             'btn-close-manager-modal',
             'btn-close-coach-modal',
         ]:
-            self.assertIn(f'<div class="modal-footer-bar">', self.index_html)
-            self.assertIn(f'id="{footer_close_id}"', self.index_html)
-            # ヘッダーの btn-modal-close としては使われていないこと
-            self.assertNotRegex(self.index_html, rf'class="btn-modal-close[^"]*"[^>]*id="{re.escape(footer_close_id)}"')
+            self.assertIn(f'id="{modal_close_id}"', self.index_html)
+            self.assertRegex(self.index_html, rf'class="btn-modal-close[^"]*"[^>]*id="{re.escape(modal_close_id)}"')
 
         for solid_btn_cls in [
             '.btn-auto-optimal',

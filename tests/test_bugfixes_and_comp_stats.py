@@ -70,8 +70,8 @@ class TestBugfixesAndCompStats(unittest.TestCase):
         ftg_body = self.main_js[ftg_start:ftg_end]
         self.assertNotIn('p.appearances', ftg_body)
 
-        # 2部・国内杯・欧州戦のCPU試合でも大会別スタッツが記録されること
-        self.assertIn("simulateAndRecordQuickMatchPlayerStats('d2'", self.comp_js)
+        # 2〜4部・国内杯・欧州戦のCPU試合でも大会別スタッツが記録されること
+        self.assertIn("simulateAndRecordQuickMatchPlayerStats(divKey,", self.comp_js)
         self.assertIn("simulateAndRecordQuickMatchPlayerStats(ek,", self.comp_js)
         self.assertIn("simulateAndRecordQuickMatchPlayerStats(compType,", self.comp_js)
 
