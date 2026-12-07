@@ -252,7 +252,7 @@ class TestSeasonAwardsAndRecords(unittest.TestCase):
         """欧州コンペの組み合わせ固定・左右対称トーナメント表・日程MD/POタブ・CSSを検証"""
         self.assertIn('function generateKnockoutRound(clubs, preserveOrder = false)', self.competitions_js)
         self.assertIn('function isFixedBracketCompetition(comp)', self.competitions_js)
-        self.assertIn('generateKnockoutRound(winners, isFixedBracketCompetition(comp))', self.competitions_js)
+        self.assertIn('generateKnockoutRound(nextParticipants, isFixedBracketCompetition(comp))', self.competitions_js)
         self.assertIn('function renderEuroSymmetricalBracketHtml(compKey)', self.competitions_js)
 
         fn_match = re.search(r'function renderEuroSymmetricalBracketHtml\([\s\S]*?\n\}', self.competitions_js)

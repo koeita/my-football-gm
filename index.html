@@ -19,14 +19,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261206_1535">
+  <link rel="stylesheet" href="style.css?v=20261207_0100">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
   <section id="main-menu-screen" class="main-menu-screen" aria-label="タイトル画面">
     <div class="main-menu-inner">
       <header class="main-menu-header">
-        <span class="main-menu-eyebrow mono">ENG-D1 / ENG-D2 全44クラブ</span>
+        <span class="main-menu-eyebrow mono">ENG-D1 〜 ENG-D4 全92クラブ</span>
         <h1 class="main-menu-title mono">FOOTBALL GM SIMULATOR</h1>
         <p class="main-menu-subtitle">欧州クラブ経営シミュレーション</p>
       </header>
@@ -485,6 +485,8 @@
               <optgroup label="リーグ">
                 <option value="league:d1">ファースト (ENG-D1)</option>
                 <option value="league:d2">セカンド (ENG-D2)</option>
+                <option value="league:d3">サード (ENG-D3)</option>
+                <option value="league:d4">フォース (ENG-D4)</option>
               </optgroup>
               <optgroup label="国内カップ">
                 <option value="domestic:leagueCup">リーグ・トロフィー (L-CUP)</option>
@@ -586,6 +588,8 @@
                 <optgroup label="リーグ">
                   <option value="league:d1">ファースト (ENG-D1)</option>
                   <option value="league:d2">セカンド (ENG-D2)</option>
+                  <option value="league:d3">サード (ENG-D3)</option>
+                  <option value="league:d4">フォース (ENG-D4)</option>
                 </optgroup>
                 <optgroup label="国内カップ">
                   <option value="domestic:leagueCup">リーグ・トロフィー (L-CUP)</option>
@@ -1045,6 +1049,8 @@
                 <option value="ALL">全カテゴリー</option>
                 <option value="ENG_D1">イングランド1部 (ENG-D1)</option>
                 <option value="ENG_D2">イングランド2部 (ENG-D2)</option>
+                <option value="ENG_D3">イングランド3部 (ENG-D3)</option>
+                <option value="ENG_D4">イングランド4部 (ENG-D4)</option>
                 <optgroup label="欧州主要リーグ (国別)">
                   <option value="EUR_ESP">スペイン (ESP)</option>
                   <option value="EUR_ITA">イタリア (ITA)</option>
@@ -1404,6 +1410,14 @@
           <button type="button" class="intro-league-btn" data-intro-league="d2" role="tab" aria-selected="false">
             <span class="intro-league-btn-code mono">ENG-D2</span>
             <span class="intro-league-btn-sub">2部 · 24クラブ</span>
+          </button>
+          <button type="button" class="intro-league-btn" data-intro-league="d3" role="tab" aria-selected="false">
+            <span class="intro-league-btn-code mono">ENG-D3</span>
+            <span class="intro-league-btn-sub">3部 · 24クラブ</span>
+          </button>
+          <button type="button" class="intro-league-btn" data-intro-league="d4" role="tab" aria-selected="false">
+            <span class="intro-league-btn-code mono">ENG-D4</span>
+            <span class="intro-league-btn-sub">4部 · 24クラブ</span>
           </button>
         </div>
 
@@ -2353,19 +2367,19 @@
     </div>
   </div>
 
-  <script src="data.js?v=20261119_3300"></script>
-  <script src="calendar-rules.js?v=20261206_0100"></script>
+  <script src="data.js?v=20261207_0300"></script>
+  <script src="calendar-rules.js?v=20261207_0100"></script>
   <script src="national-teams.js?v=20261206_0100"></script>
-  <script src="avatar.js?v=20261206_1635"></script>
-  <script src="models.js?v=20261206_1650"></script>
-  <script src="competitions.js?v=20261119_3890"></script>
-  <script src="match-engine.js?v=20261206_1605"></script>
-  <script src="storage.js?v=20261206_0820"></script>
+  <script src="avatar.js?v=20261207_0300"></script>
+  <script src="models.js?v=20261207_0400"></script>
+  <script src="competitions.js?v=20261207_0100"></script>
+  <script src="match-engine.js?v=20261207_0100"></script>
+  <script src="storage.js?v=20261207_0100"></script>
   <div id="cinematic-overlay" class="cinematic-overlay hidden" role="dialog" aria-modal="true" aria-live="polite"></div>
 
   <script src="audio.js?v=20261119_0300"></script>
   <script src="cinematic.js?v=20261127_0010"></script>
   <script src="secretary-dialogue.js?v=20261127_0020"></script>
-  <script src="main.js?v=20261206_1700"></script>
+  <script src="main.js?v=20261207_0200"></script>
 </body>
 </html>

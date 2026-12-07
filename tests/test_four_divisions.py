@@ -1,0 +1,626 @@
+import json
+import os
+import re
+import shutil
+import subprocess
+import unittest
+
+
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def resolve_node_executable():
+    found = shutil.which('node')
+    if found:
+        return found
+    win_default = r'C:\Program Files\nodejs\node.exe'
+    if os.path.exists(win_default):
+        return win_default
+    raise RuntimeError('Node.js executable not found')
+
+
+def run_vm_test(test_js):
+    node_exe = resolve_node_executable()
+    harness = VM_BOOTSTRAP_JS + "\nconst __testJs = " + json.dumps(test_js) + ";\nvm.runInContext(__testJs, sandbox, { filename: 'vm-test.js' });\n"
+    completed = subprocess.run(
+        [node_exe, '-'],
+        input=harness,
+        text=True,
+        capture_output=True,
+        encoding='utf-8',
+        cwd=ROOT_DIR,
+        timeout=30,
+    )
+    if completed.returncode != 0:
+        raise AssertionError(
+            f'Node script failed (exit={completed.returncode})\nSTDOUT:\n{completed.stdout}\nSTDERR:\n{completed.stderr}'
+        )
+    return completed.stdout
+
+
+VM_BOOTSTRAP_JS = r"""
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+
+function createDummyEl(id = '') {
+  const classSet = new Set();
+  const children = [];
+  const el = {
+    id,
+    value: '',
+    textContent: '',
+    innerHTML: '',
+    checked: false,
+    disabled: false,
+    hidden: false,
+    style: {},
+    dataset: {},
+    children,
+    classList: {
+      add: (...c) => c.forEach(x => classSet.add(x)),
+      remove: (...c) => c.forEach(x => classSet.delete(x)),
+      contains: (c) => classSet.has(c),
+      toggle: (c, force) => {
+        if (force === undefined) {
+          if (classSet.has(c)) { classSet.delete(c); return false; }
+          classSet.add(c); return true;
+        }
+        if (force) classSet.add(c); else classSet.delete(c);
+        return Boolean(force);
+      },
+    },
+    setAttribute: (k, v) => { if (k === 'data-value') el.dataset.value = v; },
+    getAttribute: (k) => (k === 'data-value' ? el.dataset.value : null),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    appendChild: (c) => { children.push(c); return c; },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    closest: () => null,
+    focus: () => {},
+    scrollIntoView: () => {},
+    getContext: () => ({
+      clearRect: () => {},
+      fillRect: () => {},
+      strokeRect: () => {},
+      beginPath: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      arc: () => {},
+      fill: () => {},
+      stroke: () => {},
+      fillText: () => {},
+      save: () => {},
+      restore: () => {},
+      translate: () => {},
+      scale: () => {},
+      drawImage: () => {},
+    }),
+  };
+  return el;
+}
+
+const elCache = new Map();
+const lsStore = new Map();
+const sandbox = {
+  console,
+  Math,
+  Date,
+  TextEncoder,
+  JSON,
+  Array,
+  Object,
+  String,
+  Number,
+  Boolean,
+  Set,
+  Map,
+  RegExp,
+  Error,
+  Promise,
+  parseInt,
+  parseFloat,
+  isNaN,
+  isFinite,
+  setTimeout: () => 0,
+  clearTimeout: () => {},
+  setInterval: () => 0,
+  clearInterval: () => {},
+  requestAnimationFrame: () => 0,
+  cancelAnimationFrame: () => {},
+  performance: { now: () => Date.now() },
+  localStorage: {
+    getItem: (k) => (lsStore.has(k) ? lsStore.get(k) : null),
+    setItem: (k, v) => { lsStore.set(k, String(v)); },
+    removeItem: (k) => { lsStore.delete(k); },
+    clear: () => { lsStore.clear(); },
+  },
+  document: {
+    body: createDummyEl('body'),
+    documentElement: createDummyEl('html'),
+    getElementById: (id) => {
+      if (!elCache.has(id)) elCache.set(id, createDummyEl(id));
+      return elCache.get(id);
+    },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    createElement: (tag) => createDummyEl(tag),
+    addEventListener: () => {},
+  },
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }),
+  scrollTo: () => {},
+  alert: () => {},
+  confirm: () => true,
+  indexedDB: null,
+  navigator: { userAgent: 'node-test' },
+  location: { href: 'http://localhost/' },
+  SoundEngine: { play: () => {}, playBGM: () => {}, unlock: () => {} },
+  CinematicDirector: { show: () => {}, queue: () => {} },
+};
+sandbox.window = sandbox;
+sandbox.globalThis = sandbox;
+vm.createContext(sandbox);
+
+const loadOrder = [
+  'data.js',
+  'calendar-rules.js',
+  'national-teams.js',
+  'avatar.js',
+  'models.js',
+  'competitions.js',
+  'match-engine.js',
+  'storage.js',
+  'main.js',
+];
+
+for (const fname of loadOrder) {
+  const code = fs.readFileSync(path.join(process.cwd(), fname), 'utf-8');
+  vm.runInContext(code, sandbox, { filename: fname });
+}
+"""
+
+
+class TestFourDivisionsAndCups(unittest.TestCase):
+    def test_1_92_clubs_definitions_naming_and_division_meta(self):
+        """1部〜4部全92クラブの定義数・一意性・命名規則・賞金テーブル/DIVISION_METAを検証"""
+        script = r"""
+const d1 = typeof CLUB_DEFINITIONS !== 'undefined' ? CLUB_DEFINITIONS : [];
+const d2 = typeof CHAMPIONSHIP_CLUBS_DEFINITIONS !== 'undefined' ? CHAMPIONSHIP_CLUBS_DEFINITIONS : [];
+const d3 = typeof LEAGUE_ONE_CLUBS_DEFINITIONS !== 'undefined' ? LEAGUE_ONE_CLUBS_DEFINITIONS : [];
+const d4 = typeof LEAGUE_TWO_CLUBS_DEFINITIONS !== 'undefined' ? LEAGUE_TWO_CLUBS_DEFINITIONS : [];
+const allEng = [...d1, ...d2, ...d3, ...d4];
+
+const ids = allEng.map(c => c.id);
+const uniqueIds = new Set(ids);
+const sc = typeof CLUB_SHORT_CODES !== 'undefined' ? CLUB_SHORT_CODES : {};
+const shorts = allEng.map(c => c.shortName || sc[c.id] || '');
+const uniqueShorts = new Set(shorts.filter(Boolean));
+const invalidNames = allEng.filter(c => !/^.+ [A-Z0-9]+$/.test(c.name) || c.name.includes('・')).map(c => c.name);
+
+const meta = typeof DIVISION_META !== 'undefined' ? DIVISION_META : {};
+const out = {
+  counts: { d1: d1.length, d2: d2.length, d3: d3.length, d4: d4.length, total: allEng.length },
+  uniqueIdCount: uniqueIds.size,
+  uniqueShortCount: uniqueShorts.size,
+  invalidNames,
+  prizeLens: {
+    d1: (typeof PRIZE_MONEY_TABLE !== 'undefined' ? PRIZE_MONEY_TABLE : []).length,
+    d2: (typeof PRIZE_MONEY_TABLE_D2 !== 'undefined' ? PRIZE_MONEY_TABLE_D2 : []).length,
+    d3: (typeof PRIZE_MONEY_TABLE_D3 !== 'undefined' ? PRIZE_MONEY_TABLE_D3 : []).length,
+    d4: (typeof PRIZE_MONEY_TABLE_D4 !== 'undefined' ? PRIZE_MONEY_TABLE_D4 : []).length,
+  },
+  metaKeys: Object.keys(meta).sort(),
+  d4Meta: meta.d4 || null,
+  d3Meta: meta.d3 || null,
+};
+console.log(JSON.stringify(out));
+"""
+        data = json.loads(run_vm_test(script).strip())
+        self.assertEqual(data['counts'], {'d1': 20, 'd2': 24, 'd3': 24, 'd4': 24, 'total': 92})
+        self.assertEqual(data['uniqueIdCount'], 92)
+        self.assertEqual(data['uniqueShortCount'], 92)
+        self.assertEqual(data['invalidNames'], [])
+        self.assertEqual(data['prizeLens'], {'d1': 20, 'd2': 24, 'd3': 24, 'd4': 24})
+        self.assertEqual(data['metaKeys'], ['d1', 'd2', 'd3', 'd4'])
+        self.assertEqual(data['d4Meta']['totalWeeks'], 46)
+        self.assertEqual(data['d4Meta']['relegateCount'], 0)
+        self.assertEqual(data['d3Meta']['relegateCount'], 4)
+
+    def test_2_setup_new_game_across_all_four_divisions(self):
+        """D4/D3/D2/D1の各クラブで新規開始でき、節数・軽量構造・日程注入・セーブ容量が正常であること"""
+        script = r"""
+const targets = [
+  { clubId: 'l2_01', expectedDiv: 'd4', expectedWeeks: 46, expectedLeagueLen: 24 },
+  { clubId: 'l1_01', expectedDiv: 'd3', expectedWeeks: 46, expectedLeagueLen: 24 },
+  { clubId: 'c01', expectedDiv: 'd2', expectedWeeks: 46, expectedLeagueLen: 24 },
+  { clubId: 'london_fc', expectedDiv: 'd1', expectedWeeks: 38, expectedLeagueLen: 20 },
+];
+
+const results = [];
+for (const t of targets) {
+  setupNewGame(t.clubId);
+  const gs = gameState;
+  const div = getPlayerDivision();
+  const activeClubs = getActivePlayerLeagueClubs();
+  const d1Full = (gs.clubs || []).filter(c => Array.isArray(c.players) && c.players.length >= 11).length;
+  const d2Full = ((gs.competitions.championship && gs.competitions.championship.clubs) || []).filter(c => Array.isArray(c.players) && c.players.length >= 11).length;
+  const d3Full = ((gs.competitions.leagueOne && gs.competitions.leagueOne.clubs) || []).filter(c => Array.isArray(c.players) && c.players.length >= 11).length;
+  const d4Full = ((gs.competitions.leagueTwo && gs.competitions.leagueTwo.clubs) || []).filter(c => Array.isArray(c.players) && c.players.length >= 11).length;
+  const playerClub = getPlayerClub();
+  const avgOvr = Math.round(
+    playerClub.players.slice(0, 11).reduce((s, p) => s + getPlayerOverallRating(p), 0) / 11
+  );
+  const leagueDays = gs.calendar.filter(d => d.isMatchDay).length;
+  const r1Cups = gs.calendar.filter(d => d.isCupMatchDay && d.cupRoundKey === 'R1').length;
+
+  const dehydrated = dehydrateCompetitionsForSave(gs.competitions);
+  const saveBytes = new TextEncoder().encode(JSON.stringify({ clubs: gs.clubs, competitions: dehydrated })).length;
+
+  results.push({
+    clubId: t.clubId,
+    div,
+    totalWeeks: gs.totalWeeks,
+    scheduleLen: (gs.schedule || []).length,
+    activeLeagueLen: activeClubs.length,
+    fullRosterCounts: { d1Full, d2Full, d3Full, d4Full },
+    playerFunds: playerClub.funds,
+    playerAvgOvr: avgOvr,
+    leagueDays,
+    r1Cups,
+    saveKB: Math.round(saveBytes / 1024),
+  });
+}
+console.log(JSON.stringify(results));
+"""
+        results = json.loads(run_vm_test(script).strip())
+        by_id = {r['clubId']: r for r in results}
+
+        d4 = by_id['l2_01']
+        self.assertEqual(d4['div'], 'd4')
+        self.assertEqual(d4['totalWeeks'], 46)
+        self.assertEqual(d4['scheduleLen'], 46)
+        self.assertEqual(d4['activeLeagueLen'], 24)
+        self.assertEqual(d4['leagueDays'], 46)
+        self.assertEqual(d4['r1Cups'], 2)  # L-CUP R1 + N-CUP R1
+        self.assertEqual(d4['fullRosterCounts']['d1Full'], 20)
+        self.assertEqual(d4['fullRosterCounts']['d4Full'], 24)
+        self.assertLessEqual(d4['fullRosterCounts']['d2Full'], 2)
+        self.assertLessEqual(d4['fullRosterCounts']['d3Full'], 2)
+        self.assertLess(d4['saveKB'], 5000)
+
+        d3 = by_id['l1_01']
+        self.assertEqual(d3['div'], 'd3')
+        self.assertEqual(d3['totalWeeks'], 46)
+        self.assertEqual(d3['r1Cups'], 2)
+        self.assertEqual(d3['fullRosterCounts']['d1Full'], 20)
+        self.assertEqual(d3['fullRosterCounts']['d3Full'], 24)
+        self.assertLessEqual(d3['fullRosterCounts']['d2Full'], 2)
+        self.assertLessEqual(d3['fullRosterCounts']['d4Full'], 2)
+
+        d2 = by_id['c01']
+        self.assertEqual(d2['div'], 'd2')
+        self.assertEqual(d2['totalWeeks'], 46)
+        self.assertEqual(d2['r1Cups'], 0)
+        self.assertEqual(d2['fullRosterCounts']['d1Full'], 20)
+        self.assertEqual(d2['fullRosterCounts']['d2Full'], 24)
+        self.assertLessEqual(d2['fullRosterCounts']['d3Full'], 2)
+        self.assertLessEqual(d2['fullRosterCounts']['d4Full'], 2)
+
+        d1 = by_id['london_fc']
+        self.assertEqual(d1['div'], 'd1')
+        self.assertEqual(d1['totalWeeks'], 38)
+        self.assertEqual(d1['r1Cups'], 0)
+        self.assertEqual(d1['fullRosterCounts']['d1Full'], 20)
+        self.assertEqual(d1['fullRosterCounts']['d2Full'], 24)
+        self.assertLessEqual(d1['fullRosterCounts']['d3Full'], 2)
+        self.assertLessEqual(d1['fullRosterCounts']['d4Full'], 2)
+        self.assertGreater(d1['playerAvgOvr'], d4['playerAvgOvr'])
+
+    def test_3_domestic_cups_92_clubs_three_stage_seeding_and_progression(self):
+        """国内2大カップ戦が92クラブ・3段階シード制(R1:48 -> R2:+D2=48 -> R3:24 -> R32:+D1=32 -> R16 -> QF -> SF -> FINAL)で完結すること"""
+        script = r"""
+setupNewGame('l2_01');
+const gs = gameState;
+const comp = gs.competitions.nationalCup;
+const roundSnapshots = {};
+const order = ['R1', 'R2', 'R3', 'R32', 'R16', 'QF', 'SF', 'FINAL'];
+
+for (const rKey of order) {
+  const matches = comp.rounds[rKey] || [];
+  const teamIds = [];
+  for (const m of matches) {
+    if (!m.played) {
+      m.homeScore = 2;
+      m.awayScore = 1;
+      m.winnerClub = m.homeClub;
+      m.played = true;
+    }
+    if (m.homeClub) teamIds.push(m.homeClub.id);
+    if (m.awayClub) teamIds.push(m.awayClub.id);
+  }
+  roundSnapshots[rKey] = {
+    matchCount: matches.length,
+    teamCount: teamIds.length,
+    uniqueTeamCount: new Set(teamIds).size,
+  };
+  advanceCupBracketIfRoundComplete(comp, rKey);
+}
+
+// オンデマンド生成検証: 未初期化のD2クラブに対して ensurePlayableClubStructure を呼ぶ
+const d2First = gs.competitions.championship.clubs.find(c => !Array.isArray(c.players) || c.players.length === 0) || gs.competitions.championship.clubs[0];
+const beforeLen = (d2First.players || []).length;
+ensurePlayableClubStructure(d2First, 'd2');
+const afterLen = (d2First.players || []).length;
+
+console.log(JSON.stringify({
+  roundSnapshots,
+  championId: comp.winner ? comp.winner.id : null,
+  d2BeforeLen: beforeLen,
+  d2AfterLen: afterLen,
+}));
+"""
+        data = json.loads(run_vm_test(script).strip())
+        snaps = data['roundSnapshots']
+        expected_matches = {
+            'R1': 24,
+            'R2': 24,
+            'R3': 12,
+            'R32': 16,
+            'R16': 8,
+            'QF': 4,
+            'SF': 2,
+            'FINAL': 1,
+        }
+        for rk, mc in expected_matches.items():
+            self.assertEqual(snaps[rk]['matchCount'], mc, f'{rk} match count mismatch')
+            self.assertEqual(snaps[rk]['teamCount'], mc * 2, f'{rk} team count mismatch')
+            self.assertEqual(snaps[rk]['uniqueTeamCount'], mc * 2, f'{rk} has duplicate teams')
+        self.assertIsNotNone(data['championId'])
+        self.assertEqual(data['d2BeforeLen'], 0)
+        self.assertGreaterEqual(data['d2AfterLen'], 18)
+
+    def test_4_multi_tier_promotion_and_relegation_all_four_divisions(self):
+        """4部多段昇降格（D1<->D2:3, D2<->D3:3, D3<->D4:4, D4降格なし）とD4->D3プレイヤー昇格を検証"""
+        script = r"""
+setupNewGame('l2_01');
+const gs = gameState;
+
+const assignPts = (clubs, preferId = null) => {
+  clubs.forEach((c, idx) => {
+    c.played = 38;
+    c.pts = (preferId && c.id === preferId) ? 120 : (100 - idx * 2);
+    c.gf = 60 - idx;
+    c.ga = 20 + idx;
+  });
+};
+assignPts(gs.clubs);
+assignPts(gs.competitions.championship.clubs);
+assignPts(gs.competitions.leagueOne.clubs);
+assignPts(gs.competitions.leagueTwo.clubs, 'l2_01');
+
+const preD1Bottom3 = gs.clubs.slice(-3).map(c => c.id);
+const preD2Top3 = gs.competitions.championship.clubs.slice(0, 3).map(c => c.id);
+const preD2Bottom3 = gs.competitions.championship.clubs.slice(-3).map(c => c.id);
+const preD3Top3 = gs.competitions.leagueOne.clubs.slice(0, 3).map(c => c.id);
+const preD3Bottom4 = gs.competitions.leagueOne.clubs.slice(-4).map(c => c.id);
+const preD4Top4 = gs.competitions.leagueTwo.clubs.slice(0, 4).map(c => c.id);
+
+const res = processPromotionAndRelegation();
+const allAfterIds = [
+  ...gs.clubs.map(c => c.id),
+  ...gs.competitions.championship.clubs.map(c => c.id),
+  ...gs.competitions.leagueOne.clubs.map(c => c.id),
+  ...gs.competitions.leagueTwo.clubs.map(c => c.id),
+];
+const newD3Player = gs.competitions.leagueOne.clubs.find(c => c.id === 'l2_01');
+const d3FullPlayers = gs.competitions.leagueOne.clubs.filter(c => Array.isArray(c.players) && c.players.length >= 11).length;
+
+console.log(JSON.stringify({
+  counts: {
+    d1: gs.clubs.length,
+    d2: gs.competitions.championship.clubs.length,
+    d3: gs.competitions.leagueOne.clubs.length,
+    d4: gs.competitions.leagueTwo.clubs.length,
+    uniqueTotal: new Set(allAfterIds).size,
+  },
+  d1HasD2Top3: preD2Top3.every(id => gs.clubs.some(c => c.id === id)),
+  d2HasD1Bottom3: preD1Bottom3.every(id => gs.competitions.championship.clubs.some(c => c.id === id)),
+  d2HasD3Top3: preD3Top3.every(id => gs.competitions.championship.clubs.some(c => c.id === id)),
+  d3HasD2Bottom3: preD2Bottom3.every(id => gs.competitions.leagueOne.clubs.some(c => c.id === id)),
+  d3HasD4Top4: preD4Top4.every(id => gs.competitions.leagueOne.clubs.some(c => c.id === id)),
+  d4HasD3Bottom4: preD3Bottom4.every(id => gs.competitions.leagueTwo.clubs.some(c => c.id === id)),
+  playerNewDiv: getPlayerDivision(),
+  playerInD3: Boolean(newD3Player && newD3Player.isPlayer),
+  d3FullPlayers,
+  relegatedFromD4: (res.relegatedFromD4 || []).length,
+}));
+"""
+        data = json.loads(run_vm_test(script).strip())
+        self.assertEqual(data['counts'], {'d1': 20, 'd2': 24, 'd3': 24, 'd4': 24, 'uniqueTotal': 92})
+        self.assertTrue(data['d1HasD2Top3'])
+        self.assertTrue(data['d2HasD1Bottom3'])
+        self.assertTrue(data['d2HasD3Top3'])
+        self.assertTrue(data['d3HasD2Bottom3'])
+        self.assertTrue(data['d3HasD4Top4'])
+        self.assertTrue(data['d4HasD3Bottom4'])
+        self.assertEqual(data['playerNewDiv'], 'd3')
+        self.assertTrue(data['playerInD3'])
+        self.assertEqual(data['d3FullPlayers'], 24)
+        self.assertEqual(data['relegatedFromD4'], 0)
+
+    def test_5_calendar_realism_lower_divisions_multi_year(self):
+        """D4/D3/D2（46試合＋カップR1〜R3＆R32〜FINAL）で2026〜2045年の日程に重複や中2日違反がないこと"""
+        script = r"""
+const years = [2026, 2027, 2028, 2030, 2034, 2040, 2045];
+const divs = ['d4', 'd3', 'd2'];
+const errors = [];
+
+for (const div of divs) {
+  for (const year of years) {
+    const plan = planSeasonSlots(year, 46, {
+      playerEuroCompKey: null,
+      playerDivision: div,
+    });
+    const leagueDays = plan && plan.matchdayOffsets;
+    if (!plan || !Array.isArray(leagueDays) || leagueDays.length !== 46) {
+      errors.push(`${div}:${year}:leagueDays=${leagueDays ? leagueDays.length : 'null'}`);
+      continue;
+    }
+    const allDates = new Map();
+    const recordDate = (d, label) => {
+      const idx = typeof d === 'number' ? d : (d && typeof d.dayIndex === 'number' ? d.dayIndex : -1);
+      if (idx < 0) {
+        errors.push(`${div}:${year}:negativeDay:${label}:${JSON.stringify(d)}`);
+        return;
+      }
+      if (allDates.has(idx)) {
+        errors.push(`${div}:${year}:collision:${idx}:${allDates.get(idx)}&${label}`);
+      }
+      allDates.set(idx, label);
+    };
+
+    leagueDays.forEach((d, idx) => recordDate(d, `L${idx + 1}`));
+    const earlySlots = Array.isArray(plan.earlyCupSlots) ? plan.earlyCupSlots : [];
+    const mainCupSlots = Array.isArray(plan.cupSlots) ? plan.cupSlots : [];
+    const allCupSlots = [...earlySlots, ...mainCupSlots];
+    for (const s of allCupSlots) {
+      if (!s) continue;
+      if (s.compType !== 'leagueCup' && s.compType !== 'nationalCup') continue;
+      if (s.isEarlyRound && !s.playerParticipates) continue;
+      recordDate(s, `${s.code || s.compType}:${s.roundKey}`);
+    }
+
+    const sorted = Array.from(allDates.keys()).sort((a, b) => a - b);
+    for (let i = 1; i < sorted.length; i++) {
+      if (sorted[i] - sorted[i - 1] < 3) {
+        errors.push(`${div}:${year}:restGap<3:${sorted[i - 1]}(${allDates.get(sorted[i - 1])})->${sorted[i]}(${allDates.get(sorted[i])})`);
+      }
+    }
+  }
+}
+console.log(JSON.stringify({ errors }));
+"""
+        data = json.loads(run_vm_test(script).strip())
+        self.assertEqual(data['errors'], [])
+
+    def test_6_dehydrate_and_rehydrate_roundtrip_all_four_divisions(self):
+        """セーブ軽量化→JSONラウンドトリップ→再水和で4部すべてのクラブ参照が復元されること"""
+        script = r"""
+setupNewGame('l2_01');
+const gs = gameState;
+const slim = dehydrateCompetitionsForSave(gs.competitions);
+const parsed = JSON.parse(JSON.stringify(slim));
+gs.competitions = parsed;
+rehydrateCompetitionsClubRefs();
+
+const l1Match = gs.competitions.leagueOne.schedule[0][0];
+const l2Match = gs.competitions.leagueTwo.schedule[0][0];
+const l1Club = gs.competitions.leagueOne.clubs.find(c => c.id === l1Match.homeClub.id);
+const l2Club = gs.competitions.leagueTwo.clubs.find(c => c.id === l2Match.homeClub.id);
+const r1Cup = gs.competitions.nationalCup.rounds.R1[0];
+const cupHomeSameRef = Boolean(r1Cup.homeClub && gs.competitions.leagueOne.clubs.concat(gs.competitions.leagueTwo.clubs).includes(r1Cup.homeClub));
+
+console.log(JSON.stringify({
+  l1Relinked: l1Match.homeClub === l1Club,
+  l2Relinked: l2Match.homeClub === l2Club,
+  cupHomeSameRef,
+}));
+"""
+        data = json.loads(run_vm_test(script).strip())
+        self.assertTrue(data['l1Relinked'])
+        self.assertTrue(data['l2Relinked'])
+        self.assertTrue(data['cupHomeSameRef'])
+
+    def test_7_global_fans_scale_and_delta_across_four_divisions(self):
+        """ファン総数がD4〜D1の全レンジで単調増加し、D4下限張り付きやD3過少が生じないこと"""
+        script = r"""
+const samples = [1200, 2200, 3500, 4900, 7000, 9250, 14000, 19500, 26000, 44000, 75000];
+const fans = samples.map(s => ({ s, fans: convertSupportersToGlobalFans(s), text: formatGlobalFans(convertSupportersToGlobalFans(s)) }));
+const d4Inc = formatGlobalFansDelta({ supporters: 3000 }, 200);
+const d4Dec = formatGlobalFansDelta({ supporters: 2800 }, -200);
+console.log(JSON.stringify({ fans, d4Inc, d4Dec }));
+"""
+        data = json.loads(run_vm_test(script).strip())
+        fans_list = data['fans']
+        for i in range(1, len(fans_list)):
+            self.assertGreater(fans_list[i]['fans'], fans_list[i - 1]['fans'])
+        by_s = {x['s']: x['fans'] for x in fans_list}
+        self.assertGreaterEqual(by_s[2200], 30000)      # D4最下位でも3万人以上（3,504人張り付き解消）
+        self.assertGreaterEqual(by_s[9250], 400000)     # D3最多クラスは40万人以上（約52万〜54万人）
+        self.assertGreaterEqual(by_s[44000], 40000000)  # D1最多クラスは4,000万人以上
+        self.assertTrue(data['d4Inc'].startswith('+'))
+        self.assertTrue(data['d4Dec'].startswith('-'))
+
+    def test_8_lower_division_stadiums_and_commercial_fit(self):
+        """初期ファン規模に応じた8段階初期スタジアム割当・SVG描画・興行黒字を検証"""
+        script = r"""
+setupNewGame('l2_01');
+const d4Club = getPlayerClub();
+const d4Info = getClubStadiumInfo(d4Club);
+const d4Proj = calculateProjectedMatchdayCommercial(d4Club);
+const svgCommunity = getStadiumIllustrationSvg('community_park', d4Club, 1, false);
+
+setupNewGame('l1_01');
+const d3Club = getPlayerClub();
+const d3Info = getClubStadiumInfo(d3Club);
+const d3Proj = calculateProjectedMatchdayCommercial(d3Club);
+const svgBorough = getStadiumIllustrationSvg('borough_ground', d3Club, 1, false);
+
+setupNewGame('c24');
+const d2LowClub = getPlayerClub();
+const d2LowInfo = getClubStadiumInfo(d2LowClub);
+const svgCounty = getStadiumIllustrationSvg('county_arena', d2LowClub, 1, false);
+
+setupNewGame('hull_c');
+const d1LowClub = getPlayerClub();
+const d1LowInfo = getClubStadiumInfo(d1LowClub);
+
+setupNewGame('london_fc');
+const d1MidHighClub = getPlayerClub();
+const d1MidHighInfo = getClubStadiumInfo(d1MidHighClub);
+const d1MidHighProj = calculateProjectedMatchdayCommercial(d1MidHighClub);
+
+setupNewGame('manchester_r');
+const d1MegaClub = getPlayerClub();
+const d1MegaInfo = getClubStadiumInfo(d1MegaClub);
+const d1MegaProj = calculateProjectedMatchdayCommercial(d1MegaClub);
+
+console.log(JSON.stringify({
+  presetCount: (STADIUM_PRESETS || []).length,
+  d4: { id: d4Info.id, cap: d4Info.capacity, net: d4Proj.netMatchdayIncomeK, fill: d4Proj.fillRatePct },
+  d3: { id: d3Info.id, cap: d3Info.capacity, net: d3Proj.netMatchdayIncomeK, fill: d3Proj.fillRatePct },
+  d2Low: { id: d2LowInfo.id, cap: d2LowInfo.capacity, sup: d2LowClub.supporters },
+  d1Low: { id: d1LowInfo.id, cap: d1LowInfo.capacity },
+  d1MidHigh: { id: d1MidHighInfo.id, cap: d1MidHighInfo.capacity, net: d1MidHighProj.netMatchdayIncomeK },
+  d1Mega: { id: d1MegaInfo.id, cap: d1MegaInfo.capacity, net: d1MegaProj.netMatchdayIncomeK },
+  svgsOk: svgCommunity.includes('<svg') && svgBorough.includes('<svg') && svgCounty.includes('<svg'),
+}));
+"""
+        data = json.loads(run_vm_test(script).strip())
+        self.assertEqual(data['presetCount'], 8)
+        self.assertEqual(data['d4']['id'], 'community_park')
+        self.assertEqual(data['d4']['cap'], 3500)
+        self.assertGreater(data['d4']['net'], 0)
+        self.assertGreaterEqual(data['d4']['fill'], 55)
+        self.assertEqual(data['d3']['id'], 'borough_ground')
+        self.assertEqual(data['d3']['cap'], 7500)
+        self.assertGreater(data['d3']['net'], 0)
+        self.assertGreaterEqual(data['d3']['fill'], 55)
+        self.assertEqual(data['d2Low']['id'], 'county_arena')
+        self.assertEqual(data['d2Low']['cap'], 13000)
+        self.assertEqual(data['d1Low']['id'], 'heritage_ground')
+        self.assertEqual(data['d1Low']['cap'], 20000)
+        self.assertEqual(data['d1MidHigh']['id'], 'modern_bowl')
+        self.assertEqual(data['d1MidHigh']['cap'], 32000)
+        self.assertGreater(data['d1MidHigh']['net'], 0)
+        self.assertEqual(data['d1Mega']['id'], 'sky_arch_dome')
+        self.assertEqual(data['d1Mega']['cap'], 40000)
+        self.assertGreater(data['d1Mega']['net'], 0)
+        self.assertTrue(data['svgsOk'])
+
+
+if __name__ == '__main__':
+    unittest.main()

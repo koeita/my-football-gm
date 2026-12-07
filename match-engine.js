@@ -48,6 +48,8 @@ function ensureCompetitionStatsBucket(compKey) {
 const COMPETITION_SHORT_LABELS = {
   d1: 'ENG-D1',
   d2: 'ENG-D2',
+  d3: 'ENG-D3',
+  d4: 'ENG-D4',
   leagueCup: 'L-CUP',
   nationalCup: 'N-CUP',
   championsCup: 'ECT',
@@ -98,10 +100,11 @@ function resolveMatchCompetitionMeta(matchData) {
   if (code === 'N-CUP' || title.includes('N-CUP') || title.includes('ナショナル・カップ')) {
     return { compKey: 'nationalCup', compLabel: 'N-CUP' };
   }
-  if (title.includes('ENG-D2') || (typeof isPlayerInSecondDivision === 'function' && isPlayerInSecondDivision())) {
-    return { compKey: 'd2', compLabel: 'ENG-D2' };
-  }
-  return { compKey: 'd1', compLabel: 'ENG-D1' };
+  if (title.includes('ENG-D4')) return { compKey: 'd4', compLabel: 'ENG-D4' };
+  if (title.includes('ENG-D3')) return { compKey: 'd3', compLabel: 'ENG-D3' };
+  if (title.includes('ENG-D2')) return { compKey: 'd2', compLabel: 'ENG-D2' };
+  const playerDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
+  return { compKey: playerDiv, compLabel: resolveCompetitionShortLabel(playerDiv) };
 }
 
 /**
@@ -584,7 +587,11 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     const rawOpp = isHome ? m.awayClub : m.homeClub;
     const oppId = isHome ? m.awayId : m.homeId;
     const canonical = (oppId && typeof getClubById === 'function') ? getClubById(oppId) : null;
-    return (canonical && Array.isArray(canonical.players) && canonical.players.length > 0) ? canonical : rawOpp;
+    const picked = (canonical && Array.isArray(canonical.players) && canonical.players.length > 0) ? canonical : (canonical || rawOpp);
+    if (picked && picked.country === 'ENG' && (!Array.isArray(picked.players) || picked.players.length < 11) && typeof ensurePlayableClubStructure === 'function') {
+      ensurePlayableClubStructure(picked);
+    }
+    return picked;
   };
 
   // 0. プレシーズン親善杯（ワールド・チャレンジ・トロフィー）の場合
@@ -1372,20 +1379,12 @@ function playCurrentMatchday(skipAnimation = false, quickSummary = false) {
   playNextMatchweek(skipAnimation, quickSummary);
 
   // 同日の他ディビジョン試合をキックオフ時に同時進行
-  if (typeof isPlayerInSecondDivision === 'function' && isPlayerInSecondDivision()) {
+  if (typeof advanceOtherDivisionsOnMatchday === 'function') {
+    advanceOtherDivisionsOnMatchday(currentDay.dayOfWeek, false);
+  } else if (typeof isPlayerInSecondDivision === 'function' && isPlayerInSecondDivision()) {
     if (typeof advanceFirstDivisionBackgroundWeek === 'function') advanceFirstDivisionBackgroundWeek();
   } else if (typeof advanceChampionshipWeek === 'function') {
     advanceChampionshipWeek();
-    const d2Comp = gameState.competitions && gameState.competitions.championship;
-    const d2Played = d2Comp ? (d2Comp.currentWeek || 0) : 0;
-    if (currentDay.dayOfWeek !== 6 && d2Played < 46) {
-      advanceChampionshipWeek();
-    }
-    if (gameState.currentWeek >= gameState.totalWeeks && d2Comp && Array.isArray(d2Comp.schedule)) {
-      while ((d2Comp.currentWeek || 0) < d2Comp.schedule.length) {
-        advanceChampionshipWeek();
-      }
-    }
   }
 
   // 当日オブジェクトを消化済みに更新
@@ -2290,10 +2289,12 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
   }
 
   const resolvedLeagueKey = compKey || (
-    (gameState.competitions && gameState.competitions.championship && Array.isArray(gameState.competitions.championship.clubs)
-      && gameState.competitions.championship.clubs.some(c => c && c.id === homeClub.id))
-      ? 'd2'
-      : 'd1'
+    typeof getClubDivision === 'function'
+      ? getClubDivision(homeClub)
+      : ((gameState.competitions && gameState.competitions.championship && Array.isArray(gameState.competitions.championship.clubs)
+        && gameState.competitions.championship.clubs.some(c => c && c.id === homeClub.id))
+        ? 'd2'
+        : 'd1')
   );
   recordCompetitionPlayerMatchStats(
     resolvedLeagueKey,
@@ -2511,9 +2512,9 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
     match.awayPassAccuracy = awayPassAccuracy;
     match.played = true;
 
-    const isD2League = (typeof isPlayerInSecondDivision === 'function' && isPlayerInSecondDivision());
-    // ホーム開催時：プレイヤークラブはスタジアム・席別チケット・グッズ設定から実興行収支を算出
-    const gateUnit = isD2League ? 0.055 : 0.085;
+    const leagueDivKey = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
+    const divMeta = typeof getDivisionMeta === 'function' ? getDivisionMeta(leagueDivKey) : null;
+    const gateUnit = divMeta ? divMeta.gateUnit : 0.085;
     const rawIncome = homeClub.supporters * gateUnit + randInt(-30, 30);
     let matchIncome = Math.round((homeClub.isPlayer ? rawIncome * stadiumMultiplier : rawIncome) / 10) * 10;
     let leagueCommercialBreakdown = null;
@@ -2524,7 +2525,7 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
       : null;
     if (homeClub.isPlayer && typeof calculateProjectedMatchdayCommercial === 'function') {
       const comm = calculateProjectedMatchdayCommercial(homeClub, {
-        matchType: isD2League ? 'league_d2' : 'league_d1',
+        matchType: `league_${leagueDivKey}`,
         opponentClub: awayClub,
         specialTurnoutBonus: leagueSpecialCtx ? (leagueSpecialCtx.attendanceBoost || 0) : 0,
         addVariance: true
@@ -2552,8 +2553,8 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
       match.commercialBreakdown = leagueCommercialBreakdown;
     }
 
-    // アウェイ戦：1部はプレミア放映権料 £1.6M（1,600 £K）、2部は £450K（450 £K）
-    const awayBroadcastingFee = isD2League ? 450 : 1600;
+    // アウェイ戦：1部はプレミア放映権料 £1.6M、2部 £450K、3部 £160K、4部 £70K
+    const awayBroadcastingFee = divMeta ? divMeta.awayTvFee : 1600;
     awayClub.funds += awayBroadcastingFee;
     match.awayRevenue = awayBroadcastingFee;
 
@@ -2608,7 +2609,7 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
     const homeSupportersDelta = homeClub.supporters - prevHomeSupporters;
     const awaySupportersDelta = awayClub.supporters - prevAwaySupporters;
 
-    const leagueCompKey = isPlayerInSecondDivision() ? 'd2' : 'd1';
+    const leagueCompKey = leagueDivKey;
     const { homeScorers, awayScorers, momPlayer, momClub, momRating } = processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awayScore, leagueCompKey);
     match.homeScorers = homeScorers;
     match.awayScorers = awayScorers;

@@ -38,22 +38,24 @@ class TestBalanceAndTactics(unittest.TestCase):
         self.assertIn('finRes.playerSponsorIncome', self.main_js)
 
     def test_3_psr_includes_league_prize_and_division_rates(self):
-        """PSR収益算出: リーグ順位賞金およびD1/D2別のホーム・アウェイ試合数/単価が正しく算入されていること"""
+        """PSR収益算出: リーグ順位賞金およびD1〜D4別のホーム・アウェイ試合数/単価が正しく算入されていること"""
         psr_idx = self.main_js.index('function processSeasonEndFinanceAndPSR(')
-        psr_body = self.main_js[psr_idx:psr_idx + 4500]
+        psr_body = self.main_js[psr_idx:psr_idx + 6800]
         self.assertIn('PRIZE_MONEY_TABLE', psr_body)
         self.assertIn('PRIZE_MONEY_TABLE_D2', psr_body)
+        self.assertIn('PRIZE_MONEY_TABLE_D3', psr_body)
+        self.assertIn('PRIZE_MONEY_TABLE_D4', psr_body)
         self.assertIn('leaguePrize', psr_body)
-        self.assertIn('const gateUnit = isD2Club ? 0.055 : 0.085;', psr_body)
-        self.assertIn('const awayTvUnit = isD2Club ? 450 : 1600;', psr_body)
+        self.assertIn('const gateUnit = divMeta ? divMeta.gateUnit : (isLowerClub ? 0.055 : 0.085);', psr_body)
+        self.assertIn('const awayTvUnit = divMeta ? divMeta.awayTvFee : (isLowerClub ? 450 : 1600);', psr_body)
 
     def test_4_d2_match_revenue_and_quick_match_scale(self):
-        """2部財政＆実力整合性: 2部リーグ戦の入場料・放映権単価が適正化され、安全移籍予算およびsimQuickMatchと整合していること"""
-        self.assertIn('const gateUnit = isD2League ? 0.055 : 0.085;', self.match_js)
-        self.assertIn('const awayBroadcastingFee = isD2League ? 450 : 1600;', self.match_js)
-        self.assertIn('const gateUnit = isD2Club ? 0.055 : 0.085;', self.models_js)
-        self.assertIn('const estAwayTv = isD2Club ? 450 : 1600;', self.models_js)
-        self.assertIn('const isD2Uninit =', self.comp_js)
+        """下部リーグ財政＆実力整合性: リーグ戦の入場料・放映権単価がディビジョン別定義に基づき算出され、安全移籍予算およびsimQuickMatchと整合していること"""
+        self.assertIn('const gateUnit = divMeta ? divMeta.gateUnit : 0.085;', self.match_js)
+        self.assertIn('const awayBroadcastingFee = divMeta ? divMeta.awayTvFee : 1600;', self.match_js)
+        self.assertIn('const gateUnit = divMeta ? divMeta.gateUnit : (isLowerClub ? 0.055 : 0.085);', self.models_js)
+        self.assertIn('const estAwayTv = divMeta ? divMeta.awayTvFee : (isLowerClub ? 450 : 1600);', self.models_js)
+        self.assertIn('const getPower = (c) =>', self.comp_js)
 
     def test_5_mobile_header_no_wrap_and_3b_transfer_budget(self):
         """モバイルヘッダー1行固定と30億ポンド規模の移籍予算・安全枠算出が実装されていること"""
@@ -62,7 +64,7 @@ class TestBalanceAndTactics(unittest.TestCase):
         self.assertIn('estGuaranteedEndRev', self.models_js)
         self.assertIn('initialFunds: 298000', self.data_js)
         self.assertIn('initialFunds: 94000', self.data_js)
-        self.assertIn('20000 + Math.max(0, d2Power - 66) * 2800', self.comp_js)
+        self.assertIn('20000 + Math.max(0, rawTeamOvr - 66) * 2800', self.comp_js)
 
     def test_6_manager_delegation_default_on_fatigue_and_bench_selection(self):
         """監督一任デフォルトON・疲労蓄積適正化・ベンチ枠動的選抜が実装されていること"""
@@ -87,8 +89,8 @@ class TestBalanceAndTactics(unittest.TestCase):
         self.assertIn('function getClubMaxSupporters(', self.models_js)
         self.assertIn('function adjustClubSupporters(', self.models_js)
         self.assertIn('replenishCpuSquadOffseason(club, usedCpuNames)', self.main_js)
-        self.assertIn('const d2HomeGate = Math.round(((h.supporters || 14000) * 0.055) / 10) * 10;', self.comp_js)
-        self.assertIn('const leagueCentralTvShare = isD2Club ? 2000 : 18000;', self.main_js)
+        self.assertIn('const homeGate = Math.round(((h.supporters || defaultSup) * gateUnit) / 10) * 10;', self.comp_js)
+        self.assertIn('const leagueCentralTvShare = divMeta ? divMeta.centralTvShare : (isLowerClub ? 2000 : 18000);', self.main_js)
         self.assertIn('playCurrentMatchday(true)', self.main_js)
         self.assertIn('const slimScheduleWeeks =', read_text('storage.js'))
         self.assertIn('const slimSubEvent =', read_text('storage.js'))

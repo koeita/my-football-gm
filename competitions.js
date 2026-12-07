@@ -34,6 +34,62 @@ const CHAMPIONSHIP_CLUBS_DEFINITIONS = [
   { id: 'c24', name: 'リンカーン R', shortName: 'LCR', city: 'リンカーン', country: 'ENG', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 66 }
 ];
 
+// イングランド3部（サードディビジョン）：24クラブ
+const LEAGUE_ONE_CLUBS_DEFINITIONS = [
+  { id: 'l1_01', name: 'ピーターバラ B', shortName: 'PBB', city: 'ピーターバラ', country: 'ENG', primaryColor: '#0053A0', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 65 },
+  { id: 'l1_02', name: 'バーンズリー R', shortName: 'BNR', city: 'バーンズリー', country: 'ENG', primaryColor: '#D9141C', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'shield', basePower: 65 },
+  { id: 'l1_03', name: 'ブラックプール O', shortName: 'BPO', city: 'ブラックプール', country: 'ENG', primaryColor: '#F37021', secondaryColor: '#FFFFFF', pattern: 'solid', shape: 'circle', basePower: 64 },
+  { id: 'l1_04', name: 'レディング B', shortName: 'RDB', city: 'レディング', country: 'ENG', primaryColor: '#004494', secondaryColor: '#FFFFFF', pattern: 'stripes-horizontal', shape: 'shield', basePower: 64 },
+  { id: 'l1_05', name: 'ハダースフィールド B', shortName: 'HDB', city: 'ハダースフィールド', country: 'ENG', primaryColor: '#0072CE', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 64 },
+  { id: 'l1_06', name: 'ウィガン B', shortName: 'WGB', city: 'ウィガン', country: 'ENG', primaryColor: '#0053A0', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'circle', basePower: 63 },
+  { id: 'l1_07', name: 'ウィコム B', shortName: 'WCB', city: 'ハイ・ウィコム', country: 'ENG', primaryColor: '#002B49', secondaryColor: '#6BA4D9', pattern: 'quarters', shape: 'shield', basePower: 63 },
+  { id: 'l1_08', name: 'レイトン R', shortName: 'LOR', city: 'ロンドン', country: 'ENG', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 62 },
+  { id: 'l1_09', name: 'エクセター R', shortName: 'EXR', city: 'エクセター', country: 'ENG', primaryColor: '#D4001F', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 62 },
+  { id: 'l1_10', name: 'ロザラム R', shortName: 'RHR', city: 'ロザラム', country: 'ENG', primaryColor: '#E20613', secondaryColor: '#FFFFFF', pattern: 'split-vertical', shape: 'shield', basePower: 62 },
+  { id: 'l1_11', name: 'ストックポート B', shortName: 'SPB', city: 'ストックポート', country: 'ENG', primaryColor: '#004B93', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 62 },
+  { id: 'l1_12', name: 'マンスフィールド Y', shortName: 'MFY', city: 'マンスフィールド', country: 'ENG', primaryColor: '#FFD100', secondaryColor: '#003399', pattern: 'halves-vertical', shape: 'shield', basePower: 61 },
+  { id: 'l1_13', name: 'シュルーズベリー B', shortName: 'SRB', city: 'シュルーズベリー', country: 'ENG', primaryColor: '#004494', secondaryColor: '#FFD100', pattern: 'stripes-vertical', shape: 'shield', basePower: 61 },
+  { id: 'l1_14', name: 'バートン Y', shortName: 'BTY', city: 'バートン', country: 'ENG', primaryColor: '#FDE100', secondaryColor: '#111111', pattern: 'chevron', shape: 'circle', basePower: 60 },
+  { id: 'l1_15', name: 'ブリストルローバーズ B', shortName: 'BRB', city: 'ブリストル', country: 'ENG', primaryColor: '#0053A0', secondaryColor: '#FFFFFF', pattern: 'quarters', shape: 'shield', basePower: 61 },
+  { id: 'l1_16', name: 'ケンブリッジ Y', shortName: 'CMY', city: 'ケンブリッジ', country: 'ENG', primaryColor: '#F5A623', secondaryColor: '#111111', pattern: 'halves-vertical', shape: 'shield', basePower: 60 },
+  { id: 'l1_17', name: 'ノーサンプトン M', shortName: 'NHM', city: 'ノーサンプトン', country: 'ENG', primaryColor: '#7A1C32', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 60 },
+  { id: 'l1_18', name: 'クローリー R', shortName: 'CRR', city: 'クローリー', country: 'ENG', primaryColor: '#C8102E', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'circle', basePower: 59 },
+  { id: 'l1_19', name: 'スティーヴニッジ R', shortName: 'SVR', city: 'スティーヴニッジ', country: 'ENG', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'stripes-horizontal', shape: 'shield', basePower: 60 },
+  { id: 'l1_20', name: 'カーライル B', shortName: 'CLB', city: 'カーライル', country: 'ENG', primaryColor: '#0057B8', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 59 },
+  { id: 'l1_21', name: 'ポートヴェイル W', shortName: 'PVW', city: 'ストーク', country: 'ENG', primaryColor: '#FFFFFF', secondaryColor: '#111111', pattern: 'split-vertical', shape: 'shield', basePower: 59 },
+  { id: 'l1_22', name: 'チェルトナム R', shortName: 'CHR', city: 'チェルトナム', country: 'ENG', primaryColor: '#D61E2A', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 58 },
+  { id: 'l1_23', name: 'フリートウッド R', shortName: 'FWR', city: 'フリートウッド', country: 'ENG', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'split-vertical', shape: 'circle', basePower: 58 },
+  { id: 'l1_24', name: 'ドンカスター R', shortName: 'DCR', city: 'ドンカスター', country: 'ENG', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'stripes-horizontal', shape: 'shield', basePower: 58 }
+];
+
+// イングランド4部（フォースディビジョン）：24クラブ
+const LEAGUE_TWO_CLUBS_DEFINITIONS = [
+  { id: 'l2_01', name: 'ブラッドフォード M', shortName: 'BFM', city: 'ブラッドフォード', country: 'ENG', primaryColor: '#7A1C32', secondaryColor: '#F39C12', pattern: 'stripes-vertical', shape: 'shield', basePower: 57 },
+  { id: 'l2_02', name: 'ミルトンキーンズ W', shortName: 'MKW', city: 'ミルトン・キーンズ', country: 'ENG', primaryColor: '#FFFFFF', secondaryColor: '#111111', pattern: 'sash-diagonal', shape: 'shield', basePower: 57 },
+  { id: 'l2_03', name: 'ウォルソール R', shortName: 'WSR', city: 'ウォルソール', country: 'ENG', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 56 },
+  { id: 'l2_04', name: 'ウィンブルドン B', shortName: 'WMB', city: 'ロンドン', country: 'ENG', primaryColor: '#003399', secondaryColor: '#FFD100', pattern: 'halves-vertical', shape: 'circle', basePower: 56 },
+  { id: 'l2_05', name: 'ノッツ K', shortName: 'NTK', city: 'ノッティンガム', country: 'ENG', primaryColor: '#111111', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 56 },
+  { id: 'l2_06', name: 'チェスターフィールド B', shortName: 'CFB', city: 'チェスターフィールド', country: 'ENG', primaryColor: '#0053A0', secondaryColor: '#FFFFFF', pattern: 'split-vertical', shape: 'shield', basePower: 55 },
+  { id: 'l2_07', name: 'クルー R', shortName: 'CWR', city: 'クルー', country: 'ENG', primaryColor: '#D61E2A', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'shield', basePower: 55 },
+  { id: 'l2_08', name: 'ジリンガム B', shortName: 'GLB', city: 'ジリンガム', country: 'ENG', primaryColor: '#004B93', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 54 },
+  { id: 'l2_09', name: 'スウィンドン R', shortName: 'SWR', city: 'スウィンドン', country: 'ENG', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'diamond', shape: 'circle', basePower: 54 },
+  { id: 'l2_10', name: 'コルチェスター B', shortName: 'CCB', city: 'コルチェスター', country: 'ENG', primaryColor: '#0053A0', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 54 },
+  { id: 'l2_11', name: 'グリムズビー K', shortName: 'GMK', city: 'グリムズビー', country: 'ENG', primaryColor: '#111111', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 53 },
+  { id: 'l2_12', name: 'サルフォード R', shortName: 'SFR', city: 'サルフォード', country: 'ENG', primaryColor: '#DA291C', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'hexagon', basePower: 54 },
+  { id: 'l2_13', name: 'バロー B', shortName: 'BRW', city: 'バロー', country: 'ENG', primaryColor: '#004494', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 53 },
+  { id: 'l2_14', name: 'トランメア W', shortName: 'TMW', city: 'バーケンヘッド', country: 'ENG', primaryColor: '#FFFFFF', secondaryColor: '#004B93', pattern: 'sash-diagonal', shape: 'shield', basePower: 53 },
+  { id: 'l2_15', name: 'ハローゲート Y', shortName: 'HGY', city: 'ハロゲート', country: 'ENG', primaryColor: '#FFD100', secondaryColor: '#111111', pattern: 'stripes-vertical', shape: 'shield', basePower: 52 },
+  { id: 'l2_16', name: 'アクリントン R', shortName: 'ACR', city: 'アクリントン', country: 'ENG', primaryColor: '#D4001F', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 52 },
+  { id: 'l2_17', name: 'ニューポート Y', shortName: 'NPY', city: 'ニューポート', country: 'ENG', primaryColor: '#F5A623', secondaryColor: '#111111', pattern: 'quarters', shape: 'shield', basePower: 52 },
+  { id: 'l2_18', name: 'モアカム R', shortName: 'MCR', city: 'モアカム', country: 'ENG', primaryColor: '#E30613', secondaryColor: '#111111', pattern: 'halves-vertical', shape: 'circle', basePower: 51 },
+  { id: 'l2_19', name: 'ブロムリー W', shortName: 'BLW', city: 'ロンドン', country: 'ENG', primaryColor: '#FFFFFF', secondaryColor: '#111111', pattern: 'split-vertical', shape: 'shield', basePower: 52 },
+  { id: 'l2_20', name: 'バーネット O', shortName: 'BNO', city: 'ロンドン', country: 'ENG', primaryColor: '#F37021', secondaryColor: '#111111', pattern: 'stripes-vertical', shape: 'circle', basePower: 51 },
+  { id: 'l2_21', name: 'オールダム B', shortName: 'ODB', city: 'オールダム', country: 'ENG', primaryColor: '#0053A0', secondaryColor: '#F37021', pattern: 'stripes-vertical', shape: 'shield', basePower: 51 },
+  { id: 'l2_22', name: 'ロッチデール B', shortName: 'RCB', city: 'ロッチデール', country: 'ENG', primaryColor: '#004494', secondaryColor: '#111111', pattern: 'stripes-vertical', shape: 'shield', basePower: 50 },
+  { id: 'l2_23', name: 'サットン Y', shortName: 'STY', city: 'ロンドン', country: 'ENG', primaryColor: '#FFD100', secondaryColor: '#7A4B2A', pattern: 'halves-vertical', shape: 'shield', basePower: 50 },
+  { id: 'l2_24', name: 'フォレストグリーン G', shortName: 'FGG', city: 'ネイルズワース', country: 'ENG', primaryColor: '#00A651', secondaryColor: '#111111', pattern: 'stripes-horizontal', shape: 'shield', basePower: 50 }
+];
+
 // スペイン（ラ・リーガ相当）：20クラブ
 const SPAIN_CLUBS_DEFINITIONS = [
   { id: 'es01', name: 'レアルマドリード W', shortName: 'RMW', city: 'マドリード', country: 'ESP', primaryColor: '#FFFFFF', secondaryColor: '#41748D', pattern: 'sash-diagonal', shape: 'shield', basePower: 86 },
@@ -310,8 +366,10 @@ function simQuickMatch(homeClub, awayClub, compCategory = 'league', isKnockout =
     }
     if (c && c.basePower) {
       const cid = String(c.id || '');
-      const isD2Uninit = cid.startsWith('c') || c.division === 'd2';
-      if (isD2Uninit) return Math.max(54, c.basePower - 10);
+      const div = c.division || (cid.startsWith('l2_') ? 'd4' : (cid.startsWith('l1_') ? 'd3' : (cid.startsWith('c') ? 'd2' : null)));
+      if (div === 'd4') return Math.max(38, c.basePower - 12);
+      if (div === 'd3') return Math.max(46, c.basePower - 11);
+      if (div === 'd2') return Math.max(54, c.basePower - 10);
       if (isForeignEuroClub(c)) return getCalibratedForeignClubPower(c);
       return c.basePower;
     }
@@ -396,6 +454,8 @@ function initSeasonCompetitions() {
       gameState.competitions = {};
     }
     initChampionshipLeague();
+    initLeagueOne();
+    initLeagueTwo();
     initPreseasonCup();
     initDomesticCups();
     initEuropeanCups36();
@@ -517,17 +577,22 @@ function initPreseasonCup() {
   };
 }
 
-// 2部リーグ（イングランド・セカンドディビジョン）
-function initChampionshipLeague() {
-  if (!gameState.competitions.championship) {
-    gameState.competitions.championship = {
-      name: 'イングランド・セカンドディビジョン',
-      shortName: 'ENG-D2',
+// 下部リーグ（ENG-D2 / D3 / D4）汎用初期化
+function initLowerDivisionLeague(divKey, compKey, defs, name, shortName, fullRosterOverride = null) {
+  const playerDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : (gameState.playerDivision || 'd1');
+  const shouldFullRoster = fullRosterOverride !== null
+    ? Boolean(fullRosterOverride)
+    : (divKey === 'd2' ? (playerDiv === 'd1' || playerDiv === 'd2') : (playerDiv === divKey));
+
+  if (!gameState.competitions[compKey]) {
+    gameState.competitions[compKey] = {
+      name,
+      shortName,
       currentWeek: 0,
-      clubs: CHAMPIONSHIP_CLUBS_DEFINITIONS.map(c => {
+      clubs: defs.map(c => {
         const clubObj = {
           ...c,
-          division: 'd2',
+          division: divKey,
           played: 0,
           won: 0,
           drawn: 0,
@@ -537,13 +602,13 @@ function initChampionshipLeague() {
           gd: 0,
           pts: 0
         };
-        return ensurePlayableClubStructure(clubObj);
+        return shouldFullRoster ? ensurePlayableClubStructure(clubObj, divKey) : clubObj;
       })
     };
   } else {
-    gameState.competitions.championship.currentWeek = 0;
-    gameState.competitions.championship.clubs.forEach(c => {
-      c.division = 'd2';
+    gameState.competitions[compKey].currentWeek = 0;
+    gameState.competitions[compKey].clubs.forEach(c => {
+      c.division = divKey;
       c.played = 0;
       c.won = 0;
       c.drawn = 0;
@@ -552,16 +617,33 @@ function initChampionshipLeague() {
       c.ga = 0;
       c.gd = 0;
       c.pts = 0;
-      ensurePlayableClubStructure(c);
+      if (shouldFullRoster || (Array.isArray(c.players) && c.players.length >= 11)) {
+        ensurePlayableClubStructure(c, divKey);
+      }
     });
   }
   if (typeof generateSeasonSchedule === 'function') {
-    gameState.competitions.championship.schedule = generateSeasonSchedule(gameState.competitions.championship.clubs);
+    gameState.competitions[compKey].schedule = generateSeasonSchedule(gameState.competitions[compKey].clubs);
   }
 }
 
-function advanceChampionshipWeek() {
-  const comp = gameState.competitions && gameState.competitions.championship;
+// 2部リーグ（イングランド・セカンドディビジョン）
+function initChampionshipLeague(fullRosterOverride = null) {
+  initLowerDivisionLeague('d2', 'championship', CHAMPIONSHIP_CLUBS_DEFINITIONS, 'イングランド・セカンドディビジョン', 'ENG-D2', fullRosterOverride);
+}
+
+// 3部リーグ（イングランド・サードディビジョン）
+function initLeagueOne(fullRosterOverride = null) {
+  initLowerDivisionLeague('d3', 'leagueOne', LEAGUE_ONE_CLUBS_DEFINITIONS, 'イングランド・サードディビジョン', 'ENG-D3', fullRosterOverride);
+}
+
+// 4部リーグ（イングランド・フォースディビジョン）
+function initLeagueTwo(fullRosterOverride = null) {
+  initLowerDivisionLeague('d4', 'leagueTwo', LEAGUE_TWO_CLUBS_DEFINITIONS, 'イングランド・フォースディビジョン', 'ENG-D4', fullRosterOverride);
+}
+
+function advanceLowerDivisionWeek(compKey, divKey) {
+  const comp = gameState.competitions && gameState.competitions[compKey];
   if (!comp || !Array.isArray(comp.clubs) || comp.clubs.length < 2) return;
 
   if (!Array.isArray(comp.schedule) || comp.schedule.length === 0) {
@@ -582,20 +664,31 @@ function advanceChampionshipWeek() {
   }
   comp.currentWeek = weekIdx + 1;
 
+  const meta = typeof getDivisionMeta === 'function' ? getDivisionMeta(divKey) : null;
+  const gateUnit = meta ? meta.gateUnit : 0.055;
+  const awayTvFee = meta ? meta.awayTvFee : 450;
+  const defaultSup = meta ? meta.defaultSupporters : 14000;
+  const supGain = divKey === 'd4' ? 20 : (divKey === 'd3' ? 35 : 60);
+  const supLoss = divKey === 'd4' ? -8 : (divKey === 'd3' ? -15 : -25);
+
   for (const m of weekMatches) {
     if (!m || m.played) continue;
     const h = comp.clubs.find(c => c.id === m.homeId) || m.homeClub;
     const a = comp.clubs.find(c => c.id === m.awayId) || m.awayClub;
     if (!h || !a) continue;
 
-    const res = simQuickMatch(h, a, 'd2');
+    const res = simQuickMatch(h, a, divKey);
     m.homeScore = res.homeScore;
     m.awayScore = res.awayScore;
     m.played = true;
 
-    const d2HomeGate = Math.round(((h.supporters || 14000) * 0.055) / 10) * 10;
-    h.funds = (h.funds || 0) + d2HomeGate;
-    a.funds = (a.funds || 0) + 450;
+    if (typeof h.funds === 'number') {
+      const homeGate = Math.round(((h.supporters || defaultSup) * gateUnit) / 10) * 10;
+      h.funds = h.funds + homeGate;
+    }
+    if (typeof a.funds === 'number') {
+      a.funds = a.funds + awayTvFee;
+    }
 
     h.played++;
     a.played++;
@@ -610,17 +703,21 @@ function advanceChampionshipWeek() {
       h.won++;
       h.pts += 3;
       a.lost++;
-      if (typeof adjustClubSupporters === 'function') {
-        adjustClubSupporters(h, 60);
-        adjustClubSupporters(a, -25);
+      if (typeof adjustClubSupporters === 'function' && typeof h.supporters === 'number') {
+        adjustClubSupporters(h, supGain);
+      }
+      if (typeof adjustClubSupporters === 'function' && typeof a.supporters === 'number') {
+        adjustClubSupporters(a, supLoss);
       }
     } else if (res.homeScore < res.awayScore) {
       a.won++;
       a.pts += 3;
       h.lost++;
-      if (typeof adjustClubSupporters === 'function') {
-        adjustClubSupporters(a, 60);
-        adjustClubSupporters(h, -25);
+      if (typeof adjustClubSupporters === 'function' && typeof a.supporters === 'number') {
+        adjustClubSupporters(a, supGain);
+      }
+      if (typeof adjustClubSupporters === 'function' && typeof h.supporters === 'number') {
+        adjustClubSupporters(h, supLoss);
       }
     } else {
       h.drawn++;
@@ -629,8 +726,80 @@ function advanceChampionshipWeek() {
       a.pts += 1;
     }
 
-    if (typeof simulateAndRecordQuickMatchPlayerStats === 'function') {
-      simulateAndRecordQuickMatchPlayerStats('d2', h, a, res.homeScore, res.awayScore, { recordOfficial: true });
+    if (typeof simulateAndRecordQuickMatchPlayerStats === 'function' && Array.isArray(h.players) && h.players.length >= 11 && Array.isArray(a.players) && a.players.length >= 11) {
+      simulateAndRecordQuickMatchPlayerStats(divKey, h, a, res.homeScore, res.awayScore, { recordOfficial: true });
+    }
+  }
+}
+
+function advanceChampionshipWeek() {
+  advanceLowerDivisionWeek('championship', 'd2');
+}
+
+function advanceLeagueOneWeek() {
+  advanceLowerDivisionWeek('leagueOne', 'd3');
+}
+
+function advanceLeagueTwoWeek() {
+  advanceLowerDivisionWeek('leagueTwo', 'd4');
+}
+
+function advanceOtherDivisionsOnMatchday(dayOfWeek = 6, syncAllToEnd = false) {
+  const playerDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
+
+  if (playerDiv !== 'd1' && typeof advanceFirstDivisionBackgroundWeek === 'function') {
+    if (syncAllToEnd) {
+      let guard = 0;
+      while ((gameState.clubs && gameState.clubs[0] ? (gameState.clubs[0].played || 0) : 38) < 38 && guard < 42) {
+        guard++;
+        advanceFirstDivisionBackgroundWeek();
+      }
+    } else {
+      const pTotal = gameState.totalWeeks || 46;
+      const pCur = gameState.currentWeek || 0;
+      const d1Cur = gameState.clubs && gameState.clubs[0] ? (gameState.clubs[0].played || 0) : 0;
+      const targetD1 = Math.min(38, Math.round((pCur / Math.max(1, pTotal)) * 38));
+      while ((gameState.clubs && gameState.clubs[0] ? (gameState.clubs[0].played || 0) : 38) < Math.max(d1Cur, targetD1)) {
+        advanceFirstDivisionBackgroundWeek();
+      }
+      if (pCur >= pTotal) {
+        let guard = 0;
+        while ((gameState.clubs && gameState.clubs[0] ? (gameState.clubs[0].played || 0) : 38) < 38 && guard < 42) {
+          guard++;
+          advanceFirstDivisionBackgroundWeek();
+        }
+      }
+    }
+  }
+
+  const lowerDefs = [
+    { div: 'd2', key: 'championship' },
+    { div: 'd3', key: 'leagueOne' },
+    { div: 'd4', key: 'leagueTwo' }
+  ];
+  const pTotal = gameState.totalWeeks || (playerDiv === 'd1' ? 38 : 46);
+  const pCur = gameState.currentWeek || 0;
+
+  for (const ld of lowerDefs) {
+    if (ld.div === playerDiv) continue;
+    const comp = gameState.competitions && gameState.competitions[ld.key];
+    if (!comp || !Array.isArray(comp.schedule)) continue;
+    const maxW = comp.schedule.length || 46;
+    if (syncAllToEnd || pCur >= pTotal) {
+      let guard = 0;
+      while ((comp.currentWeek || 0) < maxW && guard < 50) {
+        guard++;
+        advanceLowerDivisionWeek(ld.key, ld.div);
+      }
+    } else {
+      advanceLowerDivisionWeek(ld.key, ld.div);
+      if (playerDiv === 'd1' && dayOfWeek !== 6 && (comp.currentWeek || 0) < maxW) {
+        advanceLowerDivisionWeek(ld.key, ld.div);
+      }
+      const targetW = Math.min(maxW, Math.round((pCur / Math.max(1, pTotal)) * maxW));
+      while ((comp.currentWeek || 0) < targetW) {
+        advanceLowerDivisionWeek(ld.key, ld.div);
+      }
     }
   }
 }
@@ -675,21 +844,31 @@ function isFixedBracketCompetition(comp) {
 
 function initDomesticCups() {
   const p1Clubs = gameState.clubs || [];
-  const p2Clubs = (gameState.competitions.championship && gameState.competitions.championship.clubs) || [];
-  const d2Player = p2Clubs.find(c => c && c.isPlayer) || null;
-  const d2Others = p2Clubs.filter(c => !d2Player || c.id !== d2Player.id);
-  const lgcD2 = d2Player ? [d2Player, ...d2Others.slice(0, 11)] : d2Others.slice(0, 12);
-  const natD2 = d2Player ? [d2Player, ...d2Others.slice(11, 22)] : d2Others.slice(12, 24);
+  const d3Clubs = (gameState.competitions && gameState.competitions.leagueOne && Array.isArray(gameState.competitions.leagueOne.clubs))
+    ? gameState.competitions.leagueOne.clubs
+    : (typeof LEAGUE_ONE_CLUBS_DEFINITIONS !== 'undefined' ? LEAGUE_ONE_CLUBS_DEFINITIONS.map(c => ({ ...c, division: 'd3' })) : []);
+  const d4Clubs = (gameState.competitions && gameState.competitions.leagueTwo && Array.isArray(gameState.competitions.leagueTwo.clubs))
+    ? gameState.competitions.leagueTwo.clubs
+    : (typeof LEAGUE_TWO_CLUBS_DEFINITIONS !== 'undefined' ? LEAGUE_TWO_CLUBS_DEFINITIONS.map(c => ({ ...c, division: 'd4' })) : []);
 
-  // リーグ・トロフィー（L-CUP: 32クラブ）: 優勝特典: 賞金 + ECS出場権
-  const lgcParticipants = [...p1Clubs, ...lgcD2];
+  // R1（1回戦）: D3(24) + D4(24) = 48クラブ（24試合）
+  // R2（2回戦）: R1勝者(24) + D2(24) = 48クラブ（24試合）
+  // R3（3回戦）: R2勝者(24) = 24クラブ（12試合）
+  // R32（4回戦）: R3勝者(12) + D1(20) = 32クラブ（16試合）-> R16 -> QF -> SF -> FINAL
+  const r1Pool = [...d3Clubs, ...d4Clubs];
+
+  // リーグ・トロフィー（L-CUP: 全92クラブ 3段階シード制）: 優勝特典: 賞金 + ECS出場権
   gameState.competitions.leagueCup = {
     name: 'リーグ・トロフィー',
     enName: 'LEAGUE TROPHY',
     shortCode: 'L-CUP',
-    currentRoundKey: 'R32',
+    is92ClubSeeded: true,
+    currentRoundKey: r1Pool.length >= 2 ? 'R1' : 'R32',
     rounds: {
-      R32: generateKnockoutRound(lgcParticipants),
+      R1: r1Pool.length >= 2 ? generateKnockoutRound(r1Pool) : [],
+      R2: [],
+      R3: [],
+      R32: r1Pool.length >= 2 ? [] : generateKnockoutRound(p1Clubs),
       R16: [],
       QF: [],
       SF: [],
@@ -699,15 +878,18 @@ function initDomesticCups() {
     prizeMoney: 10000 // £10.0M
   };
 
-  // ナショナル・カップ（N-CUP: 32クラブ）: 優勝特典: 高額賞金 + EPC出場権
-  const natParticipants = [...p1Clubs, ...natD2];
+  // ナショナル・カップ（N-CUP: 全92クラブ 3段階シード制）: 優勝特典: 高額賞金 + EPC出場権
   gameState.competitions.nationalCup = {
     name: 'ナショナル・カップ',
     enName: 'NATIONAL CUP',
     shortCode: 'N-CUP',
-    currentRoundKey: 'R32',
+    is92ClubSeeded: true,
+    currentRoundKey: r1Pool.length >= 2 ? 'R1' : 'R32',
     rounds: {
-      R32: generateKnockoutRound(natParticipants),
+      R1: r1Pool.length >= 2 ? generateKnockoutRound(r1Pool) : [],
+      R2: [],
+      R3: [],
+      R32: r1Pool.length >= 2 ? [] : generateKnockoutRound(p1Clubs),
       R16: [],
       QF: [],
       SF: [],
@@ -747,6 +929,10 @@ function selectEuropeanCompetitionEntries() {
 
   const p2Clubs = [...((gameState.competitions && gameState.competitions.championship && gameState.competitions.championship.clubs) || CHAMPIONSHIP_CLUBS_DEFINITIONS)]
     .sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.basePower || 70) - (a.basePower || 70));
+  const p3Clubs = [...((gameState.competitions && gameState.competitions.leagueOne && gameState.competitions.leagueOne.clubs) || (typeof LEAGUE_ONE_CLUBS_DEFINITIONS !== 'undefined' ? LEAGUE_ONE_CLUBS_DEFINITIONS : []))]
+    .sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.basePower || 61) - (a.basePower || 61));
+  const p4Clubs = [...((gameState.competitions && gameState.competitions.leagueTwo && gameState.competitions.leagueTwo.clubs) || (typeof LEAGUE_TWO_CLUBS_DEFINITIONS !== 'undefined' ? LEAGUE_TWO_CLUBS_DEFINITIONS : []))]
+    .sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.basePower || 53) - (a.basePower || 53));
   const espClubs = [...SPAIN_CLUBS_DEFINITIONS].sort((a, b) => b.basePower - a.basePower);
   const itaClubs = [...ITALY_CLUBS_DEFINITIONS].sort((a, b) => b.basePower - a.basePower);
   const gerClubs = [...GERMANY_CLUBS_DEFINITIONS].sort((a, b) => b.basePower - a.basePower);
@@ -755,7 +941,7 @@ function selectEuropeanCompetitionEntries() {
   const otherClubs = [...OTHER_EURO_CLUBS_DEFINITIONS].sort((a, b) => b.basePower - a.basePower);
 
   const cupWinners = gameState.lastSeasonCupWinners || {};
-  const allEngClubs = [...premClubs, ...p2Clubs];
+  const allEngClubs = [...premClubs, ...p2Clubs, ...p3Clubs, ...p4Clubs];
   const findEngClub = (id) => id ? allEngClubs.find(c => c.id === id) : null;
 
   const usedIds = new Set();
@@ -990,16 +1176,19 @@ function injectCupMatchesIntoCalendar() {
   const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : (gameState.clubs && gameState.clubs.find(c => c.isPlayer));
   let playerEuroCode = 'ECT';
   let playerEuroCompKey = 'championsCup';
+  let playerHasEuro = false;
   if (gameState.competitions && playerClub) {
     for (const ek of ['championsCup', 'europaCup', 'conferenceCup']) {
       const comp = gameState.competitions[ek];
       if (comp && comp.participants && comp.participants.some(p => p.id === playerClub.id)) {
         playerEuroCode = comp.shortCode;
         playerEuroCompKey = ek;
+        playerHasEuro = true;
         break;
       }
     }
   }
+  const playerDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : (gameState.playerDivision || 'd1');
 
   // 既存のカップ戦設定を一旦クリア
   gameState.calendar.forEach(d => {
@@ -1010,21 +1199,28 @@ function injectCupMatchesIntoCalendar() {
     delete d.cupLabel;
     delete d.cupCode;
     delete d.preseasonRound;
+    delete d.backgroundCupDraws;
+    delete d.backgroundEuroSlots;
   });
 
   // 年度非依存スケジュールエンジン（calendar-rules.js）と同期
   let plannedCupSlots = Array.isArray(gameState._plannedCupSlots) ? gameState._plannedCupSlots : null;
+  let plannedEarlyCupSlots = Array.isArray(gameState._plannedEarlyCupSlots) ? gameState._plannedEarlyCupSlots : null;
   const seasonYear = gameState.calendar[0] ? gameState.calendar[0].year : (2025 + (gameState.season || 1));
   const targetRounds = gameState.totalWeeks || (Array.isArray(gameState.schedule) && gameState.schedule.length > 0 ? gameState.schedule.length : 38);
   const canResyncLeague = (gameState.currentWeek || 0) === 0 && gameState.calendar.every(d => !d.played);
 
   if (typeof planSeasonSlots === 'function') {
-    const needReplan = !plannedCupSlots || (canResyncLeague && gameState._plannedEuroCompKey !== playerEuroCompKey);
+    const needReplan = !plannedCupSlots || !plannedEarlyCupSlots || (canResyncLeague && (gameState._plannedEuroCompKey !== playerEuroCompKey || gameState._plannedPlayerDiv !== playerDiv || gameState._plannedPlayerHasEuro !== playerHasEuro));
     if (needReplan) {
-      const plan = planSeasonSlots(seasonYear, targetRounds, { playerEuroCompKey });
+      const plan = planSeasonSlots(seasonYear, targetRounds, { playerEuroCompKey, playerDivision: playerDiv, playerHasEuro });
       plannedCupSlots = plan.cupSlots;
+      plannedEarlyCupSlots = plan.earlyCupSlots || [];
       gameState._plannedCupSlots = plannedCupSlots;
+      gameState._plannedEarlyCupSlots = plannedEarlyCupSlots;
       gameState._plannedEuroCompKey = playerEuroCompKey;
+      gameState._plannedPlayerDiv = playerDiv;
+      gameState._plannedPlayerHasEuro = playerHasEuro;
 
       // プレイヤーの欧州大会（例: EPC/ECSの木曜開催）に合わせて週末リーグ日程を未消化時のみ再同期
       if (canResyncLeague && Array.isArray(gameState.schedule)) {
@@ -1087,6 +1283,63 @@ function injectCupMatchesIntoCalendar() {
       targetDay.cupCode = sc.code;
       targetDay.eventType = 'match';
     });
+
+    // 国内カップ戦早期ラウンド（R1: D3+D4, R2: +D2, R3: 3回戦）の注入
+    const hasSeededDomesticCups = Boolean(
+      gameState.competitions &&
+      gameState.competitions.leagueCup &&
+      gameState.competitions.leagueCup.rounds &&
+      Array.isArray(gameState.competitions.leagueCup.rounds.R1)
+    );
+    if (hasSeededDomesticCups && Array.isArray(plannedEarlyCupSlots) && plannedEarlyCupSlots.length > 0) {
+      plannedEarlyCupSlots.forEach(sc => {
+        const targetDay = gameState.calendar[sc.dayIndex];
+        if (!targetDay) return;
+        const canPlaceAsPlayerCupDay = Boolean(sc.playerParticipates)
+          && !targetDay.isMatchDay
+          && !targetDay.isIntlBreak
+          && !targetDay.summerTournamentBlocked
+          && (!targetDay.isCupMatchDay || (!playerHasEuro && (targetDay.cupCompType === 'euroLeaguePhase' || targetDay.cupCompType === 'euroPlayoff')));
+
+        if (canPlaceAsPlayerCupDay) {
+          // プレイヤー不参加の欧州戦日が同じ日に入っていれば裏イベントへ退避して国内カップを優先
+          if (targetDay.isCupMatchDay) {
+            if (!Array.isArray(targetDay.backgroundEuroSlots)) targetDay.backgroundEuroSlots = [];
+            targetDay.backgroundEuroSlots.push({
+              cupCompType: targetDay.cupCompType,
+              cupRoundKey: targetDay.cupRoundKey || null,
+              euroMd: targetDay.euroMd || null
+            });
+          }
+          const playerGapOk = !gameState.calendar.some(other => {
+            if (!other || other.dayIndex === targetDay.dayIndex) return false;
+            const otherIsPlayerMatch = other.isMatchDay || (other.isCupMatchDay && (other.cupCompType !== 'euroLeaguePhase' && other.cupCompType !== 'euroPlayoff' || playerHasEuro));
+            return otherIsPlayerMatch && Math.abs(other.dayIndex - targetDay.dayIndex) < 3;
+          });
+          if (playerGapOk) {
+            targetDay.isCupMatchDay = true;
+            targetDay.cupCompType = sc.compType;
+            targetDay.cupRoundKey = sc.roundKey;
+            targetDay.euroMd = null;
+            targetDay.cupLabel = sc.label;
+            targetDay.cupCode = sc.code;
+            targetDay.eventType = 'match';
+            return;
+          }
+        }
+
+        // 不参加または過密時は裏消化用キューに登録
+        if (!Array.isArray(targetDay.backgroundCupDraws)) {
+          targetDay.backgroundCupDraws = [];
+        }
+        targetDay.backgroundCupDraws.push({
+          compType: sc.compType,
+          roundKey: sc.roundKey,
+          label: sc.label,
+          code: sc.code
+        });
+      });
+    }
     return;
   }
 
@@ -1396,6 +1649,9 @@ function advanceEuroPlayoffRound() {
 }
 
 const ROUND_NEXT_KEYS = {
+  R1: 'R2',
+  R2: 'R3',
+  R3: 'R32',
   R32: 'R16',
   R16: 'QF',
   QF: 'SF',
@@ -1407,11 +1663,24 @@ function advanceCupBracketIfRoundComplete(comp, roundKey) {
   const matches = comp.rounds[roundKey];
   if (matches.length === 0 || !matches.every(m => m.played)) return;
 
-  const winners = matches.map(m => m.winnerClub || (m.winnerId === m.homeId ? m.homeClub : m.awayClub)).filter(Boolean);
+  const winners = matches.map(m => resolveCanonicalClubForKnockout(m.winnerClub || (m.winnerId === m.homeId ? m.homeClub : m.awayClub))).filter(Boolean);
   const nextKey = ROUND_NEXT_KEYS[roundKey];
   if (nextKey) {
     if (!comp.rounds[nextKey] || comp.rounds[nextKey].length === 0) {
-      comp.rounds[nextKey] = generateKnockoutRound(winners, isFixedBracketCompetition(comp));
+      let nextParticipants = [...winners];
+      const isDomesticCup = (comp.shortCode === 'L-CUP' || comp.shortCode === 'N-CUP');
+      if (isDomesticCup && roundKey === 'R1' && nextKey === 'R2') {
+        const d2Clubs = (gameState.competitions && gameState.competitions.championship && Array.isArray(gameState.competitions.championship.clubs))
+          ? gameState.competitions.championship.clubs
+          : [];
+        const usedIds = new Set(nextParticipants.map(c => c.id));
+        d2Clubs.forEach(c => { if (c && !usedIds.has(c.id)) { usedIds.add(c.id); nextParticipants.push(c); } });
+      } else if (isDomesticCup && roundKey === 'R3' && nextKey === 'R32') {
+        const d1Clubs = Array.isArray(gameState.clubs) ? gameState.clubs : [];
+        const usedIds = new Set(nextParticipants.map(c => c.id));
+        d1Clubs.forEach(c => { if (c && !usedIds.has(c.id)) { usedIds.add(c.id); nextParticipants.push(c); } });
+      }
+      comp.rounds[nextKey] = generateKnockoutRound(nextParticipants, isFixedBracketCompetition(comp));
       comp.currentRoundKey = nextKey;
     }
   } else if (roundKey === 'FINAL' && winners[0]) {
@@ -1451,6 +1720,12 @@ function processCupMatchDay(compType, roundKey, skipSiblingEuro = false) {
 
     if (isHomePlayer || isAwayPlayer) {
       playerMatch = m;
+      const oppClub = isHomePlayer ? resolveCanonicalClubForKnockout(m.awayClub) : resolveCanonicalClubForKnockout(m.homeClub);
+      if (oppClub && oppClub.country === 'ENG' && (!Array.isArray(oppClub.players) || oppClub.players.length < 11)) {
+        ensurePlayableClubStructure(oppClub);
+      }
+      if (isHomePlayer) m.awayClub = oppClub;
+      else m.homeClub = oppClub;
     } else {
       const res = simKnockoutMatch(m.homeClub, m.awayClub, compType);
       m.homeScore = res.homeScore;
@@ -1528,58 +1803,106 @@ function checkScheduleCongestion() {
   };
 }
 
-// 2部・昇格クラブにフル機能（20名スカッド・監督・コーチ・資金・サポーター）を保証するヘルパー
-function ensurePlayableClubStructure(club) {
+// 下部リーグ・昇格クラブにフル機能（20名スカッド・監督・コーチ・資金・サポーター）を保証するヘルパー
+function ensurePlayableClubStructure(club, divisionOverride = null) {
   if (!club) return club;
   const usedNames = new Set((club.players || []).map(p => p.name));
-  // CHAMPIONSHIP_CLUBS_DEFINITIONS の basePower (65〜74) はチームOVRスケールのため、
-  // createSquad 用の内部生成基準値 (51〜60) に変換して1部下位より明確に下の現実的2部水準にする
-  const rawTeamOvr = typeof club.basePower === 'number' ? club.basePower : 68;
-  const isD2DefinitionScale = String(club.id || '').startsWith('c') || rawTeamOvr >= 64;
-  const squadGenPower = isD2DefinitionScale
-    ? Math.max(50, Math.min(60, rawTeamOvr - 14))
-    : Math.max(50, Math.min(60, rawTeamOvr));
-  const maxAllowedD2Ovr = rawTeamOvr >= 72 ? 76 : (rawTeamOvr >= 69 ? 74 : 72);
+  const cid = String(club.id || '');
+  const resolvedDiv = divisionOverride
+    || (['d1', 'd2', 'd3', 'd4'].includes(club.division) ? club.division : null)
+    || (cid.startsWith('l2_') ? 'd4' : (cid.startsWith('l1_') ? 'd3' : 'd2'));
+  const rawTeamOvr = typeof club.basePower === 'number'
+    ? club.basePower
+    : (resolvedDiv === 'd4' ? 53 : (resolvedDiv === 'd3' ? 61 : 68));
+
+  let squadGenPower;
+  let maxAllowedOvr;
+  if (resolvedDiv === 'd4') {
+    squadGenPower = Math.max(36, Math.min(44, rawTeamOvr - 14));
+    maxAllowedOvr = rawTeamOvr >= 55 ? 62 : (rawTeamOvr >= 52 ? 60 : 58);
+  } else if (resolvedDiv === 'd3') {
+    squadGenPower = Math.max(43, Math.min(51, rawTeamOvr - 14));
+    maxAllowedOvr = rawTeamOvr >= 63 ? 69 : (rawTeamOvr >= 60 ? 67 : 65);
+  } else if (resolvedDiv === 'd2') {
+    const isD2DefinitionScale = cid.startsWith('c') || rawTeamOvr >= 64;
+    squadGenPower = isD2DefinitionScale
+      ? Math.max(50, Math.min(60, rawTeamOvr - 14))
+      : Math.max(50, Math.min(60, rawTeamOvr));
+    maxAllowedOvr = rawTeamOvr >= 72 ? 76 : (rawTeamOvr >= 69 ? 74 : 72);
+  } else {
+    squadGenPower = Math.max(60, Math.min(76, rawTeamOvr));
+    maxAllowedOvr = 88;
+  }
 
   if (!Array.isArray(club.players) || club.players.length < 11) {
     if (typeof createSquad === 'function') {
       const rules = typeof SQUAD_NATIONALITY_RULES !== 'undefined' ? SQUAD_NATIONALITY_RULES : null;
-      club.players = createSquad(squadGenPower, usedNames, {
-        homeRatio: rules ? rules.D2_HOME_RATIO : 0.75,
-        minHomeCount: rules ? rules.D2_MIN_HOME_COUNT : 12
-      });
+      const homeRatio = resolvedDiv === 'd4' ? 0.88 : (resolvedDiv === 'd3' ? 0.82 : (rules ? rules.D2_HOME_RATIO : 0.75));
+      const minHomeCount = resolvedDiv === 'd4' ? 15 : (resolvedDiv === 'd3' ? 14 : (rules ? rules.D2_MIN_HOME_COUNT : 12));
+      club.players = createSquad(squadGenPower, usedNames, { homeRatio, minHomeCount });
     } else if (typeof ALL_POSITIONS !== 'undefined' && typeof createPlayer === 'function') {
       club.players = ALL_POSITIONS.map(pos => createPlayer(pos, squadGenPower, false, usedNames));
     }
     if (Array.isArray(club.players) && typeof capGeneratedPlayerOvr === 'function') {
-      club.players.forEach(p => capGeneratedPlayerOvr(p, maxAllowedD2Ovr));
+      club.players.forEach(p => capGeneratedPlayerOvr(p, maxAllowedOvr));
     }
   }
   if (!Array.isArray(club.youthSquad) && typeof createYouthSquad === 'function') {
     club.youthSquad = createYouthSquad(usedNames);
   }
-  const d2Power = typeof club.basePower === 'number' ? club.basePower : 68;
   if (typeof club.funds !== 'number') {
-    club.funds = Math.round((20000 + Math.max(0, d2Power - 66) * 2800) / 500) * 500;
+    if (resolvedDiv === 'd4') {
+      club.funds = Math.round((2000 + Math.max(0, rawTeamOvr - 50) * 350) / 100) * 100;
+    } else if (resolvedDiv === 'd3') {
+      club.funds = Math.round((4500 + Math.max(0, rawTeamOvr - 58) * 750) / 250) * 250;
+    } else {
+      club.funds = Math.round((20000 + Math.max(0, rawTeamOvr - 66) * 2800) / 500) * 500;
+    }
   }
   if (typeof club.supporters !== 'number') {
-    club.supporters = Math.round((10500 + Math.max(0, d2Power - 66) * 1125) / 500) * 500;
+    if (resolvedDiv === 'd4') {
+      club.supporters = Math.round((2200 + Math.max(0, rawTeamOvr - 50) * 380) / 100) * 100;
+    } else if (resolvedDiv === 'd3') {
+      club.supporters = Math.round((4800 + Math.max(0, rawTeamOvr - 58) * 650) / 250) * 250;
+    } else {
+      club.supporters = Math.round((10500 + Math.max(0, rawTeamOvr - 66) * 1125) / 500) * 500;
+    }
   }
   if (!club.formation) club.formation = '4-3-3';
   if (!club.tactic) club.tactic = 'counter';
   if (!club.manager && typeof MANAGERS_DATABASE !== 'undefined' && Array.isArray(MANAGERS_DATABASE) && MANAGERS_DATABASE.length > 0 && typeof createManager === 'function') {
-    const preferredRanks = rawTeamOvr >= 72 ? ['B', 'C'] : ['C', 'D'];
+    const preferredRanks = resolvedDiv === 'd4'
+      ? ['D', 'E', 'C']
+      : (resolvedDiv === 'd3' ? ['C', 'D'] : (rawTeamOvr >= 72 ? ['B', 'C'] : ['C', 'D']));
     let mgrPool = MANAGERS_DATABASE.filter(m => m && preferredRanks.includes(m.rank));
     if (mgrPool.length === 0) {
       mgrPool = MANAGERS_DATABASE.filter(m => m && m.rank !== 'S' && m.rank !== 'A');
     }
     if (mgrPool.length === 0) mgrPool = MANAGERS_DATABASE;
-    const idSeed = String(club.id || club.name || 'd2').split('').reduce((acc, ch) => acc + ch.charCodeAt(0) * 19, 7);
+    const idSeed = String(club.id || club.name || resolvedDiv).split('').reduce((acc, ch) => acc + ch.charCodeAt(0) * 19, 7);
     const pickedDef = mgrPool[Math.abs(idSeed) % mgrPool.length];
-    club.manager = createManager(pickedDef, club.id, usedNames);
+    const wageMult = resolvedDiv === 'd4' ? 0.25 : (resolvedDiv === 'd3' ? 0.45 : 1.0);
+    const scaledMgrDef = wageMult < 1.0
+      ? { ...pickedDef, weeklyWage: Math.max(6, Math.round((pickedDef.weeklyWage || 38) * wageMult)) }
+      : pickedDef;
+    club.manager = createManager(scaledMgrDef, club.id, usedNames);
   }
   if (!club.coaches && typeof createInitialCoaches === 'function') {
-    club.coaches = createInitialCoaches(Boolean(club.isPlayer));
+    const coaches = createInitialCoaches(Boolean(club.isPlayer));
+    if (resolvedDiv === 'd4' || resolvedDiv === 'd3') {
+      const cWageMult = resolvedDiv === 'd4' ? 0.22 : 0.42;
+      const scaleCoach = (ch) => {
+        if (!ch) return ch;
+        ch.rank = resolvedDiv === 'd4' ? 'D' : 'C';
+        ch.weeklyWage = Math.max(3, Math.round((ch.weeklyWage || 18) * cWageMult));
+        return ch;
+      };
+      if (Array.isArray(coaches.attacking)) coaches.attacking.forEach(scaleCoach);
+      if (Array.isArray(coaches.defending)) coaches.defending.forEach(scaleCoach);
+      if (coaches.goalkeeping) scaleCoach(coaches.goalkeeping);
+      if (coaches.fitness) scaleCoach(coaches.fitness);
+    }
+    club.coaches = coaches;
   }
   if (typeof ensureValidSquadAndStarters === 'function') {
     ensureValidSquadAndStarters(club);
@@ -1602,6 +1925,14 @@ function dehydrateCompetitionsForSave(comps) {
     const d2 = comps.championship && comps.championship.clubs;
     if (Array.isArray(d2)) {
       d2.forEach(c => { if (c && c.id) engClubIds.add(c.id); });
+    }
+    const d3 = comps.leagueOne && comps.leagueOne.clubs;
+    if (Array.isArray(d3)) {
+      d3.forEach(c => { if (c && c.id) engClubIds.add(c.id); });
+    }
+    const d4 = comps.leagueTwo && comps.leagueTwo.clubs;
+    if (Array.isArray(d4)) {
+      d4.forEach(c => { if (c && c.id) engClubIds.add(c.id); });
     }
   }
 
@@ -1709,13 +2040,13 @@ function dehydrateCompetitionsForSave(comps) {
     if (!comp || typeof comp !== 'object' || key === '_foreignClubPlayers') {
       continue;
     }
-    // 2部リーグ正本（championship.clubs）は選手データを保持しつつ日程データ内の重いクラブ/選手埋め込みのみ軽量化する
-    if (key === 'championship') {
-      const champCopy = { ...comp };
+    // 下部リーグ正本（championship / leagueOne / leagueTwo.clubs）は選手データを保持しつつ日程データ内の重いクラブ/選手埋め込みのみ軽量化する
+    if (key === 'championship' || key === 'leagueOne' || key === 'leagueTwo') {
+      const lowerCopy = { ...comp };
       if (Array.isArray(comp.schedule)) {
-        champCopy.schedule = comp.schedule.map(wk => Array.isArray(wk) ? wk.map(slimMatch) : wk);
+        lowerCopy.schedule = comp.schedule.map(wk => Array.isArray(wk) ? wk.map(slimMatch) : wk);
       }
-      result[key] = champCopy;
+      result[key] = lowerCopy;
       continue;
     }
     const copy = { ...comp };
@@ -1767,6 +2098,14 @@ function rehydrateCompetitionsClubRefs() {
   const d2Clubs = gameState.competitions.championship && gameState.competitions.championship.clubs;
   if (Array.isArray(d2Clubs)) {
     d2Clubs.forEach(c => { if (c && c.id) { clubMap.set(c.id, c); engClubIds.add(c.id); } });
+  }
+  const d3Clubs = gameState.competitions.leagueOne && gameState.competitions.leagueOne.clubs;
+  if (Array.isArray(d3Clubs)) {
+    d3Clubs.forEach(c => { if (c && c.id) { clubMap.set(c.id, c); engClubIds.add(c.id); } });
+  }
+  const d4Clubs = gameState.competitions.leagueTwo && gameState.competitions.leagueTwo.clubs;
+  if (Array.isArray(d4Clubs)) {
+    d4Clubs.forEach(c => { if (c && c.id) { clubMap.set(c.id, c); engClubIds.add(c.id); } });
   }
 
   const foreignPlayersMap = (gameState.competitions && gameState.competitions._foreignClubPlayers) || {};
@@ -1841,12 +2180,14 @@ function rehydrateCompetitionsClubRefs() {
     }
   });
 
-  const champ = gameState.competitions.championship;
-  if (champ && Array.isArray(champ.schedule)) {
-    champ.schedule.forEach(wk => {
-      if (Array.isArray(wk)) wk.forEach(relinkMatch);
-    });
-  }
+  ['championship', 'leagueOne', 'leagueTwo'].forEach(divCompKey => {
+    const lowerComp = gameState.competitions[divCompKey];
+    if (lowerComp && Array.isArray(lowerComp.schedule)) {
+      lowerComp.schedule.forEach(wk => {
+        if (Array.isArray(wk)) wk.forEach(relinkMatch);
+      });
+    }
+  });
 
   const pre = gameState.competitions.preseasonCup;
   if (pre && Array.isArray(pre.matches)) {
@@ -1857,114 +2198,230 @@ function rehydrateCompetitionsClubRefs() {
   }
 }
 
+function sortDivStandingsList(clubs) {
+  return [...(clubs || [])].filter(Boolean).sort((a, b) =>
+    (b.pts || 0) - (a.pts || 0) || (b.gd || 0) - (a.gd || 0) || (b.gf || 0) - (a.gf || 0) || String(a.id || '').localeCompare(String(b.id || ''))
+  );
+}
+
 // 昇降格判定のみ（シーズン終了時はクラブ配列を入れ替えず、最終順位表の整合性を保持する）
 function evaluatePromotionAndRelegation() {
-  const p1Sorted = typeof getSortedStandings === 'function' ? getSortedStandings() : [...gameState.clubs].sort((a,b) => (b.pts||0) - (a.pts||0));
-  const p2Sorted = [...((gameState.competitions && gameState.competitions.championship && gameState.competitions.championship.clubs) || CHAMPIONSHIP_CLUBS_DEFINITIONS)]
-    .sort((a, b) => (b.pts||0) - (a.pts||0) || (b.gd||0) - (a.gd||0) || (b.gf||0) - (a.gf||0));
+  const p1Sorted = typeof getSortedStandings === 'function' ? getSortedStandings() : sortDivStandingsList(gameState.clubs);
+  const p2Sorted = sortDivStandingsList((gameState.competitions && gameState.competitions.championship && gameState.competitions.championship.clubs) || CHAMPIONSHIP_CLUBS_DEFINITIONS);
+  const p3Sorted = sortDivStandingsList((gameState.competitions && gameState.competitions.leagueOne && gameState.competitions.leagueOne.clubs) || LEAGUE_ONE_CLUBS_DEFINITIONS);
+  const p4Sorted = sortDivStandingsList((gameState.competitions && gameState.competitions.leagueTwo && gameState.competitions.leagueTwo.clubs) || LEAGUE_TWO_CLUBS_DEFINITIONS);
 
-  const relegatedClubs = p1Sorted.slice(Math.max(0, p1Sorted.length - 3));
-  const promotedClubs = p2Sorted.slice(0, 3);
+  const d1Rel = p1Sorted.slice(Math.max(0, p1Sorted.length - 3));
+  const d2Pro = p2Sorted.slice(0, 3);
+  const d2Rel = p2Sorted.slice(Math.max(0, p2Sorted.length - 3));
+  const d3Pro = p3Sorted.slice(0, 3);
+  const d3Rel = p3Sorted.slice(Math.max(0, p3Sorted.length - 4));
+  const d4Pro = p4Sorted.slice(0, 4);
 
-  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : gameState.clubs.find(c => c.isPlayer);
-  const isPlayerRelegated = Boolean(playerClub && relegatedClubs.some(c => c.id === playerClub.id));
-  const isPlayerPromoted = Boolean(playerClub && promotedClubs.some(c => c.id === playerClub.id));
+  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : gameState.clubs.find(c => c && c.isPlayer);
+  const playerFromDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
+  let playerToDiv = playerFromDiv;
+  let isPlayerRelegated = false;
+  let isPlayerPromoted = false;
+
+  if (playerClub) {
+    if (d1Rel.some(c => c.id === playerClub.id)) { isPlayerRelegated = true; playerToDiv = 'd2'; }
+    else if (d2Rel.some(c => c.id === playerClub.id)) { isPlayerRelegated = true; playerToDiv = 'd3'; }
+    else if (d3Rel.some(c => c.id === playerClub.id)) { isPlayerRelegated = true; playerToDiv = 'd4'; }
+    else if (d2Pro.some(c => c.id === playerClub.id)) { isPlayerPromoted = true; playerToDiv = 'd1'; }
+    else if (d3Pro.some(c => c.id === playerClub.id)) { isPlayerPromoted = true; playerToDiv = 'd2'; }
+    else if (d4Pro.some(c => c.id === playerClub.id)) { isPlayerPromoted = true; playerToDiv = 'd3'; }
+  }
+
+  const transitions = {
+    d1_d2: {
+      relegated: d1Rel.map(c => c.name),
+      promoted: d2Pro.map(c => c.name),
+      relegatedIds: d1Rel.map(c => c.id),
+      promotedIds: d2Pro.map(c => c.id)
+    },
+    d2_d3: {
+      relegated: d2Rel.map(c => c.name),
+      promoted: d3Pro.map(c => c.name),
+      relegatedIds: d2Rel.map(c => c.id),
+      promotedIds: d3Pro.map(c => c.id)
+    },
+    d3_d4: {
+      relegated: d3Rel.map(c => c.name),
+      promoted: d4Pro.map(c => c.name),
+      relegatedIds: d3Rel.map(c => c.id),
+      promotedIds: d4Pro.map(c => c.id)
+    }
+  };
+
+  // 互換用トップレベルフィールド（プレイヤーが関わる境界、またはD1<->D2）
+  const primaryPair = (playerFromDiv === 'd4' || playerToDiv === 'd4')
+    ? transitions.d3_d4
+    : ((playerFromDiv === 'd3' && playerToDiv !== 'd4') || (playerFromDiv === 'd2' && playerToDiv === 'd3')
+      ? transitions.d2_d3
+      : transitions.d1_d2);
 
   const result = {
-    relegated: relegatedClubs.map(c => c.name),
-    promoted: promotedClubs.map(c => c.name),
-    relegatedIds: relegatedClubs.map(c => c.id),
-    promotedIds: promotedClubs.map(c => c.id),
+    relegated: primaryPair.relegated,
+    promoted: primaryPair.promoted,
+    relegatedIds: primaryPair.relegatedIds,
+    promotedIds: primaryPair.promotedIds,
     isPlayerRelegated,
-    isPlayerPromoted
+    isPlayerPromoted,
+    playerFromDiv,
+    playerToDiv,
+    transitions
   };
 
   gameState.lastPromotionRelegation = result;
   return result;
 }
 
-// 昇降格処理（新シーズン開幕時に1部・2部のクラブ入れ替えを実行）
+// 昇降格処理（新シーズン開幕時にD1〜D4全ディビジョンのクラブ入れ替えを実行）
 function processPromotionAndRelegation() {
-  const p1Sorted = typeof getSortedStandings === 'function' ? getSortedStandings() : [...gameState.clubs].sort((a,b) => (b.pts||0) - (a.pts||0));
-  const p2Sorted = [...((gameState.competitions && gameState.competitions.championship && gameState.competitions.championship.clubs) || CHAMPIONSHIP_CLUBS_DEFINITIONS)]
-    .sort((a, b) => (b.pts||0) - (a.pts||0) || (b.gd||0) - (a.gd||0) || (b.gf||0) - (a.gf||0));
+  const p1Sorted = typeof getSortedStandings === 'function' ? getSortedStandings() : sortDivStandingsList(gameState.clubs);
+  const p2Sorted = sortDivStandingsList((gameState.competitions && gameState.competitions.championship && gameState.competitions.championship.clubs) || CHAMPIONSHIP_CLUBS_DEFINITIONS);
+  const p3Sorted = sortDivStandingsList((gameState.competitions && gameState.competitions.leagueOne && gameState.competitions.leagueOne.clubs) || LEAGUE_ONE_CLUBS_DEFINITIONS);
+  const p4Sorted = sortDivStandingsList((gameState.competitions && gameState.competitions.leagueTwo && gameState.competitions.leagueTwo.clubs) || LEAGUE_TWO_CLUBS_DEFINITIONS);
 
   const savedRel = gameState.lastPromotionRelegation;
-  const relegatedClubs = (savedRel && Array.isArray(savedRel.relegatedIds) && savedRel.relegatedIds.length === 3)
-    ? p1Sorted.filter(c => savedRel.relegatedIds.includes(c.id))
-    : p1Sorted.slice(Math.max(0, p1Sorted.length - 3));
-  const promotedClubs = (savedRel && Array.isArray(savedRel.promotedIds) && savedRel.promotedIds.length === 3)
-    ? p2Sorted.filter(c => savedRel.promotedIds.includes(c.id))
-    : p2Sorted.slice(0, 3);
+  const tr = savedRel && savedRel.transitions ? savedRel.transitions : null;
 
-  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : gameState.clubs.find(c => c.isPlayer);
-  const isPlayerRelegated = Boolean(playerClub && relegatedClubs.some(c => c.id === playerClub.id));
-  const isPlayerPromoted = Boolean(playerClub && promotedClubs.some(c => c.id === playerClub.id));
+  const pickByIds = (sortedList, ids, fallbackSlice) => {
+    if (Array.isArray(ids) && ids.length > 0) {
+      const matched = sortedList.filter(c => ids.includes(c.id));
+      if (matched.length === ids.length) return matched;
+    }
+    return fallbackSlice;
+  };
 
-  const relegatedIds = new Set(relegatedClubs.map(c => c.id));
-  const newP1Clubs = p1Sorted.filter(c => !relegatedIds.has(c.id));
+  const d1Rel = pickByIds(p1Sorted, tr && tr.d1_d2 && tr.d1_d2.relegatedIds, p1Sorted.slice(Math.max(0, p1Sorted.length - 3)));
+  const d2Pro = pickByIds(p2Sorted, tr && tr.d1_d2 && tr.d1_d2.promotedIds, p2Sorted.slice(0, 3));
+  const d2Rel = pickByIds(p2Sorted, tr && tr.d2_d3 && tr.d2_d3.relegatedIds, p2Sorted.slice(Math.max(0, p2Sorted.length - 3)));
+  const d3Pro = pickByIds(p3Sorted, tr && tr.d2_d3 && tr.d2_d3.promotedIds, p3Sorted.slice(0, 3));
+  const d3Rel = pickByIds(p3Sorted, tr && tr.d3_d4 && tr.d3_d4.relegatedIds, p3Sorted.slice(Math.max(0, p3Sorted.length - 4)));
+  const d4Pro = pickByIds(p4Sorted, tr && tr.d3_d4 && tr.d3_d4.promotedIds, p4Sorted.slice(0, 4));
+
+  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : gameState.clubs.find(c => c && c.isPlayer);
+  const playerFromDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
+
+  const d1RelIds = new Set(d1Rel.map(c => c.id));
+  const d2ProIds = new Set(d2Pro.map(c => c.id));
+  const d2RelIds = new Set(d2Rel.map(c => c.id));
+  const d3ProIds = new Set(d3Pro.map(c => c.id));
+  const d3RelIds = new Set(d3Rel.map(c => c.id));
+  const d4ProIds = new Set(d4Pro.map(c => c.id));
+
+  const newP1Clubs = [...p1Sorted.filter(c => !d1RelIds.has(c.id)), ...d2Pro];
+  const newP2Clubs = [...p2Sorted.filter(c => !d2ProIds.has(c.id) && !d2RelIds.has(c.id)), ...d1Rel, ...d3Pro];
+  const newP3Clubs = [...p3Sorted.filter(c => !d3ProIds.has(c.id) && !d3RelIds.has(c.id)), ...d2Rel, ...d4Pro];
+  const newP4Clubs = [...p4Sorted.filter(c => !d4ProIds.has(c.id)), ...d3Rel];
+
   newP1Clubs.forEach(c => { c.division = 'd1'; });
-
-  promotedClubs.forEach(pc => {
-    ensurePlayableClubStructure(pc);
-    pc.division = 'd1';
-    pc.tier = 'PROMOTED';
-    pc.targetRank = 17;
-    pc.targetLabel = '17位以内（残留）';
-    if (pc.isPlayer) {
-      pc.mustPromoteImmediate = false;
-      pc._relegationGraceUsed = false;
-    }
-    newP1Clubs.push(pc);
-  });
-
-  const promotedIds = new Set(promotedClubs.map(c => c.id));
-  const newP2Clubs = p2Sorted.filter(c => !promotedIds.has(c.id));
   newP2Clubs.forEach(c => { c.division = 'd2'; });
-  relegatedClubs.forEach(rc => {
-    rc.division = 'd2';
-    rc.tier = 'RELEGATED';
-    rc.targetRank = 3;
-    rc.targetLabel = '3位以内（1年でのD1昇格）';
-    if (rc.isPlayer) {
-      rc.mustPromoteImmediate = true;
-    }
-    newP2Clubs.push(rc);
-  });
+  newP3Clubs.forEach(c => { c.division = 'd3'; });
+  newP4Clubs.forEach(c => { c.division = 'd4'; });
 
-  const playerNowInD2 = newP2Clubs.some(c => c.isPlayer);
-  gameState.playerDivision = playerNowInD2 ? 'd2' : 'd1';
-  gameState.selectedLeagueDivision = gameState.playerDivision;
+  const configurePromoted = (clubs, divKey, targetRank, targetLabel) => {
+    clubs.forEach(pc => {
+      pc.division = divKey;
+      pc.tier = 'PROMOTED';
+      pc.targetRank = targetRank;
+      pc.targetLabel = targetLabel;
+      if (pc.isPlayer) {
+        pc.mustPromoteImmediate = false;
+        pc._relegationGraceUsed = false;
+      }
+    });
+  };
+  const configureRelegated = (clubs, divKey, targetRank, targetLabel, immediateFlag = false) => {
+    clubs.forEach(rc => {
+      rc.division = divKey;
+      rc.tier = 'RELEGATED';
+      rc.targetRank = targetRank;
+      rc.targetLabel = targetLabel;
+      if (rc.isPlayer) {
+        rc.mustPromoteImmediate = immediateFlag;
+      }
+    });
+  };
 
-  if (playerNowInD2) {
-    newP2Clubs.forEach(c => ensurePlayableClubStructure(c));
+  configurePromoted(d2Pro, 'd1', 17, '17位以内（残留）');
+  configurePromoted(d3Pro, 'd2', 21, '21位以内（D2残留）');
+  configurePromoted(d4Pro, 'd3', 20, '20位以内（D3残留）');
+
+  configureRelegated(d1Rel, 'd2', 3, '3位以内（1年でのD1昇格）', true);
+  configureRelegated(d2Rel, 'd3', 3, '3位以内（D2昇格）', false);
+  configureRelegated(d3Rel, 'd4', 4, '4位以内（D3昇格）', false);
+
+  let playerToDiv = 'd1';
+  if (newP2Clubs.some(c => c.isPlayer)) playerToDiv = 'd2';
+  else if (newP3Clubs.some(c => c.isPlayer)) playerToDiv = 'd3';
+  else if (newP4Clubs.some(c => c.isPlayer)) playerToDiv = 'd4';
+
+  gameState.playerDivision = playerToDiv;
+  gameState.selectedLeagueDivision = playerToDiv;
+
+  // D1およびプレイヤー所属ディビジョンは必ずフルロスター化
+  newP1Clubs.forEach(c => ensurePlayableClubStructure(c, 'd1'));
+  if (playerToDiv === 'd2' || playerToDiv === 'd1') {
+    newP2Clubs.forEach(c => ensurePlayableClubStructure(c, 'd2'));
+  }
+  if (playerToDiv === 'd3') {
+    newP3Clubs.forEach(c => ensurePlayableClubStructure(c, 'd3'));
+  }
+  if (playerToDiv === 'd4') {
+    newP4Clubs.forEach(c => ensurePlayableClubStructure(c, 'd4'));
   }
 
   gameState.clubs = newP1Clubs;
   if (!gameState.competitions) gameState.competitions = {};
-  if (!gameState.competitions.championship) {
-    gameState.competitions.championship = {
-      name: 'イングランド・セカンドディビジョン',
-      shortName: 'ENG-D2',
-      currentWeek: 0,
-      clubs: newP2Clubs,
-      schedule: typeof generateSeasonSchedule === 'function' ? generateSeasonSchedule(newP2Clubs) : []
-    };
-  } else {
-    gameState.competitions.championship.clubs = newP2Clubs;
-    gameState.competitions.championship.currentWeek = 0;
-    if (typeof generateSeasonSchedule === 'function') {
-      gameState.competitions.championship.schedule = generateSeasonSchedule(newP2Clubs);
+
+  const syncComp = (compKey, name, shortName, clubsList) => {
+    if (!gameState.competitions[compKey]) {
+      gameState.competitions[compKey] = {
+        name,
+        shortName,
+        currentWeek: 0,
+        clubs: clubsList,
+        schedule: typeof generateSeasonSchedule === 'function' ? generateSeasonSchedule(clubsList) : []
+      };
+    } else {
+      gameState.competitions[compKey].clubs = clubsList;
+      gameState.competitions[compKey].currentWeek = 0;
+      if (typeof generateSeasonSchedule === 'function') {
+        gameState.competitions[compKey].schedule = generateSeasonSchedule(clubsList);
+      }
     }
-  }
+  };
+  syncComp('championship', 'イングランド・セカンドディビジョン', 'ENG-D2', newP2Clubs);
+  syncComp('leagueOne', 'イングランド・サードディビジョン', 'ENG-D3', newP3Clubs);
+  syncComp('leagueTwo', 'イングランド・フォースディビジョン', 'ENG-D4', newP4Clubs);
+
+  const isPlayerRelegated = Boolean(playerClub && (d1RelIds.has(playerClub.id) || d2RelIds.has(playerClub.id) || d3RelIds.has(playerClub.id)));
+  const isPlayerPromoted = Boolean(playerClub && (d2ProIds.has(playerClub.id) || d3ProIds.has(playerClub.id) || d4ProIds.has(playerClub.id)));
+
+  const transitions = {
+    d1_d2: { relegated: d1Rel.map(c => c.name), promoted: d2Pro.map(c => c.name), relegatedIds: d1Rel.map(c => c.id), promotedIds: d2Pro.map(c => c.id) },
+    d2_d3: { relegated: d2Rel.map(c => c.name), promoted: d3Pro.map(c => c.name), relegatedIds: d2Rel.map(c => c.id), promotedIds: d3Pro.map(c => c.id) },
+    d3_d4: { relegated: d3Rel.map(c => c.name), promoted: d4Pro.map(c => c.name), relegatedIds: d3Rel.map(c => c.id), promotedIds: d4Pro.map(c => c.id) }
+  };
+  const primaryPair = (playerFromDiv === 'd4' || playerToDiv === 'd4')
+    ? transitions.d3_d4
+    : ((playerFromDiv === 'd3' && playerToDiv !== 'd4') || (playerFromDiv === 'd2' && playerToDiv === 'd3')
+      ? transitions.d2_d3
+      : transitions.d1_d2);
 
   const result = {
-    relegated: relegatedClubs.map(c => c.name),
-    promoted: promotedClubs.map(c => c.name),
-    relegatedIds: relegatedClubs.map(c => c.id),
-    promotedIds: promotedClubs.map(c => c.id),
+    relegated: primaryPair.relegated,
+    promoted: primaryPair.promoted,
+    relegatedIds: primaryPair.relegatedIds,
+    promotedIds: primaryPair.promotedIds,
     isPlayerRelegated,
-    isPlayerPromoted
+    isPlayerPromoted,
+    playerFromDiv,
+    playerToDiv,
+    transitions
   };
 
   gameState.lastPromotionRelegation = result;
@@ -2671,9 +3128,14 @@ function renderCupBracketHtml(compKey) {
   }
 
   const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : (gameState.clubs && gameState.clubs.find(c => c.isPlayer));
-  const roundShortLabels = { R32: '1回戦', R16: '2回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' };
-  const roundFullLabels = { R32: '1回戦 / ベスト32', R16: '2回戦 / ベスト16', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' };
-  const keys = ['R32', 'R16', 'QF', 'SF', 'FINAL'];
+  const hasEarlyRounds = Boolean(comp.rounds.R1 || comp.is92ClubSeeded);
+  const roundShortLabels = hasEarlyRounds
+    ? { R1: '1回戦', R2: '2回戦', R3: '3回戦', R32: '4回戦', R16: '5回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
+    : { R32: '1回戦', R16: '2回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' };
+  const roundFullLabels = hasEarlyRounds
+    ? { R1: '1回戦 (D3・D4参戦)', R2: '2回戦 (D2合流)', R3: '3回戦', R32: '4回戦 (D1合流 / ベスト32)', R16: '5回戦 / ベスト16', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
+    : { R32: '1回戦 / ベスト32', R16: '2回戦 / ベスト16', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' };
+  const keys = hasEarlyRounds ? ['R1', 'R2', 'R3', 'R32', 'R16', 'QF', 'SF', 'FINAL'] : ['R32', 'R16', 'QF', 'SF', 'FINAL'];
   let latestRoundKey = keys[0];
   for (let i = keys.length - 1; i >= 0; i--) {
     if (getCupRoundMatches(comp, keys[i]).length > 0) {
@@ -2786,6 +3248,8 @@ function renderCupBracketHtml(compKey) {
 
 // グローバル公開
 window.CHAMPIONSHIP_CLUBS_DEFINITIONS = CHAMPIONSHIP_CLUBS_DEFINITIONS;
+window.LEAGUE_ONE_CLUBS_DEFINITIONS = LEAGUE_ONE_CLUBS_DEFINITIONS;
+window.LEAGUE_TWO_CLUBS_DEFINITIONS = LEAGUE_TWO_CLUBS_DEFINITIONS;
 window.SPAIN_CLUBS_DEFINITIONS = SPAIN_CLUBS_DEFINITIONS;
 window.ITALY_CLUBS_DEFINITIONS = ITALY_CLUBS_DEFINITIONS;
 window.GERMANY_CLUBS_DEFINITIONS = GERMANY_CLUBS_DEFINITIONS;
@@ -2795,7 +3259,14 @@ window.getAllBigFiveClubs = getAllBigFiveClubs;
 window.simQuickMatch = simQuickMatch;
 window.simKnockoutMatch = simKnockoutMatch;
 window.initSeasonCompetitions = initSeasonCompetitions;
+window.initChampionshipLeague = initChampionshipLeague;
+window.initLeagueOne = initLeagueOne;
+window.initLeagueTwo = initLeagueTwo;
+window.advanceLowerDivisionWeek = advanceLowerDivisionWeek;
 window.advanceChampionshipWeek = advanceChampionshipWeek;
+window.advanceLeagueOneWeek = advanceLeagueOneWeek;
+window.advanceLeagueTwoWeek = advanceLeagueTwoWeek;
+window.advanceOtherDivisionsOnMatchday = advanceOtherDivisionsOnMatchday;
 window.advanceEuroLeaguePhase = advanceEuroLeaguePhase;
 window.finalizeEuroLeaguePhaseToKnockout = finalizeEuroLeaguePhaseToKnockout;
 window.advanceEuroPlayoffRound = advanceEuroPlayoffRound;

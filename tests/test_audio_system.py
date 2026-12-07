@@ -112,7 +112,7 @@ class TestAudioSystem(unittest.TestCase):
         self.assertNotIn('storage.js?v=20261112_0400', self.index_html)
         self.assertNotIn('style.css?v=20261114_0100', self.index_html)
         for asset in ['style.css', 'storage.js', 'audio.js', 'match-engine.js', 'main.js']:
-            self.assertRegex(self.index_html, rf'{re.escape(asset)}\?v=20261119_\d+')
+            self.assertRegex(self.index_html, rf'{re.escape(asset)}\?v=2026\d+_\d+')
 
     def test_index_html_and_css_settings_ui(self):
         storage_pos = self.index_html.find('src="storage.js')

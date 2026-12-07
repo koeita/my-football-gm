@@ -2091,7 +2091,71 @@ function getStadiumIllustrationSvg(stadiumId = 'heritage_ground', club = null, s
   const uid = `st_${String(stadiumId || 'heritage_ground').replace(/[^a-z0-9_]/gi, '')}_${compact ? 's' : 'l'}`;
 
   let architecture = '';
-  if (stadiumId === 'compact_fortress') {
+  if (stadiumId === 'community_park') {
+    architecture = `
+      <!-- 地域密着グラウンド：小型角柱照明＋低層木造＆鉄骨メインスタンド＋芝生バンク -->
+      <line x1="68" y1="52" x2="68" y2="96" stroke="#7d8590" stroke-width="2"/>
+      <rect x="61" y="46" width="14" height="6" fill="#cfd8dc"/>
+      <rect x="63" y="48" width="10" height="3" fill="#fff8e1"/>
+      <line x1="292" y1="52" x2="292" y2="96" stroke="#7d8590" stroke-width="2"/>
+      <rect x="285" y="46" width="14" height="6" fill="#cfd8dc"/>
+      <rect x="287" y="48" width="10" height="3" fill="#fff8e1"/>
+      <!-- 周辺樹木シルエット（パーク感） -->
+      <ellipse cx="44" cy="116" rx="18" ry="12" fill="#1d3527" opacity="0.85"/>
+      <ellipse cx="316" cy="116" rx="18" ry="12" fill="#1d3527" opacity="0.85"/>
+      <!-- 低層ローカルスタンド -->
+      <polygon points="82,92 180,82 278,92" fill="#3a434d" stroke="#5a6570" stroke-width="1.2"/>
+      <rect x="86" y="92" width="188" height="36" fill="#232930" stroke="#3c444d" stroke-width="1.2"/>
+      <rect x="86" y="92" width="188" height="5" fill="${primary}"/>
+      <rect x="96" y="102" width="168" height="14" fill="#171b1f"/>
+      <rect x="100" y="105" width="160" height="4" fill="${primary}" opacity="0.85"/>
+      <rect x="100" y="111" width="160" height="2.5" fill="${secondary}" opacity="0.75"/>
+      <!-- ピッチ脇白柵＆ゲート -->
+      <rect x="52" y="118" width="256" height="10" fill="#1c2126"/>
+      <rect x="164" y="118" width="32" height="10" fill="#121619"/>
+    `;
+  } else if (stadiumId === 'borough_ground') {
+    architecture = `
+      <!-- 4面屋根付きテラス：細身トラス4灯＋水平庇スタンド -->
+      <line x1="48" y1="40" x2="48" y2="84" stroke="#8a949e" stroke-width="2"/>
+      <rect x="40" y="34" width="16" height="7" fill="#d0d7de"/>
+      <rect x="42" y="36" width="12" height="3" fill="#fff8e1"/>
+      <line x1="312" y1="40" x2="312" y2="84" stroke="#8a949e" stroke-width="2"/>
+      <rect x="304" y="34" width="16" height="7" fill="#d0d7de"/>
+      <rect x="306" y="36" width="12" height="3" fill="#fff8e1"/>
+      <!-- テラス平屋根とサイド棟 -->
+      <rect x="52" y="70" width="256" height="8" fill="#3c454f" stroke="#5d6874" stroke-width="1.2"/>
+      <rect x="56" y="78" width="248" height="50" fill="#272e35" stroke="#424a53" stroke-width="1.2"/>
+      <rect x="56" y="78" width="248" height="5" fill="${primary}"/>
+      <rect x="66" y="88" width="228" height="18" fill="#161a1e"/>
+      <rect x="70" y="92" width="220" height="6" fill="${primary}" opacity="0.85"/>
+      <rect x="70" y="100" width="220" height="3" fill="${secondary}" opacity="0.8"/>
+      <!-- 左右コーナースタンド＆入場ゲート -->
+      <rect x="34" y="94" width="22" height="34" fill="#20262c" stroke="#384048" stroke-width="1"/>
+      <rect x="304" y="94" width="22" height="34" fill="#20262c" stroke="#384048" stroke-width="1"/>
+      <rect x="118" y="112" width="26" height="16" fill="#13171b"/>
+      <rect x="216" y="112" width="26" height="16" fill="#13171b"/>
+    `;
+  } else if (stadiumId === 'county_arena') {
+    architecture = `
+      <!-- 地方中核スタジアム：弧状屋根庇＋1層＋中規模ホスピタリティ帯 -->
+      <line x1="42" y1="36" x2="46" y2="80" stroke="#8a949e" stroke-width="2"/>
+      <rect x="34" y="30" width="16" height="7" fill="#d8e0e6"/>
+      <rect x="36" y="32" width="12" height="3" fill="#fff8e1"/>
+      <line x1="318" y1="36" x2="314" y2="80" stroke="#8a949e" stroke-width="2"/>
+      <rect x="310" y="30" width="16" height="7" fill="#d8e0e6"/>
+      <rect x="312" y="32" width="12" height="3" fill="#fff8e1"/>
+      <!-- 緩やかな曲線キャノピー -->
+      <path d="M 38 78 Q 180 54 322 78 L 314 88 Q 180 68 46 88 Z" fill="#3a434c" stroke="#626e7a" stroke-width="1.3"/>
+      <path d="M 46 79 Q 180 58 314 79" fill="none" stroke="${primary}" stroke-width="3"/>
+      <!-- スタンド本体＆ガラス帯 -->
+      <polygon points="36,128 48,86 312,86 324,128" fill="#242a30" stroke="#424b54" stroke-width="1.4"/>
+      <rect x="70" y="91" width="220" height="8" fill="#1e2d3a" stroke="${secondary}" stroke-width="0.9"/>
+      <rect x="52" y="103" width="256" height="15" fill="#161a1e"/>
+      <rect x="56" y="107" width="248" height="5" fill="${primary}" opacity="0.88"/>
+      <rect x="160" y="119" width="40" height="9" fill="#101417"/>
+    `;
+  } else if (stadiumId === 'compact_fortress') {
     architecture = `
       <!-- 四隅フラッドライト -->
       <line x1="34" y1="36" x2="34" y2="86" stroke="#7d8590" stroke-width="2.5"/>

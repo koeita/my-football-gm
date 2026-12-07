@@ -15888,15 +15888,21 @@ button.hidden,
 .cup-round-tabs {
   display: flex;
   width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
   background: #14171c;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+.cup-round-tabs::-webkit-scrollbar {
+  display: none;
+}
+
 .cup-round-tab-btn {
-  flex: 1;
+  flex: 1 0 auto;
   min-width: 0;
   height: 36px;
-  padding: 0 6px;
+  padding: 0 10px;
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
@@ -30386,11 +30392,17 @@ button.hof-record-name {
 
 .intro-league-toggle {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(4, 1fr);
   gap: 0;
   width: 100%;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .intro-league-toggle {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 .intro-league-btn {

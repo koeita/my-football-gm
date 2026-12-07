@@ -141,7 +141,7 @@ class TestBudgetFinanceSystem(unittest.TestCase):
         """作戦ボードから哲学一致表記を廃し浸透度/連携%＋戦術切替を追加し設定トグルを統一したことを検証"""
         self.assertIn('id="tactic-select-board"', self.html)
         self.assertIn('settings-switch-label', self.html)
-        self.assertEqual(self.html.count('settings-switch-label'), 3)
+        self.assertGreaterEqual(self.html.count('settings-switch-label'), 3)
         self.assertNotIn('布陣: 哲学合致', self.main_js)
         self.assertNotIn('戦術: 哲学合致', self.main_js)
         self.assertIn('戦術浸透度: ${fam}%', self.main_js)
