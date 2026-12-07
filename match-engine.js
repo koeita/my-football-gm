@@ -52,6 +52,7 @@ const COMPETITION_SHORT_LABELS = {
   d4: 'ENG-D4',
   leagueCup: 'L-CUP',
   nationalCup: 'N-CUP',
+  leagueTrophy: 'EFT',
   championsCup: 'ECT',
   europaCup: 'EPC',
   conferenceCup: 'ECS',
@@ -96,6 +97,9 @@ function resolveMatchCompetitionMeta(matchData) {
   }
   if (code === 'L-CUP' || title.includes('L-CUP') || title.includes('リーグ・トロフィー')) {
     return { compKey: 'leagueCup', compLabel: 'L-CUP' };
+  }
+  if (code === 'EFT' || title.includes('EFT') || title.includes('フットボール・トロフィー')) {
+    return { compKey: 'leagueTrophy', compLabel: 'EFT' };
   }
   if (code === 'N-CUP' || title.includes('N-CUP') || title.includes('ナショナル・カップ')) {
     return { compKey: 'nationalCup', compLabel: 'N-CUP' };
@@ -1134,11 +1138,33 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
   const pkText = simRes.pkHome != null ? ` (PK ${isHome ? simRes.pkHome : simRes.pkAway}-${isHome ? simRes.pkAway : simRes.pkHome})` : '';
   const resultText = userWon ? '勝利・次ラウンド進出！' : '惜敗・敗退';
   const isEuroKo = (compType === 'championsCup' || compType === 'europaCup' || compType === 'conferenceCup');
+  const isDomCupKo = (compType === 'leagueCup' || compType === 'nationalCup' || compType === 'leagueTrophy');
   const sfKo = typeof evaluateSpecialFixtureContext === 'function'
-    ? evaluateSpecialFixtureContext(isHome ? playerClub : oppClub, isHome ? oppClub : playerClub, { title: `${comp.name} ${cupRoundTitle}` })
+    ? evaluateSpecialFixtureContext(isHome ? playerClub : oppClub, isHome ? oppClub : playerClub, { title: `${comp.name} ${cupRoundTitle}`, isDomesticCup: isDomCupKo })
     : null;
-  const koFin = applyCupMatchFinancialsAndSupporters(playerClub, isHome, userWon, false, isEuroKo ? 'euroPlayoff' : 'domestic', { opponentClub: oppClub, specialContext: sfKo });
+  const upsetGap = (isDomCupKo && typeof getCupUpsetDivisionGap === 'function') ? getCupUpsetDivisionGap(playerClub, oppClub) : 0;
+  const koFin = applyCupMatchFinancialsAndSupporters(playerClub, isHome, userWon, false, isEuroKo ? 'euroPlayoff' : 'domestic', {
+    opponentClub: oppClub,
+    specialContext: sfKo,
+    isDerby: Boolean(sfKo && sfKo.kind === 'derby'),
+    isGiantKillingMatch: upsetGap >= 1,
+    upsetGap
+  });
   addDailyLog(`【${comp.name} ${cupRoundTitle}】vs ${oppClub.name} (${isHome ? 'H' : 'A'}) ${myScore}-${oppScore}${pkText} で${resultText}`);
+  if (userWon && upsetGap >= 1) {
+    const oppDivCode = typeof getDivisionCode === 'function' && typeof getClubDivision === 'function'
+      ? getDivisionCode(getClubDivision(oppClub))
+      : '上位';
+    addDailyLog(`ジャイアントキリング達成：${oppDivCode}所属の ${oppClub.name} を撃破し、クラブの注目度とサポーター支持が大きく高まりました。`);
+    if (typeof addNewsItem === 'function') {
+      addNewsItem({
+        category: 'カップ',
+        headline: `歴史的番狂わせ！${playerClub.name}が格上 ${oppClub.name} を撃破`,
+        body: `${comp.name} ${cupRoundTitle}で${upsetGap}部格上の${oppClub.name}（${oppDivCode}）に${myScore}-${oppScore}${pkText}で勝利。満員の歓声の中で見事なジャイアントキリングを達成した。`,
+        highlight: true
+      });
+    }
+  }
 
   const koShotStats = buildQuickMatchShotStats(homeScore, awayScore, simRes);
   const matchData = {
@@ -1217,10 +1243,14 @@ function applyCupMatchFinancialsAndSupporters(playerClub, isHome, userWon, userD
   const stadiumMultiplier = (1 + (stadiumLv - 1) * 0.10) * sponsorMatchMultLeague;
   const sfCtx = options && options.specialContext ? options.specialContext : null;
 
+  const isDerbyFlag = Boolean((options && options.isDerby) || (sfCtx && sfCtx.kind === 'derby'));
+  const upsetGap = Number((options && options.upsetGap) || (sfCtx && sfCtx.upsetGap) || 0);
   const comm = (isHome && typeof calculateProjectedMatchdayCommercial === 'function')
     ? calculateProjectedMatchdayCommercial(playerClub, {
         matchType: mode,
         opponentClub: (options && options.opponentClub) || null,
+        isDerby: isDerbyFlag,
+        isGiantKillingMatch: Boolean((options && options.isGiantKillingMatch) || upsetGap >= 1),
         specialTurnoutBonus: sfCtx ? (sfCtx.attendanceBoost || 0) : 0,
         addVariance: true
       })
@@ -1253,6 +1283,22 @@ function applyCupMatchFinancialsAndSupporters(playerClub, isHome, userWon, userD
   playerClub.funds = (playerClub.funds || 0) + matchIncome + awayBroadcastingFee;
   if (userWon && sfCtx && sfCtx.fanWinMult > 1) {
     playerSupportersDelta += Math.round(Math.max(40, playerSupportersDelta) * (sfCtx.fanWinMult - 1));
+  }
+  if (userWon && mode === 'domestic' && upsetGap >= 1) {
+    // 現実準拠：架空の現金賞金は支給せず、注目度・サポーター急増・信頼度・士気のみ上昇
+    const upsetFanGain = Math.min(450, upsetGap * 180);
+    playerSupportersDelta += upsetFanGain;
+    const confGain = Math.min(12, upsetGap * 3 + 3);
+    playerClub.boardConfidence = clamp((playerClub.boardConfidence || 60) + confGain, 0, 100);
+    if (Array.isArray(playerClub.players)) {
+      playerClub.players.forEach(p => {
+        if (p && !p.isRetired) p.morale = clamp((p.morale || 70) + 6, 0, 100);
+      });
+    }
+  } else if (userWon && isDerbyFlag && Array.isArray(playerClub.players)) {
+    playerClub.players.forEach(p => {
+      if (p && !p.isRetired) p.morale = clamp((p.morale || 70) + 4, 0, 100);
+    });
   }
   if (typeof adjustClubSupporters === 'function') {
     adjustClubSupporters(playerClub, playerSupportersDelta);
@@ -2524,9 +2570,11 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
       ? evaluateSpecialFixtureContext(homeClub, awayClub, { title: `第${weekIndex + 1}節` })
       : null;
     if (homeClub.isPlayer && typeof calculateProjectedMatchdayCommercial === 'function') {
+      const isLeagueDerby = typeof isLocalDerbyMatch === 'function' ? isLocalDerbyMatch(homeClub, awayClub) : Boolean(leagueSpecialCtx && leagueSpecialCtx.kind === 'derby');
       const comm = calculateProjectedMatchdayCommercial(homeClub, {
         matchType: `league_${leagueDivKey}`,
         opponentClub: awayClub,
+        isDerby: isLeagueDerby,
         specialTurnoutBonus: leagueSpecialCtx ? (leagueSpecialCtx.attendanceBoost || 0) : 0,
         addVariance: true
       });
@@ -2603,6 +2651,11 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
       const winnerClub = homeScore > awayScore ? homeClub : awayClub;
       if (winnerClub && winnerClub.isPlayer) {
         adjSup(winnerClub, Math.round(140 * (leagueSpecialCtx.fanWinMult - 1)));
+        if (leagueSpecialCtx.kind === 'derby' && Array.isArray(winnerClub.players)) {
+          winnerClub.players.forEach(p => {
+            if (p && !p.isRetired) p.morale = clamp((p.morale || 70) + 4, 0, 100);
+          });
+        }
       }
     }
 
