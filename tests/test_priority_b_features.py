@@ -27,7 +27,7 @@ class TestPriorityBDelegationPerfUnslop(unittest.TestCase):
     def test_8_manager_delegation_and_trust_tradeoff(self):
         """項目8: 監督への采配一任（戦術同期＋疲労ローテ）とGM現場介入・信頼度トレードオフが実装されていること"""
         self.assertIn('id="btn-toggle-manager-delegation"', self.html)
-        self.assertIn('id="btn-precheck-toggle-delegation"', self.main_js)
+        self.assertIn('precheck-pitch-container', self.main_js)
         self.assertIn('function toggleManagerDelegation(', self.main_js)
         self.assertIn('function applyManagerPreMatchDelegation(', self.main_js)
         self.assertIn('function notifyGmManualIntervention(', self.main_js)

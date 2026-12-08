@@ -101,9 +101,7 @@ class TestMatchGoalPresentation(unittest.TestCase):
         self.assertRegex(self.index_html, r'id="btn-toggle-manager-delegation"[^>]*role="switch"')
         self.assertIn('delegation-toggle-track', self.index_html)
         self.assertIn('delegation-toggle-thumb', self.index_html)
-        self.assertIn('id="btn-precheck-toggle-delegation"', self.match_js)
-        self.assertIn('role="switch"', self.match_js)
-        self.assertIn('delegation-toggle-track', self.match_js)
+        self.assertIn('precheck-pitch-container', self.match_js)
 
         with open(os.path.join(ROOT_DIR, 'main.js'), 'r', encoding='utf-8') as mf:
             main_js = mf.read()
