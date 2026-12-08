@@ -13437,8 +13437,8 @@ const LEAGUE_STATS_CATEGORIES = {
     mainColHeader: '平均評価',
     getScore: (p, apps) => (apps >= 2 ? (p.totalRating / apps) : 0),
     formatScore: (val) => {
-      const info = typeof getRatingTierInfo === 'function' ? getRatingTierInfo(val) : { textClass: 'rat-text-mid', text: val.toFixed(2) };
-      return `<strong class="${info.textClass}">${val.toFixed(2)}</strong>`;
+      const info = typeof getRatingTierInfo === 'function' ? getRatingTierInfo(val) : { textClass: 'rat-text-mid', text: val.toFixed(1) };
+      return `<strong class="${info.textClass}">${val.toFixed(1)}</strong>`;
     },
     secondaryColHeader: 'G / A',
     formatSecondary: (p) => `<strong>${p.goals || 0}G / ${p.assists || 0}A</strong>`

@@ -32262,17 +32262,17 @@ button.hof-record-name {
 
 .stats-ranking-table th.col-rank,
 .stats-ranking-table td.col-rank {
-  width: 34px !important;
-  min-width: 34px !important;
-  max-width: 34px !important;
+  width: 30px !important;
+  min-width: 30px !important;
+  max-width: 30px !important;
   text-align: center !important;
 }
 
 .stats-ranking-table th.col-pos,
 .stats-ranking-table td.col-pos {
-  width: 38px !important;
-  min-width: 38px !important;
-  max-width: 38px !important;
+  width: 34px !important;
+  min-width: 34px !important;
+  max-width: 34px !important;
   text-align: center !important;
 }
 
@@ -32296,7 +32296,7 @@ button.hof-record-name {
 
 .stats-ranking-table th.col-team,
 .stats-ranking-table td.col-team {
-  width: 32% !important;
+  width: 28% !important;
   min-width: 0 !important;
   max-width: none !important;
 }
@@ -32317,12 +32317,18 @@ button.hof-record-name {
 
 .stats-ranking-table th.col-num,
 .stats-ranking-table td.col-num {
-  width: 58px !important;
-  min-width: 58px !important;
-  max-width: 58px !important;
+  width: 92px !important;
+  min-width: 92px !important;
+  max-width: 92px !important;
   text-align: right !important;
-  padding-right: 8px !important;
+  padding-left: 2px !important;
+  padding-right: 6px !important;
   white-space: nowrap !important;
+}
+
+.stats-ranking-table th.col-num {
+  font-size: 10px !important;
+  letter-spacing: -0.02em;
 }
 
 /* ==========================================
