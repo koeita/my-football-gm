@@ -23700,16 +23700,20 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 }
 
 .profile-inline-mv-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   background: none;
   border: none;
   padding: 0;
   margin: 0;
   font: inherit;
-  color: #cbd5e1;
+  font-size: 11.5px !important;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #cbd5e1 !important;
   cursor: pointer;
-  text-decoration: underline;
-  text-decoration-color: rgba(46, 204, 113, 0.45);
-  text-underline-offset: 2px;
+  text-decoration: none !important;
   white-space: nowrap;
 }
 
@@ -32363,8 +32367,8 @@ button.hof-record-name {
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 4px 2px 6px;
+  gap: 6px;
+  padding: 6px 4px 8px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -32372,16 +32376,16 @@ button.hof-record-name {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .precheck-top-summary .precheck-club-box {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
   overflow: hidden;
-  padding: 2px 6px;
+  padding: 3px 8px;
   border-left: 3px solid var(--team-tint-border, #2ecc71);
   background: transparent;
 }
@@ -32418,27 +32422,45 @@ button.hof-record-name {
   white-space: nowrap;
 }
 
-.precheck-club-sub-row {
+.precheck-club-form-row {
   display: flex;
   align-items: center;
+  min-height: 8px;
+}
+
+.precheck-club-form-row.is-right {
+  justify-content: flex-end;
+}
+
+.precheck-club-tactic-row {
+  display: flex;
+  align-items: baseline;
   gap: 5px;
   width: 100%;
   min-width: 0;
   flex-wrap: nowrap;
 }
 
-.precheck-club-sub-row.is-right {
+.precheck-club-tactic-row.is-right {
   justify-content: flex-end;
 }
 
-.precheck-tactic-inline {
-  font-size: 9.5px;
-  color: #9ca3af;
-  flex: 1 1 auto;
-  min-width: 0;
+.precheck-formation-val {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #38bdf8;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.precheck-tactic-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: #e2e8f0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .precheck-nat-warn {
@@ -32470,12 +32492,12 @@ button.hof-record-name {
   overflow: hidden !important;
   flex-direction: row !important;
   align-items: center !important;
-  width: 82px !important;
-  min-width: 82px !important;
-  max-width: 82px !important;
-  height: 41px !important;
+  width: 80px !important;
+  min-width: 80px !important;
+  max-width: 80px !important;
+  height: 38px !important;
   box-sizing: border-box !important;
-  padding: 3px 4px !important;
+  padding: 2px 4px !important;
   gap: 4px !important;
   cursor: default !important;
 }
@@ -32491,8 +32513,8 @@ button.hof-record-name {
 .precheck-pitch-node .player-avatar.precheck-node-avatar {
   position: static !important;
   transform: none !important;
-  width: 28px !important;
-  height: 28px !important;
+  width: 26px !important;
+  height: 26px !important;
   border-radius: 50% !important;
   image-rendering: pixelated;
 }

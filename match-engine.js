@@ -5371,9 +5371,12 @@ function openMatchPrecheckModal() {
               <span class="precheck-club-ovr mono"><strong class="${typeof getOvrTierClass === 'function' ? getOvrTierClass(homeAvgOvr) : ''}">${homeAvgOvr}</strong></span>
               <span class="precheck-venue-tag">${isHome ? 'H' : 'A'}</span>
             </div>
-            <div class="precheck-club-sub-row">
+            <div class="precheck-club-form-row">
               ${typeof buildFormDotsHtml === 'function' && typeof getClubRecentFormResults === 'function' ? buildFormDotsHtml(getClubRecentFormResults(playerClub, 5), 'xs', 5) : ''}
-              <span class="precheck-tactic-inline mono"><strong style="color:#ffffff;">${formationKey} · ${myTacticShort}</strong></span>
+            </div>
+            <div class="precheck-club-tactic-row">
+              <span class="precheck-formation-val mono">${formationKey}</span>
+              <span class="precheck-tactic-name"><strong style="color:#ffffff;">${myTacticShort}</strong></span>
             </div>
           </div>
           <div class="precheck-vs-badge">VS</div>
@@ -5384,9 +5387,12 @@ function openMatchPrecheckModal() {
               <span class="precheck-club-name mono">${getClubShortCode(opponentClub || oppName)}</span>
               ${getClubEmblemSvg(opponentClub || oppName, 22, 'precheck-emblem')}
             </div>
-            <div class="precheck-club-sub-row is-right">
-              <span class="precheck-tactic-inline mono">${oppFormationKey} · ${oppTacticShort}</span>
+            <div class="precheck-club-form-row is-right">
               ${opponentClub && typeof buildFormDotsHtml === 'function' && typeof getClubRecentFormResults === 'function' ? buildFormDotsHtml(getClubRecentFormResults(opponentClub, 5), 'xs', 5) : ''}
+            </div>
+            <div class="precheck-club-tactic-row is-right">
+              <span class="precheck-tactic-name">${oppTacticShort}</span>
+              <span class="precheck-formation-val mono">${oppFormationKey}</span>
             </div>
           </div>
         </div>
