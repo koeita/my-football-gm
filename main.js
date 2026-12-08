@@ -6217,7 +6217,7 @@ function openContractNegotiationModal(playerId) {
     demandedFee: 0,
     failCount,
     round: 1,
-    maxRounds: rivalInfo ? 3 : 4,
+    maxRounds: 4,
     completed: isRefused,
     statusType,
     statusMessage

@@ -1216,6 +1216,14 @@ const targetOpp = gameState.clubs[1].players[0];
 openPlayerProfileModal(targetOpp.id);
 const profileModalHtml = document.getElementById('profile-modal-body') ? document.getElementById('profile-modal-body').innerHTML : '';
 
+openContractNegotiationModal(pc.players[0].id);
+const renewalOpened = Boolean(
+  gs.negotiationSession &&
+  gs.negotiationSession.mode === 'renewal' &&
+  document.getElementById('negotiation-modal') &&
+  !document.getElementById('negotiation-modal').classList.contains('hidden')
+);
+
 console.log(JSON.stringify({
   noNextBanner: !ovHtml.includes('office-next-match-banner'),
   hasThreeRingColors: ovHtml.includes('#ef4444') && ringGreen.includes('#2ecc71') && ringYellow.includes('#facc15') && ringRed.includes('#ef4444'),
@@ -1231,6 +1239,7 @@ console.log(JSON.stringify({
   standHasFormDots: standHtml.includes('form-dots-row'),
   noOverlayHexOnCompare: !profileModalHtml.includes('hex-compare-polygon'),
   compareBarsHaveWinLose: profileModalHtml.includes('compare-bar-fill') && (profileModalHtml.includes('is-win') || profileModalHtml.includes('is-tie')),
+  renewalOpened,
 }));
 """
         data = json.loads(run_vm_test(script).strip())
