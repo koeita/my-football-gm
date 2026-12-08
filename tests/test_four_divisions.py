@@ -1208,6 +1208,7 @@ for (let i = 0; i < 5; i++) {
 renderLeagueStats('goals');
 const podiumHtml = document.getElementById('stats-podium-strip').innerHTML;
 const podiumHidden = document.getElementById('stats-podium-strip').classList.contains('hidden');
+const statsTheadHtml = document.getElementById('stats-ranking-thead').innerHTML;
 const statsTbodyHtml = document.getElementById('top-scorers-tbody').innerHTML;
 renderStandings();
 const standHtml = document.getElementById('standings-tbody').innerHTML;
@@ -1226,7 +1227,7 @@ console.log(JSON.stringify({
   hasThreeFacIllus: (facHtml.match(/facility-illus-svg/g) || []).length === 3,
   hasFinChart: finHtml.includes('finance-cf-chart-svg'),
   hasPsrGauge: psrHtml.includes('board-psr-gauge-track'),
-  podiumHas3AndTableStarts4: !podiumHidden && (podiumHtml.match(/stats-podium-item/g) || []).length === 3 && !statsTbodyHtml.includes('rank-badge rank-1') && statsTbodyHtml.includes('>4<'),
+  podiumHas3AndTableStarts4: !podiumHidden && (podiumHtml.match(/stats-podium-item/g) || []).length === 3 && !statsTbodyHtml.includes('rank-badge rank-1') && statsTbodyHtml.includes('>4<') && (statsTheadHtml.match(/<th/g) || []).length === 5 && !statsTheadHtml.includes('出場'),
   standHasFormDots: standHtml.includes('form-dots-row'),
   noOverlayHexOnCompare: !profileModalHtml.includes('hex-compare-polygon'),
   compareBarsHaveWinLose: profileModalHtml.includes('compare-bar-fill') && (profileModalHtml.includes('is-win') || profileModalHtml.includes('is-tie')),

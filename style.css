@@ -17592,6 +17592,31 @@ body {
 #view-office .weekly-schedule-bar {
   padding: 8px 10px !important;
   margin: 0 !important;
+  background: #14171c !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: none !important;
+}
+
+#view-office .weekly-schedule-bar .day-card {
+  background: #181c22 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+#view-office .weekly-schedule-bar .day-card.is-today {
+  background: rgba(46, 204, 113, 0.07) !important;
+  border-color: rgba(46, 204, 113, 0.5) !important;
+}
+
+.standings-table thead th,
+.standings-table thead th.col-rank,
+.standings-table thead th.col-team,
+.office-mini-standings-table thead th,
+.office-mini-standings-table thead th.col-rank,
+.office-mini-standings-table thead th.col-team {
+  background: #14171c !important;
+  background-color: #14171c !important;
+  color: #8b949e !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
 
 #view-office .gm-tasks-panel {
@@ -27646,7 +27671,7 @@ button.hof-record-name {
 .compare-bar-track {
   display: flex;
   width: 100%;
-  height: 5px;
+  height: 6px;
   background: rgba(255, 255, 255, 0.08);
   border-radius: 999px;
   overflow: hidden;
@@ -27666,21 +27691,24 @@ button.hof-record-name {
   transition: width 0.2s ease;
 }
 
-.compare-bar-fill.is-target {
-  background: #2ecc71;
+.compare-bar-fill.is-target,
+.compare-bar-fill.is-target.is-win {
+  background: #2ecc71 !important;
+  opacity: 1 !important;
 }
 
-.compare-bar-fill.is-target.is-estimated {
-  opacity: 0.65;
-}
-
-.compare-bar-fill.is-cand {
-  background: #60a5fa;
+.compare-bar-fill.is-cand,
+.compare-bar-fill.is-cand.is-win {
+  background: #38bdf8 !important;
+  opacity: 1 !important;
 }
 
 .compare-bar-fill.is-lose,
-.compare-bar-fill.is-tie {
-  background: rgba(255, 255, 255, 0.22) !important;
+.compare-bar-fill.is-tie,
+.compare-bar-fill.is-target.is-estimated.is-lose,
+.compare-bar-fill.is-target.is-estimated.is-tie {
+  background: rgba(255, 255, 255, 0.16) !important;
+  opacity: 1 !important;
 }
 
 .is-win-target {
@@ -32212,6 +32240,89 @@ button.hof-record-name {
 .mom-club-emblem {
   vertical-align: middle;
   margin-right: 4px;
+}
+
+/* 個人スタッツ：横スクロール廃止 ＆ 5列フィット */
+.stats-ranking-panel .table-wrapper {
+  overflow-x: hidden !important;
+}
+
+.stats-ranking-table {
+  width: 100% !important;
+  min-width: 0 !important;
+  table-layout: fixed !important;
+}
+
+.stats-ranking-table th,
+.stats-ranking-table td {
+  position: static !important;
+  left: auto !important;
+  padding: 7px 4px !important;
+}
+
+.stats-ranking-table th.col-rank,
+.stats-ranking-table td.col-rank {
+  width: 34px !important;
+  min-width: 34px !important;
+  max-width: 34px !important;
+  text-align: center !important;
+}
+
+.stats-ranking-table th.col-pos,
+.stats-ranking-table td.col-pos {
+  width: 38px !important;
+  min-width: 38px !important;
+  max-width: 38px !important;
+  text-align: center !important;
+}
+
+.stats-ranking-table th.col-name,
+.stats-ranking-table td.col-name {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+}
+
+.stats-ranking-table td.col-name .player-name-link {
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  white-space: nowrap !important;
+  text-overflow: ellipsis !important;
+}
+
+.stats-ranking-table th.col-team,
+.stats-ranking-table td.col-team {
+  width: 32% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+}
+
+.stats-ranking-table td.col-team .team-cell-wrap {
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+}
+
+.stats-ranking-table td.col-team .team-name-text {
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  font-size: 11.5px !important;
+}
+
+.stats-ranking-table th.col-num,
+.stats-ranking-table td.col-num {
+  width: 58px !important;
+  min-width: 58px !important;
+  max-width: 58px !important;
+  text-align: right !important;
+  padding-right: 8px !important;
+  white-space: nowrap !important;
 }
 
 /* ==========================================

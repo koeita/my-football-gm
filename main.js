@@ -13592,8 +13592,10 @@ function resolveStatsCompetitionAndRenderNav() {
   return { compKey, compGroup, compShortLabel, compFullLabel };
 }
 function renderLeagueStats(catKey = 'goals') {
-  currentLeagueStatsCategory = catKey;
-  const config = LEAGUE_STATS_CATEGORIES[catKey] || LEAGUE_STATS_CATEGORIES.goals;
+  const allowedStatsCats = ['goals', 'assists', 'ratings', 'cleansheets', 'moms'];
+  const normalizedCat = allowedStatsCats.includes(catKey) ? catKey : 'goals';
+  currentLeagueStatsCategory = normalizedCat;
+  const config = LEAGUE_STATS_CATEGORIES[normalizedCat] || LEAGUE_STATS_CATEGORIES.goals;
   const { compKey, compShortLabel, compFullLabel } = resolveStatsCompetitionAndRenderNav();
 
   const subtitleEl = document.getElementById('stats-panel-subtitle');
@@ -13603,18 +13605,16 @@ function renderLeagueStats(catKey = 'goals') {
   if (subtitleEl) subtitleEl.textContent = 'TOP 10';
 
   const catSelect = document.getElementById('stats-category-select');
-  if (catSelect) catSelect.value = catKey;
+  if (catSelect) catSelect.value = normalizedCat;
 
   if (theadEl) {
     theadEl.innerHTML = `
       <tr>
         <th class="col-rank">順位</th>
-        <th class="col-pos">POS</th>
+        <th class="col-pos">適性</th>
         <th class="col-name">選手名</th>
         <th class="col-team">所属クラブ</th>
-        <th class="col-num">出場</th>
         <th class="col-num">${config.mainColHeader}</th>
-        <th class="col-num">${config.secondaryColHeader}</th>
       </tr>
     `;
   }
@@ -13656,7 +13656,7 @@ function renderLeagueStats(catKey = 'goals') {
       if (config.filter && !config.filter(compViewPlayer)) continue;
       const apps = compViewPlayer.appearances;
       const avgRating = apps > 0 ? (compViewPlayer.totalRating / apps).toFixed(1) : 'N/A';
-      const score = catKey === 'ratings'
+      const score = normalizedCat === 'ratings'
         ? (apps >= minAppsForRating ? (compViewPlayer.totalRating / apps) : 0)
         : config.getScore(compViewPlayer, apps);
 
@@ -13705,7 +13705,7 @@ function renderLeagueStats(catKey = 'goals') {
     const matchKind = compKey === 'preseasonCup' ? 'プレシーズン親善杯 (WCT)' : `${compFullLabel}の試合`;
     tbody.innerHTML = `
       <tr>
-        <td colspan="7" class="empty-log-message">まだ${compShortLabel}における${config.mainColHeader}の記録がありません。${matchKind}が進行するとリアルタイム集計されます。</td>
+        <td colspan="5" class="empty-log-message">まだ${compShortLabel}における${config.mainColHeader}の記録がありません。${matchKind}が進行するとリアルタイム集計されます。</td>
       </tr>
     `;
     return;
@@ -13762,10 +13762,8 @@ function renderLeagueStats(catKey = 'goals') {
             ${getPlayerAvatarHtml(item.player, null, 'avatar-sm table-avatar')}${item.player.name}
           </button>
         </td>
-        <td class="col-team"><span class="team-cell-wrap">${getClubEmblemSvg(item.clubName, 18, 'scorers-emblem')}<span class="team-name-text">${item.clubName}</span></span></td>
-        <td class="col-num">${item.apps}</td>
+        <td class="col-team"><span class="team-cell-wrap">${getClubEmblemSvg(item.clubName, 16, 'scorers-emblem')}<span class="team-name-text">${item.clubName}</span></span></td>
         <td class="col-num">${config.formatScore(item.score, item.player)}</td>
-        <td class="col-num">${config.formatSecondary(item.player, item.avgRating)}</td>
       </tr>
     `;
   }).join('');

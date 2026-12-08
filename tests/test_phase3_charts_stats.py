@@ -19,11 +19,13 @@ class TestPhase3ChartsAndStats(unittest.TestCase):
             self.css = f.read()
 
     def test_stats_category_nav_bar_in_html(self):
-        """個人スタッツ画面に7大カテゴリーセレクトが定義されていること"""
+        """個人スタッツ画面に5大カテゴリーセレクトが定義され、出場数・警告/退場は非表示であること"""
         self.assertIn('id="stats-category-select"', self.html)
-        required_cats = ['goals', 'assists', 'ratings', 'cleansheets', 'moms', 'appearances', 'cards']
+        required_cats = ['goals', 'assists', 'ratings', 'cleansheets', 'moms']
         for cat in required_cats:
             self.assertIn(f'value="{cat}"', self.html, f"Missing category option: {cat}")
+        self.assertNotIn('value="appearances"', self.html)
+        self.assertNotIn('value="cards"', self.html)
 
     def test_profile_market_value_tab_in_html(self):
         """選手プロフィールモーダルに「市場価値推移」タブボタンが存在すること"""
@@ -51,10 +53,10 @@ class TestPhase3ChartsAndStats(unittest.TestCase):
         self.assertIn('data-profile-panel="market-value"', self.js)
 
     def test_league_stats_multi_categories_in_js(self):
-        """7大カテゴリーのスタッツ定義と renderLeagueStats 関数が実装されていること"""
+        """5大カテゴリーのスタッツ定義と renderLeagueStats 関数が実装されていること"""
         self.assertIn('function renderLeagueStats(', self.js)
         self.assertIn('const LEAGUE_STATS_CATEGORIES =', self.js)
-        categories = ['goals', 'assists', 'ratings', 'cleansheets', 'moms', 'appearances', 'cards']
+        categories = ['goals', 'assists', 'ratings', 'cleansheets', 'moms']
         for c in categories:
             self.assertIn(f"{c}:", self.js, f"Category {c} missing in LEAGUE_STATS_CATEGORIES")
 
