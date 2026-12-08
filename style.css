@@ -191,10 +191,12 @@
 
 .tactics-guide-item {
   display: none;
-  background: #1c2127;
-  border: 1px solid #323842;
-  border-radius: 6px;
-  padding: 14px 16px;
+  background: transparent;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0;
+  padding: 10px 12px;
   animation: fadeInTacticDetail 0.18s ease-out;
 }
 
@@ -211,9 +213,214 @@
 
 .tactics-guide-item.active-guide {
   display: block;
-  border-color: rgba(46, 204, 113, 0.6);
-  background: linear-gradient(180deg, rgba(46, 204, 113, 0.06) 0%, #1c2127 100%);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(46, 204, 113, 0.2);
+  border-left-color: #2ecc71;
+  background: rgba(46, 204, 113, 0.04);
+}
+
+/* 戦術ビジュアルピッチ図解＆3指標メーター */
+.tactics-visual-preview {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0 8px;
+  margin-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.tactics-preview-pitch-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.tactic-diagram-svg {
+  width: 100%;
+  max-width: 220px;
+  height: auto;
+  display: block;
+}
+
+.tactics-preview-dir {
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: #6e7681;
+}
+
+.tactics-preview-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tactics-preview-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tactics-preview-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.tactics-preview-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #2ecc71;
+}
+
+.tactics-preview-summary {
+  margin: 0;
+  font-size: 11.5px;
+  color: #8b949e;
+  line-height: 1.4;
+}
+
+.tactic-meters-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.tactic-meter-row {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr) 26px;
+  align-items: center;
+  gap: 8px;
+}
+
+.tactic-meter-label {
+  font-size: 10.5px;
+  color: #8b949e;
+  white-space: nowrap;
+}
+
+.tactic-meter-track {
+  height: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.tactic-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+}
+
+.tactic-meter-fill.is-green { background: #2ecc71; }
+.tactic-meter-fill.is-gold { background: #f59e0b; }
+.tactic-meter-fill.is-cyan { background: #38bdf8; }
+
+.tactic-meter-num {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-main);
+  text-align: right;
+}
+
+@media (max-width: 560px) {
+  .tactics-visual-preview {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .tactics-preview-pitch-wrap {
+    max-width: 240px;
+    margin: 0 auto;
+    width: 100%;
+  }
+}
+
+#tactics-btn-group .btn-tactic-info {
+  display: none !important;
+}
+
+.tactics-preview-aim-effect {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tactics-ae-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.tactics-ae-label {
+  color: #8b949e;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tactics-ae-val {
+  color: var(--text-main);
+}
+
+.tactics-ae-val.is-effect {
+  color: #2ecc71;
+  font-weight: 600;
+}
+
+.tactics-preview-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+/* 選手一覧：疲労・士気スリムカラーバー単体 ＆ SVG調子矢印 */
+.roster-cond-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 36px;
+}
+
+.fatigue-chip.is-bar-only {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none !important;
+  border: none !important;
+  padding: 2px 0 !important;
+  box-shadow: none !important;
+}
+
+.roster-mini-bar {
+  display: block;
+  width: 28px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.roster-mini-bar.is-solo {
+  width: 38px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.roster-mini-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+}
+
+.form-arrow-svg {
+  display: inline-block;
+  vertical-align: middle;
 }
 
 .tactics-detail-head {
@@ -3303,6 +3510,7 @@ body {
 
 .profile-hexagon-wrap {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   width: 100%;
@@ -17212,35 +17420,43 @@ body {
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-left-width: 1px;
-  background: #1a1e24;
+  gap: 10px;
+  padding: 9px 10px 9px 12px;
+  border-radius: 0;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid rgba(255, 255, 255, 0.14);
+  background: transparent;
   cursor: pointer;
   width: 100%;
   box-sizing: border-box;
   transition: background-color 0.14s ease, border-color 0.14s ease;
 }
 
+.gm-tasks-panel .gm-task-card:last-child {
+  border-bottom: none;
+}
+
 .gm-tasks-panel .gm-task-card.duty-critical {
-  background: rgba(239, 68, 68, 0.08);
-  border-color: rgba(239, 68, 68, 0.28);
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.08);
+  border-left-color: #ef4444;
 }
 
 .gm-tasks-panel .gm-task-card.duty-recommended {
-  background: rgba(245, 158, 11, 0.08);
-  border-color: rgba(245, 158, 11, 0.26);
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.08);
+  border-left-color: #f59e0b;
 }
 
 .gm-tasks-panel .gm-task-card.duty-optional {
-  background: rgba(46, 204, 113, 0.07);
-  border-color: rgba(46, 204, 113, 0.24);
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.08);
+  border-left-color: #2ecc71;
 }
 
 .gm-tasks-panel .gm-task-card:hover:not(.is-disabled) {
-  filter: brightness(1.08);
+  background: rgba(255, 255, 255, 0.03);
 }
 
 .gm-tasks-panel .gm-task-card.is-disabled {
@@ -17463,8 +17679,8 @@ body {
 .office-overview-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px 10px;
-  padding-top: 6px;
+  gap: 6px 10px;
+  padding-top: 8px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -17473,16 +17689,73 @@ body {
   border: none;
   padding: 2px 0;
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
   min-width: 0;
   text-align: left;
   cursor: pointer;
 }
 
+.office-metric-item.is-cf {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+}
+
+.office-metric-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.office-metric-item.is-cf .office-metric-text {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.office-metric-cf-bar {
+  width: 100%;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  display: flex;
+  overflow: hidden;
+  border-radius: 2px;
+}
+
+.cf-bar-rev {
+  background: #2ecc71;
+  height: 100%;
+}
+
+.cf-bar-exp {
+  background: rgba(231, 76, 60, 0.65);
+  height: 100%;
+}
+
+.office-metric-ring-wrap {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.office-metric-ring-val {
+  position: absolute;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1;
+}
+
 .office-metric-label {
-  font-size: 11px;
+  font-size: 10.5px;
   color: #8b949e;
   white-space: nowrap;
   flex-shrink: 0;
@@ -17495,13 +17768,53 @@ body {
   flex-shrink: 0;
 }
 
+/* 次戦マッチデイ対峙バナーは非採用（削除済） */
+
+/* 直近成績フォームドット共通 */
+.form-dots-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.form-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.form-dots-row.size-sm .form-dot {
+  width: 7px;
+  height: 7px;
+}
+
+.form-dot.is-w { background: #2ecc71; }
+.form-dot.is-d { background: #8b949e; }
+.form-dot.is-l { background: #e74c3c; }
+.form-dot.is-empty { background: rgba(255, 255, 255, 0.14); }
+
+/* 週間カレンダー内相手エンブレム */
+.day-event-badge.day-event-match {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.weekly-opp-emblem {
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
 @media (max-width: 520px) {
   .office-overview-panel {
     padding: 8px;
   }
   .office-overview-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px 12px;
+    gap: 6px 12px;
   }
 }
 
@@ -27365,6 +27678,11 @@ button.hof-record-name {
   background: #60a5fa;
 }
 
+.compare-bar-fill.is-lose,
+.compare-bar-fill.is-tie {
+  background: rgba(255, 255, 255, 0.22) !important;
+}
+
 .is-win-target {
   color: #2ecc71 !important;
 }
@@ -31564,6 +31882,336 @@ button.hof-record-name {
   width: 100%;
   height: 40px;
   font-weight: 700;
+}
+
+/* =========================================================
+   フェーズ3：施設SVG・財務グラフ・PSRゲージ・ユース伸びしろバー
+   ========================================================= */
+.facility-illus-wrap {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 3px;
+}
+
+.facility-illus-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.finance-cf-chart-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 0 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 6px;
+}
+
+.finance-cf-chart-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #8b949e;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cf-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.cf-dot.is-funds { background: #facc15; }
+.cf-dot.is-pos { background: #2ecc71; }
+.cf-dot.is-neg { background: #e74c3c; }
+
+.finance-cf-chart-svg {
+  width: 100%;
+  height: 92px;
+  display: block;
+}
+
+.finance-flat-row.has-bar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.finance-row-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.finance-row-bar-track {
+  width: 100%;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.finance-row-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+}
+
+.finance-row-bar-fill.is-green { background: #2ecc71; }
+.finance-row-bar-fill.is-danger { background: rgba(231, 76, 60, 0.8); }
+
+.board-psr-gauge-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 6px 0;
+}
+
+.board-psr-gauge-track {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  display: flex;
+  overflow: visible;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.psr-zone-danger {
+  background: rgba(239, 68, 68, 0.45);
+  height: 100%;
+  border-radius: 3px 0 0 3px;
+}
+
+.psr-zone-safe {
+  background: rgba(46, 204, 113, 0.35);
+  height: 100%;
+  border-radius: 0 3px 3px 0;
+}
+
+.psr-limit-line {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: #f87171;
+}
+
+.psr-marker {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #2ecc71;
+  border: 1.5px solid #14171c;
+  transform: translate(-50%, -50%);
+}
+
+.psr-marker.is-danger {
+  background: #ef4444;
+}
+
+.board-psr-gauge-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.5px;
+}
+
+.youth-pot-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.youth-pot-bar-label {
+  font-size: 10px;
+  color: #8b949e;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.youth-pot-bar-track {
+  position: relative;
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.youth-pot-bar-pot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(56, 189, 248, 0.38);
+  border-radius: 3px;
+}
+
+.youth-pot-bar-cur {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: #2ecc71;
+  border-radius: 3px;
+}
+
+/* =========================================================
+   フェーズ4：順位フォーム・スタッツ表彰台・比較レーダー・試合強化
+   ========================================================= */
+.team-name-main {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.stats-podium-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.stats-podium-strip.hidden {
+  display: none !important;
+}
+
+.stats-podium-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  padding: 8px 6px;
+  border-top: 3px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.02);
+  cursor: pointer;
+}
+
+.stats-podium-item:hover {
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.stats-podium-item.is-rank-1 { border-top-color: #f1c40f; }
+.stats-podium-item.is-rank-2 { border-top-color: #cbd5e1; }
+.stats-podium-item.is-rank-3 { border-top-color: #d97706; }
+
+.stats-podium-item.is-my-club {
+  background: rgba(46, 204, 113, 0.06);
+}
+
+.stats-podium-rank {
+  font-size: 10px;
+  font-weight: 800;
+  color: #8b949e;
+}
+
+.stats-podium-item.is-rank-1 .stats-podium-rank { color: #f1c40f; }
+.stats-podium-item.is-rank-2 .stats-podium-rank { color: #e2e8f0; }
+.stats-podium-item.is-rank-3 .stats-podium-rank { color: #fb923c; }
+
+.stats-podium-portrait-wrap {
+  width: 48px;
+  height: 52px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.stats-podium-bust {
+  width: 46px !important;
+  height: 52px !important;
+  image-rendering: pixelated;
+  display: block;
+}
+
+.stats-podium-info {
+  width: 100%;
+  min-width: 0;
+}
+
+.stats-podium-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stats-podium-club {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+  font-size: 10px;
+  color: #8b949e;
+}
+
+.stats-podium-club span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stats-podium-score {
+  font-size: 14px;
+  font-weight: 900;
+  color: #2ecc71;
+  white-space: nowrap;
+}
+
+.hex-compare-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 4px;
+  font-size: 10px;
+  color: #8b949e;
+}
+
+.hex-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hex-legend-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.hex-legend-dot.is-target { background: #2ecc71; }
+.hex-legend-dot.is-bench { background: #38bdf8; }
+
+.summary-mom-bust {
+  width: 44px !important;
+  height: 48px !important;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+  display: block;
+}
+
+.mom-club-emblem {
+  vertical-align: middle;
+  margin-right: 4px;
 }
 
 /* ==========================================

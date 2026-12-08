@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261207_1100">
+  <link rel="stylesheet" href="style.css?v=20261208_2315">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -615,6 +615,7 @@
             </div>
             <span class="panel-subtitle mono" id="stats-panel-subtitle">TOP 10</span>
           </div>
+          <div class="stats-podium-strip hidden" id="stats-podium-strip" aria-label="上位3選手表彰台"></div>
           <div class="table-wrapper">
             <table class="data-table top-scorers-table stats-ranking-table">
               <thead id="stats-ranking-thead">
@@ -896,6 +897,9 @@
               </div>
 
               <!-- ボタンを押した戦術の詳細カード（選択戦術のみ表示・初期非表示） -->
+              <div class="tactics-visual-preview" id="tactics-visual-preview">
+                <!-- JSで選択中戦術のピッチ図解SVGと戦術パラメータを描画 -->
+              </div>
               <div class="tactics-guide-grid tactics-guide-grid-5 hidden" id="tactics-guide-container">
                 <div class="tactics-guide-item active-guide" data-tactic-card="possession">
                   <div class="tactics-detail-head">
@@ -2412,15 +2416,15 @@
   <script src="calendar-rules.js?v=20261207_0600"></script>
   <script src="national-teams.js?v=20261206_0100"></script>
   <script src="avatar.js?v=20261207_0300"></script>
-  <script src="models.js?v=20261207_0900"></script>
+  <script src="models.js?v=20261208_2315"></script>
   <script src="competitions.js?v=20261207_0600"></script>
-  <script src="match-engine.js?v=20261207_0900"></script>
+  <script src="match-engine.js?v=20261208_2315"></script>
   <script src="storage.js?v=20261207_0600"></script>
   <div id="cinematic-overlay" class="cinematic-overlay hidden" role="dialog" aria-modal="true" aria-live="polite"></div>
 
   <script src="audio.js?v=20261119_0300"></script>
   <script src="cinematic.js?v=20261127_0010"></script>
   <script src="secretary-dialogue.js?v=20261207_1000"></script>
-  <script src="main.js?v=20261207_1100"></script>
+  <script src="main.js?v=20261208_2315"></script>
 </body>
 </html>

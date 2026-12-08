@@ -1153,6 +1153,89 @@ console.log(JSON.stringify({
         self.assertEqual(data['fbOutcome'], 'success')
         self.assertTrue(data['trustGainedAfterSuccess'])
 
+    def test_16_ui_refresh_visual_components(self):
+        """UI刷新7項目調整：バナー削除・リング3色・戦術図解内テキスト・疲労バー単体・4位以下・比較バー色分けを検証"""
+        script = r"""
+const _origGet16 = document.getElementById;
+document.getElementById = function(id) {
+  const el = _origGet16.call(this, id);
+  if (el && !el.removeAttribute) el.removeAttribute = function() {};
+  if (el && !el.querySelector) el.querySelector = function() { return null; };
+  if (el && !el.querySelectorAll) el.querySelectorAll = function() { return []; };
+  if (el && el.style && !el.style.setProperty) el.style.setProperty = function() {};
+  return el;
+};
+if (typeof generatePlayerAvatar === 'function') generatePlayerAvatar = function() {};
+setupNewGame('manc');
+const gs = gameState;
+const pc = getPlayerClub();
+pc.played = 3;
+pc.recentForm = ['W', 'D', 'W'];
+pc.boardConfidence = 30;       // 赤が実描画に反映されることを確認
+renderOfficeOverview();
+renderWeeklySchedule();
+const ovHtml = document.getElementById('office-overview-panel').innerHTML;
+const wkHtml = document.getElementById('weekly-schedule-track').innerHTML;
+const ringGreen = buildMiniRingGaugeSvg(80);
+const ringYellow = buildMiniRingGaugeSvg(55);
+const ringRed = buildMiniRingGaugeSvg(30);
+
+// 2. 戦術図解SVG（狙い・効果・特徴あり）＆選手一覧コンディションバーのみ
+const tacSvgs = ['possession', 'gegenpress', 'counter', 'wingplay', 'parkthebus'].map(t => buildTacticDiagramSvg(t));
+renderTacticsVisualPreview('gegenpress');
+const tacPreviewHtml = document.getElementById('tactics-visual-preview').innerHTML;
+const ftgCell = formatFatigueCellHtml(pc.players[0]);
+const formCell = formatFormArrowHtml(pc.players[0]);
+
+// 3. 施設SVG＆renderFacilitiesAndYouthバグ修正確認、財務チャート＆PSRゲージ
+renderFacilitiesAndYouth();
+const facHtml = document.getElementById('facilities-grid').innerHTML;
+gs.financeSubtab = 'cashflow';
+gs.monthlyReports = [
+  { year: 2026, month: 8, matchIncome: 4200, transferIn: 0, payrollPaid: 2800, netBalance: 1400, endFunds: 61400 },
+  { year: 2026, month: 9, matchIncome: 3800, transferIn: 0, payrollPaid: 3100, netBalance: -500, endFunds: 60900 }
+];
+renderFinanceBudgetPanel();
+const finHtml = document.getElementById('finance-budget-dashboard-root').innerHTML;
+renderBoardPsrSponsorPanel(pc);
+const psrHtml = document.getElementById('board-psr-sponsor-panel').innerHTML;
+
+// 4. 個人スタッツTOP3表彰台＋4位以下テーブルのみ、順位表フォーム、通常六角形レーダー
+for (let i = 0; i < 5; i++) {
+  pc.players[i].goals = 10 - i;
+  pc.players[i].appearances = 4;
+}
+renderLeagueStats('goals');
+const podiumHtml = document.getElementById('stats-podium-strip').innerHTML;
+const podiumHidden = document.getElementById('stats-podium-strip').classList.contains('hidden');
+const statsTbodyHtml = document.getElementById('top-scorers-tbody').innerHTML;
+renderStandings();
+const standHtml = document.getElementById('standings-tbody').innerHTML;
+const targetOpp = gameState.clubs[1].players[0];
+openPlayerProfileModal(targetOpp.id);
+const profileModalHtml = document.getElementById('profile-modal-body') ? document.getElementById('profile-modal-body').innerHTML : '';
+
+console.log(JSON.stringify({
+  noNextBanner: !ovHtml.includes('office-next-match-banner'),
+  hasThreeRingColors: ovHtml.includes('#ef4444') && ringGreen.includes('#2ecc71') && ringYellow.includes('#facc15') && ringRed.includes('#ef4444'),
+  hasWeeklyEmblem: wkHtml.includes('weekly-opp-emblem') || !wkHtml.includes('day-event-match'),
+  allFiveTacSvgs: tacSvgs.every(s => s.includes('<svg') && s.includes('tactic-diagram-svg')),
+  hasTacAimAndEffect: tacPreviewHtml.includes('狙い') && tacPreviewHtml.includes('効果') && tacPreviewHtml.includes('前線奪取'),
+  ftgIsBarOnly: ftgCell.includes('fatigue-chip') && ftgCell.includes('is-bar-only') && !/>\d+</.test(ftgCell),
+  hasFormSvg: formCell.includes('form-arrow-svg'),
+  hasThreeFacIllus: (facHtml.match(/facility-illus-svg/g) || []).length === 3,
+  hasFinChart: finHtml.includes('finance-cf-chart-svg'),
+  hasPsrGauge: psrHtml.includes('board-psr-gauge-track'),
+  podiumHas3AndTableStarts4: !podiumHidden && (podiumHtml.match(/stats-podium-item/g) || []).length === 3 && !statsTbodyHtml.includes('rank-badge rank-1') && statsTbodyHtml.includes('>4<'),
+  standHasFormDots: standHtml.includes('form-dots-row'),
+  noOverlayHexOnCompare: !profileModalHtml.includes('hex-compare-polygon'),
+  compareBarsHaveWinLose: profileModalHtml.includes('compare-bar-fill') && (profileModalHtml.includes('is-win') || profileModalHtml.includes('is-tie')),
+}));
+"""
+        data = json.loads(run_vm_test(script).strip())
+        for k, v in data.items():
+            self.assertTrue(v, f"{k} expected True but got {v}")
+
 
 if __name__ == '__main__':
     unittest.main()

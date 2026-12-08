@@ -2110,6 +2110,101 @@ function buildRankDeltaHtml(curRank, prevRank) {
   return '';
 }
 
+function getClubRecentFormResults(club, maxCount = 5) {
+  if (!club) return [];
+  if (Array.isArray(club.recentForm) && club.recentForm.length > 0) {
+    return club.recentForm
+      .map(r => (r === 'W' || r === 'D' || r === 'L') ? r : null)
+      .filter(Boolean)
+      .slice(-maxCount);
+  }
+  const cid = club.id;
+  if (!cid || typeof gameState === 'undefined' || !gameState) return [];
+  const results = [];
+  const candidateSchedules = [];
+  if (Array.isArray(gameState.schedule)) candidateSchedules.push(gameState.schedule);
+  const comps = gameState.competitions || {};
+  ['championship', 'd2', 'd3', 'd4', 'leagueOne', 'leagueTwo'].forEach(k => {
+    if (comps[k] && Array.isArray(comps[k].schedule) && comps[k].schedule !== gameState.schedule) {
+      candidateSchedules.push(comps[k].schedule);
+    }
+  });
+  for (const sched of candidateSchedules) {
+    let foundInSched = false;
+    for (let w = 0; w < sched.length; w++) {
+      const round = sched[w];
+      if (!Array.isArray(round)) continue;
+      for (const m of round) {
+        if (!m || (!m.played && (m.homeScore === null || m.homeScore === undefined))) continue;
+        if (m.homeId !== cid && m.awayId !== cid) continue;
+        if (typeof m.homeScore !== 'number' || typeof m.awayScore !== 'number') continue;
+        foundInSched = true;
+        const myG = m.homeId === cid ? m.homeScore : m.awayScore;
+        const oppG = m.homeId === cid ? m.awayScore : m.homeScore;
+        results.push(myG > oppG ? 'W' : (myG < oppG ? 'L' : 'D'));
+      }
+    }
+    if (foundInSched) break;
+  }
+  return results.slice(-maxCount);
+}
+
+function buildFormDotsHtml(results = [], size = 'sm', maxSlots = 5) {
+  const list = Array.isArray(results) ? results.slice(-maxSlots) : [];
+  const dotsHtml = [];
+  for (let i = 0; i < maxSlots; i++) {
+    const res = i < list.length ? list[i] : null;
+    if (res === 'W') {
+      dotsHtml.push(`<span class="form-dot is-w" title="勝"></span>`);
+    } else if (res === 'D') {
+      dotsHtml.push(`<span class="form-dot is-d" title="分"></span>`);
+    } else if (res === 'L') {
+      dotsHtml.push(`<span class="form-dot is-l" title="敗"></span>`);
+    } else {
+      dotsHtml.push(`<span class="form-dot is-empty" aria-hidden="true"></span>`);
+    }
+  }
+  return `<span class="form-dots-row size-${size}" aria-label="直近成績">${dotsHtml.join('')}</span>`;
+}
+
+function getRingGaugeColorByPct(pct) {
+  const v = Number(pct) || 0;
+  if (v >= 70) return { color: '#2ecc71', textClass: 'accent-green' };
+  if (v >= 40) return { color: '#facc15', textClass: 'accent-gold' };
+  return { color: '#ef4444', textClass: 'text-danger' };
+}
+
+function buildMiniRingGaugeSvg(value, max = 100, color = 'auto', size = 30) {
+  const safeMax = Math.max(1, Number(max) || 100);
+  const pct = Math.max(0, Math.min(1, (Number(value) || 0) / safeMax));
+  const resolvedColor = (!color || color === 'auto') ? getRingGaugeColorByPct(pct * 100).color : color;
+  const strokeW = 3;
+  const r = (size / 2) - strokeW;
+  const cx = size / 2;
+  const cy = size / 2;
+  const circ = 2 * Math.PI * r;
+  const dash = +(circ * pct).toFixed(2);
+  const gap = +(circ - dash).toFixed(2);
+  return `
+    <svg class="mini-ring-svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="${strokeW}" />
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${resolvedColor}" stroke-width="${strokeW}" stroke-linecap="round"
+        stroke-dasharray="${dash} ${gap}" transform="rotate(-90 ${cx} ${cy})" />
+    </svg>
+  `.trim();
+}
+
+function getClubStarterAvgOvrSafe(club) {
+  if (!club) return 70;
+  const plist = Array.isArray(club.players) ? club.players.filter(p => p && !p.isRetired) : [];
+  if (plist.length === 0) return Math.round(club.ovr || 70);
+  const starters = plist.filter(p => p.isStarter);
+  const pool = starters.length >= 11
+    ? starters.slice(0, 11)
+    : [...plist].sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a)).slice(0, 11);
+  return Math.round(pool.reduce((s, p) => s + getPlayerOverallRating(p), 0) / Math.max(1, pool.length));
+}
+
 function renderOfficeOverview() {
   const panelEl = document.getElementById('office-overview-panel');
   const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
@@ -2166,11 +2261,18 @@ function renderOfficeOverview() {
   const netCls = cf.estNetAnnual >= 0 ? 'accent-green' : 'text-danger';
   const netTxt = `${cf.estNetSign}${formatMoney(cf.estNetAnnual)}`;
   const boardVal = Math.round(playerClub.boardConfidence ?? 75);
-  const boardCls = boardVal >= 70 ? 'accent-green' : (boardVal >= 45 ? 'accent-gold' : 'text-danger');
+  const boardStyle = getRingGaugeColorByPct(boardVal);
+  const boardCls = boardStyle.textClass;
+  const boardColor = boardStyle.color;
   const famVal = Math.round(playerClub.tacticalFamiliarity ?? 75);
-  const famCls = famVal >= 80 ? 'accent-green' : (famVal >= 60 ? 'accent-gold' : 'text-danger');
+  const famStyle = getRingGaugeColorByPct(famVal);
+  const famCls = famStyle.textClass;
+  const famColor = famStyle.color;
   const chemVal = Math.round(playerClub.teamChemistry ?? 75);
-  const chemCls = chemVal >= 80 ? 'accent-green' : (chemVal >= 60 ? 'accent-gold' : 'text-danger');
+  const chemStyle = getRingGaugeColorByPct(chemVal);
+  const chemCls = chemStyle.textClass;
+  const chemColor = chemStyle.color;
+  const cfRevPct = clamp(Math.round(cf.revBarPct ?? 50), 8, 92);
   const targetRankTxt = playerClub.targetRank ? `目標 ${playerClub.targetRank}位` : '';
   const overviewDeltaHtml = buildRankDeltaHtml(pIdx + 1, playerClub.prevRank);
   const totalLeagueMatches = Math.max(1, (sorted.length - 1) * 2);
@@ -2247,21 +2349,45 @@ function renderOfficeOverview() {
       </div>
     </div>
     <div class="office-overview-metrics">
-      <button type="button" class="office-metric-item" data-office-jump="finance" title="財務画面を開く">
-        <span class="office-metric-label">今季予測</span>
-        <strong class="office-metric-val mono ${netCls}">${netTxt}</strong>
+      <button type="button" class="office-metric-item is-cf" data-office-jump="finance" title="財務画面を開く">
+        <div class="office-metric-text">
+          <span class="office-metric-label">今季予測</span>
+          <strong class="office-metric-val mono ${netCls}">${netTxt}</strong>
+        </div>
+        <div class="office-metric-cf-bar" aria-hidden="true">
+          <span class="cf-bar-rev" style="width:${cfRevPct}%;"></span>
+          <span class="cf-bar-exp" style="width:${100 - cfRevPct}%;"></span>
+        </div>
       </button>
-      <div class="office-metric-item" data-glossary-key="board_confidence" role="button" tabindex="0">
-        <span class="office-metric-label">理事会評価</span>
-        <strong class="office-metric-val mono ${boardCls}">${boardVal}%</strong>
+      <div class="office-metric-item is-ring" data-glossary-key="board_confidence" role="button" tabindex="0">
+        <div class="office-metric-ring-wrap">
+          ${buildMiniRingGaugeSvg(boardVal, 100, boardColor, 30)}
+          <span class="office-metric-ring-val mono ${boardCls}" style="color:${boardColor};">${boardVal}</span>
+        </div>
+        <div class="office-metric-text">
+          <span class="office-metric-label">理事会評価</span>
+          <strong class="office-metric-val mono ${boardCls}" style="color:${boardColor};">${boardVal}%</strong>
+        </div>
       </div>
-      <div class="office-metric-item" data-glossary-key="tactical_penetration" role="button" tabindex="0">
-        <span class="office-metric-label">戦術浸透</span>
-        <strong class="office-metric-val mono ${famCls}">${famVal}%</strong>
+      <div class="office-metric-item is-ring" data-glossary-key="tactical_penetration" role="button" tabindex="0">
+        <div class="office-metric-ring-wrap">
+          ${buildMiniRingGaugeSvg(famVal, 100, famColor, 30)}
+          <span class="office-metric-ring-val mono ${famCls}" style="color:${famColor};">${famVal}</span>
+        </div>
+        <div class="office-metric-text">
+          <span class="office-metric-label">戦術浸透</span>
+          <strong class="office-metric-val mono ${famCls}" style="color:${famColor};">${famVal}%</strong>
+        </div>
       </div>
-      <div class="office-metric-item" data-glossary-key="team_chemistry" role="button" tabindex="0">
-        <span class="office-metric-label">チーム連携</span>
-        <strong class="office-metric-val mono ${chemCls}">${chemVal}%</strong>
+      <div class="office-metric-item is-ring" data-glossary-key="team_chemistry" role="button" tabindex="0">
+        <div class="office-metric-ring-wrap">
+          ${buildMiniRingGaugeSvg(chemVal, 100, chemColor, 30)}
+          <span class="office-metric-ring-val mono ${chemCls}" style="color:${chemColor};">${chemVal}%</strong>
+        </div>
+        <div class="office-metric-text">
+          <span class="office-metric-label">チーム連携</span>
+          <strong class="office-metric-val mono ${chemCls}" style="color:${chemColor};">${chemVal}%</strong>
+        </div>
       </div>
     </div>
   `;
@@ -2376,7 +2502,8 @@ function renderWeeklySchedule() {
       const oppCode = getClubShortCode(oppClub);
       const compBadge = matchInfo.compCode ? `${matchInfo.compCode} ` : '';
       const badgeCls = matchInfo.compCode ? `badge-comp-${matchInfo.compCode.toLowerCase()}` : '';
-      eventHtml = `<span class="day-event-badge day-event-match ${badgeCls}">${compBadge}vs ${oppCode} (${isHome ? 'H' : 'A'})</span>`;
+      const oppEmblem = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(oppClub, 15, 'weekly-opp-emblem') : '';
+      eventHtml = `<span class="day-event-badge day-event-match ${badgeCls}">${oppEmblem}<span class="day-event-match-text">${compBadge}vs ${oppCode} (${isHome ? 'H' : 'A'})</span></span>`;
     } else if (day.isTransferDeadline) {
       eventHtml = `<span class="day-event-badge day-event-market">市場最終日</span>`;
     } else if ((gameState.calendarVersion >= 2 && day.isIntlBreak) || (gameState.calendarVersion < 2 && (day.isIntlBreak || (day.month === 9 && day.day >= 4 && day.day <= 8) || (day.month === 10 && day.day >= 9 && day.day <= 13) || (day.month === 11 && day.day >= 13 && day.day <= 17) || (day.month === 3 && day.day >= 19 && day.day <= 24)))) {
@@ -13041,11 +13168,14 @@ function renderStandings() {
           const rankBadgeClass = rank === 1 ? 'rank-badge rank-1' : 'rank-badge';
           const rankDeltaHtml = buildRankDeltaHtml(rank, club.prevRank);
           const gdSign = club.gd > 0 ? `+${club.gd}` : `${club.gd}`;
+          const formDots = (club.played || 0) > 0 && typeof buildFormDotsHtml === 'function'
+            ? buildFormDotsHtml(getClubRecentFormResults(club, 5), 'xs', 5)
+            : '';
 
           return `
             <tr class="${rowClass}">
               <td class="col-rank"><span class="rank-cell-inner"><span class="${rankBadgeClass}">${rank}</span>${rankDeltaHtml}</span></td>
-              <td class="col-team"><span class="team-cell-wrap">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-text">${club.name}</span></span></td>
+              <td class="col-team"><span class="team-cell-wrap">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-main"><span class="team-name-text">${club.name}</span>${formDots}</span></span></td>
               <td class="col-num col-played">${club.played}</td>
               <td class="col-num col-won">${club.won}</td>
               <td class="col-num col-drawn">${club.drawn}</td>
@@ -13102,11 +13232,14 @@ function renderStandings() {
               ? 'zone-uel'
               : (relCount > 0 && rank > sorted.length - relCount ? 'zone-relegation-p2' : ''));
           const rowClass = [club.isPlayer ? 'row-player-club' : '', zoneClass].filter(Boolean).join(' ');
+          const formDots = (club.played || 0) > 0 && typeof buildFormDotsHtml === 'function'
+            ? buildFormDotsHtml(getClubRecentFormResults(club, 5), 'xs', 5)
+            : '';
 
           return `
             <tr class="${rowClass}">
               <td class="col-rank"><span class="rank-cell-inner"><span class="${rankBadgeClass}">${rank}</span>${rankDeltaHtml}</span></td>
-              <td class="col-team"><span class="team-cell-wrap">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-text">${club.name}</span></span></td>
+              <td class="col-team"><span class="team-cell-wrap">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-main"><span class="team-name-text">${club.name}</span>${formDots}</span></span></td>
               <td class="col-num col-played">${club.played || 0}</td>
               <td class="col-num col-won">${club.won || 0}</td>
               <td class="col-num col-drawn">${club.drawn || 0}</td>
@@ -13562,8 +13695,13 @@ function renderLeagueStats(catKey = 'goals') {
 
   const top10 = allPlayers.slice(0, 10);
   const hasData = top10.length > 0 && top10[0].score > 0;
+  const podiumEl = document.getElementById('stats-podium-strip');
 
   if (!hasData) {
+    if (podiumEl) {
+      podiumEl.innerHTML = '';
+      podiumEl.classList.add('hidden');
+    }
     const matchKind = compKey === 'preseasonCup' ? 'プレシーズン親善杯 (WCT)' : `${compFullLabel}の試合`;
     tbody.innerHTML = `
       <tr>
@@ -13573,8 +13711,45 @@ function renderLeagueStats(catKey = 'goals') {
     return;
   }
 
-  tbody.innerHTML = top10.map((item, idx) => {
-    const rank = idx + 1;
+  if (podiumEl) {
+    const top3 = top10.slice(0, 3);
+    podiumEl.classList.remove('hidden');
+    podiumEl.innerHTML = top3.map((item, idx) => {
+      const rankNum = idx + 1;
+      const pCtx = findPlayerWithContextById(item.player.id);
+      const clubObj = (pCtx && pCtx.club) || item.clubName;
+      const bustHtml = typeof getPlayerBustHtml === 'function'
+        ? getPlayerBustHtml(item.player, clubObj, 'stats-podium-bust')
+        : getPlayerAvatarHtml(item.player, clubObj, 'avatar-md');
+      const embHtml = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(clubObj, 14, 'stats-podium-emblem') : '';
+      return `
+        <div class="stats-podium-item is-rank-${rankNum} ${item.isPlayerClub ? 'is-my-club' : ''}" role="button" tabindex="0" data-profile-id="${item.player.id}" title="${escapeCommHtml(item.player.name)} の詳細を表示">
+          <div class="stats-podium-rank mono">#${rankNum}</div>
+          <div class="stats-podium-portrait-wrap">
+            ${bustHtml}
+          </div>
+          <div class="stats-podium-info">
+            <div class="stats-podium-name">${escapeCommHtml(item.player.name)}</div>
+            <div class="stats-podium-club">${embHtml}<span>${escapeCommHtml(item.clubName)}</span></div>
+          </div>
+          <div class="stats-podium-score mono">${config.formatScore(item.score, item.player)}</div>
+        </div>
+      `;
+    }).join('');
+    podiumEl.querySelectorAll('[data-profile-id]').forEach(el => {
+      el.addEventListener('click', () => {
+        if (el.dataset.profileId && typeof openPlayerProfileModal === 'function') {
+          openPlayerProfileModal(el.dataset.profileId);
+        }
+      });
+    });
+    if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(podiumEl);
+  }
+
+  const tableRows = podiumEl ? top10.slice(3) : top10;
+  const rankBase = podiumEl ? 4 : 1;
+  tbody.innerHTML = tableRows.map((item, idx) => {
+    const rank = rankBase + idx;
     const rankClass = rank === 1 ? 'rank-badge rank-1' : (rank <= 3 ? 'rank-badge rank-2' : 'rank-badge');
     const rowClass = item.isPlayerClub ? 'row-player-club' : '';
 
@@ -14307,6 +14482,157 @@ if (typeof window !== 'undefined' && !window.__pitchMarqueeResizeBound) {
 /**
  * クラブ戦術方針の描画
  */
+function buildTacticDiagramSvg(tacticKey) {
+  const key = normalizeTacticKey(tacticKey);
+  const w = 220;
+  const h = 128;
+  // 左が自陣ゴール、右が敵陣ゴール（攻撃方向: 左 -> 右）
+  const basePitch = `
+    <rect x="2" y="2" width="216" height="124" rx="4" fill="#17281e" stroke="rgba(255,255,255,0.22)" stroke-width="1.2"/>
+    <line x1="110" y1="2" x2="110" y2="126" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+    <circle cx="110" cy="64" r="18" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+    <rect x="2" y="26" width="32" height="76" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+    <rect x="186" y="26" width="32" height="76" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+    <rect x="2" y="46" width="11" height="36" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
+    <rect x="207" y="46" width="11" height="36" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
+  `;
+  const arrowDef = `
+    <defs>
+      <marker id="tac-arr-green" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+        <path d="M0,0 L6,3 L0,6 z" fill="#2ecc71"/>
+      </marker>
+      <marker id="tac-arr-red" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+        <path d="M0,0 L6,3 L0,6 z" fill="#f87171"/>
+      </marker>
+      <marker id="tac-arr-gold" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+        <path d="M0,0 L6,3 L0,6 z" fill="#facc15"/>
+      </marker>
+      <marker id="tac-arr-cyan" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+        <path d="M0,0 L6,3 L0,6 z" fill="#38bdf8"/>
+      </marker>
+    </defs>
+  `;
+  const drawNodes = (pts, fill = '#2ecc71') => pts.map(([x, y]) =>
+    `<circle cx="${x}" cy="${y}" r="4.2" fill="${fill}" stroke="#0f1418" stroke-width="1.3"/>`
+  ).join('');
+
+  let overlay = '';
+  if (key === 'gegenpress') {
+    overlay = `
+      <rect x="122" y="8" width="90" height="112" rx="4" fill="rgba(239,68,68,0.14)" stroke="rgba(239,68,68,0.45)" stroke-dasharray="3 2" stroke-width="1"/>
+      <line x1="92" y1="8" x2="92" y2="120" stroke="rgba(248,113,113,0.45)" stroke-dasharray="4 3" stroke-width="1.2"/>
+      <path d="M132,36 L174,30" stroke="#f87171" stroke-width="1.8" marker-end="url(#tac-arr-red)"/>
+      <path d="M132,64 L182,64" stroke="#f87171" stroke-width="2" marker-end="url(#tac-arr-red)"/>
+      <path d="M132,92 L174,98" stroke="#f87171" stroke-width="1.8" marker-end="url(#tac-arr-red)"/>
+      ${drawNodes([[20,64],[88,26],[88,52],[88,76],[88,102],[122,36],[122,64],[122,92],[152,24],[158,64],[152,104]], '#ef4444')}
+    `;
+  } else if (key === 'counter') {
+    overlay = `
+      <rect x="26" y="18" width="52" height="92" rx="4" fill="rgba(250,204,21,0.10)" stroke="rgba(250,204,21,0.4)" stroke-dasharray="3 2" stroke-width="1"/>
+      <path d="M56,62 Q115,38 178,44" fill="none" stroke="#facc15" stroke-width="2" marker-end="url(#tac-arr-gold)"/>
+      <path d="M72,88 Q125,84 182,78" fill="none" stroke="#facc15" stroke-width="1.6" stroke-dasharray="4 2" marker-end="url(#tac-arr-gold)"/>
+      ${drawNodes([[16,64],[36,28],[36,52],[36,76],[36,100],[64,32],[64,64],[64,96],[126,28],[138,64],[126,100]], '#f59e0b')}
+    `;
+  } else if (key === 'wingplay') {
+    overlay = `
+      <rect x="34" y="6" width="164" height="24" rx="3" fill="rgba(56,189,248,0.14)"/>
+      <rect x="34" y="98" width="164" height="24" rx="3" fill="rgba(56,189,248,0.14)"/>
+      <path d="M74,18 L174,18 Q190,26 180,54" fill="none" stroke="#38bdf8" stroke-width="1.9" marker-end="url(#tac-arr-cyan)"/>
+      <path d="M74,110 L174,110 Q190,102 180,74" fill="none" stroke="#38bdf8" stroke-width="1.9" marker-end="url(#tac-arr-cyan)"/>
+      ${drawNodes([[16,64],[58,20],[54,50],[54,78],[58,108],[108,20],[102,64],[108,108],[156,18],[168,64],[156,110]], '#38bdf8')}
+    `;
+  } else if (key === 'parkthebus') {
+    overlay = `
+      <rect x="20" y="14" width="52" height="100" rx="4" fill="rgba(168,85,247,0.16)" stroke="rgba(192,132,252,0.55)" stroke-width="1.2"/>
+      <path d="M78,20 L78,108" stroke="#c084fc" stroke-width="2" stroke-dasharray="4 3"/>
+      <path d="M76,64 L132,64" stroke="rgba(192,132,252,0.75)" stroke-width="1.4" stroke-dasharray="3 3"/>
+      ${drawNodes([[14,64],[32,22],[32,43],[32,64],[32,85],[32,106],[58,28],[58,52],[58,76],[58,100],[106,64]], '#a855f7')}
+    `;
+  } else {
+    // possession
+    overlay = `
+      <ellipse cx="116" cy="64" rx="48" ry="38" fill="rgba(46,204,113,0.12)" stroke="rgba(46,204,113,0.38)" stroke-dasharray="3 2" stroke-width="1"/>
+      <path d="M74,40 L114,50 L114,78 L74,88 Z" fill="none" stroke="rgba(46,204,113,0.55)" stroke-width="1.3" stroke-dasharray="3 2"/>
+      <path d="M118,50 L158,38" stroke="#2ecc71" stroke-width="1.7" marker-end="url(#tac-arr-green)"/>
+      <path d="M118,78 L158,90" stroke="#2ecc71" stroke-width="1.7" marker-end="url(#tac-arr-green)"/>
+      <path d="M116,64 L168,64" stroke="#2ecc71" stroke-width="1.9" marker-end="url(#tac-arr-green)"/>
+      ${drawNodes([[18,64],[64,22],[64,50],[64,78],[64,106],[106,38],[104,64],[106,90],[150,28],[156,64],[150,100]], '#2ecc71')}
+    `;
+  }
+
+  return `
+    <svg class="tactic-diagram-svg" viewBox="0 0 ${w} ${h}" aria-label="戦術陣形図">
+      ${arrowDef}
+      ${basePitch}
+      ${overlay}
+    </svg>
+  `.trim();
+}
+
+function getTacticProfileMeters(tacticKey) {
+  const key = normalizeTacticKey(tacticKey);
+  const map = {
+    possession: { line: 72, press: 64, width: 68, summary: '中盤トライアングルで主導権を握り、ショートパスで崩す' },
+    gegenpress: { line: 88, press: 94, width: 70, summary: '高い最終ラインと即時奪回で敵陣からショートカウンター' },
+    counter:    { line: 34, press: 44, width: 58, summary: '自陣でブロックを敷き、奪取直後に前線へ鋭く縦パス' },
+    wingplay:   { line: 64, press: 58, width: 92, summary: '両サイドレーンを広く使い、タッチライン際からクロス供給' },
+    parkthebus: { line: 20, press: 26, width: 42, summary: 'ペナルティエリア前に二層ブロックを築き中央を徹底封鎖' }
+  };
+  return map[key] || map.possession;
+}
+
+function renderTacticsVisualPreview(tacticKey) {
+  const box = document.getElementById('tactics-visual-preview');
+  if (!box) return;
+  const key = normalizeTacticKey(tacticKey);
+  const def = TACTICS_DEFINITIONS[key] || TACTICS_DEFINITIONS.possession;
+  const m = getTacticProfileMeters(key);
+  const label = typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(key) : def.name;
+  const tacticTagsMap = {
+    possession: ['支配率重視', '失点減', 'パス主体'],
+    gegenpress: ['前線奪取', '決定機UP', 'スタミナ1.3倍'],
+    counter: ['快足速攻', '強豪キラー', '省エネ'],
+    wingplay: ['両翼クロス', '中央崩し', 'クロス重視'],
+    parkthebus: ['徹底堅守', '失点激減', '引き分け狙い']
+  };
+  const tagCls = key === 'possession' ? 'tag-pos' : (key === 'gegenpress' ? 'tag-red' : (key === 'counter' ? 'tag-gold' : (key === 'wingplay' ? 'tag-cyan' : 'tag-purple')));
+  const tagsHtml = (tacticTagsMap[key] || []).map(t => `<span class="tactic-mini-tag ${tagCls}">${escapeCommHtml(t)}</span>`).join('');
+  box.innerHTML = `
+    <div class="tactics-preview-pitch-wrap">
+      ${buildTacticDiagramSvg(key)}
+      <span class="tactics-preview-dir mono">ATTACK DIRECTION →</span>
+    </div>
+    <div class="tactics-preview-meta">
+      <div class="tactics-preview-head">
+        <strong class="tactics-preview-title">${escapeCommHtml(label)}</strong>
+        <span class="tactics-preview-badge mono">${escapeCommHtml(def.badge || '')}</span>
+      </div>
+      <div class="tactics-preview-aim-effect">
+        <div class="tactics-ae-row"><span class="tactics-ae-label">狙い</span><span class="tactics-ae-val">${escapeCommHtml(def.aim || m.summary)}</span></div>
+        <div class="tactics-ae-row"><span class="tactics-ae-label">効果</span><span class="tactics-ae-val is-effect">${escapeCommHtml(def.effect || '')}</span></div>
+      </div>
+      <div class="tactics-preview-tags">${tagsHtml}</div>
+      <div class="tactic-meters-list">
+        <div class="tactic-meter-row">
+          <span class="tactic-meter-label">ライン高</span>
+          <span class="tactic-meter-track"><span class="tactic-meter-fill is-green" style="width:${m.line}%"></span></span>
+          <span class="tactic-meter-num mono">${m.line}</span>
+        </div>
+        <div class="tactic-meter-row">
+          <span class="tactic-meter-label">プレス強度</span>
+          <span class="tactic-meter-track"><span class="tactic-meter-fill is-gold" style="width:${m.press}%"></span></span>
+          <span class="tactic-meter-num mono">${m.press}</span>
+        </div>
+        <div class="tactic-meter-row">
+          <span class="tactic-meter-label">攻撃幅</span>
+          <span class="tactic-meter-track"><span class="tactic-meter-fill is-cyan" style="width:${m.width}%"></span></span>
+          <span class="tactic-meter-num mono">${m.width}</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderTacticsOverview() {
   const playerClub = getPlayerClub();
   if (!playerClub) return;
@@ -14318,6 +14644,7 @@ function renderTacticsOverview() {
   document.querySelectorAll('.tactics-guide-item[data-tactic-card]').forEach(card => {
     card.classList.toggle('active-guide', card.dataset.tacticCard === currentTactic);
   });
+  renderTacticsVisualPreview(currentTactic);
   const tacticDef = TACTICS_DEFINITIONS[currentTactic];
   if (tacticDef) {
     const badge = document.getElementById('current-tactic-badge');
@@ -14535,7 +14862,8 @@ function renderRoster() {
     const pMoraleSt = typeof getPlayerMoraleStatus === 'function'
       ? getPlayerMoraleStatus(p)
       : { val: (p.morale ?? 75), label: '良好', color: '#a3e635', reasonLabel: '' };
-    const moraleCellHtml = `<span class="mono font-bold" style="color:${pMoraleSt.color}; white-space:nowrap;" title="士気: ${pMoraleSt.val}/100 (${pMoraleSt.label}${pMoraleSt.reasonLabel ? '・' + pMoraleSt.reasonLabel : ''})">${pMoraleSt.val}</span>`;
+    const moralePct = Math.max(0, Math.min(100, Number(pMoraleSt.val) || 0));
+    const moraleCellHtml = `<span class="roster-cond-cell is-bar-only" title="士気: ${pMoraleSt.val}/100 (${pMoraleSt.label}${pMoraleSt.reasonLabel ? '・' + pMoraleSt.reasonLabel : ''})" aria-label="士気 ${pMoraleSt.val}"><span class="roster-mini-bar is-solo" aria-hidden="true"><span class="roster-mini-fill" style="width:${Math.max(6, moralePct)}%;background:${pMoraleSt.color};"></span></span></span>`;
     const formCellHtml = typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(p) : '';
     const loanInBadge = p.loanStatus?.isLoan ? '<span class="sub-badge badge-loan">LOAN</span>' : '';
     const loanOutBadge = p.loanStatus?.isLoanOut ? `<span class="sub-badge badge-loanout">レンタル中(${p.loanStatus.toClubName})</span>` : '';
@@ -15946,12 +16274,28 @@ function renderYouthScoutingPanel() {
         return `
           <div class="youth-report-card">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+              <div style="display:flex; align-items:center; gap:7px; min-width:0;">
+                ${typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(y, club, 'avatar-sm table-avatar') : ''}
                 <span class="pos-tag pos-${y.pos}">${y.pos}</span>
                 <strong style="font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${y.fullName || y.name}</strong>
               </div>
               <span class="mono font-bold wage-nowrap" style="display:inline-flex; align-items:center; gap:6px;"><span class="ovr-cell-badge ${getOvrTierClass(ovr)}" style="font-size:12.5px;">OVR ${ovr}</span><span class="${yPotCls}" style="font-size:14px; font-weight:900;">POT ${yPot}</span></span>
             </div>
+            ${(() => {
+              const potCapMap = { S: 94, A: 87, B: 80, C: 73, D: 66, E: 58 };
+              const potEst = Math.max(ovr + 3, potCapMap[yPot] || 78);
+              const curPct = clamp(Math.round((ovr / 99) * 100), 10, 96);
+              const potPct = clamp(Math.round((potEst / 99) * 100), curPct, 99);
+              return `
+                <div class="youth-pot-bar-row">
+                  <span class="youth-pot-bar-label mono">現在 ${ovr} → 潜在 ${potEst}</span>
+                  <div class="youth-pot-bar-track" aria-hidden="true">
+                    <span class="youth-pot-bar-pot" style="width:${potPct}%;"></span>
+                    <span class="youth-pot-bar-cur" style="width:${curPct}%;"></span>
+                  </div>
+                </div>
+              `;
+            })()}
             <div class="mono text-muted" style="font-size:10.5px; display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
               <span>${flag} ${nat}</span> · <span>${y.age}歳</span>${footHtml ? ` · <span class="profile-meta-foot">${footHtml}</span>` : ''} · <span>${y.scoutRegionName || '発掘'}</span>
             </div>
@@ -16081,6 +16425,7 @@ function renderYouthScoutingPanel() {
       renderYouthScoutingPanel();
     });
   });
+  if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(container);
 }
 
 /**
@@ -16526,6 +16871,164 @@ function renderGmDuties() {
 /**
  * 経営画面内の財務・予算ダッシュボードを描画する
  */
+function buildFinanceCashflowChartSvg(reports) {
+  if (!Array.isArray(reports) || reports.length === 0) return '';
+  const ordered = [...reports].slice(0, 6).reverse();
+  const w = 320;
+  const h = 92;
+  const padL = 8;
+  const padR = 8;
+  const padT = 12;
+  const padB = 20;
+  const innerW = w - padL - padR;
+  const innerH = h - padT - padB;
+  const n = ordered.length;
+  const fundsList = ordered.map(r => Number(r.endFunds || 0));
+  const netList = ordered.map(r => Number(r.netBalance || 0));
+  const minF = Math.min(...fundsList);
+  const maxF = Math.max(...fundsList);
+  const spanF = Math.max(100, maxF - minF);
+  const maxAbsNet = Math.max(100, ...netList.map(v => Math.abs(v)));
+
+  const baseMidY = padT + innerH * 0.58;
+  const barsSvg = ordered.map((r, i) => {
+    const xCenter = n === 1 ? padL + innerW / 2 : padL + (i / (n - 1)) * innerW;
+    const net = Number(r.netBalance || 0);
+    const barH = Math.max(2, Math.round((Math.abs(net) / maxAbsNet) * (innerH * 0.34)));
+    const barY = net >= 0 ? (baseMidY - barH) : baseMidY;
+    const fill = net >= 0 ? 'rgba(46,204,113,0.45)' : 'rgba(231,76,60,0.45)';
+    const lbl = `${r.month}月`;
+    return `
+      <rect x="${(xCenter - 8).toFixed(1)}" y="${barY.toFixed(1)}" width="16" height="${barH}" rx="1.5" fill="${fill}"/>
+      <text x="${xCenter.toFixed(1)}" y="${h - 5}" text-anchor="middle" fill="#8b949e" font-size="9" font-family="monospace">${lbl}</text>
+    `;
+  }).join('');
+
+  const pts = ordered.map((r, i) => {
+    const x = n === 1 ? padL + innerW / 2 : padL + (i / (n - 1)) * innerW;
+    const ratio = (Number(r.endFunds || 0) - minF) / spanF;
+    const y = padT + (1 - ratio) * (innerH * 0.72);
+    return { x: +x.toFixed(1), y: +y.toFixed(1), f: Number(r.endFunds || 0) };
+  });
+
+  const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ');
+  const dotsSvg = pts.map(p =>
+    `<circle cx="${p.x}" cy="${p.y}" r="2.8" fill="#facc15" stroke="#14171c" stroke-width="1.2"/>`
+  ).join('');
+
+  return `
+    <div class="finance-cf-chart-wrap">
+      <div class="finance-cf-chart-legend mono">
+        <span><i class="cf-dot is-funds"></i>月末残高推移</span>
+        <span><i class="cf-dot is-pos"></i>黒字 / <i class="cf-dot is-neg"></i>赤字月</span>
+      </div>
+      <svg class="finance-cf-chart-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-label="月次収支推移チャート">
+        <line x1="${padL}" y1="${baseMidY.toFixed(1)}" x2="${w - padR}" y2="${baseMidY.toFixed(1)}" stroke="rgba(255,255,255,0.12)" stroke-dasharray="3 2" stroke-width="1"/>
+        ${barsSvg}
+        ${n >= 2 ? `<path d="${linePath}" fill="none" stroke="#facc15" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+        ${dotsSvg}
+      </svg>
+    </div>
+  `.trim();
+}
+
+function getFacilityIllustrationSvg(facilityKey, level = 1, maxLevel = 5) {
+  const lv = clamp(Number(level) || 1, 1, maxLevel);
+  const w = 220;
+  const h = 84;
+  if (facilityKey === 'stadium') {
+    const roofLit = lv >= 2 ? '#2ecc71' : '#475569';
+    const floodLights = lv >= 3;
+    const upperTier = lv >= 4;
+    const jumbotron = lv >= 5;
+    return `
+      <svg class="facility-illus-svg" viewBox="0 0 ${w} ${h}" aria-label="商業設備 Lv.${lv}">
+        <rect x="0" y="0" width="${w}" height="${h}" rx="3" fill="#13181d"/>
+        <line x1="10" y1="74" x2="210" y2="74" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
+        <rect x="52" y="56" width="116" height="18" fill="#1b3a26" stroke="rgba(46,204,113,0.4)" stroke-width="1"/>
+        ${upperTier ? `<polygon points="24,38 196,38 184,56 36,56" fill="#232b34" stroke="#64748b" stroke-width="1"/>` : ''}
+        <polygon points="34,48 186,48 176,58 44,58" fill="#2d3748" stroke="${roofLit}" stroke-width="1.2"/>
+        <rect x="34" y="58" width="18" height="16" fill="#1e242b" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+        <rect x="168" y="58" width="18" height="16" fill="#1e242b" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+        ${floodLights ? `
+          <line x1="30" y1="74" x2="30" y2="16" stroke="#94a3b8" stroke-width="2"/>
+          <rect x="23" y="13" width="14" height="5" rx="1" fill="#facc15"/>
+          <line x1="190" y1="74" x2="190" y2="16" stroke="#94a3b8" stroke-width="2"/>
+          <rect x="183" y="13" width="14" height="5" rx="1" fill="#facc15"/>
+        ` : ''}
+        ${jumbotron ? `
+          <rect x="86" y="18" width="48" height="14" rx="2" fill="#0f172a" stroke="#2ecc71" stroke-width="1.2"/>
+          <rect x="91" y="22" width="16" height="6" fill="#2ecc71"/>
+          <rect x="111" y="22" width="18" height="2" fill="#cbd5e1"/>
+          <rect x="111" y="26" width="12" height="2" fill="#64748b"/>
+        ` : ''}
+      </svg>
+    `.trim();
+  }
+  if (facilityKey === 'training') {
+    const hasGym = lv >= 2;
+    const hasDome = lv >= 3;
+    const hasTower = lv >= 4;
+    const hasNight = lv >= 5;
+    return `
+      <svg class="facility-illus-svg" viewBox="0 0 ${w} ${h}" aria-label="練習施設 Lv.${lv}">
+        <rect x="0" y="0" width="${w}" height="${h}" rx="3" fill="#13181d"/>
+        <line x1="10" y1="74" x2="210" y2="74" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
+        <rect x="22" y="58" width="96" height="16" rx="2" fill="#183925" stroke="#2ecc71" stroke-width="1"/>
+        <line x1="70" y1="58" x2="70" y2="74" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+        <circle cx="70" cy="66" r="4" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+        ${hasGym ? `
+          <rect x="128" y="46" width="54" height="28" fill="#1f2730" stroke="#64748b" stroke-width="1.1"/>
+          <rect x="134" y="53" width="10" height="7" fill="#38bdf8" opacity="0.7"/>
+          <rect x="148" y="53" width="10" height="7" fill="#38bdf8" opacity="0.7"/>
+          <rect x="162" y="53" width="10" height="7" fill="#38bdf8" opacity="0.7"/>
+        ` : ''}
+        ${hasDome ? `
+          <path d="M126,46 Q155,24 184,46 Z" fill="#27323f" stroke="#2ecc71" stroke-width="1.1"/>
+        ` : ''}
+        ${hasTower ? `
+          <line x1="194" y1="74" x2="194" y2="24" stroke="#94a3b8" stroke-width="2"/>
+          <rect x="187" y="20" width="14" height="7" rx="1" fill="#38bdf8"/>
+        ` : ''}
+        ${hasNight ? `
+          <line x1="26" y1="58" x2="26" y2="20" stroke="#94a3b8" stroke-width="1.8"/>
+          <circle cx="26" cy="18" r="4" fill="#facc15"/>
+          <line x1="114" y1="58" x2="114" y2="20" stroke="#94a3b8" stroke-width="1.8"/>
+          <circle cx="114" cy="18" r="4" fill="#facc15"/>
+        ` : ''}
+      </svg>
+    `.trim();
+  }
+  // scouting
+  const monitors = clamp(lv, 1, 5);
+  const nodesCount = clamp(lv + 1, 2, 6);
+  const nodeCoords = [[42,24],[88,18],[132,26],[172,20],[64,40],[154,42]].slice(0, nodesCount);
+  const netLines = nodeCoords.slice(1).map(([nx, ny], idx) => {
+    const [px, py] = nodeCoords[idx];
+    return `<line x1="${px}" y1="${py}" x2="${nx}" y2="${ny}" stroke="rgba(56,189,248,0.45)" stroke-width="1.1" stroke-dasharray="3 2"/>`;
+  }).join('');
+  const netDots = nodeCoords.map(([nx, ny], idx) =>
+    `<circle cx="${nx}" cy="${ny}" r="${idx === 0 ? 3.5 : 2.8}" fill="${idx < lv ? '#2ecc71' : '#38bdf8'}"/>`
+  ).join('');
+  const screenXs = [36, 68, 100, 132, 164].slice(0, monitors);
+  const screensSvg = screenXs.map(sx => `
+    <rect x="${sx}" y="52" width="24" height="16" rx="1.5" fill="#0f172a" stroke="#38bdf8" stroke-width="1"/>
+    <line x1="${sx + 4}" y1="62" x2="${sx + 10}" y2="57" stroke="#2ecc71" stroke-width="1.2"/>
+    <line x1="${sx + 10}" y1="57" x2="${sx + 16}" y2="60" stroke="#2ecc71" stroke-width="1.2"/>
+    <line x1="${sx + 16}" y1="60" x2="${sx + 20}" y2="55" stroke="#facc15" stroke-width="1.2"/>
+  `).join('');
+  return `
+    <svg class="facility-illus-svg" viewBox="0 0 ${w} ${h}" aria-label="スカウト網 Lv.${lv}">
+      <rect x="0" y="0" width="${w}" height="${h}" rx="3" fill="#13181d"/>
+      <ellipse cx="110" cy="30" rx="82" ry="20" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+      ${netLines}
+      ${netDots}
+      <line x1="20" y1="73" x2="200" y2="73" stroke="rgba(255,255,255,0.16)" stroke-width="1.5"/>
+      ${screensSvg}
+    </svg>
+  `.trim();
+}
+
 function renderFinanceBudgetPanel() {
   const root = document.getElementById('finance-budget-dashboard-root');
   if (!root) return;
@@ -16730,33 +17233,41 @@ function renderFinanceBudgetPanel() {
         <div class="finance-two-col" style="margin-top: 10px;">
           <div class="finance-flat-list">
             <div class="finance-group-caption">収入内訳</div>
-            <div class="finance-flat-row">
-              <span class="finance-row-label">ホーム興行見込（${homeMatches}試合）</span>
-              <span class="finance-row-val mono accent-green">+${formatMoney(estHomeAnnual)}</span>
-            </div>
-            <div class="finance-flat-row">
-              <span class="finance-row-label">アウェイ放映権（${awayMatches}試合）</span>
-              <span class="finance-row-val mono accent-green">+${formatMoney(estAwayTvAnnual)}</span>
-            </div>
-            <div class="finance-flat-row">
-              <span class="finance-row-label">スポンサー年額</span>
-              <span class="finance-row-val mono accent-green">+${formatMoney(sponsorAnnual)}</span>
-            </div>
-            <div class="finance-flat-row">
-              <span class="finance-row-label">リーグ・欧州分配見込</span>
-              <span class="finance-row-val mono accent-green">+${formatMoney(tvSolidarity)}</span>
-            </div>
+            ${[
+              { label: `ホーム興行見込（${homeMatches}試合）`, val: estHomeAnnual },
+              { label: `アウェイ放映権（${awayMatches}試合）`, val: estAwayTvAnnual },
+              { label: 'スポンサー年額', val: sponsorAnnual },
+              { label: 'リーグ・欧州分配見込', val: tvSolidarity }
+            ].map(item => {
+              const share = estAdjRev > 0 ? clamp(Math.round((Math.max(0, item.val) / estAdjRev) * 100), 2, 100) : 0;
+              return `
+                <div class="finance-flat-row has-bar">
+                  <div class="finance-row-top">
+                    <span class="finance-row-label">${item.label}</span>
+                    <span class="finance-row-val mono accent-green">+${formatMoney(item.val)}</span>
+                  </div>
+                  <div class="finance-row-bar-track"><span class="finance-row-bar-fill is-green" style="width:${share}%"></span></div>
+                </div>
+              `;
+            }).join('')}
           </div>
           <div class="finance-flat-list">
             <div class="finance-group-caption">支出内訳</div>
-            <div class="finance-flat-row">
-              <span class="finance-row-label">年間人件費（52週換算）</span>
-              <span class="finance-row-val mono text-danger">-${formatMoney(summary.annualPayroll)}</span>
-            </div>
-            <div class="finance-flat-row">
-              <span class="finance-row-label">施設・クラブ運営費</span>
-              <span class="finance-row-val mono text-danger">-${formatMoney(estOpCost)}</span>
-            </div>
+            ${[
+              { label: '年間人件費（52週換算）', val: summary.annualPayroll, isOut: true },
+              { label: '施設・クラブ運営費', val: estOpCost, isOut: true }
+            ].map(item => {
+              const share = estGrossExp > 0 ? clamp(Math.round((Math.max(0, item.val) / estGrossExp) * 100), 2, 100) : 0;
+              return `
+                <div class="finance-flat-row has-bar">
+                  <div class="finance-row-top">
+                    <span class="finance-row-label">${item.label}</span>
+                    <span class="finance-row-val mono text-danger">-${formatMoney(item.val)}</span>
+                  </div>
+                  <div class="finance-row-bar-track"><span class="finance-row-bar-fill is-danger" style="width:${share}%"></span></div>
+                </div>
+              `;
+            }).join('')}
             ${instAnnualNet !== 0 ? `
               <div class="finance-flat-row">
                 <span class="finance-row-label">分割払い精算予定</span>
@@ -16833,6 +17344,7 @@ function renderFinanceBudgetPanel() {
           <span class="finance-section-note mono">直近${reports.length}ヶ月</span>
         </div>
         ${reports.length > 0 ? `
+          ${buildFinanceCashflowChartSvg(reports)}
           <div class="finance-history-table-wrap">
             <table class="data-table finance-history-table">
               <thead>
@@ -17154,7 +17666,7 @@ function renderFacilitiesAndYouth() {
       const def = FACILITY_DEFINITIONS[key];
       const lv = f[key] || 1;
       const isMax = lv >= def.maxLevel;
-      const nextCost = isMax ? 0 : getFacilityUpgradeCost(facilityKey, lv);
+      const nextCost = isMax ? 0 : getFacilityUpgradeCost(key, lv);
       const canAfford = !isMax && playerClub.funds >= nextCost && !gameState.isGameOver && !gameState.isSimulating;
 
       let pipsHtml = '';
@@ -17172,6 +17684,9 @@ function renderFacilitiesAndYouth() {
 
       return `
         <div class="facility-card ${isMax ? 'facility-maxed' : ''}">
+          <div class="facility-illus-wrap">
+            ${getFacilityIllustrationSvg(key, lv, def.maxLevel)}
+          </div>
           <div class="facility-card-header">
             <div class="facility-header-left">
               <h3 class="facility-name">${def.name}</h3>
@@ -17533,7 +18048,7 @@ function getAttributeRankInfo(val) {
  * 選手カード用の六角形レーダーチャートSVGを生成する
  * 頂点順（時計回り・上から）：決定力、ドリブル、パス、守備、スピード、スタミナ
  */
-function buildPlayerHexagonChartSvg(attrs, scoutRanges = null) {
+function buildPlayerHexagonChartSvg(attrs, scoutRanges = null, compareMeta = null) {
   const axes = [
     { key: 'finishing', label: '決定力', val: attrs.finishing || 50, angleDeg: -90 },
     { key: 'dribbling', label: 'ドリブル', val: attrs.dribbling || 50, angleDeg: -30 },
@@ -17672,16 +18187,38 @@ function buildPlayerHexagonChartSvg(attrs, scoutRanges = null) {
     `;
   }).join('');
 
+  const comparePolyHtml = (compareMeta && compareMeta.attrs)
+    ? (() => {
+        const compPts = axes.map(a => {
+          const cv = Number(compareMeta.attrs[a.key] || 50);
+          const ratio = clamp(cv / 100, 0.12, 1.0);
+          const pt = getPoint(a.angleDeg, maxR * ratio);
+          return `${pt.x},${pt.y}`;
+        }).join(' ');
+        return `<polygon points="${compPts}" class="hex-compare-polygon" fill="rgba(56, 189, 248, 0.14)" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 2" />`;
+      })()
+    : '';
+  const compareLegendHtml = (compareMeta && compareMeta.attrs)
+    ? `
+      <div class="hex-compare-legend mono">
+        <span class="hex-legend-item"><i class="hex-legend-dot is-target"></i>対象選手</span>
+        <span class="hex-legend-item"><i class="hex-legend-dot is-bench"></i>自軍比較 (${escapeCommHtml(compareMeta.pos || '')}: ${escapeCommHtml(compareMeta.name || '')} · OVR ${compareMeta.ovr || '-'})</span>
+      </div>
+    `
+    : '';
+
   return `
     <div class="profile-hexagon-wrap">
       <svg viewBox="0 0 250 224" class="profile-hexagon-svg" role="img" aria-label="選手能力六角形チャート">
         ${gridPolygons}
         ${axisLines}
         ${rangeMaxPolyHtml}
+        ${comparePolyHtml}
         <polygon points="${dataPolyPts}" class="hex-data-polygon" />
         ${dataDots}
         ${labelsSvg}
       </svg>
+      ${compareLegendHtml}
     </div>
   `;
 }
@@ -18845,15 +19382,18 @@ function buildMarketPlayerComparisonBodyHtml(targetPlayer, scoutView, candPlayer
       }
     }
 
+    const leftWinCls = tBarVal > cv ? 'is-win' : (cv > tBarVal ? 'is-lose' : 'is-tie');
+    const rightWinCls = cv > tBarVal ? 'is-win' : (tBarVal > cv ? 'is-lose' : 'is-tie');
+
     return `
       <div class="compare-stat-row">
         <span class="compare-stat-val is-left mono">${tDisp}</span>
         <div class="compare-bar-track is-left">
-          <div class="compare-bar-fill is-target ${!isScouted ? 'is-estimated' : ''}" style="width:${tBarVal}%;"></div>
+          <div class="compare-bar-fill is-target ${leftWinCls} ${!isScouted ? 'is-estimated' : ''}" style="width:${tBarVal}%;"></div>
         </div>
         <span class="compare-stat-label">${label}</span>
         <div class="compare-bar-track is-right">
-          <div class="compare-bar-fill is-cand" style="width:${cv}%;"></div>
+          <div class="compare-bar-fill is-cand ${rightWinCls}" style="width:${cv}%;"></div>
         </div>
         <span class="compare-stat-val is-right mono">${cDisp}</span>
       </div>
@@ -26208,6 +26748,27 @@ function renderBoardPsrSponsorPanel(club) {
       <div class="board-psr-card">
         <div class="board-psr-title mono" data-glossary-key="psr" role="button" tabindex="0">PSR財務規律（3年累積）</div>
         <div class="board-psr-main mono ${psr.isBreach ? 'text-danger' : 'accent-green'}">${formatMoney(psr.total3YrNet)}</div>
+        ${(() => {
+          const limitDef = typeof PSR_MAX_3YR_DEFICIT !== 'undefined' ? PSR_MAX_3YR_DEFICIT : -105000;
+          const minScale = limitDef * 1.3;
+          const maxScale = Math.abs(limitDef) * 0.8;
+          const curPct = clamp(Math.round(((psr.total3YrNet - minScale) / Math.max(1, maxScale - minScale)) * 100), 3, 97);
+          const limitPct = clamp(Math.round(((limitDef - minScale) / Math.max(1, maxScale - minScale)) * 100), 10, 50);
+          return `
+            <div class="board-psr-gauge-wrap" title="許容赤字ライン ${formatMoney(limitDef)}">
+              <div class="board-psr-gauge-track">
+                <span class="psr-zone-danger" style="width:${limitPct}%;"></span>
+                <span class="psr-zone-safe" style="width:${100 - limitPct}%;"></span>
+                <span class="psr-limit-line" style="left:${limitPct}%;"></span>
+                <span class="psr-marker ${psr.isBreach ? 'is-danger' : ''}" style="left:${curPct}%;"></span>
+              </div>
+              <div class="board-psr-gauge-labels mono">
+                <span class="text-danger">上限 ${formatMoney(limitDef)}</span>
+                <span class="accent-green">安全圏</span>
+              </div>
+            </div>
+          `;
+        })()}
         <div class="board-psr-sub mono">許容赤字上限: ${formatMoney(typeof PSR_MAX_3YR_DEFICIT !== 'undefined' ? PSR_MAX_3YR_DEFICIT : -105000)}</div>
         <div class="board-psr-sub">状態: ${sanctionText}</div>
         ${psrHistHtml}

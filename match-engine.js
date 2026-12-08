@@ -5010,10 +5010,10 @@ function buildMatchSummaryHtml(md) {
               ${momPlayer ? `
                 <div class="summary-mom-box">
                   <div class="mom-left">
-                    ${typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(momPlayer, momClub, 'avatar-sm', 32) : ''}
+                    ${typeof getPlayerBustHtml === 'function' ? getPlayerBustHtml(momPlayer, momClub, 'summary-mom-bust') : (typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(momPlayer, momClub, 'avatar-sm', 32) : '')}
                     <div class="mom-info">
                       <span class="mom-tag">MAN OF THE MATCH</span>
-                      <span class="mom-name">${momPlayer.squadNumber ? '#' + momPlayer.squadNumber + ' ' : ''}${momPlayer.name} (${momPlayer.assignedPos || momPlayer.pos})</span>
+                      <span class="mom-name">${typeof getClubEmblemSvg === 'function' && momClub ? getClubEmblemSvg(momClub, 14, 'mom-club-emblem') : ''}${momPlayer.squadNumber ? '#' + momPlayer.squadNumber + ' ' : ''}${momPlayer.name} (${momPlayer.assignedPos || momPlayer.pos})</span>
                     </div>
                   </div>
                   <span class="mom-rating-badge ${typeof getRatingTierInfo === 'function' ? getRatingTierInfo(momRating).textClass : ''}">Rating ${momRating}</span>
@@ -5359,6 +5359,7 @@ function openMatchPrecheckModal() {
                 <span class="precheck-club-ovr mono">OVR <strong class="${typeof getOvrTierClass === 'function' ? getOvrTierClass(homeAvgOvr) : ''}">${homeAvgOvr}</strong></span>
                 <span class="precheck-venue-tag">${isHome ? 'HOME' : 'AWAY'}</span>
               </div>
+              ${typeof buildFormDotsHtml === 'function' && typeof getClubRecentFormResults === 'function' ? buildFormDotsHtml(getClubRecentFormResults(playerClub, 5), 'xs', 5) : ''}
             </div>
             <div class="precheck-vs-badge">VS</div>
             <div class="precheck-club-box" style="${oppPreTheme.inlineVars || ''}">
@@ -5370,6 +5371,7 @@ function openMatchPrecheckModal() {
                 <span class="precheck-club-ovr mono">OVR <strong class="${typeof getOvrTierClass === 'function' ? getOvrTierClass(oppOvr) : ''}">${oppOvr}</strong></span>
                 <span class="precheck-venue-tag">${isHome ? 'AWAY' : 'HOME'}</span>
               </div>
+              ${opponentClub && typeof buildFormDotsHtml === 'function' && typeof getClubRecentFormResults === 'function' ? buildFormDotsHtml(getClubRecentFormResults(opponentClub, 5), 'xs', 5) : ''}
             </div>
           </div>
         </div>

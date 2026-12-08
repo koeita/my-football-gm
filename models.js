@@ -628,7 +628,9 @@ function getPlayerFatigueStatus(fatigueVal) {
 function formatFatigueCellHtml(player) {
   const ftg = getPlayerFatigue(player);
   const st = getPlayerFatigueStatus(ftg);
-  return `<span class="fatigue-chip ${st.badgeClass}" title="蓄積疲労度: ${ftg}/100 (${st.label})">${ftg}</span>`;
+  const pct = Math.max(0, Math.min(100, ftg));
+  const barColor = ftg >= 65 ? '#ef4444' : (ftg >= 35 ? '#f59e0b' : '#2ecc71');
+  return `<span class="fatigue-chip ${st.badgeClass} is-bar-only" title="蓄積疲労度: ${ftg}/100 (${st.label})" aria-label="疲労 ${ftg}"><span class="roster-mini-bar is-solo" aria-hidden="true"><span class="roster-mini-fill" style="width:${Math.max(6, pct)}%;background:${barColor};"></span></span></span>`;
 }
 
 /**
@@ -714,6 +716,20 @@ function getPlayerConditionPerformanceFactor(player) {
 /**
  * 枠線なしのインライン調子矢印HTMLを生成
  */
+function buildFormArrowSvg(level, color, size = 13) {
+  let path = 'M3 8h10M10 4l3 4-3 4';
+  if (level === 'top') {
+    path = 'M8 13V3M4.5 6.5L8 3l3.5 3.5';
+  } else if (level === 'good') {
+    path = 'M4 12L12 4M7 4h5v5';
+  } else if (level === 'poor') {
+    path = 'M4 4l8 8M7 12h5V7';
+  } else if (level === 'slump') {
+    path = 'M8 3v10M4.5 9.5L8 13l3.5-3.5';
+  }
+  return `<svg class="form-arrow-svg" viewBox="0 0 16 16" width="${size}" height="${size}" fill="none" stroke="${color}" stroke-width="${level === 'top' || level === 'slump' ? '2.2' : '2'}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+}
+
 function formatFormArrowHtml(player, opts = {}) {
   const st = getPlayerFormStatus(player);
   const compact = Boolean(opts && opts.compact);
@@ -725,8 +741,9 @@ function formatFormArrowHtml(player, opts = {}) {
     corner ? 'pitch-node-form-corner' : ''
   ].filter(Boolean).join(' ');
   const titleText = `調子: ${st.label} (${st.val}/100)`;
-  const text = withLabel ? `${st.arrow} ${st.label}` : st.arrow;
-  return `<span class="${cls}" style="color:${st.color};" title="${titleText}">${text}</span>`;
+  const svgIcon = buildFormArrowSvg(st.level, st.color, compact ? 11 : 13);
+  const content = withLabel ? `${svgIcon}<span>${st.label}</span>` : svgIcon;
+  return `<span class="${cls}" style="color:${st.color};" title="${titleText}">${content}</span>`;
 }
 
 /**
