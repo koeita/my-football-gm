@@ -13793,6 +13793,8 @@ button.hidden,
 
   body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub-item .pitch-node-meta {
     display: flex !important;
+    justify-content: flex-start !important;
+    text-align: left !important;
   }
 
   body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-sub-box {
@@ -23700,16 +23702,20 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 }
 
 .profile-inline-mv-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   background: none;
   border: none;
   padding: 0;
   margin: 0;
   font: inherit;
-  color: #cbd5e1;
+  font-size: 11.5px !important;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #cbd5e1 !important;
   cursor: pointer;
-  text-decoration: underline;
-  text-decoration-color: rgba(46, 204, 113, 0.45);
-  text-underline-offset: 2px;
+  text-decoration: none !important;
   white-space: nowrap;
 }
 
@@ -32329,6 +32335,283 @@ button.hof-record-name {
 .stats-ranking-table th.col-num {
   font-size: 10px !important;
   letter-spacing: -0.02em;
+}
+
+/* =========================================================
+   作戦最終確認モーダル：作戦ボード同一ピッチグラフィック ＆ 1画面完結
+   ========================================================= */
+.match-precheck-card {
+  height: 92dvh !important;
+  max-height: 94dvh !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.precheck-modal-body {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  padding: 6px 8px !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.precheck-body-grid.precheck-one-screen {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  width: 100%;
+}
+
+.precheck-top-summary {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 4px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.precheck-top-summary .precheck-vs-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.precheck-top-summary .precheck-club-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 3px 8px;
+  border-left: 3px solid var(--team-tint-border, #2ecc71);
+  background: transparent;
+}
+
+.precheck-top-summary .precheck-club-box[data-side="opp"] {
+  align-items: flex-end;
+  border-left: none;
+  border-right: 3px solid var(--team-tint-border, #64748b);
+}
+
+.precheck-top-summary .precheck-club-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.precheck-top-summary .precheck-club-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.precheck-top-summary .precheck-club-ovr {
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.precheck-top-summary .precheck-venue-tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #8b949e;
+  white-space: nowrap;
+}
+
+.precheck-club-form-row {
+  display: flex;
+  align-items: center;
+  min-height: 8px;
+}
+
+.precheck-club-form-row.is-right {
+  justify-content: flex-end;
+}
+
+.precheck-club-tactic-row {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+.precheck-club-tactic-row.is-right {
+  justify-content: flex-end;
+}
+
+.precheck-formation-val {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #38bdf8;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.precheck-tactic-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.precheck-nat-warn {
+  margin: 0 !important;
+  padding: 3px 6px !important;
+  font-size: 10px !important;
+}
+
+.precheck-pitch-stage {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  display: flex !important;
+  width: 100%;
+}
+
+.pitch-container.precheck-pitch-container {
+  flex: 1 1 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 !important;
+  position: relative !important;
+  overflow: hidden !important;
+  border-radius: 6px !important;
+}
+
+.precheck-nodes-layer .pitch-node.precheck-pitch-node {
+  overflow: hidden !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  width: 80px !important;
+  min-width: 80px !important;
+  max-width: 80px !important;
+  height: 38px !important;
+  box-sizing: border-box !important;
+  padding: 2px 4px !important;
+  gap: 4px !important;
+  cursor: default !important;
+}
+
+.precheck-pitch-node .pitch-node-avatar-wrap {
+  position: relative !important;
+  width: auto !important;
+  height: auto !important;
+  margin: 0 !important;
+  flex-shrink: 0 !important;
+}
+
+.precheck-pitch-node .player-avatar.precheck-node-avatar {
+  position: static !important;
+  transform: none !important;
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 50% !important;
+  image-rendering: pixelated;
+}
+
+.precheck-pitch-node .pitch-node-avatar-wrap .pitch-node-ovr {
+  margin-top: -5px !important;
+  padding: 0 3px !important;
+  font-size: 8.5px !important;
+  line-height: 1.05 !important;
+}
+
+.precheck-pitch-node .pitch-node-body {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  gap: 1px !important;
+  min-width: 0 !important;
+  flex: 1 !important;
+}
+
+.precheck-pitch-node .pitch-node-top {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 2px !important;
+}
+
+.precheck-pitch-node .pitch-node-pos {
+  font-size: 8.5px !important;
+  padding: 0 3px !important;
+  line-height: 1.2 !important;
+}
+
+.precheck-pitch-node .pitch-node-name-viewport {
+  display: block !important;
+  overflow: hidden !important;
+  width: 100% !important;
+}
+
+.precheck-pitch-node .pitch-node-name-text {
+  display: block !important;
+  font-size: 9.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.15 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.precheck-node-ftg-track {
+  width: 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  margin-top: 1px;
+}
+
+.precheck-node-ftg-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+}
+
+/* モバイル・PC共通：1段3ボタンフッター */
+.precheck-modal-footer {
+  display: grid !important;
+  grid-template-columns: 0.9fr 1fr 1.15fr !important;
+  gap: 6px !important;
+  padding: 8px 10px !important;
+  flex-shrink: 0 !important;
+}
+
+.precheck-modal-footer #btn-precheck-goto-roster {
+  grid-column: auto !important;
+  padding: 8px 6px !important;
+  font-size: 11.5px !important;
+  white-space: nowrap !important;
+}
+
+.precheck-modal-footer .btn-precheck-quick,
+.precheck-modal-footer .btn-precheck-start {
+  padding: 8px 6px !important;
+  font-size: 12px !important;
+  white-space: nowrap !important;
+}
+
+.pitch-node.bench-sub-item .pitch-node-meta {
+  display: flex !important;
+  justify-content: flex-start !important;
+  text-align: left !important;
+}
+
+.pitch-node.bench-sub-item .pitch-node-pref {
+  text-align: left !important;
 }
 
 /* ==========================================

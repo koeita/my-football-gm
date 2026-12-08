@@ -5302,34 +5302,46 @@ function openMatchPrecheckModal() {
     ? Math.round(starters.reduce((s, p) => s + getPlayerOverallRating(p), 0) / starters.length)
     : 70;
 
-  // 各スロットの選手行
-  let startersRowsHtml = '';
+  // 各スロットの作戦ボード同一ピッチノードHTML
+  let startersPitchNodesHtml = '';
   formationDef.slots.forEach(slot => {
     const p = playerClub.players.find(x => x.isStarter && x.slotIndex === slot.slotIndex);
     if (!p) return;
     const fitInfo = getPositionFitInfo(p, slot.pos);
     const effOvr = Math.round(getPlayerOverallRating(p) * fitInfo.factor);
     const roleGroup = POS_ROLE_GROUP[slot.pos] || 'MF';
-    const isOutOfPos = fitInfo.type !== 'main';
-
-    let fitBadge = '';
-    if (fitInfo.type === 'sub') fitBadge = '<span class="precheck-tag" style="color:#38bdf8;font-size:10px;background:none;">薄適性</span>';
-    else if (fitInfo.type === 'semi') fitBadge = '<span class="precheck-tag" style="color:#f1c40f;font-size:10px;background:none;">近接</span>';
-    else if (fitInfo.type === 'out') fitBadge = '<span class="precheck-tag" style="color:#e74c3c;font-size:10px;background:none;">不適</span>';
+    const fitClass = fitInfo.type === 'main' ? 'fit-main'
+      : fitInfo.type === 'sub' ? 'fit-sub'
+      : fitInfo.type === 'semi' ? 'fit-semi'
+      : 'fit-out';
 
     const ftgVal = getPlayerFatigue(p);
-    const ftgSt = getPlayerFatigueStatus(ftgVal);
-    const staCls = typeof getOvrTextClass === 'function' ? getOvrTextClass(p.sta) : '';
+    const ftgPct = Math.max(6, Math.min(100, ftgVal));
+    const ftgColor = ftgVal >= 65 ? '#ef4444' : (ftgVal >= 35 ? '#f59e0b' : '#2ecc71');
     const ovrTierCls = typeof getOvrTierClass === 'function' ? getOvrTierClass(effOvr) : '';
+    const avatarHtml = typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(p, playerClub, 'pitch-node-avatar precheck-node-avatar', 48) : '';
+    const formHtml = typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(p, { compact: true, corner: true }) : '';
+    const injBadge = ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0) ? '<span class="pitch-node-injury">傷</span>' : '';
 
-    startersRowsHtml += `
-      <div class="precheck-player-row ${isOutOfPos ? 'is-warn' : ''}">
-        <span class="precheck-pos-badge pos-${roleGroup}">${slot.pos}</span>
-        <span class="precheck-num mono">#${p.squadNumber || '-'}</span>
-        <span class="precheck-name">${p.name} ${fitBadge}</span>
-        <span class="precheck-ovr mono ${ovrTierCls}" style="background:none;border:none;box-shadow:none;">${effOvr}</span>
-        <span class="precheck-sta ${staCls}">ST:${p.sta}</span>
-        <span class="precheck-ftg mono" style="color:${ftgSt.color};">疲労:${ftgVal}</span>
+    startersPitchNodesHtml += `
+      <div class="pitch-node precheck-pitch-node pos-group-${roleGroup} ${fitClass}" style="left: ${slot.x}%; top: ${slot.y}%;">
+        <div class="pitch-node-avatar-wrap">
+          ${avatarHtml}
+          <span class="pitch-node-ovr ${ovrTierCls}">${effOvr}</span>
+          ${formHtml}
+        </div>
+        <div class="pitch-node-body">
+          <div class="pitch-node-top">
+            <span class="pitch-node-pos">${slot.pos}</span>
+            ${injBadge}
+          </div>
+          <div class="pitch-node-name-btn">
+            <span class="pitch-node-name-viewport"><span class="pitch-node-name-text">${p.name}</span></span>
+          </div>
+          <div class="precheck-node-ftg-track" aria-hidden="true">
+            <span class="precheck-node-ftg-fill" style="width:${ftgPct}%;background:${ftgColor};"></span>
+          </div>
+        </div>
       </div>
     `;
   });
@@ -5341,103 +5353,83 @@ function openMatchPrecheckModal() {
     : { homeTheme: { inlineVars: '' }, awayTheme: { inlineVars: '' } };
   const myPreTheme = isHome ? preThemes.homeTheme : preThemes.awayTheme;
   const oppPreTheme = isHome ? preThemes.awayTheme : preThemes.homeTheme;
+  const myTacticShort = tacticDef.name.split('（')[0].split('(')[0];
+  const oppTacticShort = oppTacticDef.name.split('（')[0].split('(')[0];
+  const natEval = typeof evaluateClubNationalityRules === 'function' ? evaluateClubNationalityRules(playerClub) : null;
+  const natWarnHtml = (natEval && natEval.isWarning)
+    ? `<div class="nationality-rule-warning precheck-nat-warn">登録枠超過（シニア ${natEval.seniorCount}/${natEval.maxSenior}・非HG ${natEval.nonHgCount}/${natEval.maxNonHg}）: ベンチ枠 ${natEval.effectiveMaxBench}名制限</div>`
+    : '';
 
   body.innerHTML = `
-    <div class="precheck-body-grid">
-      <!-- 左列：対戦カード＆作戦概要（余白なくリッチに展開） -->
-      <div class="precheck-left-col">
-        <!-- 対戦カード概要 -->
-        <div class="precheck-hero-card">
-          
-          <div class="precheck-vs-row">
-            <div class="precheck-club-box is-player" style="${myPreTheme.inlineVars || ''}">
-              <div class="precheck-club-title-wrap">
-                ${getClubEmblemSvg(playerClub, 28, 'precheck-emblem')}
-                <span class="precheck-club-name mono" style="font-weight:800; font-size:16px; letter-spacing:0.05em;">${getClubShortCode(playerClub)}</span>
-              </div>
-              <div class="precheck-club-meta">
-                <span class="precheck-club-ovr mono">OVR <strong class="${typeof getOvrTierClass === 'function' ? getOvrTierClass(homeAvgOvr) : ''}">${homeAvgOvr}</strong></span>
-                <span class="precheck-venue-tag">${isHome ? 'HOME' : 'AWAY'}</span>
-              </div>
+    <div class="precheck-body-grid precheck-one-screen">
+      <div class="precheck-top-summary">
+        <div class="precheck-vs-row">
+          <div class="precheck-club-box is-player" style="${myPreTheme.inlineVars || ''}">
+            <div class="precheck-club-title-wrap">
+              ${getClubEmblemSvg(playerClub, 22, 'precheck-emblem')}
+              <span class="precheck-club-name mono">${getClubShortCode(playerClub)}</span>
+              <span class="precheck-club-ovr mono"><strong class="${typeof getOvrTierClass === 'function' ? getOvrTierClass(homeAvgOvr) : ''}">${homeAvgOvr}</strong></span>
+              <span class="precheck-venue-tag">${isHome ? 'H' : 'A'}</span>
+            </div>
+            <div class="precheck-club-form-row">
               ${typeof buildFormDotsHtml === 'function' && typeof getClubRecentFormResults === 'function' ? buildFormDotsHtml(getClubRecentFormResults(playerClub, 5), 'xs', 5) : ''}
             </div>
-            <div class="precheck-vs-badge">VS</div>
-            <div class="precheck-club-box" style="${oppPreTheme.inlineVars || ''}">
-              <div class="precheck-club-title-wrap">
-                <span class="precheck-club-name mono" style="font-weight:800; font-size:16px; letter-spacing:0.05em;">${getClubShortCode(opponentClub || oppName)}</span>
-                ${getClubEmblemSvg(opponentClub || oppName, 28, 'precheck-emblem')}
-              </div>
-              <div class="precheck-club-meta">
-                <span class="precheck-club-ovr mono">OVR <strong class="${typeof getOvrTierClass === 'function' ? getOvrTierClass(oppOvr) : ''}">${oppOvr}</strong></span>
-                <span class="precheck-venue-tag">${isHome ? 'AWAY' : 'HOME'}</span>
-              </div>
+            <div class="precheck-club-tactic-row">
+              <span class="precheck-formation-val mono">${formationKey}</span>
+              <span class="precheck-tactic-name"><strong style="color:#ffffff;">${myTacticShort}</strong></span>
+            </div>
+          </div>
+          <div class="precheck-vs-badge">VS</div>
+          <div class="precheck-club-box" style="${oppPreTheme.inlineVars || ''}" data-side="opp">
+            <div class="precheck-club-title-wrap">
+              <span class="precheck-venue-tag">${isHome ? 'A' : 'H'}</span>
+              <span class="precheck-club-ovr mono"><strong class="${typeof getOvrTierClass === 'function' ? getOvrTierClass(oppOvr) : ''}">${oppOvr}</strong></span>
+              <span class="precheck-club-name mono">${getClubShortCode(opponentClub || oppName)}</span>
+              ${getClubEmblemSvg(opponentClub || oppName, 22, 'precheck-emblem')}
+            </div>
+            <div class="precheck-club-form-row is-right">
               ${opponentClub && typeof buildFormDotsHtml === 'function' && typeof getClubRecentFormResults === 'function' ? buildFormDotsHtml(getClubRecentFormResults(opponentClub, 5), 'xs', 5) : ''}
             </div>
+            <div class="precheck-club-tactic-row is-right">
+              <span class="precheck-tactic-name">${oppTacticShort}</span>
+              <span class="precheck-formation-val mono">${oppFormationKey}</span>
+            </div>
           </div>
         </div>
-
-        <!-- 自チーム・相手チーム作戦比較（左：自チーム / 右：相手チーム） -->
-        <div class="precheck-tactics-bar">
-          <div style="display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:10px; padding:6px 4px; border-bottom:1px solid rgba(255,255,255,0.07);">
-            <div style="display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-width:0;">
-              <strong style="font-family:var(--font-display); font-variant-numeric:tabular-nums; color:#38bdf8; font-size:15px; line-height:1.15; white-space:nowrap;">${formationKey}</strong>
-              <strong style="color:#ffffff; font-size:12.5px; line-height:1.25; white-space:nowrap;">${tacticDef.name.split('（')[0].split('(')[0]}</strong>
-              <span class="accent-gold mono" style="font-size:10.5px; line-height:1.2; white-space:nowrap;">${tacticDef.badge}</span>
-            </div>
-            <div style="display:flex; flex-direction:column; align-items:flex-end; text-align:right; gap:2px; min-width:0;">
-              <strong style="font-family:var(--font-display); font-variant-numeric:tabular-nums; color:#38bdf8; font-size:15px; line-height:1.15; white-space:nowrap;">${oppFormationKey}</strong>
-              <strong style="color:#e2e8f0; font-size:12.5px; line-height:1.25; white-space:nowrap;">${oppTacticDef.name.split('（')[0].split('(')[0]}</strong>
-              <span class="accent-gold mono" style="font-size:10.5px; line-height:1.2; white-space:nowrap;">${oppTacticDef.badge}</span>
-            </div>
-          </div>
-          <div class="ui-kv-list">
-            <div class="ui-kv-row">
-              <div class="ui-kv-label accent-gold-bar">采配委任</div>
-              <div class="ui-kv-content" style="display:flex; align-items:center; justify-content:space-between; gap:4px 8px; flex-wrap:wrap;">
-                <span class="mono" style="font-size:11.5px; color:#cbd5e1; white-space:nowrap; flex-shrink:0;">${gameState.managerDelegationEnabled ? '監督一任モード' : 'GM手動編成'}</span>
-                <button type="button" class="btn-manager-delegation is-toggle-switch mono ${gameState.managerDelegationEnabled ? 'is-active' : ''}" id="btn-precheck-toggle-delegation" role="switch" aria-checked="${gameState.managerDelegationEnabled ? 'true' : 'false'}">
-                  <span class="delegation-toggle-label">監督一任</span>
-                  <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
-                </button>
-              </div>
-            </div>
-          </div>
-          ${(() => {
-            const natEval = typeof evaluateClubNationalityRules === 'function' ? evaluateClubNationalityRules(playerClub) : null;
-            if (natEval && natEval.isWarning) {
-              return `<div class="nationality-rule-warning" style="margin-top:6px;">登録枠超過ペナルティ中（シニア ${natEval.seniorCount}/${natEval.maxSenior}・非HG ${natEval.nonHgCount}/${natEval.maxNonHg}）: 本試合のベンチ枠が <strong>${natEval.effectiveMaxBench}名</strong> に制限されています。</div>`;
-            }
-            return '';
-          })()}
-        </div>
+        ${natWarnHtml}
       </div>
 
-      <!-- 右列：スタメン11名確認 -->
-      <div class="precheck-right-col">
-        <div class="precheck-starters-card">
-          <div class="precheck-starters-head">
-            <span class="flat-section-label mono" style="margin:0;">先発メンバー (11名)</span>
-            <span class="mono" style="font-size:10px;color:var(--text-muted);">適性・コンディション</span>
-          </div>
-          <div class="precheck-starters-list">
-            ${startersRowsHtml}
+      <div class="precheck-pitch-stage">
+        <div class="pitch-container precheck-pitch-container">
+          <svg class="pitch-lines-svg" viewBox="0 0 600 420" preserveAspectRatio="none" aria-hidden="true">
+            <rect x="16" y="22" width="568" height="384" fill="none" stroke="rgba(240, 242, 245, 0.28)" stroke-width="2" />
+            <path d="M 232 22 A 68 68 0 0 0 368 22" fill="none" stroke="rgba(240, 242, 245, 0.24)" stroke-width="1.8" />
+            <circle cx="300" cy="22" r="3.5" fill="rgba(240, 242, 245, 0.35)" />
+            <rect x="132" y="292" width="336" height="114" fill="none" stroke="rgba(240, 242, 245, 0.24)" stroke-width="1.8" />
+            <rect x="224" y="366" width="152" height="40" fill="none" stroke="rgba(240, 242, 245, 0.24)" stroke-width="1.6" />
+            <rect x="268" y="406" width="64" height="9" fill="rgba(240, 242, 245, 0.06)" stroke="rgba(240, 242, 245, 0.26)" stroke-width="1.5" />
+            <circle cx="300" cy="326" r="3" fill="rgba(240, 242, 245, 0.35)" />
+            <path d="M 241 292 A 68 68 0 0 1 359 292" fill="none" stroke="rgba(240, 242, 245, 0.22)" stroke-width="1.6" />
+            <path d="M 16 390 A 16 16 0 0 1 32 406" fill="none" stroke="rgba(240, 242, 245, 0.24)" stroke-width="1.6" />
+            <path d="M 568 406 A 16 16 0 0 1 584 390" fill="none" stroke="rgba(240, 242, 245, 0.24)" stroke-width="1.6" />
+          </svg>
+          <div class="pitch-direction-label mono">攻撃方向 ▲</div>
+          <div class="pitch-nodes-layer precheck-nodes-layer">
+            ${startersPitchNodesHtml}
           </div>
         </div>
       </div>
     </div>
   `;
 
+  if (typeof renderAvatarCanvases === 'function') {
+    renderAvatarCanvases(body);
+  }
+
   // イベントバインド
   const btnClose = document.getElementById('btn-close-precheck-modal');
   if (btnClose) {
     btnClose.onclick = () => closeMatchPrecheckModal(false);
-  }
-  const btnPrecheckDelegation = document.getElementById('btn-precheck-toggle-delegation');
-  if (btnPrecheckDelegation) {
-    btnPrecheckDelegation.onclick = () => {
-      toggleManagerDelegation();
-      openMatchPrecheckModal();
-    };
   }
   const btnGotoRoster = document.getElementById('btn-precheck-goto-roster');
   if (btnGotoRoster) {
