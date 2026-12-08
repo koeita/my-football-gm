@@ -31923,14 +31923,27 @@ button.hof-record-name {
    ========================================================= */
 .facility-illus-wrap {
   width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #13181d;
   overflow: hidden;
   border-radius: 3px;
 }
 
+.facility-illus-img,
 .facility-illus-svg {
   width: 100%;
-  height: auto;
+  height: 100%;
+  object-fit: cover;
   display: block;
+}
+
+.facility-popup-illus-wrap {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #13181d;
+  overflow: hidden;
+  border-radius: 4px;
+  margin-bottom: 12px;
 }
 
 .finance-cf-chart-wrap {
