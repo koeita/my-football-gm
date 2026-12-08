@@ -13793,6 +13793,8 @@ button.hidden,
 
   body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub-item .pitch-node-meta {
     display: flex !important;
+    justify-content: flex-start !important;
+    text-align: left !important;
   }
 
   body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-sub-box {
@@ -32600,6 +32602,16 @@ button.hof-record-name {
   padding: 8px 6px !important;
   font-size: 12px !important;
   white-space: nowrap !important;
+}
+
+.pitch-node.bench-sub-item .pitch-node-meta {
+  display: flex !important;
+  justify-content: flex-start !important;
+  text-align: left !important;
+}
+
+.pitch-node.bench-sub-item .pitch-node-pref {
+  text-align: left !important;
 }
 
 /* ==========================================
