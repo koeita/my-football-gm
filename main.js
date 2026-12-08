@@ -274,6 +274,8 @@ const gameState = {
   monthlyLedger: null,
   monthlyReports: [],
   pendingLineupConsultation: null,
+  gmLineupProposalMatchCount: 0,
+  trackedLineupProposals: [],
   totalPlayerMatchesPlayed: 0,
   lastConsultationMatchCount: 0,
   consultationSeq: 0,
@@ -1448,7 +1450,7 @@ function confirmPendingSetupBeforeSkip(onProceed, targetDayIndex = null) {
   if (hasCommercial) {
     btnDefs.push({
       label: 'スタジアム・興行を設定',
-      cls: hasSponsor ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm',
+      cls: 'btn btn-primary btn-sm',
       onClick: () => {
         if (typeof openCommercialSetupModal === 'function') openCommercialSetupModal();
       }
@@ -2108,6 +2110,101 @@ function buildRankDeltaHtml(curRank, prevRank) {
   return '';
 }
 
+function getClubRecentFormResults(club, maxCount = 5) {
+  if (!club) return [];
+  if (Array.isArray(club.recentForm) && club.recentForm.length > 0) {
+    return club.recentForm
+      .map(r => (r === 'W' || r === 'D' || r === 'L') ? r : null)
+      .filter(Boolean)
+      .slice(-maxCount);
+  }
+  const cid = club.id;
+  if (!cid || typeof gameState === 'undefined' || !gameState) return [];
+  const results = [];
+  const candidateSchedules = [];
+  if (Array.isArray(gameState.schedule)) candidateSchedules.push(gameState.schedule);
+  const comps = gameState.competitions || {};
+  ['championship', 'd2', 'd3', 'd4', 'leagueOne', 'leagueTwo'].forEach(k => {
+    if (comps[k] && Array.isArray(comps[k].schedule) && comps[k].schedule !== gameState.schedule) {
+      candidateSchedules.push(comps[k].schedule);
+    }
+  });
+  for (const sched of candidateSchedules) {
+    let foundInSched = false;
+    for (let w = 0; w < sched.length; w++) {
+      const round = sched[w];
+      if (!Array.isArray(round)) continue;
+      for (const m of round) {
+        if (!m || (!m.played && (m.homeScore === null || m.homeScore === undefined))) continue;
+        if (m.homeId !== cid && m.awayId !== cid) continue;
+        if (typeof m.homeScore !== 'number' || typeof m.awayScore !== 'number') continue;
+        foundInSched = true;
+        const myG = m.homeId === cid ? m.homeScore : m.awayScore;
+        const oppG = m.homeId === cid ? m.awayScore : m.homeScore;
+        results.push(myG > oppG ? 'W' : (myG < oppG ? 'L' : 'D'));
+      }
+    }
+    if (foundInSched) break;
+  }
+  return results.slice(-maxCount);
+}
+
+function buildFormDotsHtml(results = [], size = 'sm', maxSlots = 5) {
+  const list = Array.isArray(results) ? results.slice(-maxSlots) : [];
+  const dotsHtml = [];
+  for (let i = 0; i < maxSlots; i++) {
+    const res = i < list.length ? list[i] : null;
+    if (res === 'W') {
+      dotsHtml.push(`<span class="form-dot is-w" title="勝"></span>`);
+    } else if (res === 'D') {
+      dotsHtml.push(`<span class="form-dot is-d" title="分"></span>`);
+    } else if (res === 'L') {
+      dotsHtml.push(`<span class="form-dot is-l" title="敗"></span>`);
+    } else {
+      dotsHtml.push(`<span class="form-dot is-empty" aria-hidden="true"></span>`);
+    }
+  }
+  return `<span class="form-dots-row size-${size}" aria-label="直近成績">${dotsHtml.join('')}</span>`;
+}
+
+function getRingGaugeColorByPct(pct) {
+  const v = Number(pct) || 0;
+  if (v >= 70) return { color: '#2ecc71', textClass: 'accent-green' };
+  if (v >= 40) return { color: '#facc15', textClass: 'accent-gold' };
+  return { color: '#ef4444', textClass: 'text-danger' };
+}
+
+function buildMiniRingGaugeSvg(value, max = 100, color = 'auto', size = 30) {
+  const safeMax = Math.max(1, Number(max) || 100);
+  const pct = Math.max(0, Math.min(1, (Number(value) || 0) / safeMax));
+  const resolvedColor = (!color || color === 'auto') ? getRingGaugeColorByPct(pct * 100).color : color;
+  const strokeW = 3;
+  const r = (size / 2) - strokeW;
+  const cx = size / 2;
+  const cy = size / 2;
+  const circ = 2 * Math.PI * r;
+  const dash = +(circ * pct).toFixed(2);
+  const gap = +(circ - dash).toFixed(2);
+  return `
+    <svg class="mini-ring-svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="${strokeW}" />
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${resolvedColor}" stroke-width="${strokeW}" stroke-linecap="round"
+        stroke-dasharray="${dash} ${gap}" transform="rotate(-90 ${cx} ${cy})" />
+    </svg>
+  `.trim();
+}
+
+function getClubStarterAvgOvrSafe(club) {
+  if (!club) return 70;
+  const plist = Array.isArray(club.players) ? club.players.filter(p => p && !p.isRetired) : [];
+  if (plist.length === 0) return Math.round(club.ovr || 70);
+  const starters = plist.filter(p => p.isStarter);
+  const pool = starters.length >= 11
+    ? starters.slice(0, 11)
+    : [...plist].sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a)).slice(0, 11);
+  return Math.round(pool.reduce((s, p) => s + getPlayerOverallRating(p), 0) / Math.max(1, pool.length));
+}
+
 function renderOfficeOverview() {
   const panelEl = document.getElementById('office-overview-panel');
   const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
@@ -2164,46 +2261,20 @@ function renderOfficeOverview() {
   const netCls = cf.estNetAnnual >= 0 ? 'accent-green' : 'text-danger';
   const netTxt = `${cf.estNetSign}${formatMoney(cf.estNetAnnual)}`;
   const boardVal = Math.round(playerClub.boardConfidence ?? 75);
-  const boardCls = boardVal >= 70 ? 'accent-green' : (boardVal >= 45 ? 'accent-gold' : 'text-danger');
+  const boardStyle = getRingGaugeColorByPct(boardVal);
+  const boardCls = boardStyle.textClass;
+  const boardColor = boardStyle.color;
   const famVal = Math.round(playerClub.tacticalFamiliarity ?? 75);
-  const famCls = famVal >= 80 ? 'accent-green' : (famVal >= 60 ? 'accent-gold' : 'text-danger');
+  const famStyle = getRingGaugeColorByPct(famVal);
+  const famCls = famStyle.textClass;
+  const famColor = famStyle.color;
   const chemVal = Math.round(playerClub.teamChemistry ?? 75);
-  const chemCls = chemVal >= 80 ? 'accent-green' : (chemVal >= 60 ? 'accent-gold' : 'text-danger');
+  const chemStyle = getRingGaugeColorByPct(chemVal);
+  const chemCls = chemStyle.textClass;
+  const chemColor = chemStyle.color;
+  const cfRevPct = clamp(Math.round(cf.revBarPct ?? 50), 8, 92);
   const targetRankTxt = playerClub.targetRank ? `目標 ${playerClub.targetRank}位` : '';
   const overviewDeltaHtml = buildRankDeltaHtml(pIdx + 1, playerClub.prevRank);
-  const totalLeagueMatches = Math.max(1, (sorted.length - 1) * 2);
-  const playedMatches = playerClub.played || 0;
-  const seasonProgressPct = clamp(Math.round((playedMatches / totalLeagueMatches) * 100), 0, 100);
-  const targetRankNum = playerClub.targetRank || 10;
-  const currentRankNum = pIdx + 1;
-  const targetBoundaryClub = sorted[Math.min(sorted.length - 1, Math.max(0, targetRankNum - 1))];
-  const nextBelowTargetClub = targetRankNum < sorted.length ? sorted[targetRankNum] : null;
-  let objStatusText = `開幕前（目標 ${targetRankNum}位以内）`;
-  let objStatusClass = '';
-  let objBarColor = '#64748b';
-  if (playedMatches > 0) {
-    if (currentRankNum <= targetRankNum) {
-      if (gameState.isSeasonOver || playedMatches >= totalLeagueMatches) {
-        objStatusText = `目標達成（第${currentRankNum}位）`;
-      } else {
-        const marginPts = nextBelowTargetClub ? Math.max(0, (playerClub.pts || 0) - (nextBelowTargetClub.pts || 0)) : 0;
-        objStatusText = (nextBelowTargetClub && marginPts > 0) ? `達成圏内 · 余裕 +${marginPts}pt` : '達成圏内';
-      }
-      objStatusClass = 'is-on-track';
-      objBarColor = '#2ecc71';
-    } else {
-      if (gameState.isSeasonOver || playedMatches >= totalLeagueMatches) {
-        objStatusText = `目標未達（第${currentRankNum}位）`;
-        objStatusClass = 'is-behind';
-        objBarColor = '#e74c3c';
-      } else {
-        const gapPts = targetBoundaryClub ? Math.max(0, (targetBoundaryClub.pts || 0) - (playerClub.pts || 0)) : 0;
-        objStatusText = `目標圏外 · 差 ${gapPts}pt`;
-        objStatusClass = gapPts <= 6 ? 'is-close' : 'is-behind';
-        objBarColor = gapPts <= 6 ? '#f39c12' : '#e74c3c';
-      }
-    }
-  }
 
   panelEl.innerHTML = `
     <div class="office-overview-head">
@@ -2235,31 +2306,46 @@ function renderOfficeOverview() {
         </tbody>
       </table>
     </div>
-    <div class="office-objective-strip">
-      <div class="office-objective-top">
-        <span class="office-objective-status ${objStatusClass}">${objStatusText}</span>
-        <span class="office-objective-played mono">消化 ${playedMatches}/${totalLeagueMatches}試合</span>
-      </div>
-      <div class="office-objective-bar">
-        <div class="office-objective-fill" style="width:${seasonProgressPct}%; background:${objBarColor};"></div>
-      </div>
-    </div>
     <div class="office-overview-metrics">
-      <button type="button" class="office-metric-item" data-office-jump="finance" title="財務画面を開く">
-        <span class="office-metric-label">今季予測</span>
-        <strong class="office-metric-val mono ${netCls}">${netTxt}</strong>
+      <button type="button" class="office-metric-item is-cf" data-office-jump="finance" title="財務画面を開く">
+        <div class="office-metric-text">
+          <span class="office-metric-label">今季予測</span>
+          <strong class="office-metric-val mono ${netCls}">${netTxt}</strong>
+        </div>
+        <div class="office-metric-cf-bar" aria-hidden="true">
+          <span class="cf-bar-rev" style="width:${cfRevPct}%;"></span>
+          <span class="cf-bar-exp" style="width:${100 - cfRevPct}%;"></span>
+        </div>
       </button>
-      <div class="office-metric-item" data-glossary-key="board_confidence" role="button" tabindex="0">
-        <span class="office-metric-label">理事会評価</span>
-        <strong class="office-metric-val mono ${boardCls}">${boardVal}%</strong>
+      <div class="office-metric-item is-ring" data-glossary-key="board_confidence" role="button" tabindex="0">
+        <div class="office-metric-ring-wrap">
+          ${buildMiniRingGaugeSvg(boardVal, 100, boardColor, 30)}
+          <span class="office-metric-ring-val mono ${boardCls}" style="color:${boardColor};">${boardVal}</span>
+        </div>
+        <div class="office-metric-text">
+          <span class="office-metric-label">理事会評価</span>
+          <strong class="office-metric-val mono ${boardCls}" style="color:${boardColor};">${boardVal}%</strong>
+        </div>
       </div>
-      <div class="office-metric-item" data-glossary-key="tactical_penetration" role="button" tabindex="0">
-        <span class="office-metric-label">戦術浸透</span>
-        <strong class="office-metric-val mono ${famCls}">${famVal}%</strong>
+      <div class="office-metric-item is-ring" data-glossary-key="tactical_penetration" role="button" tabindex="0">
+        <div class="office-metric-ring-wrap">
+          ${buildMiniRingGaugeSvg(famVal, 100, famColor, 30)}
+          <span class="office-metric-ring-val mono ${famCls}" style="color:${famColor};">${famVal}</span>
+        </div>
+        <div class="office-metric-text">
+          <span class="office-metric-label">戦術浸透</span>
+          <strong class="office-metric-val mono ${famCls}" style="color:${famColor};">${famVal}%</strong>
+        </div>
       </div>
-      <div class="office-metric-item" data-glossary-key="team_chemistry" role="button" tabindex="0">
-        <span class="office-metric-label">チーム連携</span>
-        <strong class="office-metric-val mono ${chemCls}">${chemVal}%</strong>
+      <div class="office-metric-item is-ring" data-glossary-key="team_chemistry" role="button" tabindex="0">
+        <div class="office-metric-ring-wrap">
+          ${buildMiniRingGaugeSvg(chemVal, 100, chemColor, 30)}
+          <span class="office-metric-ring-val mono ${chemCls}" style="color:${chemColor};">${chemVal}%</strong>
+        </div>
+        <div class="office-metric-text">
+          <span class="office-metric-label">チーム連携</span>
+          <strong class="office-metric-val mono ${chemCls}" style="color:${chemColor};">${chemVal}%</strong>
+        </div>
       </div>
     </div>
   `;
@@ -2374,7 +2460,8 @@ function renderWeeklySchedule() {
       const oppCode = getClubShortCode(oppClub);
       const compBadge = matchInfo.compCode ? `${matchInfo.compCode} ` : '';
       const badgeCls = matchInfo.compCode ? `badge-comp-${matchInfo.compCode.toLowerCase()}` : '';
-      eventHtml = `<span class="day-event-badge day-event-match ${badgeCls}">${compBadge}vs ${oppCode} (${isHome ? 'H' : 'A'})</span>`;
+      const oppEmblem = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(oppClub, 15, 'weekly-opp-emblem') : '';
+      eventHtml = `<span class="day-event-badge day-event-match ${badgeCls}">${oppEmblem}<span class="day-event-match-text">${compBadge}vs ${oppCode} (${isHome ? 'H' : 'A'})</span></span>`;
     } else if (day.isTransferDeadline) {
       eventHtml = `<span class="day-event-badge day-event-market">市場最終日</span>`;
     } else if ((gameState.calendarVersion >= 2 && day.isIntlBreak) || (gameState.calendarVersion < 2 && (day.isIntlBreak || (day.month === 9 && day.day >= 4 && day.day <= 8) || (day.month === 10 && day.day >= 9 && day.day <= 13) || (day.month === 11 && day.day >= 13 && day.day <= 17) || (day.month === 3 && day.day >= 19 && day.day <= 24)))) {
@@ -6130,7 +6217,7 @@ function openContractNegotiationModal(playerId) {
     demandedFee: 0,
     failCount,
     round: 1,
-    maxRounds: rivalInfo ? 3 : 4,
+    maxRounds: 4,
     completed: isRefused,
     statusType,
     statusMessage
@@ -10913,6 +11000,13 @@ function handleGmDutyAction(actionKey) {
     return;
   }
 
+  if (actionKey === 'open-gm-lineup-proposal') {
+    if (typeof openGmLineupProposalModal === 'function') {
+      openGmLineupProposalModal();
+    }
+    return;
+  }
+
   if (actionKey && actionKey.startsWith('open-retirement-consult:')) {
     const pid = actionKey.slice('open-retirement-consult:'.length);
     if (pid && typeof openRetirementConsultationModal === 'function') {
@@ -11726,6 +11820,8 @@ function startNextSeason() {
   gameState.pendingMegaOffer = null;
   gameState.pendingGmJobOffers = [];
   gameState.pendingLineupConsultation = null;
+  gameState.gmLineupProposalMatchCount = 0;
+  gameState.trackedLineupProposals = [];
   gameState.pendingRetirementConsultations = [];
   if (typeof getAllManagedLeagueClubs === 'function') {
     for (const mc of getAllManagedLeagueClubs()) {
@@ -13030,11 +13126,14 @@ function renderStandings() {
           const rankBadgeClass = rank === 1 ? 'rank-badge rank-1' : 'rank-badge';
           const rankDeltaHtml = buildRankDeltaHtml(rank, club.prevRank);
           const gdSign = club.gd > 0 ? `+${club.gd}` : `${club.gd}`;
+          const formDots = (club.played || 0) > 0 && typeof buildFormDotsHtml === 'function'
+            ? buildFormDotsHtml(getClubRecentFormResults(club, 5), 'xs', 5)
+            : '';
 
           return `
             <tr class="${rowClass}">
               <td class="col-rank"><span class="rank-cell-inner"><span class="${rankBadgeClass}">${rank}</span>${rankDeltaHtml}</span></td>
-              <td class="col-team"><span class="team-cell-wrap">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-text">${club.name}</span></span></td>
+              <td class="col-team"><span class="team-cell-wrap">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-main"><span class="team-name-text">${club.name}</span>${formDots}</span></span></td>
               <td class="col-num col-played">${club.played}</td>
               <td class="col-num col-won">${club.won}</td>
               <td class="col-num col-drawn">${club.drawn}</td>
@@ -13091,11 +13190,14 @@ function renderStandings() {
               ? 'zone-uel'
               : (relCount > 0 && rank > sorted.length - relCount ? 'zone-relegation-p2' : ''));
           const rowClass = [club.isPlayer ? 'row-player-club' : '', zoneClass].filter(Boolean).join(' ');
+          const formDots = (club.played || 0) > 0 && typeof buildFormDotsHtml === 'function'
+            ? buildFormDotsHtml(getClubRecentFormResults(club, 5), 'xs', 5)
+            : '';
 
           return `
             <tr class="${rowClass}">
               <td class="col-rank"><span class="rank-cell-inner"><span class="${rankBadgeClass}">${rank}</span>${rankDeltaHtml}</span></td>
-              <td class="col-team"><span class="team-cell-wrap">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-text">${club.name}</span></span></td>
+              <td class="col-team"><span class="team-cell-wrap">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-main"><span class="team-name-text">${club.name}</span>${formDots}</span></span></td>
               <td class="col-num col-played">${club.played || 0}</td>
               <td class="col-num col-won">${club.won || 0}</td>
               <td class="col-num col-drawn">${club.drawn || 0}</td>
@@ -13335,8 +13437,8 @@ const LEAGUE_STATS_CATEGORIES = {
     mainColHeader: '平均評価',
     getScore: (p, apps) => (apps >= 2 ? (p.totalRating / apps) : 0),
     formatScore: (val) => {
-      const info = typeof getRatingTierInfo === 'function' ? getRatingTierInfo(val) : { textClass: 'rat-text-mid', text: val.toFixed(2) };
-      return `<strong class="${info.textClass}">${val.toFixed(2)}</strong>`;
+      const info = typeof getRatingTierInfo === 'function' ? getRatingTierInfo(val) : { textClass: 'rat-text-mid', text: val.toFixed(1) };
+      return `<strong class="${info.textClass}">${val.toFixed(1)}</strong>`;
     },
     secondaryColHeader: 'G / A',
     formatSecondary: (p) => `<strong>${p.goals || 0}G / ${p.assists || 0}A</strong>`
@@ -13448,8 +13550,10 @@ function resolveStatsCompetitionAndRenderNav() {
   return { compKey, compGroup, compShortLabel, compFullLabel };
 }
 function renderLeagueStats(catKey = 'goals') {
-  currentLeagueStatsCategory = catKey;
-  const config = LEAGUE_STATS_CATEGORIES[catKey] || LEAGUE_STATS_CATEGORIES.goals;
+  const allowedStatsCats = ['goals', 'assists', 'ratings', 'cleansheets', 'moms'];
+  const normalizedCat = allowedStatsCats.includes(catKey) ? catKey : 'goals';
+  currentLeagueStatsCategory = normalizedCat;
+  const config = LEAGUE_STATS_CATEGORIES[normalizedCat] || LEAGUE_STATS_CATEGORIES.goals;
   const { compKey, compShortLabel, compFullLabel } = resolveStatsCompetitionAndRenderNav();
 
   const subtitleEl = document.getElementById('stats-panel-subtitle');
@@ -13459,18 +13563,16 @@ function renderLeagueStats(catKey = 'goals') {
   if (subtitleEl) subtitleEl.textContent = 'TOP 10';
 
   const catSelect = document.getElementById('stats-category-select');
-  if (catSelect) catSelect.value = catKey;
+  if (catSelect) catSelect.value = normalizedCat;
 
   if (theadEl) {
     theadEl.innerHTML = `
       <tr>
         <th class="col-rank">順位</th>
-        <th class="col-pos">POS</th>
+        <th class="col-pos">適性</th>
         <th class="col-name">選手名</th>
         <th class="col-team">所属クラブ</th>
-        <th class="col-num">出場</th>
         <th class="col-num">${config.mainColHeader}</th>
-        <th class="col-num">${config.secondaryColHeader}</th>
       </tr>
     `;
   }
@@ -13512,7 +13614,7 @@ function renderLeagueStats(catKey = 'goals') {
       if (config.filter && !config.filter(compViewPlayer)) continue;
       const apps = compViewPlayer.appearances;
       const avgRating = apps > 0 ? (compViewPlayer.totalRating / apps).toFixed(1) : 'N/A';
-      const score = catKey === 'ratings'
+      const score = normalizedCat === 'ratings'
         ? (apps >= minAppsForRating ? (compViewPlayer.totalRating / apps) : 0)
         : config.getScore(compViewPlayer, apps);
 
@@ -13551,19 +13653,61 @@ function renderLeagueStats(catKey = 'goals') {
 
   const top10 = allPlayers.slice(0, 10);
   const hasData = top10.length > 0 && top10[0].score > 0;
+  const podiumEl = document.getElementById('stats-podium-strip');
 
   if (!hasData) {
+    if (podiumEl) {
+      podiumEl.innerHTML = '';
+      podiumEl.classList.add('hidden');
+    }
     const matchKind = compKey === 'preseasonCup' ? 'プレシーズン親善杯 (WCT)' : `${compFullLabel}の試合`;
     tbody.innerHTML = `
       <tr>
-        <td colspan="7" class="empty-log-message">まだ${compShortLabel}における${config.mainColHeader}の記録がありません。${matchKind}が進行するとリアルタイム集計されます。</td>
+        <td colspan="5" class="empty-log-message">まだ${compShortLabel}における${config.mainColHeader}の記録がありません。${matchKind}が進行するとリアルタイム集計されます。</td>
       </tr>
     `;
     return;
   }
 
-  tbody.innerHTML = top10.map((item, idx) => {
-    const rank = idx + 1;
+  if (podiumEl) {
+    const top3 = top10.slice(0, 3);
+    podiumEl.classList.remove('hidden');
+    podiumEl.innerHTML = top3.map((item, idx) => {
+      const rankNum = idx + 1;
+      const pCtx = findPlayerWithContextById(item.player.id);
+      const clubObj = (pCtx && pCtx.club) || item.clubName;
+      const bustHtml = typeof getPlayerBustHtml === 'function'
+        ? getPlayerBustHtml(item.player, clubObj, 'stats-podium-bust')
+        : getPlayerAvatarHtml(item.player, clubObj, 'avatar-md');
+      const embHtml = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(clubObj, 14, 'stats-podium-emblem') : '';
+      return `
+        <div class="stats-podium-item is-rank-${rankNum} ${item.isPlayerClub ? 'is-my-club' : ''}" role="button" tabindex="0" data-profile-id="${item.player.id}" title="${escapeCommHtml(item.player.name)} の詳細を表示">
+          <div class="stats-podium-rank mono">#${rankNum}</div>
+          <div class="stats-podium-portrait-wrap">
+            ${bustHtml}
+          </div>
+          <div class="stats-podium-info">
+            <div class="stats-podium-name">${escapeCommHtml(item.player.name)}</div>
+            <div class="stats-podium-club">${embHtml}<span>${escapeCommHtml(item.clubName)}</span></div>
+          </div>
+          <div class="stats-podium-score mono">${config.formatScore(item.score, item.player)}</div>
+        </div>
+      `;
+    }).join('');
+    podiumEl.querySelectorAll('[data-profile-id]').forEach(el => {
+      el.addEventListener('click', () => {
+        if (el.dataset.profileId && typeof openPlayerProfileModal === 'function') {
+          openPlayerProfileModal(el.dataset.profileId);
+        }
+      });
+    });
+    if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(podiumEl);
+  }
+
+  const tableRows = podiumEl ? top10.slice(3) : top10;
+  const rankBase = podiumEl ? 4 : 1;
+  tbody.innerHTML = tableRows.map((item, idx) => {
+    const rank = rankBase + idx;
     const rankClass = rank === 1 ? 'rank-badge rank-1' : (rank <= 3 ? 'rank-badge rank-2' : 'rank-badge');
     const rowClass = item.isPlayerClub ? 'row-player-club' : '';
 
@@ -13576,10 +13720,8 @@ function renderLeagueStats(catKey = 'goals') {
             ${getPlayerAvatarHtml(item.player, null, 'avatar-sm table-avatar')}${item.player.name}
           </button>
         </td>
-        <td class="col-team"><span class="team-cell-wrap">${getClubEmblemSvg(item.clubName, 18, 'scorers-emblem')}<span class="team-name-text">${item.clubName}</span></span></td>
-        <td class="col-num">${item.apps}</td>
+        <td class="col-team"><span class="team-cell-wrap">${getClubEmblemSvg(item.clubName, 16, 'scorers-emblem')}<span class="team-name-text">${item.clubName}</span></span></td>
         <td class="col-num">${config.formatScore(item.score, item.player)}</td>
-        <td class="col-num">${config.formatSecondary(item.player, item.avgRating)}</td>
       </tr>
     `;
   }).join('');
@@ -14296,6 +14438,157 @@ if (typeof window !== 'undefined' && !window.__pitchMarqueeResizeBound) {
 /**
  * クラブ戦術方針の描画
  */
+function buildTacticDiagramSvg(tacticKey) {
+  const key = normalizeTacticKey(tacticKey);
+  const w = 220;
+  const h = 128;
+  // 左が自陣ゴール、右が敵陣ゴール（攻撃方向: 左 -> 右）
+  const basePitch = `
+    <rect x="2" y="2" width="216" height="124" rx="4" fill="#17281e" stroke="rgba(255,255,255,0.22)" stroke-width="1.2"/>
+    <line x1="110" y1="2" x2="110" y2="126" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+    <circle cx="110" cy="64" r="18" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+    <rect x="2" y="26" width="32" height="76" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+    <rect x="186" y="26" width="32" height="76" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+    <rect x="2" y="46" width="11" height="36" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
+    <rect x="207" y="46" width="11" height="36" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
+  `;
+  const arrowDef = `
+    <defs>
+      <marker id="tac-arr-green" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+        <path d="M0,0 L6,3 L0,6 z" fill="#2ecc71"/>
+      </marker>
+      <marker id="tac-arr-red" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+        <path d="M0,0 L6,3 L0,6 z" fill="#f87171"/>
+      </marker>
+      <marker id="tac-arr-gold" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+        <path d="M0,0 L6,3 L0,6 z" fill="#facc15"/>
+      </marker>
+      <marker id="tac-arr-cyan" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+        <path d="M0,0 L6,3 L0,6 z" fill="#38bdf8"/>
+      </marker>
+    </defs>
+  `;
+  const drawNodes = (pts, fill = '#2ecc71') => pts.map(([x, y]) =>
+    `<circle cx="${x}" cy="${y}" r="4.2" fill="${fill}" stroke="#0f1418" stroke-width="1.3"/>`
+  ).join('');
+
+  let overlay = '';
+  if (key === 'gegenpress') {
+    overlay = `
+      <rect x="122" y="8" width="90" height="112" rx="4" fill="rgba(239,68,68,0.14)" stroke="rgba(239,68,68,0.45)" stroke-dasharray="3 2" stroke-width="1"/>
+      <line x1="92" y1="8" x2="92" y2="120" stroke="rgba(248,113,113,0.45)" stroke-dasharray="4 3" stroke-width="1.2"/>
+      <path d="M132,36 L174,30" stroke="#f87171" stroke-width="1.8" marker-end="url(#tac-arr-red)"/>
+      <path d="M132,64 L182,64" stroke="#f87171" stroke-width="2" marker-end="url(#tac-arr-red)"/>
+      <path d="M132,92 L174,98" stroke="#f87171" stroke-width="1.8" marker-end="url(#tac-arr-red)"/>
+      ${drawNodes([[20,64],[88,26],[88,52],[88,76],[88,102],[122,36],[122,64],[122,92],[152,24],[158,64],[152,104]], '#ef4444')}
+    `;
+  } else if (key === 'counter') {
+    overlay = `
+      <rect x="26" y="18" width="52" height="92" rx="4" fill="rgba(250,204,21,0.10)" stroke="rgba(250,204,21,0.4)" stroke-dasharray="3 2" stroke-width="1"/>
+      <path d="M56,62 Q115,38 178,44" fill="none" stroke="#facc15" stroke-width="2" marker-end="url(#tac-arr-gold)"/>
+      <path d="M72,88 Q125,84 182,78" fill="none" stroke="#facc15" stroke-width="1.6" stroke-dasharray="4 2" marker-end="url(#tac-arr-gold)"/>
+      ${drawNodes([[16,64],[36,28],[36,52],[36,76],[36,100],[64,32],[64,64],[64,96],[126,28],[138,64],[126,100]], '#f59e0b')}
+    `;
+  } else if (key === 'wingplay') {
+    overlay = `
+      <rect x="34" y="6" width="164" height="24" rx="3" fill="rgba(56,189,248,0.14)"/>
+      <rect x="34" y="98" width="164" height="24" rx="3" fill="rgba(56,189,248,0.14)"/>
+      <path d="M74,18 L174,18 Q190,26 180,54" fill="none" stroke="#38bdf8" stroke-width="1.9" marker-end="url(#tac-arr-cyan)"/>
+      <path d="M74,110 L174,110 Q190,102 180,74" fill="none" stroke="#38bdf8" stroke-width="1.9" marker-end="url(#tac-arr-cyan)"/>
+      ${drawNodes([[16,64],[58,20],[54,50],[54,78],[58,108],[108,20],[102,64],[108,108],[156,18],[168,64],[156,110]], '#38bdf8')}
+    `;
+  } else if (key === 'parkthebus') {
+    overlay = `
+      <rect x="20" y="14" width="52" height="100" rx="4" fill="rgba(168,85,247,0.16)" stroke="rgba(192,132,252,0.55)" stroke-width="1.2"/>
+      <path d="M78,20 L78,108" stroke="#c084fc" stroke-width="2" stroke-dasharray="4 3"/>
+      <path d="M76,64 L132,64" stroke="rgba(192,132,252,0.75)" stroke-width="1.4" stroke-dasharray="3 3"/>
+      ${drawNodes([[14,64],[32,22],[32,43],[32,64],[32,85],[32,106],[58,28],[58,52],[58,76],[58,100],[106,64]], '#a855f7')}
+    `;
+  } else {
+    // possession
+    overlay = `
+      <ellipse cx="116" cy="64" rx="48" ry="38" fill="rgba(46,204,113,0.12)" stroke="rgba(46,204,113,0.38)" stroke-dasharray="3 2" stroke-width="1"/>
+      <path d="M74,40 L114,50 L114,78 L74,88 Z" fill="none" stroke="rgba(46,204,113,0.55)" stroke-width="1.3" stroke-dasharray="3 2"/>
+      <path d="M118,50 L158,38" stroke="#2ecc71" stroke-width="1.7" marker-end="url(#tac-arr-green)"/>
+      <path d="M118,78 L158,90" stroke="#2ecc71" stroke-width="1.7" marker-end="url(#tac-arr-green)"/>
+      <path d="M116,64 L168,64" stroke="#2ecc71" stroke-width="1.9" marker-end="url(#tac-arr-green)"/>
+      ${drawNodes([[18,64],[64,22],[64,50],[64,78],[64,106],[106,38],[104,64],[106,90],[150,28],[156,64],[150,100]], '#2ecc71')}
+    `;
+  }
+
+  return `
+    <svg class="tactic-diagram-svg" viewBox="0 0 ${w} ${h}" aria-label="戦術陣形図">
+      ${arrowDef}
+      ${basePitch}
+      ${overlay}
+    </svg>
+  `.trim();
+}
+
+function getTacticProfileMeters(tacticKey) {
+  const key = normalizeTacticKey(tacticKey);
+  const map = {
+    possession: { line: 72, press: 64, width: 68, summary: '中盤トライアングルで主導権を握り、ショートパスで崩す' },
+    gegenpress: { line: 88, press: 94, width: 70, summary: '高い最終ラインと即時奪回で敵陣からショートカウンター' },
+    counter:    { line: 34, press: 44, width: 58, summary: '自陣でブロックを敷き、奪取直後に前線へ鋭く縦パス' },
+    wingplay:   { line: 64, press: 58, width: 92, summary: '両サイドレーンを広く使い、タッチライン際からクロス供給' },
+    parkthebus: { line: 20, press: 26, width: 42, summary: 'ペナルティエリア前に二層ブロックを築き中央を徹底封鎖' }
+  };
+  return map[key] || map.possession;
+}
+
+function renderTacticsVisualPreview(tacticKey) {
+  const box = document.getElementById('tactics-visual-preview');
+  if (!box) return;
+  const key = normalizeTacticKey(tacticKey);
+  const def = TACTICS_DEFINITIONS[key] || TACTICS_DEFINITIONS.possession;
+  const m = getTacticProfileMeters(key);
+  const label = typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(key) : def.name;
+  const tacticTagsMap = {
+    possession: ['支配率重視', '失点減', 'パス主体'],
+    gegenpress: ['前線奪取', '決定機UP', 'スタミナ1.3倍'],
+    counter: ['快足速攻', '強豪キラー', '省エネ'],
+    wingplay: ['両翼クロス', '中央崩し', 'クロス重視'],
+    parkthebus: ['徹底堅守', '失点激減', '引き分け狙い']
+  };
+  const tagCls = key === 'possession' ? 'tag-pos' : (key === 'gegenpress' ? 'tag-red' : (key === 'counter' ? 'tag-gold' : (key === 'wingplay' ? 'tag-cyan' : 'tag-purple')));
+  const tagsHtml = (tacticTagsMap[key] || []).map(t => `<span class="tactic-mini-tag ${tagCls}">${escapeCommHtml(t)}</span>`).join('');
+  box.innerHTML = `
+    <div class="tactics-preview-pitch-wrap">
+      ${buildTacticDiagramSvg(key)}
+      <span class="tactics-preview-dir mono">ATTACK DIRECTION →</span>
+    </div>
+    <div class="tactics-preview-meta">
+      <div class="tactics-preview-head">
+        <strong class="tactics-preview-title">${escapeCommHtml(label)}</strong>
+        <span class="tactics-preview-badge mono">${escapeCommHtml(def.badge || '')}</span>
+      </div>
+      <div class="tactics-preview-aim-effect">
+        <div class="tactics-ae-row"><span class="tactics-ae-label">狙い</span><span class="tactics-ae-val">${escapeCommHtml(def.aim || m.summary)}</span></div>
+        <div class="tactics-ae-row"><span class="tactics-ae-label">効果</span><span class="tactics-ae-val is-effect">${escapeCommHtml(def.effect || '')}</span></div>
+      </div>
+      <div class="tactics-preview-tags">${tagsHtml}</div>
+      <div class="tactic-meters-list">
+        <div class="tactic-meter-row">
+          <span class="tactic-meter-label">ライン高</span>
+          <span class="tactic-meter-track"><span class="tactic-meter-fill is-green" style="width:${m.line}%"></span></span>
+          <span class="tactic-meter-num mono">${m.line}</span>
+        </div>
+        <div class="tactic-meter-row">
+          <span class="tactic-meter-label">プレス強度</span>
+          <span class="tactic-meter-track"><span class="tactic-meter-fill is-gold" style="width:${m.press}%"></span></span>
+          <span class="tactic-meter-num mono">${m.press}</span>
+        </div>
+        <div class="tactic-meter-row">
+          <span class="tactic-meter-label">攻撃幅</span>
+          <span class="tactic-meter-track"><span class="tactic-meter-fill is-cyan" style="width:${m.width}%"></span></span>
+          <span class="tactic-meter-num mono">${m.width}</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderTacticsOverview() {
   const playerClub = getPlayerClub();
   if (!playerClub) return;
@@ -14307,6 +14600,7 @@ function renderTacticsOverview() {
   document.querySelectorAll('.tactics-guide-item[data-tactic-card]').forEach(card => {
     card.classList.toggle('active-guide', card.dataset.tacticCard === currentTactic);
   });
+  renderTacticsVisualPreview(currentTactic);
   const tacticDef = TACTICS_DEFINITIONS[currentTactic];
   if (tacticDef) {
     const badge = document.getElementById('current-tactic-badge');
@@ -14524,7 +14818,8 @@ function renderRoster() {
     const pMoraleSt = typeof getPlayerMoraleStatus === 'function'
       ? getPlayerMoraleStatus(p)
       : { val: (p.morale ?? 75), label: '良好', color: '#a3e635', reasonLabel: '' };
-    const moraleCellHtml = `<span class="mono font-bold" style="color:${pMoraleSt.color}; white-space:nowrap;" title="士気: ${pMoraleSt.val}/100 (${pMoraleSt.label}${pMoraleSt.reasonLabel ? '・' + pMoraleSt.reasonLabel : ''})">${pMoraleSt.val}</span>`;
+    const moralePct = Math.max(0, Math.min(100, Number(pMoraleSt.val) || 0));
+    const moraleCellHtml = `<span class="roster-cond-cell is-bar-only" title="士気: ${pMoraleSt.val}/100 (${pMoraleSt.label}${pMoraleSt.reasonLabel ? '・' + pMoraleSt.reasonLabel : ''})" aria-label="士気 ${pMoraleSt.val}"><span class="roster-mini-bar is-solo" aria-hidden="true"><span class="roster-mini-fill" style="width:${Math.max(6, moralePct)}%;background:${pMoraleSt.color};"></span></span></span>`;
     const formCellHtml = typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(p) : '';
     const loanInBadge = p.loanStatus?.isLoan ? '<span class="sub-badge badge-loan">LOAN</span>' : '';
     const loanOutBadge = p.loanStatus?.isLoanOut ? `<span class="sub-badge badge-loanout">レンタル中(${p.loanStatus.toClubName})</span>` : '';
@@ -15935,12 +16230,28 @@ function renderYouthScoutingPanel() {
         return `
           <div class="youth-report-card">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+              <div style="display:flex; align-items:center; gap:7px; min-width:0;">
+                ${typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(y, club, 'avatar-sm table-avatar') : ''}
                 <span class="pos-tag pos-${y.pos}">${y.pos}</span>
                 <strong style="font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${y.fullName || y.name}</strong>
               </div>
               <span class="mono font-bold wage-nowrap" style="display:inline-flex; align-items:center; gap:6px;"><span class="ovr-cell-badge ${getOvrTierClass(ovr)}" style="font-size:12.5px;">OVR ${ovr}</span><span class="${yPotCls}" style="font-size:14px; font-weight:900;">POT ${yPot}</span></span>
             </div>
+            ${(() => {
+              const potCapMap = { S: 94, A: 87, B: 80, C: 73, D: 66, E: 58 };
+              const potEst = Math.max(ovr + 3, potCapMap[yPot] || 78);
+              const curPct = clamp(Math.round((ovr / 99) * 100), 10, 96);
+              const potPct = clamp(Math.round((potEst / 99) * 100), curPct, 99);
+              return `
+                <div class="youth-pot-bar-row">
+                  <span class="youth-pot-bar-label mono">現在 ${ovr} → 潜在 ${potEst}</span>
+                  <div class="youth-pot-bar-track" aria-hidden="true">
+                    <span class="youth-pot-bar-pot" style="width:${potPct}%;"></span>
+                    <span class="youth-pot-bar-cur" style="width:${curPct}%;"></span>
+                  </div>
+                </div>
+              `;
+            })()}
             <div class="mono text-muted" style="font-size:10.5px; display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
               <span>${flag} ${nat}</span> · <span>${y.age}歳</span>${footHtml ? ` · <span class="profile-meta-foot">${footHtml}</span>` : ''} · <span>${y.scoutRegionName || '発掘'}</span>
             </div>
@@ -16070,6 +16381,7 @@ function renderYouthScoutingPanel() {
       renderYouthScoutingPanel();
     });
   });
+  if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(container);
 }
 
 /**
@@ -16425,6 +16737,19 @@ function renderGmDuties() {
     };
   }
   duties.push(optionalDuty);
+  if (!gameState.isSeasonOver && !gameState.isGameOver && playerClub && playerClub.manager) {
+    const usedProps = Number(gameState.gmLineupProposalMatchCount || 0);
+    const remProps = Math.max(0, 2 - usedProps);
+    duties.push({
+      level: 'optional',
+      badge: '任意',
+      title: '監督へ選手起用を提案',
+      desc: remProps > 0
+        ? `次戦に向けて先発入れ替えを監督へ協議（残り${remProps}/2件）`
+        : '次戦までの起用提案枠（2件）は使用済みです',
+      action: 'open-gm-lineup-proposal'
+    });
+  }
 
   const levels = duties.map(d => d.level);
   window._lastGmDutySummary = { count: duties.length, levels };
@@ -16502,6 +16827,164 @@ function renderGmDuties() {
 /**
  * 経営画面内の財務・予算ダッシュボードを描画する
  */
+function buildFinanceCashflowChartSvg(reports) {
+  if (!Array.isArray(reports) || reports.length === 0) return '';
+  const ordered = [...reports].slice(0, 6).reverse();
+  const w = 320;
+  const h = 92;
+  const padL = 8;
+  const padR = 8;
+  const padT = 12;
+  const padB = 20;
+  const innerW = w - padL - padR;
+  const innerH = h - padT - padB;
+  const n = ordered.length;
+  const fundsList = ordered.map(r => Number(r.endFunds || 0));
+  const netList = ordered.map(r => Number(r.netBalance || 0));
+  const minF = Math.min(...fundsList);
+  const maxF = Math.max(...fundsList);
+  const spanF = Math.max(100, maxF - minF);
+  const maxAbsNet = Math.max(100, ...netList.map(v => Math.abs(v)));
+
+  const baseMidY = padT + innerH * 0.58;
+  const barsSvg = ordered.map((r, i) => {
+    const xCenter = n === 1 ? padL + innerW / 2 : padL + (i / (n - 1)) * innerW;
+    const net = Number(r.netBalance || 0);
+    const barH = Math.max(2, Math.round((Math.abs(net) / maxAbsNet) * (innerH * 0.34)));
+    const barY = net >= 0 ? (baseMidY - barH) : baseMidY;
+    const fill = net >= 0 ? 'rgba(46,204,113,0.45)' : 'rgba(231,76,60,0.45)';
+    const lbl = `${r.month}月`;
+    return `
+      <rect x="${(xCenter - 8).toFixed(1)}" y="${barY.toFixed(1)}" width="16" height="${barH}" rx="1.5" fill="${fill}"/>
+      <text x="${xCenter.toFixed(1)}" y="${h - 5}" text-anchor="middle" fill="#8b949e" font-size="9" font-family="monospace">${lbl}</text>
+    `;
+  }).join('');
+
+  const pts = ordered.map((r, i) => {
+    const x = n === 1 ? padL + innerW / 2 : padL + (i / (n - 1)) * innerW;
+    const ratio = (Number(r.endFunds || 0) - minF) / spanF;
+    const y = padT + (1 - ratio) * (innerH * 0.72);
+    return { x: +x.toFixed(1), y: +y.toFixed(1), f: Number(r.endFunds || 0) };
+  });
+
+  const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ');
+  const dotsSvg = pts.map(p =>
+    `<circle cx="${p.x}" cy="${p.y}" r="2.8" fill="#facc15" stroke="#14171c" stroke-width="1.2"/>`
+  ).join('');
+
+  return `
+    <div class="finance-cf-chart-wrap">
+      <div class="finance-cf-chart-legend mono">
+        <span><i class="cf-dot is-funds"></i>月末残高推移</span>
+        <span><i class="cf-dot is-pos"></i>黒字 / <i class="cf-dot is-neg"></i>赤字月</span>
+      </div>
+      <svg class="finance-cf-chart-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-label="月次収支推移チャート">
+        <line x1="${padL}" y1="${baseMidY.toFixed(1)}" x2="${w - padR}" y2="${baseMidY.toFixed(1)}" stroke="rgba(255,255,255,0.12)" stroke-dasharray="3 2" stroke-width="1"/>
+        ${barsSvg}
+        ${n >= 2 ? `<path d="${linePath}" fill="none" stroke="#facc15" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+        ${dotsSvg}
+      </svg>
+    </div>
+  `.trim();
+}
+
+function getFacilityIllustrationSvg(facilityKey, level = 1, maxLevel = 5) {
+  const lv = clamp(Number(level) || 1, 1, maxLevel);
+  const w = 220;
+  const h = 84;
+  if (facilityKey === 'stadium') {
+    const roofLit = lv >= 2 ? '#2ecc71' : '#475569';
+    const floodLights = lv >= 3;
+    const upperTier = lv >= 4;
+    const jumbotron = lv >= 5;
+    return `
+      <svg class="facility-illus-svg" viewBox="0 0 ${w} ${h}" aria-label="商業設備 Lv.${lv}">
+        <rect x="0" y="0" width="${w}" height="${h}" rx="3" fill="#13181d"/>
+        <line x1="10" y1="74" x2="210" y2="74" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
+        <rect x="52" y="56" width="116" height="18" fill="#1b3a26" stroke="rgba(46,204,113,0.4)" stroke-width="1"/>
+        ${upperTier ? `<polygon points="24,38 196,38 184,56 36,56" fill="#232b34" stroke="#64748b" stroke-width="1"/>` : ''}
+        <polygon points="34,48 186,48 176,58 44,58" fill="#2d3748" stroke="${roofLit}" stroke-width="1.2"/>
+        <rect x="34" y="58" width="18" height="16" fill="#1e242b" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+        <rect x="168" y="58" width="18" height="16" fill="#1e242b" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+        ${floodLights ? `
+          <line x1="30" y1="74" x2="30" y2="16" stroke="#94a3b8" stroke-width="2"/>
+          <rect x="23" y="13" width="14" height="5" rx="1" fill="#facc15"/>
+          <line x1="190" y1="74" x2="190" y2="16" stroke="#94a3b8" stroke-width="2"/>
+          <rect x="183" y="13" width="14" height="5" rx="1" fill="#facc15"/>
+        ` : ''}
+        ${jumbotron ? `
+          <rect x="86" y="18" width="48" height="14" rx="2" fill="#0f172a" stroke="#2ecc71" stroke-width="1.2"/>
+          <rect x="91" y="22" width="16" height="6" fill="#2ecc71"/>
+          <rect x="111" y="22" width="18" height="2" fill="#cbd5e1"/>
+          <rect x="111" y="26" width="12" height="2" fill="#64748b"/>
+        ` : ''}
+      </svg>
+    `.trim();
+  }
+  if (facilityKey === 'training') {
+    const hasGym = lv >= 2;
+    const hasDome = lv >= 3;
+    const hasTower = lv >= 4;
+    const hasNight = lv >= 5;
+    return `
+      <svg class="facility-illus-svg" viewBox="0 0 ${w} ${h}" aria-label="練習施設 Lv.${lv}">
+        <rect x="0" y="0" width="${w}" height="${h}" rx="3" fill="#13181d"/>
+        <line x1="10" y1="74" x2="210" y2="74" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
+        <rect x="22" y="58" width="96" height="16" rx="2" fill="#183925" stroke="#2ecc71" stroke-width="1"/>
+        <line x1="70" y1="58" x2="70" y2="74" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+        <circle cx="70" cy="66" r="4" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+        ${hasGym ? `
+          <rect x="128" y="46" width="54" height="28" fill="#1f2730" stroke="#64748b" stroke-width="1.1"/>
+          <rect x="134" y="53" width="10" height="7" fill="#38bdf8" opacity="0.7"/>
+          <rect x="148" y="53" width="10" height="7" fill="#38bdf8" opacity="0.7"/>
+          <rect x="162" y="53" width="10" height="7" fill="#38bdf8" opacity="0.7"/>
+        ` : ''}
+        ${hasDome ? `
+          <path d="M126,46 Q155,24 184,46 Z" fill="#27323f" stroke="#2ecc71" stroke-width="1.1"/>
+        ` : ''}
+        ${hasTower ? `
+          <line x1="194" y1="74" x2="194" y2="24" stroke="#94a3b8" stroke-width="2"/>
+          <rect x="187" y="20" width="14" height="7" rx="1" fill="#38bdf8"/>
+        ` : ''}
+        ${hasNight ? `
+          <line x1="26" y1="58" x2="26" y2="20" stroke="#94a3b8" stroke-width="1.8"/>
+          <circle cx="26" cy="18" r="4" fill="#facc15"/>
+          <line x1="114" y1="58" x2="114" y2="20" stroke="#94a3b8" stroke-width="1.8"/>
+          <circle cx="114" cy="18" r="4" fill="#facc15"/>
+        ` : ''}
+      </svg>
+    `.trim();
+  }
+  // scouting
+  const monitors = clamp(lv, 1, 5);
+  const nodesCount = clamp(lv + 1, 2, 6);
+  const nodeCoords = [[42,24],[88,18],[132,26],[172,20],[64,40],[154,42]].slice(0, nodesCount);
+  const netLines = nodeCoords.slice(1).map(([nx, ny], idx) => {
+    const [px, py] = nodeCoords[idx];
+    return `<line x1="${px}" y1="${py}" x2="${nx}" y2="${ny}" stroke="rgba(56,189,248,0.45)" stroke-width="1.1" stroke-dasharray="3 2"/>`;
+  }).join('');
+  const netDots = nodeCoords.map(([nx, ny], idx) =>
+    `<circle cx="${nx}" cy="${ny}" r="${idx === 0 ? 3.5 : 2.8}" fill="${idx < lv ? '#2ecc71' : '#38bdf8'}"/>`
+  ).join('');
+  const screenXs = [36, 68, 100, 132, 164].slice(0, monitors);
+  const screensSvg = screenXs.map(sx => `
+    <rect x="${sx}" y="52" width="24" height="16" rx="1.5" fill="#0f172a" stroke="#38bdf8" stroke-width="1"/>
+    <line x1="${sx + 4}" y1="62" x2="${sx + 10}" y2="57" stroke="#2ecc71" stroke-width="1.2"/>
+    <line x1="${sx + 10}" y1="57" x2="${sx + 16}" y2="60" stroke="#2ecc71" stroke-width="1.2"/>
+    <line x1="${sx + 16}" y1="60" x2="${sx + 20}" y2="55" stroke="#facc15" stroke-width="1.2"/>
+  `).join('');
+  return `
+    <svg class="facility-illus-svg" viewBox="0 0 ${w} ${h}" aria-label="スカウト網 Lv.${lv}">
+      <rect x="0" y="0" width="${w}" height="${h}" rx="3" fill="#13181d"/>
+      <ellipse cx="110" cy="30" rx="82" ry="20" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+      ${netLines}
+      ${netDots}
+      <line x1="20" y1="73" x2="200" y2="73" stroke="rgba(255,255,255,0.16)" stroke-width="1.5"/>
+      ${screensSvg}
+    </svg>
+  `.trim();
+}
+
 function renderFinanceBudgetPanel() {
   const root = document.getElementById('finance-budget-dashboard-root');
   if (!root) return;
@@ -16706,33 +17189,41 @@ function renderFinanceBudgetPanel() {
         <div class="finance-two-col" style="margin-top: 10px;">
           <div class="finance-flat-list">
             <div class="finance-group-caption">収入内訳</div>
-            <div class="finance-flat-row">
-              <span class="finance-row-label">ホーム興行見込（${homeMatches}試合）</span>
-              <span class="finance-row-val mono accent-green">+${formatMoney(estHomeAnnual)}</span>
-            </div>
-            <div class="finance-flat-row">
-              <span class="finance-row-label">アウェイ放映権（${awayMatches}試合）</span>
-              <span class="finance-row-val mono accent-green">+${formatMoney(estAwayTvAnnual)}</span>
-            </div>
-            <div class="finance-flat-row">
-              <span class="finance-row-label">スポンサー年額</span>
-              <span class="finance-row-val mono accent-green">+${formatMoney(sponsorAnnual)}</span>
-            </div>
-            <div class="finance-flat-row">
-              <span class="finance-row-label">リーグ・欧州分配見込</span>
-              <span class="finance-row-val mono accent-green">+${formatMoney(tvSolidarity)}</span>
-            </div>
+            ${[
+              { label: `ホーム興行見込（${homeMatches}試合）`, val: estHomeAnnual },
+              { label: `アウェイ放映権（${awayMatches}試合）`, val: estAwayTvAnnual },
+              { label: 'スポンサー年額', val: sponsorAnnual },
+              { label: 'リーグ・欧州分配見込', val: tvSolidarity }
+            ].map(item => {
+              const share = estAdjRev > 0 ? clamp(Math.round((Math.max(0, item.val) / estAdjRev) * 100), 2, 100) : 0;
+              return `
+                <div class="finance-flat-row has-bar">
+                  <div class="finance-row-top">
+                    <span class="finance-row-label">${item.label}</span>
+                    <span class="finance-row-val mono accent-green">+${formatMoney(item.val)}</span>
+                  </div>
+                  <div class="finance-row-bar-track"><span class="finance-row-bar-fill is-green" style="width:${share}%"></span></div>
+                </div>
+              `;
+            }).join('')}
           </div>
           <div class="finance-flat-list">
             <div class="finance-group-caption">支出内訳</div>
-            <div class="finance-flat-row">
-              <span class="finance-row-label">年間人件費（52週換算）</span>
-              <span class="finance-row-val mono text-danger">-${formatMoney(summary.annualPayroll)}</span>
-            </div>
-            <div class="finance-flat-row">
-              <span class="finance-row-label">施設・クラブ運営費</span>
-              <span class="finance-row-val mono text-danger">-${formatMoney(estOpCost)}</span>
-            </div>
+            ${[
+              { label: '年間人件費（52週換算）', val: summary.annualPayroll, isOut: true },
+              { label: '施設・クラブ運営費', val: estOpCost, isOut: true }
+            ].map(item => {
+              const share = estGrossExp > 0 ? clamp(Math.round((Math.max(0, item.val) / estGrossExp) * 100), 2, 100) : 0;
+              return `
+                <div class="finance-flat-row has-bar">
+                  <div class="finance-row-top">
+                    <span class="finance-row-label">${item.label}</span>
+                    <span class="finance-row-val mono text-danger">-${formatMoney(item.val)}</span>
+                  </div>
+                  <div class="finance-row-bar-track"><span class="finance-row-bar-fill is-danger" style="width:${share}%"></span></div>
+                </div>
+              `;
+            }).join('')}
             ${instAnnualNet !== 0 ? `
               <div class="finance-flat-row">
                 <span class="finance-row-label">分割払い精算予定</span>
@@ -16809,6 +17300,7 @@ function renderFinanceBudgetPanel() {
           <span class="finance-section-note mono">直近${reports.length}ヶ月</span>
         </div>
         ${reports.length > 0 ? `
+          ${buildFinanceCashflowChartSvg(reports)}
           <div class="finance-history-table-wrap">
             <table class="data-table finance-history-table">
               <thead>
@@ -17130,7 +17622,7 @@ function renderFacilitiesAndYouth() {
       const def = FACILITY_DEFINITIONS[key];
       const lv = f[key] || 1;
       const isMax = lv >= def.maxLevel;
-      const nextCost = isMax ? 0 : getFacilityUpgradeCost(facilityKey, lv);
+      const nextCost = isMax ? 0 : getFacilityUpgradeCost(key, lv);
       const canAfford = !isMax && playerClub.funds >= nextCost && !gameState.isGameOver && !gameState.isSimulating;
 
       let pipsHtml = '';
@@ -17148,6 +17640,9 @@ function renderFacilitiesAndYouth() {
 
       return `
         <div class="facility-card ${isMax ? 'facility-maxed' : ''}">
+          <div class="facility-illus-wrap">
+            ${getFacilityIllustrationSvg(key, lv, def.maxLevel)}
+          </div>
           <div class="facility-card-header">
             <div class="facility-header-left">
               <h3 class="facility-name">${def.name}</h3>
@@ -17509,7 +18004,7 @@ function getAttributeRankInfo(val) {
  * 選手カード用の六角形レーダーチャートSVGを生成する
  * 頂点順（時計回り・上から）：決定力、ドリブル、パス、守備、スピード、スタミナ
  */
-function buildPlayerHexagonChartSvg(attrs, scoutRanges = null) {
+function buildPlayerHexagonChartSvg(attrs, scoutRanges = null, compareMeta = null) {
   const axes = [
     { key: 'finishing', label: '決定力', val: attrs.finishing || 50, angleDeg: -90 },
     { key: 'dribbling', label: 'ドリブル', val: attrs.dribbling || 50, angleDeg: -30 },
@@ -17648,16 +18143,38 @@ function buildPlayerHexagonChartSvg(attrs, scoutRanges = null) {
     `;
   }).join('');
 
+  const comparePolyHtml = (compareMeta && compareMeta.attrs)
+    ? (() => {
+        const compPts = axes.map(a => {
+          const cv = Number(compareMeta.attrs[a.key] || 50);
+          const ratio = clamp(cv / 100, 0.12, 1.0);
+          const pt = getPoint(a.angleDeg, maxR * ratio);
+          return `${pt.x},${pt.y}`;
+        }).join(' ');
+        return `<polygon points="${compPts}" class="hex-compare-polygon" fill="rgba(56, 189, 248, 0.14)" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 2" />`;
+      })()
+    : '';
+  const compareLegendHtml = (compareMeta && compareMeta.attrs)
+    ? `
+      <div class="hex-compare-legend mono">
+        <span class="hex-legend-item"><i class="hex-legend-dot is-target"></i>対象選手</span>
+        <span class="hex-legend-item"><i class="hex-legend-dot is-bench"></i>自軍比較 (${escapeCommHtml(compareMeta.pos || '')}: ${escapeCommHtml(compareMeta.name || '')} · OVR ${compareMeta.ovr || '-'})</span>
+      </div>
+    `
+    : '';
+
   return `
     <div class="profile-hexagon-wrap">
       <svg viewBox="0 0 250 224" class="profile-hexagon-svg" role="img" aria-label="選手能力六角形チャート">
         ${gridPolygons}
         ${axisLines}
         ${rangeMaxPolyHtml}
+        ${comparePolyHtml}
         <polygon points="${dataPolyPts}" class="hex-data-polygon" />
         ${dataDots}
         ${labelsSvg}
       </svg>
+      ${compareLegendHtml}
     </div>
   `;
 }
@@ -18821,15 +19338,18 @@ function buildMarketPlayerComparisonBodyHtml(targetPlayer, scoutView, candPlayer
       }
     }
 
+    const leftWinCls = tBarVal > cv ? 'is-win' : (cv > tBarVal ? 'is-lose' : 'is-tie');
+    const rightWinCls = cv > tBarVal ? 'is-win' : (tBarVal > cv ? 'is-lose' : 'is-tie');
+
     return `
       <div class="compare-stat-row">
         <span class="compare-stat-val is-left mono">${tDisp}</span>
         <div class="compare-bar-track is-left">
-          <div class="compare-bar-fill is-target ${!isScouted ? 'is-estimated' : ''}" style="width:${tBarVal}%;"></div>
+          <div class="compare-bar-fill is-target ${leftWinCls} ${!isScouted ? 'is-estimated' : ''}" style="width:${tBarVal}%;"></div>
         </div>
         <span class="compare-stat-label">${label}</span>
         <div class="compare-bar-track is-right">
-          <div class="compare-bar-fill is-cand" style="width:${cv}%;"></div>
+          <div class="compare-bar-fill is-cand ${rightWinCls}" style="width:${cv}%;"></div>
         </div>
         <span class="compare-stat-val is-right mono">${cDisp}</span>
       </div>
@@ -20599,6 +21119,8 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
   gameState.expandedMessageId = null;
   gameState.monthlyReports = [];
   gameState.pendingLineupConsultation = null;
+  gameState.gmLineupProposalMatchCount = 0;
+  gameState.trackedLineupProposals = [];
   gameState.pendingSponsorSlots = [];
   gameState.sponsorDeadlineDayIndex = null;
   gameState.sponsorWindowClosed = false;
@@ -26182,6 +26704,27 @@ function renderBoardPsrSponsorPanel(club) {
       <div class="board-psr-card">
         <div class="board-psr-title mono" data-glossary-key="psr" role="button" tabindex="0">PSR財務規律（3年累積）</div>
         <div class="board-psr-main mono ${psr.isBreach ? 'text-danger' : 'accent-green'}">${formatMoney(psr.total3YrNet)}</div>
+        ${(() => {
+          const limitDef = typeof PSR_MAX_3YR_DEFICIT !== 'undefined' ? PSR_MAX_3YR_DEFICIT : -105000;
+          const minScale = limitDef * 1.3;
+          const maxScale = Math.abs(limitDef) * 0.8;
+          const curPct = clamp(Math.round(((psr.total3YrNet - minScale) / Math.max(1, maxScale - minScale)) * 100), 3, 97);
+          const limitPct = clamp(Math.round(((limitDef - minScale) / Math.max(1, maxScale - minScale)) * 100), 10, 50);
+          return `
+            <div class="board-psr-gauge-wrap" title="許容赤字ライン ${formatMoney(limitDef)}">
+              <div class="board-psr-gauge-track">
+                <span class="psr-zone-danger" style="width:${limitPct}%;"></span>
+                <span class="psr-zone-safe" style="width:${100 - limitPct}%;"></span>
+                <span class="psr-limit-line" style="left:${limitPct}%;"></span>
+                <span class="psr-marker ${psr.isBreach ? 'is-danger' : ''}" style="left:${curPct}%;"></span>
+              </div>
+              <div class="board-psr-gauge-labels mono">
+                <span class="text-danger">上限 ${formatMoney(limitDef)}</span>
+                <span class="accent-green">安全圏</span>
+              </div>
+            </div>
+          `;
+        })()}
         <div class="board-psr-sub mono">許容赤字上限: ${formatMoney(typeof PSR_MAX_3YR_DEFICIT !== 'undefined' ? PSR_MAX_3YR_DEFICIT : -105000)}</div>
         <div class="board-psr-sub">状態: ${sanctionText}</div>
         ${psrHistHtml}
@@ -27796,17 +28339,27 @@ function buildManagerConsultation(club) {
     }
   }
 
-  // 2. 成績不振スタメンの入れ替え提案 (M4)
+  // 2. 直近試合のパフォーマンス不振スタメン入れ替え提案 (M4)
   const underperformers = [...starters]
-    .filter(s => s.pos !== 'GK' && (s.appearances || 0) >= 3 && (s.avgRating || 6.5) < 6.45)
-    .sort((a, b) => (a.avgRating || 6.5) - (b.avgRating || 6.5));
-  for (const slumping of underperformers) {
+    .map(s => ({ player: s, perf: getPlayerRecentPerfSummary(s) }))
+    .filter(({ player, perf }) => {
+      if (perf.recentAvg !== null && perf.recentAvg < 6.20) return true;
+      if (perf.isConsecutiveSlump) return true;
+      return (player.appearances || 0) >= 3 && perf.seasonAvg !== null && perf.seasonAvg < 6.35 && perf.form < 44;
+    })
+    .sort((a, b) => {
+      const ra = a.perf.recentAvg !== null ? a.perf.recentAvg : (a.perf.seasonAvg || 6.5);
+      const rb = b.perf.recentAvg !== null ? b.perf.recentAvg : (b.perf.seasonAvg || 6.5);
+      return ra - rb;
+    });
+  for (const { player: slumping, perf: slumpPerf } of underperformers) {
     const slotPos = slumping.assignedPos || slumping.pos;
     const candidate = findBestFitReplacementCandidate(nonStarters, slotPos, [slumping.id]);
     if (candidate) {
-      const cOvr = getPlayerOverallRating(candidate);
-      const tOvr = getPlayerOverallRating(slumping);
-      const avgStr = (slumping.avgRating || 6.0).toFixed(2);
+      const refAvg = slumpPerf.recentAvg !== null ? slumpPerf.recentAvg : (slumpPerf.seasonAvg || 6.0);
+      const avgStr = refAvg.toFixed(2);
+      const candPerf = getPlayerRecentPerfSummary(candidate);
+      const candAvgStr = candPerf.recentAvg !== null ? candPerf.recentAvg.toFixed(2) : (candPerf.seasonAvg !== null ? candPerf.seasonAvg.toFixed(2) : '-');
       return {
         id: `consult_mgr_${Date.now()}`,
         kind: 'manager',
@@ -27814,14 +28367,14 @@ function buildManagerConsultation(club) {
         senderName: `${mgr.name} 監督`,
         topic: '起用法相談',
         title: `${mgr.name}監督：不振選手の先発入れ替え提案`,
-        speech: `GM、直近の試合で ${slumping.fullName || slumping.name}（平均評価 ${avgStr}）のパフォーマンスが上がってきていない。一度先発から外して、${slotPos} をこなせる ${candidate.fullName || candidate.name} にチャンスを与えたいのだがどうだろうか。`,
+        speech: `GM、直近の試合で ${slumping.fullName || slumping.name}（直近平均 ${avgStr} / 調子 ${slumpPerf.form}）のパフォーマンスが上がってきていない。一度先発から外して、${slotPos} をこなせる ${candidate.fullName || candidate.name} にチャンスを与えたいのだがどうだろうか。`,
         dutyTitle: `${mgr.name}監督の起用法相談`,
         dutyDesc: `${slumping.name} と ${candidate.name} の入れ替え相談`,
         outPlayerId: slumping.id,
         inPlayerId: candidate.id,
         detailRows: [
-          ['交代推奨 (OUT)', slumping.fullName || slumping.name],
-          ['起用推奨 (IN)', candidate.fullName || candidate.name]
+          ['交代推奨 (OUT)', `${slumping.fullName || slumping.name}（評価 ${avgStr}）`],
+          ['起用推奨 (IN)', `${candidate.fullName || candidate.name}（評価 ${candAvgStr} / OVR ${getPlayerOverallRating(candidate)}）`]
         ],
         acceptLabel: `監督案を採用（${candidate.name} を先発起用）`
       };
@@ -28512,6 +29065,17 @@ function buildLineupConsultationCandidate(club, forceType = null) {
 
 function showConsultationReplyModal(reply) {
   if (!reply || typeof showSecretaryModal !== 'function') return;
+  const resolvedActions = (Array.isArray(reply.actions) && reply.actions.length > 0)
+    ? reply.actions
+    : [
+        {
+          label: reply.buttonLabel || '確認',
+          className: 'btn btn-primary',
+          onClick: () => {
+            if (typeof renderAll === 'function') renderAll();
+          }
+        }
+      ];
   showSecretaryModal({
     speaker: reply.speaker || null,
     topic: reply.topic || '面談の返答',
@@ -28520,15 +29084,7 @@ function showConsultationReplyModal(reply) {
     speechPages: Array.isArray(reply.speechPages) ? reply.speechPages : null,
     detailHtml: reply.detailHtml || '',
     soundKey: reply.soundKey || null,
-    actions: [
-      {
-        label: reply.buttonLabel || '確認',
-        className: 'btn btn-primary',
-        onClick: () => {
-          if (typeof renderAll === 'function') renderAll();
-        }
-      }
-    ]
+    actions: resolvedActions
   });
 }
 
@@ -28678,12 +29234,23 @@ function resolveLineupConsultationDecision(consultation, decision) {
         if (outP && inP) {
           swapStarterWithCandidate(club, outP, inP);
           inP.morale = Math.min(100, (inP.morale || 75) + 8);
+          registerTrackedLineupProposal(club, outP, inP, { source: 'manager', isTrial: false, forced: false });
           addDailyLog(`【起用相談承認】${mgr ? mgr.name : '監督'}の推薦により #${inP.squadNumber || '-'} ${inP.name} をスタメンへ抜擢しました。`);
+          const followActions = consultation.scenario === 'M4'
+            ? [
+                {
+                  label: `${outP.name} のフォローへ進む`,
+                  className: 'btn btn-primary',
+                  onClick: () => presentDroppedStarterFollowupModal(club, outP, inP)
+                }
+              ]
+            : null;
           replyPayload = {
             speaker: mgr ? { kind: 'manager', person: mgr, name: mgr.name, roleLabel: '監督', club } : null,
             topic: '相談への返答',
             title: `${mgr ? mgr.name : '監督'}監督の返答`,
-            speech: `ありがとうございます。${inP.name} には今すぐ先発の準備を始めるよう伝えます。必ず期待に応えてくれるはずです。`
+            speech: `ありがとうございます。${inP.name} には今すぐ先発の準備を始めるよう伝えます。必ず期待に応えてくれるはずです。`,
+            actions: followActions
           };
         }
       }
@@ -28782,33 +29349,51 @@ function resolveLineupConsultationDecision(consultation, decision) {
         const inP = club.players.find(p => p.id === consultation.inPlayerId);
         if (outP && inP) {
           const slotPos = outP.assignedPos || outP.pos;
-          const fit = getPositionFitInfo(inP, slotPos);
-          const hasFit = hasUsablePositionFit(inP, slotPos);
-          const inScore = getPlayerOverallRating(inP) + (fit.type === 'main' ? 4 : (fit.type === 'sub' ? 0 : -15)) - (inP.fatigue || 0) * 0.15;
-          const outScore = getPlayerOverallRating(outP) - (outP.fatigue || 0) * 0.15;
-          const approved = hasFit && (
-            inScore >= outScore - 3
-            || (outP.fatigue || 0) >= 35
-            || (consultation.scenario === 'P3' && inScore >= outScore - 6)
-          );
-          if (approved) {
+          const evalRes = evaluateManagerLineupProposal(club, outP, inP, {
+            source: 'player_request',
+            scenario: consultation.scenario,
+            stance: consultation.scenario === 'P3' ? 'form_care' : 'hot_hand'
+          });
+          if (evalRes.decision === 'approve' || (evalRes.decision === 'conditional' && evalRes.score >= -0.8 && evalRes.hasFit)) {
+            const isTrial = evalRes.decision === 'conditional';
             swapStarterWithCandidate(club, outP, inP);
-            inP.morale = Math.min(100, (inP.morale || 75) + 10);
-            addDailyLog(`【監督判断・先発抜擢】GMからの伝達を受け、${mgr ? mgr.name : '監督'}監督が #${inP.squadNumber || '-'} ${inP.name} の先発起用を決めました。`);
+            inP.morale = Math.min(100, (inP.morale || 75) + (isTrial ? 7 : 10));
+            registerTrackedLineupProposal(club, outP, inP, { source: 'player_request', isTrial, forced: false });
+            addDailyLog(`【監督判断・${isTrial ? '試験先発' : '先発抜擢'}】GMからの伝達を受け、${mgr ? mgr.name : '監督'}監督が #${inP.squadNumber || '-'} ${inP.name} の${isTrial ? '1試合テスト先発' : '先発起用'}を決めました。`);
             replyPayload = {
               speaker: mgrSpeaker,
               topic: '監督からの回答',
-              title: `${mgr ? mgr.name : '監督'}監督の判断：先発抜擢を承認`,
-              speech: `GMから話を聞き、改めて練習での状態も確認しました。${slotPos} での適性も問題ないため、次戦は ${inP.name} をスタメンで試してみようと思います。`
+              title: isTrial
+                ? `${mgr ? mgr.name : '監督'}監督の判断：次戦1試合のテスト起用`
+                : `${mgr ? mgr.name : '監督'}監督の判断：先発抜擢を承認`,
+              speech: isTrial
+                ? `GMの進言も一理あります。${evalRes.reasonText} まずは次の1試合だけ ${slotPos} でテスト起用して見極めましょう。`
+                : `GMから話を聞き、改めて状態や成績を見直しました。${evalRes.reasonText} 次戦は ${inP.name} をスタメンで起用します。`,
+              actions: [
+                {
+                  label: `${outP.name} のフォローへ進む`,
+                  className: 'btn btn-primary',
+                  onClick: () => presentDroppedStarterFollowupModal(club, outP, inP)
+                }
+              ]
+            };
+          } else if (evalRes.decision === 'conditional') {
+            inP.morale = Math.min(100, Math.max(25, (inP.morale || 75) + 2));
+            addDailyLog(`【監督判断・途中出場起用】GMから伝達を受けた${mgr ? mgr.name : '監督'}監督は現行スタメンを維持し、#${inP.squadNumber || '-'} ${inP.name} にはベンチからの途中出場で機会を与える判断を下しました。`);
+            replyPayload = {
+              speaker: mgrSpeaker,
+              topic: '監督からの回答',
+              title: `${mgr ? mgr.name : '監督'}監督の判断：まずは途中出場で起用`,
+              speech: `GMの伝達は受け止めましたが、${evalRes.reasonText} いきなり先発は変えず、まずはベンチから途中出場で勝負強さを見せてもらうつもりです。`
             };
           } else {
-            inP.morale = Math.min(100, Math.max(25, (inP.morale || 75) + (consultation.scenario === 'P3' ? 2 : -2)));
-            addDailyLog(`【監督判断・先発見送り】GMから伝達を受けた${mgr ? mgr.name : '監督'}監督は、現行スタメン維持を判断し、#${inP.squadNumber || '-'} ${inP.name} には途中出場での準備を指示しました。`);
+            inP.morale = Math.min(100, Math.max(25, (inP.morale || 75) + (consultation.scenario === 'P3' ? -1 : -4)));
+            addDailyLog(`【監督判断・見送り】GMから伝達を受けた${mgr ? mgr.name : '監督'}監督は、現行の ${outP.name} を先発維持と判断しました（理由：${evalRes.summaryText}）。`);
             replyPayload = {
               speaker: mgrSpeaker,
               topic: '監督からの回答',
-              title: `${mgr ? mgr.name : '監督'}監督の判断：現状の先発を維持`,
-              speech: `GMの伝達は受け止めましたが、${slotPos} は現在の ${outP.name} の安定感が上回っています。${inP.name} にはまず途中出場から流れを変える役割でチャンスを与えるつもりです。`
+              title: `${mgr ? mgr.name : '監督'}監督の判断：起用提案を見送り`,
+              speech: `GM、今回はお受けできません。${evalRes.reasonText} ${inP.name} には練習からさらにアピールを続けてもらいます。`
             };
           }
         }
@@ -29185,6 +29770,7 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
   if (Array.isArray(playerClub.promisedNextMatchSwaps) && playerClub.promisedNextMatchSwaps.length > 0) {
     playerClub.promisedNextMatchSwaps = [];
   }
+  gameState.gmLineupProposalMatchCount = 0;
 
   const isHome = Boolean(matchData.isPlayerHome);
   const myScore = isHome ? (matchData.homeScore || 0) : (matchData.awayScore || 0);
@@ -29348,7 +29934,591 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
   if (typeof flushPendingMatchInjuryModals === 'function') {
     flushPendingMatchInjuryModals(false);
   }
+  if (!matchData.isPreseason && typeof evaluateTrackedLineupProposalsAfterMatch === 'function') {
+    evaluateTrackedLineupProposalsAfterMatch(playerClub, {
+      suppressModal: Boolean(suppressModal || isFastForwardingSeason || isSeasonClosing)
+    });
+  }
   checkAndTriggerLineupConsultation(matchData);
+}
+
+// ==========================================================================
+// 柔軟な選手起用提案（直近成績評価・監督承認/拒否分岐・GM提案モーダル・事後フィードバック）
+// ==========================================================================
+
+function getPlayerRecentPerfSummary(player) {
+  if (!player) {
+    return { recentAvg: null, lastRating: null, isConsecutiveSlump: false, seasonAvg: null, form: 50, ga: 0 };
+  }
+  const arr = Array.isArray(player.recentFormRatings)
+    ? player.recentFormRatings.map(v => Number(v)).filter(v => !Number.isNaN(v))
+    : [];
+  const last3 = arr.slice(-3);
+  const recentAvg = last3.length > 0 ? Number((last3.reduce((s, v) => s + v, 0) / last3.length).toFixed(2)) : null;
+  const lastRating = arr.length > 0 ? arr[arr.length - 1] : null;
+  const isConsecutiveSlump = arr.length >= 2 && arr[arr.length - 1] < 6.0 && arr[arr.length - 2] < 6.0;
+  const apps = Number(player.appearances || 0);
+  const seasonAvg = (apps > 0 && typeof player.totalRating === 'number')
+    ? Number((player.totalRating / apps).toFixed(2))
+    : null;
+  const form = typeof getPlayerFormValue === 'function' ? getPlayerFormValue(player) : (typeof player.form === 'number' ? player.form : 50);
+  const ga = (player.goals || 0) + (player.assists || 0);
+  return { recentAvg, lastRating, isConsecutiveSlump, seasonAvg, form, ga };
+}
+
+function getClubRecentTeamMomentum(club) {
+  const hist = (typeof gameState !== 'undefined' && gameState && Array.isArray(gameState.matchHistory))
+    ? gameState.matchHistory
+    : [];
+  const recent = hist.slice(-5);
+  let winStreak = 0;
+  let loseStreak = 0;
+  let recentPoints = 0;
+
+  for (let i = recent.length - 1; i >= 0; i--) {
+    const m = recent[i];
+    if (!m) continue;
+    const isHome = Boolean(m.isPlayerHome);
+    const myS = isHome ? (m.homeScore || 0) : (m.awayScore || 0);
+    const oppS = isHome ? (m.awayScore || 0) : (m.homeScore || 0);
+    if (myS > oppS) {
+      recentPoints += 3;
+      if (loseStreak === 0 && i === recent.length - 1 - winStreak) winStreak++;
+    } else if (myS === oppS) {
+      recentPoints += 1;
+    } else {
+      if (winStreak === 0 && i === recent.length - 1 - loseStreak) loseStreak++;
+    }
+  }
+  return { winStreak, loseStreak, recentPoints };
+}
+
+function evaluateManagerLineupProposal(club, outP, inP, context = {}) {
+  const slotPos = (outP && (outP.assignedPos || outP.pos)) || 'CM';
+  const fit = typeof getPositionFitInfo === 'function' ? getPositionFitInfo(inP, slotPos) : { type: 'main', factor: 1.0 };
+  const hasFit = typeof hasUsablePositionFit === 'function' ? hasUsablePositionFit(inP, slotPos) : true;
+  if (!outP || !inP || !hasFit) {
+    return {
+      decision: 'reject',
+      score: -12,
+      hasFit: false,
+      slotPos,
+      likelihoodLabel: '難色',
+      likelihoodTone: 'low',
+      summaryText: 'ポジション適性不足',
+      reasonText: `${inP ? inP.name : '候補選手'}は ${slotPos} への適性が不足しており、戦術バランスを保てないため見送ります。`
+    };
+  }
+
+  const outFit = typeof getPositionFitInfo === 'function' ? getPositionFitInfo(outP, slotPos) : { factor: 1.0 };
+  const outEff = getPlayerOverallRating(outP) * (outFit.factor || 1.0);
+  const inEff = getPlayerOverallRating(inP) * (fit.factor || 1.0);
+  const ovrDelta = inEff - outEff;
+
+  const outPerf = getPlayerRecentPerfSummary(outP);
+  const inPerf = getPlayerRecentPerfSummary(inP);
+  const outRef = outPerf.recentAvg !== null ? outPerf.recentAvg : (outPerf.seasonAvg !== null ? outPerf.seasonAvg : 6.6);
+  const inRef = inPerf.recentAvg !== null ? inPerf.recentAvg : (inPerf.seasonAvg !== null ? inPerf.seasonAvg : 6.5);
+
+  const ratingScore = (inRef - outRef) * 3.5 + (outPerf.isConsecutiveSlump ? 3.5 : 0) + (outRef < 6.20 ? 2.5 : 0);
+  const formScore = (inPerf.form - outPerf.form) * 0.14;
+
+  const outFatigue = outP.fatigue || 0;
+  const inFatigue = inP.fatigue || 0;
+  const fatigueBonus = (outFatigue >= 65 ? 5.5 : (outFatigue >= 55 ? 2.8 : (outFatigue >= 45 ? 1.0 : 0))) - (inFatigue >= 55 ? 2.5 : 0);
+
+  const momentum = getClubRecentTeamMomentum(club);
+  const momentumScore = momentum.winStreak >= 3 ? -3.5 : (momentum.winStreak === 2 ? -1.5 : (momentum.loseStreak >= 2 ? 3.0 : 0));
+
+  const mgr = club && club.manager ? club.manager : null;
+  const trust = mgr && typeof mgr.trust === 'number' ? mgr.trust : 75;
+  const trustScore = (trust - 65) * 0.08;
+
+  const stance = context.stance || 'form_care';
+  let stanceBonus = 0;
+  if (stance === 'form_care') {
+    stanceBonus = (outRef < 6.30 || outFatigue >= 50 || outPerf.form < 44) ? 2.2 : -1.2;
+  } else if (stance === 'hot_hand') {
+    stanceBonus = (inPerf.form >= 62 || inRef >= 6.80 || inEff >= outEff - 1) ? 2.2 : -1.0;
+  } else if (stance === 'youth_test') {
+    stanceBonus = ((inP.age || 25) <= 22 && momentum.winStreak < 3) ? 2.4 : -1.5;
+  }
+
+  const sourceMod = context.source === 'player_request' ? -0.5 : 0;
+  const rawScore = ovrDelta * 0.9 + ratingScore + formScore + fatigueBonus + momentumScore + trustScore + stanceBonus + sourceMod;
+  const score = Number(rawScore.toFixed(2));
+
+  let decision = 'reject';
+  let likelihoodLabel = '難色';
+  let likelihoodTone = 'low';
+  if (score >= 1.5) {
+    decision = 'approve';
+    likelihoodLabel = '高い';
+    likelihoodTone = 'high';
+  } else if (score >= -2.5) {
+    decision = 'conditional';
+    likelihoodLabel = '五分';
+    likelihoodTone = 'mid';
+  }
+
+  let reasonText = '';
+  let summaryText = '';
+  if (decision === 'approve') {
+    if (outPerf.isConsecutiveSlump || outRef < 6.20) {
+      summaryText = `${outP.name}の直近不振を考慮`;
+      reasonText = `${outP.name}の直近評価（${outRef.toFixed(2)}）が落ちており、${inP.name}を先発へ入れる理にかなっています。`;
+    } else if (outFatigue >= 55) {
+      summaryText = `${outP.name}の疲労ケア`;
+      reasonText = `${outP.name}の疲労（${outFatigue}）が溜まっているため、フレッシュな${inP.name}を先発起用するのは妥当です。`;
+    } else if (ovrDelta >= 1) {
+      summaryText = `${inP.name}の実力・調子優位`;
+      reasonText = `${inP.name}は${slotPos}の実効能力・調子ともに先発にふさわしい水準を示しています。`;
+    } else {
+      summaryText = '戦術・調子面の総合判断';
+      reasonText = `直近のコンディション差とチームの状況を踏まえ、${inP.name}を抜擢する価値があると判断しました。`;
+    }
+  } else if (decision === 'conditional') {
+    if (momentum.winStreak >= 2) {
+      summaryText = '連勝中のため慎重判断';
+      reasonText = `直近${momentum.winStreak}連勝中と結果が出ているため慎重になりたいところです。`;
+    } else if (ovrDelta < -1.5) {
+      summaryText = '実力差が僅差でテスト段階';
+      reasonText = `総合力ではまだ${outP.name}に一日の長がありますが、${inP.name}の勢いも見極めたい局面です。`;
+    } else {
+      summaryText = '拮抗した比較結果';
+      reasonText = `両者の評価と調子が拮抗しており、リスクを抑えつつ見極める必要があります。`;
+    }
+  } else {
+    if (momentum.winStreak >= 3) {
+      summaryText = `${momentum.winStreak}連勝中の現行布陣を優先`;
+      reasonText = `現在${momentum.winStreak}連勝中と結果が出ている中で、好調な${outP.name}を外す理由が乏しい状況です。`;
+    } else if (ovrDelta <= -3) {
+      summaryText = `実力差（${outP.name}が上位）`;
+      reasonText = `${slotPos}での実力差（OVR ${Math.round(outEff)} vs ${Math.round(inEff)}）が大きく、現時点で${outP.name}を外すと戦力が落ちます。`;
+    } else if (outRef >= 6.80 || outPerf.form >= 62) {
+      summaryText = `${outP.name}のパフォーマンス好調`;
+      reasonText = `${outP.name}が直近（評価 ${outRef.toFixed(2)}・調子 ${outPerf.form}）で安定した働きを見せており、先発を維持すべきです。`;
+    } else {
+      summaryText = '現行スタメンの安定感を重視';
+      reasonText = `現時点のパフォーマンスや疲労面を踏まえても、${outP.name}の継続起用がチームにとって最善です。`;
+    }
+  }
+
+  return { decision, score, hasFit, slotPos, likelihoodLabel, likelihoodTone, summaryText, reasonText };
+}
+
+function registerTrackedLineupProposal(club, outP, inP, opts = {}) {
+  if (!gameState || !club || !outP || !inP) return;
+  if (!Array.isArray(gameState.trackedLineupProposals)) gameState.trackedLineupProposals = [];
+  gameState.trackedLineupProposals = gameState.trackedLineupProposals.filter(x => x && x.inPlayerId !== inP.id);
+  gameState.trackedLineupProposals.push({
+    outPlayerId: outP.id,
+    outPlayerName: outP.name,
+    inPlayerId: inP.id,
+    inPlayerName: inP.name,
+    slotPos: outP.assignedPos || outP.pos,
+    source: opts.source || 'gm',
+    isTrial: Boolean(opts.isTrial),
+    forced: Boolean(opts.forced)
+  });
+}
+
+function presentDroppedStarterFollowupModal(club, outP, inP) {
+  if (!club || !outP || typeof showGmModal !== 'function') return;
+  const outName = outP.fullName || outP.name;
+  const outPerf = getPlayerRecentPerfSummary(outP);
+  const avgTxt = outPerf.recentAvg !== null ? outPerf.recentAvg.toFixed(2) : '-';
+  showGmModal({
+    category: '選手フォロー',
+    title: `先発を外れた ${outName} への対応`,
+    description: `${inP ? `${inP.name} の先発起用に伴い、` : ''}今回スタメンから外れた ${outP.pos} ${outName}（直近評価 ${avgTxt} / 調子 ${outPerf.form}）へクラブとしての声を掛けます。`,
+    actions: [
+      {
+        label: '休養・立て直しを伝える（士気低下を緩和）',
+        className: 'btn btn-primary',
+        onClick: () => {
+          outP.morale = clamp((outP.morale || 70) + 3, 25, 100);
+          outP.fatigue = Math.max(0, (outP.fatigue || 0) - 6);
+          addDailyLog(`【選手ケア】先発から外した #${outP.squadNumber || '-'} ${outP.name} に休養と期待を伝え、メンタルの落ち込みを抑えました。`);
+          if (typeof renderAll === 'function') renderAll();
+        }
+      },
+      {
+        label: 'ポジション競争を促す（奮起を促す）',
+        className: 'btn btn-secondary',
+        onClick: () => {
+          outP.form = clamp((outP.form || 50) + 5, 1, 99);
+          outP.morale = clamp((outP.morale || 70) - 3, 25, 100);
+          addDailyLog(`【競争意識喚起】先発から外れた #${outP.squadNumber || '-'} ${outP.name} に練習での奮起を促しました（調子+5）。`);
+          if (typeof renderAll === 'function') renderAll();
+        }
+      }
+    ]
+  });
+}
+
+let activeGmProposalStance = 'form_care';
+
+function bindGmLineupProposalModalEvents() {
+  const modal = document.getElementById('gm-lineup-proposal-modal');
+  if (!modal || modal._boundGmProposalEvents) return;
+  modal._boundGmProposalEvents = true;
+
+  const closeBtn = document.getElementById('btn-close-gm-prop-modal');
+  if (closeBtn) closeBtn.addEventListener('click', closeGmLineupProposalModal);
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeGmLineupProposalModal();
+  });
+
+  const outSel = document.getElementById('gm-prop-out-select');
+  const inSel = document.getElementById('gm-prop-in-select');
+  if (outSel) outSel.addEventListener('change', () => renderGmLineupProposalPreview(true));
+  if (inSel) inSel.addEventListener('change', () => renderGmLineupProposalPreview(false));
+
+  const stanceGroup = document.getElementById('gm-prop-stance-group');
+  if (stanceGroup) {
+    stanceGroup.querySelectorAll('.gm-prop-stance-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeGmProposalStance = btn.dataset.stance || 'form_care';
+        stanceGroup.querySelectorAll('.gm-prop-stance-btn').forEach(b => {
+          b.classList.toggle('is-active', b === btn);
+        });
+        renderGmLineupProposalPreview(false);
+      });
+    });
+  }
+
+  const submitBtn = document.getElementById('btn-submit-gm-lineup-proposal');
+  if (submitBtn) {
+    submitBtn.addEventListener('click', () => submitGmLineupProposal());
+  }
+}
+
+function closeGmLineupProposalModal() {
+  const modal = document.getElementById('gm-lineup-proposal-modal');
+  if (modal) modal.classList.add('hidden');
+  if (typeof setBodyModalLock === 'function') setBodyModalLock(false);
+}
+
+function openGmLineupProposalModal() {
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!club || !club.manager) {
+    if (typeof showToast === 'function') showToast('現在、提案先の監督が在任していません。', 'warning');
+    return;
+  }
+  bindGmLineupProposalModalEvents();
+
+  const outSel = document.getElementById('gm-prop-out-select');
+  const inSel = document.getElementById('gm-prop-in-select');
+  if (!outSel || !inSel) return;
+
+  const active = (club.players || []).filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+  const starters = active.filter(p => p.isStarter).sort((a, b) => (a.slotIndex || 0) - (b.slotIndex || 0));
+  const candidates = active.filter(p => !p.isStarter && (p.injuryDays || 0) === 0 && (p.injuryWeeks || 0) === 0 && !p.onIntlDuty)
+    .sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a));
+
+  if (starters.length === 0 || candidates.length === 0) {
+    if (typeof showToast === 'function') showToast('入れ替え可能な先発または控え選手が見つかりません。', 'warning');
+    return;
+  }
+
+  outSel.innerHTML = starters.map(p => {
+    const perf = getPlayerRecentPerfSummary(p);
+    const avgTxt = perf.recentAvg !== null ? perf.recentAvg.toFixed(1) : '-';
+    const pos = p.assignedPos || p.pos;
+    return `<option value="${p.id}">[${pos}] ${p.name} (OVR ${getPlayerOverallRating(p)} / 評価 ${avgTxt} / 疲労 ${p.fatigue || 0})</option>`;
+  }).join('');
+
+  // 不振または疲労のあるスタメンがいれば初期選択
+  const slumpStarter = starters.find(s => {
+    const pf = getPlayerRecentPerfSummary(s);
+    return (pf.recentAvg !== null && pf.recentAvg < 6.25) || (s.fatigue || 0) >= 50;
+  });
+  if (slumpStarter) outSel.value = slumpStarter.id;
+
+  activeGmProposalStance = 'form_care';
+  const stanceGroup = document.getElementById('gm-prop-stance-group');
+  if (stanceGroup) {
+    stanceGroup.querySelectorAll('.gm-prop-stance-btn').forEach(b => {
+      b.classList.toggle('is-active', b.dataset.stance === activeGmProposalStance);
+    });
+  }
+
+  renderGmLineupProposalPreview(true);
+
+  const modal = document.getElementById('gm-lineup-proposal-modal');
+  if (modal) modal.classList.remove('hidden');
+  if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+}
+
+function renderGmLineupProposalPreview(refreshInOptions = false) {
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  const outSel = document.getElementById('gm-prop-out-select');
+  const inSel = document.getElementById('gm-prop-in-select');
+  const quotaEl = document.getElementById('gm-prop-quota-label');
+  const compareEl = document.getElementById('gm-prop-compare-box');
+  const likeEl = document.getElementById('gm-prop-likelihood-box');
+  const submitBtn = document.getElementById('btn-submit-gm-lineup-proposal');
+  if (!club || !outSel || !inSel || !compareEl || !likeEl) return;
+
+  const used = Number((gameState && gameState.gmLineupProposalMatchCount) || 0);
+  const rem = Math.max(0, 2 - used);
+  if (quotaEl) quotaEl.textContent = `次戦残り ${rem}/2`;
+  if (submitBtn) submitBtn.disabled = rem <= 0;
+
+  const outP = (club.players || []).find(p => p && p.id === outSel.value);
+  const slotPos = outP ? (outP.assignedPos || outP.pos) : 'CM';
+
+  if (refreshInOptions) {
+    const candidates = (club.players || []).filter(p =>
+      p && !p.isRetired && !p.isStarter && !(p.loanStatus && p.loanStatus.isLoanOut) && (p.injuryDays || 0) === 0 && (p.injuryWeeks || 0) === 0 && !p.onIntlDuty
+    ).sort((a, b) => {
+      const fitA = hasUsablePositionFit(a, slotPos) ? 1 : 0;
+      const fitB = hasUsablePositionFit(b, slotPos) ? 1 : 0;
+      if (fitA !== fitB) return fitB - fitA;
+      return getPlayerOverallRating(b) - getPlayerOverallRating(a);
+    });
+    const prevIn = inSel.value;
+    inSel.innerHTML = candidates.map(p => {
+      const fit = getPositionFitInfo(p, slotPos);
+      const fitTxt = fit.type === 'main' ? '適' : (fit.type === 'sub' ? 'サブ' : '外');
+      const perf = getPlayerRecentPerfSummary(p);
+      const avgTxt = perf.recentAvg !== null ? perf.recentAvg.toFixed(1) : '-';
+      return `<option value="${p.id}">[${p.pos}/${fitTxt}] ${p.name} (OVR ${getPlayerOverallRating(p)} / 評価 ${avgTxt} / 調子 ${perf.form})</option>`;
+    }).join('');
+    if (prevIn && candidates.some(c => c.id === prevIn)) {
+      inSel.value = prevIn;
+    } else if (candidates[0]) {
+      inSel.value = candidates[0].id;
+    }
+  }
+
+  const inP = (club.players || []).find(p => p && p.id === inSel.value);
+  if (!outP || !inP) return;
+
+  const outPerf = getPlayerRecentPerfSummary(outP);
+  const inPerf = getPlayerRecentPerfSummary(inP);
+  const outFit = getPositionFitInfo(outP, slotPos);
+  const inFit = getPositionFitInfo(inP, slotPos);
+  const fitLabel = (f) => f.type === 'main' ? '本職' : (f.type === 'sub' ? 'サブ適性' : '適性外');
+
+  compareEl.innerHTML = `
+    <div class="gm-prop-compare-row">
+      <span class="gm-prop-compare-label">対象選手</span>
+      <div class="gm-prop-compare-vals">
+        <span class="gm-prop-val-out">${escapeCommHtml(outP.name)}</span>
+        <span class="gm-prop-val-arrow">→</span>
+        <span class="gm-prop-val-in">${escapeCommHtml(inP.name)}</span>
+      </div>
+    </div>
+    <div class="gm-prop-compare-row">
+      <span class="gm-prop-compare-label">総合 OVR</span>
+      <div class="gm-prop-compare-vals mono">
+        <span class="gm-prop-val-out">${getPlayerOverallRating(outP)} (${fitLabel(outFit)})</span>
+        <span class="gm-prop-val-arrow">→</span>
+        <span class="gm-prop-val-in">${getPlayerOverallRating(inP)} (${fitLabel(inFit)})</span>
+      </div>
+    </div>
+    <div class="gm-prop-compare-row">
+      <span class="gm-prop-compare-label">直近評価</span>
+      <div class="gm-prop-compare-vals mono">
+        <span class="gm-prop-val-out">${outPerf.recentAvg !== null ? outPerf.recentAvg.toFixed(2) : (outPerf.seasonAvg !== null ? outPerf.seasonAvg.toFixed(2) : '-')}</span>
+        <span class="gm-prop-val-arrow">→</span>
+        <span class="gm-prop-val-in">${inPerf.recentAvg !== null ? inPerf.recentAvg.toFixed(2) : (inPerf.seasonAvg !== null ? inPerf.seasonAvg.toFixed(2) : '-')}</span>
+      </div>
+    </div>
+    <div class="gm-prop-compare-row">
+      <span class="gm-prop-compare-label">調子 / 疲労</span>
+      <div class="gm-prop-compare-vals mono">
+        <span class="gm-prop-val-out">調子${outPerf.form} · 疲${outP.fatigue || 0}</span>
+        <span class="gm-prop-val-arrow">→</span>
+        <span class="gm-prop-val-in">調子${inPerf.form} · 疲${inP.fatigue || 0}</span>
+      </div>
+    </div>
+  `;
+
+  const evalRes = evaluateManagerLineupProposal(club, outP, inP, { source: 'gm', stance: activeGmProposalStance });
+  likeEl.className = `gm-prop-likelihood-row tone-${evalRes.likelihoodTone}`;
+  likeEl.innerHTML = `
+    <span class="gm-prop-like-title">監督の納得見込み：${evalRes.likelihoodLabel}</span>
+    <span class="gm-prop-like-reason">${escapeCommHtml(evalRes.summaryText)}</span>
+  `;
+}
+
+function submitGmLineupProposal(outIdOverride = null, inIdOverride = null, stanceOverride = null) {
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!club || !club.manager) return null;
+  const used = Number((gameState && gameState.gmLineupProposalMatchCount) || 0);
+  if (used >= 2) {
+    if (typeof showToast === 'function') showToast('次の試合までの起用提案は2件までです。', 'warning');
+    return null;
+  }
+
+  const outSel = document.getElementById('gm-prop-out-select');
+  const inSel = document.getElementById('gm-prop-in-select');
+  const outId = outIdOverride || (outSel ? outSel.value : null);
+  const inId = inIdOverride || (inSel ? inSel.value : null);
+  const outP = (club.players || []).find(p => p && p.id === outId);
+  const inP = (club.players || []).find(p => p && p.id === inId);
+  if (!outP || !inP) return null;
+
+  const stance = stanceOverride || activeGmProposalStance || 'form_care';
+  gameState.gmLineupProposalMatchCount = used + 1;
+  closeGmLineupProposalModal();
+
+  const mgr = club.manager;
+  const mgrSpeaker = { kind: 'manager', person: mgr, name: mgr.name, roleLabel: '監督', club };
+  const evalRes = evaluateManagerLineupProposal(club, outP, inP, { source: 'gm', stance });
+
+  if (evalRes.decision === 'approve' || (evalRes.decision === 'conditional' && evalRes.score >= -0.8 && evalRes.hasFit)) {
+    const isTrial = evalRes.decision === 'conditional';
+    swapStarterWithCandidate(club, outP, inP);
+    inP.morale = Math.min(100, (inP.morale || 75) + (isTrial ? 6 : 8));
+    if (evalRes.decision === 'approve') {
+      mgr.trust = Math.min(100, (mgr.trust ?? 75) + 2);
+    }
+    registerTrackedLineupProposal(club, outP, inP, { source: 'gm', isTrial, forced: false });
+    addDailyLog(`【GM起用提案${isTrial ? '・試験採用' : '承認'}】${mgr.name}監督がGMの提案を受け入れ、${outP.name}に代わり #${inP.squadNumber || '-'} ${inP.name} を次戦先発に指名しました。`);
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof showConsultationReplyModal === 'function') {
+      showConsultationReplyModal({
+        speaker: mgrSpeaker,
+        topic: 'GM起用提案への回答',
+        title: isTrial ? `${mgr.name}監督：次戦1試合のみテスト起用` : `${mgr.name}監督：提案を承認`,
+        speech: isTrial
+          ? `GM、${evalRes.reasonText} 完全に納得したわけではありませんが、次の1試合だけ ${inP.name} を先発で試して結果を見てみましょう。`
+          : `GMのご提案に同意します。${evalRes.reasonText} 次戦に向けて ${inP.name} に先発の準備をさせます。`,
+        actions: [
+          {
+            label: `${outP.name} のフォローへ進む`,
+            className: 'btn btn-primary',
+            onClick: () => presentDroppedStarterFollowupModal(club, outP, inP)
+          }
+        ]
+      });
+    }
+    return evalRes;
+  }
+
+  if (evalRes.decision === 'conditional') {
+    inP.morale = Math.min(100, (inP.morale || 75) + 2);
+    addDailyLog(`【GM起用提案・折衷】${mgr.name}監督は先発維持とし、#${inP.squadNumber || '-'} ${inP.name} には次戦の途中出場でチャンスを与える回答を示しました。`);
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof showConsultationReplyModal === 'function') {
+      showConsultationReplyModal({
+        speaker: mgrSpeaker,
+        topic: 'GM起用提案への回答',
+        title: `${mgr.name}監督：まずは途中出場で起用`,
+        speech: `GMの狙いは分かりますが、${evalRes.reasonText} いきなり先発は代えず、次戦はベンチからの途中出場で試させてください。`,
+        actions: [
+          { label: '監督の起用方針を尊重する', className: 'btn btn-primary', onClick: () => { if (typeof renderAll === 'function') renderAll(); } },
+          {
+            label: 'GM権限で先発起用を指示する（信頼低下）',
+            className: 'btn btn-secondary',
+            onClick: () => {
+              mgr.trust = Math.max(10, (mgr.trust ?? 75) - 8);
+              swapStarterWithCandidate(club, outP, inP);
+              registerTrackedLineupProposal(club, outP, inP, { source: 'gm', isTrial: false, forced: true });
+              addDailyLog(`【GM権限行使】${mgr.name}監督の慎重案を押し切り、#${inP.squadNumber || '-'} ${inP.name} の先発起用を指示しました（監督信頼度 -8）。`);
+              if (typeof renderAll === 'function') renderAll();
+              presentDroppedStarterFollowupModal(club, outP, inP);
+            }
+          }
+        ]
+      });
+    }
+    return evalRes;
+  }
+
+  // 明確に拒否（引き下がる or GM権限で強行）
+  addDailyLog(`【GM起用提案・拒否】${mgr.name}監督は ${outP.name}→${inP.name} の入れ替えに難色を示しました（理由：${evalRes.summaryText}）。`);
+  if (typeof renderAll === 'function') renderAll();
+  if (typeof showConsultationReplyModal === 'function') {
+    showConsultationReplyModal({
+      speaker: mgrSpeaker,
+      topic: 'GM起用提案への回答',
+      title: `${mgr.name}監督：起用提案を拒否`,
+      speech: `GM、この入れ替えはお受けできません。${evalRes.reasonText}`,
+      actions: [
+        {
+          label: '監督の判断を尊重する',
+          className: 'btn btn-primary',
+          onClick: () => {
+            mgr.trust = Math.min(100, (mgr.trust ?? 75) + 1);
+            if (typeof renderAll === 'function') renderAll();
+          }
+        },
+        {
+          label: 'GM権限で起用を押し通す（信頼 -10）',
+          className: 'btn btn-danger',
+          onClick: () => {
+            mgr.trust = Math.max(10, (mgr.trust ?? 75) - 10);
+            swapStarterWithCandidate(club, outP, inP);
+            registerTrackedLineupProposal(club, outP, inP, { source: 'gm', isTrial: false, forced: true });
+            addDailyLog(`【GM強行起用】${mgr.name}監督の反対を押し切り、#${inP.squadNumber || '-'} ${inP.name} を先発に配置しました（監督信頼度 -10）。`);
+            if (typeof renderAll === 'function') renderAll();
+            presentDroppedStarterFollowupModal(club, outP, inP);
+          }
+        }
+      ]
+    });
+  }
+  return evalRes;
+}
+
+function evaluateTrackedLineupProposalsAfterMatch(club, { suppressModal = false } = {}) {
+  if (!club || !gameState || !Array.isArray(gameState.trackedLineupProposals) || gameState.trackedLineupProposals.length === 0) {
+    return [];
+  }
+  const tracked = gameState.trackedLineupProposals.splice(0, gameState.trackedLineupProposals.length);
+  const mgr = club.manager;
+  const mgrSpeaker = mgr ? { kind: 'manager', person: mgr, name: mgr.name, roleLabel: '監督', club } : null;
+  const results = [];
+
+  for (const item of tracked) {
+    if (!item || !item.inPlayerId) continue;
+    const inP = (club.players || []).find(p => p && p.id === item.inPlayerId && !p.isRetired);
+    if (!inP) continue;
+    const perf = getPlayerRecentPerfSummary(inP);
+    const rating = perf.lastRating;
+    if (rating === null) continue;
+
+    if (rating >= 6.8) {
+      const trustGain = item.forced ? 6 : 4;
+      if (mgr) mgr.trust = Math.min(100, (mgr.trust ?? 75) + trustGain);
+      inP.morale = Math.min(100, (inP.morale || 75) + 6);
+      addDailyLog(`【起用結果・成功】抜擢した #${inP.squadNumber || '-'} ${inP.name} が評価 ${rating.toFixed(1)} の活躍を見せ、監督の評価が高まりました（信頼度+${trustGain}）。`);
+      results.push({ playerId: inP.id, rating, outcome: 'success' });
+      if (!suppressModal && mgrSpeaker && typeof showConsultationReplyModal === 'function') {
+        showConsultationReplyModal({
+          speaker: mgrSpeaker,
+          topic: '抜擢結果への反応',
+          title: `${mgr.name}監督：${inP.name} の活躍を称賛`,
+          speech: item.forced
+            ? `GM、正直に認めます。強硬に推された ${inP.name} が評価 ${rating.toFixed(1)} の素晴らしい働きを見せてくれました。GMの眼力に脱帽です。`
+            : `先日の相談で起用を決めた ${inP.name} が評価 ${rating.toFixed(1)} と見事に応えてくれましたね。良い判断でした。`
+        });
+      }
+    } else if (rating < 6.0) {
+      if (mgr && item.forced) mgr.trust = Math.max(10, (mgr.trust ?? 75) - 4);
+      addDailyLog(`【起用結果・課題】抜擢した #${inP.squadNumber || '-'} ${inP.name} は評価 ${rating.toFixed(1)} と振るわず、次戦の起用見直しが焦点となりました。`);
+      results.push({ playerId: inP.id, rating, outcome: 'poor' });
+      if (!suppressModal && mgrSpeaker && typeof showConsultationReplyModal === 'function') {
+        showConsultationReplyModal({
+          speaker: mgrSpeaker,
+          topic: '抜擢結果への反応',
+          title: `${mgr.name}監督：${inP.name} の起用について見解`,
+          speech: item.forced
+            ? `GM、懸念していた通り ${inP.name} は評価 ${rating.toFixed(1)} とまだ荷が重かったようです。次戦は私の判断で元の基準に戻させてください。`
+            : `抜擢した ${inP.name} は評価 ${rating.toFixed(1)} と結果が出ませんでした。一度ベンチで落ち着かせることも検討しましょう。`
+        });
+      }
+    } else {
+      addDailyLog(`【起用結果】抜擢した #${inP.squadNumber || '-'} ${inP.name} は評価 ${rating.toFixed(1)} で無難に役割を果たしました。`);
+      results.push({ playerId: inP.id, rating, outcome: 'neutral' });
+    }
+  }
+  return results;
 }
 
 /**
@@ -40086,4 +41256,9 @@ if (typeof window !== 'undefined') {
   window.flushPendingMatchInjuryModals = flushPendingMatchInjuryModals;
   window.processWeeklyTrainingInjuries = processWeeklyTrainingInjuries;
   window.presentPlayerInjuryReportModal = presentPlayerInjuryReportModal;
+  window.getPlayerRecentPerfSummary = getPlayerRecentPerfSummary;
+  window.evaluateManagerLineupProposal = evaluateManagerLineupProposal;
+  window.openGmLineupProposalModal = openGmLineupProposalModal;
+  window.submitGmLineupProposal = submitGmLineupProposal;
+  window.evaluateTrackedLineupProposalsAfterMatch = evaluateTrackedLineupProposalsAfterMatch;
 }

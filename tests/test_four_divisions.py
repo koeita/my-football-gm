@@ -1034,6 +1034,218 @@ console.log(JSON.stringify({
         self.assertLess(data['cpuValAfter'], data['cpuValBefore'])
         self.assertIn('か月', data['durTextLong'])
 
+    def test_15_flexible_lineup_proposals_and_manager_branching(self):
+        """直近不振M4提案・監督承認/条件付き/拒否分岐・選手直訴拒否・業務タスクGM提案・事後評価を検証"""
+        script = r"""
+setupNewGame('manc');
+const gs = gameState;
+const pc = getPlayerClub();
+if (!pc.manager) pc.manager = { name: 'テスト監督', trust: 75, preferredFormation: '4-3-3', preferredTactic: 'possession' };
+pc.manager.trust = 75;
+
+const starters = pc.players.filter(p => p && p.isStarter);
+const bench = pc.players.filter(p => p && !p.isStarter && !p.isRetired);
+
+// 1. M4: 直近3戦不振のスタメンがいれば監督から不振除外提案が出ること
+const outSt = starters.find(s => (s.assignedPos || s.pos) !== 'GK' && bench.some(b => hasUsablePositionFit(b, s.assignedPos || s.pos)));
+const slotPos = outSt.assignedPos || outSt.pos;
+const inBench = bench.find(b => hasUsablePositionFit(b, slotPos));
+outSt.recentFormRatings = [5.8, 5.7, 5.9];
+outSt.form = 38;
+outSt.fatigue = 10;
+const m4 = buildLineupConsultationCandidate(pc, 'manager');
+
+// 2. 統一評価エンジンの3分岐: approve / conditional / reject
+// (a) approve: out不振 + in好調・高実力
+outSt.atk = 62; outSt.def = 62; outSt.sta = 62;
+outSt.recentFormRatings = [5.6, 5.8, 5.9];
+outSt.form = 32;
+outSt.fatigue = 62;
+inBench.pos = slotPos; inBench.primaryPosition = slotPos;
+inBench.atk = 82; inBench.def = 82; inBench.sta = 82;
+inBench.recentFormRatings = [7.4, 7.2, 7.5];
+inBench.form = 78;
+inBench.fatigue = 10;
+const evalApprove = evaluateManagerLineupProposal(pc, outSt, inBench, { source: 'gm', stance: 'form_care' });
+
+// (b) reject: out好調・高実力 + チーム3連勝中 + in低調・低実力
+outSt.atk = 86; outSt.def = 86; outSt.sta = 84;
+outSt.recentFormRatings = [7.4, 7.6, 7.3];
+outSt.form = 75;
+outSt.fatigue = 12;
+inBench.atk = 65; inBench.def = 65; inBench.sta = 65;
+inBench.recentFormRatings = [6.0, 5.9, 6.1];
+inBench.form = 38;
+gs.matchHistory = [
+  { isPlayerHome: true, homeScore: 2, awayScore: 0 },
+  { isPlayerHome: true, homeScore: 3, awayScore: 1 },
+  { isPlayerHome: true, homeScore: 1, awayScore: 0 }
+];
+const evalReject = evaluateManagerLineupProposal(pc, outSt, inBench, { source: 'gm', stance: 'youth_test' });
+
+// (c) conditional: 互角・僅差条件
+gs.matchHistory = [];
+outSt.atk = 74; outSt.def = 74; outSt.sta = 74;
+outSt.recentFormRatings = [6.5, 6.6, 6.5];
+outSt.form = 52;
+inBench.atk = 74; inBench.def = 74; inBench.sta = 74;
+inBench.recentFormRatings = [6.6, 6.5, 6.6];
+inBench.form = 54;
+const evalCond = evaluateManagerLineupProposal(pc, outSt, inBench, { source: 'gm', stance: 'form_care' });
+
+// 3. 選手直訴を監督に伝えて拒否されるケースがあること
+outSt.atk = 88; outSt.def = 88; outSt.sta = 86;
+outSt.recentFormRatings = [7.6, 7.5, 7.7];
+outSt.form = 78;
+inBench.atk = 62; inBench.def = 62; inBench.sta = 62;
+inBench.recentFormRatings = [5.9, 6.0, 5.9];
+inBench.form = 35;
+resolveLineupConsultationDecision({
+  id: 'test_p1_reject',
+  kind: 'player',
+  scenario: 'P1',
+  outPlayerId: outSt.id,
+  inPlayerId: inBench.id,
+  playerId: inBench.id
+}, 'accept');
+const rejectedKeptStarter = Boolean(outSt.isStarter && !inBench.isStarter);
+
+// 4. 業務タスクに「監督へ選手起用を提案」が含まれ、2件制限が機能すること
+renderGmDuties();
+const dutyHtml = document.getElementById('gm-tasks-list').innerHTML;
+const hasProposalDuty = dutyHtml.includes('open-gm-lineup-proposal') && dutyHtml.includes('選手起用を提案');
+submitGmLineupProposal(outSt.id, inBench.id, 'hot_hand');
+submitGmLineupProposal(outSt.id, inBench.id, 'form_care');
+const usedCount = gs.gmLineupProposalMatchCount;
+const blockedThird = submitGmLineupProposal(outSt.id, inBench.id, 'youth_test');
+
+// 5. 次戦パフォーマンス連動フィードバック（6.8以上で信頼度・士気UP）
+const trackedTarget = bench[0];
+registerTrackedLineupProposal(pc, outSt, trackedTarget, { source: 'gm', forced: true });
+const trustBeforeFb = pc.manager.trust;
+trackedTarget.recentFormRatings = [7.4];
+const fbRes = evaluateTrackedLineupProposalsAfterMatch(pc, { suppressModal: true });
+
+console.log(JSON.stringify({
+  m4Scenario: m4 ? m4.scenario : null,
+  m4HasRecentScore: Boolean(m4 && m4.speech.includes('直近平均')),
+  approveDecision: evalApprove.decision,
+  rejectDecision: evalReject.decision,
+  condDecision: evalCond.decision,
+  rejectedKeptStarter,
+  hasProposalDuty,
+  usedCount,
+  blockedThirdIsNull: blockedThird === null,
+  fbOutcome: fbRes[0] ? fbRes[0].outcome : null,
+  trustGainedAfterSuccess: pc.manager.trust > trustBeforeFb,
+}));
+"""
+        data = json.loads(run_vm_test(script).strip())
+        self.assertEqual(data['m4Scenario'], 'M4')
+        self.assertTrue(data['m4HasRecentScore'])
+        self.assertEqual(data['approveDecision'], 'approve')
+        self.assertEqual(data['rejectDecision'], 'reject')
+        self.assertEqual(data['condDecision'], 'conditional')
+        self.assertTrue(data['rejectedKeptStarter'])
+        self.assertTrue(data['hasProposalDuty'])
+        self.assertEqual(data['usedCount'], 2)
+        self.assertTrue(data['blockedThirdIsNull'])
+        self.assertEqual(data['fbOutcome'], 'success')
+        self.assertTrue(data['trustGainedAfterSuccess'])
+
+    def test_16_ui_refresh_visual_components(self):
+        """UI刷新7項目調整：バナー削除・リング3色・戦術図解内テキスト・疲労バー単体・4位以下・比較バー色分けを検証"""
+        script = r"""
+const _origGet16 = document.getElementById;
+document.getElementById = function(id) {
+  const el = _origGet16.call(this, id);
+  if (el && !el.removeAttribute) el.removeAttribute = function() {};
+  if (el && !el.querySelector) el.querySelector = function() { return null; };
+  if (el && !el.querySelectorAll) el.querySelectorAll = function() { return []; };
+  if (el && el.style && !el.style.setProperty) el.style.setProperty = function() {};
+  return el;
+};
+if (typeof generatePlayerAvatar === 'function') generatePlayerAvatar = function() {};
+setupNewGame('manc');
+const gs = gameState;
+const pc = getPlayerClub();
+pc.played = 3;
+pc.recentForm = ['W', 'D', 'W'];
+pc.boardConfidence = 30;       // 赤が実描画に反映されることを確認
+renderOfficeOverview();
+renderWeeklySchedule();
+const ovHtml = document.getElementById('office-overview-panel').innerHTML;
+const wkHtml = document.getElementById('weekly-schedule-track').innerHTML;
+const ringGreen = buildMiniRingGaugeSvg(80);
+const ringYellow = buildMiniRingGaugeSvg(55);
+const ringRed = buildMiniRingGaugeSvg(30);
+
+// 2. 戦術図解SVG（狙い・効果・特徴あり）＆選手一覧コンディションバーのみ
+const tacSvgs = ['possession', 'gegenpress', 'counter', 'wingplay', 'parkthebus'].map(t => buildTacticDiagramSvg(t));
+renderTacticsVisualPreview('gegenpress');
+const tacPreviewHtml = document.getElementById('tactics-visual-preview').innerHTML;
+const ftgCell = formatFatigueCellHtml(pc.players[0]);
+const formCell = formatFormArrowHtml(pc.players[0]);
+
+// 3. 施設SVG＆renderFacilitiesAndYouthバグ修正確認、財務チャート＆PSRゲージ
+renderFacilitiesAndYouth();
+const facHtml = document.getElementById('facilities-grid').innerHTML;
+gs.financeSubtab = 'cashflow';
+gs.monthlyReports = [
+  { year: 2026, month: 8, matchIncome: 4200, transferIn: 0, payrollPaid: 2800, netBalance: 1400, endFunds: 61400 },
+  { year: 2026, month: 9, matchIncome: 3800, transferIn: 0, payrollPaid: 3100, netBalance: -500, endFunds: 60900 }
+];
+renderFinanceBudgetPanel();
+const finHtml = document.getElementById('finance-budget-dashboard-root').innerHTML;
+renderBoardPsrSponsorPanel(pc);
+const psrHtml = document.getElementById('board-psr-sponsor-panel').innerHTML;
+
+// 4. 個人スタッツTOP3表彰台＋4位以下テーブルのみ、順位表フォーム、通常六角形レーダー
+for (let i = 0; i < 5; i++) {
+  pc.players[i].goals = 10 - i;
+  pc.players[i].appearances = 4;
+}
+renderLeagueStats('goals');
+const podiumHtml = document.getElementById('stats-podium-strip').innerHTML;
+const podiumHidden = document.getElementById('stats-podium-strip').classList.contains('hidden');
+const statsTheadHtml = document.getElementById('stats-ranking-thead').innerHTML;
+const statsTbodyHtml = document.getElementById('top-scorers-tbody').innerHTML;
+renderStandings();
+const standHtml = document.getElementById('standings-tbody').innerHTML;
+const targetOpp = gameState.clubs[1].players[0];
+openPlayerProfileModal(targetOpp.id);
+const profileModalHtml = document.getElementById('profile-modal-body') ? document.getElementById('profile-modal-body').innerHTML : '';
+
+openContractNegotiationModal(pc.players[0].id);
+const renewalOpened = Boolean(
+  gs.negotiationSession &&
+  gs.negotiationSession.mode === 'renewal' &&
+  document.getElementById('negotiation-modal') &&
+  !document.getElementById('negotiation-modal').classList.contains('hidden')
+);
+
+console.log(JSON.stringify({
+  noNextBanner: !ovHtml.includes('office-next-match-banner'),
+  hasThreeRingColors: ovHtml.includes('#ef4444') && ringGreen.includes('#2ecc71') && ringYellow.includes('#facc15') && ringRed.includes('#ef4444'),
+  hasWeeklyEmblem: wkHtml.includes('weekly-opp-emblem') || !wkHtml.includes('day-event-match'),
+  allFiveTacSvgs: tacSvgs.every(s => s.includes('<svg') && s.includes('tactic-diagram-svg')),
+  hasTacAimAndEffect: tacPreviewHtml.includes('狙い') && tacPreviewHtml.includes('効果') && tacPreviewHtml.includes('前線奪取'),
+  ftgIsBarOnly: ftgCell.includes('fatigue-chip') && ftgCell.includes('is-bar-only') && !/>\d+</.test(ftgCell),
+  hasFormSvg: formCell.includes('form-arrow-svg'),
+  hasThreeFacIllus: (facHtml.match(/facility-illus-svg/g) || []).length === 3,
+  hasFinChart: finHtml.includes('finance-cf-chart-svg'),
+  hasPsrGauge: psrHtml.includes('board-psr-gauge-track'),
+  podiumHas3AndTableStarts4: !podiumHidden && (podiumHtml.match(/stats-podium-item/g) || []).length === 3 && !statsTbodyHtml.includes('rank-badge rank-1') && statsTbodyHtml.includes('>4<') && (statsTheadHtml.match(/<th/g) || []).length === 5 && !statsTheadHtml.includes('出場'),
+  standHasFormDots: standHtml.includes('form-dots-row'),
+  noOverlayHexOnCompare: !profileModalHtml.includes('hex-compare-polygon'),
+  compareBarsHaveWinLose: profileModalHtml.includes('compare-bar-fill') && (profileModalHtml.includes('is-win') || profileModalHtml.includes('is-tie')),
+  renewalOpened,
+}));
+"""
+        data = json.loads(run_vm_test(script).strip())
+        for k, v in data.items():
+            self.assertTrue(v, f"{k} expected True but got {v}")
+
 
 if __name__ == '__main__':
     unittest.main()
