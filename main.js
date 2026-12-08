@@ -1450,7 +1450,7 @@ function confirmPendingSetupBeforeSkip(onProceed, targetDayIndex = null) {
   if (hasCommercial) {
     btnDefs.push({
       label: 'スタジアム・興行を設定',
-      cls: hasSponsor ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm',
+      cls: 'btn btn-primary btn-sm',
       onClick: () => {
         if (typeof openCommercialSetupModal === 'function') openCommercialSetupModal();
       }
@@ -2275,39 +2275,6 @@ function renderOfficeOverview() {
   const cfRevPct = clamp(Math.round(cf.revBarPct ?? 50), 8, 92);
   const targetRankTxt = playerClub.targetRank ? `目標 ${playerClub.targetRank}位` : '';
   const overviewDeltaHtml = buildRankDeltaHtml(pIdx + 1, playerClub.prevRank);
-  const totalLeagueMatches = Math.max(1, (sorted.length - 1) * 2);
-  const playedMatches = playerClub.played || 0;
-  const seasonProgressPct = clamp(Math.round((playedMatches / totalLeagueMatches) * 100), 0, 100);
-  const targetRankNum = playerClub.targetRank || 10;
-  const currentRankNum = pIdx + 1;
-  const targetBoundaryClub = sorted[Math.min(sorted.length - 1, Math.max(0, targetRankNum - 1))];
-  const nextBelowTargetClub = targetRankNum < sorted.length ? sorted[targetRankNum] : null;
-  let objStatusText = `開幕前（目標 ${targetRankNum}位以内）`;
-  let objStatusClass = '';
-  let objBarColor = '#64748b';
-  if (playedMatches > 0) {
-    if (currentRankNum <= targetRankNum) {
-      if (gameState.isSeasonOver || playedMatches >= totalLeagueMatches) {
-        objStatusText = `目標達成（第${currentRankNum}位）`;
-      } else {
-        const marginPts = nextBelowTargetClub ? Math.max(0, (playerClub.pts || 0) - (nextBelowTargetClub.pts || 0)) : 0;
-        objStatusText = (nextBelowTargetClub && marginPts > 0) ? `達成圏内 · 余裕 +${marginPts}pt` : '達成圏内';
-      }
-      objStatusClass = 'is-on-track';
-      objBarColor = '#2ecc71';
-    } else {
-      if (gameState.isSeasonOver || playedMatches >= totalLeagueMatches) {
-        objStatusText = `目標未達（第${currentRankNum}位）`;
-        objStatusClass = 'is-behind';
-        objBarColor = '#e74c3c';
-      } else {
-        const gapPts = targetBoundaryClub ? Math.max(0, (targetBoundaryClub.pts || 0) - (playerClub.pts || 0)) : 0;
-        objStatusText = `目標圏外 · 差 ${gapPts}pt`;
-        objStatusClass = gapPts <= 6 ? 'is-close' : 'is-behind';
-        objBarColor = gapPts <= 6 ? '#f39c12' : '#e74c3c';
-      }
-    }
-  }
 
   panelEl.innerHTML = `
     <div class="office-overview-head">
@@ -2338,15 +2305,6 @@ function renderOfficeOverview() {
           ${standRowsHtml}
         </tbody>
       </table>
-    </div>
-    <div class="office-objective-strip">
-      <div class="office-objective-top">
-        <span class="office-objective-status ${objStatusClass}">${objStatusText}</span>
-        <span class="office-objective-played mono">消化 ${playedMatches}/${totalLeagueMatches}試合</span>
-      </div>
-      <div class="office-objective-bar">
-        <div class="office-objective-fill" style="width:${seasonProgressPct}%; background:${objBarColor};"></div>
-      </div>
     </div>
     <div class="office-overview-metrics">
       <button type="button" class="office-metric-item is-cf" data-office-jump="finance" title="財務画面を開く">
@@ -16661,19 +16619,6 @@ function renderGmDuties() {
       action: 'open-lineup-consultation'
     });
   }
-  if (!gameState.isSeasonOver && !gameState.isGameOver && playerClub && playerClub.manager) {
-    const usedProps = Number(gameState.gmLineupProposalMatchCount || 0);
-    const remProps = Math.max(0, 2 - usedProps);
-    duties.push({
-      level: remProps > 0 ? 'recommended' : 'normal',
-      badge: '提案',
-      title: '監督へ選手起用を提案',
-      desc: remProps > 0
-        ? `次戦に向けて先発入れ替えを監督へ協議（残り${remProps}/2件）`
-        : '次戦までの起用提案枠（2件）は使用済みです',
-      action: 'open-gm-lineup-proposal'
-    });
-  }
   if (Array.isArray(gameState.pendingRetirementConsultations) && gameState.pendingRetirementConsultations.length > 0 && !gameState.isSeasonOver && !gameState.isGameOver) {
     for (const rc of gameState.pendingRetirementConsultations) {
       if (!rc || !rc.playerId) continue;
@@ -16792,6 +16737,19 @@ function renderGmDuties() {
     };
   }
   duties.push(optionalDuty);
+  if (!gameState.isSeasonOver && !gameState.isGameOver && playerClub && playerClub.manager) {
+    const usedProps = Number(gameState.gmLineupProposalMatchCount || 0);
+    const remProps = Math.max(0, 2 - usedProps);
+    duties.push({
+      level: 'optional',
+      badge: '任意',
+      title: '監督へ選手起用を提案',
+      desc: remProps > 0
+        ? `次戦に向けて先発入れ替えを監督へ協議（残り${remProps}/2件）`
+        : '次戦までの起用提案枠（2件）は使用済みです',
+      action: 'open-gm-lineup-proposal'
+    });
+  }
 
   const levels = duties.map(d => d.level);
   window._lastGmDutySummary = { count: duties.length, levels };
