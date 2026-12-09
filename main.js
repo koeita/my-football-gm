@@ -13851,6 +13851,10 @@ function renderLeagueStats(catKey = 'goals') {
         ? getPlayerBustHtml(item.player, clubObj, 'stats-podium-bust')
         : getPlayerAvatarHtml(item.player, clubObj, 'avatar-md');
       const embHtml = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(clubObj, 14, 'stats-podium-emblem') : '';
+      const primaryPos = item.player.primaryPosition || item.player.preferredPosition || item.player.pos || '';
+      const posBadgeHtml = primaryPos
+        ? `<span class="pos-tag pos-${escapeCommHtml(primaryPos)} pos-tag-primary stats-podium-pos">${escapeCommHtml(primaryPos)}</span>`
+        : '';
       return `
         <div class="stats-podium-item is-rank-${rankNum} ${item.isPlayerClub ? 'is-my-club' : ''}" role="button" tabindex="0" data-profile-id="${item.player.id}" title="${escapeCommHtml(item.player.name)} の詳細を表示">
           <div class="stats-podium-rank mono">#${rankNum}</div>
@@ -13858,7 +13862,7 @@ function renderLeagueStats(catKey = 'goals') {
             ${bustHtml}
           </div>
           <div class="stats-podium-info">
-            <div class="stats-podium-name">${escapeCommHtml(item.player.name)}</div>
+            <div class="stats-podium-name">${posBadgeHtml}<span class="stats-podium-name-text">${escapeCommHtml(item.player.name)}</span></div>
             <div class="stats-podium-club">${embHtml}<span>${escapeCommHtml(item.clubName)}</span></div>
           </div>
           <div class="stats-podium-score mono">${config.formatScore(item.score, item.player)}</div>
@@ -13885,7 +13889,7 @@ function renderLeagueStats(catKey = 'goals') {
     return `
       <tr class="${rowClass}">
         <td class="col-rank"><span class="${rankClass}">${rank}</span></td>
-        <td class="col-pos">${formatPlayerPositionsHtml(item.player)}</td>
+        <td class="col-pos">${formatPlayerPositionsHtml(item.player, { primaryOnly: true })}</td>
         <td class="col-name">
           <button type="button" class="player-name-link clickable-player-name" data-profile-id="${item.player.id}" title="クリックで選手詳細プロフィールを表示">
             ${getPlayerAvatarHtml(item.player, null, 'avatar-sm table-avatar')}${item.player.name}
@@ -18928,6 +18932,238 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
 }
 
 /**
+ * クラブの昨季（初期キャリア）総試合数を推定する
+ */
+function estimateClubPreviousSeasonMatches(club) {
+  if (!club) return 44;
+  const seedStr = `${club.id || 'club'}_${club.name || ''}`;
+  let h = 2166136261;
+  for (let i = 0; i < seedStr.length; i++) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const absH = Math.abs(h);
+  const div = club.division || 'd1';
+  if (div !== 'd1') {
+    // D2〜D4は46節制＋国内カップ（4〜8試合）
+    return 50 + (absH % 5); // 50..54
+  }
+  let inEuro = false;
+  if (typeof gameState !== 'undefined' && gameState && gameState.competitions) {
+    for (const ek of ['championsCup', 'europaCup', 'conferenceCup']) {
+      const comp = gameState.competitions[ek];
+      if (comp && Array.isArray(comp.participants) && comp.participants.some(c => c && c.id === club.id)) {
+        inEuro = true;
+        break;
+      }
+    }
+  }
+  if (!inEuro && (club.basePower || 0) >= 78) {
+    inEuro = true;
+  }
+  if (inEuro) {
+    // 1部38節＋欧州・国内カップ（10〜16試合）
+    return 48 + (absH % 7); // 48..54
+  }
+  // 1部38節＋国内カップ（4〜8試合）
+  return 42 + (absH % 5); // 42..46
+}
+
+/**
+ * 新規ゲーム開始時、同一クラブ所属選手の昨季（seasonHistory直近行）出場数を
+ * クラブ総試合数（GK合計 <= M、FP合計 <= M * 14）に収まるよう正規化する
+ */
+function reconcileClubInitialSeasonHistory(club) {
+  if (!club || !Array.isArray(club.players) || club.players.length === 0) return;
+
+  const curSeasonNum = (typeof gameState !== 'undefined' && gameState && gameState.season) ? gameState.season : 1;
+  const prevStartYr = 2025 + curSeasonNum - 1;
+  const prevSeasonYearStr = `${prevStartYr}-${String((prevStartYr + 1) % 100).padStart(2, '0')}`;
+  const teamMatches = estimateClubPreviousSeasonMatches(club);
+
+  const seedStr = `${club.id || 'club'}_${club.name || ''}_hist`;
+  let clubHash = 2166136261;
+  for (let i = 0; i < seedStr.length; i++) {
+    clubHash ^= seedStr.charCodeAt(i);
+    clubHash = Math.imul(clubHash, 16777619);
+  }
+  const absClubHash = Math.abs(clubHash);
+
+  const activePlayers = club.players.filter(p => p && !p.isRetired && !p.isYouth);
+  activePlayers.forEach(p => {
+    ensurePlayerHistoryAndCareer(p, club.name);
+  });
+
+  const getPrevSameClubRow = (p) => {
+    if (!Array.isArray(p.seasonHistory) || p.seasonHistory.length === 0) return null;
+    const row = p.seasonHistory.find(r => r && r.seasonYear === prevSeasonYearStr);
+    if (!row || row.clubName !== club.name) return null;
+    return row;
+  };
+
+  const applyAdjustedRow = (p, row, newApps, isGk) => {
+    const oldApps = Math.max(0, Number(row.appearances) || 0);
+    const targetApps = Math.max(0, Math.round(newApps));
+    const ratio = oldApps > 0 ? (targetApps / oldApps) : 0;
+    row.appearances = targetApps;
+    if (targetApps === 0) {
+      row.goals = 0;
+      row.assists = 0;
+      row.momCount = 0;
+      row.avgRating = 'N/A';
+    } else if (targetApps !== oldApps) {
+      row.goals = isGk ? 0 : Math.max(0, Math.round((row.goals || 0) * ratio));
+      row.assists = isGk ? 0 : Math.max(0, Math.round((row.assists || 0) * ratio));
+      row.momCount = Math.min(targetApps, Math.max(0, Math.round((row.momCount || 0) * ratio)));
+    }
+    if (!p.careerStats) {
+      p.careerStats = { appearances: 0, goals: 0, assists: 0, momCount: 0 };
+    }
+    const hist = Array.isArray(p.seasonHistory) ? p.seasonHistory : [];
+    p.careerStats.appearances = hist.reduce((s, r) => s + (r && r.appearances ? r.appearances : 0), 0) + (p.appearances || 0);
+    p.careerStats.goals = hist.reduce((s, r) => s + (r && r.goals ? r.goals : 0), 0) + (p.goals || 0);
+    p.careerStats.assists = hist.reduce((s, r) => s + (r && r.assists ? r.assists : 0), 0) + (p.assists || 0);
+    p.careerStats.momCount = hist.reduce((s, r) => s + (r && r.momCount ? r.momCount : 0), 0) + (p.momCount || 0);
+    p.valueHistory = null;
+  };
+
+  // 1. GK枠の配分（途中交代は稀なためクラブ合計 <= teamMatches に厳密収束）
+  const gkEntries = [];
+  const fpEntries = [];
+  for (const p of activePlayers) {
+    const row = getPrevSameClubRow(p);
+    if (!row) continue;
+    const pos = p.primaryPosition || p.preferredPosition || p.pos || 'CM';
+    const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : (p.ovr || 70);
+    if (pos === 'GK') {
+      gkEntries.push({ p, row, ovr });
+    } else {
+      fpEntries.push({ p, row, ovr });
+    }
+  }
+
+  gkEntries.sort((a, b) => {
+    const aSt = a.p.isStarter ? 1 : 0;
+    const bSt = b.p.isStarter ? 1 : 0;
+    if (aSt !== bSt) return bSt - aSt;
+    if (b.ovr !== a.ovr) return b.ovr - a.ovr;
+    return (b.p.age || 20) - (a.p.age || 20);
+  });
+
+  if (gkEntries.length === 1) {
+    const { p, row } = gkEntries[0];
+    applyAdjustedRow(p, row, Math.min(row.appearances || 0, teamMatches), true);
+  } else if (gkEntries.length >= 2) {
+    let remainingGk = teamMatches;
+    gkEntries.forEach((entry, idx) => {
+      const { p, row } = entry;
+      const oldApps = Math.max(0, Number(row.appearances) || 0);
+      let assigned = 0;
+      if (idx === 0) {
+        const prone = typeof ensurePlayerInjuryProneness === 'function' ? ensurePlayerInjuryProneness(p) : 50;
+        let minRatio = 0.82;
+        let maxRatio = 0.92;
+        if (prone >= 75) {
+          minRatio = 0.56;
+          maxRatio = 0.72;
+        } else if (prone >= 60) {
+          minRatio = 0.70;
+          maxRatio = 0.82;
+        }
+        const frac = ((absClubHash % 11) / 10);
+        const target = Math.round(teamMatches * (minRatio + (maxRatio - minRatio) * frac));
+        const minKeep = Math.max(1, Math.round(teamMatches * minRatio));
+        assigned = clamp(Math.min(oldApps, target), Math.min(oldApps, minKeep), remainingGk);
+      } else if (idx === 1) {
+        if (gkEntries.length >= 3 && remainingGk >= 3 && (absClubHash % 3 !== 0)) {
+          const leaveForThird = 1 + (absClubHash % 2); // 1〜2試合を第3GK用に残す
+          assigned = Math.min(oldApps, Math.max(0, remainingGk - leaveForThird));
+        } else {
+          assigned = Math.min(oldApps, remainingGk);
+        }
+      } else {
+        assigned = Math.min(oldApps, remainingGk, 2);
+      }
+      assigned = Math.max(0, Math.min(assigned, remainingGk));
+      remainingGk -= assigned;
+      applyAdjustedRow(p, row, assigned, true);
+    });
+  }
+
+  // 2. FP枠の配分（役割別の個人上限＋クラブ合計 <= Math.round(teamMatches * 14.0)）
+  if (fpEntries.length > 0) {
+    const starterCap = teamMatches;
+    const benchCap = Math.max(12, Math.round(teamMatches * 0.62));
+    const reserveCap = Math.max(6, Math.round(teamMatches * 0.34));
+    const fpTotalCap = Math.round(teamMatches * 14.0);
+
+    const fpPlan = fpEntries.map((entry, idx) => {
+      const { p, row, ovr } = entry;
+      const roleTier = p.isStarter ? 2 : (p.isBench ? 1 : 0);
+      const personalCap = roleTier === 2 ? starterCap : (roleTier === 1 ? benchCap : reserveCap);
+      const rawApps = Math.max(0, Number(row.appearances) || 0);
+      // 控え・リザーブが上限に張り付かないよう決定論的ばらつきを付与
+      let capped = Math.min(rawApps, personalCap);
+      if (roleTier === 1 && capped > Math.round(benchCap * 0.78)) {
+        const jitter = ((absClubHash + idx * 7) % 7);
+        capped = Math.max(8, capped - jitter);
+      } else if (roleTier === 0 && capped > Math.round(reserveCap * 0.65)) {
+        const jitter = ((absClubHash + idx * 11) % 6);
+        capped = Math.max(0, capped - jitter);
+      }
+      return { p, row, ovr, roleTier, apps: capped };
+    });
+
+    let fpSum = fpPlan.reduce((s, x) => s + x.apps, 0);
+    if (fpSum > fpTotalCap) {
+      let excess = fpSum - fpTotalCap;
+      // 圧縮優先順: リザーブ(tier 0) -> ベンチ(tier 1) -> 先発(tier 2)、同層はOVR低い順
+      const tierFloors = [0, 6, 15];
+      for (const tier of [0, 1, 2]) {
+        if (excess <= 0) break;
+        const floorVal = tierFloors[tier];
+        const members = fpPlan.filter(x => x.roleTier === tier).sort((a, b) => a.ovr - b.ovr);
+        const reducible = members.reduce((s, x) => s + Math.max(0, x.apps - floorVal), 0);
+        if (reducible <= 0) continue;
+        if (reducible <= excess) {
+          members.forEach(x => {
+            const cut = Math.max(0, x.apps - floorVal);
+            x.apps -= cut;
+            excess -= cut;
+          });
+        } else {
+          const cutRatio = excess / reducible;
+          members.forEach(x => {
+            if (excess <= 0) return;
+            const avail = Math.max(0, x.apps - floorVal);
+            const cut = Math.min(avail, excess, Math.ceil(avail * cutRatio));
+            x.apps -= cut;
+            excess -= cut;
+          });
+          // 端数が残れば1試合ずつ削る
+          for (let guard = 0; excess > 0 && guard < 200; guard++) {
+            let moved = false;
+            for (const x of members) {
+              if (excess <= 0) break;
+              if (x.apps > floorVal) {
+                x.apps -= 1;
+                excess -= 1;
+                moved = true;
+              }
+            }
+            if (!moved) break;
+          }
+        }
+      }
+    }
+
+    fpPlan.forEach(x => {
+      applyAdjustedRow(x.p, x.row, x.apps, false);
+    });
+  }
+}
+
+/**
  * 選手の市場価値推移履歴（valueHistory）を初期化・補完する
  * プレイ開始前の数年前（デビュー時〜過去各シーズン）からの成長・市場価値曲線を一貫して保持
  */
@@ -21207,6 +21443,9 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
   }
   if (typeof ensureClubRealismFields === 'function') {
     getAllManagedLeagueClubs().forEach(c => ensureClubRealismFields(c));
+  }
+  if (typeof reconcileClubInitialSeasonHistory === 'function') {
+    getAllManagedLeagueClubs().forEach(c => reconcileClubInitialSeasonHistory(c));
   }
   if (typeof activateContinuingSummerTournaments === 'function') {
     activateContinuingSummerTournaments();

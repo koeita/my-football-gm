@@ -402,9 +402,14 @@ function formatPlayerPositionsText(p, style = 'slash') {
 /**
  * テーブル・ボード用のポジションHTMLを生成
  */
-function formatPlayerPositionsHtml(p) {
+function formatPlayerPositionsHtml(p, options = null) {
   ensurePlayerProficiencies(p);
   const primary = p.primaryPosition || p.preferredPosition || p.pos;
+  if (options && options.primaryOnly) {
+    return primary
+      ? `<div class="pos-tags-wrap"><span class="pos-tag pos-${primary} pos-tag-primary">${primary}</span></div>`
+      : '';
+  }
   const majors = Array.isArray(p.mainPositions) && p.mainPositions.length > 0
     ? [...p.mainPositions]
     : (Array.isArray(p.majorPositions) && p.majorPositions.length > 0 ? [...p.majorPositions] : [primary]);
