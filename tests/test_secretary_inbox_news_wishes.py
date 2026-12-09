@@ -525,6 +525,11 @@ class TestSecretaryInboxNewsAndWishes(unittest.TestCase):
         ]:
             self.assertIn(css_sel, self.css)
         self.assertNotIn('経営・財務を確認', self.main_js)
+        # 相談モーダル（#gm-modal-overlay）より選手プロフィールモーダル（#player-profile-modal）が前面に表示されること
+        profile_z_matches = re.findall(r'#player-profile-modal,\s*#player-profile-modal-overlay\s*\{[^}]*z-index:\s*(\d+)', self.css)
+        gm_z_matches = re.findall(r'#gm-modal-overlay\s*\{[^}]*z-index:\s*(\d+)', self.css)
+        self.assertTrue(profile_z_matches and gm_z_matches)
+        self.assertGreater(int(profile_z_matches[-1]), int(gm_z_matches[-1]))
 
     def test_19_onboarding_secretary_first_and_duty_tasks(self):
         """新規開始時は秘書先行選任→秘書案内→執務室業務タスクから監督・コーチとスポンサーを進める流れを検証"""

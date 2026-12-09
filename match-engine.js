@@ -796,6 +796,13 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       prizeText: `+${formatMoney(totalPreseasonIncome)}`,
       fanGainText: `+${fanGain}人`
     };
+    currentDay.matchResult = {
+      ...matchData,
+      isHome,
+      oppClub,
+      title: `WCT ${myMatch.roundName}`,
+      scorers: homeScorers.concat(awayScorers)
+    };
 
     if (skipAnimation) {
       emitPreseasonPostMatchLogAndToast();
@@ -944,6 +951,13 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
 
     currentDay.played = true;
     if (typeof generateCupMatchNews === 'function') {
+      currentDay.matchResult = {
+        ...matchData,
+        isHome,
+        oppClub,
+        title: matchData.compTitle,
+        scorers: homeScorers.concat(awayScorers)
+      };
       generateCupMatchNews(comp.name, oppClub, isHome, myScore, oppScore, userWon, `第${euroMd}節`);
     }
 
@@ -1195,6 +1209,13 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
 
     currentDay.played = true;
     if (typeof generateCupMatchNews === 'function') {
+      currentDay.matchResult = {
+        ...matchData,
+        isHome,
+        oppClub,
+        title: matchData.compTitle,
+        scorers: homeScorers.concat(awayScorers)
+      };
       generateCupMatchNews(comp.name, oppClub, isHome, myScore, oppScore, userWon, `プレーオフ${legTitleSuffix}`);
     }
 
@@ -1474,6 +1495,13 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     awayScorers
   };
 
+  currentDay.matchResult = {
+    ...matchData,
+    isHome,
+    oppClub,
+    title: matchData.compTitle,
+    scorers: homeScorers.concat(awayScorers)
+  };
   const canEndSeasonAfterCup = gameState.currentWeek >= gameState.totalWeeks && (typeof hasRemainingCupMatches !== 'function' || !hasRemainingCupMatches());
   if (typeof generateCupMatchNews === 'function') {
     generateCupMatchNews(comp.name, oppClub, isHome, myScore, oppScore, userWon, fullRoundTitle);

@@ -25780,7 +25780,7 @@ button.hof-record-name {
 
 #player-profile-modal,
 #player-profile-modal-overlay {
-  z-index: 32000 !important;
+  z-index: 33200 !important;
 }
 
 /* 試合前作戦最終確認モーダル：采配委任ラベルの省略防止 */
