@@ -16006,88 +16006,90 @@ button.hidden,
   box-shadow: none;
 }
 
-.badge-comp-lgc,
-.badge-comp-l-cup {
+,
+
+.badge-comp-n-cup,
+.badge-comp-nat {
   background: transparent;
-  color: #7dd3fc;
+  color: #f67992;
   border: none;
   box-shadow: none;
 }
 
-.badge-comp-nat,
-.badge-comp-n-cup {
+.badge-comp-epc,
+.badge-comp-el {
   background: transparent;
-  color: #fca5a5;
-  border: none;
-  box-shadow: none;
-}
-
-.badge-comp-cl,
-.badge-comp-ect {
-  background: transparent;
-  color: #7dd3fc;
-  border: none;
-  box-shadow: none;
-}
-
-.badge-comp-el,
-.badge-comp-epc {
-  background: transparent;
-  color: #fcd34d;
-  border: none;
-  box-shadow: none;
-}
-
-.badge-comp-ecl,
-.badge-comp-ecs {
-  background: transparent;
-  color: #6ee7b7;
-  border: none;
-  box-shadow: none;
-}
-
-.badge-comp-wct {
-  background: transparent;
-  color: #c4b5fd;
-  border: none;
-  box-shadow: none;
-}
-
-.badge-comp-d1,
-.badge-comp-eng-d1 {
-  background: transparent;
-  color: #7dd3fc;
-  border: none;
-  box-shadow: none;
-}
-
-.badge-comp-d2,
-.badge-comp-eng-d2 {
-  background: transparent;
-  color: #cbd5e1;
-  border: none;
-  box-shadow: none;
-}
-
-.badge-comp-d3,
-.badge-comp-eng-d3 {
-  background: transparent;
-  color: #5eead4;
-  border: none;
-  box-shadow: none;
-}
-
-.badge-comp-d4,
-.badge-comp-eng-d4 {
-  background: transparent;
-  color: #bef264;
+  color: #ff9b70;
   border: none;
   box-shadow: none;
 }
 
 .badge-comp-eft {
   background: transparent;
-  color: #fde047;
+  color: #fffa70;
+  border: none;
+  box-shadow: none;
+}
+
+.badge-comp-eng-d4,
+.badge-comp-d4 {
+  background: transparent;
+  color: #b8f47b;
+  border: none;
+  box-shadow: none;
+}
+
+.badge-comp-eng-d3,
+.badge-comp-d3 {
+  background: transparent;
+  color: #7bf4b8;
+  border: none;
+  box-shadow: none;
+}
+
+.badge-comp-eng-d1,
+.badge-comp-d1 {
+  background: transparent;
+  color: #70dbff;
+  border: none;
+  box-shadow: none;
+}
+
+.badge-comp-ect,
+.badge-comp-cl {
+  background: transparent;
+  color: #8282ed;
+  border: none;
+  box-shadow: none;
+}
+
+.badge-comp-ecs,
+.badge-comp-ecl {
+  background: transparent;
+  color: #bb81ef;
+  border: none;
+  box-shadow: none;
+}
+
+.badge-comp-l-cup,
+.badge-comp-lgc {
+  background: transparent;
+  color: #f37cdb;
+  border: none;
+  box-shadow: none;
+}
+
+.badge-comp-eng-d2,
+.badge-comp-d2 {
+  background: transparent;
+  color: #94a3b8;
+  border: none;
+  box-shadow: none;
+}
+
+.badge-comp-wct {
+  background: transparent;
+  color: #f1f5f9;
   border: none;
   box-shadow: none;
 }
@@ -21598,151 +21600,151 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   will-change: transform;
 }
 
-/* カレンダー・週間スケジュール 試合日の大会別背景色 */
-.day-card.match-comp-eng-d1,
-.day-card.match-comp-d1,
-.cal-day-cell.has-match.match-comp-eng-d1,
-.cal-day-cell.has-match.match-comp-d1 {
-  background: rgba(30, 58, 138, 0.36) !important;
-  border-color: rgba(56, 189, 248, 0.42) !important;
-}
-.day-card.match-comp-eng-d1:hover,
-.day-card.match-comp-d1:hover,
-.cal-day-cell.has-match.match-comp-eng-d1:hover,
-.cal-day-cell.has-match.match-comp-d1:hover {
-  background: rgba(30, 58, 138, 0.5) !important;
-}
-
-.day-card.match-comp-eng-d2,
-.day-card.match-comp-d2,
-.cal-day-cell.has-match.match-comp-eng-d2,
-.cal-day-cell.has-match.match-comp-d2 {
-  background: rgba(51, 65, 85, 0.48) !important;
-  border-color: rgba(148, 163, 184, 0.42) !important;
-}
-.day-card.match-comp-eng-d2:hover,
-.day-card.match-comp-d2:hover,
-.cal-day-cell.has-match.match-comp-eng-d2:hover,
-.cal-day-cell.has-match.match-comp-d2:hover {
-  background: rgba(51, 65, 85, 0.62) !important;
-}
-
-.day-card.match-comp-eng-d3,
-.day-card.match-comp-d3,
-.cal-day-cell.has-match.match-comp-eng-d3,
-.cal-day-cell.has-match.match-comp-d3 {
-  background: rgba(17, 94, 89, 0.40) !important;
-  border-color: rgba(45, 212, 191, 0.44) !important;
-}
-.day-card.match-comp-eng-d3:hover,
-.day-card.match-comp-d3:hover,
-.cal-day-cell.has-match.match-comp-eng-d3:hover,
-.cal-day-cell.has-match.match-comp-d3:hover {
-  background: rgba(17, 94, 89, 0.56) !important;
-}
-
-.day-card.match-comp-eng-d4,
-.day-card.match-comp-d4,
-.cal-day-cell.has-match.match-comp-eng-d4,
-.cal-day-cell.has-match.match-comp-d4 {
-  background: rgba(63, 98, 18, 0.40) !important;
-  border-color: rgba(163, 230, 53, 0.42) !important;
-}
-.day-card.match-comp-eng-d4:hover,
-.day-card.match-comp-d4:hover,
-.cal-day-cell.has-match.match-comp-eng-d4:hover,
-.cal-day-cell.has-match.match-comp-d4:hover {
-  background: rgba(63, 98, 18, 0.56) !important;
-}
-
-.day-card.match-comp-l-cup,
-.day-card.match-comp-lgc,
-.cal-day-cell.has-match.match-comp-l-cup,
-.cal-day-cell.has-match.match-comp-lgc {
-  background: rgba(2, 132, 199, 0.32) !important;
-  border-color: rgba(56, 189, 248, 0.5) !important;
-}
-.day-card.match-comp-l-cup:hover,
-.day-card.match-comp-lgc:hover,
-.cal-day-cell.has-match.match-comp-l-cup:hover,
-.cal-day-cell.has-match.match-comp-lgc:hover {
-  background: rgba(2, 132, 199, 0.45) !important;
-}
-
+/* カレンダー・週間スケジュール 試合日の大会別背景色（全大会で色相を分離） */
 .day-card.match-comp-n-cup,
-.day-card.match-comp-nat,
 .cal-day-cell.has-match.match-comp-n-cup,
+.day-card.match-comp-nat,
 .cal-day-cell.has-match.match-comp-nat {
-  background: rgba(185, 28, 28, 0.34) !important;
-  border-color: rgba(248, 113, 113, 0.5) !important;
+  background: rgba(184, 30, 61, 0.38) !important;
+  border-color: rgba(239, 97, 126, 0.54) !important;
 }
 .day-card.match-comp-n-cup:hover,
-.day-card.match-comp-nat:hover,
 .cal-day-cell.has-match.match-comp-n-cup:hover,
+.day-card.match-comp-nat:hover,
 .cal-day-cell.has-match.match-comp-nat:hover {
-  background: rgba(185, 28, 28, 0.48) !important;
+  background: rgba(184, 30, 61, 0.54) !important;
+}
+
+.day-card.match-comp-epc,
+.cal-day-cell.has-match.match-comp-epc,
+.day-card.match-comp-el,
+.cal-day-cell.has-match.match-comp-el {
+  background: rgba(192, 66, 12, 0.38) !important;
+  border-color: rgba(253, 134, 83, 0.54) !important;
+}
+.day-card.match-comp-epc:hover,
+.cal-day-cell.has-match.match-comp-epc:hover,
+.day-card.match-comp-el:hover,
+.cal-day-cell.has-match.match-comp-el:hover {
+  background: rgba(192, 66, 12, 0.54) !important;
 }
 
 .day-card.match-comp-eft,
 .cal-day-cell.has-match.match-comp-eft {
-  background: rgba(161, 98, 7, 0.38) !important;
-  border-color: rgba(250, 204, 21, 0.52) !important;
+  background: rgba(166, 161, 7, 0.38) !important;
+  border-color: rgba(255, 249, 82, 0.54) !important;
 }
 .day-card.match-comp-eft:hover,
 .cal-day-cell.has-match.match-comp-eft:hover {
-  background: rgba(161, 98, 7, 0.54) !important;
+  background: rgba(166, 161, 7, 0.54) !important;
+}
+
+.day-card.match-comp-eng-d4,
+.cal-day-cell.has-match.match-comp-eng-d4,
+.day-card.match-comp-d4,
+.cal-day-cell.has-match.match-comp-d4 {
+  background: rgba(71, 121, 21, 0.38) !important;
+  border-color: rgba(168, 238, 99, 0.54) !important;
+}
+.day-card.match-comp-eng-d4:hover,
+.cal-day-cell.has-match.match-comp-eng-d4:hover,
+.day-card.match-comp-d4:hover,
+.cal-day-cell.has-match.match-comp-d4:hover {
+  background: rgba(71, 121, 21, 0.54) !important;
+}
+
+.day-card.match-comp-eng-d3,
+.cal-day-cell.has-match.match-comp-eng-d3,
+.day-card.match-comp-d3,
+.cal-day-cell.has-match.match-comp-d3 {
+  background: rgba(21, 117, 69, 0.38) !important;
+  border-color: rgba(99, 238, 168, 0.54) !important;
+}
+.day-card.match-comp-eng-d3:hover,
+.cal-day-cell.has-match.match-comp-eng-d3:hover,
+.day-card.match-comp-d3:hover,
+.cal-day-cell.has-match.match-comp-d3:hover {
+  background: rgba(21, 117, 69, 0.54) !important;
+}
+
+.day-card.match-comp-eng-d1,
+.cal-day-cell.has-match.match-comp-eng-d1,
+.day-card.match-comp-d1,
+.cal-day-cell.has-match.match-comp-d1 {
+  background: rgba(5, 143, 189, 0.38) !important;
+  border-color: rgba(82, 212, 255, 0.54) !important;
+}
+.day-card.match-comp-eng-d1:hover,
+.cal-day-cell.has-match.match-comp-eng-d1:hover,
+.day-card.match-comp-d1:hover,
+.cal-day-cell.has-match.match-comp-d1:hover {
+  background: rgba(5, 143, 189, 0.54) !important;
 }
 
 .day-card.match-comp-ect,
-.day-card.match-comp-cl,
 .cal-day-cell.has-match.match-comp-ect,
+.day-card.match-comp-cl,
 .cal-day-cell.has-match.match-comp-cl {
-  background: rgba(15, 42, 86, 0.68) !important;
-  border-color: rgba(56, 189, 248, 0.58) !important;
+  background: rgba(59, 59, 206, 0.38) !important;
+  border-color: rgba(108, 108, 229, 0.54) !important;
 }
 .day-card.match-comp-ect:hover,
-.day-card.match-comp-cl:hover,
 .cal-day-cell.has-match.match-comp-ect:hover,
+.day-card.match-comp-cl:hover,
 .cal-day-cell.has-match.match-comp-cl:hover {
-  background: rgba(15, 42, 86, 0.84) !important;
-}
-
-.day-card.match-comp-epc,
-.day-card.match-comp-el,
-.cal-day-cell.has-match.match-comp-epc,
-.cal-day-cell.has-match.match-comp-el {
-  background: rgba(180, 83, 9, 0.34) !important;
-  border-color: rgba(245, 158, 11, 0.5) !important;
-}
-.day-card.match-comp-epc:hover,
-.day-card.match-comp-el:hover,
-.cal-day-cell.has-match.match-comp-epc:hover,
-.cal-day-cell.has-match.match-comp-el:hover {
-  background: rgba(180, 83, 9, 0.48) !important;
+  background: rgba(59, 59, 206, 0.54) !important;
 }
 
 .day-card.match-comp-ecs,
-.day-card.match-comp-ecl,
 .cal-day-cell.has-match.match-comp-ecs,
+.day-card.match-comp-ecl,
 .cal-day-cell.has-match.match-comp-ecl {
-  background: rgba(6, 95, 70, 0.46) !important;
-  border-color: rgba(16, 185, 129, 0.5) !important;
+  background: rgba(119, 44, 186, 0.38) !important;
+  border-color: rgba(172, 106, 231, 0.54) !important;
 }
 .day-card.match-comp-ecs:hover,
-.day-card.match-comp-ecl:hover,
 .cal-day-cell.has-match.match-comp-ecs:hover,
+.day-card.match-comp-ecl:hover,
 .cal-day-cell.has-match.match-comp-ecl:hover {
-  background: rgba(6, 95, 70, 0.62) !important;
+  background: rgba(119, 44, 186, 0.54) !important;
+}
+
+.day-card.match-comp-l-cup,
+.cal-day-cell.has-match.match-comp-l-cup,
+.day-card.match-comp-lgc,
+.cal-day-cell.has-match.match-comp-lgc {
+  background: rgba(180, 34, 151, 0.38) !important;
+  border-color: rgba(236, 101, 209, 0.54) !important;
+}
+.day-card.match-comp-l-cup:hover,
+.cal-day-cell.has-match.match-comp-l-cup:hover,
+.day-card.match-comp-lgc:hover,
+.cal-day-cell.has-match.match-comp-lgc:hover {
+  background: rgba(180, 34, 151, 0.54) !important;
+}
+
+.day-card.match-comp-eng-d2,
+.cal-day-cell.has-match.match-comp-eng-d2,
+.day-card.match-comp-d2,
+.cal-day-cell.has-match.match-comp-d2 {
+  background: rgba(51, 65, 85, 0.55) !important;
+  border-color: rgba(100, 116, 139, 0.5) !important;
+}
+.day-card.match-comp-eng-d2:hover,
+.cal-day-cell.has-match.match-comp-eng-d2:hover,
+.day-card.match-comp-d2:hover,
+.cal-day-cell.has-match.match-comp-d2:hover {
+  background: rgba(51, 65, 85, 0.68) !important;
 }
 
 .day-card.match-comp-wct,
 .cal-day-cell.has-match.match-comp-wct {
-  background: rgba(109, 40, 217, 0.3) !important;
-  border-color: rgba(167, 139, 250, 0.45) !important;
+  background: rgba(203, 213, 225, 0.2) !important;
+  border-color: rgba(241, 245, 249, 0.6) !important;
 }
 .day-card.match-comp-wct:hover,
 .cal-day-cell.has-match.match-comp-wct:hover {
-  background: rgba(109, 40, 217, 0.44) !important;
+  background: rgba(203, 213, 225, 0.3) !important;
 }
 
 /* TODAYの緑枠ハイライトは大会色ボーダーより優先して維持 */

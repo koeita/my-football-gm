@@ -16911,7 +16911,7 @@ function getFacilityIllustrationSvg(facilityKey, level = 1, maxLevel = 5) {
   };
   const altLabel = labelMap[safeKey] || '施設';
   const src = `assets/images/facilities/${safeKey}_t${tier}.webp`;
-  return `<img class="facility-illus-img facility-illus-svg" src="${src}" alt="${altLabel} Lv.${lv}" width="800" height="450" loading="lazy" decoding="async" />`;
+  return `<img class="facility-illus-img facility-illus-svg" src="${src}" alt="${altLabel} Lv.${lv}" width="800" height="450" decoding="sync" />`;
 }
 
 function renderFinanceBudgetPanel() {

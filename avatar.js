@@ -2100,9 +2100,40 @@ function getSecretaryBustHtml(secretary, extraClass = 'secretary-bust-canvas') {
  */
 const STADIUM_IMAGE_IDS = ['community_park', 'borough_ground', 'county_arena', 'heritage_ground', 'compact_fortress', 'modern_bowl', 'sky_arch_dome', 'grand_cathedral'];
 
+// 画像の先読み：再描画のたびに新規ロード・デコードが走ってちらつくのを防ぐ
+const PRELOADED_IMAGE_REFS = [];
+function getPreloadImagePaths() {
+  const paths = [];
+  ['stadium', 'training', 'scouting'].forEach(key => {
+    [1, 2, 3].forEach(tier => paths.push(`assets/images/facilities/${key}_t${tier}.webp`));
+  });
+  STADIUM_IMAGE_IDS.forEach(id => paths.push(`assets/images/stadiums/${id}.webp`));
+  SECRETARY_PORTRAIT_IDS.forEach(id => paths.push(`assets/images/secretaries/${id}.webp`));
+  return paths;
+}
+
+function preloadGameImages() {
+  if (typeof Image === 'undefined' || PRELOADED_IMAGE_REFS.length > 0) return;
+  getPreloadImagePaths().forEach(src => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = src;
+    if (typeof img.decode === 'function') img.decode().catch(() => {});
+    PRELOADED_IMAGE_REFS.push(img);
+  });
+}
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', preloadGameImages);
+  } else {
+    preloadGameImages();
+  }
+}
+
 function getStadiumIllustrationSvg(stadiumId = 'heritage_ground', club = null, stadiumLv = 1, compact = false) {
   if (STADIUM_IMAGE_IDS.includes(stadiumId)) {
-    return `<img class="commercial-stadium-svg commercial-stadium-img ${compact ? 'is-compact' : ''}" src="assets/images/stadiums/${stadiumId}.webp" width="800" height="450" alt="スタジアム外観" loading="lazy" decoding="async" />`;
+    return `<img class="commercial-stadium-svg commercial-stadium-img ${compact ? 'is-compact' : ''}" src="assets/images/stadiums/${stadiumId}.webp" width="800" height="450" alt="スタジアム外観" decoding="sync" />`;
   }
   const safeHex = (val, fallback) => (/^#[0-9a-fA-F]{3,8}$/.test(String(val || '').trim()) ? String(val).trim() : fallback);
   const primary = safeHex(club && club.primaryColor, '#2ecc71');
