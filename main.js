@@ -2692,6 +2692,12 @@ function advanceOneSkipDay(stateRef = null) {
     return;
   }
   if (!curDay.played) {
+    if (curDay.isCupMatchDay || curDay.isMatchDay) {
+      const skipPlayerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+      if (skipPlayerClub && typeof autoReplaceInjuredSquadMembers === 'function') {
+        autoReplaceInjuredSquadMembers(skipPlayerClub);
+      }
+    }
     if (curDay.isCupMatchDay) {
       const mInfo = getCalendarDayPlayerMatch(curDay);
       if (mInfo && !mInfo.played) {
@@ -11367,6 +11373,19 @@ function swapBenchOrReservePlayers(playerAId, playerBId) {
   const pB = playerClub.players.find(p => p && p.id === playerBId && !p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
   if (!pA || !pB) return;
 
+  const aInj = typeof isPlayerInjured === 'function' ? isPlayerInjured(pA) : ((pA.injuryDays || 0) > 0 || (pA.injuryWeeks || 0) > 0);
+  const bInj = typeof isPlayerInjured === 'function' ? isPlayerInjured(pB) : ((pB.injuryDays || 0) > 0 || (pB.injuryWeeks || 0) > 0);
+  if ((aInj && pB.isBench === true) || (bInj && pA.isBench === true)) {
+    const blocked = aInj && pB.isBench === true ? pA : pB;
+    const dur = typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(blocked) : '';
+    const diag = blocked.injuryType || '負傷';
+    if (typeof showToast === 'function') {
+      showToast(`${blocked.name}は${diag}で離脱中（${dur}）のためベンチ登録できません。`, 'warning');
+    }
+    if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_cancel');
+    return;
+  }
+
   const tempBench = pA.isBench;
   pA.isBench = pB.isBench;
   pB.isBench = tempBench;
@@ -11385,6 +11404,16 @@ function substituteBenchPlayerToSlot(benchPlayerId, targetSlotIndex = null) {
   const playerClub = getPlayerClub();
   const benchPlayer = playerClub.players.find(p => p && p.id === benchPlayerId && !p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
   if (!benchPlayer) return;
+  const benchInjured = typeof isPlayerInjured === 'function' ? isPlayerInjured(benchPlayer) : ((benchPlayer.injuryDays || 0) > 0 || (benchPlayer.injuryWeeks || 0) > 0);
+  if (benchInjured) {
+    const dur = typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(benchPlayer) : '';
+    const diag = benchPlayer.injuryType || '負傷';
+    if (typeof showToast === 'function') {
+      showToast(`${benchPlayer.name}は${diag}で離脱中（${dur}）のため試合に出場できません。`, 'warning');
+    }
+    if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_cancel');
+    return;
+  }
 
   const formationDef = getClubFormationDef(playerClub);
   const resolvedSlotIdx = targetSlotIndex !== null ? targetSlotIndex : gameState.selectedSlotIndex;
@@ -11474,6 +11503,17 @@ function togglePlayerStarter(playerId) {
   const target = playerClub.players.find(p => p.id === playerId);
   if (!target || target.isRetired || (target.loanStatus && target.loanStatus.isLoanOut)) return;
 
+  const targetInjured = typeof isPlayerInjured === 'function' ? isPlayerInjured(target) : ((target.injuryDays || 0) > 0 || (target.injuryWeeks || 0) > 0);
+  if (!target.isStarter && targetInjured) {
+    const dur = typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(target) : '';
+    const diag = target.injuryType || '負傷';
+    if (typeof showToast === 'function') {
+      showToast(`${target.name}は${diag}で離脱中（${dur}）のため先発起用できません。`, 'warning');
+    }
+    if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_cancel');
+    return;
+  }
+
   const starters = playerClub.players.filter(p => p && p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
   const bench = playerClub.players.filter(p => p && !p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
   notifyGmManualIntervention('選手起用');
@@ -11483,6 +11523,9 @@ function togglePlayerStarter(playerId) {
     const slotToFill = target.assignedPos || target.pos;
     const slotIdxToFill = target.slotIndex;
     bench.sort((a, b) => {
+      const aInj = (typeof isPlayerInjured === 'function' ? isPlayerInjured(a) : ((a.injuryDays || 0) > 0 || (a.injuryWeeks || 0) > 0)) ? 1 : 0;
+      const bInj = (typeof isPlayerInjured === 'function' ? isPlayerInjured(b) : ((b.injuryDays || 0) > 0 || (b.injuryWeeks || 0) > 0)) ? 1 : 0;
+      if (aInj !== bInj) return aInj - bInj;
       const aBench = a.isBench !== false ? 1 : 0;
       const bBench = b.isBench !== false ? 1 : 0;
       if (aBench !== bBench) return bBench - aBench;
@@ -12740,6 +12783,18 @@ function updateNavigationTabBadges(playerClub, currentDay, squadCount) {
       rosterBadge.textContent = `${squadCount}名`;
       if (hasExpiring) {
         rosterBadge.classList.add('badge-highlight');
+      }
+    }
+    const rosterInjuryBadge = document.getElementById('tab-injury-badge-roster');
+    if (rosterInjuryBadge) {
+      const injuredCount = activeSquad.filter(p => typeof isPlayerInjured === 'function' ? isPlayerInjured(p) : ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0)).length;
+      if (injuredCount > 0) {
+        const crossSvg = typeof buildInjuryCrossSvg === 'function' ? buildInjuryCrossSvg(9) : '+';
+        rosterInjuryBadge.innerHTML = `${crossSvg}<span>${injuredCount}</span>`;
+        rosterInjuryBadge.title = `負傷離脱中: ${injuredCount}名`;
+        rosterInjuryBadge.classList.remove('hidden');
+      } else {
+        rosterInjuryBadge.classList.add('hidden');
       }
     }
   }
@@ -14162,11 +14217,13 @@ function renderTacticalBoard() {
           : fitInfo.type === 'semi' ? 'fit-semi'
           : 'fit-out';
 
+        const starterInjured = typeof isPlayerInjured === 'function' ? isPlayerInjured(starter) : ((starter.injuryDays || 0) > 0 || (starter.injuryWeeks || 0) > 0);
         const nodeClasses = [
           'pitch-node',
           `pos-group-${roleGroup}`,
           fitClass,
-          isSelected ? 'selected' : ''
+          isSelected ? 'selected' : '',
+          starterInjured ? 'is-injured' : ''
         ].filter(Boolean).join(' ');
 
         const fitBadgeHtml = starter.loanStatus?.isLoan ? '<span class="pitch-node-loan" title="レンタル加入選手">LOAN</span>' : '';
@@ -14175,10 +14232,8 @@ function renderTacticalBoard() {
         const suspBadgeHtml = isSusp ? '<span class="pitch-node-susp" title="累積警告/退場により出場停止">停</span>' : '';
         const intlBadgeHtml = starter.onIntlDuty ? '<span class="pitch-node-intl" title="代表招集中">代表</span>' : '';
 
-        const injuryDurText = typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(starter) : '';
-        const injuryBadgeHtml = ((starter.injuryDays || 0) > 0 || (starter.injuryWeeks || 0) > 0)
-          ? `<span class="pitch-node-injury" title="負傷離脱中（${injuryDurText}）">傷</span>`
-          : '';
+        const injuryBadgeHtml = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(starter, 'card') : '';
+        const injuryOverlayHtml = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(starter, 'overlay') : '';
 
         nodeEl.className = nodeClasses;
         nodeEl.dataset.playerId = starter.id;
@@ -14187,6 +14242,7 @@ function renderTacticalBoard() {
         nodeEl.innerHTML = `
           <div class="pitch-node-avatar-wrap">
             ${getPlayerAvatarHtml(starter, playerClub, 'pitch-node-avatar', 48)}
+            ${injuryOverlayHtml}
             <span class="pitch-node-ovr ${getOvrTierClass(baseOvr)}">${baseOvr}</span>
             ${typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(starter, { compact: true, corner: true }) : ''}
           </div>
@@ -14225,11 +14281,13 @@ function renderTacticalBoard() {
           : fitInfo.type === 'semi' ? 'fit-semi'
           : 'fit-out';
 
+        const starterInjured = typeof isPlayerInjured === 'function' ? isPlayerInjured(starter) : ((starter.injuryDays || 0) > 0 || (starter.injuryWeeks || 0) > 0);
         const nodeClasses = [
           'pitch-node',
           `pos-group-${roleGroup}`,
           fitClass,
-          isSelected ? 'selected' : ''
+          isSelected ? 'selected' : '',
+          starterInjured ? 'is-injured' : ''
         ].filter(Boolean).join(' ');
 
         const fitBadgeHtml = starter.loanStatus?.isLoan ? '<span class="pitch-node-loan" title="レンタル加入選手">LOAN</span>' : '';
@@ -14238,15 +14296,14 @@ function renderTacticalBoard() {
         const suspBadgeHtml = isSusp ? '<span class="pitch-node-susp" title="累積警告/退場により出場停止">停</span>' : '';
         const intlBadgeHtml = starter.onIntlDuty ? '<span class="pitch-node-intl" title="代表招集中">代表</span>' : '';
 
-        const injuryDurText = typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(starter) : '';
-        const injuryBadgeHtml = ((starter.injuryDays || 0) > 0 || (starter.injuryWeeks || 0) > 0)
-          ? `<span class="pitch-node-injury" title="負傷離脱中（${injuryDurText}）">傷</span>`
-          : '';
+        const injuryBadgeHtml = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(starter, 'card') : '';
+        const injuryOverlayHtml = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(starter, 'overlay') : '';
 
         return `
           <div class="${nodeClasses}" data-slot-index="${sl.slotIndex}" data-player-id="${starter.id}" style="left: ${sl.x}%; top: ${sl.y}%;" title="ドラッグで選手交代 / タップで詳細プロフィール表示">
             <div class="pitch-node-avatar-wrap">
               ${getPlayerAvatarHtml(starter, playerClub, 'pitch-node-avatar', 48)}
+              ${injuryOverlayHtml}
               <span class="pitch-node-ovr ${getOvrTierClass(baseOvr)}">${baseOvr}</span>
               ${typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(starter, { compact: true, corner: true }) : ''}
             </div>
@@ -14323,16 +14380,16 @@ function renderTacticalBoard() {
         const itemClass = fitClass;
         const fitBadgeHtml = '';
 
-        const injuryDurText = typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(bp) : '';
-        const injuryBadgeHtml = ((bp.injuryDays || 0) > 0 || (bp.injuryWeeks || 0) > 0)
-          ? `<span class="pitch-node-injury" title="負傷離脱中（${injuryDurText}）">傷</span>`
-          : '';
+        const bpInjured = typeof isPlayerInjured === 'function' ? isPlayerInjured(bp) : ((bp.injuryDays || 0) > 0 || (bp.injuryWeeks || 0) > 0);
+        const injuryBadgeHtml = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(bp, 'card') : '';
+        const injuryOverlayHtml = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(bp, 'overlay') : '';
         const intlBadgeHtml = bp.onIntlDuty ? '<span class="pitch-node-intl" title="代表招集中">代表</span>' : '';
 
         return `
-          <div class="pitch-node pos-group-${roleGroup} bench-sub-item ${itemClass}" data-player-id="${bp.id}" title="ドラッグまたはクリックで選手交代">
+          <div class="pitch-node pos-group-${roleGroup} bench-sub-item ${itemClass} ${bpInjured ? 'is-injured' : ''}" data-player-id="${bp.id}" title="${bpInjured ? '負傷離脱中のため出場不可' : 'ドラッグまたはクリックで選手交代'}">
             <div class="pitch-node-avatar-wrap">
               ${getPlayerAvatarHtml(bp, playerClub, 'pitch-node-avatar', 48)}
+              ${injuryOverlayHtml}
               <span class="pitch-node-ovr ${getOvrTierClass(baseOvr)}">${baseOvr}</span>
               ${typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(bp, { compact: true, corner: true }) : ''}
             </div>
@@ -14380,16 +14437,16 @@ function renderTacticalBoard() {
 
         const fitBadgeHtml = '';
 
-        const injuryDurText = typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(bp) : '';
-        const injuryBadgeHtml = ((bp.injuryDays || 0) > 0 || (bp.injuryWeeks || 0) > 0)
-          ? `<span class="pitch-node-injury" title="負傷離脱中（${injuryDurText}）">傷</span>`
-          : '';
+        const bpInjured = typeof isPlayerInjured === 'function' ? isPlayerInjured(bp) : ((bp.injuryDays || 0) > 0 || (bp.injuryWeeks || 0) > 0);
+        const injuryBadgeHtml = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(bp, 'card') : '';
+        const injuryOverlayHtml = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(bp, 'overlay') : '';
         const intlBadgeHtml = bp.onIntlDuty ? '<span class="pitch-node-intl" title="代表招集中">代表</span>' : '';
 
         return `
-          <div class="pitch-node pos-group-${roleGroup} bench-sub-item" data-player-id="${bp.id}" title="ドラッグまたはクリックで選手交代">
+          <div class="pitch-node pos-group-${roleGroup} bench-sub-item ${bpInjured ? 'is-injured' : ''}" data-player-id="${bp.id}" title="${bpInjured ? '負傷離脱中のため出場不可' : 'ドラッグまたはクリックで選手交代'}">
             <div class="pitch-node-avatar-wrap">
               ${getPlayerAvatarHtml(bp, playerClub, 'pitch-node-avatar', 48)}
+              ${injuryOverlayHtml}
               <span class="pitch-node-ovr ${getOvrTierClass(baseOvr)}">${baseOvr}</span>
               ${typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(bp, { compact: true, corner: true }) : ''}
             </div>
@@ -14457,16 +14514,16 @@ function renderTacticalBoard() {
           : 'fit-out'
         ) : '';
 
-        const injuryDurText = typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(rp) : '';
-        const injuryBadgeHtml = ((rp.injuryDays || 0) > 0 || (rp.injuryWeeks || 0) > 0)
-          ? `<span class="pitch-node-injury" title="負傷離脱中（${injuryDurText}）">傷</span>`
-          : '';
+        const rpInjured = typeof isPlayerInjured === 'function' ? isPlayerInjured(rp) : ((rp.injuryDays || 0) > 0 || (rp.injuryWeeks || 0) > 0);
+        const injuryBadgeHtml = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(rp, 'card') : '';
+        const injuryOverlayHtml = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(rp, 'overlay') : '';
         const intlBadgeHtml = rp.onIntlDuty ? '<span class="pitch-node-intl" title="代表招集中">代表</span>' : '';
 
         return `
-          <div class="pitch-node pos-group-${roleGroup} bench-sub-item reserve-node ${fitClass}" data-player-id="${rp.id}" title="ドラッグまたはクリックで選手交代">
+          <div class="pitch-node pos-group-${roleGroup} bench-sub-item reserve-node ${fitClass} ${rpInjured ? 'is-injured' : ''}" data-player-id="${rp.id}" title="${rpInjured ? '負傷離脱中のため出場不可' : 'ドラッグまたはクリックで選手交代'}">
             <div class="pitch-node-avatar-wrap">
               ${getPlayerAvatarHtml(rp, playerClub, 'pitch-node-avatar', 48)}
+              ${injuryOverlayHtml}
               <span class="pitch-node-ovr ${getOvrTierClass(ovrVal)}">${ovrVal}</span>
               ${typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(rp, { compact: true, corner: true }) : ''}
             </div>
@@ -14920,10 +14977,11 @@ function renderRoster() {
       ? `<span class="sub-badge badge-training" title="新ポジション特訓進行中">特訓:${p.positionTraining.targetPos} (${Math.round(p.positionTraining.progress)}%)</span>`
       : '';
 
-    const isRowInjured = Boolean((p.injuryDays && p.injuryDays > 0) || (p.injuryWeeks && p.injuryWeeks > 0));
-    const injuryBadge = isRowInjured
-      ? `<span class="sub-badge badge-injury">負傷 (${typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(p) : ''})</span>`
-      : '';
+    const isRowInjured = typeof isPlayerInjured === 'function' ? isPlayerInjured(p) : Boolean((p.injuryDays && p.injuryDays > 0) || (p.injuryWeeks && p.injuryWeeks > 0));
+    if (isRowInjured) rowClasses.push('row-injured');
+    const injuryBadge = isRowInjured && typeof buildPlayerInjuryBadgeHtml === 'function'
+      ? buildPlayerInjuryBadgeHtml(p, 'roster')
+      : (isRowInjured ? `<span class="sub-badge badge-injury">負傷 (${typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(p) : ''})</span>` : '');
     const intlDutyBadge = p.onIntlDuty
       ? `<span class="sub-badge" style="color:#38bdf8;border:none;background:none;white-space:nowrap;" title="代表招集中">代表(${escapeCommHtml(p.intlDutyCode || '招集')})</span>`
       : '';
@@ -16743,7 +16801,7 @@ function renderGmDuties() {
     }
   }
   const starters = playerClub.players.filter(p => p.isStarter);
-  const injuredStarters = starters.filter(p => p.injuryWeeks > 0);
+  const injuredStarters = starters.filter(p => (typeof isPlayerInjured === 'function' ? isPlayerInjured(p) : ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0)));
   const expiringPlayers = playerClub.players
     .filter(p => p && p.contractYears <= 2 && !p.contractRefused && !(p.loanStatus && p.loanStatus.isLoan) && !p.preContractDeparture)
     .sort((a, b) => a.contractYears - b.contractYears || getPlayerOverallRating(b) - getPlayerOverallRating(a));
@@ -19535,10 +19593,38 @@ function openPlayerProfileModal(playerId) {
     : (isMarket
       ? '移籍リスト登録中'
       : (isYouth ? 'ユースアカデミー在籍' : (p.isStarter ? `スタメン起用 (${p.assignedPos || primaryPos})` : 'ベンチ・控え登録')));
+  const injRemainingDays = typeof getPlayerInjuryRemainingDays === 'function' ? getPlayerInjuryRemainingDays(p) : (p.injuryDays || (p.injuryWeeks || 0) * 7);
+  const injInitialDays = Math.max(injRemainingDays, Number(p.injuryInitialDays || injRemainingDays || 1));
+  const injRecoveryPct = isInjured ? clamp(Math.round(((injInitialDays - injRemainingDays) / Math.max(1, injInitialDays)) * 100), 4, 96) : 100;
+  const injSeverity = typeof getPlayerInjurySeverity === 'function' ? getPlayerInjurySeverity(p) : { level: 'moderate', label: '負傷', color: '#ef4444' };
+  const injDiagnosis = p.injuryType || '負傷';
+  const injReturnDateText = typeof getPlayerInjuryReturnDateText === 'function' ? getPlayerInjuryReturnDateText(p) : '';
+  const injDurationText = typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(p) : `あと約${injRemainingDays}日`;
+  const injDurationDetailText = (injDurationText && !injDurationText.includes('日'))
+    ? `${injDurationText}（${injRemainingDays}日）`
+    : injDurationText;
+  const profileInjuryCardHtml = (isInjured && !isArchivedPlayer) ? `
+    <div class="profile-injury-card is-${injSeverity.level}">
+      <div class="profile-injury-card-head">
+        <span class="profile-injury-card-title">
+          ${typeof buildInjuryCrossSvg === 'function' ? buildInjuryCrossSvg(13) : '+'}
+          <span>負傷離脱中：${escapeCommHtml(injDiagnosis)}</span>
+        </span>
+        <span class="profile-injury-sev-pill is-${injSeverity.level}">${escapeCommHtml(injSeverity.label)}</span>
+      </div>
+      <div class="profile-injury-card-meta mono">
+        <span>離脱見込み: <strong>${escapeCommHtml(injDurationDetailText)}</strong></span>
+        ${injReturnDateText ? `<span>復帰予定: <strong>${escapeCommHtml(injReturnDateText)}</strong></span>` : ''}
+      </div>
+      <div class="ui-slim-gauge profile-injury-gauge" title="回復進捗 ${injRecoveryPct}%">
+        <div class="ui-slim-gauge-fill" style="width:${injRecoveryPct}%; background:${injSeverity.color};"></div>
+      </div>
+    </div>
+  ` : '';
   const conditionText = isArchivedPlayer
     ? '記録アーカイブ (閲覧専用)'
     : (isInjured
-      ? `負傷離脱中 (${typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(p) : `あと約${p.injuryDays || (p.injuryWeeks * 7)}日`})`
+      ? `負傷離脱中（${injDiagnosis}・${injDurationText}${injReturnDateText ? ` / 復帰予定 ${injReturnDateText}` : ''}）`
       : '良好 (出場可能)');
   const conditionClass = isArchivedPlayer ? 'text-muted' : (isInjured ? 'text-danger' : 'accent-green');
 
@@ -20082,6 +20168,7 @@ function openPlayerProfileModal(playerId) {
           </div>
         </div>
 
+        ${profileInjuryCardHtml}
         ${trainingSectionHtml ? `<div class="profile-training-compact-wrap ui-kv-list">${trainingSectionHtml}</div>` : ''}
         ${marketCompareSectionHtml}
         ${abilityActionsHtml}

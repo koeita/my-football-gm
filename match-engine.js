@@ -2490,8 +2490,9 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
   const awayStarters = awayClub.players.filter(p => p.isStarter && !p.isRetired);
   const homeBenchLimit = typeof getEffectiveBenchLimit === 'function' ? getEffectiveBenchLimit(homeClub) : 9;
   const awayBenchLimit = typeof getEffectiveBenchLimit === 'function' ? getEffectiveBenchLimit(awayClub) : 9;
-  const homeBench = homeClub.players.filter(p => !p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty && !(typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, compCat))).slice(0, homeBenchLimit);
-  const awayBench = awayClub.players.filter(p => !p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty && !(typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, compCat))).slice(0, awayBenchLimit);
+  const isBenchPlayerInjured = (p) => (typeof isPlayerInjured === 'function' ? isPlayerInjured(p) : Boolean(p && ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0)));
+  const homeBench = homeClub.players.filter(p => !p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty && !isBenchPlayerInjured(p) && !(typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, compCat))).slice(0, homeBenchLimit);
+  const awayBench = awayClub.players.filter(p => !p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty && !isBenchPlayerInjured(p) && !(typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, compCat))).slice(0, awayBenchLimit);
 
   const homeSubRes = executeAutoSubstitutions(homeClub, homeStarters, homeBench, 62, homeScore - awayScore, homeClub.subPolicy, 0);
   const awaySubRes = executeAutoSubstitutions(awayClub, awayStarters, awayBench, 62, awayScore - homeScore, awayClub.subPolicy, 0);
@@ -6169,12 +6170,15 @@ function openMatchPrecheckModal() {
     const ovrTierCls = typeof getOvrTierClass === 'function' ? getOvrTierClass(baseOvr) : '';
     const avatarHtml = typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(p, playerClub, 'pitch-node-avatar precheck-node-avatar', 48) : '';
     const formHtml = typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(p, { compact: true, corner: true }) : '';
-    const injBadge = ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0) ? '<span class="pitch-node-injury">傷</span>' : '';
+    const pInjured = typeof isPlayerInjured === 'function' ? isPlayerInjured(p) : ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0);
+    const injBadge = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(p, 'card') : (pInjured ? '<span class="pitch-node-injury">傷</span>' : '');
+    const injOverlay = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(p, 'overlay') : '';
 
     startersPitchNodesHtml += `
-      <div class="pitch-node precheck-pitch-node pos-group-${roleGroup} ${fitClass}" style="left: ${slot.x}%; top: ${slot.y}%;">
+      <div class="pitch-node precheck-pitch-node pos-group-${roleGroup} ${fitClass} ${pInjured ? 'is-injured' : ''}" style="left: ${slot.x}%; top: ${slot.y}%;">
         <div class="pitch-node-avatar-wrap">
           ${avatarHtml}
+          ${injOverlay}
           <span class="pitch-node-ovr ${ovrTierCls}">${baseOvr}</span>
           ${formHtml}
         </div>
@@ -6207,6 +6211,22 @@ function openMatchPrecheckModal() {
   const natWarnHtml = (natEval && natEval.isWarning)
     ? `<div class="nationality-rule-warning precheck-nat-warn">登録枠超過（シニア ${natEval.seniorCount}/${natEval.maxSenior}・非HG ${natEval.nonHgCount}/${natEval.maxNonHg}）: ベンチ枠 ${natEval.effectiveMaxBench}名制限</div>`
     : '';
+
+  const activePlayers = (playerClub.players || []).filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+  const injuredStarters = starters.filter(p => typeof isPlayerInjured === 'function' ? isPlayerInjured(p) : ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0));
+  const injuredBench = activePlayers.filter(p => !p.isStarter && p.isBench === true && (typeof isPlayerInjured === 'function' ? isPlayerInjured(p) : ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0)));
+  const healthyActiveCount = activePlayers.filter(p => !(typeof isPlayerInjured === 'function' ? isPlayerInjured(p) : ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0))).length;
+  const blockKickoffByInjury = injuredStarters.length > 0 && healthyActiveCount >= 11;
+  const allInjuredInLineup = [...injuredStarters, ...injuredBench];
+  const injuryWarnHtml = allInjuredInLineup.length > 0 ? `
+    <div class="precheck-injury-warn">
+      <div class="precheck-injury-warn-text">
+        ${typeof buildInjuryCrossSvg === 'function' ? buildInjuryCrossSvg(12) : '+'}
+        <span><strong>負傷選手が出場枠に含まれています</strong>（${allInjuredInLineup.map(p => `${p.name}:${p.injuryType || '負傷'}`).join(' / ')}）${blockKickoffByInjury ? ' — 入れ替えるまでキックオフできません' : ' — 健康な選手が11名未満のため例外進行'}</span>
+      </div>
+      ${healthyActiveCount >= 11 ? '<button type="button" class="btn btn-danger btn-sm mono" id="btn-precheck-auto-replace-injured">負傷者を自動入れ替え</button>' : ''}
+    </div>
+  ` : '';
 
   body.innerHTML = `
     <div class="precheck-body-grid precheck-one-screen">
@@ -6245,6 +6265,7 @@ function openMatchPrecheckModal() {
           </div>
         </div>
         ${natWarnHtml}
+        ${injuryWarnHtml}
       </div>
 
       <div class="precheck-pitch-stage">
@@ -6286,15 +6307,38 @@ function openMatchPrecheckModal() {
       switchTab('roster');
     };
   }
+  const btnAutoReplaceInj = document.getElementById('btn-precheck-auto-replace-injured');
+  if (btnAutoReplaceInj) {
+    btnAutoReplaceInj.onclick = () => {
+      if (typeof autoReplaceInjuredSquadMembers === 'function') {
+        autoReplaceInjuredSquadMembers(playerClub);
+      }
+      if (typeof renderAll === 'function') renderAll();
+      if (typeof showToast === 'function') showToast('負傷選手を健康な選手へ自動入れ替えしました。', 'success');
+      openMatchPrecheckModal();
+    };
+  }
   const btnQuickResult = document.getElementById('btn-precheck-quick-result');
   if (btnQuickResult) {
+    btnQuickResult.disabled = blockKickoffByInjury;
+    btnQuickResult.title = blockKickoffByInjury ? '負傷中の先発選手を入れ替えてください' : '';
     btnQuickResult.onclick = () => {
+      if (blockKickoffByInjury) {
+        if (typeof showToast === 'function') showToast('負傷中の先発選手がいるため試合を開始できません。', 'warning');
+        return;
+      }
       playQuickMatchResult();
     };
   }
   const btnStartMatch = document.getElementById('btn-precheck-start-match');
   if (btnStartMatch) {
+    btnStartMatch.disabled = blockKickoffByInjury;
+    btnStartMatch.title = blockKickoffByInjury ? '負傷中の先発選手を入れ替えてください' : '';
     btnStartMatch.onclick = () => {
+      if (blockKickoffByInjury) {
+        if (typeof showToast === 'function') showToast('負傷中の先発選手がいるためキックオフできません。', 'warning');
+        return;
+      }
       closeMatchPrecheckModal(true);
       playCurrentMatchday(false, false);
     };

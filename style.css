@@ -1620,9 +1620,143 @@ body {
 }
 
 .badge-injury {
-  background-color: rgba(231, 76, 60, 0.25);
-  color: var(--danger-red);
-  border: 1px solid var(--danger-red);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background-color: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.7);
+  font-weight: 700;
+}
+
+.badge-injury.is-minor {
+  background-color: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.65);
+}
+
+.badge-injury.is-severe {
+  background-color: rgba(185, 28, 28, 0.32);
+  color: #fecaca;
+  border-color: #ef4444;
+}
+
+tbody tr.row-injured {
+  background-color: rgba(239, 68, 68, 0.08);
+  box-shadow: inset 3px 0 0 #ef4444;
+}
+
+tbody tr.row-injured:hover {
+  background-color: rgba(239, 68, 68, 0.14);
+}
+
+.tab-injury-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  background-color: #dc2626;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.profile-injury-card {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  background: rgba(127, 29, 29, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.profile-injury-card.is-minor {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(120, 53, 15, 0.2);
+}
+
+.profile-injury-card.is-severe {
+  border-color: rgba(220, 38, 38, 0.8);
+  background: rgba(127, 29, 29, 0.34);
+}
+
+.profile-injury-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.profile-injury-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #fecaca;
+}
+
+.profile-injury-card.is-minor .profile-injury-card-title {
+  color: #fde68a;
+}
+
+.profile-injury-sev-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+}
+
+.profile-injury-sev-pill.is-minor {
+  background: #f59e0b;
+  color: #111827;
+}
+
+.profile-injury-sev-pill.is-severe {
+  background: #b91c1c;
+}
+
+.profile-injury-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: 11.5px;
+  color: #e2e8f0;
+}
+
+.profile-injury-gauge {
+  margin-top: 2px;
+}
+
+.precheck-injury-warn {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(239, 68, 68, 0.75);
+  background: rgba(127, 29, 29, 0.32);
+  color: #fecaca;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.precheck-injury-warn-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 240px;
 }
 
 .badge-bargain {
@@ -2853,15 +2987,85 @@ body {
   border: 1px solid var(--accent-gold);
 }
 
+.injury-cross-svg {
+  display: inline-block;
+  flex: 0 0 auto;
+  vertical-align: middle;
+}
+
 .pitch-node-injury {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 700;
-  padding: 0 3px;
-  border-radius: 2px;
-  background-color: rgba(231, 76, 60, 0.25);
-  color: var(--danger-red);
-  border: 1px solid var(--danger-red);
+  line-height: 1.1;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background-color: rgba(239, 68, 68, 0.92);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  white-space: nowrap;
+}
+
+.pitch-node-injury.is-minor {
+  background-color: rgba(245, 158, 11, 0.92);
+  color: #111827;
+}
+
+.pitch-node-injury.is-moderate {
+  background-color: rgba(239, 68, 68, 0.94);
+  color: #ffffff;
+}
+
+.pitch-node-injury.is-severe {
+  background-color: #b91c1c;
+  color: #ffffff;
+  border-color: #fca5a5;
+}
+
+.pitch-node-injury-overlay {
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #ef4444;
+  color: #ffffff;
+  border: 1.5px solid #0f172a;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.pitch-node-injury-overlay.is-minor {
+  background-color: #f59e0b;
+  color: #111827;
+}
+
+.pitch-node-injury-overlay.is-severe {
+  background-color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.pitch-node.is-injured {
+  border-color: rgba(239, 68, 68, 0.85) !important;
+  border-style: dashed !important;
+  background: linear-gradient(135deg, rgba(127, 29, 29, 0.28), rgba(15, 23, 42, 0.92)) !important;
+}
+
+.pitch-node.is-injured .pitch-node-avatar {
+  filter: grayscale(0.75) brightness(0.78);
+  opacity: 0.82;
+}
+
+.pitch-node.is-injured .pitch-node-name-text {
+  color: #fca5a5;
 }
 
 /* 作戦ボード右カラム：ベンチ入替リスト＆戦術方針 */
@@ -6659,6 +6863,20 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
     border-radius: 6px !important;
     transform: scale(0.85) !important;
     background-color: rgba(0, 0, 0, 0.6) !important;
+  }
+
+  .tab-injury-badge {
+    position: absolute !important;
+    top: 2px !important;
+    left: 8% !important;
+    margin-left: 0 !important;
+    font-size: 8px !important;
+    padding: 0 4px !important;
+    line-height: 1.25 !important;
+    border-radius: 6px !important;
+    transform: scale(0.88) !important;
+    pointer-events: none !important;
+    z-index: 2 !important;
   }
 
   /* 4. メインカラムの縦積み配置（ダッシュボードグリッド） */

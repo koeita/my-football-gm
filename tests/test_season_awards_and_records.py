@@ -250,9 +250,9 @@ class TestSeasonAwardsAndRecords(unittest.TestCase):
 
     def test_8_euro_fixed_symmetrical_bracket(self):
         """欧州コンペの組み合わせ固定・左右対称トーナメント表・日程MD/POタブ・CSSを検証"""
-        self.assertIn('function generateKnockoutRound(clubs, preserveOrder = false)', self.competitions_js)
+        self.assertIn('function generateKnockoutRound(clubs, preserveOrder = false, isTwoLeg = false)', self.competitions_js)
         self.assertIn('function isFixedBracketCompetition(comp)', self.competitions_js)
-        self.assertIn('generateKnockoutRound(nextParticipants, isFixedBracketCompetition(comp))', self.competitions_js)
+        self.assertIn('generateKnockoutRound(nextParticipants, isFixedBracketCompetition(comp), nextIsTwoLeg)', self.competitions_js)
         self.assertIn('function renderEuroSymmetricalBracketHtml(compKey)', self.competitions_js)
 
         fn_match = re.search(r'function renderEuroSymmetricalBracketHtml\([\s\S]*?\n\}', self.competitions_js)

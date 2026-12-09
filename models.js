@@ -2694,7 +2694,7 @@ function assignStartersToFormationSlots(club, forceReassign = false) {
 /**
  * クラブの総人数（最低11名）とスタメン11枠（フォーメーション11スロット）を検証・補完する
  */
-function ensureValidSquadAndStarters(club, noticeLogs = null) {
+function ensureValidSquadAndStarters(club, noticeLogs = null, options = null) {
   if (!club.formation || !FORMATIONS[club.formation]) {
     club.formation = '4-3-3';
   }
@@ -2744,10 +2744,33 @@ function ensureValidSquadAndStarters(club, noticeLogs = null) {
 
   ensureClubSquadNumbers(club);
 
+  const isSquadPlayerInjured = (p) => Boolean(p && ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0));
+  const isDelegatedMode = typeof gameState !== 'undefined' && Boolean(gameState && gameState.managerDelegationEnabled);
+  const isSkippingMode = typeof isFastForwardingSeason !== 'undefined' && Boolean(isFastForwardingSeason);
+  const forceAutoReplaceInjured = Boolean(options && options.autoReplaceInjured);
+  const shouldAutoDemoteInjured = !club.isPlayer || isDelegatedMode || isSkippingMode || forceAutoReplaceInjured;
   let starters = club.players.filter(p => p.isStarter && isActiveSquadMember(p));
   let bench = club.players.filter(p => !p.isStarter && isActiveSquadMember(p));
 
-  // スタメンが11名より少ない場合はベンチから補充
+  // CPU・監督一任・スキップ進行時は負傷中のスタメンを健康な控え・ベンチ外と自動で入れ替える
+  // 自クラブの手動編成時は自動降格させず、作戦ボード表示・試合前警告・自動入替ボタンを機能させる
+  const healthyNonStartersCount = bench.filter(p => !isSquadPlayerInjured(p)).length;
+  const injuredStarters = starters.filter(p => isSquadPlayerInjured(p));
+  if (shouldAutoDemoteInjured && injuredStarters.length > 0 && healthyNonStartersCount > 0) {
+    let replaceable = healthyNonStartersCount;
+    injuredStarters.forEach(p => {
+      if (replaceable <= 0) return;
+      p.isStarter = false;
+      p.isBench = false;
+      p.assignedPos = null;
+      p.slotIndex = null;
+      replaceable -= 1;
+    });
+    starters = club.players.filter(p => p.isStarter && isActiveSquadMember(p));
+    bench = club.players.filter(p => !p.isStarter && isActiveSquadMember(p));
+  }
+
+  // スタメンが11名より少ない場合はベンチから補充（健康な選手を最優先）
   while (starters.length < 11 && bench.length > 0) {
     const filledCounts = {};
     starters.forEach(s => {
@@ -2762,6 +2785,9 @@ function ensureValidSquadAndStarters(club, noticeLogs = null) {
     const neededPos = neededSlot ? neededSlot.pos : 'CM';
 
     bench.sort((a, b) => {
+      const aInj = isSquadPlayerInjured(a) ? 1 : 0;
+      const bInj = isSquadPlayerInjured(b) ? 1 : 0;
+      if (aInj !== bInj) return aInj - bInj;
       const aFit = getPositionFitInfo(a, neededPos).factor;
       const bFit = getPositionFitInfo(b, neededPos).factor;
       if (aFit !== bFit) return bFit - aFit;
@@ -2798,18 +2824,30 @@ function ensureValidSquadAndStarters(club, noticeLogs = null) {
     return getPlayerOverallRating(b) - getPlayerOverallRating(a);
   };
 
-  if (currentBench.length < benchLimit && currentReserves.length > 0) {
-    currentReserves.sort(sortByHealthAndOvr);
+  // 負傷選手は控え枠から外してベンチ外（リザーブ）へ隔離する（自クラブ手動編成時は保持）
+  if (shouldAutoDemoteInjured) {
+    const injuredInBench = currentBench.filter(p => isBenchInjured(p));
+    if (injuredInBench.length > 0) {
+      currentBench = currentBench.filter(p => !isBenchInjured(p));
+      currentReserves.push(...injuredInBench);
+    }
+  }
+
+  const healthyReserves = currentReserves.filter(p => !isBenchInjured(p));
+  const injuredReserves = currentReserves.filter(p => isBenchInjured(p));
+  if (currentBench.length < benchLimit && healthyReserves.length > 0) {
+    healthyReserves.sort(sortByHealthAndOvr);
     const hasHealthyGk = currentBench.some(p => (p.primaryPosition || p.pos) === 'GK' && !isBenchInjured(p));
     if (!hasHealthyGk) {
-      const gkIdx = currentReserves.findIndex(p => (p.primaryPosition || p.pos) === 'GK' && !isBenchInjured(p));
+      const gkIdx = healthyReserves.findIndex(p => (p.primaryPosition || p.pos) === 'GK');
       if (gkIdx !== -1) {
-        currentBench.push(currentReserves.splice(gkIdx, 1)[0]);
+        currentBench.push(healthyReserves.splice(gkIdx, 1)[0]);
       }
     }
-    while (currentBench.length < benchLimit && currentReserves.length > 0) {
-      currentBench.push(currentReserves.shift());
+    while (currentBench.length < benchLimit && healthyReserves.length > 0) {
+      currentBench.push(healthyReserves.shift());
     }
+    currentReserves = [...healthyReserves, ...injuredReserves];
   } else if (currentBench.length > benchLimit) {
     // 上限を超えている場合は健康なGK1名＋OVR上位の健康な選手のみベンチとし、溢れた選手はリザーブへ
     currentBench.sort(sortByHealthAndOvr);
@@ -4316,6 +4354,9 @@ function applyPlayerInjury(player, injurySpec, options = {}) {
   player.injuryGrade = grade;
   player.injuryInitialDays = finalDays;
   player.injurySpecialistUsed = specialistUsed;
+  if (!player.isStarter) {
+    player.isBench = false;
+  }
 
   hist.seasonInjuryDays += finalDays;
   if (grade >= 2) {
@@ -4504,6 +4545,135 @@ function formatPlayerInjuryDurationText(player) {
     return `あと約${Math.max(2, Math.round(days / 7))}週間`;
   }
   return `あと約${days}日`;
+}
+
+/**
+ * 選手が負傷離脱中かどうかを判定
+ */
+function isPlayerInjured(player) {
+  return Boolean(player && ((player.injuryDays || 0) > 0 || (player.injuryWeeks || 0) > 0));
+}
+
+/**
+ * 負傷の残り日数を取得
+ */
+function getPlayerInjuryRemainingDays(player) {
+  if (!player) return 0;
+  if (typeof player.injuryDays === 'number' && player.injuryDays > 0) {
+    return Math.round(player.injuryDays);
+  }
+  if (typeof player.injuryWeeks === 'number' && player.injuryWeeks > 0) {
+    return Math.round(player.injuryWeeks * 7);
+  }
+  return 0;
+}
+
+/**
+ * 負傷の重症度区分を取得（軽傷: 〜7日 / 中傷: 8〜30日 / 長期離脱: 31日〜）
+ */
+function getPlayerInjurySeverity(player) {
+  const days = getPlayerInjuryRemainingDays(player);
+  const grade = Number((player && player.injuryGrade) || 0);
+  if (days >= 31 || grade >= 3) {
+    return { level: 'severe', label: grade >= 4 ? '超長期離脱' : '長期離脱', color: '#dc2626' };
+  }
+  if (days >= 8 || grade === 2) {
+    return { level: 'moderate', label: '中傷', color: '#ef4444' };
+  }
+  return { level: 'minor', label: '軽傷', color: '#f59e0b' };
+}
+
+/**
+ * カード表示用のコンパクトな離脱期間文字列（例: 5日 / 3週 / 2ヶ月）
+ */
+function formatPlayerInjuryShortDuration(player) {
+  const days = getPlayerInjuryRemainingDays(player);
+  if (days <= 0) return '';
+  if (days >= 60) return `${Math.max(2, Math.round(days / 30))}ヶ月`;
+  if (days >= 14) return `${Math.max(2, Math.round(days / 7))}週`;
+  return `${days}日`;
+}
+
+/**
+ * 現在カレンダー日付から負傷復帰予定日テキスト（例: 11/24頃）を算出
+ */
+function getPlayerInjuryReturnDateText(player) {
+  const days = getPlayerInjuryRemainingDays(player);
+  if (days <= 0) return '';
+  const calendar = (typeof gameState !== 'undefined' && gameState && Array.isArray(gameState.calendar))
+    ? gameState.calendar
+    : null;
+  if (!calendar) {
+    return '';
+  }
+  const curIdx = Number(gameState.currentDayIndex || 0);
+  const curDay = calendar[curIdx];
+  const targetIdx = curIdx + days;
+  if (targetIdx < calendar.length && calendar[targetIdx]) {
+    const td = calendar[targetIdx];
+    if (td.month && td.day) return `${td.month}/${td.day}頃`;
+  }
+  if (curDay && curDay.year && curDay.month && curDay.day) {
+    const dt = new Date(curDay.year, curDay.month - 1, curDay.day + days);
+    return `${dt.getMonth() + 1}/${dt.getDate()}頃`;
+  }
+  return '';
+}
+
+/**
+ * インラインSVGのメディカルクロス（十字）アイコンを生成
+ */
+function buildInjuryCrossSvg(size = 10) {
+  return `<svg class="injury-cross-svg" viewBox="0 0 12 12" width="${size}" height="${size}" aria-hidden="true"><path d="M4.6 1.5h2.8v3.1h3.1v2.8H7.4v3.1H4.6V7.4H1.5V4.6h3.1V1.5z" fill="currentColor"/></svg>`;
+}
+
+/**
+ * 用途別の負傷バッジHTMLを生成（card / overlay / roster）
+ */
+function buildPlayerInjuryBadgeHtml(player, mode = 'card') {
+  if (!isPlayerInjured(player)) return '';
+  const sev = getPlayerInjurySeverity(player);
+  const diag = (player && player.injuryType) ? player.injuryType : '負傷';
+  const fullDur = formatPlayerInjuryDurationText(player);
+  const shortDur = formatPlayerInjuryShortDuration(player);
+  const retText = getPlayerInjuryReturnDateText(player);
+  const titleText = `${diag}（${sev.label}・${fullDur}${retText ? ` / 復帰予定 ${retText}` : ''}）`;
+  if (mode === 'overlay') {
+    return `<span class="pitch-node-injury-overlay is-${sev.level}" title="${titleText}" aria-label="負傷離脱中">${buildInjuryCrossSvg(10)}</span>`;
+  }
+  if (mode === 'roster') {
+    return `<span class="sub-badge badge-injury is-${sev.level}" title="${titleText}">${buildInjuryCrossSvg(10)}<span>${diag}・${fullDur}</span></span>`;
+  }
+  return `<span class="pitch-node-injury is-${sev.level}" title="${titleText}">${buildInjuryCrossSvg(9)}<span>${shortDur}</span></span>`;
+}
+
+/**
+ * クラブのスタメン・控えにいる負傷選手を健康な選手へ自動入れ替えする
+ */
+function autoReplaceInjuredSquadMembers(club) {
+  if (!club || !Array.isArray(club.players)) return { replacedCount: 0 };
+  const isActive = (p) => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut);
+  const active = club.players.filter(isActive);
+  const injuredStarters = active.filter(p => p.isStarter && isPlayerInjured(p));
+  const injuredBench = active.filter(p => !p.isStarter && p.isBench === true && isPlayerInjured(p));
+  let replacedCount = 0;
+  injuredBench.forEach(p => {
+    p.isBench = false;
+    replacedCount += 1;
+  });
+  const healthyPool = active.filter(p => !p.isStarter && !isPlayerInjured(p));
+  let replaceable = healthyPool.length;
+  injuredStarters.forEach(p => {
+    if (replaceable <= 0) return;
+    p.isStarter = false;
+    p.isBench = false;
+    p.assignedPos = null;
+    p.slotIndex = null;
+    replaceable -= 1;
+    replacedCount += 1;
+  });
+  ensureValidSquadAndStarters(club, null, { autoReplaceInjured: true });
+  return { replacedCount };
 }
 
 /**
