@@ -742,7 +742,7 @@ function getCalendarDayPlayerMatch(day) {
         const m = comp.matches.find(x => x.round === roundNum);
         if (m) {
           const isHome = m.homeId === playerClub.id;
-          const oppClub = resolveMatchOpponent(m, isHome);
+          const oppClub = resolveMatchOpponent(m, m.homeId === playerClub.id);
           return {
             type: 'preseasonCup',
             compKey: 'preseasonCup',
@@ -769,7 +769,7 @@ function getCalendarDayPlayerMatch(day) {
           const m = comp.leagueSchedule[md - 1].find(x => x.homeId === playerClub.id || x.awayId === playerClub.id);
           if (m) {
             const isHome = m.homeId === playerClub.id;
-            const oppClub = resolveMatchOpponent(m, isHome);
+            const oppClub = resolveMatchOpponent(m, m.homeId === playerClub.id);
             return {
               type: 'euroLeague',
               compKey: ek,
@@ -797,7 +797,7 @@ function getCalendarDayPlayerMatch(day) {
           if (m) {
             const isTwoLeg = Boolean(m.isTwoLeg);
             const isHome = (isTwoLeg && legNum === 2) ? (m.awayId === playerClub.id) : (m.homeId === playerClub.id);
-            const oppClub = resolveMatchOpponent(m, isHome);
+            const oppClub = resolveMatchOpponent(m, m.homeId === playerClub.id);
             const legPlayed = isTwoLeg
               ? (legNum === 1 ? Boolean((m.leg1 && m.leg1.played) || day.played) : (legNum === 2 ? Boolean((m.leg2 && m.leg2.played) || day.played) : Boolean(m.played || day.played)))
               : Boolean(m.played || day.played);
@@ -830,7 +830,7 @@ function getCalendarDayPlayerMatch(day) {
       if (m) {
         const isTwoLeg = Boolean(m.isTwoLeg);
         const isHome = (isTwoLeg && legNum === 2) ? (m.awayId === playerClub.id) : (m.homeId === playerClub.id);
-        const oppClub = resolveMatchOpponent(m, isHome);
+        const oppClub = resolveMatchOpponent(m, m.homeId === playerClub.id);
         
         // ラウンド名称の正規化マッピング
         const isEft = comp && (comp.shortCode === 'EFT' || compKey === 'leagueTrophy' || comp.isEftSeeded);

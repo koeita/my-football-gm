@@ -514,5 +514,97 @@ console.log(JSON.stringify({
         self.assertTrue(res['winnerSameRef'])
 
 
+    def test_6_second_leg_calendar_opponent_not_player_club(self):
+        """2レグ制（欧州PO・国内カップ・欧州決勝T）の第2戦で自クラブではなく正しい対戦相手が返ること"""
+        script = r"""
+const fs = require('fs');
+const vm = require('vm');
+
+const mainSrc = fs.readFileSync('./main.js', 'utf8');
+const fnStart = mainSrc.indexOf('function getCalendarDayPlayerMatch(day)');
+const fnEnd = mainSrc.indexOf('\n/**\n * 今日が未消化の試合日', fnStart);
+const fnEndCrlf = mainSrc.indexOf('\r\n/**\r\n * 今日が未消化の試合日', fnStart);
+const cutEnd = fnEnd !== -1 ? fnEnd : fnEndCrlf;
+if (fnStart === -1 || cutEnd === -1) throw new Error('getCalendarDayPlayerMatch not found');
+const fnCode = mainSrc.slice(fnStart, cutEnd);
+
+const p1 = { id: 'p1', name: 'ロンドン FC', shortName: 'LON', country: 'ENG', isPlayer: true, players: [{ id: 'pl1', name: 'A', pos: 'CF', ovr: 80 }] };
+const opp1 = { id: 'opp1', name: 'マドリード W', shortName: 'MAD', country: 'ESP', isPlayer: false, players: [{ id: 'pl2', name: 'B', pos: 'CF', ovr: 82 }] };
+const opp2 = { id: 'opp2', name: 'ミュンヘン R', shortName: 'MUN', country: 'GER', isPlayer: false, players: [{ id: 'pl3', name: 'C', pos: 'CF', ovr: 83 }] };
+const opp3 = { id: 'opp3', name: 'マンチェスター R', shortName: 'MNR', country: 'ENG', isPlayer: false, players: [{ id: 'pl4', name: 'D', pos: 'CF', ovr: 81 }] };
+const opp4 = { id: 'opp4', name: 'リバプール FC', shortName: 'LIV', country: 'ENG', isPlayer: false, players: [{ id: 'pl5', name: 'E', pos: 'CF', ovr: 82 }] };
+const allClubs = [p1, opp1, opp2, opp3, opp4];
+
+const sandbox = {
+  gameState: {
+    clubs: allClubs,
+    competitions: {
+      championsCup: {
+        name: '欧州チャンピオンズトロフィー',
+        shortCode: 'ECT',
+        playoffs: [{ homeId: p1.id, awayId: opp1.id, homeClub: p1, awayClub: opp1, isTwoLeg: true, leg1: { played: true }, leg2: { played: false } }],
+        rounds: {
+          R16: [{ homeId: opp2.id, awayId: p1.id, homeClub: opp2, awayClub: p1, isTwoLeg: true, leg1: { played: true }, leg2: { played: false } }]
+        }
+      },
+      leagueCup: {
+        name: 'リーグカップ',
+        shortCode: 'L-CUP',
+        rounds: {
+          SF: [{ homeId: p1.id, awayId: opp3.id, homeClub: p1, awayClub: opp3, isTwoLeg: true, leg1: { played: true }, leg2: { played: false } }]
+        }
+      },
+      europaCup: {
+        name: '欧州プレミアカップ',
+        shortCode: 'EPC',
+        playoffs: [{ homeId: opp4.id, awayId: p1.id, homeClub: opp4, awayClub: p1, isTwoLeg: true, leg1: { played: true }, leg2: { played: false } }],
+        rounds: {}
+      }
+    }
+  },
+  getPlayerClub: () => p1,
+  getClubById: (id) => allClubs.find(c => c.id === id) || null,
+  getPlayerDivision: () => 'd1',
+  getDivisionCode: () => 'ENG-D1'
+};
+vm.createContext(sandbox);
+vm.runInContext(fnCode, sandbox);
+
+const poHomeLeg1 = sandbox.getCalendarDayPlayerMatch({ isCupMatchDay: true, cupCompType: 'euroPlayoff', cupLeg: 1 });
+const poHomeLeg2 = sandbox.getCalendarDayPlayerMatch({ isCupMatchDay: true, cupCompType: 'euroPlayoff', cupLeg: 2 });
+
+// championsCup.playoffs を空にして europaCup.playoffs（1stアウェイ）を検証
+sandbox.gameState.competitions.championsCup.playoffs = [];
+const poAwayLeg1 = sandbox.getCalendarDayPlayerMatch({ isCupMatchDay: true, cupCompType: 'euroPlayoff', cupLeg: 1 });
+const poAwayLeg2 = sandbox.getCalendarDayPlayerMatch({ isCupMatchDay: true, cupCompType: 'euroPlayoff', cupLeg: 2 });
+
+const cupHomeLeg1 = sandbox.getCalendarDayPlayerMatch({ isCupMatchDay: true, cupCompType: 'leagueCup', cupRoundKey: 'SF', cupLeg: 1 });
+const cupHomeLeg2 = sandbox.getCalendarDayPlayerMatch({ isCupMatchDay: true, cupCompType: 'leagueCup', cupRoundKey: 'SF', cupLeg: 2 });
+
+const koAwayLeg1 = sandbox.getCalendarDayPlayerMatch({ isCupMatchDay: true, cupCompType: 'championsCup', cupRoundKey: 'R16', cupLeg: 1 });
+const koAwayLeg2 = sandbox.getCalendarDayPlayerMatch({ isCupMatchDay: true, cupCompType: 'championsCup', cupRoundKey: 'R16', cupLeg: 2 });
+
+console.log(JSON.stringify({
+  poHomeLeg1: { isHome: poHomeLeg1.isHome, oppId: poHomeLeg1.oppClub && poHomeLeg1.oppClub.id },
+  poHomeLeg2: { isHome: poHomeLeg2.isHome, oppId: poHomeLeg2.oppClub && poHomeLeg2.oppClub.id },
+  poAwayLeg1: { isHome: poAwayLeg1.isHome, oppId: poAwayLeg1.oppClub && poAwayLeg1.oppClub.id },
+  poAwayLeg2: { isHome: poAwayLeg2.isHome, oppId: poAwayLeg2.oppClub && poAwayLeg2.oppClub.id },
+  cupHomeLeg1: { isHome: cupHomeLeg1.isHome, oppId: cupHomeLeg1.oppClub && cupHomeLeg1.oppClub.id },
+  cupHomeLeg2: { isHome: cupHomeLeg2.isHome, oppId: cupHomeLeg2.oppClub && cupHomeLeg2.oppClub.id },
+  koAwayLeg1: { isHome: koAwayLeg1.isHome, oppId: koAwayLeg1.oppClub && koAwayLeg1.oppClub.id },
+  koAwayLeg2: { isHome: koAwayLeg2.isHome, oppId: koAwayLeg2.oppClub && koAwayLeg2.oppClub.id }
+}));
+"""
+        res = json.loads(self._run_node(script))
+        self.assertEqual(res['poHomeLeg1'], {'isHome': True, 'oppId': 'opp1'})
+        self.assertEqual(res['poHomeLeg2'], {'isHome': False, 'oppId': 'opp1'})
+        self.assertEqual(res['poAwayLeg1'], {'isHome': False, 'oppId': 'opp4'})
+        self.assertEqual(res['poAwayLeg2'], {'isHome': True, 'oppId': 'opp4'})
+        self.assertEqual(res['cupHomeLeg1'], {'isHome': True, 'oppId': 'opp3'})
+        self.assertEqual(res['cupHomeLeg2'], {'isHome': False, 'oppId': 'opp3'})
+        self.assertEqual(res['koAwayLeg1'], {'isHome': False, 'oppId': 'opp2'})
+        self.assertEqual(res['koAwayLeg2'], {'isHome': True, 'oppId': 'opp2'})
+
+
 if __name__ == '__main__':
     unittest.main()
