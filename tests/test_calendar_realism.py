@@ -168,12 +168,12 @@ for (let y = 2026; y <= 2060; y++) {
         if (diff < 3) errors.push(`${y}/${rounds}/${euroKey}: gap=${diff} (${allMatchDays[i-1].dateStr} -> ${allMatchDays[i].dateStr})`);
       }
 
-      // カップ本数・曜日・時系列
+      // カップ本数・曜日・時系列（L-CUP準決勝2レグ化で6枠、欧州PO〜SF 2レグ化で17枠）
       const wct = cups.filter(d => d.cupCompType === 'preseasonCup');
       const ncup = cups.filter(d => d.cupCompType === 'nationalCup');
       const lcup = cups.filter(d => d.cupCompType === 'leagueCup');
       const euro = cups.filter(d => d.cupCompType === 'euroLeaguePhase' || d.cupCompType === 'euroPlayoff' || d.cupCompType === euroKey);
-      if (wct.length !== 3 || ncup.length !== 5 || lcup.length !== 5 || euro.length !== 13) {
+      if (wct.length !== 3 || ncup.length !== 5 || lcup.length !== 6 || euro.length !== 17) {
         errors.push(`${y}/${rounds}/${euroKey}: counts wct=${wct.length} n=${ncup.length} l=${lcup.length} e=${euro.length}`);
       }
       if (ncup.some(d => d.dayOfWeek !== 6)) errors.push(`${y}/${rounds}/${euroKey}: ncup not sat`);

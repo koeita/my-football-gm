@@ -161,6 +161,9 @@ const CinematicOverlay = (() => {
       const aEmblem = renderEmblem(cfg.awayClub, 52);
       const hName = cfg.club ? escapeHtml(cfg.club.name) : 'HOME';
       const aName = cfg.awayClub ? escapeHtml(cfg.awayClub.name) : 'AWAY';
+      const etLine = cfg.score.isExtraTime
+        ? `<div class="cinematic-pk-note mono">AET${(cfg.score.ftHome != null && cfg.score.ftAway != null) ? ` (90分 ${cfg.score.ftHome}-${cfg.score.ftAway})` : ''}</div>`
+        : '';
       const pkLine = (cfg.score.pkHome != null && cfg.score.pkAway != null)
         ? `<div class="cinematic-pk-note mono">PK ${cfg.score.pkHome} - ${cfg.score.pkAway}</div>`
         : '';
@@ -172,6 +175,7 @@ const CinematicOverlay = (() => {
           </div>
           <div class="cinematic-score-center">
             <div class="cinematic-score-nums mono">${cfg.score.home}<span>-</span>${cfg.score.away}</div>
+            ${etLine}
             ${pkLine}
           </div>
           <div class="cinematic-score-side ${cfg.awayClub && cfg.awayClub.isPlayer ? 'is-player' : ''}">
