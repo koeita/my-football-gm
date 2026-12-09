@@ -1375,6 +1375,102 @@ console.log(JSON.stringify({
         self.assertTrue(data['anyNotWeakOrder'])
         self.assertTrue(data['variesAcrossRuns'])
 
+    def test_18_long_skip_completion_and_no_modal_stall(self):
+        """長期日付スキップ(第5節・1月1日・デッドライン跨ぎ)がエラーやモーダル割り込みで止まらず完走し、例外時もUI復帰することを検証"""
+        helper_js = r"""
+let secModalCalled = 0;
+const origShowSec = showSecretaryModal;
+showSecretaryModal = function(cfg) {
+  secModalCalled++;
+  return origShowSec.apply(this, arguments);
+};
+
+const origSetTimeout = setTimeout;
+const origClearTimeout = clearTimeout;
+let pendingSkipFn = null;
+setTimeout = function(fn, ms) {
+  if (fn === stepSkipRun) {
+    pendingSkipFn = fn;
+    return 9999;
+  }
+  return origSetTimeout(fn, ms);
+};
+clearTimeout = function(id) {
+  if (id === 9999) {
+    pendingSkipFn = null;
+    return;
+  }
+  return origClearTimeout(id);
+};
+
+function runSkipDriver(clubId, targetIdx) {
+  setupNewGame(clubId);
+  gameState.pendingInitialStaffSetup = false;
+  appSettings.skipStop = { offers: false, injury: false, board: false, deadline: false };
+  secModalCalled = 0;
+  pendingSkipFn = null;
+  skipToTargetDate(targetIdx);
+  const initialDaysPerTick = skipRunState ? skipRunState.daysPerTick : 0;
+  let ticks = 0;
+  while (pendingSkipFn && ticks < 200) {
+    const fn = pendingSkipFn;
+    pendingSkipFn = null;
+    fn();
+    ticks++;
+  }
+  return {
+    dayIdx: gameState.currentDayIndex,
+    week: gameState.currentWeek,
+    initialDaysPerTick,
+    skipStateCleared: skipRunState === null,
+    fastForwardCleared: isFastForwardingSeason === false,
+    advancingFalse: gameState.isAdvancingCalendar === false,
+    secModalCalled,
+    crisis: Boolean(gameState.pendingBoardCrisis)
+  };
+}
+"""
+        script_d1 = helper_js + r"""
+const d1Long = runSkipDriver('manchester_b', 250);
+
+// 例外発生時のUI復帰テスト
+setupNewGame('manchester_b');
+gameState.pendingInitialStaffSetup = false;
+appSettings.skipStop = { offers: false, injury: false, board: false, deadline: false };
+skipToTargetDate(20);
+const origAdvanceOne = advanceOneSkipDay;
+advanceOneSkipDay = function() { throw new Error('simulated skip error'); };
+if (pendingSkipFn) {
+  const fn = pendingSkipFn;
+  pendingSkipFn = null;
+  fn();
+}
+advanceOneSkipDay = origAdvanceOne;
+const errorRecovered = (skipRunState === null && isFastForwardingSeason === false);
+
+setTimeout = origSetTimeout;
+clearTimeout = origClearTimeout;
+console.log(JSON.stringify({ d1Long, errorRecovered }));
+"""
+        script_d2 = helper_js + r"""
+const d2Long = runSkipDriver('c01', 250);
+setTimeout = origSetTimeout;
+clearTimeout = origClearTimeout;
+console.log(JSON.stringify({ d2Long }));
+"""
+        data_d1 = json.loads(run_vm_test(script_d1).strip())
+        data_d2 = json.loads(run_vm_test(script_d2).strip())
+        for label, res in [('d1Long', data_d1['d1Long']), ('d2Long', data_d2['d2Long'])]:
+            if not res['crisis']:
+                self.assertGreaterEqual(res['dayIdx'], 250, f"{label} が250日目に達する前に停止: {res}")
+                self.assertGreaterEqual(res['week'], 15, f"{label} の週数が進んでいない: {res}")
+            self.assertEqual(res['initialDaysPerTick'], 5)
+            self.assertTrue(res['skipStateCleared'], f"{label} で skipRunState が残存")
+            self.assertTrue(res['fastForwardCleared'], f"{label} で isFastForwardingSeason が true のまま")
+            self.assertTrue(res['advancingFalse'], f"{label} で isAdvancingCalendar が二重起動")
+            self.assertEqual(res['secModalCalled'], 0, f"{label} のスキップ中に秘書モーダルが割り込んだ")
+        self.assertTrue(data_d1['errorRecovered'])
+
 
 if __name__ == '__main__':
     unittest.main()

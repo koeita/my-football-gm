@@ -1696,35 +1696,37 @@ function advanceCalendarDay(skipRender = false) {
     if (nextDay.month === 1 && typeof generateAndSendManagerWishReport === 'function') {
       const winterWish = generateAndSendManagerWishReport('冬の移籍市場開幕');
       const pClubWinter = getPlayerClub();
-      stopAdvancingCalendar();
-      if (typeof showSecretaryModal === 'function' && pClubWinter) {
-        const posLabel = winterWish && Array.isArray(winterWish.positions) ? winterWish.positions.join('・') : '補強ポイント';
-        const sec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
-        const dlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
-          ? SecretaryDialogue.getEventDialogue('winter_market_open', { posLabel }, sec)
-          : { pages: [`1月1日より冬の移籍ウィンドウが開幕いたしました。監督から後半戦へ向けた ${posLabel} の補強要望書と推薦選手リストが届いております。`] };
-        showSecretaryModal({
-          topic: '冬期移籍市場開幕',
-          title: '冬の移籍市場オープンと後半戦補強要望',
-          speechPages: dlg.pages,
-          detailHtml: typeof buildWishModalDetailHtml === 'function' ? buildWishModalDetailHtml(pClubWinter, winterWish) : '',
-          actions: [
-            {
-              label: '移籍市場で確認する',
-              className: 'btn btn-primary',
-              onClick: () => {
-                switchTab('market');
+      if (!isFastForwardingSeason) {
+        stopAdvancingCalendar();
+        if (typeof showSecretaryModal === 'function' && pClubWinter) {
+          const posLabel = winterWish && Array.isArray(winterWish.positions) ? winterWish.positions.join('・') : '補強ポイント';
+          const sec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
+          const dlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
+            ? SecretaryDialogue.getEventDialogue('winter_market_open', { posLabel }, sec)
+            : { pages: [`1月1日より冬の移籍ウィンドウが開幕いたしました。監督から後半戦へ向けた ${posLabel} の補強要望書と推薦選手リストが届いております。`] };
+          showSecretaryModal({
+            topic: '冬期移籍市場開幕',
+            title: '冬の移籍市場オープンと後半戦補強要望',
+            speechPages: dlg.pages,
+            detailHtml: typeof buildWishModalDetailHtml === 'function' ? buildWishModalDetailHtml(pClubWinter, winterWish) : '',
+            actions: [
+              {
+                label: '移籍市場で確認する',
+                className: 'btn btn-primary',
+                onClick: () => {
+                  switchTab('market');
+                }
+              },
+              {
+                label: '本部へ戻る',
+                className: 'btn btn-secondary',
+                onClick: () => { renderAll(); }
               }
-            },
-            {
-              label: '本部へ戻る',
-              className: 'btn btn-secondary',
-              onClick: () => { renderAll(); }
-            }
-          ]
-        });
+            ]
+          });
+        }
+        winterMarketEvent = true;
       }
-      winterMarketEvent = true;
     }
   }
 
@@ -1881,35 +1883,37 @@ function advanceCalendarDay(skipRender = false) {
         actionPayload: null
       });
     }
-    stopAdvancingCalendar();
-    if (typeof showSecretaryModal === 'function') {
-      const sec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
-      const dlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
-        ? SecretaryDialogue.getEventDialogue('deadline_day', { displayDate: nextDay.displayDate }, sec)
-        : { pages: ['本日をもって今ウィンドウの移籍市場が閉幕いたします。合意済みの獲得契約や未回答の売却オファーが残っていないか、最終確認をお願いいたします。'] };
-      showSecretaryModal({
-        topic: 'デッドラインデイ',
-        title: '移籍市場最終日のご案内',
-        speechPages: dlg.pages,
-        detailHtml: `<div class="gm-modal-flat-list"><div class="gm-modal-flat-row"><span class="gm-modal-flat-label">本日付</span><span class="gm-modal-flat-val mono">${nextDay.displayDate}</span></div></div>`,
-        actions: [
-          {
-            label: 'オファー・移籍市場を確認',
-            className: 'btn btn-primary',
-            onClick: () => {
-              switchTab('market');
-              switchMarketSubtab('offers');
+    if (!isFastForwardingSeason) {
+      stopAdvancingCalendar();
+      if (typeof showSecretaryModal === 'function') {
+        const sec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
+        const dlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
+          ? SecretaryDialogue.getEventDialogue('deadline_day', { displayDate: nextDay.displayDate }, sec)
+          : { pages: ['本日をもって今ウィンドウの移籍市場が閉幕いたします。合意済みの獲得契約や未回答の売却オファーが残っていないか、最終確認をお願いいたします。'] };
+        showSecretaryModal({
+          topic: 'デッドラインデイ',
+          title: '移籍市場最終日のご案内',
+          speechPages: dlg.pages,
+          detailHtml: `<div class="gm-modal-flat-list"><div class="gm-modal-flat-row"><span class="gm-modal-flat-label">本日付</span><span class="gm-modal-flat-val mono">${nextDay.displayDate}</span></div></div>`,
+          actions: [
+            {
+              label: 'オファー・移籍市場を確認',
+              className: 'btn btn-primary',
+              onClick: () => {
+                switchTab('market');
+                switchMarketSubtab('offers');
+              }
+            },
+            {
+              label: 'このまま進める',
+              className: 'btn btn-secondary',
+              onClick: () => { renderAll(); }
             }
-          },
-          {
-            label: 'このまま進める',
-            className: 'btn btn-secondary',
-            onClick: () => { renderAll(); }
-          }
-        ]
-      });
+          ]
+        });
+      }
+      eventTriggered = true;
     }
-    eventTriggered = true;
   } else if (!nextDay.isTransferDeadline) {
     gameState.pendingDeadlineOffer = false;
     gameState.deadlineDayState = null;
@@ -1989,7 +1993,7 @@ function advanceCalendarDay(skipRender = false) {
  * 次の試合日（または重要イベント発生日）まで日程を連続して進める
  */
 function startAdvancingToNextMatch() {
-  if (gameState.isGameOver || gameState.isSeasonOver || gameState.isSimulating) {
+  if (gameState.isGameOver || gameState.isSeasonOver || gameState.isSimulating || isFastForwardingSeason || skipRunState) {
     return;
   }
   if (typeof hasPendingDaySlideModals === 'function' && hasPendingDaySlideModals()) {
@@ -2650,6 +2654,9 @@ function advanceOneSkipDay(stateRef = null) {
     }
   }
   if (gameState.isSeasonOver || gameState.isGameOver) return;
+  if (typeof isTodayMatchDayPending === 'function' && isTodayMatchDayPending()) {
+    curDay.played = true;
+  }
   advanceCalendarDay(true);
 }
 
@@ -2908,36 +2915,61 @@ function stepSkipRun() {
   const daysPerTick = skipRunState.daysPerTick || 1;
   const tickDelayMs = skipRunState.tickDelayMs || 55;
 
-  for (let i = 0; i < daysPerTick; i++) {
-    if (skipRunState.cancelled || gameState.isSeasonOver || gameState.isGameOver || gameState.pendingBoardCrisis || skipRunState.steps >= 500) {
-      finishSkipRun();
-      return;
-    }
-    if (!skipRunState.toSeasonEnd && (gameState.currentDayIndex || 0) >= skipRunState.targetIdx) {
-      finishSkipRun();
-      return;
-    }
-    advanceOneSkipDay(skipRunState);
-    skipRunState.steps++;
+  try {
+    for (let i = 0; i < daysPerTick; i++) {
+      if (skipRunState.cancelled || gameState.isSeasonOver || gameState.isGameOver || gameState.pendingBoardCrisis) {
+        finishSkipRun();
+        return;
+      }
+      if (skipRunState.steps >= 500) {
+        skipRunState.stopReason = '最大連続スキップ日数に到達';
+        finishSkipRun();
+        return;
+      }
+      if (!skipRunState.toSeasonEnd && (gameState.currentDayIndex || 0) >= skipRunState.targetIdx) {
+        finishSkipRun();
+        return;
+      }
+      const beforeDayIdx = gameState.currentDayIndex || 0;
+      advanceOneSkipDay(skipRunState);
+      skipRunState.steps++;
 
-    if (gameState.isSeasonOver || gameState.isGameOver) {
-      finishSkipRun();
-      return;
+      if (gameState.isSeasonOver || gameState.isGameOver) {
+        finishSkipRun();
+        return;
+      }
+      if ((gameState.currentDayIndex || 0) <= beforeDayIdx) {
+        skipRunState.stalledTicks = (skipRunState.stalledTicks || 0) + 1;
+        if (skipRunState.stalledTicks >= 5) {
+          skipRunState.stopReason = '進行停止条件に到達';
+          finishSkipRun();
+          return;
+        }
+      } else {
+        skipRunState.stalledTicks = 0;
+      }
+
+      const atTarget = !skipRunState.toSeasonEnd && (gameState.currentDayIndex || 0) >= skipRunState.targetIdx;
+      const stopReason = detectSkipStopReason(skipRunState.snapshot);
+      if (stopReason) {
+        skipRunState.stopReason = stopReason;
+        finishSkipRun();
+        return;
+      }
+      if (atTarget) {
+        finishSkipRun();
+        return;
+      }
     }
-    const atTarget = !skipRunState.toSeasonEnd && (gameState.currentDayIndex || 0) >= skipRunState.targetIdx;
-    const stopReason = detectSkipStopReason(skipRunState.snapshot);
-    if (stopReason) {
-      skipRunState.stopReason = stopReason;
-      finishSkipRun();
-      return;
+    updateSkipProgressPanel();
+    skipRunState.timerId = setTimeout(stepSkipRun, tickDelayMs);
+  } catch (err) {
+    console.error('Error in stepSkipRun:', err);
+    if (skipRunState) {
+      skipRunState.stopReason = 'スキップ処理エラーにより停止';
     }
-    if (atTarget) {
-      finishSkipRun();
-      return;
-    }
+    finishSkipRun();
   }
-  updateSkipProgressPanel();
-  skipRunState.timerId = setTimeout(stepSkipRun, tickDelayMs);
 }
 
 function startSkipRun({ targetIdx = null, toSeasonEnd = false } = {}) {
@@ -2953,10 +2985,16 @@ function startSkipRun({ targetIdx = null, toSeasonEnd = false } = {}) {
   const calLen = Math.max(1, (gameState.calendar || []).length - 1);
   const totalSpan = toSeasonEnd ? Math.max(1, calLen - curIdx) : Math.max(1, (targetIdx || curIdx + 1) - curIdx);
   let daysPerTick = 1;
-  let tickDelayMs = 450;
-  if (toSeasonEnd) {
+  let tickDelayMs = 200;
+  if (toSeasonEnd || totalSpan >= 60) {
     daysPerTick = 5;
     tickDelayMs = 25;
+  } else if (totalSpan >= 21) {
+    daysPerTick = 3;
+    tickDelayMs = 40;
+  } else if (totalSpan >= 8) {
+    daysPerTick = 2;
+    tickDelayMs = 70;
   }
 
   skipRunState = {
@@ -2969,6 +3007,7 @@ function startSkipRun({ targetIdx = null, toSeasonEnd = false } = {}) {
     stopReason: null,
     cancelled: false,
     steps: 0,
+    stalledTicks: 0,
     lastMatchText: '',
     matchRecords: [],
     seenMatchDays: new Set()
@@ -30946,9 +30985,9 @@ function generateMatchweekNews(weekNum) {
 
   // 4. 5節ごとの得点ランキング速報
   if (weekNum >= 5 && weekNum % 5 === 0) {
-    const allClubs = inD2 && gameState.competitions && gameState.competitions.championship
-      ? gameState.competitions.championship.clubs
-      : (gameState.clubs || []);
+    const allClubs = Array.isArray(table) && table.length > 0
+      ? table
+      : (typeof getActivePlayerLeagueClubs === 'function' ? getActivePlayerLeagueClubs() : (gameState.clubs || []));
     let topScorer = null;
     let topClub = null;
     for (const c of allClubs) {
