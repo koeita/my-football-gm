@@ -683,5 +683,85 @@ class TestSecretaryInboxNewsAndWishes(unittest.TestCase):
         self.assertIn('.roster-total-count', self.css)
 
 
+    def test_24_incoming_offers_no_cap_and_multi_club_per_player(self):
+        """受信オファー上限6件が撤廃され、履歴蓄積後や同一選手に対しても別クラブから複数オファーが届くこと"""
+        self.assertNotIn('gameState.incomingOffers.length >= 6', self.main_js)
+        u_start = self.main_js.index('function updateIncomingOffersExpiry(')
+        u_end = self.main_js.index('function validatePlayerDeparture(')
+        self.assertNotIn('deadlineBadge =', self.main_js[u_start:u_end])
+        script = r"""
+const fs = require('fs');
+const vm = require('vm');
+const src = fs.readFileSync('./main.js', 'utf8');
+const s1 = src.indexOf('function generateIncomingOfferForPlayer(');
+const e1 = src.indexOf('\n/**\n * 日付進行・時間進行時に受信オファー', s1);
+const e1c = src.indexOf('\r\n/**\r\n * 日付進行・時間進行時に受信オファー', s1);
+const cutEnd = e1 !== -1 ? e1 : e1c;
+if (s1 === -1 || cutEnd === -1) throw new Error('generateIncomingOfferForPlayer not found');
+const code = src.slice(s1, cutEnd);
+
+const players = Array.from({ length: 14 }, (_, i) => ({
+  id: 'p' + i, name: '選手' + i, pos: i === 0 ? 'GK' : 'CF', age: 22, ovr: 78, wage: 40, contractYears: 2, transferListed: i === 1
+}));
+const pClub = { id: 'my', name: 'ロンドン FC', isPlayer: true, players };
+const cpuClubs = [
+  { id: 'c1', name: 'マンチェスター R', isPlayer: false, division: 'd1' },
+  { id: 'c2', name: 'リバプール FC', isPlayer: false, division: 'd1' },
+  { id: 'c3', name: 'チェルシー B', isPlayer: false, division: 'd1' }
+];
+const history7 = Array.from({ length: 7 }, (_, i) => ({
+  id: 'old_' + i, playerId: 'p1', buyerClubId: 'c1', buyerClubName: 'マンチェスター R', status: 'rejected'
+}));
+const sandbox = {
+  Math, Date, Set, Map, Array, Object, Number, String, Boolean, JSON,
+  gameState: { incomingOffers: history7, outgoingOffers: [], clubs: [pClub, ...cpuClubs], europeanMegaClubs: [], offersSubtab: 'incoming' },
+  isFastForwardingSeason: true,
+  stopAdvancingCalendar: () => {},
+  getPlayerClub: () => pClub,
+  getAllManagedLeagueClubs: () => [pClub, ...cpuClubs],
+  getCurrentCalendarDay: () => ({ windowOpen: true, month: 7, day: 25 }),
+  getPlayerOverallRating: (p) => p.ovr || 75,
+  calculatePlayerMarketValue: () => 12000,
+  calculateTransferFee: () => 12000,
+  clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
+  randInt: (lo, hi) => lo,
+  canClubRealisticallyBidForPlayer: () => true,
+  getClubDivision: () => 'd1',
+  getDivisionCode: () => 'ENG-D1',
+  getClubRealisticMaxTransferFee: () => 40000,
+  buildOfferPlayerAvatarSnapshot: () => null,
+  addDailyLog: () => {},
+  addInboxMessage: () => {},
+  updateMarketBadges: () => {},
+  renderAll: () => {},
+  formatMoney: (v) => '£' + v + 'k'
+};
+vm.createContext(sandbox);
+vm.runInContext(code, sandbox);
+
+const o1 = sandbox.generateIncomingOfferForPlayer(players[1], { silentModal: true });
+const o2 = sandbox.generateIncomingOfferForPlayer(players[1], { silentModal: true });
+const o3 = sandbox.generateIncomingOfferForPlayer(players[1], { silentModal: true });
+const o4 = sandbox.generateIncomingOfferForPlayer(players[1], { silentModal: true });
+const o5 = sandbox.generateIncomingOfferForPlayer(players[1], { silentModal: true });
+const buyers = [o1, o2, o3, o4].filter(Boolean).map(o => o.buyerClubId || o.buyerClubName);
+console.log(JSON.stringify({
+  totalOffers: sandbox.gameState.incomingOffers.length,
+  createdCount: [o1, o2, o3, o4].filter(Boolean).length,
+  uniqueBuyers: new Set(buyers).size,
+  fifthIsNull: o5 === null
+}));
+"""
+        import json, shutil, subprocess
+        node_bin = shutil.which('node') or r'C:\Program Files\nodejs\node.exe'
+        proc = subprocess.run([node_bin, '-e', script], cwd=ROOT_DIR, capture_output=True, text=True, encoding='utf-8', timeout=30)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        res = json.loads(proc.stdout.strip())
+        self.assertEqual(res['createdCount'], 4)
+        self.assertEqual(res['uniqueBuyers'], 4)
+        self.assertTrue(res['fifthIsNull'])
+        self.assertEqual(res['totalOffers'], 11)
+
+
 if __name__ == '__main__':
     unittest.main()
