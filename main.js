@@ -6535,7 +6535,6 @@ function triggerLoanListingOffers(force = false) {
 
   const currentDay = getCurrentCalendarDay();
   if (!currentDay || !currentDay.windowOpen) return false;
-  if (gameState.incomingOffers.length >= 6) return false;
 
   const listedPlayers = playerClub.players.filter(p => p.isLoanListed && !p.isRetired && (!p.loanStatus || (!p.loanStatus.isLoan && !p.loanStatus.isLoanOut)));
   if (listedPlayers.length === 0) return false;
@@ -6544,13 +6543,16 @@ function triggerLoanListingOffers(force = false) {
   if (!force && Math.random() > 0.18) return false;
 
   const target = listedPlayers[randInt(0, listedPlayers.length - 1)];
-  if (gameState.incomingOffers.some(o => o.playerId === target.id)) return false;
+  const activeOfferStatuses = new Set(['pending', 'negotiating', 'cpu_revised', 'counter_agreed', 'personal_terms']);
+  const activeOffersForTarget = gameState.incomingOffers.filter(o => o && o.playerId === target.id && activeOfferStatuses.has(o.status));
+  const activeBuyerIds = new Set(activeOffersForTarget.map(o => o.buyerClubId).filter(Boolean));
+  const activeBuyerNames = new Set(activeOffersForTarget.map(o => o.buyerClubName).filter(Boolean));
 
   const ovrVal = getPlayerOverallRating(target);
   const allManaged = (typeof getAllEnglishLeagueClubs === 'function'
     ? getAllEnglishLeagueClubs()
     : (typeof getAllManagedLeagueClubs === 'function' ? getAllManagedLeagueClubs() : (gameState.clubs || [])))
-    .filter(c => c && !c.isPlayer && c.id !== playerClub.id);
+    .filter(c => c && !c.isPlayer && c.id !== playerClub.id && !activeBuyerIds.has(c.id) && !activeBuyerNames.has(c.name));
   const resolveDiv = (c) => (typeof getClubDivision === 'function' ? getClubDivision(c) : 'd1');
   const d1Clubs = allManaged.filter(c => resolveDiv(c) === 'd1');
   const d2Clubs = allManaged.filter(c => resolveDiv(c) === 'd2');
@@ -6618,7 +6620,9 @@ function triggerLoanListingOffers(force = false) {
     buyerName = loanBuyerClub.name;
     buyerCountry = typeof getDivisionCode === 'function' ? getDivisionCode(resolveDiv(loanBuyerClub)) : (loanBuyerClub.country || 'ENG-D1');
   } else if (!buyerName) {
-    const ext = lowerTierLoanPool[randInt(0, lowerTierLoanPool.length - 1)];
+    const extCandidates = lowerTierLoanPool.filter(ext => !activeBuyerNames.has(ext.name));
+    if (extCandidates.length === 0) return false;
+    const ext = extCandidates[randInt(0, extCandidates.length - 1)];
     buyerName = ext.name;
     buyerCountry = ext.country;
   }
@@ -6626,7 +6630,7 @@ function triggerLoanListingOffers(force = false) {
   const avatarSnap = typeof buildOfferPlayerAvatarSnapshot === 'function' ? buildOfferPlayerAvatarSnapshot(target) : null;
 
   const loanOffer = {
-    id: `loan_in_${Date.now()}_${target.id}`,
+    id: `loan_in_${Date.now()}_${target.id}_${Math.floor(Math.random() * 1000)}`,
     playerId: target.id,
     playerName: target.name,
     playerPos: target.primaryPosition || target.preferredPosition || target.pos,
@@ -9321,10 +9325,10 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
   if (!Array.isArray(gameState.incomingOffers)) gameState.incomingOffers = [];
   if (!Array.isArray(gameState.outgoingOffers)) gameState.outgoingOffers = [];
   if (!gameState.offersSubtab) gameState.offersSubtab = 'incoming';
-  if (gameState.incomingOffers.length >= 6 && !opts.ignoreMaxQueue) return null;
-  if (gameState.incomingOffers.some(o => o && o.playerId === target.id && (o.status === 'pending' || o.status === 'negotiating' || o.status === 'cpu_revised' || o.status === 'counter_agreed' || o.status === 'personal_terms'))) {
-    return null;
-  }
+  const activeOfferStatuses = new Set(['pending', 'negotiating', 'cpu_revised', 'counter_agreed', 'personal_terms']);
+  const activeOffersForTarget = gameState.incomingOffers.filter(o => o && o.playerId === target.id && activeOfferStatuses.has(o.status));
+  const activeBuyerIds = new Set(activeOffersForTarget.map(o => o.buyerClubId).filter(Boolean));
+  const activeBuyerNames = new Set(activeOffersForTarget.map(o => o.buyerClubName).filter(Boolean));
 
   const currentDay = getCurrentCalendarDay();
   const targetOvr = getPlayerOverallRating(target);
@@ -9354,17 +9358,21 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
   let isMegaClub = false;
   let selectedCpuClub = null;
 
-  const allLeagueClubs = (typeof getAllManagedLeagueClubs === 'function')
-    ? getAllManagedLeagueClubs().filter(c => c && !c.isPlayer && c.id !== playerClub.id)
-    : (gameState.clubs || []).filter(c => c && !c.isPlayer && c.id !== playerClub.id);
+  const allLeagueClubs = ((typeof getAllManagedLeagueClubs === 'function')
+    ? getAllManagedLeagueClubs()
+    : (gameState.clubs || []))
+    .filter(c => c && !c.isPlayer && c.id !== playerClub.id && !activeBuyerIds.has(c.id) && !activeBuyerNames.has(c.name));
 
   const realisticDomestic = allLeagueClubs.filter(c => canClubRealisticallyBidForPlayer(c, target, offerFee));
   const eligibleForMega = (targetOvr >= 76 || (targetAge <= 21 && targetOvr >= 71) || offerFee >= 25000);
-  const hasMegaPool = Array.isArray(gameState.europeanMegaClubs) && gameState.europeanMegaClubs.length > 0;
+  const availableMegaClubs = Array.isArray(gameState.europeanMegaClubs)
+    ? gameState.europeanMegaClubs.filter(m => m && !activeBuyerNames.has(m.name))
+    : [];
+  const hasMegaPool = availableMegaClubs.length > 0;
 
   if (eligibleForMega && hasMegaPool && (Math.random() < 0.35 || realisticDomestic.length === 0)) {
     isMegaClub = true;
-    const mega = gameState.europeanMegaClubs[randInt(0, gameState.europeanMegaClubs.length - 1)];
+    const mega = availableMegaClubs[randInt(0, availableMegaClubs.length - 1)];
     buyerClubName = mega.name;
     buyerClubCountry = mega.country;
   } else if (realisticDomestic.length > 0) {
@@ -9378,10 +9386,12 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
     const d1Fallback = allLeagueClubs.filter(c => (typeof getClubDivision === 'function' ? getClubDivision(c) : 'd1') === 'd1');
     const fallbackPool = (offerFee > 15000 && d1Fallback.length > 0) ? d1Fallback : allLeagueClubs;
     selectedCpuClub = fallbackPool[randInt(0, fallbackPool.length - 1)];
-  } else {
+  } else if (!activeBuyerNames.has('マドリード W')) {
     buyerClubName = 'マドリード W';
     buyerClubCountry = 'スペイン';
     isMegaClub = true;
+  } else {
+    return null;
   }
 
   if (selectedCpuClub) {
@@ -9511,15 +9521,9 @@ function triggerIncomingTransferOffer(force = false) {
   if (!Array.isArray(gameState.incomingOffers)) gameState.incomingOffers = [];
   if (!Array.isArray(gameState.outgoingOffers)) gameState.outgoingOffers = [];
   if (!gameState.offersSubtab) gameState.offersSubtab = 'incoming';
-  if (gameState.incomingOffers.length >= 6) return false;
 
-  // オファー対象候補：自クラブ所有の現役選手（レンタル加入・レンタル放出中は除外）
-  const candidates = [...playerClub.players].filter(p => p && !p.isRetired && !(p.loanStatus && (p.loanStatus.isLoan || p.loanStatus.isLoanOut)));
-  if (candidates.length === 0) return false;
-
-  // 既にオファー受信中の選手は除外
-  const existingPlayerIds = new Set(gameState.incomingOffers.map(o => o.playerId));
-  const availableCandidates = candidates.filter(p => !existingPlayerIds.has(p.id));
+  // オファー対象候補：自クラブ所有の現役選手（レンタル加入・レンタル放出中は除外。同一選手への別クラブからの複数オファーは許可）
+  const availableCandidates = [...playerClub.players].filter(p => p && !p.isRetired && !(p.loanStatus && (p.loanStatus.isLoan || p.loanStatus.isLoanOut)));
   if (availableCandidates.length === 0) return false;
 
   const listedCandidates = availableCandidates.filter(p => p.transferListed);
@@ -9620,19 +9624,7 @@ function updateIncomingOffersExpiry(opts = {}) {
     }
 
     // 上乗せ交渉中のオファーに対する相手クラブの回答判定
-    if (offer.status === 'personal_terms') {
-      const waitLabel = typeof formatOfferWaitLabel === 'function' ? formatOfferWaitLabel(offer, offer.pendingDays) : `残${offer.pendingDays || 1}日`;
-      deadlineBadge = `<span class="offer-deadline-badge mono accent-green">個人交渉中 · ${waitLabel}</span>`;
-      actionButtons = `
-        <span class="mono accent-green" style="font-size: 11.5px; padding: 4px 0;">
-          クラブ間合意済 · 選手と条件協議中
-        </span>
-        <button type="button" class="btn btn-sm btn-offer-reject" data-offer-reject="${offer.id}">合意を撤回</button>
-      `;
-    } else if (offer.status === 'personal_rejected') {
-      deadlineBadge = `<span class="offer-deadline-badge mono text-danger" style="opacity: 0.85;">個人交渉決裂（残留）</span>`;
-      actionButtons = `<span class="mono text-muted" style="font-size: 11.5px; padding: 4px;">${escapeCommHtml(offer.personalRejectReason || '選手と相手クラブの個人条件が合意せず破談')}</span>`;
-    } else if (offer.status === 'negotiating') {
+    if (offer.status === 'negotiating') {
       let ready = false;
       if (isHourlyTick) {
         if (typeof offer.pendingHours !== 'number' || offer.pendingHours <= 0) {
@@ -30042,18 +30034,6 @@ function checkAndTriggerLineupConsultation(matchData = null, forceType = null) {
 function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeasonClosing = false } = {}) {
   const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
   if (!playerClub || !matchData) return;
-  const curDayForCupSummary = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
-  if (curDayForCupSummary && curDayForCupSummary.isCupMatchDay) {
-    const oppClubForSummary = matchData.isPlayerHome ? matchData.awayClub : matchData.homeClub;
-    curDayForCupSummary.matchResult = {
-      ...(curDayForCupSummary.matchResult || {}),
-      ...matchData,
-      isHome: Boolean(matchData.isPlayerHome),
-      oppClub: oppClubForSummary || (curDayForCupSummary.matchResult && curDayForCupSummary.matchResult.oppClub) || null,
-      title: matchData.compTitle || (curDayForCupSummary.matchResult && curDayForCupSummary.matchResult.title) || '公式戦'
-    };
-  }
-
   // 次節に向けた保留中の相談・対立仲裁は、次節（試合）消化をもって期限切れ終了とする
   if (gameState.pendingLineupConsultation) {
     const expiredConsult = gameState.pendingLineupConsultation;
@@ -30074,6 +30054,18 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
     playerClub.promisedNextMatchSwaps = [];
   }
   gameState.gmLineupProposalMatchCount = 0;
+  const curDayForCupSummary = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
+  if (curDayForCupSummary && curDayForCupSummary.isCupMatchDay) {
+    const oppClubForSummary = matchData.isPlayerHome ? matchData.awayClub : matchData.homeClub;
+    curDayForCupSummary.matchResult = {
+      ...(curDayForCupSummary.matchResult || {}),
+      ...matchData,
+      isHome: Boolean(matchData.isPlayerHome),
+      oppClub: oppClubForSummary || (curDayForCupSummary.matchResult && curDayForCupSummary.matchResult.oppClub) || null,
+      title: matchData.compTitle || (curDayForCupSummary.matchResult && curDayForCupSummary.matchResult.title) || '公式戦'
+    };
+  }
+
 
   const isHome = Boolean(matchData.isPlayerHome);
   const myScore = isHome ? (matchData.homeScore || 0) : (matchData.awayScore || 0);
