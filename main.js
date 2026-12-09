@@ -13392,7 +13392,7 @@ function renderStandings() {
       });
     }
 
-    const compName = curEuro === 'championsCup' ? 'EURO CHAMPIONS TROPHY (ECT)' : (curEuro === 'europaCup' ? 'EURO PRESTIGE CUP (EPC)' : 'EURO CONFERENCE SHIELD (ECS)');
+    const compName = curEuro === 'championsCup' ? 'ユーロ・チャンピオンズ・トロフィー (ECT)' : (curEuro === 'europaCup' ? 'ユーロ・プレステージ・カップ (EPC)' : 'ユーロ・カンファレンス・シールド (ECS)');
 
     if (curTab === 'standings') {
       if (bracketWrapper) {
