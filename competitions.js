@@ -1103,6 +1103,216 @@ function shuffleArrayInPlace(arr) {
   return arr;
 }
 
+function resolveSwissClubAssociation(club) {
+  if (!club) return 'OTHER';
+  const raw = String(club.country || '').trim();
+  const up = raw.toUpperCase();
+  if (up) {
+    if (up === 'スペイン') return 'ESP';
+    if (up === 'イタリア') return 'ITA';
+    if (up === 'ドイツ') return 'GER';
+    if (up === 'フランス') return 'FRA';
+    if (up === 'イングランド') return 'ENG';
+    return up;
+  }
+  return 'ENG';
+}
+
+/**
+ * 36チーム・8節のスイスリーグフェーズ対戦表を「同国対戦0回・同一他リーグ最大2回（最小重複）」で最適生成する
+ */
+function buildProtectedSwissRounds(pots) {
+  const adj = Array.from({ length: 36 }, () => []);
+  for (const r of SWISS_36_BASE_ROUNDS) {
+    for (const [h, a] of r) {
+      adj[h].push(a);
+      adj[a].push(h);
+    }
+  }
+
+  let bestResult = null;
+  let bestRankScore = Infinity;
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const cMap = new Map();
+    let cNext = 0;
+    const slots = [];
+    for (let p = 0; p < 4; p++) {
+      const potCopy = shuffleArrayInPlace([...pots[p]]);
+      for (let k = 0; k < 9; k++) {
+        const club = potCopy[k];
+        const assoc = resolveSwissClubAssociation(club);
+        if (!cMap.has(assoc)) cMap.set(assoc, cNext++);
+        slots.push({ club, cid: cMap.get(assoc), pot: p });
+      }
+    }
+    const numC = Math.max(1, cNext);
+    const slotCid = new Int32Array(36);
+    for (let i = 0; i < 36; i++) slotCid[i] = slots[i].cid;
+
+    const seen = new Int32Array(numC);
+    const nodeCost = (u) => {
+      const cu = slotCid[u];
+      seen.fill(0);
+      const nb = adj[u];
+      for (let t = 0; t < 8; t++) seen[slotCid[nb[t]]]++;
+      const sc = seen[cu];
+      let over2 = 0;
+      let pair2 = 0;
+      for (let t = 0; t < 8; t++) {
+        const cv = slotCid[nb[t]];
+        if (cv === cu) continue;
+        const cnt = seen[cv];
+        if (cnt >= 3) {
+          over2 += (cnt - 2);
+          seen[cv] = 0;
+        } else if (cnt === 2) {
+          pair2++;
+          seen[cv] = 0;
+        }
+      }
+      return sc * 10000 + over2 * 500 + pair2;
+    };
+
+    // Phase 1: 同ポット内のスロットスワップで各ポット2戦ルールを保ったまま同国回避
+    for (let step = 0; step < 5000; step++) {
+      const p = (Math.random() * 4) | 0;
+      const i = p * 9 + ((Math.random() * 9) | 0);
+      const j = p * 9 + ((Math.random() * 9) | 0);
+      if (i === j || slotCid[i] === slotCid[j]) continue;
+
+      const aff = [i, j];
+      const ni = adj[i];
+      const nj = adj[j];
+      for (let t = 0; t < 8; t++) {
+        if (ni[t] !== i && ni[t] !== j) aff.push(ni[t]);
+        if (nj[t] !== i && nj[t] !== j && ni.indexOf(nj[t]) === -1) aff.push(nj[t]);
+      }
+      let before = 0;
+      for (let k = 0; k < aff.length; k++) before += nodeCost(aff[k]);
+      const tmp = slotCid[i];
+      slotCid[i] = slotCid[j];
+      slotCid[j] = tmp;
+      let after = 0;
+      for (let k = 0; k < aff.length; k++) after += nodeCost(aff[k]);
+
+      if (after > before && !(step < 1500 && Math.random() < 0.03)) {
+        slotCid[j] = slotCid[i];
+        slotCid[i] = tmp;
+      } else {
+        const tc = slots[i];
+        slots[i] = slots[j];
+        slots[j] = tc;
+      }
+    }
+
+    const roundPairs = SWISS_36_BASE_ROUNDS.map(r => r.map(([h, a]) => [h, a]));
+
+    const evalGraph = () => {
+      const oppSets = Array.from({ length: 36 }, () => new Set());
+      const cCnt = Array.from({ length: 36 }, () => new Int32Array(numC));
+      const potCnt = Array.from({ length: 36 }, () => new Int32Array(4));
+      for (let r = 0; r < 8; r++) {
+        for (const [h, a] of roundPairs[r]) {
+          oppSets[h].add(a);
+          oppSets[a].add(h);
+          cCnt[h][slots[a].cid]++;
+          cCnt[a][slots[h].cid]++;
+          potCnt[h][slots[a].pot]++;
+          potCnt[a][slots[h].pot]++;
+        }
+      }
+      let sc = 0;
+      let over2 = 0;
+      let pair2 = 0;
+      let potDiff = 0;
+      for (let u = 0; u < 36; u++) {
+        const cu = slots[u].cid;
+        sc += cCnt[u][cu];
+        for (let k = 0; k < numC; k++) {
+          if (k === cu) continue;
+          const cnt = cCnt[u][k];
+          if (cnt >= 3) over2 += (cnt - 2);
+          else if (cnt === 2) pair2++;
+        }
+        for (let p = 0; p < 4; p++) potDiff += Math.abs(potCnt[u][p] - 2);
+      }
+      return { sc: sc / 2, over2, pair2, potDiff, oppSets, cCnt, potCnt };
+    };
+
+    let state = evalGraph();
+    if (state.sc > 0 || state.over2 > 0) {
+      const uScore = (u) => {
+        const cu = slots[u].cid;
+        const sc = state.cCnt[u][cu];
+        let o2 = 0;
+        let p2 = 0;
+        for (let k = 0; k < numC; k++) {
+          if (k === cu) continue;
+          const cnt = state.cCnt[u][k];
+          if (cnt >= 3) o2 += (cnt - 2);
+          else if (cnt === 2) p2++;
+        }
+        let pd = 0;
+        for (let p = 0; p < 4; p++) pd += Math.abs(state.potCnt[u][p] - 2);
+        return sc * 10000 + o2 * 1000 + pd * 20 + p2;
+      };
+
+      // Phase 2: 同節内の2-opt交換でH4/A4・重複なしを保ちつつ同国対戦を0にする
+      for (let step = 0; step < 6000; step++) {
+        if (state.sc === 0 && state.over2 === 0) break;
+        const r = (Math.random() * 8) | 0;
+        const m1 = (Math.random() * 18) | 0;
+        const m2 = (Math.random() * 18) | 0;
+        if (m1 === m2) continue;
+        const [h1, a1] = roundPairs[r][m1];
+        const [h2, a2] = roundPairs[r][m2];
+        if (h1 === a2 || h2 === a1 || state.oppSets[h1].has(a2) || state.oppSets[h2].has(a1)) continue;
+
+        const before = uScore(h1) + uScore(a1) + uScore(h2) + uScore(a2);
+        state.cCnt[h1][slots[a1].cid]--; state.cCnt[h1][slots[a2].cid]++;
+        state.cCnt[a1][slots[h1].cid]--; state.cCnt[a1][slots[h2].cid]++;
+        state.cCnt[h2][slots[a2].cid]--; state.cCnt[h2][slots[a1].cid]++;
+        state.cCnt[a2][slots[h2].cid]--; state.cCnt[a2][slots[h1].cid]++;
+        state.potCnt[h1][slots[a1].pot]--; state.potCnt[h1][slots[a2].pot]++;
+        state.potCnt[a1][slots[h1].pot]--; state.potCnt[a1][slots[h2].pot]++;
+        state.potCnt[h2][slots[a2].pot]--; state.potCnt[h2][slots[a1].pot]++;
+        state.potCnt[a2][slots[h2].pot]--; state.potCnt[a2][slots[h1].pot]++;
+        const after = uScore(h1) + uScore(a1) + uScore(h2) + uScore(a2);
+
+        if (after <= before) {
+          roundPairs[r][m1] = [h1, a2];
+          roundPairs[r][m2] = [h2, a1];
+          state.oppSets[h1].delete(a1); state.oppSets[h1].add(a2);
+          state.oppSets[a1].delete(h1); state.oppSets[a1].add(h2);
+          state.oppSets[h2].delete(a2); state.oppSets[h2].add(a1);
+          state.oppSets[a2].delete(h2); state.oppSets[a2].add(h1);
+          if (step % 50 === 0) state = evalGraph();
+        } else {
+          state.cCnt[h1][slots[a1].cid]++; state.cCnt[h1][slots[a2].cid]--;
+          state.cCnt[a1][slots[h1].cid]++; state.cCnt[a1][slots[h2].cid]--;
+          state.cCnt[h2][slots[a2].cid]++; state.cCnt[h2][slots[a1].cid]--;
+          state.cCnt[a2][slots[h2].cid]++; state.cCnt[a2][slots[h1].cid]--;
+          state.potCnt[h1][slots[a1].pot]++; state.potCnt[h1][slots[a2].pot]--;
+          state.potCnt[a1][slots[h1].pot]++; state.potCnt[a1][slots[h2].pot]--;
+          state.potCnt[h2][slots[a2].pot]++; state.potCnt[h2][slots[a1].pot]--;
+          state.potCnt[a2][slots[h2].pot]++; state.potCnt[a2][slots[h1].pot]--;
+        }
+      }
+      state = evalGraph();
+    }
+
+    const rankScore = state.sc * 100000 + state.over2 * 5000 + state.potDiff * 10 + state.pair2;
+    if (rankScore < bestRankScore) {
+      bestRankScore = rankScore;
+      bestResult = { slots, roundPairs };
+    }
+    if (state.sc === 0 && state.over2 === 0) break;
+  }
+
+  return bestResult;
+}
+
 /**
  * 36チームのスイス方式リーグフェーズ（各チーム8試合：ホーム4、アウェイ4）の対戦スケジュールをポット抽選生成
  */
@@ -1128,23 +1338,16 @@ function createSwissLeaguePhase(participants, compName, enName, shortCode, prize
     sortedByPower.slice(27, 36)  // Pot 4
   ];
 
-  // 全8節（Matchday 1〜8）の対戦カードをポット抽選生成
-  // 各節18試合 × 8節 ＝ 計144試合（全ポット2チームずつ・H4/A4・重複なし）
+  // 全8節（Matchday 1〜8）の対戦カードを同国対戦回避・同一リーグ重複抑止で抽選生成
   const leagueSchedule = [];
   if (clubs.length === 36 && pots.every(p => p.length === 9)) {
-    const flatSlots = [];
-    for (let p = 0; p < 4; p++) {
-      const potCopy = shuffleArrayInPlace([...pots[p]]);
-      for (let k = 0; k < 9; k++) {
-        flatSlots.push(potCopy[k]);
-      }
-    }
+    const { slots, roundPairs } = buildProtectedSwissRounds(pots);
     const roundOrder = shuffleArrayInPlace([0, 1, 2, 3, 4, 5, 6, 7]);
     for (const rIdx of roundOrder) {
-      const pairs = SWISS_36_BASE_ROUNDS[rIdx];
+      const pairs = roundPairs[rIdx];
       const matches = pairs.map(([hSlot, aSlot]) => {
-        const hc = flatSlots[hSlot];
-        const ac = flatSlots[aSlot];
+        const hc = slots[hSlot].club;
+        const ac = slots[aSlot].club;
         return {
           homeId: hc.id,
           awayId: ac.id,
@@ -1158,23 +1361,37 @@ function createSwissLeaguePhase(participants, compName, enName, shortCode, prize
       leagueSchedule.push(matches);
     }
   } else {
-    // 36クラブ未満のフォールバック（簡易ラウンドロビン）
+    // 36クラブ未満のフォールバック（重複なしラウンドロビン・最大8節）
+    const pool = shuffleArrayInPlace([...clubs]);
+    if (pool.length % 2 === 1) pool.push(null);
+    const total = pool.length;
+    const roundsCount = Math.min(8, Math.max(0, total - 1));
+    const fixed = pool[total - 1];
+    let ring = pool.slice(0, total - 1);
     for (let round = 1; round <= 8; round++) {
-      const shuffled = shuffleArrayInPlace([...clubs]);
+      if (round > roundsCount) break;
+      const r = round - 1;
       const matches = [];
-      for (let i = 0; i < shuffled.length; i += 2) {
-        if (!shuffled[i] || !shuffled[i + 1]) continue;
+      const pushPair = (cA, cB) => {
+        if (!cA || !cB) return;
         matches.push({
-          homeId: shuffled[i].id,
-          awayId: shuffled[i + 1].id,
-          homeClub: shuffled[i],
-          awayClub: shuffled[i + 1],
+          homeId: cA.id,
+          awayId: cB.id,
+          homeClub: cA,
+          awayClub: cB,
           homeScore: null,
           awayScore: null,
           played: false
         });
+      };
+      if (r % 2 === 0) pushPair(ring[0], fixed);
+      else pushPair(fixed, ring[0]);
+      for (let k = 1; k < total / 2; k++) {
+        pushPair(ring[k], ring[total - 1 - k]);
       }
       leagueSchedule.push(matches);
+      const half = Math.floor(total / 2);
+      ring = [...ring.slice(half), ...ring.slice(0, half)];
     }
   }
 

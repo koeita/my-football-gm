@@ -454,37 +454,55 @@ function applyAutoOptimalLineup() {
  * 20チームの2回戦総当たり（全38節・各節10試合）のスケジュールを生成
  */
 function generateSeasonSchedule(clubs) {
+  if (!Array.isArray(clubs) || clubs.length < 2) return [];
   const ids = clubs.map(c => c.id);
-  const n = ids.length;
-  const half = n / 2;
-  const firstHalfWeeks = [];
-  const rotating = ids.slice(1);
-
-  for (let round = 0; round < n - 1; round++) {
-    const currentList = [ids[0], ...rotating];
-    const matches = [];
-    for (let i = 0; i < half; i++) {
-      const teamA = currentList[i];
-      const teamB = currentList[n - 1 - i];
-      if ((round + i) % 2 === 0) {
-        matches.push({ homeId: teamA, awayId: teamB, homeScore: null, awayScore: null, played: false });
-      } else {
-        matches.push({ homeId: teamB, awayId: teamA, homeScore: null, awayScore: null, played: false });
-      }
-    }
-    firstHalfWeeks.push(matches);
-    rotating.unshift(rotating.pop());
+  // 定義順（強さ順）への依存をなくすため、クラブID配列をFisher-Yatesシャッフル
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [ids[i], ids[j]] = [ids[j], ids[i]];
   }
 
-  const secondHalfWeeks = firstHalfWeeks.map(weekMatches =>
-    weekMatches.map(m => ({
-      homeId: m.awayId,
-      awayId: m.homeId,
+  const n = ids.length;
+  const half = Math.floor(n / 2);
+  const fixed = ids[n - 1];
+  const m = n - 1;
+  const firstHalfWeeks = [];
+  let ring = ids.slice(0, m);
+
+  // 標準ベルガーテーブル：各節で全チーム1試合・H/A交互（連続最大2試合）を維持
+  for (let round = 0; round < m; round++) {
+    const matches = [];
+    matches.push(
+      round % 2 === 0
+        ? { homeId: ring[0], awayId: fixed, homeScore: null, awayScore: null, played: false }
+        : { homeId: fixed, awayId: ring[0], homeScore: null, awayScore: null, played: false }
+    );
+    for (let k = 1; k < half; k++) {
+      matches.push({
+        homeId: ring[k],
+        awayId: ring[m - k],
+        homeScore: null,
+        awayScore: null,
+        played: false
+      });
+    }
+    firstHalfWeeks.push(matches);
+    ring = [...ring.slice(half), ...ring.slice(0, half)];
+  }
+
+  // 後半戦は前半戦のH/A反転とし、1節シフトして連続同一会場を最大2試合以内に抑える
+  const reversedHalf = firstHalfWeeks.map(weekMatches =>
+    weekMatches.map(match => ({
+      homeId: match.awayId,
+      awayId: match.homeId,
       homeScore: null,
       awayScore: null,
       played: false
     }))
   );
+  const secondHalfWeeks = reversedHalf.length > 1
+    ? [...reversedHalf.slice(1), reversedHalf[0]]
+    : reversedHalf;
 
   return [...firstHalfWeeks, ...secondHalfWeeks];
 }
