@@ -1967,8 +1967,19 @@ function generateSecretaryAvatar(secretary, targetCanvas = null, canvasSize = 48
   return generatePlayerAvatar({ ...secretary, isSecretary: true }, targetCanvas, { kitColors: kit }, canvasSize);
 }
 
+const SECRETARY_PORTRAIT_IDS = ['sec_claire', 'sec_elena', 'sec_arthur'];
+
+function getSecretaryPortraitSrc(secretary) {
+  const id = secretary && secretary.id;
+  return SECRETARY_PORTRAIT_IDS.includes(id) ? `assets/images/secretaries/${id}.webp` : '';
+}
+
 function getSecretaryAvatarHtml(secretary, extraClass = 'avatar-md', canvasSize = 48) {
   if (!secretary) return '';
+  const portraitSrc = getSecretaryPortraitSrc(secretary);
+  if (portraitSrc) {
+    return `<img class="player-avatar secretary-portrait-img secretary-portrait-icon ${extraClass}" src="${portraitSrc}" width="${canvasSize}" height="${canvasSize}" alt="${secretary.name || ''}" decoding="async" />`;
+  }
   const kit = Array.isArray(secretary.kitColors) && secretary.kitColors.length >= 2
     ? secretary.kitColors
     : ['#1e293b', '#38bdf8'];
@@ -2067,6 +2078,10 @@ function getSecretaryBustDataUrl(secretary, width = 144, height = 162) {
 
 function getSecretaryBustHtml(secretary, extraClass = 'secretary-bust-canvas') {
   if (!secretary) return '';
+  const portraitSrc = getSecretaryPortraitSrc(secretary);
+  if (portraitSrc) {
+    return `<img class="player-avatar secretary-portrait-img secretary-portrait-bust ${extraClass}" src="${portraitSrc}" width="144" height="162" alt="${secretary.name || ''}" decoding="async" />`;
+  }
   try {
     const bustKey = `sec_bust_${secretary.id || secretary.name || 'x'}`;
     PLAYER_AVATAR_LOOKUP.set(bustKey, { player: secretary, club: null, isBust: true });
@@ -2083,7 +2098,43 @@ function getSecretaryBustHtml(secretary, extraClass = 'secretary-bust-canvas') {
 /**
  * スタジアム建築イラストSVGを生成する（クラブカラー・改修Lv反映）
  */
+const STADIUM_IMAGE_IDS = ['community_park', 'borough_ground', 'county_arena', 'heritage_ground', 'compact_fortress', 'modern_bowl', 'sky_arch_dome', 'grand_cathedral'];
+
+// 画像の先読み：再描画のたびに新規ロード・デコードが走ってちらつくのを防ぐ
+const PRELOADED_IMAGE_REFS = [];
+function getPreloadImagePaths() {
+  const paths = [];
+  ['stadium', 'training', 'scouting'].forEach(key => {
+    [1, 2, 3].forEach(tier => paths.push(`assets/images/facilities/${key}_t${tier}.webp`));
+  });
+  STADIUM_IMAGE_IDS.forEach(id => paths.push(`assets/images/stadiums/${id}.webp`));
+  SECRETARY_PORTRAIT_IDS.forEach(id => paths.push(`assets/images/secretaries/${id}.webp`));
+  return paths;
+}
+
+function preloadGameImages() {
+  if (typeof Image === 'undefined' || PRELOADED_IMAGE_REFS.length > 0) return;
+  getPreloadImagePaths().forEach(src => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = src;
+    if (typeof img.decode === 'function') img.decode().catch(() => {});
+    PRELOADED_IMAGE_REFS.push(img);
+  });
+}
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', preloadGameImages);
+  } else {
+    preloadGameImages();
+  }
+}
+
 function getStadiumIllustrationSvg(stadiumId = 'heritage_ground', club = null, stadiumLv = 1, compact = false) {
+  if (STADIUM_IMAGE_IDS.includes(stadiumId)) {
+    return `<img class="commercial-stadium-svg commercial-stadium-img ${compact ? 'is-compact' : ''}" src="assets/images/stadiums/${stadiumId}.webp" width="800" height="450" alt="スタジアム外観" decoding="sync" />`;
+  }
   const safeHex = (val, fallback) => (/^#[0-9a-fA-F]{3,8}$/.test(String(val || '').trim()) ? String(val).trim() : fallback);
   const primary = safeHex(club && club.primaryColor, '#2ecc71');
   const secondary = safeHex(club && club.secondaryColor, '#f1c40f');

@@ -454,37 +454,55 @@ function applyAutoOptimalLineup() {
  * 20チームの2回戦総当たり（全38節・各節10試合）のスケジュールを生成
  */
 function generateSeasonSchedule(clubs) {
+  if (!Array.isArray(clubs) || clubs.length < 2) return [];
   const ids = clubs.map(c => c.id);
-  const n = ids.length;
-  const half = n / 2;
-  const firstHalfWeeks = [];
-  const rotating = ids.slice(1);
-
-  for (let round = 0; round < n - 1; round++) {
-    const currentList = [ids[0], ...rotating];
-    const matches = [];
-    for (let i = 0; i < half; i++) {
-      const teamA = currentList[i];
-      const teamB = currentList[n - 1 - i];
-      if ((round + i) % 2 === 0) {
-        matches.push({ homeId: teamA, awayId: teamB, homeScore: null, awayScore: null, played: false });
-      } else {
-        matches.push({ homeId: teamB, awayId: teamA, homeScore: null, awayScore: null, played: false });
-      }
-    }
-    firstHalfWeeks.push(matches);
-    rotating.unshift(rotating.pop());
+  // 定義順（強さ順）への依存をなくすため、クラブID配列をFisher-Yatesシャッフル
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [ids[i], ids[j]] = [ids[j], ids[i]];
   }
 
-  const secondHalfWeeks = firstHalfWeeks.map(weekMatches =>
-    weekMatches.map(m => ({
-      homeId: m.awayId,
-      awayId: m.homeId,
+  const n = ids.length;
+  const half = Math.floor(n / 2);
+  const fixed = ids[n - 1];
+  const m = n - 1;
+  const firstHalfWeeks = [];
+  let ring = ids.slice(0, m);
+
+  // 標準ベルガーテーブル：各節で全チーム1試合・H/A交互（連続最大2試合）を維持
+  for (let round = 0; round < m; round++) {
+    const matches = [];
+    matches.push(
+      round % 2 === 0
+        ? { homeId: ring[0], awayId: fixed, homeScore: null, awayScore: null, played: false }
+        : { homeId: fixed, awayId: ring[0], homeScore: null, awayScore: null, played: false }
+    );
+    for (let k = 1; k < half; k++) {
+      matches.push({
+        homeId: ring[k],
+        awayId: ring[m - k],
+        homeScore: null,
+        awayScore: null,
+        played: false
+      });
+    }
+    firstHalfWeeks.push(matches);
+    ring = [...ring.slice(half), ...ring.slice(0, half)];
+  }
+
+  // 後半戦は前半戦のH/A反転とし、1節シフトして連続同一会場を最大2試合以内に抑える
+  const reversedHalf = firstHalfWeeks.map(weekMatches =>
+    weekMatches.map(match => ({
+      homeId: match.awayId,
+      awayId: match.homeId,
       homeScore: null,
       awayScore: null,
       played: false
     }))
   );
+  const secondHalfWeeks = reversedHalf.length > 1
+    ? [...reversedHalf.slice(1), reversedHalf[0]]
+    : reversedHalf;
 
   return [...firstHalfWeeks, ...secondHalfWeeks];
 }
@@ -5150,6 +5168,9 @@ function showFacilityInfoPopup(facilityKey) {
   const nextEffect = typeof def.getNextEffectText === 'function' ? def.getNextEffectText(lv) : (isMax ? '最大レベル達成済' : '効果増大');
 
   const bodyHtml = `
+    <div class="facility-popup-illus-wrap">
+      ${getFacilityIllustrationSvg(facilityKey, lv, def.maxLevel)}
+    </div>
     <div class="info-popup-section">
       <div class="info-popup-meta-row">
         <span class="info-popup-label">現在の効果 (Lv.${lv})</span>
@@ -16888,101 +16909,27 @@ function buildFinanceCashflowChartSvg(reports) {
   `.trim();
 }
 
+function getFacilityIllustrationTier(level = 1) {
+  const lv = Number(level) || 1;
+  if (lv <= 1) return 1;
+  if (lv <= 3) return 2;
+  return 3;
+}
+
 function getFacilityIllustrationSvg(facilityKey, level = 1, maxLevel = 5) {
   const lv = clamp(Number(level) || 1, 1, maxLevel);
-  const w = 220;
-  const h = 84;
-  if (facilityKey === 'stadium') {
-    const roofLit = lv >= 2 ? '#2ecc71' : '#475569';
-    const floodLights = lv >= 3;
-    const upperTier = lv >= 4;
-    const jumbotron = lv >= 5;
-    return `
-      <svg class="facility-illus-svg" viewBox="0 0 ${w} ${h}" aria-label="商業設備 Lv.${lv}">
-        <rect x="0" y="0" width="${w}" height="${h}" rx="3" fill="#13181d"/>
-        <line x1="10" y1="74" x2="210" y2="74" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
-        <rect x="52" y="56" width="116" height="18" fill="#1b3a26" stroke="rgba(46,204,113,0.4)" stroke-width="1"/>
-        ${upperTier ? `<polygon points="24,38 196,38 184,56 36,56" fill="#232b34" stroke="#64748b" stroke-width="1"/>` : ''}
-        <polygon points="34,48 186,48 176,58 44,58" fill="#2d3748" stroke="${roofLit}" stroke-width="1.2"/>
-        <rect x="34" y="58" width="18" height="16" fill="#1e242b" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
-        <rect x="168" y="58" width="18" height="16" fill="#1e242b" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
-        ${floodLights ? `
-          <line x1="30" y1="74" x2="30" y2="16" stroke="#94a3b8" stroke-width="2"/>
-          <rect x="23" y="13" width="14" height="5" rx="1" fill="#facc15"/>
-          <line x1="190" y1="74" x2="190" y2="16" stroke="#94a3b8" stroke-width="2"/>
-          <rect x="183" y="13" width="14" height="5" rx="1" fill="#facc15"/>
-        ` : ''}
-        ${jumbotron ? `
-          <rect x="86" y="18" width="48" height="14" rx="2" fill="#0f172a" stroke="#2ecc71" stroke-width="1.2"/>
-          <rect x="91" y="22" width="16" height="6" fill="#2ecc71"/>
-          <rect x="111" y="22" width="18" height="2" fill="#cbd5e1"/>
-          <rect x="111" y="26" width="12" height="2" fill="#64748b"/>
-        ` : ''}
-      </svg>
-    `.trim();
-  }
-  if (facilityKey === 'training') {
-    const hasGym = lv >= 2;
-    const hasDome = lv >= 3;
-    const hasTower = lv >= 4;
-    const hasNight = lv >= 5;
-    return `
-      <svg class="facility-illus-svg" viewBox="0 0 ${w} ${h}" aria-label="練習施設 Lv.${lv}">
-        <rect x="0" y="0" width="${w}" height="${h}" rx="3" fill="#13181d"/>
-        <line x1="10" y1="74" x2="210" y2="74" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
-        <rect x="22" y="58" width="96" height="16" rx="2" fill="#183925" stroke="#2ecc71" stroke-width="1"/>
-        <line x1="70" y1="58" x2="70" y2="74" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
-        <circle cx="70" cy="66" r="4" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
-        ${hasGym ? `
-          <rect x="128" y="46" width="54" height="28" fill="#1f2730" stroke="#64748b" stroke-width="1.1"/>
-          <rect x="134" y="53" width="10" height="7" fill="#38bdf8" opacity="0.7"/>
-          <rect x="148" y="53" width="10" height="7" fill="#38bdf8" opacity="0.7"/>
-          <rect x="162" y="53" width="10" height="7" fill="#38bdf8" opacity="0.7"/>
-        ` : ''}
-        ${hasDome ? `
-          <path d="M126,46 Q155,24 184,46 Z" fill="#27323f" stroke="#2ecc71" stroke-width="1.1"/>
-        ` : ''}
-        ${hasTower ? `
-          <line x1="194" y1="74" x2="194" y2="24" stroke="#94a3b8" stroke-width="2"/>
-          <rect x="187" y="20" width="14" height="7" rx="1" fill="#38bdf8"/>
-        ` : ''}
-        ${hasNight ? `
-          <line x1="26" y1="58" x2="26" y2="20" stroke="#94a3b8" stroke-width="1.8"/>
-          <circle cx="26" cy="18" r="4" fill="#facc15"/>
-          <line x1="114" y1="58" x2="114" y2="20" stroke="#94a3b8" stroke-width="1.8"/>
-          <circle cx="114" cy="18" r="4" fill="#facc15"/>
-        ` : ''}
-      </svg>
-    `.trim();
-  }
-  // scouting
-  const monitors = clamp(lv, 1, 5);
-  const nodesCount = clamp(lv + 1, 2, 6);
-  const nodeCoords = [[42,24],[88,18],[132,26],[172,20],[64,40],[154,42]].slice(0, nodesCount);
-  const netLines = nodeCoords.slice(1).map(([nx, ny], idx) => {
-    const [px, py] = nodeCoords[idx];
-    return `<line x1="${px}" y1="${py}" x2="${nx}" y2="${ny}" stroke="rgba(56,189,248,0.45)" stroke-width="1.1" stroke-dasharray="3 2"/>`;
-  }).join('');
-  const netDots = nodeCoords.map(([nx, ny], idx) =>
-    `<circle cx="${nx}" cy="${ny}" r="${idx === 0 ? 3.5 : 2.8}" fill="${idx < lv ? '#2ecc71' : '#38bdf8'}"/>`
-  ).join('');
-  const screenXs = [36, 68, 100, 132, 164].slice(0, monitors);
-  const screensSvg = screenXs.map(sx => `
-    <rect x="${sx}" y="52" width="24" height="16" rx="1.5" fill="#0f172a" stroke="#38bdf8" stroke-width="1"/>
-    <line x1="${sx + 4}" y1="62" x2="${sx + 10}" y2="57" stroke="#2ecc71" stroke-width="1.2"/>
-    <line x1="${sx + 10}" y1="57" x2="${sx + 16}" y2="60" stroke="#2ecc71" stroke-width="1.2"/>
-    <line x1="${sx + 16}" y1="60" x2="${sx + 20}" y2="55" stroke="#facc15" stroke-width="1.2"/>
-  `).join('');
-  return `
-    <svg class="facility-illus-svg" viewBox="0 0 ${w} ${h}" aria-label="スカウト網 Lv.${lv}">
-      <rect x="0" y="0" width="${w}" height="${h}" rx="3" fill="#13181d"/>
-      <ellipse cx="110" cy="30" rx="82" ry="20" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
-      ${netLines}
-      ${netDots}
-      <line x1="20" y1="73" x2="200" y2="73" stroke="rgba(255,255,255,0.16)" stroke-width="1.5"/>
-      ${screensSvg}
-    </svg>
-  `.trim();
+  const safeKey = (facilityKey === 'stadium' || facilityKey === 'training' || facilityKey === 'scouting')
+    ? facilityKey
+    : 'stadium';
+  const tier = getFacilityIllustrationTier(lv);
+  const labelMap = {
+    stadium: '商業設備',
+    training: '練習施設',
+    scouting: 'スカウト網'
+  };
+  const altLabel = labelMap[safeKey] || '施設';
+  const src = `assets/images/facilities/${safeKey}_t${tier}.webp`;
+  return `<img class="facility-illus-img facility-illus-svg" src="${src}" alt="${altLabel} Lv.${lv}" width="800" height="450" decoding="sync" />`;
 }
 
 function renderFinanceBudgetPanel() {

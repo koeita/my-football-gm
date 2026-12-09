@@ -597,7 +597,7 @@ console.log(JSON.stringify({
   d1Low: { id: d1LowInfo.id, cap: d1LowInfo.capacity },
   d1MidHigh: { id: d1MidHighInfo.id, cap: d1MidHighInfo.capacity, net: d1MidHighProj.netMatchdayIncomeK },
   d1Mega: { id: d1MegaInfo.id, cap: d1MegaInfo.capacity, net: d1MegaProj.netMatchdayIncomeK },
-  svgsOk: svgCommunity.includes('<svg') && svgBorough.includes('<svg') && svgCounty.includes('<svg'),
+  svgsOk: [svgCommunity, svgBorough, svgCounty].every(h => h.includes('<svg') || (h.includes('<img') && h.includes('assets/images/stadiums/'))),
 }));
 """
         data = json.loads(run_vm_test(script).strip())
@@ -1245,6 +1245,135 @@ console.log(JSON.stringify({
         data = json.loads(run_vm_test(script).strip())
         for k, v in data.items():
             self.assertTrue(v, f"{k} expected True but got {v}")
+
+    def test_17_swiss_country_protection_and_randomized_league_schedule(self):
+        """欧州コンペ同国対戦回避・他リーグ重複抑止、および国内リーグ戦対戦順ランダム化・連続H/A抑止を検証"""
+        script = r"""
+function checkEuroComp(comp) {
+  const sched = comp.leagueSchedule || [];
+  let sameAssoc = 0;
+  let over2SameOther = 0;
+  let dupOpp = 0;
+  let badHomeAway = 0;
+  const oppMap = new Map();
+  const assocMap = new Map();
+  const haMap = new Map();
+  for (const round of sched) {
+    for (const m of round) {
+      const aH = resolveSwissClubAssociation(m.homeClub);
+      const aA = resolveSwissClubAssociation(m.awayClub);
+      if (aH === aA) sameAssoc++;
+      if (!oppMap.has(m.homeId)) oppMap.set(m.homeId, new Set());
+      if (!oppMap.has(m.awayId)) oppMap.set(m.awayId, new Set());
+      if (oppMap.get(m.homeId).has(m.awayId) || oppMap.get(m.awayId).has(m.homeId)) dupOpp++;
+      oppMap.get(m.homeId).add(m.awayId);
+      oppMap.get(m.awayId).add(m.homeId);
+
+      if (!assocMap.has(m.homeId)) assocMap.set(m.homeId, {});
+      if (!assocMap.has(m.awayId)) assocMap.set(m.awayId, {});
+      assocMap.get(m.homeId)[aA] = (assocMap.get(m.homeId)[aA] || 0) + 1;
+      assocMap.get(m.awayId)[aH] = (assocMap.get(m.awayId)[aH] || 0) + 1;
+
+      if (!haMap.has(m.homeId)) haMap.set(m.homeId, { h: 0, a: 0 });
+      if (!haMap.has(m.awayId)) haMap.set(m.awayId, { h: 0, a: 0 });
+      haMap.get(m.homeId).h++;
+      haMap.get(m.awayId).a++;
+    }
+  }
+  for (const [, cntObj] of assocMap.entries()) {
+    for (const k of Object.keys(cntObj)) {
+      if (cntObj[k] >= 3) over2SameOther++;
+    }
+  }
+  for (const [, ha] of haMap.entries()) {
+    if (ha.h !== 4 || ha.a !== 4) badHomeAway++;
+  }
+  return { rounds: sched.length, sameAssoc, over2SameOther, dupOpp, badHomeAway, teamCount: oppMap.size };
+}
+
+function checkLeagueSched(schedule, clubs) {
+  const streaks = new Map();
+  const pairs = new Map();
+  let worstStreak = 0;
+  let dupPair = 0;
+  for (const wk of schedule) {
+    const seenInWk = new Set();
+    for (const m of wk) {
+      if (m.homeId === m.awayId || seenInWk.has(m.homeId) || seenInWk.has(m.awayId)) dupPair++;
+      seenInWk.add(m.homeId);
+      seenInWk.add(m.awayId);
+      const pk = `${m.homeId}->${m.awayId}`;
+      pairs.set(pk, (pairs.get(pk) || 0) + 1);
+      if (pairs.get(pk) > 1) dupPair++;
+      for (const [id, typ] of [[m.homeId, 'H'], [m.awayId, 'A']]) {
+        const prev = streaks.get(id) || { t: '', c: 0 };
+        const nc = prev.t === typ ? prev.c + 1 : 1;
+        streaks.set(id, { t: typ, c: nc });
+        if (nc > worstStreak) worstStreak = nc;
+      }
+    }
+  }
+  return {
+    weeks: schedule.length,
+    uniqueDirectedPairs: pairs.size,
+    expectedPairs: clubs.length * (clubs.length - 1),
+    dupPair,
+    worstStreak
+  };
+}
+
+const firstOppsRuns = [];
+const euroChecks = [];
+let streakOkD1 = true;
+for (let t = 0; t < 3; t++) {
+  setupNewGame('manchester_b');
+  const gs = gameState;
+  for (const ek of ['championsCup', 'europaCup', 'conferenceCup']) {
+    euroChecks.push(checkEuroComp(gs.competitions[ek]));
+  }
+  const mbOpps = gs.schedule.slice(0, 19).map(wk => {
+    const m = wk.find(x => x.homeId === 'manchester_b' || x.awayId === 'manchester_b');
+    return m.homeId === 'manchester_b' ? m.awayId : m.homeId;
+  });
+  firstOppsRuns.push(mbOpps);
+  const chkD1 = checkLeagueSched(gs.schedule, gs.clubs);
+  if (chkD1.weeks !== 38 || chkD1.uniqueDirectedPairs !== 380 || chkD1.dupPair !== 0 || chkD1.worstStreak > 2) {
+    streakOkD1 = false;
+  }
+}
+
+// 46節（24チーム）も検証
+setupNewGame('l1_01');
+const chkD3 = checkLeagueSched(gameState.schedule, gameState.competitions.leagueOne.clubs);
+
+// マンチェスターBの前半19試合の相手が弱い順（定義末尾→先頭）固定になっていないこと
+const defOrderWeakToStrong = CLUB_DEFINITIONS.slice(1).reverse().map(c => c.id);
+const anyNotWeakOrder = firstOppsRuns.some(seq => JSON.stringify(seq) !== JSON.stringify(defOrderWeakToStrong));
+const variesAcrossRuns = (new Set(firstOppsRuns.map(s => JSON.stringify(s)))).size >= 2;
+
+console.log(JSON.stringify({
+  euroChecks,
+  streakOkD1,
+  chkD3,
+  anyNotWeakOrder,
+  variesAcrossRuns
+}));
+"""
+        data = json.loads(run_vm_test(script).strip())
+        for ec in data['euroChecks']:
+            self.assertEqual(ec['rounds'], 8)
+            self.assertEqual(ec['teamCount'], 36)
+            self.assertEqual(ec['sameAssoc'], 0, f"同国対戦が発生: {ec}")
+            self.assertEqual(ec['over2SameOther'], 0, f"他国同リーグと3回以上対戦: {ec}")
+            self.assertEqual(ec['dupOpp'], 0, f"同一相手との重複対戦: {ec}")
+            self.assertEqual(ec['badHomeAway'], 0, f"H4/A4でないクラブあり: {ec}")
+        self.assertTrue(data['streakOkD1'])
+        self.assertEqual(data['chkD3']['weeks'], 46)
+        self.assertEqual(data['chkD3']['uniqueDirectedPairs'], 24 * 23)
+        self.assertEqual(data['chkD3']['dupPair'], 0)
+        self.assertLessEqual(data['chkD3']['worstStreak'], 2)
+        self.assertTrue(data['anyNotWeakOrder'])
+        self.assertTrue(data['variesAcrossRuns'])
 
 
 if __name__ == '__main__':
