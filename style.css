@@ -32700,3 +32700,325 @@ body::-webkit-scrollbar,
   filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.5));
   animation: gmSecEnter 0.24s ease-out;
 }
+
+/* ==========================================
+   延長戦・PK戦・2レグ制 UI スタイル
+   ========================================== */
+.match-live-agg-note {
+  margin-top: 2px;
+  font-size: 10px;
+  color: #8b949e;
+  white-space: nowrap;
+  flex-shrink: 0;
+  letter-spacing: 0.03em;
+}
+
+.match-momentum-bars.has-extra-time,
+.summary-momentum-bars.has-extra-time {
+  grid-template-columns: repeat(18, minmax(0, 1fr)) 2px repeat(6, minmax(0, 1fr));
+}
+
+.momentum-et-divider {
+  width: 1px;
+  height: 100%;
+  background-color: rgba(243, 156, 18, 0.5);
+  justify-self: center;
+}
+
+/* ライブPK戦ステージ（1本ずつタップ進行） */
+.match-pk-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 22;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  background: rgba(18, 20, 23, 0.92);
+}
+
+.match-pk-stage.hidden {
+  display: none !important;
+}
+
+.pk-stage-card {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pk-stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.pk-stage-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f39c12;
+  letter-spacing: 0.06em;
+}
+
+.pk-stage-score {
+  font-size: 18px;
+  font-weight: 800;
+  color: #f0f2f5;
+  white-space: nowrap;
+}
+
+.pk-stage-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pk-stage-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.pk-team-code {
+  font-size: 12px;
+  font-weight: 700;
+  color: #8b949e;
+  min-width: 42px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pk-stage-row.is-player .pk-team-code {
+  color: #2ecc71;
+}
+
+.pk-dots-list {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.pk-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.pk-dot.pending {
+  background: rgba(255, 255, 255, 0.07);
+  color: #8b949e;
+}
+
+.pk-dot.goal {
+  background: rgba(46, 204, 113, 0.22);
+  color: #2ecc71;
+}
+
+.pk-dot.saved {
+  background: rgba(243, 156, 18, 0.22);
+  color: #f39c12;
+}
+
+.pk-dot.missed {
+  background: rgba(231, 76, 60, 0.22);
+  color: #e74c3c;
+}
+
+.pk-stage-last {
+  font-size: 12px;
+  color: #d1d5db;
+  text-align: center;
+  padding: 2px 0;
+}
+
+.pk-stage-last.is-goal {
+  color: #2ecc71;
+  font-weight: 700;
+}
+
+.pk-stage-last.is-miss {
+  color: #f39c12;
+  font-weight: 700;
+}
+
+.pk-stage-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.pk-stage-next-kicker {
+  font-size: 11px;
+  color: #8b949e;
+  text-align: center;
+}
+
+.pk-stage-next-kicker strong {
+  color: #f0f2f5;
+}
+
+.btn-pk-next-kick {
+  min-width: 190px;
+  white-space: nowrap;
+}
+
+.pk-stage-result {
+  font-size: 12px;
+  font-weight: 700;
+  color: #2ecc71;
+  text-align: center;
+  padding: 4px 0;
+}
+
+/* サマリー内 2戦合計・AET・PK注記およびキッカー詳細 */
+.summary-score-subline {
+  margin-top: 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #8b949e;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.summary-score-subline.is-agg {
+  color: #f0f2f5;
+}
+
+.summary-score-subline.is-pk {
+  color: #f39c12;
+}
+
+.summary-pk-breakdown {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.summary-pk-breakdown-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #8b949e;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.summary-pk-breakdown-head strong {
+  color: #f39c12;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.summary-pk-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding-top: 6px;
+}
+
+.summary-pk-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #8b949e;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.summary-pk-col.is-pk-winner .summary-pk-col-head strong {
+  color: #2ecc71;
+}
+
+.summary-pk-kick-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  font-size: 11px;
+}
+
+.summary-pk-round {
+  color: #8b949e;
+  font-size: 10px;
+  width: 12px;
+  flex-shrink: 0;
+}
+
+.summary-pk-mark {
+  font-size: 10px;
+  font-weight: 800;
+  width: 14px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.summary-pk-mark.is-goal {
+  color: #2ecc71;
+}
+
+.summary-pk-mark.is-saved {
+  color: #f39c12;
+}
+
+.summary-pk-mark.is-missed {
+  color: #e74c3c;
+}
+
+.summary-pk-kicker {
+  color: #d1d5db;
+  min-width: 0;
+}
+
+.summary-mini-score-nums small,
+.mini-score-nums small {
+  color: #f39c12;
+  font-weight: 700;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.bracket-match-subline {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 10px;
+  color: #8b949e;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 480px) {
+  .summary-pk-columns {
+    gap: 8px;
+  }
+  .pk-dot {
+    width: 19px;
+    height: 19px;
+    font-size: 9px;
+  }
+  .summary-score-subline {
+    font-size: 9.5px;
+  }
+}

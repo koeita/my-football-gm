@@ -789,23 +789,31 @@ function getCalendarDayPlayerMatch(day) {
     // 欧州プレーオフ
     if (day.cupCompType === 'euroPlayoff') {
       const euroKeys = ['championsCup', 'europaCup', 'conferenceCup'];
+      const legNum = day.cupLeg ? Number(day.cupLeg) : null;
       for (const ek of euroKeys) {
         const comp = gameState.competitions && gameState.competitions[ek];
         if (comp && comp.playoffs) {
           const m = comp.playoffs.find(x => x.homeId === playerClub.id || x.awayId === playerClub.id);
           if (m) {
-            const isHome = m.homeId === playerClub.id;
+            const isTwoLeg = Boolean(m.isTwoLeg);
+            const isHome = (isTwoLeg && legNum === 2) ? (m.awayId === playerClub.id) : (m.homeId === playerClub.id);
             const oppClub = resolveMatchOpponent(m, isHome);
+            const legPlayed = isTwoLeg
+              ? (legNum === 1 ? Boolean((m.leg1 && m.leg1.played) || day.played) : (legNum === 2 ? Boolean((m.leg2 && m.leg2.played) || day.played) : Boolean(m.played || day.played)))
+              : Boolean(m.played || day.played);
+            const legTitle = (legNum === 1 || legNum === 2) ? ` 第${legNum}戦` : '';
             return {
               type: 'euroPlayoff',
               compKey: ek,
               comp,
-              title: `${comp.name} 決勝T進出プレーオフ`,
+              title: `${comp.name} 決勝T進出プレーオフ${legTitle}`,
               compCode: comp.shortCode || 'ECT',
               match: m,
+              legNumber: legNum,
+              isTwoLeg,
               isHome,
               oppClub,
-              played: Boolean(m.played || day.played)
+              played: legPlayed
             };
           }
         }
@@ -815,11 +823,13 @@ function getCalendarDayPlayerMatch(day) {
     // 国内カップ戦 or 欧州決勝トーナメント
     const compKey = day.cupCompType;
     const comp = gameState.competitions && gameState.competitions[compKey];
+    const legNum = day.cupLeg ? Number(day.cupLeg) : null;
     if (comp && comp.rounds && day.cupRoundKey) {
       const roundMatches = comp.rounds[day.cupRoundKey] || [];
       const m = roundMatches.find(x => x.homeId === playerClub.id || x.awayId === playerClub.id);
       if (m) {
-        const isHome = m.homeId === playerClub.id;
+        const isTwoLeg = Boolean(m.isTwoLeg);
+        const isHome = (isTwoLeg && legNum === 2) ? (m.awayId === playerClub.id) : (m.homeId === playerClub.id);
         const oppClub = resolveMatchOpponent(m, isHome);
         
         // ラウンド名称の正規化マッピング
@@ -847,17 +857,23 @@ function getCalendarDayPlayerMatch(day) {
         } else {
           roundText = day.cupLabel || day.cupRoundKey;
         }
+        const legSuffix = (legNum === 1 || legNum === 2) ? ` 第${legNum}戦` : '';
+        const legPlayed = isTwoLeg
+          ? (legNum === 1 ? Boolean((m.leg1 && m.leg1.played) || day.played) : (legNum === 2 ? Boolean((m.leg2 && m.leg2.played) || day.played) : Boolean(m.played || day.played)))
+          : Boolean(m.played || day.played);
 
         return {
           type: 'cup',
           compKey,
           comp,
-          title: `${comp.name} ${roundText}`,
+          title: `${comp.name} ${roundText}${legSuffix}`,
           compCode: comp.shortCode || (compKey === 'leagueCup' ? 'L-CUP' : (compKey === 'leagueTrophy' ? 'EFT' : 'N-CUP')),
           match: m,
+          legNumber: legNum,
+          isTwoLeg,
           isHome,
           oppClub,
-          played: Boolean(m.played || day.played)
+          played: legPlayed
         };
       }
     }
@@ -963,14 +979,30 @@ function hasPlayerCupMatchOnDay(day) {
     });
   }
   if (day.cupCompType === 'euroPlayoff') {
+    const legNum = day.cupLeg ? Number(day.cupLeg) : null;
     return euroKeys.some(ek => {
       const comp = gameState.competitions[ek];
-      return comp && Array.isArray(comp.playoffs) && comp.playoffs.some(m => !m.played && (m.homeId === pId || m.awayId === pId));
+      return comp && Array.isArray(comp.playoffs) && comp.playoffs.some(m => {
+        if (m.homeId !== pId && m.awayId !== pId) return false;
+        if (m.isTwoLeg) {
+          if (legNum === 1) return !(m.leg1 && m.leg1.played);
+          if (legNum === 2) return !(m.leg2 && m.leg2.played);
+        }
+        return !m.played;
+      });
     });
   }
   const comp = gameState.competitions[day.cupCompType];
   const roundMatches = comp && comp.rounds && comp.rounds[day.cupRoundKey];
-  return Array.isArray(roundMatches) && roundMatches.some(m => !m.played && (m.homeId === pId || m.awayId === pId));
+  const legNum = day.cupLeg ? Number(day.cupLeg) : null;
+  return Array.isArray(roundMatches) && roundMatches.some(m => {
+    if (m.homeId !== pId && m.awayId !== pId) return false;
+    if (m.isTwoLeg) {
+      if (legNum === 1) return !(m.leg1 && m.leg1.played);
+      if (legNum === 2) return !(m.leg2 && m.leg2.played);
+    }
+    return !m.played;
+  });
 }
 
 /**
@@ -1782,16 +1814,16 @@ function advanceCalendarDay(skipRender = false) {
       if (es.cupCompType === 'euroLeaguePhase' && typeof advanceEuroLeaguePhase === 'function') {
         advanceEuroLeaguePhase(es.euroMd);
       } else if (es.cupCompType === 'euroPlayoff' && typeof advanceEuroPlayoffRound === 'function') {
-        advanceEuroPlayoffRound();
+        advanceEuroPlayoffRound(es.cupLeg || null);
       } else if (typeof processCupMatchDay === 'function' && es.cupCompType && es.cupRoundKey) {
-        processCupMatchDay(es.cupCompType, es.cupRoundKey);
+        processCupMatchDay(es.cupCompType, es.cupRoundKey, false, es.cupLeg || null);
       }
     });
   }
 
   let isNextDayCupPlayerMatch = false;
   if (nextDay.isCupMatchDay && !nextDay.played) {
-    // もし前段の早期ラウンド（R1->R2->R3）が万一未消化なら直前に自動消化する
+    // もし前段の早期ラウンド（R1->R2->R3）や第1戦が万一未消化なら直前に自動消化する
     if ((nextDay.cupCompType === 'leagueCup' || nextDay.cupCompType === 'nationalCup' || nextDay.cupCompType === 'leagueTrophy') && nextDay.cupRoundKey && typeof processCupMatchDay === 'function') {
       const targetComp = gameState.competitions && gameState.competitions[nextDay.cupCompType];
       const roundOrder = (nextDay.cupCompType === 'leagueTrophy')
@@ -1816,13 +1848,13 @@ function advanceCalendarDay(skipRender = false) {
       nextDay.played = true;
     } else if (nextDay.cupCompType === 'euroPlayoff') {
       if (typeof advanceEuroPlayoffRound === 'function') {
-        advanceEuroPlayoffRound();
+        advanceEuroPlayoffRound(nextDay.cupLeg || null);
       }
       nextDay.played = true;
     } else if (nextDay.cupCompType === 'preseasonCup') {
       nextDay.played = true;
     } else if (typeof processCupMatchDay === 'function') {
-      processCupMatchDay(nextDay.cupCompType, nextDay.cupRoundKey);
+      processCupMatchDay(nextDay.cupCompType, nextDay.cupRoundKey, false, nextDay.cupLeg || null);
       nextDay.played = true;
     }
   }
@@ -25740,9 +25772,25 @@ function openCupMatchPreview(dayIndex) {
     awayId: isHome ? oppClub.id : playerClub.id
   };
   const dateStr = `${dayObj.month}月${dayObj.day}日 (${dayObj.dayOfWeekName || ''})`;
-  const scoreSuffix = (matchInfo.played && match && match.homeScore != null && match.awayScore != null)
-    ? ` (${match.homeScore}-${match.awayScore})`
-    : '';
+  let scoreSuffix = '';
+  if (matchInfo.isTwoLeg && match && matchInfo.legNumber === 1 && match.leg1 && match.leg1.played) {
+    scoreSuffix = ` (${match.leg1.homeScore}-${match.leg1.awayScore})`;
+  } else if (matchInfo.isTwoLeg && match && matchInfo.legNumber === 2) {
+    if (match.leg2 && match.leg2.played) {
+      const pkNote = match.leg2.pkHome != null ? ` PK ${match.leg2.pkHome}-${match.leg2.pkAway}` : '';
+      const etNote = match.leg2.isExtraTime ? ' AET' : '';
+      scoreSuffix = ` (${match.leg2.homeScore}-${match.leg2.awayScore}${etNote}${pkNote} / 計${match.aggAway ?? '-'}-${match.aggHome ?? '-'})`;
+    } else if (match.leg1 && match.leg1.played) {
+      const pIsLeg1Home = match.leg1.homeId === playerClub.id;
+      const myLeg1 = pIsLeg1Home ? match.leg1.homeScore : match.leg1.awayScore;
+      const oppLeg1 = pIsLeg1Home ? match.leg1.awayScore : match.leg1.homeScore;
+      scoreSuffix = ` (第1戦 ${myLeg1}-${oppLeg1})`;
+    }
+  } else if (matchInfo.played && match && match.homeScore != null && match.awayScore != null) {
+    const etNote = match.isExtraTime ? ' AET' : '';
+    const pkNote = (match.pkHome != null && match.pkAway != null) ? ` PK ${match.pkHome}-${match.pkAway}` : '';
+    scoreSuffix = ` (${match.homeScore}-${match.awayScore}${etNote}${pkNote})`;
+  }
 
   renderFixtureScoutingModal({
     titleText: `${matchInfo.title} 対戦スカウティングレポート${scoreSuffix}`,
@@ -29762,8 +29810,9 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
   const myScore = isHome ? (matchData.homeScore || 0) : (matchData.awayScore || 0);
   const oppScore = isHome ? (matchData.awayScore || 0) : (matchData.homeScore || 0);
   const hasPk = matchData.pkHome != null && matchData.pkAway != null;
-  const userWon = hasPk ? Boolean(matchData.userWon) : (myScore > oppScore);
-  const userDraw = !hasPk && (myScore === oppScore);
+  const isTwoLegSecond = Boolean(matchData.twoLegContext && matchData.twoLegContext.leg === 2);
+  const userWon = (hasPk || isTwoLegSecond) ? Boolean(matchData.userWon) : (myScore > oppScore);
+  const userDraw = (!hasPk && !isTwoLegSecond) && (myScore === oppScore);
 
   const prizeIncome = Number(matchData.prizeIncome) || 0;
   const gateIncome = Number(matchData.gateIncome) || 0;
@@ -29813,10 +29862,18 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
 
   const oppName = oppClub ? oppClub.name : '対戦相手';
   const venueLabel = isHome ? 'HOME' : 'AWAY';
-  const resultLabel = userWon ? '勝利' : (userDraw ? '引分' : '敗戦');
+  const resultLabel = isTwoLegSecond
+    ? (userWon ? '勝ち抜け' : '敗退')
+    : (matchData.twoLegContext && matchData.twoLegContext.leg === 1)
+      ? (userWon ? '先勝' : (userDraw ? '第1戦引分' : '第1戦黒星'))
+      : (userWon ? '勝利' : (userDraw ? '引分' : '敗戦'));
   const resultColorCls = userWon ? 'accent-green' : (userDraw ? 'accent-gold' : 'text-danger');
   const pkSuffix = hasPk
     ? ` (PK ${isHome ? matchData.pkHome : matchData.pkAway}-${isHome ? matchData.pkAway : matchData.pkHome})`
+    : '';
+  const etSuffix = matchData.isExtraTime ? ' (AET)' : '';
+  const aggSuffix = isTwoLegSecond
+    ? ` (2戦合計 ${matchData.twoLegContext.aggPlayer}-${matchData.twoLegContext.aggOpp})`
     : '';
   const compLabel = matchData.compTitle || (matchData.week ? `リーグ第${matchData.week}節` : '公式戦');
 
@@ -29838,7 +29895,7 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
         compLabel, oppName, myScore, oppScore, resultLabel,
         won: userWon, draw: userDraw, isFinal: isFinalReport
       }, sec)
-    : { pages: [`GM、${compLabel}、${oppName}戦（${myScore}-${oppScore}・${resultLabel}）の収支および次回予定をご報告申し上げます。`] };
+    : { pages: [`GM、${compLabel}、${oppName}戦（${myScore}-${oppScore}${etSuffix}${pkSuffix}${aggSuffix}・${resultLabel}）の収支および次回予定をご報告申し上げます。`] };
 
   const fanStr = typeof formatGlobalFansDelta === 'function' ? formatGlobalFansDelta(playerClub, supportersDelta) : `${supportersDelta >= 0 ? '+' : ''}${supportersDelta.toLocaleString()}人`;
   const incomeSubNote = matchData.isPreseason
@@ -29864,7 +29921,7 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
           </div>
           <div class="gm-report-sb-main">
             <span class="gm-report-sb-team">${escapeCommHtml(playerClub.name)}</span>
-            <span class="gm-report-sb-score mono ${resultColorCls}">${myScore} - ${oppScore}${pkSuffix ? `<small>${escapeCommHtml(pkSuffix)}</small>` : ''}</span>
+            <span class="gm-report-sb-score mono ${resultColorCls}">${myScore} - ${oppScore}${(etSuffix || pkSuffix || aggSuffix) ? `<small>${escapeCommHtml(`${etSuffix}${pkSuffix}${aggSuffix}`.trim())}</small>` : ''}</span>
             <span class="gm-report-sb-team is-opp">${escapeCommHtml(oppName)}</span>
           </div>
           ${matchData.momPlayer ? `<div class="gm-report-sb-mom"><span>MOM</span><strong>${escapeCommHtml(matchData.momPlayer.name)}</strong></div>` : ''}
