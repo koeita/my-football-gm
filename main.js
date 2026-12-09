@@ -14154,7 +14154,7 @@ function renderTacticalBoard() {
         const fitInfo = getPositionFitInfo(starter, sl.pos);
         const posDisplay = formatPlayerPositionsText(starter, 'slash');
         const isSelected = gameState.selectedSlotIndex === sl.slotIndex;
-        const effOvr = getEffectivePlayerRating(starter);
+        const baseOvr = getPlayerOverallRating(starter);
         const roleGroup = POS_ROLE_GROUP[sl.pos] || 'MF';
 
         const fitClass = fitInfo.type === 'main' ? 'fit-main'
@@ -14187,7 +14187,7 @@ function renderTacticalBoard() {
         nodeEl.innerHTML = `
           <div class="pitch-node-avatar-wrap">
             ${getPlayerAvatarHtml(starter, playerClub, 'pitch-node-avatar', 48)}
-            <span class="pitch-node-ovr ${getOvrTierClass(effOvr)}">${effOvr}</span>
+            <span class="pitch-node-ovr ${getOvrTierClass(baseOvr)}">${baseOvr}</span>
             ${typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(starter, { compact: true, corner: true }) : ''}
           </div>
           <div class="pitch-node-body">
@@ -14217,7 +14217,7 @@ function renderTacticalBoard() {
         const fitInfo = getPositionFitInfo(starter, sl.pos);
         const posDisplay = formatPlayerPositionsText(starter, 'slash');
         const isSelected = gameState.selectedSlotIndex === sl.slotIndex;
-        const effOvr = getEffectivePlayerRating(starter);
+        const baseOvr = getPlayerOverallRating(starter);
         const roleGroup = POS_ROLE_GROUP[sl.pos] || 'MF';
 
         const fitClass = fitInfo.type === 'main' ? 'fit-main'
@@ -14247,7 +14247,7 @@ function renderTacticalBoard() {
           <div class="${nodeClasses}" data-slot-index="${sl.slotIndex}" data-player-id="${starter.id}" style="left: ${sl.x}%; top: ${sl.y}%;" title="ドラッグで選手交代 / タップで詳細プロフィール表示">
             <div class="pitch-node-avatar-wrap">
               ${getPlayerAvatarHtml(starter, playerClub, 'pitch-node-avatar', 48)}
-              <span class="pitch-node-ovr ${getOvrTierClass(effOvr)}">${effOvr}</span>
+              <span class="pitch-node-ovr ${getOvrTierClass(baseOvr)}">${baseOvr}</span>
               ${typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(starter, { compact: true, corner: true }) : ''}
             </div>
             <div class="pitch-node-body">
@@ -14296,7 +14296,6 @@ function renderTacticalBoard() {
     : null;
 
   if (selectedSlot && selectedStarter) {
-    const starterEff = getEffectivePlayerRating(selectedStarter);
     if (subTitleEl) subTitleEl.textContent = `交代枠: ${selectedSlot.pos} #${selectedStarter.squadNumber} ${selectedStarter.name}`;
     if (clearBtnEl) clearBtnEl.classList.remove('hidden');
     if (subGuideEl) subGuideEl.textContent = '';
@@ -14313,7 +14312,7 @@ function renderTacticalBoard() {
     } else {
       benchListEl.innerHTML = sortedBench.map(bp => {
         const fitInfo = getPositionFitInfo(bp, selectedSlot.pos);
-        const simOvr = getEffectivePlayerRatingForSlot(bp, selectedSlot.pos);
+        const baseOvr = getPlayerOverallRating(bp);
         const posDisplay = formatPlayerPositionsText(bp, 'slash');
         const roleGroup = POS_ROLE_GROUP[bp.pos] || 'MF';
 
@@ -14334,7 +14333,7 @@ function renderTacticalBoard() {
           <div class="pitch-node pos-group-${roleGroup} bench-sub-item ${itemClass}" data-player-id="${bp.id}" title="ドラッグまたはクリックで選手交代">
             <div class="pitch-node-avatar-wrap">
               ${getPlayerAvatarHtml(bp, playerClub, 'pitch-node-avatar', 48)}
-              <span class="pitch-node-ovr ${getOvrTierClass(simOvr)}">${simOvr}</span>
+              <span class="pitch-node-ovr ${getOvrTierClass(baseOvr)}">${baseOvr}</span>
               ${typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(bp, { compact: true, corner: true }) : ''}
             </div>
             <div class="pitch-node-body">
@@ -14447,7 +14446,7 @@ function renderTacticalBoard() {
 
       reservesListEl.innerHTML = sortedReserves.map(rp => {
         const fitInfo = selectedSlot ? getPositionFitInfo(rp, selectedSlot.pos) : null;
-        const ovrVal = selectedSlot ? getEffectivePlayerRatingForSlot(rp, selectedSlot.pos) : getPlayerOverallRating(rp);
+        const ovrVal = getPlayerOverallRating(rp);
         const posDisplay = formatPlayerPositionsText(rp, 'slash');
         const roleGroup = POS_ROLE_GROUP[rp.pos] || 'MF';
 
@@ -14863,7 +14862,6 @@ function renderRoster() {
     if (gameState.selectedPlayerId === p.id) rowClasses.push('row-selected');
 
     const baseOvr = getPlayerOverallRating(p);
-    const effOvr = getEffectivePlayerRating(p);
     const assignedSlot = p.isStarter ? (p.assignedPos || p.pos) : null;
     const fitInfo = p.isStarter ? getPositionFitInfo(p, assignedSlot) : { type: 'main', factor: 1.0 };
 
@@ -14945,13 +14943,8 @@ function renderRoster() {
     const listingStatusSlotHtml = `<span class="roster-listing-status-slot" data-listing-status-for="${p.id}">${retireOrListingBadge}</span>`;
     const preDepartBadge = p.preContractDeparture ? `<span class="sub-badge badge-refused">来季流出(${p.preContractDeparture.toClubName})</span>` : '';
 
-    const ovrTierCls = getOvrTierClass(effOvr);
-    let ovrDisplay = `<span class="ovr-cell-badge ${ovrTierCls}">${effOvr}</span>`;
-    if (isRowInjured || fitInfo.type === 'out') {
-      ovrDisplay = `<span class="ovr-cell-badge tier-text-low">${effOvr}</span> <span class="text-muted" style="font-size:10px;">(${baseOvr})</span>`;
-    } else if (fitInfo.type === 'sub' || fitInfo.type === 'semi') {
-      ovrDisplay = `<span class="ovr-cell-badge ${ovrTierCls}">${effOvr}</span> <span class="text-muted" style="font-size:10px;">(${baseOvr})</span>`;
-    }
+    const ovrTierCls = getOvrTierClass(baseOvr);
+    const ovrDisplay = `<span class="ovr-cell-badge ${ovrTierCls}">${baseOvr}</span>`;
 
     const avgRating = p.appearances > 0 ? (p.totalRating / p.appearances).toFixed(1) : 'N/A';
     const avgRatInfo = getRatingTierInfo(avgRating);
@@ -19489,7 +19482,6 @@ function openPlayerProfileModal(playerId) {
   const primaryPos = p.primaryPosition || p.preferredPosition || p.pos;
   const subPosList = Array.isArray(p.secondaryPositions) ? p.secondaryPositions : [];
   const baseOvr = getPlayerOverallRating(p);
-  const effOvr = getEffectivePlayerRating(p);
   const playerClub = getPlayerClub();
   const isYouth = ctx.isYouth || (playerClub && playerClub.youthSquad || []).some(y => y.id === p.id);
   const isArchivedPlayer = Boolean(p.isRetired || ctx.isArchiveProfile);
@@ -20125,7 +20117,7 @@ function openPlayerProfileModal(playerId) {
           <div class="ui-kv-row">
             <div class="ui-kv-label accent-cyan-bar">貢献指標</div>
             <div class="ui-kv-content">
-              <div class="ui-plate-grid">
+              <div class="ui-plate-grid cols-2">
                 <div class="ui-stat-plate">
                   <span class="ui-plate-label">クリーンシート (CS)</span>
                   <span class="ui-plate-val">${(['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB'].includes(primaryPos) || POS_ROLE_GROUP[primaryPos] === 'GK' || POS_ROLE_GROUP[primaryPos] === 'DF') ? (p.cleanSheets || 0) : '-'}</span>
@@ -20133,10 +20125,6 @@ function openPlayerProfileModal(playerId) {
                 <div class="ui-stat-plate">
                   <span class="ui-plate-label">1試合得点</span>
                   <span class="ui-plate-val">${goalsPerMatch}</span>
-                </div>
-                <div class="ui-stat-plate">
-                  <span class="ui-plate-label">実効OVR</span>
-                  <span class="ui-plate-val ${scoutView.isScouted ? getOvrTierClass(effOvr) : ''}" style="background:none;">${scoutView.isScouted ? effOvr : ovrDisplayHtml}</span>
                 </div>
               </div>
             </div>
@@ -21393,7 +21381,7 @@ function initTacticalDragAndDrop() {
           squadNumber: starter.squadNumber || '-',
           name: starter.name,
           pos: starter.assignedPos || starter.pos,
-          ovr: getEffectivePlayerRating(starter),
+          ovr: getPlayerOverallRating(starter),
           element: starterNode,
           cardWidth: rect.width,
           cardHeight: rect.height,

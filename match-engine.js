@@ -6156,7 +6156,7 @@ function openMatchPrecheckModal() {
     const p = playerClub.players.find(x => x.isStarter && x.slotIndex === slot.slotIndex);
     if (!p) return;
     const fitInfo = getPositionFitInfo(p, slot.pos);
-    const effOvr = Math.round(getPlayerOverallRating(p) * fitInfo.factor);
+    const baseOvr = getPlayerOverallRating(p);
     const roleGroup = POS_ROLE_GROUP[slot.pos] || 'MF';
     const fitClass = fitInfo.type === 'main' ? 'fit-main'
       : fitInfo.type === 'sub' ? 'fit-sub'
@@ -6166,7 +6166,7 @@ function openMatchPrecheckModal() {
     const ftgVal = getPlayerFatigue(p);
     const ftgPct = Math.max(6, Math.min(100, ftgVal));
     const ftgColor = ftgVal >= 65 ? '#ef4444' : (ftgVal >= 35 ? '#f59e0b' : '#2ecc71');
-    const ovrTierCls = typeof getOvrTierClass === 'function' ? getOvrTierClass(effOvr) : '';
+    const ovrTierCls = typeof getOvrTierClass === 'function' ? getOvrTierClass(baseOvr) : '';
     const avatarHtml = typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(p, playerClub, 'pitch-node-avatar precheck-node-avatar', 48) : '';
     const formHtml = typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(p, { compact: true, corner: true }) : '';
     const injBadge = ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0) ? '<span class="pitch-node-injury">傷</span>' : '';
@@ -6175,7 +6175,7 @@ function openMatchPrecheckModal() {
       <div class="pitch-node precheck-pitch-node pos-group-${roleGroup} ${fitClass}" style="left: ${slot.x}%; top: ${slot.y}%;">
         <div class="pitch-node-avatar-wrap">
           ${avatarHtml}
-          <span class="pitch-node-ovr ${ovrTierCls}">${effOvr}</span>
+          <span class="pitch-node-ovr ${ovrTierCls}">${baseOvr}</span>
           ${formHtml}
         </div>
         <div class="pitch-node-body">
