@@ -26493,18 +26493,28 @@ button.hof-record-name {
 }
 
 .commercial-stadium-hero {
-  display: grid;
-  grid-template-columns: minmax(210px, 340px) minmax(0, 1fr);
-  gap: 14px;
-  align-items: center;
-  padding: 10px 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 0 14px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .commercial-stadium-stage {
   width: 100%;
-  background: #161a1e;
+  background: #13181d;
+  border-radius: 6px;
   overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.commercial-stadium-stage .commercial-stadium-img {
+  width: 100%;
+  max-height: 400px;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
 }
 
 .commercial-stadium-svg {
@@ -26517,42 +26527,61 @@ button.hof-record-name {
 .commercial-stadium-meta {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
 }
 
 .commercial-stadium-title-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
+}
+
+.commercial-stadium-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.commercial-stadium-action {
+  flex-shrink: 0;
 }
 
 .commercial-stadium-title {
   margin: 0;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
   color: var(--text-primary);
 }
 
 .commercial-inline-kv-list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .commercial-inline-kv-row {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 5px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding: 2px 10px 2px 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: none;
   font-size: 12px;
+  min-width: 0;
 }
 
 .commercial-inline-kv-row:last-child {
-  border-bottom: none;
+  border-right: none;
+  padding-right: 0;
 }
 
 .commercial-kv-label {
@@ -26595,11 +26624,12 @@ button.hof-record-name {
 }
 
 .commercial-stadium-thumb {
-  width: 64px;
-  height: 34px;
+  width: 128px;
+  height: 72px;
   flex-shrink: 0;
+  border-radius: 4px;
   overflow: hidden;
-  background: #161a1e;
+  background: #13181d;
 }
 
 .commercial-row-main {
@@ -27082,8 +27112,31 @@ button.hof-record-name {
     padding: 0 10px 12px;
   }
   .commercial-stadium-hero {
-    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
+  }
+  .commercial-stadium-stage .commercial-stadium-img {
+    max-height: 240px;
+  }
+  .commercial-inline-kv-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding-top: 4px;
+  }
+  .commercial-inline-kv-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 0;
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .commercial-inline-kv-row:last-child {
+    border-bottom: none;
+  }
+  .commercial-stadium-thumb {
+    width: 96px;
+    height: 54px;
   }
   .commercial-flat-row {
     gap: 8px;
@@ -30177,14 +30230,30 @@ button.hof-record-name {
 }
 
 .comm-ov-body {
+  display: grid;
+  grid-template-columns: minmax(300px, 420px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+.comm-ov-visual-col {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.comm-ov-content-col {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 12px;
+  min-width: 0;
 }
 
 .comm-ov-stadium-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
   padding-bottom: 10px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -30192,15 +30261,19 @@ button.hof-record-name {
 }
 
 .comm-ov-stadium-thumb {
-  width: 64px;
-  height: 44px;
-  flex-shrink: 0;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #13181d;
 }
 
-.comm-ov-stadium-thumb svg {
+.comm-ov-stadium-thumb svg,
+.comm-ov-stadium-thumb img {
   width: 100%;
   height: 100%;
   display: block;
+  object-fit: cover;
 }
 
 .comm-ov-stadium-info {
@@ -30289,7 +30362,7 @@ button.hof-record-name {
 }
 
 .commercial-setup-modal-card {
-  max-width: 780px;
+  max-width: 920px;
   width: calc(100% - 20px);
   max-height: 88vh;
   display: flex;
@@ -30466,8 +30539,16 @@ button.hof-record-name {
     grid-template-columns: 1fr;
     gap: 10px;
   }
+  .comm-ov-body {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
   .comm-ov-stadium-row {
     flex-wrap: wrap;
+  }
+  .comm-ov-stadium-thumb {
+    width: 100%;
+    max-width: 100%;
   }
   .commercial-setup-modal-card {
     width: calc(100% - 12px);

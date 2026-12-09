@@ -34649,8 +34649,11 @@ function buildCommercialStadiumHeroInnerHtml(playerClub, comm, proj, previewPres
     <div class="commercial-stadium-stage">${svgHero}</div>
     <div class="commercial-stadium-meta">
       <div class="commercial-stadium-title-row">
-        <h3 class="commercial-stadium-title">${escapeCommHtml(previewPreset.name)}</h3>
-        ${statusBadgeText ? `<span class="commercial-row-sub mono ${statusBadgeCls}">${statusBadgeText}</span>` : ''}
+        <div class="commercial-stadium-title-group">
+          <h3 class="commercial-stadium-title">${escapeCommHtml(previewPreset.name)}</h3>
+          ${statusBadgeText ? `<span class="commercial-row-sub mono ${statusBadgeCls}">${statusBadgeText}</span>` : ''}
+        </div>
+        <div class="commercial-stadium-action">${actionBtnHtml}</div>
       </div>
       <div class="commercial-inline-kv-list">
         <div class="commercial-inline-kv-row">
@@ -34666,7 +34669,6 @@ function buildCommercialStadiumHeroInnerHtml(playerClub, comm, proj, previewPres
           <span class="commercial-kv-val mono">${formatSignedMoneyHtml(previewProj.netMatchdayIncomeK)}${diffNetHtml}</span>
         </div>
       </div>
-      <div>${actionBtnHtml}</div>
     </div>
   `;
 }
@@ -34771,32 +34773,36 @@ function renderCommercialSummaryCard() {
       </div>
     </div>
     <div class="panel-body comm-ov-body">
-      <div class="comm-ov-stadium-row">
+      <div class="comm-ov-visual-col">
         <div class="comm-ov-stadium-thumb">${thumbSvg}</div>
-        <div class="comm-ov-stadium-info">
-          <div class="comm-ov-stadium-name">${escapeCommHtml(proj.stadium.name)}</div>
-          <div class="comm-ov-stadium-meta mono">${proj.totalCapacity.toLocaleString()}席 · 予想来場 ${proj.totalAttendance.toLocaleString()}人（${proj.fillRatePct}%）</div>
-        </div>
-        <div class="comm-ov-stadium-net">
-          <span class="comm-ov-mini-label">1試合純収益</span>
-          <strong class="mono ${netCls}">${netSign}${formatMoney(proj.netMatchdayIncomeK)}</strong>
-        </div>
       </div>
-
-      <div class="comm-ov-detail-grid">
-        <div class="comm-ov-detail-block">
-          <div class="comm-ov-block-head">
-            <span>チケット価格</span>
-            <span class="mono accent-green">+${formatMoney(proj.ticketRevenueK || 0)}/試合</span>
+      <div class="comm-ov-content-col">
+        <div class="comm-ov-stadium-row">
+          <div class="comm-ov-stadium-info">
+            <div class="comm-ov-stadium-name">${escapeCommHtml(proj.stadium.name)}</div>
+            <div class="comm-ov-stadium-meta mono">${proj.totalCapacity.toLocaleString()}席 · 予想来場 ${proj.totalAttendance.toLocaleString()}人（${proj.fillRatePct}%）</div>
           </div>
-          <div class="comm-ov-zones-grid">${zoneRowsHtml}</div>
+          <div class="comm-ov-stadium-net">
+            <span class="comm-ov-mini-label">1試合純収益</span>
+            <strong class="mono ${netCls}">${netSign}${formatMoney(proj.netMatchdayIncomeK)}</strong>
+          </div>
         </div>
-        <div class="comm-ov-detail-block">
-          <div class="comm-ov-block-head">
-            <span>グッズ展開（${proj.enabledMerchCount}品目）</span>
-            <span class="mono ${merchCls}">${merchSign}${formatMoney(proj.merchNetK)}/試合</span>
+
+        <div class="comm-ov-detail-grid">
+          <div class="comm-ov-detail-block">
+            <div class="comm-ov-block-head">
+              <span>チケット価格</span>
+              <span class="mono accent-green">+${formatMoney(proj.ticketRevenueK || 0)}/試合</span>
+            </div>
+            <div class="comm-ov-zones-grid">${zoneRowsHtml}</div>
           </div>
-          <div class="comm-ov-merch-list">${escapeCommHtml(merchNamesText)}</div>
+          <div class="comm-ov-detail-block">
+            <div class="comm-ov-block-head">
+              <span>グッズ展開（${proj.enabledMerchCount}品目）</span>
+              <span class="mono ${merchCls}">${merchSign}${formatMoney(proj.merchNetK)}/試合</span>
+            </div>
+            <div class="comm-ov-merch-list">${escapeCommHtml(merchNamesText)}</div>
+          </div>
         </div>
       </div>
     </div>
