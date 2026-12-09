@@ -32685,6 +32685,7 @@ body::-webkit-scrollbar,
 
 .secretary-portrait-icon {
   border-radius: 50%;
+  background-color: #181e25;
 }
 
 .gm-modal-sec-avatar-wrap img.secretary-portrait-img {
