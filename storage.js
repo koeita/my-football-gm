@@ -735,6 +735,8 @@ function saveGameToStorage(force = false, targetSlot = null) {
         if (rest.matchResult && typeof rest.matchResult === 'object') {
           const mr = { ...rest.matchResult };
           if (mr.oppClub) mr.oppClub = slimClubRef(mr.oppClub);
+          if (mr.homeClub) mr.homeClub = slimClubRef(mr.homeClub);
+          if (mr.awayClub) mr.awayClub = slimClubRef(mr.awayClub);
           if (mr.momClub) mr.momClub = slimClubRef(mr.momClub);
           if (mr.momPlayer) {
             mr.momPlayer = { id: mr.momPlayer.id, name: mr.momPlayer.name, squadNumber: mr.momPlayer.squadNumber, pos: mr.momPlayer.pos };
@@ -1076,8 +1078,10 @@ function migrateLegacyClubsData() {
   }
   if (Array.isArray(gameState.calendar)) {
     gameState.calendar.forEach(d => {
-      if (d && d.matchResult && d.matchResult.oppClub) {
-        syncClubObj(d.matchResult.oppClub);
+      if (d && d.matchResult) {
+        if (d.matchResult.oppClub) syncClubObj(d.matchResult.oppClub);
+        if (d.matchResult.homeClub) syncClubObj(d.matchResult.homeClub);
+        if (d.matchResult.awayClub) syncClubObj(d.matchResult.awayClub);
       }
     });
   }

@@ -606,5 +606,268 @@ console.log(JSON.stringify({
         self.assertEqual(res['koAwayLeg2'], {'isHome': True, 'oppId': 'opp2'})
 
 
+    def test_7_calendar_two_leg_single_scores_and_cup_summary(self):
+        """カレンダーで2レグ各試合が合計ではなく単戦スコアで表示され、リーグ戦以外の消化済み試合でサマリーが開くこと"""
+        script = r"""
+const fs = require('fs');
+const vm = require('vm');
+
+const mainSrc = fs.readFileSync('./main.js', 'utf8');
+const startIdx = mainSrc.indexOf('function resolveCalendarCupDisplayScore(');
+const endIdx = mainSrc.indexOf('function closePastMatchSummaryModal()', startIdx);
+if (startIdx === -1 || endIdx === -1) throw new Error('Calendar cup summary helpers not found');
+const helperCode = mainSrc.slice(startIdx, endIdx);
+
+const p1 = { id: 'p1', name: 'ロンドン FC', shortName: 'LON', country: 'ENG', isPlayer: true, players: [{ id: 'pl1', name: 'A', pos: 'CF', ovr: 80 }] };
+const opp = { id: 'opp1', name: 'マドリード W', shortName: 'MAD', country: 'ESP', isPlayer: false, players: [{ id: 'pl2', name: 'B', pos: 'CF', ovr: 82 }] };
+
+let lastSummaryArg = null;
+const mockModal = { classList: { removed: [], remove(c) { this.removed.push(c); } } };
+const mockBody = { innerHTML: '' };
+const mockTitle = { textContent: '' };
+
+const twoLegFinished = {
+  homeId: p1.id,
+  awayId: opp.id,
+  homeClub: p1,
+  awayClub: opp,
+  isTwoLeg: true,
+  played: true,
+  // 2戦合計スコア（p1: 1+2=3, opp: 1+0=1）
+  homeScore: 3,
+  awayScore: 1,
+  aggHome: 3,
+  aggAway: 1,
+  winnerId: p1.id,
+  leg1: { played: true, homeId: p1.id, awayId: opp.id, homeScore: 1, awayScore: 1 },
+  leg2: { played: true, homeId: opp.id, awayId: p1.id, homeScore: 0, awayScore: 2, pkHome: null, pkAway: null, isExtraTime: false }
+};
+
+const twoLegOnlyLeg1 = {
+  homeId: p1.id,
+  awayId: opp.id,
+  homeClub: p1,
+  awayClub: opp,
+  isTwoLeg: true,
+  played: false,
+  homeScore: null,
+  awayScore: null,
+  leg1: { played: true, homeId: p1.id, awayId: opp.id, homeScore: 1, awayScore: 0 },
+  leg2: { played: false, homeId: opp.id, awayId: p1.id, homeScore: null, awayScore: null }
+};
+
+const twoLegPk = {
+  homeId: p1.id,
+  awayId: opp.id,
+  homeClub: p1,
+  awayClub: opp,
+  isTwoLeg: true,
+  played: true,
+  homeScore: 2,
+  awayScore: 2,
+  winnerId: p1.id,
+  leg1: { played: true, homeId: p1.id, awayId: opp.id, homeScore: 1, awayScore: 1 },
+  leg2: { played: true, homeId: opp.id, awayId: p1.id, homeScore: 1, awayScore: 1, isExtraTime: true, pkHome: 3, pkAway: 5 }
+};
+
+const dayWithSavedSummary = {
+  dayIndex: 0,
+  month: 3,
+  day: 12,
+  dayOfWeekName: '水',
+  isCupMatchDay: true,
+  cupCompType: 'championsCup',
+  cupRoundKey: 'R16',
+  cupLeg: 2,
+  played: true,
+  matchResult: {
+    compTitle: 'ECT 決勝T 1回戦 第2戦',
+    homeClub: opp,
+    awayClub: p1,
+    homeScore: 0,
+    awayScore: 2,
+    isPlayerHome: false,
+    userWon: true,
+    homeScorers: [],
+    awayScorers: [{ name: 'A', minute: 41 }]
+  }
+};
+
+const dayFallbackLeg2 = {
+  dayIndex: 1,
+  month: 3,
+  day: 19,
+  dayOfWeekName: '水',
+  isCupMatchDay: true,
+  cupCompType: 'championsCup',
+  cupRoundKey: 'R16',
+  cupLeg: 2,
+  played: true
+};
+
+const sandbox = {
+  gameState: { calendar: [dayWithSavedSummary, dayFallbackLeg2], clubs: [p1, opp] },
+  document: {
+    getElementById: (id) => id === 'past-match-modal' ? mockModal : (id === 'past-match-modal-body' ? mockBody : (id === 'past-match-modal-title' ? mockTitle : null))
+  },
+  getPlayerClub: () => p1,
+  getClubById: (id) => id === p1.id ? p1 : (id === opp.id ? opp : null),
+  getCalendarDayPlayerMatch: (d) => ({
+    type: 'cup',
+    compKey: 'championsCup',
+    compCode: 'ECT',
+    title: 'ECT 決勝T 1回戦 第2戦',
+    match: twoLegFinished,
+    legNumber: d.cupLeg,
+    isTwoLeg: true,
+    isHome: d.cupLeg === 1,
+    oppClub: opp,
+    played: true
+  }),
+  buildMatchSummaryHtml: (md) => { lastSummaryArg = md; return '<div class="summary-ok"></div>'; },
+  bindSummarySubnavEvents: () => {},
+  renderAvatarCanvases: () => {},
+  setBodyModalLock: () => {},
+  openCupMatchPreview: () => { throw new Error('Should open summary, not preview'); }
+};
+vm.createContext(sandbox);
+vm.runInContext(helperCode, sandbox);
+
+const resLeg1 = sandbox.resolveCalendarCupDisplayScore({ match: twoLegFinished, isHome: true, isTwoLeg: true, legNumber: 1, played: true }, { played: true }, p1);
+const resLeg2 = sandbox.resolveCalendarCupDisplayScore({ match: twoLegFinished, isHome: false, isTwoLeg: true, legNumber: 2, played: true }, { played: true }, p1);
+const resPendingLeg2 = sandbox.resolveCalendarCupDisplayScore({ match: twoLegOnlyLeg1, isHome: false, isTwoLeg: true, legNumber: 2, played: false }, { played: false }, p1);
+const resPkLeg2 = sandbox.resolveCalendarCupDisplayScore({ match: twoLegPk, isHome: false, isTwoLeg: true, legNumber: 2, played: true }, { played: true }, p1);
+
+sandbox.openPastCupMatchSummaryModal(0);
+const savedSummarySnap = { title: mockTitle.textContent, homeScore: lastSummaryArg.homeScore, awayScore: lastSummaryArg.awayScore, scorersLen: lastSummaryArg.awayScorers.length, modalShown: mockModal.classList.removed.includes('hidden') };
+
+lastSummaryArg = null;
+sandbox.openPastCupMatchSummaryModal(1);
+const fallbackSummarySnap = { title: mockTitle.textContent, homeScore: lastSummaryArg.homeScore, awayScore: lastSummaryArg.awayScore, aggPlayer: lastSummaryArg.twoLegContext && lastSummaryArg.twoLegContext.aggPlayer, aggOpp: lastSummaryArg.twoLegContext && lastSummaryArg.twoLegContext.aggOpp };
+
+console.log(JSON.stringify({ resLeg1, resLeg2, resPendingLeg2, resPkLeg2, savedSummarySnap, fallbackSummarySnap }));
+"""
+        res = json.loads(self._run_node(script))
+        # 第1戦は合計(3-1)ではなく単戦(1-1 DRAW)
+        self.assertTrue(res['resLeg1']['isPlayed'])
+        self.assertEqual(res['resLeg1']['homeScore'], 1)
+        self.assertEqual(res['resLeg1']['awayScore'], 1)
+        self.assertEqual(res['resLeg1']['resLabel'], 'DRAW')
+        # 第2戦は合計(3-1)ではなく単戦(0-2 WIN)
+        self.assertTrue(res['resLeg2']['isPlayed'])
+        self.assertEqual(res['resLeg2']['homeScore'], 0)
+        self.assertEqual(res['resLeg2']['awayScore'], 2)
+        self.assertEqual(res['resLeg2']['resLabel'], 'WIN')
+        # 第1戦終了直後の第2戦は未消化
+        self.assertFalse(res['resPendingLeg2']['isPlayed'])
+        self.assertIsNone(res['resPendingLeg2']['homeScore'])
+        # 第2戦PK決着
+        self.assertEqual(res['resPkLeg2']['homeScore'], 1)
+        self.assertEqual(res['resPkLeg2']['awayScore'], 1)
+        self.assertEqual(res['resPkLeg2']['resLabel'], 'WIN')
+        # 保存済みカップ戦サマリーがそのまま開くこと
+        self.assertTrue(res['savedSummarySnap']['modalShown'])
+        self.assertEqual(res['savedSummarySnap']['homeScore'], 0)
+        self.assertEqual(res['savedSummarySnap']['awayScore'], 2)
+        self.assertEqual(res['savedSummarySnap']['scorersLen'], 1)
+        # フォールバック時も単戦スコア(0-2)＋2戦合計(3-1)でサマリーが開くこと
+        self.assertEqual(res['fallbackSummarySnap']['homeScore'], 0)
+        self.assertEqual(res['fallbackSummarySnap']['awayScore'], 2)
+        self.assertEqual(res['fallbackSummarySnap']['aggPlayer'], 3)
+        self.assertEqual(res['fallbackSummarySnap']['aggOpp'], 1)
+
+
+    def test_8_skip_report_collects_two_leg_first_and_second_legs(self):
+        """スキップ時の試合結果収集が2レグ制の第1戦・第2戦（単戦スコア・PK勝敗）を漏れなく記録すること"""
+        script = r"""
+const fs = require('fs');
+const vm = require('vm');
+
+const mainSrc = fs.readFileSync('./main.js', 'utf8');
+const collectStart = mainSrc.indexOf('function collectSkipDayMatchRecord(');
+const collectEnd = mainSrc.indexOf('\nfunction advanceOneSkipDay(', collectStart);
+const collectEndCrlf = mainSrc.indexOf('\r\nfunction advanceOneSkipDay(', collectStart);
+const cutCollectEnd = collectEnd !== -1 ? collectEnd : collectEndCrlf;
+const resolveStart = mainSrc.indexOf('function resolveCalendarCupDisplayScore(');
+const resolveEnd = mainSrc.indexOf('function openPastCupMatchSummaryModal(', resolveStart);
+if (collectStart === -1 || cutCollectEnd === -1 || resolveStart === -1 || resolveEnd === -1) {
+  throw new Error('Required functions not found');
+}
+const code = mainSrc.slice(resolveStart, resolveEnd) + '\n' + mainSrc.slice(collectStart, cutCollectEnd);
+
+const p1 = { id: 'p1', name: 'ロンドン FC', isPlayer: true };
+const opp = { id: 'opp1', name: 'マドリード W', isPlayer: false };
+
+// 第1戦終了直後の状態（m.played は false、leg1 のみ played）
+const pairAfterLeg1 = {
+  homeId: p1.id, awayId: opp.id, homeClub: p1, awayClub: opp,
+  isTwoLeg: true, played: false, homeScore: null, awayScore: null,
+  leg1: { played: true, homeId: p1.id, awayId: opp.id, homeScore: 2, awayScore: 1 },
+  leg2: { played: false, homeId: opp.id, awayId: p1.id, homeScore: null, awayScore: null }
+};
+
+// 第2戦終了後の状態（m.homeScore/awayScore は合計 2-2、leg2 単戦は 0-1 敗戦だが PK 3-5 で p1 突破）
+const pairAfterLeg2PkLossIn90 = {
+  homeId: p1.id, awayId: opp.id, homeClub: p1, awayClub: opp,
+  isTwoLeg: true, played: true, homeScore: 2, awayScore: 2, winnerId: p1.id,
+  leg1: { played: true, homeId: p1.id, awayId: opp.id, homeScore: 2, awayScore: 1 },
+  leg2: { played: true, homeId: opp.id, awayId: p1.id, homeScore: 1, awayScore: 0, isExtraTime: true, pkHome: 3, pkAway: 5 }
+};
+// 第2戦が単戦 1-1 引き分けで PK 5-3 勝利のケース
+const pairAfterLeg2PkDraw = {
+  homeId: p1.id, awayId: opp.id, homeClub: p1, awayClub: opp,
+  isTwoLeg: true, played: true, homeScore: 2, awayScore: 2, winnerId: p1.id,
+  leg1: { played: true, homeId: p1.id, awayId: opp.id, homeScore: 1, awayScore: 1 },
+  leg2: { played: true, homeId: opp.id, awayId: p1.id, homeScore: 1, awayScore: 1, isExtraTime: true, pkHome: 3, pkAway: 5 }
+};
+
+let activePair = pairAfterLeg1;
+const sandbox = {
+  getPlayerClub: () => p1,
+  getCalendarDayPlayerMatch: (d) => ({
+    type: 'cup',
+    compKey: 'championsCup',
+    compCode: 'ECT',
+    match: activePair,
+    isTwoLeg: true,
+    legNumber: d.cupLeg,
+    isHome: d.cupLeg === 1,
+    oppClub: opp,
+    played: d.cupLeg === 1 ? Boolean(activePair.leg1.played) : Boolean(activePair.leg2.played)
+  })
+};
+vm.createContext(sandbox);
+vm.runInContext(code, sandbox);
+
+const recLeg1 = sandbox.collectSkipDayMatchRecord({ displayDate: '3/5 (水)', isCupMatchDay: true, cupLeg: 1, played: true }, 10);
+activePair = pairAfterLeg2PkLossIn90;
+const recLeg2 = sandbox.collectSkipDayMatchRecord({ displayDate: '3/12 (水)', isCupMatchDay: true, cupLeg: 2, played: true }, 17);
+activePair = pairAfterLeg2PkDraw;
+const recLeg2DrawPk = sandbox.collectSkipDayMatchRecord({ displayDate: '3/19 (水)', isCupMatchDay: true, cupLeg: 2, played: true }, 24);
+
+console.log(JSON.stringify({ recLeg1, recLeg2, recLeg2DrawPk }));
+"""
+        res = json.loads(self._run_node(script))
+        self.assertIsNotNone(res['recLeg1'])
+        self.assertEqual(res['recLeg1']['compCode'], 'ECT 第1戦')
+        self.assertTrue(res['recLeg1']['isHome'])
+        self.assertEqual(res['recLeg1']['ourScore'], 2)
+        self.assertEqual(res['recLeg1']['oppScore'], 1)
+        self.assertEqual(res['recLeg1']['wdl'], 'W')
+
+        self.assertIsNotNone(res['recLeg2'])
+        self.assertEqual(res['recLeg2']['compCode'], 'ECT 第2戦')
+        self.assertFalse(res['recLeg2']['isHome'])
+        self.assertEqual(res['recLeg2']['ourScore'], 0)
+        self.assertEqual(res['recLeg2']['oppScore'], 1)
+        self.assertEqual(res['recLeg2']['wdl'], 'L')
+        self.assertEqual(res['recLeg2']['pkNote'], ' (PK 5-3)')
+
+        self.assertEqual(res['recLeg2DrawPk']['ourScore'], 1)
+        self.assertEqual(res['recLeg2DrawPk']['oppScore'], 1)
+        self.assertEqual(res['recLeg2DrawPk']['wdl'], 'W')
+        self.assertEqual(res['recLeg2DrawPk']['pkNote'], ' (PK 5-3)')
+
+
 if __name__ == '__main__':
     unittest.main()
