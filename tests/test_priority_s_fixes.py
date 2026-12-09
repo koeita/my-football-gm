@@ -42,7 +42,8 @@ class TestPrioritySCriticalBugFixes(unittest.TestCase):
         # 欧州・L-CUP・N-CUP それぞれに roundKey: 'SF' が定義されていること
         sf_matches = re.findall(r"roundKey:\s*'SF'", self.comp_js)
         self.assertGreaterEqual(len(sf_matches), 3, "Euro, L-CUP, and N-CUP must all define roundKey: 'SF'")
-        self.assertIn("label: 'L-CUP 準決勝'", self.comp_js)
+        self.assertIn("label: 'L-CUP 準決勝 第1戦'", self.comp_js)
+        self.assertIn("label: 'L-CUP 準決勝 第2戦'", self.comp_js)
         self.assertIn("label: 'N-CUP 準決勝'", self.comp_js)
         self.assertIn('function advanceCupBracketIfRoundComplete(comp, roundKey)', self.comp_js)
         self.assertIn('function finalizeEuroPlayoffToR16(comp)', self.comp_js)

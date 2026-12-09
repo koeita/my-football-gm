@@ -1641,13 +1641,13 @@ body {
   border-color: #ef4444;
 }
 
-tr.row-injured {
-  background-color: rgba(239, 68, 68, 0.08) !important;
+tbody tr.row-injured {
+  background-color: rgba(239, 68, 68, 0.08);
   box-shadow: inset 3px 0 0 #ef4444;
 }
 
-tr.row-injured:hover {
-  background-color: rgba(239, 68, 68, 0.14) !important;
+tbody tr.row-injured:hover {
+  background-color: rgba(239, 68, 68, 0.14);
 }
 
 .tab-injury-badge {
@@ -6863,6 +6863,20 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
     border-radius: 6px !important;
     transform: scale(0.85) !important;
     background-color: rgba(0, 0, 0, 0.6) !important;
+  }
+
+  .tab-injury-badge {
+    position: absolute !important;
+    top: 2px !important;
+    left: 8% !important;
+    margin-left: 0 !important;
+    font-size: 8px !important;
+    padding: 0 4px !important;
+    line-height: 1.25 !important;
+    border-radius: 6px !important;
+    transform: scale(0.88) !important;
+    pointer-events: none !important;
+    z-index: 2 !important;
   }
 
   /* 4. メインカラムの縦積み配置（ダッシュボードグリッド） */

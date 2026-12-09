@@ -2694,7 +2694,7 @@ function assignStartersToFormationSlots(club, forceReassign = false) {
 /**
  * クラブの総人数（最低11名）とスタメン11枠（フォーメーション11スロット）を検証・補完する
  */
-function ensureValidSquadAndStarters(club, noticeLogs = null) {
+function ensureValidSquadAndStarters(club, noticeLogs = null, options = null) {
   if (!club.formation || !FORMATIONS[club.formation]) {
     club.formation = '4-3-3';
   }
@@ -2745,13 +2745,18 @@ function ensureValidSquadAndStarters(club, noticeLogs = null) {
   ensureClubSquadNumbers(club);
 
   const isSquadPlayerInjured = (p) => Boolean(p && ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0));
+  const isDelegatedMode = typeof gameState !== 'undefined' && Boolean(gameState && gameState.managerDelegationEnabled);
+  const isSkippingMode = typeof isFastForwardingSeason !== 'undefined' && Boolean(isFastForwardingSeason);
+  const forceAutoReplaceInjured = Boolean(options && options.autoReplaceInjured);
+  const shouldAutoDemoteInjured = !club.isPlayer || isDelegatedMode || isSkippingMode || forceAutoReplaceInjured;
   let starters = club.players.filter(p => p.isStarter && isActiveSquadMember(p));
   let bench = club.players.filter(p => !p.isStarter && isActiveSquadMember(p));
 
-  // 負傷中のスタメンは健康な控え・ベンチ外がいる限り自動で外す（健康選手11名未満の非常時のみ残留）
+  // CPU・監督一任・スキップ進行時は負傷中のスタメンを健康な控え・ベンチ外と自動で入れ替える
+  // 自クラブの手動編成時は自動降格させず、作戦ボード表示・試合前警告・自動入替ボタンを機能させる
   const healthyNonStartersCount = bench.filter(p => !isSquadPlayerInjured(p)).length;
   const injuredStarters = starters.filter(p => isSquadPlayerInjured(p));
-  if (injuredStarters.length > 0 && healthyNonStartersCount > 0) {
+  if (shouldAutoDemoteInjured && injuredStarters.length > 0 && healthyNonStartersCount > 0) {
     let replaceable = healthyNonStartersCount;
     injuredStarters.forEach(p => {
       if (replaceable <= 0) return;
@@ -2819,11 +2824,13 @@ function ensureValidSquadAndStarters(club, noticeLogs = null) {
     return getPlayerOverallRating(b) - getPlayerOverallRating(a);
   };
 
-  // 負傷選手は控え枠から外してベンチ外（リザーブ）へ隔離する
-  const injuredInBench = currentBench.filter(p => isBenchInjured(p));
-  if (injuredInBench.length > 0) {
-    currentBench = currentBench.filter(p => !isBenchInjured(p));
-    currentReserves.push(...injuredInBench);
+  // 負傷選手は控え枠から外してベンチ外（リザーブ）へ隔離する（自クラブ手動編成時は保持）
+  if (shouldAutoDemoteInjured) {
+    const injuredInBench = currentBench.filter(p => isBenchInjured(p));
+    if (injuredInBench.length > 0) {
+      currentBench = currentBench.filter(p => !isBenchInjured(p));
+      currentReserves.push(...injuredInBench);
+    }
   }
 
   const healthyReserves = currentReserves.filter(p => !isBenchInjured(p));
@@ -4593,14 +4600,17 @@ function formatPlayerInjuryShortDuration(player) {
 function getPlayerInjuryReturnDateText(player) {
   const days = getPlayerInjuryRemainingDays(player);
   if (days <= 0) return '';
-  if (typeof gameState === 'undefined' || !gameState || !Array.isArray(gameState.seasonCalendar)) {
+  const calendar = (typeof gameState !== 'undefined' && gameState && Array.isArray(gameState.calendar))
+    ? gameState.calendar
+    : null;
+  if (!calendar) {
     return '';
   }
   const curIdx = Number(gameState.currentDayIndex || 0);
-  const curDay = gameState.seasonCalendar[curIdx];
+  const curDay = calendar[curIdx];
   const targetIdx = curIdx + days;
-  if (targetIdx < gameState.seasonCalendar.length && gameState.seasonCalendar[targetIdx]) {
-    const td = gameState.seasonCalendar[targetIdx];
+  if (targetIdx < calendar.length && calendar[targetIdx]) {
+    const td = calendar[targetIdx];
     if (td.month && td.day) return `${td.month}/${td.day}頃`;
   }
   if (curDay && curDay.year && curDay.month && curDay.day) {
@@ -4662,7 +4672,7 @@ function autoReplaceInjuredSquadMembers(club) {
     replaceable -= 1;
     replacedCount += 1;
   });
-  ensureValidSquadAndStarters(club);
+  ensureValidSquadAndStarters(club, null, { autoReplaceInjured: true });
   return { replacedCount };
 }
 

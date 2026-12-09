@@ -2692,6 +2692,12 @@ function advanceOneSkipDay(stateRef = null) {
     return;
   }
   if (!curDay.played) {
+    if (curDay.isCupMatchDay || curDay.isMatchDay) {
+      const skipPlayerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+      if (skipPlayerClub && typeof autoReplaceInjuredSquadMembers === 'function') {
+        autoReplaceInjuredSquadMembers(skipPlayerClub);
+      }
+    }
     if (curDay.isCupMatchDay) {
       const mInfo = getCalendarDayPlayerMatch(curDay);
       if (mInfo && !mInfo.played) {
@@ -16795,7 +16801,7 @@ function renderGmDuties() {
     }
   }
   const starters = playerClub.players.filter(p => p.isStarter);
-  const injuredStarters = starters.filter(p => p.injuryWeeks > 0);
+  const injuredStarters = starters.filter(p => (typeof isPlayerInjured === 'function' ? isPlayerInjured(p) : ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0)));
   const expiringPlayers = playerClub.players
     .filter(p => p && p.contractYears <= 2 && !p.contractRefused && !(p.loanStatus && p.loanStatus.isLoan) && !p.preContractDeparture)
     .sort((a, b) => a.contractYears - b.contractYears || getPlayerOverallRating(b) - getPlayerOverallRating(a));
@@ -19594,6 +19600,9 @@ function openPlayerProfileModal(playerId) {
   const injDiagnosis = p.injuryType || '負傷';
   const injReturnDateText = typeof getPlayerInjuryReturnDateText === 'function' ? getPlayerInjuryReturnDateText(p) : '';
   const injDurationText = typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(p) : `あと約${injRemainingDays}日`;
+  const injDurationDetailText = (injDurationText && !injDurationText.includes('日'))
+    ? `${injDurationText}（${injRemainingDays}日）`
+    : injDurationText;
   const profileInjuryCardHtml = (isInjured && !isArchivedPlayer) ? `
     <div class="profile-injury-card is-${injSeverity.level}">
       <div class="profile-injury-card-head">
@@ -19604,7 +19613,7 @@ function openPlayerProfileModal(playerId) {
         <span class="profile-injury-sev-pill is-${injSeverity.level}">${escapeCommHtml(injSeverity.label)}</span>
       </div>
       <div class="profile-injury-card-meta mono">
-        <span>残り <strong>${escapeCommHtml(injDurationText)}</strong>（${injRemainingDays}日）</span>
+        <span>離脱見込み: <strong>${escapeCommHtml(injDurationDetailText)}</strong></span>
         ${injReturnDateText ? `<span>復帰予定: <strong>${escapeCommHtml(injReturnDateText)}</strong></span>` : ''}
       </div>
       <div class="ui-slim-gauge profile-injury-gauge" title="回復進捗 ${injRecoveryPct}%">

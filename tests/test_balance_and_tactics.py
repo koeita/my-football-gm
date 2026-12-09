@@ -55,7 +55,7 @@ class TestBalanceAndTactics(unittest.TestCase):
         self.assertIn('const awayBroadcastingFee = divMeta ? divMeta.awayTvFee : 1600;', self.match_js)
         self.assertIn('const gateUnit = divMeta ? divMeta.gateUnit : (isLowerClub ? 0.055 : 0.085);', self.models_js)
         self.assertIn('const estAwayTv = divMeta ? divMeta.awayTvFee : (isLowerClub ? 450 : 1600);', self.models_js)
-        self.assertIn('const getPower = (c) =>', self.comp_js)
+        self.assertIn('function getClubMatchPowerForSim(c)', self.comp_js)
 
     def test_5_mobile_header_no_wrap_and_3b_transfer_budget(self):
         """モバイルヘッダー1行固定と30億ポンド規模の移籍予算・安全枠算出が実装されていること"""
