@@ -597,7 +597,7 @@ console.log(JSON.stringify({
   d1Low: { id: d1LowInfo.id, cap: d1LowInfo.capacity },
   d1MidHigh: { id: d1MidHighInfo.id, cap: d1MidHighInfo.capacity, net: d1MidHighProj.netMatchdayIncomeK },
   d1Mega: { id: d1MegaInfo.id, cap: d1MegaInfo.capacity, net: d1MegaProj.netMatchdayIncomeK },
-  svgsOk: svgCommunity.includes('<svg') && svgBorough.includes('<svg') && svgCounty.includes('<svg'),
+  svgsOk: [svgCommunity, svgBorough, svgCounty].every(h => h.includes('<svg') || (h.includes('<img') && h.includes('assets/images/stadiums/'))),
 }));
 """
         data = json.loads(run_vm_test(script).strip())
