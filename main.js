@@ -7937,12 +7937,18 @@ function submitNegotiationOffer() {
       session.completed = true;
       session.statusType = 'success';
       const agreedWageStr = formatWage(Math.max(5, Math.round(session.offeredSalary / 52)));
+      const renewalTone = getPlayerDialogueTone(target);
+      const renewalFallback = renewalTone === 'young'
+        ? `ありがとうございます！${playerClub.name}でさらに成長したいので、${session.offeredYears}年延長・週給${agreedWageStr}の条件で喜んでサインしました！`
+        : (renewalTone === 'veteran'
+          ? `これまでの経験と貢献を評価していただき感謝します。${session.offeredYears}年延長の新契約にサインしました。これからもピッチ内外でチームを支えます。`
+          : `${playerClub.name}の評価に感謝します。週給${agreedWageStr}・${session.offeredYears}年延長の条件でサインしました。これからもピッチの結果で応えます。`);
       session.statusMessage = pickRoleDialogueText(
         'player',
         'contract_renewal_agreed',
         { clubName: playerClub.name, wageText: agreedWageStr, offeredYears: session.offeredYears, newContractYears },
-        `【合意・契約更新完了】#${target.squadNumber || '-'} ${target.name} は提示条件（週給 ${agreedWageStr} ／ ${session.offeredYears}年契約）に快く合意し、契約更新サインを完了しました！（残契約：${newContractYears}年）`,
-        { tone: getPlayerDialogueTone(target) }
+        renewalFallback,
+        { tone: renewalTone }
       );
       gameState.facilityFeedback = `【契約更新合意】#${target.squadNumber || '-'} ${target.name} と週給 ${formatWage(Math.max(5, Math.round(session.offeredSalary / 52)))}（${session.offeredYears}年契約締結 / 残り${newContractYears}年）で契約を更新しました。`;
       if (typeof addNewsItem === 'function') {
@@ -7966,6 +7972,32 @@ function submitNegotiationOffer() {
       }
       const renewalOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(target) : '-';
       const renewalWage = formatWage(Math.max(5, Math.round(session.offeredSalary / 52)));
+      const renewalReplySpeech = session.statusMessage;
+      const renewalDetailHtml = `
+        <div class="gm-report-next-bar">
+          <span class="gm-report-next-label">更新条件</span>
+          <span class="gm-report-next-val mono">週給 ${escapeCommHtml(renewalWage)} · ${session.offeredYears}年延長（残契約 ${newContractYears}年）</span>
+        </div>`;
+      const showRenewalReplyAfterCin = () => {
+        if (typeof closeNegotiationModal === 'function') closeNegotiationModal();
+        if (typeof showConsultationReplyModal === 'function') {
+          showConsultationReplyModal({
+            speaker: {
+              kind: 'player',
+              person: target,
+              name: target.fullName || target.name,
+              roleLabel: `#${target.squadNumber || '-'} ${target.pos || target.primaryPosition || 'MF'}`,
+              club: playerClub
+            },
+            topic: '契約更新 合意',
+            title: `${target.fullName || target.name} のコメント`,
+            speech: renewalReplySpeech,
+            detailHtml: renewalDetailHtml
+          });
+        }
+      };
+      renderNegotiationModal();
+      renderAll();
       const playedRenewalCin = typeof CinematicOverlay !== 'undefined' && CinematicOverlay && CinematicOverlay.enqueue({
         type: 'contract_renewal',
         tier: 'normal',
@@ -7982,10 +8014,11 @@ function submitNegotiationOffer() {
         ],
         sfx: 'sfx_deal',
         durationMs: 2400
-      });
-      if (!playedRenewalCin && typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('sfx_deal');
-      renderNegotiationModal();
-      renderAll();
+      }, showRenewalReplyAfterCin);
+      if (!playedRenewalCin) {
+        if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('sfx_deal');
+        showRenewalReplyAfterCin();
+      }
       return;
     }
 
@@ -8002,7 +8035,7 @@ function submitNegotiationOffer() {
         'player',
         'contract_renewal_failed',
         { offeredWageText: failedWageStr },
-        `【交渉決裂・打ち切り】2度目の低額オファー（提示 ${failedWageStr}）に対し、#${target.squadNumber || '-'} ${target.name} 陣営が態度を硬化させ交渉打ち切りを通告しました。オフシーズンにフリー移籍での退団が確定しました。`,
+        `「2度続けて${failedWageStr}という提示では、これ以上話し合っても平行線です。今契約満了をもって退団します。」`,
         { tone: getPlayerDialogueTone(target) }
       );
       gameState.facilityFeedback = `【契約交渉決裂】#${target.squadNumber || '-'} ${target.name} との契約延長交渉が決裂しました（オフにフリー流出確定）。`;
@@ -8022,7 +8055,7 @@ function submitNegotiationOffer() {
         'player',
         'contract_renewal_warn',
         { offeredWageText: prevOfferedWageStr, raisedWageText: formatWage(raisedWage) },
-        `【不満・保留（要求引き上げ ／ 残り交渉機会1回）】代理人：「提示額（${prevOfferedWageStr}）は当方の評価と乖離しています。」態度が硬化し、要求週給が ${formatWage(raisedWage)} へ引き上げられました。次回の提示で合意できない場合、交渉は決裂します。`,
+        `「提示いただいた週給${prevOfferedWageStr}は私の評価と開きがあります。誠意を示していただけるなら${formatWage(raisedWage)}を希望します。」（残り交渉機会1回）`,
         { tone: getPlayerDialogueTone(target) }
       );
     }
@@ -8093,8 +8126,8 @@ function submitNegotiationOffer() {
       session.completed = true;
       session.statusType = 'error';
       session.statusMessage = tooLow
-        ? pickRoleDialogueText('player', 'transfer_terms_failed_low', { offeredWageText: formatWage(offeredWage) }, `【個人交渉決裂】提示週給（${formatWage(offeredWage)}）が希望水準から大きく乖離しているため、${target.name} 陣営は交渉を打ち切りました。`, { tone: getPlayerDialogueTone(target) })
-        : pickRoleDialogueText('player', 'transfer_terms_failed_rounds', { maxRounds: session.maxRounds || 3 }, `【個人交渉決裂】${session.maxRounds || 3}回の交渉でも条件が折り合わず、${target.name} との獲得交渉は破談となりました。`, { tone: getPlayerDialogueTone(target) });
+        ? pickRoleDialogueText('player', 'transfer_terms_failed_low', { offeredWageText: formatWage(offeredWage) }, `「週給${formatWage(offeredWage)}は私の希望水準とかけ離れています。申し訳ありませんが、この移籍話は白紙にさせてください。」`, { tone: getPlayerDialogueTone(target) })
+        : pickRoleDialogueText('player', 'transfer_terms_failed_rounds', { maxRounds: session.maxRounds || 3 }, `「${session.maxRounds || 3}回の話し合いでも条件が折り合いませんでした。ご縁がなかったということで交渉を終了します。」`, { tone: getPlayerDialogueTone(target) });
       addDailyLog(`【個人交渉決裂】${target.name} との個人条件交渉が決裂し、移籍は破談となりました。`);
       updateMarketBadges();
       renderNegotiationModal();
@@ -8117,7 +8150,7 @@ function submitNegotiationOffer() {
       'player',
       'transfer_terms_counter',
       { offeredWageText: formatWage(offeredWage), nextCounterWageText: formatWage(nextCounterWage), demandedYears: session.demandedYears, rem },
-      `【条件再提示（残り${rem}回）】提示週給 ${formatWage(offeredWage)} に対し、選手側は ${formatWage(nextCounterWage)}（${session.demandedYears}年契約）を要求しています。`,
+      `「移籍には前向きですが、週給${formatWage(offeredWage)}では少し足りません。${formatWage(nextCounterWage)}・${session.demandedYears}年契約なら合意できます。」（残り${rem}回）`,
       { tone: getPlayerDialogueTone(target) }
     );
     renderNegotiationModal();
@@ -8248,8 +8281,8 @@ function submitNegotiationOffer() {
       session.completed = true;
       session.statusType = 'error';
       session.statusMessage = tooLowDirect
-        ? pickRoleDialogueText('player', 'direct_terms_failed', { offeredWageText: formatWage(offeredWage) }, `【交渉決裂】提示週給（${formatWage(offeredWage)}）が希望水準から大きく乖離しているため、${target.name} 陣営は交渉を打ち切りました。`, { tone: getPlayerDialogueTone(target) })
-        : pickRoleDialogueText('player', 'transfer_terms_failed_rounds', { maxRounds: 3 }, `【交渉決裂】3回の交渉でも合意に至らなかったため、${target.name} 陣営は交渉を打ち切りました。`, { tone: getPlayerDialogueTone(target) });
+        ? pickRoleDialogueText('player', 'direct_terms_failed', { offeredWageText: formatWage(offeredWage) }, `「週給${formatWage(offeredWage)}では希望条件と折り合いません。今回は交渉を打ち切らせていただきます。」`, { tone: getPlayerDialogueTone(target) })
+        : pickRoleDialogueText('player', 'transfer_terms_failed_rounds', { maxRounds: 3 }, `「3回の話し合いでも条件が折り合いませんでした。ご縁がなかったということで交渉を終了します。」`, { tone: getPlayerDialogueTone(target) });
       addDailyLog(`【交渉決裂】${target.name} との獲得交渉が破談となりました。`);
       renderNegotiationModal();
       renderAll();
@@ -8268,7 +8301,7 @@ function submitNegotiationOffer() {
       'player',
       'direct_terms_counter',
       { offeredWageText: formatWage(offeredWage), nextCounterWageText: formatWage(nextCounterWage), rem: Math.max(1, 3 - session.failCount) },
-      `【条件再提示（残り${3 - session.failCount}回）】提示週給 ${formatWage(offeredWage)} に対し、選手側は ${formatWage(nextCounterWage)} を希望しています。`,
+      `「加入の意思はありますが、週給${formatWage(offeredWage)}では納得できません。${formatWage(nextCounterWage)}をご検討いただけませんか。」（残り${Math.max(1, 3 - session.failCount)}回）`,
       { tone: getPlayerDialogueTone(target) }
     );
     renderNegotiationModal();
@@ -8940,6 +8973,28 @@ function completeOutgoingTransferSigning(offerId) {
     const preOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(target) : 70;
     const isStarPre = Number(preOvr) >= 82;
     const isMarqueePre = Number(preOvr) >= 80;
+    const showPreContractGreeting = () => {
+      if (typeof showConsultationReplyModal !== 'function') return;
+      const preSpeech = pickRoleDialogueText(
+        'player',
+        'signing_agreed_pre_contract',
+        { clubName: playerClub.name, offeredYears: offer.offeredYears || 3 },
+        `来季から${playerClub.name}でプレーできることを心から楽しみにしています。合流までの期間も万全の準備を整えて向かいます。`,
+        { tone: getPlayerDialogueTone(target) }
+      );
+      showConsultationReplyModal({
+        speaker: {
+          kind: 'player',
+          person: target,
+          name: target.fullName || target.name,
+          roleLabel: `来季加入内定 · ${target.pos || target.primaryPosition || 'MF'}`,
+          club: playerClub
+        },
+        topic: '事前合意 締結',
+        title: `${target.fullName || target.name} からのメッセージ`,
+        speech: preSpeech
+      });
+    };
     const playedPreCin = typeof CinematicOverlay !== 'undefined' && CinematicOverlay && CinematicOverlay.enqueue({
       type: 'player_signing',
       tier: 'major',
@@ -8959,8 +9014,11 @@ function completeOutgoingTransferSigning(offerId) {
       ],
       sfx: (isStarPre || isMarqueePre) ? 'jingle_awaken' : 'sfx_deal',
       durationMs: isMarqueePre ? 2900 : 2600
-    });
-    if (!playedPreCin && typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('sfx_deal');
+    }, showPreContractGreeting);
+    if (!playedPreCin) {
+      if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('sfx_deal');
+      showPreContractGreeting();
+    }
     if (typeof generateEventSnsReactions === 'function') {
       generateEventSnsReactions('player_signing', { club: playerClub, player: target, dealType: 'pre_contract', fee: 0 });
     }
@@ -9233,9 +9291,50 @@ function completeOutgoingTransferSigning(offerId) {
     ? `週給 ${offer.loanCoveragePercent || 100}%`
     : (dealType === 'free_agent' ? '£0 (無所属)' : formatMoney(offer.offeredFee || 0));
   const triggerMarqueePressAfterSign = () => {
-    if (isMarqueeSign && typeof maybeTriggerPressConference === 'function') {
-      maybeTriggerPressConference('marquee_signing', { player: target, fee: offer.offeredFee || 0 });
+    const runPressIfNeeded = () => {
+      if (isMarqueeSign && typeof maybeTriggerPressConference === 'function') {
+        maybeTriggerPressConference('marquee_signing', { player: target, fee: offer.offeredFee || 0 });
+      }
+    };
+    if (typeof showConsultationReplyModal === 'function') {
+      const signDlgKey = dealType === 'loan'
+        ? 'signing_agreed_loan'
+        : (dealType === 'free_agent' ? 'signing_agreed_free_agent' : 'signing_agreed_buy');
+      const signFallback = dealType === 'loan'
+        ? `期限付き移籍の機会をいただきありがとうございます。背番号#${target.squadNumber || '-'}として${playerClub.name}の力になれるよう全力を尽くします。`
+        : `${playerClub.name}の一員になれて光栄です。背番号#${target.squadNumber || '-'}に恥じないプレーでチームの勝利に貢献します。`;
+      const signSpeech = pickRoleDialogueText(
+        'player',
+        signDlgKey,
+        {
+          clubName: playerClub.name,
+          squadNumber: target.squadNumber || '-',
+          offeredYears: target.contractYears || offer.offeredYears || 2
+        },
+        signFallback,
+        { tone: getPlayerDialogueTone(target) }
+      );
+      const signTopic = dealType === 'loan'
+        ? 'レンタル加入 挨拶'
+        : (dealType === 'free_agent' ? 'フリー加入 挨拶' : '新加入 挨拶');
+      showConsultationReplyModal({
+        speaker: {
+          kind: 'player',
+          person: target,
+          name: target.fullName || target.name,
+          roleLabel: `#${target.squadNumber || '-'} ${target.pos || target.primaryPosition || 'MF'}`,
+          club: playerClub
+        },
+        topic: signTopic,
+        title: `${target.fullName || target.name} 加入コメント`,
+        speech: signSpeech,
+        actions: isMarqueeSign
+          ? [{ label: '確認（入団会見へ）', className: 'btn btn-primary', onClick: runPressIfNeeded }]
+          : null
+      });
+      return;
     }
+    runPressIfNeeded();
   };
   const playedSignCin = typeof CinematicOverlay !== 'undefined' && CinematicOverlay && CinematicOverlay.enqueue({
     type: 'player_signing',
@@ -30544,7 +30643,7 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
       : (isHome ? '入場料・グッズ・放映' : 'アウェイ放映権料'));
   const fanDeltaCls = supportersDelta >= 0 ? 'accent-green' : 'text-danger';
   const activeMgr = playerClub && playerClub.manager ? playerClub.manager : null;
-  let mgrPostMatchHtml = '';
+  let mgrPostLine = '';
   if (activeMgr) {
     const scoreDiff = myScore - oppScore;
     const mgrPostKey = (userWon && isFinalReport)
@@ -30555,17 +30654,12 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
       : (userDraw
         ? `${oppName}相手に${myScore}-${oppScore}のドロー。課題を修正して次戦に備える。`
         : `${oppName}戦（${myScore}-${oppScore}）の結果を重く受け止め、次節で必ず修正する。`);
-    const mgrPostLine = pickRoleDialogueText(
+    mgrPostLine = pickRoleDialogueText(
       'manager',
       mgrPostKey,
       { compLabel, oppName, myScore, oppScore },
       mgrPostFallback
     );
-    mgrPostMatchHtml = `
-        <div class="gm-report-mgr-comment">
-          <span class="gm-report-mgr-meta">${escapeCommHtml(activeMgr.name)} 監督</span>
-          <p class="gm-report-mgr-text">${escapeCommHtml(mgrPostLine)}</p>
-        </div>`;
   }
 
   showSecretaryModal({
@@ -30609,7 +30703,6 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
             <span class="gm-report-kpi-sub">${typeof formatGlobalFans === 'function' && typeof getClubGlobalFans === 'function' ? formatGlobalFans(getClubGlobalFans(playerClub)) : `${((playerClub.supporters || 0)).toLocaleString()}人`}</span>
           </div>
         </div>
-${mgrPostMatchHtml}
         <div class="gm-report-next-bar">
           <span class="gm-report-next-label">次回試合予定</span>
           <span class="gm-report-next-val">${escapeCommHtml(nextMatchText)}</span>
@@ -30624,6 +30717,21 @@ ${mgrPostMatchHtml}
       }
     ]
   });
+
+  if (activeMgr && mgrPostLine && typeof showConsultationReplyModal === 'function') {
+    showConsultationReplyModal({
+      speaker: {
+        kind: 'manager',
+        person: activeMgr,
+        name: activeMgr.name,
+        roleLabel: '監督',
+        club: playerClub
+      },
+      topic: matchData.isPreseason ? '試合後コメント（WCT）' : '試合後コメント',
+      title: `${activeMgr.name}監督の試合後コメント`,
+      speech: mgrPostLine
+    });
+  }
 
   if (!matchData.isPreseason) {
     if (typeof evaluateDramaPromisesAfterMatch === 'function') {

@@ -57,7 +57,7 @@ class TestDialogueJsonAndLoader(unittest.TestCase):
         expected_min_entries = {
             'secretary': 40,
             'manager': 37,
-            'player': 35,
+            'player': 39,
             'coach': 9,
         }
         required_tones = {
@@ -156,8 +156,19 @@ class TestDialogueJsonAndLoader(unittest.TestCase):
                 self.packs[role]['entries'],
                 f"Dangling dialogue key in main.js: {role}.{key}"
             )
-        # Step 3 接続確認（試合後監督コメント / 先発落ちフォロー / 交渉返答）
-        for needle in ['post_match_win_final', 'post_match_loss', 'dropped_followup_rest', 'dropped_followup_compete', 'contract_renewal_agreed', 'transfer_terms_counter']:
+        # Step 3 接続確認（試合後監督コメント / 先発落ちフォロー / 交渉返答 / 加入合意挨拶）
+        for needle in [
+            'post_match_win_final',
+            'post_match_loss',
+            'dropped_followup_rest',
+            'dropped_followup_compete',
+            'contract_renewal_agreed',
+            'transfer_terms_counter',
+            'signing_agreed_buy',
+            'signing_agreed_loan',
+            'signing_agreed_free_agent',
+            'signing_agreed_pre_contract',
+        ]:
             self.assertIn(needle, self.main_js, f'Missing Step 3 hook in main.js: {needle}')
 
     def test_6_runtime_loader_all_roles_shuffle_bag_and_fallback(self):
@@ -218,7 +229,7 @@ const sampleVars = {
   curPos: 'LB', mainPos: 'CB',
   wageText: '£85k/週', offeredYears: 3, newContractYears: 4,
   offeredWageText: '£60k/週', raisedWageText: '£75k/週',
-  nextCounterWageText: '£72k/週', demandedYears: 3, rem: 2, maxRounds: 3
+  nextCounterWageText: '£72k/週', demandedYears: 3, rem: 2, maxRounds: 3, squadNumber: 9
 };
 
 for (const [role, obj] of Object.entries(packs)) {
