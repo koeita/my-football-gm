@@ -1789,7 +1789,7 @@ function getTeamStarterStats(club) {
     const fitInfo = getPositionFitInfo(p, slot);
     const posPenaltyFactor = fitInfo.factor;
     // 怪我人を強行出場させている場合は25%低下
-    const injuryFactor = p.injuryWeeks > 0 ? 0.75 : 1.0;
+    const injuryFactor = (typeof isPlayerInjured === 'function' ? isPlayerInjured(p) : ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0)) ? 0.75 : 1.0;
     // 疲労・調子・士気によるパフォーマンス倍率
     const condFactor = typeof getPlayerConditionPerformanceFactor === 'function' ? getPlayerConditionPerformanceFactor(p) : 1.0;
     const effFactor = posPenaltyFactor * injuryFactor * condFactor;

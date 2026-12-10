@@ -946,7 +946,7 @@ function getEffectivePlayerRating(p) {
   }
 
   // 負傷中にもかかわらず強行出場している場合はさらに低下
-  if (p.injuryWeeks && p.injuryWeeks > 0) {
+  if (typeof isPlayerInjured === 'function' ? isPlayerInjured(p) : ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0)) {
     factor *= 0.75;
   }
 
@@ -967,7 +967,7 @@ function getEffectivePlayerRatingForSlot(p, slotPos) {
     const fitInfo = getPositionFitInfo(p, slotPos);
     factor *= fitInfo.factor;
   }
-  if (p.injuryWeeks && p.injuryWeeks > 0) {
+  if (typeof isPlayerInjured === 'function' ? isPlayerInjured(p) : ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0)) {
     factor *= 0.75;
   }
 
