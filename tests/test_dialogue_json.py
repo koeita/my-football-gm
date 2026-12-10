@@ -334,6 +334,213 @@ console.log(JSON.stringify({
         self.assertEqual(res['mgrFirstCycleUnique'], 4)
         self.assertEqual(res['mgrConsecutiveDup'], 0)
 
+    def test_7_high_frequency_entries_expanded_and_unique(self):
+        """試合後報告・監督コメント・本部アドバイス・契約更新/就任コメントが各8〜10件あり、全ロールに重複がないこと"""
+        expanded_targets = {
+            'secretary': [
+                'match_report_win_final',
+                'match_report_win_big',
+                'match_report_win',
+                'match_report_draw',
+                'match_report_loss',
+                'office_staff_missing',
+                'office_deadline_day',
+                'office_pending_commercial',
+                'office_sponsor_deadline',
+                'office_match_day',
+                'office_crisis',
+                'office_expiring_contracts',
+                'office_open_offers',
+                'office_win_streak',
+                'office_loss_streak',
+                'office_offseason',
+                'office_default',
+                'manager_hired',
+                'incoming_offer',
+                'monthly_meeting_deficit',
+                'monthly_meeting_low_conf',
+                'monthly_meeting_on_target',
+                'monthly_meeting_stable',
+            ],
+            'manager': [
+                'post_match_win_final',
+                'post_match_win_big',
+                'post_match_win',
+                'post_match_draw',
+                'post_match_loss',
+                'contract_renewed_manual',
+                'contract_renewed_auto',
+                'consult_troubled_starter',
+                'consult_slump_starter',
+                'consult_formation_switch',
+                'consult_youth_callout',
+                'conflict_lineup',
+                'conflict_tactics',
+                'conflict_fitness',
+                'conflict_reply_accept_mgr',
+                'conflict_reply_mediate',
+                'consult_reply_formation_accept',
+                'consult_reply_lineup_accept',
+                'consult_reply_decline',
+                'player_pos_req_approve',
+                'player_pos_req_reject',
+                'player_req_trial',
+                'player_req_approve',
+                'player_req_sub',
+                'player_req_reject',
+                'gm_proposal_trial',
+                'gm_proposal_approve',
+                'gm_proposal_sub',
+                'gm_proposal_reject',
+                'tracked_praise_forced',
+                'tracked_praise_normal',
+                'tracked_critique_forced',
+                'tracked_critique_normal',
+            ],
+            'player': [
+                'contract_renewal_agreed',
+                'signing_agreed_buy',
+                'signing_agreed_loan',
+                'signing_agreed_free_agent',
+                'signing_agreed_pre_contract',
+                'contract_renewal_warn',
+                'contract_renewal_failed',
+                'transfer_terms_counter',
+                'transfer_terms_failed_low',
+                'transfer_terms_failed_rounds',
+                'direct_terms_counter',
+                'direct_terms_failed',
+                'consult_reply_transfer_accept',
+                'consult_reply_loan_accept',
+                'consult_reply_transfer_decline',
+                'consult_reply_loan_decline',
+                'consult_reply_playtime_decline',
+                'dropped_followup_rest',
+                'dropped_followup_compete',
+            ],
+            'coach': [
+                'consult_attack_pick',
+                'consult_defense_pick',
+                'consult_fitness_rest',
+                'conflict_reply_fitness_accept',
+                'conflict_reply_lineup_accept',
+                'conflict_reply_attack_accept',
+                'conflict_reply_defense_accept',
+                'consult_reply_accept',
+                'consult_reply_decline',
+                'hired_attacking',
+                'hired_defending',
+                'hired_goalkeeping',
+                'hired_fitness',
+                'contract_renewed',
+                'contract_expired_leave',
+            ],
+        }
+
+        for role, keys in expanded_targets.items():
+            entries = self.packs[role]['entries']
+            for key in keys:
+                self.assertIn(key, entries, f'Missing expanded entry: {role}.{key}')
+                for tone, arr in entries[key]['variants'].items():
+                    self.assertGreaterEqual(
+                        len(arr), 8,
+                        f'{role}.{key}.{tone} expected >= 8 variants, got {len(arr)}'
+                    )
+                    self.assertLessEqual(
+                        len(arr), 10,
+                        f'{role}.{key}.{tone} expected <= 10 variants, got {len(arr)}'
+                    )
+
+        # 全ロール・全エントリ・全口調で同一口調内の重複バリエーションが存在しないこと
+        for role, data in self.packs.items():
+            for key, entry in data['entries'].items():
+                for tone, arr in entry['variants'].items():
+                    serialized = [json.dumps(x, ensure_ascii=False) for x in arr]
+                    self.assertEqual(
+                        len(serialized),
+                        len(set(serialized)),
+                        f'Duplicate variant found in {role}.{key}.{tone}'
+                    )
+
+        # Node VM 上で10件エントリの1周全件ユニーク抽選＆連続重複ゼロを検証
+        node_script = r"""
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+
+const root = process.argv[2];
+const loaderCode = fs.readFileSync(path.join(root, 'dialogue-loader.js'), 'utf8');
+const sandbox = { console, Math };
+vm.createContext(sandbox);
+vm.runInContext(loaderCode, sandbox);
+const DS = vm.runInContext('DialogueStore', sandbox);
+
+for (const role of ['secretary', 'manager', 'player', 'coach']) {
+  DS.registerPack(role, JSON.parse(fs.readFileSync(path.join(root, `assets/dialogue/${role}.json`), 'utf8')));
+}
+
+function checkDeck(role, key, vars, tone, expectedCount) {
+  DS.resetDecks(role);
+  const draws = [];
+  for (let i = 0; i < expectedCount * 2; i++) {
+    draws.push(DS.pickText(role, key, vars, { tone }));
+  }
+  let consecutiveDup = 0;
+  for (let i = 1; i < draws.length; i++) {
+    if (draws[i] === draws[i - 1]) consecutiveDup++;
+  }
+  const hasBad = draws.some(t => !t || /\{[a-zA-Z0-9_]+\}/.test(t) || t.includes('undefined') || t.includes('NaN'));
+  return {
+    firstCycleUnique: new Set(draws.slice(0, expectedCount)).size,
+    consecutiveDup,
+    hasBad
+  };
+}
+
+console.log(JSON.stringify({
+  secMatchWin: checkDeck('secretary', 'match_report_win', { compLabel: 'リーグ', oppName: 'アーセナル A', myScore: 2, oppScore: 1, resultLabel: '勝利' }, 'polite', 10),
+  secOfficeMatch: checkDeck('secretary', 'office_match_day', { matchLabel: 'リーグ第10節' }, 'active', 10),
+  mgrPostWin: checkDeck('manager', 'post_match_win', { oppName: 'リヴァプール A', myScore: 1, oppScore: 0 }, 'default', 10),
+  plyRenew: checkDeck('player', 'contract_renewal_agreed', { clubName: 'チェルシー B', wageText: '£90k/週', offeredYears: 3, newContractYears: 4 }, 'default', 9),
+  coachRenew: checkDeck('coach', 'contract_renewed', { clubName: 'チェルシー B', roleLabel: 'オフェンス', addedYears: 2, newYears: 3 }, 'default', 9),
+  secIncomingOffer: checkDeck('secretary', 'incoming_offer', { buyerClubName: 'レアル M', playerText: 'CF K. Vance', feeClause: '（£45.0M）' }, 'calm', 8),
+  secMonthlyDeficit: checkDeck('secretary', 'monthly_meeting_deficit', { year: 2026, month: 10 }, 'polite', 8),
+  plyTransferCounter: checkDeck('player', 'transfer_terms_counter', { offeredWageText: '£60k/週', nextCounterWageText: '£72k/週', demandedYears: 3, rem: 2 }, 'default', 8),
+  plyConsultDecline: checkDeck('player', 'consult_reply_transfer_decline', {}, 'default', 8),
+  mgrGmProposalApprove: checkDeck('manager', 'gm_proposal_approve', { reasonText: '直近の調子が上向きです。', inName: 'K. Cole' }, 'default', 8),
+  mgrConflictMediate: checkDeck('manager', 'conflict_reply_mediate', { coachName: 'R. Baker' }, 'default', 8),
+  coachConsultAccept: checkDeck('coach', 'consult_reply_accept', { inName: 'K. Cole' }, 'default', 8),
+  coachConflictFitness: checkDeck('coach', 'conflict_reply_fitness_accept', {}, 'default', 8)
+}));
+"""
+        proc = subprocess.run(
+            ['node', '-', str(ROOT)],
+            input=node_script,
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            check=True,
+        )
+        res = json.loads(proc.stdout.strip())
+        for name, expected in [
+            ('secMatchWin', 10),
+            ('secOfficeMatch', 10),
+            ('mgrPostWin', 10),
+            ('plyRenew', 9),
+            ('coachRenew', 9),
+            ('secIncomingOffer', 8),
+            ('secMonthlyDeficit', 8),
+            ('plyTransferCounter', 8),
+            ('plyConsultDecline', 8),
+            ('mgrGmProposalApprove', 8),
+            ('mgrConflictMediate', 8),
+            ('coachConsultAccept', 8),
+            ('coachConflictFitness', 8),
+        ]:
+            self.assertEqual(res[name]['firstCycleUnique'], expected, f'{name}: {res[name]}')
+            self.assertEqual(res[name]['consecutiveDup'], 0, f'{name}: {res[name]}')
+            self.assertFalse(res[name]['hasBad'], f'{name}: {res[name]}')
+
 
 if __name__ == '__main__':
     unittest.main()
