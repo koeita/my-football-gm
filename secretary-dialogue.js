@@ -664,6 +664,52 @@ const SecretaryDialogue = (() => {
         };
       }
 
+      case 'sponsor_signed': {
+        const signedCount = ctx.signedCount || 1;
+        const annualText = ctx.annualText || '£0';
+        const bonusClause = ctx.bonusClause || '';
+        const jsonHit = tryPickJsonPages('sponsor_signed', { signedCount, annualText, bonusClause }, sec);
+        if (jsonHit) return jsonHit;
+        return {
+          pages: pickByTone(sec, {
+            active: [`GM、スポンサー契約${signedCount}件バッチリ締結完了です！基本年額計 ${annualText} の心強い収入になりますよ！${bonusClause}`],
+            calm: [`スポンサー契約${signedCount}件（基本年額計 ${annualText}）の締結手続きを完了しました。${bonusClause}年間収支の見通しが安定します。`],
+            polite: [`GM、スポンサー契約（${signedCount}件・基本年額計 ${annualText}）の締結が完了いたしました。${bonusClause}今季の財務基盤が一段と安定いたします。`]
+          })
+        };
+      }
+
+      case 'commercial_confirmed': {
+        const stadiumName = ctx.stadiumName || '本拠地スタジアム';
+        const capacityText = ctx.capacityText || '10,000席';
+        const attendanceText = ctx.attendanceText || '8,000人';
+        const netText = ctx.netText || '+£0';
+        const costText = ctx.costText || '£0';
+        const isNewStadium = Boolean(ctx.isNewStadium);
+        const jsonKey = isNewStadium ? 'commercial_confirmed_new_stadium' : 'commercial_confirmed';
+        const jsonHit = tryPickJsonPages(jsonKey, { stadiumName, capacityText, attendanceText, netText, costText }, sec);
+        if (jsonHit) return jsonHit;
+        return {
+          pages: pickByTone(sec, {
+            active: [
+              isNewStadium
+                ? `GM、新スタジアム ${stadiumName}（${capacityText}）の落成おめでとうございます！予想来場 ${attendanceText}・純収益 ${netText} の新時代の幕開けですね！`
+                : `GM、今季の興行計画が確定しました！${stadiumName}（${capacityText}）で予想来場 ${attendanceText}・1試合純収益 ${netText} の見込みですよ！`
+            ],
+            calm: [
+              isNewStadium
+                ? `新本拠地 ${stadiumName}（${capacityText}）の建設費 ${costText} を精算し、今季の興行計画を確定しました。1試合予想純収益は ${netText} です。`
+                : `${stadiumName}（${capacityText}）を軸とした今季の興行計画を確定しました。想定来場 ${attendanceText}・予想純収益 ${netText} です。`
+            ],
+            polite: [
+              isNewStadium
+                ? `GM、新本拠地 ${stadiumName}（${capacityText}）の落成および今季興行計画の確定、誠におめでとうございます。1試合予想純収益は ${netText} の見込みでございます。`
+                : `GM、${stadiumName}（収容 ${capacityText}）を本拠地とする今季の興行計画が確定いたしました。1試合予想純収益は ${netText} の見込みでございます。`
+            ]
+          })
+        };
+      }
+
       default:
         return { pages: [ctx.fallbackSpeech || ''] };
     }
