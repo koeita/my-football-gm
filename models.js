@@ -135,6 +135,18 @@ function getManagerBuyoutFee(manager) {
   return years === 0 ? 0 : Math.max(150, Math.round(annual * 0.40 * years));
 }
 
+/**
+ * コーチの解任・途中交代違約金を計算（契約残り年数 × 年俸の40%、満了時は£0）
+ */
+function getCoachBuyoutFee(coach) {
+  if (!coach) return 0;
+  const annual = (coach.weeklyWage || 20) * 52;
+  const years = (typeof coach.contractYears === 'number' && !Number.isNaN(coach.contractYears))
+    ? Math.max(0, coach.contractYears)
+    : 1;
+  return years === 0 ? 0 : Math.max(50, Math.round(annual * 0.40 * years));
+}
+
 function ensureCoachStats(coach, focusHint = null) {
   if (!coach || typeof coach !== 'object') return coach;
   const r = coach.rank || 'B';

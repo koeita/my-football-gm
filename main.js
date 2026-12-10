@@ -1475,8 +1475,8 @@ function openCoachRenewalDecisionModal() {
           <span class="gm-report-next-val mono">指導 ${escapeCommHtml(rC)} · 育成 ${escapeCommHtml(rY)} · 分析 ${escapeCommHtml(rA)}（${escapeCommHtml(co.specialty || '実戦指導型')}）</span>
         </div>
         <div class="gm-report-next-bar">
-          <span class="gm-report-next-label">週給 / 契約状況</span>
-          <span class="gm-report-next-val mono">${escapeCommHtml(wageStr)} · 契約満了</span>
+          <span class="gm-report-next-label">週給 / 交代違約金</span>
+          <span class="gm-report-next-val mono">${escapeCommHtml(wageStr)} · 違約金 £0（満了）</span>
         </div>
       </div>
     `,
@@ -1496,7 +1496,7 @@ function openCoachRenewalDecisionModal() {
         }
       },
       {
-        label: '新コーチと交代する',
+        label: '新コーチと交代する（違約金£0）',
         className: 'btn btn-secondary',
         onClick: () => {
           if (typeof openCoachHireModal === 'function') openCoachHireModal(target.category, target.slotIndex);
@@ -25182,6 +25182,8 @@ function renderCoachingStaffPanel() {
       const contractYears = typeof c.contractYears === 'number' && !Number.isNaN(c.contractYears) ? Math.max(0, c.contractYears) : 2;
       const contractCls = contractYears === 0 ? 'text-danger font-bold' : (contractYears === 1 ? 'accent-gold font-bold' : 'text-muted');
       const contractTxt = contractYears === 0 ? '契約満了' : `残${contractYears}年`;
+      const buyoutFee = typeof getCoachBuyoutFee === 'function' ? getCoachBuyoutFee(c) : 0;
+      const buyoutTxt = buyoutFee === 0 ? '違約金 £0' : `違約金 £${buyoutFee.toLocaleString()}k`;
       return `
         <div class="coach-slot-card occupied">
           <div class="coach-slot-head">
@@ -25208,9 +25210,12 @@ function renderCoachingStaffPanel() {
             </div>
           </div>
           <div class="coach-slot-actions">
-            ${contractYears <= 1 ? `<button type="button" class="btn btn-primary btn-sm mono btn-extend-coach" data-category="${slot.category}" data-index="${slot.index}">延長</button>` : ''}
-            <button type="button" class="btn btn-secondary btn-sm mono btn-replace-coach" data-category="${slot.category}" data-index="${slot.index}">交代</button>
-            <button type="button" class="btn btn-danger-outline btn-sm mono btn-sack-coach" data-category="${slot.category}" data-index="${slot.index}">解任</button>
+            <span class="coach-buyout-note mono ${buyoutFee === 0 ? 'accent-green' : 'text-muted'}">${buyoutTxt}</span>
+            <div class="coach-slot-action-btns">
+              ${contractYears <= 1 ? `<button type="button" class="btn btn-primary btn-sm mono btn-extend-coach" data-category="${slot.category}" data-index="${slot.index}">延長</button>` : ''}
+              <button type="button" class="btn btn-secondary btn-sm mono btn-replace-coach" data-category="${slot.category}" data-index="${slot.index}">交代</button>
+              <button type="button" class="btn btn-danger-outline btn-sm mono btn-sack-coach" data-category="${slot.category}" data-index="${slot.index}">解任</button>
+            </div>
           </div>
         </div>
       `;
@@ -25277,6 +25282,10 @@ function openCoachHireModal(category, slotIndex) {
 
   const club = getPlayerClub();
   const clubRep = club ? (club.reputation || 4000) : 4000;
+  const currentCoach = club ? getCoachAtSlot(club, category, slotIndex) : null;
+  const currentBuyoutFee = (currentCoach && !gameState.pendingInitialStaffSetup && typeof getCoachBuyoutFee === 'function')
+    ? getCoachBuyoutFee(currentCoach)
+    : 0;
   const list = (gameState.freeCoaches[category] || []).map(c => typeof ensureCoachStats === 'function' ? ensureCoachStats(c) : c);
   if (list.length === 0) {
     body.innerHTML = `
@@ -25297,7 +25306,19 @@ function openCoachHireModal(category, slotIndex) {
           return (sb.coaching + sb.youthDev + sb.analysis) - (sa.coaching + sa.youthDev + sa.analysis);
         });
       const specs = ['ALL', '実戦指導型', '若手育成型', '戦術分析型'];
-      const filterBar = `
+      const noteHtml = `
+        <div class="ui-plate-grid cols-2" style="margin-bottom: 10px;">
+          <div class="ui-stat-plate is-highlight">
+            <span class="ui-plate-label">現クラブ格 (Rep)</span>
+            <span class="ui-plate-val accent-green">${clubRep}</span>
+          </div>
+          <div class="ui-stat-plate ${currentCoach && currentBuyoutFee > 0 ? 'is-gold' : ''}">
+            <span class="ui-plate-label">${currentCoach ? `前任解任違約金 (${escapeCommHtml(currentCoach.name)})` : '提示契約年数'}</span>
+            <span class="ui-plate-val ${currentCoach ? (currentBuyoutFee > 0 ? 'accent-gold' : 'accent-green') : ''}">${currentCoach ? (currentBuyoutFee > 0 ? `£${currentBuyoutFee.toLocaleString()}k` : '£0（契約満了）') : '3年'}</span>
+          </div>
+        </div>
+      `;
+      const filterBar = noteHtml + `
         <div class="mgr-filter-bar" style="margin-top:0;">
           ${specs.map(sp => `
             <button type="button" class="btn btn-sm mono ${coachSpecFilter === sp ? 'btn-primary' : 'btn-secondary'} btn-coach-spec-filter" data-spec="${sp}">
@@ -25354,8 +25375,9 @@ function openCoachHireModal(category, slotIndex) {
           const cid = e.currentTarget.dataset.coachId;
           const cat = e.currentTarget.dataset.category;
           const sIdx = parseInt(e.currentTarget.dataset.index, 10);
-          closeCoachHireModal();
-          hireCoach(cat, sIdx, cid);
+          if (hireCoach(cat, sIdx, cid)) {
+            closeCoachHireModal();
+          }
         });
       });
     };
@@ -25393,12 +25415,34 @@ function hireCoach(category, slotIndex, coachId) {
     const wCheck = checkWageBudgetAvailability(club, coachWageDelta);
     if (!wCheck.ok) {
       alert(wCheck.reason);
-      return;
+      return false;
     }
+  }
+
+  const buyoutFee = (previewOldCoach && !gameState.pendingInitialStaffSetup && typeof getCoachBuyoutFee === 'function')
+    ? getCoachBuyoutFee(previewOldCoach)
+    : 0;
+
+  if (previewOldCoach) {
+    if (buyoutFee > 0 && (club.funds || 0) < buyoutFee) {
+      alert(`資金不足です。現任コーチの解任違約金 £${buyoutFee.toLocaleString()}k を支払えません。`);
+      return false;
+    }
+    const feeNote = buyoutFee === 0 ? '£0（契約満了）' : `£${buyoutFee.toLocaleString()}k`;
+    const ok = window.confirm(`${previewOldCoach.name}コーチを退任させ、${previewNewCoach.name}コーチ（${previewNewCoach.roleLabel || category}）と新規契約しますか？\n（前任違約金: ${feeNote} / 新コーチ週給: £${previewNewCoach.weeklyWage}k · 3年契約）`);
+    if (!ok) return false;
+  } else {
+    const ok = window.confirm(`${previewNewCoach.name}コーチ（${previewNewCoach.roleLabel || category}）と新規契約しますか？\n（契約期間: 3年 / 週給: £${previewNewCoach.weeklyWage}k）`);
+    if (!ok) return false;
   }
 
   const newCoach = gameState.freeCoaches[category].splice(cIdx, 1)[0];
   newCoach.contractYears = 3;
+
+  if (buyoutFee > 0) {
+    club.funds -= buyoutFee;
+    if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(club);
+  }
 
   let oldCoach = null;
   if (category === 'attacking' || category === 'defending') {
@@ -25416,7 +25460,8 @@ function hireCoach(category, slotIndex, coachId) {
   if (oldCoach) {
     oldCoach.contractYears = 2;
     gameState.freeCoaches[category].push(oldCoach);
-    addDailyLog(`【指導陣交代】${oldCoach.name}コーチとの契約を終了し、${newCoach.name}コーチ（${newCoach.specialty || '専門'}）と3年契約を締結しました（週給: £${newCoach.weeklyWage}k）`);
+    const buyoutLog = buyoutFee > 0 ? `（前任違約金 £${buyoutFee.toLocaleString()}k 支払）` : '（前任違約金 £0）';
+    addDailyLog(`【指導陣交代】${oldCoach.name}コーチとの契約を終了し、${newCoach.name}コーチ（${newCoach.specialty || '専門'}）と3年契約を締結しました${buyoutLog}（週給: £${newCoach.weeklyWage}k）`);
   } else {
     addDailyLog(`【指導陣招聘】${newCoach.name}コーチ（${newCoach.roleLabel} / ${newCoach.specialty || '専門'}）と3年契約を締結しました（週給: £${newCoach.weeklyWage}k）`);
   }
@@ -25592,19 +25637,33 @@ function releaseExpiredCoach(category, slotIndex = 0, options = {}) {
 
 function sackCoach(category, slotIndex) {
   const club = getPlayerClub();
-  if (!club) return;
+  if (!club) return false;
   ensureClubCoaches(club);
 
-  let targetCoach = null;
+  const targetCoach = getCoachAtSlot(club, category, slotIndex);
+  if (!targetCoach) return false;
+
+  const buyoutFee = (!gameState.pendingInitialStaffSetup && typeof getCoachBuyoutFee === 'function')
+    ? getCoachBuyoutFee(targetCoach)
+    : 0;
+  if (buyoutFee > 0 && (club.funds || 0) < buyoutFee) {
+    alert(`資金不足です。解任違約金 £${buyoutFee.toLocaleString()}k を支払えません。`);
+    return false;
+  }
+
+  const confirmMsg = buyoutFee > 0
+    ? `${targetCoach.name}コーチ（${targetCoach.roleLabel}）を解任しますか？\n解任違約金 £${buyoutFee.toLocaleString()}k がクラブ資金から引き落とされます。`
+    : `${targetCoach.name}コーチ（${targetCoach.roleLabel}）を退任させますか？（契約満了につき違約金 £0）`;
+  if (!confirm(confirmMsg)) return false;
+
+  if (buyoutFee > 0) {
+    club.funds -= buyoutFee;
+    if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(club);
+  }
+
   if (category === 'attacking' || category === 'defending') {
-    targetCoach = club.coaches[category][slotIndex];
-    if (!targetCoach) return;
-    if (!confirm(`${targetCoach.name}コーチ（${targetCoach.roleLabel}）を解任しますか？`)) return;
     club.coaches[category].splice(slotIndex, 1);
   } else {
-    targetCoach = club.coaches[category];
-    if (!targetCoach) return;
-    if (!confirm(`${targetCoach.name}コーチ（${targetCoach.roleLabel}）を解任しますか？`)) return;
     club.coaches[category] = null;
   }
 
@@ -25614,8 +25673,10 @@ function sackCoach(category, slotIndex) {
 
   targetCoach.contractYears = 2;
   hasPendingCoachRenewalDecision(club);
-  addDailyLog(`【指導陣解任】${targetCoach.name}コーチ（${targetCoach.roleLabel}）を解任しました。`);
+  addDailyLog(`【指導陣解任】${targetCoach.name}コーチ（${targetCoach.roleLabel}）を解任しました（違約金: £${buyoutFee.toLocaleString()}k）。`);
   renderAll();
+  if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') saveGameToStorage(false);
+  return true;
 }
 
 /**

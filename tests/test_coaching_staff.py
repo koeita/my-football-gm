@@ -1,3 +1,5 @@
+import json
+import subprocess
 import unittest
 import os
 import re
@@ -66,6 +68,50 @@ class TestCoachingStaffSlots(unittest.TestCase):
         self.assertIn("hired_attacking", self.js)
         self.assertIn("contract_renewed", self.js)
         self.assertIn("contract_expired_leave", self.js)
+        self.assertIn("function getCoachBuyoutFee(", self.js)
+
+    def test_coach_buyout_fee_calculation(self):
+        node_script = r"""
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+
+const root = process.argv[2];
+const modelsCode = fs.readFileSync(path.join(root, 'models.js'), 'utf8');
+const match = modelsCode.match(/function getCoachBuyoutFee\(coach\)\s*\{[\s\S]*?\n\}/);
+if (!match) throw new Error('getCoachBuyoutFee not found');
+
+const sandbox = {};
+vm.createContext(sandbox);
+vm.runInContext(match[0], sandbox);
+const fn = sandbox.getCoachBuyoutFee;
+
+console.log(JSON.stringify({
+  nullCoach: fn(null),
+  expiredZero: fn({ weeklyWage: 30, contractYears: 0 }),
+  negativeYears: fn({ weeklyWage: 30, contractYears: -1 }),
+  oneYear20k: fn({ weeklyWage: 20, contractYears: 1 }),
+  twoYears20k: fn({ weeklyWage: 20, contractYears: 2 }),
+  threeYears35k: fn({ weeklyWage: 35, contractYears: 3 }),
+  minFloorTinyWage: fn({ weeklyWage: 1, contractYears: 1 })
+}));
+"""
+        proc = subprocess.run(
+            ['node', '-', ROOT_DIR],
+            input=node_script,
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            check=True,
+        )
+        res = json.loads(proc.stdout.strip())
+        self.assertEqual(res['nullCoach'], 0)
+        self.assertEqual(res['expiredZero'], 0)
+        self.assertEqual(res['negativeYears'], 0)
+        self.assertEqual(res['oneYear20k'], 416)
+        self.assertEqual(res['twoYears20k'], 832)
+        self.assertEqual(res['threeYears35k'], 2184)
+        self.assertEqual(res['minFloorTinyWage'], 50)
 
     def test_fictional_staff_names(self):
         # 監督・コーチ名に実在もじり名（ガルディス、クロップ、ファーガソン等）が残っていないこと
