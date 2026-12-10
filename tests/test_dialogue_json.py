@@ -56,7 +56,7 @@ class TestDialogueJsonAndLoader(unittest.TestCase):
         """全4ロールのJSONスキーマ、必須口調網羅、各口調3件以上のバリエーションを検証"""
         expected_min_entries = {
             'secretary': 40,
-            'manager': 37,
+            'manager': 39,
             'player': 39,
             'coach': 9,
         }
@@ -168,6 +168,8 @@ class TestDialogueJsonAndLoader(unittest.TestCase):
             'signing_agreed_loan',
             'signing_agreed_free_agent',
             'signing_agreed_pre_contract',
+            'contract_renewed_manual',
+            'contract_renewed_auto',
         ]:
             self.assertIn(needle, self.main_js, f'Missing Step 3 hook in main.js: {needle}')
 
@@ -229,7 +231,8 @@ const sampleVars = {
   curPos: 'LB', mainPos: 'CB',
   wageText: '£85k/週', offeredYears: 3, newContractYears: 4,
   offeredWageText: '£60k/週', raisedWageText: '£75k/週',
-  nextCounterWageText: '£72k/週', demandedYears: 3, rem: 2, maxRounds: 3, squadNumber: 9
+  nextCounterWageText: '£72k/週', demandedYears: 3, rem: 2, maxRounds: 3, squadNumber: 9,
+  addedYears: 2, newYears: 4
 };
 
 for (const [role, obj] of Object.entries(packs)) {

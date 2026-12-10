@@ -616,6 +616,52 @@
           "サポーターに申し訳ない結果となった。この敗戦を糧に、チーム全体で基準をもう一段引き上げる。"
         ]
       }
+    },
+    "contract_renewed_manual": {
+      "vars": [
+        "clubName",
+        "addedYears",
+        "newYears",
+        "formation",
+        "tacticLabel"
+      ],
+      "defaults": {
+        "clubName": "このクラブ",
+        "addedYears": "2",
+        "newYears": "3",
+        "formation": "4-3-3",
+        "tacticLabel": "バランス"
+      },
+      "variants": {
+        "default": [
+          "GMとフロントの信頼に感謝します。{addedYears}年の契約延長に合意した以上、{clubName}をさらなる高みへ引き上げる責任を全うします。",
+          "新たな{newYears}年体制を託していただき光栄です。{formation}・{tacticLabel}の完成度をもう一段磨き上げ、結果で応えてみせます。",
+          "このクラブで仕事を続けられることを誇りに思います。選手たちとともに歩みを止めず、サポーターが誇れるフットボールを築き上げます。",
+          "長期的なプロジェクトを任せていただきありがとうございます。{clubName}の基準をさらに引き上げ、タイトル争いに絡む集団へ仕上げます。"
+        ]
+      }
+    },
+    "contract_renewed_auto": {
+      "vars": [
+        "clubName",
+        "season",
+        "formation",
+        "tacticLabel"
+      ],
+      "defaults": {
+        "clubName": "このクラブ",
+        "season": "2",
+        "formation": "4-3-3",
+        "tacticLabel": "バランス"
+      },
+      "variants": {
+        "default": [
+          "単年延長の形で新シーズンも指揮を執ることになりました。Season {season}こそ結果で信頼に応え、{clubName}の目標を達成します。",
+          "契約の自動延長を受け、今季もピッチの指揮を預かります。1年勝負の覚悟を持ち、{formation}・{tacticLabel}の軸で勝ち点を積み上げます。",
+          "引き続き{clubName}のベンチに立てることに感謝します。残契約1年という緊張感を力に変え、開幕戦から全力で結果を取りにいきます。",
+          "フロントの判断を受け止め、Season {season}の指揮を全うします。評価を覆すだけのフットボールをピッチの上で証明してみせます。"
+        ]
+      }
     }
   }
 }

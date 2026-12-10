@@ -12173,6 +12173,7 @@ function startNextSeason() {
   }
 
   // 契約満了のまま新シーズンを迎えた自クラブ監督の単年自動更新／高齢勇退処理
+  let autoRenewedManager = null;
   if (playerClub && playerClub.manager) {
     const pMgr = playerClub.manager;
     if ((pMgr.age || 45) >= 72) {
@@ -12180,6 +12181,7 @@ function startNextSeason() {
       playerClub.manager = null;
     } else if ((pMgr.contractYears || 0) <= 0) {
       pMgr.contractYears = 1;
+      autoRenewedManager = pMgr;
       addDailyLog(`監督契約更新：${pMgr.name}監督との契約を1年自動延長しました（残契約：1年）`);
     }
   }
@@ -12459,6 +12461,43 @@ function startNextSeason() {
   switchTab('office');
   renderAll();
   showSecretaryClubOpeningBriefing(playerClub, playerClub.manager, false, seasonWish);
+  if (autoRenewedManager && typeof showConsultationReplyModal === 'function') {
+    const arFormation = autoRenewedManager.preferredFormation || (playerClub && playerClub.formation) || '4-3-3';
+    const arTactic = typeof getManagerTacticLabel === 'function'
+      ? getManagerTacticLabel(autoRenewedManager.preferredTactic || (playerClub && playerClub.tactic))
+      : (autoRenewedManager.preferredTactic || 'バランス');
+    const arWageStr = typeof formatWage === 'function'
+      ? formatWage(autoRenewedManager.weeklyWage || 0)
+      : `£${autoRenewedManager.weeklyWage || 0}k/週`;
+    const arSpeech = pickRoleDialogueText(
+      'manager',
+      'contract_renewed_auto',
+      {
+        clubName: playerClub ? playerClub.name : 'このクラブ',
+        season: gameState.season || 2,
+        formation: arFormation,
+        tacticLabel: arTactic
+      },
+      `単年延長の形で新シーズンも指揮を執ることになりました。Season ${gameState.season || 2}こそ結果で信頼に応え、${playerClub ? playerClub.name : 'このクラブ'}の目標を達成します。`
+    );
+    showConsultationReplyModal({
+      speaker: {
+        kind: 'manager',
+        person: autoRenewedManager,
+        name: autoRenewedManager.name,
+        roleLabel: '監督',
+        club: playerClub
+      },
+      topic: '監督契約 自動延長',
+      title: `${autoRenewedManager.name}監督のコメント`,
+      speech: arSpeech,
+      detailHtml: `
+        <div class="gm-report-next-bar">
+          <span class="gm-report-next-label">更新条件</span>
+          <span class="gm-report-next-val mono">単年自動延長（残契約 1年 · 週給 ${escapeCommHtml(arWageStr)}）</span>
+        </div>`
+    });
+  }
 }
 
 /**
@@ -24263,11 +24302,50 @@ function extendPlayerManagerContract() {
   const ok = window.confirm(`${mgr.name}監督との契約を延長しますか？\n（延長後契約: ${newYears}年 / 週給: £${mgr.weeklyWage}k）`);
   if (!ok) return false;
 
+  const addedYears = newYears - curYears;
   mgr.contractYears = newYears;
   mgr.trust = clamp((mgr.trust || 75) + 5, 0, 100);
   addDailyLog(`監督契約更新：${mgr.name}監督と契約を延長しました（残契約：${newYears}年）`);
   renderAll();
   if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') saveGameToStorage(false);
+  if (typeof showConsultationReplyModal === 'function') {
+    const mFormation = mgr.preferredFormation || club.formation || '4-3-3';
+    const mTactic = typeof getManagerTacticLabel === 'function'
+      ? getManagerTacticLabel(mgr.preferredTactic || club.tactic)
+      : (mgr.preferredTactic || 'バランス');
+    const mWageStr = typeof formatWage === 'function'
+      ? formatWage(mgr.weeklyWage || 0)
+      : `£${mgr.weeklyWage || 0}k/週`;
+    const mSpeech = pickRoleDialogueText(
+      'manager',
+      'contract_renewed_manual',
+      {
+        clubName: club.name,
+        addedYears,
+        newYears,
+        formation: mFormation,
+        tacticLabel: mTactic
+      },
+      `GMとフロントの信頼に感謝します。${addedYears}年の契約延長に合意した以上、${club.name}をさらなる高みへ引き上げる責任を全うします。`
+    );
+    showConsultationReplyModal({
+      speaker: {
+        kind: 'manager',
+        person: mgr,
+        name: mgr.name,
+        roleLabel: '監督',
+        club
+      },
+      topic: '監督契約更新',
+      title: `${mgr.name}監督のコメント`,
+      speech: mSpeech,
+      detailHtml: `
+        <div class="gm-report-next-bar">
+          <span class="gm-report-next-label">更新条件</span>
+          <span class="gm-report-next-val mono">週給 ${escapeCommHtml(mWageStr)} · ${addedYears}年延長（残契約 ${newYears}年）</span>
+        </div>`
+    });
+  }
   return true;
 }
 
