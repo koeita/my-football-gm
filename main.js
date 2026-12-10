@@ -12173,6 +12173,7 @@ function startNextSeason() {
   }
 
   // 契約満了のまま新シーズンを迎えた自クラブ監督の単年自動更新／高齢勇退処理
+  let autoRenewedManager = null;
   if (playerClub && playerClub.manager) {
     const pMgr = playerClub.manager;
     if ((pMgr.age || 45) >= 72) {
@@ -12180,6 +12181,7 @@ function startNextSeason() {
       playerClub.manager = null;
     } else if ((pMgr.contractYears || 0) <= 0) {
       pMgr.contractYears = 1;
+      autoRenewedManager = pMgr;
       addDailyLog(`監督契約更新：${pMgr.name}監督との契約を1年自動延長しました（残契約：1年）`);
     }
   }
@@ -12459,6 +12461,43 @@ function startNextSeason() {
   switchTab('office');
   renderAll();
   showSecretaryClubOpeningBriefing(playerClub, playerClub.manager, false, seasonWish);
+  if (autoRenewedManager && typeof showConsultationReplyModal === 'function') {
+    const arFormation = autoRenewedManager.preferredFormation || (playerClub && playerClub.formation) || '4-3-3';
+    const arTactic = typeof getManagerTacticLabel === 'function'
+      ? getManagerTacticLabel(autoRenewedManager.preferredTactic || (playerClub && playerClub.tactic))
+      : (autoRenewedManager.preferredTactic || 'バランス');
+    const arWageStr = typeof formatWage === 'function'
+      ? formatWage(autoRenewedManager.weeklyWage || 0)
+      : `£${autoRenewedManager.weeklyWage || 0}k/週`;
+    const arSpeech = pickRoleDialogueText(
+      'manager',
+      'contract_renewed_auto',
+      {
+        clubName: playerClub ? playerClub.name : 'このクラブ',
+        season: gameState.season || 2,
+        formation: arFormation,
+        tacticLabel: arTactic
+      },
+      `単年延長の形で新シーズンも指揮を執ることになりました。Season ${gameState.season || 2}こそ結果で信頼に応え、${playerClub ? playerClub.name : 'このクラブ'}の目標を達成します。`
+    );
+    showConsultationReplyModal({
+      speaker: {
+        kind: 'manager',
+        person: autoRenewedManager,
+        name: autoRenewedManager.name,
+        roleLabel: '監督',
+        club: playerClub
+      },
+      topic: '監督契約 自動延長',
+      title: `${autoRenewedManager.name}監督のコメント`,
+      speech: arSpeech,
+      detailHtml: `
+        <div class="gm-report-next-bar">
+          <span class="gm-report-next-label">更新条件</span>
+          <span class="gm-report-next-val mono">単年自動延長（残契約 1年 · 週給 ${escapeCommHtml(arWageStr)}）</span>
+        </div>`
+    });
+  }
 }
 
 /**
@@ -24263,11 +24302,50 @@ function extendPlayerManagerContract() {
   const ok = window.confirm(`${mgr.name}監督との契約を延長しますか？\n（延長後契約: ${newYears}年 / 週給: £${mgr.weeklyWage}k）`);
   if (!ok) return false;
 
+  const addedYears = newYears - curYears;
   mgr.contractYears = newYears;
   mgr.trust = clamp((mgr.trust || 75) + 5, 0, 100);
   addDailyLog(`監督契約更新：${mgr.name}監督と契約を延長しました（残契約：${newYears}年）`);
   renderAll();
   if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') saveGameToStorage(false);
+  if (typeof showConsultationReplyModal === 'function') {
+    const mFormation = mgr.preferredFormation || club.formation || '4-3-3';
+    const mTactic = typeof getManagerTacticLabel === 'function'
+      ? getManagerTacticLabel(mgr.preferredTactic || club.tactic)
+      : (mgr.preferredTactic || 'バランス');
+    const mWageStr = typeof formatWage === 'function'
+      ? formatWage(mgr.weeklyWage || 0)
+      : `£${mgr.weeklyWage || 0}k/週`;
+    const mSpeech = pickRoleDialogueText(
+      'manager',
+      'contract_renewed_manual',
+      {
+        clubName: club.name,
+        addedYears,
+        newYears,
+        formation: mFormation,
+        tacticLabel: mTactic
+      },
+      `GMとフロントの信頼に感謝します。${addedYears}年の契約延長に合意した以上、${club.name}をさらなる高みへ引き上げる責任を全うします。`
+    );
+    showConsultationReplyModal({
+      speaker: {
+        kind: 'manager',
+        person: mgr,
+        name: mgr.name,
+        roleLabel: '監督',
+        club
+      },
+      topic: '監督契約更新',
+      title: `${mgr.name}監督のコメント`,
+      speech: mSpeech,
+      detailHtml: `
+        <div class="gm-report-next-bar">
+          <span class="gm-report-next-label">更新条件</span>
+          <span class="gm-report-next-val mono">週給 ${escapeCommHtml(mWageStr)} · ${addedYears}年延長（残契約 ${newYears}年）</span>
+        </div>`
+    });
+  }
   return true;
 }
 
@@ -24664,6 +24742,15 @@ function hireNewManager(managerId) {
     });
   }
   renderAll();
+  const triggerManagerPressAfterHire = () => {
+    if (typeof maybeTriggerPressConference === 'function') {
+      maybeTriggerPressConference('manager_appointed', {
+        mgr: newMgr,
+        oldMgr: oldMgr || null,
+        tacticLabel
+      });
+    }
+  };
   const openMgrBriefing = () => {
     if (typeof showSecretaryModal === 'function') {
       const wishPos = newMgrWish && Array.isArray(newMgrWish.positions) && newMgrWish.positions.length > 0
@@ -24678,6 +24765,7 @@ function hireNewManager(managerId) {
             wishPos
           }, secMgr)
         : { pages: [`GM、${newMgr.name}監督（得意: ${newMgr.preferredFormation} / ${tacticLabel}）との契約が完了しました。新体制の初動として「${wishPos}」の補強要望を受け取っています。`] };
+      const pressEnabled = typeof appSettings === 'undefined' || appSettings.pressConferenceEnabled !== false;
       showSecretaryModal({
         topic: '新監督就任報告',
         title: `${newMgr.name} 監督が就任`,
@@ -24687,15 +24775,23 @@ function hireNewManager(managerId) {
           {
             label: '移籍市場を見る',
             className: 'btn btn-secondary',
-            onClick: () => { if (typeof switchTab === 'function') switchTab('market'); }
+            onClick: () => {
+              if (typeof switchTab === 'function') switchTab('market');
+              triggerManagerPressAfterHire();
+            }
           },
           {
-            label: '承知した',
+            label: pressEnabled ? '就任会見へ進む' : '承知した',
             className: 'btn btn-primary',
-            onClick: () => { if (typeof renderAll === 'function') renderAll(); }
+            onClick: () => {
+              if (typeof renderAll === 'function') renderAll();
+              triggerManagerPressAfterHire();
+            }
           }
         ]
       });
+    } else {
+      triggerManagerPressAfterHire();
     }
   };
   if (typeof generateEventSnsReactions === 'function') {
@@ -27278,9 +27374,51 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
         gameState.sponsorWindowClosed = true;
       }
 
+      let openSponsorSignedBriefing = null;
+      let playedSponsorCin = false;
       if (signedNames.length > 0) {
+        const annualText = formatMoney(totalAddedAnnual);
+        const bonusClause = totalSigningBonus > 0 ? `契約一時金 ${formatMoney(totalSigningBonus)} も即時入金済みです。` : '';
+        openSponsorSignedBriefing = () => {
+          if (typeof showSecretaryModal !== 'function') return;
+          const secSp = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
+          const spDlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
+            ? SecretaryDialogue.getEventDialogue('sponsor_signed', {
+                signedCount: signedNames.length,
+                annualText,
+                bonusClause
+              }, secSp)
+            : { pages: [`GM、スポンサー契約（${signedNames.length}件・基本年額計 ${annualText}）の締結が完了いたしました。${bonusClause}`] };
+          const bonusRowHtml = totalSigningBonus > 0
+            ? `<div class="gm-report-next-bar"><span class="gm-report-next-label">契約一時金</span><span class="gm-report-next-val mono accent-green">+${formatMoney(totalSigningBonus)}</span></div>`
+            : '';
+          showSecretaryModal({
+            topic: 'スポンサー契約締結',
+            title: `スポンサー契約を締結しました（${signedNames.length}件）`,
+            speechPages: spDlg.pages,
+            detailHtml: `
+              <div class="gm-report-wrap">
+                <div class="gm-report-next-bar">
+                  <span class="gm-report-next-label">締結パートナー</span>
+                  <span class="gm-report-next-val">${escapeCommHtml(signedNames.join(' · '))}</span>
+                </div>
+                <div class="gm-report-next-bar">
+                  <span class="gm-report-next-label">基本年額合計</span>
+                  <span class="gm-report-next-val mono accent-gold">+${escapeCommHtml(annualText)}/年</span>
+                </div>
+                ${bonusRowHtml}
+              </div>
+            `,
+            actions: [
+              {
+                label: '承知した',
+                className: 'btn btn-primary',
+                onClick: () => { if (typeof renderAll === 'function') renderAll(); }
+              }
+            ]
+          });
+        };
         const hasPrimarySlot = st.editableSet.has('chest') || st.editableSet.has('stadium');
-        let playedSponsorCin = false;
         if ((hasPrimarySlot || totalAddedAnnual >= 5000) && typeof CinematicOverlay !== 'undefined' && CinematicOverlay) {
           playedSponsorCin = CinematicOverlay.enqueue({
             type: 'sponsor_deal',
@@ -27291,24 +27429,24 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
             subtitle: signedNames.slice(0, 2).join(' · '),
             club: st.club,
             metrics: [
-              { label: '基本年額合計', value: `+${formatMoney(totalAddedAnnual)}/年`, tone: 'gold' },
+              { label: '基本年額合計', value: `+${annualText}/年`, tone: 'gold' },
               { label: '契約一時金', value: totalSigningBonus > 0 ? `+${formatMoney(totalSigningBonus)}` : '£0', tone: totalSigningBonus > 0 ? 'green' : '' },
               { label: '契約件数', value: `${signedNames.length}件` }
             ],
             sfx: 'sfx_deal',
             durationMs: 2400
-          });
+          }, openSponsorSignedBriefing);
         }
         if (!playedSponsorCin && typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('sfx_deal');
         const signNote = totalSigningBonus > 0 ? ` / 契約一時金 +${formatMoney(totalSigningBonus)}` : '';
-        addDailyLog(`【スポンサー契約締結】${signedNames.join(' / ')}（基本年額計 ${formatMoney(totalAddedAnnual)}${signNote}）と合意しました。`);
+        addDailyLog(`【スポンサー契約締結】${signedNames.join(' / ')}（基本年額計 ${annualText}${signNote}）と合意しました。`);
         if (typeof addNewsItem === 'function') {
           addNewsItem({
             category: 'チーム',
             clubId: st.club.id,
             headline: `${st.club.name}、新スポンサー契約を正式発表`,
             lead: `Season ${gameState.season} パートナー発表`,
-            body: `${st.club.name}は新シーズンに向け ${signedNames.join('・')} との契約締結を発表した。基本年額合計は ${formatMoney(totalAddedAnnual)}${signNote}。`,
+            body: `${st.club.name}は新シーズンに向け ${signedNames.join('・')} との契約締結を発表した。基本年額合計は ${annualText}${signNote}。`,
             highlight: true
           });
         }
@@ -27318,6 +27456,9 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
       }
       closeSponsorSelectionModal();
       renderAll();
+      if (openSponsorSignedBriefing && !playedSponsorCin) {
+        openSponsorSignedBriefing();
+      }
       if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') {
         saveGameToStorage(false);
       }
@@ -35009,8 +35150,57 @@ function confirmCommercialSetupTask() {
     generateEventSnsReactions('commercial_confirmed', { club: playerClub, stadium: proj ? proj.stadium : null, proj, buildCostK });
   }
   renderAll();
+  const openCommercialConfirmedBriefing = proj ? () => {
+    if (typeof showSecretaryModal !== 'function') return;
+    const secComm = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
+    const capacityText = `${proj.totalCapacity.toLocaleString()}席`;
+    const attendanceText = `${proj.totalAttendance.toLocaleString()}人`;
+    const netText = `${proj.netMatchdayIncomeK >= 0 ? '+' : ''}${formatMoney(proj.netMatchdayIncomeK)}`;
+    const costText = formatMoney(buildCostK);
+    const commDlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
+      ? SecretaryDialogue.getEventDialogue('commercial_confirmed', {
+          stadiumName: proj.stadium.name,
+          capacityText,
+          attendanceText,
+          netText,
+          costText,
+          isNewStadium: buildCostK > 0
+        }, secComm)
+      : { pages: [`GM、${proj.stadium.name}（収容 ${capacityText}）を本拠地とする今季の興行計画が確定いたしました。1試合予想純収益は ${netText} の見込みでございます。`] };
+    const netCls = proj.netMatchdayIncomeK >= 0 ? 'accent-green' : 'text-danger';
+    const buildCostRow = buildCostK > 0
+      ? `<div class="gm-report-next-bar"><span class="gm-report-next-label">建設投資額</span><span class="gm-report-next-val mono accent-gold">-${escapeCommHtml(costText)}</span></div>`
+      : '';
+    showSecretaryModal({
+      topic: buildCostK > 0 ? '新本拠地・興行計画確定' : '興行計画確定',
+      title: `${proj.stadium.name} 興行計画を確定しました`,
+      speechPages: commDlg.pages,
+      detailHtml: `
+        <div class="gm-report-wrap">
+          <div class="gm-report-next-bar">
+            <span class="gm-report-next-label">本拠地 / 予想来場</span>
+            <span class="gm-report-next-val mono">${escapeCommHtml(capacityText)} · 予想 ${escapeCommHtml(attendanceText)}</span>
+          </div>
+          <div class="gm-report-next-bar">
+            <span class="gm-report-next-label">1試合予想純収益</span>
+            <span class="gm-report-next-val mono ${netCls}">${escapeCommHtml(netText)}</span>
+          </div>
+          ${buildCostRow}
+        </div>
+      `,
+      actions: [
+        {
+          label: '承知した',
+          className: 'btn btn-primary',
+          onClick: () => { if (typeof renderAll === 'function') renderAll(); }
+        }
+      ]
+    });
+  } : null;
+
+  let playedCommCin = false;
   if (buildCostK > 0 && proj && typeof CinematicOverlay !== 'undefined' && CinematicOverlay) {
-    CinematicOverlay.enqueue({
+    playedCommCin = CinematicOverlay.enqueue({
       type: 'stadium_inauguration',
       tier: 'major',
       theme: 'gold',
@@ -35028,7 +35218,10 @@ function confirmCommercialSetupTask() {
       confetti: true,
       sfx: 'jingle_victory',
       durationMs: 3200
-    });
+    }, openCommercialConfirmedBriefing);
+  }
+  if (openCommercialConfirmedBriefing && !playedCommCin) {
+    openCommercialConfirmedBriefing();
   }
   if (typeof saveGameToStorage === 'function') saveGameToStorage(true);
 }
@@ -39986,6 +40179,13 @@ function attachPressConfPresentationMeta(scenario, triggerType, payload, playerC
         name: payload.player.name || '新加入選手',
         roleLabel: '新加入選手'
       };
+    } else if (triggerType === 'manager_appointed' && mgr) {
+      speaker = {
+        kind: 'manager',
+        person: mgr,
+        name: mgr.name || '新監督',
+        roleLabel: '新監督'
+      };
     } else if (mgr) {
       speaker = {
         kind: 'manager',
@@ -40006,6 +40206,7 @@ function attachPressConfPresentationMeta(scenario, triggerType, payload, playerC
       mood = 'tense';
     } else if (
       triggerType === 'marquee_signing' ||
+      triggerType === 'manager_appointed' ||
       triggerType === 'preseason_launch' ||
       subType === 'cup_win' ||
       subType === 'derby_win' ||
@@ -40063,6 +40264,55 @@ function buildPressConferenceScenario(triggerType, payload = {}) {
           effects: { board: 1, fansPct: 1.0, chem: 4 },
           newsHeadline: `${clubName} GM「現有戦力を信頼」団結を訴え`,
           newsLead: `選手と新監督の連携強化を最重視する姿勢を会見で明言した。`
+        }
+      ]
+    };
+  }
+
+  if (triggerType === 'manager_appointed') {
+    const newMgr = payload.mgr || (playerClub && playerClub.manager) || null;
+    if (!newMgr) return null;
+    const mgrName = newMgr.name || '新監督';
+    const formation = newMgr.preferredFormation || '4-3-3';
+    const tacticLbl = payload.tacticLabel || (typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(newMgr.preferredTactic) : 'バランス');
+    const isReplacement = Boolean(payload.oldMgr);
+    const oldMgrName = payload.oldMgr && payload.oldMgr.name ? payload.oldMgr.name : '前任監督';
+    const dayStamp = curDay && typeof curDay.dayIndex === 'number' ? curDay.dayIndex : (gameState.currentWeek || 0);
+    const questionText = isReplacement
+      ? `${oldMgrName}前監督に代わる新指揮官として${mgrName}監督を迎えました。得意の「${formation} / ${tacticLbl}」を軸に、目標「${targetLabel}」へどうチームを導くお考えですか？`
+      : `${clubName}の新指揮官に${mgrName}監督が就任しました。得意の「${formation} / ${tacticLbl}」を掲げる新体制で、目標「${targetLabel}」へどのようなサッカーを見せますか？`;
+
+    return {
+      key: `manager_appointed_${seasonNum}_${newMgr.id || mgrName}_${dayStamp}`,
+      bypassCooldown: true,
+      category: '新監督就任会見',
+      dateLabel,
+      title: `${mgrName} 新監督 就任記者会見`,
+      question: questionText,
+      choices: [
+        {
+          stance: '新監督の哲学を全面支持',
+          speech: `${mgrName}監督の掲げる「${formation}・${tacticLbl}」はクラブの理想と一致しています。全幅の信頼を置き、攻撃的で魅力的なフットボールを築き上げます。`,
+          hint: 'ファン期待が大きく上昇 / チーム連携もプラス',
+          effects: { board: 1, fansPct: 2.2, chem: 2 },
+          newsHeadline: `${clubName}、${mgrName}新監督の就任会見で「戦術哲学を全面支持」`,
+          newsLead: `「${formation}・${tacticLbl}」の新路線を掲げ、サポーターの期待を大きく膨らませた。`
+        },
+        {
+          stance: '目標達成への現実路線',
+          speech: `変化には規律が不可欠です。まずは目標の「${targetLabel}」を着実に達成するため、新体制の戦術を一歩ずつ結果に結びつけていきます。`,
+          hint: '理事会評価が大きく上昇 / 安定した船出',
+          effects: { board: 4, fansPct: 0.9, chem: 1 },
+          newsHeadline: `${clubName} GM、${mgrName}新体制で「${targetLabel}達成を最優先」`,
+          newsLead: `新監督就任会見で現実的かつ堅実な結果重視の方針を打ち出した。`
+        },
+        {
+          stance: '選手との融合・結束を重視',
+          speech: `監督交代は全選手にとって新たなスタートラインです。${mgrName}監督と選手が早期に信頼を築き、ロッカールーム一体で戦える環境を整えます。`,
+          hint: 'チーム連携が大きく上昇 / 選手士気好感',
+          effects: { board: 2, fansPct: 1.1, chem: 4 },
+          newsHeadline: `${clubName}、${mgrName}新監督のもと「全員が新たな競争へ」`,
+          newsLead: `新指揮官と既存戦力の融合を最優先課題に掲げ、チームの結束を訴えた。`
         }
       ]
     };
@@ -40651,6 +40901,9 @@ function buildPressConfReporterMeta(scenario) {
   }
   if (trig === 'marquee_signing') {
     return { outlet: 'Albion Football Gazette / 移籍担当', moodLabel: 'ムード: 注目集中', moodCls: 'is-high' };
+  }
+  if (trig === 'manager_appointed') {
+    return { outlet: 'Albion Football Gazette / クラブ担当', moodLabel: 'ムード: 新体制注目', moodCls: 'is-high' };
   }
   if (sub === 'cup_win') {
     return { outlet: 'National Sports Desk / 大会担当', moodLabel: 'ムード: 祝賀', moodCls: 'is-high' };
