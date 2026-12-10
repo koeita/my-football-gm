@@ -55,7 +55,7 @@ class TestDialogueJsonAndLoader(unittest.TestCase):
     def test_2_all_role_json_schemas_and_tones(self):
         """全4ロールのJSONスキーマ、必須口調網羅、各口調3件以上のバリエーションを検証"""
         expected_min_entries = {
-            'secretary': 48,
+            'secretary': 49,
             'manager': 39,
             'player': 39,
             'coach': 9,
@@ -169,16 +169,30 @@ class TestDialogueJsonAndLoader(unittest.TestCase):
             'signing_agreed_free_agent',
             'signing_agreed_pre_contract',
             'contract_renewed_manual',
-            'contract_renewed_auto',
         ]:
             self.assertIn(needle, self.main_js, f'Missing Step 3 hook in main.js: {needle}')
         for needle in [
             "getEventDialogue('sponsor_signed'",
             "getEventDialogue('commercial_confirmed'",
+            "getEventDialogue('manager_contract_expired'",
+            "open-manager-renewal-decision",
+            "pendingManagerRenewalDecision",
             "maybeTriggerPressConference('manager_appointed'",
             "if (triggerType === 'manager_appointed')",
+            "isAnyBlockingOverlayOpen",
+            "activeActionReplyBuffer",
+            "initGlobalModalQueueObserver",
         ]:
-            self.assertIn(needle, self.main_js, f'Missing sponsor/commercial/press hook in main.js: {needle}')
+            self.assertIn(needle, self.main_js, f'Missing modal/queue hook in main.js: {needle}')
+        # 秘書モーダル内の不要な画面遷移ボタン文言が廃止されていること
+        for removed_label in [
+            "label: '移籍市場を見る'",
+            "label: '作戦ボードを確認'",
+            "label: '作戦ボードで起用する'",
+            "label: '選手一覧で確認する'",
+            "label: '選手プロフィールを見る'",
+        ]:
+            self.assertNotIn(removed_label, self.main_js, f'Tab-navigation button still present: {removed_label}')
 
     def test_6_runtime_loader_all_roles_shuffle_bag_and_fallback(self):
         """Node VM 上で全4ロールの DialogueStore 連携・口調フォールバック・重複回避を検証"""
@@ -242,7 +256,7 @@ const sampleVars = {
   addedYears: 2, newYears: 4,
   signedCount: 2, annualText: '£12.0M', bonusClause: '契約一時金 £1.5M も即時入金済みです。',
   stadiumName: 'ニュー・アリーナ', capacityText: '32,000席', attendanceText: '28,500人',
-  netText: '+£1.2M', costText: '£25.0M'
+  netText: '+£1.2M', costText: '£25.0M', trust: 78
 };
 
 for (const [role, obj] of Object.entries(packs)) {

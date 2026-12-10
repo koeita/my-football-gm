@@ -338,6 +338,9 @@ const CinematicOverlay = (() => {
     if (finished && typeof finished.onComplete === 'function') {
       try { finished.onComplete(); } catch (e) {}
     }
+    if (typeof flushNextGmModalOrUnlock === 'function') {
+      flushNextGmModalOrUnlock();
+    }
   }
 
   function skip() {

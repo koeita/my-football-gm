@@ -710,6 +710,22 @@ const SecretaryDialogue = (() => {
         };
       }
 
+      case 'manager_contract_expired': {
+        const mgrName = ctx.mgrName || '現監督';
+        const formation = ctx.formation || '4-3-3';
+        const tacticLabel = ctx.tacticLabel || 'バランス';
+        const trust = typeof ctx.trust === 'number' ? ctx.trust : 75;
+        const jsonHit = tryPickJsonPages('manager_contract_expired', { mgrName, formation, tacticLabel, trust }, sec);
+        if (jsonHit) return jsonHit;
+        return {
+          pages: pickByTone(sec, {
+            active: [`GM、${mgrName}監督の契約が満了しています！違約金ゼロで新監督へバトンタッチもできますし、契約延長で続投も選べますよ。今季の指揮官を決めましょう！`],
+            calm: [`${mgrName}監督（${formation} / ${tacticLabel}・信頼度 ${trust}%）との契約が満了状態です。日程進行の前に、契約延長による続投か新監督への交代かをご決定ください。`],
+            polite: [`GM、${mgrName}監督（得意：${formation} / ${tacticLabel}・信頼度 ${trust}%）との契約が満了しております。新シーズンに向けて、続投（契約延長）か新監督への交代かをご判断くださいませ。`]
+          })
+        };
+      }
+
       default:
         return { pages: [ctx.fallbackSpeech || ''] };
     }
