@@ -204,14 +204,14 @@ const DialogueStore = (() => {
     return pages.length > 0 ? pages[0] : '';
   }
 
-  // HTTP / HTTPS 環境では起動時に秘書辞書を非同期プリロード（file:// 直開き時はフォールバック運用）
+  // HTTP / HTTPS 環境では起動時に主要ロール辞書を非同期プリロード（file:// 直開き時はフォールバック運用）
   if (
     typeof window !== 'undefined' &&
     typeof fetch === 'function' &&
     window.location &&
     window.location.protocol !== 'file:'
   ) {
-    preload(['secretary']);
+    preload(['secretary', 'manager', 'player', 'coach']);
   }
 
   return {
