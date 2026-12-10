@@ -1,7 +1,12 @@
 {
   "version": 1,
   "role": "player",
-  "tones": ["default", "young", "veteran", "captain"],
+  "tones": [
+    "default",
+    "young",
+    "veteran",
+    "captain"
+  ],
   "entries": {
     "consult_transfer_req": {
       "vars": [],
@@ -34,7 +39,10 @@
       }
     },
     "consult_position_req": {
-      "vars": ["curPos", "mainPos"],
+      "vars": [
+        "curPos",
+        "mainPos"
+      ],
       "defaults": {
         "curPos": "現在の位置",
         "mainPos": "本職"
@@ -274,6 +282,194 @@
           "GM、今シーズン終了後に現役を引退すべきか真剣に考えています。チームでの立ち位置や今後のクラブ方針を踏まえ、GMのご判断をお聞かせください。",
           "身体の声とも向き合い、今季限りでスパイクを脱ぐべきか悩んでいます。クラブとして私をどう見ているのか、率直な意見を聞かせてください。",
           "GM、長い現役生活の節目が近づいていると感じています。今季末での引退について、クラブの方針を交えてご相談させていただけますか。"
+        ]
+      }
+    },
+    "contract_renewal_agreed": {
+      "vars": [
+        "clubName",
+        "wageText",
+        "offeredYears",
+        "newContractYears"
+      ],
+      "defaults": {
+        "clubName": "このクラブ",
+        "wageText": "提示週給",
+        "offeredYears": "2",
+        "newContractYears": "3"
+      },
+      "variants": {
+        "default": [
+          "「{clubName}の評価に感謝します。週給{wageText}・{offeredYears}年延長の条件でサインします。これからも結果で応えます。」（残契約：{newContractYears}年）",
+          "「納得のいく条件でした。{wageText}で{offeredYears}年延長、喜んで契約を結びます。次の試合からさらに力を出します。」（残契約：{newContractYears}年）",
+          "「ここでキャリアを続けられることを誇りに思います。週給{wageText}の提示を受け入れ、新契約にサインしました。」（残契約：{newContractYears}年）"
+        ],
+        "young": [
+          "「ありがとうございます！{clubName}でさらに成長したいので、週給{wageText}・{offeredYears}年延長で喜んでサインします！」（残契約：{newContractYears}年）",
+          "「期待に応えてみせます！{wageText}の新契約にサインしました。もっと試合に出てチームを勝たせます！」（残契約：{newContractYears}年）",
+          "「このクラブで主力になるのが目標です。{offeredYears}年延長・週給{wageText}で即決します！」（残契約：{newContractYears}年）"
+        ],
+        "veteran": [
+          "「経験と貢献を正当に評価していただき感謝します。週給{wageText}・{offeredYears}年延長で契約を更新します。」（残契約：{newContractYears}年）",
+          "「まだピッチでやれると信じています。{clubName}のため、{wageText}の新契約にサインしました。」（残契約：{newContractYears}年）",
+          "「クラブとの信頼関係が何より大切です。提示いただいた{wageText}で延長に合意します。」（残契約：{newContractYears}年）"
+        ]
+      }
+    },
+    "contract_renewal_warn": {
+      "vars": [
+        "offeredWageText",
+        "raisedWageText"
+      ],
+      "defaults": {
+        "offeredWageText": "提示額",
+        "raisedWageText": "希望額"
+      },
+      "variants": {
+        "default": [
+          "「提示いただいた週給{offeredWageText}は私の評価と開きがあります。誠意を示していただけるなら{raisedWageText}を希望します。」（残り交渉機会1回）",
+          "「このクラブに残りたい気持ちはありますが、{offeredWageText}では合意できません。次回は{raisedWageText}で再提示をお願いします。」（残り交渉機会1回）",
+          "「代理人とも協議しましたが、{offeredWageText}は受け入れられません。{raisedWageText}ならサインする用意があります。」（残り交渉機会1回）"
+        ]
+      }
+    },
+    "contract_renewal_failed": {
+      "vars": [
+        "offeredWageText"
+      ],
+      "defaults": {
+        "offeredWageText": "提示額"
+      },
+      "variants": {
+        "default": [
+          "「2度続けて{offeredWageText}という提示では、これ以上話し合っても平行線です。今契約満了をもって退団します。」",
+          "「残念ですがクラブとの評価の隔たりは埋まりませんでした。{offeredWageText}では合意できないため、交渉を打ち切ります。」",
+          "「プロとしての価値を認めてもらえない以上、ここで延長交渉は終了です。契約満了後に新たな環境を探します。」"
+        ]
+      }
+    },
+    "transfer_terms_counter": {
+      "vars": [
+        "offeredWageText",
+        "nextCounterWageText",
+        "demandedYears",
+        "rem"
+      ],
+      "defaults": {
+        "offeredWageText": "提示額",
+        "nextCounterWageText": "希望額",
+        "demandedYears": "3",
+        "rem": "2"
+      },
+      "variants": {
+        "default": [
+          "「移籍には前向きですが、週給{offeredWageText}では少し足りません。{nextCounterWageText}・{demandedYears}年契約なら合意できます。」（残り{rem}回）",
+          "「環境を変える決断に見合う条件が必要です。{offeredWageText}ではなく、{nextCounterWageText}の{demandedYears}年契約を希望します。」（残り{rem}回）",
+          "「クラブのプロジェクトには魅力を感じています。週給を{nextCounterWageText}・{demandedYears}年まで引き上げていただけませんか。」（残り{rem}回）"
+        ]
+      }
+    },
+    "transfer_terms_failed_low": {
+      "vars": [
+        "offeredWageText"
+      ],
+      "defaults": {
+        "offeredWageText": "提示額"
+      },
+      "variants": {
+        "default": [
+          "「週給{offeredWageText}は私の希望水準とかけ離れています。申し訳ありませんが、この移籍話は白紙にさせてください。」",
+          "「{offeredWageText}という条件では到底サインできません。代理人とも合意の上、交渉を打ち切ります。」",
+          "「評価がここまで乖離しているなら合流は難しいですね。今回の獲得交渉は破談とさせていただきます。」"
+        ]
+      }
+    },
+    "transfer_terms_failed_rounds": {
+      "vars": [
+        "maxRounds"
+      ],
+      "defaults": {
+        "maxRounds": "3"
+      },
+      "variants": {
+        "default": [
+          "「{maxRounds}回の話し合いでも条件が折り合いませんでした。ご縁がなかったということで交渉を終了します。」",
+          "「お互いに歩み寄れませんでしたね。これ以上長引かせるわけにはいかないので、移籍交渉は打ち切ります。」",
+          "「残念ながら合意点が見つかりませんでした。今回は見送らせていただきます。」"
+        ]
+      }
+    },
+    "direct_terms_counter": {
+      "vars": [
+        "offeredWageText",
+        "nextCounterWageText",
+        "rem"
+      ],
+      "defaults": {
+        "offeredWageText": "提示額",
+        "nextCounterWageText": "希望額",
+        "rem": "2"
+      },
+      "variants": {
+        "default": [
+          "「加入の意思はありますが、週給{offeredWageText}では納得できません。{nextCounterWageText}をご検討いただけませんか。」（残り{rem}回）",
+          "「他クラブからの関心もある中での判断です。{offeredWageText}から{nextCounterWageText}へ条件を引き上げてほしいです。」（残り{rem}回）",
+          "「条件面だけあと一歩です。週給{nextCounterWageText}を提示していただければ前向きにサインします。」（残り{rem}回）"
+        ]
+      }
+    },
+    "direct_terms_failed": {
+      "vars": [
+        "offeredWageText"
+      ],
+      "defaults": {
+        "offeredWageText": "提示額"
+      },
+      "variants": {
+        "default": [
+          "「週給{offeredWageText}では希望条件と折り合いません。今回は交渉を打ち切らせていただきます。」",
+          "「残念ですが条件面で合意に至りませんでした。別のオファーを検討します。」",
+          "「これ以上の交渉は難しそうですね。お声がけいただき感謝しますが、破談とさせてください。」"
+        ]
+      }
+    },
+    "dropped_followup_rest": {
+      "vars": [
+        "inName"
+      ],
+      "defaults": {
+        "inName": "チームメイト"
+      },
+      "variants": {
+        "default": [
+          "「お気遣いありがとうございます。今はしっかり疲労を抜いて、再び呼ばれた時に100%のパフォーマンスを出せるよう準備します。」",
+          "「意図はよく分かりました。悔しさはありますが、コンディションを整え直して次のチャンスを待ちます。」",
+          "「直接声を掛けていただき感謝します。{inName}のプレーもベンチから見つつ、いつでもピッチへ入れる状態を保ちます。」"
+        ],
+        "veteran": [
+          "「長いシーズン、休養とローテーションが必要なのは理解しています。ベンチからでもチームを支え、出番が来たら仕事を果たします。」",
+          "「丁寧に説明いただきありがとうございます。体調を万全に戻し、勝負どころで頼られる存在でい続けます。」",
+          "「プロとしてクラブの判断を尊重します。{inName}にも良い刺激を与えつつ、自分の状態を引き上げておきます。」"
+        ]
+      }
+    },
+    "dropped_followup_compete": {
+      "vars": [
+        "inName"
+      ],
+      "defaults": {
+        "inName": "ライバル"
+      },
+      "variants": {
+        "default": [
+          "「分かりました。ポジションは与えられるものではなく奪うものですね。練習から{inName}に負けない結果を出してみせます。」",
+          "「厳しい言葉ですが、燃えてきました。次のトレーニングから誰よりもアピールしてスタメンを取り返します。」",
+          "「承知しました。ピッチ上の結果で自分の価値を証明し、もう一度先発の座を掴み取ります。」"
+        ],
+        "young": [
+          "「はい！悔しいですが、{inName}からポジションを奪い返せるように練習から全力で食らいつきます！」",
+          "「分かりました！ここで腐らずに毎日アピールして、必ずスタメンに戻ってみせます！」",
+          "「負けません！次のチャンスを掴むためにトレーニングで違いを見せつけます！」"
         ]
       }
     }

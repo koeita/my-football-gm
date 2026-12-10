@@ -56,8 +56,8 @@ class TestDialogueJsonAndLoader(unittest.TestCase):
         """全4ロールのJSONスキーマ、必須口調網羅、各口調3件以上のバリエーションを検証"""
         expected_min_entries = {
             'secretary': 40,
-            'manager': 30,
-            'player': 25,
+            'manager': 37,
+            'player': 35,
             'coach': 9,
         }
         required_tones = {
@@ -149,13 +149,16 @@ class TestDialogueJsonAndLoader(unittest.TestCase):
         """main.js 内の pickRoleDialogueText 呼び出しキーがすべて各JSON辞書に存在すること"""
         call_re = re.compile(r"pickRoleDialogueText\(\s*'(manager|player|coach)'\s*,\s*'([a-zA-Z0-9_]+)'")
         matches = call_re.findall(self.main_js)
-        self.assertGreaterEqual(len(matches), 55)
+        self.assertGreaterEqual(len(matches), 65)
         for role, key in matches:
             self.assertIn(
                 key,
                 self.packs[role]['entries'],
                 f"Dangling dialogue key in main.js: {role}.{key}"
             )
+        # Step 3 接続確認（試合後監督コメント / 先発落ちフォロー / 交渉返答）
+        for needle in ['post_match_win_final', 'post_match_loss', 'dropped_followup_rest', 'dropped_followup_compete', 'contract_renewal_agreed', 'transfer_terms_counter']:
+            self.assertIn(needle, self.main_js, f'Missing Step 3 hook in main.js: {needle}')
 
     def test_6_runtime_loader_all_roles_shuffle_bag_and_fallback(self):
         """Node VM 上で全4ロールの DialogueStore 連携・口調フォールバック・重複回避を検証"""
@@ -212,7 +215,10 @@ const sampleVars = {
   outName: 'J. Smith', reasonTxt: '疲労が蓄積している', slotPos: 'CF', inName: 'K. Cole', inPos: 'CF',
   avgStr: '5.90', form: 38, inAge: 19, coachName: 'R. Baker', coachRoleLabel: '攻撃コーチ',
   swapName: 'T. Reed', pos: 'CM', reasonText: '直近の調子が上向きです。', rating: '7.4',
-  curPos: 'LB', mainPos: 'CB'
+  curPos: 'LB', mainPos: 'CB',
+  wageText: '£85k/週', offeredYears: 3, newContractYears: 4,
+  offeredWageText: '£60k/週', raisedWageText: '£75k/週',
+  nextCounterWageText: '£72k/週', demandedYears: 3, rem: 2, maxRounds: 3
 };
 
 for (const [role, obj] of Object.entries(packs)) {

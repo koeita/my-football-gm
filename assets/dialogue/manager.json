@@ -1,10 +1,15 @@
 {
   "version": 1,
   "role": "manager",
-  "tones": ["default"],
+  "tones": [
+    "default"
+  ],
   "entries": {
     "trust_crisis_reconcile": {
-      "vars": ["formation", "tacticLabel"],
+      "vars": [
+        "formation",
+        "tacticLabel"
+      ],
       "defaults": {
         "formation": "4-3-3",
         "tacticLabel": "バランス"
@@ -18,7 +23,13 @@
       }
     },
     "consult_troubled_starter": {
-      "vars": ["outName", "reasonTxt", "slotPos", "inName", "inPos"],
+      "vars": [
+        "outName",
+        "reasonTxt",
+        "slotPos",
+        "inName",
+        "inPos"
+      ],
       "defaults": {
         "outName": "先発選手",
         "reasonTxt": "コンディションが万全ではない",
@@ -36,7 +47,13 @@
       }
     },
     "consult_slump_starter": {
-      "vars": ["outName", "avgStr", "form", "slotPos", "inName"],
+      "vars": [
+        "outName",
+        "avgStr",
+        "form",
+        "slotPos",
+        "inName"
+      ],
       "defaults": {
         "outName": "先発選手",
         "avgStr": "6.00",
@@ -54,7 +71,10 @@
       }
     },
     "consult_formation_switch": {
-      "vars": ["formation", "tacticLabel"],
+      "vars": [
+        "formation",
+        "tacticLabel"
+      ],
       "defaults": {
         "formation": "4-3-3",
         "tacticLabel": "バランス"
@@ -68,7 +88,11 @@
       }
     },
     "consult_youth_callout": {
-      "vars": ["inName", "inAge", "slotPos"],
+      "vars": [
+        "inName",
+        "inAge",
+        "slotPos"
+      ],
       "defaults": {
         "inName": "若手選手",
         "inAge": "20",
@@ -84,7 +108,10 @@
       }
     },
     "conflict_lineup": {
-      "vars": ["coachName", "coachRoleLabel"],
+      "vars": [
+        "coachName",
+        "coachRoleLabel"
+      ],
       "defaults": {
         "coachName": "コーチ",
         "coachRoleLabel": "コーチ"
@@ -98,7 +125,10 @@
       }
     },
     "conflict_tactics": {
-      "vars": ["coachName", "coachRoleLabel"],
+      "vars": [
+        "coachName",
+        "coachRoleLabel"
+      ],
       "defaults": {
         "coachName": "コーチ",
         "coachRoleLabel": "コーチ"
@@ -112,7 +142,10 @@
       }
     },
     "conflict_fitness": {
-      "vars": ["coachName", "coachRoleLabel"],
+      "vars": [
+        "coachName",
+        "coachRoleLabel"
+      ],
       "defaults": {
         "coachName": "コーチ",
         "coachRoleLabel": "フィジカルコーチ"
@@ -126,7 +159,9 @@
       }
     },
     "conflict_reply_accept_mgr": {
-      "vars": ["coachName"],
+      "vars": [
+        "coachName"
+      ],
       "defaults": {
         "coachName": "コーチ"
       },
@@ -139,7 +174,9 @@
       }
     },
     "conflict_reply_mediate": {
-      "vars": ["coachName"],
+      "vars": [
+        "coachName"
+      ],
       "defaults": {
         "coachName": "コーチ"
       },
@@ -152,7 +189,9 @@
       }
     },
     "consult_reply_formation_accept": {
-      "vars": ["formation"],
+      "vars": [
+        "formation"
+      ],
       "defaults": {
         "formation": "4-3-3"
       },
@@ -165,7 +204,9 @@
       }
     },
     "consult_reply_lineup_accept": {
-      "vars": ["inName"],
+      "vars": [
+        "inName"
+      ],
       "defaults": {
         "inName": "選手"
       },
@@ -188,7 +229,11 @@
       }
     },
     "player_pos_req_approve": {
-      "vars": ["playerName", "swapName", "pos"],
+      "vars": [
+        "playerName",
+        "swapName",
+        "pos"
+      ],
       "defaults": {
         "playerName": "選手",
         "swapName": "チームメイト",
@@ -203,7 +248,10 @@
       }
     },
     "player_pos_req_reject": {
-      "vars": ["playerName", "pos"],
+      "vars": [
+        "playerName",
+        "pos"
+      ],
       "defaults": {
         "playerName": "選手",
         "pos": "本職"
@@ -217,7 +265,10 @@
       }
     },
     "player_req_trial": {
-      "vars": ["reasonText", "slotPos"],
+      "vars": [
+        "reasonText",
+        "slotPos"
+      ],
       "defaults": {
         "reasonText": "",
         "slotPos": "先発枠"
@@ -231,7 +282,10 @@
       }
     },
     "player_req_approve": {
-      "vars": ["reasonText", "inName"],
+      "vars": [
+        "reasonText",
+        "inName"
+      ],
       "defaults": {
         "reasonText": "",
         "inName": "選手"
@@ -245,7 +299,9 @@
       }
     },
     "player_req_sub": {
-      "vars": ["reasonText"],
+      "vars": [
+        "reasonText"
+      ],
       "defaults": {
         "reasonText": ""
       },
@@ -258,7 +314,10 @@
       }
     },
     "player_req_reject": {
-      "vars": ["reasonText", "inName"],
+      "vars": [
+        "reasonText",
+        "inName"
+      ],
       "defaults": {
         "reasonText": "",
         "inName": "選手"
@@ -272,7 +331,10 @@
       }
     },
     "gm_proposal_trial": {
-      "vars": ["reasonText", "inName"],
+      "vars": [
+        "reasonText",
+        "inName"
+      ],
       "defaults": {
         "reasonText": "",
         "inName": "選手"
@@ -286,7 +348,10 @@
       }
     },
     "gm_proposal_approve": {
-      "vars": ["reasonText", "inName"],
+      "vars": [
+        "reasonText",
+        "inName"
+      ],
       "defaults": {
         "reasonText": "",
         "inName": "選手"
@@ -300,7 +365,9 @@
       }
     },
     "gm_proposal_sub": {
-      "vars": ["reasonText"],
+      "vars": [
+        "reasonText"
+      ],
       "defaults": {
         "reasonText": ""
       },
@@ -313,7 +380,9 @@
       }
     },
     "gm_proposal_reject": {
-      "vars": ["reasonText"],
+      "vars": [
+        "reasonText"
+      ],
       "defaults": {
         "reasonText": ""
       },
@@ -326,7 +395,10 @@
       }
     },
     "tracked_praise_forced": {
-      "vars": ["inName", "rating"],
+      "vars": [
+        "inName",
+        "rating"
+      ],
       "defaults": {
         "inName": "選手",
         "rating": "7.0"
@@ -340,7 +412,10 @@
       }
     },
     "tracked_praise_normal": {
-      "vars": ["inName", "rating"],
+      "vars": [
+        "inName",
+        "rating"
+      ],
       "defaults": {
         "inName": "選手",
         "rating": "7.0"
@@ -354,7 +429,10 @@
       }
     },
     "tracked_critique_forced": {
-      "vars": ["inName", "rating"],
+      "vars": [
+        "inName",
+        "rating"
+      ],
       "defaults": {
         "inName": "選手",
         "rating": "5.5"
@@ -368,7 +446,10 @@
       }
     },
     "tracked_critique_normal": {
-      "vars": ["inName", "rating"],
+      "vars": [
+        "inName",
+        "rating"
+      ],
       "defaults": {
         "inName": "選手",
         "rating": "5.5"
@@ -382,7 +463,9 @@
       }
     },
     "drama_slump_intro_streak": {
-      "vars": ["lossStreak"],
+      "vars": [
+        "lossStreak"
+      ],
       "defaults": {
         "lossStreak": "2"
       },
@@ -431,6 +514,106 @@
           "厳しい要求ですが当然のことです。プロの世界は結果がすべて、次の試合で証明します。",
           "承知しました。言い訳は通用しない世界です。次節の90分で答えを示してみせます。",
           "覚悟はできています。クラブの基準に見合う結果を次の試合で必ず持ち帰ります。"
+        ]
+      }
+    },
+    "post_match_win_final": {
+      "vars": [
+        "compLabel",
+        "oppName",
+        "myScore",
+        "oppScore"
+      ],
+      "defaults": {
+        "compLabel": "決勝",
+        "oppName": "強敵",
+        "myScore": "2",
+        "oppScore": "0"
+      },
+      "variants": {
+        "default": [
+          "選手たちが90分間すべてを出し切ってくれた。{oppName}を{myScore}-{oppScore}で破っての{compLabel}制覇はクラブ全員の誇りだ。",
+          "最高の舞台で最高のフットボールを見せてくれた。{compLabel}のタイトルをサポーターと分かち合えることを心から嬉しく思う。",
+          "苦しい時間帯も規律を崩さず戦い抜いた結果だ。{oppName}相手の{myScore}-{oppScore}、この栄冠を次の飛躍へ繋げよう。"
+        ]
+      }
+    },
+    "post_match_win_big": {
+      "vars": [
+        "oppName",
+        "myScore",
+        "oppScore"
+      ],
+      "defaults": {
+        "oppName": "対戦相手",
+        "myScore": "3",
+        "oppScore": "0"
+      },
+      "variants": {
+        "default": [
+          "{oppName}相手に{myScore}-{oppScore}。練習で積み上げた攻撃の形が完璧にハマった会心のゲームだった。",
+          "攻守の切り替えと決定力が際立った90分だ。この勢いを保ちつつ、次節へ向けて気持ちを引き締め直そう。",
+          "選手たちの集中力が途切れなかったことが{myScore}-{oppScore}という点差に表れている。素晴らしい内容だった。"
+        ]
+      }
+    },
+    "post_match_win": {
+      "vars": [
+        "oppName",
+        "myScore",
+        "oppScore"
+      ],
+      "defaults": {
+        "oppName": "対戦相手",
+        "myScore": "1",
+        "oppScore": "0"
+      },
+      "variants": {
+        "default": [
+          "{oppName}との難しい試合を{myScore}-{oppScore}で勝ち切れたのは大きい。細部の課題を修正して次へ進もう。",
+          "勝負どころで集中力を保ち、勝ち点3を掴み取ってくれた選手たちを称えたい。",
+          "完璧ではない時間帯もあったが、結果を持ち帰れたことが何より重要だ。疲労を抜いて次節に備える。",
+          "チーム全体で粘り強く戦い抜いた勝利だ。{oppName}戦の自信をそのまま次の90分へ繋げたい。"
+        ]
+      }
+    },
+    "post_match_draw": {
+      "vars": [
+        "oppName",
+        "myScore",
+        "oppScore"
+      ],
+      "defaults": {
+        "oppName": "対戦相手",
+        "myScore": "1",
+        "oppScore": "1"
+      },
+      "variants": {
+        "default": [
+          "{oppName}相手に{myScore}-{oppScore}のドロー。勝ち切れなかった悔しさは残るが、最低限の勝ち点は確保できた。",
+          "決定機の質をもう一段上げられれば勝ち点3に届いた試合だ。トレーニングでフィニッシュを磨き直す。",
+          "一進一退の攻防だった。負けなかった粘り強さを前向きに捉え、次節で確実に勝利を掴みたい。",
+          "互いに強度が高い90分だった。ここで得た勝ち点1を無駄にしないよう、次戦の準備に入る。"
+        ]
+      }
+    },
+    "post_match_loss": {
+      "vars": [
+        "oppName",
+        "myScore",
+        "oppScore"
+      ],
+      "defaults": {
+        "oppName": "対戦相手",
+        "myScore": "0",
+        "oppScore": "1"
+      },
+      "variants": {
+        "default": [
+          "{oppName}戦（{myScore}-{oppScore}）の結果は重く受け止めている。責任は私にある。すぐ映像を見直し、次節で必ず修正する。",
+          "勝負の分かれ目で相手に上回られた。選手たちは下を向く必要はない、戦術と球際の強度を立て直してやり返す。",
+          "悔しい敗戦だが、課題は明確に見えている。メンバーのコンディションを点検し、次戦で結果を出すことに集中しよう。",
+          "サポーターに申し訳ない結果となった。この敗戦を糧に、チーム全体で基準をもう一段引き上げる。"
         ]
       }
     }

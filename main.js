@@ -7936,7 +7936,14 @@ function submitNegotiationOffer() {
 
       session.completed = true;
       session.statusType = 'success';
-      session.statusMessage = `【合意・契約更新完了】#${target.squadNumber || '-'} ${target.name} は提示条件（週給 ${formatWage(Math.max(5, Math.round(session.offeredSalary / 52)))} ／ ${session.offeredYears}年契約）に快く合意し、契約更新サインを完了しました！（残契約：${newContractYears}年）`;
+      const agreedWageStr = formatWage(Math.max(5, Math.round(session.offeredSalary / 52)));
+      session.statusMessage = pickRoleDialogueText(
+        'player',
+        'contract_renewal_agreed',
+        { clubName: playerClub.name, wageText: agreedWageStr, offeredYears: session.offeredYears, newContractYears },
+        `【合意・契約更新完了】#${target.squadNumber || '-'} ${target.name} は提示条件（週給 ${agreedWageStr} ／ ${session.offeredYears}年契約）に快く合意し、契約更新サインを完了しました！（残契約：${newContractYears}年）`,
+        { tone: getPlayerDialogueTone(target) }
+      );
       gameState.facilityFeedback = `【契約更新合意】#${target.squadNumber || '-'} ${target.name} と週給 ${formatWage(Math.max(5, Math.round(session.offeredSalary / 52)))}（${session.offeredYears}年契約締結 / 残り${newContractYears}年）で契約を更新しました。`;
       if (typeof addNewsItem === 'function') {
         addNewsItem({
@@ -7990,12 +7997,20 @@ function submitNegotiationOffer() {
       target.contractYears = Math.min(target.contractYears, 1);
       session.completed = true;
       session.statusType = 'error';
-      session.statusMessage = `【交渉決裂・打ち切り】2度目の低額オファー（提示 ${formatWage(Math.max(5, Math.round(session.offeredSalary / 52)))}）に対し、#${target.squadNumber || '-'} ${target.name} 陣営が態度を硬化させ交渉打ち切りを通告しました。オフシーズンにフリー移籍での退団が確定しました。`;
+      const failedWageStr = formatWage(Math.max(5, Math.round(session.offeredSalary / 52)));
+      session.statusMessage = pickRoleDialogueText(
+        'player',
+        'contract_renewal_failed',
+        { offeredWageText: failedWageStr },
+        `【交渉決裂・打ち切り】2度目の低額オファー（提示 ${failedWageStr}）に対し、#${target.squadNumber || '-'} ${target.name} 陣営が態度を硬化させ交渉打ち切りを通告しました。オフシーズンにフリー移籍での退団が確定しました。`,
+        { tone: getPlayerDialogueTone(target) }
+      );
       gameState.facilityFeedback = `【契約交渉決裂】#${target.squadNumber || '-'} ${target.name} との契約延長交渉が決裂しました（オフにフリー流出確定）。`;
       if (typeof generateEventSnsReactions === 'function') {
         generateEventSnsReactions('contract_refused', { club: playerClub, player: target });
       }
     } else {
+      const prevOfferedWageStr = formatWage(Math.max(5, Math.round(session.offeredSalary / 52)));
       const raisedSalary = Math.round((session.demandedSalary * 1.08) / 50) * 50;
       const raisedWage = Math.max(5, Math.round(raisedSalary / 52));
       target.demandedSalary = raisedSalary;
@@ -8003,7 +8018,13 @@ function submitNegotiationOffer() {
       session.offeredSalary = raisedSalary;
       session.offeredWage = raisedWage;
       session.statusType = 'warn';
-      session.statusMessage = `【不満・保留（要求引き上げ ／ 残り交渉機会1回）】代理人：「提示額（${formatWage(Math.max(5, Math.round(session.offeredSalary / 52)))}）は当方の評価と乖離しています。」態度が硬化し、要求週給が ${formatWage(raisedWage)} へ引き上げられました。次回の提示で合意できない場合、交渉は決裂します。`;
+      session.statusMessage = pickRoleDialogueText(
+        'player',
+        'contract_renewal_warn',
+        { offeredWageText: prevOfferedWageStr, raisedWageText: formatWage(raisedWage) },
+        `【不満・保留（要求引き上げ ／ 残り交渉機会1回）】代理人：「提示額（${prevOfferedWageStr}）は当方の評価と乖離しています。」態度が硬化し、要求週給が ${formatWage(raisedWage)} へ引き上げられました。次回の提示で合意できない場合、交渉は決裂します。`,
+        { tone: getPlayerDialogueTone(target) }
+      );
     }
 
     renderNegotiationModal();
@@ -8072,8 +8093,8 @@ function submitNegotiationOffer() {
       session.completed = true;
       session.statusType = 'error';
       session.statusMessage = tooLow
-        ? `【個人交渉決裂】提示週給（${formatWage(offeredWage)}）が希望水準から大きく乖離しているため、${target.name} 陣営は交渉を打ち切りました。`
-        : `【個人交渉決裂】${session.maxRounds || 3}回の交渉でも条件が折り合わず、${target.name} との獲得交渉は破談となりました。`;
+        ? pickRoleDialogueText('player', 'transfer_terms_failed_low', { offeredWageText: formatWage(offeredWage) }, `【個人交渉決裂】提示週給（${formatWage(offeredWage)}）が希望水準から大きく乖離しているため、${target.name} 陣営は交渉を打ち切りました。`, { tone: getPlayerDialogueTone(target) })
+        : pickRoleDialogueText('player', 'transfer_terms_failed_rounds', { maxRounds: session.maxRounds || 3 }, `【個人交渉決裂】${session.maxRounds || 3}回の交渉でも条件が折り合わず、${target.name} との獲得交渉は破談となりました。`, { tone: getPlayerDialogueTone(target) });
       addDailyLog(`【個人交渉決裂】${target.name} との個人条件交渉が決裂し、移籍は破談となりました。`);
       updateMarketBadges();
       renderNegotiationModal();
@@ -8092,7 +8113,13 @@ function submitNegotiationOffer() {
     session.offeredSalary = nextCounterWage * 52;
     const rem = Math.max(1, (session.maxRounds || 3) - session.failCount);
     session.statusType = 'warn';
-    session.statusMessage = `【条件再提示（残り${rem}回）】提示週給 ${formatWage(offeredWage)} に対し、選手側は ${formatWage(nextCounterWage)}（${session.demandedYears}年契約）を要求しています。`;
+    session.statusMessage = pickRoleDialogueText(
+      'player',
+      'transfer_terms_counter',
+      { offeredWageText: formatWage(offeredWage), nextCounterWageText: formatWage(nextCounterWage), demandedYears: session.demandedYears, rem },
+      `【条件再提示（残り${rem}回）】提示週給 ${formatWage(offeredWage)} に対し、選手側は ${formatWage(nextCounterWage)}（${session.demandedYears}年契約）を要求しています。`,
+      { tone: getPlayerDialogueTone(target) }
+    );
     renderNegotiationModal();
     return;
   }
@@ -8221,8 +8248,8 @@ function submitNegotiationOffer() {
       session.completed = true;
       session.statusType = 'error';
       session.statusMessage = tooLowDirect
-        ? `【交渉決裂】提示週給（${formatWage(offeredWage)}）が希望水準から大きく乖離しているため、${target.name} 陣営は交渉を打ち切りました。`
-        : `【交渉決裂】3回の交渉でも合意に至らなかったため、${target.name} 陣営は交渉を打ち切りました。`;
+        ? pickRoleDialogueText('player', 'direct_terms_failed', { offeredWageText: formatWage(offeredWage) }, `【交渉決裂】提示週給（${formatWage(offeredWage)}）が希望水準から大きく乖離しているため、${target.name} 陣営は交渉を打ち切りました。`, { tone: getPlayerDialogueTone(target) })
+        : pickRoleDialogueText('player', 'transfer_terms_failed_rounds', { maxRounds: 3 }, `【交渉決裂】3回の交渉でも合意に至らなかったため、${target.name} 陣営は交渉を打ち切りました。`, { tone: getPlayerDialogueTone(target) });
       addDailyLog(`【交渉決裂】${target.name} との獲得交渉が破談となりました。`);
       renderNegotiationModal();
       renderAll();
@@ -8237,7 +8264,13 @@ function submitNegotiationOffer() {
     session.offeredWage = nextCounterWage;
     session.offeredSalary = nextCounterWage * 52;
     session.statusType = 'warn';
-    session.statusMessage = `【条件再提示（残り${3 - session.failCount}回）】提示週給 ${formatWage(offeredWage)} に対し、選手側は ${formatWage(nextCounterWage)} を希望しています。`;
+    session.statusMessage = pickRoleDialogueText(
+      'player',
+      'direct_terms_counter',
+      { offeredWageText: formatWage(offeredWage), nextCounterWageText: formatWage(nextCounterWage), rem: Math.max(1, 3 - session.failCount) },
+      `【条件再提示（残り${3 - session.failCount}回）】提示週給 ${formatWage(offeredWage)} に対し、選手側は ${formatWage(nextCounterWage)} を希望しています。`,
+      { tone: getPlayerDialogueTone(target) }
+    );
     renderNegotiationModal();
     return;
   }
@@ -30510,6 +30543,30 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
       ? `入場${(matchData.commercialBreakdown.totalAttendance || 0).toLocaleString()}人(${matchData.commercialBreakdown.fillRatePct || 0}%) · チケット+${formatMoney(matchData.commercialBreakdown.ticketRevenueK)}`
       : (isHome ? '入場料・グッズ・放映' : 'アウェイ放映権料'));
   const fanDeltaCls = supportersDelta >= 0 ? 'accent-green' : 'text-danger';
+  const activeMgr = playerClub && playerClub.manager ? playerClub.manager : null;
+  let mgrPostMatchHtml = '';
+  if (activeMgr) {
+    const scoreDiff = myScore - oppScore;
+    const mgrPostKey = (userWon && isFinalReport)
+      ? 'post_match_win_final'
+      : (userWon && scoreDiff >= 3 ? 'post_match_win_big' : (userWon ? 'post_match_win' : (userDraw ? 'post_match_draw' : 'post_match_loss')));
+    const mgrPostFallback = userWon
+      ? `${oppName}戦（${myScore}-${oppScore}）を勝ち切れたのは大きい。次節へ向けて準備を進めよう。`
+      : (userDraw
+        ? `${oppName}相手に${myScore}-${oppScore}のドロー。課題を修正して次戦に備える。`
+        : `${oppName}戦（${myScore}-${oppScore}）の結果を重く受け止め、次節で必ず修正する。`);
+    const mgrPostLine = pickRoleDialogueText(
+      'manager',
+      mgrPostKey,
+      { compLabel, oppName, myScore, oppScore },
+      mgrPostFallback
+    );
+    mgrPostMatchHtml = `
+        <div class="gm-report-mgr-comment">
+          <span class="gm-report-mgr-meta">${escapeCommHtml(activeMgr.name)} 監督</span>
+          <p class="gm-report-mgr-text">${escapeCommHtml(mgrPostLine)}</p>
+        </div>`;
+  }
 
   showSecretaryModal({
     variant: 'match-report',
@@ -30552,6 +30609,7 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
             <span class="gm-report-kpi-sub">${typeof formatGlobalFans === 'function' && typeof getClubGlobalFans === 'function' ? formatGlobalFans(getClubGlobalFans(playerClub)) : `${((playerClub.supporters || 0)).toLocaleString()}人`}</span>
           </div>
         </div>
+${mgrPostMatchHtml}
         <div class="gm-report-next-bar">
           <span class="gm-report-next-label">次回試合予定</span>
           <span class="gm-report-next-val">${escapeCommHtml(nextMatchText)}</span>
@@ -30788,6 +30846,14 @@ function presentDroppedStarterFollowupModal(club, outP, inP) {
           outP.fatigue = Math.max(0, (outP.fatigue || 0) - 6);
           addDailyLog(`【選手ケア】先発から外した #${outP.squadNumber || '-'} ${outP.name} に休養と期待を伝え、メンタルの落ち込みを抑えました。`);
           if (typeof renderAll === 'function') renderAll();
+          if (typeof showConsultationReplyModal === 'function') {
+            showConsultationReplyModal({
+              speaker: { kind: 'player', person: outP, name: outName, roleLabel: `#${outP.squadNumber || '-'} ${outP.pos}`, club },
+              topic: '選手フォロー 返答',
+              title: `${outName} の返答`,
+              speech: pickRoleDialogueText('player', 'dropped_followup_rest', { inName: inP ? inP.name : 'チームメイト' }, '「お気遣いありがとうございます。しっかり疲労を抜いて、次の出番に備えます。」', { tone: getPlayerDialogueTone(outP) })
+            });
+          }
         }
       },
       {
@@ -30798,6 +30864,14 @@ function presentDroppedStarterFollowupModal(club, outP, inP) {
           outP.morale = clamp((outP.morale || 70) - 3, 25, 100);
           addDailyLog(`【競争意識喚起】先発から外れた #${outP.squadNumber || '-'} ${outP.name} に練習での奮起を促しました（調子+5）。`);
           if (typeof renderAll === 'function') renderAll();
+          if (typeof showConsultationReplyModal === 'function') {
+            showConsultationReplyModal({
+              speaker: { kind: 'player', person: outP, name: outName, roleLabel: `#${outP.squadNumber || '-'} ${outP.pos}`, club },
+              topic: '選手フォロー 返答',
+              title: `${outName} の返答`,
+              speech: pickRoleDialogueText('player', 'dropped_followup_compete', { inName: inP ? inP.name : 'ライバル' }, '「分かりました。練習から結果を出して、自分の力でスタメンを取り返してみせます。」', { tone: getPlayerDialogueTone(outP) })
+            });
+          }
         }
       }
     ]
