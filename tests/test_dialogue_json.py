@@ -356,6 +356,11 @@ console.log(JSON.stringify({
                 'office_offseason',
                 'office_default',
                 'manager_hired',
+                'incoming_offer',
+                'monthly_meeting_deficit',
+                'monthly_meeting_low_conf',
+                'monthly_meeting_on_target',
+                'monthly_meeting_stable',
             ],
             'manager': [
                 'post_match_win_final',
@@ -372,6 +377,20 @@ console.log(JSON.stringify({
                 'signing_agreed_loan',
                 'signing_agreed_free_agent',
                 'signing_agreed_pre_contract',
+                'contract_renewal_warn',
+                'contract_renewal_failed',
+                'transfer_terms_counter',
+                'transfer_terms_failed_low',
+                'transfer_terms_failed_rounds',
+                'direct_terms_counter',
+                'direct_terms_failed',
+                'consult_reply_transfer_accept',
+                'consult_reply_loan_accept',
+                'consult_reply_transfer_decline',
+                'consult_reply_loan_decline',
+                'consult_reply_playtime_decline',
+                'dropped_followup_rest',
+                'dropped_followup_compete',
             ],
             'coach': [
                 'hired_attacking',
@@ -448,7 +467,11 @@ console.log(JSON.stringify({
   secOfficeMatch: checkDeck('secretary', 'office_match_day', { matchLabel: 'リーグ第10節' }, 'active', 10),
   mgrPostWin: checkDeck('manager', 'post_match_win', { oppName: 'リヴァプール A', myScore: 1, oppScore: 0 }, 'default', 10),
   plyRenew: checkDeck('player', 'contract_renewal_agreed', { clubName: 'チェルシー B', wageText: '£90k/週', offeredYears: 3, newContractYears: 4 }, 'default', 9),
-  coachRenew: checkDeck('coach', 'contract_renewed', { clubName: 'チェルシー B', roleLabel: 'オフェンス', addedYears: 2, newYears: 3 }, 'default', 9)
+  coachRenew: checkDeck('coach', 'contract_renewed', { clubName: 'チェルシー B', roleLabel: 'オフェンス', addedYears: 2, newYears: 3 }, 'default', 9),
+  secIncomingOffer: checkDeck('secretary', 'incoming_offer', { buyerClubName: 'レアル M', playerText: 'CF K. Vance', feeClause: '（£45.0M）' }, 'calm', 8),
+  secMonthlyDeficit: checkDeck('secretary', 'monthly_meeting_deficit', { year: 2026, month: 10 }, 'polite', 8),
+  plyTransferCounter: checkDeck('player', 'transfer_terms_counter', { offeredWageText: '£60k/週', nextCounterWageText: '£72k/週', demandedYears: 3, rem: 2 }, 'default', 8),
+  plyConsultDecline: checkDeck('player', 'consult_reply_transfer_decline', {}, 'default', 8)
 }));
 """
         proc = subprocess.run(
@@ -466,6 +489,10 @@ console.log(JSON.stringify({
             ('mgrPostWin', 10),
             ('plyRenew', 9),
             ('coachRenew', 9),
+            ('secIncomingOffer', 8),
+            ('secMonthlyDeficit', 8),
+            ('plyTransferCounter', 8),
+            ('plyConsultDecline', 8),
         ]:
             self.assertEqual(res[name]['firstCycleUnique'], expected, f'{name}: {res[name]}')
             self.assertEqual(res[name]['consecutiveDup'], 0, f'{name}: {res[name]}')
