@@ -7551,12 +7551,17 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
   .profile-modal-card {
     width: 92vw !important;
     max-width: 92vw !important;
-    height: 85vh !important;
+    height: auto !important;
     max-height: 85vh !important;
     margin: auto;
     display: flex;
     flex-direction: column;
     border-radius: 6px;
+  }
+
+  .profile-modal-card,
+  #skip-to-date-modal .modal-card {
+    height: 85vh !important;
   }
 
   .intro-modal-card {
@@ -25421,7 +25426,10 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 .awards-best11-sub {
   font-size: 9px;
   color: #cbd5e1;
+  max-width: 100%;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   line-height: 1.1;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
@@ -25930,17 +25938,18 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
     font-size: 11px;
   }
   .awards-best11-pitch {
-    height: 315px;
+    height: 350px;
   }
   .awards-best11-node {
-    width: 68px;
+    width: 70px;
   }
   .awards-best11-name {
     font-size: 9.5px;
-    max-width: 66px;
+    max-width: 68px;
   }
   .awards-best11-sub {
-    font-size: 8.5px;
+    font-size: 8px;
+    max-width: 70px;
   }
   .hof-rank-row {
     flex-wrap: wrap;

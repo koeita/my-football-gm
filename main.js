@@ -10094,9 +10094,9 @@ function renderCounterOfferModalPlayerHeader(offer, opponentName) {
       </div>
       <div class="counter-player-unified-meta">
         <div class="counter-player-title-row">
-          <span class="profile-meta-mainpos pos-inline pos-${escapeCommHtml(offer.playerPos)} mono">${escapeCommHtml(offer.playerPos)}</span>
-          <span class="counter-player-fullname">${escapeCommHtml(dispName)} <span class="profile-age-inline">(${offer.playerAge})</span></span>
-          <span class="profile-top-squad-num mono">#${offer.squadNumber}</span>
+          <span class="profile-meta-mainpos pos-inline pos-${escapeCommHtml(offer.playerPos || (player && player.pos) || 'CM')} mono">${escapeCommHtml(offer.playerPos || (player && player.pos) || 'CM')}</span>
+          <span class="counter-player-fullname">${escapeCommHtml(dispName)} <span class="profile-age-inline">(${offer.playerAge ?? (player && player.age) ?? '-'})</span></span>
+          <span class="profile-top-squad-num mono">#${offer.squadNumber ?? (player && player.squadNumber) ?? '-'}</span>
         </div>
         <div class="counter-player-sub-row mono">
           ${footHtml ? `<span class="profile-meta-foot">${footHtml}</span>` : ''}
@@ -10463,7 +10463,8 @@ function openIncomingOfferModal() {
     ? buildUnifiedPlayerModalHeaderData(hdrPlayer, playerClub, (playerClub && playerClub.name) || '自クラブ')
     : null;
 
-  if (squadNumEl) squadNumEl.textContent = `#${offer.squadNumber}`;
+  const resolvedSquadNum = offer.squadNumber ?? (target && target.squadNumber) ?? '-';
+  if (squadNumEl) squadNumEl.textContent = `#${resolvedSquadNum}`;
   if (catEl && hdrData) catEl.innerHTML = hdrData.clubHtml;
   if (posPill && hdrData) posPill.innerHTML = hdrData.posMetaHtml;
   if (titleEl && hdrData) titleEl.innerHTML = hdrData.nameHtml;
@@ -10506,18 +10507,23 @@ function renderIncomingOfferBody(offer, resultData = null) {
     return;
   }
 
-  const diffSign = offer.ratioPercent >= 0 ? `+${offer.ratioPercent}%` : `${offer.ratioPercent}%`;
+  const offerFeeVal = Number(offer.offerFee ?? offer.offeredFee ?? offer.fee ?? 0) || 0;
+  const baseFeeVal = Number(offer.baseFee ?? offer.baseValue ?? offerFeeVal) || 0;
+  const ratioVal = (typeof offer.ratioPercent === 'number' && !Number.isNaN(offer.ratioPercent))
+    ? offer.ratioPercent
+    : (baseFeeVal > 0 ? Math.round(((offerFeeVal - baseFeeVal) / baseFeeVal) * 100) : 0);
+  const diffSign = ratioVal >= 0 ? `+${ratioVal}%` : `${ratioVal}%`;
   const buyerFlag = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(offer.buyerClubName, 16, 'profile-club-emblem') : '';
 
   bodyEl.innerHTML = `
     <div class="ui-plate-grid cols-2">
       <div class="ui-stat-plate is-gold">
         <span class="ui-plate-label">提示移籍金 (${offer.buyerClubName})</span>
-        <span class="ui-plate-val accent-gold">${formatMoney(offer.offerFee)}</span>
+        <span class="ui-plate-val accent-gold">${formatMoney(offerFeeVal)}</span>
       </div>
       <div class="ui-stat-plate is-highlight">
         <span class="ui-plate-label">市場推定価格との差</span>
-        <span class="ui-plate-val accent-green">${formatMoney(offer.baseFee)} (${diffSign})</span>
+        <span class="ui-plate-val accent-green">${formatMoney(baseFeeVal)} (${diffSign})</span>
       </div>
     </div>
 
