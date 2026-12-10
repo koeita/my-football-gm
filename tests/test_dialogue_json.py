@@ -334,6 +334,143 @@ console.log(JSON.stringify({
         self.assertEqual(res['mgrFirstCycleUnique'], 4)
         self.assertEqual(res['mgrConsecutiveDup'], 0)
 
+    def test_7_high_frequency_entries_expanded_and_unique(self):
+        """試合後報告・監督コメント・本部アドバイス・契約更新/就任コメントが各8〜10件あり、全ロールに重複がないこと"""
+        expanded_targets = {
+            'secretary': [
+                'match_report_win_final',
+                'match_report_win_big',
+                'match_report_win',
+                'match_report_draw',
+                'match_report_loss',
+                'office_staff_missing',
+                'office_deadline_day',
+                'office_pending_commercial',
+                'office_sponsor_deadline',
+                'office_match_day',
+                'office_crisis',
+                'office_expiring_contracts',
+                'office_open_offers',
+                'office_win_streak',
+                'office_loss_streak',
+                'office_offseason',
+                'office_default',
+                'manager_hired',
+            ],
+            'manager': [
+                'post_match_win_final',
+                'post_match_win_big',
+                'post_match_win',
+                'post_match_draw',
+                'post_match_loss',
+                'contract_renewed_manual',
+                'contract_renewed_auto',
+            ],
+            'player': [
+                'contract_renewal_agreed',
+                'signing_agreed_buy',
+                'signing_agreed_loan',
+                'signing_agreed_free_agent',
+                'signing_agreed_pre_contract',
+            ],
+            'coach': [
+                'hired_attacking',
+                'hired_defending',
+                'hired_goalkeeping',
+                'hired_fitness',
+                'contract_renewed',
+                'contract_expired_leave',
+            ],
+        }
+
+        for role, keys in expanded_targets.items():
+            entries = self.packs[role]['entries']
+            for key in keys:
+                self.assertIn(key, entries, f'Missing expanded entry: {role}.{key}')
+                for tone, arr in entries[key]['variants'].items():
+                    self.assertGreaterEqual(
+                        len(arr), 8,
+                        f'{role}.{key}.{tone} expected >= 8 variants, got {len(arr)}'
+                    )
+                    self.assertLessEqual(
+                        len(arr), 10,
+                        f'{role}.{key}.{tone} expected <= 10 variants, got {len(arr)}'
+                    )
+
+        # 全ロール・全エントリ・全口調で同一口調内の重複バリエーションが存在しないこと
+        for role, data in self.packs.items():
+            for key, entry in data['entries'].items():
+                for tone, arr in entry['variants'].items():
+                    serialized = [json.dumps(x, ensure_ascii=False) for x in arr]
+                    self.assertEqual(
+                        len(serialized),
+                        len(set(serialized)),
+                        f'Duplicate variant found in {role}.{key}.{tone}'
+                    )
+
+        # Node VM 上で10件エントリの1周全件ユニーク抽選＆連続重複ゼロを検証
+        node_script = r"""
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+
+const root = process.argv[2];
+const loaderCode = fs.readFileSync(path.join(root, 'dialogue-loader.js'), 'utf8');
+const sandbox = { console, Math };
+vm.createContext(sandbox);
+vm.runInContext(loaderCode, sandbox);
+const DS = vm.runInContext('DialogueStore', sandbox);
+
+for (const role of ['secretary', 'manager', 'player', 'coach']) {
+  DS.registerPack(role, JSON.parse(fs.readFileSync(path.join(root, `assets/dialogue/${role}.json`), 'utf8')));
+}
+
+function checkDeck(role, key, vars, tone, expectedCount) {
+  DS.resetDecks(role);
+  const draws = [];
+  for (let i = 0; i < expectedCount * 2; i++) {
+    draws.push(DS.pickText(role, key, vars, { tone }));
+  }
+  let consecutiveDup = 0;
+  for (let i = 1; i < draws.length; i++) {
+    if (draws[i] === draws[i - 1]) consecutiveDup++;
+  }
+  const hasBad = draws.some(t => !t || /\{[a-zA-Z0-9_]+\}/.test(t) || t.includes('undefined') || t.includes('NaN'));
+  return {
+    firstCycleUnique: new Set(draws.slice(0, expectedCount)).size,
+    consecutiveDup,
+    hasBad
+  };
+}
+
+console.log(JSON.stringify({
+  secMatchWin: checkDeck('secretary', 'match_report_win', { compLabel: 'リーグ', oppName: 'アーセナル A', myScore: 2, oppScore: 1, resultLabel: '勝利' }, 'polite', 10),
+  secOfficeMatch: checkDeck('secretary', 'office_match_day', { matchLabel: 'リーグ第10節' }, 'active', 10),
+  mgrPostWin: checkDeck('manager', 'post_match_win', { oppName: 'リヴァプール A', myScore: 1, oppScore: 0 }, 'default', 10),
+  plyRenew: checkDeck('player', 'contract_renewal_agreed', { clubName: 'チェルシー B', wageText: '£90k/週', offeredYears: 3, newContractYears: 4 }, 'default', 9),
+  coachRenew: checkDeck('coach', 'contract_renewed', { clubName: 'チェルシー B', roleLabel: 'オフェンス', addedYears: 2, newYears: 3 }, 'default', 9)
+}));
+"""
+        proc = subprocess.run(
+            ['node', '-', str(ROOT)],
+            input=node_script,
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            check=True,
+        )
+        res = json.loads(proc.stdout.strip())
+        for name, expected in [
+            ('secMatchWin', 10),
+            ('secOfficeMatch', 10),
+            ('mgrPostWin', 10),
+            ('plyRenew', 9),
+            ('coachRenew', 9),
+        ]:
+            self.assertEqual(res[name]['firstCycleUnique'], expected, f'{name}: {res[name]}')
+            self.assertEqual(res[name]['consecutiveDup'], 0, f'{name}: {res[name]}')
+            self.assertFalse(res[name]['hasBad'], f'{name}: {res[name]}')
+
 
 if __name__ == '__main__':
     unittest.main()
