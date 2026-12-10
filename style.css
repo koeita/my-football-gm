@@ -13407,11 +13407,24 @@ button.hidden,
 .coach-slot-actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 6px;
   padding-top: 6px;
   border-top: 1px dashed rgba(255, 255, 255, 0.06);
+}
+
+.coach-buyout-note {
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.coach-slot-action-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
 }
 
 .btn-hire-coach-slot {

@@ -135,6 +135,18 @@ function getManagerBuyoutFee(manager) {
   return years === 0 ? 0 : Math.max(150, Math.round(annual * 0.40 * years));
 }
 
+/**
+ * コーチの解任・途中交代違約金を計算（契約残り年数 × 年俸の40%、満了時は£0）
+ */
+function getCoachBuyoutFee(coach) {
+  if (!coach) return 0;
+  const annual = (coach.weeklyWage || 20) * 52;
+  const years = (typeof coach.contractYears === 'number' && !Number.isNaN(coach.contractYears))
+    ? Math.max(0, coach.contractYears)
+    : 1;
+  return years === 0 ? 0 : Math.max(50, Math.round(annual * 0.40 * years));
+}
+
 function ensureCoachStats(coach, focusHint = null) {
   if (!coach || typeof coach !== 'object') return coach;
   const r = coach.rank || 'B';
@@ -159,6 +171,9 @@ function ensureCoachStats(coach, focusHint = null) {
     const topKey = entries[0] ? entries[0][0] : 'coaching';
     const labels = { coaching: '実戦指導型', youthDev: '若手育成型', analysis: '戦術分析型' };
     coach.specialty = labels[topKey] || 'バランス型';
+  }
+  if (typeof coach.contractYears !== 'number' || Number.isNaN(coach.contractYears)) {
+    coach.contractYears = 2;
   }
   return coach;
 }
@@ -190,6 +205,7 @@ function createCoach(def, category, usedNames = null) {
     nationality: nat,
     age,
     weeklyWage: def.weeklyWage || 20,
+    contractYears: typeof def.contractYears === 'number' ? def.contractYears : randInt(2, 3),
     bio: def.bio || '熱心な指導で選手の能力を最大化する専門コーチ。',
     avatarData: null
   };
@@ -215,6 +231,10 @@ function ensureClubCoaches(club) {
   if (!Array.isArray(club.coaches.defending)) club.coaches.defending = [];
   if (club.coaches.goalkeeping === undefined) club.coaches.goalkeeping = null;
   if (club.coaches.fitness === undefined) club.coaches.fitness = null;
+  club.coaches.attacking.forEach(c => { if (c) ensureCoachStats(c); });
+  club.coaches.defending.forEach(c => { if (c) ensureCoachStats(c); });
+  if (club.coaches.goalkeeping) ensureCoachStats(club.coaches.goalkeeping);
+  if (club.coaches.fitness) ensureCoachStats(club.coaches.fitness);
 }
 
 function getClubCoachingStaffWeeklyWage(club) {
