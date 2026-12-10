@@ -297,6 +297,71 @@ class TestSeasonAwardsAndRecords(unittest.TestCase):
         self.assertNotIn('.euro-tree-jump-bar', self.css)
         self.assertNotIn('.euro-po-section', self.css)
 
+    def test_9_initial_club_season_history_gk_and_fp_caps(self):
+        """新規ゲーム開始時の昨季出場数がGK合計<=チーム総試合数・FP合計<=総試合数*14に収束すること"""
+        self.assertIn('function estimateClubPreviousSeasonMatches(', self.main_js)
+        self.assertIn('function reconcileClubInitialSeasonHistory(', self.main_js)
+        self.assertIn('reconcileClubInitialSeasonHistory(c)', self.main_js)
+
+        import json
+        from tests.test_four_divisions import run_vm_test
+
+        script = r"""
+setupNewGame('manc');
+const allClubs = getAllManagedLeagueClubs();
+const prevYear = '2025-26';
+let gkViolations = 0;
+let fpViolations = 0;
+let adjustedCareerMismatch = 0;
+let zeroAppsBadRating = 0;
+let checkedMultiGkClubs = 0;
+
+allClubs.forEach(c => {
+  const teamM = estimateClubPreviousSeasonMatches(c);
+  const fpCap = Math.round(teamM * 14.0);
+  let gkSum = 0;
+  let gkCnt = 0;
+  let fpSum = 0;
+  (c.players || []).forEach(pl => {
+    if (!pl || pl.isRetired || pl.isYouth) return;
+    ensurePlayerHistoryAndCareer(pl, c.name);
+    const row = (pl.seasonHistory || []).find(r => r && r.seasonYear === prevYear && r.clubName === c.name);
+    if (!row) return;
+    if (row.appearances === 0 && row.avgRating !== 'N/A') zeroAppsBadRating++;
+    const histSum = (pl.seasonHistory || []).reduce((s, r) => s + (r && r.appearances ? r.appearances : 0), 0);
+    if ((pl.careerStats ? pl.careerStats.appearances : -1) !== histSum + (pl.appearances || 0)) {
+      adjustedCareerMismatch++;
+    }
+    const pos = pl.primaryPosition || pl.pos;
+    if (pos === 'GK') {
+      gkCnt++;
+      gkSum += (row.appearances || 0);
+    } else {
+      fpSum += (row.appearances || 0);
+    }
+  });
+  if (gkCnt >= 2) checkedMultiGkClubs++;
+  if (gkSum > teamM) gkViolations++;
+  if (fpSum > fpCap) fpViolations++;
+});
+
+console.log(JSON.stringify({
+  totalClubs: allClubs.length,
+  checkedMultiGkClubs,
+  gkViolations,
+  fpViolations,
+  adjustedCareerMismatch,
+  zeroAppsBadRating
+}));
+"""
+        data = json.loads(run_vm_test(script).strip())
+        self.assertGreaterEqual(data['totalClubs'], 20)
+        self.assertGreater(data['checkedMultiGkClubs'], 0)
+        self.assertEqual(data['gkViolations'], 0)
+        self.assertEqual(data['fpViolations'], 0)
+        self.assertEqual(data['adjustedCareerMismatch'], 0)
+        self.assertEqual(data['zeroAppsBadRating'], 0)
+
 
 if __name__ == '__main__':
     unittest.main()
