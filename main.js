@@ -16984,15 +16984,21 @@ function getGmDutyIconSvg(actionKey, level) {
   if (actionKey === 'goto-youth' || actionKey === 'open-initial-staff-setup' || actionKey === 'open-manager-renewal-decision' || actionKey === 'open-coach-renewal-decision') {
     return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>';
   }
-  if (actionKey === 'goto-facilities') {
+  if (actionKey === 'goto-facilities' || actionKey === 'open-commercial-setup') {
     return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"></path><path d="M5 21V7l8-4v18"></path><path d="M19 21V11l-6-4"></path><path d="M9 9v.01"></path><path d="M9 12v.01"></path><path d="M9 15v.01"></path></svg>';
   }
   return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>';
 }
 
+function getGmDutyBadgeLabel(level) {
+  if (level === 'critical') return '重要';
+  if (level === 'recommended') return '推奨';
+  return '任意';
+}
+
 function buildGmDutyBarsHtml(levels) {
-  const arr = Array.isArray(levels) && levels.length > 0 ? levels : ['critical', 'recommended', 'optional'];
-  return arr.slice(0, 5).map(lv => `<span class="duty-bar-pip bar-${lv}" aria-hidden="true"></span>`).join('');
+  const arr = Array.isArray(levels) ? levels : ['critical', 'recommended', 'optional'];
+  return arr.map(lv => `<span class="duty-bar-pip bar-${lv}" aria-hidden="true"></span>`).join('');
 }
 
 const DUTY_CHEVRON_SVG = '<svg class="gm-task-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>';
@@ -17046,7 +17052,7 @@ function renderGmDuties() {
     if (targetExists) {
       duties.push({
         level: 'critical',
-        badge: '緊急',
+        badge: '重要',
         title: `${offer.megaClubName}から公式オファー`,
         desc: `#${offer.squadNumber} ${offer.playerName}（OVR ${offer.ovr}）に対し移籍金 ${formatMoney(offer.offerAmount)} の提示`,
         warningText: '対応するまで日程を進行できません',
@@ -17061,7 +17067,7 @@ function renderGmDuties() {
   if (gameState.isGameOver) {
     duties.push({
       level: 'critical',
-      badge: '解任',
+      badge: '重要',
       title: '債務超過によるGM解任',
       desc: `資金 ${formatMoney(playerClub.funds)} の債務超過によりキャリア終了となりました`,
       action: 'restart-game'
@@ -17080,7 +17086,7 @@ function renderGmDuties() {
   if (gameState.pendingInitialStaffSetup && !gameState.isSeasonOver && !gameState.isGameOver) {
     duties.push({
       level: 'critical',
-      badge: '人事',
+      badge: '重要',
       title: '監督・コーチ陣の選任',
       desc: '今シーズンを託す監督と4部門のコーチを選定します',
       warningText: '選任完了まで日程を進行できません',
@@ -17112,6 +17118,38 @@ function renderGmDuties() {
       desc: '契約が満了したコーチの更新・退任・交代を選択してください',
       warningText: '決定するまで日程を進行できません',
       action: 'open-coach-renewal-decision'
+    });
+  }
+
+  const spWin = typeof getSponsorContractWindowInfo === 'function'
+    ? getSponsorContractWindowInfo()
+    : {
+        isOpen: Array.isArray(gameState.pendingSponsorSlots) && gameState.pendingSponsorSlots.length > 0 && !gameState.isSeasonOver,
+        pendingSlots: gameState.pendingSponsorSlots || [],
+        deadlineLabel: '8/31',
+        daysLeft: 0
+      };
+  if (spWin.isOpen) {
+    const spLeftText = spWin.daysLeft === 0 ? '本日締切' : `残${spWin.daysLeft}日`;
+    const spDuty = {
+      level: 'critical',
+      badge: '重要',
+      title: 'スポンサー契約の締結',
+      desc: `未契約 ${spWin.pendingSlots.length}枠 · 期限 ${spWin.deadlineLabel}（${spLeftText}）`,
+      action: 'open-sponsor-selection'
+    };
+    if (spWin.daysLeft <= 7) {
+      spDuty.warningText = spWin.daysLeft === 0 ? '本日締切：未契約枠は失効します' : `受付終了まであと${spWin.daysLeft}日`;
+    }
+    duties.push(spDuty);
+  }
+  if (gameState.pendingCommercialSetup && !gameState.isSeasonOver && !gameState.isGameOver) {
+    duties.push({
+      level: 'critical',
+      badge: '重要',
+      title: 'スタジアム・チケット・グッズ設定',
+      desc: 'ホームスタジアムの選定と席別チケット価格・グッズ収支バランスを設定します',
+      action: 'open-commercial-setup'
     });
   }
 
@@ -17183,42 +17221,11 @@ function renderGmDuties() {
       action: 'goto-market-offers'
     });
   }
-  const spWin = typeof getSponsorContractWindowInfo === 'function'
-    ? getSponsorContractWindowInfo()
-    : {
-        isOpen: Array.isArray(gameState.pendingSponsorSlots) && gameState.pendingSponsorSlots.length > 0 && !gameState.isSeasonOver,
-        pendingSlots: gameState.pendingSponsorSlots || [],
-        deadlineLabel: '8/31',
-        daysLeft: 0
-      };
-  if (spWin.isOpen) {
-    const spLeftText = spWin.daysLeft === 0 ? '本日締切' : `残${spWin.daysLeft}日`;
-    const spDuty = {
-      level: 'recommended',
-      badge: '契約',
-      title: 'スポンサー契約の締結',
-      desc: `未契約 ${spWin.pendingSlots.length}枠 · 期限 ${spWin.deadlineLabel}（${spLeftText}）`,
-      action: 'open-sponsor-selection'
-    };
-    if (spWin.daysLeft <= 7) {
-      spDuty.warningText = spWin.daysLeft === 0 ? '本日締切：未契約枠は失効します' : `受付終了まであと${spWin.daysLeft}日`;
-    }
-    duties.push(spDuty);
-  }
-  if (gameState.pendingCommercialSetup && !gameState.isSeasonOver && !gameState.isGameOver) {
-    duties.push({
-      level: 'recommended',
-      badge: '興行',
-      title: 'スタジアム・チケット・グッズ設定',
-      desc: 'ホームスタジアムの選定と席別チケット価格・グッズ収支バランスを設定します',
-      action: 'open-commercial-setup'
-    });
-  }
   if (gameState.pendingLineupConsultation) {
     const lc = gameState.pendingLineupConsultation;
     duties.push({
       level: 'recommended',
-      badge: lc.kind === 'conflict' ? '仲裁' : '相談',
+      badge: '推奨',
       title: lc.dutyTitle || '起用法の相談・要望',
       desc: lc.dutyDesc || '監督または選手から起用法に関する相談が届いています',
       action: 'open-lineup-consultation'
@@ -17231,7 +17238,7 @@ function renderGmDuties() {
       if (!rcPlayer) continue;
       duties.push({
         level: 'recommended',
-        badge: '進退',
+        badge: '推奨',
         title: `進退相談：${rcPlayer.name} (${rcPlayer.age}歳)`,
         desc: '現役続行・引退・売却を判断',
         action: `open-retirement-consult:${rcPlayer.id}`
@@ -17261,7 +17268,7 @@ function renderGmDuties() {
   } else if (lowTrustManager) {
     recommendedDuty = {
       level: 'recommended',
-      badge: '要注意',
+      badge: '推奨',
       title: `監督信頼低下（信頼度 ${lowTrustManager.trust}%）`,
       desc: `${lowTrustManager.name}監督との連携が低下中`,
       warningText: '采配一任や監督人事の見直しが必要です',
@@ -17390,7 +17397,7 @@ function renderGmDuties() {
         <div class="gm-task-card duty-${topDuty.level} is-mini ${isLocked && topDuty.action !== 'restart-game' ? 'is-disabled' : ''}" role="button" tabindex="0" data-duty-action="${topDuty.action}" aria-disabled="${isLocked && topDuty.action !== 'restart-game' ? 'true' : 'false'}">
           <div class="duty-icon-stack">
             <span class="duty-icon-circle">${getGmDutyIconSvg(topDuty.action, topDuty.level)}</span>
-            <span class="duty-icon-pill">${topDuty.badge}</span>
+            <span class="duty-icon-pill">${getGmDutyBadgeLabel(topDuty.level)}</span>
           </div>
           <div class="gm-task-main">
             <div class="gm-task-title">${topDuty.title}</div>
@@ -17415,7 +17422,7 @@ function renderGmDuties() {
         <div class="gm-task-card duty-${d.level} ${disabledRow ? 'is-disabled' : ''}" role="button" tabindex="0" data-duty-action="${d.action}" aria-disabled="${disabledRow ? 'true' : 'false'}">
           <div class="duty-icon-stack">
             <span class="duty-icon-circle">${getGmDutyIconSvg(d.action, d.level)}</span>
-            <span class="duty-icon-pill">${d.badge}</span>
+            <span class="duty-icon-pill">${getGmDutyBadgeLabel(d.level)}</span>
           </div>
           <div class="gm-task-main">
             <div class="gm-task-title">${d.title}</div>

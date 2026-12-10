@@ -320,7 +320,8 @@ class TestSecretaryInboxNewsAndWishes(unittest.TestCase):
         self.assertNotIn('display: block !important;', mini_block)
         self.assertIn('.gm-tasks-mini-summary.hidden', self.css)
         duties_idx = self.main_js.index('function renderGmDuties()')
-        duties_tail = self.main_js[duties_idx + 4500:duties_idx + 14500]
+        duties_end = self.main_js.index('function buildFinanceCashflowChartSvg(', duties_idx)
+        duties_tail = self.main_js[duties_idx:duties_end]
         self.assertIn("miniSummaryEl.innerHTML = ''", duties_tail)
         self.assertIn("listEl.innerHTML = ''", duties_tail)
 
@@ -761,6 +762,30 @@ console.log(JSON.stringify({
         self.assertEqual(res['uniqueBuyers'], 4)
         self.assertTrue(res['fifthIsNull'])
         self.assertEqual(res['totalOffers'], 11)
+
+    def test_21_duty_badge_unification_full_bars_and_critical_commercial_sponsor(self):
+        """業務タスクのアイコン・バッジ統一（赤=重要/黄=推奨/緑=任意）、全件バー表示、スポンサー・興行の重要化"""
+        self.assertIn('function getGmDutyBadgeLabel(level)', self.main_js)
+        bars_idx = self.main_js.index('function buildGmDutyBarsHtml(')
+        bars_block = self.main_js[bars_idx:bars_idx + 280]
+        self.assertNotIn('.slice(0, 5)', bars_block)
+        self.assertIn('arr.map(', bars_block)
+
+        duties_idx = self.main_js.index('function renderGmDuties()')
+        duties_end = self.main_js.index('function buildFinanceCashflowChartSvg(', duties_idx)
+        duties_block = self.main_js[duties_idx:duties_end]
+        # スポンサー・興行が critical セクション（// 1. 必須タスク より前）かつ level: 'critical' にあること
+        rec_marker = duties_block.index('// 2. 推奨タスク（RECOMMENDED）')
+        crit_part = duties_block[:rec_marker]
+        self.assertIn("action: 'open-sponsor-selection'", crit_part)
+        self.assertIn("action: 'open-commercial-setup'", crit_part)
+        self.assertNotIn("badge: '契約'", duties_block)
+        self.assertNotIn("badge: '興行'", duties_block)
+        self.assertNotIn("badge: '緊急'", duties_block)
+        self.assertNotIn("badge: '人事'", duties_block)
+        self.assertNotIn("badge: '進退'", duties_block)
+        self.assertNotIn("badge: '要注意'", duties_block)
+        self.assertIn('getGmDutyBadgeLabel(d.level)', duties_block)
 
 
 if __name__ == '__main__':
