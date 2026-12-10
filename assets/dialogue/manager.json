@@ -1,0 +1,621 @@
+{
+  "version": 1,
+  "role": "manager",
+  "tones": [
+    "default"
+  ],
+  "entries": {
+    "trust_crisis_reconcile": {
+      "vars": [
+        "formation",
+        "tacticLabel"
+      ],
+      "defaults": {
+        "formation": "4-3-3",
+        "tacticLabel": "バランス"
+      },
+      "variants": {
+        "default": [
+          "現場の全権を再び任せていただき感謝します。{formation}・{tacticLabel}の軸を徹底し、次の試合から結果で信頼に応えてみせます。",
+          "ご決断に感謝します。私の哲学である{formation}・{tacticLabel}を貫き、ピッチの上で答えを示します。",
+          "再び現場を託していただいた以上、迷いはありません。{formation}・{tacticLabel}でチームを建て直してみせます。"
+        ]
+      }
+    },
+    "consult_troubled_starter": {
+      "vars": [
+        "outName",
+        "reasonTxt",
+        "slotPos",
+        "inName",
+        "inPos"
+      ],
+      "defaults": {
+        "outName": "先発選手",
+        "reasonTxt": "コンディションが万全ではない",
+        "slotPos": "先発枠",
+        "inName": "控え選手",
+        "inPos": ""
+      },
+      "variants": {
+        "default": [
+          "GM、次戦に向けて相談がある。{outName} は{reasonTxt}ため、{slotPos} に対応できる {inName}（{inPos}）を先発に抜擢させてくれないか。",
+          "次節の編成について確認したい。{outName} が{reasonTxt}状況だ。{slotPos} には {inName}（{inPos}）を先発で起用すべきだと考えている。",
+          "GM、{outName} は{reasonTxt}ため無理をさせたくない。次戦の {slotPos} は {inName}（{inPos}）に任せる判断を認めてもらえるか。",
+          "今の状態を見る限り、{outName} は{reasonTxt}。次戦は {inName}（{inPos}）を {slotPos} の先発へ繰り上げたいのだがどうだろうか。"
+        ]
+      }
+    },
+    "consult_slump_starter": {
+      "vars": [
+        "outName",
+        "avgStr",
+        "form",
+        "slotPos",
+        "inName"
+      ],
+      "defaults": {
+        "outName": "先発選手",
+        "avgStr": "6.00",
+        "form": "40",
+        "slotPos": "先発枠",
+        "inName": "控え選手"
+      },
+      "variants": {
+        "default": [
+          "GM、直近の試合で {outName}（直近平均 {avgStr} / 調子 {form}）のパフォーマンスが上がってきていない。一度先発から外して、{slotPos} をこなせる {inName} にチャンスを与えたいのだがどうだろうか。",
+          "{outName} の直近評価が {avgStr}・調子 {form} と低調だ。チームに刺激を入れるためにも、次戦の {slotPos} は {inName} を先発で試させてほしい。",
+          "GM、{outName}（平均 {avgStr} / 調子 {form}）に少し迷いが見える。一度ベンチから立て直させ、{slotPos} には {inName} を起用したい。",
+          "結果が求められる時期だ。直近平均 {avgStr} の {outName} に代わり、次戦は {inName} を {slotPos} の先発に抜擢する案を検討してほしい。"
+        ]
+      }
+    },
+    "consult_formation_switch": {
+      "vars": [
+        "formation",
+        "tacticLabel"
+      ],
+      "defaults": {
+        "formation": "4-3-3",
+        "tacticLabel": "バランス"
+      },
+      "variants": {
+        "default": [
+          "GM、選手たちの持ち味を最大限に引き出すため、私の得意布陣「{formation} / {tacticLabel}」へ切り替えて戦いたい。フロントとして承認してもらえるだろうか。",
+          "今のスカッドなら、私の理想とする「{formation} / {tacticLabel}」でさらに勝ち点を伸ばせる確信がある。布陣変更を認めてほしい。",
+          "GM、戦術の浸透度を高めるためにも「{formation} / {tacticLabel}」へ軸足を移したい。次節からこの形で臨んでよいだろうか。"
+        ]
+      }
+    },
+    "consult_youth_callout": {
+      "vars": [
+        "inName",
+        "inAge",
+        "slotPos"
+      ],
+      "defaults": {
+        "inName": "若手選手",
+        "inAge": "20",
+        "slotPos": "先発枠"
+      },
+      "variants": {
+        "default": [
+          "GM、直近の練習で抜群の動きを見せている {inName}（{inAge}歳）を {slotPos} の先発で試してみたい。抜擢を認めてもらえるか。",
+          "{inName}（{inAge}歳）の練習でのキレが目を見張るものがある。次戦の {slotPos} で先発チャンスを与えたいのだがどうだろうか。",
+          "GM、{inAge}歳の {inName} が今まさに伸び盛りだ。思い切って {slotPos} のスタメンに抜擢して勢いを引き出したい。",
+          "紅白戦の内容が頭一つ抜けている {inName}（{inAge}歳）を、次戦の {slotPos} で先発テストさせてほしい。"
+        ]
+      }
+    },
+    "conflict_lineup": {
+      "vars": [
+        "coachName",
+        "coachRoleLabel"
+      ],
+      "defaults": {
+        "coachName": "コーチ",
+        "coachRoleLabel": "コーチ"
+      },
+      "variants": {
+        "default": [
+          "GM、次節の先発起用で {coachName} {coachRoleLabel} と意見が割れています。どちらを採るかご判断ください。",
+          "次戦のスタメン人選を巡り、{coachName} {coachRoleLabel} と見解が一致しません。最終的な方針をご指示いただけますか。",
+          "GM、先発枠の判断で {coachName} {coachRoleLabel} と議論が平行線です。クラブとしての方針をお決めください。"
+        ]
+      }
+    },
+    "conflict_tactics": {
+      "vars": [
+        "coachName",
+        "coachRoleLabel"
+      ],
+      "defaults": {
+        "coachName": "コーチ",
+        "coachRoleLabel": "コーチ"
+      },
+      "variants": {
+        "default": [
+          "GM、次節の練習配分を巡って {coachName} {coachRoleLabel} と意見が一致していません。方針をご判断ください。",
+          "戦術トレーニングの重点配分について、{coachName} {coachRoleLabel} と主張がぶつかっています。どちらを優先すべきかご裁定ください。",
+          "GM、次戦に向けた仕上げ方で {coachName} {coachRoleLabel} と見解が分かれています。最終判断をお願いします。"
+        ]
+      }
+    },
+    "conflict_fitness": {
+      "vars": [
+        "coachName",
+        "coachRoleLabel"
+      ],
+      "defaults": {
+        "coachName": "コーチ",
+        "coachRoleLabel": "フィジカルコーチ"
+      },
+      "variants": {
+        "default": [
+          "GM、次節に向けた調整メニューで {coachName} {coachRoleLabel} と意見が割れています。どちらを優先すべきかご判断ください。",
+          "練習強度の維持か疲労回復かで、{coachName} {coachRoleLabel} と意見が対立しています。フロントの判断を仰ぎたい。",
+          "GM、今週のコンディション調整について {coachName} {coachRoleLabel} と折り合いがつきません。どちらの方針を採りますか。"
+        ]
+      }
+    },
+    "conflict_reply_accept_mgr": {
+      "vars": [
+        "coachName"
+      ],
+      "defaults": {
+        "coachName": "コーチ"
+      },
+      "variants": {
+        "default": [
+          "GMのご判断に感謝します。私のやり方を信じて任せていただいた以上、次の試合では結果で応えてみせます。{coachName}にも意図は共有しておきます。",
+          "支持いただきありがとうございます。{coachName}とも丁寧に擦り合わせた上で、次節で確かな結果を出します。",
+          "信頼に応えてみせます。{coachName}には私から方針を説明し、チーム一丸で試合へ向かいます。"
+        ]
+      }
+    },
+    "conflict_reply_mediate": {
+      "vars": [
+        "coachName"
+      ],
+      "defaults": {
+        "coachName": "コーチ"
+      },
+      "variants": {
+        "default": [
+          "なるほど、双方の言い分を踏まえた現実的な折衷案ですね。{coachName}とも摺り合わせはつきました。この形でチームをまとめます。",
+          "バランスの取れた裁定です。{coachName}も納得していますし、この折衷プランで次戦へ仕上げます。",
+          "承知しました。双方の狙いを活かす形に落とし込み、{coachName}と連携して準備を進めます。"
+        ]
+      }
+    },
+    "consult_reply_formation_accept": {
+      "vars": [
+        "formation"
+      ],
+      "defaults": {
+        "formation": "4-3-3"
+      },
+      "variants": {
+        "default": [
+          "ご承認ありがとうございます。{formation} への移行で選手たちの強みがより活きるはずです。すぐ練習に落とし込みます。",
+          "感謝します。{formation} の形を徹底すれば、攻守の連動性が一段と上がるはずです。さっそく仕上げに入ります。",
+          "了解しました。次節に向けて {formation} のポジショニングと連係を詰め切ります。"
+        ]
+      }
+    },
+    "consult_reply_lineup_accept": {
+      "vars": [
+        "inName"
+      ],
+      "defaults": {
+        "inName": "選手"
+      },
+      "variants": {
+        "default": [
+          "ありがとうございます。{inName} には今すぐ先発の準備を始めるよう伝えます。必ず期待に応えてくれるはずです。",
+          "ご承認に感謝します。{inName} も気合が入っていますし、次戦に向けて周囲との連係を詰めておきます。",
+          "分かりました。{inName} に先発起用を伝え、ベストな状態でピッチへ送り出します。"
+        ]
+      }
+    },
+    "consult_reply_decline": {
+      "vars": [],
+      "variants": {
+        "default": [
+          "承知しました。フロントが現行布陣の継続を望むのであれば、このメンバーで最大限のパフォーマンスを引き出せるよう調整します。",
+          "分かりました。今のメンバー構成を尊重し、次戦で結果を出せるよう細部を詰めていきます。",
+          "了解しました。現行の軸を崩さず、チーム全体の完成度を高める方向で準備します。"
+        ]
+      }
+    },
+    "player_pos_req_approve": {
+      "vars": [
+        "playerName",
+        "swapName",
+        "pos"
+      ],
+      "defaults": {
+        "playerName": "選手",
+        "swapName": "チームメイト",
+        "pos": "本職"
+      },
+      "variants": {
+        "default": [
+          "GMから {playerName} の要望を聞きました。{swapName} とのポジション入れ替えならチーム全体のバランスも保てるため、本職の {pos} に戻すことにします。",
+          "承知しました。{swapName} と配置を入れ替えれば破綻しないので、次戦から {playerName} を本職の {pos} で起用します。",
+          "{playerName} の意向を踏まえて再検討しました。{swapName} との調整で収まるため、{pos} への復帰を認めます。"
+        ]
+      }
+    },
+    "player_pos_req_reject": {
+      "vars": [
+        "playerName",
+        "pos"
+      ],
+      "defaults": {
+        "playerName": "選手",
+        "pos": "本職"
+      },
+      "variants": {
+        "default": [
+          "GM、{playerName} の気持ちは理解しましたが、現時点で {pos} へ移すと他のポジションに無理が出ます。今はチーム事情を優先し、現行の配置で戦ってもらいます。",
+          "申し訳ないが今回は見送らせてください。{playerName} を {pos} に戻すと全体のバランスが崩れるため、当面は今の役割を全うしてもらいます。",
+          "{playerName} の希望は把握しましたが、スカッド構成上いま {pos} へ移すのは得策ではありません。現行の配置を維持します。"
+        ]
+      }
+    },
+    "player_req_trial": {
+      "vars": [
+        "reasonText",
+        "slotPos"
+      ],
+      "defaults": {
+        "reasonText": "",
+        "slotPos": "先発枠"
+      },
+      "variants": {
+        "default": [
+          "GMの進言も一理あります。{reasonText} まずは次の1試合だけ {slotPos} でテスト起用して見極めましょう。",
+          "承知しました。{reasonText} 次戦に限り {slotPos} で先発の機会を与え、ピッチ上の出来で判断します。",
+          "分かりました。{reasonText} 次の1試合をテストの場として {slotPos} を任せてみます。"
+        ]
+      }
+    },
+    "player_req_approve": {
+      "vars": [
+        "reasonText",
+        "inName"
+      ],
+      "defaults": {
+        "reasonText": "",
+        "inName": "選手"
+      },
+      "variants": {
+        "default": [
+          "GMから話を聞き、改めて状態や成績を見直しました。{reasonText} 次戦は {inName} をスタメンで起用します。",
+          "納得しました。{reasonText} 次節は {inName} に先発を任せ、その意欲をピッチで発揮してもらいます。",
+          "了解です。{reasonText} {inName} の準備は整っていますし、次の試合でスタメンに抜擢します。"
+        ]
+      }
+    },
+    "player_req_sub": {
+      "vars": [
+        "reasonText"
+      ],
+      "defaults": {
+        "reasonText": ""
+      },
+      "variants": {
+        "default": [
+          "GMの伝達は受け止めましたが、{reasonText} いきなり先発は変えず、まずはベンチから途中出場で勝負強さを見せてもらうつもりです。",
+          "本人の意欲は買いますが、{reasonText} まずはジョーカーとしてベンチから流れを変える役割で起用します。",
+          "承知しました。ただし {reasonText} いきなりスタメンではなく、途中出場からアピールしてもらう方針とします。"
+        ]
+      }
+    },
+    "player_req_reject": {
+      "vars": [
+        "reasonText",
+        "inName"
+      ],
+      "defaults": {
+        "reasonText": "",
+        "inName": "選手"
+      },
+      "variants": {
+        "default": [
+          "GM、今回はお受けできません。{reasonText} {inName} には練習からさらにアピールを続けてもらいます。",
+          "申し訳ありませんが先発起用は見送ります。{reasonText} {inName} にはトレーニングで結果を積み上げてもらう必要があります。",
+          "現時点での抜擢は時期尚早です。{reasonText} {inName} には引き続き練習から競争に加わってもらいます。"
+        ]
+      }
+    },
+    "gm_proposal_trial": {
+      "vars": [
+        "reasonText",
+        "inName"
+      ],
+      "defaults": {
+        "reasonText": "",
+        "inName": "選手"
+      },
+      "variants": {
+        "default": [
+          "GM、{reasonText} 完全に納得したわけではありませんが、次の1試合だけ {inName} を先発で試して結果を見てみましょう。",
+          "正直なところ迷いは残ります。{reasonText} それでもGMの提案を尊重し、次戦1試合のみ {inName} をテスト起用します。",
+          "分かりました。{reasonText} まずは1試合限定で {inName} を先発に置き、ピッチ上の内容で改めて判断します。"
+        ]
+      }
+    },
+    "gm_proposal_approve": {
+      "vars": [
+        "reasonText",
+        "inName"
+      ],
+      "defaults": {
+        "reasonText": "",
+        "inName": "選手"
+      },
+      "variants": {
+        "default": [
+          "GMのご提案に同意します。{reasonText} 次戦に向けて {inName} に先発の準備をさせます。",
+          "良い視点だと思います。{reasonText} さっそく {inName} にスタメン起用を伝え、連係を仕上げます。",
+          "承知しました。{reasonText} 次節は {inName} を先発メンバーに組み込んで臨みます。"
+        ]
+      }
+    },
+    "gm_proposal_sub": {
+      "vars": [
+        "reasonText"
+      ],
+      "defaults": {
+        "reasonText": ""
+      },
+      "variants": {
+        "default": [
+          "GMの狙いは分かりますが、{reasonText} いきなり先発は代えず、次戦はベンチからの途中出場で試させてください。",
+          "意図は理解しました。ただ {reasonText} まずは試合途中の切り札として起用し、反応を見たいと思います。",
+          "一理ありますが、{reasonText} 最初はベンチスタートとし、展開を見てピッチへ送り出す形にさせてください。"
+        ]
+      }
+    },
+    "gm_proposal_reject": {
+      "vars": [
+        "reasonText"
+      ],
+      "defaults": {
+        "reasonText": ""
+      },
+      "variants": {
+        "default": [
+          "GM、この入れ替えはお受けできません。{reasonText}",
+          "現場の責任者として、この変更は承認しかねます。{reasonText}",
+          "申し訳ありませんが現行の起用を維持します。{reasonText}"
+        ]
+      }
+    },
+    "tracked_praise_forced": {
+      "vars": [
+        "inName",
+        "rating"
+      ],
+      "defaults": {
+        "inName": "選手",
+        "rating": "7.0"
+      },
+      "variants": {
+        "default": [
+          "GM、正直に認めます。強硬に推された {inName} が評価 {rating} の素晴らしい働きを見せてくれました。GMの眼力に脱帽です。",
+          "私が慎重すぎたようです。{inName} が評価 {rating} と見事に結果を出しました。GMの決断がチームを救いましたね。",
+          "恐れ入りました。強行起用した {inName} が評価 {rating} の大活躍です。素直にGMの判断を称賛します。"
+        ]
+      }
+    },
+    "tracked_praise_normal": {
+      "vars": [
+        "inName",
+        "rating"
+      ],
+      "defaults": {
+        "inName": "選手",
+        "rating": "7.0"
+      },
+      "variants": {
+        "default": [
+          "先日の相談で起用を決めた {inName} が評価 {rating} と見事に応えてくれましたね。良い判断でした。",
+          "{inName} の抜擢が的中しました。評価 {rating} の堂々たる出来です。今後もこの連携を続けていきましょう。",
+          "起用した {inName} が評価 {rating} の好パフォーマンスを見せてくれました。期待以上の働きでしたね。"
+        ]
+      }
+    },
+    "tracked_critique_forced": {
+      "vars": [
+        "inName",
+        "rating"
+      ],
+      "defaults": {
+        "inName": "選手",
+        "rating": "5.5"
+      },
+      "variants": {
+        "default": [
+          "GM、懸念していた通り {inName} は評価 {rating} とまだ荷が重かったようです。次戦は私の判断で元の基準に戻させてください。",
+          "残念ながら危惧が的中しました。{inName} は評価 {rating} と苦戦しています。次節の起用は現場の基準へ戻します。",
+          "評価 {rating} という結果がすべてを物語っています。{inName} の強行起用は無理がありました。次戦は私の裁量に任せてほしい。"
+        ]
+      }
+    },
+    "tracked_critique_normal": {
+      "vars": [
+        "inName",
+        "rating"
+      ],
+      "defaults": {
+        "inName": "選手",
+        "rating": "5.5"
+      },
+      "variants": {
+        "default": [
+          "抜擢した {inName} は評価 {rating} と結果が出ませんでした。一度ベンチで落ち着かせることも検討しましょう。",
+          "{inName} は評価 {rating} と持ち味を出し切れませんでしたね。少し負荷を下げて立て直す時間が必要かもしれません。",
+          "今回は噛み合いませんでした。{inName} は評価 {rating} に留まったため、次戦の起用は改めて見直しましょう。"
+        ]
+      }
+    },
+    "drama_slump_intro_streak": {
+      "vars": [
+        "lossStreak"
+      ],
+      "defaults": {
+        "lossStreak": "2"
+      },
+      "variants": {
+        "default": [
+          "GM、公式戦{lossStreak}連敗と厳しい結果が続き、選手たちの間にも少し焦りが見え始めています。フロントとして今、現場へどのようなメッセージを送りますか？",
+          "{lossStreak}連敗と苦しいトンネルに入っています。ロッカーの空気を引き締めるため、クラブ首脳陣のスタンスを聞かせてください。",
+          "GM、直近{lossStreak}連敗を受けて現場に重苦しい空気が漂っています。ここを乗り切るための方針をご相談させてください。"
+        ]
+      }
+    },
+    "drama_slump_intro_normal": {
+      "vars": [],
+      "variants": {
+        "default": [
+          "GM、これからの勝負どころを前に改めて現場の意思統一を図っておきたいと考えています。チームへのアプローチ方針をご指示ください。",
+          "大事な連戦を前に、フロントと現場の目線を揃えておきたいのです。選手たちへどのような姿勢を示すべきでしょうか。",
+          "GM、シーズンの山場に向けてロッカーの結束をもう一段高めたいと考えています。クラブとしてのメッセージをお聞かせください。"
+        ]
+      }
+    },
+    "drama_slump_reply_trust": {
+      "vars": [],
+      "variants": {
+        "default": [
+          "GMのご信頼に感謝します。自分たちのサッカーをぶらさず、細部を突き詰めて結果を取り戻します。",
+          "心強いお言葉です。ぶれずに戦術の完成度を高め、必ずピッチで信頼に応えます。",
+          "ありがとうございます。フロントの後ろ盾があれば選手たちも迷わず戦えます。次戦から巻き返します。"
+        ]
+      }
+    },
+    "drama_slump_reply_motivate": {
+      "vars": [],
+      "variants": {
+        "default": [
+          "さっそくロッカーへGMの激励を伝えました。選手たちの目の色が変わっていますよ！",
+          "GMからのメッセージがしっかり届きました。ロッカールームの空気が一気に前向きになっています。",
+          "熱い言葉に選手たちも応えています。良い緊張感を持って次の試合に臨めそうです。"
+        ]
+      }
+    },
+    "drama_slump_reply_strict": {
+      "vars": [],
+      "variants": {
+        "default": [
+          "厳しい要求ですが当然のことです。プロの世界は結果がすべて、次の試合で証明します。",
+          "承知しました。言い訳は通用しない世界です。次節の90分で答えを示してみせます。",
+          "覚悟はできています。クラブの基準に見合う結果を次の試合で必ず持ち帰ります。"
+        ]
+      }
+    },
+    "post_match_win_final": {
+      "vars": [
+        "compLabel",
+        "oppName",
+        "myScore",
+        "oppScore"
+      ],
+      "defaults": {
+        "compLabel": "決勝",
+        "oppName": "強敵",
+        "myScore": "2",
+        "oppScore": "0"
+      },
+      "variants": {
+        "default": [
+          "選手たちが90分間すべてを出し切ってくれた。{oppName}を{myScore}-{oppScore}で破っての{compLabel}制覇はクラブ全員の誇りだ。",
+          "最高の舞台で最高のフットボールを見せてくれた。{compLabel}のタイトルをサポーターと分かち合えることを心から嬉しく思う。",
+          "苦しい時間帯も規律を崩さず戦い抜いた結果だ。{oppName}相手の{myScore}-{oppScore}、この栄冠を次の飛躍へ繋げよう。"
+        ]
+      }
+    },
+    "post_match_win_big": {
+      "vars": [
+        "oppName",
+        "myScore",
+        "oppScore"
+      ],
+      "defaults": {
+        "oppName": "対戦相手",
+        "myScore": "3",
+        "oppScore": "0"
+      },
+      "variants": {
+        "default": [
+          "{oppName}相手に{myScore}-{oppScore}。練習で積み上げた攻撃の形が完璧にハマった会心のゲームだった。",
+          "攻守の切り替えと決定力が際立った90分だ。この勢いを保ちつつ、次節へ向けて気持ちを引き締め直そう。",
+          "選手たちの集中力が途切れなかったことが{myScore}-{oppScore}という点差に表れている。素晴らしい内容だった。"
+        ]
+      }
+    },
+    "post_match_win": {
+      "vars": [
+        "oppName",
+        "myScore",
+        "oppScore"
+      ],
+      "defaults": {
+        "oppName": "対戦相手",
+        "myScore": "1",
+        "oppScore": "0"
+      },
+      "variants": {
+        "default": [
+          "{oppName}との難しい試合を{myScore}-{oppScore}で勝ち切れたのは大きい。細部の課題を修正して次へ進もう。",
+          "勝負どころで集中力を保ち、勝ち点3を掴み取ってくれた選手たちを称えたい。",
+          "完璧ではない時間帯もあったが、結果を持ち帰れたことが何より重要だ。疲労を抜いて次節に備える。",
+          "チーム全体で粘り強く戦い抜いた勝利だ。{oppName}戦の自信をそのまま次の90分へ繋げたい。"
+        ]
+      }
+    },
+    "post_match_draw": {
+      "vars": [
+        "oppName",
+        "myScore",
+        "oppScore"
+      ],
+      "defaults": {
+        "oppName": "対戦相手",
+        "myScore": "1",
+        "oppScore": "1"
+      },
+      "variants": {
+        "default": [
+          "{oppName}相手に{myScore}-{oppScore}のドロー。勝ち切れなかった悔しさは残るが、最低限の勝ち点は確保できた。",
+          "決定機の質をもう一段上げられれば勝ち点3に届いた試合だ。トレーニングでフィニッシュを磨き直す。",
+          "一進一退の攻防だった。負けなかった粘り強さを前向きに捉え、次節で確実に勝利を掴みたい。",
+          "互いに強度が高い90分だった。ここで得た勝ち点1を無駄にしないよう、次戦の準備に入る。"
+        ]
+      }
+    },
+    "post_match_loss": {
+      "vars": [
+        "oppName",
+        "myScore",
+        "oppScore"
+      ],
+      "defaults": {
+        "oppName": "対戦相手",
+        "myScore": "0",
+        "oppScore": "1"
+      },
+      "variants": {
+        "default": [
+          "{oppName}戦（{myScore}-{oppScore}）の結果は重く受け止めている。責任は私にある。すぐ映像を見直し、次節で必ず修正する。",
+          "勝負の分かれ目で相手に上回られた。選手たちは下を向く必要はない、戦術と球際の強度を立て直してやり返す。",
+          "悔しい敗戦だが、課題は明確に見えている。メンバーのコンディションを点検し、次戦で結果を出すことに集中しよう。",
+          "サポーターに申し訳ない結果となった。この敗戦を糧に、チーム全体で基準をもう一段引き上げる。"
+        ]
+      }
+    }
+  }
+}

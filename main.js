@@ -86,7 +86,7 @@ function checkAndShowManagerTrustCrisis() {
               speaker: mgrSpeaker,
               topic: '緊急会談 結果',
               title: `${mgr.name}監督の返答`,
-              speech: `現場の全権を再び任せていただき感謝します。${mgr.preferredFormation}（${tacName}）の軸を徹底し、次の試合から結果で信頼に応えてみせます。`
+              speech: pickRoleDialogueText('manager', 'trust_crisis_reconcile', { formation: mgr.preferredFormation, tacticLabel: tacName }, `現場の全権を再び任せていただき感謝します。${mgr.preferredFormation}（${tacName}）の軸を徹底し、次の試合から結果で信頼に応えてみせます。`)
             });
           }
         }
@@ -7936,7 +7936,20 @@ function submitNegotiationOffer() {
 
       session.completed = true;
       session.statusType = 'success';
-      session.statusMessage = `【合意・契約更新完了】#${target.squadNumber || '-'} ${target.name} は提示条件（週給 ${formatWage(Math.max(5, Math.round(session.offeredSalary / 52)))} ／ ${session.offeredYears}年契約）に快く合意し、契約更新サインを完了しました！（残契約：${newContractYears}年）`;
+      const agreedWageStr = formatWage(Math.max(5, Math.round(session.offeredSalary / 52)));
+      const renewalTone = getPlayerDialogueTone(target);
+      const renewalFallback = renewalTone === 'young'
+        ? `ありがとうございます！${playerClub.name}でさらに成長したいので、${session.offeredYears}年延長・週給${agreedWageStr}の条件で喜んでサインしました！`
+        : (renewalTone === 'veteran'
+          ? `これまでの経験と貢献を評価していただき感謝します。${session.offeredYears}年延長の新契約にサインしました。これからもピッチ内外でチームを支えます。`
+          : `${playerClub.name}の評価に感謝します。週給${agreedWageStr}・${session.offeredYears}年延長の条件でサインしました。これからもピッチの結果で応えます。`);
+      session.statusMessage = pickRoleDialogueText(
+        'player',
+        'contract_renewal_agreed',
+        { clubName: playerClub.name, wageText: agreedWageStr, offeredYears: session.offeredYears, newContractYears },
+        renewalFallback,
+        { tone: renewalTone }
+      );
       gameState.facilityFeedback = `【契約更新合意】#${target.squadNumber || '-'} ${target.name} と週給 ${formatWage(Math.max(5, Math.round(session.offeredSalary / 52)))}（${session.offeredYears}年契約締結 / 残り${newContractYears}年）で契約を更新しました。`;
       if (typeof addNewsItem === 'function') {
         addNewsItem({
@@ -7959,6 +7972,32 @@ function submitNegotiationOffer() {
       }
       const renewalOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(target) : '-';
       const renewalWage = formatWage(Math.max(5, Math.round(session.offeredSalary / 52)));
+      const renewalReplySpeech = session.statusMessage;
+      const renewalDetailHtml = `
+        <div class="gm-report-next-bar">
+          <span class="gm-report-next-label">更新条件</span>
+          <span class="gm-report-next-val mono">週給 ${escapeCommHtml(renewalWage)} · ${session.offeredYears}年延長（残契約 ${newContractYears}年）</span>
+        </div>`;
+      const showRenewalReplyAfterCin = () => {
+        if (typeof closeNegotiationModal === 'function') closeNegotiationModal();
+        if (typeof showConsultationReplyModal === 'function') {
+          showConsultationReplyModal({
+            speaker: {
+              kind: 'player',
+              person: target,
+              name: target.fullName || target.name,
+              roleLabel: `#${target.squadNumber || '-'} ${target.pos || target.primaryPosition || 'MF'}`,
+              club: playerClub
+            },
+            topic: '契約更新 合意',
+            title: `${target.fullName || target.name} のコメント`,
+            speech: renewalReplySpeech,
+            detailHtml: renewalDetailHtml
+          });
+        }
+      };
+      renderNegotiationModal();
+      renderAll();
       const playedRenewalCin = typeof CinematicOverlay !== 'undefined' && CinematicOverlay && CinematicOverlay.enqueue({
         type: 'contract_renewal',
         tier: 'normal',
@@ -7975,10 +8014,11 @@ function submitNegotiationOffer() {
         ],
         sfx: 'sfx_deal',
         durationMs: 2400
-      });
-      if (!playedRenewalCin && typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('sfx_deal');
-      renderNegotiationModal();
-      renderAll();
+      }, showRenewalReplyAfterCin);
+      if (!playedRenewalCin) {
+        if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('sfx_deal');
+        showRenewalReplyAfterCin();
+      }
       return;
     }
 
@@ -7990,12 +8030,20 @@ function submitNegotiationOffer() {
       target.contractYears = Math.min(target.contractYears, 1);
       session.completed = true;
       session.statusType = 'error';
-      session.statusMessage = `【交渉決裂・打ち切り】2度目の低額オファー（提示 ${formatWage(Math.max(5, Math.round(session.offeredSalary / 52)))}）に対し、#${target.squadNumber || '-'} ${target.name} 陣営が態度を硬化させ交渉打ち切りを通告しました。オフシーズンにフリー移籍での退団が確定しました。`;
+      const failedWageStr = formatWage(Math.max(5, Math.round(session.offeredSalary / 52)));
+      session.statusMessage = pickRoleDialogueText(
+        'player',
+        'contract_renewal_failed',
+        { offeredWageText: failedWageStr },
+        `「2度続けて${failedWageStr}という提示では、これ以上話し合っても平行線です。今契約満了をもって退団します。」`,
+        { tone: getPlayerDialogueTone(target) }
+      );
       gameState.facilityFeedback = `【契約交渉決裂】#${target.squadNumber || '-'} ${target.name} との契約延長交渉が決裂しました（オフにフリー流出確定）。`;
       if (typeof generateEventSnsReactions === 'function') {
         generateEventSnsReactions('contract_refused', { club: playerClub, player: target });
       }
     } else {
+      const prevOfferedWageStr = formatWage(Math.max(5, Math.round(session.offeredSalary / 52)));
       const raisedSalary = Math.round((session.demandedSalary * 1.08) / 50) * 50;
       const raisedWage = Math.max(5, Math.round(raisedSalary / 52));
       target.demandedSalary = raisedSalary;
@@ -8003,7 +8051,13 @@ function submitNegotiationOffer() {
       session.offeredSalary = raisedSalary;
       session.offeredWage = raisedWage;
       session.statusType = 'warn';
-      session.statusMessage = `【不満・保留（要求引き上げ ／ 残り交渉機会1回）】代理人：「提示額（${formatWage(Math.max(5, Math.round(session.offeredSalary / 52)))}）は当方の評価と乖離しています。」態度が硬化し、要求週給が ${formatWage(raisedWage)} へ引き上げられました。次回の提示で合意できない場合、交渉は決裂します。`;
+      session.statusMessage = pickRoleDialogueText(
+        'player',
+        'contract_renewal_warn',
+        { offeredWageText: prevOfferedWageStr, raisedWageText: formatWage(raisedWage) },
+        `「提示いただいた週給${prevOfferedWageStr}は私の評価と開きがあります。誠意を示していただけるなら${formatWage(raisedWage)}を希望します。」（残り交渉機会1回）`,
+        { tone: getPlayerDialogueTone(target) }
+      );
     }
 
     renderNegotiationModal();
@@ -8072,8 +8126,8 @@ function submitNegotiationOffer() {
       session.completed = true;
       session.statusType = 'error';
       session.statusMessage = tooLow
-        ? `【個人交渉決裂】提示週給（${formatWage(offeredWage)}）が希望水準から大きく乖離しているため、${target.name} 陣営は交渉を打ち切りました。`
-        : `【個人交渉決裂】${session.maxRounds || 3}回の交渉でも条件が折り合わず、${target.name} との獲得交渉は破談となりました。`;
+        ? pickRoleDialogueText('player', 'transfer_terms_failed_low', { offeredWageText: formatWage(offeredWage) }, `「週給${formatWage(offeredWage)}は私の希望水準とかけ離れています。申し訳ありませんが、この移籍話は白紙にさせてください。」`, { tone: getPlayerDialogueTone(target) })
+        : pickRoleDialogueText('player', 'transfer_terms_failed_rounds', { maxRounds: session.maxRounds || 3 }, `「${session.maxRounds || 3}回の話し合いでも条件が折り合いませんでした。ご縁がなかったということで交渉を終了します。」`, { tone: getPlayerDialogueTone(target) });
       addDailyLog(`【個人交渉決裂】${target.name} との個人条件交渉が決裂し、移籍は破談となりました。`);
       updateMarketBadges();
       renderNegotiationModal();
@@ -8092,7 +8146,13 @@ function submitNegotiationOffer() {
     session.offeredSalary = nextCounterWage * 52;
     const rem = Math.max(1, (session.maxRounds || 3) - session.failCount);
     session.statusType = 'warn';
-    session.statusMessage = `【条件再提示（残り${rem}回）】提示週給 ${formatWage(offeredWage)} に対し、選手側は ${formatWage(nextCounterWage)}（${session.demandedYears}年契約）を要求しています。`;
+    session.statusMessage = pickRoleDialogueText(
+      'player',
+      'transfer_terms_counter',
+      { offeredWageText: formatWage(offeredWage), nextCounterWageText: formatWage(nextCounterWage), demandedYears: session.demandedYears, rem },
+      `「移籍には前向きですが、週給${formatWage(offeredWage)}では少し足りません。${formatWage(nextCounterWage)}・${session.demandedYears}年契約なら合意できます。」（残り${rem}回）`,
+      { tone: getPlayerDialogueTone(target) }
+    );
     renderNegotiationModal();
     return;
   }
@@ -8221,8 +8281,8 @@ function submitNegotiationOffer() {
       session.completed = true;
       session.statusType = 'error';
       session.statusMessage = tooLowDirect
-        ? `【交渉決裂】提示週給（${formatWage(offeredWage)}）が希望水準から大きく乖離しているため、${target.name} 陣営は交渉を打ち切りました。`
-        : `【交渉決裂】3回の交渉でも合意に至らなかったため、${target.name} 陣営は交渉を打ち切りました。`;
+        ? pickRoleDialogueText('player', 'direct_terms_failed', { offeredWageText: formatWage(offeredWage) }, `「週給${formatWage(offeredWage)}では希望条件と折り合いません。今回は交渉を打ち切らせていただきます。」`, { tone: getPlayerDialogueTone(target) })
+        : pickRoleDialogueText('player', 'transfer_terms_failed_rounds', { maxRounds: 3 }, `「3回の話し合いでも条件が折り合いませんでした。ご縁がなかったということで交渉を終了します。」`, { tone: getPlayerDialogueTone(target) });
       addDailyLog(`【交渉決裂】${target.name} との獲得交渉が破談となりました。`);
       renderNegotiationModal();
       renderAll();
@@ -8237,7 +8297,13 @@ function submitNegotiationOffer() {
     session.offeredWage = nextCounterWage;
     session.offeredSalary = nextCounterWage * 52;
     session.statusType = 'warn';
-    session.statusMessage = `【条件再提示（残り${3 - session.failCount}回）】提示週給 ${formatWage(offeredWage)} に対し、選手側は ${formatWage(nextCounterWage)} を希望しています。`;
+    session.statusMessage = pickRoleDialogueText(
+      'player',
+      'direct_terms_counter',
+      { offeredWageText: formatWage(offeredWage), nextCounterWageText: formatWage(nextCounterWage), rem: Math.max(1, 3 - session.failCount) },
+      `「加入の意思はありますが、週給${formatWage(offeredWage)}では納得できません。${formatWage(nextCounterWage)}をご検討いただけませんか。」（残り${Math.max(1, 3 - session.failCount)}回）`,
+      { tone: getPlayerDialogueTone(target) }
+    );
     renderNegotiationModal();
     return;
   }
@@ -8907,6 +8973,28 @@ function completeOutgoingTransferSigning(offerId) {
     const preOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(target) : 70;
     const isStarPre = Number(preOvr) >= 82;
     const isMarqueePre = Number(preOvr) >= 80;
+    const showPreContractGreeting = () => {
+      if (typeof showConsultationReplyModal !== 'function') return;
+      const preSpeech = pickRoleDialogueText(
+        'player',
+        'signing_agreed_pre_contract',
+        { clubName: playerClub.name, offeredYears: offer.offeredYears || 3 },
+        `来季から${playerClub.name}でプレーできることを心から楽しみにしています。合流までの期間も万全の準備を整えて向かいます。`,
+        { tone: getPlayerDialogueTone(target) }
+      );
+      showConsultationReplyModal({
+        speaker: {
+          kind: 'player',
+          person: target,
+          name: target.fullName || target.name,
+          roleLabel: `来季加入内定 · ${target.pos || target.primaryPosition || 'MF'}`,
+          club: playerClub
+        },
+        topic: '事前合意 締結',
+        title: `${target.fullName || target.name} からのメッセージ`,
+        speech: preSpeech
+      });
+    };
     const playedPreCin = typeof CinematicOverlay !== 'undefined' && CinematicOverlay && CinematicOverlay.enqueue({
       type: 'player_signing',
       tier: 'major',
@@ -8926,8 +9014,11 @@ function completeOutgoingTransferSigning(offerId) {
       ],
       sfx: (isStarPre || isMarqueePre) ? 'jingle_awaken' : 'sfx_deal',
       durationMs: isMarqueePre ? 2900 : 2600
-    });
-    if (!playedPreCin && typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('sfx_deal');
+    }, showPreContractGreeting);
+    if (!playedPreCin) {
+      if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('sfx_deal');
+      showPreContractGreeting();
+    }
     if (typeof generateEventSnsReactions === 'function') {
       generateEventSnsReactions('player_signing', { club: playerClub, player: target, dealType: 'pre_contract', fee: 0 });
     }
@@ -9200,9 +9291,50 @@ function completeOutgoingTransferSigning(offerId) {
     ? `週給 ${offer.loanCoveragePercent || 100}%`
     : (dealType === 'free_agent' ? '£0 (無所属)' : formatMoney(offer.offeredFee || 0));
   const triggerMarqueePressAfterSign = () => {
-    if (isMarqueeSign && typeof maybeTriggerPressConference === 'function') {
-      maybeTriggerPressConference('marquee_signing', { player: target, fee: offer.offeredFee || 0 });
+    const runPressIfNeeded = () => {
+      if (isMarqueeSign && typeof maybeTriggerPressConference === 'function') {
+        maybeTriggerPressConference('marquee_signing', { player: target, fee: offer.offeredFee || 0 });
+      }
+    };
+    if (typeof showConsultationReplyModal === 'function') {
+      const signDlgKey = dealType === 'loan'
+        ? 'signing_agreed_loan'
+        : (dealType === 'free_agent' ? 'signing_agreed_free_agent' : 'signing_agreed_buy');
+      const signFallback = dealType === 'loan'
+        ? `期限付き移籍の機会をいただきありがとうございます。背番号#${target.squadNumber || '-'}として${playerClub.name}の力になれるよう全力を尽くします。`
+        : `${playerClub.name}の一員になれて光栄です。背番号#${target.squadNumber || '-'}に恥じないプレーでチームの勝利に貢献します。`;
+      const signSpeech = pickRoleDialogueText(
+        'player',
+        signDlgKey,
+        {
+          clubName: playerClub.name,
+          squadNumber: target.squadNumber || '-',
+          offeredYears: target.contractYears || offer.offeredYears || 2
+        },
+        signFallback,
+        { tone: getPlayerDialogueTone(target) }
+      );
+      const signTopic = dealType === 'loan'
+        ? 'レンタル加入 挨拶'
+        : (dealType === 'free_agent' ? 'フリー加入 挨拶' : '新加入 挨拶');
+      showConsultationReplyModal({
+        speaker: {
+          kind: 'player',
+          person: target,
+          name: target.fullName || target.name,
+          roleLabel: `#${target.squadNumber || '-'} ${target.pos || target.primaryPosition || 'MF'}`,
+          club: playerClub
+        },
+        topic: signTopic,
+        title: `${target.fullName || target.name} 加入コメント`,
+        speech: signSpeech,
+        actions: isMarqueeSign
+          ? [{ label: '確認（入団会見へ）', className: 'btn btn-primary', onClick: runPressIfNeeded }]
+          : null
+      });
+      return;
     }
+    runPressIfNeeded();
   };
   const playedSignCin = typeof CinematicOverlay !== 'undefined' && CinematicOverlay && CinematicOverlay.enqueue({
     type: 'player_signing',
@@ -28929,7 +29061,7 @@ function buildManagerConsultation(club) {
         senderName: `${mgr.name} 監督`,
         topic: '起用法相談',
         title: `${mgr.name}監督：スタメン起用の見直し提案`,
-        speech: `GM、次戦に向けて相談がある。${troubledStarter.fullName || troubledStarter.name} は${reasonTxt}ため、${slotPos} に対応できる ${candidate.fullName || candidate.name}（${candidate.pos}）を先発に抜擢させてくれないか。`,
+        speech: pickRoleDialogueText('manager', 'consult_troubled_starter', { outName: troubledStarter.fullName || troubledStarter.name, reasonTxt, slotPos, inName: candidate.fullName || candidate.name, inPos: candidate.pos }, `GM、次戦に向けて相談がある。${troubledStarter.fullName || troubledStarter.name} は${reasonTxt}ため、${slotPos} に対応できる ${candidate.fullName || candidate.name}（${candidate.pos}）を先発に抜擢させてくれないか。`),
         dutyTitle: `${mgr.name}監督の起用法相談`,
         dutyDesc: `${candidate.name} の先発抜擢について回答待ち`,
         outPlayerId: troubledStarter.id,
@@ -28971,7 +29103,7 @@ function buildManagerConsultation(club) {
         senderName: `${mgr.name} 監督`,
         topic: '起用法相談',
         title: `${mgr.name}監督：不振選手の先発入れ替え提案`,
-        speech: `GM、直近の試合で ${slumping.fullName || slumping.name}（直近平均 ${avgStr} / 調子 ${slumpPerf.form}）のパフォーマンスが上がってきていない。一度先発から外して、${slotPos} をこなせる ${candidate.fullName || candidate.name} にチャンスを与えたいのだがどうだろうか。`,
+        speech: pickRoleDialogueText('manager', 'consult_slump_starter', { outName: slumping.fullName || slumping.name, avgStr, form: slumpPerf.form, slotPos, inName: candidate.fullName || candidate.name }, `GM、直近の試合で ${slumping.fullName || slumping.name}（直近平均 ${avgStr} / 調子 ${slumpPerf.form}）のパフォーマンスが上がってきていない。一度先発から外して、${slotPos} をこなせる ${candidate.fullName || candidate.name} にチャンスを与えたいのだがどうだろうか。`),
         dutyTitle: `${mgr.name}監督の起用法相談`,
         dutyDesc: `${slumping.name} と ${candidate.name} の入れ替え相談`,
         outPlayerId: slumping.id,
@@ -28998,7 +29130,7 @@ function buildManagerConsultation(club) {
       senderName: `${mgr.name} 監督`,
       topic: '戦術・起用相談',
       title: `${mgr.name}監督：得意フォーメーションへの移行相談`,
-      speech: `GM、選手たちの持ち味を最大限に引き出すため、私の得意布陣「${mgr.preferredFormation} / ${tacLabel}」へ切り替えて戦いたい。フロントとして承認してもらえるだろうか。`,
+      speech: pickRoleDialogueText('manager', 'consult_formation_switch', { formation: mgr.preferredFormation, tacticLabel: tacLabel }, `GM、選手たちの持ち味を最大限に引き出すため、私の得意布陣「${mgr.preferredFormation} / ${tacLabel}」へ切り替えて戦いたい。フロントとして承認してもらえるだろうか。`),
       dutyTitle: `${mgr.name}監督の戦術・起用相談`,
       dutyDesc: `${mgr.preferredFormation} / ${tacLabel} への調整相談`,
       preferredFormation: mgr.preferredFormation,
@@ -29036,7 +29168,7 @@ function buildManagerConsultation(club) {
         senderName: `${mgr.name} 監督`,
         topic: '起用法相談',
         title: `${mgr.name}監督：${candidate.name}の先発テスト起用提案`,
-        speech: `GM、直近の練習で抜群の動きを見せている ${candidate.fullName || candidate.name}（${candidate.age}歳）を ${slotPos} の先発で試してみたい。抜擢を認めてもらえるか。`,
+        speech: pickRoleDialogueText('manager', 'consult_youth_callout', { inName: candidate.fullName || candidate.name, inAge: candidate.age, slotPos }, `GM、直近の練習で抜群の動きを見せている ${candidate.fullName || candidate.name}（${candidate.age}歳）を ${slotPos} の先発で試してみたい。抜擢を認めてもらえるか。`),
         dutyTitle: `${mgr.name}監督の起用法相談`,
         dutyDesc: `${candidate.name} の先発抜擢提案`,
         outPlayerId: replaceStarter.id,
@@ -29146,7 +29278,7 @@ function buildPlayerExitOrLoanRequest(club, forceType = null) {
       senderName: `${requester.name} (${requester.pos})`,
       topic: '退団希望の面談',
       title: `${fullName}：移籍・退団の申し出`,
-      speech: `GM、単刀直入にお話しします。今の状況では納得のいく出場機会を得られず、選手として新たな環境で勝負したいと考えています。移籍に向けて売却放出リストへ登録してもらえないでしょうか。`,
+      speech: pickRoleDialogueText('player', 'consult_transfer_req', {}, `GM、単刀直入にお話しします。今の状況では納得のいく出場機会を得られず、選手として新たな環境で勝負したいと考えています。移籍に向けて売却放出リストへ登録してもらえないでしょうか。`, { tone: getPlayerDialogueTone(requester) }),
       dutyTitle: `${requester.name} の退団希望面談`,
       dutyDesc: '売却放出リスト登録の可否について回答待ち',
       playerId: requester.id,
@@ -29164,7 +29296,7 @@ function buildPlayerExitOrLoanRequest(club, forceType = null) {
     senderName: `${requester.name} (${requester.pos})`,
     topic: 'レンタル移籍の希望',
     title: `${fullName}：期限付き移籍の申し出`,
-    speech: `GM、お時間よろしいでしょうか。今はベンチを温める試合が多く、成長のためには実戦経験を積むことが必要だと感じています。他クラブへ期限付きで移籍できるよう、レンタルリストに入れてもらえませんか。`,
+    speech: pickRoleDialogueText('player', 'consult_loan_req', {}, `GM、お時間よろしいでしょうか。今はベンチを温める試合が多く、成長のためには実戦経験を積むことが必要だと感じています。他クラブへ期限付きで移籍できるよう、レンタルリストに入れてもらえませんか。`, { tone: getPlayerDialogueTone(requester) }),
     dutyTitle: `${requester.name} のレンタル希望面談`,
     dutyDesc: 'レンタルリスト登録の可否について回答待ち',
     playerId: requester.id,
@@ -29250,7 +29382,7 @@ function buildPlayerConsultation(club) {
       senderName: `${outPosStarter.name} (${outPosStarter.pos})`,
       topic: '起用法の相談',
       title: `${outPosStarter.fullName || outPosStarter.name}：本職ポジションでの起用要望`,
-      speech: `GM、今お時間よろしいでしょうか。現在は ${curPos} を任されていますが、自分の持ち味を最も発揮できるのは本職の ${outPosStarter.pos} です。次戦から本職ポジションでプレーさせてもらえませんか。`,
+      speech: pickRoleDialogueText('player', 'consult_position_req', { curPos, mainPos: outPosStarter.pos }, `GM、今お時間よろしいでしょうか。現在は ${curPos} を任されていますが、自分の持ち味を最も発揮できるのは本職の ${outPosStarter.pos} です。次戦から本職ポジションでプレーさせてもらえませんか。`, { tone: getPlayerDialogueTone(outPosStarter) }),
       dutyTitle: `${outPosStarter.name} の起用法要望`,
       dutyDesc: `本職 ${outPosStarter.pos} 起用の調整要望`,
       playerId: outPosStarter.id,
@@ -29294,7 +29426,7 @@ function buildPlayerConsultation(club) {
           senderName: `${requester.name} (${requester.pos})`,
           topic: '出場機会の相談',
           title: `${requester.fullName || requester.name}：出場機会への不満`,
-          speech: `GM、正直に話させてください。ここまで思うように試合に絡めておらず、自分の力を示す場が足りません。途中出場からでも構わないので、起用を増やしてもらえないでしょうか。`,
+          speech: pickRoleDialogueText('player', 'consult_playtime_sub', {}, `GM、正直に話させてください。ここまで思うように試合に絡めておらず、自分の力を示す場が足りません。途中出場からでも構わないので、起用を増やしてもらえないでしょうか。`, { tone: getPlayerDialogueTone(requester) }),
           dutyTitle: `${requester.name} の出場機会相談`,
           dutyDesc: `出場機会についての面談`,
           playerId: requester.id,
@@ -29333,7 +29465,7 @@ function buildPlayerConsultation(club) {
           senderName: `${requester.name} (${requester.pos})`,
           topic: '起用法の相談',
           title: `${requester.fullName || requester.name}：先発メンバー入り直訴`,
-          speech: `GM、直接お話ししたいことがあります。今は控えに回っていますが、身体のキレも集中力も万全です。チームを勝利へ導く準備はできているので、次の試合でスタメンを任せてください。`,
+          speech: pickRoleDialogueText('player', 'consult_playtime_starter', {}, `GM、直接お話ししたいことがあります。今は控えに回っていますが、身体のキレも集中力も万全です。チームを勝利へ導く準備はできているので、次の試合でスタメンを任せてください。`, { tone: getPlayerDialogueTone(requester) }),
           dutyTitle: `${requester.name} の先発起用要望`,
           dutyDesc: `スタメン出場機会についての面談`,
           playerId: requester.id,
@@ -29406,7 +29538,7 @@ function buildCoachConsultation(club) {
         senderName: `${entry.coach.name} ${entry.roleLabel}`,
         topic: '攻撃陣の起用提案',
         title: `${entry.coach.name} ${entry.roleLabel}：前線の活性化提案`,
-        speech: `GM、攻撃練習でのキレを見る限り、${slotPos} には ${candidate.fullName || candidate.name} を起用する方が得点の匂いがします。次戦の先発で試してみませんか。`,
+        speech: pickRoleDialogueText('coach', 'consult_attack_pick', { slotPos, inName: candidate.fullName || candidate.name }, `GM、攻撃練習でのキレを見る限り、${slotPos} には ${candidate.fullName || candidate.name} を起用する方が得点の匂いがします。次戦の先発で試してみませんか。`),
         dutyTitle: `${entry.coach.name}コーチの起用提案`,
         dutyDesc: `${candidate.name} の先発起用について回答待ち`,
         outPlayerId: targetStarter.id,
@@ -29440,7 +29572,7 @@ function buildCoachConsultation(club) {
         senderName: `${entry.coach.name} ${entry.roleLabel}`,
         topic: '守備陣の起用提案',
         title: `${entry.coach.name} ${entry.roleLabel}：守備ラインのテコ入れ提案`,
-        speech: `GM、最終ラインの安定感を高めるため、${slotPos} に ${candidate.fullName || candidate.name} を入れてみるべきです。対人守備の強度が一段上がります。`,
+        speech: pickRoleDialogueText('coach', 'consult_defense_pick', { slotPos, inName: candidate.fullName || candidate.name }, `GM、最終ラインの安定感を高めるため、${slotPos} に ${candidate.fullName || candidate.name} を入れてみるべきです。対人守備の強度が一段上がります。`),
         dutyTitle: `${entry.coach.name}コーチの起用提案`,
         dutyDesc: `${candidate.name} の先発起用について回答待ち`,
         outPlayerId: targetStarter.id,
@@ -29473,7 +29605,7 @@ function buildCoachConsultation(club) {
         senderName: `${entry.coach.name} ${entry.roleLabel}`,
         topic: 'コンディション管理相談',
         title: `${entry.coach.name} ${entry.roleLabel}：主力の休養とローテ提案`,
-        speech: `GM、${tiredStarter.fullName || tiredStarter.name} に連戦の疲労が蓄積しています。故障を防ぐためにも次戦は休ませ、${slotPos} に対応できる ${candidate.fullName || candidate.name} を先発させましょう。`,
+        speech: pickRoleDialogueText('coach', 'consult_fitness_rest', { outName: tiredStarter.fullName || tiredStarter.name, slotPos, inName: candidate.fullName || candidate.name }, `GM、${tiredStarter.fullName || tiredStarter.name} に連戦の疲労が蓄積しています。故障を防ぐためにも次戦は休ませ、${slotPos} に対応できる ${candidate.fullName || candidate.name} を先発させましょう。`),
         dutyTitle: `${entry.coach.name}コーチのローテ提案`,
         dutyDesc: `${tiredStarter.name} の休養について回答待ち`,
         outPlayerId: tiredStarter.id,
@@ -29550,7 +29682,7 @@ function buildConflictArbitrationEvent(club) {
       senderName: `${mgr.name} 監督 × ${cEntry.coach.name} ${cEntry.roleLabel}`,
       topic: '意見対立の仲裁',
       title: '起用方針の対立',
-      speech: `GM、次節の先発起用で ${cEntry.coach.name} ${cEntry.roleLabel} と意見が割れています。どちらを採るかご判断ください。`,
+      speech: pickRoleDialogueText('manager', 'conflict_lineup', { coachName: cEntry.coach.name, coachRoleLabel: cEntry.roleLabel }, `GM、次節の先発起用で ${cEntry.coach.name} ${cEntry.roleLabel} と意見が割れています。どちらを採るかご判断ください。`),
       dutyTitle: '監督・コーチの起用対立仲裁',
       dutyDesc: `${mgr.name}監督と${cEntry.coach.name}の起用方針を裁定`,
       coachId: cEntry.coach.id,
@@ -29580,7 +29712,7 @@ function buildConflictArbitrationEvent(club) {
       senderName: `${mgr.name} 監督 × ${tacEntry.coach.name} ${tacEntry.roleLabel}`,
       topic: '意見対立の仲裁',
       title: '戦術調整の対立',
-      speech: `GM、次節の練習配分を巡って ${tacEntry.coach.name} ${tacEntry.roleLabel} と意見が一致していません。方針をご判断ください。`,
+      speech: pickRoleDialogueText('manager', 'conflict_tactics', { coachName: tacEntry.coach.name, coachRoleLabel: tacEntry.roleLabel }, `GM、次節の練習配分を巡って ${tacEntry.coach.name} ${tacEntry.roleLabel} と意見が一致していません。方針をご判断ください。`),
       dutyTitle: '監督・コーチの戦術対立仲裁',
       dutyDesc: `${mgr.name}監督と${tacEntry.coach.name}の調整方針を裁定`,
       coachId: tacEntry.coach.id,
@@ -29611,7 +29743,7 @@ function buildConflictArbitrationEvent(club) {
     senderName: `${mgr.name} 監督 × ${fEntry.coach.name} ${fEntry.roleLabel}`,
     topic: '意見対立の仲裁',
     title: '調整方針の対立',
-    speech: `GM、次節に向けた調整メニューで ${fEntry.coach.name} ${fEntry.roleLabel} と意見が割れています。どちらを優先すべきかご判断ください。`,
+    speech: pickRoleDialogueText('manager', 'conflict_fitness', { coachName: fEntry.coach.name, coachRoleLabel: fEntry.roleLabel }, `GM、次節に向けた調整メニューで ${fEntry.coach.name} ${fEntry.roleLabel} と意見が割れています。どちらを優先すべきかご判断ください。`),
     dutyTitle: '監督・コーチの調整方針仲裁',
     dutyDesc: `強度維持か疲労軽減か、次節前に裁定`,
     coachId: fEntry.coach.id,
@@ -29665,6 +29797,29 @@ function buildLineupConsultationCandidate(club, forceType = null) {
     recordRecentConsultedPlayer(result.inPlayerId || result.playerId);
   }
   return result;
+}
+
+function getPlayerDialogueTone(player) {
+  if (!player) return 'default';
+  if (player.isCaptain) return 'captain';
+  const age = Number(player.age || 24);
+  if (age <= 21) return 'young';
+  if (age >= 30) return 'veteran';
+  return 'default';
+}
+
+function pickRoleDialogueText(role, key, vars = {}, fallback = '', options = {}) {
+  if (
+    typeof DialogueStore !== 'undefined' &&
+    DialogueStore &&
+    typeof DialogueStore.pickText === 'function' &&
+    DialogueStore.hasPack(role) &&
+    DialogueStore.getEntry(role, key)
+  ) {
+    const picked = DialogueStore.pickText(role, key, vars, { ...options, fallback });
+    if (picked) return picked;
+  }
+  return fallback;
 }
 
 function showConsultationReplyModal(reply) {
@@ -29742,7 +29897,7 @@ function resolveLineupConsultationDecision(consultation, decision) {
         speaker: mgrSpeaker,
         topic: '裁定への返答',
         title: `${mgr ? mgr.name : '監督'}監督の返答`,
-        speech: `GMのご判断に感謝します。私のやり方を信じて任せていただいた以上、次の試合では結果で応えてみせます。${consultation.coachName || 'コーチ'}にも意図は共有しておきます。`
+        speech: pickRoleDialogueText('manager', 'conflict_reply_accept_mgr', { coachName: consultation.coachName || 'コーチ' }, `GMのご判断に感謝します。私のやり方を信じて任せていただいた以上、次の試合では結果で応えてみせます。${consultation.coachName || 'コーチ'}にも意図は共有しておきます。`)
       };
     } else if (decision === 'coach' || decision === 'decline') {
       if (mgr) mgr.trust = Math.max(15, (mgr.trust ?? 75) - 3);
@@ -29756,7 +29911,7 @@ function resolveLineupConsultationDecision(consultation, decision) {
           speaker: coachSpeaker,
           topic: '裁定への返答',
           title: `${consultation.coachName || 'コーチ'}（${consultation.coachRoleLabel || 'フィジカルコーチ'}）の返答`,
-          speech: 'ご理解ありがとうございます。これで選手たちの疲労は着実に抜けていくはずです。万全のコンディションで次節に送り出します。'
+          speech: pickRoleDialogueText('coach', 'conflict_reply_fitness_accept', {}, 'ご理解ありがとうございます。これで選手たちの疲労は着実に抜けていくはずです。万全のコンディションで次節に送り出します。')
         };
       } else if (consultation.scenario === 'C3' && consultation.inPlayerId && consultation.outPlayerId) {
         const outP = club.players.find(p => p.id === consultation.outPlayerId);
@@ -29770,7 +29925,7 @@ function resolveLineupConsultationDecision(consultation, decision) {
             speaker: coachSpeaker,
             topic: '裁定への返答',
             title: `${consultation.coachName || 'コーチ'}（${consultation.coachRoleLabel || 'コーチ'}）の返答`,
-            speech: `ありがとうございます！${inP.name} の勢いは必ずチームの起爆剤になります。試合当日までに周囲との連係もしっかり詰めておきます。`
+            speech: pickRoleDialogueText('coach', 'conflict_reply_lineup_accept', { inName: inP.name }, `ありがとうございます！${inP.name} の勢いは必ずチームの起爆剤になります。試合当日までに周囲との連係もしっかり詰めておきます。`)
           };
         }
       } else {
@@ -29787,8 +29942,8 @@ function resolveLineupConsultationDecision(consultation, decision) {
           topic: '裁定への返答',
           title: `${consultation.coachName || 'コーチ'}（${consultation.coachRoleLabel || 'コーチ'}）の返答`,
           speech: isAtk
-            ? '承知しました。前線の崩しとフィニッシュの精度を徹底的に磨き上げて、次の試合で違いをお見せします。'
-            : '承知しました。守備ブロックの距離感と球際の強度を引き締め、簡単には崩れない陣形に仕上げます。'
+            ? pickRoleDialogueText('coach', 'conflict_reply_attack_accept', {}, '承知しました。前線の崩しとフィニッシュの精度を徹底的に磨き上げて、次の試合で違いをお見せします。')
+            : pickRoleDialogueText('coach', 'conflict_reply_defense_accept', {}, '承知しました。守備ブロックの距離感と球際の強度を引き締め、簡単には崩れない陣形に仕上げます。')
         };
       }
     } else if (decision === 'mediate') {
@@ -29809,7 +29964,7 @@ function resolveLineupConsultationDecision(consultation, decision) {
         speaker: mgrSpeaker,
         topic: '仲裁への返答',
         title: `${mgr ? mgr.name : '監督'}監督の返答`,
-        speech: `なるほど、双方の言い分を踏まえた現実的な折衷案ですね。${consultation.coachName || 'コーチ'}とも摺り合わせはつきました。この形でチームをまとめます。`
+        speech: pickRoleDialogueText('manager', 'conflict_reply_mediate', { coachName: consultation.coachName || 'コーチ' }, `なるほど、双方の言い分を踏まえた現実的な折衷案ですね。${consultation.coachName || 'コーチ'}とも摺り合わせはつきました。この形でチームをまとめます。`)
       };
     }
     renderAll();
@@ -29830,7 +29985,7 @@ function resolveLineupConsultationDecision(consultation, decision) {
           speaker: mgr ? { kind: 'manager', person: mgr, name: mgr.name, roleLabel: '監督', club } : null,
           topic: '相談への返答',
           title: `${mgr ? mgr.name : '監督'}監督の返答`,
-          speech: `ご承認ありがとうございます。${club.formation} への移行で選手たちの強みがより活きるはずです。すぐ練習に落とし込みます。`
+          speech: pickRoleDialogueText('manager', 'consult_reply_formation_accept', { formation: club.formation }, `ご承認ありがとうございます。${club.formation} への移行で選手たちの強みがより活きるはずです。すぐ練習に落とし込みます。`)
         };
       } else {
         const outP = club.players.find(p => p.id === consultation.outPlayerId);
@@ -29853,7 +30008,7 @@ function resolveLineupConsultationDecision(consultation, decision) {
             speaker: mgr ? { kind: 'manager', person: mgr, name: mgr.name, roleLabel: '監督', club } : null,
             topic: '相談への返答',
             title: `${mgr ? mgr.name : '監督'}監督の返答`,
-            speech: `ありがとうございます。${inP.name} には今すぐ先発の準備を始めるよう伝えます。必ず期待に応えてくれるはずです。`,
+            speech: pickRoleDialogueText('manager', 'consult_reply_lineup_accept', { inName: inP.name }, `ありがとうございます。${inP.name} には今すぐ先発の準備を始めるよう伝えます。必ず期待に応えてくれるはずです。`),
             actions: followActions
           };
         }
@@ -29872,7 +30027,7 @@ function resolveLineupConsultationDecision(consultation, decision) {
           speaker: coachSpeaker,
           topic: '提案への返答',
           title: `${consultation.coachName || 'コーチ'}（${consultation.coachRoleLabel || 'コーチ'}）の返答`,
-          speech: `ご採用ありがとうございます！${inP.name} も非常に張り切っています。次戦に向けて細部まで仕上げていきます。`
+          speech: pickRoleDialogueText('coach', 'consult_reply_accept', { inName: inP.name }, `ご採用ありがとうございます！${inP.name} も非常に張り切っています。次戦に向けて細部まで仕上げていきます。`)
         };
       }
     } else if (consultation.kind === 'player') {
@@ -29912,8 +30067,8 @@ function resolveLineupConsultationDecision(consultation, decision) {
             topic: '面談の返答',
             title: `${p.fullName || p.name} の返答`,
             speech: isTransferReq
-              ? 'ご理解いただきありがとうございます。他クラブからのオファーを待ちつつ、それまではチームの一員としてプロらしく振る舞います。'
-              : '背中を押していただきありがとうございます！実戦で結果を残して、さらに成長した姿をお見せできるよう全力を尽くします。'
+              ? pickRoleDialogueText('player', 'consult_reply_transfer_accept', {}, 'ご理解いただきありがとうございます。他クラブからのオファーを待ちつつ、それまではチームの一員としてプロらしく振る舞います。', { tone: getPlayerDialogueTone(p) })
+              : pickRoleDialogueText('player', 'consult_reply_loan_accept', {}, '背中を押していただきありがとうございます！実戦で結果を残して、さらに成長した姿をお見せできるよう全力を尽くします。', { tone: getPlayerDialogueTone(p) })
           };
         }
       } else if (consultation.scenario === 'P2') {
@@ -29935,7 +30090,7 @@ function resolveLineupConsultationDecision(consultation, decision) {
               speaker: mgrSpeaker,
               topic: '監督からの回答',
               title: `${mgr ? mgr.name : '監督'}監督の判断：本職配置を承認`,
-              speech: `GMから ${p.name} の要望を聞きました。${swapPartner.name} とのポジション入れ替えならチーム全体のバランスも保てるため、本職の ${p.pos} に戻すことにします。`
+              speech: pickRoleDialogueText('manager', 'player_pos_req_approve', { playerName: p.name, swapName: swapPartner.name, pos: p.pos }, `GMから ${p.name} の要望を聞きました。${swapPartner.name} とのポジション入れ替えならチーム全体のバランスも保てるため、本職の ${p.pos} に戻すことにします。`)
             };
           } else {
             p.morale = Math.max(25, (p.morale || 75) - 2);
@@ -29944,7 +30099,7 @@ function resolveLineupConsultationDecision(consultation, decision) {
               speaker: mgrSpeaker,
               topic: '監督からの回答',
               title: `${mgr ? mgr.name : '監督'}監督の判断：現行配置を維持`,
-              speech: `GM、${p.name} の気持ちは理解しましたが、現時点で ${p.pos} へ移すと他のポジションに無理が出ます。今はチーム事情を優先し、現行の配置で戦ってもらいます。`
+              speech: pickRoleDialogueText('manager', 'player_pos_req_reject', { playerName: p.name, pos: p.pos }, `GM、${p.name} の気持ちは理解しましたが、現時点で ${p.pos} へ移すと他のポジションに無理が出ます。今はチーム事情を優先し、現行の配置で戦ってもらいます。`)
             };
           }
         }
@@ -29971,8 +30126,8 @@ function resolveLineupConsultationDecision(consultation, decision) {
                 ? `${mgr ? mgr.name : '監督'}監督の判断：次戦1試合のテスト起用`
                 : `${mgr ? mgr.name : '監督'}監督の判断：先発抜擢を承認`,
               speech: isTrial
-                ? `GMの進言も一理あります。${evalRes.reasonText} まずは次の1試合だけ ${slotPos} でテスト起用して見極めましょう。`
-                : `GMから話を聞き、改めて状態や成績を見直しました。${evalRes.reasonText} 次戦は ${inP.name} をスタメンで起用します。`,
+                ? pickRoleDialogueText('manager', 'player_req_trial', { reasonText: evalRes.reasonText, slotPos }, `GMの進言も一理あります。${evalRes.reasonText} まずは次の1試合だけ ${slotPos} でテスト起用して見極めましょう。`)
+                : pickRoleDialogueText('manager', 'player_req_approve', { reasonText: evalRes.reasonText, inName: inP.name }, `GMから話を聞き、改めて状態や成績を見直しました。${evalRes.reasonText} 次戦は ${inP.name} をスタメンで起用します。`),
               actions: [
                 {
                   label: `${outP.name} のフォローへ進む`,
@@ -29988,7 +30143,7 @@ function resolveLineupConsultationDecision(consultation, decision) {
               speaker: mgrSpeaker,
               topic: '監督からの回答',
               title: `${mgr ? mgr.name : '監督'}監督の判断：まずは途中出場で起用`,
-              speech: `GMの伝達は受け止めましたが、${evalRes.reasonText} いきなり先発は変えず、まずはベンチから途中出場で勝負強さを見せてもらうつもりです。`
+              speech: pickRoleDialogueText('manager', 'player_req_sub', { reasonText: evalRes.reasonText }, `GMの伝達は受け止めましたが、${evalRes.reasonText} いきなり先発は変えず、まずはベンチから途中出場で勝負強さを見せてもらうつもりです。`)
             };
           } else {
             inP.morale = Math.min(100, Math.max(25, (inP.morale || 75) + (consultation.scenario === 'P3' ? -1 : -4)));
@@ -29997,7 +30152,7 @@ function resolveLineupConsultationDecision(consultation, decision) {
               speaker: mgrSpeaker,
               topic: '監督からの回答',
               title: `${mgr ? mgr.name : '監督'}監督の判断：起用提案を見送り`,
-              speech: `GM、今回はお受けできません。${evalRes.reasonText} ${inP.name} には練習からさらにアピールを続けてもらいます。`
+              speech: pickRoleDialogueText('manager', 'player_req_reject', { reasonText: evalRes.reasonText, inName: inP.name }, `GM、今回はお受けできません。${evalRes.reasonText} ${inP.name} には練習からさらにアピールを続けてもらいます。`)
             };
           }
         }
@@ -30011,7 +30166,7 @@ function resolveLineupConsultationDecision(consultation, decision) {
         speaker: { kind: 'manager', person: mgr, name: mgr.name, roleLabel: '監督', club },
         topic: '相談への返答',
         title: `${mgr.name}監督の返答`,
-        speech: '承知しました。フロントが現行布陣の継続を望むのであれば、このメンバーで最大限のパフォーマンスを引き出せるよう調整します。'
+        speech: pickRoleDialogueText('manager', 'consult_reply_decline', {}, '承知しました。フロントが現行布陣の継続を望むのであれば、このメンバーで最大限のパフォーマンスを引き出せるよう調整します。')
       };
     } else if (consultation.kind === 'coach') {
       const coachObj = findClubCoachById(club, consultation.coachId) || (getClubCoachEntries(club)[0] || {}).coach || null;
@@ -30021,7 +30176,7 @@ function resolveLineupConsultationDecision(consultation, decision) {
         speaker: coachSpeaker,
         topic: '提案への返答',
         title: `${consultation.coachName || 'コーチ'}（${consultation.coachRoleLabel || 'コーチ'}）の返答`,
-        speech: '分かりました。現場では引き続き控え組の状態も注視しつつ、今の方針に沿ってサポートを続けます。'
+        speech: pickRoleDialogueText('coach', 'consult_reply_decline', {}, '分かりました。現場では引き続き控え組の状態も注視しつつ、今の方針に沿ってサポートを続けます。')
       };
     } else if (consultation.kind === 'player') {
       const p = club.players.find(x => x.id === (consultation.inPlayerId || consultation.playerId));
@@ -30040,7 +30195,7 @@ function resolveLineupConsultationDecision(consultation, decision) {
             },
             topic: '面談の返答',
             title: `${p.fullName || p.name} の返答`,
-            speech: '……クラブの方針は分かりました。ただ、この状況が続くようであれば気持ちを切り替えるのは簡単ではありません。ピッチでの起用で示してほしいです。'
+            speech: pickRoleDialogueText('player', 'consult_reply_transfer_decline', {}, '……クラブの方針は分かりました。ただ、この状況が続くようであれば気持ちを切り替えるのは簡単ではありません。ピッチでの起用で示してほしいです。', { tone: getPlayerDialogueTone(p) })
           };
         } else if (consultation.scenario === 'P_LOAN_REQ') {
           p.morale = Math.max(20, (p.morale || 75) - 6);
@@ -30055,7 +30210,7 @@ function resolveLineupConsultationDecision(consultation, decision) {
             },
             topic: '面談の返答',
             title: `${p.fullName || p.name} の返答`,
-            speech: 'そうですか……チーム事情があるのは理解しますが、試合に出られない時間が長引くのは正直つらいです。練習からアピールを続けます。'
+            speech: pickRoleDialogueText('player', 'consult_reply_loan_decline', {}, 'そうですか……チーム事情があるのは理解しますが、試合に出られない時間が長引くのは正直つらいです。練習からアピールを続けます。', { tone: getPlayerDialogueTone(p) })
           };
         } else {
           p.morale = Math.max(20, (p.morale || 75) - 5);
@@ -30070,7 +30225,7 @@ function resolveLineupConsultationDecision(consultation, decision) {
             },
             topic: '面談の返答',
             title: `${p.fullName || p.name} の返答`,
-            speech: '……厳しい言葉ですが、言われたことは受け止めます。練習から見返して、自分の力でポジションを掴み取ってみせます。'
+            speech: pickRoleDialogueText('player', 'consult_reply_playtime_decline', {}, '……厳しい言葉ですが、言われたことは受け止めます。練習から見返して、自分の力でポジションを掴み取ってみせます。', { tone: getPlayerDialogueTone(p) })
           };
         }
       }
@@ -30487,6 +30642,25 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
       ? `入場${(matchData.commercialBreakdown.totalAttendance || 0).toLocaleString()}人(${matchData.commercialBreakdown.fillRatePct || 0}%) · チケット+${formatMoney(matchData.commercialBreakdown.ticketRevenueK)}`
       : (isHome ? '入場料・グッズ・放映' : 'アウェイ放映権料'));
   const fanDeltaCls = supportersDelta >= 0 ? 'accent-green' : 'text-danger';
+  const activeMgr = playerClub && playerClub.manager ? playerClub.manager : null;
+  let mgrPostLine = '';
+  if (activeMgr) {
+    const scoreDiff = myScore - oppScore;
+    const mgrPostKey = (userWon && isFinalReport)
+      ? 'post_match_win_final'
+      : (userWon && scoreDiff >= 3 ? 'post_match_win_big' : (userWon ? 'post_match_win' : (userDraw ? 'post_match_draw' : 'post_match_loss')));
+    const mgrPostFallback = userWon
+      ? `${oppName}戦（${myScore}-${oppScore}）を勝ち切れたのは大きい。次節へ向けて準備を進めよう。`
+      : (userDraw
+        ? `${oppName}相手に${myScore}-${oppScore}のドロー。課題を修正して次戦に備える。`
+        : `${oppName}戦（${myScore}-${oppScore}）の結果を重く受け止め、次節で必ず修正する。`);
+    mgrPostLine = pickRoleDialogueText(
+      'manager',
+      mgrPostKey,
+      { compLabel, oppName, myScore, oppScore },
+      mgrPostFallback
+    );
+  }
 
   showSecretaryModal({
     variant: 'match-report',
@@ -30543,6 +30717,21 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
       }
     ]
   });
+
+  if (activeMgr && mgrPostLine && typeof showConsultationReplyModal === 'function') {
+    showConsultationReplyModal({
+      speaker: {
+        kind: 'manager',
+        person: activeMgr,
+        name: activeMgr.name,
+        roleLabel: '監督',
+        club: playerClub
+      },
+      topic: matchData.isPreseason ? '試合後コメント（WCT）' : '試合後コメント',
+      title: `${activeMgr.name}監督の試合後コメント`,
+      speech: mgrPostLine
+    });
+  }
 
   if (!matchData.isPreseason) {
     if (typeof evaluateDramaPromisesAfterMatch === 'function') {
@@ -30765,6 +30954,14 @@ function presentDroppedStarterFollowupModal(club, outP, inP) {
           outP.fatigue = Math.max(0, (outP.fatigue || 0) - 6);
           addDailyLog(`【選手ケア】先発から外した #${outP.squadNumber || '-'} ${outP.name} に休養と期待を伝え、メンタルの落ち込みを抑えました。`);
           if (typeof renderAll === 'function') renderAll();
+          if (typeof showConsultationReplyModal === 'function') {
+            showConsultationReplyModal({
+              speaker: { kind: 'player', person: outP, name: outName, roleLabel: `#${outP.squadNumber || '-'} ${outP.pos}`, club },
+              topic: '選手フォロー 返答',
+              title: `${outName} の返答`,
+              speech: pickRoleDialogueText('player', 'dropped_followup_rest', { inName: inP ? inP.name : 'チームメイト' }, '「お気遣いありがとうございます。しっかり疲労を抜いて、次の出番に備えます。」', { tone: getPlayerDialogueTone(outP) })
+            });
+          }
         }
       },
       {
@@ -30775,6 +30972,14 @@ function presentDroppedStarterFollowupModal(club, outP, inP) {
           outP.morale = clamp((outP.morale || 70) - 3, 25, 100);
           addDailyLog(`【競争意識喚起】先発から外れた #${outP.squadNumber || '-'} ${outP.name} に練習での奮起を促しました（調子+5）。`);
           if (typeof renderAll === 'function') renderAll();
+          if (typeof showConsultationReplyModal === 'function') {
+            showConsultationReplyModal({
+              speaker: { kind: 'player', person: outP, name: outName, roleLabel: `#${outP.squadNumber || '-'} ${outP.pos}`, club },
+              topic: '選手フォロー 返答',
+              title: `${outName} の返答`,
+              speech: pickRoleDialogueText('player', 'dropped_followup_compete', { inName: inP ? inP.name : 'ライバル' }, '「分かりました。練習から結果を出して、自分の力でスタメンを取り返してみせます。」', { tone: getPlayerDialogueTone(outP) })
+            });
+          }
         }
       }
     ]
@@ -31010,8 +31215,8 @@ function submitGmLineupProposal(outIdOverride = null, inIdOverride = null, stanc
         topic: 'GM起用提案への回答',
         title: isTrial ? `${mgr.name}監督：次戦1試合のみテスト起用` : `${mgr.name}監督：提案を承認`,
         speech: isTrial
-          ? `GM、${evalRes.reasonText} 完全に納得したわけではありませんが、次の1試合だけ ${inP.name} を先発で試して結果を見てみましょう。`
-          : `GMのご提案に同意します。${evalRes.reasonText} 次戦に向けて ${inP.name} に先発の準備をさせます。`,
+          ? pickRoleDialogueText('manager', 'gm_proposal_trial', { reasonText: evalRes.reasonText, inName: inP.name }, `GM、${evalRes.reasonText} 完全に納得したわけではありませんが、次の1試合だけ ${inP.name} を先発で試して結果を見てみましょう。`)
+          : pickRoleDialogueText('manager', 'gm_proposal_approve', { reasonText: evalRes.reasonText, inName: inP.name }, `GMのご提案に同意します。${evalRes.reasonText} 次戦に向けて ${inP.name} に先発の準備をさせます。`),
         actions: [
           {
             label: `${outP.name} のフォローへ進む`,
@@ -31033,7 +31238,7 @@ function submitGmLineupProposal(outIdOverride = null, inIdOverride = null, stanc
         speaker: mgrSpeaker,
         topic: 'GM起用提案への回答',
         title: `${mgr.name}監督：まずは途中出場で起用`,
-        speech: `GMの狙いは分かりますが、${evalRes.reasonText} いきなり先発は代えず、次戦はベンチからの途中出場で試させてください。`,
+        speech: pickRoleDialogueText('manager', 'gm_proposal_sub', { reasonText: evalRes.reasonText }, `GMの狙いは分かりますが、${evalRes.reasonText} いきなり先発は代えず、次戦はベンチからの途中出場で試させてください。`),
         actions: [
           { label: '監督の起用方針を尊重する', className: 'btn btn-primary', onClick: () => { if (typeof renderAll === 'function') renderAll(); } },
           {
@@ -31062,7 +31267,7 @@ function submitGmLineupProposal(outIdOverride = null, inIdOverride = null, stanc
       speaker: mgrSpeaker,
       topic: 'GM起用提案への回答',
       title: `${mgr.name}監督：起用提案を拒否`,
-      speech: `GM、この入れ替えはお受けできません。${evalRes.reasonText}`,
+      speech: pickRoleDialogueText('manager', 'gm_proposal_reject', { reasonText: evalRes.reasonText }, `GM、この入れ替えはお受けできません。${evalRes.reasonText}`),
       actions: [
         {
           label: '監督の判断を尊重する',
@@ -31119,8 +31324,8 @@ function evaluateTrackedLineupProposalsAfterMatch(club, { suppressModal = false 
           topic: '抜擢結果への反応',
           title: `${mgr.name}監督：${inP.name} の活躍を称賛`,
           speech: item.forced
-            ? `GM、正直に認めます。強硬に推された ${inP.name} が評価 ${rating.toFixed(1)} の素晴らしい働きを見せてくれました。GMの眼力に脱帽です。`
-            : `先日の相談で起用を決めた ${inP.name} が評価 ${rating.toFixed(1)} と見事に応えてくれましたね。良い判断でした。`
+            ? pickRoleDialogueText('manager', 'tracked_praise_forced', { inName: inP.name, rating: rating.toFixed(1) }, `GM、正直に認めます。強硬に推された ${inP.name} が評価 ${rating.toFixed(1)} の素晴らしい働きを見せてくれました。GMの眼力に脱帽です。`)
+            : pickRoleDialogueText('manager', 'tracked_praise_normal', { inName: inP.name, rating: rating.toFixed(1) }, `先日の相談で起用を決めた ${inP.name} が評価 ${rating.toFixed(1)} と見事に応えてくれましたね。良い判断でした。`)
         });
       }
     } else if (rating < 6.0) {
@@ -31133,8 +31338,8 @@ function evaluateTrackedLineupProposalsAfterMatch(club, { suppressModal = false 
           topic: '抜擢結果への反応',
           title: `${mgr.name}監督：${inP.name} の起用について見解`,
           speech: item.forced
-            ? `GM、懸念していた通り ${inP.name} は評価 ${rating.toFixed(1)} とまだ荷が重かったようです。次戦は私の判断で元の基準に戻させてください。`
-            : `抜擢した ${inP.name} は評価 ${rating.toFixed(1)} と結果が出ませんでした。一度ベンチで落ち着かせることも検討しましょう。`
+            ? pickRoleDialogueText('manager', 'tracked_critique_forced', { inName: inP.name, rating: rating.toFixed(1) }, `GM、懸念していた通り ${inP.name} は評価 ${rating.toFixed(1)} とまだ荷が重かったようです。次戦は私の判断で元の基準に戻させてください。`)
+            : pickRoleDialogueText('manager', 'tracked_critique_normal', { inName: inP.name, rating: rating.toFixed(1) }, `抜擢した ${inP.name} は評価 ${rating.toFixed(1)} と結果が出ませんでした。一度ベンチで落ち着かせることも検討しましょう。`)
         });
       }
     } else {
@@ -39158,8 +39363,8 @@ function buildDramaConsultationEvent(club, preferredScenario = null) {
 
   if (chosen === 'D1_SLUMP_MEETING' && mgr) {
     const slumpIntro = lossStreak >= 2
-      ? `GM、公式戦${lossStreak}連敗と厳しい結果が続き、選手たちの間にも少し焦りが見え始めています。フロントとして今、現場へどのようなメッセージを送りますか？`
-      : `GM、これからの勝負どころを前に改めて現場の意思統一を図っておきたいと考えています。チームへのアプローチ方針をご指示ください。`;
+      ? pickRoleDialogueText('manager', 'drama_slump_intro_streak', { lossStreak }, `GM、公式戦${lossStreak}連敗と厳しい結果が続き、選手たちの間にも少し焦りが見え始めています。フロントとして今、現場へどのようなメッセージを送りますか？`)
+      : pickRoleDialogueText('manager', 'drama_slump_intro_normal', {}, `GM、これからの勝負どころを前に改めて現場の意思統一を図っておきたいと考えています。チームへのアプローチ方針をご指示ください。`);
     return {
       id: `consult_drama_d1_${Date.now()}`,
       kind: 'drama',
@@ -39194,7 +39399,7 @@ function buildDramaConsultationEvent(club, preferredScenario = null) {
       senderName: `${captain.fullName || captain.name}`,
       topic: 'ロッカールーム報告',
       title: `${captain.name}：ロッカールーム結束の確認`,
-      speech: `GM、少しお時間よろしいでしょうか。選手たちは次の試合へ向けてよくまとまっていますが、ここでクラブ首脳陣からの言葉をいただければさらに一体感が増すと思います。`,
+      speech: pickRoleDialogueText('player', 'drama_captain_unity', {}, `GM、少しお時間よろしいでしょうか。選手たちは次の試合へ向けてよくまとまっていますが、ここでクラブ首脳陣からの言葉をいただければさらに一体感が増すと思います。`, { tone: getPlayerDialogueTone(captain) }),
       dutyTitle: `${captain.name} との面談`,
       dutyDesc: 'チーム全体の士気・方針に対するメッセージ確認',
       detailRows: [
@@ -39220,7 +39425,7 @@ function buildDramaConsultationEvent(club, preferredScenario = null) {
       senderName: `${starTarget.fullName || starTarget.name}`,
       topic: '1on1 本音面談',
       title: `${starTarget.name}：今後のクラブ野心と去就面談`,
-      speech: `GM、最近他クラブからの関心を報じる記事が出て周囲が少し騒がしいですよね。僕自身はこのクラブでタイトルを獲りたいと思っていますが、今後のクラブの野心を聞かせてください。`,
+      speech: pickRoleDialogueText('player', 'drama_star_ambition', {}, `GM、最近他クラブからの関心を報じる記事が出て周囲が少し騒がしいですよね。僕自身はこのクラブでタイトルを獲りたいと思っていますが、今後のクラブの野心を聞かせてください。`, { tone: getPlayerDialogueTone(starTarget) }),
       dutyTitle: `${starTarget.name} との1on1面談`,
       dutyDesc: '主力選手へのクラブビジョン伝達',
       detailRows: [
@@ -39246,7 +39451,7 @@ function buildDramaConsultationEvent(club, preferredScenario = null) {
       senderName: `${youngHopeful.fullName || youngHopeful.name}`,
       topic: '若手1on1アピール',
       title: `${youngHopeful.name}：出場チャンス直訴面談`,
-      speech: `GM、最近の練習でかなり手応えを掴んでいます！先輩方も素晴らしい選手ばかりですが、近い公式戦でピッチに立って自分の成長を証明させていただけないでしょうか？`,
+      speech: pickRoleDialogueText('player', 'drama_young_appeal', {}, `GM、最近の練習でかなり手応えを掴んでいます！先輩方も素晴らしい選手ばかりですが、近い公式戦でピッチに立って自分の成長を証明させていただけないでしょうか？`, { tone: getPlayerDialogueTone(youngHopeful) }),
       dutyTitle: `${youngHopeful.name} との面談`,
       dutyDesc: '若手選手からの出場チャンス直訴に対応',
       detailRows: [
@@ -39278,16 +39483,16 @@ function resolveDramaConsultationDecision(consultation, choiceKey) {
       mgr.trust = Math.min(100, (mgr.trust ?? 75) + 6);
       active.forEach(p => { p.morale = Math.min(100, (p.morale || 75) + 3); });
       addDailyLog(`【1on1面談】${mgr.name}監督の戦術継続への信頼を伝え、現場の安心感を高めました。`);
-      replyPayload = { speaker: mgrSpeaker, topic: '面談の返答', title: `${mgr.name}監督の返答`, speech: 'GMのご信頼に感謝します。自分たちのサッカーをぶらさず、細部を突き詰めて結果を取り戻します。' };
+      replyPayload = { speaker: mgrSpeaker, topic: '面談の返答', title: `${mgr.name}監督の返答`, speech: pickRoleDialogueText('manager', 'drama_slump_reply_trust', {}, 'GMのご信頼に感謝します。自分たちのサッカーをぶらさず、細部を突き詰めて結果を取り戻します。') };
     } else if (choiceKey === 'choiceB') {
       active.forEach(p => { p.morale = Math.min(100, (p.morale || 75) + 6); });
       addDailyLog(`【1on1面談】${mgr.name}監督を通じ選手全員へ激励を届け、士気を大きく回復しました。`);
-      replyPayload = { speaker: mgrSpeaker, topic: '面談の返答', title: `${mgr.name}監督の返答`, speech: 'さっそくロッカーへGMの激励を伝えました。選手たちの目の色が変わっていますよ！' };
+      replyPayload = { speaker: mgrSpeaker, topic: '面談の返答', title: `${mgr.name}監督の返答`, speech: pickRoleDialogueText('manager', 'drama_slump_reply_motivate', {}, 'さっそくロッカーへGMの激励を伝えました。選手たちの目の色が変わっていますよ！') };
     } else {
       mgr.trust = Math.max(10, (mgr.trust ?? 75) - 3);
       active.filter(p => p.isStarter).forEach(p => { p.morale = Math.min(100, (p.morale || 75) + 4); });
       addDailyLog(`【1on1面談】${mgr.name}監督に次戦必勝のプレッシャーを伝え、緊張感を引き締めました。`);
-      replyPayload = { speaker: mgrSpeaker, topic: '面談の返答', title: `${mgr.name}監督の返答`, speech: '厳しい要求ですが当然のことです。プロの世界は結果がすべて、次の試合で証明します。' };
+      replyPayload = { speaker: mgrSpeaker, topic: '面談の返答', title: `${mgr.name}監督の返答`, speech: pickRoleDialogueText('manager', 'drama_slump_reply_strict', {}, '厳しい要求ですが当然のことです。プロの世界は結果がすべて、次の試合で証明します。') };
     }
   } else if (scenario === 'D2_CAPTAIN_LOCKER') {
     const cap = active.find(p => p.id === consultation.playerId) || active[0];
@@ -39295,16 +39500,16 @@ function resolveDramaConsultationDecision(consultation, choiceKey) {
     if (choiceKey === 'choiceA') {
       active.forEach(p => { p.morale = Math.min(100, (p.morale || 75) + 5); });
       addDailyLog(`【ロッカー結束】${cap ? cap.name : 'リーダー'}を通じて選手全体の士気を高めました。`);
-      replyPayload = { speaker: capSpeaker, topic: '面談の返答', title: `${cap ? cap.name : 'リーダー'}の返答`, speech: 'ありがとうございます！GMが自分たちの姿勢を見てくれているのが一番の力になります。皆で勝ちにいきましょう！' };
+      replyPayload = { speaker: capSpeaker, topic: '面談の返答', title: `${cap ? cap.name : 'リーダー'}の返答`, speech: pickRoleDialogueText('player', 'drama_captain_reply_praise', {}, 'ありがとうございます！GMが自分たちの姿勢を見てくれているのが一番の力になります。皆で勝ちにいきましょう！', { tone: getPlayerDialogueTone(cap) }) };
     } else if (choiceKey === 'choiceB') {
       active.filter(p => p.isStarter).forEach(p => { p.fatigue = Math.max(0, (p.fatigue || 0) - 2); p.morale = Math.min(100, (p.morale || 75) + 2); });
       addDailyLog(`【規律引き締め】${cap ? cap.name : 'リーダー'}とともにロッカーの緊張感を整えました。`);
-      replyPayload = { speaker: capSpeaker, topic: '面談の返答', title: `${cap ? cap.name : 'リーダー'}の返答`, speech: 'おっしゃる通りです。良い時ほど足元を固めるのが大事ですね。ロッカーでも私から声を掛けておきます。' };
+      replyPayload = { speaker: capSpeaker, topic: '面談の返答', title: `${cap ? cap.name : 'リーダー'}の返答`, speech: pickRoleDialogueText('player', 'drama_captain_reply_focus', {}, 'おっしゃる通りです。良い時ほど足元を固めるのが大事ですね。ロッカーでも私から声を掛けておきます。', { tone: getPlayerDialogueTone(cap) }) };
     } else {
       active.filter(p => (p.age || 25) <= 22).forEach(p => { p.morale = Math.min(100, (p.morale || 75) + 8); });
       if (cap) cap.morale = Math.min(100, (cap.morale || 75) + 4);
       addDailyLog(`【世代継承】${cap ? cap.name : 'リーダー'}に若手選手たちのサポート役を託しました。`);
-      replyPayload = { speaker: capSpeaker, topic: '面談の返答', title: `${cap ? cap.name : 'リーダー'}の返答`, speech: '任せてください！若い連中が伸び伸び戦えるよう、ピッチ内外で引っ張っていきます。' };
+      replyPayload = { speaker: capSpeaker, topic: '面談の返答', title: `${cap ? cap.name : 'リーダー'}の返答`, speech: pickRoleDialogueText('player', 'drama_captain_reply_lead', {}, '任せてください！若い連中が伸び伸び戦えるよう、ピッチ内外で引っ張っていきます。', { tone: getPlayerDialogueTone(cap) }) };
     }
   } else if (scenario === 'D3_STAR_TRANSFER_TALK') {
     const star = active.find(p => p.id === consultation.playerId) || active[0];
@@ -39322,13 +39527,13 @@ function resolveDramaConsultationDecision(consultation, choiceKey) {
           topic: '面談の返答',
           title: `${star.name} の返答`,
           speech: choiceKey === 'choiceA'
-            ? 'その言葉を聞いて安心しました！このチームならもっと上を目指せる。雑音に惑わされずタイトルのために全力を尽くします！'
-            : 'そこまで必要とされているなら迷う理由はありません。これからもこのクラブのエンブレムを背負って戦います！'
+            ? pickRoleDialogueText('player', 'drama_star_reply_ambition', {}, 'その言葉を聞いて安心しました！このチームならもっと上を目指せる。雑音に惑わされずタイトルのために全力を尽くします！', { tone: getPlayerDialogueTone(star) })
+            : pickRoleDialogueText('player', 'drama_star_reply_core', {}, 'そこまで必要とされているなら迷う理由はありません。これからもこのクラブのエンブレムを背負って戦います！', { tone: getPlayerDialogueTone(star) })
         };
       } else {
         star.morale = Math.max(30, (star.morale || 75) - 2);
         addDailyLog(`【1on1本音面談】${star.name} に対し、プロとしてピッチ上の結果で示すよう求めました。`);
-        replyPayload = { speaker: starSpeaker, topic: '面談の返答', title: `${star.name} の返答`, speech: 'わかりました。余計な噂を吹き飛ばすくらい、次の90分で結果を出してみせます。' };
+        replyPayload = { speaker: starSpeaker, topic: '面談の返答', title: `${star.name} の返答`, speech: pickRoleDialogueText('player', 'drama_star_reply_prove', {}, 'わかりました。余計な噂を吹き飛ばすくらい、次の90分で結果を出してみせます。', { tone: getPlayerDialogueTone(star) }) };
       }
     }
   } else if (scenario === 'D4_YOUTH_AMBITION') {
@@ -39348,15 +39553,15 @@ function resolveDramaConsultationDecision(consultation, choiceKey) {
         }
         young.morale = Math.min(100, (young.morale || 75) + 10);
         addDailyLog(`【出場約束】${young.name} に対し「公式戦2試合以内の出場機会」を約束しました。`);
-        replyPayload = { speaker: ySpeaker, topic: '約束の成立', title: `${young.name} の返答`, speech: '本当ですか！？ありがとうございます！！絶対にチャンスを掴み取ってみせます！' };
+        replyPayload = { speaker: ySpeaker, topic: '約束の成立', title: `${young.name} の返答`, speech: pickRoleDialogueText('player', 'drama_young_reply_promise', {}, '本当ですか！？ありがとうございます！！絶対にチャンスを掴み取ってみせます！', { tone: getPlayerDialogueTone(young) }) };
       } else if (choiceKey === 'choiceB') {
         young.morale = Math.min(100, (young.morale || 75) + 4);
         addDailyLog(`【若手面談】${young.name} に日々の練習でのさらなるアピールを促しました。`);
-        replyPayload = { speaker: ySpeaker, topic: '面談の返答', title: `${young.name} の返答`, speech: '分かりました！監督の目にも留まるよう、毎日の練習から誰よりも走り抜きます。' };
+        replyPayload = { speaker: ySpeaker, topic: '面談の返答', title: `${young.name} の返答`, speech: pickRoleDialogueText('player', 'drama_young_reply_train', {}, '分かりました！監督の目にも留まるよう、毎日の練習から誰よりも走り抜きます。', { tone: getPlayerDialogueTone(young) }) };
       } else {
         young.morale = Math.max(25, (young.morale || 75) - 4);
         addDailyLog(`【若手面談】${young.name} に厳しいポジション競争を勝ち抜くよう伝えました。`);
-        replyPayload = { speaker: ySpeaker, topic: '面談の返答', title: `${young.name} の返答`, speech: '厳しいのは承知の上です。実力で枠を奪い取って見せます。' };
+        replyPayload = { speaker: ySpeaker, topic: '面談の返答', title: `${young.name} の返答`, speech: pickRoleDialogueText('player', 'drama_young_reply_earn', {}, '厳しいのは承知の上です。実力で枠を奪い取って見せます。', { tone: getPlayerDialogueTone(young) }) };
       }
     }
   }
@@ -39400,7 +39605,7 @@ function evaluateDramaPromisesAfterMatch(playerClub, matchData) {
           senderType: 'player',
           senderName: target.fullName || target.name,
           title: `出場機会への感謝（#${target.squadNumber || '-'} ${target.name}）`,
-          body: `GM、約束通りピッチへ送り出していただき本当にありがとうございました！実戦の感触も抜群で、これまで以上に自信が湧いています！`
+          body: pickRoleDialogueText('player', 'promise_fulfilled', {}, `GM、約束通りピッチへ送り出していただき本当にありがとうございました！実戦の感触も抜群で、これまで以上に自信が湧いています！`, { tone: getPlayerDialogueTone(target) })
         });
       }
       if (!isFastForwardingSeason && typeof generateEventSnsReactions === 'function') {
@@ -39418,7 +39623,7 @@ function evaluateDramaPromisesAfterMatch(playerClub, matchData) {
             senderType: 'player',
             senderName: target.fullName || target.name,
             title: `出場機会についての懸念（#${target.squadNumber || '-'} ${target.name}）`,
-            body: `GM、2試合以内の出場を約束していただきましたが出番が回ってきませんでした……。練習で準備は続けていますが、正直なところ少し落胆しています。`
+            body: pickRoleDialogueText('player', 'promise_broken', {}, `GM、2試合以内の出場を約束していただきましたが出番が回ってきませんでした……。練習で準備は続けていますが、正直なところ少し落胆しています。`, { tone: getPlayerDialogueTone(target) })
           });
         }
       }
@@ -41208,7 +41413,7 @@ function openRetirementConsultationModal(playerId) {
     },
     topic: '現役引退の進退相談',
     title: `${p.name} からの進退相談`,
-    speech: `GM、今シーズン終了後に現役を引退すべきか真剣に考えています。チームでの立ち位置や今後のクラブ方針を踏まえ、GMのご判断をお聞かせください。`,
+    speech: pickRoleDialogueText('player', 'retirement_consult', {}, `GM、今シーズン終了後に現役を引退すべきか真剣に考えています。チームでの立ち位置や今後のクラブ方針を踏まえ、GMのご判断をお聞かせください。`, { tone: getPlayerDialogueTone(p) }),
     detailHtml,
     actions: [
       {
