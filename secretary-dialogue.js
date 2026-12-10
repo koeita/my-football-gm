@@ -15,6 +15,28 @@ const SecretaryDialogue = (() => {
     return map[tone] || map.polite || map.active || map.calm;
   }
 
+  function tryPickJsonPages(jsonKey, vars, sec) {
+    if (
+      typeof DialogueStore !== 'undefined' &&
+      DialogueStore &&
+      typeof DialogueStore.hasPack === 'function' &&
+      DialogueStore.hasPack('secretary') &&
+      typeof DialogueStore.getEntry === 'function' &&
+      DialogueStore.getEntry('secretary', jsonKey)
+    ) {
+      const pages = DialogueStore.pickPages('secretary', jsonKey, vars, { tone: getTone(sec) });
+      if (Array.isArray(pages) && pages.length > 0) {
+        return { pages };
+      }
+    }
+    return null;
+  }
+
+  function tryPickJsonText(jsonKey, vars, sec) {
+    const res = tryPickJsonPages(jsonKey, vars, sec);
+    return res && res.pages && res.pages.length > 0 ? res.pages[0] : null;
+  }
+
   function getEventDialogue(eventKey, ctx = {}, sec = null) {
     const secName = (sec && sec.name) || 'C. Bennett';
     const clubName = ctx.clubName || '当クラブ';
@@ -22,6 +44,8 @@ const SecretaryDialogue = (() => {
 
     switch (eventKey) {
       case 'onboarding': {
+        const jsonHit = tryPickJsonPages('onboarding', { secName, clubName, deadlineLabel }, sec);
+        if (jsonHit) return jsonHit;
         return {
           pages: pickByTone(sec, {
             active: [
@@ -55,6 +79,20 @@ const SecretaryDialogue = (() => {
         const p2PoliteSp = hasPendingSp
           ? `なお、未契約のスポンサー枠が残っておりますので、期限（${deadlineLabel}）までにお手続きいただけますと安心でございます。`
           : '各ポジションの選手層をご確認のうえ、目標順位の達成へ向けて動き出しましょう。';
+        const p2CalmSp = hasPendingSp
+          ? `未契約スポンサー（期限 ${deadlineLabel}）の締結も計画的に進めましょう。`
+          : '';
+        const jsonHit = tryPickJsonPages(
+          isFirst ? 'club_opening_first' : 'club_opening_season',
+          {
+            season,
+            mgrName,
+            wishPosText: wishPos,
+            spClause: pickByTone(sec, { active: spClause, calm: p2CalmSp, polite: p2PoliteSp })
+          },
+          sec
+        );
+        if (jsonHit) return jsonHit;
 
         return {
           pages: pickByTone(sec, {
@@ -82,6 +120,8 @@ const SecretaryDialogue = (() => {
 
       case 'winter_market_open': {
         const posLabel = ctx.posLabel || '補強ポイント';
+        const jsonHit = tryPickJsonPages('winter_market_open', { posLabel }, sec);
+        if (jsonHit) return jsonHit;
         return {
           pages: pickByTone(sec, {
             active: [
@@ -102,6 +142,8 @@ const SecretaryDialogue = (() => {
 
       case 'deadline_day': {
         const dateLabel = ctx.displayDate || '最終日';
+        const jsonHit = tryPickJsonPages('deadline_day', { displayDate: dateLabel }, sec);
+        if (jsonHit) return jsonHit;
         return {
           pages: pickByTone(sec, {
             active: [
@@ -126,6 +168,8 @@ const SecretaryDialogue = (() => {
         const taskNote = (agreedN > 0 || incomingN > 0)
           ? `現在、締結待ちの合意案件が${agreedN}件、未回答の到着オファーが${incomingN}件残っています！`
           : `締結漏れやスカウトからの駆け込み獲得がないか、最後のチェックを済ませておきましょう！`;
+        const jsonHit = tryPickJsonPages('deadline_21h_warning', { taskNote }, sec);
+        if (jsonHit) return jsonHit;
         return {
           pages: pickByTone(sec, {
             active: [
@@ -148,6 +192,8 @@ const SecretaryDialogue = (() => {
         const wLabel = ctx.windowLabel || '移籍市場';
         const inN = Number(ctx.signingsCount || 0);
         const outN = Number(ctx.departuresCount || 0);
+        const jsonHit = tryPickJsonPages('deadline_closed', { windowLabel: wLabel, signingsCount: inN, departuresCount: outN }, sec);
+        if (jsonHit) return jsonHit;
         return {
           pages: pickByTone(sec, {
             active: [
@@ -170,6 +216,8 @@ const SecretaryDialogue = (() => {
         const buyer = ctx.buyerClubName || '他クラブ';
         const playerText = ctx.playerText || '所属選手';
         const feeText = ctx.feeText || '';
+        const jsonHit = tryPickJsonPages('incoming_offer', { buyerClubName: buyer, playerText, feeClause: feeText ? `（${feeText}）` : '' }, sec);
+        if (jsonHit) return jsonHit;
         return {
           pages: pickByTone(sec, {
             active: [
@@ -191,6 +239,8 @@ const SecretaryDialogue = (() => {
       case 'sponsor_deadline_soon': {
         const daysLeft = ctx.daysLeft || 7;
         const pendingCount = ctx.pendingCount || 1;
+        const jsonHit = tryPickJsonPages('sponsor_deadline_soon', { deadlineLabel, daysLeft, pendingCount }, sec);
+        if (jsonHit) return jsonHit;
         return {
           pages: pickByTone(sec, {
             active: [
@@ -210,6 +260,8 @@ const SecretaryDialogue = (() => {
       }
 
       case 'commercial_setup_reminder': {
+        const jsonHit = tryPickJsonPages('commercial_setup_reminder', {}, sec);
+        if (jsonHit) return jsonHit;
         return {
           pages: pickByTone(sec, {
             active: [
@@ -231,6 +283,8 @@ const SecretaryDialogue = (() => {
       case 'contract_expiry_warning': {
         const count = ctx.expiringCount || 2;
         const namesText = ctx.namesText || '主力選手';
+        const jsonHit = tryPickJsonPages('contract_expiry_warning', { expiringCount: count, namesText }, sec);
+        if (jsonHit) return jsonHit;
         return {
           pages: pickByTone(sec, {
             active: [
@@ -251,6 +305,9 @@ const SecretaryDialogue = (() => {
 
       case 'psr_or_board_crisis': {
         const isPsr = Boolean(ctx.isPsrBreach);
+        const boardConfidence = typeof ctx.boardConfidence === 'number' ? ctx.boardConfidence : 40;
+        const jsonHit = tryPickJsonPages(isPsr ? 'psr_crisis' : 'board_crisis', { boardConfidence }, sec);
+        if (jsonHit) return jsonHit;
         return {
           pages: pickByTone(sec, {
             active: [
@@ -278,6 +335,8 @@ const SecretaryDialogue = (() => {
       case 'offseason_guide': {
         const rank = ctx.rank || 1;
         const divLabel = ctx.divLabel || 'ENG-D1';
+        const jsonHit = tryPickJsonPages('offseason_guide', { rank, divLabel }, sec);
+        if (jsonHit) return jsonHit;
         return {
           pages: pickByTone(sec, {
             active: [
@@ -297,6 +356,8 @@ const SecretaryDialogue = (() => {
       }
 
       case 'staff_required': {
+        const jsonHit = tryPickJsonPages('staff_required', {}, sec);
+        if (jsonHit) return jsonHit;
         return {
           pages: pickByTone(sec, {
             active: ['日程を進めるには、まず監督とコーチ陣の選任が必要です！スタッフを迎えて現場の体制を固めましょう。'],
@@ -308,6 +369,8 @@ const SecretaryDialogue = (() => {
 
       case 'outgoing_offer_reply': {
         const hasAgreed = Boolean(ctx.hasAgreed);
+        const jsonHit = tryPickJsonPages(hasAgreed ? 'outgoing_offer_agreed' : 'outgoing_offer_counter', {}, sec);
+        if (jsonHit) return jsonHit;
         return {
           pages: pickByTone(sec, {
             active: [
@@ -334,6 +397,8 @@ const SecretaryDialogue = (() => {
         const formation = ctx.formation || '4-3-3';
         const tacticLabel = ctx.tacticLabel || 'バランス';
         const wishPos = ctx.wishPos || 'スカッド全体の調整';
+        const jsonHit = tryPickJsonPages('manager_hired', { mgrName, formation, tacticLabel, wishPos }, sec);
+        if (jsonHit) return jsonHit;
         return {
           pages: pickByTone(sec, {
             active: [
@@ -357,6 +422,12 @@ const SecretaryDialogue = (() => {
         const mgrName = ctx.mgrName || '監督';
         const isRec = Boolean(ctx.isRecommended);
         const pos = ctx.matchedPos || '';
+        const jsonHit = tryPickJsonPages(
+          isRec ? 'signing_manager_thanks_recommended' : 'signing_manager_thanks_depth',
+          { playerName: pName, mgrName, matchedPos: pos },
+          sec
+        );
+        if (jsonHit) return jsonHit;
         return {
           pages: pickByTone(sec, {
             active: [
@@ -379,6 +450,11 @@ const SecretaryDialogue = (() => {
         const isPsr = Boolean(ctx.isPsrBreach);
         const net = Number(ctx.netBalance || 0);
         const onTarget = Boolean(ctx.onTarget);
+        const meetingKey = (isPsr || net < -5000)
+          ? 'monthly_meeting_deficit'
+          : (conf < 45 ? 'monthly_meeting_low_conf' : (onTarget ? 'monthly_meeting_on_target' : 'monthly_meeting_stable'));
+        const jsonHit = tryPickJsonPages(meetingKey, { year, month }, sec);
+        if (jsonHit) return jsonHit;
         let p2Polite = '現行の経営・編成ともに安定しております。次月も目標順位の維持へ向けて着実に進めてまいりましょう。';
         let p2Active = 'チームの流れは悪くありません！この調子を維持しつつ、来月の日程と選手コンディションを見極めていきましょう！';
         let p2Calm = '現行の数値は許容範囲内に収まっています。次月も収支バランスと選手疲労の管理を継続してください。';
@@ -425,6 +501,15 @@ const SecretaryDialogue = (() => {
         const venueNote = isHome
           ? '本拠地での開催となり、サポーターの大動員による興行収入と士気の上昇が期待できます。'
           : '敵地でのアウェイ戦となりますが、勝利すればファンの熱気とクラブの評価が一気に高まります。';
+        const jsonHit = tryPickJsonPages('special_match_eve', {
+          displayDate: dateLabel,
+          matchLabel,
+          oppName,
+          venueNote,
+          eventLead: isDerby ? '伝統のダービー勝利は' : '大一番での勝利は',
+          bonusLabel
+        }, sec);
+        if (jsonHit) return jsonHit;
 
         return {
           pages: pickByTone(sec, {
@@ -454,6 +539,17 @@ const SecretaryDialogue = (() => {
         const draw = Boolean(ctx.draw);
         const diff = myScore - oppScore;
         const isFinal = Boolean(ctx.isFinal);
+        const matchKey = (won && isFinal)
+          ? 'match_report_win_final'
+          : (won && diff >= 3 ? 'match_report_win_big' : (won ? 'match_report_win' : (draw ? 'match_report_draw' : 'match_report_loss')));
+        const jsonHit = tryPickJsonPages(matchKey, {
+          compLabel: comp,
+          oppName: opp,
+          myScore,
+          oppScore,
+          resultLabel: res
+        }, sec);
+        if (jsonHit) return jsonHit;
 
         let speechText = '';
         if (won && isFinal) {
@@ -501,6 +597,18 @@ const SecretaryDialogue = (() => {
         const costTxt = ctx.medicalCostText || '£400K';
         const grade = Number(ctx.grade || 2);
         const sourceLabel = ctx.sourceLabel || '公式戦';
+        const injKey = grade >= 4 ? 'player_injury_grade4' : (grade === 3 ? 'player_injury_grade3' : 'player_injury_grade2');
+        const jsonHit = tryPickJsonPages(injKey, {
+          sourceLabel,
+          posPrefix,
+          playerName: pName,
+          diagnosis,
+          severityLabel: sevLabel,
+          normalDurText: normalDur,
+          fastDurText: fastDur,
+          medicalCostText: costTxt
+        }, sec);
+        if (jsonHit) return jsonHit;
 
         if (grade >= 4) {
           return {
@@ -563,6 +671,8 @@ const SecretaryDialogue = (() => {
 
   function getOfficeBriefingAdvice(ctx = {}, sec = null) {
     if (ctx.staffMissing) {
+      const hit = tryPickJsonText('office_staff_missing', {}, sec);
+      if (hit) return hit;
       return pickByTone(sec, {
         active: 'まずは監督とコーチ陣の選任からスタートしましょう！',
         calm: '日程進行前に、監督・コーチ陣の選任を完了させてください。',
@@ -570,6 +680,8 @@ const SecretaryDialogue = (() => {
       });
     }
     if (ctx.isDeadlineDay) {
+      const hit = tryPickJsonText('office_deadline_day', {}, sec);
+      if (hit) return hit;
       return pickByTone(sec, {
         active: '今日は移籍最終日です！合意済み契約の締結漏れにご注意を！',
         calm: '移籍市場最終日です。未処理オファーは本日24時に失効します。',
@@ -577,6 +689,8 @@ const SecretaryDialogue = (() => {
       });
     }
     if (ctx.pendingCommercialSetup) {
+      const hit = tryPickJsonText('office_pending_commercial', {}, sec);
+      if (hit) return hit;
       return pickByTone(sec, {
         active: 'スタジアム・チケット・グッズの興行計画を確定させて収益を固めましょう！',
         calm: '興行計画が未確定です。お早めに今季設定を確定してください。',
@@ -584,6 +698,8 @@ const SecretaryDialogue = (() => {
       });
     }
     if (ctx.hasPendingSponsors && typeof ctx.sponsorDaysLeft === 'number' && ctx.sponsorDaysLeft <= 14) {
+      const hit = tryPickJsonText('office_sponsor_deadline', { sponsorDaysLeft: ctx.sponsorDaysLeft }, sec);
+      if (hit) return hit;
       return pickByTone(sec, {
         active: `スポンサー契約の締切まで残り${ctx.sponsorDaysLeft}日です！今のうちに締結しましょう！`,
         calm: `スポンサー受付終了まで残り${ctx.sponsorDaysLeft}日。未契約枠の確保を推奨します。`,
@@ -591,6 +707,8 @@ const SecretaryDialogue = (() => {
       });
     }
     if (ctx.isMatchDay) {
+      const hit = tryPickJsonText('office_match_day', { matchLabel: ctx.matchLabel || '試合当日' }, sec);
+      if (hit) return hit;
       return pickByTone(sec, {
         active: `本日は ${ctx.matchLabel || '試合当日'} です！スタメンと戦術の最終チェックをお願いします！`,
         calm: `本日は試合当日です。出場メンバーと疲労状態を確認の上、キックオフへ。`,
@@ -598,6 +716,8 @@ const SecretaryDialogue = (() => {
       });
     }
     if (ctx.isPsrBreach || (typeof ctx.boardConfidence === 'number' && ctx.boardConfidence < 50)) {
+      const hit = tryPickJsonText('office_crisis', {}, sec);
+      if (hit) return hit;
       return pickByTone(sec, {
         active: '財務・理事会評価が警戒ラインです。収支と起用を見直して立て直しましょう！',
         calm: '財政状況または理事会評価が厳しい状況です。週給圧縮と勝ち点確保を優先してください。',
@@ -605,6 +725,8 @@ const SecretaryDialogue = (() => {
       });
     }
     if ((ctx.urgentExpiringCount || 0) > 0) {
+      const hit = tryPickJsonText('office_expiring_contracts', { urgentExpiringCount: ctx.urgentExpiringCount }, sec);
+      if (hit) return hit;
       return pickByTone(sec, {
         active: `契約残り1年の選手が${ctx.urgentExpiringCount}名います！流出前に更新交渉を！`,
         calm: `契約最終年の選手が${ctx.urgentExpiringCount}名在籍。更新か売却かをご判断ください。`,
@@ -612,6 +734,8 @@ const SecretaryDialogue = (() => {
       });
     }
     if (ctx.isWindowOpen && (ctx.openOfferCount || 0) > 0) {
+      const hit = tryPickJsonText('office_open_offers', { openOfferCount: ctx.openOfferCount }, sec);
+      if (hit) return hit;
       return pickByTone(sec, {
         active: `進行中の移籍オファーが${ctx.openOfferCount}件あります！条件を確認しましょう！`,
         calm: `移籍市場で${ctx.openOfferCount}件の交渉が動いています。届いた条件をご確認ください。`,
@@ -619,6 +743,8 @@ const SecretaryDialogue = (() => {
       });
     }
     if ((ctx.winStreak || 0) >= 3) {
+      const hit = tryPickJsonText('office_win_streak', { winStreak: ctx.winStreak }, sec);
+      if (hit) return hit;
       return pickByTone(sec, {
         active: `${ctx.winStreak}連勝中で絶好調ですね！このまま連勝記録を伸ばしましょう！`,
         calm: `${ctx.winStreak}連勝と好調を維持。疲労蓄積だけ注視しつつ継続を推奨します。`,
@@ -626,6 +752,8 @@ const SecretaryDialogue = (() => {
       });
     }
     if ((ctx.lossStreak || 0) >= 2) {
+      const hit = tryPickJsonText('office_loss_streak', { lossStreak: ctx.lossStreak }, sec);
+      if (hit) return hit;
       return pickByTone(sec, {
         active: `直近は少し苦しい流れですが、戦術や先発の入れ替えで必ず立て直せます！`,
         calm: `連敗を止めるため、相手に応じた戦術切替と疲労選手の休養をご検討ください。`,
@@ -633,12 +761,16 @@ const SecretaryDialogue = (() => {
       });
     }
     if (ctx.isSeasonOver) {
+      const hit = tryPickJsonText('office_offseason', {}, sec);
+      if (hit) return hit;
       return pickByTone(sec, {
         active: 'オフシーズン中です！契約更新やユース昇格を済ませて来季へ備えましょう！',
         calm: 'オフシーズン期間です。世代交代と市場補強を整理した上で次季へ移行してください。',
         polite: 'オフシーズン期間でございます。契約更新や来季補強をお進めくださいませ。'
       });
     }
+    const defaultHit = tryPickJsonText('office_default', {}, sec);
+    if (defaultHit) return defaultHit;
     return pickByTone(sec, {
       active: '各業務を確認しながら、次の試合に向けて準備を進めていきましょう！',
       calm: '直近のスケジュールと選手コンディションを確認し、次節へ備えてください。',
