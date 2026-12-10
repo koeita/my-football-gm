@@ -285,6 +285,7 @@ const gameState = {
   sponsorDeadlineDayIndex: null,
   sponsorWindowClosed: false,
   pendingInitialStaffSetup: false,
+  pendingManagerRenewalDecision: false,
   pendingCommercialSetup: false,
   commercialSubtab: 'stadium',
   selectedStadiumPreviewId: null,
@@ -1326,6 +1327,86 @@ function blockIfPendingInitialStaffSetup() {
   return true;
 }
 
+function hasPendingManagerRenewalDecision(club = null) {
+  if (!gameState || !gameState.pendingManagerRenewalDecision) return false;
+  if (gameState.isSeasonOver || gameState.isGameOver) return false;
+  const pClub = club || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
+  if (!pClub || !pClub.manager || (pClub.manager.contractYears || 0) > 0) {
+    gameState.pendingManagerRenewalDecision = false;
+    return false;
+  }
+  return true;
+}
+
+function openManagerRenewalDecisionModal() {
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!club || !club.manager || typeof showSecretaryModal !== 'function') return false;
+  const mgr = club.manager;
+  const formation = mgr.preferredFormation || club.formation || '4-3-3';
+  const tacticLabel = typeof getManagerTacticLabel === 'function'
+    ? getManagerTacticLabel(mgr.preferredTactic || club.tactic)
+    : (mgr.preferredTactic || 'バランス');
+  const trust = typeof mgr.trust === 'number' ? mgr.trust : 75;
+  const wageStr = typeof formatWage === 'function' ? formatWage(mgr.weeklyWage || 0) : `£${mgr.weeklyWage || 0}k/週`;
+  const sec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
+  const dlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
+    ? SecretaryDialogue.getEventDialogue('manager_contract_expired', {
+        mgrName: mgr.name,
+        formation,
+        tacticLabel,
+        trust
+      }, sec)
+    : { pages: [`GM、${mgr.name}監督との契約が満了しております。新シーズンに向けて続投か交代かをご判断ください。`] };
+
+  showSecretaryModal({
+    topic: '監督契約満了 · 重要人事',
+    title: `${mgr.name}監督の進退（続投 / 交代）`,
+    speechPages: dlg.pages,
+    detailHtml: `
+      <div class="gm-report-wrap">
+        <div class="gm-report-next-bar">
+          <span class="gm-report-next-label">現監督 / ランク</span>
+          <span class="gm-report-next-val">${escapeCommHtml(mgr.name)}（${mgr.age || 45}歳 · Rank ${escapeCommHtml(mgr.rank || 'B')}）</span>
+        </div>
+        <div class="gm-report-next-bar">
+          <span class="gm-report-next-label">得意布陣 / 信頼度</span>
+          <span class="gm-report-next-val">${escapeCommHtml(formation)} / ${escapeCommHtml(tacticLabel)} · 信頼度 ${trust}%</span>
+        </div>
+        <div class="gm-report-next-bar">
+          <span class="gm-report-next-label">週給 / 交代違約金</span>
+          <span class="gm-report-next-val mono">${escapeCommHtml(wageStr)} · 違約金 £0（満了）</span>
+        </div>
+      </div>
+    `,
+    actions: [
+      {
+        label: '続投する（2年延長）',
+        className: 'btn btn-primary',
+        onClick: () => {
+          extendPlayerManagerContract({ skipConfirm: true, addedYears: 2 });
+        }
+      },
+      {
+        label: '新監督へ交代する（違約金£0）',
+        className: 'btn btn-secondary',
+        onClick: () => {
+          if (typeof openManagerHireModal === 'function') openManagerHireModal();
+        }
+      }
+    ]
+  });
+  return true;
+}
+
+function blockIfPendingManagerRenewalDecision() {
+  if (isFastForwardingSeason || !hasPendingManagerRenewalDecision()) return false;
+  if (typeof stopAdvancingCalendar === 'function') {
+    stopAdvancingCalendar();
+  }
+  openManagerRenewalDecisionModal();
+  return true;
+}
+
 function blockIfPreseasonCommercialOrSponsorRequired({ forceCheck = false, targetDayIndex = null } = {}) {
   if (isFastForwardingSeason || gameState.isGameOver || gameState.isSeasonOver || gameState.pendingInitialStaffSetup) {
     return false;
@@ -1404,6 +1485,9 @@ function blockIfPreseasonCommercialOrSponsorRequired({ forceCheck = false, targe
 function blockIfMandatoryDutiesPending() {
   if (isFastForwardingSeason) return false;
   if (blockIfPendingInitialStaffSetup()) {
+    return true;
+  }
+  if (blockIfPendingManagerRenewalDecision()) {
     return true;
   }
   if (blockIfPreseasonCommercialOrSponsorRequired()) {
@@ -1543,6 +1627,9 @@ function advanceCalendarDay(skipRender = false) {
     return true;
   }
   if (!skipRender && blockIfPendingInitialStaffSetup()) {
+    return true;
+  }
+  if (!skipRender && blockIfPendingManagerRenewalDecision()) {
     return true;
   }
   if (!skipRender && blockIfPreseasonCommercialOrSponsorRequired()) {
@@ -2032,6 +2119,9 @@ function startAdvancingToNextMatch() {
     return;
   }
   if (blockIfPendingInitialStaffSetup()) {
+    return;
+  }
+  if (blockIfPendingManagerRenewalDecision()) {
     return;
   }
   if (blockIfPreseasonCommercialOrSponsorRequired()) {
@@ -11282,6 +11372,13 @@ function handleGmDutyAction(actionKey) {
     return;
   }
 
+  if (actionKey === 'open-manager-renewal-decision') {
+    if (typeof openManagerRenewalDecisionModal === 'function') {
+      openManagerRenewalDecisionModal();
+    }
+    return;
+  }
+
   if (actionKey === 'open-gm-job-offers') {
     if (typeof openGmJobOfferModal === 'function') {
       openGmJobOfferModal();
@@ -12172,17 +12269,17 @@ function startNextSeason() {
     }
   }
 
-  // 契約満了のまま新シーズンを迎えた自クラブ監督の単年自動更新／高齢勇退処理
-  let autoRenewedManager = null;
+  // 契約満了のまま新シーズンを迎えた自クラブ監督の進退確認フラグ／高齢勇退処理（自動更新しない）
+  gameState.pendingManagerRenewalDecision = false;
   if (playerClub && playerClub.manager) {
     const pMgr = playerClub.manager;
     if ((pMgr.age || 45) >= 72) {
       addDailyLog(`【監督退任】${pMgr.name}監督（${pMgr.age}歳）が勇退しました（経営 > 監督・指導陣）。`);
       playerClub.manager = null;
     } else if ((pMgr.contractYears || 0) <= 0) {
-      pMgr.contractYears = 1;
-      autoRenewedManager = pMgr;
-      addDailyLog(`監督契約更新：${pMgr.name}監督との契約を1年自動延長しました（残契約：1年）`);
+      pMgr.contractYears = 0;
+      gameState.pendingManagerRenewalDecision = true;
+      addDailyLog(`【監督契約満了】${pMgr.name}監督との契約が満了しています。本部の重要業務から続投または交代をご判断ください。`);
     }
   }
 
@@ -12461,43 +12558,6 @@ function startNextSeason() {
   switchTab('office');
   renderAll();
   showSecretaryClubOpeningBriefing(playerClub, playerClub.manager, false, seasonWish);
-  if (autoRenewedManager && typeof showConsultationReplyModal === 'function') {
-    const arFormation = autoRenewedManager.preferredFormation || (playerClub && playerClub.formation) || '4-3-3';
-    const arTactic = typeof getManagerTacticLabel === 'function'
-      ? getManagerTacticLabel(autoRenewedManager.preferredTactic || (playerClub && playerClub.tactic))
-      : (autoRenewedManager.preferredTactic || 'バランス');
-    const arWageStr = typeof formatWage === 'function'
-      ? formatWage(autoRenewedManager.weeklyWage || 0)
-      : `£${autoRenewedManager.weeklyWage || 0}k/週`;
-    const arSpeech = pickRoleDialogueText(
-      'manager',
-      'contract_renewed_auto',
-      {
-        clubName: playerClub ? playerClub.name : 'このクラブ',
-        season: gameState.season || 2,
-        formation: arFormation,
-        tacticLabel: arTactic
-      },
-      `単年延長の形で新シーズンも指揮を執ることになりました。Season ${gameState.season || 2}こそ結果で信頼に応え、${playerClub ? playerClub.name : 'このクラブ'}の目標を達成します。`
-    );
-    showConsultationReplyModal({
-      speaker: {
-        kind: 'manager',
-        person: autoRenewedManager,
-        name: autoRenewedManager.name,
-        roleLabel: '監督',
-        club: playerClub
-      },
-      topic: '監督契約 自動延長',
-      title: `${autoRenewedManager.name}監督のコメント`,
-      speech: arSpeech,
-      detailHtml: `
-        <div class="gm-report-next-bar">
-          <span class="gm-report-next-label">更新条件</span>
-          <span class="gm-report-next-val mono">単年自動延長（残契約 1年 · 週給 ${escapeCommHtml(arWageStr)}）</span>
-        </div>`
-    });
-  }
 }
 
 /**
@@ -12985,6 +13045,7 @@ function updateNavigationTabBadges(playerClub, currentDay, squadCount) {
       : 0;
     const urgentCount =
       (gameState.pendingInitialStaffSetup ? 1 : 0) +
+      (hasPendingManagerRenewalDecision(playerClub) ? 1 : 0) +
       (gameState.pendingMegaOffer ? 1 : 0) +
       (gameState.pendingBoardCrisis && !gameState.isGameOver ? 1 : 0) +
       unconfirmedAtDeadline;
@@ -16751,7 +16812,7 @@ function getGmDutyIconSvg(actionKey, level) {
   if (actionKey === 'goto-roster-table' || actionKey === 'open-sponsor-selection') {
     return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="13" y2="17"></line></svg>';
   }
-  if (actionKey === 'goto-youth' || actionKey === 'open-initial-staff-setup') {
+  if (actionKey === 'goto-youth' || actionKey === 'open-initial-staff-setup' || actionKey === 'open-manager-renewal-decision') {
     return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>';
   }
   if (actionKey === 'goto-facilities') {
@@ -16855,6 +16916,17 @@ function renderGmDuties() {
       desc: '今シーズンを託す監督と4部門のコーチを選定します',
       warningText: '選任完了まで日程を進行できません',
       action: 'open-initial-staff-setup'
+    });
+  }
+
+  if (hasPendingManagerRenewalDecision(playerClub)) {
+    duties.push({
+      level: 'critical',
+      badge: '重要',
+      title: `監督契約満了：${playerClub.manager.name}監督の進退`,
+      desc: '契約が満了しています。続投（契約延長）または新監督への交代を選択してください',
+      warningText: '決定するまで日程を進行できません',
+      action: 'open-manager-renewal-decision'
     });
   }
 
@@ -24291,20 +24363,24 @@ function renderManagerManagementPanel() {
 /**
  * 現監督との契約を延長する
  */
-function extendPlayerManagerContract() {
+function extendPlayerManagerContract(options = {}) {
   const club = getPlayerClub();
   if (!club || !club.manager) return false;
   const mgr = club.manager;
   const curYears = typeof mgr.contractYears === 'number' ? Math.max(0, mgr.contractYears) : 1;
-  const newYears = Math.min(5, curYears + 2);
+  const reqAdd = Number(options && options.addedYears) || 2;
+  const newYears = Math.min(5, curYears + reqAdd);
   if (newYears <= curYears) return false;
 
-  const ok = window.confirm(`${mgr.name}監督との契約を延長しますか？\n（延長後契約: ${newYears}年 / 週給: £${mgr.weeklyWage}k）`);
-  if (!ok) return false;
+  if (!(options && options.skipConfirm)) {
+    const ok = window.confirm(`${mgr.name}監督との契約を延長しますか？\n（延長後契約: ${newYears}年 / 週給: £${mgr.weeklyWage}k）`);
+    if (!ok) return false;
+  }
 
   const addedYears = newYears - curYears;
   mgr.contractYears = newYears;
   mgr.trust = clamp((mgr.trust || 75) + 5, 0, 100);
+  gameState.pendingManagerRenewalDecision = false;
   addDailyLog(`監督契約更新：${mgr.name}監督と契約を延長しました（残契約：${newYears}年）`);
   renderAll();
   if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') saveGameToStorage(false);
@@ -24719,6 +24795,7 @@ function hireNewManager(managerId) {
   newMgr.trust = 80;
   newMgr.contractYears = 3;
   club.manager = newMgr;
+  gameState.pendingManagerRenewalDecision = false;
 
   // 新監督の得意陣形・戦術に初期同期（新体制の戦術浸透度は最大65%から再定着）
   club.formation = newMgr.preferredFormation;
