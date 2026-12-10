@@ -1305,14 +1305,6 @@ function blockIfPendingInitialStaffSetup() {
       speechPages: dlg.pages,
       actions: [
         {
-          label: '本部へ戻る',
-          className: 'btn btn-secondary',
-          onClick: () => {
-            if (typeof switchTab === 'function') switchTab('office');
-            if (typeof renderAll === 'function') renderAll();
-          }
-        },
-        {
           label: '監督・コーチを選任する',
           className: 'btn btn-primary',
           onClick: () => {
@@ -1462,15 +1454,6 @@ function blockIfPreseasonCommercialOrSponsorRequired({ forceCheck = false, targe
         }
       });
     }
-    actions.push({
-      label: '本部へ戻る',
-      className: 'btn btn-secondary',
-      onClick: () => {
-        if (typeof switchTab === 'function') switchTab('office');
-        if (typeof renderAll === 'function') renderAll();
-      }
-    });
-
     showSecretaryModal({
       topic: 'シーズン開幕前の必須設定',
       title: 'スポンサー契約・興行計画の設定が必要です',
@@ -1830,16 +1813,9 @@ function advanceCalendarDay(skipRender = false) {
             detailHtml: typeof buildWishModalDetailHtml === 'function' ? buildWishModalDetailHtml(pClubWinter, winterWish) : '',
             actions: [
               {
-                label: '移籍市場で確認する',
+                label: '承知した',
                 className: 'btn btn-primary',
-                onClick: () => {
-                  switchTab('market');
-                }
-              },
-              {
-                label: '本部へ戻る',
-                className: 'btn btn-secondary',
-                onClick: () => { renderAll(); }
+                onClick: () => { if (typeof renderAll === 'function') renderAll(); }
               }
             ]
           });
@@ -2016,17 +1992,9 @@ function advanceCalendarDay(skipRender = false) {
           detailHtml: `<div class="gm-modal-flat-list"><div class="gm-modal-flat-row"><span class="gm-modal-flat-label">本日付</span><span class="gm-modal-flat-val mono">${nextDay.displayDate}</span></div></div>`,
           actions: [
             {
-              label: 'オファー・移籍市場を確認',
+              label: '承知した',
               className: 'btn btn-primary',
-              onClick: () => {
-                switchTab('market');
-                switchMarketSubtab('offers');
-              }
-            },
-            {
-              label: 'このまま進める',
-              className: 'btn btn-secondary',
-              onClick: () => { renderAll(); }
+              onClick: () => { if (typeof renderAll === 'function') renderAll(); }
             }
           ]
         });
@@ -4436,12 +4404,72 @@ function triggerSupporterPetitionEvent() {
  * イベント・秘書ブリーフィング用モーダルダイアログの表示制御（キュー対応）
  */
 const gmModalQueue = [];
+const pendingModalCallbacks = [];
+let activeActionReplyBuffer = null;
 let isFastForwardingSeason = false;
 let deferGmModalsUntilDaySlide = false;
 const deferredDaySlideModals = [];
 const deferredDaySlideCallbacks = [];
 let deferredDaySlideRafId = null;
 let deferredDaySlideModalTimer = null;
+
+function isAnyBlockingOverlayOpen(excludeId = null) {
+  if (typeof document === 'undefined') return false;
+  if (document.body && document.body.classList.contains('main-menu-active')) return true;
+  if (typeof CinematicOverlay !== 'undefined' && CinematicOverlay && typeof CinematicOverlay.isActive === 'function' && CinematicOverlay.isActive()) {
+    return true;
+  }
+  const openOverlays = document.querySelectorAll('.modal-overlay:not(.hidden)');
+  for (const el of openOverlays) {
+    if (!el) continue;
+    if (excludeId && el.id === excludeId) continue;
+    return true;
+  }
+  return false;
+}
+
+function enqueueSerializedModalCallback(fn) {
+  if (typeof fn !== 'function') return;
+  if (isAnyBlockingOverlayOpen()) {
+    if (pendingModalCallbacks.length < 12) {
+      pendingModalCallbacks.push(fn);
+    }
+    return;
+  }
+  fn();
+}
+
+function initGlobalModalQueueObserver() {
+  if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+  if (window._globalModalQueueObserverBound) return;
+  window._globalModalQueueObserverBound = true;
+  const observer = new MutationObserver((mutations) => {
+    let anyClosed = false;
+    for (const m of mutations) {
+      const el = m.target;
+      if (!el || !el.classList || !el.classList.contains('modal-overlay')) continue;
+      if (el.id === 'gm-modal-overlay' || el.id === 'intro-modal-overlay') continue;
+      if (el.classList.contains('hidden')) {
+        anyClosed = true;
+      }
+    }
+    if (anyClosed) {
+      flushNextGmModalOrUnlock();
+    }
+  });
+  document.querySelectorAll('.modal-overlay').forEach((el) => {
+    if (el.id === 'gm-modal-overlay' || el.id === 'intro-modal-overlay') return;
+    observer.observe(el, { attributes: true, attributeFilter: ['class'] });
+  });
+}
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initGlobalModalQueueObserver);
+  } else {
+    initGlobalModalQueueObserver();
+  }
+}
 
 function hasPendingDaySlideModals() {
   return Boolean(
@@ -4487,7 +4515,7 @@ function scheduleDeferredDaySlideModalFlush() {
         const callbackBatch = deferredDaySlideCallbacks.splice(0, deferredDaySlideCallbacks.length);
         modalBatch.forEach((modalOpts) => showGmModal(modalOpts, false));
         callbackBatch.forEach((fn) => {
-          if (typeof fn === 'function') fn();
+          if (typeof fn === 'function') enqueueSerializedModalCallback(fn);
         });
       }, 280);
     });
@@ -4495,8 +4523,7 @@ function scheduleDeferredDaySlideModalFlush() {
 }
 
 function flushNextGmModalOrUnlock() {
-  const overlay = document.getElementById('gm-modal-overlay');
-  if (overlay && !overlay.classList.contains('hidden')) {
+  if (isAnyBlockingOverlayOpen()) {
     return;
   }
   if (gmModalQueue.length > 0) {
@@ -4504,12 +4531,20 @@ function flushNextGmModalOrUnlock() {
     showGmModal(nextOpts, true);
     return;
   }
-  const hasOtherOpenModal = Boolean(document.querySelector('.modal-overlay:not(.hidden)'));
-  if (!hasOtherOpenModal && typeof setBodyModalLock === 'function') {
-    setBodyModalLock(false);
+  if (pendingModalCallbacks.length > 0) {
+    const nextCb = pendingModalCallbacks.shift();
+    if (typeof nextCb === 'function') {
+      nextCb();
+    }
+    if (isAnyBlockingOverlayOpen()) {
+      return;
+    }
   }
-  if (!hasOtherOpenModal && typeof flushQueuedPressConference === 'function') {
-    flushQueuedPressConference();
+  if (typeof flushQueuedPressConference === 'function' && flushQueuedPressConference()) {
+    return;
+  }
+  if (typeof setBodyModalLock === 'function') {
+    setBodyModalLock(false);
   }
 }
 
@@ -4517,6 +4552,7 @@ function closeGmModal(clearQueue = false) {
   if (clearQueue) {
     clearDeferredDaySlideModals();
     gmModalQueue.length = 0;
+    pendingModalCallbacks.length = 0;
   }
   const overlay = document.getElementById('gm-modal-overlay');
   if (overlay) {
@@ -4575,8 +4611,15 @@ function showGmModal(opts, fromQueue = false) {
   const toastContainer = document.getElementById('toast-container');
   if (toastContainer) toastContainer.innerHTML = '';
 
-  if (!fromQueue && !overlay.classList.contains('hidden')) {
-    if (gmModalQueue.length < 8) {
+  if (!fromQueue && activeActionReplyBuffer) {
+    activeActionReplyBuffer.push(opts);
+    return;
+  }
+
+  if (isAnyBlockingOverlayOpen(fromQueue ? 'gm-modal-overlay' : null)) {
+    if (fromQueue) {
+      gmModalQueue.unshift(opts);
+    } else if (gmModalQueue.length < 12) {
       gmModalQueue.push(opts);
     }
     return;
@@ -4694,7 +4737,21 @@ function showGmModal(opts, fromQueue = false) {
     if (isModalResolved || (act && act.disabled)) return false;
     isModalResolved = true;
     overlay.classList.add('hidden');
-    if (act && act.onClick) act.onClick();
+    const prevReplyBuffer = activeActionReplyBuffer;
+    const localReplyBuffer = [];
+    activeActionReplyBuffer = localReplyBuffer;
+    try {
+      if (act && act.onClick) act.onClick();
+    } finally {
+      activeActionReplyBuffer = prevReplyBuffer;
+    }
+    if (localReplyBuffer.length > 0) {
+      if (activeActionReplyBuffer) {
+        activeActionReplyBuffer.push(...localReplyBuffer);
+      } else {
+        gmModalQueue.unshift(...localReplyBuffer);
+      }
+    }
     flushNextGmModalOrUnlock();
     return true;
   };
@@ -5021,8 +5078,7 @@ function checkAndShowSecretaryImportantAlerts(dayObj) {
         speechPages: dlg.pages,
         detailHtml: `<div class="gm-modal-flat-list"><div class="gm-modal-flat-row"><span class="gm-modal-flat-label">未契約枠 / 期限</span><span class="gm-modal-flat-val accent-gold mono">${spWin.pendingSlots.length}枠 / ${escapeCommHtml(spWin.deadlineLabel)}</span></div></div>`,
         actions: [
-          { label: 'スポンサー契約を選ぶ', className: 'btn btn-primary', onClick: () => { if (typeof openSponsorSelectionModal === 'function') openSponsorSelectionModal(playerClub); } },
-          { label: '後で確認する', className: 'btn btn-secondary', onClick: () => { if (typeof renderAll === 'function') renderAll(); } }
+          { label: '承知した', className: 'btn btn-primary', onClick: () => { if (typeof renderAll === 'function') renderAll(); } }
         ]
       });
       return true;
@@ -5045,8 +5101,7 @@ function checkAndShowSecretaryImportantAlerts(dayObj) {
         speechPages: dlg.pages,
         detailHtml: `<div class="gm-modal-flat-list"><div class="gm-modal-flat-row"><span class="gm-modal-flat-label">リーグ開幕まで</span><span class="gm-modal-flat-val accent-gold mono">${nf.daysAhead === 0 ? '本日開幕' : `${nf.daysAhead}日後`}</span></div></div>`,
         actions: [
-          { label: 'スタジアム・興行を設定する', className: 'btn btn-primary', onClick: () => { if (typeof switchTab === 'function') switchTab('facilities'); if (typeof switchFacilitiesSubtab === 'function') switchFacilitiesSubtab('commercial'); } },
-          { label: '後で確認する', className: 'btn btn-secondary', onClick: () => { if (typeof renderAll === 'function') renderAll(); } }
+          { label: '承知した', className: 'btn btn-primary', onClick: () => { if (typeof renderAll === 'function') renderAll(); } }
         ]
       });
       return true;
@@ -5072,8 +5127,7 @@ function checkAndShowSecretaryImportantAlerts(dayObj) {
         speechPages: dlg.pages,
         detailHtml: `<div class="gm-modal-flat-list">${expRows}</div>`,
         actions: [
-          { label: '選手一覧で確認する', className: 'btn btn-primary', onClick: () => { if (typeof switchTab === 'function') switchTab('roster'); if (typeof switchRosterSubtab === 'function') switchRosterSubtab('list'); } },
-          { label: '後で対応する', className: 'btn btn-secondary', onClick: () => { if (typeof renderAll === 'function') renderAll(); } }
+          { label: '承知した', className: 'btn btn-primary', onClick: () => { if (typeof renderAll === 'function') renderAll(); } }
         ]
       });
       return true;
@@ -5097,8 +5151,7 @@ function checkAndShowSecretaryImportantAlerts(dayObj) {
         speechPages: dlg.pages,
         detailHtml: `<div class="gm-modal-flat-list"><div class="gm-modal-flat-row"><span class="gm-modal-flat-label">理事会信頼度 / 3年PSR</span><span class="gm-modal-flat-val text-danger mono">${boardConf}% / ${psr.isBreach ? '赤字超過警戒' : '正常範囲'}</span></div></div>`,
         actions: [
-          { label: '施設・財務を確認する', className: 'btn btn-primary', onClick: () => { if (typeof switchTab === 'function') switchTab('facilities'); if (typeof switchFacilitiesSubtab === 'function') switchFacilitiesSubtab('investment'); } },
-          { label: '承知した', className: 'btn btn-secondary', onClick: () => { if (typeof renderAll === 'function') renderAll(); } }
+          { label: '承知した', className: 'btn btn-primary', onClick: () => { if (typeof renderAll === 'function') renderAll(); } }
         ]
       });
       return true;
@@ -5172,10 +5225,9 @@ function showSecretaryOnboardingBriefing(playerClub) {
     detailHtml,
     actions: [
       {
-        label: '本部で業務を始める',
+        label: '承知した',
         className: 'btn btn-primary',
         onClick: () => {
-          if (typeof switchTab === 'function') switchTab('office');
           if (typeof renderAll === 'function') renderAll();
         }
       }
@@ -5225,20 +5277,9 @@ function showSecretaryClubOpeningBriefing(playerClub, mgr, isFirstCareer = false
     detailHtml: buildWishModalDetailHtml(playerClub, activeWish),
     actions: [
       {
-        label: '移籍市場を見る',
-        className: 'btn btn-secondary',
-        onClick: () => {
-          if (typeof switchTab === 'function') switchTab('market');
-          if (typeof maybeTriggerPressConference === 'function') {
-            maybeTriggerPressConference('preseason_launch', { mgr });
-          }
-        }
-      },
-      {
-        label: '本部で業務を続ける',
+        label: (typeof appSettings === 'undefined' || appSettings.pressConferenceEnabled !== false) ? '新体制会見へ進む' : '承知した',
         className: 'btn btn-primary',
         onClick: () => {
-          if (typeof switchTab === 'function') switchTab('office');
           if (typeof renderAll === 'function') renderAll();
           if (typeof maybeTriggerPressConference === 'function') {
             maybeTriggerPressConference('preseason_launch', { mgr });
@@ -6319,22 +6360,7 @@ function processSeasonEnd(isSkipped = false) {
       speechPages: offDlg.pages,
       actions: [
         {
-          label: '選手一覧・契約確認へ',
-          className: 'btn btn-secondary',
-          onClick: () => {
-            if (typeof switchTab === 'function') switchTab('roster');
-            if (typeof switchRosterSubtab === 'function') switchRosterSubtab('list');
-            if (typeof maybeTriggerPressConference === 'function') {
-              maybeTriggerPressConference('season_end_review', {
-                achieved: playerRank <= (playerClub.targetRank || 4),
-                rank: playerRank,
-                divLabel: seasonDivLabel
-              });
-            }
-          }
-        },
-        {
-          label: '了解した',
+          label: (typeof appSettings === 'undefined' || appSettings.pressConferenceEnabled !== false) ? 'シーズン総括会見へ進む' : '承知した',
           className: 'btn btn-primary',
           onClick: () => {
             if (typeof renderAll === 'function') renderAll();
@@ -8689,19 +8715,9 @@ function updateOutgoingOffersExpiry(opts = {}) {
       detailHtml: `<div class="gm-modal-flat-list">${rowsHtml}</div>`,
       actions: [
         {
-          label: 'オファー一覧を開く',
+          label: '承知した',
           className: 'btn btn-primary',
-          onClick: () => {
-            switchTab('market');
-            switchMarketSubtab('offers');
-            gameState.offersSubtab = 'outgoing';
-            renderIncomingOffers();
-          }
-        },
-        {
-          label: '後で確認する',
-          className: 'btn btn-secondary',
-          onClick: () => { renderAll(); }
+          onClick: () => { if (typeof renderAll === 'function') renderAll(); }
         }
       ]
     });
@@ -9705,19 +9721,9 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
       `,
       actions: [
         {
-          label: 'オファー画面で確認する',
+          label: '承知した',
           className: 'btn btn-primary',
-          onClick: () => {
-            switchTab('market');
-            switchMarketSubtab('offers');
-            gameState.offersSubtab = 'incoming';
-            renderIncomingOffers();
-          }
-        },
-        {
-          label: '後で検討する',
-          className: 'btn btn-secondary',
-          onClick: () => { renderAll(); }
+          onClick: () => { if (typeof renderAll === 'function') renderAll(); }
         }
       ]
     });
@@ -24850,14 +24856,6 @@ function hireNewManager(managerId) {
         detailHtml: buildWishModalDetailHtml(club, newMgrWish),
         actions: [
           {
-            label: '移籍市場を見る',
-            className: 'btn btn-secondary',
-            onClick: () => {
-              if (typeof switchTab === 'function') switchTab('market');
-              triggerManagerPressAfterHire();
-            }
-          },
-          {
             label: pressEnabled ? '就任会見へ進む' : '承知した',
             className: 'btn btn-primary',
             onClick: () => {
@@ -28251,15 +28249,8 @@ function processWchYoungBreakoutEvent(tDef, podiumRes, wchYoungPool) {
         detailHtml: `<div class="gm-modal-flat-list">${rowsHtml}</div>`,
         actions: [
           {
-            label: '選手プロフィールを見る',
+            label: '承知した',
             className: 'btn btn-primary',
-            onClick: () => {
-              if (typeof openPlayerProfileModal === 'function') openPlayerProfileModal(lead.player.id);
-            }
-          },
-          {
-            label: '確認',
-            className: 'btn btn-secondary',
             onClick: () => {
               if (typeof renderAll === 'function') renderAll();
             }
@@ -29025,15 +29016,7 @@ function checkAndRewardManagerWishOnSigning(signedPlayer, dealType = 'buy') {
       detailHtml: `<div class="gm-modal-flat-list">${wishDetailRows.join('')}</div>`,
       actions: [
         {
-          label: '作戦ボードで起用する',
-          className: 'btn btn-secondary',
-          onClick: () => {
-            if (typeof switchTab === 'function') switchTab('roster');
-            if (typeof switchRosterSubtab === 'function') switchRosterSubtab('board');
-          }
-        },
-        {
-          label: '確認して閉じる',
+          label: '承知した',
           className: 'btn btn-primary',
           onClick: () => { if (typeof renderAll === 'function') renderAll(); }
         }
@@ -30073,10 +30056,6 @@ function resolveLineupConsultationDecision(consultation, decision) {
 
   if (decision === 'defer') {
     gameState.pendingLineupConsultation = consultation;
-    if (consultation.kind !== 'conflict' && consultation.kind !== 'drama' && !isExitOrLoanReq) {
-      if (typeof switchTab === 'function') switchTab('roster');
-      if (typeof switchRosterSubtab === 'function') switchRosterSubtab('board');
-    }
     renderAll();
     return;
   }
@@ -30680,7 +30659,7 @@ function openLineupConsultationModal(consultation) {
         onClick: () => resolveLineupConsultationDecision(consultation, 'decline')
       },
       {
-        label: isExitOrLoanReq ? 'あとで判断' : '作戦ボードで確認',
+        label: 'あとで判断',
         className: 'btn btn-secondary',
         onClick: () => resolveLineupConsultationDecision(consultation, 'defer')
       }
@@ -35992,12 +35971,7 @@ function maybeTriggerSpecialMatchEveBriefing(nextDay) {
       `,
       actions: [
         {
-          label: '作戦ボードを確認',
-          className: 'btn btn-secondary',
-          onClick: () => { if (typeof switchTab === 'function') switchTab('roster'); }
-        },
-        {
-          label: '試合へ向かう準備OK',
+          label: '承知した',
           className: 'btn btn-primary',
           onClick: () => { if (typeof renderAll === 'function') renderAll(); }
         }
@@ -40090,17 +40064,8 @@ function openDeadline21hWarningModal(dayObj, pendingAgreedCount, pendingIncoming
     `,
     actions: [
       {
-        label: 'オファー一覧を確認',
+        label: '承知した',
         className: 'btn btn-primary',
-        onClick: () => {
-          if (typeof switchTab === 'function') switchTab('market');
-          if (typeof switchMarketSubtab === 'function') switchMarketSubtab('offers');
-          if (typeof renderAll === 'function') renderAll();
-        }
-      },
-      {
-        label: '交渉を続ける',
-        className: 'btn btn-secondary',
         onClick: () => { if (typeof renderAll === 'function') renderAll(); }
       }
     ]
@@ -41110,7 +41075,11 @@ function openPressConferenceModal(scenario) {
 
   const finishPressModal = () => {
     modal.classList.add('hidden');
-    if (typeof setBodyModalLock === 'function') setBodyModalLock(false);
+    if (typeof flushNextGmModalOrUnlock === 'function') {
+      flushNextGmModalOrUnlock();
+    } else if (typeof setBodyModalLock === 'function') {
+      setBodyModalLock(false);
+    }
     if (typeof renderAll === 'function') renderAll();
     if (typeof saveGameToStorage === 'function') saveGameToStorage(false);
   };

@@ -179,8 +179,20 @@ class TestDialogueJsonAndLoader(unittest.TestCase):
             "pendingManagerRenewalDecision",
             "maybeTriggerPressConference('manager_appointed'",
             "if (triggerType === 'manager_appointed')",
+            "isAnyBlockingOverlayOpen",
+            "activeActionReplyBuffer",
+            "initGlobalModalQueueObserver",
         ]:
-            self.assertIn(needle, self.main_js, f'Missing sponsor/commercial/press hook in main.js: {needle}')
+            self.assertIn(needle, self.main_js, f'Missing modal/queue hook in main.js: {needle}')
+        # 秘書モーダル内の不要な画面遷移ボタン文言が廃止されていること
+        for removed_label in [
+            "label: '移籍市場を見る'",
+            "label: '作戦ボードを確認'",
+            "label: '作戦ボードで起用する'",
+            "label: '選手一覧で確認する'",
+            "label: '選手プロフィールを見る'",
+        ]:
+            self.assertNotIn(removed_label, self.main_js, f'Tab-navigation button still present: {removed_label}')
 
     def test_6_runtime_loader_all_roles_shuffle_bag_and_fallback(self):
         """Node VM 上で全4ロールの DialogueStore 連携・口調フォールバック・重複回避を検証"""
