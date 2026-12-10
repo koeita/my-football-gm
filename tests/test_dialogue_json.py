@@ -370,6 +370,32 @@ console.log(JSON.stringify({
                 'post_match_loss',
                 'contract_renewed_manual',
                 'contract_renewed_auto',
+                'consult_troubled_starter',
+                'consult_slump_starter',
+                'consult_formation_switch',
+                'consult_youth_callout',
+                'conflict_lineup',
+                'conflict_tactics',
+                'conflict_fitness',
+                'conflict_reply_accept_mgr',
+                'conflict_reply_mediate',
+                'consult_reply_formation_accept',
+                'consult_reply_lineup_accept',
+                'consult_reply_decline',
+                'player_pos_req_approve',
+                'player_pos_req_reject',
+                'player_req_trial',
+                'player_req_approve',
+                'player_req_sub',
+                'player_req_reject',
+                'gm_proposal_trial',
+                'gm_proposal_approve',
+                'gm_proposal_sub',
+                'gm_proposal_reject',
+                'tracked_praise_forced',
+                'tracked_praise_normal',
+                'tracked_critique_forced',
+                'tracked_critique_normal',
             ],
             'player': [
                 'contract_renewal_agreed',
@@ -393,6 +419,15 @@ console.log(JSON.stringify({
                 'dropped_followup_compete',
             ],
             'coach': [
+                'consult_attack_pick',
+                'consult_defense_pick',
+                'consult_fitness_rest',
+                'conflict_reply_fitness_accept',
+                'conflict_reply_lineup_accept',
+                'conflict_reply_attack_accept',
+                'conflict_reply_defense_accept',
+                'consult_reply_accept',
+                'consult_reply_decline',
                 'hired_attacking',
                 'hired_defending',
                 'hired_goalkeeping',
@@ -471,7 +506,11 @@ console.log(JSON.stringify({
   secIncomingOffer: checkDeck('secretary', 'incoming_offer', { buyerClubName: 'レアル M', playerText: 'CF K. Vance', feeClause: '（£45.0M）' }, 'calm', 8),
   secMonthlyDeficit: checkDeck('secretary', 'monthly_meeting_deficit', { year: 2026, month: 10 }, 'polite', 8),
   plyTransferCounter: checkDeck('player', 'transfer_terms_counter', { offeredWageText: '£60k/週', nextCounterWageText: '£72k/週', demandedYears: 3, rem: 2 }, 'default', 8),
-  plyConsultDecline: checkDeck('player', 'consult_reply_transfer_decline', {}, 'default', 8)
+  plyConsultDecline: checkDeck('player', 'consult_reply_transfer_decline', {}, 'default', 8),
+  mgrGmProposalApprove: checkDeck('manager', 'gm_proposal_approve', { reasonText: '直近の調子が上向きです。', inName: 'K. Cole' }, 'default', 8),
+  mgrConflictMediate: checkDeck('manager', 'conflict_reply_mediate', { coachName: 'R. Baker' }, 'default', 8),
+  coachConsultAccept: checkDeck('coach', 'consult_reply_accept', { inName: 'K. Cole' }, 'default', 8),
+  coachConflictFitness: checkDeck('coach', 'conflict_reply_fitness_accept', {}, 'default', 8)
 }));
 """
         proc = subprocess.run(
@@ -493,6 +532,10 @@ console.log(JSON.stringify({
             ('secMonthlyDeficit', 8),
             ('plyTransferCounter', 8),
             ('plyConsultDecline', 8),
+            ('mgrGmProposalApprove', 8),
+            ('mgrConflictMediate', 8),
+            ('coachConsultAccept', 8),
+            ('coachConflictFitness', 8),
         ]:
             self.assertEqual(res[name]['firstCycleUnique'], expected, f'{name}: {res[name]}')
             self.assertEqual(res[name]['consecutiveDup'], 0, f'{name}: {res[name]}')
