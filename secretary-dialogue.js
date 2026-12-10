@@ -726,6 +726,22 @@ const SecretaryDialogue = (() => {
         };
       }
 
+      case 'coach_contract_expired': {
+        const coachName = ctx.coachName || 'コーチ';
+        const roleLabel = ctx.roleLabel || '専門';
+        const specialty = ctx.specialty || '実戦指導型';
+        const remainingCountNote = ctx.remainingCountNote || '';
+        const jsonHit = tryPickJsonPages('coach_contract_expired', { coachName, roleLabel, specialty, remainingCountNote }, sec);
+        if (jsonHit) return jsonHit;
+        return {
+          pages: pickByTone(sec, {
+            active: [`GM、${roleLabel}担当の${coachName}コーチ（${specialty}）の契約が満了しています！${remainingCountNote}契約更新で続投するか、退任・交代するか決めましょう！`],
+            calm: [`${roleLabel}コーチの${coachName}氏（${specialty}）が契約満了状態です。${remainingCountNote}日程進行の前に、更新・退任・交代のいずれかをご選択ください。`],
+            polite: [`GM、${roleLabel}担当の${coachName}コーチ（${specialty}）との契約が満了しております。${remainingCountNote}新シーズンに向けて、契約更新か退任・交代かをご判断くださいませ。`]
+          })
+        };
+      }
+
       default:
         return { pages: [ctx.fallbackSpeech || ''] };
     }

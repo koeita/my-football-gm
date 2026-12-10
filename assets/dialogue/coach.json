@@ -1,10 +1,15 @@
 {
   "version": 1,
   "role": "coach",
-  "tones": ["default"],
+  "tones": [
+    "default"
+  ],
   "entries": {
     "consult_attack_pick": {
-      "vars": ["slotPos", "inName"],
+      "vars": [
+        "slotPos",
+        "inName"
+      ],
       "defaults": {
         "slotPos": "前線",
         "inName": "選手"
@@ -18,7 +23,10 @@
       }
     },
     "consult_defense_pick": {
-      "vars": ["slotPos", "inName"],
+      "vars": [
+        "slotPos",
+        "inName"
+      ],
       "defaults": {
         "slotPos": "守備ライン",
         "inName": "選手"
@@ -32,7 +40,11 @@
       }
     },
     "consult_fitness_rest": {
-      "vars": ["outName", "slotPos", "inName"],
+      "vars": [
+        "outName",
+        "slotPos",
+        "inName"
+      ],
       "defaults": {
         "outName": "主力選手",
         "slotPos": "先発枠",
@@ -57,7 +69,9 @@
       }
     },
     "conflict_reply_lineup_accept": {
-      "vars": ["inName"],
+      "vars": [
+        "inName"
+      ],
       "defaults": {
         "inName": "選手"
       },
@@ -90,7 +104,9 @@
       }
     },
     "consult_reply_accept": {
-      "vars": ["inName"],
+      "vars": [
+        "inName"
+      ],
       "defaults": {
         "inName": "選手"
       },
@@ -109,6 +125,120 @@
           "分かりました。現場では引き続き控え組の状態も注視しつつ、今の方針に沿ってサポートを続けます。",
           "承知しました。現行メンバーのコンディションを最優先に整えながら、控え組もいつでも出られる状態にしておきます。",
           "了解しました。今の起用方針を最大限に支えられるよう、日々のトレーニングで準備を進めます。"
+        ]
+      }
+    },
+    "hired_attacking": {
+      "vars": [
+        "clubName",
+        "contractYears",
+        "specialty"
+      ],
+      "defaults": {
+        "clubName": "このクラブ",
+        "contractYears": "3",
+        "specialty": "実戦指導型"
+      },
+      "variants": {
+        "default": [
+          "{clubName}のオフェンスコーチに就任できて光栄です。{contractYears}年契約の中で、前線の崩しと決定力をもう一段引き上げてみせます。",
+          "お声がけいただきありがとうございます。私の持ち味である{specialty}の指導を活かし、ゴールを量産できる攻撃ユニットを作り上げます。",
+          "素晴らしい攻撃陣が揃っていますね。{contractYears}年間、フィニッシュの精度と連係を徹底的に磨き上げます。"
+        ]
+      }
+    },
+    "hired_defending": {
+      "vars": [
+        "clubName",
+        "contractYears",
+        "specialty"
+      ],
+      "defaults": {
+        "clubName": "このクラブ",
+        "contractYears": "3",
+        "specialty": "実戦指導型"
+      },
+      "variants": {
+        "default": [
+          "{clubName}のディフェンスコーチに就任しました。{contractYears}年間、簡単には崩れない堅固な守備ブロックを築き上げます。",
+          "就任の機会をいただきありがとうございます。{specialty}のアプローチで最終ラインの連係と球際の強度を引き締めます。",
+          "失点を減らすことがタイトルへの最短距離です。{contractYears}年契約に応えられるよう、守備組織を徹底的に整備します。"
+        ]
+      }
+    },
+    "hired_goalkeeping": {
+      "vars": [
+        "clubName",
+        "contractYears",
+        "specialty"
+      ],
+      "defaults": {
+        "clubName": "このクラブ",
+        "contractYears": "3",
+        "specialty": "実戦指導型"
+      },
+      "variants": {
+        "default": [
+          "{clubName}のGKコーチとして合流できて光栄です。{contractYears}年間、ゴールマウスを守る守護神たちを最高水準へ仕上げます。",
+          "信頼していただきありがとうございます。{specialty}の指導法で、シュートストップと判断力の両面を底上げしていきます。",
+          "最後尾の安定がチーム全体に安心感をもたらします。{contractYears}年契約の間、GK陣のレベルを確実に引き上げます。"
+        ]
+      }
+    },
+    "hired_fitness": {
+      "vars": [
+        "clubName",
+        "contractYears",
+        "specialty"
+      ],
+      "defaults": {
+        "clubName": "このクラブ",
+        "contractYears": "3",
+        "specialty": "実戦指導型"
+      },
+      "variants": {
+        "default": [
+          "{clubName}のフィジカルコーチに就任しました。{contractYears}年間、90分間落ちない走力と怪我を防ぐ体づくりを徹底します。",
+          "お招きいただきありがとうございます。{specialty}の視点から負荷管理を最適化し、過密日程を戦い抜けるスカッドに仕上げます。",
+          "シーズン終盤に違いを生むのはフィジカルです。{contractYears}年契約の間、選手たちのコンディションを最高の状態に保ちます。"
+        ]
+      }
+    },
+    "contract_renewed": {
+      "vars": [
+        "clubName",
+        "roleLabel",
+        "addedYears",
+        "newYears"
+      ],
+      "defaults": {
+        "clubName": "このクラブ",
+        "roleLabel": "専門",
+        "addedYears": "2",
+        "newYears": "2"
+      },
+      "variants": {
+        "default": [
+          "{addedYears}年の契約更新ありがとうございます！引き続き{clubName}の{roleLabel}コーチとして、選手たちの成長を全力で支えます。",
+          "仕事を評価していただき光栄です。新たな{newYears}年契約のもと、トレーニングの質をさらに高めて結果に貢献します。",
+          "このクラブで指導を続けられることを嬉しく思います。{roleLabel}部門のレベルをもう一段引き上げてみせます。"
+        ]
+      }
+    },
+    "contract_expired_leave": {
+      "vars": [
+        "clubName",
+        "roleLabel"
+      ],
+      "defaults": {
+        "clubName": "このクラブ",
+        "roleLabel": "専門"
+      },
+      "variants": {
+        "default": [
+          "これまで{clubName}の{roleLabel}コーチとして貴重な時間を過ごさせていただきました。クラブと選手たちのさらなる飛躍を願っています。",
+          "契約満了をもって退任いたします。スタッフや選手たちと築いた日々は財産です。今後の{clubName}の成功を応援しています。",
+          "お世話になりました。{roleLabel}部門の指導に携われたことを誇りに思います。新体制での健闘をお祈りします。"
         ]
       }
     }

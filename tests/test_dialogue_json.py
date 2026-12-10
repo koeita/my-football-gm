@@ -55,10 +55,10 @@ class TestDialogueJsonAndLoader(unittest.TestCase):
     def test_2_all_role_json_schemas_and_tones(self):
         """全4ロールのJSONスキーマ、必須口調網羅、各口調3件以上のバリエーションを検証"""
         expected_min_entries = {
-            'secretary': 49,
+            'secretary': 50,
             'manager': 39,
             'player': 39,
-            'coach': 9,
+            'coach': 15,
         }
         required_tones = {
             'secretary': ['polite', 'active', 'calm'],
@@ -169,14 +169,23 @@ class TestDialogueJsonAndLoader(unittest.TestCase):
             'signing_agreed_free_agent',
             'signing_agreed_pre_contract',
             'contract_renewed_manual',
+            'hired_attacking',
+            'hired_defending',
+            'hired_goalkeeping',
+            'hired_fitness',
+            'contract_renewed',
+            'contract_expired_leave',
         ]:
             self.assertIn(needle, self.main_js, f'Missing Step 3 hook in main.js: {needle}')
         for needle in [
             "getEventDialogue('sponsor_signed'",
             "getEventDialogue('commercial_confirmed'",
             "getEventDialogue('manager_contract_expired'",
+            "getEventDialogue('coach_contract_expired'",
             "open-manager-renewal-decision",
+            "open-coach-renewal-decision",
             "pendingManagerRenewalDecision",
+            "pendingCoachRenewalDecision",
             "maybeTriggerPressConference('manager_appointed'",
             "if (triggerType === 'manager_appointed')",
             "isAnyBlockingOverlayOpen",
@@ -256,7 +265,8 @@ const sampleVars = {
   addedYears: 2, newYears: 4,
   signedCount: 2, annualText: '£12.0M', bonusClause: '契約一時金 £1.5M も即時入金済みです。',
   stadiumName: 'ニュー・アリーナ', capacityText: '32,000席', attendanceText: '28,500人',
-  netText: '+£1.2M', costText: '£25.0M', trust: 78
+  netText: '+£1.2M', costText: '£25.0M', trust: 78,
+  contractYears: 3, specialty: '実戦指導型', roleLabel: 'オフェンス', remainingCountNote: '（満了コーチ残り 2名）'
 };
 
 for (const [role, obj] of Object.entries(packs)) {

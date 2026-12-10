@@ -160,6 +160,9 @@ function ensureCoachStats(coach, focusHint = null) {
     const labels = { coaching: '実戦指導型', youthDev: '若手育成型', analysis: '戦術分析型' };
     coach.specialty = labels[topKey] || 'バランス型';
   }
+  if (typeof coach.contractYears !== 'number' || Number.isNaN(coach.contractYears)) {
+    coach.contractYears = 2;
+  }
   return coach;
 }
 
@@ -190,6 +193,7 @@ function createCoach(def, category, usedNames = null) {
     nationality: nat,
     age,
     weeklyWage: def.weeklyWage || 20,
+    contractYears: typeof def.contractYears === 'number' ? def.contractYears : randInt(2, 3),
     bio: def.bio || '熱心な指導で選手の能力を最大化する専門コーチ。',
     avatarData: null
   };
@@ -215,6 +219,10 @@ function ensureClubCoaches(club) {
   if (!Array.isArray(club.coaches.defending)) club.coaches.defending = [];
   if (club.coaches.goalkeeping === undefined) club.coaches.goalkeeping = null;
   if (club.coaches.fitness === undefined) club.coaches.fitness = null;
+  club.coaches.attacking.forEach(c => { if (c) ensureCoachStats(c); });
+  club.coaches.defending.forEach(c => { if (c) ensureCoachStats(c); });
+  if (club.coaches.goalkeeping) ensureCoachStats(club.coaches.goalkeeping);
+  if (club.coaches.fitness) ensureCoachStats(club.coaches.fitness);
 }
 
 function getClubCoachingStaffWeeklyWage(club) {
