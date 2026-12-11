@@ -29967,10 +29967,11 @@ function buildPlayerExitOrLoanRequest(club, forceType = null) {
   let transferCandidates = filterFresh(
     active.filter(p => {
       if (p.transferListed) return false;
+      if (p.isStarter && p.unhappyReason !== 'playing_time') return false;
       const apps = p.appearances || 0;
       const morale = p.morale ?? 75;
       const lowPlayTime = !p.isStarter && (p.age || 25) >= 23 && apps <= Math.max(2, Math.floor(matchesPlayed * 0.35));
-      const lowMorale = morale <= 60 || p.unhappyReason === 'playing_time';
+      const lowMorale = (!p.isStarter && morale <= 60) || p.unhappyReason === 'playing_time';
       const expiringReserve = !p.isStarter && (p.contractYears || 1) <= 1;
       return lowPlayTime || lowMorale || expiringReserve;
     })
@@ -29986,7 +29987,7 @@ function buildPlayerExitOrLoanRequest(club, forceType = null) {
   });
 
   if (forceType === 'loan' && loanCandidates.length === 0) {
-    loanCandidates = active.filter(p => !p.isLoanListed && !p.transferListed).sort((a, b) => (a.age || 25) - (b.age || 25));
+    loanCandidates = active.filter(p => !p.isStarter && !p.isLoanListed && !p.transferListed && (p.age || 25) <= 24).sort((a, b) => (a.age || 25) - (b.age || 25));
   }
   if (forceType === 'transfer' && transferCandidates.length === 0) {
     transferCandidates = active.filter(p => !p.transferListed).sort((a, b) => (a.isStarter ? 1 : 0) - (b.isStarter ? 1 : 0) || (a.morale ?? 75) - (b.morale ?? 75));
@@ -30341,7 +30342,7 @@ function buildCoachConsultation(club) {
 
     if (cat === 'fitness') {
       const tiredStarter = [...starters]
-        .filter(s => s.pos !== 'GK')
+        .filter(s => s.pos !== 'GK' && (s.fatigue || 0) >= 35)
         .sort((a, b) => (b.fatigue || 0) - (a.fatigue || 0))[0];
       if (!tiredStarter) continue;
       const slotPos = tiredStarter.assignedPos || tiredStarter.pos;
@@ -30507,7 +30508,9 @@ function buildConflictArbitrationEvent(club) {
     mgrStanceTitle: `${mgr.name} 監督の主張`,
     mgrStanceBody: mgrC1Body,
     coachStanceTitle: `${fEntry.coach.name}（${fEntry.roleLabel}）の主張`,
-    coachStanceBody: '消耗が蓄積しており、このまま高負荷を続けると故障の恐れがある。強度を落として回復を優先すべきだ。',
+    coachStanceBody: avgStarterFatigue >= 22
+      ? '消耗が蓄積しており、このまま高負荷を続けると故障の恐れがある。強度を落として回復を優先すべきだ。'
+      : '今後の連戦を見据えて今のうちに練習負荷を抑え、コンディションの余裕を作っておくべきだ。',
     acceptLabel: '監督を支持（強度維持）',
     coachAcceptLabel: 'コーチ案を採用（疲労回復）',
     mediateLabel: '負荷分散で仲裁'
@@ -40247,7 +40250,7 @@ function buildDramaConsultationEvent(club, preferredScenario = null) {
     || active[0];
   const starTarget = [...active]
     .filter(p => (p.age || 25) <= 29)
-    .sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a))[0] || captain;
+    .sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a))[0] || null;
   const activePromiseIds = new Set((club.activeDramaPromises || []).map(pr => pr.playerId));
   const youngHopeful = [...active]
     .filter(p => !p.isStarter && (p.age || 25) <= 22 && p.pos !== 'GK' && !activePromiseIds.has(p.id))
@@ -40313,7 +40316,7 @@ function buildDramaConsultationEvent(club, preferredScenario = null) {
       choices: [
         { key: 'choiceA', label: '結束を称えチーム士気を高める', className: 'btn btn-primary' },
         { key: 'choiceB', label: '慢心を戒め規律を引き締める', className: 'btn btn-secondary' },
-        { key: 'choiceC', label: '若手への牽引役を託す', className: 'btn btn-secondary' }
+        { key: 'choiceC', label: (captain.age || 25) >= 25 ? '若手への牽引役を託す' : 'チーム全体の牽引役を託す', className: 'btn btn-secondary' }
       ]
     };
   }
@@ -40413,7 +40416,7 @@ function resolveDramaConsultationDecision(consultation, choiceKey) {
       active.filter(p => (p.age || 25) <= 22).forEach(p => { p.morale = Math.min(100, (p.morale || 75) + 8); });
       if (cap) cap.morale = Math.min(100, (cap.morale || 75) + 4);
       addDailyLog(`【世代継承】${cap ? cap.name : 'リーダー'}に若手選手たちのサポート役を託しました。`);
-      replyPayload = { speaker: capSpeaker, topic: '面談の返答', title: `${cap ? cap.name : 'リーダー'}の返答`, speech: pickRoleDialogueText('player', 'drama_captain_reply_lead', {}, '任せてください！若い連中が伸び伸び戦えるよう、ピッチ内外で引っ張っていきます。', { tone: getPlayerDialogueTone(cap) }) };
+      replyPayload = { speaker: capSpeaker, topic: '面談の返答', title: `${cap ? cap.name : 'リーダー'}の返答`, speech: pickRoleDialogueText('player', 'drama_captain_reply_lead', {}, '任せてください！チームメイト全員が伸び伸び戦えるよう、ピッチ内外で引っ張っていきます。', { tone: getPlayerDialogueTone(cap) }) };
     }
   } else if (scenario === 'D3_STAR_TRANSFER_TALK') {
     const star = active.find(p => p.id === consultation.playerId) || active[0];

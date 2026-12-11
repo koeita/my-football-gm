@@ -556,6 +556,16 @@ console.log(JSON.stringify({
         self.assertIn("const isVeteranCallout = candAge >= 29;", self.main_js)
         self.assertIn("isYoungCallout ? 'consult_youth_callout' : 'consult_bench_callout'", self.main_js)
 
+        # 選手・コーチ相談の年齢・立場整合チェック
+        for text in self.packs['player']['entries']['dropped_followup_compete']['variants']['young']:
+            self.assertNotIn('{inName}さん', text)
+            self.assertNotIn('{inName}選手', text)
+        for text in self.packs['player']['entries']['drama_captain_reply_lead']['variants']['default']:
+            self.assertNotIn('若い連中', text)
+        self.assertIn("s.pos !== 'GK' && (s.fatigue || 0) >= 35", self.main_js)
+        self.assertIn("if (p.isStarter && p.unhappyReason !== 'playing_time') return false;", self.main_js)
+        self.assertIn("(captain.age || 25) >= 25 ? '若手への牽引役を託す' : 'チーム全体の牽引役を託す'", self.main_js)
+
 
 if __name__ == '__main__':
     unittest.main()
