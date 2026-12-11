@@ -29895,25 +29895,43 @@ function buildManagerConsultation(club) {
     }
     if (chosenPair) {
       const { candidate, replaceStarter, slotPos } = chosenPair;
-      const cOvr = getPlayerOverallRating(candidate);
-      const tOvr = getPlayerOverallRating(replaceStarter);
+      const candAge = Number(candidate.age || 25);
+      const isYoungCallout = candAge <= 22;
+      const isVeteranCallout = candAge >= 29;
+      const calloutEventKey = isYoungCallout ? 'consult_youth_callout' : 'consult_bench_callout';
+      const calloutTone = isVeteranCallout ? 'veteran' : 'default';
+      const calloutFallback = isYoungCallout
+        ? `GM、直近の練習で抜群の動きを見せている ${candidate.fullName || candidate.name}（${candAge}歳）を ${slotPos} の先発で試してみたい。抜擢を認めてもらえるか。`
+        : (isVeteranCallout
+          ? `GM、経験豊富な ${candidate.fullName || candidate.name}（${candAge}歳）が練習で素晴らしい落ち着きとキレを見せている。次戦の ${slotPos} を彼に任せてみたい。`
+          : `GM、直近の練習で抜群の動きを見せている ${candidate.fullName || candidate.name}（${candAge}歳）を ${slotPos} の先発で試してみたい。起用を認めてもらえるか。`);
       return {
         id: `consult_mgr_${Date.now()}`,
         kind: 'manager',
         scenario: 'M2',
         senderName: `${mgr.name} 監督`,
         topic: '起用法相談',
-        title: `${mgr.name}監督：${candidate.name}の先発テスト起用提案`,
-        speech: pickRoleDialogueText('manager', 'consult_youth_callout', { inName: candidate.fullName || candidate.name, inAge: candidate.age, slotPos }, `GM、直近の練習で抜群の動きを見せている ${candidate.fullName || candidate.name}（${candidate.age}歳）を ${slotPos} の先発で試してみたい。抜擢を認めてもらえるか。`),
+        title: isYoungCallout
+          ? `${mgr.name}監督：若手 ${candidate.name}の先発抜擢提案`
+          : `${mgr.name}監督：${candidate.name}の先発テスト起用提案`,
+        speech: pickRoleDialogueText(
+          'manager',
+          calloutEventKey,
+          { inName: candidate.fullName || candidate.name, inAge: candAge, slotPos },
+          calloutFallback,
+          { tone: calloutTone }
+        ),
         dutyTitle: `${mgr.name}監督の起用法相談`,
-        dutyDesc: `${candidate.name} の先発抜擢提案`,
+        dutyDesc: isYoungCallout ? `${candidate.name} の先発抜擢提案` : `${candidate.name} の先発起用提案`,
         outPlayerId: replaceStarter.id,
         inPlayerId: candidate.id,
         detailRows: [
-          ['抜擢候補 (IN)', candidate.fullName || candidate.name],
+          ['起用候補 (IN)', candidate.fullName || candidate.name],
           ['入替枠 (OUT)', replaceStarter.fullName || replaceStarter.name]
         ],
-        acceptLabel: `監督案を採用（${candidate.name} を先発抜擢）`
+        acceptLabel: isYoungCallout
+          ? `監督案を採用（${candidate.name} を先発抜擢）`
+          : `監督案を採用（${candidate.name} を先発起用）`
       };
     }
   }
