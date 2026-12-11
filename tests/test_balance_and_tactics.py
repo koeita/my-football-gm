@@ -85,10 +85,14 @@ class TestBalanceAndTactics(unittest.TestCase):
 
     def test_8_multi_year_sustainability_and_save_compression(self):
         """長期プレイ均衡・CPUスカッド世代交代・2部収益・セーブ軽量化が組み込まれていること"""
+        self.assertIn('const CPU_MIN_ACTIVE_SQUAD_SIZE = 16;', self.models_js)
+        self.assertIn('const CPU_MIN_ACTIVE_GK_COUNT = 2;', self.models_js)
+        self.assertIn('function replenishCpuSquadToMinimum(', self.models_js)
         self.assertIn('function replenishCpuSquadOffseason(', self.models_js)
         self.assertIn('function getClubMaxSupporters(', self.models_js)
         self.assertIn('function adjustClubSupporters(', self.models_js)
         self.assertIn('replenishCpuSquadOffseason(club, usedCpuNames)', self.main_js)
+        self.assertIn('replenishCpuSquadToMinimum(otherClub)', self.main_js)
         self.assertIn('const homeGate = Math.round(((h.supporters || defaultSup) * gateUnit) / 10) * 10;', self.comp_js)
         self.assertIn('const leagueCentralTvShare = divMeta ? divMeta.centralTvShare : (isLowerClub ? 2000 : 18000);', self.main_js)
         self.assertIn('playCurrentMatchday(true)', self.main_js)
@@ -114,6 +118,66 @@ class TestBalanceAndTactics(unittest.TestCase):
         self.assertIn('grid-template-columns: repeat(7, minmax(0, 1fr));', self.style_css)
         self.assertIn('height: 54px;', self.style_css)
         self.assertNotIn('過密日程注意', self.main_js)
+
+
+    def test_11_cpu_minimum_squad_16_and_gk_2_enforcement(self):
+        """CPUクラブの最低実働16名・GK2名ガードおよび不足時の優先補充が機能すること"""
+        val_idx = self.main_js.index('function validateCpuSellerDeparture(')
+        val_block = self.main_js[val_idx:val_idx + 850]
+        self.assertIn('CPU_MIN_ACTIVE_SQUAD_SIZE', val_block)
+        self.assertIn('CPU_MIN_ACTIVE_GK_COUNT', val_block)
+        self.assertNotIn('remainingActive.length < 11', val_block)
+
+        cpu_tr_idx = self.main_js.index('function simulateCpuTransferNewsDaily(')
+        cpu_tr_end = self.main_js.index('function renderSecretaryBriefing(', cpu_tr_idx)
+        cpu_tr_block = self.main_js[cpu_tr_idx:cpu_tr_end]
+        self.assertIn('criticalShortClubs', cpu_tr_block)
+        self.assertIn('thinClubs', cpu_tr_block)
+        self.assertIn('replenishCpuSquadToMinimum(buyer, minActive, minGks)', cpu_tr_block)
+        self.assertNotIn('c.players.length > 20', cpu_tr_block)
+
+        # Node VM で validateCpuSellerDeparture の16名・GK2名境界値を検証
+        import json, shutil, subprocess
+        node_bin = shutil.which('node') or r'C:\Program Files\nodejs\node.exe'
+        script = r"""
+const fs = require('fs');
+const vm = require('vm');
+const modelsCode = fs.readFileSync('models.js', 'utf8');
+const mainCode = fs.readFileSync('main.js', 'utf8');
+const mConst = modelsCode.match(/const CPU_MIN_ACTIVE_SQUAD_SIZE = \d+;\s*const CPU_MIN_ACTIVE_GK_COUNT = \d+;/);
+const mFn = mainCode.match(/function validateCpuSellerDeparture\(sellerClub, target\)\s*\{[\s\S]*?\n\}/);
+const sandbox = {};
+vm.createContext(sandbox);
+vm.runInContext(mConst[0] + '\n' + mFn[0], sandbox);
+
+const makeSquad = (total, gks) => {
+  const arr = [];
+  for (let i = 0; i < total; i++) {
+    arr.push({ id: 'p' + i, pos: i < gks ? 'GK' : 'CM', isRetired: false });
+  }
+  return arr;
+};
+
+const club17 = { name: 'テストFC17', isPlayer: false, players: makeSquad(17, 3) };
+const club16 = { name: 'テストFC16', isPlayer: false, players: makeSquad(16, 3) };
+const club20_2gk = { name: 'テストFC20', isPlayer: false, players: makeSquad(20, 2) };
+
+console.log(JSON.stringify({
+  from17Field: sandbox.validateCpuSellerDeparture(club17, club17.players[5]),
+  from16Field: sandbox.validateCpuSellerDeparture(club16, club16.players[5]),
+  from20GkWhen2: sandbox.validateCpuSellerDeparture(club20_2gk, club20_2gk.players[0]),
+  from20FieldWhen2Gk: sandbox.validateCpuSellerDeparture(club20_2gk, club20_2gk.players[5]),
+}));
+"""
+        proc = subprocess.run([node_bin, '-e', script], cwd=ROOT_DIR, capture_output=True, text=True, encoding='utf-8', timeout=30)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        res = json.loads(proc.stdout.strip())
+        self.assertTrue(res['from17Field']['ok'])
+        self.assertFalse(res['from16Field']['ok'])
+        self.assertIn('16名未満', res['from16Field']['reason'])
+        self.assertFalse(res['from20GkWhen2']['ok'])
+        self.assertIn('GKが2名未満', res['from20GkWhen2']['reason'])
+        self.assertTrue(res['from20FieldWhen2Gk']['ok'])
 
 
 if __name__ == '__main__':

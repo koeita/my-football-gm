@@ -2923,10 +2923,18 @@ function initPromotedYouthCareerFields(player, clubName, seasonOffset = null) {
   return player;
 }
 
+const CPU_MIN_ACTIVE_SQUAD_SIZE = 16;
+const CPU_MIN_ACTIVE_GK_COUNT = 2;
+
+function getClubActiveSquadPlayers(club) {
+  if (!club || !Array.isArray(club.players)) return [];
+  return club.players.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+}
+
 /**
- * オフシーズンにCPUクラブのスカッド人数・GK最低枠・U-21世代交代を自前アカデミー昇格で維持する
+ * CPUクラブの実働選手数・GK最低枠を自前アカデミー昇格で下限以上に維持する
  */
-function replenishCpuSquadOffseason(club, usedNames = null) {
+function replenishCpuSquadToMinimum(club, minActive = CPU_MIN_ACTIVE_SQUAD_SIZE, minGks = CPU_MIN_ACTIVE_GK_COUNT, usedNames = null) {
   if (!club || club.isPlayer || !Array.isArray(club.players)) return 0;
   const maxSquad = typeof MAX_SQUAD_SIZE === 'number' ? MAX_SQUAD_SIZE : 50;
   const nameSet = (usedNames instanceof Set) ? usedNames : new Set();
@@ -2934,7 +2942,6 @@ function replenishCpuSquadOffseason(club, usedNames = null) {
     club.players.forEach(p => { if (p && p.name) nameSet.add(p.name); });
   }
 
-  const isActive = (p) => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut);
   const clubDiv = typeof getClubDivision === 'function' ? getClubDivision(club) : (club.division || 'd1');
   const baseTierOvr = clubDiv === 'd4'
     ? clamp(Math.round((club.basePower || 53) - 10), 40, 51)
@@ -2970,40 +2977,83 @@ function replenishCpuSquadOffseason(club, usedNames = null) {
   };
 
   let added = 0;
-  const activePlayers = () => club.players.filter(isActive);
-
-  // 1. GK最低2名を保証
   let guard = 0;
-  while (activePlayers().filter(p => p.pos === 'GK').length < 2 && club.players.length < maxSquad && guard < 3) {
+  while (getClubActiveSquadPlayers(club).filter(p => p.pos === 'GK').length < minGks && club.players.length < maxSquad && guard < 4) {
     guard++;
     createGraduate('GK', [18, 20]);
     added++;
   }
 
-  // 2. バランスを見ながら最低23名までユース昇格で補充
+  const targetDf = minActive >= 22 ? 7 : 5;
+  const targetMf = minActive >= 22 ? 7 : 5;
+  const targetFw = minActive >= 22 ? 5 : 3;
   guard = 0;
-  while (activePlayers().length < 23 && club.players.length < maxSquad && guard < 15) {
+  while (getClubActiveSquadPlayers(club).length < minActive && club.players.length < maxSquad && guard < 20) {
     guard++;
-    const act = activePlayers();
+    const act = getClubActiveSquadPlayers(club);
     const dfCount = act.filter(p => dfPositions.includes(p.pos)).length;
     const mfCount = act.filter(p => mfPositions.includes(p.pos)).length;
     const fwCount = act.filter(p => fwPositions.includes(p.pos)).length;
     let nextPos;
-    if (dfCount < 7) nextPos = dfPositions[dfCount % dfPositions.length];
-    else if (mfCount < 7) nextPos = mfPositions[mfCount % mfPositions.length];
-    else if (fwCount < 5) nextPos = fwPositions[fwCount % fwPositions.length];
+    if (dfCount < targetDf) nextPos = dfPositions[dfCount % dfPositions.length];
+    else if (mfCount < targetMf) nextPos = mfPositions[mfCount % mfPositions.length];
+    else if (fwCount < targetFw) nextPos = fwPositions[fwCount % fwPositions.length];
     else nextPos = fallbackPositions[guard % fallbackPositions.length];
     createGraduate(nextPos, [17, 20]);
     added++;
   }
 
-  // 3. 長期高齢化防止：各CPUクラブにU-21世代が最低3名在籍するよう毎年若手枠を補充
-  guard = 0;
-  while (activePlayers().filter(p => (p.age || 25) <= 21).length < 3 && club.players.length < 27 && guard < 2) {
+  if (added > 0 && typeof ensureClubSquadNumbers === 'function') {
+    ensureClubSquadNumbers(club);
+  }
+  return added;
+}
+
+/**
+ * オフシーズンにCPUクラブのスカッド人数・GK最低枠・U-21世代交代を自前アカデミー昇格で維持する
+ */
+function replenishCpuSquadOffseason(club, usedNames = null) {
+  if (!club || club.isPlayer || !Array.isArray(club.players)) return 0;
+  const maxSquad = typeof MAX_SQUAD_SIZE === 'number' ? MAX_SQUAD_SIZE : 50;
+  const nameSet = (usedNames instanceof Set) ? usedNames : new Set();
+  if (nameSet.size === 0) {
+    club.players.forEach(p => { if (p && p.name) nameSet.add(p.name); });
+  }
+
+  let added = replenishCpuSquadToMinimum(club, 23, CPU_MIN_ACTIVE_GK_COUNT, nameSet);
+
+  const clubDiv = typeof getClubDivision === 'function' ? getClubDivision(club) : (club.division || 'd1');
+  const baseTierOvr = clubDiv === 'd4'
+    ? clamp(Math.round((club.basePower || 53) - 10), 40, 51)
+    : (clubDiv === 'd3'
+      ? clamp(Math.round((club.basePower || 61) - 10), 47, 58)
+      : (clubDiv === 'd2'
+        ? clamp(Math.round((club.basePower || 60) - 2), 54, 65)
+        : clamp(Math.round((club.basePower || 70) - 4), 60, 74)));
+  const minGradOvr = clubDiv === 'd4' ? 39 : (clubDiv === 'd3' ? 46 : (clubDiv === 'd2' ? 53 : 58));
+  const maxGradOvr = clubDiv === 'd4' ? 56 : (clubDiv === 'd3' ? 62 : (clubDiv === 'd2' ? 68 : 77));
+  const fallbackPositions = ['CB', 'CM', 'CF', 'LB', 'RB', 'DM', 'LW', 'RW', 'AM'];
+
+  // 長期高齢化防止：各CPUクラブにU-21世代が最低3名在籍するよう毎年若手枠を補充
+  let guard = 0;
+  while (getClubActiveSquadPlayers(club).filter(p => (p.age || 25) <= 21).length < 3 && club.players.length < 27 && guard < 2) {
     guard++;
-    const act = activePlayers();
+    const act = getClubActiveSquadPlayers(club);
     const pos = fallbackPositions[(act.length + guard) % fallbackPositions.length];
-    createGraduate(pos, [17, 19]);
+    const targetOvr = clamp(baseTierOvr + randInt(-4, 4), minGradOvr, maxGradOvr);
+    const p = createPlayer(pos, targetOvr + 2, false, nameSet, [17, 19]);
+    p.clubId = club.id;
+    p.isFreeAgent = false;
+    p.contractYears = randInt(3, 5);
+    p.wage = calculatePlayerWage(p.pos, p.atk, p.def, p.sta, p.age);
+    p.salary = p.wage * 52;
+    p.isStarter = false;
+    p.isBench = false;
+    initPromotedYouthCareerFields(p, club.name, 1);
+    if (typeof ensurePlayerHistoryAndCareer === 'function') {
+      ensurePlayerHistoryAndCareer(p, club.name);
+    }
+    club.players.push(p);
     added++;
   }
 
