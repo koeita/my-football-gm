@@ -56,7 +56,7 @@ class TestDialogueJsonAndLoader(unittest.TestCase):
         """全4ロールのJSONスキーマ、必須口調網羅、各口調3件以上のバリエーションを検証"""
         expected_min_entries = {
             'secretary': 50,
-            'manager': 39,
+            'manager': 40,
             'player': 39,
             'coach': 15,
         }
@@ -374,6 +374,7 @@ console.log(JSON.stringify({
                 'consult_slump_starter',
                 'consult_formation_switch',
                 'consult_youth_callout',
+                'consult_bench_callout',
                 'conflict_lineup',
                 'conflict_tactics',
                 'conflict_fitness',
@@ -509,6 +510,8 @@ console.log(JSON.stringify({
   plyConsultDecline: checkDeck('player', 'consult_reply_transfer_decline', {}, 'default', 8),
   mgrGmProposalApprove: checkDeck('manager', 'gm_proposal_approve', { reasonText: '直近の調子が上向きです。', inName: 'K. Cole' }, 'default', 8),
   mgrConflictMediate: checkDeck('manager', 'conflict_reply_mediate', { coachName: 'R. Baker' }, 'default', 8),
+  mgrBenchDefault: checkDeck('manager', 'consult_bench_callout', { inName: 'K. Cole', inAge: 26, slotPos: 'CM' }, 'default', 8),
+  mgrBenchVeteran: checkDeck('manager', 'consult_bench_callout', { inName: 'J. Smith', inAge: 31, slotPos: 'CB' }, 'veteran', 8),
   coachConsultAccept: checkDeck('coach', 'consult_reply_accept', { inName: 'K. Cole' }, 'default', 8),
   coachConflictFitness: checkDeck('coach', 'conflict_reply_fitness_accept', {}, 'default', 8)
 }));
@@ -534,12 +537,34 @@ console.log(JSON.stringify({
             ('plyConsultDecline', 8),
             ('mgrGmProposalApprove', 8),
             ('mgrConflictMediate', 8),
+            ('mgrBenchDefault', 8),
+            ('mgrBenchVeteran', 8),
             ('coachConsultAccept', 8),
             ('coachConflictFitness', 8),
         ]:
             self.assertEqual(res[name]['firstCycleUnique'], expected, f'{name}: {res[name]}')
             self.assertEqual(res[name]['consecutiveDup'], 0, f'{name}: {res[name]}')
             self.assertFalse(res[name]['hasBad'], f'{name}: {res[name]}')
+
+        # 中堅・ベテラン向け consult_bench_callout に若手専用語が混入していないこと & 年齢分岐フック存在確認
+        bench_variants = self.packs['manager']['entries']['consult_bench_callout']['variants']
+        for tone in ('default', 'veteran'):
+            for text in bench_variants[tone]:
+                for youth_only in ('トップの基準', '伸び盛り', '若手に', 'ベテラン勢に引け'):
+                    self.assertNotIn(youth_only, text, f'Youth-only phrase "{youth_only}" in consult_bench_callout.{tone}: {text}')
+        self.assertIn("const isYoungCallout = candAge <= 22;", self.main_js)
+        self.assertIn("const isVeteranCallout = candAge >= 29;", self.main_js)
+        self.assertIn("isYoungCallout ? 'consult_youth_callout' : 'consult_bench_callout'", self.main_js)
+
+        # 選手・コーチ相談の年齢・立場整合チェック
+        for text in self.packs['player']['entries']['dropped_followup_compete']['variants']['young']:
+            self.assertNotIn('{inName}さん', text)
+            self.assertNotIn('{inName}選手', text)
+        for text in self.packs['player']['entries']['drama_captain_reply_lead']['variants']['default']:
+            self.assertNotIn('若い連中', text)
+        self.assertIn("s.pos !== 'GK' && (s.fatigue || 0) >= 35", self.main_js)
+        self.assertIn("if (p.isStarter && p.unhappyReason !== 'playing_time') return false;", self.main_js)
+        self.assertIn("(captain.age || 25) >= 25 ? '若手への牽引役を託す' : 'チーム全体の牽引役を託す'", self.main_js)
 
 
 if __name__ == '__main__':
