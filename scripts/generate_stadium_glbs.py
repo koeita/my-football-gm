@@ -1479,26 +1479,26 @@ def build_bowl_stadium(mats, cfg):
                 knee_pts.append(p_knee)
                 top_pts.append(p_top)
 
-                # Thick rectangular architectural buttress leg hugging the facade
+                # Slim architectural buttress leg hugging the facade
                 add_beam_between(
                     f"ButtressLeg_{idx}_{side_idx}",
                     p_bot, p_knee,
-                    0.82, 0.96, 0.76, 0.88,
+                    0.42, 0.50, 0.38, 0.44,
                     up_hint=out_rad, mat=mats["steel"]
                 )
-                # Steep canted rectangular upper arm rising above the roof edge
+                # Sleek canted upper arm rising above the roof edge
                 add_beam_between(
                     f"ButtressArm_{idx}_{side_idx}",
                     p_knee, p_top,
-                    0.74, 0.82, 0.54, 0.60,
+                    0.36, 0.42, 0.26, 0.30,
                     up_hint=out_rad, mat=mats["steel"]
                 )
                 # Club-color spine accent on the outer face of the leg
                 add_beam_between(
                     f"ButtressTrim_{idx}_{side_idx}",
-                    p_bot + out_rad * 0.48 + Vector((0, 0, 0.20)),
-                    p_knee + out_rad * 0.44,
-                    0.22, 0.16, 0.20, 0.16,
+                    p_bot + out_rad * 0.26 + Vector((0, 0, 0.20)),
+                    p_knee + out_rad * 0.23,
+                    0.12, 0.09, 0.11, 0.09,
                     up_hint=out_rad, mat=mats["trim"]
                 )
 
@@ -1508,7 +1508,7 @@ def build_bowl_stadium(mats, cfg):
             add_beam_between(
                 f"ButtressHeader_{idx}",
                 p_top_l, p_top_r,
-                0.54, 0.60, 0.54, 0.60,
+                0.28, 0.32, 0.28, 0.32,
                 up_hint=Vector((0, 0, 1)), mat=mats["steel"]
             )
 
@@ -1517,13 +1517,13 @@ def build_bowl_stadium(mats, cfg):
             p_low_l = p_top_l.lerp(p_knee_l, 0.38)
             p_low_r = p_top_r.lerp(p_knee_r, 0.38)
             inset_t = 0.05
-            f_tl = p_top_l.lerp(p_top_r, inset_t) + Vector((0, 0, -0.18))
-            f_tr = p_top_r.lerp(p_top_l, inset_t) + Vector((0, 0, -0.18))
+            f_tl = p_top_l.lerp(p_top_r, inset_t) + Vector((0, 0, -0.10))
+            f_tr = p_top_r.lerp(p_top_l, inset_t) + Vector((0, 0, -0.10))
             f_bl = p_low_l.lerp(p_low_r, inset_t)
             f_br = p_low_r.lerp(p_low_l, inset_t)
 
             # Housing depth extends cleanly outward along the buttress back
-            back_off = out_rad * 0.56 + Vector((0, 0, 0.18))
+            back_off = out_rad * 0.36 + Vector((0, 0, 0.12))
             bm_h = bmesh.new()
             vf = [bm_h.verts.new(p) for p in (f_bl, f_br, f_tr, f_tl)]
             vb = [bm_h.verts.new(p + back_off) for p in (f_bl, f_br, f_tr, f_tl)]
