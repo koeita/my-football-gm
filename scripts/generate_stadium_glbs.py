@@ -730,7 +730,7 @@ def build_rectilinear_stadium(mats, cfg):
 # Oval / Bowl Stadium Builder (6. modern_bowl, 7. sky_arch_dome, 8. grand_cathedral)
 # ==========================================================================
 def build_bowl_stadium(mats, cfg):
-    segs = 72
+    segs = 96
     power = cfg.get("bowl_power", 2.08)
     tiers = cfg["tiers"]
     height = cfg["stand_height"]
@@ -739,7 +739,14 @@ def build_bowl_stadium(mats, cfg):
     inner_rx, inner_ry = 9.5, 6.9
     outer_rx, outer_ry = inner_rx + depth, inner_ry + depth
 
-    # 1. Stepped seating bowl
+    # Rectangular pitch-hugging inner seating footprint morphing smoothly to oval outer wall
+    seat_in_rx, seat_in_ry = 9.05, 6.72
+    seat_in_power = 12.0
+
+    def seat_power_at(t: float) -> float:
+        return power + (seat_in_power - power) * ((1.0 - max(0.0, min(1.0, t))) ** 1.35)
+
+    # 1. Stepped seating bowl (rectangular near pitch so no gap shows at corners, blending to oval wall)
     steps_per_tier = 4
     total_steps = tiers * steps_per_tier
     bm = bmesh.new()
@@ -748,20 +755,23 @@ def build_bowl_stadium(mats, cfg):
         tier_idx = s // steps_per_tier
         t0 = s / total_steps
         t1 = (s + 1) / total_steps
-        setback = tier_idx * 0.24
-        r0x = inner_rx + (outer_rx - inner_rx) * t0 + setback * 0.35
-        r0y = inner_ry + (outer_ry - inner_ry) * t0 + setback * 0.35
-        r1x = inner_rx + (outer_rx - inner_rx) * t1 + setback * 0.35
-        r1y = inner_ry + (outer_ry - inner_ry) * t1 + setback * 0.35
-        z0 = 0.36 + (height - 0.55) * t0
-        z1 = 0.36 + (height - 0.55) * t1
+        setback = tier_idx * 0.22
+        r0x = seat_in_rx + (outer_rx + 0.18 - seat_in_rx) * t0 + setback * 0.25 * (1.0 - t0)
+        r0y = seat_in_ry + (outer_ry + 0.18 - seat_in_ry) * t0 + setback * 0.25 * (1.0 - t0)
+        r1x = seat_in_rx + (outer_rx + 0.18 - seat_in_rx) * t1 + setback * 0.25 * (1.0 - t1)
+        r1y = seat_in_ry + (outer_ry + 0.18 - seat_in_ry) * t1 + setback * 0.25 * (1.0 - t1)
+        p0 = seat_power_at(t0)
+        p1 = seat_power_at(t1)
+        z0 = 0.34 + (height - 0.52) * t0
+        z1 = 0.34 + (height - 0.52) * t1
 
         ring_in_bot, ring_in_top, ring_out_top = [], [], []
         for i in range(segs):
             ang = (i / segs) * math.tau
-            x0, y0 = superellipse_pt(ang, r0x, r0y, power)
-            x1, y1 = superellipse_pt(ang, r1x, r1y, power)
-            ring_in_bot.append(bm.verts.new((x0, y0, max(0.16, z0 - 0.24))))
+            x0, y0 = superellipse_pt(ang, r0x, r0y, p0)
+            x1, y1 = superellipse_pt(ang, r1x, r1y, p1)
+            bot_z = 0.08 if s == 0 else max(0.14, z0 - 0.24)
+            ring_in_bot.append(bm.verts.new((x0, y0, bot_z)))
             ring_in_top.append(bm.verts.new((x0, y0, z1)))
             ring_out_top.append(bm.verts.new((x1, y1, z1)))
 
@@ -777,15 +787,16 @@ def build_bowl_stadium(mats, cfg):
 
     for t in range(1, tiers):
         frac = t / tiers
-        rx = inner_rx + (outer_rx - inner_rx) * frac
-        ry = inner_ry + (outer_ry - inner_ry) * frac
-        zt = 0.36 + (height - 0.55) * frac
+        rx = seat_in_rx + (outer_rx + 0.18 - seat_in_rx) * frac
+        ry = seat_in_ry + (outer_ry + 0.18 - seat_in_ry) * frac
+        pt = seat_power_at(frac)
+        zt = 0.34 + (height - 0.52) * frac
         bm_v = bmesh.new()
         pts = []
         band_h = 0.32 if cfg.get("vip_band") else 0.16
         for i in range(segs):
             ang = (i / segs) * math.tau
-            x, y = superellipse_pt(ang, rx - 0.08, ry - 0.08, power)
+            x, y = superellipse_pt(ang, rx - 0.06, ry - 0.06, pt)
             pts.append((bm_v.verts.new((x, y, zt - band_h)), bm_v.verts.new((x, y, zt + band_h))))
         for i in range(segs):
             j = (i + 1) % segs
