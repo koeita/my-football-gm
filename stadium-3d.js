@@ -7,6 +7,7 @@ const Stadium3DViewer = (() => {
   const THREE_SCRIPT_URL = 'assets/vendor/three.min.js';
   const GLTF_LOADER_SCRIPT_URL = 'assets/vendor/GLTFLoader.js';
   const GLB_MODEL_BASE_URL = 'assets/models/stadiums';
+  const GLB_ASSET_VERSION = '20261213-aframe';
 
   const SUPPORTED_STADIUM_IDS = [
     'community_park',
@@ -74,7 +75,7 @@ const Stadium3DViewer = (() => {
 
   function getStadiumModelUrl(stadiumId) {
     const safeId = String(stadiumId || 'heritage_ground').replace(/[^a-z0-9_-]/gi, '');
-    return `${GLB_MODEL_BASE_URL}/${safeId}.glb`;
+    return `${GLB_MODEL_BASE_URL}/${safeId}.glb?v=${GLB_ASSET_VERSION}`;
   }
 
   function parseSafeColor(hex, fallbackHex) {
@@ -174,7 +175,7 @@ const Stadium3DViewer = (() => {
     }
 
     const url = getStadiumModelUrl(stadiumId);
-    const task = fetch(url, { cache: 'default' })
+    const task = fetch(url, { cache: 'no-cache' })
       .then((res) => (res && res.ok ? res.arrayBuffer() : null))
       .then((arrayBuffer) => {
         if (!arrayBuffer || arrayBuffer.byteLength < 12) {
