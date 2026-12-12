@@ -1,5 +1,5 @@
 // ==========================================================================
-// 3D スタジアム・ジオラマ ビューアー (GLB 専用 PBR レンダラー)
+// 3D スタジアム・ジオラマ ビューアー (ナイター専用 GLB PBR レンダラー)
 // (stadium-3d.js)
 // ==========================================================================
 
@@ -33,7 +33,6 @@ const Stadium3DViewer = (() => {
   let lightingGroup = null;
   let pmremGenerator = null;
   let envMapNight = null;
-  let envMapDay = null;
   let rafId = null;
   let resizeObserver = null;
   let activeMountEl = null;
@@ -41,7 +40,6 @@ const Stadium3DViewer = (() => {
   let activeState = null;
 
   let viewMode = '3d'; // '3d' | '2d'
-  let timeOfDay = 'night'; // 'night' | 'day'
 
   // カメラ軌道状態
   let camTheta = Math.PI * 0.24;
@@ -72,18 +70,6 @@ const Stadium3DViewer = (() => {
   function setViewMode(mode) {
     viewMode = mode === '2d' ? '2d' : '3d';
     return getViewMode();
-  }
-
-  function getTimeOfDay() {
-    return timeOfDay;
-  }
-
-  function setTimeOfDay(tod) {
-    timeOfDay = tod === 'day' ? 'day' : 'night';
-    if (scene && lightingGroup) {
-      applyLightingTheme();
-    }
-    return timeOfDay;
   }
 
   function getStadiumModelUrl(stadiumId) {
@@ -215,7 +201,7 @@ const Stadium3DViewer = (() => {
                   const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
                   mats.forEach((m) => {
                     if (m && typeof m.envMapIntensity === 'number') {
-                      m.envMapIntensity = Math.max(m.envMapIntensity, 1.18);
+                      m.envMapIntensity = Math.max(m.envMapIntensity, 1.05);
                     }
                   });
                 }
@@ -281,7 +267,7 @@ const Stadium3DViewer = (() => {
     glbInFlight.clear();
   }
 
-  function ensureEnvMaps(THREE) {
+  function ensureNightEnvMap(THREE) {
     if (!renderer) return;
     if (!pmremGenerator && typeof THREE.PMREMGenerator === 'function') {
       pmremGenerator = new THREE.PMREMGenerator(renderer);
@@ -289,73 +275,63 @@ const Stadium3DViewer = (() => {
         pmremGenerator.compileEquirectangularShader();
       }
     }
-    if (!pmremGenerator) return;
+    if (!pmremGenerator || envMapNight) return;
 
-    const buildEnv = (isNight) => {
-      const envScene = new THREE.Scene();
-      envScene.background = new THREE.Color(isNight ? 0x161c24 : 0x7cb0e0);
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x0c1118);
 
-      const topPanel = new THREE.Mesh(
-        new THREE.PlaneGeometry(20, 12),
-        new THREE.MeshBasicMaterial({ color: isNight ? 0x8ea9cc : 0xfffaf0, side: THREE.DoubleSide })
-      );
-      topPanel.position.set(0, 15, 0);
-      topPanel.rotation.x = Math.PI / 2;
-      envScene.add(topPanel);
+    const topPanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(18, 10),
+      new THREE.MeshBasicMaterial({ color: 0x3b5270, side: THREE.DoubleSide })
+    );
+    topPanel.position.set(0, 15, 0);
+    topPanel.rotation.x = Math.PI / 2;
+    envScene.add(topPanel);
 
-      const warmPanel = new THREE.Mesh(
-        new THREE.PlaneGeometry(14, 7),
-        new THREE.MeshBasicMaterial({ color: isNight ? 0xffd58a : 0xffe9c2, side: THREE.DoubleSide })
-      );
-      warmPanel.position.set(16, 7, 12);
-      warmPanel.lookAt(0, 0, 0);
-      envScene.add(warmPanel);
+    const warmPanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(12, 6),
+      new THREE.MeshBasicMaterial({ color: 0xf39c12, side: THREE.DoubleSide })
+    );
+    warmPanel.position.set(16, 7, 12);
+    warmPanel.lookAt(0, 0, 0);
+    envScene.add(warmPanel);
 
-      const coolPanel = new THREE.Mesh(
-        new THREE.PlaneGeometry(14, 7),
-        new THREE.MeshBasicMaterial({ color: isNight ? 0x5d8fc9 : 0xc0dfff, side: THREE.DoubleSide })
-      );
-      coolPanel.position.set(-16, 6, -12);
-      coolPanel.lookAt(0, 0, 0);
-      envScene.add(coolPanel);
+    const coolPanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(12, 6),
+      new THREE.MeshBasicMaterial({ color: 0x2c4b75, side: THREE.DoubleSide })
+    );
+    coolPanel.position.set(-16, 6, -12);
+    coolPanel.lookAt(0, 0, 0);
+    envScene.add(coolPanel);
 
-      const rt = pmremGenerator.fromScene(envScene, 0.04);
-      disposeGroup(envScene);
-      return rt.texture;
-    };
-
-    if (!envMapNight) envMapNight = buildEnv(true);
-    if (!envMapDay) envMapDay = buildEnv(false);
+    const rt = pmremGenerator.fromScene(envScene, 0.05);
+    disposeGroup(envScene);
+    envMapNight = rt.texture;
   }
 
-  function applyLightingTheme() {
+  function applyNightLighting() {
     if (!scene || !window.THREE) return;
     const THREE = window.THREE;
-    ensureEnvMaps(THREE);
+    ensureNightEnvMap(THREE);
 
     if (lightingGroup) {
       scene.remove(lightingGroup);
       disposeGroup(lightingGroup);
     }
     lightingGroup = new THREE.Group();
-    const isNight = timeOfDay === 'night';
 
-    scene.background = new THREE.Color(isNight ? 0x13181f : 0x3a5f84);
-    scene.fog = new THREE.FogExp2(isNight ? 0x13181f : 0x3a5f84, isNight ? 0.0052 : 0.0038);
-    scene.environment = isNight ? envMapNight : envMapDay;
+    scene.background = new THREE.Color(0x13181d);
+    scene.fog = new THREE.FogExp2(0x13181d, 0.0055);
+    scene.environment = envMapNight;
 
     if (renderer) {
-      renderer.toneMappingExposure = isNight ? 1.18 : 1.08;
+      renderer.toneMappingExposure = 1.08;
     }
 
-    const hemi = new THREE.HemisphereLight(
-      isNight ? 0xc2d8f5 : 0xfffaf0,
-      isNight ? 0x1d2630 : 0x324234,
-      isNight ? 0.72 : 0.96
-    );
+    const hemi = new THREE.HemisphereLight(0x88a8d0, 0x10161e, 0.56);
     lightingGroup.add(hemi);
 
-    const keyDir = new THREE.DirectionalLight(isNight ? 0xfff2dc : 0xffffff, isNight ? 1.35 : 1.55);
+    const keyDir = new THREE.DirectionalLight(0xffe6bf, 1.18);
     keyDir.position.set(24, 34, 20);
     keyDir.castShadow = true;
     keyDir.shadow.mapSize.width = 1024;
@@ -370,43 +346,25 @@ const Stadium3DViewer = (() => {
     keyDir.shadow.bias = -0.0007;
     lightingGroup.add(keyDir);
 
-    const rimDir = new THREE.DirectionalLight(isNight ? 0x80b4f5 : 0xc4e0ff, isNight ? 0.62 : 0.45);
+    const rimDir = new THREE.DirectionalLight(0x4b7ec4, 0.52);
     rimDir.position.set(-22, 18, -20);
     lightingGroup.add(rimDir);
 
-    if (isNight) {
-      const pitchLight = new THREE.PointLight(0xfff3d4, 1.1, 40, 1.4);
-      pitchLight.position.set(0, 12, 0);
-      lightingGroup.add(pitchLight);
-    }
+    // ピッチ中央のナイター照明バウンス光
+    const pitchLight = new THREE.PointLight(0xffe8b5, 1.25, 38, 1.35);
+    pitchLight.position.set(0, 11.5, 0);
+    lightingGroup.add(pitchLight);
 
     scene.add(lightingGroup);
-
-    // 昼夜切替に合わせて GLB 内の発光強度を調整
-    if (stadiumGroup) {
-      stadiumGroup.traverse((obj) => {
-        if (!obj.isMesh || !obj.material || Array.isArray(obj.material)) return;
-        const mn = obj.material.name || '';
-        if (mn === 'Mat_FacadeGlass') {
-          obj.material.emissiveIntensity = isNight ? 0.72 : 0.14;
-        } else if (mn === 'Mat_WarmGlow') {
-          obj.material.emissiveIntensity = isNight ? 2.1 : 0.25;
-        } else if (mn === 'Mat_Lamp') {
-          obj.material.emissiveIntensity = isNight ? 2.6 : 0.2;
-        } else if (mn === 'Mat_LED') {
-          obj.material.emissiveIntensity = isNight ? 1.15 : 0.22;
-        } else if (mn === 'Mat_Trim') {
-          obj.material.emissiveIntensity = isNight ? 0.42 : 0.08;
-        }
-      });
-    }
   }
 
   function buildGlbStadiumGroup(THREE, templateScene, opts) {
     const root = new THREE.Group();
     const primaryHex = parseSafeColor(opts && opts.primaryColor, '#2ecc71');
+    const secondaryHex = parseSafeColor(opts && opts.secondaryColor, '#f39c12');
     const primaryColor = new THREE.Color(primaryHex);
-    const isNight = timeOfDay === 'night';
+    const secondaryColor = new THREE.Color(secondaryHex);
+    const seatTintColor = new THREE.Color(0xffffff).lerp(primaryColor, 0.58);
 
     const model = templateScene.clone(true);
     let hasBuiltInPlinth = false;
@@ -419,20 +377,29 @@ const Stadium3DViewer = (() => {
         obj.receiveShadow = true;
         if (obj.material && !Array.isArray(obj.material)) {
           const mn = obj.material.name || '';
-          if (mn === 'Mat_Trim' || mn === 'Mat_LED') {
+          if (mn === 'Mat_Trim' || mn === 'Mat_LED' || mn === 'Mat_PlinthEdge') {
             const clonedMat = obj.material.clone();
             clonedMat.color.copy(primaryColor);
             if (clonedMat.emissive) {
               clonedMat.emissive.copy(primaryColor);
-              clonedMat.emissiveIntensity = mn === 'Mat_LED'
-                ? (isNight ? 1.15 : 0.22)
-                : (isNight ? 0.42 : 0.08);
+              clonedMat.emissiveIntensity = mn === 'Mat_LED' ? 1.05 : (mn === 'Mat_PlinthEdge' ? 0.28 : 0.45);
             }
             obj.material = clonedMat;
             obj.userData.isSharedGlbAsset = false;
             obj.userData.isSharedGlbGeoOnly = true;
-          } else if (mn === 'Mat_FacadeGlass' || mn === 'Mat_WarmGlow' || mn === 'Mat_Lamp') {
+          } else if (mn === 'Mat_Secondary') {
             const clonedMat = obj.material.clone();
+            clonedMat.color.copy(secondaryColor);
+            if (clonedMat.emissive) {
+              clonedMat.emissive.copy(secondaryColor);
+              clonedMat.emissiveIntensity = 0.32;
+            }
+            obj.material = clonedMat;
+            obj.userData.isSharedGlbAsset = false;
+            obj.userData.isSharedGlbGeoOnly = true;
+          } else if (mn === 'Mat_Seats') {
+            const clonedMat = obj.material.clone();
+            clonedMat.color.copy(seatTintColor);
             obj.material = clonedMat;
             obj.userData.isSharedGlbAsset = false;
             obj.userData.isSharedGlbGeoOnly = true;
@@ -461,7 +428,6 @@ const Stadium3DViewer = (() => {
     model.position.y -= scaledBox.min.y;
     root.add(model);
 
-    // 外部生成 GLB で台座がない場合のみ控えめな建築台座を付与
     if (!hasBuiltInPlinth) {
       const baseRadius = Math.max(18.0, Math.min(24.0, Math.max(scaledSize.x, scaledSize.z) * 0.58));
       const plinth = new THREE.Mesh(
@@ -631,7 +597,6 @@ const Stadium3DViewer = (() => {
 
       return loadGlbTemplate(THREE, stadiumId).then((loadedScene) => {
         if (!loadedScene) {
-          // GLB 不在・file:// 直開き時は既存 .webp イラストをそのまま維持
           if (reqId === mountSeq) stageEl.classList.remove('is-3d-active');
           return false;
         }
@@ -651,7 +616,7 @@ const Stadium3DViewer = (() => {
             renderer.outputEncoding = THREE.sRGBEncoding;
           }
           renderer.toneMapping = THREE.ACESFilmicToneMapping;
-          renderer.toneMappingExposure = timeOfDay === 'night' ? 1.18 : 1.08;
+          renderer.toneMappingExposure = 1.08;
           renderer.shadowMap.enabled = true;
           renderer.shadowMap.type = THREE.PCFSoftShadowMap;
           renderer.domElement.className = 'stadium-3d-canvas';
@@ -670,7 +635,7 @@ const Stadium3DViewer = (() => {
 
         stadiumGroup = buildGlbStadiumGroup(THREE, loadedScene, options);
         scene.add(stadiumGroup);
-        applyLightingTheme();
+        applyNightLighting();
 
         activeStageEl = stageEl;
         activeMountEl = mountEl;
@@ -709,7 +674,6 @@ const Stadium3DViewer = (() => {
       toneMappingACES: Boolean(renderer && window.THREE && renderer.toneMapping === window.THREE.ACESFilmicToneMapping),
       isMounted: Boolean(activeMountEl && activeMountEl.isConnected && activeStageEl && activeStageEl.classList.contains('is-3d-active')),
       viewMode: getViewMode(),
-      timeOfDay,
       stadiumId: activeState ? activeState.stadiumId : null,
       modelSource: (activeMountEl && activeMountEl.isConnected) ? 'glb' : null,
       modelUrl: activeState && activeState.stadiumId ? getStadiumModelUrl(activeState.stadiumId) : null,
@@ -735,8 +699,6 @@ const Stadium3DViewer = (() => {
     is3dEnabledBySettings,
     getViewMode,
     setViewMode,
-    getTimeOfDay,
-    setTimeOfDay,
     mount,
     unmount,
     getDebugState

@@ -23707,17 +23707,6 @@ function initGame() {
           }
           return;
         }
-        if (act === 'toggle-stadium-3d-time') {
-          e.preventDefault();
-          e.stopPropagation();
-          if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer) {
-            const nextTod = Stadium3DViewer.getTimeOfDay() === 'night' ? 'day' : 'night';
-            Stadium3DViewer.setTimeOfDay(nextTod);
-            const curId = gameState.selectedStadiumPreviewId || (getPlayerClub() && getPlayerClub().commercial && getPlayerClub().commercial.stadiumId) || 'heritage_ground';
-            if (!updateCommercialStadiumPreviewDom(curId)) renderCommercialManagementPanel();
-          }
-          return;
-        }
         if (act === 'ticket-preset' && actionBtn.dataset.preset) {
           applyTicketPricePreset(actionBtn.dataset.preset);
           return;
@@ -36038,10 +36027,8 @@ function buildCommercialStadiumHeroInnerHtml(playerClub, comm, proj, previewPres
 
   const allow3d = typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && Stadium3DViewer.is3dEnabledBySettings();
   const is3dMode = allow3d && Stadium3DViewer.getViewMode() === '3d';
-  const isNightMode = typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer ? Stadium3DViewer.getTimeOfDay() === 'night' : true;
   const hudHtml = allow3d ? `
     <div class="stadium-3d-hud">
-      ${is3dMode ? `<button type="button" class="stadium-3d-hud-btn mono" data-commercial-action="toggle-stadium-3d-time" title="昼・ナイトゲーム表示を切替">${isNightMode ? '夜' : '昼'}</button>` : ''}
       <button type="button" class="stadium-3d-hud-btn mono ${is3dMode ? 'is-active' : ''}" data-commercial-action="toggle-stadium-3d-mode" title="3Dジオラマとイラスト表示を切替">${is3dMode ? 'イラスト' : '3D'}</button>
     </div>
     ${is3dMode ? '<div class="stadium-3d-hint mono">ドラッグで360°回転</div>' : ''}

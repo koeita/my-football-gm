@@ -82,11 +82,16 @@ class TestStadium3DViewer(unittest.TestCase):
             'function syncCommercialStadium3dMount(',
             'data-stadium-3d-mount',
             "act === 'toggle-stadium-3d-mode'",
-            "act === 'toggle-stadium-3d-time'",
             'Stadium3DViewer.mount(',
             'Stadium3DViewer.unmount()',
         ]:
             self.assertIn(sym, self.main_js, f'Missing main.js hook: {sym}')
+
+        # 昼/夜切替は廃止し夜（ナイター）専用であること
+        self.assertNotIn('toggle-stadium-3d-time', self.main_js)
+        self.assertNotIn('setTimeOfDay', self.stadium3d_js)
+        self.assertIn('Mat_Seats', self.stadium3d_js)
+        self.assertIn('Mat_Secondary', self.stadium3d_js)
 
         for css_sym in [
             '.commercial-stadium-stage.is-3d-active .commercial-stadium-2d-layer',
