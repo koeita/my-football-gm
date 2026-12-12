@@ -39,7 +39,7 @@ class TestStadium3DViewer(unittest.TestCase):
         self.assertIn("isSharedGlbAsset", self.stadium3d_js)
 
     def test_2_all_eight_stadium_presets_supported(self):
-        """全8種のスタジアムIDが STADIUM_CONFIGS に定義されていること"""
+        """全8種のスタジアムIDとGLBバイナリが揃い、旧プロシージャル3D生成コードが撤去されていること"""
         expected_ids = [
             'community_park',
             'borough_ground',
@@ -51,26 +51,22 @@ class TestStadium3DViewer(unittest.TestCase):
             'grand_cathedral',
         ]
         for sid in expected_ids:
-            self.assertIn(f'{sid}:', self.stadium3d_js, f'Missing 3D config for {sid}')
+            self.assertIn(f"'{sid}'", self.stadium3d_js, f'Missing 3D id {sid}')
             glb_path = ROOT_DIR / 'assets' / 'models' / 'stadiums' / f'{sid}.glb'
             self.assertTrue(glb_path.exists(), f'Missing generated GLB: {glb_path}')
             self.assertGreater(glb_path.stat().st_size, 100_000, f'GLB too small: {glb_path}')
             with glb_path.open('rb') as f:
                 self.assertEqual(f.read(4), b'glTF', f'Invalid GLB header: {glb_path}')
-        self.assertIn('THREE.InstancedMesh', self.stadium3d_js)
-        self.assertIn('THREE.TorusGeometry', self.stadium3d_js)
+
         self.assertIn('THREE.PMREMGenerator', self.stadium3d_js)
         self.assertIn('THREE.ACESFilmicToneMapping', self.stadium3d_js)
         self.assertIn('THREE.PCFSoftShadowMap', self.stadium3d_js)
-        self.assertIn('THREE.MeshPhysicalMaterial', self.stadium3d_js)
-        self.assertIn('createBrickTexture', self.stadium3d_js)
-        self.assertIn('createCorrugatedRoofTexture', self.stadium3d_js)
-        self.assertIn('createSeatingRowsTexture', self.stadium3d_js)
-        self.assertIn('createLightBeamTexture', self.stadium3d_js)
-        self.assertIn('createConcoursePlazaTexture', self.stadium3d_js)
-        self.assertIn('isStreetLampBulb', self.stadium3d_js)
         self.assertIn('disposeGroup', self.stadium3d_js)
         self.assertIn('visibilitychange', self.stadium3d_js)
+        # 不要になった旧プロシージャル3D生成コードが残っていないこと
+        self.assertNotIn('function buildStadiumSceneGroup(', self.stadium3d_js)
+        self.assertNotIn('createBrickTexture', self.stadium3d_js)
+        self.assertNotIn('createCorrugatedRoofTexture', self.stadium3d_js)
 
     def test_3_settings_toggle_and_storage_persistence(self):
         """環境設定に 3Dスタジアム表示 ON/OFF トグルがあり、storage.js で永続化されること"""
