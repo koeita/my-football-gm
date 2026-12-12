@@ -8,7 +8,7 @@ const Stadium3DViewer = (() => {
   const THREE_SCRIPT_URL = 'assets/vendor/three.min.js';
   const GLTF_LOADER_SCRIPT_URL = 'assets/vendor/GLTFLoader.js';
   const GLB_MODEL_BASE_URL = 'assets/models/stadiums';
-  const GLB_ASSET_VERSION = '20261213-aframe3';
+  const GLB_ASSET_VERSION = '20261213-diorama2';
 
   const SUPPORTED_STADIUM_IDS = [
     'community_park',
@@ -56,6 +56,15 @@ const Stadium3DViewer = (() => {
   let activeOnSelectZone = null;
   let cutawayHiddenCount = 0;
   let raycaster = null;
+
+  // ナイター演出状態（ライトビーム・発光グレア・スクロールLEDボード）
+  let floodGlowTexture = null;
+  let streetGlowTexture = null;
+  let activeLedTextures = [];
+  let activeGlareSprites = [];
+  let activeBeamCount = 0;
+  let activeGlareCount = 0;
+  let activeLedRibbonCount = 0;
 
   // カメラ軌道状態
   let camTheta = Math.PI * 0.24;
@@ -271,7 +280,11 @@ const Stadium3DViewer = (() => {
       if (obj.material) {
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         mats.forEach((m) => {
-          if (m && typeof m.dispose === 'function') m.dispose();
+          if (!m) return;
+          if (m.map && m.map.userData && m.map.userData.isDynamicLedTexture && typeof m.map.dispose === 'function') {
+            m.map.dispose();
+          }
+          if (typeof m.dispose === 'function') m.dispose();
         });
       }
     });
@@ -1021,6 +1034,10 @@ const Stadium3DViewer = (() => {
       root.add(plinth);
     }
 
+    // ナイター照明のライトビーム・発光グレア・契約中スポンサー連動LEDボードを構築
+    buildNightAtmosphereEffects(THREE, root, model, opts, isSeatMap);
+    buildScrollingLedRibbons(THREE, root, model, opts);
+
     if (isSeatMap) {
       buildSeatZoneOverlays(THREE, root, model, opts);
       targetRadius = Math.max(26, Math.min(36, Math.max(scaledSize.x, scaledSize.z) * 0.88));
@@ -1031,6 +1048,399 @@ const Stadium3DViewer = (() => {
     }
     camRadius = targetRadius;
     return root;
+  }
+
+  // --------------------------------------------------------------------------
+  // ナイター演出：ライトビーム（光の筋）・発光グレア・ピッチ周囲LEDボード
+  // --------------------------------------------------------------------------
+  function ensureGlowTexture(THREE, kind) {
+    if (kind === 'street' && streetGlowTexture) return streetGlowTexture;
+    if (kind !== 'street' && floodGlowTexture) return floodGlowTexture;
+    if (typeof document === 'undefined') return null;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    const cx = 64;
+    const cy = 64;
+    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, 64);
+    if (kind === 'street') {
+      grad.addColorStop(0.0, 'rgba(255, 240, 200, 0.95)');
+      grad.addColorStop(0.28, 'rgba(255, 198, 108, 0.45)');
+      grad.addColorStop(0.65, 'rgba(243, 156, 18, 0.12)');
+      grad.addColorStop(1.0, 'rgba(243, 156, 18, 0.0)');
+    } else {
+      grad.addColorStop(0.0, 'rgba(255, 253, 245, 1.0)');
+      grad.addColorStop(0.22, 'rgba(255, 236, 190, 0.72)');
+      grad.addColorStop(0.52, 'rgba(255, 210, 130, 0.24)');
+      grad.addColorStop(1.0, 'rgba(255, 190, 95, 0.0)');
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    if (kind === 'street') {
+      streetGlowTexture = tex;
+    } else {
+      floodGlowTexture = tex;
+    }
+    return tex;
+  }
+
+  function createVolumetricBeamMesh(THREE, originVec, targetVec, topRadius, bottomRadius, opacity) {
+    const dir = new THREE.Vector3().subVectors(targetVec, originVec);
+    const len = dir.length();
+    if (len < 0.8) return null;
+
+    const geo = new THREE.CylinderGeometry(topRadius, bottomRadius, len, 20, 1, true);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(0xfff1cf) },
+        uOpacity: { value: opacity || 0.16 }
+      },
+      vertexShader: [
+        'varying vec2 vUv;',
+        'varying vec3 vNormalView;',
+        'varying vec3 vViewDir;',
+        'void main() {',
+        '  vUv = uv;',
+        '  vec4 mvPos = modelViewMatrix * vec4(position, 1.0);',
+        '  vNormalView = normalize(normalMatrix * normal);',
+        '  vViewDir = normalize(-mvPos.xyz);',
+        '  gl_Position = projectionMatrix * mvPos;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'uniform vec3 uColor;',
+        'uniform float uOpacity;',
+        'varying vec2 vUv;',
+        'varying vec3 vNormalView;',
+        'varying vec3 vViewDir;',
+        'void main() {',
+        '  float edgeFade = pow(abs(dot(normalize(vNormalView), normalize(vViewDir))), 1.55);',
+        '  float topFade = smoothstep(1.0, 0.88, vUv.y);',
+        '  float bottomFade = pow(smoothstep(0.0, 0.92, vUv.y), 1.45);',
+        '  float alpha = edgeFade * topFade * bottomFade * uOpacity;',
+        '  gl_FragColor = vec4(uColor, alpha);',
+        '}'
+      ].join('\n'),
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide
+    });
+
+    const mesh = new THREE.Mesh(geo, mat);
+    const mid = new THREE.Vector3().addVectors(originVec, targetVec).multiplyScalar(0.5);
+    mesh.position.copy(mid);
+    const quat = new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(0, -1, 0),
+      dir.clone().normalize()
+    );
+    mesh.quaternion.copy(quat);
+    mesh.renderOrder = 5;
+    return mesh;
+  }
+
+  function buildNightAtmosphereEffects(THREE, root, model, opts, isSeatMap) {
+    activeGlareSprites = [];
+    activeBeamCount = 0;
+    activeGlareCount = 0;
+
+    const fxGroup = new THREE.Group();
+    fxGroup.name = 'NightAtmosphereFX';
+
+    model.updateMatrixWorld(true);
+    const pitchBox = new THREE.Box3();
+    let hasPitch = false;
+    const floodCenters = [];
+    const streetCenters = [];
+    let roofRingBox = null;
+
+    const tmpBox = new THREE.Box3();
+    model.traverse((obj) => {
+      if (!obj.isMesh || !obj.visible) return;
+      const n = obj.name || '';
+      if (/^Pitch_Turf$/i.test(n)) {
+        pitchBox.expandByObject(obj);
+        hasPitch = true;
+      } else if (/^(?:Tower_.*_HeadLamp|WingPylonLamp_\d+)$/i.test(n)) {
+        tmpBox.setFromObject(obj);
+        if (!tmpBox.isEmpty()) {
+          const c = new THREE.Vector3();
+          tmpBox.getCenter(c);
+          floodCenters.push(c);
+        }
+      } else if (/^Roof_LED_Ring$/i.test(n)) {
+        tmpBox.setFromObject(obj);
+        if (!tmpBox.isEmpty()) {
+          roofRingBox = tmpBox.clone();
+        }
+      } else if (/^LampBulb_\d+$/i.test(n)) {
+        tmpBox.setFromObject(obj);
+        if (!tmpBox.isEmpty()) {
+          const c = new THREE.Vector3();
+          tmpBox.getCenter(c);
+          streetCenters.push(c);
+        }
+      }
+    });
+
+    const pitchCenter = new THREE.Vector3(0, 1.0, 0);
+    if (hasPitch) {
+      pitchBox.getCenter(pitchCenter);
+      pitchCenter.y = pitchBox.max.y + 0.35;
+    }
+
+    // modern_bowl / sky_arch_dome 等、独立投光器がなく内周リング照明のスタジアムはリング4隅を投光点にする
+    if (!isSeatMap && floodCenters.length === 0 && roofRingBox) {
+      const rc = new THREE.Vector3();
+      const rs = new THREE.Vector3();
+      roofRingBox.getCenter(rc);
+      roofRingBox.getSize(rs);
+      const rx = rs.x * 0.35;
+      const rz = rs.z * 0.35;
+      const ry = roofRingBox.min.y + 0.08;
+      [
+        [rc.x - rx, ry, rc.z - rz],
+        [rc.x + rx, ry, rc.z - rz],
+        [rc.x - rx, ry, rc.z + rz],
+        [rc.x + rx, ry, rc.z + rz]
+      ].forEach(([x, y, z]) => floodCenters.push(new THREE.Vector3(x, y, z)));
+    }
+
+    const floodTex = ensureGlowTexture(THREE, 'flood');
+    const streetTex = ensureGlowTexture(THREE, 'street');
+
+    // 1. ナイター投光器のライトビーム（光の筋）＋発光グレア（プレビューモード時）
+    if (!isSeatMap && floodCenters.length > 0) {
+      const isRingBased = Boolean(roofRingBox && !model.getObjectByName('WingPylonLamp_0') && !model.getObjectByName('Tower_1_1_HeadLamp'));
+      floodCenters.forEach((origin, idx) => {
+        const aimOffset = new THREE.Vector3(
+          (origin.x > 0 ? -1 : 1) * 1.4,
+          0,
+          (origin.z > 0 ? -1 : 1) * 1.0
+        );
+        const beamTarget = pitchCenter.clone().add(aimOffset);
+        const beamMesh = createVolumetricBeamMesh(
+          THREE,
+          origin,
+          beamTarget,
+          isRingBased ? 0.55 : 0.72,
+          isRingBased ? 3.8 : 4.6,
+          isRingBased ? 0.11 : 0.145
+        );
+        if (beamMesh) {
+          fxGroup.add(beamMesh);
+          activeBeamCount++;
+        }
+
+        if (floodTex) {
+          const spMat = new THREE.SpriteMaterial({
+            map: floodTex,
+            color: 0xfff3d4,
+            transparent: true,
+            opacity: isRingBased ? 0.52 : 0.84,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+          });
+          const sp = new THREE.Sprite(spMat);
+          sp.position.copy(origin);
+          const baseScale = isRingBased ? 3.2 : 4.4;
+          sp.scale.set(baseScale, baseScale, 1);
+          sp.renderOrder = 6;
+          sp.userData = { baseScale, phase: idx * 1.35, baseOpacity: spMat.opacity };
+          fxGroup.add(sp);
+          activeGlareSprites.push(sp);
+          activeGlareCount++;
+        }
+      });
+    }
+
+    // 2. 外周広場街灯の暖色グレア（プレビュー・座席マップ共通）
+    if (streetTex && streetCenters.length > 0) {
+      streetCenters.forEach((pos, idx) => {
+        const spMat = new THREE.SpriteMaterial({
+          map: streetTex,
+          color: 0xffd280,
+          transparent: true,
+          opacity: isSeatMap ? 0.42 : 0.62,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        });
+        const sp = new THREE.Sprite(spMat);
+        sp.position.copy(pos);
+        const baseScale = isSeatMap ? 1.05 : 1.35;
+        sp.scale.set(baseScale, baseScale, 1);
+        sp.renderOrder = 4;
+        sp.userData = { baseScale, phase: idx * 0.9, baseOpacity: spMat.opacity };
+        fxGroup.add(sp);
+        activeGlareSprites.push(sp);
+        activeGlareCount++;
+      });
+    }
+
+    root.add(fxGroup);
+  }
+
+  function createLedBoardTexture(THREE, clubName, sponsorNames, primaryHex, secondaryHex) {
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    // ベース：ダークLEDパネル
+    ctx.fillStyle = '#090e14';
+    ctx.fillRect(0, 0, 1024, 64);
+
+    // 上下チームカラー発光帯
+    ctx.fillStyle = primaryHex;
+    ctx.fillRect(0, 0, 1024, 7);
+    ctx.fillRect(0, 57, 1024, 7);
+
+    // グラデーションの背景アクセント
+    const bgGrad = ctx.createLinearGradient(0, 0, 1024, 0);
+    bgGrad.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+    bgGrad.addColorStop(0.25, `${primaryHex}33`);
+    bgGrad.addColorStop(0.5, 'rgba(255,255,255,0.0)');
+    bgGrad.addColorStop(0.75, `${secondaryHex}33`);
+    bgGrad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 7, 1024, 50);
+
+    // 表示するスポンサー＆クラブ名セグメントを組み立て
+    const cleanClub = String(clubName || 'MATCHDAY LIVE').trim().toUpperCase().slice(0, 22);
+    const cleanSponsors = (Array.isArray(sponsorNames) ? sponsorNames : [])
+      .map((s) => String(s || '').trim().toUpperCase())
+      .filter(Boolean)
+      .slice(0, 4);
+    const segments = cleanSponsors.length > 0
+      ? [cleanClub, ...cleanSponsors]
+      : [cleanClub, 'OFFICIAL MATCHDAY', cleanClub, 'FOOTBALL CLUB'];
+
+    ctx.font = '900 28px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+
+    const segW = 1024 / segments.length;
+    segments.forEach((label, idx) => {
+      const cx = segW * idx + segW * 0.5;
+      // 区切りバー（セカンダリ／プライマリ交互）
+      ctx.fillStyle = idx % 2 === 0 ? secondaryHex : primaryHex;
+      ctx.fillRect(segW * idx + 4, 16, 6, 32);
+
+      // 発光テキスト
+      ctx.shadowColor = idx % 2 === 0 ? primaryHex : secondaryHex;
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = idx === 0 ? '#ffffff' : (idx % 2 === 1 ? '#fde68a' : '#f1f5f9');
+      const maxTextW = Math.max(60, segW - 28);
+      ctx.fillText(label, cx + 4, 33, maxTextW);
+      ctx.shadowBlur = 0;
+    });
+
+    // LEDドットマトリクス風スキャンライン
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+    for (let y = 8; y < 57; y += 4) {
+      ctx.fillRect(0, y, 1024, 1.2);
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.userData = { isDynamicLedTexture: true };
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function buildScrollingLedRibbons(THREE, root, model, opts) {
+    activeLedTextures = [];
+    activeLedRibbonCount = 0;
+
+    const primaryHex = parseSafeColor(opts && opts.primaryColor, '#2ecc71');
+    const secondaryHex = parseSafeColor(opts && opts.secondaryColor, '#f39c12');
+    const clubName = (opts && opts.clubName) || '';
+    const sponsorNames = (opts && opts.sponsorNames) || [];
+
+    const ledNodes = [];
+    const tmpBox = new THREE.Box3();
+    model.updateMatrixWorld(true);
+    model.traverse((obj) => {
+      if (!obj.isMesh || !obj.visible) return;
+      if (/^LED_(?:North|South|East|West)$/i.test(obj.name || '')) {
+        tmpBox.setFromObject(obj);
+        if (!tmpBox.isEmpty()) {
+          ledNodes.push({ name: obj.name, box: tmpBox.clone() });
+        }
+      }
+    });
+
+    if (ledNodes.length === 0) return;
+
+    const baseTex = createLedBoardTexture(THREE, clubName, sponsorNames, primaryHex, secondaryHex);
+    if (!baseTex) return;
+
+    const ribbonGroup = new THREE.Group();
+    ribbonGroup.name = 'ScrollingLedRibbons';
+
+    ledNodes.forEach((item, idx) => {
+      const sz = new THREE.Vector3();
+      const ctr = new THREE.Vector3();
+      item.box.getSize(sz);
+      item.box.getCenter(ctr);
+
+      const isLongX = sz.x >= sz.z;
+      const width = Math.max(2.0, isLongX ? sz.x : sz.z);
+      const height = Math.max(0.30, Math.min(0.75, sz.y * 1.15));
+
+      const tex = idx === 0 ? baseTex : baseTex.clone();
+      tex.userData = { isDynamicLedTexture: true };
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.repeat.set(Math.max(1.0, width / 9.5), 1);
+      tex.offset.x = idx * 0.23;
+      tex.needsUpdate = true;
+      activeLedTextures.push(tex);
+
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: false,
+        toneMapped: false
+      });
+
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
+      // ピッチ中心側（内側面）を向くように配置
+      if (isLongX) {
+        if (ctr.z > 0) {
+          // 南側(+Z) → -Z(ピッチ中心)向き
+          plane.position.set(ctr.x, ctr.y + 0.04, item.box.min.z - 0.04);
+          plane.rotation.y = Math.PI;
+        } else {
+          // 北側(-Z) → +Z(ピッチ中心)向き
+          plane.position.set(ctr.x, ctr.y + 0.04, item.box.max.z + 0.04);
+          plane.rotation.y = 0;
+        }
+      } else {
+        if (ctr.x > 0) {
+          // 東側(+X) → -X(ピッチ中心)向き
+          plane.position.set(item.box.min.x - 0.04, ctr.y + 0.04, ctr.z);
+          plane.rotation.y = -Math.PI / 2;
+        } else {
+          // 西側(-X) → +X(ピッチ中心)向き
+          plane.position.set(item.box.max.x + 0.04, ctr.y + 0.04, ctr.z);
+          plane.rotation.y = Math.PI / 2;
+        }
+      }
+      ribbonGroup.add(plane);
+      activeLedRibbonCount++;
+    });
+
+    root.add(ribbonGroup);
   }
 
   function pickSeatZoneAtClientPos(clientX, clientY) {
@@ -1113,6 +1523,28 @@ const Stadium3DViewer = (() => {
     camLookAtX += (targetLookAtX - camLookAtX) * camEase;
     camLookAtY += (targetLookAtY - camLookAtY) * camEase;
     camLookAtZ += (targetLookAtZ - camLookAtZ) * camEase;
+
+    // ピッチ周囲LEDボードの横スクロール
+    if (activeLedTextures.length > 0) {
+      const scrollStep = dt * 0.22;
+      for (let i = 0; i < activeLedTextures.length; i++) {
+        activeLedTextures[i].offset.x = (activeLedTextures[i].offset.x + scrollStep) % 1;
+      }
+    }
+
+    // ナイター投光器・街灯グレアの微細な空気揺らぎ
+    if (activeGlareSprites.length > 0) {
+      const tSec = ts * 0.0022;
+      for (let i = 0; i < activeGlareSprites.length; i++) {
+        const sp = activeGlareSprites[i];
+        const ud = sp.userData;
+        if (!ud) continue;
+        const pulse = 1.0 + Math.sin(tSec + ud.phase) * 0.045;
+        const sc = ud.baseScale * pulse;
+        sp.scale.set(sc, sc, 1);
+      }
+    }
+
     updateCameraTransform();
     renderer.render(scene, camera);
 
@@ -1371,6 +1803,9 @@ const Stadium3DViewer = (() => {
       activeZoneCrowdVisible: activeEntry ? activeEntry.visibleSlots : 0,
       activeZoneCrowdTotal: activeEntry ? activeEntry.totalSlots : 0,
       cutawayHiddenCount,
+      beamCount: activeBeamCount,
+      glareCount: activeGlareCount,
+      ledRibbonCount: activeLedRibbonCount,
       supportedIds: [...SUPPORTED_STADIUM_IDS]
     };
   }

@@ -98,6 +98,10 @@ class TestStadium3DViewer(unittest.TestCase):
         self.assertIn('CUTAWAY_NODE_RE', self.stadium3d_js)
         self.assertIn('buildSeatZoneOverlays', self.stadium3d_js)
         self.assertIn('updateSeatMapState', self.stadium3d_js)
+        self.assertIn('buildNightAtmosphereEffects', self.stadium3d_js)
+        self.assertIn('buildScrollingLedRibbons', self.stadium3d_js)
+        self.assertIn('createLedBoardTexture', self.stadium3d_js)
+        self.assertIn('createVolumetricBeamMesh', self.stadium3d_js)
 
         for css_sym in [
             '.commercial-stadium-stage.is-3d-active .commercial-stadium-2d-layer',
