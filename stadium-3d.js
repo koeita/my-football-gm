@@ -8,7 +8,7 @@ const Stadium3DViewer = (() => {
   const THREE_SCRIPT_URL = 'assets/vendor/three.min.js';
   const GLTF_LOADER_SCRIPT_URL = 'assets/vendor/GLTFLoader.js';
   const GLB_MODEL_BASE_URL = 'assets/models/stadiums';
-  const GLB_ASSET_VERSION = '20261213-aframe3';
+  const GLB_ASSET_VERSION = '20261213-diorama2';
 
   const SUPPORTED_STADIUM_IDS = [
     'community_park',

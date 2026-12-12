@@ -68,6 +68,18 @@ def gen_pitch_image():
     fw, fh = w - pad_x * 2, h - pad_y * 2
     mid_y = h // 2
     yy, xx = np.ogrid[:h, :w]
+
+    # ゴール前・センターサークルのわずかな芝摩耗（試合感のあるリアリティ）
+    wear_col = np.array([0.24, 0.36, 0.16], dtype=np.float32)
+    for wx, wy, rx_w, ry_w, strength in [
+        (pad_x + 28, mid_y, 38.0, 58.0, 0.34),
+        (pad_x + fw - 28, mid_y, 38.0, 58.0, 0.34),
+        (w // 2, mid_y, 56.0, 56.0, 0.16),
+    ]:
+        d2 = ((xx - wx) / rx_w) ** 2 + ((yy - wy) / ry_w) ** 2
+        w_mask = np.clip(1.0 - d2, 0.0, 1.0) ** 1.8 * strength
+        arr[..., :3] = arr[..., :3] * (1.0 - w_mask[..., None]) + wear_col * w_mask[..., None]
+
     line_col = np.array([0.95, 0.98, 0.95], dtype=np.float32)
 
     def hline(y0, x0, x1, t=5):
@@ -159,24 +171,59 @@ def gen_brick_image(with_windows=True):
 
 
 def gen_facade_glass_image():
-    """Dark sleek curtain wall with warm golden-amber interior concourse floors."""
+    """Dark sleek curtain wall with warm interior concourse, ceiling lights, pillars & silhouettes."""
     w, h = 512, 512
     arr = np.zeros((h, w, 4), dtype=np.float32)
     arr[..., 3] = 1.0
-    arr[..., :3] = [0.09, 0.12, 0.16]
+    arr[..., :3] = [0.07, 0.10, 0.14]
 
-    for y0, y1, intensity in [(44, 152, 0.92), (204, 316, 0.86), (368, 466, 0.78)]:
+    rng = np.random.default_rng(55)
+    # 3層のコンコース室内光（天井ダウンライト＋床の反射＋奥の空間グラデーション）
+    floors = [(42, 152, 0.94), (202, 316, 0.88), (366, 468, 0.80)]
+    for f_idx, (y0, y1, intensity) in enumerate(floors):
+        fh = float(y1 - y0)
         for y in range(y0, y1):
-            t = 1.0 - abs((y - (y0 + y1) / 2) / ((y1 - y0) / 2))
-            g = (0.40 + 0.60 * t) * intensity
-            arr[y, :, 0] = 0.09 * (1 - g) + 0.95 * g
-            arr[y, :, 1] = 0.12 * (1 - g) + 0.68 * g
-            arr[y, :, 2] = 0.16 * (1 - g) + 0.28 * g
+            rel = (y - y0) / fh  # 0=床, 1=天井
+            # 天井付近が明るく、床側にも暖色バウンス
+            t = 0.55 + 0.45 * math.sin(rel * math.pi)
+            if rel > 0.82:
+                t += 0.22 * ((rel - 0.82) / 0.18)
+            g = min(1.0, t * intensity)
+            arr[y, :, 0] = 0.08 * (1 - g) + 0.96 * g
+            arr[y, :, 1] = 0.11 * (1 - g) + 0.67 * g
+            arr[y, :, 2] = 0.15 * (1 - g) + 0.26 * g
 
+        # 天井ダウンライトの点光源
+        for lx in range(16, w, 32):
+            arr[y1 - 12:y1 - 4, max(0, lx - 6):min(w, lx + 6), :3] = np.clip(
+                arr[y1 - 12:y1 - 4, max(0, lx - 6):min(w, lx + 6), :3] + np.array([0.22, 0.20, 0.14], dtype=np.float32),
+                0.0, 1.0
+            )
+
+        # 内部構造柱の影（ガラス越しに見える奥行き）
+        for px in range(48, w, 96):
+            arr[y0:y1, max(0, px - 5):min(w, px + 5), :3] *= 0.46
+
+        # 階を繋ぐエスカレーター／斜め階段シルエット
+        for sx in (110 + f_idx * 44, 340 - f_idx * 32):
+            for step_y in range(y0 + 10, y1 - 8):
+                frac = (step_y - y0) / fh
+                cx = int(sx + frac * 54) % w
+                arr[step_y, max(0, cx - 4):min(w, cx + 4), :3] *= 0.55
+
+        # コンコースを歩く観客の微細なシルエット
+        for _ in range(18):
+            px = int(rng.integers(8, w - 8))
+            ph = int(rng.integers(14, 24))
+            arr[y0 + 2:y0 + ph, max(0, px - 2):min(w, px + 3), :3] *= 0.42
+            arr[y0 + ph:y0 + ph + 4, max(0, px - 1):min(w, px + 2), :3] *= 0.42
+
+    # ガラスカーテンウォールの外装マリオン（縦・横フレーム）
     for x in range(0, w, 32):
-        arr[:, max(0, x - 2):min(w, x + 2), :3] = [0.24, 0.29, 0.35]
+        arr[:, max(0, x - 2):min(w, x + 2), :3] = [0.22, 0.27, 0.34]
     for y in (0, 170, 340, 508):
-        arr[max(0, y - 8):min(h, y + 8), :, :3] = [0.28, 0.33, 0.40]
+        arr[max(0, y - 9):min(h, y + 9), :, :3] = [0.26, 0.31, 0.39]
+        arr[max(0, y - 2):min(h, y + 2), :, :3] = [0.36, 0.42, 0.50]
 
     return make_image_from_rgba("tex_facade_glass", arr)
 
@@ -198,17 +245,33 @@ def gen_concrete_image():
 
 
 def gen_roof_metal_image():
-    """Architectural dark-slate / silver-slate ribbed roof membrane."""
+    """Architectural dark-slate / silver-slate ribbed roof membrane with fine panel seams & brushed sheen."""
     w, h = 512, 512
     arr = np.zeros((h, w, 4), dtype=np.float32)
     arr[..., 3] = 1.0
-    arr[..., :3] = [0.44, 0.49, 0.55]
-    for x in range(0, w, 24):
-        arr[:, x:x + 2, :3] = [0.24, 0.28, 0.34]
-        arr[:, x + 2:x + 11, :3] *= 1.07
-        arr[:, x + 12:x + 22, :3] *= 0.92
-    for y in range(0, h, 128):
-        arr[max(0, y - 2):min(h, y + 2), :, :3] = [0.26, 0.30, 0.36]
+    arr[..., :3] = [0.44, 0.49, 0.56]
+
+    rng = np.random.default_rng(77)
+    # 金属ヘアライン微細ノイズ（縦方向ブラッシュ）
+    brush = rng.uniform(-0.018, 0.018, size=(1, w, 1)).astype(np.float32)
+    arr[..., :3] += brush
+
+    for idx, x in enumerate(range(0, w, 24)):
+        # パネルごとの微細なトーン差
+        panel_tint = 1.03 if (idx % 3 == 0) else (0.96 if (idx % 3 == 1) else 1.0)
+        arr[:, x:min(w, x + 24), :3] *= panel_tint
+        # 立ちハゼ（リブ）の陰影
+        arr[:, x:min(w, x + 2), :3] = [0.20, 0.24, 0.30]
+        arr[:, min(w, x + 2):min(w, x + 4), :3] *= 1.14
+        arr[:, min(w, x + 12):min(w, x + 22), :3] *= 0.93
+
+    # 横方向のジョイント目地＆リベットドット
+    for y in range(0, h, 96):
+        arr[max(0, y - 2):min(h, y + 2), :, :3] = [0.22, 0.26, 0.32]
+        arr[min(h - 1, y + 2):min(h, y + 4), :, :3] *= 1.10
+        for rx in range(12, w, 24):
+            arr[max(0, y - 6):max(0, y - 4), max(0, rx - 1):min(w, rx + 1), :3] = [0.28, 0.32, 0.38]
+
     arr[..., :3] = np.clip(arr[..., :3], 0.0, 1.0)
     return make_image_from_rgba("tex_roof", arr)
 
@@ -279,7 +342,7 @@ def gen_diorama_plaza_image(park_mode=False):
         arr[pos:pos + 22, mid_r - 2:mid_r + 2, :3] = lane
         arr[pos:pos + 22, w - mid_r - 2:w - mid_r + 2, :3] = lane
 
-    lawn = [0.12, 0.24, 0.14]
+    lawn = [0.12, 0.25, 0.14]
     for (x0, x1, y0, y1) in [
         (138, 276, 138, 236),
         (w - 276, w - 138, 138, 236),
@@ -287,6 +350,35 @@ def gen_diorama_plaza_image(park_mode=False):
         (w - 276, w - 138, h - 236, h - 138),
     ]:
         arr[y0:y1, x0:x1, :3] = lawn
+        # 緑地枠の縁石
+        arr[y0:y0 + 3, x0:x1, :3] = [0.28, 0.32, 0.37]
+        arr[y1 - 3:y1, x0:x1, :3] = [0.28, 0.32, 0.37]
+        arr[y0:y1, x0:x0 + 3, :3] = [0.28, 0.32, 0.37]
+        arr[y0:y1, x1 - 3:x1, :3] = [0.28, 0.32, 0.37]
+
+    # メイン・バック・左右アプローチの横断歩道（ゼブラゾーン）
+    zebra = [0.68, 0.72, 0.78]
+    for zx in range(w // 2 - 44, w // 2 + 44, 14):
+        arr[road_outer + 10:road_inner - 10, zx:zx + 7, :3] = zebra
+        arr[h - road_inner + 10:h - road_outer - 10, zx:zx + 7, :3] = zebra
+    for zy in range(h // 2 - 44, h // 2 + 44, 14):
+        arr[zy:zy + 7, road_outer + 10:road_inner - 10, :3] = zebra
+        arr[zy:zy + 7, w - road_inner + 10:w - road_outer - 10, :3] = zebra
+
+    # 南北エントランスアプローチの明るい舗装帯
+    arr[road_inner:road_inner + 70, w // 2 - 64:w // 2 + 64, :3] *= 1.14
+    arr[h - road_inner - 70:h - road_inner, w // 2 - 64:w // 2 + 64, :3] *= 1.14
+
+    # 街灯下の暖色ライトプール（夜の広場の空気感）
+    yy, xx = np.ogrid[:h, :w]
+    warm_pool = np.array([0.48, 0.36, 0.18], dtype=np.float32)
+    for ang_i in range(12):
+        ang = (ang_i / 12.0) * math.tau + 0.18
+        px, py = superellipse_pt(ang, w * 0.43, h * 0.42, 5.0)
+        cx, cy = w * 0.5 + px, h * 0.5 + py
+        d2 = ((xx - cx) ** 2 + (yy - cy) ** 2) / (46.0 ** 2)
+        m = np.clip(1.0 - d2, 0.0, 1.0) ** 2.0 * 0.32
+        arr[..., :3] = np.clip(arr[..., :3] + warm_pool * m[..., None], 0.0, 1.0)
 
     return make_image_from_rgba("tex_plaza", arr)
 
@@ -568,8 +660,193 @@ def build_common_diorama_base(mats, cfg):
     for i in range(lamp_n):
         ang = (i / lamp_n) * math.tau + 0.18
         lx, ly = superellipse_pt(ang, rx, ry, 5.0)
-        add_cylinder(f"LampPost_{i}", 0.06, 0.04, 2.0, segs=6, loc=(lx, ly, 1.04), mat=mats["dark_steel"])
-        add_cylinder(f"LampBulb_{i}", 0.13, 0.13, 0.16, segs=8, loc=(lx, ly, 2.08), mat=mats["warm_glow"])
+        in_dir = Vector((-lx, -ly, 0.0))
+        if in_dir.length > 1e-4:
+            in_dir.normalize()
+        else:
+            in_dir = Vector((0.0, 1.0, 0.0))
+        arm_tip = Vector((lx, ly, 2.06)) + in_dir * 0.34
+        add_cylinder(f"LampPost_{i}", 0.065, 0.042, 2.05, segs=6, loc=(lx, ly, 1.04), mat=mats["dark_steel"])
+        add_tube_between(f"LampArm_{i}", (lx, ly, 1.98), (arm_tip.x, arm_tip.y, arm_tip.z), 0.032, 0.025, segs=5, mat=mats["dark_steel"])
+        add_cylinder(f"LampShade_{i}", 0.18, 0.09, 0.08, segs=8, loc=(arm_tip.x, arm_tip.y, arm_tip.z + 0.04), mat=mats["dark_steel"])
+        add_cylinder(f"LampBulb_{i}", 0.12, 0.12, 0.12, segs=8, loc=(arm_tip.x, arm_tip.y, arm_tip.z - 0.03), mat=mats["warm_glow"])
+
+    # ------------------------------------------------------------------
+    # 外周ジオラマ小物：チームバス・乗用車・エントランス階段・広場のサポーター人影
+    # ------------------------------------------------------------------
+    add_diorama_vehicles_and_crowd(mats, cfg, plaza_w, plaza_d, rng)
+
+
+def add_mini_vehicle(bm_body, bm_glass, bm_head, bm_tail, cx, cy, rot_z, length, width, height, is_bus=False):
+    """Add a stylized miniature car or team bus into batched bmesh buffers."""
+    ca, sa = math.cos(rot_z), math.sin(rot_z)
+
+    def add_local_box(bm, sx, sy, sz, lx, ly, lz):
+        ret = bmesh.ops.create_cube(bm, size=1.0)
+        verts = ret["verts"]
+        for v in verts:
+            vx = v.co.x * sx + lx
+            vy = v.co.y * sy + ly
+            vz = v.co.z * sz + lz
+            rx = vx * ca - vy * sa + cx
+            ry = vx * sa + vy * ca + cy
+            v.co = Vector((rx, ry, vz + 0.05))
+
+    if is_bus:
+        add_local_box(bm_body, length, width, height * 0.86, 0.0, 0.0, height * 0.48)
+        add_local_box(bm_glass, length * 0.90, width + 0.03, height * 0.34, 0.04, 0.0, height * 0.62)
+        add_local_box(bm_head, 0.08, width * 0.72, 0.14, length * 0.50 + 0.02, 0.0, height * 0.24)
+        add_local_box(bm_tail, 0.08, width * 0.72, 0.14, -(length * 0.50 + 0.02), 0.0, height * 0.24)
+    else:
+        # 乗用車：ロアボディ＋キャビン＋前後ライト
+        add_local_box(bm_body, length, width, height * 0.50, 0.0, 0.0, height * 0.30)
+        add_local_box(bm_body, length * 0.54, width * 0.88, height * 0.42, -length * 0.05, 0.0, height * 0.70)
+        add_local_box(bm_glass, length * 0.50, width * 0.91, height * 0.26, -length * 0.05, 0.0, height * 0.70)
+        add_local_box(bm_head, 0.06, width * 0.68, 0.10, length * 0.50 + 0.01, 0.0, height * 0.32)
+        add_local_box(bm_tail, 0.06, width * 0.68, 0.10, -(length * 0.50 + 0.01), 0.0, height * 0.32)
+
+
+def add_diorama_vehicles_and_crowd(mats, cfg, plaza_w, plaza_d, rng):
+    is_park = bool(cfg.get("park_base"))
+    is_bowl = cfg.get("style") == "bowl"
+
+    # 1. メイン・バック側アプローチの広幅階段＆ウェルカムゲート柱（ボウル型・中〜大型スタジアム）
+    if not is_park:
+        step_y_main = -(plaza_d * 0.355 if is_bowl else plaza_d * 0.365)
+        step_y_back = (plaza_d * 0.355 if is_bowl else plaza_d * 0.365)
+        stair_w = 5.4 if is_bowl else 4.2
+        for sy_label, sy_pos, dir_y in (("Main", step_y_main, -1.0), ("Back", step_y_back, 1.0)):
+            # 3段の低いエントランスステップ
+            for s_idx in range(3):
+                sw = stair_w - s_idx * 0.24
+                sd = 0.42
+                sh = 0.09 * (s_idx + 1)
+                add_box(
+                    f"ApproachStair_{sy_label}_{s_idx}",
+                    sw, sd, sh,
+                    loc=(0.0, sy_pos - dir_y * (s_idx * 0.38), 0.05 + sh * 0.5),
+                    mat=mats["plinth"],
+                )
+            # 左右のクラブカラー・ウェルカムゲート柱
+            for gx in (-stair_w * 0.54, stair_w * 0.54):
+                add_box(
+                    f"ApproachPylon_{sy_label}_{'L' if gx < 0 else 'R'}",
+                    0.26, 0.26, 1.45,
+                    loc=(gx, sy_pos + dir_y * 0.25, 0.78),
+                    mat=mats["dark_steel"],
+                    bevel=0.03,
+                )
+                add_box(
+                    f"ApproachPylonLight_{sy_label}_{'L' if gx < 0 else 'R'}",
+                    0.28, 0.28, 0.22,
+                    loc=(gx, sy_pos + dir_y * 0.25, 1.42),
+                    mat=mats["trim"],
+                )
+
+    # 2. チームバス＆外周道路のミニチュア車両（統合bmeshで軽量化）
+    bm_bus_body = bmesh.new()
+    bm_car_silver = bmesh.new()
+    bm_car_navy = bmesh.new()
+    bm_veh_glass = bmesh.new()
+    bm_veh_head = bmesh.new()
+    bm_veh_tail = bmesh.new()
+
+    if is_park:
+        # 駐車場にクラブバス1台だけ追加（乗用車はcommunity_park固有の4台を活かす）
+        add_mini_vehicle(bm_bus_body, bm_veh_glass, bm_veh_head, bm_veh_tail, -7.8, -11.8, 0.0, 3.2, 0.96, 1.05, is_bus=True)
+    else:
+        road_y_s = -(plaza_d * 0.42)
+        road_y_n = (plaza_d * 0.42)
+        road_x_w = -(plaza_w * 0.42)
+        road_x_e = (plaza_w * 0.42)
+
+        # チームバス（南メイン道路沿いに1〜2台）
+        add_mini_vehicle(bm_bus_body, bm_veh_glass, bm_veh_head, bm_veh_tail, -7.2, road_y_s - 0.35, 0.0, 3.6, 1.02, 1.12, is_bus=True)
+        if is_bowl:
+            add_mini_vehicle(bm_bus_body, bm_veh_glass, bm_veh_head, bm_veh_tail, 7.6, road_y_s + 0.35, math.pi, 3.4, 1.0, 1.10, is_bus=True)
+
+        # 周囲の道路を走る／停車中の乗用車
+        car_specs = [
+            (road_x_e + 0.30, -4.5, math.pi / 2, False),
+            (road_x_e - 0.32, 5.2, -math.pi / 2, True),
+            (road_x_w - 0.30, 4.0, -math.pi / 2, False),
+            (road_x_w + 0.32, -5.8, math.pi / 2, True),
+            (-9.0, road_y_n + 0.30, math.pi, False),
+            (6.5, road_y_n - 0.30, 0.0, True),
+        ]
+        for cx, cy, rot_z, use_navy in car_specs:
+            target_bm = bm_car_navy if use_navy else bm_car_silver
+            add_mini_vehicle(target_bm, bm_veh_glass, bm_veh_head, bm_veh_tail, cx, cy, rot_z, 1.48, 0.72, 0.56, is_bus=False)
+
+    if len(bm_bus_body.verts) > 0:
+        create_obj_from_bmesh("Diorama_TeamBus_Body", bm_bus_body, mats["trim"], smooth=False)
+    else:
+        bm_bus_body.free()
+    if len(bm_car_silver.verts) > 0:
+        create_obj_from_bmesh("Diorama_Cars_Silver", bm_car_silver, mats["car_silver"], smooth=False)
+    else:
+        bm_car_silver.free()
+    if len(bm_car_navy.verts) > 0:
+        create_obj_from_bmesh("Diorama_Cars_Navy", bm_car_navy, mats["car_navy"], smooth=False)
+    else:
+        bm_car_navy.free()
+    if len(bm_veh_glass.verts) > 0:
+        create_obj_from_bmesh("Diorama_Vehicles_Glass", bm_veh_glass, mats["glass"], smooth=False)
+    else:
+        bm_veh_glass.free()
+    if len(bm_veh_head.verts) > 0:
+        create_obj_from_bmesh("Diorama_Vehicles_Headlights", bm_veh_head, mats["lamp"], smooth=False)
+    else:
+        bm_veh_head.free()
+    if len(bm_veh_tail.verts) > 0:
+        create_obj_from_bmesh("Diorama_Vehicles_Taillights", bm_veh_tail, mats["taillight"], smooth=False)
+    else:
+        bm_veh_tail.free()
+
+    # 3. 外周広場の小さなサポーター人影（2つの統合bmeshにまとめてドローコールを最小化）
+    bm_crowd_club = bmesh.new()
+    bm_crowd_casual = bmesh.new()
+    visitor_n = 18 if is_park else (44 if is_bowl else 30)
+
+    def add_tiny_person(bm, px, py, sc):
+        # 胴体（6角柱）＋頭部（低ポリ球）
+        r_body = bmesh.ops.create_cone(
+            bm, cap_ends=True, cap_tris=False, segments=6,
+            radius1=0.11 * sc, radius2=0.065 * sc, depth=0.34 * sc
+        )
+        bmesh.ops.translate(bm, verts=r_body["verts"], vec=(px, py, 0.05 + 0.17 * sc))
+        r_head = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.075 * sc)
+        bmesh.ops.translate(bm, verts=r_head["verts"], vec=(px, py, 0.05 + 0.40 * sc))
+
+    # メイン・バックアプローチ周辺に集まるサポーターを配置
+    approach_spots = [
+        (0.0, -(plaza_d * 0.35), 4.6, 1.5),
+        (0.0, (plaza_d * 0.35), 4.2, 1.4),
+        (-(plaza_w * 0.36), -2.5, 1.5, 3.2),
+        ((plaza_w * 0.36), 2.5, 1.5, 3.2),
+    ]
+    if is_park:
+        approach_spots = [
+            (-1.5, -10.8, 5.2, 1.4),
+            (6.5, -10.2, 3.0, 1.4),
+        ]
+
+    for i in range(visitor_n):
+        sx, sy, spread_x, spread_y = approach_spots[i % len(approach_spots)]
+        px = sx + float(rng.uniform(-spread_x, spread_x))
+        py = sy + float(rng.uniform(-spread_y, spread_y))
+        sc = float(rng.uniform(0.88, 1.15))
+        target_bm = bm_crowd_club if (i % 2 == 0) else bm_crowd_casual
+        add_tiny_person(target_bm, px, py, sc)
+
+    if len(bm_crowd_club.verts) > 0:
+        create_obj_from_bmesh("PlazaVisitors_Club", bm_crowd_club, mats["trim"], smooth=False)
+    else:
+        bm_crowd_club.free()
+    if len(bm_crowd_casual.verts) > 0:
+        create_obj_from_bmesh("PlazaVisitors_Casual", bm_crowd_casual, mats["car_silver"], smooth=False)
+    else:
+        bm_crowd_casual.free()
 
 
 # ==========================================================================
@@ -1358,16 +1635,19 @@ def build_and_export(spec):
         ),
         "glass_visor": make_pbr_mat(
             "Mat_GlassVisor",
-            (0.46, 0.58, 0.70, 1.0),
-            metallic=0.18,
-            roughness=0.16,
-            alpha=0.52,
-            coat=0.72,
+            (0.50, 0.64, 0.78, 1.0),
+            metallic=0.22,
+            roughness=0.11,
+            alpha=0.42,
+            coat=0.88,
         ),
         "seats": make_pbr_mat("Mat_Seats", (1.0, 1.0, 1.0, 1.0), metallic=0.05, roughness=0.82, image=img_seats),
         "glass": make_pbr_mat("Mat_Glass", (0.32, 0.48, 0.64, 1.0), metallic=0.20, roughness=0.16, alpha=0.76, coat=0.80),
         "steel": make_pbr_mat("Mat_Steel", (0.56, 0.62, 0.69, 1.0), metallic=0.78, roughness=0.28),
         "dark_steel": make_pbr_mat("Mat_DarkSteel", (0.18, 0.22, 0.28, 1.0), metallic=0.68, roughness=0.42),
+        "car_silver": make_pbr_mat("Mat_CarSilver", (0.76, 0.80, 0.86, 1.0), metallic=0.55, roughness=0.28, coat=0.65),
+        "car_navy": make_pbr_mat("Mat_CarNavy", (0.16, 0.24, 0.38, 1.0), metallic=0.45, roughness=0.30, coat=0.65),
+        "taillight": make_pbr_mat("Mat_Taillight", (0.95, 0.18, 0.18, 1.0), metallic=0.10, roughness=0.25, emission_color=(0.95, 0.15, 0.15, 1.0), emission_strength=1.8),
         "trim": make_pbr_mat("Mat_Trim", default_primary, metallic=0.38, roughness=0.34, emission_color=default_primary, emission_strength=0.45),
         "secondary": make_pbr_mat("Mat_Secondary", default_secondary, metallic=0.32, roughness=0.36, emission_color=default_secondary, emission_strength=0.32),
         "led": make_pbr_mat("Mat_LED", default_primary, metallic=0.10, roughness=0.35, emission_color=default_primary, emission_strength=1.05),
