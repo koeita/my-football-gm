@@ -1,0 +1,106 @@
+import os
+import unittest
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+
+
+class TestStadium3DViewer(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = (ROOT_DIR / 'index.html').read_text(encoding='utf-8')
+        cls.stadium3d_js = (ROOT_DIR / 'stadium-3d.js').read_text(encoding='utf-8')
+        cls.storage_js = (ROOT_DIR / 'storage.js').read_text(encoding='utf-8')
+        cls.main_js = (ROOT_DIR / 'main.js').read_text(encoding='utf-8')
+        cls.css = (ROOT_DIR / 'style.css').read_text(encoding='utf-8')
+
+    def test_1_vendor_and_script_load_order(self):
+        """ローカル同梱Three.jsとGLTFLoaderが存在し、stadium-3d.js が main.js より前に読み込まれること"""
+        vendor_path = ROOT_DIR / 'assets' / 'vendor' / 'three.min.js'
+        self.assertTrue(vendor_path.exists(), 'assets/vendor/three.min.js is missing')
+        self.assertGreater(vendor_path.stat().st_size, 200_000)
+
+        gltf_loader_path = ROOT_DIR / 'assets' / 'vendor' / 'GLTFLoader.js'
+        self.assertTrue(gltf_loader_path.exists(), 'assets/vendor/GLTFLoader.js is missing')
+        self.assertGreater(gltf_loader_path.stat().st_size, 40_000)
+
+        models_readme = ROOT_DIR / 'assets' / 'models' / 'stadiums' / 'README.md'
+        self.assertTrue(models_readme.exists(), 'assets/models/stadiums/README.md is missing')
+
+        s3d_pos = self.html.find('src="stadium-3d.js')
+        main_pos = self.html.find('src="main.js')
+        self.assertGreater(s3d_pos, 0)
+        self.assertGreater(main_pos, s3d_pos)
+        self.assertIn("assets/vendor/three.min.js", self.stadium3d_js)
+        self.assertIn("assets/vendor/GLTFLoader.js", self.stadium3d_js)
+        self.assertIn("assets/models/stadiums", self.stadium3d_js)
+        self.assertIn("function loadGlbTemplate(", self.stadium3d_js)
+        self.assertIn("function buildGlbStadiumGroup(", self.stadium3d_js)
+        self.assertIn("isSharedGlbAsset", self.stadium3d_js)
+
+    def test_2_all_eight_stadium_presets_supported(self):
+        """全8種のスタジアムIDが STADIUM_CONFIGS に定義されていること"""
+        expected_ids = [
+            'community_park',
+            'borough_ground',
+            'county_arena',
+            'heritage_ground',
+            'compact_fortress',
+            'modern_bowl',
+            'sky_arch_dome',
+            'grand_cathedral',
+        ]
+        for sid in expected_ids:
+            self.assertIn(f'{sid}:', self.stadium3d_js, f'Missing 3D config for {sid}')
+            glb_path = ROOT_DIR / 'assets' / 'models' / 'stadiums' / f'{sid}.glb'
+            self.assertTrue(glb_path.exists(), f'Missing generated GLB: {glb_path}')
+            self.assertGreater(glb_path.stat().st_size, 100_000, f'GLB too small: {glb_path}')
+            with glb_path.open('rb') as f:
+                self.assertEqual(f.read(4), b'glTF', f'Invalid GLB header: {glb_path}')
+        self.assertIn('THREE.InstancedMesh', self.stadium3d_js)
+        self.assertIn('THREE.TorusGeometry', self.stadium3d_js)
+        self.assertIn('THREE.PMREMGenerator', self.stadium3d_js)
+        self.assertIn('THREE.ACESFilmicToneMapping', self.stadium3d_js)
+        self.assertIn('THREE.PCFSoftShadowMap', self.stadium3d_js)
+        self.assertIn('THREE.MeshPhysicalMaterial', self.stadium3d_js)
+        self.assertIn('createBrickTexture', self.stadium3d_js)
+        self.assertIn('createCorrugatedRoofTexture', self.stadium3d_js)
+        self.assertIn('createSeatingRowsTexture', self.stadium3d_js)
+        self.assertIn('createLightBeamTexture', self.stadium3d_js)
+        self.assertIn('createConcoursePlazaTexture', self.stadium3d_js)
+        self.assertIn('isStreetLampBulb', self.stadium3d_js)
+        self.assertIn('disposeGroup', self.stadium3d_js)
+        self.assertIn('visibilitychange', self.stadium3d_js)
+
+    def test_3_settings_toggle_and_storage_persistence(self):
+        """環境設定に 3Dスタジアム表示 ON/OFF トグルがあり、storage.js で永続化されること"""
+        self.assertIn('id="setting-stadium-3d"', self.html)
+        self.assertIn('id="setting-stadium-3d-label"', self.html)
+        self.assertIn('stadium3dEnabled: true', self.storage_js)
+        self.assertIn('parsed.stadium3dEnabled', self.storage_js)
+        self.assertIn("getElementById('setting-stadium-3d')", self.storage_js)
+
+    def test_4_main_js_integration_and_css_hooks(self):
+        """興行画面へのマウント・HUD切替・タブ/モーダル終了時アンマウントとCSSが揃っていること"""
+        for sym in [
+            'function syncCommercialStadium3dMount(',
+            'data-stadium-3d-mount',
+            "act === 'toggle-stadium-3d-mode'",
+            "act === 'toggle-stadium-3d-time'",
+            'Stadium3DViewer.mount(',
+            'Stadium3DViewer.unmount()',
+        ]:
+            self.assertIn(sym, self.main_js, f'Missing main.js hook: {sym}')
+
+        for css_sym in [
+            '.commercial-stadium-stage.is-3d-active .commercial-stadium-2d-layer',
+            '.stadium-3d-mount',
+            '.stadium-3d-canvas',
+            '.stadium-3d-hud',
+            '.stadium-3d-hud-btn',
+        ]:
+            self.assertIn(css_sym, self.css, f'Missing CSS rule: {css_sym}')
+
+
+if __name__ == '__main__':
+    unittest.main()

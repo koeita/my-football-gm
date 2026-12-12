@@ -26549,13 +26549,101 @@ button.hof-record-name {
 }
 
 .commercial-stadium-stage {
+  position: relative;
   width: 100%;
-  background: #13181d;
+  aspect-ratio: 16 / 9;
+  max-height: 400px;
+  background: #0f151d;
   border-radius: 6px;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.commercial-stadium-2d-layer {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.commercial-stadium-stage.is-3d-active .commercial-stadium-2d-layer {
+  display: none;
+}
+
+.stadium-3d-mount {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.commercial-stadium-stage.is-3d-active .stadium-3d-mount {
+  display: block;
+}
+
+.stadium-3d-canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.stadium-3d-canvas:active {
+  cursor: grabbing;
+}
+
+.stadium-3d-hud {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.stadium-3d-hud-btn {
+  background: rgba(15, 21, 29, 0.78);
+  color: #e6edf3;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.1;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.stadium-3d-hud-btn:hover {
+  background: rgba(28, 38, 50, 0.92);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.stadium-3d-hud-btn.is-active {
+  border-color: rgba(46, 204, 113, 0.55);
+  color: #6ee7b7;
+}
+
+.stadium-3d-hint {
+  position: absolute;
+  left: 8px;
+  bottom: 7px;
+  z-index: 2;
+  font-size: 10px;
+  color: rgba(230, 237, 243, 0.72);
+  background: rgba(15, 21, 29, 0.62);
+  padding: 2px 7px;
+  border-radius: 3px;
+  pointer-events: none;
+  white-space: nowrap;
 }
 
 .commercial-stadium-stage .commercial-stadium-img {

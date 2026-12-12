@@ -211,6 +211,7 @@ const appSettings = {
   autoHalftimeResume: false,
   cinematicMode: 'all',
   pressConferenceEnabled: true,
+  stadium3dEnabled: true,
   skipStop: {
     offers: true,
     injury: true,
@@ -236,6 +237,7 @@ function loadSettingsFromStorage() {
       if (typeof parsed.autoHalftimeResume === 'boolean') appSettings.autoHalftimeResume = parsed.autoHalftimeResume;
       if (parsed.cinematicMode === 'all' || parsed.cinematicMode === 'major' || parsed.cinematicMode === 'off') appSettings.cinematicMode = parsed.cinematicMode;
       if (typeof parsed.pressConferenceEnabled === 'boolean') appSettings.pressConferenceEnabled = parsed.pressConferenceEnabled;
+      if (typeof parsed.stadium3dEnabled === 'boolean') appSettings.stadium3dEnabled = parsed.stadium3dEnabled;
       if (parsed.skipStop && typeof parsed.skipStop === 'object') {
         if (typeof parsed.skipStop.offers === 'boolean') appSettings.skipStop.offers = parsed.skipStop.offers;
         if (typeof parsed.skipStop.injury === 'boolean') appSettings.skipStop.injury = parsed.skipStop.injury;
@@ -1940,6 +1942,11 @@ function openSettingsModal() {
   const pressEnabled = appSettings.pressConferenceEnabled !== false;
   if (pressConfCheck) pressConfCheck.checked = pressEnabled;
   if (pressConfLabel) pressConfLabel.textContent = pressEnabled ? 'ON' : 'OFF';
+  const stadium3dCheck = document.getElementById('setting-stadium-3d');
+  const stadium3dLabel = document.getElementById('setting-stadium-3d-label');
+  const stadium3dEnabled = appSettings.stadium3dEnabled !== false;
+  if (stadium3dCheck) stadium3dCheck.checked = stadium3dEnabled;
+  if (stadium3dLabel) stadium3dLabel.textContent = stadium3dEnabled ? 'ON' : 'OFF';
   const mainMenuEl = document.getElementById('main-menu-screen');
   const isOnMainMenu = Boolean(mainMenuEl && !mainMenuEl.classList.contains('hidden'));
   const titleReturnRow = overlay ? overlay.querySelector('.settings-title-return-row') : null;
@@ -2204,6 +2211,22 @@ function initMainMenuAndModals() {
       appSettings.pressConferenceEnabled = !!e.target.checked;
       if (pressConfLabel) pressConfLabel.textContent = appSettings.pressConferenceEnabled ? 'ON' : 'OFF';
       saveSettingsToStorage();
+    });
+  }
+
+  const stadium3dCheck = document.getElementById('setting-stadium-3d');
+  const stadium3dLabel = document.getElementById('setting-stadium-3d-label');
+  if (stadium3dCheck) {
+    stadium3dCheck.addEventListener('change', (e) => {
+      appSettings.stadium3dEnabled = !!e.target.checked;
+      if (stadium3dLabel) stadium3dLabel.textContent = appSettings.stadium3dEnabled ? 'ON' : 'OFF';
+      saveSettingsToStorage();
+      if (!appSettings.stadium3dEnabled && typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer) {
+        Stadium3DViewer.unmount();
+      }
+      if (typeof renderCommercialManagementPanel === 'function') {
+        renderCommercialManagementPanel();
+      }
     });
   }
 

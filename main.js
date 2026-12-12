@@ -12798,6 +12798,12 @@ function switchTab(tabName) {
   if (tabName !== 'office' && typeof closeCommDetailSheet === 'function') {
     closeCommDetailSheet();
   }
+  if (tabName !== 'facilities' && typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer) {
+    const commModal = document.getElementById('commercial-setup-modal');
+    if (!commModal || commModal.classList.contains('hidden')) {
+      Stadium3DViewer.unmount();
+    }
+  }
 
   // 1. 直前のタブのスクロール位置を保存
   const previousTab = gameState.activeTab;
@@ -23687,6 +23693,29 @@ function initGame() {
           e.preventDefault();
           e.stopPropagation();
           stepCommercialStadiumPreview(Number(actionBtn.dataset.dir || 1));
+          return;
+        }
+        if (act === 'toggle-stadium-3d-mode') {
+          e.preventDefault();
+          e.stopPropagation();
+          if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer) {
+            const nextMode = Stadium3DViewer.getViewMode() === '3d' ? '2d' : '3d';
+            Stadium3DViewer.setViewMode(nextMode);
+            if (nextMode === '2d') Stadium3DViewer.unmount();
+            const curId = gameState.selectedStadiumPreviewId || (getPlayerClub() && getPlayerClub().commercial && getPlayerClub().commercial.stadiumId) || 'heritage_ground';
+            if (!updateCommercialStadiumPreviewDom(curId)) renderCommercialManagementPanel();
+          }
+          return;
+        }
+        if (act === 'toggle-stadium-3d-time') {
+          e.preventDefault();
+          e.stopPropagation();
+          if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer) {
+            const nextTod = Stadium3DViewer.getTimeOfDay() === 'night' ? 'day' : 'night';
+            Stadium3DViewer.setTimeOfDay(nextTod);
+            const curId = gameState.selectedStadiumPreviewId || (getPlayerClub() && getPlayerClub().commercial && getPlayerClub().commercial.stadiumId) || 'heritage_ground';
+            if (!updateCommercialStadiumPreviewDom(curId)) renderCommercialManagementPanel();
+          }
           return;
         }
         if (act === 'ticket-preset' && actionBtn.dataset.preset) {
@@ -36007,8 +36036,23 @@ function buildCommercialStadiumHeroInnerHtml(playerClub, comm, proj, previewPres
     actionBtnHtml = `<button type="button" class="btn btn-secondary btn-sm mono" disabled>資金不足 (${formatMoney(buildCost)})</button>`;
   }
 
+  const allow3d = typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && Stadium3DViewer.is3dEnabledBySettings();
+  const is3dMode = allow3d && Stadium3DViewer.getViewMode() === '3d';
+  const isNightMode = typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer ? Stadium3DViewer.getTimeOfDay() === 'night' : true;
+  const hudHtml = allow3d ? `
+    <div class="stadium-3d-hud">
+      ${is3dMode ? `<button type="button" class="stadium-3d-hud-btn mono" data-commercial-action="toggle-stadium-3d-time" title="昼・ナイトゲーム表示を切替">${isNightMode ? '夜' : '昼'}</button>` : ''}
+      <button type="button" class="stadium-3d-hud-btn mono ${is3dMode ? 'is-active' : ''}" data-commercial-action="toggle-stadium-3d-mode" title="3Dジオラマとイラスト表示を切替">${is3dMode ? 'イラスト' : '3D'}</button>
+    </div>
+    ${is3dMode ? '<div class="stadium-3d-hint mono">ドラッグで360°回転</div>' : ''}
+  ` : '';
+
   return `
-    <div class="commercial-stadium-stage">${svgHero}</div>
+    <div class="commercial-stadium-stage" data-stadium-stage-id="${escapeCommHtml(previewPreset.id)}">
+      <div class="commercial-stadium-2d-layer">${svgHero}</div>
+      <div class="stadium-3d-mount" data-stadium-3d-mount></div>
+      ${hudHtml}
+    </div>
     <div class="commercial-stadium-meta">
       <div class="commercial-stadium-title-row">
         <div class="commercial-stadium-title-group">
@@ -36066,20 +36110,53 @@ function updateCommercialStadiumPreviewDom(stadiumId) {
   root.querySelectorAll('.commercial-flat-row[data-stadium-preview-row]').forEach(row => {
     row.classList.toggle('is-selected', row.dataset.stadiumPreviewRow === previewPreset.id);
   });
+  syncCommercialStadium3dMount(root, playerClub, previewPreset, stadiumLv);
   return true;
+}
+
+function syncCommercialStadium3dMount(root, playerClub, previewPreset, stadiumLv) {
+  if (typeof Stadium3DViewer === 'undefined' || !Stadium3DViewer) return;
+  if (!root || !playerClub || !previewPreset) {
+    Stadium3DViewer.unmount();
+    return;
+  }
+  const stageEl = root.querySelector('.commercial-stadium-stage');
+  if (!stageEl) {
+    Stadium3DViewer.unmount();
+    return;
+  }
+  const previewProj = typeof calculateProjectedMatchdayCommercial === 'function'
+    ? calculateProjectedMatchdayCommercial(playerClub, { overrideStadiumId: previewPreset.id })
+    : null;
+  const zoneFillRates = { goal: 75, back: 75, main: 75, vip: 70 };
+  if (previewProj && Array.isArray(previewProj.zoneResults)) {
+    previewProj.zoneResults.forEach(z => {
+      if (z && z.id) zoneFillRates[z.id] = Number(z.occupancyPct ?? 75);
+    });
+  }
+  Stadium3DViewer.mount(stageEl, {
+    stadiumId: previewPreset.id,
+    primaryColor: playerClub.primaryColor || '#2ecc71',
+    secondaryColor: playerClub.secondaryColor || '#f39c12',
+    stadiumLv: stadiumLv || 1,
+    zoneFillRates
+  });
 }
 
 function openCommercialSetupModal() {
   const modal = document.getElementById('commercial-setup-modal');
   if (!modal) return;
-  renderCommercialManagementPanel();
   modal.classList.remove('hidden');
+  renderCommercialManagementPanel();
   if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
 }
 
 function closeCommercialSetupModal() {
   const modal = document.getElementById('commercial-setup-modal');
   if (modal) modal.classList.add('hidden');
+  if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer) {
+    Stadium3DViewer.unmount();
+  }
   if (typeof setBodyModalLock === 'function') setBodyModalLock(false);
 }
 
@@ -36401,6 +36478,16 @@ function renderCommercialManagementPanel() {
       <div class="commercial-section-body">${bodyHtml}</div>
     </div>
   `;
+
+  if (subtab === 'stadium') {
+    const activePreviewId = gameState.selectedStadiumPreviewId && presets.some(p => p.id === gameState.selectedStadiumPreviewId)
+      ? gameState.selectedStadiumPreviewId
+      : proj.stadium.id;
+    const activePreset = presets.find(p => p.id === activePreviewId) || proj.stadium;
+    syncCommercialStadium3dMount(root, playerClub, activePreset, stadiumLv);
+  } else if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer) {
+    Stadium3DViewer.unmount();
+  }
 }
 
 // ==========================================================================
