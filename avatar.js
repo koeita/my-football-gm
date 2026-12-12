@@ -2590,3 +2590,191 @@ function getStadiumSeatingMapSvg(stadiumId = 'heritage_ground', club = null, zon
     </svg>
   `.trim();
 }
+
+/**
+ * グッズ画像URLを返す
+ */
+function getMerchItemImageUrl(merchId = 'scarf') {
+  const safeId = String(merchId || 'scarf').replace(/[^a-z0-9_-]/gi, '');
+  return `assets/images/merch/${safeId}.webp`;
+}
+
+/**
+ * 全28社スポンサーの透過ベクターロゴSVGを生成する
+ */
+function getSponsorLogoSvg(sponsorOrId = '', sectorHint = '') {
+  const rawId = typeof sponsorOrId === 'object' && sponsorOrId !== null
+    ? (sponsorOrId.id || sponsorOrId.name || '')
+    : String(sponsorOrId || '');
+  const rawName = typeof sponsorOrId === 'object' && sponsorOrId !== null
+    ? (sponsorOrId.name || sponsorOrId.id || '')
+    : String(sponsorOrId || '');
+
+  const NAME_TO_ID = {
+    'Apex Global Bank': 'sp_global_fin',
+    'Britannia Airways': 'sp_airways',
+    'Nexa Cloud Systems': 'sp_tech_core',
+    'Veloce Motors UK': 'sp_motors',
+    'NorthSea Energy': 'sp_energy',
+    'Albion Heritage Co.': 'sp_local_bet',
+    'Nova Telecom': 'slv_nova_tel',
+    'Metro Pay': 'slv_metro_pay',
+    'Vanguard Sport': 'slv_vanguard',
+    'Sterling Logistics': 'slv_sterling_log',
+    'Harbor Brew Co.': 'slv_harbor_brew',
+    'Crown Wear': 'slv_crown_wear',
+    'Apex BioLab': 'trn_apex_bio',
+    'Kinetix Tech': 'trn_kinetix',
+    'Titan Nutrition': 'trn_titan_nut',
+    'Aegis Insurance': 'trn_aegis_ins',
+    'Pulse Hydration': 'trn_pulse_hyd',
+    'Midland Print': 'trn_midland',
+    'Crown Arena Group': 'std_arena_grp',
+    'Skyline Construction': 'std_skyline',
+    'Albion Rail & Transit': 'std_transit',
+    'Royal Guard Security': 'std_royal_sec',
+    'Thames Estates': 'std_thames_est',
+    'Zenith Capital': 'prt_zenith_cap',
+    'Velox Energy Drink': 'prt_velox_bev',
+    'Aurora Analytics': 'prt_aurora_tech',
+    'Harbor Trust Bank': 'prt_harbor_bank',
+    'Meridian Mobility': 'prt_meridian_air'
+  };
+
+  const id = NAME_TO_ID[rawId] || NAME_TO_ID[rawName] || rawId;
+
+  const LOGOS = {
+    sp_global_fin: {
+      c1: '#fbbf24', c2: '#38bdf8', mark: 'APEX', sub: 'BANK',
+      icon: '<polygon points="18,6 30,28 6,28" fill="none" stroke="#fbbf24" stroke-width="2.2"/><polygon points="18,13 24,25 12,25" fill="#fbbf24" opacity="0.85"/><line x1="8" y1="31" x2="28" y2="31" stroke="#38bdf8" stroke-width="2"/>'
+    },
+    sp_airways: {
+      c1: '#60a5fa', c2: '#e2e8f0', mark: 'BRITANNIA', sub: 'AIRWAYS',
+      icon: '<path d="M5,24 C14,22 22,15 31,7 C27,17 22,23 13,27 Z" fill="#60a5fa"/><path d="M8,16 L24,13 L15,21 Z" fill="#e2e8f0" opacity="0.9"/>'
+    },
+    sp_tech_core: {
+      c1: '#22d3ee', c2: '#818cf8', mark: 'NEXA', sub: 'CLOUD',
+      icon: '<polygon points="18,5 29,11.5 29,24.5 18,31 7,24.5 7,11.5" fill="none" stroke="#22d3ee" stroke-width="2"/><circle cx="18" cy="18" r="3.5" fill="#818cf8"/><line x1="18" y1="5" x2="18" y2="14.5" stroke="#22d3ee" stroke-width="1.6"/><line x1="29" y1="24.5" x2="21" y2="20" stroke="#22d3ee" stroke-width="1.6"/><line x1="7" y1="24.5" x2="15" y2="20" stroke="#22d3ee" stroke-width="1.6"/>'
+    },
+    sp_motors: {
+      c1: '#f87171', c2: '#cbd5e1', mark: 'VELOCE', sub: 'MOTORS',
+      icon: '<path d="M7,8 L29,8 L26,23 L18,30 L10,23 Z" fill="none" stroke="#cbd5e1" stroke-width="2"/><polyline points="11,13 18,23 25,13" fill="none" stroke="#f87171" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'
+    },
+    sp_energy: {
+      c1: '#2ecc71', c2: '#f59e0b', mark: 'NORTHSEA', sub: 'ENERGY',
+      icon: '<circle cx="18" cy="18" r="11" fill="none" stroke="#2ecc71" stroke-width="2" stroke-dasharray="18 5"/><path d="M18,8 L14,19 L19,19 L17,28 L23,17 L18,17 Z" fill="#f59e0b"/>'
+    },
+    sp_local_bet: {
+      c1: '#d97706', c2: '#fde68a', mark: 'ALBION', sub: 'HERITAGE',
+      icon: '<rect x="8" y="8" width="20" height="20" rx="4" fill="none" stroke="#d97706" stroke-width="2"/><path d="M13,24 L18,11 L23,24 M15,20 L21,20" fill="none" stroke="#fde68a" stroke-width="2.2" stroke-linecap="round"/>'
+    },
+    slv_nova_tel: {
+      c1: '#a78bfa', c2: '#38bdf8', mark: 'NOVA', sub: 'TELECOM',
+      icon: '<circle cx="18" cy="18" r="3" fill="#38bdf8"/><path d="M11,11 A10,10 0 0,1 25,11" fill="none" stroke="#a78bfa" stroke-width="2.2" stroke-linecap="round"/><path d="M7,8 A15,15 0 0,1 29,8" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round"/><path d="M12,24 A9,9 0 0,0 24,24" fill="none" stroke="#a78bfa" stroke-width="2.2" stroke-linecap="round"/>'
+    },
+    slv_metro_pay: {
+      c1: '#34d399', c2: '#f8fafc', mark: 'METRO', sub: 'PAY',
+      icon: '<rect x="6" y="10" width="24" height="16" rx="3" fill="none" stroke="#34d399" stroke-width="2"/><line x1="6" y1="15" x2="30" y2="15" stroke="#34d399" stroke-width="2"/><circle cx="24" cy="21" r="2" fill="#f8fafc"/>'
+    },
+    slv_vanguard: {
+      c1: '#f43f5e', c2: '#f8fafc', mark: 'VANGUARD', sub: 'SPORT',
+      icon: '<polygon points="7,9 14,9 18,22 22,9 29,9 18,29" fill="#f43f5e"/><polygon points="14,9 22,9 18,18" fill="#f8fafc"/>'
+    },
+    slv_sterling_log: {
+      c1: '#38bdf8', c2: '#fb923c', mark: 'STERLING', sub: 'LOGISTICS',
+      icon: '<polygon points="18,6 29,12 29,24 18,30 7,24 7,12" fill="none" stroke="#38bdf8" stroke-width="2"/><polyline points="13,18 23,18 19,14" fill="none" stroke="#fb923c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
+    },
+    slv_harbor_brew: {
+      c1: '#f59e0b', c2: '#fde68a', mark: 'HARBOR', sub: 'BREW CO.',
+      icon: '<path d="M18,7 L18,26 M12,13 L24,13 M10,21 C10,27 26,27 26,21" fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round"/><circle cx="18" cy="7" r="2" fill="#fde68a"/>'
+    },
+    slv_crown_wear: {
+      c1: '#eab308', c2: '#f8fafc', mark: 'CROWN', sub: 'WEAR',
+      icon: '<polygon points="7,24 9,12 14,17 18,10 22,17 27,12 29,24" fill="none" stroke="#eab308" stroke-width="2" stroke-linejoin="round"/><line x1="8" y1="27" x2="28" y2="27" stroke="#f8fafc" stroke-width="2"/>'
+    },
+    trn_apex_bio: {
+      c1: '#4ade80', c2: '#22d3ee', mark: 'APEX', sub: 'BIOLAB',
+      icon: '<path d="M11,7 C25,13 11,23 25,29" fill="none" stroke="#4ade80" stroke-width="2.2" stroke-linecap="round"/><path d="M25,7 C11,13 25,23 11,29" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-linecap="round"/><line x1="13" y1="18" x2="23" y2="18" stroke="#e2e8f0" stroke-width="1.5"/>'
+    },
+    trn_kinetix: {
+      c1: '#60a5fa', c2: '#34d399', mark: 'KINETIX', sub: 'TECH',
+      icon: '<polyline points="6,23 12,15 17,20 23,10 30,16" fill="none" stroke="#60a5fa" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="23" cy="10" r="2.5" fill="#34d399"/>'
+    },
+    trn_titan_nut: {
+      c1: '#fb923c', c2: '#f8fafc', mark: 'TITAN', sub: 'NUTRITION',
+      icon: '<path d="M9,7 L27,7 L25,22 L18,29 L11,22 Z" fill="none" stroke="#fb923c" stroke-width="2.2"/><line x1="12" y1="13" x2="24" y2="13" stroke="#f8fafc" stroke-width="2.5"/><line x1="18" y1="13" x2="18" y2="24" stroke="#f8fafc" stroke-width="2.5"/>'
+    },
+    trn_aegis_ins: {
+      c1: '#93c5fd', c2: '#cbd5e1', mark: 'AEGIS', sub: 'INSURANCE',
+      icon: '<path d="M18,6 L28,10 L27,21 C26,26 18,30 18,30 C18,30 10,26 9,21 L8,10 Z" fill="none" stroke="#93c5fd" stroke-width="2"/><path d="M14,18 L17,21 L23,14" fill="none" stroke="#cbd5e1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
+    },
+    trn_pulse_hyd: {
+      c1: '#38bdf8', c2: '#2ecc71', mark: 'PULSE', sub: 'HYDRATION',
+      icon: '<path d="M18,6 C18,6 27,15 27,21 A9,9 0 0,1 9,21 C9,15 18,6 18,6 Z" fill="none" stroke="#38bdf8" stroke-width="2"/><polyline points="11,21 15,21 17,17 19,24 21,21 25,21" fill="none" stroke="#2ecc71" stroke-width="1.8" stroke-linecap="round"/>'
+    },
+    trn_midland: {
+      c1: '#cbd5e1', c2: '#60a5fa', mark: 'MIDLAND', sub: 'PRINT',
+      icon: '<rect x="8" y="7" width="20" height="22" rx="2" fill="none" stroke="#cbd5e1" stroke-width="2"/><line x1="12" y1="13" x2="24" y2="13" stroke="#60a5fa" stroke-width="2.2"/><line x1="12" y1="18" x2="24" y2="18" stroke="#cbd5e1" stroke-width="1.6"/><line x1="12" y1="23" x2="20" y2="23" stroke="#cbd5e1" stroke-width="1.6"/>'
+    },
+    std_arena_grp: {
+      c1: '#fbbf24', c2: '#94a3b8', mark: 'CROWN', sub: 'ARENA',
+      icon: '<path d="M7,25 A12,12 0 0,1 29,25" fill="none" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round"/><rect x="10" y="21" width="16" height="6" rx="1" fill="none" stroke="#94a3b8" stroke-width="1.8"/><polygon points="14,11 18,7 22,11" fill="#fbbf24"/>'
+    },
+    std_skyline: {
+      c1: '#facc15', c2: '#94a3b8', mark: 'SKYLINE', sub: 'BUILD',
+      icon: '<rect x="9" y="13" width="6" height="15" fill="none" stroke="#94a3b8" stroke-width="1.8"/><rect x="17" y="7" width="7" height="21" fill="none" stroke="#facc15" stroke-width="2"/><line x1="6" y1="28" x2="30" y2="28" stroke="#94a3b8" stroke-width="2"/>'
+    },
+    std_transit: {
+      c1: '#f87171', c2: '#e2e8f0', mark: 'ALBION', sub: 'TRANSIT',
+      icon: '<rect x="10" y="7" width="16" height="17" rx="3" fill="none" stroke="#e2e8f0" stroke-width="2"/><line x1="10" y1="16" x2="26" y2="16" stroke="#f87171" stroke-width="2"/><line x1="11" y1="28" x2="15" y2="24" stroke="#f87171" stroke-width="2"/><line x1="25" y1="28" x2="21" y2="24" stroke="#f87171" stroke-width="2"/>'
+    },
+    std_royal_sec: {
+      c1: '#60a5fa', c2: '#fbbf24', mark: 'ROYAL', sub: 'SECURITY',
+      icon: '<path d="M18,6 L28,10 L26,22 L18,29 L10,22 L8,10 Z" fill="none" stroke="#fbbf24" stroke-width="2"/><circle cx="18" cy="16" r="3" fill="#60a5fa"/><path d="M15,23 L18,18 L21,23 Z" fill="#60a5fa"/>'
+    },
+    std_thames_est: {
+      c1: '#2ecc71', c2: '#fbbf24', mark: 'THAMES', sub: 'ESTATES',
+      icon: '<path d="M6,23 C12,18 16,27 22,22 C25,19 28,20 30,21" fill="none" stroke="#2ecc71" stroke-width="2.2" stroke-linecap="round"/><polygon points="11,16 18,9 25,16" fill="none" stroke="#fbbf24" stroke-width="2"/>'
+    },
+    prt_zenith_cap: {
+      c1: '#e2e8f0', c2: '#38bdf8', mark: 'ZENITH', sub: 'CAPITAL',
+      icon: '<polygon points="18,6 30,27 6,27" fill="none" stroke="#e2e8f0" stroke-width="2"/><line x1="12" y1="18" x2="24" y2="18" stroke="#38bdf8" stroke-width="2"/>'
+    },
+    prt_velox_bev: {
+      c1: '#4ade80', c2: '#facc15', mark: 'VELOX', sub: 'ENERGY',
+      icon: '<polygon points="20,6 10,19 17,19 15,30 26,16 19,16" fill="#4ade80" stroke="#facc15" stroke-width="1"/>'
+    },
+    prt_aurora_tech: {
+      c1: '#22d3ee', c2: '#c084fc', mark: 'AURORA', sub: 'AI LABS',
+      icon: '<polygon points="18,6 29,26 7,26" fill="none" stroke="#22d3ee" stroke-width="2"/><circle cx="18" cy="19" r="4" fill="none" stroke="#c084fc" stroke-width="2"/>'
+    },
+    prt_harbor_bank: {
+      c1: '#38bdf8', c2: '#fbbf24', mark: 'HARBOR', sub: 'TRUST',
+      icon: '<polygon points="7,12 18,6 29,12" fill="none" stroke="#fbbf24" stroke-width="2"/><line x1="11" y1="14" x2="11" y2="25" stroke="#38bdf8" stroke-width="2"/><line x1="18" y1="14" x2="18" y2="25" stroke="#38bdf8" stroke-width="2"/><line x1="25" y1="14" x2="25" y2="25" stroke="#38bdf8" stroke-width="2"/><line x1="7" y1="27" x2="29" y2="27" stroke="#fbbf24" stroke-width="2"/>'
+    },
+    prt_meridian_air: {
+      c1: '#60a5fa', c2: '#f8fafc', mark: 'MERIDIAN', sub: 'MOBILITY',
+      icon: '<circle cx="18" cy="18" r="10" fill="none" stroke="#60a5fa" stroke-width="2"/><ellipse cx="18" cy="18" rx="4.5" ry="10" fill="none" stroke="#f8fafc" stroke-width="1.5"/><line x1="8" y1="18" x2="28" y2="18" stroke="#f8fafc" stroke-width="1.5"/>'
+    }
+  };
+
+  const entry = LOGOS[id];
+  const fallbackWords = String(rawName || 'PARTNER').toUpperCase().replace(/[^A-Z0-9 &]/g, '').trim().split(/\s+/);
+  const markText = entry ? entry.mark : (fallbackWords[0] || 'PARTNER').slice(0, 10);
+  const subText = entry ? entry.sub : (fallbackWords[1] || String(sectorHint || 'OFFICIAL').slice(0, 10)).toUpperCase();
+  const c1 = entry ? entry.c1 : '#2ecc71';
+  const c2 = entry ? entry.c2 : '#94a3b8';
+  const iconSvg = entry
+    ? entry.icon
+    : '<polygon points="18,6 29,18 18,30 7,18" fill="none" stroke="#2ecc71" stroke-width="2"/><circle cx="18" cy="18" r="3" fill="#94a3b8"/>';
+
+  return `
+    <svg viewBox="0 0 116 36" class="sponsor-brand-svg" role="img" aria-label="${markText}">
+      <rect x="0.5" y="0.5" width="115" height="35" rx="5" fill="rgba(255,255,255,0.025)" stroke="rgba(255,255,255,0.10)" stroke-width="1"/>
+      <g transform="translate(2, 0)">${iconSvg}</g>
+      <text x="38" y="16.5" fill="#f8fafc" font-size="10.2" font-weight="800" letter-spacing="0.45" font-family="system-ui, -apple-system, sans-serif">${markText}</text>
+      <text x="38" y="27.5" fill="${c1}" font-size="7.4" font-weight="700" letter-spacing="1.1" font-family="system-ui, -apple-system, sans-serif">${subText}</text>
+      <line x1="38" y1="19.5" x2="62" y2="19.5" stroke="${c2}" stroke-width="1" opacity="0.55"/>
+    </svg>
+  `.trim();
+}
