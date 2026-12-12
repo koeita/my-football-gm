@@ -1014,45 +1014,85 @@ def build_bowl_stadium(mats, cfg):
                 cx_in = -(max(0.04, 1.0 - abs(frac) ** power) ** (1.0 / power)) * r_ix_c
                 add_tube_between(f"Arch_CableIn_{i}", pts_bl[i], (cx_in, cy * 0.92, z_in), 0.036, segs=5, mat=mats["steel"])
 
-    # 8. grand_cathedral: 4 corner pylons outside the roof canopy with elevated floodlight heads (zero roof penetration)
+    # 8. grand_cathedral: 4 integrated A-frame twin-buttress corner floodlight pylons
+    #    hugging the exterior facade and angling cleanly over the roof edge (matching reference)
     if cfg.get("corner_pylons"):
-        pylon_h = height + 4.4
+        d_bot = 0.125
+        d_knee = 0.115
+        d_top = 0.072
+        top_z = z_in + 2.55
+        knee_z = z_out + 0.18
         for idx, ang_deg in enumerate((38, 142, 218, 322)):
             ang = math.radians(ang_deg)
-            ca, sa = math.cos(ang), math.sin(ang)
-            # Keep both base and top outside the roof outer edge so the pylon never pierces the roof
-            px_bot, py_bot = superellipse_pt(ang, roof_out_rx + 0.85, roof_out_ry + 0.85, power)
-            px_top, py_top = superellipse_pt(ang, roof_out_rx + 0.35, roof_out_ry + 0.35, power)
+            top_pts = []
+            knee_pts = []
+            for side_idx, sign in enumerate((-1.0, 1.0)):
+                a_bot = ang + sign * d_bot
+                a_knee = ang + sign * d_knee
+                a_top = ang + sign * d_top
 
+                bx, by = superellipse_pt(a_bot, outer_rx + facade_extra + 0.34, outer_ry + facade_extra + 0.34, power)
+                kx, ky = superellipse_pt(a_knee, roof_out_rx + 0.16, roof_out_ry + 0.16, power)
+                tx, ty = superellipse_pt(a_top, (roof_out_rx + roof_mid_rx) * 0.54, (roof_out_ry + roof_mid_ry) * 0.54, power)
+
+                p_bot = Vector((bx, by, 0.04))
+                p_knee = Vector((kx, ky, knee_z))
+                p_top = Vector((tx, ty, top_z))
+                knee_pts.append(p_knee)
+                top_pts.append(p_top)
+
+                # Lower buttress leg hugging the stadium glass facade from ground to roof eave
+                add_tube_between(
+                    f"ButtressLeg_{idx}_{side_idx}",
+                    p_bot, p_knee,
+                    0.46, 0.42, segs=6, mat=mats["steel"]
+                )
+                # Upper canted arm angling inward cleanly above the roof slope
+                add_tube_between(
+                    f"ButtressArm_{idx}_{side_idx}",
+                    p_knee, p_top,
+                    0.40, 0.28, segs=6, mat=mats["steel"]
+                )
+                # Subtle club-color accent spine along the outer edge of each buttress
+                out_dir = Vector((math.cos(a_knee), math.sin(a_knee), 0.0)).normalized()
+                add_tube_between(
+                    f"ButtressTrim_{idx}_{side_idx}",
+                    p_bot + out_dir * 0.30 + Vector((0, 0, 0.25)),
+                    p_knee + out_dir * 0.28,
+                    0.12, 0.11, segs=5, mat=mats["trim"]
+                )
+
+            # Top horizontal lintel connecting both A-frame legs
+            p_top_l, p_top_r = top_pts[0], top_pts[1]
             add_tube_between(
-                f"WingPylon_{idx}",
-                (px_bot, py_bot, 0.05),
-                (px_top, py_top, pylon_h),
-                0.78, 0.34, segs=8, mat=mats["steel"]
+                f"ButtressHeader_{idx}",
+                p_top_l, p_top_r,
+                0.28, 0.28, segs=6, mat=mats["steel"]
             )
-            add_tube_between(
-                f"WingPylonTrim_{idx}",
-                (px_bot + ca * 0.42, py_bot + sa * 0.42, 0.4),
-                (px_top + ca * 0.22, py_top + sa * 0.22, pylon_h - 0.3),
-                0.18, 0.11, segs=6, mat=mats["trim"]
-            )
-            # Lamp head positioned clearly above the roof plane and angled down toward pitch
-            lamp_z = max(pylon_h + 0.22, z_in + 1.30)
-            aim = (Vector((0, 0, 0.2)) - Vector((px_top, py_top, lamp_z))).normalized()
+
+            # Integrated floodlight bank nestled snugly inside the top of the A-frame
+            top_mid = (p_top_l + p_top_r) * 0.5
+            knee_mid = (knee_pts[0] + knee_pts[1]) * 0.5
+            arm_dir = (knee_mid - top_mid).normalized()
+            lamp_center = top_mid + arm_dir * 0.62
+            span_w = max(2.2, (p_top_r - p_top_l).length - 0.15)
+
+            aim = (Vector((0, 0, 0.2)) - lamp_center).normalized()
             aim_z = math.atan2(aim.y, aim.x) - math.pi / 2
+
             add_box(
                 f"WingPylonLampFrame_{idx}",
-                3.0, 0.76, 1.25,
-                loc=(px_top, py_top, lamp_z),
-                rot=(-0.52, 0.0, aim_z),
+                span_w, 0.54, 1.18,
+                loc=lamp_center,
+                rot=(-0.48, 0.0, aim_z),
                 mat=mats["dark_steel"],
-                bevel=0.07
+                bevel=0.05
             )
             add_box(
                 f"WingPylonLamp_{idx}",
-                2.70, 0.30, 0.98,
-                loc=(px_top + aim.x * 0.34, py_top + aim.y * 0.34, lamp_z - 0.02),
-                rot=(-0.52, 0.0, aim_z),
+                span_w - 0.24, 0.22, 0.94,
+                loc=lamp_center + Vector((aim.x * 0.24, aim.y * 0.24, -0.02)),
+                rot=(-0.48, 0.0, aim_z),
                 mat=mats["lamp"]
             )
 
