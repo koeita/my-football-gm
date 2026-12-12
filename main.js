@@ -27767,6 +27767,7 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
 
       const existingHtml = existingPartners.map(sp => `
         <div class="sponsor-option-row is-selected">
+          ${typeof getSponsorLogoSvg === 'function' ? `<div class="sponsor-option-logo">${getSponsorLogoSvg(sp, sp.sector)}</div>` : ''}
           <div class="sponsor-option-main">
             <div class="sponsor-option-top">
               <span class="sponsor-option-name">${escapeCommHtml(sp.name)}</span>
@@ -27792,6 +27793,7 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
                data-sponsor-pick="${o.id}"
                role="button"
                tabindex="0">
+            ${typeof getSponsorLogoSvg === 'function' ? `<div class="sponsor-option-logo">${getSponsorLogoSvg(o, o.sector)}</div>` : ''}
             <div class="sponsor-option-main">
               <div class="sponsor-option-top">
                 <span class="sponsor-option-name">${escapeCommHtml(o.name)}</span>
@@ -27836,6 +27838,7 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
         </div>
         <div class="sponsor-options-list">
           <div class="sponsor-option-row is-selected">
+            ${typeof getSponsorLogoSvg === 'function' ? `<div class="sponsor-option-logo">${getSponsorLogoSvg(sp, sp.sector)}</div>` : ''}
             <div class="sponsor-option-main">
               <div class="sponsor-option-top">
                 <span class="sponsor-option-name">${escapeCommHtml(sp.name)}</span>
@@ -27878,6 +27881,7 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
                    data-sponsor-pick="${o.id}"
                    role="button"
                    tabindex="0">
+                ${typeof getSponsorLogoSvg === 'function' ? `<div class="sponsor-option-logo">${getSponsorLogoSvg(o, o.sector)}</div>` : ''}
                 <div class="sponsor-option-main">
                   <div class="sponsor-option-top">
                     <span class="sponsor-option-name">${escapeCommHtml(o.name)}</span>
@@ -28145,6 +28149,7 @@ function renderBoardPsrSponsorPanel(club) {
     }
     return `
       <div class="board-sponsor-row">
+        ${typeof getSponsorLogoSvg === 'function' ? `<div class="board-sponsor-mini-logo">${getSponsorLogoSvg(sp, sp.sector)}</div>` : ''}
         <div class="board-sponsor-row-left">
           <span class="board-sponsor-slot">${d.label}</span>
           <span class="board-sponsor-name">${escapeCommHtml(sp.name)}</span>
@@ -36482,6 +36487,9 @@ function renderCommercialManagementPanel() {
       const stepUpDisabled = (locked || !m.enabled || m.price >= m.maxPrice) ? 'disabled' : '';
       return `
         <div class="commercial-flat-row commercial-merch-row ${m.enabled ? 'is-merch-on is-selected' : 'is-merch-off'}" data-merch-row-id="${m.id}">
+          <div class="commercial-merch-thumb">
+            <img src="${typeof getMerchItemImageUrl === 'function' ? getMerchItemImageUrl(m.id) : `assets/images/merch/${m.id}.webp`}" alt="${escapeCommHtml(m.name)}" loading="lazy">
+          </div>
           <div class="commercial-merch-left">
             <div class="commercial-merch-title-line">
               <div class="commercial-row-name">${escapeCommHtml(m.name)}</div>
