@@ -277,27 +277,56 @@ def gen_roof_metal_image():
 
 
 def gen_seats_neutral_image():
-    """Dark architectural seating rows with crisp light staircases (dynamically club-tinted)."""
-    w, h = 512, 512
+    """High-res architectural seating rows with individual seat backs, yellow-edged staircases, handrails & vomitories."""
+    w, h = 1024, 1024
     arr = np.zeros((h, w, 4), dtype=np.float32)
     arr[..., 3] = 1.0
-    arr[..., :3] = [0.12, 0.14, 0.17]
+    arr[..., :3] = [0.10, 0.12, 0.15]
 
     rng = np.random.default_rng(101)
-    for y in range(0, h, 20):
-        arr[y + 3:y + 13, :, :3] = [0.46, 0.49, 0.53]
-        arr[y + 14:y + 19, :, :3] = [0.08, 0.09, 0.11]
-        for x in range(4, w - 4, 12):
+    # 32列の精密な個別座席（背もたれ上端ハイライト＋座面＋通路段差シャドウ）
+    row_h = 32
+    seat_w = 16
+    for y in range(0, h, row_h):
+        # コンクリート段差ベース
+        arr[y:y + 5, :, :3] = [0.07, 0.09, 0.11]
+        arr[y + 25:y + row_h, :, :3] = [0.16, 0.18, 0.21]
+        for x in range(2, w - 2, seat_w):
             r = rng.random()
-            if r < 0.24:
-                arr[y + 4:y + 11, x:x + 5, :3] = [0.74, 0.76, 0.80]
-            elif r < 0.48:
-                arr[y + 4:y + 11, x:x + 5, :3] = [0.30, 0.32, 0.36]
+            if r < 0.18:
+                col_back = [0.76, 0.78, 0.82]
+                col_seat = [0.60, 0.63, 0.67]
+            elif r < 0.36:
+                col_back = [0.34, 0.37, 0.42]
+                col_seat = [0.24, 0.27, 0.31]
+            else:
+                col_back = [0.54, 0.57, 0.62]
+                col_seat = [0.40, 0.43, 0.48]
+            # 背もたれ上端のリムライト
+            arr[y + 5:y + 8, x + 2:x + seat_w - 2, :3] = [min(1.0, c * 1.18) for c in col_back]
+            # 背もたれ本体
+            arr[y + 8:y + 18, x + 2:x + seat_w - 2, :3] = col_back
+            # 座面
+            arr[y + 18:y + 24, x + 3:x + seat_w - 3, :3] = col_seat
 
-    for ax in (64, 192, 320, 448):
-        arr[:, ax - 7:ax + 7, :3] = [0.56, 0.59, 0.63]
-        for sy in range(0, h, 10):
-            arr[sy:sy + 2, ax - 7:ax + 7, :3] = [0.32, 0.35, 0.39]
+    # 4本のラジアル階段通路（コンクリートステップ＋黄色ノーズライン＋中央手すり）
+    for ax in (128, 384, 640, 896):
+        arr[:, ax - 16:ax + 16, :3] = [0.46, 0.49, 0.54]
+        for sy in range(0, h, 16):
+            arr[sy:sy + 3, ax - 16:ax + 16, :3] = [0.24, 0.27, 0.31]
+            # 視認性の高い安全イエローの階段エッジライン
+            arr[sy + 3:sy + 5, ax - 14:ax + 14, :3] = [0.88, 0.72, 0.22]
+        # 階段両脇の暗い段差溝と中央の金属手すり
+        arr[:, ax - 17:ax - 15, :3] = [0.12, 0.14, 0.17]
+        arr[:, ax + 15:ax + 17, :3] = [0.12, 0.14, 0.17]
+        arr[:, ax - 1:ax + 2, :3] = [0.76, 0.80, 0.86]
+
+        # 中段コンコース出入口（ヴォミトリー）
+        vy0, vy1 = 448, 560
+        arr[vy0:vy1, ax - 24:ax + 24, :3] = [0.05, 0.07, 0.09]
+        arr[vy0 - 6:vy0, ax - 26:ax + 26, :3] = [0.36, 0.40, 0.46]
+        arr[vy0:vy1, ax - 26:ax - 22, :3] = [0.32, 0.36, 0.42]
+        arr[vy0:vy1, ax + 22:ax + 26, :3] = [0.32, 0.36, 0.42]
 
     return make_image_from_rgba("tex_seats", arr)
 
@@ -356,14 +385,29 @@ def gen_diorama_plaza_image(park_mode=False):
         arr[y0:y1, x0:x0 + 3, :3] = [0.28, 0.32, 0.37]
         arr[y0:y1, x1 - 3:x1, :3] = [0.28, 0.32, 0.37]
 
-    # メイン・バック・左右アプローチの横断歩道（ゼブラゾーン）
-    zebra = [0.68, 0.72, 0.78]
-    for zx in range(w // 2 - 44, w // 2 + 44, 14):
-        arr[road_outer + 10:road_inner - 10, zx:zx + 7, :3] = zebra
-        arr[h - road_inner + 10:h - road_outer - 10, zx:zx + 7, :3] = zebra
-    for zy in range(h // 2 - 44, h // 2 + 44, 14):
-        arr[zy:zy + 7, road_outer + 10:road_inner - 10, :3] = zebra
-        arr[zy:zy + 7, w - road_inner + 10:w - road_outer - 10, :3] = zebra
+    # メイン・バック・左右アプローチの横断歩道（ゼブラゾーン：車両進行方向に平行な白線を横断方向へ並べる）
+    zebra = [0.74, 0.78, 0.84]
+    # 上下（東西道路）：X方向に長い白線をY方向（road_outer..road_inner）に並べる
+    for zy in range(road_outer + 8, road_inner - 10, 12):
+        arr[zy:zy + 6, w // 2 - 34:w // 2 + 34, :3] = zebra
+    for zy in range(h - road_inner + 8, h - road_outer - 10, 12):
+        arr[zy:zy + 6, w // 2 - 34:w // 2 + 34, :3] = zebra
+    # 東西道路の停止線
+    arr[road_outer + 6:road_inner - 6, w // 2 - 48:w // 2 - 44, :3] = zebra
+    arr[road_outer + 6:road_inner - 6, w // 2 + 44:w // 2 + 48, :3] = zebra
+    arr[h - road_inner + 6:h - road_outer - 6, w // 2 - 48:w // 2 - 44, :3] = zebra
+    arr[h - road_inner + 6:h - road_outer - 6, w // 2 + 44:w // 2 + 48, :3] = zebra
+
+    # 左右（南北道路）：Y方向に長い白線をX方向（road_outer..road_inner）に並べる
+    for zx in range(road_outer + 8, road_inner - 10, 12):
+        arr[h // 2 - 34:h // 2 + 34, zx:zx + 6, :3] = zebra
+    for zx in range(w - road_inner + 8, w - road_outer - 10, 12):
+        arr[h // 2 - 34:h // 2 + 34, zx:zx + 6, :3] = zebra
+    # 南北道路の停止線
+    arr[h // 2 - 48:h // 2 - 44, road_outer + 6:road_inner - 6, :3] = zebra
+    arr[h // 2 + 44:h // 2 + 48, road_outer + 6:road_inner - 6, :3] = zebra
+    arr[h // 2 - 48:h // 2 - 44, w - road_inner + 6:w - road_outer - 6, :3] = zebra
+    arr[h // 2 + 44:h // 2 + 48, w - road_inner + 6:w - road_outer - 6, :3] = zebra
 
     # 南北エントランスアプローチの明るい舗装帯
     arr[road_inner:road_inner + 70, w // 2 - 64:w // 2 + 64, :3] *= 1.14
@@ -677,33 +721,111 @@ def build_common_diorama_base(mats, cfg):
     add_diorama_vehicles_and_crowd(mats, cfg, plaza_w, plaza_d, rng)
 
 
-def add_mini_vehicle(bm_body, bm_glass, bm_head, bm_tail, cx, cy, rot_z, length, width, height, is_bus=False):
-    """Add a stylized miniature car or team bus into batched bmesh buffers."""
+def add_mini_vehicle(bm_body, bm_trim, bm_glass, bm_tire, bm_head, bm_tail, cx, cy, rot_z, length, width, height, is_bus=False):
+    """Add a detailed miniature car (sloped windshield, bumpers, 4 wheels, dual lights) or team bus (6 side windows, roof AC, 4 wheels)."""
     ca, sa = math.cos(rot_z), math.sin(rot_z)
+
+    def xform(vx, vy, vz):
+        return Vector((vx * ca - vy * sa + cx, vx * sa + vy * ca + cy, vz + 0.05))
 
     def add_local_box(bm, sx, sy, sz, lx, ly, lz):
         ret = bmesh.ops.create_cube(bm, size=1.0)
-        verts = ret["verts"]
-        for v in verts:
-            vx = v.co.x * sx + lx
-            vy = v.co.y * sy + ly
-            vz = v.co.z * sz + lz
-            rx = vx * ca - vy * sa + cx
-            ry = vx * sa + vy * ca + cy
-            v.co = Vector((rx, ry, vz + 0.05))
+        for v in ret["verts"]:
+            v.co = xform(v.co.x * sx + lx, v.co.y * sy + ly, v.co.z * sz + lz)
+
+    def add_tapered_cabin(bm, x_back, x_front, y_half, z_bot, z_top, top_inset_f, top_inset_b, top_inset_y):
+        pts_b = [
+            xform(x_back, -y_half, z_bot),
+            xform(x_front, -y_half, z_bot),
+            xform(x_front, y_half, z_bot),
+            xform(x_back, y_half, z_bot),
+        ]
+        pts_t = [
+            xform(x_back + top_inset_b, -(y_half - top_inset_y), z_top),
+            xform(x_front - top_inset_f, -(y_half - top_inset_y), z_top),
+            xform(x_front - top_inset_f, (y_half - top_inset_y), z_top),
+            xform(x_back + top_inset_b, (y_half - top_inset_y), z_top),
+        ]
+        vb = [bm.verts.new(p) for p in pts_b]
+        vt = [bm.verts.new(p) for p in pts_t]
+        bm.faces.new((vb[3], vb[2], vb[1], vb[0]))
+        bm.faces.new((vt[0], vt[1], vt[2], vt[3]))
+        for i in range(4):
+            j = (i + 1) % 4
+            bm.faces.new((vb[i], vb[j], vt[j], vt[i]))
+
+    def add_wheel(wx, wy, rad, w_thick):
+        ret = bmesh.ops.create_cone(
+            bm_tire, cap_ends=True, cap_tris=False, segments=10,
+            radius1=rad, radius2=rad, depth=w_thick
+        )
+        # Rotate cylinder axis from Z to local Y (axle direction)
+        for v in ret["verts"]:
+            lx = v.co.x + wx
+            ly = v.co.z + wy
+            lz = -v.co.y + rad
+            v.co = xform(lx, ly, lz)
 
     if is_bus:
-        add_local_box(bm_body, length, width, height * 0.86, 0.0, 0.0, height * 0.48)
-        add_local_box(bm_glass, length * 0.90, width + 0.03, height * 0.34, 0.04, 0.0, height * 0.62)
-        add_local_box(bm_head, 0.08, width * 0.72, 0.14, length * 0.50 + 0.02, 0.0, height * 0.24)
-        add_local_box(bm_tail, 0.08, width * 0.72, 0.14, -(length * 0.50 + 0.02), 0.0, height * 0.24)
+        w_rad = height * 0.21
+        # 下部ダークスカート＆バンパー
+        add_local_box(bm_trim, length * 1.02, width * 0.98, height * 0.20, 0.0, 0.0, w_rad + height * 0.08)
+        # メインクラブカラーボディ（上部少し絞り）
+        add_tapered_cabin(
+            bm_body,
+            -length * 0.50, length * 0.50, width * 0.49,
+            w_rad + height * 0.14, height * 0.96,
+            length * 0.04, length * 0.02, width * 0.04
+        )
+        # フロント大型ウィンドウ＆リアウィンドウ
+        add_local_box(bm_glass, 0.08, width * 0.84, height * 0.44, length * 0.47, 0.0, height * 0.62)
+        add_local_box(bm_glass, 0.06, width * 0.78, height * 0.30, -length * 0.48, 0.0, height * 0.68)
+        # 側面6連パノラマウィンドウ
+        win_n = 6
+        span_x = length * 0.76
+        win_w = (span_x / win_n) * 0.76
+        for wi in range(win_n):
+            wx = -span_x * 0.5 + (wi + 0.5) * (span_x / win_n) - length * 0.02
+            add_local_box(bm_glass, win_w, width * 0.99, height * 0.32, wx, 0.0, height * 0.64)
+        # ルーフ空調ユニット（2基）
+        for ax in (-length * 0.20, length * 0.16):
+            add_local_box(bm_trim, length * 0.18, width * 0.54, height * 0.10, ax, 0.0, height * 1.01)
+        # 4輪タイヤ（前後アクスル）
+        for ax in (-length * 0.30, length * 0.30):
+            for sy in (-1, 1):
+                add_wheel(ax, sy * (width * 0.47), w_rad, width * 0.16)
+        # 左右2灯ヘッドライト＆2灯テールライト
+        for sy in (-1, 1):
+            add_local_box(bm_head, 0.08, width * 0.18, 0.12, length * 0.50 + 0.01, sy * width * 0.32, w_rad + 0.10)
+            add_local_box(bm_tail, 0.08, width * 0.18, 0.12, -(length * 0.50 + 0.01), sy * width * 0.32, w_rad + 0.10)
     else:
-        # 乗用車：ロアボディ＋キャビン＋前後ライト
-        add_local_box(bm_body, length, width, height * 0.50, 0.0, 0.0, height * 0.30)
-        add_local_box(bm_body, length * 0.54, width * 0.88, height * 0.42, -length * 0.05, 0.0, height * 0.70)
-        add_local_box(bm_glass, length * 0.50, width * 0.91, height * 0.26, -length * 0.05, 0.0, height * 0.70)
-        add_local_box(bm_head, 0.06, width * 0.68, 0.10, length * 0.50 + 0.01, 0.0, height * 0.32)
-        add_local_box(bm_tail, 0.06, width * 0.68, 0.10, -(length * 0.50 + 0.01), 0.0, height * 0.32)
+        w_rad = height * 0.24
+        # 前後バンパー＆シャシー下部
+        add_local_box(bm_trim, length * 1.03, width * 0.94, height * 0.16, 0.0, 0.0, w_rad + 0.03)
+        # ボンネット・トランクを含むロアボディ
+        add_local_box(bm_body, length * 0.98, width * 0.96, height * 0.34, 0.0, 0.0, w_rad + height * 0.22)
+        # 前後ガラスが傾斜した台形キャビン
+        add_tapered_cabin(
+            bm_body,
+            -length * 0.36, length * 0.26, width * 0.44,
+            w_rad + height * 0.37, w_rad + height * 0.78,
+            length * 0.16, length * 0.12, width * 0.08
+        )
+        # 傾斜フロント＆リア＆サイドガラス（キャビンよりわずかに外に張ったダークガラス層）
+        add_tapered_cabin(
+            bm_glass,
+            -length * 0.34, length * 0.24, width * 0.455,
+            w_rad + height * 0.40, w_rad + height * 0.72,
+            length * 0.14, length * 0.10, width * 0.06
+        )
+        # 4輪タイヤ
+        for ax in (-length * 0.30, length * 0.30):
+            for sy in (-1, 1):
+                add_wheel(ax, sy * (width * 0.46), w_rad, width * 0.17)
+        # 左右2灯ヘッドライト＆2灯テールライト
+        for sy in (-1, 1):
+            add_local_box(bm_head, 0.06, width * 0.20, 0.09, length * 0.50 + 0.01, sy * width * 0.30, w_rad + height * 0.22)
+            add_local_box(bm_tail, 0.06, width * 0.20, 0.09, -(length * 0.50 + 0.01), sy * width * 0.30, w_rad + height * 0.22)
 
 
 def add_diorama_vehicles_and_crowd(mats, cfg, plaza_w, plaza_d, rng):
@@ -716,7 +838,6 @@ def add_diorama_vehicles_and_crowd(mats, cfg, plaza_w, plaza_d, rng):
         step_y_back = (plaza_d * 0.355 if is_bowl else plaza_d * 0.365)
         stair_w = 5.4 if is_bowl else 4.2
         for sy_label, sy_pos, dir_y in (("Main", step_y_main, -1.0), ("Back", step_y_back, 1.0)):
-            # 3段の低いエントランスステップ
             for s_idx in range(3):
                 sw = stair_w - s_idx * 0.24
                 sd = 0.42
@@ -727,7 +848,6 @@ def add_diorama_vehicles_and_crowd(mats, cfg, plaza_w, plaza_d, rng):
                     loc=(0.0, sy_pos - dir_y * (s_idx * 0.38), 0.05 + sh * 0.5),
                     mat=mats["plinth"],
                 )
-            # 左右のクラブカラー・ウェルカムゲート柱
             for gx in (-stair_w * 0.54, stair_w * 0.54):
                 add_box(
                     f"ApproachPylon_{sy_label}_{'L' if gx < 0 else 'R'}",
@@ -743,29 +863,32 @@ def add_diorama_vehicles_and_crowd(mats, cfg, plaza_w, plaza_d, rng):
                     mat=mats["trim"],
                 )
 
-    # 2. チームバス＆外周道路のミニチュア車両（統合bmeshで軽量化）
+    # 2. チームバス＆外周道路の精密ミニチュア車両（統合bmeshで軽量化）
     bm_bus_body = bmesh.new()
     bm_car_silver = bmesh.new()
     bm_car_navy = bmesh.new()
+    bm_veh_trim = bmesh.new()
     bm_veh_glass = bmesh.new()
+    bm_veh_tire = bmesh.new()
     bm_veh_head = bmesh.new()
     bm_veh_tail = bmesh.new()
 
     if is_park:
-        # 駐車場にクラブバス1台だけ追加（乗用車はcommunity_park固有の4台を活かす）
-        add_mini_vehicle(bm_bus_body, bm_veh_glass, bm_veh_head, bm_veh_tail, -7.8, -11.8, 0.0, 3.2, 0.96, 1.05, is_bus=True)
+        # クラブバス1台＋駐車場の精密ミニチュア乗用車4台
+        add_mini_vehicle(bm_bus_body, bm_veh_trim, bm_veh_glass, bm_veh_tire, bm_veh_head, bm_veh_tail, -7.8, -11.8, 0.0, 3.2, 0.96, 1.05, is_bus=True)
+        for ci, cx in enumerate((6.8, 8.6, 10.4, 12.2)):
+            target_bm = bm_car_navy if (ci % 2 == 1) else bm_car_silver
+            add_mini_vehicle(target_bm, bm_veh_trim, bm_veh_glass, bm_veh_tire, bm_veh_head, bm_veh_tail, cx, 11.1, -math.pi / 2, 1.75, 0.86, 0.64, is_bus=False)
     else:
         road_y_s = -(plaza_d * 0.42)
         road_y_n = (plaza_d * 0.42)
         road_x_w = -(plaza_w * 0.42)
         road_x_e = (plaza_w * 0.42)
 
-        # チームバス（南メイン道路沿いに1〜2台）
-        add_mini_vehicle(bm_bus_body, bm_veh_glass, bm_veh_head, bm_veh_tail, -7.2, road_y_s - 0.35, 0.0, 3.6, 1.02, 1.12, is_bus=True)
+        add_mini_vehicle(bm_bus_body, bm_veh_trim, bm_veh_glass, bm_veh_tire, bm_veh_head, bm_veh_tail, -7.2, road_y_s - 0.35, 0.0, 3.6, 1.02, 1.12, is_bus=True)
         if is_bowl:
-            add_mini_vehicle(bm_bus_body, bm_veh_glass, bm_veh_head, bm_veh_tail, 7.6, road_y_s + 0.35, math.pi, 3.4, 1.0, 1.10, is_bus=True)
+            add_mini_vehicle(bm_bus_body, bm_veh_trim, bm_veh_glass, bm_veh_tire, bm_veh_head, bm_veh_tail, 7.6, road_y_s + 0.35, math.pi, 3.4, 1.0, 1.10, is_bus=True)
 
-        # 周囲の道路を走る／停車中の乗用車
         car_specs = [
             (road_x_e + 0.30, -4.5, math.pi / 2, False),
             (road_x_e - 0.32, 5.2, -math.pi / 2, True),
@@ -776,49 +899,44 @@ def add_diorama_vehicles_and_crowd(mats, cfg, plaza_w, plaza_d, rng):
         ]
         for cx, cy, rot_z, use_navy in car_specs:
             target_bm = bm_car_navy if use_navy else bm_car_silver
-            add_mini_vehicle(target_bm, bm_veh_glass, bm_veh_head, bm_veh_tail, cx, cy, rot_z, 1.48, 0.72, 0.56, is_bus=False)
+            add_mini_vehicle(target_bm, bm_veh_trim, bm_veh_glass, bm_veh_tire, bm_veh_head, bm_veh_tail, cx, cy, rot_z, 1.56, 0.76, 0.58, is_bus=False)
 
-    if len(bm_bus_body.verts) > 0:
-        create_obj_from_bmesh("Diorama_TeamBus_Body", bm_bus_body, mats["trim"], smooth=False)
-    else:
-        bm_bus_body.free()
-    if len(bm_car_silver.verts) > 0:
-        create_obj_from_bmesh("Diorama_Cars_Silver", bm_car_silver, mats["car_silver"], smooth=False)
-    else:
-        bm_car_silver.free()
-    if len(bm_car_navy.verts) > 0:
-        create_obj_from_bmesh("Diorama_Cars_Navy", bm_car_navy, mats["car_navy"], smooth=False)
-    else:
-        bm_car_navy.free()
-    if len(bm_veh_glass.verts) > 0:
-        create_obj_from_bmesh("Diorama_Vehicles_Glass", bm_veh_glass, mats["glass"], smooth=False)
-    else:
-        bm_veh_glass.free()
-    if len(bm_veh_head.verts) > 0:
-        create_obj_from_bmesh("Diorama_Vehicles_Headlights", bm_veh_head, mats["lamp"], smooth=False)
-    else:
-        bm_veh_head.free()
-    if len(bm_veh_tail.verts) > 0:
-        create_obj_from_bmesh("Diorama_Vehicles_Taillights", bm_veh_tail, mats["taillight"], smooth=False)
-    else:
-        bm_veh_tail.free()
+    for obj_name, bm_buf, mat_key in [
+        ("Diorama_TeamBus_Body", bm_bus_body, "trim"),
+        ("Diorama_Cars_Silver", bm_car_silver, "car_silver"),
+        ("Diorama_Cars_Navy", bm_car_navy, "car_navy"),
+        ("Diorama_Vehicles_Trim", bm_veh_trim, "dark_steel"),
+        ("Diorama_Vehicles_Glass", bm_veh_glass, "glass"),
+        ("Diorama_Vehicles_Tires", bm_veh_tire, "tire"),
+        ("Diorama_Vehicles_Headlights", bm_veh_head, "lamp"),
+        ("Diorama_Vehicles_Taillights", bm_veh_tail, "taillight"),
+    ]:
+        if len(bm_buf.verts) > 0:
+            create_obj_from_bmesh(obj_name, bm_buf, mats[mat_key], smooth=False)
+        else:
+            bm_buf.free()
 
-    # 3. 外周広場の小さなサポーター人影（2つの統合bmeshにまとめてドローコールを最小化）
+    # 3. 外周広場の小さなサポーター人影（3配色グループで自然な賑わい）
     bm_crowd_club = bmesh.new()
     bm_crowd_casual = bmesh.new()
-    visitor_n = 18 if is_park else (44 if is_bowl else 30)
+    bm_crowd_dark = bmesh.new()
+    visitor_n = 18 if is_park else (48 if is_bowl else 32)
 
     def add_tiny_person(bm, px, py, sc):
-        # 胴体（6角柱）＋頭部（低ポリ球）
+        # 脚＋胴体＋頭部（スリムなポーン造形）
+        r_leg = bmesh.ops.create_cone(
+            bm, cap_ends=True, cap_tris=False, segments=6,
+            radius1=0.07 * sc, radius2=0.095 * sc, depth=0.18 * sc
+        )
+        bmesh.ops.translate(bm, verts=r_leg["verts"], vec=(px, py, 0.05 + 0.09 * sc))
         r_body = bmesh.ops.create_cone(
             bm, cap_ends=True, cap_tris=False, segments=6,
-            radius1=0.11 * sc, radius2=0.065 * sc, depth=0.34 * sc
+            radius1=0.105 * sc, radius2=0.065 * sc, depth=0.22 * sc
         )
-        bmesh.ops.translate(bm, verts=r_body["verts"], vec=(px, py, 0.05 + 0.17 * sc))
-        r_head = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.075 * sc)
-        bmesh.ops.translate(bm, verts=r_head["verts"], vec=(px, py, 0.05 + 0.40 * sc))
+        bmesh.ops.translate(bm, verts=r_body["verts"], vec=(px, py, 0.05 + 0.27 * sc))
+        r_head = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.07 * sc)
+        bmesh.ops.translate(bm, verts=r_head["verts"], vec=(px, py, 0.05 + 0.43 * sc))
 
-    # メイン・バックアプローチ周辺に集まるサポーターを配置
     approach_spots = [
         (0.0, -(plaza_d * 0.35), 4.6, 1.5),
         (0.0, (plaza_d * 0.35), 4.2, 1.4),
@@ -835,18 +953,20 @@ def add_diorama_vehicles_and_crowd(mats, cfg, plaza_w, plaza_d, rng):
         sx, sy, spread_x, spread_y = approach_spots[i % len(approach_spots)]
         px = sx + float(rng.uniform(-spread_x, spread_x))
         py = sy + float(rng.uniform(-spread_y, spread_y))
-        sc = float(rng.uniform(0.88, 1.15))
-        target_bm = bm_crowd_club if (i % 2 == 0) else bm_crowd_casual
+        sc = float(rng.uniform(0.88, 1.14))
+        mod = i % 3
+        target_bm = bm_crowd_club if mod == 0 else (bm_crowd_casual if mod == 1 else bm_crowd_dark)
         add_tiny_person(target_bm, px, py, sc)
 
-    if len(bm_crowd_club.verts) > 0:
-        create_obj_from_bmesh("PlazaVisitors_Club", bm_crowd_club, mats["trim"], smooth=False)
-    else:
-        bm_crowd_club.free()
-    if len(bm_crowd_casual.verts) > 0:
-        create_obj_from_bmesh("PlazaVisitors_Casual", bm_crowd_casual, mats["car_silver"], smooth=False)
-    else:
-        bm_crowd_casual.free()
+    for obj_name, bm_buf, mat_key in [
+        ("PlazaVisitors_Club", bm_crowd_club, "trim"),
+        ("PlazaVisitors_Casual", bm_crowd_casual, "car_silver"),
+        ("PlazaVisitors_Dark", bm_crowd_dark, "car_navy"),
+    ]:
+        if len(bm_buf.verts) > 0:
+            create_obj_from_bmesh(obj_name, bm_buf, mats[mat_key], smooth=False)
+        else:
+            bm_buf.free()
 
 
 # ==========================================================================
@@ -919,13 +1039,15 @@ def build_rect_stand(name, length, depth, height, tiers, loc_xy, rot_z, mats, cf
     for sx in (-length / 2, length / 2):
         attach(add_box(f"{name}_Side_{sx}", 0.34, depth, height * 0.90, loc=(sx, 0, height * 0.45), mat=wmat))
 
-    steps = max(4, tiers * 3)
+    steps = max(9, tiers * 6)
     step_d = (depth - 0.55) / steps
     step_h = (height - 0.50) / steps
     for s in range(steps):
         z = 0.36 + s * step_h
         y = -depth / 2 + 0.36 + s * step_d
-        attach(add_box(f"{name}_Step_{s}", length - 0.48, step_d + 0.10, step_h + 0.14, loc=(0, y, z), mat=mats["seats"]))
+        attach(add_box(f"{name}_Step_{s}", length - 0.48, step_d + 0.08, step_h + 0.12, loc=(0, y, z), mat=mats["seats"]))
+    # 最前列の安全手すりバー
+    attach(add_box(f"{name}_FrontRail", length - 0.48, 0.06, 0.22, loc=(0, -depth / 2 + 0.28, 0.46), mat=mats["steel"]))
 
     if tiers >= 2:
         for t in range(1, tiers):
@@ -1002,8 +1124,6 @@ def build_rectilinear_stadium(mats, cfg):
         add_box("Fence_North", 17.6, 0.14, 0.72, loc=(0, pitch_d / 2 + 1.35, 0.40), mat=mats["dark_steel"])
         add_box("Fence_West", 0.14, 12.2, 0.72, loc=(-(pitch_w / 2 + 1.35), 0, 0.40), mat=mats["dark_steel"])
         add_box("Fence_East", 0.14, 12.2, 0.72, loc=((pitch_w / 2 + 1.35), 0, 0.40), mat=mats["dark_steel"])
-        for ci, cx in enumerate((6.8, 8.6, 10.4, 12.2)):
-            add_box(f"Car_{ci}", 1.15, 2.0, 0.65, loc=(cx, pitch_d / 2 + 5.6, 0.36), mat=mats["steel"], bevel=0.08)
 
     if sides.get("left"):
         build_rect_stand(
@@ -1061,7 +1181,7 @@ def build_bowl_stadium(mats, cfg):
         return power + (seat_in_power - power) * ((1.0 - max(0.0, min(1.0, t))) ** 1.35)
 
     # 1. Stepped seating bowl (rectangular near pitch so no gap shows at corners, blending to oval wall)
-    steps_per_tier = 4
+    steps_per_tier = 7
     total_steps = tiers * steps_per_tier
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
@@ -1359,26 +1479,26 @@ def build_bowl_stadium(mats, cfg):
                 knee_pts.append(p_knee)
                 top_pts.append(p_top)
 
-                # Thick rectangular architectural buttress leg hugging the facade
+                # Slim architectural buttress leg hugging the facade
                 add_beam_between(
                     f"ButtressLeg_{idx}_{side_idx}",
                     p_bot, p_knee,
-                    0.82, 0.96, 0.76, 0.88,
+                    0.42, 0.50, 0.38, 0.44,
                     up_hint=out_rad, mat=mats["steel"]
                 )
-                # Steep canted rectangular upper arm rising above the roof edge
+                # Sleek canted upper arm rising above the roof edge
                 add_beam_between(
                     f"ButtressArm_{idx}_{side_idx}",
                     p_knee, p_top,
-                    0.74, 0.82, 0.54, 0.60,
+                    0.36, 0.42, 0.26, 0.30,
                     up_hint=out_rad, mat=mats["steel"]
                 )
                 # Club-color spine accent on the outer face of the leg
                 add_beam_between(
                     f"ButtressTrim_{idx}_{side_idx}",
-                    p_bot + out_rad * 0.48 + Vector((0, 0, 0.20)),
-                    p_knee + out_rad * 0.44,
-                    0.22, 0.16, 0.20, 0.16,
+                    p_bot + out_rad * 0.26 + Vector((0, 0, 0.20)),
+                    p_knee + out_rad * 0.23,
+                    0.12, 0.09, 0.11, 0.09,
                     up_hint=out_rad, mat=mats["trim"]
                 )
 
@@ -1388,7 +1508,7 @@ def build_bowl_stadium(mats, cfg):
             add_beam_between(
                 f"ButtressHeader_{idx}",
                 p_top_l, p_top_r,
-                0.54, 0.60, 0.54, 0.60,
+                0.28, 0.32, 0.28, 0.32,
                 up_hint=Vector((0, 0, 1)), mat=mats["steel"]
             )
 
@@ -1397,13 +1517,13 @@ def build_bowl_stadium(mats, cfg):
             p_low_l = p_top_l.lerp(p_knee_l, 0.38)
             p_low_r = p_top_r.lerp(p_knee_r, 0.38)
             inset_t = 0.05
-            f_tl = p_top_l.lerp(p_top_r, inset_t) + Vector((0, 0, -0.18))
-            f_tr = p_top_r.lerp(p_top_l, inset_t) + Vector((0, 0, -0.18))
+            f_tl = p_top_l.lerp(p_top_r, inset_t) + Vector((0, 0, -0.10))
+            f_tr = p_top_r.lerp(p_top_l, inset_t) + Vector((0, 0, -0.10))
             f_bl = p_low_l.lerp(p_low_r, inset_t)
             f_br = p_low_r.lerp(p_low_l, inset_t)
 
             # Housing depth extends cleanly outward along the buttress back
-            back_off = out_rad * 0.56 + Vector((0, 0, 0.18))
+            back_off = out_rad * 0.36 + Vector((0, 0, 0.12))
             bm_h = bmesh.new()
             vf = [bm_h.verts.new(p) for p in (f_bl, f_br, f_tr, f_tl)]
             vb = [bm_h.verts.new(p + back_off) for p in (f_bl, f_br, f_tr, f_tl)]
@@ -1647,6 +1767,7 @@ def build_and_export(spec):
         "dark_steel": make_pbr_mat("Mat_DarkSteel", (0.18, 0.22, 0.28, 1.0), metallic=0.68, roughness=0.42),
         "car_silver": make_pbr_mat("Mat_CarSilver", (0.76, 0.80, 0.86, 1.0), metallic=0.55, roughness=0.28, coat=0.65),
         "car_navy": make_pbr_mat("Mat_CarNavy", (0.16, 0.24, 0.38, 1.0), metallic=0.45, roughness=0.30, coat=0.65),
+        "tire": make_pbr_mat("Mat_Tire", (0.06, 0.07, 0.09, 1.0), metallic=0.05, roughness=0.88),
         "taillight": make_pbr_mat("Mat_Taillight", (0.95, 0.18, 0.18, 1.0), metallic=0.10, roughness=0.25, emission_color=(0.95, 0.15, 0.15, 1.0), emission_strength=1.8),
         "trim": make_pbr_mat("Mat_Trim", default_primary, metallic=0.38, roughness=0.34, emission_color=default_primary, emission_strength=0.45),
         "secondary": make_pbr_mat("Mat_Secondary", default_secondary, metallic=0.32, roughness=0.36, emission_color=default_secondary, emission_strength=0.32),
