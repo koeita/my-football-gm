@@ -850,12 +850,21 @@ def build_bowl_stadium(mats, cfg):
         create_obj_from_bmesh(f"Facade_Deck_{k}", bm_r, ring_mat, smooth=True)
 
     # 3. Smooth curved ring roof + inner glass visor
-    roof_in_rx = inner_rx - (0.75 if cfg.get("mega_roof") else 0.30)
-    roof_in_ry = inner_ry - (0.55 if cfg.get("mega_roof") else 0.25)
-    roof_mid_rx = inner_rx + 1.25
-    roof_mid_ry = inner_ry + 1.05
-    roof_out_rx = outer_rx + facade_extra + 0.90
-    roof_out_ry = outer_ry + facade_extra + 0.90
+    if cfg.get("mega_roof"):
+        # grand_cathedral: wide open central aperture so 3-tier seating & floodlights shine clearly onto the pitch
+        roof_in_rx = inner_rx + 1.45
+        roof_in_ry = inner_ry + 1.10
+        roof_mid_rx = roof_in_rx + 1.35
+        roof_mid_ry = roof_in_ry + 1.05
+        roof_out_rx = outer_rx + facade_extra + 0.35
+        roof_out_ry = outer_ry + facade_extra + 0.35
+    else:
+        roof_in_rx = inner_rx - 0.20
+        roof_in_ry = inner_ry - 0.15
+        roof_mid_rx = inner_rx + 1.25
+        roof_mid_ry = inner_ry + 1.05
+        roof_out_rx = outer_rx + facade_extra + 0.75
+        roof_out_ry = outer_ry + facade_extra + 0.75
 
     z_in = height + 0.68
     z_out = height + 0.12
@@ -930,13 +939,13 @@ def build_bowl_stadium(mats, cfg):
         bm_led.faces.new((l_pts[i][3], l_pts[j][3], l_pts[j][0], l_pts[i][0]))
     create_obj_from_bmesh("Roof_LED_Ring", bm_led, mats["lamp"], smooth=True)
 
-    # 7. sky_arch_dome: Wembley-style SIDE-EDGE lattice arch along the north stand
+    # 7. sky_arch_dome: Wembley-style SIDE-EDGE lattice arch rotated 90 deg (spanning Y axis along goal-end flank)
     if cfg.get("wembley_side_arch"):
         arch_segs = 40
-        span_x = outer_rx + facade_extra + 1.4
-        base_y = outer_ry * 0.42
-        peak_y = outer_ry + 1.85
-        peak_z = height + 9.8
+        span_y = outer_ry + facade_extra + 1.4
+        base_x = -(outer_rx * 0.42)
+        peak_x = -(outer_rx + 1.65)
+        peak_z = height + 9.0
         base_z = 0.25
 
         pts_top, pts_bl, pts_br = [], [], []
@@ -944,64 +953,66 @@ def build_bowl_stadium(mats, cfg):
             t = i / arch_segs
             ang = math.pi * t
             s = math.sin(ang)
-            x = -math.cos(ang) * span_x
-            y = base_y + (peak_y - base_y) * (s ** 0.85)
+            y = -math.cos(ang) * span_y
+            x = base_x + (peak_x - base_x) * (s ** 0.85)
             z = base_z + (peak_z - base_z) * s
-            spread = 0.50 * (0.35 + 0.65 * s)
-            pts_top.append((x, y + 0.22 * s, z + 0.65 * s + 0.20))
-            pts_bl.append((x, y - spread, z - 0.30 * s))
-            pts_br.append((x, y + spread, z - 0.30 * s))
+            spread = 0.48 * (0.35 + 0.65 * s)
+            pts_top.append((x - 0.22 * s, y, z + 0.62 * s + 0.20))
+            pts_bl.append((x + spread, y, z - 0.28 * s))
+            pts_br.append((x - spread, y, z - 0.28 * s))
 
-        for end_x in (-span_x, span_x):
-            add_box(f"ArchAbut_{end_x:.1f}", 1.3, 1.8, 1.4, loc=(end_x, base_y, 0.70), mat=mats["dark_steel"], bevel=0.10)
+        for end_y in (-span_y, span_y):
+            add_box(f"ArchAbut_{end_y:.1f}", 1.8, 1.3, 1.4, loc=(base_x, end_y, 0.70), mat=mats["dark_steel"], bevel=0.10)
 
         for i in range(arch_segs):
-            add_tube_between(f"Arch_Top_{i}", pts_top[i], pts_top[i + 1], 0.22, segs=8, mat=mats["steel"])
-            add_tube_between(f"Arch_BL_{i}", pts_bl[i], pts_bl[i + 1], 0.16, segs=8, mat=mats["steel"])
-            add_tube_between(f"Arch_BR_{i}", pts_br[i], pts_br[i + 1], 0.16, segs=8, mat=mats["steel"])
-            add_tube_between(f"Arch_DiagL_{i}", pts_bl[i], pts_top[i + 1], 0.085, segs=5, mat=mats["steel"])
-            add_tube_between(f"Arch_DiagR_{i}", pts_br[i], pts_top[i + 1], 0.085, segs=5, mat=mats["steel"])
+            add_tube_between(f"Arch_Top_{i}", pts_top[i], pts_top[i + 1], 0.21, segs=8, mat=mats["steel"])
+            add_tube_between(f"Arch_BL_{i}", pts_bl[i], pts_bl[i + 1], 0.15, segs=8, mat=mats["steel"])
+            add_tube_between(f"Arch_BR_{i}", pts_br[i], pts_br[i + 1], 0.15, segs=8, mat=mats["steel"])
+            add_tube_between(f"Arch_DiagL_{i}", pts_bl[i], pts_top[i + 1], 0.08, segs=5, mat=mats["steel"])
+            add_tube_between(f"Arch_DiagR_{i}", pts_br[i], pts_top[i + 1], 0.08, segs=5, mat=mats["steel"])
             add_tube_between(f"Arch_Cross_{i}", pts_bl[i], pts_br[i], 0.07, segs=5, mat=mats["steel"])
             if i % 2 == 0 and 5 <= i <= arch_segs - 5:
-                cx = pts_bl[i][0]
-                frac = max(-0.92, min(0.92, cx / roof_in_rx))
-                cy_in = (max(0.04, 1.0 - abs(frac) ** power) ** (1.0 / power)) * roof_in_ry
-                add_tube_between(f"Arch_CableIn_{i}", pts_bl[i], (cx * 0.90, cy_in, z_in), 0.036, segs=5, mat=mats["steel"])
+                cy = pts_bl[i][1]
+                frac = max(-0.92, min(0.92, cy / roof_in_ry))
+                cx_in = -(max(0.04, 1.0 - abs(frac) ** power) ** (1.0 / power)) * roof_in_rx
+                add_tube_between(f"Arch_CableIn_{i}", pts_bl[i], (cx_in, cy * 0.90, z_in), 0.036, segs=5, mat=mats["steel"])
 
-    # 8. grand_cathedral: 4 sculptural corner wing-pylons with glowing floodlight crowns
+    # 8. grand_cathedral: 4 sculptural corner wing-pylons leaning inward above the slim roof to illuminate the pitch
     if cfg.get("corner_pylons"):
-        pylon_h = height + 3.8
+        pylon_h = height + 4.8
         for idx, ang_deg in enumerate((38, 142, 218, 322)):
             ang = math.radians(ang_deg)
             ca, sa = math.cos(ang), math.sin(ang)
-            px_bot, py_bot = superellipse_pt(ang, outer_rx + facade_extra + 1.35, outer_ry + facade_extra + 1.35, power)
-            px_top, py_top = superellipse_pt(ang, outer_rx + facade_extra + 0.25, outer_ry + facade_extra + 0.25, power)
+            px_bot, py_bot = superellipse_pt(ang, outer_rx + facade_extra + 1.15, outer_ry + facade_extra + 1.15, power)
+            px_top, py_top = superellipse_pt(ang, roof_in_rx + 1.15, roof_in_ry + 0.95, power)
 
             add_tube_between(
                 f"WingPylon_{idx}",
                 (px_bot, py_bot, 0.05),
                 (px_top, py_top, pylon_h),
-                0.95, 0.42, segs=8, mat=mats["steel"]
+                0.82, 0.36, segs=8, mat=mats["steel"]
             )
             add_tube_between(
                 f"WingPylonTrim_{idx}",
-                (px_bot + ca * 0.55, py_bot + sa * 0.55, 0.4),
-                (px_top + ca * 0.28, py_top + sa * 0.28, pylon_h - 0.3),
-                0.20, 0.12, segs=6, mat=mats["trim"]
+                (px_bot + ca * 0.45, py_bot + sa * 0.45, 0.4),
+                (px_top + ca * 0.24, py_top + sa * 0.24, pylon_h - 0.3),
+                0.18, 0.11, segs=6, mat=mats["trim"]
             )
+            aim = (Vector((0, 0, 0.2)) - Vector((px_top, py_top, pylon_h))).normalized()
+            aim_z = math.atan2(aim.y, aim.x) - math.pi / 2
             add_box(
                 f"WingPylonLampFrame_{idx}",
-                2.2, 0.85, 0.85,
-                loc=(px_top, py_top, pylon_h + 0.20),
-                rot=(0.0, 0.0, ang + math.pi / 2),
+                2.3, 0.62, 0.95,
+                loc=(px_top, py_top, pylon_h + 0.12),
+                rot=(-0.50, 0.0, aim_z),
                 mat=mats["dark_steel"],
                 bevel=0.06
             )
             add_box(
                 f"WingPylonLamp_{idx}",
-                1.95, 0.45, 0.55,
-                loc=(px_top - ca * 0.35, py_top - sa * 0.35, pylon_h + 0.15),
-                rot=(0.0, 0.0, ang + math.pi / 2),
+                2.05, 0.24, 0.72,
+                loc=(px_top + aim.x * 0.28, py_top + aim.y * 0.28, pylon_h - 0.02),
+                rot=(-0.50, 0.0, aim_z),
                 mat=mats["lamp"]
             )
 
