@@ -36131,6 +36131,24 @@ function updateCommercialStadiumPreviewDom(stadiumId) {
   return true;
 }
 
+function getClubActiveSponsorNamesFor3d(club) {
+  const names = [];
+  const pushUnique = (val) => {
+    const s = String(val || '').trim();
+    if (s && !names.includes(s)) names.push(s);
+  };
+  if (club && club.sponsors && typeof club.sponsors === 'object') {
+    ['chest', 'stadium', 'sleeve', 'training'].forEach((k) => {
+      if (club.sponsors[k] && club.sponsors[k].name) pushUnique(club.sponsors[k].name);
+    });
+    if (Array.isArray(club.sponsors.partners)) {
+      club.sponsors.partners.forEach((p) => { if (p && p.name) pushUnique(p.name); });
+    }
+  }
+  if (club && club.sponsor && club.sponsor.name) pushUnique(club.sponsor.name);
+  return names;
+}
+
 function syncCommercialStadium3dMount(root, playerClub, previewPreset, stadiumLv) {
   if (typeof Stadium3DViewer === 'undefined' || !Stadium3DViewer) return;
   if (!root || !playerClub || !previewPreset) {
@@ -36153,6 +36171,8 @@ function syncCommercialStadium3dMount(root, playerClub, previewPreset, stadiumLv
   }
   Stadium3DViewer.mount(stageEl, {
     stadiumId: previewPreset.id,
+    clubName: playerClub.name || '',
+    sponsorNames: getClubActiveSponsorNamesFor3d(playerClub),
     primaryColor: playerClub.primaryColor || '#2ecc71',
     secondaryColor: playerClub.secondaryColor || '#f39c12',
     stadiumLv: stadiumLv || 1,
@@ -36174,6 +36194,8 @@ function syncCommercialTicket3dMount(root, playerClub, proj, activeZoneId) {
   Stadium3DViewer.mount(stageEl, {
     mode: 'seatmap',
     stadiumId: proj.stadium.id,
+    clubName: playerClub.name || '',
+    sponsorNames: getClubActiveSponsorNamesFor3d(playerClub),
     primaryColor: playerClub.primaryColor || '#2ecc71',
     secondaryColor: playerClub.secondaryColor || '#f39c12',
     zones: proj.zoneResults || [],
