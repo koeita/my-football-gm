@@ -36057,7 +36057,6 @@ function buildCommercialStadiumHeroInnerHtml(playerClub, comm, proj, previewPres
     <div class="stadium-3d-hud">
       <button type="button" class="stadium-3d-hud-btn mono ${is3dMode ? 'is-active' : ''}" data-commercial-action="toggle-stadium-3d-mode" title="3Dジオラマとイラスト表示を切替">${is3dMode ? 'イラスト' : '3D'}</button>
     </div>
-    ${is3dMode ? '<div class="stadium-3d-hint mono">ドラッグで360°回転</div>' : ''}
   ` : '';
 
   return `
@@ -36446,7 +36445,6 @@ function renderCommercialManagementPanel() {
       <div class="stadium-3d-hud">
         <button type="button" class="stadium-3d-hud-btn mono ${is3dSeatMode ? 'is-active' : ''}" data-commercial-action="toggle-stadium-3d-mode" title="3D座席マップと2D平面マップを切替">${is3dSeatMode ? '2Dマップ' : '3D'}</button>
       </div>
-      ${is3dSeatMode ? '<div class="stadium-3d-hint mono">スタンドをクリックで選択 · ドラッグで回転</div>' : ''}
     ` : '';
     const zoneBarHtml = buildCommercialSeatZoneBarHtml(proj.zoneResults, activeZoneId);
     const editorHtml = activeZone
