@@ -1052,13 +1052,13 @@ def build_bowl_stadium(mats, cfg):
                 add_tube_between(f"Arch_CableIn_{i}", pts_bl[i], (cx_in, cy * 0.92, z_in), 0.036, segs=5, mat=mats["steel"])
 
     # 8. grand_cathedral: 4 integrated A-frame twin-buttress corner floodlight pylons
-    #    hugging the exterior facade and sweeping inward along the roof slope (zero gap/float)
+    #    hugging the exterior facade and rising steeply (~65 deg) so the floodlights face the pitch, not the roof
     if cfg.get("corner_pylons"):
         d_bot = 0.145
         d_knee = 0.135
-        d_top = 0.088
-        knee_z = z_out + 0.42
-        top_z = z_in + 2.35
+        d_top = 0.082
+        knee_z = z_out + 0.36
+        top_z = z_in + 3.25
         for idx, ang_deg in enumerate((38, 142, 218, 322)):
             ang = math.radians(ang_deg)
             out_rad = Vector((math.cos(ang), math.sin(ang), 0.0)).normalized()
@@ -1072,8 +1072,8 @@ def build_bowl_stadium(mats, cfg):
 
                 bx, by = superellipse_pt(a_bot, outer_rx + facade_extra + 0.36, outer_ry + facade_extra + 0.36, power)
                 kx, ky = superellipse_pt(a_knee, roof_out_rx + 0.16, roof_out_ry + 0.16, power)
-                # Sweep decisively inward over the roof canopy (matching 08_mega_stadium_50000.jpg)
-                tx, ty = superellipse_pt(a_top, roof_mid_rx + 0.45, roof_mid_ry + 0.35, power)
+                # Steep ~65-deg inward cant above the outer roof edge so the lamp bank faces the pitch
+                tx, ty = superellipse_pt(a_top, roof_out_rx - 1.35, roof_out_ry - 1.15, power)
 
                 p_bot = Vector((bx, by, 0.04))
                 p_knee = Vector((kx, ky, knee_z))
@@ -1089,12 +1089,12 @@ def build_bowl_stadium(mats, cfg):
                     0.82, 0.96, 0.76, 0.88,
                     up_hint=out_rad, mat=mats["steel"]
                 )
-                # Angled rectangular upper arm sweeping inward along the roof slope
+                # Steep canted rectangular upper arm rising above the roof edge
                 add_beam_between(
                     f"ButtressArm_{idx}_{side_idx}",
                     p_knee, p_top,
-                    0.74, 0.82, 0.56, 0.62,
-                    up_hint=Vector((0, 0, 1)), mat=mats["steel"]
+                    0.74, 0.82, 0.54, 0.60,
+                    up_hint=out_rad, mat=mats["steel"]
                 )
                 # Club-color spine accent on the outer face of the leg
                 add_beam_between(
@@ -1111,22 +1111,22 @@ def build_bowl_stadium(mats, cfg):
             add_beam_between(
                 f"ButtressHeader_{idx}",
                 p_top_l, p_top_r,
-                0.56, 0.62, 0.56, 0.62,
+                0.54, 0.60, 0.54, 0.60,
                 up_hint=Vector((0, 0, 1)), mat=mats["steel"]
             )
 
-            # Integrated trapezoidal floodlight housing & LED panel built directly between the 2 A-frame arms
-            # (guaranteed flush fit with zero floating or misalignment)
-            p_low_l = p_top_l.lerp(p_knee_l, 0.36)
-            p_low_r = p_top_r.lerp(p_knee_r, 0.36)
-            inset_t = 0.06
+            # Integrated trapezoidal floodlight housing & LED panel built directly between the steep A-frame arms
+            # (angled ~22 deg below horizontal, aiming directly into the pitch instead of down at the roof)
+            p_low_l = p_top_l.lerp(p_knee_l, 0.38)
+            p_low_r = p_top_r.lerp(p_knee_r, 0.38)
+            inset_t = 0.05
             f_tl = p_top_l.lerp(p_top_r, inset_t) + Vector((0, 0, -0.18))
             f_tr = p_top_r.lerp(p_top_l, inset_t) + Vector((0, 0, -0.18))
             f_bl = p_low_l.lerp(p_low_r, inset_t)
             f_br = p_low_r.lerp(p_low_l, inset_t)
 
             # Housing depth extends cleanly outward along the buttress back
-            back_off = out_rad * 0.52 + Vector((0, 0, 0.12))
+            back_off = out_rad * 0.56 + Vector((0, 0, 0.18))
             bm_h = bmesh.new()
             vf = [bm_h.verts.new(p) for p in (f_bl, f_br, f_tr, f_tl)]
             vb = [bm_h.verts.new(p + back_off) for p in (f_bl, f_br, f_tr, f_tl)]
@@ -1138,7 +1138,7 @@ def build_bowl_stadium(mats, cfg):
             create_obj_from_bmesh(f"WingPylonLampFrame_{idx}", bm_h, mats["dark_steel"], smooth=False)
 
             # Glowing LED floodlight face flush on the pitch-facing side of the housing
-            front_off = in_rad * 0.08 + Vector((0, 0, -0.04))
+            front_off = in_rad * 0.12 + Vector((0, 0, -0.04))
             l_tl = f_tl.lerp(f_tr, 0.06).lerp(f_bl.lerp(f_br, 0.06), 0.08) + front_off
             l_tr = f_tr.lerp(f_tl, 0.06).lerp(f_br.lerp(f_bl, 0.06), 0.08) + front_off
             l_bl = f_bl.lerp(f_br, 0.06).lerp(f_tl.lerp(f_tr, 0.06), 0.08) + front_off
