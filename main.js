@@ -35650,6 +35650,21 @@ function buildCommercialTicketEditorInnerHtml(activeZone, locked) {
   `;
 }
 
+function buildCommercialSeatZoneBarHtml(zoneResults, activeZoneId) {
+  const zones = Array.isArray(zoneResults) ? zoneResults : [];
+  return zones.map(z => {
+    const isActive = z.id === activeZoneId;
+    return `
+      <div class="commercial-seat-zone-item ${isActive ? 'is-active' : ''}" data-seat-zone="${z.id}" role="button" tabindex="0">
+        <span class="commercial-seat-zone-name">${escapeCommHtml(z.name)}</span>
+        <span class="commercial-seat-zone-meta mono">
+          <span class="${z.ratingClass}">£${z.price}</span>
+          <span class="commercial-seat-zone-occ">${z.occupancyPct}%</span>
+        </span>
+      </div>
+    `;
+  }).join('');
+}
 function buildCommercialMerchProfitInnerHtml(m) {
   if (!m.enabled) {
     return '<span class="commercial-merch-profit-label">1試合予想利益</span><span class="commercial-metric-num commercial-merch-net mono text-muted">販売停止中</span>';
@@ -35688,9 +35703,20 @@ function syncCommercialLiveProjectionDom(playerClub, activeInputEl = null) {
   if (subtab === 'tickets') {
     const activeZone = getResolvedActiveTicketZone(proj);
     const activeZoneId = activeZone ? activeZone.id : null;
-    const mapWrap = root.querySelector('.commercial-seatmap-wrap');
-    if (mapWrap && typeof getStadiumSeatingMapSvg === 'function') {
-      mapWrap.innerHTML = getStadiumSeatingMapSvg(proj.stadium.id, playerClub, proj.zoneResults, activeZoneId);
+    const map2dLayer = root.querySelector('.commercial-seatmap-2d-layer') || root.querySelector('.commercial-seatmap-wrap');
+    if (map2dLayer && typeof getStadiumSeatingMapSvg === 'function') {
+      map2dLayer.innerHTML = getStadiumSeatingMapSvg(proj.stadium.id, playerClub, proj.zoneResults, activeZoneId);
+    }
+    const zoneBar = root.querySelector('[data-seat-zone-bar]');
+    if (zoneBar) {
+      zoneBar.innerHTML = buildCommercialSeatZoneBarHtml(proj.zoneResults, activeZoneId);
+    }
+    if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.updateSeatMapState === 'function') {
+      Stadium3DViewer.updateSeatMapState({
+        stadiumId: proj.stadium.id,
+        activeZoneId,
+        zones: proj.zoneResults
+      });
     }
     const editorEl = root.querySelector('[data-ticket-editor]');
     if (editorEl && activeZone) {
@@ -36130,6 +36156,34 @@ function syncCommercialStadium3dMount(root, playerClub, previewPreset, stadiumLv
   });
 }
 
+function syncCommercialTicket3dMount(root, playerClub, proj, activeZoneId) {
+  if (typeof Stadium3DViewer === 'undefined' || !Stadium3DViewer) return;
+  if (!root || !playerClub || !proj || !proj.stadium) {
+    Stadium3DViewer.unmount();
+    return;
+  }
+  const stageEl = root.querySelector('.commercial-seatmap-stage');
+  if (!stageEl) {
+    Stadium3DViewer.unmount();
+    return;
+  }
+  Stadium3DViewer.mount(stageEl, {
+    mode: 'seatmap',
+    stadiumId: proj.stadium.id,
+    primaryColor: playerClub.primaryColor || '#2ecc71',
+    secondaryColor: playerClub.secondaryColor || '#f39c12',
+    zones: proj.zoneResults || [],
+    activeZoneId,
+    onSelectZone: (zoneId) => {
+      if (!zoneId) return;
+      gameState.activeTicketSeatZone = zoneId;
+      const pc = getPlayerClub();
+      if (pc && !syncCommercialLiveProjectionDom(pc)) {
+        renderCommercialManagementPanel();
+      }
+    }
+  });
+}
 function openCommercialSetupModal() {
   const modal = document.getElementById('commercial-setup-modal');
   if (!modal) return;
@@ -36386,6 +36440,15 @@ function renderCommercialManagementPanel() {
       ? getStadiumSeatingMapSvg(proj.stadium.id, playerClub, proj.zoneResults, activeZoneId)
       : '';
     const disabledAttr = locked ? 'disabled' : '';
+    const allow3dSeat = typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && Stadium3DViewer.is3dEnabledBySettings();
+    const is3dSeatMode = allow3dSeat && Stadium3DViewer.getViewMode() === '3d';
+    const seatHudHtml = allow3dSeat ? `
+      <div class="stadium-3d-hud">
+        <button type="button" class="stadium-3d-hud-btn mono ${is3dSeatMode ? 'is-active' : ''}" data-commercial-action="toggle-stadium-3d-mode" title="3D座席マップと2D平面マップを切替">${is3dSeatMode ? '2Dマップ' : '3D'}</button>
+      </div>
+      ${is3dSeatMode ? '<div class="stadium-3d-hint mono">スタンドをクリックで選択 · ドラッグで回転</div>' : ''}
+    ` : '';
+    const zoneBarHtml = buildCommercialSeatZoneBarHtml(proj.zoneResults, activeZoneId);
     const editorHtml = activeZone
       ? `<div class="commercial-ticket-editor" data-ticket-editor data-active-zone="${activeZone.id}">${buildCommercialTicketEditorInnerHtml(activeZone, locked)}</div>`
       : '';
@@ -36401,7 +36464,12 @@ function renderCommercialManagementPanel() {
         </div>
       </div>
       <div class="commercial-seatmap-wrap">
-        ${seatMapSvg}
+        <div class="commercial-seatmap-stage" data-seatmap-stage-id="${escapeCommHtml(proj.stadium.id)}">
+          <div class="commercial-seatmap-2d-layer">${seatMapSvg}</div>
+          <div class="stadium-3d-mount" data-stadium-3d-mount></div>
+          ${seatHudHtml}
+        </div>
+        <div class="commercial-seat-zone-bar" data-seat-zone-bar>${zoneBarHtml}</div>
       </div>
       ${editorHtml}
       <div class="commercial-ticket-voice" data-ticket-voice>
@@ -36472,6 +36540,9 @@ function renderCommercialManagementPanel() {
       : proj.stadium.id;
     const activePreset = presets.find(p => p.id === activePreviewId) || proj.stadium;
     syncCommercialStadium3dMount(root, playerClub, activePreset, stadiumLv);
+  } else if (subtab === 'tickets') {
+    const activeZoneFor3d = getResolvedActiveTicketZone(proj);
+    syncCommercialTicket3dMount(root, playerClub, proj, activeZoneFor3d ? activeZoneFor3d.id : null);
   } else if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer) {
     Stadium3DViewer.unmount();
   }

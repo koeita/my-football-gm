@@ -5117,12 +5117,35 @@ function calculateProjectedMatchdayCommercial(club, options = {}) {
   let backMainAttendance = 0;
   let supporterMoodDelta = 0;
   let assignedPotentialSum = 0;
+  let assignedCapSum = 0;
 
-  const zoneResults = tiers.map((tier, idx) => {
-    const seatRatio = (stadium.seatShare && stadium.seatShare[tier.id]) || 0.25;
-    const zoneCapacity = Math.max(100, Math.round(stadium.capacity * seatRatio));
-    const potShare = fanShare[tier.id] || 0.25;
-    const zonePotential = idx === tiers.length - 1
+  // スタジアムに実在する席種（seatShare > 0）のみを対象とし、潜在ファン層も実在席種間で正規化する
+  const activeTiers = tiers.filter((tier) => {
+    const rawRatio = stadium.seatShare && Object.prototype.hasOwnProperty.call(stadium.seatShare, tier.id)
+      ? Number(stadium.seatShare[tier.id])
+      : 0.25;
+    return Number.isFinite(rawRatio) && rawRatio > 0;
+  });
+  const effectiveTiers = activeTiers.length > 0 ? activeTiers : tiers;
+  const activeSeatRatioSum = effectiveTiers.reduce((acc, tier) => {
+    const rawRatio = stadium.seatShare && Object.prototype.hasOwnProperty.call(stadium.seatShare, tier.id)
+      ? Number(stadium.seatShare[tier.id])
+      : 0.25;
+    return acc + (Number.isFinite(rawRatio) && rawRatio > 0 ? rawRatio : 0.25);
+  }, 0) || 1;
+  const activeFanShareSum = effectiveTiers.reduce((acc, tier) => acc + (fanShare[tier.id] || 0.25), 0) || 1;
+
+  const zoneResults = effectiveTiers.map((tier, idx) => {
+    const rawRatio = stadium.seatShare && Object.prototype.hasOwnProperty.call(stadium.seatShare, tier.id)
+      ? Number(stadium.seatShare[tier.id])
+      : 0.25;
+    const seatRatio = (Number.isFinite(rawRatio) && rawRatio > 0 ? rawRatio : 0.25) / activeSeatRatioSum;
+    const zoneCapacity = idx === effectiveTiers.length - 1
+      ? Math.max(50, stadium.capacity - assignedCapSum)
+      : Math.max(50, Math.round(stadium.capacity * seatRatio));
+    assignedCapSum += zoneCapacity;
+    const potShare = (fanShare[tier.id] || 0.25) / activeFanShareSum;
+    const zonePotential = idx === effectiveTiers.length - 1
       ? Math.max(0, supporters - assignedPotentialSum)
       : Math.round(supporters * potShare);
     assignedPotentialSum += zonePotential;
