@@ -1036,22 +1036,22 @@ def build_bowl_stadium(mats, cfg):
                 (px_top + ca * 0.22, py_top + sa * 0.22, pylon_h - 0.3),
                 0.18, 0.11, segs=6, mat=mats["trim"]
             )
-            # Lamp head positioned clearly above the roof plane (z_in + 1.05) and angled down toward pitch
-            lamp_z = max(pylon_h + 0.15, z_in + 1.15)
+            # Lamp head positioned clearly above the roof plane and angled down toward pitch
+            lamp_z = max(pylon_h + 0.22, z_in + 1.30)
             aim = (Vector((0, 0, 0.2)) - Vector((px_top, py_top, lamp_z))).normalized()
             aim_z = math.atan2(aim.y, aim.x) - math.pi / 2
             add_box(
                 f"WingPylonLampFrame_{idx}",
-                2.3, 0.62, 0.95,
+                3.0, 0.76, 1.25,
                 loc=(px_top, py_top, lamp_z),
                 rot=(-0.52, 0.0, aim_z),
                 mat=mats["dark_steel"],
-                bevel=0.06
+                bevel=0.07
             )
             add_box(
                 f"WingPylonLamp_{idx}",
-                2.05, 0.24, 0.72,
-                loc=(px_top + aim.x * 0.28, py_top + aim.y * 0.28, lamp_z - 0.02),
+                2.70, 0.30, 0.98,
+                loc=(px_top + aim.x * 0.34, py_top + aim.y * 0.34, lamp_z - 0.02),
                 rot=(-0.52, 0.0, aim_z),
                 mat=mats["lamp"]
             )
