@@ -2596,11 +2596,11 @@ function getStadiumSeatingMapSvg(stadiumId = 'heritage_ground', club = null, zon
  */
 function getMerchItemImageUrl(merchId = 'scarf') {
   const safeId = String(merchId || 'scarf').replace(/[^a-z0-9_-]/gi, '');
-  return `assets/images/merch/${safeId}.webp`;
+  return `assets/images/merch/${safeId}.webp?v=20261213_stylized`;
 }
 
 /**
- * 全28社スポンサーの透過ベクターロゴSVGを生成する
+ * 全28社スポンサーの透過ベクターロゴSVGを生成する（業種・企業ごとに異なる8種以上のブランドフォーマット）
  */
 function getSponsorLogoSvg(sponsorOrId = '', sectorHint = '') {
   const rawId = typeof sponsorOrId === 'object' && sponsorOrId !== null
@@ -2643,138 +2643,252 @@ function getSponsorLogoSvg(sponsorOrId = '', sectorHint = '') {
 
   const id = NAME_TO_ID[rawId] || NAME_TO_ID[rawName] || rawId;
 
-  const LOGOS = {
-    sp_global_fin: {
-      c1: '#fbbf24', c2: '#38bdf8', mark: 'APEX', sub: 'BANK',
-      icon: '<polygon points="18,6 30,28 6,28" fill="none" stroke="#fbbf24" stroke-width="2.2"/><polygon points="18,13 24,25 12,25" fill="#fbbf24" opacity="0.85"/><line x1="8" y1="31" x2="28" y2="31" stroke="#38bdf8" stroke-width="2"/>'
-    },
-    sp_airways: {
-      c1: '#60a5fa', c2: '#e2e8f0', mark: 'BRITANNIA', sub: 'AIRWAYS',
-      icon: '<path d="M5,24 C14,22 22,15 31,7 C27,17 22,23 13,27 Z" fill="#60a5fa"/><path d="M8,16 L24,13 L15,21 Z" fill="#e2e8f0" opacity="0.9"/>'
-    },
-    sp_tech_core: {
-      c1: '#22d3ee', c2: '#818cf8', mark: 'NEXA', sub: 'CLOUD',
-      icon: '<polygon points="18,5 29,11.5 29,24.5 18,31 7,24.5 7,11.5" fill="none" stroke="#22d3ee" stroke-width="2"/><circle cx="18" cy="18" r="3.5" fill="#818cf8"/><line x1="18" y1="5" x2="18" y2="14.5" stroke="#22d3ee" stroke-width="1.6"/><line x1="29" y1="24.5" x2="21" y2="20" stroke="#22d3ee" stroke-width="1.6"/><line x1="7" y1="24.5" x2="15" y2="20" stroke="#22d3ee" stroke-width="1.6"/>'
-    },
-    sp_motors: {
-      c1: '#f87171', c2: '#cbd5e1', mark: 'VELOCE', sub: 'MOTORS',
-      icon: '<path d="M7,8 L29,8 L26,23 L18,30 L10,23 Z" fill="none" stroke="#cbd5e1" stroke-width="2"/><polyline points="11,13 18,23 25,13" fill="none" stroke="#f87171" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'
-    },
-    sp_energy: {
-      c1: '#2ecc71', c2: '#f59e0b', mark: 'NORTHSEA', sub: 'ENERGY',
-      icon: '<circle cx="18" cy="18" r="11" fill="none" stroke="#2ecc71" stroke-width="2" stroke-dasharray="18 5"/><path d="M18,8 L14,19 L19,19 L17,28 L23,17 L18,17 Z" fill="#f59e0b"/>'
-    },
-    sp_local_bet: {
-      c1: '#d97706', c2: '#fde68a', mark: 'ALBION', sub: 'HERITAGE',
-      icon: '<rect x="8" y="8" width="20" height="20" rx="4" fill="none" stroke="#d97706" stroke-width="2"/><path d="M13,24 L18,11 L23,24 M15,20 L21,20" fill="none" stroke="#fde68a" stroke-width="2.2" stroke-linecap="round"/>'
-    },
-    slv_nova_tel: {
-      c1: '#a78bfa', c2: '#38bdf8', mark: 'NOVA', sub: 'TELECOM',
-      icon: '<circle cx="18" cy="18" r="3" fill="#38bdf8"/><path d="M11,11 A10,10 0 0,1 25,11" fill="none" stroke="#a78bfa" stroke-width="2.2" stroke-linecap="round"/><path d="M7,8 A15,15 0 0,1 29,8" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round"/><path d="M12,24 A9,9 0 0,0 24,24" fill="none" stroke="#a78bfa" stroke-width="2.2" stroke-linecap="round"/>'
-    },
-    slv_metro_pay: {
-      c1: '#34d399', c2: '#f8fafc', mark: 'METRO', sub: 'PAY',
-      icon: '<rect x="6" y="10" width="24" height="16" rx="3" fill="none" stroke="#34d399" stroke-width="2"/><line x1="6" y1="15" x2="30" y2="15" stroke="#34d399" stroke-width="2"/><circle cx="24" cy="21" r="2" fill="#f8fafc"/>'
-    },
-    slv_vanguard: {
-      c1: '#f43f5e', c2: '#f8fafc', mark: 'VANGUARD', sub: 'SPORT',
-      icon: '<polygon points="7,9 14,9 18,22 22,9 29,9 18,29" fill="#f43f5e"/><polygon points="14,9 22,9 18,18" fill="#f8fafc"/>'
-    },
-    slv_sterling_log: {
-      c1: '#38bdf8', c2: '#fb923c', mark: 'STERLING', sub: 'LOGISTICS',
-      icon: '<polygon points="18,6 29,12 29,24 18,30 7,24 7,12" fill="none" stroke="#38bdf8" stroke-width="2"/><polyline points="13,18 23,18 19,14" fill="none" stroke="#fb923c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
-    },
-    slv_harbor_brew: {
-      c1: '#f59e0b', c2: '#fde68a', mark: 'HARBOR', sub: 'BREW CO.',
-      icon: '<path d="M18,7 L18,26 M12,13 L24,13 M10,21 C10,27 26,27 26,21" fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round"/><circle cx="18" cy="7" r="2" fill="#fde68a"/>'
-    },
-    slv_crown_wear: {
-      c1: '#eab308', c2: '#f8fafc', mark: 'CROWN', sub: 'WEAR',
-      icon: '<polygon points="7,24 9,12 14,17 18,10 22,17 27,12 29,24" fill="none" stroke="#eab308" stroke-width="2" stroke-linejoin="round"/><line x1="8" y1="27" x2="28" y2="27" stroke="#f8fafc" stroke-width="2"/>'
-    },
-    trn_apex_bio: {
-      c1: '#4ade80', c2: '#22d3ee', mark: 'APEX', sub: 'BIOLAB',
-      icon: '<path d="M11,7 C25,13 11,23 25,29" fill="none" stroke="#4ade80" stroke-width="2.2" stroke-linecap="round"/><path d="M25,7 C11,13 25,23 11,29" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-linecap="round"/><line x1="13" y1="18" x2="23" y2="18" stroke="#e2e8f0" stroke-width="1.5"/>'
-    },
-    trn_kinetix: {
-      c1: '#60a5fa', c2: '#34d399', mark: 'KINETIX', sub: 'TECH',
-      icon: '<polyline points="6,23 12,15 17,20 23,10 30,16" fill="none" stroke="#60a5fa" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="23" cy="10" r="2.5" fill="#34d399"/>'
-    },
-    trn_titan_nut: {
-      c1: '#fb923c', c2: '#f8fafc', mark: 'TITAN', sub: 'NUTRITION',
-      icon: '<path d="M9,7 L27,7 L25,22 L18,29 L11,22 Z" fill="none" stroke="#fb923c" stroke-width="2.2"/><line x1="12" y1="13" x2="24" y2="13" stroke="#f8fafc" stroke-width="2.5"/><line x1="18" y1="13" x2="18" y2="24" stroke="#f8fafc" stroke-width="2.5"/>'
-    },
-    trn_aegis_ins: {
-      c1: '#93c5fd', c2: '#cbd5e1', mark: 'AEGIS', sub: 'INSURANCE',
-      icon: '<path d="M18,6 L28,10 L27,21 C26,26 18,30 18,30 C18,30 10,26 9,21 L8,10 Z" fill="none" stroke="#93c5fd" stroke-width="2"/><path d="M14,18 L17,21 L23,14" fill="none" stroke="#cbd5e1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
-    },
-    trn_pulse_hyd: {
-      c1: '#38bdf8', c2: '#2ecc71', mark: 'PULSE', sub: 'HYDRATION',
-      icon: '<path d="M18,6 C18,6 27,15 27,21 A9,9 0 0,1 9,21 C9,15 18,6 18,6 Z" fill="none" stroke="#38bdf8" stroke-width="2"/><polyline points="11,21 15,21 17,17 19,24 21,21 25,21" fill="none" stroke="#2ecc71" stroke-width="1.8" stroke-linecap="round"/>'
-    },
-    trn_midland: {
-      c1: '#cbd5e1', c2: '#60a5fa', mark: 'MIDLAND', sub: 'PRINT',
-      icon: '<rect x="8" y="7" width="20" height="22" rx="2" fill="none" stroke="#cbd5e1" stroke-width="2"/><line x1="12" y1="13" x2="24" y2="13" stroke="#60a5fa" stroke-width="2.2"/><line x1="12" y1="18" x2="24" y2="18" stroke="#cbd5e1" stroke-width="1.6"/><line x1="12" y1="23" x2="20" y2="23" stroke="#cbd5e1" stroke-width="1.6"/>'
-    },
-    std_arena_grp: {
-      c1: '#fbbf24', c2: '#94a3b8', mark: 'CROWN', sub: 'ARENA',
-      icon: '<path d="M7,25 A12,12 0 0,1 29,25" fill="none" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round"/><rect x="10" y="21" width="16" height="6" rx="1" fill="none" stroke="#94a3b8" stroke-width="1.8"/><polygon points="14,11 18,7 22,11" fill="#fbbf24"/>'
-    },
-    std_skyline: {
-      c1: '#facc15', c2: '#94a3b8', mark: 'SKYLINE', sub: 'BUILD',
-      icon: '<rect x="9" y="13" width="6" height="15" fill="none" stroke="#94a3b8" stroke-width="1.8"/><rect x="17" y="7" width="7" height="21" fill="none" stroke="#facc15" stroke-width="2"/><line x1="6" y1="28" x2="30" y2="28" stroke="#94a3b8" stroke-width="2"/>'
-    },
-    std_transit: {
-      c1: '#f87171', c2: '#e2e8f0', mark: 'ALBION', sub: 'TRANSIT',
-      icon: '<rect x="10" y="7" width="16" height="17" rx="3" fill="none" stroke="#e2e8f0" stroke-width="2"/><line x1="10" y1="16" x2="26" y2="16" stroke="#f87171" stroke-width="2"/><line x1="11" y1="28" x2="15" y2="24" stroke="#f87171" stroke-width="2"/><line x1="25" y1="28" x2="21" y2="24" stroke="#f87171" stroke-width="2"/>'
-    },
-    std_royal_sec: {
-      c1: '#60a5fa', c2: '#fbbf24', mark: 'ROYAL', sub: 'SECURITY',
-      icon: '<path d="M18,6 L28,10 L26,22 L18,29 L10,22 L8,10 Z" fill="none" stroke="#fbbf24" stroke-width="2"/><circle cx="18" cy="16" r="3" fill="#60a5fa"/><path d="M15,23 L18,18 L21,23 Z" fill="#60a5fa"/>'
-    },
-    std_thames_est: {
-      c1: '#2ecc71', c2: '#fbbf24', mark: 'THAMES', sub: 'ESTATES',
-      icon: '<path d="M6,23 C12,18 16,27 22,22 C25,19 28,20 30,21" fill="none" stroke="#2ecc71" stroke-width="2.2" stroke-linecap="round"/><polygon points="11,16 18,9 25,16" fill="none" stroke="#fbbf24" stroke-width="2"/>'
-    },
-    prt_zenith_cap: {
-      c1: '#e2e8f0', c2: '#38bdf8', mark: 'ZENITH', sub: 'CAPITAL',
-      icon: '<polygon points="18,6 30,27 6,27" fill="none" stroke="#e2e8f0" stroke-width="2"/><line x1="12" y1="18" x2="24" y2="18" stroke="#38bdf8" stroke-width="2"/>'
-    },
-    prt_velox_bev: {
-      c1: '#4ade80', c2: '#facc15', mark: 'VELOX', sub: 'ENERGY',
-      icon: '<polygon points="20,6 10,19 17,19 15,30 26,16 19,16" fill="#4ade80" stroke="#facc15" stroke-width="1"/>'
-    },
-    prt_aurora_tech: {
-      c1: '#22d3ee', c2: '#c084fc', mark: 'AURORA', sub: 'AI LABS',
-      icon: '<polygon points="18,6 29,26 7,26" fill="none" stroke="#22d3ee" stroke-width="2"/><circle cx="18" cy="19" r="4" fill="none" stroke="#c084fc" stroke-width="2"/>'
-    },
-    prt_harbor_bank: {
-      c1: '#38bdf8', c2: '#fbbf24', mark: 'HARBOR', sub: 'TRUST',
-      icon: '<polygon points="7,12 18,6 29,12" fill="none" stroke="#fbbf24" stroke-width="2"/><line x1="11" y1="14" x2="11" y2="25" stroke="#38bdf8" stroke-width="2"/><line x1="18" y1="14" x2="18" y2="25" stroke="#38bdf8" stroke-width="2"/><line x1="25" y1="14" x2="25" y2="25" stroke="#38bdf8" stroke-width="2"/><line x1="7" y1="27" x2="29" y2="27" stroke="#fbbf24" stroke-width="2"/>'
-    },
-    prt_meridian_air: {
-      c1: '#60a5fa', c2: '#f8fafc', mark: 'MERIDIAN', sub: 'MOBILITY',
-      icon: '<circle cx="18" cy="18" r="10" fill="none" stroke="#60a5fa" stroke-width="2"/><ellipse cx="18" cy="18" rx="4.5" ry="10" fill="none" stroke="#f8fafc" stroke-width="1.5"/><line x1="8" y1="18" x2="28" y2="18" stroke="#f8fafc" stroke-width="1.5"/>'
-    }
+  const SANS = 'system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
+  const SERIF = 'Georgia, "Times New Roman", serif';
+  const MONO = 'ui-monospace, SFMono-Regular, Menlo, monospace';
+
+  // 各企業ごとにレイアウト・書体・シンボル構造・配色を完全差別化（全28社）
+  const CUSTOM_SVG = {
+    // ===== 胸スポンサー (6社) =====
+    // 1. 重厚なセリフ体ワードマーク＋中央クレスト（国際金融）
+    sp_global_fin: `
+      <rect x="1" y="2" width="114" height="32" rx="3" fill="rgba(251,191,36,0.06)" stroke="#fbbf24" stroke-width="0.9" stroke-opacity="0.45"/>
+      <polygon points="15,9 23,25 7,25" fill="none" stroke="#fbbf24" stroke-width="1.8"/>
+      <polygon points="15,15 19,23 11,23" fill="#fbbf24"/>
+      <text x="68" y="17.5" text-anchor="middle" fill="#f8fafc" font-size="11.5" font-weight="700" letter-spacing="2.4" font-family='${SERIF}'>APEX</text>
+      <line x1="34" y1="20.5" x2="102" y2="20.5" stroke="#fbbf24" stroke-width="0.8" opacity="0.7"/>
+      <text x="68" y="29" text-anchor="middle" fill="#fbbf24" font-size="6.4" font-weight="700" letter-spacing="2.0" font-family="${SANS}">GLOBAL BANK</text>
+    `,
+    // 2. 航空リボン＋斜体ウィング・ワードマーク（航空）
+    sp_airways: `
+      <path d="M5,27 C24,25 46,16 111,8" fill="none" stroke="#38bdf8" stroke-width="1.5" opacity="0.5"/>
+      <path d="M7,22 C16,20 22,14 29,7 C25,16 20,21 12,25 Z" fill="#60a5fa"/>
+      <path d="M12,16 L24,13 L17,19 Z" fill="#f8fafc"/>
+      <text x="33" y="19" fill="#f8fafc" font-size="10.5" font-weight="800" font-style="italic" letter-spacing="0.9" font-family="${SANS}">BRITANNIA</text>
+      <text x="34" y="28.5" fill="#93c5fd" font-size="6.8" font-weight="700" letter-spacing="2.8" font-family="${SANS}">AIRWAYS</text>
+    `,
+    // 3. ミニマル・テック系ドット＆ワードマーク（クラウドIT）
+    sp_tech_core: `
+      <rect x="6" y="8" width="19" height="19" rx="5" fill="rgba(34,211,238,0.14)" stroke="#22d3ee" stroke-width="1.4"/>
+      <circle cx="12" cy="14" r="2" fill="#22d3ee"/>
+      <circle cx="19" cy="21" r="2" fill="#818cf8"/>
+      <line x1="12" y1="14" x2="19" y2="21" stroke="#e2e8f0" stroke-width="1.4"/>
+      <text x="31" y="21.5" fill="#f8fafc" font-size="13.5" font-weight="900" letter-spacing="0.8" font-family="${SANS}">nexa<tspan fill="#22d3ee">.</tspan></text>
+      <text x="77" y="21" fill="#94a3b8" font-size="7.2" font-weight="700" letter-spacing="0.8" font-family="${MONO}">CLOUD</text>
+    `,
+    // 4. スポーツカー風エンブレム盾＋斜体スピードロゴ（自動車）
+    sp_motors: `
+      <path d="M6,10 L110,10 L105,27 L11,27 Z" fill="rgba(248,113,113,0.10)" stroke="rgba(248,113,113,0.45)" stroke-width="1"/>
+      <polygon points="15,13 21,13 24,22 28,13 33,13 25,25 22,25" fill="#f87171"/>
+      <text x="38" y="22.5" fill="#f8fafc" font-size="11.8" font-weight="900" font-style="italic" letter-spacing="1.4" font-family="${SANS}">VELOCE</text>
+      <line x1="94" y1="14" x2="103" y2="14" stroke="#f87171" stroke-width="2"/>
+      <line x1="92" y1="19" x2="101" y2="19" stroke="#cbd5e1" stroke-width="1.5"/>
+    `,
+    // 5. ツートンピル型クリーンエネルギーロゴ（エネルギー）
+    sp_energy: `
+      <rect x="4" y="6" width="108" height="24" rx="12" fill="rgba(46,204,113,0.10)" stroke="#2ecc71" stroke-width="1.2"/>
+      <circle cx="17" cy="18" r="7" fill="#2ecc71"/>
+      <path d="M17,12 L14,19 L18,19 L16.5,24 L21,17 L17.5,17 Z" fill="#13181d"/>
+      <text x="30" y="17.5" fill="#f8fafc" font-size="9.6" font-weight="800" letter-spacing="0.7" font-family="${SANS}">NORTHSEA</text>
+      <text x="30" y="25.5" fill="#4ade80" font-size="6.4" font-weight="700" letter-spacing="2.2" font-family="${SANS}">ENERGY</text>
+    `,
+    // 6. 英国老舗ダブルフレーム・スタンプ風（地域産業）
+    sp_local_bet: `
+      <rect x="4" y="3" width="108" height="30" rx="2" fill="none" stroke="#d97706" stroke-width="1.3"/>
+      <rect x="7" y="6" width="102" height="24" rx="1" fill="none" stroke="#fde68a" stroke-width="0.6" stroke-dasharray="2 2"/>
+      <text x="58" y="18.5" text-anchor="middle" fill="#fde68a" font-size="10.8" font-weight="700" letter-spacing="2.2" font-family='${SERIF}'>ALBION</text>
+      <text x="58" y="27" text-anchor="middle" fill="#d97706" font-size="6.2" font-weight="700" letter-spacing="1.8" font-family="${SANS}">HERITAGE CO. · EST. 1894</text>
+    `,
+
+    // ===== 袖スポンサー (6社) =====
+    // 7. 電波リング＋モダン小文字ブランド（通信）
+    slv_nova_tel: `
+      <circle cx="18" cy="18" r="3" fill="#38bdf8"/>
+      <circle cx="18" cy="18" r="7.5" fill="none" stroke="#a78bfa" stroke-width="1.6" stroke-dasharray="14 6"/>
+      <circle cx="18" cy="18" r="12" fill="none" stroke="#38bdf8" stroke-width="1.1" stroke-dasharray="18 10" opacity="0.75"/>
+      <text x="36" y="22.5" fill="#f8fafc" font-size="14" font-weight="800" letter-spacing="1.2" font-family="${SANS}">nova</text>
+      <rect x="79" y="12" width="29" height="12" rx="6" fill="#a78bfa"/>
+      <text x="93.5" y="20.5" text-anchor="middle" fill="#0f172a" font-size="6.6" font-weight="900" font-family="${SANS}">5G</text>
+    `,
+    // 8. フィンテック・分割タグ型（フィンテック）
+    slv_metro_pay: `
+      <rect x="5" y="7" width="60" height="22" rx="4" fill="#1e293b" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+      <rect x="65" y="7" width="44" height="22" rx="4" fill="#10b981"/>
+      <text x="35" y="21.5" text-anchor="middle" fill="#f8fafc" font-size="10.2" font-weight="800" letter-spacing="0.8" font-family="${SANS}">METRO</text>
+      <text x="87" y="21.5" text-anchor="middle" fill="#062016" font-size="10.6" font-weight="900" letter-spacing="0.6" font-family="${SANS}">PAY</text>
+    `,
+    // 9. アスレチック・太斜体ロゴ（スポーツ用品）
+    slv_vanguard: `
+      <polygon points="8,8 17,8 22,22 27,8 35,8 23,29 20,29" fill="#f43f5e"/>
+      <polygon points="17,8 27,8 22,18" fill="#f8fafc"/>
+      <text x="39" y="19" fill="#f8fafc" font-size="10.4" font-weight="900" font-style="italic" letter-spacing="0.4" font-family="${SANS}">VANGUARD</text>
+      <line x1="39" y1="22.5" x2="108" y2="22.5" stroke="#f43f5e" stroke-width="2"/>
+      <text x="108" y="30" text-anchor="end" fill="#cbd5e1" font-size="6.2" font-weight="700" letter-spacing="2.2" font-family="${SANS}">SPORT</text>
+    `,
+    // 10. インダストリアル矢印コンテナ型（物流）
+    slv_sterling_log: `
+      <rect x="5" y="6" width="106" height="24" rx="2" fill="rgba(56,189,248,0.08)" stroke="rgba(56,189,248,0.35)" stroke-width="1"/>
+      <polygon points="5,6 28,6 22,30 5,30" fill="#fb923c"/>
+      <polyline points="11,18 19,18 16,14" fill="none" stroke="#13181d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="33" y="17.5" fill="#f8fafc" font-size="9.8" font-weight="800" letter-spacing="1.0" font-family="${SANS}">STERLING</text>
+      <text x="33" y="25.5" fill="#38bdf8" font-size="6.4" font-weight="700" letter-spacing="1.6" font-family="${MONO}">LOGISTICS</text>
+    `,
+    // 11. クラフト飲料エンブレムバッジ型（飲料）
+    slv_harbor_brew: `
+      <circle cx="20" cy="18" r="13" fill="rgba(245,158,11,0.14)" stroke="#f59e0b" stroke-width="1.6"/>
+      <path d="M20,10 L20,24 M15,15 L25,15 M13,21 C13,26 27,26 27,21" fill="none" stroke="#fde68a" stroke-width="1.8" stroke-linecap="round"/>
+      <text x="40" y="17" fill="#fde68a" font-size="11.2" font-weight="700" letter-spacing="1.1" font-family='${SERIF}'>HARBOR</text>
+      <text x="40" y="27" fill="#f59e0b" font-size="7.0" font-weight="700" letter-spacing="2.2" font-family="${SANS}">BREW CO.</text>
+    `,
+    // 12. ミニマル・ファッションワードマーク（アパレル）
+    slv_crown_wear: `
+      <polygon points="48,9 51,4 55,8 58,3 61,8 65,4 68,9" fill="#eab308"/>
+      <text x="58" y="22" text-anchor="middle" fill="#f8fafc" font-size="11.2" font-weight="300" letter-spacing="4.2" font-family="${SANS}">CROWN</text>
+      <line x1="26" y1="26" x2="90" y2="26" stroke="rgba(234,179,8,0.55)" stroke-width="0.9"/>
+      <text x="58" y="33" text-anchor="middle" fill="#94a3b8" font-size="5.8" font-weight="700" letter-spacing="3.0" font-family="${SANS}">LONDON WEAR</text>
+    `,
+
+    // ===== 練習場スポンサー (6社) =====
+    // 13. バイオサイエンス・DNAモノグラム（スポーツ科学）
+    trn_apex_bio: `
+      <circle cx="18" cy="18" r="12" fill="rgba(74,222,128,0.12)" stroke="#4ade80" stroke-width="1.3"/>
+      <path d="M13,10 C23,14 13,22 23,26" fill="none" stroke="#4ade80" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M23,10 C13,14 23,22 13,26" fill="none" stroke="#22d3ee" stroke-width="1.8" stroke-linecap="round"/>
+      <text x="36" y="17.5" fill="#f8fafc" font-size="10.4" font-weight="800" letter-spacing="1.4" font-family="${SANS}">APEX</text>
+      <text x="36" y="27.5" fill="#4ade80" font-size="7.6" font-weight="700" letter-spacing="1.4" font-family="${MONO}">BIO·LAB</text>
+    `,
+    // 14. テレメトリー波形＋モノスペース（データ解析）
+    trn_kinetix: `
+      <rect x="4" y="5" width="108" height="26" rx="4" fill="rgba(15,23,42,0.75)" stroke="rgba(96,165,250,0.4)" stroke-width="1"/>
+      <polyline points="9,23 15,16 20,21 26,11 32,18" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="38" y="21.5" fill="#f8fafc" font-size="10.6" font-weight="800" letter-spacing="1.2" font-family="${MONO}">KINETIX</text>
+      <circle cx="102" cy="11" r="2.2" fill="#60a5fa"/>
+    `,
+    // 15. ヘビーウェイト盾ロゴ（栄養補助）
+    trn_titan_nut: `
+      <polygon points="8,7 28,7 26,22 18,29 10,22" fill="#fb923c"/>
+      <text x="18" y="21" text-anchor="middle" fill="#13181d" font-size="13" font-weight="900" font-family="${SANS}">T</text>
+      <text x="35" y="18" fill="#f8fafc" font-size="12.5" font-weight="900" letter-spacing="1.5" font-family="${SANS}">TITAN</text>
+      <text x="35" y="27.5" fill="#fb923c" font-size="6.4" font-weight="800" letter-spacing="1.9" font-family="${SANS}">NUTRITION</text>
+    `,
+    // 16. クレスト盾＋トラスト体（保険）
+    trn_aegis_ins: `
+      <path d="M18,5 L29,9 L27.5,21 C26.5,26.5 18,30.5 18,30.5 C18,30.5 9.5,26.5 8.5,21 L7,9 Z" fill="rgba(147,197,253,0.14)" stroke="#93c5fd" stroke-width="1.6"/>
+      <path d="M13.5,18 L17,21.5 L23,14" fill="none" stroke="#f8fafc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="36" y="17.5" fill="#f8fafc" font-size="11.2" font-weight="700" letter-spacing="1.8" font-family='${SERIF}'>AEGIS</text>
+      <text x="36" y="27" fill="#93c5fd" font-size="6.4" font-weight="700" letter-spacing="1.6" font-family="${SANS}">INSURANCE</text>
+    `,
+    // 17. スポーティな水滴＋斜体パルス（飲料）
+    trn_pulse_hyd: `
+      <path d="M17,5 C17,5 26,15 26,21 A9,9 0 0,1 8,21 C8,15 17,5 17,5 Z" fill="#38bdf8"/>
+      <polyline points="11,21 15,21 16.5,17 18.5,24 20,21 23,21" fill="none" stroke="#0c1118" stroke-width="1.8" stroke-linecap="round"/>
+      <text x="32" y="19" fill="#38bdf8" font-size="12.5" font-weight="900" font-style="italic" letter-spacing="0.8" font-family="${SANS}">PULSE</text>
+      <text x="33" y="27.5" fill="#e2e8f0" font-size="6.2" font-weight="700" letter-spacing="2.0" font-family="${SANS}">HYDRATION</text>
+    `,
+    // 18. 英国地方紙・エディトリアル枠（地域メディア）
+    trn_midland: `
+      <line x1="6" y1="6" x2="110" y2="6" stroke="#cbd5e1" stroke-width="1.6"/>
+      <line x1="6" y1="30" x2="110" y2="30" stroke="#cbd5e1" stroke-width="1.6"/>
+      <text x="58" y="19" text-anchor="middle" fill="#f8fafc" font-size="10.8" font-weight="700" letter-spacing="1.4" font-family='${SERIF}'>MIDLAND</text>
+      <text x="58" y="27.5" text-anchor="middle" fill="#60a5fa" font-size="6.3" font-weight="700" letter-spacing="2.4" font-family="${SANS}">PRESS &amp; PRINT</text>
+    `,
+
+    // ===== スタジアムスポンサー (5社) =====
+    // 19. 建築アーチ＋ゴールド王冠（不動産）
+    std_arena_grp: `
+      <path d="M10,27 A13,13 0 0,1 36,27" fill="none" stroke="#fbbf24" stroke-width="2.2"/>
+      <polygon points="19,11 23,6 27,11" fill="#fbbf24"/>
+      <text x="42" y="18" fill="#f8fafc" font-size="10.2" font-weight="800" letter-spacing="1.2" font-family="${SANS}">CROWN</text>
+      <text x="42" y="27.5" fill="#fbbf24" font-size="6.8" font-weight="700" letter-spacing="1.5" font-family="${SANS}">ARENA GRP</text>
+    `,
+    // 20. ハザードバー建設ブロック型（建設）
+    std_skyline: `
+      <rect x="4" y="6" width="108" height="24" rx="2" fill="rgba(250,204,21,0.08)" stroke="#facc15" stroke-width="1.2"/>
+      <rect x="10" y="15" width="4" height="11" fill="#94a3b8"/>
+      <rect x="16" y="10" width="5" height="16" fill="#facc15"/>
+      <rect x="23" y="13" width="4" height="13" fill="#cbd5e1"/>
+      <text x="33" y="18" fill="#f8fafc" font-size="10.5" font-weight="900" letter-spacing="1.2" font-family="${SANS}">SKYLINE</text>
+      <text x="33" y="26" fill="#facc15" font-size="6.0" font-weight="700" letter-spacing="1.6" font-family="${MONO}">CONSTRUCTION</text>
+    `,
+    // 21. 英国鉄道ラウンデル風（交通）
+    std_transit: `
+      <circle cx="20" cy="18" r="10.5" fill="none" stroke="#ef4444" stroke-width="3.2"/>
+      <rect x="6" y="15.2" width="28" height="5.6" rx="1" fill="#38bdf8"/>
+      <text x="38" y="17.5" fill="#f8fafc" font-size="10.4" font-weight="800" letter-spacing="0.9" font-family="${SANS}">ALBION</text>
+      <text x="38" y="27" fill="#f87171" font-size="6.8" font-weight="800" letter-spacing="1.5" font-family="${SANS}">RAIL &amp; TRANSIT</text>
+    `,
+    // 22. エンブレム盾＋太枠バッジ（警備）
+    std_royal_sec: `
+      <rect x="4" y="5" width="108" height="26" rx="4" fill="rgba(30,58,138,0.28)" stroke="#fbbf24" stroke-width="1.1"/>
+      <polygon points="18,9 26,12 24.5,22 18,27 11.5,22 10,12" fill="#fbbf24"/>
+      <circle cx="18" cy="17.5" r="2.6" fill="#1e3a8a"/>
+      <text x="32" y="17.5" fill="#f8fafc" font-size="9.6" font-weight="800" letter-spacing="1.0" font-family="${SANS}">ROYAL GUARD</text>
+      <text x="32" y="26" fill="#fbbf24" font-size="6.4" font-weight="700" letter-spacing="1.9" font-family="${SANS}">SECURITY</text>
+    `,
+    // 23. リバーウェーブ＋エレガントセリフ（商業開発）
+    std_thames_est: `
+      <text x="58" y="16.5" text-anchor="middle" fill="#f8fafc" font-size="11.0" font-weight="700" letter-spacing="2.4" font-family='${SERIF}'>THAMES</text>
+      <path d="M16,21.5 C32,18 46,25 58,21.5 C70,18 84,25 100,21.5" fill="none" stroke="#2ecc71" stroke-width="1.8" stroke-linecap="round"/>
+      <text x="58" y="31" text-anchor="middle" fill="#fbbf24" font-size="6.4" font-weight="700" letter-spacing="2.8" font-family="${SANS}">ESTATES</text>
+    `,
+
+    // ===== 公式パートナー (5社) =====
+    // 24. ミニマル幾何学ピラミッド＋ハイコントラスト（投資）
+    prt_zenith_cap: `
+      <polygon points="18,7 28,27 8,27" fill="none" stroke="#f8fafc" stroke-width="1.8"/>
+      <polygon points="18,14 23,24 13,24" fill="#38bdf8"/>
+      <text x="35" y="18" fill="#f8fafc" font-size="11.0" font-weight="700" letter-spacing="2.2" font-family="${SANS}">ZENITH</text>
+      <text x="35" y="27" fill="#94a3b8" font-size="6.4" font-weight="700" letter-spacing="2.4" font-family="${SANS}">CAPITAL</text>
+    `,
+    // 25. ネオン稲妻エナジードリンク系（飲料）
+    prt_velox_bev: `
+      <rect x="4" y="6" width="108" height="24" rx="3" fill="#0d1512" stroke="#4ade80" stroke-width="1.3"/>
+      <polygon points="21,8 12,19 18,19 16,28 26,16 20,16" fill="#4ade80"/>
+      <text x="32" y="22.5" fill="#f8fafc" font-size="13.5" font-weight="900" font-style="italic" letter-spacing="1.2" font-family="${SANS}">VELOX</text>
+      <text x="86" y="22" fill="#facc15" font-size="6.8" font-weight="900" font-style="italic" font-family="${SANS}">PWR</text>
+    `,
+    // 26. プリズム＆オーロラAIラボ（AI解析）
+    prt_aurora_tech: `
+      <polygon points="18,6 29,26 7,26" fill="none" stroke="#22d3ee" stroke-width="1.6"/>
+      <polygon points="18,12 24,23 12,23" fill="none" stroke="#c084fc" stroke-width="1.4"/>
+      <circle cx="18" cy="19.5" r="2.2" fill="#f8fafc"/>
+      <text x="35" y="18" fill="#f8fafc" font-size="10.8" font-weight="800" letter-spacing="1.6" font-family="${SANS}">AURORA</text>
+      <text x="35" y="27" fill="#c084fc" font-size="6.5" font-weight="700" letter-spacing="1.8" font-family="${MONO}">AI ANALYTICS</text>
+    `,
+    // 27. クラシック柱エンブレム銀行（銀行）
+    prt_harbor_bank: `
+      <polygon points="8,12 18,6 28,12" fill="#fbbf24"/>
+      <line x1="12" y1="14" x2="12" y2="25" stroke="#38bdf8" stroke-width="2"/>
+      <line x1="18" y1="14" x2="18" y2="25" stroke="#38bdf8" stroke-width="2"/>
+      <line x1="24" y1="14" x2="24" y2="25" stroke="#38bdf8" stroke-width="2"/>
+      <line x1="8" y1="27" x2="28" y2="27" stroke="#fbbf24" stroke-width="1.8"/>
+      <text x="35" y="17.5" fill="#f8fafc" font-size="10.4" font-weight="700" letter-spacing="1.2" font-family='${SERIF}'>HARBOR</text>
+      <text x="35" y="27" fill="#fbbf24" font-size="6.5" font-weight="700" letter-spacing="1.7" font-family="${SANS}">TRUST BANK</text>
+    `,
+    // 28. グローブ経線モビリティ（モビリティ）
+    prt_meridian_air: `
+      <circle cx="18" cy="18" r="10.5" fill="none" stroke="#60a5fa" stroke-width="1.6"/>
+      <ellipse cx="18" cy="18" rx="4.5" ry="10.5" fill="none" stroke="#f8fafc" stroke-width="1.2"/>
+      <line x1="7.5" y1="18" x2="28.5" y2="18" stroke="#f8fafc" stroke-width="1.2"/>
+      <text x="34" y="18" fill="#f8fafc" font-size="9.6" font-weight="800" letter-spacing="1.2" font-family="${SANS}">MERIDIAN</text>
+      <text x="34" y="27" fill="#60a5fa" font-size="6.2" font-weight="700" letter-spacing="1.8" font-family="${SANS}">MOBILITY</text>
+    `
   };
 
-  const entry = LOGOS[id];
-  const fallbackWords = String(rawName || 'PARTNER').toUpperCase().replace(/[^A-Z0-9 &]/g, '').trim().split(/\s+/);
-  const markText = entry ? entry.mark : (fallbackWords[0] || 'PARTNER').slice(0, 10);
-  const subText = entry ? entry.sub : (fallbackWords[1] || String(sectorHint || 'OFFICIAL').slice(0, 10)).toUpperCase();
-  const c1 = entry ? entry.c1 : '#2ecc71';
-  const c2 = entry ? entry.c2 : '#94a3b8';
-  const iconSvg = entry
-    ? entry.icon
-    : '<polygon points="18,6 29,18 18,30 7,18" fill="none" stroke="#2ecc71" stroke-width="2"/><circle cx="18" cy="18" r="3" fill="#94a3b8"/>';
+  const inner = CUSTOM_SVG[id];
+  if (inner) {
+    return `<svg viewBox="0 0 116 36" class="sponsor-brand-svg" data-sponsor-logo="${id}" role="img" aria-label="${rawName || id}">${inner.trim()}</svg>`;
+  }
 
+  const fallbackWords = String(rawName || 'PARTNER').toUpperCase().replace(/[^A-Z0-9 &]/g, '').trim().split(/\s+/);
+  const markText = (fallbackWords[0] || 'PARTNER').slice(0, 10);
+  const subText = (fallbackWords[1] || String(sectorHint || 'OFFICIAL').slice(0, 10)).toUpperCase();
   return `
     <svg viewBox="0 0 116 36" class="sponsor-brand-svg" role="img" aria-label="${markText}">
-      <rect x="0.5" y="0.5" width="115" height="35" rx="5" fill="rgba(255,255,255,0.025)" stroke="rgba(255,255,255,0.10)" stroke-width="1"/>
-      <g transform="translate(2, 0)">${iconSvg}</g>
-      <text x="38" y="16.5" fill="#f8fafc" font-size="10.2" font-weight="800" letter-spacing="0.45" font-family="system-ui, -apple-system, sans-serif">${markText}</text>
-      <text x="38" y="27.5" fill="${c1}" font-size="7.4" font-weight="700" letter-spacing="1.1" font-family="system-ui, -apple-system, sans-serif">${subText}</text>
-      <line x1="38" y1="19.5" x2="62" y2="19.5" stroke="${c2}" stroke-width="1" opacity="0.55"/>
+      <polygon points="18,7 28,18 18,29 8,18" fill="none" stroke="#2ecc71" stroke-width="1.8"/>
+      <circle cx="18" cy="18" r="2.8" fill="#94a3b8"/>
+      <text x="35" y="17.5" fill="#f8fafc" font-size="10.4" font-weight="800" letter-spacing="0.8" font-family="${SANS}">${markText}</text>
+      <text x="35" y="27" fill="#2ecc71" font-size="6.8" font-weight="700" letter-spacing="1.4" font-family="${SANS}">${subText}</text>
     </svg>
   `.trim();
 }
