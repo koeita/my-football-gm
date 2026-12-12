@@ -2338,15 +2338,16 @@ function getStadiumIllustrationSvg(stadiumId = 'heritage_ground', club = null, s
 }
 
 /**
- * 席ランク別の俯瞰座席マップSVGを生成する
+ * 席ランク別の俯瞰座席マップSVGを生成する（スタジアム固有の席配置・建築構造に準拠）
  */
 function getStadiumSeatingMapSvg(stadiumId = 'heritage_ground', club = null, zoneResults = [], activeZoneId = null) {
   const safeHex = (val, fallback) => (/^#[0-9a-fA-F]{3,8}$/.test(String(val || '').trim()) ? String(val).trim() : fallback);
   const primary = safeHex(club && club.primaryColor, '#2ecc71');
   const results = Array.isArray(zoneResults) ? zoneResults : [];
-  const resolvedActiveId = results.some(z => z && z.id === activeZoneId)
+  const hasZone = (id) => results.some(z => z && z.id === id && Number(z.capacity || 0) > 0);
+  const resolvedActiveId = hasZone(activeZoneId)
     ? activeZoneId
-    : ((results[0] && results[0].id) || 'goal');
+    : ((results[0] && results[0].id) || 'main');
 
   const getZoneInfo = (id, fallbackName) => {
     const found = results.find(z => z && z.id === id);
@@ -2357,7 +2358,8 @@ function getStadiumSeatingMapSvg(stadiumId = 'heritage_ground', club = null, zon
         priceText: '£--',
         capText: '--席',
         occText: '--%',
-        ratingColor: '#e6edf3'
+        ratingColor: '#e6edf3',
+        exists: false
       };
     }
     const ratingColor = found.ratingClass === 'accent-red'
@@ -2369,7 +2371,8 @@ function getStadiumSeatingMapSvg(stadiumId = 'heritage_ground', club = null, zon
       priceText: `£${found.price}`,
       capText: `${Number(found.capacity || 0).toLocaleString()}席`,
       occText: `${found.occupancyPct}%`,
-      ratingColor
+      ratingColor,
+      exists: Number(found.capacity || 0) > 0
     };
   };
 
@@ -2380,7 +2383,7 @@ function getStadiumSeatingMapSvg(stadiumId = 'heritage_ground', club = null, zon
 
   const isZoneActive = (id) => resolvedActiveId === id;
   const zoneFill = (id, baseColor) => (isZoneActive(id) ? primary : baseColor);
-  const zoneStroke = (id, baseStroke = 'rgba(255,255,255,0.22)') => (isZoneActive(id) ? '#2ecc71' : baseStroke);
+  const zoneStroke = (id, baseStroke = 'rgba(255,255,255,0.24)') => (isZoneActive(id) ? '#2ecc71' : baseStroke);
   const boxFill = (id) => (isZoneActive(id) ? '#232c26' : '#202429');
   const boxStroke = (id) => (isZoneActive(id) ? '#2ecc71' : 'rgba(255,255,255,0.18)');
   const boxStrokeWidth = (id) => (isZoneActive(id) ? '1.8' : '1');
@@ -2389,6 +2392,7 @@ function getStadiumSeatingMapSvg(stadiumId = 'heritage_ground', club = null, zon
   const titleColor = (id) => (isZoneActive(id) ? '#2ecc71' : '#cbd5e1');
 
   const renderCalloutBox = (info, x, y, w = 122, h = 48) => {
+    if (!info || !info.exists) return '';
     const cx = x + w / 2;
     return `
       <g class="seat-map-zone ${isZoneActive(info.id) ? 'is-active' : ''}" data-seat-zone="${info.id}" style="cursor:pointer;">
@@ -2400,8 +2404,156 @@ function getStadiumSeatingMapSvg(stadiumId = 'heritage_ground', club = null, zon
     `;
   };
 
+  const renderLeader = (id, points, dotX, dotY) => {
+    if (!hasZone(id)) return '';
+    return `
+      <g fill="none" stroke-width="${isZoneActive(id) ? '1.6' : '1.1'}">
+        <polyline points="${points}" stroke="${lineStroke(id)}" ${lineDash(id)}/>
+        <circle cx="${dotX}" cy="${dotY}" r="3.2" fill="${isZoneActive(id) ? '#2ecc71' : '#8b949e'}" stroke="#161a1e" stroke-width="1"/>
+      </g>
+    `;
+  };
+
+  const isBowl = ['modern_bowl', 'sky_arch_dome', 'grand_cathedral'].includes(stadiumId);
+  const isSingleStand = stadiumId === 'community_park';
+  const isFortress = stadiumId === 'compact_fortress';
+  const isHeritage = stadiumId === 'heritage_ground';
+  const isCounty = stadiumId === 'county_arena';
+  const isArchDome = stadiumId === 'sky_arch_dome';
+  const isCathedral = stadiumId === 'grand_cathedral';
+
+  let standsSvg = '';
+  let archDecorSvg = '';
+  let leaderSvg = '';
+
+  if (isSingleStand) {
+    // 1. コミュニティ・パーク：メインスタンド1面＋右隣クラブハウス特別席（他3面は芝生・低フェンス＋4隅照明ポール）
+    standsSvg = `
+      <rect x="76" y="74" width="188" height="86" rx="4" fill="rgba(30, 88, 46, 0.22)" stroke="rgba(255,255,255,0.14)" stroke-dasharray="3 3" stroke-width="1"/>
+      <g fill="#f39c12" opacity="0.85">
+        <circle cx="82" cy="80" r="2.2"/><circle cx="258" cy="80" r="2.2"/>
+        <circle cx="82" cy="156" r="2.2"/><circle cx="258" cy="156" r="2.2"/>
+      </g>
+      <g class="seat-map-zone ${isZoneActive('main') ? 'is-active' : ''}" data-seat-zone="main" style="cursor:pointer;">
+        <rect x="94" y="160" width="142" height="24" rx="3" fill="${zoneFill('main', '#293744')}" stroke="${zoneStroke('main')}" stroke-width="${isZoneActive('main') ? '1.8' : '1.1'}"/>
+        <line x1="98" y1="168" x2="232" y2="168" stroke="rgba(255,255,255,0.14)" stroke-width="0.9"/>
+        <line x1="98" y1="176" x2="232" y2="176" stroke="rgba(255,255,255,0.14)" stroke-width="0.9"/>
+      </g>
+      <g class="seat-map-zone ${isZoneActive('vip') ? 'is-active' : ''}" data-seat-zone="vip" style="cursor:pointer;">
+        <rect x="240" y="160" width="24" height="22" rx="2.5" fill="${zoneFill('vip', '#5c4119')}" stroke="${zoneStroke('vip', '#d4ac0d')}" stroke-width="${isZoneActive('vip') ? '1.8' : '1.1'}"/>
+      </g>
+    `;
+    leaderSvg = `
+      ${renderLeader('main', '128,216 146,216 146,174', 146, 174)}
+      ${renderLeader('vip', '252,192 252,172', 252, 172)}
+    `;
+  } else if (isBowl) {
+    // 6. モダン・ボウル / 7. スカイアーチ / 8. グランド・カテドラル：連続オーバルボウル＋ピッチ沿い四角内周
+    const vipW = isArchDome ? 84 : (isCathedral ? 78 : 70);
+    const vipX = Math.round(170 - vipW / 2);
+    const outerRx = isCathedral ? 120 : 114;
+    const outerRy = isCathedral ? 65 : 61;
+
+    archDecorSvg = `
+      <ellipse cx="170" cy="123" rx="${outerRx + 5}" ry="${outerRy + 4}" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="1"/>
+      ${isCathedral ? `
+        <ellipse cx="170" cy="123" rx="${outerRx - 11}" ry="${outerRy - 8}" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="0.9" pointer-events="none"/>
+        <g stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round">
+          <line x1="76" y1="74" x2="88" y2="84"/><line x1="84" y1="68" x2="94" y2="79"/>
+          <line x1="264" y1="74" x2="252" y2="84"/><line x1="256" y1="68" x2="246" y2="79"/>
+          <line x1="76" y1="172" x2="88" y2="162"/><line x1="84" y1="178" x2="94" y2="167"/>
+          <line x1="264" y1="172" x2="252" y2="162"/><line x1="256" y1="178" x2="246" y2="167"/>
+        </g>
+        <g fill="#fbbf24">
+          <circle cx="91" cy="81" r="2.6"/><circle cx="249" cy="81" r="2.6"/>
+          <circle cx="91" cy="165" r="2.6"/><circle cx="249" cy="165" r="2.6"/>
+        </g>
+      ` : ''}
+      ${isArchDome ? `
+        <path d="M 68 72 Q 36 123 68 174" fill="none" stroke="#cbd5e1" stroke-width="2.8" stroke-linecap="round" opacity="0.85"/>
+        <path d="M 68 72 Q 41 123 68 174" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="3 2"/>
+      ` : ''}
+    `;
+
+    standsSvg = `
+      <g class="seat-map-zone ${isZoneActive('back') ? 'is-active' : ''}" data-seat-zone="back" style="cursor:pointer;">
+        <path d="M 88 86 L 78 72 C 118 55 222 55 262 72 L 252 86 Z" fill="${zoneFill('back', '#2a394a')}" stroke="${zoneStroke('back')}" stroke-width="${isZoneActive('back') ? '1.8' : '1.1'}"/>
+      </g>
+      <g class="seat-map-zone ${isZoneActive('goal') ? 'is-active' : ''}" data-seat-zone="goal" style="cursor:pointer;">
+        <path d="M 88 88 L 76 74 C 52 98 52 148 76 172 L 88 158 Z" fill="${zoneFill('goal', '#2f3d4c')}" stroke="${zoneStroke('goal')}" stroke-width="${isZoneActive('goal') ? '1.8' : '1.1'}"/>
+        <path d="M 252 88 L 264 74 C 288 98 288 148 264 172 L 252 158 Z" fill="${zoneFill('goal', '#2f3d4c')}" stroke="${zoneStroke('goal')}" stroke-width="${isZoneActive('goal') ? '1.8' : '1.1'}"/>
+      </g>
+      <g class="seat-map-zone ${isZoneActive('main') ? 'is-active' : ''}" data-seat-zone="main" style="cursor:pointer;">
+        <path d="M 88 160 L 78 174 C 118 191 222 191 262 174 L 252 160 Z" fill="${zoneFill('main', '#293744')}" stroke="${zoneStroke('main')}" stroke-width="${isZoneActive('main') ? '1.8' : '1.1'}"/>
+      </g>
+      <g class="seat-map-zone ${isZoneActive('vip') ? 'is-active' : ''}" data-seat-zone="vip" style="cursor:pointer;">
+        <rect x="${vipX}" y="177" width="${vipW}" height="7.5" rx="2" fill="${zoneFill('vip', '#544018')}" stroke="${zoneStroke('vip', '#d4ac0d')}" stroke-width="${isZoneActive('vip') ? '1.8' : '1.1'}"/>
+      </g>
+    `;
+    leaderSvg = `
+      ${renderLeader('goal', '70,54 70,104', 70, 104)}
+      ${renderLeader('back', '212,30 186,30 186,72', 186, 72)}
+      ${renderLeader('main', '128,216 140,216 140,170', 140, 170)}
+      ${renderLeader('vip', '212,216 196,216 196,181', 196, 181)}
+    `;
+  } else {
+    // 2. バロウ / 3. カウンティ / 4. ヘリテージ / 5. コンパクト・フォートレス：4面独立四角スタンド＋4隅照明塔
+    const thick = isFortress ? 26 : (isHeritage || isCounty ? 23 : 19);
+    const gap = isFortress ? 2 : 4;
+    const topY = 90 - gap - thick;
+    const botY = 156 + gap;
+    const leftX = 94 - gap - (thick + 4);
+    const rightX = 246 + gap;
+    const sideW = thick + 4;
+    const hasTwoTiers = isCounty || isHeritage || isFortress;
+
+    archDecorSvg = `
+      <g fill="#f39c12" opacity="0.9">
+        <circle cx="${leftX + 5}" cy="${topY + 5}" r="2.8"/>
+        <circle cx="${rightX + sideW - 5}" cy="${topY + 5}" r="2.8"/>
+        <circle cx="${leftX + 5}" cy="${botY + thick - 5}" r="2.8"/>
+        <circle cx="${rightX + sideW - 5}" cy="${botY + thick - 5}" r="2.8"/>
+      </g>
+      ${isHeritage ? `
+        <rect x="94" y="${topY}" width="152" height="2.4" fill="#9c4a38" opacity="0.85"/>
+        <rect x="148" y="${botY + thick - 1}" width="44" height="5" rx="1" fill="#9c4a38" stroke="rgba(255,255,255,0.2)" stroke-width="0.8"/>
+      ` : ''}
+      ${isFortress ? `
+        <rect x="92" y="${topY - 2}" width="156" height="2" fill="${primary}" opacity="0.7"/>
+        <rect x="92" y="${botY + thick}" width="156" height="2" fill="${primary}" opacity="0.7"/>
+      ` : ''}
+    `;
+
+    standsSvg = `
+      <g class="seat-map-zone ${isZoneActive('back') ? 'is-active' : ''}" data-seat-zone="back" style="cursor:pointer;">
+        <rect x="94" y="${topY}" width="152" height="${thick}" rx="3" fill="${zoneFill('back', '#2a394a')}" stroke="${zoneStroke('back')}" stroke-width="${isZoneActive('back') ? '1.8' : '1.1'}"/>
+        ${hasTwoTiers ? `<line x1="98" y1="${topY + thick / 2}" x2="242" y2="${topY + thick / 2}" stroke="rgba(255,255,255,0.16)" stroke-width="0.9"/>` : ''}
+      </g>
+      <g class="seat-map-zone ${isZoneActive('goal') ? 'is-active' : ''}" data-seat-zone="goal" style="cursor:pointer;">
+        <rect x="${leftX}" y="84" width="${sideW}" height="78" rx="3" fill="${zoneFill('goal', '#2f3d4c')}" stroke="${zoneStroke('goal')}" stroke-width="${isZoneActive('goal') ? '1.8' : '1.1'}"/>
+        <rect x="${rightX}" y="84" width="${sideW}" height="78" rx="3" fill="${zoneFill('goal', '#2f3d4c')}" stroke="${zoneStroke('goal')}" stroke-width="${isZoneActive('goal') ? '1.8' : '1.1'}"/>
+        ${hasTwoTiers ? `
+          <line x1="${leftX + sideW / 2}" y1="88" x2="${leftX + sideW / 2}" y2="158" stroke="rgba(255,255,255,0.16)" stroke-width="0.9"/>
+          <line x1="${rightX + sideW / 2}" y1="88" x2="${rightX + sideW / 2}" y2="158" stroke="rgba(255,255,255,0.16)" stroke-width="0.9"/>
+        ` : ''}
+      </g>
+      <g class="seat-map-zone ${isZoneActive('main') ? 'is-active' : ''}" data-seat-zone="main" style="cursor:pointer;">
+        <rect x="94" y="${botY}" width="152" height="${thick}" rx="3" fill="${zoneFill('main', '#293744')}" stroke="${zoneStroke('main')}" stroke-width="${isZoneActive('main') ? '1.8' : '1.1'}"/>
+      </g>
+      <g class="seat-map-zone ${isZoneActive('vip') ? 'is-active' : ''}" data-seat-zone="vip" style="cursor:pointer;">
+        <rect x="136" y="${botY + thick - 7.5}" width="68" height="7" rx="1.8" fill="${zoneFill('vip', '#544018')}" stroke="${zoneStroke('vip', '#d4ac0d')}" stroke-width="${isZoneActive('vip') ? '1.8' : '1.1'}"/>
+      </g>
+    `;
+    leaderSvg = `
+      ${renderLeader('goal', `${leftX + sideW / 2},54 ${leftX + sideW / 2},94`, leftX + sideW / 2, 94)}
+      ${renderLeader('back', `212,30 186,30 186,${topY + thick / 2}`, 186, topY + thick / 2)}
+      ${renderLeader('main', `128,216 140,216 140,${botY + 7}`, 140, botY + 7)}
+      ${renderLeader('vip', `212,216 196,216 196,${botY + thick - 4}`, 196, botY + thick - 4)}
+    `;
+  }
+
   return `
-    <svg viewBox="0 0 340 246" class="commercial-seatmap-svg" role="img" aria-label="スタジアム座席配置マップ">
+    <svg viewBox="0 0 340 246" class="commercial-seatmap-svg" data-seatmap-stadium="${stadiumId}" role="img" aria-label="スタジアム座席配置マップ">
       <rect x="0" y="0" width="340" height="246" rx="6" fill="#161a1e"/>
 
       <!-- 薄いグリッド線 -->
@@ -2415,16 +2567,7 @@ function getStadiumSeatingMapSvg(stadiumId = 'heritage_ground', club = null, zon
         <line x1="0" y1="184" x2="340" y2="184"/>
       </g>
 
-      <!-- バックスタンド（上段） -->
-      <g class="seat-map-zone ${isZoneActive('back') ? 'is-active' : ''}" data-seat-zone="back" style="cursor:pointer;">
-        <rect x="94" y="64" width="152" height="22" rx="3" fill="${zoneFill('back', '#2a394a')}" stroke="${zoneStroke('back')}" stroke-width="${isZoneActive('back') ? '1.8' : '1.1'}"/>
-      </g>
-
-      <!-- ゴール裏（左右エンド） -->
-      <g class="seat-map-zone ${isZoneActive('goal') ? 'is-active' : ''}" data-seat-zone="goal" style="cursor:pointer;">
-        <rect x="62" y="82" width="28" height="82" rx="3" fill="${zoneFill('goal', '#2f3d4c')}" stroke="${zoneStroke('goal')}" stroke-width="${isZoneActive('goal') ? '1.8' : '1.1'}"/>
-        <rect x="250" y="82" width="28" height="82" rx="3" fill="${zoneFill('goal', '#2f3d4c')}" stroke="${zoneStroke('goal')}" stroke-width="${isZoneActive('goal') ? '1.8' : '1.1'}"/>
-      </g>
+      ${standsSvg}
 
       <!-- 中央ピッチ -->
       <rect x="94" y="90" width="152" height="66" rx="2" fill="#1e6b3a" stroke="rgba(255,255,255,0.45)" stroke-width="1"/>
@@ -2436,35 +2579,10 @@ function getStadiumSeatingMapSvg(stadiumId = 'heritage_ground', club = null, zon
       <rect x="94" y="108" width="14" height="30" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1"/>
       <rect x="232" y="108" width="14" height="30" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1"/>
 
-      <!-- VIPボックス（メインスタンド中央前面） -->
-      <g class="seat-map-zone ${isZoneActive('vip') ? 'is-active' : ''}" data-seat-zone="vip" style="cursor:pointer;">
-        <rect x="124" y="159" width="92" height="14" rx="2" fill="${zoneFill('vip', '#544018')}" stroke="${zoneStroke('vip', '#d4ac0d')}" stroke-width="${isZoneActive('vip') ? '1.8' : '1.1'}"/>
-      </g>
+      ${archDecorSvg}
+      ${leaderSvg}
 
-      <!-- メインスタンド（下段） -->
-      <g class="seat-map-zone ${isZoneActive('main') ? 'is-active' : ''}" data-seat-zone="main" style="cursor:pointer;">
-        <path d="M 94 159 L 120 159 L 120 176 L 220 176 L 220 159 L 246 159 L 246 183 L 94 183 Z" fill="${zoneFill('main', '#293744')}" stroke="${zoneStroke('main')}" stroke-width="${isZoneActive('main') ? '1.8' : '1.1'}"/>
-      </g>
-
-      <!-- 引き出し線 ＋ 終点丸点 -->
-      <g fill="none" stroke-width="${isZoneActive('goal') ? '1.6' : '1.1'}">
-        <polyline points="76,54 76,94" stroke="${lineStroke('goal')}" ${lineDash('goal')}/>
-        <circle cx="76" cy="94" r="3.2" fill="${isZoneActive('goal') ? '#2ecc71' : '#8b949e'}" stroke="#161a1e" stroke-width="1"/>
-      </g>
-      <g fill="none" stroke-width="${isZoneActive('back') ? '1.6' : '1.1'}">
-        <polyline points="212,30 186,30 186,74" stroke="${lineStroke('back')}" ${lineDash('back')}/>
-        <circle cx="186" cy="74" r="3.2" fill="${isZoneActive('back') ? '#2ecc71' : '#8b949e'}" stroke="#161a1e" stroke-width="1"/>
-      </g>
-      <g fill="none" stroke-width="${isZoneActive('main') ? '1.6' : '1.1'}">
-        <polyline points="128,216 144,216 144,179" stroke="${lineStroke('main')}" ${lineDash('main')}/>
-        <circle cx="144" cy="179" r="3.2" fill="${isZoneActive('main') ? '#2ecc71' : '#8b949e'}" stroke="#161a1e" stroke-width="1"/>
-      </g>
-      <g fill="none" stroke-width="${isZoneActive('vip') ? '1.6' : '1.1'}">
-        <polyline points="212,216 196,216 196,166" stroke="${lineStroke('vip')}" ${lineDash('vip')}/>
-        <circle cx="196" cy="166" r="3.2" fill="${isZoneActive('vip') ? '#2ecc71' : '#8b949e'}" stroke="#161a1e" stroke-width="1"/>
-      </g>
-
-      <!-- 4エリアのラベルボックス -->
+      <!-- 実在する席種のラベルボックス -->
       ${renderCalloutBox(goalInfo, 6, 6)}
       ${renderCalloutBox(backInfo, 212, 6)}
       ${renderCalloutBox(mainInfo, 6, 192)}
@@ -2472,4 +2590,3 @@ function getStadiumSeatingMapSvg(stadiumId = 'heritage_ground', club = null, zon
     </svg>
   `.trim();
 }
-

@@ -80,10 +80,13 @@ class TestStadium3DViewer(unittest.TestCase):
         """興行画面へのマウント・HUD切替・タブ/モーダル終了時アンマウントとCSSが揃っていること"""
         for sym in [
             'function syncCommercialStadium3dMount(',
+            'function syncCommercialTicket3dMount(',
+            'function buildCommercialSeatZoneBarHtml(',
             'data-stadium-3d-mount',
             "act === 'toggle-stadium-3d-mode'",
             'Stadium3DViewer.mount(',
             'Stadium3DViewer.unmount()',
+            'Stadium3DViewer.updateSeatMapState(',
         ]:
             self.assertIn(sym, self.main_js, f'Missing main.js hook: {sym}')
 
@@ -92,9 +95,14 @@ class TestStadium3DViewer(unittest.TestCase):
         self.assertNotIn('setTimeOfDay', self.stadium3d_js)
         self.assertIn('Mat_Seats', self.stadium3d_js)
         self.assertIn('Mat_Secondary', self.stadium3d_js)
+        self.assertIn('CUTAWAY_NODE_RE', self.stadium3d_js)
+        self.assertIn('buildSeatZoneOverlays', self.stadium3d_js)
+        self.assertIn('updateSeatMapState', self.stadium3d_js)
 
         for css_sym in [
             '.commercial-stadium-stage.is-3d-active .commercial-stadium-2d-layer',
+            '.commercial-seatmap-stage.is-3d-active .commercial-seatmap-2d-layer',
+            '.commercial-seat-zone-bar',
             '.stadium-3d-mount',
             '.stadium-3d-canvas',
             '.stadium-3d-hud',

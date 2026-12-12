@@ -2148,7 +2148,7 @@ const STADIUM_PRESETS = [
     merchDemandBonus: 0.96,
     vipToleranceBonus: -0.02,
     supporterGrowthBonus: 12,
-    seatShare: { goal: 0.42, back: 0.32, main: 0.22, vip: 0.04 },
+    seatShare: { goal: 0, back: 0, main: 0.94, vip: 0.06 },
     summary: '4部規模に最適な地域密着型グラウンド（固定3,500席・建設費£1.0M）。維持費が極めて低く満員の熱気を作りやすい設計です。'
   },
   {
