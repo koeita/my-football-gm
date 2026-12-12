@@ -852,12 +852,12 @@ def build_bowl_stadium(mats, cfg):
     # 3. Smooth curved ring roof + inner glass visor
     if cfg.get("mega_roof"):
         # grand_cathedral: wide open central aperture so 3-tier seating & floodlights shine clearly onto the pitch
-        roof_in_rx = inner_rx + 1.45
-        roof_in_ry = inner_ry + 1.10
-        roof_mid_rx = roof_in_rx + 1.35
-        roof_mid_ry = roof_in_ry + 1.05
-        roof_out_rx = outer_rx + facade_extra + 0.35
-        roof_out_ry = outer_ry + facade_extra + 0.35
+        roof_in_rx = inner_rx + 1.65
+        roof_in_ry = inner_ry + 1.25
+        roof_mid_rx = roof_in_rx + 1.25
+        roof_mid_ry = roof_in_ry + 0.95
+        roof_out_rx = outer_rx + facade_extra + 0.25
+        roof_out_ry = outer_ry + facade_extra + 0.25
     else:
         roof_in_rx = inner_rx - 0.20
         roof_in_ry = inner_ry - 0.15
@@ -870,14 +870,34 @@ def build_bowl_stadium(mats, cfg):
     z_out = height + 0.12
     thick = 0.26 if cfg.get("mega_roof") else 0.22
 
+    def dome_roof_radii(ang: float):
+        """
+        For sky_arch_dome (wembley_side_arch): smoothly flare/open the roof outer & inner
+        span toward the arch flank (-X side, cos(ang) < 0) so the roof opens toward the arch.
+        """
+        if cfg.get("wembley_side_arch"):
+            arch_side_factor = max(0.0, -math.cos(ang)) ** 1.35
+            flare_out = 1.45 * arch_side_factor
+            flare_in = -0.55 * arch_side_factor
+            return (
+                roof_in_rx + flare_in,
+                roof_in_ry + flare_in * 0.85,
+                roof_mid_rx + flare_out * 0.55,
+                roof_mid_ry + flare_out * 0.45,
+                roof_out_rx + flare_out,
+                roof_out_ry + flare_out * 0.85,
+            )
+        return roof_in_rx, roof_in_ry, roof_mid_rx, roof_mid_ry, roof_out_rx, roof_out_ry
+
     bm_rf = bmesh.new()
     uv_rf = bm_rf.loops.layers.uv.new("UVMap")
     ri_b, ri_t, rm_t, ro_t, ro_b = [], [], [], [], []
     for i in range(segs):
         ang = (i / segs) * math.tau
-        xi, yi = superellipse_pt(ang, roof_mid_rx, roof_mid_ry, power)
-        xm, ym = superellipse_pt(ang, (roof_mid_rx + roof_out_rx) * 0.5, (roof_mid_ry + roof_out_ry) * 0.5, power)
-        xo, yo = superellipse_pt(ang, roof_out_rx, roof_out_ry, power)
+        _, _, r_mx, r_my, r_ox, r_oy = dome_roof_radii(ang)
+        xi, yi = superellipse_pt(ang, r_mx, r_my, power)
+        xm, ym = superellipse_pt(ang, (r_mx + r_ox) * 0.5, (r_my + r_oy) * 0.5, power)
+        xo, yo = superellipse_pt(ang, r_ox, r_oy, power)
         zi = z_in - (z_in - z_out) * 0.18
         zm = z_in + 0.22
         ri_b.append(bm_rf.verts.new((xi, yi, zi - thick)))
@@ -903,8 +923,9 @@ def build_bowl_stadium(mats, cfg):
     vi_t, vm_t = [], []
     for i in range(segs):
         ang = (i / segs) * math.tau
-        xi, yi = superellipse_pt(ang, roof_in_rx, roof_in_ry, power)
-        xm, ym = superellipse_pt(ang, roof_mid_rx, roof_mid_ry, power)
+        r_ix, r_iy, r_mx, r_my, _, _ = dome_roof_radii(ang)
+        xi, yi = superellipse_pt(ang, r_ix, r_iy, power)
+        xm, ym = superellipse_pt(ang, r_mx, r_my, power)
         zm = z_in - (z_in - z_out) * 0.18
         vi_t.append(bm_vis.verts.new((xi, yi, z_in)))
         vm_t.append(bm_vis.verts.new((xm, ym, zm)))
@@ -917,16 +938,18 @@ def build_bowl_stadium(mats, cfg):
         truss_n = 32
         for i in range(truss_n):
             ang = (i / truss_n) * math.tau
-            xi, yi = superellipse_pt(ang, roof_in_rx, roof_in_ry, power)
-            xo, yo = superellipse_pt(ang, roof_out_rx, roof_out_ry, power)
+            r_ix, r_iy, _, _, r_ox, r_oy = dome_roof_radii(ang)
+            xi, yi = superellipse_pt(ang, r_ix, r_iy, power)
+            xo, yo = superellipse_pt(ang, r_ox, r_oy, power)
             add_tube_between(f"RoofTruss_{i}", (xi, yi, z_in + 0.12), (xo, yo, z_out + 0.16), 0.09, segs=6, mat=mats["steel"])
 
     bm_led = bmesh.new()
     l_pts = []
     for i in range(segs):
         ang = (i / segs) * math.tau
-        x1, y1 = superellipse_pt(ang, roof_in_rx + 0.12, roof_in_ry + 0.12, power)
-        x2, y2 = superellipse_pt(ang, roof_in_rx + 0.36, roof_in_ry + 0.36, power)
+        r_ix, r_iy, _, _, _, _ = dome_roof_radii(ang)
+        x1, y1 = superellipse_pt(ang, r_ix + 0.12, r_iy + 0.12, power)
+        x2, y2 = superellipse_pt(ang, r_ix + 0.36, r_iy + 0.36, power)
         l_pts.append((
             bm_led.verts.new((x1, y1, z_in - 0.18)),
             bm_led.verts.new((x1, y1, z_in - 0.02)),
@@ -939,13 +962,13 @@ def build_bowl_stadium(mats, cfg):
         bm_led.faces.new((l_pts[i][3], l_pts[j][3], l_pts[j][0], l_pts[i][0]))
     create_obj_from_bmesh("Roof_LED_Ring", bm_led, mats["lamp"], smooth=True)
 
-    # 7. sky_arch_dome: Wembley-style SIDE-EDGE lattice arch rotated 90 deg (spanning Y axis along goal-end flank)
+    # 7. sky_arch_dome: Wembley-style SIDE-EDGE lattice arch along the -X flank, opening roof toward arch
     if cfg.get("wembley_side_arch"):
         arch_segs = 40
         span_y = outer_ry + facade_extra + 1.4
         base_x = -(outer_rx * 0.42)
-        peak_x = -(outer_rx + 1.65)
-        peak_z = height + 9.0
+        peak_x = -(outer_rx + 2.45)
+        peak_z = height + 9.4
         base_z = 0.25
 
         pts_top, pts_bl, pts_br = [], [], []
@@ -974,45 +997,51 @@ def build_bowl_stadium(mats, cfg):
             if i % 2 == 0 and 5 <= i <= arch_segs - 5:
                 cy = pts_bl[i][1]
                 frac = max(-0.92, min(0.92, cy / roof_in_ry))
-                cx_in = -(max(0.04, 1.0 - abs(frac) ** power) ** (1.0 / power)) * roof_in_rx
-                add_tube_between(f"Arch_CableIn_{i}", pts_bl[i], (cx_in, cy * 0.90, z_in), 0.036, segs=5, mat=mats["steel"])
+                # Connect cleanly to the flared inner roof edge on the -X arch side
+                ang_approx = math.atan2(cy, -abs(peak_x))
+                r_ix_c, r_iy_c, _, _, _, _ = dome_roof_radii(ang_approx)
+                cx_in = -(max(0.04, 1.0 - abs(frac) ** power) ** (1.0 / power)) * r_ix_c
+                add_tube_between(f"Arch_CableIn_{i}", pts_bl[i], (cx_in, cy * 0.92, z_in), 0.036, segs=5, mat=mats["steel"])
 
-    # 8. grand_cathedral: 4 sculptural corner wing-pylons leaning inward above the slim roof to illuminate the pitch
+    # 8. grand_cathedral: 4 corner pylons outside the roof canopy with elevated floodlight heads (zero roof penetration)
     if cfg.get("corner_pylons"):
-        pylon_h = height + 4.8
+        pylon_h = height + 4.4
         for idx, ang_deg in enumerate((38, 142, 218, 322)):
             ang = math.radians(ang_deg)
             ca, sa = math.cos(ang), math.sin(ang)
-            px_bot, py_bot = superellipse_pt(ang, outer_rx + facade_extra + 1.15, outer_ry + facade_extra + 1.15, power)
-            px_top, py_top = superellipse_pt(ang, roof_in_rx + 1.15, roof_in_ry + 0.95, power)
+            # Keep both base and top outside the roof outer edge so the pylon never pierces the roof
+            px_bot, py_bot = superellipse_pt(ang, roof_out_rx + 0.85, roof_out_ry + 0.85, power)
+            px_top, py_top = superellipse_pt(ang, roof_out_rx + 0.35, roof_out_ry + 0.35, power)
 
             add_tube_between(
                 f"WingPylon_{idx}",
                 (px_bot, py_bot, 0.05),
                 (px_top, py_top, pylon_h),
-                0.82, 0.36, segs=8, mat=mats["steel"]
+                0.78, 0.34, segs=8, mat=mats["steel"]
             )
             add_tube_between(
                 f"WingPylonTrim_{idx}",
-                (px_bot + ca * 0.45, py_bot + sa * 0.45, 0.4),
-                (px_top + ca * 0.24, py_top + sa * 0.24, pylon_h - 0.3),
+                (px_bot + ca * 0.42, py_bot + sa * 0.42, 0.4),
+                (px_top + ca * 0.22, py_top + sa * 0.22, pylon_h - 0.3),
                 0.18, 0.11, segs=6, mat=mats["trim"]
             )
-            aim = (Vector((0, 0, 0.2)) - Vector((px_top, py_top, pylon_h))).normalized()
+            # Lamp head positioned clearly above the roof plane (z_in + 1.05) and angled down toward pitch
+            lamp_z = max(pylon_h + 0.15, z_in + 1.15)
+            aim = (Vector((0, 0, 0.2)) - Vector((px_top, py_top, lamp_z))).normalized()
             aim_z = math.atan2(aim.y, aim.x) - math.pi / 2
             add_box(
                 f"WingPylonLampFrame_{idx}",
                 2.3, 0.62, 0.95,
-                loc=(px_top, py_top, pylon_h + 0.12),
-                rot=(-0.50, 0.0, aim_z),
+                loc=(px_top, py_top, lamp_z),
+                rot=(-0.52, 0.0, aim_z),
                 mat=mats["dark_steel"],
                 bevel=0.06
             )
             add_box(
                 f"WingPylonLamp_{idx}",
                 2.05, 0.24, 0.72,
-                loc=(px_top + aim.x * 0.28, py_top + aim.y * 0.28, pylon_h - 0.02),
-                rot=(-0.50, 0.0, aim_z),
+                loc=(px_top + aim.x * 0.28, py_top + aim.y * 0.28, lamp_z - 0.02),
+                rot=(-0.52, 0.0, aim_z),
                 mat=mats["lamp"]
             )
 
