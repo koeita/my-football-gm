@@ -5158,28 +5158,47 @@ function calculateProjectedMatchdayCommercial(club, options = {}) {
     const priceRatio = price / Math.max(1, fairPrice);
     const tol = (stadium.facilityPriceTolerance || 0) + (tier.id === 'vip' ? (stadium.vipToleranceBonus || 0) : 0);
     const effectiveRatio = priceRatio / (1 + tol);
-    // 値下げによる動員増は最大+10%まで。総サポーター数を超えて客を呼ぶことはできない
-    const priceTurnoutMult = effectiveRatio <= 1
-      ? 1 + Math.min(0.10, (1 - effectiveRatio) * 0.25)
-      : Math.max(0.12, Math.pow(1 / effectiveRatio, tier.elasticity || 1.2));
 
-    const zoneTurnoutRate = clamp(baseTurnoutRate * priceTurnoutMult, 0.05, 0.98);
-    const attendance = clamp(Math.round(zonePotential * zoneTurnoutRate), 0, Math.min(zoneCapacity, zonePotential));
+    // 値下げによる動員増は最大+10%まで。値上げ時は弾力性＋割高域での買い控え（ボイコット）を反映
+    let priceTurnoutMult;
+    if (effectiveRatio <= 1) {
+      priceTurnoutMult = 1 + Math.min(0.10, (1 - effectiveRatio) * 0.25);
+    } else {
+      const effElasticity = (tier.elasticity || 1.2) + 0.35;
+      const baseDrop = Math.pow(1 / effectiveRatio, effElasticity);
+      const excessOver = Math.max(0, effectiveRatio - 1.15);
+      const boycottDrop = excessOver > 0 ? Math.exp(-excessOver * 2.4) : 1.0;
+      priceTurnoutMult = Math.max(0.06, baseDrop * boycottDrop);
+    }
+
+    // サポーター総数が収容数を大きく上回る場合でも、超過分の穴埋めクッションは圧縮して「何をしても満員」を防ぐ
+    const effectivePotential = zonePotential > zoneCapacity
+      ? Math.round(zoneCapacity + Math.min(zoneCapacity * 0.22, (zonePotential - zoneCapacity) * 0.32))
+      : zonePotential;
+
+    // 強気後半〜割高域（effectiveRatio > 1.12）では買い控え・ボイコットにより収容率自体にも上限がかかる
+    const overpriceFillCap = effectiveRatio > 1.12
+      ? clamp(1.0 - Math.pow(effectiveRatio - 1.12, 1.2) * 1.45, 0.14, 0.95)
+      : 1.0;
+    const effectiveCap = Math.max(1, Math.round(zoneCapacity * overpriceFillCap));
+
+    const zoneTurnoutRate = clamp(baseTurnoutRate * priceTurnoutMult, 0.04, 0.98);
+    const attendance = clamp(Math.round(effectivePotential * zoneTurnoutRate), 0, Math.min(effectiveCap, zonePotential));
     const occupancyPct = Math.round((attendance / Math.max(1, zoneCapacity)) * 100);
     const revenueK = Math.round((attendance * price) / 1000);
 
     let ratingLabel = '適正';
     let ratingClass = 'accent-green';
     let zoneMood = 4;
-    if (priceRatio <= 0.88) {
+    if (effectiveRatio <= 0.88) {
       ratingLabel = '良心的';
       ratingClass = 'accent-green';
       zoneMood = 14;
-    } else if (priceRatio <= 1.08) {
+    } else if (effectiveRatio <= 1.08) {
       ratingLabel = '適正';
       ratingClass = 'accent-green';
       zoneMood = 5;
-    } else if (priceRatio <= 1.25) {
+    } else if (effectiveRatio <= 1.22) {
       ratingLabel = '強気';
       ratingClass = 'accent-gold';
       zoneMood = -10;

@@ -26632,19 +26632,6 @@ button.hof-record-name {
   color: #6ee7b7;
 }
 
-.stadium-3d-hint {
-  position: absolute;
-  left: 8px;
-  bottom: 7px;
-  z-index: 2;
-  font-size: 10px;
-  color: rgba(230, 237, 243, 0.72);
-  background: rgba(15, 21, 29, 0.62);
-  padding: 2px 7px;
-  border-radius: 3px;
-  pointer-events: none;
-  white-space: nowrap;
-}
 
 .commercial-stadium-stage .commercial-stadium-img {
   width: 100%;
