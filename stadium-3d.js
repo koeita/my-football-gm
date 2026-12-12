@@ -48,7 +48,8 @@ const Stadium3DViewer = (() => {
   let activeMode = 'preview'; // 'preview' | 'seatmap'
 
   // 座席マップ3D状態
-  let seatZoneRegistry = {}; // { [zoneId]: { fillMats: [], edgeMats: [], meshes: [] } }
+  let seatZoneRegistry = {}; // { [zoneId]: { fillMats: [], edgeMats: [], meshes: [], crowdMeshes: [], totalSlots: 0, visibleSlots: 0 } }
+  let seatZoneFocus = {}; // { [zoneId]: { x, y, z, radius, theta, phi } }
   let seatZoneHitMeshes = [];
   let activeSeatZoneId = null;
   let activeSeatZones = [];
@@ -63,6 +64,12 @@ const Stadium3DViewer = (() => {
   let targetPhi = 0.94;
   let camRadius = 38;
   let targetRadius = 38;
+  let camLookAtX = 0;
+  let camLookAtY = 2.2;
+  let camLookAtZ = 0;
+  let targetLookAtX = 0;
+  let targetLookAtY = 2.2;
+  let targetLookAtZ = 0;
   let velTheta = 0;
   let userManualOrbit = false;
   let isDragging = false;
@@ -444,12 +451,12 @@ const Stadium3DViewer = (() => {
 
   function registerSeatZoneMesh(THREE, parentGroup, zoneId, geo, renderOrder) {
     const fillMat = new THREE.MeshStandardMaterial({
-      color: 0x2ecc71,
-      emissive: 0x2ecc71,
-      emissiveIntensity: 0.45,
+      color: zoneId === 'vip' ? 0xfbbf24 : 0x2ecc71,
+      emissive: zoneId === 'vip' ? 0xfbbf24 : 0x2ecc71,
+      emissiveIntensity: 0.35,
       transparent: true,
-      opacity: 0.28,
-      roughness: 0.35,
+      opacity: 0.02,
+      roughness: 0.4,
       metalness: 0.1,
       depthWrite: false,
       side: THREE.DoubleSide
@@ -461,16 +468,16 @@ const Stadium3DViewer = (() => {
 
     const edgesGeo = new THREE.EdgesGeometry(geo, 22);
     const edgeMat = new THREE.LineBasicMaterial({
-      color: 0x2ecc71,
+      color: zoneId === 'vip' ? 0xfbbf24 : 0x94a3b8,
       transparent: true,
-      opacity: 0.85
+      opacity: 0.22
     });
     const edgeLines = new THREE.LineSegments(edgesGeo, edgeMat);
     edgeLines.renderOrder = (renderOrder || 2) + 1;
     parentGroup.add(edgeLines);
 
     if (!seatZoneRegistry[zoneId]) {
-      seatZoneRegistry[zoneId] = { fillMats: [], edgeMats: [], meshes: [] };
+      seatZoneRegistry[zoneId] = { fillMats: [], edgeMats: [], meshes: [], crowdMeshes: [], totalSlots: 0, visibleSlots: 0 };
     }
     seatZoneRegistry[zoneId].fillMats.push(fillMat);
     seatZoneRegistry[zoneId].edgeMats.push(edgeMat);
@@ -478,13 +485,118 @@ const Stadium3DViewer = (() => {
     seatZoneHitMeshes.push(mesh);
   }
 
+  function createSeededRng(seedNum) {
+    let s = (seedNum >>> 0) || 123456789;
+    return () => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  function addCrowdMeeplesForZone(THREE, parentGroup, zoneId, slots, primaryColor, secondaryColor) {
+    if (!slots || slots.length === 0 || typeof THREE.InstancedMesh !== 'function') return;
+
+    // 決定論的にシャッフル（中央・前列ほど先に埋まりやすい重み付き）
+    const rng = createSeededRng(zoneId.charCodeAt(0) * 997 + slots.length * 31);
+    const ordered = slots.map((slot) => ({
+      ...slot,
+      score: (slot.priority || 0.5) * 0.45 + rng() * 0.55
+    })).sort((a, b) => a.score - b.score);
+
+    const count = ordered.length;
+    const isVip = zoneId === 'vip';
+    const scale = isVip ? 1.12 : 1.0;
+
+    // 人のコマ（ポーン型）：胴体（テーパード円柱）＋頭部（球）
+    const bodyGeo = new THREE.CylinderGeometry(0.085 * scale, 0.145 * scale, 0.34 * scale, 8);
+    bodyGeo.translate(0, 0.17 * scale, 0);
+    const headGeo = new THREE.SphereGeometry(0.095 * scale, 8, 6);
+    headGeo.translate(0, 0.41 * scale, 0);
+
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.52,
+      metalness: isVip ? 0.18 : 0.06
+    });
+    const headMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.62,
+      metalness: 0.04
+    });
+
+    const bodyMesh = new THREE.InstancedMesh(bodyGeo, bodyMat, count);
+    const headMesh = new THREE.InstancedMesh(headGeo, headMat, count);
+    bodyMesh.castShadow = false;
+    bodyMesh.receiveShadow = true;
+    headMesh.castShadow = false;
+    headMesh.receiveShadow = true;
+
+    const dummy = new THREE.Object3D();
+    const tmpColor = new THREE.Color();
+    const skinTones = [0xf2d2b6, 0xe8be9b, 0xd4a37a, 0xf7dec6, 0xc9966f];
+    const casualColors = [0xe2e8f0, 0x94a3b8, 0x475569, 0x334155, 0xcbd5e1];
+    const vipBodyColors = [0xfbbf24, 0xfde68a, 0xd97706, 0xe2e8f0, 0x1e293b];
+
+    for (let i = 0; i < count; i++) {
+      const slot = ordered[i];
+      const jitterX = (rng() - 0.5) * 0.08;
+      const jitterZ = (rng() - 0.5) * 0.08;
+      const hScale = 0.90 + rng() * 0.22;
+      dummy.position.set(slot.x + jitterX, slot.y, slot.z + jitterZ);
+      dummy.rotation.set(0, slot.rotY || 0, 0);
+      dummy.scale.set(1, hScale, 1);
+      dummy.updateMatrix();
+      bodyMesh.setMatrixAt(i, dummy.matrix);
+      headMesh.setMatrixAt(i, dummy.matrix);
+
+      if (typeof bodyMesh.setColorAt === 'function') {
+        if (isVip) {
+          tmpColor.setHex(vipBodyColors[Math.floor(rng() * vipBodyColors.length)]);
+        } else {
+          const r = rng();
+          if (r < 0.56) {
+            tmpColor.copy(primaryColor).offsetHSL(0, 0, (rng() - 0.5) * 0.10);
+          } else if (r < 0.72) {
+            tmpColor.copy(secondaryColor).offsetHSL(0, 0, (rng() - 0.5) * 0.08);
+          } else {
+            tmpColor.setHex(casualColors[Math.floor(rng() * casualColors.length)]);
+          }
+        }
+        bodyMesh.setColorAt(i, tmpColor);
+      }
+
+      if (typeof headMesh.setColorAt === 'function') {
+        tmpColor.setHex(skinTones[Math.floor(rng() * skinTones.length)]);
+        headMesh.setColorAt(i, tmpColor);
+      }
+    }
+
+    bodyMesh.instanceMatrix.needsUpdate = true;
+    headMesh.instanceMatrix.needsUpdate = true;
+    if (bodyMesh.instanceColor) bodyMesh.instanceColor.needsUpdate = true;
+    if (headMesh.instanceColor) headMesh.instanceColor.needsUpdate = true;
+
+    parentGroup.add(bodyMesh);
+    parentGroup.add(headMesh);
+
+    if (!seatZoneRegistry[zoneId]) {
+      seatZoneRegistry[zoneId] = { fillMats: [], edgeMats: [], meshes: [], crowdMeshes: [], totalSlots: 0, visibleSlots: 0 };
+    }
+    seatZoneRegistry[zoneId].crowdMeshes.push(bodyMesh, headMesh);
+    seatZoneRegistry[zoneId].totalSlots = count;
+    seatZoneRegistry[zoneId].visibleSlots = count;
+  }
+
   function buildSeatZoneOverlays(THREE, root, model, opts) {
     seatZoneRegistry = {};
+    seatZoneFocus = {};
     seatZoneHitMeshes = [];
 
     const zones = Array.isArray(opts && opts.zones) ? opts.zones : [];
     const hasZone = (id) => zones.some((z) => z && z.id === id && Number(z.capacity || 0) > 0);
     const stadiumId = (opts && opts.stadiumId) || 'heritage_ground';
+    const primaryColor = new THREE.Color(parseSafeColor(opts && opts.primaryColor, '#2ecc71'));
+    const secondaryColor = new THREE.Color(parseSafeColor(opts && opts.secondaryColor, '#f39c12'));
 
     // ピッチ・スタンド・クラブハウスの実座標を計測
     const pitchBox = new THREE.Box3();
@@ -516,7 +628,6 @@ const Stadium3DViewer = (() => {
     const pMaxZ = hasPitch ? pitchBox.max.z : 4.3;
     const pitchY = hasPitch ? pitchBox.max.y : 0.9;
     const pw = Math.max(4, pMaxX - pMinX);
-    const pd = Math.max(3, pMaxZ - pMinZ);
 
     const sTopY = hasStand ? Math.max(pitchY + 1.2, standBox.max.y) : pitchY + 3.4;
     const sMaxZ = hasStand ? Math.max(pMaxZ + 1.8, standBox.max.z) : pMaxZ + 3.6;
@@ -527,9 +638,12 @@ const Stadium3DViewer = (() => {
     const overlayGroup = new THREE.Group();
     overlayGroup.name = 'SeatZoneOverlays';
 
-    const yLow = pitchY + 0.32;
-    const yHigh = sTopY + 0.22;
+    const yLow = pitchY + 0.30;
+    const yHigh = sTopY + 0.14;
     const nearGap = 0.65;
+    const zSpanMain = Math.max(1.2, sMaxZ - (pMaxZ + nearGap));
+    const vipHalfW = pw * (stadiumId === 'sky_arch_dome' ? 0.24 : 0.20);
+    const hasInlineVip = hasZone('vip') && !(stadiumId === 'community_park' && hasClubhouse);
 
     // 1. メインスタンド（+Z 手前側）
     if (hasZone('main')) {
@@ -537,76 +651,186 @@ const Stadium3DViewer = (() => {
         THREE,
         pMinX - 0.15, pMaxX + 0.15,
         pMaxZ + nearGap, sMaxZ - 0.15,
-        yLow, yHigh, 0.24
+        yLow, yHigh, 0.18
       );
       registerSeatZoneMesh(THREE, overlayGroup, 'main', geo, 2);
+
+      // メインスタンドの観客コマスロット（VIPが占有する最上段中央は避ける）
+      const mainSlots = [];
+      const rows = stadiumId === 'community_park' ? 4 : 6;
+      const cols = 22;
+      for (let r = 0; r < rows; r++) {
+        const tf = (r + 0.45) / rows;
+        const z = pMaxZ + nearGap + 0.15 + (zSpanMain - 0.45) * tf;
+        const y = yLow + (yHigh - yLow) * tf + 0.12;
+        for (let c = 0; c < cols; c++) {
+          const cf = (c + 0.5) / cols;
+          const x = (pMinX + 0.25) + (pw - 0.50) * cf;
+          if (hasInlineVip && tf >= 0.74 && Math.abs(x) <= vipHalfW + 0.25) continue;
+          const centerBias = Math.abs(cf - 0.5) * 1.4;
+          mainSlots.push({ x, y, z, rotY: Math.PI, priority: centerBias * 0.6 + tf * 0.4 });
+        }
+      }
+      addCrowdMeeplesForZone(THREE, overlayGroup, 'main', mainSlots, primaryColor, secondaryColor);
+      seatZoneFocus.main = {
+        x: 0,
+        y: (yLow + yHigh) * 0.52,
+        z: pMaxZ + nearGap + zSpanMain * 0.45,
+        radius: 17.5,
+        theta: Math.PI * 0.86,
+        phi: 0.84
+      };
     }
 
     // 2. バックスタンド（-Z 奥側）
     if (hasZone('back')) {
+      const zSpanBack = Math.max(1.2, (pMinZ - nearGap) - sMinZ);
       const geo = createSlopedZoneGeometry(
         THREE,
         pMinX - 0.15, pMaxX + 0.15,
         pMinZ - nearGap, sMinZ + 0.15,
-        yLow, yHigh, 0.24
+        yLow, yHigh, 0.18
       );
       registerSeatZoneMesh(THREE, overlayGroup, 'back', geo, 2);
+
+      const backSlots = [];
+      const rows = 6;
+      const cols = 22;
+      for (let r = 0; r < rows; r++) {
+        const tf = (r + 0.45) / rows;
+        const z = (pMinZ - nearGap - 0.15) - (zSpanBack - 0.45) * tf;
+        const y = yLow + (yHigh - yLow) * tf + 0.12;
+        for (let c = 0; c < cols; c++) {
+          const cf = (c + 0.5) / cols;
+          const x = (pMinX + 0.25) + (pw - 0.50) * cf;
+          const centerBias = Math.abs(cf - 0.5) * 1.4;
+          backSlots.push({ x, y, z, rotY: 0, priority: centerBias * 0.6 + tf * 0.4 });
+        }
+      }
+      addCrowdMeeplesForZone(THREE, overlayGroup, 'back', backSlots, primaryColor, secondaryColor);
+      seatZoneFocus.back = {
+        x: 0,
+        y: (yLow + yHigh) * 0.52,
+        z: (pMinZ - nearGap) - zSpanBack * 0.45,
+        radius: 17.5,
+        theta: Math.PI * 0.14,
+        phi: 0.84
+      };
     }
 
     // 3. ゴール裏（-X 左 & +X 右の両エンド）
     if (hasZone('goal')) {
+      const xSpanW = Math.max(1.2, (pMinX - nearGap) - sMinX);
+      const xSpanE = Math.max(1.2, sMaxX - (pMaxX + nearGap));
       const geoWest = createSlopedZoneGeometryX(
         THREE,
         pMinZ - 0.15, pMaxZ + 0.15,
         pMinX - nearGap, sMinX + 0.15,
-        yLow, yHigh * 0.96, 0.24
+        yLow, yHigh * 0.96, 0.18
       );
       const geoEast = createSlopedZoneGeometryX(
         THREE,
         pMinZ - 0.15, pMaxZ + 0.15,
         pMaxX + nearGap, sMaxX - 0.15,
-        yLow, yHigh * 0.96, 0.24
+        yLow, yHigh * 0.96, 0.18
       );
       registerSeatZoneMesh(THREE, overlayGroup, 'goal', geoWest, 2);
       registerSeatZoneMesh(THREE, overlayGroup, 'goal', geoEast, 2);
+
+      const goalSlots = [];
+      const rows = 5;
+      const cols = 15;
+      const pd = Math.max(3, pMaxZ - pMinZ);
+      for (let side = -1; side <= 1; side += 2) {
+        const span = side < 0 ? xSpanW : xSpanE;
+        for (let r = 0; r < rows; r++) {
+          const tf = (r + 0.45) / rows;
+          const x = side < 0
+            ? (pMinX - nearGap - 0.15) - (span - 0.45) * tf
+            : (pMaxX + nearGap + 0.15) + (span - 0.45) * tf;
+          const y = yLow + (yHigh * 0.96 - yLow) * tf + 0.12;
+          for (let c = 0; c < cols; c++) {
+            const cf = (c + 0.5) / cols;
+            const z = (pMinZ + 0.25) + (pd - 0.50) * cf;
+            const centerBias = Math.abs(cf - 0.5) * 1.4;
+            goalSlots.push({ x, y, z, rotY: side < 0 ? Math.PI / 2 : -Math.PI / 2, priority: centerBias * 0.55 + tf * 0.45 });
+          }
+        }
+      }
+      addCrowdMeeplesForZone(THREE, overlayGroup, 'goal', goalSlots, primaryColor, secondaryColor);
+      seatZoneFocus.goal = {
+        x: (pMinX - nearGap) - xSpanW * 0.42,
+        y: (yLow + yHigh) * 0.50,
+        z: 0,
+        radius: 17.5,
+        theta: Math.PI * 0.56,
+        phi: 0.84
+      };
     }
 
-    // 4. VIPボックス（community_park は右手前クラブハウス、その他はメイン中央の特等席帯）
+    // 4. VIPボックス（community_park は右手前クラブハウス、その他はメイン中央・最上段1列のみ）
     if (hasZone('vip')) {
       if (stadiumId === 'community_park' && hasClubhouse) {
         const cSize = new THREE.Vector3();
         const cCenter = new THREE.Vector3();
         clubhouseBox.getSize(cSize);
         clubhouseBox.getCenter(cCenter);
-        const boxGeo = new THREE.BoxGeometry(cSize.x + 0.45, cSize.y + 0.45, cSize.z + 0.45);
-        boxGeo.translate(cCenter.x, cCenter.y + 0.12, cCenter.z);
+        const boxGeo = new THREE.BoxGeometry(cSize.x + 0.35, cSize.y + 0.35, cSize.z + 0.35);
+        boxGeo.translate(cCenter.x, cCenter.y + 0.10, cCenter.z);
         registerSeatZoneMesh(THREE, overlayGroup, 'vip', boxGeo, 4);
+
+        const vipSlots = [];
+        const cols = 8;
+        for (let c = 0; c < cols; c++) {
+          const cf = (c + 0.5) / cols;
+          const x = (cCenter.x - cSize.x * 0.42) + cSize.x * 0.84 * cf;
+          vipSlots.push({ x, y: clubhouseBox.min.y + 0.25, z: clubhouseBox.min.z - 0.35, rotY: Math.PI, priority: Math.abs(cf - 0.5) });
+        }
+        addCrowdMeeplesForZone(THREE, overlayGroup, 'vip', vipSlots, primaryColor, secondaryColor);
+        seatZoneFocus.vip = {
+          x: cCenter.x,
+          y: cCenter.y + 0.3,
+          z: cCenter.z,
+          radius: 14.0,
+          theta: Math.PI * 0.24,
+          phi: 0.82
+        };
       } else {
-        const vipHalfW = pw * (stadiumId === 'sky_arch_dome' ? 0.34 : 0.28);
-        const zSpan = Math.max(1.2, (sMaxZ - (pMaxZ + nearGap)));
-        const vipZNear = pMaxZ + nearGap + zSpan * 0.18;
-        const vipZFar = pMaxZ + nearGap + zSpan * 0.68;
-        const vipYNear = yLow + (yHigh - yLow) * 0.18 + 0.32;
-        const vipYFar = yLow + (yHigh - yLow) * 0.68 + 0.32;
+        // メインスタンド真ん中・上段1列のみのスリムなVIPボックス
+        const vipZNear = pMaxZ + nearGap + zSpanMain * 0.78;
+        const vipZFar = pMaxZ + nearGap + zSpanMain * 0.96;
+        const vipYNear = yLow + (yHigh - yLow) * 0.78 + 0.14;
+        const vipYFar = yHigh + 0.16;
         const vipGeo = createSlopedZoneGeometry(
           THREE,
           -vipHalfW, vipHalfW,
           vipZNear, vipZFar,
-          vipYNear, vipYFar, 0.34
+          vipYNear, vipYFar, 0.22
         );
         registerSeatZoneMesh(THREE, overlayGroup, 'vip', vipGeo, 4);
+
+        const vipSlots = [];
+        const vipCols = 14;
+        const vipRowZ = (vipZNear + vipZFar) * 0.5;
+        const vipRowY = (vipYNear + vipYFar) * 0.5 + 0.16;
+        for (let c = 0; c < vipCols; c++) {
+          const cf = (c + 0.5) / vipCols;
+          const x = -vipHalfW + 0.22 + (vipHalfW * 2 - 0.44) * cf;
+          vipSlots.push({ x, y: vipRowY, z: vipRowZ, rotY: Math.PI, priority: Math.abs(cf - 0.5) * 1.5 });
+        }
+        addCrowdMeeplesForZone(THREE, overlayGroup, 'vip', vipSlots, primaryColor, secondaryColor);
+        seatZoneFocus.vip = {
+          x: 0,
+          y: vipRowY + 0.2,
+          z: vipRowZ,
+          radius: 13.5,
+          theta: Math.PI * 0.94,
+          phi: 0.82
+        };
       }
     }
 
     root.add(overlayGroup);
-  }
-
-  function getZoneThemeColorHex(zone) {
-    if (!zone) return 0x2ecc71;
-    if (zone.ratingClass === 'accent-red') return 0xef4444;
-    if (zone.ratingClass === 'accent-gold') return 0xf59e0b;
-    if (zone.id === 'vip') return 0xfbbf24;
-    return 0x2ecc71;
   }
 
   function applySeatZoneVisuals(pulsePhase) {
@@ -616,68 +840,66 @@ const Stadium3DViewer = (() => {
     (activeSeatZones || []).forEach((z) => {
       if (z && z.id) zoneMap[z.id] = z;
     });
+    const primaryHex = parseSafeColor(activeState && activeState.primaryColor, '#2ecc71');
+    const primaryInt = new window.THREE.Color(primaryHex).getHex();
 
     Object.keys(seatZoneRegistry).forEach((zoneId) => {
       const entry = seatZoneRegistry[zoneId];
       const info = zoneMap[zoneId];
       const isActive = zoneId === activeSeatZoneId;
-      const occ = info ? Math.max(0.12, Math.min(1.0, Number(info.occupancyPct || 0) / 100)) : 0.7;
-      const hex = getZoneThemeColorHex(info);
+      const occRatio = info ? Math.max(0, Math.min(1, Number(info.occupancyPct || 0) / 100)) : 0.7;
 
+      // 観客の埋まり具合は「人のコマ（InstancedMesh）」の表示数で表現
+      if (entry.crowdMeshes && entry.crowdMeshes.length > 0 && entry.totalSlots > 0) {
+        const visibleCount = occRatio <= 0 ? 0 : Math.max(1, Math.min(entry.totalSlots, Math.round(entry.totalSlots * occRatio)));
+        entry.visibleSlots = visibleCount;
+        entry.crowdMeshes.forEach((im) => {
+          im.count = visibleCount;
+        });
+      }
+
+      // オーバーレイ色は埋まり具合ではなく「選択中ゾーンの控えめなガイド枠」のみ
+      const accentHex = zoneId === 'vip' ? 0xfbbf24 : primaryInt;
       entry.fillMats.forEach((m) => {
-        m.color.setHex(hex);
-        m.emissive.setHex(hex);
+        m.color.setHex(accentHex);
+        m.emissive.setHex(accentHex);
         if (isActive) {
-          m.opacity = 0.36 + occ * 0.20 + pulse * 0.08;
-          m.emissiveIntensity = 0.72 + pulse * 0.32;
+          m.opacity = 0.11 + pulse * 0.05;
+          m.emissiveIntensity = 0.45 + pulse * 0.20;
         } else {
-          // 非選択ゾーンは稼働率が高いほど鮮やか、空席過多だと控えめ
-          m.opacity = 0.10 + occ * 0.20;
-          m.emissiveIntensity = 0.18 + occ * 0.28;
+          m.opacity = 0.015;
+          m.emissiveIntensity = 0.05;
         }
       });
 
       entry.edgeMats.forEach((m) => {
-        m.color.setHex(isActive ? 0xffffff : hex);
-        m.opacity = isActive ? (0.85 + pulse * 0.15) : (0.30 + occ * 0.35);
+        m.color.setHex(isActive ? (zoneId === 'vip' ? 0xfde68a : 0xffffff) : accentHex);
+        m.opacity = isActive ? (0.78 + pulse * 0.20) : 0.18;
       });
     });
   }
 
   function focusCameraOnSeatZone(zoneId, immediate) {
     if (activeMode !== 'seatmap') return;
-    const stadiumId = activeState && activeState.stadiumId;
-    let nextTheta = Math.PI * 0.84;
-    let nextPhi = 0.82;
+    const focus = seatZoneFocus[zoneId] || seatZoneFocus.main || {
+      x: 0, y: 1.8, z: 0, radius: 19.0, theta: Math.PI * 0.86, phi: 0.84
+    };
 
-    if (zoneId === 'main') {
-      // +Z側メインスタンドの座席面を奥側斜めから見下ろす
-      nextTheta = Math.PI * 0.84;
-      nextPhi = 0.82;
-    } else if (zoneId === 'back') {
-      // -Z側バックスタンドの座席面を手前斜めから見下ろす
-      nextTheta = Math.PI * 0.16;
-      nextPhi = 0.82;
-    } else if (zoneId === 'goal') {
-      // 左右ゴール裏が見渡せる斜め横俯瞰
-      nextTheta = Math.PI * 0.56;
-      nextPhi = 0.80;
-    } else if (zoneId === 'vip') {
-      if (stadiumId === 'community_park') {
-        nextTheta = Math.PI * 0.28;
-        nextPhi = 0.80;
-      } else {
-        nextTheta = Math.PI * 0.92;
-        nextPhi = 0.78;
-      }
-    }
-
-    targetTheta = nextTheta;
-    targetPhi = nextPhi;
+    targetTheta = focus.theta;
+    targetPhi = focus.phi;
+    targetRadius = focus.radius;
+    targetLookAtX = focus.x;
+    targetLookAtY = focus.y;
+    targetLookAtZ = focus.z;
     userManualOrbit = false;
+
     if (immediate) {
-      camTheta = nextTheta;
-      camPhi = nextPhi;
+      camTheta = focus.theta;
+      camPhi = focus.phi;
+      camRadius = focus.radius;
+      camLookAtX = focus.x;
+      camLookAtY = focus.y;
+      camLookAtZ = focus.z;
     }
   }
 
@@ -837,8 +1059,8 @@ const Stadium3DViewer = (() => {
     const x = camRadius * Math.sin(camPhi) * Math.sin(camTheta);
     const y = camRadius * Math.cos(camPhi);
     const z = camRadius * Math.sin(camPhi) * Math.cos(camTheta);
-    camera.position.set(x, y, z);
-    camera.lookAt(0, activeMode === 'seatmap' ? 1.6 : 2.2, 0);
+    camera.position.set(camLookAtX + x, camLookAtY + y, camLookAtZ + z);
+    camera.lookAt(camLookAtX, camLookAtY, camLookAtZ);
   }
 
   function resizeRenderer() {
@@ -869,7 +1091,7 @@ const Stadium3DViewer = (() => {
       if (activeMode === 'seatmap') {
         if (!userManualOrbit) {
           const dTheta = shortestAngleDelta(camTheta, targetTheta);
-          const ease = Math.min(1, dt * 6.0);
+          const ease = Math.min(1, dt * 6.5);
           camTheta += dTheta * ease;
           camPhi += (targetPhi - camPhi) * ease;
         } else if (Math.abs(velTheta) > 0.0005) {
@@ -886,7 +1108,11 @@ const Stadium3DViewer = (() => {
         }
       }
     }
-    camRadius += (targetRadius - camRadius) * 0.12;
+    const camEase = Math.min(1, dt * 7.0);
+    camRadius += (targetRadius - camRadius) * camEase;
+    camLookAtX += (targetLookAtX - camLookAtX) * camEase;
+    camLookAtY += (targetLookAtY - camLookAtY) * camEase;
+    camLookAtZ += (targetLookAtZ - camLookAtZ) * camEase;
     updateCameraTransform();
     renderer.render(scene, camera);
 
@@ -978,7 +1204,7 @@ const Stadium3DViewer = (() => {
 
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
-      targetRadius = Math.max(18, Math.min(58, targetRadius + e.deltaY * 0.018));
+      targetRadius = Math.max(9.5, Math.min(58, targetRadius + e.deltaY * 0.018));
     }, { passive: false });
   }
 
@@ -1077,6 +1303,12 @@ const Stadium3DViewer = (() => {
         } else {
           userManualOrbit = false;
           camPhi = 0.94;
+          targetLookAtX = 0;
+          targetLookAtY = 2.2;
+          targetLookAtZ = 0;
+          camLookAtX = 0;
+          camLookAtY = 2.2;
+          camLookAtZ = 0;
         }
 
         activeStageEl = stageEl;
@@ -1108,6 +1340,13 @@ const Stadium3DViewer = (() => {
   }
 
   function getDebugState() {
+    let totalCrowdSlots = 0;
+    let visibleCrowdSlots = 0;
+    Object.keys(seatZoneRegistry).forEach((k) => {
+      totalCrowdSlots += seatZoneRegistry[k].totalSlots || 0;
+      visibleCrowdSlots += seatZoneRegistry[k].visibleSlots || 0;
+    });
+    const activeEntry = activeSeatZoneId && seatZoneRegistry[activeSeatZoneId];
     return {
       hasThree: typeof window !== 'undefined' && Boolean(window.THREE),
       hasRenderer: Boolean(renderer),
@@ -1122,8 +1361,15 @@ const Stadium3DViewer = (() => {
       modelUrl: activeState && activeState.stadiumId ? getStadiumModelUrl(activeState.stadiumId) : null,
       camTheta,
       camPhi,
+      camRadius,
+      targetRadius,
+      camLookAt: [camLookAtX, camLookAtY, camLookAtZ],
       activeSeatZoneId,
       seatZoneCount: Object.keys(seatZoneRegistry).length,
+      totalCrowdSlots,
+      visibleCrowdSlots,
+      activeZoneCrowdVisible: activeEntry ? activeEntry.visibleSlots : 0,
+      activeZoneCrowdTotal: activeEntry ? activeEntry.totalSlots : 0,
       cutawayHiddenCount,
       supportedIds: [...SUPPORTED_STADIUM_IDS]
     };

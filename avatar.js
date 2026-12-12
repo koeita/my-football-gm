@@ -2449,7 +2449,7 @@ function getStadiumSeatingMapSvg(stadiumId = 'heritage_ground', club = null, zon
     `;
   } else if (isBowl) {
     // 6. モダン・ボウル / 7. スカイアーチ / 8. グランド・カテドラル：連続オーバルボウル＋ピッチ沿い四角内周
-    const vipW = isArchDome ? 116 : (isCathedral ? 108 : 94);
+    const vipW = isArchDome ? 84 : (isCathedral ? 78 : 70);
     const vipX = Math.round(170 - vipW / 2);
     const outerRx = isCathedral ? 120 : 114;
     const outerRy = isCathedral ? 65 : 61;
@@ -2487,14 +2487,14 @@ function getStadiumSeatingMapSvg(stadiumId = 'heritage_ground', club = null, zon
         <path d="M 88 160 L 78 174 C 118 191 222 191 262 174 L 252 160 Z" fill="${zoneFill('main', '#293744')}" stroke="${zoneStroke('main')}" stroke-width="${isZoneActive('main') ? '1.8' : '1.1'}"/>
       </g>
       <g class="seat-map-zone ${isZoneActive('vip') ? 'is-active' : ''}" data-seat-zone="vip" style="cursor:pointer;">
-        <rect x="${vipX}" y="159" width="${vipW}" height="14" rx="2.5" fill="${zoneFill('vip', '#544018')}" stroke="${zoneStroke('vip', '#d4ac0d')}" stroke-width="${isZoneActive('vip') ? '1.8' : '1.1'}"/>
+        <rect x="${vipX}" y="177" width="${vipW}" height="7.5" rx="2" fill="${zoneFill('vip', '#544018')}" stroke="${zoneStroke('vip', '#d4ac0d')}" stroke-width="${isZoneActive('vip') ? '1.8' : '1.1'}"/>
       </g>
     `;
     leaderSvg = `
       ${renderLeader('goal', '70,54 70,104', 70, 104)}
       ${renderLeader('back', '212,30 186,30 186,72', 186, 72)}
-      ${renderLeader('main', '128,216 144,216 144,180', 144, 180)}
-      ${renderLeader('vip', '212,216 196,216 196,166', 196, 166)}
+      ${renderLeader('main', '128,216 140,216 140,170', 140, 170)}
+      ${renderLeader('vip', '212,216 196,216 196,181', 196, 181)}
     `;
   } else {
     // 2. バロウ / 3. カウンティ / 4. ヘリテージ / 5. コンパクト・フォートレス：4面独立四角スタンド＋4隅照明塔
@@ -2537,18 +2537,18 @@ function getStadiumSeatingMapSvg(stadiumId = 'heritage_ground', club = null, zon
           <line x1="${rightX + sideW / 2}" y1="88" x2="${rightX + sideW / 2}" y2="158" stroke="rgba(255,255,255,0.16)" stroke-width="0.9"/>
         ` : ''}
       </g>
-      <g class="seat-map-zone ${isZoneActive('vip') ? 'is-active' : ''}" data-seat-zone="vip" style="cursor:pointer;">
-        <rect x="126" y="${botY}" width="88" height="12" rx="2" fill="${zoneFill('vip', '#544018')}" stroke="${zoneStroke('vip', '#d4ac0d')}" stroke-width="${isZoneActive('vip') ? '1.8' : '1.1'}"/>
-      </g>
       <g class="seat-map-zone ${isZoneActive('main') ? 'is-active' : ''}" data-seat-zone="main" style="cursor:pointer;">
-        <path d="M 94 ${botY} L 122 ${botY} L 122 ${botY + 14} L 218 ${botY + 14} L 218 ${botY} L 246 ${botY} L 246 ${botY + thick} L 94 ${botY + thick} Z" fill="${zoneFill('main', '#293744')}" stroke="${zoneStroke('main')}" stroke-width="${isZoneActive('main') ? '1.8' : '1.1'}"/>
+        <rect x="94" y="${botY}" width="152" height="${thick}" rx="3" fill="${zoneFill('main', '#293744')}" stroke="${zoneStroke('main')}" stroke-width="${isZoneActive('main') ? '1.8' : '1.1'}"/>
+      </g>
+      <g class="seat-map-zone ${isZoneActive('vip') ? 'is-active' : ''}" data-seat-zone="vip" style="cursor:pointer;">
+        <rect x="136" y="${botY + thick - 7.5}" width="68" height="7" rx="1.8" fill="${zoneFill('vip', '#544018')}" stroke="${zoneStroke('vip', '#d4ac0d')}" stroke-width="${isZoneActive('vip') ? '1.8' : '1.1'}"/>
       </g>
     `;
     leaderSvg = `
       ${renderLeader('goal', `${leftX + sideW / 2},54 ${leftX + sideW / 2},94`, leftX + sideW / 2, 94)}
       ${renderLeader('back', `212,30 186,30 186,${topY + thick / 2}`, 186, topY + thick / 2)}
-      ${renderLeader('main', `128,216 144,216 144,${botY + thick - 4}`, 144, botY + thick - 4)}
-      ${renderLeader('vip', `212,216 196,216 196,${botY + 6}`, 196, botY + 6)}
+      ${renderLeader('main', `128,216 140,216 140,${botY + 7}`, 140, botY + 7)}
+      ${renderLeader('vip', `212,216 196,216 196,${botY + thick - 4}`, 196, botY + thick - 4)}
     `;
   }
 
