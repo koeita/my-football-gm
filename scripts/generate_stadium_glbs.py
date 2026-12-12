@@ -427,6 +427,43 @@ def add_tube_between(name, p1, p2, r1, r2=None, segs=8, mat=None):
     return add_cylinder(name, r1, r2, length, segs=segs, loc=mid, rot=q.to_euler(), mat=mat, smooth=True)
 
 
+def add_beam_between(name, p1, p2, w1, d1, w2=None, d2=None, up_hint=Vector((0, 0, 1)), mat=None):
+    """Create a tapered rectangular-section architectural beam between p1 and p2."""
+    if w2 is None:
+        w2 = w1
+    if d2 is None:
+        d2 = d1
+    v1, v2 = Vector(p1), Vector(p2)
+    axis = v2 - v1
+    if axis.length < 1e-4:
+        return None
+    axis_n = axis.normalized()
+    side = axis_n.cross(up_hint)
+    if side.length < 1e-4:
+        side = axis_n.cross(Vector((1, 0, 0)))
+    side.normalize()
+    depth_dir = side.cross(axis_n).normalized()
+
+    def ring_pts(center, w, d):
+        hw, hd = w * 0.5, d * 0.5
+        return [
+            center - side * hw - depth_dir * hd,
+            center + side * hw - depth_dir * hd,
+            center + side * hw + depth_dir * hd,
+            center - side * hw + depth_dir * hd,
+        ]
+
+    bm = bmesh.new()
+    r1 = [bm.verts.new(pt) for pt in ring_pts(v1, w1, d1)]
+    r2 = [bm.verts.new(pt) for pt in ring_pts(v2, w2, d2)]
+    bm.faces.new((r1[3], r1[2], r1[1], r1[0]))
+    bm.faces.new((r2[0], r2[1], r2[2], r2[3]))
+    for i in range(4):
+        j = (i + 1) % 4
+        bm.faces.new((r1[i], r1[j], r2[j], r2[i]))
+    return create_obj_from_bmesh(name, bm, mat, smooth=False)
+
+
 def add_plane_uv(name, sx, sy, loc=(0, 0, 0), rot=(0, 0, 0), mat=None):
     bm = bmesh.new()
     v0 = bm.verts.new((-sx / 2, -sy / 2, 0))
@@ -1015,86 +1052,106 @@ def build_bowl_stadium(mats, cfg):
                 add_tube_between(f"Arch_CableIn_{i}", pts_bl[i], (cx_in, cy * 0.92, z_in), 0.036, segs=5, mat=mats["steel"])
 
     # 8. grand_cathedral: 4 integrated A-frame twin-buttress corner floodlight pylons
-    #    hugging the exterior facade and angling cleanly over the roof edge (matching reference)
+    #    hugging the exterior facade and sweeping inward along the roof slope (zero gap/float)
     if cfg.get("corner_pylons"):
-        d_bot = 0.125
-        d_knee = 0.115
-        d_top = 0.072
-        top_z = z_in + 2.55
-        knee_z = z_out + 0.18
+        d_bot = 0.145
+        d_knee = 0.135
+        d_top = 0.088
+        knee_z = z_out + 0.42
+        top_z = z_in + 2.35
         for idx, ang_deg in enumerate((38, 142, 218, 322)):
             ang = math.radians(ang_deg)
-            top_pts = []
-            knee_pts = []
+            out_rad = Vector((math.cos(ang), math.sin(ang), 0.0)).normalized()
+            in_rad = -out_rad
+
+            bot_pts, knee_pts, top_pts = [], [], []
             for side_idx, sign in enumerate((-1.0, 1.0)):
                 a_bot = ang + sign * d_bot
                 a_knee = ang + sign * d_knee
                 a_top = ang + sign * d_top
 
-                bx, by = superellipse_pt(a_bot, outer_rx + facade_extra + 0.34, outer_ry + facade_extra + 0.34, power)
+                bx, by = superellipse_pt(a_bot, outer_rx + facade_extra + 0.36, outer_ry + facade_extra + 0.36, power)
                 kx, ky = superellipse_pt(a_knee, roof_out_rx + 0.16, roof_out_ry + 0.16, power)
-                tx, ty = superellipse_pt(a_top, (roof_out_rx + roof_mid_rx) * 0.54, (roof_out_ry + roof_mid_ry) * 0.54, power)
+                # Sweep decisively inward over the roof canopy (matching 08_mega_stadium_50000.jpg)
+                tx, ty = superellipse_pt(a_top, roof_mid_rx + 0.45, roof_mid_ry + 0.35, power)
 
                 p_bot = Vector((bx, by, 0.04))
                 p_knee = Vector((kx, ky, knee_z))
                 p_top = Vector((tx, ty, top_z))
+                bot_pts.append(p_bot)
                 knee_pts.append(p_knee)
                 top_pts.append(p_top)
 
-                # Lower buttress leg hugging the stadium glass facade from ground to roof eave
-                add_tube_between(
+                # Thick rectangular architectural buttress leg hugging the facade
+                add_beam_between(
                     f"ButtressLeg_{idx}_{side_idx}",
                     p_bot, p_knee,
-                    0.46, 0.42, segs=6, mat=mats["steel"]
+                    0.82, 0.96, 0.76, 0.88,
+                    up_hint=out_rad, mat=mats["steel"]
                 )
-                # Upper canted arm angling inward cleanly above the roof slope
-                add_tube_between(
+                # Angled rectangular upper arm sweeping inward along the roof slope
+                add_beam_between(
                     f"ButtressArm_{idx}_{side_idx}",
                     p_knee, p_top,
-                    0.40, 0.28, segs=6, mat=mats["steel"]
+                    0.74, 0.82, 0.56, 0.62,
+                    up_hint=Vector((0, 0, 1)), mat=mats["steel"]
                 )
-                # Subtle club-color accent spine along the outer edge of each buttress
-                out_dir = Vector((math.cos(a_knee), math.sin(a_knee), 0.0)).normalized()
-                add_tube_between(
+                # Club-color spine accent on the outer face of the leg
+                add_beam_between(
                     f"ButtressTrim_{idx}_{side_idx}",
-                    p_bot + out_dir * 0.30 + Vector((0, 0, 0.25)),
-                    p_knee + out_dir * 0.28,
-                    0.12, 0.11, segs=5, mat=mats["trim"]
+                    p_bot + out_rad * 0.48 + Vector((0, 0, 0.20)),
+                    p_knee + out_rad * 0.44,
+                    0.22, 0.16, 0.20, 0.16,
+                    up_hint=out_rad, mat=mats["trim"]
                 )
 
-            # Top horizontal lintel connecting both A-frame legs
+            # Top architectural header beam connecting the two A-frame arms
             p_top_l, p_top_r = top_pts[0], top_pts[1]
-            add_tube_between(
+            p_knee_l, p_knee_r = knee_pts[0], knee_pts[1]
+            add_beam_between(
                 f"ButtressHeader_{idx}",
                 p_top_l, p_top_r,
-                0.28, 0.28, segs=6, mat=mats["steel"]
+                0.56, 0.62, 0.56, 0.62,
+                up_hint=Vector((0, 0, 1)), mat=mats["steel"]
             )
 
-            # Integrated floodlight bank nestled snugly inside the top of the A-frame
-            top_mid = (p_top_l + p_top_r) * 0.5
-            knee_mid = (knee_pts[0] + knee_pts[1]) * 0.5
-            arm_dir = (knee_mid - top_mid).normalized()
-            lamp_center = top_mid + arm_dir * 0.62
-            span_w = max(2.2, (p_top_r - p_top_l).length - 0.15)
+            # Integrated trapezoidal floodlight housing & LED panel built directly between the 2 A-frame arms
+            # (guaranteed flush fit with zero floating or misalignment)
+            p_low_l = p_top_l.lerp(p_knee_l, 0.36)
+            p_low_r = p_top_r.lerp(p_knee_r, 0.36)
+            inset_t = 0.06
+            f_tl = p_top_l.lerp(p_top_r, inset_t) + Vector((0, 0, -0.18))
+            f_tr = p_top_r.lerp(p_top_l, inset_t) + Vector((0, 0, -0.18))
+            f_bl = p_low_l.lerp(p_low_r, inset_t)
+            f_br = p_low_r.lerp(p_low_l, inset_t)
 
-            aim = (Vector((0, 0, 0.2)) - lamp_center).normalized()
-            aim_z = math.atan2(aim.y, aim.x) - math.pi / 2
+            # Housing depth extends cleanly outward along the buttress back
+            back_off = out_rad * 0.52 + Vector((0, 0, 0.12))
+            bm_h = bmesh.new()
+            vf = [bm_h.verts.new(p) for p in (f_bl, f_br, f_tr, f_tl)]
+            vb = [bm_h.verts.new(p + back_off) for p in (f_bl, f_br, f_tr, f_tl)]
+            bm_h.faces.new((vf[0], vf[1], vf[2], vf[3]))
+            bm_h.faces.new((vb[3], vb[2], vb[1], vb[0]))
+            for i in range(4):
+                j = (i + 1) % 4
+                bm_h.faces.new((vf[i], vb[i], vb[j], vf[j]))
+            create_obj_from_bmesh(f"WingPylonLampFrame_{idx}", bm_h, mats["dark_steel"], smooth=False)
 
-            add_box(
-                f"WingPylonLampFrame_{idx}",
-                span_w, 0.54, 1.18,
-                loc=lamp_center,
-                rot=(-0.48, 0.0, aim_z),
-                mat=mats["dark_steel"],
-                bevel=0.05
-            )
-            add_box(
-                f"WingPylonLamp_{idx}",
-                span_w - 0.24, 0.22, 0.94,
-                loc=lamp_center + Vector((aim.x * 0.24, aim.y * 0.24, -0.02)),
-                rot=(-0.48, 0.0, aim_z),
-                mat=mats["lamp"]
-            )
+            # Glowing LED floodlight face flush on the pitch-facing side of the housing
+            front_off = in_rad * 0.08 + Vector((0, 0, -0.04))
+            l_tl = f_tl.lerp(f_tr, 0.06).lerp(f_bl.lerp(f_br, 0.06), 0.08) + front_off
+            l_tr = f_tr.lerp(f_tl, 0.06).lerp(f_br.lerp(f_bl, 0.06), 0.08) + front_off
+            l_bl = f_bl.lerp(f_br, 0.06).lerp(f_tl.lerp(f_tr, 0.06), 0.08) + front_off
+            l_br = f_br.lerp(f_bl, 0.06).lerp(f_tr.lerp(f_tl, 0.06), 0.08) + front_off
+            bm_l = bmesh.new()
+            vlf = [bm_l.verts.new(p) for p in (l_bl, l_br, l_tr, l_tl)]
+            vlb = [bm_l.verts.new(p - front_off * 1.4) for p in (l_bl, l_br, l_tr, l_tl)]
+            bm_l.faces.new((vlf[0], vlf[1], vlf[2], vlf[3]))
+            bm_l.faces.new((vlb[3], vlb[2], vlb[1], vlb[0]))
+            for i in range(4):
+                j = (i + 1) % 4
+                bm_l.faces.new((vlf[i], vlb[i], vlb[j], vlf[j]))
+            create_obj_from_bmesh(f"WingPylonLamp_{idx}", bm_l, mats["lamp"], smooth=False)
 
     build_scoreboard("Scoreboard_W", (-(inner_rx + 0.55), 0, height - 0.25), -math.pi / 2, mats)
     build_scoreboard("Scoreboard_E", ((inner_rx + 0.55), 0, height - 0.25), math.pi / 2, mats)
