@@ -4717,7 +4717,9 @@ function buildPlayerInjuryBadgeHtml(player, mode = 'card') {
     return `<span class="pitch-node-injury-overlay is-${sev.level}" title="${titleText}" aria-label="負傷離脱中">${buildInjuryCrossSvg(10)}</span>`;
   }
   if (mode === 'roster') {
-    return `<span class="sub-badge badge-injury is-${sev.level}" title="${titleText}">${buildInjuryCrossSvg(10)}<span>${diag}・${fullDur}</span></span>`;
+    const remDays = getPlayerInjuryRemainingDays(player);
+    const daysLabel = remDays > 0 ? `あと${remDays}日` : (shortDur || '負傷');
+    return `<span class="sub-badge badge-injury is-${sev.level}" title="${titleText}">${buildInjuryCrossSvg(10)}<span>${daysLabel}</span></span>`;
   }
   return `<span class="pitch-node-injury is-${sev.level}" title="${titleText}">${buildInjuryCrossSvg(9)}<span>${shortDur}</span></span>`;
 }
