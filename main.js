@@ -43751,6 +43751,7 @@ const MOBILE_BOTTOM_SHEET_MODAL_IDS = new Set([
   'secretary-select-modal',
   'sponsor-selection-modal',
   'commercial-setup-modal',
+  'club-identity-modal',
   'save-slots-modal',
   'squad-number-modal-overlay',
   'single-squad-num-modal-overlay',
@@ -43774,6 +43775,9 @@ const BOTTOM_SHEET_FIXED_DRAG_SELECTOR = [
   '.sponsor-slot-tabs',
   '.commercial-modal-header',
   '.commercial-subnav',
+  '.club-identity-modal-header',
+  '.club-identity-subnav',
+  '.club-identity-hero-wrap',
   '.squad-num-modal-header',
 ].join(', ');
 
@@ -43783,7 +43787,7 @@ function resetBottomSheetScrollPositions(overlay) {
   if (!overlay) return;
   overlay.scrollTop = 0;
   overlay.querySelectorAll(
-    '.modal-body, .info-popup-body, .profile-modal-body, .manager-modal-body, .coach-modal-body, .negotiation-modal-body, .squad-num-modal-body, .single-squad-num-body, .sponsor-modal-body, .commercial-modal-body'
+    '.modal-body, .info-popup-body, .profile-modal-body, .manager-modal-body, .coach-modal-body, .negotiation-modal-body, .squad-num-modal-body, .single-squad-num-body, .sponsor-modal-body, .commercial-modal-body, .club-identity-modal-body'
   ).forEach((el) => {
     if (el) el.scrollTop = 0;
   });
@@ -44600,7 +44604,7 @@ function syncClubIdentityPreviewDom(club) {
   if (mainStage) {
     if (subtab === 'emblem') {
       mainStage.innerHTML = typeof getClubEmblemSvgFromConfig === 'function'
-        ? getClubEmblemSvgFromConfig(emb, 102, 'club-identity-preview-emblem')
+        ? getClubEmblemSvgFromConfig(emb, 108, 'club-identity-preview-emblem')
         : '';
     } else {
       const sideKit = subtab === 'away' ? aKit : hKit;
@@ -44611,8 +44615,8 @@ function syncClubIdentityPreviewDom(club) {
           emblemConfig: emb,
           overrideKitSpec: sideKit,
           overrideCode: emb.code,
-          width: 100,
-          height: 108,
+          width: 112,
+          height: 120,
           allowGkOverride: false
         })
         : '';
@@ -44643,7 +44647,6 @@ function renderClubIdentityModal() {
   }
 
   modal.querySelectorAll('[data-identity-tab]').forEach(btn => {
-    if (!btn.classList.contains('roster-subtab-btn')) return;
     const isAct = btn.dataset.identityTab === subtab;
     btn.classList.toggle('active', isAct);
     btn.setAttribute('aria-selected', isAct ? 'true' : 'false');

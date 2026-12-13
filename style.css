@@ -34679,8 +34679,8 @@ body::-webkit-scrollbar,
 }
 
 .club-identity-preview-main {
-  width: 116px;
-  height: 116px;
+  width: 126px;
+  height: 126px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -34879,8 +34879,8 @@ body::-webkit-scrollbar,
   justify-content: space-between;
   gap: 12px;
   padding: 10px 16px;
-  background: #24282c;
-  border-top: 1px solid var(--border-color);
+  background: #1a1d20;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .club-identity-footer-hint {
@@ -34896,12 +34896,12 @@ body::-webkit-scrollbar,
     padding: 10px 12px;
   }
   .club-identity-preview-main {
-    width: 96px;
-    height: 96px;
+    width: 108px;
+    height: 108px;
   }
   .club-identity-preview-main svg {
-    max-width: 90px;
-    max-height: 94px;
+    max-width: 102px;
+    max-height: 106px;
   }
   .club-identity-modal-body {
     padding: 4px 12px 12px;
