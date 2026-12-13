@@ -1903,18 +1903,23 @@
     </div>
   </div>
 
-  <!-- GM選手起用提案モーダル -->
+  <!-- GM起用・戦術提案モーダル -->
   <div id="gm-lineup-proposal-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gm-prop-modal-title">
     <div class="modal-card info-popup-card gm-prop-modal-card">
       <div class="info-popup-header">
         <div class="info-popup-title-wrap">
           <span class="info-popup-tag mono" id="gm-prop-quota-label">次戦残り 2/2</span>
-          <h2 class="info-popup-title" id="gm-prop-modal-title">監督へ起用を提案</h2>
+          <h2 class="info-popup-title" id="gm-prop-modal-title">監督へ起用・戦術を提案</h2>
         </div>
         <button type="button" class="btn-modal-close mono" id="btn-close-gm-prop-modal" aria-label="閉じる" title="閉じる (Esc)">✕</button>
       </div>
       <div class="info-popup-body gm-prop-body">
-        <div class="gm-prop-form-list">
+        <div class="gm-prop-mode-tabs" id="gm-prop-mode-tabs" role="tablist" aria-label="提案種別">
+          <button type="button" class="gm-prop-mode-tab is-active" data-prop-mode="lineup" id="gm-prop-tab-lineup" role="tab" aria-selected="true">選手起用</button>
+          <button type="button" class="gm-prop-mode-tab" data-prop-mode="tactics" id="gm-prop-tab-tactics" role="tab" aria-selected="false">戦術・陣形</button>
+        </div>
+
+        <div class="gm-prop-form-list" id="gm-prop-panel-lineup" role="tabpanel" aria-labelledby="gm-prop-tab-lineup">
           <div class="gm-prop-form-row">
             <label class="gm-prop-field-label" for="gm-prop-out-select">外す先発 (OUT)</label>
             <select id="gm-prop-out-select" class="gm-prop-select mono"></select>
@@ -1932,6 +1937,26 @@
             </div>
           </div>
         </div>
+
+        <div class="gm-prop-form-list hidden" id="gm-prop-panel-tactics" role="tabpanel" aria-labelledby="gm-prop-tab-tactics">
+          <div class="gm-prop-form-row">
+            <label class="gm-prop-field-label" for="gm-prop-formation-select">フォーメーション</label>
+            <select id="gm-prop-formation-select" class="gm-prop-select mono"></select>
+          </div>
+          <div class="gm-prop-form-row">
+            <label class="gm-prop-field-label" for="gm-prop-tactic-select">戦術スタイル</label>
+            <select id="gm-prop-tactic-select" class="gm-prop-select mono"></select>
+          </div>
+          <div class="gm-prop-form-row gm-prop-stance-block">
+            <span class="gm-prop-field-label">提案スタンス</span>
+            <div class="gm-prop-stance-row" id="gm-prop-tactic-stance-group" role="radiogroup" aria-label="戦術提案スタンス">
+              <button type="button" class="gm-prop-stance-btn is-active" data-tactic-stance="match_plan">対戦相手対策</button>
+              <button type="button" class="gm-prop-stance-btn" data-tactic-stance="squad_fit">選手適性重視</button>
+              <button type="button" class="gm-prop-stance-btn" data-tactic-stance="change_flow">流れの打開</button>
+            </div>
+          </div>
+        </div>
+
         <div class="gm-prop-compare-box" id="gm-prop-compare-box"></div>
         <div class="gm-prop-likelihood-row" id="gm-prop-likelihood-box"></div>
         <div class="gm-prop-submit-row">

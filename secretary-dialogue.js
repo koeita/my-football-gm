@@ -67,6 +67,28 @@ const SecretaryDialogue = (() => {
         };
       }
 
+      case 'secretary_contract_renewal': {
+        const season = ctx.season || 2;
+        const jsonHit = tryPickJsonPages('secretary_contract_renewal', { secName, clubName, season }, sec);
+        if (jsonHit) return jsonHit;
+        return {
+          pages: pickByTone(sec, {
+            active: [
+              `GM、いよいよ Season ${season} のスタートですね！本題に入る前に1つだけ、私との1年契約が満了を迎えています。`,
+              `今季も引き続き ${clubName} の担当秘書としてタッグを組んでいただけますか？別の秘書にお願いしたい場合も費用は一切かかりませんので、遠慮なくお選びくださいね！`
+            ],
+            calm: [
+              `GM、Season ${season} の開始にあたり1点ご確認があります。私との1年契約が満了を迎えました。`,
+              `今季も引き続き担当秘書として契約を延長するか、別の秘書へ交代するかをご判断ください。なお、契約延長・交代ともに費用は発生しません。`
+            ],
+            polite: [
+              `GM、Season ${season} の幕開けでございますね。開幕のご報告の前に、私との1年契約が満了を迎えましたことをお伝え申し上げます。`,
+              `今季も引き続き ${clubName} の担当秘書としてお支えさせていただいてもよろしいでしょうか。新たな体制のために別の秘書をお選びいただくことも可能で、費用は一切発生いたしません。`
+            ]
+          })
+        };
+      }
+
       case 'club_opening': {
         const isFirst = Boolean(ctx.isFirstCareer);
         const season = ctx.season || 1;

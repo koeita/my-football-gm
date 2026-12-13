@@ -616,6 +616,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
         deadlineDayState: gameState.deadlineDayState || null,
         windowTransferRecap: gameState.windowTransferRecap || { signings: [], departures: [] },
         secretaryId: gameState.secretaryId || 'sec_claire',
+        secretaryContractSeason: Number(gameState.secretaryContractSeason || gameState.season || 1),
         inboxMessages: Array.isArray(gameState.inboxMessages) ? gameState.inboxMessages.slice(0, 40) : [],
         newsFeed: Array.isArray(gameState.newsFeed) ? gameState.newsFeed.slice(0, 40) : [],
         snsFeed: Array.isArray(gameState.snsFeed) ? gameState.snsFeed.slice(0, 40) : [],
@@ -1403,6 +1404,7 @@ function loadGameFromStorage(targetSlot = null) {
       if (!Array.isArray(gameState.windowTransferRecap.departures)) gameState.windowTransferRecap.departures = [];
     }
     if (!gameState.secretaryId) gameState.secretaryId = 'sec_claire';
+    if (typeof gameState.secretaryContractSeason !== 'number') gameState.secretaryContractSeason = gameState.season || 1;
     if (!Array.isArray(gameState.inboxMessages)) gameState.inboxMessages = [];
     if (!Array.isArray(gameState.newsFeed)) gameState.newsFeed = [];
     if (!Array.isArray(gameState.snsFeed)) gameState.snsFeed = [];

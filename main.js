@@ -241,6 +241,7 @@ const gameState = {
   deadlineDayState: null,
   windowTransferRecap: { signings: [], departures: [] },
   secretaryId: 'sec_claire',
+  secretaryContractSeason: 1,
   inboxMessages: [],
   newsFeed: [],
   snsFeed: [],
@@ -5343,6 +5344,10 @@ function showSecretaryOnboardingBriefing(playerClub) {
         <span class="gm-modal-flat-val accent-gold mono">${formatMoney(playerClub.funds)} / ${formatMoney(safeBudget)}</span>
       </div>
       <div class="gm-modal-flat-row">
+        <span class="gm-modal-flat-label">担当秘書契約</span>
+        <span class="gm-modal-flat-val">1年契約 · 費用 £0 · 毎季開幕時に更新</span>
+      </div>
+      <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">最優先業務 1</span>
         <span class="gm-modal-flat-val">監督・コーチ陣の選任（本部タスク）</span>
       </div>
@@ -5368,6 +5373,84 @@ function showSecretaryOnboardingBriefing(playerClub) {
         className: 'btn btn-primary',
         onClick: () => {
           if (typeof renderAll === 'function') renderAll();
+        }
+      }
+    ]
+  });
+}
+
+/**
+ * 新シーズン開始時の秘書1年契約更新モーダル（秘書本人から延長 or 交代を提案・費用£0）
+ */
+function showSecretaryAnnualContractModal(playerClub, mgr, seasonWish = null) {
+  if (!playerClub) return;
+  const sec = typeof getActiveSecretary === 'function'
+    ? getActiveSecretary()
+    : { id: 'sec_claire', name: 'C. Bennett', fullName: 'C. Bennett', roleLabel: '専属秘書', tone: 'polite' };
+  const seasonNum = gameState.season || 2;
+  const renewDlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
+    ? SecretaryDialogue.getEventDialogue('secretary_contract_renewal', {
+        season: seasonNum,
+        clubName: playerClub.name
+      }, sec)
+    : { pages: [`GM、Season ${seasonNum} の開始にあたり、私との1年契約が満了を迎えました。今季も契約を延長するか、別の秘書をお選びください。費用は一切かかりません。`] };
+
+  const detailHtml = `
+    <div class="gm-modal-flat-list">
+      <div class="gm-modal-flat-row">
+        <span class="gm-modal-flat-label">担当秘書</span>
+        <span class="gm-modal-flat-val">${escapeCommHtml(sec.fullName || sec.name)} · ${escapeCommHtml(sec.roleLabel || '秘書')}</span>
+      </div>
+      <div class="gm-modal-flat-row">
+        <span class="gm-modal-flat-label">契約形態</span>
+        <span class="gm-modal-flat-val">1年契約 · 毎季開幕時に更新</span>
+      </div>
+      <div class="gm-modal-flat-row">
+        <span class="gm-modal-flat-label">契約費用</span>
+        <span class="gm-modal-flat-val mono accent-green">£0</span>
+      </div>
+    </div>
+  `;
+
+  showSecretaryModal({
+    topic: `Season ${seasonNum} 秘書契約更新`,
+    title: `${sec.name} 1年契約満了のご相談`,
+    speechPages: renewDlg.pages,
+    detailHtml,
+    actions: [
+      {
+        label: '契約を延長する',
+        className: 'btn btn-primary',
+        onClick: () => {
+          gameState.secretaryContractSeason = seasonNum;
+          addDailyLog(`【秘書契約更新】${sec.name}（${sec.roleLabel || '秘書'}）と Season ${seasonNum} の1年契約を延長しました（費用 £0）。`);
+          if (typeof renderSecretaryBriefing === 'function') renderSecretaryBriefing();
+          if (gameState.hasStartedOnce && typeof scheduleAutoSave === 'function') scheduleAutoSave(120);
+          showSecretaryClubOpeningBriefing(playerClub, playerClub.manager, false, seasonWish);
+        }
+      },
+      {
+        label: '別の秘書を選ぶ',
+        className: 'btn btn-secondary',
+        onClick: () => {
+          openSecretarySelectModal({
+            mode: 'renewal',
+            season: seasonNum,
+            onSelected: (nextSec) => {
+              gameState.secretaryContractSeason = seasonNum;
+              if (nextSec && nextSec.id === sec.id) {
+                addDailyLog(`【秘書契約更新】${nextSec.name}（${nextSec.roleLabel || '秘書'}）と Season ${seasonNum} の1年契約を延長しました（費用 £0）。`);
+              } else if (nextSec) {
+                addDailyLog(`【秘書交代】Season ${seasonNum} より担当秘書を ${nextSec.name}（${nextSec.roleLabel || '秘書'}）へ交代しました（1年契約・費用 £0）。`);
+              }
+              if (typeof renderSecretaryBriefing === 'function') renderSecretaryBriefing();
+              if (gameState.hasStartedOnce && typeof scheduleAutoSave === 'function') scheduleAutoSave(120);
+              showSecretaryClubOpeningBriefing(playerClub, playerClub.manager, false, seasonWish);
+            },
+            onCancel: () => {
+              showSecretaryAnnualContractModal(playerClub, playerClub.manager, seasonWish);
+            }
+          });
         }
       }
     ]
@@ -12591,7 +12674,7 @@ function startNextSeason() {
   }
   switchTab('office');
   renderAll();
-  showSecretaryClubOpeningBriefing(playerClub, playerClub.manager, false, seasonWish);
+  showSecretaryAnnualContractModal(playerClub, playerClub.manager, seasonWish);
 }
 
 /**
@@ -17251,10 +17334,10 @@ function renderGmDuties() {
     duties.push({
       level: 'optional',
       badge: '任意',
-      title: '監督へ選手起用を提案',
+      title: '監督へ起用・戦術を提案',
       desc: remProps > 0
-        ? `次戦に向けて先発入れ替えを監督へ協議（残り${remProps}/2件）`
-        : '次戦までの起用提案枠（2件）は使用済みです',
+        ? `次戦に向けて先発・陣形・戦術を監督へ協議（残り${remProps}/2件）`
+        : '次戦までの監督提案枠（2件）は使用済みです',
       action: 'open-gm-lineup-proposal'
     });
   }
@@ -23937,7 +24020,7 @@ function initGame() {
       }
       const secModal = document.getElementById('secretary-select-modal');
       if (secModal && !secModal.classList.contains('hidden')) {
-        closeSecretarySelectModal();
+        if (!_secretarySelectModalContext) closeSecretarySelectModal();
         return;
       }
       const traitPopover = document.getElementById('profile-trait-popover');
@@ -24886,6 +24969,7 @@ function sackCurrentManager() {
   if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(club);
   const sacked = club.manager;
   club.manager = null;
+  club.promisedTacticalPlan = null;
   sacked.trust = 70;
   if (!gameState.freeManagers) gameState.freeManagers = [];
   gameState.freeManagers.push(sacked);
@@ -24931,11 +25015,13 @@ function hireNewManager(managerId) {
     if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(club);
     oldMgr.trust = 70;
     gameState.freeManagers.push(oldMgr);
+    club.promisedTacticalPlan = null;
     buyoutMsg = `（前任違約金 £${fee.toLocaleString()}k 支払）`;
   } else {
     const ok = window.confirm(`${newMgr.name}氏を新監督として招聘しますか？\n（契約期間: 3年 / 週給: £${newMgr.weeklyWage}k）`);
     if (!ok) return false;
     gameState.freeManagers.splice(idx, 1);
+    club.promisedTacticalPlan = null;
   }
 
   newMgr.trust = 80;
@@ -25775,10 +25861,20 @@ function openInitialStaffSetupModal(club, options = {}) {
       )).join('');
 
       body.innerHTML = `
-        <div class="flat-section-label mono">サポート秘書</div>
+        <div class="flat-section-label mono">サポート秘書 · 1年契約 · 毎季開幕時に更新</div>
         <div style="display: flex; flex-direction: column;">${secretariesHtml}</div>
+        <div class="gm-modal-flat-list" style="margin-top: 8px;">
+          <div class="gm-modal-flat-row">
+            <span class="gm-modal-flat-label">契約期間</span>
+            <span class="gm-modal-flat-val">1年契約 · 毎季開幕時に延長または交代</span>
+          </div>
+          <div class="gm-modal-flat-row">
+            <span class="gm-modal-flat-label">契約費用</span>
+            <span class="gm-modal-flat-val mono accent-green">£0</span>
+          </div>
+        </div>
       `;
-      if (confirmBtn) confirmBtn.textContent = '担当秘書を確定する';
+      if (confirmBtn) confirmBtn.textContent = '1年契約で担当秘書を確定する';
       if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(body);
 
       body.querySelectorAll('[data-init-sec-id]').forEach(row => {
@@ -25917,9 +26013,10 @@ function openInitialStaffSetupModal(club, options = {}) {
         if (state.selectedSecretaryId) {
           gameState.secretaryId = state.selectedSecretaryId;
         }
+        gameState.secretaryContractSeason = gameState.season || 1;
         const chosenSec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
         if (chosenSec && typeof addDailyLog === 'function') {
-          addDailyLog(`PRE-SEASON：担当秘書として ${chosenSec.name} が着任しました。`);
+          addDailyLog(`PRE-SEASON：担当秘書として ${chosenSec.name} が着任しました（1年契約）。`);
         }
         modal.classList.add('hidden');
         setBodyModalLock(false);
@@ -27844,6 +27941,9 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
         gameState.sponsorWindowClosed = true;
       }
 
+      closeSponsorSelectionModal();
+      renderAll();
+
       let openSponsorSignedBriefing = null;
       let playedSponsorCin = false;
       if (signedNames.length > 0) {
@@ -27888,8 +27988,7 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
             ]
           });
         };
-        const hasPrimarySlot = st.editableSet.has('chest') || st.editableSet.has('stadium');
-        if ((hasPrimarySlot || totalAddedAnnual >= 5000) && typeof CinematicOverlay !== 'undefined' && CinematicOverlay) {
+        if (typeof CinematicOverlay !== 'undefined' && CinematicOverlay) {
           playedSponsorCin = CinematicOverlay.enqueue({
             type: 'sponsor_deal',
             tier: 'normal',
@@ -27924,8 +28023,6 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
           generateEventSnsReactions('sponsor_signed', { club: st.club, signedNames, totalAddedAnnual });
         }
       }
-      closeSponsorSelectionModal();
-      renderAll();
       if (openSponsorSignedBriefing && !playedSponsorCin) {
         openSponsorSignedBriefing();
       }
@@ -31145,6 +31242,17 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
   if (Array.isArray(playerClub.promisedNextMatchSwaps) && playerClub.promisedNextMatchSwaps.length > 0) {
     playerClub.promisedNextMatchSwaps = [];
   }
+  if (playerClub.promisedTacticalPlan && playerClub.promisedTacticalPlan.isTrial) {
+    const rem = Number(playerClub.promisedTacticalPlan.matchesRemaining ?? 1) - 1;
+    if (rem <= 0) {
+      playerClub.promisedTacticalPlan = null;
+      if (playerClub.manager) {
+        addDailyLog(`【試験戦術終了】1試合限定の戦術・陣形テストを終了し、${playerClub.manager.name}監督の基本方針へ戻ります。`);
+      }
+    } else {
+      playerClub.promisedTacticalPlan.matchesRemaining = rem;
+    }
+  }
   gameState.gmLineupProposalMatchCount = 0;
   const curDayForCupSummary = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
   if (curDayForCupSummary && curDayForCupSummary.isCupMatchDay) {
@@ -31603,7 +31711,246 @@ function presentDroppedStarterFollowupModal(club, outP, inP) {
   });
 }
 
+let activeGmProposalMode = 'lineup';
 let activeGmProposalStance = 'form_care';
+let activeGmTacticProposalStance = 'match_plan';
+
+function applyGmTacticalPlan(club, targetFormation, targetTactic, opts = {}) {
+  if (!club) return;
+  const formKey = (targetFormation && FORMATIONS[targetFormation]) ? targetFormation : (club.formation || '4-3-3');
+  const tacKey = normalizeTacticKey(targetTactic || club.tactic || 'possession');
+  const mgr = club.manager;
+  const matchesPref = Boolean(
+    mgr &&
+    mgr.preferredFormation === formKey &&
+    normalizeTacticKey(mgr.preferredTactic) === tacKey
+  );
+
+  club.formation = formKey;
+  club.tactic = tacKey;
+  if (matchesPref && !opts.isTrial) {
+    club.promisedTacticalPlan = null;
+  } else {
+    club.promisedTacticalPlan = {
+      formation: formKey,
+      tactic: tacKey,
+      isTrial: Boolean(opts.isTrial),
+      forced: Boolean(opts.forced),
+      matchesRemaining: opts.isTrial ? (opts.matchesRemaining || 1) : null
+    };
+  }
+  if (typeof optimizeClubStarters === 'function') {
+    optimizeClubStarters(club);
+  }
+  if (typeof applyPromisedNextMatchSwaps === 'function') {
+    applyPromisedNextMatchSwaps(club);
+  }
+  if (typeof calculateClubChemistryAndFamiliarity === 'function') {
+    calculateClubChemistryAndFamiliarity(club);
+  }
+}
+
+function estimateFormationSquadFitScore(club, formationKey) {
+  if (!club || !FORMATIONS[formationKey]) return 0;
+  const slots = FORMATIONS[formationKey].slots || [];
+  const active = (club.players || []).filter(p =>
+    p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && (p.injuryDays || 0) === 0 && (p.injuryWeeks || 0) === 0
+  );
+  if (slots.length === 0 || active.length < 11) return 0;
+  const used = new Set();
+  let mainHits = 0;
+  let subHits = 0;
+  for (const sl of slots) {
+    let best = null;
+    let bestFactor = -1;
+    let bestOvr = -1;
+    for (const p of active) {
+      if (used.has(p.id)) continue;
+      const fit = getPositionFitInfo(p, sl.pos);
+      const ovr = getPlayerOverallRating(p);
+      if (fit.factor > bestFactor || (fit.factor === bestFactor && ovr > bestOvr)) {
+        best = p;
+        bestFactor = fit.factor;
+        bestOvr = ovr;
+      }
+    }
+    if (best) {
+      used.add(best.id);
+      if (bestFactor >= 1.0) mainHits++;
+      else if (bestFactor >= 0.9) subHits++;
+    }
+  }
+  return mainHits * 1.0 + subHits * 0.5;
+}
+
+function evaluateManagerTacticalProposal(club, targetFormation, targetTactic, context = {}) {
+  const mgr = club && club.manager ? club.manager : null;
+  const curForm = (club && club.formation) || '4-3-3';
+  const curTac = normalizeTacticKey((club && club.tactic) || 'possession');
+  const nextForm = (targetFormation && FORMATIONS[targetFormation]) ? targetFormation : curForm;
+  const nextTac = normalizeTacticKey(targetTactic || curTac);
+  const stance = context.stance || 'match_plan';
+
+  const formChanged = nextForm !== curForm;
+  const tacChanged = nextTac !== curTac;
+  if (!formChanged && !tacChanged) {
+    return {
+      decision: 'noop',
+      score: 0,
+      formChanged: false,
+      tacChanged: false,
+      likelihoodTone: 'mid',
+      likelihoodLabel: '変更なし',
+      summaryText: '現在とは異なるフォーメーションまたは戦術を選んでください。',
+      reasonText: '現在の布陣・戦術から変更がありません。'
+    };
+  }
+
+  const prefForm = (mgr && mgr.preferredFormation) || curForm;
+  const prefTac = normalizeTacticKey((mgr && mgr.preferredTactic) || curTac);
+  const formMatchesPref = nextForm === prefForm;
+  const tacMatchesPref = nextTac === prefTac;
+  const trust = mgr ? (mgr.trust ?? 75) : 75;
+  const recentForm = Array.isArray(club && club.recentForm) ? club.recentForm.slice(-4) : [];
+  const recentLosses = recentForm.filter(r => r === 'L').length;
+  const recentWins = recentForm.filter(r => r === 'W').length;
+
+  const curFitScore = estimateFormationSquadFitScore(club, curForm);
+  const nextFitScore = estimateFormationSquadFitScore(club, nextForm);
+  const fitDiff = nextFitScore - curFitScore;
+
+  let score = 0;
+  const positives = [];
+  const negatives = [];
+
+  if (formMatchesPref && tacMatchesPref) {
+    score += 3.5;
+    positives.push('監督自身の得意哲学への回帰');
+  } else {
+    if (formChanged) {
+      if (formMatchesPref) {
+        score += 1.6;
+        positives.push(`得意陣形(${prefForm})への一致`);
+      } else {
+        score -= 1.0;
+        negatives.push(`得意陣形(${prefForm})と異なる布陣`);
+      }
+    }
+    if (tacChanged) {
+      if (tacMatchesPref) {
+        score += 1.6;
+        positives.push(`得意戦術(${getManagerTacticLabel(prefTac)})への一致`);
+      } else {
+        score -= 1.2;
+        negatives.push(`得意戦術(${getManagerTacticLabel(prefTac)})と異なる方針`);
+      }
+    }
+  }
+
+  // 信頼度による柔軟性
+  if (trust >= 80) {
+    score += 1.2;
+    positives.push('高い信頼関係');
+  } else if (trust >= 60) {
+    score += 0.4;
+  } else if (trust < 40) {
+    score -= 1.4;
+    negatives.push('フロントへの不信感');
+  }
+
+  // 直近のチーム状況とスタンスの噛み合い
+  if (recentLosses >= 2) {
+    score += stance === 'change_flow' ? 1.5 : 0.9;
+    positives.push('直近の不振打開の必要性');
+  } else if (recentWins >= 3 && !(formMatchesPref && tacMatchesPref)) {
+    score -= 1.0;
+    negatives.push('好調な現行システムを崩すリスク');
+  }
+
+  // スカッド適性比較
+  if (formChanged) {
+    if (fitDiff >= 1.0) {
+      score += stance === 'squad_fit' ? 1.5 : 0.9;
+      positives.push('現有戦力のポジション適性向上');
+    } else if (fitDiff <= -1.5) {
+      score -= 1.3;
+      negatives.push('現有スカッドとのポジション適性低下');
+    }
+  }
+
+  // 対戦相手対策スタンスは単一変更時に通りやすい
+  if (stance === 'match_plan' && (!formChanged || !tacChanged)) {
+    score += 0.5;
+    positives.push('次戦ピンポイントの戦術修正');
+  }
+
+  // 監督の専門性補正
+  const spec = (mgr && mgr.specialty) || '';
+  if (spec.includes('戦術') || spec.includes('バランス')) {
+    score += 0.5;
+  }
+
+  let decision = 'reject';
+  let likelihoodTone = 'low';
+  let likelihoodLabel = '低（反発の恐れ）';
+  if (score >= 1.2) {
+    decision = 'approve';
+    likelihoodTone = 'high';
+    likelihoodLabel = '高（承認見込み）';
+  } else if (score >= -0.8) {
+    decision = 'conditional';
+    likelihoodTone = 'mid';
+    likelihoodLabel = '中（次戦1試合テスト見込み）';
+  }
+
+  const summaryText = positives.length > 0 && negatives.length > 0
+    ? `${positives[0]}が追い風だが、${negatives[0]}が懸念点。`
+    : (positives.length > 0 ? `${positives.join('・')}により納得しやすい提案。` : `${negatives.join('・')}のため慎重判断の見込み。`);
+
+  const reasonText = decision === 'approve'
+    ? (positives[0] ? `${positives[0]}を踏まえると合理的な判断です。` : 'チームの現状に噛み合う調整です。')
+    : (decision === 'conditional'
+      ? (negatives[0] ? `${negatives[0]}は気になりますが、一理あります。` : 'リスクもあるため、まずは様子を見たいところです。')
+      : (negatives[0] ? `${negatives[0]}が大きすぎ、私の責任で採用するのは難しい。` : '現行の戦い方を維持すべきだと考えています。'));
+
+  return {
+    decision,
+    score,
+    formChanged,
+    tacChanged,
+    formMatchesPref,
+    tacMatchesPref,
+    likelihoodTone,
+    likelihoodLabel,
+    summaryText,
+    reasonText
+  };
+}
+
+function switchGmProposalMode(mode) {
+  activeGmProposalMode = mode === 'tactics' ? 'tactics' : 'lineup';
+  const lineupTab = document.getElementById('gm-prop-tab-lineup');
+  const tacticsTab = document.getElementById('gm-prop-tab-tactics');
+  const lineupPanel = document.getElementById('gm-prop-panel-lineup');
+  const tacticsPanel = document.getElementById('gm-prop-panel-tactics');
+
+  if (lineupTab) {
+    lineupTab.classList.toggle('is-active', activeGmProposalMode === 'lineup');
+    lineupTab.setAttribute('aria-selected', activeGmProposalMode === 'lineup' ? 'true' : 'false');
+  }
+  if (tacticsTab) {
+    tacticsTab.classList.toggle('is-active', activeGmProposalMode === 'tactics');
+    tacticsTab.setAttribute('aria-selected', activeGmProposalMode === 'tactics' ? 'true' : 'false');
+  }
+  if (lineupPanel) lineupPanel.classList.toggle('hidden', activeGmProposalMode !== 'lineup');
+  if (tacticsPanel) tacticsPanel.classList.toggle('hidden', activeGmProposalMode !== 'tactics');
+
+  if (activeGmProposalMode === 'tactics') {
+    renderGmTacticalProposalPreview();
+  } else {
+    renderGmLineupProposalPreview(false);
+  }
+}
 
 function bindGmLineupProposalModalEvents() {
   const modal = document.getElementById('gm-lineup-proposal-modal');
@@ -31615,6 +31962,15 @@ function bindGmLineupProposalModalEvents() {
   modal.addEventListener('click', (e) => {
     if (e.target === modal) closeGmLineupProposalModal();
   });
+
+  const modeTabs = document.getElementById('gm-prop-mode-tabs');
+  if (modeTabs) {
+    modeTabs.querySelectorAll('.gm-prop-mode-tab').forEach(tabBtn => {
+      tabBtn.addEventListener('click', () => {
+        switchGmProposalMode(tabBtn.dataset.propMode || 'lineup');
+      });
+    });
+  }
 
   const outSel = document.getElementById('gm-prop-out-select');
   const inSel = document.getElementById('gm-prop-in-select');
@@ -31634,9 +31990,33 @@ function bindGmLineupProposalModalEvents() {
     });
   }
 
+  const formSel = document.getElementById('gm-prop-formation-select');
+  const tacSel = document.getElementById('gm-prop-tactic-select');
+  if (formSel) formSel.addEventListener('change', () => renderGmTacticalProposalPreview());
+  if (tacSel) tacSel.addEventListener('change', () => renderGmTacticalProposalPreview());
+
+  const tacStanceGroup = document.getElementById('gm-prop-tactic-stance-group');
+  if (tacStanceGroup) {
+    tacStanceGroup.querySelectorAll('.gm-prop-stance-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeGmTacticProposalStance = btn.dataset.tacticStance || 'match_plan';
+        tacStanceGroup.querySelectorAll('.gm-prop-stance-btn').forEach(b => {
+          b.classList.toggle('is-active', b === btn);
+        });
+        renderGmTacticalProposalPreview();
+      });
+    });
+  }
+
   const submitBtn = document.getElementById('btn-submit-gm-lineup-proposal');
   if (submitBtn) {
-    submitBtn.addEventListener('click', () => submitGmLineupProposal());
+    submitBtn.addEventListener('click', () => {
+      if (activeGmProposalMode === 'tactics') {
+        submitGmTacticalProposal();
+      } else {
+        submitGmLineupProposal();
+      }
+    });
   }
 }
 
@@ -31646,7 +32026,7 @@ function closeGmLineupProposalModal() {
   if (typeof setBodyModalLock === 'function') setBodyModalLock(false);
 }
 
-function openGmLineupProposalModal() {
+function openGmLineupProposalModal(initialMode = 'lineup') {
   const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
   if (!club || !club.manager) {
     if (typeof showToast === 'function') showToast('現在、提案先の監督が在任していません。', 'warning');
@@ -31656,6 +32036,8 @@ function openGmLineupProposalModal() {
 
   const outSel = document.getElementById('gm-prop-out-select');
   const inSel = document.getElementById('gm-prop-in-select');
+  const formSel = document.getElementById('gm-prop-formation-select');
+  const tacSel = document.getElementById('gm-prop-tactic-select');
   if (!outSel || !inSel) return;
 
   const active = (club.players || []).filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
@@ -31682,6 +32064,34 @@ function openGmLineupProposalModal() {
   });
   if (slumpStarter) outSel.value = slumpStarter.id;
 
+  // 戦術・フォーメーションセレクトの初期化
+  const mgr = club.manager;
+  const curForm = club.formation || '4-3-3';
+  const curTac = normalizeTacticKey(club.tactic || 'possession');
+  if (formSel && typeof FORMATIONS !== 'undefined') {
+    formSel.innerHTML = Object.keys(FORMATIONS).map(fKey => {
+      const tags = [];
+      if (fKey === curForm) tags.push('現在');
+      if (mgr && mgr.preferredFormation === fKey) tags.push('監督得意');
+      const suffix = tags.length > 0 ? ` (${tags.join('・')})` : '';
+      return `<option value="${fKey}">${FORMATIONS[fKey].name}${suffix}</option>`;
+    }).join('');
+    formSel.value = curForm;
+  }
+  if (tacSel && typeof TACTICS_DEFINITIONS !== 'undefined') {
+    const order = Array.isArray(TACTICS_VIEWER_ORDER) ? TACTICS_VIEWER_ORDER : Object.keys(TACTICS_DEFINITIONS);
+    const prefTac = mgr ? normalizeTacticKey(mgr.preferredTactic) : '';
+    tacSel.innerHTML = order.filter(k => TACTICS_DEFINITIONS[k]).map(tKey => {
+      const label = typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(tKey) : TACTICS_DEFINITIONS[tKey].name;
+      const tags = [];
+      if (tKey === curTac) tags.push('現在');
+      if (prefTac === tKey) tags.push('監督得意');
+      const suffix = tags.length > 0 ? ` (${tags.join('・')})` : '';
+      return `<option value="${tKey}">${label}${suffix}</option>`;
+    }).join('');
+    tacSel.value = curTac;
+  }
+
   activeGmProposalStance = 'form_care';
   const stanceGroup = document.getElementById('gm-prop-stance-group');
   if (stanceGroup) {
@@ -31690,11 +32100,175 @@ function openGmLineupProposalModal() {
     });
   }
 
+  activeGmTacticProposalStance = 'match_plan';
+  const tacStanceGroup = document.getElementById('gm-prop-tactic-stance-group');
+  if (tacStanceGroup) {
+    tacStanceGroup.querySelectorAll('.gm-prop-stance-btn').forEach(b => {
+      b.classList.toggle('is-active', b.dataset.tacticStance === activeGmTacticProposalStance);
+    });
+  }
+
   renderGmLineupProposalPreview(true);
+  switchGmProposalMode(initialMode === 'tactics' ? 'tactics' : 'lineup');
 
   const modal = document.getElementById('gm-lineup-proposal-modal');
   if (modal) modal.classList.remove('hidden');
   if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+}
+
+function renderGmTacticalProposalPreview() {
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  const formSel = document.getElementById('gm-prop-formation-select');
+  const tacSel = document.getElementById('gm-prop-tactic-select');
+  const quotaEl = document.getElementById('gm-prop-quota-label');
+  const compareEl = document.getElementById('gm-prop-compare-box');
+  const likeEl = document.getElementById('gm-prop-likelihood-box');
+  const submitBtn = document.getElementById('btn-submit-gm-lineup-proposal');
+  if (!club || !formSel || !tacSel || !compareEl || !likeEl) return;
+
+  const used = Number((gameState && gameState.gmLineupProposalMatchCount) || 0);
+  const rem = Math.max(0, 2 - used);
+  if (quotaEl) quotaEl.textContent = `次戦残り ${rem}/2`;
+
+  const curForm = club.formation || '4-3-3';
+  const curTac = normalizeTacticKey(club.tactic || 'possession');
+  const nextForm = formSel.value || curForm;
+  const nextTac = normalizeTacticKey(tacSel.value || curTac);
+
+  const curTacLabel = typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(curTac) : curTac;
+  const nextTacLabel = typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(nextTac) : nextTac;
+  const mgr = club.manager;
+  const prefForm = mgr ? mgr.preferredFormation : '-';
+  const prefTacLabel = mgr ? getManagerTacticLabel(mgr.preferredTactic) : '-';
+
+  const evalRes = evaluateManagerTacticalProposal(club, nextForm, nextTac, { stance: activeGmTacticProposalStance });
+  if (submitBtn) {
+    submitBtn.disabled = rem <= 0 || evalRes.decision === 'noop';
+  }
+
+  compareEl.innerHTML = `
+    <div class="gm-prop-compare-row">
+      <span class="gm-prop-compare-label">フォーメーション</span>
+      <div class="gm-prop-compare-vals mono">
+        <span class="gm-prop-val-out">${escapeCommHtml(curForm)}</span>
+        <span class="gm-prop-val-arrow">→</span>
+        <span class="gm-prop-val-in">${escapeCommHtml(nextForm)}</span>
+      </div>
+    </div>
+    <div class="gm-prop-compare-row">
+      <span class="gm-prop-compare-label">戦術スタイル</span>
+      <div class="gm-prop-compare-vals">
+        <span class="gm-prop-val-out">${escapeCommHtml(curTacLabel)}</span>
+        <span class="gm-prop-val-arrow">→</span>
+        <span class="gm-prop-val-in">${escapeCommHtml(nextTacLabel)}</span>
+      </div>
+    </div>
+    <div class="gm-prop-compare-row">
+      <span class="gm-prop-compare-label">監督の得意哲学</span>
+      <div class="gm-prop-compare-vals mono">
+        <span class="gm-prop-val-out">${escapeCommHtml(prefForm)} / ${escapeCommHtml(prefTacLabel)}</span>
+      </div>
+    </div>
+  `;
+
+  likeEl.className = `gm-prop-likelihood-row tone-${evalRes.likelihoodTone}`;
+  likeEl.innerHTML = `
+    <span class="gm-prop-like-title">監督の納得見込み：${evalRes.likelihoodLabel}</span>
+    <span class="gm-prop-like-reason">${escapeCommHtml(evalRes.summaryText)}</span>
+  `;
+}
+
+function submitGmTacticalProposal(formationOverride = null, tacticOverride = null, stanceOverride = null) {
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!club || !club.manager) return null;
+  const used = Number((gameState && gameState.gmLineupProposalMatchCount) || 0);
+  if (used >= 2) {
+    if (typeof showToast === 'function') showToast('次の試合までの監督提案は2件までです。', 'warning');
+    return null;
+  }
+
+  const formSel = document.getElementById('gm-prop-formation-select');
+  const tacSel = document.getElementById('gm-prop-tactic-select');
+  const nextForm = formationOverride || (formSel ? formSel.value : club.formation);
+  const nextTac = normalizeTacticKey(tacticOverride || (tacSel ? tacSel.value : club.tactic));
+  const stance = stanceOverride || activeGmTacticProposalStance || 'match_plan';
+
+  const evalRes = evaluateManagerTacticalProposal(club, nextForm, nextTac, { stance });
+  if (evalRes.decision === 'noop') {
+    if (typeof showToast === 'function') showToast('現在とは異なる陣形または戦術を選択してください。', 'warning');
+    return evalRes;
+  }
+
+  gameState.gmLineupProposalMatchCount = used + 1;
+  closeGmLineupProposalModal();
+
+  const mgr = club.manager;
+  const mgrSpeaker = { kind: 'manager', person: mgr, name: mgr.name, roleLabel: '監督', club };
+  const nextTacLabel = typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(nextTac) : nextTac;
+
+  if (evalRes.decision === 'approve') {
+    applyGmTacticalPlan(club, nextForm, nextTac, { isTrial: false, forced: false });
+    mgr.trust = Math.min(100, (mgr.trust ?? 75) + 2);
+    addDailyLog(`【GM戦術提案・承認】${mgr.name}監督がGMの提案を受け入れ、布陣を ${nextForm} / ${nextTacLabel} へ変更しました。`);
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof showConsultationReplyModal === 'function') {
+      showConsultationReplyModal({
+        speaker: mgrSpeaker,
+        topic: 'GM戦術提案への回答',
+        title: `${mgr.name}監督：変更提案を承認`,
+        speech: `GMのご提案に同意します。${evalRes.reasonText} 次戦に向けて ${nextForm}（${nextTacLabel}）でチームを仕上げます。`
+      });
+    }
+    return evalRes;
+  }
+
+  if (evalRes.decision === 'conditional') {
+    applyGmTacticalPlan(club, nextForm, nextTac, { isTrial: true, forced: false, matchesRemaining: 1 });
+    addDailyLog(`【GM戦術提案・試験採用】${mgr.name}監督が次戦1試合限定で ${nextForm} / ${nextTacLabel} を試すことで合意しました。`);
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof showConsultationReplyModal === 'function') {
+      showConsultationReplyModal({
+        speaker: mgrSpeaker,
+        topic: 'GM戦術提案への回答',
+        title: `${mgr.name}監督：次戦1試合のみ試験採用`,
+        speech: `GM、${evalRes.reasonText} 完全に納得したわけではありませんが、次の1試合だけ ${nextForm}（${nextTacLabel}）で戦って手応えを確かめましょう。`
+      });
+    }
+    return evalRes;
+  }
+
+  // 拒否（尊重するか、GM権限で強行指示）
+  addDailyLog(`【GM戦術提案・拒否】${mgr.name}監督は ${nextForm} / ${nextTacLabel} への変更に難色を示しました（理由：${evalRes.summaryText}）。`);
+  if (typeof renderAll === 'function') renderAll();
+  if (typeof showConsultationReplyModal === 'function') {
+    showConsultationReplyModal({
+      speaker: mgrSpeaker,
+      topic: 'GM戦術提案への回答',
+      title: `${mgr.name}監督：戦術変更を拒否`,
+      speech: `GM、この変更はお受けできません。${evalRes.reasonText}`,
+      actions: [
+        {
+          label: '監督の判断を尊重する',
+          className: 'btn btn-primary',
+          onClick: () => {
+            mgr.trust = Math.min(100, (mgr.trust ?? 75) + 1);
+            if (typeof renderAll === 'function') renderAll();
+          }
+        },
+        {
+          label: 'GM権限で次戦の変更を指示する（信頼 -10）',
+          className: 'btn btn-danger',
+          onClick: () => {
+            mgr.trust = Math.max(10, (mgr.trust ?? 75) - 10);
+            applyGmTacticalPlan(club, nextForm, nextTac, { isTrial: true, forced: true, matchesRemaining: 1 });
+            addDailyLog(`【GM権限行使】${mgr.name}監督の反対を押し切り、次戦の布陣を ${nextForm} / ${nextTacLabel} に指示しました（監督信頼度 -10）。`);
+            if (typeof renderAll === 'function') renderAll();
+          }
+        }
+      ]
+    });
+  }
+  return evalRes;
 }
 
 function renderGmLineupProposalPreview(refreshInOptions = false) {
@@ -32716,11 +33290,8 @@ function renderSecretaryBriefing() {
   const barsHtml = typeof buildGmDutyBarsHtml === 'function' ? buildGmDutyBarsHtml(summary.levels) : '';
 
   container.innerHTML = `
-    <button type="button" class="secretary-avatar-trigger" id="btn-open-secretary-modal" title="${escapeCommHtml(`${sec.fullName || sec.name}（${sec.roleLabel}）：秘書ブリーフィング確認・交代`)}">
+    <button type="button" class="secretary-avatar-trigger" id="btn-open-secretary-modal" title="${escapeCommHtml(`${sec.fullName || sec.name}（${sec.roleLabel}）：秘書ブリーフィング確認`)}">
       <span class="secretary-avatar-box">${avatarHtml}</span>
-      <span class="secretary-swap-dot" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
-      </span>
     </button>
     <div class="duty-header-stack">
       <div class="duty-header-title-line">
@@ -32739,7 +33310,7 @@ function renderSecretaryBriefing() {
   }
   const changeBtn = document.getElementById('btn-open-secretary-modal');
   if (changeBtn) {
-    changeBtn.addEventListener('click', openSecretarySelectModal);
+    changeBtn.addEventListener('click', () => openSecretarySelectModal());
   }
 
   const adviceEl = document.getElementById('secretary-office-advice');
@@ -32829,10 +33400,20 @@ function buildSecretarySelectRowHtml(sec, isSelected, dataAttrName, avatarSize =
   `;
 }
 
-function openSecretarySelectModal() {
+let _secretarySelectModalContext = null;
+
+function openSecretarySelectModal(options = null) {
   const modal = document.getElementById('secretary-select-modal');
   const body = document.getElementById('secretary-modal-body');
+  const titleEl = document.getElementById('secretary-modal-title');
+  const closeBtn = document.getElementById('btn-close-secretary-modal');
   if (!modal || !body) return;
+
+  const isRenewal = Boolean(options && options.mode === 'renewal');
+  _secretarySelectModalContext = isRenewal ? options : null;
+  if (closeBtn) {
+    closeBtn.classList.toggle('hidden', isRenewal);
+  }
 
   const list = typeof SECRETARIES_DATABASE !== 'undefined' && Array.isArray(SECRETARIES_DATABASE)
     ? SECRETARIES_DATABASE
@@ -32842,38 +33423,78 @@ function openSecretarySelectModal() {
   const activeId = activeSec ? activeSec.id : '';
   const liveBrief = typeof getSecretaryBriefingText === 'function' ? getSecretaryBriefingText(playerClub) : '';
 
-  body.innerHTML = `
-    ${activeSec && liveBrief ? `
-      <div class="secretary-modal-live-brief">
-        <div class="secretary-live-brief-label">${escapeCommHtml(activeSec.name)} からの状況報告</div>
-        <p class="secretary-briefing-speech">${escapeCommHtml(liveBrief)}</p>
-      </div>
-    ` : ''}
-    <div class="flat-section-label mono" style="margin-bottom:4px;">担当秘書の交代</div>
-    <div style="display:flex; flex-direction:column;">
-      ${list.map(sec => buildSecretarySelectRowHtml(sec, sec.id === activeId, 'data-select-secretary-id', 48)).join('')}
-    </div>
-  `;
-
-  if (typeof renderAvatarCanvases === 'function') {
-    renderAvatarCanvases(body);
+  if (titleEl) {
+    titleEl.textContent = isRenewal ? '新シーズンの担当秘書を選任' : '担当秘書・状況報告';
   }
 
-  body.querySelectorAll('[data-select-secretary-id]').forEach(row => {
-    row.addEventListener('click', (e) => {
-      const secId = e.currentTarget.dataset.selectSecretaryId;
-      selectSecretary(secId);
-    });
-  });
+  if (isRenewal) {
+    const seasonNum = (options && options.season) || gameState.season || 1;
+    let pendingSecretaryId = activeId || (list[0] ? list[0].id : 'sec_claire');
+
+    const renderRenewalList = () => {
+      body.innerHTML = `
+        <div class="flat-section-label mono" style="margin-bottom:4px;">Season ${seasonNum} 担当秘書 · 1年契約 · 費用 £0</div>
+        <div style="display:flex; flex-direction:column;">
+          ${list.map(sec => buildSecretarySelectRowHtml(sec, sec.id === pendingSecretaryId, 'data-select-secretary-id', 48)).join('')}
+        </div>
+        <div class="gm-prop-submit-row" style="margin-top: 10px;">
+          <button type="button" class="btn btn-primary gm-prop-submit-btn" id="btn-confirm-secretary-select">この秘書で確定する</button>
+        </div>
+      `;
+      if (typeof renderAvatarCanvases === 'function') {
+        renderAvatarCanvases(body);
+      }
+      body.querySelectorAll('[data-select-secretary-id]').forEach(row => {
+        row.addEventListener('click', (e) => {
+          const secId = e.currentTarget.dataset.selectSecretaryId;
+          if (secId && secId !== pendingSecretaryId) {
+            pendingSecretaryId = secId;
+            renderRenewalList();
+          }
+        });
+      });
+      const confirmBtn = document.getElementById('btn-confirm-secretary-select');
+      if (confirmBtn) {
+        confirmBtn.addEventListener('click', () => {
+          selectSecretary(pendingSecretaryId);
+        });
+      }
+    };
+    renderRenewalList();
+  } else {
+    body.innerHTML = `
+      ${activeSec && liveBrief ? `
+        <div class="secretary-modal-live-brief">
+          <div class="secretary-live-brief-label">${escapeCommHtml(activeSec.name)} からの状況報告</div>
+          <p class="secretary-briefing-speech">${escapeCommHtml(liveBrief)}</p>
+        </div>
+      ` : ''}
+      ${activeSec ? `
+        <div class="flat-section-label mono" style="margin-bottom:4px;">現在の担当秘書 · 1年契約 · 来季開幕時に更新</div>
+        <div style="display:flex; flex-direction:column;">
+          ${buildSecretarySelectRowHtml(activeSec, true, 'data-current-secretary-id', 48)}
+        </div>
+      ` : ''}
+    `;
+    if (typeof renderAvatarCanvases === 'function') {
+      renderAvatarCanvases(body);
+    }
+  }
 
   modal.classList.remove('hidden');
   setBodyModalLock(true);
 }
 
-function closeSecretarySelectModal() {
+function closeSecretarySelectModal(force = false) {
+  if (!force && _secretarySelectModalContext) {
+    return;
+  }
   const modal = document.getElementById('secretary-select-modal');
   if (modal) modal.classList.add('hidden');
+  const closeBtn = document.getElementById('btn-close-secretary-modal');
+  if (closeBtn) closeBtn.classList.remove('hidden');
   setBodyModalLock(false);
+  _secretarySelectModalContext = null;
 }
 
 function selectSecretary(secId) {
@@ -32882,8 +33503,14 @@ function selectSecretary(secId) {
     : [];
   const found = list.find(s => s.id === secId);
   if (!found) return;
+  const ctx = _secretarySelectModalContext;
+  _secretarySelectModalContext = null;
   gameState.secretaryId = found.id;
-  closeSecretarySelectModal();
+  closeSecretarySelectModal(true);
+  if (ctx && typeof ctx.onSelected === 'function') {
+    ctx.onSelected(found);
+    return;
+  }
   addDailyLog(`担当秘書を ${found.name}（${found.roleLabel}）へ変更しました。`);
   renderSecretaryBriefing();
   if (gameState.hasStartedOnce && typeof scheduleAutoSave === 'function') scheduleAutoSave(120);
@@ -33576,7 +34203,7 @@ function initOfficeCommAndSecretaryEvents() {
   const secModal = document.getElementById('secretary-select-modal');
   if (secModal) {
     secModal.addEventListener('click', (e) => {
-      if (e.target === secModal) closeSecretarySelectModal();
+      if (e.target === secModal && !_secretarySelectModalContext) closeSecretarySelectModal();
     });
   }
 }
