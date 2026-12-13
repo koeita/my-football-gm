@@ -693,7 +693,7 @@ const SecretaryDialogue = (() => {
           pages: pickByTone(sec, {
             active: [
               isNewStadium
-                ? `GM、新スタジアム ${stadiumName}（${capacityText}）の落成おめでとうございます！予想来場 ${attendanceText}・純収益 ${netText} の新時代の幕開けですね！`
+                ? `GM、新スタジアム ${stadiumName}（${capacityText}）の完成おめでとうございます！予想来場 ${attendanceText}・純収益 ${netText} の新時代の幕開けですね！`
                 : `GM、今季の興行計画が確定しました！${stadiumName}（${capacityText}）で予想来場 ${attendanceText}・1試合純収益 ${netText} の見込みですよ！`
             ],
             calm: [
@@ -703,7 +703,7 @@ const SecretaryDialogue = (() => {
             ],
             polite: [
               isNewStadium
-                ? `GM、新本拠地 ${stadiumName}（${capacityText}）の落成および今季興行計画の確定、誠におめでとうございます。1試合予想純収益は ${netText} の見込みでございます。`
+                ? `GM、新本拠地 ${stadiumName}（${capacityText}）の完成および今季興行計画の確定、誠におめでとうございます。1試合予想純収益は ${netText} の見込みでございます。`
                 : `GM、${stadiumName}（収容 ${capacityText}）を本拠地とする今季の興行計画が確定いたしました。1試合予想純収益は ${netText} の見込みでございます。`
             ]
           })

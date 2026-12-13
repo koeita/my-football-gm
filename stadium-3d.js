@@ -45,7 +45,10 @@ const Stadium3DViewer = (() => {
   let activeState = null;
 
   let viewMode = '3d'; // '3d' | '2d'
-  let activeMode = 'preview'; // 'preview' | 'seatmap'
+  let activeMode = 'preview'; // 'preview' | 'seatmap' | 'inauguration' | 'kickoff'
+  let cinematicStartTs = 0;
+  let cinematicDurationMs = 3200;
+  let cinematicBaseRadius = 38;
 
   // 座席マップ3D状態
   let seatZoneRegistry = {}; // { [zoneId]: { fillMats: [], edgeMats: [], meshes: [], crowdMeshes: [], totalSlots: 0, visibleSlots: 0 } }
@@ -1046,6 +1049,7 @@ const Stadium3DViewer = (() => {
       seatZoneHitMeshes = [];
       targetRadius = Math.max(31, Math.min(44, Math.max(scaledSize.x, scaledSize.z) * 1.08));
     }
+    cinematicBaseRadius = targetRadius;
     camRadius = targetRadius;
     return root;
   }
@@ -1489,6 +1493,43 @@ const Stadium3DViewer = (() => {
     return true;
   }
 
+  function isCinematicMode() {
+    return activeMode === 'inauguration' || activeMode === 'kickoff';
+  }
+
+  function applyCinematicCameraPose(ts) {
+    if (!cinematicStartTs) cinematicStartTs = ts || performance.now();
+    const elapsedMs = Math.max(0, (ts || performance.now()) - cinematicStartTs);
+    const dur = Math.max(1500, Number(cinematicDurationMs) || 3200);
+    const t = Math.min(1, elapsedMs / dur);
+    const ease = 1 - Math.pow(1 - t, 2.4);
+    const extraSec = Math.max(0, (elapsedMs - dur) / 1000);
+
+    if (activeMode === 'inauguration') {
+      camTheta = Math.PI * 0.12 + ease * 0.84 + extraSec * 0.22;
+      camPhi = 0.60 + ease * 0.38;
+      targetRadius = cinematicBaseRadius * (1.28 - ease * 0.42);
+      camRadius = targetRadius;
+      targetLookAtX = 0;
+      targetLookAtY = 3.2 - ease * 1.3;
+      targetLookAtZ = 0;
+      camLookAtX = 0;
+      camLookAtY = targetLookAtY;
+      camLookAtZ = 0;
+    } else {
+      camTheta = Math.PI * 0.62 + ease * 0.78 + extraSec * 0.24;
+      camPhi = 0.72 + ease * 0.34;
+      targetRadius = cinematicBaseRadius * (1.14 - ease * 0.38);
+      camRadius = targetRadius;
+      targetLookAtX = 0;
+      targetLookAtY = 2.4 - ease * 1.0;
+      targetLookAtZ = 0;
+      camLookAtX = 0;
+      camLookAtY = targetLookAtY;
+      camLookAtZ = 0;
+    }
+  }
+
   function animate(ts) {
     rafId = null;
     if (!renderer || !scene || !camera) return;
@@ -1497,7 +1538,9 @@ const Stadium3DViewer = (() => {
     const dt = lastFrameTs ? Math.min(0.05, (ts - lastFrameTs) / 1000) : 0.016;
     lastFrameTs = ts;
 
-    if (!isDragging) {
+    if (isCinematicMode()) {
+      applyCinematicCameraPose(ts);
+    } else if (!isDragging) {
       if (activeMode === 'seatmap') {
         if (!userManualOrbit) {
           const dTheta = shortestAngleDelta(camTheta, targetTheta);
@@ -1518,11 +1561,13 @@ const Stadium3DViewer = (() => {
         }
       }
     }
-    const camEase = Math.min(1, dt * 7.0);
-    camRadius += (targetRadius - camRadius) * camEase;
-    camLookAtX += (targetLookAtX - camLookAtX) * camEase;
-    camLookAtY += (targetLookAtY - camLookAtY) * camEase;
-    camLookAtZ += (targetLookAtZ - camLookAtZ) * camEase;
+    if (!isCinematicMode()) {
+      const camEase = Math.min(1, dt * 7.0);
+      camRadius += (targetRadius - camRadius) * camEase;
+      camLookAtX += (targetLookAtX - camLookAtX) * camEase;
+      camLookAtY += (targetLookAtY - camLookAtY) * camEase;
+      camLookAtZ += (targetLookAtZ - camLookAtZ) * camEase;
+    }
 
     // ピッチ周囲LEDボードの横スクロール
     if (activeLedTextures.length > 0) {
@@ -1570,6 +1615,7 @@ const Stadium3DViewer = (() => {
     canvas._stadium3dBound = true;
 
     canvas.addEventListener('pointerdown', (e) => {
+      if (isCinematicMode()) return;
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       isDragging = true;
       dragLockedHorizontal = null;
@@ -1635,6 +1681,7 @@ const Stadium3DViewer = (() => {
     canvas.addEventListener('pointercancel', endDrag);
 
     canvas.addEventListener('wheel', (e) => {
+      if (isCinematicMode()) return;
       e.preventDefault();
       targetRadius = Math.max(9.5, Math.min(58, targetRadius + e.deltaY * 0.018));
     }, { passive: false });
@@ -1645,6 +1692,9 @@ const Stadium3DViewer = (() => {
     if (resizeObserver) {
       try { resizeObserver.disconnect(); } catch (_) {}
       resizeObserver = null;
+    }
+    if (renderer && renderer.domElement) {
+      renderer.domElement.style.pointerEvents = '';
     }
     if (activeMountEl && renderer && renderer.domElement && renderer.domElement.parentNode === activeMountEl) {
       activeMountEl.removeChild(renderer.domElement);
@@ -1660,7 +1710,11 @@ const Stadium3DViewer = (() => {
   function mount(stageEl, options = {}) {
     if (!stageEl) return Promise.resolve(false);
     activeState = options;
-    activeMode = options.mode === 'seatmap' ? 'seatmap' : 'preview';
+    activeMode = (options.mode === 'seatmap' || options.mode === 'inauguration' || options.mode === 'kickoff')
+      ? options.mode
+      : 'preview';
+    cinematicStartTs = 0;
+    cinematicDurationMs = Number(options.durationMs) || 3200;
     activeSeatZoneId = options.activeZoneId || null;
     activeSeatZones = Array.isArray(options.zones) ? options.zones : [];
     activeOnSelectZone = typeof options.onSelectZone === 'function' ? options.onSelectZone : null;
@@ -1709,11 +1763,12 @@ const Stadium3DViewer = (() => {
           bindPointerControls(renderer.domElement);
         }
 
+        renderer.domElement.style.pointerEvents = isCinematicMode() ? 'none' : '';
         renderer.domElement.setAttribute(
           'aria-label',
           activeMode === 'seatmap'
             ? '3D座席マップ（スタンドをクリックで選択・ドラッグで回転）'
-            : '3Dスタジアムプレビュー（ドラッグで回転）'
+            : (isCinematicMode() ? '3Dスタジアム演出' : '3Dスタジアムプレビュー（ドラッグで回転）')
         );
 
         if (!scene) scene = new THREE.Scene();
@@ -1732,6 +1787,10 @@ const Stadium3DViewer = (() => {
         if (activeMode === 'seatmap') {
           applySeatZoneVisuals();
           focusCameraOnSeatZone(activeSeatZoneId || (activeSeatZones[0] && activeSeatZones[0].id) || 'main', true);
+        } else if (isCinematicMode()) {
+          userManualOrbit = false;
+          cinematicStartTs = performance.now();
+          applyCinematicCameraPose(cinematicStartTs);
         } else {
           userManualOrbit = false;
           camPhi = 0.94;

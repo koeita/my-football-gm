@@ -1,6 +1,6 @@
 // ==========================================================================
 // フルスクリーン演出エンジン（cinematic.js）
-// 選手獲得・放出・昇格・契約更新・試合終了・優勝・昇降格・就任・落成・個人賞等
+// 選手獲得・放出・昇格・契約更新・試合終了・優勝・昇降格・就任・スタジアム完成・個人賞等
 // ==========================================================================
 
 const CinematicOverlay = (() => {
@@ -12,6 +12,18 @@ const CinematicOverlay = (() => {
   let keyListener = null;
   let clickListener = null;
   let prevBodyLocked = false;
+  let activeStadium3dMounted = false;
+
+  function cleanupCinematicStadium3d(restoreBackgroundMount = false) {
+    if (!activeStadium3dMounted) return;
+    activeStadium3dMounted = false;
+    if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.unmount === 'function') {
+      Stadium3DViewer.unmount();
+    }
+    if (restoreBackgroundMount && typeof window !== 'undefined' && typeof window.syncActiveStadium3dIfNeeded === 'function') {
+      try { window.syncActiveStadium3dIfNeeded(); } catch (_) {}
+    }
+  }
 
   function escapeHtml(text) {
     if (typeof escapeCommHtml === 'function') {
@@ -118,32 +130,13 @@ const CinematicOverlay = (() => {
   function buildMediaHtml(cfg) {
     const type = cfg.type || '';
     if (type === 'big_match_kickoff') {
-      const hEmblem = renderEmblem(cfg.club, 56);
-      const aEmblem = renderEmblem(cfg.awayClub, 56);
+      const hEmblem = renderEmblem(cfg.club, 68);
+      const aEmblem = renderEmblem(cfg.awayClub, 68);
       const hName = cfg.club ? escapeHtml(cfg.club.name) : 'HOME';
       const aName = cfg.awayClub ? escapeHtml(cfg.awayClub.name) : 'AWAY';
-      const buildStarHtml = (star, clubObj, sideCls) => {
-        if (!star) return '';
-        const starAv = typeof getPlayerAvatarHtml === 'function'
-          ? getPlayerAvatarHtml(star, clubObj, 'cinematic-matchup-star-avatar', 44)
-          : '';
-        const starOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(star) : (star.ovr || '-');
-        return `
-          <div class="cinematic-matchup-star ${sideCls}">
-            <div class="cinematic-matchup-star-av">${starAv}</div>
-            <div class="cinematic-matchup-star-meta">
-              <span class="cinematic-matchup-star-name">${escapeHtml(star.name || '')}</span>
-              <span class="cinematic-matchup-star-ovr mono">OVR ${escapeHtml(String(starOvr))}</span>
-            </div>
-          </div>
-        `;
-      };
-      const starsRow = (cfg.homeStar || cfg.awayStar)
-        ? `<div class="cinematic-matchup-stars">${buildStarHtml(cfg.homeStar, cfg.club, 'is-home')}<span class="cinematic-matchup-key mono">KEY MATCHUP</span>${buildStarHtml(cfg.awayStar, cfg.awayClub, 'is-away')}</div>`
-        : '';
       return `
         <div class="cinematic-matchup-stage">
-          <div class="cinematic-scoreboard">
+          <div class="cinematic-scoreboard is-kickoff-hero">
             <div class="cinematic-score-side ${cfg.club && cfg.club.isPlayer ? 'is-player' : ''}">
               <div class="cinematic-emblem-wrap">${hEmblem}</div>
               <div class="cinematic-score-team">${hName}</div>
@@ -156,7 +149,6 @@ const CinematicOverlay = (() => {
               <div class="cinematic-score-team">${aName}</div>
             </div>
           </div>
-          ${starsRow}
         </div>
       `;
     }
@@ -193,7 +185,12 @@ const CinematicOverlay = (() => {
 
     if (type === 'stadium_inauguration' && cfg.stadiumId && typeof getStadiumIllustrationSvg === 'function') {
       const stSvg = getStadiumIllustrationSvg(cfg.stadiumId, cfg.club, cfg.stadiumLv || 1, false);
-      return `<div class="cinematic-stadium-stage">${stSvg}</div>`;
+      return `
+        <div class="cinematic-stadium-stage" data-cin-stadium-stage="inauguration">
+          <div class="stadium-3d-mount" data-stadium-3d-mount></div>
+          <div class="cinematic-stadium-2d-fallback">${stSvg}</div>
+        </div>
+      `;
     }
 
     if (type === 'trophy_championship') {
@@ -212,7 +209,11 @@ const CinematicOverlay = (() => {
       const emblemHtml = cfg.club
         ? `<div class="cinematic-emblem-wrap">${renderEmblem(cfg.club, 56)}</div>`
         : '';
-      const numText = cfg.squadNumber ? `#${escapeHtml(String(cfg.squadNumber))}` : (cfg.player && cfg.player.squadNumber ? `#${escapeHtml(String(cfg.player.squadNumber))}` : 'NEW');
+      const resolvedNum = cfg.squadNumber || (cfg.player && cfg.player.squadNumber) || null;
+      const numText = resolvedNum ? `#${escapeHtml(String(resolvedNum))}` : 'NEW';
+      const kitHtml = (cfg.club && typeof buildClubUniformSvg === 'function')
+        ? `<div class="cinematic-marquee-kit-wrap">${buildClubUniformSvg(cfg.club, cfg.player || {}, { overrideNumber: resolvedNum || 'NEW', width: 102, height: 112, extraClass: 'cinematic-marquee-kit' })}</div>`
+        : `<div class="cinematic-marquee-num mono">${numText}</div>`;
       const sigSvg = `
         <svg class="cinematic-signature-svg" viewBox="0 0 220 34" width="200" height="30" aria-hidden="true">
           <path class="cinematic-signature-path" d="M12 24 C28 6, 36 30, 50 14 C58 6, 62 24, 76 18 C92 12, 100 8, 114 20 C128 30, 146 8, 168 18 C182 24, 196 14, 210 16" fill="none" stroke="#f1c40f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
@@ -222,7 +223,7 @@ const CinematicOverlay = (() => {
           <div class="cinematic-media-pair">
             ${emblemHtml}
             ${avatarHtml}
-            <div class="cinematic-marquee-num mono">${numText}</div>
+            ${kitHtml}
           </div>
           <div class="cinematic-signature-wrap">${sigSvg}</div>
         </div>
@@ -234,6 +235,9 @@ const CinematicOverlay = (() => {
       : '';
     const emblemHtml = (cfg.club && type !== 'player_departure')
       ? `<div class="cinematic-emblem-wrap">${renderEmblem(cfg.club, avatarHtml ? 46 : 64)}</div>`
+      : '';
+    const signingKitHtml = (type === 'player_signing' && cfg.club && (cfg.squadNumber || (cfg.player && cfg.player.squadNumber)) && typeof buildClubUniformSvg === 'function')
+      ? `<div class="cinematic-signing-kit-wrap">${buildClubUniformSvg(cfg.club, cfg.player || {}, { overrideNumber: cfg.squadNumber || cfg.player.squadNumber, width: 72, height: 80, extraClass: 'cinematic-signing-kit' })}</div>`
       : '';
     const awardIconHtml = (type === 'individual_award' || (type === 'season_digest' && cfg.awardCode))
       ? `<div class="cinematic-award-icon-wrap"><img class="cinematic-award-img" src="${resolveAwardImagePath(cfg.awardCode || 'MVP', cfg.eyebrow || cfg.title || '')}" alt="個人賞トロフィー" width="76" height="76" loading="eager" decoding="async" /></div>`
@@ -254,7 +258,7 @@ const CinematicOverlay = (() => {
       ? `<div class="cinematic-milestone-tag mono">${escapeHtml(String(cfg.digestBadge))}</div>`
       : '';
 
-    const pairHtml = `${awardIconHtml}${milestoneTagHtml}${retiredNumHtml}${closedTagHtml}${digestRankHtml}${digestBadgeHtml}${avatarHtml}${emblemHtml}`;
+    const pairHtml = `${awardIconHtml}${milestoneTagHtml}${retiredNumHtml}${closedTagHtml}${digestRankHtml}${digestBadgeHtml}${avatarHtml}${signingKitHtml}${emblemHtml}`;
     if (!pairHtml) return '';
 
     if (type === 'season_digest' && cfg.digestStep) {
@@ -303,6 +307,9 @@ const CinematicOverlay = (() => {
     const bgPhotoHtml = bgUrl
       ? `<div class="cinematic-bg-photo" style="background-image: url('${escapeHtml(bgUrl)}');" aria-hidden="true"></div>`
       : '';
+    const bg3dHtml = (cfg.type === 'big_match_kickoff' && cfg.stadiumId)
+      ? `<div class="cinematic-bg-3d-stage" data-cin-stadium-stage="kickoff" aria-hidden="true"><div class="stadium-3d-mount" data-stadium-3d-mount></div></div>`
+      : '';
     const metricsList = Array.isArray(cfg.metrics) ? cfg.metrics.slice(0, 3) : [];
     const metricsHtml = metricsList.length > 0
       ? `<div class="cinematic-metrics">${metricsList.map(m => {
@@ -319,16 +326,20 @@ const CinematicOverlay = (() => {
     const subHtml = cfg.subtitle
       ? `<div class="cinematic-subtitle">${escapeHtml(cfg.subtitle)}</div>`
       : '';
+    const titleHtml = (cfg.type === 'big_match_kickoff' || !cfg.title)
+      ? ''
+      : `<h2 class="cinematic-title">${escapeHtml(cfg.title)}</h2>`;
 
     return `
       ${bgPhotoHtml}
+      ${bg3dHtml}
       ${buildConfettiHtml(Boolean(cfg.confetti))}
       <div class="cinematic-backdrop" aria-hidden="true"></div>
       <div class="cinematic-band" aria-hidden="true"></div>
       <div class="cinematic-stage">
         <div class="cinematic-eyebrow mono">${escapeHtml(cfg.eyebrow || '')}</div>
         ${mediaHtml}
-        <h2 class="cinematic-title">${escapeHtml(cfg.title || '')}</h2>
+        ${titleHtml}
         ${subHtml}
         ${metricsHtml}
         <div class="cinematic-skip-hint">タップまたはキーでスキップ</div>
@@ -346,12 +357,15 @@ const CinematicOverlay = (() => {
     isClosing = false;
 
     if (queue.length > 0) {
+      cleanupCinematicStadium3d(false);
       if (finished && typeof finished.onComplete === 'function') {
         try { finished.onComplete(); } catch (e) {}
       }
       _playNext();
       return;
     }
+
+    cleanupCinematicStadium3d(true);
 
     if (overlay) {
       overlay.classList.add('hidden');
@@ -395,6 +409,7 @@ const CinematicOverlay = (() => {
     const active = current;
     current = null;
     isClosing = false;
+    cleanupCinematicStadium3d(true);
     if (overlay) {
       overlay.classList.add('hidden');
       overlay.classList.remove('is-entering', 'is-leaving');
@@ -465,6 +480,31 @@ const CinematicOverlay = (() => {
 
     const rawDur = Math.max(800, Number(cfg.durationMs) || 2400);
     const dur = prefersReducedMotion() ? Math.min(rawDur, 1100) : rawDur;
+
+    if ((cfg.type === 'stadium_inauguration' || cfg.type === 'big_match_kickoff') && cfg.stadiumId && typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.mount === 'function') {
+      const stageEl = overlay.querySelector('[data-cin-stadium-stage]');
+      if (stageEl && (!Stadium3DViewer.is3dEnabledBySettings || Stadium3DViewer.is3dEnabledBySettings())) {
+        const clubObj = cfg.club || {};
+        activeStadium3dMounted = true;
+        Stadium3DViewer.mount(stageEl, {
+          mode: cfg.type === 'stadium_inauguration' ? 'inauguration' : 'kickoff',
+          stadiumId: cfg.stadiumId,
+          clubName: clubObj.name || '',
+          sponsorNames: Array.isArray(cfg.sponsorNames) ? cfg.sponsorNames : [],
+          primaryColor: clubObj.primaryColor || '#2ecc71',
+          secondaryColor: clubObj.secondaryColor || '#f39c12',
+          stadiumLv: cfg.stadiumLv || 1,
+          durationMs: dur
+        }).then((ok) => {
+          if (!ok && (!current || current.config === cfg)) {
+            activeStadium3dMounted = false;
+          }
+        }).catch(() => {
+          activeStadium3dMounted = false;
+        });
+      }
+    }
+
     autoTimerId = setTimeout(skip, dur);
   }
 

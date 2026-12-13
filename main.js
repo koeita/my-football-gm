@@ -36195,11 +36195,12 @@ function confirmCommercialSetupTask() {
       type: 'stadium_inauguration',
       tier: 'major',
       theme: 'gold',
-      eyebrow: 'NEW STADIUM INAUGURATION',
-      title: `${proj.stadium.name} 落成`,
+      eyebrow: 'NEW STADIUM OPENING',
+      title: `${proj.stadium.name} 完成`,
       subtitle: `${playerClub.name} 新本拠地決定`,
       club: playerClub,
       stadiumId: targetStadiumId,
+      sponsorNames: getClubActiveSponsorNamesFor3d(playerClub),
       stadiumLv: (gameState.facilities && gameState.facilities.stadium) || 1,
       metrics: [
         { label: '収容席数', value: `${proj.totalCapacity.toLocaleString()}席`, tone: 'green' },
@@ -36448,6 +36449,16 @@ function closeCommercialSetupModal() {
     Stadium3DViewer.unmount();
   }
   if (typeof setBodyModalLock === 'function') setBodyModalLock(false);
+}
+
+function syncActiveStadium3dIfNeeded() {
+  const modal = document.getElementById('commercial-setup-modal');
+  if (modal && !modal.classList.contains('hidden')) {
+    renderCommercialManagementPanel();
+  }
+}
+if (typeof window !== 'undefined') {
+  window.syncActiveStadium3dIfNeeded = syncActiveStadium3dIfNeeded;
 }
 
 function renderCommercialSummaryCard() {
@@ -43301,8 +43312,11 @@ function openSquadNumberManagerModal() {
         }
       }
       const avatarHtml = typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(p, club, 'avatar-sm table-avatar') : '';
+      const miniKitHtml = typeof buildClubUniformSvg === 'function'
+        ? buildClubUniformSvg(club, p, { overrideNumber: curNum || '-', width: 28, height: 31, compact: true, extraClass: 'squad-num-mini-kit' })
+        : '';
       return `
-        <div class="squad-num-row">
+        <div class="squad-num-row" data-squad-row-id="${p.id}">
           <span class="pos-inline pos-${p.pos} squad-num-pos mono">${p.pos}</span>
           <button type="button" class="squad-num-player-btn" data-squad-profile-id="${p.id}" title="選手プロフィールを表示">
             ${avatarHtml}
@@ -43317,9 +43331,12 @@ function openSquadNumberManagerModal() {
               </span>
             </span>
           </button>
-          <select class="squad-num-select mono" data-squad-player-id="${p.id}" ${editStatus.ok ? '' : 'disabled'}>
-            ${optionsHtml}
-          </select>
+          <div class="squad-num-row-right">
+            ${miniKitHtml}
+            <select class="squad-num-select mono" data-squad-player-id="${p.id}" ${editStatus.ok ? '' : 'disabled'}>
+              ${optionsHtml}
+            </select>
+          </div>
         </div>
       `;
     }).join('');
@@ -43434,23 +43451,52 @@ function openSinglePlayerNumberModal(playerId, options = {}) {
     gridHtml += `<button type="button" class="${cls.join(' ')}" data-pick-num="${n}" ${isLocked ? 'disabled' : ''} title="${escapeCommHtml(titleStr)}">${n}</button>`;
   }
 
+  const singleKitHtml = typeof buildClubUniformSvg === 'function'
+    ? buildClubUniformSvg(club, p, { overrideNumber: p.squadNumber || '-', width: 82, height: 90, extraClass: 'single-num-kit-svg' })
+    : '';
+
   body.innerHTML = `
-    <div class="single-num-summary">
-      <span class="pos-inline pos-${p.pos} mono">${p.pos}</span>
-      <span class="single-num-player-label">${escapeCommHtml(p.name)}</span>
-      <span class="single-num-meta mono">現在 #${p.squadNumber || '-'}</span>
-      <span class="single-num-meta mono">希望 #${prefNum || '-'}</span>
-    </div>
-    <div class="single-num-legend">
-      <span class="single-num-leg-item is-current-leg">現在</span>
-      <span class="single-num-leg-item is-pref-leg">希望枠</span>
-      <span class="single-num-leg-item is-taken-leg">${editStatus.isNewArrivalOnly ? '使用中(不可)' : '使用中(交換)'}</span>
-      <span class="single-num-leg-item is-retired-leg">永久欠番</span>
+    <div class="single-num-hero">
+      <div class="single-num-kit-stage" id="single-num-kit-stage">${singleKitHtml}</div>
+      <div class="single-num-hero-info">
+        <div class="single-num-summary">
+          <span class="pos-inline pos-${p.pos} mono">${p.pos}</span>
+          <span class="single-num-player-label">${escapeCommHtml(p.name)}</span>
+        </div>
+        <div class="single-num-meta-row mono">
+          <span class="single-num-meta">現在 <strong class="accent-gold" id="single-num-preview-badge">#${p.squadNumber || '-'}</strong></span>
+          <span class="single-num-meta">希望 #${prefNum || '-'}</span>
+        </div>
+        <div class="single-num-legend">
+          <span class="single-num-leg-item is-current-leg">現在</span>
+          <span class="single-num-leg-item is-pref-leg">希望枠</span>
+          <span class="single-num-leg-item is-taken-leg">${editStatus.isNewArrivalOnly ? '使用中(不可)' : '使用中(交換)'}</span>
+          <span class="single-num-leg-item is-retired-leg">永久欠番</span>
+        </div>
+      </div>
     </div>
     <div class="single-num-grid">${gridHtml}</div>
   `;
 
+  const kitStageEl = body.querySelector('#single-num-kit-stage');
+  const previewBadgeEl = body.querySelector('#single-num-preview-badge');
+  const renderSingleKitPreview = (numVal, isHover = false) => {
+    if (kitStageEl && typeof buildClubUniformSvg === 'function') {
+      kitStageEl.innerHTML = buildClubUniformSvg(club, p, { overrideNumber: numVal || '-', width: 82, height: 90, extraClass: 'single-num-kit-svg' });
+    }
+    if (previewBadgeEl) {
+      previewBadgeEl.textContent = `#${numVal || '-'}`;
+      previewBadgeEl.classList.toggle('accent-green', isHover && String(numVal) !== String(p.squadNumber || ''));
+      previewBadgeEl.classList.toggle('accent-gold', !isHover || String(numVal) === String(p.squadNumber || ''));
+    }
+  };
+
   body.querySelectorAll('[data-pick-num]').forEach(btn => {
+    const numVal = parseInt(btn.dataset.pickNum, 10);
+    if (!btn.disabled) {
+      btn.addEventListener('pointerenter', () => renderSingleKitPreview(numVal, true));
+      btn.addEventListener('focus', () => renderSingleKitPreview(numVal, true));
+    }
     btn.addEventListener('click', () => {
       const picked = parseInt(btn.dataset.pickNum, 10);
       const res = assignPlayerSquadNumber(club, p.id, picked, { isNewArrival: Boolean(options.isNewArrival) });
@@ -43463,6 +43509,12 @@ function openSinglePlayerNumberModal(playerId, options = {}) {
     });
   });
 
+  const gridEl = body.querySelector('.single-num-grid');
+  if (gridEl) {
+    gridEl.addEventListener('pointerleave', () => renderSingleKitPreview(p.squadNumber || '-', false));
+  }
+
+  document.body.appendChild(overlay);
   overlay.classList.remove('hidden');
 }
 
