@@ -592,7 +592,7 @@ function buildPlayerPitchProficiencyHtml(p) {
     const isMajor = mains.some(m => ((m === 'LWB') ? 'LB' : ((m === 'RWB') ? 'RB' : m)) === normPos);
     if (isMajor) return `${label}: 本適性`;
     const isSub = subs.some(s => ((s === 'LWB') ? 'LB' : ((s === 'RWB') ? 'RB' : s)) === normPos);
-    if (isSub) return `${label}: 薄適性`;
+    if (isSub) return `${label}: サブ適性`;
     return `${label}: 適性外`;
   };
 
@@ -625,7 +625,7 @@ function buildPlayerPitchProficiencyHtml(p) {
       </div>
       <div class="ef-pitch-legend">
         <div class="ef-legend-item"><span class="ef-legend-color ef-pos-major"></span>本適性</div>
-        <div class="ef-legend-item"><span class="ef-legend-color ef-pos-sub"></span>薄適性</div>
+        <div class="ef-legend-item"><span class="ef-legend-color ef-pos-sub"></span>サブ適性</div>
         <div class="ef-legend-item"><span class="ef-legend-color ef-pos-none"></span>適性外</div>
       </div>
     </div>
@@ -1508,7 +1508,7 @@ const PLAYER_TRAIT_DEFINITIONS = {
   '万能ユーティリティ': '本適性以外のポジションに配置された際の能力低下を緩和します。',
   '両足のスペシャリスト': '左右の足による精度差がなく、逆サイド配置時の適応力と決定力・パス精度を高めます。',
   '空中戦の覇者': 'ハイボールやクロスに対する競り合いに強く、前線・最終ラインの空中戦能力を高めます。',
-  'スピードスター': '爆発的な加速力と突破力で、カウンターやサイドアタック時の攻撃力を引き上げます。',
+  'スピードスター': '爆発的な加速力と突破力で、カウンターやワイドアタック時の攻撃力を引き上げます。',
   '高精度キッカー': '正確無比なキックとパス精度で、攻撃の組み立てとチャンス創出に貢献します。',
   'チャンスメイカー': '決定的なパスやドリブル突破で味方の得点機を演出し、チームの攻撃力を高めます。',
   '決定力の鬼': 'ゴール前での高いシュート精度により、得点期待値と決定力を引き上げます。',
@@ -3690,7 +3690,7 @@ function checkTransferBudgetAvailability(club, upfrontFee) {
     return { ok: false, type: 'club', shortfall: upfrontFee || 0, reason: 'クラブ情報が見つかりません。' };
   }
   ensureClubBudgetFields(club);
-  const fmtMoney = typeof formatMoney === 'function' ? formatMoney : (v) => `£${Math.round(v)}K`;
+  const fmtMoney = typeof formatMoney === 'function' ? formatMoney : (v) => `£${Math.round(v)}k`;
   const need = Math.max(0, Math.round(upfrontFee || 0));
   if (need <= 0) return { ok: true, shortfall: 0 };
 
