@@ -5995,14 +5995,16 @@ function transitionToMatchSummary(isQuickResult = false) {
     if (wonFinalTrophy) {
       const playerClubObj = isPlayerHome ? md.homeClub : md.awayClub;
       const compLabel = String(md.compTitle || '').replace(/\s*決勝$/, '').trim() || '大会';
+      const isEuroEct = /ECT/.test(compLabel);
       const isEuroTrophy = /ECT|EPC|ECS|欧州/.test(compLabel);
+      const resolvedTrophyType = isEuroEct ? 'euro_ect' : (isEuroTrophy ? 'euro_epc' : 'cup');
       const trophyEtNote = md.isExtraTime ? ' (AET)' : '';
       const trophyPkNote = (md.pkHome != null && md.pkAway != null) ? ` (PK ${md.pkHome}-${md.pkAway})` : '';
       CinematicOverlay.enqueue({
         type: 'trophy_championship',
         tier: 'major',
         theme: 'gold',
-        trophyType: isEuroTrophy ? 'euro' : 'cup',
+        trophyType: resolvedTrophyType,
         eyebrow: `${compLabel} 優勝`,
         title: `${playerClubObj ? playerClubObj.name : ''} タイトル獲得`,
         subtitle: `${md.homeClub ? md.homeClub.name : ''} ${md.homeScore}-${md.awayScore} ${md.awayClub ? md.awayClub.name : ''}${trophyEtNote}${trophyPkNote}`,

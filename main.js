@@ -6270,11 +6270,12 @@ function processSeasonEnd(isSkipped = false) {
     generateEventSnsReactions('trophy_championship', { club: playerClub, season: gameState.season, rank: playerRank });
   }
   if (!isSkipped && playerRank === 1 && typeof CinematicOverlay !== 'undefined' && CinematicOverlay) {
+    const leagueTrophyType = wasDiv === 'd2' ? 'league_d2' : ((wasDiv === 'd3' || wasDiv === 'd4') ? 'league_d34' : 'league_d1');
     playedVictoryCin = CinematicOverlay.enqueue({
       type: 'trophy_championship',
       tier: 'major',
       theme: 'gold',
-      trophyType: 'league',
+      trophyType: leagueTrophyType,
       eyebrow: `${seasonDivLabel} リーグ優勝`,
       title: `${playerClub.name} リーグ制覇`,
       subtitle: `${gameState.season}年目シーズン 第1位フィニッシュ`,
@@ -34230,6 +34231,100 @@ function buildAvatarSpecSnapshot(p) {
   };
 }
 
+function getAwardTrophyImagePath(code, label = '') {
+  const c = String(code || '').toUpperCase();
+  const l = String(label || '');
+  if (c === 'TOP_SCORER' || l.includes('得点王')) return 'assets/images/trophies/award_top_scorer.webp';
+  if (c === 'TOP_ASSISTER' || l.includes('アシスト')) return 'assets/images/trophies/award_top_assister.webp';
+  if (c === 'BEST_GK' || l.includes('最優秀GK')) return 'assets/images/trophies/award_best_gk.webp';
+  if (c === 'YOUNG_PLAYER' || l.includes('若手')) return 'assets/images/trophies/award_young_player.webp';
+  if (c === 'BEST_MANAGER' || l.includes('最優秀監督')) return 'assets/images/trophies/award_best_manager.webp';
+  return 'assets/images/trophies/award_mvp.webp';
+}
+
+function buildAwardTrophyImgHtml(code, label = '', size = 32, extraClass = '') {
+  const src = getAwardTrophyImagePath(code, label);
+  const sz = Math.max(16, Number(size) || 32);
+  const alt = escapeCommHtml(label || '個人賞トロフィー');
+  const cls = ['award-trophy-thumb', extraClass].filter(Boolean).join(' ');
+  return `<img class="${cls}" src="${src}" alt="${alt}" width="${sz}" height="${sz}" loading="lazy" decoding="async" />`;
+}
+
+function getClubTrophySlotKeyByTitle(titleStr) {
+  const t = String(titleStr || '').toUpperCase();
+  if (t.includes('ECT')) return 'euro_ect';
+  if (t.includes('EPC') || t.includes('ECS')) return 'euro_epc';
+  if (t.includes('N-CUP') || t.includes('L-CUP') || t.includes('EFT') || t.includes('CUP')) return 'cup_domestic';
+  if (t.includes('ENG-D2')) return 'league_d2';
+  if (t.includes('ENG-D3') || t.includes('ENG-D4')) return 'league_d34';
+  return 'league_d1';
+}
+
+function getClubTrophyImageByTitle(titleStr) {
+  const slot = getClubTrophySlotKeyByTitle(titleStr);
+  const map = {
+    league_d1: 'assets/images/trophies/trophy_league_d1.webp',
+    league_d2: 'assets/images/trophies/trophy_league_d2.webp',
+    league_d34: 'assets/images/trophies/trophy_league_d34.webp',
+    cup_domestic: 'assets/images/trophies/trophy_cup_domestic.webp',
+    euro_ect: 'assets/images/trophies/trophy_euro_ect.webp',
+    euro_epc: 'assets/images/trophies/trophy_euro_epc.webp'
+  };
+  return map[slot] || map.league_d1;
+}
+
+function buildClubTrophyCabinetHtml(pastEntries) {
+  const slots = [
+    { key: 'league_d1', label: 'ENG-D1', img: 'assets/images/trophies/trophy_league_d1.webp' },
+    { key: 'euro_ect', label: '欧州 ECT', img: 'assets/images/trophies/trophy_euro_ect.webp' },
+    { key: 'euro_epc', label: 'EPC / ECS', img: 'assets/images/trophies/trophy_euro_epc.webp' },
+    { key: 'cup_domestic', label: '国内カップ', img: 'assets/images/trophies/trophy_cup_domestic.webp' },
+    { key: 'league_d2', label: 'ENG-D2', img: 'assets/images/trophies/trophy_league_d2.webp' },
+    { key: 'league_d34', label: 'ENG-D3 / D4', img: 'assets/images/trophies/trophy_league_d34.webp' }
+  ];
+  const counts = {};
+  const seasonsMap = {};
+  (Array.isArray(pastEntries) ? pastEntries : []).forEach(entry => {
+    if (!entry || !Array.isArray(entry.titles)) return;
+    entry.titles.forEach(titleStr => {
+      const k = getClubTrophySlotKeyByTitle(titleStr);
+      counts[k] = (counts[k] || 0) + 1;
+      if (!seasonsMap[k]) seasonsMap[k] = [];
+      seasonsMap[k].push(`S${entry.season || 1}`);
+    });
+  });
+
+  const totalEarned = Object.values(counts).reduce((s, n) => s + n, 0);
+  const itemsHtml = slots.map(slot => {
+    const cnt = counts[slot.key] || 0;
+    const isEarned = cnt > 0;
+    const seasonList = seasonsMap[slot.key] || [];
+    const latestStr = seasonList.length > 0 ? seasonList.slice(-2).join(' · ') : '未獲得';
+    return `
+      <div class="trophy-cabinet-slot ${isEarned ? 'is-earned' : 'is-locked'}">
+        <div class="trophy-cabinet-media">
+          <img class="trophy-cabinet-img" src="${slot.img}" alt="${escapeCommHtml(slot.label)}" width="56" height="56" loading="lazy" decoding="async" />
+        </div>
+        <div class="trophy-cabinet-meta">
+          <span class="trophy-cabinet-name">${escapeCommHtml(slot.label)}</span>
+          <span class="trophy-cabinet-count mono ${isEarned ? 'accent-gold' : 'text-muted'}">${isEarned ? `${cnt}冠` : '0'}</span>
+          <span class="trophy-cabinet-seasons mono">${escapeCommHtml(latestStr)}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <div class="trophy-cabinet-section">
+      <div class="trophy-cabinet-head">
+        <span class="flat-section-label mono" style="margin:0;">トロフィーキャビネット</span>
+        <span class="trophy-cabinet-total mono ${totalEarned > 0 ? 'accent-gold' : 'text-muted'}">通算 ${totalEarned}冠</span>
+      </div>
+      <div class="trophy-cabinet-grid">${itemsHtml}</div>
+    </div>
+  `;
+}
+
 function buildAwardHonorIconSvg(code, label = '', size = 14) {
   const c = String(code || '').toUpperCase();
   const l = String(label || '');
@@ -34871,6 +34966,7 @@ function showMonthlyMvpAwardModal(monthlyMvp) {
     ? getClubEmblemSvg(clubObj || monthlyMvp.clubName, 20, 'monthly-mvp-emblem')
     : '';
   const trophySvg = buildAwardHonorIconSvg('MONTHLY_MVP', '月間MVP', 16);
+  const monthlyTrophyImg = buildAwardTrophyImgHtml('MONTHLY_MVP', '月間MVP', 52, 'monthly-mvp-trophy-img');
   const canOpen = Boolean(monthlyMvp.playerId && typeof findPlayerWithContextById === 'function' && findPlayerWithContextById(monthlyMvp.playerId));
   const ownTagHtml = monthlyMvp.isPlayerClub
     ? '<span class="monthly-mvp-own-tag mono">自クラブ所属</span>'
@@ -34895,6 +34991,7 @@ function showMonthlyMvpAwardModal(monthlyMvp) {
             ${ownTagHtml}
           </div>
         </div>
+        <div class="monthly-mvp-trophy-wrap">${monthlyTrophyImg}</div>
       </div>
       <div class="monthly-mvp-stats-strip">
         <div class="monthly-mvp-stat-cell">
@@ -35212,18 +35309,22 @@ function buildSeasonAwardsHtml(awardsObj) {
   if (!awardsObj) {
     return '<div class="comm-empty-msg">表彰データがまだありません。</div>';
   }
-  const renderWinnerRow = (awardLabel, winner, statText, accentCls = 'accent-gold') => {
+  const renderWinnerRow = (awardCode, awardLabel, winner, statText, accentCls = 'accent-gold') => {
     if (!winner) return '';
     const clubObj = (typeof getClubById === 'function' && winner.clubId) ? getClubById(winner.clubId) : winner.clubName;
     const avatarHtml = renderAwardPlayerAvatarHtml(winner.playerId, winner.avatarSpec, typeof clubObj === 'object' ? clubObj : null, 28, 'awards-row-avatar');
     const emblemHtml = (typeof getClubEmblemSvg === 'function' && clubObj) ? getClubEmblemSvg(clubObj, 18, 'awards-club-emblem') : '';
+    const trophyImgHtml = buildAwardTrophyImgHtml(awardCode, awardLabel, 32, 'awards-row-trophy');
     const canOpen = Boolean(winner.playerId && typeof findPlayerWithContextById === 'function' && findPlayerWithContextById(winner.playerId));
     const nameHtml = canOpen
       ? `<button type="button" class="player-name-link clickable-player-name awards-winner-name" data-award-profile-id="${escapeCommHtml(winner.playerId)}">${escapeCommHtml(winner.name)}</button>`
       : `<span class="awards-winner-name">${escapeCommHtml(winner.name)}</span>`;
     return `
       <div class="awards-title-row ${winner.isPlayerClub ? 'is-player-club' : ''} ${canOpen ? 'is-clickable' : ''}" ${canOpen ? `data-award-profile-id="${escapeCommHtml(winner.playerId)}"` : ''}>
-        <span class="awards-award-name ${accentCls}">${escapeCommHtml(awardLabel)}</span>
+        <div class="awards-award-head">
+          ${trophyImgHtml}
+          <span class="awards-award-name ${accentCls}">${escapeCommHtml(awardLabel)}</span>
+        </div>
         <div class="awards-winner-main">
           ${avatarHtml}
           ${emblemHtml}
@@ -35242,9 +35343,13 @@ function buildSeasonAwardsHtml(awardsObj) {
   const mgrAvatarHtml = (mgr && typeof getManagerAvatarHtml === 'function')
     ? getManagerAvatarHtml(mgrAvatarObj, 'avatar-sm awards-row-avatar', 28)
     : '';
+  const mgrTrophyImgHtml = buildAwardTrophyImgHtml('BEST_MANAGER', '最優秀監督', 32, 'awards-row-trophy');
   const mgrRowHtml = mgr ? `
     <div class="awards-title-row ${mgr.isPlayerClub ? 'is-player-club' : ''}">
-      <span class="awards-award-name text-cyan">最優秀監督</span>
+      <div class="awards-award-head">
+        ${mgrTrophyImgHtml}
+        <span class="awards-award-name text-cyan">最優秀監督</span>
+      </div>
       <div class="awards-winner-main">
         ${mgrAvatarHtml}
         ${(typeof getClubEmblemSvg === 'function' && mgrClubObj) ? getClubEmblemSvg(mgrClubObj, 18, 'awards-club-emblem') : ''}
@@ -35256,12 +35361,12 @@ function buildSeasonAwardsHtml(awardsObj) {
   ` : '';
 
   const rowsHtml = [
-    renderWinnerRow('年間MVP', awardsObj.mvp, awardsObj.mvp ? `${awardsObj.mvp.goals || 0}G ${awardsObj.mvp.assists || 0}A · 平均 ${awardsObj.mvp.avgRating || '-'}` : '', 'accent-gold'),
-    renderWinnerRow('得点王', awardsObj.topScorer, awardsObj.topScorer ? `${awardsObj.topScorer.goals || 0}ゴール (${awardsObj.topScorer.appearances || 0}試合)` : '', 'accent-green'),
-    renderWinnerRow('アシスト王', awardsObj.topAssister, awardsObj.topAssister ? `${awardsObj.topAssister.assists || 0}アシスト (${awardsObj.topAssister.appearances || 0}試合)` : '', 'text-cyan'),
-    renderWinnerRow('最優秀GK', awardsObj.bestGk, awardsObj.bestGk ? `${awardsObj.bestGk.cleanSheets || 0}完封 · 平均 ${awardsObj.bestGk.avgRating || '-'}` : '', 'accent-gold'),
-    renderWinnerRow('最優秀若手', awardsObj.youngPlayer, awardsObj.youngPlayer ? `${awardsObj.youngPlayer.age || 18}歳 · ${awardsObj.youngPlayer.goals || 0}G ${awardsObj.youngPlayer.assists || 0}A` : '', 'accent-green'),
-    renderWinnerRow('クラブMVP', awardsObj.clubMvp, awardsObj.clubMvp ? `${awardsObj.clubMvp.goals || 0}G ${awardsObj.clubMvp.assists || 0}A · 平均 ${awardsObj.clubMvp.avgRating || '-'}` : '', 'accent-gold'),
+    renderWinnerRow('MVP', '年間MVP', awardsObj.mvp, awardsObj.mvp ? `${awardsObj.mvp.goals || 0}G ${awardsObj.mvp.assists || 0}A · 平均 ${awardsObj.mvp.avgRating || '-'}` : '', 'accent-gold'),
+    renderWinnerRow('TOP_SCORER', '得点王', awardsObj.topScorer, awardsObj.topScorer ? `${awardsObj.topScorer.goals || 0}ゴール (${awardsObj.topScorer.appearances || 0}試合)` : '', 'accent-green'),
+    renderWinnerRow('TOP_ASSISTER', 'アシスト王', awardsObj.topAssister, awardsObj.topAssister ? `${awardsObj.topAssister.assists || 0}アシスト (${awardsObj.topAssister.appearances || 0}試合)` : '', 'text-cyan'),
+    renderWinnerRow('BEST_GK', '最優秀GK', awardsObj.bestGk, awardsObj.bestGk ? `${awardsObj.bestGk.cleanSheets || 0}完封 · 平均 ${awardsObj.bestGk.avgRating || '-'}` : '', 'accent-gold'),
+    renderWinnerRow('YOUNG_PLAYER', '最優秀若手', awardsObj.youngPlayer, awardsObj.youngPlayer ? `${awardsObj.youngPlayer.age || 18}歳 · ${awardsObj.youngPlayer.goals || 0}G ${awardsObj.youngPlayer.assists || 0}A` : '', 'accent-green'),
+    renderWinnerRow('MVP', 'クラブMVP', awardsObj.clubMvp, awardsObj.clubMvp ? `${awardsObj.clubMvp.goals || 0}G ${awardsObj.clubMvp.assists || 0}A · 平均 ${awardsObj.clubMvp.avgRating || '-'}` : '', 'accent-gold'),
     mgrRowHtml
   ].filter(Boolean).join('');
 
@@ -35430,31 +35535,40 @@ function renderClubRecordsView() {
       const topG = [...all].filter(x => (x.p.goals || 0) > 0).sort((a, b) => (b.p.goals || 0) - (a.p.goals || 0) || (b.p.assists || 0) - (a.p.assists || 0))[0] || null;
       const topA = [...all].filter(x => (x.p.assists || 0) > 0).sort((a, b) => (b.p.assists || 0) - (a.p.assists || 0) || (b.p.goals || 0) - (a.p.goals || 0))[0] || null;
       const topGk = [...all].filter(x => (x.p.pos || x.p.primaryPosition) === 'GK' && (x.p.cleanSheets || 0) > 0).sort((a, b) => (b.p.cleanSheets || 0) - (a.p.cleanSheets || 0))[0] || null;
-      const previewRow = (lbl, item, valStr) => item ? `
-        <div class="awards-title-row ${item.c.isPlayer ? 'is-player-club' : ''} is-clickable" data-award-profile-id="${escapeCommHtml(item.p.id)}">
-          <span class="awards-award-name accent-gold">${lbl}</span>
-          <div class="awards-winner-main">
-            ${renderAwardPlayerAvatarHtml(item.p.id, item.p, item.c, 28, 'awards-row-avatar')}
-            ${typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(item.c, 18, 'awards-club-emblem') : ''}
-            <button type="button" class="player-name-link clickable-player-name awards-winner-name" data-award-profile-id="${escapeCommHtml(item.p.id)}">${escapeCommHtml(item.p.name)}</button>
-            <span class="awards-club-code mono">${escapeCommHtml(getClubShortCode(item.c))}</span>
+      const previewRow = (awardCode, lbl, item, valStr) => {
+        const trophyImgHtml = buildAwardTrophyImgHtml(awardCode, lbl, 30, 'awards-row-trophy');
+        return item ? `
+          <div class="awards-title-row ${item.c.isPlayer ? 'is-player-club' : ''} is-clickable" data-award-profile-id="${escapeCommHtml(item.p.id)}">
+            <div class="awards-award-head">
+              ${trophyImgHtml}
+              <span class="awards-award-name accent-gold">${lbl}</span>
+            </div>
+            <div class="awards-winner-main">
+              ${renderAwardPlayerAvatarHtml(item.p.id, item.p, item.c, 28, 'awards-row-avatar')}
+              ${typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(item.c, 18, 'awards-club-emblem') : ''}
+              <button type="button" class="player-name-link clickable-player-name awards-winner-name" data-award-profile-id="${escapeCommHtml(item.p.id)}">${escapeCommHtml(item.p.name)}</button>
+              <span class="awards-club-code mono">${escapeCommHtml(getClubShortCode(item.c))}</span>
+            </div>
+            <span class="awards-stat-inline mono">${valStr}</span>
           </div>
-          <span class="awards-stat-inline mono">${valStr}</span>
-        </div>
-      ` : `
-        <div class="awards-title-row">
-          <span class="awards-award-name accent-gold">${lbl}</span>
-          <div class="awards-winner-main"><span class="text-muted" style="font-size:12px;">記録待ち</span></div>
-          <span class="awards-stat-inline mono text-muted">-</span>
-        </div>
-      `;
+        ` : `
+          <div class="awards-title-row">
+            <div class="awards-award-head">
+              ${trophyImgHtml}
+              <span class="awards-award-name accent-gold">${lbl}</span>
+            </div>
+            <div class="awards-winner-main"><span class="text-muted" style="font-size:12px;">記録待ち</span></div>
+            <span class="awards-stat-inline mono text-muted">-</span>
+          </div>
+        `;
+      };
       contentHtml = `
         <div class="comm-empty-msg" style="padding:14px 4px;">シーズン終了時に年間アワードとベストイレブンが確定します。</div>
         <div class="flat-section-label mono">今季 暫定個人タイトル首位</div>
         <div class="awards-title-list">
-          ${previewRow('暫定得点王', topG, `${topG ? (topG.p.goals || 0) : 0}G`)}
-          ${previewRow('暫定アシスト王', topA, `${topA ? (topA.p.assists || 0) : 0}A`)}
-          ${previewRow('暫定最優秀GK', topGk, `${topGk ? (topGk.p.cleanSheets || 0) : 0}CS`)}
+          ${previewRow('TOP_SCORER', '暫定得点王', topG, `${topG ? (topG.p.goals || 0) : 0}G`)}
+          ${previewRow('TOP_ASSISTER', '暫定アシスト王', topA, `${topA ? (topA.p.assists || 0) : 0}A`)}
+          ${previewRow('BEST_GK', '暫定最優秀GK', topGk, `${topGk ? (topGk.p.cleanSheets || 0) : 0}CS`)}
         </div>
       `;
     }
@@ -35488,7 +35602,7 @@ function renderClubRecordsView() {
       const divCls = e.division === 'ENG-D2' ? 'accent-gold' : 'accent-green';
       const gdSign = (e.gd || 0) > 0 ? `+${e.gd}` : `${e.gd || 0}`;
       const titlesHtml = (Array.isArray(e.titles) && e.titles.length > 0)
-        ? `<span class="club-timeline-titles accent-gold">${e.titles.map(t => escapeCommHtml(t)).join(' · ')}</span>`
+        ? `<span class="club-timeline-titles accent-gold">${e.titles.map(t => `<span class="club-timeline-title-item"><img class="club-timeline-trophy-mini" src="${getClubTrophyImageByTitle(t)}" alt="" width="16" height="16" loading="lazy" decoding="async" /><span>${escapeCommHtml(t)}</span></span>`).join('')}</span>`
         : '';
       const transferHtml = (e.topTransfer && e.topTransfer.name)
         ? `<span class="club-timeline-extra"><span class="text-muted">最高補強</span> ${escapeCommHtml(e.topTransfer.name)}${e.topTransfer.fee ? ` <span class="mono">(${formatMoney(e.topTransfer.fee)})</span>` : ''}</span>`
@@ -35555,6 +35669,8 @@ function renderClubRecordsView() {
       `
       : '';
 
+    const trophyCabinetHtml = buildClubTrophyCabinetHtml(pastEntries);
+
     contentHtml = `
       <div class="club-timeline-summary">
         <div class="club-timeline-metric">
@@ -35574,6 +35690,7 @@ function renderClubRecordsView() {
           <strong class="club-timeline-metric-val mono">${totalTitles}冠</strong>
         </div>
       </div>
+      ${trophyCabinetHtml}
       <div class="flat-section-label mono">年度別順位推移</div>
       ${chartSvgHtml}
       <div class="flat-section-label mono">シーズン別ヒストリー</div>
@@ -35595,6 +35712,7 @@ function renderClubRecordsView() {
         return `
           <div class="monthly-award-row ${m.isPlayerClub ? 'is-player-club' : ''} ${canOpen ? 'is-clickable' : ''}" ${pidAttr}>
             <div class="monthly-award-left">
+              ${buildAwardTrophyImgHtml('MONTHLY_MVP', '月間MVP', 24, 'monthly-award-trophy')}
               <span class="monthly-award-period mono">${m.year}/${String(m.month).padStart(2, '0')}</span>
               ${mAvatarHtml}
               ${typeof getClubEmblemSvg === 'function' && clubObj ? getClubEmblemSvg(clubObj, 18, 'awards-club-emblem') : ''}

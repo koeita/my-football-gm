@@ -34201,3 +34201,220 @@ body::-webkit-scrollbar,
 .is-subtab-enter-prev {
   animation: subtabEnterFromLeft 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+/* ==========================================================================
+   Priority 2: 優勝トロフィー ＆ 個人賞 3Dビジュアル（DESIGN.md 準拠）
+   ========================================================================== */
+.cinematic-trophy-img,
+.cinematic-award-img {
+  display: block;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  background-color: #161a1e;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  flex-shrink: 0;
+}
+
+.cinematic-trophy-img {
+  width: 104px;
+  height: 104px;
+}
+
+.cinematic-award-img {
+  width: 76px;
+  height: 76px;
+}
+
+.trophy-cabinet-section {
+  margin: 12px 0 14px;
+}
+
+.trophy-cabinet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.trophy-cabinet-total {
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.trophy-cabinet-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px 10px;
+  background-color: #161a1e;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.trophy-cabinet-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 4px 2px;
+  min-width: 0;
+}
+
+.trophy-cabinet-slot.is-locked {
+  opacity: 0.38;
+}
+
+.trophy-cabinet-media {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.trophy-cabinet-img {
+  display: block;
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: var(--radius-control);
+  background-color: #121417;
+  flex-shrink: 0;
+}
+
+.trophy-cabinet-slot.is-locked .trophy-cabinet-img {
+  filter: grayscale(1);
+}
+
+.trophy-cabinet-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  width: 100%;
+}
+
+.trophy-cabinet-name {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.trophy-cabinet-count {
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.trophy-cabinet-seasons {
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.club-timeline-titles {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.club-timeline-title-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.club-timeline-trophy-mini {
+  width: 16px;
+  height: 16px;
+  object-fit: cover;
+  border-radius: 3px;
+  flex-shrink: 0;
+  background-color: #161a1e;
+}
+
+.awards-award-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 116px;
+  flex-shrink: 0;
+}
+
+.award-trophy-thumb {
+  display: block;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background-color: #161a1e;
+  flex-shrink: 0;
+}
+
+.awards-row-trophy {
+  width: 32px;
+  height: 32px;
+}
+
+.monthly-award-trophy {
+  width: 24px;
+  height: 24px;
+}
+
+.monthly-mvp-trophy-wrap {
+  margin-left: auto;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.monthly-mvp-trophy-img {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-control);
+}
+
+@media (max-width: 680px) {
+  .trophy-cabinet-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 6px;
+    padding: 10px 6px;
+  }
+  .trophy-cabinet-img {
+    width: 48px;
+    height: 48px;
+  }
+  .awards-award-head {
+    min-width: 98px;
+    gap: 6px;
+  }
+  .awards-row-trophy {
+    width: 26px;
+    height: 26px;
+  }
+  .cinematic-trophy-img {
+    width: 88px;
+    height: 88px;
+  }
+  .cinematic-award-img {
+    width: 64px;
+    height: 64px;
+  }
+  .monthly-mvp-trophy-img {
+    width: 44px;
+    height: 44px;
+  }
+}

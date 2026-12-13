@@ -21,13 +21,13 @@
 
 ---
 
-### Priority 2（達成感・長期プレイ動機）：トロフィー＆個人賞ビジュアル（Blender 3D / プリレンダWebP）
+### Priority 2（達成感・長期プレイ動機・実装済）：トロフィー＆個人賞ビジュアル（Blender 3D / プリレンダWebP）
 簡易SVG（`buildTrophySvg`, `buildAwardHonorIconSvg`）を質感ある3Dレンダリングまたは軽量GLBへ置き換え、コレクション性を高める。
 
-| 順 | 対象アセット | 主な使用箇所（コード） | 保存先パス | 形式 |
-| :--- | :--- | :--- | :--- | :--- |
-| 2-1 | リーグ優勝トロフィー（1〜4部 / カップ / 欧州大会） | `cinematic.js` (`trophy_championship`), チーム＞記録・表彰 (`records`) | `assets/images/trophies/*.webp`（必要に応じ `.glb`） | 1:1 WebP / GLB |
-| 2-2 | 個人賞トロフィー（得点王・MVP・最優秀若手・最優秀監督） | `main.js` (`buildAwardHonorIconSvg`), シーズン表彰画面 | `assets/images/trophies/award_*.webp` | 1:1 WebP |
+| 順 | 対象アセット | 主な使用箇所（コード） | 保存先パス | 形式 | 状態 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 2-1 | リーグ優勝トロフィー（1〜4部 / カップ / 欧州大会） | `cinematic.js` (`trophy_championship`), チーム＞記録・表彰 (`records`) | `assets/images/trophies/trophy_*.webp` | 1:1 WebP | 実装済 |
+| 2-2 | 個人賞トロフィー（得点王・MVP・最優秀若手・最優秀監督・アシスト王・最優秀GK） | `main.js` (`buildSeasonAwardsHtml`, `showMonthlyMvpAwardModal`), `cinematic.js` (`individual_award`) | `assets/images/trophies/award_*.webp` | 1:1 WebP | 実装済 |
 
 ---
 
