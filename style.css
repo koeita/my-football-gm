@@ -27727,7 +27727,7 @@ button.hof-record-name {
   justify-content: center;
   padding: 20px;
   overflow: hidden;
-  background: rgba(14, 17, 21, 0.94);
+  background: #0c0f13;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
@@ -27762,15 +27762,58 @@ button.hof-record-name {
   pointer-events: none;
 }
 
+.cinematic-bg-photo {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0.34;
+  pointer-events: none;
+  transform: scale(1.03);
+  transition: opacity 0.36s ease, transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cinematic-overlay.is-entering .cinematic-bg-photo {
+  transform: scale(1);
+}
+
+.cinematic-bg-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 45%, rgba(12, 15, 20, 0.25) 0%, rgba(12, 15, 20, 0.85) 85%);
+}
+
 .cinematic-backdrop {
   position: absolute;
   inset: 0;
+  z-index: 1;
   background: radial-gradient(circle at 50% 45%, var(--cin-band) 0%, transparent 66%);
   pointer-events: none;
 }
 
+.event-modal-hero-visual {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 156px;
+  border-radius: var(--radius-md, 10px);
+  overflow: hidden;
+  background: #161a1e;
+  margin-bottom: 10px;
+}
+
+.event-modal-hero-visual img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
 .cinematic-band {
   position: absolute;
+  z-index: 1;
   left: -15%;
   right: -15%;
   top: 50%;

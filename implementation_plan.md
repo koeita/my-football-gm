@@ -1,3 +1,55 @@
+# Implementation Plan (3D・画像アセット活用ロードマップ：優先度順)
+
+## [Overview]
+既存のビジュアル資産（`assets/models/stadiums/*.glb`、`assets/images/ui/title_bg.webp`、`facilities/*.webp`、`merch/*.webp`、`secretaries/*.webp`、`stadiums/*.webp`）の世界観（`DESIGN.md` 準拠：ダークチャコール `#121417`〜`#1a1d20` 基調＋ピッチグリーン `#2ecc71` / ゴールド `#f39c12` アクセント、文字なし、クリーンな実務端末＆シネマティック表現）に合わせ、Blender 3D および画像生成（Gemini App → WebP変換）を費用対効果の高い順に段階導入する計画である。
+
+---
+
+## [Priority Roadmap]
+
+### Priority 1（コスパ最高・実装済）：シネマティック演出＆重要イベントモーダル背景（画像生成 WebP）
+既存のUIレイアウトを大きく変えずに背景・ヘッダー挿絵として組み込めるため、実装コストが最小で没入感向上効果が最も大きい。
+
+| 順 | 対象アセット | 主な使用箇所（コード） | 保存先パス | 状態 |
+| :--- | :--- | :--- | :--- | :--- |
+| 1-1 | 契約調印・クラブオフィス背景 | `cinematic.js` (`player_signing`, `manager_appointed`, `contract_renewal`, `sponsor_deal` 等) | `assets/images/ui/cin_signing_bg.webp` | 実装済 |
+| 1-2 | 優勝・栄冠セレモニー背景 | `cinematic.js` (`trophy_championship`, `individual_award`, `season_digest`, `division_change`) | `assets/images/ui/cin_trophy_bg.webp` | 実装済 |
+| 1-3 | デッドラインデー深夜オフィス背景 | `cinematic.js` (`deadline_closed` 全画面演出) | `assets/images/ui/cin_deadline_bg.webp` | 実装済 |
+| 1-4 | スポーツメディカル治療室挿絵 | `main.js` (`presentPlayerInjuryReportModal`: 通常治療 vs 専門医) | `assets/images/ui/event_medical.webp` | 実装済 |
+| 1-5 | 選手入場トンネル・ビッグマッチ背景 | `cinematic.js` (`big_match_kickoff`, `match_fulltime`, `legend_retirement` 等) | `assets/images/ui/cin_tunnel_bg.webp` | 実装済 |
+| 1-6 | 役員会議室（ボードルーム）挿絵 | `main.js` (`openBoardCrisisModal`: 理事会解任・再就職モーダル) | `assets/images/ui/event_boardroom.webp` | 実装済 |
+
+---
+
+### Priority 2（達成感・長期プレイ動機）：トロフィー＆個人賞ビジュアル（Blender 3D / プリレンダWebP）
+簡易SVG（`buildTrophySvg`, `buildAwardHonorIconSvg`）を質感ある3Dレンダリングまたは軽量GLBへ置き換え、コレクション性を高める。
+
+| 順 | 対象アセット | 主な使用箇所（コード） | 保存先パス | 形式 |
+| :--- | :--- | :--- | :--- | :--- |
+| 2-1 | リーグ優勝トロフィー（1〜4部 / カップ / 欧州大会） | `cinematic.js` (`trophy_championship`), チーム＞記録・表彰 (`records`) | `assets/images/trophies/*.webp`（必要に応じ `.glb`） | 1:1 WebP / GLB |
+| 2-2 | 個人賞トロフィー（得点王・MVP・最優秀若手・最優秀監督） | `main.js` (`buildAwardHonorIconSvg`), シーズン表彰画面 | `assets/images/trophies/award_*.webp` | 1:1 WebP |
+
+---
+
+### Priority 3（画面の視覚的メリハリ）：ユース施設・座席ゾーン・試合環境（画像生成 / Blender）
+
+| 順 | 対象アセット | 主な使用箇所（コード） | 保存先パス | 推奨比率 |
+| :--- | :--- | :--- | :--- | :--- |
+| 3-1 | ユースアカデミー施設ジオラマ（既存 `facilities/*.webp` 統一調） | 経営＞ユースタブ (`facilities-subview-youth`) | `assets/images/facilities/youth_t1.webp` | 16:9 |
+| 3-2 | チケット座席ランク雰囲気サムネイル（ゴール裏 / バック / メイン / VIP） | 興行計画＞チケット設定 (`buildCommercialTicketEditorInnerHtml`) | `assets/images/stadiums/zone_*.webp` | 16:9 |
+| 3-3 | 3Dユニフォーム（クラブカラー＋背番号連動） | 大型補強演出・背番号設定モーダル | `assets/models/kits/` (GLB) または WebP | GLB / 1:1 |
+| 3-4 | 既存スタジアムGLBの試合前・落成カメラ演出拡張 | `stadium-3d.js`, `cinematic.js` (`stadium_inauguration`) | 既存 `assets/models/stadiums/*.glb` 流用 | Three.js |
+
+---
+
+## [Technical Guidelines]
+1. **サイズと軽量化**: 背景用WebPは幅 `1280px` 程度・容量 `40〜100KB` 前後（`quality 80` 程度）に圧縮し、PWA / モバイル通信負荷を抑える。
+2. **文字・UIの視認性確保**: テキストやエンブレムが乗るシネマティック背景は、`rgba(12, 15, 20, 0.72)` 等の暗幕・グラデーションマスクを重ねて判読性を維持する。
+3. **世界観の統一**: 実在クラブ名・実在大会ロゴ・文字テキストを画像内に焼き込まない（`no text, no watermark, no logos`）。配色はダークスレート基調＋ピッチグリーン／控えめなゴールドに統一する。
+
+---
+
+
 # Implementation Plan (チーム選択カテゴリの見直し：目標・実力別4区分)
 
 ## [Overview]

@@ -273,8 +273,31 @@ const CinematicOverlay = (() => {
     return `<div class="cinematic-confetti-layer" aria-hidden="true">${pieces.join('')}</div>`;
   }
 
+  function resolveCinematicBgImageUrl(cfg) {
+    if (!cfg) return '';
+    if (cfg.bgImage) return cfg.bgImage;
+    const type = cfg.type || '';
+    if (['player_signing', 'contract_renewal', 'manager_appointed', 'sponsor_deal', 'youth_promotion', 'player_breakthrough'].includes(type)) {
+      return 'assets/images/ui/cin_signing_bg.webp';
+    }
+    if (['trophy_championship', 'individual_award', 'season_digest', 'division_change'].includes(type)) {
+      return 'assets/images/ui/cin_trophy_bg.webp';
+    }
+    if (type === 'deadline_closed') {
+      return 'assets/images/ui/cin_deadline_bg.webp';
+    }
+    if (['big_match_kickoff', 'match_fulltime', 'legend_retirement', 'player_milestone', 'player_departure'].includes(type)) {
+      return 'assets/images/ui/cin_tunnel_bg.webp';
+    }
+    return '';
+  }
+
   function buildOverlayHtml(cfg) {
     const mediaHtml = buildMediaHtml(cfg);
+    const bgUrl = resolveCinematicBgImageUrl(cfg);
+    const bgPhotoHtml = bgUrl
+      ? `<div class="cinematic-bg-photo" style="background-image: url('${escapeHtml(bgUrl)}');" aria-hidden="true"></div>`
+      : '';
     const metricsList = Array.isArray(cfg.metrics) ? cfg.metrics.slice(0, 3) : [];
     const metricsHtml = metricsList.length > 0
       ? `<div class="cinematic-metrics">${metricsList.map(m => {
@@ -293,6 +316,7 @@ const CinematicOverlay = (() => {
       : '';
 
     return `
+      ${bgPhotoHtml}
       ${buildConfettiHtml(Boolean(cfg.confetti))}
       <div class="cinematic-backdrop" aria-hidden="true"></div>
       <div class="cinematic-band" aria-hidden="true"></div>

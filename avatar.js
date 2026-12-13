@@ -2109,6 +2109,14 @@ function getPreloadImagePaths() {
   });
   STADIUM_IMAGE_IDS.forEach(id => paths.push(`assets/images/stadiums/${id}.webp`));
   SECRETARY_PORTRAIT_IDS.forEach(id => paths.push(`assets/images/secretaries/${id}.webp`));
+  [
+    'cin_signing_bg',
+    'cin_trophy_bg',
+    'cin_deadline_bg',
+    'cin_tunnel_bg',
+    'event_medical',
+    'event_boardroom',
+  ].forEach(id => paths.push(`assets/images/ui/${id}.webp`));
   return paths;
 }
 

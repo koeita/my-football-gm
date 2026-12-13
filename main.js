@@ -1012,6 +1012,26 @@ function hasPlayerCupMatchOnDay(day) {
  * @param {boolean} skipRender 高速連続進行時の個別render省略フラグ
  * @returns {boolean} 停止トリガーが発生したか（試合日・重要イベント・シーズン終了など）
  */
+function ensureDeadlineDayStateForDay(dayObj) {
+  if (!dayObj || !dayObj.isTransferDeadline) return false;
+  if (!gameState.deadlineDayState || !gameState.deadlineDayState.active) {
+    gameState.pendingDeadlineOffer = true;
+    gameState.deadlineDayState = {
+      active: true,
+      hour: 10,
+      closeHour: 23,
+      warned21: false,
+      tickerItems: [{
+        time: '10:00',
+        text: `${dayObj.displayDate} 移籍市場最終日オープン — 各クラブの駆け込み交渉がスタート`,
+        isUrgent: false
+      }]
+    };
+    return true;
+  }
+  return false;
+}
+
 function isDeadlineDayHourlyActive() {
   const curDay = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
   return Boolean(
@@ -1748,9 +1768,9 @@ function advanceCalendarDay(skipRender = false) {
     return true;
   }
 
-  // 移籍市場最終日（デッドラインデー）は1時間ごとに進行
-  if (!skipRender && !isFastForwardingSeason && isDeadlineDayHourlyActive()) {
-    if (advanceDeadlineHour(skipRender)) {
+  // 移籍市場最終日（デッドラインデー）は1時間ごとに進行（連続進行時も1時間単位をスキップさせない）
+  if (!isFastForwardingSeason && isDeadlineDayHourlyActive()) {
+    if (advanceDeadlineHour(false)) {
       return true;
     }
   }
@@ -2074,19 +2094,10 @@ function advanceCalendarDay(skipRender = false) {
   }
   if (nextDay.isTransferDeadline && !gameState.pendingDeadlineOffer) {
     gameState.pendingDeadlineOffer = true;
-    const allowDeadlineState = !isFastForwardingSeason || (typeof getSkipStopSettings === 'function' && getSkipStopSettings().deadline);
+    const isSkipTargetDay = Boolean(skipRunState && !skipRunState.toSeasonEnd && (gameState.currentDayIndex || 0) >= skipRunState.targetIdx);
+    const allowDeadlineState = !isFastForwardingSeason || isSkipTargetDay || (typeof getSkipStopSettings === 'function' && getSkipStopSettings().deadline);
     if (allowDeadlineState) {
-      gameState.deadlineDayState = {
-        active: true,
-        hour: 10,
-        closeHour: 23,
-        warned21: false,
-        tickerItems: [{
-          time: '10:00',
-          text: `${nextDay.displayDate} 移籍市場最終日オープン — 各クラブの駆け込み交渉がスタート`,
-          isUrgent: false
-        }]
-      };
+      ensureDeadlineDayStateForDay(nextDay);
     }
     addDailyLog('【デッドラインデイ】本日は移籍市場最終日！10:00〜24:00まで1時間刻みで進行し、駆け込み交渉が活発化します。');
     if (typeof addInboxMessage === 'function') {
@@ -3153,6 +3164,10 @@ function finishSkipRun() {
     }
   }
   hideSkipProgressPanel();
+  const curSkipEndDay = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
+  if (!gameState.isSeasonOver && !gameState.isGameOver && curSkipEndDay && curSkipEndDay.isTransferDeadline) {
+    ensureDeadlineDayStateForDay(curSkipEndDay);
+  }
   renderAll();
   if (gameState.pendingBoardCrisis && !gameState.isGameOver && typeof openBoardCrisisModal === 'function') {
     openBoardCrisisModal();
@@ -3301,6 +3316,10 @@ function runFastForwardLoop(shouldContinue) {
     if (typeof markPassedMilestonesSilently === 'function') {
       markPassedMilestonesSilently(typeof getPlayerClub === 'function' ? getPlayerClub() : null);
     }
+  }
+  const curLoopEndDay = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
+  if (!gameState.isSeasonOver && !gameState.isGameOver && curLoopEndDay && curLoopEndDay.isTransferDeadline) {
+    ensureDeadlineDayStateForDay(curLoopEndDay);
   }
   renderAll();
   if (gameState.pendingBoardCrisis && !gameState.isGameOver && typeof openBoardCrisisModal === 'function') {
@@ -3874,6 +3893,9 @@ function presentPlayerInjuryReportModal(playerClub, victim, injurySpec, options 
   const isStarterText = victim.isStarter ? '主力先発' : '控え登録';
 
   const detailHtml = `
+    <div class="event-modal-hero-visual">
+      <img src="assets/images/ui/event_medical.webp" alt="クラブメディカルルーム" loading="lazy">
+    </div>
     <div class="gm-modal-flat-list">
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">負傷選手</span>
@@ -4394,6 +4416,9 @@ function triggerYouthAwakeningEvent() {
       </div>`
     : '';
   const detailHtml = `
+    <div class="event-modal-hero-visual">
+      <img src="assets/images/ui/event_medical.webp" alt="クラブメディカルルーム" loading="lazy">
+    </div>
     <div class="gm-modal-flat-list">
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">対象選手</span>
@@ -4460,6 +4485,9 @@ function triggerSupporterPetitionEvent() {
     : `-${evScale.dropSup}人`;
 
   const detailHtml = `
+    <div class="event-modal-hero-visual">
+      <img src="assets/images/ui/event_medical.webp" alt="クラブメディカルルーム" loading="lazy">
+    </div>
     <div class="gm-modal-flat-list">
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">投資費用</span>
@@ -5325,6 +5353,9 @@ function showSecretaryOnboardingBriefing(playerClub) {
     : { pages: [`GM、${playerClub.name} の担当秘書 ${sec.name} です。まずはクラブ運営の基盤となる最優先業務をお進めください。`] };
 
   const detailHtml = `
+    <div class="event-modal-hero-visual">
+      <img src="assets/images/ui/event_medical.webp" alt="クラブメディカルルーム" loading="lazy">
+    </div>
     <div class="gm-modal-flat-list">
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">目標順位</span>
@@ -29043,6 +29074,9 @@ function openBoardCrisisModal() {
   `).join('');
 
   body.innerHTML = `
+    <div class="event-modal-hero-visual">
+      <img src="assets/images/ui/event_boardroom.webp" alt="クラブ役員会議室" loading="lazy">
+    </div>
     <p style="margin-bottom: 14px; line-height: 1.6;">
       理事会からの信頼度が限界値を下回り（<strong>${playerClub ? playerClub.boardConfidence : 0}%</strong>）、${playerClub ? playerClub.name : '現クラブ'} のGM解任が決定しました。<br />
       新天地（下部ディビジョンの再建オファー）を受けるか、キャリア終了を選べます。
@@ -42620,6 +42654,9 @@ function openRetirementConsultationModal(playerId) {
   const wageNow = p.wage || Math.max(1, Math.round((p.salary || 0) / 52));
 
   const detailHtml = `
+    <div class="event-modal-hero-visual">
+      <img src="assets/images/ui/event_medical.webp" alt="クラブメディカルルーム" loading="lazy">
+    </div>
     <div class="gm-modal-flat-list">
       <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">選手・能力</span><span class="gm-modal-flat-val mono">${escapeCommHtml(p.pos)} #${p.squadNumber || '-'} ${escapeCommHtml(p.fullName || p.name)} / OVR ${ovr}</span></div>
       <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">年齢・残契約</span><span class="gm-modal-flat-val mono">${p.age}歳 / 残${p.contractYears || 0}年 (${formatWage(wageNow)})</span></div>
