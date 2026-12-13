@@ -2900,3 +2900,213 @@ function getSponsorLogoSvg(sponsorOrId = '', sectorHint = '') {
     </svg>
   `.trim();
 }
+
+// ---------------------------------------------------------------------------
+// 3-3. クラブカラー・柄・背番号連動 立体ユニフォームSVGレンダラー
+// ---------------------------------------------------------------------------
+let _kitUniformSeq = 0;
+
+function extractUniformBackName(playerObj) {
+  const raw = String((playerObj && (playerObj.name || playerObj.fullName)) || '').trim();
+  if (!raw) return '';
+  const cleaned = raw.replace(/\s+/g, ' ').trim();
+  const parts = cleaned.split(' ');
+  const target = parts.length >= 2 ? parts[parts.length - 1] : parts[0];
+  return target.toUpperCase().slice(0, 12);
+}
+
+function resolveUniformStyleSpec(club, playerObj, options = {}) {
+  const safeHex = (val, fallback) => (/^#[0-9a-fA-F]{6}$/.test(String(val || '').trim()) ? String(val).trim() : fallback);
+  let kitPrimary = '#2ecc71';
+  let kitSecondary = '#ffffff';
+  let kitAccent = '#f39c12';
+  let pattern = 'solid';
+  let clubCode = 'FC';
+
+  const resolvedClub = club || (playerObj && typeof findAvatarClubForPlayer === 'function' ? findAvatarClubForPlayer(playerObj) : null);
+  const clubId = resolvedClub && resolvedClub.id ? resolvedClub.id : '';
+  const embMap = (typeof CLUB_EMBLEM_MAP !== 'undefined' && CLUB_EMBLEM_MAP) ? CLUB_EMBLEM_MAP : {};
+  const emb = (resolvedClub && resolvedClub.emblem) || (clubId && embMap[clubId]) || null;
+
+  if (typeof resolveClubKit === 'function' && resolvedClub) {
+    const kitSpec = resolveClubKit(resolvedClub);
+    if (kitSpec && kitSpec.home) {
+      kitPrimary = safeHex(kitSpec.home.primary, kitPrimary);
+      kitSecondary = safeHex(kitSpec.home.secondary, kitSecondary);
+    }
+  } else if (resolvedClub) {
+    kitPrimary = safeHex(resolvedClub.primaryColor || (emb && emb.primaryColor), kitPrimary);
+    kitSecondary = safeHex(resolvedClub.secondaryColor || (emb && emb.secondaryColor), kitSecondary);
+  }
+  if (emb) {
+    kitAccent = safeHex(emb.accentColor, kitAccent);
+    if (emb.pattern) pattern = emb.pattern;
+    if (emb.code || emb.symbol) clubCode = String(emb.code || emb.symbol).slice(0, 4).toUpperCase();
+  }
+  if (resolvedClub && resolvedClub.shortCode) {
+    clubCode = String(resolvedClub.shortCode).slice(0, 4).toUpperCase();
+  }
+
+  const pos = String((playerObj && (playerObj.pos || playerObj.primaryPosition)) || '').toUpperCase();
+  const isGk = pos === 'GK' && options.allowGkOverride !== false;
+  if (isGk) {
+    const lum = typeof getColorLuminance === 'function' ? getColorLuminance(kitPrimary) : 100;
+    const baseHex = lum < 90 ? '#d97706' : '#1e293b';
+    const subHex = lum < 90 ? '#fef3c7' : '#38bdf8';
+    return {
+      primary: baseHex,
+      secondary: subHex,
+      accent: kitPrimary,
+      pattern: 'sleeve-split',
+      clubCode,
+      isGk: true
+    };
+  }
+
+  return {
+    primary: kitPrimary,
+    secondary: kitSecondary,
+    accent: kitAccent,
+    pattern,
+    clubCode,
+    isGk: false
+  };
+}
+
+function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
+  const playerObj = playerOrOpts || {};
+  const spec = resolveUniformStyleSpec(club, playerObj, options);
+  const rawNum = options.overrideNumber !== undefined && options.overrideNumber !== null
+    ? options.overrideNumber
+    : (playerObj.squadNumber ?? '');
+  const numStr = rawNum !== '' && rawNum !== null && rawNum !== undefined ? String(rawNum) : '-';
+  const backName = options.hideName ? '' : extractUniformBackName(playerObj);
+
+  const width = Math.max(24, Number(options.width || options.size) || 88);
+  const height = Math.max(26, Number(options.height) || Math.round(width * 1.12));
+  const compact = Boolean(options.compact || width < 48);
+  const uid = `kit_${++_kitUniformSeq}`;
+
+  const lum = typeof getColorLuminance === 'function'
+    ? getColorLuminance(spec.primary)
+    : (() => {
+      const [r, g, b] = hexToRgb(spec.primary);
+      return (r * 299 + g * 587 + b * 114) / 1000;
+    })();
+  const isBrightKit = lum >= 158;
+  const numFill = isBrightKit ? '#141920' : '#f8fafc';
+  const numStroke = isBrightKit ? 'rgba(255,255,255,0.85)' : 'rgba(10,14,20,0.88)';
+  const nameFill = isBrightKit ? '#18202a' : '#f0f3f6';
+  const nameStroke = isBrightKit ? 'rgba(255,255,255,0.7)' : 'rgba(10,14,20,0.75)';
+
+  // 柄レイヤー構築（ボディクリップ内で描画）
+  let patternHtml = '';
+  let sleeveFill = spec.primary;
+  if (spec.pattern === 'stripes-vertical') {
+    patternHtml = `
+      <rect x="33" y="14" width="11" height="106" fill="${spec.secondary}"/>
+      <rect x="54.5" y="14" width="11" height="106" fill="${spec.secondary}"/>
+      <rect x="76" y="14" width="11" height="106" fill="${spec.secondary}"/>
+    `;
+  } else if (spec.pattern === 'split-vertical') {
+    patternHtml = `<rect x="60" y="14" width="44" height="106" fill="${spec.secondary}"/>`;
+    sleeveFill = spec.secondary;
+  } else if (spec.pattern === 'halves-horizontal') {
+    patternHtml = `<rect x="20" y="64" width="80" height="58" fill="${spec.secondary}"/>`;
+  } else if (spec.pattern === 'quarters') {
+    patternHtml = `
+      <rect x="60" y="14" width="44" height="50" fill="${spec.secondary}"/>
+      <rect x="20" y="64" width="40" height="58" fill="${spec.secondary}"/>
+    `;
+  } else if (spec.pattern === 'sash-diagonal') {
+    patternHtml = `<polygon points="18,18 36,14 102,112 84,118" fill="${spec.secondary}" opacity="0.92"/>`;
+  } else if (spec.pattern === 'sleeve-split') {
+    sleeveFill = spec.secondary;
+  } else if (spec.pattern === 'ring') {
+    patternHtml = `
+      <rect x="20" y="22" width="80" height="4" fill="${spec.secondary}" opacity="0.9"/>
+      <rect x="20" y="106" width="80" height="4" fill="${spec.secondary}" opacity="0.9"/>
+    `;
+  }
+
+  // 背番号とネーム（背番号背面の柄が濃い場合でも視認性を保つ）
+  const numFontSize = numStr.length >= 2 ? (compact ? 42 : 40) : (compact ? 46 : 44);
+  const numY = compact ? 80 : 81;
+  const nameFontSize = backName.length > 9 ? 8.5 : 9.8;
+  const nameHtml = (!compact && backName)
+    ? `<text x="60" y="37.5" text-anchor="middle" fill="${nameFill}" stroke="${nameStroke}" stroke-width="2" paint-order="stroke fill" font-size="${nameFontSize}" font-weight="800" letter-spacing="1.1" font-family="'Barlow Condensed','Roboto Mono',sans-serif">${backName}</text>`
+    : '';
+  const codeBadgeHtml = !compact
+    ? `<text x="60" y="101" text-anchor="middle" fill="${spec.accent}" stroke="rgba(10,14,20,0.72)" stroke-width="1.4" paint-order="stroke fill" font-size="6.8" font-weight="800" letter-spacing="1.6" font-family="'Barlow Condensed',monospace" opacity="0.92">${spec.clubCode}</text>`
+    : '';
+
+  const cls = ['club-uniform-svg', options.extraClass || ''].filter(Boolean).join(' ');
+  const ariaLabel = `${spec.clubCode} ユニフォーム #${numStr}`;
+
+  return `
+    <svg class="${cls}" viewBox="0 0 120 128" width="${width}" height="${height}" role="img" aria-label="${ariaLabel}">
+      <defs>
+        <clipPath id="${uid}_body">
+          <path d="M40 16 Q60 22 80 16 L97 24 L112 49 L97 59 L90 46 L90 112 Q60 117 30 112 L30 46 L23 59 L8 49 L23 24 Z"/>
+        </clipPath>
+        <clipPath id="${uid}_torso">
+          <path d="M40 16 Q60 22 80 16 L92 22 L90 112 Q60 117 30 112 L28 22 Z"/>
+        </clipPath>
+        <linearGradient id="${uid}_shade3d" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#000000" stop-opacity="0.34"/>
+          <stop offset="18%" stop-color="#000000" stop-opacity="0.06"/>
+          <stop offset="46%" stop-color="#ffffff" stop-opacity="0.16"/>
+          <stop offset="76%" stop-color="#000000" stop-opacity="0.08"/>
+          <stop offset="100%" stop-color="#000000" stop-opacity="0.38"/>
+        </linearGradient>
+        <linearGradient id="${uid}_vert3d" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.14"/>
+          <stop offset="28%" stop-color="#ffffff" stop-opacity="0.02"/>
+          <stop offset="78%" stop-color="#000000" stop-opacity="0.10"/>
+          <stop offset="100%" stop-color="#000000" stop-opacity="0.34"/>
+        </linearGradient>
+        <filter id="${uid}_drop" x="-15%" y="-10%" width="130%" height="130%">
+          <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#000000" flood-opacity="0.55"/>
+        </filter>
+      </defs>
+
+      <g filter="url(#${uid}_drop)">
+        <!-- ベースシルエット -->
+        <g clip-path="url(#${uid}_body)">
+          <rect x="0" y="0" width="120" height="128" fill="${spec.primary}"/>
+          <!-- 左右袖 -->
+          <polygon points="8,49 23,24 34,20 30,62 23,59" fill="${spec.pattern === 'split-vertical' ? spec.primary : sleeveFill}"/>
+          <polygon points="112,49 97,24 86,20 90,62 97,59" fill="${sleeveFill}"/>
+          <!-- 胴体柄 -->
+          <g clip-path="url(#${uid}_torso)">
+            ${patternHtml}
+          </g>
+          <!-- 肩・脇のシーム＆リブディテール -->
+          <path d="M35 20 L29 47" stroke="rgba(0,0,0,0.22)" stroke-width="1.3" fill="none"/>
+          <path d="M85 20 L91 47" stroke="rgba(0,0,0,0.22)" stroke-width="1.3" fill="none"/>
+          <path d="M8 46 L24 56" stroke="${spec.accent}" stroke-width="2.6" fill="none" opacity="0.9"/>
+          <path d="M112 46 L96 56" stroke="${spec.accent}" stroke-width="2.6" fill="none" opacity="0.9"/>
+          <path d="M30 109 Q60 114 90 109" stroke="${spec.secondary}" stroke-width="2.2" fill="none" opacity="0.85"/>
+          <!-- 立体生地陰影（円筒グラデーション＋上下ドレープ＋センターしわ） -->
+          <rect x="0" y="0" width="120" height="128" fill="url(#${uid}_shade3d)"/>
+          <rect x="0" y="0" width="120" height="128" fill="url(#${uid}_vert3d)"/>
+          <path d="M44 92 Q47 104 45 113" stroke="rgba(0,0,0,0.16)" stroke-width="1.5" fill="none"/>
+          <path d="M76 92 Q73 104 75 113" stroke="rgba(0,0,0,0.16)" stroke-width="1.5" fill="none"/>
+        </g>
+
+        <!-- 襟リブ（首元内側シャドウ＆外枠リブ） -->
+        <path d="M41 16 Q60 24 79 16 Q60 11 41 16 Z" fill="#101419"/>
+        <path d="M39 16 Q60 25 81 16" fill="none" stroke="${spec.secondary}" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M42 15 Q60 22 78 15" fill="none" stroke="${spec.accent}" stroke-width="1.1" stroke-linecap="round" opacity="0.9"/>
+
+        <!-- 外周の極細リムハイライト -->
+        <path d="M40 16 Q60 22 80 16 L97 24 L112 49 L97 59 L90 46 L90 112 Q60 117 30 112 L30 46 L23 59 L8 49 L23 24 Z" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1.1"/>
+
+        <!-- 背面ネーム ＆ 背番号 -->
+        ${nameHtml}
+        <text x="60" y="${numY}" text-anchor="middle" fill="${numFill}" stroke="${numStroke}" stroke-width="${compact ? 2.8 : 3.2}" paint-order="stroke fill" font-size="${numFontSize}" font-weight="900" letter-spacing="-0.5" font-family="'Barlow Condensed','Roboto Mono',sans-serif">${numStr}</text>
+        ${codeBadgeHtml}
+      </g>
+    </svg>
+  `.trim();
+}

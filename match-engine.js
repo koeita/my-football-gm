@@ -6372,6 +6372,12 @@ function playBigMatchKickoffCinematicIfNeeded(matchData, homeClub, awayClub, onD
       mMetrics.push({ label: 'ホーム動員熱気', value: `+${Math.round(sfKick.attendanceBoost * 100)}%`, tone: 'green' });
     }
     mMetrics.push({ label: '勝利ファン補正', value: `${sfKick.fanWinMult.toFixed(1)}x`, tone: 'gold' });
+    const homeStadiumId = (homeClub && homeClub.stadiumId)
+      || (homeClub && homeClub.isPlayer && typeof gameState !== 'undefined' && gameState.commercial && gameState.commercial.stadiumId)
+      || (typeof getDefaultStadiumIdForClub === 'function' ? getDefaultStadiumIdForClub(homeClub, (homeClub && homeClub.division) || 'd1') : 'heritage_ground');
+    const homeSponsors = (typeof getClubActiveSponsorNamesFor3d === 'function' && homeClub)
+      ? getClubActiveSponsorNamesFor3d(homeClub)
+      : [];
     const playedKickCin = CinematicOverlay.enqueue({
       type: 'big_match_kickoff',
       tier: 'major',
@@ -6381,11 +6387,13 @@ function playBigMatchKickoffCinematicIfNeeded(matchData, homeClub, awayClub, onD
       subtitle: `${matchData.compTitle || '公式戦'} キックオフ直前`,
       club: homeClub,
       awayClub,
+      stadiumId: homeStadiumId,
+      sponsorNames: homeSponsors,
       homeStar: sfKick.homeStar || null,
       awayStar: sfKick.awayStar || null,
       metrics: mMetrics,
       sfx: 'sfx_applause',
-      durationMs: 2500
+      durationMs: 2800
     }, finish);
     if (!playedKickCin) finish();
     return;

@@ -37,8 +37,8 @@
 | :--- | :--- | :--- | :--- | :--- |
 | 3-1 | ユースアカデミー施設ジオラマ（既存 `facilities/*.webp` 統一調） | 経営＞ユースタブ (`facilities-subview-youth`) | `assets/images/facilities/youth_t1.webp` | 16:9 |
 | 3-2 | チケット座席ランク雰囲気サムネイル（ゴール裏 / バック / メイン / VIP） | 興行計画＞チケット設定 (`buildCommercialTicketEditorInnerHtml`) | `assets/images/stadiums/zone_*.webp` | 16:9 |
-| 3-3 | 3Dユニフォーム（クラブカラー＋背番号連動） | 大型補強演出・背番号設定モーダル | `assets/models/kits/` (GLB) または WebP | GLB / 1:1 |
-| 3-4 | 既存スタジアムGLBの試合前・落成カメラ演出拡張 | `stadium-3d.js`, `cinematic.js` (`stadium_inauguration`) | 既存 `assets/models/stadiums/*.glb` 流用 | Three.js |
+| 3-3 | 3Dユニフォーム（クラブカラー＋背番号連動） | 大型補強演出 (`cinematic.js`)・背番号設定モーダル (`main.js`) | `avatar.js` (`buildClubUniformSvg`) | SVG (立体シェーディング) / 実装済 |
+| 3-4 | 既存スタジアムGLBの試合前・落成カメラ演出拡張 | `stadium-3d.js`, `cinematic.js` (`stadium_inauguration`, `big_match_kickoff`), `match-engine.js` | 既存 `assets/models/stadiums/*.glb` 流用 | Three.js / 実装済 |
 
 ---
 
