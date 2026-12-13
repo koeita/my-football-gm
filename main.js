@@ -21460,6 +21460,12 @@ function renderIntroClubDetail() {
   const catalog = getActiveIntroClubCatalog();
   const club = filtered[currentIndex] || catalog.find(c => c.id === gameState.selectedClubId) || catalog[0] || CLUB_DEFINITIONS[0];
   const tacticDef = TACTICS_DEFINITIONS[club.defaultTactic] || TACTICS_DEFINITIONS.possession;
+  const tacticLabel = typeof getManagerTacticLabel === 'function'
+    ? getManagerTacticLabel(club.defaultTactic || 'possession')
+    : String(tacticDef.name || '').split('（')[0].split('(')[0];
+  const formationKey = (club.defaultFormation && typeof FORMATIONS !== 'undefined' && FORMATIONS[club.defaultFormation])
+    ? club.defaultFormation
+    : (club.defaultFormation || '4-3-3');
 
   if (pagerText) {
     pagerText.textContent = `${currentIndex + 1} / ${filtered.length}`;
@@ -21529,8 +21535,8 @@ function renderIntroClubDetail() {
     </div>
 
     <div class="detail-tactic-box">
-      <span class="detail-tactic-label">初期戦術方針:</span>
-      <strong class="detail-tactic-name mono">${tacticDef.name}</strong>
+      <span class="detail-tactic-label">初期陣形 / 戦術:</span>
+      <strong class="detail-tactic-name mono">${formationKey} · ${tacticLabel}</strong>
     </div>
     <div class="detail-tactic-box">
       <span class="detail-tactic-label">初期本拠地:</span>
