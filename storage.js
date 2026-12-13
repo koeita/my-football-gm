@@ -1838,11 +1838,11 @@ function openRecordsModal() {
     <div class="records-grid">
       <div class="records-stat-box">
         <span class="records-stat-label">通算リーグ優勝回数</span>
-        <strong class="records-stat-val mono accent-gold">${rec.titlesWon || 0} 回</strong>
+        <strong class="records-stat-val mono">${rec.titlesWon || 0} 回</strong>
       </div>
       <div class="records-stat-box">
         <span class="records-stat-label">最高到達順位</span>
-        <strong class="records-stat-val mono accent-green">${rec.bestRank ? `${rec.bestRank} 位` : '-'}</strong>
+        <strong class="records-stat-val mono">${rec.bestRank ? `${rec.bestRank} 位` : '-'}</strong>
       </div>
       <div class="records-stat-box">
         <span class="records-stat-label">通算完走シーズン</span>
@@ -1850,7 +1850,7 @@ function openRecordsModal() {
       </div>
       <div class="records-stat-box">
         <span class="records-stat-label">最高クラブ資金記録</span>
-        <strong class="records-stat-val mono accent-gold">${formatMoney(rec.maxFunds || (activeClub ? activeClub.funds : 98000))}</strong>
+        <strong class="records-stat-val mono">${formatMoney(rec.maxFunds || (activeClub ? activeClub.funds : 98000))}</strong>
       </div>
     </div>
     <div class="records-section">
@@ -2011,7 +2011,7 @@ function openSettingsModal() {
           </div>
           <div class="settings-mh-item">
             <span class="settings-mh-label mono">日付</span>
-            <span class="settings-mh-val mono accent-green">${esc(curDate)}</span>
+            <span class="settings-mh-val mono">${esc(curDate)}</span>
           </div>
           <div class="settings-mh-item">
             <span class="settings-mh-label mono">日程</span>
