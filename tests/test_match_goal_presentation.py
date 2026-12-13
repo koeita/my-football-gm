@@ -40,14 +40,14 @@ class TestMatchGoalPresentation(unittest.TestCase):
         sponsor_card_match = re.search(r'\.sponsor-select-card\s*\{[^}]+\}', self.style_css)
         self.assertIsNotNone(sponsor_card_match)
         self.assertIn('border: 1px solid var(--border-color);', sponsor_card_match.group(0))
-        self.assertIn('border-radius: 6px;', sponsor_card_match.group(0))
+        self.assertIn('border-radius: var(--radius-modal', sponsor_card_match.group(0))
 
         # 黄色ライン一掃・重複×ボタン削除・薄緑ボタン廃止の統一ルール検証
         modal_card_match = re.search(r'\.modal-card\s*\{[^}]+\}', self.style_css)
         self.assertIsNotNone(modal_card_match)
         self.assertNotIn('accent-gold', modal_card_match.group(0))
         self.assertIn('background-color: #1a1d20;', modal_card_match.group(0))
-        self.assertIn('border-radius: 6px;', modal_card_match.group(0))
+        self.assertIn('border-radius: var(--radius-modal', modal_card_match.group(0))
 
         for hidden_close_id in [
             'btn-close-gm-modal',
