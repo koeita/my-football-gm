@@ -183,14 +183,17 @@ const CinematicOverlay = (() => {
       `;
     }
 
-    if (type === 'stadium_inauguration' && cfg.stadiumId && typeof getStadiumIllustrationSvg === 'function') {
-      const stSvg = getStadiumIllustrationSvg(cfg.stadiumId, cfg.club, cfg.stadiumLv || 1, false);
-      return `
-        <div class="cinematic-stadium-stage" data-cin-stadium-stage="inauguration">
-          <div class="stadium-3d-mount" data-stadium-3d-mount></div>
-          <div class="cinematic-stadium-2d-fallback">${stSvg}</div>
-        </div>
-      `;
+    if (type === 'stadium_inauguration') {
+      const canUse3d = typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer
+        && (!Stadium3DViewer.is3dEnabledBySettings || Stadium3DViewer.is3dEnabledBySettings())
+        && (typeof window === 'undefined' || !window.location || window.location.protocol !== 'file:');
+      if (!canUse3d && cfg.stadiumId && typeof getStadiumIllustrationSvg === 'function') {
+        const stSvg = getStadiumIllustrationSvg(cfg.stadiumId, cfg.club, cfg.stadiumLv || 1, false);
+        return `<div class="cinematic-stadium-stage">${stSvg}</div>`;
+      }
+      return cfg.club
+        ? `<div class="cinematic-media-pair"><div class="cinematic-emblem-wrap">${renderEmblem(cfg.club, 68)}</div></div>`
+        : '';
     }
 
     if (type === 'trophy_championship') {
@@ -295,6 +298,9 @@ const CinematicOverlay = (() => {
     if (type === 'deadline_closed') {
       return 'assets/images/ui/cin_deadline_bg.webp';
     }
+    if (type === 'stadium_inauguration' && cfg.stadiumId) {
+      return `assets/images/stadiums/${cfg.stadiumId}.webp`;
+    }
     if (['big_match_kickoff', 'match_fulltime', 'legend_retirement', 'player_milestone', 'player_departure'].includes(type)) {
       return 'assets/images/ui/cin_tunnel_bg.webp';
     }
@@ -307,8 +313,10 @@ const CinematicOverlay = (() => {
     const bgPhotoHtml = bgUrl
       ? `<div class="cinematic-bg-photo" style="background-image: url('${escapeHtml(bgUrl)}');" aria-hidden="true"></div>`
       : '';
-    const bg3dHtml = (cfg.type === 'big_match_kickoff' && cfg.stadiumId)
-      ? `<div class="cinematic-bg-3d-stage" data-cin-stadium-stage="kickoff" aria-hidden="true"><div class="stadium-3d-mount" data-stadium-3d-mount></div></div>`
+    const isBg3dType = cfg.type === 'big_match_kickoff' || cfg.type === 'stadium_inauguration';
+    const bg3dMode = cfg.type === 'stadium_inauguration' ? 'inauguration' : 'kickoff';
+    const bg3dHtml = (isBg3dType && cfg.stadiumId)
+      ? `<div class="cinematic-bg-3d-stage" data-cin-stadium-stage="${bg3dMode}" aria-hidden="true"><div class="stadium-3d-mount" data-stadium-3d-mount></div></div>`
       : '';
     const metricsList = Array.isArray(cfg.metrics) ? cfg.metrics.slice(0, 3) : [];
     const metricsHtml = metricsList.length > 0
