@@ -15490,9 +15490,12 @@ function renderRoster() {
     const injuryOverlayHtml = isRowInjured && typeof buildPlayerInjuryBadgeHtml === 'function'
       ? buildPlayerInjuryBadgeHtml(p, 'overlay')
       : '';
+    const fallbackRemDays = typeof getPlayerInjuryRemainingDays === 'function'
+      ? getPlayerInjuryRemainingDays(p)
+      : ((typeof p.injuryDays === 'number' && p.injuryDays > 0) ? Math.round(p.injuryDays) : Math.round((p.injuryWeeks || 0) * 7));
     const injuryBadge = isRowInjured && typeof buildPlayerInjuryBadgeHtml === 'function'
       ? buildPlayerInjuryBadgeHtml(p, 'roster')
-      : (isRowInjured ? `<span class="sub-badge badge-injury">負傷 (${typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(p) : ''})</span>` : '');
+      : (isRowInjured ? `<span class="sub-badge badge-injury">${fallbackRemDays > 0 ? `あと${fallbackRemDays}日` : '負傷'}</span>` : '');
     const intlDutyBadge = p.onIntlDuty
       ? `<span class="sub-badge" style="color:#38bdf8;border:none;background:none;white-space:nowrap;" title="代表招集中">代表(${escapeCommHtml(p.intlDutyCode || '招集')})</span>`
       : '';
