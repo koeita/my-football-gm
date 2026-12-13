@@ -43433,15 +43433,20 @@ function openSinglePlayerNumberModal(playerId, options = {}) {
   active.forEach(x => { if (x.squadNumber) holderByNum.set(Number(x.squadNumber), x); });
 
   const prefNum = typeof getPlayerPreferredNumber === 'function' ? getPlayerPreferredNumber(p) : null;
+  const currentNum = Number(p.squadNumber) || null;
+  let selectedNum = currentNum;
+
   let gridHtml = '';
   for (let n = 1; n <= 99; n++) {
-    const isCurrent = Number(p.squadNumber) === n;
+    const isCurrent = currentNum === n;
+    const isSelected = selectedNum === n;
     const isRetired = retiredMap.has(n);
     const holder = holderByNum.get(n);
     const isTakenOther = Boolean(holder && holder.id !== p.id);
     const isLocked = !editStatus.ok || isRetired || (editStatus.isNewArrivalOnly && isTakenOther);
     const cls = ['single-num-cell', 'mono'];
     if (isCurrent) cls.push('is-current');
+    if (isSelected) cls.push('is-selected');
     if (prefNum === n) cls.push('is-preferred');
     if (isRetired) cls.push('is-retired');
     else if (isTakenOther) cls.push('is-taken');
@@ -43452,7 +43457,7 @@ function openSinglePlayerNumberModal(playerId, options = {}) {
   }
 
   const singleKitHtml = typeof buildClubUniformSvg === 'function'
-    ? buildClubUniformSvg(club, p, { overrideNumber: p.squadNumber || '-', width: 82, height: 90, extraClass: 'single-num-kit-svg' })
+    ? buildClubUniformSvg(club, p, { overrideNumber: selectedNum || '-', width: 82, height: 90, extraClass: 'single-num-kit-svg' })
     : '';
 
   body.innerHTML = `
@@ -43464,42 +43469,86 @@ function openSinglePlayerNumberModal(playerId, options = {}) {
           <span class="single-num-player-label">${escapeCommHtml(p.name)}</span>
         </div>
         <div class="single-num-meta-row mono">
-          <span class="single-num-meta">現在 <strong class="accent-gold" id="single-num-preview-badge">#${p.squadNumber || '-'}</strong></span>
+          <span class="single-num-meta">現在 #${currentNum || '-'}</span>
+          <span class="single-num-meta">変更先 <strong class="accent-gold" id="single-num-preview-badge">#${selectedNum || '-'}</strong></span>
           <span class="single-num-meta">希望 #${prefNum || '-'}</span>
         </div>
         <div class="single-num-legend">
-          <span class="single-num-leg-item is-current-leg">現在</span>
+          <span class="single-num-leg-item is-current-leg">選択中</span>
           <span class="single-num-leg-item is-pref-leg">希望枠</span>
           <span class="single-num-leg-item is-taken-leg">${editStatus.isNewArrivalOnly ? '使用中(不可)' : '使用中(交換)'}</span>
           <span class="single-num-leg-item is-retired-leg">永久欠番</span>
         </div>
       </div>
     </div>
-    <div class="single-num-grid">${gridHtml}</div>
+    <div class="single-num-grid-scroll">
+      <div class="single-num-grid">${gridHtml}</div>
+    </div>
+    <div class="single-num-footer">
+      <span class="single-num-footer-status mono" id="single-num-footer-status">${editStatus.ok ? '番号を選択' : '変更不可期間'}</span>
+      <button type="button" class="btn btn-primary" id="btn-confirm-single-num" disabled>変更を確定</button>
+    </div>
   `;
 
   const kitStageEl = body.querySelector('#single-num-kit-stage');
   const previewBadgeEl = body.querySelector('#single-num-preview-badge');
-  const renderSingleKitPreview = (numVal, isHover = false) => {
+  const footerStatusEl = body.querySelector('#single-num-footer-status');
+  const confirmBtn = body.querySelector('#btn-confirm-single-num');
+
+  const syncSelectionUi = (previewNum = selectedNum, isHover = false) => {
+    const dispNum = previewNum || selectedNum || currentNum || '-';
     if (kitStageEl && typeof buildClubUniformSvg === 'function') {
-      kitStageEl.innerHTML = buildClubUniformSvg(club, p, { overrideNumber: numVal || '-', width: 82, height: 90, extraClass: 'single-num-kit-svg' });
+      kitStageEl.innerHTML = buildClubUniformSvg(club, p, { overrideNumber: dispNum, width: 82, height: 90, extraClass: 'single-num-kit-svg' });
     }
+    const isChanged = Boolean(selectedNum && selectedNum !== currentNum);
     if (previewBadgeEl) {
-      previewBadgeEl.textContent = `#${numVal || '-'}`;
-      previewBadgeEl.classList.toggle('accent-green', isHover && String(numVal) !== String(p.squadNumber || ''));
-      previewBadgeEl.classList.toggle('accent-gold', !isHover || String(numVal) === String(p.squadNumber || ''));
+      previewBadgeEl.textContent = `#${dispNum}`;
+      previewBadgeEl.classList.toggle('accent-green', (isHover && String(dispNum) !== String(currentNum || '')) || isChanged);
+      previewBadgeEl.classList.toggle('accent-gold', !isHover && !isChanged);
+    }
+    body.querySelectorAll('[data-pick-num]').forEach(b => {
+      const bn = parseInt(b.dataset.pickNum, 10);
+      b.classList.toggle('is-selected', selectedNum === bn);
+    });
+    if (footerStatusEl) {
+      if (!editStatus.ok) {
+        footerStatusEl.textContent = '変更不可期間';
+        footerStatusEl.className = 'single-num-footer-status mono text-muted';
+      } else if (!isChanged) {
+        footerStatusEl.textContent = '変更なし';
+        footerStatusEl.className = 'single-num-footer-status mono text-muted';
+      } else {
+        const holder = holderByNum.get(selectedNum);
+        const swapNote = (holder && holder.id !== p.id) ? ` (${holder.name}と交換)` : '';
+        footerStatusEl.textContent = `#${currentNum || '-'} → #${selectedNum}${swapNote}`;
+        footerStatusEl.className = 'single-num-footer-status mono accent-green';
+      }
+    }
+    if (confirmBtn) {
+      confirmBtn.disabled = !editStatus.ok || !isChanged;
+      confirmBtn.textContent = isChanged ? `#${selectedNum} で確定` : '変更を確定';
     }
   };
+
+  syncSelectionUi(selectedNum, false);
 
   body.querySelectorAll('[data-pick-num]').forEach(btn => {
     const numVal = parseInt(btn.dataset.pickNum, 10);
     if (!btn.disabled) {
-      btn.addEventListener('pointerenter', () => renderSingleKitPreview(numVal, true));
-      btn.addEventListener('focus', () => renderSingleKitPreview(numVal, true));
+      btn.addEventListener('pointerenter', () => syncSelectionUi(numVal, true));
+      btn.addEventListener('focus', () => syncSelectionUi(numVal, true));
     }
     btn.addEventListener('click', () => {
-      const picked = parseInt(btn.dataset.pickNum, 10);
-      const res = assignPlayerSquadNumber(club, p.id, picked, { isNewArrival: Boolean(options.isNewArrival) });
+      if (btn.disabled) return;
+      selectedNum = numVal;
+      syncSelectionUi(selectedNum, false);
+    });
+  });
+
+  if (confirmBtn) {
+    confirmBtn.addEventListener('click', () => {
+      if (!editStatus.ok || !selectedNum || selectedNum === currentNum) return;
+      const res = assignPlayerSquadNumber(club, p.id, selectedNum, { isNewArrival: Boolean(options.isNewArrival) });
       if (!res.ok) {
         if (typeof showToast === 'function') showToast(res.reason, 'warning');
         return;
@@ -43507,11 +43556,11 @@ function openSinglePlayerNumberModal(playerId, options = {}) {
       overlay.classList.add('hidden');
       if (typeof options.onChanged === 'function') options.onChanged(res);
     });
-  });
+  }
 
   const gridEl = body.querySelector('.single-num-grid');
   if (gridEl) {
-    gridEl.addEventListener('pointerleave', () => renderSingleKitPreview(p.squadNumber || '-', false));
+    gridEl.addEventListener('pointerleave', () => syncSelectionUi(selectedNum, false));
   }
 
   document.body.appendChild(overlay);
