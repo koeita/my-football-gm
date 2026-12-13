@@ -36318,11 +36318,30 @@ function renderCommercialSummaryCard() {
     </div>
   `).join('');
 
-  const enabledMerchNames = (Array.isArray(proj.merchResults) ? proj.merchResults : [])
-    .filter(m => m && m.enabled)
-    .map(m => m.name || m.label || '')
-    .filter(Boolean);
-  const merchNamesText = enabledMerchNames.length > 0 ? enabledMerchNames.join(' / ') : '展開品目なし';
+  const enabledMerchItems = (Array.isArray(proj.merchResults) ? proj.merchResults : [])
+    .filter(m => m && m.enabled);
+  const merchItemsHtml = enabledMerchItems.length > 0
+    ? enabledMerchItems.map(m => {
+        const imgUrl = typeof getMerchItemImageUrl === 'function'
+          ? getMerchItemImageUrl(m.id)
+          : `assets/images/merch/${m.id}.webp`;
+        const mName = escapeCommHtml(m.name || m.label || '');
+        const mNetK = m.netProfitK || 0;
+        const mNetCls = mNetK >= 0 ? 'accent-green' : 'text-danger';
+        const mNetSign = mNetK >= 0 ? '+' : '';
+        return `
+          <div class="comm-ov-merch-item">
+            <div class="comm-ov-merch-thumb">
+              <img src="${imgUrl}" alt="${mName}" loading="lazy">
+            </div>
+            <div class="comm-ov-merch-meta">
+              <span class="comm-ov-merch-name">${mName}</span>
+              <span class="comm-ov-merch-sub mono">£${m.price} · <span class="${mNetCls}">${mNetSign}${formatMoney(mNetK)}</span></span>
+            </div>
+          </div>
+        `;
+      }).join('')
+    : '<span class="comm-ov-merch-empty">展開品目なし</span>';
 
   const btnLabel = locked ? '設定内容を確認' : '興行計画を設定';
   const btnCls = locked ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm';
@@ -36367,7 +36386,7 @@ function renderCommercialSummaryCard() {
               <span>グッズ展開（${proj.enabledMerchCount}品目）</span>
               <span class="mono ${merchCls}">${merchSign}${formatMoney(proj.merchNetK)}/試合</span>
             </div>
-            <div class="comm-ov-merch-list">${escapeCommHtml(merchNamesText)}</div>
+            <div class="comm-ov-merch-list ${enabledMerchItems.length > 0 ? 'is-grid' : ''}">${merchItemsHtml}</div>
           </div>
         </div>
       </div>
