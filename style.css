@@ -33755,7 +33755,9 @@ body::-webkit-scrollbar,
     align-items: flex-end !important;
     justify-content: center !important;
     padding: max(var(--safe-top), 44px) 0 0 0 !important;
-    transition: background-color 0.16s ease-out, backdrop-filter 0.16s ease-out;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    transition: background-color 0.16s ease-out;
   }
 
   #info-popup-modal .modal-card,
@@ -33813,9 +33815,9 @@ body::-webkit-scrollbar,
   .modal-overlay.is-bottomsheet-closing {
     pointer-events: none !important;
     background-color: rgba(10, 12, 16, 0) !important;
-    backdrop-filter: blur(0px) !important;
-    -webkit-backdrop-filter: blur(0px) !important;
-    transition: background-color 0.16s ease-out, backdrop-filter 0.16s ease-out !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    transition: background-color 0.16s ease-out !important;
   }
 
   /* iOS Safari で固定ヘッダー/タブ領域の縦スワイプをブラウザに奪われないよう touch-action: none を適用 */

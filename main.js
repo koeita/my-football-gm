@@ -43482,10 +43482,7 @@ function initMobileBottomSheetGestures() {
     const denom = Math.max(240, cardHeight * 0.78);
     const ratio = Math.max(0, Math.min(1, dy / denom));
     const alpha = Math.max(0, 0.68 * (1 - ratio));
-    const blurPx = Math.max(0, 8 * (1 - ratio));
     overlay.style.backgroundColor = `rgba(10, 12, 16, ${alpha.toFixed(3)})`;
-    overlay.style.backdropFilter = `blur(${blurPx.toFixed(1)}px)`;
-    overlay.style.webkitBackdropFilter = `blur(${blurPx.toFixed(1)}px)`;
   }
 
   function finalizeCloseAnimation(overlay, card) {
