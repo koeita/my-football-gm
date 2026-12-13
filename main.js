@@ -194,6 +194,7 @@ const gameState = {
     training: 1,
     scouting: 1
   },
+  facilitiesVersion: 2,
   facilityFeedback: '',
   lastSettlement: null,
   selectedPlayerId: null,
@@ -310,8 +311,9 @@ function getMaxConcurrentPositionTrainingSlots() {
   const trLv = (typeof gameState !== 'undefined' && gameState.facilities && typeof gameState.facilities.training === 'number')
     ? gameState.facilities.training
     : 1;
-  if (trLv >= 5) return 4;
-  if (trLv >= 3) return 3;
+  if (trLv >= 10) return 5;
+  if (trLv >= 7) return 4;
+  if (trLv >= 4) return 3;
   return 2;
 }
 
@@ -4019,7 +4021,7 @@ function processMatchInjuriesForClub(club, participants, context = {}) {
   const clubDiv = typeof getClubDivision === 'function' ? getClubDivision(club) : 'd1';
   if (isPlayer) {
     const trainingLv = (gameState && gameState.facilities && gameState.facilities.training) ? gameState.facilities.training : 1;
-    facilityMult = Math.max(0.60, 1 - (trainingLv - 1) * 0.10);
+    facilityMult = Math.max(0.60, 1 - (trainingLv - 1) * 0.045);
   } else {
     facilityMult = clubDiv === 'd1' ? 0.82 : (clubDiv === 'd2' ? 0.90 : (clubDiv === 'd3' ? 0.96 : 1.00));
   }
@@ -4107,7 +4109,7 @@ function processWeeklyTrainingInjuries(suppressModal = false) {
     const isPlayer = Boolean(club.isPlayer);
     const clubDiv = typeof getClubDivision === 'function' ? getClubDivision(club) : 'd1';
     const facilityMult = isPlayer
-      ? Math.max(0.55, 1 - (trainingLv - 1) * 0.11)
+      ? Math.max(0.55, 1 - (trainingLv - 1) * 0.05)
       : (clubDiv === 'd1' ? 0.85 : (clubDiv === 'd2' ? 0.92 : 1.00));
 
     for (const p of club.players) {
@@ -6976,7 +6978,30 @@ function triggerLoanListingOffers(force = false) {
   let buyerName = '';
   let buyerCountry = 'イングランド';
 
-  if (playerDivKey === 'd4') {
+  // 一定確率で欧州他国クラブからの武者修行レンタル打診を発生させる
+  const foreignLoanChance = (playerDivKey === 'd1' || playerDivKey === 'd2') ? 0.26 : 0.14;
+  if (typeof getEuropeanMajorClubDefinitions === 'function' && Math.random() < foreignLoanChance) {
+    const allEuro = getEuropeanMajorClubDefinitions().filter(c => c && c.id && !activeBuyerIds.has(c.id) && !activeBuyerNames.has(c.name));
+    let euroPool = [];
+    if (ovrVal >= 75) {
+      euroPool = allEuro.filter(c => (c.basePower || 74) >= 75 && (c.basePower || 74) <= 82);
+    } else if (ovrVal >= 68) {
+      euroPool = allEuro.filter(c => (c.basePower || 74) >= 71 && (c.basePower || 74) <= 78);
+    } else {
+      euroPool = allEuro.filter(c => (c.basePower || 74) <= 74);
+    }
+    if (euroPool.length === 0) euroPool = allEuro;
+    if (euroPool.length > 0) {
+      const pickedEuro = euroPool[randInt(0, euroPool.length - 1)];
+      loanBuyerClub = pickedEuro;
+      buyerName = pickedEuro.name;
+      buyerCountry = typeof formatForeignClubCountryLabel === 'function'
+        ? formatForeignClubCountryLabel(pickedEuro.country)
+        : (pickedEuro.country || 'EUR');
+    }
+  }
+
+  if (!loanBuyerClub && playerDivKey === 'd4') {
     const pool = [...d4Clubs, ...d3Clubs.slice(12)];
     if (ovrVal >= 58 && d3Clubs.length > 0 && Math.random() < 0.45) {
       loanBuyerClub = d3Clubs[randInt(0, d3Clubs.length - 1)];
@@ -7021,7 +7046,9 @@ function triggerLoanListingOffers(force = false) {
 
   if (loanBuyerClub) {
     buyerName = loanBuyerClub.name;
-    buyerCountry = typeof getDivisionCode === 'function' ? getDivisionCode(resolveDiv(loanBuyerClub)) : (loanBuyerClub.country || 'ENG-D1');
+    if (!loanBuyerClub.country || loanBuyerClub.country === 'ENG') {
+      buyerCountry = typeof getDivisionCode === 'function' ? getDivisionCode(resolveDiv(loanBuyerClub)) : (loanBuyerClub.country || 'ENG-D1');
+    }
   } else if (!buyerName) {
     const extCandidates = lowerTierLoanPool.filter(ext => !activeBuyerNames.has(ext.name));
     if (extCandidates.length === 0) return false;
@@ -7812,7 +7839,7 @@ function renderNegotiationModal() {
             <span>買取OP額</span>
             <select id="neg-buy-option-select" class="role-select" ${session.completed ? 'disabled' : ''}>
               <option value="0" ${!session.buyOptionFee ? 'selected' : ''}>設定なし</option>
-              <option value="${Math.round(calculateTransferFee(target) * 0.9)}" ${session.buyOptionFee ? 'selected' : ''}>あり (${formatMoney(Math.round(calculateTransferFee(target) * 0.9))})</option>
+              <option value="${Math.max(calculatePlayerMarketValue(target), Math.round((calculateTransferFee(target) * 0.9) / 100) * 100)}" ${session.buyOptionFee ? 'selected' : ''}>あり (${formatMoney(Math.max(calculatePlayerMarketValue(target), Math.round((calculateTransferFee(target) * 0.9) / 100) * 100))})</option>
             </select>
           </label>
         </div>
@@ -9880,6 +9907,71 @@ function canClubRealisticallyBidForPlayer(club, target, estimatedFee) {
   return true;
 }
 
+function formatForeignClubCountryLabel(countryCode) {
+  const map = {
+    ESP: 'スペイン', ITA: 'イタリア', GER: 'ドイツ', FRA: 'フランス',
+    POR: 'ポルトガル', NED: 'オランダ', BEL: 'ベルギー', SCO: 'スコットランド',
+    TUR: 'トルコ', AUT: 'オーストリア', SUI: 'スイス', GRE: 'ギリシャ',
+    DEN: 'デンマーク', CZE: 'チェコ', NOR: 'ノルウェー', SWE: 'スウェーデン',
+    CRO: 'クロアチア', UKR: 'ウクライナ', SRB: 'セルビア', POL: 'ポーランド',
+    HUN: 'ハンガリー', ROU: 'ルーマニア', BUL: 'ブルガリア', SVK: 'スロバキア',
+    SVN: 'スロベニア', CYP: 'キプロス', AZE: 'アゼルバイジャン', ISR: 'イスラエル',
+    IRL: 'アイルランド', ISL: 'アイスランド', FIN: 'フィンランド'
+  };
+  const key = String(countryCode || '').toUpperCase();
+  return map[key] || countryCode || '欧州';
+}
+
+function getForeignClubRealisticMaxTransferFee(clubDef) {
+  const bp = Number((clubDef && clubDef.basePower) || 74);
+  if (bp >= 85) return 120000;
+  if (bp >= 82) return 85000;
+  if (bp >= 79) return 55000;
+  if (bp >= 76) return 32000;
+  if (bp >= 73) return 16000;
+  if (bp >= 71) return 8500;
+  return 4000;
+}
+
+function pickForeignBuyerClubForOffer(target, offerFee, activeBuyerIds, activeBuyerNames) {
+  if (typeof getEuropeanMajorClubDefinitions !== 'function') return null;
+  const allEuro = getEuropeanMajorClubDefinitions().filter(
+    c => c && c.id && !activeBuyerIds.has(c.id) && !activeBuyerNames.has(c.name)
+  );
+  if (allEuro.length === 0) return null;
+
+  const ovr = getPlayerOverallRating(target);
+  const age = target.age || 24;
+  const isHotProspect = age <= 21 && ovr >= 70;
+
+  let minBp = 68;
+  let maxBp = 90;
+  if (ovr >= 78 || offerFee >= 30000) {
+    minBp = 80;
+    maxBp = 90;
+  } else if (ovr >= 70 || isHotProspect) {
+    minBp = 74;
+    maxBp = 83;
+  } else if (ovr >= 62) {
+    minBp = 69;
+    maxBp = 77;
+  } else {
+    minBp = 66;
+    maxBp = 73;
+  }
+
+  let candidates = allEuro.filter(c => {
+    const bp = Number(c.basePower || 74);
+    if (bp < minBp || bp > maxBp) return false;
+    return offerFee <= getForeignClubRealisticMaxTransferFee(c) * 1.15;
+  });
+  if (candidates.length === 0) {
+    candidates = allEuro.filter(c => offerFee <= getForeignClubRealisticMaxTransferFee(c) * 1.25);
+  }
+  if (candidates.length === 0) return null;
+  return candidates[randInt(0, candidates.length - 1)];
+}
+
 function generateIncomingOfferForPlayer(target, opts = {}) {
   const playerClub = getPlayerClub();
   if (!playerClub || !target || target.isRetired) return null;
@@ -9920,6 +10012,7 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
   let buyerClubId = null;
   let isMegaClub = false;
   let selectedCpuClub = null;
+  let selectedForeignClub = null;
 
   const allLeagueClubs = ((typeof getAllManagedLeagueClubs === 'function')
     ? getAllManagedLeagueClubs()
@@ -9927,20 +10020,24 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
     .filter(c => c && !c.isPlayer && c.id !== playerClub.id && !activeBuyerIds.has(c.id) && !activeBuyerNames.has(c.name));
 
   const realisticDomestic = allLeagueClubs.filter(c => canClubRealisticallyBidForPlayer(c, target, offerFee));
-  const eligibleForMega = (targetOvr >= 76 || (targetAge <= 21 && targetOvr >= 71) || offerFee >= 25000);
-  const availableMegaClubs = Array.isArray(gameState.europeanMegaClubs)
-    ? gameState.europeanMegaClubs.filter(m => m && !activeBuyerNames.has(m.name))
-    : [];
-  const hasMegaPool = availableMegaClubs.length > 0;
+  const playerDivKey = typeof getClubDivision === 'function' ? getClubDivision(playerClub) : 'd1';
+  const foreignProb = playerDivKey === 'd1'
+    ? ((targetOvr >= 76 || (targetAge <= 21 && targetOvr >= 71)) ? 0.45 : 0.36)
+    : (playerDivKey === 'd2' ? 0.23 : 0.11);
+  const candidateForeignClub = pickForeignBuyerClubForOffer(target, offerFee, activeBuyerIds, activeBuyerNames);
 
-  if (eligibleForMega && hasMegaPool && (Math.random() < 0.35 || realisticDomestic.length === 0)) {
-    isMegaClub = true;
-    const mega = availableMegaClubs[randInt(0, availableMegaClubs.length - 1)];
-    buyerClubName = mega.name;
-    buyerClubCountry = mega.country;
+  if (candidateForeignClub && (Math.random() < foreignProb || realisticDomestic.length === 0)) {
+    selectedForeignClub = candidateForeignClub;
+    buyerClubId = selectedForeignClub.id;
+    buyerClubName = selectedForeignClub.name;
+    buyerClubCountry = formatForeignClubCountryLabel(selectedForeignClub.country);
+    isMegaClub = (Number(selectedForeignClub.basePower) || 74) >= 83;
+    const fMax = getForeignClubRealisticMaxTransferFee(selectedForeignClub);
+    if (offerFee > fMax) {
+      offerFee = Math.max(300, Math.round(fMax / 100) * 100);
+    }
   } else if (realisticDomestic.length > 0) {
     // 所属ディビジョンと一致する国内クラブをやや優先（下部では同格帯、1部では1部中心）
-    const playerDivKey = typeof getClubDivision === 'function' ? getClubDivision(playerClub) : 'd1';
     const sameTier = realisticDomestic.filter(c => (typeof getClubDivision === 'function' ? getClubDivision(c) : 'd1') === playerDivKey);
     const pool = (sameTier.length > 0 && Math.random() < 0.6) ? sameTier : realisticDomestic;
     selectedCpuClub = pool[randInt(0, pool.length - 1)];
@@ -9949,8 +10046,9 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
     const d1Fallback = allLeagueClubs.filter(c => (typeof getClubDivision === 'function' ? getClubDivision(c) : 'd1') === 'd1');
     const fallbackPool = (offerFee > 15000 && d1Fallback.length > 0) ? d1Fallback : allLeagueClubs;
     selectedCpuClub = fallbackPool[randInt(0, fallbackPool.length - 1)];
-  } else if (!activeBuyerNames.has('マドリード W')) {
-    buyerClubName = 'マドリード W';
+  } else if (!activeBuyerNames.has('レアルマドリード W')) {
+    buyerClubId = 'es01';
+    buyerClubName = 'レアルマドリード W';
     buyerClubCountry = 'スペイン';
     isMegaClub = true;
   } else {
@@ -9968,7 +10066,11 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
     }
   }
 
-  const counterMax = selectedCpuClub ? Math.max(offerFee + 200, Math.round(getClubRealisticMaxTransferFee(selectedCpuClub) * 1.15)) : 125000;
+  const counterMax = selectedCpuClub
+    ? Math.max(offerFee + 200, Math.round(getClubRealisticMaxTransferFee(selectedCpuClub) * 1.15))
+    : (selectedForeignClub
+      ? Math.max(offerFee + 200, Math.round(getForeignClubRealisticMaxTransferFee(selectedForeignClub) * 1.15))
+      : 125000);
   const counterFee = clamp(Math.round((offerFee * 1.18) / 100) * 100, offerFee + 200, Math.min(125000, counterMax));
   const headRoomMult = isMegaClub
     ? (1.28 + Math.random() * 0.14)
@@ -10378,6 +10480,28 @@ function completeIncomingSaleToBuyer(playerClub, target, buyerClubId, fee, wageM
       ensureValidSquadAndStarters(buyer);
       if (typeof autoSelectStarters === 'function') {
         autoSelectStarters(buyer);
+      }
+    } else if (!buyer && typeof findEuropeanClubDefinitionById === 'function') {
+      const euroBuyerDef = findEuropeanClubDefinitionById(buyerClubId);
+      if (euroBuyerDef) {
+        target.isStarter = false;
+        target.isBench = false;
+        target.assignedPos = null;
+        target.slotIndex = null;
+        target.loanStatus = null;
+        target.isLoanListed = false;
+        target.transferListed = false;
+        target.isFreeAgent = false;
+        target.isEuroListed = true;
+        target.clubId = euroBuyerDef.id;
+        target.euroClubId = euroBuyerDef.id;
+        target.contractYears = 4;
+        target.wage = Math.max(10, Math.round((target.wage || 20) * wageMultiplier));
+        target.salary = target.wage * 52;
+        if (!Array.isArray(gameState.euroTransferList)) gameState.euroTransferList = [];
+        if (!gameState.euroTransferList.some(p => p && p.id === target.id)) {
+          gameState.euroTransferList.unshift(target);
+        }
       }
     }
   }
@@ -11470,25 +11594,14 @@ function releaseRosterPlayer(playerId) {
 }
 
 /**
- * 所属ディビジョンと現在レベルに応じた施設改修費用を返す
+ * 現在レベルに応じた全クラブ共通の施設改修費用（固定額）を返す
  */
 function getFacilityUpgradeCost(facilityKey, currentLv, divisionOverride = null) {
   const def = FACILITY_DEFINITIONS[facilityKey];
   if (!def || !Array.isArray(def.costs)) return 0;
   const lv = Number(currentLv || 1);
   if (lv >= def.maxLevel) return 0;
-  const baseCost = def.costs[lv] || 0;
-  const div = divisionOverride || (typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1');
-  if (div === 'd1') return baseCost;
-  let mult = 1.0;
-  if (lv <= 1) {
-    mult = div === 'd4' ? 0.22 : (div === 'd3' ? 0.42 : 0.70);
-  } else if (lv === 2) {
-    mult = div === 'd4' ? 0.40 : (div === 'd3' ? 0.58 : 0.80);
-  } else {
-    mult = div === 'd4' ? 0.75 : (div === 'd3' ? 0.82 : 0.90);
-  }
-  return Math.max(500, Math.round((baseCost * mult) / 50) * 50);
+  return def.costs[lv] || 0;
 }
 
 /**
@@ -11505,6 +11618,7 @@ function upgradeFacility(facilityKey) {
 
   if (!gameState.facilities) {
     gameState.facilities = { stadium: 1, training: 1, scouting: 1 };
+  gameState.facilitiesVersion = 2;
   }
 
   const currentLv = gameState.facilities[facilityKey] || 1;
@@ -11520,8 +11634,7 @@ function upgradeFacility(facilityKey) {
   gameState.facilities[facilityKey] = nextLv;
 
   if (facilityKey === 'stadium') {
-    const supGainByDiv = { d4: 350, d3: 650, d2: 1050, d1: 1500 };
-    const supGain = supGainByDiv[pDiv] || 1500;
+    const supGain = 600;
     if (typeof adjustClubSupporters === 'function') {
       adjustClubSupporters(playerClub, supGain);
     } else {
@@ -11537,7 +11650,7 @@ function upgradeFacility(facilityKey) {
     for (const c of gameState.transferMarket) usedNames.add(c.name);
     for (const y of (gameState.youthCandidates || [])) usedNames.add(y.name);
 
-    const scoutingBonusOvr = (nextLv - 1) * 2;
+    const scoutingBonusOvr = Math.floor((nextLv - 1) * 0.9);
     const minBandByDiv = { d4: 50, d3: 55, d2: 60, d1: 64 };
     const maxBandByDiv = { d4: 59, d3: 64, d2: 69, d1: 74 };
     const baseMin = minBandByDiv[pDiv] || 64;
@@ -12555,46 +12668,46 @@ function startNextSeason() {
     }
   }
 
-  // 欧州主要クラブ（euroTransferList）の選手もシーズン終了記録を保存し、今季出場数・成績をリセットする
+  // 欧州全クラブ（euroTransferList）の選手もシーズン終了記録を軽量更新し、今季出場数・成績をリセットする
   if (Array.isArray(gameState.euroTransferList)) {
     const prevSeasonNum = Math.max(1, (gameState.season || 2) - 1);
     const prevBaseYear = 2025 + prevSeasonNum;
     const prevYearStr = `${prevBaseYear}-${String((prevBaseYear + 1) % 100).padStart(2, '0')}`;
     for (const ep of gameState.euroTransferList) {
       if (!ep) continue;
-      const eDef = (typeof findEuropeanClubDefinitionById === 'function') ? findEuropeanClubDefinitionById(ep.euroClubId || ep.clubId) : null;
-      const eClubName = (eDef && eDef.name) ? eDef.name : '欧州主要クラブ';
-      if (!Array.isArray(ep.seasonHistory)) {
-        const savedSeason = gameState.season;
-        gameState.season = prevSeasonNum;
-        ensurePlayerHistoryAndCareer(ep, eClubName);
-        gameState.season = savedSeason;
-      }
-      if (!ep.seasonHistory.some(r => r && r.seasonYear === prevYearStr)) {
-        const histApps = Math.min(44, ep.appearances || 0);
-        const prevAvg = histApps > 0 && ep.totalRating > 0 ? (ep.totalRating / (ep.appearances || histApps)).toFixed(2) : '-';
-        const epOvr = getPlayerOverallRating(ep);
-        const epMom = (typeof ep.momCount === 'number' && ep.momCount > 0)
-          ? ep.momCount
-          : (typeof estimateHistoricalSeasonMomCount === 'function'
-            ? estimateHistoricalSeasonMomCount(histApps, ep.goals || 0, ep.assists || 0, prevAvg, epOvr, (ep.age || 25) * 47 + histApps)
-            : 0);
-        ep.seasonHistory.push({
-          seasonYear: prevYearStr,
-          clubName: eClubName,
-          age: ep.age || 25,
-          appearances: histApps,
-          goals: ep.goals || 0,
-          assists: ep.assists || 0,
-          momCount: epMom,
-          avgRating: prevAvg,
-          ovr: epOvr
-        });
-      }
-      if (ep.seasonHistory.length > 3) {
-        ep.seasonHistory = ep.seasonHistory.slice(-3);
+      // 既に経歴を持つ選手（詳細閲覧済・元自チーム選手等）のみ履歴追記し、全3,000名超の過去履歴一括生成を避ける
+      if (Array.isArray(ep.seasonHistory)) {
+        const eDef = (typeof findEuropeanClubDefinitionById === 'function') ? findEuropeanClubDefinitionById(ep.euroClubId || ep.clubId) : null;
+        const eClubName = (eDef && eDef.name) ? eDef.name : '欧州主要クラブ';
+        if (!ep.seasonHistory.some(r => r && r.seasonYear === prevYearStr)) {
+          const histApps = Math.min(44, ep.appearances || 0);
+          const prevAvg = histApps > 0 && ep.totalRating > 0 ? (ep.totalRating / (ep.appearances || histApps)).toFixed(2) : '-';
+          const epOvr = getPlayerOverallRating(ep);
+          const epMom = (typeof ep.momCount === 'number' && ep.momCount > 0)
+            ? ep.momCount
+            : (typeof estimateHistoricalSeasonMomCount === 'function'
+              ? estimateHistoricalSeasonMomCount(histApps, ep.goals || 0, ep.assists || 0, prevAvg, epOvr, (ep.age || 25) * 47 + histApps)
+              : 0);
+          ep.seasonHistory.push({
+            seasonYear: prevYearStr,
+            clubName: eClubName,
+            age: ep.age || 25,
+            appearances: histApps,
+            goals: ep.goals || 0,
+            assists: ep.assists || 0,
+            momCount: epMom,
+            avgRating: prevAvg,
+            ovr: epOvr
+          });
+        }
+        if (ep.seasonHistory.length > 3) {
+          ep.seasonHistory = ep.seasonHistory.slice(-3);
+        }
       }
       ep.age = (ep.age || 25) + 1;
+      if (typeof ep.contractYears === 'number' && ep.contractYears > 0) {
+        ep.contractYears = Math.max(0, ep.contractYears - 1);
+      }
       ep.appearances = 0;
       ep.goals = 0;
       ep.assists = 0;
@@ -16442,7 +16555,7 @@ function renderMarket() {
     return true;
   });
 
-  // 並び替え（ソート）
+  // 並び替え（ソート：全件のソートキーをO(N)で事前計算し4,000名超でも高速化）
   const sortKey = mf.sortKey || mf.sort || 'ovr-desc';
   const getSortOvr = (entry) => {
     const p = entry.player;
@@ -16461,58 +16574,82 @@ function renderMarket() {
   };
   const getAvgRatingNum = (p) => ((p.appearances || 0) > 0 && p.totalRating > 0) ? (p.totalRating / p.appearances) : 0;
 
-  filtered.sort((a, b) => {
-    const pA = a.player;
-    const pB = b.player;
+  const isAttrSort = sortKey.startsWith('attr-') && sortKey.endsWith('-desc');
+  const attrKeyForSort = isAttrSort ? sortKey.replace('attr-', '').replace('-desc', '') : null;
+  const decorated = filtered.map(entry => {
+    const p = entry.player;
+    let primary = 0;
+    let secondary = 0;
     switch (sortKey) {
       case 'ovr-desc':
-        return getSortOvr(b) - getSortOvr(a);
+        primary = -getSortOvr(entry);
+        break;
       case 'ovr-asc':
-        return getSortOvr(a) - getSortOvr(b);
+        primary = getSortOvr(entry);
+        break;
       case 'fee-desc':
-        return getSortValue(b) - getSortValue(a);
+        primary = -getSortValue(entry);
+        break;
       case 'fee-asc':
-        return getSortValue(a) - getSortValue(b);
+        primary = getSortValue(entry);
+        break;
       case 'wage-desc':
-        return (pB.wage || 0) - (pA.wage || 0);
+        primary = -(p.wage || 0);
+        break;
       case 'wage-asc':
-        return (pA.wage || 0) - (pB.wage || 0);
+        primary = (p.wage || 0);
+        break;
       case 'age-asc':
-        return pA.age - pB.age;
+        primary = p.age || 25;
+        break;
       case 'age-desc':
-        return pB.age - pA.age;
+        primary = -(p.age || 25);
+        break;
       case 'contract-asc':
-        return (pA.isFreeAgent ? 0 : (pA.contractYears || 0)) - (pB.isFreeAgent ? 0 : (pB.contractYears || 0)) || getSortValue(a) - getSortValue(b);
+        primary = p.isFreeAgent ? 0 : (p.contractYears || 0);
+        secondary = getSortValue(entry);
+        break;
       case 'contract-desc':
-        return (pB.isFreeAgent ? 0 : (pB.contractYears || 0)) - (pA.isFreeAgent ? 0 : (pA.contractYears || 0)) || getSortValue(b) - getSortValue(a);
-      case 'attr-finishing-desc':
-      case 'attr-dribbling-desc':
-      case 'attr-passing-desc':
-      case 'attr-defending-desc':
-      case 'attr-pace-desc':
-      case 'attr-stamina-desc': {
-        const attrKey = sortKey.replace('attr-', '').replace('-desc', '');
-        return getMarketSortableAttrValue(pB, attrKey, b.isMyClub) - getMarketSortableAttrValue(pA, attrKey, a.isMyClub) || getSortOvr(b) - getSortOvr(a);
-      }
+        primary = -(p.isFreeAgent ? 0 : (p.contractYears || 0));
+        secondary = -getSortValue(entry);
+        break;
       case 'goals-desc':
-        return (pB.goals || 0) - (pA.goals || 0) || getSortOvr(b) - getSortOvr(a);
+        primary = -(p.goals || 0);
+        secondary = -getSortOvr(entry);
+        break;
       case 'assists-desc':
-        return (pB.assists || 0) - (pA.assists || 0) || getSortOvr(b) - getSortOvr(a);
+        primary = -(p.assists || 0);
+        secondary = -getSortOvr(entry);
+        break;
       case 'rating-desc':
-        return getAvgRatingNum(pB) - getAvgRatingNum(pA) || (pB.appearances || 0) - (pA.appearances || 0);
+        primary = -getAvgRatingNum(p);
+        secondary = -(p.appearances || 0);
+        break;
       case 'apps-desc':
-        return (pB.appearances || 0) - (pA.appearances || 0) || getSortOvr(b) - getSortOvr(a);
+        primary = -(p.appearances || 0);
+        secondary = -getSortOvr(entry);
+        break;
       case 'scouted-desc':
-        return getScoutTier(b) - getScoutTier(a) || getSortOvr(b) - getSortOvr(a);
-      case 'shortlist-desc': {
-        const sA = isInShortlist(pA.id) ? 1 : 0;
-        const sB = isInShortlist(pB.id) ? 1 : 0;
-        return sB - sA || getSortOvr(b) - getSortOvr(a);
-      }
+        primary = -getScoutTier(entry);
+        secondary = -getSortOvr(entry);
+        break;
+      case 'shortlist-desc':
+        primary = isInShortlist(p.id) ? -1 : 0;
+        secondary = -getSortOvr(entry);
+        break;
       default:
-        return getSortOvr(b) - getSortOvr(a);
+        if (isAttrSort && attrKeyForSort) {
+          primary = -getMarketSortableAttrValue(p, attrKeyForSort, entry.isMyClub);
+          secondary = -getSortOvr(entry);
+        } else {
+          primary = -getSortOvr(entry);
+        }
+        break;
     }
+    return { entry, primary, secondary };
   });
+  decorated.sort((a, b) => (a.primary - b.primary) || (a.secondary - b.secondary));
+  filtered = decorated.map(d => d.entry);
   updateMarketSortHeaderIndicators(sortKey);
 
   // サマリーバーの更新（総資金 ＋ 移籍予算 ＋ 給与残枠）
@@ -17283,10 +17420,13 @@ function renderGmDuties() {
   const topCount = playerClub.players.length;
   const canPromote = topCount < MAX_SQUAD_SIZE;
   const f = gameState.facilities || { stadium: 1, training: 1, scouting: 1 };
+  const maxStLv = (FACILITY_DEFINITIONS.stadium && FACILITY_DEFINITIONS.stadium.maxLevel) || 10;
+  const maxTrLv = (FACILITY_DEFINITIONS.training && FACILITY_DEFINITIONS.training.maxLevel) || 10;
+  const maxScLv = (FACILITY_DEFINITIONS.scouting && FACILITY_DEFINITIONS.scouting.maxLevel) || 10;
   const minUpgradeCost = Math.min(
-    f.stadium < 5 ? getFacilityUpgradeCost('stadium', f.stadium) : Infinity,
-    f.training < 5 ? getFacilityUpgradeCost('training', f.training) : Infinity,
-    f.scouting < 5 ? getFacilityUpgradeCost('scouting', f.scouting) : Infinity
+    f.stadium < maxStLv ? getFacilityUpgradeCost('stadium', f.stadium) : Infinity,
+    f.training < maxTrLv ? getFacilityUpgradeCost('training', f.training) : Infinity,
+    f.scouting < maxScLv ? getFacilityUpgradeCost('scouting', f.scouting) : Infinity
   );
 
   let optionalDuty = null;
@@ -17481,12 +17621,12 @@ function buildFinanceCashflowChartSvg(reports) {
 
 function getFacilityIllustrationTier(level = 1) {
   const lv = Number(level) || 1;
-  if (lv <= 1) return 1;
-  if (lv <= 3) return 2;
+  if (lv <= 3) return 1;
+  if (lv <= 6) return 2;
   return 3;
 }
 
-function getFacilityIllustrationSvg(facilityKey, level = 1, maxLevel = 5) {
+function getFacilityIllustrationSvg(facilityKey, level = 1, maxLevel = 10) {
   const lv = clamp(Number(level) || 1, 1, maxLevel);
   const safeKey = (facilityKey === 'stadium' || facilityKey === 'training' || facilityKey === 'scouting')
     ? facilityKey
@@ -18119,7 +18259,7 @@ function renderFacilitiesAndYouth() {
     const sLv = f.stadium || 1;
     const stInfo = typeof getClubStadiumInfo === 'function' ? getClubStadiumInfo(playerClub) : null;
     stadiumBonusEl.textContent = stInfo
-      ? `商業設備 Lv.${sLv} (物販+${(sLv - 1) * 6}%)・${(stInfo.capacity || 0).toLocaleString()}席`
+      ? `商業設備 Lv.${sLv} (物販+${(sLv - 1) * 3}%)・${(stInfo.capacity || 0).toLocaleString()}席`
       : `商業設備 Lv.${sLv} (${FACILITY_DEFINITIONS.stadium.getEffectText(sLv)})`;
   }
   if (gameState.facilitiesSubtab === 'finance' && typeof renderFinanceBudgetPanel === 'function') {
@@ -21466,6 +21606,12 @@ function renderIntroClubDetail() {
   const catalog = getActiveIntroClubCatalog();
   const club = filtered[currentIndex] || catalog.find(c => c.id === gameState.selectedClubId) || catalog[0] || CLUB_DEFINITIONS[0];
   const tacticDef = TACTICS_DEFINITIONS[club.defaultTactic] || TACTICS_DEFINITIONS.possession;
+  const tacticLabel = typeof getManagerTacticLabel === 'function'
+    ? getManagerTacticLabel(club.defaultTactic || 'possession')
+    : String(tacticDef.name || '').split('（')[0].split('(')[0];
+  const formationKey = (club.defaultFormation && typeof FORMATIONS !== 'undefined' && FORMATIONS[club.defaultFormation])
+    ? club.defaultFormation
+    : (club.defaultFormation || '4-3-3');
 
   if (pagerText) {
     pagerText.textContent = `${currentIndex + 1} / ${filtered.length}`;
@@ -21535,8 +21681,8 @@ function renderIntroClubDetail() {
     </div>
 
     <div class="detail-tactic-box">
-      <span class="detail-tactic-label">初期戦術方針:</span>
-      <strong class="detail-tactic-name mono">${tacticDef.name}</strong>
+      <span class="detail-tactic-label">初期陣形 / 戦術:</span>
+      <strong class="detail-tactic-name mono">${formationKey} · ${tacticLabel}</strong>
     </div>
     <div class="detail-tactic-box">
       <span class="detail-tactic-label">初期本拠地:</span>
@@ -21713,6 +21859,7 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
   gameState.selectedSlotIndex = null;
   gameState.profileModalPlayerId = null;
   gameState.facilities = { stadium: 1, training: 1, scouting: 1 };
+  gameState.facilitiesVersion = 2;
   gameState.facilityFeedback = '';
   gameState.negotiationSession = null;
   gameState.pendingMegaOffer = null;
@@ -21793,7 +21940,7 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
       ga: 0,
       gd: 0,
       pts: 0,
-      players: createSquad(def.basePower, usedNames),
+      players: createSquad(def.basePower, usedNames, { division: 'd1' }),
       youthSquad: createYouthSquad(usedNames)
     };
     ensureValidSquadAndStarters(club);
@@ -21868,6 +22015,11 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
   }
   if (typeof ensureClubRealismFields === 'function') {
     getAllManagedLeagueClubs().forEach(c => ensureClubRealismFields(c));
+  }
+  const initPlayerClubForFac = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (initPlayerClubForFac && typeof getInitialFacilitiesForClub === 'function') {
+    gameState.facilities = getInitialFacilitiesForClub(initPlayerClubForFac, gameState.playerDivision || initPlayerClubForFac.division);
+    gameState.facilitiesVersion = 2;
   }
   if (typeof reconcileClubInitialSeasonHistory === 'function') {
     getAllManagedLeagueClubs().forEach(c => reconcileClubInitialSeasonHistory(c));
@@ -23391,10 +23543,16 @@ function initGame() {
     });
   }
   if (marketFilterSearch) {
+    let marketSearchDebounceTimer = null;
     marketFilterSearch.addEventListener('input', (e) => {
-      gameState.marketFilter.searchQuery = e.target.value.trim().toLowerCase();
-      gameState.marketFilter.search = e.target.value.trim().toLowerCase();
-      resetMarketAndRender();
+      const q = e.target.value.trim().toLowerCase();
+      gameState.marketFilter.searchQuery = q;
+      gameState.marketFilter.search = q;
+      if (marketSearchDebounceTimer) clearTimeout(marketSearchDebounceTimer);
+      marketSearchDebounceTimer = setTimeout(() => {
+        marketSearchDebounceTimer = null;
+        resetMarketAndRender();
+      }, 150);
     });
   }
   if (btnMarketFilterReset) {
@@ -28990,9 +29148,12 @@ function handleBoardRelegationRestart(newClubId) {
   gameState.managerWishes = null;
   gameState.monthlyLedger = null;
   gameState.monthlyReports = [];
-  gameState.facilities = { stadium: 1, training: 1, youth: 1, scouting: 1 };
   if (typeof ensurePlayableClubStructure === 'function') ensurePlayableClubStructure(nextClub, nextDiv);
   if (typeof ensureClubRealismFields === 'function') ensureClubRealismFields(nextClub);
+  gameState.facilities = typeof getInitialFacilitiesForClub === 'function'
+    ? getInitialFacilitiesForClub(nextClub, nextDiv)
+    : { stadium: 1, training: 1, scouting: 1 };
+  gameState.facilitiesVersion = 2;
   if (Array.isArray(nextClub.players)) {
     nextClub.players.forEach(p => {
       if (p) {
@@ -43065,10 +43226,12 @@ function acceptGmJobOffer(targetClubId) {
   gameState.managerWishes = null;
   gameState.monthlyLedger = null;
   gameState.monthlyReports = [];
-  gameState.facilities = { stadium: 1, training: 1, youth: 1, scouting: 1 };
-
   if (typeof ensurePlayableClubStructure === 'function') ensurePlayableClubStructure(nextClub, nextDiv);
   if (typeof ensureClubRealismFields === 'function') ensureClubRealismFields(nextClub);
+  gameState.facilities = typeof getInitialFacilitiesForClub === 'function'
+    ? getInitialFacilitiesForClub(nextClub, nextDiv)
+    : { stadium: 1, training: 1, scouting: 1 };
+  gameState.facilitiesVersion = 2;
   if ((!nextClub.transferBudget || nextClub.transferBudget <= 0) && typeof allocateSeasonBudgets === 'function') {
     allocateSeasonBudgets(nextClub);
   }

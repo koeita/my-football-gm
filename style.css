@@ -5215,8 +5215,12 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
   padding: 16px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 14px;
+}
+
+.facility-card-footer {
+  margin-top: auto;
 }
 
 .facility-card.facility-maxed {
@@ -5272,8 +5276,8 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
 
 .facility-pips-row {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 5px;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 3px;
 }
 
 .facility-pip {
@@ -31014,8 +31018,10 @@ button.hof-record-name {
     padding: 8px 4px !important;
     gap: 8px !important;
     min-width: 0;
+    justify-content: flex-start !important;
   }
   .facilities-grid .facility-card-header {
+    position: relative;
     flex-direction: column;
     align-items: flex-start;
     gap: 2px;
@@ -31023,13 +31029,27 @@ button.hof-record-name {
   .facilities-grid .facility-name {
     font-size: 10.5px !important;
     line-height: 1.25 !important;
+    min-height: 2.5em;
     margin-top: 0;
   }
   .facilities-grid .btn-facility-info {
-    display: none;
+    display: inline-flex;
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 17px;
+    height: 17px;
+    font-size: 10px;
+    flex-shrink: 0;
+  }
+  .facilities-grid .btn-facility-info::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
   }
   .facilities-grid .facility-lv-badge {
     font-size: 10px !important;
+    line-height: 17px;
   }
   .facilities-grid .facility-pips-row {
     gap: 2px !important;
@@ -31040,6 +31060,14 @@ button.hof-record-name {
   .facilities-grid .facility-metric-row {
     flex-direction: column;
     gap: 4px !important;
+    flex: 1 1 auto;
+    margin: 0 !important;
+  }
+  .facilities-grid .facility-metric-item {
+    flex: 0 0 auto;
+  }
+  .facilities-grid .facility-metric-item:last-child {
+    margin-top: auto;
   }
   .facilities-grid .metric-caption {
     font-size: 9px !important;

@@ -623,11 +623,12 @@ console.log(JSON.stringify({
         self.assertTrue(data['svgsOk'])
 
     def test_9_lower_division_polish_facilities_youth_and_offers(self):
-        """施設改修費スケーリング・ユース候補連動・クラブ選択詳細の初期本拠地表記を検証"""
+        """施設改修費の全クラブ共通固定額・Lv.10上限・初期Lv差別化・ユース候補連動を検証"""
         script = r"""
 setupNewGame('l2_01');
 generateYouthAcademyCandidates();
 const d4FacilityCost = getFacilityUpgradeCost('training', 1);
+const d4InitialLv = gameState.facilities.training;
 const d4YouthOvrs = (gameState.youthCandidates || []).map(p => getPlayerOverallRating(p));
 const d4YouthWages = (gameState.youthCandidates || []).map(p => p.wage);
 
@@ -639,11 +640,17 @@ const introDetailHtml = document.getElementById('intro-club-detail-pane').innerH
 setupNewGame('london_fc');
 generateYouthAcademyCandidates();
 const d1FacilityCost = getFacilityUpgradeCost('training', 1);
+const d1InitialLv = gameState.facilities.training;
+const d1MaxStepCost = getFacilityUpgradeCost('training', 9);
 const d1YouthWages = (gameState.youthCandidates || []).map(p => p.wage);
 
 console.log(JSON.stringify({
   d4FacilityCost,
   d1FacilityCost,
+  d4InitialLv,
+  d1InitialLv,
+  d1MaxStepCost,
+  maxLevel: FACILITY_DEFINITIONS.training.maxLevel,
   d4YouthOvrs,
   d4YouthWages,
   d1YouthWages,
@@ -651,8 +658,12 @@ console.log(JSON.stringify({
 }));
 """
         data = json.loads(run_vm_test(script).strip())
-        self.assertLess(data['d4FacilityCost'], data['d1FacilityCost'])
-        self.assertEqual(data['d1FacilityCost'], 8000)
+        self.assertEqual(data['d4FacilityCost'], data['d1FacilityCost'])
+        self.assertEqual(data['d1FacilityCost'], 800)
+        self.assertEqual(data['maxLevel'], 10)
+        self.assertEqual(data['d1MaxStepCost'], 25000)
+        self.assertEqual(data['d4InitialLv'], 1)
+        self.assertGreater(data['d1InitialLv'], data['d4InitialLv'])
         self.assertLessEqual(max(data['d4YouthOvrs']), 62)
         self.assertLess(max(data['d4YouthWages']), min(data['d1YouthWages']))
         self.assertTrue(data['hasInitialStadiumText'])
