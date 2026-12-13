@@ -97,16 +97,12 @@ class TestMatchGoalPresentation(unittest.TestCase):
         self.assertNotIn('translateY(-1px)', opt_combined)
         self.assertIn('transform: none !important;', opt_combined)
 
-        self.assertIn('id="btn-toggle-manager-delegation"', self.index_html)
-        self.assertRegex(self.index_html, r'id="btn-toggle-manager-delegation"[^>]*role="switch"')
+        self.assertNotIn('id="btn-toggle-manager-delegation"', self.index_html)
+        self.assertNotIn('id="btn-auto-optimal-lineup"', self.index_html)
+        self.assertIn('id="board-readonly-meta"', self.index_html)
         self.assertIn('delegation-toggle-track', self.index_html)
         self.assertIn('delegation-toggle-thumb', self.index_html)
         self.assertIn('precheck-pitch-container', self.match_js)
-
-        with open(os.path.join(ROOT_DIR, 'main.js'), 'r', encoding='utf-8') as mf:
-            main_js = mf.read()
-        self.assertIn("btn.setAttribute('aria-checked'", main_js)
-        self.assertIn('btn.blur()', main_js)
 
     def test_match_engine_goal_functions_and_competition_meta(self):
         for symbol in [

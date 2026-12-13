@@ -70,7 +70,7 @@ class TestBalanceAndTactics(unittest.TestCase):
         """監督一任デフォルトON・疲労蓄積適正化・ベンチ枠動的選抜が実装されていること"""
         self.assertIn('managerDelegationEnabled: true', self.main_js)
         self.assertIn('gameState.managerDelegationEnabled = true;', self.main_js)
-        self.assertIn('state.managerDelegationEnabled === undefined ? true : Boolean(state.managerDelegationEnabled)', read_text('storage.js'))
+        self.assertIn('gameState.managerDelegationEnabled = true;', read_text('storage.js'))
         self.assertIn('randInt(22, 27)', self.match_js)
         self.assertIn('function optimizeClubBench(', self.models_js)
         self.assertIn('optimizeClubBench(club', self.models_js)

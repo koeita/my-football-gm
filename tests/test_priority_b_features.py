@@ -25,8 +25,9 @@ class TestPriorityBDelegationPerfUnslop(unittest.TestCase):
             self.css = f.read()
 
     def test_8_manager_delegation_and_trust_tradeoff(self):
-        """項目8: 監督への采配一任（戦術同期＋疲労ローテ）とGM現場介入・信頼度トレードオフが実装されていること"""
-        self.assertIn('id="btn-toggle-manager-delegation"', self.html)
+        """項目8: 監督への采配一任（常時ON・作戦ボード閲覧専用・疲労ローテ）が実装されていること"""
+        self.assertNotIn('id="btn-toggle-manager-delegation"', self.html)
+        self.assertIn('id="board-readonly-meta"', self.html)
         self.assertIn('precheck-pitch-container', self.main_js)
         self.assertIn('function toggleManagerDelegation(', self.main_js)
         self.assertIn('function applyManagerPreMatchDelegation(', self.main_js)
@@ -65,7 +66,7 @@ class TestPriorityBDelegationPerfUnslop(unittest.TestCase):
         self.assertNotIn('薄適性（92%発揮）', self.all_js)
         # 新しい世界観表現とサブ適性係数 0.92 の整合確認
         self.assertIn('戦術浸透度: ${fam}%', self.main_js)
-        self.assertIn('終盤の消耗が激しい', self.html)
+        self.assertIn('終盤の消耗が激しい', self.main_js)
         self.assertIn('終盤の消耗が激し', self.data_js)
         self.assertIn("return { type: 'sub', factor: 0.92, label: 'サブ適性' };", self.main_js)
         self.assertEqual(self.css.count('{'), self.css.count('}'))

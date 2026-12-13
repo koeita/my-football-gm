@@ -217,15 +217,53 @@
   background: rgba(46, 204, 113, 0.04);
 }
 
+/* 戦術一覧：左右切替ナビゲーション */
+.tactics-viewer-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.tactics-nav-btn {
+  width: 34px;
+  height: 30px;
+  flex-shrink: 0;
+}
+
+.tactics-viewer-center {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.tactics-viewer-counter {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.tactics-viewer-applied {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent-green);
+  white-space: nowrap;
+}
+
 /* 戦術ビジュアルピッチ図解＆3指標メーター */
 .tactics-visual-preview {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
   gap: 12px;
   align-items: center;
-  padding: 10px 0 8px;
-  margin-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 12px 0 4px;
 }
 
 .tactics-preview-pitch-wrap {
@@ -31239,12 +31277,133 @@ button.hof-record-name {
 }
 
 /* ==========================================================================
-   作戦ボード 戦術切替セレクト ＆ 環境設定トグルスイッチ統一
+   作戦ボード 統合ヘッダー（監督・陣形・戦術・浸透度・連携）
    ========================================================================== */
-.tactical-panel-header {
-  flex-wrap: wrap;
-  gap: 8px 12px;
+.tactical-board-panel > .tactical-manager-banner {
+  background: var(--bg-panel);
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0;
+  padding: 10px 14px;
+  margin-bottom: 0;
 }
+
+.manager-banner-unified {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+}
+
+.manager-banner-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.manager-banner-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12.5px;
+}
+
+.manager-banner-person .manager-avatar-wrap {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.manager-banner-person .manager-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.manager-banner-person .staff-specialty-tag {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.manager-banner-row-top .manager-trust-label {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.manager-banner-row-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.board-readonly-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.board-readonly-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.board-readonly-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.board-readonly-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.board-readonly-val {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+.board-readonly-val.accent-green {
+  color: var(--accent-green);
+}
+
+.manager-banner-metrics {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.manager-banner-metrics .mgr-tag {
+  padding: 0;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  font-size: 11.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+
 
 .board-tactic-select-wrap {
   display: inline-flex;
@@ -31321,8 +31480,17 @@ button.hof-record-name {
 
 @media (max-width: 768px) {
   .tactical-header-titles {
-    width: 100% !important;
-    justify-content: space-between !important;
+    width: auto !important;
+    justify-content: flex-start !important;
+  }
+  .board-readonly-meta {
+    gap: 10px;
+  }
+  .board-readonly-label {
+    font-size: 10.5px;
+  }
+  .board-readonly-val {
+    font-size: 12px;
   }
   .formation-selector-wrap {
     display: grid !important;
@@ -31361,6 +31529,7 @@ button.hof-record-name {
     height: 100dvh !important;
     max-height: 100dvh !important;
     overflow: hidden !important;
+    padding-top: var(--header-total-h) !important;
     padding-bottom: calc(74px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))) !important;
     box-sizing: border-box !important;
   }
@@ -31369,7 +31538,7 @@ button.hof-record-name {
     min-height: 0 !important;
     height: auto !important;
     max-height: none !important;
-    padding-top: 44px !important;
+    padding-top: 42px !important;
     padding-bottom: 0 !important;
     display: flex !important;
     flex-direction: column !important;
@@ -31387,21 +31556,70 @@ button.hof-record-name {
   }
   body[data-active-tab="roster"][data-roster-subtab="board"] .tactical-board-panel {
     overflow: hidden !important;
+    border-top: none !important;
+    border-radius: 0 !important;
   }
-  body[data-active-tab="roster"][data-roster-subtab="board"] .tactical-panel-header {
-    flex-shrink: 0 !important;
-    padding: 4px 6px !important;
-    gap: 4px !important;
-  }
-  body[data-active-tab="roster"][data-roster-subtab="board"] #btn-auto-optimal-lineup,
-  body[data-active-tab="roster"][data-roster-subtab="board"] .btn-manager-delegation,
-  body[data-active-tab="roster"][data-roster-subtab="board"] .formation-select-mobile,
-  body[data-active-tab="roster"][data-roster-subtab="board"] .board-tactic-select {
-    height: 28px !important;
-    min-height: 28px !important;
+  body[data-active-tab="roster"][data-roster-subtab="board"] .tactical-board-body {
+    padding: 2px 4px 4px 4px !important;
+    gap: 0 !important;
   }
   body[data-active-tab="roster"][data-roster-subtab="board"] .tactical-manager-banner {
     flex-shrink: 0 !important;
+    padding: 5px 8px !important;
+    margin: 0 !important;
+    border: none !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 0 !important;
+    background: #1a1d20 !important;
+  }
+  body[data-active-tab="roster"][data-roster-subtab="board"] .manager-banner-unified {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 3px !important;
+  }
+  body[data-active-tab="roster"][data-roster-subtab="board"] .manager-banner-row-top {
+    width: 100% !important;
+    gap: 6px !important;
+  }
+  body[data-active-tab="roster"][data-roster-subtab="board"] .manager-banner-person {
+    gap: 6px !important;
+    font-size: 11.5px !important;
+  }
+  body[data-active-tab="roster"][data-roster-subtab="board"] .manager-banner-person .manager-avatar-wrap {
+    width: 22px !important;
+    height: 22px !important;
+  }
+  body[data-active-tab="roster"][data-roster-subtab="board"] .manager-banner-row-top .manager-trust-label {
+    font-size: 10.5px !important;
+  }
+  body[data-active-tab="roster"][data-roster-subtab="board"] .manager-banner-row-bottom {
+    width: 100% !important;
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+  }
+  body[data-active-tab="roster"][data-roster-subtab="board"] .board-readonly-pair {
+    gap: 8px !important;
+    min-width: 0 !important;
+    flex-shrink: 1 !important;
+  }
+  body[data-active-tab="roster"][data-roster-subtab="board"] .board-readonly-item {
+    gap: 3px !important;
+    min-width: 0 !important;
+  }
+  body[data-active-tab="roster"][data-roster-subtab="board"] .board-readonly-label {
+    font-size: 9.5px !important;
+  }
+  body[data-active-tab="roster"][data-roster-subtab="board"] .board-readonly-val {
+    font-size: 10.5px !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body[data-active-tab="roster"][data-roster-subtab="board"] .manager-banner-metrics {
+    gap: 7px !important;
+  }
+  body[data-active-tab="roster"][data-roster-subtab="board"] .manager-banner-metrics .mgr-tag {
+    font-size: 9.5px !important;
   }
   body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-container {
     flex: 1 1 0 !important;

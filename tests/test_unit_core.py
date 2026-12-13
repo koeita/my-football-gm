@@ -88,7 +88,7 @@ class TestProjectSyntaxAndStructure(unittest.TestCase):
         required_ids = [
             'view-team', 'view-roster', 'view-office', 'view-facilities', 'view-market',
             'pitch-container', 'pitch-bench-list', 'pitch-sub-box',
-            'formation-btn-group', 'tactics-btn-group',
+            'board-readonly-meta', 'tactics-viewer-nav', 'btn-tactic-prev', 'btn-tactic-next',
             'player-profile-modal', 'intro-modal-overlay',
             'roster-subnav-bar', 'roster-subview-board', 'roster-subview-players', 'roster-subview-tactics'
         ]
@@ -243,12 +243,14 @@ class TestGameLogicUnits(unittest.TestCase):
         self.assertIn("{ slotIndex: 6, pos: 'DM', label: 'DM', x: 50, y: 56 }", self.js_code)
 
     def test_auto_optimal_lineup_functions(self):
-        """おまかせ最適編成のアルゴリズム・ボタン・イベントが定義されていること"""
+        """最適編成アルゴリズムが存在し、作戦ボードの手動編成ボタンは撤廃されていること"""
         self.assertIn('function calculateSlotPlayerScore', self.js_code)
         self.assertIn('function findOptimalAssignment', self.js_code)
         self.assertIn('function optimizeClubStarters', self.js_code)
         self.assertIn('function applyAutoOptimalLineup', self.js_code)
-        self.assertIn('btn-auto-optimal-lineup', self.js_code)
+        with open(os.path.join(ROOT_DIR, 'index.html'), 'r', encoding='utf-8') as f:
+            html_code = f.read()
+        self.assertNotIn('id="btn-auto-optimal-lineup"', html_code)
 
     def test_manager_philosophy_and_management_system(self):
         """監督哲学・人事システムのデータ構造・ボーナスロジック・UI定義が正しく統合されていること"""

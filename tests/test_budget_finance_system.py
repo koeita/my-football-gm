@@ -138,16 +138,20 @@ class TestBudgetFinanceSystem(unittest.TestCase):
         self.assertIn('calculateClubChemistryAndFamiliarity(homeClub, { isPostMatch: true })', match_js)
 
     def test_8_board_metrics_tactic_select_and_settings_toggles(self):
-        """作戦ボードから哲学一致表記を廃し浸透度/連携%＋戦術切替を追加し設定トグルを統一したことを検証"""
-        self.assertIn('id="tactic-select-board"', self.html)
+        """作戦ボードが閲覧専用（陣形・戦術表示＋浸透度/連携%）になり設定トグルが統一されていることを検証"""
+        self.assertIn('id="board-readonly-meta"', self.html)
+        self.assertIn('id="board-formation-display"', self.html)
+        self.assertIn('id="board-tactic-display"', self.html)
+        self.assertNotIn('id="tactic-select-board"', self.html)
+        self.assertNotIn('id="btn-toggle-manager-delegation"', self.html)
         self.assertIn('settings-switch-label', self.html)
         self.assertGreaterEqual(self.html.count('settings-switch-label'), 3)
         self.assertNotIn('布陣: 哲学合致', self.main_js)
         self.assertNotIn('戦術: 哲学合致', self.main_js)
         self.assertIn('戦術浸透度: ${fam}%', self.main_js)
         self.assertIn('チーム連携: ${chem}%', self.main_js)
-        self.assertIn("getElementById('tactic-select-board')", self.main_js)
-        self.assertIn('.board-tactic-select', self.css)
+        self.assertIn("getElementById('board-tactic-display')", self.main_js)
+        self.assertIn('.board-readonly-meta', self.css)
         self.assertIn('.settings-switch-input:checked ~ .delegation-toggle-track', self.css)
         self.assertIn('flex: 1 1 0 !important;', self.css)
         self.assertIn('body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-container', self.css)
