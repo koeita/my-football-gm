@@ -31021,6 +31021,7 @@ button.hof-record-name {
     justify-content: flex-start !important;
   }
   .facilities-grid .facility-card-header {
+    position: relative;
     flex-direction: column;
     align-items: flex-start;
     gap: 2px;
@@ -31032,10 +31033,23 @@ button.hof-record-name {
     margin-top: 0;
   }
   .facilities-grid .btn-facility-info {
-    display: none;
+    display: inline-flex;
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 17px;
+    height: 17px;
+    font-size: 10px;
+    flex-shrink: 0;
+  }
+  .facilities-grid .btn-facility-info::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
   }
   .facilities-grid .facility-lv-badge {
     font-size: 10px !important;
+    line-height: 17px;
   }
   .facilities-grid .facility-pips-row {
     gap: 2px !important;
