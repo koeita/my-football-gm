@@ -43712,3 +43712,231 @@ if (typeof document !== 'undefined') {
     initMobileBottomSheetGestures();
   }
 }
+
+/* ==========================================================================
+   下部タブ内の左右スワイプによるサブタブ切り替え制御
+   ========================================================================== */
+function initMobileSubtabSwipeGestures() {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  if (window._mobileSubtabSwipeGesturesBound) return;
+  window._mobileSubtabSwipeGesturesBound = true;
+
+  const TAB_SUBTAB_SWIPE_MAP = {
+    team: {
+      keys: ['standings', 'schedule', 'stats', 'records'],
+      getCurrent: () => (typeof gameState !== 'undefined' && gameState.teamSubtab) || 'standings',
+      switchFn: (key) => { if (typeof switchTeamSubtab === 'function') switchTeamSubtab(key); },
+      subviewPrefix: 'team-subview-',
+    },
+    roster: {
+      keys: ['board', 'players', 'tactics'],
+      getCurrent: () => (typeof gameState !== 'undefined' && gameState.rosterSubtab) || 'board',
+      switchFn: (key) => { if (typeof switchRosterSubtab === 'function') switchRosterSubtab(key); },
+      subviewPrefix: 'roster-subview-',
+    },
+    facilities: {
+      keys: ['finance', 'commercial', 'staff', 'youth'],
+      getCurrent: () => (typeof gameState !== 'undefined' && gameState.facilitiesSubtab) || 'finance',
+      switchFn: (key) => { if (typeof switchFacilitiesSubtab === 'function') switchFacilitiesSubtab(key); },
+      subviewPrefix: 'facilities-subview-',
+    },
+    market: {
+      keys: ['market', 'shortlist', 'offers'],
+      getCurrent: () => (typeof gameState !== 'undefined' && gameState.marketSubtab) || 'market',
+      switchFn: (key) => { if (typeof switchMarketSubtab === 'function') switchMarketSubtab(key); },
+      subviewPrefix: 'market-subview-',
+    },
+  };
+
+  let startX = 0;
+  let startY = 0;
+  let startTime = 0;
+  let trackingTab = null;
+  let horizScrollEl = null;
+  let startScrollLeft = 0;
+  let startMaxScrollLeft = 0;
+  let isTracking = false;
+
+  function isBlockingOverlayOpen() {
+    const appContainer = document.getElementById('app-container');
+    if (appContainer && appContainer.classList.contains('app-hidden')) return true;
+    if (document.body.classList.contains('modal-open')) return true;
+    if (document.body.classList.contains('is-tactical-dragging')) return true;
+    if (document.querySelector('.modal-overlay:not(.hidden), #gm-modal-overlay:not(.hidden)')) return true;
+    const commSheet = document.getElementById('comm-detail-sheet-overlay');
+    if (commSheet && !commSheet.classList.contains('hidden')) return true;
+    const sideCol = document.getElementById('tactical-side-column');
+    if (sideCol && sideCol.classList.contains('sheet-open')) return true;
+    return false;
+  }
+
+  function getHorizontallyScrollableAncestor(target, boundaryEl) {
+    let el = target;
+    while (el && el !== boundaryEl && el !== document.body) {
+      if (el.scrollWidth > el.clientWidth + 2) {
+        const style = window.getComputedStyle(el);
+        const ox = style ? style.overflowX : '';
+        if (ox === 'auto' || ox === 'scroll') {
+          return el;
+        }
+      }
+      el = el.parentElement;
+    }
+    return null;
+  }
+
+  function applySubtabEnterAnimation(subviewEl, direction) {
+    if (!subviewEl) return;
+    const cls = direction > 0 ? 'is-subtab-enter-next' : 'is-subtab-enter-prev';
+    subviewEl.classList.remove('is-subtab-enter-next', 'is-subtab-enter-prev');
+    void subviewEl.offsetWidth;
+    subviewEl.classList.add(cls);
+    if (subviewEl._subtabAnimTimer) clearTimeout(subviewEl._subtabAnimTimer);
+    subviewEl._subtabAnimTimer = setTimeout(() => {
+      subviewEl.classList.remove('is-subtab-enter-next', 'is-subtab-enter-prev');
+      subviewEl._subtabAnimTimer = null;
+    }, 200);
+  }
+
+  document.addEventListener('touchstart', (e) => {
+    cancelSubtabSwipe();
+    if (!e.touches || e.touches.length !== 1) return;
+    if (isBlockingOverlayOpen()) return;
+
+    const activeTab = (typeof gameState !== 'undefined' && gameState.activeTab)
+      || document.body.dataset.activeTab
+      || '';
+    const cfg = TAB_SUBTAB_SWIPE_MAP[activeTab];
+    if (!cfg) return;
+
+    const rawTarget = e.target;
+    const target = (rawTarget && rawTarget.nodeType === 3) ? rawTarget.parentElement : rawTarget;
+    if (!target || !target.closest) return;
+    if (target.closest('input, select, textarea, [role="slider"], .commercial-price-range, .tab-nav, .status-header')) return;
+
+    const activeView = document.getElementById(`view-${activeTab}`);
+    if (!activeView || activeView.classList.contains('hidden')) return;
+
+    const isInsideActiveView = Boolean(target.closest(`#view-${activeTab}`));
+    const isBlankMargin = target === document.body
+      || target === document.documentElement
+      || (target.classList && target.classList.contains('app-container'));
+    if (!isInsideActiveView && !isBlankMargin) return;
+
+    const touch = e.touches[0];
+    // 作戦ボードでは選手ドラッグ操作および右端からの控え選手ドロワー展開スワイプを優先
+    if (activeTab === 'roster' && cfg.getCurrent() === 'board') {
+      if (touch.clientX > window.innerWidth - 70 || target.closest('#btn-open-bench-sheet, #tactical-side-column, .pitch-node, .bench-sub-item')) return;
+    }
+
+    const isEmptyMessageArea = Boolean(target.closest('.empty-log-message'));
+    horizScrollEl = (isInsideActiveView && !isEmptyMessageArea)
+      ? getHorizontallyScrollableAncestor(target, activeView)
+      : null;
+    startScrollLeft = horizScrollEl ? horizScrollEl.scrollLeft : 0;
+    startMaxScrollLeft = horizScrollEl ? Math.max(0, horizScrollEl.scrollWidth - horizScrollEl.clientWidth) : 0;
+
+    startX = touch.clientX;
+    startY = touch.clientY;
+    startTime = Date.now();
+    trackingTab = activeTab;
+    isTracking = true;
+  }, { passive: true });
+
+  document.addEventListener('touchmove', (e) => {
+    if (!isTracking || !e.touches || e.touches.length !== 1) return;
+    if (isBlockingOverlayOpen()) {
+      cancelSubtabSwipe();
+      return;
+    }
+    const touch = e.touches[0];
+    const absDx = Math.abs(touch.clientX - startX);
+    const absDy = Math.abs(touch.clientY - startY);
+    // 縦スクロール操作に入った場合はスワイプ追跡を確定キャンセル
+    if (absDy > 14 && absDy > absDx * 1.1) {
+      cancelSubtabSwipe();
+    }
+  }, { passive: true });
+
+  function cancelSubtabSwipe() {
+    isTracking = false;
+    trackingTab = null;
+    horizScrollEl = null;
+    startScrollLeft = 0;
+    startMaxScrollLeft = 0;
+  }
+
+  document.addEventListener('touchend', (e) => {
+    if (!isTracking || !trackingTab || !e.changedTouches || e.changedTouches.length === 0) {
+      cancelSubtabSwipe();
+      return;
+    }
+    const activeTab = trackingTab;
+    const scrollerEl = horizScrollEl;
+    const initScrollLeft = startScrollLeft;
+    const initMaxScrollLeft = startMaxScrollLeft;
+    cancelSubtabSwipe();
+
+    if (isBlockingOverlayOpen()) return;
+    const cfg = TAB_SUBTAB_SWIPE_MAP[activeTab];
+    if (!cfg) return;
+
+    const currentActiveTab = (typeof gameState !== 'undefined' && gameState.activeTab)
+      || document.body.dataset.activeTab
+      || '';
+    if (currentActiveTab !== activeTab) return;
+
+    const touch = e.changedTouches[0];
+    const dx = touch.clientX - startX;
+    const dy = touch.clientY - startY;
+    const elapsed = Math.max(1, Date.now() - startTime);
+
+    if (elapsed > 800) return;
+    if (Math.abs(dx) < 56) return;
+    if (Math.abs(dx) <= Math.abs(dy) * 1.6) return;
+
+    const direction = dx < 0 ? 1 : -1;
+    if (scrollerEl) {
+      const EDGE_TOLERANCE = 4;
+      const curScrollLeft = scrollerEl.scrollLeft;
+      const curMaxScrollLeft = Math.max(0, scrollerEl.scrollWidth - scrollerEl.clientWidth);
+      if (direction > 0) {
+        const wasAtRightEdge = initMaxScrollLeft <= EDGE_TOLERANCE || initScrollLeft >= initMaxScrollLeft - EDGE_TOLERANCE;
+        const isAtRightEdge = curMaxScrollLeft <= EDGE_TOLERANCE || curScrollLeft >= curMaxScrollLeft - EDGE_TOLERANCE;
+        if (!wasAtRightEdge || !isAtRightEdge) return;
+      } else {
+        const wasAtLeftEdge = initScrollLeft <= EDGE_TOLERANCE;
+        const isAtLeftEdge = curScrollLeft <= EDGE_TOLERANCE;
+        if (!wasAtLeftEdge || !isAtLeftEdge) return;
+      }
+    }
+
+    const currentKey = cfg.getCurrent();
+    const curIdx = cfg.keys.indexOf(currentKey);
+    if (curIdx < 0) return;
+
+    const nextIdx = curIdx + direction;
+    if (nextIdx < 0 || nextIdx >= cfg.keys.length) return;
+
+    const nextKey = cfg.keys[nextIdx];
+    cfg.switchFn(nextKey);
+
+    const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    if (scrollY > 0) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }
+
+    const nextSubview = document.getElementById(`${cfg.subviewPrefix}${nextKey}`);
+    applySubtabEnterAnimation(nextSubview, direction);
+  }, { passive: true });
+
+  document.addEventListener('touchcancel', cancelSubtabSwipe, { passive: true });
+}
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initMobileSubtabSwipeGestures);
+  } else {
+    initMobileSubtabSwipeGestures();
+  }
+}

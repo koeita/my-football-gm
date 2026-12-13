@@ -34044,4 +34044,38 @@ body::-webkit-scrollbar,
   #single-squad-num-modal-overlay .modal-card {
     animation: none !important;
   }
+  .is-subtab-enter-next,
+  .is-subtab-enter-prev {
+    animation: none !important;
+  }
+}
+
+@keyframes subtabEnterFromRight {
+  from {
+    opacity: 0.72;
+    transform: translate3d(16px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes subtabEnterFromLeft {
+  from {
+    opacity: 0.72;
+    transform: translate3d(-16px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.is-subtab-enter-next {
+  animation: subtabEnterFromRight 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.is-subtab-enter-prev {
+  animation: subtabEnterFromLeft 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
