@@ -1187,9 +1187,10 @@ function advanceDeadlineHour(skipRender = false) {
     statusNotes.push('スカウト調査が進捗');
   }
 
-  // デッドラインデー中は1時間単位で送受信オファーの交渉回答が進む
+  // デッドラインデー中は1時間単位で送受信オファーの交渉回答が進む（同時間帯に重なった場合は1つの統合モーダルで順次報告）
+  const hourlyOutgoingItems = [];
   const outgoingResponded = typeof updateOutgoingOffersExpiry === 'function'
-    ? updateOutgoingOffersExpiry({ isHourlyTick: true })
+    ? updateOutgoingOffersExpiry({ isHourlyTick: true, collectEvents: hourlyOutgoingItems })
     : false;
   if (outgoingResponded) {
     statusNotes.push('送信オファーの回答到着');
@@ -1198,8 +1199,9 @@ function advanceDeadlineHour(skipRender = false) {
     }
   }
 
+  const hourlyIncomingEvents = [];
   const incomingNegotiationResponded = typeof updateIncomingOffersExpiry === 'function'
-    ? updateIncomingOffersExpiry({ isHourlyTick: true })
+    ? updateIncomingOffersExpiry({ isHourlyTick: true, collectEvents: hourlyIncomingEvents })
     : false;
   if (incomingNegotiationResponded) {
     statusNotes.push('売却交渉の回答到着');
@@ -1213,16 +1215,23 @@ function advanceDeadlineHour(skipRender = false) {
   const noOfferYetLate = ds.hour >= 18 && !(ds.offersReceivedCount > 0);
   const incomingProb = noOfferYetLate ? 0.55 : (ds.hour >= 20 ? 0.35 : 0.22);
   if (!is21hWarningTick && !gameState.pendingMegaOffer && !isFastForwardingSeason && Math.random() < incomingProb) {
-    const offerFired = typeof triggerIncomingTransferOffer === 'function' ? triggerIncomingTransferOffer(true) : false;
-    const loanFired = !offerFired && typeof triggerLoanListingOffers === 'function' ? triggerLoanListingOffers(true) : false;
+    const offerFired = typeof triggerIncomingTransferOffer === 'function'
+      ? triggerIncomingTransferOffer(true, { silentModal: true, collectEvents: hourlyIncomingEvents })
+      : false;
+    const loanFired = typeof triggerLoanListingOffers === 'function'
+      ? triggerLoanListingOffers(true, { silentModal: true, collectEvents: hourlyIncomingEvents })
+      : false;
     if (offerFired || loanFired) {
-      ds.offersReceivedCount = (ds.offersReceivedCount || 0) + 1;
+      ds.offersReceivedCount = (ds.offersReceivedCount || 0) + (offerFired ? 1 : 0) + (loanFired ? 1 : 0);
       eventTriggered = true;
       statusNotes.push('駆け込みオファー到着');
       if (typeof pushDeadlineTickerItem === 'function') {
         pushDeadlineTickerItem('当クラブ所属選手に対し駆け込みの正式オファーが到着', hrLabel, true);
       }
     }
+  }
+  if ((hourlyIncomingEvents.length > 0 || hourlyOutgoingItems.length > 0) && typeof showCombinedOffersSecretarySummaryModal === 'function') {
+    showCombinedOffersSecretarySummaryModal(hourlyIncomingEvents, hourlyOutgoingItems);
   }
 
   if (ds.hour % 2 === 0 || ds.hour >= 20) {
@@ -1945,9 +1954,12 @@ function advanceCalendarDay(skipRender = false) {
     }
   }
 
-  // 2. 移籍ウィンドウ期間中のイベント判定＆受信オファー期限更新＆スポンサー受付期限判定
-  const incomingResponded = updateIncomingOffersExpiry();
-  const outgoingResponded = updateOutgoingOffersExpiry();
+  // 2. 移籍ウィンドウ期間中のイベント判定＆送受信オファー更新＆スポンサー受付期限判定
+  // 受信・送信の両方が同日に重なった場合は受信→送信の順に報告し、最後に1つの統合サマリー＆選択肢モーダルを表示する
+  const dailyIncomingEvents = [];
+  const dailyOutgoingItems = [];
+  const outgoingResponded = updateOutgoingOffersExpiry({ collectEvents: dailyOutgoingItems });
+  const incomingResponded = updateIncomingOffersExpiry({ collectEvents: dailyIncomingEvents });
   if (typeof processSponsorWindowExpiryDaily === 'function') {
     processSponsorWindowExpiryDaily();
   }
@@ -1965,13 +1977,13 @@ function advanceCalendarDay(skipRender = false) {
     eventTriggered = true;
   }
   if (nextDay.day === 1 && nextDay.month === 1 && typeof triggerPriorityTransferListedOffers === 'function') {
-    if (triggerPriorityTransferListedOffers()) {
+    if (triggerPriorityTransferListedOffers({ silentModal: true, collectEvents: dailyIncomingEvents })) {
       eventTriggered = true;
     }
   }
   if (nextDay.windowOpen && !gameState.pendingMegaOffer) {
-    const offerFired = triggerIncomingTransferOffer(false);
-    const loanFired = triggerLoanListingOffers();
+    const offerFired = triggerIncomingTransferOffer(false, { silentModal: true, collectEvents: dailyIncomingEvents });
+    const loanFired = triggerLoanListingOffers(false, { silentModal: true, collectEvents: dailyIncomingEvents });
     const preContractFired = triggerPreContractDepartures();
     if (offerFired || loanFired || preContractFired) {
       eventTriggered = true;
@@ -1979,6 +1991,9 @@ function advanceCalendarDay(skipRender = false) {
     if (typeof simulateCpuTransferNewsDaily === 'function') {
       simulateCpuTransferNewsDaily(nextDay);
     }
+  }
+  if ((dailyIncomingEvents.length > 0 || dailyOutgoingItems.length > 0) && typeof showCombinedOffersSecretarySummaryModal === 'function') {
+    showCombinedOffersSecretarySummaryModal(dailyIncomingEvents, dailyOutgoingItems);
   }
 
   // 2.5 カップ戦・欧州大会の裏キュー＆判定（自クラブの試合日ならキックオフまで他会場の消化を遅延）
@@ -6934,7 +6949,7 @@ function toggleTransferListing(playerId) {
 /**
  * 移籍ウィンドウ期間中のレンタル打診オファー発生処理
  */
-function triggerLoanListingOffers(force = false) {
+function triggerLoanListingOffers(force = false, opts = {}) {
   const playerClub = getPlayerClub();
   if (!playerClub || !Array.isArray(gameState.incomingOffers)) return false;
 
@@ -7084,7 +7099,26 @@ function triggerLoanListingOffers(force = false) {
   };
 
   gameState.incomingOffers.unshift(loanOffer);
+  stopAdvancingCalendar();
   addDailyLog(`【レンタル打診】${buyerName} からレンタル放出リストの ${target.pos} #${target.squadNumber || '-'} ${target.name} に対し、1年間の期限付き移籍（給与100%相手負担）の打診が届きました！`);
+  if (typeof addInboxMessage === 'function') {
+    addInboxMessage({
+      senderType: 'board',
+      senderName: '強化・移籍部門',
+      title: `レンタル打診着信：${target.name}（${buyerName}）`,
+      body: `${buyerName}から${target.pos} ${target.name}に対し、1年間の期限付き移籍（給与100%相手負担）の打診が届きました。回答期限は5日間です。`,
+      actionType: 'goto-market-offers',
+      actionLabel: 'オファーを確認',
+      actionPayload: 'incoming'
+    });
+  }
+  if (opts && Array.isArray(opts.collectEvents)) {
+    opts.collectEvents.push({ kind: 'loan', offer: loanOffer });
+  } else if (!(opts && opts.silentModal) && typeof showIncomingOffersSecretarySummaryModal === 'function') {
+    showIncomingOffersSecretarySummaryModal([{ kind: 'loan', offer: loanOffer }]);
+  }
+  updateMarketBadges();
+  renderAll();
   return true;
 }
 
@@ -9042,35 +9076,85 @@ function updateOutgoingOffersExpiry(opts = {}) {
     }
   }
 
-  if (hadResponseToday && respondedItems.length > 0 && !isFastForwardingSeason && typeof showSecretaryModal === 'function') {
-    const rowsHtml = respondedItems.map(({ offer, outcome, color, fee }) => `
-      <div class="gm-modal-flat-row">
-        <span class="gm-modal-flat-label">${escapeCommHtml(offer.playerName)} (${escapeCommHtml(offer.sellerClubName)})</span>
-        <span class="gm-modal-flat-val mono" style="color:${color};">${outcome} · ${formatMoney(fee)}</span>
-      </div>
-    `).join('');
-    const secOut = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
-    const hasAgreedOut = respondedItems.some(r => r && r.outcome && r.outcome.includes('合意'));
-    const outDlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
-      ? SecretaryDialogue.getEventDialogue('outgoing_offer_reply', { hasAgreed: hasAgreedOut }, secOut)
-      : { pages: ['送信していた獲得オファーに対する相手クラブからの回答が届いております。提示条件をご確認のうえ正式契約または再交渉を行ってください。'] };
-    showSecretaryModal({
-      topic: '移籍交渉回答',
-      title: `獲得オファーの回答が届きました（${respondedItems.length}件）`,
-      speechPages: outDlg.pages,
-      detailHtml: `<div class="gm-modal-flat-list">${rowsHtml}</div>`,
-      actions: [
-        {
-          label: '承知した',
-          className: 'btn btn-primary',
-          onClick: () => { if (typeof renderAll === 'function') renderAll(); }
-        }
-      ]
-    });
+  if (hadResponseToday && respondedItems.length > 0) {
+    if (opts && Array.isArray(opts.collectEvents)) {
+      respondedItems.forEach(item => opts.collectEvents.push(item));
+    } else if (!(opts && opts.silentModal) && typeof showOutgoingOffersSecretarySummaryModal === 'function') {
+      showOutgoingOffersSecretarySummaryModal(respondedItems);
+    }
   }
 
   updateMarketBadges();
   return hadResponseToday;
+}
+
+function buildOutgoingOfferSummaryRowsHtml(respondedItems) {
+  return (respondedItems || []).map(({ offer, outcome, color, fee }) => `
+    <div class="gm-modal-flat-row">
+      <span class="gm-modal-flat-label">${escapeCommHtml(offer.playerName)} (${escapeCommHtml(offer.sellerClubName)})</span>
+      <span class="gm-modal-flat-val mono" style="color:${color};">${escapeCommHtml(outcome)} · ${formatMoney(fee)}</span>
+    </div>
+  `).join('');
+}
+
+function resolveOutgoingOfferSecretarySpeechPages(respondedItems, sec) {
+  const isMultiOut = respondedItems.length >= 2;
+  const agreedCount = respondedItems.filter(r => r && r.outcome && r.outcome.includes('合意')).length;
+  const counterCount = respondedItems.filter(r => r && r.outcome && r.outcome.includes('逆提示')).length;
+  const hasAgreedOut = agreedCount > 0;
+  const outDlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
+    ? (isMultiOut
+      ? SecretaryDialogue.getEventDialogue('outgoing_offer_reply_multi', {
+          count: respondedItems.length,
+          agreedCount,
+          counterCount
+        }, sec)
+      : SecretaryDialogue.getEventDialogue('outgoing_offer_reply', { hasAgreed: hasAgreedOut }, sec))
+    : {
+        pages: [
+          isMultiOut
+            ? `送信していた獲得オファーのうち計 ${respondedItems.length}件 について、相手クラブから一斉に回答が届いております。`
+            : '送信していた獲得オファーに対する相手クラブからの回答が届いております。提示条件をご確認のうえ正式契約または再交渉を行ってください。'
+        ]
+      };
+  return Array.isArray(outDlg && outDlg.pages) && outDlg.pages.length > 0 ? outDlg.pages : ['送信していた獲得オファーの回答が届いております。'];
+}
+
+function showOutgoingOffersSecretarySummaryModal(respondedItems) {
+  if (!Array.isArray(respondedItems) || respondedItems.length === 0) return;
+  if (isFastForwardingSeason || typeof showSecretaryModal !== 'function') return;
+
+  const isMultiOut = respondedItems.length >= 2;
+  const rowsHtml = buildOutgoingOfferSummaryRowsHtml(respondedItems);
+  const secOut = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
+  const speechPages = resolveOutgoingOfferSecretarySpeechPages(respondedItems, secOut);
+  const outTitle = isMultiOut
+    ? `複数の獲得オファー回答が届きました（${respondedItems.length}件）`
+    : `獲得オファーの回答が届きました（${respondedItems[0].offer.playerName}）`;
+
+  showSecretaryModal({
+    topic: isMultiOut ? '送信オファー複数回答' : '送信オファー回答',
+    title: outTitle,
+    speechPages,
+    detailHtml: `<div class="gm-modal-flat-list">${rowsHtml}</div>`,
+    actions: [
+      {
+        label: 'オファーを確認',
+        className: 'btn btn-primary',
+        onClick: () => {
+          if (typeof switchTab === 'function') switchTab('market');
+          if (typeof switchMarketSubtab === 'function') switchMarketSubtab('offers');
+          gameState.offersSubtab = 'outgoing';
+          if (typeof renderIncomingOffers === 'function') renderIncomingOffers();
+        }
+      },
+      {
+        label: '承知した',
+        className: 'btn btn-secondary',
+        onClick: () => { if (typeof renderAll === 'function') renderAll(); }
+      }
+    ]
+  });
 }
 
 /**
@@ -10154,7 +10238,282 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
   return newOffer;
 }
 
-function triggerPriorityTransferListedOffers() {
+function buildIncomingOfferSummaryRowsHtml(validEvents) {
+  return (validEvents || []).map(ev => {
+    const o = ev.offer;
+    let tagLabel = '買取';
+    let tagColor = '#f59e0b';
+    let valText = formatMoney(o.offerFee || 0);
+    if (ev.kind === 'loan') {
+      tagLabel = 'レンタル';
+      tagColor = '#2ecc71';
+      valText = '1年 · 給与100%';
+    } else if (ev.kind === 'reply') {
+      tagLabel = ev.outcomeLabel || '回答';
+      tagColor = ev.outcomeColor || '#38bdf8';
+      valText = ev.feeText || (o.offerFee ? formatMoney(o.offerFee) : '-');
+    }
+    return `
+      <div class="gm-modal-flat-row">
+        <span class="gm-modal-flat-label">${escapeCommHtml(o.playerName)} (${escapeCommHtml(o.buyerClubName)})</span>
+        <span class="gm-modal-flat-val mono" style="color:${tagColor};">${escapeCommHtml(tagLabel)} · ${escapeCommHtml(valText)}</span>
+      </div>
+    `;
+  }).join('');
+}
+
+function showCombinedOffersSecretarySummaryModal(incomingEvents, outgoingItems) {
+  const validIn = Array.isArray(incomingEvents) ? incomingEvents.filter(ev => ev && ev.offer) : [];
+  const validOut = Array.isArray(outgoingItems) ? outgoingItems.filter(item => item && item.offer) : [];
+  if (validIn.length === 0 && validOut.length === 0) return;
+  if (isFastForwardingSeason || typeof showSecretaryModal !== 'function') return;
+
+  if (validOut.length === 0) {
+    showIncomingOffersSecretarySummaryModal(validIn);
+    return;
+  }
+  if (validIn.length === 0) {
+    showOutgoingOffersSecretarySummaryModal(validOut);
+    return;
+  }
+
+  // 受信オファーと送信オファーの両方が同日に重なった場合：
+  // 秘書が「受信オファーの報告」→「送信オファーの報告」の順に話し、最後に1つのサマリー＆選択肢画面を表示する
+  const sec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
+  let incomingLeadSpeech = '';
+  if (validIn.length === 1) {
+    const ev = validIn[0];
+    const o = ev.offer;
+    const posStr = o.playerPos || '';
+    if (ev.kind === 'loan') {
+      const d = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
+        ? SecretaryDialogue.getEventDialogue('incoming_loan_offer', { buyerClubName: o.buyerClubName, playerText: `${posStr} ${o.playerName}`.trim() }, sec)
+        : null;
+      incomingLeadSpeech = (d && d.pages && d.pages[0]) || `${o.buyerClubName}より ${o.playerName} へのレンタル打診が届いております。`;
+    } else if (ev.kind === 'reply') {
+      const d = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
+        ? SecretaryDialogue.getEventDialogue('incoming_offer_reply', { buyerClubName: o.buyerClubName, playerText: `${posStr} ${o.playerName}`.trim(), outcomeLabel: ev.outcomeLabel || '交渉回答', feeText: ev.feeText || '' }, sec)
+        : null;
+      incomingLeadSpeech = (d && d.pages && d.pages[0]) || `${o.buyerClubName}との ${o.playerName} 売却交渉に回答が届いております。`;
+    } else {
+      const d = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
+        ? SecretaryDialogue.getEventDialogue('incoming_offer', { buyerClubName: o.buyerClubName, playerText: `${posStr} ${o.playerName}`.trim(), feeText: formatMoney(o.offerFee || 0) }, sec)
+        : null;
+      incomingLeadSpeech = (d && d.pages && d.pages[0]) || `${o.buyerClubName}より ${o.playerName} への買取オファーが届いております。`;
+    }
+  } else {
+    const hasNew = validIn.some(ev => ev.kind === 'buy' || ev.kind === 'loan');
+    const hasReply = validIn.some(ev => ev.kind === 'reply');
+    const d = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
+      ? SecretaryDialogue.getEventDialogue('incoming_offer_multi', { count: validIn.length, hasNew, hasReply }, sec)
+      : null;
+    incomingLeadSpeech = (d && d.pages && d.pages[0]) || `本日、計 ${validIn.length}件 の受信オファーが届いております。`;
+  }
+
+  const outPages = resolveOutgoingOfferSecretarySpeechPages(validOut, sec);
+  const cleanedOutLead = String(outPages[0] || '').replace(/^GM[、,]\s*/, '');
+  const tone = (sec && sec.tone) || 'polite';
+  const transitionPrefix = tone === 'active'
+    ? 'さらにもう一点、ご報告です！'
+    : (tone === 'calm'
+      ? '続けて、もう一方の報告です。'
+      : '続けてもう一点、ご報告がございます。');
+  const outgoingLeadSpeech = `${transitionPrefix}${cleanedOutLead}`;
+
+  const inRowsHtml = buildIncomingOfferSummaryRowsHtml(validIn);
+  const outRowsHtml = buildOutgoingOfferSummaryRowsHtml(validOut);
+  const totalCount = validIn.length + validOut.length;
+
+  const detailHtml = `
+    <div style="font-size:11px;font-weight:700;color:#8b949e;padding:2px 0 6px;border-bottom:1px solid rgba(255,255,255,0.08);">受信オファー（${validIn.length}件）</div>
+    <div class="gm-modal-flat-list" style="margin-bottom:10px;">${inRowsHtml}</div>
+    <div style="font-size:11px;font-weight:700;color:#8b949e;padding:6px 0 6px;border-bottom:1px solid rgba(255,255,255,0.08);">送信オファー回答（${validOut.length}件）</div>
+    <div class="gm-modal-flat-list">${outRowsHtml}</div>
+  `;
+
+  showSecretaryModal({
+    topic: '送受信オファー報告',
+    title: `受信・送信オファーが届きました（計${totalCount}件）`,
+    speechPages: [incomingLeadSpeech, outgoingLeadSpeech],
+    detailHtml,
+    actions: [
+      {
+        label: '受信オファーを確認',
+        className: 'btn btn-primary',
+        onClick: () => {
+          if (typeof switchTab === 'function') switchTab('market');
+          if (typeof switchMarketSubtab === 'function') switchMarketSubtab('offers');
+          gameState.offersSubtab = 'incoming';
+          if (typeof renderIncomingOffers === 'function') renderIncomingOffers();
+        }
+      },
+      {
+        label: '送信オファーを確認',
+        className: 'btn btn-primary',
+        onClick: () => {
+          if (typeof switchTab === 'function') switchTab('market');
+          if (typeof switchMarketSubtab === 'function') switchMarketSubtab('offers');
+          gameState.offersSubtab = 'outgoing';
+          if (typeof renderIncomingOffers === 'function') renderIncomingOffers();
+        }
+      },
+      {
+        label: '承知した',
+        className: 'btn btn-secondary',
+        onClick: () => { if (typeof renderAll === 'function') renderAll(); }
+      }
+    ]
+  });
+}
+
+function showIncomingOffersSecretarySummaryModal(events) {
+  if (!Array.isArray(events) || events.length === 0) return;
+  if (isFastForwardingSeason || typeof showSecretaryModal !== 'function') return;
+
+  const validEvents = events.filter(ev => ev && ev.offer);
+  if (validEvents.length === 0) return;
+
+  const sec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
+  const openIncomingTabAction = {
+    label: 'オファーを確認',
+    className: 'btn btn-primary',
+    onClick: () => {
+      if (typeof switchTab === 'function') switchTab('market');
+      if (typeof switchMarketSubtab === 'function') switchMarketSubtab('offers');
+      gameState.offersSubtab = 'incoming';
+      if (typeof renderIncomingOffers === 'function') renderIncomingOffers();
+    }
+  };
+  const ackAction = {
+    label: '承知した',
+    className: 'btn btn-secondary',
+    onClick: () => { if (typeof renderAll === 'function') renderAll(); }
+  };
+
+  if (validEvents.length === 1) {
+    const ev = validEvents[0];
+    const o = ev.offer;
+    const posStr = o.playerPos || '';
+    const numStr = o.squadNumber || '-';
+    if (ev.kind === 'loan') {
+      const dlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
+        ? SecretaryDialogue.getEventDialogue('incoming_loan_offer', {
+            buyerClubName: o.buyerClubName,
+            playerText: `${posStr} ${o.playerName}`.trim()
+          }, sec)
+        : { pages: [`${o.buyerClubName}より ${o.playerName} への1年間レンタル打診（給与100%相手負担）が届いております。`] };
+      showSecretaryModal({
+        topic: 'レンタル打診着信',
+        title: `${o.buyerClubName}から ${o.playerName} へのレンタル打診`,
+        speechPages: dlg.pages,
+        detailHtml: `
+          <div class="gm-modal-flat-list">
+            <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">対象選手</span><span class="gm-modal-flat-val">${escapeCommHtml(posStr)} #${numStr} ${escapeCommHtml(o.playerName)} (OVR ${o.ovr})</span></div>
+            <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">提示条件</span><span class="gm-modal-flat-val accent-green mono">1年レンタル · 給与100%負担</span></div>
+          </div>
+        `,
+        actions: [openIncomingTabAction, ackAction]
+      });
+      return;
+    }
+    if (ev.kind === 'reply') {
+      const outcomeLabel = ev.outcomeLabel || '交渉回答';
+      const outcomeColor = ev.outcomeColor || '#f59e0b';
+      const feeText = ev.feeText || (o.offerFee ? formatMoney(o.offerFee) : '');
+      const dlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
+        ? SecretaryDialogue.getEventDialogue('incoming_offer_reply', {
+            buyerClubName: o.buyerClubName,
+            playerText: `${posStr} ${o.playerName}`.trim(),
+            outcomeLabel,
+            feeText
+          }, sec)
+        : { pages: [`${o.buyerClubName}との ${o.playerName} 売却交渉について「${outcomeLabel}」の回答が届いております。`] };
+      showSecretaryModal({
+        topic: '受信オファー交渉回答',
+        title: `${o.buyerClubName}からの回答（${o.playerName}）`,
+        speechPages: dlg.pages,
+        detailHtml: `
+          <div class="gm-modal-flat-list">
+            <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">対象選手</span><span class="gm-modal-flat-val">${escapeCommHtml(posStr)} #${numStr} ${escapeCommHtml(o.playerName)}</span></div>
+            <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">回答結果</span><span class="gm-modal-flat-val mono" style="color:${outcomeColor};">${escapeCommHtml(outcomeLabel)}${feeText ? ` · ${escapeCommHtml(feeText)}` : ''}</span></div>
+          </div>
+        `,
+        actions: [openIncomingTabAction, ackAction]
+      });
+      return;
+    }
+    // 単数の新規買取オファー
+    const incDlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
+      ? SecretaryDialogue.getEventDialogue('incoming_offer', {
+          buyerClubName: o.buyerClubName,
+          playerText: `${posStr} ${o.playerName}`.trim(),
+          feeText: formatMoney(o.offerFee)
+        }, sec)
+      : { pages: [`${o.buyerClubName}より当クラブ所属の ${posStr} ${o.playerName} に対して正式な買取打診が届いております。回答期限は5日間です。`] };
+    showSecretaryModal({
+      topic: '買取オファー着信',
+      title: `${o.buyerClubName}から ${o.playerName} への獲得オファー`,
+      speechPages: incDlg.pages,
+      detailHtml: `
+        <div class="gm-modal-flat-list">
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">対象選手</span><span class="gm-modal-flat-val">${escapeCommHtml(posStr)} #${numStr} ${escapeCommHtml(o.playerName)} (OVR ${o.ovr})</span></div>
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">提示移籍金</span><span class="gm-modal-flat-val accent-gold mono">${formatMoney(o.offerFee)}</span></div>
+        </div>
+      `,
+      actions: [openIncomingTabAction, ackAction]
+    });
+    return;
+  }
+
+  // 複数の受信オファー・交渉回答が同日に重なった場合のまとめモーダル
+  const hasNew = validEvents.some(ev => ev.kind === 'buy' || ev.kind === 'loan');
+  const hasReply = validEvents.some(ev => ev.kind === 'reply');
+  const multiDlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
+    ? SecretaryDialogue.getEventDialogue('incoming_offer_multi', {
+        count: validEvents.length,
+        hasNew,
+        hasReply
+      }, sec)
+    : { pages: [`本日、計 ${validEvents.length}件 の受信オファーおよび交渉回答が届いております。`] };
+
+  const rowsHtml = validEvents.map(ev => {
+    const o = ev.offer;
+    let tagLabel = '買取';
+    let tagColor = '#f59e0b';
+    let valText = formatMoney(o.offerFee || 0);
+    if (ev.kind === 'loan') {
+      tagLabel = 'レンタル';
+      tagColor = '#2ecc71';
+      valText = '1年 · 給与100%';
+    } else if (ev.kind === 'reply') {
+      tagLabel = ev.outcomeLabel || '回答';
+      tagColor = ev.outcomeColor || '#38bdf8';
+      valText = ev.feeText || (o.offerFee ? formatMoney(o.offerFee) : '-');
+    }
+    return `
+      <div class="gm-modal-flat-row">
+        <span class="gm-modal-flat-label">${escapeCommHtml(o.playerName)} (${escapeCommHtml(o.buyerClubName)})</span>
+        <span class="gm-modal-flat-val mono" style="color:${tagColor};">${escapeCommHtml(tagLabel)} · ${escapeCommHtml(valText)}</span>
+      </div>
+    `;
+  }).join('');
+
+  const multiTitle = (hasNew && hasReply)
+    ? `複数の受信オファー・交渉回答が届きました（${validEvents.length}件）`
+    : (hasReply
+      ? `複数の売却交渉回答が届きました（${validEvents.length}件）`
+      : `複数の受信オファーが届きました（${validEvents.length}件）`);
+
+  showSecretaryModal({
+    topic: '受信オファー複数着信',
+    title: multiTitle,
+    speechPages: multiDlg.pages,
+    detailHtml: `<div class="gm-modal-flat-list">${rowsHtml}</div>`,
+    actions: [openIncomingTabAction, ackAction]
+  });
+}
+
+function triggerPriorityTransferListedOffers(opts = {}) {
   const playerClub = getPlayerClub();
   if (!playerClub || playerClub.players.length <= 11) return false;
   const currentDay = getCurrentCalendarDay();
@@ -10166,11 +10525,15 @@ function triggerPriorityTransferListedOffers() {
     .sort((a, b) => (b.retirementStatus === 'transfer_pushed' ? 1 : 0) - (a.retirementStatus === 'transfer_pushed' ? 1 : 0) || getPlayerOverallRating(b) - getPlayerOverallRating(a));
 
   if (candidates.length === 0) return false;
-  const offer = generateIncomingOfferForPlayer(candidates[0], { silentModal: isFastForwardingSeason });
+  const silent = isFastForwardingSeason || Boolean(opts && opts.silentModal) || Boolean(opts && Array.isArray(opts.collectEvents));
+  const offer = generateIncomingOfferForPlayer(candidates[0], { silentModal: silent });
+  if (offer && opts && Array.isArray(opts.collectEvents)) {
+    opts.collectEvents.push({ kind: 'buy', offer });
+  }
   return Boolean(offer);
 }
 
-function triggerIncomingTransferOffer(force = false) {
+function triggerIncomingTransferOffer(force = false, opts = {}) {
   const playerClub = getPlayerClub();
   if (!playerClub || playerClub.players.length <= 11) return false;
   if (!Array.isArray(gameState.incomingOffers)) gameState.incomingOffers = [];
@@ -10212,7 +10575,12 @@ function triggerIncomingTransferOffer(force = false) {
   }
   if (!target) return false;
 
-  return Boolean(generateIncomingOfferForPlayer(target));
+  const silent = Boolean(opts && opts.silentModal) || Boolean(opts && Array.isArray(opts.collectEvents));
+  const offer = generateIncomingOfferForPlayer(target, { silentModal: silent });
+  if (offer && opts && Array.isArray(opts.collectEvents)) {
+    opts.collectEvents.push({ kind: 'buy', offer });
+  }
+  return Boolean(offer);
 }
 
 /**
@@ -10223,6 +10591,7 @@ function updateIncomingOffersExpiry(opts = {}) {
   if (!gameState.incomingOffers || gameState.incomingOffers.length === 0) return false;
   const expired = [];
   const active = [];
+  const replyEvents = [];
   let hadResponseToday = false;
   const ds = gameState.deadlineDayState;
 
@@ -10261,6 +10630,13 @@ function updateIncomingOffersExpiry(opts = {}) {
             gameState.pendingMegaOffer = null;
           }
           addDailyLog(`【個人交渉決裂】${target.name} と ${offer.buyerClubName} の個人条件交渉は「${offer.personalRejectReason}」により破談となり、選手は残留します。`);
+          replyEvents.push({
+            kind: 'reply',
+            offer,
+            outcomeLabel: '個人交渉決裂',
+            outcomeColor: '#ef4444',
+            feeText: offer.personalRejectReason || '破談'
+          });
           if (typeof addInboxMessage === 'function') {
             addInboxMessage({
               senderType: 'board',
@@ -10317,6 +10693,13 @@ function updateIncomingOffersExpiry(opts = {}) {
             gameState.pendingMegaOffer.offerAmount = offer.offerFee;
           }
           addDailyLog(`【上乗せ合意！】${offer.buyerClubName} が ${offer.playerName} の要求移籍金 ${formatMoney(offer.offerFee)} を受け入れました！`);
+          replyEvents.push({
+            kind: 'reply',
+            offer,
+            outcomeLabel: '上乗せ合意',
+            outcomeColor: '#2ecc71',
+            feeText: formatMoney(offer.offerFee)
+          });
           active.push(offer);
         } else if (canCompromise) {
           const blend = curRound <= 2 ? 0.65 : 0.85;
@@ -10331,6 +10714,13 @@ function updateIncomingOffersExpiry(opts = {}) {
             gameState.pendingMegaOffer.offerAmount = revisedFee;
           }
           addDailyLog(`【折衷案提示】${offer.buyerClubName} は ${offer.playerName} への提示額を ${formatMoney(revisedFee)} まで引き上げて再提示してきました。`);
+          replyEvents.push({
+            kind: 'reply',
+            offer,
+            outcomeLabel: '折衷再提示',
+            outcomeColor: '#f59e0b',
+            feeText: formatMoney(revisedFee)
+          });
           if (typeof addInboxMessage === 'function') {
             addInboxMessage({
               senderType: 'board',
@@ -10350,6 +10740,13 @@ function updateIncomingOffersExpiry(opts = {}) {
             gameState.pendingMegaOffer = null;
           }
           addDailyLog(`【交渉決裂】${offer.buyerClubName} は ${offer.playerName} の増額要求に応じずオファーを撤回しました。`);
+          replyEvents.push({
+            kind: 'reply',
+            offer,
+            outcomeLabel: '交渉決裂',
+            outcomeColor: '#ef4444',
+            feeText: '相手撤退'
+          });
           active.push(offer);
         }
         continue;
@@ -10384,6 +10781,13 @@ function updateIncomingOffersExpiry(opts = {}) {
   gameState.incomingOffers = active;
   for (const exp of expired) {
     addDailyLog(`【オファー期限切れ】${exp.buyerClubName} からの ${exp.playerName} への移籍打診は回答期限切れとなりました。`);
+  }
+  if (replyEvents.length > 0) {
+    if (opts && Array.isArray(opts.collectEvents)) {
+      replyEvents.forEach(ev => opts.collectEvents.push(ev));
+    } else if (!(opts && opts.silentModal) && typeof showIncomingOffersSecretarySummaryModal === 'function') {
+      showIncomingOffersSecretarySummaryModal(replyEvents);
+    }
   }
   updateMarketBadges();
   return hadResponseToday;

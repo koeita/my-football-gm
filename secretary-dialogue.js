@@ -261,6 +261,75 @@ const SecretaryDialogue = (() => {
         };
       }
 
+ case 'incoming_loan_offer': {
+        const buyer = ctx.buyerClubName || '他クラブ';
+        const playerText = ctx.playerText || '所属選手';
+        return {
+          pages: pickByTone(sec, {
+            active: [
+              `GM、${buyer} からレンタル放出リストの ${playerText} へ1年間の期限付き移籍オファーが届きました！期間中の給与は相手クラブが100%負担してくれます。`,
+              `実戦経験を積ませて成長を促しつつ週給も浮かせられる好条件です。チーム内の控え層と照らし合わせて承諾するか判断しましょう！`
+            ],
+            calm: [
+              `${buyer} より、当クラブ所属の ${playerText} に対して1年間の期限付き移籍（給与100%先方負担）の打診が入りました。`,
+              `出場機会の確保と週給圧縮を両立できる条件です。ポジションの層と怪我リスクを踏まえ、放出の是非をご判断ください。`
+            ],
+            polite: [
+              `GM、${buyer} より ${playerText} に対する1年間の期限付き移籍（給与100%相手負担）の打診が届いております。`,
+              `実戦での育成と人件費の軽減につながる条件でございます。スカッドの厚みをご確認のうえご判断くださいませ。`
+            ]
+          })
+        };
+      }
+
+ case 'incoming_offer_reply': {
+        const buyer = ctx.buyerClubName || '相手クラブ';
+        const playerText = ctx.playerText || '所属選手';
+        const outcomeLabel = ctx.outcomeLabel || '交渉回答';
+        const feeText = ctx.feeText ? `（${ctx.feeText}）` : '';
+        return {
+          pages: pickByTone(sec, {
+            active: [
+              `GM、${playerText} の移籍交渉について、${buyer} から「${outcomeLabel}」${feeText}の回答が届きました！`,
+              `オファー画面から条件を確認して、次の対応を決めましょう！`
+            ],
+            calm: [
+              `${playerText} に関する ${buyer} との売却交渉について、「${outcomeLabel}」${feeText}の回答が到着しました。`,
+              `条件の詳細をご確認のうえ、承諾・再交渉・拒否のいずれかをご判断ください。`
+            ],
+            polite: [
+              `GM、${playerText} に関する ${buyer} との交渉につきまして、「${outcomeLabel}」${feeText}との回答が届いております。`,
+              `オファー画面にて詳細をご確認のうえ、お手続きをお願いいたします。`
+            ]
+          })
+        };
+      }
+
+ case 'incoming_offer_multi': {
+        const count = Number(ctx.count) || 2;
+        const hasNew = Boolean(ctx.hasNew);
+        const hasReply = Boolean(ctx.hasReply);
+        const subjectTxt = (hasNew && hasReply)
+          ? '新たな獲得・レンタル打診と交渉回答'
+          : (hasReply ? '売却交渉の回答' : '複数の獲得・レンタルオファー');
+        return {
+          pages: pickByTone(sec, {
+            active: [
+              `GM、本日だけでなんと計 ${count}件 の${subjectTxt}がクラブ本部へ届いています！`,
+              `他クラブからの関心が一気に高まっていますね！一覧を確認して、放出・上乗せ交渉・引き止めをまとめて判断しましょう！`
+            ],
+            calm: [
+              `本日、計 ${count}件 の${subjectTxt}が同時に到着しています。`,
+              `一覧に各クラブの提示条件をまとめました。チーム編成と財務計画に照らし、それぞれの対応をご判断ください。`
+            ],
+            polite: [
+              `GM、本日は計 ${count}件 の${subjectTxt}が相次いで届いております。`,
+              `各案件の条件を一覧におまとめいたしました。オファー画面より順次ご確認・ご対応くださいませ。`
+            ]
+          })
+        };
+      }
+
  case 'sponsor_deadline_soon': {
         const daysLeft = ctx.daysLeft || 7;
         const pendingCount = ctx.pendingCount || 1;
@@ -412,6 +481,43 @@ const SecretaryDialogue = (() => {
               hasAgreed
  ? '送信していた獲得オファーに合意のお返事が届いております。最終契約の締結をお願いいたします。'
  : '送信していた獲得オファーに対する相手クラブからの回答が届いております。提示条件のご確認と再判断をお願いいたします。'
+            ]
+          })
+        };
+      }
+
+ case 'outgoing_offer_reply_multi': {
+        const count = Number(ctx.count) || 2;
+        const agreedCount = Number(ctx.agreedCount) || 0;
+        const counterCount = Number(ctx.counterCount) || 0;
+        const summaryActive = agreedCount > 0 && counterCount > 0
+          ? `合意が ${agreedCount}件、逆提示が ${counterCount}件 届いています！`
+          : (agreedCount > 0
+            ? `なんと ${agreedCount}件 でクラブ間合意に達しました！`
+            : `${counterCount}件 すべてで相手クラブから逆提示が届いています！`);
+        const summaryCalm = agreedCount > 0 && counterCount > 0
+          ? `内訳はクラブ間合意 ${agreedCount}件、逆提示 ${counterCount}件 です。`
+          : (agreedCount > 0
+            ? `${agreedCount}件 の獲得交渉でクラブ間合意が確認されました。`
+            : `${counterCount}件 の交渉について先方から対案が提示されています。`);
+        const summaryPolite = agreedCount > 0 && counterCount > 0
+          ? `クラブ間合意が ${agreedCount}件、逆提示が ${counterCount}件 でございます。`
+          : (agreedCount > 0
+            ? `${agreedCount}件 の交渉にてクラブ間合意のお返事をいただいております。`
+            : `${counterCount}件 の交渉にて先方クラブより逆提示が届いております。`);
+        return {
+          pages: pickByTone(sec, {
+            active: [
+              `GM、送信していた獲得オファーのうち計 ${count}件 について相手クラブから一斉に回答が届きました！${summaryActive}`,
+              `予算と登録枠のバランスを見ながら、優先順位をつけて契約締結や再提示を進めていきましょう！`
+            ],
+            calm: [
+              `送信済みの獲得オファーについて、本日計 ${count}件 の回答が同時に到着しました。${summaryCalm}`,
+              `各案件の提示条件を一覧にまとめましたので、予算配分を踏まえて順次ご対応ください。`
+            ],
+            polite: [
+              `GM、送信しておりました獲得オファーにつきまして、計 ${count}件 のご回答がまとめて届いております。${summaryPolite}`,
+              `一覧をご確認のうえ、オファー画面より本契約や再交渉をお進めくださいませ。`
             ]
           })
         };
