@@ -241,6 +241,7 @@ const gameState = {
   deadlineDayState: null,
   windowTransferRecap: { signings: [], departures: [] },
   secretaryId: 'sec_claire',
+  secretaryContractSeason: 1,
   inboxMessages: [],
   newsFeed: [],
   snsFeed: [],
@@ -5343,6 +5344,10 @@ function showSecretaryOnboardingBriefing(playerClub) {
         <span class="gm-modal-flat-val accent-gold mono">${formatMoney(playerClub.funds)} / ${formatMoney(safeBudget)}</span>
       </div>
       <div class="gm-modal-flat-row">
+        <span class="gm-modal-flat-label">担当秘書契約</span>
+        <span class="gm-modal-flat-val">1年契約 · 費用 £0 · 毎季開幕時に更新</span>
+      </div>
+      <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">最優先業務 1</span>
         <span class="gm-modal-flat-val">監督・コーチ陣の選任（本部タスク）</span>
       </div>
@@ -5368,6 +5373,84 @@ function showSecretaryOnboardingBriefing(playerClub) {
         className: 'btn btn-primary',
         onClick: () => {
           if (typeof renderAll === 'function') renderAll();
+        }
+      }
+    ]
+  });
+}
+
+/**
+ * 新シーズン開始時の秘書1年契約更新モーダル（秘書本人から延長 or 交代を提案・費用£0）
+ */
+function showSecretaryAnnualContractModal(playerClub, mgr, seasonWish = null) {
+  if (!playerClub) return;
+  const sec = typeof getActiveSecretary === 'function'
+    ? getActiveSecretary()
+    : { id: 'sec_claire', name: 'C. Bennett', fullName: 'C. Bennett', roleLabel: '専属秘書', tone: 'polite' };
+  const seasonNum = gameState.season || 2;
+  const renewDlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
+    ? SecretaryDialogue.getEventDialogue('secretary_contract_renewal', {
+        season: seasonNum,
+        clubName: playerClub.name
+      }, sec)
+    : { pages: [`GM、Season ${seasonNum} の開始にあたり、私との1年契約が満了を迎えました。今季も契約を延長するか、別の秘書をお選びください。費用は一切かかりません。`] };
+
+  const detailHtml = `
+    <div class="gm-modal-flat-list">
+      <div class="gm-modal-flat-row">
+        <span class="gm-modal-flat-label">担当秘書</span>
+        <span class="gm-modal-flat-val">${escapeCommHtml(sec.fullName || sec.name)} · ${escapeCommHtml(sec.roleLabel || '秘書')}</span>
+      </div>
+      <div class="gm-modal-flat-row">
+        <span class="gm-modal-flat-label">契約形態</span>
+        <span class="gm-modal-flat-val">1年契約 · 毎季開幕時に更新</span>
+      </div>
+      <div class="gm-modal-flat-row">
+        <span class="gm-modal-flat-label">契約費用</span>
+        <span class="gm-modal-flat-val mono accent-green">£0</span>
+      </div>
+    </div>
+  `;
+
+  showSecretaryModal({
+    topic: `Season ${seasonNum} 秘書契約更新`,
+    title: `${sec.name} 1年契約満了のご相談`,
+    speechPages: renewDlg.pages,
+    detailHtml,
+    actions: [
+      {
+        label: '契約を延長する',
+        className: 'btn btn-primary',
+        onClick: () => {
+          gameState.secretaryContractSeason = seasonNum;
+          addDailyLog(`【秘書契約更新】${sec.name}（${sec.roleLabel || '秘書'}）と Season ${seasonNum} の1年契約を延長しました（費用 £0）。`);
+          if (typeof renderSecretaryBriefing === 'function') renderSecretaryBriefing();
+          if (gameState.hasStartedOnce && typeof scheduleAutoSave === 'function') scheduleAutoSave(120);
+          showSecretaryClubOpeningBriefing(playerClub, playerClub.manager, false, seasonWish);
+        }
+      },
+      {
+        label: '別の秘書を選ぶ',
+        className: 'btn btn-secondary',
+        onClick: () => {
+          openSecretarySelectModal({
+            mode: 'renewal',
+            season: seasonNum,
+            onSelected: (nextSec) => {
+              gameState.secretaryContractSeason = seasonNum;
+              if (nextSec && nextSec.id === sec.id) {
+                addDailyLog(`【秘書契約更新】${nextSec.name}（${nextSec.roleLabel || '秘書'}）と Season ${seasonNum} の1年契約を延長しました（費用 £0）。`);
+              } else if (nextSec) {
+                addDailyLog(`【秘書交代】Season ${seasonNum} より担当秘書を ${nextSec.name}（${nextSec.roleLabel || '秘書'}）へ交代しました（1年契約・費用 £0）。`);
+              }
+              if (typeof renderSecretaryBriefing === 'function') renderSecretaryBriefing();
+              if (gameState.hasStartedOnce && typeof scheduleAutoSave === 'function') scheduleAutoSave(120);
+              showSecretaryClubOpeningBriefing(playerClub, playerClub.manager, false, seasonWish);
+            },
+            onCancel: () => {
+              showSecretaryAnnualContractModal(playerClub, playerClub.manager, seasonWish);
+            }
+          });
         }
       }
     ]
@@ -12591,7 +12674,7 @@ function startNextSeason() {
   }
   switchTab('office');
   renderAll();
-  showSecretaryClubOpeningBriefing(playerClub, playerClub.manager, false, seasonWish);
+  showSecretaryAnnualContractModal(playerClub, playerClub.manager, seasonWish);
 }
 
 /**
@@ -23937,7 +24020,7 @@ function initGame() {
       }
       const secModal = document.getElementById('secretary-select-modal');
       if (secModal && !secModal.classList.contains('hidden')) {
-        closeSecretarySelectModal();
+        if (!_secretarySelectModalContext) closeSecretarySelectModal();
         return;
       }
       const traitPopover = document.getElementById('profile-trait-popover');
@@ -25778,10 +25861,20 @@ function openInitialStaffSetupModal(club, options = {}) {
       )).join('');
 
       body.innerHTML = `
-        <div class="flat-section-label mono">サポート秘書</div>
+        <div class="flat-section-label mono">サポート秘書 · 1年契約 · 毎季開幕時に更新</div>
         <div style="display: flex; flex-direction: column;">${secretariesHtml}</div>
+        <div class="gm-modal-flat-list" style="margin-top: 8px;">
+          <div class="gm-modal-flat-row">
+            <span class="gm-modal-flat-label">契約期間</span>
+            <span class="gm-modal-flat-val">1年契約 · 毎季開幕時に延長または交代</span>
+          </div>
+          <div class="gm-modal-flat-row">
+            <span class="gm-modal-flat-label">契約費用</span>
+            <span class="gm-modal-flat-val mono accent-green">£0</span>
+          </div>
+        </div>
       `;
-      if (confirmBtn) confirmBtn.textContent = '担当秘書を確定する';
+      if (confirmBtn) confirmBtn.textContent = '1年契約で担当秘書を確定する';
       if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(body);
 
       body.querySelectorAll('[data-init-sec-id]').forEach(row => {
@@ -25920,9 +26013,10 @@ function openInitialStaffSetupModal(club, options = {}) {
         if (state.selectedSecretaryId) {
           gameState.secretaryId = state.selectedSecretaryId;
         }
+        gameState.secretaryContractSeason = gameState.season || 1;
         const chosenSec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
         if (chosenSec && typeof addDailyLog === 'function') {
-          addDailyLog(`PRE-SEASON：担当秘書として ${chosenSec.name} が着任しました。`);
+          addDailyLog(`PRE-SEASON：担当秘書として ${chosenSec.name} が着任しました（1年契約）。`);
         }
         modal.classList.add('hidden');
         setBodyModalLock(false);
@@ -27847,6 +27941,9 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
         gameState.sponsorWindowClosed = true;
       }
 
+      closeSponsorSelectionModal();
+      renderAll();
+
       let openSponsorSignedBriefing = null;
       let playedSponsorCin = false;
       if (signedNames.length > 0) {
@@ -27891,8 +27988,7 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
             ]
           });
         };
-        const hasPrimarySlot = st.editableSet.has('chest') || st.editableSet.has('stadium');
-        if ((hasPrimarySlot || totalAddedAnnual >= 5000) && typeof CinematicOverlay !== 'undefined' && CinematicOverlay) {
+        if (typeof CinematicOverlay !== 'undefined' && CinematicOverlay) {
           playedSponsorCin = CinematicOverlay.enqueue({
             type: 'sponsor_deal',
             tier: 'normal',
@@ -27927,8 +28023,6 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
           generateEventSnsReactions('sponsor_signed', { club: st.club, signedNames, totalAddedAnnual });
         }
       }
-      closeSponsorSelectionModal();
-      renderAll();
       if (openSponsorSignedBriefing && !playedSponsorCin) {
         openSponsorSignedBriefing();
       }
@@ -33196,11 +33290,8 @@ function renderSecretaryBriefing() {
   const barsHtml = typeof buildGmDutyBarsHtml === 'function' ? buildGmDutyBarsHtml(summary.levels) : '';
 
   container.innerHTML = `
-    <button type="button" class="secretary-avatar-trigger" id="btn-open-secretary-modal" title="${escapeCommHtml(`${sec.fullName || sec.name}（${sec.roleLabel}）：秘書ブリーフィング確認・交代`)}">
+    <button type="button" class="secretary-avatar-trigger" id="btn-open-secretary-modal" title="${escapeCommHtml(`${sec.fullName || sec.name}（${sec.roleLabel}）：秘書ブリーフィング確認`)}">
       <span class="secretary-avatar-box">${avatarHtml}</span>
-      <span class="secretary-swap-dot" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
-      </span>
     </button>
     <div class="duty-header-stack">
       <div class="duty-header-title-line">
@@ -33219,7 +33310,7 @@ function renderSecretaryBriefing() {
   }
   const changeBtn = document.getElementById('btn-open-secretary-modal');
   if (changeBtn) {
-    changeBtn.addEventListener('click', openSecretarySelectModal);
+    changeBtn.addEventListener('click', () => openSecretarySelectModal());
   }
 
   const adviceEl = document.getElementById('secretary-office-advice');
@@ -33309,10 +33400,20 @@ function buildSecretarySelectRowHtml(sec, isSelected, dataAttrName, avatarSize =
   `;
 }
 
-function openSecretarySelectModal() {
+let _secretarySelectModalContext = null;
+
+function openSecretarySelectModal(options = null) {
   const modal = document.getElementById('secretary-select-modal');
   const body = document.getElementById('secretary-modal-body');
+  const titleEl = document.getElementById('secretary-modal-title');
+  const closeBtn = document.getElementById('btn-close-secretary-modal');
   if (!modal || !body) return;
+
+  const isRenewal = Boolean(options && options.mode === 'renewal');
+  _secretarySelectModalContext = isRenewal ? options : null;
+  if (closeBtn) {
+    closeBtn.classList.toggle('hidden', isRenewal);
+  }
 
   const list = typeof SECRETARIES_DATABASE !== 'undefined' && Array.isArray(SECRETARIES_DATABASE)
     ? SECRETARIES_DATABASE
@@ -33322,38 +33423,78 @@ function openSecretarySelectModal() {
   const activeId = activeSec ? activeSec.id : '';
   const liveBrief = typeof getSecretaryBriefingText === 'function' ? getSecretaryBriefingText(playerClub) : '';
 
-  body.innerHTML = `
-    ${activeSec && liveBrief ? `
-      <div class="secretary-modal-live-brief">
-        <div class="secretary-live-brief-label">${escapeCommHtml(activeSec.name)} からの状況報告</div>
-        <p class="secretary-briefing-speech">${escapeCommHtml(liveBrief)}</p>
-      </div>
-    ` : ''}
-    <div class="flat-section-label mono" style="margin-bottom:4px;">担当秘書の交代</div>
-    <div style="display:flex; flex-direction:column;">
-      ${list.map(sec => buildSecretarySelectRowHtml(sec, sec.id === activeId, 'data-select-secretary-id', 48)).join('')}
-    </div>
-  `;
-
-  if (typeof renderAvatarCanvases === 'function') {
-    renderAvatarCanvases(body);
+  if (titleEl) {
+    titleEl.textContent = isRenewal ? '新シーズンの担当秘書を選任' : '担当秘書・状況報告';
   }
 
-  body.querySelectorAll('[data-select-secretary-id]').forEach(row => {
-    row.addEventListener('click', (e) => {
-      const secId = e.currentTarget.dataset.selectSecretaryId;
-      selectSecretary(secId);
-    });
-  });
+  if (isRenewal) {
+    const seasonNum = (options && options.season) || gameState.season || 1;
+    let pendingSecretaryId = activeId || (list[0] ? list[0].id : 'sec_claire');
+
+    const renderRenewalList = () => {
+      body.innerHTML = `
+        <div class="flat-section-label mono" style="margin-bottom:4px;">Season ${seasonNum} 担当秘書 · 1年契約 · 費用 £0</div>
+        <div style="display:flex; flex-direction:column;">
+          ${list.map(sec => buildSecretarySelectRowHtml(sec, sec.id === pendingSecretaryId, 'data-select-secretary-id', 48)).join('')}
+        </div>
+        <div class="gm-prop-submit-row" style="margin-top: 10px;">
+          <button type="button" class="btn btn-primary gm-prop-submit-btn" id="btn-confirm-secretary-select">この秘書で確定する</button>
+        </div>
+      `;
+      if (typeof renderAvatarCanvases === 'function') {
+        renderAvatarCanvases(body);
+      }
+      body.querySelectorAll('[data-select-secretary-id]').forEach(row => {
+        row.addEventListener('click', (e) => {
+          const secId = e.currentTarget.dataset.selectSecretaryId;
+          if (secId && secId !== pendingSecretaryId) {
+            pendingSecretaryId = secId;
+            renderRenewalList();
+          }
+        });
+      });
+      const confirmBtn = document.getElementById('btn-confirm-secretary-select');
+      if (confirmBtn) {
+        confirmBtn.addEventListener('click', () => {
+          selectSecretary(pendingSecretaryId);
+        });
+      }
+    };
+    renderRenewalList();
+  } else {
+    body.innerHTML = `
+      ${activeSec && liveBrief ? `
+        <div class="secretary-modal-live-brief">
+          <div class="secretary-live-brief-label">${escapeCommHtml(activeSec.name)} からの状況報告</div>
+          <p class="secretary-briefing-speech">${escapeCommHtml(liveBrief)}</p>
+        </div>
+      ` : ''}
+      ${activeSec ? `
+        <div class="flat-section-label mono" style="margin-bottom:4px;">現在の担当秘書 · 1年契約 · 来季開幕時に更新</div>
+        <div style="display:flex; flex-direction:column;">
+          ${buildSecretarySelectRowHtml(activeSec, true, 'data-current-secretary-id', 48)}
+        </div>
+      ` : ''}
+    `;
+    if (typeof renderAvatarCanvases === 'function') {
+      renderAvatarCanvases(body);
+    }
+  }
 
   modal.classList.remove('hidden');
   setBodyModalLock(true);
 }
 
-function closeSecretarySelectModal() {
+function closeSecretarySelectModal(force = false) {
+  if (!force && _secretarySelectModalContext) {
+    return;
+  }
   const modal = document.getElementById('secretary-select-modal');
   if (modal) modal.classList.add('hidden');
+  const closeBtn = document.getElementById('btn-close-secretary-modal');
+  if (closeBtn) closeBtn.classList.remove('hidden');
   setBodyModalLock(false);
+  _secretarySelectModalContext = null;
 }
 
 function selectSecretary(secId) {
@@ -33362,8 +33503,14 @@ function selectSecretary(secId) {
     : [];
   const found = list.find(s => s.id === secId);
   if (!found) return;
+  const ctx = _secretarySelectModalContext;
+  _secretarySelectModalContext = null;
   gameState.secretaryId = found.id;
-  closeSecretarySelectModal();
+  closeSecretarySelectModal(true);
+  if (ctx && typeof ctx.onSelected === 'function') {
+    ctx.onSelected(found);
+    return;
+  }
   addDailyLog(`担当秘書を ${found.name}（${found.roleLabel}）へ変更しました。`);
   renderSecretaryBriefing();
   if (gameState.hasStartedOnce && typeof scheduleAutoSave === 'function') scheduleAutoSave(120);
@@ -34056,7 +34203,7 @@ function initOfficeCommAndSecretaryEvents() {
   const secModal = document.getElementById('secretary-select-modal');
   if (secModal) {
     secModal.addEventListener('click', (e) => {
-      if (e.target === secModal) closeSecretarySelectModal();
+      if (e.target === secModal && !_secretarySelectModalContext) closeSecretarySelectModal();
     });
   }
 }
