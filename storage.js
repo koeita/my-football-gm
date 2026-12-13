@@ -598,6 +598,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
         sponsorWindowClosed: Boolean(gameState.sponsorWindowClosed),
         pendingInitialStaffSetup: Boolean(gameState.pendingInitialStaffSetup),
         pendingCommercialSetup: Boolean(gameState.pendingCommercialSetup),
+        lastIdentityCustomizedSeason: typeof gameState.lastIdentityCustomizedSeason === 'number' ? gameState.lastIdentityCustomizedSeason : null,
         commercialSubtab: gameState.commercialSubtab || 'stadium',
         facilitiesSubtab: gameState.facilitiesSubtab || 'finance',
         financeSubtab: gameState.financeSubtab || 'overview',
@@ -647,7 +648,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
       payload.state.competitions = dehydrateCompetitionsForSave(gameState.competitions);
     }
     const slimClubRef = (c) => (c && typeof c === 'object')
-      ? { id: c.id, name: c.name, shortName: c.shortName, shortCode: c.shortCode, isPlayer: Boolean(c.isPlayer), primaryColor: c.primaryColor, secondaryColor: c.secondaryColor, pattern: c.pattern, shape: c.shape, emblem: c.emblem }
+      ? { id: c.id, name: c.name, shortName: c.shortName, shortCode: c.shortCode, isPlayer: Boolean(c.isPlayer), primaryColor: c.primaryColor, secondaryColor: c.secondaryColor, accentColor: c.accentColor, pattern: c.pattern, shape: c.shape, emblem: c.emblem, kit: c.kit, customIdentity: Boolean(c.customIdentity) }
       : null;
     const slimScorerEntry = (s) => {
       if (!s || typeof s !== 'object') return s;
@@ -996,29 +997,43 @@ function migrateLegacyClubsData() {
 
   const syncClubObj = (club) => {
     if (!club || typeof club !== 'object') return;
+    const hasCustomEmblem = Boolean(club.customIdentity || (club.emblem && club.emblem._customized));
+    const hasCustomKit = Boolean(
+      club.customIdentity ||
+      (club.kit && (club.kit._customized || (club.kit.home && club.kit.home._customized) || (club.kit.away && club.kit.away._customized)))
+    );
     const def = club.id ? defById.get(club.id) : null;
     const compat = (!def && club.id) ? LEGACY_ID_COMPAT_MAP[club.id] : null;
     if (def) {
       club.name = def.name;
-      const code = (typeof CLUB_SHORT_CODES !== 'undefined' && CLUB_SHORT_CODES[club.id]) || def.shortName;
-      if (code) {
-        club.shortName = code;
-        club.shortCode = code;
+      if (!hasCustomEmblem) {
+        const code = (typeof CLUB_SHORT_CODES !== 'undefined' && CLUB_SHORT_CODES[club.id]) || def.shortName;
+        if (code) {
+          club.shortName = code;
+          club.shortCode = code;
+        }
       }
     } else if (compat) {
       club.name = compat.name;
-      club.shortName = compat.shortName;
-      club.shortCode = compat.shortName;
+      if (!hasCustomEmblem) {
+        club.shortName = compat.shortName;
+        club.shortCode = compat.shortName;
+      }
     } else if (club.name) {
       club.name = normalizeNameStr(club.name);
     }
-    if (club.id && typeof CLUB_EMBLEM_MAP !== 'undefined' && CLUB_EMBLEM_MAP[club.id]) {
+    if (!hasCustomEmblem && club.id && typeof CLUB_EMBLEM_MAP !== 'undefined' && CLUB_EMBLEM_MAP[club.id]) {
       club.emblem = Object.assign({}, CLUB_EMBLEM_MAP[club.id]);
-    } else if (club.emblem && club.shortName) {
-      club.emblem.code = club.shortName;
-      club.emblem.symbol = club.shortName;
+    } else if (club.emblem) {
+      const targetCode = (hasCustomEmblem && club.emblem.code) ? club.emblem.code : (club.shortCode || club.shortName);
+      if (targetCode) {
+        club.emblem.code = targetCode;
+        club.emblem.symbol = targetCode;
+        club.shortCode = targetCode;
+        club.shortName = targetCode;
+      }
     }
-    if (club.id && typeof CLUB_KIT_MAP !== 'undefined' && CLUB_KIT_MAP[club.id]) {
+    if (!hasCustomKit && club.id && typeof CLUB_KIT_MAP !== 'undefined' && CLUB_KIT_MAP[club.id]) {
       club.kit = CLUB_KIT_MAP[club.id];
     }
     if (Array.isArray(club.players)) {
@@ -1409,6 +1424,7 @@ function loadGameFromStorage(targetSlot = null) {
     if (typeof gameState.sponsorWindowClosed !== 'boolean') gameState.sponsorWindowClosed = false;
     if (typeof gameState.pendingInitialStaffSetup !== 'boolean') gameState.pendingInitialStaffSetup = false;
     if (typeof gameState.pendingCommercialSetup !== 'boolean') gameState.pendingCommercialSetup = false;
+    if (gameState.lastIdentityCustomizedSeason === undefined) gameState.lastIdentityCustomizedSeason = null;
     if (!gameState.commercialSubtab) gameState.commercialSubtab = 'stadium';
     if (!Array.isArray(gameState.seasonAwardsHistory)) gameState.seasonAwardsHistory = [];
     if (!Array.isArray(gameState.monthlyAwardsHistory)) gameState.monthlyAwardsHistory = [];
