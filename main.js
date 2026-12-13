@@ -15487,6 +15487,9 @@ function renderRoster() {
 
     const isRowInjured = typeof isPlayerInjured === 'function' ? isPlayerInjured(p) : Boolean((p.injuryDays && p.injuryDays > 0) || (p.injuryWeeks && p.injuryWeeks > 0));
     if (isRowInjured) rowClasses.push('row-injured');
+    const injuryOverlayHtml = isRowInjured && typeof buildPlayerInjuryBadgeHtml === 'function'
+      ? buildPlayerInjuryBadgeHtml(p, 'overlay')
+      : '';
     const injuryBadge = isRowInjured && typeof buildPlayerInjuryBadgeHtml === 'function'
       ? buildPlayerInjuryBadgeHtml(p, 'roster')
       : (isRowInjured ? `<span class="sub-badge badge-injury">負傷 (${typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(p) : ''})</span>` : '');
@@ -15549,7 +15552,7 @@ function renderRoster() {
         <td class="col-name">
           <div class="roster-name-main">
             <button type="button" class="player-name-link clickable-player-name" data-profile-id="${p.id}" title="クリックで選手詳細プロフィールを表示">
-              ${getPlayerAvatarHtml(p, playerClub, 'avatar-sm table-avatar')}<span class="roster-name-meta-row"><span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span>${hgTag}${u21Tag}</span> <span class="player-name-text">${p.name}</span>
+              <span class="roster-avatar-wrap">${getPlayerAvatarHtml(p, playerClub, 'avatar-sm table-avatar')}${injuryOverlayHtml}</span><span class="roster-name-meta-row"><span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span>${hgTag}${u21Tag}</span> <span class="player-name-text">${p.name}</span>
             </button>
             <span class="roster-name-badges">${fitBadge}${trainingBadge}${injuryBadge}${intlDutyBadge}${refusedBadge}${moraleBadge}${loanInBadge}${loanOutBadge}${listingStatusSlotHtml}${preDepartBadge}</span>
           </div>
