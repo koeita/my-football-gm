@@ -5215,8 +5215,12 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
   padding: 16px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 14px;
+}
+
+.facility-card-footer {
+  margin-top: auto;
 }
 
 .facility-card.facility-maxed {
@@ -31014,6 +31018,7 @@ button.hof-record-name {
     padding: 8px 4px !important;
     gap: 8px !important;
     min-width: 0;
+    justify-content: flex-start !important;
   }
   .facilities-grid .facility-card-header {
     flex-direction: column;
@@ -31023,6 +31028,7 @@ button.hof-record-name {
   .facilities-grid .facility-name {
     font-size: 10.5px !important;
     line-height: 1.25 !important;
+    min-height: 2.5em;
     margin-top: 0;
   }
   .facilities-grid .btn-facility-info {
@@ -31040,6 +31046,14 @@ button.hof-record-name {
   .facilities-grid .facility-metric-row {
     flex-direction: column;
     gap: 4px !important;
+    flex: 1 1 auto;
+    margin: 0 !important;
+  }
+  .facilities-grid .facility-metric-item {
+    flex: 0 0 auto;
+  }
+  .facilities-grid .facility-metric-item:last-child {
+    margin-top: auto;
   }
   .facilities-grid .metric-caption {
     font-size: 9px !important;
