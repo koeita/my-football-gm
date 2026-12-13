@@ -654,21 +654,19 @@
       <!-- サブタブ1：作戦ボード -->
       <div class="roster-subview roster-subview-board" id="roster-subview-board" role="tabpanel" aria-labelledby="subtab-btn-board">
         <div class="panel tactical-board-panel" id="tactical-board-panel">
-          <div class="panel-header tactical-panel-header">
-            <div class="tactical-header-titles">
-              <h2 class="panel-title">作戦ボード</h2>
-            </div>
-            <div class="board-readonly-meta mono" id="board-readonly-meta">
-              <span class="board-readonly-item"><span class="board-readonly-label">陣形</span><strong class="board-readonly-val" id="board-formation-display">4-3-3</strong></span>
-              <span class="board-readonly-item"><span class="board-readonly-label">戦術</span><strong class="board-readonly-val accent-green" id="board-tactic-display">ポゼッション</strong></span>
+          <!-- 監督・陣形・戦術・浸透度・連携 統合ヘッダー -->
+          <div class="tactical-manager-banner" id="tactical-manager-banner">
+            <div class="manager-banner-unified">
+              <div class="manager-banner-row-bottom mono" id="board-readonly-meta">
+                <div class="board-readonly-pair">
+                  <span class="board-readonly-item"><span class="board-readonly-label">陣形</span><strong class="board-readonly-val" id="board-formation-display">4-3-3</strong></span>
+                  <span class="board-readonly-item"><span class="board-readonly-label">戦術</span><strong class="board-readonly-val accent-green" id="board-tactic-display">ポゼッション</strong></span>
+                </div>
+              </div>
             </div>
           </div>
 
           <div class="panel-body tactical-board-body">
-            <!-- 監督哲学・就任ステータスバナー -->
-            <div class="tactical-manager-banner" id="tactical-manager-banner">
-              <!-- JSで描画 -->
-            </div>
             <div class="tactical-board-grid">
               <!-- サッカーグラウンド（ピッチ）描画エリア -->
               <div class="pitch-container" id="pitch-container">
@@ -787,7 +785,7 @@
         <div class="panel tactics-panel">
           <div class="panel-header">
             <div class="tactics-header-title-wrap">
-              <h2 class="panel-title">戦術設定</h2>
+              <h2 class="panel-title">戦術一覧</h2>
             </div>
             <span class="tactic-active-badge" id="current-tactic-badge">ポゼッション</span>
           </div>

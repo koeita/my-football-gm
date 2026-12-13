@@ -11720,38 +11720,21 @@ function handleGmDutyAction(actionKey) {
 }
 
 /**
- * クラブの戦術方針を変更する
+ * 戦術一覧タブで指定戦術のプレビュー（図解・狙い・効果・パラメータ）を閲覧する
+ * ※自クラブの戦術は変更しない
+ */
+function previewTacticInGuide(tacticKey) {
+  const normalizedKey = normalizeTacticKey(tacticKey);
+  if (!TACTICS_DEFINITIONS[normalizedKey]) return;
+  gameState.previewTacticKey = normalizedKey;
+  renderTacticsOverview();
+}
+
+/**
+ * クラブの戦術方針変更（監督専任のためGM側からの手動変更は無効、一覧プレビューのみ切替）
  */
 function setTeamTactic(tacticKey) {
-  if (gameState.isGameOver || gameState.isSimulating) return;
-
-  const normalizedKey = normalizeTacticKey(tacticKey);
-  const playerClub = getPlayerClub();
-  if (!playerClub || !TACTICS_DEFINITIONS[normalizedKey]) return;
-
-  if (playerClub.tactic !== normalizedKey) {
-    notifyGmManualIntervention('戦術指定');
-  }
-  playerClub.tactic = normalizedKey;
-
-  document.querySelectorAll('#tactics-btn-group .btn-tactic').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.tactic === normalizedKey);
-  });
-  const tacticSelectBoard = document.getElementById('tactic-select-board');
-  if (tacticSelectBoard) {
-    tacticSelectBoard.value = normalizedKey;
-  }
-
-  document.querySelectorAll('.tactics-guide-item[data-tactic-card]').forEach(card => {
-    card.classList.toggle('active-guide', card.dataset.tacticCard === normalizedKey);
-  });
-
-  const badgeEl = document.getElementById('current-tactic-badge');
-  if (badgeEl) badgeEl.textContent = typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(normalizedKey) : TACTICS_DEFINITIONS[normalizedKey].name;
-  const descEl = document.getElementById('current-tactic-desc');
-  if (descEl) descEl.textContent = TACTICS_DEFINITIONS[normalizedKey].desc;
-
-  renderRoster();
+  previewTacticInGuide(tacticKey);
 }
 
 /**
@@ -15051,17 +15034,25 @@ function renderTacticsOverview() {
   if (!playerClub) return;
   const currentTactic = normalizeTacticKey(playerClub.tactic);
   playerClub.tactic = currentTactic;
+  const previewKey = (gameState.previewTacticKey && TACTICS_DEFINITIONS[normalizeTacticKey(gameState.previewTacticKey)])
+    ? normalizeTacticKey(gameState.previewTacticKey)
+    : currentTactic;
+
   document.querySelectorAll('#tactics-btn-group .btn-tactic').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.tactic === currentTactic);
+    btn.classList.toggle('active', btn.dataset.tactic === previewKey);
+    btn.classList.toggle('is-applied', btn.dataset.tactic === currentTactic);
   });
   document.querySelectorAll('.tactics-guide-item[data-tactic-card]').forEach(card => {
-    card.classList.toggle('active-guide', card.dataset.tacticCard === currentTactic);
+    card.classList.toggle('active-guide', card.dataset.tacticCard === previewKey);
   });
-  renderTacticsVisualPreview(currentTactic);
+  renderTacticsVisualPreview(previewKey);
   const tacticDef = TACTICS_DEFINITIONS[currentTactic];
   if (tacticDef) {
     const badge = document.getElementById('current-tactic-badge');
-    if (badge) badge.textContent = typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(currentTactic) : tacticDef.name;
+    if (badge) {
+      const appliedLabel = typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(currentTactic) : tacticDef.name;
+      badge.textContent = `適用中: ${appliedLabel}`;
+    }
     const desc = document.getElementById('current-tactic-desc');
     if (desc) desc.textContent = tacticDef.desc;
   }
@@ -22853,7 +22844,7 @@ function initGame() {
 
       const tacticBtn = e.target.closest('.btn-tactic');
       if (tacticBtn && tacticBtn.dataset.tactic) {
-        setTeamTactic(tacticBtn.dataset.tactic);
+        previewTacticInGuide(tacticBtn.dataset.tactic);
       }
     });
   }
@@ -24178,7 +24169,7 @@ function initGame() {
 document.addEventListener('DOMContentLoaded', initGame);
 
 /**
- * 作戦ボード（ピッチ）上部の監督哲学・ステータスバナーを描画
+ * 作戦ボード上部の統合ヘッダー（監督・陣形・戦術・浸透度・連携）を描画
  */
 function renderTacticalManagerBanner() {
   const container = document.getElementById('tactical-manager-banner');
@@ -24186,56 +24177,74 @@ function renderTacticalManagerBanner() {
   const club = getPlayerClub();
   if (!club) return;
 
+  const formationDef = typeof getClubFormationDef === 'function' ? getClubFormationDef(club) : { name: club.formation || '4-3-3' };
+  const tacKey = typeof normalizeTacticKey === 'function'
+    ? normalizeTacticKey(club.tactic || 'possession')
+    : (club.tactic || 'possession');
+  const currentTacticLabel = typeof getManagerTacticLabel === 'function'
+    ? getManagerTacticLabel(tacKey)
+    : ((typeof TACTICS_DEFINITIONS !== 'undefined' && TACTICS_DEFINITIONS[tacKey]) ? TACTICS_DEFINITIONS[tacKey].name : tacKey);
+
+  if (typeof calculateClubChemistryAndFamiliarity === 'function') {
+    calculateClubChemistryAndFamiliarity(club);
+  }
+  const fam = Math.round(club.tacticalFamiliarity ?? 75);
+  const chem = Math.round(club.teamChemistry ?? 75);
+
   if (!club.manager) {
     container.innerHTML = `
-      <div class="manager-banner-inner" style="justify-content: center;">
-        <span class="text-danger mono font-bold">監督不在 · 経営 &gt; 監督・指導陣</span>
+      <div class="manager-banner-unified">
+        <div class="manager-banner-row-top">
+          <span class="text-danger mono font-bold">監督不在 · 経営 &gt; 監督・指導陣</span>
+        </div>
+        <div class="manager-banner-row-bottom mono" id="board-readonly-meta">
+          <div class="board-readonly-pair">
+            <span class="board-readonly-item"><span class="board-readonly-label">陣形</span><strong class="board-readonly-val" id="board-formation-display">${formationDef.name}</strong></span>
+            <span class="board-readonly-item"><span class="board-readonly-label">戦術</span><strong class="board-readonly-val accent-green" id="board-tactic-display">${currentTacticLabel}</strong></span>
+          </div>
+          <div class="manager-banner-metrics">
+            <span class="mgr-tag unmatch" data-glossary-key="tactical_penetration" role="button" tabindex="0">戦術浸透度: ${fam}%</span>
+            <span class="mgr-tag ${chem >= 80 ? 'bonus' : (chem >= 60 ? 'warn' : 'unmatch')}" data-glossary-key="team_chemistry" role="button" tabindex="0">チーム連携: ${chem}%</span>
+          </div>
+        </div>
       </div>
     `;
     return;
   }
 
-  if (typeof calculateClubChemistryAndFamiliarity === 'function') {
-    calculateClubChemistryAndFamiliarity(club);
-  }
   const mgr = club.manager;
-  const tacticLabel = getManagerTacticLabel(mgr.preferredTactic);
   const mgrTrust = mgr.trust ?? 80;
-  const fam = Math.round(club.tacticalFamiliarity ?? 75);
-  const chem = Math.round(club.teamChemistry ?? 75);
   const penCls = mgrTrust < 40 ? 'unmatch' : (fam >= 80 ? 'bonus' : (fam >= 60 ? 'warn' : 'unmatch'));
   const chemCls = chem >= 80 ? 'bonus' : (chem >= 60 ? 'warn' : 'unmatch');
   const penTag = `<span class="mgr-tag ${penCls}" data-glossary-key="tactical_penetration" role="button" tabindex="0">戦術浸透度: ${fam}%</span>`;
   const chemTag = `<span class="mgr-tag ${chemCls}" data-glossary-key="team_chemistry" role="button" tabindex="0">チーム連携: ${chem}%</span>`;
 
-  const avatarHtml = typeof getManagerAvatarHtml === 'function' ? getManagerAvatarHtml(mgr, 'avatar-sm', 32) : '';
-
+  const avatarHtml = typeof getManagerAvatarHtml === 'function' ? getManagerAvatarHtml(mgr, 'avatar-sm', 28) : '';
   const trustBannerCls = getTrustTierClass(mgrTrust);
 
   container.innerHTML = `
-    <div class="manager-banner-inner">
-      <div class="manager-banner-left">
-        <div class="manager-avatar-wrap">
-          ${avatarHtml}
+    <div class="manager-banner-unified">
+      <div class="manager-banner-row-top">
+        <div class="manager-banner-person">
+          <div class="manager-avatar-wrap">${avatarHtml}</div>
+          <strong class="manager-name">${mgr.name}</strong>
+          <span class="staff-specialty-tag">${mgr.specialty || 'バランス型'}</span>
         </div>
-        <div class="manager-banner-info">
-          <div class="manager-banner-title">
-            <span class="text-muted">監督:</span>
-            <strong class="manager-name">${mgr.name}</strong>
-            <span class="staff-specialty-tag">${mgr.specialty || 'バランス型'}</span>
-            <span class="manager-trust-label mono ${trustBannerCls}" data-glossary-key="manager_trust" role="button" tabindex="0">信頼度 ${mgr.trust}%</span>
-          </div>
-          <div class="manager-banner-style mono">
-            得意: ${mgr.preferredFormation} / ${tacticLabel}
-          </div>
-        </div>
+        <span class="manager-trust-label mono ${trustBannerCls}" data-glossary-key="manager_trust" role="button" tabindex="0">信頼度 ${mgrTrust}%</span>
       </div>
-      <div class="manager-banner-tags mono">
-        ${penTag}
-        ${chemTag}
+      <div class="manager-banner-row-bottom mono" id="board-readonly-meta">
+        <div class="board-readonly-pair">
+          <span class="board-readonly-item"><span class="board-readonly-label">陣形</span><strong class="board-readonly-val" id="board-formation-display">${formationDef.name}</strong></span>
+          <span class="board-readonly-item"><span class="board-readonly-label">戦術</span><strong class="board-readonly-val accent-green" id="board-tactic-display">${currentTacticLabel}</strong></span>
+        </div>
+        <div class="manager-banner-metrics">
+          ${penTag}
+          ${chemTag}
+        </div>
       </div>
     </div>
   `;
+  if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(container);
 }
 
 /**
