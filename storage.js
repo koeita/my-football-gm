@@ -15,6 +15,7 @@ const IDB_STORE_NAME = 'saves';
 let __idbCachedSave = null;
 const __idbCachedSavesBySlot = { 1: null, 2: null, 3: null };
 let __idbHydratePromise = null;
+let __localStorageQuotaExceeded = false;
 
 function normalizeSaveSlotId(slotId) {
   const n = Number(slotId);
@@ -69,7 +70,9 @@ function writeSaveToIndexedDB(payload, slotId = null, preSerialized = null) {
   try {
     const id = normalizeSaveSlotId(slotId || getActiveSaveSlot());
     const key = getSlotStorageKey(id);
-    const cloned = preSerialized ? JSON.parse(preSerialized) : JSON.parse(JSON.stringify(payload));
+    const cloned = preSerialized
+      ? JSON.parse(preSerialized)
+      : (typeof structuredClone === 'function' ? structuredClone(payload) : JSON.parse(JSON.stringify(payload)));
     __idbCachedSavesBySlot[id] = cloned;
     if (id === getActiveSaveSlot()) __idbCachedSave = cloned;
     return openSaveIdb().then(db => new Promise((resolve) => {
@@ -778,7 +781,8 @@ function saveGameToStorage(force = false, targetSlot = null) {
     };
     payload.state.clubs = stripClubPlayerAttrs(gameState.clubs, false);
     payload.state.transferMarket = stripPlayerListAttrs(gameState.transferMarket, false);
-    payload.state.euroTransferList = stripPlayerListAttrs(gameState.euroTransferList, false);
+    // 欧州全135クラブ選手は履歴・アバターを省いてコンパクト化（アバターは描画時に自動補完）
+    payload.state.euroTransferList = stripPlayerListAttrs(gameState.euroTransferList, true);
     payload.state.youthCandidates = stripPlayerListAttrs(gameState.youthCandidates, false);
     payload.state.preContractPlayers = stripPlayerListAttrs(gameState.preContractPlayers, false);
     if (payload.state.competitions) {
@@ -793,6 +797,22 @@ function saveGameToStorage(force = false, targetSlot = null) {
     }
 
     requestPersistentStorageOnce();
+    const hasIdb = typeof indexedDB !== 'undefined';
+    const isLargeSave = Array.isArray(gameState.euroTransferList) && gameState.euroTransferList.length >= 600;
+
+    if (hasIdb && (isLargeSave || __localStorageQuotaExceeded)) {
+      // 大容量時はJSON.stringify二重変換とlocalStorage溢れ試行をスキップし、IndexedDBへ直接保存してラグを回避
+      writeSaveToIndexedDB(payload, slotId, null);
+      purgeInactiveSlotsFromLocalStorage(slotId);
+      try { localStorage.removeItem(slotKey); } catch (_) {}
+      if (__idbCachedSavesBySlot[slotId]) {
+        autoSaveDirty = false;
+        updateCareerRecordsFromCurrentState();
+        return true;
+      }
+      return false;
+    }
+
     const serialized = JSON.stringify(payload);
     // 全スロット本体はIndexedDBへ完全保存し、localStorageにはアクティブな1スロットのみ保持（溢れリトライを廃止）
     writeSaveToIndexedDB(payload, slotId, serialized);
@@ -810,6 +830,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
         || storageErr.code === 1014
       );
       if (!isQuotaErr) throw storageErr;
+      __localStorageQuotaExceeded = true;
       localStorageSaved = false;
     }
     if (localStorageSaved || __idbCachedSavesBySlot[slotId]) {

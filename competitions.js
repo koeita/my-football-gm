@@ -2628,7 +2628,7 @@ function ensurePlayableClubStructure(club, divisionOverride = null) {
       const rules = typeof SQUAD_NATIONALITY_RULES !== 'undefined' ? SQUAD_NATIONALITY_RULES : null;
       const homeRatio = resolvedDiv === 'd4' ? 0.88 : (resolvedDiv === 'd3' ? 0.82 : (rules ? rules.D2_HOME_RATIO : 0.75));
       const minHomeCount = resolvedDiv === 'd4' ? 15 : (resolvedDiv === 'd3' ? 14 : (rules ? rules.D2_MIN_HOME_COUNT : 12));
-      club.players = createSquad(squadGenPower, usedNames, { homeRatio, minHomeCount });
+      club.players = createSquad(squadGenPower, usedNames, { division: resolvedDiv, homeRatio, minHomeCount });
     } else if (typeof ALL_POSITIONS !== 'undefined' && typeof createPlayer === 'function') {
       club.players = ALL_POSITIONS.map(pos => createPlayer(pos, squadGenPower, false, usedNames));
     }

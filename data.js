@@ -1721,7 +1721,7 @@ const REQUIRED_STARTERS = {
   CF: 1
 };
 
-// 1チームの初期27名構成（スタメン11名＋控え・ベンチ外16名の現実的トップチーム編成）
+// 1チームの初期27名構成（ENG-D1標準：スタメン11名＋控え16名、うちU-21若手6名）
 const SQUAD_COMPOSITION = [
   { pos: 'GK', total: 3, starters: 1 },  // GK 3名 (スタメン1, 控え2)
   { pos: 'CB', total: 5, starters: 2 },  // CB 5名 (スタメン2, 控え3)
@@ -1736,6 +1736,16 @@ const SQUAD_COMPOSITION = [
   { pos: 'RW', total: 1, starters: 1 },  // RW 1名 (スタメン1)
   { pos: 'CF', total: 3, starters: 1 }   // CF 3名 (スタメン1, 控え2)
 ];
+
+// ディビジョン別・欧州クラブ別の初期スカッド人数定義（案1：現実準拠）
+const SQUAD_TARGET_SIZE_BY_DIVISION = {
+  d1: 27,
+  d2: 25,
+  d3: 23,
+  d4: 23,
+  euro_major: 25,
+  euro_other: 23
+};
 
 // 所属選手の上限枠（実質無制限の最大50名、常設ユースチーム最大10名）
 const MAX_SQUAD_SIZE = 50;

@@ -2080,28 +2080,72 @@ function createYouthSquad(usedNames, options = {}) {
 }
 
 /**
- * 1クラブ分の初期選手20名を生成（9ポジション網羅・重複なし背番号付与・国籍比率リアル化）
+ * 目標スカッド人数に応じたポジション別構成配列を返す（D1:27名 / D2・欧州4大:25名 / D3・D4・その他欧州:23名）
+ */
+function getSquadCompositionForTargetSize(targetSize = 27) {
+  const size = Number(targetSize) || 27;
+  if (size <= 23) {
+    return [
+      { pos: 'GK', total: 2, starters: 1 },
+      { pos: 'CB', total: 4, starters: 2 },
+      { pos: 'LB', total: 2, starters: 1 },
+      { pos: 'RB', total: 2, starters: 1 },
+      { pos: 'DM', total: 2, starters: 1 },
+      { pos: 'CM', total: 3, starters: 2 },
+      { pos: 'LM', total: 1, starters: 0 },
+      { pos: 'RM', total: 1, starters: 0 },
+      { pos: 'AM', total: 1, starters: 0 },
+      { pos: 'LW', total: 1, starters: 1 },
+      { pos: 'RW', total: 1, starters: 1 },
+      { pos: 'CF', total: 3, starters: 1 }
+    ];
+  }
+  if (size <= 25) {
+    return [
+      { pos: 'GK', total: 3, starters: 1 },
+      { pos: 'CB', total: 4, starters: 2 },
+      { pos: 'LB', total: 2, starters: 1 },
+      { pos: 'RB', total: 2, starters: 1 },
+      { pos: 'DM', total: 2, starters: 1 },
+      { pos: 'CM', total: 3, starters: 2 },
+      { pos: 'LM', total: 1, starters: 0 },
+      { pos: 'RM', total: 1, starters: 0 },
+      { pos: 'AM', total: 2, starters: 0 },
+      { pos: 'LW', total: 1, starters: 1 },
+      { pos: 'RW', total: 1, starters: 1 },
+      { pos: 'CF', total: 3, starters: 1 }
+    ];
+  }
+  return SQUAD_COMPOSITION;
+}
+
+/**
+ * 1クラブ分の初期スカッドを生成（D1:27名 / D2:25名 / D3・D4:23名、重複なし背番号・国籍比率リアル化）
  */
 function createSquad(basePower, usedNames, options = {}) {
   const players = [];
   const usedNumbers = new Set();
   const rules = typeof SQUAD_NATIONALITY_RULES !== 'undefined' ? SQUAD_NATIONALITY_RULES : null;
   const homeNat = (rules && rules.HOME_NATIONALITY) || 'England';
+  const divKey = options.division || null;
+  const defaultSizeMap = (typeof SQUAD_TARGET_SIZE_BY_DIVISION !== 'undefined' && SQUAD_TARGET_SIZE_BY_DIVISION)
+    ? SQUAD_TARGET_SIZE_BY_DIVISION
+    : { d1: 27, d2: 25, d3: 23, d4: 23 };
+  const targetSize = typeof options.targetSize === 'number'
+    ? options.targetSize
+    : (divKey && defaultSizeMap[divKey] ? defaultSizeMap[divKey] : 27);
   const homeRatio = typeof options.homeRatio === 'number' ? options.homeRatio : (rules ? rules.D1_HOME_RATIO : 0.48);
-  const minHomeCount = typeof options.minHomeCount === 'number' ? options.minHomeCount : (rules ? rules.D1_MIN_HOME_COUNT : 10);
+  const rawMinHome = typeof options.minHomeCount === 'number' ? options.minHomeCount : (rules ? rules.D1_MIN_HOME_COUNT : 10);
   const leagueProfileKey = options.leagueProfileKey || ((homeNat === 'England' && homeRatio >= 0.70) ? 'ENG_D2' : homeNat);
 
+  const compList = getSquadCompositionForTargetSize(targetSize);
   const slots = [];
-  for (const group of SQUAD_COMPOSITION) {
+  for (const group of compList) {
     for (let i = 0; i < group.total; i++) {
-      slots.push({ pos: group.pos, isStarter: i < group.starters, isExtraYouth: false });
+      slots.push({ pos: group.pos, isStarter: i < group.starters, isYouthSlot: false });
     }
   }
-  // レンタル運用・ターンオーバー用のU-21若手/控え枠を8名追加（計35名構成・シニア25名枠を遵守）
-  const extraYouthPositions = ['CB', 'LB', 'RB', 'CM', 'AM', 'LW', 'RW', 'CF'];
-  for (const ePos of extraYouthPositions) {
-    slots.push({ pos: ePos, isStarter: false, isExtraYouth: true });
-  }
+  const minHomeCount = Math.min(rawMinHome, slots.length);
 
   // 国籍リストを事前に決定し、最低自国籍人数を保証
   const nats = slots.map(() => pickWeightedNationality(homeRatio, homeNat, leagueProfileKey));
@@ -2121,28 +2165,28 @@ function createSquad(basePower, usedNames, options = {}) {
     }
   }
 
-  // 25人シニア登録ルールに初期状態で違反しないよう、追加若手8名を含めU-21（18〜21歳）を最低11名確保し、
-  // スタメンは主力世代（22〜31歳）中心・若手一極集中にならない年齢分布とする
+  // 25人シニア登録ルールに余裕を持たせるため、控え枠からU-21（18〜21歳）を確保（D1:6名 / D2:5名 / D3・D4:4名）
   const benchIndices = [];
-  const u21SlotSet = new Set();
   slots.forEach((s, idx) => {
     if (!s.isStarter) benchIndices.push(idx);
-    if (s.isExtraYouth) u21SlotSet.add(idx);
   });
-  [1, 3, 5, benchIndices.length - 1].forEach(bi => {
-    if (bi >= 0 && bi < benchIndices.length) u21SlotSet.add(benchIndices[bi]);
-  });
-  const minU21Count = Math.max(4, slots.length - 23);
-  for (let i = benchIndices.length - 1; i >= 0 && u21SlotSet.size < Math.min(minU21Count, benchIndices.length); i--) {
-    u21SlotSet.add(benchIndices[i]);
+  const desiredU21Count = targetSize >= 27 ? 6 : (targetSize >= 25 ? 5 : 4);
+  const u21SlotSet = new Set();
+  const stride = Math.max(1, Math.floor(benchIndices.length / Math.max(1, desiredU21Count)));
+  for (let b = benchIndices.length - 1; b >= 0 && u21SlotSet.size < Math.min(desiredU21Count, benchIndices.length); b -= stride) {
+    u21SlotSet.add(benchIndices[b]);
+  }
+  for (let b = benchIndices.length - 1; b >= 0 && u21SlotSet.size < Math.min(desiredU21Count, benchIndices.length); b--) {
+    u21SlotSet.add(benchIndices[b]);
   }
 
   let benchAssigned = 0;
   slots.forEach((slot, idx) => {
-    const ageRange = u21SlotSet.has(idx)
+    const isU21 = u21SlotSet.has(idx);
+    const ageRange = isU21
       ? [18, 21]
-      : (slot.isStarter ? (Math.random() < 0.85 ? [22, 31] : [19, 33]) : [20, 33]);
-    const slotBasePower = slot.isExtraYouth ? Math.max(52, basePower - randInt(5, 9)) : basePower;
+      : (slot.isStarter ? (Math.random() < 0.85 ? [22, 31] : [19, 33]) : [22, 33]);
+    const slotBasePower = isU21 ? Math.max(48, basePower - randInt(4, 8)) : basePower;
     const p = createPlayer(slot.pos, slotBasePower, slot.isStarter, usedNames, ageRange, null, nats[idx]);
     p.squadNumber = pickAvailableSquadNumber(slot.pos, usedNumbers);
     if (!slot.isStarter) {
@@ -2342,7 +2386,7 @@ function generateTransferMarket() {
 }
 
 /**
- * 欧州4大リーグ（スペイン・イタリア・ドイツ・フランス）主要クラブの移籍リストアップ選手を生成
+ * 欧州全135クラブ（4大リーグ各25名・その他欧州各23名）の常時フルスカッドを生成・オフシーズン補充する
  */
 function generateEuropeanTransferList(existingUsedNames = null, scoutingLv = 1) {
   if (typeof getEuropeanMajorClubDefinitions !== 'function') {
@@ -2357,47 +2401,121 @@ function generateEuropeanTransferList(existingUsedNames = null, scoutingLv = 1) 
 
   const usedNames = existingUsedNames instanceof Set ? existingUsedNames : new Set();
   const preContractIds = new Set((gameState.preContractPlayers || []).map(x => x.id));
-  const preservedPreContracts = (gameState.euroTransferList || []).filter(p => p && (p.preContract || preContractIds.has(p.id)));
-  preservedPreContracts.forEach(p => {
-    usedNames.add(p.name);
+  const BIG_FOUR_COUNTRIES = new Set(['ESP', 'ITA', 'GER', 'FRA']);
+  const sizeCfg = (typeof SQUAD_TARGET_SIZE_BY_DIVISION !== 'undefined' && SQUAD_TARGET_SIZE_BY_DIVISION)
+    ? SQUAD_TARGET_SIZE_BY_DIVISION
+    : { euro_major: 25, euro_other: 23 };
+  const curW = (typeof gameState !== 'undefined' && typeof gameState.currentWeek === 'number') ? gameState.currentWeek : 0;
+
+  // 既存の欧州選手がいれば継続性を維持し、高齢引退・契約更新を処理してクラブ別に集計
+  const existingList = Array.isArray(gameState.euroTransferList) ? gameState.euroTransferList : [];
+  const isSeasonRefresh = existingList.length >= euroClubs.length * 10;
+  const playersByClub = new Map();
+  for (const c of euroClubs) {
+    playersByClub.set(c.id, []);
+  }
+
+  for (const p of existingList) {
+    if (!p || p.isRetired) continue;
+    const isPre = Boolean(p.preContract || preContractIds.has(p.id));
+    if (isSeasonRefresh && !isPre) {
+      const age = p.age || 25;
+      if (age >= 37 || (age >= 35 && Math.random() < 0.45) || (age === 34 && Math.random() < 0.18)) {
+        continue;
+      }
+      if ((p.contractYears || 0) <= 0) {
+        if (Math.random() < 0.72) {
+          p.contractYears = randInt(2, 4);
+        } else {
+          continue;
+        }
+      }
+    }
+    const cid = p.euroClubId || p.clubId;
+    if (!cid || !playersByClub.has(cid)) continue;
+    if (!isSeasonRefresh && !isPre) continue;
+    playersByClub.get(cid).push(p);
+    if (p.name) usedNames.add(p.name);
     if (p.fullName) usedNames.add(p.fullName);
-  });
+  }
 
-  // スカウトレベルに関係なく欧州主要クラブの主力〜トップスターを一定数リストアップする
-  const targetCount = 120;
-  const maxGenPower = 86;
-  const maxEuroOvrCap = 93;
+  const buildEuroPlayer = (clubDef, pos, isStarter, isU21, usedNums, mappedNat, euroHomeRatio) => {
+    const clubTeamOvr = clubDef.basePower || 74;
+    const clubOvrCap = Math.min(93, clubTeamOvr >= 83 ? 93 : (clubTeamOvr >= 78 ? 86 : (clubTeamOvr >= 73 ? 81 : 77)));
+    let rawGenPower;
+    if (isU21) {
+      rawGenPower = clamp(clubTeamOvr - 11 + randInt(-3, 4), 50, 78);
+    } else if (isStarter) {
+      rawGenPower = clamp(clubTeamOvr - 4 + randInt(-3, 4), 58, 86);
+    } else {
+      rawGenPower = clamp(clubTeamOvr - 8 + randInt(-3, 3), 54, 82);
+    }
+    const ageRange = isU21
+      ? [18, 21]
+      : (isStarter ? (Math.random() < 0.85 ? [22, 31] : [19, 33]) : [22, 33]);
+    const euroNat = mappedNat ? pickWeightedNationality(euroHomeRatio, mappedNat, mappedNat) : null;
+    const p = createPlayer(pos, rawGenPower, isStarter, usedNames, ageRange, null, euroNat);
+    p.squadNumber = pickAvailableSquadNumber(pos, usedNums);
+    p.contractYears = Math.random() < 0.22 ? 1 : randInt(2, 5);
+    p.isFreeAgent = false;
+    p.isEuroListed = true;
+    p.euroClubId = clubDef.id;
+    p.clubId = clubDef.id;
+    capGeneratedPlayerOvr(p, clubOvrCap);
+    if (curW > 0) {
+      applyInitialEuropeanDomesticStats(p, curW);
+    }
+    p.transferFee = calculateTransferFee(p);
+    return p;
+  };
 
-  const euroList = [...preservedPreContracts];
-  for (let i = 0; i < targetCount; i++) {
-    const clubDef = euroClubs[randInt(0, euroClubs.length - 1)];
-    const pos = ALL_POSITIONS[randInt(0, ALL_POSITIONS.length - 1)];
-    const clubTeamOvr = clubDef.basePower || 76;
-    const rawGenPower = clamp(clubTeamOvr - 4 + randInt(-4, 5), 64, maxGenPower);
-    const clubOvrCap = Math.min(maxEuroOvrCap, clubTeamOvr >= 83 ? maxEuroOvrCap : (clubTeamOvr >= 78 ? 86 : 81));
+  const euroList = [];
+  for (const clubDef of euroClubs) {
+    const isMajor = BIG_FOUR_COUNTRIES.has(String(clubDef.country || '').toUpperCase());
+    const targetSize = isMajor ? (sizeCfg.euro_major || 25) : (sizeCfg.euro_other || 23);
+    const clubPlayers = playersByClub.get(clubDef.id) || [];
+    const usedNums = new Set(clubPlayers.map(x => x.squadNumber).filter(Boolean));
+
     const rawCountry = clubDef.country || '';
     const mappedNat = (typeof COUNTRY_CODE_TO_NATIONALITY !== 'undefined' && rawCountry)
       ? (COUNTRY_CODE_TO_NATIONALITY[rawCountry] || COUNTRY_CODE_TO_NATIONALITY[String(rawCountry).toUpperCase()] || null)
       : (typeof resolveClubCountryToNationality === 'function' ? resolveClubCountryToNationality(rawCountry, clubDef.id) : null);
     const leagueProf = (typeof LEAGUE_NATIONALITY_PROFILES !== 'undefined' && mappedNat) ? LEAGUE_NATIONALITY_PROFILES[mappedNat] : null;
     const euroHomeRatio = leagueProf && typeof leagueProf.homeRatio === 'number' ? leagueProf.homeRatio : 0.62;
-    const euroNat = mappedNat ? pickWeightedNationality(euroHomeRatio, mappedNat, mappedNat) : null;
-    const isEuroStarter = rawGenPower >= 72 || i < 14;
-    const p = createPlayer(pos, rawGenPower, isEuroStarter, usedNames, [18, 32], null, euroNat);
-    p.squadNumber = randInt(2, 30);
-    p.contractYears = (i % 4 === 0) ? 1 : randInt(1, 4);
-    p.isFreeAgent = false;
-    p.isEuroListed = true;
-    p.euroClubId = clubDef.id;
-    p.clubId = clubDef.id;
-    capGeneratedPlayerOvr(p, clubOvrCap);
-    // 現在のシーズン進行度に応じた自国リーグ・カップ出場数を反映
-    const curW = (typeof gameState !== 'undefined' && typeof gameState.currentWeek === 'number') ? gameState.currentWeek : 0;
-    if (curW > 0) {
-      applyInitialEuropeanDomesticStats(p, curW);
+
+    if (clubPlayers.length < targetSize) {
+      const compList = getSquadCompositionForTargetSize(targetSize);
+      const posCounts = {};
+      for (const ep of clubPlayers) {
+        const k = ep.primaryPosition || ep.pos || 'CM';
+        posCounts[k] = (posCounts[k] || 0) + 1;
+      }
+      const missingSlots = [];
+      for (const grp of compList) {
+        const have = posCounts[grp.pos] || 0;
+        const need = Math.max(0, grp.total - have);
+        for (let k = 0; k < need; k++) {
+          const isStarter = (have + k) < grp.starters;
+          missingSlots.push({ pos: grp.pos, isStarter });
+        }
+      }
+      const deficit = targetSize - clubPlayers.length;
+      const desiredU21Total = targetSize >= 25 ? 5 : 4;
+      const existingU21 = clubPlayers.filter(x => (x.age || 25) <= 21).length;
+      let u21Need = Math.max(0, desiredU21Total - existingU21);
+
+      for (let i = 0; i < deficit; i++) {
+        const slot = missingSlots[i] || { pos: ALL_POSITIONS[randInt(0, ALL_POSITIONS.length - 1)], isStarter: false };
+        const isU21 = !slot.isStarter && u21Need > 0;
+        if (isU21) u21Need--;
+        const newP = buildEuroPlayer(clubDef, slot.pos, slot.isStarter, isU21, usedNums, mappedNat, euroHomeRatio);
+        clubPlayers.push(newP);
+      }
     }
-    p.transferFee = calculateTransferFee(p);
-    euroList.push(p);
+
+    for (const p of clubPlayers) {
+      euroList.push(p);
+    }
   }
 
   euroList.sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a));
