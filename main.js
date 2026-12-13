@@ -1012,6 +1012,26 @@ function hasPlayerCupMatchOnDay(day) {
  * @param {boolean} skipRender 高速連続進行時の個別render省略フラグ
  * @returns {boolean} 停止トリガーが発生したか（試合日・重要イベント・シーズン終了など）
  */
+function ensureDeadlineDayStateForDay(dayObj) {
+  if (!dayObj || !dayObj.isTransferDeadline) return false;
+  if (!gameState.deadlineDayState || !gameState.deadlineDayState.active) {
+    gameState.pendingDeadlineOffer = true;
+    gameState.deadlineDayState = {
+      active: true,
+      hour: 10,
+      closeHour: 23,
+      warned21: false,
+      tickerItems: [{
+        time: '10:00',
+        text: `${dayObj.displayDate} 移籍市場最終日オープン — 各クラブの駆け込み交渉がスタート`,
+        isUrgent: false
+      }]
+    };
+    return true;
+  }
+  return false;
+}
+
 function isDeadlineDayHourlyActive() {
   const curDay = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
   return Boolean(
@@ -1748,9 +1768,9 @@ function advanceCalendarDay(skipRender = false) {
     return true;
   }
 
-  // 移籍市場最終日（デッドラインデー）は1時間ごとに進行
-  if (!skipRender && !isFastForwardingSeason && isDeadlineDayHourlyActive()) {
-    if (advanceDeadlineHour(skipRender)) {
+  // 移籍市場最終日（デッドラインデー）は1時間ごとに進行（連続進行時も1時間単位をスキップさせない）
+  if (!isFastForwardingSeason && isDeadlineDayHourlyActive()) {
+    if (advanceDeadlineHour(false)) {
       return true;
     }
   }
@@ -2074,19 +2094,10 @@ function advanceCalendarDay(skipRender = false) {
   }
   if (nextDay.isTransferDeadline && !gameState.pendingDeadlineOffer) {
     gameState.pendingDeadlineOffer = true;
-    const allowDeadlineState = !isFastForwardingSeason || (typeof getSkipStopSettings === 'function' && getSkipStopSettings().deadline);
+    const isSkipTargetDay = Boolean(skipRunState && !skipRunState.toSeasonEnd && (gameState.currentDayIndex || 0) >= skipRunState.targetIdx);
+    const allowDeadlineState = !isFastForwardingSeason || isSkipTargetDay || (typeof getSkipStopSettings === 'function' && getSkipStopSettings().deadline);
     if (allowDeadlineState) {
-      gameState.deadlineDayState = {
-        active: true,
-        hour: 10,
-        closeHour: 23,
-        warned21: false,
-        tickerItems: [{
-          time: '10:00',
-          text: `${nextDay.displayDate} 移籍市場最終日オープン — 各クラブの駆け込み交渉がスタート`,
-          isUrgent: false
-        }]
-      };
+      ensureDeadlineDayStateForDay(nextDay);
     }
     addDailyLog('【デッドラインデイ】本日は移籍市場最終日！10:00〜24:00まで1時間刻みで進行し、駆け込み交渉が活発化します。');
     if (typeof addInboxMessage === 'function') {
@@ -3153,6 +3164,10 @@ function finishSkipRun() {
     }
   }
   hideSkipProgressPanel();
+  const curSkipEndDay = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
+  if (!gameState.isSeasonOver && !gameState.isGameOver && curSkipEndDay && curSkipEndDay.isTransferDeadline) {
+    ensureDeadlineDayStateForDay(curSkipEndDay);
+  }
   renderAll();
   if (gameState.pendingBoardCrisis && !gameState.isGameOver && typeof openBoardCrisisModal === 'function') {
     openBoardCrisisModal();
@@ -3301,6 +3316,10 @@ function runFastForwardLoop(shouldContinue) {
     if (typeof markPassedMilestonesSilently === 'function') {
       markPassedMilestonesSilently(typeof getPlayerClub === 'function' ? getPlayerClub() : null);
     }
+  }
+  const curLoopEndDay = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
+  if (!gameState.isSeasonOver && !gameState.isGameOver && curLoopEndDay && curLoopEndDay.isTransferDeadline) {
+    ensureDeadlineDayStateForDay(curLoopEndDay);
   }
   renderAll();
   if (gameState.pendingBoardCrisis && !gameState.isGameOver && typeof openBoardCrisisModal === 'function') {

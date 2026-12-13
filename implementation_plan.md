@@ -14,7 +14,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | 1-1 | 契約調印・クラブオフィス背景 | `cinematic.js` (`player_signing`, `manager_appointed`, `contract_renewal`, `sponsor_deal` 等) | `assets/images/ui/cin_signing_bg.webp` | 実装済 |
 | 1-2 | 優勝・栄冠セレモニー背景 | `cinematic.js` (`trophy_championship`, `individual_award`, `season_digest`, `division_change`) | `assets/images/ui/cin_trophy_bg.webp` | 実装済 |
-| 1-3 | デッドラインデー深夜オフィス背景 | `style.css` (`.office-deadline-section`), `cinematic.js` (`deadline_closed`) | `assets/images/ui/cin_deadline_bg.webp` | 実装済 |
+| 1-3 | デッドラインデー深夜オフィス背景 | `cinematic.js` (`deadline_closed` 全画面演出) | `assets/images/ui/cin_deadline_bg.webp` | 実装済 |
 | 1-4 | スポーツメディカル治療室挿絵 | `main.js` (`presentPlayerInjuryReportModal`: 通常治療 vs 専門医) | `assets/images/ui/event_medical.webp` | 実装済 |
 | 1-5 | 選手入場トンネル・ビッグマッチ背景 | `cinematic.js` (`big_match_kickoff`, `match_fulltime`, `legend_retirement` 等) | `assets/images/ui/cin_tunnel_bg.webp` | 実装済 |
 | 1-6 | 役員会議室（ボードルーム）挿絵 | `main.js` (`openBoardCrisisModal`: 理事会解任・再就職モーダル) | `assets/images/ui/event_boardroom.webp` | 実装済 |

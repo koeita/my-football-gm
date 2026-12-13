@@ -25202,8 +25202,6 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 }
 
 .office-deadline-section {
-  position: relative;
-  overflow: hidden;
   background: #1a1d20;
   border-left: 3px solid #f59e0b;
   border-top: 1px solid rgba(245, 158, 11, 0.28);
@@ -25214,25 +25212,6 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-.office-deadline-section::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(90deg, rgba(20, 23, 28, 0.90) 0%, rgba(20, 23, 28, 0.72) 55%, rgba(20, 23, 28, 0.84) 100%),
-    url('assets/images/ui/cin_deadline_bg.webp');
-  background-size: cover;
-  background-position: center;
-  opacity: 0.9;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.office-deadline-section > * {
-  position: relative;
-  z-index: 1;
 }
 
 .office-deadline-section.is-urgent {
@@ -27748,7 +27727,7 @@ button.hof-record-name {
   justify-content: center;
   padding: 20px;
   overflow: hidden;
-  background: rgba(14, 17, 21, 0.94);
+  background: #0c0f13;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
