@@ -378,14 +378,14 @@
       },
       "variants": {
         "default": [
-          "「提示いただいた週給{offeredWageText}は私の評価と開きがあります。誠意を示していただけるなら{raisedWageText}を希望します。」（残り交渉機会1回）",
-          "「このクラブに残りたい気持ちはありますが、{offeredWageText}では合意できません。次回は{raisedWageText}で再提示をお願いします。」（残り交渉機会1回）",
-          "「代理人とも協議しましたが、{offeredWageText}は受け入れられません。{raisedWageText}ならサインする用意があります。」（残り交渉機会1回）",
-          "「これまでのピッチでの貢献を考えれば、週給{offeredWageText}では納得できません。{raisedWageText}をご提示いただけますか。」（残り交渉機会1回）",
-          "「クラブへの愛着はありますが、プロとして相応の評価が必要です。{offeredWageText}ではなく、{raisedWageText}を要求します。」（残り交渉機会1回）",
-          "「市場価値と比べても{offeredWageText}は低すぎます。残留を望まれるなら、次回は{raisedWageText}を用意してください。」（残り交渉機会1回）",
-          "「正直、この{offeredWageText}という提示には落胆しました。歩み寄っていただけるなら{raisedWageText}で合意します。」（残り交渉機会1回）",
-          "「他クラブの相場も把握しています。週給{offeredWageText}ではサインできません。最終条件として{raisedWageText}を求めます。」（残り交渉機会1回）"
+          "「提示いただいた週給{offeredWageText}は私の評価と開きがあります。誠意を示していただけるなら{raisedWageText}を希望します。」。残りの交渉機会は1回です",
+          "「このクラブに残りたい気持ちはありますが、{offeredWageText}では合意できません。次回は{raisedWageText}で再提示をお願いします。」。残りの交渉機会は1回です",
+          "「代理人とも協議しましたが、{offeredWageText}は受け入れられません。{raisedWageText}ならサインする用意があります。」。残りの交渉機会は1回です",
+          "「これまでのピッチでの貢献を考えれば、週給{offeredWageText}では納得できません。{raisedWageText}をご提示いただけますか。」。残りの交渉機会は1回です",
+          "「クラブへの愛着はありますが、プロとして相応の評価が必要です。{offeredWageText}ではなく、{raisedWageText}を要求します。」。残りの交渉機会は1回です",
+          "「市場価値と比べても{offeredWageText}は低すぎます。残留を望まれるなら、次回は{raisedWageText}を用意してください。」。残りの交渉機会は1回です",
+          "「正直、この{offeredWageText}という提示には落胆しました。歩み寄っていただけるなら{raisedWageText}で合意します。」。残りの交渉機会は1回です",
+          "「他クラブの相場も把握しています。週給{offeredWageText}ではサインできません。最終条件として{raisedWageText}を求めます。」。残りの交渉機会は1回です"
         ]
       }
     },
@@ -424,14 +424,14 @@
       },
       "variants": {
         "default": [
-          "「移籍には前向きですが、週給{offeredWageText}では少し足りません。{nextCounterWageText}・{demandedYears}年契約なら合意できます。」（残り{rem}回）",
-          "「環境を変える決断に見合う条件が必要です。{offeredWageText}ではなく、{nextCounterWageText}の{demandedYears}年契約を希望します。」（残り{rem}回）",
-          "「クラブのプロジェクトには魅力を感じています。週給を{nextCounterWageText}・{demandedYears}年まで引き上げていただけませんか。」（残り{rem}回）",
-          "「条件面だけもう少し詰める必要があります。週給{offeredWageText}から{nextCounterWageText}・{demandedYears}年契約へ見直していただけませんか。」（残り{rem}回）",
-          "「新天地での挑戦には前向きですが、{offeredWageText}では代理人が首を縦に振りません。{nextCounterWageText}・{demandedYears}年で再検討をお願いします。」（残り{rem}回）",
-          "「提示額{offeredWageText}はやや物足りない印象です。週給{nextCounterWageText}の{demandedYears}年契約であれば即座にサインできます。」（残り{rem}回）",
-          "「他クラブとの比較も含めて検討した結果、{nextCounterWageText}・{demandedYears}年契約を希望します。{offeredWageText}からの上積みをお願いします。」（残り{rem}回）",
-          "「クラブの方針には共感していますが、待遇も重要です。週給{nextCounterWageText}・{demandedYears}年契約で歩み寄っていただけますか。」（残り{rem}回）"
+          "「移籍には前向きですが、週給{offeredWageText}では少し足りません。{nextCounterWageText}・{demandedYears}年契約なら合意できます。」。残りの交渉機会は{rem}回です",
+          "「環境を変える決断に見合う条件が必要です。{offeredWageText}ではなく、{nextCounterWageText}の{demandedYears}年契約を希望します。」。残りの交渉機会は{rem}回です",
+          "「クラブのプロジェクトには魅力を感じています。週給を{nextCounterWageText}・{demandedYears}年まで引き上げていただけませんか。」。残りの交渉機会は{rem}回です",
+          "「条件面だけもう少し詰める必要があります。週給{offeredWageText}から{nextCounterWageText}・{demandedYears}年契約へ見直していただけませんか。」。残りの交渉機会は{rem}回です",
+          "「新天地での挑戦には前向きですが、{offeredWageText}では代理人が首を縦に振りません。{nextCounterWageText}・{demandedYears}年で再検討をお願いします。」。残りの交渉機会は{rem}回です",
+          "「提示額{offeredWageText}はやや物足りない印象です。週給{nextCounterWageText}の{demandedYears}年契約であれば即座にサインできます。」。残りの交渉機会は{rem}回です",
+          "「他クラブとの比較も含めて検討した結果、{nextCounterWageText}・{demandedYears}年契約を希望します。{offeredWageText}からの上積みをお願いします。」。残りの交渉機会は{rem}回です",
+          "「クラブの方針には共感していますが、待遇も重要です。週給{nextCounterWageText}・{demandedYears}年契約で歩み寄っていただけますか。」。残りの交渉機会は{rem}回です"
         ]
       }
     },
@@ -488,14 +488,14 @@
       },
       "variants": {
         "default": [
-          "「加入の意思はありますが、週給{offeredWageText}では納得できません。{nextCounterWageText}をご検討いただけませんか。」（残り{rem}回）",
-          "「他クラブからの関心もある中での判断です。{offeredWageText}から{nextCounterWageText}へ条件を引き上げてほしいです。」（残り{rem}回）",
-          "「条件面だけあと一歩です。週給{nextCounterWageText}を提示していただければ前向きにサインします。」（残り{rem}回）",
-          "「このクラブでプレーする気持ちは強いですが、週給{offeredWageText}では少し厳しいです。{nextCounterWageText}まで歩み寄っていただけませんか。」（残り{rem}回）",
-          "「移籍金が発生しない形だからこそ、待遇面は評価してほしいです。{offeredWageText}ではなく{nextCounterWageText}を希望します。」（残り{rem}回）",
-          "「代理人からはもう少し条件を詰めるよう言われています。週給{nextCounterWageText}であれば迷わず合意できます。」（残り{rem}回）",
-          "「プロジェクトには魅力を感じています。週給を{offeredWageText}から{nextCounterWageText}へ引き上げていただければサインします。」（残り{rem}回）",
-          "「あと一歩のところまで来ています。週給{nextCounterWageText}をご提示いただければ、すぐにでも手続きに入ります。」（残り{rem}回）"
+          "「加入の意思はありますが、週給{offeredWageText}では納得できません。{nextCounterWageText}をご検討いただけませんか。」。残りの交渉機会は{rem}回です",
+          "「他クラブからの関心もある中での判断です。{offeredWageText}から{nextCounterWageText}へ条件を引き上げてほしいです。」。残りの交渉機会は{rem}回です",
+          "「条件面だけあと一歩です。週給{nextCounterWageText}を提示していただければ前向きにサインします。」。残りの交渉機会は{rem}回です",
+          "「このクラブでプレーする気持ちは強いですが、週給{offeredWageText}では少し厳しいです。{nextCounterWageText}まで歩み寄っていただけませんか。」。残りの交渉機会は{rem}回です",
+          "「移籍金が発生しない形だからこそ、待遇面は評価してほしいです。{offeredWageText}ではなく{nextCounterWageText}を希望します。」。残りの交渉機会は{rem}回です",
+          "「代理人からはもう少し条件を詰めるよう言われています。週給{nextCounterWageText}であれば迷わず合意できます。」。残りの交渉機会は{rem}回です",
+          "「プロジェクトには魅力を感じています。週給を{offeredWageText}から{nextCounterWageText}へ引き上げていただければサインします。」。残りの交渉機会は{rem}回です",
+          "「あと一歩のところまで来ています。週給{nextCounterWageText}をご提示いただければ、すぐにでも手続きに入ります。」。残りの交渉機会は{rem}回です"
         ]
       }
     },

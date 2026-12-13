@@ -54,7 +54,7 @@ function checkAndShowManagerTrustCrisis() {
     detailHtml: `<div class="gm-modal-flat-list"><div class="gm-modal-flat-row"><span class="gm-modal-flat-label">現在の監督信頼度</span><span class="gm-modal-flat-val text-danger font-bold">${mgr.trust}%</span></div><div class="gm-modal-flat-row"><span class="gm-modal-flat-label">得意哲学</span><span class="gm-modal-flat-val">${escapeCommHtml(mgr.preferredFormation)} · ${escapeCommHtml(tacName)}</span></div></div>`,
     actions: [
       {
-        label: '現場の裁量を尊重し、采配一任で和解する',
+        label: '現場の裁量を尊重し、監督の基本方針で和解する',
         className: 'btn btn-primary',
         onClick: () => {
           mgr.trust = 45;
@@ -68,7 +68,7 @@ function checkAndShowManagerTrustCrisis() {
               speaker: mgrSpeaker,
               topic: '緊急会談 結果',
               title: `${mgr.name}監督の返答`,
-              speech: pickRoleDialogueText('manager', 'trust_crisis_reconcile', { formation: mgr.preferredFormation, tacticLabel: tacName }, `現場の全権を再び任せていただき感謝します。${mgr.preferredFormation}（${tacName}）の軸を徹底し、次の試合から結果で信頼に応えてみせます。`)
+              speech: pickRoleDialogueText('manager', 'trust_crisis_reconcile', { formation: mgr.preferredFormation, tacticLabel: tacName }, `現場の全権を再び任せていただき感謝します。${mgr.preferredFormation}・${tacName}の軸を徹底し、次の試合から結果で信頼に応えてみせます。`)
             });
           }
         }
@@ -394,7 +394,7 @@ function startPlayerPositionTraining(playerId, targetPos) {
     active: true
   };
 
-  const modeLabel = mode === 'major' ? '本適性への昇格' : '薄適性の新規習得';
+  const modeLabel = mode === 'major' ? '本適性への昇格' : 'サブ適性の新規習得';
   addDailyLog(`【特訓開始】#${player.squadNumber || '-'} ${player.name} が [${normTarget}] の${modeLabel}トレーニングを開始しました！`);
   renderRoster();
   openPlayerProfileModal(playerId);
@@ -3707,7 +3707,7 @@ function acceptPendingMegaOffer(options = {}) {
         topic: '移籍成立 報告',
         title: `${offer.playerName} の完全移籍が成立しました`,
         soundKey: 'sfx_deal',
-        speech: `#${offer.squadNumber} ${offer.playerName} の ${offer.megaClubName} への売却手続きが完了し、総資金 +${formatMoney(netFee)} を入金しました。売却益のうち還元率 ${retPctText}（+${formatMoney(saleProceeds.addedTransferBudget)}）を移籍予算へ組み入れています。あわせてメンバー編成も再調整しました。`
+        speech: `#${offer.squadNumber} ${offer.playerName} の ${offer.megaClubName} への売却手続きが完了し、クラブ資金に +${formatMoney(netFee)} を入金しました。売却益のうち還元率 ${retPctText} の +${formatMoney(saleProceeds.addedTransferBudget)} を移籍予算へ組み入れています。あわせてメンバー編成も再調整しました。`
       };
     }
   }
@@ -3750,7 +3750,7 @@ function rejectPendingMegaOffer(options = {}) {
         topic: 'オファー拒否 報告',
         title: `${target.name} の残留が決定しました`,
         soundKey: 'ui_confirm',
-        speech: `${offer.megaClubName} からのオファー（${formatMoney(offer.offerAmount)}）を正式に辞退し、主力の残留にサポーターからも好感の声が集まっています（支持 ${fanDeltaText}）。なお本人側の次回契約要求週給は £${reqWage}k/週 に引き上がっております。`
+        speech: `${offer.megaClubName} からの ${formatMoney(offer.offerAmount)} のオファーを正式に辞退いたしました。主力の残留にサポーターからも好感の声が集まり、支持は ${fanDeltaText} となっております。なお本人側の次回契約要求週給は £${reqWage}k/週 に引き上がっております。`
       };
     }
   }
@@ -5300,7 +5300,7 @@ function buildWishModalDetailHtml(playerClub, wish) {
   if (playerClub) {
     const safeBudget = typeof getSafeTransferBudget === 'function' ? getSafeTransferBudget(playerClub) : (playerClub.funds || 0);
     rows.push(`<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">目標順位</span><span class="gm-modal-flat-val accent-green">${escapeCommHtml(playerClub.targetLabel || '上位進出')}</span></div>`);
-    rows.push(`<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">保有資金 / 安全移籍予算</span><span class="gm-modal-flat-val accent-gold mono">${formatMoney(playerClub.funds)} / ${formatMoney(safeBudget)}</span></div>`);
+    rows.push(`<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">クラブ資金 / 安全移籍予算</span><span class="gm-modal-flat-val accent-gold mono">${formatMoney(playerClub.funds)} / ${formatMoney(safeBudget)}</span></div>`);
   }
   if (wish && Array.isArray(wish.positions) && wish.positions.length > 0) {
     rows.push(`<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">監督補強希望 (${escapeCommHtml(wish.managerName || '監督')})</span><span class="gm-modal-flat-val" style="color:#38bdf8;">${escapeCommHtml(wish.positions.join('・'))}（布陣 ${escapeCommHtml(wish.formation || '4-3-3')}）</span></div>`);
@@ -5340,7 +5340,7 @@ function showSecretaryOnboardingBriefing(playerClub) {
         <span class="gm-modal-flat-val accent-green">${escapeCommHtml(playerClub.targetLabel || '上位進出')}</span>
       </div>
       <div class="gm-modal-flat-row">
-        <span class="gm-modal-flat-label">保有資金 / 安全移籍予算</span>
+        <span class="gm-modal-flat-label">クラブ資金 / 安全移籍予算</span>
         <span class="gm-modal-flat-val accent-gold mono">${formatMoney(playerClub.funds)} / ${formatMoney(safeBudget)}</span>
       </div>
       <div class="gm-modal-flat-row">
@@ -5349,7 +5349,7 @@ function showSecretaryOnboardingBriefing(playerClub) {
       </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">最優先業務 1</span>
-        <span class="gm-modal-flat-val">監督・コーチ陣の選任（本部タスク）</span>
+        <span class="gm-modal-flat-val">監督・コーチ陣の選任（業務一覧）</span>
       </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">最優先業務 2</span>
@@ -5357,7 +5357,7 @@ function showSecretaryOnboardingBriefing(playerClub) {
       </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">最優先業務 3</span>
-        <span class="gm-modal-flat-val">スタジアム選定・チケット・グッズ設定（本部タスク）</span>
+        <span class="gm-modal-flat-val">スタジアム選定・チケット・グッズ設定（業務一覧）</span>
       </div>
     </div>
   `;
@@ -5723,11 +5723,11 @@ const GM_GLOSSARY_DEFINITIONS = [
   {
     key: 'manager_trust',
     group: '監督・戦術',
-    title: '監督信頼度（現場信頼度）',
-    summary: '采配と補強への信頼がチームの力を引き出す',
+    title: '監督信頼度',
+    summary: '采配の尊重と補強への協力がチームの力を引き出す',
     rows: [
       { label: '上がる', text: '監督の得意陣形・得意戦術で勝つ。監督要望の補強、起用相談の承認、契約延長、面談での支持でも高まる' },
-      { label: '下がる', text: '得意と異なる陣形・戦術を強いて負ける。希望に沿わない補強・売却や意見の対立が続くと下がる' },
+      { label: '下がる', text: '業務一覧からの起用・戦術提案をGM権限で強行する。希望に沿わない補強・売却や意見の対立が続くと下がる' },
       { label: '影響', text: '80%以上で得意方針と一致した試合で攻守が噛み合う。40%未満で戦術が浸透せず不安定になり、10%以下で進退問題に発展' }
     ]
   },
@@ -7695,7 +7695,7 @@ function renderNegotiationModal() {
         </div>
         <div class="neg-slider-row">
           <input type="range" id="neg-salary-slider" class="neg-slider" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''}>
-          <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：£1K/週">
+          <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：£1k/週">
         </div>
       </div>
 
@@ -7749,7 +7749,7 @@ function renderNegotiationModal() {
         </div>
         <div class="neg-slider-row">
           <input type="range" id="neg-salary-slider" class="neg-slider" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''}>
-          <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：£1K/週">
+          <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：£1k/週">
         </div>
       </div>
 
@@ -7844,7 +7844,7 @@ function renderNegotiationModal() {
         </div>
         <div class="neg-slider-row">
           <input type="range" id="neg-salary-slider" class="neg-slider" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''}>
-          <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：£1K/週">
+          <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：£1k/週">
         </div>
         <div class="text-muted" style="font-size: 11px; display: flex; justify-content: flex-end;">
           <span>合流時期: <strong class="accent-green">来季7月1日付で合流</strong></span>
@@ -7887,7 +7887,7 @@ function renderNegotiationModal() {
         </div>
         <div class="neg-slider-row">
           <input type="range" id="neg-salary-slider" class="neg-slider" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''}>
-          <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：£1K/週">
+          <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：£1k/週">
         </div>
       </div>
 
@@ -7911,7 +7911,7 @@ function renderNegotiationModal() {
         </div>
         <div class="neg-slider-row">
           <input type="range" id="neg-fee-slider" class="neg-slider" min="${minFee}" max="${maxFee}" step="100" value="${session.offeredFee}" ${session.completed ? 'disabled' : ''}>
-          <input type="number" id="neg-fee-input" class="neg-num-input" min="${minFee}" max="${maxFee}" step="100" value="${session.offeredFee}" ${session.completed ? 'disabled' : ''} title="単位：£1K (1000 = £1.0M)">
+          <input type="number" id="neg-fee-input" class="neg-num-input" min="${minFee}" max="${maxFee}" step="100" value="${session.offeredFee}" ${session.completed ? 'disabled' : ''} title="単位：£1k (1000 = £1.0M)">
         </div>
       </div>
 
@@ -11617,7 +11617,7 @@ function promoteYouthCandidate(candidateId) {
   ensureValidSquadAndStarters(playerClub);
   gameState.youthCandidates.splice(idx, 1);
 
-  const msg = `【ユース昇格完了】${prospect.pos} ${prospect.name}（${prospect.age}歳 / OVR ${getPlayerOverallRating(prospect)}）とプロ契約（移籍金 £0・年俸 £800K）を締結しトップチームへ登録しました。`;
+  const msg = `【ユース昇格完了】${prospect.pos} ${prospect.name}（${prospect.age}歳 / OVR ${getPlayerOverallRating(prospect)}）とプロ契約（移籍金 £0・年俸 £800k）を締結しトップチームへ登録しました。`;
   gameState.facilityFeedback = msg;
   addDailyLog(msg);
   triggerYouthPromotionCinematic(playerClub, prospect, 4, prospect.wage);
@@ -11644,7 +11644,7 @@ function dismissYouthCandidate(candidateId) {
     playerClub.funds += 300;
   }
 
-  const msg = `【ユース昇格見送り】${prospect.pos} ${prospect.name}（${prospect.age}歳）のトップ昇格を見送り、他クラブ移籍に伴う育成補償金 +£300K を受領しました。`;
+  const msg = `【ユース昇格見送り】${prospect.pos} ${prospect.name}（${prospect.age}歳）のトップ昇格を見送り、他クラブ移籍に伴う育成補償金 +£300k を受領しました。`;
   gameState.facilityFeedback = msg;
   addDailyLog(msg);
   renderAll();
@@ -12667,7 +12667,7 @@ function startNextSeason() {
   if (openSponsorSlots.length > 0) {
     addDailyLog(`【スポンサー更改】新シーズン開幕に伴い、${openSponsorSlots.length}枠のスポンサー契約選定が可能になりました。`);
   }
-  addDailyLog('【興行計画】新シーズンのスタジアム・チケット・グッズ設定が本部の業務タスクに追加されました。');
+  addDailyLog('【興行計画】新シーズンのスタジアム・チケット・グッズ設定が本部の業務一覧に追加されました。');
   addDailyLog('【クラブデザイン】開幕戦前日まで今季のエンブレムおよび Home / Away ユニフォームをデザイン変更できます。');
   if (typeof captureMonthlyPlayerBaseline === 'function') {
     captureMonthlyPlayerBaseline();
@@ -14595,7 +14595,7 @@ function renderTacticalBoard() {
         ].filter(Boolean).join(' ');
 
         const fitBadgeHtml = starter.loanStatus?.isLoan ? '<span class="pitch-node-loan" title="レンタル加入選手">LOAN</span>' : '';
-        const capBadgeHtml = (playerClub.roles && playerClub.roles.captainId === starter.id) ? '<span class="pitch-node-cap" title="チームキャプテン">©</span>' : '';
+        const capBadgeHtml = (playerClub.roles && playerClub.roles.captainId === starter.id) ? '<span class="pitch-node-cap" title="主将">©</span>' : '';
         const isSusp = typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(starter, 'league');
         const suspBadgeHtml = isSusp ? '<span class="pitch-node-susp" title="累積警告/退場により出場停止">停</span>' : '';
         const intlBadgeHtml = starter.onIntlDuty ? '<span class="pitch-node-intl" title="代表招集中">代表</span>' : '';
@@ -14659,7 +14659,7 @@ function renderTacticalBoard() {
         ].filter(Boolean).join(' ');
 
         const fitBadgeHtml = starter.loanStatus?.isLoan ? '<span class="pitch-node-loan" title="レンタル加入選手">LOAN</span>' : '';
-        const capBadgeHtml = (playerClub.roles && playerClub.roles.captainId === starter.id) ? '<span class="pitch-node-cap" title="チームキャプテン">©</span>' : '';
+        const capBadgeHtml = (playerClub.roles && playerClub.roles.captainId === starter.id) ? '<span class="pitch-node-cap" title="主将">©</span>' : '';
         const isSusp = typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(starter, 'league');
         const suspBadgeHtml = isSusp ? '<span class="pitch-node-susp" title="累積警告/退場により出場停止">停</span>' : '';
         const intlBadgeHtml = starter.onIntlDuty ? '<span class="pitch-node-intl" title="代表招集中">代表</span>' : '';
@@ -15332,7 +15332,7 @@ function renderRoster() {
     let fitBadge = '';
     if (p.isStarter) {
       if (fitInfo.type === 'sub') {
-        fitBadge = '<span class="sub-badge badge-subpos" style="color:#38bdf8;border:none;background:none;">薄適性</span>';
+        fitBadge = '<span class="sub-badge badge-subpos" style="color:#38bdf8;border:none;background:none;">サブ適性</span>';
       } else if (fitInfo.type === 'semi') {
         fitBadge = '<span class="sub-badge badge-warn" style="color:#f1c40f;border:none;background:none;">近接</span>';
       } else if (fitInfo.type === 'out') {
@@ -17238,7 +17238,7 @@ function renderGmDuties() {
       badge: '推奨',
       title: `監督信頼低下（信頼度 ${lowTrustManager.trust}%）`,
       desc: `${lowTrustManager.name}監督との連携が低下中`,
-      warningText: '采配一任や監督人事の見直しが必要です',
+      warningText: '監督との信頼修復や監督人事の見直しが必要です',
       action: 'goto-pitch'
     };
   } else if (urgentExpiring.length > 0) {
@@ -17638,7 +17638,7 @@ function renderFinanceBudgetPanel() {
       <section class="finance-section">
         <div class="finance-section-head">
           <h3 class="finance-section-title">予算配分調整</h3>
-          <span class="finance-section-note mono">£52K ＝ £1K/週</span>
+          <span class="finance-section-note mono">£52k ＝ £1k/週</span>
         </div>
 
         <div class="finance-rebalance-grid finance-rebalance-stack">
@@ -20415,7 +20415,7 @@ function openPlayerProfileModal(playerId) {
     if (p.positionTraining && p.positionTraining.active && p.positionTraining.targetPos) {
       const tPos = p.positionTraining.targetPos;
       const mode = p.positionTraining.mode || 'sub';
-      const modeText = mode === 'major' ? '本適性へ昇格' : '薄適性を習得';
+      const modeText = mode === 'major' ? '本適性へ昇格' : 'サブ適性を習得';
       const prog = Math.min(100, Math.round(p.positionTraining.progress || 0));
       trainingSectionHtml = `
         <div class="ui-kv-row">
@@ -20458,7 +20458,7 @@ function openPlayerProfileModal(playerId) {
       }
       if (newSubCandidates.length > 0) {
         optionsHtml += `<optgroup label="近接ポジションを新規習得">` +
-          newSubCandidates.map(pos => `<option value="${pos}">薄適性習得: ${getPosDisplay(pos)}</option>`).join('') +
+          newSubCandidates.map(pos => `<option value="${pos}">サブ適性習得: ${getPosDisplay(pos)}</option>`).join('') +
           `</optgroup>`;
       }
 
@@ -25919,7 +25919,7 @@ function openInitialStaffSetupModal(club, options = {}) {
       }).join('');
 
       body.innerHTML = `
-        <div class="flat-section-label mono" style="margin-bottom:4px;">ヘッドコーチ（監督）</div>
+        <div class="flat-section-label mono" style="margin-bottom:4px;">監督</div>
         <div style="display: flex; flex-direction: column;">${managersHtml}</div>
       `;
       if (confirmBtn) confirmBtn.textContent = '次へ：コーチを選ぶ ▶';
@@ -27257,8 +27257,8 @@ function renderFixtureScoutingModal({ titleText, match, playerClub, oppClub, isH
   const myTac = normalizeTacticKey(playerClub.tactic);
   const oppTac = normalizeTacticKey(tacticKey);
   let adviceText = 'バランスの取れた布陣です。コンディションと連携度を重視して臨みましょう。';
-  if (oppTac === 'gegenpress') adviceText = '相手はハイプレスで消耗が激しい戦術です。カウンターや終盤の交代カードが有効です。';
-  else if (oppTac === 'possession') adviceText = '相手は中盤の支配に長けています。ゲーゲンプレスやダイレクトカウンターで隙を突くのが効果的です。';
+  if (oppTac === 'gegenpress') adviceText = '相手はゲーゲンプレスで消耗が激しい戦術です。カウンターや終盤の交代カードが有効です。';
+  else if (oppTac === 'possession') adviceText = '相手は中盤の支配に長けています。ゲーゲンプレスやカウンターで隙を突くのが効果的です。';
   else if (oppTac === 'parkthebus') adviceText = '相手は中央を固める徹底堅守です。ワイドアタックやセットプレーからの打開を狙いましょう。';
   else if (oppTac === 'counter') adviceText = '相手の鋭いカウンターに警戒が必要です。ポゼッションで主導権を握り被カウンター機会を減らしましょう。';
   else if (oppTac === 'wingplay') adviceText = '両翼からのクロス攻撃が主軸です。SBの守備力とCBの空中戦が鍵になります。';
@@ -29747,7 +29747,7 @@ function buildManagerConsultation(club) {
       const cOvr = getPlayerOverallRating(candidate);
       const tOvr = getPlayerOverallRating(troubledStarter);
       const fitInfo = getPositionFitInfo(candidate, slotPos);
-      const fitLabel = fitInfo.type === 'main' ? '本職適性' : 'サブ適性';
+      const fitLabel = fitInfo.type === 'main' ? '本適性' : 'サブ適性';
       const reasonTxt = (troubledStarter.fatigue || 0) >= 45
         ? '連戦による疲労が抜けていない'
         : `${slotPos} での起用に無理がある`;
@@ -29758,7 +29758,7 @@ function buildManagerConsultation(club) {
         senderName: `${mgr.name} 監督`,
         topic: '起用法相談',
         title: `${mgr.name}監督：スタメン起用の見直し提案`,
-        speech: pickRoleDialogueText('manager', 'consult_troubled_starter', { outName: troubledStarter.fullName || troubledStarter.name, reasonTxt, slotPos, inName: candidate.fullName || candidate.name, inPos: candidate.pos }, `GM、次戦に向けて相談がある。${troubledStarter.fullName || troubledStarter.name} は${reasonTxt}ため、${slotPos} に対応できる ${candidate.fullName || candidate.name}（${candidate.pos}）を先発に抜擢させてくれないか。`),
+        speech: pickRoleDialogueText('manager', 'consult_troubled_starter', { outName: troubledStarter.fullName || troubledStarter.name, reasonTxt, slotPos, inName: candidate.fullName || candidate.name, inPos: candidate.pos }, `GM、次戦に向けて相談がある。${troubledStarter.fullName || troubledStarter.name} は${reasonTxt}ため、${slotPos} に対応できる ${candidate.pos} の ${candidate.fullName || candidate.name} を先発に抜擢させてくれないか。`),
         dutyTitle: `${mgr.name}監督の起用法相談`,
         dutyDesc: `${candidate.name} の先発抜擢について回答待ち`,
         outPlayerId: troubledStarter.id,
@@ -29800,7 +29800,7 @@ function buildManagerConsultation(club) {
         senderName: `${mgr.name} 監督`,
         topic: '起用法相談',
         title: `${mgr.name}監督：不振選手の先発入れ替え提案`,
-        speech: pickRoleDialogueText('manager', 'consult_slump_starter', { outName: slumping.fullName || slumping.name, avgStr, form: slumpPerf.form, slotPos, inName: candidate.fullName || candidate.name }, `GM、直近の試合で ${slumping.fullName || slumping.name}（直近平均 ${avgStr} / 調子 ${slumpPerf.form}）のパフォーマンスが上がってきていない。一度先発から外して、${slotPos} をこなせる ${candidate.fullName || candidate.name} にチャンスを与えたいのだがどうだろうか。`),
+        speech: pickRoleDialogueText('manager', 'consult_slump_starter', { outName: slumping.fullName || slumping.name, avgStr, form: slumpPerf.form, slotPos, inName: candidate.fullName || candidate.name }, `GM、直近の試合で ${slumping.fullName || slumping.name} は直近平均 ${avgStr}・調子 ${slumpPerf.form} とパフォーマンスが上がってきていない。一度先発から外して、${slotPos} をこなせる ${candidate.fullName || candidate.name} にチャンスを与えたいのだがどうだろうか。`),
         dutyTitle: `${mgr.name}監督の起用法相談`,
         dutyDesc: `${slumping.name} と ${candidate.name} の入れ替え相談`,
         outPlayerId: slumping.id,
@@ -32216,7 +32216,7 @@ function submitGmTacticalProposal(formationOverride = null, tacticOverride = nul
         speaker: mgrSpeaker,
         topic: 'GM戦術提案への回答',
         title: `${mgr.name}監督：変更提案を承認`,
-        speech: `GMのご提案に同意します。${evalRes.reasonText} 次戦に向けて ${nextForm}（${nextTacLabel}）でチームを仕上げます。`
+        speech: `GMのご提案に同意します。${evalRes.reasonText} 次戦に向けて ${nextForm}・${nextTacLabel} でチームを仕上げます。`
       });
     }
     return evalRes;
@@ -32231,7 +32231,7 @@ function submitGmTacticalProposal(formationOverride = null, tacticOverride = nul
         speaker: mgrSpeaker,
         topic: 'GM戦術提案への回答',
         title: `${mgr.name}監督：次戦1試合のみ試験採用`,
-        speech: `GM、${evalRes.reasonText} 完全に納得したわけではありませんが、次の1試合だけ ${nextForm}（${nextTacLabel}）で戦って手応えを確かめましょう。`
+        speech: `GM、${evalRes.reasonText} 完全に納得したわけではありませんが、次の1試合だけ ${nextForm}・${nextTacLabel} で戦って手応えを確かめましょう。`
       });
     }
     return evalRes;
@@ -32320,7 +32320,7 @@ function renderGmLineupProposalPreview(refreshInOptions = false) {
   const inPerf = getPlayerRecentPerfSummary(inP);
   const outFit = getPositionFitInfo(outP, slotPos);
   const inFit = getPositionFitInfo(inP, slotPos);
-  const fitLabel = (f) => f.type === 'main' ? '本職' : (f.type === 'sub' ? 'サブ適性' : '適性外');
+  const fitLabel = (f) => f.type === 'main' ? '本適性' : (f.type === 'sub' ? 'サブ適性' : '適性外');
 
   compareEl.innerHTML = `
     <div class="gm-prop-compare-row">
@@ -43296,7 +43296,7 @@ function resolveRetirementConsultationDecision(playerId, decision, forceOutcome 
 
   if (decision === 'defer') {
     if (typeof addDailyLog === 'function') {
-      addDailyLog(`【進退相談・保留】${p.name} の引退相談を一旦保留にしました。本部タスクから再確認できます。`);
+      addDailyLog(`【進退相談・保留】${p.name} の引退相談を一旦保留にしました。業務一覧から再確認できます。`);
     }
     if (typeof renderAll === 'function') renderAll();
     if (typeof saveGameToStorage === 'function') saveGameToStorage(false);
