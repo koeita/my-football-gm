@@ -43755,6 +43755,8 @@ function initMobileSubtabSwipeGestures() {
   let isTracking = false;
 
   function isBlockingOverlayOpen() {
+    const appContainer = document.getElementById('app-container');
+    if (appContainer && appContainer.classList.contains('app-hidden')) return true;
     if (document.body.classList.contains('modal-open')) return true;
     if (document.body.classList.contains('is-tactical-dragging')) return true;
     if (document.querySelector('.modal-overlay:not(.hidden), #gm-modal-overlay:not(.hidden)')) return true;
@@ -43805,12 +43807,19 @@ function initMobileSubtabSwipeGestures() {
     const cfg = TAB_SUBTAB_SWIPE_MAP[activeTab];
     if (!cfg) return;
 
-    const target = e.target;
+    const rawTarget = e.target;
+    const target = (rawTarget && rawTarget.nodeType === 3) ? rawTarget.parentElement : rawTarget;
     if (!target || !target.closest) return;
     if (target.closest('input, select, textarea, [role="slider"], .commercial-price-range, .tab-nav, .status-header')) return;
 
-    const viewEl = target.closest(`#view-${activeTab}`);
-    if (!viewEl || viewEl.classList.contains('hidden')) return;
+    const activeView = document.getElementById(`view-${activeTab}`);
+    if (!activeView || activeView.classList.contains('hidden')) return;
+
+    const isInsideActiveView = Boolean(target.closest(`#view-${activeTab}`));
+    const isBlankMargin = target === document.body
+      || target === document.documentElement
+      || (target.classList && target.classList.contains('app-container'));
+    if (!isInsideActiveView && !isBlankMargin) return;
 
     const touch = e.touches[0];
     // 作戦ボードでは選手ドラッグ操作および右端からの控え選手ドロワー展開スワイプを優先
@@ -43818,7 +43827,8 @@ function initMobileSubtabSwipeGestures() {
       if (touch.clientX > window.innerWidth - 70 || target.closest('#btn-open-bench-sheet, #tactical-side-column, .pitch-node, .bench-sub-item')) return;
     }
 
-    if (hasHorizontallyScrollableAncestor(target, viewEl)) return;
+    const isEmptyMessageArea = Boolean(target.closest('.empty-log-message'));
+    if (isInsideActiveView && !isEmptyMessageArea && hasHorizontallyScrollableAncestor(target, activeView)) return;
 
     startX = touch.clientX;
     startY = touch.clientY;
