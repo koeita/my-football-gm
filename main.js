@@ -3874,6 +3874,9 @@ function presentPlayerInjuryReportModal(playerClub, victim, injurySpec, options 
   const isStarterText = victim.isStarter ? '主力先発' : '控え登録';
 
   const detailHtml = `
+    <div class="event-modal-hero-visual">
+      <img src="assets/images/ui/event_medical.webp" alt="クラブメディカルルーム" loading="lazy">
+    </div>
     <div class="gm-modal-flat-list">
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">負傷選手</span>
@@ -4394,6 +4397,9 @@ function triggerYouthAwakeningEvent() {
       </div>`
     : '';
   const detailHtml = `
+    <div class="event-modal-hero-visual">
+      <img src="assets/images/ui/event_medical.webp" alt="クラブメディカルルーム" loading="lazy">
+    </div>
     <div class="gm-modal-flat-list">
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">対象選手</span>
@@ -4460,6 +4466,9 @@ function triggerSupporterPetitionEvent() {
     : `-${evScale.dropSup}人`;
 
   const detailHtml = `
+    <div class="event-modal-hero-visual">
+      <img src="assets/images/ui/event_medical.webp" alt="クラブメディカルルーム" loading="lazy">
+    </div>
     <div class="gm-modal-flat-list">
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">投資費用</span>
@@ -5325,6 +5334,9 @@ function showSecretaryOnboardingBriefing(playerClub) {
     : { pages: [`GM、${playerClub.name} の担当秘書 ${sec.name} です。まずはクラブ運営の基盤となる最優先業務をお進めください。`] };
 
   const detailHtml = `
+    <div class="event-modal-hero-visual">
+      <img src="assets/images/ui/event_medical.webp" alt="クラブメディカルルーム" loading="lazy">
+    </div>
     <div class="gm-modal-flat-list">
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">目標順位</span>
@@ -29043,6 +29055,9 @@ function openBoardCrisisModal() {
   `).join('');
 
   body.innerHTML = `
+    <div class="event-modal-hero-visual">
+      <img src="assets/images/ui/event_boardroom.webp" alt="クラブ役員会議室" loading="lazy">
+    </div>
     <p style="margin-bottom: 14px; line-height: 1.6;">
       理事会からの信頼度が限界値を下回り（<strong>${playerClub ? playerClub.boardConfidence : 0}%</strong>）、${playerClub ? playerClub.name : '現クラブ'} のGM解任が決定しました。<br />
       新天地（下部ディビジョンの再建オファー）を受けるか、キャリア終了を選べます。
@@ -42620,6 +42635,9 @@ function openRetirementConsultationModal(playerId) {
   const wageNow = p.wage || Math.max(1, Math.round((p.salary || 0) / 52));
 
   const detailHtml = `
+    <div class="event-modal-hero-visual">
+      <img src="assets/images/ui/event_medical.webp" alt="クラブメディカルルーム" loading="lazy">
+    </div>
     <div class="gm-modal-flat-list">
       <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">選手・能力</span><span class="gm-modal-flat-val mono">${escapeCommHtml(p.pos)} #${p.squadNumber || '-'} ${escapeCommHtml(p.fullName || p.name)} / OVR ${ovr}</span></div>
       <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">年齢・残契約</span><span class="gm-modal-flat-val mono">${p.age}歳 / 残${p.contractYears || 0}年 (${formatWage(wageNow)})</span></div>
