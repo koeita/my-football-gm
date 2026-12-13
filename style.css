@@ -5055,8 +5055,6 @@ body.modal-open .tab-view {
 }
 
 body.modal-open .tab-nav,
-body.modal-open .header-nav-sticky-wrapper,
-body.modal-open .status-header,
 body:has(.modal-overlay:not(.hidden)) .tab-nav {
   display: none !important;
 }
@@ -30625,6 +30623,65 @@ button.hof-record-name {
   line-height: 1.5;
 }
 
+.comm-ov-merch-list.is-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px 10px;
+}
+
+.comm-ov-merch-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 1px 0;
+}
+
+.comm-ov-merch-thumb {
+  width: 30px;
+  height: 30px;
+  border-radius: 5px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: #13181d;
+}
+
+.comm-ov-merch-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.comm-ov-merch-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+  gap: 1px;
+}
+
+.comm-ov-merch-name {
+  font-size: 11px;
+  color: #cbd5e1;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.comm-ov-merch-sub {
+  font-size: 10px;
+  color: #8b949e;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.comm-ov-merch-empty {
+  color: #8b949e;
+}
+
 .commercial-setup-modal-card {
   max-width: 920px;
   width: calc(100% - 20px);
@@ -33755,7 +33812,9 @@ body::-webkit-scrollbar,
     align-items: flex-end !important;
     justify-content: center !important;
     padding: max(var(--safe-top), 44px) 0 0 0 !important;
-    transition: background-color 0.16s ease-out, backdrop-filter 0.16s ease-out;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    transition: background-color 0.16s ease-out;
   }
 
   #info-popup-modal .modal-card,
@@ -33813,9 +33872,9 @@ body::-webkit-scrollbar,
   .modal-overlay.is-bottomsheet-closing {
     pointer-events: none !important;
     background-color: rgba(10, 12, 16, 0) !important;
-    backdrop-filter: blur(0px) !important;
-    -webkit-backdrop-filter: blur(0px) !important;
-    transition: background-color 0.16s ease-out, backdrop-filter 0.16s ease-out !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    transition: background-color 0.16s ease-out !important;
   }
 
   /* iOS Safari で固定ヘッダー/タブ領域の縦スワイプをブラウザに奪われないよう touch-action: none を適用 */
