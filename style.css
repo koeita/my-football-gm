@@ -31246,6 +31246,40 @@ button.hof-record-name {
   gap: 8px 12px;
 }
 
+.board-readonly-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.board-readonly-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.board-readonly-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.board-readonly-val {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+.board-readonly-val.accent-green {
+  color: var(--accent-green);
+}
+
 .board-tactic-select-wrap {
   display: inline-flex;
   align-items: center;
@@ -31321,8 +31355,17 @@ button.hof-record-name {
 
 @media (max-width: 768px) {
   .tactical-header-titles {
-    width: 100% !important;
-    justify-content: space-between !important;
+    width: auto !important;
+    justify-content: flex-start !important;
+  }
+  .board-readonly-meta {
+    gap: 10px;
+  }
+  .board-readonly-label {
+    font-size: 10.5px;
+  }
+  .board-readonly-val {
+    font-size: 12px;
   }
   .formation-selector-wrap {
     display: grid !important;
@@ -31390,8 +31433,11 @@ button.hof-record-name {
   }
   body[data-active-tab="roster"][data-roster-subtab="board"] .tactical-panel-header {
     flex-shrink: 0 !important;
-    padding: 4px 6px !important;
-    gap: 4px !important;
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    padding: 6px 10px !important;
+    gap: 8px !important;
   }
   body[data-active-tab="roster"][data-roster-subtab="board"] #btn-auto-optimal-lineup,
   body[data-active-tab="roster"][data-roster-subtab="board"] .btn-manager-delegation,

@@ -1166,7 +1166,7 @@ function loadGameFromStorage(targetSlot = null) {
         gameState.paidPayrollWeeks = 0;
       }
     }
-    gameState.managerDelegationEnabled = state.managerDelegationEnabled === undefined ? true : Boolean(state.managerDelegationEnabled);
+    gameState.managerDelegationEnabled = true;
     gameState.pendingManagerCrisis = false;
     gameState.isSimulating = false;
     gameState.isAdvancingCalendar = false;

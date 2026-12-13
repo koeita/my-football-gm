@@ -378,9 +378,9 @@ function applyPromisedNextMatchSwaps(club) {
 }
 
 function applyManagerPreMatchDelegation(club, syncPhilosophy = true) {
-  if (!club || !club.manager) return;
+  if (!club) return;
   const mgr = club.manager;
-  if (syncPhilosophy) {
+  if (mgr && syncPhilosophy) {
     if (mgr.preferredFormation && FORMATIONS[mgr.preferredFormation]) {
       club.formation = mgr.preferredFormation;
     }

@@ -5,52 +5,32 @@
 
 
 /**
- * 監督への「采配一任（戦術同期＋毎試合疲労ローテーション）」ON/OFF切り替え
+ * 監督への「采配一任（戦術同期＋毎試合疲労ローテーション）」同期処理
+ * ※トグル廃止に伴い常時ONを維持する
  */
 function toggleManagerDelegation(forceValue = null) {
   if (gameState.isGameOver || gameState.isSimulating) return;
   const playerClub = getPlayerClub();
   if (!playerClub) return;
 
-  if (!playerClub.manager) {
-    gameState.managerDelegationEnabled = false;
-    if (typeof showToast === 'function') {
-      showToast('現在監督が空席のため、采配一任は利用できません', 'warn');
-    }
-    syncManagerDelegationButtonUI();
-    return;
-  }
-
-  const nextState = typeof forceValue === 'boolean' ? forceValue : !gameState.managerDelegationEnabled;
-  gameState.managerDelegationEnabled = nextState;
-
-  if (nextState) {
+  gameState.managerDelegationEnabled = true;
+  if (playerClub.manager) {
     applyManagerPreMatchDelegation(playerClub, true);
   }
-
   syncManagerDelegationButtonUI();
   renderAll();
 }
 
 function syncManagerDelegationButtonUI() {
-  const isOn = Boolean(gameState.managerDelegationEnabled);
-  ['btn-toggle-manager-delegation', 'btn-precheck-toggle-delegation'].forEach(id => {
-    const btn = document.getElementById(id);
-    if (!btn) return;
-    btn.classList.toggle('is-active', isOn);
-    btn.setAttribute('aria-checked', isOn ? 'true' : 'false');
-  });
+  gameState.managerDelegationEnabled = true;
 }
 
 
 /**
- * GMが手動で陣形・戦術・選手交代を行った際、一任モードからGM介入モードへ自動移行する
+ * 現場采配は監督へ常時一任のため、一任モード解除は行わない
  */
 function notifyGmManualIntervention(reasonLabel = '') {
-  if (!gameState.managerDelegationEnabled) return;
-  gameState.managerDelegationEnabled = false;
-  syncManagerDelegationButtonUI();
-  addDailyLog(`手動変更${reasonLabel ? `（${reasonLabel}）` : ''}により「監督一任」を解除し、GM介入モードへ移行しました。`);
+  return;
 }
 
 /**
@@ -104,7 +84,7 @@ function checkAndShowManagerTrustCrisis() {
             gameState.freeManagers.push(mgr);
           }
           club.manager = null;
-          gameState.managerDelegationEnabled = false;
+          gameState.managerDelegationEnabled = true;
           addDailyLog(`【双方合意退任】戦術方針の相違により、${oldName}監督が違約金なしで退任しました（経営 > 監督・指導陣）。`);
           renderAll();
           if (typeof showConsultationReplyModal === 'function') {
@@ -440,19 +420,10 @@ function cancelPlayerPositionTraining(playerId) {
 }
 
 /**
- * ユーザーが作戦ボードの「おまかせ最適編成」を押した際の処理
+ * 作戦ボードは監督専任のため、GM側からの手動最適編成は無効
  */
 function applyAutoOptimalLineup() {
-  if (gameState.isGameOver || gameState.isSimulating) return;
-  const playerClub = getPlayerClub();
-  if (!playerClub) return;
-
-  optimizeClubStarters(playerClub);
-  renderRoster();
-  const btn = document.getElementById('btn-auto-optimal-lineup');
-  if (btn && typeof btn.blur === 'function') {
-    btn.blur();
-  }
+  return;
 }
 
 /**
@@ -11784,314 +11755,49 @@ function setTeamTactic(tacticKey) {
 }
 
 /**
- * クラブのフォーメーション（全8種）を切り替える
+ * クラブのフォーメーション切替（作戦ボードは監督専任のためGM側からの手動変更は無効）
  */
 function setClubFormation(formationKey) {
-  if (gameState.isGameOver || gameState.isSimulating) return;
-
-  const playerClub = getPlayerClub();
-  if (!playerClub || !FORMATIONS[formationKey]) return;
-
-  if (playerClub.formation !== formationKey) {
-    notifyGmManualIntervention('陣形変更');
-  }
-  playerClub.formation = formationKey;
-  gameState.selectedSlotIndex = null;
-  gameState.selectedPlayerId = null;
-
-  // 現在のスタメン11名を新しいフォーメーションの11スロットに適性優先で再配置
-  assignStartersToFormationSlots(playerClub, true);
-  renderRoster();
+  return;
 }
 
 /**
- * 作戦ボード（ピッチ）上のスロットノードをクリックした際の処理
- */
-/**
- * 2つのスタメン枠の選手同士をスワップする
+ * 2つのスタメン枠の選手同士をスワップする（作戦ボードは監督専任のため無効）
  */
 function swapStarterSlots(slotIndexA, slotIndexB) {
-  if (gameState.isGameOver || gameState.isSimulating) return;
-  const playerClub = getPlayerClub();
-  if (!playerClub) return;
-
-  const formationDef = getClubFormationDef(playerClub);
-  const slotDefA = formationDef.slots[slotIndexA];
-  const slotDefB = formationDef.slots[slotIndexB];
-  if (!slotDefA || !slotDefB) return;
-
-  const starterA = playerClub.players.find(p => p.isStarter && p.slotIndex === slotIndexA);
-  const starterB = playerClub.players.find(p => p.isStarter && p.slotIndex === slotIndexB);
-
-  if (starterA && starterB) {
-    notifyGmManualIntervention('配置変更');
-    starterA.slotIndex = slotIndexB;
-    starterA.assignedPos = slotDefB.pos;
-    starterB.slotIndex = slotIndexA;
-    starterB.assignedPos = slotDefA.pos;
-    if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_confirm');
-  }
-  gameState.selectedSlotIndex = null;
-  gameState.selectedPlayerId = null;
-  renderRoster();
+  return;
 }
 
 function handlePitchNodeClick(slotIndex) {
-  if (gameState.isGameOver || gameState.isSimulating) return;
-
-  const playerClub = getPlayerClub();
-  const formationDef = getClubFormationDef(playerClub);
-  const slotDef = formationDef.slots[slotIndex];
-  if (!slotDef) return;
-
-  const clickedStarter = playerClub.players.find(p => p.isStarter && p.slotIndex === slotIndex);
-
-  if (gameState.selectedSlotIndex === null) {
-    gameState.selectedSlotIndex = slotIndex;
-    gameState.selectedPlayerId = clickedStarter ? clickedStarter.id : null;
-    renderRoster();
-    return;
-  }
-
-  if (gameState.selectedSlotIndex === slotIndex) {
-    gameState.selectedSlotIndex = null;
-    gameState.selectedPlayerId = null;
-    renderRoster();
-    return;
-  }
-
-  // 既に別のピッチ枠が選択されていた場合、2つのスタメン枠の選手同士をスワップ
-  const prevSlotIndex = gameState.selectedSlotIndex;
-  const prevSlotDef = formationDef.slots[prevSlotIndex];
-  const prevStarter = playerClub.players.find(p => p.isStarter && p.slotIndex === prevSlotIndex);
-
-  if (prevStarter && clickedStarter && prevSlotDef) {
-    notifyGmManualIntervention('配置変更');
-    prevStarter.slotIndex = slotIndex;
-    prevStarter.assignedPos = slotDef.pos;
-    clickedStarter.slotIndex = prevSlotIndex;
-    clickedStarter.assignedPos = prevSlotDef.pos;
-    if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_confirm');
-  }
-
-  gameState.selectedSlotIndex = null;
-  gameState.selectedPlayerId = null;
-  renderRoster();
+  return;
 }
 
 /**
- * ベンチ選手を指定スロット（または最適枠）のスタメンとワンクリックで交代する
- */
-/**
- * 控え選手とベンチ外選手、または控え同士の枠を入れ替える
+ * 控え選手とベンチ外選手、または控え同士の枠を入れ替える（作戦ボードは監督専任のため無効）
  */
 function swapBenchOrReservePlayers(playerAId, playerBId) {
-  if (gameState.isGameOver || gameState.isSimulating) return;
-  const playerClub = getPlayerClub();
-  if (!playerClub) return;
-
-  const pA = playerClub.players.find(p => p && p.id === playerAId && !p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
-  const pB = playerClub.players.find(p => p && p.id === playerBId && !p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
-  if (!pA || !pB) return;
-
-  const aInj = typeof isPlayerInjured === 'function' ? isPlayerInjured(pA) : ((pA.injuryDays || 0) > 0 || (pA.injuryWeeks || 0) > 0);
-  const bInj = typeof isPlayerInjured === 'function' ? isPlayerInjured(pB) : ((pB.injuryDays || 0) > 0 || (pB.injuryWeeks || 0) > 0);
-  if ((aInj && pB.isBench === true) || (bInj && pA.isBench === true)) {
-    const blocked = aInj && pB.isBench === true ? pA : pB;
-    const dur = typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(blocked) : '';
-    const diag = blocked.injuryType || '負傷';
-    if (typeof showToast === 'function') {
-      showToast(`${blocked.name}は${diag}で離脱中（${dur}）のためベンチ登録できません。`, 'warning');
-    }
-    if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_cancel');
-    return;
-  }
-
-  const tempBench = pA.isBench;
-  pA.isBench = pB.isBench;
-  pB.isBench = tempBench;
-
-  ensureValidSquadAndStarters(playerClub);
-  if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_confirm');
-  renderRoster();
+  return;
 }
 
 /**
- * ベンチ選手を指定スロット（または最適枠）のスタメンとワンクリックで交代する
+ * ベンチ選手を指定スロットのスタメンと交代する（作戦ボードは監督専任のため無効）
  */
 function substituteBenchPlayerToSlot(benchPlayerId, targetSlotIndex = null) {
-  if (gameState.isGameOver || gameState.isSimulating) return;
-
-  const playerClub = getPlayerClub();
-  const benchPlayer = playerClub.players.find(p => p && p.id === benchPlayerId && !p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
-  if (!benchPlayer) return;
-  const benchInjured = typeof isPlayerInjured === 'function' ? isPlayerInjured(benchPlayer) : ((benchPlayer.injuryDays || 0) > 0 || (benchPlayer.injuryWeeks || 0) > 0);
-  if (benchInjured) {
-    const dur = typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(benchPlayer) : '';
-    const diag = benchPlayer.injuryType || '負傷';
-    if (typeof showToast === 'function') {
-      showToast(`${benchPlayer.name}は${diag}で離脱中（${dur}）のため試合に出場できません。`, 'warning');
-    }
-    if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_cancel');
-    return;
-  }
-
-  const formationDef = getClubFormationDef(playerClub);
-  const resolvedSlotIdx = targetSlotIndex !== null ? targetSlotIndex : gameState.selectedSlotIndex;
-
-  if (resolvedSlotIdx !== null && formationDef.slots[resolvedSlotIdx]) {
-    const slotDef = formationDef.slots[resolvedSlotIdx];
-    const currentStarter = playerClub.players.find(p => p.isStarter && p.slotIndex === resolvedSlotIdx);
-    const incomingWasOnBench = benchPlayer.isBench !== false;
-
-    if (currentStarter) {
-      currentStarter.isStarter = false;
-      currentStarter.isBench = incomingWasOnBench;
-      currentStarter.slotIndex = null;
-      currentStarter.assignedPos = null;
-    }
-
-    benchPlayer.isStarter = true;
-    benchPlayer.isBench = false;
-    benchPlayer.slotIndex = resolvedSlotIdx;
-    benchPlayer.assignedPos = slotDef.pos;
-    notifyGmManualIntervention('選手起用');
-
-    gameState.selectedSlotIndex = null;
-    gameState.selectedPlayerId = null;
-    ensureValidSquadAndStarters(playerClub);
-    if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_confirm');
-    renderRoster();
-    return;
-  }
-
-  // スロット未選択時は適性枠または実効OVRが最も低いフィールド枠と交代
-  togglePlayerStarter(benchPlayerId);
+  return;
 }
 
 /**
- * スタメン選手の配置枠（assignedPos）をプルダウンで変更した際、該当枠のスタメンと入れ替える
+ * スタメン選手の配置枠変更（作戦ボードは監督専任のため無効）
  */
 function changeStarterAssignedPos(playerId, newSlotPos) {
-  if (gameState.isGameOver || gameState.isSimulating) return;
-
-  const playerClub = getPlayerClub();
-  if (!playerClub) return;
-  const target = playerClub.players.find(p => p.id === playerId && p.isStarter);
-  if (!target || !POS_ROLE_GROUP[newSlotPos]) return;
-
-  const formationDef = typeof getClubFormationDef === 'function' ? getClubFormationDef(playerClub) : null;
-  const slots = (formationDef && Array.isArray(formationDef.slots)) ? formationDef.slots : [];
-  if (slots.length > 0 && !slots.some(sl => sl && sl.pos === newSlotPos)) {
-    return;
-  }
-
-  const oldSlot = target.assignedPos || target.pos;
-  if (oldSlot === newSlotPos) return;
-
-  const swapPartner = playerClub.players.find(
-    p => p.isStarter && p.id !== target.id && (p.assignedPos || p.pos) === newSlotPos
-  );
-
-  if (swapPartner) {
-    const tempSlotIndex = target.slotIndex;
-    target.slotIndex = swapPartner.slotIndex;
-    swapPartner.slotIndex = tempSlotIndex;
-    swapPartner.assignedPos = oldSlot;
-  } else if (slots.length > 0) {
-    const occupiedIndices = new Set(
-      playerClub.players.filter(p => p.isStarter && p.id !== target.id && Number.isInteger(p.slotIndex)).map(p => p.slotIndex)
-    );
-    const openSlotIdx = slots.findIndex((sl, idx) => sl && sl.pos === newSlotPos && !occupiedIndices.has(idx));
-    if (openSlotIdx === -1) return;
-    target.slotIndex = openSlotIdx;
-  } else {
-    return;
-  }
-  target.assignedPos = newSlotPos;
-  notifyGmManualIntervention('配置変更');
-
-  renderRoster();
+  return;
 }
 
 /**
- * スタメン / ベンチ切り替えボタンのクリック処理
+ * スタメン / ベンチ切り替え（作戦ボードは監督専任のため無効）
  */
 function togglePlayerStarter(playerId) {
-  if (gameState.isGameOver || gameState.isSimulating) return;
-
-  const playerClub = getPlayerClub();
-  const target = playerClub.players.find(p => p.id === playerId);
-  if (!target || target.isRetired || (target.loanStatus && target.loanStatus.isLoanOut)) return;
-
-  const targetInjured = typeof isPlayerInjured === 'function' ? isPlayerInjured(target) : ((target.injuryDays || 0) > 0 || (target.injuryWeeks || 0) > 0);
-  if (!target.isStarter && targetInjured) {
-    const dur = typeof formatPlayerInjuryDurationText === 'function' ? formatPlayerInjuryDurationText(target) : '';
-    const diag = target.injuryType || '負傷';
-    if (typeof showToast === 'function') {
-      showToast(`${target.name}は${diag}で離脱中（${dur}）のため先発起用できません。`, 'warning');
-    }
-    if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_cancel');
-    return;
-  }
-
-  const starters = playerClub.players.filter(p => p && p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
-  const bench = playerClub.players.filter(p => p && !p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
-  notifyGmManualIntervention('選手起用');
-
-  if (target.isStarter) {
-    if (bench.length === 0) return;
-    const slotToFill = target.assignedPos || target.pos;
-    const slotIdxToFill = target.slotIndex;
-    bench.sort((a, b) => {
-      const aInj = (typeof isPlayerInjured === 'function' ? isPlayerInjured(a) : ((a.injuryDays || 0) > 0 || (a.injuryWeeks || 0) > 0)) ? 1 : 0;
-      const bInj = (typeof isPlayerInjured === 'function' ? isPlayerInjured(b) : ((b.injuryDays || 0) > 0 || (b.injuryWeeks || 0) > 0)) ? 1 : 0;
-      if (aInj !== bInj) return aInj - bInj;
-      const aBench = a.isBench !== false ? 1 : 0;
-      const bBench = b.isBench !== false ? 1 : 0;
-      if (aBench !== bBench) return bBench - aBench;
-      const aMatch = (a.preferredPosition || a.pos) === slotToFill ? 1 : 0;
-      const bMatch = (b.preferredPosition || b.pos) === slotToFill ? 1 : 0;
-      if (aMatch !== bMatch) return bMatch - aMatch;
-      return getPlayerOverallRating(b) - getPlayerOverallRating(a);
-    });
-    const promoted = bench[0];
-    const promotedWasOnBench = promoted.isBench !== false;
-    promoted.isStarter = true;
-    promoted.isBench = false;
-    promoted.slotIndex = slotIdxToFill;
-    promoted.assignedPos = slotToFill;
-    target.isStarter = false;
-    target.isBench = promotedWasOnBench;
-    target.slotIndex = null;
-    target.assignedPos = null;
-  } else {
-    const prefPos = target.preferredPosition || target.pos;
-    let sameSlotStarters = starters.filter(s => (s.assignedPos || s.pos) === prefPos);
-    if (sameSlotStarters.length === 0) {
-      sameSlotStarters = starters.filter(s => (s.assignedPos || s.pos) !== 'GK');
-    }
-    if (sameSlotStarters.length > 0) {
-      sameSlotStarters.sort((a, b) => getEffectivePlayerRating(a) - getEffectivePlayerRating(b));
-      const demoted = sameSlotStarters[0];
-      const inheritedSlot = demoted.assignedPos || demoted.pos;
-      const inheritedSlotIdx = demoted.slotIndex;
-      const targetWasOnBench = target.isBench !== false;
-      demoted.isStarter = false;
-      demoted.isBench = targetWasOnBench;
-      demoted.slotIndex = null;
-      demoted.assignedPos = null;
-      target.isStarter = true;
-      target.isBench = false;
-      target.slotIndex = inheritedSlotIdx;
-      target.assignedPos = inheritedSlot;
-    }
-  }
-
-  gameState.selectedPlayerId = null;
-  gameState.selectedSlotIndex = null;
-  ensureValidSquadAndStarters(playerClub);
-  renderRoster();
+  return;
 }
 
 /**
@@ -14747,24 +14453,26 @@ function renderTacticalBoard() {
   const playerClub = getPlayerClub();
   if (!playerClub) return;
 
+  gameState.selectedSlotIndex = null;
+  gameState.selectedPlayerId = null;
   ensureValidSquadAndStarters(playerClub);
 
   const formationKey = playerClub.formation || '4-3-3';
   const formationDef = getClubFormationDef(playerClub);
+  const tacKey = typeof normalizeTacticKey === 'function'
+    ? normalizeTacticKey(playerClub.tactic || 'possession')
+    : (playerClub.tactic || 'possession');
+  const tacticLabel = typeof getManagerTacticLabel === 'function'
+    ? getManagerTacticLabel(tacKey)
+    : ((typeof TACTICS_DEFINITIONS !== 'undefined' && TACTICS_DEFINITIONS[tacKey]) ? TACTICS_DEFINITIONS[tacKey].name : tacKey);
 
-  document.querySelectorAll('#formation-btn-group .btn-formation').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.formation === formationKey);
-  });
-  const formationSelectMobile = document.getElementById('formation-select-mobile');
-  if (formationSelectMobile) {
-    formationSelectMobile.value = formationKey;
+  const boardFormationEl = document.getElementById('board-formation-display');
+  if (boardFormationEl) {
+    boardFormationEl.textContent = formationDef.name;
   }
-  const tacticSelectBoard = document.getElementById('tactic-select-board');
-  if (tacticSelectBoard) {
-    const tacKey = typeof normalizeTacticKey === 'function'
-      ? normalizeTacticKey(playerClub.tactic || 'possession')
-      : (playerClub.tactic || 'possession');
-    tacticSelectBoard.value = tacKey;
+  const boardTacticEl = document.getElementById('board-tactic-display');
+  if (boardTacticEl) {
+    boardTacticEl.textContent = tacticLabel;
   }
 
   const formationLabelEl = document.getElementById('roster-formation-label');
@@ -14877,7 +14585,7 @@ function renderTacticalBoard() {
         const injuryOverlayHtml = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(starter, 'overlay') : '';
 
         return `
-          <div class="${nodeClasses}" data-slot-index="${sl.slotIndex}" data-player-id="${starter.id}" style="left: ${sl.x}%; top: ${sl.y}%;" title="ドラッグで選手交代 / タップで詳細プロフィール表示">
+          <div class="${nodeClasses}" data-slot-index="${sl.slotIndex}" data-player-id="${starter.id}" style="left: ${sl.x}%; top: ${sl.y}%;" title="タップで詳細プロフィール表示">
             <div class="pitch-node-avatar-wrap">
               ${getPlayerAvatarHtml(starter, playerClub, 'pitch-node-avatar', 48)}
               ${injuryOverlayHtml}
@@ -14963,7 +14671,7 @@ function renderTacticalBoard() {
         const intlBadgeHtml = bp.onIntlDuty ? '<span class="pitch-node-intl" title="代表招集中">代表</span>' : '';
 
         return `
-          <div class="pitch-node pos-group-${roleGroup} bench-sub-item ${itemClass} ${bpInjured ? 'is-injured' : ''}" data-player-id="${bp.id}" title="${bpInjured ? '負傷離脱中のため出場不可' : 'ドラッグまたはクリックで選手交代'}">
+          <div class="pitch-node pos-group-${roleGroup} bench-sub-item ${itemClass} ${bpInjured ? 'is-injured' : ''}" data-player-id="${bp.id}" title="${bpInjured ? '負傷離脱中 · タップで詳細プロフィール表示' : 'タップで選手詳細プロフィールを表示'}">
             <div class="pitch-node-avatar-wrap">
               ${getPlayerAvatarHtml(bp, playerClub, 'pitch-node-avatar', 48)}
               ${injuryOverlayHtml}
@@ -15020,7 +14728,7 @@ function renderTacticalBoard() {
         const intlBadgeHtml = bp.onIntlDuty ? '<span class="pitch-node-intl" title="代表招集中">代表</span>' : '';
 
         return `
-          <div class="pitch-node pos-group-${roleGroup} bench-sub-item ${bpInjured ? 'is-injured' : ''}" data-player-id="${bp.id}" title="${bpInjured ? '負傷離脱中のため出場不可' : 'ドラッグまたはクリックで選手交代'}">
+          <div class="pitch-node pos-group-${roleGroup} bench-sub-item ${bpInjured ? 'is-injured' : ''}" data-player-id="${bp.id}" title="${bpInjured ? '負傷離脱中 · タップで詳細プロフィール表示' : 'タップで選手詳細プロフィールを表示'}">
             <div class="pitch-node-avatar-wrap">
               ${getPlayerAvatarHtml(bp, playerClub, 'pitch-node-avatar', 48)}
               ${injuryOverlayHtml}
@@ -15097,7 +14805,7 @@ function renderTacticalBoard() {
         const intlBadgeHtml = rp.onIntlDuty ? '<span class="pitch-node-intl" title="代表招集中">代表</span>' : '';
 
         return `
-          <div class="pitch-node pos-group-${roleGroup} bench-sub-item reserve-node ${fitClass} ${rpInjured ? 'is-injured' : ''}" data-player-id="${rp.id}" title="${rpInjured ? '負傷離脱中のため出場不可' : 'ドラッグまたはクリックで選手交代'}">
+          <div class="pitch-node pos-group-${roleGroup} bench-sub-item reserve-node ${fitClass} ${rpInjured ? 'is-injured' : ''}" data-player-id="${rp.id}" title="${rpInjured ? '負傷離脱中 · タップで詳細プロフィール表示' : 'タップで選手詳細プロフィールを表示'}">
             <div class="pitch-node-avatar-wrap">
               ${getPlayerAvatarHtml(rp, playerClub, 'pitch-node-avatar', 48)}
               ${injuryOverlayHtml}
@@ -22305,8 +22013,9 @@ function initTacticalDragAndDrop() {
     return null;
   }
 
-  // Pointer Down
+  // Pointer Down（作戦ボードは監督専任・閲覧専用のためドラッグ交代は無効）
   document.addEventListener('pointerdown', (e) => {
+    return;
     const rosterView = document.getElementById('view-roster');
     if (!rosterView || rosterView.classList.contains('hidden')) return;
 
@@ -22948,48 +22657,7 @@ function initGame() {
     });
   });
 
-  // フォーメーション選択ボタン（4-3-3 / 4-2-3-1 / 4-4-2 / 3-5-2）
-  const formationBtnGroup = document.getElementById('formation-btn-group');
-  if (formationBtnGroup) {
-    formationBtnGroup.addEventListener('click', (e) => {
-      const fBtn = e.target.closest('.btn-formation');
-      if (fBtn && fBtn.dataset.formation) {
-        setClubFormation(fBtn.dataset.formation);
-      }
-    });
-  }
-
-  // モバイル用フォーメーション変更セレクト ＆ ボード戦術切替セレクト
-  const formationSelectMobile = document.getElementById('formation-select-mobile');
-  if (formationSelectMobile) {
-    formationSelectMobile.addEventListener('change', (e) => {
-      if (e.target.value) {
-        setClubFormation(e.target.value);
-      }
-    });
-  }
-  const tacticSelectBoard = document.getElementById('tactic-select-board');
-  if (tacticSelectBoard) {
-    tacticSelectBoard.addEventListener('change', (e) => {
-      if (e.target.value) {
-        setTeamTactic(e.target.value);
-      }
-    });
-  }
-
-  // おまかせ最適編成ボタン ＆ 監督采配一任トグル
-  const btnAutoOptimal = document.getElementById('btn-auto-optimal-lineup');
-  if (btnAutoOptimal) {
-    btnAutoOptimal.addEventListener('click', () => {
-      applyAutoOptimalLineup();
-    });
-  }
-  const btnToggleDelegation = document.getElementById('btn-toggle-manager-delegation');
-  if (btnToggleDelegation) {
-    btnToggleDelegation.addEventListener('click', () => {
-      toggleManagerDelegation();
-    });
-  }
+  // 作戦ボードは監督専任・閲覧専用のため、陣形・戦術・一任トグル・おまかせ編成の操作バインドは廃止
 
   // 作戦ボード（ピッチ）および控え選手のカード全体タップで詳細プロフィール表示
   let justFinishedDragging = false;

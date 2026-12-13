@@ -657,46 +657,10 @@
           <div class="panel-header tactical-panel-header">
             <div class="tactical-header-titles">
               <h2 class="panel-title">作戦ボード</h2>
-              <button type="button" class="btn btn-auto-optimal mono" id="btn-auto-optimal-lineup" title="現在の陣形で疲労・適性を考慮したベストメンバーを1回自動選出">おまかせ最適編成</button>
-              <button type="button" class="btn-manager-delegation is-toggle-switch mono" id="btn-toggle-manager-delegation" role="switch" aria-checked="false" title="ONにすると監督の得意陣形・戦術へ同期し、毎試合の疲労ローテーションも監督に一任します">
-                <span class="delegation-toggle-label">監督一任</span>
-                <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
-              </button>
             </div>
-            <div class="formation-selector-wrap">
-              <span class="formation-selector-label mono">陣形:</span>
-              <div class="formation-btn-group formation-btn-group-pc" id="formation-btn-group" role="group" aria-label="フォーメーション選択">
-                <button type="button" class="btn btn-formation active mono" data-formation="4-3-3">4-3-3</button>
-                <button type="button" class="btn btn-formation mono" data-formation="4-2-3-1">4-2-3-1</button>
-                <button type="button" class="btn btn-formation mono" data-formation="4-4-2">4-4-2</button>
-                <button type="button" class="btn btn-formation mono" data-formation="3-5-2">3-5-2</button>
-                <button type="button" class="btn btn-formation mono" data-formation="3-4-3">3-4-3</button>
-                <button type="button" class="btn btn-formation mono" data-formation="5-3-2">5-3-2</button>
-                <button type="button" class="btn btn-formation mono" data-formation="4-1-2-3">4-1-2-3</button>
-                <button type="button" class="btn btn-formation mono" data-formation="4-3-1-2">4-3-1-2</button>
-              </div>
-              <div class="formation-select-wrap-mobile" id="formation-select-wrap-mobile">
-                <select class="formation-select-mobile mono" id="formation-select-mobile" aria-label="フォーメーション変更">
-                  <option value="4-3-3">陣形 4-3-3</option>
-                  <option value="4-2-3-1">陣形 4-2-3-1</option>
-                  <option value="4-4-2">陣形 4-4-2</option>
-                  <option value="3-5-2">陣形 3-5-2</option>
-                  <option value="3-4-3">陣形 3-4-3</option>
-                  <option value="5-3-2">陣形 5-3-2</option>
-                  <option value="4-1-2-3">陣形 4-1-2-3</option>
-                  <option value="4-3-1-2">陣形 4-3-1-2</option>
-                </select>
-              </div>
-              <div class="board-tactic-select-wrap" id="board-tactic-select-wrap">
-                <span class="formation-selector-label mono">戦術:</span>
-                <select class="board-tactic-select mono" id="tactic-select-board" aria-label="戦術変更">
-                  <option value="possession">戦術 ポゼッション</option>
-                  <option value="gegenpress">戦術 ゲーゲンプレス</option>
-                  <option value="counter">戦術 カウンター</option>
-                  <option value="wingplay">戦術 ワイドアタック</option>
-                  <option value="parkthebus">戦術 ウルトラディフェンス</option>
-                </select>
-              </div>
+            <div class="board-readonly-meta mono" id="board-readonly-meta">
+              <span class="board-readonly-item"><span class="board-readonly-label">陣形</span><strong class="board-readonly-val" id="board-formation-display">4-3-3</strong></span>
+              <span class="board-readonly-item"><span class="board-readonly-label">戦術</span><strong class="board-readonly-val accent-green" id="board-tactic-display">ポゼッション</strong></span>
             </div>
           </div>
 
@@ -753,7 +717,6 @@
                 <div class="pitch-sub-box" id="pitch-sub-box">
                   <div class="pitch-sub-header">
                     <span class="pitch-sub-title" id="pitch-sub-title">控え選手 (9名)</span>
-                    <button type="button" class="btn btn-secondary btn-sm hidden" id="btn-clear-slot-select">解除</button>
                   </div>
                   <div class="pitch-bench-list" id="pitch-bench-list">
                     <!-- JSで控え選手（最大9名）を描画 -->
