@@ -33728,7 +33728,8 @@ body::-webkit-scrollbar,
   #single-squad-num-modal-overlay.modal-overlay {
     align-items: flex-end !important;
     justify-content: center !important;
-    padding: max(var(--safe-top), 28px) 0 0 0 !important;
+    padding: max(var(--safe-top), 44px) 0 0 0 !important;
+    transition: background-color 0.16s ease-out, backdrop-filter 0.16s ease-out;
   }
 
   #info-popup-modal .modal-card,
@@ -33759,17 +33760,92 @@ body::-webkit-scrollbar,
     border-left: none !important;
     border-right: none !important;
     border-bottom: none !important;
-    max-height: calc(92dvh - var(--safe-top)) !important;
+    max-height: calc(100dvh - max(var(--safe-top), 44px)) !important;
     padding-bottom: var(--safe-bottom, 0px);
     animation: bottomSheetSlideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     position: relative;
   }
 
-  /* スワイプ追従中はアニメーションを無効化し指に即追従させる */
-  .modal-overlay.is-bottomsheet-dragging .modal-card {
+  /* スワイプ追従・復帰・閉鎖中は開くアニメーションの再発火を完全に防ぐ */
+  .modal-overlay.is-bottomsheet-dragging {
+    transition: none !important;
+  }
+
+  .modal-overlay.is-bottomsheet-dragging > .modal-card {
     animation: none !important;
     transition: none !important;
     will-change: transform;
+  }
+
+  .modal-overlay.is-bottomsheet-settling > .modal-card,
+  .modal-overlay.is-bottomsheet-settled > .modal-card,
+  .modal-overlay.is-bottomsheet-closing > .modal-card {
+    animation: none !important;
+    will-change: transform;
+  }
+
+  .modal-overlay.is-bottomsheet-closing {
+    pointer-events: none !important;
+    background-color: rgba(10, 12, 16, 0) !important;
+    backdrop-filter: blur(0px) !important;
+    -webkit-backdrop-filter: blur(0px) !important;
+    transition: background-color 0.16s ease-out, backdrop-filter 0.16s ease-out !important;
+  }
+
+  /* iOS Safari で固定ヘッダー/タブ領域の縦スワイプをブラウザに奪われないよう touch-action: none を適用 */
+  #info-popup-modal .info-popup-header,
+  #settings-modal-overlay .profile-modal-header,
+  #records-modal-overlay .profile-modal-header,
+  #gm-lineup-proposal-modal .info-popup-header,
+  #skip-to-date-modal .info-popup-header,
+  #skip-report-modal .info-popup-header,
+  #skip-confirm-modal .info-popup-header,
+  #counter-offer-modal .profile-top-club-bar,
+  #fixture-preview-modal .info-popup-header,
+  #past-match-modal .info-popup-header,
+  #player-profile-modal .profile-top-club-bar,
+  #player-profile-modal .profile-modal-header,
+  #player-profile-modal .profile-subnav-bar,
+  #negotiation-modal .profile-top-club-bar,
+  #negotiation-modal .profile-modal-header,
+  #incoming-offer-modal .profile-top-club-bar,
+  #incoming-offer-modal .profile-modal-header,
+  #manager-hire-modal .info-popup-header,
+  #coach-hire-modal .info-popup-header,
+  #secretary-select-modal .info-popup-header,
+  #sponsor-selection-modal .info-popup-header,
+  #sponsor-selection-modal .sponsor-slot-tabs,
+  #commercial-setup-modal .info-popup-header,
+  #commercial-setup-modal .commercial-subnav,
+  #save-slots-modal .profile-top-club-bar,
+  #squad-number-modal-overlay .modal-header,
+  #single-squad-num-modal-overlay .modal-header {
+    touch-action: none !important;
+  }
+
+  /* 本文スクロール領域はオーバースクロールを抑え、最上部からの下スワイプと競合させない */
+  #info-popup-modal .info-popup-body,
+  #settings-modal-overlay .modal-body,
+  #records-modal-overlay .modal-body,
+  #gm-lineup-proposal-modal .info-popup-body,
+  #skip-to-date-modal .info-popup-body,
+  #skip-report-modal .info-popup-body,
+  #skip-confirm-modal .info-popup-body,
+  #counter-offer-modal .modal-body,
+  #fixture-preview-modal .modal-body,
+  #past-match-modal .modal-body,
+  #player-profile-modal .profile-modal-body,
+  #negotiation-modal .negotiation-modal-body,
+  #incoming-offer-modal .negotiation-modal-body,
+  #manager-hire-modal .manager-modal-body,
+  #coach-hire-modal .coach-modal-body,
+  #secretary-select-modal .info-popup-body,
+  #sponsor-selection-modal .sponsor-modal-body,
+  #commercial-setup-modal .commercial-modal-body,
+  #save-slots-modal .modal-body,
+  #squad-number-modal-overlay .squad-num-modal-body,
+  #single-squad-num-modal-overlay .single-squad-num-body {
+    overscroll-behavior-y: none !important;
   }
 
   #info-popup-modal .modal-card::before,

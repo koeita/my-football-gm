@@ -43264,27 +43264,85 @@ function isMobileBottomSheetOverlayActive(overlay) {
   if (!overlay || !overlay.id || typeof window === 'undefined') return false;
   if (!MOBILE_BOTTOM_SHEET_MODAL_IDS.has(overlay.id)) return false;
   if (overlay.classList.contains('hidden')) return false;
+  if (overlay.classList.contains('is-bottomsheet-closing')) return false;
   return window.innerWidth <= 768;
+}
+
+const BOTTOM_SHEET_FIXED_DRAG_SELECTOR = [
+  '.info-popup-header',
+  '.modal-header',
+  '.profile-top-club-bar',
+  '.profile-modal-header',
+  '.profile-subnav-bar',
+  '.records-subnav-bar',
+  '.sponsor-slot-tabs',
+  '.commercial-modal-header',
+  '.commercial-subnav',
+  '.squad-num-modal-header',
+].join(', ');
+
+let _isProgrammaticBottomSheetClose = false;
+
+function resetBottomSheetScrollPositions(overlay) {
+  if (!overlay) return;
+  overlay.scrollTop = 0;
+  overlay.querySelectorAll(
+    '.modal-body, .info-popup-body, .profile-modal-body, .manager-modal-body, .coach-modal-body, .negotiation-modal-body, .squad-num-modal-body, .single-squad-num-body, .sponsor-modal-body, .commercial-modal-body'
+  ).forEach((el) => {
+    if (el) el.scrollTop = 0;
+  });
+}
+
+const BOTTOM_SHEET_STATE_CLASSES = [
+  'is-bottomsheet-dragging',
+  'is-bottomsheet-closing',
+  'is-bottomsheet-settling',
+  'is-bottomsheet-settled',
+];
+
+function clearBottomSheetInlineState(overlay, card) {
+  if (overlay) {
+    if (BOTTOM_SHEET_STATE_CLASSES.some((cls) => overlay.classList.contains(cls))) {
+      overlay.classList.remove(...BOTTOM_SHEET_STATE_CLASSES);
+    }
+    if (overlay.style.backgroundColor) overlay.style.backgroundColor = '';
+    if (overlay.style.backdropFilter) overlay.style.backdropFilter = '';
+    if (overlay.style.webkitBackdropFilter) overlay.style.webkitBackdropFilter = '';
+    if (overlay.style.transition) overlay.style.transition = '';
+    if (overlay._bsCloseTimer) {
+      clearTimeout(overlay._bsCloseTimer);
+      overlay._bsCloseTimer = null;
+    }
+  }
+  if (card) {
+    if (card.style.transform) card.style.transform = '';
+    if (card.style.transition) card.style.transition = '';
+  }
 }
 
 function closeBottomSheetModalOverlay(overlay) {
   if (!overlay || overlay.classList.contains('hidden')) return;
-  const closeBtn = overlay.querySelector(
-    '.btn-modal-close:not(.hidden):not(:disabled), #btn-close-skip-report:not(:disabled), #btn-skip-confirm-cancel:not(:disabled)'
-  );
-  if (closeBtn) {
-    closeBtn.click();
-    return;
-  }
-  const fallbackCancel = overlay.querySelector('.modal-footer .btn-secondary:not(:disabled), .modal-actions .btn-secondary:not(:disabled)');
-  if (fallbackCancel) {
-    fallbackCancel.click();
-    return;
-  }
-  overlay.classList.add('hidden');
-  if (typeof setBodyModalLock === 'function') {
-    const remaining = document.querySelectorAll('.modal-overlay:not(.hidden)');
-    if (remaining.length === 0) setBodyModalLock(false);
+  _isProgrammaticBottomSheetClose = true;
+  try {
+    const closeBtn = overlay.querySelector(
+      '.btn-modal-close:not(.hidden):not(:disabled), #btn-close-skip-report:not(:disabled), #btn-skip-confirm-cancel:not(:disabled)'
+    );
+    if (closeBtn) {
+      closeBtn.click();
+      return;
+    }
+    const fallbackCancel = overlay.querySelector('.modal-footer .btn-secondary:not(:disabled), .modal-actions .btn-secondary:not(:disabled)');
+    if (fallbackCancel) {
+      fallbackCancel.click();
+      return;
+    }
+    overlay.classList.add('hidden');
+    if (typeof setBodyModalLock === 'function') {
+      const remaining = document.querySelectorAll('.modal-overlay:not(.hidden)');
+      if (remaining.length === 0) setBodyModalLock(false);
+    }
+  } finally {
+    _isProgrammaticBottomSheetClose = false;
   }
 }
 
@@ -43295,51 +43353,147 @@ function initMobileBottomSheetGestures() {
 
   let activeOverlay = null;
   let activeCard = null;
+  let startTarget = null;
+  let startedInFixedHeader = false;
   let startX = 0;
   let startY = 0;
+  let prevY = 0;
+  let lastStepDy = 0;
   let startTime = 0;
   let lastDy = 0;
   let isTracking = false;
   let isDragging = false;
   let ignoreClickUntil = 0;
 
-  function canStartSwipeFromTarget(target, card, touchY) {
-    if (!target || !card) return false;
-    if (target.closest('input, select, textarea, [role="slider"]')) return false;
-    const rect = card.getBoundingClientRect();
-    // カード上部エリア（ハンドル・ヘッダー付近 88px 以内）は常にスワイプ可
-    if (touchY - rect.top <= 88) return true;
-    // それ以外の領域はスクロール可能親要素がすべて最上部（scrollTop <= 0）の場合のみスワイプ可
+  // モーダルが再度開かれた際（または閉じられた際）に前回のインライン状態が残らないよう監視
+  if (typeof MutationObserver !== 'undefined') {
+    let isCleaningUp = false;
+    const stateObserver = new MutationObserver((mutations) => {
+      if (isCleaningUp) return;
+      isCleaningUp = true;
+      try {
+        for (const m of mutations) {
+          const el = m.target;
+          if (!el || !el.id || !MOBILE_BOTTOM_SHEET_MODAL_IDS.has(el.id)) continue;
+          if (el.classList.contains('hidden')) {
+            const card = el.querySelector('.modal-card');
+            clearBottomSheetInlineState(el, card);
+            resetBottomSheetScrollPositions(el);
+          }
+        }
+      } finally {
+        isCleaningUp = false;
+      }
+    });
+    MOBILE_BOTTOM_SHEET_MODAL_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) stateObserver.observe(el, { attributes: true, attributeFilter: ['class'] });
+    });
+  }
+
+  function isScrolledContainerScrolled(target, card) {
     let el = target;
     while (el && el !== card) {
       if (el.scrollHeight > el.clientHeight + 2) {
         const style = window.getComputedStyle(el);
         const oy = style ? style.overflowY : '';
-        if ((oy === 'auto' || oy === 'scroll') && el.scrollTop > 0) {
-          return false;
+        if ((oy === 'auto' || oy === 'scroll') && el.scrollTop > 1) {
+          return true;
         }
       }
       el = el.parentElement;
     }
-    return true;
+    return false;
   }
 
-  function resetCardTransform(card, overlay) {
-    if (overlay) overlay.classList.remove('is-bottomsheet-dragging');
-    if (card) {
-      card.style.transform = '';
-      card.style.transition = '';
+  function canStartSwipeFromTarget(target, card, touchY) {
+    if (!target || !card) return false;
+    if (target.closest('input, select, textarea, [role="slider"]')) return false;
+    const rect = card.getBoundingClientRect();
+    // 1. カード上部（ハンドル・ヘッダー付近）または固定ヘッダー/タブバー内は常にスワイプ可
+    if (touchY - rect.top <= 112) return true;
+    if (target.closest(BOTTOM_SHEET_FIXED_DRAG_SELECTOR)) return true;
+    // 2. 本文内はスクロールが最上部にあるときのみスワイプ可
+    return !isScrolledContainerScrolled(target, card);
+  }
+
+  function updateOverlayBackdropForDrag(overlay, dy, cardHeight) {
+    if (!overlay) return;
+    const denom = Math.max(240, cardHeight * 0.78);
+    const ratio = Math.max(0, Math.min(1, dy / denom));
+    const alpha = Math.max(0, 0.68 * (1 - ratio));
+    const blurPx = Math.max(0, 8 * (1 - ratio));
+    overlay.style.backgroundColor = `rgba(10, 12, 16, ${alpha.toFixed(3)})`;
+    overlay.style.backdropFilter = `blur(${blurPx.toFixed(1)}px)`;
+    overlay.style.webkitBackdropFilter = `blur(${blurPx.toFixed(1)}px)`;
+  }
+
+  function finalizeCloseAnimation(overlay, card) {
+    if (!overlay) return;
+    if (overlay._bsCloseTimer) {
+      clearTimeout(overlay._bsCloseTimer);
+      overlay._bsCloseTimer = null;
     }
+    // 先にモーダルを非表示化してから同期的にインラインstyleをクリアし、チラつきと再オープン時の競合を防ぐ
+    closeBottomSheetModalOverlay(overlay);
+    resetBottomSheetScrollPositions(overlay);
+    clearBottomSheetInlineState(overlay, card);
   }
 
-  // 上部（背景オーバーレイ）タップで閉じる
+  function animateCloseOverlay(overlay, card, currentDy = 0) {
+    if (!overlay || !card) return;
+    if (overlay._bsCloseTimer) clearTimeout(overlay._bsCloseTimer);
+
+    const cardHeight = card.getBoundingClientRect().height || 480;
+    const remaining = Math.max(0, cardHeight - currentDy);
+    const durationMs = Math.round(Math.min(180, Math.max(100, (remaining / Math.max(1, cardHeight)) * 180)));
+
+    overlay.classList.remove('is-bottomsheet-dragging', 'is-bottomsheet-settling');
+    overlay.classList.add('is-bottomsheet-closing');
+    overlay.style.backgroundColor = '';
+    overlay.style.backdropFilter = '';
+    overlay.style.webkitBackdropFilter = '';
+
+    card.style.transition = `transform ${durationMs}ms ease-out`;
+    card.style.transform = `translate3d(0, ${Math.ceil(cardHeight + 24)}px, 0)`;
+
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      card.removeEventListener('transitionend', onEnd);
+      finalizeCloseAnimation(overlay, card);
+    };
+    const onEnd = (ev) => {
+      if (ev && ev.target === card && ev.propertyName === 'transform') done();
+    };
+    card.addEventListener('transitionend', onEnd);
+    overlay._bsCloseTimer = setTimeout(done, durationMs + 30);
+  }
+
+  // スワイプ直後の背面タップ貫通（ゴーストクリック）防止 + 上部背景タップ閉鎖（キャプチャフェーズで一元処理）
   document.addEventListener('click', (e) => {
-    if (Date.now() < ignoreClickUntil) return;
+    if (_isProgrammaticBottomSheetClose) return;
+    if (Date.now() < ignoreClickUntil) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     const target = e.target;
     if (!target || !target.classList || !target.classList.contains('modal-overlay')) return;
     if (!isMobileBottomSheetOverlayActive(target)) return;
-    closeBottomSheetModalOverlay(target);
-  });
+
+    // 既存個別clickリスナーとの二重実行を防ぐためここで止めて統一閉じる処理を実行
+    e.preventDefault();
+    e.stopPropagation();
+    const card = target.querySelector('.modal-card');
+    ignoreClickUntil = Date.now() + 260;
+    if (card) {
+      animateCloseOverlay(target, card, 0);
+    } else {
+      closeBottomSheetModalOverlay(target);
+    }
+  }, true);
 
   // 下スワイプ開始
   document.addEventListener('touchstart', (e) => {
@@ -43362,10 +43516,22 @@ function initMobileBottomSheetGestures() {
       isTracking = false;
       return;
     }
+    if (overlay._bsCloseTimer) {
+      clearTimeout(overlay._bsCloseTimer);
+      overlay._bsCloseTimer = null;
+    }
+    const cardRect = card.getBoundingClientRect();
+    startedInFixedHeader = Boolean(
+      (touch.clientY - cardRect.top <= 112) ||
+      (e.target.closest && e.target.closest(BOTTOM_SHEET_FIXED_DRAG_SELECTOR))
+    );
     activeOverlay = overlay;
     activeCard = card;
+    startTarget = e.target;
     startX = touch.clientX;
     startY = touch.clientY;
+    prevY = touch.clientY;
+    lastStepDy = 0;
     startTime = Date.now();
     lastDy = 0;
     isTracking = true;
@@ -43378,6 +43544,8 @@ function initMobileBottomSheetGestures() {
     const touch = e.touches[0];
     const dy = touch.clientY - startY;
     const dx = Math.abs(touch.clientX - startX);
+    lastStepDy = touch.clientY - prevY;
+    prevY = touch.clientY;
 
     if (!isDragging) {
       if (dy < 0 || dx > dy) {
@@ -43385,8 +43553,14 @@ function initMobileBottomSheetGestures() {
         isTracking = false;
         return;
       }
-      if (dy > 10 && dy > dx * 1.2) {
+      // 早い段階で縦下スワイプを捕捉し、ブラウザ側へスクロールを奪われる前に追従開始
+      if (dy > 3 && dy > dx * 1.2) {
+        if (!startedInFixedHeader && isScrolledContainerScrolled(startTarget, activeCard)) {
+          isTracking = false;
+          return;
+        }
         isDragging = true;
+        activeOverlay.classList.remove('is-bottomsheet-settling', 'is-bottomsheet-settled');
         activeOverlay.classList.add('is-bottomsheet-dragging');
       } else {
         return;
@@ -43395,16 +43569,19 @@ function initMobileBottomSheetGestures() {
 
     if (e.cancelable) e.preventDefault();
     lastDy = Math.max(0, dy);
-    activeCard.style.transform = `translateY(${lastDy}px)`;
+    const cardHeight = activeCard.getBoundingClientRect().height || 480;
+    activeCard.style.transform = `translate3d(0, ${lastDy}px, 0)`;
+    updateOverlayBackdropForDrag(activeOverlay, lastDy, cardHeight);
   }, { passive: false });
 
-  // 下スワイプ終了（確定クローズ または 元位置へバウンス復帰）
+  // 下スワイプ終了（確定クローズ または 元位置へ滑らか復帰）
   function finishSwipe() {
     if (!isTracking) return;
     const overlay = activeOverlay;
     const card = activeCard;
     const wasDragging = isDragging;
     const dy = lastDy;
+    const stepDy = lastStepDy;
     const elapsed = Math.max(1, Date.now() - startTime);
     const velocity = dy / elapsed;
 
@@ -43412,25 +43589,34 @@ function initMobileBottomSheetGestures() {
     isDragging = false;
     activeOverlay = null;
     activeCard = null;
+    startTarget = null;
 
     if (!wasDragging || !card || !overlay) return;
 
-    ignoreClickUntil = Date.now() + 260;
-    overlay.classList.remove('is-bottomsheet-dragging');
+    ignoreClickUntil = Date.now() + 280;
+    const cardHeight = card.getBoundingClientRect().height || 480;
+    const closeDistance = Math.min(180, Math.max(110, cardHeight * 0.25));
+    const isIntentionalFlick = dy >= 48 && velocity >= 0.55 && stepDy >= -2;
 
-    if (dy >= 90 || (dy >= 44 && velocity >= 0.42)) {
-      card.style.transition = 'transform 0.18s ease-out';
-      card.style.transform = 'translateY(100%)';
-      setTimeout(() => {
-        resetCardTransform(card, overlay);
-        closeBottomSheetModalOverlay(overlay);
-      }, 175);
+    if ((dy >= closeDistance && stepDy >= -6) || isIntentionalFlick) {
+      animateCloseOverlay(overlay, card, dy);
     } else {
-      card.style.transition = 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)';
-      card.style.transform = 'translateY(0)';
+      overlay.classList.remove('is-bottomsheet-dragging');
+      overlay.classList.add('is-bottomsheet-settling');
+      overlay.style.backgroundColor = '';
+      overlay.style.backdropFilter = '';
+      overlay.style.webkitBackdropFilter = '';
+
+      card.style.transition = 'transform 0.18s cubic-bezier(0.16, 1, 0.3, 1)';
+      card.style.transform = 'translate3d(0, 0, 0)';
       setTimeout(() => {
-        resetCardTransform(card, overlay);
-      }, 210);
+        if (!overlay.classList.contains('is-bottomsheet-closing') && !overlay.classList.contains('hidden')) {
+          overlay.classList.remove('is-bottomsheet-settling');
+          overlay.classList.add('is-bottomsheet-settled');
+          card.style.transform = '';
+          card.style.transition = '';
+        }
+      }, 190);
     }
   }
 
