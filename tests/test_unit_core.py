@@ -88,7 +88,7 @@ class TestProjectSyntaxAndStructure(unittest.TestCase):
         required_ids = [
             'view-team', 'view-roster', 'view-office', 'view-facilities', 'view-market',
             'pitch-container', 'pitch-bench-list', 'pitch-sub-box',
-            'board-readonly-meta', 'tactics-btn-group',
+            'board-readonly-meta', 'tactics-viewer-nav', 'btn-tactic-prev', 'btn-tactic-next',
             'player-profile-modal', 'intro-modal-overlay',
             'roster-subnav-bar', 'roster-subview-board', 'roster-subview-players', 'roster-subview-tactics'
         ]

@@ -217,15 +217,53 @@
   background: rgba(46, 204, 113, 0.04);
 }
 
+/* 戦術一覧：左右切替ナビゲーション */
+.tactics-viewer-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.tactics-nav-btn {
+  width: 34px;
+  height: 30px;
+  flex-shrink: 0;
+}
+
+.tactics-viewer-center {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.tactics-viewer-counter {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.tactics-viewer-applied {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent-green);
+  white-space: nowrap;
+}
+
 /* 戦術ビジュアルピッチ図解＆3指標メーター */
 .tactics-visual-preview {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
   gap: 12px;
   align-items: center;
-  padding: 10px 0 8px;
-  margin-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 12px 0 4px;
 }
 
 .tactics-preview-pitch-wrap {
@@ -31365,10 +31403,7 @@ button.hof-record-name {
   flex-shrink: 0;
 }
 
-/* 戦術一覧タブ：適用中戦術の控えめな左アクセント */
-#tactics-btn-group .btn-tactic.is-applied:not(.active) {
-  border-left: 3px solid var(--accent-green);
-}
+
 
 .board-tactic-select-wrap {
   display: inline-flex;

@@ -5607,7 +5607,7 @@ function showTacticInfoPopup(tacticKey) {
 
   const tacticTags = {
     possession: ['支配率重視', '失点減', 'パス主体'],
-    gegenpress: ['前線奪取', '決定機UP', 'スタミナ1.3倍'],
+    gegenpress: ['前線奪取', '決定機UP', '終盤の消耗が激しい'],
     counter: ['快足速攻', '強豪キラー', '省エネ'],
     wingplay: ['両翼クロス', '中央崩し', 'クロス重視'],
     parkthebus: ['徹底堅守', '失点激減', '引き分け狙い']
@@ -11719,6 +11719,8 @@ function handleGmDutyAction(actionKey) {
   }
 }
 
+const TACTICS_VIEWER_ORDER = ['possession', 'gegenpress', 'counter', 'wingplay', 'parkthebus'];
+
 /**
  * 戦術一覧タブで指定戦術のプレビュー（図解・狙い・効果・パラメータ）を閲覧する
  * ※自クラブの戦術は変更しない
@@ -11728,6 +11730,21 @@ function previewTacticInGuide(tacticKey) {
   if (!TACTICS_DEFINITIONS[normalizedKey]) return;
   gameState.previewTacticKey = normalizedKey;
   renderTacticsOverview();
+}
+
+/**
+ * 戦術一覧タブの左右ボタンで閲覧する戦術を順に切り替える
+ */
+function stepTacticViewer(delta) {
+  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  const fallbackKey = playerClub ? normalizeTacticKey(playerClub.tactic) : 'possession';
+  const currentKey = (gameState.previewTacticKey && TACTICS_DEFINITIONS[normalizeTacticKey(gameState.previewTacticKey)])
+    ? normalizeTacticKey(gameState.previewTacticKey)
+    : fallbackKey;
+  const idx = TACTICS_VIEWER_ORDER.indexOf(currentKey);
+  const baseIdx = idx >= 0 ? idx : 0;
+  const nextIdx = (baseIdx + delta + TACTICS_VIEWER_ORDER.length) % TACTICS_VIEWER_ORDER.length;
+  previewTacticInGuide(TACTICS_VIEWER_ORDER[nextIdx]);
 }
 
 /**
@@ -14986,7 +15003,7 @@ function renderTacticsVisualPreview(tacticKey) {
   const label = typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(key) : def.name;
   const tacticTagsMap = {
     possession: ['支配率重視', '失点減', 'パス主体'],
-    gegenpress: ['前線奪取', '決定機UP', 'スタミナ1.3倍'],
+    gegenpress: ['前線奪取', '決定機UP', '終盤の消耗が激しい'],
     counter: ['快足速攻', '強豪キラー', '省エネ'],
     wingplay: ['両翼クロス', '中央崩し', 'クロス重視'],
     parkthebus: ['徹底堅守', '失点激減', '引き分け狙い']
@@ -15038,20 +15055,23 @@ function renderTacticsOverview() {
     ? normalizeTacticKey(gameState.previewTacticKey)
     : currentTactic;
 
-  document.querySelectorAll('#tactics-btn-group .btn-tactic').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.tactic === previewKey);
-    btn.classList.toggle('is-applied', btn.dataset.tactic === currentTactic);
-  });
-  document.querySelectorAll('.tactics-guide-item[data-tactic-card]').forEach(card => {
-    card.classList.toggle('active-guide', card.dataset.tacticCard === previewKey);
-  });
+  const viewerIdx = Math.max(0, TACTICS_VIEWER_ORDER.indexOf(previewKey));
+  const counterEl = document.getElementById('tactics-viewer-counter');
+  if (counterEl) {
+    counterEl.textContent = `${viewerIdx + 1} / ${TACTICS_VIEWER_ORDER.length}`;
+  }
+  const appliedEl = document.getElementById('tactics-viewer-applied');
+  if (appliedEl) {
+    appliedEl.classList.toggle('hidden', previewKey !== currentTactic);
+  }
+
   renderTacticsVisualPreview(previewKey);
   const tacticDef = TACTICS_DEFINITIONS[currentTactic];
   if (tacticDef) {
     const badge = document.getElementById('current-tactic-badge');
     if (badge) {
       const appliedLabel = typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(currentTactic) : tacticDef.name;
-      badge.textContent = `適用中: ${appliedLabel}`;
+      badge.textContent = `採用中: ${appliedLabel}`;
     }
     const desc = document.getElementById('current-tactic-desc');
     if (desc) desc.textContent = tacticDef.desc;
@@ -15151,19 +15171,6 @@ function renderRoster() {
         warnBannerEl.classList.add('hidden');
       }
     }
-  }
-
-  const currentTactic = normalizeTacticKey(playerClub.tactic);
-  playerClub.tactic = currentTactic;
-  document.querySelectorAll('#tactics-btn-group .btn-tactic').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.tactic === currentTactic);
-  });
-  const tacticDef = TACTICS_DEFINITIONS[currentTactic];
-  if (tacticDef) {
-    const badge = document.getElementById('current-tactic-badge');
-    const desc = document.getElementById('current-tactic-desc');
-    if (badge) badge.textContent = typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(currentTactic) : tacticDef.name;
-    if (desc) desc.textContent = tacticDef.desc;
   }
 
   const activeRosterPlayers = playerClub.players.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
@@ -22831,21 +22838,16 @@ function initGame() {
     });
   }
 
-  const tacticsBtnGroup = document.getElementById('tactics-btn-group');
-  if (tacticsBtnGroup) {
-    tacticsBtnGroup.addEventListener('click', (e) => {
-      const infoBtn = e.target.closest('[data-tactic-info]');
-      if (infoBtn && infoBtn.dataset.tacticInfo) {
-        e.stopPropagation();
-        e.preventDefault();
-        showTacticInfoPopup(infoBtn.dataset.tacticInfo);
-        return;
-      }
-
-      const tacticBtn = e.target.closest('.btn-tactic');
-      if (tacticBtn && tacticBtn.dataset.tactic) {
-        previewTacticInGuide(tacticBtn.dataset.tactic);
-      }
+  const btnTacticPrev = document.getElementById('btn-tactic-prev');
+  if (btnTacticPrev) {
+    btnTacticPrev.addEventListener('click', () => {
+      stepTacticViewer(-1);
+    });
+  }
+  const btnTacticNext = document.getElementById('btn-tactic-next');
+  if (btnTacticNext) {
+    btnTacticNext.addEventListener('click', () => {
+      stepTacticViewer(1);
     });
   }
 
