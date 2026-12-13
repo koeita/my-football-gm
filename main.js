@@ -43232,3 +43232,216 @@ if (typeof window !== 'undefined') {
   window.submitGmLineupProposal = submitGmLineupProposal;
   window.evaluateTrackedLineupProposalsAfterMatch = evaluateTrackedLineupProposalsAfterMatch;
 }
+
+/* ==========================================================================
+   モバイルボトムシート：上部タップ ＆ 下スワイプで閉じるジェスチャー制御
+   ========================================================================== */
+const MOBILE_BOTTOM_SHEET_MODAL_IDS = new Set([
+  'info-popup-modal',
+  'settings-modal-overlay',
+  'records-modal-overlay',
+  'gm-lineup-proposal-modal',
+  'skip-to-date-modal',
+  'skip-report-modal',
+  'skip-confirm-modal',
+  'counter-offer-modal',
+  'fixture-preview-modal',
+  'past-match-modal',
+  'player-profile-modal',
+  'negotiation-modal',
+  'incoming-offer-modal',
+  'manager-hire-modal',
+  'coach-hire-modal',
+  'secretary-select-modal',
+  'sponsor-selection-modal',
+  'commercial-setup-modal',
+  'save-slots-modal',
+  'squad-number-modal-overlay',
+  'single-squad-num-modal-overlay',
+]);
+
+function isMobileBottomSheetOverlayActive(overlay) {
+  if (!overlay || !overlay.id || typeof window === 'undefined') return false;
+  if (!MOBILE_BOTTOM_SHEET_MODAL_IDS.has(overlay.id)) return false;
+  if (overlay.classList.contains('hidden')) return false;
+  return window.innerWidth <= 768;
+}
+
+function closeBottomSheetModalOverlay(overlay) {
+  if (!overlay || overlay.classList.contains('hidden')) return;
+  const closeBtn = overlay.querySelector(
+    '.btn-modal-close:not(.hidden):not(:disabled), #btn-close-skip-report:not(:disabled), #btn-skip-confirm-cancel:not(:disabled)'
+  );
+  if (closeBtn) {
+    closeBtn.click();
+    return;
+  }
+  const fallbackCancel = overlay.querySelector('.modal-footer .btn-secondary:not(:disabled), .modal-actions .btn-secondary:not(:disabled)');
+  if (fallbackCancel) {
+    fallbackCancel.click();
+    return;
+  }
+  overlay.classList.add('hidden');
+  if (typeof setBodyModalLock === 'function') {
+    const remaining = document.querySelectorAll('.modal-overlay:not(.hidden)');
+    if (remaining.length === 0) setBodyModalLock(false);
+  }
+}
+
+function initMobileBottomSheetGestures() {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  if (window._mobileBottomSheetGesturesBound) return;
+  window._mobileBottomSheetGesturesBound = true;
+
+  let activeOverlay = null;
+  let activeCard = null;
+  let startX = 0;
+  let startY = 0;
+  let startTime = 0;
+  let lastDy = 0;
+  let isTracking = false;
+  let isDragging = false;
+  let ignoreClickUntil = 0;
+
+  function canStartSwipeFromTarget(target, card, touchY) {
+    if (!target || !card) return false;
+    if (target.closest('input, select, textarea, [role="slider"]')) return false;
+    const rect = card.getBoundingClientRect();
+    // カード上部エリア（ハンドル・ヘッダー付近 88px 以内）は常にスワイプ可
+    if (touchY - rect.top <= 88) return true;
+    // それ以外の領域はスクロール可能親要素がすべて最上部（scrollTop <= 0）の場合のみスワイプ可
+    let el = target;
+    while (el && el !== card) {
+      if (el.scrollHeight > el.clientHeight + 2) {
+        const style = window.getComputedStyle(el);
+        const oy = style ? style.overflowY : '';
+        if ((oy === 'auto' || oy === 'scroll') && el.scrollTop > 0) {
+          return false;
+        }
+      }
+      el = el.parentElement;
+    }
+    return true;
+  }
+
+  function resetCardTransform(card, overlay) {
+    if (overlay) overlay.classList.remove('is-bottomsheet-dragging');
+    if (card) {
+      card.style.transform = '';
+      card.style.transition = '';
+    }
+  }
+
+  // 上部（背景オーバーレイ）タップで閉じる
+  document.addEventListener('click', (e) => {
+    if (Date.now() < ignoreClickUntil) return;
+    const target = e.target;
+    if (!target || !target.classList || !target.classList.contains('modal-overlay')) return;
+    if (!isMobileBottomSheetOverlayActive(target)) return;
+    closeBottomSheetModalOverlay(target);
+  });
+
+  // 下スワイプ開始
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) {
+      isTracking = false;
+      return;
+    }
+    const touch = e.touches[0];
+    const overlay = e.target && e.target.closest ? e.target.closest('.modal-overlay') : null;
+    if (!isMobileBottomSheetOverlayActive(overlay)) {
+      isTracking = false;
+      return;
+    }
+    const card = overlay.querySelector('.modal-card');
+    if (!card || !card.contains(e.target)) {
+      isTracking = false;
+      return;
+    }
+    if (!canStartSwipeFromTarget(e.target, card, touch.clientY)) {
+      isTracking = false;
+      return;
+    }
+    activeOverlay = overlay;
+    activeCard = card;
+    startX = touch.clientX;
+    startY = touch.clientY;
+    startTime = Date.now();
+    lastDy = 0;
+    isTracking = true;
+    isDragging = false;
+  }, { passive: true });
+
+  // 下スワイプ追従
+  document.addEventListener('touchmove', (e) => {
+    if (!isTracking || !activeCard || !activeOverlay || e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    const dy = touch.clientY - startY;
+    const dx = Math.abs(touch.clientX - startX);
+
+    if (!isDragging) {
+      if (dy < 0 || dx > dy) {
+        // 上方向スクロールや横スワイプは通常操作へ譲る
+        isTracking = false;
+        return;
+      }
+      if (dy > 10 && dy > dx * 1.2) {
+        isDragging = true;
+        activeOverlay.classList.add('is-bottomsheet-dragging');
+      } else {
+        return;
+      }
+    }
+
+    if (e.cancelable) e.preventDefault();
+    lastDy = Math.max(0, dy);
+    activeCard.style.transform = `translateY(${lastDy}px)`;
+  }, { passive: false });
+
+  // 下スワイプ終了（確定クローズ または 元位置へバウンス復帰）
+  function finishSwipe() {
+    if (!isTracking) return;
+    const overlay = activeOverlay;
+    const card = activeCard;
+    const wasDragging = isDragging;
+    const dy = lastDy;
+    const elapsed = Math.max(1, Date.now() - startTime);
+    const velocity = dy / elapsed;
+
+    isTracking = false;
+    isDragging = false;
+    activeOverlay = null;
+    activeCard = null;
+
+    if (!wasDragging || !card || !overlay) return;
+
+    ignoreClickUntil = Date.now() + 260;
+    overlay.classList.remove('is-bottomsheet-dragging');
+
+    if (dy >= 90 || (dy >= 44 && velocity >= 0.42)) {
+      card.style.transition = 'transform 0.18s ease-out';
+      card.style.transform = 'translateY(100%)';
+      setTimeout(() => {
+        resetCardTransform(card, overlay);
+        closeBottomSheetModalOverlay(overlay);
+      }, 175);
+    } else {
+      card.style.transition = 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)';
+      card.style.transform = 'translateY(0)';
+      setTimeout(() => {
+        resetCardTransform(card, overlay);
+      }, 210);
+    }
+  }
+
+  document.addEventListener('touchend', finishSwipe, { passive: true });
+  document.addEventListener('touchcancel', finishSwipe, { passive: true });
+}
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initMobileBottomSheetGestures);
+  } else {
+    initMobileBottomSheetGestures();
+  }
+}

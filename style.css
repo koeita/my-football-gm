@@ -3340,10 +3340,10 @@ tbody tr.row-injured:hover {
   width: 95vw;
   height: 640px;
   max-height: 88vh;
-  border: 1px solid var(--border-color);
+  border: 1px solid rgba(255, 255, 255, 0.11);
   background-color: #1a1d20;
-  border-radius: 6px;
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.7);
+  border-radius: var(--radius-modal, 18px);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.52);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -5478,9 +5478,9 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
   width: 100%;
   max-width: 720px;
   background-color: #1a1d20;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: var(--radius-modal, 18px);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.52);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -7134,7 +7134,7 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
     max-width: 480px !important;
     height: auto !important;
     max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 24px) !important;
-    border-radius: 8px !important;
+    border-radius: var(--radius-modal, 18px) !important;
     margin: auto !important;
     overflow: hidden !important;
     display: flex !important;
@@ -13469,8 +13469,8 @@ button.hidden,
   max-height: 88vh;
   max-height: 88dvh;
   background: #1a1d20;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: var(--radius-modal, 18px);
   padding: 0;
   box-sizing: border-box;
   display: flex;
@@ -13498,8 +13498,8 @@ button.hidden,
   max-height: 88vh;
   max-height: 88dvh;
   background: #1a1d20;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: var(--radius-modal, 18px);
   padding: 0;
   box-sizing: border-box;
   display: flex;
@@ -13599,9 +13599,10 @@ button.hidden,
    ---------------------------------------------------- */
 .staff-setup-card {
   background: #1a1d20;
-  border: 1px solid var(--border-color);
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.7);
-  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.52);
+  border-radius: var(--radius-modal, 18px);
+  overflow: hidden;
   color: var(--text-main);
   animation: modalFadeIn 0.22s ease-out;
 }
@@ -15542,7 +15543,7 @@ button.hidden,
     max-width: 94vw !important;
     max-height: 90vh !important;
     margin: 0 auto !important;
-    border-radius: 6px !important;
+    border-radius: var(--radius-modal, 18px) !important;
   }
 
   #past-match-modal-body,
@@ -22605,7 +22606,7 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   background: #0f1318 !important;
   border: 1px solid rgba(255, 255, 255, 0.1) !important;
   border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
-  border-radius: 16px !important;
+  border-radius: var(--radius-modal, 18px) !important;
   max-height: 90vh !important;
   display: flex !important;
   flex-direction: column !important;
@@ -33697,22 +33698,37 @@ body::-webkit-scrollbar,
   }
 }
 
-/* モバイル：情報閲覧・設定・確認・交渉モーダルを下端ボトムシート化し閉鎖感を軽減 */
+/* 全モーダルカードの角丸を統一（全画面試合モーダルは除く） */
+.modal-card:not(.match-event-modal-card) {
+  border-radius: var(--radius-modal, 18px);
+}
+
+/* モバイル：閲覧・設定・選任・交渉モーダル（全21種）を下端ボトムシート化 */
 @media (max-width: 768px) {
   #info-popup-modal.modal-overlay,
   #settings-modal-overlay.modal-overlay,
   #records-modal-overlay.modal-overlay,
   #gm-lineup-proposal-modal.modal-overlay,
   #skip-to-date-modal.modal-overlay,
+  #skip-report-modal.modal-overlay,
+  #skip-confirm-modal.modal-overlay,
   #counter-offer-modal.modal-overlay,
   #fixture-preview-modal.modal-overlay,
   #past-match-modal.modal-overlay,
   #player-profile-modal.modal-overlay,
   #negotiation-modal.modal-overlay,
-  #incoming-offer-modal.modal-overlay {
+  #incoming-offer-modal.modal-overlay,
+  #manager-hire-modal.modal-overlay,
+  #coach-hire-modal.modal-overlay,
+  #secretary-select-modal.modal-overlay,
+  #sponsor-selection-modal.modal-overlay,
+  #commercial-setup-modal.modal-overlay,
+  #save-slots-modal.modal-overlay,
+  #squad-number-modal-overlay.modal-overlay,
+  #single-squad-num-modal-overlay.modal-overlay {
     align-items: flex-end !important;
     justify-content: center !important;
-    padding: max(var(--safe-top), 24px) 0 0 0 !important;
+    padding: max(var(--safe-top), 28px) 0 0 0 !important;
   }
 
   #info-popup-modal .modal-card,
@@ -33720,12 +33736,22 @@ body::-webkit-scrollbar,
   #records-modal-overlay .modal-card,
   #gm-lineup-proposal-modal .modal-card,
   #skip-to-date-modal .modal-card,
+  #skip-report-modal .modal-card,
+  #skip-confirm-modal .modal-card,
   #counter-offer-modal .modal-card,
   #fixture-preview-modal .modal-card,
   #past-match-modal .modal-card,
   #player-profile-modal .modal-card,
   #negotiation-modal .modal-card,
-  #incoming-offer-modal .modal-card {
+  #incoming-offer-modal .modal-card,
+  #manager-hire-modal .modal-card,
+  #coach-hire-modal .modal-card,
+  #secretary-select-modal .modal-card,
+  #sponsor-selection-modal .modal-card,
+  #commercial-setup-modal .modal-card,
+  #save-slots-modal .modal-card,
+  #squad-number-modal-overlay .modal-card,
+  #single-squad-num-modal-overlay .modal-card {
     width: 100% !important;
     max-width: 100% !important;
     margin: 0 !important;
@@ -33739,27 +33765,44 @@ body::-webkit-scrollbar,
     position: relative;
   }
 
+  /* スワイプ追従中はアニメーションを無効化し指に即追従させる */
+  .modal-overlay.is-bottomsheet-dragging .modal-card {
+    animation: none !important;
+    transition: none !important;
+    will-change: transform;
+  }
+
   #info-popup-modal .modal-card::before,
   #settings-modal-overlay .modal-card::before,
   #records-modal-overlay .modal-card::before,
   #gm-lineup-proposal-modal .modal-card::before,
   #skip-to-date-modal .modal-card::before,
-  #counter-offer-modal .modal-card::before,
+  #skip-report-modal .modal-card::before,
+  #skip-confirm-modal .modal-card::before,
   #fixture-preview-modal .modal-card::before,
   #past-match-modal .modal-card::before,
-  #negotiation-modal .modal-card::before,
-  #incoming-offer-modal .modal-card::before {
+  #manager-hire-modal .modal-card::before,
+  #coach-hire-modal .modal-card::before,
+  #secretary-select-modal .modal-card::before,
+  #sponsor-selection-modal .modal-card::before,
+  #commercial-setup-modal .modal-card::before,
+  #squad-number-modal-overlay .modal-card::before,
+  #single-squad-num-modal-overlay .modal-card::before {
     content: "";
     display: block;
     width: 36px;
     height: 4px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.22);
     margin: 8px auto 2px;
     flex-shrink: 0;
   }
 
-  #player-profile-modal .profile-top-club-bar {
+  #player-profile-modal .profile-top-club-bar,
+  #negotiation-modal .profile-top-club-bar,
+  #incoming-offer-modal .profile-top-club-bar,
+  #counter-offer-modal .profile-top-club-bar,
+  #save-slots-modal .profile-top-club-bar {
     border-top-left-radius: 20px !important;
     border-top-right-radius: 20px !important;
   }
@@ -33782,12 +33825,22 @@ body::-webkit-scrollbar,
   #records-modal-overlay .modal-card,
   #gm-lineup-proposal-modal .modal-card,
   #skip-to-date-modal .modal-card,
+  #skip-report-modal .modal-card,
+  #skip-confirm-modal .modal-card,
   #counter-offer-modal .modal-card,
   #fixture-preview-modal .modal-card,
   #past-match-modal .modal-card,
   #player-profile-modal .modal-card,
   #negotiation-modal .modal-card,
-  #incoming-offer-modal .modal-card {
+  #incoming-offer-modal .modal-card,
+  #manager-hire-modal .modal-card,
+  #coach-hire-modal .modal-card,
+  #secretary-select-modal .modal-card,
+  #sponsor-selection-modal .modal-card,
+  #commercial-setup-modal .modal-card,
+  #save-slots-modal .modal-card,
+  #squad-number-modal-overlay .modal-card,
+  #single-squad-num-modal-overlay .modal-card {
     animation: none !important;
   }
 }
