@@ -5830,7 +5830,7 @@ function buildMatchSummaryHtml(md) {
               <div class="ui-plate-grid cols-2" style="margin: 8px 0;">
                 <div class="ui-stat-plate is-gold">
                   <span class="ui-plate-label">${revenueTypeLabel}</span>
-                  <span class="ui-plate-val accent-gold" data-countup-money="${Math.max(0, Math.round(revenueAmount || 0))}">+${formatMoney(revenueAmount)}</span>
+                  <span class="ui-plate-val" data-countup-money="${Math.max(0, Math.round(revenueAmount || 0))}">+${formatMoney(revenueAmount)}</span>
                 </div>
                 <div class="ui-stat-plate">
                   <span class="ui-plate-label">ファン増減</span>

@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261213_1320">
+  <link rel="stylesheet" href="style.css?v=20261213_1420">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -96,7 +96,7 @@
           </div>
           <div class="metric-box calendar-date-box metric-date">
             <span class="metric-label">日付</span>
-            <span class="metric-value mono accent-green" id="header-date">2026年 8月1日 (土)</span>
+            <span class="metric-value mono" id="header-date">2026年 8月1日 (土)</span>
           </div>
           <div class="metric-box metric-matchweek">
             <span class="metric-label">日程</span>
@@ -785,10 +785,10 @@
             </div>
             <div class="team-power-badges">
               <span class="power-badge">陣形 <strong class="mono" id="roster-formation-label">4-3-3</strong></span>
-              <span class="power-badge">人件費 <strong class="mono accent-gold" id="roster-total-payroll">£0</strong></span>
+              <span class="power-badge">人件費 <strong class="mono" id="roster-total-payroll">£0</strong></span>
               <span class="power-badge" id="roster-senior-badge" title="22歳以上のトップ登録上限（25名）">シニア <strong class="mono" id="roster-senior-count">0/25</strong></span>
               <span class="power-badge" id="roster-nonhg-badge" title="22歳以上の外国籍（非ホームグロウン）上限（17名）">非HG <strong class="mono" id="roster-nonhg-count">0/17</strong></span>
-              <span class="power-badge" title="自国籍または自クラブユース昇格選手">HG <strong class="mono accent-green" id="roster-hg-count">0名</strong></span>
+              <span class="power-badge" title="自国籍または自クラブユース昇格選手">HG <strong class="mono" id="roster-hg-count">0名</strong></span>
             </div>
           </div>
           <div id="roster-nat-warning-banner" class="nationality-rule-warning hidden"></div>
@@ -1199,7 +1199,7 @@
             </div>
             <div class="team-power-badges">
               <span class="power-badge">登録件数 <strong class="mono" id="shortlist-summary-count">0件</strong></span>
-              <span class="power-badge">総資金 <strong class="mono accent-gold" id="shortlist-summary-funds">£0.0M</strong></span>
+              <span class="power-badge">総資金 <strong class="mono" id="shortlist-summary-funds">£0.0M</strong></span>
               <span class="power-badge" title="現在の移籍予算残高">移籍予算 <strong class="mono accent-green" id="shortlist-summary-safe-budget">£0.0M</strong></span>
             </div>
           </div>
@@ -1291,8 +1291,8 @@
             </div>
             <div class="commercial-facilities-meta">
               <span class="commercial-facilities-stat">通年で改修可能</span>
-              <span class="commercial-facilities-stat">総資金 <strong class="mono accent-gold" id="facilities-current-funds">£0</strong></span>
-              <span class="commercial-facilities-stat">規模効果 <strong class="mono accent-green" id="facilities-stadium-bonus">標準規模</strong></span>
+              <span class="commercial-facilities-stat">総資金 <strong class="mono" id="facilities-current-funds">£0</strong></span>
+              <span class="commercial-facilities-stat">規模効果 <strong class="mono" id="facilities-stadium-bonus">標準規模</strong></span>
             </div>
           </div>
           <div class="panel-body">
@@ -1318,8 +1318,8 @@
               <h2 class="panel-title">監督人事</h2>
             </div>
             <div class="team-power-badges" id="manager-header-badges">
-              <span class="power-badge" data-glossary-key="manager_trust" role="button" tabindex="0">現場信頼度 <strong class="mono accent-green" id="manager-panel-trust">80%</strong></span>
-              <span class="power-badge">監督週給 <strong class="mono accent-gold" id="manager-panel-wage">£80k</strong></span>
+              <span class="power-badge" data-glossary-key="manager_trust" role="button" tabindex="0">現場信頼度 <strong class="mono" id="manager-panel-trust">80%</strong></span>
+              <span class="power-badge">監督週給 <strong class="mono" id="manager-panel-wage">£80k</strong></span>
             </div>
           </div>
           <div class="panel-body" id="manager-panel-body">
@@ -1334,8 +1334,8 @@
               <h2 class="panel-title">指導陣</h2>
             </div>
             <div class="team-power-badges" id="coach-header-badges">
-              <span class="power-badge">体制 <strong class="mono accent-green" id="coach-panel-count">4 / 6枠</strong></span>
-              <span class="power-badge">指導陣週給 <strong class="mono accent-gold" id="coach-panel-wage">£120k</strong></span>
+              <span class="power-badge">体制 <strong class="mono" id="coach-panel-count">4 / 6枠</strong></span>
+              <span class="power-badge">指導陣週給 <strong class="mono" id="coach-panel-wage">£120k</strong></span>
             </div>
           </div>
           <div class="panel-body" id="coach-panel-body">
@@ -1355,7 +1355,7 @@
               <h2 class="panel-title">ユースチーム</h2>
             </div>
             <div class="team-power-badges">
-              <span class="power-badge">所属 <strong class="mono accent-green" id="youth-squad-count">0 / 10名</strong></span>
+              <span class="power-badge">所属 <strong class="mono" id="youth-squad-count">0 / 10名</strong></span>
               <span class="power-badge">トップ登録 <strong class="mono" id="youth-top-capacity">20名</strong></span>
             </div>
           </div>
@@ -1620,13 +1620,13 @@
         <div class="counter-fee-selector-box">
           <div class="counter-offer-row">
             <span class="text-muted mono counter-offer-label-sm" id="counter-current-fee-label">相手クラブの提示額</span>
-            <span class="mono accent-gold counter-offer-current-val" id="counter-current-fee">£0.0M</span>
+            <span class="mono counter-offer-current-val" id="counter-current-fee">£0.0M</span>
           </div>
           <div class="counter-offer-submeta mono hidden" id="counter-submeta-row"></div>
 
           <div class="counter-offer-target">
             <span class="counter-offer-target-label" id="counter-target-fee-label">希望移籍金</span>
-            <span class="mono accent-green font-bold counter-offer-target-val" id="counter-target-fee">£0.0M</span>
+            <span class="mono font-bold counter-offer-target-val" id="counter-target-fee">£0.0M</span>
           </div>
 
           <div class="counter-preset-btns" id="counter-preset-btns">
@@ -2432,8 +2432,8 @@
   <script src="avatar.js?v=20261209_1120"></script>
   <script src="models.js?v=20261208_2315"></script>
   <script src="competitions.js?v=20261209_1330"></script>
-  <script src="match-engine.js?v=20261209_1330"></script>
-  <script src="storage.js?v=20261207_0600"></script>
+  <script src="match-engine.js?v=20261213_1420"></script>
+  <script src="storage.js?v=20261213_1420"></script>
   <div id="cinematic-overlay" class="cinematic-overlay hidden" role="dialog" aria-modal="true" aria-live="polite"></div>
 
   <script src="audio.js?v=20261119_0300"></script>
@@ -2441,6 +2441,6 @@
   <script src="dialogue-loader.js?v=20261210_0100"></script>
   <script src="secretary-dialogue.js?v=20261210_0100"></script>
   <script src="stadium-3d.js?v=20261213_0436"></script>
-  <script src="main.js?v=20261213_1320"></script>
+  <script src="main.js?v=20261213_1420"></script>
 </body>
 </html>

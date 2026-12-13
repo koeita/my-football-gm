@@ -871,6 +871,10 @@ body {
   color: var(--text-muted);
 }
 
+.text-main {
+  color: var(--text-main);
+}
+
 /* 赤字経営・ゲームオーバー警告バー */
 .financial-alert-banner {
   background-color: var(--bg-panel);
@@ -1316,13 +1320,21 @@ body {
 }
 
 .power-badge strong {
-  color: var(--accent-green);
+  color: var(--text-main);
   font-size: 13px;
   margin-left: 4px;
 }
 
+.power-badge strong.accent-green {
+  color: var(--accent-green);
+}
+
 .power-badge strong.accent-gold {
   color: var(--accent-gold);
+}
+
+.power-badge strong.text-danger {
+  color: var(--danger-red);
 }
 
 /* データテーブル */
@@ -1434,7 +1446,7 @@ body {
 
 .col-pts {
   font-weight: 700;
-  color: var(--accent-green);
+  color: var(--text-main);
 }
 
 /* 自チーム行の強調 */
@@ -1442,7 +1454,8 @@ body {
   background-color: var(--bg-row-player);
 }
 
-.row-player-club td.col-team {
+.row-player-club td.col-team,
+.row-player-club td.col-pts {
   font-weight: 700;
   color: var(--accent-green);
 }
@@ -5346,7 +5359,7 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
   font-family: var(--font-mono);
   font-size: 15px;
   font-weight: 700;
-  color: var(--accent-gold);
+  color: var(--text-main);
 }
 
 /* ==========================================
@@ -5414,7 +5427,7 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
   font-family: var(--font-mono);
   font-size: 20px;
   font-weight: 700;
-  color: var(--accent-green);
+  color: var(--text-main);
 }
 
 .youth-stats-strip {
@@ -5607,7 +5620,7 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
   font-family: var(--font-mono);
   font-size: 14px;
   font-weight: 700;
-  color: var(--accent-gold);
+  color: var(--text-main);
 }
 
 .neg-slider-row {
@@ -6279,7 +6292,7 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
 .incoming-offer-amt {
   font-size: 24px;
   font-weight: 900;
-  color: var(--accent-gold);
+  color: var(--text-main);
 }
 
 .incoming-offer-actions {
@@ -6551,7 +6564,7 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
   }
 
   .metric-box.metric-fans .metric-value {
-    color: #2ecc71 !important;
+    color: var(--text-main) !important;
   }
 
   /* 日付ボックス */
@@ -10419,7 +10432,7 @@ body.main-menu-active {
 .match-clock-text {
   font-size: 14px;
   font-weight: 800;
-  color: #f1c40f;
+  color: var(--text-main);
 }
 
 /* --- 2Dミニサッカーコート（全画面に合わせて大きく表示） --- */
@@ -12404,7 +12417,7 @@ body.main-menu-active {
 .precheck-ovr {
   font-family: var(--font-mono);
   font-weight: 800;
-  color: var(--accent-green);
+  color: var(--text-main);
   text-align: right;
   font-size: 11.5px;
 }
@@ -13001,8 +13014,21 @@ button.hidden,
 }
 
 .manager-trust-label {
-  color: var(--accent-green);
+  color: var(--text-muted);
   font-size: 11px;
+  font-weight: 700;
+}
+
+.manager-trust-label.accent-green {
+  color: var(--accent-green);
+}
+
+.manager-trust-label.accent-gold {
+  color: var(--accent-gold);
+}
+
+.manager-trust-label.text-danger {
+  color: var(--danger-red);
 }
 
 .manager-banner-style {
@@ -20985,14 +21011,14 @@ body {
 .sponsor-option-annual {
   font-size: 14px;
   font-weight: 800;
-  color: #2ecc71;
+  color: var(--text-main);
   white-space: nowrap;
 }
 
 .sponsor-option-years {
   font-size: 10.5px;
   font-weight: 700;
-  color: #fbbf24;
+  color: var(--text-muted);
   white-space: nowrap;
 }
 
@@ -32791,7 +32817,7 @@ button.hof-record-name {
 .stats-podium-score {
   font-size: 14px;
   font-weight: 900;
-  color: #2ecc71;
+  color: var(--text-main);
   white-space: nowrap;
 }
 
