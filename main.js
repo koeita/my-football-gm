@@ -194,6 +194,7 @@ const gameState = {
     training: 1,
     scouting: 1
   },
+  facilitiesVersion: 2,
   facilityFeedback: '',
   lastSettlement: null,
   selectedPlayerId: null,
@@ -310,8 +311,9 @@ function getMaxConcurrentPositionTrainingSlots() {
   const trLv = (typeof gameState !== 'undefined' && gameState.facilities && typeof gameState.facilities.training === 'number')
     ? gameState.facilities.training
     : 1;
-  if (trLv >= 5) return 4;
-  if (trLv >= 3) return 3;
+  if (trLv >= 10) return 5;
+  if (trLv >= 7) return 4;
+  if (trLv >= 4) return 3;
   return 2;
 }
 
@@ -4019,7 +4021,7 @@ function processMatchInjuriesForClub(club, participants, context = {}) {
   const clubDiv = typeof getClubDivision === 'function' ? getClubDivision(club) : 'd1';
   if (isPlayer) {
     const trainingLv = (gameState && gameState.facilities && gameState.facilities.training) ? gameState.facilities.training : 1;
-    facilityMult = Math.max(0.60, 1 - (trainingLv - 1) * 0.10);
+    facilityMult = Math.max(0.60, 1 - (trainingLv - 1) * 0.045);
   } else {
     facilityMult = clubDiv === 'd1' ? 0.82 : (clubDiv === 'd2' ? 0.90 : (clubDiv === 'd3' ? 0.96 : 1.00));
   }
@@ -4107,7 +4109,7 @@ function processWeeklyTrainingInjuries(suppressModal = false) {
     const isPlayer = Boolean(club.isPlayer);
     const clubDiv = typeof getClubDivision === 'function' ? getClubDivision(club) : 'd1';
     const facilityMult = isPlayer
-      ? Math.max(0.55, 1 - (trainingLv - 1) * 0.11)
+      ? Math.max(0.55, 1 - (trainingLv - 1) * 0.05)
       : (clubDiv === 'd1' ? 0.85 : (clubDiv === 'd2' ? 0.92 : 1.00));
 
     for (const p of club.players) {
@@ -11470,25 +11472,14 @@ function releaseRosterPlayer(playerId) {
 }
 
 /**
- * 所属ディビジョンと現在レベルに応じた施設改修費用を返す
+ * 現在レベルに応じた全クラブ共通の施設改修費用（固定額）を返す
  */
 function getFacilityUpgradeCost(facilityKey, currentLv, divisionOverride = null) {
   const def = FACILITY_DEFINITIONS[facilityKey];
   if (!def || !Array.isArray(def.costs)) return 0;
   const lv = Number(currentLv || 1);
   if (lv >= def.maxLevel) return 0;
-  const baseCost = def.costs[lv] || 0;
-  const div = divisionOverride || (typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1');
-  if (div === 'd1') return baseCost;
-  let mult = 1.0;
-  if (lv <= 1) {
-    mult = div === 'd4' ? 0.22 : (div === 'd3' ? 0.42 : 0.70);
-  } else if (lv === 2) {
-    mult = div === 'd4' ? 0.40 : (div === 'd3' ? 0.58 : 0.80);
-  } else {
-    mult = div === 'd4' ? 0.75 : (div === 'd3' ? 0.82 : 0.90);
-  }
-  return Math.max(500, Math.round((baseCost * mult) / 50) * 50);
+  return def.costs[lv] || 0;
 }
 
 /**
@@ -11505,6 +11496,7 @@ function upgradeFacility(facilityKey) {
 
   if (!gameState.facilities) {
     gameState.facilities = { stadium: 1, training: 1, scouting: 1 };
+  gameState.facilitiesVersion = 2;
   }
 
   const currentLv = gameState.facilities[facilityKey] || 1;
@@ -11520,8 +11512,7 @@ function upgradeFacility(facilityKey) {
   gameState.facilities[facilityKey] = nextLv;
 
   if (facilityKey === 'stadium') {
-    const supGainByDiv = { d4: 350, d3: 650, d2: 1050, d1: 1500 };
-    const supGain = supGainByDiv[pDiv] || 1500;
+    const supGain = 600;
     if (typeof adjustClubSupporters === 'function') {
       adjustClubSupporters(playerClub, supGain);
     } else {
@@ -11537,7 +11528,7 @@ function upgradeFacility(facilityKey) {
     for (const c of gameState.transferMarket) usedNames.add(c.name);
     for (const y of (gameState.youthCandidates || [])) usedNames.add(y.name);
 
-    const scoutingBonusOvr = (nextLv - 1) * 2;
+    const scoutingBonusOvr = Math.floor((nextLv - 1) * 0.9);
     const minBandByDiv = { d4: 50, d3: 55, d2: 60, d1: 64 };
     const maxBandByDiv = { d4: 59, d3: 64, d2: 69, d1: 74 };
     const baseMin = minBandByDiv[pDiv] || 64;
@@ -17283,10 +17274,13 @@ function renderGmDuties() {
   const topCount = playerClub.players.length;
   const canPromote = topCount < MAX_SQUAD_SIZE;
   const f = gameState.facilities || { stadium: 1, training: 1, scouting: 1 };
+  const maxStLv = (FACILITY_DEFINITIONS.stadium && FACILITY_DEFINITIONS.stadium.maxLevel) || 10;
+  const maxTrLv = (FACILITY_DEFINITIONS.training && FACILITY_DEFINITIONS.training.maxLevel) || 10;
+  const maxScLv = (FACILITY_DEFINITIONS.scouting && FACILITY_DEFINITIONS.scouting.maxLevel) || 10;
   const minUpgradeCost = Math.min(
-    f.stadium < 5 ? getFacilityUpgradeCost('stadium', f.stadium) : Infinity,
-    f.training < 5 ? getFacilityUpgradeCost('training', f.training) : Infinity,
-    f.scouting < 5 ? getFacilityUpgradeCost('scouting', f.scouting) : Infinity
+    f.stadium < maxStLv ? getFacilityUpgradeCost('stadium', f.stadium) : Infinity,
+    f.training < maxTrLv ? getFacilityUpgradeCost('training', f.training) : Infinity,
+    f.scouting < maxScLv ? getFacilityUpgradeCost('scouting', f.scouting) : Infinity
   );
 
   let optionalDuty = null;
@@ -17481,12 +17475,12 @@ function buildFinanceCashflowChartSvg(reports) {
 
 function getFacilityIllustrationTier(level = 1) {
   const lv = Number(level) || 1;
-  if (lv <= 1) return 1;
-  if (lv <= 3) return 2;
+  if (lv <= 3) return 1;
+  if (lv <= 6) return 2;
   return 3;
 }
 
-function getFacilityIllustrationSvg(facilityKey, level = 1, maxLevel = 5) {
+function getFacilityIllustrationSvg(facilityKey, level = 1, maxLevel = 10) {
   const lv = clamp(Number(level) || 1, 1, maxLevel);
   const safeKey = (facilityKey === 'stadium' || facilityKey === 'training' || facilityKey === 'scouting')
     ? facilityKey
@@ -18119,7 +18113,7 @@ function renderFacilitiesAndYouth() {
     const sLv = f.stadium || 1;
     const stInfo = typeof getClubStadiumInfo === 'function' ? getClubStadiumInfo(playerClub) : null;
     stadiumBonusEl.textContent = stInfo
-      ? `商業設備 Lv.${sLv} (物販+${(sLv - 1) * 6}%)・${(stInfo.capacity || 0).toLocaleString()}席`
+      ? `商業設備 Lv.${sLv} (物販+${(sLv - 1) * 3}%)・${(stInfo.capacity || 0).toLocaleString()}席`
       : `商業設備 Lv.${sLv} (${FACILITY_DEFINITIONS.stadium.getEffectText(sLv)})`;
   }
   if (gameState.facilitiesSubtab === 'finance' && typeof renderFinanceBudgetPanel === 'function') {
@@ -21713,6 +21707,7 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
   gameState.selectedSlotIndex = null;
   gameState.profileModalPlayerId = null;
   gameState.facilities = { stadium: 1, training: 1, scouting: 1 };
+  gameState.facilitiesVersion = 2;
   gameState.facilityFeedback = '';
   gameState.negotiationSession = null;
   gameState.pendingMegaOffer = null;
@@ -21868,6 +21863,11 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
   }
   if (typeof ensureClubRealismFields === 'function') {
     getAllManagedLeagueClubs().forEach(c => ensureClubRealismFields(c));
+  }
+  const initPlayerClubForFac = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (initPlayerClubForFac && typeof getInitialFacilitiesForClub === 'function') {
+    gameState.facilities = getInitialFacilitiesForClub(initPlayerClubForFac, gameState.playerDivision || initPlayerClubForFac.division);
+    gameState.facilitiesVersion = 2;
   }
   if (typeof reconcileClubInitialSeasonHistory === 'function') {
     getAllManagedLeagueClubs().forEach(c => reconcileClubInitialSeasonHistory(c));
@@ -28990,9 +28990,12 @@ function handleBoardRelegationRestart(newClubId) {
   gameState.managerWishes = null;
   gameState.monthlyLedger = null;
   gameState.monthlyReports = [];
-  gameState.facilities = { stadium: 1, training: 1, youth: 1, scouting: 1 };
   if (typeof ensurePlayableClubStructure === 'function') ensurePlayableClubStructure(nextClub, nextDiv);
   if (typeof ensureClubRealismFields === 'function') ensureClubRealismFields(nextClub);
+  gameState.facilities = typeof getInitialFacilitiesForClub === 'function'
+    ? getInitialFacilitiesForClub(nextClub, nextDiv)
+    : { stadium: 1, training: 1, scouting: 1 };
+  gameState.facilitiesVersion = 2;
   if (Array.isArray(nextClub.players)) {
     nextClub.players.forEach(p => {
       if (p) {
@@ -43065,10 +43068,12 @@ function acceptGmJobOffer(targetClubId) {
   gameState.managerWishes = null;
   gameState.monthlyLedger = null;
   gameState.monthlyReports = [];
-  gameState.facilities = { stadium: 1, training: 1, youth: 1, scouting: 1 };
-
   if (typeof ensurePlayableClubStructure === 'function') ensurePlayableClubStructure(nextClub, nextDiv);
   if (typeof ensureClubRealismFields === 'function') ensureClubRealismFields(nextClub);
+  gameState.facilities = typeof getInitialFacilitiesForClub === 'function'
+    ? getInitialFacilitiesForClub(nextClub, nextDiv)
+    : { stadium: 1, training: 1, scouting: 1 };
+  gameState.facilitiesVersion = 2;
   if ((!nextClub.transferBudget || nextClub.transferBudget <= 0) && typeof allocateSeasonBudgets === 'function') {
     allocateSeasonBudgets(nextClub);
   }

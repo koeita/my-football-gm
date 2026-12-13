@@ -5272,8 +5272,8 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
 
 .facility-pips-row {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 5px;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 3px;
 }
 
 .facility-pip {

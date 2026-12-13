@@ -2254,7 +2254,7 @@ function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null)
  */
 function generateTransferMarket() {
   const scoutingLv = (gameState.facilities && gameState.facilities.scouting) ? gameState.facilities.scouting : 1;
-  const count = randInt(6, 8) + (scoutingLv - 1) * 2;
+  const count = randInt(6, 8) + Math.floor((scoutingLv - 1) * 1.0);
   const usedNames = new Set();
   const managedList = typeof getAllManagedLeagueClubs === 'function' ? getAllManagedLeagueClubs() : (gameState.clubs || []);
   for (const club of managedList) {
@@ -2305,9 +2305,9 @@ function generateTransferMarket() {
   }
 
   // 無所属フリー選手は現実的に OVR 60〜72 中心（掘り出し物でも最大 73〜76）とする
-  const freeMinGen = 56 + Math.min(3, scoutingLv - 1);
-  const freeMaxGen = 63 + Math.min(4, scoutingLv - 1);
-  const freeMaxOvrCap = 73 + Math.min(3, scoutingLv - 1);
+  const freeMinGen = 56 + Math.min(3, Math.floor((scoutingLv - 1) / 3));
+  const freeMaxGen = 63 + Math.min(4, Math.floor((scoutingLv - 1) / 2));
+  const freeMaxOvrCap = 73 + Math.min(3, Math.floor((scoutingLv - 1) / 3));
 
   const freeCount = count + 2;
   const remainingFreeCount = Math.max(4, freeCount - candidates.length);
@@ -2589,7 +2589,7 @@ function generateYouthAcademyCandidates() {
 
   const trainingLv = (gameState.facilities && gameState.facilities.training) ? gameState.facilities.training : 1;
   const scoutingLv = (gameState.facilities && gameState.facilities.scouting) ? gameState.facilities.scouting : 1;
-  const facilityBonus = Math.floor(((trainingLv - 1) + (scoutingLv - 1)) * 0.8);
+  const facilityBonus = Math.floor(((trainingLv - 1) + (scoutingLv - 1)) * 0.4);
   const pDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
   const youthRangeByDiv = {
     d4: { min: 46, max: 53, capMin: 45, capMax: 61, salary: 150, wageMin: 3 },
@@ -3436,7 +3436,7 @@ function getSafeTransferBudget(club) {
   const weeklyPayroll = getClubWeeklyPayroll(club);
   const hasState = typeof gameState !== 'undefined' && gameState;
   const stadiumLv = (hasState && gameState.facilities && gameState.facilities.stadium) ? gameState.facilities.stadium : 1;
-  const stadiumMult = club.isPlayer ? (1 + (stadiumLv - 1) * 0.15) : 1.0;
+  const stadiumMult = club.isPlayer ? (1 + (stadiumLv - 1) * 0.07) : 1.0;
 
   const currentDiv = club.isPlayer
     ? (typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1')
@@ -3864,7 +3864,7 @@ function computeStatGrowth(player, isPlayerClub = false, clubContext = null) {
   if (isPlayerClub) {
     const trainingLv = (gameState.facilities && gameState.facilities.training) ? gameState.facilities.training : 1;
     if (trainingLv > 1 && age <= 25) {
-      const bonusChance = (trainingLv - 1) * 0.20;
+      const bonusChance = (trainingLv - 1) * 0.09;
       if (Math.random() < bonusChance) dAtk += 1;
       if (Math.random() < bonusChance) dDef += 1;
       if (Math.random() < bonusChance) dSta += 1;
@@ -4810,7 +4810,7 @@ function getClubMaxSupporters(club) {
   const initSup = club.initialSupporters || club.supporters || defaultSup;
   if (club.isPlayer) {
     const stadiumLv = (typeof gameState !== 'undefined' && gameState.facilities && gameState.facilities.stadium)
-      ? Math.max(1, Math.min(5, Number(gameState.facilities.stadium || 1)))
+      ? Math.max(1, Math.min(10, Number(gameState.facilities.stadium || 1)))
       : 1;
     let stCap = 20000;
     if (typeof getClubStadiumInfo === 'function') {
@@ -4821,7 +4821,7 @@ function getClubMaxSupporters(club) {
     }
     const minPlayerCap = div === 'd4' ? 8500 : (div === 'd3' ? 12000 : (div === 'd2' ? 18000 : 26000));
     const baseCap = Math.max(minPlayerCap, Math.round(initSup * 1.18), Math.round(stCap * 1.05));
-    const lvBonus = (stadiumLv - 1) * 4500;
+    const lvBonus = (stadiumLv - 1) * 2000;
     return Math.min(75000, baseCap + lvBonus);
   }
   if (divMeta && div !== 'd1') {
@@ -5022,6 +5022,31 @@ function getEffectivePlanningStadiumId(club) {
 }
 
 /**
+ * クラブの所属ディビジョン・格付けに応じた初期施設レベル（Lv.1〜Lv.10）を返す
+ */
+function getInitialFacilitiesForClub(club, divisionOverride = null) {
+  const div = divisionOverride
+    || (club && typeof getClubDivision === 'function' ? getClubDivision(club) : null)
+    || (club && club.division)
+    || 'd1';
+  const rep = Number((club && club.reputation) || 4000);
+  let baseLv = 1;
+  if (div === 'd4') {
+    baseLv = 1;
+  } else if (div === 'd3') {
+    baseLv = 2;
+  } else if (div === 'd2') {
+    baseLv = rep >= 4200 ? 4 : 3;
+  } else {
+    if (rep >= 6500) baseLv = 8;
+    else if (rep >= 5500) baseLv = 7;
+    else if (rep >= 4700) baseLv = 6;
+    else baseLv = 5;
+  }
+  return { stadium: baseLv, training: baseLv, scouting: baseLv };
+}
+
+/**
  * クラブの現在スタジアム仕様と固定収容人数・商業設備補正を返す
  */
 function getClubStadiumInfo(club, overrideStadiumId = null) {
@@ -5048,7 +5073,7 @@ function getClubStadiumInfo(club, overrideStadiumId = null) {
   const targetId = overrideStadiumId || (comm && comm.stadiumId) || defaultId;
   const preset = presets.find(p => p.id === targetId) || fallback;
   const stadiumLv = (club && club.isPlayer && typeof gameState !== 'undefined' && gameState.facilities && gameState.facilities.stadium)
-    ? Math.max(1, Math.min(5, Number(gameState.facilities.stadium || 1)))
+    ? Math.max(1, Math.min(10, Number(gameState.facilities.stadium || 1)))
     : 1;
   const capacity = preset.capacity || preset.baseCapacity || 20000;
   const maintenancePerMatchK = preset.maintenancePerMatchK || 140;
@@ -5056,8 +5081,8 @@ function getClubStadiumInfo(club, overrideStadiumId = null) {
     ...preset,
     stadiumLv,
     facilityLv: stadiumLv,
-    facilityMerchMult: 1 + (stadiumLv - 1) * 0.06,
-    facilityPriceTolerance: (stadiumLv - 1) * 0.03,
+    facilityMerchMult: 1 + (stadiumLv - 1) * 0.03,
+    facilityPriceTolerance: (stadiumLv - 1) * 0.015,
     capacity,
     maintenancePerMatchK
   };
@@ -5635,11 +5660,11 @@ function assignScoutToPlayer(playerId) {
     return { ok: false, reason: 'already_assigned' };
   }
   const sLv = (gameState.facilities && gameState.facilities.scouting) ? gameState.facilities.scouting : 1;
-  const maxSlots = 2 + (sLv - 1) * 2;
+  const maxSlots = 2 + (sLv - 1);
   if (gameState.activeScoutAssignments.length >= maxSlots) {
     return { ok: false, reason: 'slots_full', maxSlots };
   }
-  const totalDays = Math.max(3, 8 - sLv);
+  const totalDays = Math.max(3, 8 - Math.floor((sLv - 1) / 2));
   gameState.activeScoutAssignments.push({ playerId, daysRemaining: totalDays, totalDays });
   if (!gameState.scoutingIntel[playerId]) {
     gameState.scoutingIntel[playerId] = { progress: 0, level: 0, discoveredAtDay: null };
@@ -5992,7 +6017,7 @@ function getEffectiveBenchLimit(club) {
 function getYouthScoutMaxSlots() {
   const sLv = (typeof gameState !== 'undefined' && gameState.facilities && gameState.facilities.scouting)
     ? gameState.facilities.scouting : 1;
-  return 1 + Math.floor((sLv - 1) / 2); // Lv1-2: 1枠, Lv3-4: 2枠, Lv5: 3枠
+  return 1 + Math.floor((sLv - 1) / 3); // Lv1-3: 1枠, Lv4-6: 2枠, Lv7-9: 3枠, Lv10: 4枠
 }
 
 function createYouthScoutProspect(regionDef, targetRole = 'ANY') {
@@ -6029,7 +6054,7 @@ function createYouthScoutProspect(regionDef, targetRole = 'ANY') {
   prospect.careerStats = { appearances: 0, goals: 0, assists: 0 };
 
   // スカウト網・練習施設Lvと地域ボーナスを反映した能力＆ポテンシャル再評価
-  const boost = Math.floor((sLv - 1) * 1.1 + (tLv - 1) * 0.6 + (regionDef.potentialBonus || 0) * 0.6);
+  const boost = Math.floor((sLv - 1) * 0.55 + (tLv - 1) * 0.30 + (regionDef.potentialBonus || 0) * 0.6);
   const scoutCapByDiv = { d4: 55, d3: 61, d2: 67, d1: 74 };
   const sCap = scoutCapByDiv[pDiv] || 74;
   if (boost > 0) {
@@ -6039,7 +6064,7 @@ function createYouthScoutProspect(regionDef, targetRole = 'ANY') {
     if (pos === 'GK') prospect.atk = 25;
     prospect.attributes = getPlayerFiveAttributes({ primaryPosition: pos, atk: prospect.atk, def: prospect.def, sta: prospect.sta, traits: prospect.traits });
   }
-  const sBonusRoll = Math.random() - ((sLv - 1) * 0.04) - ((regionDef.potentialBonus || 0) * 0.03);
+  const sBonusRoll = Math.random() - ((sLv - 1) * 0.02) - ((regionDef.potentialBonus || 0) * 0.03);
   if (sBonusRoll < 0.14) prospect.potential = 'S';
   else if (sBonusRoll < 0.44) prospect.potential = 'A';
   else if (sBonusRoll < 0.84) prospect.potential = 'B';
@@ -6124,7 +6149,7 @@ function advanceYouthScoutingDaily() {
     if (task.daysUntilNextReport === 0 || task.daysRemaining === 0) {
       const reg = regions[task.regionId] || { name: task.regionName || '国内', homeProb: 0.8, nationalities: ['England'], potentialBonus: 0 };
       const sLv = (gameState.facilities && gameState.facilities.scouting) ? gameState.facilities.scouting : 1;
-      const foundCount = (sLv >= 3 && Math.random() < 0.45) ? 2 : 1;
+      const foundCount = (sLv >= 5 && Math.random() < 0.45) ? 2 : 1;
       const foundNames = [];
       const foundInboxLabels = [];
       for (let i = 0; i < foundCount; i++) {

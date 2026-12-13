@@ -583,6 +583,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
         freeManagers: gameState.freeManagers || [],
         freeCoaches: gameState.freeCoaches || null,
         facilities: gameState.facilities,
+        facilitiesVersion: gameState.facilitiesVersion || 2,
         lastSettlement: gameState.lastSettlement,
         incomingOffers: gameState.incomingOffers || [],
         outgoingOffers: gameState.outgoingOffers || [],
@@ -1132,6 +1133,28 @@ function loadGameFromStorage(targetSlot = null) {
     if (!gameState.teamSubtab) gameState.teamSubtab = 'standings';
     if (!gameState.rosterSubtab) gameState.rosterSubtab = 'board';
     if (!gameState.marketSubtab) gameState.marketSubtab = 'market';
+    if (!gameState.facilities || typeof gameState.facilities !== 'object') {
+      gameState.facilities = { stadium: 1, training: 1, scouting: 1 };
+    }
+    if ((state.facilitiesVersion || 1) < 2) {
+      const migrateOldFacilityLv = (raw) => {
+        const n = Math.max(1, Math.min(5, Math.round(Number(raw) || 1)));
+        const map = { 1: 1, 2: 3, 3: 5, 4: 7, 5: 10 };
+        return map[n] || 1;
+      };
+      gameState.facilities = {
+        stadium: migrateOldFacilityLv(gameState.facilities.stadium),
+        training: migrateOldFacilityLv(gameState.facilities.training),
+        scouting: migrateOldFacilityLv(gameState.facilities.scouting)
+      };
+    } else {
+      gameState.facilities = {
+        stadium: Math.max(1, Math.min(10, Math.round(Number(gameState.facilities.stadium) || 1))),
+        training: Math.max(1, Math.min(10, Math.round(Number(gameState.facilities.training) || 1))),
+        scouting: Math.max(1, Math.min(10, Math.round(Number(gameState.facilities.scouting) || 1)))
+      };
+    }
+    gameState.facilitiesVersion = 2;
     if (!gameState.facilitiesSubtab) {
       gameState.facilitiesSubtab = 'finance';
     } else if (gameState.facilitiesSubtab === 'investment') {
@@ -1307,7 +1330,7 @@ function loadGameFromStorage(targetSlot = null) {
       }
       const sLv = (gameState.facilities && gameState.facilities.scouting) ? gameState.facilities.scouting : 1;
       if (Array.isArray(gameState.transferMarket)) {
-        const fCap = 73 + Math.min(3, sLv - 1);
+        const fCap = 73 + Math.min(3, Math.floor((sLv - 1) / 3));
         gameState.transferMarket.forEach(fp => {
           if (fp) capGeneratedPlayerOvr(fp, fCap);
         });
