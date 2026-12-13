@@ -44604,7 +44604,7 @@ function syncClubIdentityPreviewDom(club) {
   if (mainStage) {
     if (subtab === 'emblem') {
       mainStage.innerHTML = typeof getClubEmblemSvgFromConfig === 'function'
-        ? getClubEmblemSvgFromConfig(emb, 108, 'club-identity-preview-emblem')
+        ? getClubEmblemSvgFromConfig(emb, 114, 'club-identity-preview-emblem')
         : '';
     } else {
       const sideKit = subtab === 'away' ? aKit : hKit;
@@ -44615,8 +44615,8 @@ function syncClubIdentityPreviewDom(club) {
           emblemConfig: emb,
           overrideKitSpec: sideKit,
           overrideCode: emb.code,
-          width: 112,
-          height: 120,
+          width: 138,
+          height: 150,
           allowGkOverride: false
         })
         : '';

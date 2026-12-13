@@ -3103,8 +3103,8 @@ function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
   const backName = options.hideName ? '' : extractUniformBackName(playerObj);
 
   const width = Math.max(24, Number(options.width || options.size) || 88);
-  const height = Math.max(26, Number(options.height) || Math.round(width * 1.12));
-  const compact = Boolean(options.compact || width < 48);
+  const height = Math.max(26, Number(options.height) || Math.round(width * 1.08));
+  const compact = Boolean(options.compact || width < 52);
   const uid = `kit_${++_kitUniformSeq}`;
 
   const lum = typeof getColorLuminance === 'function'
@@ -3115,305 +3115,327 @@ function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
     })();
   const isBrightKit = lum >= 158;
   const numFill = isBrightKit ? '#141920' : '#f8fafc';
-  const numStroke = isBrightKit ? 'rgba(255,255,255,0.85)' : 'rgba(10,14,20,0.88)';
+  const numStroke = isBrightKit ? 'rgba(255,255,255,0.88)' : 'rgba(10,14,20,0.9)';
   const nameFill = isBrightKit ? '#18202a' : '#f0f3f6';
-  const nameStroke = isBrightKit ? 'rgba(255,255,255,0.7)' : 'rgba(10,14,20,0.75)';
+  const nameStroke = isBrightKit ? 'rgba(255,255,255,0.72)' : 'rgba(10,14,20,0.78)';
 
   // -------------------------------------------------------------------------
-  // 高精細ユニフォームSVGパーツ構築（15柄・5襟・4袖・フロント/バック両対応）
+  // 高精細 240x260 ユニフォームSVGパーツ構築（15柄・5襟・4袖・フロント/バック両対応）
   // -------------------------------------------------------------------------
   const isFront = options.viewSide === 'front';
-  const darkBase = shadeHex(spec.primary, -34);
-  const lightBase = shadeHex(spec.primary, 22);
+  const darkBase = shadeHex(spec.primary, -38);
+  const deepDarkBase = shadeHex(spec.primary, -52);
+  const lightBase = shadeHex(spec.primary, 24);
+  const darkSecondary = shadeHex(spec.secondary, -28);
 
-  // 柄レイヤー構築（胴体クリップ内で描画）
+  // 柄レイヤー構築（240x260 胴体クリップ内）
   let patternHtml = '';
+  let sleevePatternHtml = '';
   let leftSleeveFill = spec.primary;
   let rightSleeveFill = spec.primary;
+  let leftCuffColor = spec.secondary;
+  let rightCuffColor = spec.secondary;
   let sidePanelFill = darkBase;
-  let sidePanelOpacity = 0.24;
+  let sidePanelOpacity = 0.22;
 
   if (spec.pattern === 'stripes-vertical' || spec.pattern === 'stripes') {
-    // 5本均等クラシックストライプ＋極細エッジライン
-    patternHtml = `
-      <rect x="26" y="12" width="10" height="110" fill="${spec.secondary}"/>
-      <rect x="44" y="12" width="10" height="110" fill="${spec.secondary}"/>
-      <rect x="66" y="12" width="10" height="110" fill="${spec.secondary}"/>
-      <rect x="84" y="12" width="10" height="110" fill="${spec.secondary}"/>
-      <line x1="44" y1="12" x2="44" y2="122" stroke="${spec.accent}" stroke-width="0.7" opacity="0.65"/>
-      <line x1="54" y1="12" x2="54" y2="122" stroke="${spec.accent}" stroke-width="0.7" opacity="0.65"/>
-      <line x1="66" y1="12" x2="66" y2="122" stroke="${spec.accent}" stroke-width="0.7" opacity="0.65"/>
-      <line x1="76" y1="12" x2="76" y2="122" stroke="${spec.accent}" stroke-width="0.7" opacity="0.65"/>
-    `;
+    // 7分割クラシックストライプ（均等幅18px＋極細アクセントエッジ）
+    const stripeXs = [60, 96, 132, 168];
+    patternHtml = stripeXs.map(x => `
+      <rect x="${x}" y="20" width="18" height="224" fill="${spec.secondary}"/>
+      <line x1="${x}" y1="20" x2="${x}" y2="244" stroke="${spec.accent}" stroke-width="0.9" opacity="0.55"/>
+      <line x1="${x + 18}" y1="20" x2="${x + 18}" y2="244" stroke="${spec.accent}" stroke-width="0.9" opacity="0.55"/>
+    `).join('');
   } else if (spec.pattern === 'pinstripes') {
-    // 9本繊細ピンストライプ＋脇アクセント
-    const xs = [28, 36, 44, 52, 60, 68, 76, 84, 92];
-    patternHtml = xs.map(x => `<rect x="${x - 0.8}" y="12" width="1.6" height="110" fill="${spec.secondary}" opacity="0.88"/>`).join('');
+    // 15本繊細ピンストライプ（間隔8px・幅1.6px）
+    const lines = [];
+    for (let x = 64; x <= 176; x += 8) {
+      lines.push(`<rect x="${x - 0.8}" y="20" width="1.6" height="224" fill="${spec.secondary}" opacity="0.86"/>`);
+    }
+    patternHtml = lines.join('');
     sidePanelFill = spec.secondary;
-    sidePanelOpacity = 0.72;
+    sidePanelOpacity = 0.65;
   } else if (spec.pattern === 'hoops' || spec.pattern === 'stripes-horizontal') {
-    // セルティック/QPR風 均等フープス＋極細アクセントトリム
-    patternHtml = `
-      <rect x="18" y="25" width="84" height="12" fill="${spec.secondary}"/>
-      <rect x="18" y="49" width="84" height="12" fill="${spec.secondary}"/>
-      <rect x="18" y="73" width="84" height="12" fill="${spec.secondary}"/>
-      <rect x="18" y="97" width="84" height="12" fill="${spec.secondary}"/>
-      <line x1="18" y1="37" x2="102" y2="37" stroke="${spec.accent}" stroke-width="0.9" opacity="0.7"/>
-      <line x1="18" y1="61" x2="102" y2="61" stroke="${spec.accent}" stroke-width="0.9" opacity="0.7"/>
-      <line x1="18" y1="85" x2="102" y2="85" stroke="${spec.accent}" stroke-width="0.9" opacity="0.7"/>
+    // 6段均等フープス＋極細トリム＋袖連続ボーダー
+    const ys = [46, 82, 118, 154, 190, 226];
+    patternHtml = ys.map(y => `
+      <rect x="48" y="${y}" width="144" height="18" fill="${spec.secondary}"/>
+      <line x1="48" y1="${y}" x2="192" y2="${y}" stroke="${spec.accent}" stroke-width="0.9" opacity="0.65"/>
+      <line x1="48" y1="${y + 18}" x2="192" y2="${y + 18}" stroke="${spec.accent}" stroke-width="0.9" opacity="0.65"/>
+    `).join('');
+    sleevePatternHtml = `
+      <polygon points="36,52 66,68 58,82 28,66" fill="${spec.secondary}" opacity="0.95"/>
+      <polygon points="204,52 174,68 182,82 212,66" fill="${spec.secondary}" opacity="0.95"/>
+      <polygon points="22,78 54,94 48,106 16,90" fill="${spec.secondary}" opacity="0.95"/>
+      <polygon points="218,78 186,94 192,106 224,90" fill="${spec.secondary}" opacity="0.95"/>
     `;
   } else if (spec.pattern === 'split-vertical') {
-    // ブラックバーン/フェイエノールト風 ハーフ＆ハーフ＋センターステッチ
+    // ハーフ＆ハーフ（左右2分割＋センター極細アクセント＋左右反転袖）
     patternHtml = `
-      <rect x="60" y="12" width="46" height="110" fill="${spec.secondary}"/>
-      <line x1="60" y1="12" x2="60" y2="122" stroke="${spec.accent}" stroke-width="1.2" opacity="0.8"/>
+      <rect x="120" y="20" width="76" height="224" fill="${spec.secondary}"/>
+      <line x1="120" y1="20" x2="120" y2="244" stroke="${spec.accent}" stroke-width="1.4" opacity="0.82"/>
     `;
     rightSleeveFill = spec.secondary;
+    rightCuffColor = spec.primary;
   } else if (spec.pattern === 'halves-horizontal') {
-    // モナコ/ツートン風 上下切替＋境界ダブルトリム
+    // 上下2分割＋繊細マルチライン境界
     patternHtml = `
-      <rect x="18" y="61" width="84" height="62" fill="${spec.secondary}"/>
-      <line x1="18" y1="61" x2="102" y2="61" stroke="${spec.accent}" stroke-width="2" opacity="0.9"/>
-      <line x1="18" y1="64" x2="102" y2="64" stroke="${spec.primary}" stroke-width="0.9" opacity="0.5"/>
+      <rect x="48" y="124" width="144" height="122" fill="${spec.secondary}"/>
+      <rect x="48" y="120" width="144" height="3.2" fill="${spec.accent}" opacity="0.95"/>
+      <rect x="48" y="116" width="144" height="1.2" fill="${spec.secondary}" opacity="0.85"/>
+      <rect x="48" y="125.5" width="144" height="1.2" fill="${spec.primary}" opacity="0.5"/>
     `;
   } else if (spec.pattern === 'quarters') {
-    // ブリストル風 4分割クォーター＋中央クロスアクセント
+    // クォーター4分割＋極細クロスシーム＋対角袖配色
     patternHtml = `
-      <rect x="60" y="12" width="46" height="50" fill="${spec.secondary}"/>
-      <rect x="18" y="62" width="42" height="60" fill="${spec.secondary}"/>
-      <line x1="60" y1="12" x2="60" y2="122" stroke="${spec.accent}" stroke-width="1.1" opacity="0.75"/>
-      <line x1="18" y1="62" x2="102" y2="62" stroke="${spec.accent}" stroke-width="1.1" opacity="0.75"/>
+      <rect x="120" y="20" width="76" height="106" fill="${spec.secondary}"/>
+      <rect x="48" y="126" width="72" height="120" fill="${spec.secondary}"/>
+      <line x1="120" y1="20" x2="120" y2="244" stroke="${spec.accent}" stroke-width="1.2" opacity="0.78"/>
+      <line x1="48" y1="126" x2="192" y2="126" stroke="${spec.accent}" stroke-width="1.2" opacity="0.78"/>
     `;
     rightSleeveFill = spec.secondary;
+    rightCuffColor = spec.primary;
   } else if (spec.pattern === 'sash-diagonal') {
-    // リーベル/クリスタルパレス風 縁取り付き斜めサッシュ
+    // 名門クラブ風 ダブルピンエッジ付き斜めサッシュ
     patternHtml = `
-      <polygon points="20,14 40,12 102,108 82,116" fill="${spec.secondary}"/>
-      <line x1="20" y1="14" x2="82" y2="116" stroke="${spec.accent}" stroke-width="1.8" opacity="0.92"/>
-      <line x1="40" y1="12" x2="102" y2="108" stroke="${spec.accent}" stroke-width="1.8" opacity="0.92"/>
+      <polygon points="56,22 90,20 194,218 160,234" fill="${spec.secondary}"/>
+      <line x1="56" y1="22" x2="160" y2="234" stroke="${spec.accent}" stroke-width="2.2" opacity="0.92"/>
+      <line x1="90" y1="20" x2="194" y2="218" stroke="${spec.accent}" stroke-width="2.2" opacity="0.92"/>
+      <line x1="61" y1="22" x2="165" y2="232" stroke="${darkSecondary}" stroke-width="0.8" opacity="0.45"/>
+      <line x1="85" y1="20" x2="189" y2="220" stroke="${darkSecondary}" stroke-width="0.8" opacity="0.45"/>
     `;
   } else if (spec.pattern === 'center-band') {
-    // アヤックス/PSG風 センター太帯＋両脇ダブルピンライン
+    // アヤックス／PSG風 中央縦帯＋両脇繊細ダブルピンライン
     patternHtml = `
-      <rect x="46" y="12" width="28" height="110" fill="${spec.secondary}"/>
-      <line x1="44" y1="12" x2="44" y2="122" stroke="${spec.accent}" stroke-width="1.6" opacity="0.92"/>
-      <line x1="76" y1="12" x2="76" y2="122" stroke="${spec.accent}" stroke-width="1.6" opacity="0.92"/>
-      <line x1="48" y1="12" x2="48" y2="122" stroke="${spec.primary}" stroke-width="0.8" opacity="0.4"/>
-      <line x1="72" y1="12" x2="72" y2="122" stroke="${spec.primary}" stroke-width="0.8" opacity="0.4"/>
+      <rect x="98" y="20" width="44" height="224" fill="${spec.secondary}"/>
+      <rect x="93" y="20" width="2.2" height="224" fill="${spec.accent}" opacity="0.94"/>
+      <rect x="144.8" y="20" width="2.2" height="224" fill="${spec.accent}" opacity="0.94"/>
+      <rect x="102" y="20" width="1" height="224" fill="${spec.primary}" opacity="0.35"/>
+      <rect x="137" y="20" width="1" height="224" fill="${spec.primary}" opacity="0.35"/>
     `;
   } else if (spec.pattern === 'chest-band') {
-    // ボカ/サンプドリア風 胸一文字バンド＋上下ダブルアクセントライン
+    // 胸一文字バンド＋上下ダブルピンライン
     patternHtml = `
-      <rect x="18" y="45" width="84" height="22" fill="${spec.secondary}"/>
-      <rect x="18" y="42.5" width="84" height="2.2" fill="${spec.accent}" opacity="0.95"/>
-      <rect x="18" y="67.3" width="84" height="2.2" fill="${spec.accent}" opacity="0.95"/>
+      <rect x="48" y="96" width="144" height="32" fill="${spec.secondary}"/>
+      <rect x="48" y="91.5" width="144" height="2.4" fill="${spec.accent}" opacity="0.95"/>
+      <rect x="48" y="130.1" width="144" height="2.4" fill="${spec.accent}" opacity="0.95"/>
+      <line x1="48" y1="98.5" x2="192" y2="98.5" stroke="${darkSecondary}" stroke-width="0.8" opacity="0.35"/>
+      <line x1="48" y1="125.5" x2="192" y2="125.5" stroke="${darkSecondary}" stroke-width="0.8" opacity="0.35"/>
     `;
   } else if (spec.pattern === 'chevron') {
-    // ボルドー/モダンV字 ダブルシェブロン
+    // モダン3連マルチシェブロン
     patternHtml = `
-      <path d="M18 32 L60 60 L102 32 L102 47 L60 75 L18 47 Z" fill="${spec.secondary}"/>
-      <path d="M18 49 L60 77 L102 49 L102 53 L60 81 L18 53 Z" fill="${spec.accent}" opacity="0.92"/>
+      <path d="M52 62 L120 108 L188 62 L188 84 L120 130 L52 84 Z" fill="${spec.secondary}"/>
+      <path d="M52 88 L120 134 L188 88 L188 94 L120 140 L52 94 Z" fill="${spec.accent}" opacity="0.95"/>
+      <path d="M52 98 L120 144 L188 98 L188 101.5 L120 147.5 L52 101.5 Z" fill="${spec.secondary}" opacity="0.72"/>
     `;
   } else if (spec.pattern === 'checkers') {
-    // クロアチア風 鮮明チェッカーボード
+    // 細かい8x12市松チェッカー＋両脇パネル引き締め
     const rects = [];
-    for (let row = 0; row < 7; row++) {
-      for (let col = 0; col < 6; col++) {
+    for (let row = 0; row < 12; row++) {
+      for (let col = 0; col < 8; col++) {
         if ((row + col) % 2 === 1) {
-          rects.push(`<rect x="${21 + col * 13}" y="${14 + row * 15}" width="13" height="15" fill="${spec.secondary}"/>`);
+          rects.push(`<rect x="${56 + col * 16}" y="${24 + row * 18}" width="16" height="18" fill="${spec.secondary}"/>`);
         }
       }
     }
     patternHtml = rects.join('');
     sidePanelFill = spec.primary;
-    sidePanelOpacity = 0.85;
+    sidePanelOpacity = 0.92;
   } else if (spec.pattern === 'shoulder-stripe') {
-    // クラシック欧州強豪風 肩3本ストライプ＋脇パネル連動
+    // 肩〜袖口3本ライン＋脇サイド3ライン連動
     patternHtml = `
-      <path d="M27 17 L32 19 L30 46 L26 44 Z" fill="${spec.secondary}" opacity="0.85"/>
-      <path d="M93 17 L88 19 L90 46 L94 44 Z" fill="${spec.secondary}" opacity="0.85"/>
+      <rect x="61" y="96" width="1.8" height="134" fill="${spec.secondary}" opacity="0.82"/>
+      <rect x="64.5" y="96" width="1.4" height="134" fill="${spec.accent}" opacity="0.78"/>
+      <rect x="177.2" y="96" width="1.8" height="134" fill="${spec.secondary}" opacity="0.82"/>
+      <rect x="174.1" y="96" width="1.4" height="134" fill="${spec.accent}" opacity="0.78"/>
     `;
     sidePanelFill = spec.secondary;
-    sidePanelOpacity = 0.82;
+    sidePanelOpacity = 0.25;
   } else if (spec.pattern === 'sleeve-split') {
-    // アーセナル/アストンヴィラ風 クリーン袖切替＋肩トリム
+    // アーセナル／アストンヴィラ風 クリーン袖色切替＋肩極細パイピング
     leftSleeveFill = spec.secondary;
     rightSleeveFill = spec.secondary;
+    leftCuffColor = spec.primary;
+    rightCuffColor = spec.primary;
     sidePanelFill = spec.secondary;
-    sidePanelOpacity = 0.78;
+    sidePanelOpacity = 0.72;
   } else if (spec.pattern === 'ring') {
-    // モダントリム（肩ヨーク切替＋脇パネル＋裾アクセント）
+    // モダン欧州代表風 流線型ヨークパネル＋極細パイピング＋裾トリム
     patternHtml = `
-      <path d="M24 16 Q60 28 96 16 L96 31 Q60 40 24 31 Z" fill="${spec.secondary}" opacity="0.92"/>
-      <path d="M24 31 Q60 40 96 31" fill="none" stroke="${spec.accent}" stroke-width="1.8" opacity="0.95"/>
-      <rect x="24" y="106" width="72" height="3.2" fill="${spec.secondary}" opacity="0.9"/>
-    `;
-  } else {
-    // solid: 繊細なシャドー縦織りストライプ（無地でも安っぽく見えないプロ仕様）
-    patternHtml = `
-      <rect x="34" y="12" width="7" height="110" fill="#ffffff" opacity="0.045"/>
-      <rect x="49" y="12" width="7" height="110" fill="#ffffff" opacity="0.045"/>
-      <rect x="64" y="12" width="7" height="110" fill="#ffffff" opacity="0.045"/>
-      <rect x="79" y="12" width="7" height="110" fill="#ffffff" opacity="0.045"/>
+      <path d="M52 28 Q120 50 188 28 L188 58 Q120 74 52 58 Z" fill="${spec.secondary}" opacity="0.94"/>
+      <path d="M52 58 Q120 74 188 58" fill="none" stroke="${spec.accent}" stroke-width="2" opacity="0.95"/>
+      <path d="M52 61.5 Q120 77.5 188 61.5" fill="none" stroke="${spec.secondary}" stroke-width="0.9" opacity="0.55"/>
+      <path d="M58 225 Q120 235 182 225" fill="none" stroke="${spec.secondary}" stroke-width="3.6" opacity="0.88"/>
     `;
     sidePanelFill = spec.secondary;
-    sidePanelOpacity = 0.42;
+    sidePanelOpacity = 0.65;
+  } else {
+    // solid: 繊細な同系色ジャカード織り（極細ダイヤ＋シャドーリブ）
+    patternHtml = `
+      <rect x="52" y="20" width="136" height="224" fill="url(#${uid}_jacquard)"/>
+      <rect x="74" y="20" width="10" height="224" fill="#ffffff" opacity="0.032"/>
+      <rect x="100" y="20" width="10" height="224" fill="#ffffff" opacity="0.032"/>
+      <rect x="130" y="20" width="10" height="224" fill="#ffffff" opacity="0.032"/>
+      <rect x="156" y="20" width="10" height="224" fill="#ffffff" opacity="0.032"/>
+    `;
+    sidePanelFill = spec.secondary;
+    sidePanelOpacity = 0.35;
   }
 
-  // 袖スタイル構築
+  // 袖スタイル構築（240x260 精密配置）
   if (spec.sleeve === 'raglan') {
     leftSleeveFill = spec.secondary;
     rightSleeveFill = spec.secondary;
+    leftCuffColor = spec.primary;
+    rightCuffColor = spec.primary;
   }
-  const cuffMainWidth = spec.sleeve === 'cuff' ? 5.6 : 3.2;
+  const cuffMainWidth = spec.sleeve === 'cuff' ? 8.8 : 4.8;
   const sleeveStripeHtml = (spec.sleeve === 'stripe' || spec.pattern === 'shoulder-stripe')
     ? `
       <g opacity="0.94">
-        <line x1="34" y1="18" x2="11" y2="47" stroke="${spec.secondary}" stroke-width="2.1"/>
-        <line x1="37" y1="20" x2="14" y2="49" stroke="${spec.accent}" stroke-width="1.3"/>
-        <line x1="40" y1="22" x2="17" y2="51" stroke="${spec.secondary}" stroke-width="2.1"/>
-        <line x1="86" y1="18" x2="109" y2="47" stroke="${spec.secondary}" stroke-width="2.1"/>
-        <line x1="83" y1="20" x2="106" y2="49" stroke="${spec.accent}" stroke-width="1.3"/>
-        <line x1="80" y1="22" x2="103" y2="51" stroke="${spec.secondary}" stroke-width="2.1"/>
+        <path d="M84 24 Q58 34 45 41 L18 92" fill="none" stroke="${spec.secondary}" stroke-width="2.4"/>
+        <path d="M85 28.5 Q61 38 49 44.5 L22.5 94.5" fill="none" stroke="${spec.accent}" stroke-width="1.6"/>
+        <path d="M86 33 Q64 42 53 48 L27 97" fill="none" stroke="${spec.secondary}" stroke-width="2.4"/>
+        <path d="M156 24 Q182 34 195 41 L222 92" fill="none" stroke="${spec.secondary}" stroke-width="2.4"/>
+        <path d="M155 28.5 Q179 38 191 44.5 L217.5 94.5" fill="none" stroke="${spec.accent}" stroke-width="1.6"/>
+        <path d="M154 33 Q176 42 187 48 L213 97" fill="none" stroke="${spec.secondary}" stroke-width="2.4"/>
       </g>
     `
     : '';
-  const raglanSeamHtml = spec.sleeve === 'raglan'
+  const sleeveSeamHtml = spec.sleeve === 'raglan'
     ? `
-      <path d="M40 16 Q35 32 30 48" stroke="${spec.accent}" stroke-width="1.4" fill="none" opacity="0.82"/>
-      <path d="M80 16 Q85 32 90 48" stroke="${spec.accent}" stroke-width="1.4" fill="none" opacity="0.82"/>
+      <path d="M84 25 Q70 55 60 88" stroke="${spec.accent}" stroke-width="1.6" fill="none" opacity="0.88"/>
+      <path d="M156 25 Q170 55 180 88" stroke="${spec.accent}" stroke-width="1.6" fill="none" opacity="0.88"/>
+      <path d="M85.5 25.5 Q71.5 55.5 61.5 88" stroke="rgba(0,0,0,0.28)" stroke-width="0.8" fill="none"/>
+      <path d="M154.5 25.5 Q168.5 55.5 178.5 88" stroke="rgba(0,0,0,0.28)" stroke-width="0.8" fill="none"/>
     `
     : `
-      <path d="M35 19 Q32 34 30 48" stroke="rgba(0,0,0,0.28)" stroke-width="1.2" fill="none"/>
-      <path d="M85 19 Q88 34 90 48" stroke="rgba(0,0,0,0.28)" stroke-width="1.2" fill="none"/>
+      <path d="M62 35 Q64 62 60 89" stroke="rgba(0,0,0,0.32)" stroke-width="1.2" fill="none"/>
+      <path d="M63.2 35 Q65.2 62 61.2 89" stroke="rgba(255,255,255,0.12)" stroke-width="0.7" fill="none"/>
+      <path d="M178 35 Q176 62 180 89" stroke="rgba(0,0,0,0.32)" stroke-width="1.2" fill="none"/>
+      <path d="M176.8 35 Q174.8 62 178.8 89" stroke="rgba(255,255,255,0.12)" stroke-width="0.7" fill="none"/>
     `;
 
-  // 襟型構築（front / back 両対応・立体首元）
+  // 襟型構築（240x260 精密立体首元・ネックテープ＆サイズプリント付き）
   let collarHtml = '';
   if (isFront) {
+    const innerNeckDetail = !compact
+      ? `
+        <path d="M88 26 Q120 20 152 26" fill="none" stroke="${deepDarkBase}" stroke-width="4.5" opacity="0.9"/>
+        <path d="M94 26.5 Q120 22.5 146 26.5" fill="none" stroke="${spec.accent}" stroke-width="1.5" opacity="0.78"/>
+        <rect x="114" y="29" width="12" height="3.2" rx="1" fill="#ffffff" opacity="0.24"/>
+      `
+      : '';
     if (spec.collar === 'vneck') {
+      // クロスオーバー立体Vネック
       collarHtml = `
-        <path d="M40 15.5 Q60 11 80 15.5 L60 35.5 Z" fill="#0d1117"/>
-        <path d="M43 15.5 Q60 12.5 77 15.5" fill="none" stroke="${darkBase}" stroke-width="2.2" opacity="0.85"/>
-        <line x1="53" y1="16.2" x2="67" y2="16.2" stroke="${spec.accent}" stroke-width="1.1" opacity="0.7"/>
-        <path d="M38.5 15.8 L60 36.8 L81.5 15.8" fill="none" stroke="${spec.secondary}" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
-        <path d="M41.5 15.8 L60 33.2 L78.5 15.8" fill="none" stroke="${spec.accent}" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M84 24.5 Q120 17 156 24.5 L120 62 Z" fill="#0c1016"/>
+        ${innerNeckDetail}
+        <path d="M82 24.8 L124 62" fill="none" stroke="${spec.secondary}" stroke-width="5.2" stroke-linecap="round"/>
+        <path d="M158 24.8 L116 62" fill="none" stroke="${spec.secondary}" stroke-width="5.2" stroke-linecap="round"/>
+        <path d="M84.5 25 L120 58.5 L155.5 25" fill="none" stroke="${spec.accent}" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="M80 26.5 L120 65 L160 26.5" fill="none" stroke="rgba(0,0,0,0.28)" stroke-width="0.8" stroke-dasharray="2.5 2"/>
       `;
     } else if (spec.collar === 'polo') {
+      // 立体折り返しポロ襟＋前立てプラケット＋2ボタン
       collarHtml = `
-        <path d="M40 15.5 Q60 11 80 15.5 Q60 27 40 15.5 Z" fill="#0d1117"/>
-        <path d="M43 15.2 Q60 12.2 77 15.2" fill="none" stroke="${darkBase}" stroke-width="2" opacity="0.85"/>
-        <rect x="57" y="21" width="6" height="15.5" rx="1.2" fill="${spec.secondary}" stroke="rgba(0,0,0,0.38)" stroke-width="0.8"/>
-        <line x1="57.4" y1="21" x2="57.4" y2="36" stroke="${spec.accent}" stroke-width="0.9" opacity="0.85"/>
-        <circle cx="60" cy="26.2" r="1.15" fill="#141920"/>
-        <circle cx="60" cy="31.8" r="1.15" fill="#141920"/>
-        <path d="M39 15.5 L43 12.5 L59 22.5 L49 28.5 Z" fill="${spec.secondary}" stroke="rgba(0,0,0,0.35)" stroke-width="0.9" stroke-linejoin="round"/>
-        <path d="M81 15.5 L77 12.5 L61 22.5 L71 28.5 Z" fill="${spec.secondary}" stroke="rgba(0,0,0,0.35)" stroke-width="0.9" stroke-linejoin="round"/>
-        <line x1="40.5" y1="17" x2="49" y2="27" stroke="${spec.accent}" stroke-width="1.1" opacity="0.9"/>
-        <line x1="79.5" y1="17" x2="71" y2="27" stroke="${spec.accent}" stroke-width="1.1" opacity="0.9"/>
+        <path d="M84 24.5 Q120 17 156 24.5 Q120 46 84 24.5 Z" fill="#0c1016"/>
+        ${innerNeckDetail}
+        <path d="M114 38 L126 38 L125.5 72 L114.5 72 Z" fill="rgba(0,0,0,0.24)"/>
+        <rect x="115" y="37" width="10" height="33" rx="1.5" fill="${spec.secondary}" stroke="rgba(0,0,0,0.35)" stroke-width="0.9"/>
+        <line x1="117" y1="38" x2="117" y2="69" stroke="${spec.accent}" stroke-width="0.9" opacity="0.85"/>
+        <circle cx="120" cy="49" r="2.1" fill="#161b22" stroke="rgba(255,255,255,0.28)" stroke-width="0.6"/>
+        <circle cx="120" cy="60.5" r="2.1" fill="#161b22" stroke="rgba(255,255,255,0.28)" stroke-width="0.6"/>
+        <path d="M81 26 L90 20 L119 40 L100 54 Z" fill="rgba(0,0,0,0.24)" transform="translate(0,2.5)"/>
+        <path d="M159 26 L150 20 L121 40 L140 54 Z" fill="rgba(0,0,0,0.24)" transform="translate(0,2.5)"/>
+        <path d="M81 25 L89 19.5 L119 39.5 L100 52.5 Z" fill="${spec.secondary}" stroke="rgba(0,0,0,0.34)" stroke-width="0.9" stroke-linejoin="round"/>
+        <path d="M159 25 L151 19.5 L121 39.5 L140 52.5 Z" fill="${spec.secondary}" stroke="rgba(0,0,0,0.34)" stroke-width="0.9" stroke-linejoin="round"/>
+        <line x1="84" y1="27.5" x2="100.5" y2="49.5" stroke="${spec.accent}" stroke-width="1.3" opacity="0.92"/>
+        <line x1="156" y1="27.5" x2="139.5" y2="49.5" stroke="${spec.accent}" stroke-width="1.3" opacity="0.92"/>
       `;
     } else if (spec.collar === 'mandarin') {
+      // モダンスタンドカラー＋極細トップライン＋1ボタン前立て
       collarHtml = `
-        <path d="M41 15.5 Q60 11 79 15.5 Q60 25 41 15.5 Z" fill="#0d1117"/>
-        <path d="M40.5 16 Q60 26.5 79.5 16 L77.5 10.5 Q60 17.5 42.5 10.5 Z" fill="${spec.secondary}" stroke="rgba(0,0,0,0.38)" stroke-width="0.9"/>
-        <path d="M42 12 Q60 18.5 78 12" fill="none" stroke="${spec.accent}" stroke-width="1.2" opacity="0.9"/>
-        <rect x="57.8" y="21.5" width="4.4" height="11" rx="1" fill="${spec.secondary}" stroke="${spec.accent}" stroke-width="0.8"/>
-        <circle cx="60" cy="27" r="1.1" fill="#141920"/>
+        <path d="M84 24.5 Q120 17 156 24.5 Q120 44 84 24.5 Z" fill="#0c1016"/>
+        ${innerNeckDetail}
+        <rect x="115.5" y="38" width="9" height="23" rx="1.5" fill="${spec.secondary}" stroke="rgba(0,0,0,0.34)" stroke-width="0.8"/>
+        <circle cx="120" cy="49.5" r="2" fill="#161b22" stroke="rgba(255,255,255,0.28)" stroke-width="0.6"/>
+        <path d="M83 25.5 Q120 45 157 25.5 L154 16 Q120 31 86 16 Z" fill="${spec.secondary}" stroke="rgba(0,0,0,0.34)" stroke-width="0.9"/>
+        <path d="M85.5 18.5 Q120 33 154.5 18.5" fill="none" stroke="${spec.accent}" stroke-width="1.5" opacity="0.92"/>
       `;
     } else if (spec.collar === 'lace') {
+      // クラシカルレースアップ襟（極小アイレット＋クロス紐）
       collarHtml = `
-        <path d="M40 15.5 Q60 11 80 15.5 Q60 28 40 15.5 Z" fill="#0d1117"/>
-        <path d="M38.8 15.8 Q60 29.5 81.2 15.8" fill="none" stroke="${spec.secondary}" stroke-width="3.2" stroke-linecap="round"/>
-        <path d="M57.5 22.5 L62.5 22.5 L61.5 40 L58.5 40 Z" fill="#0d1117"/>
-        <line x1="56.5" y1="22.5" x2="57.5" y2="40" stroke="${spec.secondary}" stroke-width="1.4"/>
-        <line x1="63.5" y1="22.5" x2="62.5" y2="40" stroke="${spec.secondary}" stroke-width="1.4"/>
-        <line x1="56.5" y1="26" x2="63.5" y2="30" stroke="${spec.accent}" stroke-width="1.3" stroke-linecap="round"/>
-        <line x1="63.5" y1="26" x2="56.5" y2="30" stroke="${spec.accent}" stroke-width="1.3" stroke-linecap="round"/>
-        <line x1="57" y1="32.5" x2="63" y2="36.5" stroke="${spec.accent}" stroke-width="1.3" stroke-linecap="round"/>
-        <line x1="63" y1="32.5" x2="57" y2="36.5" stroke="${spec.accent}" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M84 24.5 Q120 17 156 24.5 Q120 47 84 24.5 Z" fill="#0c1016"/>
+        ${innerNeckDetail}
+        <path d="M82 25 Q120 50 158 25" fill="none" stroke="${spec.secondary}" stroke-width="5.2" stroke-linecap="round"/>
+        <polygon points="115,38 125,38 122.5,76 117.5,76" fill="#0c1016"/>
+        <line x1="113.5" y1="38.5" x2="116" y2="76" stroke="${spec.secondary}" stroke-width="2.2" stroke-linecap="round"/>
+        <line x1="126.5" y1="38.5" x2="124" y2="76" stroke="${spec.secondary}" stroke-width="2.2" stroke-linecap="round"/>
+        <line x1="114.5" y1="45" x2="125.5" y2="53" stroke="${spec.accent}" stroke-width="1.6" stroke-linecap="round"/>
+        <line x1="125.5" y1="45" x2="114.5" y2="53" stroke="${spec.accent}" stroke-width="1.6" stroke-linecap="round"/>
+        <line x1="115.5" y1="56" x2="124.5" y2="64" stroke="${spec.accent}" stroke-width="1.6" stroke-linecap="round"/>
+        <line x1="124.5" y1="56" x2="115.5" y2="64" stroke="${spec.accent}" stroke-width="1.6" stroke-linecap="round"/>
+        <line x1="116.5" y1="67" x2="123.5" y2="72" stroke="${spec.accent}" stroke-width="1.4" stroke-linecap="round"/>
       `;
     } else {
-      // crew (立体丸首二重リブ)
+      // crew（精密二重リブ丸首）
       collarHtml = `
-        <path d="M40 15.5 Q60 11 80 15.5 Q60 29.5 40 15.5 Z" fill="#0d1117"/>
-        <path d="M43 15.2 Q60 12.2 77 15.2" fill="none" stroke="${darkBase}" stroke-width="2.2" opacity="0.85"/>
-        <line x1="53" y1="16" x2="67" y2="16" stroke="${spec.accent}" stroke-width="1.1" opacity="0.72"/>
-        <path d="M38.8 15.8 Q60 30.8 81.2 15.8" fill="none" stroke="${spec.secondary}" stroke-width="3.6" stroke-linecap="round"/>
-        <path d="M41.5 15.8 Q60 27.2 78.5 15.8" fill="none" stroke="${spec.accent}" stroke-width="1.2" stroke-linecap="round" opacity="0.92"/>
+        <path d="M84 24.5 Q120 17 156 24.5 Q120 51 84 24.5 Z" fill="#0c1016"/>
+        ${innerNeckDetail}
+        <path d="M82 25 Q120 53 158 25" fill="none" stroke="${spec.secondary}" stroke-width="5.6" stroke-linecap="round"/>
+        <path d="M85.5 25 Q120 48 154.5 25" fill="none" stroke="${spec.accent}" stroke-width="1.4" stroke-linecap="round" opacity="0.94"/>
+        <path d="M80 27.5 Q120 57.5 160 27.5" fill="none" stroke="rgba(0,0,0,0.26)" stroke-width="0.8" stroke-dasharray="2.4 2"/>
       `;
     }
   } else {
+    // 背面襟（背番号・シネマティック用）
     collarHtml = `
-      <path d="M41 15.5 Q60 23.5 79 15.5 Q60 10.5 41 15.5 Z" fill="#0d1117"/>
-      <path d="M39 15.8 Q60 24.8 81 15.8" fill="none" stroke="${spec.secondary}" stroke-width="3.2" stroke-linecap="round"/>
-      <path d="M42 15 Q60 21.8 78 15" fill="none" stroke="${spec.accent}" stroke-width="1.1" stroke-linecap="round" opacity="0.9"/>
+      <path d="M84 24.5 Q120 38 156 24.5 Q120 16 84 24.5 Z" fill="#0c1016"/>
+      <path d="M82 25 Q120 40 158 25" fill="none" stroke="${spec.secondary}" stroke-width="5.2" stroke-linecap="round"/>
+      <path d="M86 24 Q120 35.5 154 24" fill="none" stroke="${spec.accent}" stroke-width="1.4" stroke-linecap="round" opacity="0.92"/>
     `;
-    if (spec.collar === 'vneck') {
-      collarHtml = `
-        <polygon points="41,15.5 60,28.5 79,15.5 60,10.5" fill="#0d1117"/>
-        <polyline points="40,15.8 60,29.5 80,15.8" fill="none" stroke="${spec.secondary}" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
-        <polyline points="43,15.8 60,26.5 77,15.8" fill="none" stroke="${spec.accent}" stroke-width="1.2" stroke-linejoin="round"/>
-      `;
-    } else if (spec.collar === 'polo') {
-      collarHtml = `
-        <path d="M41 15.5 Q60 22.5 79 15.5 Q60 10.5 41 15.5 Z" fill="#0d1117"/>
-        <polygon points="39,15.8 49,24.5 58,19.8 43,13.5" fill="${spec.secondary}" stroke="${spec.accent}" stroke-width="0.9"/>
-        <polygon points="81,15.8 71,24.5 62,19.8 77,13.5" fill="${spec.secondary}" stroke="${spec.accent}" stroke-width="0.9"/>
-        <rect x="57.5" y="19.5" width="5" height="9" rx="1.5" fill="${spec.secondary}" stroke="${spec.accent}" stroke-width="0.8"/>
-      `;
-    } else if (spec.collar === 'mandarin') {
-      collarHtml = `
-        <path d="M41 15.5 Q60 21.5 79 15.5 L76 10.5 Q60 15.5 44 10.5 Z" fill="${spec.secondary}" stroke="${spec.accent}" stroke-width="1.1"/>
-        <path d="M44 11.5 Q60 15.5 76 11.5" fill="none" stroke="#0d1117" stroke-width="2"/>
-      `;
-    } else if (spec.collar === 'lace') {
-      collarHtml = `
-        <path d="M41 15.5 Q60 22.5 79 15.5 Q60 10.5 41 15.5 Z" fill="#0d1117"/>
-        <path d="M39 15.8 Q60 23.8 81 15.8" fill="none" stroke="${spec.secondary}" stroke-width="2.8" stroke-linecap="round"/>
-        <line x1="60" y1="21.5" x2="60" y2="32.5" stroke="${spec.secondary}" stroke-width="2.4" stroke-linecap="round"/>
-        <line x1="56" y1="25.5" x2="64" y2="25.5" stroke="${spec.accent}" stroke-width="1.2"/>
-        <line x1="56" y1="29.5" x2="64" y2="29.5" stroke="${spec.accent}" stroke-width="1.2"/>
-      `;
-    }
   }
 
-  // フロント側胸エンブレム＆メーカー風マーク / 背面ネーム＆背番号
+  // フロント側：左胸エンブレム（繊細なサイズ感）＋右胸メーカーマーク＋右裾オーセンティックパッチ
   let frontChestHtml = '';
-  if (isFront) {
+  if (isFront && !compact) {
+    const embConf = options.emblemConfig
+      || (typeof resolveClubEmblemConfig === 'function' && resolvedClubRef ? resolveClubEmblemConfig(resolvedClubRef) : null);
     let crestSvg = '';
-    if (!compact) {
-      const embConf = options.emblemConfig
-        || (typeof resolveClubEmblemConfig === 'function' && resolvedClubRef ? resolveClubEmblemConfig(resolvedClubRef) : null);
-      if (embConf && typeof getClubEmblemSvgFromConfig === 'function') {
-        const rawEmbSvg = getClubEmblemSvgFromConfig(embConf, 16, 'uniform-chest-emblem');
-        crestSvg = rawEmbSvg.replace('<svg ', '<svg x="66" y="34" ');
-      } else {
-        crestSvg = `<circle cx="74" cy="42" r="5.5" fill="${spec.accent}" stroke="${spec.secondary}" stroke-width="1.2"/>`;
-      }
-      const brandMarkColor = isBrightKit ? '#18202a' : '#f8fafc';
-      frontChestHtml = `
-        <g filter="url(#${uid}_crest_shadow)">${crestSvg}</g>
-        <g opacity="0.9">
-          <polygon points="37,43.5 42.5,39.5 48.5,39.5 42,45" fill="${brandMarkColor}"/>
-          <polygon points="40,45.5 45.5,41.8 49.5,41.8 44,46.2" fill="${spec.accent}"/>
-        </g>
-        <rect x="75" y="102" width="8.5" height="3.2" rx="1" fill="${brandMarkColor}" opacity="0.28"/>
-      `;
+    if (embConf && typeof getClubEmblemSvgFromConfig === 'function') {
+      const rawEmbSvg = getClubEmblemSvgFromConfig(embConf, 24, 'uniform-chest-emblem');
+      crestSvg = rawEmbSvg.replace('<svg ', '<svg x="137" y="64" ');
+    } else {
+      crestSvg = `<circle cx="149" cy="76" r="9" fill="${spec.accent}" stroke="${spec.secondary}" stroke-width="1.5"/>`;
     }
+    const brandMarkColor = isBrightKit ? '#161c24' : '#f8fafc';
+    frontChestHtml = `
+      <g filter="url(#${uid}_crest_shadow)">${crestSvg}</g>
+      <g opacity="0.92">
+        <polygon points="78,78 88,71.5 97,71.5 85.5,80.5" fill="${brandMarkColor}"/>
+        <polygon points="83,81.5 92,75.5 99,75.5 89.5,83" fill="${spec.accent}"/>
+      </g>
+      <g opacity="0.52">
+        <rect x="155" y="216" width="16" height="6.5" rx="1.5" fill="#0c1016" stroke="${spec.accent}" stroke-width="0.7"/>
+        <line x1="158" y1="219.2" x2="168" y2="219.2" stroke="${brandMarkColor}" stroke-width="1.1"/>
+      </g>
+    `;
   }
 
-  // 背番号とネーム（背番号背面の柄が濃い場合でも視認性を保つ）
-  const numFontSize = numStr.length >= 2 ? (compact ? 42 : 40) : (compact ? 46 : 44);
-  const numY = compact ? 80 : 81;
-  const nameFontSize = backName.length > 9 ? 8.5 : 9.8;
+  // 背面ネーム＆背番号（240x260 スケール）
+  const numFontSize = numStr.length >= 2 ? (compact ? 84 : 80) : (compact ? 92 : 88);
+  const numY = compact ? 160 : 162;
+  const nameFontSize = backName.length > 9 ? 17 : 19.5;
   const nameHtml = (!isFront && !compact && backName)
-    ? `<text x="60" y="37.5" text-anchor="middle" fill="${nameFill}" stroke="${nameStroke}" stroke-width="2" paint-order="stroke fill" font-size="${nameFontSize}" font-weight="800" letter-spacing="1.1" font-family="'Barlow Condensed','Roboto Mono',sans-serif">${backName}</text>`
+    ? `<text x="120" y="74" text-anchor="middle" fill="${nameFill}" stroke="${nameStroke}" stroke-width="3.8" paint-order="stroke fill" font-size="${nameFontSize}" font-weight="800" letter-spacing="2.2" font-family="'Barlow Condensed','Roboto Mono',sans-serif">${backName}</text>`
     : '';
   const backNumberHtml = !isFront
-    ? `<text x="60" y="${numY}" text-anchor="middle" fill="${numFill}" stroke="${numStroke}" stroke-width="${compact ? 2.8 : 3.2}" paint-order="stroke fill" font-size="${numFontSize}" font-weight="900" letter-spacing="-0.5" font-family="'Barlow Condensed','Roboto Mono',sans-serif">${numStr}</text>`
+    ? `<text x="120" y="${numY}" text-anchor="middle" fill="${numFill}" stroke="${numStroke}" stroke-width="${compact ? 5.6 : 6.4}" paint-order="stroke fill" font-size="${numFontSize}" font-weight="900" letter-spacing="-1" font-family="'Barlow Condensed','Roboto Mono',sans-serif">${numStr}</text>`
     : '';
   const codeBadgeHtml = (!isFront && !compact)
-    ? `<text x="60" y="101" text-anchor="middle" fill="${spec.accent}" stroke="rgba(10,14,20,0.72)" stroke-width="1.4" paint-order="stroke fill" font-size="6.8" font-weight="800" letter-spacing="1.6" font-family="'Barlow Condensed',monospace" opacity="0.92">${spec.clubCode}</text>`
+    ? `<text x="120" y="204" text-anchor="middle" fill="${spec.accent}" stroke="rgba(10,14,20,0.75)" stroke-width="2.6" paint-order="stroke fill" font-size="13.5" font-weight="800" letter-spacing="3.2" font-family="'Barlow Condensed',monospace" opacity="0.92">${spec.clubCode}</text>`
     : '';
 
   const cls = ['club-uniform-svg', isFront ? 'is-front-view' : 'is-back-view', options.extraClass || ''].filter(Boolean).join(' ');
@@ -3421,12 +3443,41 @@ function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
     ? `${spec.clubCode} ユニフォーム (${spec.kitType === 'away' ? 'AWAY' : 'HOME'}) フロント`
     : `${spec.clubCode} ユニフォーム (${spec.kitType === 'away' ? 'AWAY' : 'HOME'}) #${numStr}`;
 
-  // アスレチック曲線シルエット（肩丸み・脇カーブ・わずかなウエストシェイプ・裾アール）
-  const bodyPathD = 'M40 15.5 Q60 21 80 15.5 Q90 18.5 99 24.5 L113.5 48.5 Q106 56 97.5 59.5 L90.5 46.5 Q88.5 76 90.5 112 Q60 118 29.5 112 Q31.5 76 29.5 46.5 L22.5 59.5 Q14 56 6.5 48.5 L21 24.5 Q30 18.5 40 15.5 Z';
-  const torsoPathD = 'M40 15.5 Q60 21 80 15.5 L91 21 L90.5 112 Q60 118 29.5 112 L29 21 Z';
+  // 240x260 スタイリッシュなアスレチック・プロシルエット
+  const bodyPathD = 'M84 24.5 Q120 33 156 24.5 Q176 28.5 194 38 L224 96 Q209 107 192 112 L180 88 Q177 152 181 232 Q120 243 59 232 Q63 152 60 88 L48 112 Q31 107 16 96 L46 38 Q64 28.5 84 24.5 Z';
+  const torsoPathD = 'M84 24.5 Q120 33 156 24.5 L182 34 L181 232 Q120 243 59 232 L58 34 Z';
+
+  // 脇下の通気レーザーホール（極小ドット列・非コンパクト時のみ）
+  const ventDotsHtml = !compact
+    ? [108, 118, 128, 138, 148, 158].map(y => `
+        <circle cx="62.5" cy="${y}" r="0.85" fill="#000000" opacity="0.22"/>
+        <circle cx="177.5" cy="${y}" r="0.85" fill="#000000" opacity="0.22"/>
+      `).join('')
+    : '';
+
+  // 自然な布じわ＆立体ハイライト（非コンパクト時に繊細描写）
+  const foldsHtml = !compact
+    ? `
+      <!-- 鎖骨・胸元の立体ハイライト -->
+      <path d="M72 52 Q94 60 110 56" stroke="${lightBase}" stroke-width="2.2" fill="none" opacity="0.20" stroke-linecap="round"/>
+      <path d="M168 52 Q146 60 130 56" stroke="${lightBase}" stroke-width="2.2" fill="none" opacity="0.14" stroke-linecap="round"/>
+      <!-- 脇下からのリアルな斜めテンションじわ（影＋隣ハイライト対） -->
+      <path d="M62 94 Q75 104 69 124" stroke="rgba(0,0,0,0.22)" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <path d="M64.5 95 Q77 105 71 124" stroke="rgba(255,255,255,0.08)" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+      <path d="M63 108 Q82 118 76 136" stroke="rgba(0,0,0,0.14)" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+      <path d="M178 94 Q165 104 171 124" stroke="rgba(0,0,0,0.24)" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <path d="M175.5 95 Q163 105 169 124" stroke="rgba(255,255,255,0.07)" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+      <path d="M177 108 Q158 118 164 136" stroke="rgba(0,0,0,0.15)" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+      <!-- 腹部・裾の柔らかなドレープ陰影 -->
+      <path d="M84 182 Q91 206 87 232" stroke="rgba(0,0,0,0.14)" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <path d="M86.5 184 Q93 206 89.5 232" stroke="rgba(255,255,255,0.07)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+      <path d="M156 182 Q149 206 153 232" stroke="rgba(0,0,0,0.16)" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <path d="M124 196 Q126 216 123 236" stroke="rgba(0,0,0,0.09)" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    `
+    : '';
 
   return `
-    <svg class="${cls}" viewBox="0 0 120 128" width="${width}" height="${height}" role="img" aria-label="${ariaLabel}">
+    <svg class="${cls}" viewBox="0 0 240 260" width="${width}" height="${height}" role="img" aria-label="${ariaLabel}">
       <defs>
         <clipPath id="${uid}_body">
           <path d="${bodyPathD}"/>
@@ -3434,76 +3485,85 @@ function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
         <clipPath id="${uid}_torso">
           <path d="${torsoPathD}"/>
         </clipPath>
-        <pattern id="${uid}_weave" width="4" height="4" patternUnits="userSpaceOnUse">
-          <path d="M0 4 L4 0 M-1 1 L1 -1 M3 5 L5 3" stroke="#ffffff" stroke-width="0.45" opacity="0.055"/>
+        <pattern id="${uid}_weave" width="5" height="5" patternUnits="userSpaceOnUse">
+          <path d="M0 5 L5 0 M-1 1 L1 -1 M4 6 L6 4" stroke="#ffffff" stroke-width="0.55" opacity="0.045"/>
         </pattern>
+        <pattern id="${uid}_jacquard" width="12" height="12" patternUnits="userSpaceOnUse">
+          <path d="M6 0 L12 6 L6 12 L0 6 Z" fill="none" stroke="#ffffff" stroke-width="0.55" opacity="0.045"/>
+        </pattern>
+        <radialGradient id="${uid}_chest_light" cx="46%" cy="32%" r="48%">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.14"/>
+          <stop offset="55%" stop-color="#ffffff" stop-opacity="0.02"/>
+          <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+        </radialGradient>
         <linearGradient id="${uid}_shade3d" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stop-color="#000000" stop-opacity="0.38"/>
-          <stop offset="16%" stop-color="#000000" stop-opacity="0.09"/>
-          <stop offset="38%" stop-color="#ffffff" stop-opacity="0.14"/>
-          <stop offset="56%" stop-color="#ffffff" stop-opacity="0.08"/>
-          <stop offset="80%" stop-color="#000000" stop-opacity="0.10"/>
-          <stop offset="100%" stop-color="#000000" stop-opacity="0.42"/>
+          <stop offset="0%" stop-color="#000000" stop-opacity="0.42"/>
+          <stop offset="15%" stop-color="#000000" stop-opacity="0.14"/>
+          <stop offset="36%" stop-color="#ffffff" stop-opacity="0.10"/>
+          <stop offset="56%" stop-color="#ffffff" stop-opacity="0.04"/>
+          <stop offset="82%" stop-color="#000000" stop-opacity="0.14"/>
+          <stop offset="100%" stop-color="#000000" stop-opacity="0.45"/>
         </linearGradient>
         <linearGradient id="${uid}_vert3d" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16"/>
-          <stop offset="22%" stop-color="#ffffff" stop-opacity="0.03"/>
-          <stop offset="72%" stop-color="#000000" stop-opacity="0.08"/>
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.14"/>
+          <stop offset="18%" stop-color="#ffffff" stop-opacity="0.02"/>
+          <stop offset="76%" stop-color="#000000" stop-opacity="0.07"/>
           <stop offset="100%" stop-color="#000000" stop-opacity="0.34"/>
         </linearGradient>
         <filter id="${uid}_drop" x="-15%" y="-10%" width="130%" height="130%">
-          <feDropShadow dx="0" dy="5" stdDeviation="3.8" flood-color="#000000" flood-opacity="0.52"/>
+          <feDropShadow dx="0" dy="8" stdDeviation="6.5" flood-color="#000000" flood-opacity="0.52"/>
         </filter>
         <filter id="${uid}_crest_shadow" x="-20%" y="-20%" width="140%" height="140%">
-          <feDropShadow dx="0" dy="0.8" stdDeviation="0.6" flood-color="#000000" flood-opacity="0.45"/>
+          <feDropShadow dx="0" dy="1.4" stdDeviation="1" flood-color="#000000" flood-opacity="0.48"/>
         </filter>
       </defs>
 
       <g filter="url(#${uid}_drop)">
         <!-- ベースシルエット -->
         <g clip-path="url(#${uid}_body)">
-          <rect x="0" y="0" width="120" height="128" fill="${spec.primary}"/>
-          <!-- 左右袖 -->
-          <polygon points="5,49 21,23 36,18 30,62 22,60" fill="${leftSleeveFill}"/>
-          <polygon points="115,49 99,23 84,18 90,62 98,60" fill="${rightSleeveFill}"/>
+          <rect x="0" y="0" width="240" height="260" fill="${spec.primary}"/>
+          <!-- 左右袖ベース -->
+          <polygon points="10,98 44,34 86,22 64,120 44,116" fill="${leftSleeveFill}"/>
+          <polygon points="230,98 196,34 154,22 176,120 196,116" fill="${rightSleeveFill}"/>
+          ${sleevePatternHtml}
           <!-- 胴体柄 -->
           <g clip-path="url(#${uid}_torso)">
             ${patternHtml}
           </g>
-          <!-- 脇サイドメッシュパネル（現代キットの立体パネル） -->
-          <path d="M29.5 47 Q33.5 76 31.5 113 L27.5 113 L27.5 47 Z" fill="${sidePanelFill}" opacity="${sidePanelOpacity}"/>
-          <path d="M90.5 47 Q86.5 76 88.5 113 L92.5 113 L92.5 47 Z" fill="${sidePanelFill}" opacity="${sidePanelOpacity}"/>
-          <!-- 微細スポーツジャカード織り質感 -->
-          <rect x="0" y="0" width="120" height="128" fill="url(#${uid}_weave)"/>
-          <!-- 肩・脇のシーム＆袖デザイン -->
-          ${raglanSeamHtml}
+          <!-- 脇サイドメッシュパネル＆通気ドット -->
+          <path d="M60 88 Q67 154 65 234 L57 234 L57 88 Z" fill="${sidePanelFill}" opacity="${sidePanelOpacity}"/>
+          <path d="M180 88 Q173 154 175 234 L183 234 L183 88 Z" fill="${sidePanelFill}" opacity="${sidePanelOpacity}"/>
+          <path d="M65.5 92 Q67.5 154 65.5 232" stroke="rgba(0,0,0,0.22)" stroke-width="0.8" stroke-dasharray="3 2.5" fill="none"/>
+          <path d="M174.5 92 Q172.5 154 174.5 232" stroke="rgba(0,0,0,0.22)" stroke-width="0.8" stroke-dasharray="3 2.5" fill="none"/>
+          ${ventDotsHtml}
+          <!-- 微細スポーツメッシュ織り質感 -->
+          ${!compact ? `<rect x="0" y="0" width="240" height="260" fill="url(#${uid}_weave)"/>` : ''}
+          <!-- 肩・袖シーム＆袖ライン -->
+          ${sleeveSeamHtml}
           ${sleeveStripeHtml}
-          <!-- 袖口ダブルリブカフス -->
-          <path d="M6.5 46.5 Q14.5 53.5 23.5 57.5" stroke="${spec.secondary}" stroke-width="${cuffMainWidth}" fill="none" opacity="0.94"/>
-          <path d="M7.5 44.5 Q15.2 51.2 24 55" stroke="${spec.accent}" stroke-width="1.3" fill="none" opacity="0.92"/>
-          <path d="M113.5 46.5 Q105.5 53.5 96.5 57.5" stroke="${spec.secondary}" stroke-width="${cuffMainWidth}" fill="none" opacity="0.94"/>
-          <path d="M112.5 44.5 Q104.8 51.2 96 55" stroke="${spec.accent}" stroke-width="1.3" fill="none" opacity="0.92"/>
-          <!-- 裾ステッチ＆トリム -->
-          <path d="M29.5 109.5 Q60 115.2 90.5 109.5" stroke="${spec.secondary}" stroke-width="2" fill="none" opacity="0.82"/>
-          <path d="M30 107 Q60 112.5 90 107" stroke="rgba(0,0,0,0.22)" stroke-width="0.9" stroke-dasharray="2.2 1.8" fill="none"/>
-          <!-- 立体生地陰影（円筒グラデーション＋上下ドレープ＋鎖骨ハイライト＋自然な生地しわ） -->
-          <rect x="0" y="0" width="120" height="128" fill="url(#${uid}_shade3d)"/>
-          <rect x="0" y="0" width="120" height="128" fill="url(#${uid}_vert3d)"/>
-          <path d="M34 26 Q46 31 54 29" stroke="${lightBase}" stroke-width="1.5" fill="none" opacity="0.22" stroke-linecap="round"/>
-          <path d="M86 26 Q74 31 66 29" stroke="${lightBase}" stroke-width="1.5" fill="none" opacity="0.16" stroke-linecap="round"/>
-          <path d="M31 50 Q37 56 33 66" stroke="rgba(0,0,0,0.22)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
-          <path d="M89 50 Q83 56 87 66" stroke="rgba(0,0,0,0.24)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
-          <path d="M43 90 Q46.5 102 44.5 113" stroke="rgba(0,0,0,0.16)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
-          <path d="M77 90 Q73.5 102 75.5 113" stroke="rgba(0,0,0,0.18)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+          <!-- 袖口立体ダブルリブカフス -->
+          <path d="M15 92.5 Q31 103.5 49 109.5" stroke="${leftCuffColor}" stroke-width="${cuffMainWidth}" fill="none" opacity="0.96"/>
+          <path d="M17 88.5 Q32.5 99 50 105" stroke="${spec.accent}" stroke-width="1.6" fill="none" opacity="0.92"/>
+          <path d="M225 92.5 Q209 103.5 191 109.5" stroke="${rightCuffColor}" stroke-width="${cuffMainWidth}" fill="none" opacity="0.96"/>
+          <path d="M223 88.5 Q207.5 99 190 105" stroke="${spec.accent}" stroke-width="1.6" fill="none" opacity="0.92"/>
+          <!-- 裾ダブルステッチ -->
+          <path d="M58 231 Q120 241.5 182 231" stroke="${spec.secondary}" stroke-width="2.4" fill="none" opacity="0.78"/>
+          <path d="M59 225.5 Q120 236 181 225.5" stroke="rgba(0,0,0,0.26)" stroke-width="0.9" stroke-dasharray="3.2 2.2" fill="none"/>
+          <path d="M59 227.5 Q120 238 181 227.5" stroke="rgba(255,255,255,0.10)" stroke-width="0.7" stroke-dasharray="3.2 2.2" fill="none"/>
+          <!-- 多層立体シェーディング＆自然な布じわ -->
+          <rect x="0" y="0" width="240" height="260" fill="url(#${uid}_chest_light)"/>
+          <rect x="0" y="0" width="240" height="260" fill="url(#${uid}_shade3d)"/>
+          <rect x="0" y="0" width="240" height="260" fill="url(#${uid}_vert3d)"/>
+          ${foldsHtml}
         </g>
 
-        <!-- 襟リブ -->
+        <!-- 立体襟リブ -->
         ${collarHtml}
 
         <!-- 外周の極細リムハイライト -->
-        <path d="${bodyPathD}" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="1.1" stroke-linejoin="round"/>
+        <path d="${bodyPathD}" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="1.4" stroke-linejoin="round"/>
 
-        <!-- 前面エンブレム / 背面ネーム ＆ 背番号 -->
+        <!-- 前面エンブレム・マーク / 背面ネーム・背番号 -->
         ${frontChestHtml}
         ${nameHtml}
         ${backNumberHtml}
