@@ -1303,8 +1303,8 @@ function calculatePlayerMarketValue(player) {
 
 /**
  * 移籍市場における要求移籍金（Ask Price / 取引目安価格）の算出
- * 契約残り1年の選手はフリー流出を防ぐためのクラブ側の割引（15%〜25%引き、0.75倍〜0.88倍）が適用される。
- * 若手（23歳以下）や高能力（OVR 80以上）の選手は争奪戦が起きるため、値引き幅が小さく抑えられる（0.85倍〜0.95倍）。
+ * すべての有償移籍対象選手で「要求移籍金 >= 市場価値」を保証する。
+ * 契約残り1年や売却リスト選手は上乗せ幅が小さく（1.00倍〜1.10倍）、長期契約・主力ほど契約保護プレミアムが乗る。
  */
 function calculateTransferFee(player) {
   if (!player || player.isFreeAgent) return 0;
@@ -1316,32 +1316,25 @@ function calculateTransferFee(player) {
   const age = player.age || 25;
 
   if (player.transferListed) {
-    let listedFee = clamp(Math.round((marketVal * 0.82) / 100) * 100, 200, 250000);
-    if (listedFee === marketVal) listedFee = Math.max(200, marketVal - 100);
-    return listedFee;
+    // 売却リスト掲載時はプレミアなしの市場価値相当額（市場価値は下回らない）
+    return clamp(marketVal, 200, 250000);
   }
 
   if (contractYears <= 1) {
-    let discountRatio = 0.80; // 基本は20%引き（0.80倍）
-
+    // 市場価値側で既に契約残1年補正(0.95x)が反映されているため、要求移籍金は市場価値以上（1.00x〜1.10x）とする
+    let expiringRatio = 1.02;
     if (age <= 23 && ovr >= 80) {
-      discountRatio = 0.92; // 若手スター：8%引き（0.92倍）
-    } else if (age <= 23) {
-      discountRatio = 0.88; // 若手有望株：12%引き（0.88倍）
-    } else if (ovr >= 80) {
-      discountRatio = 0.86; // 主力・実力者：14%引き（0.86倍）
+      expiringRatio = 1.10;
+    } else if (age <= 23 || ovr >= 80) {
+      expiringRatio = 1.06;
     } else if (age >= 32) {
-      discountRatio = 0.75; // ベテラン：25%引き（0.75倍）
-    } else {
-      discountRatio = 0.80; // 中堅一般：20%引き（0.80倍）
+      expiringRatio = 1.00;
     }
-
-    let discountedFee = clamp(Math.round((marketVal * discountRatio) / 100) * 100, 200, 250000);
-    if (discountedFee === marketVal) discountedFee = Math.max(200, marketVal - 100);
-    return discountedFee;
+    const expiringFee = clamp(Math.round((marketVal * expiringRatio) / 100) * 100, marketVal, 250000);
+    return Math.max(marketVal, expiringFee);
   }
 
-  // 契約残2年以上は契約保護プレミアム・主力評価・将来性による要求移籍金（市場価値と明確に差別化）
+  // 契約残2年以上は契約保護プレミアム・主力評価・将来性による要求移籍金（市場価値以上を厳密保証）
   let askRatio = contractYears >= 4 ? 1.28 : (contractYears === 3 ? 1.18 : 1.08);
   if (player.isStarter) {
     askRatio += 0.08;
@@ -1359,12 +1352,13 @@ function calculateTransferFee(player) {
     idHash |= 0;
   }
   askRatio += ((Math.abs(idHash) % 6) - 2) * 0.01;
+  askRatio = Math.max(1.02, askRatio);
 
-  let askFee = clamp(Math.round((marketVal * askRatio) / 100) * 100, 200, 250000);
-  if (askFee === marketVal) {
-    askFee = clamp(marketVal + 100, 200, 250000);
+  let askFee = clamp(Math.round((marketVal * askRatio) / 100) * 100, marketVal, 250000);
+  if (askFee <= marketVal && marketVal < 250000) {
+    askFee = clamp(marketVal + 100, marketVal, 250000);
   }
-  return askFee;
+  return Math.max(marketVal, askFee);
 }
 
 // ==========================================================================

@@ -7839,7 +7839,7 @@ function renderNegotiationModal() {
             <span>買取OP額</span>
             <select id="neg-buy-option-select" class="role-select" ${session.completed ? 'disabled' : ''}>
               <option value="0" ${!session.buyOptionFee ? 'selected' : ''}>設定なし</option>
-              <option value="${Math.round(calculateTransferFee(target) * 0.9)}" ${session.buyOptionFee ? 'selected' : ''}>あり (${formatMoney(Math.round(calculateTransferFee(target) * 0.9))})</option>
+              <option value="${Math.max(calculatePlayerMarketValue(target), Math.round((calculateTransferFee(target) * 0.9) / 100) * 100)}" ${session.buyOptionFee ? 'selected' : ''}>あり (${formatMoney(Math.max(calculatePlayerMarketValue(target), Math.round((calculateTransferFee(target) * 0.9) / 100) * 100))})</option>
             </select>
           </label>
         </div>
