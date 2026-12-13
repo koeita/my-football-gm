@@ -59,6 +59,8 @@ function notifyGmManualIntervention(reasonLabel = '') {
 function checkAndShowManagerTrustCrisis() {
   if (!gameState.pendingManagerCrisis || gameState.isGameOver || gameState.isSeasonOver) return false;
   gameState.pendingManagerCrisis = false;
+  gameState.lastIdentityCustomizedSeason = null;
+  gameState._identityInboxSentSeason = null;
   const club = getPlayerClub();
   if (!club || !club.manager || (club.manager.trust ?? 80) > 15) return false;
 
@@ -288,6 +290,7 @@ const gameState = {
   pendingManagerRenewalDecision: false,
   pendingCoachRenewalDecision: false,
   pendingCommercialSetup: false,
+  lastIdentityCustomizedSeason: null,
   commercialSubtab: 'stadium',
   selectedStadiumPreviewId: null,
   activeTicketSeatZone: null,
@@ -5334,6 +5337,9 @@ function buildWishModalDetailHtml(playerClub, wish) {
       rows.push(`<div class="gm-modal-flat-row"><span class="gm-modal-flat-label"><strong class="pos-inline pos-${escapeCommHtml(c.pos)}">${escapeCommHtml(c.pos)}</strong> ${escapeCommHtml(c.name)} (${escapeCommHtml(c.clubName)})</span><span class="gm-modal-flat-val mono">OVR ${c.ovr} · 推定 ${feeTxt}</span></div>`);
     });
   }
+  if (typeof isClubIdentityEditablePeriod === 'function' && isClubIdentityEditablePeriod()) {
+    rows.push(`<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">エンブレム・ユニフォーム</span><span class="gm-modal-flat-val accent-green">開幕戦前日まで H / A デザイン変更可能</span></div>`);
+  }
   return rows.length > 0 ? `<div class="gm-modal-flat-list">${rows.join('')}</div>` : '';
 }
 
@@ -5420,6 +5426,24 @@ function showSecretaryClubOpeningBriefing(playerClub, mgr, isFirstCareer = false
         deadlineLabel: '8/31'
       };
   const hasPendingSponsors = spWin.isOpen;
+  const seasonNumForInbox = gameState.season || 1;
+  if (
+    typeof addInboxMessage === 'function' &&
+    gameState._identityInboxSentSeason !== seasonNumForInbox &&
+    typeof isClubIdentityEditablePeriod === 'function' &&
+    isClubIdentityEditablePeriod()
+  ) {
+    gameState._identityInboxSentSeason = seasonNumForInbox;
+    addInboxMessage({
+      senderType: 'secretary',
+      senderName: sec.name || 'C. Bennett',
+      title: `Season ${seasonNumForInbox} エンブレム・ユニフォーム変更のご案内`,
+      body: `新シーズンの開幕準備期間（リーグ開幕戦の前日まで）に限り、クラブのエンブレムおよび Home / Away ユニフォームのデザインを変更できます。変更せずにそのまま開幕へ進むことも可能です。`,
+      actionType: 'open-club-identity',
+      actionLabel: 'エンブレム・ユニフォーム設定',
+      actionPayload: null
+    });
+  }
 
   const openDlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
     ? SecretaryDialogue.getEventDialogue('club_opening', {
@@ -7354,12 +7378,19 @@ function getClubAccentColor(clubOrId, fallback = '#2ecc71') {
     ? clubOrId
     : (typeof getClubById === 'function' ? getClubById(clubOrId) : null);
   const clubId = club ? club.id : (typeof clubOrId === 'string' ? clubOrId : '');
-  const mapConf = (clubId && typeof CLUB_EMBLEM_MAP !== 'undefined' && CLUB_EMBLEM_MAP[clubId])
+  const hasCustom = Boolean(club && (club.customIdentity || (club.emblem && club.emblem._customized)));
+  const mapConf = (!hasCustom && clubId && typeof CLUB_EMBLEM_MAP !== 'undefined' && CLUB_EMBLEM_MAP[clubId])
     ? CLUB_EMBLEM_MAP[clubId]
     : null;
   const embConf = (club && club.emblem) || mapConf || (typeof getClubEmblemConfig === 'function' ? getClubEmblemConfig(club || clubId) : null);
-  const rawPrimary = (club && (club.primaryColor || club.color)) || (embConf && embConf.primaryColor) || '';
-  const rawSecondary = (club && club.secondaryColor) || (embConf && embConf.secondaryColor) || '';
+  const rawPrimary = (hasCustom && ((embConf && embConf.primaryColor) || (club && club.primaryColor)))
+    || (club && (club.primaryColor || club.color))
+    || (embConf && embConf.primaryColor)
+    || '';
+  const rawSecondary = (hasCustom && ((embConf && embConf.secondaryColor) || (club && club.secondaryColor)))
+    || (club && club.secondaryColor)
+    || (embConf && embConf.secondaryColor)
+    || '';
 
   const isNearBlackHex = (hex) => {
     const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
@@ -11650,6 +11681,11 @@ function handleGmDutyAction(actionKey) {
     return;
   }
 
+  if (actionKey === 'open-club-identity') {
+    if (typeof openClubIdentityModal === 'function') openClubIdentityModal('emblem');
+    return;
+  }
+
   if (actionKey && actionKey.startsWith('negotiate-player:')) {
     const pid = actionKey.split(':')[1];
     switchTab('roster');
@@ -12843,6 +12879,7 @@ function startNextSeason() {
     addDailyLog(`【スポンサー更改】新シーズン開幕に伴い、${openSponsorSlots.length}枠のスポンサー契約選定が可能になりました。`);
   }
   addDailyLog('【興行計画】新シーズンのスタジアム・チケット・グッズ設定が本部の業務タスクに追加されました。');
+  addDailyLog('【クラブデザイン】開幕戦前日まで今季のエンブレムおよび Home / Away ユニフォームをデザイン変更できます。');
   if (typeof captureMonthlyPlayerBaseline === 'function') {
     captureMonthlyPlayerBaseline();
   }
@@ -17490,6 +17527,18 @@ function renderGmDuties() {
     };
   }
   duties.push(optionalDuty);
+  if (typeof isClubIdentityEditablePeriod === 'function' && isClubIdentityEditablePeriod()) {
+    const editedThisSeason = Number(gameState.lastIdentityCustomizedSeason || 0) === Number(gameState.season || 1);
+    duties.push({
+      level: 'optional',
+      badge: '任意',
+      title: 'エンブレム・ユニフォーム設定',
+      desc: editedThisSeason
+        ? '今季デザイン変更済み（開幕戦前日まで再編集可能）'
+        : '今季のエンブレムと Home / Away ユニフォームを編集します',
+      action: 'open-club-identity'
+    });
+  }
   if (!gameState.isSeasonOver && !gameState.isGameOver && playerClub && playerClub.manager) {
     const usedProps = Number(gameState.gmLineupProposalMatchCount || 0);
     const remProps = Math.max(0, 2 - usedProps);
@@ -21831,6 +21880,8 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
   gameState.d2PowerCalibratedV1 = true;
   gameState.managerDelegationEnabled = true;
   gameState.pendingManagerCrisis = false;
+  gameState.lastIdentityCustomizedSeason = null;
+  gameState._identityInboxSentSeason = null;
   markAllViewsDirty();
   syncManagerDelegationButtonUI();
   gameState.activeTab = 'office';
@@ -23743,6 +23794,11 @@ function initGame() {
   const commercialSummaryTab = document.getElementById('facilities-subview-commercial');
   if (commercialSummaryTab) {
     commercialSummaryTab.addEventListener('click', (e) => {
+      const idBtn = e.target.closest('[data-open-identity-modal]');
+      if (idBtn && typeof openClubIdentityModal === 'function') {
+        openClubIdentityModal('emblem');
+        return;
+      }
       const openBtn = e.target.closest('[data-open-commercial-modal]');
       if (openBtn && typeof openCommercialSetupModal === 'function') {
         openCommercialSetupModal();
@@ -33058,7 +33114,9 @@ function renderSecretaryBriefing() {
         openOfferCount,
         winStreak,
         lossStreak,
-        isSeasonOver: Boolean(gameState.isSeasonOver)
+        isSeasonOver: Boolean(gameState.isSeasonOver),
+        canEditClubIdentity: typeof isClubIdentityEditablePeriod === 'function' ? isClubIdentityEditablePeriod() : false,
+        identityCustomizedThisSeason: Number(gameState.lastIdentityCustomizedSeason || 0) === Number(gameState.season || 1)
       }, sec);
       adviceEl.innerHTML = `<span class="secretary-office-advice-speaker mono">${escapeCommHtml(sec.name)}</span><span class="secretary-office-advice-text">${escapeCommHtml(adviceText)}</span>`;
       adviceEl.classList.remove('hidden');
@@ -33947,11 +34005,12 @@ function resolveClubKitColorsForSns(clubId, fallbackClub) {
     const found = typeof getClubById === 'function' ? getClubById(clubId) : null;
     if (found) target = found;
   }
-  const mapEntry = (target && typeof CLUB_EMBLEM_MAP !== 'undefined' && CLUB_EMBLEM_MAP[target.id])
-    || (clubId && typeof CLUB_EMBLEM_MAP !== 'undefined' && CLUB_EMBLEM_MAP[clubId])
+  const hasCustomTarget = Boolean(target && (target.customIdentity || (target.emblem && target.emblem._customized)));
+  const mapEntry = (!hasCustomTarget && target && typeof CLUB_EMBLEM_MAP !== 'undefined' && CLUB_EMBLEM_MAP[target.id])
+    || (!hasCustomTarget && clubId && typeof CLUB_EMBLEM_MAP !== 'undefined' && CLUB_EMBLEM_MAP[clubId])
     || null;
-  const primary = (target && target.primaryColor) || (mapEntry && mapEntry.primaryColor) || '#2ecc71';
-  const secondary = (target && target.secondaryColor) || (mapEntry && mapEntry.secondaryColor) || '#f1c40f';
+  const primary = (target && (target.primaryColor || (target.emblem && target.emblem.primaryColor))) || (mapEntry && mapEntry.primaryColor) || '#2ecc71';
+  const secondary = (target && (target.secondaryColor || (target.emblem && target.emblem.secondaryColor))) || (mapEntry && mapEntry.secondaryColor) || '#f1c40f';
   return { primary, secondary, club: target };
 }
 
@@ -36520,6 +36579,8 @@ function renderCommercialSummaryCard() {
   const btnLabel = locked ? '設定内容を確認' : '興行計画を設定';
   const btnCls = locked ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm';
   const statusNote = locked ? '今季確定済' : 'シーズン開幕前に確定';
+  const identityEditable = typeof isClubIdentityEditablePeriod === 'function' && isClubIdentityEditablePeriod();
+  const identityBtnLabel = identityEditable ? 'エンブレム・ユニフォーム' : 'デザイン確認';
 
   sumRoot.innerHTML = `
     <div class="panel-header">
@@ -36528,6 +36589,7 @@ function renderCommercialSummaryCard() {
       </div>
       <div class="comm-ov-head-actions">
         <span class="comm-ov-status mono ${locked ? 'accent-green' : 'text-muted'}">${statusNote}</span>
+        <button type="button" class="btn btn-secondary btn-sm" data-open-identity-modal="true" id="btn-open-club-identity-from-commercial">${identityBtnLabel}</button>
         <button type="button" class="${btnCls}" data-open-commercial-modal="true" id="btn-open-commercial-modal">${btnLabel}</button>
       </div>
     </div>
@@ -40394,6 +40456,94 @@ function generateEventSnsReactions(eventType, ctx = {}) {
     return;
   }
 
+  if (eventType === 'club_identity_updated') {
+    const fans = pickSnsAccounts('fan', 2, { club: playerClub });
+    const vars = {
+      ...buildSnsVarsFromContext(dynCtx, { season: ctx.season || dynCtx.season })
+    };
+    vars.season = ctx.season || dynCtx.season;
+    const offBody = composeDynamicVariantParts(
+      [
+        'Season {season} の新たなエンブレムおよび Home / Away ユニフォームを発表いたしました。',
+        '{club} の新シーズンを象徴するエンブレム・Home / Away キットが完成いたしました。'
+      ],
+      [
+        '新しい装いとともに、今季もサポーターの皆様と頂点を目指して戦います。'
+      ],
+      [],
+      vars,
+      gameState,
+      batchUsedSet,
+      'ev.ident.off'
+    );
+    addSnsPost({
+      authorType: 'official',
+      displayName: officialName,
+      handle: officialHandle,
+      body: offBody,
+      tags: [clubTag, '#新ユニフォーム', '#新エンブレム'],
+      likes: 880 * fanPopScale,
+      reposts: 265 * fanPopScale,
+      replies: 74 * fanPopScale,
+      clubId: playerClub.id,
+      highlight: true,
+      verified: true
+    });
+    const fan1Body = composeDynamicVariantParts(
+      [
+        '{club} の新ユニフォームめちゃめちゃカッコいいな！！',
+        '今年の {club} のエンブレムとH/Aキット、配色が最高すぎる！'
+      ],
+      [
+        'ショップ並んだら即買い決定だわ、開幕が楽しみすぎる！'
+      ],
+      [],
+      vars,
+      gameState,
+      batchUsedSet,
+      'ev.ident.fan1'
+    );
+    addSnsPost({
+      authorType: 'fan',
+      displayName: fans[0].displayName,
+      handle: fans[0].handle,
+      body: fan1Body,
+      tags: [clubTag, '#新ユニフォーム'],
+      likes: 410 * fanPopScale,
+      reposts: 68,
+      replies: 24,
+      clubId: playerClub.id
+    });
+    if (fans[1]) {
+      const fan2Body = composeDynamicVariantParts(
+        [
+          'アウェイユニフォームの色合いも攻めてていいね！',
+          'ホームもアウェイもセンス良すぎ。Season {season} はこの新デザインで暴れてくれ！'
+        ],
+        [
+          '選手たちがピッチで着る姿が待ちきれない。'
+        ],
+        [],
+        vars,
+        gameState,
+        batchUsedSet,
+        'ev.ident.fan2'
+      );
+      addSnsPost({
+        authorType: 'fan',
+        displayName: fans[1].displayName,
+        handle: fans[1].handle,
+        body: fan2Body,
+        tags: [clubTag, '#新エンブレム'],
+        likes: 295 * fanPopScale,
+        reposts: 44,
+        replies: 17,
+        clubId: playerClub.id
+      });
+    }
+    return;
+  }
+
   if (eventType === 'squad_number_assigned' && ctx.player) {
     const p = ctx.player;
     const assignedNum = Number(ctx.number || p.squadNumber || 10);
@@ -44201,4 +44351,655 @@ if (typeof document !== 'undefined') {
   } else {
     initMobileSubtabSwipeGestures();
   }
+}
+
+// ==========================================================================
+// クラブエンブレム・ユニフォーム (Home / Away) カスタマイズ機能
+// ==========================================================================
+
+let _clubIdentityDraft = null;
+
+function isClubIdentityEditablePeriod() {
+  if (typeof gameState === 'undefined' || !gameState) return false;
+  if (gameState.isSeasonOver || gameState.isGameOver || gameState.pendingInitialStaffSetup) return false;
+  const deadlineIdx = typeof resolvePreseasonSetupDeadlineDayIndex === 'function'
+    ? resolvePreseasonSetupDeadlineDayIndex()
+    : null;
+  const curIdx = gameState.currentDayIndex || 0;
+  if (deadlineIdx == null) return (gameState.currentWeek || 0) === 0;
+  return curIdx <= deadlineIdx;
+}
+
+function getDefaultClubIdentityForClub(club) {
+  const cid = (club && club.id) || '';
+  const allBigFive = typeof getAllBigFiveClubs === 'function' ? getAllBigFiveClubs() : [];
+  const baseDef = (typeof CLUB_DEFINITIONS !== 'undefined' && CLUB_DEFINITIONS.find(c => c.id === cid))
+    || allBigFive.find(c => c.id === cid)
+    || (typeof getLowerDivisionIntroClubDefinitions === 'function'
+      ? (getLowerDivisionIntroClubDefinitions('d2').find(c => c.id === cid)
+        || getLowerDivisionIntroClubDefinitions('d3').find(c => c.id === cid)
+        || getLowerDivisionIntroClubDefinitions('d4').find(c => c.id === cid))
+      : null);
+  const rawEmb = (cid && typeof CLUB_EMBLEM_MAP !== 'undefined' && CLUB_EMBLEM_MAP[cid])
+    || (baseDef && baseDef.emblem)
+    || null;
+  const rawCode = (cid && typeof CLUB_SHORT_CODES !== 'undefined' && CLUB_SHORT_CODES[cid])
+    || (baseDef && baseDef.shortName)
+    || (rawEmb && rawEmb.code)
+    || (club && club.shortName)
+    || 'LFC';
+  const emblem = {
+    shape: (rawEmb && rawEmb.shape) || (baseDef && baseDef.shape) || 'shield',
+    primaryColor: (rawEmb && rawEmb.primaryColor) || (baseDef && baseDef.primaryColor) || '#1e3a8a',
+    secondaryColor: (rawEmb && rawEmb.secondaryColor) || (baseDef && baseDef.secondaryColor) || '#ffffff',
+    accentColor: (rawEmb && rawEmb.accentColor) || (baseDef && baseDef.accentColor) || '#f5c542',
+    pattern: (rawEmb && rawEmb.pattern) || (baseDef && baseDef.pattern) || 'solid',
+    motif: (rawEmb && rawEmb.motif) || 'star-1',
+    banner: (rawEmb && rawEmb.banner) || 'band',
+    code: String(rawCode).slice(0, 4).toUpperCase()
+  };
+
+  const mapKit = (cid && typeof CLUB_KIT_MAP !== 'undefined' && CLUB_KIT_MAP[cid]) || null;
+  const baseHome = (mapKit && mapKit.home) || { primary: emblem.primaryColor, secondary: emblem.secondaryColor };
+  const baseAway = (mapKit && mapKit.away) || (() => {
+    const lum = typeof getColorLuminance === 'function' ? getColorLuminance(baseHome.primary) : 100;
+    const dist = typeof getColorDistance === 'function' ? getColorDistance(baseHome.primary, baseHome.secondary) : 140;
+    const ap = dist >= 130 ? baseHome.secondary : (lum >= 145 ? '#162032' : '#f8fafc');
+    return { primary: ap, secondary: baseHome.primary };
+  })();
+
+  return {
+    emblem,
+    kit: {
+      home: {
+        primary: baseHome.primary,
+        secondary: baseHome.secondary,
+        accent: baseHome.accent || emblem.accentColor,
+        pattern: baseHome.pattern || emblem.pattern || 'solid',
+        collar: baseHome.collar || 'crew',
+        sleeve: baseHome.sleeve || 'standard'
+      },
+      away: {
+        primary: baseAway.primary,
+        secondary: baseAway.secondary,
+        accent: baseAway.accent || emblem.accentColor,
+        pattern: baseAway.pattern || 'solid',
+        collar: baseAway.collar || 'crew',
+        sleeve: baseAway.sleeve || 'standard'
+      }
+    }
+  };
+}
+
+function createClubIdentityDraft(club, initialSubtab = 'emblem') {
+  const resolvedEmb = typeof resolveClubEmblemConfig === 'function'
+    ? resolveClubEmblemConfig(club)
+    : { shape: 'shield', primaryColor: '#1e3a8a', secondaryColor: '#ffffff', accentColor: '#f5c542', pattern: 'solid', motif: 'star-1', banner: 'band', code: 'LFC' };
+  const resolvedKit = typeof resolveClubKit === 'function'
+    ? resolveClubKit(club)
+    : { home: { primary: resolvedEmb.primaryColor, secondary: resolvedEmb.secondaryColor }, away: { primary: '#f8fafc', secondary: resolvedEmb.primaryColor } };
+
+  const normalizeSide = (side, fallbackPattern) => ({
+    primary: (side && side.primary) || '#1e3a8a',
+    secondary: (side && side.secondary) || '#ffffff',
+    accent: (side && side.accent) || resolvedEmb.accentColor || '#f5c542',
+    pattern: (side && side.pattern) || fallbackPattern || 'solid',
+    collar: (side && side.collar) || 'crew',
+    sleeve: (side && side.sleeve) || 'standard'
+  });
+
+  return {
+    subtab: ['emblem', 'home', 'away'].includes(initialSubtab) ? initialSubtab : 'emblem',
+    emblem: {
+      shape: resolvedEmb.shape || 'shield',
+      primaryColor: resolvedEmb.primaryColor || '#1e3a8a',
+      secondaryColor: resolvedEmb.secondaryColor || '#ffffff',
+      accentColor: resolvedEmb.accentColor || '#f5c542',
+      pattern: resolvedEmb.pattern || 'solid',
+      motif: resolvedEmb.motif || 'star-1',
+      banner: resolvedEmb.banner || 'band',
+      code: String(resolvedEmb.code || (club && club.shortCode) || 'LFC').slice(0, 4).toUpperCase()
+    },
+    kit: {
+      home: normalizeSide(resolvedKit.home, resolvedEmb.pattern || 'solid'),
+      away: normalizeSide(resolvedKit.away, 'solid')
+    }
+  };
+}
+
+function applyPlayerClubIdentity(club, nextEmblem, nextKit, options = {}) {
+  if (!club || !nextEmblem || !nextKit) return false;
+  const cleanCode = String(nextEmblem.code || club.shortCode || club.shortName || 'LFC')
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toUpperCase()
+    .slice(0, 4) || 'LFC';
+
+  const embObj = {
+    shape: nextEmblem.shape || 'shield',
+    primaryColor: nextEmblem.primaryColor || '#1e3a8a',
+    secondaryColor: nextEmblem.secondaryColor || '#ffffff',
+    accentColor: nextEmblem.accentColor || '#f5c542',
+    pattern: nextEmblem.pattern || 'solid',
+    motif: nextEmblem.motif || 'star-1',
+    banner: nextEmblem.banner || 'band',
+    code: cleanCode,
+    symbol: cleanCode,
+    _customized: true
+  };
+
+  const buildKitSide = (src, fallbackPat) => ({
+    primary: (src && src.primary) || embObj.primaryColor,
+    secondary: (src && src.secondary) || embObj.secondaryColor,
+    accent: (src && src.accent) || embObj.accentColor,
+    pattern: (src && src.pattern) || fallbackPat || 'solid',
+    collar: (src && src.collar) || 'crew',
+    sleeve: (src && src.sleeve) || 'standard',
+    _customized: true
+  });
+
+  const kitObj = {
+    home: buildKitSide(nextKit.home, embObj.pattern),
+    away: buildKitSide(nextKit.away, 'solid'),
+    _customized: true
+  };
+
+  const syncTarget = (target) => {
+    if (!target || typeof target !== 'object') return;
+    target.customIdentity = true;
+    target.emblem = Object.assign({}, embObj);
+    target.kit = {
+      home: Object.assign({}, kitObj.home),
+      away: Object.assign({}, kitObj.away),
+      _customized: true
+    };
+    target.primaryColor = kitObj.home.primary;
+    target.secondaryColor = kitObj.home.secondary;
+    target.accentColor = embObj.accentColor;
+    target.pattern = embObj.pattern;
+    target.shape = embObj.shape;
+    target.shortCode = cleanCode;
+    target.shortName = cleanCode;
+  };
+
+  syncTarget(club);
+  if (typeof gameState !== 'undefined' && gameState.competitions && typeof gameState.competitions === 'object') {
+    for (const comp of Object.values(gameState.competitions)) {
+      if (!comp || typeof comp !== 'object') continue;
+      if (Array.isArray(comp.clubs)) {
+        comp.clubs.forEach(c => { if (c && c.id === club.id) syncTarget(c); });
+      }
+      if (Array.isArray(comp.standings)) {
+        comp.standings.forEach(r => { if (r && r.club && r.club.id === club.id) syncTarget(r.club); });
+      }
+    }
+  }
+
+  if (typeof clearAvatarCache === 'function') {
+    clearAvatarCache();
+  }
+
+  const curSeason = Number((typeof gameState !== 'undefined' && gameState.season) || 1);
+  const firstUpdateThisSeason = Number(gameState.lastIdentityCustomizedSeason || 0) !== curSeason;
+  gameState.lastIdentityCustomizedSeason = curSeason;
+
+  if (!options.silent) {
+    if (typeof addDailyLog === 'function') {
+      addDailyLog(firstUpdateThisSeason
+        ? `【新デザイン発表】Season ${curSeason} の新エンブレム（${cleanCode}）および Home / Away ユニフォームを発表しました。`
+        : `【クラブデザイン更新】エンブレム・ユニフォーム（Home / Away）のデザインを更新しました。`);
+    }
+    if (firstUpdateThisSeason && typeof generateEventSnsReactions === 'function') {
+      generateEventSnsReactions('club_identity_updated', { club, season: curSeason });
+    }
+  }
+
+  if (typeof markAllViewsDirty === 'function') markAllViewsDirty();
+  if (typeof renderAll === 'function') renderAll();
+  if (typeof syncActiveStadium3dIfNeeded === 'function') syncActiveStadium3dIfNeeded();
+  if (typeof saveGameToStorage === 'function') saveGameToStorage(true);
+  return true;
+}
+
+function closeClubIdentityModal() {
+  const modal = document.getElementById('club-identity-modal');
+  if (!modal) return;
+  const wasOpen = !modal.classList.contains('hidden');
+  modal.classList.add('hidden');
+  if (wasOpen && typeof setBodyModalLock === 'function') setBodyModalLock(false);
+}
+
+function buildClubIdentitySwatchRowHtml(fieldKey, currentHex, disabled) {
+  const palette = (typeof CLUB_DESIGN_COLOR_PALETTE !== 'undefined' && Array.isArray(CLUB_DESIGN_COLOR_PALETTE))
+    ? CLUB_DESIGN_COLOR_PALETTE
+    : ['#1e3a8a', '#c8102e', '#2ecc71', '#f5c542', '#ffffff', '#111827'];
+  const norm = String(currentHex || '').toLowerCase();
+  const swatches = palette.map(hex => {
+    const active = hex.toLowerCase() === norm;
+    return `<button type="button" class="club-identity-swatch ${active ? 'is-selected' : ''}" data-identity-swatch="${fieldKey}" data-color="${hex}" style="background:${hex};" aria-label="${hex}" ${disabled ? 'disabled' : ''}></button>`;
+  }).join('');
+  return `
+    <div class="club-identity-color-row">
+      <label class="club-identity-picker-wrap">
+        <input type="color" class="club-identity-color-input" data-identity-color="${fieldKey}" value="${currentHex || '#1e3a8a'}" ${disabled ? 'disabled' : ''}>
+        <span class="club-identity-color-hex mono" data-identity-hex-label="${fieldKey}">${String(currentHex || '#1e3a8a').toUpperCase()}</span>
+      </label>
+      <div class="club-identity-swatches">${swatches}</div>
+    </div>
+  `;
+}
+
+function syncClubIdentityPreviewDom(club) {
+  const modal = document.getElementById('club-identity-modal');
+  if (!modal || !_clubIdentityDraft) return;
+  const subtab = _clubIdentityDraft.subtab;
+  const emb = _clubIdentityDraft.emblem;
+  const hKit = _clubIdentityDraft.kit.home;
+  const aKit = _clubIdentityDraft.kit.away;
+
+  const mainStage = modal.querySelector('#club-identity-preview-main');
+  if (mainStage) {
+    if (subtab === 'emblem') {
+      mainStage.innerHTML = typeof getClubEmblemSvgFromConfig === 'function'
+        ? getClubEmblemSvgFromConfig(emb, 102, 'club-identity-preview-emblem')
+        : '';
+    } else {
+      const sideKit = subtab === 'away' ? aKit : hKit;
+      mainStage.innerHTML = typeof buildClubUniformSvg === 'function'
+        ? buildClubUniformSvg(club, { name: club.shortName || emb.code || 'CLUB', squadNumber: 10 }, {
+          kitType: subtab,
+          viewSide: 'front',
+          emblemConfig: emb,
+          overrideKitSpec: sideKit,
+          overrideCode: emb.code,
+          width: 100,
+          height: 108,
+          allowGkOverride: false
+        })
+        : '';
+    }
+  }
+
+  const clashWarn = modal.querySelector('#club-identity-clash-warning');
+  if (clashWarn && typeof getColorDistance === 'function') {
+    const dist = getColorDistance(hKit.primary, aKit.primary);
+    clashWarn.classList.toggle('hidden', dist >= 125);
+  }
+}
+
+function renderClubIdentityModal() {
+  const modal = document.getElementById('club-identity-modal');
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!modal || !club || !_clubIdentityDraft) return;
+
+  const editable = isClubIdentityEditablePeriod();
+  const subtab = _clubIdentityDraft.subtab;
+  const emb = _clubIdentityDraft.emblem;
+  const sideKit = subtab === 'away' ? _clubIdentityDraft.kit.away : _clubIdentityDraft.kit.home;
+
+  const statusEl = modal.querySelector('#club-identity-modal-status');
+  if (statusEl) {
+    statusEl.textContent = editable ? `Season ${gameState.season || 1} 開幕前編集` : '開幕後は閲覧専用';
+    statusEl.className = `club-identity-modal-status mono ${editable ? 'accent-green' : 'text-muted'}`;
+  }
+
+  modal.querySelectorAll('[data-identity-tab]').forEach(btn => {
+    if (!btn.classList.contains('roster-subtab-btn')) return;
+    const isAct = btn.dataset.identityTab === subtab;
+    btn.classList.toggle('active', isAct);
+    btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+  });
+
+  const bodyEl = modal.querySelector('#club-identity-modal-body');
+  if (!bodyEl) return;
+  const prevScrollTop = bodyEl.scrollTop;
+
+  const embCatalog = (typeof EMBLEM_PARTS_CATALOG !== 'undefined' && EMBLEM_PARTS_CATALOG) ? EMBLEM_PARTS_CATALOG : { shapes: [], patterns: [], motifs: [], banners: [] };
+  const kitCatalog = (typeof KIT_PARTS_CATALOG !== 'undefined' && KIT_PARTS_CATALOG) ? KIT_PARTS_CATALOG : { patterns: [], collars: [], sleeves: [] };
+
+  let rowsHtml = '';
+  if (subtab === 'emblem') {
+    const shapeChips = embCatalog.shapes.map(s => {
+      const sel = emb.shape === s.id;
+      const thumb = typeof getClubEmblemSvgFromConfig === 'function'
+        ? getClubEmblemSvgFromConfig({ ...emb, shape: s.id, banner: 'none', motif: 'none' }, 26, '')
+        : '';
+      return `<button type="button" class="club-identity-part-btn ${sel ? 'is-selected' : ''}" data-identity-part="emblem.shape" data-value="${s.id}" ${editable ? '' : 'disabled'}>${thumb}<span>${s.label}</span></button>`;
+    }).join('');
+    const patChips = embCatalog.patterns.map(p => {
+      const sel = emb.pattern === p.id;
+      const thumb = typeof getClubEmblemSvgFromConfig === 'function'
+        ? getClubEmblemSvgFromConfig({ ...emb, pattern: p.id, banner: 'none', motif: 'none' }, 26, '')
+        : '';
+      return `<button type="button" class="club-identity-part-btn ${sel ? 'is-selected' : ''}" data-identity-part="emblem.pattern" data-value="${p.id}" ${editable ? '' : 'disabled'}>${thumb}<span>${p.label}</span></button>`;
+    }).join('');
+    const motifChips = embCatalog.motifs.map(m => {
+      const sel = emb.motif === m.id;
+      const thumb = typeof getClubEmblemSvgFromConfig === 'function'
+        ? getClubEmblemSvgFromConfig({ ...emb, motif: m.id, banner: 'none' }, 26, '')
+        : '';
+      return `<button type="button" class="club-identity-part-btn ${sel ? 'is-selected' : ''}" data-identity-part="emblem.motif" data-value="${m.id}" ${editable ? '' : 'disabled'}>${thumb}<span>${m.label}</span></button>`;
+    }).join('');
+    const bannerChips = embCatalog.banners.map(b => {
+      const sel = emb.banner === b.id;
+      return `<button type="button" class="club-identity-chip-btn ${sel ? 'is-selected' : ''}" data-identity-part="emblem.banner" data-value="${b.id}" ${editable ? '' : 'disabled'}>${b.label}</button>`;
+    }).join('');
+
+    rowsHtml = `
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">クラブ略称</div>
+        <div class="ui-kv-content">
+          <div class="club-identity-code-wrap">
+            <input type="text" class="club-identity-code-input mono" id="input-club-identity-code" maxlength="4" value="${escapeCommHtml(emb.code || 'LFC')}" ${editable ? '' : 'disabled'} autocomplete="off" spellcheck="false">
+            <span class="club-identity-code-hint text-muted mono">英数字 2〜4文字</span>
+          </div>
+        </div>
+      </div>
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">メイン色</div>
+        <div class="ui-kv-content">${buildClubIdentitySwatchRowHtml('emblem.primaryColor', emb.primaryColor, !editable)}</div>
+      </div>
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">サブ色</div>
+        <div class="ui-kv-content">${buildClubIdentitySwatchRowHtml('emblem.secondaryColor', emb.secondaryColor, !editable)}</div>
+      </div>
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">アクセント</div>
+        <div class="ui-kv-content">${buildClubIdentitySwatchRowHtml('emblem.accentColor', emb.accentColor, !editable)}</div>
+      </div>
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">形状 (${embCatalog.shapes.length})</div>
+        <div class="ui-kv-content"><div class="club-identity-part-grid">${shapeChips}</div></div>
+      </div>
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">背景柄 (${embCatalog.patterns.length})</div>
+        <div class="ui-kv-content"><div class="club-identity-part-grid">${patChips}</div></div>
+      </div>
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">モチーフ (${embCatalog.motifs.length})</div>
+        <div class="ui-kv-content"><div class="club-identity-part-grid">${motifChips}</div></div>
+      </div>
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">帯スタイル</div>
+        <div class="ui-kv-content"><div class="club-identity-chip-grid">${bannerChips}</div></div>
+      </div>
+    `;
+  } else {
+    const sideKey = subtab === 'away' ? 'away' : 'home';
+    const kitPatChips = kitCatalog.patterns.map(p => {
+      const sel = sideKit.pattern === p.id;
+      const thumb = typeof buildClubUniformSvg === 'function'
+        ? buildClubUniformSvg(club, { squadNumber: 10 }, { kitType: sideKey, viewSide: 'front', emblemConfig: emb, overrideKitSpec: { ...sideKit, pattern: p.id }, width: 28, height: 31, compact: true, hideName: true, allowGkOverride: false })
+        : '';
+      return `<button type="button" class="club-identity-part-btn ${sel ? 'is-selected' : ''}" data-identity-part="${sideKey}.pattern" data-value="${p.id}" ${editable ? '' : 'disabled'}>${thumb}<span>${p.label}</span></button>`;
+    }).join('');
+    const collarChips = kitCatalog.collars.map(c => {
+      const sel = sideKit.collar === c.id;
+      return `<button type="button" class="club-identity-chip-btn ${sel ? 'is-selected' : ''}" data-identity-part="${sideKey}.collar" data-value="${c.id}" ${editable ? '' : 'disabled'}>${c.label}</button>`;
+    }).join('');
+    const sleeveChips = kitCatalog.sleeves.map(s => {
+      const sel = sideKit.sleeve === s.id;
+      return `<button type="button" class="club-identity-chip-btn ${sel ? 'is-selected' : ''}" data-identity-part="${sideKey}.sleeve" data-value="${s.id}" ${editable ? '' : 'disabled'}>${s.label}</button>`;
+    }).join('');
+
+    rowsHtml = `
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">ベース色</div>
+        <div class="ui-kv-content">${buildClubIdentitySwatchRowHtml(`${sideKey}.primary`, sideKit.primary, !editable)}</div>
+      </div>
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">柄・サブ色</div>
+        <div class="ui-kv-content">${buildClubIdentitySwatchRowHtml(`${sideKey}.secondary`, sideKit.secondary, !editable)}</div>
+      </div>
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">襟・袖色</div>
+        <div class="ui-kv-content">${buildClubIdentitySwatchRowHtml(`${sideKey}.accent`, sideKit.accent, !editable)}</div>
+      </div>
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">柄 (${kitCatalog.patterns.length})</div>
+        <div class="ui-kv-content"><div class="club-identity-part-grid">${kitPatChips}</div></div>
+      </div>
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">襟型 (${kitCatalog.collars.length})</div>
+        <div class="ui-kv-content"><div class="club-identity-chip-grid">${collarChips}</div></div>
+      </div>
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">袖 (${kitCatalog.sleeves.length})</div>
+        <div class="ui-kv-content"><div class="club-identity-chip-grid">${sleeveChips}</div></div>
+      </div>
+    `;
+  }
+
+  bodyEl.innerHTML = `<div class="ui-kv-list">${rowsHtml}</div>`;
+  bodyEl.scrollTop = prevScrollTop;
+
+  const invertCopyBtn = modal.querySelector('#btn-identity-copy-home-invert');
+  if (invertCopyBtn) {
+    invertCopyBtn.classList.toggle('hidden', subtab !== 'away' || !editable);
+  }
+  const randomBtn = modal.querySelector('#btn-identity-randomize');
+  const swapBtn = modal.querySelector('#btn-identity-swap-colors');
+  const resetBtn = modal.querySelector('#btn-identity-reset');
+  const saveBtn = modal.querySelector('#btn-confirm-club-identity');
+  [randomBtn, swapBtn, resetBtn, saveBtn].forEach(b => {
+    if (b) b.disabled = !editable;
+  });
+  if (saveBtn) {
+    saveBtn.classList.toggle('hidden', !editable);
+  }
+  const footHint = modal.querySelector('#club-identity-footer-hint');
+  if (footHint) {
+    footHint.textContent = editable ? '開幕戦前日まで変更可能' : '開幕後は変更不可（来季開始時に再編集可能）';
+  }
+
+  syncClubIdentityPreviewDom(club);
+}
+
+function bindClubIdentityModalEvents() {
+  const modal = document.getElementById('club-identity-modal');
+  if (!modal || modal._identityBound) return;
+  modal._identityBound = true;
+
+  const setNestedField = (keyPath, val) => {
+    if (!_clubIdentityDraft) return;
+    const [scope, prop] = String(keyPath).split('.');
+    if (scope === 'emblem') _clubIdentityDraft.emblem[prop] = val;
+    else if (scope === 'home') _clubIdentityDraft.kit.home[prop] = val;
+    else if (scope === 'away') _clubIdentityDraft.kit.away[prop] = val;
+  };
+
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) {
+      closeClubIdentityModal();
+      return;
+    }
+    if (e.target.closest('#btn-close-club-identity-modal')) {
+      closeClubIdentityModal();
+      return;
+    }
+    const tabEl = e.target.closest('[data-identity-tab]');
+    if (tabEl && tabEl.dataset.identityTab && _clubIdentityDraft) {
+      _clubIdentityDraft.subtab = tabEl.dataset.identityTab;
+      renderClubIdentityModal();
+      return;
+    }
+    if (!isClubIdentityEditablePeriod() || !_clubIdentityDraft) return;
+    const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+    if (!club) return;
+
+    const partBtn = e.target.closest('[data-identity-part]');
+    if (partBtn && partBtn.dataset.identityPart) {
+      setNestedField(partBtn.dataset.identityPart, partBtn.dataset.value);
+      const container = partBtn.parentElement;
+      if (container) {
+        container.querySelectorAll('.is-selected').forEach(x => x.classList.remove('is-selected'));
+      }
+      partBtn.classList.add('is-selected');
+      syncClubIdentityPreviewDom(club);
+      return;
+    }
+
+    const swatchBtn = e.target.closest('[data-identity-swatch]');
+    if (swatchBtn && swatchBtn.dataset.identitySwatch) {
+      const fieldKey = swatchBtn.dataset.identitySwatch;
+      const colorHex = swatchBtn.dataset.color;
+      setNestedField(fieldKey, colorHex);
+      const row = swatchBtn.closest('.club-identity-color-row');
+      if (row) {
+        row.querySelectorAll('.club-identity-swatch').forEach(s => {
+          s.classList.toggle('is-selected', s.dataset.color.toLowerCase() === colorHex.toLowerCase());
+        });
+        const picker = row.querySelector(`[data-identity-color="${fieldKey}"]`);
+        if (picker) picker.value = colorHex;
+        const hexLbl = row.querySelector(`[data-identity-hex-label="${fieldKey}"]`);
+        if (hexLbl) hexLbl.textContent = colorHex.toUpperCase();
+      }
+      renderClubIdentityModal();
+      return;
+    }
+
+    if (e.target.closest('#btn-identity-swap-colors')) {
+      const st = _clubIdentityDraft.subtab;
+      if (st === 'emblem') {
+        const tmp = _clubIdentityDraft.emblem.primaryColor;
+        _clubIdentityDraft.emblem.primaryColor = _clubIdentityDraft.emblem.secondaryColor;
+        _clubIdentityDraft.emblem.secondaryColor = tmp;
+      } else {
+        const side = st === 'away' ? _clubIdentityDraft.kit.away : _clubIdentityDraft.kit.home;
+        const tmp = side.primary;
+        side.primary = side.secondary;
+        side.secondary = tmp;
+      }
+      renderClubIdentityModal();
+      return;
+    }
+
+    if (e.target.closest('#btn-identity-copy-home-invert')) {
+      const h = _clubIdentityDraft.kit.home;
+      _clubIdentityDraft.kit.away.primary = h.secondary;
+      _clubIdentityDraft.kit.away.secondary = h.primary;
+      _clubIdentityDraft.kit.away.accent = h.accent;
+      renderClubIdentityModal();
+      return;
+    }
+
+    if (e.target.closest('#btn-identity-randomize')) {
+      const pal = (typeof CLUB_DESIGN_COLOR_PALETTE !== 'undefined' && CLUB_DESIGN_COLOR_PALETTE.length >= 3)
+        ? CLUB_DESIGN_COLOR_PALETTE
+        : ['#1e3a8a', '#ffffff', '#f5c542', '#c8102e', '#2ecc71', '#111827'];
+      const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+      const pickDistColor = (avoidHex, minDist = 135) => {
+        const cands = pal.filter(c => typeof getColorDistance === 'function' ? getColorDistance(avoidHex, c) >= minDist : c !== avoidHex);
+        return pick(cands.length > 0 ? cands : pal);
+      };
+      const st = _clubIdentityDraft.subtab;
+      if (st === 'emblem' && typeof EMBLEM_PARTS_CATALOG !== 'undefined') {
+        const pCol = pick(pal);
+        const sCol = pickDistColor(pCol, 120);
+        const aCol = pick(pal.filter(c => c !== pCol));
+        _clubIdentityDraft.emblem.shape = pick(EMBLEM_PARTS_CATALOG.shapes).id;
+        _clubIdentityDraft.emblem.pattern = pick(EMBLEM_PARTS_CATALOG.patterns).id;
+        _clubIdentityDraft.emblem.motif = pick(EMBLEM_PARTS_CATALOG.motifs).id;
+        _clubIdentityDraft.emblem.banner = pick(EMBLEM_PARTS_CATALOG.banners).id;
+        _clubIdentityDraft.emblem.primaryColor = pCol;
+        _clubIdentityDraft.emblem.secondaryColor = sCol;
+        _clubIdentityDraft.emblem.accentColor = aCol;
+      } else if (typeof KIT_PARTS_CATALOG !== 'undefined') {
+        const side = st === 'away' ? _clubIdentityDraft.kit.away : _clubIdentityDraft.kit.home;
+        const pCol = st === 'away'
+          ? pickDistColor(_clubIdentityDraft.kit.home.primary, 140)
+          : pick(pal);
+        const sCol = pickDistColor(pCol, 120);
+        const aCol = pick(pal.filter(c => c !== pCol));
+        side.primary = pCol;
+        side.secondary = sCol;
+        side.accent = aCol;
+        side.pattern = pick(KIT_PARTS_CATALOG.patterns).id;
+        side.collar = pick(KIT_PARTS_CATALOG.collars).id;
+        side.sleeve = pick(KIT_PARTS_CATALOG.sleeves).id;
+      }
+      renderClubIdentityModal();
+      return;
+    }
+
+    if (e.target.closest('#btn-identity-reset')) {
+      const def = getDefaultClubIdentityForClub(club);
+      const st = _clubIdentityDraft.subtab;
+      if (st === 'emblem') _clubIdentityDraft.emblem = Object.assign({}, def.emblem);
+      else if (st === 'home') _clubIdentityDraft.kit.home = Object.assign({}, def.kit.home);
+      else if (st === 'away') _clubIdentityDraft.kit.away = Object.assign({}, def.kit.away);
+      renderClubIdentityModal();
+      return;
+    }
+
+    if (e.target.closest('#btn-confirm-club-identity')) {
+      applyPlayerClubIdentity(club, _clubIdentityDraft.emblem, _clubIdentityDraft.kit);
+      closeClubIdentityModal();
+      if (typeof showToast === 'function') {
+        showToast('エンブレム・ユニフォーム設定を保存しました', 'success');
+      }
+    }
+  });
+
+  modal.addEventListener('input', (e) => {
+    if (!isClubIdentityEditablePeriod() || !_clubIdentityDraft) return;
+    const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+    if (!club) return;
+
+    const codeInp = e.target.closest('#input-club-identity-code');
+    if (codeInp) {
+      const cleaned = String(codeInp.value || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 4);
+      if (codeInp.value !== cleaned) codeInp.value = cleaned;
+      _clubIdentityDraft.emblem.code = cleaned || 'FC';
+      syncClubIdentityPreviewDom(club);
+      return;
+    }
+
+    const colorInp = e.target.closest('[data-identity-color]');
+    if (colorInp && colorInp.dataset.identityColor) {
+      const fieldKey = colorInp.dataset.identityColor;
+      const val = colorInp.value;
+      setNestedField(fieldKey, val);
+      const row = colorInp.closest('.club-identity-color-row');
+      if (row) {
+        const hexLbl = row.querySelector(`[data-identity-hex-label="${fieldKey}"]`);
+        if (hexLbl) hexLbl.textContent = val.toUpperCase();
+        row.querySelectorAll('.club-identity-swatch').forEach(s => {
+          s.classList.toggle('is-selected', s.dataset.color.toLowerCase() === val.toLowerCase());
+        });
+      }
+      syncClubIdentityPreviewDom(club);
+    }
+  });
+
+  modal.addEventListener('change', (e) => {
+    if (e.target && e.target.matches('[data-identity-color]')) {
+      renderClubIdentityModal();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+      closeClubIdentityModal();
+    }
+  });
+}
+
+function openClubIdentityModal(initialSubtab = 'emblem') {
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  const modal = document.getElementById('club-identity-modal');
+  if (!club || !modal) return;
+  bindClubIdentityModalEvents();
+  _clubIdentityDraft = createClubIdentityDraft(club, initialSubtab);
+  renderClubIdentityModal();
+  modal.classList.remove('hidden');
+  if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+}
+
+if (typeof window !== 'undefined') {
+  window.isClubIdentityEditablePeriod = isClubIdentityEditablePeriod;
+  window.getDefaultClubIdentityForClub = getDefaultClubIdentityForClub;
+  window.createClubIdentityDraft = createClubIdentityDraft;
+  window.applyPlayerClubIdentity = applyPlayerClubIdentity;
+  window.openClubIdentityModal = openClubIdentityModal;
+  window.closeClubIdentityModal = closeClubIdentityModal;
 }

@@ -172,9 +172,28 @@ const CLUB_SHORT_CODES = {
 
 function getClubShortCode(clubOrId) {
   if (!clubOrId) return 'LFC';
+  if (typeof clubOrId === 'object') {
+    if (clubOrId.emblem && clubOrId.emblem._customized && clubOrId.emblem.code) {
+      return String(clubOrId.emblem.code).slice(0, 4).toUpperCase();
+    }
+    if (clubOrId.customIdentity && (clubOrId.shortCode || clubOrId.shortName)) {
+      return String(clubOrId.shortCode || clubOrId.shortName).slice(0, 4).toUpperCase();
+    }
+  }
   const id = typeof clubOrId === 'string' ? clubOrId : (clubOrId && clubOrId.id);
+  if (typeof clubOrId === 'string' && typeof gameState !== 'undefined' && Array.isArray(gameState.clubs)) {
+    const live = gameState.clubs.find(c => c && c.id === clubOrId);
+    if (live && live.emblem && live.emblem._customized && live.emblem.code) {
+      return String(live.emblem.code).slice(0, 4).toUpperCase();
+    }
+    if (live && live.customIdentity && (live.shortCode || live.shortName)) {
+      return String(live.shortCode || live.shortName).slice(0, 4).toUpperCase();
+    }
+  }
   if (id && CLUB_SHORT_CODES[id]) return CLUB_SHORT_CODES[id];
-  if (typeof clubOrId === 'object' && clubOrId && clubOrId.shortName) return clubOrId.shortName;
+  if (typeof clubOrId === 'object' && clubOrId && (clubOrId.shortCode || clubOrId.shortName)) {
+    return String(clubOrId.shortCode || clubOrId.shortName).slice(0, 4).toUpperCase();
+  }
 
   // 名前からCLUB_DEFINITIONSを逆引き
   const name = typeof clubOrId === 'string' ? clubOrId : (clubOrId && clubOrId.name);
@@ -303,8 +322,23 @@ function resolveClubKit(clubOrId) {
   } else if (typeof clubOrId === 'string') {
     clubId = clubOrId;
     clubName = clubOrId;
+    if (typeof gameState !== 'undefined' && Array.isArray(gameState.clubs)) {
+      const live = gameState.clubs.find(c => c && (c.id === clubId || c.name === clubName));
+      if (live) clubObj = live;
+    }
   }
 
+  if (clubObj && clubObj.kit && clubObj.kit.home && clubObj.kit.away) {
+    const isCustom = Boolean(
+      clubObj.customIdentity ||
+      clubObj.kit._customized ||
+      clubObj.kit.home._customized ||
+      clubObj.kit.away._customized
+    );
+    if (isCustom || !clubId || !CLUB_KIT_MAP[clubId]) {
+      return clubObj.kit;
+    }
+  }
   if (clubId && CLUB_KIT_MAP[clubId]) {
     return CLUB_KIT_MAP[clubId];
   }
@@ -315,9 +349,13 @@ function resolveClubKit(clubOrId) {
   // 名前やIDから既知のクラブを検索
   if (!clubObj || !clubObj.primaryColor) {
     const allBigFive = typeof getAllBigFiveClubs === 'function' ? getAllBigFiveClubs() : [];
-    const matched = (typeof CLUB_DEFINITIONS !== 'undefined' && CLUB_DEFINITIONS.find(c => c.id === clubId || c.name === clubName))
+    const matched = (typeof gameState !== 'undefined' && Array.isArray(gameState.clubs) && gameState.clubs.find(c => c && (c.id === clubId || c.name === clubName)))
+      || (typeof CLUB_DEFINITIONS !== 'undefined' && CLUB_DEFINITIONS.find(c => c.id === clubId || c.name === clubName))
       || allBigFive.find(c => c.id === clubId || c.name === clubName);
     if (matched) {
+      if (matched.kit && matched.kit.home && matched.kit.away && (matched.customIdentity || matched.kit._customized)) {
+        return matched.kit;
+      }
       if (matched.id && CLUB_KIT_MAP[matched.id]) return CLUB_KIT_MAP[matched.id];
       clubObj = matched;
     }
@@ -348,6 +386,8 @@ function resolveMatchKits(homeClub, awayClub) {
   const homeActive = {
     primary: hKitSpec.home.primary,
     secondary: hKitSpec.home.secondary,
+    accent: hKitSpec.home.accent || hKitSpec.home.secondary,
+    pattern: hKitSpec.home.pattern || null,
     text: getContrastTextColor(hKitSpec.home.primary)
   };
 
@@ -365,6 +405,8 @@ function resolveMatchKits(homeClub, awayClub) {
   const awayActive = {
     primary: awayCand.primary,
     secondary: awayCand.secondary,
+    accent: awayCand.accent || awayCand.secondary,
+    pattern: awayCand.pattern || null,
     text: getContrastTextColor(awayCand.primary)
   };
 
@@ -407,7 +449,94 @@ if (typeof window !== 'undefined') {
 let emblemSvgUidCounter = 0;
 
 /**
- * 7種のクレスト形状（外枠・クリップパス・内枠ディテール）を構築
+ * エンブレムカスタマイズ用パーツカタログ（12形状・16柄・31モチーフ・4帯スタイル）
+ */
+const EMBLEM_PARTS_CATALOG = {
+  shapes: [
+    { id: 'shield', label: 'クラシック盾' },
+    { id: 'crest', label: 'クレスト' },
+    { id: 'crown-shield', label: 'クラウン盾' },
+    { id: 'circle', label: 'サークル' },
+    { id: 'hexagon', label: 'ヘキサゴン' },
+    { id: 'crest-tall', label: 'トール盾' },
+    { id: 'diamond', label: 'ダイヤ' },
+    { id: 'oval', label: 'オーバル' },
+    { id: 'ribbon-crest', label: '尖頭リボン盾' },
+    { id: 'octagon', label: 'オクタゴン' },
+    { id: 'laurel-circle', label: '月桂冠リング' },
+    { id: 'classic-banner', label: 'フラット盾' }
+  ],
+  patterns: [
+    { id: 'solid', label: 'ソリッド' },
+    { id: 'stripes-vertical', label: '縦ストライプ' },
+    { id: 'stripes-horizontal', label: '横ストライプ' },
+    { id: 'split-vertical', label: '左右2分割' },
+    { id: 'halves-horizontal', label: '上下2分割' },
+    { id: 'quarters', label: '4分割' },
+    { id: 'sash-diagonal', label: '斜めサッシュ' },
+    { id: 'chevron', label: 'V字シェブロン' },
+    { id: 'sleeve-split', label: '両サイド帯' },
+    { id: 'ring', label: '内周リング' },
+    { id: 'pinstripes', label: 'ピンストライプ' },
+    { id: 'hoops', label: '太ボーダー' },
+    { id: 'cross', label: 'セントジョージ十字' },
+    { id: 'saltire', label: '斜め十字' },
+    { id: 'checkers', label: '市松チェッカー' },
+    { id: 'center-band', label: '中央縦帯' }
+  ],
+  motifs: [
+    { id: 'star-1', label: 'ワンスター' },
+    { id: 'stars-3', label: 'スリースター' },
+    { id: 'crown', label: 'クラウン' },
+    { id: 'crown-star', label: '王冠と星' },
+    { id: 'laurel', label: '月桂冠' },
+    { id: 'lion-stars', label: '獅子王冠' },
+    { id: 'eagle', label: 'イーグル' },
+    { id: 'phoenix', label: 'フェニックス' },
+    { id: 'wolf', label: 'ウルフ' },
+    { id: 'seagull', label: 'シーガル' },
+    { id: 'wings-flame', label: '翼と炎' },
+    { id: 'castle', label: 'キャッスル' },
+    { id: 'tower-laurel', label: '塔と月桂' },
+    { id: 'spurs-tower', label: '尖塔と玉' },
+    { id: 'ship', label: '帆船' },
+    { id: 'anchor', label: 'アンカー' },
+    { id: 'cannon', label: 'キャノン' },
+    { id: 'trident', label: 'トライデント' },
+    { id: 'cross-swords', label: '双剣' },
+    { id: 'hammers', label: 'ハンマー' },
+    { id: 'ball-classic', label: 'フットボール' },
+    { id: 'compass', label: 'コンパス' },
+    { id: 'flame-torch', label: 'トーチ' },
+    { id: 'sunburst', label: 'サンバースト' },
+    { id: 'rose', label: 'ローズ' },
+    { id: 'tree-stars', label: 'ツリーと星' },
+    { id: 'cinquefoil', label: '五弁花' },
+    { id: 'honeycomb', label: 'ハニカム' },
+    { id: 'wave-star', label: '波と星' },
+    { id: 'halo-wave', label: '輪と波' },
+    { id: 'none', label: 'モチーフなし' }
+  ],
+  banners: [
+    { id: 'band', label: '標準帯' },
+    { id: 'ribbon', label: 'リボン帯' },
+    { id: 'minimal', label: '細枠プレート' },
+    { id: 'none', label: '文字なし' }
+  ]
+};
+
+/**
+ * エンブレム・ユニフォーム共通プリセットカラーパレット（欧州クラブ伝統色20色）
+ */
+const CLUB_DESIGN_COLOR_PALETTE = [
+  '#1e3a8a', '#034694', '#0057b8', '#6cabdd', '#00a3e0',
+  '#047857', '#2ecc71', '#c8102e', '#ef0107', '#7a263a',
+  '#f7941d', '#f5c542', '#fdb913', '#4c1d95', '#831843',
+  '#ffffff', '#f8fafc', '#94a3b8', '#1e293b', '#111827'
+];
+
+/**
+ * 12種のクレスト形状（外枠・クリップパス・内枠ディテール）を構築
  */
 function buildEmblemShapeSpec(shape, accentColor) {
   const rimAccent = accentColor || 'rgba(255,255,255,0.45)';
@@ -461,6 +590,48 @@ function buildEmblemShapeSpec(shape, accentColor) {
           <path d="M 50 13 L 85 50 L 50 87 L 15 50 Z" fill="none" stroke="rgba(0,0,0,0.45)" stroke-width="1.5" stroke-linejoin="round"/>
         `
       };
+    case 'oval':
+      return {
+        clip: '<ellipse cx="50" cy="50" rx="37" ry="45"/>',
+        border: `
+          <ellipse cx="50" cy="50" rx="37.5" ry="45.5" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-opacity="0.95"/>
+          <ellipse cx="50" cy="50" rx="33.5" ry="41.5" fill="none" stroke="rgba(0,0,0,0.45)" stroke-width="1.4"/>
+          <ellipse cx="50" cy="50" rx="31.5" ry="39.5" fill="none" stroke="${rimAccent}" stroke-width="0.9" stroke-opacity="0.65"/>
+        `
+      };
+    case 'ribbon-crest':
+      return {
+        clip: '<path d="M 14 14 L 50 7 L 86 14 L 82 54 C 80 76, 50 94, 50 94 C 50 94, 20 76, 18 54 Z"/>',
+        border: `
+          <path d="M 14 14 L 50 7 L 86 14 L 82 54 C 80 76, 50 94, 50 94 C 50 94, 20 76, 18 54 Z" fill="none" stroke="#ffffff" stroke-width="3" stroke-opacity="0.95" stroke-linejoin="round"/>
+          <path d="M 18 18 L 50 12 L 82 18 L 78.5 53 C 76.5 72, 50 88, 50 88 C 50 88, 23.5 72, 21.5 53 Z" fill="none" stroke="${rimAccent}" stroke-width="1.3" stroke-opacity="0.75" stroke-linejoin="round"/>
+        `
+      };
+    case 'octagon':
+      return {
+        clip: '<path d="M 32 8 L 68 8 L 92 32 L 92 68 L 68 92 L 32 92 L 8 68 L 8 32 Z"/>',
+        border: `
+          <path d="M 32 8 L 68 8 L 92 32 L 92 68 L 68 92 L 32 92 L 8 68 L 8 32 Z" fill="none" stroke="#ffffff" stroke-width="3" stroke-opacity="0.95" stroke-linejoin="round"/>
+          <path d="M 34 13 L 66 13 L 87 34 L 87 66 L 66 87 L 34 87 L 13 66 L 13 34 Z" fill="none" stroke="rgba(0,0,0,0.45)" stroke-width="1.4" stroke-linejoin="round"/>
+        `
+      };
+    case 'laurel-circle':
+      return {
+        clip: '<circle cx="50" cy="50" r="39"/>',
+        border: `
+          <circle cx="50" cy="50" r="40" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-opacity="0.95"/>
+          <circle cx="50" cy="50" r="36" fill="none" stroke="${rimAccent}" stroke-width="1.3" stroke-opacity="0.85"/>
+          <path d="M 14 68 C 7 54, 8 36, 17 23 M 86 68 C 93 54, 92 36, 83 23" fill="none" stroke="${rimAccent}" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="3.5 4.2"/>
+        `
+      };
+    case 'classic-banner':
+      return {
+        clip: '<path d="M 16 14 L 84 14 L 84 48 L 74 75 L 50 93 L 26 75 L 16 48 Z"/>',
+        border: `
+          <path d="M 16 14 L 84 14 L 84 48 L 74 75 L 50 93 L 26 75 L 16 48 Z" fill="none" stroke="#ffffff" stroke-width="3" stroke-opacity="0.95" stroke-linejoin="round"/>
+          <path d="M 20 18 L 80 18 L 80 47 L 70.5 72 L 50 87.5 L 29.5 72 L 20 47 Z" fill="none" stroke="${rimAccent}" stroke-width="1.2" stroke-opacity="0.7" stroke-linejoin="round"/>
+        `
+      };
     default:
       return {
         clip: '<path d="M 14 12 L 86 12 L 86 52 C 86 77, 50 94, 50 94 C 50 94, 14 77, 14 52 Z"/>',
@@ -473,7 +644,7 @@ function buildEmblemShapeSpec(shape, accentColor) {
 }
 
 /**
- * 9種の伝統フィールド模様を構築
+ * 16種の伝統フィールド模様を構築
  */
 function buildEmblemPatternSvg(pattern, primaryColor, secondaryColor, accentColor) {
   switch (pattern) {
@@ -489,6 +660,20 @@ function buildEmblemPatternSvg(pattern, primaryColor, secondaryColor, accentColo
         <rect x="0" y="18" width="100" height="12" fill="${secondaryColor}" opacity="0.92"/>
         <rect x="0" y="44" width="100" height="12" fill="${secondaryColor}" opacity="0.92"/>
         <rect x="0" y="70" width="100" height="12" fill="${secondaryColor}" opacity="0.92"/>
+      `;
+    case 'pinstripes':
+      return `
+        <rect x="16" y="0" width="3.5" height="100" fill="${secondaryColor}" opacity="0.88"/>
+        <rect x="33" y="0" width="3.5" height="100" fill="${secondaryColor}" opacity="0.88"/>
+        <rect x="50" y="0" width="3.5" height="100" fill="${secondaryColor}" opacity="0.88"/>
+        <rect x="67" y="0" width="3.5" height="100" fill="${secondaryColor}" opacity="0.88"/>
+        <rect x="84" y="0" width="3.5" height="100" fill="${secondaryColor}" opacity="0.88"/>
+      `;
+    case 'hoops':
+      return `
+        <rect x="0" y="12" width="100" height="18" fill="${secondaryColor}" opacity="0.92"/>
+        <rect x="0" y="46" width="100" height="18" fill="${secondaryColor}" opacity="0.92"/>
+        <rect x="0" y="80" width="100" height="18" fill="${secondaryColor}" opacity="0.92"/>
       `;
     case 'split':
     case 'split-vertical':
@@ -521,13 +706,34 @@ function buildEmblemPatternSvg(pattern, primaryColor, secondaryColor, accentColo
         <circle cx="50" cy="50" r="37" fill="none" stroke="${secondaryColor}" stroke-width="5.5" opacity="0.9"/>
         <circle cx="50" cy="50" r="30" fill="${primaryColor}" stroke="${accentColor}" stroke-width="1.6" opacity="0.95"/>
       `;
+    case 'cross':
+      return `
+        <rect x="42" y="0" width="16" height="100" fill="${secondaryColor}" opacity="0.94"/>
+        <rect x="0" y="42" width="100" height="16" fill="${secondaryColor}" opacity="0.94"/>
+        <rect x="47" y="0" width="6" height="100" fill="${accentColor}" opacity="0.72"/>
+        <rect x="0" y="47" width="100" height="6" fill="${accentColor}" opacity="0.72"/>
+      `;
+    case 'saltire':
+      return `
+        <polygon points="0,8 8,0 100,92 92,100" fill="${secondaryColor}" opacity="0.92"/>
+        <polygon points="92,0 100,8 8,100 0,92" fill="${secondaryColor}" opacity="0.92"/>
+      `;
+    case 'checkers':
+      return [0, 25, 50, 75].map((y, yi) => [0, 25, 50, 75].map((x, xi) =>
+        ((xi + yi) % 2 === 1 ? `<rect x="${x}" y="${y}" width="25" height="25" fill="${secondaryColor}" opacity="0.92"/>` : '')
+      ).join('')).join('');
+    case 'center-band':
+      return `
+        <rect x="38" y="0" width="24" height="100" fill="${secondaryColor}" opacity="0.94"/>
+        <line x1="38" y1="0" x2="38" y2="100" stroke="${accentColor}" stroke-width="2" opacity="0.85"/>
+        <line x1="62" y1="0" x2="62" y2="100" stroke="${accentColor}" stroke-width="2" opacity="0.85"/>
+      `;
     case 'circle-center':
       return `
         <circle cx="50" cy="50" r="24" fill="${secondaryColor}" opacity="0.24"/>
         <circle cx="50" cy="50" r="33" fill="none" stroke="${secondaryColor}" stroke-width="2" opacity="0.5"/>
       `;
     default:
-      // solid: ピンストライプ＋同心装飾
       return `
         <line x1="25" y1="0" x2="25" y2="100" stroke="${secondaryColor}" stroke-width="1.4" opacity="0.22"/>
         <line x1="50" y1="0" x2="50" y2="100" stroke="${secondaryColor}" stroke-width="1.4" opacity="0.22"/>
@@ -556,6 +762,59 @@ function buildEmblemMotifSvg(motif, accentColor, secondaryColor) {
   const threeStarsBottom = `${starPath(37, 74, 4.4)}${starPath(50, 76, 5)}${starPath(63, 74, 4.4)}`;
 
   switch (motif) {
+    case 'none':
+      return '';
+    case 'ball-classic':
+      return `
+        <circle cx="50" cy="25" r="7.5" fill="${c2}" stroke="rgba(0,0,0,0.55)" stroke-width="1.1"/>
+        <polygon points="50,20.5 54,23.5 52.5,28 47.5,28 46,23.5" fill="#181b20"/>
+        <line x1="50" y1="20.5" x2="50" y2="17.5" stroke="#181b20" stroke-width="1"/>
+        <line x1="54" y1="23.5" x2="57" y2="22.2" stroke="#181b20" stroke-width="1"/>
+        <line x1="46" y1="23.5" x2="43" y2="22.2" stroke="#181b20" stroke-width="1"/>
+        ${starPath(41, 75, 4.2)}${starPath(59, 75, 4.2)}
+      `;
+    case 'phoenix':
+      return `
+        <path d="M 50 17 L 54 24 L 68 19 L 60 29 L 64 33 L 50 30 L 36 33 L 40 29 L 32 19 L 46 24 Z" fill="${c1}" stroke="rgba(0,0,0,0.5)" stroke-width="0.9" stroke-linejoin="round"/>
+        <path d="M 43 70 L 50 82 L 57 70 L 50 75 Z" fill="${c1}" stroke="rgba(0,0,0,0.45)" stroke-width="0.8"/>
+      `;
+    case 'anchor':
+      return `
+        <circle cx="50" cy="19.5" r="2.6" fill="none" stroke="${c1}" stroke-width="1.8"/>
+        <line x1="50" y1="22" x2="50" y2="34" stroke="${c1}" stroke-width="2.2" stroke-linecap="round"/>
+        <line x1="44" y1="25.5" x2="56" y2="25.5" stroke="${c1}" stroke-width="2" stroke-linecap="round"/>
+        <path d="M 41 30 C 43 35, 57 35, 59 30" fill="none" stroke="${c1}" stroke-width="2.2" stroke-linecap="round"/>
+        ${threeStarsBottom}
+      `;
+    case 'compass':
+      return `
+        <polygon points="50,15 53.5,23.5 62,25 53.5,26.5 50,35 46.5,26.5 38,25 46.5,23.5" fill="${c1}" stroke="rgba(0,0,0,0.5)" stroke-width="0.8"/>
+        <circle cx="50" cy="25" r="2.2" fill="${c2}"/>
+        ${starPath(50, 75, 5)}
+      `;
+    case 'flame-torch':
+      return `
+        <path d="M 50 16 C 55 21, 55 26, 50 29 C 45 26, 45 21, 50 16 Z" fill="${c1}" stroke="rgba(0,0,0,0.45)" stroke-width="0.8"/>
+        <rect x="48" y="29" width="4" height="6.5" rx="1" fill="${c2}"/>
+        ${starPath(39, 75, 4.3)}${starPath(61, 75, 4.3)}
+      `;
+    case 'rose':
+      return `
+        <circle cx="50" cy="25" r="6.8" fill="${c1}" stroke="rgba(0,0,0,0.5)" stroke-width="1"/>
+        <circle cx="50" cy="25" r="3.4" fill="none" stroke="${c2}" stroke-width="1.3"/>
+        <path d="M 38 73 Q 44 69 50 75 Q 56 69 62 73" fill="none" stroke="${c1}" stroke-width="2" stroke-linecap="round"/>
+      `;
+    case 'sunburst':
+      return `
+        <circle cx="50" cy="25" r="5" fill="${c1}" stroke="rgba(0,0,0,0.45)" stroke-width="0.8"/>
+        <line x1="50" y1="15.5" x2="50" y2="18.5" stroke="${c1}" stroke-width="1.8" stroke-linecap="round"/>
+        <line x1="50" y1="31.5" x2="50" y2="34.5" stroke="${c1}" stroke-width="1.8" stroke-linecap="round"/>
+        <line x1="40.5" y1="25" x2="43.5" y2="25" stroke="${c1}" stroke-width="1.8" stroke-linecap="round"/>
+        <line x1="56.5" y1="25" x2="59.5" y2="25" stroke="${c1}" stroke-width="1.8" stroke-linecap="round"/>
+        <line x1="43" y1="18" x2="45.5" y2="20.5" stroke="${c1}" stroke-width="1.6" stroke-linecap="round"/>
+        <line x1="57" y1="18" x2="54.5" y2="20.5" stroke="${c1}" stroke-width="1.6" stroke-linecap="round"/>
+        ${starPath(50, 75, 5)}
+      `;
     case 'ship':
       return `
         <path d="M 41 25 L 49 17 L 49 27 Z M 51 27 L 51 19 L 58 26 Z" fill="${c2}" stroke="rgba(0,0,0,0.45)" stroke-width="0.8"/>
@@ -693,7 +952,7 @@ function buildEmblemMotifSvg(motif, accentColor, secondaryColor) {
 }
 
 /**
- * クラブオブジェクト・ID・名称から統一エンブレム設定（3文字コード・形状・配色・模様・モチーフ）を解決する
+ * クラブオブジェクト・ID・名称から統一エンブレム設定（3文字コード・形状・配色・模様・モチーフ・帯スタイル）を解決する
  */
 function resolveClubEmblemConfig(clubOrNameOrId) {
   let clubId = '';
@@ -701,26 +960,37 @@ function resolveClubEmblemConfig(clubOrNameOrId) {
   let clubObj = null;
   let emblemConf = null;
 
-  if (typeof clubOrNameOrId === 'object') {
+  if (typeof clubOrNameOrId === 'object' && clubOrNameOrId) {
     clubObj = clubOrNameOrId;
     clubId = clubOrNameOrId.id || '';
     clubName = clubOrNameOrId.name || '';
-    emblemConf = clubOrNameOrId.emblem || (clubId ? CLUB_EMBLEM_MAP[clubId] : null);
+    const hasCustomEmblem = Boolean(clubOrNameOrId.emblem && (clubOrNameOrId.customIdentity || clubOrNameOrId.emblem._customized));
+    emblemConf = hasCustomEmblem
+      ? clubOrNameOrId.emblem
+      : (clubOrNameOrId.emblem || (clubId ? CLUB_EMBLEM_MAP[clubId] : null));
   } else if (typeof clubOrNameOrId === 'string') {
-    if (CLUB_EMBLEM_MAP[clubOrNameOrId]) {
-      clubId = clubOrNameOrId;
-      emblemConf = CLUB_EMBLEM_MAP[clubOrNameOrId];
+    const keyStr = clubOrNameOrId;
+    const allBigFive = typeof getAllBigFiveClubs === 'function' ? getAllBigFiveClubs() : [];
+    const matchedClub = (typeof gameState !== 'undefined' && Array.isArray(gameState.clubs) && gameState.clubs.find(c => c && (c.id === keyStr || c.name === keyStr || keyStr.includes(c.name))))
+      || null;
+    if (matchedClub && matchedClub.emblem && (matchedClub.customIdentity || matchedClub.emblem._customized)) {
+      clubObj = matchedClub;
+      clubId = matchedClub.id || '';
+      clubName = matchedClub.name || keyStr;
+      emblemConf = matchedClub.emblem;
+    } else if (CLUB_EMBLEM_MAP[keyStr]) {
+      clubId = keyStr;
+      emblemConf = CLUB_EMBLEM_MAP[keyStr];
     } else {
-      clubName = clubOrNameOrId;
-      const allBigFive = typeof getAllBigFiveClubs === 'function' ? getAllBigFiveClubs() : [];
-      const matchedClub = (typeof gameState !== 'undefined' && Array.isArray(gameState.clubs) && gameState.clubs.find(c => c.name === clubName || c.id === clubName || clubName.includes(c.name)))
+      clubName = keyStr;
+      const fallbackMatched = matchedClub
         || (typeof CLUB_DEFINITIONS !== 'undefined' && CLUB_DEFINITIONS.find(c => c.name === clubName || c.id === clubName || clubName.includes(c.name)))
         || allBigFive.find(c => c.name === clubName || c.id === clubName);
-      if (matchedClub) {
-        clubObj = matchedClub;
-        clubId = matchedClub.id || '';
-        clubName = matchedClub.name || clubName;
-        emblemConf = matchedClub.emblem || (clubId ? CLUB_EMBLEM_MAP[clubId] : null);
+      if (fallbackMatched) {
+        clubObj = fallbackMatched;
+        clubId = fallbackMatched.id || '';
+        clubName = fallbackMatched.name || clubName;
+        emblemConf = fallbackMatched.emblem || (clubId ? CLUB_EMBLEM_MAP[clubId] : null);
       }
     }
   }
@@ -734,6 +1004,7 @@ function resolveClubEmblemConfig(clubOrNameOrId) {
       accentColor: emblemConf.accentColor || '#f5c542',
       pattern: emblemConf.pattern || 'solid',
       motif: emblemConf.motif || 'star-1',
+      banner: emblemConf.banner || 'band',
       code: emblemConf.code || code
     };
   }
@@ -758,6 +1029,7 @@ function resolveClubEmblemConfig(clubOrNameOrId) {
       accentColor: src.accentColor || '#f5c542',
       pattern: src.pattern || 'stripes-vertical',
       motif: src.motif || autoMotif,
+      banner: src.banner || 'band',
       code
     };
   }
@@ -784,40 +1056,59 @@ function resolveClubEmblemConfig(clubOrNameOrId) {
     accentColor: pal.a,
     pattern: patterns[seed % patterns.length],
     motif: motifs[seed % motifs.length],
+    banner: 'band',
     code
   };
 }
 
 /**
- * クラブエンブレム（バッジ）を動的インラインSVGとして生成する
- * 外部画像不要・高精細ベクター多層クレスト・全クラブ3文字コード統一
- * @param {Object|string} clubOrNameOrId クラブオブジェクト、ID、またはクラブ名
- * @param {number} size 表示ピクセルサイズ（width/height）
- * @param {string} extraClass 追加CSSクラス名
- * @returns {string} インラインSVGタグ文字列
+ * エンブレム設定オブジェクトからインラインSVGを直接生成する
  */
-function getClubEmblemSvg(clubOrNameOrId, size = 24, extraClass = '') {
-  if (!clubOrNameOrId) return '';
+function getClubEmblemSvgFromConfig(conf, size = 24, extraClass = '') {
+  if (!conf) return '';
+  const shape = conf.shape || 'shield';
+  const primaryColor = conf.primaryColor || '#1e3a8a';
+  const secondaryColor = conf.secondaryColor || '#ffffff';
+  const accentColor = conf.accentColor || '#f5c542';
+  const pattern = conf.pattern || 'solid';
+  const motif = conf.motif || 'star-1';
+  const banner = conf.banner || 'band';
+  const code = String(conf.code || 'LFC').toUpperCase().slice(0, 4);
 
-  const { shape, primaryColor, secondaryColor, accentColor, pattern, motif, code } = resolveClubEmblemConfig(clubOrNameOrId);
   const uid = 'emb-' + (++emblemSvgUidCounter);
   const shapeSpec = buildEmblemShapeSpec(shape, accentColor);
   const patternElements = buildEmblemPatternSvg(pattern, primaryColor, secondaryColor, accentColor);
   const motifElements = buildEmblemMotifSvg(motif, accentColor, secondaryColor);
   const bannerBorderColor = accentColor || secondaryColor || '#ffffff';
 
-  // 中央横断バナー帯：背景模様と文字が干渉せず、18pxでも3文字コードがくっきり読める
-  const bannerSvg = shape === 'circle'
-    ? `
-      <rect x="4" y="38" width="92" height="24" fill="rgba(12, 16, 22, 0.90)"/>
-      <line x1="4" y1="38.8" x2="96" y2="38.8" stroke="${bannerBorderColor}" stroke-width="1.8"/>
-      <line x1="4" y1="61.2" x2="96" y2="61.2" stroke="${bannerBorderColor}" stroke-width="1.8"/>
-    `
-    : `
-      <rect x="6" y="38" width="88" height="24" fill="rgba(12, 16, 22, 0.90)"/>
-      <line x1="6" y1="38.8" x2="94" y2="38.8" stroke="${bannerBorderColor}" stroke-width="1.8"/>
-      <line x1="6" y1="61.2" x2="94" y2="61.2" stroke="${bannerBorderColor}" stroke-width="1.8"/>
+  let bannerSvg = '';
+  let textHtml = `<text x="50" y="51" font-family="'Barlow Condensed', 'Roboto Mono', 'Arial Black', sans-serif" font-weight="800" font-size="24" letter-spacing="1.2" text-anchor="middle" dominant-baseline="central" fill="#ffffff">${code}</text>`;
+  if (banner === 'none') {
+    bannerSvg = '';
+    textHtml = '';
+  } else if (banner === 'ribbon') {
+    bannerSvg = `
+      <polygon points="4,40 16,36 84,36 96,40 92,62 84,59 16,59 8,62" fill="rgba(12, 16, 22, 0.94)" stroke="${bannerBorderColor}" stroke-width="1.6" stroke-linejoin="round"/>
     `;
+    textHtml = `<text x="50" y="48.5" font-family="'Barlow Condensed', 'Roboto Mono', 'Arial Black', sans-serif" font-weight="800" font-size="22" letter-spacing="1.2" text-anchor="middle" dominant-baseline="central" fill="#ffffff">${code}</text>`;
+  } else if (banner === 'minimal') {
+    bannerSvg = `
+      <rect x="20" y="40" width="60" height="20" rx="3" fill="rgba(12, 16, 22, 0.86)" stroke="${bannerBorderColor}" stroke-width="1.4"/>
+    `;
+    textHtml = `<text x="50" y="50.5" font-family="'Barlow Condensed', 'Roboto Mono', 'Arial Black', sans-serif" font-weight="800" font-size="21" letter-spacing="1.1" text-anchor="middle" dominant-baseline="central" fill="#ffffff">${code}</text>`;
+  } else {
+    bannerSvg = shape === 'circle' || shape === 'laurel-circle'
+      ? `
+        <rect x="4" y="38" width="92" height="24" fill="rgba(12, 16, 22, 0.90)"/>
+        <line x1="4" y1="38.8" x2="96" y2="38.8" stroke="${bannerBorderColor}" stroke-width="1.8"/>
+        <line x1="4" y1="61.2" x2="96" y2="61.2" stroke="${bannerBorderColor}" stroke-width="1.8"/>
+      `
+      : `
+        <rect x="6" y="38" width="88" height="24" fill="rgba(12, 16, 22, 0.90)"/>
+        <line x1="6" y1="38.8" x2="94" y2="38.8" stroke="${bannerBorderColor}" stroke-width="1.8"/>
+        <line x1="6" y1="61.2" x2="94" y2="61.2" stroke="${bannerBorderColor}" stroke-width="1.8"/>
+      `;
+  }
 
   return `
     <svg class="club-emblem ${extraClass}" width="${size}" height="${size}" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:inline-block; vertical-align:middle; flex-shrink:0;">
@@ -833,9 +1124,31 @@ function getClubEmblemSvg(clubOrNameOrId, size = 24, extraClass = '') {
         ${bannerSvg}
       </g>
       ${shapeSpec.border}
-      <text x="50" y="51" font-family="'Barlow Condensed', 'Roboto Mono', 'Arial Black', sans-serif" font-weight="800" font-size="24" letter-spacing="1.2" text-anchor="middle" dominant-baseline="central" fill="#ffffff">${code}</text>
+      ${textHtml}
     </svg>
   `.trim();
+}
+
+/**
+ * クラブエンブレム（バッジ）を動的インラインSVGとして生成する
+ * 外部画像不要・高精細ベクター多層クレスト・全クラブ3文字コード統一
+ * @param {Object|string} clubOrNameOrId クラブオブジェクト、ID、またはクラブ名
+ * @param {number} size 表示ピクセルサイズ（width/height）
+ * @param {string} extraClass 追加CSSクラス名
+ * @returns {string} インラインSVGタグ文字列
+ */
+function getClubEmblemSvg(clubOrNameOrId, size = 24, extraClass = '') {
+  if (!clubOrNameOrId) return '';
+  const conf = resolveClubEmblemConfig(clubOrNameOrId);
+  return getClubEmblemSvgFromConfig(conf, size, extraClass);
+}
+
+if (typeof window !== 'undefined') {
+  window.EMBLEM_PARTS_CATALOG = EMBLEM_PARTS_CATALOG;
+  window.CLUB_DESIGN_COLOR_PALETTE = CLUB_DESIGN_COLOR_PALETTE;
+  window.resolveClubEmblemConfig = resolveClubEmblemConfig;
+  window.getClubEmblemSvgFromConfig = getClubEmblemSvgFromConfig;
+  window.getClubEmblemSvg = getClubEmblemSvg;
 }
 
 // チーム選択モーダル用：目標・実力別の排他的4区分定義

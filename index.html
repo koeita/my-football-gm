@@ -2012,6 +2012,45 @@
     </div>
   </div>
 
+  <!-- エンブレム・ユニフォーム設定モーダル -->
+  <div id="club-identity-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="club-identity-modal-title">
+    <div class="modal-card club-identity-modal-card">
+      <div class="info-popup-header club-identity-modal-header">
+        <div class="info-popup-title-wrap club-identity-title-wrap">
+          <h2 class="info-popup-title" id="club-identity-modal-title">エンブレム・ユニフォーム</h2>
+          <span class="club-identity-modal-status mono accent-green" id="club-identity-modal-status">開幕前編集</span>
+        </div>
+        <button type="button" class="btn-modal-close mono" id="btn-close-club-identity-modal" aria-label="閉じる" title="閉じる (Esc)">✕</button>
+      </div>
+      <div class="roster-subnav-bar club-identity-subnav" role="tablist" aria-label="デザイン対象">
+        <button type="button" class="roster-subtab-btn active" data-identity-tab="emblem" role="tab" aria-selected="true">エンブレム</button>
+        <button type="button" class="roster-subtab-btn" data-identity-tab="home" role="tab" aria-selected="false">HOME ユニフォーム</button>
+        <button type="button" class="roster-subtab-btn" data-identity-tab="away" role="tab" aria-selected="false">AWAY ユニフォーム</button>
+      </div>
+      <div class="club-identity-hero-wrap">
+        <div class="summary-hero-box club-identity-hero">
+          <div class="club-identity-preview-main" id="club-identity-preview-main"></div>
+        </div>
+        <div class="club-identity-tools-bar">
+          <div class="club-identity-tools-row">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-identity-randomize">おまかせ</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-identity-swap-colors">配色反転</button>
+            <button type="button" class="btn btn-secondary btn-sm hidden" id="btn-identity-copy-home-invert">Home反転コピー</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-identity-reset">初期値に戻す</button>
+          </div>
+          <div class="club-identity-clash-warning accent-gold hidden" id="club-identity-clash-warning">H/Aの色差が近いため試合時に自動補色へ切替わる場合があります</div>
+        </div>
+      </div>
+      <div class="club-identity-modal-body" id="club-identity-modal-body">
+        <!-- JSでパーツ・カラー設定をフラットリスト描画 -->
+      </div>
+      <div class="club-identity-modal-footer">
+        <span class="club-identity-footer-hint mono text-muted" id="club-identity-footer-hint">開幕戦前日まで変更可能</span>
+        <button type="button" class="btn btn-primary" id="btn-confirm-club-identity">確定して保存</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 担当秘書変更モーダル -->
   <div id="secretary-select-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="secretary-modal-title">
     <div class="modal-card" style="max-width: 560px;">

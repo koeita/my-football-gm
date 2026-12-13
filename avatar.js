@@ -539,10 +539,10 @@ function findAvatarClubForPlayer(player) {
 
 function getAvatarKitColors(player, club) {
   if (Array.isArray(club) && club.length >= 2) {
-    return [club[0], club[1]];
+    return [club[0], club[1], club[2] || null];
   }
   if (club && Array.isArray(club.kitColors) && club.kitColors.length >= 2) {
-    return [club.kitColors[0], club.kitColors[1]];
+    return [club.kitColors[0], club.kitColors[1], club.kitColors[2] || null];
   }
   if (player && player.isSecretary) {
     return Array.isArray(player.kitColors) && player.kitColors.length >= 2 ? player.kitColors : ['#1e293b', '#38bdf8'];
@@ -556,17 +556,36 @@ function getAvatarKitColors(player, club) {
 
   const resolvedClub = club || findAvatarClubForPlayer(player);
   if (resolvedClub) {
+    if (
+      resolvedClub.kit &&
+      resolvedClub.kit.home &&
+      resolvedClub.kit.home.primary &&
+      (resolvedClub.customIdentity || resolvedClub.kit._customized || resolvedClub.kit.home._customized)
+    ) {
+      return [
+        resolvedClub.kit.home.primary,
+        resolvedClub.kit.home.secondary || '#ffffff',
+        resolvedClub.kit.home.pattern || null
+      ];
+    }
     if (Array.isArray(resolvedClub.kitColors) && resolvedClub.kitColors.length >= 2) {
-      return [resolvedClub.kitColors[0], resolvedClub.kitColors[1]];
+      return [resolvedClub.kitColors[0], resolvedClub.kitColors[1], resolvedClub.kitColors[2] || null];
+    }
+    if (resolvedClub.kit && resolvedClub.kit.home && resolvedClub.kit.home.primary) {
+      return [
+        resolvedClub.kit.home.primary,
+        resolvedClub.kit.home.secondary || '#ffffff',
+        resolvedClub.kit.home.pattern || null
+      ];
     }
     if (resolvedClub.id && CLUB_KIT_COLORS[resolvedClub.id]) {
       return CLUB_KIT_COLORS[resolvedClub.id];
     }
     if (resolvedClub.primaryColor) {
-      return [resolvedClub.primaryColor, resolvedClub.secondaryColor || '#ffffff'];
+      return [resolvedClub.primaryColor, resolvedClub.secondaryColor || '#ffffff', resolvedClub.pattern || null];
     }
     if (resolvedClub.emblem && resolvedClub.emblem.primaryColor) {
-      return [resolvedClub.emblem.primaryColor, resolvedClub.emblem.secondaryColor || '#ffffff'];
+      return [resolvedClub.emblem.primaryColor, resolvedClub.emblem.secondaryColor || '#ffffff', resolvedClub.emblem.pattern || null];
     }
   }
   return AVATAR_DEFAULT_KIT;
@@ -650,7 +669,7 @@ function drawPixelAvatarOnContext(ctx, genes, age, kit, roleType = 'player') {
   let hair = findHairPalette(genes.hairColor);
   if (age >= 34) hair = findHairPalette('grey');
 
-  const [kitMain, kitAccent] = kit || AVATAR_DEFAULT_KIT;
+  const [kitMain, kitAccent, kitPattern] = kit || AVATAR_DEFAULT_KIT;
 
   ctx.clearRect(0, 0, 48, 48);
 
@@ -689,24 +708,40 @@ function drawPixelAvatarOnContext(ctx, genes, age, kit, roleType = 'player') {
 
   if (roleType === 'player') {
     const patternSeed = avatarHashString(`${kitMain}|${kitAccent}`) % 4;
-    if (patternSeed === 1) {
+    const pName = kitPattern || '';
+    if (pName === 'stripes-vertical' || pName === 'pinstripes' || (!pName && patternSeed === 1)) {
       // 縦ストライプ
       set(kitAccent);
       for (const sx of [10, 16, 22, 28, 34]) {
-        px(sx, 42, 2, 6);
+        px(sx, 42, pName === 'pinstripes' ? 1 : 2, 6);
       }
-    } else if (patternSeed === 2) {
-      // 横ボーダー
+    } else if (pName === 'hoops' || pName === 'chest-band' || (!pName && patternSeed === 2)) {
+      // 横ボーダー / 胸帯
       set(kitAccent);
       px(6, 43, 36, 2);
-      px(4, 46, 40, 1);
-    } else if (patternSeed === 3) {
-      // 斜めサッシュ風
+      if (pName !== 'chest-band') px(4, 46, 40, 1);
+    } else if (pName === 'sash-diagonal' || pName === 'chevron' || (!pName && patternSeed === 3)) {
+      // 斜めサッシュ / シェブロン風
       set(kitAccent);
       px(14, 40, 4, 2);
       px(17, 42, 4, 2);
       px(20, 44, 4, 2);
       px(23, 46, 4, 2);
+    } else if (pName === 'split-vertical' || pName === 'quarters') {
+      set(kitAccent);
+      px(24, 39, 20, 9);
+    } else if (pName === 'center-band') {
+      set(kitAccent);
+      px(21, 39, 6, 9);
+    } else if (pName === 'halves-horizontal') {
+      set(kitAccent);
+      px(4, 44, 40, 4);
+    } else if (pName === 'checkers') {
+      set(kitAccent);
+      for (let cx = 8; cx < 40; cx += 6) {
+        px(cx, 42, 3, 2);
+        px(cx + 3, 44, 3, 2);
+      }
     }
     // 胸元ハイライト（左肩・鎖骨周辺）
     set(shadeHex(kitMain, 18));
@@ -1600,6 +1635,7 @@ function drawPlayerBustOnContext(ctx, player, club = null) {
   const kit = getAvatarKitColors(player, club);
   const kitMain = kit[0] || '#2ecc71';
   const kitSub = kit[1] || '#ffffff';
+  const kitPat = kit[2] || '';
   const kitShadow = shadeHex(kitMain, -28);
   const kitLight = shadeHex(kitMain, 18);
 
@@ -1631,12 +1667,27 @@ function drawPlayerBustOnContext(ctx, player, club = null) {
   px(15, 28, 4, 1);
   px(29, 28, 4, 1);
 
-  // 4. ユニフォームカラーデザイン（サブカラー縦ライン＋襟＋袖トリム）
+  // 4. ユニフォームカラーデザイン（カスタム柄連動＋襟＋袖トリム）
   set(kitSub);
   px(19, 27, 10, 2);
   px(20, 29, 8, 1);
   px(22, 30, 4, 2);
-  px(21, 32, 6, 22); // センターアクセント
+  if (kitPat === 'stripes-vertical' || kitPat === 'pinstripes') {
+    for (const sx of [14, 20, 26, 32]) px(sx, 31, kitPat === 'pinstripes' ? 1 : 2, 23);
+  } else if (kitPat === 'hoops' || kitPat === 'chest-band') {
+    px(11, 35, 26, 3);
+    if (kitPat === 'hoops') px(11, 44, 26, 3);
+  } else if (kitPat === 'split-vertical' || kitPat === 'quarters') {
+    px(24, 30, 13, 24);
+  } else if (kitPat === 'halves-horizontal') {
+    px(11, 42, 26, 12);
+  } else if (kitPat === 'sash-diagonal') {
+    px(14, 30, 4, 5); px(18, 35, 4, 5); px(22, 40, 4, 5); px(26, 45, 4, 9);
+  } else if (kitPat === 'solid') {
+    // 無地時は襟と袖トリムのみ強調
+  } else {
+    px(21, 32, 6, 22); // センターアクセント
+  }
   px(11, 41, 3, 2); // 左袖ライン
   px(34, 41, 3, 2); // 右袖ライン
 
@@ -1761,14 +1812,19 @@ function resolveAvatarRoleType(player) {
 function getAvatarCacheKey(genes, kit, age, roleType = 'player') {
   const ageBand = age >= 34 ? 'g' : age >= 31 ? 's' : age >= 28 ? 'm' : 'y';
   return [
-    'v3',
+    'v4',
     genes.skinColor, genes.hairStyle, genes.hairColor, genes.facialHair,
     genes.accessories, genes.eyeVariant, genes.eyeColor || 'dark',
     genes.faceShape || 'oval', genes.browStyle || 'normal',
     genes.noseStyle || 'standard', genes.mouthStyle || 'neutral',
     genes.faceMark || 'none', genes.earAccessory || 'none',
-    kit[0], kit[1], ageBand, roleType, genes.isFemale ? 'f' : 'm'
+    kit[0], kit[1], kit[2] || 'auto', ageBand, roleType, genes.isFemale ? 'f' : 'm'
   ].join('|');
+}
+
+function clearAvatarCache() {
+  PLAYER_AVATAR_CANVAS_CACHE.clear();
+  PLAYER_AVATAR_CACHE.clear();
 }
 
 function getOrCreateMasterAvatarCanvas(genes, age, kit, roleType = 'player') {
@@ -2902,9 +2958,42 @@ function getSponsorLogoSvg(sponsorOrId = '', sectorHint = '') {
 }
 
 // ---------------------------------------------------------------------------
-// 3-3. クラブカラー・柄・背番号連動 立体ユニフォームSVGレンダラー
+// 3-3. クラブカラー・柄・襟・袖・背番号連動 立体ユニフォームSVGレンダラー (H/A対応)
 // ---------------------------------------------------------------------------
 let _kitUniformSeq = 0;
+
+const KIT_PARTS_CATALOG = {
+  patterns: [
+    { id: 'solid', label: '無地' },
+    { id: 'stripes-vertical', label: '縦ストライプ' },
+    { id: 'hoops', label: '横ボーダー' },
+    { id: 'pinstripes', label: 'ピンストライプ' },
+    { id: 'split-vertical', label: '左右2分割' },
+    { id: 'halves-horizontal', label: '上下2分割' },
+    { id: 'quarters', label: '4分割' },
+    { id: 'sash-diagonal', label: '斜めサッシュ' },
+    { id: 'center-band', label: '中央縦帯' },
+    { id: 'chest-band', label: '胸一文字帯' },
+    { id: 'chevron', label: 'V字シェブロン' },
+    { id: 'checkers', label: '市松チェッカー' },
+    { id: 'shoulder-stripe', label: '肩3本ライン' },
+    { id: 'sleeve-split', label: '袖色切替' },
+    { id: 'ring', label: '首裾リング' }
+  ],
+  collars: [
+    { id: 'crew', label: '丸首リブ' },
+    { id: 'vneck', label: 'Vネック' },
+    { id: 'polo', label: '襟付きポロ' },
+    { id: 'mandarin', label: 'スタンドカラー' },
+    { id: 'lace', label: 'クラシック切込' }
+  ],
+  sleeves: [
+    { id: 'standard', label: '標準' },
+    { id: 'cuff', label: '太袖リブ' },
+    { id: 'raglan', label: 'ラグラン袖' },
+    { id: 'stripe', label: '袖ライン' }
+  ]
+};
 
 function extractUniformBackName(playerObj) {
   const raw = String((playerObj && (playerObj.name || playerObj.fullName)) || '').trim();
@@ -2917,10 +3006,13 @@ function extractUniformBackName(playerObj) {
 
 function resolveUniformStyleSpec(club, playerObj, options = {}) {
   const safeHex = (val, fallback) => (/^#[0-9a-fA-F]{6}$/.test(String(val || '').trim()) ? String(val).trim() : fallback);
+  const kitType = options.kitType === 'away' ? 'away' : 'home';
   let kitPrimary = '#2ecc71';
   let kitSecondary = '#ffffff';
   let kitAccent = '#f39c12';
   let pattern = 'solid';
+  let collar = 'crew';
+  let sleeve = 'standard';
   let clubCode = 'FC';
 
   const resolvedClub = club || (playerObj && typeof findAvatarClubForPlayer === 'function' ? findAvatarClubForPlayer(playerObj) : null);
@@ -2928,23 +3020,44 @@ function resolveUniformStyleSpec(club, playerObj, options = {}) {
   const embMap = (typeof CLUB_EMBLEM_MAP !== 'undefined' && CLUB_EMBLEM_MAP) ? CLUB_EMBLEM_MAP : {};
   const emb = (resolvedClub && resolvedClub.emblem) || (clubId && embMap[clubId]) || null;
 
-  if (typeof resolveClubKit === 'function' && resolvedClub) {
+  if (options.overrideKitSpec && typeof options.overrideKitSpec === 'object') {
+    const ov = options.overrideKitSpec;
+    kitPrimary = safeHex(ov.primary, kitPrimary);
+    kitSecondary = safeHex(ov.secondary, kitSecondary);
+    kitAccent = safeHex(ov.accent, kitSecondary);
+    pattern = ov.pattern || 'solid';
+    collar = ov.collar || 'crew';
+    sleeve = ov.sleeve || 'standard';
+  } else if (typeof resolveClubKit === 'function' && resolvedClub) {
     const kitSpec = resolveClubKit(resolvedClub);
-    if (kitSpec && kitSpec.home) {
-      kitPrimary = safeHex(kitSpec.home.primary, kitPrimary);
-      kitSecondary = safeHex(kitSpec.home.secondary, kitSecondary);
+    const sideSpec = kitSpec && (kitType === 'away' ? kitSpec.away : kitSpec.home);
+    if (sideSpec) {
+      kitPrimary = safeHex(sideSpec.primary, kitPrimary);
+      kitSecondary = safeHex(sideSpec.secondary, kitSecondary);
+      kitAccent = safeHex(sideSpec.accent, (emb && emb.accentColor) ? safeHex(emb.accentColor, kitSecondary) : kitSecondary);
+      if (sideSpec.pattern) pattern = sideSpec.pattern;
+      if (sideSpec.collar) collar = sideSpec.collar;
+      if (sideSpec.sleeve) sleeve = sideSpec.sleeve;
     }
   } else if (resolvedClub) {
     kitPrimary = safeHex(resolvedClub.primaryColor || (emb && emb.primaryColor), kitPrimary);
     kitSecondary = safeHex(resolvedClub.secondaryColor || (emb && emb.secondaryColor), kitSecondary);
   }
-  if (emb) {
-    kitAccent = safeHex(emb.accentColor, kitAccent);
-    if (emb.pattern) pattern = emb.pattern;
+
+  if (!options.overrideKitSpec && emb) {
+    if (!resolvedClub || !resolvedClub.kit || !(resolvedClub.kit[kitType] && resolvedClub.kit[kitType].accent)) {
+      kitAccent = safeHex(emb.accentColor, kitAccent);
+    }
+    if ((!resolvedClub || !resolvedClub.kit || !(resolvedClub.kit[kitType] && resolvedClub.kit[kitType].pattern)) && emb.pattern) {
+      pattern = emb.pattern;
+    }
     if (emb.code || emb.symbol) clubCode = String(emb.code || emb.symbol).slice(0, 4).toUpperCase();
   }
   if (resolvedClub && resolvedClub.shortCode) {
     clubCode = String(resolvedClub.shortCode).slice(0, 4).toUpperCase();
+  }
+  if (options.overrideCode) {
+    clubCode = String(options.overrideCode).slice(0, 4).toUpperCase();
   }
 
   const pos = String((playerObj && (playerObj.pos || playerObj.primaryPosition)) || '').toUpperCase();
@@ -2958,8 +3071,11 @@ function resolveUniformStyleSpec(club, playerObj, options = {}) {
       secondary: subHex,
       accent: kitPrimary,
       pattern: 'sleeve-split',
+      collar: 'crew',
+      sleeve: 'standard',
       clubCode,
-      isGk: true
+      isGk: true,
+      kitType
     };
   }
 
@@ -2968,14 +3084,18 @@ function resolveUniformStyleSpec(club, playerObj, options = {}) {
     secondary: kitSecondary,
     accent: kitAccent,
     pattern,
+    collar,
+    sleeve,
     clubCode,
-    isGk: false
+    isGk: false,
+    kitType
   };
 }
 
 function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
   const playerObj = playerOrOpts || {};
-  const spec = resolveUniformStyleSpec(club, playerObj, options);
+  const resolvedClubRef = club || (playerObj && typeof findAvatarClubForPlayer === 'function' ? findAvatarClubForPlayer(playerObj) : null);
+  const spec = resolveUniformStyleSpec(resolvedClubRef, playerObj, options);
   const rawNum = options.overrideNumber !== undefined && options.overrideNumber !== null
     ? options.overrideNumber
     : (playerObj.squadNumber ?? '');
@@ -3001,16 +3121,32 @@ function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
 
   // 柄レイヤー構築（ボディクリップ内で描画）
   let patternHtml = '';
-  let sleeveFill = spec.primary;
-  if (spec.pattern === 'stripes-vertical') {
+  let leftSleeveFill = spec.primary;
+  let rightSleeveFill = spec.primary;
+  if (spec.pattern === 'stripes-vertical' || spec.pattern === 'stripes') {
     patternHtml = `
       <rect x="33" y="14" width="11" height="106" fill="${spec.secondary}"/>
       <rect x="54.5" y="14" width="11" height="106" fill="${spec.secondary}"/>
       <rect x="76" y="14" width="11" height="106" fill="${spec.secondary}"/>
     `;
+  } else if (spec.pattern === 'pinstripes') {
+    patternHtml = `
+      <rect x="35" y="14" width="2.4" height="106" fill="${spec.secondary}" opacity="0.9"/>
+      <rect x="47" y="14" width="2.4" height="106" fill="${spec.secondary}" opacity="0.9"/>
+      <rect x="59" y="14" width="2.4" height="106" fill="${spec.secondary}" opacity="0.9"/>
+      <rect x="71" y="14" width="2.4" height="106" fill="${spec.secondary}" opacity="0.9"/>
+      <rect x="83" y="14" width="2.4" height="106" fill="${spec.secondary}" opacity="0.9"/>
+    `;
+  } else if (spec.pattern === 'hoops' || spec.pattern === 'stripes-horizontal') {
+    patternHtml = `
+      <rect x="20" y="25" width="80" height="13" fill="${spec.secondary}"/>
+      <rect x="20" y="51" width="80" height="13" fill="${spec.secondary}"/>
+      <rect x="20" y="77" width="80" height="13" fill="${spec.secondary}"/>
+      <rect x="20" y="103" width="80" height="13" fill="${spec.secondary}"/>
+    `;
   } else if (spec.pattern === 'split-vertical') {
     patternHtml = `<rect x="60" y="14" width="44" height="106" fill="${spec.secondary}"/>`;
-    sleeveFill = spec.secondary;
+    rightSleeveFill = spec.secondary;
   } else if (spec.pattern === 'halves-horizontal') {
     patternHtml = `<rect x="20" y="64" width="80" height="58" fill="${spec.secondary}"/>`;
   } else if (spec.pattern === 'quarters') {
@@ -3019,9 +3155,39 @@ function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
       <rect x="20" y="64" width="40" height="58" fill="${spec.secondary}"/>
     `;
   } else if (spec.pattern === 'sash-diagonal') {
-    patternHtml = `<polygon points="18,18 36,14 102,112 84,118" fill="${spec.secondary}" opacity="0.92"/>`;
+    patternHtml = `<polygon points="18,18 36,14 102,112 84,118" fill="${spec.secondary}" opacity="0.94"/>`;
+  } else if (spec.pattern === 'center-band') {
+    patternHtml = `
+      <rect x="49" y="14" width="22" height="106" fill="${spec.secondary}"/>
+      <line x1="49" y1="14" x2="49" y2="120" stroke="${spec.accent}" stroke-width="1.6"/>
+      <line x1="71" y1="14" x2="71" y2="120" stroke="${spec.accent}" stroke-width="1.6"/>
+    `;
+  } else if (spec.pattern === 'chest-band') {
+    patternHtml = `
+      <rect x="20" y="42" width="80" height="19" fill="${spec.secondary}"/>
+      <line x1="20" y1="42" x2="100" y2="42" stroke="${spec.accent}" stroke-width="1.5"/>
+      <line x1="20" y1="61" x2="100" y2="61" stroke="${spec.accent}" stroke-width="1.5"/>
+    `;
+  } else if (spec.pattern === 'chevron') {
+    patternHtml = `<path d="M22 30 L60 56 L98 30 L98 46 L60 72 L22 46 Z" fill="${spec.secondary}"/>`;
+  } else if (spec.pattern === 'checkers') {
+    const rects = [];
+    for (let row = 0; row < 5; row++) {
+      for (let col = 0; col < 4; col++) {
+        if ((row + col) % 2 === 1) {
+          rects.push(`<rect x="${26 + col * 17}" y="${18 + row * 20}" width="17" height="20" fill="${spec.secondary}" opacity="0.9"/>`);
+        }
+      }
+    }
+    patternHtml = rects.join('');
+  } else if (spec.pattern === 'shoulder-stripe') {
+    patternHtml = `
+      <rect x="28" y="14" width="6" height="20" fill="${spec.secondary}"/>
+      <rect x="86" y="14" width="6" height="20" fill="${spec.secondary}"/>
+    `;
   } else if (spec.pattern === 'sleeve-split') {
-    sleeveFill = spec.secondary;
+    leftSleeveFill = spec.secondary;
+    rightSleeveFill = spec.secondary;
   } else if (spec.pattern === 'ring') {
     patternHtml = `
       <rect x="20" y="22" width="80" height="4" fill="${spec.secondary}" opacity="0.9"/>
@@ -3029,19 +3195,141 @@ function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
     `;
   }
 
+  // 袖スタイル
+  if (spec.sleeve === 'raglan') {
+    leftSleeveFill = spec.secondary;
+    rightSleeveFill = spec.secondary;
+  }
+  const cuffWidth = spec.sleeve === 'cuff' ? 4.8 : 2.6;
+  const sleeveStripeHtml = (spec.sleeve === 'stripe' || spec.pattern === 'shoulder-stripe')
+    ? `
+      <line x1="24" y1="24" x2="11" y2="45" stroke="${spec.secondary}" stroke-width="2.2" opacity="0.92"/>
+      <line x1="96" y1="24" x2="109" y2="45" stroke="${spec.secondary}" stroke-width="2.2" opacity="0.92"/>
+      <line x1="26" y1="27" x2="14" y2="47" stroke="${spec.accent}" stroke-width="1.3" opacity="0.88"/>
+      <line x1="94" y1="27" x2="106" y2="47" stroke="${spec.accent}" stroke-width="1.3" opacity="0.88"/>
+    `
+    : '';
+
+  // 襟型構築（front / back 両対応）
+  const isFront = options.viewSide === 'front';
+  let collarHtml = '';
+  if (isFront) {
+    if (spec.collar === 'vneck') {
+      collarHtml = `
+        <path d="M40 16 Q60 12 80 16 L60 35 Z" fill="#101419"/>
+        <path d="M41 16 Q60 13 79 16" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1.2"/>
+        <polyline points="39,16 60,36 81,16" fill="none" stroke="${spec.secondary}" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+        <polyline points="42,16 60,32.5 78,16" fill="none" stroke="${spec.accent}" stroke-width="1.2" stroke-linejoin="round"/>
+      `;
+    } else if (spec.collar === 'polo') {
+      collarHtml = `
+        <path d="M40 16 Q60 12 80 16 Q60 27 40 16 Z" fill="#101419"/>
+        <polygon points="39,16 51,28 58,22 43,14" fill="${spec.secondary}" stroke="${spec.accent}" stroke-width="0.9" stroke-linejoin="round"/>
+        <polygon points="81,16 69,28 62,22 77,14" fill="${spec.secondary}" stroke="${spec.accent}" stroke-width="0.9" stroke-linejoin="round"/>
+        <rect x="57.5" y="21" width="5" height="14" rx="1.2" fill="${spec.secondary}" stroke="${spec.accent}" stroke-width="0.8"/>
+        <circle cx="60" cy="26" r="1.1" fill="#101419"/>
+        <circle cx="60" cy="31" r="1.1" fill="#101419"/>
+      `;
+    } else if (spec.collar === 'mandarin') {
+      collarHtml = `
+        <path d="M41 16 Q60 12 79 16 Q60 25 41 16 Z" fill="#101419"/>
+        <path d="M41 16 Q60 26 79 16 L77 11 Q60 18 43 11 Z" fill="${spec.secondary}" stroke="${spec.accent}" stroke-width="1"/>
+        <rect x="58" y="21" width="4" height="10" rx="1" fill="${spec.secondary}" stroke="${spec.accent}" stroke-width="0.8"/>
+        <circle cx="60" cy="26" r="1" fill="#101419"/>
+      `;
+    } else if (spec.collar === 'lace') {
+      collarHtml = `
+        <path d="M40 16 Q60 12 80 16 Q60 28 40 16 Z" fill="#101419"/>
+        <path d="M39 16 Q60 29 81 16" fill="none" stroke="${spec.secondary}" stroke-width="3" stroke-linecap="round"/>
+        <line x1="60" y1="22" x2="60" y2="39" stroke="#101419" stroke-width="3" stroke-linecap="round"/>
+        <line x1="56" y1="26" x2="64" y2="30" stroke="${spec.accent}" stroke-width="1.3" stroke-linecap="round"/>
+        <line x1="64" y1="26" x2="56" y2="30" stroke="${spec.accent}" stroke-width="1.3" stroke-linecap="round"/>
+        <line x1="56" y1="32" x2="64" y2="36" stroke="${spec.accent}" stroke-width="1.3" stroke-linecap="round"/>
+        <line x1="64" y1="32" x2="56" y2="36" stroke="${spec.accent}" stroke-width="1.3" stroke-linecap="round"/>
+      `;
+    } else {
+      // crew (正面丸首)
+      collarHtml = `
+        <path d="M40 16 Q60 12 80 16 Q60 29 40 16 Z" fill="#101419"/>
+        <path d="M42 16 Q60 13 78 16" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1.2"/>
+        <path d="M39 16 Q60 30 81 16" fill="none" stroke="${spec.secondary}" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M42 16 Q60 26.5 78 16" fill="none" stroke="${spec.accent}" stroke-width="1.1" stroke-linecap="round" opacity="0.92"/>
+      `;
+    }
+  } else {
+    collarHtml = `
+      <path d="M41 16 Q60 24 79 16 Q60 11 41 16 Z" fill="#101419"/>
+      <path d="M39 16 Q60 25 81 16" fill="none" stroke="${spec.secondary}" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M42 15 Q60 22 78 15" fill="none" stroke="${spec.accent}" stroke-width="1.1" stroke-linecap="round" opacity="0.9"/>
+    `;
+    if (spec.collar === 'vneck') {
+      collarHtml = `
+        <polygon points="41,16 60,29 79,16 60,11" fill="#101419"/>
+        <polyline points="40,16 60,30 80,16" fill="none" stroke="${spec.secondary}" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+        <polyline points="43,16 60,27 77,16" fill="none" stroke="${spec.accent}" stroke-width="1.2" stroke-linejoin="round"/>
+      `;
+    } else if (spec.collar === 'polo') {
+      collarHtml = `
+        <path d="M41 16 Q60 23 79 16 Q60 11 41 16 Z" fill="#101419"/>
+        <polygon points="39,16 49,25 58,20 43,14" fill="${spec.secondary}" stroke="${spec.accent}" stroke-width="0.9"/>
+        <polygon points="81,16 71,25 62,20 77,14" fill="${spec.secondary}" stroke="${spec.accent}" stroke-width="0.9"/>
+        <rect x="57.5" y="20" width="5" height="9" rx="1.5" fill="${spec.secondary}" stroke="${spec.accent}" stroke-width="0.8"/>
+      `;
+    } else if (spec.collar === 'mandarin') {
+      collarHtml = `
+        <path d="M41 16 Q60 22 79 16 L76 11 Q60 16 44 11 Z" fill="${spec.secondary}" stroke="${spec.accent}" stroke-width="1.1"/>
+        <path d="M44 12 Q60 16 76 12" fill="none" stroke="#101419" stroke-width="2"/>
+      `;
+    } else if (spec.collar === 'lace') {
+      collarHtml = `
+        <path d="M41 16 Q60 23 79 16 Q60 11 41 16 Z" fill="#101419"/>
+        <path d="M39 16 Q60 24 81 16" fill="none" stroke="${spec.secondary}" stroke-width="2.8" stroke-linecap="round"/>
+        <line x1="60" y1="22" x2="60" y2="33" stroke="${spec.secondary}" stroke-width="2.4" stroke-linecap="round"/>
+        <line x1="56" y1="26" x2="64" y2="26" stroke="${spec.accent}" stroke-width="1.2"/>
+        <line x1="56" y1="30" x2="64" y2="30" stroke="${spec.accent}" stroke-width="1.2"/>
+      `;
+    }
+  }
+
+  // フロント側胸エンブレム＆アクセント / 背面ネーム＆背番号
+  let frontChestHtml = '';
+  if (isFront) {
+    let crestSvg = '';
+    if (!compact) {
+      const embConf = options.emblemConfig
+        || (typeof resolveClubEmblemConfig === 'function' && resolvedClubRef ? resolveClubEmblemConfig(resolvedClubRef) : null);
+      if (embConf && typeof getClubEmblemSvgFromConfig === 'function') {
+        const rawEmbSvg = getClubEmblemSvgFromConfig(embConf, 16, 'uniform-chest-emblem');
+        crestSvg = rawEmbSvg.replace('<svg ', '<svg x="65" y="34" ');
+      } else {
+        crestSvg = `<circle cx="73" cy="42" r="5.5" fill="${spec.accent}" stroke="${spec.secondary}" stroke-width="1.2"/>`;
+      }
+      const brandMarkColor = isBrightKit ? '#18202a' : '#f8fafc';
+      frontChestHtml = `
+        ${crestSvg}
+        <path d="M38 41 L42 44 L48 39" fill="none" stroke="${brandMarkColor}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.88"/>
+      `;
+    }
+  }
+
   // 背番号とネーム（背番号背面の柄が濃い場合でも視認性を保つ）
   const numFontSize = numStr.length >= 2 ? (compact ? 42 : 40) : (compact ? 46 : 44);
   const numY = compact ? 80 : 81;
   const nameFontSize = backName.length > 9 ? 8.5 : 9.8;
-  const nameHtml = (!compact && backName)
+  const nameHtml = (!isFront && !compact && backName)
     ? `<text x="60" y="37.5" text-anchor="middle" fill="${nameFill}" stroke="${nameStroke}" stroke-width="2" paint-order="stroke fill" font-size="${nameFontSize}" font-weight="800" letter-spacing="1.1" font-family="'Barlow Condensed','Roboto Mono',sans-serif">${backName}</text>`
     : '';
-  const codeBadgeHtml = !compact
+  const backNumberHtml = !isFront
+    ? `<text x="60" y="${numY}" text-anchor="middle" fill="${numFill}" stroke="${numStroke}" stroke-width="${compact ? 2.8 : 3.2}" paint-order="stroke fill" font-size="${numFontSize}" font-weight="900" letter-spacing="-0.5" font-family="'Barlow Condensed','Roboto Mono',sans-serif">${numStr}</text>`
+    : '';
+  const codeBadgeHtml = (!isFront && !compact)
     ? `<text x="60" y="101" text-anchor="middle" fill="${spec.accent}" stroke="rgba(10,14,20,0.72)" stroke-width="1.4" paint-order="stroke fill" font-size="6.8" font-weight="800" letter-spacing="1.6" font-family="'Barlow Condensed',monospace" opacity="0.92">${spec.clubCode}</text>`
     : '';
 
-  const cls = ['club-uniform-svg', options.extraClass || ''].filter(Boolean).join(' ');
-  const ariaLabel = `${spec.clubCode} ユニフォーム #${numStr}`;
+  const cls = ['club-uniform-svg', isFront ? 'is-front-view' : 'is-back-view', options.extraClass || ''].filter(Boolean).join(' ');
+  const ariaLabel = isFront
+    ? `${spec.clubCode} ユニフォーム (${spec.kitType === 'away' ? 'AWAY' : 'HOME'}) フロント`
+    : `${spec.clubCode} ユニフォーム (${spec.kitType === 'away' ? 'AWAY' : 'HOME'}) #${numStr}`;
 
   return `
     <svg class="${cls}" viewBox="0 0 120 128" width="${width}" height="${height}" role="img" aria-label="${ariaLabel}">
@@ -3075,8 +3363,8 @@ function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
         <g clip-path="url(#${uid}_body)">
           <rect x="0" y="0" width="120" height="128" fill="${spec.primary}"/>
           <!-- 左右袖 -->
-          <polygon points="8,49 23,24 34,20 30,62 23,59" fill="${spec.pattern === 'split-vertical' ? spec.primary : sleeveFill}"/>
-          <polygon points="112,49 97,24 86,20 90,62 97,59" fill="${sleeveFill}"/>
+          <polygon points="8,49 23,24 34,20 30,62 23,59" fill="${leftSleeveFill}"/>
+          <polygon points="112,49 97,24 86,20 90,62 97,59" fill="${rightSleeveFill}"/>
           <!-- 胴体柄 -->
           <g clip-path="url(#${uid}_torso)">
             ${patternHtml}
@@ -3084,8 +3372,9 @@ function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
           <!-- 肩・脇のシーム＆リブディテール -->
           <path d="M35 20 L29 47" stroke="rgba(0,0,0,0.22)" stroke-width="1.3" fill="none"/>
           <path d="M85 20 L91 47" stroke="rgba(0,0,0,0.22)" stroke-width="1.3" fill="none"/>
-          <path d="M8 46 L24 56" stroke="${spec.accent}" stroke-width="2.6" fill="none" opacity="0.9"/>
-          <path d="M112 46 L96 56" stroke="${spec.accent}" stroke-width="2.6" fill="none" opacity="0.9"/>
+          ${sleeveStripeHtml}
+          <path d="M8 46 L24 56" stroke="${spec.accent}" stroke-width="${cuffWidth}" fill="none" opacity="0.92"/>
+          <path d="M112 46 L96 56" stroke="${spec.accent}" stroke-width="${cuffWidth}" fill="none" opacity="0.92"/>
           <path d="M30 109 Q60 114 90 109" stroke="${spec.secondary}" stroke-width="2.2" fill="none" opacity="0.85"/>
           <!-- 立体生地陰影（円筒グラデーション＋上下ドレープ＋センターしわ） -->
           <rect x="0" y="0" width="120" height="128" fill="url(#${uid}_shade3d)"/>
@@ -3094,19 +3383,25 @@ function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
           <path d="M76 92 Q73 104 75 113" stroke="rgba(0,0,0,0.16)" stroke-width="1.5" fill="none"/>
         </g>
 
-        <!-- 襟リブ（首元内側シャドウ＆外枠リブ） -->
-        <path d="M41 16 Q60 24 79 16 Q60 11 41 16 Z" fill="#101419"/>
-        <path d="M39 16 Q60 25 81 16" fill="none" stroke="${spec.secondary}" stroke-width="3.2" stroke-linecap="round"/>
-        <path d="M42 15 Q60 22 78 15" fill="none" stroke="${spec.accent}" stroke-width="1.1" stroke-linecap="round" opacity="0.9"/>
+        <!-- 襟リブ -->
+        ${collarHtml}
 
         <!-- 外周の極細リムハイライト -->
         <path d="M40 16 Q60 22 80 16 L97 24 L112 49 L97 59 L90 46 L90 112 Q60 117 30 112 L30 46 L23 59 L8 49 L23 24 Z" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1.1"/>
 
-        <!-- 背面ネーム ＆ 背番号 -->
+        <!-- 前面エンブレム / 背面ネーム ＆ 背番号 -->
+        ${frontChestHtml}
         ${nameHtml}
-        <text x="60" y="${numY}" text-anchor="middle" fill="${numFill}" stroke="${numStroke}" stroke-width="${compact ? 2.8 : 3.2}" paint-order="stroke fill" font-size="${numFontSize}" font-weight="900" letter-spacing="-0.5" font-family="'Barlow Condensed','Roboto Mono',sans-serif">${numStr}</text>
+        ${backNumberHtml}
         ${codeBadgeHtml}
       </g>
     </svg>
   `.trim();
+}
+
+if (typeof window !== 'undefined') {
+  window.KIT_PARTS_CATALOG = KIT_PARTS_CATALOG;
+  window.resolveUniformStyleSpec = resolveUniformStyleSpec;
+  window.buildClubUniformSvg = buildClubUniformSvg;
+  window.clearAvatarCache = clearAvatarCache;
 }
