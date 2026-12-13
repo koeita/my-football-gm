@@ -44443,14 +44443,18 @@ function createClubIdentityDraft(club, initialSubtab = 'emblem') {
     ? resolveClubKit(club)
     : { home: { primary: resolvedEmb.primaryColor, secondary: resolvedEmb.secondaryColor }, away: { primary: '#f8fafc', secondary: resolvedEmb.primaryColor } };
 
-  const normalizeSide = (side, fallbackPattern) => ({
-    primary: (side && side.primary) || '#1e3a8a',
-    secondary: (side && side.secondary) || '#ffffff',
-    accent: (side && side.accent) || resolvedEmb.accentColor || '#f5c542',
-    pattern: (side && side.pattern) || fallbackPattern || 'solid',
-    collar: (side && side.collar) || 'crew',
-    sleeve: (side && side.sleeve) || 'standard'
-  });
+  const normalizeSide = (side, fallbackPattern) => {
+    const rawPat = (side && side.pattern) || fallbackPattern || 'solid';
+    const isSleeveSplit = rawPat === 'sleeve-split';
+    return {
+      primary: (side && side.primary) || '#1e3a8a',
+      secondary: (side && side.secondary) || '#ffffff',
+      accent: (side && side.accent) || resolvedEmb.accentColor || '#f5c542',
+      pattern: isSleeveSplit ? 'solid' : rawPat,
+      collar: (side && side.collar) || 'crew',
+      sleeve: (side && side.sleeve) || (isSleeveSplit ? 'raglan' : 'standard')
+    };
+  };
 
   return {
     subtab: ['emblem', 'home', 'away'].includes(initialSubtab) ? initialSubtab : 'emblem',

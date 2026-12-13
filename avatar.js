@@ -2972,12 +2972,12 @@ const KIT_PARTS_CATALOG = {
     { id: 'halves-horizontal', label: '上下2分割' },
     { id: 'quarters', label: '4分割' },
     { id: 'sash-diagonal', label: '斜めサッシュ' },
+    { id: 'diagonal-stripes', label: '斜めストライプ' },
     { id: 'center-band', label: '中央縦帯' },
     { id: 'chest-band', label: '胸一文字帯' },
     { id: 'chevron', label: 'V字シェブロン' },
+    { id: 'cross', label: 'クロス十字' },
     { id: 'checkers', label: '市松チェッカー' },
-    { id: 'shoulder-stripe', label: '肩3本ライン' },
-    { id: 'sleeve-split', label: '袖色切替' },
     { id: 'ring', label: '首裾リング' }
   ],
   collars: [
@@ -3184,6 +3184,26 @@ function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
       <line x1="56" y1="22" x2="160" y2="234" stroke="${spec.accent}" stroke-width="2" opacity="0.92"/>
       <line x1="90" y1="20" x2="194" y2="218" stroke="${spec.accent}" stroke-width="2" opacity="0.92"/>
     `;
+  } else if (spec.pattern === 'diagonal-stripes') {
+    // モダン斜めストライプ（均等平行5本）
+    patternHtml = `
+      <g transform="rotate(-32 120 130)">
+        <rect x="20" y="-10" width="220" height="18" fill="${spec.secondary}"/>
+        <rect x="20" y="34" width="220" height="18" fill="${spec.secondary}"/>
+        <rect x="20" y="78" width="220" height="18" fill="${spec.secondary}"/>
+        <rect x="20" y="122" width="220" height="18" fill="${spec.secondary}"/>
+        <rect x="20" y="166" width="220" height="18" fill="${spec.secondary}"/>
+        <rect x="20" y="210" width="220" height="18" fill="${spec.secondary}"/>
+      </g>
+    `;
+  } else if (spec.pattern === 'cross') {
+    // セントジョージ十字（パルマ／インテル風クロス）
+    patternHtml = `
+      <rect x="106" y="20" width="28" height="224" fill="${spec.secondary}"/>
+      <rect x="48" y="94" width="144" height="28" fill="${spec.secondary}"/>
+      <rect x="118.5" y="20" width="3" height="224" fill="${spec.accent}" opacity="0.82"/>
+      <rect x="48" y="106.5" width="144" height="3" fill="${spec.accent}" opacity="0.82"/>
+    `;
   } else if (spec.pattern === 'center-band') {
     // PSG／アヤックス風 中央縦帯＋両外側極細アクセントライン
     patternHtml = `
@@ -3217,16 +3237,8 @@ function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
     patternHtml = rects.join('');
     sidePanelFill = spec.primary;
     sidePanelOpacity = 0.92;
-  } else if (spec.pattern === 'shoulder-stripe') {
-    // 肩〜袖口の3本ライン＋脇サイド細ライン連動（胴体面はクリーン）
-    patternHtml = `
-      <rect x="61.5" y="94" width="1.6" height="136" fill="${spec.secondary}" opacity="0.8"/>
-      <rect x="64.5" y="94" width="1.2" height="136" fill="${spec.accent}" opacity="0.72"/>
-      <rect x="176.9" y="94" width="1.6" height="136" fill="${spec.secondary}" opacity="0.8"/>
-      <rect x="174.3" y="94" width="1.2" height="136" fill="${spec.accent}" opacity="0.72"/>
-    `;
   } else if (spec.pattern === 'sleeve-split') {
-    // アーセナル／アストンヴィラ風 王道袖色切替
+    // 既存クラブ（アーセナル等）およびGK用互換フォールバック
     leftSleeveFill = spec.secondary;
     rightSleeveFill = spec.secondary;
     leftCuffColor = spec.primary;
@@ -3251,7 +3263,7 @@ function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
     rightCuffColor = spec.primary;
   }
   const cuffMainWidth = spec.sleeve === 'cuff' ? 8.2 : 4.0;
-  const sleeveStripeHtml = (spec.sleeve === 'stripe' || spec.pattern === 'shoulder-stripe')
+  const sleeveStripeHtml = spec.sleeve === 'stripe'
     ? `
       <g opacity="0.94">
         <path d="M84 24.5 Q58 34 45 41 L18 92" fill="none" stroke="${spec.secondary}" stroke-width="2.2"/>
