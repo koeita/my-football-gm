@@ -85,29 +85,34 @@ const CinematicOverlay = (() => {
     return getClubEmblemSvg(club, size, 'cinematic-emblem');
   }
 
+  function resolveTrophyImagePath(trophyType = 'league') {
+    const t = String(trophyType || 'league').toLowerCase();
+    if (t === 'euro_ect' || t.includes('ect')) return 'assets/images/trophies/trophy_euro_ect.webp';
+    if (t === 'euro_epc' || t === 'euro_ecs' || t === 'euro' || t.includes('epc') || t.includes('ecs')) {
+      return 'assets/images/trophies/trophy_euro_epc.webp';
+    }
+    if (t === 'cup' || t.includes('cup') || t.includes('eft')) return 'assets/images/trophies/trophy_cup_domestic.webp';
+    if (t === 'league_d2' || t === 'd2' || t.includes('eng-d2')) return 'assets/images/trophies/trophy_league_d2.webp';
+    if (t === 'league_d34' || t === 'league_d3' || t === 'league_d4' || t === 'd3' || t === 'd4' || t.includes('eng-d3') || t.includes('eng-d4')) {
+      return 'assets/images/trophies/trophy_league_d34.webp';
+    }
+    return 'assets/images/trophies/trophy_league_d1.webp';
+  }
+
+  function resolveAwardImagePath(code = 'MVP', label = '') {
+    const c = String(code || '').toUpperCase();
+    const l = String(label || '');
+    if (c === 'TOP_SCORER' || l.includes('得点王')) return 'assets/images/trophies/award_top_scorer.webp';
+    if (c === 'TOP_ASSISTER' || l.includes('アシスト')) return 'assets/images/trophies/award_top_assister.webp';
+    if (c === 'BEST_GK' || l.includes('最優秀GK')) return 'assets/images/trophies/award_best_gk.webp';
+    if (c === 'YOUNG_PLAYER' || l.includes('若手')) return 'assets/images/trophies/award_young_player.webp';
+    if (c === 'BEST_MANAGER' || l.includes('最優秀監督')) return 'assets/images/trophies/award_best_manager.webp';
+    return 'assets/images/trophies/award_mvp.webp';
+  }
+
   function buildTrophySvg(trophyType = 'league') {
-    const isEuro = trophyType === 'euro';
-    const isCup = trophyType === 'cup';
-    const primary = isEuro ? '#e5c158' : (isCup ? '#d4af37' : '#f1c40f');
-    const secondary = isEuro ? '#94a3b8' : '#b78916';
-    return `
-      <svg class="cinematic-trophy-svg" viewBox="0 0 120 120" width="96" height="96" aria-hidden="true">
-        <defs>
-          <linearGradient id="cinTrophyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#fff4b8"/>
-            <stop offset="45%" stop-color="${primary}"/>
-            <stop offset="100%" stop-color="${secondary}"/>
-          </linearGradient>
-        </defs>
-        <path d="M32 22 H88 L82 58 C79 72 70 80 60 80 C50 80 41 72 38 58 Z" fill="url(#cinTrophyGrad)"/>
-        <path d="M32 28 H19 C17 44 23 56 36 58" fill="none" stroke="${primary}" stroke-width="5" stroke-linecap="round"/>
-        <path d="M88 28 H101 C103 44 97 56 84 58" fill="none" stroke="${primary}" stroke-width="5" stroke-linecap="round"/>
-        <rect x="54" y="79" width="12" height="16" fill="${primary}"/>
-        <rect x="38" y="95" width="44" height="7" rx="2" fill="${secondary}"/>
-        <rect x="31" y="102" width="58" height="8" rx="2" fill="#2c333a" stroke="${primary}" stroke-width="1.5"/>
-        <polygon points="60,34 63,43 72,43 65,49 67,58 60,52 53,58 55,49 48,43 57,43" fill="#fff8d6" opacity="0.85"/>
-      </svg>
-    `;
+    const src = resolveTrophyImagePath(trophyType);
+    return `<img class="cinematic-trophy-img" src="${src}" alt="優勝トロフィー" width="104" height="104" loading="eager" decoding="async" />`;
   }
 
   function buildMediaHtml(cfg) {
@@ -230,8 +235,8 @@ const CinematicOverlay = (() => {
     const emblemHtml = (cfg.club && type !== 'player_departure')
       ? `<div class="cinematic-emblem-wrap">${renderEmblem(cfg.club, avatarHtml ? 46 : 64)}</div>`
       : '';
-    const awardIconHtml = ((type === 'individual_award' || (type === 'season_digest' && cfg.awardCode)) && typeof buildAwardHonorIconSvg === 'function')
-      ? `<div class="cinematic-award-icon-wrap">${buildAwardHonorIconSvg(cfg.awardCode || 'MVP', cfg.eyebrow || 'AWARD', 44)}</div>`
+    const awardIconHtml = (type === 'individual_award' || (type === 'season_digest' && cfg.awardCode))
+      ? `<div class="cinematic-award-icon-wrap"><img class="cinematic-award-img" src="${resolveAwardImagePath(cfg.awardCode || 'MVP', cfg.eyebrow || cfg.title || '')}" alt="個人賞トロフィー" width="76" height="76" loading="eager" decoding="async" /></div>`
       : '';
     const milestoneTagHtml = (type === 'player_milestone' && cfg.milestoneTag)
       ? `<div class="cinematic-milestone-tag mono">${escapeHtml(cfg.milestoneTag)}</div>`
@@ -493,6 +498,8 @@ const CinematicOverlay = (() => {
     skip,
     clear,
     canPlay,
-    isActive
+    isActive,
+    resolveTrophyImagePath,
+    resolveAwardImagePath
   };
 })();
