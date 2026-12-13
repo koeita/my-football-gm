@@ -741,6 +741,10 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.font-bold {
+  font-weight: 700;
+}
+
 .hidden {
   display: none !important;
 }
@@ -32575,7 +32579,13 @@ button.hof-record-name {
 }
 
 .counter-offer-target-val {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .counter-preset-btns {
