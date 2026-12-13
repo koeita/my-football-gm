@@ -2674,7 +2674,7 @@ function renderWeeklySchedule() {
     }
   }
 
-  const slideKey = `${currentIdx}:${daysToShow.map(d => `${d.played ? 1 : 0}${d.isTransferDeadline ? 1 : 0}`).join('')}`;
+  const slideKey = `${currentIdx}:${daysToShow.map(d => `${d.played ? 1 : 0}${d.isTransferDeadline ? 1 : 0}${d.windowOpen ? 1 : 0}`).join('')}`;
   if (
     prevIdx === currentIdx &&
     weeklySlideCleanupTimer !== null &&
@@ -2700,23 +2700,27 @@ function renderWeeklySchedule() {
       const badgeCls = matchInfo.compCode ? `badge-comp-${matchInfo.compCode.toLowerCase()}` : '';
       const oppEmblem = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(oppClub, 15, 'weekly-opp-emblem') : '';
       eventHtml = `<span class="day-event-badge day-event-match ${badgeCls}">${oppEmblem}<span class="day-event-match-text">${compBadge}vs ${oppCode} (${isHome ? 'H' : 'A'})</span></span>`;
-    } else if (day.isTransferDeadline) {
-      eventHtml = `<span class="day-event-badge day-event-market">市場最終日</span>`;
     } else if ((gameState.calendarVersion >= 2 && day.isIntlBreak) || (gameState.calendarVersion < 2 && (day.isIntlBreak || (day.month === 9 && day.day >= 4 && day.day <= 8) || (day.month === 10 && day.day >= 9 && day.day <= 13) || (day.month === 11 && day.day >= 13 && day.day <= 17) || (day.month === 3 && day.day >= 19 && day.day <= 24)))) {
       eventHtml = `<span class="day-event-badge day-event-intl">代表ウィーク</span>`;
     } else if (day.tournamentDay && day.tournamentCode) {
       eventHtml = `<span class="day-event-badge day-event-intl">${day.tournamentCode}</span>`;
-    } else if (day.windowOpen) {
-      eventHtml = `<span class="day-event-market">移籍交渉期間</span>`;
     } else if (day.eventType === 'recovery') {
       eventHtml = `<span class="day-event-recovery">クールダウン</span>`;
     } else {
       eventHtml = `<span class="day-event-training">戦術練習</span>`;
     }
 
+    let marketFooterHtml = '';
+    if (day.isTransferDeadline) {
+      marketFooterHtml = `<div class="day-card-market-footer is-deadline"><span class="day-event-market-label">市場最終日</span></div>`;
+    } else if (day.windowOpen) {
+      marketFooterHtml = `<div class="day-card-market-footer is-open"><span class="day-event-market-label">移籍交渉期間</span></div>`;
+    }
+    const marketCardClass = (day.windowOpen || day.isTransferDeadline) ? 'has-market-window' : '';
+
     const isClickable = isToday && isMatch;
     return `
-      <div class="day-card ${isToday ? 'is-today' : ''} ${isMatch ? 'is-matchday' : ''} ${matchCompClass} ${isClickable ? 'is-clickable' : ''} ${shouldSlide ? 'is-day-sliding' : ''}" ${isClickable ? 'role="button" tabindex="0" onclick="openMatchPrecheckModal()"' : ''} title="${isClickable ? 'タップで作戦確認・キックオフ' : ''}">
+      <div class="day-card ${isToday ? 'is-today' : ''} ${isMatch ? 'is-matchday' : ''} ${matchCompClass} ${marketCardClass} ${isClickable ? 'is-clickable' : ''} ${shouldSlide ? 'is-day-sliding' : ''}" ${isClickable ? 'role="button" tabindex="0" onclick="openMatchPrecheckModal()"' : ''} title="${isClickable ? 'タップで作戦確認・キックオフ' : ''}">
         <div class="day-card-header">
           <span class="day-card-date">${day.month}/${day.day} (${day.dayOfWeekName})</span>
           ${isToday ? '<span class="day-card-today-badge">TODAY</span>' : ''}
@@ -2724,6 +2728,7 @@ function renderWeeklySchedule() {
         <div class="day-card-content">
           ${eventHtml}
         </div>
+        ${marketFooterHtml}
       </div>
     `;
   }).join('');
