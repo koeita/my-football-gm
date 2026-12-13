@@ -380,11 +380,20 @@ function applyPromisedNextMatchSwaps(club) {
 function applyManagerPreMatchDelegation(club, syncPhilosophy = true) {
   if (!club) return;
   const mgr = club.manager;
+  const plan = club.promisedTacticalPlan && typeof club.promisedTacticalPlan === 'object'
+    ? club.promisedTacticalPlan
+    : null;
   if (mgr && syncPhilosophy) {
-    if (mgr.preferredFormation && FORMATIONS[mgr.preferredFormation]) {
+    const plannedFormation = plan && plan.formation && FORMATIONS[plan.formation] ? plan.formation : null;
+    const plannedTactic = plan && plan.tactic ? normalizeTacticKey(plan.tactic) : null;
+    if (plannedFormation) {
+      club.formation = plannedFormation;
+    } else if (mgr.preferredFormation && FORMATIONS[mgr.preferredFormation]) {
       club.formation = mgr.preferredFormation;
     }
-    if (mgr.preferredTactic) {
+    if (plannedTactic) {
+      club.tactic = plannedTactic;
+    } else if (mgr.preferredTactic) {
       club.tactic = normalizeTacticKey(mgr.preferredTactic);
     }
   }
