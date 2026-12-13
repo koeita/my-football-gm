@@ -43752,6 +43752,9 @@ function initMobileSubtabSwipeGestures() {
   let startY = 0;
   let startTime = 0;
   let trackingTab = null;
+  let horizScrollEl = null;
+  let startScrollLeft = 0;
+  let startMaxScrollLeft = 0;
   let isTracking = false;
 
   function isBlockingOverlayOpen() {
@@ -43767,19 +43770,19 @@ function initMobileSubtabSwipeGestures() {
     return false;
   }
 
-  function hasHorizontallyScrollableAncestor(target, boundaryEl) {
+  function getHorizontallyScrollableAncestor(target, boundaryEl) {
     let el = target;
     while (el && el !== boundaryEl && el !== document.body) {
       if (el.scrollWidth > el.clientWidth + 2) {
         const style = window.getComputedStyle(el);
         const ox = style ? style.overflowX : '';
         if (ox === 'auto' || ox === 'scroll') {
-          return true;
+          return el;
         }
       }
       el = el.parentElement;
     }
-    return false;
+    return null;
   }
 
   function applySubtabEnterAnimation(subviewEl, direction) {
@@ -43796,8 +43799,7 @@ function initMobileSubtabSwipeGestures() {
   }
 
   document.addEventListener('touchstart', (e) => {
-    isTracking = false;
-    trackingTab = null;
+    cancelSubtabSwipe();
     if (!e.touches || e.touches.length !== 1) return;
     if (isBlockingOverlayOpen()) return;
 
@@ -43828,7 +43830,11 @@ function initMobileSubtabSwipeGestures() {
     }
 
     const isEmptyMessageArea = Boolean(target.closest('.empty-log-message'));
-    if (isInsideActiveView && !isEmptyMessageArea && hasHorizontallyScrollableAncestor(target, activeView)) return;
+    horizScrollEl = (isInsideActiveView && !isEmptyMessageArea)
+      ? getHorizontallyScrollableAncestor(target, activeView)
+      : null;
+    startScrollLeft = horizScrollEl ? horizScrollEl.scrollLeft : 0;
+    startMaxScrollLeft = horizScrollEl ? Math.max(0, horizScrollEl.scrollWidth - horizScrollEl.clientWidth) : 0;
 
     startX = touch.clientX;
     startY = touch.clientY;
@@ -43840,8 +43846,7 @@ function initMobileSubtabSwipeGestures() {
   document.addEventListener('touchmove', (e) => {
     if (!isTracking || !e.touches || e.touches.length !== 1) return;
     if (isBlockingOverlayOpen()) {
-      isTracking = false;
-      trackingTab = null;
+      cancelSubtabSwipe();
       return;
     }
     const touch = e.touches[0];
@@ -43849,14 +43854,16 @@ function initMobileSubtabSwipeGestures() {
     const absDy = Math.abs(touch.clientY - startY);
     // 縦スクロール操作に入った場合はスワイプ追跡を確定キャンセル
     if (absDy > 14 && absDy > absDx * 1.1) {
-      isTracking = false;
-      trackingTab = null;
+      cancelSubtabSwipe();
     }
   }, { passive: true });
 
   function cancelSubtabSwipe() {
     isTracking = false;
     trackingTab = null;
+    horizScrollEl = null;
+    startScrollLeft = 0;
+    startMaxScrollLeft = 0;
   }
 
   document.addEventListener('touchend', (e) => {
@@ -43865,6 +43872,9 @@ function initMobileSubtabSwipeGestures() {
       return;
     }
     const activeTab = trackingTab;
+    const scrollerEl = horizScrollEl;
+    const initScrollLeft = startScrollLeft;
+    const initMaxScrollLeft = startMaxScrollLeft;
     cancelSubtabSwipe();
 
     if (isBlockingOverlayOpen()) return;
@@ -43886,6 +43896,21 @@ function initMobileSubtabSwipeGestures() {
     if (Math.abs(dx) <= Math.abs(dy) * 1.6) return;
 
     const direction = dx < 0 ? 1 : -1;
+    if (scrollerEl) {
+      const EDGE_TOLERANCE = 4;
+      const curScrollLeft = scrollerEl.scrollLeft;
+      const curMaxScrollLeft = Math.max(0, scrollerEl.scrollWidth - scrollerEl.clientWidth);
+      if (direction > 0) {
+        const wasAtRightEdge = initMaxScrollLeft <= EDGE_TOLERANCE || initScrollLeft >= initMaxScrollLeft - EDGE_TOLERANCE;
+        const isAtRightEdge = curMaxScrollLeft <= EDGE_TOLERANCE || curScrollLeft >= curMaxScrollLeft - EDGE_TOLERANCE;
+        if (!wasAtRightEdge || !isAtRightEdge) return;
+      } else {
+        const wasAtLeftEdge = initScrollLeft <= EDGE_TOLERANCE;
+        const isAtLeftEdge = curScrollLeft <= EDGE_TOLERANCE;
+        if (!wasAtLeftEdge || !isAtLeftEdge) return;
+      }
+    }
+
     const currentKey = cfg.getCurrent();
     const curIdx = cfg.keys.indexOf(currentKey);
     if (curIdx < 0) return;
