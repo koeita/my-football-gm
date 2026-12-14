@@ -36587,6 +36587,7 @@ body::-webkit-scrollbar,
     margin: 0 !important;
   }
 
+  /* 本部タブ（サブタブなし）：ヘッダー直下〜ボトムナビ上が独立スクロール */
   body:not(.main-menu-active) .tab-view {
     position: fixed !important;
     top: var(--header-total-h) !important;
@@ -36608,31 +36609,104 @@ body::-webkit-scrollbar,
     box-sizing: border-box !important;
   }
 
-  body:not(.main-menu-active) #view-team,
-  body:not(.main-menu-active) #view-roster,
-  body:not(.main-menu-active) #view-market,
-  body:not(.main-menu-active) #view-facilities {
-    top: calc(var(--header-total-h) + 42px) !important;
-    padding-top: 8px !important;
+  /* サブタブ付き4タブ（表示中のみ flex column）：サブタブバーを上部固定し、各サブビューだけ独立スクロール */
+  body:not(.main-menu-active) #view-team:not(.hidden),
+  body:not(.main-menu-active) #view-roster:not(.hidden),
+  body:not(.main-menu-active) #view-market:not(.hidden),
+  body:not(.main-menu-active) #view-facilities:not(.hidden) {
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    touch-action: manipulation !important;
   }
 
-  body:not(.main-menu-active) #view-team[data-team-subtab="schedule"] {
+  body:not(.main-menu-active) #view-team.hidden,
+  body:not(.main-menu-active) #view-roster.hidden,
+  body:not(.main-menu-active) #view-market.hidden,
+  body:not(.main-menu-active) #view-facilities.hidden,
+  body:not(.main-menu-active) .tab-view.hidden,
+  body:not(.main-menu-active) .team-subview.hidden,
+  body:not(.main-menu-active) .roster-subview.hidden,
+  body:not(.main-menu-active) .market-subview.hidden,
+  body:not(.main-menu-active) .facilities-subview.hidden {
+    display: none !important;
+  }
+
+  body:not(.main-menu-active) #view-team .team-subnav-bar,
+  body:not(.main-menu-active) #view-roster .roster-subnav-bar,
+  body:not(.main-menu-active) #view-market .market-subnav-bar,
+  body:not(.main-menu-active) #view-facilities .facilities-subnav-bar {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    flex-shrink: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    max-height: 42px !important;
+    margin: 0 !important;
+    z-index: 5 !important;
+  }
+
+  body:not(.main-menu-active) #facility-feedback-banner {
+    flex-shrink: 0 !important;
+    margin: 6px 10px 0 !important;
+  }
+
+  body:not(.main-menu-active) .team-subview,
+  body:not(.main-menu-active) .roster-subview,
+  body:not(.main-menu-active) .market-subview,
+  body:not(.main-menu-active) .facilities-subview {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow-y: auto !important;
+    overflow-x: clip !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior-y: auto !important;
+    overscroll-behavior-x: none !important;
+    touch-action: pan-y !important;
+    padding: 8px 10px 24px 10px !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  body:not(.main-menu-active) #team-subview-schedule {
     padding-top: 0 !important;
   }
 
-  body:not(.main-menu-active) #view-team[data-team-subtab="schedule"] #team-subview-schedule .schedule-view-controls {
+  body:not(.main-menu-active) #team-subview-schedule .schedule-view-controls {
     top: 0 !important;
   }
 
-  body:not(.main-menu-active) #view-team[data-team-subtab="schedule"] #team-subview-schedule .calendar-weekdays-row {
+  body:not(.main-menu-active) #team-subview-schedule .calendar-weekdays-row {
     top: 36px !important;
   }
 
-  body:not(.main-menu-active) .tab-view > * {
+  body:not(.main-menu-active) #view-office > * {
     flex-shrink: 0;
   }
 
-  body:not(.main-menu-active) .tab-view.hidden {
+  body:not(.main-menu-active) .tab-view.hidden,
+  body:not(.main-menu-active) .team-subview.hidden,
+  body:not(.main-menu-active) .roster-subview.hidden,
+  body:not(.main-menu-active) .market-subview.hidden,
+  body:not(.main-menu-active) .facilities-subview.hidden {
     display: none !important;
+  }
+
+  body.modal-open .tab-view,
+  body.modal-open .team-subview,
+  body.modal-open .roster-subview,
+  body.modal-open .market-subview,
+  body.modal-open .facilities-subview {
+    overflow: hidden !important;
   }
 }

@@ -120,7 +120,7 @@ function setBodyModalLock(locked) {
       modalLockSavedScrollY = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
       modalLockContainerScrolls = [];
       const scrollableCandidates = document.querySelectorAll(
-        '.tab-view, .table-container, .main-scroll-container, #view-roster, #view-market, #view-team, #view-office, #view-facilities'
+        '.tab-view, .team-subview, .roster-subview, .market-subview, .facilities-subview, .table-container, .main-scroll-container, #view-roster, #view-market, #view-team, #view-office, #view-facilities'
       );
       scrollableCandidates.forEach(el => {
         if (el && el.scrollTop > 0) {
@@ -13232,6 +13232,22 @@ function _isMobileAppShellActive() {
 
 function _getTabScrollEl(tabName) {
   if (!_isMobileAppShellActive() || !tabName) return null;
+  if (tabName === 'team') {
+    const sub = (typeof gameState !== 'undefined' && gameState.teamSubtab) || 'standings';
+    return document.getElementById(`team-subview-${sub}`) || document.getElementById('view-team');
+  }
+  if (tabName === 'roster') {
+    const sub = (typeof gameState !== 'undefined' && gameState.rosterSubtab) || 'board';
+    return document.getElementById(`roster-subview-${sub}`) || document.getElementById('view-roster');
+  }
+  if (tabName === 'market') {
+    const sub = (typeof gameState !== 'undefined' && gameState.marketSubtab) || 'market';
+    return document.getElementById(`market-subview-${sub}`) || document.getElementById('view-market');
+  }
+  if (tabName === 'facilities') {
+    const sub = (typeof gameState !== 'undefined' && gameState.facilitiesSubtab) || 'finance';
+    return document.getElementById(`facilities-subview-${sub}`) || document.getElementById('view-facilities');
+  }
   return document.getElementById(`view-${tabName}`);
 }
 
@@ -28808,7 +28824,7 @@ let calProgrammaticScrollUntil = 0;
  */
 function _getTeamScheduleScrollContainer() {
   if (_isMobileAppShellActive()) {
-    return document.getElementById('view-team');
+    return document.getElementById('team-subview-schedule') || document.getElementById('view-team');
   }
   return null;
 }
@@ -29289,6 +29305,10 @@ function bindScheduleWindowScrollSync() {
     });
   };
   window.addEventListener('scroll', onScheduleScroll, { passive: true });
+  const subviewSchedule = document.getElementById('team-subview-schedule');
+  if (subviewSchedule) {
+    subviewSchedule.addEventListener('scroll', onScheduleScroll, { passive: true });
+  }
   const viewTeam = document.getElementById('view-team');
   if (viewTeam) {
     viewTeam.addEventListener('scroll', onScheduleScroll, { passive: true });
