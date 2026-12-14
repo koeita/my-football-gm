@@ -14781,9 +14781,8 @@ button.hidden,
   flex-direction: column;
   gap: 8px;
   padding: 12px 16px;
-  max-height: 68vh;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
+  max-height: none;
+  overflow: visible;
 }
 
 .schedule-month-divider {
@@ -15351,35 +15350,41 @@ button.hidden,
   border: none;
 }
 
-/* モバイル対応（幅768px以下）：カレンダー表示時は常に6行分の均等枠を確保し縦スクロールゼロで1画面に収める */
+/* モバイル対応（幅768px以下）：カレンダー・リストともに他タブと同一の1本ページスクロール（window）に統一し、バウンス＆二重スクロールを根絶 */
 @media (max-width: 768px) {
-  body[data-active-tab="team"][data-team-subtab="schedule"][data-schedule-mode="calendar"] {
-    overflow: hidden !important;
+  body[data-active-tab="team"][data-team-subtab="schedule"][data-schedule-mode="calendar"],
+  body[data-active-tab="team"][data-team-subtab="schedule"][data-schedule-mode="list"] {
+    overflow: visible !important;
   }
-  body[data-active-tab="team"][data-team-subtab="schedule"][data-schedule-mode="calendar"] .app-container {
-    overflow: hidden !important;
-    padding-bottom: var(--tab-nav-total-h) !important;
+  body[data-active-tab="team"][data-team-subtab="schedule"][data-schedule-mode="calendar"] .app-container,
+  body[data-active-tab="team"][data-team-subtab="schedule"][data-schedule-mode="list"] .app-container {
+    overflow-x: clip !important;
+    overflow-y: visible !important;
+    padding-bottom: calc(var(--tab-nav-total-h) + 24px) !important;
   }
-  body[data-active-tab="team"][data-team-subtab="schedule"][data-schedule-mode="calendar"] #view-team {
-    overflow: hidden !important;
-    padding-bottom: 0 !important;
+  body[data-active-tab="team"][data-team-subtab="schedule"][data-schedule-mode="calendar"] #view-team,
+  body[data-active-tab="team"][data-team-subtab="schedule"][data-schedule-mode="list"] #view-team {
+    overflow: visible !important;
   }
 
-  .team-schedule-panel:has(#season-calendar-view:not(.hidden)),
-  #view-team[data-schedule-mode="calendar"] .team-schedule-panel {
+  #team-subview-schedule .team-schedule-panel {
     display: flex !important;
     flex-direction: column !important;
-    /* 画面高さからヘッダー、app上部6px、チームサブタブバー48px、ボトムナビ、下部余白を差し引いた確実な収まり高さ */
-    height: calc(100dvh - var(--header-total-h) - var(--tab-nav-total-h) - 74px) !important;
-    max-height: calc(100dvh - var(--header-total-h) - var(--tab-nav-total-h) - 74px) !important;
-    margin-bottom: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    margin-bottom: 12px !important;
     box-sizing: border-box !important;
-    overflow: hidden !important;
+    overflow: visible !important;
   }
 
-  .schedule-view-controls {
+  #team-subview-schedule .schedule-view-controls {
+    position: sticky !important;
+    top: calc(var(--header-total-h) + 38px) !important;
+    z-index: 25 !important;
+    background: #161a1e !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
     flex-shrink: 0 !important;
-    padding: 4px 6px !important;
+    padding: 6px 8px !important;
     gap: 6px !important;
   }
   .calendar-month-label {
@@ -15404,41 +15409,51 @@ button.hidden,
   .season-calendar-view:not(.hidden) {
     display: flex !important;
     flex-direction: column !important;
-    flex: 1 1 0 !important;
+    flex: none !important;
+    height: auto !important;
     min-height: 0 !important;
-    padding: 2px 3px 6px 3px !important;
+    padding: 0 3px 8px 3px !important;
     box-sizing: border-box !important;
-    overflow: hidden !important;
+    overflow: visible !important;
   }
   .season-calendar-view.hidden {
     display: none !important;
   }
-  .calendar-weekdays-row {
+  #team-subview-schedule .calendar-weekdays-row {
+    position: sticky !important;
+    top: calc(var(--header-total-h) + 74px) !important;
+    z-index: 24 !important;
+    background: #161a1e !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
     flex-shrink: 0 !important;
     display: grid !important;
     grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
     gap: 0 !important;
-    padding: 3px 0 !important;
+    padding: 4px 0 !important;
     margin-bottom: 0 !important;
     font-size: 10px !important;
   }
-  .calendar-days-grid {
+  #team-subview-schedule .calendar-days-grid {
     display: flex !important;
     flex-direction: column !important;
-    flex: 1 1 0 !important;
+    flex: none !important;
     min-height: 0 !important;
-    height: 100% !important;
+    height: auto !important;
     max-height: none !important;
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-    overscroll-behavior: none !important;
-    overscroll-behavior-y: none !important;
-    -webkit-overflow-scrolling: touch !important;
-    touch-action: pan-y !important;
+    overflow: visible !important;
+    overscroll-behavior: auto !important;
+    -webkit-overflow-scrolling: auto !important;
+    touch-action: manipulation !important;
     position: relative !important;
-    padding-bottom: 18px !important;
+    padding-bottom: 12px !important;
     gap: 0 !important;
     box-sizing: border-box !important;
+  }
+  #team-subview-schedule .season-schedule-list {
+    padding: 10px 8px 16px !important;
+    max-height: none !important;
+    overflow: visible !important;
+    -webkit-overflow-scrolling: auto !important;
   }
   .cal-day-cell {
     min-height: 76px !important;
