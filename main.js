@@ -28745,6 +28745,29 @@ function switchScheduleViewMode(mode, updateState = true) {
   updateScheduleSummaryBadges();
 
   if (currentMode === 'calendar') {
+    const calGridEl = document.getElementById('calendar-days-grid');
+    if (calGridEl && !calGridEl.dataset.bounceGuardBound) {
+      calGridEl.dataset.bounceGuardBound = '1';
+      let calTouchX = 0;
+      let calTouchY = 0;
+      calGridEl.addEventListener('touchstart', (e) => {
+        if (!e.touches || e.touches.length !== 1) return;
+        calTouchX = e.touches[0].clientX;
+        calTouchY = e.touches[0].clientY;
+      }, { passive: true });
+      calGridEl.addEventListener('touchmove', (e) => {
+        if (!e.touches || e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - calTouchX;
+        const dy = e.touches[0].clientY - calTouchY;
+        if (Math.abs(dy) <= Math.abs(dx)) return;
+        const maxY = Math.max(0, calGridEl.scrollHeight - calGridEl.clientHeight);
+        const atTop = calGridEl.scrollTop <= 0;
+        const atBottom = calGridEl.scrollTop >= maxY - 1;
+        if ((atTop && dy > 0) || (atBottom && dy < 0) || maxY <= 0) {
+          if (e.cancelable) e.preventDefault();
+        }
+      }, { passive: false });
+    }
     renderMonthCalendar({ scrollToTarget: true });
   } else {
     renderSeasonSchedule();
