@@ -36409,13 +36409,6 @@ body::-webkit-scrollbar,
 }
 
 @media (max-width: 900px) {
-  /* iOS Safari で最下部スクロール時に張り付く overscroll-behavior-y: none を作戦ボードでは解除（上端プルリロード防止は JS 側で制御済み） */
-  html[data-roster-subtab="board-fotmob"],
-  body[data-active-tab="roster"][data-roster-subtab="board-fotmob"] {
-    overscroll-behavior-y: auto !important;
-    overscroll-behavior: auto !important;
-  }
-
   #tactical-board-panel.is-fotmob-board {
     border: none !important;
     background: transparent !important;
