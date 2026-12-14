@@ -13224,6 +13224,17 @@ function resetTabScrollPositions() {
 /**
  * タブ切り替え（各タブごとのスクロール位置保持・個別復元に対応）
  */
+function _isMobileAppShellActive() {
+  return typeof window !== 'undefined'
+    && window.innerWidth <= 768
+    && !document.body.classList.contains('main-menu-active');
+}
+
+function _getTabScrollEl(tabName) {
+  if (!_isMobileAppShellActive() || !tabName) return null;
+  return document.getElementById(`view-${tabName}`);
+}
+
 function switchTab(tabName) {
   if (tabName === 'standings') tabName = 'team';
   if (!tabName) return;
@@ -13237,10 +13248,13 @@ function switchTab(tabName) {
     }
   }
 
-  // 1. 直前のタブのスクロール位置を保存
+  // 1. 直前のタブのスクロール位置を保存（モバイル App Shell 時はタブビュー自身の scrollTop）
   const previousTab = gameState.activeTab;
   if (previousTab) {
-    const currentScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    const prevEl = _getTabScrollEl(previousTab);
+    const currentScrollY = prevEl
+      ? prevEl.scrollTop
+      : (window.scrollY || document.documentElement.scrollTop || 0);
     tabScrollPositions[previousTab] = currentScrollY;
   }
 
@@ -13286,20 +13300,22 @@ function switchTab(tabName) {
 
   // 2. 切り替え先タブの前回スクロール位置を復元（未スクロール時は 0: 最上部）
   const targetScrollY = tabScrollPositions[tabName] || 0;
-  window.scrollTo({
-    top: targetScrollY,
-    left: 0,
-    behavior: 'instant'
-  });
+  const applyTargetScroll = () => {
+    const nextEl = _getTabScrollEl(tabName);
+    if (nextEl) {
+      nextEl.scrollTop = targetScrollY;
+    } else {
+      window.scrollTo({
+        top: targetScrollY,
+        left: 0,
+        behavior: 'instant'
+      });
+    }
+  };
+  applyTargetScroll();
 
   // レンダリング完了後の高さ確定時にも念のため位置を適用
-  requestAnimationFrame(() => {
-    window.scrollTo({
-      top: targetScrollY,
-      left: 0,
-      behavior: 'instant'
-    });
-  });
+  requestAnimationFrame(applyTargetScroll);
 }
 
 /**
@@ -13337,11 +13353,16 @@ function switchRosterSubtab(subtabKey, shouldRender = true) {
     }
   });
 
-  // 作戦ボードタブの場合はスクロールを最上部に固定（スクロールなし完全フィット）
+  // 作戦ボードタブの場合はスクロールを最上部に固定
   if (subtabKey === 'board') {
-    window.scrollTo(0, 0);
-    document.body.scrollTop = 0;
-    document.documentElement.scrollTop = 0;
+    const rosterEl = _getTabScrollEl('roster');
+    if (rosterEl) {
+      rosterEl.scrollTop = 0;
+    } else {
+      window.scrollTo(0, 0);
+      document.body.scrollTop = 0;
+      document.documentElement.scrollTop = 0;
+    }
     if (typeof applyPitchNodeNameMarquee === 'function') {
       requestAnimationFrame(() => applyPitchNodeNameMarquee());
     }
@@ -28785,7 +28806,25 @@ let calProgrammaticScrollUntil = 0;
 /**
  * 指定年月の1日セルへ指定カレンダーコンテナを縦スクロールさせる共有ヘルパー
  */
+function _getTeamScheduleScrollContainer() {
+  if (_isMobileAppShellActive()) {
+    return document.getElementById('view-team');
+  }
+  return null;
+}
+
 function _getScheduleStickyTopOffset(includeWeekdays = false) {
+  const scrollContainer = _getTeamScheduleScrollContainer();
+  if (scrollContainer) {
+    let offset = 6;
+    const controls = document.querySelector('#team-subview-schedule .schedule-view-controls');
+    if (controls) offset += controls.getBoundingClientRect().height || 0;
+    if (includeWeekdays) {
+      const wk = document.querySelector('#team-subview-schedule .calendar-weekdays-row');
+      if (wk) offset += wk.getBoundingClientRect().height || 0;
+    }
+    return Math.round(offset);
+  }
   let offset = 12;
   const header = document.querySelector('.status-header');
   if (header) offset += header.getBoundingClientRect().height || 0;
@@ -28813,8 +28852,14 @@ function scrollCalendarContainerToMonth(gridEl, year, month, behavior = 'auto') 
     gridEl.scrollTo({ top, behavior });
   } else {
     const stickyOffset = _getScheduleStickyTopOffset(true);
-    const top = Math.max(0, Math.round(targetCell.getBoundingClientRect().top + window.scrollY - stickyOffset));
-    window.scrollTo({ top, behavior });
+    const sc = _getTeamScheduleScrollContainer();
+    if (sc) {
+      const top = Math.max(0, Math.round(targetCell.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - stickyOffset));
+      sc.scrollTo({ top, behavior });
+    } else {
+      const top = Math.max(0, Math.round(targetCell.getBoundingClientRect().top + window.scrollY - stickyOffset));
+      window.scrollTo({ top, behavior });
+    }
   }
 }
 
@@ -28844,9 +28889,15 @@ function scrollScheduleListToMonth(year, month, behavior = 'smooth') {
   const labelEl = document.getElementById('calendar-current-month-label');
   if (labelEl) labelEl.textContent = `${found.year}年 ${found.month}月`;
   const stickyOffset = _getScheduleStickyTopOffset(false);
-  const top = Math.max(0, Math.round(found.el.getBoundingClientRect().top + window.scrollY - stickyOffset));
   calProgrammaticScrollUntil = performance.now() + (behavior === 'smooth' ? 450 : 120);
-  window.scrollTo({ top, behavior });
+  const sc = _getTeamScheduleScrollContainer();
+  if (sc) {
+    const top = Math.max(0, Math.round(found.el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - stickyOffset));
+    sc.scrollTo({ top, behavior });
+  } else {
+    const top = Math.max(0, Math.round(found.el.getBoundingClientRect().top + window.scrollY - stickyOffset));
+    window.scrollTo({ top, behavior });
+  }
 }
 
 /**
@@ -29187,7 +29238,7 @@ function bindScheduleWindowScrollSync() {
   if (_scheduleWinScrollBound) return;
   _scheduleWinScrollBound = true;
   let rafId = null;
-  window.addEventListener('scroll', () => {
+  const onScheduleScroll = () => {
     if (gameState.activeTab !== 'team' || gameState.teamSubtab !== 'schedule') return;
     if (performance.now() < calProgrammaticScrollUntil) return;
     if (rafId) return;
@@ -29196,12 +29247,14 @@ function bindScheduleWindowScrollSync() {
       if (performance.now() < calProgrammaticScrollUntil) return;
       const labelEl = document.getElementById('calendar-current-month-label');
       const mode = gameState.scheduleViewMode || 'calendar';
+      const sc = _getTeamScheduleScrollContainer();
+      const scTop = sc ? sc.getBoundingClientRect().top : 0;
       if (mode === 'calendar') {
         const gridEl = document.getElementById('calendar-days-grid');
         if (!gridEl) return;
         const anchors = gridEl.querySelectorAll('.cal-day-cell[data-cal-month-start]');
         if (!anchors || anchors.length === 0) return;
-        const stickyBottom = _getScheduleStickyTopOffset(true) + 28;
+        const stickyBottom = scTop + _getScheduleStickyTopOffset(true) + 28;
         let activeAnchor = anchors[0];
         for (let i = 0; i < anchors.length; i++) {
           if (anchors[i].getBoundingClientRect().top <= stickyBottom) {
@@ -29220,7 +29273,7 @@ function bindScheduleWindowScrollSync() {
       } else {
         const months = _getScheduleListAvailableMonths();
         if (months.length === 0) return;
-        const stickyBottom = _getScheduleStickyTopOffset(false) + 28;
+        const stickyBottom = scTop + _getScheduleStickyTopOffset(false) + 28;
         let active = months[0];
         for (let i = 0; i < months.length; i++) {
           if (months[i].el.getBoundingClientRect().top <= stickyBottom) {
@@ -29234,7 +29287,12 @@ function bindScheduleWindowScrollSync() {
         if (labelEl) labelEl.textContent = `${active.year}年 ${active.month}月`;
       }
     });
-  }, { passive: true });
+  };
+  window.addEventListener('scroll', onScheduleScroll, { passive: true });
+  const viewTeam = document.getElementById('view-team');
+  if (viewTeam) {
+    viewTeam.addEventListener('scroll', onScheduleScroll, { passive: true });
+  }
 }
 
 function bindCalendarScrollSync(gridEl) {
@@ -47091,9 +47149,16 @@ function initMobileSubtabSwipeGestures() {
     const nextKey = cfg.keys[nextIdx];
     cfg.switchFn(nextKey);
 
-    const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
-    if (scrollY > 0) {
-      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    const activeViewEl = _getTabScrollEl(activeTab);
+    if (activeViewEl) {
+      if (activeViewEl.scrollTop > 0) {
+        activeViewEl.scrollTop = 0;
+      }
+    } else {
+      const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
+      if (scrollY > 0) {
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      }
     }
 
     const nextSubview = document.getElementById(`${cfg.subviewPrefix}${nextKey}`);

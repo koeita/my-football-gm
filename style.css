@@ -15352,22 +15352,8 @@ button.hidden,
   border: none;
 }
 
-/* モバイル対応（幅768px以下）：カレンダー・リストともに他タブと同一の1本ページスクロール（window）に統一し、バウンス＆二重スクロールを根絶 */
+/* モバイル対応（幅768px以下）：App Shell（#view-team 内部スクロール）内でカレンダー・リストを統一 */
 @media (max-width: 768px) {
-  body[data-active-tab="team"][data-team-subtab="schedule"][data-schedule-mode="calendar"],
-  body[data-active-tab="team"][data-team-subtab="schedule"][data-schedule-mode="list"] {
-    overflow: visible !important;
-  }
-  body[data-active-tab="team"][data-team-subtab="schedule"][data-schedule-mode="calendar"] .app-container,
-  body[data-active-tab="team"][data-team-subtab="schedule"][data-schedule-mode="list"] .app-container {
-    overflow-x: clip !important;
-    overflow-y: visible !important;
-    padding-bottom: calc(var(--tab-nav-total-h) + 24px) !important;
-  }
-  body[data-active-tab="team"][data-team-subtab="schedule"][data-schedule-mode="calendar"] #view-team,
-  body[data-active-tab="team"][data-team-subtab="schedule"][data-schedule-mode="list"] #view-team {
-    overflow: visible !important;
-  }
 
   #team-subview-schedule .team-schedule-panel {
     display: flex !important;
@@ -36565,5 +36551,88 @@ body::-webkit-scrollbar,
   #tactical-board-panel.is-fotmob-board #pitch-bench-list,
   #tactical-board-panel.is-fotmob-board #pitch-reserves-list {
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+/* ==========================================================================
+   モバイル App Shell 化（ヘッダー・サブタブ・下部ナビ完全固定 + 中央のみ独立バウンドスクロール）
+   ========================================================================== */
+@media (max-width: 768px) {
+  html:has(body:not(.main-menu-active)),
+  body:not(.main-menu-active) {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+  }
+
+  body:not(.main-menu-active) .app-container {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+  }
+
+  body:not(.main-menu-active) .financial-alert-banner:not(.hidden) {
+    position: fixed !important;
+    top: calc(var(--header-total-h) + 2px) !important;
+    left: 8px !important;
+    right: 8px !important;
+    z-index: 890 !important;
+    margin: 0 !important;
+  }
+
+  body:not(.main-menu-active) .tab-view {
+    position: fixed !important;
+    top: var(--header-total-h) !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: var(--tab-nav-total-h) !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: clip !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior-y: auto !important;
+    overscroll-behavior-x: none !important;
+    touch-action: pan-y !important;
+    padding: 8px 10px 24px 10px !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  body:not(.main-menu-active) #view-team,
+  body:not(.main-menu-active) #view-roster,
+  body:not(.main-menu-active) #view-market,
+  body:not(.main-menu-active) #view-facilities {
+    top: calc(var(--header-total-h) + 42px) !important;
+    padding-top: 8px !important;
+  }
+
+  body:not(.main-menu-active) #view-team[data-team-subtab="schedule"] {
+    padding-top: 0 !important;
+  }
+
+  body:not(.main-menu-active) #view-team[data-team-subtab="schedule"] #team-subview-schedule .schedule-view-controls {
+    top: 0 !important;
+  }
+
+  body:not(.main-menu-active) #view-team[data-team-subtab="schedule"] #team-subview-schedule .calendar-weekdays-row {
+    top: 36px !important;
+  }
+
+  body:not(.main-menu-active) .tab-view > * {
+    flex-shrink: 0;
+  }
+
+  body:not(.main-menu-active) .tab-view.hidden {
+    display: none !important;
   }
 }

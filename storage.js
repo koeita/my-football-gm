@@ -2353,12 +2353,18 @@ function initReloadPrevention() {
     const deltaX = touchCurrentX - touchStartX;
     const deltaY = touchCurrentY - touchStartY;
 
-    // 開いているモーダル内部でのスクロール操作は一切邪魔せずブラウザ標準に委ねる
+    // 開いているモーダル内部、またはモバイル App Shell の独立スクロールビュー内では上端・下端ともブラウザ標準の自然バウンドを許可
     const inOpenModal = e.target && e.target.closest && (
       e.target.closest('.modal-card, .modal-body, .profile-modal-card, .profile-modal-body, .coach-modal-body, .manager-modal-body, .negotiation-modal-body') ||
       e.target.closest('.modal-overlay:not(.hidden)')
     );
     if (inOpenModal) {
+      return;
+    }
+    const inMobileAppShellView = window.innerWidth <= 768
+      && !document.body.classList.contains('main-menu-active')
+      && e.target && e.target.closest && e.target.closest('.tab-view');
+    if (inMobileAppShellView) {
       return;
     }
 
