@@ -20973,6 +20973,44 @@ body {
   padding: 0;
 }
 
+.sponsor-payout-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--bg-surface-dark, #161a1e);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.sponsor-payout-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.sponsor-payout-label {
+  font-size: 10.5px;
+  color: var(--text-muted, #8b949e);
+  white-space: nowrap;
+}
+
+.sponsor-payout-val {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-main, #f0f3f6);
+  white-space: nowrap;
+}
+
+.sponsor-payout-timing {
+  font-size: 10px;
+  color: var(--text-muted, #8b949e);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .sponsor-slot-tabs {
   display: flex;
   align-items: stretch;

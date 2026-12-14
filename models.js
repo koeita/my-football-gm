@@ -5570,7 +5570,7 @@ function ensureClubRealismFields(club) {
               titleBonus: Math.round(((matched.titleBonus || 0) * spScaleMult) / 10) * 10
             }
           : matched;
-        club.sponsors[slotKey] = createSponsorContractFromTemplate(scaledTpl, slotKey);
+        club.sponsors[slotKey] = createSponsorContractFromTemplate(scaledTpl, slotKey, club);
       }
     }
   }
@@ -5586,7 +5586,7 @@ function ensureClubRealismFields(club) {
         titleBonus: Math.round((scale * 0.4) / 10) * 10,
         relegationPenaltyPct: 20,
         contractYears: 2
-      }, 'partners'));
+      }, 'partners', club));
     });
   }
   club.sponsor = club.sponsors.chest || null;
@@ -5608,8 +5608,117 @@ function ensureClubRealismFields(club) {
   autoAssignClubRoles(club);
 }
 
-function createSponsorContractFromTemplate(tpl, slotKey = 'chest') {
+/**
+ * 所属リーグ・目標順位・クラブ格に応じた現実的なスポンサー成果ボーナス条件（2段階）を返す
+ */
+function resolveClubSponsorBonusProfile(club) {
+  const clubDiv = club && club.isPlayer
+    ? (typeof getPlayerDivision === 'function' ? getPlayerDivision() : (club.division || 'd1'))
+    : (typeof getClubDivision === 'function' ? getClubDivision(club) : ((club && club.division) || 'd1'));
+  const targetRank = (club && club.boardExpectations && club.boardExpectations.targetRank)
+    || (club && club.targetRank)
+    || 10;
+  const rep = (club && club.reputation) || 4000;
+
+  if (clubDiv === 'd4') {
+    return {
+      bonus1Type: 'd4_top7',
+      bonus1Label: 'D4 PO圏内',
+      bonus2Type: 'd4_promote',
+      bonus2Label: 'D3昇格',
+      bonusPerkLabel: 'PO圏内・D3昇格ボーナス特化'
+    };
+  }
+  if (clubDiv === 'd3') {
+    return {
+      bonus1Type: 'd3_top6',
+      bonus1Label: 'D3 PO圏内',
+      bonus2Type: 'd3_promote',
+      bonus2Label: 'D2昇格',
+      bonusPerkLabel: 'PO圏内・D2昇格ボーナス特化'
+    };
+  }
+  if (clubDiv === 'd2') {
+    return {
+      bonus1Type: 'd2_top6',
+      bonus1Label: 'D2 PO圏内',
+      bonus2Type: 'd2_promote',
+      bonus2Label: 'D1昇格',
+      bonusPerkLabel: 'PO圏内・D1昇格ボーナス特化'
+    };
+  }
+  // ENG-D1：クラブ格・目標順位に応じて3区分
+  if (targetRank <= 6 || rep >= 5600) {
+    return {
+      bonus1Type: 'ect_qualify',
+      bonus1Label: 'ECT出場',
+      bonus2Type: 'd1_title',
+      bonus2Label: 'D1優勝',
+      bonusPerkLabel: 'ECT出場・D1優勝ボーナス特化'
+    };
+  }
+  if (targetRank <= 12 || rep >= 4000) {
+    return {
+      bonus1Type: 'd1_top8',
+      bonus1Label: 'D1トップ8',
+      bonus2Type: 'euro_qualify',
+      bonus2Label: '欧州大会出場',
+      bonusPerkLabel: 'トップ8・欧州出場ボーナス特化'
+    };
+  }
+  return {
+    bonus1Type: 'd1_stay',
+    bonus1Label: 'D1残留',
+    bonus2Type: 'd1_top10',
+    bonus2Label: 'D1トップ10',
+    bonusPerkLabel: '1部残留・トップ10ボーナス特化'
+  };
+}
+
+/**
+ * シーズン終了時にスポンサー契約の成果ボーナス達成を判定する
+ */
+function isSponsorBonusConditionMet(bonusType, club, ctx = {}) {
+  if (!bonusType || !club) return false;
+  const { d1Idx = -1, d2Idx = -1, d3Idx = -1, d4Idx = -1, ectQualifiedIds, euroQualifiedIds } = ctx;
+  switch (bonusType) {
+    case 'ect_qualify':
+      return Boolean(ectQualifiedIds && ectQualifiedIds.has(club.id));
+    case 'euro_qualify':
+      return Boolean(euroQualifiedIds && euroQualifiedIds.has(club.id));
+    case 'd1_title':
+      return d1Idx === 0;
+    case 'd1_top8':
+      return d1Idx >= 0 && d1Idx < 8;
+    case 'd1_top10':
+      return d1Idx >= 0 && d1Idx < 10;
+    case 'd1_stay':
+      return d1Idx >= 0 && d1Idx < 17;
+    case 'd2_top6':
+      return d2Idx >= 0 && d2Idx < 6;
+    case 'd2_promote':
+      return d2Idx >= 0 && d2Idx < 2;
+    case 'd3_top6':
+      return d3Idx >= 0 && d3Idx < 6;
+    case 'd3_promote':
+      return d3Idx >= 0 && d3Idx < 2;
+    case 'd4_top7':
+      return d4Idx >= 0 && d4Idx < 7;
+    case 'd4_promote':
+      return d4Idx >= 0 && d4Idx < 3;
+    default:
+      return false;
+  }
+}
+
+function createSponsorContractFromTemplate(tpl, slotKey = 'chest', club = null) {
   if (!tpl) return null;
+  const fallbackProf = club ? resolveClubSponsorBonusProfile(club) : {
+    bonus1Type: 'ect_qualify',
+    bonus1Label: 'ECT出場',
+    bonus2Type: 'd1_title',
+    bonus2Label: 'D1優勝'
+  };
   return {
     id: tpl.id || `sp_${slotKey}_${Date.now()}`,
     slot: slotKey,
@@ -5620,6 +5729,10 @@ function createSponsorContractFromTemplate(tpl, slotKey = 'chest') {
     signingBonus: tpl.signingBonus || 0,
     clBonus: tpl.clBonus || 0,
     titleBonus: tpl.titleBonus || 0,
+    bonus1Type: tpl.bonus1Type || fallbackProf.bonus1Type,
+    bonus1Label: tpl.bonus1Label || fallbackProf.bonus1Label,
+    bonus2Type: tpl.bonus2Type || fallbackProf.bonus2Type,
+    bonus2Label: tpl.bonus2Label || fallbackProf.bonus2Label,
     matchIncomeBonusPct: tpl.matchIncomeBonusPct || 0,
     relegationPenaltyPct: tpl.relegationPenaltyPct || 0,
     yearsRemaining: tpl.contractYears || randInt(1, 2),

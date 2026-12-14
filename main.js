@@ -28078,6 +28078,16 @@ function getAvailableSponsorOffers(club, slotKey) {
   const pickedTemplates = (eligiblePool.length >= 4 ? eligiblePool : templates).slice(0, slotKey === 'partners' ? 5 : 4);
   const matchBoostPct = slotKey === 'chest' ? 8 : (slotKey === 'stadium' ? 6 : 4);
 
+  const bonusProfile = typeof resolveClubSponsorBonusProfile === 'function'
+    ? resolveClubSponsorBonusProfile(club)
+    : {
+        bonus1Type: 'ect_qualify',
+        bonus1Label: 'ECT出場',
+        bonus2Type: 'd1_title',
+        bonus2Label: 'D1優勝',
+        bonusPerkLabel: 'ECT出場・D1優勝ボーナス特化'
+      };
+
   const strategyProfiles = [
     {
       style: 'stable',
@@ -28099,7 +28109,7 @@ function getAvailableSponsorOffers(club, slotKey) {
       matchPct: 0,
       years: 2,
       penalty: 35,
-      perkLabel: 'ECT出場・優勝成果ボーナス特化'
+      perkLabel: bonusProfile.bonusPerkLabel
     },
     {
       style: 'signing',
@@ -28148,6 +28158,10 @@ function getAvailableSponsorOffers(club, slotKey) {
       signingBonus,
       clBonus: round10(slotBase * prof.clMult),
       titleBonus: round10(slotBase * prof.titleMult),
+      bonus1Type: bonusProfile.bonus1Type,
+      bonus1Label: bonusProfile.bonus1Label,
+      bonus2Type: bonusProfile.bonus2Type,
+      bonus2Label: bonusProfile.bonus2Label,
       matchIncomeBonusPct: prof.matchPct,
       relegationPenaltyPct: prof.penalty,
       contractYears: prof.years,
@@ -28252,6 +28266,70 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
         : '');
     let listHtml = '';
 
+    const clubBonusProf = typeof resolveClubSponsorBonusProfile === 'function'
+      ? resolveClubSponsorBonusProfile(st.club)
+      : { bonus1Label: 'ECT出場', bonus2Label: 'D1優勝' };
+    const getB1Label = (obj) => (obj && obj.bonus1Label) ? obj.bonus1Label : clubBonusProf.bonus1Label;
+    const getB2Label = (obj) => (obj && obj.bonus2Label) ? obj.bonus2Label : clubBonusProf.bonus2Label;
+
+    // 現在選択中（＋既存契約中）の全枠合計をリアルタイム集計（即金・年額・最大ボーナス）
+    let sumSigningNow = 0;
+    let sumAnnualTotal = 0;
+    let sumMaxBonusTotal = 0;
+    for (const sKey of st.allSlots) {
+      if (sKey === 'partners') {
+        const existingP = (st.club.sponsors.partners || []).filter(Boolean);
+        existingP.forEach(p => {
+          sumAnnualTotal += p.baseAnnual || 0;
+          sumMaxBonusTotal += (p.clBonus || 0) + (p.titleBonus || 0);
+        });
+        if (st.editableSet.has('partners')) {
+          const pickedPIds = Array.isArray(st.selectedBySlot.partners) ? st.selectedBySlot.partners : [];
+          const pOffers = getAvailableSponsorOffers(st.club, 'partners');
+          pickedPIds.forEach(pid => {
+            const po = pOffers.find(x => x.id === pid);
+            if (po) {
+              sumSigningNow += po.signingBonus || 0;
+              sumAnnualTotal += po.baseAnnual || 0;
+              sumMaxBonusTotal += (po.clBonus || 0) + (po.titleBonus || 0);
+            }
+          });
+        }
+      } else if (st.editableSet.has(sKey)) {
+        const sOffers = getAvailableSponsorOffers(st.club, sKey);
+        const so = sOffers.find(x => x.id === st.selectedBySlot[sKey]) || sOffers[0];
+        if (so) {
+          sumSigningNow += so.signingBonus || 0;
+          sumAnnualTotal += so.baseAnnual || 0;
+          sumMaxBonusTotal += (so.clBonus || 0) + (so.titleBonus || 0);
+        }
+      } else if (st.club.sponsors[sKey]) {
+        const curSp = st.club.sponsors[sKey];
+        sumAnnualTotal += curSp.baseAnnual || 0;
+        sumMaxBonusTotal += (curSp.clBonus || 0) + (curSp.titleBonus || 0);
+      }
+    }
+
+    const payoutSummaryHtml = `
+      <div class="sponsor-payout-bar mono">
+        <div class="sponsor-payout-cell">
+          <span class="sponsor-payout-label">契約時即金</span>
+          <span class="sponsor-payout-val ${sumSigningNow > 0 ? 'accent-gold' : 'text-muted'}">${sumSigningNow > 0 ? `+${formatMoney(sumSigningNow)}` : '£0'}</span>
+          <span class="sponsor-payout-timing">確定時に即時入金</span>
+        </div>
+        <div class="sponsor-payout-cell">
+          <span class="sponsor-payout-label">基本年額</span>
+          <span class="sponsor-payout-val accent-green">${formatMoney(sumAnnualTotal)}/年</span>
+          <span class="sponsor-payout-timing">毎季終了時に入金</span>
+        </div>
+        <div class="sponsor-payout-cell">
+          <span class="sponsor-payout-label">最大ボーナス</span>
+          <span class="sponsor-payout-val">+${formatMoney(sumMaxBonusTotal)}</span>
+          <span class="sponsor-payout-timing">条件達成時に季末加算</span>
+        </div>
+      </div>
+    `;
+
     if (st.activeSlot === 'partners') {
       const existingPartners = (st.club.sponsors.partners || []).filter(Boolean);
       const existingNames = new Set(existingPartners.map(p => p.name));
@@ -28271,8 +28349,8 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
               <span class="sponsor-option-sector">${escapeCommHtml(sp.sector || 'パートナー')} · 契約中</span>
             </div>
             <div class="sponsor-option-meta mono">
-              <span>ECT: <strong>+${formatMoney(sp.clBonus || 0)}</strong></span>
-              <span>優勝: <strong>+${formatMoney(sp.titleBonus || 0)}</strong></span>
+              <span>${escapeCommHtml(getB1Label(sp))}: <strong>+${formatMoney(sp.clBonus || 0)}</strong></span>
+              <span>${escapeCommHtml(getB2Label(sp))}: <strong>+${formatMoney(sp.titleBonus || 0)}</strong></span>
               ${sp.perkLabel ? `<span>${escapeCommHtml(sp.perkLabel)}</span>` : ''}
             </div>
           </div>
@@ -28297,9 +28375,9 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
                 <span class="sponsor-option-sector">${escapeCommHtml(o.sector || '')}</span>
               </div>
               <div class="sponsor-option-meta mono">
-                ${o.signingBonus > 0 ? `<span>即金: <strong class="accent-gold">+${formatMoney(o.signingBonus)}</strong></span>` : ''}
-                <span>ECT: <strong>+${formatMoney(o.clBonus)}</strong></span>
-                <span>優勝: <strong>+${formatMoney(o.titleBonus)}</strong></span>
+                ${o.signingBonus > 0 ? `<span>契約時即金: <strong class="accent-gold">+${formatMoney(o.signingBonus)}</strong></span>` : ''}
+                <span>${escapeCommHtml(getB1Label(o))}: <strong>+${formatMoney(o.clBonus)}</strong></span>
+                <span>${escapeCommHtml(getB2Label(o))}: <strong>+${formatMoney(o.titleBonus)}</strong></span>
                 <span>${escapeCommHtml(o.perkLabel)}</span>
               </div>
             </div>
@@ -28342,8 +28420,8 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
                 <span class="sponsor-option-sector">${escapeCommHtml(sp.sector || 'パートナー')}</span>
               </div>
               <div class="sponsor-option-meta mono">
-                <span>ECT: <strong>+${formatMoney(sp.clBonus || 0)}</strong></span>
-                <span>優勝: <strong>+${formatMoney(sp.titleBonus || 0)}</strong></span>
+                <span>${escapeCommHtml(getB1Label(sp))}: <strong>+${formatMoney(sp.clBonus || 0)}</strong></span>
+                <span>${escapeCommHtml(getB2Label(sp))}: <strong>+${formatMoney(sp.titleBonus || 0)}</strong></span>
                 ${sp.perkLabel ? `<span>${escapeCommHtml(sp.perkLabel)}</span>` : ''}
               </div>
             </div>
@@ -28385,9 +28463,9 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
                     <span class="sponsor-option-sector">${escapeCommHtml(o.sector || '')}</span>
                   </div>
                   <div class="sponsor-option-meta mono">
-                    ${o.signingBonus > 0 ? `<span>即金: <strong class="accent-gold">+${formatMoney(o.signingBonus)}</strong></span>` : ''}
-                    <span>ECT: <strong>+${formatMoney(o.clBonus)}</strong></span>
-                    <span>優勝: <strong>+${formatMoney(o.titleBonus)}</strong></span>
+                    ${o.signingBonus > 0 ? `<span>契約時即金: <strong class="accent-gold">+${formatMoney(o.signingBonus)}</strong></span>` : ''}
+                    <span>${escapeCommHtml(getB1Label(o))}: <strong>+${formatMoney(o.clBonus)}</strong></span>
+                    <span>${escapeCommHtml(getB2Label(o))}: <strong>+${formatMoney(o.titleBonus)}</strong></span>
                     <span>${escapeCommHtml(o.perkLabel || '')}</span>
                   </div>
                 </div>
@@ -28402,7 +28480,7 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
       `;
     }
 
-    bodyEl.innerHTML = `<div class="sponsor-slot-tabs">${tabsHtml}</div><div class="sponsor-modal-list-scroll">${listHtml}</div>`;
+    bodyEl.innerHTML = `${payoutSummaryHtml}<div class="sponsor-slot-tabs">${tabsHtml}</div><div class="sponsor-modal-list-scroll">${listHtml}</div>`;
 
     bodyEl.querySelectorAll('[data-sponsor-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -28473,7 +28551,7 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
             if ((st.club.sponsors.partners || []).length >= 2) break;
             const tpl = offers.find(o => o.id === pid);
             if (tpl && typeof createSponsorContractFromTemplate === 'function') {
-              st.club.sponsors.partners.push(createSponsorContractFromTemplate(tpl, 'partners'));
+              st.club.sponsors.partners.push(createSponsorContractFromTemplate(tpl, 'partners', st.club));
               signedNames.push(`パートナー:${tpl.name}`);
               totalAddedAnnual += tpl.baseAnnual || 0;
               totalSigningBonus += tpl.signingBonus || 0;
@@ -28482,7 +28560,7 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
         } else {
           const tpl = offers.find(o => o.id === st.selectedBySlot[sKey]) || offers[0];
           if (tpl && typeof createSponsorContractFromTemplate === 'function') {
-            st.club.sponsors[sKey] = createSponsorContractFromTemplate(tpl, sKey);
+            st.club.sponsors[sKey] = createSponsorContractFromTemplate(tpl, sKey, st.club);
             const shortLbl = (typeof SPONSOR_SLOT_META !== 'undefined' && SPONSOR_SLOT_META[sKey]) ? SPONSOR_SLOT_META[sKey].shortLabel : sKey;
             signedNames.push(`${shortLbl}:${tpl.name}`);
             totalAddedAnnual += tpl.baseAnnual || 0;
@@ -28644,6 +28722,10 @@ function renderBoardPsrSponsorPanel(club) {
         </div>
       `;
     }
+    const fallbackB1 = typeof resolveClubSponsorBonusProfile === 'function'
+      ? resolveClubSponsorBonusProfile(club).bonus1Label
+      : 'ECT出場';
+    const b1Lbl = sp.bonus1Label || fallbackB1;
     return `
       <div class="board-sponsor-row">
         ${typeof getSponsorLogoSvg === 'function' ? `<div class="board-sponsor-mini-logo">${getSponsorLogoSvg(sp, sp.sector)}</div>` : ''}
@@ -28653,7 +28735,7 @@ function renderBoardPsrSponsorPanel(club) {
         </div>
         <div class="board-sponsor-row-right mono">
           <span class="board-sponsor-fee">${formatMoney(sp.baseAnnual || 0)}/年</span>
-          <span class="board-sponsor-meta">残${sp.yearsRemaining || 1}年 · ECT +${formatMoney(sp.clBonus || 0)}</span>
+          <span class="board-sponsor-meta">残${sp.yearsRemaining || 1}年 · ${escapeCommHtml(b1Lbl)} +${formatMoney(sp.clBonus || 0)}</span>
         </div>
       </div>
     `;
@@ -28704,7 +28786,7 @@ function renderBoardPsrSponsorPanel(club) {
         </div>
         <div class="board-sponsor-rows">${singleRowsHtml}${partnerRowHtml}</div>
         <div class="board-sponsor-total-row mono">
-          <span>基本年額合計${escapeCommHtml(matchBoostText)}</span>
+          <span>基本年額合計（毎季末）${escapeCommHtml(matchBoostText)}</span>
           <strong>${formatMoney(totalBaseAnnual)}/年</strong>
         </div>
       </div>
@@ -28826,6 +28908,14 @@ function processSeasonEndFinanceAndPSR(sortedD1, sortedD2, sortedD3 = [], sorted
     const isLowerClub = clubDiv !== 'd1';
     const divMeta = typeof getDivisionMeta === 'function' ? getDivisionMeta(clubDiv) : null;
     const d1Idx = d1RankMap.has(club.id) ? d1RankMap.get(club.id) : -1;
+    const d2Idx = d2RankMap.has(club.id) ? d2RankMap.get(club.id) : -1;
+    const d3Idx = d3RankMap.has(club.id) ? d3RankMap.get(club.id) : -1;
+    const d4Idx = d4RankMap.has(club.id) ? d4RankMap.get(club.id) : -1;
+    const euroQualifiedIds = new Set([...uclIds, ...uelIds, ...ueclIds]);
+    const clubBonusFallback = typeof resolveClubSponsorBonusProfile === 'function'
+      ? resolveClubSponsorBonusProfile(club)
+      : { bonus1Type: 'ect_qualify', bonus2Type: 'd1_title' };
+    const bonusEvalCtx = { d1Idx, d2Idx, d3Idx, d4Idx, ectQualifiedIds, euroQualifiedIds };
     const slotsObj = club.sponsors && typeof club.sponsors === 'object'
       ? club.sponsors
       : { chest: club.sponsor || null, sleeve: null, training: null, stadium: null, partners: [] };
@@ -28834,8 +28924,15 @@ function processSeasonEndFinanceAndPSR(sortedD1, sortedD2, sortedD3 = [], sorted
     const expiredSlots = [];
     const calcSlotRev = (sp) => {
       let slotRev = sp.baseAnnual || 0;
-      if (d1Idx === 0) slotRev += (sp.titleBonus || 0);
-      if (ectQualifiedIds.has(club.id)) slotRev += (sp.clBonus || 0);
+      const b1Type = sp.bonus1Type || clubBonusFallback.bonus1Type;
+      const b2Type = sp.bonus2Type || clubBonusFallback.bonus2Type;
+      if (typeof isSponsorBonusConditionMet === 'function') {
+        if (isSponsorBonusConditionMet(b1Type, club, bonusEvalCtx)) slotRev += (sp.clBonus || 0);
+        if (isSponsorBonusConditionMet(b2Type, club, bonusEvalCtx)) slotRev += (sp.titleBonus || 0);
+      } else {
+        if (d1Idx === 0) slotRev += (sp.titleBonus || 0);
+        if (ectQualifiedIds.has(club.id)) slotRev += (sp.clBonus || 0);
+      }
       if (isLowerClub && sp.relegationPenaltyPct) {
         slotRev = Math.round(slotRev * (1 - sp.relegationPenaltyPct / 100));
       }
