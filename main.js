@@ -22908,6 +22908,46 @@ function renderClubDetailTabContent() {
   if (typeof renderAvatarCanvases === 'function') {
     renderAvatarCanvases(bodyEl);
   }
+  // iOS Safari でのテーブル端ラバーバンド（左端・上端の浮き上がり）を完全防止
+  const squadWrap = typeof bodyEl.querySelector === 'function' ? bodyEl.querySelector('.cd-squad-table-wrap') : null;
+  if (squadWrap) {
+    let tsX = 0;
+    let tsY = 0;
+    squadWrap.addEventListener('touchstart', (e) => {
+      if (!e.touches || e.touches.length !== 1) return;
+      tsX = e.touches[0].clientX;
+      tsY = e.touches[0].clientY;
+    }, { passive: true });
+    squadWrap.addEventListener('touchmove', (e) => {
+      if (!e.touches || e.touches.length !== 1) return;
+      const curX = e.touches[0].clientX;
+      const curY = e.touches[0].clientY;
+      const dx = curX - tsX;
+      const dy = curY - tsY;
+      const maxX = Math.max(0, squadWrap.scrollWidth - squadWrap.clientWidth);
+      const maxY = Math.max(0, squadWrap.scrollHeight - squadWrap.clientHeight);
+      const atLeft = squadWrap.scrollLeft <= 0;
+      const atRight = squadWrap.scrollLeft >= maxX - 1;
+      const atTop = squadWrap.scrollTop <= 0;
+      const atBottom = squadWrap.scrollTop >= maxY - 1;
+
+      const horizontalDominant = Math.abs(dx) >= Math.abs(dy);
+      if (horizontalDominant) {
+        if ((atLeft && dx > 0) || (atRight && dx < 0) || maxX <= 0) {
+          e.preventDefault();
+          return;
+        }
+      } else {
+        if ((atTop && dy > 0) || (atBottom && dy < 0) || maxY <= 0) {
+          e.preventDefault();
+          return;
+        }
+      }
+      if ((atLeft && dx > 0 && atTop && dy > 0) || (atRight && dx < 0 && atBottom && dy < 0)) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+  }
   // タブ内の選手クリック・ソート切替イベント
   bodyEl.querySelectorAll('[data-cd-player-id]').forEach(el => {
     el.addEventListener('click', (ev) => {
