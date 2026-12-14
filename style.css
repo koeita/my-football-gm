@@ -36401,10 +36401,10 @@ body::-webkit-scrollbar,
   }
 }
 
-@media (max-width: 768px) {
-  /* 旧ドラッグ＆ドロップ用スクロールロック・高さ固定を完全解除し、他タブと同一の自然な縦スクロールに戻す */
+@media (max-width: 900px) {
+  /* 旧ドラッグ＆ドロップ用スクロールロック・高さ固定・ドロワー非表示を完全解除し、他タブと同一の自然な縦スクロールに戻す */
   html[data-roster-subtab="board"] {
-    overflow-x: clip !important;
+    overflow-x: visible !important;
     overflow-y: scroll !important;
     height: auto !important;
     touch-action: manipulation !important;
@@ -36443,6 +36443,7 @@ body::-webkit-scrollbar,
     max-height: none !important;
     overflow: visible !important;
     width: 100% !important;
+    touch-action: pan-y !important;
   }
 
   body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board {
@@ -36459,6 +36460,7 @@ body::-webkit-scrollbar,
   body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board .tb-pitch-wrap {
     width: 100% !important;
     flex-shrink: 0 !important;
+    touch-action: pan-y !important;
   }
 
   body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board #pitch-container {
@@ -36468,11 +36470,37 @@ body::-webkit-scrollbar,
     min-height: 460px !important;
     max-height: 460px !important;
     border-radius: 0 !important;
+    touch-action: pan-y !important;
+  }
+
+  body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board #pitch-nodes-layer {
+    touch-action: pan-y !important;
   }
 
   body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board #pitch-nodes-layer .pitch-node.tb-fotmob-node {
     max-width: 86px !important;
     overflow: visible !important;
+  }
+
+  /* 31060行目の .tactical-side-column:not(.sheet-open) { visibility: hidden; pointer-events: none; } を完全に打ち消す */
+  body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board #tactical-side-column,
+  body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board .tactical-side-column:not(.sheet-open) {
+    position: static !important;
+    inset: auto !important;
+    transform: none !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    opacity: 1 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    z-index: auto !important;
+    box-shadow: none !important;
+    background: transparent !important;
   }
 
   body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board #pitch-bench-list,
