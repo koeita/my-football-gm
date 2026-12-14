@@ -19522,6 +19522,12 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
     const currentOffset = calcCurveOffset(curAge);
 
     // 過去所属クラブの決定（プロ年数に応じて最大3〜4クラブへの移籍履歴を生成）
+    // 非欧州の母国クラブ辞書を持つ選手（ブラジル・アルゼンチン・日本等）は、高確率で「母国ユース＆デビュー → 欧州移籍」の流れにする
+    const hasHomeOriginPool = typeof hasNonEuroHomeClubs === 'function' && hasNonEuroHomeClubs(p.nationality);
+    const isPastMainNonEuro = typeof isNonEuroHomeClubName === 'function' && isNonEuroHomeClubName(pastMainClubName);
+    const useHomeCountryDebut = hasHomeOriginPool && !isYouthOrigin && !isPastMainNonEuro
+      && (((absHash >>> 5) % 100) < 85);
+
     let clubCount = 1;
     if (pastSeasonsCount >= 8) {
       const rMod = absHash % 10;
@@ -19537,38 +19543,59 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
     } else if (pastSeasonsCount >= 2) {
       clubCount = (absHash % 3 === 0) ? 1 : 2;
     }
+    if (useHomeCountryDebut && pastSeasonsCount >= 2 && clubCount < 2) {
+      clubCount = 2;
+    }
+    // 19歳（過去1シーズン）の非欧州選手でも「18歳で母国デビュー → 今季欧州加入」を自然に再現
+    const singleSeasonHomeDebut = useHomeCountryDebut && pastSeasonsCount === 1 && ((absHash >>> 6) % 100) < 65;
 
     const clubTimeline = [];
     const usedClubNames = new Set();
     if (pastMainClubName) usedClubNames.add(pastMainClubName);
-    for (let cIdx = clubCount - 1; cIdx >= 0; cIdx--) {
-      if (cIdx === clubCount - 1) {
-        clubTimeline.unshift(pastMainClubName);
-      } else {
-        // このクラブに在籍していた時期の代表的な年齢と推定OVRからクラブ格ティアを決定
-        const segStart = Math.floor((cIdx / clubCount) * pastSeasonsCount);
-        const segEnd = Math.max(segStart, Math.floor(((cIdx + 1) / clubCount) * pastSeasonsCount) - 1);
-        const midAge = debutBaseAge + Math.round((segStart + segEnd) / 2);
-        const estOvrAtPeriod = clamp(Math.round(baseOvr + (calcCurveOffset(midAge) - currentOffset)), 45, 96);
-        const tierRoll = ((absHash >>> ((cIdx + 1) * 3)) ^ (cIdx * 31)) % 100;
-        let periodTier = 'mid_lower';
-        if (estOvrAtPeriod >= 79 || (baseOvr >= 84 && estOvrAtPeriod >= 76)) {
-          periodTier = tierRoll < 82 ? 'elite' : 'upper';
-        } else if (estOvrAtPeriod >= 75 || (baseOvr >= 81 && estOvrAtPeriod >= 73)) {
-          periodTier = tierRoll < 52 ? 'elite' : 'upper';
-        } else if (estOvrAtPeriod >= 71) {
-          periodTier = tierRoll < 60 ? 'upper' : 'mid_lower';
+    if (singleSeasonHomeDebut) {
+      const homeClub = typeof pickFormerClubForPlayer === 'function'
+        ? pickFormerClubForPlayer(p, 1, null, { tier: 'mid_lower', excludeSet: usedClubNames, preferHomeCountry: true })
+        : pastMainClubName;
+      clubTimeline.push(homeClub || pastMainClubName);
+      if (homeClub) usedClubNames.add(homeClub);
+    } else {
+      for (let cIdx = clubCount - 1; cIdx >= 0; cIdx--) {
+        if (cIdx === clubCount - 1) {
+          clubTimeline.unshift(pastMainClubName);
+        } else {
+          // このクラブに在籍していた時期の代表的な年齢と推定OVRからクラブ格ティアを決定
+          const segStart = Math.floor((cIdx / clubCount) * pastSeasonsCount);
+          const segEnd = Math.max(segStart, Math.floor(((cIdx + 1) / clubCount) * pastSeasonsCount) - 1);
+          const midAge = debutBaseAge + Math.round((segStart + segEnd) / 2);
+          const estOvrAtPeriod = clamp(Math.round(baseOvr + (calcCurveOffset(midAge) - currentOffset)), 45, 96);
+          const tierRoll = ((absHash >>> ((cIdx + 1) * 3)) ^ (cIdx * 31)) % 100;
+          let periodTier = 'mid_lower';
+          if (estOvrAtPeriod >= 79 || (baseOvr >= 84 && estOvrAtPeriod >= 76)) {
+            periodTier = tierRoll < 82 ? 'elite' : 'upper';
+          } else if (estOvrAtPeriod >= 75 || (baseOvr >= 81 && estOvrAtPeriod >= 73)) {
+            periodTier = tierRoll < 52 ? 'elite' : 'upper';
+          } else if (estOvrAtPeriod >= 71) {
+            periodTier = tierRoll < 60 ? 'upper' : 'mid_lower';
+          }
+          const isDebutHomeSlot = useHomeCountryDebut && cIdx === 0;
+          const isPostEuroStep = hasHomeOriginPool && cIdx > 0;
+          const picked = typeof pickFormerClubForPlayer === 'function'
+            ? pickFormerClubForPlayer(p, cIdx + 1, null, {
+                tier: periodTier,
+                excludeSet: usedClubNames,
+                preferHomeCountry: isDebutHomeSlot,
+                preferEuropean: isPostEuroStep
+              })
+            : pastMainClubName;
+          const resolved = (picked && !usedClubNames.has(picked)) ? picked : pastMainClubName;
+          clubTimeline.unshift(resolved);
+          usedClubNames.add(resolved);
         }
-        const picked = typeof pickFormerClubForPlayer === 'function'
-          ? pickFormerClubForPlayer(p, cIdx + 1, null, { tier: periodTier, excludeSet: usedClubNames })
-          : pastMainClubName;
-        const resolved = (picked && !usedClubNames.has(picked)) ? picked : pastMainClubName;
-        clubTimeline.unshift(resolved);
-        usedClubNames.add(resolved);
       }
     }
 
     const resolveClubForSeasonIdx = (sIdx) => {
+      if (clubTimeline.length === 1) return clubTimeline[0] || pastMainClubName;
       if (clubTimeline.length <= 1 || pastSeasonsCount <= 1) return pastMainClubName;
       const ratio = sIdx / Math.max(1, pastSeasonsCount);
       const bucket = Math.min(clubTimeline.length - 1, Math.floor(ratio * clubTimeline.length));
@@ -19624,8 +19651,14 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
         } else if (estOvrHere >= 71) {
           loanTier = tierRoll < 20 ? 'upper' : 'mid_lower';
         }
+        const parentIsNonEuro = typeof isNonEuroHomeClubName === 'function' && isNonEuroHomeClubName(parentClub);
         const dest = typeof pickFormerClubForPlayer === 'function'
-          ? pickFormerClubForPlayer(p, 50 + sIdx, parentClub, { tier: loanTier, excludeSet: loanExclude })
+          ? pickFormerClubForPlayer(p, 50 + sIdx, parentClub, {
+              tier: loanTier,
+              excludeSet: loanExclude,
+              preferHomeCountry: parentIsNonEuro,
+              preferEuropean: !parentIsNonEuro
+            })
           : null;
         return (dest && dest !== parentClub) ? dest : null;
       };
