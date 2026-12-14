@@ -699,8 +699,8 @@
 
 html {
   touch-action: manipulation;
-  overscroll-behavior-y: none;
-  overscroll-behavior: none;
+  overscroll-behavior-x: none;
+  overscroll-behavior-y: auto;
   scrollbar-gutter: stable;
   overflow-y: scroll;
   scrollbar-color: #333a42 var(--bg-main, #14171a);
@@ -729,8 +729,8 @@ body {
   touch-action: manipulation;
   background-color: var(--bg-main);
   color: var(--text-main);
-  overscroll-behavior-y: none;
-  overscroll-behavior: none;
+  overscroll-behavior-x: none;
+  overscroll-behavior-y: auto;
   font-family: var(--font-sans);
   font-size: 13.5px;
   line-height: 1.45;
@@ -5137,7 +5137,8 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
   background-color: rgba(10, 12, 16, 0.68) !important;
   backdrop-filter: blur(8px) !important;
   -webkit-backdrop-filter: blur(8px) !important;
-  overscroll-behavior: contain !important;
+  overscroll-behavior-x: none !important;
+  overscroll-behavior-y: auto !important;
   touch-action: pan-y !important;
   display: flex !important;
   align-items: center !important;
@@ -5156,7 +5157,8 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
 .coach-modal-body,
 .manager-modal-body {
   touch-action: pan-y !important;
-  overscroll-behavior: contain !important;
+  overscroll-behavior-x: none !important;
+  overscroll-behavior-y: auto !important;
   -webkit-overflow-scrolling: touch !important;
 }
 
@@ -5576,7 +5578,7 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
   flex-direction: column;
   gap: 14px;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-y: auto;
   touch-action: pan-y;
 }
 
@@ -9935,7 +9937,7 @@ body.main-menu-active {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-y: auto;
   -webkit-overflow-scrolling: touch;
   padding: 14px 16px 24px;
 }
@@ -10021,7 +10023,7 @@ body.main-menu-active {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-y: auto;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -10316,7 +10318,7 @@ body.main-menu-active {
   gap: 12px;
   max-height: calc(85vh - 54px);
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-y: auto;
   touch-action: pan-y;
 }
 
@@ -12882,7 +12884,7 @@ body.modal-locked {
 #match-precheck-modal,
 #negotiation-modal {
   touch-action: pan-y;
-  overscroll-behavior: contain;
+  overscroll-behavior-y: auto;
 }
 
 .btn-match-to-summary-pulse {
@@ -15130,7 +15132,7 @@ button.hidden,
   min-height: 440px;
   overflow-y: auto;
   overflow-x: hidden;
-  overscroll-behavior-y: contain;
+  overscroll-behavior-y: auto;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
   position: relative;
@@ -21051,7 +21053,7 @@ body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-y: auto;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
   padding: 10px 16px 12px;
@@ -22913,7 +22915,7 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  overscroll-behavior-y: contain;
+  overscroll-behavior-y: auto;
   flex: 1;
   min-height: 0;
   touch-action: manipulation;
@@ -23028,7 +23030,7 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior-y: contain;
+  overscroll-behavior-y: auto;
   -webkit-overflow-scrolling: touch;
   justify-content: flex-start;
   gap: 12px;
@@ -25239,7 +25241,7 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  overscroll-behavior-y: contain;
+  overscroll-behavior-y: auto;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -26814,7 +26816,7 @@ button.hof-record-name {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-y: auto;
   -webkit-overflow-scrolling: touch;
   padding: 6px 16px 14px;
 }
@@ -29851,7 +29853,7 @@ button.hof-record-name {
   min-height: 0;
   max-height: none;
   overflow-y: auto;
-  overscroll-behavior-y: contain;
+  overscroll-behavior-y: auto;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -32338,7 +32340,7 @@ button.hof-record-name {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-y: auto;
   touch-action: pan-y;
   padding: 10px 14px 12px;
 }
@@ -34489,7 +34491,7 @@ body::-webkit-scrollbar,
     touch-action: none !important;
   }
 
-  /* 本文スクロール領域はオーバースクロールを抑え、最上部からの下スワイプと競合させない */
+  /* 本文スクロール領域も標準の縦バウンドを許可（最上部からの下スワイプ閉じる制御は JS 側で制御） */
   #info-popup-modal .info-popup-body,
   #settings-modal-overlay .modal-body,
   #records-modal-overlay .modal-body,
@@ -34512,7 +34514,7 @@ body::-webkit-scrollbar,
   #save-slots-modal .modal-body,
   #squad-number-modal-overlay .squad-num-modal-body,
   #single-squad-num-modal-overlay .single-squad-num-body {
-    overscroll-behavior-y: none !important;
+    overscroll-behavior-y: auto !important;
   }
 
   #info-popup-modal .modal-card::before,
@@ -35072,7 +35074,7 @@ body::-webkit-scrollbar,
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-y: auto;
   touch-action: pan-y;
   padding: 4px 16px 12px;
 }
@@ -35429,7 +35431,8 @@ body::-webkit-scrollbar,
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  overscroll-behavior: contain;
+  overscroll-behavior-x: none;
+  overscroll-behavior-y: auto;
   -webkit-overflow-scrolling: touch;
   padding: 14px 18px 18px;
 }
@@ -35757,16 +35760,15 @@ body::-webkit-scrollbar,
   line-height: 1;
 }
 
-/* スカッドテーブル（上ヘッダー行 & 左端2列 sticky 固定・端バウンス完全防止） */
+/* スカッドテーブル（上ヘッダー行 & 左端2列 sticky 固定・横端のみ固定し縦バウンドは許可） */
 .cd-squad-table-wrap {
   flex: 1 1 auto;
   min-height: 0;
   margin: 0 -18px;
   padding: 0;
   overflow: auto;
-  overscroll-behavior: none !important;
   overscroll-behavior-x: none !important;
-  overscroll-behavior-y: none !important;
+  overscroll-behavior-y: auto !important;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x pan-y;
 }

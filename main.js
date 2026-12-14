@@ -23041,7 +23041,7 @@ function renderClubDetailTabContent() {
   if (typeof renderAvatarCanvases === 'function') {
     renderAvatarCanvases(bodyEl);
   }
-  // iOS Safari でのテーブル端ラバーバンド（左端・上端の浮き上がり）を完全防止
+  // iOS Safari でのテーブル横端ラバーバンド（左端sticky列の浮き上がり）のみ防止し、縦の自然バウンドは維持
   const squadWrap = typeof bodyEl.querySelector === 'function' ? bodyEl.querySelector('.cd-squad-table-wrap') : null;
   if (squadWrap) {
     let tsX = 0;
@@ -23058,26 +23058,13 @@ function renderClubDetailTabContent() {
       const dx = curX - tsX;
       const dy = curY - tsY;
       const maxX = Math.max(0, squadWrap.scrollWidth - squadWrap.clientWidth);
-      const maxY = Math.max(0, squadWrap.scrollHeight - squadWrap.clientHeight);
       const atLeft = squadWrap.scrollLeft <= 0;
       const atRight = squadWrap.scrollLeft >= maxX - 1;
-      const atTop = squadWrap.scrollTop <= 0;
-      const atBottom = squadWrap.scrollTop >= maxY - 1;
 
-      const horizontalDominant = Math.abs(dx) >= Math.abs(dy);
-      if (horizontalDominant) {
+      if (Math.abs(dx) >= Math.abs(dy)) {
         if ((atLeft && dx > 0) || (atRight && dx < 0) || maxX <= 0) {
           e.preventDefault();
-          return;
         }
-      } else {
-        if ((atTop && dy > 0) || (atBottom && dy < 0) || maxY <= 0) {
-          e.preventDefault();
-          return;
-        }
-      }
-      if ((atLeft && dx > 0 && atTop && dy > 0) || (atRight && dx < 0 && atBottom && dy < 0)) {
-        e.preventDefault();
       }
     }, { passive: false });
   }
