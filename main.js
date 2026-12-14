@@ -13309,12 +13309,13 @@ function switchRosterSubtab(subtabKey, shouldRender = true) {
   if (!subtabKey) subtabKey = 'board';
   gameState.rosterSubtab = subtabKey;
 
-  // DOM 属性をセット（CSSでモバイル作戦ボードのスクロール禁止等を連動）
-  document.documentElement.setAttribute('data-roster-subtab', subtabKey);
-  document.body.setAttribute('data-roster-subtab', subtabKey);
+  // DOM 属性をセット（作戦ボードは FotMob 風通常スクロール版のため旧スクロール禁止CSSから分離）
+  const domSubtabAttr = subtabKey === 'board' ? 'board-fotmob' : subtabKey;
+  document.documentElement.setAttribute('data-roster-subtab', domSubtabAttr);
+  document.body.setAttribute('data-roster-subtab', domSubtabAttr);
   const rosterView = document.getElementById('view-roster');
   if (rosterView) {
-    rosterView.setAttribute('data-roster-subtab', subtabKey);
+    rosterView.setAttribute('data-roster-subtab', domSubtabAttr);
   }
 
   const subtabs = ['board', 'players', 'tactics'];
@@ -15058,6 +15059,62 @@ function formatDiffHtml(val) {
 /**
  * 作戦ボード（ピッチUI・フォーメーション選択・控えワンクリック入替リスト）の描画
  */
+function _buildTacticalBoardLeftCornerHtml(player) {
+  if (!player) return '';
+  const isInj = typeof isPlayerInjured === 'function'
+    ? isPlayerInjured(player)
+    : ((player.injuryDays || 0) > 0 || (player.injuryWeeks || 0) > 0);
+  if (isInj) {
+    return '<span class="tb-node-corner-badge is-inj" title="負傷離脱中">+</span>';
+  }
+  const isSusp = typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(player, 'league');
+  if (isSusp) {
+    return '<span class="tb-node-corner-badge is-susp" title="出場停止">停</span>';
+  }
+  if (player.onIntlDuty) {
+    return '<span class="tb-node-corner-badge is-intl" title="代表招集中">代</span>';
+  }
+  if (typeof formatFormArrowHtml === 'function') {
+    const formHtml = formatFormArrowHtml(player, { compact: true, corner: true });
+    if (formHtml) return `<span class="tb-node-form-corner">${formHtml}</span>`;
+  }
+  return '';
+}
+
+function _buildTacticalBoardGridNodeHtml(player, playerClub, isReserve = false) {
+  const baseOvr = getPlayerOverallRating(player);
+  const shortName = String(player.name || '').split(' ').slice(-1)[0] || player.name;
+  const mainPos = player.primaryPosition || player.pos || 'CM';
+  const isCap = playerClub && playerClub.roles && playerClub.roles.captainId === player.id;
+  const capHtml = isCap ? '<span class="cd-node-cap" title="主将">C</span>' : '';
+  const numHtml = player.squadNumber ? `<span class="cd-node-num mono">${player.squadNumber}</span>` : '';
+  const cornerHtml = _buildTacticalBoardLeftCornerHtml(player);
+  const isInj = typeof isPlayerInjured === 'function'
+    ? isPlayerInjured(player)
+    : ((player.injuryDays || 0) > 0 || (player.injuryWeeks || 0) > 0);
+  const avatarHtml = typeof getPlayerAvatarHtml === 'function'
+    ? getPlayerAvatarHtml(player, playerClub, 'cd-pitch-avatar', 48)
+    : '';
+  const cls = [
+    'bench-sub-item',
+    'tb-bench-grid-node',
+    isReserve ? 'reserve-node is-reserve' : '',
+    isInj ? 'is-injured' : ''
+  ].filter(Boolean).join(' ');
+
+  return `
+    <button type="button" class="${cls}" data-player-id="${player.id}" title="${player.name} (${mainPos})">
+      <span class="cd-node-avatar-wrap">
+        <span class="cd-node-avatar-circle">${avatarHtml}</span>
+        ${cornerHtml}
+        <span class="cd-node-ovr mono ${getOvrTierClass(baseOvr)}">${baseOvr}</span>
+      </span>
+      <span class="cd-node-label">${capHtml}${numHtml}<span class="cd-node-name">${shortName}</span></span>
+      <span class="tb-bench-node-pos pos-inline pos-${mainPos} mono">${mainPos}</span>
+    </button>
+  `;
+}
+
 function renderTacticalBoard() {
   const playerClub = getPlayerClub();
   if (!playerClub) return;
@@ -15089,143 +15146,81 @@ function renderTacticalBoard() {
     formationLabelEl.textContent = formationDef.name;
   }
 
+  const presetCoords = (typeof CLUB_DETAIL_FORMATION_COORDS !== 'undefined' && CLUB_DETAIL_FORMATION_COORDS[formationKey])
+    ? CLUB_DETAIL_FORMATION_COORDS[formationKey]
+    : null;
+  const captainId = playerClub.roles ? playerClub.roles.captainId : null;
+  const starterPlayers = [];
+
   const pitchLayer = document.getElementById('pitch-nodes-layer');
   if (pitchLayer) {
-    const existingNodes = pitchLayer.querySelectorAll('.pitch-node[data-slot-index]');
-    const canUpdateInPlace = existingNodes.length === formationDef.slots.length;
+    pitchLayer.innerHTML = formationDef.slots.map((sl, idx) => {
+      const starter = playerClub.players.find(p => p.isStarter && p.slotIndex === sl.slotIndex);
+      if (!starter) return '';
+      starterPlayers.push(starter);
 
-    if (canUpdateInPlace) {
-      formationDef.slots.forEach(sl => {
-        const starter = playerClub.players.find(p => p.isStarter && p.slotIndex === sl.slotIndex);
-        const nodeEl = pitchLayer.querySelector(`.pitch-node[data-slot-index="${sl.slotIndex}"]`);
-        if (!starter || !nodeEl) return;
+      const baseOvr = getPlayerOverallRating(starter);
+      const shortName = String(starter.name || '').split(' ').slice(-1)[0] || starter.name;
+      const roleGroup = POS_ROLE_GROUP[sl.pos] || 'MF';
+      const starterInjured = typeof isPlayerInjured === 'function'
+        ? isPlayerInjured(starter)
+        : ((starter.injuryDays || 0) > 0 || (starter.injuryWeeks || 0) > 0);
+      const posCoord = (presetCoords && presetCoords[sl.slotIndex])
+        ? presetCoords[sl.slotIndex]
+        : (presetCoords && presetCoords[idx] ? presetCoords[idx] : { x: clamp(Number(sl.x) || 50, 12, 88), y: clamp(Number(sl.y) || 50, 12, 89) });
 
-        const fitInfo = getPositionFitInfo(starter, sl.pos);
-        const posDisplay = formatPlayerPositionsText(starter, 'slash');
-        const isSelected = gameState.selectedSlotIndex === sl.slotIndex;
-        const baseOvr = getPlayerOverallRating(starter);
-        const roleGroup = POS_ROLE_GROUP[sl.pos] || 'MF';
+      const avatarHtml = typeof getPlayerAvatarHtml === 'function'
+        ? getPlayerAvatarHtml(starter, playerClub, 'cd-pitch-avatar', 48)
+        : '';
+      const cornerHtml = _buildTacticalBoardLeftCornerHtml(starter);
+      const capHtml = (captainId && starter.id === captainId) ? '<span class="cd-node-cap" title="主将">C</span>' : '';
+      const numHtml = starter.squadNumber ? `<span class="cd-node-num mono">${starter.squadNumber}</span>` : '';
 
-        const fitClass = fitInfo.type === 'main' ? 'fit-main'
-          : fitInfo.type === 'sub' ? 'fit-sub'
-          : fitInfo.type === 'semi' ? 'fit-semi'
-          : 'fit-out';
+      const nodeClasses = [
+        'pitch-node',
+        'club-detail-pitch-node',
+        'tb-fotmob-node',
+        `pos-group-${roleGroup}`,
+        starterInjured ? 'is-injured' : ''
+      ].filter(Boolean).join(' ');
 
-        const starterInjured = typeof isPlayerInjured === 'function' ? isPlayerInjured(starter) : ((starter.injuryDays || 0) > 0 || (starter.injuryWeeks || 0) > 0);
-        const nodeClasses = [
-          'pitch-node',
-          `pos-group-${roleGroup}`,
-          fitClass,
-          isSelected ? 'selected' : '',
-          starterInjured ? 'is-injured' : ''
-        ].filter(Boolean).join(' ');
+      return `
+        <button type="button" class="${nodeClasses}" data-slot-index="${sl.slotIndex}" data-player-id="${starter.id}" style="left:${posCoord.x}%; top:${posCoord.y}%;" title="${starter.name} (${sl.pos})">
+          <span class="cd-node-avatar-wrap">
+            <span class="cd-node-avatar-circle">${avatarHtml}</span>
+            ${cornerHtml}
+            <span class="cd-node-ovr mono ${getOvrTierClass(baseOvr)}">${baseOvr}</span>
+          </span>
+          <span class="cd-node-label">${capHtml}${numHtml}<span class="cd-node-name">${shortName}</span></span>
+        </button>
+      `;
+    }).join('');
 
-        const fitBadgeHtml = starter.loanStatus?.isLoan ? '<span class="pitch-node-loan" title="レンタル加入選手">LOAN</span>' : '';
-        const capBadgeHtml = (playerClub.roles && playerClub.roles.captainId === starter.id) ? '<span class="pitch-node-cap" title="主将">©</span>' : '';
-        const isSusp = typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(starter, 'league');
-        const suspBadgeHtml = isSusp ? '<span class="pitch-node-susp" title="累積警告/退場により出場停止">停</span>' : '';
-        const intlBadgeHtml = starter.onIntlDuty ? '<span class="pitch-node-intl" title="代表招集中">代表</span>' : '';
-
-        const injuryBadgeHtml = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(starter, 'card') : '';
-        const injuryOverlayHtml = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(starter, 'overlay') : '';
-
-        nodeEl.className = nodeClasses;
-        nodeEl.dataset.playerId = starter.id;
-        nodeEl.style.left = `${sl.x}%`;
-        nodeEl.style.top = `${sl.y}%`;
-        nodeEl.innerHTML = `
-          <div class="pitch-node-avatar-wrap">
-            ${getPlayerAvatarHtml(starter, playerClub, 'pitch-node-avatar', 48)}
-            ${injuryOverlayHtml}
-            <span class="pitch-node-ovr ${getOvrTierClass(baseOvr)}">${baseOvr}</span>
-            ${typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(starter, { compact: true, corner: true }) : ''}
-          </div>
-          <div class="pitch-node-body">
-            <div class="pitch-node-top">
-              <span class="pitch-node-pos">${sl.pos}</span>
-              <span class="pitch-node-num mono">#${starter.squadNumber || '-'}</span>
-              ${capBadgeHtml}
-              ${fitBadgeHtml}
-              ${suspBadgeHtml}
-              ${intlBadgeHtml}
-              ${injuryBadgeHtml}
-            </div>
-            <div class="pitch-node-name-btn clickable-player-name" data-profile-id="${starter.id}" title="タップで選手詳細プロフィールを表示">
-              <span class="pitch-node-name-viewport"><span class="pitch-node-name-text">${starter.name}</span></span>
-            </div>
-            <div class="pitch-node-meta">
-              <span class="pitch-node-pref">${posDisplay}</span>
-            </div>
-          </div>
-        `;
-      });
-    } else {
-      pitchLayer.innerHTML = formationDef.slots.map(sl => {
-        const starter = playerClub.players.find(p => p.isStarter && p.slotIndex === sl.slotIndex);
-        if (!starter) return '';
-
-        const fitInfo = getPositionFitInfo(starter, sl.pos);
-        const posDisplay = formatPlayerPositionsText(starter, 'slash');
-        const isSelected = gameState.selectedSlotIndex === sl.slotIndex;
-        const baseOvr = getPlayerOverallRating(starter);
-        const roleGroup = POS_ROLE_GROUP[sl.pos] || 'MF';
-
-        const fitClass = fitInfo.type === 'main' ? 'fit-main'
-          : fitInfo.type === 'sub' ? 'fit-sub'
-          : fitInfo.type === 'semi' ? 'fit-semi'
-          : 'fit-out';
-
-        const starterInjured = typeof isPlayerInjured === 'function' ? isPlayerInjured(starter) : ((starter.injuryDays || 0) > 0 || (starter.injuryWeeks || 0) > 0);
-        const nodeClasses = [
-          'pitch-node',
-          `pos-group-${roleGroup}`,
-          fitClass,
-          isSelected ? 'selected' : '',
-          starterInjured ? 'is-injured' : ''
-        ].filter(Boolean).join(' ');
-
-        const fitBadgeHtml = starter.loanStatus?.isLoan ? '<span class="pitch-node-loan" title="レンタル加入選手">LOAN</span>' : '';
-        const capBadgeHtml = (playerClub.roles && playerClub.roles.captainId === starter.id) ? '<span class="pitch-node-cap" title="主将">©</span>' : '';
-        const isSusp = typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(starter, 'league');
-        const suspBadgeHtml = isSusp ? '<span class="pitch-node-susp" title="累積警告/退場により出場停止">停</span>' : '';
-        const intlBadgeHtml = starter.onIntlDuty ? '<span class="pitch-node-intl" title="代表招集中">代表</span>' : '';
-
-        const injuryBadgeHtml = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(starter, 'card') : '';
-        const injuryOverlayHtml = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(starter, 'overlay') : '';
-
-        return `
-          <div class="${nodeClasses}" data-slot-index="${sl.slotIndex}" data-player-id="${starter.id}" style="left: ${sl.x}%; top: ${sl.y}%;" title="タップで詳細プロフィール表示">
-            <div class="pitch-node-avatar-wrap">
-              ${getPlayerAvatarHtml(starter, playerClub, 'pitch-node-avatar', 48)}
-              ${injuryOverlayHtml}
-              <span class="pitch-node-ovr ${getOvrTierClass(baseOvr)}">${baseOvr}</span>
-              ${typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(starter, { compact: true, corner: true }) : ''}
-            </div>
-            <div class="pitch-node-body">
-              <div class="pitch-node-top">
-                <span class="pitch-node-pos">${sl.pos}</span>
-                <span class="pitch-node-num mono">#${starter.squadNumber || '-'}</span>
-                ${capBadgeHtml}
-                ${fitBadgeHtml}
-                ${suspBadgeHtml}
-                ${intlBadgeHtml}
-                ${injuryBadgeHtml}
-              </div>
-              <div class="pitch-node-name-btn clickable-player-name" data-profile-id="${starter.id}" title="タップで選手詳細プロフィールを表示">
-                <span class="pitch-node-name-viewport"><span class="pitch-node-name-text">${starter.name}</span></span>
-              </div>
-              <div class="pitch-node-meta">
-                <span class="pitch-node-pref">${posDisplay}</span>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
     if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(pitchLayer);
   }
 
-  // 右側：控え（ベンチ最大9名）およびベンチ外（リザーブ）リスト描画
+  // ピッチ下部フッター（平均OVR・エンブレム・クラブ名・陣形・戦術）
+  const pitchFooterEl = document.getElementById('tb-pitch-footer');
+  if (pitchFooterEl) {
+    const avgOvr = starterPlayers.length > 0
+      ? Math.round(starterPlayers.reduce((sum, p) => sum + getPlayerOverallRating(p), 0) / starterPlayers.length)
+      : '-';
+    const avgTierCls = typeof avgOvr === 'number' && typeof getOvrTierClass === 'function'
+      ? getOvrTierClass(avgOvr)
+      : '';
+    const emblemSvg = typeof getClubEmblemSvg === 'function'
+      ? getClubEmblemSvg(playerClub, 18)
+      : '';
+    pitchFooterEl.innerHTML = `
+      <span class="cd-pitch-footer-ovr mono ${avgTierCls}">${avgOvr}</span>
+      ${emblemSvg ? `<span class="cd-pitch-footer-emblem">${emblemSvg}</span>` : ''}
+      <span class="cd-pitch-footer-club">${playerClub.name || ''}</span>
+      <span class="cd-pitch-footer-form mono">${formationDef.name}</span>
+      <span class="tb-pitch-footer-tactic">${tacticLabel}</span>
+    `;
+  }
+
+  // 控え（ベンチ最大9名）およびベンチ外（リザーブ）丸アバターグリッド描画
   const subTitleEl = document.getElementById('pitch-sub-title');
   const clearBtnEl = document.getElementById('btn-clear-slot-select');
   const subGuideEl = document.getElementById('pitch-sub-guide');
@@ -15241,138 +15236,33 @@ function renderTacticalBoard() {
   const benchPlayers = allNonStarters.filter(p => p.isBench !== false).slice(0, effectiveBenchLimit);
   const reservePlayers = allNonStarters.filter(p => !benchPlayers.some(bp => bp.id === p.id));
 
-  const selectedSlot = gameState.selectedSlotIndex !== null ? formationDef.slots[gameState.selectedSlotIndex] : null;
-  const selectedStarter = selectedSlot
-    ? playerClub.players.find(p => p.isStarter && p.slotIndex === selectedSlot.slotIndex)
-    : null;
+  const benchSuffix = effectiveBenchLimit < 9 ? ` / 上限${effectiveBenchLimit}名` : '';
+  if (subTitleEl) subTitleEl.textContent = `控え選手 (${benchPlayers.length}名${benchSuffix})`;
+  const sideBenchBadge = document.getElementById('side-bench-badge');
+  if (sideBenchBadge) sideBenchBadge.textContent = `${benchPlayers.length}/${effectiveBenchLimit}`;
+  if (clearBtnEl) clearBtnEl.classList.add('hidden');
+  if (subGuideEl) subGuideEl.textContent = '';
 
-  if (selectedSlot && selectedStarter) {
-    if (subTitleEl) subTitleEl.textContent = `交代枠: ${selectedSlot.pos} #${selectedStarter.squadNumber} ${selectedStarter.name}`;
-    if (clearBtnEl) clearBtnEl.classList.remove('hidden');
-    if (subGuideEl) subGuideEl.textContent = '';
+  const sortByPosThenOvr = (a, b) => {
+    const orderA = (typeof BENCH_DRAWER_POS_ORDER !== 'undefined' ? BENCH_DRAWER_POS_ORDER[a.pos] : 99) || 99;
+    const orderB = (typeof BENCH_DRAWER_POS_ORDER !== 'undefined' ? BENCH_DRAWER_POS_ORDER[b.pos] : 99) || 99;
+    if (orderA !== orderB) return orderA - orderB;
+    return getPlayerOverallRating(b) - getPlayerOverallRating(a);
+  };
 
-    const sortedBench = [...benchPlayers].sort((a, b) => {
-      const aFit = getPositionFitInfo(a, selectedSlot.pos).factor;
-      const bFit = getPositionFitInfo(b, selectedSlot.pos).factor;
-      if (aFit !== bFit) return bFit - aFit;
-      return getEffectivePlayerRatingForSlot(b, selectedSlot.pos) - getEffectivePlayerRatingForSlot(a, selectedSlot.pos);
-    });
-
-    if (sortedBench.length === 0) {
-      benchListEl.innerHTML = `<div class="empty-log-message">控え選手がいません。</div>`;
-    } else {
-      benchListEl.innerHTML = sortedBench.map(bp => {
-        const fitInfo = getPositionFitInfo(bp, selectedSlot.pos);
-        const baseOvr = getPlayerOverallRating(bp);
-        const posDisplay = formatPlayerPositionsText(bp, 'slash');
-        const roleGroup = POS_ROLE_GROUP[bp.pos] || 'MF';
-
-        const fitClass = fitInfo.type === 'main' ? 'fit-main'
-          : fitInfo.type === 'sub' ? 'fit-sub'
-          : fitInfo.type === 'semi' ? 'fit-semi'
-          : 'fit-out';
-        const itemClass = fitClass;
-        const fitBadgeHtml = '';
-
-        const bpInjured = typeof isPlayerInjured === 'function' ? isPlayerInjured(bp) : ((bp.injuryDays || 0) > 0 || (bp.injuryWeeks || 0) > 0);
-        const injuryBadgeHtml = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(bp, 'card') : '';
-        const injuryOverlayHtml = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(bp, 'overlay') : '';
-        const intlBadgeHtml = bp.onIntlDuty ? '<span class="pitch-node-intl" title="代表招集中">代表</span>' : '';
-
-        return `
-          <div class="pitch-node pos-group-${roleGroup} bench-sub-item ${itemClass} ${bpInjured ? 'is-injured' : ''}" data-player-id="${bp.id}" title="${bpInjured ? '負傷離脱中 · タップで詳細プロフィール表示' : 'タップで選手詳細プロフィールを表示'}">
-            <div class="pitch-node-avatar-wrap">
-              ${getPlayerAvatarHtml(bp, playerClub, 'pitch-node-avatar', 48)}
-              ${injuryOverlayHtml}
-              <span class="pitch-node-ovr ${getOvrTierClass(baseOvr)}">${baseOvr}</span>
-              ${typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(bp, { compact: true, corner: true }) : ''}
-            </div>
-            <div class="pitch-node-body">
-              <div class="pitch-node-top">
-                <span class="pitch-node-pos">${bp.pos}</span>
-                <span class="pitch-node-num mono">#${bp.squadNumber || '-'}</span>
-                ${intlBadgeHtml}
-              </div>
-              <div class="pitch-node-name-btn clickable-player-name" data-profile-id="${bp.id}" title="タップで選手詳細プロフィールを表示">
-                <span class="pitch-node-name-viewport"><span class="pitch-node-name-text">${bp.name}</span></span>
-              </div>
-              <div class="pitch-node-meta">
-                <span class="pitch-node-pref">${posDisplay}</span>
-                ${fitBadgeHtml}
-                ${injuryBadgeHtml}
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
+  const sortedBench = [...benchPlayers].sort(sortByPosThenOvr);
+  if (sortedBench.length === 0) {
+    benchListEl.innerHTML = `<div class="empty-log-message">控え選手がいません。</div>`;
   } else {
-    const benchSuffix = effectiveBenchLimit < 9 ? ` [制限:${effectiveBenchLimit}名]` : '';
-    if (subTitleEl) subTitleEl.textContent = `控え選手 (${benchPlayers.length}名${benchSuffix})`;
-    const sideBenchBadge = document.getElementById('side-bench-badge');
-    if (sideBenchBadge) sideBenchBadge.textContent = `${benchPlayers.length}/${effectiveBenchLimit}`;
-    if (clearBtnEl) clearBtnEl.classList.add('hidden');
-    if (subGuideEl) subGuideEl.textContent = '';
-
-    const sortedBench = [...benchPlayers].sort((a, b) => {
-      const orderA = (typeof BENCH_DRAWER_POS_ORDER !== 'undefined' ? BENCH_DRAWER_POS_ORDER[a.pos] : 99) || 99;
-      const orderB = (typeof BENCH_DRAWER_POS_ORDER !== 'undefined' ? BENCH_DRAWER_POS_ORDER[b.pos] : 99) || 99;
-      if (orderA !== orderB) return orderA - orderB;
-      return getPlayerOverallRating(b) - getPlayerOverallRating(a);
-    });
-
-    if (sortedBench.length === 0) {
-      benchListEl.innerHTML = `<div class="empty-log-message">控え選手がいません。</div>`;
-    } else {
-      benchListEl.innerHTML = sortedBench.map(bp => {
-        const baseOvr = getPlayerOverallRating(bp);
-        const posDisplay = formatPlayerPositionsText(bp, 'slash');
-        const roleGroup = POS_ROLE_GROUP[bp.pos] || 'MF';
-
-        const fitBadgeHtml = '';
-
-        const bpInjured = typeof isPlayerInjured === 'function' ? isPlayerInjured(bp) : ((bp.injuryDays || 0) > 0 || (bp.injuryWeeks || 0) > 0);
-        const injuryBadgeHtml = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(bp, 'card') : '';
-        const injuryOverlayHtml = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(bp, 'overlay') : '';
-        const intlBadgeHtml = bp.onIntlDuty ? '<span class="pitch-node-intl" title="代表招集中">代表</span>' : '';
-
-        return `
-          <div class="pitch-node pos-group-${roleGroup} bench-sub-item ${bpInjured ? 'is-injured' : ''}" data-player-id="${bp.id}" title="${bpInjured ? '負傷離脱中 · タップで詳細プロフィール表示' : 'タップで選手詳細プロフィールを表示'}">
-            <div class="pitch-node-avatar-wrap">
-              ${getPlayerAvatarHtml(bp, playerClub, 'pitch-node-avatar', 48)}
-              ${injuryOverlayHtml}
-              <span class="pitch-node-ovr ${getOvrTierClass(baseOvr)}">${baseOvr}</span>
-              ${typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(bp, { compact: true, corner: true }) : ''}
-            </div>
-            <div class="pitch-node-body">
-              <div class="pitch-node-top">
-                <span class="pitch-node-pos">${bp.pos}</span>
-                <span class="pitch-node-num mono">#${bp.squadNumber || '-'}</span>
-                ${intlBadgeHtml}
-              </div>
-              <div class="pitch-node-name-btn clickable-player-name" data-profile-id="${bp.id}" title="タップで選手詳細プロフィールを表示">
-                <span class="pitch-node-name-viewport"><span class="pitch-node-name-text">${bp.name}</span></span>
-              </div>
-              <div class="pitch-node-meta">
-                <span class="pitch-node-pref">${posDisplay}</span>
-                ${fitBadgeHtml}
-                ${injuryBadgeHtml}
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
+    benchListEl.innerHTML = sortedBench.map(bp => _buildTacticalBoardGridNodeHtml(bp, playerClub, false)).join('');
   }
   if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(benchListEl);
 
-  // ベンチ外（リザーブ）リストの描画（21人目以降の選手：PCおよびモバイル両方で常時表示）
   if (reservesBoxEl && reservesListEl) {
     reservesBoxEl.classList.remove('hidden');
     if (reservesTitleEl) {
       reservesTitleEl.textContent = `ベンチ外 (${reservePlayers.length}名)`;
     }
-
     if (reservePlayers.length === 0) {
       reservesListEl.innerHTML = `
         <div class="empty-reserve-slot">
@@ -15380,71 +15270,10 @@ function renderTacticalBoard() {
         </div>
       `;
     } else {
-
-      const sortedReserves = [...reservePlayers].sort((a, b) => {
-        if (selectedSlot) {
-          const aFit = getPositionFitInfo(a, selectedSlot.pos).factor;
-          const bFit = getPositionFitInfo(b, selectedSlot.pos).factor;
-          if (aFit !== bFit) return bFit - aFit;
-          return getEffectivePlayerRatingForSlot(b, selectedSlot.pos) - getEffectivePlayerRatingForSlot(a, selectedSlot.pos);
-        } else {
-          const orderA = (typeof BENCH_DRAWER_POS_ORDER !== 'undefined' ? BENCH_DRAWER_POS_ORDER[a.pos] : 99) || 99;
-          const orderB = (typeof BENCH_DRAWER_POS_ORDER !== 'undefined' ? BENCH_DRAWER_POS_ORDER[b.pos] : 99) || 99;
-          if (orderA !== orderB) return orderA - orderB;
-          return getPlayerOverallRating(b) - getPlayerOverallRating(a);
-        }
-      });
-
-      reservesListEl.innerHTML = sortedReserves.map(rp => {
-        const fitInfo = selectedSlot ? getPositionFitInfo(rp, selectedSlot.pos) : null;
-        const ovrVal = getPlayerOverallRating(rp);
-        const posDisplay = formatPlayerPositionsText(rp, 'slash');
-        const roleGroup = POS_ROLE_GROUP[rp.pos] || 'MF';
-
-        const fitClass = fitInfo ? (
-          fitInfo.type === 'main' ? 'fit-main'
-          : fitInfo.type === 'sub' ? 'fit-sub'
-          : fitInfo.type === 'semi' ? 'fit-semi'
-          : 'fit-out'
-        ) : '';
-
-        const rpInjured = typeof isPlayerInjured === 'function' ? isPlayerInjured(rp) : ((rp.injuryDays || 0) > 0 || (rp.injuryWeeks || 0) > 0);
-        const injuryBadgeHtml = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(rp, 'card') : '';
-        const injuryOverlayHtml = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(rp, 'overlay') : '';
-        const intlBadgeHtml = rp.onIntlDuty ? '<span class="pitch-node-intl" title="代表招集中">代表</span>' : '';
-
-        return `
-          <div class="pitch-node pos-group-${roleGroup} bench-sub-item reserve-node ${fitClass} ${rpInjured ? 'is-injured' : ''}" data-player-id="${rp.id}" title="${rpInjured ? '負傷離脱中 · タップで詳細プロフィール表示' : 'タップで選手詳細プロフィールを表示'}">
-            <div class="pitch-node-avatar-wrap">
-              ${getPlayerAvatarHtml(rp, playerClub, 'pitch-node-avatar', 48)}
-              ${injuryOverlayHtml}
-              <span class="pitch-node-ovr ${getOvrTierClass(ovrVal)}">${ovrVal}</span>
-              ${typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(rp, { compact: true, corner: true }) : ''}
-            </div>
-            <div class="pitch-node-body">
-              <div class="pitch-node-top">
-                <span class="pitch-node-pos">${rp.pos}</span>
-                <span class="pitch-node-num mono">#${rp.squadNumber || '-'}</span>
-                ${intlBadgeHtml}
-              </div>
-              <div class="pitch-node-name-btn clickable-player-name" data-profile-id="${rp.id}" title="タップで選手詳細プロフィールを表示">
-                <span class="pitch-node-name-viewport"><span class="pitch-node-name-text">${rp.name}</span></span>
-              </div>
-              <div class="pitch-node-meta">
-                <span class="pitch-node-pref">${posDisplay}</span>
-                ${injuryBadgeHtml}
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
-
+      const sortedReserves = [...reservePlayers].sort(sortByPosThenOvr);
+      reservesListEl.innerHTML = sortedReserves.map(rp => _buildTacticalBoardGridNodeHtml(rp, playerClub, true)).join('');
       if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(reservesListEl);
     }
-  }
-
-  if (typeof applyPitchNodeNameMarquee === 'function') {
-    requestAnimationFrame(() => applyPitchNodeNameMarquee());
   }
 }
 

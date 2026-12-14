@@ -35449,7 +35449,7 @@ body::-webkit-scrollbar,
 
 .cd-pitch-halfway-line {
   position: absolute;
-  top: 5.5%;
+  top: 0;
   left: 0;
   right: 0;
   height: 1.5px;
@@ -35458,7 +35458,7 @@ body::-webkit-scrollbar,
 
 .cd-pitch-center-circle {
   position: absolute;
-  top: 5.5%;
+  top: 0;
   left: 50%;
   width: 96px;
   height: 96px;
@@ -35470,7 +35470,7 @@ body::-webkit-scrollbar,
 
 .cd-pitch-center-dot {
   position: absolute;
-  top: 5.5%;
+  top: 0;
   left: 50%;
   width: 5px;
   height: 5px;
@@ -35651,32 +35651,32 @@ body::-webkit-scrollbar,
 
 .cd-node-ovr.ovr-tier-elite,
 .cd-pitch-footer-ovr.ovr-tier-elite {
-  background: #38bdf8;
-  color: #0b1116;
+  background: #24282c;
+  color: #7dd3fc;
 }
 
 .cd-node-ovr.ovr-tier-high,
 .cd-pitch-footer-ovr.ovr-tier-high {
-  background: var(--accent-green);
-  color: #0b1116;
+  background: #24282c;
+  color: #34d399;
 }
 
 .cd-node-ovr.ovr-tier-good,
 .cd-pitch-footer-ovr.ovr-tier-good {
-  background: #84cc16;
-  color: #0b1116;
+  background: #24282c;
+  color: #a3e635;
 }
 
 .cd-node-ovr.ovr-tier-mid,
 .cd-pitch-footer-ovr.ovr-tier-mid {
-  background: var(--accent-gold);
-  color: #0b1116;
+  background: #24282c;
+  color: #fbbf24;
 }
 
 .cd-node-ovr.ovr-tier-low,
 .cd-pitch-footer-ovr.ovr-tier-low {
-  background: var(--danger-red);
-  color: #ffffff;
+  background: #24282c;
+  color: #f87171;
 }
 
 .cd-node-ovr.is-range {
@@ -36086,5 +36086,463 @@ body::-webkit-scrollbar,
   }
   .cd-node-name {
     font-size: 10.5px;
+  }
+}
+
+/* ==========================================================================
+   作戦ボードタブ（FotMob風ダークピッチ + 控え/ベンチ外 丸アバターグリッド）
+   ========================================================================== */
+#tactical-board-panel.is-fotmob-board {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
+}
+
+#tactical-board-panel.is-fotmob-board .tactical-manager-banner {
+  margin-bottom: 10px;
+}
+
+#tactical-board-panel.is-fotmob-board .tactical-board-body {
+  padding: 0;
+  overflow: visible;
+}
+
+#tactical-board-panel.is-fotmob-board .tactical-board-grid {
+  display: grid;
+  grid-template-columns: minmax(380px, 1.15fr) minmax(300px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+#tactical-board-panel.is-fotmob-board .tb-pitch-wrap {
+  width: 100%;
+  background: #161a1e;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+#tactical-board-panel.is-fotmob-board #pitch-container {
+  position: relative;
+  width: 100%;
+  height: 500px;
+  min-height: 500px;
+  max-height: none;
+  aspect-ratio: auto;
+  background: #1a1d20;
+  border: none;
+  border-radius: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  box-shadow: none;
+}
+
+#tactical-board-panel.is-fotmob-board #pitch-nodes-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+/* スタメンノード：旧カード型 .pitch-node の装飾を完全にリセットしてチームモーダルと統一 */
+#tactical-board-panel.is-fotmob-board #pitch-nodes-layer .pitch-node.tb-fotmob-node {
+  position: absolute !important;
+  transform: translate(-50%, -50%) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 4px !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 96px !important;
+  height: auto !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  border-left: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+  cursor: pointer !important;
+  z-index: 2;
+  touch-action: manipulation !important;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#tactical-board-panel.is-fotmob-board #pitch-nodes-layer .pitch-node.tb-fotmob-node *,
+#tactical-board-panel.is-fotmob-board .tb-bench-grid-node,
+#tactical-board-panel.is-fotmob-board .tb-bench-grid-node * {
+  touch-action: manipulation !important;
+  cursor: pointer !important;
+}
+
+#tactical-board-panel.is-fotmob-board #pitch-nodes-layer .pitch-node.tb-fotmob-node:hover .cd-node-avatar-wrap {
+  transform: scale(1.06);
+}
+
+#tactical-board-panel.is-fotmob-board .pitch-node.tb-fotmob-node.is-injured .cd-node-avatar-circle,
+#tactical-board-panel.is-fotmob-board .tb-bench-grid-node.is-injured .cd-node-avatar-circle {
+  opacity: 0.72;
+}
+
+/* 左上の状態小バッジ（負傷 / 出場停止 / 代表 / 調子矢印） */
+.tb-node-corner-badge {
+  position: absolute;
+  top: -4px;
+  left: -6px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9.5px;
+  font-weight: 900;
+  line-height: 1;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.tb-node-corner-badge.is-inj {
+  background: var(--danger-red);
+  color: #ffffff;
+  font-size: 13px;
+}
+
+.tb-node-corner-badge.is-susp {
+  background: var(--danger-red);
+  color: #ffffff;
+}
+
+.tb-node-corner-badge.is-intl {
+  background: #38bdf8;
+  color: #0b1116;
+}
+
+.tb-node-form-corner {
+  position: absolute;
+  top: -4px;
+  left: -6px;
+  z-index: 3;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tb-node-form-corner .pitch-node-form-corner,
+.tb-node-form-corner .form-arrow-inline {
+  position: static !important;
+  inset: auto !important;
+  transform: none !important;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #24282c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.tb-pitch-footer-tactic {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent-green);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 右カラム（控え・ベンチ外：フラットセクション + 丸アバターグリッド） */
+#tactical-board-panel.is-fotmob-board #btn-open-bench-sheet,
+#tactical-board-panel.is-fotmob-board #bench-sheet-backdrop,
+#tactical-board-panel.is-fotmob-board #bench-sheet-handle {
+  display: none !important;
+}
+
+#tactical-board-panel.is-fotmob-board #tactical-side-column {
+  position: static !important;
+  inset: auto !important;
+  transform: none !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: auto !important;
+  max-height: none !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+  overflow: visible !important;
+  z-index: auto !important;
+}
+
+#tactical-board-panel.is-fotmob-board .pitch-sub-box {
+  background: #161a1e !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-radius: var(--radius-panel) !important;
+  padding: 12px 12px 14px !important;
+  margin: 0 !important;
+  overflow: visible !important;
+  flex: 0 0 auto !important;
+  height: auto !important;
+  max-height: none !important;
+}
+
+#tactical-board-panel.is-fotmob-board .pitch-sub-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 0 0 10px 8px !important;
+  margin: 0 0 12px 0 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-left: 3px solid var(--accent-green) !important;
+  background: transparent !important;
+}
+
+#tactical-board-panel.is-fotmob-board .pitch-reserves-box .pitch-sub-header {
+  border-left-color: var(--text-muted) !important;
+}
+
+#tactical-board-panel.is-fotmob-board .pitch-sub-title {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  color: var(--text-main) !important;
+  letter-spacing: 0.02em;
+}
+
+#tactical-board-panel.is-fotmob-board .pitch-reserves-box .pitch-sub-title {
+  color: var(--text-muted) !important;
+}
+
+#tactical-board-panel.is-fotmob-board #pitch-bench-list,
+#tactical-board-panel.is-fotmob-board #pitch-reserves-list {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 16px 6px !important;
+  padding: 2px 0 0 !important;
+  margin: 0 !important;
+  overflow: visible !important;
+  overflow-x: visible !important;
+  overflow-y: visible !important;
+  max-height: none !important;
+  height: auto !important;
+  -webkit-overflow-scrolling: auto !important;
+  overscroll-behavior: auto !important;
+  overscroll-behavior-x: auto !important;
+  overscroll-behavior-y: auto !important;
+  touch-action: manipulation !important;
+}
+
+#tactical-board-panel.is-fotmob-board .tb-bench-grid-node {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 3px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: auto !important;
+  padding: 2px 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#tactical-board-panel.is-fotmob-board .tb-bench-grid-node:hover .cd-node-avatar-wrap {
+  transform: scale(1.06);
+}
+
+#tactical-board-panel.is-fotmob-board .tb-bench-grid-node.is-reserve {
+  opacity: 0.8;
+}
+
+#tactical-board-panel.is-fotmob-board .tb-bench-grid-node.is-reserve:hover {
+  opacity: 1;
+}
+
+#tactical-board-panel.is-fotmob-board .tb-bench-grid-node .cd-node-label {
+  max-width: 100%;
+  margin-top: 2px;
+}
+
+.tb-bench-node-pos {
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+#tactical-board-panel.is-fotmob-board .empty-reserve-slot,
+#tactical-board-panel.is-fotmob-board .empty-log-message {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 12px 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 960px) {
+  #tactical-board-panel.is-fotmob-board .tactical-board-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 14px !important;
+  }
+}
+
+@media (max-width: 900px) {
+  #tactical-board-panel.is-fotmob-board {
+    border: none !important;
+    background: transparent !important;
+    margin-bottom: 12px !important;
+    overflow: visible !important;
+  }
+
+  /* 監督・陣形・戦術・浸透度・連携バナーを元の2行コンパクト配置に維持 */
+  #tactical-board-panel.is-fotmob-board .tactical-manager-banner {
+    flex-shrink: 0 !important;
+    padding: 5px 8px !important;
+    margin: 0 0 8px 0 !important;
+    border: none !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 0 !important;
+    background: #1a1d20 !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .manager-banner-unified {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 3px !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .manager-banner-row-top {
+    width: 100% !important;
+    gap: 6px !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .manager-banner-person {
+    gap: 6px !important;
+    font-size: 11.5px !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .manager-banner-person .manager-avatar-wrap {
+    width: 22px !important;
+    height: 22px !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .manager-banner-row-top .manager-trust-label {
+    font-size: 10.5px !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .manager-banner-row-bottom {
+    width: 100% !important;
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .board-readonly-pair {
+    gap: 8px !important;
+    min-width: 0 !important;
+    flex-shrink: 1 !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .board-readonly-item {
+    gap: 3px !important;
+    min-width: 0 !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .board-readonly-label {
+    font-size: 9.5px !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .board-readonly-val {
+    font-size: 10.5px !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #tactical-board-panel.is-fotmob-board .manager-banner-metrics {
+    gap: 7px !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .manager-banner-metrics .mgr-tag {
+    font-size: 9.5px !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .tactical-board-body {
+    padding: 0 !important;
+    gap: 12px !important;
+    overflow: visible !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .tb-pitch-wrap {
+    width: 100% !important;
+    flex-shrink: 0 !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board #pitch-container {
+    flex: none !important;
+    width: 100% !important;
+    height: 460px !important;
+    min-height: 460px !important;
+    max-height: 460px !important;
+    border-radius: 0 !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board #pitch-nodes-layer .pitch-node.tb-fotmob-node {
+    max-width: 86px !important;
+    overflow: visible !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board #tactical-side-column {
+    position: static !important;
+    inset: auto !important;
+    transform: none !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    opacity: 1 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    z-index: auto !important;
+    box-shadow: none !important;
+    background: transparent !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board #pitch-bench-list,
+  #tactical-board-panel.is-fotmob-board #pitch-reserves-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 14px 4px !important;
+    overscroll-behavior: auto !important;
+  }
+}
+
+@media (max-width: 350px) {
+  #tactical-board-panel.is-fotmob-board #pitch-bench-list,
+  #tactical-board-panel.is-fotmob-board #pitch-reserves-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   }
 }
