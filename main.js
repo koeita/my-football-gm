@@ -28290,7 +28290,7 @@ function renderSeasonSchedule() {
       else if (isFinalWeekMonth) monthComment = `シーズン最終節 (MATCHWEEK ${totalWeeks})`;
 
       cardsHtml.push(`
-        <div class="schedule-month-divider">
+        <div class="schedule-month-divider" ${dayInfo ? `data-schedule-month="${dayInfo.year}-${monthNum}" data-schedule-year="${dayInfo.year}" data-schedule-m="${monthNum}"` : ''}>
           <span>${dayInfo ? `${dayInfo.year}年 ` : ''}${monthNum}月</span>
           ${monthComment ? `<span class="schedule-month-badge mono">${monthComment}</span>` : ''}
         </div>
@@ -28739,7 +28739,7 @@ function switchScheduleViewMode(mode, updateState = true) {
   }
   if (calView) calView.classList.toggle('hidden', currentMode !== 'calendar');
   if (listView) listView.classList.toggle('hidden', currentMode !== 'list');
-  if (monthNav) monthNav.style.visibility = currentMode === 'calendar' ? 'visible' : 'hidden';
+  if (monthNav) monthNav.style.visibility = 'visible';
 
   // 常に消化数・戦績バッジを更新
   updateScheduleSummaryBadges();
@@ -28748,6 +28748,12 @@ function switchScheduleViewMode(mode, updateState = true) {
     renderMonthCalendar({ scrollToTarget: true });
   } else {
     renderSeasonSchedule();
+    bindScheduleWindowScrollSync();
+    const curY = gameState.calendarViewYear || (getCurrentCalendarDay()?.year || (2025 + gameState.season));
+    const curM = gameState.calendarViewMonth || (getCurrentCalendarDay()?.month || 8);
+    const labelEl = document.getElementById('calendar-current-month-label');
+    if (labelEl) labelEl.textContent = `${curY}年 ${curM}月`;
+    scrollScheduleListToMonth(curY, curM, 'auto');
   }
 }
 
@@ -28792,14 +28798,68 @@ let calProgrammaticScrollUntil = 0;
 /**
  * 指定年月の1日セルへ指定カレンダーコンテナを縦スクロールさせる共有ヘルパー
  */
+function _getScheduleStickyTopOffset(includeWeekdays = false) {
+  let offset = 12;
+  const header = document.querySelector('.status-header');
+  if (header) offset += header.getBoundingClientRect().height || 0;
+  const subnav = document.querySelector('#view-team .roster-subnav-bar, #view-team .team-subnav-bar');
+  if (subnav) offset += subnav.getBoundingClientRect().height || 0;
+  const controls = document.querySelector('#team-subview-schedule .schedule-view-controls');
+  if (controls) offset += controls.getBoundingClientRect().height || 0;
+  if (includeWeekdays) {
+    const wk = document.querySelector('#team-subview-schedule .calendar-weekdays-row');
+    if (wk) offset += wk.getBoundingClientRect().height || 0;
+  }
+  return Math.round(offset);
+}
+
 function scrollCalendarContainerToMonth(gridEl, year, month, behavior = 'auto') {
   if (!gridEl) return;
   const targetCell = gridEl.querySelector(`.cal-day-cell[data-cal-month-start="${year}-${month}"]`)
     || gridEl.querySelector(`.cal-day-cell[data-cal-year="${year}"][data-cal-month="${month}"]`);
   if (!targetCell) return;
-  const top = Math.max(0, Math.round(targetCell.getBoundingClientRect().top - gridEl.getBoundingClientRect().top + gridEl.scrollTop));
+  const oy = window.getComputedStyle(gridEl).overflowY;
+  const isInternalScroll = (oy === 'auto' || oy === 'scroll') && gridEl.scrollHeight > gridEl.clientHeight + 2;
   calProgrammaticScrollUntil = performance.now() + (behavior === 'smooth' ? 450 : 120);
-  gridEl.scrollTo({ top, behavior });
+  if (isInternalScroll) {
+    const top = Math.max(0, Math.round(targetCell.getBoundingClientRect().top - gridEl.getBoundingClientRect().top + gridEl.scrollTop));
+    gridEl.scrollTo({ top, behavior });
+  } else {
+    const stickyOffset = _getScheduleStickyTopOffset(true);
+    const top = Math.max(0, Math.round(targetCell.getBoundingClientRect().top + window.scrollY - stickyOffset));
+    window.scrollTo({ top, behavior });
+  }
+}
+
+function _getScheduleListAvailableMonths() {
+  const listEl = document.getElementById('season-schedule-list');
+  if (!listEl) return [];
+  return Array.from(listEl.querySelectorAll('.schedule-month-divider[data-schedule-month]'))
+    .map(el => ({
+      el,
+      year: parseInt(el.dataset.scheduleYear, 10),
+      month: parseInt(el.dataset.scheduleM, 10)
+    }))
+    .filter(x => !Number.isNaN(x.year) && !Number.isNaN(x.month));
+}
+
+function scrollScheduleListToMonth(year, month, behavior = 'smooth') {
+  const months = _getScheduleListAvailableMonths();
+  if (months.length === 0) return;
+  const targetKey = year * 100 + month;
+  let found = months.find(x => x.year === year && x.month === month);
+  if (!found) {
+    found = months.find(x => (x.year * 100 + x.month) >= targetKey) || months[months.length - 1];
+  }
+  if (!found || !found.el) return;
+  gameState.calendarViewYear = found.year;
+  gameState.calendarViewMonth = found.month;
+  const labelEl = document.getElementById('calendar-current-month-label');
+  if (labelEl) labelEl.textContent = `${found.year}年 ${found.month}月`;
+  const stickyOffset = _getScheduleStickyTopOffset(false);
+  const top = Math.max(0, Math.round(found.el.getBoundingClientRect().top + window.scrollY - stickyOffset));
+  calProgrammaticScrollUntil = performance.now() + (behavior === 'smooth' ? 450 : 120);
+  window.scrollTo({ top, behavior });
 }
 
 /**
@@ -28811,13 +28871,30 @@ function scrollCalendarToMonth(year, month, behavior = 'auto') {
 }
 
 /**
- * 月送りナビゲーション（delta: -1 前月, +1 翌月）
+ * 月送りナビゲーション（delta: -1 前月, +1 翌月）— カレンダー・リスト両対応
  */
 function changeCalendarMonth(delta) {
   if (!gameState.calendarViewYear) {
     const curDay = getCurrentCalendarDay();
     gameState.calendarViewYear = curDay ? curDay.year : 2026;
     gameState.calendarViewMonth = curDay ? curDay.month : 8;
+  }
+
+  if (gameState.scheduleViewMode === 'list') {
+    const months = _getScheduleListAvailableMonths();
+    if (months.length === 0) return;
+    const curKey = gameState.calendarViewYear * 100 + gameState.calendarViewMonth;
+    let idx = months.findIndex(x => (x.year * 100 + x.month) === curKey);
+    if (idx === -1) {
+      idx = months.findIndex(x => (x.year * 100 + x.month) > curKey);
+      if (idx === -1) idx = months.length - 1;
+      else if (delta < 0) idx = Math.max(0, idx - 1);
+    } else {
+      idx = clamp(idx + delta, 0, months.length - 1);
+    }
+    const target = months[idx];
+    scrollScheduleListToMonth(target.year, target.month, 'smooth');
+    return;
   }
 
   let y = gameState.calendarViewYear;
@@ -28857,7 +28934,7 @@ function changeCalendarMonth(delta) {
 }
 
 /**
- * ゲーム内現在日の月へジャンプ
+ * ゲーム内現在日の月へジャンプ（カレンダー・リスト両対応）
  */
 function resetCalendarToCurrentMonth() {
   const curDay = getCurrentCalendarDay();
@@ -28868,6 +28945,10 @@ function resetCalendarToCurrentMonth() {
   const labelEl = document.getElementById('calendar-current-month-label');
   if (labelEl) {
     labelEl.textContent = `${y}年 ${m}月`;
+  }
+  if (gameState.scheduleViewMode === 'list') {
+    scrollScheduleListToMonth(y, m, 'smooth');
+    return;
   }
   const gridEl = document.getElementById('calendar-days-grid');
   if (gridEl && gridEl.querySelector(`.cal-day-cell[data-cal-month-start="${y}-${m}"]`)) {
@@ -29114,12 +29195,68 @@ function bindCalendarContainerScrollSync(gridEl, labelEl, onMonthChange = null) 
   }, { passive: true });
 }
 
+let _scheduleWinScrollBound = false;
+function bindScheduleWindowScrollSync() {
+  if (_scheduleWinScrollBound) return;
+  _scheduleWinScrollBound = true;
+  let rafId = null;
+  window.addEventListener('scroll', () => {
+    if (gameState.activeTab !== 'team' || gameState.teamSubtab !== 'schedule') return;
+    if (performance.now() < calProgrammaticScrollUntil) return;
+    if (rafId) return;
+    rafId = requestAnimationFrame(() => {
+      rafId = null;
+      if (performance.now() < calProgrammaticScrollUntil) return;
+      const labelEl = document.getElementById('calendar-current-month-label');
+      const mode = gameState.scheduleViewMode || 'calendar';
+      if (mode === 'calendar') {
+        const gridEl = document.getElementById('calendar-days-grid');
+        if (!gridEl) return;
+        const anchors = gridEl.querySelectorAll('.cal-day-cell[data-cal-month-start]');
+        if (!anchors || anchors.length === 0) return;
+        const stickyBottom = _getScheduleStickyTopOffset(true) + 28;
+        let activeAnchor = anchors[0];
+        for (let i = 0; i < anchors.length; i++) {
+          if (anchors[i].getBoundingClientRect().top <= stickyBottom) {
+            activeAnchor = anchors[i];
+          } else {
+            break;
+          }
+        }
+        const y = parseInt(activeAnchor.dataset.calYear, 10);
+        const m = parseInt(activeAnchor.dataset.calMonth, 10);
+        if (!Number.isNaN(y) && !Number.isNaN(m)) {
+          gameState.calendarViewYear = y;
+          gameState.calendarViewMonth = m;
+          if (labelEl) labelEl.textContent = `${y}年 ${m}月`;
+        }
+      } else {
+        const months = _getScheduleListAvailableMonths();
+        if (months.length === 0) return;
+        const stickyBottom = _getScheduleStickyTopOffset(false) + 28;
+        let active = months[0];
+        for (let i = 0; i < months.length; i++) {
+          if (months[i].el.getBoundingClientRect().top <= stickyBottom) {
+            active = months[i];
+          } else {
+            break;
+          }
+        }
+        gameState.calendarViewYear = active.year;
+        gameState.calendarViewMonth = active.month;
+        if (labelEl) labelEl.textContent = `${active.year}年 ${active.month}月`;
+      }
+    });
+  }, { passive: true });
+}
+
 function bindCalendarScrollSync(gridEl) {
   const labelEl = document.getElementById('calendar-current-month-label');
   bindCalendarContainerScrollSync(gridEl, labelEl, (y, m) => {
     gameState.calendarViewYear = y;
     gameState.calendarViewMonth = m;
   });
+  bindScheduleWindowScrollSync();
 }
 
 /**
