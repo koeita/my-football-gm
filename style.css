@@ -34350,6 +34350,7 @@ body::-webkit-scrollbar,
   #counter-offer-modal.modal-overlay,
   #fixture-preview-modal.modal-overlay,
   #past-match-modal.modal-overlay,
+  #club-detail-modal.modal-overlay,
   #player-profile-modal.modal-overlay,
   #negotiation-modal.modal-overlay,
   #incoming-offer-modal.modal-overlay,
@@ -34380,6 +34381,7 @@ body::-webkit-scrollbar,
   #counter-offer-modal .modal-card,
   #fixture-preview-modal .modal-card,
   #past-match-modal .modal-card,
+  #club-detail-modal .modal-card,
   #player-profile-modal .modal-card,
   #negotiation-modal .modal-card,
   #incoming-offer-modal .modal-card,
@@ -34445,6 +34447,9 @@ body::-webkit-scrollbar,
   #player-profile-modal .profile-top-club-bar,
   #player-profile-modal .profile-modal-header,
   #player-profile-modal .profile-subnav-bar,
+  #club-detail-modal .profile-top-club-bar,
+  #club-detail-modal .club-detail-header,
+  #club-detail-modal .profile-subnav-bar,
   #negotiation-modal .profile-top-club-bar,
   #negotiation-modal .profile-modal-header,
   #incoming-offer-modal .profile-top-club-bar,
@@ -34550,6 +34555,7 @@ body::-webkit-scrollbar,
   #counter-offer-modal .modal-card,
   #fixture-preview-modal .modal-card,
   #past-match-modal .modal-card,
+  #club-detail-modal .modal-card,
   #player-profile-modal .modal-card,
   #negotiation-modal .modal-card,
   #incoming-offer-modal .modal-card,
@@ -35356,11 +35362,57 @@ body::-webkit-scrollbar,
   white-space: nowrap;
 }
 
+/* 下線フラットタブ（#club-detail-modal） */
+#club-detail-modal .profile-subnav-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 18px;
+  padding: 0 18px;
+  background: #161a1e !important;
+  border-top: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 0 !important;
+  flex-shrink: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+#club-detail-modal .profile-subnav-bar::-webkit-scrollbar {
+  display: none;
+}
+
+#club-detail-modal .profile-tab-btn {
+  flex: 0 0 auto;
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 10px 2px 9px !important;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted) !important;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.14s ease, border-color 0.14s ease;
+}
+
+#club-detail-modal .profile-tab-btn:hover {
+  color: var(--text-main) !important;
+}
+
+#club-detail-modal .profile-tab-btn.active {
+  color: var(--accent-green) !important;
+  border-bottom-color: var(--accent-green) !important;
+}
+
 .club-detail-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 14px 18px 18px;
 }
 
@@ -35368,9 +35420,9 @@ body::-webkit-scrollbar,
 .club-detail-pitch-stage {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 11;
-  min-height: 280px;
-  max-height: 390px;
+  aspect-ratio: 16 / 12;
+  min-height: 310px;
+  max-height: 420px;
   background: #16281d;
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 10px;
@@ -35396,42 +35448,64 @@ body::-webkit-scrollbar,
   gap: 2px;
   background: transparent;
   border: none;
-  padding: 2px;
+  padding: 0;
   cursor: pointer;
   z-index: 2;
   max-width: 82px;
 }
 
-.club-detail-pitch-node:hover .cd-node-badge {
-  transform: scale(1.08);
-  border-color: var(--accent-green);
+.club-detail-pitch-node:hover .cd-node-avatar-wrap {
+  transform: scale(1.07);
 }
 
-.cd-node-badge {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: #1a1d20;
-  border: 2px solid rgba(255, 255, 255, 0.35);
-  display: flex;
+.cd-node-avatar-wrap {
+  position: relative;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  transition: transform 0.12s ease;
+}
+
+.cd-pitch-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.32);
+  background: rgba(18, 22, 26, 0.85);
+  image-rendering: pixelated;
+  display: block;
+}
+
+.cd-node-ovr {
+  position: absolute;
+  right: -8px;
+  bottom: -3px;
+  background: #121519;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 4px;
+  padding: 0 3px;
+  font-size: 10px;
+  line-height: 1.3;
   font-weight: 800;
-  color: var(--text-main);
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.cd-node-ovr.is-range {
+  font-size: 9px;
+  padding: 0 2px;
+  right: -12px;
 }
 
 .cd-node-name {
   font-size: 10px;
   font-weight: 700;
   color: #f0f3f6;
-  background: rgba(16, 20, 24, 0.82);
+  background: rgba(16, 20, 24, 0.84);
   padding: 1px 5px;
   border-radius: 3px;
   white-space: nowrap;
-  max-width: 78px;
+  max-width: 76px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -35439,8 +35513,68 @@ body::-webkit-scrollbar,
 .cd-node-pos {
   font-size: 9px;
   font-weight: 700;
-  color: #9ca3af;
   line-height: 1;
+}
+
+/* スカッドテーブル（左右端切れ・スクロール競合防止のフルブリード設計） */
+.cd-squad-table-wrap {
+  margin: 0 -18px;
+  padding: 0;
+  overflow-x: auto;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+}
+
+.cd-squad-table {
+  width: 100%;
+  min-width: 600px;
+  border-collapse: collapse;
+  table-layout: auto;
+}
+
+.cd-squad-table th,
+.cd-squad-table td {
+  padding: 8px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+
+.cd-squad-table th {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: #1a1d20;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.cd-squad-table th:first-child,
+.cd-squad-table td:first-child {
+  padding-left: 18px;
+}
+
+.cd-squad-table th:last-child,
+.cd-squad-table td:last-child {
+  padding-right: 18px;
+}
+
+.cd-squad-table .col-name {
+  min-width: 150px;
+}
+
+.cd-squad-table .roster-name-main {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cd-squad-table .player-name-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
 }
 
 /* フラットリスト（スカッド・戦績・リーダーズ共通） */
@@ -35615,15 +35749,13 @@ body::-webkit-scrollbar,
 }
 
 @media (max-width: 768px) {
-  #club-detail-modal {
-    align-items: flex-end;
-    padding: 0;
+  #club-detail-modal .profile-subnav-bar {
+    padding: 0 14px;
+    gap: 16px;
   }
-  .club-detail-modal-card {
-    width: 100vw;
-    max-width: 100vw;
-    max-height: 90vh;
-    border-radius: 20px 20px 0 0;
+  #club-detail-modal .profile-tab-btn {
+    font-size: 12.5px;
+    padding: 9px 2px 8px !important;
   }
   .club-detail-header {
     padding: 12px 14px 10px;
@@ -35633,20 +35765,29 @@ body::-webkit-scrollbar,
     font-size: 17px;
   }
   .club-detail-body {
-    padding: 12px 14px 16px;
+    padding: 12px 14px 18px;
   }
-  .cd-squad-stat {
-    display: none;
+  .cd-squad-table-wrap {
+    margin: 0 -14px;
   }
-  .cd-squad-right {
-    gap: 8px;
+  .cd-squad-table th:first-child,
+  .cd-squad-table td:first-child {
+    padding-left: 14px;
   }
-  .cd-squad-val {
-    width: 50px;
-    font-size: 11px;
+  .cd-squad-table th:last-child,
+  .cd-squad-table td:last-child {
+    padding-right: 14px;
   }
   .club-detail-pitch-stage {
-    aspect-ratio: 4 / 3.4;
-    min-height: 260px;
+    aspect-ratio: 4 / 3.9;
+    min-height: 300px;
+  }
+  .cd-pitch-avatar {
+    width: 30px;
+    height: 30px;
+  }
+  .cd-node-name {
+    max-width: 66px;
+    font-size: 9.5px;
   }
 }

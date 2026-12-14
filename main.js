@@ -22718,9 +22718,20 @@ function renderClubDetailTabContent() {
       const ovrDisp = _getClubDetailPlayerOvrDisplay(player, ctx.isPlayer);
       const shortName = String(player.name || '').split(' ').slice(-1)[0] || player.name;
       const posColorCls = `pos-${slot.pos}`;
+      const avatarHtml = typeof getPlayerAvatarHtml === 'function'
+        ? getPlayerAvatarHtml(player, ctx.clubObj, 'cd-pitch-avatar')
+        : '';
+      const safeX = clamp(Number(slot.x) || 50, 11, 89);
+      const safeY = clamp(Number(slot.y) || 50, 12, 88);
+      const ovrPillHtml = ovrDisp.isScouted
+        ? `<span class="cd-node-ovr mono ${ovrDisp.tierCls}">${ovrDisp.text}</span>`
+        : `<span class="cd-node-ovr mono is-range">${ovrDisp.text}</span>`;
       return `
-        <button type="button" class="club-detail-pitch-node" data-cd-player-id="${player.id}" style="left:${slot.x}%; top:${slot.y}%;" title="${player.name} (${slot.pos})">
-          <span class="cd-node-badge mono ${ovrDisp.tierCls}">${ovrDisp.isScouted ? ovrDisp.text : (player.squadNumber || '?')}</span>
+        <button type="button" class="club-detail-pitch-node" data-cd-player-id="${player.id}" style="left:${safeX}%; top:${safeY}%;" title="${player.name} (${slot.pos})">
+          <span class="cd-node-avatar-wrap">
+            ${avatarHtml}
+            ${ovrPillHtml}
+          </span>
           <span class="cd-node-name">${shortName}</span>
           <span class="cd-node-pos mono pos-inline ${posColorCls}">${slot.label || slot.pos}</span>
         </button>
@@ -22816,8 +22827,8 @@ function renderClubDetailTabContent() {
           <button type="button" class="cd-sort-btn ${sortKey === 'val' ? 'active' : ''}" data-cd-sort="val">市場価値</button>
         </div>
       </div>
-      <div class="table-wrapper" style="overflow-x:auto;">
-        <table class="data-table roster-table cd-squad-table">
+      <div class="cd-squad-table-wrap">
+        <table class="data-table cd-squad-table">
           <thead>
             <tr>
               <th class="col-pos">適性</th>
@@ -22894,6 +22905,9 @@ function renderClubDetailTabContent() {
     `;
   }
 
+  if (typeof renderAvatarCanvases === 'function') {
+    renderAvatarCanvases(bodyEl);
+  }
   // タブ内の選手クリック・ソート切替イベント
   bodyEl.querySelectorAll('[data-cd-player-id]').forEach(el => {
     el.addEventListener('click', (ev) => {
@@ -46185,6 +46199,7 @@ const MOBILE_BOTTOM_SHEET_MODAL_IDS = new Set([
   'counter-offer-modal',
   'fixture-preview-modal',
   'past-match-modal',
+  'club-detail-modal',
   'player-profile-modal',
   'negotiation-modal',
   'incoming-offer-modal',
