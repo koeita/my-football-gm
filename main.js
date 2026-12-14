@@ -22505,7 +22505,7 @@ function resolveClubDetailData(clubIdOrName) {
       starters,
       formationKey: formKey,
       formationObj,
-      tacticalStyleLabel: (tacticDef && tacticDef.name) || 'ポゼッション（ショートパス主導）',
+      tacticalStyleLabel: String((tacticDef && tacticDef.name) || 'ポゼッション').replace(/（.*?）|\(.*?\)/g, '').trim(),
       managerName: (domClub.manager && domClub.manager.name) || null,
       rankText: rank ? `${rank}位 · ${domClub.pts || 0}pt` : '',
       recentForm,
@@ -22579,9 +22579,11 @@ function resolveClubDetailData(clubIdOrName) {
     const euroTacKey = (euroDef.tactic && typeof TACTICS_DEFINITIONS !== 'undefined' && TACTICS_DEFINITIONS[euroDef.tactic])
       ? euroDef.tactic
       : euroTacKeys[(fHash >>> 3) % euroTacKeys.length];
-    const tacticalStyleLabel = (typeof TACTICS_DEFINITIONS !== 'undefined' && TACTICS_DEFINITIONS[euroTacKey] && TACTICS_DEFINITIONS[euroTacKey].name)
-      ? TACTICS_DEFINITIONS[euroTacKey].name
-      : 'ポゼッション（ショートパス主導）';
+    const tacticalStyleLabel = String(
+      (typeof TACTICS_DEFINITIONS !== 'undefined' && TACTICS_DEFINITIONS[euroTacKey] && TACTICS_DEFINITIONS[euroTacKey].name)
+        ? TACTICS_DEFINITIONS[euroTacKey].name
+        : 'ポゼッション'
+    ).replace(/（.*?）|\(.*?\)/g, '').trim();
 
     return _buildUnifiedClubSummary({
       id: euroDef.id,
@@ -22709,6 +22711,7 @@ function renderClubDetailTabContent() {
   if (!bodyEl || !_activeClubDetailContext) return;
   const ctx = _activeClubDetailContext;
   const tab = _activeClubDetailTab || 'lineup';
+  bodyEl.classList.toggle('is-squad-tab', tab === 'squad');
 
   const posOrderMap = { GK: 0, CB: 1, LB: 2, RB: 3, LWB: 4, RWB: 5, SB: 5, DF: 5, DM: 6, CM: 7, LM: 8, RM: 9, SM: 9, AM: 10, MF: 10, LW: 11, RW: 12, WG: 12, CF: 13, ST: 14, FW: 14 };
 
@@ -22717,7 +22720,6 @@ function renderClubDetailTabContent() {
       if (!player || !slot) return '';
       const ovrDisp = _getClubDetailPlayerOvrDisplay(player, ctx.isPlayer);
       const shortName = String(player.name || '').split(' ').slice(-1)[0] || player.name;
-      const posColorCls = `pos-${slot.pos}`;
       const avatarHtml = typeof getPlayerAvatarHtml === 'function'
         ? getPlayerAvatarHtml(player, ctx.clubObj, 'cd-pitch-avatar')
         : '';
@@ -22727,13 +22729,12 @@ function renderClubDetailTabContent() {
         ? `<span class="cd-node-ovr mono ${ovrDisp.tierCls}">${ovrDisp.text}</span>`
         : `<span class="cd-node-ovr mono is-range">${ovrDisp.text}</span>`;
       return `
-        <button type="button" class="club-detail-pitch-node" data-cd-player-id="${player.id}" style="left:${safeX}%; top:${safeY}%;" title="${player.name} (${slot.pos})">
+        <button type="button" class="club-detail-pitch-node" data-cd-player-id="${player.id}" style="left:${safeX}%; top:${safeY}%;" title="${player.name}">
           <span class="cd-node-avatar-wrap">
             ${avatarHtml}
             ${ovrPillHtml}
           </span>
           <span class="cd-node-name">${shortName}</span>
-          <span class="cd-node-pos mono pos-inline ${posColorCls}">${slot.label || slot.pos}</span>
         </button>
       `;
     }).join('');
@@ -22788,9 +22789,8 @@ function renderClubDetailTabContent() {
       const avatarHtml = typeof getPlayerAvatarHtml === 'function'
         ? getPlayerAvatarHtml(p, ctx.clubObj, 'avatar-sm table-avatar')
         : '';
-      const posHtml = typeof formatPlayerPositionsHtml === 'function'
-        ? formatPlayerPositionsHtml(p)
-        : `<span class="pos-inline pos-${p.primaryPosition || p.pos || 'CM'}">${p.primaryPosition || p.pos || 'CM'}</span>`;
+      const mainPos = p.primaryPosition || p.pos || 'CM';
+      const posHtml = `<span class="pos-inline pos-${mainPos} mono" style="font-weight:800;">${mainPos}</span>`;
       const ovrBadgeHtml = ovrDisp.isScouted
         ? `<span class="ovr-cell-badge ${ovrDisp.tierCls}">${ovrDisp.text}</span>`
         : `<span class="ovr-cell-badge" style="white-space:nowrap;">${ovrDisp.text}</span>`;

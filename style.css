@@ -35272,6 +35272,7 @@ body::-webkit-scrollbar,
 
 .club-detail-modal-card {
   width: min(720px, 95vw);
+  height: min(680px, 88vh);
   max-height: 90vh;
   display: flex;
   flex-direction: column;
@@ -35362,33 +35363,31 @@ body::-webkit-scrollbar,
   white-space: nowrap;
 }
 
-/* 下線フラットタブ（#club-detail-modal） */
+/* 下線フラットタブ（#club-detail-modal：右端まで均等配置） */
 #club-detail-modal .profile-subnav-bar {
   display: flex;
   align-items: stretch;
-  gap: 18px;
-  padding: 0 18px;
+  gap: 0;
+  padding: 0;
+  width: 100%;
   background: #161a1e !important;
   border-top: none !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
   border-radius: 0 !important;
   flex-shrink: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-#club-detail-modal .profile-subnav-bar::-webkit-scrollbar {
-  display: none;
+  overflow: hidden;
 }
 
 #club-detail-modal .profile-tab-btn {
-  flex: 0 0 auto;
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: center;
   background: transparent !important;
   border: none !important;
   border-bottom: 2px solid transparent !important;
   border-radius: 0 !important;
   box-shadow: none !important;
-  padding: 10px 2px 9px !important;
+  padding: 11px 6px 9px !important;
   font-size: 13px;
   font-weight: 700;
   color: var(--text-muted) !important;
@@ -35414,6 +35413,13 @@ body::-webkit-scrollbar,
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   padding: 14px 18px 18px;
+}
+
+.club-detail-body.is-squad-tab {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 18px 0;
 }
 
 /* 予想スタメン＆戦術タブ */
@@ -35516,12 +35522,14 @@ body::-webkit-scrollbar,
   line-height: 1;
 }
 
-/* スカッドテーブル（左右端切れ・スクロール競合防止のフルブリード設計） */
+/* スカッドテーブル（上ヘッダー行 & 左端2列 sticky 固定・フルブリードスクロール） */
 .cd-squad-table-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
   margin: 0 -18px;
   padding: 0;
-  overflow-x: auto;
-  overflow-y: visible;
+  overflow: auto;
+  overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x pan-y;
 }
@@ -35529,7 +35537,8 @@ body::-webkit-scrollbar,
 .cd-squad-table {
   width: 100%;
   min-width: 600px;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   table-layout: auto;
 }
 
@@ -35540,28 +35549,55 @@ body::-webkit-scrollbar,
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   vertical-align: middle;
+  background: #1a1d20;
 }
 
-.cd-squad-table th {
+.cd-squad-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 4;
   font-size: 11px;
   font-weight: 700;
   color: var(--text-muted);
-  background: #1a1d20;
+  background: #161a1e;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-.cd-squad-table th:first-child,
-.cd-squad-table td:first-child {
-  padding-left: 18px;
+.cd-squad-table th:nth-child(1),
+.cd-squad-table td:nth-child(1) {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  width: 48px;
+  min-width: 48px;
+  max-width: 48px;
+  padding-left: 14px;
+  padding-right: 4px;
+}
+
+.cd-squad-table th:nth-child(2),
+.cd-squad-table td:nth-child(2) {
+  position: sticky;
+  left: 48px;
+  z-index: 3;
+  min-width: 142px;
+  max-width: 168px;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cd-squad-table thead th:nth-child(1),
+.cd-squad-table thead th:nth-child(2) {
+  z-index: 6;
+  background: #161a1e;
+}
+
+.cd-squad-table tbody tr.cd-squad-row:hover td {
+  background: #23282e;
 }
 
 .cd-squad-table th:last-child,
 .cd-squad-table td:last-child {
   padding-right: 18px;
-}
-
-.cd-squad-table .col-name {
-  min-width: 150px;
 }
 
 .cd-squad-table .roster-name-main {
@@ -35575,6 +35611,9 @@ body::-webkit-scrollbar,
   align-items: center;
   gap: 6px;
   white-space: nowrap;
+  max-width: 156px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* フラットリスト（スカッド・戦績・リーダーズ共通） */
@@ -35749,13 +35788,16 @@ body::-webkit-scrollbar,
 }
 
 @media (max-width: 768px) {
+  #club-detail-modal .modal-card {
+    height: calc(100dvh - max(var(--safe-top), 44px)) !important;
+  }
   #club-detail-modal .profile-subnav-bar {
-    padding: 0 14px;
-    gap: 16px;
+    padding: 0;
+    gap: 0;
   }
   #club-detail-modal .profile-tab-btn {
-    font-size: 12.5px;
-    padding: 9px 2px 8px !important;
+    font-size: 12px;
+    padding: 10px 4px 8px !important;
   }
   .club-detail-header {
     padding: 12px 14px 10px;
@@ -35767,12 +35809,24 @@ body::-webkit-scrollbar,
   .club-detail-body {
     padding: 12px 14px 18px;
   }
+  .club-detail-body.is-squad-tab {
+    padding: 8px 14px 0;
+  }
   .cd-squad-table-wrap {
     margin: 0 -14px;
   }
-  .cd-squad-table th:first-child,
-  .cd-squad-table td:first-child {
-    padding-left: 14px;
+  .cd-squad-table th:nth-child(1),
+  .cd-squad-table td:nth-child(1) {
+    width: 44px;
+    min-width: 44px;
+    max-width: 44px;
+    padding-left: 12px;
+  }
+  .cd-squad-table th:nth-child(2),
+  .cd-squad-table td:nth-child(2) {
+    left: 44px;
+    min-width: 132px;
+    max-width: 152px;
   }
   .cd-squad-table th:last-child,
   .cd-squad-table td:last-child {
