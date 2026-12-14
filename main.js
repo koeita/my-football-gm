@@ -7059,6 +7059,9 @@ function triggerLoanListingOffers(force = false, opts = {}) {
     }
   }
 
+  if (loanBuyerClub && typeof isForbiddenRivalPair === 'function' && isForbiddenRivalPair(playerClub.name, loanBuyerClub.name)) {
+    loanBuyerClub = null;
+  }
   if (loanBuyerClub) {
     buyerName = loanBuyerClub.name;
     if (!loanBuyerClub.country || loanBuyerClub.country === 'ENG') {
@@ -10101,7 +10104,11 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
   const allLeagueClubs = ((typeof getAllManagedLeagueClubs === 'function')
     ? getAllManagedLeagueClubs()
     : (gameState.clubs || []))
-    .filter(c => c && !c.isPlayer && c.id !== playerClub.id && !activeBuyerIds.has(c.id) && !activeBuyerNames.has(c.name));
+    .filter(c => {
+      if (!c || c.isPlayer || c.id === playerClub.id || activeBuyerIds.has(c.id) || activeBuyerNames.has(c.name)) return false;
+      if (typeof isForbiddenRivalPair === 'function' && isForbiddenRivalPair(playerClub.name, c.name) && Math.random() >= 0.006) return false;
+      return true;
+    });
 
   const realisticDomestic = allLeagueClubs.filter(c => canClubRealisticallyBidForPlayer(c, target, offerFee));
   const playerDivKey = typeof getClubDivision === 'function' ? getClubDivision(playerClub) : 'd1';
@@ -19686,12 +19693,15 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
           }
           const isDebutHomeSlot = useHomeCountryDebut && cIdx === 0;
           const isPostEuroStep = hasHomeOriginPool && cIdx > 0;
+          const nextClubInTimeline = clubTimeline[0] || pastMainClubName;
           const picked = typeof pickFormerClubForPlayer === 'function'
             ? pickFormerClubForPlayer(p, cIdx + 1, null, {
                 tier: periodTier,
                 excludeSet: usedClubNames,
                 preferHomeCountry: isDebutHomeSlot,
-                preferEuropean: isPostEuroStep
+                preferEuropean: isPostEuroStep,
+                avoidRivalsOf: nextClubInTimeline,
+                allowRareRival: true
               })
             : pastMainClubName;
           const resolved = (picked && !usedClubNames.has(picked)) ? picked : pastMainClubName;
@@ -19764,9 +19774,12 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
               tier: loanTier,
               excludeSet: loanExclude,
               preferHomeCountry: parentIsNonEuro,
-              preferEuropean: !parentIsNonEuro
+              preferEuropean: !parentIsNonEuro,
+              avoidRivalsOf: parentClub,
+              allowRareRival: false
             })
           : null;
+        if (dest && typeof isForbiddenRivalPair === 'function' && isForbiddenRivalPair(parentClub, dest)) return null;
         return (dest && dest !== parentClub) ? dest : null;
       };
 
@@ -19786,12 +19799,17 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
         const isFinalPastSeason = (sIdx === pastSeasonsCount - 1);
         const roll = seasonHash(sIdx, 307) % 100;
 
-        // ケースA: 完全移籍直後の「獲得即レンタルバック」（前所属クラブへ1年残留）
+        // ケースA: 完全移籍直後の「獲得即レンタルバック」（格下・母国クラブからビッグ/上位クラブへ移籍した21歳以下・OVR78未満の若手のみ）
+        const prevParentTier = prevParentClub ? getClubTierForLoan(prevParentClub) : null;
+        const prevIsNonEuro = prevParentClub && typeof isNonEuroHomeClubName === 'function' && isNonEuroHomeClubName(prevParentClub);
+        const isRivalMove = prevParentClub && typeof isForbiddenRivalPair === 'function' && isForbiddenRivalPair(prevParentClub, parentClub);
         const justTransferredToBigger = prevParentClub && prevParentClub !== parentClub
+          && !isRivalMove
+          && (prevIsNonEuro || prevParentTier === 'normal')
           && (parentTier === 'big' || parentTier === 'upper')
-          && ageHere <= 23 && consecutiveLoanCount === 0;
+          && ageHere <= 21 && estOvrHere < 78 && consecutiveLoanCount === 0;
         if (justTransferredToBigger) {
-          const loanBackChance = (parentTier === 'big' ? 16 : 9) + (loanAffinity === 2 ? 6 : 0);
+          const loanBackChance = (parentTier === 'big' ? 11 : 7) + (loanAffinity === 2 ? 3 : 0);
           if (roll < loanBackChance) {
             loanSeasonMap.set(sIdx, {
               clubName: prevParentClub,
@@ -20217,7 +20235,9 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
       ? pickFormerClubForPlayer(p, 91, originClub, {
           tier: 'mid_lower',
           preferHomeCountry: originIsNonEuro,
-          preferEuropean: !originIsNonEuro
+          preferEuropean: !originIsNonEuro,
+          avoidRivalsOf: originClub,
+          allowRareRival: false
         })
       : null;
     if (pickedYouth && pickedYouth !== originClub) {
@@ -34443,6 +34463,13 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
         const euroTargets = gameState.euroTransferList.filter(ep => {
           if (!ep || ep.isRetired || ep.preContract) return false;
           if ((ep.euroClubId || ep.clubId) === euroBuyer.id) return false;
+          if (typeof isForbiddenRivalPair === 'function') {
+            const pDef = typeof findEuropeanClubDefinitionById === 'function'
+              ? findEuropeanClubDefinitionById(ep.euroClubId || ep.clubId)
+              : null;
+            const pName = (pDef && pDef.name) || ep.lastClubName || '';
+            if (pName && isForbiddenRivalPair(pName, euroBuyer.name) && Math.random() >= 0.006) return false;
+          }
           const ovr = getPlayerOverallRating(ep);
           const age = ep.age || 25;
           return (ovr >= 80 && age <= 31) || (ovr >= 76 && age <= 23);
@@ -34604,8 +34631,12 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
     }
   }
 
-  // 3. 国内CPUクラブ（余剰戦力保有クラブのみ）からの獲得（ビッグクラブは上位主力・有望若手を優先）
-  const sellers = allCpuClubs.filter(c => c.id !== buyer.id && getActive(c).length > softTargetActive);
+  // 3. 国内CPUクラブ（余剰戦力保有クラブのみ）からの獲得（ビッグクラブは上位主力・有望若手を優先・宿敵間の直接移籍は原則回避）
+  const sellers = allCpuClubs.filter(c => {
+    if (c.id === buyer.id || getActive(c).length <= softTargetActive) return false;
+    if (typeof isForbiddenRivalPair === 'function' && isForbiddenRivalPair(buyer.name, c.name) && Math.random() >= 0.006) return false;
+    return true;
+  });
   if (sellers.length > 0) {
     const seller = sellers[randInt(0, sellers.length - 1)];
     let candidates = getActive(seller).filter(p => {
