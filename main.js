@@ -22425,6 +22425,199 @@ let _activeClubDetailContext = null;
 let _activeClubDetailTab = 'lineup';
 let _activeClubDetailSquadSort = 'pos';
 
+function _collectClubCompetitionRecords(clubId, clubName) {
+  const comps = gameState && gameState.competitions;
+  if (!comps) return { domesticCups: [], euroCups: [] };
+
+  const roundLabelMap = {
+    R1: '1回戦',
+    R2: '2回戦',
+    R3: '3回戦',
+    R32: '4回戦 (R32)',
+    R16: 'ベスト16',
+    QF: '準々決勝',
+    SF: '準決勝',
+    FINAL: '決勝',
+    PO: '決勝Tプレーオフ'
+  };
+  const matchInvolvesClub = (m) => {
+    if (!m) return false;
+    const hId = (m.home && m.home.id) || m.homeId;
+    const aId = (m.away && m.away.id) || m.awayId;
+    const hName = (m.home && m.home.name) || m.homeName;
+    const aName = (m.away && m.away.name) || m.awayName;
+    return (clubId && (hId === clubId || aId === clubId)) || (clubName && (hName === clubName || aName === clubName));
+  };
+  const isHomeSide = (m) => {
+    const hId = (m.home && m.home.id) || m.homeId;
+    const hName = (m.home && m.home.name) || m.homeName;
+    return (clubId && hId === clubId) || (clubName && hName === clubName);
+  };
+  const isClubWinner = (w) => {
+    if (!w) return false;
+    if (typeof w === 'string') return w === clubId || w === clubName;
+    return (clubId && w.id === clubId) || (clubName && w.name === clubName);
+  };
+
+  // 1. 国内カップ戦（N-CUP / L-CUP / EFT）
+  const domesticCups = [];
+  const domCupDefs = [
+    ['nationalCup', 'N-CUP', 'ナショナル・カップ'],
+    ['leagueCup', 'L-CUP', 'リーグ・トロフィー'],
+    ['leagueTrophy', 'EFT', 'フットボール・トロフィー']
+  ];
+  const domOrder = ['R1', 'R2', 'R3', 'R32', 'R16', 'QF', 'SF', 'FINAL'];
+  for (const [key, code, label] of domCupDefs) {
+    const comp = comps[key];
+    if (!comp || !comp.rounds) continue;
+    let played = 0, won = 0, drawn = 0, lost = 0, gf = 0, ga = 0;
+    let reachedRound = null;
+    let eliminatedRound = null;
+    let hasUpcoming = false;
+    let foundAny = false;
+
+    for (const rk of domOrder) {
+      const list = comp.rounds[rk];
+      if (!Array.isArray(list)) continue;
+      for (const m of list) {
+        if (!matchInvolvesClub(m)) continue;
+        foundAny = true;
+        reachedRound = rk;
+        if (m.played) {
+          played++;
+          const isH = isHomeSide(m);
+          const sFor = isH ? (m.homeScore ?? 0) : (m.awayScore ?? 0);
+          const sAg = isH ? (m.awayScore ?? 0) : (m.homeScore ?? 0);
+          gf += sFor;
+          ga += sAg;
+          const wonTie = m.winner ? isClubWinner(m.winner) : (sFor > sAg);
+          if (sFor > sAg) won++;
+          else if (sFor === sAg) drawn++;
+          else lost++;
+          if (!wonTie) eliminatedRound = rk;
+        } else {
+          hasUpcoming = true;
+        }
+      }
+    }
+
+    const isChampion = isClubWinner(comp.winner);
+    let statusText = '';
+    let statusCls = '';
+    if (isChampion) {
+      statusText = '優勝';
+      statusCls = 'accent-gold';
+    } else if (eliminatedRound) {
+      statusText = eliminatedRound === 'FINAL' ? '準優勝' : `${roundLabelMap[eliminatedRound] || eliminatedRound} 敗退`;
+      statusCls = eliminatedRound === 'FINAL' ? 'accent-green' : 'text-muted';
+    } else if (foundAny) {
+      statusText = `${roundLabelMap[reachedRound] || reachedRound} ${hasUpcoming ? '予定' : '進出'}`;
+      statusCls = 'accent-green';
+    } else if (comp.is92ClubSeeded && !comp.winner && (key === 'nationalCup' || key === 'leagueCup')) {
+      statusText = 'シード待機中';
+      statusCls = 'text-muted';
+    } else {
+      continue;
+    }
+
+    domesticCups.push({
+      code: comp.shortCode || code,
+      name: comp.name || label,
+      statusText,
+      statusCls,
+      played,
+      won,
+      drawn,
+      lost,
+      gf,
+      ga
+    });
+  }
+
+  // 2. 欧州コンペ（ECT / EPC / ECS）
+  const euroCups = [];
+  for (const [compKey, compCode, fallbackName] of [
+    ['championsCup', 'ECT', 'ユーロ・チャンピオンズ・トロフィー'],
+    ['europaCup', 'EPC', 'ユーロ・プレステージ・カップ'],
+    ['conferenceCup', 'ECS', 'ユーロ・カンファレンス・シールド']
+  ]) {
+    const comp = comps[compKey];
+    if (!comp || !Array.isArray(comp.participants)) continue;
+    const sortedParts = [...comp.participants].sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.gd || 0) - (a.gd || 0) || (b.gf || 0) - (a.gf || 0));
+    const idx = sortedParts.findIndex(st => st && ((clubId && st.id === clubId) || (clubName && st.name === clubName)));
+    if (idx < 0) continue;
+
+    const st = sortedParts[idx];
+    const lpRank = idx + 1;
+    let koReached = null;
+    let koEliminated = null;
+    let koPlayed = 0, koWon = 0, koDrawn = 0, koLost = 0;
+
+    const checkKoList = (list, rk) => {
+      if (!Array.isArray(list)) return;
+      for (const tie of list) {
+        if (!matchInvolvesClub(tie)) continue;
+        koReached = rk;
+        if (tie.played || tie.leg1Played || tie.leg2Played) {
+          const isH = isHomeSide(tie);
+          if (tie.played) {
+            koPlayed++;
+            const sFor = isH ? (tie.aggHome ?? tie.homeScore ?? 0) : (tie.aggAway ?? tie.awayScore ?? 0);
+            const sAg = isH ? (tie.aggAway ?? tie.awayScore ?? 0) : (tie.aggHome ?? tie.homeScore ?? 0);
+            if (sFor > sAg) koWon++;
+            else if (sFor === sAg) koDrawn++;
+            else koLost++;
+            if (tie.winner && !isClubWinner(tie.winner)) koEliminated = rk;
+          }
+        }
+      }
+    };
+    checkKoList(comp.playoffs, 'PO');
+    if (comp.rounds) {
+      for (const rk of ['R16', 'QF', 'SF', 'FINAL']) checkKoList(comp.rounds[rk], rk);
+    }
+
+    const isChampion = isClubWinner(comp.winner);
+    let statusText = `リーグフェーズ ${lpRank}位`;
+    let statusCls = lpRank <= 8 ? 'accent-green' : (lpRank <= 24 ? 'accent-gold' : 'text-muted');
+    if (isChampion) {
+      statusText = '優勝';
+      statusCls = 'accent-gold';
+    } else if (koEliminated) {
+      statusText = koEliminated === 'FINAL' ? '準優勝' : `${roundLabelMap[koEliminated] || koEliminated} 敗退`;
+      statusCls = koEliminated === 'FINAL' ? 'accent-green' : 'text-muted';
+    } else if (koReached) {
+      statusText = `${roundLabelMap[koReached] || koReached} 進出`;
+      statusCls = 'accent-green';
+    } else if (comp.phase && comp.phase !== 'LEAGUE' && lpRank > 24) {
+      statusText = `リーグフェーズ敗退 (${lpRank}位)`;
+      statusCls = 'text-muted';
+    }
+
+    euroCups.push({
+      code: comp.shortCode || compCode,
+      name: comp.name || fallbackName,
+      statusText,
+      statusCls,
+      rank: lpRank,
+      played: st.played || 0,
+      won: st.won || 0,
+      drawn: st.drawn || 0,
+      lost: st.lost || 0,
+      gf: st.gf || 0,
+      ga: st.ga || 0,
+      gd: (st.gf || 0) - (st.ga || 0),
+      pts: st.pts || 0,
+      koPlayed,
+      koWon,
+      koDrawn,
+      koLost
+    });
+  }
+
+  return { domesticCups, euroCups };
+}
+
 function resolveClubDetailData(clubIdOrName) {
   if (!clubIdOrName) return null;
   const query = String(clubIdOrName).trim();
@@ -22493,6 +22686,7 @@ function resolveClubDetailData(clubIdOrName) {
       }
     }
 
+    const compRecords = _collectClubCompetitionRecords(domClub.id, domClub.name);
     return _buildUnifiedClubSummary({
       id: domClub.id,
       name: domClub.name,
@@ -22520,6 +22714,8 @@ function resolveClubDetailData(clubIdOrName) {
         gd: domClub.gd || 0,
         pts: domClub.pts || 0
       },
+      domesticCups: compRecords.domesticCups,
+      euroCups: compRecords.euroCups,
       recentMatches: recentMatches.slice(-6).reverse()
     });
   }
@@ -22547,33 +22743,9 @@ function resolveClubDetailData(clubIdOrName) {
     // フォーメーションのスロットに最適選手11名を自動配置
     const starters = _pickBestElevenForSlots(euroPlayers, formationObj);
 
-    // 欧州大会（ECT / EPC / ECS）の戦績があれば取得
-    let euroCompStats = null;
-    if (gameState.competitions) {
-      for (const [compKey, compCode] of [['championsCup', 'ECT'], ['europaCup', 'EPC'], ['conferenceCup', 'ECS']]) {
-        const comp = gameState.competitions[compKey];
-        if (comp && Array.isArray(comp.participants)) {
-          const sortedParts = [...comp.participants].sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.gd || 0) - (a.gd || 0) || (b.gf || 0) - (a.gf || 0));
-          const idx = sortedParts.findIndex(st => st && (st.id === euroDef.id || st.name === euroDef.name));
-          if (idx >= 0) {
-            const st = sortedParts[idx];
-            euroCompStats = {
-              compCode,
-              rank: idx + 1,
-              played: st.played || 0,
-              won: st.won || 0,
-              drawn: st.drawn || 0,
-              lost: st.lost || 0,
-              gf: st.gf || 0,
-              ga: st.ga || 0,
-              gd: (st.gf || 0) - (st.ga || 0),
-              pts: st.pts || 0
-            };
-            break;
-          }
-        }
-      }
-    }
+    const euroCompRecords = _collectClubCompetitionRecords(euroDef.id, euroDef.name);
+    const primaryEuroCup = euroCompRecords.euroCups[0] || null;
+    const euroCompStats = primaryEuroCup ? { ...primaryEuroCup, compCode: primaryEuroCup.code } : null;
 
     const euroTacKeys = ['possession', 'gegenpress', 'counter', 'wingplay', 'parkthebus'];
     const euroTacKey = (euroDef.tactic && typeof TACTICS_DEFINITIONS !== 'undefined' && TACTICS_DEFINITIONS[euroDef.tactic])
@@ -22602,6 +22774,8 @@ function resolveClubDetailData(clubIdOrName) {
       rankText: euroCompStats ? `${euroCompStats.compCode} ${euroCompStats.rank}位 · ${euroCompStats.pts}pt` : countryName,
       recentForm: [],
       leagueStats: euroCompStats,
+      domesticCups: [],
+      euroCups: euroCompRecords.euroCups,
       recentMatches: []
     });
   }
@@ -22851,20 +23025,45 @@ function renderClubDetailTabContent() {
     `;
   } else {
     const ls = ctx.leagueStats;
-    const statsBlock = ls ? `
-      <div class="cd-section-title">${ls.compCode ? `${ls.compCode} 成績` : `${ctx.leagueLabel} リーグ戦績`}</div>
+    const statsBlock = (!ctx.isEuropean && ls) ? `
+      <div class="cd-section-title">${ctx.leagueLabel} リーグ戦績</div>
       <div class="cd-kv-grid">
         <div class="cd-kv-row"><span class="cd-kv-label">現在順位 / 勝点</span><span class="cd-kv-val mono">${ls.rank ? `${ls.rank}位` : '-'} / ${ls.pts}pt</span></div>
         <div class="cd-kv-row"><span class="cd-kv-label">試合 / 勝 - 分 - 敗</span><span class="cd-kv-val mono">${ls.played}試合 (${ls.won}勝 ${ls.drawn}分 ${ls.lost}敗)</span></div>
         <div class="cd-kv-row"><span class="cd-kv-label">得点 / 失点 / 得失点差</span><span class="cd-kv-val mono">${ls.gf} / ${ls.ga} (${ls.gd > 0 ? `+${ls.gd}` : ls.gd})</span></div>
       </div>
-    ` : `
+    ` : (ctx.isEuropean && (!ctx.euroCups || ctx.euroCups.length === 0) ? `
       <div class="cd-section-title">${ctx.leagueLabel} 所属クラブ</div>
       <div class="cd-kv-grid">
         <div class="cd-kv-row"><span class="cd-kv-label">国・地域</span><span class="cd-kv-val">${ctx.countryLabel}</span></div>
         <div class="cd-kv-row"><span class="cd-kv-label">クラブ総合力目安</span><span class="cd-kv-val mono">${ctx.ovrSummary.overall}</span></div>
       </div>
-    `;
+    ` : '');
+
+    const euroCupsBlock = (Array.isArray(ctx.euroCups) && ctx.euroCups.length > 0) ? ctx.euroCups.map(ec => `
+      <div class="cd-section-title">欧州コンペ（${ec.code}）</div>
+      <div class="cd-kv-grid">
+        <div class="cd-kv-row"><span class="cd-kv-label">大会 / 状況</span><span class="cd-kv-val ${ec.statusCls}">${ec.statusText}</span></div>
+        <div class="cd-kv-row"><span class="cd-kv-label">リーグフェーズ順位 / 勝点</span><span class="cd-kv-val mono">${ec.rank}位 / ${ec.pts}pt</span></div>
+        <div class="cd-kv-row"><span class="cd-kv-label">試合 / 勝 - 分 - 敗</span><span class="cd-kv-val mono">${ec.played}試合 (${ec.won}勝 ${ec.drawn}分 ${ec.lost}敗)</span></div>
+        <div class="cd-kv-row"><span class="cd-kv-label">得点 / 失点 / 得失点差</span><span class="cd-kv-val mono">${ec.gf} / ${ec.ga} (${ec.gd > 0 ? `+${ec.gd}` : ec.gd})</span></div>
+      </div>
+    `).join('') : '';
+
+    const domCupsBlock = (Array.isArray(ctx.domesticCups) && ctx.domesticCups.length > 0) ? `
+      <div class="cd-section-title">国内カップ戦</div>
+      <div class="cd-kv-grid">
+        ${ctx.domesticCups.map(dc => {
+          const recStr = dc.played > 0 ? `${dc.played}試 (${dc.won}勝${dc.drawn}分${dc.lost}敗 · ${dc.gf}-${dc.ga})` : '未消化';
+          return `
+            <div class="cd-kv-row">
+              <span class="cd-kv-label"><strong style="color:var(--text-main);margin-right:6px;">${dc.code}</strong>${dc.name}</span>
+              <span class="cd-kv-val mono"><span class="${dc.statusCls}" style="margin-right:8px;">${dc.statusText}</span><span class="text-muted" style="font-weight:500;">${recStr}</span></span>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    ` : '';
 
     const topScorers = [...ctx.players].filter(p => (p.goals || 0) > 0).sort((a, b) => (b.goals || 0) - (a.goals || 0) || (b.assists || 0) - (a.assists || 0)).slice(0, 3);
     const topAssists = [...ctx.players].filter(p => (p.assists || 0) > 0).sort((a, b) => (b.assists || 0) - (a.assists || 0) || (b.goals || 0) - (a.goals || 0)).slice(0, 3);
@@ -22897,6 +23096,8 @@ function renderClubDetailTabContent() {
 
     bodyEl.innerHTML = `
       ${statsBlock}
+      ${euroCupsBlock}
+      ${domCupsBlock}
       <div class="cd-section-title">チーム内 得点ランキング</div>
       ${buildLeaderRows(topScorers, p => `${p.goals}G (${p.appearances || 0}試)`)}
       <div class="cd-section-title">チーム内 アシストランキング</div>
