@@ -36409,6 +36409,78 @@ body::-webkit-scrollbar,
     overflow: visible !important;
   }
 
+  /* 監督・陣形・戦術・浸透度・連携バナーを元の2行コンパクト配置に維持 */
+  #tactical-board-panel.is-fotmob-board .tactical-manager-banner {
+    flex-shrink: 0 !important;
+    padding: 5px 8px !important;
+    margin: 0 0 8px 0 !important;
+    border: none !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 0 !important;
+    background: #1a1d20 !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .manager-banner-unified {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 3px !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .manager-banner-row-top {
+    width: 100% !important;
+    gap: 6px !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .manager-banner-person {
+    gap: 6px !important;
+    font-size: 11.5px !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .manager-banner-person .manager-avatar-wrap {
+    width: 22px !important;
+    height: 22px !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .manager-banner-row-top .manager-trust-label {
+    font-size: 10.5px !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .manager-banner-row-bottom {
+    width: 100% !important;
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .board-readonly-pair {
+    gap: 8px !important;
+    min-width: 0 !important;
+    flex-shrink: 1 !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .board-readonly-item {
+    gap: 3px !important;
+    min-width: 0 !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .board-readonly-label {
+    font-size: 9.5px !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .board-readonly-val {
+    font-size: 10.5px !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #tactical-board-panel.is-fotmob-board .manager-banner-metrics {
+    gap: 7px !important;
+  }
+
+  #tactical-board-panel.is-fotmob-board .manager-banner-metrics .mgr-tag {
+    font-size: 9.5px !important;
+  }
+
   #tactical-board-panel.is-fotmob-board .tactical-board-body {
     padding: 0 !important;
     gap: 12px !important;

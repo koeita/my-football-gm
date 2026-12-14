@@ -2362,28 +2362,7 @@ function initReloadPrevention() {
       return;
     }
 
-    // モバイル作戦ボード（画面幅768px以下）表示時：
-    // ベンチ外エリア内部の縦スクロールと横トレイ操作のみ許可し、ドロワー外や控え固定部のスクロール・プルリロードを遮断する
-    const isMobileRosterBoard = (window.innerWidth <= 768) && gameState.activeTab === 'roster' && (!gameState.rosterSubtab || gameState.rosterSubtab === 'board');
-    if (isMobileRosterBoard) {
-      const isHorizontal = Math.abs(deltaX) > Math.abs(deltaY);
-      const isBenchOrReserveList = e.target && e.target.closest && e.target.closest('.pitch-bench-list, .pitch-reserves-list');
-      const reservesList = e.target && e.target.closest && e.target.closest('.pitch-reserves-list');
-      if (isHorizontal && isBenchOrReserveList) {
-        return;
-      }
-      if (!isHorizontal && reservesList) {
-        const canScrollUp = deltaY > 0 && reservesList.scrollTop > 0;
-        const canScrollDown = deltaY < 0 && (reservesList.scrollTop + reservesList.clientHeight < reservesList.scrollHeight - 1);
-        if (canScrollUp || canScrollDown) {
-          return;
-        }
-      }
-      if (e.cancelable) {
-        e.preventDefault();
-      }
-      return;
-    }
+    // 作戦ボードタブは FotMob 風の通常縦スクロール構成のため、他タブと同じ標準のプルリロード防止のみを適用する
 
     // 横方向へのスワイプ（テーブルやカルーセルの横スクロール等）は基本ブロックしない
     if (Math.abs(deltaX) >= Math.abs(deltaY)) {
