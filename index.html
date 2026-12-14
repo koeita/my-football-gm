@@ -768,6 +768,7 @@
                   <th class="col-num">士気</th>
                   <th class="col-num">調子</th>
                   <th class="col-num">契約残</th>
+                  <th class="col-num">市場価値</th>
                   <th class="col-num">週給</th>
                   <th class="col-action">契約</th>
                 </tr>
@@ -1295,6 +1296,42 @@
         <div class="modal-actions" id="modal-actions">
           <!-- JSで次へプロンプト・選択肢ボタンを生成 -->
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- クラブ詳細モーダル（国内4部・欧州全クラブ共通） -->
+  <div id="club-detail-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="club-detail-name">
+    <div class="modal-card club-detail-modal-card" id="club-detail-modal-card">
+      <div class="profile-top-club-bar" id="club-detail-top-bar">
+        <div class="profile-top-club-left">
+          <span class="modal-category mono" id="club-detail-league-label">ENG-D1</span>
+          <span class="club-detail-rank-inline mono" id="club-detail-rank-inline"></span>
+        </div>
+        <div class="profile-top-club-right">
+          <span class="club-detail-form-wrap" id="club-detail-form-wrap"></span>
+          <button type="button" class="btn-modal-close mono" id="btn-close-club-detail-modal" aria-label="閉じる" title="閉じる (Esc)">✕</button>
+        </div>
+      </div>
+
+      <div class="club-detail-header" id="club-detail-header">
+        <div class="club-detail-emblem-wrap" id="club-detail-emblem-wrap"></div>
+        <div class="club-detail-identity">
+          <h2 class="club-detail-name" id="club-detail-name">クラブ名</h2>
+          <div class="club-detail-meta-row mono" id="club-detail-meta-row"></div>
+          <div class="club-detail-ratings-row mono" id="club-detail-ratings-row"></div>
+        </div>
+      </div>
+
+      <!-- 3タブ切り替えバー（予想スタメン＆戦術 / スカッド / 戦績・リーダーズ） -->
+      <div class="profile-subnav-bar" id="club-detail-subnav-bar" role="tablist" aria-label="クラブ詳細タブ">
+        <button type="button" class="profile-tab-btn active" data-club-tab="lineup" role="tab" aria-selected="true">予想スタメン＆戦術</button>
+        <button type="button" class="profile-tab-btn" data-club-tab="squad" role="tab" aria-selected="false">スカッド</button>
+        <button type="button" class="profile-tab-btn" data-club-tab="stats" role="tab" aria-selected="false">戦績・リーダーズ</button>
+      </div>
+
+      <div class="profile-modal-body club-detail-body" id="club-detail-modal-body">
+        <!-- JSで3タブの内容を描画 -->
       </div>
     </div>
   </div>
@@ -2290,8 +2327,9 @@
   <script src="calendar-rules.js?v=20261209_1330"></script>
   <script src="national-teams.js?v=20261206_0100"></script>
   <script src="avatar.js?v=20261209_1120"></script>
-  <script src="models.js?v=20261214_2050"></script>
+  <script src="models.js?v=20261214_2145"></script>
   <script src="career_patterns.js?v=20261214_2050"></script>
+  <script src="market_value_patterns.js?v=20261214_2145"></script>
   <script src="competitions.js?v=20261209_1330"></script>
   <script src="match-engine.js?v=20261213_1420"></script>
   <script src="storage.js?v=20261213_1420"></script>

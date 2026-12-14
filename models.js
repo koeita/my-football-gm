@@ -1083,69 +1083,105 @@ function getFootShortText(player) {
 
 /**
  * OVR・年齢・残り契約年数・成績実績（任意）から市場価値（£k単位）を算出するコアロジック
+ * 学習済み統計モデル（MARKET_VALUE_MODEL）が存在する場合は実測OVRカーブ・年齢倍率・ポジション倍率を参照する
  */
 function calculateMarketValueFromOvrAndAge(ovr, age = 25, contractYears = 2, perfStats = null) {
   const safeOvr = (typeof ovr === 'number' && !Number.isNaN(ovr)) ? ovr : 70;
   const safeAge = (typeof age === 'number' && !Number.isNaN(age)) ? age : 25;
   const safeContractYears = (typeof contractYears === 'number' && !Number.isNaN(contractYears)) ? contractYears : 2;
+  const rawPos = (perfStats && typeof perfStats === 'object' && perfStats.pos) ? String(perfStats.pos).toUpperCase() : '';
+
+  const resolveDetailPosForMV = (pos) => {
+    if (pos === 'GK') return 'GK';
+    if (pos === 'CB' || pos === 'DF') return 'CB';
+    if (['LB', 'RB', 'SB', 'LWB', 'RWB'].includes(pos)) return 'SB';
+    if (pos === 'DM') return 'DM';
+    if (pos === 'AM') return 'AM';
+    if (['LW', 'RW', 'WG', 'LM', 'RM', 'SM'].includes(pos)) return 'WG';
+    if (['CF', 'ST', 'FW'].includes(pos)) return 'CF';
+    return 'CM';
+  };
+  const detailPos = resolveDetailPosForMV(rawPos);
+  const mvModel = (typeof MARKET_VALUE_MODEL !== 'undefined' && MARKET_VALUE_MODEL) ? MARKET_VALUE_MODEL : null;
 
   let baseVal = 0;
-  if (safeOvr < 60) {
-    baseVal = 200 + Math.max(0, safeOvr - 50) * 25; // 200k..425k
-  } else if (safeOvr <= 64) {
-    const t = (safeOvr - 60) / 4;
-    baseVal = 450 + t * 750; // 450k..1200k (£0.45M〜£1.2M)
-  } else if (safeOvr <= 69) {
-    const t = (safeOvr - 65) / 4;
-    baseVal = 1300 + t * 1500; // 1300k..2800k (£1.3M〜£2.8M)
-  } else if (safeOvr <= 74) {
-    const t = (safeOvr - 70) / 4;
-    baseVal = 3000 + t * 6000; // 3000k..9000k (£3.0M〜£9.0M)
-  } else if (safeOvr <= 79) {
-    const t = (safeOvr - 75) / 4;
-    baseVal = 10500 + t * 11500; // 10500k..22000k (£10.5M〜£22.0M)
-  } else if (safeOvr <= 84) {
-    const t = (safeOvr - 80) / 4;
-    baseVal = 24000 + t * 22000; // 24000k..46000k (£24.0M〜£46.0M)
-  } else if (safeOvr <= 87) {
-    const t = (safeOvr - 85) / 2;
-    baseVal = 50000 + t * 26000; // 50000k..76000k (£50.0M〜£76.0M)
+  if (mvModel && mvModel.baseValueByOvr) {
+    const clampedOvr = clamp(safeOvr, 50, 95);
+    const lo = Math.floor(clampedOvr);
+    const hi = Math.min(94, Math.ceil(clampedOvr));
+    const vLo = Number(mvModel.baseValueByOvr[String(Math.min(94, lo))]) || 300;
+    const vHi = Number(mvModel.baseValueByOvr[String(hi)]) || vLo;
+    const frac = clampedOvr - lo;
+    baseVal = vLo + (vHi - vLo) * frac;
+    if (safeOvr > 94) {
+      baseVal *= Math.pow(1.08, Math.min(4, safeOvr - 94));
+    }
   } else {
-    // OVR 88以上（ワールドクラス）：£84.0M 〜 £145.0M（年齢・活躍補正込みで£90M超えは世界の一握りに限定）
-    const extra = Math.min(7, safeOvr - 88); // 88..95
-    const t = extra / 7;
-    baseVal = 84000 + t * 61000; // 84000k..145000k (£84.0M〜£145.0M)
+    if (safeOvr < 60) {
+      baseVal = 200 + Math.max(0, safeOvr - 50) * 25;
+    } else if (safeOvr <= 64) {
+      baseVal = 450 + ((safeOvr - 60) / 4) * 750;
+    } else if (safeOvr <= 69) {
+      baseVal = 1300 + ((safeOvr - 65) / 4) * 1500;
+    } else if (safeOvr <= 74) {
+      baseVal = 3000 + ((safeOvr - 70) / 4) * 6000;
+    } else if (safeOvr <= 79) {
+      baseVal = 10500 + ((safeOvr - 75) / 4) * 11500;
+    } else if (safeOvr <= 84) {
+      baseVal = 24000 + ((safeOvr - 80) / 4) * 22000;
+    } else if (safeOvr <= 87) {
+      baseVal = 50000 + ((safeOvr - 85) / 2) * 26000;
+    } else {
+      baseVal = 84000 + (Math.min(7, safeOvr - 88) / 7) * 61000;
+    }
   }
 
-  // 年齢補正：若手プレミアムを過度に膨らませず、29歳以降の明確な下落カーブを維持
+  // 年齢補正：学習済み統計カーブ（OUTFIELD / GK 別）を参照。若手プレミアムは高OVR帯の暴騰を抑えつつ自然に適用
   let ageFactor = 1.0;
-  if (safeAge <= 19) ageFactor = 1.18;
-  else if (safeAge <= 21) ageFactor = 1.12;
-  else if (safeAge <= 23) ageFactor = 1.06;
-  else if (safeAge <= 25) ageFactor = 1.02;
-  else if (safeAge <= 28) ageFactor = 1.00;
-  else if (safeAge === 29) ageFactor = 0.86;
-  else if (safeAge === 30) ageFactor = 0.72;
-  else if (safeAge === 31) ageFactor = 0.58;
-  else if (safeAge === 32) ageFactor = 0.46;
-  else if (safeAge === 33) ageFactor = 0.36;
-  else if (safeAge === 34) ageFactor = 0.28;
-  else ageFactor = 0.22;
+  if (mvModel && mvModel.ageMultiplierByGroup) {
+    const grp = detailPos === 'GK' ? 'GK' : 'OUTFIELD';
+    const grpTable = mvModel.ageMultiplierByGroup[grp] || mvModel.ageMultiplierByGroup.OUTFIELD;
+    const ageKey = String(clamp(Math.round(safeAge), 17, 38));
+    const rawAgeM = (grpTable && typeof grpTable[ageKey] === 'number') ? grpTable[ageKey] : 1.0;
+    // 若手（<=22歳）の将来性プレミアムはゲーム経済と調和するよう最大 1.32 倍にソフトクランプ
+    if (safeAge <= 22 && rawAgeM > 1.0) {
+      ageFactor = 1.0 + Math.min(0.32, (rawAgeM - 1.0) * 0.58);
+    } else if (detailPos === 'GK' && safeAge >= 31) {
+      // GKはフィールド選手より選手寿命が長いため31歳以上の下落をややマイルドに補正
+      ageFactor = Math.max(0.22, rawAgeM * 1.15);
+    } else {
+      ageFactor = clamp(rawAgeM, 0.14, 1.32);
+    }
+  } else {
+    if (safeAge <= 19) ageFactor = 1.18;
+    else if (safeAge <= 21) ageFactor = 1.12;
+    else if (safeAge <= 23) ageFactor = 1.06;
+    else if (safeAge <= 25) ageFactor = 1.02;
+    else if (safeAge <= 28) ageFactor = 1.00;
+    else if (safeAge === 29) ageFactor = 0.86;
+    else if (safeAge === 30) ageFactor = 0.72;
+    else if (safeAge === 31) ageFactor = 0.58;
+    else if (safeAge === 32) ageFactor = 0.46;
+    else if (safeAge === 33) ageFactor = 0.36;
+    else if (safeAge === 34) ageFactor = 0.28;
+    else ageFactor = 0.22;
+  }
 
-  // 契約残り年数による軽微な補正
+  // 契約残り年数による補正
   let contractFactor = 1.0;
   if (safeContractYears <= 1) {
-    contractFactor = 0.95;
+    contractFactor = 0.92;
   } else if (safeContractYears === 2) {
-    contractFactor = 0.98;
+    contractFactor = 0.97;
   } else if (safeContractYears >= 4) {
-    contractFactor = 1.03;
+    contractFactor = 1.04;
   }
 
-  // ポジションによる市場相場補正（攻撃陣は高く、守備陣・GKは控えめ）
-  const rawPos = (perfStats && typeof perfStats === 'object' && perfStats.pos) ? String(perfStats.pos).toUpperCase() : '';
+  // ポジションによる市場相場補正（学習済み統計テーブルを参照）
   let posFactor = 1.0;
-  if (rawPos === 'GK') {
+  if (mvModel && mvModel.positionMultiplier && typeof mvModel.positionMultiplier[detailPos] === 'number') {
+    posFactor = mvModel.positionMultiplier[detailPos];
+  } else if (rawPos === 'GK') {
     posFactor = 0.85;
   } else if (rawPos === 'CB' || rawPos === 'LB' || rawPos === 'RB' || rawPos === 'LWB' || rawPos === 'RWB' || rawPos === 'SB' || rawPos === 'DF') {
     posFactor = 0.94;

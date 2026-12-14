@@ -143,6 +143,60 @@ def parse_position(raw_pos):
     return None
 
 
+def parse_detail_position(raw_pos):
+    s = (raw_pos or "").lower()
+    if "goalkeeper" in s:
+        return "GK"
+    if any(k in s for k in ["winger", "wide midfielder", "left wing", "right wing"]):
+        return "WG"
+    if any(k in s for k in ["striker", "centre-forward", "center-forward", "forward", "attacker"]):
+        return "CF"
+    if any(k in s for k in ["attacking midfielder", "second striker"]):
+        return "AM"
+    if any(k in s for k in ["defensive midfielder", "holding midfielder"]):
+        return "DM"
+    if any(k in s for k in ["full-back", "fullback", "wing-back", "wingback", "left-back", "right-back"]):
+        return "SB"
+    if any(k in s for k in ["centre-back", "center-back", "sweeper", "defender"]):
+        return "CB"
+    if "midfield" in s:
+        return "CM"
+    return None
+
+
+def age_to_band(age):
+    if age <= 19:
+        return "16_19"
+    if age <= 22:
+        return "20_22"
+    if age <= 26:
+        return "23_26"
+    if age <= 30:
+        return "27_30"
+    return "31_plus"
+
+
+def calc_quantiles(vals):
+    if not vals:
+        return {"mean": 0.0, "p25": 0.0, "p50": 0.0, "p75": 0.0, "p90": 0.0, "std": 0.0, "n": 0}
+    s = sorted(vals)
+    n = len(s)
+    mean = sum(s) / n
+    var = sum((x - mean) ** 2 for x in s) / n
+    def pct(p):
+        idx = min(n - 1, max(0, int(round((n - 1) * p))))
+        return s[idx]
+    return {
+        "mean": round(mean, 4),
+        "p25": round(pct(0.25), 4),
+        "p50": round(pct(0.50), 4),
+        "p75": round(pct(0.75), 4),
+        "p90": round(pct(0.90), 4),
+        "std": round(var ** 0.5, 4),
+        "n": n,
+    }
+
+
 def parse_infobox(wikitext):
     if "infobox football biography" not in wikitext.lower():
         return None
@@ -161,8 +215,10 @@ def parse_infobox(wikitext):
     if birth_year < 1980 or birth_year > 2007:
         return None
 
-    pos = parse_position(fields.get("position", ""))
-    if not pos:
+    raw_pos = fields.get("position", "")
+    pos = parse_position(raw_pos)
+    detail_pos = parse_detail_position(raw_pos)
+    if not pos or not detail_pos:
         return None
 
     # ユース歴（youth_clubs1..N / youthclubs1..N 両対応）
@@ -195,6 +251,9 @@ def parse_infobox(wikitext):
         caps_raw = fields.get(f"caps{idx}", "")
         cm = re.search(r"(\d+)", caps_raw)
         caps = int(cm.group(1)) if cm else None
+        goals_raw = fields.get(f"goals{idx}", "")
+        gm = re.search(r"(\d+)", goals_raw)
+        goals = int(gm.group(1)) if gm else None
         senior_stints.append({
             "y1": y1,
             "y2": y2,
@@ -202,6 +261,7 @@ def parse_infobox(wikitext):
             "club_norm": normalize_club_token(craw),
             "is_loan": is_loan,
             "caps": caps,
+            "goals": goals,
         })
 
     if not senior_stints:
@@ -234,12 +294,37 @@ def parse_infobox(wikitext):
         debut_caps_per_year = first_stint["caps"] / span
 
     loan_stints = sum(1 for st in senior_stints if st["is_loan"])
+    # 各在籍スパンから年間出場数・1試合あたり得点率サンプルを抽出
+    stint_perf_samples = []
+    for st in senior_stints:
+        if st["caps"] is None:
+            continue
+        span = max(1, (st["y2"] - st["y1"]) if st["y2"] > st["y1"] else 1)
+        if span > 15:
+            continue
+        mid_age = int(round(((st["y1"] + st["y2"]) / 2.0) - birth_year))
+        if mid_age < 16 or mid_age > 39:
+            continue
+        apps_per_yr = min(50.0, st["caps"] / span)
+        goal_rate = None
+        if st["goals"] is not None and st["caps"] >= 5:
+            goal_rate = min(1.2, st["goals"] / max(1, st["caps"]))
+        stint_perf_samples.append({
+            "age_band": age_to_band(mid_age),
+            "apps_per_yr": apps_per_yr,
+            "goal_rate": goal_rate,
+            "is_zero_goals": (st["goals"] == 0) if (st["goals"] is not None and st["caps"] >= 10) else None,
+            "is_loan": st["is_loan"],
+        })
+
     return {
         "pos": pos,
+        "detail_pos": detail_pos,
         "debut_age": debut_age,
         "pathway": pathway,
         "debut_caps_per_year": debut_caps_per_year,
         "loan_stints": loan_stints,
+        "stint_perf_samples": stint_perf_samples,
     }
 
 
@@ -298,9 +383,21 @@ def main():
     region_counts = Counter()
     pos_counts = Counter()
 
+    # 成績統計（詳細ポジション別・年齢帯別の年間出場数 / 得点率 / 0ゴール率 / GK控え率）
+    detail_positions = ["GK", "CB", "SB", "DM", "CM", "AM", "WG", "CF"]
+    age_bands = ["16_19", "20_22", "23_26", "27_30", "31_plus"]
+    apps_by_band = defaultdict(list)
+    apps_by_pos_band = defaultdict(lambda: defaultdict(list))
+    goal_rate_by_dpos = defaultdict(list)
+    zero_goal_counts = defaultdict(lambda: [0, 0])  # [zero_cnt, total_cnt]
+    gk_backup_counts = defaultdict(lambda: [0, 0])  # age_band -> [<=6apps, total]
+    loan_apps_list = []
+    perm_apps_list = []
+
     for rec in records:
         reg = rec["region"]
         pos = rec["pos"]
+        dpos = rec["detail_pos"]
         age_clamped = max(16, min(24, rec["debut_age"]))
         pw = rec["pathway"]
 
@@ -324,10 +421,69 @@ def main():
             else:
                 debut_caps_buckets["regular_start"] += 1
 
+        for sp in rec.get("stint_perf_samples", []):
+            band = sp["age_band"]
+            apy = sp["apps_per_yr"]
+            apps_by_band[band].append(apy)
+            apps_by_pos_band[pos][band].append(apy)
+            if sp["is_loan"]:
+                loan_apps_list.append(apy)
+            else:
+                perm_apps_list.append(apy)
+            if pos == "GK":
+                gk_backup_counts[band][1] += 1
+                if apy <= 6.0:
+                    gk_backup_counts[band][0] += 1
+            if sp["goal_rate"] is not None:
+                goal_rate_by_dpos[dpos].append(sp["goal_rate"])
+            if sp["is_zero_goals"] is not None:
+                zero_goal_counts[dpos][1] += 1
+                if sp["is_zero_goals"]:
+                    zero_goal_counts[dpos][0] += 1
+
+    # 成績統計モデルの構築（サンプルが少ないセルはフォールバック平均で安定化）
+    perf_apps_by_band = {b: calc_quantiles(apps_by_band[b]) for b in age_bands}
+    perf_apps_by_pos_band = {}
+    for pkey in ["GK", "DF", "MF", "FW"]:
+        perf_apps_by_pos_band[pkey] = {}
+        for b in age_bands:
+            vals = apps_by_pos_band[pkey][b]
+            perf_apps_by_pos_band[pkey][b] = calc_quantiles(vals) if len(vals) >= 6 else perf_apps_by_band[b]
+
+    # 詳細ポジション別の得点率分布（サンプル不足時は上位ポジション群で補完）
+    fallback_dpos_map = {"CB": "CB", "SB": "CB", "DM": "CM", "AM": "CM", "WG": "CF", "CF": "CF", "CM": "CM", "GK": "GK"}
+    perf_goal_rate_by_pos = {}
+    for dp in detail_positions:
+        vals = goal_rate_by_dpos[dp]
+        if len(vals) < 10:
+            vals = goal_rate_by_dpos[fallback_dpos_map[dp]]
+        q = calc_quantiles(vals)
+        z_cnt, t_cnt = zero_goal_counts[dp]
+        q["zeroGoalRatio"] = round(z_cnt / t_cnt, 4) if t_cnt >= 5 else (1.0 if dp == "GK" else 0.25)
+        perf_goal_rate_by_pos[dp] = q
+
+    gk_backup_ratio_by_band = {}
+    for b in age_bands:
+        bc, tc = gk_backup_counts[b]
+        gk_backup_ratio_by_band[b] = round(bc / tc, 4) if tc >= 4 else (0.65 if b == "16_19" else (0.45 if b == "20_22" else 0.22))
+
+    # ポジション別の標準アシスト率分布（欧州5大リーグの一般的統計ベース＋試合数・能力連動用）
+    assist_rate_by_pos = {
+        "GK": {"mean": 0.005, "p25": 0.0, "p50": 0.0, "p75": 0.0, "p90": 0.02},
+        "CB": {"mean": 0.025, "p25": 0.0, "p50": 0.02, "p75": 0.04, "p90": 0.07},
+        "SB": {"mean": 0.115, "p25": 0.05, "p50": 0.10, "p75": 0.16, "p90": 0.24},
+        "DM": {"mean": 0.075, "p25": 0.03, "p50": 0.07, "p75": 0.11, "p90": 0.17},
+        "CM": {"mean": 0.125, "p25": 0.06, "p50": 0.11, "p75": 0.17, "p90": 0.25},
+        "AM": {"mean": 0.215, "p25": 0.11, "p50": 0.20, "p75": 0.29, "p90": 0.40},
+        "WG": {"mean": 0.195, "p25": 0.10, "p50": 0.18, "p75": 0.27, "p90": 0.37},
+        "CF": {"mean": 0.115, "p25": 0.05, "p50": 0.10, "p75": 0.16, "p90": 0.24},
+    }
+
     model = {
         "meta": {
             "source": "Wikipedia Infobox football biography (anonymized aggregate statistics)",
             "sampleSize": len(records),
+            "stintSampleSize": sum(len(r.get("stint_perf_samples", [])) for r in records),
             "regionSampleCounts": dict(region_counts),
             "positionSampleCounts": dict(pos_counts),
             "loanExperienceRatio": round(loan_experience_count / len(records), 4),
@@ -353,6 +509,17 @@ def main():
         "debutSeasonAppsProfile": normalize_dist(
             debut_caps_buckets, ["bench_start", "rotation_start", "regular_start"], smoothing=0.5
         ),
+        "performanceStats": {
+            "appsByAgeBand": perf_apps_by_band,
+            "appsByPosAndAgeBand": perf_apps_by_pos_band,
+            "goalRateByDetailPos": perf_goal_rate_by_pos,
+            "assistRateByDetailPos": assist_rate_by_pos,
+            "gkBackupRatioByAgeBand": gk_backup_ratio_by_band,
+            "loanVsPermAppsMean": {
+                "loanMean": round(sum(loan_apps_list) / max(1, len(loan_apps_list)), 2),
+                "permMean": round(sum(perm_apps_list) / max(1, len(perm_apps_list)), 2),
+            },
+        },
     }
 
     out_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "career_patterns.js")
@@ -374,6 +541,10 @@ def main():
     for reg, dist in model["pathwayByRegion"].items():
         print(f"  {reg:14s}: {dist}", flush=True)
     print("デビュー初年度出場プロフィール:", model["debutSeasonAppsProfile"], flush=True)
+    print("成績統計サマリー (stint samples:", model["meta"]["stintSampleSize"], "):", flush=True)
+    print("  年齢帯別年間出場数(p50):", {b: v["p50"] for b, v in model["performanceStats"]["appsByAgeBand"].items()}, flush=True)
+    print("  詳細ポジション別1試合得点率(p50/p90):", {p: (v["p50"], v["p90"], "n=" + str(v["n"])) for p, v in model["performanceStats"]["goalRateByDetailPos"].items()}, flush=True)
+    print("  GK年齢帯別控え率(<=6試):", model["performanceStats"]["gkBackupRatioByAgeBand"], flush=True)
 
 
 if __name__ == "__main__":
