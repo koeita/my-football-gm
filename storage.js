@@ -2431,14 +2431,7 @@ function initReloadPrevention() {
     }
   }, { passive: true, capture: true });
 
-  window.addEventListener('scroll', () => {
-    // モバイル作戦ボード（画面幅768px以下）でのみ予期せぬスクロールズレを防止（PC環境では通常の縦スクロールを完全に許可）
-    if (window.innerWidth <= 768 && gameState.activeTab === 'roster' && (!gameState.rosterSubtab || gameState.rosterSubtab === 'board')) {
-      if (window.scrollY !== 0 || window.scrollX !== 0) {
-        window.scrollTo(0, 0);
-      }
-    }
-  }, { passive: true });
+  // 作戦ボードタブも FotMob 風の通常縦スクロール構成のため、強制 scrollTo(0, 0) リセットは廃止
 
   // 誤リロード・誤離脱時の確認ダイアログ
   window.addEventListener('beforeunload', (e) => {
