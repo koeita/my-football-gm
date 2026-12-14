@@ -2287,6 +2287,51 @@ function isNonEuroHomeClubName(clubName) {
   return Object.values(NON_EURO_PAST_CLUBS_BY_NATIONALITY).some(arr => arr.includes(clubName));
 }
 
+let _cachedForbiddenRivalKeySet = null;
+function _getForbiddenRivalKeySet() {
+  if (_cachedForbiddenRivalKeySet) return _cachedForbiddenRivalKeySet;
+  const set = new Set();
+  const addPair = (n1, n2) => {
+    if (!n1 || !n2 || n1 === n2) return;
+    set.add(`${n1}||${n2}`);
+    set.add(`${n2}||${n1}`);
+  };
+  if (typeof FORBIDDEN_RIVAL_CLUB_PAIRS !== 'undefined' && Array.isArray(FORBIDDEN_RIVAL_CLUB_PAIRS)) {
+    for (const pair of FORBIDDEN_RIVAL_CLUB_PAIRS) {
+      if (Array.isArray(pair) && pair.length >= 2) addPair(pair[0], pair[1]);
+    }
+  }
+  if (typeof DERBY_MATCHUPS !== 'undefined' && Array.isArray(DERBY_MATCHUPS)) {
+    const idToName = new Map();
+    const pools = [
+      typeof CLUB_DEFINITIONS !== 'undefined' ? CLUB_DEFINITIONS : [],
+      typeof CHAMPIONSHIP_CLUBS_DEFINITIONS !== 'undefined' ? CHAMPIONSHIP_CLUBS_DEFINITIONS : [],
+      typeof LEAGUE_ONE_CLUBS_DEFINITIONS !== 'undefined' ? LEAGUE_ONE_CLUBS_DEFINITIONS : [],
+      typeof LEAGUE_TWO_CLUBS_DEFINITIONS !== 'undefined' ? LEAGUE_TWO_CLUBS_DEFINITIONS : []
+    ];
+    for (const arr of pools) {
+      if (!Array.isArray(arr)) continue;
+      for (const c of arr) {
+        if (c && c.id && c.name) idToName.set(c.id, c.name);
+      }
+    }
+    for (const m of DERBY_MATCHUPS) {
+      if (!m || !m.a || !m.b) continue;
+      addPair(idToName.get(m.a), idToName.get(m.b));
+    }
+  }
+  _cachedForbiddenRivalKeySet = set;
+  return set;
+}
+
+/**
+ * 2クラブが「禁断の移籍」にあたる宿敵・主要ダービーライバル関係かを判定する
+ */
+function isForbiddenRivalPair(clubNameA, clubNameB) {
+  if (!clubNameA || !clubNameB || clubNameA === clubNameB) return false;
+  return _getForbiddenRivalKeySet().has(`${clubNameA}||${clubNameB}`);
+}
+
 /**
  * 選手の国籍・実力ティア（elite / upper / mid_lower）およびID・名前から決定論的に前所属クラブ名を選出する
  */
@@ -2294,6 +2339,8 @@ function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null,
   const tier = (options && options.tier) || 'mid_lower';
   const preferHomeCountry = Boolean(options && options.preferHomeCountry);
   const preferEuropean = Boolean(options && options.preferEuropean);
+  const avoidRivalsOf = (options && options.avoidRivalsOf) || null;
+  const allowRareRival = Boolean(options && options.allowRareRival);
   const excludeSet = new Set();
   if (excludeClubName) excludeSet.add(excludeClubName);
   if (options && options.excludeSet) {
@@ -2313,6 +2360,14 @@ function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null,
     hash = Math.imul(hash, 16777619);
   }
   const absHash = Math.abs(hash);
+
+  // 案A: レンタル・ユース引き抜きでは宿敵を100%除外。完全移籍（allowRareRival: true）のみ 0.6% の歴史的レアケースを許容
+  const skipRivalFilter = allowRareRival && (((absHash >>> 7) % 1000) < 6);
+  const isAllowedCandidate = (name) => {
+    if (!name || excludeSet.has(name)) return false;
+    if (avoidRivalsOf && !skipRivalFilter && isForbiddenRivalPair(name, avoidRivalsOf)) return false;
+    return true;
+  };
 
   const nat = player && player.nationality;
   const engElite = (typeof CLUB_DEFINITIONS !== 'undefined' && Array.isArray(CLUB_DEFINITIONS))
@@ -2340,8 +2395,10 @@ function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null,
 
   // 母国クラブ優先指定（特にブラジル・アルゼンチン・日本など非欧州選手のユース＆プロデビュー時）
   if (preferHomeCountry && nat && NON_EURO_PAST_CLUBS_BY_NATIONALITY[nat]) {
-    const homePool = NON_EURO_PAST_CLUBS_BY_NATIONALITY[nat].filter(n => n && !excludeSet.has(n));
+    const homePool = NON_EURO_PAST_CLUBS_BY_NATIONALITY[nat].filter(isAllowedCandidate);
     if (homePool.length > 0) return homePool[absHash % homePool.length];
+    const fallbackHome = NON_EURO_PAST_CLUBS_BY_NATIONALITY[nat].filter(n => n && !excludeSet.has(n));
+    if (fallbackHome.length > 0) return fallbackHome[absHash % fallbackHome.length];
     return NON_EURO_PAST_CLUBS_BY_NATIONALITY[nat][absHash % NON_EURO_PAST_CLUBS_BY_NATIONALITY[nat].length];
   }
 
@@ -2354,8 +2411,8 @@ function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null,
         : []);
     // ビッグクラブ渡り歩きは国際移籍も多いため、同国ビッグクラブ45% / 欧州全体ビッグクラブ55%のバランス
     const useSameNat = sameNatElite.length > 0 && (absHash % 100) < 45;
-    let pool = (useSameNat ? sameNatElite : allElite).filter(n => n && !excludeSet.has(n));
-    if (pool.length === 0) pool = allElite.filter(n => n && !excludeSet.has(n));
+    let pool = (useSameNat ? sameNatElite : allElite).filter(isAllowedCandidate);
+    if (pool.length === 0) pool = allElite.filter(isAllowedCandidate);
     if (pool.length > 0) return pool[absHash % pool.length];
   }
 
@@ -2367,8 +2424,8 @@ function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null,
         ? euroDefs.filter(c => c && c.country === natCode && (c.basePower || 0) >= 75 && (c.basePower || 0) <= 82).map(c => c.name)
         : []);
     const useSameNat = sameNatUpper.length > 0 && (absHash % 100) < 55;
-    let pool = (useSameNat ? sameNatUpper : allUpper).filter(n => n && !excludeSet.has(n));
-    if (pool.length === 0) pool = allUpper.filter(n => n && !excludeSet.has(n));
+    let pool = (useSameNat ? sameNatUpper : allUpper).filter(isAllowedCandidate);
+    if (pool.length === 0) pool = allUpper.filter(isAllowedCandidate);
     if (pool.length > 0) return pool[absHash % pool.length];
   }
 
@@ -2405,9 +2462,12 @@ function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null,
   const useEuroOnlyPool = preferEuropean && hasNonEuroHomeClubs(nat);
   const basePool = (!useEuroOnlyPool && nat && PAST_CLUBS_BY_NATIONALITY[nat]) ? PAST_CLUBS_BY_NATIONALITY[nat] : fallbackPool;
 
-  let candidates = basePool.filter(name => name && !excludeSet.has(name));
+  let candidates = basePool.filter(isAllowedCandidate);
   if (candidates.length === 0) {
-    candidates = fallbackPool.filter(name => name && !excludeSet.has(name));
+    candidates = fallbackPool.filter(isAllowedCandidate);
+  }
+  if (candidates.length === 0) {
+    candidates = basePool.filter(name => name && !excludeSet.has(name));
   }
   if (candidates.length === 0) {
     candidates = basePool.length > 0 ? basePool : ['ロンドン・B'];

@@ -3284,6 +3284,36 @@ const DERBY_MATCHUPS = [
   { a: 'c03', b: 'c16', key: 'east_lancashire_derby', label: 'イーストランカシャー・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.15, fanWinMult: 1.7 }
 ];
 
+// 欧州・南米・各国の宿敵（禁断の移籍）クラブ名ペア定義（イングランドは上記 DERBY_MATCHUPS とも自動連携）
+const FORBIDDEN_RIVAL_CLUB_PAIRS = [
+  // スペイン
+  ['レアルマドリード W', 'バルセロナ G'],
+  ['レアルマドリード W', 'アトレティコ R'],
+  ['バルセロナ G', 'エスパニョール B'],
+  ['セビージャ W', 'ベティス G'],
+  // イタリア
+  ['インテル B', 'ミラン R'],
+  ['インテル B', 'ユヴェントス W'],
+  ['ローマ R', 'ラツィオ S'],
+  // ドイツ
+  ['バイエルン R', 'ドルトムント Y'],
+  // フランス
+  ['パリ B', 'マルセイユ S'],
+  ['リヨン W', 'サンテティエンヌ G'],
+  // その他欧州
+  ['アヤックス W', 'フェイエノールト R'],
+  ['ベンフィカ R', 'ポルト B'],
+  ['ベンフィカ R', 'スポルティング G'],
+  ['セルティック G', 'レンジャーズ B'],
+  ['ガラタサライ Y', 'フェネルバフチェ Y'],
+  ['ガラタサライ Y', 'ベシクタシュ K'],
+  ['フェネルバフチェ Y', 'ベシクタシュ K'],
+  // 南米
+  ['ボカ B', 'リーベル W'],
+  ['サンパウロ R', 'サントス W'],
+  ['フラメンゴ R', 'サンパウロ R']
+];
+
 const SNS_ACCOUNT_POOLS = {
   fan: [
     { displayName: 'もち', handle: '@mochi_92', persona: 'passionate', avatar: { skin: '#f1c27d', hair: '#5a3825', hairStyle: 'beanie', accessory: 'scarf', shirtMode: 'club', bg: '#1e293b' } },
