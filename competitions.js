@@ -3338,7 +3338,7 @@ function renderChampionshipStandingsHtml() {
     html += `
       <tr class="${zoneClass}">
         <td class="col-rank"><span class="${rankBadgeClass}">${rank}</span></td>
-        <td class="col-team"><span class="team-cell-wrap">${emblemSvg}<span class="team-name-text">${c.name}</span></span></td>
+        <td class="col-team"><span class="team-cell-wrap club-link-trigger" data-open-club-id="${c.id}" data-open-club-name="${c.name}">${emblemSvg}<span class="team-name-text">${c.name}</span></span></td>
         <td class="col-num col-played">${c.played || 0}</td>
         <td class="col-num col-won">${c.won || 0}</td>
         <td class="col-num col-drawn">${c.drawn || 0}</td>
@@ -3412,7 +3412,7 @@ function renderEuroLeaguePhaseStandingsHtml(compKey) {
     html += `
       <tr class="${rowClass}">
         <td class="col-rank"><span class="${rankBadgeClass}">${rank}</span></td>
-        <td class="col-team"><span class="team-cell-wrap">${emblemSvg}<span class="team-name-text">${c.name}</span></span></td>
+        <td class="col-team"><span class="team-cell-wrap club-link-trigger" data-open-club-id="${c.id}" data-open-club-name="${c.name}">${emblemSvg}<span class="team-name-text">${c.name}</span></span></td>
         <td class="col-num col-played">${c.played || 0}</td>
         <td class="col-num col-won">${c.won || 0}</td>
         <td class="col-num col-drawn">${c.drawn || 0}</td>

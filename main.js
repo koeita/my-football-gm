@@ -14192,7 +14192,7 @@ function renderStandings() {
           return `
             <tr class="${rowClass}">
               <td class="col-rank"><span class="rank-cell-inner"><span class="${rankBadgeClass}">${rank}</span>${rankDeltaHtml}</span></td>
-              <td class="col-team"><span class="team-cell-wrap">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-main"><span class="team-name-text">${club.name}</span>${formDots}</span></span></td>
+              <td class="col-team"><span class="team-cell-wrap club-link-trigger" data-open-club-id="${club.id}">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-main"><span class="team-name-text">${club.name}</span>${formDots}</span></span></td>
               <td class="col-num col-played">${club.played}</td>
               <td class="col-num col-won">${club.won}</td>
               <td class="col-num col-drawn">${club.drawn}</td>
@@ -14256,7 +14256,7 @@ function renderStandings() {
           return `
             <tr class="${rowClass}">
               <td class="col-rank"><span class="rank-cell-inner"><span class="${rankBadgeClass}">${rank}</span>${rankDeltaHtml}</span></td>
-              <td class="col-team"><span class="team-cell-wrap">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-main"><span class="team-name-text">${club.name}</span>${formDots}</span></span></td>
+              <td class="col-team"><span class="team-cell-wrap club-link-trigger" data-open-club-id="${club.id}">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-main"><span class="team-name-text">${club.name}</span>${formDots}</span></span></td>
               <td class="col-num col-played">${club.played || 0}</td>
               <td class="col-num col-won">${club.won || 0}</td>
               <td class="col-num col-drawn">${club.drawn || 0}</td>
@@ -15955,6 +15955,7 @@ function renderRoster() {
         <td class="col-num">${moraleCellHtml}</td>
         <td class="col-num">${formCellHtml}</td>
         <td class="col-num ${contractClass}">${contractText}</td>
+        <td class="col-num mono" style="white-space:nowrap;"><strong>${formatMoney(typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(p) : 0)}</strong></td>
         <td class="col-num mono" title="年間総給与: ${formatMoney(p.salary)}">
           <strong>${formatWage(p.wage || Math.round(p.salary / 52))}</strong><br>
           <span class="text-muted" style="font-size:10px;">(${formatMoney(p.salary)})</span>
@@ -16245,7 +16246,7 @@ function renderShortlist() {
           </button>
           ${preContractBadge}${freeBadge}${bargainBadge}${failedBadge}${offerStatusBadge}
         </td>
-        <td class="col-team" title="${clubName}"><span class="team-cell-wrap">${getClubEmblemSvg(ctx.club || clubName, 18, 'market-club-emblem')}<span class="team-name-text">${clubName}</span></span></td>
+        <td class="col-team" title="${clubName}"><span class="team-cell-wrap ${!isFree ? 'club-link-trigger' : ''}" ${!isFree ? `data-open-club-id="${(ctx.club && ctx.club.id) || ''}" data-open-club-name="${clubName}"` : ''}>${getClubEmblemSvg(ctx.club || clubName, 18, 'market-club-emblem')}<span class="team-name-text">${clubName}</span></span></td>
         <td class="col-num">${p.age}歳</td>
         <td class="col-num">${footBadge}</td>
         <td class="col-num">${scoutView.isScouted
@@ -17211,7 +17212,7 @@ function renderMarket() {
           </button>
           ${preContractBadge}${freeBadge}${euroBadge}${d2Badge}${bargainBadge}${myClubBadge}${failedBadge}
         </td>
-        <td class="col-team" title="${c.name}"><span class="team-cell-wrap">${getClubEmblemSvg(c, 18, 'market-club-emblem')}<span class="team-name-text">${c.name}</span></span></td>
+        <td class="col-team" title="${c.name}"><span class="team-cell-wrap ${!p.isFreeAgent ? 'club-link-trigger' : ''}" ${!p.isFreeAgent ? `data-open-club-id="${c.id || ''}" data-open-club-name="${c.name}"` : ''}>${getClubEmblemSvg(c, 18, 'market-club-emblem')}<span class="team-name-text">${c.name}</span></span></td>
         <td class="col-num">${p.age}歳</td>
         <td class="col-num">${footBadge}</td>
         <td class="col-num">${scoutView.isScouted
@@ -21554,7 +21555,13 @@ function openPlayerProfileModal(playerId) {
   }
 
   const clubLabelEl = document.getElementById('profile-club-label');
-  if (clubLabelEl) clubLabelEl.innerHTML = `${getClubEmblemSvg(ctx.club || clubName, 17, 'profile-club-emblem')}<span>${clubDisplayLabel}</span>`;
+  if (clubLabelEl) {
+    const canOpenProfileClub = !isFreeAgentPlayer && clubName && !String(clubName).includes('無所属');
+    const profileClubId = (ctx.club && ctx.club.id) || p.euroClubId || p.clubId || '';
+    clubLabelEl.innerHTML = canOpenProfileClub
+      ? `<span class="club-link-trigger" data-open-club-id="${profileClubId}" data-open-club-name="${clubName}" style="display:inline-flex;align-items:center;gap:5px;">${getClubEmblemSvg(ctx.club || clubName, 17, 'profile-club-emblem')}<span>${clubDisplayLabel}</span></span>`
+      : `${getClubEmblemSvg(ctx.club || clubName, 17, 'profile-club-emblem')}<span>${clubDisplayLabel}</span>`;
+  }
 
   ensurePlayerProficiencies(p);
   const mains = Array.isArray(p.mainPositions) && p.mainPositions.length > 0
@@ -22179,7 +22186,7 @@ function openPlayerProfileModal(playerId) {
                 <div class="profile-fit-row"><span class="text-muted">国籍</span><span class="mono" style="display:inline-flex;align-items:center;gap:6px;"><strong>${nationalityDisplay}</strong></span></div>
                 <div class="profile-fit-row"><span class="text-muted">生年・年齢</span><span class="mono"><strong>${birthYear}年 (${p.age}歳)</strong></span></div>
                 <div class="profile-fit-row"><span class="text-muted">身長・利き足</span><span class="mono" style="display:inline-flex;align-items:center;gap:6px;"><strong>${heightText}</strong> / ${formatFootBadge(p)}</span></div>
-                <div class="profile-fit-row"><span class="text-muted">所属・背番号</span><span class="mono"><strong>${clubDisplayLabel} (${squadNumText})</strong></span></div>
+                <div class="profile-fit-row"><span class="text-muted">所属・背番号</span><span class="mono"><strong class="${!isFreeAgentPlayer ? 'club-link-trigger' : ''}" ${!isFreeAgentPlayer ? `data-open-club-id="${(ctx.club && ctx.club.id) || p.euroClubId || p.clubId || ''}" data-open-club-name="${clubName}"` : ''}>${clubDisplayLabel}</strong> (${squadNumText})</span></div>
               </div>
             </div>
           </div>
@@ -22410,6 +22417,647 @@ function closePlayerProfileModal() {
     setTimeout(restoreScrollPos, 60);
   }
 }
+
+// ==========================================================================
+// クラブ詳細モーダル（国内4部92クラブ・欧州主要152クラブ共通）
+// ==========================================================================
+let _activeClubDetailContext = null;
+let _activeClubDetailTab = 'lineup';
+let _activeClubDetailSquadSort = 'pos';
+
+function resolveClubDetailData(clubIdOrName) {
+  if (!clubIdOrName) return null;
+  const query = String(clubIdOrName).trim();
+  if (!query || query.includes('無所属') || query.includes('Free Agent')) return null;
+
+  const allDomestic = typeof getAllManagedLeagueClubs === 'function'
+    ? getAllManagedLeagueClubs()
+    : (Array.isArray(gameState.clubs) ? gameState.clubs : []);
+
+  const domClub = allDomestic.find(c => c && (c.id === query || c.name === query));
+  if (domClub) {
+    const divKey = typeof getClubDivision === 'function' ? getClubDivision(domClub) : 'd1';
+    const divMeta = typeof getDivisionMeta === 'function' ? getDivisionMeta(divKey) : null;
+    const leagueLabel = (divMeta && divMeta.code) || divKey.toUpperCase();
+    const divClubs = allDomestic.filter(c => c && (typeof getClubDivision === 'function' ? getClubDivision(c) : 'd1') === divKey);
+    const sortedDiv = [...divClubs].sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.gd || 0) - (a.gd || 0) || (b.gf || 0) - (a.gf || 0));
+    const rankIdx = sortedDiv.findIndex(c => c.id === domClub.id);
+    const rank = rankIdx >= 0 ? (rankIdx + 1) : null;
+
+    const activePlayers = (domClub.players || []).filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+    const formKey = (domClub.formation && typeof FORMATIONS !== 'undefined' && FORMATIONS[domClub.formation]) ? domClub.formation : '4-3-3';
+    const formationObj = (typeof FORMATIONS !== 'undefined' && FORMATIONS[formKey]) ? FORMATIONS[formKey] : null;
+
+    // スタメン11名の解決（assignedPos / slotIndex 優先、不足時は自動補完）
+    let starters = activePlayers.filter(p => p.isStarter);
+    if (starters.length < 11) {
+      const rest = activePlayers.filter(p => !p.isStarter).sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a));
+      starters = [...starters, ...rest.slice(0, Math.max(0, 11 - starters.length))];
+    }
+    starters = starters.slice(0, 11);
+
+    const rawTacKey = domClub.tactic || domClub.tacticalStyle || 'possession';
+    const normTacKey = typeof normalizeTacticKey === 'function' ? normalizeTacticKey(rawTacKey) : rawTacKey;
+    const tacticDef = (typeof TACTICS_DEFINITIONS !== 'undefined' && TACTICS_DEFINITIONS[normTacKey]) ? TACTICS_DEFINITIONS[normTacKey] : null;
+    const recentForm = (domClub.played || 0) > 0 && typeof getClubRecentFormResults === 'function'
+      ? getClubRecentFormResults(domClub, 5)
+      : [];
+
+    // 直近5試合結果の抽出（自リーグの日程から）
+    const recentMatches = [];
+    const scheduleSrc = divKey === 'd1'
+      ? (gameState.schedule || [])
+      : ((gameState.lowerDivisions && gameState.lowerDivisions[divKey] && gameState.lowerDivisions[divKey].schedule) || []);
+    if (Array.isArray(scheduleSrc)) {
+      for (const round of scheduleSrc) {
+        if (!Array.isArray(round)) continue;
+        for (const m of round) {
+          if (!m || !m.played) continue;
+          if (m.homeId === domClub.id || m.awayId === domClub.id) {
+            const isHome = m.homeId === domClub.id;
+            const oppId = isHome ? m.awayId : m.homeId;
+            const oppClub = allDomestic.find(c => c && c.id === oppId);
+            const gf = isHome ? (m.homeScore ?? 0) : (m.awayScore ?? 0);
+            const ga = isHome ? (m.awayScore ?? 0) : (m.homeScore ?? 0);
+            const res = gf > ga ? 'W' : (gf === ga ? 'D' : 'L');
+            recentMatches.push({
+              week: m.week || 0,
+              isHome,
+              oppId,
+              oppName: oppClub ? oppClub.name : '対戦相手',
+              score: `${gf} - ${ga}`,
+              result: res
+            });
+          }
+        }
+      }
+    }
+
+    return _buildUnifiedClubSummary({
+      id: domClub.id,
+      name: domClub.name,
+      leagueLabel,
+      countryLabel: 'イングランド',
+      isPlayer: Boolean(domClub.isPlayer),
+      isEuropean: false,
+      clubObj: domClub,
+      players: activePlayers,
+      starters,
+      formationKey: formKey,
+      formationObj,
+      tacticalStyleLabel: (tacticDef && tacticDef.name) || 'ポゼッション（ショートパス主導）',
+      managerName: (domClub.manager && domClub.manager.name) || null,
+      rankText: rank ? `${rank}位 · ${domClub.pts || 0}pt` : '',
+      recentForm,
+      leagueStats: {
+        rank,
+        played: domClub.played || 0,
+        won: domClub.won || 0,
+        drawn: domClub.drawn || 0,
+        lost: domClub.lost || 0,
+        gf: domClub.gf || 0,
+        ga: domClub.ga || 0,
+        gd: domClub.gd || 0,
+        pts: domClub.pts || 0
+      },
+      recentMatches: recentMatches.slice(-6).reverse()
+    });
+  }
+
+  // 欧州主要クラブ（152クラブ）の解決
+  const euroDefs = typeof getEuropeanMajorClubDefinitions === 'function' ? getEuropeanMajorClubDefinitions() : [];
+  const euroDef = euroDefs.find(c => c && (c.id === query || c.name === query));
+  if (euroDef) {
+    const euroPlayers = (Array.isArray(gameState.euroTransferList) ? gameState.euroTransferList : [])
+      .filter(p => p && !p.isRetired && (p.euroClubId === euroDef.id || p.clubId === euroDef.id));
+
+    const countryCode = euroDef.country || 'EUR';
+    const countryName = typeof formatForeignClubCountryLabel === 'function'
+      ? formatForeignClubCountryLabel(countryCode)
+      : countryCode;
+    const leagueLabel = `${countryCode}-D1`;
+
+    // 決定論的フォーメーション選択
+    const formKeys = ['4-3-3', '4-2-3-1', '4-4-2', '3-5-2'];
+    let fHash = 0;
+    for (let i = 0; i < euroDef.id.length; i++) fHash = (fHash * 31 + euroDef.id.charCodeAt(i)) >>> 0;
+    const formKey = formKeys[fHash % formKeys.length];
+    const formationObj = (typeof FORMATIONS !== 'undefined' && FORMATIONS[formKey]) ? FORMATIONS[formKey] : null;
+
+    // フォーメーションのスロットに最適選手11名を自動配置
+    const starters = _pickBestElevenForSlots(euroPlayers, formationObj);
+
+    // 欧州大会（ECT / EPC / ECS）の戦績があれば取得
+    let euroCompStats = null;
+    if (gameState.competitions) {
+      for (const [compKey, compCode] of [['championsCup', 'ECT'], ['europaCup', 'EPC'], ['conferenceCup', 'ECS']]) {
+        const comp = gameState.competitions[compKey];
+        if (comp && Array.isArray(comp.participants)) {
+          const sortedParts = [...comp.participants].sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.gd || 0) - (a.gd || 0) || (b.gf || 0) - (a.gf || 0));
+          const idx = sortedParts.findIndex(st => st && (st.id === euroDef.id || st.name === euroDef.name));
+          if (idx >= 0) {
+            const st = sortedParts[idx];
+            euroCompStats = {
+              compCode,
+              rank: idx + 1,
+              played: st.played || 0,
+              won: st.won || 0,
+              drawn: st.drawn || 0,
+              lost: st.lost || 0,
+              gf: st.gf || 0,
+              ga: st.ga || 0,
+              gd: (st.gf || 0) - (st.ga || 0),
+              pts: st.pts || 0
+            };
+            break;
+          }
+        }
+      }
+    }
+
+    const euroTacKeys = ['possession', 'gegenpress', 'counter', 'wingplay', 'parkthebus'];
+    const euroTacKey = (euroDef.tactic && typeof TACTICS_DEFINITIONS !== 'undefined' && TACTICS_DEFINITIONS[euroDef.tactic])
+      ? euroDef.tactic
+      : euroTacKeys[(fHash >>> 3) % euroTacKeys.length];
+    const tacticalStyleLabel = (typeof TACTICS_DEFINITIONS !== 'undefined' && TACTICS_DEFINITIONS[euroTacKey] && TACTICS_DEFINITIONS[euroTacKey].name)
+      ? TACTICS_DEFINITIONS[euroTacKey].name
+      : 'ポゼッション（ショートパス主導）';
+
+    return _buildUnifiedClubSummary({
+      id: euroDef.id,
+      name: euroDef.name,
+      leagueLabel,
+      countryLabel: countryName,
+      isPlayer: false,
+      isEuropean: true,
+      clubObj: euroDef,
+      players: euroPlayers,
+      starters,
+      formationKey: formKey,
+      formationObj,
+      tacticalStyleLabel,
+      managerName: null,
+      rankText: euroCompStats ? `${euroCompStats.compCode} ${euroCompStats.rank}位 · ${euroCompStats.pts}pt` : countryName,
+      recentForm: [],
+      leagueStats: euroCompStats,
+      recentMatches: []
+    });
+  }
+
+  return null;
+}
+
+function _pickBestElevenForSlots(players, formationObj) {
+  if (!Array.isArray(players) || players.length === 0) return [];
+  const slots = (formationObj && Array.isArray(formationObj.slots)) ? formationObj.slots : [];
+  if (slots.length === 0) {
+    return [...players].sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a)).slice(0, 11);
+  }
+  const used = new Set();
+  const picked = [];
+  for (const slot of slots) {
+    let best = null;
+    let bestScore = -1;
+    for (const p of players) {
+      if (!p || used.has(p.id)) continue;
+      const ovr = getPlayerOverallRating(p);
+      const fit = typeof getPositionFitFactor === 'function' ? getPositionFitFactor(p, slot.pos) : ((p.primaryPosition || p.pos) === slot.pos ? 1.0 : 0.8);
+      const isGkSlot = slot.pos === 'GK';
+      const isGkPlayer = (p.primaryPosition || p.pos) === 'GK';
+      if (isGkSlot && !isGkPlayer) continue;
+      if (!isGkSlot && isGkPlayer) continue;
+      const sc = ovr * fit;
+      if (sc > bestScore) {
+        bestScore = sc;
+        best = p;
+      }
+    }
+    if (!best) {
+      best = players.find(p => p && !used.has(p.id)) || null;
+    }
+    if (best) {
+      used.add(best.id);
+      picked.push({ player: best, slot });
+    }
+  }
+  return picked;
+}
+
+function _buildUnifiedClubSummary(raw) {
+  const players = raw.players || [];
+  const totalVal = players.reduce((s, p) => s + (typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(p) : 0), 0);
+  const avgAge = players.length > 0
+    ? (players.reduce((s, p) => s + (p.age || 24), 0) / players.length).toFixed(1)
+    : '-';
+
+  // スターター形式を { player, slot } 配列に正規化
+  let slottedStarters = [];
+  const slots = (raw.formationObj && Array.isArray(raw.formationObj.slots)) ? raw.formationObj.slots : [];
+  if (raw.starters.length > 0 && raw.starters[0] && raw.starters[0].slot) {
+    slottedStarters = raw.starters;
+  } else {
+    slottedStarters = _pickBestElevenForSlots(raw.starters.length >= 11 ? raw.starters : players, raw.formationObj);
+  }
+
+  const starterPlayers = slottedStarters.map(x => x.player).filter(Boolean);
+  const calcGroupAvg = (posFilter) => {
+    const grp = starterPlayers.filter(p => posFilter(p.primaryPosition || p.pos || 'CM'));
+    const src = grp.length > 0 ? grp : starterPlayers;
+    if (src.length === 0) return (raw.clubObj && raw.clubObj.basePower) || 70;
+    return Math.round(src.reduce((s, p) => s + getPlayerOverallRating(p), 0) / src.length);
+  };
+  const overallAvg = starterPlayers.length > 0
+    ? Math.round(starterPlayers.reduce((s, p) => s + getPlayerOverallRating(p), 0) / starterPlayers.length)
+    : ((raw.clubObj && raw.clubObj.basePower) || 70);
+  const atkAvg = calcGroupAvg(pos => ['CF', 'ST', 'LW', 'RW', 'WG', 'AM', 'FW'].includes(pos));
+  const midAvg = calcGroupAvg(pos => ['CM', 'DM', 'AM', 'LM', 'RM', 'SM', 'MF'].includes(pos));
+  const defAvg = calcGroupAvg(pos => ['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB', 'SB', 'DF'].includes(pos));
+
+  return {
+    ...raw,
+    slottedStarters,
+    totalMarketValue: totalVal,
+    avgAge,
+    ovrSummary: { overall: overallAvg, atk: atkAvg, mid: midAvg, def: defAvg }
+  };
+}
+
+function _getClubDetailPlayerOvrDisplay(p, isMyClub) {
+  const realOvr = getPlayerOverallRating(p);
+  if (isMyClub) {
+    const tierCls = typeof getOvrTierClass === 'function' ? getOvrTierClass(realOvr) : '';
+    return { text: String(realOvr), sortVal: realOvr, tierCls, isScouted: true };
+  }
+  const sv = typeof getPlayerScoutedView === 'function' ? getPlayerScoutedView(p, false) : { isScouted: true, ovrMin: realOvr, ovrMax: realOvr };
+  if (sv && sv.isScouted) {
+    const tierCls = typeof getOvrTierClass === 'function' ? getOvrTierClass(realOvr) : '';
+    return { text: String(realOvr), sortVal: realOvr, tierCls, isScouted: true };
+  }
+  const minV = (sv && typeof sv.ovrMin === 'number') ? sv.ovrMin : Math.max(50, realOvr - 5);
+  const maxV = (sv && typeof sv.ovrMax === 'number') ? sv.ovrMax : Math.min(95, realOvr + 5);
+  const rangeHtml = typeof buildOvrRangeHtml === 'function' ? buildOvrRangeHtml(minV, maxV) : `${minV}~${maxV}`;
+  return {
+    text: rangeHtml,
+    sortVal: Math.round((minV + maxV) / 2),
+    tierCls: '',
+    isScouted: false
+  };
+}
+
+function renderClubDetailTabContent() {
+  const bodyEl = document.getElementById('club-detail-modal-body');
+  if (!bodyEl || !_activeClubDetailContext) return;
+  const ctx = _activeClubDetailContext;
+  const tab = _activeClubDetailTab || 'lineup';
+
+  const posOrderMap = { GK: 0, CB: 1, LB: 2, RB: 3, LWB: 4, RWB: 5, SB: 5, DF: 5, DM: 6, CM: 7, LM: 8, RM: 9, SM: 9, AM: 10, MF: 10, LW: 11, RW: 12, WG: 12, CF: 13, ST: 14, FW: 14 };
+
+  if (tab === 'lineup') {
+    const nodesHtml = ctx.slottedStarters.map(({ player, slot }) => {
+      if (!player || !slot) return '';
+      const ovrDisp = _getClubDetailPlayerOvrDisplay(player, ctx.isPlayer);
+      const shortName = String(player.name || '').split(' ').slice(-1)[0] || player.name;
+      const posColorCls = `pos-${slot.pos}`;
+      return `
+        <button type="button" class="club-detail-pitch-node" data-cd-player-id="${player.id}" style="left:${slot.x}%; top:${slot.y}%;" title="${player.name} (${slot.pos})">
+          <span class="cd-node-badge mono ${ovrDisp.tierCls}">${ovrDisp.isScouted ? ovrDisp.text : (player.squadNumber || '?')}</span>
+          <span class="cd-node-name">${shortName}</span>
+          <span class="cd-node-pos mono pos-inline ${posColorCls}">${slot.label || slot.pos}</span>
+        </button>
+      `;
+    }).join('');
+
+    bodyEl.innerHTML = `
+      <div class="club-detail-pitch-stage">
+        <svg class="club-detail-pitch-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <rect x="4" y="4" width="92" height="92" fill="none" stroke="#ffffff" stroke-width="0.6"/>
+          <line x1="4" y1="50" x2="96" y2="50" stroke="#ffffff" stroke-width="0.5"/>
+          <circle cx="50" cy="50" r="11" fill="none" stroke="#ffffff" stroke-width="0.5"/>
+          <rect x="26" y="4" width="48" height="15" fill="none" stroke="#ffffff" stroke-width="0.5"/>
+          <rect x="26" y="81" width="48" height="15" fill="none" stroke="#ffffff" stroke-width="0.5"/>
+        </svg>
+        ${nodesHtml}
+      </div>
+
+      <div class="cd-section-title">戦術・チーム概要</div>
+      <div class="cd-kv-grid">
+        <div class="cd-kv-row"><span class="cd-kv-label">フォーメーション</span><span class="cd-kv-val mono">${ctx.formationKey}</span></div>
+        <div class="cd-kv-row"><span class="cd-kv-label">戦術スタイル</span><span class="cd-kv-val">${ctx.tacticalStyleLabel}</span></div>
+        ${ctx.managerName ? `<div class="cd-kv-row"><span class="cd-kv-label">監督</span><span class="cd-kv-val">${ctx.managerName}</span></div>` : ''}
+        <div class="cd-kv-row"><span class="cd-kv-label">登録選手数</span><span class="cd-kv-val mono">${ctx.players.length}名</span></div>
+        <div class="cd-kv-row"><span class="cd-kv-label">平均年齢</span><span class="cd-kv-val mono">${ctx.avgAge}歳</span></div>
+        <div class="cd-kv-row"><span class="cd-kv-label">スカッド総市場価値</span><span class="cd-kv-val mono">${formatMoney(ctx.totalMarketValue)}</span></div>
+      </div>
+    `;
+  } else if (tab === 'squad') {
+    const sortKey = _activeClubDetailSquadSort || 'pos';
+    const sorted = [...ctx.players].sort((a, b) => {
+      if (sortKey === 'ovr') {
+        return _getClubDetailPlayerOvrDisplay(b, ctx.isPlayer).sortVal - _getClubDetailPlayerOvrDisplay(a, ctx.isPlayer).sortVal;
+      }
+      if (sortKey === 'val') {
+        return (calculatePlayerMarketValue(b) || 0) - (calculatePlayerMarketValue(a) || 0);
+      }
+      const pa = posOrderMap[a.primaryPosition || a.pos] ?? 99;
+      const pb = posOrderMap[b.primaryPosition || b.pos] ?? 99;
+      if (pa !== pb) return pa - pb;
+      return _getClubDetailPlayerOvrDisplay(b, ctx.isPlayer).sortVal - _getClubDetailPlayerOvrDisplay(a, ctx.isPlayer).sortVal;
+    });
+
+    const rowsHtml = sorted.map(p => {
+      const ovrDisp = _getClubDetailPlayerOvrDisplay(p, ctx.isPlayer);
+      const val = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(p) : 0;
+      const wageVal = p.wage || (p.salary ? Math.round(p.salary / 52) : 0);
+      const apps = p.appearances || 0;
+      const goals = p.goals || 0;
+      const avgRating = (apps > 0 && typeof p.totalRating === 'number' && p.totalRating > 0)
+        ? (p.totalRating / apps).toFixed(1)
+        : 'N/A';
+      const avgRatInfo = typeof getRatingTierInfo === 'function' ? getRatingTierInfo(avgRating) : { textClass: 'text-muted' };
+      const avatarHtml = typeof getPlayerAvatarHtml === 'function'
+        ? getPlayerAvatarHtml(p, ctx.clubObj, 'avatar-sm table-avatar')
+        : '';
+      const posHtml = typeof formatPlayerPositionsHtml === 'function'
+        ? formatPlayerPositionsHtml(p)
+        : `<span class="pos-inline pos-${p.primaryPosition || p.pos || 'CM'}">${p.primaryPosition || p.pos || 'CM'}</span>`;
+      const ovrBadgeHtml = ovrDisp.isScouted
+        ? `<span class="ovr-cell-badge ${ovrDisp.tierCls}">${ovrDisp.text}</span>`
+        : `<span class="ovr-cell-badge" style="white-space:nowrap;">${ovrDisp.text}</span>`;
+      const contractText = p.loanStatus?.isLoan ? 'レンタル中' : `${p.contractYears ?? 2}年`;
+      const contractCls = (!p.loanStatus?.isLoan && (p.contractYears ?? 2) <= 1) ? 'contract-expiring' : '';
+      return `
+        <tr class="cd-squad-row" data-cd-player-id="${p.id}">
+          <td class="col-pos">${posHtml}</td>
+          <td class="col-name">
+            <div class="roster-name-main">
+              <button type="button" class="player-name-link clickable-player-name" data-cd-player-id="${p.id}">
+                <span class="roster-avatar-wrap">${avatarHtml}</span><span class="roster-name-meta-row"><span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span></span> <span class="player-name-text">${p.name}</span>
+              </button>
+            </div>
+          </td>
+          <td class="col-num" style="white-space:nowrap;">${p.age || 22}歳</td>
+          <td class="col-num">${ovrBadgeHtml}</td>
+          <td class="col-num">${apps}</td>
+          <td class="col-num"><strong>${goals}</strong></td>
+          <td class="col-num ${avgRatInfo.textClass} font-bold">${avgRating}</td>
+          <td class="col-num ${contractCls}" style="white-space:nowrap;">${contractText}</td>
+          <td class="col-num mono" style="white-space:nowrap;"><strong>${formatMoney(val)}</strong></td>
+          <td class="col-num mono" style="white-space:nowrap;">${formatWage(wageVal)}</td>
+        </tr>
+      `;
+    }).join('');
+
+    bodyEl.innerHTML = `
+      <div class="cd-squad-controls">
+        <span class="mono">在籍 ${ctx.players.length}名</span>
+        <div class="cd-sort-btns">
+          <button type="button" class="cd-sort-btn ${sortKey === 'pos' ? 'active' : ''}" data-cd-sort="pos">ポジション</button>
+          <button type="button" class="cd-sort-btn ${sortKey === 'ovr' ? 'active' : ''}" data-cd-sort="ovr">OVR</button>
+          <button type="button" class="cd-sort-btn ${sortKey === 'val' ? 'active' : ''}" data-cd-sort="val">市場価値</button>
+        </div>
+      </div>
+      <div class="table-wrapper" style="overflow-x:auto;">
+        <table class="data-table roster-table cd-squad-table">
+          <thead>
+            <tr>
+              <th class="col-pos">適性</th>
+              <th class="col-name">選手名</th>
+              <th class="col-num">年齢</th>
+              <th class="col-num">OVR</th>
+              <th class="col-num">出場</th>
+              <th class="col-num">得点</th>
+              <th class="col-num">評価</th>
+              <th class="col-num">契約残</th>
+              <th class="col-num">市場価値</th>
+              <th class="col-num">週給</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml || '<tr><td colspan="10" class="text-muted">所属選手データがありません</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } else {
+    const ls = ctx.leagueStats;
+    const statsBlock = ls ? `
+      <div class="cd-section-title">${ls.compCode ? `${ls.compCode} 成績` : `${ctx.leagueLabel} リーグ戦績`}</div>
+      <div class="cd-kv-grid">
+        <div class="cd-kv-row"><span class="cd-kv-label">現在順位 / 勝点</span><span class="cd-kv-val mono">${ls.rank ? `${ls.rank}位` : '-'} / ${ls.pts}pt</span></div>
+        <div class="cd-kv-row"><span class="cd-kv-label">試合 / 勝 - 分 - 敗</span><span class="cd-kv-val mono">${ls.played}試合 (${ls.won}勝 ${ls.drawn}分 ${ls.lost}敗)</span></div>
+        <div class="cd-kv-row"><span class="cd-kv-label">得点 / 失点 / 得失点差</span><span class="cd-kv-val mono">${ls.gf} / ${ls.ga} (${ls.gd > 0 ? `+${ls.gd}` : ls.gd})</span></div>
+      </div>
+    ` : `
+      <div class="cd-section-title">${ctx.leagueLabel} 所属クラブ</div>
+      <div class="cd-kv-grid">
+        <div class="cd-kv-row"><span class="cd-kv-label">国・地域</span><span class="cd-kv-val">${ctx.countryLabel}</span></div>
+        <div class="cd-kv-row"><span class="cd-kv-label">クラブ総合力目安</span><span class="cd-kv-val mono">${ctx.ovrSummary.overall}</span></div>
+      </div>
+    `;
+
+    const topScorers = [...ctx.players].filter(p => (p.goals || 0) > 0).sort((a, b) => (b.goals || 0) - (a.goals || 0) || (b.assists || 0) - (a.assists || 0)).slice(0, 3);
+    const topAssists = [...ctx.players].filter(p => (p.assists || 0) > 0).sort((a, b) => (b.assists || 0) - (a.assists || 0) || (b.goals || 0) - (a.goals || 0)).slice(0, 3);
+    const buildLeaderRows = (list, labelFn) => list.length > 0
+      ? list.map((p, idx) => `
+          <div class="cd-flat-row cd-squad-row" data-cd-player-id="${p.id}">
+            <div class="cd-squad-left">
+              <span class="cd-squad-num mono">${idx + 1}</span>
+              <span class="cd-squad-pos mono pos-inline pos-${p.primaryPosition || p.pos || 'CM'}">${p.primaryPosition || p.pos || 'CM'}</span>
+              <span class="cd-squad-name">${p.name}</span>
+            </div>
+            <span class="cd-kv-val mono">${labelFn(p)}</span>
+          </div>
+        `).join('')
+      : '<div class="cd-flat-row text-muted" style="font-size:12px;">今季記録なし</div>';
+
+    const recentHtml = ctx.recentMatches && ctx.recentMatches.length > 0 ? `
+      <div class="cd-section-title">直近の試合結果</div>
+      ${ctx.recentMatches.map(m => {
+        const resCls = m.result === 'W' ? 'accent-green' : (m.result === 'L' ? 'danger-red' : 'text-muted');
+        return `
+          <div class="cd-flat-row">
+            <span class="mono text-muted" style="font-size:11px;min-width:52px;">第${m.week}節 ${m.isHome ? 'H' : 'A'}</span>
+            <span class="cd-squad-name club-link-trigger" data-open-club-id="${m.oppId}" style="flex:1;padding:0 8px;">vs ${m.oppName}</span>
+            <span class="mono ${resCls}" style="font-weight:800;white-space:nowrap;">${m.score} (${m.result})</span>
+          </div>
+        `;
+      }).join('')}
+    ` : '';
+
+    bodyEl.innerHTML = `
+      ${statsBlock}
+      <div class="cd-section-title">チーム内 得点ランキング</div>
+      ${buildLeaderRows(topScorers, p => `${p.goals}G (${p.appearances || 0}試)`)}
+      <div class="cd-section-title">チーム内 アシストランキング</div>
+      ${buildLeaderRows(topAssists, p => `${p.assists}A (${p.appearances || 0}試)`)}
+      ${recentHtml}
+    `;
+  }
+
+  // タブ内の選手クリック・ソート切替イベント
+  bodyEl.querySelectorAll('[data-cd-player-id]').forEach(el => {
+    el.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const pid = el.getAttribute('data-cd-player-id');
+      if (pid && typeof openPlayerProfileModal === 'function') {
+        openPlayerProfileModal(pid);
+      }
+    });
+  });
+  bodyEl.querySelectorAll('[data-cd-sort]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      _activeClubDetailSquadSort = btn.getAttribute('data-cd-sort') || 'pos';
+      renderClubDetailTabContent();
+    });
+  });
+}
+
+function openClubDetailModal(clubIdOrName, initialTab = 'lineup') {
+  const ctx = resolveClubDetailData(clubIdOrName);
+  if (!ctx) return false;
+
+  // 選手詳細・マッチプレビューモーダルからクラブ名をクリックした場合は、元モーダルを閉じてスッキリ遷移
+  const profileModal = document.getElementById('player-profile-modal');
+  if (profileModal && !profileModal.classList.contains('hidden')) {
+    closePlayerProfileModal();
+  }
+  const previewModal = document.getElementById('fixture-preview-modal');
+  if (previewModal && !previewModal.classList.contains('hidden')) {
+    previewModal.classList.add('hidden');
+  }
+
+  _activeClubDetailContext = ctx;
+  _activeClubDetailTab = initialTab || 'lineup';
+
+  const modalEl = document.getElementById('club-detail-modal');
+  if (!modalEl) return false;
+
+  const leagueEl = document.getElementById('club-detail-league-label');
+  const rankEl = document.getElementById('club-detail-rank-inline');
+  const formEl = document.getElementById('club-detail-form-wrap');
+  const emblemEl = document.getElementById('club-detail-emblem-wrap');
+  const nameEl = document.getElementById('club-detail-name');
+  const metaEl = document.getElementById('club-detail-meta-row');
+  const ratingsEl = document.getElementById('club-detail-ratings-row');
+
+  if (leagueEl) leagueEl.textContent = ctx.leagueLabel;
+  if (rankEl) rankEl.textContent = ctx.rankText || '';
+  if (formEl) {
+    formEl.innerHTML = (ctx.recentForm && ctx.recentForm.length > 0 && typeof buildFormDotsHtml === 'function')
+      ? buildFormDotsHtml(ctx.recentForm, 'xs', 5)
+      : '';
+  }
+  if (emblemEl) {
+    emblemEl.innerHTML = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(ctx.clubObj, 48, 'club-detail-emblem') : '';
+  }
+  if (nameEl) nameEl.textContent = ctx.name;
+  if (metaEl) {
+    metaEl.innerHTML = `
+      <span>登録 <strong>${ctx.players.length}名</strong></span>
+      <span>平均 <strong>${ctx.avgAge}歳</strong></span>
+      <span>総市場価値 <strong>${formatMoney(ctx.totalMarketValue)}</strong></span>
+    `;
+  }
+  if (ratingsEl) {
+    const ov = ctx.ovrSummary;
+    const tCls = (v) => (typeof getOvrTierClass === 'function' ? getOvrTierClass(v) : '');
+    ratingsEl.innerHTML = `
+      <span class="cd-rate-item">総合 <strong class="${tCls(ov.overall)}">${ov.overall}</strong></span>
+      <span class="cd-rate-item">ATK <strong class="${tCls(ov.atk)}">${ov.atk}</strong></span>
+      <span class="cd-rate-item">MID <strong class="${tCls(ov.mid)}">${ov.mid}</strong></span>
+      <span class="cd-rate-item">DEF <strong class="${tCls(ov.def)}">${ov.def}</strong></span>
+    `;
+  }
+
+  // タブバーのアクティブ状態同期
+  const subnav = document.getElementById('club-detail-subnav-bar');
+  if (subnav) {
+    subnav.querySelectorAll('.profile-tab-btn').forEach(btn => {
+      const isAct = btn.getAttribute('data-club-tab') === _activeClubDetailTab;
+      btn.classList.toggle('active', isAct);
+      btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+    });
+  }
+
+  renderClubDetailTabContent();
+  modalEl.classList.remove('hidden');
+  const bodyEl = document.getElementById('club-detail-modal-body');
+  if (bodyEl) bodyEl.scrollTop = 0;
+  if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+  return true;
+}
+
+function closeClubDetailModal() {
+  const modalEl = document.getElementById('club-detail-modal');
+  if (modalEl) modalEl.classList.add('hidden');
+  _activeClubDetailContext = null;
+  const hasRemaining = document.querySelectorAll('.modal-overlay:not(.hidden), #gm-modal-overlay:not(.hidden)').length > 0;
+  if (!hasRemaining && typeof setBodyModalLock === 'function') {
+    setBodyModalLock(false);
+  }
+}
+
+// クラブ詳細モーダルのイベント・グローバルクリック委譲（[data-open-club-id] / [data-open-club-name]）
+(function initClubDetailModalBindings() {
+  if (typeof document === 'undefined' || !document.addEventListener) return;
+  document.addEventListener('click', (ev) => {
+    const target = ev.target;
+    if (!target || !target.closest) return;
+
+    const closeBtn = target.closest('#btn-close-club-detail-modal');
+    if (closeBtn) {
+      closeClubDetailModal();
+      return;
+    }
+
+    if (target.id === 'club-detail-modal') {
+      closeClubDetailModal();
+      return;
+    }
+
+    const tabBtn = target.closest('#club-detail-subnav-bar .profile-tab-btn');
+    if (tabBtn) {
+      const nextTab = tabBtn.getAttribute('data-club-tab');
+      if (nextTab) {
+        _activeClubDetailTab = nextTab;
+        const bar = document.getElementById('club-detail-subnav-bar');
+        if (bar) {
+          bar.querySelectorAll('.profile-tab-btn').forEach(b => {
+            const act = b === tabBtn;
+            b.classList.toggle('active', act);
+            b.setAttribute('aria-selected', act ? 'true' : 'false');
+          });
+        }
+        renderClubDetailTabContent();
+        const bodyEl = document.getElementById('club-detail-modal-body');
+        if (bodyEl) bodyEl.scrollTop = 0;
+      }
+      return;
+    }
+
+    const clubTrigger = target.closest('[data-open-club-id], [data-open-club-name]');
+    if (clubTrigger) {
+      const cid = clubTrigger.getAttribute('data-open-club-id');
+      const cname = clubTrigger.getAttribute('data-open-club-name');
+      const key = cid || cname;
+      if (key) {
+        ev.stopPropagation();
+        openClubDetailModal(key);
+      }
+    }
+  });
+
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') {
+      const profileModal = document.getElementById('player-profile-modal');
+      if (profileModal && !profileModal.classList.contains('hidden')) return;
+      const clubModal = document.getElementById('club-detail-modal');
+      if (clubModal && !clubModal.classList.contains('hidden')) {
+        closeClubDetailModal();
+      }
+    }
+  });
+})();
 
 let introClubFilter = 'all';
 let introLeagueMode = 'd1';
@@ -28552,7 +29200,7 @@ function renderFixtureScoutingModal({ titleText, match, playerClub, oppClub, isH
     <!-- クラブ対決カード -->
     <div class="scout-matchup-card">
       <div class="scout-team-col home" style="${scoutThemes.homeTheme.inlineVars || ''}">
-        <div class="scout-team-title-wrap">
+        <div class="scout-team-title-wrap club-link-trigger" data-open-club-id="${homeClubObj.id || ''}" data-open-club-name="${homeClubObj.name || ''}" title="${homeClubObj.name || ''} の詳細を表示">
           ${getClubEmblemSvg(homeClubObj, 28, 'scout-emblem')}
           <span class="scout-team-name mono ${homeTeamIsPlayer ? 'accent-green' : ''}" style="font-weight:800; font-size:16px; letter-spacing:0.05em;">
             ${getClubShortCode(homeClubObj)}
@@ -28570,7 +29218,7 @@ function renderFixtureScoutingModal({ titleText, match, playerClub, oppClub, isH
         <span class="mono" style="font-size:10.5px; color:#8a94a0;">${dateStr}</span>
       </div>
       <div class="scout-team-col away" style="${scoutThemes.awayTheme.inlineVars || ''}">
-        <div class="scout-team-title-wrap">
+        <div class="scout-team-title-wrap club-link-trigger" data-open-club-id="${awayClubObj.id || ''}" data-open-club-name="${awayClubObj.name || ''}" title="${awayClubObj.name || ''} の詳細を表示">
           <span class="scout-team-name mono ${awayTeamIsPlayer ? 'accent-green' : ''}" style="font-weight:800; font-size:16px; letter-spacing:0.05em;">
             ${getClubShortCode(awayClubObj)}
           </span>
