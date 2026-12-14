@@ -36167,10 +36167,17 @@ body::-webkit-scrollbar,
   border-radius: 0 !important;
   box-shadow: none !important;
   overflow: visible !important;
-  cursor: pointer;
+  cursor: pointer !important;
   z-index: 2;
-  touch-action: manipulation;
+  touch-action: pan-y !important;
   -webkit-tap-highlight-color: transparent;
+}
+
+#tactical-board-panel.is-fotmob-board #pitch-nodes-layer .pitch-node.tb-fotmob-node *,
+#tactical-board-panel.is-fotmob-board .tb-bench-grid-node,
+#tactical-board-panel.is-fotmob-board .tb-bench-grid-node * {
+  touch-action: pan-y !important;
+  cursor: pointer !important;
 }
 
 #tactical-board-panel.is-fotmob-board #pitch-nodes-layer .pitch-node.tb-fotmob-node:hover .cd-node-avatar-wrap {
@@ -36395,15 +36402,21 @@ body::-webkit-scrollbar,
 }
 
 @media (max-width: 768px) {
-  /* 旧ドラッグ＆ドロップ用スクロールロック・高さ固定を完全解除し、自然な縦スクロールに戻す */
-  html[data-roster-subtab="board"],
+  /* 旧ドラッグ＆ドロップ用スクロールロック・高さ固定を完全解除し、他タブと同一の自然な縦スクロールに戻す */
+  html[data-roster-subtab="board"] {
+    overflow-x: clip !important;
+    overflow-y: scroll !important;
+    height: auto !important;
+    touch-action: manipulation !important;
+  }
+
   body[data-active-tab="roster"][data-roster-subtab="board"] {
-    overflow-x: hidden !important;
-    overflow-y: auto !important;
+    overflow: visible !important;
+    overflow-x: visible !important;
+    overflow-y: visible !important;
     height: auto !important;
     min-height: 100% !important;
-    touch-action: pan-y !important;
-    -webkit-overflow-scrolling: touch !important;
+    touch-action: manipulation !important;
   }
 
   body[data-active-tab="roster"][data-roster-subtab="board"] .app-container {
@@ -36411,11 +36424,12 @@ body::-webkit-scrollbar,
     height: auto !important;
     min-height: 100dvh !important;
     max-height: none !important;
-    overflow: visible !important;
-    padding-top: calc(var(--header-total-h) + 6px) !important;
+    overflow-x: clip !important;
+    overflow-y: visible !important;
+    padding-top: calc(var(--header-total-h) + 8px) !important;
     padding-bottom: calc(var(--tab-nav-total-h, 76px) + var(--safe-bottom, 12px) + 24px) !important;
-    padding-left: 8px !important;
-    padding-right: 8px !important;
+    padding-left: 10px !important;
+    padding-right: 10px !important;
   }
 
   body[data-active-tab="roster"][data-roster-subtab="board"] #view-roster,
