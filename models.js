@@ -1375,16 +1375,16 @@ function generatePlayerName(nationality, usedNames) {
   const firstPool = natData.firstNames;
   const lastPool = natData.lastNames;
 
-  for (let attempt = 0; attempt < 150; attempt++) {
+  // 1. 通常の名＋姓（フルネーム単位での重複を回避。別クラブの同イニシャル異名は現実通り許容）
+  for (let attempt = 0; attempt < 120; attempt++) {
     const firstName = firstPool[randInt(0, firstPool.length - 1)];
     const lastName = lastPool[randInt(0, lastPool.length - 1)];
     const initial = firstName.charAt(0);
     const displayName = `${initial}. ${lastName}`;
     const fullName = `${firstName} ${lastName}`;
 
-    if (!usedNames || (!usedNames.has(displayName) && !usedNames.has(fullName))) {
+    if (!usedNames || !usedNames.has(fullName)) {
       if (usedNames) {
-        usedNames.add(displayName);
         usedNames.add(fullName);
       }
       return {
@@ -1397,21 +1397,43 @@ function generatePlayerName(nationality, usedNames) {
     }
   }
 
-  // 150回以上重複した際のフォールバック
+  // 2. プール飽和時のフォールバック：数字は付けず複合姓（ハイフン繋ぎ）で自然な名前を生成
+  for (let attempt = 0; attempt < 80; attempt++) {
+    const firstName = firstPool[randInt(0, firstPool.length - 1)];
+    const lastA = lastPool[randInt(0, lastPool.length - 1)];
+    const lastB = lastPool[randInt(0, lastPool.length - 1)];
+    if (lastA === lastB) continue;
+    const compoundLast = `${lastA}-${lastB}`;
+    const displayName = `${firstName.charAt(0)}. ${compoundLast}`;
+    const fullName = `${firstName} ${compoundLast}`;
+    if (!usedNames || !usedNames.has(fullName)) {
+      if (usedNames) {
+        usedNames.add(fullName);
+      }
+      return {
+        displayName,
+        fullName,
+        firstName,
+        lastName: compoundLast,
+        nationality: natKey
+      };
+    }
+  }
+
+  // 3. 最終フォールバック：ミドルイニシャル付与（数字サフィックスは一切使用しない）
   const fName = firstPool[randInt(0, firstPool.length - 1)];
   const lName = lastPool[randInt(0, lastPool.length - 1)];
-  const suffix = randInt(2, 99);
-  const displayName = `${fName.charAt(0)}. ${lName} ${suffix}`;
-  const fullName = `${fName} ${lName} ${suffix}`;
+  const midInitial = firstPool[randInt(0, firstPool.length - 1)].charAt(0);
+  const displayName = `${fName.charAt(0)}.${midInitial}. ${lName}`;
+  const fullName = `${fName} ${midInitial}. ${lName}`;
   if (usedNames) {
-    usedNames.add(displayName);
     usedNames.add(fullName);
   }
   return {
     displayName,
     fullName,
-    firstName: fName,
-    lastName: `${lName} ${suffix}`,
+    firstName: `${fName} ${midInitial}.`,
+    lastName: lName,
     nationality: natKey
   };
 }
@@ -2231,9 +2253,81 @@ function capGeneratedPlayerOvr(player, maxOvr) {
 }
 
 /**
- * 選手の国籍およびID・名前から決定論的に前所属クラブ名を選出する（完全無所属・漢字色直訳の排除）
+ * 選手の国籍・実力ティア（elite / upper / mid_lower）およびID・名前から決定論的に前所属クラブ名を選出する
  */
-function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null) {
+function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null, options = {}) {
+  const tier = (options && options.tier) || 'mid_lower';
+  const excludeSet = new Set();
+  if (excludeClubName) excludeSet.add(excludeClubName);
+  if (options && options.excludeSet) {
+    for (const ex of options.excludeSet) {
+      if (ex) excludeSet.add(ex);
+    }
+  }
+  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (playerClub && playerClub.name && !(options && options.allowPlayerClub)) {
+    excludeSet.add(playerClub.name);
+  }
+
+  const seedStr = `${(player && player.id) || 'p'}_${(player && player.name) || 'player'}_${tier}_${seedOffset}`;
+  let hash = 2166136261;
+  for (let i = 0; i < seedStr.length; i++) {
+    hash ^= seedStr.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const absHash = Math.abs(hash);
+
+  const nat = player && player.nationality;
+  const engElite = (typeof CLUB_DEFINITIONS !== 'undefined' && Array.isArray(CLUB_DEFINITIONS))
+    ? CLUB_DEFINITIONS.filter(c => c && c.targetRank <= 6).map(c => c.name).filter(Boolean)
+    : ['マンチェスター S', 'リヴァプール R', 'アーセナル R', 'チェルシー B', 'マンチェスター R', 'トッテナム W'];
+  const engUpper = (typeof CLUB_DEFINITIONS !== 'undefined' && Array.isArray(CLUB_DEFINITIONS))
+    ? CLUB_DEFINITIONS.filter(c => c && c.targetRank >= 5 && c.targetRank <= 12).map(c => c.name).filter(Boolean)
+    : ['ニューカッスル K', 'アストンヴィラ C', 'ブライトン B', 'ウェストハム W'];
+
+  const euroDefs = (typeof getEuropeanMajorClubDefinitions === 'function')
+    ? getEuropeanMajorClubDefinitions()
+    : [];
+  const euroElite = euroDefs.length > 0
+    ? euroDefs.filter(c => c && (c.basePower || 0) >= 82).map(c => c.name).filter(Boolean)
+    : ['レアルマドリード W', 'バルセロナ G', 'アトレティコ R', 'インテル B', 'ミラン R', 'ユヴェントス W', 'ナポリ B', 'バイエルン R', 'レバークーゼン R', 'ドルトムント Y', 'ライプツィヒ R', 'パリ B', 'モナコ R', 'マルセイユ S'];
+  const euroUpper = euroDefs.length > 0
+    ? euroDefs.filter(c => c && (c.basePower || 0) >= 77 && (c.basePower || 0) <= 82).map(c => c.name).filter(Boolean)
+    : ['ソシエダ B', 'ビジャレアル Y', 'セビージャ W', 'ローマ R', 'ラツィオ S', 'フィオレンティーナ V', 'シュトゥットガルト W', 'フランクフルト K', 'リヨン W', 'リール R', 'アヤックス W', 'アイントホーフェン R', 'ベンフィカ R', 'ポルト B', 'スポルティング G'];
+
+  const natToCountryCode = {
+    England: 'ENG', Spain: 'ESP', Italy: 'ITA', Germany: 'GER', France: 'FRA',
+    Portugal: 'POR', Netherlands: 'NED', Belgium: 'BEL', Scotland: 'SCO', Turkey: 'TUR'
+  };
+  const natCode = nat ? natToCountryCode[nat] : null;
+
+  if (tier === 'elite') {
+    const allElite = [...new Set([...euroElite, ...engElite])];
+    const sameNatElite = natCode === 'ENG'
+      ? engElite
+      : (natCode && euroDefs.length > 0
+        ? euroDefs.filter(c => c && c.country === natCode && (c.basePower || 0) >= 81).map(c => c.name)
+        : []);
+    // ビッグクラブ渡り歩きは国際移籍も多いため、同国ビッグクラブ45% / 欧州全体ビッグクラブ55%のバランス
+    const useSameNat = sameNatElite.length > 0 && (absHash % 100) < 45;
+    let pool = (useSameNat ? sameNatElite : allElite).filter(n => n && !excludeSet.has(n));
+    if (pool.length === 0) pool = allElite.filter(n => n && !excludeSet.has(n));
+    if (pool.length > 0) return pool[absHash % pool.length];
+  }
+
+  if (tier === 'upper') {
+    const allUpper = [...new Set([...euroUpper, ...engUpper])];
+    const sameNatUpper = natCode === 'ENG'
+      ? engUpper
+      : (natCode && euroDefs.length > 0
+        ? euroDefs.filter(c => c && c.country === natCode && (c.basePower || 0) >= 75 && (c.basePower || 0) <= 82).map(c => c.name)
+        : []);
+    const useSameNat = sameNatUpper.length > 0 && (absHash % 100) < 55;
+    let pool = (useSameNat ? sameNatUpper : allUpper).filter(n => n && !excludeSet.has(n));
+    if (pool.length === 0) pool = allUpper.filter(n => n && !excludeSet.has(n));
+    if (pool.length > 0) return pool[absHash % pool.length];
+  }
+
   const fallbackEng = [
     'シェフィールド B', 'バーンリー C', 'ノリッジ Y', 'ワトフォード Y', 'ミドルズブラ R',
     'ウェストブロム B', 'プレストン W', 'ブリストル R', 'ストーク R', 'スウォンジー W',
@@ -2262,28 +2356,17 @@ function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null)
     Japan: ['東京 B', '横浜 B', '川崎 S', '大阪 B', '名古屋 R']
   };
 
-  const nat = player && player.nationality;
   const fallbackPool = ['コペンハーゲン W', 'スパルタプラハ M', 'セルティック G', 'ウィーン G', 'バーゼル R', ...engPool.slice(0, 6)];
   const basePool = (nat && PAST_CLUBS_BY_NATIONALITY[nat]) ? PAST_CLUBS_BY_NATIONALITY[nat] : fallbackPool;
 
-  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
-  const playerClubName = playerClub ? playerClub.name : null;
-
-  let candidates = basePool.filter(name => name && name !== excludeClubName && name !== playerClubName);
+  let candidates = basePool.filter(name => name && !excludeSet.has(name));
   if (candidates.length === 0) {
-    candidates = fallbackPool.filter(name => name && name !== excludeClubName && name !== playerClubName);
+    candidates = fallbackPool.filter(name => name && !excludeSet.has(name));
   }
   if (candidates.length === 0) {
     candidates = basePool.length > 0 ? basePool : ['ロンドン・B'];
   }
 
-  const seedStr = `${(player && player.id) || 'p'}_${(player && player.name) || 'player'}_${seedOffset}`;
-  let hash = 2166136261;
-  for (let i = 0; i < seedStr.length; i++) {
-    hash ^= seedStr.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  const absHash = Math.abs(hash);
   return candidates[absHash % candidates.length];
 }
 
@@ -5570,7 +5653,7 @@ function ensureClubRealismFields(club) {
               titleBonus: Math.round(((matched.titleBonus || 0) * spScaleMult) / 10) * 10
             }
           : matched;
-        club.sponsors[slotKey] = createSponsorContractFromTemplate(scaledTpl, slotKey);
+        club.sponsors[slotKey] = createSponsorContractFromTemplate(scaledTpl, slotKey, club);
       }
     }
   }
@@ -5586,7 +5669,7 @@ function ensureClubRealismFields(club) {
         titleBonus: Math.round((scale * 0.4) / 10) * 10,
         relegationPenaltyPct: 20,
         contractYears: 2
-      }, 'partners'));
+      }, 'partners', club));
     });
   }
   club.sponsor = club.sponsors.chest || null;
@@ -5608,8 +5691,117 @@ function ensureClubRealismFields(club) {
   autoAssignClubRoles(club);
 }
 
-function createSponsorContractFromTemplate(tpl, slotKey = 'chest') {
+/**
+ * 所属リーグ・目標順位・クラブ格に応じた現実的なスポンサー成果ボーナス条件（2段階）を返す
+ */
+function resolveClubSponsorBonusProfile(club) {
+  const clubDiv = club && club.isPlayer
+    ? (typeof getPlayerDivision === 'function' ? getPlayerDivision() : (club.division || 'd1'))
+    : (typeof getClubDivision === 'function' ? getClubDivision(club) : ((club && club.division) || 'd1'));
+  const targetRank = (club && club.boardExpectations && club.boardExpectations.targetRank)
+    || (club && club.targetRank)
+    || 10;
+  const rep = (club && club.reputation) || 4000;
+
+  if (clubDiv === 'd4') {
+    return {
+      bonus1Type: 'd4_top7',
+      bonus1Label: 'D4 PO圏内',
+      bonus2Type: 'd4_promote',
+      bonus2Label: 'D3昇格',
+      bonusPerkLabel: 'PO圏内・D3昇格ボーナス特化'
+    };
+  }
+  if (clubDiv === 'd3') {
+    return {
+      bonus1Type: 'd3_top6',
+      bonus1Label: 'D3 PO圏内',
+      bonus2Type: 'd3_promote',
+      bonus2Label: 'D2昇格',
+      bonusPerkLabel: 'PO圏内・D2昇格ボーナス特化'
+    };
+  }
+  if (clubDiv === 'd2') {
+    return {
+      bonus1Type: 'd2_top6',
+      bonus1Label: 'D2 PO圏内',
+      bonus2Type: 'd2_promote',
+      bonus2Label: 'D1昇格',
+      bonusPerkLabel: 'PO圏内・D1昇格ボーナス特化'
+    };
+  }
+  // ENG-D1：クラブ格・目標順位に応じて3区分
+  if (targetRank <= 6 || rep >= 5600) {
+    return {
+      bonus1Type: 'ect_qualify',
+      bonus1Label: 'ECT出場',
+      bonus2Type: 'd1_title',
+      bonus2Label: 'D1優勝',
+      bonusPerkLabel: 'ECT出場・D1優勝ボーナス特化'
+    };
+  }
+  if (targetRank <= 12 || rep >= 4000) {
+    return {
+      bonus1Type: 'd1_top8',
+      bonus1Label: 'D1トップ8',
+      bonus2Type: 'euro_qualify',
+      bonus2Label: '欧州大会出場',
+      bonusPerkLabel: 'トップ8・欧州出場ボーナス特化'
+    };
+  }
+  return {
+    bonus1Type: 'd1_stay',
+    bonus1Label: 'D1残留',
+    bonus2Type: 'd1_top10',
+    bonus2Label: 'D1トップ10',
+    bonusPerkLabel: '1部残留・トップ10ボーナス特化'
+  };
+}
+
+/**
+ * シーズン終了時にスポンサー契約の成果ボーナス達成を判定する
+ */
+function isSponsorBonusConditionMet(bonusType, club, ctx = {}) {
+  if (!bonusType || !club) return false;
+  const { d1Idx = -1, d2Idx = -1, d3Idx = -1, d4Idx = -1, ectQualifiedIds, euroQualifiedIds } = ctx;
+  switch (bonusType) {
+    case 'ect_qualify':
+      return Boolean(ectQualifiedIds && ectQualifiedIds.has(club.id));
+    case 'euro_qualify':
+      return Boolean(euroQualifiedIds && euroQualifiedIds.has(club.id));
+    case 'd1_title':
+      return d1Idx === 0;
+    case 'd1_top8':
+      return d1Idx >= 0 && d1Idx < 8;
+    case 'd1_top10':
+      return d1Idx >= 0 && d1Idx < 10;
+    case 'd1_stay':
+      return d1Idx >= 0 && d1Idx < 17;
+    case 'd2_top6':
+      return d2Idx >= 0 && d2Idx < 6;
+    case 'd2_promote':
+      return d2Idx >= 0 && d2Idx < 2;
+    case 'd3_top6':
+      return d3Idx >= 0 && d3Idx < 6;
+    case 'd3_promote':
+      return d3Idx >= 0 && d3Idx < 2;
+    case 'd4_top7':
+      return d4Idx >= 0 && d4Idx < 7;
+    case 'd4_promote':
+      return d4Idx >= 0 && d4Idx < 3;
+    default:
+      return false;
+  }
+}
+
+function createSponsorContractFromTemplate(tpl, slotKey = 'chest', club = null) {
   if (!tpl) return null;
+  const fallbackProf = club ? resolveClubSponsorBonusProfile(club) : {
+    bonus1Type: 'ect_qualify',
+    bonus1Label: 'ECT出場',
+    bonus2Type: 'd1_title',
+    bonus2Label: 'D1優勝'
+  };
   return {
     id: tpl.id || `sp_${slotKey}_${Date.now()}`,
     slot: slotKey,
@@ -5620,6 +5812,10 @@ function createSponsorContractFromTemplate(tpl, slotKey = 'chest') {
     signingBonus: tpl.signingBonus || 0,
     clBonus: tpl.clBonus || 0,
     titleBonus: tpl.titleBonus || 0,
+    bonus1Type: tpl.bonus1Type || fallbackProf.bonus1Type,
+    bonus1Label: tpl.bonus1Label || fallbackProf.bonus1Label,
+    bonus2Type: tpl.bonus2Type || fallbackProf.bonus2Type,
+    bonus2Label: tpl.bonus2Label || fallbackProf.bonus2Label,
     matchIncomeBonusPct: tpl.matchIncomeBonusPct || 0,
     relegationPenaltyPct: tpl.relegationPenaltyPct || 0,
     yearsRemaining: tpl.contractYears || randInt(1, 2),

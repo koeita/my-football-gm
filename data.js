@@ -2885,52 +2885,99 @@ const SQUAD_STATUS_LABELS = {
   prospect: '若手有望株'
 };
 
-// 胸スポンサー企業テンプレート（単位：£1K）
+// 胸スポンサー企業テンプレート（単位：£1K、全16社）
 const SPONSOR_TEMPLATES = [
   { id: 'sp_global_fin', name: 'Apex Global Bank', sector: '国際金融', tier: 'top', baseAnnual: 18000, clBonus: 5000, titleBonus: 7000, relegationPenaltyPct: 45, minReputation: 6800, contractYears: 2, perkLabel: '高額年俸・大型ボーナス型' },
   { id: 'sp_airways', name: 'Britannia Airways', sector: '航空', tier: 'top', baseAnnual: 15000, clBonus: 4500, titleBonus: 6000, relegationPenaltyPct: 40, minReputation: 6000, contractYears: 3, perkLabel: '3年長期安定契約' },
+  { id: 'sp_sovereign_air', name: 'Sovereign Jet', sector: '国際航空', tier: 'top', baseAnnual: 16800, clBonus: 4800, titleBonus: 6500, relegationPenaltyPct: 42, minReputation: 6200, contractYears: 2, perkLabel: 'グローバル露出・高水準年額' },
+  { id: 'sp_helios_semi', name: 'Helios Silicon', sector: '半導体', tier: 'top', baseAnnual: 15600, clBonus: 4600, titleBonus: 6200, relegationPenaltyPct: 38, minReputation: 5800, contractYears: 2, perkLabel: '次世代テック・高ボーナス型' },
   { id: 'sp_tech_core', name: 'Nexa Cloud Systems', sector: 'クラウドIT', tier: 'upper', baseAnnual: 10500, clBonus: 3500, titleBonus: 4500, relegationPenaltyPct: 35, minReputation: 4800, contractYears: 1, perkLabel: '1年短期・更新柔軟型' },
+  { id: 'sp_stratos_ai', name: 'Stratos Robotics', sector: 'AI・ロボティクス', tier: 'upper', baseAnnual: 11800, clBonus: 3800, titleBonus: 5000, relegationPenaltyPct: 35, minReputation: 5000, contractYears: 2, perkLabel: '成長市場・成果連動型' },
+  { id: 'sp_kronos_watch', name: 'Kronos Horology', sector: '高級時計', tier: 'upper', baseAnnual: 11200, clBonus: 3600, titleBonus: 4800, relegationPenaltyPct: 32, minReputation: 4600, contractYears: 3, perkLabel: 'ブランド価値重視・長期契約' },
+  { id: 'sp_veridian_ev', name: 'Veridian Motors', sector: 'EV自動車', tier: 'upper', baseAnnual: 9800, clBonus: 3200, titleBonus: 4200, relegationPenaltyPct: 30, minReputation: 4200, contractYears: 2, perkLabel: '電動モビリティ・堅実契約' },
   { id: 'sp_motors', name: 'Veloce Motors UK', sector: '自動車', tier: 'mid', baseAnnual: 7500, clBonus: 2500, titleBonus: 3500, relegationPenaltyPct: 30, minReputation: 3800, contractYears: 2, perkLabel: '中堅安定バランス型' },
   { id: 'sp_energy', name: 'NorthSea Energy', sector: 'エネルギー', tier: 'mid', baseAnnual: 5500, clBonus: 2000, titleBonus: 2500, relegationPenaltyPct: 25, minReputation: 2800, contractYears: 2, perkLabel: '降格減額緩やか' },
-  { id: 'sp_local_bet', name: 'Albion Heritage Co.', sector: '地域産業', tier: 'lower', baseAnnual: 3200, clBonus: 1200, titleBonus: 1800, relegationPenaltyPct: 15, minReputation: 1000, contractYears: 1, perkLabel: '1年短期・地域密着型' }
+  { id: 'sp_nordic_wind', name: 'Nordic Wind Power', sector: '再生可能エネルギー', tier: 'mid', baseAnnual: 6800, clBonus: 2200, titleBonus: 3100, relegationPenaltyPct: 22, minReputation: 3200, contractYears: 2, perkLabel: 'クリーン電力・安定年額' },
+  { id: 'sp_celtic_brew', name: 'Highland Craft Co.', sector: '飲料・食品', tier: 'mid', baseAnnual: 6200, clBonus: 2100, titleBonus: 2800, relegationPenaltyPct: 20, minReputation: 2600, contractYears: 2, perkLabel: '国内ファン向けプロモーション' },
+  { id: 'sp_local_bet', name: 'Albion Heritage Co.', sector: '地域産業', tier: 'lower', baseAnnual: 3200, clBonus: 1200, titleBonus: 1800, relegationPenaltyPct: 15, minReputation: 1000, contractYears: 1, perkLabel: '1年短期・地域密着型' },
+  { id: 'sp_oakwood_build', name: 'Oakwood Homes', sector: '住宅建設', tier: 'lower', baseAnnual: 3800, clBonus: 1300, titleBonus: 1900, relegationPenaltyPct: 15, minReputation: 1000, contractYears: 2, perkLabel: '地域インフラ・安定2年' },
+  { id: 'sp_thames_freight', name: 'Thames Freight', sector: '海運・物流', tier: 'lower', baseAnnual: 3500, clBonus: 1250, titleBonus: 1750, relegationPenaltyPct: 12, minReputation: 1000, contractYears: 1, perkLabel: '短期柔軟・降格耐性' },
+  { id: 'sp_britannia_steel', name: 'Midland Foundry', sector: '鉄鋼・製造', tier: 'lower', baseAnnual: 2900, clBonus: 1100, titleBonus: 1600, relegationPenaltyPct: 10, minReputation: 1000, contractYears: 2, perkLabel: '老舗製造業・堅実支援' }
 ];
 
-// 袖スポンサー企業テンプレート（単位：£1K）
+// 袖スポンサー企業テンプレート（単位：£1K、全15社）
 const SLEEVE_SPONSOR_TEMPLATES = [
   { id: 'slv_nova_tel', name: 'Nova Telecom', sector: '通信', tier: 'top', baseAnnual: 5800, clBonus: 1800, titleBonus: 2400, relegationPenaltyPct: 40, minReputation: 6600, contractYears: 2, perkLabel: '2年主力袖契約' },
+  { id: 'slv_aether_play', name: 'Aether Interactive', sector: 'ゲーム', tier: 'top', baseAnnual: 5500, clBonus: 1750, titleBonus: 2300, relegationPenaltyPct: 38, minReputation: 6000, contractYears: 2, perkLabel: '若年層リーチ・高成果型' },
+  { id: 'slv_orion_audio', name: 'Orion Acoustics', sector: 'オーディオ', tier: 'top', baseAnnual: 5200, clBonus: 1650, titleBonus: 2200, relegationPenaltyPct: 35, minReputation: 5600, contractYears: 2, perkLabel: 'プレミアム音響ブランド' },
   { id: 'slv_metro_pay', name: 'Metro Pay', sector: 'フィンテック', tier: 'upper', baseAnnual: 4600, clBonus: 1600, titleBonus: 2200, relegationPenaltyPct: 35, minReputation: 5200, contractYears: 1, perkLabel: '1年短期・高ボーナス型' },
+  { id: 'slv_cobalt_sec', name: 'Cobalt Cyber', sector: 'セキュリティ', tier: 'upper', baseAnnual: 4300, clBonus: 1450, titleBonus: 1950, relegationPenaltyPct: 30, minReputation: 4600, contractYears: 2, perkLabel: 'ITセキュリティ・安定契約' },
+  { id: 'slv_solaris_trav', name: 'Solaris Voyages', sector: '旅行・観光', tier: 'upper', baseAnnual: 3900, clBonus: 1300, titleBonus: 1800, relegationPenaltyPct: 28, minReputation: 4200, contractYears: 2, perkLabel: '欧州遠征タイアップ' },
   { id: 'slv_vanguard', name: 'Vanguard Sport', sector: 'スポーツ用品', tier: 'mid', baseAnnual: 3400, clBonus: 1100, titleBonus: 1600, relegationPenaltyPct: 30, minReputation: 4000, contractYears: 2, perkLabel: '安定2年契約' },
   { id: 'slv_sterling_log', name: 'Sterling Logistics', sector: '物流', tier: 'mid', baseAnnual: 2500, clBonus: 800, titleBonus: 1200, relegationPenaltyPct: 25, minReputation: 3000, contractYears: 2, perkLabel: '堅実バランス型' },
+  { id: 'slv_vertex_tire', name: 'Vertex Tyres', sector: 'タイヤ・部品', tier: 'mid', baseAnnual: 2900, clBonus: 950, titleBonus: 1350, relegationPenaltyPct: 24, minReputation: 3200, contractYears: 2, perkLabel: 'モーター系安定契約' },
+  { id: 'slv_prism_media', name: 'Prism Stream', sector: '動画配信', tier: 'mid', baseAnnual: 2700, clBonus: 900, titleBonus: 1300, relegationPenaltyPct: 22, minReputation: 2600, contractYears: 1, perkLabel: 'デジタル配信・短期更新' },
   { id: 'slv_harbor_brew', name: 'Harbor Brew Co.', sector: '飲料', tier: 'lower', baseAnnual: 1800, clBonus: 600, titleBonus: 900, relegationPenaltyPct: 20, minReputation: 1800, contractYears: 1, perkLabel: '1年短期契約' },
-  { id: 'slv_crown_wear', name: 'Crown Wear', sector: 'アパレル', tier: 'lower', baseAnnual: 1100, clBonus: 400, titleBonus: 600, relegationPenaltyPct: 10, minReputation: 1000, contractYears: 1, perkLabel: '降格影響軽微・1年契約' }
+  { id: 'slv_crown_wear', name: 'Crown Wear', sector: 'アパレル', tier: 'lower', baseAnnual: 1100, clBonus: 400, titleBonus: 600, relegationPenaltyPct: 10, minReputation: 1000, contractYears: 1, perkLabel: '降格影響軽微・1年契約' },
+  { id: 'slv_beacon_ins', name: 'Beacon Direct', sector: 'ダイレクト保険', tier: 'lower', baseAnnual: 1650, clBonus: 550, titleBonus: 800, relegationPenaltyPct: 15, minReputation: 1000, contractYears: 2, perkLabel: '堅実固定年額' },
+  { id: 'slv_atlas_tools', name: 'Atlas Hardware', sector: '工具・資材', tier: 'lower', baseAnnual: 1450, clBonus: 480, titleBonus: 720, relegationPenaltyPct: 12, minReputation: 1000, contractYears: 2, perkLabel: '地域工業パートナー' },
+  { id: 'slv_penny_express', name: 'RedLine Courier', sector: '宅配便', tier: 'lower', baseAnnual: 1300, clBonus: 420, titleBonus: 650, relegationPenaltyPct: 12, minReputation: 1000, contractYears: 1, perkLabel: '国内配送・1年短期' }
 ];
 
-// 練習場・公式パートナー企業テンプレート（単位：£1K）
+// 練習場パートナー企業テンプレート（単位：£1K、全14社）
 const TRAINING_SPONSOR_TEMPLATES = [
   { id: 'trn_apex_bio', name: 'Apex BioLab', sector: 'スポーツ科学', tier: 'top', baseAnnual: 4200, clBonus: 1200, titleBonus: 1800, relegationPenaltyPct: 35, minReputation: 6400, contractYears: 2, perkLabel: '練習場ネーミング権' },
+  { id: 'trn_helios_med', name: 'Helios Pharma', sector: '製薬・医療', tier: 'top', baseAnnual: 4000, clBonus: 1150, titleBonus: 1700, relegationPenaltyPct: 32, minReputation: 5800, contractYears: 3, perkLabel: 'メディカル連携・長期契約' },
   { id: 'trn_kinetix', name: 'Kinetix Tech', sector: 'データ解析', tier: 'upper', baseAnnual: 3300, clBonus: 1000, titleBonus: 1500, relegationPenaltyPct: 30, minReputation: 5000, contractYears: 1, perkLabel: '1年短期・更新柔軟型' },
+  { id: 'trn_synapse_ai', name: 'Synapse Motion', sector: '動作解析', tier: 'upper', baseAnnual: 3100, clBonus: 950, titleBonus: 1400, relegationPenaltyPct: 28, minReputation: 4400, contractYears: 2, perkLabel: 'トラッキング技術提携' },
+  { id: 'trn_cryo_peak', name: 'CryoPeak Recovery', sector: 'リカバリー機器', tier: 'upper', baseAnnual: 2850, clBonus: 900, titleBonus: 1300, relegationPenaltyPct: 26, minReputation: 4000, contractYears: 2, perkLabel: 'コンディショニング支援' },
   { id: 'trn_titan_nut', name: 'Titan Nutrition', sector: '栄養補助', tier: 'mid', baseAnnual: 2400, clBonus: 800, titleBonus: 1100, relegationPenaltyPct: 25, minReputation: 3800, contractYears: 2, perkLabel: '2年安定供給契約' },
   { id: 'trn_aegis_ins', name: 'Aegis Insurance', sector: '保険', tier: 'mid', baseAnnual: 1800, clBonus: 600, titleBonus: 800, relegationPenaltyPct: 20, minReputation: 2600, contractYears: 2, perkLabel: '堅実固定年額' },
+  { id: 'trn_vital_water', name: 'Glacier Springs', sector: 'ミネラル飲料', tier: 'mid', baseAnnual: 2150, clBonus: 700, titleBonus: 1000, relegationPenaltyPct: 20, minReputation: 3000, contractYears: 2, perkLabel: '公式飲料サプライヤー' },
+  { id: 'trn_form_fit', name: 'IronForm Gym', sector: 'フィットネス', tier: 'mid', baseAnnual: 1950, clBonus: 640, titleBonus: 920, relegationPenaltyPct: 18, minReputation: 2400, contractYears: 2, perkLabel: 'トレーニング設備提携' },
   { id: 'trn_pulse_hyd', name: 'Pulse Hydration', sector: '飲料', tier: 'lower', baseAnnual: 1300, clBonus: 400, titleBonus: 600, relegationPenaltyPct: 15, minReputation: 1600, contractYears: 1, perkLabel: '1年短期契約' },
-  { id: 'trn_midland', name: 'Midland Print', sector: '地域メディア', tier: 'lower', baseAnnual: 850, clBonus: 250, titleBonus: 400, relegationPenaltyPct: 10, minReputation: 1000, contractYears: 1, perkLabel: '地域パートナー・1年' }
+  { id: 'trn_midland', name: 'Midland Print', sector: '地域メディア', tier: 'lower', baseAnnual: 850, clBonus: 250, titleBonus: 400, relegationPenaltyPct: 10, minReputation: 1000, contractYears: 1, perkLabel: '地域パートナー・1年' },
+  { id: 'trn_green_turf', name: 'Albion Turf Care', sector: '芝生管理', tier: 'lower', baseAnnual: 1150, clBonus: 350, titleBonus: 520, relegationPenaltyPct: 12, minReputation: 1000, contractYears: 2, perkLabel: 'ピッチ整備パートナー' },
+  { id: 'trn_shire_med', name: 'Shire Sports Clinic', sector: '整形外科', tier: 'lower', baseAnnual: 1050, clBonus: 320, titleBonus: 480, relegationPenaltyPct: 10, minReputation: 1000, contractYears: 2, perkLabel: '地域医療サポート' },
+  { id: 'trn_county_uni', name: 'Mercia College', sector: '教育機関', tier: 'lower', baseAnnual: 950, clBonus: 290, titleBonus: 440, relegationPenaltyPct: 10, minReputation: 1000, contractYears: 2, perkLabel: 'アカデミー連携枠' }
 ];
 
-// スタジアムパートナー企業テンプレート（単位：£1K）
+// スタジアムパートナー企業テンプレート（単位：£1K、全14社）
 const STADIUM_SPONSOR_TEMPLATES = [
   { id: 'std_arena_grp', name: 'Crown Arena Group', sector: '不動産', tier: 'top', baseAnnual: 5200, clBonus: 1400, titleBonus: 2000, relegationPenaltyPct: 30, minReputation: 6400, contractYears: 3, perkLabel: '3年長期・命名権契約' },
+  { id: 'std_imperial_htl', name: 'Imperial Grand Hotels', sector: 'ホスピタリティ', tier: 'top', baseAnnual: 4900, clBonus: 1350, titleBonus: 1900, relegationPenaltyPct: 30, minReputation: 5800, contractYears: 3, perkLabel: 'VIPラウンジ提携・長期' },
   { id: 'std_skyline', name: 'Skyline Construction', sector: '建設', tier: 'upper', baseAnnual: 4000, clBonus: 1200, titleBonus: 1600, relegationPenaltyPct: 25, minReputation: 5000, contractYears: 2, perkLabel: '施設連携バランス型' },
+  { id: 'std_lumina_led', name: 'Lumina Display', sector: '電子看板', tier: 'upper', baseAnnual: 3800, clBonus: 1150, titleBonus: 1550, relegationPenaltyPct: 25, minReputation: 4600, contractYears: 2, perkLabel: 'LED広告ボード提携' },
+  { id: 'std_citadel_prop', name: 'Citadel Properties', sector: '都市開発', tier: 'upper', baseAnnual: 3500, clBonus: 1050, titleBonus: 1450, relegationPenaltyPct: 22, minReputation: 4200, contractYears: 3, perkLabel: '周辺再開発パートナー' },
   { id: 'std_transit', name: 'Albion Rail & Transit', sector: '交通', tier: 'mid', baseAnnual: 2900, clBonus: 800, titleBonus: 1200, relegationPenaltyPct: 20, minReputation: 3600, contractYears: 2, perkLabel: 'ホーム集客ブースト' },
   { id: 'std_royal_sec', name: 'Royal Guard Security', sector: '警備', tier: 'mid', baseAnnual: 2100, clBonus: 600, titleBonus: 900, relegationPenaltyPct: 15, minReputation: 2400, contractYears: 1, perkLabel: '1年短期・安定運営' },
-  { id: 'std_thames_est', name: 'Thames Estates', sector: '商業開発', tier: 'lower', baseAnnual: 1400, clBonus: 400, titleBonus: 600, relegationPenaltyPct: 10, minReputation: 1000, contractYears: 1, perkLabel: '地域商業連携' }
+  { id: 'std_metro_solar', name: 'SolarGrid UK', sector: '太陽光電力', tier: 'mid', baseAnnual: 2600, clBonus: 760, titleBonus: 1100, relegationPenaltyPct: 18, minReputation: 3000, contractYears: 2, perkLabel: 'スタジアム電力提携' },
+  { id: 'std_crown_cater', name: 'Savory Stadium Foods', sector: '飲食・ケータリング', tier: 'mid', baseAnnual: 2350, clBonus: 680, titleBonus: 980, relegationPenaltyPct: 16, minReputation: 2600, contractYears: 2, perkLabel: '場内売店タイアップ' },
+  { id: 'std_thames_est', name: 'Thames Estates', sector: '商業開発', tier: 'lower', baseAnnual: 1400, clBonus: 400, titleBonus: 600, relegationPenaltyPct: 10, minReputation: 1000, contractYears: 1, perkLabel: '地域商業連携' },
+  { id: 'std_civic_bus', name: 'County Coach Lines', sector: '地域バス', tier: 'lower', baseAnnual: 1300, clBonus: 380, titleBonus: 550, relegationPenaltyPct: 10, minReputation: 1000, contractYears: 2, perkLabel: '観戦アクセス支援' },
+  { id: 'std_heritage_ale', name: 'Old Mill Brewery', sector: '地ビール', tier: 'lower', baseAnnual: 1500, clBonus: 420, titleBonus: 620, relegationPenaltyPct: 12, minReputation: 1000, contractYears: 2, perkLabel: 'ホームコンコース提携' },
+  { id: 'std_north_elec', name: 'Pennine Electric', sector: '電気設備', tier: 'lower', baseAnnual: 1200, clBonus: 350, titleBonus: 520, relegationPenaltyPct: 10, minReputation: 1000, contractYears: 1, perkLabel: '照明設備パートナー' },
+  { id: 'std_harbor_park', name: 'Civic Park Solutions', sector: '施設管理', tier: 'lower', baseAnnual: 1150, clBonus: 340, titleBonus: 500, relegationPenaltyPct: 10, minReputation: 1000, contractYears: 1, perkLabel: 'スタジアム運営支援' }
 ];
 
-// 公式パートナー企業テンプレート（複数選択枠用：最大2社契約可）
+// 公式パートナー企業テンプレート（複数選択枠用：最大2社契約可、全16社）
 const OFFICIAL_PARTNER_TEMPLATES = [
   { id: 'prt_zenith_cap', name: 'Zenith Capital', sector: '投資', style: 'signing', perkLabel: '契約時即金・1年短期' },
   { id: 'prt_velox_bev', name: 'Velox Energy Drink', sector: '飲料', style: 'match', perkLabel: 'ホーム入場・グッズ収入+4%' },
-  { id: 'prt_aurora_tech', name: 'Aurora Analytics', sector: 'AI解析', style: 'bonus', perkLabel: '欧州・優勝成果ボーナス特化' },
+  { id: 'prt_aurora_tech', name: 'Aurora Analytics', sector: 'AI解析', style: 'bonus', perkLabel: '成果ボーナス特化' },
   { id: 'prt_harbor_bank', name: 'Harbor Trust Bank', sector: '銀行', style: 'stable', perkLabel: '固定年額高め・2年長期安定' },
-  { id: 'prt_meridian_air', name: 'Meridian Mobility', sector: 'モビリティ', style: 'balanced', perkLabel: '即金＋安定年額バランス' }
+  { id: 'prt_meridian_air', name: 'Meridian Mobility', sector: 'モビリティ', style: 'balanced', perkLabel: '即金＋安定年額バランス' },
+  { id: 'prt_solstice_coffee', name: 'Solstice Roasters', sector: 'コーヒー', style: 'match', perkLabel: 'スタジアム飲食連携' },
+  { id: 'prt_vortex_gaming', name: 'Vortex Esports', sector: 'デジタル娯楽', style: 'bonus', perkLabel: '若手ファン層・成果連動' },
+  { id: 'prt_britannia_tailor', name: 'Savile Suit Co.', sector: '紳士服', style: 'stable', perkLabel: '公式スーツ提供・安定契約' },
+  { id: 'prt_nord_audio', name: 'Fjord Sound', sector: 'ヘッドホン', style: 'signing', perkLabel: '契約時即金・短期プロモ' },
+  { id: 'prt_atlas_travel', name: 'Atlas Charter', sector: 'チャーター便', style: 'balanced', perkLabel: '遠征支援・バランス型' },
+  { id: 'prt_emerald_fin', name: 'Emerald Wealth', sector: '資産運用', style: 'signing', perkLabel: '大型前払い・1年更新' },
+  { id: 'prt_titan_auto', name: 'Kestrel Automotive', sector: '商用車', style: 'stable', perkLabel: '公式車両パートナー・長期' },
+  { id: 'prt_cinder_watch', name: 'Cinder Timepieces', sector: '腕時計', style: 'bonus', perkLabel: 'タイトル連動プレミアム' },
+  { id: 'prt_lumen_opt', name: 'Lumen Optics', sector: 'カメラ・光学', style: 'balanced', perkLabel: '公式撮影機器・バランス型' },
+  { id: 'prt_albion_press', name: 'Albion Chronicle', sector: 'スポーツ紙', style: 'match', perkLabel: '地元紙タイアップ' },
+  { id: 'prt_crest_health', name: 'Crest Wellness', sector: 'ヘルスケア', style: 'stable', perkLabel: '健康食品・安定年額' }
 ];
 
 const SPONSOR_SLOT_META = {
