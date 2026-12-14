@@ -19418,9 +19418,98 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
     ? p.lastClubName
     : currentClubName;
 
-  // 過去シーズン数の算出（ユース在籍・ユース出身新規昇格はトップチーム前年実績を作らない）
+  // 学習済み統計モデル（CAREER_PATTERN_MODEL）を用いたデビュー経路・デビュー年齢・初年度出場傾向の決定論的サンプリング
   const curPWeightAge = p.age || 18;
-  const debutBaseAge = (curPWeightAge <= 19 && baseOvr >= 80) ? (baseOvr >= 84 ? 16 : 17) : 18;
+  const resolveCareerRegion = (nat) => {
+    if (nat === 'Japan' || nat === 'SouthKorea') return 'east_asia';
+    if (['Brazil', 'Argentina', 'Uruguay', 'Colombia', 'Ecuador', 'Chile'].includes(nat)) return 'south_america';
+    if (['USA', 'Mexico', 'Canada'].includes(nat)) return 'north_america';
+    if (['Nigeria', 'Senegal', 'Morocco', 'IvoryCoast', 'Ghana', 'Egypt', 'Cameroon'].includes(nat)) return 'africa';
+    return 'europe';
+  };
+  const resolveCareerPosGroup = (pos) => {
+    if (pos === 'GK') return 'GK';
+    if (['CB', 'LB', 'RB', 'SB', 'LWB', 'RWB', 'DF'].includes(pos)) return 'DF';
+    if (['CF', 'ST', 'LW', 'RW', 'WG', 'FW'].includes(pos)) return 'FW';
+    return 'MF';
+  };
+  const sampleFromWeightDist = (distObj, roll01, fallbackKey) => {
+    if (!distObj || typeof distObj !== 'object') return fallbackKey;
+    let acc = 0;
+    const entries = Object.entries(distObj);
+    for (const [k, w] of entries) {
+      acc += (Number(w) || 0);
+      if (roll01 <= acc) return k;
+    }
+    return entries.length > 0 ? entries[entries.length - 1][0] : fallbackKey;
+  };
+  const hashRoll01 = (salt) => {
+    let h = (absHash ^ Math.imul(salt + 37, 2654435761)) >>> 0;
+    h ^= h >>> 15;
+    h = Math.imul(h, 2246822519) >>> 0;
+    h ^= h >>> 13;
+    return ((h >>> 0) % 10000) / 10000;
+  };
+
+  const careerModel = (typeof CAREER_PATTERN_MODEL !== 'undefined' && CAREER_PATTERN_MODEL) ? CAREER_PATTERN_MODEL : null;
+  const careerRegion = resolveCareerRegion(p.nationality);
+  const careerPosGroup = resolveCareerPosGroup(primaryPos);
+
+  let originPathway = 'academy_promotion';
+  let debutBaseAge = 18;
+  let debutAppsProfile = 'rotation_start';
+
+  if (isYouthOrigin) {
+    originPathway = 'academy_promotion';
+    debutBaseAge = typeof p.youthPromotedAge === 'number' ? p.youthPromotedAge : curPWeightAge;
+  } else {
+    const pwDist = (careerModel && careerModel.pathwayByRegion && careerModel.pathwayByRegion[careerRegion])
+      || (careerModel && careerModel.pathwayOverall)
+      || { academy_promotion: 0.65, youth_poach: 0.18, university: 0.07, lower_amateur: 0.10 };
+    originPathway = sampleFromWeightDist(pwDist, hashRoll01(11), 'academy_promotion');
+    // 20歳以下では大学卒業年齢に達していないためユース系へフォールバック
+    if (originPathway === 'university' && curPWeightAge < 21) {
+      originPathway = hashRoll01(13) < 0.72 ? 'academy_promotion' : 'youth_poach';
+    }
+    // 18歳以下の選手は下位叩き上げよりユース系を優先
+    if (originPathway === 'lower_amateur' && curPWeightAge <= 18) {
+      originPathway = 'academy_promotion';
+    }
+
+    if (originPathway === 'university') {
+      const uRoll = hashRoll01(17);
+      const sampledUnivAge = uRoll < 0.15 ? 21 : (uRoll < 0.85 ? 22 : 23);
+      debutBaseAge = clamp(sampledUnivAge, 21, Math.min(23, curPWeightAge));
+    } else {
+      const regAgeDist = (careerModel && careerModel.debutAgeByRegion && careerModel.debutAgeByRegion[careerRegion]) || null;
+      const posAgeDist = (careerModel && careerModel.debutAgeByPosition && careerModel.debutAgeByPosition[careerPosGroup]) || null;
+      const blendedAgeDist = {};
+      for (let a = 16; a <= 24; a++) {
+        const key = String(a);
+        const rw = regAgeDist ? (Number(regAgeDist[key]) || 0) : 0;
+        const pw = posAgeDist ? (Number(posAgeDist[key]) || 0) : 0;
+        let w = (regAgeDist && posAgeDist) ? (rw * 0.55 + pw * 0.45) : (rw || pw || (a === 18 ? 0.35 : 0.08));
+        // 高OVRのスター選手は早熟（16〜18歳）寄り、下位叩き上げは遅咲き（19〜22歳）寄りに微調整
+        if (baseOvr >= 84 && a <= 18) w *= 1.35;
+        if (baseOvr >= 84 && a >= 21) w *= 0.55;
+        if (originPathway === 'lower_amateur') {
+          if (a <= 18) w *= 0.25;
+          if (a >= 19 && a <= 22) w *= 1.5;
+        }
+        blendedAgeDist[key] = w;
+      }
+      const sumW = Object.values(blendedAgeDist).reduce((s, v) => s + v, 0) || 1;
+      for (const k of Object.keys(blendedAgeDist)) blendedAgeDist[k] /= sumW;
+      const sampledAge = parseInt(sampleFromWeightDist(blendedAgeDist, hashRoll01(23), '18'), 10) || 18;
+      const minAllowed = originPathway === 'lower_amateur' ? Math.min(19, curPWeightAge) : 16;
+      debutBaseAge = clamp(sampledAge, minAllowed, Math.min(24, curPWeightAge));
+    }
+
+    const appsDist = (careerModel && careerModel.debutSeasonAppsProfile)
+      || { bench_start: 0.32, rotation_start: 0.36, regular_start: 0.32 };
+    debutAppsProfile = sampleFromWeightDist(appsDist, hashRoll01(29), 'rotation_start');
+  }
+
   const pastSeasonsCount = isYouthOrigin ? 0 : Math.max(0, curPWeightAge - debutBaseAge);
 
   const needsHistoryRebuild = !Array.isArray(p.seasonHistory) || p.seasonHistory.some(r => !r || isFreeAgentClubStr(r.clubName));
@@ -19459,6 +19548,24 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
     }
 
     let totalPastGoals = Math.max(0, rawCareerGoals - (p.goals || 0));
+    // 大卒・遅咲きデビュー等で過去プロ年数が想定より少ない場合、初期生成された過大な通算試合数を年数相応にスケーリング
+    if (pastSeasonsCount > 0) {
+      const capPerYear = Math.max(24, Math.round((baseOvr >= 82 ? 38 : (baseOvr >= 75 ? 35 : 31)) * availFactor));
+      const maxCareerPastApps = pastSeasonsCount * capPerYear;
+      if (totalPastApps > maxCareerPastApps) {
+        const shrinkRatio = maxCareerPastApps / Math.max(1, totalPastApps);
+        totalPastApps = Math.max(pastSeasonsCount * 6, Math.round(totalPastApps * shrinkRatio));
+        p.careerStats.appearances = totalPastApps + (p.appearances || 0);
+        if (totalPastGoals > 0) {
+          totalPastGoals = Math.max(0, Math.round(totalPastGoals * shrinkRatio));
+          p.careerStats.goals = totalPastGoals + (p.goals || 0);
+        }
+        if (typeof p.careerStats.assists === 'number' && p.careerStats.assists > (p.assists || 0)) {
+          const pastAst = p.careerStats.assists - (p.assists || 0);
+          p.careerStats.assists = Math.max(0, Math.round(pastAst * shrinkRatio)) + (p.assists || 0);
+        }
+      }
+    }
     // 旧セーブ等で怪我しやすさ未反映の過大な過去出場数が入っている場合は稼働率で整合させる
     if (pastSeasonsCount > 0 && proneScore >= 60) {
       const maxReasonablePastApps = pastSeasonsCount * (Math.round(42 * availFactor) + 2);
@@ -19880,7 +19987,17 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
 
       for (let i = 0; i < pastSeasonsCount; i++) {
         const ageAtSeason = debutBaseAge + i;
-        const maturity = ageAtSeason <= 19 ? 0.50 : (ageAtSeason <= 21 ? 0.78 : 1.0);
+        let maturity = ageAtSeason <= 19 ? 0.50 : (ageAtSeason <= 21 ? 0.78 : 1.0);
+        // デビュー初年度（i === 0）は学習済み出場プロフィール（控え/ローテ/即主力）を反映
+        if (i === 0) {
+          if (debutAppsProfile === 'bench_start') {
+            maturity = 0.22;
+          } else if (debutAppsProfile === 'rotation_start') {
+            maturity = Math.min(0.65, Math.max(0.45, maturity));
+          } else {
+            maturity = Math.max(0.85, maturity);
+          }
+        }
         const jitter = proneScore < 38
           ? (0.93 + (((absHash >> (i % 8)) & 7) / 48)) // 鉄人系はブレ幅を抑えて毎年安定稼働（0.93 .. 1.08）
           : (0.85 + (((absHash >> (i % 8)) & 7) / 25));
@@ -20019,6 +20136,17 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
     }
 
     p.seasonHistory = history;
+    if (pastSeasonsCount === 0) {
+      p.careerStats.appearances = p.appearances || 0;
+      p.careerStats.goals = p.goals || 0;
+      p.careerStats.assists = p.assists || 0;
+      p.careerStats.momCount = p.momCount || 0;
+    }
+    p._careerOriginMeta = {
+      pathway: originPathway,
+      debutAge: debutBaseAge,
+      debutAppsProfile
+    };
     const hasTransferred = clubTimeline.length > 1;
     p._formerClubName = hasTransferred ? clubTimeline[0] : null;
     p._transferYear = hasTransferred
@@ -20048,9 +20176,12 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
   const firstHist = histArr.length > 0 ? histArr[0] : null;
   const firstHistYear = (firstHist && firstHist.seasonYear) ? parseInt(String(firstHist.seasonYear).slice(0, 4), 10) : null;
   const firstHistAge = (firstHist && typeof firstHist.age === 'number') ? firstHist.age : (p.age || 18);
+  const resolvedOriginPathway = isYouthOrigin
+    ? 'academy_promotion'
+    : ((p._careerOriginMeta && p._careerOriginMeta.pathway) || originPathway || 'academy_promotion');
   const debutAgeForEvent = isYouthOrigin
     ? (typeof p.youthPromotedAge === 'number' ? p.youthPromotedAge : (firstHist ? firstHistAge : (p.age || 18)))
-    : Math.min(18, firstHistAge);
+    : (firstHist ? firstHistAge : debutBaseAge);
   const debutYear = isYouthOrigin
     ? (typeof p.youthPromotedYear === 'number' ? p.youthPromotedYear : (firstHistYear && !Number.isNaN(firstHistYear) ? firstHistYear : curBaseYear))
     : (!Number.isNaN(firstHistYear) && firstHistYear ? firstHistYear : (birthYear + debutAgeForEvent));
@@ -20067,14 +20198,66 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
     ? (validFirstHistClub || currentClubName)
     : (validFirstHistClub || validFormerClub || pastMainClubName);
 
-  const careerEvents = [
-    {
+  // デビュー経路（自クラブ昇格 / 他クラブユース引き抜き / 大学サッカー経由 / 地域・下位叩き上げ）に応じた導入イベント構築
+  const resolveUniversityLabel = (nat, seedVal) => {
+    const pools = {
+      Japan: ['関東・大学サッカー部', '関西・大学サッカー部', '東海・大学サッカー部', '九州・大学サッカー部'],
+      SouthKorea: ['ソウル圏・大学サッカー部', '釜山圏・大学サッカー部', '京畿圏・大学サッカー部'],
+      USA: ['東海岸カレッジサッカー', '西海岸カレッジサッカー', '中西部カレッジサッカー'],
+      Canada: ['オンタリオ・大学サッカー部', 'ケベック・大学サッカー部']
+    };
+    const pool = pools[nat] || ['大学サッカーリーグ'];
+    return pool[seedVal % pool.length];
+  };
+
+  let poachedYouthClub = null;
+  if (resolvedOriginPathway === 'youth_poach' && !isYouthSquadMember) {
+    const originIsNonEuro = typeof isNonEuroHomeClubName === 'function' && isNonEuroHomeClubName(originClub);
+    const pickedYouth = typeof pickFormerClubForPlayer === 'function'
+      ? pickFormerClubForPlayer(p, 91, originClub, {
+          tier: 'mid_lower',
+          preferHomeCountry: originIsNonEuro,
+          preferEuropean: !originIsNonEuro
+        })
+      : null;
+    if (pickedYouth && pickedYouth !== originClub) {
+      poachedYouthClub = pickedYouth;
+    }
+  }
+
+  const careerEvents = [];
+  if (isYouthSquadMember || resolvedOriginPathway === 'academy_promotion' || (resolvedOriginPathway === 'youth_poach' && !poachedYouthClub)) {
+    careerEvents.push({
       year: `${youthYear}年`,
       badge: 'YOUTH',
       title: `${originClub} ユースアカデミー入団`,
       desc: `下部組織に入団し、${primaryPos}を主戦場に頭角を現す。`
-    }
-  ];
+    });
+  } else if (resolvedOriginPathway === 'youth_poach') {
+    careerEvents.push({
+      year: `${youthYear}年`,
+      badge: 'YOUTH',
+      title: `${poachedYouthClub} ユースアカデミー入団`,
+      desc: `下部組織で育成を受け、${primaryPos}として高い評価を得る。`
+    });
+  } else if (resolvedOriginPathway === 'university') {
+    const univName = resolveUniversityLabel(p.nationality, absHash >>> 4);
+    const univStartYear = Math.max(birthYear + 18, debutYear - 4);
+    careerEvents.push({
+      year: `${univStartYear}年`,
+      badge: 'UNIV',
+      title: `${univName} 入部`,
+      desc: `大学サッカーの舞台で${primaryPos}の主力として活躍し、プロクラブのスカウト網に留まる。`
+    });
+  } else {
+    const amateurYear = Math.max(birthYear + 16, debutYear - 2);
+    careerEvents.push({
+      year: `${amateurYear}年`,
+      badge: 'AMATEUR',
+      title: `地域・下位カテゴリーでキャリア開始`,
+      desc: `下位リーグで実戦経験を積み重ね、叩き上げの${primaryPos}として頭角を現す。`
+    });
+  }
 
   const curSeasonStr = `${curBaseYear}-${String((curBaseYear + 1) % 100).padStart(2, '0')}`;
   if (isYouthSquadMember) {
@@ -20093,11 +20276,23 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
   }
 
   if ((p.age || 18) >= debutAgeForEvent || isYouthOrigin) {
+    let debutTitle = `${originClub} トップチーム昇格・プロデビュー`;
+    let debutDesc = `${debutAgeForEvent}歳でプロ契約を締結し公式戦デビュー。持ち前の${(Array.isArray(p.traits) && p.traits[0]) || 'プレイスタイル'}で評価を高める。`;
+    if (resolvedOriginPathway === 'youth_poach' && poachedYouthClub) {
+      debutTitle = `${originClub} 加入・プロデビュー`;
+      debutDesc = `${poachedYouthClub}下部組織から引き抜かれ、${debutAgeForEvent}歳で${originClub}とプロ契約を締結し公式戦デビュー。`;
+    } else if (resolvedOriginPathway === 'university') {
+      debutTitle = `${originClub} 加入・プロデビュー`;
+      debutDesc = `大学卒業後の${debutAgeForEvent}歳で${originClub}へ加入し、即戦力候補として公式戦デビューを果たす。`;
+    } else if (resolvedOriginPathway === 'lower_amateur') {
+      debutTitle = `${originClub} 加入・プロデビュー`;
+      debutDesc = `下位カテゴリーでの実績が認められ、${debutAgeForEvent}歳で${originClub}とプロ契約を締結し公式戦デビュー。`;
+    }
     careerEvents.push({
       year: `${debutYear}年`,
       badge: 'DEBUT',
-      title: `${originClub} トップチーム昇格・プロデビュー`,
-      desc: `${debutAgeForEvent}歳でプロ契約を締結し公式戦デビュー。持ち前の${(Array.isArray(p.traits) && p.traits[0]) || 'プレイスタイル'}で評価を高める。`
+      title: debutTitle,
+      desc: debutDesc
     });
   }
 
