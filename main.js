@@ -13309,12 +13309,13 @@ function switchRosterSubtab(subtabKey, shouldRender = true) {
   if (!subtabKey) subtabKey = 'board';
   gameState.rosterSubtab = subtabKey;
 
-  // DOM 属性をセット（CSSでモバイル作戦ボードのスクロール禁止等を連動）
-  document.documentElement.setAttribute('data-roster-subtab', subtabKey);
-  document.body.setAttribute('data-roster-subtab', subtabKey);
+  // DOM 属性をセット（作戦ボードは FotMob 風通常スクロール版のため旧スクロール禁止CSSから分離）
+  const domSubtabAttr = subtabKey === 'board' ? 'board-fotmob' : subtabKey;
+  document.documentElement.setAttribute('data-roster-subtab', domSubtabAttr);
+  document.body.setAttribute('data-roster-subtab', domSubtabAttr);
   const rosterView = document.getElementById('view-roster');
   if (rosterView) {
-    rosterView.setAttribute('data-roster-subtab', subtabKey);
+    rosterView.setAttribute('data-roster-subtab', domSubtabAttr);
   }
 
   const subtabs = ['board', 'players', 'tactics'];

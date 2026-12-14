@@ -36169,14 +36169,14 @@ body::-webkit-scrollbar,
   overflow: visible !important;
   cursor: pointer !important;
   z-index: 2;
-  touch-action: pan-y !important;
+  touch-action: manipulation !important;
   -webkit-tap-highlight-color: transparent;
 }
 
 #tactical-board-panel.is-fotmob-board #pitch-nodes-layer .pitch-node.tb-fotmob-node *,
 #tactical-board-panel.is-fotmob-board .tb-bench-grid-node,
 #tactical-board-panel.is-fotmob-board .tb-bench-grid-node * {
-  touch-action: pan-y !important;
+  touch-action: manipulation !important;
   cursor: pointer !important;
 }
 
@@ -36402,89 +36402,39 @@ body::-webkit-scrollbar,
 }
 
 @media (max-width: 900px) {
-  /* 旧ドラッグ＆ドロップ用スクロールロック・高さ固定・ドロワー非表示を完全解除し、他タブと同一の自然な縦スクロールに戻す */
-  html[data-roster-subtab="board"] {
-    overflow-x: visible !important;
-    overflow-y: scroll !important;
-    height: auto !important;
-    touch-action: manipulation !important;
-  }
-
-  body[data-active-tab="roster"][data-roster-subtab="board"] {
-    overflow: visible !important;
-    overflow-x: visible !important;
-    overflow-y: visible !important;
-    height: auto !important;
-    min-height: 100% !important;
-    touch-action: manipulation !important;
-  }
-
-  body[data-active-tab="roster"][data-roster-subtab="board"] .app-container {
-    display: block !important;
-    height: auto !important;
-    min-height: 100dvh !important;
-    max-height: none !important;
-    overflow-x: clip !important;
-    overflow-y: visible !important;
-    padding-top: calc(var(--header-total-h) + 8px) !important;
-    padding-bottom: calc(var(--tab-nav-total-h, 76px) + var(--safe-bottom, 12px) + 24px) !important;
-    padding-left: 10px !important;
-    padding-right: 10px !important;
-  }
-
-  body[data-active-tab="roster"][data-roster-subtab="board"] #view-roster,
-  body[data-active-tab="roster"][data-roster-subtab="board"] #roster-subview-board,
-  body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board,
-  body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board .tactical-board-body,
-  body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board .tactical-board-grid {
-    flex: none !important;
-    height: auto !important;
-    min-height: 0 !important;
-    max-height: none !important;
-    overflow: visible !important;
-    width: 100% !important;
-    touch-action: pan-y !important;
-  }
-
-  body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board {
+  #tactical-board-panel.is-fotmob-board {
     border: none !important;
     background: transparent !important;
     margin-bottom: 12px !important;
+    overflow: visible !important;
   }
 
-  body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board .tactical-board-body {
+  #tactical-board-panel.is-fotmob-board .tactical-board-body {
     padding: 0 !important;
     gap: 12px !important;
+    overflow: visible !important;
   }
 
-  body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board .tb-pitch-wrap {
+  #tactical-board-panel.is-fotmob-board .tb-pitch-wrap {
     width: 100% !important;
     flex-shrink: 0 !important;
-    touch-action: pan-y !important;
   }
 
-  body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board #pitch-container {
+  #tactical-board-panel.is-fotmob-board #pitch-container {
     flex: none !important;
     width: 100% !important;
     height: 460px !important;
     min-height: 460px !important;
     max-height: 460px !important;
     border-radius: 0 !important;
-    touch-action: pan-y !important;
   }
 
-  body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board #pitch-nodes-layer {
-    touch-action: pan-y !important;
-  }
-
-  body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board #pitch-nodes-layer .pitch-node.tb-fotmob-node {
+  #tactical-board-panel.is-fotmob-board #pitch-nodes-layer .pitch-node.tb-fotmob-node {
     max-width: 86px !important;
     overflow: visible !important;
   }
 
-  /* 31060行目の .tactical-side-column:not(.sheet-open) { visibility: hidden; pointer-events: none; } を完全に打ち消す */
-  body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board #tactical-side-column,
-  body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board .tactical-side-column:not(.sheet-open) {
+  #tactical-board-panel.is-fotmob-board #tactical-side-column {
     position: static !important;
     inset: auto !important;
     transform: none !important;
@@ -36503,16 +36453,16 @@ body::-webkit-scrollbar,
     background: transparent !important;
   }
 
-  body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board #pitch-bench-list,
-  body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board #pitch-reserves-list {
+  #tactical-board-panel.is-fotmob-board #pitch-bench-list,
+  #tactical-board-panel.is-fotmob-board #pitch-reserves-list {
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     gap: 14px 4px !important;
   }
 }
 
 @media (max-width: 350px) {
-  body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board #pitch-bench-list,
-  body[data-active-tab="roster"][data-roster-subtab="board"] #tactical-board-panel.is-fotmob-board #pitch-reserves-list {
+  #tactical-board-panel.is-fotmob-board #pitch-bench-list,
+  #tactical-board-panel.is-fotmob-board #pitch-reserves-list {
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   }
 }
