@@ -22880,6 +22880,89 @@ function _getClubDetailPlayerOvrDisplay(p, isMyClub) {
   };
 }
 
+const CLUB_DETAIL_FORMATION_COORDS = {
+  '4-3-3': [
+    { x: 50, y: 88 },
+    { x: 14, y: 68 }, { x: 38, y: 70 }, { x: 62, y: 70 }, { x: 86, y: 68 },
+    { x: 50, y: 52 }, { x: 26, y: 42 }, { x: 74, y: 42 },
+    { x: 18, y: 21 }, { x: 50, y: 14 }, { x: 82, y: 21 }
+  ],
+  '4-2-3-1': [
+    { x: 50, y: 89 },
+    { x: 14, y: 71 }, { x: 38, y: 72 }, { x: 62, y: 72 }, { x: 86, y: 71 },
+    { x: 35, y: 53 }, { x: 65, y: 53 },
+    { x: 16, y: 33 }, { x: 50, y: 35 }, { x: 84, y: 33 },
+    { x: 50, y: 14 }
+  ],
+  '4-4-2': [
+    { x: 50, y: 88 },
+    { x: 14, y: 67 }, { x: 38, y: 69 }, { x: 62, y: 69 }, { x: 86, y: 67 },
+    { x: 14, y: 42 }, { x: 38, y: 44 }, { x: 62, y: 44 }, { x: 86, y: 42 },
+    { x: 35, y: 17 }, { x: 65, y: 17 }
+  ],
+  '3-5-2': [
+    { x: 50, y: 89 },
+    { x: 20, y: 71 }, { x: 50, y: 72 }, { x: 80, y: 71 },
+    { x: 50, y: 54 },
+    { x: 14, y: 42 }, { x: 35, y: 34 }, { x: 65, y: 34 }, { x: 86, y: 42 },
+    { x: 35, y: 14 }, { x: 65, y: 14 }
+  ],
+  '3-4-3': [
+    { x: 50, y: 88 },
+    { x: 20, y: 69 }, { x: 50, y: 70 }, { x: 80, y: 69 },
+    { x: 14, y: 45 }, { x: 38, y: 47 }, { x: 62, y: 47 }, { x: 86, y: 45 },
+    { x: 18, y: 20 }, { x: 50, y: 15 }, { x: 82, y: 20 }
+  ],
+  '5-3-2': [
+    { x: 50, y: 89 },
+    { x: 13, y: 55 }, { x: 24, y: 72 }, { x: 50, y: 73 }, { x: 76, y: 72 }, { x: 87, y: 55 },
+    { x: 26, y: 36 }, { x: 50, y: 41 }, { x: 74, y: 36 },
+    { x: 35, y: 15 }, { x: 65, y: 15 }
+  ],
+  '4-1-2-3': [
+    { x: 50, y: 89 },
+    { x: 14, y: 71 }, { x: 38, y: 72 }, { x: 62, y: 72 }, { x: 86, y: 71 },
+    { x: 50, y: 55 },
+    { x: 32, y: 38 }, { x: 68, y: 38 },
+    { x: 17, y: 19 }, { x: 50, y: 13 }, { x: 83, y: 19 }
+  ],
+  '4-3-1-2': [
+    { x: 50, y: 89 },
+    { x: 14, y: 71 }, { x: 38, y: 72 }, { x: 62, y: 72 }, { x: 86, y: 71 },
+    { x: 20, y: 50 }, { x: 50, y: 54 }, { x: 80, y: 50 },
+    { x: 50, y: 33 },
+    { x: 35, y: 14 }, { x: 65, y: 14 }
+  ]
+};
+
+function _layoutClubDetailPitchNodes(slottedStarters, formationKey) {
+  if (!Array.isArray(slottedStarters) || slottedStarters.length === 0) return [];
+  const preset = formationKey && CLUB_DETAIL_FORMATION_COORDS[formationKey]
+    ? CLUB_DETAIL_FORMATION_COORDS[formationKey]
+    : null;
+  return slottedStarters
+    .filter(item => item && item.player && item.slot)
+    .map((item, idx) => {
+      const slotIdx = typeof item.slot.slotIndex === 'number' ? item.slot.slotIndex : idx;
+      if (preset && preset[slotIdx]) {
+        return {
+          player: item.player,
+          slot: item.slot,
+          x: preset[slotIdx].x,
+          y: preset[slotIdx].y
+        };
+      }
+      const rawX = Number(item.slot.x);
+      const rawY = Number(item.slot.y);
+      return {
+        player: item.player,
+        slot: item.slot,
+        x: clamp(Number.isFinite(rawX) ? rawX : 50, 12, 88),
+        y: clamp(Number.isFinite(rawY) ? rawY : 50, 12, 89)
+      };
+    });
+}
+
 function renderClubDetailTabContent() {
   const bodyEl = document.getElementById('club-detail-modal-body');
   if (!bodyEl || !_activeClubDetailContext) return;
@@ -22890,39 +22973,59 @@ function renderClubDetailTabContent() {
   const posOrderMap = { GK: 0, CB: 1, LB: 2, RB: 3, LWB: 4, RWB: 5, SB: 5, DF: 5, DM: 6, CM: 7, LM: 8, RM: 9, SM: 9, AM: 10, MF: 10, LW: 11, RW: 12, WG: 12, CF: 13, ST: 14, FW: 14 };
 
   if (tab === 'lineup') {
-    const nodesHtml = ctx.slottedStarters.map(({ player, slot }) => {
-      if (!player || !slot) return '';
+    const captainId = ctx.clubObj && ctx.clubObj.roles ? ctx.clubObj.roles.captainId : null;
+    const laidOutNodes = _layoutClubDetailPitchNodes(ctx.slottedStarters, ctx.formationKey);
+    const nodesHtml = laidOutNodes.map(({ player, slot, x, y }) => {
       const ovrDisp = _getClubDetailPlayerOvrDisplay(player, ctx.isPlayer);
       const shortName = String(player.name || '').split(' ').slice(-1)[0] || player.name;
       const avatarHtml = typeof getPlayerAvatarHtml === 'function'
-        ? getPlayerAvatarHtml(player, ctx.clubObj, 'cd-pitch-avatar')
+        ? getPlayerAvatarHtml(player, ctx.clubObj, 'cd-pitch-avatar', 48)
         : '';
-      const safeX = clamp(Number(slot.x) || 50, 11, 89);
-      const safeY = clamp(Number(slot.y) || 50, 12, 88);
       const ovrPillHtml = ovrDisp.isScouted
         ? `<span class="cd-node-ovr mono ${ovrDisp.tierCls}">${ovrDisp.text}</span>`
         : `<span class="cd-node-ovr mono is-range">${ovrDisp.text}</span>`;
+      const isCap = captainId && player.id === captainId;
+      const capHtml = isCap ? '<span class="cd-node-cap" title="主将">C</span>' : '';
+      const numHtml = player.squadNumber ? `<span class="cd-node-num mono">${player.squadNumber}</span>` : '';
       return `
-        <button type="button" class="club-detail-pitch-node" data-cd-player-id="${player.id}" style="left:${safeX}%; top:${safeY}%;" title="${player.name}">
+        <button type="button" class="club-detail-pitch-node" data-cd-player-id="${player.id}" style="left:${x.toFixed(2)}%; top:${y.toFixed(2)}%;" title="${player.name} (${slot.pos})">
           <span class="cd-node-avatar-wrap">
-            ${avatarHtml}
+            <span class="cd-node-avatar-circle">${avatarHtml}</span>
             ${ovrPillHtml}
           </span>
-          <span class="cd-node-name">${shortName}</span>
+          <span class="cd-node-label">${capHtml}${numHtml}<span class="cd-node-name">${shortName}</span></span>
         </button>
       `;
     }).join('');
 
+    const teamOvrVal = ctx.ovrSummary ? ctx.ovrSummary.overall : '-';
+    const teamOvrTierCls = typeof teamOvrVal === 'number' && typeof getOvrTierClass === 'function'
+      ? getOvrTierClass(teamOvrVal)
+      : '';
+    const displayClubName = ctx.name || (ctx.clubObj && ctx.clubObj.name) || '';
+    const emblemSvg = typeof getClubEmblemSvg === 'function'
+      ? getClubEmblemSvg(ctx.clubObj || displayClubName, 18)
+      : '';
+
     bodyEl.innerHTML = `
-      <div class="club-detail-pitch-stage">
-        <svg class="club-detail-pitch-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <rect x="4" y="4" width="92" height="92" fill="none" stroke="#ffffff" stroke-width="0.6"/>
-          <line x1="4" y1="50" x2="96" y2="50" stroke="#ffffff" stroke-width="0.5"/>
-          <circle cx="50" cy="50" r="11" fill="none" stroke="#ffffff" stroke-width="0.5"/>
-          <rect x="26" y="4" width="48" height="15" fill="none" stroke="#ffffff" stroke-width="0.5"/>
-          <rect x="26" y="81" width="48" height="15" fill="none" stroke="#ffffff" stroke-width="0.5"/>
-        </svg>
-        ${nodesHtml}
+      <div class="club-detail-pitch-wrap">
+        <div class="club-detail-pitch-stage">
+          <div class="cd-pitch-lines" aria-hidden="true">
+            <span class="cd-pitch-halfway-line"></span>
+            <span class="cd-pitch-center-circle"></span>
+            <span class="cd-pitch-center-dot"></span>
+            <span class="cd-pitch-pen-arc"></span>
+            <span class="cd-pitch-pen-box"></span>
+            <span class="cd-pitch-goal-box"></span>
+          </div>
+          ${nodesHtml}
+        </div>
+        <div class="club-detail-pitch-footer">
+          <span class="cd-pitch-footer-ovr mono ${teamOvrTierCls}">${teamOvrVal}</span>
+          ${emblemSvg ? `<span class="cd-pitch-footer-emblem">${emblemSvg}</span>` : ''}
+          <span class="cd-pitch-footer-club">${displayClubName}</span>
+          <span class="cd-pitch-footer-form mono">${ctx.formationKey}</span>
+        </div>
       </div>
 
       <div class="cd-section-title">戦術・チーム概要</div>
