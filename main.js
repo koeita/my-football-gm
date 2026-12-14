@@ -28073,9 +28073,29 @@ function getAvailableSponsorOffers(club, slotKey) {
   const slotBase = Math.max(minSlotFloor, Math.round((effectiveChestBase * (slotMeta.scale || 1.0)) / 10) * 10);
   const round10 = (v) => Math.max(100, Math.round(v / 10) * 10);
 
-  // クラブ格に適した4〜5社を選び、それぞれ異なる契約戦略（安定長期 / 成果ボーナス特化 / 即金短期 / ホーム収入ブースト）を付与
+  // クラブ格に適した候補プールから、シーズン・クラブ・枠ごとの決定論的シードで毎年異なる4〜5社をローテーション選出
+  const needCount = slotKey === 'partners' ? 5 : 4;
   const eligiblePool = templates.filter(t => t.minReputation == null || rep >= (t.minReputation - 900));
-  const pickedTemplates = (eligiblePool.length >= 4 ? eligiblePool : templates).slice(0, slotKey === 'partners' ? 5 : 4);
+  const basePool = (eligiblePool.length >= needCount ? eligiblePool : templates).slice();
+
+  const seasonNum = (typeof gameState !== 'undefined' && typeof gameState.season === 'number') ? gameState.season : 1;
+  const seedStr = `sp_rot_${(club && club.id) || 'club'}_s${seasonNum}_${slotKey}`;
+  let seedHash = 2166136261;
+  for (let i = 0; i < seedStr.length; i++) {
+    seedHash ^= seedStr.charCodeAt(i);
+    seedHash = Math.imul(seedHash, 16777619);
+  }
+  const nextRand = () => {
+    seedHash = (Math.imul(seedHash, 1664525) + 1013904223) >>> 0;
+    return seedHash / 4294967296;
+  };
+  for (let i = basePool.length - 1; i > 0; i--) {
+    const j = Math.floor(nextRand() * (i + 1));
+    const tmp = basePool[i];
+    basePool[i] = basePool[j];
+    basePool[j] = tmp;
+  }
+  const pickedTemplates = basePool.slice(0, needCount);
   const matchBoostPct = slotKey === 'chest' ? 8 : (slotKey === 'stadium' ? 6 : 4);
 
   const bonusProfile = typeof resolveClubSponsorBonusProfile === 'function'

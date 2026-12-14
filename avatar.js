@@ -2947,12 +2947,45 @@ function getSponsorLogoSvg(sponsorOrId = '', sectorHint = '') {
   const fallbackWords = String(rawName || 'PARTNER').toUpperCase().replace(/[^A-Z0-9 &]/g, '').trim().split(/\s+/);
   const markText = (fallbackWords[0] || 'PARTNER').slice(0, 10);
   const subText = (fallbackWords[1] || String(sectorHint || 'OFFICIAL').slice(0, 10)).toUpperCase();
+  const seedKey = `${id || rawName || 'sp'}_${sectorHint || ''}`;
+  let h = 2166136261;
+  for (let i = 0; i < seedKey.length; i++) {
+    h ^= seedKey.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const absH = Math.abs(h);
+  const palettes = [
+    ['#2ecc71', '#86efac'],
+    ['#38bdf8', '#93c5fd'],
+    ['#fbbf24', '#fde68a'],
+    ['#f87171', '#fca5a5'],
+    ['#a78bfa', '#c4b5fd'],
+    ['#22d3ee', '#67e8f9'],
+    ['#fb923c', '#fdba74'],
+    ['#34d399', '#a7f3d0']
+  ];
+  const [c1, c2] = palettes[absH % palettes.length];
+  const shapeIdx = (absH >> 3) % 6;
+  let emblemSvg = '';
+  if (shapeIdx === 0) {
+    emblemSvg = `<polygon points="18,7 28,18 18,29 8,18" fill="none" stroke="${c1}" stroke-width="1.8"/><circle cx="18" cy="18" r="3" fill="${c2}"/>`;
+  } else if (shapeIdx === 1) {
+    emblemSvg = `<polygon points="18,7 27,12.5 27,23.5 18,29 9,23.5 9,12.5" fill="none" stroke="${c1}" stroke-width="1.7"/><polygon points="18,12 23,22 13,22" fill="${c2}" opacity="0.85"/>`;
+  } else if (shapeIdx === 2) {
+    emblemSvg = `<circle cx="18" cy="18" r="10" fill="none" stroke="${c1}" stroke-width="1.7"/><circle cx="18" cy="18" r="4.5" fill="none" stroke="${c2}" stroke-width="1.4"/><line x1="18" y1="8" x2="18" y2="13.5" stroke="${c1}" stroke-width="1.5"/>`;
+  } else if (shapeIdx === 3) {
+    emblemSvg = `<rect x="8" y="8" width="20" height="20" rx="4" fill="none" stroke="${c1}" stroke-width="1.7"/><path d="M12,22 L18,12 L24,22 Z" fill="${c2}" opacity="0.9"/>`;
+  } else if (shapeIdx === 4) {
+    emblemSvg = `<path d="M18,7 L27,11 L26,22 L18,29 L10,22 L9,11 Z" fill="none" stroke="${c1}" stroke-width="1.7"/><line x1="13" y1="18" x2="23" y2="18" stroke="${c2}" stroke-width="2"/>`;
+  } else {
+    emblemSvg = `<path d="M8,24 L15,10 L20,10 L13,24 Z" fill="${c1}"/><path d="M17,24 L24,10 L29,10 L22,24 Z" fill="${c2}" opacity="0.85"/>`;
+  }
+  const fontChoice = ((absH >> 6) % 2 === 0) ? SANS : SERIF;
   return `
-    <svg viewBox="0 0 116 36" class="sponsor-brand-svg" role="img" aria-label="${markText}">
-      <polygon points="18,7 28,18 18,29 8,18" fill="none" stroke="#2ecc71" stroke-width="1.8"/>
-      <circle cx="18" cy="18" r="2.8" fill="#94a3b8"/>
-      <text x="35" y="17.5" fill="#f8fafc" font-size="10.4" font-weight="800" letter-spacing="0.8" font-family="${SANS}">${markText}</text>
-      <text x="35" y="27" fill="#2ecc71" font-size="6.8" font-weight="700" letter-spacing="1.4" font-family="${SANS}">${subText}</text>
+    <svg viewBox="0 0 116 36" class="sponsor-brand-svg" data-sponsor-logo="${id || markText}" role="img" aria-label="${markText}">
+      ${emblemSvg}
+      <text x="35" y="17.5" fill="#f8fafc" font-size="10.2" font-weight="800" letter-spacing="0.8" font-family='${fontChoice}'>${markText}</text>
+      <text x="35" y="27" fill="${c1}" font-size="6.6" font-weight="700" letter-spacing="1.4" font-family="${SANS}">${subText}</text>
     </svg>
   `.trim();
 }
