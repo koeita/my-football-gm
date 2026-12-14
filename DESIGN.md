@@ -49,10 +49,11 @@
 | MF (`DM, CM, LM, RM, SM, AM`) | `.pos-inline.pos-{POS}` | `var(--accent-green)` (`#2ecc71`) |
 | FW (`LW, RW, WG, CF, ST`) | `.pos-inline.pos-{POS}` | `var(--danger-red)` (`#e74c3c`) |
 | サブ適性 | `.pos-inline.is-subpos` | 該当色に `opacity: 0.8` |
-| OVR / 評価ティア | `.ovr-tier-elite` / `.tier-text-elite` | `#7dd3fc` (font-weight: 900) |
-| | `.ovr-tier-high` / `.tier-text-high` | `#34d399` (font-weight: 800) |
-| | `.ovr-tier-mid` / `.tier-text-mid` | `#fbbf24` (font-weight: 700) |
-| | `.ovr-tier-low` / `.tier-text-low` | `#f87171` (font-weight: 700) |
+| OVR / 評価ティア | `.ovr-tier-elite` / `.tier-text-elite` | `#7dd3fc` (90+, font-weight: 900) |
+| | `.ovr-tier-high` / `.tier-text-high` | `#34d399` (80〜89, font-weight: 800) |
+| | `.ovr-tier-good` / `.tier-text-good` | `#a3e635` (70〜79, font-weight: 800) |
+| | `.ovr-tier-mid` / `.tier-text-mid` | `#fbbf24` (60〜69, font-weight: 700) |
+| | `.ovr-tier-low` / `.tier-text-low` | `#f87171` (59以下, font-weight: 700) |
 
 ### 2.3 タイポグラフィ
 - **基本フォント**: `--font-sans: 'Barlow Condensed', 'M PLUS Rounded 1c', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;`

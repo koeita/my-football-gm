@@ -15688,7 +15688,8 @@ function getOvrTierClass(ovr) {
   const v = typeof ovr === 'number' ? ovr : 65;
   if (v >= 90) return 'ovr-tier-elite';
   if (v >= 80) return 'ovr-tier-high';
-  if (v >= 70) return 'ovr-tier-mid';
+  if (v >= 70) return 'ovr-tier-good';
+  if (v >= 60) return 'ovr-tier-mid';
   return 'ovr-tier-low';
 }
 
@@ -15696,7 +15697,8 @@ function getOvrTextClass(ovr) {
   const v = typeof ovr === 'number' ? ovr : 65;
   if (v >= 90) return 'tier-text-elite';
   if (v >= 80) return 'tier-text-high';
-  if (v >= 70) return 'tier-text-mid';
+  if (v >= 70) return 'tier-text-good';
+  if (v >= 60) return 'tier-text-mid';
   return 'tier-text-low';
 }
 
