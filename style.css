@@ -36332,8 +36332,15 @@ body::-webkit-scrollbar,
   padding: 2px 0 0 !important;
   margin: 0 !important;
   overflow: visible !important;
+  overflow-x: visible !important;
+  overflow-y: visible !important;
   max-height: none !important;
   height: auto !important;
+  -webkit-overflow-scrolling: auto !important;
+  overscroll-behavior: auto !important;
+  overscroll-behavior-x: auto !important;
+  overscroll-behavior-y: auto !important;
+  touch-action: manipulation !important;
 }
 
 #tactical-board-panel.is-fotmob-board .tb-bench-grid-node {
