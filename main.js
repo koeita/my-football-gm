@@ -16899,6 +16899,48 @@ function renderMarket() {
     }
   }
 
+  const NAT_FILTER_JP_MAP = {
+    England: 'イングランド', Scotland: 'スコットランド', Wales: 'ウェールズ', Ireland: 'アイルランド',
+    Spain: 'スペイン', Italy: 'イタリア', Germany: 'ドイツ', France: 'フランス',
+    Portugal: 'ポルトガル', Netherlands: 'オランダ', Belgium: 'ベルギー', Croatia: 'クロアチア',
+    Austria: 'オーストリア', Switzerland: 'スイス', Denmark: 'デンマーク', Norway: 'ノルウェー',
+    Sweden: 'スウェーデン', Turkey: 'トルコ', Greece: 'ギリシャ', Ukraine: 'ウクライナ',
+    Poland: 'ポーランド', Czechia: 'チェコ', Serbia: 'セルビア', Hungary: 'ハンガリー',
+    Romania: 'ルーマニア', Bulgaria: 'ブルガリア', Slovakia: 'スロバキア', Slovenia: 'スロベニア',
+    Cyprus: 'キプロス', Azerbaijan: 'アゼルバイジャン', Israel: 'イスラエル', Iceland: 'アイスランド', Finland: 'フィンランド',
+    Brazil: 'ブラジル', Argentina: 'アルゼンチン', Uruguay: 'ウルグアイ', Colombia: 'コロンビア',
+    Ecuador: 'エクアドル', Chile: 'チリ', Nigeria: 'ナイジェリア', Senegal: 'セネガル',
+    Morocco: 'モロッコ', IvoryCoast: 'コートジボワール', Ghana: 'ガーナ', Egypt: 'エジプト',
+    Cameroon: 'カメルーン', Japan: '日本', SouthKorea: '韓国', Australia: 'オーストラリア',
+    USA: 'アメリカ', Mexico: 'メキシコ', Canada: 'カナダ'
+  };
+  if (!mf.nationality) mf.nationality = 'ALL';
+  const natSelect = document.getElementById('market-filter-nationality');
+  if (natSelect) {
+    const natCountMap = new Map();
+    for (const entry of allEntries) {
+      const natKey = (entry.player && entry.player.nationality) || 'England';
+      natCountMap.set(natKey, (natCountMap.get(natKey) || 0) + 1);
+    }
+    const sortedNats = Array.from(natCountMap.entries()).sort((a, b) => {
+      const la = NAT_FILTER_JP_MAP[a[0]] || a[0];
+      const lb = NAT_FILTER_JP_MAP[b[0]] || b[0];
+      return la.localeCompare(lb, 'ja');
+    });
+    const natCacheKey = `${sortedNats.length}_${allEntries.length}`;
+    if (natSelect.dataset.optionsCacheKey !== natCacheKey) {
+      natSelect.innerHTML = `<option value="ALL">全国籍</option>` +
+        sortedNats.map(([natKey, cnt]) => {
+          const lbl = NAT_FILTER_JP_MAP[natKey] || natKey;
+          return `<option value="${natKey}">${lbl} (${cnt})</option>`;
+        }).join('');
+      natSelect.dataset.optionsCacheKey = natCacheKey;
+    }
+    const hasSelectedNat = Array.from(natSelect.options || []).some(opt => opt.value === mf.nationality);
+    if (!hasSelectedNat) mf.nationality = 'ALL';
+    natSelect.value = mf.nationality || 'ALL';
+  }
+
   const safeBudget = getSafeTransferBudget(playerClub);
   const marketBudgetSummary = typeof getClubBudgetSummary === 'function'
     ? getClubBudgetSummary(playerClub)
@@ -16937,6 +16979,9 @@ function renderMarket() {
       if (mf.ageRange === 'U23' && age > 23) return false;
       if (mf.ageRange === 'PRIME' && (age < 24 || age > 29)) return false;
       if (mf.ageRange === 'VET' && age < 30) return false;
+    }
+    if (mf.nationality && mf.nationality !== 'ALL') {
+      if ((p.nationality || 'England') !== mf.nationality) return false;
     }
     if (mf.statusFilter && mf.statusFilter !== 'ALL') {
       if (mf.statusFilter === 'EXPIRING' && (p.isFreeAgent || p.contractYears !== 1)) return false;
@@ -19355,13 +19400,14 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
     }
   }
 
-  // 無所属または前所属情報が欠損・不正な場合は実在風の架空前所属クラブを決定論的に割り当てる（ユース出身は現所属を優先）
+  // 無所属または前所属情報が欠損・不正な場合は実力帯に応じた架空前所属クラブを決定論的に割り当てる（ユース出身は現所属を優先）
   if (isFreeAgentClubStr(p.lastClubName)) {
     if (isYouthOrigin && !isCurrentlyFreeAgent && !isFreeAgentClubStr(currentClubName)) {
       p.lastClubName = currentClubName;
     } else {
+      const initTier = baseOvr >= 80 ? 'elite' : (baseOvr >= 74 ? 'upper' : 'mid_lower');
       p.lastClubName = typeof pickFormerClubForPlayer === 'function'
-        ? pickFormerClubForPlayer(p, 0, isCurrentlyFreeAgent ? null : currentClubName)
+        ? pickFormerClubForPlayer(p, 0, isCurrentlyFreeAgent ? null : currentClubName, { tier: initTier })
         : 'ノース・ロンドンFC';
     }
   }
@@ -19463,6 +19509,16 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
     const careerAssists = Math.max(p.assists || 0, p.careerStats.assists || 0);
     const totalPastAssists = Math.max(0, careerAssists - (p.assists || 0));
 
+    // 成長カーブを先に算出し、各時代の推定OVRに応じたリアルな所属クラブ推移（ビッグクラブ渡り歩き含む）を構築
+    const curveMeta = (typeof getGrowthCurveMeta === 'function')
+      ? getGrowthCurveMeta(p.growthCurve)
+      : { peakAge: 27, riseSlope: 1.4, fallSlope: 1.2 };
+    const calcCurveOffset = (a) => (a <= curveMeta.peakAge)
+      ? -Math.max(0, curveMeta.peakAge - a) * curveMeta.riseSlope
+      : -Math.max(0, a - curveMeta.peakAge) * curveMeta.fallSlope;
+    const curAge = typeof p.age === 'number' && !Number.isNaN(p.age) ? p.age : 22;
+    const currentOffset = calcCurveOffset(curAge);
+
     // 過去所属クラブの決定（プロ年数に応じて最大3〜4クラブへの移籍履歴を生成）
     let clubCount = 1;
     if (pastSeasonsCount >= 8) {
@@ -19481,17 +19537,32 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
     }
 
     const clubTimeline = [];
-    let nextExclude = pastMainClubName;
+    const usedClubNames = new Set();
+    if (pastMainClubName) usedClubNames.add(pastMainClubName);
     for (let cIdx = clubCount - 1; cIdx >= 0; cIdx--) {
       if (cIdx === clubCount - 1) {
         clubTimeline.unshift(pastMainClubName);
       } else {
+        // このクラブに在籍していた時期の代表的な年齢と推定OVRからクラブ格ティアを決定
+        const segStart = Math.floor((cIdx / clubCount) * pastSeasonsCount);
+        const segEnd = Math.max(segStart, Math.floor(((cIdx + 1) / clubCount) * pastSeasonsCount) - 1);
+        const midAge = debutBaseAge + Math.round((segStart + segEnd) / 2);
+        const estOvrAtPeriod = clamp(Math.round(baseOvr + (calcCurveOffset(midAge) - currentOffset)), 45, 96);
+        const tierRoll = ((absHash >>> ((cIdx + 1) * 3)) ^ (cIdx * 31)) % 100;
+        let periodTier = 'mid_lower';
+        if (estOvrAtPeriod >= 79 || (baseOvr >= 84 && estOvrAtPeriod >= 76)) {
+          periodTier = tierRoll < 82 ? 'elite' : 'upper';
+        } else if (estOvrAtPeriod >= 75 || (baseOvr >= 81 && estOvrAtPeriod >= 73)) {
+          periodTier = tierRoll < 52 ? 'elite' : 'upper';
+        } else if (estOvrAtPeriod >= 71) {
+          periodTier = tierRoll < 60 ? 'upper' : 'mid_lower';
+        }
         const picked = typeof pickFormerClubForPlayer === 'function'
-          ? pickFormerClubForPlayer(p, cIdx + 1, nextExclude)
+          ? pickFormerClubForPlayer(p, cIdx + 1, null, { tier: periodTier, excludeSet: usedClubNames })
           : pastMainClubName;
-        const resolved = (picked && picked !== nextExclude) ? picked : pastMainClubName;
+        const resolved = (picked && !usedClubNames.has(picked)) ? picked : pastMainClubName;
         clubTimeline.unshift(resolved);
-        nextExclude = resolved;
+        usedClubNames.add(resolved);
       }
     }
 
@@ -19503,14 +19574,6 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
     };
 
     if (pastSeasonsCount > 0) {
-      const curveMeta = (typeof getGrowthCurveMeta === 'function')
-        ? getGrowthCurveMeta(p.growthCurve)
-        : { peakAge: 27, riseSlope: 1.4, fallSlope: 1.2 };
-      const calcCurveOffset = (a) => (a <= curveMeta.peakAge)
-        ? -Math.max(0, curveMeta.peakAge - a) * curveMeta.riseSlope
-        : -Math.max(0, a - curveMeta.peakAge) * curveMeta.fallSlope;
-      const curAge = typeof p.age === 'number' && !Number.isNaN(p.age) ? p.age : 22;
-      const currentOffset = calcCurveOffset(curAge);
 
       // 成熟期（21歳以上、または過去3シーズン以上）から決定論的にキャリアハイ年・準好調年を選出
       const isAttackRole = (
@@ -23896,6 +23959,7 @@ function initGame() {
   const marketFilterClub = document.getElementById('market-filter-club');
   const marketFilterPos = document.getElementById('market-filter-pos');
   const marketFilterAge = document.getElementById('market-filter-age');
+  const marketFilterNationality = document.getElementById('market-filter-nationality');
   const marketFilterStatus = document.getElementById('market-filter-status');
   const marketFilterSort = document.getElementById('market-filter-sort');
   const marketFilterSearch = document.getElementById('market-filter-search');
@@ -23935,6 +23999,12 @@ function initGame() {
       resetMarketAndRender();
     });
   }
+  if (marketFilterNationality) {
+    marketFilterNationality.addEventListener('change', (e) => {
+      gameState.marketFilter.nationality = e.target.value;
+      resetMarketAndRender();
+    });
+  }
   if (marketFilterStatus) {
     marketFilterStatus.addEventListener('change', (e) => {
       gameState.marketFilter.statusFilter = e.target.value;
@@ -23968,6 +24038,7 @@ function initGame() {
         clubId: 'ALL',
         position: 'ALL',
         ageRange: 'ALL',
+        nationality: 'ALL',
         statusFilter: 'ALL',
         sortKey: 'ovr-desc',
         searchQuery: '',
@@ -33785,8 +33856,103 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
     .sort((a, b) => getActive(a).length - getActive(b).length);
 
   if (criticalShortClubs.length === 0) {
-    const dailyProb = thinClubs.length > 0 ? 0.55 : 0.16;
+    const dailyProb = thinClubs.length > 0 ? 0.55 : 0.20;
     if (!forceDeadlineDeal && Math.random() > dailyProb) return null;
+  }
+
+  // 0. 欧州ビッグクラブ（basePower >= 82）による大型移籍（ビッグクラブ間の渡り歩き・有望若手の引き抜き）
+  if (criticalShortClubs.length === 0 && typeof getEuropeanMajorClubDefinitions === 'function' && Math.random() < (forceDeadlineDeal ? 0.35 : 0.25)) {
+    const euroBigClubs = getEuropeanMajorClubDefinitions().filter(c => c && (c.basePower || 0) >= 82);
+    if (euroBigClubs.length >= 2) {
+      const euroBuyer = euroBigClubs[randInt(0, euroBigClubs.length - 1)];
+      const pickFromEngland = Math.random() < 0.35;
+
+      if (pickFromEngland) {
+        const engSellers = allCpuClubs.filter(c =>
+          c && (typeof getClubDivision !== 'function' || getClubDivision(c) === 'd1') && getActive(c).length > softTargetActive
+        );
+        if (engSellers.length > 0) {
+          const engSeller = engSellers[randInt(0, engSellers.length - 1)];
+          const starTargets = getActive(engSeller).filter(p => {
+            const ovr = getPlayerOverallRating(p);
+            const age = p.age || 25;
+            return validateCpuSellerDeparture(engSeller, p).ok && ((ovr >= 78 && age <= 30) || (ovr >= 74 && age <= 22));
+          });
+          if (starTargets.length > 0) {
+            starTargets.sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a));
+            const picked = starTargets[randInt(0, Math.min(3, starTargets.length - 1))];
+            const fee = typeof calculateTransferFee === 'function' ? calculateTransferFee(picked) : 25000;
+            const ovr = getPlayerOverallRating(picked);
+            const pos = picked.primaryPosition || picked.pos || 'CM';
+            engSeller.players = engSeller.players.filter(p => p && p.id !== picked.id);
+            engSeller.funds = (engSeller.funds || 0) + fee;
+            ensureValidSquadAndStarters(engSeller);
+            if (typeof autoSelectStarters === 'function') autoSelectStarters(engSeller);
+
+            picked.lastClubName = engSeller.name;
+            picked.isStarter = false;
+            picked.isBench = false;
+            picked.assignedPos = null;
+            picked.slotIndex = null;
+            picked.isFreeAgent = false;
+            picked.isEuroListed = true;
+            picked.clubId = euroBuyer.id;
+            picked.euroClubId = euroBuyer.id;
+            picked.contractYears = randInt(3, 5);
+            if (!Array.isArray(gameState.euroTransferList)) gameState.euroTransferList = [];
+            if (!gameState.euroTransferList.some(x => x && x.id === picked.id)) {
+              gameState.euroTransferList.unshift(picked);
+            }
+            const bigHeadline = `欧州大型移籍：${euroBuyer.name}が${engSeller.name}から${pos} ${picked.name}を${formatMoney(fee)}で獲得`;
+            addNewsItem({
+              category: '移籍',
+              clubId: engSeller.id,
+              playerId: picked.id,
+              headline: bigHeadline,
+              lead: `${euroBuyer.name} · ${picked.age}歳 · 移籍金 ${formatMoney(fee)}`,
+              body: `欧州強豪の${euroBuyer.name}が${engSeller.name}から${picked.name}（${picked.age}歳・OVR ${ovr}）を引き抜く大型移籍を成立させた。`,
+              highlight: ovr >= 79
+            });
+            return { headline: bigHeadline, fee, buyerName: euroBuyer.name, sellerName: engSeller.name, playerName: picked.name, ovr };
+          }
+        }
+      }
+
+      if (Array.isArray(gameState.euroTransferList) && gameState.euroTransferList.length > 0) {
+        const euroTargets = gameState.euroTransferList.filter(ep => {
+          if (!ep || ep.isRetired || ep.preContract) return false;
+          if ((ep.euroClubId || ep.clubId) === euroBuyer.id) return false;
+          const ovr = getPlayerOverallRating(ep);
+          const age = ep.age || 25;
+          return (ovr >= 80 && age <= 31) || (ovr >= 76 && age <= 23);
+        });
+        if (euroTargets.length > 0) {
+          const ep = euroTargets[randInt(0, Math.min(24, euroTargets.length - 1))];
+          const prevDef = typeof findEuropeanClubDefinitionById === 'function'
+            ? findEuropeanClubDefinitionById(ep.euroClubId || ep.clubId)
+            : null;
+          const prevClubName = (prevDef && prevDef.name) || ep.lastClubName || '欧州クラブ';
+          const epFee = typeof calculateTransferFee === 'function' ? calculateTransferFee(ep) : 30000;
+          const epOvr = getPlayerOverallRating(ep);
+          const epPos = ep.primaryPosition || ep.pos || 'CM';
+          ep.lastClubName = prevClubName;
+          ep.clubId = euroBuyer.id;
+          ep.euroClubId = euroBuyer.id;
+          ep.contractYears = randInt(3, 5);
+          const euroBigHeadline = `欧州ビッグディール：${euroBuyer.name}が${prevClubName}から${epPos} ${ep.name}を${formatMoney(epFee)}で獲得`;
+          addNewsItem({
+            category: '移籍',
+            clubId: null,
+            playerId: ep.id,
+            headline: euroBigHeadline,
+            lead: `${euroBuyer.name} · ${ep.age}歳 · 移籍金 ${formatMoney(epFee)}`,
+            body: `${euroBuyer.name}が${prevClubName}の${ep.name}（${ep.age}歳・OVR ${epOvr}）を移籍金${formatMoney(epFee)}で獲得し、欧州の移籍市場を賑わせている。`,
+            highlight: epOvr >= 81
+          });
+          return { headline: euroBigHeadline, fee: epFee, buyerName: euroBuyer.name, sellerName: prevClubName, playerName: ep.name, ovr: epOvr };
+        }
+      }
+    }
   }
 
   let buyer = null;
@@ -33805,6 +33971,9 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
   const buyerGks = buyerActive.filter(p => p.pos === 'GK').length;
   const isCriticalShort = buyerActive.length < minActive || buyerGks < minGks;
   const isUnderstaffed = buyerActive.length < softTargetActive || buyerGks < minGks;
+  const buyerDivKey = typeof getClubDivision === 'function' ? getClubDivision(buyer) : 'd1';
+  const buyerIsElite = buyerDivKey === 'd1' && ((buyer.targetRank && buyer.targetRank <= 6) || (buyer.reputation || 0) >= 5600);
+  const buyerIsUpperMid = buyerDivKey === 'd1' && !buyerIsElite && ((buyer.targetRank && buyer.targetRank <= 13) || (buyer.reputation || 0) >= 3800);
 
   let neededPos = null;
   if (buyerGks < minGks) {
@@ -33818,7 +33987,8 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
     else if (fwCount < 3) neededPos = 'CF';
   }
 
-  const finalizeCpuSigning = (playerObj) => {
+  const finalizeCpuSigning = (playerObj, fromClubName = null) => {
+    if (fromClubName) playerObj.lastClubName = fromClubName;
     playerObj.clubId = buyer.id;
     playerObj.isFreeAgent = false;
     playerObj.isEuroListed = false;
@@ -33869,12 +34039,17 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
     }
   }
 
-  // 2. 欧州移籍リストからの獲得
-  const euroPool = Array.isArray(gameState.europeanMegaClubs) ? gameState.europeanMegaClubs : [];
-  const tryEuroFirst = isUnderstaffed || Math.random() < 0.45;
+  // 2. 欧州市場からの獲得（クラブ格に見合うOVR帯・ビッグクラブなら欧州強豪スターや有望若手を積極獲得）
+  const tryEuroFirst = isUnderstaffed || Math.random() < (buyerIsElite ? 0.58 : 0.42);
   if (tryEuroFirst && Array.isArray(gameState.euroTransferList) && gameState.euroTransferList.length > 0) {
+    const minTargetOvr = buyerIsElite ? 76 : (buyerIsUpperMid ? 70 : (buyerDivKey === 'd1' ? 66 : 60));
+    const maxTargetOvr = buyerIsElite ? 95 : (buyerIsUpperMid ? 82 : (buyerDivKey === 'd1' ? 77 : 72));
     let euroCandidates = gameState.euroTransferList.filter(ep => {
       if (!ep || ep.isRetired || ep.preContract) return false;
+      const ovr = getPlayerOverallRating(ep);
+      const age = ep.age || 25;
+      const isYoungStar = buyerIsElite && age <= 22 && ovr >= 73;
+      if (!isYoungStar && (ovr < minTargetOvr || ovr > maxTargetOvr)) return false;
       const epFee = typeof calculateTransferFee === 'function' ? calculateTransferFee(ep) : 12000;
       return (buyer.funds || 0) >= epFee;
     });
@@ -33884,36 +34059,42 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
       else if (neededPos === 'GK') euroCandidates = [];
     }
     if (euroCandidates.length > 0) {
-      const ep = euroCandidates[randInt(0, Math.min(10, euroCandidates.length - 1))];
-      const mega = euroPool.length > 0 ? euroPool[randInt(0, euroPool.length - 1)] : null;
+      const ep = euroCandidates[randInt(0, Math.min(18, euroCandidates.length - 1))];
+      const prevEuroDef = typeof findEuropeanClubDefinitionById === 'function'
+        ? findEuropeanClubDefinitionById(ep.euroClubId || ep.clubId)
+        : null;
+      const sellerEuroName = (prevEuroDef && prevEuroDef.name) || '欧州クラブ';
       const epFee = typeof calculateTransferFee === 'function' ? calculateTransferFee(ep) : 12000;
       const epOvr = getPlayerOverallRating(ep);
       gameState.euroTransferList = gameState.euroTransferList.filter(x => x && x.id !== ep.id);
       buyer.funds -= epFee;
-      finalizeCpuSigning(ep);
-      const euroHeadline = `大型補強：${buyer.name}が${ep.pos || 'MF'} ${ep.name}を${formatMoney(epFee)}で獲得`;
+      finalizeCpuSigning(ep, sellerEuroName);
+      const euroHeadline = `大型補強：${buyer.name}が${sellerEuroName}から${ep.pos || 'MF'} ${ep.name}を${formatMoney(epFee)}で獲得`;
       addNewsItem({
         category: '移籍',
         clubId: buyer.id,
         playerId: ep.id,
         headline: euroHeadline,
-        lead: `${buyer.name} · ${ep.age}歳 · 移籍成立`,
-        body: `${buyer.name}は欧州市場から${ep.name}（${ep.age}歳）の獲得を完了。ライバルクラブの戦力増強に市場が沸いている。`,
+        lead: `${buyer.name} · ${ep.age}歳 · 移籍金 ${formatMoney(epFee)}`,
+        body: `${buyer.name}は${sellerEuroName}から${ep.name}（${ep.age}歳）の獲得を完了。ライバルクラブの戦力増強に市場が沸いている。`,
         highlight: epOvr >= 80
       });
-      return { headline: euroHeadline, fee: epFee, buyerName: buyer.name, sellerName: (mega && mega.name) || '欧州クラブ', playerName: ep.name, ovr: epOvr };
+      return { headline: euroHeadline, fee: epFee, buyerName: buyer.name, sellerName: sellerEuroName, playerName: ep.name, ovr: epOvr };
     }
   }
 
-  // 3. 国内CPUクラブ（余剰戦力保有クラブのみ）からの獲得
+  // 3. 国内CPUクラブ（余剰戦力保有クラブのみ）からの獲得（ビッグクラブは上位主力・有望若手を優先）
   const sellers = allCpuClubs.filter(c => c.id !== buyer.id && getActive(c).length > softTargetActive);
   if (sellers.length > 0) {
     const seller = sellers[randInt(0, sellers.length - 1)];
-    let candidates = getActive(seller).filter(p =>
-      (p.age || 25) <= 32 &&
-      validateCpuSellerDeparture(seller, p).ok &&
-      (buyer.funds || 0) >= (typeof calculateTransferFee === 'function' ? calculateTransferFee(p) : (p.transferFee || 5000))
-    );
+    let candidates = getActive(seller).filter(p => {
+      const ovr = getPlayerOverallRating(p);
+      const age = p.age || 25;
+      if (age > 32 || !validateCpuSellerDeparture(seller, p).ok) return false;
+      if (buyerIsElite && ovr < 74 && !(age <= 22 && ovr >= 71)) return false;
+      const fee = typeof calculateTransferFee === 'function' ? calculateTransferFee(p) : (p.transferFee || 5000);
+      return (buyer.funds || 0) >= fee;
+    });
     if (neededPos) {
       const posMatched = candidates.filter(p => p.pos === neededPos);
       if (posMatched.length > 0) candidates = posMatched;
@@ -33930,7 +34111,7 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
         seller.players = seller.players.filter(p => p && p.id !== target.id);
         seller.funds = (seller.funds || 0) + fee;
         buyer.funds -= fee;
-        finalizeCpuSigning(target);
+        finalizeCpuSigning(target, seller.name);
         ensureValidSquadAndStarters(seller);
         if (typeof autoSelectStarters === 'function') autoSelectStarters(seller);
         const domHeadline = `移籍成立：${buyer.name}が${seller.name}から${pos} ${target.name}を獲得`;
