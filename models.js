@@ -2252,11 +2252,48 @@ function capGeneratedPlayerOvr(player, maxOvr) {
   return player;
 }
 
+const NON_EURO_PAST_CLUBS_BY_NATIONALITY = {
+  // 南米
+  Brazil: ['サンパウロ R', 'フラメンゴ R', 'サントス W', 'グレミオ B', 'ミネイロ K'],
+  Argentina: ['ボカ B', 'リーベル W', 'ラプラタ R', 'ロサリオ Y', 'ラシン S'],
+  Uruguay: ['モンテビデオ Y', 'モンテビデオ B', 'マルドナド G', 'コロニア W', 'リベラ R'],
+  Colombia: ['メデジン G', 'ボゴタ B', 'カリ R', 'バランキージャ W', 'マニサレス O'],
+  Ecuador: ['キト W', 'グアヤキル Y', 'サンゴルキ B', 'クエンカ R'],
+  Chile: ['サンティアゴ W', 'サンティアゴ B', 'ビニャデルマル Y', 'コンセプシオン R'],
+  // アフリカ
+  Nigeria: ['ラゴス B', 'カノ Y', 'アバ G', 'エヌグ R'],
+  Senegal: ['ダカール G', 'ティエス Y', 'サンルイ R', 'リュフィスク B'],
+  Morocco: ['カサブランカ R', 'カサブランカ G', 'ラバト K', 'タンジェ B'],
+  IvoryCoast: ['アビジャン Y', 'アビジャン G', 'サンペドロ O', 'ブアケ B'],
+  Ghana: ['アクラ R', 'クマシ W', 'テマ G', 'ケープコースト Y'],
+  Egypt: ['カイロ R', 'カイロ W', 'アレクサンドリア G', 'イスマイリア Y'],
+  Cameroon: ['ヤウンデ G', 'ドゥアラ B', 'ガルア W', 'バフサム R'],
+  // アジア・オセアニア
+  Japan: ['東京 B', '横浜 B', '川崎 S', '大阪 B', '名古屋 R'],
+  SouthKorea: ['ソウル R', '蔚山 B', '全州 G', '浦項 K', '水原 W'],
+  Australia: ['シドニー S', 'メルボルン B', 'ブリスベン O', 'アデレード R'],
+  // 北中米
+  USA: ['ニューヨーク B', 'ロサンゼルス K', 'アトランタ R', 'シアトル G', 'マイアミ P'],
+  Mexico: ['メキシコシティ Y', 'グアダラハラ R', 'モンテレイ B', 'トルーカ W', 'パチューカ S'],
+  Canada: ['トロント R', 'モントリオール B', 'バンクーバー W', 'オタワ K']
+};
+
+function hasNonEuroHomeClubs(nationality) {
+  return Boolean(nationality && Array.isArray(NON_EURO_PAST_CLUBS_BY_NATIONALITY[nationality]) && NON_EURO_PAST_CLUBS_BY_NATIONALITY[nationality].length > 0);
+}
+
+function isNonEuroHomeClubName(clubName) {
+  if (!clubName) return false;
+  return Object.values(NON_EURO_PAST_CLUBS_BY_NATIONALITY).some(arr => arr.includes(clubName));
+}
+
 /**
  * 選手の国籍・実力ティア（elite / upper / mid_lower）およびID・名前から決定論的に前所属クラブ名を選出する
  */
 function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null, options = {}) {
   const tier = (options && options.tier) || 'mid_lower';
+  const preferHomeCountry = Boolean(options && options.preferHomeCountry);
+  const preferEuropean = Boolean(options && options.preferEuropean);
   const excludeSet = new Set();
   if (excludeClubName) excludeSet.add(excludeClubName);
   if (options && options.excludeSet) {
@@ -2300,6 +2337,13 @@ function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null,
     Portugal: 'POR', Netherlands: 'NED', Belgium: 'BEL', Scotland: 'SCO', Turkey: 'TUR'
   };
   const natCode = nat ? natToCountryCode[nat] : null;
+
+  // 母国クラブ優先指定（特にブラジル・アルゼンチン・日本など非欧州選手のユース＆プロデビュー時）
+  if (preferHomeCountry && nat && NON_EURO_PAST_CLUBS_BY_NATIONALITY[nat]) {
+    const homePool = NON_EURO_PAST_CLUBS_BY_NATIONALITY[nat].filter(n => n && !excludeSet.has(n));
+    if (homePool.length > 0) return homePool[absHash % homePool.length];
+    return NON_EURO_PAST_CLUBS_BY_NATIONALITY[nat][absHash % NON_EURO_PAST_CLUBS_BY_NATIONALITY[nat].length];
+  }
 
   if (tier === 'elite') {
     const allElite = [...new Set([...euroElite, ...engElite])];
@@ -2351,13 +2395,15 @@ function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null,
     Portugal: ['スポルティング G', 'ポルト B', 'ベンフィカ R', 'ブラガ R', 'ギマランイス W'],
     Belgium: ['ブルージュ B', 'サンジロワーズ Y', 'アンデルレヒト V', 'ゲント B', 'ヘンク B'],
     Croatia: ['ディナモザグレブ B', 'スプリト W', 'リエカ W'],
-    Brazil: ['サンパウロ R', 'フラメンゴ R', 'サントス W', 'グレミオ B', 'ミネイロ K'],
-    Argentina: ['ボカ B', 'リーベル W', 'ラプラタ R', 'ロサリオ Y', 'ラシン S'],
-    Japan: ['東京 B', '横浜 B', '川崎 S', '大阪 B', '名古屋 R']
+    ...NON_EURO_PAST_CLUBS_BY_NATIONALITY
   };
 
-  const fallbackPool = ['コペンハーゲン W', 'スパルタプラハ M', 'セルティック G', 'ウィーン G', 'バーゼル R', ...engPool.slice(0, 6)];
-  const basePool = (nat && PAST_CLUBS_BY_NATIONALITY[nat]) ? PAST_CLUBS_BY_NATIONALITY[nat] : fallbackPool;
+  const euroMidLower = euroDefs.length > 0
+    ? euroDefs.filter(c => c && (c.basePower || 0) <= 77).map(c => c.name).filter(Boolean)
+    : [];
+  const fallbackPool = ['コペンハーゲン W', 'スパルタプラハ M', 'セルティック G', 'ウィーン G', 'バーゼル R', ...engPool.slice(0, 8), ...euroMidLower.slice(0, 12)];
+  const useEuroOnlyPool = preferEuropean && hasNonEuroHomeClubs(nat);
+  const basePool = (!useEuroOnlyPool && nat && PAST_CLUBS_BY_NATIONALITY[nat]) ? PAST_CLUBS_BY_NATIONALITY[nat] : fallbackPool;
 
   let candidates = basePool.filter(name => name && !excludeSet.has(name));
   if (candidates.length === 0) {

@@ -12543,7 +12543,9 @@ function startNextSeason() {
         p.careerStats.momCount = (p.careerStats.momCount || 0) + loanMom;
         p.seasonHistory.push({
           seasonYear: finishedYearStrForOut,
-          clubName: `${destClubName} (レンタル)`,
+          clubName: destClubName,
+          isLoan: true,
+          parentClubName: playerClub.name,
           age: seasonAge,
           appearances: loanApps,
           goals: loanGoals,
@@ -19520,6 +19522,12 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
     const currentOffset = calcCurveOffset(curAge);
 
     // 過去所属クラブの決定（プロ年数に応じて最大3〜4クラブへの移籍履歴を生成）
+    // 非欧州の母国クラブ辞書を持つ選手（ブラジル・アルゼンチン・日本等）は、高確率で「母国ユース＆デビュー → 欧州移籍」の流れにする
+    const hasHomeOriginPool = typeof hasNonEuroHomeClubs === 'function' && hasNonEuroHomeClubs(p.nationality);
+    const isPastMainNonEuro = typeof isNonEuroHomeClubName === 'function' && isNonEuroHomeClubName(pastMainClubName);
+    const useHomeCountryDebut = hasHomeOriginPool && !isYouthOrigin && !isPastMainNonEuro
+      && (((absHash >>> 5) % 100) < 85);
+
     let clubCount = 1;
     if (pastSeasonsCount >= 8) {
       const rMod = absHash % 10;
@@ -19535,43 +19543,254 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
     } else if (pastSeasonsCount >= 2) {
       clubCount = (absHash % 3 === 0) ? 1 : 2;
     }
+    if (useHomeCountryDebut && pastSeasonsCount >= 2 && clubCount < 2) {
+      clubCount = 2;
+    }
+    // 19歳（過去1シーズン）の非欧州選手でも「18歳で母国デビュー → 今季欧州加入」を自然に再現
+    const singleSeasonHomeDebut = useHomeCountryDebut && pastSeasonsCount === 1 && ((absHash >>> 6) % 100) < 65;
 
     const clubTimeline = [];
     const usedClubNames = new Set();
     if (pastMainClubName) usedClubNames.add(pastMainClubName);
-    for (let cIdx = clubCount - 1; cIdx >= 0; cIdx--) {
-      if (cIdx === clubCount - 1) {
-        clubTimeline.unshift(pastMainClubName);
-      } else {
-        // このクラブに在籍していた時期の代表的な年齢と推定OVRからクラブ格ティアを決定
-        const segStart = Math.floor((cIdx / clubCount) * pastSeasonsCount);
-        const segEnd = Math.max(segStart, Math.floor(((cIdx + 1) / clubCount) * pastSeasonsCount) - 1);
-        const midAge = debutBaseAge + Math.round((segStart + segEnd) / 2);
-        const estOvrAtPeriod = clamp(Math.round(baseOvr + (calcCurveOffset(midAge) - currentOffset)), 45, 96);
-        const tierRoll = ((absHash >>> ((cIdx + 1) * 3)) ^ (cIdx * 31)) % 100;
-        let periodTier = 'mid_lower';
-        if (estOvrAtPeriod >= 79 || (baseOvr >= 84 && estOvrAtPeriod >= 76)) {
-          periodTier = tierRoll < 82 ? 'elite' : 'upper';
-        } else if (estOvrAtPeriod >= 75 || (baseOvr >= 81 && estOvrAtPeriod >= 73)) {
-          periodTier = tierRoll < 52 ? 'elite' : 'upper';
-        } else if (estOvrAtPeriod >= 71) {
-          periodTier = tierRoll < 60 ? 'upper' : 'mid_lower';
+    if (singleSeasonHomeDebut) {
+      const homeClub = typeof pickFormerClubForPlayer === 'function'
+        ? pickFormerClubForPlayer(p, 1, null, { tier: 'mid_lower', excludeSet: usedClubNames, preferHomeCountry: true })
+        : pastMainClubName;
+      clubTimeline.push(homeClub || pastMainClubName);
+      if (homeClub) usedClubNames.add(homeClub);
+    } else {
+      for (let cIdx = clubCount - 1; cIdx >= 0; cIdx--) {
+        if (cIdx === clubCount - 1) {
+          clubTimeline.unshift(pastMainClubName);
+        } else {
+          // このクラブに在籍していた時期の代表的な年齢と推定OVRからクラブ格ティアを決定
+          const segStart = Math.floor((cIdx / clubCount) * pastSeasonsCount);
+          const segEnd = Math.max(segStart, Math.floor(((cIdx + 1) / clubCount) * pastSeasonsCount) - 1);
+          const midAge = debutBaseAge + Math.round((segStart + segEnd) / 2);
+          const estOvrAtPeriod = clamp(Math.round(baseOvr + (calcCurveOffset(midAge) - currentOffset)), 45, 96);
+          const tierRoll = ((absHash >>> ((cIdx + 1) * 3)) ^ (cIdx * 31)) % 100;
+          let periodTier = 'mid_lower';
+          if (estOvrAtPeriod >= 79 || (baseOvr >= 84 && estOvrAtPeriod >= 76)) {
+            periodTier = tierRoll < 82 ? 'elite' : 'upper';
+          } else if (estOvrAtPeriod >= 75 || (baseOvr >= 81 && estOvrAtPeriod >= 73)) {
+            periodTier = tierRoll < 52 ? 'elite' : 'upper';
+          } else if (estOvrAtPeriod >= 71) {
+            periodTier = tierRoll < 60 ? 'upper' : 'mid_lower';
+          }
+          const isDebutHomeSlot = useHomeCountryDebut && cIdx === 0;
+          const isPostEuroStep = hasHomeOriginPool && cIdx > 0;
+          const picked = typeof pickFormerClubForPlayer === 'function'
+            ? pickFormerClubForPlayer(p, cIdx + 1, null, {
+                tier: periodTier,
+                excludeSet: usedClubNames,
+                preferHomeCountry: isDebutHomeSlot,
+                preferEuropean: isPostEuroStep
+              })
+            : pastMainClubName;
+          const resolved = (picked && !usedClubNames.has(picked)) ? picked : pastMainClubName;
+          clubTimeline.unshift(resolved);
+          usedClubNames.add(resolved);
         }
-        const picked = typeof pickFormerClubForPlayer === 'function'
-          ? pickFormerClubForPlayer(p, cIdx + 1, null, { tier: periodTier, excludeSet: usedClubNames })
-          : pastMainClubName;
-        const resolved = (picked && !usedClubNames.has(picked)) ? picked : pastMainClubName;
-        clubTimeline.unshift(resolved);
-        usedClubNames.add(resolved);
       }
     }
 
     const resolveClubForSeasonIdx = (sIdx) => {
+      if (clubTimeline.length === 1) return clubTimeline[0] || pastMainClubName;
       if (clubTimeline.length <= 1 || pastSeasonsCount <= 1) return pastMainClubName;
       const ratio = sIdx / Math.max(1, pastSeasonsCount);
       const bucket = Math.min(clubTimeline.length - 1, Math.floor(ratio * clubTimeline.length));
       return clubTimeline[bucket] || pastMainClubName;
     };
+
+    // 過去シーズンにおける柔軟なレンタル移籍生成（年齢・推定OVR・保有クラブ格・前年状況・レンタル体質に応じてシーズン単位で判定）
+    const loanSeasonMap = new Map(); // seasonIdx -> { clubName, rawLoanClub, parentClubName, isLoanBack }
+    if (pastSeasonsCount >= 1 && !isYouthOrigin) {
+      const seasonHash = (sIdx, salt) => {
+        let h = (absHash ^ Math.imul(sIdx + 17, 2654435761) ^ Math.imul(salt + 31, 1597334677)) >>> 0;
+        h ^= h >>> 15;
+        h = Math.imul(h, 2246822519) >>> 0;
+        h ^= h >>> 13;
+        return h >>> 0;
+      };
+      const getClubTierForLoan = (cName) => {
+        if (!cName) return 'normal';
+        if (typeof CLUB_DEFINITIONS !== 'undefined' && Array.isArray(CLUB_DEFINITIONS)) {
+          const eng = CLUB_DEFINITIONS.find(c => c && c.name === cName);
+          if (eng) {
+            if ((eng.targetRank || 99) <= 6) return 'big';
+            if ((eng.targetRank || 99) <= 12) return 'upper';
+            return 'normal';
+          }
+        }
+        if (typeof getEuropeanMajorClubDefinitions === 'function') {
+          const euro = getEuropeanMajorClubDefinitions().find(c => c && c.name === cName);
+          if (euro) {
+            if ((euro.basePower || 0) >= 82) return 'big';
+            if ((euro.basePower || 0) >= 75) return 'upper';
+          }
+        }
+        return 'normal';
+      };
+
+      // 選手ごとのレンタル体質（0: 定着型 / 1: 標準 / 2: ローン経験豊富）
+      const affinityRoll = seasonHash(0, 101) % 100;
+      const loanAffinity = affinityRoll < 32 ? 0 : (affinityRoll < 78 ? 1 : 2);
+
+      const pickLoanDest = (parentClub, sIdx, estOvrHere) => {
+        const loanExclude = new Set(usedClubNames);
+        if (parentClub) loanExclude.add(parentClub);
+        for (const v of loanSeasonMap.values()) {
+          if (v && v.rawLoanClub) loanExclude.add(v.rawLoanClub);
+        }
+        const tierRoll = seasonHash(sIdx, 211) % 100;
+        let loanTier = 'mid_lower';
+        if (estOvrHere >= 80) {
+          loanTier = tierRoll < 35 ? 'elite' : 'upper';
+        } else if (estOvrHere >= 75) {
+          loanTier = tierRoll < 55 ? 'upper' : 'mid_lower';
+        } else if (estOvrHere >= 71) {
+          loanTier = tierRoll < 20 ? 'upper' : 'mid_lower';
+        }
+        const parentIsNonEuro = typeof isNonEuroHomeClubName === 'function' && isNonEuroHomeClubName(parentClub);
+        const dest = typeof pickFormerClubForPlayer === 'function'
+          ? pickFormerClubForPlayer(p, 50 + sIdx, parentClub, {
+              tier: loanTier,
+              excludeSet: loanExclude,
+              preferHomeCountry: parentIsNonEuro,
+              preferEuropean: !parentIsNonEuro
+            })
+          : null;
+        return (dest && dest !== parentClub) ? dest : null;
+      };
+
+      const maxLoanSeasons = Math.min(5, Math.max(1, pastSeasonsCount - (pastMainClubName === currentClubName ? 0 : 1)));
+      let totalLoanCount = 0;
+      let consecutiveLoanCount = 0;
+      let lastLoanDest = null;
+      let lastLoanParent = null;
+
+      for (let sIdx = 0; sIdx < pastSeasonsCount; sIdx++) {
+        if (totalLoanCount >= maxLoanSeasons) break;
+        const parentClub = resolveClubForSeasonIdx(sIdx);
+        const prevParentClub = sIdx > 0 ? resolveClubForSeasonIdx(sIdx - 1) : null;
+        const ageHere = debutBaseAge + sIdx;
+        const estOvrHere = clamp(Math.round(baseOvr + (calcCurveOffset(ageHere) - currentOffset)), 50, 95);
+        const parentTier = getClubTierForLoan(parentClub);
+        const isFinalPastSeason = (sIdx === pastSeasonsCount - 1);
+        const roll = seasonHash(sIdx, 307) % 100;
+
+        // ケースA: 完全移籍直後の「獲得即レンタルバック」（前所属クラブへ1年残留）
+        const justTransferredToBigger = prevParentClub && prevParentClub !== parentClub
+          && (parentTier === 'big' || parentTier === 'upper')
+          && ageHere <= 23 && consecutiveLoanCount === 0;
+        if (justTransferredToBigger) {
+          const loanBackChance = (parentTier === 'big' ? 16 : 9) + (loanAffinity === 2 ? 6 : 0);
+          if (roll < loanBackChance) {
+            loanSeasonMap.set(sIdx, {
+              clubName: prevParentClub,
+              rawLoanClub: prevParentClub,
+              parentClubName: parentClub,
+              isLoanBack: true
+            });
+            totalLoanCount += 1;
+            consecutiveLoanCount = 1;
+            lastLoanDest = prevParentClub;
+            lastLoanParent = parentClub;
+            continue;
+          }
+        }
+
+        // ケースB: 前年が同じ保有元からのレンタルだった場合（連続レンタル / 同クラブ延長）
+        if (consecutiveLoanCount > 0 && lastLoanParent === parentClub) {
+          let continueChance = 0;
+          if (ageHere <= 22) {
+            continueChance = parentTier === 'big' ? 48 : (parentTier === 'upper' ? 30 : 18);
+          } else if (ageHere <= 25) {
+            continueChance = parentTier === 'big' ? 30 : 14;
+          } else {
+            continueChance = 8;
+          }
+          if (loanAffinity === 2) continueChance += 18;
+          else if (loanAffinity === 0) continueChance -= 18;
+          // 既に高OVRの主力級なら早期復帰しやすい
+          if (estOvrHere >= 81) continueChance -= 20;
+          // 連続年数が伸びるほど漸減（1〜4年の自然な分布を作る）
+          continueChance -= (consecutiveLoanCount - 1) * 14;
+          if (isFinalPastSeason && parentClub !== currentClubName) continueChance = Math.round(continueChance * 0.6);
+
+          if (roll < clamp(continueChance, 0, 78)) {
+            const staySameClubRoll = seasonHash(sIdx, 409) % 100;
+            const keepSameDest = lastLoanDest && consecutiveLoanCount < 2 && staySameClubRoll < 34;
+            const dest = keepSameDest ? lastLoanDest : pickLoanDest(parentClub, sIdx, estOvrHere);
+            if (dest) {
+              loanSeasonMap.set(sIdx, {
+                clubName: dest,
+                rawLoanClub: dest,
+                parentClubName: parentClub,
+                isLoanBack: false
+              });
+              totalLoanCount += 1;
+              consecutiveLoanCount += 1;
+              lastLoanDest = dest;
+              lastLoanParent = parentClub;
+              continue;
+            }
+          }
+          // レンタル終了して保有元へ復帰
+          consecutiveLoanCount = 0;
+          lastLoanDest = null;
+          lastLoanParent = null;
+          continue;
+        }
+
+        // ケースC: 通常シーズンからの新規レンタル判定（若手育成 / 中堅の出場機会 / ベテラン期の移籍）
+        let startChance = 0;
+        if (ageHere <= 21) {
+          // 若手期：ビッグクラブ・上位クラブ保有時に特に発生しやすい（既に82+の超逸材は即トップ定着しやすい）
+          startChance = parentTier === 'big' ? 28 : (parentTier === 'upper' ? 18 : 11);
+          if (estOvrHere >= 82) startChance = Math.round(startChance * 0.35);
+          else if (estOvrHere >= 78) startChance = Math.round(startChance * 0.65);
+        } else if (ageHere <= 26) {
+          // 中堅期：ビッグクラブでの序列争いや、一時的な出場機会確保（断続的レンタル含む）
+          startChance = parentTier === 'big' ? (estOvrHere < 79 ? 16 : 7) : (parentTier === 'upper' ? 8 : 4);
+        } else {
+          // ベテラン期：低確率での出場機会確保レンタル
+          startChance = parentTier === 'big' ? 7 : (parentTier === 'upper' ? 5 : 3);
+        }
+
+        if (loanAffinity === 0) startChance = Math.round(startChance * 0.25);
+        else if (loanAffinity === 2) startChance = Math.round(startChance * 1.65);
+
+        if (isFinalPastSeason) {
+          startChance = Math.round(startChance * (parentClub === currentClubName ? 0.85 : 0.55));
+        }
+        // プロ1年目の即レンタルはビッグクラブ若手以外は控えめに
+        if (sIdx === 0 && parentTier !== 'big') {
+          startChance = Math.round(startChance * 0.65);
+        }
+
+        if (roll < clamp(startChance, 0, 62)) {
+          const dest = pickLoanDest(parentClub, sIdx, estOvrHere);
+          if (dest) {
+            loanSeasonMap.set(sIdx, {
+              clubName: dest,
+              rawLoanClub: dest,
+              parentClubName: parentClub,
+              isLoanBack: false
+            });
+            totalLoanCount += 1;
+            consecutiveLoanCount = 1;
+            lastLoanDest = dest;
+            lastLoanParent = parentClub;
+            continue;
+          }
+        }
+
+        consecutiveLoanCount = 0;
+        lastLoanDest = null;
+        lastLoanParent = null;
+      }
+    }
 
     if (pastSeasonsCount > 0) {
 
@@ -19762,11 +19981,12 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
         const seasonJitter = (((absHash >> (i % 12)) % 9) - 4) * 0.04;
         const baseR = 6.52 + ovrBonus + goalContrib + assistContrib + defPosBonus + seasonJitter;
         const avgR = apps > 0 ? clamp(baseR, 6.20, 8.55).toFixed(2) : 'N/A';
-        const clubAtSeason = resolveClubForSeasonIdx(i);
+        const loanInfo = loanSeasonMap.get(i) || null;
+        const clubAtSeason = loanInfo ? loanInfo.clubName : resolveClubForSeasonIdx(i);
         const momSeed = (absHash ^ Math.imul(i + 1, 1597334677)) >>> 0;
         const estMom = estimateHistoricalSeasonMomCount(apps, goals, assists, avgR, estOvr, momSeed);
 
-        history.push({
+        const histEntry = {
           seasonYear: seasonYearStr,
           clubName: clubAtSeason,
           age: ageAtSeason,
@@ -19776,7 +19996,13 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
           momCount: estMom,
           avgRating: avgR,
           ovr: estOvr
-        });
+        };
+        if (loanInfo) {
+          histEntry.isLoan = true;
+          histEntry.parentClubName = loanInfo.parentClubName;
+          if (loanInfo.isLoanBack) histEntry.isLoanBack = true;
+        }
+        history.push(histEntry);
       }
 
       // 端数が残った場合は最終過去シーズン（ゴール・アシストのみ）に加算してキャリア通算と完全一致させる
@@ -19830,8 +20056,13 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
     : (!Number.isNaN(firstHistYear) && firstHistYear ? firstHistYear : (birthYear + debutAgeForEvent));
   const youthYear = Math.min(birthYear + 15, debutYear - 1);
 
-  const validFirstHistClub = (firstHist && !isFreeAgentClubStr(firstHist.clubName)) ? firstHist.clubName : null;
-  const validFormerClub = !isFreeAgentClubStr(p._formerClubName) ? p._formerClubName : null;
+  const stripLoanSuffix = (name) => String(name || '').replace(/\s*\(レンタル\)\s*$/, '').trim();
+  const isLoanRow = (row) => Boolean(row && (row.isLoan || String(row.clubName || '').includes('(レンタル)')));
+  const firstHistParent = (firstHist && isLoanRow(firstHist) && firstHist.parentClubName && !isFreeAgentClubStr(firstHist.parentClubName))
+    ? firstHist.parentClubName
+    : null;
+  const validFirstHistClub = firstHistParent || ((firstHist && !isFreeAgentClubStr(firstHist.clubName)) ? stripLoanSuffix(firstHist.clubName) : null);
+  const validFormerClub = !isFreeAgentClubStr(p._formerClubName) ? stripLoanSuffix(p._formerClubName) : null;
   const originClub = (isYouthOrigin && !isCurrentlyFreeAgent && !isFreeAgentClubStr(currentClubName))
     ? (validFirstHistClub || currentClubName)
     : (validFirstHistClub || validFormerClub || pastMainClubName);
@@ -19870,41 +20101,136 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
     });
   }
 
-  // seasonHistory 上のクラブ変更を時系列で抽出
+  // seasonHistory 上のクラブ変更を時系列で抽出（完全移籍・レンタル移籍・レンタル復帰を判別）
   const transferSteps = [];
   let prevClubTrack = originClub;
+  let prevWasLoan = false;
+  let activeParentClub = originClub;
   for (let i = 0; i < histArr.length; i++) {
     const sh = histArr[i];
     if (!sh || isFreeAgentClubStr(sh.clubName)) continue;
-    if (sh.clubName !== prevClubTrack) {
-      const yrNum = parseInt(String(sh.seasonYear || '').slice(0, 4), 10);
+    const rowLoan = isLoanRow(sh);
+    const cleanTo = stripLoanSuffix(sh.clubName);
+    const yrNum = parseInt(String(sh.seasonYear || '').slice(0, 4), 10);
+    const stepYear = !Number.isNaN(yrNum) && yrNum > 0 ? yrNum : (debutYear + i);
+
+    if (rowLoan) {
+      const parentForLoan = sh.parentClubName || activeParentClub || prevClubTrack;
+      if (sh.isLoanBack && cleanTo === prevClubTrack && parentForLoan !== prevClubTrack) {
+        // 獲得即レンタルバック：完全移籍した直後に前所属クラブへ期限付きで残留
+        transferSteps.push({
+          year: stepYear,
+          kind: 'transfer',
+          fromClub: prevClubTrack,
+          parentClub: parentForLoan,
+          toClub: parentForLoan
+        });
+        transferSteps.push({
+          year: stepYear,
+          kind: 'loan',
+          isConsecutiveLoan: false,
+          isLoanBack: true,
+          duration: 1,
+          ageAtStep: sh.age || 20,
+          fromClub: parentForLoan,
+          parentClub: parentForLoan,
+          toClub: cleanTo
+        });
+      } else if (cleanTo !== prevClubTrack) {
+        const switchedParentOnLoan = parentForLoan && activeParentClub && parentForLoan !== activeParentClub;
+        if (switchedParentOnLoan) {
+          transferSteps.push({
+            year: stepYear,
+            kind: 'transfer',
+            fromClub: prevClubTrack,
+            parentClub: parentForLoan,
+            toClub: parentForLoan
+          });
+        }
+        transferSteps.push({
+          year: stepYear,
+          kind: 'loan',
+          isConsecutiveLoan: prevWasLoan && !switchedParentOnLoan,
+          isLoanBack: false,
+          duration: 1,
+          ageAtStep: sh.age || 20,
+          fromClub: switchedParentOnLoan ? parentForLoan : prevClubTrack,
+          parentClub: parentForLoan,
+          toClub: cleanTo
+        });
+      } else if (prevWasLoan && transferSteps.length > 0 && transferSteps[transferSteps.length - 1].kind === 'loan') {
+        // 同じクラブへの連続レンタル延長
+        transferSteps[transferSteps.length - 1].duration = (transferSteps[transferSteps.length - 1].duration || 1) + 1;
+      }
+      activeParentClub = parentForLoan;
+      prevClubTrack = cleanTo;
+      prevWasLoan = true;
+    } else if (cleanTo !== prevClubTrack) {
+      const isReturnToParent = prevWasLoan && cleanTo === activeParentClub;
       transferSteps.push({
-        year: !Number.isNaN(yrNum) && yrNum > 0 ? yrNum : (debutYear + i),
+        year: stepYear,
+        kind: isReturnToParent ? 'loan_return' : 'transfer',
         fromClub: prevClubTrack,
-        toClub: sh.clubName
+        parentClub: activeParentClub,
+        toClub: cleanTo
       });
-      prevClubTrack = sh.clubName;
+      activeParentClub = cleanTo;
+      prevClubTrack = cleanTo;
+      prevWasLoan = false;
+    } else {
+      activeParentClub = cleanTo;
+      prevWasLoan = false;
     }
   }
   if (!isCurrentlyFreeAgent && !p.signedFromFreeAgent && !isFreeAgentClubStr(currentClubName) && prevClubTrack !== currentClubName) {
+    const isReturnNow = prevWasLoan && currentClubName === activeParentClub;
     transferSteps.push({
       year: curBaseYear,
+      kind: isReturnNow ? 'loan_return' : 'transfer',
       fromClub: prevClubTrack,
+      parentClub: activeParentClub,
       toClub: currentClubName
     });
   }
 
   if (transferSteps.length > 0) {
-    transferSteps.forEach((tr, idx) => {
-      const descText = idx === 0
-        ? `${tr.fromClub}での活躍が認められ、戦力補強の目玉として${tr.toClub}へ加入。`
-        : `${tr.fromClub}でのプレーを経てさらなるステップアップを求め、${tr.toClub}へ完全移籍。`;
-      careerEvents.push({
-        year: `${tr.year}年`,
-        badge: 'TRANSFER',
-        title: `${tr.toClub} へ完全移籍`,
-        desc: descText
-      });
+    let permTransferIdx = 0;
+    transferSteps.forEach((tr) => {
+      if (tr.kind === 'loan') {
+        const durLabel = (tr.duration && tr.duration > 1) ? `${tr.duration}シーズンの` : '';
+        let descText = `${tr.parentClub}から実戦経験を積むため、${tr.toClub}へ${durLabel}期限付き移籍。`;
+        if (tr.isLoanBack) {
+          descText = `${tr.parentClub}への完全移籍決定後、そのまま${tr.toClub}へ期限付き移籍で残留。`;
+        } else if (tr.isConsecutiveLoan) {
+          descText = `${tr.parentClub}からの連続レンタルとして${tr.toClub}へ${durLabel}期限付き移籍し、さらなる実戦機会を求める。`;
+        } else if ((tr.ageAtStep || 20) >= 26) {
+          descText = `出場機会を求め、${tr.parentClub}から${tr.toClub}へ${durLabel}期限付き移籍。`;
+        }
+        careerEvents.push({
+          year: `${tr.year}年`,
+          badge: 'LOAN',
+          title: `${tr.toClub} へ期限付き移籍`,
+          desc: descText
+        });
+      } else if (tr.kind === 'loan_return') {
+        careerEvents.push({
+          year: `${tr.year}年`,
+          badge: 'RETURN',
+          title: `${tr.toClub} へレンタル復帰`,
+          desc: `${tr.fromClub}での期限付き移籍を経て成長を遂げ、${tr.toClub}へ復帰。`
+        });
+      } else {
+        const descText = permTransferIdx === 0
+          ? `${tr.fromClub}での活躍が認められ、戦力補強の目玉として${tr.toClub}へ加入。`
+          : `${tr.fromClub}でのプレーを経てさらなるステップアップを求め、${tr.toClub}へ完全移籍。`;
+        permTransferIdx += 1;
+        careerEvents.push({
+          year: `${tr.year}年`,
+          badge: 'TRANSFER',
+          title: `${tr.toClub} へ完全移籍`,
+          desc: descText
+        });
+      }
     });
   } else if ((p.age || 18) >= 21 && (!isYouthOrigin || histArr.length >= 2)) {
     careerEvents.push({
