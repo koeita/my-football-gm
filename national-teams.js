@@ -164,40 +164,131 @@
     };
   }
 
+  function resolveClubDivisionKey(club, getDivisionFn) {
+    if (!club) return 'd1';
+    if (typeof getDivisionFn === 'function') {
+      const d = String(getDivisionFn(club) || '').toLowerCase();
+      if (['d1', 'd2', 'd3', 'd4'].includes(d)) return d;
+    }
+    if (club.division) {
+      const d = String(club.division).toLowerCase();
+      if (['d1', 'd2', 'd3', 'd4'].includes(d)) return d;
+    }
+    const cid = String(club.id || '');
+    if (cid.startsWith('l2_')) return 'd4';
+    if (cid.startsWith('l1_')) return 'd3';
+    if (cid.startsWith('c') && cid !== 'c1' || club.tier === 'D2') return 'd2';
+    return 'd1';
+  }
+
   /**
-   * 指定国の代表チーム23人をポジション別上位から選出
+   * 国別代表実力値と所属ディビジョンから、代表招集の最低OVR基準・評価補正を算出
+   * ゲーム外（国外リーグ等）の代表候補を想定し、実力不足の下位ディビジョン選手が
+   * 枠埋め目的で無理やり招集されるのを防ぐ。
+   */
+  function getNationalSelectionCriteria(natStrength, divKey) {
+    let baseMinOvr;
+    if (natStrength >= 83) {
+      baseMinOvr = natStrength - 7;
+    } else if (natStrength >= 78) {
+      baseMinOvr = natStrength - 7;
+    } else if (natStrength >= 72) {
+      baseMinOvr = natStrength - 6;
+    } else {
+      baseMinOvr = Math.max(61, natStrength - 5);
+    }
+
+    if (divKey === 'd2') {
+      return {
+        requiredOvr: baseMinOvr + 2,
+        divScoreBonus: -2.5
+      };
+    }
+    if (divKey === 'd3') {
+      // 3部からは中堅以上の代表には規格外の実力者のみ、小国代表でも明確な上位実力が必要
+      const requiredOvr = natStrength >= 76
+        ? Math.max(baseMinOvr + 6, natStrength - 1)
+        : Math.max(66, baseMinOvr + 4);
+      return {
+        requiredOvr,
+        divScoreBonus: -5.5
+      };
+    }
+    if (divKey === 'd4') {
+      // 4部からは原則選出対象外（小国代表に飛び抜けた実力者がいる特例のみ許容）
+      const requiredOvr = natStrength >= 72
+        ? Math.max(baseMinOvr + 8, natStrength)
+        : Math.max(65, baseMinOvr + 6);
+      return {
+        requiredOvr,
+        divScoreBonus: -8.0
+      };
+    }
+    return {
+      requiredOvr: baseMinOvr,
+      divScoreBonus: 0
+    };
+  }
+
+  /**
+   * 指定国の代表チーム（最大23人）を実力基準・所属ディビジョン・出場機会を加味して選出
    * @param {string} country 国籍キー（例: 'Japan', 'England'）
    * @param {Array} clubs 管理対象クラブ一覧
    * @param {Function} getOvrFn 選手OVR取得関数
+   * @param {Object} [options] { strengths, getDivisionFn }
    * @returns {Array<{player: Object, club: Object, ovr: number, posGroup: string}>}
    */
-  function selectNationalSquad(country, clubs, getOvrFn) {
+  function selectNationalSquad(country, clubs, getOvrFn, options) {
     const ovrFn = typeof getOvrFn === 'function'
       ? getOvrFn
       : (p => (typeof p.ovr === 'number' ? p.ovr : 70));
+    const opts = options || {};
+    const strengthsMap = opts.strengths
+      || (typeof NATIONAL_TEAM_STRENGTHS !== 'undefined' ? NATIONAL_TEAM_STRENGTHS : null);
+    const natStrength = (strengthsMap && typeof strengthsMap[country] === 'number')
+      ? strengthsMap[country]
+      : null;
+    const getDivisionFn = typeof opts.getDivisionFn === 'function' ? opts.getDivisionFn : null;
+
     const pool = [];
     const seenIds = new Set();
 
     for (const club of (clubs || [])) {
       if (!club || !Array.isArray(club.players)) continue;
+      const divKey = resolveClubDivisionKey(club, getDivisionFn);
+      const criteria = natStrength !== null ? getNationalSelectionCriteria(natStrength, divKey) : null;
+
       for (const p of club.players) {
         if (!p || p.isRetired) continue;
         if (p.nationality !== country) continue;
         if ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0) continue;
+        if (p.loanStatus && p.loanStatus.isLoanOut) continue;
+
+        const ovr = ovrFn(p);
+        if (criteria && ovr < criteria.requiredOvr) continue;
+
         const uid = p.id || `${club.id}_${p.name}_${pool.length}`;
         if (seenIds.has(uid)) continue;
         seenIds.add(uid);
+
+        const starterBonus = p.isStarter === true ? 1.5 : (p.isStarter === false ? -1.0 : 0);
+        const formBonus = typeof p.form === 'number' ? Math.max(-2.0, Math.min(2.8, (p.form - 65) * 0.08)) : 0;
+        const divBonus = criteria ? criteria.divScoreBonus : 0;
+        const selectionScore = ovr + divBonus + starterBonus + formBonus;
+
         pool.push({
           player: p,
           club,
-          ovr: ovrFn(p),
+          ovr,
+          selectionScore,
+          divKey,
           posGroup: getPlayerPositionGroup(p),
           uid
         });
       }
     }
 
-    pool.sort((a, b) => b.ovr - a.ovr);
+    pool.sort((a, b) => (b.selectionScore - a.selectionScore) || (b.ovr - a.ovr));
 
     const quotas = { GK: 3, DF: 8, MF: 7, FW: 5 };
     const picked = [];
@@ -212,7 +303,7 @@
       }
     }
 
-    // ポジション枠に空きがあれば同国籍の他ポジション上位から23人まで補充
+    // 適格基準を満たす候補が残っていれば他ポジション上位から最大23人まで補充
     if (picked.length < 23) {
       for (const item of pool) {
         if (picked.length >= 23) break;
