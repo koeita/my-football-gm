@@ -19693,11 +19693,13 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
   const primaryPos = p.primaryPosition || p.preferredPosition || p.pos || 'CM';
 
   // ユース在籍中・ユース昇格選手の前年以前（捏造）トップチーム実績を排除・修復
+  const stripYouthClubSuffix = (name) => String(name || '').replace(/\s*U-21\s*ユース\s*$/g, '').trim();
+  const cleanCurrentClubName = stripYouthClubSuffix(currentClubName);
   if (isYouthSquadMember) {
     p.seasonHistory = [];
     p.careerStats = { appearances: 0, goals: 0, assists: 0 };
-    if (!isFreeAgentClubStr(currentClubName)) {
-      p.lastClubName = currentClubName;
+    if (!isFreeAgentClubStr(cleanCurrentClubName)) {
+      p.lastClubName = cleanCurrentClubName;
     }
   } else if (isYouthOrigin && Array.isArray(p.seasonHistory) && p.seasonHistory.length > 0) {
     const minValidYear = typeof p.youthPromotedYear === 'number' ? p.youthPromotedYear : 2026;
@@ -20595,11 +20597,13 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
   const firstHistParent = (firstHist && isLoanRow(firstHist) && firstHist.parentClubName && !isFreeAgentClubStr(firstHist.parentClubName))
     ? firstHist.parentClubName
     : null;
-  const validFirstHistClub = firstHistParent || ((firstHist && !isFreeAgentClubStr(firstHist.clubName)) ? stripLoanSuffix(firstHist.clubName) : null);
-  const validFormerClub = !isFreeAgentClubStr(p._formerClubName) ? stripLoanSuffix(p._formerClubName) : null;
-  const originClub = (isYouthOrigin && !isCurrentlyFreeAgent && !isFreeAgentClubStr(currentClubName))
-    ? (validFirstHistClub || currentClubName)
-    : (validFirstHistClub || validFormerClub || pastMainClubName);
+  const validFirstHistClub = firstHistParent ? stripYouthClubSuffix(firstHistParent) : ((firstHist && !isFreeAgentClubStr(firstHist.clubName)) ? stripYouthClubSuffix(stripLoanSuffix(firstHist.clubName)) : null);
+  const validFormerClub = !isFreeAgentClubStr(p._formerClubName) ? stripYouthClubSuffix(stripLoanSuffix(p._formerClubName)) : null;
+  const originClub = stripYouthClubSuffix(
+    (isYouthOrigin && !isCurrentlyFreeAgent && !isFreeAgentClubStr(cleanCurrentClubName))
+      ? (validFirstHistClub || cleanCurrentClubName)
+      : (validFirstHistClub || validFormerClub || pastMainClubName)
+  );
 
   // デビュー経路（自クラブ昇格 / 他クラブユース引き抜き / 大学サッカー経由 / 地域・下位叩き上げ）に応じた導入イベント構築
   const resolveUniversityLabel = (nat, seedVal) => {
@@ -22975,13 +22979,22 @@ function resolveClubDetailData(clubIdOrName) {
       ? getClubRecentFormResults(domClub, 5)
       : [];
 
-    // 直近5試合結果の抽出（自リーグの日程から）
+    // 直近6試合結果の抽出（自リーグの日程から）
     const recentMatches = [];
-    const scheduleSrc = divKey === 'd1'
-      ? (gameState.schedule || [])
-      : ((gameState.lowerDivisions && gameState.lowerDivisions[divKey] && gameState.lowerDivisions[divKey].schedule) || []);
+    const playerDivForSched = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
+    const divCompMap = { d2: 'championship', d3: 'leagueOne', d4: 'leagueTwo' };
+    const divCompKey = divCompMap[divKey] || null;
+    let scheduleSrc = [];
+    if (divKey === playerDivForSched && Array.isArray(gameState.schedule) && gameState.schedule.length > 0) {
+      scheduleSrc = gameState.schedule;
+    } else if (divCompKey && gameState.competitions && gameState.competitions[divCompKey] && Array.isArray(gameState.competitions[divCompKey].schedule)) {
+      scheduleSrc = gameState.competitions[divCompKey].schedule;
+    } else if (divKey === 'd1' && Array.isArray(gameState.schedule)) {
+      scheduleSrc = gameState.schedule;
+    }
     if (Array.isArray(scheduleSrc)) {
-      for (const round of scheduleSrc) {
+      for (let roundIdx = 0; roundIdx < scheduleSrc.length; roundIdx++) {
+        const round = scheduleSrc[roundIdx];
         if (!Array.isArray(round)) continue;
         for (const m of round) {
           if (!m || !m.played) continue;
@@ -22992,8 +23005,9 @@ function resolveClubDetailData(clubIdOrName) {
             const gf = isHome ? (m.homeScore ?? 0) : (m.awayScore ?? 0);
             const ga = isHome ? (m.awayScore ?? 0) : (m.homeScore ?? 0);
             const res = gf > ga ? 'W' : (gf === ga ? 'D' : 'L');
+            const resolvedWeek = (typeof m.week === 'number' && m.week > 0) ? m.week : (roundIdx + 1);
             recentMatches.push({
-              week: m.week || 0,
+              week: resolvedWeek,
               isHome,
               oppId,
               oppName: oppClub ? oppClub.name : '対戦相手',
@@ -34228,7 +34242,11 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
   }
 
   const sec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : { name: 'C. Bennett', tone: 'polite' };
-  const isFinalReport = Boolean(matchData.isTournamentFinal) || (matchData.compTitle && /決勝$/.test(String(matchData.compTitle).trim()) && !String(matchData.compTitle).includes('プレーオフ'));
+  const isFinalReport = typeof isTournamentFinalMatch === 'function'
+    ? isTournamentFinalMatch(matchData)
+    : (typeof matchData.isTournamentFinal === 'boolean'
+      ? matchData.isTournamentFinal
+      : Boolean(matchData.compTitle && /(?:^|[\s・])決勝(?:戦)?$/.test(String(matchData.compTitle).trim()) && !/(?:プレーオフ|準々決勝|準決勝|決勝T|決勝トーナメント)/.test(String(matchData.compTitle))));
   const matchDlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
     ? SecretaryDialogue.getEventDialogue('match_report', {
         compLabel, oppName, myScore, oppScore, resultLabel,
@@ -40290,8 +40308,12 @@ function evaluateSpecialFixtureContext(homeClub, awayClub, matchInfo = null) {
   const awayStar = getClubTopPlayer(awayClub);
   const h2hText = computeHeadToHeadText(homeClub.isPlayer ? idA : idB, homeClub.isPlayer ? idB : idA);
 
-  if (titleStr && /(決勝|準決勝)/.test(titleStr) && !titleStr.includes('プレーオフ')) {
-    const isFinal = titleStr.includes('決勝') && !titleStr.includes('準決勝');
+  const isPlayoffFixture = titleStr.includes('プレーオフ');
+  const isFinal = !isPlayoffFixture && (typeof isTournamentFinalTitle === 'function'
+    ? isTournamentFinalTitle(titleStr)
+    : (/(?:^|[\s・])決勝(?:戦)?$/.test(titleStr) && !/(?:準々決勝|準決勝|決勝T|決勝トーナメント)/.test(titleStr)));
+  const isSemiFinal = !isPlayoffFixture && !isFinal && titleStr.includes('準決勝');
+  if (titleStr && (isFinal || isSemiFinal)) {
     return {
       key: `s${seasonNum}_cup_${titleStr}_${idA}_${idB}`,
       kind: 'final',

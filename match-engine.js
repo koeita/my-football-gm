@@ -112,6 +112,32 @@ function resolveMatchCompetitionMeta(matchData) {
 }
 
 /**
+ * 試合タイトル文字列が「大会の決勝戦（優勝決定戦）」を指すか厳密に判定する
+ * （準々決勝・準決勝・決勝T・プレーオフの誤判定を防止）
+ */
+function isTournamentFinalTitle(titleStr) {
+  const t = String(titleStr || '').trim();
+  if (!t) return false;
+  if (/(?:プレーオフ|準々決勝|準決勝|決勝T|決勝トーナメント)/.test(t)) return false;
+  return /(?:^|[\s・])決勝(?:戦)?$/.test(t);
+}
+
+/**
+ * matchData またはタイトルから「大会決勝戦（優勝決定戦）」かどうかを厳密に判定する
+ */
+function isTournamentFinalMatch(matchOrTitle) {
+  if (!matchOrTitle) return false;
+  if (typeof matchOrTitle === 'string') return isTournamentFinalTitle(matchOrTitle);
+  if (typeof matchOrTitle.isTournamentFinal === 'boolean') {
+    return matchOrTitle.isTournamentFinal;
+  }
+  const title = matchOrTitle.compTitle || matchOrTitle.title || '';
+  if (String(title).includes('プレーオフ')) return false;
+  if (matchOrTitle.roundKey === 'FINAL' || matchOrTitle.week === 'FINAL') return true;
+  return isTournamentFinalTitle(title);
+}
+
+/**
  * 公式戦出場数（+1）および自クラブ選手のポジション特訓進捗（+15%・習得判定）を一括反映
  */
 function applyOfficialAppearancesAndTraining(club, starters = [], playedSubs = [], options = {}) {
@@ -1382,18 +1408,22 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
   currentDay.played = true;
 
   let cupRoundTitle = '';
-  if (roundKey === 'R32') {
-    cupRoundTitle = '1回戦';
-  } else if (roundKey === 'R16') {
-    cupRoundTitle = (compType === 'championsCup' || compType === 'europaCup' || compType === 'conferenceCup') ? '決勝T 1回戦' : '2回戦';
-  } else if (roundKey === 'QF') {
-    cupRoundTitle = '準々決勝';
-  } else if (roundKey === 'SF') {
-    cupRoundTitle = '準決勝';
-  } else if (roundKey === 'FINAL') {
-    cupRoundTitle = '決勝';
+  const isEftComp = compType === 'leagueTrophy' || Boolean(comp && (comp.shortCode === 'EFT' || comp.isEftSeeded));
+  const is92DomCup = (compType === 'leagueCup' || compType === 'nationalCup') && Boolean(comp && comp.is92ClubSeeded);
+  const isEuroCupComp = (compType === 'championsCup' || compType === 'europaCup' || compType === 'conferenceCup');
+  const roundLabelMap = isEftComp
+    ? { R1: '1回戦', R32: '2回戦', R16: '3回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
+    : (is92DomCup
+      ? { R1: '1回戦', R2: '2回戦', R3: '3回戦', R32: '4回戦', R16: '5回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
+      : (isEuroCupComp
+        ? { R16: '決勝T 1回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
+        : { R32: '1回戦', R16: '2回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }));
+  if (roundLabelMap[roundKey]) {
+    cupRoundTitle = roundLabelMap[roundKey];
+  } else if (currentDay.cupLabel) {
+    cupRoundTitle = String(currentDay.cupLabel).replace(/^(?:L-CUP|N-CUP|EFT|ECT|EPC|ECS)\s+/, '').trim() || roundKey;
   } else {
-    cupRoundTitle = currentDay.cupLabel || roundKey;
+    cupRoundTitle = roundKey;
   }
   const legTitleSuffix = (activeLeg === 1 || activeLeg === 2) ? ` 第${activeLeg}戦` : '';
   const fullRoundTitle = `${cupRoundTitle}${legTitleSuffix}`;
@@ -1403,7 +1433,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
   const aggLogText = (isTwoLeg && activeLeg === 2) ? ` (2戦合計 ${aggPlayer}-${aggOpp})` : '';
   const resultText = (isTwoLeg && activeLeg === 1)
     ? (userWon ? '先勝（第2戦へ）' : (userDraw ? '引き分け（第2戦へ）' : '第1戦黒星（第2戦へ）'))
-    : (userWon ? '勝利・次ラウンド進出！' : '惜敗・敗退');
+    : (userWon ? (roundKey === 'FINAL' ? '勝利・優勝！' : '勝利・次ラウンド進出！') : '惜敗・敗退');
   const isEuroKo = (compType === 'championsCup' || compType === 'europaCup' || compType === 'conferenceCup');
   const isDomCupKo = (compType === 'leagueCup' || compType === 'nationalCup' || compType === 'leagueTrophy');
   const sfKo = typeof evaluateSpecialFixtureContext === 'function'
@@ -3842,11 +3872,7 @@ function buildLiveMatchTimeline(matchData, homeScorers, awayScorers) {
   let homeHadTrailed = false;
   let awayHadTrailed = false;
   const matchGoalSoFar = {};
-  const isFinalMatch = Boolean(matchData && matchData.isTournamentFinal) || Boolean(
-    matchData && matchData.compTitle
-    && /決勝$/.test(String(matchData.compTitle).trim())
-    && !String(matchData.compTitle).includes('プレーオフ')
-  );
+  const isFinalMatch = isTournamentFinalMatch(matchData);
   const specialCtx = (matchData && matchData.specialContext) ? matchData.specialContext : null;
 
   goalEventsList.forEach(ev => {
@@ -5947,11 +5973,7 @@ function transitionToMatchSummary(isQuickResult = false) {
     const isPlayerHome = Boolean(md.homeClub && md.homeClub.isPlayer);
     const myScore = isPlayerHome ? md.homeScore : md.awayScore;
     const oppScore = isPlayerHome ? md.awayScore : md.homeScore;
-    const isFinalMatch = Boolean(md.isTournamentFinal) || (
-      md.compTitle
-      && /決勝$/.test(String(md.compTitle).trim())
-      && !String(md.compTitle).includes('プレーオフ')
-    );
+    const isFinalMatch = isTournamentFinalMatch(md);
 
     const allowFulltimeCinematic = typeof isFastForwardingSeason === 'undefined' || !isFastForwardingSeason;
     if (allowFulltimeCinematic) {
@@ -6000,7 +6022,7 @@ function transitionToMatchSummary(isQuickResult = false) {
     const wonFinalTrophy = isFinalMatch && ((md.isKnockout && !md.canDrawThisLeg) ? Boolean(md.userWon) : (myScore > oppScore));
     if (wonFinalTrophy) {
       const playerClubObj = isPlayerHome ? md.homeClub : md.awayClub;
-      const compLabel = String(md.compTitle || '').replace(/\s*決勝$/, '').trim() || '大会';
+      const compLabel = String(md.compTitle || '').replace(/\s*決勝戦?$/, '').trim() || '大会';
       const isEuroEct = /ECT/.test(compLabel);
       const isEuroTrophy = /ECT|EPC|ECS|欧州/.test(compLabel);
       const resolvedTrophyType = isEuroEct ? 'euro_ect' : (isEuroTrophy ? 'euro_epc' : 'cup');

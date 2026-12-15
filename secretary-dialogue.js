@@ -697,7 +697,7 @@ const SecretaryDialogue = (() => {
           });
         } else if (won) {
           speechText = pickByTone(sec, {
- active: `GM、${comp} 勝利おめでとうございます！${opp} 戦 ${myScore}-${oppScore}、しっかり勝ち切りましね！試合収支と次戦予定です。`,
+ active: `GM、${comp} 勝利おめでとうございます！${opp} 戦 ${myScore}-${oppScore}、しっかり勝ち切りましたね！試合収支と次戦予定です。`,
  calm: `GM、${comp} の ${opp} 戦 ${myScore}-${oppScore} / ${res} にて勝ち点と結果を確保しました。収支と次戦予定をご確認ください。`,
  polite: `GM、${comp}・${opp} 戦 ${myScore}-${oppScore} / ${res} お疲れさまでございました。今試合の収支と次戦スケジュールをご報告いたします。`
           });
