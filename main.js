@@ -30914,8 +30914,12 @@ function callUpSquadsForIntlBreak() {
   if (typeof selectNationalSquad === 'function' && typeof NATIONAL_TEAM_STRENGTHS !== 'undefined') {
     const clubs = getAllManagedLeagueClubs();
     const getOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating : null;
+    const selectOpts = {
+      strengths: NATIONAL_TEAM_STRENGTHS,
+      getDivisionFn: typeof getClubDivision === 'function' ? getClubDivision : null
+    };
     for (const country of Object.keys(NATIONAL_TEAM_STRENGTHS)) {
-      const squad = selectNationalSquad(country, clubs, getOvr);
+      const squad = selectNationalSquad(country, clubs, getOvr, selectOpts);
       for (const item of squad) {
         if (item && item.player) {
           item.player.onIntlDuty = true;
@@ -31055,10 +31059,14 @@ function callUpSquadsForTournament(tDef) {
   const participants = getTournamentParticipants(tDef, strengths);
   const clubs = getAllManagedLeagueClubs();
   const getOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating : null;
+  const selectOpts = {
+    strengths,
+    getDivisionFn: typeof getClubDivision === 'function' ? getClubDivision : null
+  };
   const playerCalled = [];
 
   for (const country of participants) {
-    const squad = selectNationalSquad(country, clubs, getOvr);
+    const squad = selectNationalSquad(country, clubs, getOvr, selectOpts);
     for (const item of squad) {
       if (item && item.player) {
         item.player.onIntlDuty = true;

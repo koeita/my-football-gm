@@ -15399,7 +15399,7 @@ button.hidden,
     padding: 0 8px;
     font-size: 10px;
   }
-  .season-calendar-view:not(.hidden) {
+  #team-subview-schedule .season-calendar-view:not(.hidden) {
     display: flex !important;
     flex-direction: column !important;
     flex: none !important;
@@ -15409,7 +15409,7 @@ button.hidden,
     box-sizing: border-box !important;
     overflow: visible !important;
   }
-  .season-calendar-view.hidden {
+  #team-subview-schedule .season-calendar-view.hidden {
     display: none !important;
   }
   #team-subview-schedule .calendar-weekdays-row {
@@ -18390,7 +18390,7 @@ body {
   overflow: hidden;
 }
 
-.skip-cal-view {
+#skip-to-date-modal .skip-cal-view {
   display: flex !important;
   flex-direction: column !important;
   flex: 1 1 0 !important;
@@ -18400,12 +18400,13 @@ body {
   padding: 2px 2px 4px !important;
 }
 
-.skip-cal-days-grid {
+#skip-to-date-modal .skip-cal-days-grid {
   flex: 1 1 0 !important;
   min-height: 0 !important;
   height: auto !important;
   max-height: none !important;
   overflow-y: auto !important;
+  overscroll-behavior-y: auto !important;
   padding-bottom: 4px !important;
 }
 
