@@ -33163,6 +33163,71 @@ button.hof-record-name {
   color: var(--danger-red, #e74c3c);
 }
 
+/* 月次定例会：成長選手クリック行（フラットUI・枠線なし） */
+.gm-growth-ledger-btn {
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font-family: inherit;
+  touch-action: manipulation;
+  transition: background-color 0.14s ease;
+}
+
+.gm-growth-ledger-btn:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.gm-growth-ledger-btn:last-child {
+  border-bottom: none;
+}
+
+.gm-growth-player-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.gm-growth-youth-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted, #8b949e);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.gm-growth-player-name {
+  color: var(--text-main, #f0f3f6);
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gm-growth-player-age {
+  font-size: 11px;
+  color: var(--text-muted, #8b949e);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.gm-growth-ovr-val {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.gm-growth-diff {
+  font-weight: 800;
+}
+
 /* =========================================================
    フェーズ3：施設SVG・財務グラフ・PSRゲージ・ユース伸びしろバー
    ========================================================= */

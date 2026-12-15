@@ -25675,6 +25675,18 @@ function initGame() {
   }
 
   // 獲得ターゲットリスト（SHORTLIST）テーブル内 クリックイベント
+  const gmEventModalEl = document.getElementById('modal-detail-box') || document.getElementById('gm-modal-overlay');
+  if (gmEventModalEl && !gmEventModalEl._boundProfileLinkClick) {
+    gmEventModalEl._boundProfileLinkClick = true;
+    gmEventModalEl.addEventListener('click', (e) => {
+      const profileBtn = e.target.closest('[data-profile-id]');
+      if (profileBtn && typeof openPlayerProfileModal === 'function') {
+        e.preventDefault();
+        e.stopPropagation();
+        openPlayerProfileModal(profileBtn.dataset.profileId);
+      }
+    });
+  }
   const shortlistTbody = document.getElementById('shortlist-tbody');
   if (shortlistTbody) {
     shortlistTbody.addEventListener('click', (e) => {
@@ -35544,13 +35556,26 @@ function sendMonthlyBoardReport(dayObj, closingDayObj = null) {
       ? monthlyGrowthSorted.slice(0, 10).map(g => {
           const diff = g.afterOvr - g.beforeOvr;
           const diffSign = diff > 0 ? `+${diff}` : `${diff}`;
-          const cls = diff > 0 ? 'accent-green' : 'text-danger';
-          const prefix = g.isYouth ? 'ユース ' : '';
+          const diffCls = diff > 0 ? 'accent-green' : 'text-danger';
+          const beforeOvrCls = typeof getOvrTextClass === 'function' ? getOvrTextClass(g.beforeOvr) : '';
+          const afterOvrCls = typeof getOvrTextClass === 'function' ? getOvrTextClass(g.afterOvr) : '';
+          const youthTag = g.isYouth ? '<span class="gm-growth-youth-tag">ユース</span>' : '';
+          const safePos = escapeCommHtml(g.pos || 'CM');
           return `
-            <div class="gm-ledger-row">
-              <span class="gm-ledger-label">${prefix}${escapeCommHtml(g.pos)} ${escapeCommHtml(g.name)} (${g.age}歳)</span>
-              <span class="gm-ledger-val mono ${cls}">OVR ${g.beforeOvr} → ${g.afterOvr} (${diffSign})</span>
-            </div>
+            <button type="button" class="gm-ledger-row gm-growth-ledger-btn" data-profile-id="${escapeCommHtml(g.id)}" title="${escapeCommHtml(g.name)}のプロフィールを表示">
+              <span class="gm-ledger-label gm-growth-player-meta">
+                ${youthTag}<span class="pos-inline pos-${safePos}">${safePos}</span>
+                <span class="gm-growth-player-name">${escapeCommHtml(g.name)}</span>
+                <span class="gm-growth-player-age mono">(${g.age}歳)</span>
+              </span>
+              <span class="gm-ledger-val mono gm-growth-ovr-val">
+                <span class="text-muted">OVR</span>
+                <span class="${beforeOvrCls}">${g.beforeOvr}</span>
+                <span class="text-muted">→</span>
+                <span class="${afterOvrCls}">${g.afterOvr}</span>
+                <span class="${diffCls} gm-growth-diff">(${diffSign})</span>
+              </span>
+            </button>
           `;
         }).join('') + (monthlyGrowthSorted.length > 10
           ? `<div class="gm-ledger-row"><span class="gm-ledger-label text-muted">他 ${monthlyGrowthSorted.length - 10}名の変動あり</span><span class="gm-ledger-val text-muted"></span></div>`
