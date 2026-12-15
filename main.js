@@ -1891,6 +1891,11 @@ function advanceCalendarDay(skipRender = false) {
   if (typeof advanceYouthScoutingDaily === 'function') {
     advanceYouthScoutingDaily();
   }
+  if (nextDay.day === 1 && !skipRender && (typeof isFastForwardingSeason === 'undefined' || !isFastForwardingSeason)) {
+    if (typeof checkMonthlyYouthPromotionEvents === 'function') {
+      checkMonthlyYouthPromotionEvents(nextDay);
+    }
+  }
   if (!skipRender && (typeof isFastForwardingSeason === 'undefined' || !isFastForwardingSeason)) {
     const curDayIdx = gameState.currentDayIndex || 0;
     const lastSnsIdx = typeof gameState.lastAmbientSnsDayIndex === 'number' ? gameState.lastAmbientSnsDayIndex : -99;
@@ -1901,6 +1906,21 @@ function advanceCalendarDay(skipRender = false) {
   }
   let winterMarketEvent = false;
   if (nextDay.day === 1) {
+    // 毎月1日：全クラブのトップ＆ユース選手にリアルタイム月次トレーニング成長を適用
+    if (typeof applyMonthlyRealTimeGrowthForClub === 'function') {
+      for (const club of getAllManagedLeagueClubs()) {
+        const growthRes = applyMonthlyRealTimeGrowthForClub(club, Boolean(club && club.isPlayer));
+        if (club && club.isPlayer && !skipRender && (typeof isFastForwardingSeason === 'undefined' || !isFastForwardingSeason)) {
+          const allUps = [
+            ...(growthRes.topLevelUps || []).map(x => `${x.pos} ${x.name}(OVR ${x.beforeOvr}→${x.afterOvr})`),
+            ...(growthRes.youthLevelUps || []).map(x => `ユース ${x.pos} ${x.name}(OVR ${x.beforeOvr}→${x.afterOvr})`)
+          ];
+          if (allUps.length > 0 && typeof addDailyLog === 'function') {
+            addDailyLog(`【月次成長】${allUps.slice(0, 4).join(' / ')}${allUps.length > 4 ? ` 他${allUps.length - 4}名` : ''}`);
+          }
+        }
+      }
+    }
     for (const club of getAllManagedLeagueClubs()) {
       for (const p of (club.players || [])) {
         if (p.isRetired) continue;
@@ -6134,29 +6154,23 @@ function processSeasonEnd(isSkipped = false) {
         continue;
       }
 
-      const oldOvr = typeof getPlayerOverallRating === 'function'
-        ? getPlayerOverallRating(p)
-        : Math.round(((p.atk || 70) + (p.def || 70) + (p.sta || 70)) / 3);
-      const { dAtk, dDef, dSta } = computeStatGrowth(p, club.isPlayer, club);
-      const oldAtk = p.atk;
-      const oldDef = p.def;
-      const oldSta = p.sta;
-
-      p.atk = clamp(p.atk + dAtk, 1, 99);
-      p.def = clamp(p.def + dDef, 1, 99);
-      p.sta = clamp(p.sta + dSta, 1, 99);
-      p.attributes = null;
-      getPlayerFiveAttributes(p);
+      // 能力値はシーズン中のリアルタイム成長（月次トレーニング＋毎試合実戦）で反映済みのため、
+      // シーズン末では年間累積（seasonGrowthDelta）を集計してリセットするのみ（二重成長防止）
       const newOvr = typeof getPlayerOverallRating === 'function'
         ? getPlayerOverallRating(p)
         : Math.round(((p.atk || 70) + (p.def || 70) + (p.sta || 70)) / 3);
+      const sDelta = (p.seasonGrowthDelta && typeof p.seasonGrowthDelta === 'object')
+        ? p.seasonGrowthDelta
+        : { atk: 0, def: 0, sta: 0, startOvr: newOvr };
+      const oldOvr = typeof sDelta.startOvr === 'number' ? sDelta.startOvr : newOvr;
       const ovrDiff = newOvr - oldOvr;
 
       p.lastDiff = {
-        atk: p.atk - oldAtk,
-        def: p.def - oldDef,
-        sta: p.sta - oldSta
+        atk: sDelta.atk || 0,
+        def: sDelta.def || 0,
+        sta: sDelta.sta || 0
       };
+      p.seasonGrowthDelta = { atk: 0, def: 0, sta: 0, startOvr: newOvr };
 
       // ボスマン事前合意（preContract）締結済みの選手はCPUクラブが勝手に再契約しない
       if (!club.isPlayer && p.contractYears === 0 && !p.preContract && !preContractIds.has(p.id)) {
@@ -6267,26 +6281,35 @@ function processSeasonEnd(isSkipped = false) {
       }
     }
 
-    // 常設ユースチーム（U-21 Squad）の加齢およびポテンシャル急成長
+    // 常設ユースチーム（U-21 Squad）の年次加齢および卒業判定（能力成長は月次リアルタイムで進行済み）
     if (club.youthSquad && Array.isArray(club.youthSquad)) {
+      const graduatingYouths = [];
       for (const yp of club.youthSquad) {
         yp.age += 1;
-        let boost = 2;
-        const ypPot = yp.potential || yp.potentialGrade || 'B';
-        if (ypPot === 'S') boost = randInt(4, 7);
-        else if (ypPot === 'A') boost = randInt(3, 5);
-        else if (ypPot === 'B') boost = randInt(2, 4);
-        else boost = randInt(1, 2);
-
-        yp.atk = clamp(yp.atk + boost, 1, 99);
-        yp.def = clamp(yp.def + boost, 1, 99);
-        yp.sta = clamp(yp.sta + boost, 1, 99);
-        yp.attributes = null;
-        getPlayerFiveAttributes(yp);
+        const curYOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(yp) : 55;
+        yp.seasonGrowthDelta = { atk: 0, def: 0, sta: 0, startOvr: curYOvr };
+        if (yp.age > 21) {
+          graduatingYouths.push(yp);
+        }
       }
-      // 21歳を超えてユースに残っている選手（22歳以上）は整理
-      club.youthSquad = club.youthSquad.filter(yp => yp.age <= 21);
-      // 人数が減った場合は新規有望株を自動スカウト
+
+      if (graduatingYouths.length > 0) {
+        const isSkippedNow = typeof isFastForwardingSeason !== 'undefined' && Boolean(isFastForwardingSeason);
+        if (club.isPlayer && !isSkippedNow && typeof queueYouthGraduationDecisions === 'function') {
+          // プレイヤーの卒業選手はオファー／昇格相談モーダルで昇格or退団を選択（一時的にユースに残し決定時に処理）
+          queueYouthGraduationDecisions(club, graduatingYouths);
+        } else {
+          // CPUクラブまたはスキップ時は卒業選手をフリー移籍市場へ放出（ログ記録）
+          club.youthSquad = club.youthSquad.filter(yp => yp.age <= 21);
+          for (const gy of graduatingYouths) {
+            if (typeof releaseYouthToFreeMarket === 'function') {
+              releaseYouthToFreeMarket(club, gy, { silent: !club.isPlayer, reason: 'ユース卒業' });
+            }
+          }
+        }
+      }
+
+      // 人数が減った場合は新規有望株（14〜18歳）を自動スカウト
       const clubDiv = typeof getClubDivision === 'function' ? getClubDivision(club) : 'd1';
       while (club.youthSquad.length < 5) {
         const usedNames = new Set(club.players.map(p => p.name).concat(club.youthSquad.map(y => y.name)));
@@ -6497,7 +6520,7 @@ function processSeasonEnd(isSkipped = false) {
     }
     const isD1ToD2Drop = (pFromDiv === 'd1' && pToDiv === 'd2');
     const dropDesc = isD1ToD2Drop
-      ? `今シーズンの成績不振により、当クラブは${pToName}（${pToCode}）への降格が決定いたしました。理事会は極めて遺憾の意を表明するとともに、来季1年での「ファーストディビジョン（ENG-D1）復帰（2位以内自動昇格・3〜6位PO制覇）」を絶対厳命といたします。達成できなかった場合は即時解任となります。`
+      ? `今シーズンの成績不振により、当クラブは${pToName}（${pToCode}）への降格が決定いたしました。理事会は極めて遺憾の意を表明するとともに、来季1年での「ファーストディビジョン（ENG-D1）復帰（2位以内自動昇格・3〜8位PO制覇）」を絶対厳命といたします。達成できなかった場合は即時解任となります。`
       : `今シーズンの成績不振により、当クラブは${pToName}（${pToCode}）への降格が決定いたしました。来季は${pFromCode}への早期復帰を目指し、チーム再建を図ります。`;
     showGmModal({
       allowDuringSkip: true,
@@ -6557,7 +6580,7 @@ function processSeasonEnd(isSkipped = false) {
     });
   } else if (mustPromoteThisSeason && (!promoRelResult || !promoRelResult.isPlayerPromoted)) {
     const curConf = playerClub && typeof playerClub.boardConfidence === 'number' ? playerClub.boardConfidence : 0;
-    if (playerClub && playerRank <= 6 && curConf >= 50 && !playerClub._relegationGraceUsed) {
+    if (playerClub && playerRank <= 8 && curConf >= 50 && !playerClub._relegationGraceUsed) {
       playerClub._relegationGraceUsed = true;
       playerClub.mustPromoteImmediate = true;
       showGmModal({
@@ -6584,7 +6607,7 @@ function processSeasonEnd(isSkipped = false) {
         category: 'BOARD OF DIRECTORS / DISMISSAL NOTICE',
         title: '【GM解任通告】1年でのファーストディビジョン復帰失敗',
         description: `セカンドディビジョン ${playerRank}位 に終わり、理事会より厳命されていた「ファーストディビジョン（ENG-D1）復帰」を達成できませんでした。本日付でGM契約解除・退任となります。`,
-        detailHtml: `最終順位: ENG-D2 ${playerRank}位（自動昇格2位以内・3〜6位PO制覇）`,
+        detailHtml: `最終順位: ENG-D2 ${playerRank}位（自動昇格2位以内・3〜8位PO制覇）`,
         actions: [
           {
             label: '結果を受け入れる',
@@ -11824,6 +11847,13 @@ function promoteYouthPlayer(youthId) {
   if (idx === -1) return false;
 
   const candidateYouth = playerClub.youthSquad[idx];
+  const minPromoteAge = typeof YOUTH_MIN_PROMOTION_AGE === 'number' ? YOUTH_MIN_PROMOTION_AGE : 16;
+  if ((candidateYouth.age || 18) < minPromoteAge) {
+    if (typeof showToast === 'function') {
+      showToast(`トップチーム昇格は${minPromoteAge}歳以上から可能です（現在 ${candidateYouth.age}歳）`, 'warning');
+    }
+    return false;
+  }
   const potBaseMapPre = { S: 86, A: 80, B: 74, C: 68 };
   const potRatingPre = candidateYouth.potentialRating || potBaseMapPre[candidateYouth.potential || candidateYouth.potentialGrade] || 70;
   const projectedWage = Math.max(3, Math.min(6, Math.round(potRatingPre / 15)));
@@ -11896,6 +11926,282 @@ function promoteYouthPlayer(youthId) {
  */
 function demotePlayerToYouth(playerId) {
   return;
+}
+
+/**
+ * クラブのトップチームで出場機会を狙える基準OVR（トップ平均 - 4）を算出
+ */
+function getYouthTopTeamReadyThreshold(club) {
+  if (!club || !Array.isArray(club.players) || club.players.length === 0) return 62;
+  const active = club.players.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+  if (active.length === 0) return 62;
+  const avgOvr = active.reduce((sum, p) => sum + getPlayerOverallRating(p), 0) / active.length;
+  return Math.max(46, Math.round(avgOvr - 4));
+}
+
+/**
+ * ユース選手を退団させ、フリー移籍市場へ放出する
+ */
+function releaseYouthToFreeMarket(club, youth, opts = {}) {
+  if (!club || !youth) return false;
+  if (Array.isArray(club.youthSquad)) {
+    const idx = club.youthSquad.findIndex(y => y && y.id === youth.id);
+    if (idx !== -1) club.youthSquad.splice(idx, 1);
+  }
+  youth.isYouth = false;
+  youth.isFreeAgent = true;
+  youth.isStarter = false;
+  youth.assignedPos = null;
+  youth.slotIndex = null;
+  youth.contractYears = 0;
+  youth.transferFee = 0;
+  if (!Array.isArray(gameState.transferMarket)) gameState.transferMarket = [];
+  if (!gameState.transferMarket.some(p => p && p.id === youth.id)) {
+    gameState.transferMarket.push(youth);
+  }
+  if (!opts.silent && typeof addDailyLog === 'function') {
+    const reason = opts.reason || 'ユース退団';
+    addDailyLog(`【${reason}】${youth.pos} ${youth.name}（${youth.age}歳 / OVR ${getPlayerOverallRating(youth)}）が退団し、フリー移籍市場へ移りました。`);
+  }
+  return true;
+}
+
+/**
+ * ユース選手への引き抜きオファーを受諾し、育成補償金を得て相手クラブへ移籍させる
+ */
+function transferYouthToSuitorClub(playerClub, youth, suitorClub, compensationFeeK) {
+  if (!playerClub || !youth) return false;
+  if (Array.isArray(playerClub.youthSquad)) {
+    const idx = playerClub.youthSquad.findIndex(y => y && y.id === youth.id);
+    if (idx !== -1) playerClub.youthSquad.splice(idx, 1);
+  }
+  youth.isYouth = false;
+  youth.isFreeAgent = false;
+  youth.isStarter = false;
+  youth.assignedPos = null;
+  youth.slotIndex = null;
+  youth.contractYears = 3;
+  youth.wage = Math.max(3, Math.round(getPlayerOverallRating(youth) / 14));
+  youth.salary = youth.wage * 52;
+
+  if (suitorClub && Array.isArray(suitorClub.players)) {
+    suitorClub.players.push(youth);
+  } else {
+    releaseYouthToFreeMarket(playerClub, youth, { silent: true });
+  }
+
+  const fee = Math.max(0, Math.round(compensationFeeK || 0));
+  if (fee > 0) {
+    playerClub.funds += fee;
+    if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
+  }
+  const destName = suitorClub ? suitorClub.name : '他クラブ';
+  if (typeof addDailyLog === 'function') {
+    addDailyLog(`【ユース移籍】${youth.pos} ${youth.name}（${youth.age}歳）が ${destName} へ移籍しました（育成補償金 +${formatMoney(fee)}）。`);
+  }
+  if (typeof addNewsItem === 'function') {
+    addNewsItem({
+      category: '移籍',
+      headline: `${playerClub.name} ユースの ${youth.name} が ${destName} へ移籍`,
+      body: `${youth.pos} ${youth.name}（${youth.age}歳）が ${destName} とプロ契約を結び移籍。${playerClub.name} は育成補償金 ${formatMoney(fee)} を受け取りました。`
+    });
+  }
+  return true;
+}
+
+/**
+ * ユース選手に関心を示す他クラブを1つ抽選
+ */
+function pickYouthOfferSuitorClub(playerClub, youthOvr) {
+  const allClubs = typeof getAllManagedLeagueClubs === 'function' ? getAllManagedLeagueClubs() : (gameState.clubs || []);
+  const others = allClubs.filter(c => c && c.id !== playerClub.id && Array.isArray(c.players));
+  if (others.length === 0) return null;
+  const preferred = others.filter(c => {
+    const div = typeof getClubDivision === 'function' ? getClubDivision(c) : 'd1';
+    if (youthOvr >= 68) return div === 'd1' || div === 'd2';
+    if (youthOvr >= 58) return div === 'd2' || div === 'd3';
+    return div === 'd3' || div === 'd4';
+  });
+  const pool = preferred.length > 0 ? preferred : others;
+  return pool[randInt(0, pool.length - 1)];
+}
+
+/**
+ * 成長到達・ユース卒業時の「他クラブオファー」または「選手本人からの昇格相談」モーダルを表示
+ */
+function showYouthPromotionOrOfferModal(playerClub, youth, options = {}, onDone = null) {
+  if (!playerClub || !youth) {
+    if (typeof onDone === 'function') onDone();
+    return;
+  }
+  const isGraduation = Boolean(options.isGraduation);
+  const mode = options.mode || (Math.random() < 0.5 ? 'offer' : 'consultation');
+  const ovr = getPlayerOverallRating(youth);
+  const pot = youth.potential || youth.potentialGrade || 'B';
+  const finish = () => {
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof onDone === 'function') onDone();
+  };
+
+  if (mode === 'offer') {
+    const suitor = pickYouthOfferSuitorClub(playerClub, ovr);
+    const suitorName = suitor ? suitor.name : '他クラブ';
+    const estVal = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(youth) : (ovr * 25);
+    const compFee = Math.max(120, Math.min(3000, Math.round((estVal * (0.35 + Math.random() * 0.15)) / 10) * 10));
+    const triggerTitle = isGraduation ? 'ユース卒業選手への獲得オファー' : '有望ユース選手への引き抜きオファー';
+    const speech = isGraduation
+      ? `GM、ユース卒業を迎える ${youth.pos} ${youth.name}（${youth.age}歳 / OVR ${ovr}）に対し、${suitorName} からプロ契約の獲得オファーが届きました。トップチームへ昇格させて引き留めるか、育成補償金 ${formatMoney(compFee)} を得て移籍を認めるかご判断ください。`
+      : `GM、トップチーム級まで成長したユースの ${youth.pos} ${youth.name}（${youth.age}歳 / OVR ${ovr}）に対し、${suitorName} から引き抜きオファーが届きました。トップチームへ昇格させて引き留めるか、育成補償金 ${formatMoney(compFee)} で移籍を容認するかご判断ください。`;
+
+    showGmModal({
+      allowDuringSkip: false,
+      soundKey: 'sfx_notify',
+      category: isGraduation ? 'ユース卒業 · 獲得オファー' : 'ユース · 獲得オファー',
+      title: `${triggerTitle}：${youth.name}`,
+      description: speech,
+      detailHtml: `
+        <div class="gm-modal-flat-list">
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">対象選手</span><span class="gm-modal-flat-val">${escapeCommHtml(youth.pos)} ${escapeCommHtml(youth.name)}（${youth.age}歳 / OVR ${ovr} / POT ${pot}）</span></div>
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">オファー元</span><span class="gm-modal-flat-val">${escapeCommHtml(suitorName)}</span></div>
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">育成補償金</span><span class="gm-modal-flat-val accent-green mono">+${formatMoney(compFee)}</span></div>
+        </div>
+      `,
+      actions: [
+        {
+          label: 'トップ昇格で引き留める（£40k）',
+          className: 'btn btn-primary',
+          onClick: () => {
+            const ok = promoteYouthPlayer(youth.id);
+            if (!ok && isGraduation) {
+              transferYouthToSuitorClub(playerClub, youth, suitor, compFee);
+            }
+            finish();
+          }
+        },
+        {
+          label: `移籍を容認する（+${formatMoney(compFee)}）`,
+          className: 'btn btn-secondary',
+          onClick: () => {
+            transferYouthToSuitorClub(playerClub, youth, suitor, compFee);
+            finish();
+          }
+        }
+      ]
+    });
+    return;
+  }
+
+  // mode === 'consultation'：選手本人からのトップ昇格相談
+  const speaker = { kind: 'player', person: youth, name: youth.name, roleLabel: 'ユース', club: playerClub };
+  const speechText = isGraduation
+    ? `GM、お時間よろしいでしょうか。ユース年代を終えるにあたり、僕はこのクラブのトップチームでプロ契約を勝ち取りたいです。ぜひトップへ昇格させてください！`
+    : `GM、少し相談があります。アカデミーでの練習でも手応えを感じていて、トップチームでも戦える自信がつきました。そろそろトップチームへ昇格させてもらえないでしょうか？`;
+  const declineLabel = isGraduation ? '昇格を見送り退団（フリー放出）とする' : 'もう少しユースで育成を続ける';
+
+  const actions = [
+    {
+      label: 'トップチームへ昇格させる（£40k）',
+      className: 'btn btn-primary',
+      onClick: () => {
+        const ok = promoteYouthPlayer(youth.id);
+        if (ok) {
+          youth.morale = Math.min(100, (youth.morale || 80) + 12);
+        } else if (isGraduation) {
+          releaseYouthToFreeMarket(playerClub, youth, { reason: 'ユース卒業退団' });
+        }
+        finish();
+      }
+    },
+    {
+      label: declineLabel,
+      className: 'btn btn-secondary',
+      onClick: () => {
+        if (isGraduation) {
+          releaseYouthToFreeMarket(playerClub, youth, { reason: 'ユース卒業退団' });
+        } else {
+          youth.morale = Math.max(25, (youth.morale || 80) - 12);
+          youth._lastPromoEventDay = gameState.currentDayIndex || 0;
+          if (typeof addDailyLog === 'function') {
+            addDailyLog(`【ユース相談】${youth.pos} ${youth.name}（${youth.age}歳）からのトップ昇格相談を見送り、アカデミーでの育成継続を伝えました。`);
+          }
+        }
+        finish();
+      }
+    }
+  ];
+
+  if (typeof showConsultationReplyModal === 'function') {
+    showConsultationReplyModal({
+      speaker,
+      topic: isGraduation ? 'ユース卒業 · 昇格相談' : 'ユース · 昇格相談',
+      title: `${youth.name}（${youth.age}歳 / OVR ${ovr}）：トップ昇格の直訴`,
+      speech: speechText,
+      actions
+    });
+  } else {
+    showGmModal({
+      allowDuringSkip: false,
+      soundKey: 'sfx_notify',
+      category: isGraduation ? 'ユース卒業 · 昇格相談' : 'ユース · 昇格相談',
+      title: `${youth.name}：トップ昇格の相談`,
+      description: speechText,
+      actions
+    });
+  }
+}
+
+/**
+ * シーズン末の卒業ユース選手（22歳到達）に対する確認モーダルを順次表示
+ */
+function queueYouthGraduationDecisions(playerClub, graduatingYouths) {
+  if (!playerClub || !Array.isArray(graduatingYouths) || graduatingYouths.length === 0) return;
+  const list = [...graduatingYouths];
+  const step = () => {
+    if (list.length === 0) return;
+    const nextY = list.shift();
+    if (!nextY) { step(); return; }
+    const stillInYouth = (playerClub.youthSquad || []).some(y => y && y.id === nextY.id);
+    if (!stillInYouth) { step(); return; }
+    const mode = Math.random() < 0.5 ? 'offer' : 'consultation';
+    showYouthPromotionOrOfferModal(playerClub, nextY, { isGraduation: true, mode }, step);
+  };
+  setTimeout(step, 150);
+}
+
+/**
+ * 毎月1日：トップチームレベルへ成長した16歳以上のユース選手に対し、
+ * ランダムで「他クラブからのオファー」または「選手本人からの昇格相談」を発生させる
+ */
+function checkMonthlyYouthPromotionEvents(nextDay) {
+  if (gameState.isGameOver || gameState.isSeasonOver || gameState.isSimulating) return false;
+  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!playerClub || !Array.isArray(playerClub.youthSquad) || playerClub.youthSquad.length === 0) return false;
+
+  const minAge = typeof YOUTH_MIN_PROMOTION_AGE === 'number' ? YOUTH_MIN_PROMOTION_AGE : 16;
+  const readyOvr = getYouthTopTeamReadyThreshold(playerClub);
+  const curDayIdx = gameState.currentDayIndex || 0;
+
+  const eligible = playerClub.youthSquad.filter(y => {
+    if (!y || y.isRetired) return false;
+    if ((y.age || 0) < minAge) return false;
+    const ovr = getPlayerOverallRating(y);
+    const isTopReady = ovr >= readyOvr;
+    const isFinalYouthYear = y.age >= 21 && nextDay && nextDay.month >= 3;
+    if (!isTopReady && !isFinalYouthYear) return false;
+    const lastDay = typeof y._lastPromoEventDay === 'number' ? y._lastPromoEventDay : -999;
+    return (curDayIdx - lastDay) >= 75;
+  });
+
+  if (eligible.length === 0) return false;
+  eligible.sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a));
+  const target = eligible[0];
+  const triggerProb = target.age >= 21 ? 0.55 : 0.35;
+  if (Math.random() > triggerProb) return false;
+
+  target._lastPromoEventDay = curDayIdx;
+  const mode = Math.random() < 0.5 ? 'offer' : 'consultation';
+  showYouthPromotionOrOfferModal(playerClub, target, { isGraduation: false, mode });
+  return true;
 }
 
 /**
@@ -14248,8 +14554,9 @@ function renderStandings() {
       const divMeta = typeof getDivisionMeta === 'function' ? getDivisionMeta(curDiv) : null;
       const divCode = divMeta ? divMeta.code : 'ENG-D2';
       const promoCount = divMeta ? divMeta.promoteCount : 3;
-      const autoPromoCount = Math.max(1, promoCount - 1);
-      const poEndRank = autoPromoCount + 4;
+      const autoPromoCount = (divMeta && divMeta.autoPromoteCount) ? divMeta.autoPromoteCount : Math.max(1, promoCount - 1);
+      const poTeamsCount = (divMeta && divMeta.playoffTeamsCount) ? divMeta.playoffTeamsCount : (curDiv === 'd2' ? 6 : 4);
+      const poEndRank = (divMeta && divMeta.playoffEndRank) ? divMeta.playoffEndRank : (autoPromoCount + poTeamsCount);
       const relCount = divMeta ? divMeta.relegateCount : 3;
       const promoTargetCode = curDiv === 'd4' ? 'ENG-D3' : (curDiv === 'd3' ? 'ENG-D2' : 'ENG-D1');
       const relTargetCode = curDiv === 'd2' ? 'ENG-D3' : (curDiv === 'd3' ? 'ENG-D4' : '');
@@ -14260,9 +14567,10 @@ function renderStandings() {
         const relLegendHtml = relCount > 0
           ? `<div class="legend-item"><span class="legend-color-box zone-rel-bg"></span><span class="legend-text">${25 - relCount}-24位: ${relTargetCode} 降格圏</span></div>`
           : '';
+        const poNote = poTeamsCount === 6 ? '6チームPO・勝者1枠' : '勝者1枠';
         legendEl.innerHTML = `
           <div class="legend-item"><span class="legend-color-box zone-ucl-bg"></span><span class="legend-text">1-${autoPromoCount}位: ${promoTargetLabel}</span></div>
-          <div class="legend-item"><span class="legend-color-box zone-uel-bg"></span><span class="legend-text">${autoPromoCount + 1}-${poEndRank}位: 昇格プレーオフ圏（勝者1枠）</span></div>
+          <div class="legend-item"><span class="legend-color-box zone-uel-bg"></span><span class="legend-text">${autoPromoCount + 1}-${poEndRank}位: 昇格プレーオフ圏（${poNote}）</span></div>
           ${relLegendHtml}
         `;
       }
@@ -15893,7 +16201,8 @@ function renderRoster() {
     const preDepartBadge = p.preContractDeparture ? `<span class="sub-badge badge-refused">来季流出(${p.preContractDeparture.toClubName})</span>` : '';
 
     const ovrTierCls = getOvrTierClass(baseOvr);
-    const ovrDisplay = `<span class="ovr-cell-badge ${ovrTierCls}">${baseOvr}</span>`;
+    const ovrGrowthHtml = formatSeasonOvrGrowthBadgeHtml(p, baseOvr);
+    const ovrDisplay = `<span class="ovr-cell-wrap"><span class="ovr-cell-badge ${ovrTierCls}">${baseOvr}</span>${ovrGrowthHtml}</span>`;
 
     const avgRating = p.appearances > 0 ? (p.totalRating / p.appearances).toFixed(1) : 'N/A';
     const avgRatInfo = getRatingTierInfo(avgRating);
@@ -17242,6 +17551,16 @@ function renderMarket() {
 /**
  * 常設ユースチーム（U-21 Squad）一覧の描画
  */
+function formatSeasonOvrGrowthBadgeHtml(player, curOvr) {
+  if (!player || !player.seasonGrowthDelta || typeof player.seasonGrowthDelta.startOvr !== 'number') return '';
+  const diff = Number(curOvr) - Number(player.seasonGrowthDelta.startOvr);
+  if (!Number.isFinite(diff) || diff === 0) return '';
+  if (diff > 0) {
+    return `<span class="ovr-growth-delta is-up mono" title="今季OVR成長 +${diff}">+${diff}</span>`;
+  }
+  return `<span class="ovr-growth-delta is-down mono" title="今季OVR変化 ${diff}">${diff}</span>`;
+}
+
 function renderYouthSquad() {
   const tbody = document.getElementById('youth-squad-tbody');
   const countEl = document.getElementById('youth-squad-count');
@@ -17274,11 +17593,15 @@ function renderYouthSquad() {
     const ovr = getPlayerOverallRating(y);
     const pot = y.potential || y.potentialGrade || 'B';
     const potClass = `stat-rank-${['S', 'A', 'B', 'C', 'D', 'E'].includes(pot) ? pot : 'C'}`;
-    const canPromoteBtn = canPromote ? `
+    const minPromoteAge = typeof YOUTH_MIN_PROMOTION_AGE === 'number' ? YOUTH_MIN_PROMOTION_AGE : 16;
+    const isUnderPromoAge = (y.age || 18) < minPromoteAge;
+    const canPromoteBtn = isUnderPromoAge
+      ? `<button type="button" class="btn btn-secondary btn-sm" disabled title="${minPromoteAge}歳以上からトップチーム昇格可能">${minPromoteAge}歳〜</button>`
+      : (canPromote ? `
       <button type="button" class="btn btn-primary btn-sm btn-promote-youth" data-promote-id="${y.id}" title="トップチームへプロ契約昇格">
         昇格
       </button>
-    ` : `<button type="button" class="btn btn-secondary btn-sm" disabled>枠上限</button>`;
+    ` : `<button type="button" class="btn btn-secondary btn-sm" disabled>枠上限</button>`);
 
     const awakenedHtml = y.hasAwakened ? '<span class="youth-awakened-tag">覚醒</span>' : '';
 
@@ -17291,7 +17614,7 @@ function renderYouthSquad() {
           </button>
         </td>
         <td class="col-num col-youth-age">${y.age}歳</td>
-        <td class="col-num col-youth-ovr"><span class="ovr-cell-badge ${getOvrTierClass(ovr)}">${ovr}</span></td>
+        <td class="col-num col-youth-ovr"><span class="ovr-cell-wrap"><span class="ovr-cell-badge ${getOvrTierClass(ovr)}">${ovr}</span>${formatSeasonOvrGrowthBadgeHtml(y, ovr)}</span></td>
         <td class="col-num col-youth-pot"><span class="youth-pot-val ${potClass}">${pot}</span></td>
         <td class="col-num col-youth-wage mono">${formatWage(y.wage || 2)}</td>
         <td class="col-action">
@@ -17400,8 +17723,8 @@ function renderYouthScoutingPanel() {
               <button type="button" class="btn btn-primary btn-sm mono btn-sign-youth-report" data-report-id="${y.id}" ${youthFull ? 'disabled' : ''}>
                 ${youthFull ? 'ユース満員' : 'ユース入団'}
               </button>
-              <button type="button" class="btn btn-secondary btn-sm mono btn-promote-youth-report" data-report-id="${y.id}" ${topFull ? 'disabled' : ''}>
-                トップ昇格
+              <button type="button" class="btn btn-secondary btn-sm mono btn-promote-youth-report" data-report-id="${y.id}" ${(topFull || (y.age || 18) < (typeof YOUTH_MIN_PROMOTION_AGE === 'number' ? YOUTH_MIN_PROMOTION_AGE : 16)) ? 'disabled' : ''}>
+                ${(y.age || 18) < (typeof YOUTH_MIN_PROMOTION_AGE === 'number' ? YOUTH_MIN_PROMOTION_AGE : 16) ? '16歳〜昇格可' : 'トップ昇格'}
               </button>
               <button type="button" class="btn btn-secondary btn-sm mono btn-dismiss-youth-report" data-report-id="${y.id}">
                 見送り
@@ -21914,10 +22237,14 @@ function openPlayerProfileModal(playerId) {
     </div>
   `).join('');
 
+  const youthMinPromoAge = typeof YOUTH_MIN_PROMOTION_AGE === 'number' ? YOUTH_MIN_PROMOTION_AGE : 16;
+  const isYouthUnderAge = isYouth && (p.age || 18) < youthMinPromoAge;
   const abilityActionsHtml = isArchivedPlayer ? '' : (isYouth ? `
     <div class="profile-ability-actions">
-      <button type="button" class="btn btn-primary mono btn-modal-promote-youth" data-youth-id="${p.id}" style="flex: 1; font-weight: 700; padding: 9px 12px;">
-        トップチームへ昇格 (契約金 £40k · 週給 £${p.wage || 2.5}k · 3年)
+      <button type="button" class="btn ${isYouthUnderAge ? 'btn-secondary' : 'btn-primary'} mono btn-modal-promote-youth" data-youth-id="${p.id}" style="flex: 1; font-weight: 700; padding: 9px 12px;" ${isYouthUnderAge ? 'disabled' : ''}>
+        ${isYouthUnderAge
+          ? `トップ昇格は${youthMinPromoAge}歳から（現在 ${p.age}歳）`
+          : `トップチームへ昇格 (契約金 £40k · 週給 £${p.wage || 2.5}k · 3年)`}
       </button>
       <button type="button" class="btn btn-danger-outline mono btn-modal-release-youth" data-youth-id="${p.id}" style="font-weight: 700; padding: 9px 14px;">
         放出
@@ -23420,19 +23747,20 @@ function getLowerDivisionIntroClubDefinitions(divKey = 'd2') {
     const power = Number(c.basePower || (key === 'd4' ? 53 : (key === 'd3' ? 61 : 68)));
     let category = 'relegation';
     let targetRank = key === 'd4' ? 18 : (key === 'd3' ? 20 : 21);
-    let targetLabel = key === 'd4' ? '18位以内(上位定着)' : (key === 'd3' ? '20位以上(残留)' : '21位以上(残留)');
+    let targetLabel = key === 'd4' ? '18位以内(上位定着)' : (key === 'd3' ? '20位以内(残留)' : '21位以内(残留)');
     let tier = `${code} 挑戦者`;
 
     if (key === 'd4') {
+      // ENG-D4: 自動昇格 1-3位 / 昇格PO 4-7位 / 降格なし
       if (power >= 56) {
         category = 'title_ucl';
-        targetRank = 4;
-        targetLabel = '4位以内(自動昇格)';
+        targetRank = 3;
+        targetLabel = '3位以内(自動昇格)';
         tier = `${code} 昇格候補`;
       } else if (power >= 54) {
         category = 'euro_race';
         targetRank = 7;
-        targetLabel = '7位以内(昇格争い)';
+        targetLabel = '7位以内(PO圏)';
         tier = `${code} 上位陣`;
       } else if (power >= 52) {
         category = 'mid_table';
@@ -23441,15 +23769,16 @@ function getLowerDivisionIntroClubDefinitions(divKey = 'd2') {
         tier = `${code} 中堅`;
       }
     } else if (key === 'd3') {
+      // ENG-D3: 自動昇格 1-2位 / 昇格PO 3-6位 / 自動降格 21-24位
       if (power >= 64) {
         category = 'title_ucl';
-        targetRank = 3;
-        targetLabel = '3位以内(自動昇格)';
+        targetRank = 2;
+        targetLabel = '2位以内(自動昇格)';
         tier = `${code} 昇格候補`;
       } else if (power >= 62) {
         category = 'euro_race';
         targetRank = 6;
-        targetLabel = '6位以内(昇格争い)';
+        targetLabel = '6位以内(PO圏)';
         tier = `${code} 上位陣`;
       } else if (power >= 60) {
         category = 'mid_table';
@@ -23458,20 +23787,21 @@ function getLowerDivisionIntroClubDefinitions(divKey = 'd2') {
         tier = `${code} 中堅`;
       }
     } else {
+      // ENG-D2: 自動昇格 1-2位 / 昇格PO 3-8位(6チーム制) / 自動降格 22-24位
       if (power >= 73) {
         category = 'title_ucl';
-        targetRank = 3;
-        targetLabel = '3位以内(自動昇格)';
+        targetRank = 2;
+        targetLabel = '2位以内(自動昇格)';
         tier = `${code} 昇格候補`;
       } else if (power >= 71) {
         category = 'euro_race';
-        targetRank = 6;
-        targetLabel = '6位以内(昇格争い)';
+        targetRank = 8;
+        targetLabel = '8位以内(PO圏)';
         tier = `${code} 上位陣`;
       } else if (power >= 69) {
         category = 'mid_table';
-        targetRank = 12;
-        targetLabel = '12位以内';
+        targetRank = 13;
+        targetLabel = '13位以内';
         tier = `${code} 中堅`;
       }
     }
@@ -25345,6 +25675,18 @@ function initGame() {
   }
 
   // 獲得ターゲットリスト（SHORTLIST）テーブル内 クリックイベント
+  const gmEventModalEl = document.getElementById('modal-detail-box') || document.getElementById('gm-modal-overlay');
+  if (gmEventModalEl && !gmEventModalEl._boundProfileLinkClick) {
+    gmEventModalEl._boundProfileLinkClick = true;
+    gmEventModalEl.addEventListener('click', (e) => {
+      const profileBtn = e.target.closest('[data-profile-id]');
+      if (profileBtn && typeof openPlayerProfileModal === 'function') {
+        e.preventDefault();
+        e.stopPropagation();
+        openPlayerProfileModal(profileBtn.dataset.profileId);
+      }
+    });
+  }
   const shortlistTbody = document.getElementById('shortlist-tbody');
   if (shortlistTbody) {
     shortlistTbody.addEventListener('click', (e) => {
@@ -35150,11 +35492,26 @@ function sendMonthlyBoardReport(dayObj, closingDayObj = null) {
   const monthlyMvpMsgLine = monthlyMvp
     ? `\n月間MVP：${monthlyMvp.playerName}（${monthlyMvp.clubName} / ${monthlyMvp.apps}試 ${monthlyMvp.goals}G ${monthlyMvp.assists}A）`
     : '';
+  const rawMonthlyGrowth = Array.isArray(gameState.monthlyGrowthLog)
+    ? gameState.monthlyGrowthLog.filter(x => x && x.afterOvr !== x.beforeOvr)
+    : [];
+  const monthlyGrowthSorted = [...rawMonthlyGrowth].sort((a, b) => {
+    const da = (a.afterOvr - a.beforeOvr);
+    const db = (b.afterOvr - b.beforeOvr);
+    if (db !== da) return db - da;
+    return (b.afterOvr || 0) - (a.afterOvr || 0);
+  });
+  // 翌月分へリセット
+  gameState.monthlyGrowthLog = [];
+
+  const monthlyGrowthMsgLine = monthlyGrowthSorted.length > 0
+    ? `\n今月の選手成長：${monthlyGrowthSorted.slice(0, 6).map(g => `${g.isYouth ? 'ユース ' : ''}${g.pos} ${g.name} OVR ${g.beforeOvr}→${g.afterOvr}`).join(' / ')}${monthlyGrowthSorted.length > 6 ? ` 他${monthlyGrowthSorted.length - 6}名` : ''}`
+    : '';
   addInboxMessage({
     senderType: 'board',
     senderName: 'クラブ理事会・財務',
     title: `${reportMonth}月度 月次定例会（戦績・収支報告）`,
-    body: `月間戦績：${recordSummary} ／ ${rankText}（目標：${targetText}）\n月間収支：試合収入 +${formatMoney(matchIncome)} / 売却 +${formatMoney(transferIn)} / 給与 -${formatMoney(payrollPaid)} / 補強 -${formatMoney(transferOut)} ／ 純収支 ${netSign}${formatMoney(netBalance)}（保有資金 ${formatMoney(curFunds)} · 移籍予算目安 ${formatMoney(safeBudget)}）。${statusComment}${monthlyMvpMsgLine}`,
+    body: `月間戦績：${recordSummary} ／ ${rankText}（目標：${targetText}）\n月間収支：試合収入 +${formatMoney(matchIncome)} / 売却 +${formatMoney(transferIn)} / 給与 -${formatMoney(payrollPaid)} / 補強 -${formatMoney(transferOut)} ／ 純収支 ${netSign}${formatMoney(netBalance)}（保有資金 ${formatMoney(curFunds)} · 移籍予算目安 ${formatMoney(safeBudget)}）。${statusComment}${monthlyMvpMsgLine}${monthlyGrowthMsgLine}`,
     actionType: null,
     actionLabel: ''
   });
@@ -35195,6 +35552,35 @@ function sendMonthlyBoardReport(dayObj, closingDayObj = null) {
           <span class="gm-ledger-val mono ${otherNet >= 0 ? 'accent-green' : 'text-danger'}">${otherNet >= 0 ? '+' : '-'}${formatMoney(Math.abs(otherNet))}</span>
         </div>`
       : '';
+    const monthlyGrowthRowsHtml = monthlyGrowthSorted.length > 0
+      ? monthlyGrowthSorted.slice(0, 10).map(g => {
+          const diff = g.afterOvr - g.beforeOvr;
+          const diffSign = diff > 0 ? `+${diff}` : `${diff}`;
+          const diffCls = diff > 0 ? 'accent-green' : 'text-danger';
+          const beforeOvrCls = typeof getOvrTextClass === 'function' ? getOvrTextClass(g.beforeOvr) : '';
+          const afterOvrCls = typeof getOvrTextClass === 'function' ? getOvrTextClass(g.afterOvr) : '';
+          const youthTag = g.isYouth ? '<span class="gm-growth-youth-tag">ユース</span>' : '';
+          const safePos = escapeCommHtml(g.pos || 'CM');
+          return `
+            <button type="button" class="gm-ledger-row gm-growth-ledger-btn" data-profile-id="${escapeCommHtml(g.id)}" title="${escapeCommHtml(g.name)}のプロフィールを表示">
+              <span class="gm-ledger-label gm-growth-player-meta">
+                ${youthTag}<span class="pos-inline pos-${safePos}">${safePos}</span>
+                <span class="gm-growth-player-name">${escapeCommHtml(g.name)}</span>
+                <span class="gm-growth-player-age mono">(${g.age}歳)</span>
+              </span>
+              <span class="gm-ledger-val mono gm-growth-ovr-val">
+                <span class="text-muted">OVR</span>
+                <span class="${beforeOvrCls}">${g.beforeOvr}</span>
+                <span class="text-muted">→</span>
+                <span class="${afterOvrCls}">${g.afterOvr}</span>
+                <span class="${diffCls} gm-growth-diff">(${diffSign})</span>
+              </span>
+            </button>
+          `;
+        }).join('') + (monthlyGrowthSorted.length > 10
+          ? `<div class="gm-ledger-row"><span class="gm-ledger-label text-muted">他 ${monthlyGrowthSorted.length - 10}名の変動あり</span><span class="gm-ledger-val text-muted"></span></div>`
+          : '')
+      : `<div class="gm-ledger-row"><span class="gm-ledger-label text-muted">今月のOVR変動なし</span><span class="gm-ledger-val text-muted">-</span></div>`;
     const confBarColor = boardConf >= 70 ? '#2ecc71' : (boardConf >= 45 ? '#f59e0b' : '#ef4444');
 
     showSecretaryModal({
@@ -35268,6 +35654,11 @@ function sendMonthlyBoardReport(dayObj, closingDayObj = null) {
               <span class="gm-ledger-label">月末資金残高 (安全枠 ${formatMoney(safeBudget)})</span>
               <span class="gm-ledger-val mono ${getFundsStatusClass(curFunds)}">${formatMoney(curFunds)}</span>
             </div>
+          </div>
+
+          <div class="gm-report-section-head">今月の選手成長</div>
+          <div class="gm-ceremony-rows">
+            ${monthlyGrowthRowsHtml}
           </div>
 
           <div class="gm-ceremony-verdict">

@@ -2271,6 +2271,9 @@ function calculateAndAssignMatchRatings(homeClub, awayClub, homeStarters, awaySt
       p.lastMatchRating = Number(r.toFixed(1));
       if (recordOfficial) {
         p.totalRating = (p.totalRating || 0) + p.lastMatchRating;
+        if (typeof applyPostMatchRealTimeGrowth === 'function') {
+          applyPostMatchRealTimeGrowth(p, club, p.lastMatchRating, goalsInMatch, assistsInMatch);
+        }
       }
     });
 
@@ -2298,6 +2301,9 @@ function calculateAndAssignMatchRatings(homeClub, awayClub, homeStarters, awaySt
       p.lastMatchRating = Number(r.toFixed(1));
       if (recordOfficial) {
         p.totalRating = (p.totalRating || 0) + p.lastMatchRating;
+        if (typeof applyPostMatchRealTimeGrowth === 'function') {
+          applyPostMatchRealTimeGrowth(p, club, p.lastMatchRating, goalsInMatch, assistsInMatch);
+        }
       }
     });
   };

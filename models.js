@@ -1943,7 +1943,7 @@ function createPlayer(pos, basePower, isStarter, usedNames, customAgeRange = nul
   const careerStats = generateInitialCareerStats(pos, age, isStarter, center, injuryProneness);
   const defaultSquadNum = (PREFERRED_SQUAD_NUMBERS[pos] || [14])[0];
 
-  return {
+  const created = {
     id: `p_${playerIdCounter++}`,
     name: nameData.displayName,
     fullName: nameData.fullName,
@@ -1992,6 +1992,8 @@ function createPlayer(pos, basePower, isStarter, usedNames, customAgeRange = nul
     assists: 0,
     totalRating: 0,
     lastDiff: null,
+    growthProgress: { atk: 0, def: 0, sta: 0 },
+    seasonGrowthDelta: { atk: 0, def: 0, sta: 0 },
     squadStatus: isStarter ? ((basePower >= 75) ? 'key' : 'first_team') : (age <= 21 ? 'prospect' : 'rotation'),
     morale: 75,
     unhappyReason: null,
@@ -2003,25 +2005,31 @@ function createPlayer(pos, basePower, isStarter, usedNames, customAgeRange = nul
     loanTerms: null,
     onIntlDuty: false
   };
+  ensurePlayerPotential(created);
+  return created;
 }
 
 /**
  * 1名のユース選手（U-21アカデミー生：16〜19歳）を生成
  */
+const YOUTH_MIN_PROMOTION_AGE = 16;
+
 function createYouthPlayer(pos, usedNames, forcedNationality = null, divisionOverride = null) {
-  const age = randInt(16, 19);
+  const age = randInt(14, 18);
   const homeRatio = (typeof SQUAD_NATIONALITY_RULES !== 'undefined' ? SQUAD_NATIONALITY_RULES.YOUTH_HOME_RATIO : 0.80);
   const nationality = forcedNationality || pickWeightedNationality(homeRatio);
   const nameData = generatePlayerName(nationality, usedNames);
   const divKey = (typeof normalizeDivisionKey === 'function') ? normalizeDivisionKey(divisionOverride || 'd1') : (divisionOverride || 'd1');
   const youthCurveByDiv = {
-    d4: { center: 38, minDelta: -4, maxDelta: 4, capMin: 28, capMax: 48, staMax: 54, gkCap: 50, roleAdd: 3, wageMin: 1, wageMax: 1 },
-    d3: { center: 43, minDelta: -4, maxDelta: 4, capMin: 32, capMax: 54, staMax: 58, gkCap: 56, roleAdd: 3, wageMin: 1, wageMax: 1 },
-    d2: { center: 49, minDelta: -4, maxDelta: 4, capMin: 35, capMax: 61, staMax: 65, gkCap: 63, roleAdd: 4, wageMin: 1, wageMax: 2 },
-    d1: { center: 55, minDelta: -4, maxDelta: 5, capMin: 38, capMax: 68, staMax: 72, gkCap: 70, roleAdd: 5, wageMin: 1, wageMax: 3 }
+    d4: { center: 38, minDelta: -4, maxDelta: 4, capMin: 26, capMax: 48, staMax: 54, gkCap: 50, roleAdd: 3, wageMin: 1, wageMax: 1 },
+    d3: { center: 43, minDelta: -4, maxDelta: 4, capMin: 30, capMax: 54, staMax: 58, gkCap: 56, roleAdd: 3, wageMin: 1, wageMax: 1 },
+    d2: { center: 49, minDelta: -4, maxDelta: 4, capMin: 33, capMax: 61, staMax: 65, gkCap: 63, roleAdd: 4, wageMin: 1, wageMax: 2 },
+    d1: { center: 55, minDelta: -4, maxDelta: 5, capMin: 36, capMax: 68, staMax: 72, gkCap: 70, roleAdd: 5, wageMin: 1, wageMax: 3 }
   };
   const cfg = youthCurveByDiv[divKey] || youthCurveByDiv.d1;
-  const baseCenter = cfg.center + randInt(cfg.minDelta, cfg.maxDelta);
+  // 14〜15歳の年少選手は成長余地を残すため初期能力を控えめに設定
+  const youngAgePenalty = age <= 14 ? -4 : (age === 15 ? -2 : 0);
+  const baseCenter = cfg.center + randInt(cfg.minDelta, cfg.maxDelta) + youngAgePenalty;
 
   let atk = clamp(baseCenter + randInt(-4, 5), cfg.capMin, cfg.capMax);
   let def = clamp(baseCenter + randInt(-4, 5), cfg.capMin, cfg.capMax);
@@ -2049,7 +2057,7 @@ function createYouthPlayer(pos, usedNames, forcedNationality = null, divisionOve
 
   const wage = randInt(cfg.wageMin, cfg.wageMax); // ディビジョン別ユース週給 £1K〜£3K
 
-  return {
+  const created = {
     id: `p_${playerIdCounter++}`,
     name: nameData.displayName,
     fullName: nameData.fullName,
@@ -2101,6 +2109,8 @@ function createYouthPlayer(pos, usedNames, forcedNationality = null, divisionOve
     assists: 0,
     totalRating: 0,
     lastDiff: null,
+    growthProgress: { atk: 0, def: 0, sta: 0 },
+    seasonGrowthDelta: { atk: 0, def: 0, sta: 0 },
     squadStatus: 'prospect',
     morale: 80,
     unhappyReason: null,
@@ -2112,6 +2122,8 @@ function createYouthPlayer(pos, usedNames, forcedNationality = null, divisionOve
     loanTerms: null,
     onIntlDuty: false
   };
+  ensurePlayerPotential(created);
+  return created;
 }
 
 /**
@@ -4341,6 +4353,367 @@ function computeStatGrowth(player, isPlayerClub = false, clubContext = null) {
 }
 
 /**
+ * 全選手共通の内部潜在能力（potentialCap / potential）を保証する（案A-1）
+ * ユース出身・既存トップ選手・移籍市場選手・旧セーブデータすべてを同一基準で扱う
+ */
+function ensurePlayerPotential(player) {
+  if (!player) return 75;
+  const curOvr = typeof getPlayerOverallRating === 'function'
+    ? getPlayerOverallRating(player)
+    : Math.round(((player.atk || 65) + (player.def || 65) + (player.sta || 65)) / 3);
+
+  if (typeof player.potentialCap === 'number' && Number.isFinite(player.potentialCap)) {
+    if (curOvr > player.potentialCap) player.potentialCap = Math.min(96, curOvr);
+    return player.potentialCap;
+  }
+
+  // 選手IDから決定的な0〜1揺らぎ値を生成（ロード毎にブレない）
+  const idStr = String(player.id || player.name || '0');
+  let h = 2166136261;
+  for (let i = 0; i < idStr.length; i++) {
+    h ^= idStr.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const unitRand = ((h >>> 0) % 1000) / 1000;
+
+  const explicitRank = player.potential || player.potentialGrade;
+  let cap;
+  if (explicitRank && ['S', 'A', 'B', 'C', 'D'].includes(explicitRank)) {
+    const rankBounds = {
+      S: [89, 95],
+      A: [82, 88],
+      B: [75, 81],
+      C: [68, 74],
+      D: [61, 67]
+    };
+    const [lo, hi] = rankBounds[explicitRank];
+    const fromRank = Math.round(lo + (hi - lo) * unitRand);
+    cap = Math.max(curOvr + (player.age <= 21 ? 3 : 0), fromRank);
+    if (typeof player.potentialRating === 'number' && player.potentialRating > cap) {
+      cap = Math.min(96, Math.round(player.potentialRating));
+    }
+  } else {
+    const age = player.age || 24;
+    const curve = typeof normalizeGrowthCurveId === 'function'
+      ? normalizeGrowthCurveId(player.growthCurve || player.growthType)
+      : (player.growthCurve || 'standard');
+    let headroomMin = 0;
+    let headroomMax = 1;
+    if (age <= 17) { headroomMin = 10; headroomMax = 20; }
+    else if (age <= 19) { headroomMin = 7; headroomMax = 16; }
+    else if (age <= 21) { headroomMin = 5; headroomMax = 12; }
+    else if (age <= 23) { headroomMin = 3; headroomMax = 8; }
+    else if (age <= 25) { headroomMin = 1; headroomMax = 5; }
+    else if (age <= 28 && curve === 'late_bloom') { headroomMin = 2; headroomMax = 5; }
+    else if (age <= 27) { headroomMin = 0; headroomMax = 2; }
+
+    if (curve === 'fragile_genius' || curve === 'early_fade') {
+      headroomMax += 2;
+    }
+    const headroom = Math.round(headroomMin + (headroomMax - headroomMin) * unitRand);
+    cap = clamp(curOvr + headroom, curOvr, 95);
+    // 内部ランクも同期（UI表示は従来どおりユースのみ）
+    if (cap >= 89) player.potential = 'S';
+    else if (cap >= 82) player.potential = 'A';
+    else if (cap >= 75) player.potential = 'B';
+    else if (cap >= 68) player.potential = 'C';
+    else player.potential = 'D';
+  }
+
+  player.potentialCap = clamp(Math.round(cap), Math.max(45, curOvr), 96);
+  return player.potentialCap;
+}
+
+/**
+ * ポジション別の成長配分ウェイト（ATK / DEF / STA）
+ */
+function getPositionGrowthWeights(pos) {
+  const role = (typeof POS_ROLE_GROUP !== 'undefined' && POS_ROLE_GROUP[pos]) || 'MF';
+  if (role === 'GK') return { atk: 0.15, def: 1.35, sta: 0.85 };
+  if (role === 'DF') return { atk: 0.55, def: 1.30, sta: 1.00 };
+  if (role === 'FW') return { atk: 1.35, def: 0.45, sta: 1.00 };
+  return { atk: 1.00, def: 1.00, sta: 1.05 };
+}
+
+/**
+ * 内部成長ゲージ（growthProgress）へ小数点増分を加算し、1.0到達で即座に能力値へ反映
+ */
+function applyGrowthProgressDelta(player, dAtk, dDef, dSta) {
+  if (!player || player.isRetired) {
+    return { changed: false, beforeOvr: 0, afterOvr: 0, dAtkInt: 0, dDefInt: 0, dStaInt: 0 };
+  }
+  if (!player.growthProgress || typeof player.growthProgress !== 'object') {
+    player.growthProgress = { atk: 0, def: 0, sta: 0 };
+  }
+  if (!player.seasonGrowthDelta || typeof player.seasonGrowthDelta !== 'object') {
+    player.seasonGrowthDelta = { atk: 0, def: 0, sta: 0 };
+  }
+
+  const beforeOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(player) : 65;
+  if (typeof player.seasonGrowthDelta.startOvr !== 'number') {
+    player.seasonGrowthDelta.startOvr = beforeOvr;
+  }
+
+  let dAtkInt = 0;
+  let dDefInt = 0;
+  let dStaInt = 0;
+
+  const stepStat = (key, delta) => {
+    if (!Number.isFinite(delta) || delta === 0) return 0;
+    const nextProg = (player.growthProgress[key] || 0) + delta;
+    let intChange = 0;
+    if (nextProg >= 1.0) {
+      intChange = Math.floor(nextProg);
+      player.growthProgress[key] = Number((nextProg - intChange).toFixed(4));
+    } else if (nextProg <= -1.0) {
+      intChange = Math.ceil(nextProg);
+      player.growthProgress[key] = Number((nextProg - intChange).toFixed(4));
+    } else {
+      player.growthProgress[key] = Number(nextProg.toFixed(4));
+    }
+    if (intChange !== 0) {
+      const oldVal = player[key] || 50;
+      const newVal = clamp(oldVal + intChange, 15, 99);
+      const actual = newVal - oldVal;
+      player[key] = newVal;
+      player.seasonGrowthDelta[key] = (player.seasonGrowthDelta[key] || 0) + actual;
+      return actual;
+    }
+    return 0;
+  };
+
+  dAtkInt = stepStat('atk', dAtk);
+  dDefInt = stepStat('def', dDef);
+  dStaInt = stepStat('sta', dSta);
+
+  const changed = (dAtkInt !== 0 || dDefInt !== 0 || dStaInt !== 0);
+  let afterOvr = beforeOvr;
+  if (changed) {
+    player.attributes = null;
+    if (typeof getPlayerFiveAttributes === 'function') {
+      player.attributes = getPlayerFiveAttributes(player);
+    }
+    afterOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(player) : beforeOvr;
+    player.lastDiff = {
+      atk: player.seasonGrowthDelta.atk || 0,
+      def: player.seasonGrowthDelta.def || 0,
+      sta: player.seasonGrowthDelta.sta || 0
+    };
+  }
+  return { changed, beforeOvr, afterOvr, dAtkInt, dDefInt, dStaInt };
+}
+
+/**
+ * 潜在上限（potentialCap）までの余地に応じた成長倍率
+ */
+function getPotentialHeadroomFactor(player, curOvr) {
+  const cap = ensurePlayerPotential(player);
+  const gap = cap - curOvr;
+  if (gap >= 12) return 1.25;
+  if (gap >= 6) return 1.05;
+  if (gap >= 2) return 0.72;
+  if (gap >= 1) return 0.42;
+  return 0.14;
+}
+
+/**
+ * 自クラブの月間OVR成長・変化を gameState.monthlyGrowthLog にマージ記録する（月次定例会表示用）
+ */
+function recordMonthlyPlayerGrowthEvent(entry) {
+  if (typeof gameState === 'undefined' || !gameState || !entry || !entry.id) return;
+  if (!Array.isArray(gameState.monthlyGrowthLog)) gameState.monthlyGrowthLog = [];
+  const existing = gameState.monthlyGrowthLog.find(x => x && x.id === entry.id);
+  if (existing) {
+    existing.afterOvr = entry.afterOvr;
+    existing.age = entry.age;
+    existing.isYouth = Boolean(entry.isYouth);
+    if (entry.source === 'match') existing.source = 'match';
+  } else {
+    gameState.monthlyGrowthLog.push({
+      id: entry.id,
+      name: entry.name,
+      pos: entry.pos,
+      age: entry.age,
+      isYouth: Boolean(entry.isYouth),
+      beforeOvr: entry.beforeOvr,
+      afterOvr: entry.afterOvr,
+      source: entry.source || 'training'
+    });
+  }
+}
+
+/**
+ * 公式戦出場直後のリアルタイム実戦成長
+ */
+function applyPostMatchRealTimeGrowth(player, club, rating, goals = 0, assists = 0) {
+  if (!player || player.isRetired || !club) return null;
+  if (typeof rating !== 'number' || !Number.isFinite(rating)) return null;
+
+  const age = player.age || 24;
+  const curve = typeof normalizeGrowthCurveId === 'function'
+    ? normalizeGrowthCurveId(player.growthCurve || player.growthType)
+    : (player.growthCurve || 'standard');
+  const maxGrowthAge = curve === 'late_bloom' ? 29 : (curve === 'steady_iron' ? 26 : 25);
+  if (age > maxGrowthAge) return null;
+
+  const curOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(player) : 65;
+  const potFactor = getPotentialHeadroomFactor(player, curOvr);
+  const ageFactor = age <= 19 ? 1.35 : (age <= 22 ? 1.10 : (age <= 24 ? 0.80 : 0.55));
+  const perfBonus = Math.max(0, (rating - 6.0) * 0.045) + (goals * 0.028) + (assists * 0.020);
+  const baseExp = (0.045 + perfBonus) * ageFactor * potFactor;
+
+  const isPlayerClub = Boolean(club.isPlayer);
+  const divKey = !isPlayerClub && typeof getClubDivision === 'function' ? getClubDivision(club) : 'd1';
+  let divScale = 1.0;
+  if (!isPlayerClub) {
+    if (divKey === 'd4' && curOvr >= 56) divScale = 0.35;
+    else if (divKey === 'd3' && curOvr >= 63) divScale = 0.40;
+    else if (divKey === 'd2' && curOvr >= 70) divScale = 0.45;
+  }
+
+  const w = getPositionGrowthWeights(player.primaryPosition || player.pos || 'CM');
+  const res = applyGrowthProgressDelta(
+    player,
+    baseExp * w.atk * divScale,
+    baseExp * w.def * divScale,
+    baseExp * w.sta * divScale
+  );
+
+  if (isPlayerClub && res.changed && res.afterOvr !== res.beforeOvr) {
+    recordMonthlyPlayerGrowthEvent({
+      id: player.id,
+      name: player.name,
+      pos: player.primaryPosition || player.pos || 'CM',
+      age: player.age,
+      isYouth: false,
+      beforeOvr: res.beforeOvr,
+      afterOvr: res.afterOvr,
+      source: 'match'
+    });
+    if (res.afterOvr > res.beforeOvr && typeof addDailyLog === 'function' && !(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
+      addDailyLog(`【実戦成長】${player.pos} ${player.name}（${player.age}歳）が試合経験で成長しました（OVR ${res.beforeOvr} → ${res.afterOvr}）`);
+    }
+  }
+  return res;
+}
+
+/**
+ * 毎月1日のトレーニングによるリアルタイム成長（トップチーム＆ユース全員）
+ */
+function applyMonthlyRealTimeGrowthForClub(club, isPlayerClub = false) {
+  if (!club) return { topLevelUps: [], youthLevelUps: [] };
+  const topLevelUps = [];
+  const youthLevelUps = [];
+
+  // 1. トップチーム選手の月次トレーニング成長・ベテラン緩やか減衰
+  for (const p of (club.players || [])) {
+    if (!p || p.isRetired) continue;
+    // 長期負傷中はトレーニング成長停止（軽傷は通常通り）
+    if ((p.injuryDays || 0) >= 21 || (p.injuryWeeks || 0) >= 3) continue;
+
+    ensurePlayerPotential(p);
+    const curOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : 65;
+    const annual = computeStatGrowth(p, isPlayerClub, club);
+    const potFactor = getPotentialHeadroomFactor(p, curOvr);
+    const w = getPositionGrowthWeights(p.primaryPosition || p.pos || 'CM');
+    const isLoanedOut = Boolean(p.loanStatus && p.loanStatus.isLoanOut);
+
+    // 成長期は年間トレーニング分（約65%）を12分割、レンタル組は実戦相当を上乗せ、衰えは12分割で緩やかに進行
+    const scaleDelta = (val, weight) => {
+      if (val > 0) {
+        const trainShare = isLoanedOut ? 1.05 : 0.65;
+        return (val / 12) * trainShare * potFactor * weight;
+      }
+      if (val < 0) {
+        return (val / 12) * Math.max(0.75, weight);
+      }
+      return 0;
+    };
+
+    const res = applyGrowthProgressDelta(
+      p,
+      scaleDelta(annual.dAtk, w.atk),
+      scaleDelta(annual.dDef, w.def),
+      scaleDelta(annual.dSta, w.sta)
+    );
+    if (res.changed && res.afterOvr !== res.beforeOvr) {
+      if (isPlayerClub) {
+        recordMonthlyPlayerGrowthEvent({
+          id: p.id,
+          name: p.name,
+          pos: p.primaryPosition || p.pos || 'CM',
+          age: p.age,
+          isYouth: false,
+          beforeOvr: res.beforeOvr,
+          afterOvr: res.afterOvr,
+          source: 'training'
+        });
+      }
+      if (res.afterOvr > res.beforeOvr) {
+        topLevelUps.push({ name: p.name, pos: p.pos, age: p.age, beforeOvr: res.beforeOvr, afterOvr: res.afterOvr });
+      }
+    }
+  }
+
+  // 2. ユースチーム選手の月次アカデミー成長（施設・コーチ連動＋ポジション配分＋頭打ちキャップ）
+  if (Array.isArray(club.youthSquad) && club.youthSquad.length > 0) {
+    const trainingLv = isPlayerClub && gameState && gameState.facilities ? (gameState.facilities.training || 1) : 2;
+    const facilityMult = 1.0 + (trainingLv - 1) * 0.055;
+    let coachMult = 1.0;
+    if (isPlayerClub && typeof getClubCoachingEffects === 'function') {
+      const ce = getClubCoachingEffects(club);
+      coachMult = 1.0 + Math.min(0.28, (ce.youthDevBonus || 0) * 0.65);
+    }
+    const topReadyThreshold = typeof getYouthTopTeamReadyThreshold === 'function'
+      ? getYouthTopTeamReadyThreshold(club)
+      : 66;
+
+    for (const yp of club.youthSquad) {
+      if (!yp || yp.isRetired) continue;
+      const cap = ensurePlayerPotential(yp);
+      const curOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(yp) : 50;
+      const potRank = yp.potential || yp.potentialGrade || 'B';
+      const annualBaseByPot = { S: 4.0, A: 3.2, B: 2.4, C: 1.6, D: 1.0 };
+      const annualBase = annualBaseByPot[potRank] || 2.8;
+
+      // 14〜17歳は伸びが良く、トップ水準（または最大72）を超えるとアカデミーのままでは頭打ちになる
+      const ageMult = yp.age <= 16 ? 1.15 : (yp.age <= 18 ? 1.00 : 0.80);
+      const academySoftCap = Math.min(72, Math.max(topReadyThreshold + 2, Math.round(cap * 0.80)));
+      const academyCapMult = curOvr >= academySoftCap ? 0.25 : (curOvr >= academySoftCap - 3 ? 0.60 : 1.0);
+      const potFactor = getPotentialHeadroomFactor(yp, curOvr);
+
+      const monthlyBase = (annualBase / 12) * ageMult * facilityMult * coachMult * academyCapMult * potFactor;
+      const w = getPositionGrowthWeights(yp.primaryPosition || yp.pos || 'CM');
+      const res = applyGrowthProgressDelta(
+        yp,
+        monthlyBase * w.atk,
+        monthlyBase * w.def,
+        monthlyBase * w.sta
+      );
+      if (res.changed && res.afterOvr !== res.beforeOvr) {
+        if (isPlayerClub) {
+          recordMonthlyPlayerGrowthEvent({
+            id: yp.id,
+            name: yp.name,
+            pos: yp.primaryPosition || yp.pos || 'CM',
+            age: yp.age,
+            isYouth: true,
+            beforeOvr: res.beforeOvr,
+            afterOvr: res.afterOvr,
+            source: 'youth'
+          });
+        }
+        if (res.afterOvr > res.beforeOvr) {
+          youthLevelUps.push({ name: yp.name, pos: yp.pos, age: yp.age, beforeOvr: res.beforeOvr, afterOvr: res.afterOvr });
+        }
+      }
+    }
+  }
+
+  return { topLevelUps, youthLevelUps };
+}
+
+/**
  * 33歳以上の選手の現役引退判定
  */
 function shouldPlayerRetire(player) {
@@ -6496,7 +6869,7 @@ function createYouthScoutProspect(regionDef, targetRole = 'ANY') {
   const tLv = (gameState.facilities && gameState.facilities.training) ? gameState.facilities.training : 1;
   const pDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
   const prospect = createYouthPlayer(pos, usedNames, nat, pDiv);
-  prospect.age = randInt(15, 18);
+  prospect.age = randInt(14, 17);
   prospect.isHomegrown = (nat === 'England');
   prospect.isYouthGraduate = true;
   prospect.promotedFromYouth = false;
@@ -6690,6 +7063,14 @@ function promoteYouthScoutReportDirectly(playerId) {
   if (!playerClub || !Array.isArray(gameState.youthScoutReports)) return false;
   const idx = gameState.youthScoutReports.findIndex(p => p.id === playerId);
   if (idx === -1) return false;
+  const targetProspect = gameState.youthScoutReports[idx];
+  const minPromoteAge = typeof YOUTH_MIN_PROMOTION_AGE === 'number' ? YOUTH_MIN_PROMOTION_AGE : 16;
+  if (targetProspect && (targetProspect.age || 18) < minPromoteAge) {
+    if (typeof showToast === 'function') {
+      showToast(`トップチーム昇格は${minPromoteAge}歳以上から可能です（現在 ${targetProspect.age}歳）`, 'warning');
+    }
+    return false;
+  }
   const maxTop = typeof MAX_SQUAD_SIZE === 'number' ? MAX_SQUAD_SIZE : 50;
   if ((playerClub.players || []).length >= maxTop) {
     if (typeof showToast === 'function') showToast(`トップチーム枠上限（${maxTop}名）に達しています`, 'warn');

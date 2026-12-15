@@ -395,7 +395,7 @@ function getKnockoutRules(compType, roundKey = null, legNumber = null) {
     return { isKnockout: true, isTwoLeg, legNumber: isTwoLeg ? leg : null, extraTime: isSecondOrFull, penalties: isSecondOrFull };
   }
 
-  // 昇格プレーオフ（SFは2レグ、FINALは一発勝負）
+  // 昇格プレーオフ（D2エリミネーターQFは一発勝負、SFはH&A2レグ、FINALは中立地一発勝負）
   if (ct === 'promotionPlayoff') {
     if (rk === 'SF') {
       const isSecondOrFull = leg !== 1;
@@ -2993,10 +2993,18 @@ function sortDivStandingsList(clubs) {
   );
 }
 
-// 2部〜4部 昇格プレーオフ（現実準拠：準決勝H&A2戦合計＋決勝中立地一発勝負）
+// 2部〜4部 昇格プレーオフ（現実準拠）
+// - D2(2部): 3〜8位の6チーム制（準々決勝エリミネーター 5位vs8位・6位vs7位 上位ホーム一発勝負 -> 準決勝 3位/4位シード＋H&A2戦合計 -> 決勝中立地一発勝負）
+// - D3(3部): 3〜6位の4チーム制（準決勝 3位vs6位・4位vs5位 H&A2戦合計 -> 決勝中立地一発勝負）
+// - D4(4部): 4〜7位の4チーム制（準決勝 4位vs7位・5位vs6位 H&A2戦合計 -> 決勝中立地一発勝負）
 function runDivisionPromotionPlayoff(sortedClubs, divKey, autoCount) {
-  if (!Array.isArray(sortedClubs) || sortedClubs.length < autoCount + 4) return null;
-  const poClubs = sortedClubs.slice(autoCount, autoCount + 4);
+  const divMeta = typeof getDivisionMeta === 'function' ? getDivisionMeta(divKey) : null;
+  const poTeamCount = (divMeta && divMeta.playoffTeamsCount)
+    ? divMeta.playoffTeamsCount
+    : (divKey === 'd2' ? 6 : 4);
+  if (!Array.isArray(sortedClubs) || sortedClubs.length < autoCount + poTeamCount) return null;
+
+  const poClubs = sortedClubs.slice(autoCount, autoCount + poTeamCount);
   const simTwoLeg = (lowSeed, highSeed) => {
     const leg1 = simKnockoutMatch(lowSeed, highSeed, 'promotionPlayoff', { roundKey: 'SF', legNumber: 1 });
     const leg2 = simKnockoutMatch(highSeed, lowSeed, 'promotionPlayoff', {
@@ -3025,14 +3033,76 @@ function runDivisionPromotionPlayoff(sortedClubs, divKey, autoCount) {
     };
   };
 
-  const sfA = simTwoLeg(poClubs[3], poClubs[0]);
-  const sfB = simTwoLeg(poClubs[2], poClubs[1]);
+  let eliminators = [];
+  let sfA;
+  let sfB;
+
+  if (poTeamCount === 6) {
+    // 6チーム制（3〜8位）：5位(idx2) vs 8位(idx5)、6位(idx3) vs 7位(idx4)（上位ホーム一発勝負）
+    const simEliminator = (homeSeed, awaySeed, homeRank, awayRank) => {
+      const m = simKnockoutMatch(homeSeed, awaySeed, 'promotionPlayoff', { roundKey: 'QF' });
+      const winner = m.winnerClub || (m.winnerId === homeSeed.id ? homeSeed : awaySeed);
+      const winnerSeedIdx = winner.id === homeSeed.id ? (homeRank - autoCount - 1) : (awayRank - autoCount - 1);
+      return {
+        homeId: homeSeed.id,
+        homeName: homeSeed.name,
+        homeRank,
+        awayId: awaySeed.id,
+        awayName: awaySeed.name,
+        awayRank,
+        homeScore: m.homeScore,
+        awayScore: m.awayScore,
+        isExtraTime: Boolean(m.isExtraTime),
+        decidedByPk: m.pkHome !== null,
+        pkScore: m.pkHome !== null ? `${m.pkHome}-${m.pkAway}` : null,
+        winnerId: winner.id,
+        winnerName: winner.name,
+        winner,
+        winnerSeedIdx
+      };
+    };
+
+    const qf1 = simEliminator(poClubs[2], poClubs[5], autoCount + 3, autoCount + 6);
+    const qf2 = simEliminator(poClubs[3], poClubs[4], autoCount + 4, autoCount + 5);
+    eliminators = [
+      {
+        homeId: qf1.homeId, homeName: qf1.homeName, homeRank: qf1.homeRank,
+        awayId: qf1.awayId, awayName: qf1.awayName, awayRank: qf1.awayRank,
+        homeScore: qf1.homeScore, awayScore: qf1.awayScore,
+        isExtraTime: qf1.isExtraTime, decidedByPk: qf1.decidedByPk, pkScore: qf1.pkScore,
+        winnerId: qf1.winnerId, winnerName: qf1.winnerName
+      },
+      {
+        homeId: qf2.homeId, homeName: qf2.homeName, homeRank: qf2.homeRank,
+        awayId: qf2.awayId, awayName: qf2.awayName, awayRank: qf2.awayRank,
+        homeScore: qf2.homeScore, awayScore: qf2.awayScore,
+        isExtraTime: qf2.isExtraTime, decidedByPk: qf2.decidedByPk, pkScore: qf2.pkScore,
+        winnerId: qf2.winnerId, winnerName: qf2.winnerName
+      }
+    ];
+
+    // リシード：3位(poClubs[0]) vs 下位シード勝者、4位(poClubs[1]) vs 上位シード勝者
+    const [higherAdv, lowerAdv] = qf1.winnerSeedIdx < qf2.winnerSeedIdx
+      ? [qf1.winner, qf2.winner]
+      : [qf2.winner, qf1.winner];
+    sfA = simTwoLeg(lowerAdv, poClubs[0]);
+    sfB = simTwoLeg(higherAdv, poClubs[1]);
+  } else {
+    // 4チーム制（D3: 3〜6位 / D4: 4〜7位）
+    sfA = simTwoLeg(poClubs[3], poClubs[0]);
+    sfB = simTwoLeg(poClubs[2], poClubs[1]);
+  }
+
   const fin = simKnockoutMatch(sfA.winner, sfB.winner, 'promotionPlayoff', { roundKey: 'FINAL' });
   const finWinner = fin.winnerClub || (fin.winnerId === sfA.winner.id ? sfA.winner : sfB.winner);
   return {
     divKey,
+    format: poTeamCount === 6 ? '6-team' : '4-team',
     autoCount,
-    participants: poClubs.map(c => ({ id: c.id, name: c.name })),
+    playoffStartRank: autoCount + 1,
+    playoffEndRank: autoCount + poTeamCount,
+    participants: poClubs.map((c, idx) => ({ id: c.id, name: c.name, rank: autoCount + idx + 1 })),
+    eliminators,
     semifinals: [
       { lowSeedName: sfA.lowSeedName, highSeedName: sfA.highSeedName, leg1: sfA.leg1, leg2: sfA.leg2, agg: `${sfA.lowAgg}-${sfA.highAgg}`, isExtraTime: sfA.isExtraTime, decidedByPk: sfA.decidedByPk, pkScore: sfA.pkScore, winnerId: sfA.winner.id, winnerName: sfA.winner.name },
       { lowSeedName: sfB.lowSeedName, highSeedName: sfB.highSeedName, leg1: sfB.leg1, leg2: sfB.leg2, agg: `${sfB.lowAgg}-${sfB.highAgg}`, isExtraTime: sfB.isExtraTime, decidedByPk: sfB.decidedByPk, pkScore: sfB.pkScore, winnerId: sfB.winner.id, winnerName: sfB.winner.name }
@@ -3220,9 +3290,9 @@ function processPromotionAndRelegation() {
   configurePromoted(d3Pro, 'd2', 21, '21位以内（D2残留）');
   configurePromoted(d4Pro, 'd3', 20, '20位以内（D3残留）');
 
-  configureRelegated(d1Rel, 'd2', 3, '3位以内（1年でのD1昇格）', true);
-  configureRelegated(d2Rel, 'd3', 3, '3位以内（D2昇格）', false);
-  configureRelegated(d3Rel, 'd4', 4, '4位以内（D3昇格）', false);
+  configureRelegated(d1Rel, 'd2', 2, '2位以内（1年でのD1昇格）', true);
+  configureRelegated(d2Rel, 'd3', 2, '2位以内（D2昇格）', false);
+  configureRelegated(d3Rel, 'd4', 3, '3位以内（D3昇格）', false);
 
   let playerToDiv = 'd1';
   if (newP2Clubs.some(c => c.isPlayer)) playerToDiv = 'd2';
