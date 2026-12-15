@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261215_0205">
+  <link rel="stylesheet" href="style.css?v=20261215_1105">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -744,19 +744,19 @@
             <table class="data-table roster-table">
               <thead>
                 <tr>
-                  <th class="col-pos">適性</th>
-                  <th class="col-name">選手名</th>
-                  <th class="col-num">年齢</th>
-                  <th class="col-num">OVR</th>
-                  <th class="col-num">出場</th>
-                  <th class="col-num">得点</th>
-                  <th class="col-num">評価</th>
-                  <th class="col-num">疲労</th>
-                  <th class="col-num">士気</th>
-                  <th class="col-num">調子</th>
-                  <th class="col-num">契約残</th>
-                  <th class="col-num">市場価値</th>
-                  <th class="col-num">週給</th>
+                  <th class="col-pos" data-roster-sort-col="pos">適性</th>
+                  <th class="col-name" data-roster-sort-col="name">選手名</th>
+                  <th class="col-num" data-roster-sort-col="age">年齢</th>
+                  <th class="col-num" data-roster-sort-col="ovr">OVR</th>
+                  <th class="col-num" data-roster-sort-col="apps">出場</th>
+                  <th class="col-num" data-roster-sort-col="goals">得点</th>
+                  <th class="col-num" data-roster-sort-col="rating">評価</th>
+                  <th class="col-num" data-roster-sort-col="fatigue">疲労</th>
+                  <th class="col-num" data-roster-sort-col="morale">士気</th>
+                  <th class="col-num" data-roster-sort-col="form">調子</th>
+                  <th class="col-num" data-roster-sort-col="contract">契約残</th>
+                  <th class="col-num" data-roster-sort-col="val">市場価値</th>
+                  <th class="col-num" data-roster-sort-col="wage">週給</th>
                   <th class="col-action">契約</th>
                 </tr>
               </thead>
@@ -1310,10 +1310,10 @@
         </div>
       </div>
 
-      <!-- 3タブ切り替えバー（予想スタメン＆戦術 / スカッド / 戦績・リーダーズ） -->
+      <!-- 3タブ切り替えバー（予想スタメン＆戦術 / 選手一覧 / 戦績・リーダーズ） -->
       <div class="profile-subnav-bar" id="club-detail-subnav-bar" role="tablist" aria-label="クラブ詳細タブ">
         <button type="button" class="profile-tab-btn active" data-club-tab="lineup" role="tab" aria-selected="true">予想スタメン＆戦術</button>
-        <button type="button" class="profile-tab-btn" data-club-tab="squad" role="tab" aria-selected="false">スカッド</button>
+        <button type="button" class="profile-tab-btn" data-club-tab="squad" role="tab" aria-selected="false">選手一覧</button>
         <button type="button" class="profile-tab-btn" data-club-tab="stats" role="tab" aria-selected="false">戦績・リーダーズ</button>
       </div>
 
@@ -2319,7 +2319,7 @@
   <script src="market_value_patterns.js?v=20261214_2145"></script>
   <script src="competitions.js?v=20261209_1330"></script>
   <script src="match-engine.js?v=20261213_1420"></script>
-  <script src="storage.js?v=20261215_0050"></script>
+  <script src="storage.js?v=20261215_0245"></script>
   <div id="cinematic-overlay" class="cinematic-overlay hidden" role="dialog" aria-modal="true" aria-live="polite"></div>
 
   <script src="audio.js?v=20261119_0300"></script>
@@ -2327,6 +2327,6 @@
   <script src="dialogue-loader.js?v=20261210_0100"></script>
   <script src="secretary-dialogue.js?v=20261210_0100"></script>
   <script src="stadium-3d.js?v=20261213_0436"></script>
-  <script src="main.js?v=20261215_0205"></script></script></script>
+  <script src="main.js?v=20261215_1100"></script></script></script></script></script>
 </body>
 </html>
