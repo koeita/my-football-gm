@@ -34228,7 +34228,11 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
   }
 
   const sec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : { name: 'C. Bennett', tone: 'polite' };
-  const isFinalReport = Boolean(matchData.isTournamentFinal) || (matchData.compTitle && /決勝$/.test(String(matchData.compTitle).trim()) && !String(matchData.compTitle).includes('プレーオフ'));
+  const isFinalReport = typeof isTournamentFinalMatch === 'function'
+    ? isTournamentFinalMatch(matchData)
+    : (typeof matchData.isTournamentFinal === 'boolean'
+      ? matchData.isTournamentFinal
+      : Boolean(matchData.compTitle && /(?:^|[\s・])決勝(?:戦)?$/.test(String(matchData.compTitle).trim()) && !/(?:プレーオフ|準々決勝|準決勝|決勝T|決勝トーナメント)/.test(String(matchData.compTitle))));
   const matchDlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
     ? SecretaryDialogue.getEventDialogue('match_report', {
         compLabel, oppName, myScore, oppScore, resultLabel,
@@ -40290,8 +40294,12 @@ function evaluateSpecialFixtureContext(homeClub, awayClub, matchInfo = null) {
   const awayStar = getClubTopPlayer(awayClub);
   const h2hText = computeHeadToHeadText(homeClub.isPlayer ? idA : idB, homeClub.isPlayer ? idB : idA);
 
-  if (titleStr && /(決勝|準決勝)/.test(titleStr) && !titleStr.includes('プレーオフ')) {
-    const isFinal = titleStr.includes('決勝') && !titleStr.includes('準決勝');
+  const isPlayoffFixture = titleStr.includes('プレーオフ');
+  const isFinal = !isPlayoffFixture && (typeof isTournamentFinalTitle === 'function'
+    ? isTournamentFinalTitle(titleStr)
+    : (/(?:^|[\s・])決勝(?:戦)?$/.test(titleStr) && !/(?:準々決勝|準決勝|決勝T|決勝トーナメント)/.test(titleStr)));
+  const isSemiFinal = !isPlayoffFixture && !isFinal && titleStr.includes('準決勝');
+  if (titleStr && (isFinal || isSemiFinal)) {
     return {
       key: `s${seasonNum}_cup_${titleStr}_${idA}_${idB}`,
       kind: 'final',

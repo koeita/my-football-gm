@@ -1,4 +1,6 @@
+import json
 import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -76,6 +78,73 @@ class TestCinematicEvents(unittest.TestCase):
         self.assertIn('allowFulltimeCinematic', self.match_js)
         self.assertIn('function playBigMatchKickoffCinematicIfNeeded(', self.match_js)
         self.assertIn('transitionToMatchSummary(true)', self.match_js)
+
+    def test_5_final_match_detection_no_false_positive_on_qf_sf_and_ko(self):
+        """準々決勝・準決勝・決勝T 1回戦・プレーオフが決勝（優勝演出・決勝セリフ）と誤判定されないこと"""
+        self.assertIn('function isTournamentFinalTitle(', self.match_js)
+        self.assertIn('function isTournamentFinalMatch(', self.match_js)
+        self.assertNotIn('/決勝$/.test(', self.match_js)
+        self.assertNotIn('/決勝$/.test(', self.main_js)
+        self.assertIn("roundKey === 'FINAL' ? '勝利・優勝！' : '勝利・次ラウンド進出！'", self.match_js)
+        self.assertIn(r".replace(/\s*決勝戦?$/, '')", self.match_js)
+
+        sec_js = read_text('secretary-dialogue.js')
+        self.assertNotIn('しっかり勝ち切りましね', sec_js)
+        self.assertIn('しっかり勝ち切りましたね', sec_js)
+
+        node_script = r"""
+const fs = require('fs');
+const vm = require('vm');
+const src = fs.readFileSync('match-engine.js', 'utf8');
+const fnStart = src.indexOf('function isTournamentFinalTitle(');
+const fnEnd = src.indexOf('function applyOfficialAppearancesAndTraining(');
+const sandbox = {};
+vm.runInNewContext(src.slice(fnStart, fnEnd), sandbox);
+
+const titleCases = {
+  qf: sandbox.isTournamentFinalTitle('リーグ・トロフィー 準々決勝'),
+  sf: sandbox.isTournamentFinalTitle('リーグ・トロフィー 準決勝'),
+  sfLeg2: sandbox.isTournamentFinalTitle('L-CUP 準決勝 第2戦'),
+  koR16: sandbox.isTournamentFinalTitle('ECT 決勝T 1回戦'),
+  poFinal: sandbox.isTournamentFinalTitle('ENG-D2 昇格プレーオフ 決勝'),
+  lcupFinal: sandbox.isTournamentFinalTitle('リーグ・トロフィー 決勝'),
+  ncupFinal: sandbox.isTournamentFinalTitle('ナショナル・カップ 決勝'),
+  eftFinal: sandbox.isTournamentFinalTitle('フットボール・トロフィー 決勝'),
+  ectFinal: sandbox.isTournamentFinalTitle('ECT 決勝'),
+  wctFinal: sandbox.isTournamentFinalTitle('WCT 決勝戦'),
+};
+const objCases = {
+  qfObj: sandbox.isTournamentFinalMatch({ compTitle: 'リーグ・トロフィー 準々決勝', week: 'QF', isTournamentFinal: false }),
+  qfNoFlag: sandbox.isTournamentFinalMatch({ compTitle: 'リーグ・トロフィー 準々決勝', week: 'QF' }),
+  finalObj: sandbox.isTournamentFinalMatch({ compTitle: 'リーグ・トロフィー 決勝', week: 'FINAL', isTournamentFinal: true }),
+  finalNoFlag: sandbox.isTournamentFinalMatch({ compTitle: 'リーグ・トロフィー 決勝', week: 'FINAL' }),
+  poObj: sandbox.isTournamentFinalMatch({ compTitle: 'ENG-D2 昇格プレーオフ 決勝', week: 'FINAL' }),
+};
+console.log(JSON.stringify({ titleCases, objCases }));
+"""
+        proc = subprocess.run(
+            ['node', '-e', node_script],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            check=True,
+        )
+        res = json.loads(proc.stdout.strip())
+        tc = res['titleCases']
+        oc = res['objCases']
+
+        # 誤判定してはいけないケース
+        for k in ('qf', 'sf', 'sfLeg2', 'koR16', 'poFinal'):
+            self.assertFalse(tc[k], f'{k} must not be detected as tournament final')
+        for k in ('qfObj', 'qfNoFlag', 'poObj'):
+            self.assertFalse(oc[k], f'{k} must not be detected as tournament final')
+
+        # 正しく決勝と判定すべきケース
+        for k in ('lcupFinal', 'ncupFinal', 'eftFinal', 'ectFinal', 'wctFinal'):
+            self.assertTrue(tc[k], f'{k} should be detected as tournament final')
+        for k in ('finalObj', 'finalNoFlag'):
+            self.assertTrue(oc[k], f'{k} should be detected as tournament final')
 
 
 if __name__ == '__main__':
