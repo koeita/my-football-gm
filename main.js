@@ -1906,6 +1906,21 @@ function advanceCalendarDay(skipRender = false) {
   }
   let winterMarketEvent = false;
   if (nextDay.day === 1) {
+    // 毎月1日：全クラブのトップ＆ユース選手にリアルタイム月次トレーニング成長を適用
+    if (typeof applyMonthlyRealTimeGrowthForClub === 'function') {
+      for (const club of getAllManagedLeagueClubs()) {
+        const growthRes = applyMonthlyRealTimeGrowthForClub(club, Boolean(club && club.isPlayer));
+        if (club && club.isPlayer && !skipRender && (typeof isFastForwardingSeason === 'undefined' || !isFastForwardingSeason)) {
+          const allUps = [
+            ...(growthRes.topLevelUps || []).map(x => `${x.pos} ${x.name}(OVR ${x.beforeOvr}→${x.afterOvr})`),
+            ...(growthRes.youthLevelUps || []).map(x => `ユース ${x.pos} ${x.name}(OVR ${x.beforeOvr}→${x.afterOvr})`)
+          ];
+          if (allUps.length > 0 && typeof addDailyLog === 'function') {
+            addDailyLog(`【月次成長】${allUps.slice(0, 4).join(' / ')}${allUps.length > 4 ? ` 他${allUps.length - 4}名` : ''}`);
+          }
+        }
+      }
+    }
     for (const club of getAllManagedLeagueClubs()) {
       for (const p of (club.players || [])) {
         if (p.isRetired) continue;
@@ -6139,29 +6154,23 @@ function processSeasonEnd(isSkipped = false) {
         continue;
       }
 
-      const oldOvr = typeof getPlayerOverallRating === 'function'
-        ? getPlayerOverallRating(p)
-        : Math.round(((p.atk || 70) + (p.def || 70) + (p.sta || 70)) / 3);
-      const { dAtk, dDef, dSta } = computeStatGrowth(p, club.isPlayer, club);
-      const oldAtk = p.atk;
-      const oldDef = p.def;
-      const oldSta = p.sta;
-
-      p.atk = clamp(p.atk + dAtk, 1, 99);
-      p.def = clamp(p.def + dDef, 1, 99);
-      p.sta = clamp(p.sta + dSta, 1, 99);
-      p.attributes = null;
-      getPlayerFiveAttributes(p);
+      // 能力値はシーズン中のリアルタイム成長（月次トレーニング＋毎試合実戦）で反映済みのため、
+      // シーズン末では年間累積（seasonGrowthDelta）を集計してリセットするのみ（二重成長防止）
       const newOvr = typeof getPlayerOverallRating === 'function'
         ? getPlayerOverallRating(p)
         : Math.round(((p.atk || 70) + (p.def || 70) + (p.sta || 70)) / 3);
+      const sDelta = (p.seasonGrowthDelta && typeof p.seasonGrowthDelta === 'object')
+        ? p.seasonGrowthDelta
+        : { atk: 0, def: 0, sta: 0, startOvr: newOvr };
+      const oldOvr = typeof sDelta.startOvr === 'number' ? sDelta.startOvr : newOvr;
       const ovrDiff = newOvr - oldOvr;
 
       p.lastDiff = {
-        atk: p.atk - oldAtk,
-        def: p.def - oldDef,
-        sta: p.sta - oldSta
+        atk: sDelta.atk || 0,
+        def: sDelta.def || 0,
+        sta: sDelta.sta || 0
       };
+      p.seasonGrowthDelta = { atk: 0, def: 0, sta: 0, startOvr: newOvr };
 
       // ボスマン事前合意（preContract）締結済みの選手はCPUクラブが勝手に再契約しない
       if (!club.isPlayer && p.contractYears === 0 && !p.preContract && !preContractIds.has(p.id)) {
@@ -6272,24 +6281,13 @@ function processSeasonEnd(isSkipped = false) {
       }
     }
 
-    // 常設ユースチーム（U-21 Squad）の加齢およびポテンシャル急成長
+    // 常設ユースチーム（U-21 Squad）の年次加齢および卒業判定（能力成長は月次リアルタイムで進行済み）
     if (club.youthSquad && Array.isArray(club.youthSquad)) {
       const graduatingYouths = [];
       for (const yp of club.youthSquad) {
         yp.age += 1;
-        let boost = 2;
-        const ypPot = yp.potential || yp.potentialGrade || 'B';
-        if (ypPot === 'S') boost = randInt(4, 7);
-        else if (ypPot === 'A') boost = randInt(3, 5);
-        else if (ypPot === 'B') boost = randInt(2, 4);
-        else boost = randInt(1, 2);
-
-        yp.atk = clamp(yp.atk + boost, 1, 99);
-        yp.def = clamp(yp.def + boost, 1, 99);
-        yp.sta = clamp(yp.sta + boost, 1, 99);
-        yp.attributes = null;
-        getPlayerFiveAttributes(yp);
-
+        const curYOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(yp) : 55;
+        yp.seasonGrowthDelta = { atk: 0, def: 0, sta: 0, startOvr: curYOvr };
         if (yp.age > 21) {
           graduatingYouths.push(yp);
         }
