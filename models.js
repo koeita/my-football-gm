@@ -2008,20 +2008,24 @@ function createPlayer(pos, basePower, isStarter, usedNames, customAgeRange = nul
 /**
  * 1名のユース選手（U-21アカデミー生：16〜19歳）を生成
  */
+const YOUTH_MIN_PROMOTION_AGE = 16;
+
 function createYouthPlayer(pos, usedNames, forcedNationality = null, divisionOverride = null) {
-  const age = randInt(16, 19);
+  const age = randInt(14, 18);
   const homeRatio = (typeof SQUAD_NATIONALITY_RULES !== 'undefined' ? SQUAD_NATIONALITY_RULES.YOUTH_HOME_RATIO : 0.80);
   const nationality = forcedNationality || pickWeightedNationality(homeRatio);
   const nameData = generatePlayerName(nationality, usedNames);
   const divKey = (typeof normalizeDivisionKey === 'function') ? normalizeDivisionKey(divisionOverride || 'd1') : (divisionOverride || 'd1');
   const youthCurveByDiv = {
-    d4: { center: 38, minDelta: -4, maxDelta: 4, capMin: 28, capMax: 48, staMax: 54, gkCap: 50, roleAdd: 3, wageMin: 1, wageMax: 1 },
-    d3: { center: 43, minDelta: -4, maxDelta: 4, capMin: 32, capMax: 54, staMax: 58, gkCap: 56, roleAdd: 3, wageMin: 1, wageMax: 1 },
-    d2: { center: 49, minDelta: -4, maxDelta: 4, capMin: 35, capMax: 61, staMax: 65, gkCap: 63, roleAdd: 4, wageMin: 1, wageMax: 2 },
-    d1: { center: 55, minDelta: -4, maxDelta: 5, capMin: 38, capMax: 68, staMax: 72, gkCap: 70, roleAdd: 5, wageMin: 1, wageMax: 3 }
+    d4: { center: 38, minDelta: -4, maxDelta: 4, capMin: 26, capMax: 48, staMax: 54, gkCap: 50, roleAdd: 3, wageMin: 1, wageMax: 1 },
+    d3: { center: 43, minDelta: -4, maxDelta: 4, capMin: 30, capMax: 54, staMax: 58, gkCap: 56, roleAdd: 3, wageMin: 1, wageMax: 1 },
+    d2: { center: 49, minDelta: -4, maxDelta: 4, capMin: 33, capMax: 61, staMax: 65, gkCap: 63, roleAdd: 4, wageMin: 1, wageMax: 2 },
+    d1: { center: 55, minDelta: -4, maxDelta: 5, capMin: 36, capMax: 68, staMax: 72, gkCap: 70, roleAdd: 5, wageMin: 1, wageMax: 3 }
   };
   const cfg = youthCurveByDiv[divKey] || youthCurveByDiv.d1;
-  const baseCenter = cfg.center + randInt(cfg.minDelta, cfg.maxDelta);
+  // 14〜15歳の年少選手は成長余地を残すため初期能力を控えめに設定
+  const youngAgePenalty = age <= 14 ? -4 : (age === 15 ? -2 : 0);
+  const baseCenter = cfg.center + randInt(cfg.minDelta, cfg.maxDelta) + youngAgePenalty;
 
   let atk = clamp(baseCenter + randInt(-4, 5), cfg.capMin, cfg.capMax);
   let def = clamp(baseCenter + randInt(-4, 5), cfg.capMin, cfg.capMax);
@@ -6496,7 +6500,7 @@ function createYouthScoutProspect(regionDef, targetRole = 'ANY') {
   const tLv = (gameState.facilities && gameState.facilities.training) ? gameState.facilities.training : 1;
   const pDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
   const prospect = createYouthPlayer(pos, usedNames, nat, pDiv);
-  prospect.age = randInt(15, 18);
+  prospect.age = randInt(14, 17);
   prospect.isHomegrown = (nat === 'England');
   prospect.isYouthGraduate = true;
   prospect.promotedFromYouth = false;
@@ -6690,6 +6694,14 @@ function promoteYouthScoutReportDirectly(playerId) {
   if (!playerClub || !Array.isArray(gameState.youthScoutReports)) return false;
   const idx = gameState.youthScoutReports.findIndex(p => p.id === playerId);
   if (idx === -1) return false;
+  const targetProspect = gameState.youthScoutReports[idx];
+  const minPromoteAge = typeof YOUTH_MIN_PROMOTION_AGE === 'number' ? YOUTH_MIN_PROMOTION_AGE : 16;
+  if (targetProspect && (targetProspect.age || 18) < minPromoteAge) {
+    if (typeof showToast === 'function') {
+      showToast(`トップチーム昇格は${minPromoteAge}歳以上から可能です（現在 ${targetProspect.age}歳）`, 'warning');
+    }
+    return false;
+  }
   const maxTop = typeof MAX_SQUAD_SIZE === 'number' ? MAX_SQUAD_SIZE : 50;
   if ((playerClub.players || []).length >= maxTop) {
     if (typeof showToast === 'function') showToast(`トップチーム枠上限（${maxTop}名）に達しています`, 'warn');
