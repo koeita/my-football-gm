@@ -59,5 +59,91 @@ class TestCompetitionsPhase4(unittest.TestCase):
         self.assertIn(".zone-tag-rel", self.style_css)
         self.assertIn(".zone-promotion", self.style_css)
 
+    def test_batch2_lower_div_init_schedule_sync_and_transfer_lookup(self):
+        """Batch 2 (F-04〜F-06): 下部リーグ初期化・スケジュール統一・D3/D4移籍検索を検証"""
+        with open(os.path.join(ROOT_DIR, 'match-engine.js'), 'r', encoding='utf-8') as f:
+            match_js = f.read()
+        with open(os.path.join(ROOT_DIR, 'models.js'), 'r', encoding='utf-8') as f:
+            models_js = f.read()
+        # F-04: 軽量下部クラブのsupporters/boardConfidence補完と国内クラブのensurePlayableClubStructure優先
+        self.assertIn('initLightClubFields', self.comp_js)
+        self.assertIn('hasIncompletePlaceholderRoster', self.comp_js)
+        self.assertIn('ensurePlayableClubStructure(targetClub);', match_js)
+        # F-05: プレイヤー所属下部リーグでのスケジュール共有
+        self.assertIn('canReusePlayerSchedule', self.comp_js)
+        # F-06: findTransferTargetWithSeller の ENG_D3 / ENG_D4 対応
+        self.assertIn("category: 'ENG_D3'", models_js)
+        self.assertIn("category: 'ENG_D4'", models_js)
+    def test_batch3_gk_single_and_match_cup_guards(self):
+        """#116 & Batch 3 (F-07〜F-10): GK二重選出防止・最終節他ディビジョン同期・観戦前played確定・欧州戦二重登録防止・無限ループガードを検証"""
+        with open(os.path.join(ROOT_DIR, 'match-engine.js'), 'r', encoding='utf-8') as f:
+            match_js = f.read()
+        with open(os.path.join(ROOT_DIR, 'models.js'), 'r', encoding='utf-8') as f:
+            models_js = f.read()
+        # #116: GKとフィールド選手の厳格分離
+        self.assertIn('const isGkNeeded = neededPos === \'GK\';', models_js)
+        self.assertIn('score -= 9500;', models_js)
+        # F-07 / F-08: currentDay.played確定がplayNextMatchweekより前、最終節スキップ時はprocessSeasonEnd前に他ディビジョン同期
+        pcm_start = match_js.index('function playCurrentMatchday(')
+        played_pos = match_js.index('currentDay.played = true;', pcm_start)
+        next_pos = match_js.index('playNextMatchweek(skipAnimation, quickSummary);', pcm_start)
+        self.assertLess(played_pos, next_pos)
+        self.assertIn('advanceOtherDivisionsOnMatchday(curDayForSync ? curDayForSync.dayOfWeek : 6, true);', match_js)
+        # F-09: isEuroCompType のタイポ解消と playerGapOk 内側での退避
+        self.assertNotIn("'euroTrophy'", self.comp_js)
+        self.assertNotIn("'euroShield'", self.comp_js)
+        self.assertIn("t === 'europaCup' || t === 'conferenceCup'", self.comp_js)
+        # F-10: 追いつきループの無限ループガード
+        self.assertIn('catchupGuardD1 < 42', self.comp_js)
+        self.assertIn('catchupGuardLower < 50', self.comp_js)
+    def test_batch8_schedule_cup_labels_congestion_and_match_guards(self):
+        """Batch 8 (M-07〜M-14): クイック結果保護・92クラブカップ4/5回戦表記・裏日程欧州回避・過密日程フィルタ・観戦ネタバレ防止・新季台帳・シーズン終了優先・特訓同期を検証"""
+        with open(os.path.join(ROOT_DIR, 'calendar-rules.js'), 'r', encoding='utf-8') as f:
+            cal_js = f.read()
+        with open(os.path.join(ROOT_DIR, 'match-engine.js'), 'r', encoding='utf-8') as f:
+            match_js = f.read()
+        # M-07: playQuickMatchResult の開幕前必須設定＆負傷先発ブロック、startAdvancingToNextMatch の precheck 経由
+        quick_start = match_js.index('function playQuickMatchResult(')
+        quick_block = match_js[quick_start:quick_start + 1300]
+        self.assertIn('blockIfPreseasonCommercialOrSponsorRequired', quick_block)
+        self.assertIn('openMatchPrecheckModal();', quick_block)
+        # M-08: 92クラブ制国内カップの R32/R16 表記が 4回戦/5回戦 であること
+        self.assertIn("label: 'N-CUP 4回戦'", cal_js)
+        self.assertIn("label: 'L-CUP 5回戦'", cal_js)
+        self.assertIn("label: 'L-CUP 4回戦'", self.comp_js)
+        # M-09: 裏日程フォールバックに !euroDaySet.has(o) があること
+        self.assertGreaterEqual(cal_js.count('!euroDaySet.has(o)'), 3)
+        # M-10: checkScheduleCongestion が getCalendarDayPlayerMatch で自クラブ出場を確認すること
+        cong_start = self.comp_js.index('function checkScheduleCongestion(')
+        cong_block = self.comp_js[cong_start:cong_start + 800]
+        self.assertIn('getCalendarDayPlayerMatch(d)', cong_block)
+        # M-11 / M-14: 観戦中ネタバレ防止 publishMatchdayFeed と positionTrainingCount 同期
+        self.assertIn('const publishMatchdayFeed = () => {', match_js)
+        self.assertIn('p.positionTrainingCount = (p.positionTrainingCount || 0) + 1;', match_js)
+        # M-12 / M-13: startNextSeason の newSeasonStartDay 初期化と advanceCalendarDay のシーズン終了優先判定
+        self.assertIn('const newSeasonStartDay = getCurrentCalendarDay();', self.main_js)
+    def test_batch14_minor_match_comp_transfer_and_youth_polish(self):
+        """Batch 14 (L-01〜L-13): WCT完了＆ファン表記・recentForm更新＆リセット・前半終了判定・カード途中出場対象・PK全員引退フォールバック・WCT再水和・重複加入防止・D2-D4入札上限・代表ポジション＆options転送・引退慰留実順位・スカウトアバター年齢順序を検証"""
+        with open(os.path.join(ROOT_DIR, 'match-engine.js'), 'r', encoding='utf-8') as f:
+            match_js = f.read()
+        with open(os.path.join(ROOT_DIR, 'models.js'), 'r', encoding='utf-8') as f:
+            models_js = f.read()
+        with open(os.path.join(ROOT_DIR, 'national-teams.js'), 'r', encoding='utf-8') as f:
+            nt_js = f.read()
+        # L-01 / L-02 / L-04 / L-06
+        self.assertIn('if (roundNum >= 3) comp.completed = true;', match_js)
+        self.assertIn('totalPreFanGain.toLocaleString()', match_js)
+        self.assertIn("if (min >= 45 && matchLiveState.status === 'FIRST_HALF')", match_js)
+        self.assertIn('const buildCardCandidates = (starters, subEvents) => {', match_js)
+        # L-03 / L-07 / L-08
+        self.assertIn('if (nonRetired.length === 0) {', self.comp_js)
+        self.assertIn('pre.participants = pre.participants.map', self.comp_js)
+        self.assertIn('club.recentForm = [];', self.main_js)
+        # L-09 / L-10 / L-11 / L-12 / L-13
+        self.assertIn('!playerClub.players.some(existing => existing && existing.id === target.id)', self.main_js)
+        self.assertIn("if (buyerDivKey === 'd4')", self.main_js)
+        self.assertIn('player.primaryPosition || player.pos || player.position', nt_js)
+        self.assertIn('function selectAllNationalSquads(countries, clubs, getOvrFn, options = {})', nt_js)
+        self.assertIn('delete prospect.avatarData;', models_js)
 if __name__ == '__main__':
     unittest.main()

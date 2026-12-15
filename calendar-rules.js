@@ -347,8 +347,8 @@
       : bounds.closeOffset - 7;
 
     const ncupTargets = [
-      { roundKey: 'R32', label: 'N-CUP 1回戦', targetDate: firstWeekdayOnOrAfter(seasonYear + 1, 1, 4, 6), minSat: firstWeekdayOnOrAfter(seasonYear + 1, 1, 4, 6), maxSat: firstWeekdayOnOrAfter(seasonYear + 1, 1, 14, 6) },
-      { roundKey: 'R16', label: 'N-CUP 2回戦', targetDate: firstWeekdayOnOrAfter(seasonYear + 1, 2, 7, 6), minSat: firstWeekdayOnOrAfter(seasonYear + 1, 1, 31, 6), maxSat: firstWeekdayOnOrAfter(seasonYear + 1, 2, 16, 6) },
+      { roundKey: 'R32', label: 'N-CUP 4回戦', targetDate: firstWeekdayOnOrAfter(seasonYear + 1, 1, 4, 6), minSat: firstWeekdayOnOrAfter(seasonYear + 1, 1, 4, 6), maxSat: firstWeekdayOnOrAfter(seasonYear + 1, 1, 14, 6) },
+      { roundKey: 'R16', label: 'N-CUP 5回戦', targetDate: firstWeekdayOnOrAfter(seasonYear + 1, 2, 7, 6), minSat: firstWeekdayOnOrAfter(seasonYear + 1, 1, 31, 6), maxSat: firstWeekdayOnOrAfter(seasonYear + 1, 2, 16, 6) },
       { roundKey: 'QF', label: 'N-CUP 準々決勝', targetDate: firstWeekdayOnOrAfter(seasonYear + 1, 3, 7, 6), minSat: firstWeekdayOnOrAfter(seasonYear + 1, 2, 28, 6), maxSat: firstWeekdayOnOrAfter(seasonYear + 1, 3, 21, 6) },
       { roundKey: 'SF', label: 'N-CUP 準決勝', targetDate: firstWeekdayOnOrAfter(seasonYear + 1, 4, 18, 6), minSat: firstWeekdayOnOrAfter(seasonYear + 1, 4, 10, 6), maxSat: firstWeekdayOnOrAfter(seasonYear + 1, 4, 27, 6) },
       { roundKey: 'FINAL', label: 'N-CUP 決勝', targetDate: dayDates[ncupFinalSatOffset], minSat: makeLocalDate(seasonYear + 1, 5, 2), maxSat: makeLocalDate(seasonYear + 1, 5, 23) }
@@ -534,8 +534,8 @@
     // 5. L-CUP（6スロット: R32, R16, QF, SF第1戦, SF第2戦, FINAL）
     // R32〜SFは火・水曜（欧州戦・代表ウィークのない週）、FINALは2月下旬〜3月上旬の週末（日曜または土曜）
     const lcupTargets = [
-      { roundKey: 'R32', cupLeg: null, label: 'L-CUP 1回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 9, 23)), minOff: bounds.openOffset + 10, maxOff: novSat - 14, dows: [2, 3] },
-      { roundKey: 'R16', cupLeg: null, label: 'L-CUP 2回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 10, 28)), minOff: sepSat + 14, maxOff: boxingOff - 21, dows: [2, 3] },
+      { roundKey: 'R32', cupLeg: null, label: 'L-CUP 4回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 9, 23)), minOff: bounds.openOffset + 10, maxOff: novSat - 14, dows: [2, 3] },
+      { roundKey: 'R16', cupLeg: null, label: 'L-CUP 5回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 10, 28)), minOff: sepSat + 14, maxOff: boxingOff - 21, dows: [2, 3] },
       { roundKey: 'QF', cupLeg: null, label: 'L-CUP 準々決勝', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 12, 16)), minOff: novSat + 7, maxOff: boxingOff - 3, dows: [2, 3] },
       { roundKey: 'SF', cupLeg: 1, label: 'L-CUP 準決勝 第1戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 1, 10)), minOff: newYearOff + 5, maxOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 1, 20)), dows: [2, 3] },
       { roundKey: 'SF', cupLeg: 2, label: 'L-CUP 準決勝 第2戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 2, 4)), minOff: newYearOff + 14, maxOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 2, 20)), dows: [2, 3] },
@@ -880,7 +880,7 @@
         // 不参加または極端な過密時の裏日程フォールバック（R32より前・他カップと重複しない日）
         const fallbackStart = Math.max(lastEarlyByComp[ed.compType] + 3, ed.minOff);
         for (let o = fallbackStart; o <= r32Limit - 3; o++) {
-          if (!blockedSet.has(o) && !leagueSet.has(o) && !cupDaySet.has(o) && [2, 3, 4, 6].includes(dayDates[o].getDay())) {
+          if (!blockedSet.has(o) && !leagueSet.has(o) && !cupDaySet.has(o) && !euroDaySet.has(o) && [2, 3, 4, 6].includes(dayDates[o].getDay())) {
             const score = Math.abs(o - ed.targetOff);
             if (score < bestScore) {
               bestScore = score;
@@ -890,7 +890,7 @@
         }
         if (bestOff === -1) {
           for (let o = fallbackStart; o <= r32Limit - 3; o++) {
-            if (!blockedSet.has(o) && !cupDaySet.has(o)) {
+            if (!blockedSet.has(o) && !cupDaySet.has(o) && !euroDaySet.has(o)) {
               const score = Math.abs(o - ed.targetOff);
               if (score < bestScore) {
                 bestScore = score;
@@ -962,7 +962,7 @@
       if (bestOff === -1) {
         const fbStart = Math.max(lastEftOff + 3, minBound);
         for (let o = fbStart; o <= bounds.closeOffset - 6; o++) {
-          if (!blockedSet.has(o) && !leagueSet.has(o) && !cupDaySet.has(o)) {
+          if (!blockedSet.has(o) && !leagueSet.has(o) && !cupDaySet.has(o) && !euroDaySet.has(o)) {
             const score = Math.abs(o - ed.targetOff);
             if (score < bestScore) { bestScore = score; bestOff = o; }
           }

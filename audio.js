@@ -832,6 +832,20 @@ const SoundEngine = (() => {
     startTrackCrossfade(nextTrackKey);
   }
 
+  function cancelSeAudioFadeTimers(audio) {
+    if (!audio) return;
+    if (audio._seFadeTimeoutId) {
+      clearTimeout(audio._seFadeTimeoutId);
+      state.activeSeTimers.delete(audio._seFadeTimeoutId);
+      audio._seFadeTimeoutId = null;
+    }
+    if (audio._seFadeIntervalId) {
+      clearInterval(audio._seFadeIntervalId);
+      state.activeSeTimers.delete(audio._seFadeIntervalId);
+      audio._seFadeIntervalId = null;
+    }
+  }
+
   function acquireSeAudio(key) {
     const def = AUDIO_MANIFEST[key];
     if (!def) return null;
@@ -850,14 +864,17 @@ const SoundEngine = (() => {
     if (!audio && pool.length > 0) {
       audio = pool[0];
     }
+    if (audio) cancelSeAudioFadeTimers(audio);
     return audio;
   }
 
   function scheduleSeMaxDurationFade(audio, key, maxDurationMs, initialScale) {
+    cancelSeAudioFadeTimers(audio);
     const fadeWindow = Math.min(450, Math.floor(maxDurationMs * 0.35));
     const startFadeAt = Math.max(80, maxDurationMs - fadeWindow);
     const t1 = setTimeout(() => {
       state.activeSeTimers.delete(t1);
+      if (audio) audio._seFadeTimeoutId = null;
       if (!audio || audio.paused) return;
       const steps = 8;
       const stepWait = Math.max(20, Math.floor(fadeWindow / steps));
@@ -869,14 +886,17 @@ const SoundEngine = (() => {
         if (idx >= steps || audio.paused) {
           clearInterval(fadeIv);
           state.activeSeTimers.delete(fadeIv);
+          if (audio) audio._seFadeIntervalId = null;
           try {
             audio.pause();
             audio.currentTime = 0;
           } catch (e) {}
         }
       }, stepWait);
+      if (audio) audio._seFadeIntervalId = fadeIv;
       state.activeSeTimers.add(fadeIv);
     }, startFadeAt);
+    if (audio) audio._seFadeTimeoutId = t1;
     state.activeSeTimers.add(t1);
   }
 
@@ -942,14 +962,28 @@ const SoundEngine = (() => {
     comp.connect(state.seChannelGainNode);
 
     let layerCount = 0;
-    const attachAndTrack = (source, tailNode) => {
+    let activeLayers = 0;
+    const auxNodes = [];
+    const cleanupRoarGraph = () => {
+      while (auxNodes.length > 0) {
+        const n = auxNodes.pop();
+        try { if (n && typeof n.disconnect === 'function') n.disconnect(); } catch (e) {}
+      }
+      try { comp.disconnect(); } catch (e) {}
+    };
+    const attachAndTrack = (source, tailNode, extraNodes = []) => {
       layerCount += 1;
+      activeLayers += 1;
+      extraNodes.forEach(n => { if (n) auxNodes.push(n); });
       const entry = { source, gainNode: tailNode };
       state.activeBufferNodes.add(entry);
       source.onended = () => {
         state.activeBufferNodes.delete(entry);
         try { source.disconnect(); } catch (e) {}
         try { tailNode.disconnect(); } catch (e) {}
+        extraNodes.forEach(n => { try { if (n && typeof n.disconnect === 'function') n.disconnect(); } catch (e) {} });
+        activeLayers = Math.max(0, activeLayers - 1);
+        if (activeLayers === 0) cleanupRoarGraph();
       };
     };
 
@@ -959,9 +993,10 @@ const SoundEngine = (() => {
         panner.pan.setValueAtTime(clampNum(panVal, -1, 1), startTime);
         node.connect(panner);
         panner.connect(comp);
-      } else {
-        node.connect(comp);
+        return panner;
       }
+      node.connect(comp);
+      return null;
     };
 
     // 1. メイン実録音強化（低域の厚みと中域の存在感をブースト）
@@ -983,7 +1018,7 @@ const SoundEngine = (() => {
     lowShelf.connect(presence);
     presence.connect(mainGain);
     mainGain.connect(comp);
-    attachAndTrack(mainSrc, mainGain);
+    attachAndTrack(mainSrc, mainGain, [lowShelf, presence]);
     mainSrc.start(startTime, offsetSec);
 
     // 2. ステレオ大群衆コーラス（ピッチとタイミングをわずかにずらした左右2本重ね）
@@ -999,8 +1034,8 @@ const SoundEngine = (() => {
       cGain.gain.setValueAtTime(0.001, cStart);
       cGain.gain.linearRampToValueAtTime(nodeGain * ch.scale, cStart + 0.05);
       cSrc.connect(cGain);
-      connectWithOptionalPan(cGain, ch.pan);
-      attachAndTrack(cSrc, cGain);
+      const panner = connectWithOptionalPan(cGain, ch.pan);
+      attachAndTrack(cSrc, cGain, [panner]);
       cSrc.start(cStart, offsetSec);
     });
 
@@ -1021,7 +1056,7 @@ const SoundEngine = (() => {
       rumbleSrc.connect(rumbleFilter);
       rumbleFilter.connect(rumbleGain);
       rumbleGain.connect(comp);
-      attachAndTrack(rumbleSrc, rumbleGain);
+      attachAndTrack(rumbleSrc, rumbleGain, [rumbleFilter]);
       rumbleSrc.start(startTime, 0);
       rumbleSrc.stop(startTime + 2.85);
 
@@ -1043,7 +1078,7 @@ const SoundEngine = (() => {
       roarSrc1.connect(roarFilter1);
       roarFilter1.connect(roarGain1);
       roarGain1.connect(comp);
-      attachAndTrack(roarSrc1, roarGain1);
+      attachAndTrack(roarSrc1, roarGain1, [roarFilter1]);
       roarSrc1.start(startTime, 0);
       roarSrc1.stop(startTime + 3.25);
 
@@ -1065,7 +1100,7 @@ const SoundEngine = (() => {
         fSrc.connect(fFilter);
         fFilter.connect(fGain);
         fGain.connect(comp);
-        attachAndTrack(fSrc, fGain);
+        attachAndTrack(fSrc, fGain, [fFilter]);
         fSrc.start(startTime, 0);
         fSrc.stop(startTime + 3.25);
       });
@@ -1267,6 +1302,14 @@ const SoundEngine = (() => {
 
   function handleBackgroundPause() {
     state.pausedByBackground = true;
+    if (state.activeSeTimers && state.activeSeTimers.size > 0) {
+      state.activeSeTimers.forEach(tid => { clearTimeout(tid); clearInterval(tid); });
+      state.activeSeTimers.clear();
+    }
+    if (state.duckTimerId) {
+      clearTimeout(state.duckTimerId);
+      state.duckTimerId = null;
+    }
     stopAllActiveBufferNodes();
     if (state.audioCtx && state.audioCtx.state === 'running' && typeof state.audioCtx.suspend === 'function') {
       state.audioCtx.suspend().catch(() => {});
@@ -1419,7 +1462,9 @@ const SoundEngine = (() => {
     if (!ctx) return false;
 
     const scale = typeof getChannelScale === 'function' ? getChannelScale('se') : 0.7;
-    const vol = clampNum(0.16 * scale, 0.02, 0.22);
+    if (scale <= 0) return false;
+    const usesSeChannel = Boolean(state.seChannelGainNode);
+    const vol = usesSeChannel ? 0.16 : clampNum(0.16 * scale, 0.001, 0.22);
     const bursts = Math.round(clampNum(burstCount, 1, 4));
     const sampleRate = ctx.sampleRate || 44100;
     const durSec = 0.026;

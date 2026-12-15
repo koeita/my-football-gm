@@ -1688,6 +1688,7 @@ const Stadium3DViewer = (() => {
   }
 
   function unmount() {
+    mountSeq++;
     stopLoop();
     if (resizeObserver) {
       try { resizeObserver.disconnect(); } catch (_) {}

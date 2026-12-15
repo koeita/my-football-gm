@@ -9,8 +9,7 @@ const DialogueStore = (() => {
     secretary: `assets/dialogue/secretary.json?v=${ASSET_VERSION}`,
     manager: `assets/dialogue/manager.json?v=${ASSET_VERSION}`,
     player: `assets/dialogue/player.json?v=${ASSET_VERSION}`,
-    coach: `assets/dialogue/coach.json?v=${ASSET_VERSION}`,
-    board: `assets/dialogue/board.json?v=${ASSET_VERSION}`
+    coach: `assets/dialogue/coach.json?v=${ASSET_VERSION}`
   };
 
   const packs = Object.create(null);

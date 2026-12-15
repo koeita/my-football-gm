@@ -105,5 +105,47 @@ class TestClubNamingAndMigration(unittest.TestCase):
         self.assertIn('migrateLegacyClubsData();', self.storage_js)
 
 
+    def test_batch1_storage_safety_and_slot_isolation(self):
+        """Batch 1 (F-01〜F-03): 旧セーブD3/D4補完破壊防止・スロット切替汚染防止・大容量保存時IDB完了後削除を検証"""
+        self.assertNotIn('gameState.competitions.leagueOne = initLeagueOne(', self.storage_js)
+        self.assertNotIn('gameState.competitions.leagueTwo = initLeagueTwo(', self.storage_js)
+        self.assertIn('initLeagueOne(false);', self.storage_js)
+        self.assertIn('initLeagueTwo(false);', self.storage_js)
+
+        self.assertIn('function resetGameStateForLoad()', self.storage_js)
+        load_start = self.storage_js.index('function loadGameFromStorage(')
+        reset_pos = self.storage_js.index('resetGameStateForLoad();', load_start)
+        assign_pos = self.storage_js.index('Object.assign(gameState, state);', load_start)
+        self.assertLess(reset_pos, assign_pos)
+
+        save_start = self.storage_js.index('if (hasIdb && (isLargeSave || __localStorageQuotaExceeded))')
+        save_block = self.storage_js[save_start:save_start + 700]
+        self.assertIn('writeSaveToIndexedDB(payload, slotId, null).then((ok) => {', save_block)
+        self.assertIn('if (ok)', save_block)
+        self.assertIn('localStorage.removeItem(slotKey)', save_block)
+
+    def test_batch7_storage_roundtrip_eft_records_reset_and_migration(self):
+        """Batch 7 (M-01〜M-06): 追加状態保存・EFTラベル保護・D3/D4歴代記録・全消去タイトル復帰・スロット切替浄化・移行参照修正を検証"""
+        # M-01: monthlyGrowthLog / 契約更新決定 / ラウンド選択状態の保存対象追加
+        for key in ['monthlyGrowthLog:', 'pendingManagerRenewalDecision:', 'pendingCoachRenewalDecision:', 'selectedCupRounds:', '_plannedCupSlots:']:
+            self.assertIn(key, self.storage_js)
+        # M-02: R32 ラベル正規化の対象を leagueCup / nationalCup に限定し EFT を除外
+        self.assertIn("d.isCupMatchDay && d.cupRoundKey === 'R32' && (d.cupCompType === 'leagueCup' || d.cupCompType === 'nationalCup')", self.storage_js)
+        # M-03: updateCareerRecordsFromCurrentState の D1〜D4 全下位リーグ対応
+        self.assertIn("const isLowerDiv = pDiv !== 'd1';", self.storage_js)
+        # M-04: 全データ消去時に resetGameStateForLoad と showMainMenuScreen を呼ぶ
+        reset_pos = self.storage_js.index('btn-reset-all-data')
+        reset_block = self.storage_js[reset_pos:reset_pos + 1400]
+        self.assertIn('resetGameStateForLoad()', reset_block)
+        self.assertIn('showMainMenuScreen()', reset_block)
+        # M-05: スロット切替ロード時のタイマー・モーダル・3Dクリーンアップ
+        slot_pos = self.storage_js.index('[data-slot-load]')
+        slot_block = self.storage_js[slot_pos:slot_pos + 650]
+        self.assertIn('stopAdvancingCalendar()', slot_block)
+        self.assertIn('Stadium3DViewer.unmount()', slot_block)
+        # M-06: migrateLegacyClubsData の transferMarket / buyerClubName / sellerClubName 対応
+        self.assertIn('gameState.transferMarket', self.storage_js)
+        self.assertIn('o.buyerClubName', self.storage_js)
+        self.assertIn('o.sellerClubName', self.storage_js)
 if __name__ == '__main__':
     unittest.main()
