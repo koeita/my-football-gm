@@ -1,3 +1,4 @@
+from pathlib import Path
 import os
 import re
 import unittest
@@ -189,5 +190,24 @@ class TestAudioSystem(unittest.TestCase):
             self.assertIn(token, self.main_js, f'main.js に {token} が含まれていません')
 
 
+    def test_batch13_audio_node_cleanup_timers_and_shutter_volume(self):
+        """Batch 13 (M-44〜M-47): ゴール歓声ノードdisconnectリーク解消・バックグラウンド停止時タイマークリア・カメラシャッター音量修正・再利用audioフェードタイマーキャンセルを検証"""
+        audio_js = (Path(__file__).resolve().parent.parent / 'audio.js').read_text(encoding='utf-8')
+        # M-44: cleanupRoarGraph による comp / panner / フィルタノードの disconnect
+        self.assertIn('const cleanupRoarGraph = () => {', audio_js)
+        self.assertIn('comp.disconnect();', audio_js)
+        # M-45: handleBackgroundPause で activeSeTimers / duckTimerId クリア
+        bg_pos = audio_js.index('function handleBackgroundPause()')
+        bg_block = audio_js[bg_pos:bg_pos + 500]
+        self.assertIn('state.activeSeTimers.clear()', bg_block)
+        self.assertIn('state.duckTimerId = null', bg_block)
+        # M-46: playCameraShutter の scale <= 0 無音化＆seChannelGainNode 経由時の二重掛け防止
+        cam_pos = audio_js.index('function playCameraShutter(')
+        cam_block = audio_js[cam_pos:cam_pos + 450]
+        self.assertIn('if (scale <= 0) return false;', cam_block)
+        self.assertIn('const usesSeChannel = Boolean(state.seChannelGainNode);', cam_block)
+        # M-47: cancelSeAudioFadeTimers による再利用 <audio> のフェードタイマーキャンセル
+        self.assertIn('function cancelSeAudioFadeTimers(audio)', audio_js)
+        self.assertGreaterEqual(audio_js.count('cancelSeAudioFadeTimers(audio)'), 3)
 if __name__ == '__main__':
     unittest.main()

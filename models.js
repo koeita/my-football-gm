@@ -6986,6 +6986,7 @@ function dispatchYouthScout(regionId, targetRole = 'ANY', durationMonths = 3) {
   const totalDays = months * 30;
   const reportInterval = 30;
   playerClub.funds -= totalCost;
+  if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
   gameState.activeYouthScouts.push({
     id: 'yscout_' + Math.random().toString(36).substr(2, 8),
     regionId: region.id,
@@ -7137,11 +7138,22 @@ function promoteYouthScoutReportDirectly(playerId) {
     return false;
   }
 
+  const projectedDirectWage = 15;
+  if (typeof checkWageBudgetAvailability === 'function') {
+    const wCheck = checkWageBudgetAvailability(playerClub, projectedDirectWage);
+    if (!wCheck.ok) {
+      if (typeof showToast === 'function') showToast(wCheck.reason, 'warning');
+      return false;
+    }
+  }
   const [prospect] = gameState.youthScoutReports.splice(idx, 1);
   const usedNums = new Set((playerClub.players || []).map(p => p.squadNumber).filter(n => typeof n === 'number'));
+  if (Array.isArray(playerClub.retiredNumbers)) {
+    playerClub.retiredNumbers.forEach(r => { if (r && r.number) usedNums.add(Number(r.number)); });
+  }
   initPromotedYouthCareerFields(prospect, playerClub.name);
-  prospect.wage = 15;
-  prospect.salary = 780;
+  prospect.wage = projectedDirectWage;
+  prospect.salary = projectedDirectWage * 52;
   prospect.contractYears = 4;
   prospect.squadNumber = typeof pickAvailableSquadNumber === 'function' ? pickAvailableSquadNumber(prospect.pos, usedNums) : 45;
   prospect.squadStatus = 'prospect';

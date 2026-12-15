@@ -165,5 +165,22 @@ console.log(JSON.stringify({ titleCases, objCases }));
         self.assertIn('!attemptedCommCin', self.main_js)
         # F-23: openSinglePlayerNumberModal で重複append防止とモーダルロック連動
         self.assertIn('if (!overlay.parentNode) document.body.appendChild(overlay);', self.main_js)
+    def test_batch12_modal_lock_unification_and_reentry_guards(self):
+        """Batch 12 (M-36〜M-43): サマリー再入ガード・カップ出場停止バッジ解決・モーダルロック統一・詳細シート連動・キュー連続消化・動的モーダル監視・会見危機判定・スライダー自動解除を検証"""
+        # M-36: transitionToMatchSummary 再入ガード
+        sum_pos = self.match_js.index('function transitionToMatchSummary(')
+        self.assertIn("if (matchLiveState.status === 'SUMMARY') return;", self.match_js[sum_pos:sum_pos + 160])
+        # M-37: resolveDisciplineCategory による大会別出場停止バッジ判定
+        nav_pos = self.main_js.index('function updateNavigationTabBadges(')
+        self.assertIn('resolveDisciplineCategory(rawCompKey)', self.main_js[nav_pos:nav_pos + 900])
+        # M-38 / M-39: setBodyModalLock 統一 & #comm-detail-sheet-overlay 管理
+        self.assertIn('#comm-detail-sheet-overlay:not(.hidden)', self.main_js)
+        self.assertIn("document.body.classList.contains('modal-locked')", self.cinematic_js)
+        # M-40 / M-41: while (pendingModalCallbacks.length > 0) と bodyObserver
+        self.assertIn('while (pendingModalCallbacks.length > 0)', self.main_js)
+        self.assertIn('const bodyObserver = new MutationObserver(', self.main_js)
+        # M-42 / M-43: 会見 adjustClubSupporters & cleanupWinPointerListeners
+        self.assertIn('adjustClubSupporters(playerClub, fanDelta)', self.main_js)
+        self.assertIn('cleanupWinPointerListeners()', self.main_js)
 if __name__ == '__main__':
     unittest.main()

@@ -155,14 +155,22 @@ function applyOfficialAppearancesAndTraining(club, starters = [], playedSubs = [
         const pri = p.primaryPosition || p.preferredPosition || p.pos;
         p.majorPositions = [pri];
       }
+      if (!Array.isArray(p.mainPositions)) p.mainPositions = [...(p.majorPositions || [p.pos])];
+      if (!Array.isArray(p.subPositions)) p.subPositions = [...(p.secondaryPositions || [])];
       if (mode === 'major') {
         if (!p.majorPositions.includes(tPos)) p.majorPositions.push(tPos);
+        if (!p.mainPositions.includes(tPos)) p.mainPositions.push(tPos);
         p.secondaryPositions = p.secondaryPositions.filter(pos => pos !== tPos);
+        p.subPositions = p.subPositions.filter(pos => pos !== tPos);
         addDailyLog(`【適性習得報告】実戦経験を経て、#${p.squadNumber || '-'} ${p.name} が [${tPos}] を本職水準で完全にモノにしました。`);
       } else {
         if (!p.secondaryPositions.includes(tPos)) p.secondaryPositions.push(tPos);
+        if (!p.subPositions.includes(tPos)) p.subPositions.push(tPos);
         addDailyLog(`【適性習得報告】#${p.squadNumber || '-'} ${p.name} が実戦を通じて [${tPos}] でのプレー感覚を掴み、サブポジションとして起用可能な水準に達しました。`);
       }
+      p.majorPositions = p.mainPositions;
+      p.secondaryPositions = p.subPositions;
+      p.positionTrainingCount = (p.positionTrainingCount || 0) + 1;
       p.positionTraining = null;
     }
   };
@@ -1742,7 +1750,7 @@ function playCurrentMatchday(skipAnimation = false, quickSummary = false) {
     return;
   }
 
-  if (!quickSummary && !(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
+  if (!(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
     if (typeof blockIfPreseasonCommercialOrSponsorRequired === 'function' && blockIfPreseasonCommercialOrSponsorRequired({ forceCheck: true })) {
       return;
     }
@@ -1770,21 +1778,30 @@ function playCurrentMatchday(skipAnimation = false, quickSummary = false) {
     }
   }
 
-  // 試合結果を日報ミニログに記録
-  const playerMatch = gameState.lastWeekResults ? gameState.lastWeekResults.find(r => r.isPlayerMatch) : null;
-  if (playerMatch) {
-    const opp = playerMatch.isPlayerHome ? playerMatch.awayClub : playerMatch.homeClub;
-    const myScore = playerMatch.isPlayerHome ? playerMatch.homeScore : playerMatch.awayScore;
-    const oppScore = playerMatch.isPlayerHome ? playerMatch.awayScore : playerMatch.homeScore;
-    const res = myScore > oppScore ? '勝利' : (myScore < oppScore ? '敗戦' : '引分');
-    addDailyLog(`【第${playerMatch.week}節】vs ${opp.name} (${playerMatch.isPlayerHome ? 'H' : 'A'}) ${myScore}-${oppScore} で${res}！`);
-  }
-  if (typeof generateMatchweekNews === 'function') {
-    generateMatchweekNews(playerMatch ? playerMatch.week : gameState.currentWeek);
-  }
-
-  if (!(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
-    renderAll();
+  const publishMatchdayFeed = () => {
+    const playerMatch = gameState.lastWeekResults ? gameState.lastWeekResults.find(r => r.isPlayerMatch) : null;
+    if (playerMatch) {
+      const opp = playerMatch.isPlayerHome ? playerMatch.awayClub : playerMatch.homeClub;
+      const myScore = playerMatch.isPlayerHome ? playerMatch.homeScore : playerMatch.awayScore;
+      const oppScore = playerMatch.isPlayerHome ? playerMatch.awayScore : playerMatch.homeScore;
+      const res = myScore > oppScore ? '勝利' : (myScore < oppScore ? '敗戦' : '引分');
+      addDailyLog(`【第${playerMatch.week}節】vs ${opp.name} (${playerMatch.isPlayerHome ? 'H' : 'A'}) ${myScore}-${oppScore} で${res}！`);
+    }
+    if (typeof generateMatchweekNews === 'function') {
+      generateMatchweekNews(playerMatch ? playerMatch.week : gameState.currentWeek);
+    }
+    if (!(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
+      renderAll();
+    }
+  };
+  if (!skipAnimation && !quickSummary && gameState.isSimulating && typeof matchLiveState !== 'undefined' && matchLiveState) {
+    const prevOnComplete = typeof matchLiveState.onComplete === 'function' ? matchLiveState.onComplete : null;
+    matchLiveState.onComplete = () => {
+      publishMatchdayFeed();
+      if (prevOnComplete) prevOnComplete();
+    };
+  } else {
+    publishMatchdayFeed();
   }
 }
 
@@ -2830,12 +2847,21 @@ function advanceInjuryRecovery() {
 function playQuickMatchResult() {
   if (gameState.isGameOver || gameState.isSeasonOver || gameState.isSimulating) return;
   if (!isTodayMatchDayPending()) return;
+  if (typeof blockIfPreseasonCommercialOrSponsorRequired === 'function' && blockIfPreseasonCommercialOrSponsorRequired({ forceCheck: true })) return;
   const playerClub = getPlayerClub();
   if (playerClub) {
     if (gameState.managerDelegationEnabled) {
       applyManagerPreMatchDelegation(playerClub, true);
     } else {
       ensureValidSquadAndStarters(playerClub);
+    }
+    const activeList = (playerClub.players || []).filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+    const injCheck = (p) => typeof isPlayerInjured === 'function' ? isPlayerInjured(p) : ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0);
+    const injuredStarters = activeList.filter(p => p.isStarter && injCheck(p));
+    const healthyCount = activeList.filter(p => !injCheck(p)).length;
+    if (injuredStarters.length > 0 && healthyCount >= 11) {
+      openMatchPrecheckModal();
+      return;
     }
   }
   closeMatchPrecheckModal(true);
@@ -5923,6 +5949,7 @@ function buildMatchSummaryHtml(md) {
 }
 
 function transitionToMatchSummary(isQuickResult = false) {
+  if (matchLiveState.status === 'SUMMARY') return;
   clearMatchLiveTimers();
   matchLiveState.status = 'SUMMARY';
 
@@ -6114,8 +6141,12 @@ function closeMatchEventModal() {
   const modal = document.getElementById('match-event-modal');
   if (modal) modal.classList.add('hidden');
 
-  document.documentElement.classList.remove('modal-locked');
-  document.body.classList.remove('modal-locked');
+  if (typeof setBodyModalLock === 'function') {
+    setBodyModalLock(false);
+  } else {
+    document.documentElement.classList.remove('modal-open', 'modal-locked');
+    document.body.classList.remove('modal-open', 'modal-locked');
+  }
 
   const completedMatchData = matchLiveState.matchData;
   const cb = matchLiveState.onComplete;
@@ -6136,8 +6167,12 @@ function closeMatchEventModal() {
 function closeMatchPrecheckModal(preserveScene = false) {
   const modal = document.getElementById('match-precheck-modal');
   if (modal) modal.classList.add('hidden');
-  document.documentElement.classList.remove('modal-locked');
-  document.body.classList.remove('modal-locked');
+  if (typeof setBodyModalLock === 'function') {
+    setBodyModalLock(false);
+  } else {
+    document.documentElement.classList.remove('modal-open', 'modal-locked');
+    document.body.classList.remove('modal-open', 'modal-locked');
+  }
   if (!preserveScene && typeof SoundEngine !== 'undefined' && SoundEngine) {
     SoundEngine.setScene('office');
   }
@@ -6397,9 +6432,13 @@ function openMatchPrecheckModal() {
     };
   }
 
-  document.documentElement.classList.add('modal-locked');
-  document.body.classList.add('modal-locked');
   modal.classList.remove('hidden');
+  if (typeof setBodyModalLock === 'function') {
+    setBodyModalLock(true);
+  } else {
+    document.documentElement.classList.add('modal-open');
+    document.body.classList.add('modal-open');
+  }
   if (typeof SoundEngine !== 'undefined' && SoundEngine) {
     SoundEngine.setScene('prematch');
     SoundEngine.playSfx('sfx_notify');
@@ -6423,7 +6462,8 @@ function playBigMatchKickoffCinematicIfNeeded(matchData, homeClub, awayClub, onD
       mMetrics.push({ label: 'ホーム動員熱気', value: `+${Math.round(sfKick.attendanceBoost * 100)}%`, tone: 'green' });
     }
     mMetrics.push({ label: '勝利ファン補正', value: `${sfKick.fanWinMult.toFixed(1)}x`, tone: 'gold' });
-    const homeStadiumId = (homeClub && homeClub.stadiumId)
+    const homeStadiumId = (homeClub && homeClub.commercial && homeClub.commercial.stadiumId)
+      || (homeClub && homeClub.stadiumId)
       || (homeClub && homeClub.isPlayer && typeof gameState !== 'undefined' && gameState.commercial && gameState.commercial.stadiumId)
       || (typeof getDefaultStadiumIdForClub === 'function' ? getDefaultStadiumIdForClub(homeClub, (homeClub && homeClub.division) || 'd1') : 'heritage_ground');
     const homeSponsors = (typeof getClubActiveSponsorNamesFor3d === 'function' && homeClub)
@@ -6461,8 +6501,12 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
   clearMatchLiveTimers();
   gameState.isSimulating = true;
 
-  document.documentElement.classList.add('modal-locked');
-  document.body.classList.add('modal-locked');
+  if (typeof setBodyModalLock === 'function') {
+    setBodyModalLock(true);
+  } else {
+    document.documentElement.classList.add('modal-open');
+    document.body.classList.add('modal-open');
+  }
 
   matchLiveState.minute = 0;
   matchLiveState.status = 'FIRST_HALF';
@@ -6513,7 +6557,13 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
   const weekBadge = document.getElementById('match-modal-week-badge');
   const venueEl = document.getElementById('match-modal-venue');
   const attEl = document.getElementById('match-modal-attendance');
-  const attendance = Math.min(60000, Math.round(homeClub.supporters * 0.95 + randInt(120, 850)));
+  const commAtt = matchData && matchData.commercialBreakdown && typeof matchData.commercialBreakdown.totalAttendance === 'number'
+    ? matchData.commercialBreakdown.totalAttendance
+    : null;
+  const homeSupporters = (homeClub && typeof homeClub.supporters === 'number' && Number.isFinite(homeClub.supporters)) ? homeClub.supporters : 28000;
+  const attendance = commAtt !== null && Number.isFinite(commAtt)
+    ? Math.max(0, Math.round(commAtt))
+    : Math.min(60000, Math.round(homeSupporters * 0.95 + randInt(120, 850)));
 
   if (weekBadge) weekBadge.textContent = matchData.compTitle || `第${week}節 公式戦`;
   if (venueEl) venueEl.textContent = `${homeClub.name}・スタジアム`;

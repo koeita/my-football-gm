@@ -72,66 +72,66 @@
 
 ### 第2弾：【中】グループ（Batch 7〜13：実質 47件）
 
-#### Batch 7：セーブ＆ロード周辺・互換マイグレーション（6件｜`storage.js`）
-- [ ] **M-01** (`#090`) `storage.js:541-650` — `monthlyGrowthLog`, `pendingManagerRenewalDecision`, `pendingCoachRenewalDecision`, `trackedLineupProposals`, `gmLineupProposalMatchCount`, `selectedCupRounds`, `selectedEuroScheduleRound`, `_plannedCupSlots` 等を保存対象へ追加。
-- [ ] **M-02** (`#092`) `storage.js:1222-1235` — 旧カップラベル正規化から `leagueTrophy`（EFT）を除外し、EFT R32（「2回戦」）の誤変換を防止。
-- [ ] **M-03** (`#093`) `storage.js:1766-1783` — `updateCareerRecordsFromCurrentState` を D1〜D4 全ディビジョン対応へ修正。
-- [ ] **M-04** (`#094`) `storage.js:2310-2326` — 「全データ消去」時に `gameState.hasStartedOnce = false`・`autoSaveDirty = false`・タイトル画面復帰を実行し、離脱時自動再保存による復活を防止。
-- [ ] **M-05** (`#095`) `storage.js:1638-1650` — スロット切替ロード時に `stopAdvancingCalendar()`・`clearDeferredDaySlideModals()`・`gmModalQueue` クリア・`Stadium3DViewer.unmount()` を実行。
-- [ ] **M-06** (`#096`) `storage.js:1074, 1132-1134` — `migrateLegacyClubsData` の参照先を `transferMarket`・`buyerClubName`・`sellerClubName` へ修正。
+#### Batch 7：セーブ＆ロード周辺・互換マイグレーション（6件｜`storage.js`）【完了】
+- [x] **M-01** (`#090`) `storage.js:541-650` — `monthlyGrowthLog`, `pendingManagerRenewalDecision`, `pendingCoachRenewalDecision`, `trackedLineupProposals`, `gmLineupProposalMatchCount`, `selectedCupRounds`, `selectedEuroScheduleRound`, `_plannedCupSlots` 等を保存対象へ追加。
+- [x] **M-02** (`#092`) `storage.js:1222-1235` — 旧カップラベル正規化から `leagueTrophy`（EFT）を除外し、EFT R32（「2回戦」）の誤変換を防止。
+- [x] **M-03** (`#093`) `storage.js:1766-1783` — `updateCareerRecordsFromCurrentState` を D1〜D4 全ディビジョン対応へ修正。
+- [x] **M-04** (`#094`) `storage.js:2310-2326` — 「全データ消去」時に `gameState.hasStartedOnce = false`・`autoSaveDirty = false`・タイトル画面復帰を実行し、離脱時自動再保存による復活を防止。
+- [x] **M-05** (`#095`) `storage.js:1638-1650` — スロット切替ロード時に `stopAdvancingCalendar()`・`clearDeferredDaySlideModals()`・`gmModalQueue` クリア・`Stadium3DViewer.unmount()` を実行。
+- [x] **M-06** (`#096`) `storage.js:1074, 1132-1134` — `migrateLegacyClubsData` の参照先を `transferMarket`・`buyerClubName`・`sellerClubName` へ修正。
 
-#### Batch 8：日程・カップ戦・試合進行ロジック（8件｜`calendar-rules.js`, `competitions.js`, `match-engine.js`, `main.js`）
-- [ ] **M-07** (`#008` + `#019`) `match-engine.js:1745-1749, 2828-2841`, `main.js:15241, 2248-2250` — 「クイック結果」および試合当日の「次の試合まで進む」でも開幕前必須設定チェックと負傷先発ブロックを統一適用。
-- [ ] **M-08** (`#009`) `calendar-rules.js:349-350, 537-538`, `competitions.js:2039-2040, 2045-2046` — 92クラブ制国内カップの `R32`/`R16` カレンダーラベルを `'4回戦'`/`'5回戦'` へ統一。
-- [ ] **M-09** (`#010`) `calendar-rules.js:883, 893, 965` — 早期カップ・EFTの裏日程フォールバック探索に `!euroDaySet.has(o)` を追加。
-- [ ] **M-10** (`#011`) `competitions.js:2573-2593` — `checkScheduleCongestion` で自クラブの試合日のみカウントするよう `hasPlayerCupMatchOnDay` 等でフィルタ。
-- [ ] **M-11** (`#015`) `match-engine.js:1757-1786` — `playCurrentMatchday` の日報ログ・ニュース・`renderAll()` を観戦モーダル完了コールバック側へ寄せて観戦中ネタバレを解消。
-- [ ] **M-12** (`#016`) `main.js:13110-13117, 13154-13156, 13452, 13461` — `startNextSeason` でカレンダー再生成・`currentDayIndex = 0` リセット後に `initialDay` と `ensureMonthlyLedger` を初期化。
-- [ ] **M-13** (`#017`) `main.js:2192-2209` — `advanceCalendarDay` のシーズン終了判定を `eventTriggered` の `else if` から分離し、最終カップ日イベント重複時の未発火を解消。
-- [ ] **M-14** (`#020`) `match-engine.js:158-166` — `applyOfficialAppearancesAndTraining` のポジション特訓完了時に `mainPositions`/`subPositions`/`positionTrainingCount` を同期。
+#### Batch 8：日程・カップ戦・試合進行ロジック（8件｜`calendar-rules.js`, `competitions.js`, `match-engine.js`, `main.js`）【完了】
+- [x] **M-07** (`#008` + `#019`) `match-engine.js:1745-1749, 2828-2841`, `main.js:15241, 2248-2250` — 「クイック結果」および試合当日の「次の試合まで進む」でも開幕前必須設定チェックと負傷先発ブロックを統一適用。
+- [x] **M-08** (`#009`) `calendar-rules.js:349-350, 537-538`, `competitions.js:2039-2040, 2045-2046` — 92クラブ制国内カップの `R32`/`R16` カレンダーラベルを `'4回戦'`/`'5回戦'` へ統一。
+- [x] **M-09** (`#010`) `calendar-rules.js:883, 893, 965` — 早期カップ・EFTの裏日程フォールバック探索に `!euroDaySet.has(o)` を追加。
+- [x] **M-10** (`#011`) `competitions.js:2573-2593` — `checkScheduleCongestion` で自クラブの試合日のみカウントするよう `hasPlayerCupMatchOnDay` 等でフィルタ。
+- [x] **M-11** (`#015`) `match-engine.js:1757-1786` — `playCurrentMatchday` の日報ログ・ニュース・`renderAll()` を観戦モーダル完了コールバック側へ寄せて観戦中ネタバレを解消。
+- [x] **M-12** (`#016`) `main.js:13110-13117, 13154-13156, 13452, 13461` — `startNextSeason` でカレンダー再生成・`currentDayIndex = 0` リセット後に `initialDay` と `ensureMonthlyLedger` を初期化。
+- [x] **M-13** (`#017`) `main.js:2192-2209` — `advanceCalendarDay` のシーズン終了判定を `eventTriggered` の `else if` から分離し、最終カップ日イベント重複時の未発火を解消。
+- [x] **M-14** (`#020`) `match-engine.js:158-166` — `applyOfficialAppearancesAndTraining` のポジション特訓完了時に `mainPositions`/`subPositions`/`positionTrainingCount` を同期。
 
-#### Batch 9：移籍ウィンドウ・オファー・獲得＆売却整合性（7件｜`main.js`）
-- [ ] **M-15** (`#037` + `#038` + `#039`) `main.js:10630-10787, 11065-11118, 11464-11504` — `updateIncomingOffersExpiry`・`acceptIncomingOffer`・`submitCounterOffer` へ移籍市場閉幕失効チェックと `offer.status` ガードを統一導入。
-- [ ] **M-16** (`#040` + `#048`) `main.js:9647-9702, 11004-11030` — 完全移籍・レンタル加入/放出時に `transferListed = false`・`isLoanListed = false`・`clubId` を漏れなく同期。
-- [ ] **M-17** (`#041`) `main.js:9639-9676` — 欧州リスト経由（`isEuroVirtual`）獲得時に欧州コンペ出場クラブの `players` 配列からも対象選手を除外して二重所属を防止。
-- [ ] **M-18** (`#042`) `main.js:10898-10918` — `completeIncomingSaleToBuyer` で国内CPUクラブ売却時に `target.clubId = buyer.id` 設定と `ensureClubSquadNumbers(buyer)` を追加。
-- [ ] **M-19** (`#043` + `#044`) `main.js:6802-6814, 7165-7171` — `isPreContractEligible` と `triggerPreContractDepartures` からレンタル加入中・レンタル放出中・引退済み・`preContract` 締結済みを除外。
-- [ ] **M-20** (`#045`) `main.js:9436-9446` — `completeOutgoingTransferSigning` に `dealType === 'buy' && !offer.personalTermsAgreed` の直接呼び出しブロックを追加。
-- [ ] **M-21** (`#047`) `main.js:11745-11790` — `counterDemandIncomingOffer` 実行後に `gameState.incomingTransferOffer` を整理し、成功時のニュース・退団演出・SNS反応を追加。
+#### Batch 9：移籍ウィンドウ・オファー・獲得＆売却整合性（7件｜`main.js`）【完了】
+- [x] **M-15** (`#037` + `#038` + `#039`) `main.js:10630-10787, 11065-11118, 11464-11504` — `updateIncomingOffersExpiry`・`acceptIncomingOffer`・`submitCounterOffer` へ移籍市場閉幕失効チェックと `offer.status` ガードを統一導入。
+- [x] **M-16** (`#040` + `#048`) `main.js:9647-9702, 11004-11030` — 完全移籍・レンタル加入/放出時に `transferListed = false`・`isLoanListed = false`・`clubId` を漏れなく同期。
+- [x] **M-17** (`#041`) `main.js:9639-9676` — 欧州リスト経由（`isEuroVirtual`）獲得時に欧州コンペ出場クラブの `players` 配列からも対象選手を除外して二重所属を防止。
+- [x] **M-18** (`#042`) `main.js:10898-10918` — `completeIncomingSaleToBuyer` で国内CPUクラブ売却時に `target.clubId = buyer.id` 設定と `ensureClubSquadNumbers(buyer)` を追加。
+- [x] **M-19** (`#043` + `#044`) `main.js:6802-6814, 7165-7171` — `isPreContractEligible` と `triggerPreContractDepartures` からレンタル加入中・レンタル放出中・引退済み・`preContract` 締結済みを除外。
+- [x] **M-20** (`#045`) `main.js:9436-9446` — `completeOutgoingTransferSigning` に `dealType === 'buy' && !offer.personalTermsAgreed` の直接呼び出しブロックを追加。
+- [x] **M-21** (`#047`) `main.js:11745-11790` — `counterDemandIncomingOffer` 実行後に `gameState.incomingTransferOffer` を整理し、成功時のニュース・退団演出・SNS反応を追加。
 
-#### Batch 10：ユース育成・スカウト・代表招集・引退相談（8件｜`models.js`, `main.js`）
-- [ ] **M-22** (`#059`) `models.js:6928` — `dispatchYouthScout` の費用減算後に `syncTransferBudgetWithFunds(playerClub)` を呼び出し。
-- [ ] **M-23** (`#060` + `#062` + `#065`) `models.js:7081-7090`, `main.js:11871-11912, 12404-12480` — ユース昇格3経路（スカウト直昇格・U-21昇格・候補昇格）で `clubId`・永久欠番除外・`pickAvailableSquadNumber`・給与予算チェック・16歳未満ガード・`transferFee` 再計算・補償金予算同期を統一。
-- [ ] **M-24** (`#061`) `models.js:7003-7027` — `advanceYouthScoutingDaily` の `showSecretaryModal` に `!isFastForwardingSeason` ガードを追加。
-- [ ] **M-25** (`#063`) `main.js:11972-12010` — `transferYouthToSuitorClub` に `clubId`・`MAX_SQUAD_SIZE` 上限チェック・`ensureClubSquadNumbers`・補償金の予算還元/台帳計上を追加。
-- [ ] **M-26** (`#064`) `main.js:12156-12169` — `queueYouthGraduationDecisions` の未解決卒業ユースが次シーズン開始・リロード時に残留しないよう `startNextSeason` 等で確実精算。
-- [ ] **M-27** (`#066`) `main.js:31333-31349` — `processInternationalBreakEvent` の帰還対象を `!p.intlDutyCode || p.intlDutyCode === 'INTL'` に限定し、国際大会招集選手の誤帰還を防止。
-- [ ] **M-28** (`#067`) `main.js:31507-31531` — `processWchYoungBreakoutEvent` の能力加算を `seasonGrowthDelta`/`potentialCap`/`getPlayerFiveAttributes` 再計算と整合。
-- [ ] **M-29** (`#068`) `main.js:46268-46296` — `evaluateMidseasonRetirementConsultations` でスキップ中も適切に進行・解決できるよう制御を見直し。
+#### Batch 10：ユース育成・スカウト・代表招集・引退相談（8件｜`models.js`, `main.js`）【完了】
+- [x] **M-22** (`#059`) `models.js:6928` — `dispatchYouthScout` の費用減算後に `syncTransferBudgetWithFunds(playerClub)` を呼び出し。
+- [x] **M-23** (`#060` + `#062` + `#065`) `models.js:7081-7090`, `main.js:11871-11912, 12404-12480` — ユース昇格3経路（スカウト直昇格・U-21昇格・候補昇格）で `clubId`・永久欠番除外・`pickAvailableSquadNumber`・給与予算チェック・16歳未満ガード・`transferFee` 再計算・補償金予算同期を統一。
+- [x] **M-24** (`#061`) `models.js:7003-7027` — `advanceYouthScoutingDaily` の `showSecretaryModal` に `!isFastForwardingSeason` ガードを追加。
+- [x] **M-25** (`#063`) `main.js:11972-12010` — `transferYouthToSuitorClub` に `clubId`・`MAX_SQUAD_SIZE` 上限チェック・`ensureClubSquadNumbers`・補償金の予算還元/台帳計上を追加。
+- [x] **M-26** (`#064`) `main.js:12156-12169` — `queueYouthGraduationDecisions` の未解決卒業ユースが次シーズン開始・リロード時に残留しないよう `startNextSeason` 等で確実精算。
+- [x] **M-27** (`#066`) `main.js:31333-31349` — `processInternationalBreakEvent` の帰還対象を `!p.intlDutyCode || p.intlDutyCode === 'INTL'` に限定し、国際大会招集選手の誤帰還を防止。
+- [x] **M-28** (`#067`) `main.js:31507-31531` — `processWchYoungBreakoutEvent` の能力加算を `seasonGrowthDelta`/`potentialCap`/`getPlayerFiveAttributes` 再計算と整合。
+- [x] **M-29** (`#068`) `main.js:46268-46296` — `evaluateMidseasonRetirementConsultations` でスキップ中も適切に進行・解決できるよう制御を見直し。
 
-#### Batch 11：財務・PSR・スポンサー・3D＆試合演出データ整合（6件｜`main.js`, `stadium-3d.js`, `match-engine.js`）
-- [ ] **M-30** (`#080`) `main.js:31215, 2320` — D2以下クラブが国内カップ優勝で欧州大会出場中の場合も欧州放映権・年間収支予測へ正しく計上。
-- [ ] **M-31** (`#081`) `main.js:31235-31242` — PSR履歴の `expenses` へ `clubOperatingCost` を含めて `revenue - expenses === netProfit` を整合。
-- [ ] **M-32** (`#083` + `#084`) `main.js:30795-30797, 31081-31088` — スポンサー契約一時金加算後およびシーズン末分割払い精算後に `syncTransferBudgetWithFunds` を呼び出し。
-- [ ] **M-33** (`#082`) `stadium-3d.js:1690-1708` — `unmount()` で `mountSeq++` を実行し、GLB読み込み中のモーダル閉鎖後の裏マウントを防止。
-- [ ] **M-34** (`#012`) `match-engine.js:6494` — ライブ試合ヘッダーの観客動員に `matchData.commercialBreakdown.totalAttendance` を優先使用し、欧州アウェイでの `NaN人` とサマリー矛盾を解消。
-- [ ] **M-35** (`#013`) `match-engine.js:6404` — `playBigMatchKickoffCinematicIfNeeded` のスタジアムID参照を `homeClub.commercial.stadiumId` へ修正。
+#### Batch 11：財務・PSR・スポンサー・3D＆試合演出データ整合（6件｜`main.js`, `stadium-3d.js`, `match-engine.js`）【完了】
+- [x] **M-30** (`#080`) `main.js:31215, 2320` — D2以下クラブが国内カップ優勝で欧州大会出場中の場合も欧州放映権・年間収支予測へ正しく計上。
+- [x] **M-31** (`#081`) `main.js:31235-31242` — PSR履歴の `expenses` へ `clubOperatingCost` を含めて `revenue - expenses === netProfit` を整合。
+- [x] **M-32** (`#083` + `#084`) `main.js:30795-30797, 31081-31088` — スポンサー契約一時金加算後およびシーズン末分割払い精算後に `syncTransferBudgetWithFunds` を呼び出し。
+- [x] **M-33** (`#082`) `stadium-3d.js:1690-1708` — `unmount()` で `mountSeq++` を実行し、GLB読み込み中のモーダル閉鎖後の裏マウントを防止。
+- [x] **M-34** (`#012`) `match-engine.js:6494` — ライブ試合ヘッダーの観客動員に `matchData.commercialBreakdown.totalAttendance` を優先使用し、欧州アウェイでの `NaN人` とサマリー矛盾を解消。
+- [x] **M-35** (`#013`) `match-engine.js:6404` — `playBigMatchKickoffCinematicIfNeeded` のスタジアムID参照を `homeClub.commercial.stadiumId` へ修正。
 
-#### Batch 12：UI・モーダル競合・イベント多重発火防止（8件｜`main.js`, `match-engine.js`, `cinematic.js`）
-- [ ] **M-36** (`#014`) `match-engine.js:5902` — `transitionToMatchSummary` 冒頭に `if (matchLiveState.status === 'SUMMARY') return;` の再入ガードを追加。
-- [ ] **M-37** (`#100`) `main.js:13993-13995` — `updateNavigationTabBadges` の `getCompDisciplineCategory` → `resolveDisciplineCategory` と対象大会キー解決を修正。
-- [ ] **M-38** (`#101`) `main.js:117-156`, `cinematic.js:447`, `match-engine.js:6094, 6116, 6377, 6442` — `modal-open` / `modal-locked` の二重ロック方式を `setBodyModalLock` へ統一し、残存モーダル判定も整合。
-- [ ] **M-39** (`#102`) `main.js:4587-4600, 36892-36945, 44817-44824` — `#comm-detail-sheet-overlay` をブロッキング判定および `setBodyModalLock` 管理へ組み込み。
-- [ ] **M-40** (`#103`) `main.js:4705-4713` — `flushNextGmModalOrUnlock` で `pendingModalCallbacks` を `while` ループ消化し、空振りコールバックによる後続滞留を解消。
-- [ ] **M-41** (`#110`) `main.js:4613-4635, 46761-46787` — 動的生成される背番号管理モーダルも `MutationObserver` 監視または閉鎖時 `flushNextGmModalOrUnlock()` 連携へ対応。
-- [ ] **M-42** (`#111`) `main.js:45738-45746` — `openPressConferenceModal` のファン増減を `adjustClubSupporters` 経由へ統一し、`boardConfidence <= 10` 時の `pendingBoardCrisis` 判定を追加。
-- [ ] **M-43** (`#112`) `main.js:18950-18978` — `renderFinanceBudgetPanel` スライダーの `onWinPointerMove` で `!sliderEl.isConnected` 時に自動クリーンアップ。
+#### Batch 12：UI・モーダル競合・イベント多重発火防止（8件｜`main.js`, `match-engine.js`, `cinematic.js`）【完了】
+- [x] **M-36** (`#014`) `match-engine.js:5902` — `transitionToMatchSummary` 冒頭に `if (matchLiveState.status === 'SUMMARY') return;` の再入ガードを追加。
+- [x] **M-37** (`#100`) `main.js:13993-13995` — `updateNavigationTabBadges` の `getCompDisciplineCategory` → `resolveDisciplineCategory` と対象大会キー解決を修正。
+- [x] **M-38** (`#101`) `main.js:117-156`, `cinematic.js:447`, `match-engine.js:6094, 6116, 6377, 6442` — `modal-open` / `modal-locked` の二重ロック方式を `setBodyModalLock` へ統一し、残存モーダル判定も整合。
+- [x] **M-39** (`#102`) `main.js:4587-4600, 36892-36945, 44817-44824` — `#comm-detail-sheet-overlay` をブロッキング判定および `setBodyModalLock` 管理へ組み込み。
+- [x] **M-40** (`#103`) `main.js:4705-4713` — `flushNextGmModalOrUnlock` で `pendingModalCallbacks` を `while` ループ消化し、空振りコールバックによる後続滞留を解消。
+- [x] **M-41** (`#110`) `main.js:4613-4635, 46761-46787` — 動的生成される背番号管理モーダルも `MutationObserver` 監視または閉鎖時 `flushNextGmModalOrUnlock()` 連携へ対応。
+- [x] **M-42** (`#111`) `main.js:45738-45746` — `openPressConferenceModal` のファン増減を `adjustClubSupporters` 経由へ統一し、`boardConfidence <= 10` 時の `pendingBoardCrisis` 判定を追加。
+- [x] **M-43** (`#112`) `main.js:18950-18978` — `renderFinanceBudgetPanel` スライダーの `onWinPointerMove` で `!sliderEl.isConnected` 時に自動クリーンアップ。
 
-#### Batch 13：サウンドエンジン修正（4件｜`audio.js`）
-- [ ] **M-44** (`#104`) `audio.js:931-1094` — `playGoalCheerRoarLayers` の全レイヤー終了後に `comp` / `panner` / フィルタノードを `disconnect()` してリーク解消。
-- [ ] **M-45** (`#105`) `audio.js:1268-1279` — `handleBackgroundPause` で `state.activeSeTimers` と `state.duckTimerId` をクリア。
-- [ ] **M-46** (`#106`) `audio.js:1421-1434` — `playCameraShutter` の音量二重掛けと SE 0% 時の下限発音を修正。
-- [ ] **M-47** (`#108`) `audio.js:835-881` — `acquireSeAudio` / `scheduleSeMaxDurationFade` で再利用 `<audio>` の前回フェードタイマーをキャンセル。
+#### Batch 13：サウンドエンジン修正（4件｜`audio.js`）【完了】
+- [x] **M-44** (`#104`) `audio.js:931-1094` — `playGoalCheerRoarLayers` の全レイヤー終了後に `comp` / `panner` / フィルタノードを `disconnect()` してリーク解消。
+- [x] **M-45** (`#105`) `audio.js:1268-1279` — `handleBackgroundPause` で `state.activeSeTimers` と `state.duckTimerId` をクリア。
+- [x] **M-46** (`#106`) `audio.js:1421-1434` — `playCameraShutter` の音量二重掛けと SE 0% 時の下限発音を修正。
+- [x] **M-47** (`#108`) `audio.js:835-881` — `acquireSeAudio` / `scheduleSeMaxDurationFade` で再利用 `<audio>` の前回フェードタイマーをキャンセル。
 
 ---
 

@@ -99,5 +99,34 @@ class TestBugfixesAndCompStats(unittest.TestCase):
         self.assertIn('validatePlayerDeparture(playerClub, target', mega_block)
         self.assertIn('completeIncomingSaleToBuyer(playerClub, target, resolvedBuyerId', mega_block)
         self.assertIn('triggerPlayerDepartureCinematic(', mega_block)
+    def test_batch9_transfer_window_offers_and_roster_sync(self):
+        """Batch 9 (M-15〜M-21): 移籍市場閉幕失効・放出リストクリア・欧州コンペ二重所属防止・CPU売却時背番号整合・ボスマン対象除外・個人合意ガード・カウンター要求後整理を検証"""
+        with open(os.path.join(ROOT_DIR, 'main.js'), 'r', encoding='utf-8') as f:
+            main_js = f.read()
+        # M-15: updateIncomingOffersExpiry の閉幕チェックと acceptIncomingOffer / submitCounterOffer のウィンドウ外ブロック
+        exp_start = main_js.index('function updateIncomingOffersExpiry(')
+        exp_block = main_js[exp_start:exp_start + 800]
+        self.assertIn('const isWindowOpenNow =', exp_block)
+        self.assertIn('!isWindowOpenNow', exp_block)
+        # M-16 / M-17: cleanupMarketPools で欧州コンペ出場クラブ配列からも除外＆加入時 transferListed クリア
+        sign_start = main_js.index('function completeOutgoingTransferSigning(')
+        sign_block = main_js[sign_start:sign_start + 13000]
+        self.assertIn("if (dealType === 'buy' && !offer.personalTermsAgreed)", sign_block)
+        self.assertIn('getEuropeanCompetitionClubsWithPlayers()', sign_block)
+        self.assertIn('target.transferListed = false;', sign_block)
+        # M-18: completeIncomingSaleToBuyer で国内CPU売却時に clubId と ensureClubSquadNumbers を実行
+        sale_start = main_js.index('function completeIncomingSaleToBuyer(')
+        sale_block = main_js[sale_start:sale_start + 2200]
+        self.assertIn('target.clubId = buyer.id;', sale_block)
+        self.assertIn('ensureClubSquadNumbers(buyer);', sale_block)
+        # M-19: isPreContractEligible でレンタル中・preContract済みを除外
+        pre_start = main_js.index('function isPreContractEligible(')
+        pre_block = main_js[pre_start:pre_start + 600]
+        self.assertIn('player.loanStatus && (player.loanStatus.isLoan || player.loanStatus.isLoanOut)', pre_block)
+        # M-21: counterDemandIncomingOffer で incomingTransferOffer クリアと退団演出
+        cd_start = main_js.index('function counterDemandIncomingOffer(')
+        cd_block = main_js[cd_start:cd_start + 2200]
+        self.assertIn('gameState.incomingTransferOffer = null;', cd_block)
+        self.assertIn('triggerPlayerDepartureCinematic(', cd_block)
 if __name__ == '__main__':
     unittest.main()

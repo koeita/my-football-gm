@@ -2040,14 +2040,14 @@ function injectCupMatchesIntoCalendar() {
     return true;
   };
   const domesticCupScheduleList = [
-    { month: 9, minDay: 22, maxDay: 30, preferredDays: [3], compType: 'leagueCup', roundKey: 'R32', label: 'L-CUP 1回戦', code: 'L-CUP' },
-    { month: 10, minDay: 25, maxDay: 31, preferredDays: [3], compType: 'leagueCup', roundKey: 'R16', label: 'L-CUP 2回戦', code: 'L-CUP' },
+    { month: 9, minDay: 22, maxDay: 30, preferredDays: [3], compType: 'leagueCup', roundKey: 'R32', label: 'L-CUP 4回戦', code: 'L-CUP' },
+    { month: 10, minDay: 25, maxDay: 31, preferredDays: [3], compType: 'leagueCup', roundKey: 'R16', label: 'L-CUP 5回戦', code: 'L-CUP' },
     { month: 12, minDay: 16, maxDay: 24, preferredDays: [3], compType: 'leagueCup', roundKey: 'QF', label: 'L-CUP 準々決勝', code: 'L-CUP' },
     { month: 1, minDay: 6, maxDay: 15, preferredDays: [2, 3], compType: 'leagueCup', roundKey: 'SF', cupLeg: 1, label: 'L-CUP 準決勝 第1戦', code: 'L-CUP' },
     { month: 2, minDay: 1, maxDay: 10, preferredDays: [2, 3], compType: 'leagueCup', roundKey: 'SF', cupLeg: 2, label: 'L-CUP 準決勝 第2戦', code: 'L-CUP' },
     { month: 2, minDay: 22, maxDay: 28, preferredDays: [0, 6, 2, 3], compType: 'leagueCup', roundKey: 'FINAL', label: 'L-CUP 決勝', code: 'L-CUP' },
-    { month: 1, minDay: 5, maxDay: 12, preferredDays: [6, 3], compType: 'nationalCup', roundKey: 'R32', label: 'N-CUP 1回戦', code: 'N-CUP' },
-    { month: 2, minDay: 3, maxDay: 12, preferredDays: [6, 3], compType: 'nationalCup', roundKey: 'R16', label: 'N-CUP 2回戦', code: 'N-CUP' },
+    { month: 1, minDay: 5, maxDay: 12, preferredDays: [6, 3], compType: 'nationalCup', roundKey: 'R32', label: 'N-CUP 4回戦', code: 'N-CUP' },
+    { month: 2, minDay: 3, maxDay: 12, preferredDays: [6, 3], compType: 'nationalCup', roundKey: 'R16', label: 'N-CUP 5回戦', code: 'N-CUP' },
     { month: 3, minDay: 1, maxDay: 22, preferredDays: [6, 3], compType: 'nationalCup', roundKey: 'QF', label: 'N-CUP 準々決勝', code: 'N-CUP' },
     { month: 4, minDay: 10, maxDay: 25, preferredDays: [6, 2, 3], compType: 'nationalCup', roundKey: 'SF', label: 'N-CUP 準決勝', code: 'N-CUP' },
     { month: 5, minDay: 12, maxDay: 20, preferredDays: [6, 3], compType: 'nationalCup', roundKey: 'FINAL', label: 'N-CUP 決勝', code: 'N-CUP' }
@@ -2583,8 +2583,12 @@ function checkScheduleCongestion() {
   let matchCountNear = 0;
   for (let i = Math.max(0, curIdx - 4); i <= Math.min(gameState.calendar.length - 1, curIdx + 3); i++) {
     const d = gameState.calendar[i];
-    if (d && (d.isMatchDay || d.isCupMatchDay)) {
+    if (!d) continue;
+    if (d.isMatchDay) {
       matchCountNear++;
+    } else if (d.isCupMatchDay) {
+      const hasPlayerMatch = typeof getCalendarDayPlayerMatch === 'function' ? Boolean(getCalendarDayPlayerMatch(d)) : true;
+      if (hasPlayerMatch) matchCountNear++;
     }
   }
 

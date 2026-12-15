@@ -444,7 +444,7 @@ const CinematicOverlay = (() => {
 
     const wasOpenBefore = !overlay.classList.contains('hidden');
     if (!wasOpenBefore) {
-      prevBodyLocked = Boolean(document.body && document.body.classList.contains('modal-open'));
+      prevBodyLocked = Boolean(document.body && (document.body.classList.contains('modal-open') || document.body.classList.contains('modal-locked')));
     }
 
     current = entry;

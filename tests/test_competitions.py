@@ -96,5 +96,31 @@ class TestCompetitionsPhase4(unittest.TestCase):
         # F-10: 追いつきループの無限ループガード
         self.assertIn('catchupGuardD1 < 42', self.comp_js)
         self.assertIn('catchupGuardLower < 50', self.comp_js)
+    def test_batch8_schedule_cup_labels_congestion_and_match_guards(self):
+        """Batch 8 (M-07〜M-14): クイック結果保護・92クラブカップ4/5回戦表記・裏日程欧州回避・過密日程フィルタ・観戦ネタバレ防止・新季台帳・シーズン終了優先・特訓同期を検証"""
+        with open(os.path.join(ROOT_DIR, 'calendar-rules.js'), 'r', encoding='utf-8') as f:
+            cal_js = f.read()
+        with open(os.path.join(ROOT_DIR, 'match-engine.js'), 'r', encoding='utf-8') as f:
+            match_js = f.read()
+        # M-07: playQuickMatchResult の開幕前必須設定＆負傷先発ブロック、startAdvancingToNextMatch の precheck 経由
+        quick_start = match_js.index('function playQuickMatchResult(')
+        quick_block = match_js[quick_start:quick_start + 1300]
+        self.assertIn('blockIfPreseasonCommercialOrSponsorRequired', quick_block)
+        self.assertIn('openMatchPrecheckModal();', quick_block)
+        # M-08: 92クラブ制国内カップの R32/R16 表記が 4回戦/5回戦 であること
+        self.assertIn("label: 'N-CUP 4回戦'", cal_js)
+        self.assertIn("label: 'L-CUP 5回戦'", cal_js)
+        self.assertIn("label: 'L-CUP 4回戦'", self.comp_js)
+        # M-09: 裏日程フォールバックに !euroDaySet.has(o) があること
+        self.assertGreaterEqual(cal_js.count('!euroDaySet.has(o)'), 3)
+        # M-10: checkScheduleCongestion が getCalendarDayPlayerMatch で自クラブ出場を確認すること
+        cong_start = self.comp_js.index('function checkScheduleCongestion(')
+        cong_block = self.comp_js[cong_start:cong_start + 800]
+        self.assertIn('getCalendarDayPlayerMatch(d)', cong_block)
+        # M-11 / M-14: 観戦中ネタバレ防止 publishMatchdayFeed と positionTrainingCount 同期
+        self.assertIn('const publishMatchdayFeed = () => {', match_js)
+        self.assertIn('p.positionTrainingCount = (p.positionTrainingCount || 0) + 1;', match_js)
+        # M-12 / M-13: startNextSeason の newSeasonStartDay 初期化と advanceCalendarDay のシーズン終了優先判定
+        self.assertIn('const newSeasonStartDay = getCurrentCalendarDay();', self.main_js)
 if __name__ == '__main__':
     unittest.main()

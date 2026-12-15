@@ -636,7 +636,15 @@ function saveGameToStorage(force = false, targetSlot = null) {
         newsCategoryFilter: gameState.newsCategoryFilter || 'ALL',
         monthlyLedger: gameState.monthlyLedger || null,
         monthlyReports: Array.isArray(gameState.monthlyReports) ? gameState.monthlyReports.slice(0, 12) : [],
+        monthlyGrowthLog: Array.isArray(gameState.monthlyGrowthLog) ? gameState.monthlyGrowthLog.slice(0, 80) : [],
         pendingLineupConsultation: gameState.pendingLineupConsultation || null,
+        gmLineupProposalMatchCount: Number(gameState.gmLineupProposalMatchCount || 0),
+        trackedLineupProposals: Array.isArray(gameState.trackedLineupProposals) ? gameState.trackedLineupProposals.slice(0, 20) : [],
+        pendingManagerRenewalDecision: Boolean(gameState.pendingManagerRenewalDecision),
+        pendingCoachRenewalDecision: Boolean(gameState.pendingCoachRenewalDecision),
+        selectedCupRounds: (gameState.selectedCupRounds && typeof gameState.selectedCupRounds === 'object') ? gameState.selectedCupRounds : {},
+        selectedEuroScheduleRound: (gameState.selectedEuroScheduleRound && typeof gameState.selectedEuroScheduleRound === 'object') ? gameState.selectedEuroScheduleRound : {},
+        _plannedCupSlots: Array.isArray(gameState._plannedCupSlots) ? gameState._plannedCupSlots : null,
         totalPlayerMatchesPlayed: Number(gameState.totalPlayerMatchesPlayed || 0),
         lastConsultationMatchCount: Number(gameState.lastConsultationMatchCount || 0),
         consultationSeq: Number(gameState.consultationSeq || 0),
@@ -1079,12 +1087,11 @@ function migrateLegacyClubsData() {
   if (Array.isArray(gameState.clubs)) {
     gameState.clubs.forEach(syncClubObj);
   }
-  if (Array.isArray(gameState.freeAgents)) {
-    gameState.freeAgents.forEach(p => {
-      if (p && Array.isArray(p.pastClubs)) p.pastClubs = p.pastClubs.map(normalizeNameStr);
-      if (p && typeof ensurePlayerInjuryProneness === 'function') ensurePlayerInjuryProneness(p);
-    });
-  }
+  const marketList = Array.isArray(gameState.transferMarket) ? gameState.transferMarket : (Array.isArray(gameState.freeAgents) ? gameState.freeAgents : []);
+  marketList.forEach(p => {
+    if (p && Array.isArray(p.pastClubs)) p.pastClubs = p.pastClubs.map(normalizeNameStr);
+    if (p && typeof ensurePlayerInjuryProneness === 'function') ensurePlayerInjuryProneness(p);
+  });
   if (Array.isArray(gameState.euroTransferList)) {
     gameState.euroTransferList.forEach(p => {
       if (!p) return;
@@ -1137,6 +1144,8 @@ function migrateLegacyClubsData() {
     if (Array.isArray(gameState[key])) {
       gameState[key].forEach(o => {
         if (!o) return;
+        if (o.buyerClubName) o.buyerClubName = normalizeNameStr(o.buyerClubName);
+        if (o.sellerClubName) o.sellerClubName = normalizeNameStr(o.sellerClubName);
         if (o.fromClubName) o.fromClubName = normalizeNameStr(o.fromClubName);
         if (o.toClubName) o.toClubName = normalizeNameStr(o.toClubName);
         if (o.clubName) o.clubName = normalizeNameStr(o.clubName);
@@ -1369,7 +1378,7 @@ function loadGameFromStorage(targetSlot = null) {
     // カップ戦のラウンドラベルの正規化（旧データの R32: 2回戦 ➔ 1回戦、R16: 3回戦 ➔ 2回戦）
     if (Array.isArray(gameState.calendar)) {
       gameState.calendar.forEach(d => {
-        if (d.isCupMatchDay && d.cupRoundKey === 'R32') {
+        if (d.isCupMatchDay && d.cupRoundKey === 'R32' && (d.cupCompType === 'leagueCup' || d.cupCompType === 'nationalCup')) {
           if (d.cupLabel && d.cupLabel.includes('2回戦')) {
             d.cupLabel = d.cupLabel.replace('2回戦', '1回戦');
           }
@@ -1785,6 +1794,10 @@ function renderSaveSlotsList(mode = _saveSlotsModalMode) {
       const loadBtn = e.target.closest('[data-slot-load]');
       if (loadBtn) {
         const sid = normalizeSaveSlotId(loadBtn.dataset.slotLoad);
+        if (typeof stopAdvancingCalendar === 'function') stopAdvancingCalendar();
+        if (typeof clearDeferredDaySlideModals === 'function') clearDeferredDaySlideModals();
+        if (typeof gmModalQueue !== 'undefined' && Array.isArray(gmModalQueue)) gmModalQueue.length = 0;
+        if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.unmount === 'function') Stadium3DViewer.unmount();
         if (loadGameFromStorage(sid)) {
           closeSaveSlotsModal();
           if (typeof hideMainMenuScreen === 'function') hideMainMenuScreen();
@@ -1910,24 +1923,19 @@ function updateCareerRecordsFromCurrentState() {
       const snap = extractHallOfFameSnapshot(gameState.clubHallOfFame, playerClub.name);
       if (snap) rec.clubRecordsSnapshot = snap;
       if (gameState.isSeasonOver) {
-        const isD2 = typeof isPlayerInSecondDivision === 'function' && isPlayerInSecondDivision();
-        const activeClubs = typeof getActivePlayerLeagueClubs === 'function'
-          ? getActivePlayerLeagueClubs()
-          : (gameState.clubs || []);
-        const sorted = isD2
+        const pDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : ((typeof isPlayerInSecondDivision === 'function' && isPlayerInSecondDivision()) ? 'd2' : (gameState.playerDivision || 'd1'));
+        const isLowerDiv = pDiv !== 'd1';
+        const activeClubs = typeof getActivePlayerLeagueClubs === 'function' ? getActivePlayerLeagueClubs() : (gameState.clubs || []);
+        const sorted = isLowerDiv
           ? [...activeClubs].sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.gd || 0) - (a.gd || 0) || (b.gf || 0) - (a.gf || 0))
           : getSortedStandings();
         const rank = sorted.findIndex(c => c.id === playerClub.id) + 1;
-        if (!isD2 && rank > 0 && (!rec.bestRank || rank < rec.bestRank)) {
-          rec.bestRank = rank;
-        }
+        if (!isLowerDiv && rank > 0 && (!rec.bestRank || rank < rec.bestRank)) rec.bestRank = rank;
         const seasonKey = `${gameState.gmName}_S${gameState.season}_${playerClub.id}`;
         if (rec.lastRecordedSeasonKey !== seasonKey) {
           rec.lastRecordedSeasonKey = seasonKey;
           rec.seasonsCompleted = (rec.seasonsCompleted || 0) + 1;
-          if (!isD2 && rank === 1) {
-            rec.titlesWon = (rec.titlesWon || 0) + 1;
-          }
+          if (!isLowerDiv && rank === 1) rec.titlesWon = (rec.titlesWon || 0) + 1;
           // シーズン得点王を記録
           let bestPlayer = null;
           let bestClubName = '';
@@ -2467,8 +2475,17 @@ function initMainMenuAndModals() {
         localStorage.removeItem(RECORDS_STORAGE_KEY);
       } catch (e) {}
       deleteSaveFromIndexedDB('all');
+      if (typeof stopAdvancingCalendar === 'function') stopAdvancingCalendar();
+      if (typeof clearDeferredDaySlideModals === 'function') clearDeferredDaySlideModals();
+      if (typeof gmModalQueue !== 'undefined' && Array.isArray(gmModalQueue)) gmModalQueue.length = 0;
+      if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.unmount === 'function') Stadium3DViewer.unmount();
+      autoSaveDirty = false;
+      __idbCachedSave = null;
+      Object.keys(__idbCachedSavesBySlot).forEach(k => delete __idbCachedSavesBySlot[k]);
+      if (typeof resetGameStateForLoad === 'function') resetGameStateForLoad();
       updateContinueButtonUI();
       closeSettingsModal();
+      if (typeof showMainMenuScreen === 'function') showMainMenuScreen();
     });
   }
 
