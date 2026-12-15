@@ -529,12 +529,43 @@ function simulatePenaltyShootout(homeClub, awayClub) {
   let takenAway = 0;
   const pkHistory = [];
 
+  const pkModel = (typeof MATCH_PATTERN_MODEL !== 'undefined' && MATCH_PATTERN_MODEL && MATCH_PATTERN_MODEL.pkModel)
+    ? MATCH_PATTERN_MODEL.pkModel
+    : null;
+  const basePkRate = (pkModel && typeof pkModel.baseConversionRate === 'number') ? pkModel.baseConversionRate : 0.76;
+  const savedShareOnMiss = (pkModel && typeof pkModel.savedShareWhenMissed === 'number') ? pkModel.savedShareWhenMissed : 0.68;
+
   const takeKick = (side, roundNum, kicker) => {
     const oppGkOvr = side === 'home' ? awayGkOvr : homeGkOvr;
     const skillDiff = (kicker.pkSkill - oppGkOvr) * 0.0035;
-    const successProb = Math.max(0.64, Math.min(0.86, 0.76 + skillDiff));
+    const orderKey = String(Math.min(6, Math.max(1, roundNum)));
+    const orderMult = (pkModel && pkModel.orderMult && typeof pkModel.orderMult[orderKey] === 'number')
+      ? pkModel.orderMult[orderKey]
+      : 1.0;
+
+    // 決めたら勝ち／外したら負けのプレッシャー判定
+    let pressureMult = 1.0;
+    const myScore = side === 'home' ? pkHome : pkAway;
+    const oppScore = side === 'home' ? pkAway : pkHome;
+    const myTaken = side === 'home' ? takenHome : takenAway;
+    const oppTaken = side === 'home' ? takenAway : takenHome;
+    if (roundNum <= 5) {
+      const oppRem = 5 - oppTaken;
+      const myRemAfter = 5 - (myTaken + 1);
+      if (myScore + 1 - oppScore > oppRem) {
+        pressureMult = (pkModel && pkModel.decisiveWinMult) || 1.04;
+      } else if (oppScore - myScore > myRemAfter) {
+        pressureMult = (pkModel && pkModel.decisiveLoseMult) || 0.90;
+      }
+    } else if (side === 'away' && pkHome > pkAway) {
+      pressureMult = (pkModel && pkModel.decisiveLoseMult) || 0.88;
+    } else if (side === 'away' && pkHome < pkAway) {
+      pressureMult = (pkModel && pkModel.decisiveWinMult) || 1.05;
+    }
+
+    const successProb = Math.max(0.58, Math.min(0.89, (basePkRate + skillDiff) * orderMult * pressureMult));
     const scored = Math.random() < successProb;
-    const outcome = scored ? 'goal' : (Math.random() < 0.68 ? 'saved' : 'missed');
+    const outcome = scored ? 'goal' : (Math.random() < savedShareOnMiss ? 'saved' : 'missed');
     if (side === 'home') {
       takenHome++;
       if (scored) pkHome++;

@@ -5,6 +5,134 @@
  */
 
 /**
+ * 実データ統計モデル（MATCH_PATTERN_MODEL）用ヘルパー群
+ */
+function sampleMinuteFrom5MinBins(bins, minBound = 2, maxBound = 89) {
+  if (!Array.isArray(bins) || bins.length !== 18) {
+    return randInt(minBound, maxBound);
+  }
+  const weighted = [];
+  let total = 0;
+  for (let b = 0; b < 18; b++) {
+    const start = b * 5 + 1;
+    const end = Math.min(90, (b + 1) * 5);
+    const lo = Math.max(minBound, start);
+    const hi = Math.min(maxBound, end);
+    if (lo > hi) continue;
+    const w = Math.max(0.0001, Number(bins[b]) || 0.01);
+    weighted.push({ lo, hi, w });
+    total += w;
+  }
+  if (weighted.length === 0 || total <= 0) return randInt(minBound, maxBound);
+  let r = Math.random() * total;
+  for (const item of weighted) {
+    r -= item.w;
+    if (r <= 0) return randInt(item.lo, item.hi);
+  }
+  const last = weighted[weighted.length - 1];
+  return randInt(last.lo, last.hi);
+}
+
+const GOAL_TYPE_META = {
+  openPlay: { tag: '', phrases: ['華麗な崩しからネットを揺らす！', 'エリア内の冷静なシュートが突き刺さる！', '連携からフリーで受け流し込んだ！'] },
+  counter: { tag: '', phrases: ['電光石火のカウンターから沈めた！', '高速カウンターでGKとの1対1を制した！'] },
+  crossHeader: { tag: '', phrases: ['サイドからのクロスに打点の高いヘディング！', 'ファーサイドへ合わせた強烈なヘッドが炸裂！'] },
+  longShot: { tag: '', phrases: ['エリア外から強烈なミドルシュートが突き刺さる！', '圧巻のロングシュートがゴール隅へ吸い込まれた！'] },
+  corner: { tag: '', phrases: ['コーナーキックの混戦から豪快に押し込んだ！', 'CKにニアで合わせてネットを揺らす！'] },
+  freeKick: { tag: 'FK', phrases: ['直接フリーキックが壁を越えてゴールへ！', '芸術的な直接FKを沈めた！'] },
+  penalty: { tag: 'PK', phrases: ['ペナルティキックを冷静に右隅へ沈めた！', 'GKの逆を突くPKで追加点！'] },
+  rebound: { tag: '', phrases: ['GKが弾いたこぼれ球に素早く詰めた！', '混戦のセカンドボールを押し込んだ！'] }
+};
+
+function pickWeightedGoalType(tactic = 'balanced', scorer = null) {
+  const mModel = (typeof MATCH_PATTERN_MODEL !== 'undefined' && MATCH_PATTERN_MODEL) ? MATCH_PATTERN_MODEL : null;
+  const baseTypes = (mModel && mModel.goalTypes) ? mModel.goalTypes : {
+    openPlay: { share: 0.42, avgXg: 0.18 },
+    counter: { share: 0.12, avgXg: 0.22 },
+    crossHeader: { share: 0.14, avgXg: 0.14 },
+    longShot: { share: 0.08, avgXg: 0.05 },
+    corner: { share: 0.09, avgXg: 0.12 },
+    freeKick: { share: 0.03, avgXg: 0.07 },
+    penalty: { share: 0.07, avgXg: 0.76 },
+    rebound: { share: 0.05, avgXg: 0.28 }
+  };
+  const normTac = typeof normalizeTacticKey === 'function' ? normalizeTacticKey(tactic) : (tactic || 'balanced');
+  const tacMults = (mModel && mModel.tacticGoalTypeMult && mModel.tacticGoalTypeMult[normTac])
+    ? mModel.tacticGoalTypeMult[normTac]
+    : {};
+  const height = (scorer && typeof scorer.height === 'number') ? scorer.height : 180;
+  const pos = (scorer && (scorer.assignedPos || scorer.primaryPosition || scorer.pos)) || 'CF';
+
+  const entries = [];
+  let total = 0;
+  for (const [key, info] of Object.entries(baseTypes)) {
+    let w = Math.max(0.005, Number(info.share) || 0.05) * (Number(tacMults[key]) || 1.0);
+    if ((key === 'crossHeader' || key === 'corner') && height >= 186) w *= 1.38;
+    if ((key === 'crossHeader' || key === 'corner') && pos === 'CB') w *= 2.4;
+    if (key === 'longShot' && (pos === 'CM' || pos === 'AM' || pos === 'DM')) w *= 1.45;
+    entries.push({ key, w, avgXg: Number(info.avgXg) || 0.16 });
+    total += w;
+  }
+  let r = Math.random() * total;
+  let chosen = entries[0];
+  for (const e of entries) {
+    r -= e.w;
+    if (r <= 0) { chosen = e; break; }
+  }
+  const meta = GOAL_TYPE_META[chosen.key] || GOAL_TYPE_META.openPlay;
+  const phrase = meta.phrases[randInt(0, meta.phrases.length - 1)];
+  return {
+    goalType: chosen.key,
+    goalTag: meta.tag,
+    goalPhrase: phrase,
+    goalXg: Number(clamp(chosen.avgXg * (0.85 + Math.random() * 0.3), 0.04, 0.85).toFixed(2)),
+    noAssist: chosen.key === 'penalty' || chosen.key === 'freeKick'
+  };
+}
+
+function pickWeightedCardPlayer(pool) {
+  if (!Array.isArray(pool) || pool.length === 0) return null;
+  const mModel = (typeof MATCH_PATTERN_MODEL !== 'undefined' && MATCH_PATTERN_MODEL) ? MATCH_PATTERN_MODEL : null;
+  const posW = (mModel && mModel.posCardWeights) ? mModel.posCardWeights : null;
+  if (!posW) return pool[randInt(0, pool.length - 1)];
+
+  const mapToCardPos = (p) => {
+    const raw = (p && (p.assignedPos || p.primaryPosition || p.pos)) || 'CM';
+    if (raw === 'GK') return 'GK';
+    if (raw === 'CB') return 'CB';
+    if (raw === 'LB' || raw === 'RB' || raw === 'LWB' || raw === 'RWB' || raw === 'SB') return 'SB';
+    if (raw === 'DM' || raw === 'CDM') return 'DM';
+    if (raw === 'AM' || raw === 'CAM') return 'AM';
+    if (raw === 'LW' || raw === 'RW' || raw === 'LM' || raw === 'RM' || raw === 'WG') return 'WG';
+    if (raw === 'CF' || raw === 'ST') return 'CF';
+    return 'CM';
+  };
+
+  let total = 0;
+  const weights = pool.map(p => {
+    const k = mapToCardPos(p);
+    const w = Math.max(0.02, Number(posW[k]) || 0.12);
+    total += w;
+    return w;
+  });
+  let r = Math.random() * total;
+  for (let i = 0; i < pool.length; i++) {
+    r -= weights[i];
+    if (r <= 0) return pool[i];
+  }
+  return pool[pool.length - 1];
+}
+
+function getMatchDivisionProfile(homeClub) {
+  const mModel = (typeof MATCH_PATTERN_MODEL !== 'undefined' && MATCH_PATTERN_MODEL) ? MATCH_PATTERN_MODEL : null;
+  if (!mModel || !mModel.divisionProfiles) return null;
+  const divKey = (homeClub && typeof getClubDivision === 'function')
+    ? getClubDivision(homeClub)
+    : ((homeClub && homeClub.division) || 'd1');
+  return mModel.divisionProfiles[divKey] || mModel.divisionProfiles.d1 || null;
+}
+
+/**
  * クイック試合・カップ戦用のシュート数＆枠内シュート数を整合性保証付きで算出（必ず スコア <= 枠内 <= 総シュート）
  */
 function buildQuickMatchShotStats(homeScore, awayScore, simRes = null) {
@@ -322,14 +450,18 @@ function generateScorersForQuickMatch(homeClub, awayClub, homeScore, awayScore, 
     const regLimit = (ftScore != null && ftScore >= 0) ? Math.min(totalScore, ftScore) : totalScore;
     for (let i = 0; i < totalScore; i++) {
       const isEtGoal = (ftScore != null && i >= regLimit);
+      const goalBins = (typeof MATCH_PATTERN_MODEL !== 'undefined' && MATCH_PATTERN_MODEL && MATCH_PATTERN_MODEL.goalMinuteBins5)
+        ? MATCH_PATTERN_MODEL.goalMinuteBins5
+        : null;
       const minute = isEtGoal
         ? randInt(91, 120)
-        : (Math.floor(Math.random() * 88) + 2);
+        : sampleMinuteFrom5MinBins(goalBins, 2, 89);
       const activePool = (minute >= 65 && Array.isArray(subs) && subs.length > 0)
         ? [...starters.slice(0, Math.max(6, 11 - subs.length)), ...subs]
         : starters;
       const p = pickScorer(activePool, club);
-      const assister = pickAssister(activePool, p, club);
+      const gMeta = pickWeightedGoalType(club && club.tactic, p);
+      const assister = gMeta.noAssist ? null : pickAssister(activePool, p, club);
       if (recordOfficial) {
         if (p) {
           p.goals = (p.goals || 0) + 1;
@@ -342,7 +474,17 @@ function generateScorersForQuickMatch(homeClub, awayClub, homeScore, awayScore, 
           assister.careerStats.assists = (assister.careerStats.assists || 0) + 1;
         }
       }
-      if (p) list.push({ minute, scorer: p, assister, name: p.name, isExtraTime: isEtGoal });
+      if (p) list.push({
+        minute,
+        scorer: p,
+        assister,
+        name: p.name,
+        isExtraTime: isEtGoal,
+        goalType: gMeta.goalType,
+        goalTag: gMeta.goalTag,
+        goalPhrase: gMeta.goalPhrase,
+        goalXg: gMeta.goalXg
+      });
     }
     list.sort((a, b) => a.minute - b.minute);
     return list;
@@ -2087,8 +2229,15 @@ function simulateMatch(homeClub, awayClub) {
   const awayEffAtk = awayStats.totalAtk * awayStaFactor;
   const awayEffDef = awayStats.totalDef * awayStaFactor;
 
+  const divProf = getMatchDivisionProfile(homeClub);
   let rawHomeLambda = 1.46 * Math.pow(homeEffAtk / Math.max(awayEffDef, 200), 1.15);
   let rawAwayLambda = 1.24 * Math.pow(awayEffAtk / Math.max(homeEffDef, 200), 1.15);
+  if (divProf && typeof divProf.avgHomeGoals === 'number' && typeof divProf.avgAwayGoals === 'number') {
+    const homeDivScale = (1.46 * 0.45 + divProf.avgHomeGoals * 0.55) / 1.46;
+    const awayDivScale = (1.24 * 0.45 + divProf.avgAwayGoals * 0.55) / 1.24;
+    rawHomeLambda *= homeDivScale;
+    rawAwayLambda *= awayDivScale;
+  }
 
   // --- 指導陣（COACHING STAFF）の効果反映 ---
   const hCoaching = getClubCoachingEffects(homeClub);
@@ -2294,18 +2443,28 @@ function calculateAndAssignMatchRatings(homeClub, awayClub, homeStarters, awaySt
   const isDraw = homeScore === awayScore;
   const isAwayWin = homeScore < awayScore;
 
+  const rModel = (typeof MATCH_PATTERN_MODEL !== 'undefined' && MATCH_PATTERN_MODEL && MATCH_PATTERN_MODEL.ratingModel)
+    ? MATCH_PATTERN_MODEL.ratingModel
+    : null;
+  const sampleNormal01 = () => {
+    const u1 = Math.max(1e-7, Math.random());
+    const u2 = Math.random();
+    return Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+  };
+
   const assignGroup = (club, starters, subs, scored, conceded, isWin, isDraw) => {
     starters.forEach(p => {
       let r = 6.7;
+      if (rModel && typeof rModel.starterMean === 'number') r = rModel.starterMean;
       const pBaseOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : 72;
       r += clamp((pBaseOvr - 70) * 0.025, -0.15, 0.45);
-      if (isWin) r += 0.4;
+      if (isWin) r += (rModel ? rModel.winShift : 0.4);
       else if (isDraw) r += 0.0;
-      else r -= 0.3;
+      else r += (rModel ? rModel.lossShift : -0.3);
 
       const role = POS_ROLE_GROUP[p.assignedPos || p.pos];
       if (conceded === 0 && (role === 'GK' || role === 'DF')) {
-        r += 0.5;
+        r += (rModel ? rModel.cleanSheetGkDfBonus : 0.5);
       } else if (conceded >= 4 && (role === 'GK' || role === 'DF')) {
         r -= 0.5;
       } else if (conceded === 3 && (role === 'GK' || role === 'DF')) {
@@ -2313,10 +2472,10 @@ function calculateAndAssignMatchRatings(homeClub, awayClub, homeStarters, awaySt
       }
 
       const goalsInMatch = (allMatchGoals || []).filter(s => s && s.scorer && s.scorer.id === p.id).length;
-      r += goalsInMatch * 0.8;
+      r += goalsInMatch * (rModel ? rModel.goalBonus : 0.8);
 
       const assistsInMatch = (allMatchGoals || []).filter(s => s && s.assister && s.assister.id === p.id).length;
-      r += assistsInMatch * 0.5;
+      r += assistsInMatch * (rModel ? rModel.assistBonus : 0.5);
 
       if (p.assignedPos) {
         const fitInfo = getPositionFitInfo(p, p.assignedPos);
@@ -2327,7 +2486,7 @@ function calculateAndAssignMatchRatings(homeClub, awayClub, homeStarters, awaySt
       const ftg = typeof p.fatigue === 'number' ? p.fatigue : 0;
       if (ftg >= 80) r -= 0.2;
 
-      r += randInt(-2, 2) * 0.1;
+      r += clamp(sampleNormal01() * 0.22, -0.35, 0.35);
       r = clamp(r, 5.2, 9.8);
       p.lastMatchRating = Number(r.toFixed(1));
       if (recordOfficial) {
@@ -2483,7 +2642,13 @@ function executeAutoSubstitutions(club, starters, bench, matchMinute = 68, score
     if (!inP) break;
 
     usedBenchIds.add(inP.id);
-    const min = clamp((matchMinute || 65) + i * 5 + randInt(0, 4), 55, 89);
+    const stateKey = scoreDiff > 0 ? 'leading' : (scoreDiff < 0 ? 'trailing' : 'tied');
+    const subBins = (typeof MATCH_PATTERN_MODEL !== 'undefined' && MATCH_PATTERN_MODEL && MATCH_PATTERN_MODEL.subMinuteBins5ByState)
+      ? MATCH_PATTERN_MODEL.subMinuteBins5ByState[stateKey]
+      : null;
+    const min = subBins
+      ? clamp(sampleMinuteFrom5MinBins(subBins, Math.max(52, (matchMinute || 58) - 4 + i * 3), 89), 52, 89)
+      : clamp((matchMinute || 65) + i * 5 + randInt(0, 4), 55, 89);
     inP.lastMatchSubMinute = min;
     subsIn.push(inP);
     subEvents.push({ minute: min, clubId: club.id, outPlayer: outP, inPlayer: inP });
@@ -2585,9 +2750,14 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
 
   const buildSideScorers = (sideStarters, sideSubEvents, sideScore, sideTactic, oppTactic) => {
     const scorers = [];
+    const goalBins = (typeof MATCH_PATTERN_MODEL !== 'undefined' && MATCH_PATTERN_MODEL && MATCH_PATTERN_MODEL.goalMinuteBins5)
+      ? MATCH_PATTERN_MODEL.goalMinuteBins5
+      : null;
     for (let i = 0; i < sideScore; i++) {
       // 相手がゲーゲンプレスの場合、終盤（70〜89分）のスタミナ切れ失点が発生しやすい演出
-      const minute = (oppTactic === 'gegenpress' && Math.random() < 0.45) ? randInt(70, 89) : randInt(5, 89);
+      const minute = (oppTactic === 'gegenpress' && Math.random() < 0.45)
+        ? randInt(70, 89)
+        : sampleMinuteFrom5MinBins(goalBins, 2, 89);
       const subMap = new Map();
       for (const ev of sideSubEvents) {
         if (ev && ev.minute <= minute && ev.outPlayer && ev.inPlayer) {
@@ -2599,16 +2769,25 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
         : sideStarters;
       const scorer = getScorer(activePitchPlayers, sideTactic);
       if (scorer) {
+        const gMeta = pickWeightedGoalType(sideTactic, scorer);
         scorer.goals = (scorer.goals || 0) + 1;
         if (!scorer.careerStats) scorer.careerStats = { appearances: scorer.appearances || 0, goals: 0, assists: scorer.assists || 0 };
         scorer.careerStats.goals = (scorer.careerStats.goals || 0) + 1;
-        const assister = getAssister(activePitchPlayers, scorer, sideTactic);
+        const assister = gMeta.noAssist ? null : getAssister(activePitchPlayers, scorer, sideTactic);
         if (assister) {
           assister.assists = (assister.assists || 0) + 1;
           if (!assister.careerStats) assister.careerStats = { appearances: assister.appearances || 0, goals: assister.goals || 0, assists: 0 };
           assister.careerStats.assists = (assister.careerStats.assists || 0) + 1;
         }
-        scorers.push({ scorer, assister, minute });
+        scorers.push({
+          scorer,
+          assister,
+          minute,
+          goalType: gMeta.goalType,
+          goalTag: gMeta.goalTag,
+          goalPhrase: gMeta.goalPhrase,
+          goalXg: gMeta.goalXg
+        });
       }
     }
     return scorers;
@@ -2672,12 +2851,17 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
   const homeCardPool = buildCardCandidates(homeStarters, homeSubEvents);
   const awayCardPool = buildCardCandidates(awayStarters, awaySubEvents);
   const simulateCardsForSquad = (starters, club, forcedRed = false, forcedRedMinute = null) => {
-    const cardWeights = [45, 38, 14, 3];
-    const numYellow = typeof avatarWeightedPick === 'function' ? avatarWeightedPick(cardWeights, Math.random) : randInt(0, 1);
+    const tac = typeof normalizeTacticKey === 'function' ? normalizeTacticKey(club && club.tactic) : 'balanced';
+    const divProf = getMatchDivisionProfile(club);
+    const avgTeamYellows = (divProf && typeof divProf.avgYellowsPerMatch === 'number') ? (divProf.avgYellowsPerMatch / 2) : 1.75;
+    const tacCardMult = (tac === 'gegenpress' || tac === 'parkthebus') ? 1.18 : (tac === 'possession' ? 0.88 : 1.0);
+    const expectedYellows = avgTeamYellows * tacCardMult;
+    const cardWeights = expectedYellows >= 2.0 ? [22, 36, 26, 12, 4] : [32, 38, 20, 8, 2];
+    const numYellow = typeof avatarWeightedPick === 'function' ? avatarWeightedPick(cardWeights, Math.random) : randInt(0, 2);
     const nonGk = starters.filter(p => (p.assignedPos || p.pos) !== 'GK');
     const pool = nonGk.length > 0 ? nonGk : starters;
     for (let c = 0; c < numYellow; c++) {
-      const target = pool[randInt(0, pool.length - 1)];
+      const target = pickWeightedCardPlayer(pool);
       if (target) {
         if (target.id) {
           if (!cardsMap[target.id]) cardsMap[target.id] = { yellow: 0, red: 0 };
@@ -2688,8 +2872,9 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
         target.careerStats.yellowCards = (target.careerStats.yellowCards || 0) + 1;
       }
     }
-    if (forcedRed || (!match && Math.random() < 0.025)) {
-      const target = pool[randInt(0, pool.length - 1)];
+    const redProb = (divProf && typeof divProf.avgRedsPerMatch === 'number') ? clamp(divProf.avgRedsPerMatch / 2, 0.015, 0.07) : 0.025;
+    if (forcedRed || (!match && Math.random() < redProb)) {
+      const target = pickWeightedCardPlayer(pool);
       if (target) {
         if (target.id) {
           if (!cardsMap[target.id]) cardsMap[target.id] = { yellow: 0, red: 0 };
@@ -2698,8 +2883,11 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
         target.redCards = (target.redCards || 0) + 1;
         if (!target.careerStats) target.careerStats = { appearances: target.appearances || 0, goals: target.goals || 0, assists: target.assists || 0 };
         target.careerStats.redCards = (target.careerStats.redCards || 0) + 1;
+        const cardBins = (typeof MATCH_PATTERN_MODEL !== 'undefined' && MATCH_PATTERN_MODEL && MATCH_PATTERN_MODEL.cardMinuteBins5)
+          ? MATCH_PATTERN_MODEL.cardMinuteBins5
+          : null;
         redCardEvents.push({
-          minute: forcedRedMinute || randInt(22, 82),
+          minute: forcedRedMinute || sampleMinuteFrom5MinBins(cardBins, 22, 85),
           clubId: club.id,
           player: target
         });
@@ -3901,6 +4089,8 @@ function buildLiveMatchTimeline(matchData, homeScorers, awayScorers) {
     const min = getFreeMinute(g.minute, periodPref);
     g.minute = min;
     const assistText = g.assister ? ` (アシスト: ${fmtNum(g.assister)}${g.assister.name})` : '';
+    const goalPhrase = g.goalPhrase || 'ネットを揺らす！';
+    const goalTagText = g.goalTag ? ` [${g.goalTag}]` : '';
     const ev = {
       minute: min,
       type: 'goal',
@@ -3908,9 +4098,10 @@ function buildLiveMatchTimeline(matchData, homeScorers, awayScorers) {
       club: homeClub,
       actor: g.scorer,
       assister: g.assister || null,
+      goalType: g.goalType || 'openPlay',
       compKey,
       compLabel,
-      text: `GOAL!! ${homeClub.name} ${fmtNum(g.scorer)}${g.scorer.name} がネットを揺らす！${assistText}`
+      text: `GOAL!! ${homeClub.name} ${fmtNum(g.scorer)}${g.scorer.name} ${goalPhrase}${goalTagText}${assistText}`
     };
     byMinute[min] = ev;
     highlights.push(ev);
@@ -3922,6 +4113,8 @@ function buildLiveMatchTimeline(matchData, homeScorers, awayScorers) {
     const min = getFreeMinute(g.minute, periodPref);
     g.minute = min;
     const assistText = g.assister ? ` (アシスト: ${fmtNum(g.assister)}${g.assister.name})` : '';
+    const goalPhrase = g.goalPhrase || 'ゴールを決めた！';
+    const goalTagText = g.goalTag ? ` [${g.goalTag}]` : '';
     const ev = {
       minute: min,
       type: 'goal',
@@ -3929,9 +4122,10 @@ function buildLiveMatchTimeline(matchData, homeScorers, awayScorers) {
       club: awayClub,
       actor: g.scorer,
       assister: g.assister || null,
+      goalType: g.goalType || 'openPlay',
       compKey,
       compLabel,
-      text: `GOAL!! ${awayClub.name} ${fmtNum(g.scorer)}${g.scorer.name} がゴールを決めた！${assistText}`
+      text: `GOAL!! ${awayClub.name} ${fmtNum(g.scorer)}${g.scorer.name} ${goalPhrase}${goalTagText}${assistText}`
     };
     byMinute[min] = ev;
     highlights.push(ev);
@@ -5617,22 +5811,32 @@ function buildMatchSummaryHtml(md) {
   }
 
   const homeScorersHtml = homeScorers.length > 0
-    ? homeScorers.slice().sort((a, b) => a.minute - b.minute).map(s => `<div class="scorer-item">${s.minute}' ${s.scorer ? s.scorer.name : (s.name || '得点')}</div>`).join('')
+    ? homeScorers.slice().sort((a, b) => a.minute - b.minute).map(s => `<div class="scorer-item">${s.minute}' ${s.scorer ? s.scorer.name : (s.name || '得点')}${s.goalTag ? ` (${s.goalTag})` : ''}</div>`).join('')
     : '<div class="scorer-item" style="color:var(--text-muted);">-</div>';
 
   const awayScorersHtml = awayScorers.length > 0
-    ? awayScorers.slice().sort((a, b) => a.minute - b.minute).map(s => `<div class="scorer-item">${s.minute}' ${s.scorer ? s.scorer.name : (s.name || '得点')}</div>`).join('')
+    ? awayScorers.slice().sort((a, b) => a.minute - b.minute).map(s => `<div class="scorer-item">${s.minute}' ${s.scorer ? s.scorer.name : (s.name || '得点')}${s.goalTag ? ` (${s.goalTag})` : ''}</div>`).join('')
     : '<div class="scorer-item" style="color:var(--text-muted);">-</div>';
 
   // 枠内シュート数・xG・パス数の取得または算出（必ず スコア <= 枠内シュート <= 総シュート数 を保証）
+  const divProfSum = getMatchDivisionProfile(homeClub);
+  const statSotRatio = (divProfSum && typeof divProfSum.onTargetRatio === 'number') ? divProfSum.onTargetRatio : 0.44;
+  const avgNonGoalShotXg = (typeof MATCH_PATTERN_MODEL !== 'undefined' && MATCH_PATTERN_MODEL && typeof MATCH_PATTERN_MODEL.avgShotXg === 'number')
+    ? MATCH_PATTERN_MODEL.avgShotXg
+    : 0.095;
   const safeHomeShots = Math.max(homeScore, typeof homeShots === 'number' ? homeShots : homeScore);
   const safeAwayShots = Math.max(awayScore, typeof awayShots === 'number' ? awayShots : awayScore);
-  const rawHomeOnTarget = typeof md.homeOnTarget === 'number' ? md.homeOnTarget : Math.round(safeHomeShots * 0.48);
-  const rawAwayOnTarget = typeof md.awayOnTarget === 'number' ? md.awayOnTarget : Math.round(safeAwayShots * 0.48);
+  const rawHomeOnTarget = typeof md.homeOnTarget === 'number' ? md.homeOnTarget : Math.round(safeHomeShots * statSotRatio);
+  const rawAwayOnTarget = typeof md.awayOnTarget === 'number' ? md.awayOnTarget : Math.round(safeAwayShots * statSotRatio);
   const homeOnTarget = Math.max(homeScore, Math.min(safeHomeShots, rawHomeOnTarget));
   const awayOnTarget = Math.max(awayScore, Math.min(safeAwayShots, rawAwayOnTarget));
-  const homeXg = typeof md.homeXg === 'number' ? md.homeXg : Number((homeScore * 0.72 + safeHomeShots * 0.08).toFixed(2));
-  const awayXg = typeof md.awayXg === 'number' ? md.awayXg : Number((awayScore * 0.72 + safeAwayShots * 0.08).toFixed(2));
+  const calcTeamXg = (scorersList, score, shots) => {
+    const goalXgSum = (scorersList || []).reduce((acc, s) => acc + (typeof s.goalXg === 'number' ? s.goalXg : 0.24), 0);
+    const nonGoalShots = Math.max(0, shots - score);
+    return Number(Math.max(goalXgSum, goalXgSum + nonGoalShots * avgNonGoalShotXg).toFixed(2));
+  };
+  const homeXg = typeof md.homeXg === 'number' ? md.homeXg : calcTeamXg(homeScorers, homeScore, safeHomeShots);
+  const awayXg = typeof md.awayXg === 'number' ? md.awayXg : calcTeamXg(awayScorers, awayScore, safeAwayShots);
   const homePasses = typeof md.homePasses === 'number' ? md.homePasses : Math.round(840 * (homePossession / 100));
   const awayPasses = typeof md.awayPasses === 'number' ? md.awayPasses : Math.round(840 * (awayPossession / 100));
   const homePassAccuracy = typeof md.homePassAccuracy === 'number' ? md.homePassAccuracy : 82;

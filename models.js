@@ -92,8 +92,39 @@ function getManagerRankEffects(manager) {
 }
 
 function createManager(def, clubId = null, usedNames = null) {
-  const age = def.age || randInt(44, 62);
+  const mgrModel = (typeof MANAGER_PATTERN_MODEL !== 'undefined' && MANAGER_PATTERN_MODEL) ? MANAGER_PATTERN_MODEL : null;
+  const pickWeightedKey = (probMap, fallback) => {
+    if (!probMap || typeof probMap !== 'object') return fallback;
+    const entries = Object.entries(probMap).filter(([, v]) => typeof v === 'number' && v > 0);
+    if (entries.length === 0) return fallback;
+    const total = entries.reduce((s, [, v]) => s + v, 0);
+    let r = Math.random() * total;
+    for (const [k, v] of entries) {
+      r -= v;
+      if (r <= 0) return k;
+    }
+    return entries[entries.length - 1][0];
+  };
+
+  let age = def.age;
+  if (!age) {
+    if (mgrModel && mgrModel.ageStats) {
+      const u1 = Math.max(1e-7, Math.random());
+      const u2 = Math.random();
+      const z = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+      age = clamp(Math.round(mgrModel.ageStats.meanActiveAge + z * mgrModel.ageStats.stdActiveAge), mgrModel.ageStats.minAge || 34, mgrModel.ageStats.maxAge || 68);
+    } else {
+      age = randInt(44, 62);
+    }
+  }
   const nat = def.nationality || 'England';
+  const genKey = age < 45 ? 'young' : (age <= 56 ? 'prime' : 'veteran');
+  const preferredFormation = def.preferredFormation || (mgrModel && mgrModel.formationByGeneration
+    ? pickWeightedKey(mgrModel.formationByGeneration[genKey], '4-3-3')
+    : '4-3-3');
+  const preferredTactic = def.preferredTactic || (mgrModel && mgrModel.tacticByRegion
+    ? pickWeightedKey(mgrModel.tacticByRegion[nat] || mgrModel.tacticByRegion.default, 'possession')
+    : 'possession');
   const nameData = typeof generateRandomStaffName === 'function'
     ? generateRandomStaffName(nat, usedNames)
     : { displayName: `M. Staff`, fullName: `Manager Staff` };
@@ -112,8 +143,8 @@ function createManager(def, clubId = null, usedNames = null) {
     age: age,
     rank,
     focus: def.focus || null,
-    preferredFormation: def.preferredFormation || '4-3-3',
-    preferredTactic: def.preferredTactic || 'possession',
+    preferredFormation,
+    preferredTactic,
     stats: def.stats ? { ...def.stats } : null,
     trust: typeof def.trust === 'number' ? def.trust : 80,
     interventionStreak: 0,
@@ -496,37 +527,67 @@ function generatePlayerProficiencies(primaryPos) {
     CF: ['LW', 'RW', 'AM']
   };
 
+  const demoModel = (typeof PLAYER_DEMOGRAPHICS_MODEL !== 'undefined' && PLAYER_DEMOGRAPHICS_MODEL && PLAYER_DEMOGRAPHICS_MODEL.subPositionsByPos)
+    ? PLAYER_DEMOGRAPHICS_MODEL.subPositionsByPos[primaryPos]
+    : null;
+
+  const pickWeightedFromMap = (probMap, exclude) => {
+    const entries = Object.entries(probMap || {}).filter(([k, v]) => !exclude.includes(k) && v > 0);
+    if (entries.length === 0) return null;
+    const total = entries.reduce((s, [, v]) => s + v, 0);
+    let r = Math.random() * total;
+    for (const [k, v] of entries) {
+      r -= v;
+      if (r <= 0) return k;
+    }
+    return entries[entries.length - 1][0];
+  };
+
   const pool = relatedPoolMap[primaryPos] || ['CM', 'AM'];
   const roll = Math.random();
 
   let mainPositions = [primaryPos];
   let subPositions = [];
 
-  if (roll < 0.10) {
-    // 万能ユーティリティ型 (10%): 本適性 3個
-    const shuffled = [...pool].sort(() => Math.random() - 0.5);
-    for (const p of shuffled) {
-      if (!mainPositions.includes(p) && mainPositions.length < 3) {
-        mainPositions.push(p);
+  if (demoModel && demoModel.countDist && demoModel.coProb) {
+    const p1 = Number(demoModel.countDist['1']) || 0.45;
+    const p2 = Number(demoModel.countDist['2']) || 0.38;
+    const targetMainCount = roll < p1 ? 1 : (roll < p1 + p2 ? 2 : 3);
+    while (mainPositions.length < targetMainCount) {
+      const picked = pickWeightedFromMap(demoModel.coProb, mainPositions);
+      if (!picked) break;
+      mainPositions.push(picked);
+    }
+    const subCount = mainPositions.length === 1 ? randInt(1, 2) : (Math.random() < 0.65 ? 1 : 2);
+    for (let i = 0; i < subCount; i++) {
+      const picked = pickWeightedFromMap(demoModel.coProb, [...mainPositions, ...subPositions]);
+      if (picked) {
+        subPositions.push(picked);
+      } else {
+        const fallback = pool.find(p => !mainPositions.includes(p) && !subPositions.includes(p));
+        if (fallback) subPositions.push(fallback);
       }
     }
-  } else if (roll < 0.60) {
-    // マルチ型 (50%): 本適性 2個
-    const secondCandidate = pool[randInt(0, pool.length - 1)];
-    if (!mainPositions.includes(secondCandidate)) {
-      mainPositions.push(secondCandidate);
-    }
   } else {
-    // 単一職型 (40%): 本適性 1個
-    // mainPositions は [primaryPos] のみ
-  }
-
-  // 薄適性（subPositions）: 本適性に含まれない候補から1〜2個付与
-  const remainingCandidates = pool.filter(p => !mainPositions.includes(p));
-  if (remainingCandidates.length > 0) {
-    const shuffledRem = [...remainingCandidates].sort(() => Math.random() - 0.5);
-    const subCount = randInt(1, Math.min(2, shuffledRem.length));
-    subPositions = shuffledRem.slice(0, subCount);
+    if (roll < 0.10) {
+      const shuffled = [...pool].sort(() => Math.random() - 0.5);
+      for (const p of shuffled) {
+        if (!mainPositions.includes(p) && mainPositions.length < 3) {
+          mainPositions.push(p);
+        }
+      }
+    } else if (roll < 0.60) {
+      const secondCandidate = pool[randInt(0, pool.length - 1)];
+      if (!mainPositions.includes(secondCandidate)) {
+        mainPositions.push(secondCandidate);
+      }
+    }
+    const remainingCandidates = pool.filter(p => !mainPositions.includes(p));
+    if (remainingCandidates.length > 0) {
+      const shuffledRem = [...remainingCandidates].sort(() => Math.random() - 0.5);
+      const subCount = randInt(1, Math.min(2, shuffledRem.length));
+      subPositions = shuffledRem.slice(0, subCount);
+    }
   }
 
   return {
@@ -1009,7 +1070,7 @@ function getEffectivePlayerRatingForSlot(p, slotPos) {
 /**
  * 選手の能力値と年齢に応じた週給（単位：£1K/週、£4K〜£250K/w）を算出
  */
-function calculatePlayerWage(pos, atk, def, sta, age) {
+function calculatePlayerWage(pos, atk, def, sta, age, divKey = null) {
   const ovr = getPlayerOverallRating({ pos, atk, def, sta });
   let baseWage;
   if (ovr <= 50) {
@@ -1026,12 +1087,40 @@ function calculatePlayerWage(pos, atk, def, sta, age) {
     baseWage = 185 + Math.pow(ovr - 86, 1.35) * 16.5;
   }
 
-  let ageFactor = 1.0;
-  if (age <= 20) ageFactor = 0.82;
-  else if (age >= 26 && age <= 29) ageFactor = 1.08;
-  else if (age >= 32) ageFactor = 0.92;
+  // 実データ統計モデル（PLAYER_DEMOGRAPHICS_MODEL.wageModel）による週給カーブ＆年齢非対称性ブレンド
+  const wModel = (typeof PLAYER_DEMOGRAPHICS_MODEL !== 'undefined' && PLAYER_DEMOGRAPHICS_MODEL && PLAYER_DEMOGRAPHICS_MODEL.wageModel)
+    ? PLAYER_DEMOGRAPHICS_MODEL.wageModel
+    : null;
 
-  const rounded = Math.round(baseWage * ageFactor);
+  let ageFactor = 1.0;
+  if (wModel && wModel.ageMult) {
+    const clampedAge = clamp(Math.round(age || 25), 17, 38);
+    const statAgeMult = wModel.ageMult[String(clampedAge)];
+    if (typeof statAgeMult === 'number' && statAgeMult > 0) {
+      ageFactor = statAgeMult;
+    }
+  } else {
+    if (age <= 20) ageFactor = 0.82;
+    else if (age >= 26 && age <= 29) ageFactor = 1.08;
+    else if (age >= 32) ageFactor = 0.92;
+  }
+
+  if (wModel && wModel.baseWageKByOvr) {
+    const clampedOvr = clamp(Math.round(ovr), 50, 94);
+    const statBase = wModel.baseWageKByOvr[String(clampedOvr)];
+    if (typeof statBase === 'number' && statBase > 0) {
+      // ゲーム内経済レンジを維持しつつ実測カーブの傾きを45%ブレンド
+      baseWage = baseWage * 0.55 + (statBase * 1.15) * 0.45;
+    }
+  }
+
+  let divFactor = 1.0;
+  if (divKey && wModel && wModel.divMult && typeof wModel.divMult[divKey] === 'number') {
+    // クラブ階層による給与水準差を穏やかに反映
+    divFactor = 0.60 + 0.40 * wModel.divMult[divKey];
+  }
+
+  const rounded = Math.round(baseWage * ageFactor * divFactor);
   return clamp(rounded, 1, 260);
 }
 
@@ -1510,6 +1599,14 @@ function generateRandomStaffName(nationality = null, usedNames = null) {
  */
 function generatePreferredFoot(pos) {
   const r = Math.random();
+  const footModel = (typeof PLAYER_DEMOGRAPHICS_MODEL !== 'undefined' && PLAYER_DEMOGRAPHICS_MODEL && PLAYER_DEMOGRAPHICS_MODEL.footByPos)
+    ? PLAYER_DEMOGRAPHICS_MODEL.footByPos[pos]
+    : null;
+  if (footModel && typeof footModel.Right === 'number' && typeof footModel.Left === 'number') {
+    if (r < footModel.Right) return 'Right';
+    if (r < footModel.Right + footModel.Left) return 'Left';
+    return 'Both';
+  }
   if (pos === 'RW') {
     if (r < 0.55) return 'Left';   // 左利き 55%
     if (r < 0.90) return 'Right';  // 右利き 35%
@@ -1527,9 +1624,20 @@ function generatePreferredFoot(pos) {
 }
 
 /**
- * ポジションに応じたリアルな身長（172〜195cm）を生成
+ * ポジションに応じたリアルな身長（実測正規分布ベース）を生成
  */
 function generatePlayerHeight(pos) {
+  const heightModel = (typeof PLAYER_DEMOGRAPHICS_MODEL !== 'undefined' && PLAYER_DEMOGRAPHICS_MODEL && PLAYER_DEMOGRAPHICS_MODEL.heightByPos)
+    ? (PLAYER_DEMOGRAPHICS_MODEL.heightByPos[pos] || PLAYER_DEMOGRAPHICS_MODEL.heightByPos.CM)
+    : null;
+  if (heightModel && typeof heightModel.mean === 'number' && typeof heightModel.std === 'number') {
+    // Box-Muller 法で実測平均・標準偏差の正規分布からサンプリング
+    const u1 = Math.max(1e-7, Math.random());
+    const u2 = Math.random();
+    const z = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+    const sampled = Math.round(heightModel.mean + z * heightModel.std);
+    return clamp(sampled, heightModel.min || 165, heightModel.max || 202);
+  }
   switch (pos) {
     case 'GK':
       return randInt(186, 195);
@@ -4206,6 +4314,19 @@ function computeStatGrowth(player, isPlayerClub = false, clubContext = null) {
   let dDef = randInt(defRange[0], defRange[1]);
   let dSta = randInt(staRange[0], staRange[1]);
 
+  // ポジション別の実測ピーク年齢・衰退速度係数（GK/CBは緩やか、WG/SBは30歳以降の低下が早い）
+  const ageProfileMap = (typeof PLAYER_DEMOGRAPHICS_MODEL !== 'undefined' && PLAYER_DEMOGRAPHICS_MODEL && PLAYER_DEMOGRAPHICS_MODEL.ageProfileByPos)
+    ? PLAYER_DEMOGRAPHICS_MODEL.ageProfileByPos
+    : null;
+  const posKeyForAge = player.primaryPosition || player.pos || 'CM';
+  const posAgeProf = ageProfileMap ? ageProfileMap[posKeyForAge] : null;
+  if (posAgeProf && typeof posAgeProf.declineMult === 'number' && age >= 30) {
+    const dm = posAgeProf.declineMult;
+    if (dAtk < 0) dAtk = Math.round(dAtk * dm);
+    if (dDef < 0) dDef = Math.round(dDef * dm);
+    if (dSta < 0) dSta = Math.round(dSta * dm);
+  }
+
   // 実戦出場・好成績ボーナス（試合に出て活躍した若手はさらに伸びる）
   if (age <= 23 && (player.appearances || 0) >= 20 && player.totalRating > 0) {
     const avgR = player.totalRating / player.appearances;
@@ -5106,6 +5227,73 @@ function rollInjurySeverityAndDetails(player, context = {}) {
   const source = context.source || 'match';
   const fatigue = player && typeof player.fatigue === 'number' ? player.fatigue : 30;
   const score = player ? ensurePlayerInjuryProneness(player) : 50;
+  const divKey = context.division || (typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1');
+  const divScaleMap = { d4: 0.35, d3: 0.55, d2: 0.80, d1: 1.0 };
+  const divScale = divScaleMap[divKey] || 1.0;
+
+  // 実データ疫学モデル（SEASON_OPS_MODEL.injuryModel）による部位別抽選＋対数正規離脱日数
+  const opsInj = (typeof SEASON_OPS_MODEL !== 'undefined' && SEASON_OPS_MODEL && SEASON_OPS_MODEL.injuryModel && Array.isArray(SEASON_OPS_MODEL.injuryModel.types))
+    ? SEASON_OPS_MODEL.injuryModel
+    : null;
+
+  if (opsInj && opsInj.types.length > 0) {
+    const pos = (player && (player.primaryPosition || player.pos)) || 'CM';
+    const age = (player && typeof player.age === 'number') ? player.age : 25;
+    const posMuscleMult = (opsInj.positionMuscleRisk && typeof opsInj.positionMuscleRisk[pos] === 'number')
+      ? opsInj.positionMuscleRisk[pos]
+      : 1.0;
+    const ageKey = age <= 22 ? 'under22' : (age <= 28 ? 'prime23_28' : (age <= 31 ? 'age29_31' : (age <= 34 ? 'age32_34' : 'age35Plus')));
+    const ageMult = (opsInj.ageRiskCurve && typeof opsInj.ageRiskCurve[ageKey] === 'number')
+      ? opsInj.ageRiskCurve[ageKey]
+      : 1.0;
+    const prevTypeId = (player && player.injuryHistory && player.injuryHistory.lastInjuryTypeId) || null;
+    const recurMult = Number(opsInj.recurrenceSameTypeMult) || 1.45;
+    const severeShift = context.isPreseason
+      ? 0.45
+      : (1.0 + Math.max(0, (fatigue - 50) * 0.012) + Math.max(0, (score - 55) * 0.010));
+
+    let totalW = 0;
+    const weighted = opsInj.types.map(t => {
+      let w = Math.max(0.005, Number(t.share) || 0.05);
+      if (t.isMuscle) w *= posMuscleMult * ageMult;
+      if (t.grade >= 3) w *= severeShift;
+      if (prevTypeId && prevTypeId === t.id) w *= recurMult;
+      totalW += w;
+      return { t, w };
+    });
+
+    let r = Math.random() * totalW;
+    let picked = weighted[0].t;
+    for (const item of weighted) {
+      r -= item.w;
+      if (r <= 0) { picked = item.t; break; }
+    }
+
+    // 対数正規分布から離脱日数をサンプリング（軽症が多く稀に長期化する現実の偏りを再現）
+    const u1 = Math.max(1e-7, Math.random());
+    const u2 = Math.random();
+    const z = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+    const rawDays = Math.round(Math.exp((picked.logMean || 2.5) + z * (picked.logStd || 0.42)));
+    const days = clamp(rawDays, picked.minDays || 3, picked.maxDays || 240);
+    const weeks = Math.max(1, Math.ceil(days / 7));
+    const specialistCostK = (picked.specialistBaseCostK || 0) > 0
+      ? Math.max(100, Math.round((picked.specialistBaseCostK * divScale) / 50) * 50)
+      : 0;
+
+    if (player && player.injuryHistory) {
+      player.injuryHistory.lastInjuryTypeId = picked.id;
+    }
+
+    return {
+      grade: picked.grade || 1,
+      label: picked.label || '軽傷',
+      diagnosis: picked.diagnosis || '負傷',
+      injuryTypeId: picked.id,
+      days,
+      weeks,
+      specialistCostK
+    };
+  }
 
   let weights = source === 'intl'
     ? [0.58, 0.34, 0.07, 0.01]
@@ -5147,9 +5335,6 @@ function rollInjurySeverityAndDetails(player, context = {}) {
   const diagList = def.diagnoses || ['負傷'];
   const diagnosis = diagList[randInt(0, diagList.length - 1)];
 
-  const divKey = context.division || (typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1');
-  const divScaleMap = { d4: 0.35, d3: 0.55, d2: 0.80, d1: 1.0 };
-  const divScale = divScaleMap[divKey] || 1.0;
   const specialistCostK = def.specialistBaseCostK > 0
     ? Math.max(100, Math.round((def.specialistBaseCostK * divScale) / 50) * 50)
     : 0;
@@ -5852,18 +6037,29 @@ function calculateProjectedMatchdayCommercial(club, options = {}) {
   const divMeta = typeof getDivisionMeta === 'function' ? getDivisionMeta(clubDiv) : null;
   const isLower = clubDiv !== 'd1';
   const matchType = options.matchType || `league_${clubDiv}`;
+  const attModel = (typeof SEASON_OPS_MODEL !== 'undefined' && SEASON_OPS_MODEL && SEASON_OPS_MODEL.attendanceModel)
+    ? SEASON_OPS_MODEL.attendanceModel
+    : null;
+  const divFill = (attModel && attModel.byDivision && attModel.byDivision[clubDiv] && typeof attModel.byDivision[clubDiv].baseFillRate === 'number')
+    ? attModel.byDivision[clubDiv].baseFillRate
+    : null;
   const matchBaseTurnoutMap = {
     preseason: 0.55,
-    league_d4: 0.58,
-    league_d3: 0.68,
-    league_d2: 0.78,
-    league_d1: 0.85,
-    league: divMeta ? divMeta.baseTurnout : (isLower ? 0.78 : 0.85),
+    league_d4: divFill && clubDiv === 'd4' ? (0.58 * 0.5 + divFill * 0.5) : 0.58,
+    league_d3: divFill && clubDiv === 'd3' ? (0.68 * 0.5 + divFill * 0.5) : 0.68,
+    league_d2: divFill && clubDiv === 'd2' ? (0.78 * 0.5 + divFill * 0.5) : 0.78,
+    league_d1: divFill && clubDiv === 'd1' ? (0.85 * 0.5 + divFill * 0.5) : 0.85,
+    league: divFill ? ((divMeta ? divMeta.baseTurnout : (isLower ? 0.78 : 0.85)) * 0.5 + divFill * 0.5) : (divMeta ? divMeta.baseTurnout : (isLower ? 0.78 : 0.85)),
     domestic: clubDiv === 'd4' ? 0.60 : (clubDiv === 'd3' ? 0.70 : 0.82),
     euroLeague: 0.90,
     euroPlayoff: 0.93
   };
-  const baseMatchTurnout = matchBaseTurnoutMap[matchType] || 0.85;
+  let baseMatchTurnout = matchBaseTurnoutMap[matchType] || 0.85;
+  if (attModel && attModel.contextMult) {
+    if (options.isMidweek) baseMatchTurnout *= (attModel.contextMult.midweek || 0.91);
+    else if (options.isWeekend) baseMatchTurnout *= (attModel.contextMult.weekend || 1.04);
+    if (options.isTitleOrRelegationRunIn) baseMatchTurnout *= (attModel.contextMult.titleOrRelegationRunIn || 1.08);
+  }
 
   let oppFactor = 1.0;
   let oppTurnoutBonus = 0;
@@ -6753,6 +6949,11 @@ function updateBoardConfidenceAfterMatch(club, compCategory, won, drawn) {
     else if (rank >= 17 || rank >= target + 8) delta -= 2;
     else if (rank >= target + 5) delta -= 1;
   }
+  // 監督実データ統計（短命任期率に基づくプレッシャー係数）を順位未達時の理事会信頼低下に穏やかに反映
+  if (delta < 0 && typeof MANAGER_PATTERN_MODEL !== 'undefined' && MANAGER_PATTERN_MODEL && MANAGER_PATTERN_MODEL.boardPressure) {
+    const pScale = Number(MANAGER_PATTERN_MODEL.boardPressure.sackingPressureScale) || 1.0;
+    delta = Math.round(delta * clamp(pScale, 0.9, 1.25));
+  }
   club.boardConfidence = clamp((club.boardConfidence ?? 75) + delta, 0, 100);
   if (club.isPlayer && club.boardConfidence >= 25 && gameState.pendingBoardCrisis) {
     gameState.pendingBoardCrisis = false;
@@ -6775,7 +6976,17 @@ function pickWeightedNationality(homeRatio = 0.48, homeNat = null, leagueProfile
   const natList = (typeof NATIONALITIES !== 'undefined' && Array.isArray(NATIONALITIES) && NATIONALITIES.length > 0)
     ? NATIONALITIES
     : ['England', 'France', 'Spain', 'Germany', 'Italy', 'Netherlands', 'Portugal', 'Brazil', 'Argentina', 'Belgium', 'Croatia', 'Japan'];
-  if (rng() < homeRatio) {
+
+  // 実データ統計（PLAYER_DEMOGRAPHICS_MODEL.nationalityByDiv）によるイングランド1〜4部の自国籍＆外国人比率参照
+  const divNatModel = (typeof PLAYER_DEMOGRAPHICS_MODEL !== 'undefined' && PLAYER_DEMOGRAPHICS_MODEL && PLAYER_DEMOGRAPHICS_MODEL.nationalityByDiv)
+    ? PLAYER_DEMOGRAPHICS_MODEL.nationalityByDiv
+    : null;
+  const divKeyMatch = (leagueProfileKey && divNatModel && divNatModel[leagueProfileKey]) ? leagueProfileKey : null;
+  const effectiveHomeRatio = (divKeyMatch && targetHome === 'England' && typeof divNatModel[divKeyMatch].homeRatio === 'number')
+    ? divNatModel[divKeyMatch].homeRatio
+    : homeRatio;
+
+  if (rng() < effectiveHomeRatio) {
     return targetHome;
   }
   const others = natList.filter(n => n !== targetHome);
@@ -6785,12 +6996,18 @@ function pickWeightedNationality(homeRatio = 0.48, homeNat = null, leagueProfile
   const profKey = leagueProfileKey || targetHome;
   const leagueProf = (typeof LEAGUE_NATIONALITY_PROFILES !== 'undefined' && profKey) ? LEAGUE_NATIONALITY_PROFILES[profKey] : null;
   const boosts = (leagueProf && leagueProf.foreignBoosts) ? leagueProf.foreignBoosts : {};
+  const statForeignWeights = (divKeyMatch && divNatModel[divKeyMatch].foreignWeights)
+    ? divNatModel[divKeyMatch].foreignWeights
+    : null;
 
   let totalWeight = 0;
   const weights = others.map(n => {
     const base = typeof baseWeights[n] === 'number' ? baseWeights[n] : 1;
     const mult = typeof boosts[n] === 'number' ? boosts[n] : 1;
-    const w = Math.max(0.05, base * mult);
+    const statW = (statForeignWeights && typeof statForeignWeights[n] === 'number')
+      ? statForeignWeights[n] * 25
+      : null;
+    const w = Math.max(0.05, statW !== null ? (base * 0.4 + statW * 0.6) * mult : base * mult);
     totalWeight += w;
     return w;
   });
