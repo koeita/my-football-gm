@@ -2867,13 +2867,22 @@ function findTransferTargetWithSeller(playerId) {
   }
 
   const d2Clubs = (gameState.competitions && gameState.competitions.championship && Array.isArray(gameState.competitions.championship.clubs))
-    ? gameState.competitions.championship.clubs
-    : [];
+    ? gameState.competitions.championship.clubs : [];
   for (const c of d2Clubs) {
     const p = (c.players || []).find(x => x.id === playerId);
-    if (p) {
-      return { player: p, sellerClub: c, category: 'ENG_D2', isFreeAgent: false, isEuroListed: false };
-    }
+    if (p) return { player: p, sellerClub: c, category: 'ENG_D2', isFreeAgent: false, isEuroListed: false };
+  }
+  const d3Clubs = (gameState.competitions && gameState.competitions.leagueOne && Array.isArray(gameState.competitions.leagueOne.clubs))
+    ? gameState.competitions.leagueOne.clubs : [];
+  for (const c of d3Clubs) {
+    const p = (c.players || []).find(x => x.id === playerId);
+    if (p) return { player: p, sellerClub: c, category: 'ENG_D3', isFreeAgent: false, isEuroListed: false };
+  }
+  const d4Clubs = (gameState.competitions && gameState.competitions.leagueTwo && Array.isArray(gameState.competitions.leagueTwo.clubs))
+    ? gameState.competitions.leagueTwo.clubs : [];
+  for (const c of d4Clubs) {
+    const p = (c.players || []).find(x => x.id === playerId);
+    if (p) return { player: p, sellerClub: c, category: 'ENG_D4', isFreeAgent: false, isEuroListed: false };
   }
 
   for (const c of getEuropeanCompetitionClubsWithPlayers()) {
@@ -3167,7 +3176,11 @@ function ensureValidSquadAndStarters(club, noticeLogs = null, options = null) {
     });
     const neededPos = neededSlot ? neededSlot.pos : 'CM';
 
+    const isGkNeeded = neededPos === 'GK';
     bench.sort((a, b) => {
+      const aIsGk = (a.primaryPosition || a.pos) === 'GK' ? 1 : 0;
+      const bIsGk = (b.primaryPosition || b.pos) === 'GK' ? 1 : 0;
+      if (aIsGk !== bIsGk) return isGkNeeded ? (bIsGk - aIsGk) : (aIsGk - bIsGk);
       const aInj = isSquadPlayerInjured(a) ? 1 : 0;
       const bInj = isSquadPlayerInjured(b) ? 1 : 0;
       if (aInj !== bInj) return aInj - bInj;
@@ -3454,7 +3467,7 @@ function calculateSlotPlayerScore(player, slotPos, compCategory = 'league', opti
     score -= 8000;
   }
   if (player.loanStatus && player.loanStatus.isLoanOut) {
-    score -= 8000;
+    score -= 20000;
   }
 
   // 2. GKとフィールドプレイヤーの明確な分離
@@ -3465,11 +3478,11 @@ function calculateSlotPlayerScore(player, slotPos, compCategory = 'league', opti
     if (isGkPlayer) {
       score += 1000;
     } else {
-      score -= 5000; // GK適性のない選手をGKに置かない
+      score -= 9500; // GK適性のない選手をGKに置かない
     }
   } else {
     if (isGkPlayer) {
-      score -= 5000; // GKをフィールドに置かない
+      score -= 9500; // GKをフィールドに置かない（出場停止/代表招集ペナルティより優先）
     }
   }
 
@@ -4421,6 +4434,20 @@ function ensurePlayerPotential(player) {
   }
 
   player.potentialCap = clamp(Math.round(cap), Math.max(45, curOvr), 96);
+  return player.potentialCap;
+}
+
+/**
+ * ポテンシャルランク変更後に potentialCap を再計算・同期する
+ */
+function syncPlayerPotentialCap(player, { preserveHigher = false } = {}) {
+  if (!player) return 75;
+  const prevCap = (typeof player.potentialCap === 'number' && Number.isFinite(player.potentialCap)) ? player.potentialCap : null;
+  delete player.potentialCap;
+  const nextCap = ensurePlayerPotential(player);
+  if (preserveHigher && prevCap !== null && prevCap > nextCap) {
+    player.potentialCap = prevCap;
+  }
   return player.potentialCap;
 }
 
@@ -6238,7 +6265,7 @@ function resolveClubSponsorBonusProfile(club) {
   }
   if (clubDiv === 'd2') {
     return {
-      bonus1Type: 'd2_top6',
+      bonus1Type: 'd2_top8',
       bonus1Label: 'D2 PO圏内',
       bonus2Type: 'd2_promote',
       bonus2Label: 'D1昇格',
@@ -6278,7 +6305,7 @@ function resolveClubSponsorBonusProfile(club) {
  */
 function isSponsorBonusConditionMet(bonusType, club, ctx = {}) {
   if (!bonusType || !club) return false;
-  const { d1Idx = -1, d2Idx = -1, d3Idx = -1, d4Idx = -1, ectQualifiedIds, euroQualifiedIds } = ctx;
+  const { d1Idx = -1, d2Idx = -1, d3Idx = -1, d4Idx = -1, ectQualifiedIds, euroQualifiedIds, d2PromotedIds, d3PromotedIds, d4PromotedIds } = ctx;
   switch (bonusType) {
     case 'ect_qualify':
       return Boolean(ectQualifiedIds && ectQualifiedIds.has(club.id));
@@ -6292,25 +6319,48 @@ function isSponsorBonusConditionMet(bonusType, club, ctx = {}) {
       return d1Idx >= 0 && d1Idx < 10;
     case 'd1_stay':
       return d1Idx >= 0 && d1Idx < 17;
+    case 'd2_top8':
     case 'd2_top6':
-      return d2Idx >= 0 && d2Idx < 6;
+      return d2Idx >= 0 && d2Idx < 8;
     case 'd2_promote':
-      return d2Idx >= 0 && d2Idx < 2;
+      return Boolean((d2PromotedIds && d2PromotedIds.has(club.id)) || (d2Idx >= 0 && d2Idx < 2));
     case 'd3_top6':
       return d3Idx >= 0 && d3Idx < 6;
     case 'd3_promote':
-      return d3Idx >= 0 && d3Idx < 2;
+      return Boolean((d3PromotedIds && d3PromotedIds.has(club.id)) || (d3Idx >= 0 && d3Idx < 2));
     case 'd4_top7':
       return d4Idx >= 0 && d4Idx < 7;
     case 'd4_promote':
-      return d4Idx >= 0 && d4Idx < 3;
+      return Boolean((d4PromotedIds && d4PromotedIds.has(club.id)) || (d4Idx >= 0 && d4Idx < 3));
     default:
       return false;
   }
 }
 
+function resolveSponsorSignedDivision(sp) {
+  if (!sp || typeof sp !== 'object') return 'd1';
+  if (sp.signedDivision && ['d1', 'd2', 'd3', 'd4'].includes(sp.signedDivision)) return sp.signedDivision;
+  const b1 = String(sp.bonus1Type || '');
+  const b2 = String(sp.bonus2Type || '');
+  if (b1.startsWith('d4_') || b2.startsWith('d4_')) return 'd4';
+  if (b1.startsWith('d3_') || b2.startsWith('d3_')) return 'd3';
+  if (b1.startsWith('d2_') || b2.startsWith('d2_')) return 'd2';
+  return 'd1';
+}
+
+function isSponsorRelegationPenaltyApplicable(sp, currentDiv = 'd1') {
+  if (!sp || !sp.relegationPenaltyPct) return false;
+  const rankMap = { d1: 1, d2: 2, d3: 3, d4: 4 };
+  const curRank = rankMap[currentDiv] || 1;
+  const signedRank = rankMap[resolveSponsorSignedDivision(sp)] || 1;
+  return curRank > signedRank;
+}
+
 function createSponsorContractFromTemplate(tpl, slotKey = 'chest', club = null) {
   if (!tpl) return null;
+  const signedDivision = tpl.signedDivision || (club
+    ? (club.isPlayer && typeof getPlayerDivision === 'function' ? getPlayerDivision() : (typeof getClubDivision === 'function' ? getClubDivision(club) : (club.division || 'd1')))
+    : 'd1');
   const fallbackProf = club ? resolveClubSponsorBonusProfile(club) : {
     bonus1Type: 'ect_qualify',
     bonus1Label: 'ECT出場',
@@ -6320,6 +6370,7 @@ function createSponsorContractFromTemplate(tpl, slotKey = 'chest', club = null) 
   return {
     id: tpl.id || `sp_${slotKey}_${Date.now()}`,
     slot: slotKey,
+    signedDivision,
     name: tpl.name,
     sector: tpl.sector || 'パートナー',
     style: tpl.style || 'balanced',
@@ -6351,10 +6402,15 @@ function getAllClubSponsorContracts(club) {
 function getClubTotalBaseSponsorIncome(club, isD2Club = false) {
   const slots = getAllClubSponsorContracts(club);
   if (slots.length === 0) return 0;
+  const currentDiv = (typeof isD2Club === 'string' && ['d1', 'd2', 'd3', 'd4'].includes(isD2Club))
+    ? isD2Club
+    : (isD2Club
+      ? (club && club.isPlayer && typeof getPlayerDivision === 'function' ? getPlayerDivision() : (club && typeof getClubDivision === 'function' ? getClubDivision(club) : ((club && club.division) || 'd2')))
+      : 'd1');
   let total = 0;
   for (const sp of slots) {
     let val = typeof sp.baseAnnual === 'number' ? sp.baseAnnual : 0;
-    if (isD2Club && sp.relegationPenaltyPct) {
+    if (isSponsorRelegationPenaltyApplicable(sp, currentDiv)) {
       val = Math.round(val * (1 - sp.relegationPenaltyPct / 100));
     }
     total += val;
@@ -6687,7 +6743,7 @@ function updateBoardConfidenceAfterMatch(club, compCategory, won, drawn) {
     else if (rank >= 17 || rank >= target + 8) delta -= 2;
     else if (rank >= target + 5) delta -= 1;
   }
-  club.boardConfidence = clamp((club.boardConfidence || 75) + delta, 0, 100);
+  club.boardConfidence = clamp((club.boardConfidence ?? 75) + delta, 0, 100);
   if (club.isPlayer && club.boardConfidence >= 25 && gameState.pendingBoardCrisis) {
     gameState.pendingBoardCrisis = false;
   }
@@ -6892,6 +6948,10 @@ function createYouthScoutProspect(regionDef, targetRole = 'ANY') {
   else if (sBonusRoll < 0.44) prospect.potential = 'A';
   else if (sBonusRoll < 0.84) prospect.potential = 'B';
   else prospect.potential = 'C';
+  prospect.potentialGrade = prospect.potential;
+  if (typeof syncPlayerPotentialCap === 'function') {
+    syncPlayerPotentialCap(prospect, { preserveHigher: false });
+  }
 
   prospect.scoutRegionName = regionDef.name;
   return prospect;

@@ -177,7 +177,7 @@
     const cid = String(club.id || '');
     if (cid.startsWith('l2_')) return 'd4';
     if (cid.startsWith('l1_')) return 'd3';
-    if (cid.startsWith('c') && cid !== 'c1' || club.tier === 'D2') return 'd2';
+    if (/^c\d{2,}$/.test(cid) || club.tier === 'D2') return 'd2';
     return 'd1';
   }
 

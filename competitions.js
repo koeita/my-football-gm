@@ -861,46 +861,46 @@ function initLowerDivisionLeague(divKey, compKey, defs, name, shortName, fullRos
     ? Boolean(fullRosterOverride)
     : (divKey === 'd2' ? (playerDiv === 'd1' || playerDiv === 'd2') : (playerDiv === divKey));
 
+  const initLightClubFields = (c) => {
+    const rawTeamOvr = typeof c.basePower === 'number' ? c.basePower : (divKey === 'd4' ? 53 : (divKey === 'd3' ? 61 : 68));
+    if (typeof c.funds !== 'number') {
+      c.funds = divKey === 'd4' ? Math.round((2000 + Math.max(0, rawTeamOvr - 50) * 350) / 100) * 100
+        : (divKey === 'd3' ? Math.round((4500 + Math.max(0, rawTeamOvr - 58) * 750) / 250) * 250
+          : Math.round((20000 + Math.max(0, rawTeamOvr - 66) * 2800) / 500) * 500);
+    }
+    if (typeof c.supporters !== 'number') {
+      c.supporters = divKey === 'd4' ? Math.round((2200 + Math.max(0, rawTeamOvr - 50) * 380) / 100) * 100
+        : (divKey === 'd3' ? Math.round((4800 + Math.max(0, rawTeamOvr - 58) * 650) / 250) * 250
+          : Math.round((10500 + Math.max(0, rawTeamOvr - 66) * 1125) / 500) * 500);
+    }
+    if (typeof c.boardConfidence !== 'number') c.boardConfidence = 75;
+    return c;
+  };
   if (!gameState.competitions[compKey]) {
     gameState.competitions[compKey] = {
-      name,
-      shortName,
-      currentWeek: 0,
+      name, shortName, currentWeek: 0,
       clubs: defs.map(c => {
-        const clubObj = {
-          ...c,
-          division: divKey,
-          played: 0,
-          won: 0,
-          drawn: 0,
-          lost: 0,
-          gf: 0,
-          ga: 0,
-          gd: 0,
-          pts: 0
-        };
+        const clubObj = initLightClubFields({ ...c, division: divKey, played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: 0, pts: 0 });
         return shouldFullRoster ? ensurePlayableClubStructure(clubObj, divKey) : clubObj;
       })
     };
   } else {
     gameState.competitions[compKey].currentWeek = 0;
     gameState.competitions[compKey].clubs.forEach(c => {
-      c.division = divKey;
-      c.played = 0;
-      c.won = 0;
-      c.drawn = 0;
-      c.lost = 0;
-      c.gf = 0;
-      c.ga = 0;
-      c.gd = 0;
-      c.pts = 0;
-      if (shouldFullRoster || (Array.isArray(c.players) && c.players.length >= 11)) {
-        ensurePlayableClubStructure(c, divKey);
-      }
+      c.division = divKey; c.played = 0; c.won = 0; c.drawn = 0; c.lost = 0; c.gf = 0; c.ga = 0; c.gd = 0; c.pts = 0;
+      initLightClubFields(c);
+      if (shouldFullRoster || (Array.isArray(c.players) && c.players.length >= 11)) ensurePlayableClubStructure(c, divKey);
     });
   }
-  if (typeof generateSeasonSchedule === 'function') {
-    gameState.competitions[compKey].schedule = generateSeasonSchedule(gameState.competitions[compKey].clubs);
+  const compClubs = gameState.competitions[compKey].clubs;
+  const clubIdSet = new Set(compClubs.map(c => c && c.id));
+  const canReusePlayerSchedule = (divKey === playerDiv) && Array.isArray(gameState.schedule) && gameState.schedule.length > 0
+    && Array.isArray(gameState.schedule[0]) && gameState.schedule[0].length > 0
+    && gameState.schedule[0].every(m => m && clubIdSet.has(m.homeId) && clubIdSet.has(m.awayId));
+  if (canReusePlayerSchedule) {
+    gameState.competitions[compKey].schedule = gameState.schedule;
+  } else if (typeof generateSeasonSchedule === 'function') {
+    gameState.competitions[compKey].schedule = generateSeasonSchedule(compClubs);
   }
 }
 
@@ -1036,7 +1036,9 @@ function advanceOtherDivisionsOnMatchday(dayOfWeek = 6, syncAllToEnd = false) {
       const pCur = gameState.currentWeek || 0;
       const d1Cur = gameState.clubs && gameState.clubs[0] ? (gameState.clubs[0].played || 0) : 0;
       const targetD1 = Math.min(38, Math.round((pCur / Math.max(1, pTotal)) * 38));
-      while ((gameState.clubs && gameState.clubs[0] ? (gameState.clubs[0].played || 0) : 38) < Math.max(d1Cur, targetD1)) {
+      let catchupGuardD1 = 0;
+      while ((gameState.clubs && gameState.clubs[0] ? (gameState.clubs[0].played || 0) : 38) < Math.max(d1Cur, targetD1) && catchupGuardD1 < 42) {
+        catchupGuardD1++;
         advanceFirstDivisionBackgroundWeek();
       }
       if (pCur >= pTotal) {
@@ -1074,7 +1076,9 @@ function advanceOtherDivisionsOnMatchday(dayOfWeek = 6, syncAllToEnd = false) {
         advanceLowerDivisionWeek(ld.key, ld.div);
       }
       const targetW = Math.min(maxW, Math.round((pCur / Math.max(1, pTotal)) * maxW));
-      while ((comp.currentWeek || 0) < targetW) {
+      let catchupGuardLower = 0;
+      while ((comp.currentWeek || 0) < targetW && catchupGuardLower < 50) {
+        catchupGuardLower++;
         advanceLowerDivisionWeek(ld.key, ld.div);
       }
     }
@@ -1866,22 +1870,22 @@ function injectCupMatchesIntoCalendar() {
           && (!targetDay.isCupMatchDay || (!playerHasEuro && (targetDay.cupCompType === 'euroLeaguePhase' || targetDay.cupCompType === 'euroPlayoff')));
 
         if (canPlaceAsPlayerCupDay) {
-          // プレイヤー不参加の欧州戦日が同じ日に入っていれば裏イベントへ退避して国内カップを優先
-          if (targetDay.isCupMatchDay) {
-            if (!Array.isArray(targetDay.backgroundEuroSlots)) targetDay.backgroundEuroSlots = [];
-            targetDay.backgroundEuroSlots.push({
-              cupCompType: targetDay.cupCompType,
-              cupRoundKey: targetDay.cupRoundKey || null,
-              cupLeg: targetDay.cupLeg || null,
-              euroMd: targetDay.euroMd || null
-            });
-          }
           const playerGapOk = !gameState.calendar.some(other => {
             if (!other || other.dayIndex === targetDay.dayIndex) return false;
             const otherIsPlayerMatch = other.isMatchDay || (other.isCupMatchDay && (other.cupCompType !== 'euroLeaguePhase' && other.cupCompType !== 'euroPlayoff' || playerHasEuro));
             return otherIsPlayerMatch && Math.abs(other.dayIndex - targetDay.dayIndex) < 3;
           });
           if (playerGapOk) {
+            // プレイヤー不参加の欧州戦日が同じ日に入っていれば、国内カップで上書きする直前に裏イベントへ退避
+            if (targetDay.isCupMatchDay) {
+              if (!Array.isArray(targetDay.backgroundEuroSlots)) targetDay.backgroundEuroSlots = [];
+              targetDay.backgroundEuroSlots.push({
+                cupCompType: targetDay.cupCompType,
+                cupRoundKey: targetDay.cupRoundKey || null,
+                cupLeg: targetDay.cupLeg || null,
+                euroMd: targetDay.euroMd || null
+              });
+            }
             targetDay.isCupMatchDay = true;
             targetDay.cupCompType = sc.compType;
             targetDay.cupRoundKey = sc.roundKey;
@@ -1909,7 +1913,7 @@ function injectCupMatchesIntoCalendar() {
 
     // 3部・4部限定カップ戦（EFT）スロットの注入
     const hasEftCup = Boolean(gameState.competitions && gameState.competitions.leagueTrophy && gameState.competitions.leagueTrophy.rounds);
-    const isEuroCompType = (t) => t === 'euroLeaguePhase' || t === 'euroPlayoff' || t === 'championsCup' || t === 'euroTrophy' || t === 'euroShield';
+    const isEuroCompType = (t) => t === 'euroLeaguePhase' || t === 'euroPlayoff' || t === 'championsCup' || t === 'europaCup' || t === 'conferenceCup';
     if (hasEftCup && Array.isArray(plannedEftSlots) && plannedEftSlots.length > 0) {
       plannedEftSlots.forEach(sc => {
         const targetDay = gameState.calendar[sc.dayIndex];
@@ -1920,21 +1924,21 @@ function injectCupMatchesIntoCalendar() {
           && !targetDay.summerTournamentBlocked
           && (!targetDay.isCupMatchDay || (!playerHasEuro && isEuroCompType(targetDay.cupCompType)));
         if (canPlaceAsPlayerEft) {
-          if (targetDay.isCupMatchDay) {
-            if (!Array.isArray(targetDay.backgroundEuroSlots)) targetDay.backgroundEuroSlots = [];
-            targetDay.backgroundEuroSlots.push({
-              cupCompType: targetDay.cupCompType,
-              cupRoundKey: targetDay.cupRoundKey || null,
-              cupLeg: targetDay.cupLeg || null,
-              euroMd: targetDay.euroMd || null
-            });
-          }
           const playerGapOk = !gameState.calendar.some(other => {
             if (!other || other.dayIndex === targetDay.dayIndex) return false;
             const otherIsPlayerMatch = other.isMatchDay || (other.isCupMatchDay && (!isEuroCompType(other.cupCompType) || playerHasEuro));
             return otherIsPlayerMatch && Math.abs(other.dayIndex - targetDay.dayIndex) < 3;
           });
           if (playerGapOk) {
+            if (targetDay.isCupMatchDay) {
+              if (!Array.isArray(targetDay.backgroundEuroSlots)) targetDay.backgroundEuroSlots = [];
+              targetDay.backgroundEuroSlots.push({
+                cupCompType: targetDay.cupCompType,
+                cupRoundKey: targetDay.cupRoundKey || null,
+                cupLeg: targetDay.cupLeg || null,
+                euroMd: targetDay.euroMd || null
+              });
+            }
             targetDay.isCupMatchDay = true;
             targetDay.cupCompType = 'leagueTrophy';
             targetDay.cupRoundKey = sc.roundKey;
@@ -2623,7 +2627,9 @@ function ensurePlayableClubStructure(club, divisionOverride = null) {
     maxAllowedOvr = 88;
   }
 
-  if (!Array.isArray(club.players) || club.players.length < 11) {
+  const hasIncompletePlaceholderRoster = Array.isArray(club.players) && club.players.length > 0
+    && club.players.some(p => p && (p._isMatchPlaceholder || typeof p.wage !== 'number' || typeof p.contractYears !== 'number'));
+  if (!Array.isArray(club.players) || club.players.length < 11 || hasIncompletePlaceholderRoster) {
     if (typeof createSquad === 'function') {
       const rules = typeof SQUAD_NATIONALITY_RULES !== 'undefined' ? SQUAD_NATIONALITY_RULES : null;
       const homeRatio = resolvedDiv === 'd4' ? 0.88 : (resolvedDiv === 'd3' ? 0.82 : (rules ? rules.D2_HOME_RATIO : 0.75));
@@ -2657,6 +2663,7 @@ function ensurePlayableClubStructure(club, divisionOverride = null) {
       club.supporters = Math.round((10500 + Math.max(0, rawTeamOvr - 66) * 1125) / 500) * 500;
     }
   }
+  if (typeof club.boardConfidence !== 'number') club.boardConfidence = 75;
   if (!club.formation) club.formation = '4-3-3';
   if (!club.tactic) club.tactic = 'counter';
   if (!club.manager && typeof MANAGERS_DATABASE !== 'undefined' && Array.isArray(MANAGERS_DATABASE) && MANAGERS_DATABASE.length > 0 && typeof createManager === 'function') {

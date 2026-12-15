@@ -105,5 +105,24 @@ class TestClubNamingAndMigration(unittest.TestCase):
         self.assertIn('migrateLegacyClubsData();', self.storage_js)
 
 
+    def test_batch1_storage_safety_and_slot_isolation(self):
+        """Batch 1 (F-01〜F-03): 旧セーブD3/D4補完破壊防止・スロット切替汚染防止・大容量保存時IDB完了後削除を検証"""
+        self.assertNotIn('gameState.competitions.leagueOne = initLeagueOne(', self.storage_js)
+        self.assertNotIn('gameState.competitions.leagueTwo = initLeagueTwo(', self.storage_js)
+        self.assertIn('initLeagueOne(false);', self.storage_js)
+        self.assertIn('initLeagueTwo(false);', self.storage_js)
+
+        self.assertIn('function resetGameStateForLoad()', self.storage_js)
+        load_start = self.storage_js.index('function loadGameFromStorage(')
+        reset_pos = self.storage_js.index('resetGameStateForLoad();', load_start)
+        assign_pos = self.storage_js.index('Object.assign(gameState, state);', load_start)
+        self.assertLess(reset_pos, assign_pos)
+
+        save_start = self.storage_js.index('if (hasIdb && (isLargeSave || __localStorageQuotaExceeded))')
+        save_block = self.storage_js[save_start:save_start + 700]
+        self.assertIn('writeSaveToIndexedDB(payload, slotId, null).then((ok) => {', save_block)
+        self.assertIn('if (ok)', save_block)
+        self.assertIn('localStorage.removeItem(slotKey)', save_block)
+
 if __name__ == '__main__':
     unittest.main()

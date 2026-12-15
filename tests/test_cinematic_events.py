@@ -147,5 +147,23 @@ console.log(JSON.stringify({ titleCases, objCases }));
             self.assertTrue(oc[k], f'{k} should be detected as tournament final')
 
 
+    def test_batch6_potential_cap_nt_winter_cinematic_and_number_modal(self):
+        """Batch 6 (F-19〜F-23): ユースpotentialCap同期・D2誤判定解消・冬大会スタメン保護・演出非再生時二重発火防止・背番号モーダルロックを検証"""
+        models_js = read_text('models.js')
+        nt_js = read_text('national-teams.js')
+        # F-19: syncPlayerPotentialCap 定義とスカウト・覚醒での呼び出し
+        self.assertIn('function syncPlayerPotentialCap(', models_js)
+        self.assertIn('syncPlayerPotentialCap(prospect', models_js)
+        self.assertIn('syncPlayerPotentialCap(youth', self.main_js)
+        # F-20: resolveClubDivisionKey の D2 判定が厳密な正規表現であること
+        self.assertIn('/^c\\d{2,}$/.test(cid)', nt_js)
+        self.assertNotIn("cid.startsWith('c') && cid !== 'c1'", nt_js)
+        # F-21: 冬大会開幕・閉幕時の optimizeClubStarters で isPlayer スキップ
+        self.assertGreaterEqual(self.main_js.count('if (club && club.isPlayer) continue;'), 2)
+        # F-22: big_match_kickoff で !playedKickCin の重複 finish() 呼び出しが存在しないこと
+        self.assertNotIn('if (!playedKickCin) finish();', self.match_js)
+        self.assertIn('!attemptedCommCin', self.main_js)
+        # F-23: openSinglePlayerNumberModal で重複append防止とモーダルロック連動
+        self.assertIn('if (!overlay.parentNode) document.body.appendChild(overlay);', self.main_js)
 if __name__ == '__main__':
     unittest.main()

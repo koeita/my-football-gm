@@ -802,9 +802,17 @@ function saveGameToStorage(force = false, targetSlot = null) {
 
     if (hasIdb && (isLargeSave || __localStorageQuotaExceeded)) {
       // 大容量時はJSON.stringify二重変換とlocalStorage溢れ試行をスキップし、IndexedDBへ直接保存してラグを回避
-      writeSaveToIndexedDB(payload, slotId, null);
+      // IDB書き込み完了前にlocalStorageを削除すると離脱時に消失するため、書き込み成功後にのみ削除する
+      const savedTs = payload.savedAt;
+      writeSaveToIndexedDB(payload, slotId, null).then((ok) => {
+        if (ok) {
+          const curCached = __idbCachedSavesBySlot[slotId];
+          if (!curCached || (curCached.savedAt || 0) >= savedTs) {
+            try { localStorage.removeItem(slotKey); } catch (_) {}
+          }
+        }
+      });
       purgeInactiveSlotsFromLocalStorage(slotId);
-      try { localStorage.removeItem(slotKey); } catch (_) {}
       if (__idbCachedSavesBySlot[slotId]) {
         autoSaveDirty = false;
         updateCareerRecordsFromCurrentState();
@@ -1137,6 +1145,144 @@ function migrateLegacyClubsData() {
   });
 }
 
+function resetGameStateForLoad() {
+  if (typeof gameState !== 'object' || !gameState) return;
+  if (gameState.calendarAdvanceTimer) {
+    clearInterval(gameState.calendarAdvanceTimer);
+    gameState.calendarAdvanceTimer = null;
+  }
+  for (const key of Object.keys(gameState)) {
+    delete gameState[key];
+  }
+  Object.assign(gameState, {
+    gmName: 'L. Vance',
+    selectedClubId: 'london_fc',
+    hasStartedOnce: false,
+    season: 1,
+    playerDivision: 'd1',
+    currentWeek: 0,
+    totalWeeks: 38,
+    isSeasonOver: false,
+    isGameOver: false,
+    isSimulating: false,
+    consecutiveDeficitSeasons: 0,
+    paidPayrollWeeks: 0,
+    managerDelegationEnabled: true,
+    pendingManagerCrisis: false,
+    lastSeasonStandingsOrder: null,
+    lastSeasonCupWinners: null,
+    activeTab: 'office',
+    clubs: [],
+    europeanMegaClubs: typeof EUROPEAN_MEGA_CLUBS !== 'undefined' ? [...EUROPEAN_MEGA_CLUBS] : [],
+    schedule: [],
+    calendar: [],
+    currentDayIndex: 0,
+    isAdvancingCalendar: false,
+    calendarAdvanceTimer: null,
+    dailyLogs: [],
+    lastWeekResults: [],
+    lastMatchTicker: null,
+    transferMarket: [],
+    euroTransferList: [],
+    youthCandidates: [],
+    activeYouthScouts: [],
+    youthScoutReports: [],
+    facilities: { stadium: 1, training: 1, scouting: 1 },
+    facilitiesVersion: 2,
+    facilityFeedback: '',
+    lastSettlement: null,
+    selectedPlayerId: null,
+    selectedSlotIndex: null,
+    profileModalPlayerId: null,
+    negotiationSession: null,
+    pendingMegaOffer: null,
+    incomingTransferOffer: null,
+    incomingOffers: [],
+    outgoingOffers: [],
+    offersSubtab: 'incoming',
+    targetShortlist: [],
+    preContractPlayers: [],
+    facilitiesSubtab: 'finance',
+    financeSubtab: 'overview',
+    teamSubtab: 'standings',
+    competitionStats: {},
+    statsCompView: 'league',
+    statsLeagueDivision: null,
+    statsDomesticCup: 'leagueCup',
+    statsEuroCup: null,
+    scheduleViewMode: 'calendar',
+    calendarViewYear: 2026,
+    calendarViewMonth: 8,
+    matchHistory: [],
+    marketSubtab: 'market',
+    marketFilter: {
+      category: 'ALL',
+      clubId: 'ALL',
+      position: 'ALL',
+      ageRange: 'ALL',
+      statusFilter: 'ALL',
+      sortKey: 'ovr-desc',
+      searchQuery: ''
+    },
+    scoutingIntel: {},
+    activeScoutAssignments: [],
+    installments: [],
+    sellOnRights: [],
+    intlBreakState: null,
+    calendarVersion: 2,
+    nationalTournamentHistory: [],
+    pendingBoardCrisis: false,
+    pendingDeadlineOffer: false,
+    deadlineDayState: null,
+    windowTransferRecap: { signings: [], departures: [] },
+    secretaryId: 'sec_claire',
+    secretaryContractSeason: 1,
+    inboxMessages: [],
+    newsFeed: [],
+    snsFeed: [],
+    snsUnreadCount: 0,
+    managerWishes: null,
+    officeCommTab: 'messages',
+    inboxCategoryFilter: 'ALL',
+    newsCategoryFilter: 'ALL',
+    snsCategoryFilter: 'ALL',
+    _notifiedSpecialMatchKey: null,
+    expandedMessageId: null,
+    expandedNewsId: null,
+    monthlyLedger: null,
+    monthlyReports: [],
+    monthlyGrowthLog: [],
+    pendingLineupConsultation: null,
+    gmLineupProposalMatchCount: 0,
+    trackedLineupProposals: [],
+    totalPlayerMatchesPlayed: 0,
+    lastConsultationMatchCount: 0,
+    consultationSeq: 0,
+    recentConsultedPlayerIds: [],
+    lastConflictCoachCategory: null,
+    pendingSponsorSlots: [],
+    sponsorDeadlineDayIndex: null,
+    sponsorWindowClosed: false,
+    pendingInitialStaffSetup: false,
+    pendingManagerRenewalDecision: false,
+    pendingCoachRenewalDecision: false,
+    pendingCommercialSetup: false,
+    lastIdentityCustomizedSeason: null,
+    commercialSubtab: 'stadium',
+    selectedStadiumPreviewId: null,
+    activeTicketSeatZone: null,
+    selectedCupRounds: {},
+    selectedEuroScheduleRound: {},
+    seasonAwardsHistory: [],
+    monthlyAwardsHistory: [],
+    monthlyPlayerBaseline: {},
+    clubHallOfFame: { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, titleRaceNewsSeason: null },
+    recordsSubtab: 'hall',
+    hallOfFameSortKey: 'goals',
+    selectedAwardSeason: null
+  });
+}
+
 function loadGameFromStorage(targetSlot = null) {
   const slotId = normalizeSaveSlotId(targetSlot || getActiveSaveSlot());
   const info = getSavedGameSummary(slotId);
@@ -1148,6 +1294,7 @@ function loadGameFromStorage(targetSlot = null) {
     if (typeof savedCounter === 'number') {
       playerIdCounter = savedCounter;
     }
+    resetGameStateForLoad();
     Object.assign(gameState, state);
     hydrateCompactedPlayersInState(gameState);
     if (!gameState.activeTab) gameState.activeTab = 'office';
@@ -1242,10 +1389,10 @@ function loadGameFromStorage(targetSlot = null) {
     } else {
       // 旧セーブ互換：3部・4部が存在しない場合は軽量ディビジョンとして初期補完
       if (!gameState.competitions.leagueOne && typeof initLeagueOne === 'function') {
-        gameState.competitions.leagueOne = initLeagueOne(false);
+        initLeagueOne(false);
       }
       if (!gameState.competitions.leagueTwo && typeof initLeagueTwo === 'function') {
-        gameState.competitions.leagueTwo = initLeagueTwo(false);
+        initLeagueTwo(false);
       }
       if (!gameState.competitions.leagueTrophy && typeof initLeagueTrophyCup === 'function') {
         initLeagueTrophyCup();

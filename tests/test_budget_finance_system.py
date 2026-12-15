@@ -1,3 +1,4 @@
+from pathlib import Path
 import os
 import re
 import unittest
@@ -157,5 +158,20 @@ class TestBudgetFinanceSystem(unittest.TestCase):
         self.assertIn('body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-container', self.css)
 
 
+    def test_batch5_finance_psr_sponsor_and_board_confidence(self):
+        """Batch 5 (F-15〜F-18): 今季欧州放映権分離・スポンサー降格ペナルティ厳密化・D2 PO8位＆PO昇格ボーナス・信頼度0バグ修正を検証"""
+        models_js = (Path(__file__).resolve().parent.parent / 'models.js').read_text(encoding='utf-8')
+        main_js = (Path(__file__).resolve().parent.parent / 'main.js').read_text(encoding='utf-8')
+        # F-15: 今季欧州放映権は collectEuroCompetitionTvParticipantSets([]) で来季ECT枠を混ぜない
+        self.assertIn('collectEuroCompetitionTvParticipantSets([])', main_js)
+        self.assertNotIn('collectEuroCompetitionTvParticipantSets(ectQualifiedIds)', main_js)
+        # F-16: signedDivision 記録と isSponsorRelegationPenaltyApplicable による降格ペナルティ判定
+        self.assertIn('function isSponsorRelegationPenaltyApplicable(', models_js)
+        self.assertIn('signedDivision,', models_js)
+        # F-17: D2 PO圏内は d2_top8（8位以内）、昇格ボーナスは d2PromotedIds/d3PromotedIds/d4PromotedIds を参照
+        self.assertIn("bonus1Type: 'd2_top8'", models_js)
+        self.assertIn('d2PromotedIds && d2PromotedIds.has(club.id)', models_js)
+        # F-18: boardConfidence ?? 75 で 0 からの爆回復を防止
+        self.assertIn('clamp((club.boardConfidence ?? 75) + delta, 0, 100)', models_js)
 if __name__ == '__main__':
     unittest.main()

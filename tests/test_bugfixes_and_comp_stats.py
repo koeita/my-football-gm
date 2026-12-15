@@ -76,5 +76,28 @@ class TestBugfixesAndCompStats(unittest.TestCase):
         self.assertIn("simulateAndRecordQuickMatchPlayerStats(compType,", self.comp_js)
 
 
+    def test_batch4_skip_deadline_negotiation_reset_and_mega_offer(self):
+        """Batch 4 (F-11〜F-14): 不出場カップスキップ消化・デッドライン24時停止・交渉決裂リセット・メガオファー整合性を検証"""
+        with open(os.path.join(ROOT_DIR, 'main.js'), 'r', encoding='utf-8') as f:
+            main_js = f.read()
+        # F-11: advanceOneSkipDay でカップ戦日は常に playCurrentCupMatchday(true) を呼ぶ
+        skip_start = main_js.index('function advanceOneSkipDay(')
+        skip_block = main_js[skip_start:skip_start + 1200]
+        self.assertIn('playCurrentCupMatchday(true);', skip_block)
+        self.assertNotIn('if (mInfo && !mInfo.played)', skip_block)
+        # F-12: advanceDeadlineHour の24:00閉幕時に !skipRender なら true を返して同クリック翌日進行を防ぐ
+        dl_start = main_js.index('function advanceDeadlineHour(')
+        dl_block = main_js[dl_start:dl_start + 2200]
+        self.assertIn('if (!skipRender) {', dl_block)
+        self.assertIn('return true;', dl_block)
+        # F-13: resetAllNegotiationFailedFlags が定義され閉幕時・新季開始時に呼ばれる
+        self.assertIn('function resetAllNegotiationFailedFlags()', main_js)
+        self.assertGreaterEqual(main_js.count('resetAllNegotiationFailedFlags()'), 3)
+        # F-14: acceptPendingMegaOffer が validatePlayerDeparture・completeIncomingSaleToBuyer・退団演出を呼ぶ
+        mega_start = main_js.index('function acceptPendingMegaOffer(')
+        mega_block = main_js[mega_start:mega_start + 4500]
+        self.assertIn('validatePlayerDeparture(playerClub, target', mega_block)
+        self.assertIn('completeIncomingSaleToBuyer(playerClub, target, resolvedBuyerId', mega_block)
+        self.assertIn('triggerPlayerDepartureCinematic(', mega_block)
 if __name__ == '__main__':
     unittest.main()

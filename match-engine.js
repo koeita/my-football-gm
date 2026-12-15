@@ -1753,20 +1753,22 @@ function playCurrentMatchday(skipAnimation = false, quickSummary = false) {
     applyManagerPreMatchDelegation(pClubForMatch, true);
   }
 
+  // 当日オブジェクトを消化済みに更新（観戦モーダル起動時オートセーブでの1節ズレを防止）
+  currentDay.played = true;
+
   // 試合シミュレーションを実行
   playNextMatchweek(skipAnimation, quickSummary);
 
-  // 同日の他ディビジョン試合をキックオフ時に同時進行
-  if (typeof advanceOtherDivisionsOnMatchday === 'function') {
-    advanceOtherDivisionsOnMatchday(currentDay.dayOfWeek, false);
-  } else if (typeof isPlayerInSecondDivision === 'function' && isPlayerInSecondDivision()) {
-    if (typeof advanceFirstDivisionBackgroundWeek === 'function') advanceFirstDivisionBackgroundWeek();
-  } else if (typeof advanceChampionshipWeek === 'function') {
-    advanceChampionshipWeek();
+  // 同日の他ディビジョン試合を同時進行（最終節スキップ等で既にシーズン終了済みの場合は二重進行しない）
+  if (!gameState.isSeasonOver) {
+    if (typeof advanceOtherDivisionsOnMatchday === 'function') {
+      advanceOtherDivisionsOnMatchday(currentDay.dayOfWeek, false);
+    } else if (typeof isPlayerInSecondDivision === 'function' && isPlayerInSecondDivision()) {
+      if (typeof advanceFirstDivisionBackgroundWeek === 'function') advanceFirstDivisionBackgroundWeek();
+    } else if (typeof advanceChampionshipWeek === 'function') {
+      advanceChampionshipWeek();
+    }
   }
-
-  // 当日オブジェクトを消化済みに更新
-  currentDay.played = true;
 
   // 試合結果を日報ミニログに記録
   const playerMatch = gameState.lastWeekResults ? gameState.lastWeekResults.find(r => r.isPlayerMatch) : null;
@@ -3096,6 +3098,10 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
       handlePlayerMatchCompleted(playerMatchData, { suppressModal: true, isSeasonClosing: canEndSeasonNow });
     }
     if (canEndSeasonNow) {
+      if (typeof advanceOtherDivisionsOnMatchday === 'function') {
+        const curDayForSync = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
+        advanceOtherDivisionsOnMatchday(curDayForSync ? curDayForSync.dayOfWeek : 6, true);
+      }
       processSeasonEnd(true);
     }
     if (!(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
@@ -3642,6 +3648,13 @@ function ensureClubStartersForMatch(club) {
     });
   }
 
+  const preCid = String(targetClub.id || '');
+  const preIsForeignEuro = typeof isForeignEuroClub === 'function'
+    ? isForeignEuroClub(targetClub)
+    : Boolean((targetClub.country && targetClub.country !== 'ENG') || /^[a-z]{2}\d+$/.test(preCid));
+  if (!preIsForeignEuro && (!Array.isArray(targetClub.players) || targetClub.players.length < 11) && typeof ensurePlayableClubStructure === 'function') {
+    ensurePlayableClubStructure(targetClub);
+  }
   if (targetClub.players && targetClub.players.length >= 11) {
     if (typeof ensureValidSquadAndStarters === 'function' && targetClub.isPlayer) {
       ensureValidSquadAndStarters(targetClub);
@@ -3737,12 +3750,22 @@ function ensureClubStartersForMatch(club) {
         atk: Math.round(baseP + offset),
         def: Math.round(baseP - offset),
         sta: 90,
+        wage: typeof calculatePlayerWage === 'function' ? calculatePlayerWage(pos, Math.round(baseP + offset), Math.round(baseP - offset), 90, age) : Math.max(5, Math.round(baseP * 0.6)),
+        salary: (typeof calculatePlayerWage === 'function' ? calculatePlayerWage(pos, Math.round(baseP + offset), Math.round(baseP - offset), 90, age) : Math.max(5, Math.round(baseP * 0.6))) * 52,
+        contractYears: 2 + ((seedBase + idx) % 3),
+        fatigue: 0,
+        injuryDays: 0,
+        injuryWeeks: 0,
+        isRetired: false,
         isStarter: true,
         slotIndex: idx,
         appearances: 0,
         goals: 0,
         assists: 0,
-        lastMatchRating: 6.7
+        totalRating: 0,
+        careerStats: { appearances: 0, goals: 0, assists: 0 },
+        lastMatchRating: 6.7,
+        _isMatchPlaceholder: true
       };
       if (isForeignClub && curW > 0 && typeof applyInitialEuropeanDomesticStats === 'function') {
         applyInitialEuropeanDomesticStats(newPlayer, curW);
@@ -6406,7 +6429,7 @@ function playBigMatchKickoffCinematicIfNeeded(matchData, homeClub, awayClub, onD
     const homeSponsors = (typeof getClubActiveSponsorNamesFor3d === 'function' && homeClub)
       ? getClubActiveSponsorNamesFor3d(homeClub)
       : [];
-    const playedKickCin = CinematicOverlay.enqueue({
+    CinematicOverlay.enqueue({
       type: 'big_match_kickoff',
       tier: 'major',
       theme: sfKick.theme || 'gold',
@@ -6423,7 +6446,6 @@ function playBigMatchKickoffCinematicIfNeeded(matchData, homeClub, awayClub, onD
       sfx: 'sfx_applause',
       durationMs: 2800
     }, finish);
-    if (!playedKickCin) finish();
     return;
   }
   finish();
