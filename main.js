@@ -16192,8 +16192,9 @@ function renderShortlist() {
     const fee = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(p) : calculateTransferFee(p);
     const isBargain = p.contractYears === 1;
     const isPreContracted = Array.isArray(gameState.preContractPlayers) && gameState.preContractPlayers.some(x => x.id === p.id);
+    const isFree = Boolean(p.isFreeAgent || !ctx.club);
     const preContractBadge = isPreContracted ? '<span class="sub-badge badge-precontract">内定済</span>' : '';
-    const freeBadge = p.isFreeAgent ? '<span class="sub-badge badge-free">無所属</span>' : '';
+    const freeBadge = isFree ? '<span class="sub-badge badge-free">無所属</span>' : '';
     const bargainBadge = isBargain ? '<span class="sub-badge badge-bargain">契約最終年</span>' : '';
     const failedBadge = p.negotiationFailed ? '<span class="sub-badge badge-refused">交渉決裂済</span>' : '';
 
