@@ -32896,15 +32896,31 @@ button.hof-record-name {
 /* ==========================================
    GM選手起用提案モーダル（DESIGN.md フラット仕様）
    ========================================== */
-.gm-prop-modal-card {
+#gm-lineup-proposal-modal .gm-prop-modal-card {
   max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  height: min(560px, 85vh) !important;
+}
+
+#gm-lineup-proposal-modal .info-popup-header {
+  flex-shrink: 0;
 }
 
 .gm-prop-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 0;
-  padding: 6px 14px 14px;
+  padding: 4px 14px 12px;
+}
+
+@media (max-width: 768px) {
+  #gm-lineup-proposal-modal .gm-prop-modal-card {
+    height: min(580px, calc(100dvh - max(var(--safe-top), 44px))) !important;
+  }
 }
 
 .gm-prop-mode-tabs {
@@ -32941,8 +32957,8 @@ button.hof-record-name {
 .gm-prop-form-row {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 10px 0;
+  gap: 5px;
+  padding: 8px 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -33004,6 +33020,7 @@ button.hof-record-name {
 .gm-prop-compare-box {
   display: flex;
   flex-direction: column;
+  min-height: 128px;
 }
 
 .gm-prop-compare-row {
@@ -33011,7 +33028,7 @@ button.hof-record-name {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 0;
+  padding: 7px 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   font-size: 12px;
 }
@@ -33059,10 +33076,11 @@ button.hof-record-name {
 
 .gm-prop-likelihood-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 8px;
+  min-height: 46px;
+  padding: 8px 8px;
   margin-top: 4px;
   background: #161a1e;
   border-left: 3px solid var(--text-muted);
@@ -33109,6 +33127,7 @@ button.hof-record-name {
 }
 
 .gm-prop-submit-row {
+  margin-top: auto;
   padding-top: 12px;
 }
 

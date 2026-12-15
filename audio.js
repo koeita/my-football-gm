@@ -234,6 +234,36 @@ const SoundEngine = (() => {
     return typeof isFastForwardingSeason !== 'undefined' && Boolean(isFastForwardingSeason);
   }
 
+  function needsContextResume(ctx) {
+    return Boolean(ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted'));
+  }
+
+  /**
+   * iOS Safari（17+）でマナーモード中もWeb Audio再生を許可するため playback セッションを設定
+   */
+  function ensurePlaybackAudioSession() {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.audioSession && state.settings.soundEnabled) {
+        if (navigator.audioSession.type !== 'playback') {
+          navigator.audioSession.type = 'playback';
+        }
+      }
+    } catch (e) {}
+  }
+
+  function ensureCurrentSceneLoopRunning() {
+    if (!state.unlocked || state.pausedByBackground || !state.settings.soundEnabled) return;
+    const trackKey = SCENE_TO_TRACK[state.currentScene] || null;
+    if (!trackKey) return;
+    if (!state.currentTrackKey || (!state.activeLoopNode && !state.activeLoopAudio && !state.inflightLoads[trackKey])) {
+      startTrackCrossfade(trackKey);
+    } else if (state.activeLoopAudio && state.activeLoopAudio.paused && !state.activeLoopNode) {
+      state.activeLoopFadeFactor = 1.0;
+      applyTrackVolumes();
+      safePlayElement(state.activeLoopAudio, state.currentTrackKey, false);
+    }
+  }
+
   function ensureAudioContext() {
     if (state.audioCtx) return state.audioCtx;
     if (typeof window === 'undefined') return null;
@@ -249,6 +279,14 @@ const SoundEngine = (() => {
       }
     }
     state.fallbackCtx = state.audioCtx;
+    if (typeof state.audioCtx.addEventListener === 'function') {
+      state.audioCtx.addEventListener('statechange', () => {
+        if (state.audioCtx && state.audioCtx.state === 'running' && state.unlocked && !state.pausedByBackground) {
+          applyTrackVolumes();
+          ensureCurrentSceneLoopRunning();
+        }
+      });
+    }
     ensureMixerNodes(state.audioCtx);
     return state.audioCtx;
   }
@@ -409,7 +447,13 @@ const SoundEngine = (() => {
     state.seGainTarget = Number(seFactor.toFixed(4));
     state.effectiveBgmFactor = Number((masterFactor * bgmFactor).toFixed(4));
     state.effectiveSeFactor = Number((masterFactor * seFactor).toFixed(4));
+    if (state.settings.soundEnabled) {
+      ensurePlaybackAudioSession();
+    }
     applyTrackVolumes();
+    if (state.settings.soundEnabled && state.unlocked && !state.pausedByBackground) {
+      ensureCurrentSceneLoopRunning();
+    }
   }
 
   function getChannelScale(channel) {
@@ -524,7 +568,7 @@ const SoundEngine = (() => {
     try {
       const ctx = ensureAudioContext();
       if (!ctx) return;
-      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      if (needsContextResume(ctx)) ctx.resume().catch(() => {});
 
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
@@ -605,7 +649,7 @@ const SoundEngine = (() => {
     const ctx = ensureAudioContext();
     if (!def || !buf || !ctx || !ensureMixerNodes(ctx)) return false;
     try {
-      if (ctx.state === 'suspended' && state.unlocked && !state.pausedByBackground) {
+      if (needsContextResume(ctx) && state.unlocked && !state.pausedByBackground) {
         ctx.resume().catch(() => {});
       }
       const now = ctx.currentTime;
@@ -1054,7 +1098,7 @@ const SoundEngine = (() => {
     const ctx = ensureAudioContext();
     if (!buf || !ctx || !ensureMixerNodes(ctx) || state.pausedByBackground) return false;
     try {
-      if (ctx.state === 'suspended') {
+      if (needsContextResume(ctx)) {
         ctx.resume().catch(() => {});
       }
       const offsetSec = clampNum(def.trimStartSec || 0, 0, Math.max(0, buf.duration - 0.03));
@@ -1184,11 +1228,19 @@ const SoundEngine = (() => {
   function unlock() {
     const wasUnlocked = state.unlocked;
     state.unlocked = true;
+    ensurePlaybackAudioSession();
     const ctx = ensureAudioContext();
-    if (ctx && ctx.state === 'suspended' && typeof ctx.resume === 'function') {
-      ctx.resume().catch(() => {});
+    const wasSuspendedOrInterrupted = needsContextResume(ctx);
+
+    if (ctx && wasSuspendedOrInterrupted && typeof ctx.resume === 'function') {
+      ctx.resume().then(() => {
+        if (!state.pausedByBackground) {
+          applyTrackVolumes();
+          ensureCurrentSceneLoopRunning();
+        }
+      }).catch(() => {});
     }
-    if (!wasUnlocked) {
+    if (!wasUnlocked || wasSuspendedOrInterrupted) {
       if (ctx) {
         try {
           const silentBuf = ctx.createBuffer(1, 1, ctx.sampleRate || 44100);
@@ -1198,18 +1250,18 @@ const SoundEngine = (() => {
           src.start(0);
         } catch (e) {}
       }
+    }
+    if (!wasUnlocked) {
       Object.keys(state.rawBuffers).forEach(k => decodeBufferIfPossible(k));
       syncFromSettings();
-      const trackKey = SCENE_TO_TRACK[state.currentScene] || null;
-      if (trackKey && (!state.currentTrackKey || (!state.activeLoopNode && !state.activeLoopAudio))) {
-        startTrackCrossfade(trackKey);
-      } else if (state.activeLoopAudio && !state.pausedByBackground && state.settings.soundEnabled && state.activeLoopAudio.paused) {
-        state.activeLoopFadeFactor = 1.0;
-        applyTrackVolumes();
-        safePlayElement(state.activeLoopAudio, state.currentTrackKey, false);
+      ensureCurrentSceneLoopRunning();
+    } else {
+      if (Object.keys(state.rawBuffers).length > 0) {
+        Object.keys(state.rawBuffers).forEach(k => decodeBufferIfPossible(k));
       }
-    } else if (Object.keys(state.rawBuffers).length > 0) {
-      Object.keys(state.rawBuffers).forEach(k => decodeBufferIfPossible(k));
+      if (!state.pausedByBackground && state.settings.soundEnabled) {
+        ensureCurrentSceneLoopRunning();
+      }
     }
   }
 
@@ -1228,8 +1280,12 @@ const SoundEngine = (() => {
 
   function handleForegroundResume() {
     state.pausedByBackground = false;
-    if (state.unlocked && state.settings.soundEnabled && state.audioCtx && state.audioCtx.state === 'suspended') {
-      state.audioCtx.resume().catch(() => {});
+    ensurePlaybackAudioSession();
+    if (state.unlocked && state.settings.soundEnabled && needsContextResume(state.audioCtx)) {
+      state.audioCtx.resume().then(() => {
+        applyTrackVolumes();
+        ensureCurrentSceneLoopRunning();
+      }).catch(() => {});
     }
     applyTrackVolumes();
   }
@@ -1268,11 +1324,15 @@ const SoundEngine = (() => {
     if (typeof document === 'undefined' || document._hasAudioUiDelegation) return;
     document._hasAudioUiDelegation = true;
 
-    const handleFirstGesture = () => {
-      unlock();
+    const handleUserGesture = () => {
+      if (!state.unlocked || needsContextResume(state.audioCtx)) {
+        unlock();
+      }
     };
-    document.addEventListener('pointerdown', handleFirstGesture, { capture: true, passive: true });
-    document.addEventListener('keydown', handleFirstGesture, { capture: true, passive: true });
+    document.addEventListener('pointerdown', handleUserGesture, { capture: true, passive: true });
+    document.addEventListener('touchstart', handleUserGesture, { capture: true, passive: true });
+    document.addEventListener('touchend', handleUserGesture, { capture: true, passive: true });
+    document.addEventListener('keydown', handleUserGesture, { capture: true, passive: true });
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) handleBackgroundPause();
@@ -1281,7 +1341,7 @@ const SoundEngine = (() => {
     window.addEventListener('pagehide', handleBackgroundPause);
 
     document.addEventListener('click', (e) => {
-      if (!state.unlocked) unlock();
+      if (!state.unlocked || needsContextResume(state.audioCtx)) unlock();
       const target = e.target && e.target.closest
         ? e.target.closest('button, [role="button"], .clickable-player-name, .gm-duty-row')
         : null;
