@@ -15556,6 +15556,122 @@ function renderTacticsOverview() {
   }
 }
 
+let _rosterSortState = { col: 'pos', dir: 'asc' };
+
+const SQUAD_TABLE_POS_ORDER = {
+  GK: 0, CB: 1, LB: 2, RB: 3, LWB: 4, RWB: 5, SB: 5, DF: 5,
+  DM: 6, CM: 7, LM: 8, RM: 9, SM: 9, AM: 10, MF: 10,
+  LW: 11, RW: 12, WG: 12, CF: 13, ST: 14, FW: 14
+};
+
+const SQUAD_TABLE_DEFAULT_DIR = {
+  pos: 'asc',
+  name: 'asc',
+  age: 'asc',
+  ovr: 'desc',
+  apps: 'desc',
+  goals: 'desc',
+  rating: 'desc',
+  fatigue: 'desc',
+  morale: 'desc',
+  form: 'desc',
+  contract: 'asc',
+  val: 'desc',
+  wage: 'desc'
+};
+
+function _toggleSquadSortState(currentState, col) {
+  if (!col) return currentState;
+  if (currentState && currentState.col === col) {
+    return { col, dir: currentState.dir === 'asc' ? 'desc' : 'asc' };
+  }
+  return { col, dir: SQUAD_TABLE_DEFAULT_DIR[col] || 'desc' };
+}
+
+function _sortSquadPlayersList(players, sortState, opts = {}) {
+  const col = (sortState && sortState.col) || 'pos';
+  const dir = (sortState && sortState.dir) || 'asc';
+  const mult = dir === 'asc' ? 1 : -1;
+  const ovrFn = typeof opts.ovrFn === 'function' ? opts.ovrFn : (p => getPlayerOverallRating(p));
+  const preferStarters = Boolean(opts.preferStartersInPos);
+
+  return [...(players || [])].sort((a, b) => {
+    let cmp = 0;
+    if (col === 'pos') {
+      const pa = SQUAD_TABLE_POS_ORDER[a.primaryPosition || a.pos] ?? 99;
+      const pb = SQUAD_TABLE_POS_ORDER[b.primaryPosition || b.pos] ?? 99;
+      if (pa !== pb) return (pa - pb) * mult;
+      if (preferStarters && a.isStarter !== b.isStarter) return a.isStarter ? -1 : 1;
+      return ovrFn(b) - ovrFn(a);
+    }
+    if (col === 'name') {
+      cmp = String(a.name || '').localeCompare(String(b.name || ''), 'en');
+    } else if (col === 'age') {
+      cmp = (a.age || 22) - (b.age || 22);
+    } else if (col === 'ovr') {
+      cmp = ovrFn(a) - ovrFn(b);
+    } else if (col === 'apps') {
+      cmp = (a.appearances || 0) - (b.appearances || 0);
+    } else if (col === 'goals') {
+      cmp = (a.goals || 0) - (b.goals || 0);
+    } else if (col === 'rating') {
+      const ra = (a.appearances > 0 && typeof a.totalRating === 'number' && a.totalRating > 0) ? (a.totalRating / a.appearances) : null;
+      const rb = (b.appearances > 0 && typeof b.totalRating === 'number' && b.totalRating > 0) ? (b.totalRating / b.appearances) : null;
+      if (ra === null && rb === null) cmp = 0;
+      else if (ra === null) return 1;
+      else if (rb === null) return -1;
+      else cmp = ra - rb;
+    } else if (col === 'fatigue') {
+      const fa = typeof getPlayerFatigue === 'function' ? getPlayerFatigue(a) : (a.fatigue || 0);
+      const fb = typeof getPlayerFatigue === 'function' ? getPlayerFatigue(b) : (b.fatigue || 0);
+      cmp = fa - fb;
+    } else if (col === 'morale') {
+      const ma = typeof getPlayerMoraleStatus === 'function' ? getPlayerMoraleStatus(a).val : (a.morale ?? 75);
+      const mb = typeof getPlayerMoraleStatus === 'function' ? getPlayerMoraleStatus(b).val : (b.morale ?? 75);
+      cmp = ma - mb;
+    } else if (col === 'form') {
+      const fa = typeof getPlayerFormValue === 'function' ? getPlayerFormValue(a) : (a.form ?? 50);
+      const fb = typeof getPlayerFormValue === 'function' ? getPlayerFormValue(b) : (b.form ?? 50);
+      cmp = fa - fb;
+    } else if (col === 'contract') {
+      const ca = (a.loanStatus && a.loanStatus.isLoan) ? 99 : (a.contractYears ?? 2);
+      const cb = (b.loanStatus && b.loanStatus.isLoan) ? 99 : (b.contractYears ?? 2);
+      cmp = ca - cb;
+    } else if (col === 'val') {
+      const va = typeof calculatePlayerMarketValue === 'function' ? (calculatePlayerMarketValue(a) || 0) : 0;
+      const vb = typeof calculatePlayerMarketValue === 'function' ? (calculatePlayerMarketValue(b) || 0) : 0;
+      cmp = va - vb;
+    } else if (col === 'wage') {
+      const wa = a.wage || (a.salary ? Math.round(a.salary / 52) : 0);
+      const wb = b.wage || (b.salary ? Math.round(b.salary / 52) : 0);
+      cmp = wa - wb;
+    }
+
+    if (cmp !== 0) return cmp * mult;
+    const ovrDiff = ovrFn(b) - ovrFn(a);
+    if (ovrDiff !== 0) return ovrDiff;
+    return (a.age || 22) - (b.age || 22);
+  });
+}
+
+function _syncSquadSortHeaderLabels(tableEl, sortState, attrName) {
+  if (!tableEl || !sortState) return;
+  tableEl.querySelectorAll(`thead th[${attrName}]`).forEach(th => {
+    const col = th.getAttribute(attrName);
+    if (!th.dataset.baseLabel) {
+      th.dataset.baseLabel = th.textContent.replace(/[▲▼\s]+$/g, '');
+    }
+    const baseLabel = th.dataset.baseLabel;
+    if (sortState.col === col) {
+      th.classList.add('is-sorted');
+      th.textContent = `${baseLabel} ${sortState.dir === 'asc' ? '▲' : '▼'}`;
+    } else {
+      th.classList.remove('is-sorted');
+      th.textContent = baseLabel;
+    }
+  });
+}
+
 /**
  * 自チーム登録選手一覧の描画（9ポジション順ソート、メイン100%/サブ92%/適性外80%、契約延長ボタン含む）
  */
@@ -15663,13 +15779,22 @@ function renderRoster() {
   }
   const gkCount = activeRosterPlayers.filter(p => p.pos === 'GK').length;
 
-  const sortedPlayers = [...activeRosterPlayers].sort((a, b) => {
-    const orderA = POS_DISPLAY_ORDER[a.pos] || 99;
-    const orderB = POS_DISPLAY_ORDER[b.pos] || 99;
-    if (orderA !== orderB) return orderA - orderB;
-    if (a.isStarter !== b.isStarter) return a.isStarter ? -1 : 1;
-    return getPlayerOverallRating(b) - getPlayerOverallRating(a);
-  });
+  const sortedPlayers = _sortSquadPlayersList(activeRosterPlayers, _rosterSortState, { preferStartersInPos: true });
+  const rosterTableEl = document.querySelector('.roster-table');
+  if (rosterTableEl) {
+    _syncSquadSortHeaderLabels(rosterTableEl, _rosterSortState, 'data-roster-sort-col');
+    const rosterTheadEl = rosterTableEl.querySelector('thead');
+    if (rosterTheadEl && !rosterTheadEl.dataset.rosterSortBound) {
+      rosterTheadEl.dataset.rosterSortBound = '1';
+      rosterTheadEl.addEventListener('click', (e) => {
+        const th = e.target.closest('th[data-roster-sort-col]');
+        if (!th) return;
+        const col = th.getAttribute('data-roster-sort-col');
+        _rosterSortState = _toggleSquadSortState(_rosterSortState, col);
+        renderRoster();
+      });
+    }
+  }
 
   const tbody = document.getElementById('roster-tbody');
   if (!tbody) return;
@@ -22289,7 +22414,7 @@ function closePlayerProfileModal() {
 // ==========================================================================
 let _activeClubDetailContext = null;
 let _activeClubDetailTab = 'lineup';
-let _activeClubDetailSquadSort = 'pos';
+let _activeClubDetailSquadSort = { col: 'pos', dir: 'asc' };
 
 function _collectClubCompetitionRecords(clubId, clubName) {
   const comps = gameState && gameState.competitions;
@@ -22905,18 +23030,13 @@ function renderClubDetailTabContent() {
       </div>
     `;
   } else if (tab === 'squad') {
-    const sortKey = _activeClubDetailSquadSort || 'pos';
-    const sorted = [...ctx.players].sort((a, b) => {
-      if (sortKey === 'ovr') {
-        return _getClubDetailPlayerOvrDisplay(b, ctx.isPlayer).sortVal - _getClubDetailPlayerOvrDisplay(a, ctx.isPlayer).sortVal;
-      }
-      if (sortKey === 'val') {
-        return (calculatePlayerMarketValue(b) || 0) - (calculatePlayerMarketValue(a) || 0);
-      }
-      const pa = posOrderMap[a.primaryPosition || a.pos] ?? 99;
-      const pb = posOrderMap[b.primaryPosition || b.pos] ?? 99;
-      if (pa !== pb) return pa - pb;
-      return _getClubDetailPlayerOvrDisplay(b, ctx.isPlayer).sortVal - _getClubDetailPlayerOvrDisplay(a, ctx.isPlayer).sortVal;
+    const sortState = (_activeClubDetailSquadSort && typeof _activeClubDetailSquadSort === 'object')
+      ? _activeClubDetailSquadSort
+      : { col: 'pos', dir: 'asc' };
+    const prevWrap = bodyEl.querySelector('.cd-squad-table-wrap');
+    const prevScrollLeft = prevWrap ? prevWrap.scrollLeft : 0;
+    const sorted = _sortSquadPlayersList(ctx.players, sortState, {
+      ovrFn: p => _getClubDetailPlayerOvrDisplay(p, ctx.isPlayer).sortVal
     });
 
     const rowsHtml = sorted.map(p => {
@@ -22964,26 +23084,21 @@ function renderClubDetailTabContent() {
     bodyEl.innerHTML = `
       <div class="cd-squad-controls">
         <span class="mono">在籍 ${ctx.players.length}名</span>
-        <div class="cd-sort-btns">
-          <button type="button" class="cd-sort-btn ${sortKey === 'pos' ? 'active' : ''}" data-cd-sort="pos">ポジション</button>
-          <button type="button" class="cd-sort-btn ${sortKey === 'ovr' ? 'active' : ''}" data-cd-sort="ovr">OVR</button>
-          <button type="button" class="cd-sort-btn ${sortKey === 'val' ? 'active' : ''}" data-cd-sort="val">市場価値</button>
-        </div>
       </div>
       <div class="cd-squad-table-wrap">
         <table class="data-table cd-squad-table">
           <thead>
             <tr>
-              <th class="col-pos">適性</th>
-              <th class="col-name">選手名</th>
-              <th class="col-num">年齢</th>
-              <th class="col-num">OVR</th>
-              <th class="col-num">出場</th>
-              <th class="col-num">得点</th>
-              <th class="col-num">評価</th>
-              <th class="col-num">契約残</th>
-              <th class="col-num">市場価値</th>
-              <th class="col-num">週給</th>
+              <th class="col-pos" data-cd-sort-col="pos">適性</th>
+              <th class="col-name" data-cd-sort-col="name">選手名</th>
+              <th class="col-num" data-cd-sort-col="age">年齢</th>
+              <th class="col-num" data-cd-sort-col="ovr">OVR</th>
+              <th class="col-num" data-cd-sort-col="apps">出場</th>
+              <th class="col-num" data-cd-sort-col="goals">得点</th>
+              <th class="col-num" data-cd-sort-col="rating">評価</th>
+              <th class="col-num" data-cd-sort-col="contract">契約残</th>
+              <th class="col-num" data-cd-sort-col="val">市場価値</th>
+              <th class="col-num" data-cd-sort-col="wage">週給</th>
             </tr>
           </thead>
           <tbody>
@@ -22992,6 +23107,14 @@ function renderClubDetailTabContent() {
         </table>
       </div>
     `;
+    const cdTable = bodyEl.querySelector('.cd-squad-table');
+    if (cdTable) {
+      _syncSquadSortHeaderLabels(cdTable, sortState, 'data-cd-sort-col');
+    }
+    const nextWrap = bodyEl.querySelector('.cd-squad-table-wrap');
+    if (nextWrap && prevScrollLeft > 0) {
+      nextWrap.scrollLeft = prevScrollLeft;
+    }
   } else {
     const ls = ctx.leagueStats;
     const statsBlock = (!ctx.isEuropean && ls) ? `
@@ -23115,9 +23238,10 @@ function renderClubDetailTabContent() {
       }
     });
   });
-  bodyEl.querySelectorAll('[data-cd-sort]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      _activeClubDetailSquadSort = btn.getAttribute('data-cd-sort') || 'pos';
+  bodyEl.querySelectorAll('th[data-cd-sort-col]').forEach(th => {
+    th.addEventListener('click', () => {
+      const col = th.getAttribute('data-cd-sort-col');
+      _activeClubDetailSquadSort = _toggleSquadSortState(_activeClubDetailSquadSort, col);
       renderClubDetailTabContent();
     });
   });
@@ -23139,6 +23263,7 @@ function openClubDetailModal(clubIdOrName, initialTab = 'lineup') {
 
   _activeClubDetailContext = ctx;
   _activeClubDetailTab = initialTab || 'lineup';
+  _activeClubDetailSquadSort = { col: 'pos', dir: 'asc' };
 
   const modalEl = document.getElementById('club-detail-modal');
   if (!modalEl) return false;

@@ -6287,14 +6287,19 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
   min-width: 0;
 }
 
-.market-table thead th[data-sort-col] {
+.market-table thead th[data-sort-col],
+.roster-table thead th[data-roster-sort-col],
+.cd-squad-table thead th[data-cd-sort-col] {
   cursor: pointer;
   user-select: none;
+  -webkit-user-select: none;
   white-space: nowrap;
 }
 
-.market-table thead th.is-sorted {
-  color: #2ecc71;
+.market-table thead th.is-sorted,
+.roster-table thead th.is-sorted,
+.cd-squad-table thead th.is-sorted {
+  color: #2ecc71 !important;
 }
 
 .market-search-input {
@@ -35427,7 +35432,7 @@ body::-webkit-scrollbar,
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  padding: 10px 18px 0;
+  padding: 0 18px 0;
 }
 
 /* 予想スタメン＆戦術タブ（FotMob風ダークピッチボード） */
@@ -35842,21 +35847,22 @@ body::-webkit-scrollbar,
   text-overflow: ellipsis;
 }
 
-/* フラットリスト（スカッド・戦績・リーダーズ共通） */
+/* フラットバー（チームモーダル 選手一覧 上部人数帯：左右枠にぴったり揃える） */
 .cd-squad-controls {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-bottom: 8px;
+  margin: 0 -18px;
+  padding: 8px 18px 8px 14px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  margin-bottom: 0;
   font-size: 12px;
   color: var(--text-muted);
   flex-shrink: 0;
   position: relative;
   z-index: 8;
   background: #1a1d20;
+  box-sizing: border-box;
 }
 
 .cd-sort-btns {
@@ -36045,7 +36051,11 @@ body::-webkit-scrollbar,
     padding: 12px 14px 18px;
   }
   .club-detail-body.is-squad-tab {
-    padding: 8px 14px 0;
+    padding: 0 14px 0;
+  }
+  .cd-squad-controls {
+    margin: 0 -14px;
+    padding: 8px 14px 8px 12px;
   }
   .cd-squad-table-wrap {
     margin: 0 -14px;
