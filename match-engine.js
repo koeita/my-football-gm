@@ -5332,11 +5332,118 @@ function startExtraTimeSecondHalf() {
   startMatchLiveTimer();
 }
 
-function renderLivePenaltyStage() {
+function buildPkOutcomeIconSvg(outcome) {
+  if (outcome === 'goal') {
+    return '<svg class="pk-icon-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4L6.6 11.4L12.6 4.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+  if (outcome === 'saved') {
+    return '<svg class="pk-icon-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 9.2V5.2a.8.8 0 0 1 1.6 0V7.5V4.4a.8.8 0 0 1 1.6 0V7.5V4.8a.8.8 0 0 1 1.6 0V7.8V6a.8.8 0 0 1 1.6 0v3.8c0 1.9-1.3 3.2-3.2 3.2H7.4C5.9 13 5 11.8 5 10.2V9.2z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/></svg>';
+  }
+  if (outcome === 'missed') {
+    return '<svg class="pk-icon-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5L11.5 11.5M11.5 4.5L4.5 11.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>';
+  }
+  return '';
+}
+
+function buildPkGoalVisualSvg(kick, animate = false, gkAccentHex = '#f39c12') {
+  // 正面ゴール枠: x=42..198 (幅156), y=18..76 (高さ58), スポット=(120, 95)
+  const netLines = [];
+  for (let x = 56; x <= 184; x += 16) {
+    netLines.push(`<line x1="${x}" y1="18" x2="${x}" y2="76"/>`);
+  }
+  for (let y = 30; y <= 66; y += 12) {
+    netLines.push(`<line x1="42" y1="${y}" x2="198" y2="${y}"/>`);
+  }
+
+  let ballTx = 0;
+  let ballTy = 0;
+  let impactX = 120;
+  let impactY = 95;
+  let gkClass = 'is-idle';
+  let netClass = '';
+  let impactHtml = '';
+  let trailHtml = '';
+  let outcomeCls = 'is-idle';
+
+  if (kick) {
+    const aimX = kick.aimX || 'left';
+    const aimY = kick.aimY || 'bottom';
+    const gkDive = kick.gkDive || (kick.outcome === 'saved' ? aimX : 'center');
+
+    let tx = aimX === 'left' ? 66 : (aimX === 'right' ? 174 : 120);
+    let ty = aimY === 'top' ? 32 : 62;
+
+    if (kick.outcome === 'missed') {
+      if (kick.missType === 'bar') {
+        ty = 16;
+      } else if (kick.missType === 'post') {
+        tx = aimX === 'right' ? 200 : 40;
+        ty = 44;
+      } else {
+        tx = aimX === 'right' ? 220 : 20;
+        ty = 34;
+      }
+    } else if (kick.outcome === 'saved') {
+      tx = aimX === 'left' ? 74 : (aimX === 'right' ? 166 : 120);
+      ty = aimY === 'top' ? 38 : 58;
+    }
+
+    ballTx = tx - 120;
+    ballTy = ty - 95;
+    impactX = tx;
+    impactY = ty;
+    gkClass = gkDive === 'left' ? 'is-dive-left' : (gkDive === 'right' ? 'is-dive-right' : 'is-dive-center');
+    outcomeCls = kick.scored ? 'is-goal' : (kick.outcome === 'saved' ? 'is-saved' : 'is-missed');
+    if (kick.scored) netClass = 'is-net-hit';
+
+    const trailColor = kick.scored ? '#2ecc71' : (kick.outcome === 'saved' ? '#f39c12' : '#e74c3c');
+    trailHtml = `<line class="pk-ball-trail ${animate ? 'is-anim' : ''}" x1="120" y1="95" x2="${tx}" y2="${ty}" stroke="${trailColor}" stroke-width="1.6" stroke-dasharray="3 3"/>`;
+    impactHtml = `<circle class="pk-impact-ring ${outcomeCls} ${animate ? 'is-anim' : ''}" cx="${tx}" cy="${ty}" r="9" fill="none" stroke="${trailColor}" stroke-width="2"/>`;
+  }
+
+  return `
+    <div class="pk-goal-visual ${outcomeCls} ${animate ? 'is-animating' : ''}">
+      <svg class="pk-goal-svg" viewBox="0 0 240 106" aria-hidden="true">
+        <line x1="12" y1="76" x2="228" y2="76" stroke="rgba(255,255,255,0.16)" stroke-width="1.2"/>
+        <ellipse cx="120" cy="95" rx="4.5" ry="1.8" fill="rgba(255,255,255,0.32)"/>
+        <g class="pk-goal-net ${netClass}" stroke="rgba(255,255,255,0.10)" stroke-width="0.9">
+          ${netLines.join('')}
+        </g>
+        <path class="pk-goal-frame" d="M42 76V18H198V76" fill="none" stroke="#e5e7eb" stroke-width="3" stroke-linecap="square" stroke-linejoin="miter"/>
+        ${trailHtml}
+        <g class="pk-gk-figure ${gkClass} ${animate ? 'is-anim' : ''}" style="--gk-color:${gkAccentHex};">
+          <circle cx="120" cy="48" r="5" fill="var(--gk-color)"/>
+          <path d="M112 63L116 54H124L128 63" fill="none" stroke="var(--gk-color)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M108 55L116 55M124 55L132 55" stroke="#f8fafc" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M117 63L115 74M123 63L125 74" stroke="var(--gk-color)" stroke-width="2.2" stroke-linecap="round"/>
+        </g>
+        ${impactHtml}
+        <g class="pk-ball-node ${animate ? 'is-anim' : (kick ? 'is-settled' : 'is-idle')}" style="--pk-tx:${ballTx}px; --pk-ty:${ballTy}px;">
+          <circle cx="120" cy="95" r="5.2" fill="#f8fafc" stroke="#111827" stroke-width="1.2"/>
+          <circle cx="118.6" cy="93.6" r="1.4" fill="#111827"/>
+        </g>
+      </svg>
+    </div>
+  `;
+}
+
+function resolveClubStarterGk(club) {
+  if (!club || !Array.isArray(club.players)) return null;
+  const gks = club.players.filter(p => p && !p.isRetired && (p.primaryPosition || p.assignedPos || p.pos) === 'GK');
+  return gks.find(p => p.isStarter) || gks[0] || null;
+}
+
+function resolveKickPlayerObj(club, kick) {
+  if (!club || !kick || !Array.isArray(club.players)) return null;
+  return club.players.find(p => p && (p.id === kick.kickerId || p.name === kick.kickerName)) || null;
+}
+
+function renderLivePenaltyStage(options = {}) {
   const stageEl = document.getElementById('match-pk-stage');
   const md = matchLiveState.matchData;
   if (!stageEl || !md) return;
 
+  const animateLastKick = Boolean(options && options.animateLastKick);
   const history = Array.isArray(md.pkHistory) ? md.pkHistory : [];
   const revealed = history.slice(0, matchLiveState.pkCursor);
   const isFinished = matchLiveState.pkCursor >= history.length;
@@ -5347,13 +5454,13 @@ function renderLivePenaltyStage() {
     for (let r = 1; r <= maxShownRound; r++) {
       const k = revealed.find(x => x.side === side && x.round === r);
       if (!k) {
-        items.push(`<span class="pk-dot pending mono" title="${r}巡目 未実施">-</span>`);
+        items.push(`<span class="pk-dot pending" title="${r}巡目 未実施" aria-label="未実施"></span>`);
       } else if (k.scored) {
-        items.push(`<span class="pk-dot goal mono" title="${r}巡目 ${k.kickerName} 成功">O</span>`);
+        items.push(`<span class="pk-dot goal" title="${r}巡目 ${k.kickerName} 成功" aria-label="成功">${buildPkOutcomeIconSvg('goal')}</span>`);
       } else if (k.outcome === 'saved') {
-        items.push(`<span class="pk-dot saved mono" title="${r}巡目 ${k.kickerName} GKセーブ">止</span>`);
+        items.push(`<span class="pk-dot saved" title="${r}巡目 ${k.kickerName} GKセーブ" aria-label="セーブ">${buildPkOutcomeIconSvg('saved')}</span>`);
       } else {
-        items.push(`<span class="pk-dot missed mono" title="${r}巡目 ${k.kickerName} 枠外">外</span>`);
+        items.push(`<span class="pk-dot missed" title="${r}巡目 ${k.kickerName} 枠外" aria-label="枠外">${buildPkOutcomeIconSvg('missed')}</span>`);
       }
     }
     return items.join('');
@@ -5363,6 +5470,43 @@ function renderLivePenaltyStage() {
   const nextKick = !isFinished ? history[matchLiveState.pkCursor] : null;
   const homeCode = typeof getClubShortCode === 'function' ? getClubShortCode(md.homeClub) : ((md.homeClub && md.homeClub.shortCode) || 'HOM');
   const awayCode = typeof getClubShortCode === 'function' ? getClubShortCode(md.awayClub) : ((md.awayClub && md.awayClub.shortCode) || 'AWY');
+  const homeEmblem = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(md.homeClub, 16, 'pk-team-emblem') : '';
+  const awayEmblem = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(md.awayClub, 16, 'pk-team-emblem') : '';
+
+  // 局面インジケーター（次キック優先、決着後は空）
+  const activePressure = (!isFinished && nextKick && nextKick.pressureTag) ? nextKick.pressureTag : '';
+  const pressureCls = activePressure === 'MATCH POINT'
+    ? 'is-match-point'
+    : (activePressure === 'MUST SCORE' ? 'is-must-score' : 'is-sudden-death');
+  const pressureHtml = activePressure
+    ? `<span class="pk-stage-pressure mono ${pressureCls}">${activePressure}</span>`
+    : '';
+
+  // 対決表示用の選手＆GK（蹴った直後は直前キックの2人、それ以外は次キックの2人）
+  const focusKick = (animateLastKick || isFinished) ? (lastKick || nextKick) : (nextKick || lastKick);
+  const kickerClub = focusKick ? (focusKick.side === 'home' ? md.homeClub : md.awayClub) : md.homeClub;
+  const gkClub = focusKick ? (focusKick.side === 'home' ? md.awayClub : md.homeClub) : md.awayClub;
+  const kickerObj = resolveKickPlayerObj(kickerClub, focusKick);
+  const gkObj = resolveClubStarterGk(gkClub);
+
+  const kickerAvatarHtml = (kickerObj && kickerClub && typeof getPlayerAvatarHtml === 'function')
+    ? getPlayerAvatarHtml(kickerObj, kickerClub, 'pk-duel-avatar', 34)
+    : '<span class="pk-duel-avatar-fallback mono">PK</span>';
+  const gkAvatarHtml = (gkObj && gkClub && typeof getPlayerAvatarHtml === 'function')
+    ? getPlayerAvatarHtml(gkObj, gkClub, 'pk-duel-avatar', 34)
+    : '<span class="pk-duel-avatar-fallback mono">GK</span>';
+  const kickerNameDisp = focusKick
+    ? `${focusKick.kickerNum ? `#${focusKick.kickerNum} ` : ''}${focusKick.kickerName}`
+    : (kickerObj ? kickerObj.name : '-');
+  const gkNameDisp = gkObj
+    ? `${gkObj.squadNumber ? `#${gkObj.squadNumber} ` : ''}${gkObj.name}`
+    : `${gkClub ? getClubShortCode(gkClub) : ''} GK`;
+
+  const { homeTheme, awayTheme } = resolveSummaryKitThemes(md.homeClub, md.awayClub);
+  const gkAccentHex = (focusKick && focusKick.side === 'home')
+    ? (awayTheme.accentColor || '#f39c12')
+    : (homeTheme.accentColor || '#f39c12');
+  const goalVisualHtml = buildPkGoalVisualSvg(animateLastKick ? lastKick : (isFinished ? lastKick : null), animateLastKick, gkAccentHex);
 
   let statusHtml = '';
   if (lastKick) {
@@ -5377,9 +5521,11 @@ function renderLivePenaltyStage() {
   let actionHtml = '';
   if (isFinished) {
     const pkWinner = matchLiveState.pkLiveHome > matchLiveState.pkLiveAway ? md.homeClub : md.awayClub;
+    const winEmblem = (pkWinner && typeof getClubEmblemSvg === 'function') ? getClubEmblemSvg(pkWinner, 18, 'pk-winner-emblem') : '';
     actionHtml = `
       <div class="pk-stage-result mono">
-        決着 · PK ${matchLiveState.pkLiveHome} - ${matchLiveState.pkLiveAway} で ${pkWinner ? pkWinner.name : '勝者'} 勝利！
+        ${winEmblem}
+        <span>決着 · PK ${matchLiveState.pkLiveHome} - ${matchLiveState.pkLiveAway} で ${pkWinner ? pkWinner.name : '勝者'} 勝利！</span>
       </div>`;
   } else if (nextKick) {
     const nextClub = nextKick.side === 'home' ? md.homeClub : md.awayClub;
@@ -5395,24 +5541,53 @@ function renderLivePenaltyStage() {
 
   stageEl.innerHTML = `
     <div class="pk-stage-card">
-      <div class="pk-stage-head">
-        <span class="pk-stage-title mono">PENALTY SHOOTOUT</span>
-        <span class="pk-stage-score mono">${matchLiveState.pkLiveHome} - ${matchLiveState.pkLiveAway}</span>
-      </div>
-      <div class="pk-stage-rows">
-        <div class="pk-stage-row ${md.homeClub && md.homeClub.isPlayer ? 'is-player' : ''}">
-          <span class="pk-team-code mono">${homeCode}</span>
-          <div class="pk-dots-list">${renderSideDots('home')}</div>
+      <div class="pk-stage-col-left">
+        <div class="pk-stage-head">
+          <div class="pk-stage-head-left">
+            <span class="pk-stage-title mono">PENALTY SHOOTOUT</span>
+            ${pressureHtml}
+          </div>
+          <span class="pk-stage-score mono">${matchLiveState.pkLiveHome} - ${matchLiveState.pkLiveAway}</span>
         </div>
-        <div class="pk-stage-row ${md.awayClub && md.awayClub.isPlayer ? 'is-player' : ''}">
-          <span class="pk-team-code mono">${awayCode}</span>
-          <div class="pk-dots-list">${renderSideDots('away')}</div>
+        <div class="pk-stage-rows">
+          <div class="pk-stage-row ${md.homeClub && md.homeClub.isPlayer ? 'is-player' : ''}">
+            <span class="pk-team-id">${homeEmblem}<span class="pk-team-code mono">${homeCode}</span></span>
+            <div class="pk-dots-list">${renderSideDots('home')}</div>
+          </div>
+          <div class="pk-stage-row ${md.awayClub && md.awayClub.isPlayer ? 'is-player' : ''}">
+            <span class="pk-team-id">${awayEmblem}<span class="pk-team-code mono">${awayCode}</span></span>
+            <div class="pk-dots-list">${renderSideDots('away')}</div>
+          </div>
+        </div>
+        ${statusHtml}
+        <div class="pk-stage-actions">${actionHtml}</div>
+      </div>
+      <div class="pk-stage-col-right">
+        ${goalVisualHtml}
+        <div class="pk-duel-bar">
+          <div class="pk-duel-side is-kicker">
+            <div class="pk-duel-avatar-wrap">${kickerAvatarHtml}</div>
+            <div class="pk-duel-meta">
+              <span class="pk-duel-role mono">KICKER</span>
+              <span class="pk-duel-name text-truncate">${kickerNameDisp}</span>
+            </div>
+          </div>
+          <span class="pk-duel-vs mono">VS</span>
+          <div class="pk-duel-side is-gk">
+            <div class="pk-duel-meta is-right">
+              <span class="pk-duel-role mono">GK</span>
+              <span class="pk-duel-name text-truncate">${gkNameDisp}</span>
+            </div>
+            <div class="pk-duel-avatar-wrap">${gkAvatarHtml}</div>
+          </div>
         </div>
       </div>
-      ${statusHtml}
-      <div class="pk-stage-actions">${actionHtml}</div>
     </div>
   `;
+
+  if (typeof renderAvatarCanvases === 'function') {
+    renderAvatarCanvases(stageEl);
+  }
 
   const nextBtn = document.getElementById('btn-match-pk-next-kick');
   if (nextBtn) {
@@ -5438,26 +5613,26 @@ function advanceLivePenaltyKick() {
   };
   playSfx('sfx_kick');
   if (kick.scored) {
-    playSfx('sfx_goal_cheer', { delayMs: 60, volumeScale: 1.0 });
+    playSfx('sfx_goal_cheer', { delayMs: 320, volumeScale: 1.0 });
   } else {
-    playSfx('sfx_crowd_groan', { delayMs: 70, volumeScale: 0.9 });
+    playSfx('sfx_crowd_groan', { delayMs: 320, volumeScale: 0.9 });
   }
 
   const kickClub = kick.side === 'home' ? md.homeClub : md.awayClub;
   const numStr = kick.kickerNum ? `#${kick.kickerNum} ` : '';
   const outcomeDesc = kick.scored
-    ? '落ち着いてネットに突き刺した！'
+    ? 'が落ち着いてネットに突き刺した！'
     : (kick.outcome === 'saved' ? 'のキックを相手GKが鋭くセーブ！' : 'のシュートは枠を外れた！');
   appendLiveCommentary(
     `PK${kick.round}`,
-    `${kickClub ? kickClub.name : ''} ${numStr}${kick.kickerName} が${outcomeDesc} (PK ${kick.pkHomeAfter}-${kick.pkAwayAfter})`,
+    `${kickClub ? kickClub.name : ''} ${numStr}${kick.kickerName}${outcomeDesc} (PK ${kick.pkHomeAfter}-${kick.pkAwayAfter})`,
     kick.scored ? 'ev-goal' : 'ev-save'
   );
   updateMatchLiveScoreboardBanner();
 
   if (matchLiveState.pkCursor >= history.length) {
     matchLiveState.status = 'FULLTIME';
-    playSfx('sfx_whistle_long', { delayMs: 120 });
+    playSfx('sfx_whistle_long', { delayMs: 420 });
     const winnerClub = matchLiveState.pkLiveHome > matchLiveState.pkLiveAway ? md.homeClub : md.awayClub;
     appendLiveCommentary(
       `PK終了`,
@@ -5472,7 +5647,7 @@ function advanceLivePenaltyKick() {
       btnSummaryFooter.classList.add('btn-match-to-summary-pulse');
     }
   }
-  renderLivePenaltyStage();
+  renderLivePenaltyStage({ animateLastKick: true });
 }
 
 function startPenaltyShootoutStage() {
@@ -5507,6 +5682,8 @@ function startPenaltyShootoutStage() {
 
   const stageEl = document.getElementById('match-pk-stage');
   if (stageEl) stageEl.classList.remove('hidden');
+  const pitchEl = document.getElementById('match-2d-pitch');
+  if (pitchEl) pitchEl.classList.add('is-pk-active');
   updateMatchLiveScoreboardBanner();
   renderLivePenaltyStage();
 }
@@ -6001,9 +6178,9 @@ function buildMatchSummaryHtml(md) {
         const k = pkHist.find(x => x.side === side && x.round === r);
         if (!k) continue;
         const markCls = k.scored ? 'is-goal' : (k.outcome === 'saved' ? 'is-saved' : 'is-missed');
-        const markTxt = k.scored ? 'O' : (k.outcome === 'saved' ? '止' : '外');
+        const markIcon = buildPkOutcomeIconSvg(k.scored ? 'goal' : (k.outcome === 'saved' ? 'saved' : 'missed'));
         const kName = k.kickerName || `キッカー#${r}`;
-        rows.push(`<div class="summary-pk-kick-row"><span class="summary-pk-round mono">${r}</span><span class="summary-pk-mark mono ${markCls}">${markTxt}</span><span class="summary-pk-kicker text-truncate">${kName}</span></div>`);
+        rows.push(`<div class="summary-pk-kick-row"><span class="summary-pk-round mono">${r}</span><span class="summary-pk-mark ${markCls}">${markIcon}</span><span class="summary-pk-kicker text-truncate">${kName}</span></div>`);
       }
       return rows.join('');
     };
@@ -6844,6 +7021,8 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
   if (popupEl) popupEl.classList.add('hidden');
   const pkStageEl = document.getElementById('match-pk-stage');
   if (pkStageEl) { pkStageEl.classList.add('hidden'); pkStageEl.innerHTML = ''; }
+  const pitchResetEl = document.getElementById('match-2d-pitch');
+  if (pitchResetEl) pitchResetEl.classList.remove('is-pk-active');
   const speedWrapEl = document.querySelector('#match-event-modal .speed-btn-group');
   if (speedWrapEl) speedWrapEl.classList.remove('hidden');
   if (typeof updateMatchLiveScoreboardBanner === 'function') updateMatchLiveScoreboardBanner();

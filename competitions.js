@@ -545,6 +545,7 @@ function simulatePenaltyShootout(homeClub, awayClub) {
 
     // 決めたら勝ち／外したら負けのプレッシャー判定
     let pressureMult = 1.0;
+    let pressureTag = roundNum >= 6 ? 'SUDDEN DEATH' : '';
     const myScore = side === 'home' ? pkHome : pkAway;
     const oppScore = side === 'home' ? pkAway : pkHome;
     const myTaken = side === 'home' ? takenHome : takenAway;
@@ -554,18 +555,42 @@ function simulatePenaltyShootout(homeClub, awayClub) {
       const myRemAfter = 5 - (myTaken + 1);
       if (myScore + 1 - oppScore > oppRem) {
         pressureMult = (pkModel && pkModel.decisiveWinMult) || 1.04;
+        pressureTag = 'MATCH POINT';
       } else if (oppScore - myScore > myRemAfter) {
         pressureMult = (pkModel && pkModel.decisiveLoseMult) || 0.90;
+        pressureTag = 'MUST SCORE';
       }
     } else if (side === 'away' && pkHome > pkAway) {
       pressureMult = (pkModel && pkModel.decisiveLoseMult) || 0.88;
+      pressureTag = 'MUST SCORE';
     } else if (side === 'away' && pkHome < pkAway) {
       pressureMult = (pkModel && pkModel.decisiveWinMult) || 1.05;
+      pressureTag = 'MATCH POINT';
     }
 
     const successProb = Math.max(0.58, Math.min(0.89, (basePkRate + skillDiff) * orderMult * pressureMult));
     const scored = Math.random() < successProb;
     const outcome = scored ? 'goal' : (Math.random() < savedShareOnMiss ? 'saved' : 'missed');
+
+    // グラフィック演出用のコース＆GKダイブ方向（結果と整合）
+    const dirs = ['left', 'center', 'right'];
+    const aimX = Math.random() < 0.14 ? 'center' : (Math.random() < 0.5 ? 'left' : 'right');
+    const aimY = Math.random() < 0.44 ? 'top' : 'bottom';
+    let gkDive = 'center';
+    let missType = null;
+    if (scored) {
+      const otherDirs = dirs.filter(d => d !== aimX);
+      gkDive = Math.random() < 0.72
+        ? otherDirs[Math.floor(Math.random() * otherDirs.length)]
+        : aimX;
+    } else if (outcome === 'saved') {
+      gkDive = aimX;
+    } else {
+      gkDive = dirs[Math.floor(Math.random() * dirs.length)];
+      const mr = Math.random();
+      missType = mr < 0.36 ? 'bar' : (mr < 0.68 ? 'post' : 'wide');
+    }
+
     if (side === 'home') {
       takenHome++;
       if (scored) pkHome++;
@@ -584,6 +609,11 @@ function simulatePenaltyShootout(homeClub, awayClub) {
       kickerNum: kicker.squadNumber,
       scored,
       outcome,
+      aimX,
+      aimY,
+      gkDive,
+      missType,
+      pressureTag,
       pkHomeAfter: pkHome,
       pkAwayAfter: pkAway
     });
@@ -3741,12 +3771,6 @@ function buildBracketMatchSublineHtml(m) {
     } else if (m.leg1 && m.leg1.played && !m.played) {
       parts.push('第2戦前');
     }
-  }
-  if (m.played && m.isExtraTime) {
-    parts.push('AET');
-  }
-  if (m.played && m.pkHome != null && m.pkAway != null) {
-    parts.push(`PK ${m.pkHome}-${m.pkAway}`);
   }
   if (parts.length === 0) return '';
   return `<div class="bracket-match-subline mono">${parts.join(' · ')}</div>`;
