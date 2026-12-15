@@ -137,29 +137,29 @@
 
 ### 第3弾：【軽微】グループ（Batch 14〜15：実質 20件）
 
-#### Batch 14：試合・大会・移籍・成長の軽微ロジック改善（13件｜`match-engine.js`, `competitions.js`, `models.js`, `national-teams.js`, `main.js`）
-- [ ] **L-01** (`#021`) `match-engine.js:646-853` — WCT完了後の `comp.completed = true` / `comp.currentRound` 更新。
-- [ ] **L-02** (`#022`) `match-engine.js:823` — WCT試合データの `fanGainText` を `totalPreFanGain` へ統一。
-- [ ] **L-03** (`#023` + `#026`) `competitions.js:979-1005`, `match-engine.js:1704-1718`, `main.js:13234-13244` — 他ディビジョン進行での `recentForm` 更新および新シーズン開幕時リセットを追加。
-- [ ] **L-04** (`#024`) `match-engine.js:4764, 4812` — `startMatchLiveTimer` の前半終了判定を `min >= 45` へ変更。
-- [ ] **L-05** (`#029`) `match-engine.js:2572, 2576` — `processMatchScorersAndRatings` で `careerStats` 未初期化時の自動初期化を追加。
-- [ ] **L-06** (`#030`) `match-engine.js:2631-2667` — リーグ戦のカード抽選対象へ途中出場選手を含め、交代アウト済み選手を除外。
-- [ ] **L-07** (`#032`) `competitions.js:480` — `selectPkKickerPool` で全員引退時のダミー配列フォールバックを追加。
-- [ ] **L-08** (`#033`) `competitions.js:2981-2984` — `rehydrateCompetitionsClubRefs` に `preseasonCup.participants` のリハイドレートを追加。
-- [ ] **L-09** (`#053`) `main.js:9778` — `completeOutgoingTransferSigning` の `playerClub.players.push` 前に重複IDガードを追加。
-- [ ] **L-10** (`#054`) `main.js:10010` — `canClubRealisticallyBidForPlayer` の下位リーグ判定を D2/D3/D4 全対応へ拡張。
-- [ ] **L-11** (`#069` + `#070`) `national-teams.js:132-141, 323-329` — `getPlayerPositionGroup` の `primaryPosition`/`pos` 参照追加および `selectAllNationalSquads` の `options` 転送追加。
-- [ ] **L-12** (`#071`) `models.js:4814` — `calculateRetirementPersuasionChance` の存在しない `club.rank` 参照を実順位取得へ修正。
-- [ ] **L-13** (`#073`) `models.js:6872` — `createYouthScoutProspect` で年齢決定後に `avatarData` を生成するよう順序調整。
+#### Batch 14：試合・大会・移籍・成長の軽微ロジック改善（13件｜`match-engine.js`, `competitions.js`, `models.js`, `national-teams.js`, `main.js`）【完了】
+- [x] **L-01** (`#021`) `match-engine.js:646-853` — WCT完了後の `comp.completed = true` / `comp.currentRound` 更新。
+- [x] **L-02** (`#022`) `match-engine.js:823` — WCT試合データの `fanGainText` を `totalPreFanGain` へ統一。
+- [x] **L-03** (`#023` + `#026`) `competitions.js:979-1005`, `match-engine.js:1704-1718`, `main.js:13234-13244` — 他ディビジョン進行での `recentForm` 更新および新シーズン開幕時リセットを追加。
+- [x] **L-04** (`#024`) `match-engine.js:4764, 4812` — `startMatchLiveTimer` の前半終了判定を `min >= 45` へ変更。
+- [x] **L-05** (`#029`) `match-engine.js:2572, 2576` — `processMatchScorersAndRatings` で `careerStats` 未初期化時の自動初期化を追加。
+- [x] **L-06** (`#030`) `match-engine.js:2631-2667` — リーグ戦のカード抽選対象へ途中出場選手を含め、交代アウト済み選手を除外。
+- [x] **L-07** (`#032`) `competitions.js:480` — `selectPkKickerPool` で全員引退時のダミー配列フォールバックを追加。
+- [x] **L-08** (`#033`) `competitions.js:2981-2984` — `rehydrateCompetitionsClubRefs` に `preseasonCup.participants` のリハイドレートを追加。
+- [x] **L-09** (`#053`) `main.js:9778` — `completeOutgoingTransferSigning` の `playerClub.players.push` 前に重複IDガードを追加。
+- [x] **L-10** (`#054`) `main.js:10010` — `canClubRealisticallyBidForPlayer` の下位リーグ判定を D2/D3/D4 全対応へ拡張。
+- [x] **L-11** (`#069` + `#070`) `national-teams.js:132-141, 323-329` — `getPlayerPositionGroup` の `primaryPosition`/`pos` 参照追加および `selectAllNationalSquads` の `options` 転送追加。
+- [x] **L-12** (`#071`) `models.js:4814` — `calculateRetirementPersuasionChance` の存在しない `club.rank` 参照を実順位取得へ修正。
+- [x] **L-13** (`#073`) `models.js:6872` — `createYouthScoutProspect` で年齢決定後に `avatarData` を生成するよう順序調整。
 
-#### Batch 15：UI表示・文言・ダイアログ辞書の軽微修正（7件｜`main.js`, `secretary-dialogue.js`, `dialogue-loader.js`, `assets/dialogue/secretary.json`）
-- [ ] **L-14** (`#025`) `main.js:15250` — 同日開催カード見出しの `他9試合` ハードコードを `otherMatches.length` 動的表記へ修正。
-- [ ] **L-15** (`#027`) `main.js:13468` — 新シーズン開幕ログの日付 `'8/1 (土)'` ハードコードを `calendar[0]` 参照へ修正。
-- [ ] **L-16** (`#049`) `main.js:3782` — `rejectPendingMegaOffer` の `formatGlobalFansDelta` 第1引数を `playerClub` オブジェクトへ修正。
-- [ ] **L-17** (`#051`) `main.js:10219` — `generateIncomingOfferForPlayer` の `currentDay.formattedDate` を `currentDay.displayDate` へ修正。
-- [ ] **L-18** (`#052`) `main.js:8286-8295` — `renderNegotiationModal` レンタルスライダーの `input` 時に `refreshNegCashflowWarning()` を呼び出し。
-- [ ] **L-19** (`#085`) `main.js:39540-39543` — `confirmCommercialSetupTask` の資金不足時に `showToast(..., 'warning')` を表示。
-- [ ] **L-20** (`#113`) `secretary-dialogue.js:72`, `dialogue-loader.js:13` — `secretary_contract_renewal` キーおよび未使用 `board.json` 参照の整合性を整理。
+#### Batch 15：UI表示・文言・ダイアログ辞書の軽微修正（7件｜`main.js`, `secretary-dialogue.js`, `dialogue-loader.js`, `assets/dialogue/secretary.json`）【完了】
+- [x] **L-14** (`#025`) `main.js:15250` — 同日開催カード見出しの `他9試合` ハードコードを `otherMatches.length` 動的表記へ修正。
+- [x] **L-15** (`#027`) `main.js:13468` — 新シーズン開幕ログの日付 `'8/1 (土)'` ハードコードを `calendar[0]` 参照へ修正。
+- [x] **L-16** (`#049`) `main.js:3782` — `rejectPendingMegaOffer` の `formatGlobalFansDelta` 第1引数を `playerClub` オブジェクトへ修正。
+- [x] **L-17** (`#051`) `main.js:10219` — `generateIncomingOfferForPlayer` の `currentDay.formattedDate` を `currentDay.displayDate` へ修正。
+- [x] **L-18** (`#052`) `main.js:8286-8295` — `renderNegotiationModal` レンタルスライダーの `input` 時に `refreshNegCashflowWarning()` を呼び出し。
+- [x] **L-19** (`#085`) `main.js:39540-39543` — `confirmCommercialSetupTask` の資金不足時に `showToast(..., 'warning')` を表示。
+- [x] **L-20** (`#113`) `secretary-dialogue.js:72`, `dialogue-loader.js:13` — `secretary_contract_renewal` キーおよび未使用 `board.json` 参照の整合性を整理。
 
 ---
 

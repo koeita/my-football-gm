@@ -4838,8 +4838,18 @@ function calculateRetirementPersuasionChance(player, club = null) {
 
   if (player.isStarter || (player.appearances || 0) >= 12) chance += 0.12;
   if ((player.morale || 70) >= 80) chance += 0.08;
-  if (club && typeof club.rank === 'number' && typeof club.targetRank === 'number' && club.rank > 0 && club.rank <= club.targetRank) {
-    chance += 0.06;
+  if (club) {
+    let actualRank = typeof club.rank === 'number' && club.rank > 0 ? club.rank : 0;
+    if (!actualRank && typeof getClubDivision === 'function' && typeof getLeagueClubsByDivision === 'function') {
+      const divList = getLeagueClubsByDivision(getClubDivision(club)) || [];
+      const sortedDiv = [...divList].sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.gd || 0) - (a.gd || 0) || (b.gf || 0) - (a.gf || 0));
+      const foundIdx = sortedDiv.findIndex(c => c && c.id === club.id);
+      if (foundIdx !== -1) actualRank = foundIdx + 1;
+    }
+    const targetR = (club.boardExpectations && club.boardExpectations.targetRank) || club.targetRank || 10;
+    if (actualRank > 0 && actualRank <= targetR) {
+      chance += 0.06;
+    }
   }
   const prevPersuaded = Number(player.persuadedRetirementCount || 0);
   chance -= prevPersuaded * 0.25;
@@ -6926,6 +6936,10 @@ function createYouthScoutProspect(regionDef, targetRole = 'ANY') {
   const pDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
   const prospect = createYouthPlayer(pos, usedNames, nat, pDiv);
   prospect.age = randInt(14, 17);
+  if (typeof ensurePlayerAvatarData === 'function') {
+    delete prospect.avatarData;
+    ensurePlayerAvatarData(prospect);
+  }
   prospect.isHomegrown = (nat === 'England');
   prospect.isYouthGraduate = true;
   prospect.promotedFromYouth = false;

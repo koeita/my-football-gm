@@ -477,7 +477,17 @@ function selectPkKickerPool(club) {
     }));
   }
   const active = club.players.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty && (p.injuryWeeks || 0) === 0);
-  const pool = active.length >= 5 ? active : club.players.filter(p => p && !p.isRetired);
+  const nonRetired = club.players.filter(p => p && !p.isRetired);
+  if (nonRetired.length === 0) {
+    return Array.from({ length: 11 }, (_, idx) => ({
+      id: `${(club && club.id) || 'c'}_pk_${idx + 1}`,
+      name: `${clubName} キッカー#${idx + 1}`,
+      pos: 'FW',
+      squadNumber: idx + 1,
+      pkSkill: 70
+    }));
+  }
+  const pool = active.length >= 5 ? active : nonRetired;
   const scored = pool.map(p => {
     const pos = p.primaryPosition || p.assignedPos || p.pos || 'MF';
     const isGk = pos === 'GK';
@@ -976,10 +986,17 @@ function advanceLowerDivisionWeek(compKey, divKey) {
     h.gd = h.gf - h.ga;
     a.gd = a.gf - a.ga;
 
+    const pushFormLower = (clubObj, ch) => {
+      if (!Array.isArray(clubObj.recentForm)) clubObj.recentForm = [];
+      clubObj.recentForm.push(ch);
+      if (clubObj.recentForm.length > 5) clubObj.recentForm.shift();
+    };
     if (res.homeScore > res.awayScore) {
       h.won++;
       h.pts += 3;
       a.lost++;
+      pushFormLower(h, 'W');
+      pushFormLower(a, 'L');
       if (typeof adjustClubSupporters === 'function' && typeof h.supporters === 'number') {
         adjustClubSupporters(h, supGain);
       }
@@ -990,6 +1007,8 @@ function advanceLowerDivisionWeek(compKey, divKey) {
       a.won++;
       a.pts += 3;
       h.lost++;
+      pushFormLower(h, 'L');
+      pushFormLower(a, 'W');
       if (typeof adjustClubSupporters === 'function' && typeof a.supporters === 'number') {
         adjustClubSupporters(a, supGain);
       }
@@ -1001,6 +1020,8 @@ function advanceLowerDivisionWeek(compKey, divKey) {
       a.drawn++;
       h.pts += 1;
       a.pts += 1;
+      pushFormLower(h, 'D');
+      pushFormLower(a, 'D');
     }
 
     if (typeof simulateAndRecordQuickMatchPlayerStats === 'function' && Array.isArray(h.players) && h.players.length >= 11 && Array.isArray(a.players) && a.players.length >= 11) {
@@ -2990,8 +3011,13 @@ function rehydrateCompetitionsClubRefs() {
   });
 
   const pre = gameState.competitions.preseasonCup;
-  if (pre && Array.isArray(pre.matches)) {
-    pre.matches.forEach(relinkMatch);
+  if (pre) {
+    if (Array.isArray(pre.participants)) {
+      pre.participants = pre.participants.map(c => c ? resolveClubRef(c, c.id) : c);
+    }
+    if (Array.isArray(pre.matches)) {
+      pre.matches.forEach(relinkMatch);
+    }
   }
   if (gameState.competitions._foreignClubPlayers) {
     delete gameState.competitions._foreignClubPlayers;

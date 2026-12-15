@@ -1,3 +1,4 @@
+import json
 import re
 import unittest
 from pathlib import Path
@@ -148,5 +149,21 @@ class TestSecretaryDialogue(unittest.TestCase):
             self.assertNotIn(forbidden, combined_msgs, f'Meta expression still present: {forbidden}')
 
 
+    def test_batch15_ui_copy_date_and_dialogue_dictionary_polish(self):
+        """Batch 15 (L-14〜L-20): 他試合数動的表記・開幕ログcalendar[0]参照・formatGlobalFansDelta引数・displayDate・レンタルキャッシュフロー警告・建設資金不足トースト・secretary_contract_renewal辞書を検証"""
+        root = Path(__file__).resolve().parent.parent
+        main_js = (root / 'main.js').read_text(encoding='utf-8')
+        loader_js = (root / 'dialogue-loader.js').read_text(encoding='utf-8')
+        sec_json = json.loads((root / 'assets/dialogue/secretary.json').read_text(encoding='utf-8'))
+        # L-14 / L-15 / L-16 / L-17 / L-18 / L-19
+        self.assertIn('他${otherMatches.length}試合', main_js)
+        self.assertNotIn("date: '8/1 (土)'", main_js)
+        self.assertIn('formatGlobalFansDelta(playerClub, 250)', main_js)
+        self.assertIn('currentDay.displayDate || currentDay.formattedDate', main_js)
+        self.assertIn('refreshNegCashflowWarning(bodyEl);', main_js)
+        self.assertIn('スタジアム建設資金が不足しています', main_js)
+        # L-20: secretary_contract_renewal 追加と未使用 board.json 除去
+        self.assertIn('secretary_contract_renewal', sec_json.get('entries', {}))
+        self.assertNotIn('board.json', loader_js)
 if __name__ == '__main__':
     unittest.main()

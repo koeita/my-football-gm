@@ -131,7 +131,7 @@
 
   function getPlayerPositionGroup(player) {
     const pos = String(
-      (player && (player.position || (Array.isArray(player.mainPositions) && player.mainPositions[0]))) || 'CM'
+      (player && (player.primaryPosition || player.pos || player.position || (Array.isArray(player.mainPositions) && player.mainPositions[0]))) || 'CM'
     ).toUpperCase();
     if (pos === 'GK') return 'GK';
     if (['CB', 'LB', 'RB', 'LWB', 'RWB', 'SB', 'DF'].includes(pos)) return 'DF';
@@ -320,10 +320,10 @@
   /**
    * 複数国の代表メンバーを一括選出
    */
-  function selectAllNationalSquads(countries, clubs, getOvrFn) {
+  function selectAllNationalSquads(countries, clubs, getOvrFn, options = {}) {
     const result = {};
     for (const country of (countries || [])) {
-      result[country] = selectNationalSquad(country, clubs, getOvrFn);
+      result[country] = selectNationalSquad(country, clubs, getOvrFn, options);
     }
     return result;
   }

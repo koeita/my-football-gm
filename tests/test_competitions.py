@@ -122,5 +122,28 @@ class TestCompetitionsPhase4(unittest.TestCase):
         self.assertIn('p.positionTrainingCount = (p.positionTrainingCount || 0) + 1;', match_js)
         # M-12 / M-13: startNextSeason の newSeasonStartDay 初期化と advanceCalendarDay のシーズン終了優先判定
         self.assertIn('const newSeasonStartDay = getCurrentCalendarDay();', self.main_js)
+    def test_batch14_minor_match_comp_transfer_and_youth_polish(self):
+        """Batch 14 (L-01〜L-13): WCT完了＆ファン表記・recentForm更新＆リセット・前半終了判定・カード途中出場対象・PK全員引退フォールバック・WCT再水和・重複加入防止・D2-D4入札上限・代表ポジション＆options転送・引退慰留実順位・スカウトアバター年齢順序を検証"""
+        with open(os.path.join(ROOT_DIR, 'match-engine.js'), 'r', encoding='utf-8') as f:
+            match_js = f.read()
+        with open(os.path.join(ROOT_DIR, 'models.js'), 'r', encoding='utf-8') as f:
+            models_js = f.read()
+        with open(os.path.join(ROOT_DIR, 'national-teams.js'), 'r', encoding='utf-8') as f:
+            nt_js = f.read()
+        # L-01 / L-02 / L-04 / L-06
+        self.assertIn('if (roundNum >= 3) comp.completed = true;', match_js)
+        self.assertIn('totalPreFanGain.toLocaleString()', match_js)
+        self.assertIn("if (min >= 45 && matchLiveState.status === 'FIRST_HALF')", match_js)
+        self.assertIn('const buildCardCandidates = (starters, subEvents) => {', match_js)
+        # L-03 / L-07 / L-08
+        self.assertIn('if (nonRetired.length === 0) {', self.comp_js)
+        self.assertIn('pre.participants = pre.participants.map', self.comp_js)
+        self.assertIn('club.recentForm = [];', self.main_js)
+        # L-09 / L-10 / L-11 / L-12 / L-13
+        self.assertIn('!playerClub.players.some(existing => existing && existing.id === target.id)', self.main_js)
+        self.assertIn("if (buyerDivKey === 'd4')", self.main_js)
+        self.assertIn('player.primaryPosition || player.pos || player.position', nt_js)
+        self.assertIn('function selectAllNationalSquads(countries, clubs, getOvrFn, options = {})', nt_js)
+        self.assertIn('delete prospect.avatarData;', models_js)
 if __name__ == '__main__':
     unittest.main()

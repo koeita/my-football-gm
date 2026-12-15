@@ -3844,7 +3844,7 @@ function rejectPendingMegaOffer(options = {}) {
     target.demandedSalary = Math.round((baseDemand * 1.12) / 50) * 50;
     const reqWage = Math.max(5, Math.round(target.demandedSalary / 52));
     const fanDeltaText = typeof formatGlobalFansDelta === 'function'
-      ? formatGlobalFansDelta(playerClub.supporters || 18000, 250)
+      ? formatGlobalFansDelta(playerClub, 250)
       : '+250人';
     gameState.facilityFeedback = `【メガオファー拒否】「${offer.megaClubName}」からの ${formatMoney(offer.offerAmount)} オファーを拒否し #${target.squadNumber} ${target.name} を引き止めました（要求週給が £${reqWage}k/週 に上昇・契約延長交渉が可能）。`;
     if (options && options.showReply) {
@@ -8386,6 +8386,7 @@ function renderNegotiationModal() {
         const coverageAmt = Math.round(weeklyWage * (session.loanCoveragePercent / 100));
         const disp = document.getElementById('neg-loan-coverage-display');
         if (disp) disp.textContent = `${session.loanCoveragePercent}% (${formatWage(coverageAmt)})`;
+        if (typeof refreshNegCashflowWarning === 'function') refreshNegCashflowWarning(bodyEl);
       });
     }
   }
@@ -9890,7 +9891,9 @@ function completeOutgoingTransferSigning(offerId) {
   target._canInitialNumberPick = true;
 
   if (typeof initPlayerClubHofBaseline === 'function') initPlayerClubHofBaseline(target, true);
-  playerClub.players.push(target);
+  if (!playerClub.players.some(existing => existing && existing.id === target.id)) {
+    playerClub.players.push(target);
+  }
   ensureValidSquadAndStarters(playerClub);
 
   if (gameState.targetShortlist) {
@@ -10122,9 +10125,17 @@ function canClubRealisticallyBidForPlayer(club, target, estimatedFee) {
   const maxFee = getClubRealisticMaxTransferFee(club);
   if (estimatedFee > maxFee * 1.12) return false;
 
-  if (isClubSecondDivision(club)) {
-    if (ovr >= 79) return false;
-    return true;
+  const buyerDivKey = typeof getClubDivision === 'function'
+    ? getClubDivision(club)
+    : (isClubSecondDivision(club) ? 'd2' : (club.division || 'd1'));
+  if (buyerDivKey === 'd4') {
+    return ovr < 68;
+  }
+  if (buyerDivKey === 'd3') {
+    return ovr < 73;
+  }
+  if (buyerDivKey === 'd2') {
+    return ovr < 79;
   }
   const rep = Number(club.reputation || club.power || 74);
   if (rep >= 80 && ovr < 68 && !(age <= 20 && ovr >= 64)) return false;
@@ -10331,7 +10342,7 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
     negotiationHistory: [{ round: 1, side: 'cpu', fee: offerFee }],
     counterFee,
     daysLeft: 5,
-    dateStr: currentDay ? currentDay.formattedDate : '',
+    dateStr: currentDay ? (currentDay.displayDate || currentDay.formattedDate || '') : '',
     status: 'pending',
     playerAvatarSnapshot: avatarSnap
   };
@@ -13425,6 +13436,7 @@ function startNextSeason() {
     club.gf = 0;
     club.ga = 0;
     club.gd = 0;
+    club.recentForm = [];
     club.pts = (club.psrSanction && club.psrSanction.pointsDeductedThisSeason > 0)
       ? -club.psrSanction.pointsDeductedThisSeason
       : 0;
@@ -13658,8 +13670,9 @@ function startNextSeason() {
   if (typeof clearDeferredDaySlideModals === 'function') clearDeferredDaySlideModals();
   lastRenderedWeeklyDayIndex = null;
   if (typeof gmModalQueue !== 'undefined') gmModalQueue.length = 0;
+  const firstCalDateStr = (Array.isArray(gameState.calendar) && gameState.calendar[0] && gameState.calendar[0].displayDate) ? gameState.calendar[0].displayDate : '7/1 (水)';
   gameState.dailyLogs = [
-    { date: '8/1 (土)', message: `Season ${gameState.season} (${divCodeLabel}) が開幕しました！目標順位達成に向けてチームを指揮しましょう。` }
+    { date: firstCalDateStr, message: `Season ${gameState.season} (${divCodeLabel}) が開幕しました！目標順位達成に向けてチームを指揮しましょう。` }
   ];
   const seasonWish = typeof generateAndSendManagerWishReport === 'function'
     ? generateAndSendManagerWishReport(`Season ${gameState.season} 開幕`)
@@ -15447,8 +15460,8 @@ function renderMatchLog() {
 
       let otherMatches = [];
       if (currentDay.isMatchDay && Array.isArray(currentDay.matchFixture)) {
-        if (subtitle) subtitle.textContent = `第${currentDay.matchWeek}節 他9試合`;
         otherMatches = currentDay.matchFixture.filter(m => !(m.homeId === playerClub.id || m.awayId === playerClub.id));
+        if (subtitle) subtitle.textContent = `第${currentDay.matchWeek}節 他${otherMatches.length}試合`;
       } else if (currentDay.isCupMatchDay) {
         if (playerMatchInfo && playerMatchInfo.type === 'euroLeague') {
           const comp = playerMatchInfo.comp;
@@ -24655,8 +24668,9 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
   }
   gameState.currentDayIndex = 0;
   gameState.isAdvancingCalendar = false;
+  const initCalDateStr = (Array.isArray(gameState.calendar) && gameState.calendar[0] && gameState.calendar[0].displayDate) ? gameState.calendar[0].displayDate : '7/1 (水)';
   gameState.dailyLogs = [
-    { date: '8/1 (土)', message: '新シーズン開幕！GMに就任し、初戦に向けてスカッドが始動しました。' }
+    { date: initCalDateStr, message: '新シーズン開幕！GMに就任し、初戦に向けてスカッドが始動しました。' }
   ];
   gameState.inboxMessages = [];
   gameState.newsFeed = [];
@@ -39779,6 +39793,9 @@ function confirmCommercialSetupTask() {
   const buildCostK = isOwned ? 0 : ((preset && preset.buildCostK) || 0);
 
   if (buildCostK > 0 && (playerClub.funds || 0) < buildCostK) {
+    if (typeof showToast === 'function') {
+      showToast(`スタジアム建設資金が不足しています（必要: ${formatMoney(buildCostK)} / 現在: ${formatMoney(playerClub.funds || 0)}）`, 'warning');
+    }
     renderCommercialManagementPanel();
     return;
   }

@@ -40,7 +40,7 @@ class TestBalanceAndTactics(unittest.TestCase):
     def test_3_psr_includes_league_prize_and_division_rates(self):
         """PSR収益算出: リーグ順位賞金およびD1〜D4別のホーム・アウェイ試合数/単価が正しく算入されていること"""
         psr_idx = self.main_js.index('function processSeasonEndFinanceAndPSR(')
-        psr_body = self.main_js[psr_idx:psr_idx + 6800]
+        psr_body = self.main_js[psr_idx:psr_idx + 12000]
         self.assertIn('PRIZE_MONEY_TABLE', psr_body)
         self.assertIn('PRIZE_MONEY_TABLE_D2', psr_body)
         self.assertIn('PRIZE_MONEY_TABLE_D3', psr_body)

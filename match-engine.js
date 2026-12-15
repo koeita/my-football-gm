@@ -780,6 +780,13 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       addDailyLog(`【WCT ${myMatch.roundName}】vs ${oppClub.name} (${isHome ? 'H' : 'A'}) ${myScore}-${oppScore} で${resText}${finalBonusText}（賞金+${formatMoney(prize)}${gateNoteText} / サポーター${totalPreFanGain >= 0 ? '+' : ''}${totalPreFanGain}人）`);
     };
 
+    myMatch.played = true;
+    myMatch.homeScore = homeScore;
+    myMatch.awayScore = awayScore;
+    if (comp) {
+      comp.currentRound = Math.max(Number(comp.currentRound || 1), roundNum);
+      if (roundNum >= 3) comp.completed = true;
+    }
     currentDay.played = true;
     currentDay.matchResult = {
       isHome,
@@ -828,7 +835,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       homeScorers,
       awayScorers,
       prizeText: `+${formatMoney(totalPreseasonIncome)}`,
-      fanGainText: `+${fanGain}人`
+      fanGainText: `${totalPreFanGain >= 0 ? '+' : ''}${totalPreFanGain.toLocaleString()}人`
     };
     currentDay.matchResult = {
       ...matchData,
@@ -1720,9 +1727,14 @@ function advanceFirstDivisionBackgroundWeek() {
     a.ga = (a.ga || 0) + res.homeScore;
     a.gd = a.gf - a.ga;
 
-    if (res.homeScore > res.awayScore) { h.won++; h.pts += 3; a.lost++; }
-    else if (res.homeScore < res.awayScore) { a.won++; a.pts += 3; h.lost++; }
-    else { h.drawn++; a.drawn++; h.pts += 1; a.pts += 1; }
+    const pushFormBg = (clubObj, ch) => {
+      if (!Array.isArray(clubObj.recentForm)) clubObj.recentForm = [];
+      clubObj.recentForm.push(ch);
+      if (clubObj.recentForm.length > 5) clubObj.recentForm.shift();
+    };
+    if (res.homeScore > res.awayScore) { h.won++; h.pts += 3; a.lost++; pushFormBg(h, 'W'); pushFormBg(a, 'L'); }
+    else if (res.homeScore < res.awayScore) { a.won++; a.pts += 3; h.lost++; pushFormBg(h, 'L'); pushFormBg(a, 'W'); }
+    else { h.drawn++; a.drawn++; h.pts += 1; a.pts += 1; pushFormBg(h, 'D'); pushFormBg(a, 'D'); }
     processMatchScorersAndRatings(m, h, a, res.homeScore, res.awayScore, 'd1');
   }
 }
@@ -2587,12 +2599,14 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
         : sideStarters;
       const scorer = getScorer(activePitchPlayers, sideTactic);
       if (scorer) {
-        scorer.goals += 1;
-        if (scorer.careerStats) scorer.careerStats.goals += 1;
+        scorer.goals = (scorer.goals || 0) + 1;
+        if (!scorer.careerStats) scorer.careerStats = { appearances: scorer.appearances || 0, goals: 0, assists: scorer.assists || 0 };
+        scorer.careerStats.goals = (scorer.careerStats.goals || 0) + 1;
         const assister = getAssister(activePitchPlayers, scorer, sideTactic);
         if (assister) {
           assister.assists = (assister.assists || 0) + 1;
-          if (assister.careerStats) assister.careerStats.assists = (assister.careerStats.assists || 0) + 1;
+          if (!assister.careerStats) assister.careerStats = { appearances: assister.appearances || 0, goals: assister.goals || 0, assists: 0 };
+          assister.careerStats.assists = (assister.careerStats.assists || 0) + 1;
         }
         scorers.push({ scorer, assister, minute });
       }
@@ -2647,6 +2661,16 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
   // 警告（イエロー）・退場（レッド）カードの記録シミュレーション
   const cardsMap = {};
   const redCardEvents = [];
+  const buildCardCandidates = (starters, subEvents) => {
+    const outIds = new Set((subEvents || []).map(ev => ev && ev.outPlayer && ev.outPlayer.id).filter(Boolean));
+    const inPlayers = (subEvents || []).map(ev => ev && ev.inPlayer).filter(Boolean);
+    const base = (starters || []).filter(p => p && !outIds.has(p.id));
+    const merged = [...base];
+    inPlayers.forEach(ip => { if (ip && !merged.some(x => x && x.id === ip.id)) merged.push(ip); });
+    return merged.length > 0 ? merged : (starters || []);
+  };
+  const homeCardPool = buildCardCandidates(homeStarters, homeSubEvents);
+  const awayCardPool = buildCardCandidates(awayStarters, awaySubEvents);
   const simulateCardsForSquad = (starters, club, forcedRed = false, forcedRedMinute = null) => {
     const cardWeights = [45, 38, 14, 3];
     const numYellow = typeof avatarWeightedPick === 'function' ? avatarWeightedPick(cardWeights, Math.random) : randInt(0, 1);
@@ -2682,8 +2706,8 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
       }
     }
   };
-  simulateCardsForSquad(homeStarters, homeClub, Boolean(match && match.homeRedCard), match && match.homeRedMinute);
-  simulateCardsForSquad(awayStarters, awayClub, Boolean(match && match.awayRedCard), match && match.awayRedMinute);
+  simulateCardsForSquad(homeCardPool, homeClub, Boolean(match && match.homeRedCard), match && match.homeRedMinute);
+  simulateCardsForSquad(awayCardPool, awayClub, Boolean(match && match.awayRedCard), match && match.awayRedMinute);
   if (match) {
     match.redCardEvents = redCardEvents;
     match.homeSubEvents = homeSubRes.subEvents || [];
@@ -4858,7 +4882,7 @@ function startMatchLiveTimer() {
     }
 
     // ★ 前半45分到達時：環境設定「ハーフタイム自動進行」がONなら自動で後半開始、OFFなら一時停止
-    if (min === 45 && matchLiveState.status === 'FIRST_HALF') {
+    if (min >= 45 && matchLiveState.status === 'FIRST_HALF') {
       clearInterval(matchLiveState.timerId);
       matchLiveState.timerId = null;
       matchLiveState.status = 'HALFTIME';

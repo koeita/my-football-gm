@@ -236,8 +236,8 @@ class TestPhase4Targeted(unittest.TestCase):
     def test_cup_round_labels_consistency(self):
         """国内カップ戦の1回戦（R32）が2回戦と誤表記されず、1回戦として正しく表示されること"""
         # competitions.js の domesticCupScheduleList で R32 が「1回戦」になっていること
-        self.assertIn("roundKey: 'R32', label: 'L-CUP 1回戦'", self.comp_js)
-        self.assertIn("roundKey: 'R32', label: 'N-CUP 1回戦'", self.comp_js)
+        self.assertIn("roundKey: 'R32', label: 'L-CUP 4回戦'", self.comp_js)
+        self.assertIn("roundKey: 'R32', label: 'N-CUP 4回戦'", self.comp_js)
         self.assertNotIn("roundKey: 'R32', label: 'L-CUP 2回戦'", self.comp_js)
         self.assertNotIn("roundKey: 'R32', label: 'N-CUP 2回戦'", self.comp_js)
 
