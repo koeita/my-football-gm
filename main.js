@@ -6497,7 +6497,7 @@ function processSeasonEnd(isSkipped = false) {
     }
     const isD1ToD2Drop = (pFromDiv === 'd1' && pToDiv === 'd2');
     const dropDesc = isD1ToD2Drop
-      ? `今シーズンの成績不振により、当クラブは${pToName}（${pToCode}）への降格が決定いたしました。理事会は極めて遺憾の意を表明するとともに、来季1年での「ファーストディビジョン（ENG-D1）復帰（2位以内自動昇格・3〜6位PO制覇）」を絶対厳命といたします。達成できなかった場合は即時解任となります。`
+      ? `今シーズンの成績不振により、当クラブは${pToName}（${pToCode}）への降格が決定いたしました。理事会は極めて遺憾の意を表明するとともに、来季1年での「ファーストディビジョン（ENG-D1）復帰（2位以内自動昇格・3〜8位PO制覇）」を絶対厳命といたします。達成できなかった場合は即時解任となります。`
       : `今シーズンの成績不振により、当クラブは${pToName}（${pToCode}）への降格が決定いたしました。来季は${pFromCode}への早期復帰を目指し、チーム再建を図ります。`;
     showGmModal({
       allowDuringSkip: true,
@@ -6557,7 +6557,7 @@ function processSeasonEnd(isSkipped = false) {
     });
   } else if (mustPromoteThisSeason && (!promoRelResult || !promoRelResult.isPlayerPromoted)) {
     const curConf = playerClub && typeof playerClub.boardConfidence === 'number' ? playerClub.boardConfidence : 0;
-    if (playerClub && playerRank <= 6 && curConf >= 50 && !playerClub._relegationGraceUsed) {
+    if (playerClub && playerRank <= 8 && curConf >= 50 && !playerClub._relegationGraceUsed) {
       playerClub._relegationGraceUsed = true;
       playerClub.mustPromoteImmediate = true;
       showGmModal({
@@ -6584,7 +6584,7 @@ function processSeasonEnd(isSkipped = false) {
         category: 'BOARD OF DIRECTORS / DISMISSAL NOTICE',
         title: '【GM解任通告】1年でのファーストディビジョン復帰失敗',
         description: `セカンドディビジョン ${playerRank}位 に終わり、理事会より厳命されていた「ファーストディビジョン（ENG-D1）復帰」を達成できませんでした。本日付でGM契約解除・退任となります。`,
-        detailHtml: `最終順位: ENG-D2 ${playerRank}位（自動昇格2位以内・3〜6位PO制覇）`,
+        detailHtml: `最終順位: ENG-D2 ${playerRank}位（自動昇格2位以内・3〜8位PO制覇）`,
         actions: [
           {
             label: '結果を受け入れる',
@@ -14248,8 +14248,9 @@ function renderStandings() {
       const divMeta = typeof getDivisionMeta === 'function' ? getDivisionMeta(curDiv) : null;
       const divCode = divMeta ? divMeta.code : 'ENG-D2';
       const promoCount = divMeta ? divMeta.promoteCount : 3;
-      const autoPromoCount = Math.max(1, promoCount - 1);
-      const poEndRank = autoPromoCount + 4;
+      const autoPromoCount = (divMeta && divMeta.autoPromoteCount) ? divMeta.autoPromoteCount : Math.max(1, promoCount - 1);
+      const poTeamsCount = (divMeta && divMeta.playoffTeamsCount) ? divMeta.playoffTeamsCount : (curDiv === 'd2' ? 6 : 4);
+      const poEndRank = (divMeta && divMeta.playoffEndRank) ? divMeta.playoffEndRank : (autoPromoCount + poTeamsCount);
       const relCount = divMeta ? divMeta.relegateCount : 3;
       const promoTargetCode = curDiv === 'd4' ? 'ENG-D3' : (curDiv === 'd3' ? 'ENG-D2' : 'ENG-D1');
       const relTargetCode = curDiv === 'd2' ? 'ENG-D3' : (curDiv === 'd3' ? 'ENG-D4' : '');
@@ -14260,9 +14261,10 @@ function renderStandings() {
         const relLegendHtml = relCount > 0
           ? `<div class="legend-item"><span class="legend-color-box zone-rel-bg"></span><span class="legend-text">${25 - relCount}-24位: ${relTargetCode} 降格圏</span></div>`
           : '';
+        const poNote = poTeamsCount === 6 ? '6チームPO・勝者1枠' : '勝者1枠';
         legendEl.innerHTML = `
           <div class="legend-item"><span class="legend-color-box zone-ucl-bg"></span><span class="legend-text">1-${autoPromoCount}位: ${promoTargetLabel}</span></div>
-          <div class="legend-item"><span class="legend-color-box zone-uel-bg"></span><span class="legend-text">${autoPromoCount + 1}-${poEndRank}位: 昇格プレーオフ圏（勝者1枠）</span></div>
+          <div class="legend-item"><span class="legend-color-box zone-uel-bg"></span><span class="legend-text">${autoPromoCount + 1}-${poEndRank}位: 昇格プレーオフ圏（${poNote}）</span></div>
           ${relLegendHtml}
         `;
       }
@@ -23420,19 +23422,20 @@ function getLowerDivisionIntroClubDefinitions(divKey = 'd2') {
     const power = Number(c.basePower || (key === 'd4' ? 53 : (key === 'd3' ? 61 : 68)));
     let category = 'relegation';
     let targetRank = key === 'd4' ? 18 : (key === 'd3' ? 20 : 21);
-    let targetLabel = key === 'd4' ? '18位以内(上位定着)' : (key === 'd3' ? '20位以上(残留)' : '21位以上(残留)');
+    let targetLabel = key === 'd4' ? '18位以内(上位定着)' : (key === 'd3' ? '20位以内(残留)' : '21位以内(残留)');
     let tier = `${code} 挑戦者`;
 
     if (key === 'd4') {
+      // ENG-D4: 自動昇格 1-3位 / 昇格PO 4-7位 / 降格なし
       if (power >= 56) {
         category = 'title_ucl';
-        targetRank = 4;
-        targetLabel = '4位以内(自動昇格)';
+        targetRank = 3;
+        targetLabel = '3位以内(自動昇格)';
         tier = `${code} 昇格候補`;
       } else if (power >= 54) {
         category = 'euro_race';
         targetRank = 7;
-        targetLabel = '7位以内(昇格争い)';
+        targetLabel = '7位以内(PO圏)';
         tier = `${code} 上位陣`;
       } else if (power >= 52) {
         category = 'mid_table';
@@ -23441,15 +23444,16 @@ function getLowerDivisionIntroClubDefinitions(divKey = 'd2') {
         tier = `${code} 中堅`;
       }
     } else if (key === 'd3') {
+      // ENG-D3: 自動昇格 1-2位 / 昇格PO 3-6位 / 自動降格 21-24位
       if (power >= 64) {
         category = 'title_ucl';
-        targetRank = 3;
-        targetLabel = '3位以内(自動昇格)';
+        targetRank = 2;
+        targetLabel = '2位以内(自動昇格)';
         tier = `${code} 昇格候補`;
       } else if (power >= 62) {
         category = 'euro_race';
         targetRank = 6;
-        targetLabel = '6位以内(昇格争い)';
+        targetLabel = '6位以内(PO圏)';
         tier = `${code} 上位陣`;
       } else if (power >= 60) {
         category = 'mid_table';
@@ -23458,20 +23462,21 @@ function getLowerDivisionIntroClubDefinitions(divKey = 'd2') {
         tier = `${code} 中堅`;
       }
     } else {
+      // ENG-D2: 自動昇格 1-2位 / 昇格PO 3-8位(6チーム制) / 自動降格 22-24位
       if (power >= 73) {
         category = 'title_ucl';
-        targetRank = 3;
-        targetLabel = '3位以内(自動昇格)';
+        targetRank = 2;
+        targetLabel = '2位以内(自動昇格)';
         tier = `${code} 昇格候補`;
       } else if (power >= 71) {
         category = 'euro_race';
-        targetRank = 6;
-        targetLabel = '6位以内(昇格争い)';
+        targetRank = 8;
+        targetLabel = '8位以内(PO圏)';
         tier = `${code} 上位陣`;
       } else if (power >= 69) {
         category = 'mid_table';
-        targetRank = 12;
-        targetLabel = '12位以内';
+        targetRank = 13;
+        targetLabel = '13位以内';
         tier = `${code} 中堅`;
       }
     }

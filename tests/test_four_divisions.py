@@ -694,7 +694,7 @@ console.log(JSON.stringify(stats));
         self.assertLess(data['d2']['avgYouth'], data['d1']['avgYouth'])
 
     def test_11_promotion_playoffs_and_league_trophy_eft(self):
-        """D2/D3(3-6位)・D4(4-7位)の昇格プレーオフおよびEFT(48クラブ)完全進行を検証"""
+        """D2(3-8位・6チーム制)/D3(3-6位)/D4(4-7位)の昇格プレーオフおよびEFT(48クラブ)完全進行を検証"""
         script = r"""
 setupNewGame('l2_01');
 const gs = gameState;
@@ -739,11 +739,15 @@ for (const rKey of eftOrder) {
 
 console.log(JSON.stringify({
   d2PoParticipants: (evalRes.playoffs.d2.participants || []).length,
+  d2PoEliminators: (evalRes.playoffs.d2.eliminators || []).length,
+  d2PoFormat: evalRes.playoffs.d2.format,
   d2PromoCount: evalRes.transitions.d1_d2.promotedIds.length,
   d2PoWinnerInPro: evalRes.transitions.d1_d2.promotedIds.includes(evalRes.playoffs.d2.winner.id),
   d3PoParticipants: (evalRes.playoffs.d3.participants || []).length,
+  d3PoEliminators: (evalRes.playoffs.d3.eliminators || []).length,
   d3PromoCount: evalRes.transitions.d2_d3.promotedIds.length,
   d4PoParticipants: (evalRes.playoffs.d4.participants || []).length,
+  d4PoEliminators: (evalRes.playoffs.d4.eliminators || []).length,
   d4PromoCount: evalRes.transitions.d3_d4.promotedIds.length,
   eftSnaps,
   eftWinnerId: eft.winner ? eft.winner.id : null,
@@ -751,12 +755,16 @@ console.log(JSON.stringify({
 }));
 """
         data = json.loads(run_vm_test(script).strip())
-        self.assertEqual(data['d2PoParticipants'], 4)
+        self.assertEqual(data['d2PoParticipants'], 6)
+        self.assertEqual(data['d2PoEliminators'], 2)
+        self.assertEqual(data['d2PoFormat'], '6-team')
         self.assertEqual(data['d2PromoCount'], 3)
         self.assertTrue(data['d2PoWinnerInPro'])
         self.assertEqual(data['d3PoParticipants'], 4)
+        self.assertEqual(data['d3PoEliminators'], 0)
         self.assertEqual(data['d3PromoCount'], 3)
         self.assertEqual(data['d4PoParticipants'], 4)
+        self.assertEqual(data['d4PoEliminators'], 0)
         self.assertEqual(data['d4PromoCount'], 4)
         self.assertEqual(data['eftSnaps'], {
             'R1': {'matchCount': 16, 'uniqueTeams': 32},
