@@ -34549,6 +34549,152 @@ body::-webkit-scrollbar,
   }
 }
 
+/* 通常試合 2Dピッチ演出強化（退場・交代・アシスト強調・GKダイブ・非ブロッキング中継テロップ） */
+.pitch-2d-token.is-sent-off {
+  opacity: 0 !important;
+  transform: translate(-50%, -50%) scale(0.35) !important;
+  pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.pitch-2d-token.is-subbed-in {
+  box-shadow: 0 0 0 3px rgba(46, 204, 113, 0.85);
+  z-index: 6;
+}
+
+.pitch-2d-token.is-assister {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.78);
+  z-index: 5;
+}
+
+.pitch-2d-token.is-gk-diving {
+  transform: translate(-50%, -50%) scale(1.18) !important;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.85);
+  z-index: 6;
+}
+
+.pitch-save-impact-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pkImpactPop 0.48s ease-out forwards;
+}
+
+.match-pitch-mini-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  z-index: 16;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 16px);
+  padding: 5px 12px;
+  background: rgba(18, 20, 23, 0.90);
+  border-left: 3px solid #2ecc71;
+  border-radius: 4px;
+  color: #f0f3f6;
+  font-size: 11px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.match-pitch-mini-banner.is-red {
+  border-left-color: #e74c3c;
+}
+
+.match-pitch-mini-banner.hidden {
+  display: none !important;
+}
+
+.mini-banner-club {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #8b949e;
+  flex-shrink: 0;
+}
+
+.mini-banner-sub-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mini-banner-sub-item.is-in .mini-banner-icon,
+.mini-banner-sub-item.is-in .mini-banner-label {
+  color: #2ecc71;
+}
+
+.mini-banner-sub-item.is-out .mini-banner-icon,
+.mini-banner-sub-item.is-out .mini-banner-label {
+  color: #e74c3c;
+}
+
+.mini-banner-icon {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+}
+
+.mini-banner-label {
+  font-size: 9.5px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.mini-banner-name {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f0f3f6;
+  max-width: 120px;
+}
+
+.mini-banner-card-svg {
+  width: 10px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.mini-banner-red-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #e74c3c;
+  letter-spacing: 0.05em;
+  flex-shrink: 0;
+}
+
+.goal-fx-type-tag {
+  font-size: 10px;
+  font-weight: 800;
+  color: #f39c12;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.goal-bc-pk-mini {
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+}
+
+.goal-bc-pk-mini .pk-goal-visual {
+  width: 112px;
+  height: 50px;
+}
+
+@media (max-width: 480px) {
+  .match-pitch-mini-banner {
+    padding: 4px 8px;
+    gap: 5px;
+    font-size: 10px;
+  }
+  .mini-banner-name {
+    max-width: 78px;
+    font-size: 10px;
+  }
+}
+
 /* サマリー内 2戦合計・AET・PK注記およびキッカー詳細 */
 .summary-score-subline {
   margin-top: 3px;

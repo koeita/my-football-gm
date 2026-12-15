@@ -4342,6 +4342,8 @@ function buildLiveMatchTimeline(matchData, homeScorers, awayScorers) {
       side: sub.side,
       club: sub.club,
       actor: sub.inPlayer,
+      outPlayer: sub.outPlayer,
+      inPlayer: sub.inPlayer,
       text: `選手交代（${sub.club.name}）OUT ${fmtNum(sub.outPlayer)}${sub.outPlayer.name} → IN ${fmtNum(sub.inPlayer)}${sub.inPlayer.name}`
     };
     byMinute[min] = ev;
@@ -4447,6 +4449,64 @@ function setupMatch2DPitchTokens(homeClub, awayClub) {
 }
 
 /**
+ * 交代・レッドカード用の非ブロッキング中継テロップを2Dピッチ下端へ一時表示
+ */
+function showMatchPitchMiniBanner(ev) {
+  const pitchEl = document.getElementById('match-2d-pitch');
+  if (!pitchEl || !ev) return;
+
+  let bannerEl = document.getElementById('match-pitch-mini-banner');
+  if (!bannerEl) {
+    bannerEl = document.createElement('div');
+    bannerEl.id = 'match-pitch-mini-banner';
+    bannerEl.className = 'match-pitch-mini-banner hidden';
+    pitchEl.appendChild(bannerEl);
+  }
+
+  if (matchLiveState.miniBannerTimeoutId) {
+    clearTimeout(matchLiveState.miniBannerTimeoutId);
+    matchLiveState.miniBannerTimeoutId = null;
+  }
+
+  const speed = Math.max(1, Number(matchLiveState.speed) || 1);
+  const durMs = Math.max(700, Math.round(2200 / Math.sqrt(speed)));
+  const clubCode = ev.club && typeof getClubShortCode === 'function' ? getClubShortCode(ev.club) : '';
+  const fmtP = (p) => (p ? `${p.squadNumber ? `#${p.squadNumber} ` : ''}${p.name}` : '');
+
+  if (ev.type === 'sub') {
+    bannerEl.className = 'match-pitch-mini-banner is-sub';
+    bannerEl.innerHTML = `
+      <span class="mini-banner-club mono">${escapeGoalHtml(clubCode)}</span>
+      <span class="mini-banner-sub-item is-in">
+        <svg class="mini-banner-icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2L10.5 8.5H1.5Z" fill="currentColor"/></svg>
+        <span class="mini-banner-label mono">IN</span>
+        <span class="mini-banner-name text-truncate">${escapeGoalHtml(fmtP(ev.inPlayer || ev.actor))}</span>
+      </span>
+      <span class="mini-banner-sub-item is-out">
+        <svg class="mini-banner-icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10L10.5 3.5H1.5Z" fill="currentColor"/></svg>
+        <span class="mini-banner-label mono">OUT</span>
+        <span class="mini-banner-name text-truncate">${escapeGoalHtml(fmtP(ev.outPlayer))}</span>
+      </span>
+    `;
+  } else if (ev.type === 'red') {
+    bannerEl.className = 'match-pitch-mini-banner is-red';
+    bannerEl.innerHTML = `
+      <svg class="mini-banner-card-svg" viewBox="0 0 12 16" aria-hidden="true"><rect x="1.5" y="1" width="9" height="14" rx="1.5" fill="#e74c3c"/></svg>
+      <span class="mini-banner-red-tag mono">RED CARD</span>
+      <span class="mini-banner-club mono">${escapeGoalHtml(clubCode)}</span>
+      <span class="mini-banner-name text-truncate">${escapeGoalHtml(fmtP(ev.actor))}</span>
+    `;
+  } else {
+    return;
+  }
+
+  bannerEl.classList.remove('hidden');
+  matchLiveState.miniBannerTimeoutId = setTimeout(() => {
+    bannerEl.classList.add('hidden');
+  }, durMs);
+}
+
+/**
  * 1分ごとの2Dコート上の選手ピン・ボール・シュート軌跡のアニメーション更新
  */
 function animatePitchStep(minute, ev) {
@@ -4455,13 +4515,16 @@ function animatePitchStep(minute, ev) {
   if (svgEl) svgEl.innerHTML = '';
 
   const allTokens = matchLiveState.homeBaseTokens.concat(matchLiveState.awayBaseTokens);
-  allTokens.forEach(t => t.el.classList.remove('active-actor'));
+  allTokens.forEach(t => {
+    t.el.classList.remove('active-actor', 'is-assister', 'is-gk-diving', 'is-subbed-in');
+  });
 
   const homePoss = (matchLiveState.matchData && matchLiveState.matchData.homePossession) || 50;
   const attackingSide = ev ? ev.side : (Math.random() * 100 < homePoss ? 'home' : 'away');
   const shiftX = attackingSide === 'home' ? randInt(6, 16) : randInt(-16, -6);
 
   matchLiveState.homeBaseTokens.forEach(t => {
+    if (t.sentOff) return;
     if (t.isGk) {
       t.curX = 6;
       t.curY = 50 + randInt(-4, 4);
@@ -4474,6 +4537,7 @@ function animatePitchStep(minute, ev) {
   });
 
   matchLiveState.awayBaseTokens.forEach(t => {
+    if (t.sentOff) return;
     if (t.isGk) {
       t.curX = 94;
       t.curY = 50 + randInt(-4, 4);
@@ -4485,12 +4549,43 @@ function animatePitchStep(minute, ev) {
     t.el.style.top = `${t.curY}%`;
   });
 
+  // 交代イベント：該当ピンの背番号・選手データを入れ替え＆中継テロップ表示
+  if (ev && ev.type === 'sub') {
+    const subTokens = ev.side === 'home' ? matchLiveState.homeBaseTokens : matchLiveState.awayBaseTokens;
+    const outTok = ev.outPlayer
+      ? subTokens.find(t => !t.sentOff && !t.isGk && t.player && t.player.id === ev.outPlayer.id)
+      : null;
+    const targetTok = outTok || subTokens.find(t => !t.sentOff && !t.isGk);
+    if (targetTok && ev.inPlayer) {
+      targetTok.player = ev.inPlayer;
+      if (ev.inPlayer.squadNumber) targetTok.el.textContent = ev.inPlayer.squadNumber;
+      targetTok.el.classList.add('is-subbed-in');
+    }
+    showMatchPitchMiniBanner(ev);
+    return;
+  }
+
+  // レッドカードイベント：該当選手ピンを退場処理（10人表示）＆レッドカードテロップ表示
+  if (ev && ev.type === 'red') {
+    const redTokens = ev.side === 'home' ? matchLiveState.homeBaseTokens : matchLiveState.awayBaseTokens;
+    const redTok = ev.actor
+      ? redTokens.find(t => !t.sentOff && t.player && t.player.id === ev.actor.id)
+      : null;
+    const targetTok = redTok || redTokens.find(t => !t.sentOff && !t.isGk);
+    if (targetTok) {
+      targetTok.sentOff = true;
+      targetTok.el.classList.add('is-sent-off');
+    }
+    showMatchPitchMiniBanner(ev);
+    return;
+  }
+
   if (!ev) {
     // 通常のパス回し・攻防
     const sideTokens = attackingSide === 'home'
-      ? matchLiveState.homeBaseTokens.filter(t => !t.isGk)
-      : matchLiveState.awayBaseTokens.filter(t => !t.isGk);
-    const holder = sideTokens[randInt(0, sideTokens.length - 1)];
+      ? matchLiveState.homeBaseTokens.filter(t => !t.isGk && !t.sentOff)
+      : matchLiveState.awayBaseTokens.filter(t => !t.isGk && !t.sentOff);
+    const holder = sideTokens[randInt(0, Math.max(0, sideTokens.length - 1))];
     if (holder && ballEl) {
       holder.el.classList.add('active-actor');
       ballEl.style.left = `${holder.curX}%`;
@@ -4501,22 +4596,79 @@ function animatePitchStep(minute, ev) {
 
   // イベント発生時（ゴール・セーブ・シュート）
   const isHome = ev.side === 'home';
-  const sideTokens = isHome ? matchLiveState.homeBaseTokens : matchLiveState.awayBaseTokens;
+  const sideTokens = (isHome ? matchLiveState.homeBaseTokens : matchLiveState.awayBaseTokens).filter(t => !t.sentOff);
+  const oppTokens = (isHome ? matchLiveState.awayBaseTokens : matchLiveState.homeBaseTokens).filter(t => !t.sentOff);
   let actorToken = sideTokens.find(t => t.player && ev.actor && t.player.id === ev.actor.id);
   if (!actorToken) {
     const fieldTokens = sideTokens.filter(t => !t.isGk);
     actorToken = fieldTokens[fieldTokens.length - 1] || sideTokens[0];
   }
 
-  // シューターを敵陣ゴール前へ移動
-  const shootX = isHome ? randInt(76, 86) : randInt(14, 24);
-  const shootY = randInt(28, 72);
+  const gType = ev.goalType || 'openPlay';
+  let shootX = isHome ? randInt(78, 88) : randInt(12, 22);
+  let shootY = randInt(30, 70);
+
+  if (ev.type === 'goal') {
+    if (gType === 'penalty') {
+      shootX = isHome ? 88 : 12;
+      shootY = 50;
+    } else if (gType === 'longShot' || gType === 'freeKick') {
+      shootX = isHome ? randInt(68, 75) : randInt(25, 32);
+      shootY = randInt(32, 68);
+    } else if (gType === 'crossHeader' || gType === 'corner') {
+      shootX = isHome ? randInt(86, 91) : randInt(9, 14);
+      shootY = randInt(38, 62);
+    } else if (gType === 'counter') {
+      shootX = isHome ? randInt(80, 87) : randInt(13, 20);
+      shootY = randInt(36, 64);
+    }
+  }
+
   if (actorToken) {
     actorToken.curX = shootX;
     actorToken.curY = shootY;
     actorToken.el.style.left = `${shootX}%`;
     actorToken.el.style.top = `${shootY}%`;
     actorToken.el.classList.add('active-actor');
+  }
+
+  // アシスト選手（ev.assister）連動の2段階軌道構築
+  let assistSvgHtml = '';
+  if (ev.type === 'goal' && ev.assister && gType !== 'penalty' && gType !== 'freeKick') {
+    let assisterToken = sideTokens.find(t => t.player && t.player.id === ev.assister.id && t !== actorToken);
+    if (!assisterToken) {
+      assisterToken = sideTokens.find(t => !t.isGk && t !== actorToken) || null;
+    }
+    if (assisterToken) {
+      let ax = assisterToken.curX;
+      let ay = assisterToken.curY;
+      if (gType === 'corner') {
+        ax = isHome ? 97 : 3;
+        ay = Math.random() < 0.5 ? 6 : 94;
+      } else if (gType === 'crossHeader') {
+        ax = isHome ? randInt(76, 88) : randInt(12, 24);
+        ay = Math.random() < 0.5 ? randInt(10, 18) : randInt(82, 90);
+      } else if (gType === 'counter') {
+        ax = isHome ? randInt(36, 52) : randInt(48, 64);
+        ay = randInt(28, 72);
+      } else {
+        ax = isHome ? clamp(shootX - randInt(10, 18), 46, 80) : clamp(shootX + randInt(10, 18), 20, 54);
+        ay = clamp(shootY + (Math.random() < 0.5 ? -randInt(12, 22) : randInt(12, 22)), 14, 86);
+      }
+      assisterToken.curX = ax;
+      assisterToken.curY = ay;
+      assisterToken.el.style.left = `${ax}%`;
+      assisterToken.el.style.top = `${ay}%`;
+      assisterToken.el.classList.add('is-assister');
+
+      if (gType === 'crossHeader' || gType === 'corner') {
+        const ctrlX = (ax + shootX) / 2 + (isHome ? 4 : -4);
+        const ctrlY = (ay + shootY) / 2 + (ay < 50 ? -6 : 6);
+        assistSvgHtml = `<path class="pitch-assist-path" d="M ${ax} ${ay} Q ${ctrlX} ${ctrlY} ${shootX} ${shootY}" fill="none" stroke="rgba(255,255,255,0.68)" stroke-width="1.3" stroke-dasharray="2.5,2"/>`;
+      } else {
+        assistSvgHtml = `<line class="pitch-assist-path" x1="${ax}" y1="${ay}" x2="${shootX}" y2="${shootY}" stroke="rgba(255,255,255,0.65)" stroke-width="1.3" stroke-dasharray="2.5,2"/>`;
+      }
+    }
   }
 
   let targetX = isHome ? 98.5 : 1.5;
@@ -4528,10 +4680,20 @@ function animatePitchStep(minute, ev) {
     const { homeTheme, awayTheme } = resolveSummaryKitThemes(mdGoal && mdGoal.homeClub, mdGoal && mdGoal.awayClub);
     const goalTheme = isHome ? homeTheme : awayTheme;
     lineColor = goalTheme.accentColor || '#2ecc71';
+    targetY = randInt(44, 56);
   } else if (ev.type === 'save') {
     targetX = isHome ? 93.5 : 6.5;
-    targetY = randInt(43, 57);
+    targetY = Math.random() < 0.5 ? randInt(41, 46) : randInt(54, 59);
     lineColor = '#60a5fa';
+    // 相手GKピンをシュートコースへダイビング移動
+    const oppGkToken = oppTokens.find(t => t.isGk);
+    if (oppGkToken) {
+      oppGkToken.curX = targetX;
+      oppGkToken.curY = targetY;
+      oppGkToken.el.style.left = `${targetX}%`;
+      oppGkToken.el.style.top = `${targetY}%`;
+      oppGkToken.el.classList.add('is-gk-diving');
+    }
   } else if (ev.type === 'shot') {
     targetX = isHome ? 99 : 1;
     targetY = Math.random() < 0.5 ? randInt(18, 32) : randInt(68, 82);
@@ -4539,10 +4701,14 @@ function animatePitchStep(minute, ev) {
   }
 
   if (svgEl) {
-    const impactRing = ev.type === 'goal'
-      ? `<circle class="pitch-goal-impact-ring" cx="${targetX}" cy="${targetY}" r="3.6" fill="none" stroke="${lineColor}" stroke-width="1.4" />`
-      : '';
+    let impactRing = '';
+    if (ev.type === 'goal') {
+      impactRing = `<circle class="pitch-goal-impact-ring" cx="${targetX}" cy="${targetY}" r="3.6" fill="none" stroke="${lineColor}" stroke-width="1.4" />`;
+    } else if (ev.type === 'save') {
+      impactRing = `<circle class="pitch-save-impact-ring" cx="${targetX}" cy="${targetY}" r="3.2" fill="none" stroke="#60a5fa" stroke-width="1.5" />`;
+    }
     svgEl.innerHTML = `
+      ${assistSvgHtml}
       <line x1="${shootX}" y1="${shootY}" x2="${targetX}" y2="${targetY}"
         stroke="${lineColor}" stroke-width="${ev.type === 'goal' ? '2.1' : '1.2'}" stroke-dasharray="${ev.type === 'goal' ? 'none' : '2,2'}" />
       ${impactRing}
@@ -4784,6 +4950,25 @@ function presentMatchGoalSequence(ev) {
   const compGoalNum = Math.max(1, Number(ev.compGoalNumber) || 1);
   const dramaTagEsc = escapeGoalHtml(ev.dramaTag || '');
   const dramaSubEsc = escapeGoalHtml(ev.dramaSub || '');
+  const goalTypeLabelMap = {
+    penalty: 'PK',
+    freeKick: 'FREE KICK',
+    counter: 'COUNTER',
+    crossHeader: 'HEADER',
+    corner: 'CORNER',
+    longShot: 'LONG SHOT'
+  };
+  const goalTypeTagText = goalTypeLabelMap[ev.goalType] || '';
+  const goalTypeInlineHtml = goalTypeTagText ? `<span class="goal-fx-type-tag mono">${goalTypeTagText}</span>` : '';
+  const pkGoalMiniHtml = (ev.goalType === 'penalty' && typeof buildPkGoalVisualSvg === 'function')
+    ? `<div class="goal-bc-pk-mini">${buildPkGoalVisualSvg({
+        scored: true,
+        outcome: 'goal',
+        aimX: Math.random() < 0.5 ? 'left' : 'right',
+        aimY: Math.random() < 0.45 ? 'top' : 'bottom',
+        gkDive: Math.random() < 0.5 ? 'right' : 'left'
+      }, true, (isHomeGoal ? awayTheme.accentColor : homeTheme.accentColor) || '#f39c12')}</div>`
+    : '';
   const assistName = (ev.assister && ev.assister.name) ? `${ev.assister.squadNumber ? `#${ev.assister.squadNumber} ` : ''}${ev.assister.name}` : '';
   const assistInlineHtml = assistName ? `<span class="goal-fx-assist">アシスト ${escapeGoalHtml(assistName)}</span>` : '';
 
@@ -4853,6 +5038,7 @@ function presentMatchGoalSequence(ev) {
         <div class="goal-fs-stat-row">
           <span class="goal-fx-comp-name mono">${compLabelEsc}</span>
           <span class="goal-fx-comp-val">今季 ${compGoalNum}点目</span>
+          ${goalTypeInlineHtml}
           ${assistInlineHtml}
         </div>
         <div class="goal-fs-scoreline mono">
@@ -4894,8 +5080,10 @@ function presentMatchGoalSequence(ev) {
           <div class="goal-bc-meta-row">
             <span class="goal-fx-comp-name mono">${compLabelEsc}</span>
             <span class="goal-fx-comp-val">今季 ${compGoalNum}点目</span>
+            ${goalTypeInlineHtml}
             ${assistInlineHtml}
           </div>
+          ${pkGoalMiniHtml}
           <div class="goal-bc-score-row mono">
             <span class="goal-score-team ${isHomeGoal ? 'is-scorer-side' : ''}">${homeCode}</span>
             <span class="goal-score-num ${isHomeGoal ? 'is-updated' : ''}">${afterH}</span>
@@ -7021,6 +7209,8 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
   if (popupEl) popupEl.classList.add('hidden');
   const pkStageEl = document.getElementById('match-pk-stage');
   if (pkStageEl) { pkStageEl.classList.add('hidden'); pkStageEl.innerHTML = ''; }
+  const miniBannerResetEl = document.getElementById('match-pitch-mini-banner');
+  if (miniBannerResetEl) { miniBannerResetEl.classList.add('hidden'); miniBannerResetEl.innerHTML = ''; }
   const pitchResetEl = document.getElementById('match-2d-pitch');
   if (pitchResetEl) pitchResetEl.classList.remove('is-pk-active');
   const speedWrapEl = document.querySelector('#match-event-modal .speed-btn-group');
