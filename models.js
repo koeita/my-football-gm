@@ -4517,6 +4517,32 @@ function getPotentialHeadroomFactor(player, curOvr) {
 }
 
 /**
+ * 自クラブの月間OVR成長・変化を gameState.monthlyGrowthLog にマージ記録する（月次定例会表示用）
+ */
+function recordMonthlyPlayerGrowthEvent(entry) {
+  if (typeof gameState === 'undefined' || !gameState || !entry || !entry.id) return;
+  if (!Array.isArray(gameState.monthlyGrowthLog)) gameState.monthlyGrowthLog = [];
+  const existing = gameState.monthlyGrowthLog.find(x => x && x.id === entry.id);
+  if (existing) {
+    existing.afterOvr = entry.afterOvr;
+    existing.age = entry.age;
+    existing.isYouth = Boolean(entry.isYouth);
+    if (entry.source === 'match') existing.source = 'match';
+  } else {
+    gameState.monthlyGrowthLog.push({
+      id: entry.id,
+      name: entry.name,
+      pos: entry.pos,
+      age: entry.age,
+      isYouth: Boolean(entry.isYouth),
+      beforeOvr: entry.beforeOvr,
+      afterOvr: entry.afterOvr,
+      source: entry.source || 'training'
+    });
+  }
+}
+
+/**
  * 公式戦出場直後のリアルタイム実戦成長
  */
 function applyPostMatchRealTimeGrowth(player, club, rating, goals = 0, assists = 0) {
@@ -4553,8 +4579,18 @@ function applyPostMatchRealTimeGrowth(player, club, rating, goals = 0, assists =
     baseExp * w.sta * divScale
   );
 
-  if (isPlayerClub && res.changed && res.afterOvr > res.beforeOvr) {
-    if (typeof addDailyLog === 'function' && !(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
+  if (isPlayerClub && res.changed && res.afterOvr !== res.beforeOvr) {
+    recordMonthlyPlayerGrowthEvent({
+      id: player.id,
+      name: player.name,
+      pos: player.primaryPosition || player.pos || 'CM',
+      age: player.age,
+      isYouth: false,
+      beforeOvr: res.beforeOvr,
+      afterOvr: res.afterOvr,
+      source: 'match'
+    });
+    if (res.afterOvr > res.beforeOvr && typeof addDailyLog === 'function' && !(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
       addDailyLog(`【実戦成長】${player.pos} ${player.name}（${player.age}歳）が試合経験で成長しました（OVR ${res.beforeOvr} → ${res.afterOvr}）`);
     }
   }
@@ -4600,8 +4636,22 @@ function applyMonthlyRealTimeGrowthForClub(club, isPlayerClub = false) {
       scaleDelta(annual.dDef, w.def),
       scaleDelta(annual.dSta, w.sta)
     );
-    if (res.changed && res.afterOvr > res.beforeOvr) {
-      topLevelUps.push({ name: p.name, pos: p.pos, age: p.age, beforeOvr: res.beforeOvr, afterOvr: res.afterOvr });
+    if (res.changed && res.afterOvr !== res.beforeOvr) {
+      if (isPlayerClub) {
+        recordMonthlyPlayerGrowthEvent({
+          id: p.id,
+          name: p.name,
+          pos: p.primaryPosition || p.pos || 'CM',
+          age: p.age,
+          isYouth: false,
+          beforeOvr: res.beforeOvr,
+          afterOvr: res.afterOvr,
+          source: 'training'
+        });
+      }
+      if (res.afterOvr > res.beforeOvr) {
+        topLevelUps.push({ name: p.name, pos: p.pos, age: p.age, beforeOvr: res.beforeOvr, afterOvr: res.afterOvr });
+      }
     }
   }
 
@@ -4640,8 +4690,22 @@ function applyMonthlyRealTimeGrowthForClub(club, isPlayerClub = false) {
         monthlyBase * w.def,
         monthlyBase * w.sta
       );
-      if (res.changed && res.afterOvr > res.beforeOvr) {
-        youthLevelUps.push({ name: yp.name, pos: yp.pos, age: yp.age, beforeOvr: res.beforeOvr, afterOvr: res.afterOvr });
+      if (res.changed && res.afterOvr !== res.beforeOvr) {
+        if (isPlayerClub) {
+          recordMonthlyPlayerGrowthEvent({
+            id: yp.id,
+            name: yp.name,
+            pos: yp.primaryPosition || yp.pos || 'CM',
+            age: yp.age,
+            isYouth: true,
+            beforeOvr: res.beforeOvr,
+            afterOvr: res.afterOvr,
+            source: 'youth'
+          });
+        }
+        if (res.afterOvr > res.beforeOvr) {
+          youthLevelUps.push({ name: yp.name, pos: yp.pos, age: yp.age, beforeOvr: res.beforeOvr, afterOvr: res.afterOvr });
+        }
       }
     }
   }

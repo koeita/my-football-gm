@@ -16201,7 +16201,8 @@ function renderRoster() {
     const preDepartBadge = p.preContractDeparture ? `<span class="sub-badge badge-refused">来季流出(${p.preContractDeparture.toClubName})</span>` : '';
 
     const ovrTierCls = getOvrTierClass(baseOvr);
-    const ovrDisplay = `<span class="ovr-cell-badge ${ovrTierCls}">${baseOvr}</span>`;
+    const ovrGrowthHtml = formatSeasonOvrGrowthBadgeHtml(p, baseOvr);
+    const ovrDisplay = `<span class="ovr-cell-wrap"><span class="ovr-cell-badge ${ovrTierCls}">${baseOvr}</span>${ovrGrowthHtml}</span>`;
 
     const avgRating = p.appearances > 0 ? (p.totalRating / p.appearances).toFixed(1) : 'N/A';
     const avgRatInfo = getRatingTierInfo(avgRating);
@@ -17550,6 +17551,16 @@ function renderMarket() {
 /**
  * 常設ユースチーム（U-21 Squad）一覧の描画
  */
+function formatSeasonOvrGrowthBadgeHtml(player, curOvr) {
+  if (!player || !player.seasonGrowthDelta || typeof player.seasonGrowthDelta.startOvr !== 'number') return '';
+  const diff = Number(curOvr) - Number(player.seasonGrowthDelta.startOvr);
+  if (!Number.isFinite(diff) || diff === 0) return '';
+  if (diff > 0) {
+    return `<span class="ovr-growth-delta is-up mono" title="今季OVR成長 +${diff}">+${diff}</span>`;
+  }
+  return `<span class="ovr-growth-delta is-down mono" title="今季OVR変化 ${diff}">${diff}</span>`;
+}
+
 function renderYouthSquad() {
   const tbody = document.getElementById('youth-squad-tbody');
   const countEl = document.getElementById('youth-squad-count');
@@ -17603,7 +17614,7 @@ function renderYouthSquad() {
           </button>
         </td>
         <td class="col-num col-youth-age">${y.age}歳</td>
-        <td class="col-num col-youth-ovr"><span class="ovr-cell-badge ${getOvrTierClass(ovr)}">${ovr}</span></td>
+        <td class="col-num col-youth-ovr"><span class="ovr-cell-wrap"><span class="ovr-cell-badge ${getOvrTierClass(ovr)}">${ovr}</span>${formatSeasonOvrGrowthBadgeHtml(y, ovr)}</span></td>
         <td class="col-num col-youth-pot"><span class="youth-pot-val ${potClass}">${pot}</span></td>
         <td class="col-num col-youth-wage mono">${formatWage(y.wage || 2)}</td>
         <td class="col-action">
@@ -35469,11 +35480,26 @@ function sendMonthlyBoardReport(dayObj, closingDayObj = null) {
   const monthlyMvpMsgLine = monthlyMvp
     ? `\n月間MVP：${monthlyMvp.playerName}（${monthlyMvp.clubName} / ${monthlyMvp.apps}試 ${monthlyMvp.goals}G ${monthlyMvp.assists}A）`
     : '';
+  const rawMonthlyGrowth = Array.isArray(gameState.monthlyGrowthLog)
+    ? gameState.monthlyGrowthLog.filter(x => x && x.afterOvr !== x.beforeOvr)
+    : [];
+  const monthlyGrowthSorted = [...rawMonthlyGrowth].sort((a, b) => {
+    const da = (a.afterOvr - a.beforeOvr);
+    const db = (b.afterOvr - b.beforeOvr);
+    if (db !== da) return db - da;
+    return (b.afterOvr || 0) - (a.afterOvr || 0);
+  });
+  // 翌月分へリセット
+  gameState.monthlyGrowthLog = [];
+
+  const monthlyGrowthMsgLine = monthlyGrowthSorted.length > 0
+    ? `\n今月の選手成長：${monthlyGrowthSorted.slice(0, 6).map(g => `${g.isYouth ? 'ユース ' : ''}${g.pos} ${g.name} OVR ${g.beforeOvr}→${g.afterOvr}`).join(' / ')}${monthlyGrowthSorted.length > 6 ? ` 他${monthlyGrowthSorted.length - 6}名` : ''}`
+    : '';
   addInboxMessage({
     senderType: 'board',
     senderName: 'クラブ理事会・財務',
     title: `${reportMonth}月度 月次定例会（戦績・収支報告）`,
-    body: `月間戦績：${recordSummary} ／ ${rankText}（目標：${targetText}）\n月間収支：試合収入 +${formatMoney(matchIncome)} / 売却 +${formatMoney(transferIn)} / 給与 -${formatMoney(payrollPaid)} / 補強 -${formatMoney(transferOut)} ／ 純収支 ${netSign}${formatMoney(netBalance)}（保有資金 ${formatMoney(curFunds)} · 移籍予算目安 ${formatMoney(safeBudget)}）。${statusComment}${monthlyMvpMsgLine}`,
+    body: `月間戦績：${recordSummary} ／ ${rankText}（目標：${targetText}）\n月間収支：試合収入 +${formatMoney(matchIncome)} / 売却 +${formatMoney(transferIn)} / 給与 -${formatMoney(payrollPaid)} / 補強 -${formatMoney(transferOut)} ／ 純収支 ${netSign}${formatMoney(netBalance)}（保有資金 ${formatMoney(curFunds)} · 移籍予算目安 ${formatMoney(safeBudget)}）。${statusComment}${monthlyMvpMsgLine}${monthlyGrowthMsgLine}`,
     actionType: null,
     actionLabel: ''
   });
@@ -35514,6 +35540,22 @@ function sendMonthlyBoardReport(dayObj, closingDayObj = null) {
           <span class="gm-ledger-val mono ${otherNet >= 0 ? 'accent-green' : 'text-danger'}">${otherNet >= 0 ? '+' : '-'}${formatMoney(Math.abs(otherNet))}</span>
         </div>`
       : '';
+    const monthlyGrowthRowsHtml = monthlyGrowthSorted.length > 0
+      ? monthlyGrowthSorted.slice(0, 10).map(g => {
+          const diff = g.afterOvr - g.beforeOvr;
+          const diffSign = diff > 0 ? `+${diff}` : `${diff}`;
+          const cls = diff > 0 ? 'accent-green' : 'text-danger';
+          const prefix = g.isYouth ? 'ユース ' : '';
+          return `
+            <div class="gm-ledger-row">
+              <span class="gm-ledger-label">${prefix}${escapeCommHtml(g.pos)} ${escapeCommHtml(g.name)} (${g.age}歳)</span>
+              <span class="gm-ledger-val mono ${cls}">OVR ${g.beforeOvr} → ${g.afterOvr} (${diffSign})</span>
+            </div>
+          `;
+        }).join('') + (monthlyGrowthSorted.length > 10
+          ? `<div class="gm-ledger-row"><span class="gm-ledger-label text-muted">他 ${monthlyGrowthSorted.length - 10}名の変動あり</span><span class="gm-ledger-val text-muted"></span></div>`
+          : '')
+      : `<div class="gm-ledger-row"><span class="gm-ledger-label text-muted">今月のOVR変動なし</span><span class="gm-ledger-val text-muted">-</span></div>`;
     const confBarColor = boardConf >= 70 ? '#2ecc71' : (boardConf >= 45 ? '#f59e0b' : '#ef4444');
 
     showSecretaryModal({
@@ -35587,6 +35629,11 @@ function sendMonthlyBoardReport(dayObj, closingDayObj = null) {
               <span class="gm-ledger-label">月末資金残高 (安全枠 ${formatMoney(safeBudget)})</span>
               <span class="gm-ledger-val mono ${getFundsStatusClass(curFunds)}">${formatMoney(curFunds)}</span>
             </div>
+          </div>
+
+          <div class="gm-report-section-head">今月の選手成長</div>
+          <div class="gm-ceremony-rows">
+            ${monthlyGrowthRowsHtml}
           </div>
 
           <div class="gm-ceremony-verdict">

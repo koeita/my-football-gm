@@ -33138,6 +33138,31 @@ button.hof-record-name {
   font-weight: 700;
 }
 
+/* 選手一覧・ユース一覧の今季OVR増減インライン表示 */
+.ovr-cell-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.ovr-growth-delta {
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ovr-growth-delta.is-up {
+  color: var(--accent-green, #2ecc71);
+}
+
+.ovr-growth-delta.is-down {
+  color: var(--danger-red, #e74c3c);
+}
+
 /* =========================================================
    フェーズ3：施設SVG・財務グラフ・PSRゲージ・ユース伸びしろバー
    ========================================================= */
