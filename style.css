@@ -34040,7 +34040,12 @@ body::-webkit-scrollbar,
   justify-self: center;
 }
 
-/* ライブPK戦ステージ（1本ずつタップ進行） */
+/* ライブPK戦ステージ（PC左右2カラム／モバイル縦積み・見切れ防止） */
+.match-2d-pitch.is-pk-active,
+.match-2d-pitch:has(.match-pk-stage:not(.hidden)) {
+  overflow: visible;
+}
+
 .match-pk-stage {
   position: absolute;
   inset: 0;
@@ -34048,8 +34053,9 @@ body::-webkit-scrollbar,
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 10px;
-  background: rgba(18, 20, 23, 0.92);
+  padding: 10px 18px;
+  background: rgba(18, 20, 23, 0.94);
+  border-radius: 6px;
 }
 
 .match-pk-stage.hidden {
@@ -34058,18 +34064,45 @@ body::-webkit-scrollbar,
 
 .pk-stage-card {
   width: 100%;
-  max-width: 420px;
+  max-width: 760px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(240px, 0.95fr);
+  align-items: center;
+  gap: 20px;
+}
+
+.pk-stage-col-left {
   display: flex;
   flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pk-stage-col-right {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
+  min-width: 0;
+  padding-left: 16px;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .pk-stage-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 6px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  gap: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.pk-stage-head-left {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
 }
 
 .pk-stage-title {
@@ -34077,6 +34110,26 @@ body::-webkit-scrollbar,
   font-weight: 700;
   color: #f39c12;
   letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.pk-stage-pressure {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  white-space: nowrap;
+}
+
+.pk-stage-pressure.is-match-point {
+  color: #2ecc71;
+}
+
+.pk-stage-pressure.is-must-score {
+  color: #e74c3c;
+}
+
+.pk-stage-pressure.is-sudden-death {
+  color: #f39c12;
 }
 
 .pk-stage-score {
@@ -34084,12 +34137,13 @@ body::-webkit-scrollbar,
   font-weight: 800;
   color: #f0f2f5;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .pk-stage-rows {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
 }
 
 .pk-stage-row {
@@ -34097,15 +34151,29 @@ body::-webkit-scrollbar,
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 4px 0;
+  padding: 3px 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.pk-team-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pk-team-emblem,
+.pk-winner-emblem {
+  display: inline-block;
+  flex-shrink: 0;
+  image-rendering: pixelated;
 }
 
 .pk-team-code {
   font-size: 12px;
   font-weight: 700;
   color: #8b949e;
-  min-width: 42px;
+  min-width: 34px;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -34123,20 +34191,24 @@ body::-webkit-scrollbar,
 }
 
 .pk-dot {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
-  font-weight: 800;
   flex-shrink: 0;
 }
 
+.pk-icon-svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+}
+
 .pk-dot.pending {
-  background: rgba(255, 255, 255, 0.07);
-  color: #8b949e;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.22);
 }
 
 .pk-dot.goal {
@@ -34154,11 +34226,225 @@ body::-webkit-scrollbar,
   color: #e74c3c;
 }
 
+/* PK 1対1マッチアップ ＆ 正面ゴールマウスSVGステージ */
+.pk-duel-bar {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.pk-duel-vs {
+  font-size: 10px;
+  font-weight: 800;
+  color: #8b949e;
+  letter-spacing: 0.08em;
+}
+
+.pk-duel-side {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pk-duel-side.is-gk {
+  justify-content: flex-end;
+}
+
+.pk-duel-avatar-wrap {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pk-duel-avatar,
+.pk-duel-avatar canvas {
+  width: 30px !important;
+  height: 30px !important;
+  image-rendering: pixelated;
+  display: block;
+}
+
+.pk-duel-avatar-fallback {
+  font-size: 10px;
+  font-weight: 800;
+  color: #8b949e;
+}
+
+.pk-duel-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.pk-duel-meta.is-right {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.pk-duel-role {
+  font-size: 9px;
+  font-weight: 700;
+  color: #8b949e;
+  letter-spacing: 0.06em;
+}
+
+.pk-duel-name {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f0f3f6;
+  max-width: 100%;
+}
+
+.pk-goal-visual {
+  width: 210px;
+  height: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pk-goal-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.pk-goal-net.is-net-hit {
+  transform-origin: 120px 46px;
+  animation: pkNetShake 0.45s ease-out 0.28s;
+}
+
+.pk-gk-figure {
+  transform-origin: 120px 60px;
+}
+
+.pk-gk-figure.is-dive-left.is-anim {
+  animation: pkGkDiveLeft 0.36s cubic-bezier(0.22, 0.88, 0.35, 1) forwards;
+}
+
+.pk-gk-figure.is-dive-right.is-anim {
+  animation: pkGkDiveRight 0.36s cubic-bezier(0.22, 0.88, 0.35, 1) forwards;
+}
+
+.pk-gk-figure.is-dive-center.is-anim {
+  animation: pkGkDiveCenter 0.32s ease-out forwards;
+}
+
+.pk-gk-figure.is-dive-left:not(.is-anim) {
+  transform: translate(-44px, 4px) rotate(-30deg);
+}
+
+.pk-gk-figure.is-dive-right:not(.is-anim) {
+  transform: translate(44px, 4px) rotate(30deg);
+}
+
+.pk-ball-node {
+  transform-origin: 120px 95px;
+}
+
+.pk-ball-node.is-anim {
+  animation: pkBallFly 0.34s cubic-bezier(0.18, 0.78, 0.32, 1) forwards;
+}
+
+.pk-ball-node.is-settled {
+  transform: translate(var(--pk-tx, 0px), var(--pk-ty, 0px)) scale(0.76);
+}
+
+.pk-ball-trail {
+  opacity: 0.55;
+}
+
+.pk-ball-trail.is-anim {
+  animation: pkTrailFade 0.36s ease-out forwards;
+}
+
+.pk-impact-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+
+.pk-impact-ring.is-anim {
+  animation: pkImpactPop 0.42s ease-out 0.30s forwards;
+}
+
+@keyframes pkBallFly {
+  0% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  100% {
+    transform: translate(var(--pk-tx, 0px), var(--pk-ty, 0px)) scale(0.76);
+  }
+}
+
+@keyframes pkGkDiveLeft {
+  0% {
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+  100% {
+    transform: translate(-44px, 4px) rotate(-30deg);
+  }
+}
+
+@keyframes pkGkDiveRight {
+  0% {
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+  100% {
+    transform: translate(44px, 4px) rotate(30deg);
+  }
+}
+
+@keyframes pkGkDiveCenter {
+  0% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  50% {
+    transform: translate(0px, -4px) scale(1.06);
+  }
+  100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+}
+
+@keyframes pkNetShake {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(2.5px, -1.5px); }
+  55% { transform: translate(-2px, 1px); }
+  80% { transform: translate(1px, -0.5px); }
+  100% { transform: translate(0, 0); }
+}
+
+@keyframes pkTrailFade {
+  0% { opacity: 0; }
+  45% { opacity: 0.72; }
+  100% { opacity: 0.22; }
+}
+
+@keyframes pkImpactPop {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
 .pk-stage-last {
-  font-size: 12px;
+  font-size: 11.5px;
   color: #d1d5db;
-  text-align: center;
-  padding: 2px 0;
+  text-align: left;
+  padding: 2px 0 0;
 }
 
 .pk-stage-last.is-goal {
@@ -34174,15 +34460,15 @@ body::-webkit-scrollbar,
 .pk-stage-actions {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 6px;
+  align-items: flex-start;
+  gap: 5px;
   padding-top: 2px;
 }
 
 .pk-stage-next-kicker {
   font-size: 11px;
   color: #8b949e;
-  text-align: center;
+  text-align: left;
 }
 
 .pk-stage-next-kicker strong {
@@ -34190,16 +34476,77 @@ body::-webkit-scrollbar,
 }
 
 .btn-pk-next-kick {
-  min-width: 190px;
+  min-width: 184px;
+  padding: 7px 14px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
 .pk-stage-result {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
   font-size: 12px;
   font-weight: 700;
   color: #2ecc71;
-  text-align: center;
-  padding: 4px 0;
+  padding: 2px 0;
+}
+
+@media (max-width: 680px) {
+  .match-2d-pitch.is-pk-active,
+  .match-2d-pitch:has(.match-pk-stage:not(.hidden)) {
+    height: auto !important;
+    min-height: 270px !important;
+    max-height: none !important;
+  }
+  .match-pk-stage {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    padding: 10px 10px 12px;
+  }
+  .pk-stage-card {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .pk-stage-col-right {
+    order: 2;
+    padding-left: 0;
+    padding-top: 6px;
+    border-left: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    gap: 6px;
+  }
+  .pk-stage-col-left {
+    order: 1;
+    gap: 5px;
+  }
+  .pk-stage-last {
+    text-align: center;
+  }
+  .pk-stage-actions {
+    align-items: center;
+  }
+  .pk-stage-next-kicker {
+    text-align: center;
+  }
+  .pk-stage-result {
+    justify-content: center;
+  }
+  .pk-goal-visual {
+    width: 172px;
+    height: 74px;
+  }
+  .pk-duel-avatar-wrap,
+  .pk-duel-avatar,
+  .pk-duel-avatar canvas {
+    width: 26px !important;
+    height: 26px !important;
+  }
+  .pk-duel-name {
+    font-size: 10px;
+  }
 }
 
 /* サマリー内 2戦合計・AET・PK注記およびキッカー詳細 */
