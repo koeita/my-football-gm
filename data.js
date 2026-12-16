@@ -1010,7 +1010,21 @@ function resolveClubEmblemConfig(clubOrNameOrId) {
   }
 
   // competitions.js 等で定義されたクラブ（primaryColor / pattern / shortName あり）
-  const src = clubObj;
+  let src = clubObj;
+  if ((!src || !src.primaryColor) && clubId) {
+    const euroDef = typeof findEuropeanClubDefinitionById === 'function' ? findEuropeanClubDefinitionById(clubId) : null;
+    const espD2Def = (!euroDef && typeof SPAIN_D2_CLUBS_DEFINITIONS !== 'undefined' && Array.isArray(SPAIN_D2_CLUBS_DEFINITIONS))
+      ? SPAIN_D2_CLUBS_DEFINITIONS.find(c => c && c.id === clubId)
+      : null;
+    if (euroDef || espD2Def) {
+      src = { ...(euroDef || espD2Def), ...(src || {}) };
+      if (!src.primaryColor) src.primaryColor = (euroDef || espD2Def).primaryColor;
+      if (!src.secondaryColor) src.secondaryColor = (euroDef || espD2Def).secondaryColor;
+      if (!src.pattern) src.pattern = (euroDef || espD2Def).pattern;
+      if (!src.shape) src.shape = (euroDef || espD2Def).shape;
+      if (!src.shortName) src.shortName = (euroDef || espD2Def).shortName;
+    }
+  }
   const seedStr = clubName || clubId || code;
   const seed = seedStr.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
 
@@ -1905,9 +1919,30 @@ function normalizeDivisionKey(divOrCode) {
   return 'd1';
 }
 
-function getDivisionMeta(divOrCode) {
+function getDivisionMeta(divOrCode, countryCode = null) {
   const key = normalizeDivisionKey(divOrCode);
-  return DIVISION_META[key] || DIVISION_META.d1;
+  const base = DIVISION_META[key] || DIVISION_META.d1;
+  const cc = String(countryCode || (typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG')).toUpperCase();
+  if (cc !== 'ENG' && typeof COUNTRY_LEAGUE_CONFIGS !== 'undefined' && COUNTRY_LEAGUE_CONFIGS[cc]) {
+    const cfg = COUNTRY_LEAGUE_CONFIGS[cc];
+    const dm = cfg.divisionMeta && cfg.divisionMeta[key];
+    if (dm) {
+      const isBottomDiv = key === cfg.divisions[cfg.divisions.length - 1];
+      return {
+        ...base,
+        code: dm.code,
+        name: dm.name,
+        shortName: dm.code,
+        clubCount: dm.clubs,
+        totalRounds: dm.rounds,
+        relegateCount: isBottomDiv ? 0 : (base.relegateCount ?? 3),
+        autoPromoteCount: key === 'd2' ? 2 : base.autoPromoteCount,
+        playoffTeamsCount: (cc === 'ESP' && key === 'd2') ? 4 : base.playoffTeamsCount,
+        playoffEndRank: (cc === 'ESP' && key === 'd2') ? 6 : base.playoffEndRank
+      };
+    }
+  }
+  return base;
 }
 
 // 6つの成長曲線（growthCurve）再定義マスタ
@@ -2799,27 +2834,40 @@ function clamp(val, min, max) {
 /**
  * 通貨フォーマット（内部単位：£1K = 1,000ポンド -> 「£45.0M」「£500K」等の欧州標準スタイル）
  */
+function getCurrencySymbol(countryCode = null) {
+  if (typeof getCountryLeagueConfig === 'function') {
+    const cfg = getCountryLeagueConfig(countryCode);
+    if (cfg && cfg.currencySymbol) return cfg.currencySymbol;
+  }
+  return '£';
+}
+if (typeof window !== 'undefined') {
+  window.getCurrencySymbol = getCurrencySymbol;
+}
+
 function formatMoney(kPounds) {
-  if (typeof kPounds !== 'number' || Number.isNaN(kPounds)) return '£0';
+  const sym = getCurrencySymbol();
+  if (typeof kPounds !== 'number' || Number.isNaN(kPounds)) return `${sym}0`;
   const rounded = Math.round(kPounds);
-  if (rounded === 0) return '£0';
+  if (rounded === 0) return `${sym}0`;
   const sign = rounded < 0 ? '-' : '';
   const absVal = Math.abs(rounded);
 
   if (absVal >= 1000) {
     const millions = absVal / 1000;
-    return `${sign}£${millions.toFixed(1)}M`;
+    return `${sign}${sym}${millions.toFixed(1)}M`;
   }
-  return `${sign}£${absVal.toLocaleString()}k`;
+  return `${sign}${sym}${absVal.toLocaleString()}k`;
 }
 
 /**
- * 欧州基準の週給フォーマット（例: 25 -> 「£25k/週」、120 -> 「£120k/週」）
+ * 欧州基準の週給フォーマット（例: 25 -> 「£25k/週」または「€25k/週」）
  */
 function formatWage(kWage) {
+  const sym = getCurrencySymbol();
   const rounded = Math.round(kWage || 0);
-  if (rounded === 0) return '£0/週';
-  return `£${rounded.toLocaleString()}k/週`;
+  if (rounded === 0) return `${sym}0/週`;
+  return `${sym}${rounded.toLocaleString()}k/週`;
 }
 
 /**
@@ -3031,8 +3079,23 @@ const NATIONAL_TEAM_STRENGTHS = {
 const PSR_MAX_3YR_DEFICIT = -105000;
 
 // プレミアリーグ準拠：25人シニア登録ルール＆ホームグロウン（HG）／外国籍枠ルール
+// EU/EEA 圏国籍一覧（スペイン等の EU外外国人枠判定用）
+const EU_EEA_NATIONALITIES = new Set([
+  'Spain', 'France', 'Germany', 'Italy', 'Netherlands', 'Portugal', 'Belgium', 'Croatia',
+  'Austria', 'Switzerland', 'Denmark', 'Norway', 'Sweden', 'Greece', 'Poland', 'Czechia',
+  'Hungary', 'Romania', 'Bulgaria', 'Slovakia', 'Slovenia', 'Cyprus', 'Iceland', 'Finland', 'Ireland'
+]);
+function isEuNationality(nat) {
+  return Boolean(nat && EU_EEA_NATIONALITIES.has(String(nat)));
+}
+if (typeof window !== 'undefined') {
+  window.EU_EEA_NATIONALITIES = EU_EEA_NATIONALITIES;
+  window.isEuNationality = isEuNationality;
+}
+
 const SQUAD_NATIONALITY_RULES = {
   HOME_NATIONALITY: 'England',
+  ESP_MAX_NON_EU_SLOTS: 3,
   MAX_SENIOR_SQUAD: 25,       // 22歳以上シニア選手の登録上限
   MIN_HOMEGROWN_TARGET: 8,    // 推奨HG最低人数
   MAX_NON_HG_SLOTS: 17,       // 22歳以上の非HG（外国籍）登録上限
@@ -3276,6 +3339,63 @@ const SECRETARIES_DATABASE = [
 // ==========================================================================
 // ダービーマッチ・因縁カード定義 & SNSアカウント辞書
 // ==========================================================================
+// ==========================================================================
+// 国別リーグ構成メタデータ（他リーグ展開用：ENG / ESP）
+// ==========================================================================
+const COUNTRY_LEAGUE_CONFIGS = {
+  ENG: {
+    country: 'ENG',
+    name: 'イングランド',
+    currencySymbol: '£',
+    divisions: ['d1', 'd2', 'd3', 'd4'],
+    divisionMeta: {
+      d1: { code: 'ENG-D1', name: 'イングランド1部', clubs: 20, rounds: 38 },
+      d2: { code: 'ENG-D2', name: 'イングランド2部', clubs: 24, rounds: 46 },
+      d3: { code: 'ENG-D3', name: 'イングランド3部', clubs: 24, rounds: 46 },
+      d4: { code: 'ENG-D4', name: 'イングランド4部', clubs: 24, rounds: 46 }
+    },
+    hasLeagueCup: true,
+    hasEft: true,
+    hasWinterBreak: false,
+    domesticCupCode: 'N-CUP',
+    domesticCupName: 'ナショナル・カップ',
+    euroSlots: { ectLeague: 4, epcTotal: 2, epcFromCup: true, ecsFromLeagueCup: true }
+  },
+  ESP: {
+    country: 'ESP',
+    name: 'スペイン',
+    currencySymbol: '€',
+    divisions: ['d1', 'd2'],
+    divisionMeta: {
+      d1: { code: 'ESP-D1', name: 'スペイン1部', clubs: 20, rounds: 38 },
+      d2: { code: 'ESP-D2', name: 'スペイン2部', clubs: 22, rounds: 42 }
+    },
+    hasLeagueCup: false,
+    hasEft: false,
+    hasWinterBreak: true,
+    domesticCupCode: 'S-CUP',
+    domesticCupName: 'スペイン・カップ',
+    euroSlots: { ectLeague: 4, epcTotal: 2, epcFromCup: true, ecsFromLeagueCup: false }
+  }
+};
+
+function getActiveCountry() {
+  if (typeof gameState !== 'undefined' && gameState && gameState.activeCountry && COUNTRY_LEAGUE_CONFIGS[gameState.activeCountry]) {
+    return gameState.activeCountry;
+  }
+  return 'ENG';
+}
+
+function getCountryLeagueConfig(countryCode = null) {
+  const code = String(countryCode || getActiveCountry() || 'ENG').toUpperCase();
+  return COUNTRY_LEAGUE_CONFIGS[code] || COUNTRY_LEAGUE_CONFIGS.ENG;
+}
+if (typeof window !== 'undefined') {
+  window.COUNTRY_LEAGUE_CONFIGS = COUNTRY_LEAGUE_CONFIGS;
+  window.getActiveCountry = getActiveCountry;
+  window.getCountryLeagueConfig = getCountryLeagueConfig;
+}
+
 // ロンドン主要ビッグ3（広域ロンドン・ダービーの自動フォールバック対象を主要対決に限定）
 const LONDON_DERBY_CLUB_IDS = [
   'northlondon_a', 'london_fc', 'northlondon_w'
@@ -3324,7 +3444,17 @@ const DERBY_MATCHUPS = [
   { a: 'c05', b: 'l1_10', key: 'south_yorkshire_derby_b', label: 'サウス・ヨークシャー・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 },
   { a: 'sunderland_a', b: 'c06', key: 'tees_wear_derby', label: 'ティーズ・ウェア・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 },
   { a: 'c23', b: 'l1_06', key: 'lancashire_derby', label: 'ランカシャー・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 },
-  { a: 'c21', b: 'l1_13', key: 'cross_border_derby', label: 'クロスボーダー・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 }
+  { a: 'c21', b: 'l1_13', key: 'cross_border_derby', label: 'クロスボーダー・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 },
+  // スペイン主要ダービー
+  { a: 'es01', b: 'es02', key: 'el_clasico', label: 'エル・クラシコ', kind: 'classic', theme: 'gold', attendanceBoost: 0.20, fanWinMult: 2.2 },
+  { a: 'es01', b: 'es03', key: 'madrid_derby', label: 'マドリード・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.18, fanWinMult: 2.0 },
+  { a: 'es02', b: 'es18', key: 'barcelona_derby', label: 'バルセロナ・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
+  { a: 'es05', b: 'es08', key: 'seville_derby', label: 'セビージャ・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.18, fanWinMult: 2.0 },
+  { a: 'es04', b: 'es07', key: 'basque_derby', label: 'バスク・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.17, fanWinMult: 1.9 },
+  { a: 'es09', b: 'es06', key: 'valencia_regional_derby', label: 'バレンシア州ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.15, fanWinMult: 1.7 },
+  { a: 'es09', b: 'es_d2_05', key: 'valencia_city_derby', label: 'バレンシア・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
+  { a: 'es11', b: 'es_d2_18', key: 'galician_derby', label: 'ガリシア・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
+  { a: 'es_d2_07', b: 'es_d2_08', key: 'asturian_derby', label: 'アストゥリアス・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 }
 ];
 
 // 欧州・南米・各国の宿敵（禁断の移籍）クラブ名ペア定義（イングランドは上記 DERBY_MATCHUPS とも自動連携）

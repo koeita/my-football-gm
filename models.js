@@ -2298,7 +2298,9 @@ function createSquad(basePower, usedNames, options = {}) {
   const players = [];
   const usedNumbers = new Set();
   const rules = typeof SQUAD_NATIONALITY_RULES !== 'undefined' ? SQUAD_NATIONALITY_RULES : null;
-  const homeNat = (rules && rules.HOME_NATIONALITY) || 'England';
+  const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
+  const countryHomeNatMap = { ENG: 'England', ESP: 'Spain', ITA: 'Italy', GER: 'Germany', FRA: 'France' };
+  const homeNat = options.homeNationality || countryHomeNatMap[activeCC] || (rules && rules.HOME_NATIONALITY) || 'England';
   const divKey = options.division || null;
   const defaultSizeMap = (typeof SQUAD_TARGET_SIZE_BY_DIVISION !== 'undefined' && SQUAD_TARGET_SIZE_BY_DIVISION)
     ? SQUAD_TARGET_SIZE_BY_DIVISION
@@ -2334,6 +2336,21 @@ function createSquad(basePower, usedNames, options = {}) {
     for (let k = 0; k < nonHomeIndices.length && homeCount < minHomeCount; k++) {
       nats[nonHomeIndices[k]] = homeNat;
       homeCount++;
+    }
+  }
+  // スペイン（ESP）は初期ロスターでEU外枠（上限3名）を超過しないよう調整
+  if (activeCC === 'ESP' && typeof isEuNationality === 'function') {
+    const nonEuIdx = [];
+    nats.forEach((n, idx) => { if (!isEuNationality(n)) nonEuIdx.push(idx); });
+    if (nonEuIdx.length > 3) {
+      for (let k = nonEuIdx.length - 1; k > 0; k--) {
+        const r = randInt(0, k);
+        [nonEuIdx[k], nonEuIdx[r]] = [nonEuIdx[r], nonEuIdx[k]];
+      }
+      const euPool = ['Spain', 'Spain', 'France', 'Portugal', 'Italy', 'Germany', 'Netherlands'];
+      for (let k = 3; k < nonEuIdx.length; k++) {
+        nats[nonEuIdx[k]] = euPool[randInt(0, euPool.length - 1)];
+      }
     }
   }
 
@@ -7030,10 +7047,27 @@ function pickWeightedNationality(homeRatio = 0.48, homeNat = null, leagueProfile
  * 選手がホームグロウン（HG）資格を持つか判定する
  * （England国籍、または自クラブユース昇格選手 isYouthGraduate）
  */
+function isPlayerEuEligible(player) {
+  if (!player) return false;
+  if (player.isYouthGraduate === true) return true;
+  if (typeof isEuNationality === 'function') return isEuNationality(player.nationality);
+  return player.nationality === 'Spain';
+}
+if (typeof window !== 'undefined') {
+  window.isPlayerEuEligible = isPlayerEuEligible;
+}
+
 function isPlayerHomegrown(player) {
   if (!player) return false;
-  if (player.isHomegrown === true || player.isYouthGraduate === true) return true;
-  const homeNat = (typeof SQUAD_NATIONALITY_RULES !== 'undefined' && SQUAD_NATIONALITY_RULES.HOME_NATIONALITY) || 'England';
+  const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
+  if (player.isYouthGraduate === true) return true;
+  if (activeCC === 'ENG') {
+    if (player.isHomegrown === true) return true;
+    const homeNat = (typeof SQUAD_NATIONALITY_RULES !== 'undefined' && SQUAD_NATIONALITY_RULES.HOME_NATIONALITY) || 'England';
+    return player.nationality === homeNat;
+  }
+  const countryHomeNatMap = { ENG: 'England', ESP: 'Spain', ITA: 'Italy', GER: 'Germany', FRA: 'France' };
+  const homeNat = countryHomeNatMap[activeCC] || 'England';
   return player.nationality === homeNat;
 }
 
@@ -7062,6 +7096,10 @@ function evaluateClubNationalityRules(club) {
     ? club.players.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut))
     : [];
 
+  const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
+  const isNonEuRule = activeCC === 'ESP';
+  const ruleMode = isNonEuRule ? 'non_eu' : 'hg';
+
   let seniorCount = 0;
   let seniorHgCount = 0;
   let totalHgCount = 0;
@@ -7069,21 +7107,21 @@ function evaluateClubNationalityRules(club) {
   let u21ExemptCount = 0;
 
   for (const p of activePlayers) {
-    const hg = isPlayerHomegrown(p);
+    const eligible = isNonEuRule ? isPlayerEuEligible(p) : isPlayerHomegrown(p);
     const u21 = isPlayerU21Exempt(p);
-    if (hg) totalHgCount++;
+    if (eligible) totalHgCount++;
     if (u21) {
       u21ExemptCount++;
     } else {
       seniorCount++;
-      if (hg) seniorHgCount++;
+      if (eligible) seniorHgCount++;
       else nonHgCount++;
     }
   }
 
   const maxSenior = rules.MAX_SENIOR_SQUAD || 25;
-  const maxNonHg = rules.MAX_NON_HG_SLOTS || 17;
-  const minHgTarget = rules.MIN_HOMEGROWN_TARGET || 8;
+  const maxNonHg = isNonEuRule ? (rules.ESP_MAX_NON_EU_SLOTS || 3) : (rules.MAX_NON_HG_SLOTS || 17);
+  const minHgTarget = isNonEuRule ? 0 : (rules.MIN_HOMEGROWN_TARGET || 8);
   const baseBench = rules.BASE_BENCH_LIMIT || 9;
   const minBench = rules.MIN_BENCH_LIMIT || 3;
 
@@ -7094,6 +7132,7 @@ function evaluateClubNationalityRules(club) {
   const isWarning = excessSenior > 0 || excessNonHg > 0;
 
   return {
+    ruleMode,
     totalCount: activePlayers.length,
     seniorCount,
     maxSenior,
