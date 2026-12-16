@@ -713,10 +713,18 @@
 
     if (leagueSet.size < targetRounds) {
       const midweekCandidates = [];
+      // N-CUP準決勝・決勝で週末リーグが休みになる週は、欧州戦準決勝がなければミッドウィーク開催を積極的に開放
+      const ncupLateWeeks = new Set(
+        ncupSlots
+          .filter(s => s.roundKey === 'SF' || s.roundKey === 'FINAL')
+          .map(s => getWeekIndex(seasonYear, s.dayIndex))
+      );
       for (let o = bounds.openOffset + 3; o < bounds.closeOffset - 2; o++) {
         const dow = dayDates[o].getDay();
         if (dow !== 3 && dow !== 2) continue;
         if (blockedSet.has(o) || euroDaySet.has(o)) continue;
+        // ① D1はFestive期間（12/22〜1/4）にボクシングデー・元日と中2〜3日で重なるミッドウィーク追加を禁止
+        if (!isD2 && o >= boxingOff - 4 && o <= newYearOff + 3) continue;
         if (!isRestGapOk(o, leagueGapOccupied, 3)) continue;
         const wIdx = getWeekIndex(seasonYear, o);
         // すでに同週に（欧州参加時の）欧州戦・L-CUPのミッドウィーク試合があれば避ける
@@ -725,18 +733,28 @@
         // 同一週に複数ミッドウィークを入れない
         const month = dayDates[o].getMonth() + 1;
         const dayOfM = dayDates[o].getDate();
-        // D1は12, 1, 2, 4月を優先、D2〜D4は10〜4月を優先し8〜9月中旬はL-CUP R1〜R3用に温存
+        // ② D1は春先（3〜5月上旬）と12月上旬を優先し年末年始の偏重を解消、D2〜D4は10〜4月を均等活用
         let priority = 0;
         if (!isD2) {
-          if ([12, 1, 2, 4].includes(month)) priority += 100;
-          else if ([11, 3].includes(month)) priority += 40;
+          if ((month === 12 && dayOfM <= 15) || [3, 4].includes(month) || (month === 5 && o <= bounds.closeOffset - 6)) {
+            priority += 100;
+          } else if ([2, 11].includes(month) || (month === 1 && dayOfM >= 12)) {
+            priority += 70;
+          } else if (month === 10) {
+            priority += 30;
+          } else if (month === 8 || (month === 9 && dayOfM <= 6)) {
+            // 8月〜9月第1週は開幕直後・代表ウィーク直前のためミッドウィーク追加を抑える
+            priority -= 60;
+          }
+          // ③ N-CUP準決勝・決勝週の空きミッドウィークにボーナス
+          if (ncupLateWeeks.has(wIdx)) priority += 20;
         } else {
           if ([10, 11, 12, 1, 2, 3, 4].includes(month)) priority += 100;
           else if (month === 9 && dayOfM >= 20) priority += 20;
           else if (month === 8 || (month === 9 && dayOfM < 20)) priority -= 50;
         }
         if (dow === 3) priority += 10; // 水曜優先
-        midweekCandidates.push({ o, wIdx, priority });
+        midweekCandidates.push({ o, wIdx, month, priority });
       }
 
       // 同一週内で最良の1日（水曜優先）だけ残す
@@ -750,9 +768,13 @@
       const uniqueWeekCands = Array.from(byWeek.values()).sort((a, b) => a.o - b.o);
 
       const needMid = targetRounds - leagueSet.size;
-      // 優先度が高い月から均等分散でピックアップ
-      const highTier = uniqueWeekCands.filter(c => c.priority >= (isD2 ? 50 : 100));
-      const lowTier = uniqueWeekCands.filter(c => c.priority < (isD2 ? 50 : 100));
+      // D1は全有効候補から月1ミッドウィーク上限で分散取得、D2は従来通り高優先月優先
+      const highTier = !isD2
+        ? uniqueWeekCands.filter(c => c.priority >= 70)
+        : uniqueWeekCands.filter(c => c.priority >= 50);
+      const lowTier = !isD2
+        ? uniqueWeekCands.filter(c => c.priority >= 0 && c.priority < 70)
+        : uniqueWeekCands.filter(c => c.priority < 50);
 
       const pickEvenly = (pool, count) => {
         if (count <= 0 || pool.length === 0) return [];
@@ -765,23 +787,34 @@
         return picked;
       };
 
-      const selectedHigh = pickEvenly(highTier, Math.min(needMid, highTier.length));
-      for (const c of selectedHigh) {
-        if (leagueSet.size < targetRounds && isRestGapOk(c.o, leagueGapOccupied, 3)) {
-          leagueSet.add(c.o);
-          occupied.add(c.o);
-          leagueGapOccupied.add(c.o);
-        }
+      // D1では同じ月にミッドウィークリーグ戦を2試合以上集中させない（月1節上限）
+      const usedMidweekMonths = new Set();
+      const tryAddMidweekCand = (c, enforceMonthlyCap) => {
+        if (leagueSet.size >= targetRounds) return false;
+        if (enforceMonthlyCap && !isD2 && usedMidweekMonths.has(c.month)) return false;
+        if (!isRestGapOk(c.o, leagueGapOccupied, 3)) return false;
+        leagueSet.add(c.o);
+        occupied.add(c.o);
+        leagueGapOccupied.add(c.o);
+        usedMidweekMonths.add(c.month);
+        return true;
+      };
+
+      // 第1パス：月1節上限を守りつつ、優先度順→均等分散で取得
+      const highSortedByPrio = [...highTier].sort((a, b) => (b.priority - a.priority) || (a.o - b.o));
+      const topPrioPool = highSortedByPrio.filter(c => c.priority >= 100).sort((a, b) => a.o - b.o);
+      const midPrioPool = highSortedByPrio.filter(c => c.priority < 100).sort((a, b) => a.o - b.o);
+
+      for (const pool of [topPrioPool, midPrioPool, lowTier]) {
+        if (leagueSet.size >= targetRounds) break;
+        const sampled = pickEvenly(pool, Math.min(needMid, pool.length));
+        for (const c of sampled) tryAddMidweekCand(c, true);
+        for (const c of pool) tryAddMidweekCand(c, true);
       }
+      // 第2パス：月1節上限だけでは足りない場合のみ上限を解除して補充
       if (leagueSet.size < targetRounds) {
-        const remain = targetRounds - leagueSet.size;
-        const selectedLow = pickEvenly(lowTier, Math.min(remain, lowTier.length));
-        for (const c of selectedLow) {
-          if (leagueSet.size < targetRounds && isRestGapOk(c.o, leagueGapOccupied, 3)) {
-            leagueSet.add(c.o);
-            occupied.add(c.o);
-            leagueGapOccupied.add(c.o);
-          }
+        for (const pool of [topPrioPool, midPrioPool, lowTier]) {
+          for (const c of pool) tryAddMidweekCand(c, false);
         }
       }
       // 万一まだ足りなければ残りの有効日から近いものを追加（例：12/29等の空き日）
@@ -879,8 +912,9 @@
       if (bestOff === -1) {
         // 不参加または極端な過密時の裏日程フォールバック（R32より前・他カップと重複しない日）
         const fallbackStart = Math.max(lastEarlyByComp[ed.compType] + 3, ed.minOff);
+        const fbPool = playerParticipates ? playerOccupied : cupDaySet;
         for (let o = fallbackStart; o <= r32Limit - 3; o++) {
-          if (!blockedSet.has(o) && !leagueSet.has(o) && !cupDaySet.has(o) && !euroDaySet.has(o) && [2, 3, 4, 6].includes(dayDates[o].getDay())) {
+          if (!blockedSet.has(o) && !leagueSet.has(o) && !cupDaySet.has(o) && !euroDaySet.has(o) && isRestGapOk(o, fbPool, 3) && [2, 3, 4, 6].includes(dayDates[o].getDay())) {
             const score = Math.abs(o - ed.targetOff);
             if (score < bestScore) {
               bestScore = score;
@@ -890,7 +924,7 @@
         }
         if (bestOff === -1) {
           for (let o = fallbackStart; o <= r32Limit - 3; o++) {
-            if (!blockedSet.has(o) && !cupDaySet.has(o) && !euroDaySet.has(o)) {
+            if (!blockedSet.has(o) && !cupDaySet.has(o) && !euroDaySet.has(o) && isRestGapOk(o, fbPool, 3)) {
               const score = Math.abs(o - ed.targetOff);
               if (score < bestScore) {
                 bestScore = score;
@@ -900,7 +934,26 @@
           }
         }
         if (bestOff === -1) {
-          bestOff = Math.max(lastEarlyByComp[ed.compType] + 3, Math.min(r32Limit - 3, ed.targetOff));
+          // プレイヤー参戦ラウンドの場合は最終フォールバックでも playerOccupied との中2日(3日)間隔を厳守する
+          const searchPool = playerParticipates ? playerOccupied : cupDaySet;
+          for (let o = fallbackStart; o <= r32Limit - 3; o++) {
+            if (!blockedSet.has(o) && !euroDaySet.has(o) && isRestGapOk(o, searchPool, 3)) {
+              bestOff = o;
+              break;
+            }
+          }
+          if (bestOff === -1) {
+            // R32直前までに空きがなければ R32 以降も含め playerOccupied との中2日制約を満たす最短日へ退避
+            for (let o = fallbackStart; o < bounds.closeOffset - 3; o++) {
+              if (!blockedSet.has(o) && !euroDaySet.has(o) && isRestGapOk(o, searchPool, 3)) {
+                bestOff = o;
+                break;
+              }
+            }
+          }
+          if (bestOff === -1) {
+            bestOff = Math.max(lastEarlyByComp[ed.compType] + 3, Math.min(r32Limit - 3, ed.targetOff));
+          }
         }
       }
 

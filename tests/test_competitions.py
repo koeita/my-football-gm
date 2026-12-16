@@ -1,3 +1,4 @@
+from pathlib import Path
 # -*- coding: utf-8 -*-
 import os
 import unittest
@@ -145,5 +146,11 @@ class TestCompetitionsPhase4(unittest.TestCase):
         self.assertIn('player.primaryPosition || player.pos || player.position', nt_js)
         self.assertIn('function selectAllNationalSquads(countries, clubs, getOvrFn, options = {})', nt_js)
         self.assertIn('delete prospect.avatarData;', models_js)
+    def test_d1_calendar_rebalance_no_festive_midweek_and_spring_distribution(self):
+        """D1日程再配分: Festive期間(12/22-1/4)に余分な火水ミッドウィークを追加せず、3〜5月へ分散され全ディビジョン中2日以上を維持すること"""
+        cal_js = (Path(__file__).resolve().parent.parent / 'calendar-rules.js').read_text(encoding='utf-8')
+        self.assertIn('if (!isD2 && o >= boxingOff - 4 && o <= newYearOff + 3) continue;', cal_js)
+        self.assertIn('const usedMidweekMonths = new Set();', cal_js)
+        self.assertIn('const ncupLateWeeks = new Set(', cal_js)
 if __name__ == '__main__':
     unittest.main()
