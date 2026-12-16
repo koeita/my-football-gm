@@ -7322,14 +7322,15 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
   }
 
   .intro-slider-body {
-    padding: 6px 10px !important;
-    gap: 6px !important;
-    overflow: hidden !important;
+    padding: 5px 10px !important;
+    gap: 4px !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
     flex: 1 1 auto !important;
     min-height: 0 !important;
     display: flex !important;
     flex-direction: column !important;
-    justify-content: space-between !important;
+    justify-content: flex-start !important;
   }
 
   .intro-top-bar {
@@ -7443,12 +7444,13 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
   .intro-single-card {
     flex: 1 1 auto !important;
     min-height: 0 !important;
-    padding: 8px 10px !important;
+    padding: 7px 10px !important;
     border-radius: 6px !important;
     display: flex !important;
     flex-direction: column !important;
     justify-content: space-between !important;
-    overflow: hidden !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
   }
 
   .detail-header-card {
@@ -31986,7 +31988,24 @@ button.hof-record-name {
 
 @media (max-width: 640px) {
   .intro-league-toggle {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .intro-league-toggle.is-two-tier {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .intro-league-btn {
+    flex-direction: column;
+    gap: 1px;
+    padding: 5px 2px;
+    min-height: 36px;
+  }
+  .intro-league-btn-code {
+    font-size: 11px;
+    line-height: 1.15;
+  }
+  .intro-league-btn-sub {
+    font-size: 9.5px;
+    line-height: 1.15;
   }
 }
 
