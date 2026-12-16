@@ -2777,7 +2777,7 @@ function finalizeCupMatch(compType, roundKey, match, userWon, homeScore, awaySco
     if (userWon && pClub) {
       pClub.funds = (pClub.funds || 0) + (comp.prizeMoney || 0);
       if (typeof addDailyLog === 'function') {
-        addDailyLog(`【祝！${comp.name} 優勝】賞金 £${((comp.prizeMoney || 0) / 1000).toFixed(1)}M をクラブ資金に獲得しました！`);
+        addDailyLog(`【祝！${comp.name} 優勝】賞金 ${typeof formatMoney === 'function' ? formatMoney(comp.prizeMoney || 0) : ('£' + ((comp.prizeMoney || 0) / 1000).toFixed(1) + 'M')} をクラブ資金に獲得しました！`);
       }
     }
   }
@@ -4343,20 +4343,27 @@ function renderCupBracketHtml(compKey) {
 
   const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : (gameState.clubs && gameState.clubs.find(c => c.isPlayer));
   const isEft = comp.shortCode === 'EFT' || Boolean(comp.isEftSeeded);
-  const hasEarlyRounds = Boolean(!isEft && (comp.rounds.R1 || comp.rounds.R64 || comp.is92ClubSeeded || comp.is64ClubCup));
+  const is64ClubCup = Boolean(!isEft && (comp.is64ClubCup || Array.isArray(comp.rounds.R64)));
+  const hasEarlyRounds = Boolean(!isEft && !is64ClubCup && (comp.rounds.R1 || comp.is92ClubSeeded));
   const roundShortLabels = isEft
     ? { R1: '1回戦', R32: '2回戦', R16: '3回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
-    : (hasEarlyRounds
-      ? { R1: '1回戦', R2: '2回戦', R3: '3回戦', R32: '4回戦', R16: '5回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
-      : { R32: '1回戦', R16: '2回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' });
+    : (is64ClubCup
+      ? { R64: '1回戦', R32: '2回戦', R16: '3回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
+      : (hasEarlyRounds
+        ? { R1: '1回戦', R2: '2回戦', R3: '3回戦', R32: '4回戦', R16: '5回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
+        : { R32: '1回戦', R16: '2回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }));
   const roundFullLabels = isEft
     ? { R1: '1回戦 (D4全+D3下位8)', R32: '2回戦 (D3上位16シード合流 / ベスト32)', R16: '3回戦 / ベスト16', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
-    : (hasEarlyRounds
-      ? { R1: '1回戦 (D3・D4参戦)', R2: '2回戦 (D2合流)', R3: '3回戦', R32: '4回戦 (D1合流 / ベスト32)', R16: '5回戦 / ベスト16', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
-      : { R32: '1回戦 / ベスト32', R16: '2回戦 / ベスト16', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' });
+    : (is64ClubCup
+      ? { R64: '1回戦 (全64クラブ)', R32: '2回戦 / ベスト32', R16: '3回戦 / ベスト16', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
+      : (hasEarlyRounds
+        ? { R1: '1回戦 (D3・D4参戦)', R2: '2回戦 (D2合流)', R3: '3回戦', R32: '4回戦 (D1合流 / ベスト32)', R16: '5回戦 / ベスト16', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
+        : { R32: '1回戦 / ベスト32', R16: '2回戦 / ベスト16', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }));
   const keys = isEft
     ? ['R1', 'R32', 'R16', 'QF', 'SF', 'FINAL']
-    : (hasEarlyRounds ? ['R1', 'R2', 'R3', 'R32', 'R16', 'QF', 'SF', 'FINAL'] : ['R32', 'R16', 'QF', 'SF', 'FINAL']);
+    : (is64ClubCup
+      ? ['R64', 'R32', 'R16', 'QF', 'SF', 'FINAL']
+      : (hasEarlyRounds ? ['R1', 'R2', 'R3', 'R32', 'R16', 'QF', 'SF', 'FINAL'] : ['R32', 'R16', 'QF', 'SF', 'FINAL']));
   let latestRoundKey = keys[0];
   for (let i = keys.length - 1; i >= 0; i--) {
     if (getCupRoundMatches(comp, keys[i]).length > 0) {

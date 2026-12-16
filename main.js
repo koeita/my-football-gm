@@ -92,7 +92,7 @@ function checkAndShowManagerTrustCrisis() {
               topic: '監督退任 報告',
               title: `${oldName}監督の退任手続きを完了しました`,
               soundKey: 'ui_confirm',
-              speech: `双方合意のもと、${oldName}監督の契約解除を違約金£0で完了しました。現在は監督不在のため、早急に後任監督の招聘をご検討ください。`
+              speech: `双方合意のもと、${oldName}監督の契約解除を違約金${getCurrencySymbol()}0で完了しました。現在は監督不在のため、早急に後任監督の招聘をご検討ください。`
             });
           }
         }
@@ -1365,7 +1365,7 @@ function openManagerRenewalDecisionModal() {
     ? getManagerTacticLabel(mgr.preferredTactic || club.tactic)
     : (mgr.preferredTactic || 'バランス');
   const trust = typeof mgr.trust === 'number' ? mgr.trust : 75;
-  const wageStr = typeof formatWage === 'function' ? formatWage(mgr.weeklyWage || 0) : `£${mgr.weeklyWage || 0}k/週`;
+  const wageStr = typeof formatWage === 'function' ? formatWage(mgr.weeklyWage || 0) : `${getCurrencySymbol()}${mgr.weeklyWage || 0}k/週`;
   const sec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
   const dlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
     ? SecretaryDialogue.getEventDialogue('manager_contract_expired', {
@@ -1473,7 +1473,7 @@ function openCoachRenewalDecisionModal() {
   const rC = typeof getStaffStatRank === 'function' ? getStaffStatRank(cst.coaching) : 'B';
   const rY = typeof getStaffStatRank === 'function' ? getStaffStatRank(cst.youthDev) : 'B';
   const rA = typeof getStaffStatRank === 'function' ? getStaffStatRank(cst.analysis) : 'B';
-  const wageStr = typeof formatWage === 'function' ? formatWage(co.weeklyWage || 0) : `£${co.weeklyWage || 0}k/週`;
+  const wageStr = typeof formatWage === 'function' ? formatWage(co.weeklyWage || 0) : `${getCurrencySymbol()}${co.weeklyWage || 0}k/週`;
   const remainingCountNote = expired.length > 1 ? `（満了コーチ残り ${expired.length}名）` : '';
   const sec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
   const dlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
@@ -3058,7 +3058,7 @@ function buildSkipReport(state) {
 }
 
 function formatSkipSignedMoney(delta) {
-  const absTxt = typeof formatMoney === 'function' ? formatMoney(Math.abs(delta)) : `£${Math.abs(delta)}`;
+  const absTxt = typeof formatMoney === 'function' ? formatMoney(Math.abs(delta)) : `${getCurrencySymbol()}${Math.abs(delta)}`;
   if (delta > 0) return `+${absTxt}`;
   if (delta < 0) return `-${absTxt}`;
   return absTxt;
@@ -3844,13 +3844,13 @@ function rejectPendingMegaOffer(options = {}) {
     const fanDeltaText = typeof formatGlobalFansDelta === 'function'
       ? formatGlobalFansDelta(playerClub, 250)
       : '+250人';
-    gameState.facilityFeedback = `【メガオファー拒否】「${offer.megaClubName}」からの ${formatMoney(offer.offerAmount)} オファーを拒否し #${target.squadNumber} ${target.name} を引き止めました（要求週給が £${reqWage}k/週 に上昇・契約延長交渉が可能）。`;
+    gameState.facilityFeedback = `【メガオファー拒否】「${offer.megaClubName}」からの ${formatMoney(offer.offerAmount)} オファーを拒否し #${target.squadNumber} ${target.name} を引き止めました（要求週給が ${getCurrencySymbol()}${reqWage}k/週 に上昇・契約延長交渉が可能）。`;
     if (options && options.showReply) {
       replyPayload = {
         topic: 'オファー拒否 報告',
         title: `${target.name} の残留が決定しました`,
         soundKey: 'ui_confirm',
-        speech: `${offer.megaClubName} からの ${formatMoney(offer.offerAmount)} のオファーを正式に辞退いたしました。主力の残留にサポーターからも好感の声が集まり、支持は ${fanDeltaText} となっております。なお本人側の次回契約要求週給は £${reqWage}k/週 に引き上がっております。`
+        speech: `${offer.megaClubName} からの ${formatMoney(offer.offerAmount)} のオファーを正式に辞退いたしました。主力の残留にサポーターからも好感の声が集まり、支持は ${fanDeltaText} となっております。なお本人側の次回契約要求週給は ${getCurrencySymbol()}${reqWage}k/週 に引き上がっております。`
       };
     }
   }
@@ -4070,7 +4070,7 @@ function presentPlayerInjuryReportModal(playerClub, victim, injurySpec, options 
         }
       },
       {
-        label: `通常リハビリで回復（費用£0 / ${normalDurText}）`,
+        label: `通常リハビリで回復（費用${getCurrencySymbol()}0 / ${normalDurText}）`,
         className: 'btn btn-secondary',
         onClick: () => {
           const aftermath = typeof applyPlayerInjury === 'function'
@@ -5425,7 +5425,7 @@ function buildWishModalDetailHtml(playerClub, wish) {
   if (wish && Array.isArray(wish.positions) && wish.positions.length > 0) {
     rows.push(`<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">監督補強希望 (${escapeCommHtml(wish.managerName || '監督')})</span><span class="gm-modal-flat-val" style="color:#38bdf8;">${escapeCommHtml(wish.positions.join('・'))}（布陣 ${escapeCommHtml(wish.formation || '4-3-3')}）</span></div>`);
     (wish.candidates || []).slice(0, 3).forEach(c => {
-      const feeTxt = c.isFreeAgent ? '£0' : formatMoney(c.estimatedFee);
+      const feeTxt = c.isFreeAgent ? `${getCurrencySymbol()}0` : formatMoney(c.estimatedFee);
       rows.push(`<div class="gm-modal-flat-row"><span class="gm-modal-flat-label"><strong class="pos-inline pos-${escapeCommHtml(c.pos)}">${escapeCommHtml(c.pos)}</strong> ${escapeCommHtml(c.name)} (${escapeCommHtml(c.clubName)})</span><span class="gm-modal-flat-val mono">OVR ${c.ovr} · 推定 ${feeTxt}</span></div>`);
     });
   }
@@ -5543,7 +5543,7 @@ function showSecretaryAnnualContractModal(playerClub, mgr, seasonWish = null) {
         className: 'btn btn-primary',
         onClick: () => {
           gameState.secretaryContractSeason = seasonNum;
-          addDailyLog(`【秘書契約更新】${sec.name}（${sec.roleLabel || '秘書'}）と Season ${seasonNum} の1年契約を延長しました（費用 £0）。`);
+          addDailyLog(`【秘書契約更新】${sec.name}（${sec.roleLabel || '秘書'}）と Season ${seasonNum} の1年契約を延長しました（費用 ${getCurrencySymbol()}0）。`);
           if (typeof renderSecretaryBriefing === 'function') renderSecretaryBriefing();
           if (gameState.hasStartedOnce && typeof scheduleAutoSave === 'function') scheduleAutoSave(120);
           showSecretaryClubOpeningBriefing(playerClub, playerClub.manager, false, seasonWish);
@@ -5559,9 +5559,9 @@ function showSecretaryAnnualContractModal(playerClub, mgr, seasonWish = null) {
             onSelected: (nextSec) => {
               gameState.secretaryContractSeason = seasonNum;
               if (nextSec && nextSec.id === sec.id) {
-                addDailyLog(`【秘書契約更新】${nextSec.name}（${nextSec.roleLabel || '秘書'}）と Season ${seasonNum} の1年契約を延長しました（費用 £0）。`);
+                addDailyLog(`【秘書契約更新】${nextSec.name}（${nextSec.roleLabel || '秘書'}）と Season ${seasonNum} の1年契約を延長しました（費用 ${getCurrencySymbol()}0）。`);
               } else if (nextSec) {
-                addDailyLog(`【秘書交代】Season ${seasonNum} より担当秘書を ${nextSec.name}（${nextSec.roleLabel || '秘書'}）へ交代しました（1年契約・費用 £0）。`);
+                addDailyLog(`【秘書交代】Season ${seasonNum} より担当秘書を ${nextSec.name}（${nextSec.roleLabel || '秘書'}）へ交代しました（1年契約・費用 ${getCurrencySymbol()}0）。`);
               }
               if (typeof renderSecretaryBriefing === 'function') renderSecretaryBriefing();
               if (gameState.hasStartedOnce && typeof scheduleAutoSave === 'function') scheduleAutoSave(120);
@@ -5897,9 +5897,9 @@ const GM_GLOSSARY_DEFINITIONS = [
     key: 'psr',
     group: '経営・財務',
     title: 'PSR財務規律（3年累積）',
-    summary: '直近3年の累積収支。上限-£105.0Mを超えると処分対象',
+    summary: `直近3年の累積収支。上限-${getCurrencySymbol()}105.0Mを超えると処分対象`,
     rows: [
-      { label: '基準', text: '直近3シーズンのクラブ純損益の合計。累積赤字の上限は -£105.0M' },
+      { label: '基準', text: `直近3シーズンのクラブ純損益の合計。累積赤字の上限は -${getCurrencySymbol()}105.0M` },
       { label: '影響', text: '上限を超えると勝ち点剥奪（6点・大幅超過時は10点）や補強禁止処分の対象となり、選手売却時に移籍予算へ回せる割合も下がる' }
     ]
   }
@@ -7284,7 +7284,7 @@ function triggerPreContractDepartures() {
   target.contractRefused = true; // 今季中のこれ以上の更新は不可に
   gameState.hasPreContractDepartureThisSeason = true;
 
-  addDailyLog(`【事前合意流出】契約最終年の主力 #${target.squadNumber || '-'} ${target.name} が ${foreignClubName} と来季の事前合意（ボスマン移籍）に署名しました。今シーズン終了後に移籍金£0で退団します！`);
+  addDailyLog(`【事前合意流出】契約最終年の主力 #${target.squadNumber || '-'} ${target.name} が ${foreignClubName} と来季の事前合意（ボスマン移籍）に署名しました。今シーズン終了後に移籍金${getCurrencySymbol()}0で退団します！`);
   return true;
 }
 
@@ -8280,17 +8280,22 @@ function renderNegotiationModal() {
   let natRuleWarnHtml = '';
   if (!isRenewal && typeof evaluateClubNationalityRules === 'function') {
     const natEval = evaluateClubNationalityRules(playerClub);
+    const isNonEuRule = natEval.ruleMode === 'non_eu';
     const isTargetU21 = typeof isPlayerU21Exempt === 'function' ? isPlayerU21Exempt(target) : ((target.age || 22) <= 21);
-    const isTargetHg = typeof isPlayerHomegrown === 'function' ? isPlayerHomegrown(target) : (target.nationality === 'England');
+    const isTargetEligible = isNonEuRule
+      ? (typeof isPlayerEuEligible === 'function' ? isPlayerEuEligible(target) : (target.nationality === 'Spain'))
+      : (typeof isPlayerHomegrown === 'function' ? isPlayerHomegrown(target) : (target.nationality === 'England'));
     if (!isTargetU21) {
       const nextSenior = natEval.seniorCount + 1;
-      const nextNonHg = natEval.nonHgCount + (isTargetHg ? 0 : 1);
+      const nextNonHg = natEval.nonHgCount + (isTargetEligible ? 0 : 1);
       const warns = [];
       if (nextSenior > natEval.maxSenior) {
         warns.push(`25人シニア枠を超過します（加入後 ${nextSenior}/${natEval.maxSenior}名）`);
       }
-      if (!isTargetHg && nextNonHg > natEval.maxNonHg) {
-        warns.push(`外国籍（非HG）上限を超過します（加入後 ${nextNonHg}/${natEval.maxNonHg}名）`);
+      if (!isTargetEligible && nextNonHg > natEval.maxNonHg) {
+        warns.push(isNonEuRule
+          ? `EU外（非EU）外国人枠上限を超過します（加入後 ${nextNonHg}/${natEval.maxNonHg}名）`
+          : `外国籍（非HG）上限を超過します（加入後 ${nextNonHg}/${natEval.maxNonHg}名）`);
       }
       if (warns.length > 0) {
         natRuleWarnHtml = `<div class="nationality-rule-warning">登録枠超過注意：${warns.join(' / ')}。超過時は公式戦ベンチ枠が削減されます。</div>`;
@@ -9911,7 +9916,7 @@ function completeOutgoingTransferSigning(offerId) {
       });
     }
   } else if (dealType === 'free_agent') {
-    addDailyLog(`【無所属獲得】${target.pos} #${target.squadNumber} ${target.name} が移籍金£0で正式加入！背番号は #${target.squadNumber} です。`);
+    addDailyLog(`【無所属獲得】${target.pos} #${target.squadNumber} ${target.name} が移籍金${getCurrencySymbol()}0で正式加入！背番号は #${target.squadNumber} です。`);
     if (typeof addNewsItem === 'function') {
       addNewsItem({
         category: '移籍',
@@ -9964,7 +9969,7 @@ function completeOutgoingTransferSigning(offerId) {
   const signMetricLbl = dealType === 'loan' ? 'レンタル負担' : '移籍金';
   const signMetricVal = dealType === 'loan'
     ? `週給 ${offer.loanCoveragePercent || 100}%`
-    : (dealType === 'free_agent' ? '£0 (無所属)' : formatMoney(offer.offeredFee || 0));
+    : (dealType === 'free_agent' ? `${getCurrencySymbol()}0 (無所属)` : formatMoney(offer.offeredFee || 0));
   const triggerMarqueePressAfterSign = () => {
     const runPressIfNeeded = () => {
       if (isMarqueeSign && typeof maybeTriggerPressConference === 'function') {
@@ -12007,7 +12012,7 @@ function promoteYouthPlayer(youthId) {
 
   const SIGN_FEE = 40; // 初回契約金 £40k
   if (playerClub.funds < SIGN_FEE) {
-    alert(`資金不足です。初回プロ契約金 £${SIGN_FEE}k を支払えません。`);
+    alert(`資金不足です。初回プロ契約金 ${getCurrencySymbol()}${SIGN_FEE}k を支払えません。`);
     return false;
   }
 
@@ -12083,7 +12088,7 @@ function promoteYouthPlayer(youthId) {
   playerClub.players.push(youth);
   ensureValidSquadAndStarters(playerClub);
 
-  addDailyLog(`【U-21アカデミー昇格】${youth.pos} #${youth.squadNumber} ${youth.name} がプロ契約締結（初回契約金 £40k / 週給 ${formatWage(youth.wage)} / 3年契約）`);
+  addDailyLog(`【U-21アカデミー昇格】${youth.pos} #${youth.squadNumber} ${youth.name} がプロ契約締結（初回契約金 ${getCurrencySymbol()}40k / 週給 ${formatWage(youth.wage)} / 3年契約）`);
   triggerYouthPromotionCinematic(playerClub, youth, 3, youth.wage);
   if (typeof generateEventSnsReactions === 'function') {
     generateEventSnsReactions('youth_promotion', { club: playerClub, player: youth });
@@ -12257,7 +12262,7 @@ function showYouthPromotionOrOfferModal(playerClub, youth, options = {}, onDone 
       `,
       actions: [
         {
-          label: 'トップ昇格で引き留める（£40k）',
+          label: `トップ昇格で引き留める（${getCurrencySymbol()}40k）`,
           className: 'btn btn-primary',
           onClick: () => {
             const ok = promoteYouthPlayer(youth.id);
@@ -12289,7 +12294,7 @@ function showYouthPromotionOrOfferModal(playerClub, youth, options = {}, onDone 
 
   const actions = [
     {
-      label: 'トップチームへ昇格させる（£40k）',
+      label: `トップチームへ昇格させる（${getCurrencySymbol()}40k）`,
       className: 'btn btn-primary',
       onClick: () => {
         const ok = promoteYouthPlayer(youth.id);
@@ -12644,7 +12649,7 @@ function promoteYouthCandidate(candidateId) {
   ensureValidSquadAndStarters(playerClub);
   gameState.youthCandidates.splice(idx, 1);
 
-  const msg = `【ユース昇格完了】${prospect.pos} ${prospect.name}（${prospect.age}歳 / OVR ${getPlayerOverallRating(prospect)}）とプロ契約（移籍金 £0・年俸 £800k）を締結しトップチームへ登録しました。`;
+  const msg = `【ユース昇格完了】${prospect.pos} ${prospect.name}（${prospect.age}歳 / OVR ${getPlayerOverallRating(prospect)}）とプロ契約（移籍金 ${getCurrencySymbol()}0・年俸 ${getCurrencySymbol()}800k）を締結しトップチームへ登録しました。`;
   gameState.facilityFeedback = msg;
   addDailyLog(msg);
   triggerYouthPromotionCinematic(playerClub, prospect, 4, prospect.wage);
@@ -12671,7 +12676,7 @@ function dismissYouthCandidate(candidateId) {
     playerClub.funds += 300;
   }
 
-  const msg = `【ユース昇格見送り】${prospect.pos} ${prospect.name}（${prospect.age}歳）のトップ昇格を見送り、他クラブ移籍に伴う育成補償金 +£300k を受領しました。`;
+  const msg = `【ユース昇格見送り】${prospect.pos} ${prospect.name}（${prospect.age}歳）のトップ昇格を見送り、他クラブ移籍に伴う育成補償金 +${getCurrencySymbol()}300k を受領しました。`;
   gameState.facilityFeedback = msg;
   addDailyLog(msg);
   renderAll();
@@ -13143,7 +13148,7 @@ function startNextSeason() {
           gameState.euroTransferList.unshift(p);
         }
       }
-      addDailyLog(`【フリー退団】#${p.squadNumber || '-'} ${p.name} が事前合意に基づき ${destName} へ移籍金£0で移籍しました。`);
+      addDailyLog(`【フリー退団】#${p.squadNumber || '-'} ${p.name} が事前合意に基づき ${destName} へ移籍金${getCurrencySymbol()}0で移籍しました。`);
     });
     playerClub.players = playerClub.players.filter(p => !departingPlayers.includes(p));
   }
@@ -14119,8 +14124,79 @@ function renderActiveTabView(force = false) {
 /**
  * 画面全体の描画更新（Dirty Flag方式：常時表示ヘッダー＋現在アクティブなタブのみDOM更新し、デバウンス遅延保存）
  */
+function syncCountryAwareUiControls() {
+  const cfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig() : null;
+  const activeCC = cfg ? cfg.country : 'ENG';
+  const isEsp = activeCC === 'ESP';
+  const allowedDivs = cfg && Array.isArray(cfg.divisions) ? cfg.divisions : ['d1', 'd2', 'd3', 'd4'];
+  const hasLeagueCup = cfg ? Boolean(cfg.hasLeagueCup) : true;
+  const hasEft = cfg ? Boolean(cfg.hasEft) : true;
+  const cupName = cfg ? cfg.domesticCupName : 'ナショナル・カップ';
+  const cupCode = cfg ? cfg.domesticCupCode : 'N-CUP';
+
+  ['standings-comp-select', 'stats-comp-select'].forEach(selId => {
+    const sel = document.getElementById(selId);
+    if (!sel) return;
+    sel.querySelectorAll('option').forEach(opt => {
+      const val = opt.value || '';
+      if (val.startsWith('league:')) {
+        const divKey = val.split(':')[1];
+        const enabled = allowedDivs.includes(divKey);
+        opt.hidden = !enabled;
+        opt.disabled = !enabled;
+        if (enabled) {
+          const labelPrefix = divKey === 'd1' ? 'ファースト' : (divKey === 'd2' ? 'セカンド' : (divKey === 'd3' ? 'サード' : 'フォース'));
+          const divCode = typeof getDivisionCode === 'function' ? getDivisionCode(divKey) : `${activeCC}-${divKey.toUpperCase()}`;
+          opt.textContent = `${labelPrefix} (${divCode})`;
+        }
+      } else if (val === 'domestic:leagueCup') {
+        opt.hidden = !hasLeagueCup;
+        opt.disabled = !hasLeagueCup;
+      } else if (val === 'domestic:leagueTrophy') {
+        opt.hidden = !hasEft;
+        opt.disabled = !hasEft;
+      } else if (val === 'domestic:nationalCup') {
+        opt.hidden = false;
+        opt.disabled = false;
+        opt.textContent = `${cupName} (${cupCode})`;
+      }
+    });
+  });
+
+  const marketCat = document.getElementById('market-filter-category');
+  if (marketCat) {
+    const countryName = cfg ? cfg.name : 'イングランド';
+    marketCat.querySelectorAll('option').forEach(opt => {
+      const val = opt.value || '';
+      if (val === 'ENG_D1') {
+        opt.textContent = `${countryName}1部 (${activeCC}-D1)`;
+      } else if (val === 'ENG_D2') {
+        opt.textContent = `${countryName}2部 (${activeCC}-D2)`;
+      } else if (val === 'ENG_D3') {
+        opt.hidden = isEsp;
+        opt.disabled = isEsp;
+      } else if (val === 'ENG_D4') {
+        opt.hidden = isEsp;
+        opt.disabled = isEsp;
+      } else if (val === 'EUR_ESP') {
+        opt.hidden = isEsp;
+        opt.disabled = isEsp;
+      }
+    });
+  }
+
+  const marketStatus = document.getElementById('market-filter-status');
+  if (marketStatus) {
+    const hgOpt = marketStatus.querySelector('option[value="HG"]');
+    if (hgOpt) {
+      hgOpt.textContent = isEsp ? 'EU圏資格 (EU枠内)' : 'HG資格 (England)';
+    }
+  }
+}
+
 function renderAll() {
   if (!gameState.clubs || gameState.clubs.length === 0) return;
+  syncCountryAwareUiControls();
   renderHeader();
   renderFinancialAlert();
   renderSeasonSettlement();
@@ -14414,7 +14490,7 @@ function renderHeader() {
   if (wageBudgetEl) {
     const remW = Math.round(budgetSummary.remainingWageWeekly || 0);
     const remSign = remW >= 0 ? '+' : '';
-    wageBudgetEl.textContent = `残${remSign}£${remW}k`;
+    wageBudgetEl.textContent = `残${remSign}${getCurrencySymbol()}${remW}k`;
     wageBudgetEl.title = `週給予算枠: ${formatWage(budgetSummary.wageBudgetWeekly)}（残枠 ${remSign}${formatWage(remW)}）`;
     wageBudgetEl.classList.remove('is-tight', 'is-danger');
     if (remW < 0) {
@@ -14712,21 +14788,28 @@ function renderStandings() {
       subnavRow.classList.add('hidden');
       subnavRow.innerHTML = '';
     }
+    const countryCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig() : null;
+    const allowedDivs = countryCfg && Array.isArray(countryCfg.divisions) ? countryCfg.divisions : ['d1', 'd2', 'd3', 'd4'];
     const defaultDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
-    const curDiv = gameState.selectedLeagueDivision || (compView === 'championship' ? 'd2' : defaultDiv);
+    let curDiv = gameState.selectedLeagueDivision || (compView === 'championship' ? 'd2' : defaultDiv);
+    if (!allowedDivs.includes(curDiv)) {
+      curDiv = 'd1';
+      gameState.selectedLeagueDivision = 'd1';
+    }
     if (compSelect) compSelect.value = `league:${curDiv}`;
 
     if (curDiv === 'd1') {
-      // イングランド・ファーストディビジョン（ENG-D1）順位表
+      const d1Code = typeof getDivisionCode === 'function' ? getDivisionCode('d1') : 'ENG-D1';
+      const d2Code = typeof getDivisionCode === 'function' ? getDivisionCode('d2') : 'ENG-D2';
       const d1Played = gameState.clubs && gameState.clubs[0] ? (gameState.clubs[0].played || 0) : gameState.currentWeek;
       const d1Week = defaultDiv !== 'd1' ? d1Played : gameState.currentWeek;
-      if (statusText) statusText.textContent = `ENG-D1 MATCHWEEK ${d1Week} / 38`;
+      if (statusText) statusText.textContent = `${d1Code} MATCHWEEK ${d1Week} / 38`;
       if (legendEl) {
         legendEl.classList.remove('hidden');
         legendEl.innerHTML = `
           <div class="legend-item"><span class="legend-color-box zone-ucl-bg"></span><span class="legend-text">1-4位: ユーロ・チャンピオンズ・トロフィー（ECT）出場権</span></div>
           <div class="legend-item"><span class="legend-color-box zone-uel-bg"></span><span class="legend-text">5位: ユーロ・プレステージ・カップ（EPC）出場権</span></div>
-          <div class="legend-item"><span class="legend-color-box zone-rel-bg"></span><span class="legend-text">18-20位: セカンドディビジョン（ENG-D2）降格</span></div>
+          <div class="legend-item"><span class="legend-color-box zone-rel-bg"></span><span class="legend-text">18-20位: セカンドディビジョン（${d2Code}）降格</span></div>
         `;
       }
 
@@ -14768,30 +14851,36 @@ function renderStandings() {
       const autoPromoCount = (divMeta && divMeta.autoPromoteCount) ? divMeta.autoPromoteCount : Math.max(1, promoCount - 1);
       const poTeamsCount = (divMeta && divMeta.playoffTeamsCount) ? divMeta.playoffTeamsCount : (curDiv === 'd2' ? 6 : 4);
       const poEndRank = (divMeta && divMeta.playoffEndRank) ? divMeta.playoffEndRank : (autoPromoCount + poTeamsCount);
-      const relCount = divMeta ? divMeta.relegateCount : 3;
-      const promoTargetCode = curDiv === 'd4' ? 'ENG-D3' : (curDiv === 'd3' ? 'ENG-D2' : 'ENG-D1');
-      const relTargetCode = curDiv === 'd2' ? 'ENG-D3' : (curDiv === 'd3' ? 'ENG-D4' : '');
-      const promoTargetLabel = curDiv === 'd4' ? 'サードディビジョン（ENG-D3）自動昇格' : (curDiv === 'd3' ? 'セカンドディビジョン（ENG-D2）自動昇格' : 'ファーストディビジョン（ENG-D1）自動昇格');
+      const relCount = divMeta && typeof divMeta.relegateCount === 'number' ? divMeta.relegateCount : 3;
+      const d1Code = typeof getDivisionCode === 'function' ? getDivisionCode('d1') : 'ENG-D1';
+      const d2Code = typeof getDivisionCode === 'function' ? getDivisionCode('d2') : 'ENG-D2';
+      const d3Code = typeof getDivisionCode === 'function' ? getDivisionCode('d3') : 'ENG-D3';
+      const d4Code = typeof getDivisionCode === 'function' ? getDivisionCode('d4') : 'ENG-D4';
+      const promoTargetCode = curDiv === 'd4' ? d3Code : (curDiv === 'd3' ? d2Code : d1Code);
+      const relTargetCode = curDiv === 'd2' ? d3Code : (curDiv === 'd3' ? d4Code : '');
+      const promoTargetLabel = curDiv === 'd4' ? `サードディビジョン（${d3Code}）自動昇格` : (curDiv === 'd3' ? `セカンドディビジョン（${d2Code}）自動昇格` : `ファーストディビジョン（${d1Code}）自動昇格`);
+
+      const rawClubs = typeof getLeagueClubsByDivision === 'function'
+        ? getLeagueClubsByDivision(curDiv)
+        : ((gameState.competitions && gameState.competitions.championship && gameState.competitions.championship.clubs) || []);
+      const sorted = [...rawClubs].filter(Boolean).sort((a, b) => (b.pts||0) - (a.pts||0) || (b.gd||0) - (a.gd||0) || (b.gf||0) - (a.gf||0));
+      const clubTotalCount = sorted.length || (divMeta && divMeta.clubCount) || 24;
+      const totalDivRounds = (divMeta && divMeta.totalRounds) || (clubTotalCount >= 2 ? (clubTotalCount - 1) * 2 : 46);
+      const playedCount = sorted[0] ? sorted[0].played || 0 : 0;
 
       if (legendEl) {
         legendEl.classList.remove('hidden');
-        const relLegendHtml = relCount > 0
-          ? `<div class="legend-item"><span class="legend-color-box zone-rel-bg"></span><span class="legend-text">${25 - relCount}-24位: ${relTargetCode} 降格圏</span></div>`
+        const relLegendHtml = relCount > 0 && relTargetCode
+          ? `<div class="legend-item"><span class="legend-color-box zone-rel-bg"></span><span class="legend-text">${clubTotalCount + 1 - relCount}-${clubTotalCount}位: ${relTargetCode} 降格圏</span></div>`
           : '';
-        const poNote = poTeamsCount === 6 ? '6チームPO・勝者1枠' : '勝者1枠';
+        const poNote = poTeamsCount === 6 ? '6チームPO・勝者1枠' : '4チームPO・勝者1枠';
         legendEl.innerHTML = `
           <div class="legend-item"><span class="legend-color-box zone-ucl-bg"></span><span class="legend-text">1-${autoPromoCount}位: ${promoTargetLabel}</span></div>
           <div class="legend-item"><span class="legend-color-box zone-uel-bg"></span><span class="legend-text">${autoPromoCount + 1}-${poEndRank}位: 昇格プレーオフ圏（${poNote}）</span></div>
           ${relLegendHtml}
         `;
       }
-
-      const rawClubs = typeof getLeagueClubsByDivision === 'function'
-        ? getLeagueClubsByDivision(curDiv)
-        : ((gameState.competitions && gameState.competitions.championship && gameState.competitions.championship.clubs) || []);
-      const sorted = [...rawClubs].filter(Boolean).sort((a, b) => (b.pts||0) - (a.pts||0) || (b.gd||0) - (a.gd||0) || (b.gf||0) - (a.gf||0));
-      const playedCount = sorted[0] ? sorted[0].played || 0 : 0;
-      if (statusText) statusText.textContent = `${divCode} MATCHWEEK ${playedCount} / 46`;
+      if (statusText) statusText.textContent = `${divCode} MATCHWEEK ${playedCount} / ${totalDivRounds}`;
 
       const tbody = document.getElementById('standings-tbody');
       if (tbody) {
@@ -14836,7 +14925,14 @@ function renderStandings() {
       subnavRow.classList.add('hidden');
       subnavRow.innerHTML = '';
     }
-    const curDom = gameState.selectedDomesticCup || 'leagueCup';
+    const countryCfgDom = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig() : null;
+    const hasLcupDom = countryCfgDom ? Boolean(countryCfgDom.hasLeagueCup) : true;
+    const hasEftDom = countryCfgDom ? Boolean(countryCfgDom.hasEft) : true;
+    let curDom = gameState.selectedDomesticCup || (hasLcupDom ? 'leagueCup' : 'nationalCup');
+    if ((curDom === 'leagueCup' && !hasLcupDom) || (curDom === 'leagueTrophy' && !hasEftDom)) {
+      curDom = 'nationalCup';
+      gameState.selectedDomesticCup = 'nationalCup';
+    }
     if (compSelect) compSelect.value = `domestic:${curDom}`;
     if (bracketWrapper) {
       bracketWrapper.classList.remove('standings-view');
@@ -14844,9 +14940,10 @@ function renderStandings() {
       bindCupBracketRoundTabs(bracketWrapper, curDom);
     }
     if (statusText) {
-      statusText.textContent = curDom === 'leagueCup'
-        ? 'LEAGUE TROPHY (L-CUP)'
-        : (curDom === 'leagueTrophy' ? 'FOOTBALL TROPHY (EFT)' : 'NATIONAL CUP (N-CUP)');
+      const domCompObj = gameState.competitions && gameState.competitions[curDom];
+      statusText.textContent = domCompObj && domCompObj.enName && domCompObj.shortCode
+        ? `${domCompObj.enName} (${domCompObj.shortCode})`
+        : (curDom === 'leagueCup' ? 'LEAGUE TROPHY (L-CUP)' : (curDom === 'leagueTrophy' ? 'FOOTBALL TROPHY (EFT)' : 'NATIONAL CUP (N-CUP)'));
     }
   } else if (compView === 'europe') {
     // 欧州コンペ：全36チーム スイス方式リーグフェーズ（各8試合） ＆ 日程 ＆ 決勝トーナメント
@@ -15126,19 +15223,33 @@ function resolveStatsCompetitionAndRenderNav() {
   let compFullLabel = 'イングランド・ディビジョン1';
   let selectValue = 'league:d1';
 
+  const statsCountryCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig() : null;
+  const statsAllowedDivs = statsCountryCfg && Array.isArray(statsCountryCfg.divisions) ? statsCountryCfg.divisions : ['d1', 'd2', 'd3', 'd4'];
+  const statsHasLcup = statsCountryCfg ? Boolean(statsCountryCfg.hasLeagueCup) : true;
+  const statsHasEft = statsCountryCfg ? Boolean(statsCountryCfg.hasEft) : true;
   if (compGroup === 'league') {
     const defaultDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
-    const curDiv = gameState.statsLeagueDivision || defaultDiv;
+    let curDiv = gameState.statsLeagueDivision || defaultDiv;
+    if (!statsAllowedDivs.includes(curDiv)) {
+      curDiv = 'd1';
+      gameState.statsLeagueDivision = 'd1';
+    }
     compKey = curDiv;
     compShortLabel = typeof getDivisionCode === 'function' ? getDivisionCode(curDiv) : 'ENG-D1';
     compFullLabel = typeof getDivisionLabel === 'function' ? getDivisionLabel(curDiv) : 'イングランド・ファーストディビジョン';
     selectValue = `league:${curDiv}`;
   } else if (compGroup === 'domestic') {
-    const curDom = gameState.statsDomesticCup || 'leagueCup';
+    let curDom = gameState.statsDomesticCup || (statsHasLcup ? 'leagueCup' : 'nationalCup');
+    if ((curDom === 'leagueCup' && !statsHasLcup) || (curDom === 'leagueTrophy' && !statsHasEft)) {
+      curDom = 'nationalCup';
+      gameState.statsDomesticCup = 'nationalCup';
+    }
     compKey = curDom;
-    compShortLabel = curDom === 'nationalCup' ? 'N-CUP' : (curDom === 'leagueTrophy' ? 'EFT' : 'L-CUP');
+    const natCode = statsCountryCfg ? statsCountryCfg.domesticCupCode : 'N-CUP';
+    const natName = statsCountryCfg ? statsCountryCfg.domesticCupName : 'ナショナル・カップ';
+    compShortLabel = curDom === 'nationalCup' ? natCode : (curDom === 'leagueTrophy' ? 'EFT' : 'L-CUP');
     compFullLabel = curDom === 'nationalCup'
-      ? 'ナショナル・カップ (N-CUP)'
+      ? `${natName} (${natCode})`
       : (curDom === 'leagueTrophy' ? 'フットボール・トロフィー (EFT)' : 'リーグ・トロフィー (L-CUP)');
     selectValue = `domestic:${curDom}`;
   } else if (compGroup === 'europe') {
@@ -16259,7 +16370,28 @@ function renderRoster() {
     const hgCountEl = document.getElementById('roster-hg-count');
     const seniorBadgeEl = document.getElementById('roster-senior-badge');
     const nonHgBadgeEl = document.getElementById('roster-nonhg-badge');
+    const hgBadgeEl = document.getElementById('roster-hg-badge');
     const warnBannerEl = document.getElementById('roster-nat-warning-banner');
+    const isNonEuRule = natEval.ruleMode === 'non_eu';
+
+    if (nonHgBadgeEl) {
+      nonHgBadgeEl.title = isNonEuRule
+        ? `22歳以上のEU外（非EU）外国人登録上限（${natEval.maxNonHg}名）`
+        : `22歳以上の外国籍（非ホームグロウン）上限（${natEval.maxNonHg}名）`;
+      const labelNode = nonHgBadgeEl.firstChild;
+      if (labelNode && labelNode.nodeType === 3) {
+        labelNode.nodeValue = isNonEuRule ? 'EU外 ' : '非HG ';
+      }
+    }
+    if (hgBadgeEl) {
+      hgBadgeEl.title = isNonEuRule
+        ? 'EU/EEA国籍または自クラブユース昇格選手（EU外枠消費なし）'
+        : '自国籍または自クラブユース昇格選手';
+      const labelNode = hgBadgeEl.firstChild;
+      if (labelNode && labelNode.nodeType === 3) {
+        labelNode.nodeValue = isNonEuRule ? 'EU圏 ' : 'HG ';
+      }
+    }
 
     if (seniorCountEl) {
       seniorCountEl.textContent = `${natEval.seniorCount}/${natEval.maxSenior}`;
@@ -16278,7 +16410,11 @@ function renderRoster() {
       if (natEval.isWarning) {
         const msgs = [];
         if (natEval.excessSenior > 0) msgs.push(`22歳以上シニア登録上限（${natEval.maxSenior}名）を ${natEval.excessSenior}名 超過`);
-        if (natEval.excessNonHg > 0) msgs.push(`非HG（外国籍）上限（${natEval.maxNonHg}名）を ${natEval.excessNonHg}名 超過`);
+        if (natEval.excessNonHg > 0) {
+          msgs.push(isNonEuRule
+            ? `EU外（非EU）外国人上限（${natEval.maxNonHg}名）を ${natEval.excessNonHg}名 超過`
+            : `非HG（外国籍）上限（${natEval.maxNonHg}名）を ${natEval.excessNonHg}名 超過`);
+        }
         warnBannerEl.innerHTML = `<strong>登録ルール警告</strong>：${msgs.join(' ／ ')}。ペナルティにより公式戦ベンチ入り上限が <strong>${natEval.effectiveMaxBench}名</strong>（通常9名）に制限されています（21歳以下は免除）。`;
         warnBannerEl.classList.remove('hidden');
       } else {
@@ -16442,9 +16578,14 @@ function renderRoster() {
       contractText = '2年';
     }
 
-    const hgTag = (typeof isPlayerHomegrown === 'function' && isPlayerHomegrown(p))
-      ? `<span class="badge-hg" title="ホームグロウン（自国籍または自クラブユース昇格）">HG</span>`
-      : '';
+    const isEspRegMode = (typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG') === 'ESP';
+    const hgTag = isEspRegMode
+      ? ((typeof isPlayerEuEligible === 'function' && !isPlayerEuEligible(p))
+        ? `<span class="badge-non-eu" title="EU外外国人枠（ラ・リーガ22歳以上上限3名）">EU外</span>`
+        : '')
+      : ((typeof isPlayerHomegrown === 'function' && isPlayerHomegrown(p))
+        ? `<span class="badge-hg" title="ホームグロウン（自国籍または自クラブユース昇格）">HG</span>`
+        : '');
     const u21Tag = (typeof isPlayerU21Exempt === 'function' && isPlayerU21Exempt(p))
       ? `<span class="badge-u21" title="21歳以下：25人シニア枠・非HG枠免除">U21</span>`
       : '';
@@ -17189,7 +17330,7 @@ function renderIncomingOffers() {
           </div>
           <div class="offer-finance-block">
             <span class="offer-finance-label">${offer.isLoanOffer ? '給与負担' : '選手週給'}</span>
-            <span class="offer-finance-val mono ${offer.isLoanOffer ? 'accent-green' : ''}">${offer.isLoanOffer ? '相手100%全額負担' : `£${(offer.wage || 0).toLocaleString()}k/週`}</span>
+            <span class="offer-finance-val mono ${offer.isLoanOffer ? 'accent-green' : ''}">${offer.isLoanOffer ? '相手100%全額負担' : `${getCurrencySymbol()}${(offer.wage || 0).toLocaleString()}k/週`}</span>
           </div>
         </div>
 
@@ -17516,8 +17657,11 @@ function renderMarket() {
         if (!sv || !sv.isScouted) return false;
       }
       if (mf.statusFilter === 'HG') {
-        const isHg = typeof isPlayerHomegrown === 'function' ? isPlayerHomegrown(p) : (p.nationality === 'England');
-        if (!isHg) return false;
+        const isEspMarket = (typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG') === 'ESP';
+        const isEligible = isEspMarket
+          ? (typeof isPlayerEuEligible === 'function' ? isPlayerEuEligible(p) : (p.nationality === 'Spain'))
+          : (typeof isPlayerHomegrown === 'function' ? isPlayerHomegrown(p) : (p.nationality === 'England'));
+        if (!isEligible) return false;
       }
       if (mf.statusFilter === 'AFFORDABLE') {
         const askFee = p.isFreeAgent ? 0 : (typeof calculateTransferFee === 'function' ? calculateTransferFee(p) : 0);
@@ -19136,7 +19280,7 @@ function renderFinanceBudgetPanel() {
       } else {
         deltaWageEl.classList.remove('hidden', 'is-pos', 'is-neg');
         deltaWageEl.classList.add(dWage > 0 ? 'is-pos' : 'is-neg');
-        deltaWageEl.textContent = `${dWage > 0 ? '+' : ''}£${dWage}k`;
+        deltaWageEl.textContent = `${dWage > 0 ? '+' : ''}${getCurrencySymbol()}${dWage}k`;
       }
     }
     if (sliderEl) sliderEl.style.setProperty('--slider-pct', `${nextSliderPct}%`);
@@ -21775,7 +21919,7 @@ function buildMarketPlayerComparisonBodyHtml(targetPlayer, scoutView, candPlayer
   const wageDiffInfo = formatLowerBetterDiff(rawWageDiff, (d) => {
     const absVal = Math.abs(d);
     const numStr = Number.isInteger(absVal) ? `${absVal}` : absVal.toFixed(1);
-    return `${d > 0 ? '+' : '-'}£${numStr}k`;
+    return `${d > 0 ? '+' : '-'}${getCurrencySymbol()}${numStr}k`;
   });
   const valDiff = Math.round(tVal - cVal);
   const valDiffText = valDiff === 0 ? '±0' : `${valDiff > 0 ? '+' : '-'}${formatMoney(Math.abs(valDiff))}`;
@@ -22473,7 +22617,7 @@ function openPlayerProfileModal(playerId) {
       <button type="button" class="btn ${isYouthUnderAge ? 'btn-secondary' : 'btn-primary'} mono btn-modal-promote-youth" data-youth-id="${p.id}" style="flex: 1; font-weight: 700; padding: 9px 12px;" ${isYouthUnderAge ? 'disabled' : ''}>
         ${isYouthUnderAge
           ? `トップ昇格は${youthMinPromoAge}歳から（現在 ${p.age}歳）`
-          : `トップチームへ昇格 (契約金 £40k · 週給 £${p.wage || 2.5}k · 3年)`}
+          : `トップチームへ昇格 (契約金 ${getCurrencySymbol()}40k · 週給 ${getCurrencySymbol()}${p.wage || 2.5}k · 3年)`}
       </button>
       <button type="button" class="btn btn-danger-outline mono btn-modal-release-youth" data-youth-id="${p.id}" style="font-weight: 700; padding: 9px 14px;">
         放出
@@ -22769,7 +22913,7 @@ function openPlayerProfileModal(playerId) {
     const btnPromoteModal = bodyEl.querySelector(`.btn-modal-promote-youth[data-youth-id="${p.id}"]`);
     if (btnPromoteModal) {
       btnPromoteModal.addEventListener('click', () => {
-        const ok = window.confirm(`${p.name}選手とプロ契約を締結し、トップチームへ昇格させますか？\n（初回契約金: £40k / 週給: £${p.wage || 2.5}k / 契約年数: 3年）`);
+        const ok = window.confirm(`${p.name}選手とプロ契約を締結し、トップチームへ昇格させますか？\n（初回契約金: ${getCurrencySymbol()}40k / 週給: ${getCurrencySymbol()}${p.wage || 2.5}k / 契約年数: 3年）`);
         if (!ok) return;
         const success = promoteYouthPlayer(p.id);
         if (success) {
@@ -24518,7 +24662,8 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
   gameState.competitionStats = {};
   gameState.statsCompView = 'league';
   gameState.statsLeagueDivision = null;
-  gameState.statsDomesticCup = 'leagueCup';
+  gameState.statsDomesticCup = isEspClub ? 'nationalCup' : 'leagueCup';
+  gameState.selectedDomesticCup = isEspClub ? 'nationalCup' : 'leagueCup';
   gameState.statsEuroCup = null;
   const initialDay = getCurrentCalendarDay();
   if (initialDay) {
@@ -24608,8 +24753,13 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
     const club = {
       id: def.id,
       name: def.name,
+      shortName: def.shortName || '',
       country: def.country || activeCC,
       city: def.city || '',
+      primaryColor: def.primaryColor || null,
+      secondaryColor: def.secondaryColor || null,
+      pattern: def.pattern || null,
+      shape: def.shape || null,
       division: 'd1',
       basePower: def.basePower,
       isPlayer,
@@ -27340,7 +27490,7 @@ function renderManagerManagementPanel() {
     trustEl.textContent = mgr ? `${mgr.trust}%` : '---';
     trustEl.className = `mono ${mgr ? getTrustTierClass(mgr.trust) : 'text-muted'}`;
   }
-  if (wageEl) wageEl.textContent = mgr ? `£${mgr.weeklyWage}k/週` : '£0';
+  if (wageEl) wageEl.textContent = mgr ? `${getCurrencySymbol()}${mgr.weeklyWage}k/週` : `${getCurrencySymbol()}0`;
 
   let currentCardHtml = '';
   if (mgr) {
@@ -27466,7 +27616,7 @@ function extendPlayerManagerContract(options = {}) {
   if (newYears <= curYears) return false;
 
   if (!(options && options.skipConfirm)) {
-    const ok = window.confirm(`${mgr.name}監督との契約を延長しますか？\n（延長後契約: ${newYears}年 / 週給: £${mgr.weeklyWage}k）`);
+    const ok = window.confirm(`${mgr.name}監督との契約を延長しますか？\n（延長後契約: ${newYears}年 / 週給: ${getCurrencySymbol()}${mgr.weeklyWage}k）`);
     if (!ok) return false;
   }
 
@@ -27484,7 +27634,7 @@ function extendPlayerManagerContract(options = {}) {
       : (mgr.preferredTactic || 'バランス');
     const mWageStr = typeof formatWage === 'function'
       ? formatWage(mgr.weeklyWage || 0)
-      : `£${mgr.weeklyWage || 0}k/週`;
+      : `${getCurrencySymbol()}${mgr.weeklyWage || 0}k/週`;
     const mSpeech = pickRoleDialogueText(
       'manager',
       'contract_renewed_manual',
@@ -27579,7 +27729,7 @@ function ageAndRenewCoachingStaffAtSeasonEnd(playerRetirementLogs = []) {
           );
         } else if (mgr.contractYears === 0) {
           playerRetirementLogs.push(
-            `契約満了：${mgr.name}監督（${mgr.age}歳）の契約が満了しました（契約延長または違約金 £0 で監督交代が可能です）`
+            `契約満了：${mgr.name}監督（${mgr.age}歳）の契約が満了しました（契約延長または違約金 ${getCurrencySymbol()}0 で監督交代が可能です）`
           );
         }
       } else {
@@ -27775,7 +27925,7 @@ function openManagerHireModal() {
           </div>
           <div class="ui-stat-plate ${currentMgr ? 'is-gold' : ''}">
             <span class="ui-plate-label">${currentMgr ? `前任解任違約金 (${currentMgr.name})` : '提示契約年数'}</span>
-            <span class="ui-plate-val ${currentMgr ? 'accent-gold' : ''}">${currentMgr ? `£${buyoutFee.toLocaleString()}k` : '3年'}</span>
+            <span class="ui-plate-val ${currentMgr ? 'accent-gold' : ''}">${currentMgr ? `${getCurrencySymbol()}${buyoutFee.toLocaleString()}k` : '3年'}</span>
           </div>
         </div>
       `;
@@ -27881,10 +28031,10 @@ function sackCurrentManager() {
   if (!club || !club.manager) return false;
   const fee = getManagerBuyoutFee(club.manager);
   if (club.funds < fee) {
-    alert(`資金不足です。解任違約金 £${fee.toLocaleString()}k を支払えません。`);
+    alert(`資金不足です。解任違約金 ${getCurrencySymbol()}${fee.toLocaleString()}k を支払えません。`);
     return false;
   }
-  if (!confirm(`${club.manager.name}監督を解任しますか？\n解任違約金 £${fee.toLocaleString()}k がクラブ資金から引き落とされます。`)) {
+  if (!confirm(`${club.manager.name}監督を解任しますか？\n解任違約金 ${getCurrencySymbol()}${fee.toLocaleString()}k がクラブ資金から引き落とされます。`)) {
     return false;
   }
   club.funds -= fee;
@@ -27896,7 +28046,7 @@ function sackCurrentManager() {
   if (!gameState.freeManagers) gameState.freeManagers = [];
   gameState.freeManagers.push(sacked);
 
-  addDailyLog(`【監督人事】${sacked.name}監督を解任しました（違約金: £${fee.toLocaleString()}k）`);
+  addDailyLog(`【監督人事】${sacked.name}監督を解任しました（違約金: ${getCurrencySymbol()}${fee.toLocaleString()}k）`);
   renderAll();
   return true;
 }
@@ -27926,10 +28076,10 @@ function hireNewManager(managerId) {
   if (oldMgr) {
     const fee = getManagerBuyoutFee(oldMgr);
     if (club.funds < fee) {
-      alert(`資金不足です。現任監督の解任違約金 £${fee.toLocaleString()}k を支払えません。`);
+      alert(`資金不足です。現任監督の解任違約金 ${getCurrencySymbol()}${fee.toLocaleString()}k を支払えません。`);
       return false;
     }
-    const ok = window.confirm(`${oldMgr.name}監督を解任し、${newMgr.name}氏を新監督として招聘しますか？\n（前任違約金: £${fee.toLocaleString()}k / 新監督週給: £${newMgr.weeklyWage}k）`);
+    const ok = window.confirm(`${oldMgr.name}監督を解任し、${newMgr.name}氏を新監督として招聘しますか？\n（前任違約金: ${getCurrencySymbol()}${fee.toLocaleString()}k / 新監督週給: ${getCurrencySymbol()}${newMgr.weeklyWage}k）`);
     if (!ok) return false;
 
     gameState.freeManagers.splice(idx, 1);
@@ -27938,9 +28088,9 @@ function hireNewManager(managerId) {
     oldMgr.trust = 70;
     gameState.freeManagers.push(oldMgr);
     club.promisedTacticalPlan = null;
-    buyoutMsg = `（前任違約金 £${fee.toLocaleString()}k 支払）`;
+    buyoutMsg = `（前任違約金 ${getCurrencySymbol()}${fee.toLocaleString()}k 支払）`;
   } else {
-    const ok = window.confirm(`${newMgr.name}氏を新監督として招聘しますか？\n（契約期間: 3年 / 週給: £${newMgr.weeklyWage}k）`);
+    const ok = window.confirm(`${newMgr.name}氏を新監督として招聘しますか？\n（契約期間: 3年 / 週給: ${getCurrencySymbol()}${newMgr.weeklyWage}k）`);
     if (!ok) return false;
     gameState.freeManagers.splice(idx, 1);
     club.promisedTacticalPlan = null;
@@ -28071,7 +28221,7 @@ function renderCoachingStaffPanel() {
     countEl.textContent = `${totalHired} / 6枠`;
     countEl.className = `mono ${getStaffCountStatusClass(totalHired, 6)}`;
   }
-  if (wageEl) wageEl.textContent = `£${totalWage}k/週`;
+  if (wageEl) wageEl.textContent = `${getCurrencySymbol()}${totalWage}k/週`;
 
   // 全6スロットの定義（オフェンス2、ディフェンス2、GK1、フィジカル1）
   const slotsConfig = [
@@ -28097,7 +28247,7 @@ function renderCoachingStaffPanel() {
       const contractCls = contractYears === 0 ? 'text-danger font-bold' : (contractYears === 1 ? 'accent-gold font-bold' : 'text-muted');
       const contractTxt = contractYears === 0 ? '契約満了' : `残${contractYears}年`;
       const buyoutFee = typeof getCoachBuyoutFee === 'function' ? getCoachBuyoutFee(c) : 0;
-      const buyoutTxt = buyoutFee === 0 ? '違約金 £0' : `違約金 £${buyoutFee.toLocaleString()}k`;
+      const buyoutTxt = buyoutFee === 0 ? `違約金 ${getCurrencySymbol()}0` : `違約金 ${getCurrencySymbol()}${buyoutFee.toLocaleString()}k`;
       return `
         <div class="coach-slot-card occupied">
           <div class="coach-slot-head">
@@ -28228,7 +28378,7 @@ function openCoachHireModal(category, slotIndex) {
           </div>
           <div class="ui-stat-plate ${currentCoach && currentBuyoutFee > 0 ? 'is-gold' : ''}">
             <span class="ui-plate-label">${currentCoach ? `前任解任違約金 (${escapeCommHtml(currentCoach.name)})` : '提示契約年数'}</span>
-            <span class="ui-plate-val ${currentCoach ? (currentBuyoutFee > 0 ? 'accent-gold' : 'accent-green') : ''}">${currentCoach ? (currentBuyoutFee > 0 ? `£${currentBuyoutFee.toLocaleString()}k` : '£0（契約満了）') : '3年'}</span>
+            <span class="ui-plate-val ${currentCoach ? (currentBuyoutFee > 0 ? 'accent-gold' : 'accent-green') : ''}">${currentCoach ? (currentBuyoutFee > 0 ? `${getCurrencySymbol()}${currentBuyoutFee.toLocaleString()}k` : `${getCurrencySymbol()}0（契約満了）`) : '3年'}</span>
           </div>
         </div>
       `;
@@ -28339,14 +28489,14 @@ function hireCoach(category, slotIndex, coachId) {
 
   if (previewOldCoach) {
     if (buyoutFee > 0 && (club.funds || 0) < buyoutFee) {
-      alert(`資金不足です。現任コーチの解任違約金 £${buyoutFee.toLocaleString()}k を支払えません。`);
+      alert(`資金不足です。現任コーチの解任違約金 ${getCurrencySymbol()}${buyoutFee.toLocaleString()}k を支払えません。`);
       return false;
     }
-    const feeNote = buyoutFee === 0 ? '£0（契約満了）' : `£${buyoutFee.toLocaleString()}k`;
-    const ok = window.confirm(`${previewOldCoach.name}コーチを退任させ、${previewNewCoach.name}コーチ（${previewNewCoach.roleLabel || category}）と新規契約しますか？\n（前任違約金: ${feeNote} / 新コーチ週給: £${previewNewCoach.weeklyWage}k · 3年契約）`);
+    const feeNote = buyoutFee === 0 ? `${getCurrencySymbol()}0（契約満了）` : `${getCurrencySymbol()}${buyoutFee.toLocaleString()}k`;
+    const ok = window.confirm(`${previewOldCoach.name}コーチを退任させ、${previewNewCoach.name}コーチ（${previewNewCoach.roleLabel || category}）と新規契約しますか？\n（前任違約金: ${feeNote} / 新コーチ週給: ${getCurrencySymbol()}${previewNewCoach.weeklyWage}k · 3年契約）`);
     if (!ok) return false;
   } else {
-    const ok = window.confirm(`${previewNewCoach.name}コーチ（${previewNewCoach.roleLabel || category}）と新規契約しますか？\n（契約期間: 3年 / 週給: £${previewNewCoach.weeklyWage}k）`);
+    const ok = window.confirm(`${previewNewCoach.name}コーチ（${previewNewCoach.roleLabel || category}）と新規契約しますか？\n（契約期間: 3年 / 週給: ${getCurrencySymbol()}${previewNewCoach.weeklyWage}k）`);
     if (!ok) return false;
   }
 
@@ -28374,10 +28524,10 @@ function hireCoach(category, slotIndex, coachId) {
   if (oldCoach) {
     oldCoach.contractYears = 2;
     gameState.freeCoaches[category].push(oldCoach);
-    const buyoutLog = buyoutFee > 0 ? `（前任違約金 £${buyoutFee.toLocaleString()}k 支払）` : '（前任違約金 £0）';
-    addDailyLog(`【指導陣交代】${oldCoach.name}コーチとの契約を終了し、${newCoach.name}コーチ（${newCoach.specialty || '専門'}）と3年契約を締結しました${buyoutLog}（週給: £${newCoach.weeklyWage}k）`);
+    const buyoutLog = buyoutFee > 0 ? `（前任違約金 ${getCurrencySymbol()}${buyoutFee.toLocaleString()}k 支払）` : '（前任違約金 £0）';
+    addDailyLog(`【指導陣交代】${oldCoach.name}コーチとの契約を終了し、${newCoach.name}コーチ（${newCoach.specialty || '専門'}）と3年契約を締結しました${buyoutLog}（週給: ${getCurrencySymbol()}${newCoach.weeklyWage}k）`);
   } else {
-    addDailyLog(`【指導陣招聘】${newCoach.name}コーチ（${newCoach.roleLabel} / ${newCoach.specialty || '専門'}）と3年契約を締結しました（週給: £${newCoach.weeklyWage}k）`);
+    addDailyLog(`【指導陣招聘】${newCoach.name}コーチ（${newCoach.roleLabel} / ${newCoach.specialty || '専門'}）と3年契約を締結しました（週給: ${getCurrencySymbol()}${newCoach.weeklyWage}k）`);
   }
 
   const stillHasExpired = hasPendingCoachRenewalDecision(club);
@@ -28393,7 +28543,7 @@ function hireCoach(category, slotIndex, coachId) {
     };
     const roleLabel = newCoach.roleLabel || category;
     const hireKey = hireKeyMap[category] || 'hired_attacking';
-    const wageStr = typeof formatWage === 'function' ? formatWage(newCoach.weeklyWage || 0) : `£${newCoach.weeklyWage || 0}k/週`;
+    const wageStr = typeof formatWage === 'function' ? formatWage(newCoach.weeklyWage || 0) : `${getCurrencySymbol()}${newCoach.weeklyWage || 0}k/週`;
     const hireSpeech = pickRoleDialogueText(
       'coach',
       hireKey,
@@ -28448,7 +28598,7 @@ function extendCoachContract(category, slotIndex = 0, options = {}) {
   if (newYears <= curYears) return false;
 
   if (!(options && options.skipConfirm)) {
-    const ok = window.confirm(`${co.name}コーチ（${co.roleLabel || category}）との契約を延長しますか？\n（延長後契約: ${newYears}年 / 週給: £${co.weeklyWage}k）`);
+    const ok = window.confirm(`${co.name}コーチ（${co.roleLabel || category}）との契約を延長しますか？\n（延長後契約: ${newYears}年 / 週給: ${getCurrencySymbol()}${co.weeklyWage}k）`);
     if (!ok) return false;
   }
 
@@ -28461,7 +28611,7 @@ function extendCoachContract(category, slotIndex = 0, options = {}) {
 
   if (typeof showConsultationReplyModal === 'function') {
     const roleLabel = co.roleLabel || category;
-    const wageStr = typeof formatWage === 'function' ? formatWage(co.weeklyWage || 0) : `£${co.weeklyWage || 0}k/週`;
+    const wageStr = typeof formatWage === 'function' ? formatWage(co.weeklyWage || 0) : `${getCurrencySymbol()}${co.weeklyWage || 0}k/週`;
     const speech = pickRoleDialogueText(
       'coach',
       'contract_renewed',
@@ -28561,13 +28711,13 @@ function sackCoach(category, slotIndex) {
     ? getCoachBuyoutFee(targetCoach)
     : 0;
   if (buyoutFee > 0 && (club.funds || 0) < buyoutFee) {
-    alert(`資金不足です。解任違約金 £${buyoutFee.toLocaleString()}k を支払えません。`);
+    alert(`資金不足です。解任違約金 ${getCurrencySymbol()}${buyoutFee.toLocaleString()}k を支払えません。`);
     return false;
   }
 
   const confirmMsg = buyoutFee > 0
-    ? `${targetCoach.name}コーチ（${targetCoach.roleLabel}）を解任しますか？\n解任違約金 £${buyoutFee.toLocaleString()}k がクラブ資金から引き落とされます。`
-    : `${targetCoach.name}コーチ（${targetCoach.roleLabel}）を退任させますか？（契約満了につき違約金 £0）`;
+    ? `${targetCoach.name}コーチ（${targetCoach.roleLabel}）を解任しますか？\n解任違約金 ${getCurrencySymbol()}${buyoutFee.toLocaleString()}k がクラブ資金から引き落とされます。`
+    : `${targetCoach.name}コーチ（${targetCoach.roleLabel}）を退任させますか？（契約満了につき違約金 ${getCurrencySymbol()}0）`;
   if (!confirm(confirmMsg)) return false;
 
   if (buyoutFee > 0) {
@@ -28587,7 +28737,7 @@ function sackCoach(category, slotIndex) {
 
   targetCoach.contractYears = 2;
   hasPendingCoachRenewalDecision(club);
-  addDailyLog(`【指導陣解任】${targetCoach.name}コーチ（${targetCoach.roleLabel}）を解任しました（違約金: £${buyoutFee.toLocaleString()}k）。`);
+  addDailyLog(`【指導陣解任】${targetCoach.name}コーチ（${targetCoach.roleLabel}）を解任しました（違約金: ${getCurrencySymbol()}${buyoutFee.toLocaleString()}k）。`);
   renderAll();
   if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') saveGameToStorage(false);
   return true;
@@ -30872,7 +31022,7 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
       <div class="sponsor-payout-bar mono">
         <div class="sponsor-payout-cell">
           <span class="sponsor-payout-label">契約時即金</span>
-          <span class="sponsor-payout-val ${sumSigningNow > 0 ? 'accent-gold' : 'text-muted'}">${sumSigningNow > 0 ? `+${formatMoney(sumSigningNow)}` : '£0'}</span>
+          <span class="sponsor-payout-val ${sumSigningNow > 0 ? 'accent-gold' : 'text-muted'}">${sumSigningNow > 0 ? `+${formatMoney(sumSigningNow)}` : `${getCurrencySymbol()}0`}</span>
           <span class="sponsor-payout-timing">確定時に即時入金</span>
         </div>
         <div class="sponsor-payout-cell">
@@ -31198,7 +31348,7 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
             club: st.club,
             metrics: [
               { label: '基本年額合計', value: `+${annualText}/年`, tone: 'gold' },
-              { label: '契約一時金', value: totalSigningBonus > 0 ? `+${formatMoney(totalSigningBonus)}` : '£0', tone: totalSigningBonus > 0 ? 'green' : '' },
+              { label: '契約一時金', value: totalSigningBonus > 0 ? `+${formatMoney(totalSigningBonus)}` : `${getCurrencySymbol()}0`, tone: totalSigningBonus > 0 ? 'green' : '' },
               { label: '契約件数', value: `${signedNames.length}件` }
             ],
             sfx: 'sfx_deal',
@@ -31927,7 +32077,7 @@ function processWchYoungBreakoutEvent(tDef, podiumRes, wchYoungPool) {
     });
   }
 
-  const fmtVal = (v) => (typeof formatMoney === 'function' ? formatMoney(v) : `£${Math.round(v / 100) / 10}M`);
+  const fmtVal = (v) => (typeof formatMoney === 'function' ? formatMoney(v) : `${getCurrencySymbol()}${Math.round(v / 100) / 10}M`);
   const summaryLines = entries.map(e =>
     `${e.isTopAward ? '【最優秀若手】' : '【注目株】'}${e.player.pos} ${e.player.name}（${e.club ? e.club.name : '-'} / ${e.countryJa}）: 市場価値 ${fmtVal(e.beforeVal)} → ${fmtVal(e.afterVal)} (+${e.pct}%)`
   );
@@ -37216,7 +37366,7 @@ function buildInboxCandidatesHtml(m) {
   if (!m || !Array.isArray(m.candidatePlayers) || m.candidatePlayers.length === 0) return '';
   const rows = m.candidatePlayers.map(c => {
     const inList = typeof isInShortlist === 'function' && isInShortlist(c.playerId);
-    const feeLabel = c.isFreeAgent ? '移籍金 £0' : `推定 ${formatMoney(c.estimatedFee)}`;
+    const feeLabel = c.isFreeAgent ? `移籍金 ${getCurrencySymbol()}0` : `推定 ${formatMoney(c.estimatedFee)}`;
     return `
       <div class="wish-candidate-row">
         <div class="wish-candidate-info">
@@ -39760,7 +39910,7 @@ function syncCommercialLiveProjectionDom(playerClub, activeInputEl = null) {
 
       const priceEl = row.querySelector('.commercial-step-price');
       if (priceEl) {
-        priceEl.textContent = `£${m.price}`;
+        priceEl.textContent = `${getCurrencySymbol()}${m.price}`;
       }
       row.querySelectorAll('[data-commercial-action="merch-step"]').forEach(stepBtn => {
         const delta = Number(stepBtn.dataset.delta || 0);
@@ -40027,7 +40177,7 @@ function formatSignedMoneyHtml(kVal) {
   const val = Math.round(kVal || 0);
   if (val > 0) return `<span class="accent-green">+${formatMoney(val)}</span>`;
   if (val < 0) return `<span class="accent-red">-${formatMoney(Math.abs(val))}</span>`;
-  return `<span>£0</span>`;
+  return `<span>${getCurrencySymbol()}0</span>`;
 }
 
 function buildCommercialStadiumHeroInnerHtml(playerClub, comm, proj, previewPreset, stadiumLv, locked) {
@@ -41461,7 +41611,7 @@ function extractSnsGameContext(state = gameState, opts = {}) {
   const myTacticRaw = playerClub.tactic || (manager && manager.preferredTactic) || 'balanced';
   const myTacticName = typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(myTacticRaw) : myTacticRaw;
 
-  const formatVal = (v) => (typeof formatMoney === 'function' ? formatMoney(v || 0) : `£${Math.round(v || 0)}k`);
+  const formatVal = (v) => (typeof formatMoney === 'function' ? formatMoney(v || 0) : `${getCurrencySymbol()}${Math.round(v || 0)}k`);
   const marketValFor = (p) => {
     if (!p) return formatVal(0);
     if (typeof calculatePlayerMarketValue === 'function') return formatVal(calculatePlayerMarketValue(p));
@@ -42283,7 +42433,7 @@ function generateEventSnsReactions(eventType, ctx = {}) {
     const pObj = sp.player;
     const trAcc = pickSnsAccounts('transfer', 1)[0];
     const fans = pickSnsAccounts('fan', 1);
-    const fmtVal = (v) => (typeof formatMoney === 'function' ? formatMoney(v) : `£${Math.round(v / 100) / 10}M`);
+    const fmtVal = (v) => (typeof formatMoney === 'function' ? formatMoney(v) : `${getCurrencySymbol()}${Math.round(v / 100) / 10}M`);
     const vars = buildSnsVarsFromContext(dynCtx, {
       player: pObj,
       feeText: fmtVal(sp.afterVal),

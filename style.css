@@ -1560,7 +1560,22 @@ body {
   flex-shrink: 0;
 }
 
+.badge-non-eu {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #f59e0b;
+  border-left: 2px solid #f59e0b;
+  padding-left: 4px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
 .roster-name-meta-row .badge-hg,
+.roster-name-meta-row .badge-non-eu,
 .roster-name-meta-row .badge-u21 {
   margin-left: 0;
 }

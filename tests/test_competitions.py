@@ -39,7 +39,7 @@ class TestCompetitionsPhase4(unittest.TestCase):
         self.assertIn("zone-rel", self.main_js)
         self.assertIn("ユーロ・チャンピオンズ・トロフィー（ECT）出場権", self.main_js)
         self.assertIn("ユーロ・プレステージ・カップ（EPC）出場権", self.main_js)
-        self.assertIn("セカンドディビジョン（ENG-D2）降格", self.main_js)
+        self.assertIn("セカンドディビジョン（${d2Code}）降格", self.main_js)
 
     def test_championship_standings_no_promo_releg_text(self):
         """2部リーグ順位表から昇格圏・降格圏の文字表示が撤廃され、1部リーグと同一テーブル構造であること"""
@@ -182,5 +182,22 @@ class TestCompetitionsPhase4(unittest.TestCase):
         self.assertIn('Array.isArray(gameState.competitions.nationalCup.rounds.R64)', comp_js)
         self.assertIn('function getPlayableD1IntroClubDefinitions(', main_js)
         self.assertIn("activeCountry: (typeof getActiveCountry === 'function'", storage_js)
+    def test_spain_ui_polish_emblem_non_eu_currency_and_scup_bracket(self):
+        """ESP UI仕上げ: 1部エンブレム補完・EU外枠(上限3名)＆HG表記切替・€通貨統一・S-CUP R64ブラケット・UI国別同期が実装されていること"""
+        root = Path(__file__).resolve().parent.parent
+        data_js = (root / 'data.js').read_text(encoding='utf-8')
+        models_js = (root / 'models.js').read_text(encoding='utf-8')
+        comp_js = (root / 'competitions.js').read_text(encoding='utf-8')
+        main_js = (root / 'main.js').read_text(encoding='utf-8')
+        html = (root / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('function getCurrencySymbol(', data_js)
+        self.assertIn('const EU_EEA_NATIONALITIES = new Set([', data_js)
+        self.assertIn('ESP_MAX_NON_EU_SLOTS: 3', data_js)
+        self.assertIn('function isPlayerEuEligible(', models_js)
+        self.assertIn("const ruleMode = isNonEuRule ? 'non_eu' : 'hg';", models_js)
+        self.assertIn("['R64', 'R32', 'R16', 'QF', 'SF', 'FINAL']", comp_js)
+        self.assertIn('function syncCountryAwareUiControls()', main_js)
+        self.assertIn('badge-non-eu', main_js)
+        self.assertIn('id="roster-hg-badge"', html)
 if __name__ == '__main__':
     unittest.main()

@@ -1010,7 +1010,21 @@ function resolveClubEmblemConfig(clubOrNameOrId) {
   }
 
   // competitions.js 等で定義されたクラブ（primaryColor / pattern / shortName あり）
-  const src = clubObj;
+  let src = clubObj;
+  if ((!src || !src.primaryColor) && clubId) {
+    const euroDef = typeof findEuropeanClubDefinitionById === 'function' ? findEuropeanClubDefinitionById(clubId) : null;
+    const espD2Def = (!euroDef && typeof SPAIN_D2_CLUBS_DEFINITIONS !== 'undefined' && Array.isArray(SPAIN_D2_CLUBS_DEFINITIONS))
+      ? SPAIN_D2_CLUBS_DEFINITIONS.find(c => c && c.id === clubId)
+      : null;
+    if (euroDef || espD2Def) {
+      src = { ...(euroDef || espD2Def), ...(src || {}) };
+      if (!src.primaryColor) src.primaryColor = (euroDef || espD2Def).primaryColor;
+      if (!src.secondaryColor) src.secondaryColor = (euroDef || espD2Def).secondaryColor;
+      if (!src.pattern) src.pattern = (euroDef || espD2Def).pattern;
+      if (!src.shape) src.shape = (euroDef || espD2Def).shape;
+      if (!src.shortName) src.shortName = (euroDef || espD2Def).shortName;
+    }
+  }
   const seedStr = clubName || clubId || code;
   const seed = seedStr.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
 
@@ -1913,13 +1927,18 @@ function getDivisionMeta(divOrCode, countryCode = null) {
     const cfg = COUNTRY_LEAGUE_CONFIGS[cc];
     const dm = cfg.divisionMeta && cfg.divisionMeta[key];
     if (dm) {
+      const isBottomDiv = key === cfg.divisions[cfg.divisions.length - 1];
       return {
         ...base,
         code: dm.code,
         name: dm.name,
         shortName: dm.code,
         clubCount: dm.clubs,
-        totalRounds: dm.rounds
+        totalRounds: dm.rounds,
+        relegateCount: isBottomDiv ? 0 : (base.relegateCount ?? 3),
+        autoPromoteCount: key === 'd2' ? 2 : base.autoPromoteCount,
+        playoffTeamsCount: (cc === 'ESP' && key === 'd2') ? 4 : base.playoffTeamsCount,
+        playoffEndRank: (cc === 'ESP' && key === 'd2') ? 6 : base.playoffEndRank
       };
     }
   }
@@ -2815,27 +2834,40 @@ function clamp(val, min, max) {
 /**
  * 通貨フォーマット（内部単位：£1K = 1,000ポンド -> 「£45.0M」「£500K」等の欧州標準スタイル）
  */
+function getCurrencySymbol(countryCode = null) {
+  if (typeof getCountryLeagueConfig === 'function') {
+    const cfg = getCountryLeagueConfig(countryCode);
+    if (cfg && cfg.currencySymbol) return cfg.currencySymbol;
+  }
+  return '£';
+}
+if (typeof window !== 'undefined') {
+  window.getCurrencySymbol = getCurrencySymbol;
+}
+
 function formatMoney(kPounds) {
-  if (typeof kPounds !== 'number' || Number.isNaN(kPounds)) return '£0';
+  const sym = getCurrencySymbol();
+  if (typeof kPounds !== 'number' || Number.isNaN(kPounds)) return `${sym}0`;
   const rounded = Math.round(kPounds);
-  if (rounded === 0) return '£0';
+  if (rounded === 0) return `${sym}0`;
   const sign = rounded < 0 ? '-' : '';
   const absVal = Math.abs(rounded);
 
   if (absVal >= 1000) {
     const millions = absVal / 1000;
-    return `${sign}£${millions.toFixed(1)}M`;
+    return `${sign}${sym}${millions.toFixed(1)}M`;
   }
-  return `${sign}£${absVal.toLocaleString()}k`;
+  return `${sign}${sym}${absVal.toLocaleString()}k`;
 }
 
 /**
- * 欧州基準の週給フォーマット（例: 25 -> 「£25k/週」、120 -> 「£120k/週」）
+ * 欧州基準の週給フォーマット（例: 25 -> 「£25k/週」または「€25k/週」）
  */
 function formatWage(kWage) {
+  const sym = getCurrencySymbol();
   const rounded = Math.round(kWage || 0);
-  if (rounded === 0) return '£0/週';
-  return `£${rounded.toLocaleString()}k/週`;
+  if (rounded === 0) return `${sym}0/週`;
+  return `${sym}${rounded.toLocaleString()}k/週`;
 }
 
 /**
@@ -3047,8 +3079,23 @@ const NATIONAL_TEAM_STRENGTHS = {
 const PSR_MAX_3YR_DEFICIT = -105000;
 
 // プレミアリーグ準拠：25人シニア登録ルール＆ホームグロウン（HG）／外国籍枠ルール
+// EU/EEA 圏国籍一覧（スペイン等の EU外外国人枠判定用）
+const EU_EEA_NATIONALITIES = new Set([
+  'Spain', 'France', 'Germany', 'Italy', 'Netherlands', 'Portugal', 'Belgium', 'Croatia',
+  'Austria', 'Switzerland', 'Denmark', 'Norway', 'Sweden', 'Greece', 'Poland', 'Czechia',
+  'Hungary', 'Romania', 'Bulgaria', 'Slovakia', 'Slovenia', 'Cyprus', 'Iceland', 'Finland', 'Ireland'
+]);
+function isEuNationality(nat) {
+  return Boolean(nat && EU_EEA_NATIONALITIES.has(String(nat)));
+}
+if (typeof window !== 'undefined') {
+  window.EU_EEA_NATIONALITIES = EU_EEA_NATIONALITIES;
+  window.isEuNationality = isEuNationality;
+}
+
 const SQUAD_NATIONALITY_RULES = {
   HOME_NATIONALITY: 'England',
+  ESP_MAX_NON_EU_SLOTS: 3,
   MAX_SENIOR_SQUAD: 25,       // 22歳以上シニア選手の登録上限
   MIN_HOMEGROWN_TARGET: 8,    // 推奨HG最低人数
   MAX_NON_HG_SLOTS: 17,       // 22歳以上の非HG（外国籍）登録上限
