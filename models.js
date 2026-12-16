@@ -2340,17 +2340,21 @@ function createSquad(basePower, usedNames, options = {}) {
       homeCount++;
     }
   }
-  // スペイン（ESP）は初期ロスターでEU外枠（上限3名）を超過しないよう調整
-  if (activeCC === 'ESP' && typeof isEuNationality === 'function') {
+  // EU外枠制限のある国（ESP/ITA: 3名, FRA: 4名）は初期ロスターで上限を超過しないよう調整
+  const activeCfgForSquad = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(activeCC) : null;
+  const maxNonEuInit = (activeCfgForSquad && activeCfgForSquad.registrationRule === 'non_eu' && typeof activeCfgForSquad.maxForeignSlots === 'number')
+    ? activeCfgForSquad.maxForeignSlots
+    : (activeCC === 'ESP' ? 3 : null);
+  if (maxNonEuInit && typeof isEuNationality === 'function') {
     const nonEuIdx = [];
     nats.forEach((n, idx) => { if (!isEuNationality(n)) nonEuIdx.push(idx); });
-    if (nonEuIdx.length > 3) {
+    if (nonEuIdx.length > maxNonEuInit) {
       for (let k = nonEuIdx.length - 1; k > 0; k--) {
         const r = randInt(0, k);
         [nonEuIdx[k], nonEuIdx[r]] = [nonEuIdx[r], nonEuIdx[k]];
       }
-      const euPool = ['Spain', 'Spain', 'France', 'Portugal', 'Italy', 'Germany', 'Netherlands'];
-      for (let k = 3; k < nonEuIdx.length; k++) {
+      const euPool = [homeNat, homeNat, 'Spain', 'France', 'Portugal', 'Italy', 'Germany', 'Netherlands'];
+      for (let k = maxNonEuInit; k < nonEuIdx.length; k++) {
         nats[nonEuIdx[k]] = euPool[randInt(0, euPool.length - 1)];
       }
     }
@@ -7099,8 +7103,10 @@ function evaluateClubNationalityRules(club) {
     : [];
 
   const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
-  const isNonEuRule = activeCC === 'ESP';
-  const ruleMode = isNonEuRule ? 'non_eu' : 'hg';
+  const activeCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(activeCC) : null;
+  const ruleMode = (activeCfg && activeCfg.registrationRule) || (activeCC === 'ENG' ? 'hg' : 'non_eu');
+  const isNonEuRule = ruleMode === 'non_eu';
+  const isOpenRule = ruleMode === 'open';
 
   let seniorCount = 0;
   let seniorHgCount = 0;
@@ -7109,7 +7115,7 @@ function evaluateClubNationalityRules(club) {
   let u21ExemptCount = 0;
 
   for (const p of activePlayers) {
-    const eligible = isNonEuRule ? isPlayerEuEligible(p) : isPlayerHomegrown(p);
+    const eligible = isOpenRule ? true : (isNonEuRule ? isPlayerEuEligible(p) : isPlayerHomegrown(p));
     const u21 = isPlayerU21Exempt(p);
     if (eligible) totalHgCount++;
     if (u21) {
@@ -7122,13 +7128,17 @@ function evaluateClubNationalityRules(club) {
   }
 
   const maxSenior = rules.MAX_SENIOR_SQUAD || 25;
-  const maxNonHg = isNonEuRule ? (rules.ESP_MAX_NON_EU_SLOTS || 3) : (rules.MAX_NON_HG_SLOTS || 17);
-  const minHgTarget = isNonEuRule ? 0 : (rules.MIN_HOMEGROWN_TARGET || 8);
+  const maxNonHg = isOpenRule
+    ? null
+    : (isNonEuRule
+      ? ((activeCfg && typeof activeCfg.maxForeignSlots === 'number') ? activeCfg.maxForeignSlots : (rules.ESP_MAX_NON_EU_SLOTS || 3))
+      : (rules.MAX_NON_HG_SLOTS || 17));
+  const minHgTarget = (isNonEuRule || isOpenRule) ? 0 : (rules.MIN_HOMEGROWN_TARGET || 8);
   const baseBench = rules.BASE_BENCH_LIMIT || 9;
   const minBench = rules.MIN_BENCH_LIMIT || 3;
 
   const excessSenior = Math.max(0, seniorCount - maxSenior);
-  const excessNonHg = Math.max(0, nonHgCount - maxNonHg);
+  const excessNonHg = isOpenRule ? 0 : Math.max(0, nonHgCount - maxNonHg);
   const benchPenaltySlots = Math.max(excessSenior, excessNonHg);
   const effectiveMaxBench = Math.max(minBench, baseBench - benchPenaltySlots);
   const isWarning = excessSenior > 0 || excessNonHg > 0;
