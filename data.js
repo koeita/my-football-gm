@@ -2411,6 +2411,18 @@ function getNationalityFlagHtml(nat) {
   return NATIONALITY_FLAG_SVG[nat] || NATIONALITY_FLAG_FALLBACK_SVG;
 }
 
+/**
+ * アバター右下に重ねる国旗バッジHTML（作戦ボード・名簿・ベンチ・クラブ詳細で共通利用）
+ * 親要素（.cd-node-avatar-wrap / .roster-avatar-wrap）は position: relative であること
+ */
+function getPlayerFlagBadgeHtml(player) {
+  if (!player) return '';
+  const nat = player.nationality || '';
+  const flagSvg = getNationalityFlagHtml(nat);
+  const title = nat ? String(nat).replace(/"/g, '&quot;') : '';
+  return `<span class="avatar-flag-badge"${title ? ` title="${title}"` : ''}>${flagSvg}</span>`;
+}
+
 // メイン適性に応じたサブ適性（secondaryPositions）候補プール
 const SECONDARY_POSITION_POOLS = {
   GK: [[]],
