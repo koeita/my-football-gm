@@ -199,5 +199,32 @@ class TestCompetitionsPhase4(unittest.TestCase):
         self.assertIn('function syncCountryAwareUiControls()', main_js)
         self.assertIn('badge-non-eu', main_js)
         self.assertIn('id="roster-hg-badge"', html)
+    def test_spain_market_symmetry_youth_scout_and_remaining_english_labels(self):
+        """選手市場・海外市場対称化・ユーススカウト国内化・残存イングランド表記解消が実装されていること"""
+        root = Path(__file__).resolve().parent.parent
+        data_js = (root / 'data.js').read_text(encoding='utf-8')
+        comp_js = (root / 'competitions.js').read_text(encoding='utf-8')
+        models_js = (root / 'models.js').read_text(encoding='utf-8')
+        main_js = (root / 'main.js').read_text(encoding='utf-8')
+        html = (root / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('function getActiveHomeNationality(', data_js)
+        self.assertIn('function getYouthScoutRegionDef(', data_js)
+        self.assertIn("name: 'スペイン国内'", data_js)
+        self.assertIn('function getEuropeanMajorClubDefinitions()', comp_js)
+        self.assertIn("const BIG_FOUR_COUNTRIES = new Set(['ENG', 'ESP', 'ITA', 'GER', 'FRA']);", models_js)
+        self.assertIn('value="EUR_ENG"', html)
+        self.assertIn("if (up === 'ENG' || raw === 'イングランド') return 'EUR_ENG';", main_js)
+        self.assertIn('mCountryName', main_js)
+        self.assertIn('mCountryCode', main_js)
+    def test_cross_country_offseason_gm_job_offers_and_switch(self):
+        """オフシーズンGMオファー拡張: 実績に応じた他国1部オファー生成(ENG↔ESP)と受諾時のactiveCountry・リーグ切替が実装されていること"""
+        root = Path(__file__).resolve().parent.parent
+        data_js = (root / 'data.js').read_text(encoding='utf-8')
+        main_js = (root / 'main.js').read_text(encoding='utf-8')
+        self.assertIn('function formatMoney(kPounds, countryCode = null)', data_js)
+        self.assertIn('function getDivisionCode(divKey, countryCode = null)', main_js)
+        self.assertIn('function buildCountryD1ClubsForTransfer(', main_js)
+        self.assertIn('delete gameState.competitions.championship;', main_js)
+        self.assertIn('海外挑戦 ·', main_js)
 if __name__ == '__main__':
     unittest.main()

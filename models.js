@@ -1966,7 +1966,9 @@ function getStatTierClass(val) {
  * 9ポジション＋複数適性＋詳細プロフィールに対応した選手1名を生成
  */
 function createPlayer(pos, basePower, isStarter, usedNames, customAgeRange = null, forcedCurve = null, forcedNationality = null) {
-  const nationality = forcedNationality || (typeof pickWeightedNationality === 'function' ? pickWeightedNationality(0.28, 'England', 'ENG') : NATIONALITIES[randInt(0, NATIONALITIES.length - 1)]);
+  const activeHomeNat = typeof getActiveHomeNationality === 'function' ? getActiveHomeNationality() : 'England';
+  const activeCCProfile = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
+  const nationality = forcedNationality || (typeof pickWeightedNationality === 'function' ? pickWeightedNationality(0.28, activeHomeNat, activeCCProfile) : NATIONALITIES[randInt(0, NATIONALITIES.length - 1)]);
   const nameData = generatePlayerName(nationality, usedNames);
   const age = customAgeRange ? randInt(customAgeRange[0], customAgeRange[1]) : randInt(18, 33);
   const growthCurve = forcedCurve || pickRandomGrowthCurve();
@@ -2067,7 +2069,7 @@ function createPlayer(pos, basePower, isStarter, usedNames, customAgeRange = nul
     majorPositions,
     secondaryPositions,
     nationality,
-    isHomegrown: nationality === ((typeof SQUAD_NATIONALITY_RULES !== 'undefined' && SQUAD_NATIONALITY_RULES.HOME_NATIONALITY) || 'England'),
+    isHomegrown: nationality === (typeof getActiveHomeNationality === 'function' ? getActiveHomeNationality() : ((typeof SQUAD_NATIONALITY_RULES !== 'undefined' && SQUAD_NATIONALITY_RULES.HOME_NATIONALITY) || 'England')),
     isYouthGraduate: false,
     avatarData: typeof generateAvatarData === 'function' ? generateAvatarData(nationality, age) : null,
     preferredFoot,
@@ -2757,7 +2759,7 @@ function generateEuropeanTransferList(existingUsedNames = null, scoutingLv = 1) 
 
   const usedNames = existingUsedNames instanceof Set ? existingUsedNames : new Set();
   const preContractIds = new Set((gameState.preContractPlayers || []).map(x => x.id));
-  const BIG_FOUR_COUNTRIES = new Set(['ESP', 'ITA', 'GER', 'FRA']);
+  const BIG_FOUR_COUNTRIES = new Set(['ENG', 'ESP', 'ITA', 'GER', 'FRA']);
   const sizeCfg = (typeof SQUAD_TARGET_SIZE_BY_DIVISION !== 'undefined' && SQUAD_TARGET_SIZE_BY_DIVISION)
     ? SQUAD_TARGET_SIZE_BY_DIVISION
     : { euro_major: 25, euro_other: 23 };
@@ -5745,7 +5747,7 @@ function ensurePlayerRealismFields(player, isStarterHint = false) {
   if (typeof player.onIntlDuty !== 'boolean') player.onIntlDuty = false;
   if (typeof player.isYouthGraduate !== 'boolean') player.isYouthGraduate = Boolean(player.isYouth);
   if (typeof player.isHomegrown !== 'boolean') {
-    const homeNat = (typeof SQUAD_NATIONALITY_RULES !== 'undefined' && SQUAD_NATIONALITY_RULES.HOME_NATIONALITY) || 'England';
+    const homeNat = typeof getActiveHomeNationality === 'function' ? getActiveHomeNationality() : ((typeof SQUAD_NATIONALITY_RULES !== 'undefined' && SQUAD_NATIONALITY_RULES.HOME_NATIONALITY) || 'England');
     player.isHomegrown = player.isYouthGraduate || player.nationality === homeNat;
   }
 }
@@ -7184,9 +7186,10 @@ function createYouthScoutProspect(regionDef, targetRole = 'ANY') {
   else if (targetRole === 'FW') rolePool = ['CF', 'LW', 'RW'];
   const pos = rolePool[randInt(0, rolePool.length - 1)];
 
-  let nat = 'England';
+  const activeHomeNat = typeof getActiveHomeNationality === 'function' ? getActiveHomeNationality() : 'England';
+  let nat = activeHomeNat;
   if (Math.random() >= (regionDef.homeProb || 0.5)) {
-    const nats = regionDef.nationalities || ['England'];
+    const nats = regionDef.nationalities || [activeHomeNat];
     nat = nats[randInt(0, nats.length - 1)];
   }
 
@@ -7199,7 +7202,7 @@ function createYouthScoutProspect(regionDef, targetRole = 'ANY') {
     delete prospect.avatarData;
     ensurePlayerAvatarData(prospect);
   }
-  prospect.isHomegrown = (nat === 'England');
+  prospect.isHomegrown = (nat === activeHomeNat);
   prospect.isYouthGraduate = true;
   prospect.promotedFromYouth = false;
   prospect.seasonHistory = [];
@@ -7304,7 +7307,8 @@ function advanceYouthScoutingDaily() {
     task.daysUntilNextReport = Math.max(0, (typeof task.daysUntilNextReport === 'number' ? task.daysUntilNextReport : interval) - 1);
 
     if (task.daysUntilNextReport === 0 || task.daysRemaining === 0) {
-      const reg = regions[task.regionId] || { name: task.regionName || '国内', homeProb: 0.8, nationalities: ['England'], potentialBonus: 0 };
+      const activeHomeNat = typeof getActiveHomeNationality === 'function' ? getActiveHomeNationality() : 'England';
+      const reg = (typeof getYouthScoutRegionDef === 'function' ? getYouthScoutRegionDef(task.regionId) : regions[task.regionId]) || { name: task.regionName || '国内', homeProb: 0.8, nationalities: [activeHomeNat], potentialBonus: 0 };
       const sLv = (gameState.facilities && gameState.facilities.scouting) ? gameState.facilities.scouting : 1;
       const foundCount = (sLv >= 5 && Math.random() < 0.45) ? 2 : 1;
       const foundNames = [];

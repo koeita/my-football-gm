@@ -2845,8 +2845,8 @@ if (typeof window !== 'undefined') {
   window.getCurrencySymbol = getCurrencySymbol;
 }
 
-function formatMoney(kPounds) {
-  const sym = getCurrencySymbol();
+function formatMoney(kPounds, countryCode = null) {
+  const sym = getCurrencySymbol(countryCode);
   if (typeof kPounds !== 'number' || Number.isNaN(kPounds)) return `${sym}0`;
   const rounded = Math.round(kPounds);
   if (rounded === 0) return `${sym}0`;
@@ -2863,8 +2863,8 @@ function formatMoney(kPounds) {
 /**
  * 欧州基準の週給フォーマット（例: 25 -> 「£25k/週」または「€25k/週」）
  */
-function formatWage(kWage) {
-  const sym = getCurrencySymbol();
+function formatWage(kWage, countryCode = null) {
+  const sym = getCurrencySymbol(countryCode);
   const rounded = Math.round(kWage || 0);
   if (rounded === 0) return `${sym}0/週`;
   return `${sym}${rounded.toLocaleString()}k/週`;
@@ -3390,10 +3390,40 @@ function getCountryLeagueConfig(countryCode = null) {
   const code = String(countryCode || getActiveCountry() || 'ENG').toUpperCase();
   return COUNTRY_LEAGUE_CONFIGS[code] || COUNTRY_LEAGUE_CONFIGS.ENG;
 }
+
+function getActiveHomeNationality(countryCode = null) {
+  const code = String(countryCode || getActiveCountry() || 'ENG').toUpperCase();
+  const map = { ENG: 'England', ESP: 'Spain', ITA: 'Italy', GER: 'Germany', FRA: 'France' };
+  return map[code] || 'England';
+}
+
+function getYouthScoutRegionDef(regionId, countryCode = null) {
+  if (typeof YOUTH_SCOUT_REGIONS === 'undefined' || !YOUTH_SCOUT_REGIONS) return null;
+  const base = YOUTH_SCOUT_REGIONS[regionId];
+  if (!base) return null;
+  const cc = String(countryCode || getActiveCountry() || 'ENG').toUpperCase();
+  if (regionId === 'england' && cc === 'ESP') {
+    return {
+      ...base,
+      name: 'スペイン国内',
+      nationalities: ['Spain'],
+      desc: 'EU圏内の国内有望株を発掘。コストが安く短期間で堅実な補強に最適。'
+    };
+  }
+  return base;
+}
+
+function getYouthScoutRegionsList(countryCode = null) {
+  if (typeof YOUTH_SCOUT_REGIONS === 'undefined' || !YOUTH_SCOUT_REGIONS) return [];
+  return Object.keys(YOUTH_SCOUT_REGIONS).map(id => getYouthScoutRegionDef(id, countryCode)).filter(Boolean);
+}
 if (typeof window !== 'undefined') {
   window.COUNTRY_LEAGUE_CONFIGS = COUNTRY_LEAGUE_CONFIGS;
   window.getActiveCountry = getActiveCountry;
   window.getCountryLeagueConfig = getCountryLeagueConfig;
+  window.getActiveHomeNationality = getActiveHomeNationality;
+  window.getYouthScoutRegionDef = getYouthScoutRegionDef;
+  window.getYouthScoutRegionsList = getYouthScoutRegionsList;
 }
 
 // ロンドン主要ビッグ3（広域ロンドン・ダービーの自動フォールバック対象を主要対決に限定）
