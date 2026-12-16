@@ -34596,6 +34596,69 @@ body::-webkit-scrollbar,
   box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.72), 0 2px 6px rgba(0, 0, 0, 0.85);
 }
 
+/* ライブ試合 3Dスタジアムマウント ＆ 2D/3D 切替 */
+.match-3d-mount {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: none;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.match-3d-mount canvas.stadium-3d-canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+
+.match-2d-pitch.is-3d-active {
+  background: #13181d;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.match-2d-pitch.is-3d-active .match-3d-mount {
+  display: block;
+}
+
+.match-2d-pitch.is-3d-active .pitch-half-line,
+.match-2d-pitch.is-3d-active .pitch-center-circle,
+.match-2d-pitch.is-3d-active .pitch-center-spot,
+.match-2d-pitch.is-3d-active .pitch-penalty-box,
+.match-2d-pitch.is-3d-active .pitch-goal-box,
+.match-2d-pitch.is-3d-active .pitch-goal-net,
+.match-2d-pitch.is-3d-active .pitch-trajectory-svg,
+.match-2d-pitch.is-3d-active .pitch-tokens-layer,
+.match-2d-pitch.is-3d-active .pitch-ball {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.btn-pitch-view-toggle {
+  margin-left: 6px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #8b949e;
+  background: #24282c;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.btn-pitch-view-toggle.is-active-3d {
+  color: #2ecc71;
+  border-color: rgba(46, 204, 113, 0.45);
+  background: rgba(46, 204, 113, 0.10);
+}
+
+.btn-pitch-view-toggle.hidden {
+  display: none !important;
+}
+
 .match-pitch-mini-banner {
   position: absolute;
   left: 50%;

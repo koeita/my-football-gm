@@ -4460,6 +4460,100 @@ function setupMatch2DPitchTokens(homeClub, awayClub) {
   matchLiveState.lastBallX = 50;
   matchLiveState.lastBallY = 50;
   matchLiveState.lastShiftX = 0;
+  matchLiveState.matchKits = kits;
+}
+
+/**
+ * 3Dスタジアム試合表示へ現在の22選手・ボール・弾道を同期する
+ */
+function syncMatchPitch3dFrame(options = {}) {
+  if (typeof Stadium3DViewer === 'undefined' || !Stadium3DViewer || typeof Stadium3DViewer.updateMatchState !== 'function') {
+    return;
+  }
+  if (matchLiveState.pitchViewMode !== '3d') return;
+  const toPayloadList = (tokens) => (tokens || []).map(t => ({
+    x: t.curX,
+    y: t.curY,
+    isGk: Boolean(t.isGk),
+    sentOff: Boolean(t.sentOff),
+    isActive: Boolean(t.el && t.el.classList.contains('active-actor')),
+    isAssister: Boolean(t.el && t.el.classList.contains('is-assister'))
+  }));
+  const speed = Math.max(1, Number(matchLiveState.speed) || 1);
+  const baseDur = speed === 4 ? 140 : (speed === 2 ? 220 : 380);
+  Stadium3DViewer.updateMatchState({
+    immediate: Boolean(options.immediate),
+    homePlayers: toPayloadList(matchLiveState.homeBaseTokens),
+    awayPlayers: toPayloadList(matchLiveState.awayBaseTokens),
+    ball: options.ball || {
+      fromX: typeof options.fromX === 'number' ? options.fromX : matchLiveState.lastBallX,
+      fromY: typeof options.fromY === 'number' ? options.fromY : matchLiveState.lastBallY,
+      toX: matchLiveState.lastBallX,
+      toY: matchLiveState.lastBallY,
+      arcHeight: typeof options.arcHeight === 'number' ? options.arcHeight : 0.22,
+      durationMs: options.durationMs || baseDur,
+      showTrail: Boolean(options.showTrail),
+      trailColor: options.trailColor || '#ffffff',
+      isGoal: Boolean(options.isGoal)
+    }
+  });
+}
+
+/**
+ * ライブ試合の 2D / 3D ピッチ表示モードを切り替え・マウントする
+ */
+function syncMatchPitchViewMode(requestedMode = null) {
+  const canUse3d = typeof Stadium3DViewer !== 'undefined'
+    && Stadium3DViewer
+    && typeof Stadium3DViewer.mount === 'function'
+    && (typeof Stadium3DViewer.is3dEnabledBySettings !== 'function' || Stadium3DViewer.is3dEnabledBySettings());
+
+  if (requestedMode === '2d' || requestedMode === '3d') {
+    matchLiveState.pitchViewMode = (requestedMode === '3d' && canUse3d) ? '3d' : '2d';
+  } else if (!matchLiveState.pitchViewMode) {
+    matchLiveState.pitchViewMode = canUse3d ? '3d' : '2d';
+  } else if (matchLiveState.pitchViewMode === '3d' && !canUse3d) {
+    matchLiveState.pitchViewMode = '2d';
+  }
+
+  const pitchEl = document.getElementById('match-2d-pitch');
+  const toggleBtn = document.getElementById('btn-match-toggle-view');
+  if (toggleBtn) {
+    toggleBtn.classList.toggle('hidden', !canUse3d);
+    toggleBtn.classList.toggle('is-active-3d', matchLiveState.pitchViewMode === '3d');
+    toggleBtn.textContent = matchLiveState.pitchViewMode === '3d' ? '3D' : '2D';
+  }
+
+  if (!pitchEl) return;
+  if (matchLiveState.pitchViewMode === '3d' && canUse3d) {
+    const md = matchLiveState.matchData;
+    const homeClub = md ? md.homeClub : null;
+    const stadiumInfo = (homeClub && typeof getClubStadiumInfo === 'function')
+      ? getClubStadiumInfo(homeClub)
+      : null;
+    const stadiumId = (stadiumInfo && stadiumInfo.id) || 'heritage_ground';
+    const kits = matchLiveState.matchKits || (typeof resolveMatchKits === 'function' && md ? resolveMatchKits(md.homeClub, md.awayClub) : null);
+    const primaryColor = (kits && kits.home && kits.home.primary) || '#2ecc71';
+    const secondaryColor = (kits && kits.home && kits.home.secondary) || '#f39c12';
+
+    Stadium3DViewer.setViewMode('3d');
+    Stadium3DViewer.mount(pitchEl, {
+      mode: 'match',
+      stadiumId,
+      primaryColor,
+      secondaryColor,
+      kits
+    }).then((ok) => {
+      if (ok) {
+        syncMatchPitch3dFrame({ immediate: true });
+      }
+    });
+  } else {
+    if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.unmount === 'function') {
+      Stadium3DViewer.unmount();
+    }
+    pitchEl.classList.remove('is-3d-active');
+  }
 }
 
 /**
@@ -4620,6 +4714,7 @@ function animatePitchStep(minute, ev) {
       targetTok.el.classList.add('is-subbed-in');
     }
     showMatchPitchMiniBanner(ev);
+    syncMatchPitch3dFrame();
     return;
   }
 
@@ -4635,6 +4730,7 @@ function animatePitchStep(minute, ev) {
       targetTok.el.classList.add('is-sent-off');
     }
     showMatchPitchMiniBanner(ev);
+    syncMatchPitch3dFrame();
     return;
   }
 
@@ -4666,12 +4762,20 @@ function animatePitchStep(minute, ev) {
       holder.el.classList.add('active-actor');
       ballEl.style.left = `${holder.curX}%`;
       ballEl.style.top = `${holder.curY}%`;
-      if (svgEl && !switchedPossession && Math.hypot(holder.curX - prevX, holder.curY - prevY) >= 4) {
+      const passDist = Math.hypot(holder.curX - prevX, holder.curY - prevY);
+      if (svgEl && !switchedPossession && passDist >= 4) {
         svgEl.innerHTML = `<line class="pitch-pass-trail" x1="${prevX}" y1="${prevY}" x2="${holder.curX}" y2="${holder.curY}" stroke="rgba(255,255,255,0.34)" stroke-width="1.15" stroke-dasharray="2.5,2.5"/>`;
       }
       matchLiveState.lastBallHolderId = holder.player ? holder.player.id : null;
       matchLiveState.lastBallX = holder.curX;
       matchLiveState.lastBallY = holder.curY;
+      syncMatchPitch3dFrame({
+        fromX: prevX,
+        fromY: prevY,
+        arcHeight: Math.min(0.85, 0.14 + passDist * 0.014),
+        showTrail: !switchedPossession && passDist >= 8,
+        trailColor: '#ffffff'
+      });
     }
     return;
   }
@@ -4804,6 +4908,19 @@ function animatePitchStep(minute, ev) {
   matchLiveState.lastBallHolderId = actorToken && actorToken.player ? actorToken.player.id : null;
   matchLiveState.lastBallX = targetX;
   matchLiveState.lastBallY = targetY;
+
+  const shotArc = (gType === 'crossHeader' || gType === 'corner')
+    ? 1.35
+    : ((gType === 'freeKick' || gType === 'longShot') ? 0.75 : (ev.type === 'shot' ? 0.92 : 0.42));
+  syncMatchPitch3dFrame({
+    fromX: shootX,
+    fromY: shootY,
+    arcHeight: shotArc,
+    durationMs: ev.type === 'goal' ? 420 : 280,
+    showTrail: true,
+    trailColor: lineColor,
+    isGoal: ev.type === 'goal'
+  });
 
   if (ev.type === 'save') {
     showMatchPitchPopup(ev);
@@ -6644,6 +6761,9 @@ function buildMatchSummaryHtml(md) {
 function transitionToMatchSummary(isQuickResult = false) {
   if (matchLiveState.status === 'SUMMARY') return;
   clearMatchLiveTimers();
+  if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.unmount === 'function') {
+    Stadium3DViewer.unmount();
+  }
   matchLiveState.status = 'SUMMARY';
 
   if (typeof SoundEngine !== 'undefined' && SoundEngine) {
@@ -6823,6 +6943,9 @@ function bindSummarySubnavEvents(container) {
  */
 function closeMatchEventModal() {
   clearMatchLiveTimers();
+  if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.unmount === 'function') {
+    Stadium3DViewer.unmount();
+  }
   matchLiveState.status = 'IDLE';
   gameState.isSimulating = false;
   if (typeof SoundEngine !== 'undefined' && SoundEngine) {
@@ -7320,8 +7443,16 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
   const feedEl = document.getElementById('match-live-commentary-feed');
   if (feedEl) feedEl.innerHTML = '';
 
-  // 2Dコート上の選手ピン・ボール初期配置
+  // 2Dコート上の選手ピン・ボール初期配置 ＆ 3Dスタジアム表示同期
   setupMatch2DPitchTokens(homeClub, awayClub);
+  syncMatchPitchViewMode();
+  const toggleViewBtn = document.getElementById('btn-match-toggle-view');
+  if (toggleViewBtn) {
+    toggleViewBtn.onclick = () => {
+      const nextMode = matchLiveState.pitchViewMode === '3d' ? '2d' : '3d';
+      syncMatchPitchViewMode(nextMode);
+    };
+  }
   appendLiveCommentary(`00'`, `前半キックオフ！ ${homeClub.name} vs ${awayClub.name}`, 'ev-period');
 
   // イベントバインド（初回のみ）
