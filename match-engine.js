@@ -4700,16 +4700,23 @@ function updateTacticalTeamPositions(attackingSide, phase, flank, ballX, ballY, 
   const atkZone = isHomeAtk ? ballX : (100 - ballX); // 攻撃側ゴールから見たボール前進度 (0..100)
   const flankY = flank === 'top' ? 13 : 87;
   const isTopFlank = flank === 'top';
+  const toWorldX = (depth) => (isHomeAtk ? clamp(depth, 10, 90) : clamp(100 - depth, 10, 90));
 
-  // 相手DFラインとMFラインの基準X座標（ライン間計算用）
+  // 相手DFライン・MFライン・FWラインの深さ（攻撃側ゴール基準 0..100）
+  // 攻撃側がボールを持っている間は守備ブロックを押し下げ、両チームが噛み合う基準座標にする
   const oppDefDepth = phase === 'counter'
-    ? clamp(atkZone + 10, 52, 84)
-    : clamp(Math.max(58, atkZone + 12), 58, 86);
-  const oppDefX = isHomeAtk ? oppDefDepth : (100 - oppDefDepth);
-  const oppMidX = isHomeAtk ? clamp(oppDefDepth - 17, 36, 68) : clamp(100 - (oppDefDepth - 17), 32, 64);
-  const pocketX = (oppDefX + oppMidX) * 0.5; // ライン間（DFとMFの中間）
+    ? clamp(Math.max(66, atkZone + 10), 64, 85)
+    : (phase === 'buildup'
+      ? clamp(Math.max(68, atkZone + 16), 66, 82)
+      : clamp(Math.max(74, atkZone + 14), 72, 87));
+  const oppMidDepth = clamp(oppDefDepth - 15, 46, 72);
+  const oppFwdDepth = clamp(oppMidDepth - 14, 30, 58);
 
-  // --- 1. 攻撃側の戦術的ポジショニング ---
+  const oppDefX = toWorldX(oppDefDepth);
+  const oppMidX = toWorldX(oppMidDepth);
+  const pocketDepth = (oppDefDepth + oppMidDepth) * 0.5; // 相手DFとMFのライン間
+
+  // --- 1. 攻撃側の戦術的ポジショニング（全フェーズで押し上げ、相手各ラインと常時マッチアップ） ---
   let pocketAssigned = false;
   atkTokens.forEach((t) => {
     if (t.sentOff) return;
@@ -4717,95 +4724,95 @@ function updateTacticalTeamPositions(attackingSide, phase, flank, ballX, ballY, 
     const isSameFlank = (isTopFlank && t.baseY < 50) || (!isTopFlank && t.baseY >= 50);
 
     if (role === 'GK') {
-      t.curX = isHomeAtk ? clamp(6 + atkZone * 0.05, 6, 11) : clamp(94 - atkZone * 0.05, 89, 94);
+      t.curX = toWorldX(clamp(6 + atkZone * 0.06, 6, 12));
       t.curY = 50 + (ballY - 50) * 0.12;
     } else if (phase === 'counter') {
-      // カウンター：FW・WG・AMが一気に裏の広大なスペースへスプリント（数的優位形成）
+      // カウンター：FW・WG・AMが相手CBラインと並走・裏抜け（数的優位形成）
       if (role === 'CF') {
-        const tx = isHomeAtk ? clamp(atkZone + 18, 66, 87) : clamp(100 - (atkZone + 18), 13, 34);
-        t.curX = tx;
+        t.curX = toWorldX(clamp(oppDefDepth + 2, 68, 88));
         t.curY = clamp(50 + (isTopFlank ? -8 : 8) + randInt(-3, 3), 26, 74);
       } else if (role === 'WG' || role === 'AM') {
-        const tx = isHomeAtk ? clamp(atkZone + 14, 60, 84) : clamp(100 - (atkZone + 14), 16, 40);
-        t.curX = tx;
+        t.curX = toWorldX(clamp(oppDefDepth - 1, 62, 86));
         t.curY = t.baseY < 50 ? randInt(16, 30) : randInt(70, 84);
       } else if (role === 'CM' || role === 'DM') {
-        const tx = isHomeAtk ? clamp(atkZone - 4, 38, 68) : clamp(100 - (atkZone - 4), 32, 62);
-        t.curX = tx;
+        t.curX = toWorldX(clamp(oppDefDepth - 18, 42, 70));
         t.curY = clamp(t.baseY + (ballY - 50) * 0.22, 18, 82);
       } else {
-        // DFラインはハーフウェー手前でリスク管理
-        const tx = isHomeAtk ? clamp(30 + atkZone * 0.22, 26, 48) : clamp(70 - atkZone * 0.22, 52, 74);
-        t.curX = tx;
+        // DFラインはハーフウェー付近まで押し上げて押し返す
+        t.curX = toWorldX(clamp(34 + atkZone * 0.24, 32, 52));
         t.curY = clamp(t.baseY, 16, 84);
       }
     } else if (phase === 'wing_break') {
-      // サイド突破：同サイドWGが縦突破、同サイドSBがオーバーラップ、CF/逆WGがニア・ファーへ斜め走り込み
+      // サイド突破：同サイドWGとSBが相手DFラインを突破、CF・逆WGが相手CBとゴール前でマッチアップ
       if (role === 'WG' && isSameFlank) {
-        t.curX = isHomeAtk ? clamp(atkZone + 12, 64, 88) : clamp(100 - (atkZone + 12), 12, 36);
+        t.curX = toWorldX(clamp(oppDefDepth + 3, 72, 90));
         t.curY = clamp(flankY + (isTopFlank ? 3 : -3), 10, 90);
       } else if (role === 'SB' && isSameFlank) {
-        // オーバーラップで2対1を作る
-        t.curX = isHomeAtk ? clamp(atkZone + 8, 58, 86) : clamp(100 - (atkZone + 8), 14, 42);
+        t.curX = toWorldX(clamp(oppDefDepth - 1, 66, 87));
         t.curY = clamp(flankY + (isTopFlank ? -2 : 2), 8, 92);
       } else if (role === 'CF') {
-        // ニアポスト寄りへ走り込み
-        t.curX = isHomeAtk ? clamp(atkZone + 15, 72, 90) : clamp(100 - (atkZone + 15), 10, 28);
+        t.curX = toWorldX(clamp(oppDefDepth + 2, 74, 90));
         t.curY = isTopFlank ? randInt(36, 45) : randInt(55, 64);
       } else if (role === 'WG' && !isSameFlank) {
-        // 逆サイドWGがファーポストへ斜め侵入
-        t.curX = isHomeAtk ? clamp(atkZone + 13, 70, 88) : clamp(100 - (atkZone + 13), 12, 30);
+        t.curX = toWorldX(clamp(oppDefDepth + 1, 72, 89));
         t.curY = isTopFlank ? randInt(58, 68) : randInt(32, 42);
       } else if (role === 'AM' || role === 'CM') {
-        // バイタルエリア（ペナルティエリア手前）でこぼれ球＆カットバック待機
-        t.curX = isHomeAtk ? clamp(atkZone + 4, 56, 78) : clamp(100 - (atkZone + 4), 22, 44);
+        t.curX = toWorldX(clamp(pocketDepth + 2, 60, 80));
         t.curY = clamp(50 + (t.baseY - 50) * 0.45 + (ballY - 50) * 0.18, 22, 78);
       } else if (role === 'DM') {
-        t.curX = isHomeAtk ? clamp(atkZone - 12, 42, 66) : clamp(100 - (atkZone - 12), 34, 58);
+        t.curX = toWorldX(clamp(oppMidDepth - 5, 46, 68));
         t.curY = clamp(50 + (ballY - 50) * 0.25, 28, 72);
       } else {
-        // 逆サイドSBとCBは絞ってカウンターケア
-        t.curX = isHomeAtk ? clamp(atkZone - 24, 30, 54) : clamp(100 - (atkZone - 24), 46, 70);
-        t.curY = clamp(50 + (t.baseY - 50) * 0.65, 20, 80);
+        // 逆サイドSBとCBはハーフウェーを越えて押し上げ
+        t.curX = toWorldX(clamp(oppFwdDepth + 4, 38, 58));
+        t.curY = clamp(50 + (t.baseY - 50) * 0.68, 20, 80);
       }
     } else if (phase === 'between_lines') {
-      // ライン間侵入：AMや攻撃CMが相手DFラインとMFラインの中間（ハーフスペース）へ潜り込む
+      // ライン間侵入：CF・WGが相手DFラインに張り付き、AM/CMが相手DF-MF間（ハーフスペース）へ潜り込む
       if ((role === 'AM' || (role === 'CM' && !pocketAssigned))) {
         pocketAssigned = true;
-        t.curX = clamp(pocketX + randInt(-2, 2), 20, 80);
+        t.curX = toWorldX(clamp(pocketDepth + randInt(-2, 2), 54, 80));
         t.curY = isSameFlank ? (isTopFlank ? randInt(28, 38) : randInt(62, 72)) : randInt(44, 56);
       } else if (role === 'CF') {
-        // 相手CBをピン留めしてライン間を広げる
-        t.curX = clamp(oppDefX + dir * 2, 12, 88);
+        t.curX = toWorldX(clamp(oppDefDepth + 1, 70, 89));
         t.curY = clamp(50 + randInt(-8, 8), 32, 68);
       } else if (role === 'WG') {
-        // 大外に張って相手SBを引きつける
-        t.curX = clamp(oppDefX - dir * 3, 14, 86);
-        t.curY = t.baseY < 50 ? randInt(10, 18) : randInt(82, 90);
+        t.curX = toWorldX(clamp(oppDefDepth - 1, 68, 87));
+        t.curY = t.baseY < 50 ? randInt(12, 20) : randInt(80, 88);
       } else if (role === 'DM' || role === 'CM') {
-        // ライン間への縦パス（クサビ）の出し手
-        t.curX = clamp(oppMidX - dir * 9, 24, 76);
+        t.curX = toWorldX(clamp(oppMidDepth - 4, 46, 70));
         t.curY = clamp(t.baseY + (ballY - 50) * 0.22, 20, 80);
       } else if (role === 'SB') {
-        t.curX = clamp(oppMidX - dir * 5, 22, 78);
+        t.curX = toWorldX(clamp(oppMidDepth - 1, 48, 74));
         t.curY = t.baseY < 50 ? randInt(14, 24) : randInt(76, 86);
       } else {
-        // CBはビルドアップの土台
-        t.curX = isHomeAtk ? clamp(atkZone - 22, 28, 52) : clamp(100 - (atkZone - 22), 48, 72);
+        t.curX = toWorldX(clamp(oppFwdDepth + 3, 36, 56));
         t.curY = clamp(t.baseY, 24, 76);
       }
     } else {
-      // buildup（後方からの組み立て）
-      const shift = isHomeAtk ? clamp(atkZone - 42, -10, 18) : clamp(-(atkZone - 42), -18, 10);
-      if (role === 'CB') {
-        t.curX = clamp(t.baseX + shift * 0.65, 16, 84);
-        t.curY = t.baseY < 50 ? clamp(t.baseY - 4, 22, 44) : clamp(t.baseY + 4, 56, 78);
+      // buildup（後方組み立て時でも、FWは相手DFとマッチアップ・MFは相手MFと噛み合い・CBは押し上げる）
+      if (role === 'CF') {
+        t.curX = toWorldX(clamp(oppDefDepth - 1 + randInt(-2, 2), 66, 86));
+        t.curY = clamp(50 + (t.baseY - 50) * 0.55 + randInt(-4, 4), 28, 72);
+      } else if (role === 'WG') {
+        t.curX = toWorldX(clamp(oppDefDepth - 3 + randInt(-2, 2), 62, 84));
+        t.curY = t.baseY < 50 ? randInt(14, 24) : randInt(76, 86);
+      } else if (role === 'AM') {
+        t.curX = toWorldX(clamp(pocketDepth, 56, 76));
+        t.curY = clamp(50 + (ballY - 50) * 0.25 + randInt(-4, 4), 28, 72);
+      } else if (role === 'CM') {
+        t.curX = toWorldX(clamp(oppMidDepth + 2 + randInt(-3, 3), 48, 70));
+        t.curY = clamp(t.baseY + (ballY - 50) * 0.20, 18, 82);
+      } else if (role === 'DM') {
+        t.curX = toWorldX(clamp(oppMidDepth - 8, 40, 62));
+        t.curY = clamp(50 + (ballY - 50) * 0.22, 30, 70);
       } else if (role === 'SB') {
-        t.curX = clamp(t.baseX + shift + dir * 6, 16, 84);
+        t.curX = toWorldX(clamp(oppMidDepth - 4, 44, 66));
         t.curY = t.baseY < 50 ? randInt(12, 20) : randInt(80, 88);
       } else {
-        t.curX = clamp(t.baseX + shift + (upcomingAtkEv ? dir * 7 : 0), 14, 86);
-        t.curY = clamp(t.baseY + (ballY - 50) * 0.16, 12, 88);
+        // CBは相手FWのプレスライン付近まで押し上げ、ピッチ全体がコンパクトに噛み合う
+        t.curX = toWorldX(clamp(oppFwdDepth - 2, 28, 52));
+        t.curY = t.baseY < 50 ? clamp(t.baseY - 3, 24, 44) : clamp(t.baseY + 3, 56, 76);
       }
     }
   });
@@ -4830,24 +4837,24 @@ function updateTacticalTeamPositions(attackingSide, phase, flank, ballX, ballY, 
         t.curX = clamp(oppDefX, 12, 88);
         t.curY = clamp(50 + (t.baseY < 50 ? -10 : 10) + ballSideShiftY * 0.4, 26, 74);
       } else if (role === 'SB' || role === 'DM') {
-        t.curX = clamp(oppDefX - dir * 16, 16, 84); // 戻りが間に合っていない
+        t.curX = toWorldX(clamp(oppDefDepth - 16, 16, 84));
         t.curY = clamp(t.baseY + ballSideShiftY * 0.5, 16, 84);
       } else {
-        t.curX = clamp(oppDefX - dir * 28, 22, 78); // 前線・中盤は敵陣に取り残される
+        t.curX = toWorldX(clamp(oppDefDepth - 28, 20, 78));
         t.curY = clamp(t.baseY + ballSideShiftY * 0.3, 18, 82);
       }
     } else {
       // 通常・サイド突破・ライン間守備：コンパクトブロックでボールサイドへ横スライド圧縮
       if (role === 'CB' || role === 'SB') {
-        t.curX = clamp(oppDefX + (role === 'SB' ? -dir * 2 : 0), 12, 88);
+        t.curX = toWorldX(clamp(oppDefDepth + (role === 'SB' ? -2 : 0), 12, 88));
         t.curY = clamp(50 + (t.baseY - 50) * 0.72 + ballSideShiftY, 12, 88);
       } else if (role === 'DM' || role === 'CM') {
-        t.curX = clamp(oppMidX + (role === 'DM' ? dir * 3 : 0), 16, 84);
+        t.curX = toWorldX(clamp(oppMidDepth + (role === 'DM' ? 3 : 0), 16, 84));
         t.curY = clamp(50 + (t.baseY - 50) * 0.68 + ballSideShiftY * 1.05, 14, 86);
       } else {
-        // 前線プレス隊
-        t.curX = clamp(oppMidX - dir * 13, 18, 82);
-        t.curY = clamp(50 + (t.baseY - 50) * 0.62 + ballSideShiftY * 0.85, 16, 84);
+        // 守備側FWは攻撃側CB・ボランチにプレスをかける位置（攻撃陣形の中へ食い込む）
+        t.curX = toWorldX(clamp(oppFwdDepth, 18, 82));
+        t.curY = clamp(50 + (t.baseY - 50) * 0.60 + ballSideShiftY * 0.85, 16, 84);
       }
     }
 
