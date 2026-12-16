@@ -53,6 +53,61 @@ const Stadium3DViewer = (() => {
   // 3Dライブ試合モード状態
   let match3d = null;
 
+  function createMatchCrowdSeatTexture(THREE, homeHex, awayHex) {
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    // 暗い座席ベース
+    ctx.fillStyle = '#182028';
+    ctx.fillRect(0, 0, 256, 256);
+
+    const palette = [
+      homeHex || '#2ecc71',
+      homeHex || '#2ecc71',
+      homeHex || '#2ecc71',
+      '#e5e7eb',
+      '#cbd5e1',
+      '#334155',
+      '#1e293b',
+      awayHex || '#e74c3c'
+    ];
+    let seed = 1337;
+    const rnd = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+
+    // 段ごとの座席列と密集する観客ドット（服＋頭）
+    for (let row = 0; row < 32; row++) {
+      const y = row * 8;
+      ctx.fillStyle = 'rgba(0,0,0,0.32)';
+      ctx.fillRect(0, y + 6, 256, 2);
+      for (let col = 0; col < 42; col++) {
+        if (rnd() < 0.10) continue; // わずかな空席で自然さを演出
+        const x = col * 6 + (row % 2) * 2;
+        const c = palette[Math.floor(rnd() * palette.length)];
+        ctx.fillStyle = c;
+        ctx.fillRect(x, y + 2, 4, 4);
+        ctx.fillStyle = rnd() < 0.7 ? '#e8c4a6' : '#c99b78';
+        ctx.fillRect(x + 1, y, 2, 2);
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(6, 6);
+    if ('encoding' in tex && THREE.sRGBEncoding !== undefined) {
+      tex.encoding = THREE.sRGBEncoding;
+    }
+    tex.needsUpdate = true;
+    return tex;
+  }
+
   // 座席マップ3D状態
   let seatZoneRegistry = {}; // { [zoneId]: { fillMats: [], edgeMats: [], meshes: [], crowdMeshes: [], totalSlots: 0, visibleSlots: 0 } }
   let seatZoneFocus = {}; // { [zoneId]: { x, y, z, radius, theta, phi } }
@@ -1001,7 +1056,20 @@ const Stadium3DViewer = (() => {
             obj.userData.isSharedGlbGeoOnly = true;
           } else if (mn === 'Mat_Seats') {
             const clonedMat = obj.material.clone();
-            clonedMat.color.copy(seatTintColor);
+            if (isMatchMode) {
+              const kitsOpt = (opts && opts.kits) || {};
+              const awayColHex = parseSafeColor(kitsOpt.away && kitsOpt.away.primary, '#e74c3c');
+              const crowdTex = createMatchCrowdSeatTexture(THREE, primaryHex, awayColHex);
+              if (crowdTex) {
+                clonedMat.map = crowdTex;
+                clonedMat.color.setHex(0xffffff);
+                clonedMat.roughness = 0.82;
+              } else {
+                clonedMat.color.copy(seatTintColor);
+              }
+            } else {
+              clonedMat.color.copy(seatTintColor);
+            }
             obj.material = clonedMat;
             obj.userData.isSharedGlbAsset = false;
             obj.userData.isSharedGlbGeoOnly = true;
@@ -1193,6 +1261,34 @@ const Stadium3DViewer = (() => {
     const trailLine = new THREE.Line(trailGeo, trailMat);
     group.add(trailLine);
 
+    // 観客席カメラフラッシュ（試合中の大観衆感・軽量スプライト）
+    const flashSprites = [];
+    const flashTex = ensureGlowTexture(THREE, 'flood');
+    if (flashTex) {
+      const rx = spanX * 0.62;
+      const rz = spanZ * 0.72;
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * Math.PI * 2 + (i % 3) * 0.12;
+        const fx = Math.cos(ang) * (rx + (i % 2) * 1.4);
+        const fz = Math.sin(ang) * (rz + (i % 3) * 0.9);
+        const fy = bounds.y + 1.1 + (i % 4) * 0.65;
+        const spMat = new THREE.SpriteMaterial({
+          map: flashTex,
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const sp = new THREE.Sprite(spMat);
+        sp.position.set(fx, fy, fz);
+        sp.scale.set(0.55, 0.55, 1);
+        sp.userData = { nextFlashTs: performance.now() + 400 + i * 260, flashDur: 160 };
+        group.add(sp);
+        flashSprites.push(sp);
+      }
+    }
+
     root.add(group);
     match3d = {
       bounds,
@@ -1204,6 +1300,7 @@ const Stadium3DViewer = (() => {
       trailLine,
       trailGeo,
       trailMat,
+      flashSprites,
       ballFromX: 0,
       ballFromZ: 0,
       ballToX: 0,
@@ -1211,10 +1308,17 @@ const Stadium3DViewer = (() => {
       ballCurX: 0,
       ballCurZ: 0,
       ballArcHeight: 0.25,
+      ballTargetYOffset: 0.12,
       ballProgress: 1,
       ballDurationSec: 0.38,
       trailOpacity: 0,
       goalFocusUntilTs: 0,
+      pkActive: false,
+      pkGkNode: null,
+      pkGkStartZ: 0,
+      pkGkTargetZ: 0,
+      pkGkTargetTilt: 0,
+      pkDiveProgress: 1,
       homeKitHex,
       awayKitHex,
       homeGkHex,
@@ -1235,7 +1339,9 @@ const Stadium3DViewer = (() => {
 
   function updateMatchState(payload = {}) {
     if (activeMode !== 'match' || !match3d || !window.THREE) return false;
-    const THREE = window.THREE;
+    match3d.pkActive = false;
+    match3d.pkGkNode = null;
+    match3d.ballTargetYOffset = 0.12;
     const immediate = Boolean(payload.immediate);
 
     const syncSide = (list, nodes, fieldHex, gkHex) => {
@@ -1329,20 +1435,177 @@ const Stadium3DViewer = (() => {
     return true;
   }
 
-  function tickMatch3dFrame(dt, ts) {
-    if (!match3d) return;
-    const playerEase = Math.min(1, dt * 8.0);
-    const updateList = (nodes) => {
+  /**
+   * 3D PK戦モードの配置・カメラ遷移・キック＆GKダイブアニメーション再生
+   */
+  function playMatchPkVisual(payload = {}) {
+    if (activeMode !== 'match' || !match3d || !window.THREE) return false;
+    const b = match3d.bounds;
+    match3d.pkActive = true;
+    userManualOrbit = false;
+
+    const kickSide = payload.side === 'away' ? 'away' : 'home';
+    const kickerNodes = kickSide === 'home' ? match3d.homeNodes : match3d.awayNodes;
+    const gkNodes = kickSide === 'home' ? match3d.awayNodes : match3d.homeNodes;
+
+    // 右側ペナルティエリアを使用（ゴールライン = maxX, ペナルティスポット = 約87%）
+    const goalX = b.maxX + 0.05;
+    const spotX = b.minX + (b.maxX - b.minX) * 0.865;
+    const spotZ = 0;
+
+    // キッカー（index 1）をペナルティスポット後方へ、相手GK（index 0）をゴールライン中央へ
+    // 他の選手はセンターサークル付近に整列させる
+    const placeLineup = (nodes, isKickerTeam) => {
       for (let i = 0; i < nodes.length; i++) {
         const n = nodes[i];
-        if (!n.group.visible) continue;
-        n.curX += (n.targetX - n.curX) * playerEase;
-        n.curZ += (n.targetZ - n.curZ) * playerEase;
-        n.group.position.set(n.curX, match3d.bounds.y, n.curZ);
+        n.group.visible = true;
+        n.group.rotation.set(0, 0, 0);
+        if (isKickerTeam && i === 1) {
+          const kx = spotX - 0.55;
+          n.curX = kx; n.curZ = spotZ;
+          n.targetX = kx; n.targetZ = spotZ;
+          n.group.position.set(kx, b.y, spotZ);
+          n.ringMat.color.setHex(0xf1c40f);
+          n.ringMat.opacity = 0.95;
+          n.ring.scale.set(1.35, 1.35, 1);
+        } else if (!isKickerTeam && i === 0) {
+          const gx = goalX - 0.12;
+          n.curX = gx; n.curZ = 0;
+          n.targetX = gx; n.targetZ = 0;
+          n.group.position.set(gx, b.y, 0);
+          n.ringMat.color.setHex(0x60a5fa);
+          n.ringMat.opacity = 0.85;
+          n.ring.scale.set(1.25, 1.25, 1);
+          match3d.pkGkNode = n;
+        } else {
+          const idx = isKickerTeam ? i : i + 1;
+          const zOff = ((idx % 5) - 2) * 0.48 + (isKickerTeam ? -0.9 : 0.9);
+          const xOff = -0.5 - Math.floor(idx / 5) * 0.45;
+          n.curX = xOff; n.curZ = zOff;
+          n.targetX = xOff; n.targetZ = zOff;
+          n.group.position.set(xOff, b.y, zOff);
+          n.ringMat.opacity = 0.22;
+          n.ring.scale.set(1, 1, 1);
+        }
       }
     };
-    updateList(match3d.homeNodes);
-    updateList(match3d.awayNodes);
+
+    placeLineup(kickerNodes, true);
+    placeLineup(gkNodes, false);
+
+    const kick = payload.kick || null;
+    if (!kick || !payload.animate) {
+      // 待機状態：スポットにボール静止、GK中央
+      match3d.ballFromX = spotX;
+      match3d.ballFromZ = spotZ;
+      match3d.ballToX = spotX;
+      match3d.ballToZ = spotZ;
+      match3d.ballCurX = spotX;
+      match3d.ballCurZ = spotZ;
+      match3d.ballArcHeight = 0;
+      match3d.ballTargetYOffset = 0.12;
+      match3d.ballProgress = 1;
+      match3d.ballMesh.position.set(spotX, b.y + 0.12, spotZ);
+      match3d.ballShadow.position.set(spotX, b.y + 0.015, spotZ);
+      match3d.trailOpacity = 0;
+      match3d.trailMat.opacity = 0;
+      match3d.pkDiveProgress = 1;
+      return true;
+    }
+
+    // キック実行：狙いコースとGKダイブ方向を3D空間へマッピング
+    // カメラはキッカー後方(-X側)から+Xのゴールを見るので、キッカーから見て左 = -Z, 右 = +Z
+    const aimX = kick.aimX || 'left';
+    const aimY = kick.aimY || 'bottom';
+    const gkDive = kick.gkDive || (kick.outcome === 'saved' ? aimX : 'center');
+
+    let targetZ = aimX === 'left' ? -0.92 : (aimX === 'right' ? 0.92 : 0);
+    let targetX = goalX + 0.24;
+    let targetYOff = aimY === 'top' ? 0.72 : 0.18;
+    let arcH = aimY === 'top' ? 0.34 : 0.14;
+
+    if (kick.outcome === 'saved') {
+      targetX = goalX - 0.16;
+      targetZ = aimX === 'left' ? -0.78 : (aimX === 'right' ? 0.78 : 0);
+      targetYOff = aimY === 'top' ? 0.56 : 0.22;
+    } else if (kick.outcome === 'missed') {
+      if (kick.missType === 'bar') {
+        targetX = goalX;
+        targetYOff = 0.96;
+        arcH = 0.45;
+      } else if (kick.missType === 'post') {
+        targetX = goalX;
+        targetZ = aimX === 'right' ? 1.18 : -1.18;
+        targetYOff = 0.48;
+      } else {
+        targetX = goalX + 0.65;
+        targetZ = aimX === 'right' ? 1.65 : -1.65;
+        targetYOff = 0.62;
+      }
+    }
+
+    match3d.ballFromX = spotX;
+    match3d.ballFromZ = spotZ;
+    match3d.ballToX = targetX;
+    match3d.ballToZ = targetZ;
+    match3d.ballArcHeight = arcH;
+    match3d.ballTargetYOffset = targetYOff;
+    match3d.ballDurationSec = 0.34;
+    match3d.ballProgress = 0;
+
+    // 弾道ライン
+    const posAttr = match3d.trailGeo.getAttribute('position');
+    const segs = posAttr.count - 1;
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const lx = spotX + (targetX - spotX) * t;
+      const lz = spotZ + (targetZ - spotZ) * t;
+      const ly = b.y + 0.12 + (targetYOff - 0.12) * t + Math.sin(t * Math.PI) * arcH;
+      posAttr.setXYZ(i, lx, ly, lz);
+    }
+    posAttr.needsUpdate = true;
+    const tCol = kick.scored ? '#2ecc71' : (kick.outcome === 'saved' ? '#f39c12' : '#e74c3c');
+    match3d.trailMat.color.set(tCol);
+    match3d.trailOpacity = 0.92;
+    match3d.trailMat.opacity = 0.92;
+
+    // GKダイビング設定
+    match3d.pkGkStartZ = 0;
+    match3d.pkGkTargetZ = gkDive === 'left' ? -0.82 : (gkDive === 'right' ? 0.82 : 0);
+    match3d.pkGkTargetTilt = gkDive === 'left' ? -1.12 : (gkDive === 'right' ? 1.12 : 0);
+    match3d.pkDiveProgress = 0;
+
+    if (kick.scored) {
+      match3d.goalFocusUntilTs = performance.now() + 900;
+    }
+    return true;
+  }
+
+  function tickMatch3dFrame(dt, ts) {
+    if (!match3d) return;
+    const b = match3d.bounds;
+    const playerEase = Math.min(1, dt * 8.0);
+
+    if (!match3d.pkActive) {
+      const updateList = (nodes) => {
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i];
+          if (!n.group.visible) continue;
+          n.group.rotation.set(0, 0, 0);
+          n.curX += (n.targetX - n.curX) * playerEase;
+          n.curZ += (n.targetZ - n.curZ) * playerEase;
+          n.group.position.set(n.curX, b.y, n.curZ);
+        }
+      };
+      updateList(match3d.homeNodes);
+      updateList(match3d.awayNodes);
+    } else if (match3d.pkGkNode && match3d.pkDiveProgress < 1) {
+      match3d.pkDiveProgress = Math.min(1, match3d.pkDiveProgress + dt / 0.34);
+      const dtEase = 1 - Math.pow(1 - match3d.pkDiveProgress, 2.4);
+      const gz = match3d.pkGkStartZ + (match3d.pkGkTargetZ - match3d.pkGkStartZ) * dtEase;
+      match3d.pkGkNode.group.position.set(match3d.pkGkNode.curX, b.y + Math.sin(dtEase * Math.PI) * 0.16, gz);
+      match3d.pkGkNode.group.rotation.x = match3d.pkGkTargetTilt * dtEase;
+    }
 
     // 3Dボールの放物線移動＋影追従
     if (match3d.ballProgress < 1) {
@@ -1352,28 +1615,61 @@ const Stadium3DViewer = (() => {
     const easeT = 1 - Math.pow(1 - t, 2.2);
     const bx = match3d.ballFromX + (match3d.ballToX - match3d.ballFromX) * easeT;
     const bz = match3d.ballFromZ + (match3d.ballToZ - match3d.ballFromZ) * easeT;
+    const endYOff = typeof match3d.ballTargetYOffset === 'number' ? match3d.ballTargetYOffset : 0.12;
+    const baseYOff = 0.12 + (endYOff - 0.12) * easeT;
     const arcY = Math.sin(t * Math.PI) * match3d.ballArcHeight;
     match3d.ballCurX = bx;
     match3d.ballCurZ = bz;
-    match3d.ballMesh.position.set(bx, match3d.bounds.y + 0.12 + arcY, bz);
-    match3d.ballShadow.position.set(bx, match3d.bounds.y + 0.015, bz);
-    const shadowScale = Math.max(0.55, 1.0 - arcY * 0.22);
+    match3d.ballMesh.position.set(bx, b.y + baseYOff + arcY, bz);
+    match3d.ballShadow.position.set(bx, b.y + 0.015, bz);
+    const shadowScale = Math.max(0.45, 1.0 - (baseYOff + arcY - 0.12) * 0.24);
     match3d.ballShadow.scale.set(shadowScale, shadowScale, 1);
 
     if (match3d.trailOpacity > 0) {
-      match3d.trailOpacity = Math.max(0, match3d.trailOpacity - dt * 1.15);
+      match3d.trailOpacity = Math.max(0, match3d.trailOpacity - dt * (match3d.pkActive ? 0.55 : 1.15));
       match3d.trailMat.opacity = match3d.trailOpacity;
     }
 
-    // 放送アングルカメラの緩やかなボール追従（ユーザーがドラッグ中でない場合）
+    // スタンドのカメラフラッシュ粒子アニメーション
+    if (Array.isArray(match3d.flashSprites) && match3d.flashSprites.length > 0) {
+      const isGoalBurst = ts < match3d.goalFocusUntilTs;
+      for (let i = 0; i < match3d.flashSprites.length; i++) {
+        const sp = match3d.flashSprites[i];
+        const ud = sp.userData;
+        if (!ud) continue;
+        const delta = ts - ud.nextFlashTs;
+        if (delta >= 0 && delta <= ud.flashDur) {
+          const p = delta / ud.flashDur;
+          sp.material.opacity = Math.sin(p * Math.PI) * (isGoalBurst ? 0.95 : 0.65);
+        } else {
+          sp.material.opacity = 0;
+          if (delta > ud.flashDur) {
+            const gap = isGoalBurst ? (280 + Math.random() * 650) : (1600 + Math.random() * 3800);
+            ud.nextFlashTs = ts + gap;
+          }
+        }
+      }
+    }
+
+    // カメラ制御（PK戦時はペナルティエリア迫力視点、通常時はベンチ側・テレビ中継アングル）
     if (!isDragging && !userManualOrbit) {
-      const isGoalZoom = ts < match3d.goalFocusUntilTs;
-      targetLookAtX = bx * 0.48;
-      targetLookAtY = match3d.bounds.y + 0.35;
-      targetLookAtZ = bz * 0.25;
-      targetTheta = Math.PI * 0.50;
-      targetPhi = isGoalZoom ? 0.68 : 0.76;
-      targetRadius = isGoalZoom ? Math.max(12.8, match3d.bounds.baseRadius * 0.78) : match3d.bounds.baseRadius;
+      if (match3d.pkActive) {
+        const goalX = b.maxX;
+        targetLookAtX = goalX - 0.85;
+        targetLookAtY = b.y + 0.42;
+        targetLookAtZ = 0;
+        targetTheta = -Math.PI * 0.44;
+        targetPhi = 1.06;
+        targetRadius = 7.2;
+      } else {
+        const isGoalZoom = ts < match3d.goalFocusUntilTs;
+        targetLookAtX = bx * 0.42;
+        targetLookAtY = b.y + 0.35;
+        targetLookAtZ = bz * 0.18;
+        targetTheta = 0.0; // ベンチ側（+Z メインスタンド上空からピッチ長辺を水平に見下ろす放送アングル）
+        targetPhi = isGoalZoom ? 0.72 : 0.84;
+        targetRadius = isGoalZoom ? Math.max(12.5, b.baseRadius * 0.78) : b.baseRadius;
+      }
     }
   }
 
@@ -2127,10 +2423,10 @@ const Stadium3DViewer = (() => {
           focusCameraOnSeatZone(activeSeatZoneId || (activeSeatZones[0] && activeSeatZones[0].id) || 'main', true);
         } else if (activeMode === 'match') {
           userManualOrbit = false;
-          camTheta = Math.PI * 0.50;
-          targetTheta = Math.PI * 0.50;
-          camPhi = 0.76;
-          targetPhi = 0.76;
+          camTheta = 0.0;
+          targetTheta = 0.0;
+          camPhi = 0.84;
+          targetPhi = 0.84;
           const mY = (match3d && match3d.bounds) ? match3d.bounds.y + 0.35 : 1.25;
           camLookAtX = 0; targetLookAtX = 0;
           camLookAtY = mY; targetLookAtY = mY;
@@ -2242,6 +2538,7 @@ const Stadium3DViewer = (() => {
     unmount,
     updateSeatMapState,
     updateMatchState,
+    playMatchPkVisual,
     getDebugState
   };
 })();
