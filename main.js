@@ -25736,8 +25736,6 @@ function initGame() {
       const isTwoTier = introCountryMode !== 'ENG';
       if (isTwoTier && !['d1', 'd2'].includes(introLeagueMode)) introLeagueMode = 'd1';
       leagueToggleEl.classList.toggle('is-two-tier', isTwoTier);
-      const d1ClubsCnt = (cfgIntro && cfgIntro.divisionMeta && cfgIntro.divisionMeta.d1 && cfgIntro.divisionMeta.d1.clubs) || 20;
-      const d2ClubsCnt = (cfgIntro && cfgIntro.divisionMeta && cfgIntro.divisionMeta.d2 && cfgIntro.divisionMeta.d2.clubs) || 24;
       leagueToggleEl.querySelectorAll('.intro-league-btn[data-intro-league]').forEach(b => {
         const div = b.dataset.introLeague;
         const hideBtn = isTwoTier && (div === 'd3' || div === 'd4');
@@ -25746,14 +25744,8 @@ function initGame() {
         b.classList.toggle('active', isAct);
         b.setAttribute('aria-selected', isAct ? 'true' : 'false');
         const codeEl = b.querySelector('.intro-league-btn-code');
-        const subEl = b.querySelector('.intro-league-btn-sub');
-        if (div === 'd1') {
-          if (codeEl) codeEl.textContent = `${introCountryMode}-D1`;
-          if (subEl) subEl.textContent = `1部 · ${d1ClubsCnt}クラブ`;
-        } else if (div === 'd2') {
-          if (codeEl) codeEl.textContent = `${introCountryMode}-D2`;
-          if (subEl) subEl.textContent = `2部 · ${d2ClubsCnt}クラブ`;
-        }
+        if (div === 'd1' && codeEl) codeEl.textContent = `${introCountryMode}-D1`;
+        else if (div === 'd2' && codeEl) codeEl.textContent = `${introCountryMode}-D2`;
       });
     }
   };

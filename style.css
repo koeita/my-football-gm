@@ -31994,18 +31994,10 @@ button.hof-record-name {
     grid-template-columns: repeat(2, 1fr);
   }
   .intro-league-btn {
-    flex-direction: column;
-    gap: 1px;
-    padding: 5px 2px;
-    min-height: 36px;
+    padding: 8px 4px;
   }
   .intro-league-btn-code {
-    font-size: 11px;
-    line-height: 1.15;
-  }
-  .intro-league-btn-sub {
-    font-size: 9.5px;
-    line-height: 1.15;
+    font-size: 12px;
   }
 }
 
