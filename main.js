@@ -15848,6 +15848,7 @@ function _buildTacticalBoardGridNodeHtml(player, playerClub, isReserve = false) 
         <span class="cd-node-avatar-circle">${avatarHtml}</span>
         ${cornerHtml}
         <span class="cd-node-ovr mono ${getOvrTierClass(baseOvr)}">${baseOvr}</span>
+        ${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(player) : ''}
       </span>
       <span class="cd-node-label">${capHtml}${numHtml}<span class="cd-node-name">${shortName}</span></span>
       <span class="tb-bench-node-pos pos-inline pos-${mainPos} mono">${mainPos}</span>
@@ -15930,6 +15931,7 @@ function renderTacticalBoard() {
             <span class="cd-node-avatar-circle">${avatarHtml}</span>
             ${cornerHtml}
             <span class="cd-node-ovr mono ${getOvrTierClass(baseOvr)}">${baseOvr}</span>
+            ${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(starter) : ''}
           </span>
           <span class="cd-node-label">${capHtml}${numHtml}<span class="cd-node-name">${shortName}</span></span>
         </button>
@@ -16677,7 +16679,7 @@ function renderRoster() {
         <td class="col-name">
           <div class="roster-name-main">
             <button type="button" class="player-name-link clickable-player-name" data-profile-id="${p.id}" title="クリックで選手詳細プロフィールを表示">
-              <span class="roster-avatar-wrap">${getPlayerAvatarHtml(p, playerClub, 'avatar-sm table-avatar')}${injuryOverlayHtml}</span><span class="roster-name-meta-row"><span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span>${hgTag}${u21Tag}</span> <span class="player-name-text">${p.name}</span>
+              <span class="roster-avatar-wrap">${getPlayerAvatarHtml(p, playerClub, 'avatar-sm table-avatar')}${injuryOverlayHtml}${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(p) : ''}</span><span class="roster-name-meta-row"><span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span>${hgTag}${u21Tag}</span> <span class="player-name-text">${p.name}</span>
             </button>
             <span class="roster-name-badges">${fitBadge}${trainingBadge}${injuryBadge}${intlDutyBadge}${refusedBadge}${moraleBadge}${loanInBadge}${loanOutBadge}${listingStatusSlotHtml}${preDepartBadge}</span>
           </div>
@@ -23787,6 +23789,7 @@ function renderClubDetailTabContent() {
           <span class="cd-node-avatar-wrap">
             <span class="cd-node-avatar-circle">${avatarHtml}</span>
             ${ovrPillHtml}
+            ${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(player) : ''}
           </span>
           <span class="cd-node-label">${capHtml}${numHtml}<span class="cd-node-name">${shortName}</span></span>
         </button>
