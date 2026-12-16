@@ -5246,10 +5246,6 @@ function animatePitchStep(minute, ev, subStepOpts = null) {
     trailColor: lineColor,
     isGoal: ev.type === 'goal'
   });
-
-  if (ev.type === 'save') {
-    showMatchPitchPopup(ev);
-  }
 }
 
 /**
@@ -5349,7 +5345,53 @@ function computeGoalPresentationDurationMs(speed, isFullscreen, isHomeGoal, isPl
 }
 
 /**
- * ゴール一時停止演出を終了し、試合時計を再開する
+ * ゴール後・後半開始時に両チームを自陣キックオフ配置・ボールをセンタースポットへ戻す
+ */
+function resetPitchToKickoff(kickoffSide = 'home') {
+  const isHomeKick = kickoffSide === 'home';
+  const ballEl = document.getElementById('match-pitch-ball');
+  if (ballEl) {
+    ballEl.style.left = '50%';
+    ballEl.style.top = '50%';
+  }
+  const svgEl = document.getElementById('match-pitch-svg');
+  if (svgEl) svgEl.innerHTML = '';
+
+  const resetSide = (tokens, isKickerTeam) => {
+    let kickerAssigned = false;
+    (tokens || []).forEach(t => {
+      if (t.sentOff) return;
+      t.el.classList.remove('active-actor', 'is-assister', 'is-gk-diving', 'is-subbed-in');
+      const role = getPitchTokenRole(t);
+      if (isKickerTeam && !kickerAssigned && (role === 'CF' || role === 'AM')) {
+        kickerAssigned = true;
+        t.curX = 50;
+        t.curY = 50;
+        t.el.classList.add('active-actor');
+        matchLiveState.lastBallHolderId = t.player ? t.player.id : null;
+      } else {
+        t.curX = t.baseX;
+        t.curY = t.baseY;
+      }
+      const rc = toRenderedPitchCoord(t.curX, t.curY);
+      t.el.style.left = `${rc.x}%`;
+      t.el.style.top = `${rc.y}%`;
+    });
+  };
+  resetSide(matchLiveState.homeBaseTokens, isHomeKick);
+  resetSide(matchLiveState.awayBaseTokens, !isHomeKick);
+
+  matchLiveState.possessionSide = kickoffSide;
+  matchLiveState.possessionRemain = randInt(3, 5);
+  matchLiveState.attackPhase = 'buildup';
+  matchLiveState.phaseStepsLeft = randInt(2, 4);
+  matchLiveState.lastBallX = 50;
+  matchLiveState.lastBallY = 50;
+  syncMatchPitch3dFrame({ immediate: true });
+}
+
+/**
+ * ゴール一時停止演出を終了し、センターサークルからのキックオフで試合時計を再開する
  */
 function finishMatchGoalPresentation() {
   if (matchLiveState.goalResumeTimeoutId) {
@@ -5395,15 +5437,11 @@ function finishMatchGoalPresentation() {
     const saEl = document.getElementById('match-live-score-away');
     if (shEl) shEl.classList.remove('is-score-bump');
     if (saEl) saEl.classList.remove('is-score-bump');
-
-    const ballEl = document.getElementById('match-pitch-ball');
-    if (ballEl) {
-      ballEl.style.left = '50%';
-      ballEl.style.top = '50%';
-    }
-    const svgEl = document.getElementById('match-pitch-svg');
-    if (svgEl) svgEl.innerHTML = '';
   }
+
+  // 失点側チームのセンターサークルからのキックオフへリセット
+  const kickoffSide = matchLiveState.lastGoalSide === 'home' ? 'away' : 'home';
+  resetPitchToKickoff(kickoffSide);
 
   if (['FIRST_HALF', 'SECOND_HALF', 'EXTRA_FIRST_HALF', 'EXTRA_SECOND_HALF'].includes(matchLiveState.status)) {
     startMatchLiveTimer();
@@ -5415,6 +5453,7 @@ function finishMatchGoalPresentation() {
  */
 function presentMatchGoalSequence(ev) {
   if (!ev || typeof document === 'undefined') return;
+  matchLiveState.lastGoalSide = ev.side || 'home';
   const md = matchLiveState.matchData;
   const homeClub = md ? md.homeClub : null;
   const awayClub = md ? md.awayClub : null;
@@ -5688,25 +5727,14 @@ function playGoalSequenceOnPitch(minute, ev, onImpactDone) {
   const allTokens = matchLiveState.homeBaseTokens.concat(matchLiveState.awayBaseTokens);
   allTokens.forEach(t => t.el.classList.remove('active-actor', 'is-assister', 'is-gk-diving', 'is-subbed-in'));
 
-  // 攻撃側へ全体を押し上げる
-  const pushShift = isHome ? 18 : -18;
-  matchLiveState.lastShiftX = pushShift;
-  matchLiveState.homeBaseTokens.forEach(t => {
-    if (t.sentOff) return;
-    t.curX = t.isGk ? 6 : clamp(t.baseX + pushShift, 12, 86);
-    t.curY = t.isGk ? 50 : clamp(t.baseY, 12, 88);
-    const rc = toRenderedPitchCoord(t.curX, t.curY);
-    t.el.style.left = `${rc.x}%`;
-    t.el.style.top = `${rc.y}%`;
-  });
-  matchLiveState.awayBaseTokens.forEach(t => {
-    if (t.sentOff) return;
-    t.curX = t.isGk ? 94 : clamp(t.baseX + pushShift, 14, 88);
-    t.curY = t.isGk ? 50 : clamp(t.baseY, 12, 88);
-    const rc = toRenderedPitchCoord(t.curX, t.curY);
-    t.el.style.left = `${rc.x}%`;
-    t.el.style.top = `${rc.y}%`;
-  });
+  // 押し込んだ戦術陣形を維持（初期位置へ散らばらせない）
+  const goalPhase = gType === 'counter'
+    ? 'counter'
+    : ((gType === 'crossHeader' || gType === 'corner') ? 'wing_break' : 'between_lines');
+  const goalFlank = matchLiveState.attackFlank || (Math.random() < 0.5 ? 'top' : 'bottom');
+  const pushBallX = isHome ? 80 : 20;
+  const pushBallY = typeof matchLiveState.lastBallY === 'number' ? matchLiveState.lastBallY : 50;
+  updateTacticalTeamPositions(ev.side, goalPhase, goalFlank, pushBallX, pushBallY, ev);
 
   // シューター＆シュート位置決定
   let actorToken = sideTokens.find(t => t.player && ev.actor && t.player.id === ev.actor.id);
@@ -8103,9 +8131,16 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
   const feedEl = document.getElementById('match-live-commentary-feed');
   if (feedEl) feedEl.innerHTML = '';
 
-  // 2Dコート上の選手ピン・ボール初期配置 ＆ 3Dスタジアム表示同期（ロード完了待機用Promise保持）
+  // 2Dコート上の選手ピン・ボール初期配置（3Dマウントは試合前シネマティック完了後に実行して競合を防止）
   setupMatch2DPitchTokens(homeClub, awayClub);
-  const viewReadyPromise = syncMatchPitchViewMode();
+  const canStart3d = typeof Stadium3DViewer !== 'undefined'
+    && Stadium3DViewer
+    && typeof Stadium3DViewer.mount === 'function'
+    && (typeof Stadium3DViewer.is3dEnabledBySettings !== 'function' || Stadium3DViewer.is3dEnabledBySettings())
+    && matchLiveState.pitchViewMode !== '2d';
+  if (canStart3d && pitchResetEl) {
+    pitchResetEl.classList.add('is-3d-loading');
+  }
   const toggleViewBtn = document.getElementById('btn-match-toggle-view');
   if (toggleViewBtn) {
     toggleViewBtn.onclick = () => {
@@ -8179,8 +8214,10 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
         }
         startMatchLiveTimer();
       };
-      if (viewReadyPromise && typeof viewReadyPromise.then === 'function') {
-        viewReadyPromise.then(beginMatchNow);
+      // 試合前シネマティック（ダービー／トーナメント）終了後に3Dスタジアムを確実にマウントしてから開始
+      const readyPromise = syncMatchPitchViewMode();
+      if (readyPromise && typeof readyPromise.then === 'function') {
+        readyPromise.then(beginMatchNow);
       } else {
         beginMatchNow();
       }
