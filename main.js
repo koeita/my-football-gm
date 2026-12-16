@@ -29111,7 +29111,7 @@ function openPastMatchSummaryModal(weekNum) {
   const playerClub = getPlayerClub();
   let matchData = null;
   if (gameState.matchHistory) {
-    matchData = gameState.matchHistory.find(m => m.week === weekNum);
+    matchData = gameState.matchHistory.find(m => m && m.week === weekNum && !m.isCupMatch && (!m.compKey || m.compKey === 'league'));
   }
   if (!matchData && gameState.schedule && gameState.schedule[weekNum - 1]) {
     const rawMatch = gameState.schedule[weekNum - 1].find(m => m.homeId === playerClub.id || m.awayId === playerClub.id);
@@ -34415,6 +34415,9 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
   const isTwoLegSecond = Boolean(matchData.twoLegContext && matchData.twoLegContext.leg === 2);
   const userWon = (hasPk || isTwoLegSecond) ? Boolean(matchData.userWon) : (myScore > oppScore);
   const userDraw = (!hasPk && !isTwoLegSecond) && (myScore === oppScore);
+  if (typeof recordOfficialPlayerMatchHistory === 'function') {
+    recordOfficialPlayerMatchHistory(matchData, playerClub, { isHome, myScore, oppScore, hasPk, isTwoLegSecond, userWon, userDraw });
+  }
 
   const prizeIncome = Number(matchData.prizeIncome) || 0;
   const gateIncome = Number(matchData.gateIncome) || 0;
@@ -34650,30 +34653,11 @@ function getPlayerRecentPerfSummary(player) {
 }
 
 function getClubRecentTeamMomentum(club) {
-  const hist = (typeof gameState !== 'undefined' && gameState && Array.isArray(gameState.matchHistory))
-    ? gameState.matchHistory
-    : [];
-  const recent = hist.slice(-5);
-  let winStreak = 0;
-  let loseStreak = 0;
-  let recentPoints = 0;
-
-  for (let i = recent.length - 1; i >= 0; i--) {
-    const m = recent[i];
-    if (!m) continue;
-    const isHome = Boolean(m.isPlayerHome);
-    const myS = isHome ? (m.homeScore || 0) : (m.awayScore || 0);
-    const oppS = isHome ? (m.awayScore || 0) : (m.homeScore || 0);
-    if (myS > oppS) {
-      recentPoints += 3;
-      if (loseStreak === 0 && i === recent.length - 1 - winStreak) winStreak++;
-    } else if (myS === oppS) {
-      recentPoints += 1;
-    } else {
-      if (winStreak === 0 && i === recent.length - 1 - loseStreak) loseStreak++;
-    }
+  if (typeof getPlayerOfficialMatchStreaks === 'function') {
+    const s = getPlayerOfficialMatchStreaks(club);
+    return { winStreak: s.winStreak, loseStreak: s.lossStreak, recentPoints: s.recentPoints };
   }
-  return { winStreak, loseStreak, recentPoints };
+  return { winStreak: 0, loseStreak: 0, recentPoints: 0 };
 }
 
 function evaluateManagerLineupProposal(club, outP, inP, context = {}) {
@@ -36639,7 +36623,13 @@ function renderSecretaryBriefing() {
         + ((gameState.outgoingOffers || []).filter(o => o && (o.status === 'agreed' || o.status === 'cpu_counter')).length);
       let winStreak = 0;
       let lossStreak = 0;
-      if (Array.isArray(gameState.schedule)) {
+      const officialStreaks = typeof getPlayerOfficialMatchStreaks === 'function'
+        ? getPlayerOfficialMatchStreaks(playerClub)
+        : null;
+      if (officialStreaks && officialStreaks.sampleCount > 0) {
+        winStreak = officialStreaks.winStreak;
+        lossStreak = officialStreaks.lossStreak;
+      } else if (Array.isArray(gameState.schedule)) {
         const playedMatches = [];
         for (const weekArr of gameState.schedule) {
           if (!Array.isArray(weekArr)) continue;
@@ -40541,15 +40531,17 @@ function computeHeadToHeadText(clubAId, clubBId) {
   let draws = 0;
   let losses = 0;
   for (const m of history) {
-    if (!m || !m.homeClub || !m.awayClub) continue;
-    const hId = m.homeClub.id;
-    const aId = m.awayClub.id;
+    if (!m || m.isPreseason || m.compKey === 'preseasonCup') continue;
+    const hId = (m.homeClub && m.homeClub.id) || m.homeId;
+    const aId = (m.awayClub && m.awayClub.id) || m.awayId;
+    if (!hId || !aId) continue;
     if ((hId === clubAId && aId === clubBId) || (hId === clubBId && aId === clubAId)) {
-      const aScore = hId === clubAId ? (m.homeScore || 0) : (m.awayScore || 0);
-      const bScore = hId === clubAId ? (m.awayScore || 0) : (m.homeScore || 0);
-      if (aScore > bScore) wins += 1;
-      else if (aScore < bScore) losses += 1;
-      else draws += 1;
+      const outcomeA = typeof resolvePlayerMatchOutcome === 'function'
+        ? resolvePlayerMatchOutcome(m, clubAId)
+        : null;
+      if (outcomeA === 'W') wins += 1;
+      else if (outcomeA === 'L') losses += 1;
+      else if (outcomeA === 'D') draws += 1;
     }
   }
   const total = wins + draws + losses;
@@ -41258,31 +41250,14 @@ function extractSnsGameContext(state = gameState, opts = {}) {
   }
   const gd = gdNum >= 0 ? `+${gdNum}` : `${gdNum}`;
 
-  // 連勝・連敗・無敗
+  // 連勝・連敗・無敗（全公式戦ベース）
   const history = Array.isArray(state && state.matchHistory) ? state.matchHistory : [];
-  let winStreak = 0;
-  let lossStreak = 0;
-  let unbeatenStreak = 0;
-  for (let i = history.length - 1; i >= 0; i--) {
-    const m = history[i];
-    if (!m) continue;
-    const isH = Boolean(m.isPlayerHome);
-    const ms = isH ? (m.homeScore || 0) : (m.awayScore || 0);
-    const os = isH ? (m.awayScore || 0) : (m.homeScore || 0);
-    const won = (m.pkHome != null && m.pkAway != null) ? Boolean(m.userWon) : (ms > os);
-    const draw = !won && m.pkHome == null && ms === os;
-    if (won) {
-      if (lossStreak === 0 && unbeatenStreak === (history.length - 1 - i)) winStreak++;
-      if (lossStreak === 0) unbeatenStreak++;
-      else break;
-    } else if (draw) {
-      if (winStreak > 0 || lossStreak > 0) break;
-      unbeatenStreak++;
-    } else {
-      if (winStreak === 0 && unbeatenStreak === 0) lossStreak++;
-      else break;
-    }
-  }
+  const snsStreaks = typeof getPlayerOfficialMatchStreaks === 'function'
+    ? getPlayerOfficialMatchStreaks(playerClub, state)
+    : { winStreak: 0, lossStreak: 0, unbeatenStreak: 0 };
+  const winStreak = snsStreaks.winStreak;
+  const lossStreak = snsStreaks.lossStreak;
+  const unbeatenStreak = snsStreaks.unbeatenStreak;
   const streakNum = winStreak >= 2 ? winStreak : (lossStreak >= 2 ? lossStreak : Math.max(1, unbeatenStreak));
 
   // 直近試合
@@ -44431,22 +44406,137 @@ function triggerLegendRetirementCeremony(playerClub, legendInfo) {
   return true;
 }
 
-function getPlayerRecentLossStreak(club) {
-  const history = Array.isArray(gameState.matchHistory) ? gameState.matchHistory : [];
-  if (!club || history.length === 0) return 0;
-  let streak = 0;
-  for (let i = history.length - 1; i >= 0; i--) {
-    const m = history[i];
-    if (!m || !m.homeClub || !m.awayClub) continue;
-    const isH = m.homeClub.id === club.id;
-    const isA = m.awayClub.id === club.id;
-    if (!isH && !isA) continue;
-    const myS = isH ? (m.homeScore || 0) : (m.awayScore || 0);
-    const oppS = isH ? (m.awayScore || 0) : (m.homeScore || 0);
-    if (myS < oppS) streak += 1;
-    else break;
+function isOfficialMatchHistoryRecord(m) {
+  if (!m || typeof m !== 'object') return false;
+  if (m.isPreseason) return false;
+  const ck = String(m.compKey || m.compType || m.competition || '').toLowerCase();
+  if (ck.includes('preseason') || ck === 'wct') return false;
+  return true;
+}
+
+function resolvePlayerMatchOutcome(matchObj, clubId = null) {
+  if (!matchObj || typeof matchObj !== 'object') return null;
+  const hId = (matchObj.homeClub && matchObj.homeClub.id) || matchObj.homeId || null;
+  const aId = (matchObj.awayClub && matchObj.awayClub.id) || matchObj.awayId || null;
+  let isHome = null;
+  if (clubId && (hId || aId)) {
+    if (hId === clubId) isHome = true;
+    else if (aId === clubId) isHome = false;
+    else return null;
+  } else if (typeof matchObj.isPlayerHome === 'boolean') {
+    isHome = matchObj.isPlayerHome;
+  } else if (matchObj.playerSide === 'home' || matchObj.playerSide === 'away') {
+    isHome = matchObj.playerSide === 'home';
+  } else {
+    return null;
   }
-  return streak;
+  const homeVal = matchObj.homeScore != null ? Number(matchObj.homeScore) : (matchObj.homeGoals != null ? Number(matchObj.homeGoals) : 0);
+  const awayVal = matchObj.awayScore != null ? Number(matchObj.awayScore) : (matchObj.awayGoals != null ? Number(matchObj.awayGoals) : 0);
+  const myS = isHome ? homeVal : awayVal;
+  const oppS = isHome ? awayVal : homeVal;
+  const hasPk = matchObj.pkHome != null && matchObj.pkAway != null;
+  if (hasPk) {
+    if (typeof matchObj.userWon === 'boolean' && (!clubId || matchObj.isPlayerHome === isHome || typeof matchObj.isPlayerHome !== 'boolean')) {
+      return matchObj.userWon ? 'W' : 'L';
+    }
+    const myPk = isHome ? Number(matchObj.pkHome) : Number(matchObj.pkAway);
+    const oppPk = isHome ? Number(matchObj.pkAway) : Number(matchObj.pkHome);
+    return myPk >= oppPk ? 'W' : 'L';
+  }
+  const isTwoLegSecond = Boolean(matchObj.twoLegContext && matchObj.twoLegContext.leg === 2);
+  if (isTwoLegSecond) {
+    if (typeof matchObj.userWon === 'boolean' && (!clubId || matchObj.isPlayerHome === isHome || typeof matchObj.isPlayerHome !== 'boolean')) {
+      return matchObj.userWon ? 'W' : 'L';
+    }
+    const aggH = Number(matchObj.twoLegContext.aggHome);
+    const aggA = Number(matchObj.twoLegContext.aggAway);
+    if (!Number.isNaN(aggH) && !Number.isNaN(aggA) && aggH !== aggA) {
+      const myAgg = isHome ? aggH : aggA;
+      const oppAgg = isHome ? aggA : aggH;
+      return myAgg > oppAgg ? 'W' : 'L';
+    }
+  }
+  if (myS > oppS) return 'W';
+  if (myS < oppS) return 'L';
+  return 'D';
+}
+
+function recordOfficialPlayerMatchHistory(matchData, playerClub, outcomeInfo = null) {
+  if (!matchData || !playerClub || !isOfficialMatchHistoryRecord(matchData)) return null;
+  if (!Array.isArray(gameState.matchHistory)) gameState.matchHistory = [];
+  const curDay = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
+  const dayIdx = (curDay && typeof curDay.dayIndex === 'number') ? curDay.dayIndex : (gameState.currentDayIndex || 0);
+  const rawCompKey = String(matchData.compKey || matchData.compType || matchData.competition || (curDay && curDay.isCupMatchDay ? (curDay.cupCompType || 'cup') : 'league'));
+  const isLeague = !matchData.isCupMatch && !(curDay && curDay.isCupMatchDay) && (rawCompKey === 'league' || rawCompKey === 'd1' || rawCompKey === 'd2' || rawCompKey === 'd3' || rawCompKey === 'd4');
+  const historyKey = matchData.historyKey || (isLeague ? `league_w${matchData.week || gameState.currentWeek || 0}` : `cup_${rawCompKey}_d${dayIdx}`);
+  const homeId = (matchData.homeClub && matchData.homeClub.id) || matchData.homeId || (matchData.isPlayerHome ? playerClub.id : null);
+  const awayId = (matchData.awayClub && matchData.awayClub.id) || matchData.awayId || (!matchData.isPlayerHome ? playerClub.id : null);
+  const entry = {
+    ...matchData,
+    historyKey,
+    dayIndex: dayIdx,
+    compKey: isLeague ? 'league' : rawCompKey,
+    isLeagueMatch: isLeague,
+    isCupMatch: !isLeague,
+    isPlayerMatch: true,
+    isPlayerHome: Boolean(matchData.isPlayerHome),
+    homeId,
+    awayId,
+    homeName: matchData.homeName || (matchData.homeClub && matchData.homeClub.name) || '',
+    awayName: matchData.awayName || (matchData.awayClub && matchData.awayClub.name) || '',
+    userWon: outcomeInfo ? Boolean(outcomeInfo.userWon) : Boolean(matchData.userWon)
+  };
+  const existIdx = gameState.matchHistory.findIndex(m => m && (
+    (m.historyKey && m.historyKey === historyKey) ||
+    (isLeague && !m.isCupMatch && (!m.compKey || m.compKey === 'league') && m.week === entry.week)
+  ));
+  if (existIdx !== -1) {
+    gameState.matchHistory[existIdx] = { ...gameState.matchHistory[existIdx], ...entry };
+  } else {
+    gameState.matchHistory.push(entry);
+  }
+  return entry;
+}
+
+function getPlayerOfficialMatchStreaks(club = null, stateRef = null) {
+  const st = stateRef || (typeof gameState !== 'undefined' ? gameState : null);
+  const targetClub = club || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
+  const clubId = targetClub ? targetClub.id : null;
+  const history = Array.isArray(st && st.matchHistory) ? st.matchHistory : [];
+  const outcomes = [];
+  for (const m of history) {
+    if (!isOfficialMatchHistoryRecord(m)) continue;
+    const res = resolvePlayerMatchOutcome(m, clubId);
+    if (res) outcomes.push(res);
+  }
+  let winStreak = 0;
+  let lossStreak = 0;
+  let unbeatenStreak = 0;
+  for (let i = outcomes.length - 1; i >= 0; i--) {
+    const o = outcomes[i];
+    if (o === 'W') {
+      if (lossStreak === 0 && unbeatenStreak === (outcomes.length - 1 - i)) winStreak++;
+      if (lossStreak === 0) unbeatenStreak++;
+      else break;
+    } else if (o === 'D') {
+      if (winStreak > 0 || lossStreak > 0) break;
+      unbeatenStreak++;
+    } else {
+      if (winStreak === 0 && unbeatenStreak === 0) lossStreak++;
+      else break;
+    }
+  }
+  const recent5 = outcomes.slice(-5);
+  let recentPoints = 0;
+  for (const o of recent5) {
+    if (o === 'W') recentPoints += 3;
+    else if (o === 'D') recentPoints += 1;
+  }
+  return { winStreak, lossStreak, unbeatenStreak, recentPoints, sampleCount: outcomes.length };
+}
+
+function getPlayerRecentLossStreak(club) {
+  return getPlayerOfficialMatchStreaks(club).lossStreak;
 }
 
 function buildDramaConsultationEvent(club, preferredScenario = null) {
@@ -45683,16 +45773,32 @@ function maybeTriggerPostMatchPressConference(matchData) {
   const playerClub = getPlayerClub();
   if (!playerClub || gameState.isGameOver) return false;
 
-  const pcs = ensurePressConferenceState();
-  const isHome = Boolean((matchData.homeClub && matchData.homeClub.id === playerClub.id) || matchData.playerSide === 'home');
-  const myGoals = isHome ? (matchData.homeGoals ?? 0) : (matchData.awayGoals ?? 0);
-  const oppGoals = isHome ? (matchData.awayGoals ?? 0) : (matchData.homeGoals ?? 0);
-  const oppClub = isHome ? matchData.awayClub : matchData.homeClub;
+  const compType = String(matchData.compKey || matchData.compType || matchData.competition || '');
+  const roundKey = String(matchData.roundKey || matchData.roundLabel || matchData.compTitle || '').toUpperCase();
+  const isOfficialMatch = !matchData.isPreseason && !compType.toLowerCase().includes('preseason');
+  if (!isOfficialMatch) return false;
 
-  if (myGoals > oppGoals) {
+  const pcs = ensurePressConferenceState();
+  const isHome = Boolean((matchData.homeClub && matchData.homeClub.id === playerClub.id) || matchData.isPlayerHome || matchData.playerSide === 'home');
+  const homeVal = matchData.homeScore != null ? Number(matchData.homeScore) : (matchData.homeGoals != null ? Number(matchData.homeGoals) : 0);
+  const awayVal = matchData.awayScore != null ? Number(matchData.awayScore) : (matchData.awayGoals != null ? Number(matchData.awayGoals) : 0);
+  const myGoals = isHome ? homeVal : awayVal;
+  const oppGoals = isHome ? awayVal : homeVal;
+  const oppClub = isHome ? matchData.awayClub : matchData.homeClub;
+  const matchOutcome = typeof resolvePlayerMatchOutcome === 'function'
+    ? resolvePlayerMatchOutcome(matchData, playerClub.id)
+    : (myGoals > oppGoals ? 'W' : (myGoals < oppGoals ? 'L' : 'D'));
+
+  const syncedStreaks = typeof getPlayerOfficialMatchStreaks === 'function'
+    ? getPlayerOfficialMatchStreaks(playerClub)
+    : null;
+  if (syncedStreaks && syncedStreaks.sampleCount > 0) {
+    pcs.streakWin = syncedStreaks.winStreak;
+    pcs.streakLoss = syncedStreaks.lossStreak;
+  } else if (matchOutcome === 'W') {
     pcs.streakWin = (pcs.streakWin || 0) + 1;
     pcs.streakLoss = 0;
-  } else if (myGoals < oppGoals) {
+  } else if (matchOutcome === 'L') {
     pcs.streakLoss = (pcs.streakLoss || 0) + 1;
     pcs.streakWin = 0;
   } else {
@@ -45700,15 +45806,12 @@ function maybeTriggerPostMatchPressConference(matchData) {
     pcs.streakLoss = 0;
   }
 
-  const compType = matchData.compType || matchData.competition || '';
-  const roundKey = String(matchData.roundKey || matchData.roundLabel || '').toUpperCase();
-  const isOfficialMatch = !compType.includes('preseason');
-  const rivalInfo = (isOfficialMatch && oppClub && typeof getRivalryInfo === 'function')
+  const rivalInfo = (oppClub && typeof getRivalryInfo === 'function')
     ? getRivalryInfo(playerClub.id, oppClub.id)
     : null;
 
   if (rivalInfo && oppClub) {
-    const outcome = myGoals > oppGoals ? 'win' : (myGoals < oppGoals ? 'loss' : 'draw');
+    const outcome = matchOutcome === 'W' ? 'win' : (matchOutcome === 'L' ? 'loss' : 'draw');
     if (typeof recordRivalryMatchOutcome === 'function') {
       recordRivalryMatchOutcome(oppClub, rivalInfo, outcome, myGoals, oppGoals);
     }
@@ -45744,7 +45847,7 @@ function maybeTriggerPostMatchPressConference(matchData) {
   if (typeof appSettings !== 'undefined' && appSettings.pressConferenceEnabled === false) return false;
   if (typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason) return false;
 
-  if (myGoals > oppGoals && roundKey.includes('FINAL') && isOfficialMatch) {
+  if (matchOutcome === 'W' && (matchData.isTournamentFinal || roundKey.includes('FINAL')) && isOfficialMatch) {
     return maybeTriggerPressConference('post_match_milestone', {
       subType: 'cup_win',
       compCode: compType || 'cup',
@@ -45753,9 +45856,9 @@ function maybeTriggerPostMatchPressConference(matchData) {
     });
   }
 
-  if (rivalInfo && oppClub && myGoals !== oppGoals) {
+  if (rivalInfo && oppClub && (matchOutcome === 'W' || matchOutcome === 'L')) {
     return maybeTriggerPressConference('post_match_milestone', {
-      subType: myGoals > oppGoals ? 'derby_win' : 'derby_loss',
+      subType: matchOutcome === 'W' ? 'derby_win' : 'derby_loss',
       rivalKey: rivalInfo.key,
       rivalLabel: rivalInfo.label,
       oppName: oppClub.name || '宿敵クラブ',
@@ -45766,7 +45869,7 @@ function maybeTriggerPostMatchPressConference(matchData) {
   const standings = typeof getActivePlayerLeagueClubs === 'function' ? [...getActivePlayerLeagueClubs()] : [];
   standings.sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.gd || 0) - (a.gd || 0));
   const oppRankIdx = oppClub ? standings.findIndex(c => c && c.id === oppClub.id) : -1;
-  if (myGoals > oppGoals && oppRankIdx !== -1 && oppRankIdx < 4 && (gameState.currentWeek || 0) >= 5) {
+  if (matchOutcome === 'W' && oppRankIdx !== -1 && oppRankIdx < 4 && (gameState.currentWeek || 0) >= 5) {
     return maybeTriggerPressConference('post_match_milestone', {
       subType: 'upset_top',
       oppName: (oppClub && oppClub.name) || '上位クラブ',
