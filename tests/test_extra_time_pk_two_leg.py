@@ -1,3 +1,4 @@
+from pathlib import Path
 # -*- coding: utf-8 -*-
 import json
 import os
@@ -869,5 +870,11 @@ console.log(JSON.stringify({ recLeg1, recLeg2, recLeg2DrawPk }));
         self.assertEqual(res['recLeg2DrawPk']['pkNote'], ' (PK 5-3)')
 
 
+    def test_pk_shootout_summary_button_stays_pinned_right(self):
+        """PK戦時に左側スピードバーが非表示になっても、試合結果サマリーへボタンが右端固定されること"""
+        css = (Path(__file__).resolve().parent.parent / 'style.css').read_text(encoding='utf-8')
+        idx = css.index('.match-live-action-right {')
+        block = css[idx:idx + 220]
+        self.assertIn('margin-left: auto;', block)
 if __name__ == '__main__':
     unittest.main()

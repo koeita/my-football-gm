@@ -693,6 +693,10 @@ function saveGameToStorage(force = false, targetSlot = null) {
     const slimMatchRecord = (m, minimal = false) => {
       if (!m || typeof m !== 'object') return m;
       const out = { ...m };
+      if (out.homeClub && !out.homeId && out.homeClub.id) out.homeId = out.homeClub.id;
+      if (out.awayClub && !out.awayId && out.awayClub.id) out.awayId = out.awayClub.id;
+      if (out.homeClub && !out.homeName && out.homeClub.name) out.homeName = out.homeClub.name;
+      if (out.awayClub && !out.awayName && out.awayClub.name) out.awayName = out.awayClub.name;
       if ('homeClub' in out) delete out.homeClub;
       if ('awayClub' in out) delete out.awayClub;
       if (minimal && !out.isPlayerMatch) {

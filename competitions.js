@@ -56,7 +56,7 @@ const LEAGUE_ONE_CLUBS_DEFINITIONS = [
   { id: 'l1_18', name: 'クローリー R', shortName: 'CRR', city: 'クローリー', country: 'ENG', primaryColor: '#C8102E', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'circle', basePower: 59 },
   { id: 'l1_19', name: 'スティーヴニッジ R', shortName: 'SVR', city: 'スティーヴニッジ', country: 'ENG', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'stripes-horizontal', shape: 'shield', basePower: 60 },
   { id: 'l1_20', name: 'カーライル B', shortName: 'CLB', city: 'カーライル', country: 'ENG', primaryColor: '#0057B8', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 59 },
-  { id: 'l1_21', name: 'ポートヴェイル W', shortName: 'PVW', city: 'ストーク', country: 'ENG', primaryColor: '#FFFFFF', secondaryColor: '#111111', pattern: 'split-vertical', shape: 'shield', basePower: 59 },
+  { id: 'l1_21', name: 'ポートヴェイル W', shortName: 'PVW', city: 'ストーク・オン・トレント', country: 'ENG', primaryColor: '#FFFFFF', secondaryColor: '#111111', pattern: 'split-vertical', shape: 'shield', basePower: 59 },
   { id: 'l1_22', name: 'チェルトナム R', shortName: 'CHR', city: 'チェルトナム', country: 'ENG', primaryColor: '#D61E2A', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 58 },
   { id: 'l1_23', name: 'フリートウッド R', shortName: 'FWR', city: 'フリートウッド', country: 'ENG', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'split-vertical', shape: 'circle', basePower: 58 },
   { id: 'l1_24', name: 'ドンカスター R', shortName: 'DCR', city: 'ドンカスター', country: 'ENG', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'stripes-horizontal', shape: 'shield', basePower: 58 }

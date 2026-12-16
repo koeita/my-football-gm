@@ -290,5 +290,26 @@ class TestPhase1DramaAndSnsFeatures(unittest.TestCase):
         self.assertIn('generateSnsPosts(', self.main_js[skip_start:skip_end])
 
 
+    def test_london_derby_curated_and_single_source_rivalry(self):
+        """広域ロンドン・ダービーが主要対決に絞られ、evaluateSpecialFixtureContext と getRivalryInfo の数値が単一ソースで統一されていること"""
+        self.assertIn("const LONDON_DERBY_CLUB_IDS = [" + '\n' + "  'northlondon_a', 'london_fc', 'northlondon_w'" + '\n' + "];", self.data_js.replace('\r\n', '\n'))
+        self.assertIn("key: 'big_london_derby_ac'", self.data_js)
+        self.assertIn("key: 'big_london_derby_ct'", self.data_js)
+        self.assertIn("key: 'south_london_derby'", self.data_js)
+        self.assertIn("cityA !== 'ロンドン'", self.models_js)
+        ev_idx = self.main_js.index('function evaluateSpecialFixtureContext(')
+        ev_block = self.main_js[ev_idx:ev_idx + 1800]
+        self.assertIn('const rival = typeof getRivalryInfo === \'function\' ? getRivalryInfo(idA, idB) : null;', ev_block)
+        self.assertNotIn('attendanceBoost: 0.12', ev_block)
+    def test_tier1_english_derbies_and_stoke_city_consistency(self):
+        """Tier 1 有名ダービー8カードが DERBY_MATCHUPS に登録され、ストーク勢の city 表記が統一されていること"""
+        for key in ['m23_derby', 'roses_rivalry', 'east_midlands_derby', 'east_anglian_derby', 'nottingham_derby', 'potteries_derby', 'bristol_derby', 'west_lancashire_derby']:
+            self.assertIn(f"key: '{key}'", self.data_js)
+        comp_js = read_text('competitions.js')
+        self.assertIn("id: 'l1_21', name: 'ポートヴェイル W', shortName: 'PVW', city: 'ストーク・オン・トレント'", comp_js)
+    def test_tier2_lower_division_english_derbies(self):
+        """Tier 2 下部リーグ有名ダービー（7ペア）が DERBY_MATCHUPS に登録されていること"""
+        for key in ['wimbledon_mk_rivalry', 'cambridgeshire_derby', 'south_yorkshire_derby', 'south_yorkshire_derby_b', 'tees_wear_derby', 'lancashire_derby', 'cross_border_derby']:
+            self.assertIn(f"key: '{key}'", self.data_js)
 if __name__ == '__main__':
     unittest.main()

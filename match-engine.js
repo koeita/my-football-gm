@@ -3294,7 +3294,12 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
       playerHomeScorers = homeScorers;
       playerAwayScorers = awayScorers;
       if (!gameState.matchHistory) gameState.matchHistory = [];
-      const existIdx = gameState.matchHistory.findIndex(m => m.week === matchObj.week);
+      matchObj.compKey = matchObj.compKey || 'league';
+      matchObj.isLeagueMatch = true;
+      matchObj.historyKey = `league_w${matchObj.week}`;
+      if (matchObj.homeClub && !matchObj.homeId) matchObj.homeId = matchObj.homeClub.id;
+      if (matchObj.awayClub && !matchObj.awayId) matchObj.awayId = matchObj.awayClub.id;
+      const existIdx = gameState.matchHistory.findIndex(m => m && ((m.historyKey && m.historyKey === matchObj.historyKey) || (!m.isCupMatch && (!m.compKey || m.compKey === 'league') && m.week === matchObj.week)));
       if (existIdx !== -1) {
         gameState.matchHistory[existIdx] = matchObj;
       } else {

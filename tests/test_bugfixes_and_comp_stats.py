@@ -142,5 +142,18 @@ class TestBugfixesAndCompStats(unittest.TestCase):
         # #074: 引退相談モーダルに医務室画像が流用されていないこと
         ret_pos = main_js.index('function openRetirementConsultationModal(')
         self.assertNotIn('event_medical.webp', main_js[ret_pos:ret_pos + 1500])
+    def test_official_match_streaks_include_cups_and_pk_across_all_systems(self):
+        """公式戦ストリーク統一: カップ戦/PK/2レグを含む全公式戦をmatchHistoryに記録し、連敗モーダル・オフィス秘書・SNS・記者会見の不整合を防ぐこと"""
+        with open(os.path.join(ROOT_DIR, 'main.js'), 'r', encoding='utf-8') as f:
+            main_js = f.read()
+        with open(os.path.join(ROOT_DIR, 'storage.js'), 'r', encoding='utf-8') as f:
+            storage_js = f.read()
+        self.assertIn('function resolvePlayerMatchOutcome(', main_js)
+        self.assertIn('function recordOfficialPlayerMatchHistory(', main_js)
+        self.assertIn('function getPlayerOfficialMatchStreaks(', main_js)
+        self.assertIn('recordOfficialPlayerMatchHistory(matchData, playerClub,', main_js)
+        self.assertIn('return getPlayerOfficialMatchStreaks(club).lossStreak;', main_js)
+        self.assertIn('matchData.homeScore != null', main_js)
+        self.assertIn('if (out.homeClub && !out.homeId && out.homeClub.id) out.homeId = out.homeClub.id;', storage_js)
 if __name__ == '__main__':
     unittest.main()

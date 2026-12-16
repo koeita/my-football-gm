@@ -3276,14 +3276,26 @@ const SECRETARIES_DATABASE = [
 // ==========================================================================
 // ダービーマッチ・因縁カード定義 & SNSアカウント辞書
 // ==========================================================================
+// ロンドン主要ビッグ3（広域ロンドン・ダービーの自動フォールバック対象を主要対決に限定）
 const LONDON_DERBY_CLUB_IDS = [
-  'northlondon_a', 'london_fc', 'northlondon_w', 'southlondon_p',
-  'westlondon_c', 'westlondon_b', 'c01', 'c15', 'c17', 'c22'
+  'northlondon_a', 'london_fc', 'northlondon_w'
 ];
+
+const DEFAULT_LONDON_DERBY_META = {
+  label: 'ロンドン・ダービー',
+  kind: 'derby',
+  theme: 'crimson',
+  attendanceBoost: 0.16,
+  fanWinMult: 1.8
+};
 
 const DERBY_MATCHUPS = [
   { a: 'manchester_b', b: 'manchester_r', key: 'manchester_derby', label: 'マンチェスター・ダービー', kind: 'derby', theme: 'gold', attendanceBoost: 0.16, fanWinMult: 1.8 },
   { a: 'northlondon_a', b: 'northlondon_w', key: 'north_london_derby', label: 'ノースロンドン・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.18, fanWinMult: 2.0 },
+  { a: 'northlondon_a', b: 'london_fc', key: 'big_london_derby_ac', label: 'ロンドン・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
+  { a: 'london_fc', b: 'northlondon_w', key: 'big_london_derby_ct', label: 'ロンドン・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
+  { a: 'northlondon_w', b: 'c01', key: 'london_derby_tw', label: 'ロンドン・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 },
+  { a: 'southlondon_p', b: 'c15', key: 'south_london_derby', label: 'サウスロンドン・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.15, fanWinMult: 1.7 },
   { a: 'liverpool_b', b: 'merseyside_b', key: 'merseyside_derby', label: 'マージーサイド・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
   { a: 'manchester_r', b: 'liverpool_b', key: 'northwest_classic', label: 'ノースウェスト・クラシック', kind: 'classic', theme: 'gold', attendanceBoost: 0.16, fanWinMult: 1.8 },
   { a: 'newcastle_u', b: 'sunderland_a', key: 'tyne_wear_derby', label: 'タイン・ウェア・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
@@ -3297,7 +3309,22 @@ const DERBY_MATCHUPS = [
   { a: 'c13', b: 'c14', key: 'south_wales_derby', label: 'サウスウェールズ・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
   { a: 'c01', b: 'c15', key: 'east_south_london_derby', label: 'ドックヤーズ・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.17, fanWinMult: 1.9 },
   { a: 'c07', b: 'c02', key: 'black_country_derby', label: 'ブラックカントリー・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
-  { a: 'c03', b: 'c16', key: 'east_lancashire_derby', label: 'イーストランカシャー・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.15, fanWinMult: 1.7 }
+  { a: 'c03', b: 'c16', key: 'east_lancashire_derby', label: 'イーストランカシャー・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.15, fanWinMult: 1.7 },
+  { a: 'southlondon_p', b: 'brighton_g', key: 'm23_derby', label: 'M23ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.15, fanWinMult: 1.7 },
+  { a: 'manchester_r', b: 'leeds_u', key: 'roses_rivalry', label: 'ローズ・ライバルリー', kind: 'classic', theme: 'gold', attendanceBoost: 0.16, fanWinMult: 1.8 },
+  { a: 'nottingham_r', b: 'c19', key: 'east_midlands_derby', label: 'イースト・ミッドランズ・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
+  { a: 'ipswich_t', b: 'c08', key: 'east_anglian_derby', label: 'イースト・アングリア・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
+  { a: 'nottingham_r', b: 'l2_05', key: 'nottingham_derby', label: 'ノッティンガム・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 },
+  { a: 'c12', b: 'l1_21', key: 'potteries_derby', label: 'ポッタリーズ・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.15, fanWinMult: 1.7 },
+  { a: 'c11', b: 'l1_15', key: 'bristol_derby', label: 'ブリストル・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.15, fanWinMult: 1.7 },
+  { a: 'c10', b: 'l1_03', key: 'west_lancashire_derby', label: 'ウェスト・ランカシャー・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.15, fanWinMult: 1.7 },
+  { a: 'l2_04', b: 'l2_02', key: 'wimbledon_mk_rivalry', label: 'ウィンブルドン因縁戦', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
+  { a: 'l1_01', b: 'l1_16', key: 'cambridgeshire_derby', label: 'ケンブリッジシャー・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 },
+  { a: 'c05', b: 'l1_02', key: 'south_yorkshire_derby', label: 'サウス・ヨークシャー・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 },
+  { a: 'c05', b: 'l1_10', key: 'south_yorkshire_derby_b', label: 'サウス・ヨークシャー・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 },
+  { a: 'sunderland_a', b: 'c06', key: 'tees_wear_derby', label: 'ティーズ・ウェア・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 },
+  { a: 'c23', b: 'l1_06', key: 'lancashire_derby', label: 'ランカシャー・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 },
+  { a: 'c21', b: 'l1_13', key: 'cross_border_derby', label: 'クロスボーダー・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 }
 ];
 
 // 欧州・南米・各国の宿敵（禁断の移籍）クラブ名ペア定義（イングランドは上記 DERBY_MATCHUPS とも自動連携）
