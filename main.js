@@ -40579,32 +40579,15 @@ function evaluateSpecialFixtureContext(homeClub, awayClub, matchInfo = null) {
     };
   }
 
-  const matchups = typeof DERBY_MATCHUPS !== 'undefined' && Array.isArray(DERBY_MATCHUPS) ? DERBY_MATCHUPS : [];
-  for (const d of matchups) {
-    if ((d.a === idA && d.b === idB) || (d.a === idB && d.b === idA)) {
-      return {
-        key: `s${seasonNum}_w${weekNum}_${d.key}_${idA}_${idB}`,
-        kind: d.kind || 'derby',
-        label: d.label,
-        theme: d.theme || 'gold',
-        attendanceBoost: d.attendanceBoost || 0.15,
-        fanWinMult: d.fanWinMult || 1.8,
-        homeStar,
-        awayStar,
-        h2hText
-      };
-    }
-  }
-
-  const londonIds = typeof LONDON_DERBY_CLUB_IDS !== 'undefined' && Array.isArray(LONDON_DERBY_CLUB_IDS) ? LONDON_DERBY_CLUB_IDS : [];
-  if (londonIds.includes(idA) && londonIds.includes(idB)) {
+  const rival = typeof getRivalryInfo === 'function' ? getRivalryInfo(idA, idB) : null;
+  if (rival) {
     return {
-      key: `s${seasonNum}_w${weekNum}_london_${idA}_${idB}`,
-      kind: 'derby',
-      label: 'ロンドン・ダービー',
-      theme: 'green',
-      attendanceBoost: 0.12,
-      fanWinMult: 1.5,
+      key: `s${seasonNum}_w${weekNum}_${rival.key}_${idA}_${idB}`,
+      kind: rival.kind || 'derby',
+      label: rival.label,
+      theme: rival.theme || 'gold',
+      attendanceBoost: rival.attendanceBoost || 0.15,
+      fanWinMult: rival.fanWinMult || 1.8,
       homeStar,
       awayStar,
       h2hText
@@ -46216,13 +46199,16 @@ function getRivalryInfo(clubIdA, clubIdB) {
   }
   const londonIds = (typeof LONDON_DERBY_CLUB_IDS !== 'undefined' && Array.isArray(LONDON_DERBY_CLUB_IDS)) ? LONDON_DERBY_CLUB_IDS : [];
   if (londonIds.includes(clubIdA) && londonIds.includes(clubIdB)) {
+    const meta = (typeof DEFAULT_LONDON_DERBY_META !== 'undefined' && DEFAULT_LONDON_DERBY_META)
+      ? DEFAULT_LONDON_DERBY_META
+      : { label: 'ロンドン・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 };
     return {
       key: `london_derby_${[clubIdA, clubIdB].sort().join('_')}`,
-      label: 'ロンドン・ダービー',
-      kind: 'derby',
-      theme: 'crimson',
-      attendanceBoost: 0.14,
-      fanWinMult: 1.6
+      label: meta.label,
+      kind: meta.kind,
+      theme: meta.theme,
+      attendanceBoost: meta.attendanceBoost,
+      fanWinMult: meta.fanWinMult
     };
   }
   return null;

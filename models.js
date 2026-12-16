@@ -5827,10 +5827,11 @@ function isLocalDerbyMatch(clubA, clubB) {
   }
   const londonIds = typeof LONDON_DERBY_CLUB_IDS !== 'undefined' && Array.isArray(LONDON_DERBY_CLUB_IDS) ? LONDON_DERBY_CLUB_IDS : [];
   if (londonIds.includes(clubA.id) && londonIds.includes(clubB.id)) return true;
-  if (clubA.city && clubB.city && String(clubA.city).trim() === String(clubB.city).trim()) return true;
+  const cityA = clubA.city ? String(clubA.city).trim() : '';
+  const cityB = clubB.city ? String(clubB.city).trim() : '';
+  if (cityA && cityB && cityA === cityB && cityA !== 'ロンドン') return true;
   const extractMetro = (nameStr) => {
     const s = String(nameStr || '');
-    if (s.includes('ロンドン') || s.includes('チェルシー') || s.includes('アーセナル') || s.includes('トッテナム') || s.includes('ウェストハム') || s.includes('クリスタルパレス') || s.includes('フラム') || s.includes('ブレントフォード')) return 'ロンドン';
     if (s.includes('マンチェスター')) return 'マンチェスター';
     if (s.includes('リヴァプール') || s.includes('エヴァートン')) return 'マージーサイド';
     if (s.includes('バーミンガム') || s.includes('アストンヴィラ')) return 'ウェストミッドランズ';
