@@ -13937,7 +13937,7 @@ button.hidden,
 
 .bench-sub-item.reserve-node:not(.dragging) {
   border: 1px dashed rgba(255, 255, 255, 0.22) !important;
-  opacity: 0.9;
+  opacity: 1;
   background-color: rgba(18, 22, 26, 0.85) !important;
 }
 
@@ -14369,9 +14369,9 @@ button.hidden,
 
   body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-reserves-box .pitch-sub-title {
     display: block !important;
-    font-size: 10px !important;
+    font-size: 10.5px !important;
     font-weight: 700 !important;
-    color: var(--text-muted, #8b949e) !important;
+    color: var(--accent-green, #2ecc71) !important;
   }
 
   body[data-active-tab="roster"][data-roster-subtab="board"] .empty-reserve-slot {
@@ -37235,19 +37235,11 @@ body::-webkit-scrollbar,
   background: transparent !important;
 }
 
-#tactical-board-panel.is-fotmob-board .pitch-reserves-box .pitch-sub-header {
-  border-left-color: var(--text-muted) !important;
-}
-
 #tactical-board-panel.is-fotmob-board .pitch-sub-title {
   font-size: 13px !important;
   font-weight: 700 !important;
   color: var(--text-main) !important;
   letter-spacing: 0.02em;
-}
-
-#tactical-board-panel.is-fotmob-board .pitch-reserves-box .pitch-sub-title {
-  color: var(--text-muted) !important;
 }
 
 #tactical-board-panel.is-fotmob-board #pitch-bench-list,
@@ -37293,14 +37285,6 @@ body::-webkit-scrollbar,
 
 #tactical-board-panel.is-fotmob-board .tb-bench-grid-node:hover .cd-node-avatar-wrap {
   transform: scale(1.06);
-}
-
-#tactical-board-panel.is-fotmob-board .tb-bench-grid-node.is-reserve {
-  opacity: 0.8;
-}
-
-#tactical-board-panel.is-fotmob-board .tb-bench-grid-node.is-reserve:hover {
-  opacity: 1;
 }
 
 #tactical-board-panel.is-fotmob-board .tb-bench-grid-node .cd-node-label {
