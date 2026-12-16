@@ -24230,8 +24230,11 @@ function getPlayableD1IntroClubDefinitions(countryCode = 'ENG') {
     if (power >= 74) { targetRank = 2; targetLabel = '優勝・ECT圏'; tier = `${cc}-D1 優勝候補`; }
     else if (power >= 68) { targetRank = 6; targetLabel = '6位以内(欧州圏)'; tier = `${cc}-D1 上位陣`; }
     else if (power >= 63) { targetRank = 12; targetLabel = '12位以内(中位)'; tier = `${cc}-D1 中堅`; }
-    const initialFunds = Math.round(Math.max(12000, (power - 54) * 3200 + (power >= 77 ? 25000 : 0)));
-    const supporters = Math.round(Math.max(25000, (power - 52) * 14000 + (power >= 77 ? 150000 : 0)));
+    const econ = typeof estimateCountryClubInitialEconomy === 'function'
+      ? estimateCountryClubInitialEconomy(cc, 'd1', power)
+      : { initialFunds: 95000, supporters: 25000 };
+    const initialFunds = econ.initialFunds;
+    const supporters = econ.supporters;
     return {
       ...c,
       country: cc,
@@ -24311,6 +24314,28 @@ function getLowerDivisionIntroClubDefinitions(divKey = 'd2', countryCode = null)
         targetLabel = '12位以内';
         tier = `${code} 中堅`;
       }
+    } else if (cc !== 'ENG') {
+      // 他国D2 (basePower 49〜58): 自動昇格 1-2位 / PO圏 (GER・FRAは3位入れ替え戦、ESP・ITAは3-6位PO)
+      const d2Cfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(cc) : null;
+      const isRelPoD2 = Boolean(d2Cfg && d2Cfg.relegationPlayoff);
+      targetRank = isRelPoD2 ? 15 : 17;
+      targetLabel = `${targetRank}位以内(上位定着)`;
+      if (power >= 57) {
+        category = 'title_ucl';
+        targetRank = 2;
+        targetLabel = '2位以内(自動昇格)';
+        tier = `${code} 昇格候補`;
+      } else if (power >= 55) {
+        category = 'euro_race';
+        targetRank = isRelPoD2 ? 3 : 6;
+        targetLabel = isRelPoD2 ? '3位以内(入れ替え戦)' : '6位以内(PO圏)';
+        tier = `${code} 上位陣`;
+      } else if (power >= 52) {
+        category = 'mid_table';
+        targetRank = isRelPoD2 ? 10 : 12;
+        targetLabel = `${targetRank}位以内`;
+        tier = `${code} 中堅`;
+      }
     } else {
       // ENG-D2: 自動昇格 1-2位 / 昇格PO 3-8位(6チーム制) / 自動降格 22-24位
       if (power >= 73) {
@@ -24331,16 +24356,11 @@ function getLowerDivisionIntroClubDefinitions(divKey = 'd2', countryCode = null)
       }
     }
 
-    const initialFunds = key === 'd4'
-      ? Math.round((2000 + Math.max(0, power - 50) * 350) / 100) * 100
-      : (key === 'd3'
-        ? Math.round((4500 + Math.max(0, power - 58) * 750) / 250) * 250
-        : Math.round((20000 + Math.max(0, power - 66) * 2800) / 500) * 500);
-    const supporters = key === 'd4'
-      ? Math.round((2200 + Math.max(0, power - 50) * 380) / 100) * 100
-      : (key === 'd3'
-        ? Math.round((4800 + Math.max(0, power - 58) * 650) / 250) * 250
-        : Math.round((10500 + Math.max(0, power - 66) * 1125) / 500) * 500);
+    const lowerEcon = typeof estimateCountryClubInitialEconomy === 'function'
+      ? estimateCountryClubInitialEconomy(cc, key, power)
+      : { initialFunds: 20000, supporters: 10500 };
+    const initialFunds = lowerEcon.initialFunds;
+    const supporters = lowerEcon.supporters;
 
     const emblem = (typeof CLUB_EMBLEM_MAP !== 'undefined' && CLUB_EMBLEM_MAP[c.id])
       ? CLUB_EMBLEM_MAP[c.id]

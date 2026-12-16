@@ -3501,6 +3501,54 @@ function getYouthScoutRegionsList(countryCode = null) {
   if (typeof YOUTH_SCOUT_REGIONS === 'undefined' || !YOUTH_SCOUT_REGIONS) return [];
   return Object.keys(YOUTH_SCOUT_REGIONS).map(id => getYouthScoutRegionDef(id, countryCode)).filter(Boolean);
 }
+function estimateCountryClubInitialEconomy(countryCode, divKey, basePower) {
+  const cc = String(countryCode || 'ENG').toUpperCase();
+  const dk = String(divKey || 'd1').toLowerCase();
+  const power = Number(basePower || (dk === 'd1' ? 64 : 54));
+
+  if (dk === 'd1') {
+    // ENG-D1 (£94M〜£298M) を基準に、中下位は国別放映権係数、上位〜メガは欧州商業収入で0.98まで滑らかに収束
+    const engBase = power <= 67
+      ? (94000 + Math.max(0, power - 59) * 6800)
+      : (power <= 76
+        ? (148400 + (power - 67) * 16500)
+        : (297000 + (power - 76) * 10000));
+    const countryBaseMult = { ENG: 1.00, GER: 0.82, ESP: 0.80, ITA: 0.78, FRA: 0.72 }[cc] ?? 0.80;
+    const topT = Math.pow(Math.max(0, Math.min(1, (power - 68) / 10)), 1.35);
+    const mult = cc === 'ENG' ? 1.0 : (countryBaseMult + (0.98 - countryBaseMult) * topT);
+    const initialFunds = Math.round((engBase * mult) / 500) * 500;
+    const supporters = Math.round((19000 + Math.max(0, power - 59) * 1350 + (power >= 77 ? 1500 : 0)) / 500) * 500;
+    return { initialFunds, supporters };
+  }
+
+  if (cc !== 'ENG' && dk === 'd2') {
+    // 非ENG 2部 (basePower 49〜58) 向けバランス型初期資金・基礎ファン数
+    const d2Base = 17500 + Math.max(0, power - 49) * 2650;
+    const d2Mult = { GER: 0.82, ESP: 0.80, ITA: 0.78, FRA: 0.74 }[cc] ?? 0.78;
+    const initialFunds = Math.round((d2Base * d2Mult) / 500) * 500;
+    const supporters = Math.round((9500 + Math.max(0, power - 49) * 1100) / 500) * 500;
+    return { initialFunds, supporters };
+  }
+
+  // ENG 下部リーグ（既存式を維持）
+  if (dk === 'd4') {
+    return {
+      initialFunds: Math.round((2000 + Math.max(0, power - 50) * 350) / 100) * 100,
+      supporters: Math.round((2200 + Math.max(0, power - 50) * 380) / 100) * 100
+    };
+  }
+  if (dk === 'd3') {
+    return {
+      initialFunds: Math.round((4500 + Math.max(0, power - 58) * 750) / 250) * 250,
+      supporters: Math.round((4800 + Math.max(0, power - 58) * 650) / 250) * 250
+    };
+  }
+  return {
+    initialFunds: Math.round((20000 + Math.max(0, power - 66) * 2800) / 500) * 500,
+    supporters: Math.round((10500 + Math.max(0, power - 66) * 1125) / 500) * 500
+  };
+}
+
 if (typeof window !== 'undefined') {
   window.COUNTRY_LEAGUE_CONFIGS = COUNTRY_LEAGUE_CONFIGS;
   window.getActiveCountry = getActiveCountry;
@@ -3508,6 +3556,7 @@ if (typeof window !== 'undefined') {
   window.getActiveHomeNationality = getActiveHomeNationality;
   window.getYouthScoutRegionDef = getYouthScoutRegionDef;
   window.getYouthScoutRegionsList = getYouthScoutRegionsList;
+  window.estimateCountryClubInitialEconomy = estimateCountryClubInitialEconomy;
 }
 
 // ロンドン主要ビッグ3（広域ロンドン・ダービーの自動フォールバック対象を主要対決に限定）

@@ -1104,17 +1104,18 @@ function initLowerDivisionLeague(divKey, compKey, defs, name, shortName, fullRos
     ? Boolean(fullRosterOverride)
     : (divKey === 'd2' ? (playerDiv === 'd1' || playerDiv === 'd2') : (playerDiv === divKey));
 
+  const activeCCForLower = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
   const initLightClubFields = (c) => {
     const rawTeamOvr = typeof c.basePower === 'number' ? c.basePower : (divKey === 'd4' ? 53 : (divKey === 'd3' ? 61 : 68));
+    const clubCC = c.country || activeCCForLower;
+    const econ = typeof estimateCountryClubInitialEconomy === 'function'
+      ? estimateCountryClubInitialEconomy(clubCC, divKey, rawTeamOvr)
+      : null;
     if (typeof c.funds !== 'number') {
-      c.funds = divKey === 'd4' ? Math.round((2000 + Math.max(0, rawTeamOvr - 50) * 350) / 100) * 100
-        : (divKey === 'd3' ? Math.round((4500 + Math.max(0, rawTeamOvr - 58) * 750) / 250) * 250
-          : Math.round((20000 + Math.max(0, rawTeamOvr - 66) * 2800) / 500) * 500);
+      c.funds = econ ? econ.initialFunds : 20000;
     }
     if (typeof c.supporters !== 'number') {
-      c.supporters = divKey === 'd4' ? Math.round((2200 + Math.max(0, rawTeamOvr - 50) * 380) / 100) * 100
-        : (divKey === 'd3' ? Math.round((4800 + Math.max(0, rawTeamOvr - 58) * 650) / 250) * 250
-          : Math.round((10500 + Math.max(0, rawTeamOvr - 66) * 1125) / 500) * 500);
+      c.supporters = econ ? econ.supporters : 10500;
     }
     if (typeof c.boardConfidence !== 'number') c.boardConfidence = 75;
     return c;
