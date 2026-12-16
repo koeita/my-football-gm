@@ -1174,6 +1174,36 @@ function getFootShortText(player) {
  * OVR・年齢・残り契約年数・成績実績（任意）から市場価値（£k単位）を算出するコアロジック
  * 学習済み統計モデル（MARKET_VALUE_MODEL）が存在する場合は実測OVRカーブ・年齢倍率・ポジション倍率を参照する
  */
+/**
+ * 本ゲームのOVR分布（1部中堅68〜72・強豪78〜82・2部60〜66）を
+ * 学習元統計モデル（MARKET_VALUE_MODEL）のOVRスケールへ非線形マッピングする
+ */
+function mapGameOvrToMarketLookupOvr(gameOvr) {
+  const anchors = [
+    [50, 55.0],
+    [55, 61.0],
+    [60, 66.5],
+    [65, 72.0],
+    [70, 76.5],
+    [75, 80.0],
+    [80, 83.5],
+    [85, 87.0],
+    [90, 90.5],
+    [94, 94.0]
+  ];
+  if (gameOvr <= anchors[0][0]) return anchors[0][1] - (anchors[0][0] - gameOvr);
+  if (gameOvr >= anchors[anchors.length - 1][0]) return gameOvr;
+  for (let i = 0; i < anchors.length - 1; i++) {
+    const [x0, y0] = anchors[i];
+    const [x1, y1] = anchors[i + 1];
+    if (gameOvr >= x0 && gameOvr <= x1) {
+      const t = (gameOvr - x0) / (x1 - x0);
+      return y0 + (y1 - y0) * t;
+    }
+  }
+  return gameOvr;
+}
+
 function calculateMarketValueFromOvrAndAge(ovr, age = 25, contractYears = 2, perfStats = null) {
   const safeOvr = (typeof ovr === 'number' && !Number.isNaN(ovr)) ? ovr : 70;
   const safeAge = (typeof age === 'number' && !Number.isNaN(age)) ? age : 25;
@@ -1192,36 +1222,37 @@ function calculateMarketValueFromOvrAndAge(ovr, age = 25, contractYears = 2, per
   };
   const detailPos = resolveDetailPosForMV(rawPos);
   const mvModel = (typeof MARKET_VALUE_MODEL !== 'undefined' && MARKET_VALUE_MODEL) ? MARKET_VALUE_MODEL : null;
+  const lookupOvr = mapGameOvrToMarketLookupOvr(safeOvr);
 
   let baseVal = 0;
   if (mvModel && mvModel.baseValueByOvr) {
-    const clampedOvr = clamp(safeOvr, 50, 95);
+    const clampedOvr = clamp(lookupOvr, 50, 95);
     const lo = Math.floor(clampedOvr);
     const hi = Math.min(94, Math.ceil(clampedOvr));
     const vLo = Number(mvModel.baseValueByOvr[String(Math.min(94, lo))]) || 300;
     const vHi = Number(mvModel.baseValueByOvr[String(hi)]) || vLo;
     const frac = clampedOvr - lo;
     baseVal = vLo + (vHi - vLo) * frac;
-    if (safeOvr > 94) {
-      baseVal *= Math.pow(1.08, Math.min(4, safeOvr - 94));
+    if (lookupOvr > 94) {
+      baseVal *= Math.pow(1.08, Math.min(4, lookupOvr - 94));
     }
   } else {
-    if (safeOvr < 60) {
-      baseVal = 200 + Math.max(0, safeOvr - 50) * 25;
-    } else if (safeOvr <= 64) {
-      baseVal = 450 + ((safeOvr - 60) / 4) * 750;
-    } else if (safeOvr <= 69) {
-      baseVal = 1300 + ((safeOvr - 65) / 4) * 1500;
-    } else if (safeOvr <= 74) {
-      baseVal = 3000 + ((safeOvr - 70) / 4) * 6000;
-    } else if (safeOvr <= 79) {
-      baseVal = 10500 + ((safeOvr - 75) / 4) * 11500;
-    } else if (safeOvr <= 84) {
-      baseVal = 24000 + ((safeOvr - 80) / 4) * 22000;
-    } else if (safeOvr <= 87) {
-      baseVal = 50000 + ((safeOvr - 85) / 2) * 26000;
+    if (lookupOvr < 60) {
+      baseVal = 200 + Math.max(0, lookupOvr - 50) * 25;
+    } else if (lookupOvr <= 64) {
+      baseVal = 450 + ((lookupOvr - 60) / 4) * 750;
+    } else if (lookupOvr <= 69) {
+      baseVal = 1300 + ((lookupOvr - 65) / 4) * 1500;
+    } else if (lookupOvr <= 74) {
+      baseVal = 3000 + ((lookupOvr - 70) / 4) * 6000;
+    } else if (lookupOvr <= 79) {
+      baseVal = 10500 + ((lookupOvr - 75) / 4) * 11500;
+    } else if (lookupOvr <= 84) {
+      baseVal = 24000 + ((lookupOvr - 80) / 4) * 22000;
+    } else if (lookupOvr <= 87) {
+      baseVal = 50000 + ((lookupOvr - 85) / 2) * 26000;
     } else {
-      baseVal = 84000 + (Math.min(7, safeOvr - 88) / 7) * 61000;
+      baseVal = 84000 + (Math.min(7, lookupOvr - 88) / 7) * 61000;
     }
   }
 
