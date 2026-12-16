@@ -14,20 +14,20 @@
 
 ---
 
-### `[要確認]` 誤検知・仕様確認候補（自動修正対象外：14件）
-* `[要確認・誤検知]` **#091** `storage.js:1214` — `managerDelegationEnabled = true` 強制上書き（`main.js:9`・`test_balance_and_tactics.py:73` で常時ONが仕様としてテスト固定済み）。
-* `[要確認・誤検知]` **#109** `main.js:905-908` — `showToast` の `info`/`success` 抑止（`test_secretary_inbox_news_wishes.py:132-136` で意図的仕様としてテスト固定済み）。
-* `[要確認・誤検知]` **#050 / #097** `main.js:10163`, `storage.js:962` — `'レアルマドリード W'` 表記（`data.js:1524` の正規定義名と一致）。
-* `[要確認・仕様確認]` **#018** `main.js:3263` — `startSkipRun` の `!toSeasonEnd` による開幕前必須設定バイパス（高速消化・テスト用途の意図的除外か要確認）。
-* `[要確認・仕様確認]` **#028** `main.js:2814-2816, 2833` — `detectSkipStopReason` の `pendingBoardCrisis` 無条件停止（設定OFFでも必須停止とする仕様か、L2833のデッドコード削除のみでよいか要確認）。
-* `[要確認・仕様確認]` **#046** `main.js:9610, 9640` — 分割払い購入時に相手CPUへ全額即時加算（CPU側の分割受取管理を省略した簡略化仕様か要確認）。
-* `[要確認・デザイン判断]` **#074** `main.js:4432, 46315` — ユース覚醒・引退相談モーダルの `event_medical.webp` 流用（専用画像を作るか非表示にするか判断要）。
-* `[要確認・仕様確認]` **#075** `main.js:11927-11929, 11831` — `demotePlayerToYouth` 空スタブとエラー文言の旧仕様残存（文言のみ修正するかスタブごと撤去するか要確認）。
-* `[要確認・仕様確認]` **#086** `main.js:12348, 39546-39549` — 施設改修費・スタジアム建設費の月次台帳別枠計上（現状は「その他収支」に自動集計され資金計算自体は整合）。
-* `[要確認・影響ほぼゼロ]` **#031** `main.js:515-525` — `generateSeasonCalendar` 単独呼び出し時の未同期（実運用では直後の `injectCupMatchesIntoCalendar` で必ず再同期される）。
-* `[要確認・影響ほぼゼロ]` **#072** `models.js:4223` — `computeStatGrowth` で `isPlayerClub === true` 時に `getPlayerClub()` を直接参照（現状の全経路で実害なし）。
-* `[要確認・影響ほぼゼロ]` **#098** `storage.js:495-523, 782-788` — `youthScoutReports` の未圧縮保存（最大12名のみで破損なし）。
-* `[要確認・影響ほぼゼロ]` **#114** `main.js:22565-22573` — `openPlayerProfileModal` の `[data-switch-profile-tab]` スコープ（現状は毎回再生成領域内のみのため実害なし）。
+### `[要確認]` 誤検知・仕様確認候補（14件：3件対応済・11件仕様維持で全件クローズ）
+* `[クローズ・誤検知]` **#091** `storage.js:1214` — `managerDelegationEnabled = true` 強制上書き（`main.js:9`・`test_balance_and_tactics.py:73` で常時ONが仕様としてテスト固定済み）。
+* `[クローズ・誤検知]` **#109** `main.js:905-908` — `showToast` の `info`/`success` 抑止（`test_secretary_inbox_news_wishes.py:132-136` で意図的仕様としてテスト固定済み）。
+* `[クローズ・誤検知]` **#050 / #097** `main.js:10163`, `storage.js:962` — `'レアルマドリード W'` 表記（`data.js:1524` の正規定義名と一致）。
+* `[クローズ・仕様維持]` **#018** `main.js:3263` — `startSkipRun` の `!toSeasonEnd` による開幕前必須設定バイパス（高速消化・テスト用途の意図的除外か要確認）。
+* `[対応済]` **#028** `main.js:2837-2865` — 理事会危機の無条件停止仕様を維持し、到達不能だった L2858-2860 のデッドコードを削除。
+* `[クローズ・仕様維持]` **#046** `main.js:9610, 9640` — 分割払い購入時に相手CPUへ全額即時加算（CPU側の分割受取管理を省略した簡略化仕様か要確認）。
+* `[対応済]` **#074** `main.js:4498, 46586` — ユース覚醒・引退相談モーダルから医務室画像（`event_medical.webp`）の流用を撤去。
+* `[対応済]` **#075** `main.js:12008` — 満杯時トースト文言から廃止済みの「またはU-21へ派遣」を削除（空スタブ `demotePlayerToYouth` は安全網として維持）。
+* `[クローズ・仕様維持]` **#086** `main.js:12348, 39546-39549` — 施設改修費・スタジアム建設費の月次台帳別枠計上（現状は「その他収支」に自動集計され資金計算自体は整合）。
+* `[クローズ・仕様維持]` **#031** `main.js:515-525` — `generateSeasonCalendar` 単独呼び出し時の未同期（実運用では直後の `injectCupMatchesIntoCalendar` で必ず再同期される）。
+* `[クローズ・仕様維持]` **#072** `models.js:4223` — `computeStatGrowth` で `isPlayerClub === true` 時に `getPlayerClub()` を直接参照（現状の全経路で実害なし）。
+* `[クローズ・仕様維持]` **#098** `storage.js:495-523, 782-788` — `youthScoutReports` の未圧縮保存（最大12名のみで破損なし）。
+* `[クローズ・仕様維持]` **#114** `main.js:22565-22573` — `openPlayerProfileModal` の `[data-switch-profile-tab]` スコープ（現状は毎回再生成領域内のみのため実害なし）。
 
 ---
 

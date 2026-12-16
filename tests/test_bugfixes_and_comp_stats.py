@@ -128,5 +128,19 @@ class TestBugfixesAndCompStats(unittest.TestCase):
         cd_block = main_js[cd_start:cd_start + 2200]
         self.assertIn('gameState.incomingTransferOffer = null;', cd_block)
         self.assertIn('triggerPlayerDepartureCinematic(', cd_block)
+    def test_audit_review_items_028_074_075_cleanup(self):
+        """BUG_AUDIT 要確認クローズ (#028・#074・#075): デッドコード削除・ユース覚醒/引退相談の医務室画像撤去・旧U-21派遣文言削除を検証"""
+        with open(os.path.join(ROOT_DIR, 'main.js'), 'r', encoding='utf-8') as f:
+            main_js = f.read()
+        # #028: detectSkipStopReason の到達不能デッドコードが存在しないこと
+        skip_pos = main_js.index('function detectSkipStopReason(')
+        skip_block = main_js[skip_pos:skip_pos + 1200]
+        self.assertIn("return '理事会からの解任通告';", skip_block)
+        self.assertNotIn("return '取締役会からの警告';", skip_block)
+        # #075: 満杯時トーストに旧「U-21へ派遣」文言が残っていないこと
+        self.assertNotIn('U-21へ派遣してください', main_js)
+        # #074: 引退相談モーダルに医務室画像が流用されていないこと
+        ret_pos = main_js.index('function openRetirementConsultationModal(')
+        self.assertNotIn('event_medical.webp', main_js[ret_pos:ret_pos + 1500])
 if __name__ == '__main__':
     unittest.main()
