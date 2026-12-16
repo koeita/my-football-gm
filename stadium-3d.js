@@ -1056,20 +1056,7 @@ const Stadium3DViewer = (() => {
             obj.userData.isSharedGlbGeoOnly = true;
           } else if (mn === 'Mat_Seats') {
             const clonedMat = obj.material.clone();
-            if (isMatchMode) {
-              const kitsOpt = (opts && opts.kits) || {};
-              const awayColHex = parseSafeColor(kitsOpt.away && kitsOpt.away.primary, '#e74c3c');
-              const crowdTex = createMatchCrowdSeatTexture(THREE, primaryHex, awayColHex);
-              if (crowdTex) {
-                clonedMat.map = crowdTex;
-                clonedMat.color.setHex(0xffffff);
-                clonedMat.roughness = 0.82;
-              } else {
-                clonedMat.color.copy(seatTintColor);
-              }
-            } else {
-              clonedMat.color.copy(seatTintColor);
-            }
+            clonedMat.color.copy(seatTintColor);
             obj.material = clonedMat;
             obj.userData.isSharedGlbAsset = false;
             obj.userData.isSharedGlbGeoOnly = true;
@@ -1120,6 +1107,7 @@ const Stadium3DViewer = (() => {
     } else if (isMatchMode) {
       seatZoneRegistry = {};
       seatZoneHitMeshes = [];
+      buildMatchCrowdMeeples(THREE, root, model, opts);
       buildMatch3dLayer(THREE, root, model, opts);
       targetRadius = Math.max(15.5, Math.min(22.5, Math.max(scaledSize.x, scaledSize.z) * 0.54));
     } else {
@@ -1131,6 +1119,108 @@ const Stadium3DViewer = (() => {
     cinematicBaseRadius = targetRadius;
     camRadius = targetRadius;
     return root;
+  }
+
+  // --------------------------------------------------------------------------
+  // 3Dライブ試合用：動員率に連動したスタンド全周の3D観客コマ（InstancedMesh）
+  // --------------------------------------------------------------------------
+  function buildMatchCrowdMeeples(THREE, root, model, opts) {
+    model.updateMatrixWorld(true);
+    const pitchBox = new THREE.Box3();
+    const standBox = new THREE.Box3();
+    let hasPitch = false;
+    let hasStand = false;
+    model.traverse((obj) => {
+      if (!obj.isMesh || !obj.visible) return;
+      const n = obj.name || '';
+      if (/^Pitch_Turf$/i.test(n)) {
+        pitchBox.expandByObject(obj);
+        hasPitch = true;
+      } else if (/^(?:Bowl_Seating|Stand_(?:Main|Back|West|East)_Step_)/i.test(n)) {
+        standBox.expandByObject(obj);
+        hasStand = true;
+      }
+    });
+
+    const pMinX = hasPitch ? pitchBox.min.x : -6.2;
+    const pMaxX = hasPitch ? pitchBox.max.x : 6.2;
+    const pMinZ = hasPitch ? pitchBox.min.z : -4.3;
+    const pMaxZ = hasPitch ? pitchBox.max.z : 4.3;
+    const pitchY = hasPitch ? pitchBox.max.y : 0.9;
+    const pw = Math.max(4, pMaxX - pMinX);
+
+    const sTopY = hasStand ? Math.max(pitchY + 1.2, standBox.max.y) : pitchY + 3.4;
+    const sMaxZ = hasStand ? Math.max(pMaxZ + 1.8, standBox.max.z) : pMaxZ + 3.6;
+    const sMinZ = hasStand ? Math.min(pMinZ - 1.8, standBox.min.z) : pMinZ - 3.6;
+    const sMaxX = hasStand ? Math.max(pMaxX + 1.8, standBox.max.x) : pMaxX + 3.6;
+    const sMinX = hasStand ? Math.min(pMinX - 1.8, standBox.min.x) : pMinX - 3.6;
+
+    const yLow = pitchY + 0.30;
+    const yHigh = Math.max(yLow + 0.85, sTopY - 0.12);
+    const kitsOpt = (opts && opts.kits) || {};
+    const primaryColor = new THREE.Color(parseSafeColor(opts && opts.primaryColor, '#2ecc71'));
+    const secondaryColor = new THREE.Color(parseSafeColor(opts && opts.secondaryColor, '#f39c12'));
+    const awayColor = new THREE.Color(parseSafeColor(kitsOpt.away && kitsOpt.away.primary, '#e74c3c'));
+    const awaySecColor = new THREE.Color(parseSafeColor(kitsOpt.away && kitsOpt.away.secondary, '#ffffff'));
+    const attendanceRatio = Math.max(0.15, Math.min(1.0, typeof (opts && opts.attendanceRatio) === 'number' ? opts.attendanceRatio : 0.85));
+
+    const crowdGroup = new THREE.Group();
+    crowdGroup.name = 'Match3D_CrowdGroup';
+
+    const buildRectStandSlots = (xMin, xMax, zNear, zFar, rotY, rows, cols) => {
+      const slots = [];
+      for (let r = 0; r < rows; r++) {
+        const rf = (r + 0.5) / rows;
+        const z = zNear + (zFar - zNear) * rf;
+        const y = yLow + (yHigh - yLow) * rf + 0.14;
+        for (let c = 0; c < cols; c++) {
+          const cf = (c + 0.5) / cols;
+          const x = xMin + (xMax - xMin) * cf;
+          slots.push({ x, y, z, rotY, priority: rf * 0.8 + Math.abs(cf - 0.5) * 0.6 });
+        }
+      }
+      return slots;
+    };
+
+    const buildGoalStandSlots = (xNear, xFar, zMin, zMax, rotY, rows, cols) => {
+      const slots = [];
+      for (let r = 0; r < rows; r++) {
+        const rf = (r + 0.5) / rows;
+        const x = xNear + (xFar - xNear) * rf;
+        const y = yLow + (yHigh - yLow) * rf + 0.14;
+        for (let c = 0; c < cols; c++) {
+          const cf = (c + 0.5) / cols;
+          const z = zMin + (zMax - zMin) * cf;
+          slots.push({ x, y, z, rotY, priority: rf * 0.8 + Math.abs(cf - 0.5) * 0.6 });
+        }
+      }
+      return slots;
+    };
+
+    const sideHalfW = pw * 0.46;
+    const goalHalfD = Math.max(2.6, (pMaxZ - pMinZ) * 0.44);
+
+    // メインスタンド（+Z）・バックスタンド（-Z）・ホームゴール裏（-X）・アウェイゴール裏（+X）
+    const mainSlots = buildRectStandSlots(-sideHalfW, sideHalfW, pMaxZ + 0.55, sMaxZ - 0.30, Math.PI, 7, 26);
+    const backSlots = buildRectStandSlots(-sideHalfW, sideHalfW, pMinZ - 0.55, sMinZ + 0.30, 0, 7, 26);
+    const homeGoalSlots = buildGoalStandSlots(pMinX - 0.55, sMinX + 0.30, -goalHalfD, goalHalfD, Math.PI * 0.5, 6, 18);
+    const awayGoalSlots = buildGoalStandSlots(pMaxX + 0.55, sMaxX - 0.30, -goalHalfD, goalHalfD, -Math.PI * 0.5, 6, 18);
+
+    addCrowdMeeplesForZone(THREE, crowdGroup, 'match_main', mainSlots, primaryColor, secondaryColor);
+    addCrowdMeeplesForZone(THREE, crowdGroup, 'match_back', backSlots, primaryColor, secondaryColor);
+    addCrowdMeeplesForZone(THREE, crowdGroup, 'match_goal_home', homeGoalSlots, primaryColor, secondaryColor);
+    addCrowdMeeplesForZone(THREE, crowdGroup, 'match_goal_away', awayGoalSlots, awayColor, awaySecColor);
+
+    // 動員率に応じて各スタンドの観客コマ表示数を調整
+    ['match_main', 'match_back', 'match_goal_home', 'match_goal_away'].forEach((zk) => {
+      const entry = seatZoneRegistry[zk];
+      if (!entry || !entry.crowdMeshes || entry.totalSlots <= 0) return;
+      const visibleCount = Math.max(1, Math.min(entry.totalSlots, Math.round(entry.totalSlots * attendanceRatio)));
+      entry.visibleSlots = visibleCount;
+      entry.crowdMeshes.forEach((im) => { im.count = visibleCount; });
+    });
+
+    root.add(crowdGroup);
   }
 
   // --------------------------------------------------------------------------
