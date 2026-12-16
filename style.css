@@ -34549,6 +34549,352 @@ body::-webkit-scrollbar,
   }
 }
 
+/* 通常試合 2Dピッチ演出強化（退場・交代・アシスト強調・GKダイブ・非ブロッキング中継テロップ） */
+.pitch-2d-token.is-sent-off {
+  opacity: 0 !important;
+  transform: translate(-50%, -50%) scale(0.35) !important;
+  pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.pitch-2d-token.is-subbed-in {
+  box-shadow: 0 0 0 3px rgba(46, 204, 113, 0.85);
+  z-index: 6;
+}
+
+.pitch-2d-token.is-assister {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.78);
+  z-index: 5;
+}
+
+.pitch-2d-token.is-gk-diving {
+  transform: translate(-50%, -50%) scale(1.18) !important;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.85);
+  z-index: 6;
+}
+
+.pitch-save-impact-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pkImpactPop 0.48s ease-out forwards;
+}
+
+.pitch-pass-trail {
+  animation: pitchPassFade 0.42s ease-out forwards;
+}
+
+@keyframes pitchPassFade {
+  0% { opacity: 0.72; }
+  100% { opacity: 0.16; }
+}
+
+.pitch-ball {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.72), 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+
+/* ライブ試合 3Dスタジアムマウント ＆ 2D/3D 切替 */
+.match-3d-mount {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: none;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.match-3d-mount canvas.stadium-3d-canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+
+.match-2d-pitch.is-3d-active,
+.match-2d-pitch.is-3d-loading {
+  background: #13181d;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.match-2d-pitch.is-3d-loading::before {
+  content: 'LOADING STADIUM...';
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #8b949e;
+  background: #13181d;
+}
+
+.match-2d-pitch.is-3d-active .match-3d-mount {
+  display: block;
+}
+
+.match-2d-pitch.is-3d-active .pitch-half-line,
+.match-2d-pitch.is-3d-active .pitch-center-circle,
+.match-2d-pitch.is-3d-active .pitch-center-spot,
+.match-2d-pitch.is-3d-active .pitch-penalty-box,
+.match-2d-pitch.is-3d-active .pitch-goal-box,
+.match-2d-pitch.is-3d-active .pitch-goal-net,
+.match-2d-pitch.is-3d-active .pitch-trajectory-svg,
+.match-2d-pitch.is-3d-active .pitch-tokens-layer,
+.match-2d-pitch.is-3d-active .pitch-ball,
+.match-2d-pitch.is-3d-loading .pitch-half-line,
+.match-2d-pitch.is-3d-loading .pitch-center-circle,
+.match-2d-pitch.is-3d-loading .pitch-center-spot,
+.match-2d-pitch.is-3d-loading .pitch-penalty-box,
+.match-2d-pitch.is-3d-loading .pitch-goal-box,
+.match-2d-pitch.is-3d-loading .pitch-goal-net,
+.match-2d-pitch.is-3d-loading .pitch-trajectory-svg,
+.match-2d-pitch.is-3d-loading .pitch-tokens-layer,
+.match-2d-pitch.is-3d-loading .pitch-ball {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 3D PK戦モード：中央の3Dゴールシーンを見せる上下分離HUD */
+.match-pk-stage.is-3d-hud {
+  background: transparent;
+  padding: 6px 10px;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  pointer-events: none;
+}
+
+.match-pk-stage.is-3d-hud .pk-3d-hud-top {
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 5px 10px;
+  background: rgba(18, 20, 23, 0.78);
+  border-radius: 6px;
+  pointer-events: auto;
+}
+
+.match-pk-stage.is-3d-hud .pk-stage-rows.is-compact-3d {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 3px;
+}
+
+.match-pk-stage.is-3d-hud .pk-stage-rows.is-compact-3d .pk-stage-row {
+  padding: 2px 0;
+  border-bottom: none;
+  gap: 6px;
+}
+
+.match-pk-stage.is-3d-hud .pk-dot {
+  width: 16px;
+  height: 16px;
+}
+
+.match-pk-stage.is-3d-hud .pk-icon-svg {
+  width: 10px;
+  height: 10px;
+}
+
+.match-pk-stage.is-3d-hud .pk-3d-hud-bottom {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 5px 10px;
+  background: rgba(18, 20, 23, 0.80);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  pointer-events: auto;
+}
+
+.match-pk-stage.is-3d-hud .pk-stage-last {
+  text-align: center;
+  font-size: 11px;
+}
+
+.match-pk-stage.is-3d-hud .pk-stage-actions.is-inline-3d {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-top: 0;
+}
+
+.match-pk-stage.is-3d-hud .btn-pk-next-kick {
+  min-width: 150px;
+  padding: 5px 12px;
+  font-size: 11.5px;
+}
+
+@media (max-width: 680px) {
+  .match-2d-pitch.is-3d-active.is-pk-active,
+  .match-2d-pitch.is-3d-active:has(.match-pk-stage.is-3d-hud:not(.hidden)) {
+    height: 290px !important;
+    min-height: 290px !important;
+  }
+  .match-pk-stage.is-3d-hud {
+    position: absolute;
+    inset: 0;
+    padding: 5px 6px;
+  }
+  .match-pk-stage.is-3d-hud .pk-stage-rows.is-compact-3d {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
+.btn-pitch-view-toggle {
+  margin-left: 6px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #8b949e;
+  background: #24282c;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.btn-pitch-view-toggle.is-active-3d {
+  color: #2ecc71;
+  border-color: rgba(46, 204, 113, 0.45);
+  background: rgba(46, 204, 113, 0.10);
+}
+
+.btn-pitch-view-toggle.hidden {
+  display: none !important;
+}
+
+.match-pitch-mini-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  z-index: 16;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 16px);
+  padding: 5px 12px;
+  background: rgba(18, 20, 23, 0.90);
+  border-left: 3px solid #2ecc71;
+  border-radius: 4px;
+  color: #f0f3f6;
+  font-size: 11px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.match-pitch-mini-banner.is-red {
+  border-left-color: #e74c3c;
+}
+
+.match-pitch-mini-banner.hidden {
+  display: none !important;
+}
+
+.mini-banner-club {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #8b949e;
+  flex-shrink: 0;
+}
+
+.mini-banner-sub-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mini-banner-sub-item.is-in .mini-banner-icon,
+.mini-banner-sub-item.is-in .mini-banner-label {
+  color: #2ecc71;
+}
+
+.mini-banner-sub-item.is-out .mini-banner-icon,
+.mini-banner-sub-item.is-out .mini-banner-label {
+  color: #e74c3c;
+}
+
+.mini-banner-icon {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+}
+
+.mini-banner-label {
+  font-size: 9.5px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.mini-banner-name {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f0f3f6;
+  max-width: 120px;
+}
+
+.mini-banner-card-svg {
+  width: 10px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.mini-banner-red-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #e74c3c;
+  letter-spacing: 0.05em;
+  flex-shrink: 0;
+}
+
+.goal-fx-type-tag {
+  font-size: 10px;
+  font-weight: 800;
+  color: #f39c12;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.goal-bc-pk-mini {
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+}
+
+.goal-bc-pk-mini .pk-goal-visual {
+  width: 112px;
+  height: 50px;
+}
+
+@media (max-width: 480px) {
+  .match-pitch-mini-banner {
+    padding: 4px 8px;
+    gap: 5px;
+    font-size: 10px;
+  }
+  .mini-banner-name {
+    max-width: 78px;
+    font-size: 10px;
+  }
+}
+
 /* サマリー内 2戦合計・AET・PK注記およびキッカー詳細 */
 .summary-score-subline {
   margin-top: 3px;
