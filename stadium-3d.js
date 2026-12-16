@@ -1056,20 +1056,7 @@ const Stadium3DViewer = (() => {
             obj.userData.isSharedGlbGeoOnly = true;
           } else if (mn === 'Mat_Seats') {
             const clonedMat = obj.material.clone();
-            if (isMatchMode) {
-              const kitsOpt = (opts && opts.kits) || {};
-              const awayColHex = parseSafeColor(kitsOpt.away && kitsOpt.away.primary, '#e74c3c');
-              const crowdTex = createMatchCrowdSeatTexture(THREE, primaryHex, awayColHex);
-              if (crowdTex) {
-                clonedMat.map = crowdTex;
-                clonedMat.color.setHex(0xffffff);
-                clonedMat.roughness = 0.82;
-              } else {
-                clonedMat.color.copy(seatTintColor);
-              }
-            } else {
-              clonedMat.color.copy(seatTintColor);
-            }
+            clonedMat.color.copy(seatTintColor);
             obj.material = clonedMat;
             obj.userData.isSharedGlbAsset = false;
             obj.userData.isSharedGlbGeoOnly = true;
@@ -1120,6 +1107,7 @@ const Stadium3DViewer = (() => {
     } else if (isMatchMode) {
       seatZoneRegistry = {};
       seatZoneHitMeshes = [];
+      buildMatchCrowdMeeples(THREE, root, model, opts);
       buildMatch3dLayer(THREE, root, model, opts);
       targetRadius = Math.max(15.5, Math.min(22.5, Math.max(scaledSize.x, scaledSize.z) * 0.54));
     } else {
@@ -1131,6 +1119,133 @@ const Stadium3DViewer = (() => {
     cinematicBaseRadius = targetRadius;
     camRadius = targetRadius;
     return root;
+  }
+
+  // --------------------------------------------------------------------------
+  // 3Dライブ試合用：動員率に連動したスタンド全周（角・コーナー含む）の3D観客コマ
+  // --------------------------------------------------------------------------
+  function buildMatchCrowdMeeples(THREE, root, model, opts) {
+    model.updateMatrixWorld(true);
+    const pitchBox = new THREE.Box3();
+    const standBox = new THREE.Box3();
+    const seatingMeshes = [];
+    let hasPitch = false;
+    let hasStand = false;
+    model.traverse((obj) => {
+      if (!obj.isMesh || !obj.visible) return;
+      const n = obj.name || '';
+      if (/^Pitch_Turf$/i.test(n)) {
+        pitchBox.expandByObject(obj);
+        hasPitch = true;
+      } else if (/^(?:Bowl_Seating|Stand_(?:Main|Back|West|East)_Step_)/i.test(n)) {
+        standBox.expandByObject(obj);
+        seatingMeshes.push(obj);
+        hasStand = true;
+      }
+    });
+
+    const pMinX = hasPitch ? pitchBox.min.x : -6.2;
+    const pMaxX = hasPitch ? pitchBox.max.x : 6.2;
+    const pMinZ = hasPitch ? pitchBox.min.z : -4.3;
+    const pMaxZ = hasPitch ? pitchBox.max.z : 4.3;
+    const pitchY = hasPitch ? pitchBox.max.y : 0.9;
+
+    const sTopY = hasStand ? Math.max(pitchY + 1.2, standBox.max.y) : pitchY + 3.4;
+    const sMaxZ = hasStand ? Math.max(pMaxZ + 1.8, standBox.max.z) : pMaxZ + 3.6;
+    const sMinZ = hasStand ? Math.min(pMinZ - 1.8, standBox.min.z) : pMinZ - 3.6;
+    const sMaxX = hasStand ? Math.max(pMaxX + 1.8, standBox.max.x) : pMaxX + 3.6;
+    const sMinX = hasStand ? Math.min(pMinX - 1.8, standBox.min.x) : pMinX - 3.6;
+
+    const kitsOpt = (opts && opts.kits) || {};
+    const primaryColor = new THREE.Color(parseSafeColor(opts && opts.primaryColor, '#2ecc71'));
+    const secondaryColor = new THREE.Color(parseSafeColor(opts && opts.secondaryColor, '#f39c12'));
+    const awayColor = new THREE.Color(parseSafeColor(kitsOpt.away && kitsOpt.away.primary, '#e74c3c'));
+    const awaySecColor = new THREE.Color(parseSafeColor(kitsOpt.away && kitsOpt.away.secondary, '#ffffff'));
+    const attendanceRatio = Math.max(0.15, Math.min(1.0, typeof (opts && opts.attendanceRatio) === 'number' ? opts.attendanceRatio : 0.85));
+
+    const crowdGroup = new THREE.Group();
+    crowdGroup.name = 'Match3D_CrowdGroup';
+
+    const homeSlots = [];
+    const awaySlots = [];
+
+    if (seatingMeshes.length > 0 && typeof THREE.Raycaster === 'function') {
+      const rc = new THREE.Raycaster();
+      const downDir = new THREE.Vector3(0, -1, 0);
+      const originVec = new THREE.Vector3();
+      const step = 0.48;
+      const castTopY = sTopY + 3.0;
+      const exclMinX = pMinX - 0.30;
+      const exclMaxX = pMaxX + 0.30;
+      const exclMinZ = pMinZ - 0.30;
+      const exclMaxZ = pMaxZ + 0.30;
+
+      for (let x = sMinX + 0.15; x <= sMaxX - 0.15; x += step) {
+        for (let z = sMinZ + 0.15; z <= sMaxZ - 0.15; z += step) {
+          // ピッチ本体上はスキップ
+          if (x > exclMinX && x < exclMaxX && z > exclMinZ && z < exclMaxZ) continue;
+          originVec.set(x, castTopY, z);
+          rc.set(originVec, downDir);
+          const hits = rc.intersectObjects(seatingMeshes, false);
+          if (!hits || hits.length === 0) continue;
+          const hit = hits[0];
+          const hy = hit.point.y;
+          if (hy < pitchY + 0.10 || hy > sTopY + 0.25) continue;
+
+          const rotY = Math.atan2(-x, -z);
+          const distNorm = Math.hypot(x / Math.max(1, sMaxX), z / Math.max(1, sMaxZ));
+          const slot = { x, y: hy + 0.04, z, rotY, priority: distNorm };
+
+          // アウェイゴール裏（+X側中央ブロック）のみアウェイサポーター席に割り当て
+          if (x > pMaxX + 0.20 && Math.abs(z) < pMaxZ * 0.82) {
+            awaySlots.push(slot);
+          } else {
+            homeSlots.push(slot);
+          }
+        }
+      }
+    }
+
+    // 万一レイキャストで取得できなかった場合の全周楕円フォールバック
+    if (homeSlots.length === 0) {
+      const yLow = pitchY + 0.30;
+      const yHigh = Math.max(yLow + 0.85, sTopY - 0.12);
+      const rings = 7;
+      for (let r = 0; r < rings; r++) {
+        const rf = (r + 0.5) / rings;
+        const rx = (pMaxX + 0.65) + ((sMaxX - 0.35) - (pMaxX + 0.65)) * rf;
+        const rz = (pMaxZ + 0.65) + ((sMaxZ - 0.35) - (pMaxZ + 0.65)) * rf;
+        const y = yLow + (yHigh - yLow) * rf + 0.12;
+        const segs = 68 + r * 8;
+        for (let i = 0; i < segs; i++) {
+          const ang = (i / segs) * Math.PI * 2;
+          const x = Math.cos(ang) * rx;
+          const z = Math.sin(ang) * rz;
+          const slot = { x, y, z, rotY: Math.atan2(-x, -z), priority: rf };
+          if (x > pMaxX + 0.20 && Math.abs(z) < pMaxZ * 0.82) {
+            awaySlots.push(slot);
+          } else {
+            homeSlots.push(slot);
+          }
+        }
+      }
+    }
+
+    addCrowdMeeplesForZone(THREE, crowdGroup, 'match_home_all', homeSlots, primaryColor, secondaryColor);
+    if (awaySlots.length > 0) {
+      addCrowdMeeplesForZone(THREE, crowdGroup, 'match_goal_away', awaySlots, awayColor, awaySecColor);
+    }
+
+    // 動員率に応じて各エリアの観客コマ表示数を調整（前段から順に埋まる）
+    ['match_home_all', 'match_goal_away'].forEach((zk) => {
+      const entry = seatZoneRegistry[zk];
+      if (!entry || !entry.crowdMeshes || entry.totalSlots <= 0) return;
+      const visibleCount = Math.max(1, Math.min(entry.totalSlots, Math.round(entry.totalSlots * attendanceRatio)));
+      entry.visibleSlots = visibleCount;
+      entry.crowdMeshes.forEach((im) => { im.count = visibleCount; });
+    });
+
+    root.add(crowdGroup);
   }
 
   // --------------------------------------------------------------------------
