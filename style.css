@@ -11733,6 +11733,14 @@ body.main-menu-active {
   padding-top: 2px;
 }
 
+.match-live-action-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
 .speed-btn-group {
   display: flex;
   align-items: center;
