@@ -14124,6 +14124,8 @@ function renderActiveTabView(force = false) {
 /**
  * 画面全体の描画更新（Dirty Flag方式：常時表示ヘッダー＋現在アクティブなタブのみDOM更新し、デバウンス遅延保存）
  */
+const _baseCountrySelectHtmlCache = {};
+
 function syncCountryAwareUiControls() {
   const cfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig() : null;
   const activeCC = cfg ? cfg.country : 'ENG';
@@ -14134,64 +14136,82 @@ function syncCountryAwareUiControls() {
   const cupName = cfg ? cfg.domesticCupName : 'ナショナル・カップ';
   const cupCode = cfg ? cfg.domesticCupCode : 'N-CUP';
 
+  // iOS Safari は <option hidden disabled> を非表示にせず薄文字で表示するため、DOM から該当 <option> を完全に削除・再構築する
   ['standings-comp-select', 'stats-comp-select'].forEach(selId => {
     const sel = document.getElementById(selId);
     if (!sel) return;
-    sel.querySelectorAll('option').forEach(opt => {
+    if (!_baseCountrySelectHtmlCache[selId] && sel.innerHTML && sel.innerHTML.includes('league:d1')) {
+      _baseCountrySelectHtmlCache[selId] = sel.innerHTML;
+    }
+    if (sel.dataset && sel.dataset.syncedCountry === activeCC) return;
+    const baseHtml = _baseCountrySelectHtmlCache[selId] || sel.innerHTML;
+    const prevVal = sel.value;
+    const tempSel = document.createElement('select');
+    tempSel.innerHTML = baseHtml;
+    tempSel.querySelectorAll('option').forEach(opt => {
       const val = opt.value || '';
       if (val.startsWith('league:')) {
         const divKey = val.split(':')[1];
-        const enabled = allowedDivs.includes(divKey);
-        opt.hidden = !enabled;
-        opt.disabled = !enabled;
-        if (enabled) {
-          const labelPrefix = divKey === 'd1' ? 'ファースト' : (divKey === 'd2' ? 'セカンド' : (divKey === 'd3' ? 'サード' : 'フォース'));
-          const divCode = typeof getDivisionCode === 'function' ? getDivisionCode(divKey) : `${activeCC}-${divKey.toUpperCase()}`;
-          opt.textContent = `${labelPrefix} (${divCode})`;
+        if (!allowedDivs.includes(divKey)) {
+          opt.remove();
+          return;
         }
+        const labelPrefix = divKey === 'd1' ? 'ファースト' : (divKey === 'd2' ? 'セカンド' : (divKey === 'd3' ? 'サード' : 'フォース'));
+        const divCode = typeof getDivisionCode === 'function' ? getDivisionCode(divKey) : `${activeCC}-${divKey.toUpperCase()}`;
+        opt.textContent = `${labelPrefix} (${divCode})`;
       } else if (val === 'domestic:leagueCup') {
-        opt.hidden = !hasLeagueCup;
-        opt.disabled = !hasLeagueCup;
+        if (!hasLeagueCup) { opt.remove(); return; }
       } else if (val === 'domestic:leagueTrophy') {
-        opt.hidden = !hasEft;
-        opt.disabled = !hasEft;
+        if (!hasEft) { opt.remove(); return; }
       } else if (val === 'domestic:nationalCup') {
-        opt.hidden = false;
-        opt.disabled = false;
         opt.textContent = `${cupName} (${cupCode})`;
       }
     });
+    sel.innerHTML = tempSel.innerHTML;
+    if (sel.dataset) sel.dataset.syncedCountry = activeCC;
+    const validVals = Array.from(sel.querySelectorAll('option')).map(o => o.value);
+    if (prevVal && validVals.includes(prevVal)) {
+      sel.value = prevVal;
+    } else if (validVals.length > 0) {
+      sel.value = validVals[0];
+    }
   });
 
   const marketCat = document.getElementById('market-filter-category');
   if (marketCat) {
     const countryName = cfg ? cfg.name : 'イングランド';
-    marketCat.querySelectorAll('option').forEach(opt => {
-      const val = opt.value || '';
-      if (val === 'ENG_D1') {
-        opt.textContent = `${countryName}1部 (${activeCC}-D1)`;
-      } else if (val === 'ENG_D2') {
-        opt.textContent = `${countryName}2部 (${activeCC}-D2)`;
-      } else if (val === 'ENG_D3') {
-        opt.hidden = isEsp;
-        opt.disabled = isEsp;
-      } else if (val === 'ENG_D4') {
-        opt.hidden = isEsp;
-        opt.disabled = isEsp;
-      } else if (val === 'EUR_ENG') {
-        opt.hidden = !isEsp;
-        opt.disabled = !isEsp;
-      } else if (val === 'EUR_ESP') {
-        opt.hidden = isEsp;
-        opt.disabled = isEsp;
-      }
-    });
+    if (!_baseCountrySelectHtmlCache['market-filter-category'] && marketCat.innerHTML && marketCat.innerHTML.includes('ENG_D1')) {
+      _baseCountrySelectHtmlCache['market-filter-category'] = marketCat.innerHTML;
+    }
+    if (!marketCat.dataset || marketCat.dataset.syncedCountry !== activeCC) {
+      const baseHtml = _baseCountrySelectHtmlCache['market-filter-category'] || marketCat.innerHTML;
+      const tempSel = document.createElement('select');
+      tempSel.innerHTML = baseHtml;
+      tempSel.querySelectorAll('option').forEach(opt => {
+        const val = opt.value || '';
+        opt.hidden = false;
+        opt.disabled = false;
+        if (val === 'ENG_D1') {
+          opt.textContent = `${countryName}1部 (${activeCC}-D1)`;
+        } else if (val === 'ENG_D2') {
+          opt.textContent = `${countryName}2部 (${activeCC}-D2)`;
+        } else if (val === 'ENG_D3' || val === 'ENG_D4') {
+          if (isEsp) opt.remove();
+        } else if (val === 'EUR_ENG') {
+          if (!isEsp) opt.remove();
+        } else if (val === 'EUR_ESP') {
+          if (isEsp) opt.remove();
+        }
+      });
+      marketCat.innerHTML = tempSel.innerHTML;
+      if (marketCat.dataset) marketCat.dataset.syncedCountry = activeCC;
+    }
     if (gameState && gameState.marketFilter) {
       const curCat = gameState.marketFilter.category;
       if ((isEsp && ['ENG_D3', 'ENG_D4', 'EUR_ESP'].includes(curCat)) || (!isEsp && curCat === 'EUR_ENG')) {
         gameState.marketFilter.category = 'ALL';
-        marketCat.value = 'ALL';
       }
+      marketCat.value = gameState.marketFilter.category || 'ALL';
     }
   }
 
