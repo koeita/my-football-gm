@@ -7101,7 +7101,7 @@ function triggerLoanListingOffers(force = false, opts = {}) {
   const playerDivKey = resolveDiv(playerClub);
   let loanBuyerClub = null;
   let buyerName = '';
-  let buyerCountry = 'イングランド';
+  let buyerCountry = (typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig().name : 'イングランド');
 
   // 一定確率で欧州他国クラブからの武者修行レンタル打診を発生させる
   const foreignLoanChance = (playerDivKey === 'd1' || playerDivKey === 'd2') ? 0.26 : 0.14;
@@ -10246,7 +10246,7 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
   offerFee = clamp(offerFee, 300, 120000);
 
   let buyerClubName = '';
-  let buyerClubCountry = 'イングランド';
+  let buyerClubCountry = (typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig().name : 'イングランド');
   let buyerClubId = null;
   let isMegaClub = false;
   let selectedCpuClub = null;
@@ -14178,11 +14178,21 @@ function syncCountryAwareUiControls() {
       } else if (val === 'ENG_D4') {
         opt.hidden = isEsp;
         opt.disabled = isEsp;
+      } else if (val === 'EUR_ENG') {
+        opt.hidden = !isEsp;
+        opt.disabled = !isEsp;
       } else if (val === 'EUR_ESP') {
         opt.hidden = isEsp;
         opt.disabled = isEsp;
       }
     });
+    if (gameState && gameState.marketFilter) {
+      const curCat = gameState.marketFilter.category;
+      if ((isEsp && ['ENG_D3', 'ENG_D4', 'EUR_ESP'].includes(curCat)) || (!isEsp && curCat === 'EUR_ENG')) {
+        gameState.marketFilter.category = 'ALL';
+        marketCat.value = 'ALL';
+      }
+    }
   }
 
   const marketStatus = document.getElementById('market-filter-status');
@@ -15124,7 +15134,7 @@ const LEAGUE_STATS_CATEGORIES = {
     id: 'goals',
     icon: '',
     title: 'リーグ得点ランキング',
-    desc: 'イングランド・ディビジョン1 ゴール数ランキング',
+    desc: 'ゴール数ランキング',
     mainColHeader: 'ゴール',
     getScore: p => p.goals || 0,
     formatScore: (val) => `<strong>${val}</strong>`,
@@ -17350,6 +17360,7 @@ function renderIncomingOffers() {
 function resolveEuroClubMarketBucket(club) {
   const raw = club && club.country ? String(club.country).trim() : '';
   const up = raw.toUpperCase();
+  if (up === 'ENG' || raw === 'イングランド') return 'EUR_ENG';
   if (up === 'ESP' || raw === 'スペイン') return 'EUR_ESP';
   if (up === 'ITA' || raw === 'イタリア') return 'EUR_ITA';
   if (up === 'GER' || raw === 'ドイツ') return 'EUR_GER';
@@ -17488,23 +17499,26 @@ function renderMarket() {
     if (mf.category === 'ALL' || mf.category === 'FREE_AGENT') {
       clubOptionsHtml += `<option value="FREE_AGENT">無所属 (Free Agent)</option>`;
     }
+    const marketCountryCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig() : null;
+    const mCountryCode = marketCountryCfg ? marketCountryCfg.country : 'ENG';
+    const mCountryName = marketCountryCfg ? marketCountryCfg.name : 'イングランド';
     if (mf.category === 'ALL' || mf.category === 'ENG_D1') {
-      clubOptionsHtml += `<optgroup label="イングランド1部 (ENG-D1)">` +
+      clubOptionsHtml += `<optgroup label="${mCountryName}1部 (${mCountryCode}-D1)">` +
         d1Clubs.map(c => `<option value="${c.id}">${c.name}${c.isPlayer ? ' (自チーム)' : ''}</option>`).join('') +
         `</optgroup>`;
     }
     if ((mf.category === 'ALL' || mf.category === 'ENG_D2') && d2Clubs.length > 0) {
-      clubOptionsHtml += `<optgroup label="イングランド2部 (ENG-D2)">` +
+      clubOptionsHtml += `<optgroup label="${mCountryName}2部 (${mCountryCode}-D2)">` +
         d2Clubs.map(c => `<option value="${c.id}">${c.name}${c.isPlayer ? ' (自チーム)' : ''}</option>`).join('') +
         `</optgroup>`;
     }
     if ((mf.category === 'ALL' || mf.category === 'ENG_D3') && d3Clubs.length > 0) {
-      clubOptionsHtml += `<optgroup label="イングランド3部 (ENG-D3)">` +
+      clubOptionsHtml += `<optgroup label="${mCountryName}3部 (${mCountryCode}-D3)">` +
         d3Clubs.map(c => `<option value="${c.id}">${c.name}${c.isPlayer ? ' (自チーム)' : ''}</option>`).join('') +
         `</optgroup>`;
     }
     if ((mf.category === 'ALL' || mf.category === 'ENG_D4') && d4Clubs.length > 0) {
-      clubOptionsHtml += `<optgroup label="イングランド4部 (ENG-D4)">` +
+      clubOptionsHtml += `<optgroup label="${mCountryName}4部 (${mCountryCode}-D4)">` +
         d4Clubs.map(c => `<option value="${c.id}">${c.name}${c.isPlayer ? ' (自チーム)' : ''}</option>`).join('') +
         `</optgroup>`;
     }
@@ -17517,7 +17531,7 @@ function renderMarket() {
         filteredEuroClubs.map(c => `<option value="${c.id}">${c.country} ・ ${c.name}</option>`).join('') +
         `</optgroup>`;
     }
-    const cacheKey = `${mf.category}_${d1Clubs.length}_${d2Clubs.length}_${d3Clubs.length}_${d4Clubs.length}_${activeEuroClubs.length}`;
+    const cacheKey = `${mCountryCode}_${mf.category}_${d1Clubs.length}_${d2Clubs.length}_${d3Clubs.length}_${d4Clubs.length}_${activeEuroClubs.length}`;
     if (clubSelect.dataset.optionsCacheKey !== cacheKey) {
       clubSelect.innerHTML = clubOptionsHtml;
       clubSelect.dataset.optionsCacheKey = cacheKey;
@@ -17585,7 +17599,8 @@ function renderMarket() {
   if (natSelect) {
     const natCountMap = new Map();
     for (const entry of allEntries) {
-      const natKey = (entry.player && entry.player.nationality) || 'England';
+      const fallbackNatKey = typeof getActiveHomeNationality === 'function' ? getActiveHomeNationality() : 'England';
+      const natKey = (entry.player && entry.player.nationality) || fallbackNatKey;
       natCountMap.set(natKey, (natCountMap.get(natKey) || 0) + 1);
     }
     const sortedNats = Array.from(natCountMap.entries()).sort((a, b) => {
@@ -17647,7 +17662,8 @@ function renderMarket() {
       if (mf.ageRange === 'VET' && age < 30) return false;
     }
     if (mf.nationality && mf.nationality !== 'ALL') {
-      if ((p.nationality || 'England') !== mf.nationality) return false;
+      const fallbackNat = typeof getActiveHomeNationality === 'function' ? getActiveHomeNationality() : 'England';
+      if ((p.nationality || fallbackNat) !== mf.nationality) return false;
     }
     if (mf.statusFilter && mf.statusFilter !== 'ALL') {
       if (mf.statusFilter === 'EXPIRING' && (p.isFreeAgent || p.contractYears !== 1)) return false;
@@ -17995,7 +18011,7 @@ function renderYouthScoutingPanel() {
   const club = getPlayerClub();
   if (!container || !club) return;
 
-  const regions = typeof YOUTH_SCOUT_REGIONS !== 'undefined' ? Object.values(YOUTH_SCOUT_REGIONS) : [];
+  const regions = typeof getYouthScoutRegionsList === 'function' ? getYouthScoutRegionsList() : (typeof YOUTH_SCOUT_REGIONS !== 'undefined' ? Object.values(YOUTH_SCOUT_REGIONS) : []);
   const maxSlots = typeof getYouthScoutMaxSlots === 'function' ? getYouthScoutMaxSlots() : 1;
   const activeTasks = Array.isArray(gameState.activeYouthScouts) ? gameState.activeYouthScouts : [];
   const reports = Array.isArray(gameState.youthScoutReports) ? gameState.youthScoutReports : [];
@@ -18146,7 +18162,7 @@ function renderYouthScoutingPanel() {
   const previewEl = document.getElementById('youth-scout-cost-preview');
   const updateCostPreview = () => {
     if (!previewEl || !regSelEl || !durSelEl) return;
-    const regObj = (typeof YOUTH_SCOUT_REGIONS !== 'undefined' && YOUTH_SCOUT_REGIONS[regSelEl.value]) || null;
+    const regObj = (typeof getYouthScoutRegionDef === 'function' ? getYouthScoutRegionDef(regSelEl.value) : (typeof YOUTH_SCOUT_REGIONS !== 'undefined' && YOUTH_SCOUT_REGIONS[regSelEl.value])) || null;
     const months = parseInt(durSelEl.value, 10) || 3;
     const cost = typeof getYouthScoutMissionCost === 'function' ? getYouthScoutMissionCost(regObj, months) : 400;
     previewEl.textContent = `派遣費用: ${formatMoney(cost)} ／ 30日ごとに定期レポートが届きます（${regObj ? regObj.desc : ''}）`;
@@ -23153,12 +23169,15 @@ function _collectClubCompetitionRecords(clubId, clubName) {
 
   // 1. 国内カップ戦（N-CUP / L-CUP / EFT）
   const domesticCups = [];
+  const domCupCountryCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig() : null;
+  const natCupCode = domCupCountryCfg ? domCupCountryCfg.domesticCupCode : 'N-CUP';
+  const natCupName = domCupCountryCfg ? domCupCountryCfg.domesticCupName : 'ナショナル・カップ';
   const domCupDefs = [
-    ['nationalCup', 'N-CUP', 'ナショナル・カップ'],
+    ['nationalCup', natCupCode, natCupName],
     ['leagueCup', 'L-CUP', 'リーグ・トロフィー'],
     ['leagueTrophy', 'EFT', 'フットボール・トロフィー']
   ];
-  const domOrder = ['R1', 'R2', 'R3', 'R32', 'R16', 'QF', 'SF', 'FINAL'];
+  const domOrder = ['R64', 'R1', 'R2', 'R3', 'R32', 'R16', 'QF', 'SF', 'FINAL'];
   for (const [key, code, label] of domCupDefs) {
     const comp = comps[key];
     if (!comp || !comp.rounds) continue;
@@ -23393,7 +23412,7 @@ function resolveClubDetailData(clubIdOrName) {
       id: domClub.id,
       name: domClub.name,
       leagueLabel,
-      countryLabel: 'イングランド',
+      countryLabel: (typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig().name : 'イングランド'),
       isPlayer: Boolean(domClub.isPlayer),
       isEuropean: false,
       clubObj: domClub,
@@ -37974,9 +37993,10 @@ function recordClubSeasonTimelineEntry(playerClub, activeStandings, playerRank, 
     titles.push(`${divLabel} 優勝`);
   }
   const comps = gameState.competitions || {};
+  const hofNatCupCode = (typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig().domesticCupCode : 'N-CUP');
   const cupTitleMap = [
     { key: 'leagueCup', label: 'L-CUP 優勝' },
-    { key: 'nationalCup', label: 'N-CUP 優勝' },
+    { key: 'nationalCup', label: `${hofNatCupCode} 優勝` },
     { key: 'leagueTrophy', label: 'EFT 優勝' },
     { key: 'championsCup', label: 'ECT 優勝' },
     { key: 'europaCup', label: 'EPC 優勝' },

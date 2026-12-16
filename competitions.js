@@ -280,15 +280,29 @@ const OTHER_EURO_CLUBS_DEFINITIONS = [
   { id: 'fi01', name: 'ヘルシンキ B', shortName: 'HLB', city: 'ヘルシンキ', country: 'FIN', primaryColor: '#004B93', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 59 }
 ];
 
-// 欧州主要・各国クラブまとめ
+// 欧州主要・各国クラブまとめ（activeCountry 以外の海外リーグ＋その他欧州を対称返却）
 function getEuropeanMajorClubDefinitions() {
-  return [
-    ...SPAIN_CLUBS_DEFINITIONS,
-    ...ITALY_CLUBS_DEFINITIONS,
-    ...GERMANY_CLUBS_DEFINITIONS,
-    ...FRANCE_CLUBS_DEFINITIONS,
-    ...OTHER_EURO_CLUBS_DEFINITIONS
+  const options = arguments[0] || {};
+  const activeCC = options && options.includeAll
+    ? null
+    : String((options && options.countryCode) || (typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG')).toUpperCase();
+  const engList = (typeof CLUB_DEFINITIONS !== 'undefined' && Array.isArray(CLUB_DEFINITIONS))
+    ? CLUB_DEFINITIONS.map(c => ({ ...c, country: 'ENG' }))
+    : [];
+  const pools = [
+    { code: 'ENG', list: engList },
+    { code: 'ESP', list: SPAIN_CLUBS_DEFINITIONS },
+    { code: 'ITA', list: ITALY_CLUBS_DEFINITIONS },
+    { code: 'GER', list: GERMANY_CLUBS_DEFINITIONS },
+    { code: 'FRA', list: FRANCE_CLUBS_DEFINITIONS }
   ];
+  const out = [];
+  for (const p of pools) {
+    if (activeCC && p.code === activeCC) continue;
+    out.push(...p.list);
+  }
+  out.push(...OTHER_EURO_CLUBS_DEFINITIONS);
+  return out;
 }
 
 // スペイン2部（ラ・リーガ2部相当）：22クラブ（世界共通 basePower: 50〜58）
@@ -322,8 +336,8 @@ if (typeof window !== 'undefined') {
 
 function findEuropeanClubDefinitionById(clubId) {
   if (!clubId) return null;
-  const allEuro = getEuropeanMajorClubDefinitions();
-  return allEuro.find(c => c.id === clubId) || null;
+  const allEuro = getEuropeanMajorClubDefinitions({ includeAll: true });
+  return allEuro.find(c => c.id === clubId) || SPAIN_D2_CLUBS_DEFINITIONS.find(c => c.id === clubId) || null;
 }
 
 function getAllBigFiveClubs() {
@@ -3613,7 +3627,8 @@ function processPromotionAndRelegation() {
 // セカンドディビジョン（ENG-D2）順位表
 function renderChampionshipStandingsHtml() {
   const comp = gameState.competitions && gameState.competitions.championship;
-  if (!comp || !comp.clubs) return '<p class="empty-state">セカンドディビジョン（ENG-D2）データがありません</p>';
+  const d2CodeTxt = typeof getDivisionCode === 'function' ? getDivisionCode('d2') : 'ENG-D2';
+  if (!comp || !comp.clubs) return `<p class="empty-state">セカンドディビジョン（${d2CodeTxt}）データがありません</p>`;
 
   const sorted = [...comp.clubs].sort((a, b) => (b.pts||0) - (a.pts||0) || (b.gd||0) - (a.gd||0) || (b.gf||0) - (a.gf||0));
 
@@ -3663,7 +3678,7 @@ function renderChampionshipStandingsHtml() {
       </tbody>
     </table>
     <div class="standings-legend">
-      <div class="legend-item"><span class="legend-color-box zone-ucl-bg"></span><span class="legend-text">1-2位: ファーストディビジョン（ENG-D1）自動昇格</span></div>
+      <div class="legend-item"><span class="legend-color-box zone-ucl-bg"></span><span class="legend-text">1-2位: ファーストディビジョン（${typeof getDivisionCode === 'function' ? getDivisionCode('d1') : 'ENG-D1'}）自動昇格</span></div>
       <div class="legend-item"><span class="legend-color-box zone-uel-bg"></span><span class="legend-text">3-6位: 昇格プレーオフ圏（勝者1枠）</span></div>
       <div class="legend-item"><span class="legend-color-box zone-rel-bg"></span><span class="legend-text">22-24位: 降格圏</span></div>
     </div>
