@@ -34579,6 +34579,23 @@ body::-webkit-scrollbar,
   animation: pkImpactPop 0.48s ease-out forwards;
 }
 
+.pitch-pass-trail {
+  animation: pitchPassFade 0.42s ease-out forwards;
+}
+
+@keyframes pitchPassFade {
+  0% { opacity: 0.72; }
+  100% { opacity: 0.16; }
+}
+
+.pitch-ball {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.72), 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+
 .match-pitch-mini-banner {
   position: absolute;
   left: 50%;
