@@ -1699,7 +1699,7 @@ const Stadium3DViewer = (() => {
   function tickMatch3dFrame(dt, ts) {
     if (!match3d) return;
     const b = match3d.bounds;
-    const playerEase = Math.min(1, dt * 8.0);
+    const playerEase = Math.min(1, dt * 6.0);
 
     if (!match3d.pkActive) {
       const updateList = (nodes) => {
