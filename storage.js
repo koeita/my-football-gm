@@ -552,6 +552,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
         paidPayrollWeeks: gameState.paidPayrollWeeks || 0,
         managerDelegationEnabled: Boolean(gameState.managerDelegationEnabled),
         d2PowerCalibratedV1: Boolean(gameState.d2PowerCalibratedV1),
+        euroPowerCalibratedV1: Boolean(gameState.euroPowerCalibratedV1),
         lastSeasonStandingsOrder: gameState.lastSeasonStandingsOrder || null,
         lastSeasonCupWinners: gameState.lastSeasonCupWinners || null,
         lastPromotionRelegation: gameState.lastPromotionRelegation || null,
@@ -1517,12 +1518,55 @@ function loadGameFromStorage(targetSlot = null) {
         gameState.euroTransferList.forEach(ep => {
           if (!ep) return;
           const eDef = (typeof findEuropeanClubDefinitionById === 'function') ? findEuropeanClubDefinitionById(ep.euroClubId || ep.clubId) : null;
-          const cOvr = eDef && eDef.basePower ? eDef.basePower : 76;
-          const eCap = Math.min(maxEuroCap, cOvr >= 83 ? maxEuroCap : (cOvr >= 78 ? 80 : 76));
+          const cOvr = eDef && eDef.basePower ? eDef.basePower : 66;
+          const eCap = Math.min(maxEuroCap, cOvr >= 77 ? 91 : (cOvr >= 74 ? 88 : (cOvr >= 70 ? 84 : (cOvr >= 65 ? 79 : 75))));
           capGeneratedPlayerOvr(ep, eCap);
         });
       }
       gameState.d2PowerCalibratedV1 = true;
+    }
+
+    // 旧スケール（basePower 70〜86帯）で生成された欧州クラブ・euroTransferList選手のOVRを世界共通スケール（57〜78帯）へワンタイム再キャリブレーション
+    if (!state.euroPowerCalibratedV1) {
+      const scaleDownEuroPlayer = (ep, clubDef) => {
+        if (!ep || ep.isRetired) return;
+        const cid = String((clubDef && clubDef.id) || ep.euroClubId || ep.clubId || '');
+        const isBoss = cid === 'es01' || cid === 'es02' || cid === 'de01' || cid === 'fr01';
+        const isBig5 = /^(es|it|de|fr)\d/.test(cid);
+        const delta = isBoss ? 4 : (isBig5 ? 6 : 7);
+        ep.atk = clamp(Math.round((ep.atk || 65) - delta), 12, 99);
+        ep.def = clamp(Math.round((ep.def || 65) - delta), 12, 99);
+        ep.sta = clamp(Math.round((ep.sta || 70) - Math.max(2, delta - 2)), 25, 99);
+        const bp = clubDef && typeof clubDef.basePower === 'number' ? clubDef.basePower : 66;
+        const eCap = bp >= 77 ? 91 : (bp >= 74 ? 88 : (bp >= 70 ? 84 : (bp >= 65 ? 79 : 75)));
+        if (typeof capGeneratedPlayerOvr === 'function') capGeneratedPlayerOvr(ep, eCap);
+      };
+      const calibratedEuroIds = new Set();
+      if (Array.isArray(gameState.euroTransferList)) {
+        gameState.euroTransferList.forEach(ep => {
+          if (!ep || calibratedEuroIds.has(ep.id)) return;
+          const eDef = typeof findEuropeanClubDefinitionById === 'function' ? findEuropeanClubDefinitionById(ep.euroClubId || ep.clubId) : null;
+          scaleDownEuroPlayer(ep, eDef);
+          calibratedEuroIds.add(ep.id);
+        });
+      }
+      ['championsCup', 'europaCup', 'conferenceCup', 'preseasonCup'].forEach(ck => {
+        const comp = gameState.competitions && gameState.competitions[ck];
+        if (!comp || !Array.isArray(comp.participants)) return;
+        comp.participants.forEach(c => {
+          if (!c || (typeof isForeignEuroClub === 'function' && !isForeignEuroClub(c))) return;
+          const eDef = typeof findEuropeanClubDefinitionById === 'function' ? findEuropeanClubDefinitionById(c.id) : null;
+          if (eDef && typeof eDef.basePower === 'number') c.basePower = eDef.basePower;
+          if (Array.isArray(c.players)) {
+            c.players.forEach(ep => {
+              if (!ep || calibratedEuroIds.has(ep.id)) return;
+              scaleDownEuroPlayer(ep, eDef || c);
+              calibratedEuroIds.add(ep.id);
+            });
+          }
+        });
+      });
+      gameState.euroPowerCalibratedV1 = true;
     }
 
     // 過去のシーズン跨ぎで欧州選手（euroTransferList 等）の今季出場数が累積した異常値を現在週ベースへ補正

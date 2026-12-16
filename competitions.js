@@ -92,191 +92,191 @@ const LEAGUE_TWO_CLUBS_DEFINITIONS = [
 
 // スペイン（ラ・リーガ相当）：20クラブ
 const SPAIN_CLUBS_DEFINITIONS = [
-  { id: 'es01', name: 'レアルマドリード W', shortName: 'RMW', city: 'マドリード', country: 'ESP', primaryColor: '#FFFFFF', secondaryColor: '#41748D', pattern: 'sash-diagonal', shape: 'shield', basePower: 86 },
-  { id: 'es02', name: 'バルセロナ G', shortName: 'BCG', city: 'バルセロナ', country: 'ESP', primaryColor: '#A50044', secondaryColor: '#004D98', pattern: 'stripes-vertical', shape: 'shield', basePower: 85 },
-  { id: 'es03', name: 'アトレティコ R', shortName: 'ATR', city: 'マドリード', country: 'ESP', primaryColor: '#CB3524', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 84 },
-  { id: 'es04', name: 'ソシエダ B', shortName: 'SSB', city: 'サン・セバスティアン', country: 'ESP', primaryColor: '#0047AB', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 81 },
-  { id: 'es05', name: 'セビージャ W', shortName: 'SVW', city: 'セビージャ', country: 'ESP', primaryColor: '#FFFFFF', secondaryColor: '#D4001F', pattern: 'split-vertical', shape: 'shield', basePower: 80 },
-  { id: 'es06', name: 'ビジャレアル Y', shortName: 'VLY', city: 'ビジャレアル', country: 'ESP', primaryColor: '#F3B200', secondaryColor: '#003366', pattern: 'circle-center', shape: 'shield', basePower: 80 },
-  { id: 'es07', name: 'ビルバオ R', shortName: 'BLR', city: 'ビルバオ', country: 'ESP', primaryColor: '#ED1C24', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 79 },
-  { id: 'es08', name: 'ベティス G', shortName: 'BTG', city: 'セビージャ', country: 'ESP', primaryColor: '#0BB364', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 78 },
-  { id: 'es09', name: 'バレンシア O', shortName: 'VLO', city: 'バレンシア', country: 'ESP', primaryColor: '#FFFFFF', secondaryColor: '#EE7402', pattern: 'halves-vertical', shape: 'circle', basePower: 78 },
-  { id: 'es10', name: 'ジローナ R', shortName: 'GRR', city: 'ジローナ', country: 'ESP', primaryColor: '#D31411', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'circle', basePower: 77 },
-  { id: 'es11', name: 'セルタ S', shortName: 'CLS', city: 'ビーゴ', country: 'ESP', primaryColor: '#8AC3EE', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 75 },
-  { id: 'es12', name: 'マジョルカ R', shortName: 'MLR', city: 'パルマ', country: 'ESP', primaryColor: '#E20613', secondaryColor: '#000000', pattern: 'split-vertical', shape: 'shield', basePower: 74 },
-  { id: 'es13', name: 'オサスナ R', shortName: 'OSR', city: 'パンプローナ', country: 'ESP', primaryColor: '#0A1C2A', secondaryColor: '#C4122D', pattern: 'halves-vertical', shape: 'shield', basePower: 74 },
-  { id: 'es14', name: 'ヘタフェ B', shortName: 'GTB', city: 'ヘタフェ', country: 'ESP', primaryColor: '#00539F', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 73 },
-  { id: 'es15', name: 'ラスパルマス Y', shortName: 'LPY', city: 'ラス・パルマス', country: 'ESP', primaryColor: '#FEE000', secondaryColor: '#004B9B', pattern: 'halves-horizontal', shape: 'circle', basePower: 73 },
-  { id: 'es16', name: 'ラージョ R', shortName: 'RYR', city: 'マドリード', country: 'ESP', primaryColor: '#FFFFFF', secondaryColor: '#E20613', pattern: 'sash-diagonal', shape: 'shield', basePower: 72 },
-  { id: 'es17', name: 'アラベス B', shortName: 'ALB', city: 'ビトリア', country: 'ESP', primaryColor: '#00539F', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 71 },
-  { id: 'es18', name: 'エスパニョール B', shortName: 'ESB', city: 'バルセロナ', country: 'ESP', primaryColor: '#0072CE', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'circle', basePower: 72 },
-  { id: 'es19', name: 'バジャドリード V', shortName: 'VLV', city: 'バリャドリード', country: 'ESP', primaryColor: '#53284F', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 70 },
-  { id: 'es20', name: 'レガネス B', shortName: 'LGB', city: 'レガネス', country: 'ESP', primaryColor: '#0053A0', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'shield', basePower: 69 }
+  { id: 'es01', name: 'レアルマドリード W', shortName: 'RMW', city: 'マドリード', country: 'ESP', primaryColor: '#FFFFFF', secondaryColor: '#41748D', pattern: 'sash-diagonal', shape: 'shield', basePower: 78 },
+  { id: 'es02', name: 'バルセロナ G', shortName: 'BCG', city: 'バルセロナ', country: 'ESP', primaryColor: '#A50044', secondaryColor: '#004D98', pattern: 'stripes-vertical', shape: 'shield', basePower: 77 },
+  { id: 'es03', name: 'アトレティコ R', shortName: 'ATR', city: 'マドリード', country: 'ESP', primaryColor: '#CB3524', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 74 },
+  { id: 'es04', name: 'ソシエダ B', shortName: 'SSB', city: 'サン・セバスティアン', country: 'ESP', primaryColor: '#0047AB', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 71 },
+  { id: 'es05', name: 'セビージャ W', shortName: 'SVW', city: 'セビージャ', country: 'ESP', primaryColor: '#FFFFFF', secondaryColor: '#D4001F', pattern: 'split-vertical', shape: 'shield', basePower: 70 },
+  { id: 'es06', name: 'ビジャレアル Y', shortName: 'VLY', city: 'ビジャレアル', country: 'ESP', primaryColor: '#F3B200', secondaryColor: '#003366', pattern: 'circle-center', shape: 'shield', basePower: 70 },
+  { id: 'es07', name: 'ビルバオ R', shortName: 'BLR', city: 'ビルバオ', country: 'ESP', primaryColor: '#ED1C24', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 69 },
+  { id: 'es08', name: 'ベティス G', shortName: 'BTG', city: 'セビージャ', country: 'ESP', primaryColor: '#0BB364', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 68 },
+  { id: 'es09', name: 'バレンシア O', shortName: 'VLO', city: 'バレンシア', country: 'ESP', primaryColor: '#FFFFFF', secondaryColor: '#EE7402', pattern: 'halves-vertical', shape: 'circle', basePower: 68 },
+  { id: 'es10', name: 'ジローナ R', shortName: 'GRR', city: 'ジローナ', country: 'ESP', primaryColor: '#D31411', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'circle', basePower: 67 },
+  { id: 'es11', name: 'セルタ S', shortName: 'CLS', city: 'ビーゴ', country: 'ESP', primaryColor: '#8AC3EE', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 65 },
+  { id: 'es12', name: 'マジョルカ R', shortName: 'MLR', city: 'パルマ', country: 'ESP', primaryColor: '#E20613', secondaryColor: '#000000', pattern: 'split-vertical', shape: 'shield', basePower: 64 },
+  { id: 'es13', name: 'オサスナ R', shortName: 'OSR', city: 'パンプローナ', country: 'ESP', primaryColor: '#0A1C2A', secondaryColor: '#C4122D', pattern: 'halves-vertical', shape: 'shield', basePower: 64 },
+  { id: 'es14', name: 'ヘタフェ B', shortName: 'GTB', city: 'ヘタフェ', country: 'ESP', primaryColor: '#00539F', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 63 },
+  { id: 'es15', name: 'ラスパルマス Y', shortName: 'LPY', city: 'ラス・パルマス', country: 'ESP', primaryColor: '#FEE000', secondaryColor: '#004B9B', pattern: 'halves-horizontal', shape: 'circle', basePower: 63 },
+  { id: 'es16', name: 'ラージョ R', shortName: 'RYR', city: 'マドリード', country: 'ESP', primaryColor: '#FFFFFF', secondaryColor: '#E20613', pattern: 'sash-diagonal', shape: 'shield', basePower: 62 },
+  { id: 'es17', name: 'アラベス B', shortName: 'ALB', city: 'ビトリア', country: 'ESP', primaryColor: '#00539F', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 61 },
+  { id: 'es18', name: 'エスパニョール B', shortName: 'ESB', city: 'バルセロナ', country: 'ESP', primaryColor: '#0072CE', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'circle', basePower: 62 },
+  { id: 'es19', name: 'バジャドリード V', shortName: 'VLV', city: 'バリャドリード', country: 'ESP', primaryColor: '#53284F', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 60 },
+  { id: 'es20', name: 'レガネス B', shortName: 'LGB', city: 'レガネス', country: 'ESP', primaryColor: '#0053A0', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'shield', basePower: 59 }
 ];
 
 // イタリア（セリエA相当）：20クラブ
 const ITALY_CLUBS_DEFINITIONS = [
-  { id: 'it01', name: 'インテル B', shortName: 'ITB', city: 'ミラノ', country: 'ITA', primaryColor: '#0066B2', secondaryColor: '#000000', pattern: 'stripes-vertical', shape: 'circle', basePower: 86 },
-  { id: 'it02', name: 'ミラン R', shortName: 'MCR', city: 'ミラノ', country: 'ITA', primaryColor: '#FB090B', secondaryColor: '#000000', pattern: 'stripes-vertical', shape: 'shield', basePower: 85 },
-  { id: 'it03', name: 'ユヴェントス W', shortName: 'JVW', city: 'トリノ', country: 'ITA', primaryColor: '#000000', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 84 },
-  { id: 'it04', name: 'ナポリ B', shortName: 'NPB', city: 'ナポリ', country: 'ITA', primaryColor: '#008FD7', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'circle', basePower: 84 },
-  { id: 'it05', name: 'アタランタ B', shortName: 'ATB', city: 'ベルガモ', country: 'ITA', primaryColor: '#1E71B8', secondaryColor: '#000000', pattern: 'stripes-vertical', shape: 'shield', basePower: 82 },
-  { id: 'it06', name: 'ローマ R', shortName: 'RMR', city: 'ローマ', country: 'ITA', primaryColor: '#8E1F2F', secondaryColor: '#F0BC42', pattern: 'halves-vertical', shape: 'shield', basePower: 81 },
-  { id: 'it07', name: 'ラツィオ S', shortName: 'LZS', city: 'ローマ', country: 'ITA', primaryColor: '#87D8F7', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 80 },
-  { id: 'it08', name: 'フィオレンティーナ V', shortName: 'FRV', city: 'フィレンツェ', country: 'ITA', primaryColor: '#4F2382', secondaryColor: '#FFFFFF', pattern: 'split-vertical', shape: 'diamond', basePower: 79 },
-  { id: 'it09', name: 'ボローニャ R', shortName: 'BLG', city: 'ボローニャ', country: 'ITA', primaryColor: '#1B2C4B', secondaryColor: '#9C1B2C', pattern: 'stripes-vertical', shape: 'shield', basePower: 79 },
-  { id: 'it10', name: 'トリノ G', shortName: 'TRG', city: 'トリノ', country: 'ITA', primaryColor: '#7A1C20', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 76 },
-  { id: 'it11', name: 'ジェノア R', shortName: 'GNR', city: 'ジェノヴァ', country: 'ITA', primaryColor: '#8A1538', secondaryColor: '#002B49', pattern: 'halves-vertical', shape: 'shield', basePower: 75 },
-  { id: 'it12', name: 'モンツァ R', shortName: 'MZR', city: 'モンツァ', country: 'ITA', primaryColor: '#E20613', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'circle', basePower: 74 },
-  { id: 'it13', name: 'ウディネーゼ K', shortName: 'UDK', city: 'ウーディネ', country: 'ITA', primaryColor: '#000000', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 74 },
-  { id: 'it14', name: 'カリアリ B', shortName: 'CGB', city: 'カリャリ', country: 'ITA', primaryColor: '#002B49', secondaryColor: '#C4122D', pattern: 'halves-vertical', shape: 'shield', basePower: 73 },
-  { id: 'it15', name: 'ヴェローナ Y', shortName: 'VRY', city: 'ヴェローナ', country: 'ITA', primaryColor: '#002B49', secondaryColor: '#FFD700', pattern: 'split-vertical', shape: 'shield', basePower: 73 },
-  { id: 'it16', name: 'パルマ W', shortName: 'PRW', city: 'パルマ', country: 'ITA', primaryColor: '#FFFFFF', secondaryColor: '#002B49', pattern: 'halves-horizontal', shape: 'shield', basePower: 73 },
-  { id: 'it17', name: 'コモ B', shortName: 'CMB', city: 'コモ', country: 'ITA', primaryColor: '#0038A8', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 72 },
-  { id: 'it18', name: 'レッチェ Y', shortName: 'LCY', city: 'レッチェ', country: 'ITA', primaryColor: '#E20613', secondaryColor: '#FEE000', pattern: 'stripes-vertical', shape: 'shield', basePower: 71 },
-  { id: 'it19', name: 'エンポリ B', shortName: 'EMB', city: 'エンポリ', country: 'ITA', primaryColor: '#0053A0', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'circle', basePower: 70 },
-  { id: 'it20', name: 'ヴェネツィア O', shortName: 'VNO', city: 'ヴェネツィア', country: 'ITA', primaryColor: '#000000', secondaryColor: '#FF6600', pattern: 'stripes-horizontal', shape: 'shield', basePower: 70 }
+  { id: 'it01', name: 'インテル B', shortName: 'ITB', city: 'ミラノ', country: 'ITA', primaryColor: '#0066B2', secondaryColor: '#000000', pattern: 'stripes-vertical', shape: 'circle', basePower: 76 },
+  { id: 'it02', name: 'ミラン R', shortName: 'MCR', city: 'ミラノ', country: 'ITA', primaryColor: '#FB090B', secondaryColor: '#000000', pattern: 'stripes-vertical', shape: 'shield', basePower: 75 },
+  { id: 'it03', name: 'ユヴェントス W', shortName: 'JVW', city: 'トリノ', country: 'ITA', primaryColor: '#000000', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 74 },
+  { id: 'it04', name: 'ナポリ B', shortName: 'NPB', city: 'ナポリ', country: 'ITA', primaryColor: '#008FD7', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'circle', basePower: 74 },
+  { id: 'it05', name: 'アタランタ B', shortName: 'ATB', city: 'ベルガモ', country: 'ITA', primaryColor: '#1E71B8', secondaryColor: '#000000', pattern: 'stripes-vertical', shape: 'shield', basePower: 72 },
+  { id: 'it06', name: 'ローマ R', shortName: 'RMR', city: 'ローマ', country: 'ITA', primaryColor: '#8E1F2F', secondaryColor: '#F0BC42', pattern: 'halves-vertical', shape: 'shield', basePower: 71 },
+  { id: 'it07', name: 'ラツィオ S', shortName: 'LZS', city: 'ローマ', country: 'ITA', primaryColor: '#87D8F7', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 70 },
+  { id: 'it08', name: 'フィオレンティーナ V', shortName: 'FRV', city: 'フィレンツェ', country: 'ITA', primaryColor: '#4F2382', secondaryColor: '#FFFFFF', pattern: 'split-vertical', shape: 'diamond', basePower: 69 },
+  { id: 'it09', name: 'ボローニャ R', shortName: 'BLG', city: 'ボローニャ', country: 'ITA', primaryColor: '#1B2C4B', secondaryColor: '#9C1B2C', pattern: 'stripes-vertical', shape: 'shield', basePower: 69 },
+  { id: 'it10', name: 'トリノ G', shortName: 'TRG', city: 'トリノ', country: 'ITA', primaryColor: '#7A1C20', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 66 },
+  { id: 'it11', name: 'ジェノア R', shortName: 'GNR', city: 'ジェノヴァ', country: 'ITA', primaryColor: '#8A1538', secondaryColor: '#002B49', pattern: 'halves-vertical', shape: 'shield', basePower: 65 },
+  { id: 'it12', name: 'モンツァ R', shortName: 'MZR', city: 'モンツァ', country: 'ITA', primaryColor: '#E20613', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'circle', basePower: 64 },
+  { id: 'it13', name: 'ウディネーゼ K', shortName: 'UDK', city: 'ウーディネ', country: 'ITA', primaryColor: '#000000', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 64 },
+  { id: 'it14', name: 'カリアリ B', shortName: 'CGB', city: 'カリャリ', country: 'ITA', primaryColor: '#002B49', secondaryColor: '#C4122D', pattern: 'halves-vertical', shape: 'shield', basePower: 63 },
+  { id: 'it15', name: 'ヴェローナ Y', shortName: 'VRY', city: 'ヴェローナ', country: 'ITA', primaryColor: '#002B49', secondaryColor: '#FFD700', pattern: 'split-vertical', shape: 'shield', basePower: 63 },
+  { id: 'it16', name: 'パルマ W', shortName: 'PRW', city: 'パルマ', country: 'ITA', primaryColor: '#FFFFFF', secondaryColor: '#002B49', pattern: 'halves-horizontal', shape: 'shield', basePower: 63 },
+  { id: 'it17', name: 'コモ B', shortName: 'CMB', city: 'コモ', country: 'ITA', primaryColor: '#0038A8', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 62 },
+  { id: 'it18', name: 'レッチェ Y', shortName: 'LCY', city: 'レッチェ', country: 'ITA', primaryColor: '#E20613', secondaryColor: '#FEE000', pattern: 'stripes-vertical', shape: 'shield', basePower: 61 },
+  { id: 'it19', name: 'エンポリ B', shortName: 'EMB', city: 'エンポリ', country: 'ITA', primaryColor: '#0053A0', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'circle', basePower: 60 },
+  { id: 'it20', name: 'ヴェネツィア O', shortName: 'VNO', city: 'ヴェネツィア', country: 'ITA', primaryColor: '#000000', secondaryColor: '#FF6600', pattern: 'stripes-horizontal', shape: 'shield', basePower: 60 }
 ];
 
 // ドイツ（ブンデスリーガ相当）：18クラブ
 const GERMANY_CLUBS_DEFINITIONS = [
-  { id: 'de01', name: 'バイエルン R', shortName: 'BYR', city: 'ミュンヘン', country: 'GER', primaryColor: '#DC052D', secondaryColor: '#0066B2', pattern: 'quarters', shape: 'circle', basePower: 86 },
-  { id: 'de02', name: 'レバークーゼン R', shortName: 'LVR', city: 'レバークーゼン', country: 'GER', primaryColor: '#E32221', secondaryColor: '#121212', pattern: 'sash-diagonal', shape: 'shield', basePower: 85 },
-  { id: 'de03', name: 'ドルトムント Y', shortName: 'DMY', city: 'ドルトムント', country: 'GER', primaryColor: '#FDE100', secondaryColor: '#121212', pattern: 'stripes-vertical', shape: 'circle', basePower: 84 },
-  { id: 'de04', name: 'ライプツィヒ R', shortName: 'LPR', city: 'ライプツィヒ', country: 'GER', primaryColor: '#ED1B24', secondaryColor: '#002B49', pattern: 'chevron-down', shape: 'shield', basePower: 83 },
-  { id: 'de05', name: 'シュトゥットガルト W', shortName: 'STW', city: 'シュトゥットガルト', country: 'GER', primaryColor: '#FFFFFF', secondaryColor: '#E32219', pattern: 'stripes-horizontal', shape: 'shield', basePower: 81 },
-  { id: 'de06', name: 'フランクフルト K', shortName: 'FRK', city: 'フランクフルト', country: 'GER', primaryColor: '#E1000F', secondaryColor: '#000000', pattern: 'stripes-vertical', shape: 'circle', basePower: 80 },
-  { id: 'de07', name: 'ヴォルフスブルク G', shortName: 'WFG', city: 'ヴォルフスブルク', country: 'GER', primaryColor: '#65B32E', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'circle', basePower: 78 },
-  { id: 'de08', name: 'フライブルク R', shortName: 'FBR', city: 'フライブルク', country: 'GER', primaryColor: '#000000', secondaryColor: '#E2001A', pattern: 'halves-vertical', shape: 'shield', basePower: 78 },
-  { id: 'de09', name: 'ホッフェンハイム B', shortName: 'HFB', city: 'ジンスハイム', country: 'GER', primaryColor: '#0053A0', secondaryColor: '#FFFFFF', pattern: 'split-vertical', shape: 'shield', basePower: 77 },
-  { id: 'de10', name: 'ブレーメン G', shortName: 'BMG', city: 'ブレーメン', country: 'GER', primaryColor: '#1C7C44', secondaryColor: '#FFFFFF', pattern: 'diamond', shape: 'diamond', basePower: 76 },
-  { id: 'de11', name: 'グラートバッハ G', shortName: 'GBG', city: 'メンヒェングラートバッハ', country: 'GER', primaryColor: '#000000', secondaryColor: '#009F4D', pattern: 'split-vertical', shape: 'diamond', basePower: 76 },
-  { id: 'de12', name: 'ウニオン R', shortName: 'UNR', city: 'ベルリン', country: 'GER', primaryColor: '#DC052D', secondaryColor: '#FFD700', pattern: 'stripes-vertical', shape: 'shield', basePower: 75 },
-  { id: 'de13', name: 'アウクスブルク R', shortName: 'AGR', city: 'アウクスブルク', country: 'GER', primaryColor: '#800000', secondaryColor: '#008000', pattern: 'halves-vertical', shape: 'circle', basePower: 74 },
-  { id: 'de14', name: 'マインツ R', shortName: 'MZR', city: 'マインツ', country: 'GER', primaryColor: '#DC052D', secondaryColor: '#FFFFFF', pattern: 'quarters', shape: 'shield', basePower: 74 },
-  { id: 'de15', name: 'ハイデンハイム B', shortName: 'HDB', city: 'ハイデンハイム', country: 'GER', primaryColor: '#002B49', secondaryColor: '#DC052D', pattern: 'halves-horizontal', shape: 'shield', basePower: 73 },
-  { id: 'de16', name: 'ザンクトパウリ K', shortName: 'SPK', city: 'ハンブルク', country: 'GER', primaryColor: '#5C381E', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 72 },
-  { id: 'de17', name: 'キール B', shortName: 'KLB', city: 'キール', country: 'GER', primaryColor: '#0053A0', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 70 },
-  { id: 'de18', name: 'ボーフム B', shortName: 'BCB', city: 'ボーフム', country: 'GER', primaryColor: '#005CA9', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'circle', basePower: 70 }
+  { id: 'de01', name: 'バイエルン R', shortName: 'BYR', city: 'ミュンヘン', country: 'GER', primaryColor: '#DC052D', secondaryColor: '#0066B2', pattern: 'quarters', shape: 'circle', basePower: 78 },
+  { id: 'de02', name: 'レバークーゼン R', shortName: 'LVR', city: 'レバークーゼン', country: 'GER', primaryColor: '#E32221', secondaryColor: '#121212', pattern: 'sash-diagonal', shape: 'shield', basePower: 75 },
+  { id: 'de03', name: 'ドルトムント Y', shortName: 'DMY', city: 'ドルトムント', country: 'GER', primaryColor: '#FDE100', secondaryColor: '#121212', pattern: 'stripes-vertical', shape: 'circle', basePower: 74 },
+  { id: 'de04', name: 'ライプツィヒ R', shortName: 'LPR', city: 'ライプツィヒ', country: 'GER', primaryColor: '#ED1B24', secondaryColor: '#002B49', pattern: 'chevron-down', shape: 'shield', basePower: 73 },
+  { id: 'de05', name: 'シュトゥットガルト W', shortName: 'STW', city: 'シュトゥットガルト', country: 'GER', primaryColor: '#FFFFFF', secondaryColor: '#E32219', pattern: 'stripes-horizontal', shape: 'shield', basePower: 71 },
+  { id: 'de06', name: 'フランクフルト K', shortName: 'FRK', city: 'フランクフルト', country: 'GER', primaryColor: '#E1000F', secondaryColor: '#000000', pattern: 'stripes-vertical', shape: 'circle', basePower: 70 },
+  { id: 'de07', name: 'ヴォルフスブルク G', shortName: 'WFG', city: 'ヴォルフスブルク', country: 'GER', primaryColor: '#65B32E', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'circle', basePower: 68 },
+  { id: 'de08', name: 'フライブルク R', shortName: 'FBR', city: 'フライブルク', country: 'GER', primaryColor: '#000000', secondaryColor: '#E2001A', pattern: 'halves-vertical', shape: 'shield', basePower: 68 },
+  { id: 'de09', name: 'ホッフェンハイム B', shortName: 'HFB', city: 'ジンスハイム', country: 'GER', primaryColor: '#0053A0', secondaryColor: '#FFFFFF', pattern: 'split-vertical', shape: 'shield', basePower: 67 },
+  { id: 'de10', name: 'ブレーメン G', shortName: 'BMG', city: 'ブレーメン', country: 'GER', primaryColor: '#1C7C44', secondaryColor: '#FFFFFF', pattern: 'diamond', shape: 'diamond', basePower: 66 },
+  { id: 'de11', name: 'グラートバッハ G', shortName: 'GBG', city: 'メンヒェングラートバッハ', country: 'GER', primaryColor: '#000000', secondaryColor: '#009F4D', pattern: 'split-vertical', shape: 'diamond', basePower: 66 },
+  { id: 'de12', name: 'ウニオン R', shortName: 'UNR', city: 'ベルリン', country: 'GER', primaryColor: '#DC052D', secondaryColor: '#FFD700', pattern: 'stripes-vertical', shape: 'shield', basePower: 65 },
+  { id: 'de13', name: 'アウクスブルク R', shortName: 'AGR', city: 'アウクスブルク', country: 'GER', primaryColor: '#800000', secondaryColor: '#008000', pattern: 'halves-vertical', shape: 'circle', basePower: 64 },
+  { id: 'de14', name: 'マインツ R', shortName: 'MZR', city: 'マインツ', country: 'GER', primaryColor: '#DC052D', secondaryColor: '#FFFFFF', pattern: 'quarters', shape: 'shield', basePower: 64 },
+  { id: 'de15', name: 'ハイデンハイム B', shortName: 'HDB', city: 'ハイデンハイム', country: 'GER', primaryColor: '#002B49', secondaryColor: '#DC052D', pattern: 'halves-horizontal', shape: 'shield', basePower: 63 },
+  { id: 'de16', name: 'ザンクトパウリ K', shortName: 'SPK', city: 'ハンブルク', country: 'GER', primaryColor: '#5C381E', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 62 },
+  { id: 'de17', name: 'キール B', shortName: 'KLB', city: 'キール', country: 'GER', primaryColor: '#0053A0', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 60 },
+  { id: 'de18', name: 'ボーフム B', shortName: 'BCB', city: 'ボーフム', country: 'GER', primaryColor: '#005CA9', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'circle', basePower: 60 }
 ];
 
 // フランス（リーグ・アン相当）：18クラブ
 const FRANCE_CLUBS_DEFINITIONS = [
-  { id: 'fr01', name: 'パリ B', shortName: 'PRB', city: 'パリ', country: 'FRA', primaryColor: '#002B49', secondaryColor: '#DA291C', pattern: 'stripes-vertical', shape: 'circle', basePower: 86 },
-  { id: 'fr02', name: 'モナコ R', shortName: 'MNR', city: 'モナコ', country: 'FRA', primaryColor: '#E2001A', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 82 },
-  { id: 'fr03', name: 'マルセイユ S', shortName: 'MRS', city: 'マルセイユ', country: 'FRA', primaryColor: '#00A3E0', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 82 },
-  { id: 'fr04', name: 'リール R', shortName: 'LLR', city: 'リール', country: 'FRA', primaryColor: '#E01E2E', secondaryColor: '#1D253C', pattern: 'chevron-down', shape: 'shield', basePower: 80 },
-  { id: 'fr05', name: 'リヨン W', shortName: 'LYW', city: 'リヨン', country: 'FRA', primaryColor: '#FFFFFF', secondaryColor: '#17366E', pattern: 'split-vertical', shape: 'shield', basePower: 80 },
-  { id: 'fr06', name: 'レンヌ R', shortName: 'RNR', city: 'レンヌ', country: 'FRA', primaryColor: '#E30613', secondaryColor: '#000000', pattern: 'halves-vertical', shape: 'circle', basePower: 79 },
-  { id: 'fr07', name: 'ランス G', shortName: 'LNG', city: 'ランス', country: 'FRA', primaryColor: '#E20613', secondaryColor: '#FFCC00', pattern: 'stripes-vertical', shape: 'shield', basePower: 79 },
-  { id: 'fr08', name: 'ニース R', shortName: 'NCR', city: 'ニース', country: 'FRA', primaryColor: '#DA291C', secondaryColor: '#000000', pattern: 'stripes-vertical', shape: 'shield', basePower: 78 },
-  { id: 'fr09', name: 'ブレスト R', shortName: 'BSR', city: 'ブレスト', country: 'FRA', primaryColor: '#E20613', secondaryColor: '#FFFFFF', pattern: 'halves-horizontal', shape: 'circle', basePower: 78 },
-  { id: 'fr10', name: 'スタッドランス R', shortName: 'SRR', city: 'ランス', country: 'FRA', primaryColor: '#D50032', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 77 },
-  { id: 'fr11', name: 'ストラスブール B', shortName: 'STB', city: 'ストラスブール', country: 'FRA', primaryColor: '#00539F', secondaryColor: '#FFFFFF', pattern: 'stripes-horizontal', shape: 'shield', basePower: 76 },
-  { id: 'fr12', name: 'トゥールーズ V', shortName: 'TLV', city: 'トゥールーズ', country: 'FRA', primaryColor: '#53284F', secondaryColor: '#FFFFFF', pattern: 'split-vertical', shape: 'diamond', basePower: 76 },
-  { id: 'fr13', name: 'モンペリエ O', shortName: 'MPO', city: 'モンペリエ', country: 'FRA', primaryColor: '#F37021', secondaryColor: '#002B49', pattern: 'quarters', shape: 'shield', basePower: 75 },
-  { id: 'fr14', name: 'ナント Y', shortName: 'NNY', city: 'ナント', country: 'FRA', primaryColor: '#FFF200', secondaryColor: '#00A651', pattern: 'stripes-vertical', shape: 'shield', basePower: 74 },
-  { id: 'fr15', name: 'オセール W', shortName: 'AXW', city: 'オセール', country: 'FRA', primaryColor: '#FFFFFF', secondaryColor: '#0053A0', pattern: 'halves-vertical', shape: 'shield', basePower: 73 },
-  { id: 'fr16', name: 'ルアーヴル S', shortName: 'LHS', city: 'ル・アーヴル', country: 'FRA', primaryColor: '#87D8F7', secondaryColor: '#002B49', pattern: 'halves-vertical', shape: 'shield', basePower: 72 },
-  { id: 'fr17', name: 'アンジェ K', shortName: 'AGK', city: 'アンジェ', country: 'FRA', primaryColor: '#000000', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'diamond', basePower: 71 },
-  { id: 'fr18', name: 'サンテティエンヌ G', shortName: 'SEG', city: 'サンテティエンヌ', country: 'FRA', primaryColor: '#007A3D', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'circle', basePower: 72 }
+  { id: 'fr01', name: 'パリ B', shortName: 'PRB', city: 'パリ', country: 'FRA', primaryColor: '#002B49', secondaryColor: '#DA291C', pattern: 'stripes-vertical', shape: 'circle', basePower: 77 },
+  { id: 'fr02', name: 'モナコ R', shortName: 'MNR', city: 'モナコ', country: 'FRA', primaryColor: '#E2001A', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 72 },
+  { id: 'fr03', name: 'マルセイユ S', shortName: 'MRS', city: 'マルセイユ', country: 'FRA', primaryColor: '#00A3E0', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 72 },
+  { id: 'fr04', name: 'リール R', shortName: 'LLR', city: 'リール', country: 'FRA', primaryColor: '#E01E2E', secondaryColor: '#1D253C', pattern: 'chevron-down', shape: 'shield', basePower: 70 },
+  { id: 'fr05', name: 'リヨン W', shortName: 'LYW', city: 'リヨン', country: 'FRA', primaryColor: '#FFFFFF', secondaryColor: '#17366E', pattern: 'split-vertical', shape: 'shield', basePower: 70 },
+  { id: 'fr06', name: 'レンヌ R', shortName: 'RNR', city: 'レンヌ', country: 'FRA', primaryColor: '#E30613', secondaryColor: '#000000', pattern: 'halves-vertical', shape: 'circle', basePower: 69 },
+  { id: 'fr07', name: 'ランス G', shortName: 'LNG', city: 'ランス', country: 'FRA', primaryColor: '#E20613', secondaryColor: '#FFCC00', pattern: 'stripes-vertical', shape: 'shield', basePower: 69 },
+  { id: 'fr08', name: 'ニース R', shortName: 'NCR', city: 'ニース', country: 'FRA', primaryColor: '#DA291C', secondaryColor: '#000000', pattern: 'stripes-vertical', shape: 'shield', basePower: 68 },
+  { id: 'fr09', name: 'ブレスト R', shortName: 'BSR', city: 'ブレスト', country: 'FRA', primaryColor: '#E20613', secondaryColor: '#FFFFFF', pattern: 'halves-horizontal', shape: 'circle', basePower: 68 },
+  { id: 'fr10', name: 'スタッドランス R', shortName: 'SRR', city: 'ランス', country: 'FRA', primaryColor: '#D50032', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 67 },
+  { id: 'fr11', name: 'ストラスブール B', shortName: 'STB', city: 'ストラスブール', country: 'FRA', primaryColor: '#00539F', secondaryColor: '#FFFFFF', pattern: 'stripes-horizontal', shape: 'shield', basePower: 66 },
+  { id: 'fr12', name: 'トゥールーズ V', shortName: 'TLV', city: 'トゥールーズ', country: 'FRA', primaryColor: '#53284F', secondaryColor: '#FFFFFF', pattern: 'split-vertical', shape: 'diamond', basePower: 66 },
+  { id: 'fr13', name: 'モンペリエ O', shortName: 'MPO', city: 'モンペリエ', country: 'FRA', primaryColor: '#F37021', secondaryColor: '#002B49', pattern: 'quarters', shape: 'shield', basePower: 65 },
+  { id: 'fr14', name: 'ナント Y', shortName: 'NNY', city: 'ナント', country: 'FRA', primaryColor: '#FFF200', secondaryColor: '#00A651', pattern: 'stripes-vertical', shape: 'shield', basePower: 64 },
+  { id: 'fr15', name: 'オセール W', shortName: 'AXW', city: 'オセール', country: 'FRA', primaryColor: '#FFFFFF', secondaryColor: '#0053A0', pattern: 'halves-vertical', shape: 'shield', basePower: 63 },
+  { id: 'fr16', name: 'ルアーヴル S', shortName: 'LHS', city: 'ル・アーヴル', country: 'FRA', primaryColor: '#87D8F7', secondaryColor: '#002B49', pattern: 'halves-vertical', shape: 'shield', basePower: 62 },
+  { id: 'fr17', name: 'アンジェ K', shortName: 'AGK', city: 'アンジェ', country: 'FRA', primaryColor: '#000000', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'diamond', basePower: 61 },
+  { id: 'fr18', name: 'サンテティエンヌ G', shortName: 'SEG', city: 'サンテティエンヌ', country: 'FRA', primaryColor: '#007A3D', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'circle', basePower: 62 }
 ];
 
 // 5大リーグ以外の欧州各国主要クラブ（ポルトガル・オランダ・ベルギー・スコットランド・トルコ・北欧・東欧等）
 const OTHER_EURO_CLUBS_DEFINITIONS = [
   // ポルトガル (POR)
-  { id: 'pt01', name: 'スポルティング G', shortName: 'SPG', city: 'リスボン', country: 'POR', primaryColor: '#006633', secondaryColor: '#FFFFFF', pattern: 'stripes-horizontal', shape: 'shield', basePower: 81 },
-  { id: 'pt02', name: 'ポルト B', shortName: 'PTB', city: 'ポルト', country: 'POR', primaryColor: '#003399', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 81 },
-  { id: 'pt03', name: 'ベンフィカ R', shortName: 'BFR', city: 'リスボン', country: 'POR', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'circle', basePower: 81 },
-  { id: 'pt04', name: 'ブラガ R', shortName: 'BGR', city: 'ブラガ', country: 'POR', primaryColor: '#CC0000', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 77 },
-  { id: 'pt05', name: 'ギマランイス W', shortName: 'GMW', city: 'ギマランイス', country: 'POR', primaryColor: '#FFFFFF', secondaryColor: '#111111', pattern: 'split-vertical', shape: 'shield', basePower: 74 },
+  { id: 'pt01', name: 'スポルティング G', shortName: 'SPG', city: 'リスボン', country: 'POR', primaryColor: '#006633', secondaryColor: '#FFFFFF', pattern: 'stripes-horizontal', shape: 'shield', basePower: 70 },
+  { id: 'pt02', name: 'ポルト B', shortName: 'PTB', city: 'ポルト', country: 'POR', primaryColor: '#003399', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 70 },
+  { id: 'pt03', name: 'ベンフィカ R', shortName: 'BFR', city: 'リスボン', country: 'POR', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'circle', basePower: 70 },
+  { id: 'pt04', name: 'ブラガ R', shortName: 'BGR', city: 'ブラガ', country: 'POR', primaryColor: '#CC0000', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 66 },
+  { id: 'pt05', name: 'ギマランイス W', shortName: 'GMW', city: 'ギマランイス', country: 'POR', primaryColor: '#FFFFFF', secondaryColor: '#111111', pattern: 'split-vertical', shape: 'shield', basePower: 63 },
   // オランダ (NED)
-  { id: 'nl01', name: 'アイントホーフェン R', shortName: 'EHR', city: 'アイントホーフェン', country: 'NED', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 81 },
-  { id: 'nl02', name: 'アヤックス W', shortName: 'AJW', city: 'アムステルダム', country: 'NED', primaryColor: '#FFFFFF', secondaryColor: '#D2122E', pattern: 'split-vertical', shape: 'circle', basePower: 80 },
-  { id: 'nl03', name: 'フェイエノールト R', shortName: 'FYR', city: 'ロッテルダム', country: 'NED', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'circle', basePower: 80 },
-  { id: 'nl04', name: 'アルクマール R', shortName: 'AKR', city: 'アルクマール', country: 'NED', primaryColor: '#DB0020', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 76 },
-  { id: 'nl05', name: 'トゥウェンテ R', shortName: 'TWR', city: 'エンスヘデ', country: 'NED', primaryColor: '#D9141C', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 75 },
-  { id: 'nl06', name: 'ユトレヒト R', shortName: 'UTR', city: 'ユトレヒト', country: 'NED', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 73 },
+  { id: 'nl01', name: 'アイントホーフェン R', shortName: 'EHR', city: 'アイントホーフェン', country: 'NED', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 70 },
+  { id: 'nl02', name: 'アヤックス W', shortName: 'AJW', city: 'アムステルダム', country: 'NED', primaryColor: '#FFFFFF', secondaryColor: '#D2122E', pattern: 'split-vertical', shape: 'circle', basePower: 69 },
+  { id: 'nl03', name: 'フェイエノールト R', shortName: 'FYR', city: 'ロッテルダム', country: 'NED', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'circle', basePower: 69 },
+  { id: 'nl04', name: 'アルクマール R', shortName: 'AKR', city: 'アルクマール', country: 'NED', primaryColor: '#DB0020', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 65 },
+  { id: 'nl05', name: 'トゥウェンテ R', shortName: 'TWR', city: 'エンスヘデ', country: 'NED', primaryColor: '#D9141C', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 64 },
+  { id: 'nl06', name: 'ユトレヒト R', shortName: 'UTR', city: 'ユトレヒト', country: 'NED', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 62 },
   // ベルギー (BEL)
-  { id: 'be01', name: 'ブルージュ B', shortName: 'BRB', city: 'ブルージュ', country: 'BEL', primaryColor: '#0057A6', secondaryColor: '#000000', pattern: 'stripes-vertical', shape: 'shield', basePower: 79 },
-  { id: 'be02', name: 'サンジロワーズ Y', shortName: 'SGY', city: 'ブリュッセル', country: 'BEL', primaryColor: '#FFD100', secondaryColor: '#003B79', pattern: 'halves-vertical', shape: 'circle', basePower: 77 },
-  { id: 'be03', name: 'アンデルレヒト V', shortName: 'ANV', city: 'ブリュッセル', country: 'BEL', primaryColor: '#5B2B82', secondaryColor: '#FFFFFF', pattern: 'split-vertical', shape: 'shield', basePower: 77 },
-  { id: 'be04', name: 'ゲント B', shortName: 'GTB', city: 'ゲント', country: 'BEL', primaryColor: '#004B93', secondaryColor: '#FFFFFF', pattern: 'chevron-down', shape: 'shield', basePower: 75 },
-  { id: 'be05', name: 'ヘンク B', shortName: 'GNB', city: 'ヘンク', country: 'BEL', primaryColor: '#0055A4', secondaryColor: '#FFFFFF', pattern: 'quarters', shape: 'shield', basePower: 74 },
+  { id: 'be01', name: 'ブルージュ B', shortName: 'BRB', city: 'ブルージュ', country: 'BEL', primaryColor: '#0057A6', secondaryColor: '#000000', pattern: 'stripes-vertical', shape: 'shield', basePower: 68 },
+  { id: 'be02', name: 'サンジロワーズ Y', shortName: 'SGY', city: 'ブリュッセル', country: 'BEL', primaryColor: '#FFD100', secondaryColor: '#003B79', pattern: 'halves-vertical', shape: 'circle', basePower: 66 },
+  { id: 'be03', name: 'アンデルレヒト V', shortName: 'ANV', city: 'ブリュッセル', country: 'BEL', primaryColor: '#5B2B82', secondaryColor: '#FFFFFF', pattern: 'split-vertical', shape: 'shield', basePower: 66 },
+  { id: 'be04', name: 'ゲント B', shortName: 'GTB', city: 'ゲント', country: 'BEL', primaryColor: '#004B93', secondaryColor: '#FFFFFF', pattern: 'chevron-down', shape: 'shield', basePower: 64 },
+  { id: 'be05', name: 'ヘンク B', shortName: 'GNB', city: 'ヘンク', country: 'BEL', primaryColor: '#0055A4', secondaryColor: '#FFFFFF', pattern: 'quarters', shape: 'shield', basePower: 63 },
   // スコットランド (SCO)
-  { id: 'sc01', name: 'セルティック G', shortName: 'CTG', city: 'グラスゴー', country: 'SCO', primaryColor: '#008A45', secondaryColor: '#FFFFFF', pattern: 'stripes-horizontal', shape: 'circle', basePower: 79 },
-  { id: 'sc02', name: 'レンジャーズ B', shortName: 'RGB', city: 'グラスゴー', country: 'SCO', primaryColor: '#0033A0', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'shield', basePower: 78 },
-  { id: 'sc03', name: 'ハーツ M', shortName: 'HTM', city: 'エディンバラ', country: 'SCO', primaryColor: '#7A1C32', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 72 },
-  { id: 'sc04', name: 'アバディーン R', shortName: 'ABR', city: 'アバディーン', country: 'SCO', primaryColor: '#D61E2A', secondaryColor: '#FFFFFF', pattern: 'split-vertical', shape: 'shield', basePower: 71 },
+  { id: 'sc01', name: 'セルティック G', shortName: 'CTG', city: 'グラスゴー', country: 'SCO', primaryColor: '#008A45', secondaryColor: '#FFFFFF', pattern: 'stripes-horizontal', shape: 'circle', basePower: 68 },
+  { id: 'sc02', name: 'レンジャーズ B', shortName: 'RGB', city: 'グラスゴー', country: 'SCO', primaryColor: '#0033A0', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'shield', basePower: 67 },
+  { id: 'sc03', name: 'ハーツ M', shortName: 'HTM', city: 'エディンバラ', country: 'SCO', primaryColor: '#7A1C32', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 61 },
+  { id: 'sc04', name: 'アバディーン R', shortName: 'ABR', city: 'アバディーン', country: 'SCO', primaryColor: '#D61E2A', secondaryColor: '#FFFFFF', pattern: 'split-vertical', shape: 'shield', basePower: 60 },
   // トルコ (TUR)
-  { id: 'tr01', name: 'ガラタサライ Y', shortName: 'GSY', city: 'イスタンブール', country: 'TUR', primaryColor: '#FDB912', secondaryColor: '#A90432', pattern: 'halves-vertical', shape: 'shield', basePower: 80 },
-  { id: 'tr02', name: 'フェネルバフチェ Y', shortName: 'FBY', city: 'イスタンブール', country: 'TUR', primaryColor: '#FFED00', secondaryColor: '#002D72', pattern: 'stripes-vertical', shape: 'shield', basePower: 79 },
-  { id: 'tr03', name: 'ベシクタシュ K', shortName: 'BJK', city: 'イスタンブール', country: 'TUR', primaryColor: '#000000', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 77 },
-  { id: 'tr04', name: 'トラブゾン M', shortName: 'TBM', city: 'トラブゾン', country: 'TUR', primaryColor: '#7A0026', secondaryColor: '#6DCFF6', pattern: 'halves-vertical', shape: 'shield', basePower: 74 },
-  { id: 'tr05', name: 'バシャクシェヒル O', shortName: 'BSO', city: 'イスタンブール', country: 'TUR', primaryColor: '#F37021', secondaryColor: '#002B49', pattern: 'quarters', shape: 'circle', basePower: 72 },
+  { id: 'tr01', name: 'ガラタサライ Y', shortName: 'GSY', city: 'イスタンブール', country: 'TUR', primaryColor: '#FDB912', secondaryColor: '#A90432', pattern: 'halves-vertical', shape: 'shield', basePower: 69 },
+  { id: 'tr02', name: 'フェネルバフチェ Y', shortName: 'FBY', city: 'イスタンブール', country: 'TUR', primaryColor: '#FFED00', secondaryColor: '#002D72', pattern: 'stripes-vertical', shape: 'shield', basePower: 68 },
+  { id: 'tr03', name: 'ベシクタシュ K', shortName: 'BJK', city: 'イスタンブール', country: 'TUR', primaryColor: '#000000', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 66 },
+  { id: 'tr04', name: 'トラブゾン M', shortName: 'TBM', city: 'トラブゾン', country: 'TUR', primaryColor: '#7A0026', secondaryColor: '#6DCFF6', pattern: 'halves-vertical', shape: 'shield', basePower: 63 },
+  { id: 'tr05', name: 'バシャクシェヒル O', shortName: 'BSO', city: 'イスタンブール', country: 'TUR', primaryColor: '#F37021', secondaryColor: '#002B49', pattern: 'quarters', shape: 'circle', basePower: 61 },
   // オーストリア (AUT)
-  { id: 'at01', name: 'ザルツブルク W', shortName: 'SBW', city: 'ザルツブルク', country: 'AUT', primaryColor: '#FFFFFF', secondaryColor: '#DB0A40', pattern: 'sash-diagonal', shape: 'shield', basePower: 78 },
-  { id: 'at02', name: 'グラーツ K', shortName: 'GZK', city: 'グラーツ', country: 'AUT', primaryColor: '#111111', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 76 },
-  { id: 'at03', name: 'ウィーン G', shortName: 'WNG', city: 'ウィーン', country: 'AUT', primaryColor: '#008A45', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'shield', basePower: 74 },
-  { id: 'at04', name: 'リンツ K', shortName: 'LNK', city: 'リンツ', country: 'AUT', primaryColor: '#000000', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'diamond', basePower: 72 },
+  { id: 'at01', name: 'ザルツブルク W', shortName: 'SBW', city: 'ザルツブルク', country: 'AUT', primaryColor: '#FFFFFF', secondaryColor: '#DB0A40', pattern: 'sash-diagonal', shape: 'shield', basePower: 67 },
+  { id: 'at02', name: 'グラーツ K', shortName: 'GZK', city: 'グラーツ', country: 'AUT', primaryColor: '#111111', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 65 },
+  { id: 'at03', name: 'ウィーン G', shortName: 'WNG', city: 'ウィーン', country: 'AUT', primaryColor: '#008A45', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'shield', basePower: 63 },
+  { id: 'at04', name: 'リンツ K', shortName: 'LNK', city: 'リンツ', country: 'AUT', primaryColor: '#000000', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'diamond', basePower: 61 },
   // スイス (SUI)
-  { id: 'ch01', name: 'ベルン Y', shortName: 'BNY', city: 'ベルン', country: 'SUI', primaryColor: '#FFD100', secondaryColor: '#000000', pattern: 'halves-vertical', shape: 'circle', basePower: 77 },
-  { id: 'ch02', name: 'バーゼル R', shortName: 'BZR', city: 'バーゼル', country: 'SUI', primaryColor: '#D61E2A', secondaryColor: '#004B93', pattern: 'halves-vertical', shape: 'shield', basePower: 75 },
-  { id: 'ch03', name: 'ジュネーヴ M', shortName: 'GVM', city: 'ジュネーヴ', country: 'SUI', primaryColor: '#7A1C32', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 73 },
-  { id: 'ch04', name: 'ルガーノ K', shortName: 'LGK', city: 'ルガーノ', country: 'SUI', primaryColor: '#111111', secondaryColor: '#FFFFFF', pattern: 'chevron-down', shape: 'shield', basePower: 72 },
+  { id: 'ch01', name: 'ベルン Y', shortName: 'BNY', city: 'ベルン', country: 'SUI', primaryColor: '#FFD100', secondaryColor: '#000000', pattern: 'halves-vertical', shape: 'circle', basePower: 66 },
+  { id: 'ch02', name: 'バーゼル R', shortName: 'BZR', city: 'バーゼル', country: 'SUI', primaryColor: '#D61E2A', secondaryColor: '#004B93', pattern: 'halves-vertical', shape: 'shield', basePower: 64 },
+  { id: 'ch03', name: 'ジュネーヴ M', shortName: 'GVM', city: 'ジュネーヴ', country: 'SUI', primaryColor: '#7A1C32', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 62 },
+  { id: 'ch04', name: 'ルガーノ K', shortName: 'LGK', city: 'ルガーノ', country: 'SUI', primaryColor: '#111111', secondaryColor: '#FFFFFF', pattern: 'chevron-down', shape: 'shield', basePower: 61 },
   // ギリシャ (GRE)
-  { id: 'gr01', name: 'オリンピアコス R', shortName: 'OLR', city: 'ピレウス', country: 'GRE', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'circle', basePower: 77 },
-  { id: 'gr02', name: 'テッサロニキ K', shortName: 'TSK', city: 'テッサロニキ', country: 'GRE', primaryColor: '#000000', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 76 },
-  { id: 'gr03', name: 'アテネ Y', shortName: 'ATY', city: 'アテネ', country: 'GRE', primaryColor: '#FDB913', secondaryColor: '#000000', pattern: 'halves-vertical', shape: 'shield', basePower: 75 },
-  { id: 'gr04', name: 'パナシナイコス G', shortName: 'PNG', city: 'アテネ', country: 'GRE', primaryColor: '#007A3D', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'circle', basePower: 74 },
+  { id: 'gr01', name: 'オリンピアコス R', shortName: 'OLR', city: 'ピレウス', country: 'GRE', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'circle', basePower: 66 },
+  { id: 'gr02', name: 'テッサロニキ K', shortName: 'TSK', city: 'テッサロニキ', country: 'GRE', primaryColor: '#000000', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 65 },
+  { id: 'gr03', name: 'アテネ Y', shortName: 'ATY', city: 'アテネ', country: 'GRE', primaryColor: '#FDB913', secondaryColor: '#000000', pattern: 'halves-vertical', shape: 'shield', basePower: 64 },
+  { id: 'gr04', name: 'パナシナイコス G', shortName: 'PNG', city: 'アテネ', country: 'GRE', primaryColor: '#007A3D', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'circle', basePower: 63 },
   // デンマーク (DEN)
-  { id: 'dk01', name: 'コペンハーゲン W', shortName: 'CPW', city: 'コペンハーゲン', country: 'DEN', primaryColor: '#FFFFFF', secondaryColor: '#0033A0', pattern: 'circle-center', shape: 'circle', basePower: 77 },
-  { id: 'dk02', name: 'ミッティラン K', shortName: 'MTK', city: 'ヘアニング', country: 'DEN', primaryColor: '#111111', secondaryColor: '#E30613', pattern: 'sash-diagonal', shape: 'shield', basePower: 75 },
-  { id: 'dk03', name: 'ブレンビー Y', shortName: 'BDY', city: 'ブレンビー', country: 'DEN', primaryColor: '#FFE100', secondaryColor: '#003399', pattern: 'halves-vertical', shape: 'shield', basePower: 73 },
-  { id: 'dk04', name: 'ノアシェラン R', shortName: 'NRR', city: 'ファルム', country: 'DEN', primaryColor: '#D61E2A', secondaryColor: '#FFCC00', pattern: 'quarters', shape: 'shield', basePower: 72 },
+  { id: 'dk01', name: 'コペンハーゲン W', shortName: 'CPW', city: 'コペンハーゲン', country: 'DEN', primaryColor: '#FFFFFF', secondaryColor: '#0033A0', pattern: 'circle-center', shape: 'circle', basePower: 66 },
+  { id: 'dk02', name: 'ミッティラン K', shortName: 'MTK', city: 'ヘアニング', country: 'DEN', primaryColor: '#111111', secondaryColor: '#E30613', pattern: 'sash-diagonal', shape: 'shield', basePower: 64 },
+  { id: 'dk03', name: 'ブレンビー Y', shortName: 'BDY', city: 'ブレンビー', country: 'DEN', primaryColor: '#FFE100', secondaryColor: '#003399', pattern: 'halves-vertical', shape: 'shield', basePower: 62 },
+  { id: 'dk04', name: 'ノアシェラン R', shortName: 'NRR', city: 'ファルム', country: 'DEN', primaryColor: '#D61E2A', secondaryColor: '#FFCC00', pattern: 'quarters', shape: 'shield', basePower: 61 },
   // チェコ (CZE)
-  { id: 'cz01', name: 'スパルタプラハ M', shortName: 'SPM', city: 'プラハ', country: 'CZE', primaryColor: '#8B0000', secondaryColor: '#FFFFFF', pattern: 'split-vertical', shape: 'shield', basePower: 77 },
-  { id: 'cz02', name: 'スラヴィアプラハ R', shortName: 'SLR', city: 'プラハ', country: 'CZE', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'shield', basePower: 76 },
-  { id: 'cz03', name: 'プルゼニ R', shortName: 'PLR', city: 'プルゼニ', country: 'CZE', primaryColor: '#E30613', secondaryColor: '#004B93', pattern: 'stripes-vertical', shape: 'shield', basePower: 74 },
-  { id: 'cz04', name: 'ボレスラフ B', shortName: 'MBB', city: 'ボレスラフ', country: 'CZE', primaryColor: '#0055A4', secondaryColor: '#FFFFFF', pattern: 'chevron-down', shape: 'shield', basePower: 70 },
+  { id: 'cz01', name: 'スパルタプラハ M', shortName: 'SPM', city: 'プラハ', country: 'CZE', primaryColor: '#8B0000', secondaryColor: '#FFFFFF', pattern: 'split-vertical', shape: 'shield', basePower: 66 },
+  { id: 'cz02', name: 'スラヴィアプラハ R', shortName: 'SLR', city: 'プラハ', country: 'CZE', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'shield', basePower: 65 },
+  { id: 'cz03', name: 'プルゼニ R', shortName: 'PLR', city: 'プルゼニ', country: 'CZE', primaryColor: '#E30613', secondaryColor: '#004B93', pattern: 'stripes-vertical', shape: 'shield', basePower: 63 },
+  { id: 'cz04', name: 'ボレスラフ B', shortName: 'MBB', city: 'ボレスラフ', country: 'CZE', primaryColor: '#0055A4', secondaryColor: '#FFFFFF', pattern: 'chevron-down', shape: 'shield', basePower: 59 },
   // ノルウェー (NOR)
-  { id: 'no01', name: 'ボードー Y', shortName: 'BDY', city: 'ボードー', country: 'NOR', primaryColor: '#FFD100', secondaryColor: '#111111', pattern: 'halves-horizontal', shape: 'shield', basePower: 76 },
-  { id: 'no02', name: 'モルデ B', shortName: 'MDB', city: 'モルデ', country: 'NOR', primaryColor: '#0055A4', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 73 },
-  { id: 'no03', name: 'ベルゲン R', shortName: 'BGR', city: 'ベルゲン', country: 'NOR', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 71 },
+  { id: 'no01', name: 'ボードー Y', shortName: 'BDY', city: 'ボードー', country: 'NOR', primaryColor: '#FFD100', secondaryColor: '#111111', pattern: 'halves-horizontal', shape: 'shield', basePower: 65 },
+  { id: 'no02', name: 'モルデ B', shortName: 'MDB', city: 'モルデ', country: 'NOR', primaryColor: '#0055A4', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 62 },
+  { id: 'no03', name: 'ベルゲン R', shortName: 'BGR', city: 'ベルゲン', country: 'NOR', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 60 },
   // スウェーデン (SWE)
-  { id: 'se01', name: 'マルメ S', shortName: 'MMS', city: 'マルメ', country: 'SWE', primaryColor: '#56A0D3', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 74 },
-  { id: 'se02', name: 'ストックホルム B', shortName: 'STB', city: 'ストックホルム', country: 'SWE', primaryColor: '#004B93', secondaryColor: '#75B2DD', pattern: 'stripes-vertical', shape: 'shield', basePower: 72 },
-  { id: 'se03', name: 'エルフスボリ Y', shortName: 'EBY', city: 'ボロース', country: 'SWE', primaryColor: '#FFD100', secondaryColor: '#111111', pattern: 'halves-vertical', shape: 'circle', basePower: 71 },
+  { id: 'se01', name: 'マルメ S', shortName: 'MMS', city: 'マルメ', country: 'SWE', primaryColor: '#56A0D3', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 63 },
+  { id: 'se02', name: 'ストックホルム B', shortName: 'STB', city: 'ストックホルム', country: 'SWE', primaryColor: '#004B93', secondaryColor: '#75B2DD', pattern: 'stripes-vertical', shape: 'shield', basePower: 61 },
+  { id: 'se03', name: 'エルフスボリ Y', shortName: 'EBY', city: 'ボロース', country: 'SWE', primaryColor: '#FFD100', secondaryColor: '#111111', pattern: 'halves-vertical', shape: 'circle', basePower: 60 },
   // クロアチア (CRO)
-  { id: 'hr01', name: 'ディナモザグレブ B', shortName: 'DZB', city: 'ザグレブ', country: 'CRO', primaryColor: '#004B93', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'circle', basePower: 77 },
-  { id: 'hr02', name: 'スプリト W', shortName: 'SPW', city: 'スプリト', country: 'CRO', primaryColor: '#FFFFFF', secondaryColor: '#004B93', pattern: 'halves-vertical', shape: 'shield', basePower: 73 },
-  { id: 'hr03', name: 'リエカ W', shortName: 'RJW', city: 'リエカ', country: 'CRO', primaryColor: '#FFFFFF', secondaryColor: '#00AEEF', pattern: 'sash-diagonal', shape: 'shield', basePower: 71 },
+  { id: 'hr01', name: 'ディナモザグレブ B', shortName: 'DZB', city: 'ザグレブ', country: 'CRO', primaryColor: '#004B93', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'circle', basePower: 66 },
+  { id: 'hr02', name: 'スプリト W', shortName: 'SPW', city: 'スプリト', country: 'CRO', primaryColor: '#FFFFFF', secondaryColor: '#004B93', pattern: 'halves-vertical', shape: 'shield', basePower: 62 },
+  { id: 'hr03', name: 'リエカ W', shortName: 'RJW', city: 'リエカ', country: 'CRO', primaryColor: '#FFFFFF', secondaryColor: '#00AEEF', pattern: 'sash-diagonal', shape: 'shield', basePower: 60 },
   // ウクライナ (UKR)
-  { id: 'ua01', name: 'シャフタール O', shortName: 'SHO', city: 'ドネツク', country: 'UKR', primaryColor: '#F37021', secondaryColor: '#000000', pattern: 'stripes-vertical', shape: 'shield', basePower: 78 },
-  { id: 'ua02', name: 'ディナモキーウ W', shortName: 'DKW', city: 'キーウ', country: 'UKR', primaryColor: '#FFFFFF', secondaryColor: '#0055A4', pattern: 'sash-diagonal', shape: 'diamond', basePower: 75 },
-  { id: 'ua03', name: 'ポリシア G', shortName: 'ZHG', city: 'ジトーミル', country: 'UKR', primaryColor: '#007A3D', secondaryColor: '#FFD100', pattern: 'halves-vertical', shape: 'shield', basePower: 70 },
+  { id: 'ua01', name: 'シャフタール O', shortName: 'SHO', city: 'ドネツク', country: 'UKR', primaryColor: '#F37021', secondaryColor: '#000000', pattern: 'stripes-vertical', shape: 'shield', basePower: 67 },
+  { id: 'ua02', name: 'ディナモキーウ W', shortName: 'DKW', city: 'キーウ', country: 'UKR', primaryColor: '#FFFFFF', secondaryColor: '#0055A4', pattern: 'sash-diagonal', shape: 'diamond', basePower: 64 },
+  { id: 'ua03', name: 'ポリシア G', shortName: 'ZHG', city: 'ジトーミル', country: 'UKR', primaryColor: '#007A3D', secondaryColor: '#FFD100', pattern: 'halves-vertical', shape: 'shield', basePower: 59 },
   // セルビア (SRB)
-  { id: 'rs01', name: 'ベオグラード R', shortName: 'BGR', city: 'ベオグラード', country: 'SRB', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 77 },
-  { id: 'rs02', name: 'パルチザン K', shortName: 'PTK', city: 'ベオグラード', country: 'SRB', primaryColor: '#000000', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 73 },
-  { id: 'rs03', name: 'トポラ B', shortName: 'TPB', city: 'トポラ', country: 'SRB', primaryColor: '#0055A4', secondaryColor: '#FFFFFF', pattern: 'quarters', shape: 'shield', basePower: 69 },
+  { id: 'rs01', name: 'ベオグラード R', shortName: 'BGR', city: 'ベオグラード', country: 'SRB', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 66 },
+  { id: 'rs02', name: 'パルチザン K', shortName: 'PTK', city: 'ベオグラード', country: 'SRB', primaryColor: '#000000', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 62 },
+  { id: 'rs03', name: 'トポラ B', shortName: 'TPB', city: 'トポラ', country: 'SRB', primaryColor: '#0055A4', secondaryColor: '#FFFFFF', pattern: 'quarters', shape: 'shield', basePower: 58 },
   // ポーランド (POL)
-  { id: 'pl01', name: 'レギアワルシャワ W', shortName: 'LWW', city: 'ワルシャワ', country: 'POL', primaryColor: '#FFFFFF', secondaryColor: '#006633', pattern: 'sash-diagonal', shape: 'shield', basePower: 74 },
-  { id: 'pl02', name: 'ビャウィストク Y', shortName: 'BSY', city: 'ビャウィストク', country: 'POL', primaryColor: '#FFD100', secondaryColor: '#E30613', pattern: 'stripes-vertical', shape: 'shield', basePower: 72 },
-  { id: 'pl03', name: 'ポズナン B', shortName: 'PZB', city: 'ポズナン', country: 'POL', primaryColor: '#004B93', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'shield', basePower: 72 },
+  { id: 'pl01', name: 'レギアワルシャワ W', shortName: 'LWW', city: 'ワルシャワ', country: 'POL', primaryColor: '#FFFFFF', secondaryColor: '#006633', pattern: 'sash-diagonal', shape: 'shield', basePower: 63 },
+  { id: 'pl02', name: 'ビャウィストク Y', shortName: 'BSY', city: 'ビャウィストク', country: 'POL', primaryColor: '#FFD100', secondaryColor: '#E30613', pattern: 'stripes-vertical', shape: 'shield', basePower: 61 },
+  { id: 'pl03', name: 'ポズナン B', shortName: 'PZB', city: 'ポズナン', country: 'POL', primaryColor: '#004B93', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'shield', basePower: 61 },
   // その他欧州各国
-  { id: 'hu01', name: 'ブダペスト G', shortName: 'BPG', city: 'ブダペスト', country: 'HUN', primaryColor: '#007A3D', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 74 },
-  { id: 'ro01', name: 'ブカレスト R', shortName: 'BCR', city: 'ブカレスト', country: 'ROU', primaryColor: '#E30613', secondaryColor: '#0033A0', pattern: 'stripes-vertical', shape: 'shield', basePower: 73 },
-  { id: 'bg01', name: 'ラズグラド G', shortName: 'RZG', city: 'ラズグラド', country: 'BUL', primaryColor: '#008A45', secondaryColor: '#FFFFFF', pattern: 'chevron-down', shape: 'shield', basePower: 73 },
-  { id: 'sk01', name: 'ブラチスラヴァ S', shortName: 'BTS', city: 'ブラチスラヴァ', country: 'SVK', primaryColor: '#56A0D3', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'shield', basePower: 73 },
-  { id: 'si01', name: 'リュブリャナ G', shortName: 'LJG', city: 'リュブリャナ', country: 'SVN', primaryColor: '#008A45', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 71 },
-  { id: 'si02', name: 'ツェリェ S', shortName: 'CJS', city: 'ツェリェ', country: 'SVN', primaryColor: '#56A0D3', secondaryColor: '#FFD100', pattern: 'sash-diagonal', shape: 'shield', basePower: 70 },
-  { id: 'cy01', name: 'ニコシア Y', shortName: 'NCY', city: 'ニコシア', country: 'CYP', primaryColor: '#FFD100', secondaryColor: '#0033A0', pattern: 'halves-vertical', shape: 'shield', basePower: 72 },
-  { id: 'cy02', name: 'パフォス B', shortName: 'PFB', city: 'パフォス', country: 'CYP', primaryColor: '#0055A4', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'circle', basePower: 70 },
-  { id: 'az01', name: 'カラバフ K', shortName: 'QBK', city: 'アグダム', country: 'AZE', primaryColor: '#000000', secondaryColor: '#FFFFFF', pattern: 'quarters', shape: 'shield', basePower: 74 },
-  { id: 'il01', name: 'テルアビブ Y', shortName: 'TLY', city: 'テルアビブ', country: 'ISR', primaryColor: '#FFD100', secondaryColor: '#0033A0', pattern: 'halves-vertical', shape: 'shield', basePower: 73 },
-  { id: 'ie01', name: 'ダブリン G', shortName: 'DBG', city: 'ダブリン', country: 'IRL', primaryColor: '#008A45', secondaryColor: '#FFFFFF', pattern: 'stripes-horizontal', shape: 'shield', basePower: 69 },
-  { id: 'is01', name: 'レイキャヴィーク R', shortName: 'RYR', city: 'レイキャヴィーク', country: 'ISL', primaryColor: '#E30613', secondaryColor: '#000000', pattern: 'stripes-vertical', shape: 'shield', basePower: 69 },
-  { id: 'fi01', name: 'ヘルシンキ B', shortName: 'HLB', city: 'ヘルシンキ', country: 'FIN', primaryColor: '#004B93', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 70 }
+  { id: 'hu01', name: 'ブダペスト G', shortName: 'BPG', city: 'ブダペスト', country: 'HUN', primaryColor: '#007A3D', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 63 },
+  { id: 'ro01', name: 'ブカレスト R', shortName: 'BCR', city: 'ブカレスト', country: 'ROU', primaryColor: '#E30613', secondaryColor: '#0033A0', pattern: 'stripes-vertical', shape: 'shield', basePower: 62 },
+  { id: 'bg01', name: 'ラズグラド G', shortName: 'RZG', city: 'ラズグラド', country: 'BUL', primaryColor: '#008A45', secondaryColor: '#FFFFFF', pattern: 'chevron-down', shape: 'shield', basePower: 62 },
+  { id: 'sk01', name: 'ブラチスラヴァ S', shortName: 'BTS', city: 'ブラチスラヴァ', country: 'SVK', primaryColor: '#56A0D3', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'shield', basePower: 62 },
+  { id: 'si01', name: 'リュブリャナ G', shortName: 'LJG', city: 'リュブリャナ', country: 'SVN', primaryColor: '#008A45', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 60 },
+  { id: 'si02', name: 'ツェリェ S', shortName: 'CJS', city: 'ツェリェ', country: 'SVN', primaryColor: '#56A0D3', secondaryColor: '#FFD100', pattern: 'sash-diagonal', shape: 'shield', basePower: 59 },
+  { id: 'cy01', name: 'ニコシア Y', shortName: 'NCY', city: 'ニコシア', country: 'CYP', primaryColor: '#FFD100', secondaryColor: '#0033A0', pattern: 'halves-vertical', shape: 'shield', basePower: 61 },
+  { id: 'cy02', name: 'パフォス B', shortName: 'PFB', city: 'パフォス', country: 'CYP', primaryColor: '#0055A4', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'circle', basePower: 59 },
+  { id: 'az01', name: 'カラバフ K', shortName: 'QBK', city: 'アグダム', country: 'AZE', primaryColor: '#000000', secondaryColor: '#FFFFFF', pattern: 'quarters', shape: 'shield', basePower: 63 },
+  { id: 'il01', name: 'テルアビブ Y', shortName: 'TLY', city: 'テルアビブ', country: 'ISR', primaryColor: '#FFD100', secondaryColor: '#0033A0', pattern: 'halves-vertical', shape: 'shield', basePower: 62 },
+  { id: 'ie01', name: 'ダブリン G', shortName: 'DBG', city: 'ダブリン', country: 'IRL', primaryColor: '#008A45', secondaryColor: '#FFFFFF', pattern: 'stripes-horizontal', shape: 'shield', basePower: 58 },
+  { id: 'is01', name: 'レイキャヴィーク R', shortName: 'RYR', city: 'レイキャヴィーク', country: 'ISL', primaryColor: '#E30613', secondaryColor: '#000000', pattern: 'stripes-vertical', shape: 'shield', basePower: 58 },
+  { id: 'fi01', name: 'ヘルシンキ B', shortName: 'HLB', city: 'ヘルシンキ', country: 'FIN', primaryColor: '#004B93', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 59 }
 ];
 
 // 欧州主要・各国クラブまとめ
@@ -317,6 +317,10 @@ function prepareClubLineupForQuickMatch(club, compCategory = 'league') {
   if (Array.isArray(club.players) && club.players.length >= 11 && typeof optimizeClubStarters === 'function') {
     optimizeClubStarters(club, compCategory);
   }
+  if (isForeignEuroClub(club) && Array.isArray(club.players) && club.players.length >= 11 && typeof applyForeignEuroMatchFatigueBaseline === 'function') {
+    const starters = club.players.filter(p => p && p.isStarter && !p.isRetired);
+    applyForeignEuroMatchFatigueBaseline(club, starters.length >= 11 ? starters.slice(0, 11) : club.players.slice(0, 11));
+  }
 }
 
 /**
@@ -333,18 +337,31 @@ if (typeof window !== 'undefined') {
 }
 
 /**
- * 欧州他国クラブの定義値（basePower）をイングランド1部スカッド実効OVRスケールへ正規化する
+ * クラブの統一 basePower スケール（世界共通：ボス77-78 / Big5強豪73-76 / 上位68-72 / 中堅63-67 / 下位57-62）を返す
+ * 旧セーブデータ由来の高スケール値（>=80）が残っている場合のみ安全フォールバック補正する
  */
 function getCalibratedForeignClubPower(club) {
-  if (!club) return 72;
-  const raw = typeof club.basePower === 'number' ? club.basePower : (typeof club.ovr === 'number' ? club.ovr : 74);
-  const cid = String(club.id || '');
-  const isBig5Foreign = /^(es|it|de|fr)\d/.test(cid);
-  if (isBig5Foreign) {
-    if (raw >= 80) return raw - 4;
-    return Math.max(66, raw - 3);
+  if (!club) return 66;
+  const raw = typeof club.basePower === 'number' ? club.basePower : (typeof club.ovr === 'number' ? club.ovr : 66);
+  if (raw >= 80) {
+    const cid = String(club.id || '');
+    if (cid === 'es01' || cid === 'de01') return 78;
+    if (cid === 'es02' || cid === 'fr01') return 77;
+    const isBig5Foreign = /^(es|it|de|fr)\d/.test(cid);
+    return Math.max(57, raw - (isBig5Foreign ? 10 : 11));
   }
-  return Math.max(62, raw - 5);
+  return Math.max(55, raw);
+}
+function getClubPowerTier(club) {
+  const bp = club && typeof club.basePower === 'number' ? getCalibratedForeignClubPower(club) : 65;
+  if (bp >= 77) return 'boss';
+  if (bp >= 73) return 'big';
+  if (bp >= 68) return 'upper';
+  if (bp >= 63) return 'mid';
+  return 'lower';
+}
+if (typeof window !== 'undefined') {
+  window.getClubPowerTier = getClubPowerTier;
 }
 if (typeof window !== 'undefined') {
   window.getCalibratedForeignClubPower = getCalibratedForeignClubPower;
@@ -427,8 +444,8 @@ function getClubMatchPowerForSim(c) {
     if (div === 'd4') return Math.max(38, c.basePower - 12);
     if (div === 'd3') return Math.max(46, c.basePower - 11);
     if (div === 'd2') return Math.max(54, c.basePower - 10);
-    if (isForeignEuroClub(c)) return getCalibratedForeignClubPower(c);
-    return c.basePower;
+    if (isForeignEuroClub(c)) return getCalibratedForeignClubPower(c) + 6;
+    return c.basePower + 6;
   }
   if (typeof calcClubOvr === 'function') {
     const ovr = calcClubOvr(c);

@@ -3876,6 +3876,39 @@ function generateDeterministicAlphabetPlayerIdentity(seedBase, slotIdx, homeNati
 /**
  * 試合相手クラブ（他国クラブや2部クラブなど）のスタメン配列を保証
  */
+/**
+ * 欧州他国クラブが裏リーグ未消化により常に疲労0で出場するハンデを緩和するため、
+ * 公式戦出場時に軽度の実戦疲労（10〜22）をベースラインとして付与する（同一試合日の重複適用を防止）。
+ */
+function applyForeignEuroMatchFatigueBaseline(club, starters) {
+  if (!club || club.isPlayer || !Array.isArray(starters) || starters.length === 0) return;
+  const isForeign = typeof isForeignEuroClub === 'function'
+    ? isForeignEuroClub(club)
+    : Boolean((club.country && club.country !== 'ENG') || /^[a-z]{2}\d+$/.test(String(club.id || '')));
+  if (!isForeign) return;
+  const curDay = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
+  const isPreseasonDay = Boolean(curDay && (curDay.cupCompType === 'preseasonCup' || curDay.preseasonRound));
+  const curWeek = (typeof gameState !== 'undefined' && gameState && typeof gameState.currentWeek === 'number') ? gameState.currentWeek : 0;
+  const isEuroOfficialDay = Boolean(curDay && ['euroLeaguePhase', 'euroPlayoff', 'championsCup', 'europaCup', 'conferenceCup'].includes(curDay.cupCompType));
+  if (isPreseasonDay || (curWeek === 0 && !isEuroOfficialDay)) return;
+  const curDayIdx = (typeof gameState !== 'undefined' && gameState && typeof gameState.currentDayIndex === 'number') ? gameState.currentDayIndex : 0;
+  if (club._euroFatigueAppliedDayIndex === curDayIdx) return;
+  const prevDayIdx = typeof club._euroFatigueAppliedDayIndex === 'number' ? club._euroFatigueAppliedDayIndex : null;
+  const elapsedDays = prevDayIdx !== null ? Math.max(0, curDayIdx - prevDayIdx) : 0;
+  const seedBase = String(club.id || club.name || 'euro').split('').reduce((acc, ch) => acc + ch.charCodeAt(0) * 19, 11);
+  starters.forEach((p, idx) => {
+    if (!p || p.isRetired) return;
+    const prevFtg = typeof p.fatigue === 'number' ? p.fatigue : 0;
+    const decayed = elapsedDays > 0 ? Math.max(0, prevFtg - elapsedDays * 6) : prevFtg;
+    const baseline = 10 + ((seedBase + idx * 5 + curDayIdx * 7) % 13); // 10..22
+    p.fatigue = clamp(Math.max(decayed, baseline), 0, 100);
+  });
+  club._euroFatigueAppliedDayIndex = curDayIdx;
+}
+if (typeof window !== 'undefined') {
+  window.applyForeignEuroMatchFatigueBaseline = applyForeignEuroMatchFatigueBaseline;
+}
+
 function ensureClubStartersForMatch(club) {
   if (!club) return [];
   const legacyPreIdMap = { pre_leeds: 'c02', pre_sheff: 'c01' };
@@ -3944,12 +3977,17 @@ function ensureClubStartersForMatch(club) {
         });
       }
     }
-    if (starters.length === 11) return starters;
-    if (starters.length > 0 && starters.length <= 11) {
+    let resolvedStarters;
+    if (starters.length === 11) {
+      resolvedStarters = starters;
+    } else if (starters.length > 0 && starters.length <= 11) {
       const remaining = targetClub.players.filter(p => !starters.some(s => s.id === p.id) && !p.isRetired);
-      return starters.concat(remaining.slice(0, 11 - starters.length));
+      resolvedStarters = starters.concat(remaining.slice(0, 11 - starters.length));
+    } else {
+      resolvedStarters = targetClub.players.slice(0, 11);
     }
-    return targetClub.players.slice(0, 11);
+    applyForeignEuroMatchFatigueBaseline(targetClub, resolvedStarters);
+    return resolvedStarters;
   }
   if (!targetClub.players || targetClub.players.length === 0) {
     const cid = String(targetClub.id || '');
@@ -3958,9 +3996,9 @@ function ensureClubStartersForMatch(club) {
       : Boolean((targetClub.country && targetClub.country !== 'ENG') || /^[a-z]{2}\d+$/.test(cid));
     const calBase = (isForeignEuroClubFlag && typeof getCalibratedForeignClubPower === 'function')
       ? getCalibratedForeignClubPower(targetClub)
-      : (targetClub.basePower || targetClub.ovr || 74);
-    // 自動生成時は sta=90 のため OVR が約+2高く算出される分を相殺して競技実力と一致させる
-    const baseP = isForeignEuroClubFlag ? Math.max(60, calBase - 2) : calBase;
+      : (targetClub.basePower || targetClub.ovr || 66);
+    // 世界共通 basePower スケールでは実スタメンOVR ≒ basePower + 6 のため、プレースホルダー補完も同水準へ揃える
+    const baseP = clamp(Math.round(calBase + 5), 55, 85);
     const positions = ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'CM', 'AM', 'LW', 'CF', 'RW'];
     const defaultSquadNumbers = [1, 3, 4, 5, 2, 6, 8, 10, 11, 9, 7];
     const canonicalEuroIdMap = { pre_madrid: 'es01', pre_bayern: 'de01', pre_milan: 'it01', pre_paris: 'fr01' };
@@ -4003,9 +4041,9 @@ function ensureClubStartersForMatch(club) {
         assignedPos: pos,
         atk: Math.round(baseP + offset),
         def: Math.round(baseP - offset),
-        sta: 90,
-        wage: typeof calculatePlayerWage === 'function' ? calculatePlayerWage(pos, Math.round(baseP + offset), Math.round(baseP - offset), 90, age) : Math.max(5, Math.round(baseP * 0.6)),
-        salary: (typeof calculatePlayerWage === 'function' ? calculatePlayerWage(pos, Math.round(baseP + offset), Math.round(baseP - offset), 90, age) : Math.max(5, Math.round(baseP * 0.6))) * 52,
+        sta: clamp(Math.round(baseP + 2), 60, 88),
+        wage: typeof calculatePlayerWage === 'function' ? calculatePlayerWage(pos, Math.round(baseP + offset), Math.round(baseP - offset), clamp(Math.round(baseP + 2), 60, 88), age) : Math.max(5, Math.round(baseP * 0.6)),
+        salary: (typeof calculatePlayerWage === 'function' ? calculatePlayerWage(pos, Math.round(baseP + offset), Math.round(baseP - offset), clamp(Math.round(baseP + 2), 60, 88), age) : Math.max(5, Math.round(baseP * 0.6))) * 52,
         contractYears: 2 + ((seedBase + idx) % 3),
         fatigue: 0,
         injuryDays: 0,
@@ -4027,7 +4065,9 @@ function ensureClubStartersForMatch(club) {
       return newPlayer;
     });
   }
-  return targetClub.players.slice(0, 11);
+  const generatedStarters = targetClub.players.slice(0, 11);
+  applyForeignEuroMatchFatigueBaseline(targetClub, generatedStarters);
+  return generatedStarters;
 }
 
 /**
@@ -7722,11 +7762,16 @@ function openMatchPrecheckModal() {
   const isHome = matchInfo.isHome;
   const opponentClub = matchInfo.oppClub;
   const oppName = opponentClub ? opponentClub.name : '対戦相手';
-  const oppOvr = opponentClub
-    ? (opponentClub.players && opponentClub.players.length > 0
-        ? Math.round(opponentClub.players.slice(0, 11).reduce((s, p) => s + getPlayerOverallRating(p), 0) / Math.min(11, opponentClub.players.length))
-        : (opponentClub.ovr || 75))
-    : 70;
+  const oppOvr = (() => {
+    if (!opponentClub) return 70;
+    if (Array.isArray(opponentClub.players) && opponentClub.players.length > 0) {
+      const st = opponentClub.players.filter(p => p && p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+      const lineup = st.length >= 11 ? st.slice(0, 11) : opponentClub.players.filter(p => p && !p.isRetired).slice(0, 11);
+      if (lineup.length > 0) return Math.round(lineup.reduce((s, p) => s + getPlayerOverallRating(p), 0) / lineup.length);
+    }
+    if (typeof getClubMatchPowerForSim === 'function') return Math.round(getClubMatchPowerForSim(opponentClub));
+    return opponentClub.ovr || 72;
+  })();
 
   const formationKey = playerClub.formation || '4-3-3';
   const formationDef = getClubFormationDef(playerClub);

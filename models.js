@@ -2537,10 +2537,10 @@ function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null,
     ? getEuropeanMajorClubDefinitions()
     : [];
   const euroElite = euroDefs.length > 0
-    ? euroDefs.filter(c => c && (c.basePower || 0) >= 82).map(c => c.name).filter(Boolean)
+    ? euroDefs.filter(c => c && (c.basePower || 0) >= 73).map(c => c.name).filter(Boolean)
     : ['レアルマドリード W', 'バルセロナ G', 'アトレティコ R', 'インテル B', 'ミラン R', 'ユヴェントス W', 'ナポリ B', 'バイエルン R', 'レバークーゼン R', 'ドルトムント Y', 'ライプツィヒ R', 'パリ B', 'モナコ R', 'マルセイユ S'];
   const euroUpper = euroDefs.length > 0
-    ? euroDefs.filter(c => c && (c.basePower || 0) >= 77 && (c.basePower || 0) <= 82).map(c => c.name).filter(Boolean)
+    ? euroDefs.filter(c => c && (c.basePower || 0) >= 67 && (c.basePower || 0) <= 73).map(c => c.name).filter(Boolean)
     : ['ソシエダ B', 'ビジャレアル Y', 'セビージャ W', 'ローマ R', 'ラツィオ S', 'フィオレンティーナ V', 'シュトゥットガルト W', 'フランクフルト K', 'リヨン W', 'リール R', 'アヤックス W', 'アイントホーフェン R', 'ベンフィカ R', 'ポルト B', 'スポルティング G'];
 
   const natToCountryCode = {
@@ -2563,7 +2563,7 @@ function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null,
     const sameNatElite = natCode === 'ENG'
       ? engElite
       : (natCode && euroDefs.length > 0
-        ? euroDefs.filter(c => c && c.country === natCode && (c.basePower || 0) >= 81).map(c => c.name)
+        ? euroDefs.filter(c => c && c.country === natCode && (c.basePower || 0) >= 72).map(c => c.name)
         : []);
     // ビッグクラブ渡り歩きは国際移籍も多いため、同国ビッグクラブ45% / 欧州全体ビッグクラブ55%のバランス
     const useSameNat = sameNatElite.length > 0 && (absHash % 100) < 45;
@@ -2577,7 +2577,7 @@ function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null,
     const sameNatUpper = natCode === 'ENG'
       ? engUpper
       : (natCode && euroDefs.length > 0
-        ? euroDefs.filter(c => c && c.country === natCode && (c.basePower || 0) >= 75 && (c.basePower || 0) <= 82).map(c => c.name)
+        ? euroDefs.filter(c => c && c.country === natCode && (c.basePower || 0) >= 65 && (c.basePower || 0) <= 73).map(c => c.name)
         : []);
     const useSameNat = sameNatUpper.length > 0 && (absHash % 100) < 55;
     let pool = (useSameNat ? sameNatUpper : allUpper).filter(isAllowedCandidate);
@@ -2612,7 +2612,7 @@ function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null,
   };
 
   const euroMidLower = euroDefs.length > 0
-    ? euroDefs.filter(c => c && (c.basePower || 0) <= 77).map(c => c.name).filter(Boolean)
+    ? euroDefs.filter(c => c && (c.basePower || 0) <= 67).map(c => c.name).filter(Boolean)
     : [];
   const fallbackPool = ['コペンハーゲン W', 'スパルタプラハ M', 'セルティック G', 'ウィーン G', 'バーゼル R', ...engPool.slice(0, 8), ...euroMidLower.slice(0, 12)];
   const useEuroOnlyPool = preferEuropean && hasNonEuroHomeClubs(nat);
@@ -2779,15 +2779,17 @@ function generateEuropeanTransferList(existingUsedNames = null, scoutingLv = 1) 
   }
 
   const buildEuroPlayer = (clubDef, pos, isStarter, isU21, usedNums, mappedNat, euroHomeRatio) => {
-    const clubTeamOvr = clubDef.basePower || 74;
-    const clubOvrCap = Math.min(93, clubTeamOvr >= 83 ? 93 : (clubTeamOvr >= 78 ? 86 : (clubTeamOvr >= 73 ? 81 : 77)));
+    const clubBasePower = typeof getCalibratedForeignClubPower === 'function'
+      ? getCalibratedForeignClubPower(clubDef)
+      : (clubDef.basePower || 66);
+    const clubOvrCap = clubBasePower >= 77 ? 91 : (clubBasePower >= 74 ? 88 : (clubBasePower >= 70 ? 84 : (clubBasePower >= 65 ? 79 : 75)));
     let rawGenPower;
     if (isU21) {
-      rawGenPower = clamp(clubTeamOvr - 11 + randInt(-3, 4), 50, 78);
+      rawGenPower = clamp(clubBasePower - randInt(4, 8), 48, 72);
     } else if (isStarter) {
-      rawGenPower = clamp(clubTeamOvr - 4 + randInt(-3, 4), 58, 86);
+      rawGenPower = clamp(clubBasePower + randInt(-1, 1), 54, 79);
     } else {
-      rawGenPower = clamp(clubTeamOvr - 8 + randInt(-3, 3), 54, 82);
+      rawGenPower = clamp(clubBasePower - randInt(1, 3), 50, 75);
     }
     const ageRange = isU21
       ? [18, 21]

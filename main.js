@@ -7114,11 +7114,11 @@ function triggerLoanListingOffers(force = false, opts = {}) {
     const allEuro = getEuropeanMajorClubDefinitions().filter(c => c && c.id && !activeBuyerIds.has(c.id) && !activeBuyerNames.has(c.name));
     let euroPool = [];
     if (ovrVal >= 75) {
-      euroPool = allEuro.filter(c => (c.basePower || 74) >= 75 && (c.basePower || 74) <= 82);
+      euroPool = allEuro.filter(c => (c.basePower || 65) >= 65 && (c.basePower || 65) <= 73);
     } else if (ovrVal >= 68) {
-      euroPool = allEuro.filter(c => (c.basePower || 74) >= 71 && (c.basePower || 74) <= 78);
+      euroPool = allEuro.filter(c => (c.basePower || 65) >= 61 && (c.basePower || 65) <= 69);
     } else {
-      euroPool = allEuro.filter(c => (c.basePower || 74) <= 74);
+      euroPool = allEuro.filter(c => (c.basePower || 65) <= 64);
     }
     if (euroPool.length === 0) euroPool = allEuro;
     if (euroPool.length > 0) {
@@ -7272,7 +7272,7 @@ function triggerPreContractDepartures() {
   const target = eligible[randInt(0, eligible.length - 1)];
   let pickedDest = null;
   if (typeof getEuropeanMajorClubDefinitions === 'function') {
-    const eliteEuro = getEuropeanMajorClubDefinitions().filter(c => (c.basePower || 75) >= 80);
+    const eliteEuro = getEuropeanMajorClubDefinitions().filter(c => (c.basePower || 65) >= 71);
     if (eliteEuro.length > 0) pickedDest = eliteEuro[randInt(0, eliteEuro.length - 1)];
   }
   if (!pickedDest && Array.isArray(gameState.europeanMegaClubs) && gameState.europeanMegaClubs.length > 0) {
@@ -10159,13 +10159,15 @@ function formatForeignClubCountryLabel(countryCode) {
 }
 
 function getForeignClubRealisticMaxTransferFee(clubDef) {
-  const bp = Number((clubDef && clubDef.basePower) || 74);
-  if (bp >= 85) return 120000;
-  if (bp >= 82) return 85000;
-  if (bp >= 79) return 55000;
-  if (bp >= 76) return 32000;
-  if (bp >= 73) return 16000;
-  if (bp >= 71) return 8500;
+  const bp = typeof getCalibratedForeignClubPower === 'function'
+    ? getCalibratedForeignClubPower(clubDef)
+    : Number((clubDef && clubDef.basePower) || 65);
+  if (bp >= 77) return 120000;
+  if (bp >= 73) return 85000;
+  if (bp >= 70) return 55000;
+  if (bp >= 67) return 32000;
+  if (bp >= 64) return 16000;
+  if (bp >= 61) return 8500;
   return 4000;
 }
 
@@ -10180,20 +10182,20 @@ function pickForeignBuyerClubForOffer(target, offerFee, activeBuyerIds, activeBu
   const age = target.age || 24;
   const isHotProspect = age <= 21 && ovr >= 70;
 
-  let minBp = 68;
-  let maxBp = 90;
+  let minBp = 57;
+  let maxBp = 82;
   if (ovr >= 78 || offerFee >= 30000) {
-    minBp = 80;
-    maxBp = 90;
+    minBp = 71;
+    maxBp = 82;
   } else if (ovr >= 70 || isHotProspect) {
-    minBp = 74;
-    maxBp = 83;
+    minBp = 65;
+    maxBp = 75;
   } else if (ovr >= 62) {
-    minBp = 69;
-    maxBp = 77;
+    minBp = 60;
+    maxBp = 68;
   } else {
-    minBp = 66;
-    maxBp = 73;
+    minBp = 57;
+    maxBp = 64;
   }
 
   let candidates = allEuro.filter(c => {
@@ -10271,7 +10273,7 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
     buyerClubId = selectedForeignClub.id;
     buyerClubName = selectedForeignClub.name;
     buyerClubCountry = formatForeignClubCountryLabel(selectedForeignClub.country);
-    isMegaClub = (Number(selectedForeignClub.basePower) || 74) >= 83;
+    isMegaClub = (Number(selectedForeignClub.basePower) || 65) >= 74;
     const fMax = getForeignClubRealisticMaxTransferFee(selectedForeignClub);
     if (offerFee > fMax) {
       offerFee = Math.max(300, Math.round(fMax / 100) * 100);
@@ -15386,9 +15388,12 @@ function renderMatchLog() {
 
     const calcClubOvr = (c) => {
       if (!c) return 70;
-      if (c.players && c.players.length > 0) {
-        return Math.round(c.players.slice(0, 11).reduce((s, p) => s + getPlayerOverallRating(p), 0) / Math.min(11, c.players.length));
+      if (Array.isArray(c.players) && c.players.length > 0) {
+        const st = c.players.filter(p => p && p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+        const lineup = st.length >= 11 ? st.slice(0, 11) : c.players.filter(p => p && !p.isRetired).slice(0, 11);
+        if (lineup.length > 0) return Math.round(lineup.reduce((s, p) => s + getPlayerOverallRating(p), 0) / lineup.length);
       }
+      if (typeof getClubMatchPowerForSim === 'function') return Math.round(getClubMatchPowerForSim(c));
       return c.ovr || 72;
     };
 
@@ -20284,8 +20289,8 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
         if (typeof getEuropeanMajorClubDefinitions === 'function') {
           const euro = getEuropeanMajorClubDefinitions().find(c => c && c.name === cName);
           if (euro) {
-            if ((euro.basePower || 0) >= 82) return 'big';
-            if ((euro.basePower || 0) >= 75) return 'upper';
+            if ((euro.basePower || 0) >= 73) return 'big';
+            if ((euro.basePower || 0) >= 66) return 'upper';
           }
         }
         return 'normal';
@@ -21144,7 +21149,7 @@ function estimateClubPreviousSeasonMatches(club) {
       }
     }
   }
-  if (!inEuro && (club.basePower || 0) >= 78) {
+  if (!inEuro && (club.basePower || 0) >= 70) {
     inEuro = true;
   }
   if (inEuro) {
@@ -24445,6 +24450,7 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
   gameState.lastSeasonCupWinners = null;
   gameState.lastPromotionRelegation = null;
   gameState.d2PowerCalibratedV1 = true;
+  gameState.euroPowerCalibratedV1 = true;
   gameState.managerDelegationEnabled = true;
   gameState.pendingManagerCrisis = false;
   gameState.lastIdentityCustomizedSeason = null;
@@ -36301,7 +36307,7 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
 
   // 0. 欧州ビッグクラブ（basePower >= 82）による大型移籍（ビッグクラブ間の渡り歩き・有望若手の引き抜き）
   if (criticalShortClubs.length === 0 && typeof getEuropeanMajorClubDefinitions === 'function' && Math.random() < (forceDeadlineDeal ? 0.35 : 0.25)) {
-    const euroBigClubs = getEuropeanMajorClubDefinitions().filter(c => c && (c.basePower || 0) >= 82);
+    const euroBigClubs = getEuropeanMajorClubDefinitions().filter(c => c && (c.basePower || 0) >= 73);
     if (euroBigClubs.length >= 2) {
       const euroBuyer = euroBigClubs[randInt(0, euroBigClubs.length - 1)];
       const pickFromEngland = Math.random() < 0.35;

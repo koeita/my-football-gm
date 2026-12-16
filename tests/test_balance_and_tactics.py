@@ -180,5 +180,28 @@ console.log(JSON.stringify({
         self.assertTrue(res['from20FieldWhen2Gk']['ok'])
 
 
+    def test_12_unified_world_base_power_scale_and_four_boss_clubs(self):
+        """案B: 欧州全クラブのbasePowerが世界共通スケール(57-78)へ統一され、ボス枠(bp>=77)がレアル・バルセロナ・バイエルン・パリの4クラブのみであること"""
+        import re
+        euro_section_start = self.comp_js.index('const SPAIN_CLUBS_DEFINITIONS = [')
+        euro_section_end = self.comp_js.index('function getEuropeanMajorClubDefinitions()')
+        euro_block = self.comp_js[euro_section_start:euro_section_end]
+        entries = re.findall(r"id:\s*'([^']+)'.*?basePower:\s*(\d+)", euro_block)
+        self.assertGreaterEqual(len(entries), 150)
+        boss_ids = {cid for cid, bp in entries if int(bp) >= 77}
+        self.assertEqual(boss_ids, {'es01', 'es02', 'de01', 'fr01'})
+        max_bp = max(int(bp) for _, bp in entries)
+        min_bp = min(int(bp) for _, bp in entries)
+        self.assertLessEqual(max_bp, 78)
+        self.assertGreaterEqual(min_bp, 57)
+        self.assertIn('function getClubPowerTier(', self.comp_js)
+        self.assertIn('euroPowerCalibratedV1', read_text('storage.js'))
+    def test_13_foreign_euro_match_fatigue_baseline(self):
+        """欧州他国クラブの公式戦出場時に軽度の実戦疲労(10-22)が重複なく付与される仕組みがあること"""
+        match_js = read_text('match-engine.js')
+        self.assertIn('function applyForeignEuroMatchFatigueBaseline(club, starters)', match_js)
+        self.assertIn('club._euroFatigueAppliedDayIndex === curDayIdx', match_js)
+        self.assertIn('applyForeignEuroMatchFatigueBaseline(targetClub, resolvedStarters)', match_js)
+        self.assertIn('applyForeignEuroMatchFatigueBaseline(club,', self.comp_js)
 if __name__ == '__main__':
     unittest.main()
