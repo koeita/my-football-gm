@@ -1905,9 +1905,25 @@ function normalizeDivisionKey(divOrCode) {
   return 'd1';
 }
 
-function getDivisionMeta(divOrCode) {
+function getDivisionMeta(divOrCode, countryCode = null) {
   const key = normalizeDivisionKey(divOrCode);
-  return DIVISION_META[key] || DIVISION_META.d1;
+  const base = DIVISION_META[key] || DIVISION_META.d1;
+  const cc = String(countryCode || (typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG')).toUpperCase();
+  if (cc !== 'ENG' && typeof COUNTRY_LEAGUE_CONFIGS !== 'undefined' && COUNTRY_LEAGUE_CONFIGS[cc]) {
+    const cfg = COUNTRY_LEAGUE_CONFIGS[cc];
+    const dm = cfg.divisionMeta && cfg.divisionMeta[key];
+    if (dm) {
+      return {
+        ...base,
+        code: dm.code,
+        name: dm.name,
+        shortName: dm.code,
+        clubCount: dm.clubs,
+        totalRounds: dm.rounds
+      };
+    }
+  }
+  return base;
 }
 
 // 6つの成長曲線（growthCurve）再定義マスタ

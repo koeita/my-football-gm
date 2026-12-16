@@ -31927,6 +31927,34 @@ button.hof-record-name {
   justify-content: flex-end;
 }
 
+.intro-country-toggle {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0;
+  width: 100%;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
+}
+
+.intro-country-btn {
+  background: transparent;
+  color: #8b949e;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 7px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  margin-bottom: -1px;
+  white-space: nowrap;
+}
+
+.intro-country-btn.active {
+  color: #f0f6fc;
+  border-bottom-color: var(--accent-green, #2ecc71);
+}
+
 .intro-league-toggle {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -31934,6 +31962,10 @@ button.hof-record-name {
   width: 100%;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   flex-shrink: 0;
+}
+
+.intro-league-toggle.is-two-tier {
+  grid-template-columns: repeat(2, 1fr);
 }
 
 @media (max-width: 640px) {

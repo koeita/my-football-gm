@@ -167,5 +167,20 @@ class TestCompetitionsPhase4(unittest.TestCase):
         self.assertIn('const foreignBigFiveLists = [', comp_js)
         self.assertIn('const hasWinterBreak =', cal_js)
         self.assertIn('winterBreakSet', cal_js)
+    def test_spain_league_step_b_ui_scup_promotion_and_save_compat(self):
+        """スペインリーグ ステップB: 国選択タブ・S-CUP(64クラブ/R64)・ESP昇降格・activeCountryセーブ互換が実装されていること"""
+        root = Path(__file__).resolve().parent.parent
+        html = (root / 'index.html').read_text(encoding='utf-8')
+        comp_js = (root / 'competitions.js').read_text(encoding='utf-8')
+        main_js = (root / 'main.js').read_text(encoding='utf-8')
+        storage_js = (root / 'storage.js').read_text(encoding='utf-8')
+        self.assertIn('id="intro-country-toggle"', html)
+        self.assertIn('data-intro-country="ESP"', html)
+        self.assertIn('function buildSpanishRegionalCupClubs(', comp_js)
+        self.assertIn("shortCode: 'S-CUP'", comp_js)
+        self.assertIn("R64: 'R32'", comp_js)
+        self.assertIn('Array.isArray(gameState.competitions.nationalCup.rounds.R64)', comp_js)
+        self.assertIn('function getPlayableD1IntroClubDefinitions(', main_js)
+        self.assertIn("activeCountry: (typeof getActiveCountry === 'function'", storage_js)
 if __name__ == '__main__':
     unittest.main()

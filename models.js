@@ -2298,7 +2298,9 @@ function createSquad(basePower, usedNames, options = {}) {
   const players = [];
   const usedNumbers = new Set();
   const rules = typeof SQUAD_NATIONALITY_RULES !== 'undefined' ? SQUAD_NATIONALITY_RULES : null;
-  const homeNat = (rules && rules.HOME_NATIONALITY) || 'England';
+  const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
+  const countryHomeNatMap = { ENG: 'England', ESP: 'Spain', ITA: 'Italy', GER: 'Germany', FRA: 'France' };
+  const homeNat = options.homeNationality || countryHomeNatMap[activeCC] || (rules && rules.HOME_NATIONALITY) || 'England';
   const divKey = options.division || null;
   const defaultSizeMap = (typeof SQUAD_TARGET_SIZE_BY_DIVISION !== 'undefined' && SQUAD_TARGET_SIZE_BY_DIVISION)
     ? SQUAD_TARGET_SIZE_BY_DIVISION

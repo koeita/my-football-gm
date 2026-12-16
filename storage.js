@@ -543,6 +543,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
         selectedClubId: gameState.selectedClubId,
         hasStartedOnce: true,
         season: gameState.season,
+        activeCountry: (typeof getActiveCountry === 'function' ? getActiveCountry() : (gameState.activeCountry || 'ENG')),
         playerDivision: (typeof getPlayerDivision === 'function' ? getPlayerDivision() : (gameState.playerDivision || (isPlayerInSecondDivision() ? 'd2' : 'd1'))),
         currentWeek: gameState.currentWeek,
         totalWeeks: gameState.totalWeeks,
@@ -1173,6 +1174,7 @@ function resetGameStateForLoad() {
     selectedClubId: 'london_fc',
     hasStartedOnce: false,
     season: 1,
+    activeCountry: 'ENG',
     playerDivision: 'd1',
     currentWeek: 0,
     totalWeeks: 38,
@@ -1354,6 +1356,9 @@ function loadGameFromStorage(targetSlot = null) {
     if (!Array.isArray(gameState.matchHistory)) gameState.matchHistory = [];
     if (!gameState.competitionStats || typeof gameState.competitionStats !== 'object') gameState.competitionStats = {};
     if (!gameState.statsCompView) gameState.statsCompView = 'league';
+    if (!gameState.activeCountry || (typeof COUNTRY_LEAGUE_CONFIGS !== 'undefined' && !COUNTRY_LEAGUE_CONFIGS[gameState.activeCountry])) {
+      gameState.activeCountry = 'ENG';
+    }
     if (!Array.isArray(gameState.freeManagers)) gameState.freeManagers = [];
     if (!gameState.marketFilter) {
       gameState.marketFilter = { category: 'ALL', clubId: 'ALL', position: 'ALL', sortKey: 'ovr-desc', searchQuery: '' };

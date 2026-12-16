@@ -514,6 +514,7 @@ function generateSeasonCalendar(seasonYear, seasonSchedule, totalRounds = null) 
   let plan = null;
   if (typeof planSeasonSlots === 'function') {
     plan = planSeasonSlots(seasonYear, targetRounds, {
+      countryCode: typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG',
       playerEuroCompKey,
       playerDivision: typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1'
     });
@@ -13641,7 +13642,8 @@ function startNextSeason() {
   const playerDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
   const divCodeLabel = typeof getDivisionCode === 'function' ? getDivisionCode(playerDiv) : 'ENG-D1';
   const activeClubs = getActivePlayerLeagueClubs();
-  gameState.totalWeeks = playerDiv !== 'd1' ? 46 : 38;
+  const computedRounds = (Array.isArray(activeClubs) && activeClubs.length >= 2) ? ((activeClubs.length - 1) * 2) : (playerDiv !== 'd1' ? 46 : 38);
+  gameState.totalWeeks = computedRounds;
   gameState.schedule = generateSeasonSchedule(activeClubs);
   gameState.calendar = generateSeasonCalendar(2025 + gameState.season, gameState.schedule, gameState.totalWeeks);
   if (typeof initSeasonCompetitions === 'function') {
@@ -23963,10 +23965,47 @@ function closeClubDetailModal() {
 let introClubFilter = 'all';
 let introLeagueMode = 'd1';
 
-function getLowerDivisionIntroClubDefinitions(divKey = 'd2') {
+let introCountryMode = 'ENG';
+
+function getPlayableD1IntroClubDefinitions(countryCode = 'ENG') {
+  const cc = String(countryCode || 'ENG').toUpperCase();
+  if (cc !== 'ESP') return CLUB_DEFINITIONS;
+  const defs = (typeof SPAIN_CLUBS_DEFINITIONS !== 'undefined' && Array.isArray(SPAIN_CLUBS_DEFINITIONS)) ? SPAIN_CLUBS_DEFINITIONS : [];
+  const tactics = ['possession', 'gegenpress', 'wingplay', 'counter'];
+  const formations = ['4-3-3', '4-2-3-1', '4-4-2', '3-5-2'];
+  return defs.map((c, idx) => {
+    const power = Number(c.basePower || 64);
+    let targetRank = 17;
+    let targetLabel = '17位以内(残留)';
+    let tier = 'ESP-D1 残留争い';
+    if (power >= 74) { targetRank = 2; targetLabel = '優勝・ECT圏'; tier = 'ESP-D1 優勝候補'; }
+    else if (power >= 68) { targetRank = 6; targetLabel = '6位以内(欧州圏)'; tier = 'ESP-D1 上位陣'; }
+    else if (power >= 63) { targetRank = 12; targetLabel = '12位以内(中位)'; tier = 'ESP-D1 中堅'; }
+    const initialFunds = Math.round(Math.max(12000, (power - 54) * 3200 + (power >= 77 ? 25000 : 0)));
+    const supporters = Math.round(Math.max(25000, (power - 52) * 14000 + (power >= 77 ? 150000 : 0)));
+    return {
+      ...c,
+      country: 'ESP',
+      division: 'd1',
+      tier,
+      targetRank,
+      targetLabel,
+      initialFunds,
+      supporters,
+      defaultTactic: tactics[idx % tactics.length],
+      defaultFormation: formations[idx % formations.length],
+      description: `${c.city || 'スペイン'}を本拠地とするスペイン1部（ESP-D1）所属クラブ。`
+    };
+  });
+}
+
+function getLowerDivisionIntroClubDefinitions(divKey = 'd2', countryCode = null) {
+  const cc = String(countryCode || introCountryMode || 'ENG').toUpperCase();
   const key = typeof normalizeDivisionKey === 'function' ? normalizeDivisionKey(divKey) : divKey;
   let defs = [];
-  if (key === 'd4') {
+  if (cc === 'ESP') {
+    defs = (key === 'd2' && typeof SPAIN_D2_CLUBS_DEFINITIONS !== 'undefined' && Array.isArray(SPAIN_D2_CLUBS_DEFINITIONS)) ? SPAIN_D2_CLUBS_DEFINITIONS : [];
+  } else if (key === 'd4') {
     defs = (typeof LEAGUE_TWO_CLUBS_DEFINITIONS !== 'undefined' && Array.isArray(LEAGUE_TWO_CLUBS_DEFINITIONS)) ? LEAGUE_TWO_CLUBS_DEFINITIONS : [];
   } else if (key === 'd3') {
     defs = (typeof LEAGUE_ONE_CLUBS_DEFINITIONS !== 'undefined' && Array.isArray(LEAGUE_ONE_CLUBS_DEFINITIONS)) ? LEAGUE_ONE_CLUBS_DEFINITIONS : [];
@@ -23976,8 +24015,8 @@ function getLowerDivisionIntroClubDefinitions(divKey = 'd2') {
 
   const tactics = ['gegenpress', 'possession', 'counter', 'wingplay'];
   const formations = ['4-2-3-1', '4-3-3', '4-4-2', '3-5-2'];
-  const code = key === 'd4' ? 'ENG-D4' : (key === 'd3' ? 'ENG-D3' : 'ENG-D2');
-  const nextCode = key === 'd4' ? 'ENG-D3' : (key === 'd3' ? 'ENG-D2' : 'ENG-D1');
+  const code = cc === 'ESP' ? 'ESP-D2' : (key === 'd4' ? 'ENG-D4' : (key === 'd3' ? 'ENG-D3' : 'ENG-D2'));
+  const nextCode = cc === 'ESP' ? 'ESP-D1' : (key === 'd4' ? 'ENG-D3' : (key === 'd3' ? 'ENG-D2' : 'ENG-D1'));
   const divName = key === 'd4' ? 'フォースディビジョン' : (key === 'd3' ? 'サードディビジョン' : 'セカンドディビジョン');
 
   return defs.map((c, idx) => {
@@ -24080,9 +24119,9 @@ function getD2IntroClubDefinitions() {
 
 function getActiveIntroClubCatalog() {
   if (['d2', 'd3', 'd4'].includes(introLeagueMode)) {
-    return getLowerDivisionIntroClubDefinitions(introLeagueMode);
+    return getLowerDivisionIntroClubDefinitions(introLeagueMode, introCountryMode);
   }
-  return CLUB_DEFINITIONS;
+  return getPlayableD1IntroClubDefinitions(introCountryMode);
 }
 
 /**
@@ -24105,7 +24144,9 @@ function matchesClubFilter(clubDef, filter) {
 function syncIntroFilterTagCounts() {
   const catalog = getActiveIntroClubCatalog();
   const isLower = ['d2', 'd3', 'd4'].includes(introLeagueMode);
-  const modeCode = introLeagueMode === 'd4' ? 'ENG-D4' : (introLeagueMode === 'd3' ? 'ENG-D3' : (introLeagueMode === 'd2' ? 'ENG-D2' : 'ENG-D1'));
+  const modeCode = introCountryMode === 'ESP'
+    ? (introLeagueMode === 'd2' ? 'ESP-D2' : 'ESP-D1')
+    : (introLeagueMode === 'd4' ? 'ENG-D4' : (introLeagueMode === 'd3' ? 'ENG-D3' : (introLeagueMode === 'd2' ? 'ENG-D2' : 'ENG-D1')));
   const overlay = document.getElementById('intro-modal-overlay');
   if (overlay) {
     const catEl = overlay.querySelector('.modal-header .modal-category');
@@ -24343,12 +24384,17 @@ function openIntroModal(allowCancel = false) {
     cancelBtn.classList.toggle('hidden', !allowCancel);
   }
 
+  introCountryMode = 'ENG';
   introLeagueMode = 'd1';
-  document.querySelectorAll('#intro-league-toggle .intro-league-btn').forEach(b => {
-    const isD1Btn = b.dataset.introLeague === 'd1';
-    b.classList.toggle('active', isD1Btn);
-    b.setAttribute('aria-selected', isD1Btn ? 'true' : 'false');
-  });
+  if (typeof syncIntroCountryAndLeagueTabs === 'function') {
+    syncIntroCountryAndLeagueTabs();
+  } else {
+    document.querySelectorAll('#intro-league-toggle .intro-league-btn').forEach(b => {
+      const isD1Btn = b.dataset.introLeague === 'd1';
+      b.classList.toggle('active', isD1Btn);
+      b.setAttribute('aria-selected', isD1Btn ? 'true' : 'false');
+    });
+  }
   introClubFilter = 'all';
   syncIntroFilterTagCounts();
   document.querySelectorAll('#club-filter-tags .btn-filter-tag').forEach(b => {
@@ -24408,7 +24454,7 @@ function confirmIntroAndStartGame() {
 /**
  * 指定されたクラブIDをプレイヤー担当クラブとして新規ゲームをセットアップ
  */
-function setupNewGame(playerClubId = gameState.selectedClubId) {
+function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
   if (typeof stopAdvancingCalendar === 'function') {
     stopAdvancingCalendar();
   }
@@ -24416,21 +24462,29 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
   const usedNames = new Set();
   playerIdCounter = 1;
 
-  const d4DefMatch = getLowerDivisionIntroClubDefinitions('d4').find(d => d.id === playerClubId) || null;
-  const d3DefMatch = getLowerDivisionIntroClubDefinitions('d3').find(d => d.id === playerClubId) || null;
-  const d2DefMatch = getLowerDivisionIntroClubDefinitions('d2').find(d => d.id === playerClubId) || null;
-  const d1DefMatch = CLUB_DEFINITIONS.find(d => d.id === playerClubId) || null;
+  const espD1Defs = getPlayableD1IntroClubDefinitions('ESP');
+  const espD2Defs = getLowerDivisionIntroClubDefinitions('d2', 'ESP');
+  const espD1Match = espD1Defs.find(d => d.id === playerClubId) || null;
+  const espD2Match = espD2Defs.find(d => d.id === playerClubId) || null;
+  const isEspClub = Boolean(espD1Match || espD2Match || (options && options.country === 'ESP'));
+  const activeCC = isEspClub ? 'ESP' : 'ENG';
+  gameState.activeCountry = activeCC;
+
+  const d4DefMatch = isEspClub ? null : (getLowerDivisionIntroClubDefinitions('d4', 'ENG').find(d => d.id === playerClubId) || null);
+  const d3DefMatch = isEspClub ? null : (getLowerDivisionIntroClubDefinitions('d3', 'ENG').find(d => d.id === playerClubId) || null);
+  const d2DefMatch = isEspClub ? espD2Match : (getLowerDivisionIntroClubDefinitions('d2', 'ENG').find(d => d.id === playerClubId) || null);
+  const d1DefMatch = isEspClub ? espD1Match : (CLUB_DEFINITIONS.find(d => d.id === playerClubId) || null);
   const lowerDefMatch = d4DefMatch || d3DefMatch || d2DefMatch;
   const startDiv = d1DefMatch ? 'd1' : (d4DefMatch ? 'd4' : (d3DefMatch ? 'd3' : (d2DefMatch ? 'd2' : 'd1')));
   const isLowerStart = startDiv !== 'd1';
-  const validClub = lowerDefMatch || d1DefMatch || CLUB_DEFINITIONS[4];
+  const validClub = lowerDefMatch || d1DefMatch || (isEspClub ? espD1Defs[0] : CLUB_DEFINITIONS[4]);
   gameState.selectedClubId = validClub.id;
   gameState.playerDivision = startDiv;
   gameState.selectedLeagueDivision = startDiv;
 
   gameState.season = 1;
   gameState.currentWeek = 0;
-  gameState.totalWeeks = isLowerStart ? 46 : 38;
+  gameState.totalWeeks = isLowerStart ? (isEspClub ? 42 : 46) : 38;
   gameState.isSeasonOver = false;
   gameState.isGameOver = false;
   gameState.isSimulating = false;
@@ -24531,7 +24585,8 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
   const assignedManagers = [];
   const usedManagerIndexes = new Set();
 
-  gameState.clubs = CLUB_DEFINITIONS.map((def, cIdx) => {
+  const d1DefsForCountry = activeCC === 'ESP' ? espD1Defs : CLUB_DEFINITIONS;
+  gameState.clubs = d1DefsForCountry.map((def, cIdx) => {
     const isPlayer = !isLowerStart && def.id === gameState.selectedClubId;
     const normTactic = normalizeTacticKey(def.defaultTactic);
     const formKey = def.defaultFormation && FORMATIONS[def.defaultFormation] ? def.defaultFormation : '4-3-3';
@@ -24553,6 +24608,8 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
     const club = {
       id: def.id,
       name: def.name,
+      country: def.country || activeCC,
+      city: def.city || '',
       division: 'd1',
       basePower: def.basePower,
       isPlayer,
@@ -24631,7 +24688,7 @@ function setupNewGame(playerClubId = gameState.selectedClubId) {
     }
     const lowerSchedule = generateSeasonSchedule(lowerClubs);
     gameState.schedule = lowerSchedule;
-    gameState.calendar = generateSeasonCalendar(2025 + gameState.season, gameState.schedule, 46);
+    gameState.calendar = generateSeasonCalendar(2025 + gameState.season, gameState.schedule, gameState.totalWeeks);
     if (typeof initSeasonCompetitions === 'function') {
       initSeasonCompetitions();
       if (lowerComp) {
@@ -25402,6 +25459,60 @@ function initGame() {
   const btnOpenIntro = document.getElementById('btn-open-intro');
   if (btnOpenIntro) {
     btnOpenIntro.addEventListener('click', () => openIntroModal(true));
+  }
+
+  // GM就任モーダル内の国・リーグ切替同期ヘルパー
+  window.syncIntroCountryAndLeagueTabs = function syncIntroCountryAndLeagueTabs() {
+    const countryToggleEl = document.getElementById('intro-country-toggle');
+    if (countryToggleEl) {
+      countryToggleEl.querySelectorAll('.intro-country-btn[data-intro-country]').forEach(b => {
+        const act = b.dataset.introCountry === introCountryMode;
+        b.classList.toggle('active', act);
+        b.setAttribute('aria-selected', act ? 'true' : 'false');
+      });
+    }
+    const leagueToggleEl = document.getElementById('intro-league-toggle');
+    if (leagueToggleEl) {
+      const isEsp = introCountryMode === 'ESP';
+      if (isEsp && !['d1', 'd2'].includes(introLeagueMode)) introLeagueMode = 'd1';
+      leagueToggleEl.classList.toggle('is-two-tier', isEsp);
+      leagueToggleEl.querySelectorAll('.intro-league-btn[data-intro-league]').forEach(b => {
+        const div = b.dataset.introLeague;
+        const hideBtn = isEsp && (div === 'd3' || div === 'd4');
+        b.classList.toggle('hidden', hideBtn);
+        const isAct = !hideBtn && div === introLeagueMode;
+        b.classList.toggle('active', isAct);
+        b.setAttribute('aria-selected', isAct ? 'true' : 'false');
+        const codeEl = b.querySelector('.intro-league-btn-code');
+        const subEl = b.querySelector('.intro-league-btn-sub');
+        if (div === 'd1') {
+          if (codeEl) codeEl.textContent = isEsp ? 'ESP-D1' : 'ENG-D1';
+          if (subEl) subEl.textContent = '1部 · 20クラブ';
+        } else if (div === 'd2') {
+          if (codeEl) codeEl.textContent = isEsp ? 'ESP-D2' : 'ENG-D2';
+          if (subEl) subEl.textContent = isEsp ? '2部 · 22クラブ' : '2部 · 24クラブ';
+        }
+      });
+    }
+  };
+
+  const introCountryToggle = document.getElementById('intro-country-toggle');
+  if (introCountryToggle) {
+    introCountryToggle.addEventListener('click', (e) => {
+      const btn = e.target.closest('.intro-country-btn[data-intro-country]');
+      if (!btn || btn.dataset.introCountry === introCountryMode) return;
+      introCountryMode = btn.dataset.introCountry === 'ESP' ? 'ESP' : 'ENG';
+      introLeagueMode = 'd1';
+      introClubFilter = 'all';
+      syncIntroCountryAndLeagueTabs();
+      document.querySelectorAll('#club-filter-tags .btn-filter-tag').forEach(b => {
+        b.classList.toggle('active', b.dataset.filter === 'all');
+      });
+      syncIntroFilterTagCounts();
+      const firstList = getFilteredIntroClubs();
+      if (firstList.length > 0) gameState.selectedClubId = firstList[0].id;
+      renderIntroClubList();
+    });
   }
 
   // GM就任モーダル内のイベント（リーグ切替・フィルタータグ・クラブ選択・詳細同期）
