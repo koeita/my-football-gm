@@ -216,5 +216,15 @@ class TestCompetitionsPhase4(unittest.TestCase):
         self.assertIn("if (up === 'ENG' || raw === 'イングランド') return 'EUR_ENG';", main_js)
         self.assertIn('mCountryName', main_js)
         self.assertIn('mCountryCode', main_js)
+    def test_cross_country_offseason_gm_job_offers_and_switch(self):
+        """オフシーズンGMオファー拡張: 実績に応じた他国1部オファー生成(ENG↔ESP)と受諾時のactiveCountry・リーグ切替が実装されていること"""
+        root = Path(__file__).resolve().parent.parent
+        data_js = (root / 'data.js').read_text(encoding='utf-8')
+        main_js = (root / 'main.js').read_text(encoding='utf-8')
+        self.assertIn('function formatMoney(kPounds, countryCode = null)', data_js)
+        self.assertIn('function getDivisionCode(divKey, countryCode = null)', main_js)
+        self.assertIn('function buildCountryD1ClubsForTransfer(', main_js)
+        self.assertIn('delete gameState.competitions.championship;', main_js)
+        self.assertIn('海外挑戦 ·', main_js)
 if __name__ == '__main__':
     unittest.main()

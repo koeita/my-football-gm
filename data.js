@@ -2845,8 +2845,8 @@ if (typeof window !== 'undefined') {
   window.getCurrencySymbol = getCurrencySymbol;
 }
 
-function formatMoney(kPounds) {
-  const sym = getCurrencySymbol();
+function formatMoney(kPounds, countryCode = null) {
+  const sym = getCurrencySymbol(countryCode);
   if (typeof kPounds !== 'number' || Number.isNaN(kPounds)) return `${sym}0`;
   const rounded = Math.round(kPounds);
   if (rounded === 0) return `${sym}0`;
@@ -2863,8 +2863,8 @@ function formatMoney(kPounds) {
 /**
  * 欧州基準の週給フォーマット（例: 25 -> 「£25k/週」または「€25k/週」）
  */
-function formatWage(kWage) {
-  const sym = getCurrencySymbol();
+function formatWage(kWage, countryCode = null) {
+  const sym = getCurrencySymbol(countryCode);
   const rounded = Math.round(kWage || 0);
   if (rounded === 0) return `${sym}0/週`;
   return `${sym}${rounded.toLocaleString()}k/週`;
