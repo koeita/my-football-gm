@@ -177,7 +177,7 @@ class TestCompetitionsPhase4(unittest.TestCase):
         self.assertIn('id="intro-country-toggle"', html)
         self.assertIn('data-intro-country="ESP"', html)
         self.assertIn('function buildSpanishRegionalCupClubs(', comp_js)
-        self.assertIn("shortCode: 'S-CUP'", comp_js)
+        self.assertIn("const cupCode = (cfg && cfg.domesticCupCode) || 'S-CUP';", comp_js)
         self.assertIn("R64: 'R32'", comp_js)
         self.assertIn('Array.isArray(gameState.competitions.nationalCup.rounds.R64)', comp_js)
         self.assertIn('function getPlayableD1IntroClubDefinitions(', main_js)
@@ -194,7 +194,7 @@ class TestCompetitionsPhase4(unittest.TestCase):
         self.assertIn('const EU_EEA_NATIONALITIES = new Set([', data_js)
         self.assertIn('ESP_MAX_NON_EU_SLOTS: 3', data_js)
         self.assertIn('function isPlayerEuEligible(', models_js)
-        self.assertIn("const ruleMode = isNonEuRule ? 'non_eu' : 'hg';", models_js)
+        self.assertIn("const ruleMode = (activeCfg && activeCfg.registrationRule)", models_js)
         self.assertIn("['R64', 'R32', 'R16', 'QF', 'SF', 'FINAL']", comp_js)
         self.assertIn('function syncCountryAwareUiControls()', main_js)
         self.assertIn('badge-non-eu', main_js)
@@ -226,5 +226,36 @@ class TestCompetitionsPhase4(unittest.TestCase):
         self.assertIn('function buildCountryD1ClubsForTransfer(', main_js)
         self.assertIn('delete gameState.competitions.championship;', main_js)
         self.assertIn('海外挑戦 ·', main_js)
+    def test_big5_step1_ita_ger_fra_data_calendar_relegation_playoff_and_rules(self):
+        """Big5 ステップ1: ITA/GER/FRA設定・D2(56クラブ)・ダービー16カード・34節日程/冬期中断・EU外/無制限ルール・18クラブ制2レグ入れ替え戦が実装されていること"""
+        root = Path(__file__).resolve().parent.parent
+        data_js = (root / 'data.js').read_text(encoding='utf-8')
+        comp_js = (root / 'competitions.js').read_text(encoding='utf-8')
+        cal_js = (root / 'calendar-rules.js').read_text(encoding='utf-8')
+        models_js = (root / 'models.js').read_text(encoding='utf-8')
+        for code in ["domesticCupCode: 'I-CUP'", "domesticCupCode: 'G-CUP'", "domesticCupCode: 'F-CUP'", "registrationRule: 'open'", 'maxForeignSlots: 4']:
+            self.assertIn(code, data_js)
+        for dkey in ['milan_derby', 'derby_d_italia', 'rome_derby', 'der_klassiker', 'revierderby', 'le_classique', 'rhone_derby']:
+            self.assertIn(f"key: '{dkey}'", data_js)
+        self.assertIn('const ITALY_D2_CLUBS_DEFINITIONS = [', comp_js)
+        self.assertIn('const GERMANY_D2_CLUBS_DEFINITIONS = [', comp_js)
+        self.assertIn('const FRANCE_D2_CLUBS_DEFINITIONS = [', comp_js)
+        self.assertIn('function runRelegationPlayoffTwoLeg(', comp_js)
+        self.assertIn('function buildRegionalCupClubs(', comp_js)
+        self.assertIn('const isShort34 = (rounds <= 34);', cal_js)
+        self.assertIn("const isOpenRule = ruleMode === 'open';", models_js)
+    def test_big5_step2_five_country_ui_relegation_legend_and_cross_country_gm(self):
+        """Big5 ステップ2: 新規キャリア5カ国タブ・openルールUI非表示・18クラブ制入れ替え戦凡例・5カ国間GMオファーが実装されていること"""
+        root = Path(__file__).resolve().parent.parent
+        html = (root / 'index.html').read_text(encoding='utf-8')
+        main_js = (root / 'main.js').read_text(encoding='utf-8')
+        for cc in ['ENG', 'ESP', 'ITA', 'GER', 'FRA']:
+            self.assertIn(f'data-intro-country="{cc}"', html)
+        self.assertIn('欧州5大リーグ 全246クラブ', html)
+        self.assertIn('function detectCountryCodeFromClubId(', main_js)
+        self.assertIn('入れ替え戦（vs ${d2Code} 3位・2レグ）', main_js)
+        self.assertIn('3位: 昇格入れ替え戦（vs ${d1Code} 16位・2レグ）', main_js)
+        self.assertIn("nonHgBadgeEl.classList.toggle('hidden', isOpenRule);", main_js)
+        self.assertIn('const foreignCountries = allPlayableCountries.filter(cc => cc !== currentCountry);', main_js)
 if __name__ == '__main__':
     unittest.main()

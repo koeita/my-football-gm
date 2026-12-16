@@ -31944,7 +31944,7 @@ button.hof-record-name {
 
 .intro-country-toggle {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 0;
   width: 100%;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
@@ -31957,12 +31957,13 @@ button.hof-record-name {
   border: none;
   border-bottom: 2px solid transparent;
   border-radius: 0;
-  padding: 7px 8px;
-  font-size: 12px;
+  padding: 7px 2px;
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
   margin-bottom: -1px;
   white-space: nowrap;
+  text-align: center;
 }
 
 .intro-country-btn.active {

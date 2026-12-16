@@ -1928,6 +1928,7 @@ function getDivisionMeta(divOrCode, countryCode = null) {
     const dm = cfg.divisionMeta && cfg.divisionMeta[key];
     if (dm) {
       const isBottomDiv = key === cfg.divisions[cfg.divisions.length - 1];
+      const hasRelPo = Boolean(cfg.relegationPlayoff);
       return {
         ...base,
         code: dm.code,
@@ -1935,10 +1936,12 @@ function getDivisionMeta(divOrCode, countryCode = null) {
         shortName: dm.code,
         clubCount: dm.clubs,
         totalRounds: dm.rounds,
-        relegateCount: isBottomDiv ? 0 : (base.relegateCount ?? 3),
+        relegationPlayoff: hasRelPo,
+        relegationPlayoffRank: (hasRelPo && key === 'd1') ? (dm.clubs - 2) : null,
+        relegateCount: isBottomDiv ? 0 : (hasRelPo ? 2 : (base.relegateCount ?? 3)),
         autoPromoteCount: key === 'd2' ? 2 : base.autoPromoteCount,
-        playoffTeamsCount: (cc === 'ESP' && key === 'd2') ? 4 : base.playoffTeamsCount,
-        playoffEndRank: (cc === 'ESP' && key === 'd2') ? 6 : base.playoffEndRank
+        playoffTeamsCount: key === 'd2' ? (hasRelPo ? 1 : 4) : base.playoffTeamsCount,
+        playoffEndRank: key === 'd2' ? (hasRelPo ? 3 : 6) : base.playoffEndRank
       };
     }
   }
@@ -3357,8 +3360,14 @@ const COUNTRY_LEAGUE_CONFIGS = {
     hasLeagueCup: true,
     hasEft: true,
     hasWinterBreak: false,
+    winterBreakStart: null,
+    winterBreakEnd: null,
     domesticCupCode: 'N-CUP',
     domesticCupName: 'ナショナル・カップ',
+    domesticCupEnName: 'NATIONAL CUP',
+    registrationRule: 'hg',
+    maxForeignSlots: 17,
+    relegationPlayoff: false,
     euroSlots: { ectLeague: 4, epcTotal: 2, epcFromCup: true, ecsFromLeagueCup: true }
   },
   ESP: {
@@ -3373,8 +3382,80 @@ const COUNTRY_LEAGUE_CONFIGS = {
     hasLeagueCup: false,
     hasEft: false,
     hasWinterBreak: true,
+    winterBreakStart: [12, 23],
+    winterBreakEnd: [1, 3],
     domesticCupCode: 'S-CUP',
     domesticCupName: 'スペイン・カップ',
+    domesticCupEnName: 'SPAIN CUP',
+    registrationRule: 'non_eu',
+    maxForeignSlots: 3,
+    relegationPlayoff: false,
+    euroSlots: { ectLeague: 4, epcTotal: 2, epcFromCup: true, ecsFromLeagueCup: false }
+  },
+  ITA: {
+    country: 'ITA',
+    name: 'イタリア',
+    currencySymbol: '€',
+    divisions: ['d1', 'd2'],
+    divisionMeta: {
+      d1: { code: 'ITA-D1', name: 'イタリア1部', clubs: 20, rounds: 38 },
+      d2: { code: 'ITA-D2', name: 'イタリア2部', clubs: 20, rounds: 38 }
+    },
+    hasLeagueCup: false,
+    hasEft: false,
+    hasWinterBreak: true,
+    winterBreakStart: [12, 23],
+    winterBreakEnd: [1, 3],
+    domesticCupCode: 'I-CUP',
+    domesticCupName: 'イタリア・カップ',
+    domesticCupEnName: 'ITALIA CUP',
+    registrationRule: 'non_eu',
+    maxForeignSlots: 3,
+    relegationPlayoff: false,
+    euroSlots: { ectLeague: 4, epcTotal: 2, epcFromCup: true, ecsFromLeagueCup: false }
+  },
+  GER: {
+    country: 'GER',
+    name: 'ドイツ',
+    currencySymbol: '€',
+    divisions: ['d1', 'd2'],
+    divisionMeta: {
+      d1: { code: 'GER-D1', name: 'ドイツ1部', clubs: 18, rounds: 34 },
+      d2: { code: 'GER-D2', name: 'ドイツ2部', clubs: 18, rounds: 34 }
+    },
+    hasLeagueCup: false,
+    hasEft: false,
+    hasWinterBreak: true,
+    winterBreakStart: [12, 22],
+    winterBreakEnd: [1, 8],
+    domesticCupCode: 'G-CUP',
+    domesticCupName: 'ドイツ・カップ',
+    domesticCupEnName: 'GERMANY CUP',
+    registrationRule: 'open',
+    maxForeignSlots: null,
+    relegationPlayoff: true,
+    euroSlots: { ectLeague: 4, epcTotal: 2, epcFromCup: true, ecsFromLeagueCup: false }
+  },
+  FRA: {
+    country: 'FRA',
+    name: 'フランス',
+    currencySymbol: '€',
+    divisions: ['d1', 'd2'],
+    divisionMeta: {
+      d1: { code: 'FRA-D1', name: 'フランス1部', clubs: 18, rounds: 34 },
+      d2: { code: 'FRA-D2', name: 'フランス2部', clubs: 18, rounds: 34 }
+    },
+    hasLeagueCup: false,
+    hasEft: false,
+    hasWinterBreak: true,
+    winterBreakStart: [12, 23],
+    winterBreakEnd: [1, 3],
+    domesticCupCode: 'F-CUP',
+    domesticCupName: 'フランス・カップ',
+    domesticCupEnName: 'FRANCE CUP',
+    registrationRule: 'non_eu',
+    maxForeignSlots: 4,
+    relegationPlayoff: true,
     euroSlots: { ectLeague: 4, epcTotal: 2, epcFromCup: true, ecsFromLeagueCup: false }
   }
 };
@@ -3402,13 +3483,16 @@ function getYouthScoutRegionDef(regionId, countryCode = null) {
   const base = YOUTH_SCOUT_REGIONS[regionId];
   if (!base) return null;
   const cc = String(countryCode || getActiveCountry() || 'ENG').toUpperCase();
-  if (regionId === 'england' && cc === 'ESP') {
-    return {
-      ...base,
-      name: 'スペイン国内',
-      nationalities: ['Spain'],
-      desc: 'EU圏内の国内有望株を発掘。コストが安く短期間で堅実な補強に最適。'
+  if (regionId === 'england' && cc !== 'ENG') {
+    const domesticScoutMap = {
+      ESP: { name: 'スペイン国内', nationalities: ['Spain'], desc: 'EU圏内の国内有望株を発掘。コストが安く短期間で堅実な補強に最適。' },
+      ITA: { name: 'イタリア国内', nationalities: ['Italy'], desc: 'EU圏内の国内有望株を発掘。戦術理解度の高い逸材を低コストで発掘。' },
+      GER: { name: 'ドイツ国内', nationalities: ['Germany'], desc: '国内アカデミー網から規律と走力に優れた有望株を低コストで発掘。' },
+      FRA: { name: 'フランス国内', nationalities: ['France'], desc: '身体能力と技術に優れた国内の逸材を低コスト・短期間で発掘。' }
     };
+    if (domesticScoutMap[cc]) {
+      return { ...base, ...domesticScoutMap[cc] };
+    }
   }
   return base;
 }
@@ -3484,7 +3568,26 @@ const DERBY_MATCHUPS = [
   { a: 'es09', b: 'es06', key: 'valencia_regional_derby', label: 'バレンシア州ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.15, fanWinMult: 1.7 },
   { a: 'es09', b: 'es_d2_05', key: 'valencia_city_derby', label: 'バレンシア・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
   { a: 'es11', b: 'es_d2_18', key: 'galician_derby', label: 'ガリシア・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
-  { a: 'es_d2_07', b: 'es_d2_08', key: 'asturian_derby', label: 'アストゥリアス・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 }
+  { a: 'es_d2_07', b: 'es_d2_08', key: 'asturian_derby', label: 'アストゥリアス・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
+  // イタリア主要ダービー
+  { a: 'it01', b: 'it02', key: 'milan_derby', label: 'ミラノ・ダービー', kind: 'derby', theme: 'gold', attendanceBoost: 0.20, fanWinMult: 2.1 },
+  { a: 'it01', b: 'it03', key: 'derby_d_italia', label: 'イタリア・ダービー', kind: 'classic', theme: 'gold', attendanceBoost: 0.19, fanWinMult: 2.0 },
+  { a: 'it06', b: 'it07', key: 'rome_derby', label: 'ローマ・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.18, fanWinMult: 2.0 },
+  { a: 'it03', b: 'it10', key: 'turin_derby', label: 'トリノ・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
+  { a: 'it11', b: 'it_d2_02', key: 'lantern_derby', label: 'ランテルナ・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.17, fanWinMult: 1.9 },
+  { a: 'it04', b: 'it06', key: 'sun_derby', label: '太陽のダービー', kind: 'classic', theme: 'gold', attendanceBoost: 0.15, fanWinMult: 1.7 },
+  // ドイツ主要ダービー
+  { a: 'de01', b: 'de03', key: 'der_klassiker', label: 'デア・クラシカー', kind: 'classic', theme: 'gold', attendanceBoost: 0.20, fanWinMult: 2.2 },
+  { a: 'de03', b: 'de_d2_03', key: 'revierderby', label: 'ルール・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.19, fanWinMult: 2.0 },
+  { a: 'de16', b: 'de_d2_01', key: 'hamburg_derby', label: 'ハンブルク・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.17, fanWinMult: 1.9 },
+  { a: 'de11', b: 'de_d2_02', key: 'rhine_derby', label: 'ライン・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.17, fanWinMult: 1.9 },
+  { a: 'de12', b: 'de_d2_04', key: 'berlin_derby', label: 'ベルリン・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
+  // フランス主要ダービー
+  { a: 'fr01', b: 'fr03', key: 'le_classique', label: 'ル・クラスィク', kind: 'classic', theme: 'gold', attendanceBoost: 0.20, fanWinMult: 2.2 },
+  { a: 'fr05', b: 'fr18', key: 'rhone_derby', label: 'ローヌ・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.18, fanWinMult: 2.0 },
+  { a: 'fr08', b: 'fr02', key: 'cote_dazur_derby', label: 'コート・ダジュール・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
+  { a: 'fr04', b: 'fr07', key: 'nord_derby', label: 'ノール・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
+  { a: 'fr06', b: 'fr14', key: 'breton_derby', label: 'ブルターニュ・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.15, fanWinMult: 1.7 }
 ];
 
 // 欧州・南米・各国の宿敵（禁断の移籍）クラブ名ペア定義（イングランドは上記 DERBY_MATCHUPS とも自動連携）

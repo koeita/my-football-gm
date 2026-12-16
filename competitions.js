@@ -330,14 +330,110 @@ const SPAIN_D2_CLUBS_DEFINITIONS = [
   { id: 'es_d2_21', name: 'コルドバ G', shortName: 'CRG', city: 'コルドバ', country: 'ESP', primaryColor: '#008C45', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 51 },
   { id: 'es_d2_22', name: 'エルデンセ R', shortName: 'EDR', city: 'エルダ', country: 'ESP', primaryColor: '#004D98', secondaryColor: '#C8102E', pattern: 'stripes-vertical', shape: 'shield', basePower: 50 }
 ];
+// イタリア2部（セリエB相当）：20クラブ（世界共通 basePower: 50〜58）
+const ITALY_D2_CLUBS_DEFINITIONS = [
+  { id: 'it_d2_01', name: 'サッスオーロ G', shortName: 'SSG', city: 'サッスオーロ', country: 'ITA', primaryColor: '#00A752', secondaryColor: '#111111', pattern: 'stripes-vertical', shape: 'shield', basePower: 58 },
+  { id: 'it_d2_02', name: 'サンプドリア B', shortName: 'SMB', city: 'ジェノヴァ', country: 'ITA', primaryColor: '#0055A5', secondaryColor: '#FFFFFF', pattern: 'band-horizontal', shape: 'shield', basePower: 57 },
+  { id: 'it_d2_03', name: 'クレモネーゼ R', shortName: 'CMR', city: 'クレモナ', country: 'ITA', primaryColor: '#8B8D8E', secondaryColor: '#C8102E', pattern: 'stripes-vertical', shape: 'shield', basePower: 57 },
+  { id: 'it_d2_04', name: 'パレルモ P', shortName: 'PLP', city: 'パレルモ', country: 'ITA', primaryColor: '#F48FB1', secondaryColor: '#111111', pattern: 'halves-vertical', shape: 'shield', basePower: 57 },
+  { id: 'it_d2_05', name: 'ピサ B', shortName: 'PSB', city: 'ピサ', country: 'ITA', primaryColor: '#004B9B', secondaryColor: '#111111', pattern: 'stripes-vertical', shape: 'shield', basePower: 56 },
+  { id: 'it_d2_06', name: 'スペツィア W', shortName: 'SPW', city: 'ラ・スペツィア', country: 'ITA', primaryColor: '#FFFFFF', secondaryColor: '#111111', pattern: 'split-vertical', shape: 'circle', basePower: 56 },
+  { id: 'it_d2_07', name: 'フロジノーネ Y', shortName: 'FRY', city: 'フロジノーネ', country: 'ITA', primaryColor: '#FFD100', secondaryColor: '#00539F', pattern: 'sash-diagonal', shape: 'shield', basePower: 56 },
+  { id: 'it_d2_08', name: 'サレルニターナ M', shortName: 'SLM', city: 'サレルノ', country: 'ITA', primaryColor: '#7A1C20', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 55 },
+  { id: 'it_d2_09', name: 'ブレシア B', shortName: 'BRB', city: 'ブレシア', country: 'ITA', primaryColor: '#0055A5', secondaryColor: '#FFFFFF', pattern: 'chevron-down', shape: 'shield', basePower: 55 },
+  { id: 'it_d2_10', name: 'バーリ W', shortName: 'BAW', city: 'バーリ', country: 'ITA', primaryColor: '#FFFFFF', secondaryColor: '#E20613', pattern: 'halves-vertical', shape: 'shield', basePower: 55 },
+  { id: 'it_d2_11', name: 'モデナ Y', shortName: 'MDY', city: 'モデナ', country: 'ITA', primaryColor: '#FFE100', secondaryColor: '#003399', pattern: 'halves-horizontal', shape: 'shield', basePower: 54 },
+  { id: 'it_d2_12', name: 'カタンザーロ Y', shortName: 'CZY', city: 'カタンザーロ', country: 'ITA', primaryColor: '#FFD100', secondaryColor: '#D4001F', pattern: 'stripes-vertical', shape: 'shield', basePower: 54 },
+  { id: 'it_d2_13', name: 'チェゼーナ W', shortName: 'CSW', city: 'チェゼーナ', country: 'ITA', primaryColor: '#FFFFFF', secondaryColor: '#111111', pattern: 'quarters', shape: 'shield', basePower: 54 },
+  { id: 'it_d2_14', name: 'レッジャーナ M', shortName: 'RGM', city: 'レッジョ・エミリア', country: 'ITA', primaryColor: '#7A1C20', secondaryColor: '#FFFFFF', pattern: 'split-vertical', shape: 'shield', basePower: 53 },
+  { id: 'it_d2_15', name: 'チッタデッラ M', shortName: 'CTM', city: 'チッタデッラ', country: 'ITA', primaryColor: '#7A1C20', secondaryColor: '#FFD100', pattern: 'halves-vertical', shape: 'circle', basePower: 53 },
+  { id: 'it_d2_16', name: 'コゼンツァ R', shortName: 'CZR', city: 'コゼンツァ', country: 'ITA', primaryColor: '#C8102E', secondaryColor: '#0038A8', pattern: 'stripes-vertical', shape: 'shield', basePower: 52 },
+  { id: 'it_d2_17', name: 'ズュートティロール W', shortName: 'STW', city: 'ボルツァーノ', country: 'ITA', primaryColor: '#FFFFFF', secondaryColor: '#E20613', pattern: 'sash-diagonal', shape: 'shield', basePower: 52 },
+  { id: 'it_d2_18', name: 'マントヴァ R', shortName: 'MNR', city: 'マントヴァ', country: 'ITA', primaryColor: '#FFFFFF', secondaryColor: '#E20613', pattern: 'band-horizontal', shape: 'shield', basePower: 51 },
+  { id: 'it_d2_19', name: 'ユーヴェスタビア Y', shortName: 'JSY', city: 'カステッランマーレ', country: 'ITA', primaryColor: '#FFD100', secondaryColor: '#0038A8', pattern: 'stripes-vertical', shape: 'shield', basePower: 51 },
+  { id: 'it_d2_20', name: 'カラレーゼ B', shortName: 'CRB', city: 'カッラーラ', country: 'ITA', primaryColor: '#0055A5', secondaryColor: '#FFD100', pattern: 'halves-vertical', shape: 'shield', basePower: 50 }
+];
+
+// ドイツ2部（2.ブンデスリーガ相当）：18クラブ（世界共通 basePower: 50〜58）
+const GERMANY_D2_CLUBS_DEFINITIONS = [
+  { id: 'de_d2_01', name: 'ハンブルガー B', shortName: 'HSV', city: 'ハンブルク', country: 'GER', primaryColor: '#005CA9', secondaryColor: '#FFFFFF', pattern: 'diamond', shape: 'shield', basePower: 58 },
+  { id: 'de_d2_02', name: 'ケルン W', shortName: 'KLW', city: 'ケルン', country: 'GER', primaryColor: '#FFFFFF', secondaryColor: '#E30613', pattern: 'circle-center', shape: 'circle', basePower: 58 },
+  { id: 'de_d2_03', name: 'シャルケ B', shortName: 'SCB', city: 'ゲルゼンキルヒェン', country: 'GER', primaryColor: '#004D9D', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'circle', basePower: 57 },
+  { id: 'de_d2_04', name: 'ヘルタ B', shortName: 'HTB', city: 'ベルリン', country: 'GER', primaryColor: '#005CA9', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 57 },
+  { id: 'de_d2_05', name: 'デュッセルドルフ R', shortName: 'DSR', city: 'デュッセルドルフ', country: 'GER', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'circle', basePower: 56 },
+  { id: 'de_d2_06', name: 'ハノーファー R', shortName: 'HNR', city: 'ハノーファー', country: 'GER', primaryColor: '#E30613', secondaryColor: '#111111', pattern: 'split-vertical', shape: 'circle', basePower: 56 },
+  { id: 'de_d2_07', name: 'ニュルンベルク M', shortName: 'NBM', city: 'ニュルンベルク', country: 'GER', primaryColor: '#8B0020', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'circle', basePower: 55 },
+  { id: 'de_d2_08', name: 'カイザースラウテルン R', shortName: 'KLR', city: 'カイザースラウテルン', country: 'GER', primaryColor: '#D4001F', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'circle', basePower: 55 },
+  { id: 'de_d2_09', name: 'カールスルーエ B', shortName: 'KSB', city: 'カールスルーエ', country: 'GER', primaryColor: '#0055A5', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'circle', basePower: 55 },
+  { id: 'de_d2_10', name: 'パダーボルン B', shortName: 'PBB', city: 'パダーボルン', country: 'GER', primaryColor: '#005CA9', secondaryColor: '#111111', pattern: 'stripes-vertical', shape: 'shield', basePower: 54 },
+  { id: 'de_d2_11', name: 'ダルムシュタット B', shortName: 'DMB', city: 'ダルムシュタット', country: 'GER', primaryColor: '#004E9E', secondaryColor: '#FFFFFF', pattern: 'quarters', shape: 'shield', basePower: 54 },
+  { id: 'de_d2_12', name: 'フュルト G', shortName: 'FRG', city: 'フュルト', country: 'GER', primaryColor: '#008C45', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'shield', basePower: 53 },
+  { id: 'de_d2_13', name: 'マクデブルク B', shortName: 'MGB', city: 'マクデブルク', country: 'GER', primaryColor: '#0055A5', secondaryColor: '#FFFFFF', pattern: 'stripes-horizontal', shape: 'shield', basePower: 53 },
+  { id: 'de_d2_14', name: 'エルフェアスベルク W', shortName: 'ELW', city: 'シュピーゼン', country: 'GER', primaryColor: '#FFFFFF', secondaryColor: '#111111', pattern: 'sash-diagonal', shape: 'shield', basePower: 53 },
+  { id: 'de_d2_15', name: 'ブラウンシュヴァイク Y', shortName: 'BSY', city: 'ブラウンシュヴァイク', country: 'GER', primaryColor: '#FFD100', secondaryColor: '#004B9B', pattern: 'halves-vertical', shape: 'shield', basePower: 52 },
+  { id: 'de_d2_16', name: 'ミュンスター G', shortName: 'MNG', city: 'ミュンスター', country: 'GER', primaryColor: '#007A3D', secondaryColor: '#111111', pattern: 'stripes-vertical', shape: 'shield', basePower: 51 },
+  { id: 'de_d2_17', name: 'ウルム W', shortName: 'ULW', city: 'ウルム', country: 'GER', primaryColor: '#FFFFFF', secondaryColor: '#111111', pattern: 'split-vertical', shape: 'shield', basePower: 50 },
+  { id: 'de_d2_18', name: 'レーゲンスブルク R', shortName: 'RGR', city: 'レーゲンスブルク', country: 'GER', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'halves-horizontal', shape: 'shield', basePower: 50 }
+];
+
+// フランス2部（リーグ・ドゥ相当）：18クラブ（世界共通 basePower: 49〜57）
+const FRANCE_D2_CLUBS_DEFINITIONS = [
+  { id: 'fr_d2_01', name: 'メス M', shortName: 'MZM', city: 'メス', country: 'FRA', primaryColor: '#7A1C20', secondaryColor: '#FFFFFF', pattern: 'cross-center', shape: 'shield', basePower: 57 },
+  { id: 'fr_d2_02', name: 'ロリアン O', shortName: 'LRO', city: 'ロリアン', country: 'FRA', primaryColor: '#F37021', secondaryColor: '#111111', pattern: 'halves-vertical', shape: 'shield', basePower: 57 },
+  { id: 'fr_d2_03', name: 'パリFC B', shortName: 'PFB', city: 'パリ', country: 'FRA', primaryColor: '#0038A8', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'circle', basePower: 56 },
+  { id: 'fr_d2_04', name: 'クレルモン R', shortName: 'CLR', city: 'クレルモン', country: 'FRA', primaryColor: '#C8102E', secondaryColor: '#0038A8', pattern: 'halves-vertical', shape: 'shield', basePower: 55 },
+  { id: 'fr_d2_05', name: 'ギャンガン R', shortName: 'GGR', city: 'ギャンガン', country: 'FRA', primaryColor: '#E30613', secondaryColor: '#111111', pattern: 'stripes-vertical', shape: 'shield', basePower: 55 },
+  { id: 'fr_d2_06', name: 'カーン B', shortName: 'CNB', city: 'カーン', country: 'FRA', primaryColor: '#004B9B', secondaryColor: '#E30613', pattern: 'stripes-vertical', shape: 'shield', basePower: 54 },
+  { id: 'fr_d2_07', name: 'アミアン W', shortName: 'AMW', city: 'アミアン', country: 'FRA', primaryColor: '#FFFFFF', secondaryColor: '#111111', pattern: 'split-vertical', shape: 'shield', basePower: 54 },
+  { id: 'fr_d2_08', name: 'グルノーブル B', shortName: 'GNB', city: 'グルノーブル', country: 'FRA', primaryColor: '#0055A5', secondaryColor: '#FFFFFF', pattern: 'sash-diagonal', shape: 'shield', basePower: 54 },
+  { id: 'fr_d2_09', name: 'バスティア B', shortName: 'BSB', city: 'バスティア', country: 'FRA', primaryColor: '#00539F', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'shield', basePower: 53 },
+  { id: 'fr_d2_10', name: 'アジャクシオ R', shortName: 'AJR', city: 'アジャクシオ', country: 'FRA', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 53 },
+  { id: 'fr_d2_11', name: 'ラヴァル O', shortName: 'LVO', city: 'ラヴァル', country: 'FRA', primaryColor: '#FF6600', secondaryColor: '#111111', pattern: 'halves-horizontal', shape: 'shield', basePower: 53 },
+  { id: 'fr_d2_12', name: 'ポー Y', shortName: 'PAY', city: 'ポー', country: 'FRA', primaryColor: '#FFD100', secondaryColor: '#004B9B', pattern: 'band-horizontal', shape: 'shield', basePower: 52 },
+  { id: 'fr_d2_13', name: 'ロデーズ R', shortName: 'RDR', city: 'ロデーズ', country: 'FRA', primaryColor: '#C8102E', secondaryColor: '#FFD100', pattern: 'stripes-vertical', shape: 'shield', basePower: 52 },
+  { id: 'fr_d2_14', name: 'アヌシー R', shortName: 'ANR', city: 'アヌシー', country: 'FRA', primaryColor: '#E20613', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'shield', basePower: 51 },
+  { id: 'fr_d2_15', name: 'ダンケルク B', shortName: 'DKB', city: 'ダンケルク', country: 'FRA', primaryColor: '#0055A5', secondaryColor: '#FFFFFF', pattern: 'stripes-horizontal', shape: 'shield', basePower: 51 },
+  { id: 'fr_d2_16', name: 'トロワ B', shortName: 'TRB', city: 'トロワ', country: 'FRA', primaryColor: '#0053A0', secondaryColor: '#FFFFFF', pattern: 'circle-center', shape: 'shield', basePower: 51 },
+  { id: 'fr_d2_17', name: 'レッドスター G', shortName: 'RSG', city: 'サン・トゥアン', country: 'FRA', primaryColor: '#007A3D', secondaryColor: '#FFFFFF', pattern: 'band-horizontal', shape: 'circle', basePower: 50 },
+  { id: 'fr_d2_18', name: 'マルティーグ Y', shortName: 'MTY', city: 'マルティーグ', country: 'FRA', primaryColor: '#FFD100', secondaryColor: '#C8102E', pattern: 'stripes-vertical', shape: 'shield', basePower: 49 }
+];
+
+function getCountryD1Definitions(countryCode = 'ENG') {
+  const cc = String(countryCode || 'ENG').toUpperCase();
+  if (cc === 'ESP') return SPAIN_CLUBS_DEFINITIONS;
+  if (cc === 'ITA') return ITALY_CLUBS_DEFINITIONS;
+  if (cc === 'GER') return GERMANY_CLUBS_DEFINITIONS;
+  if (cc === 'FRA') return FRANCE_CLUBS_DEFINITIONS;
+  return (typeof CLUB_DEFINITIONS !== 'undefined' && Array.isArray(CLUB_DEFINITIONS)) ? CLUB_DEFINITIONS : [];
+}
+
+function getCountryD2Definitions(countryCode = 'ENG') {
+  const cc = String(countryCode || 'ENG').toUpperCase();
+  if (cc === 'ESP') return SPAIN_D2_CLUBS_DEFINITIONS;
+  if (cc === 'ITA') return ITALY_D2_CLUBS_DEFINITIONS;
+  if (cc === 'GER') return GERMANY_D2_CLUBS_DEFINITIONS;
+  if (cc === 'FRA') return FRANCE_D2_CLUBS_DEFINITIONS;
+  return CHAMPIONSHIP_CLUBS_DEFINITIONS;
+}
+
 if (typeof window !== 'undefined') {
   window.SPAIN_D2_CLUBS_DEFINITIONS = SPAIN_D2_CLUBS_DEFINITIONS;
+  window.ITALY_D2_CLUBS_DEFINITIONS = ITALY_D2_CLUBS_DEFINITIONS;
+  window.GERMANY_D2_CLUBS_DEFINITIONS = GERMANY_D2_CLUBS_DEFINITIONS;
+  window.FRANCE_D2_CLUBS_DEFINITIONS = FRANCE_D2_CLUBS_DEFINITIONS;
+  window.getCountryD1Definitions = getCountryD1Definitions;
+  window.getCountryD2Definitions = getCountryD2Definitions;
 }
 
 function findEuropeanClubDefinitionById(clubId) {
   if (!clubId) return null;
   const allEuro = getEuropeanMajorClubDefinitions({ includeAll: true });
-  return allEuro.find(c => c.id === clubId) || SPAIN_D2_CLUBS_DEFINITIONS.find(c => c.id === clubId) || null;
+  return allEuro.find(c => c.id === clubId)
+    || SPAIN_D2_CLUBS_DEFINITIONS.find(c => c.id === clubId)
+    || ITALY_D2_CLUBS_DEFINITIONS.find(c => c.id === clubId)
+    || GERMANY_D2_CLUBS_DEFINITIONS.find(c => c.id === clubId)
+    || FRANCE_D2_CLUBS_DEFINITIONS.find(c => c.id === clubId)
+    || null;
 }
 
 function getAllBigFiveClubs() {
@@ -379,7 +475,9 @@ function isForeignEuroClub(club) {
   const clubCountry = club.country || ((typeof CLUB_DEFINITIONS !== 'undefined' && Array.isArray(CLUB_DEFINITIONS) && CLUB_DEFINITIONS.some(c => c && c.id === cid)) ? 'ENG' : null);
   if (clubCountry) return clubCountry !== activeCountry;
   if (activeCountry === 'ENG') return /^[a-z]{2}\d+$/.test(cid);
-  if (activeCountry === 'ESP') return !(cid.startsWith('es') || cid.startsWith('es_d2_'));
+  const prefixByCountry = { ESP: 'es', ITA: 'it', GER: 'de', FRA: 'fr' };
+  const pfx = prefixByCountry[activeCountry];
+  if (pfx) return !(cid.startsWith(pfx) && (new RegExp(`^${pfx}(\\d+|_d2_|_reg_)`).test(cid)));
   return /^[a-z]{2}\d+$/.test(cid);
 }
 if (typeof window !== 'undefined') {
@@ -1049,11 +1147,14 @@ function initLowerDivisionLeague(divKey, compKey, defs, name, shortName, fullRos
   }
 }
 
-// 2部リーグ（ENG-D2 / ESP-D2 共通初期化）
+// 2部リーグ（欧州5大リーグ共通初期化）
 function initChampionshipLeague(fullRosterOverride = null) {
   const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
-  if (activeCC === 'ESP') {
-    initLowerDivisionLeague('d2', 'championship', SPAIN_D2_CLUBS_DEFINITIONS, 'スペイン・セカンドディビジョン', 'ESP-D2', fullRosterOverride);
+  if (activeCC !== 'ENG') {
+    const cfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(activeCC) : null;
+    const cName = cfg ? cfg.name : activeCC;
+    const d2Defs = getCountryD2Definitions(activeCC);
+    initLowerDivisionLeague('d2', 'championship', d2Defs, `${cName}・セカンドディビジョン`, `${activeCC}-D2`, fullRosterOverride);
     return;
   }
   initLowerDivisionLeague('d2', 'championship', CHAMPIONSHIP_CLUBS_DEFINITIONS, 'イングランド・セカンドディビジョン', 'ENG-D2', fullRosterOverride);
@@ -1346,43 +1447,71 @@ function initLeagueTrophyCup() {
   return compObj;
 }
 
+function buildRegionalCupClubs(countryCode = 'ESP', count = 22) {
+  const cc = String(countryCode || 'ESP').toUpperCase();
+  const presets = {
+    ESP: {
+      pfx: 'es_reg_', city: 'スペイン',
+      names: ['ムルシア R', 'レクレアティボ B', 'ポンフェラディーナ B', 'タラゴナ R', 'サバデル B', 'ルーゴ R', 'アルコルコン Y', 'イビサ S', 'フエンラブラダ B', 'ログロニェス R', 'バダホス K', 'メリダ K', 'セウタ W', 'アンテケラ G', 'アルヘシラス R', 'クルトゥラル W', 'アモレビエタ B', 'イルン W', 'オウレンセ B', 'サモラ R', 'タラソナ R', 'マルベージャ W']
+    },
+    ITA: {
+      pfx: 'it_reg_', city: 'イタリア',
+      names: ['ヴィチェンツァ R', 'パドヴァ W', 'トリエスティーナ R', 'ペスカーラ B', 'ペルージャ R', 'テルナーナ R', 'カターニア B', 'アヴェッリーノ G', 'ベネヴェント Y', 'フォッジャ R', 'クロトーネ R', 'リミニ W', 'アレッツォ M', 'アスコリ K', 'プロヴェルチェッリ W', 'ノヴァーラ B', 'フェラルピサロ G', 'レッコ B', 'トレント Y', 'ルッケーゼ R', 'ピストイエーゼ O', 'メッシーナ Y', 'ターラント R', 'ポテンツァ R']
+    },
+    GER: {
+      pfx: 'de_reg_', city: 'ドイツ',
+      names: ['ドレスデン Y', 'ロストック B', '1860ミュンヘン B', 'ビーレフェルト B', 'インゴルシュタット K', 'オスナブリュック V', 'ザールブリュッケン B', 'エッセン R', 'アーヘン Y', 'コットブス R', 'ヴィースバーデン R', 'ザントハウゼン W', 'アウエ V', 'ウンターハヒンク R', 'フェール W', 'マンハイム B', 'デュイスブルク B', 'ハレ R', 'リューベック G', 'イエナ B', 'エアフルト R', 'ケムニッツ S', 'キッカーズ R', 'ヴュルツブルク R', 'バイロイト Y', 'オッフェンバッハ R', 'ホムブルク G', 'トリーア B']
+    },
+    FRA: {
+      pfx: 'fr_reg_', city: 'フランス',
+      names: ['ソショー Y', 'ディジョン R', 'ナンシー R', 'ヴァランシエンヌ R', 'ニーム R', 'ルマン R', 'ルアン R', 'オルレアン Y', 'シャトールー B', 'ブールジュ R', 'コンカルノー B', 'ケヴィイー R', 'ヴェルサイユ B', 'ヴィルフランシュ B', 'ブローニュ R', 'パリ13 G', 'ニオール B', 'ショレ R', 'エヴルー Y', 'カンヌ R', 'トゥーロン Y', 'セダン G', 'ルピュイ S', 'アヴランシュ B', 'エピナル Y', 'サンブリユー Y', 'マルティグ B', 'ボルドー B']
+    }
+  };
+  const p = presets[cc] || presets.ESP;
+  const out = [];
+  for (let idx = 0; idx < count; idx++) {
+    const name = p.names[idx] || `${p.city}地域 ${idx + 1}`;
+    out.push({
+      id: `${p.pfx}${String(idx + 1).padStart(2, '0')}`,
+      name,
+      shortName: `R${String(idx + 1).padStart(2, '0')}`,
+      city: p.city,
+      country: cc,
+      division: 'regional',
+      primaryColor: idx % 2 === 0 ? '#C8102E' : '#0055A5',
+      secondaryColor: '#FFFFFF',
+      pattern: 'stripes-vertical',
+      shape: 'shield',
+      basePower: 47 + (idx % 4)
+    });
+  }
+  return out;
+}
+
 function buildSpanishRegionalCupClubs(count = 22) {
-  const names = [
-    'ムルシア R', 'レクレアティボ B', 'ポンフェラディーナ B', 'タラゴナ R', 'サバデル B', 'ルーゴ R',
-    'アルコルコン Y', 'イビサ S', 'フエンラブラダ B', 'ログロニェス R', 'バダホス K', 'メリダ K',
-    'セウタ W', 'アンテケラ G', 'アルヘシラス R', 'クルトゥラル W', 'アモレビエタ B', 'イルン W',
-    'オウレンセ B', 'サモラ R', 'タラソナ R', 'マルベージャ W'
-  ];
-  return names.slice(0, count).map((name, idx) => ({
-    id: `es_reg_${String(idx + 1).padStart(2, '0')}`,
-    name,
-    shortName: `R${String(idx + 1).padStart(2, '0')}`,
-    city: 'スペイン',
-    country: 'ESP',
-    division: 'regional',
-    primaryColor: idx % 2 === 0 ? '#C8102E' : '#0055A5',
-    secondaryColor: '#FFFFFF',
-    pattern: 'stripes-vertical',
-    shape: 'shield',
-    basePower: 47 + (idx % 4)
-  }));
+  return buildRegionalCupClubs('ESP', count);
 }
 
 function initDomesticCups() {
   const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
   const p1Clubs = gameState.clubs || [];
-  if (activeCC === 'ESP') {
+  if (activeCC !== 'ENG') {
+    const cfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(activeCC) : null;
+    const d2Defs = getCountryD2Definitions(activeCC);
     const d2Clubs = (gameState.competitions && gameState.competitions.championship && Array.isArray(gameState.competitions.championship.clubs))
       ? gameState.competitions.championship.clubs
-      : SPAIN_D2_CLUBS_DEFINITIONS.map(c => ({ ...c, division: 'd2' }));
+      : d2Defs.map(c => ({ ...c, division: 'd2' }));
     const regNeed = Math.max(0, 64 - p1Clubs.length - d2Clubs.length);
-    const pool64 = [...p1Clubs, ...d2Clubs, ...buildSpanishRegionalCupClubs(regNeed)].slice(0, 64);
+    const pool64 = [...p1Clubs, ...d2Clubs, ...buildRegionalCupClubs(activeCC, regNeed)].slice(0, 64);
+    const cupName = (cfg && cfg.domesticCupName) || 'ナショナル・カップ';
+    const cupEnName = (cfg && cfg.domesticCupEnName) || `${activeCC} CUP`;
+    const cupCode = (cfg && cfg.domesticCupCode) || 'S-CUP';
     gameState.competitions.leagueCup = null;
     gameState.competitions.leagueTrophy = null;
     gameState.competitions.nationalCup = {
-      name: 'スペイン・カップ',
-      enName: 'SPAIN CUP',
-      shortCode: 'S-CUP',
+      name: cupName,
+      enName: cupEnName,
+      shortCode: cupCode,
       is64ClubCup: true,
       currentRoundKey: 'R64',
       rounds: {
@@ -1490,7 +1619,7 @@ function selectEuropeanCompetitionEntries() {
   const countryCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(activeCountry) : null;
   const hasLeagueCup = countryCfg ? Boolean(countryCfg.hasLeagueCup) : (activeCountry === 'ENG');
 
-  const defaultD2Defs = activeCountry === 'ESP' ? SPAIN_D2_CLUBS_DEFINITIONS : CHAMPIONSHIP_CLUBS_DEFINITIONS;
+  const defaultD2Defs = getCountryD2Definitions(activeCountry);
   const p2Clubs = [...((gameState.competitions && gameState.competitions.championship && gameState.competitions.championship.clubs) || defaultD2Defs)]
     .sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.basePower || 60) - (a.basePower || 60));
   const p3Clubs = activeCountry === 'ENG'
@@ -3367,19 +3496,74 @@ function runDivisionPromotionPlayoff(sortedClubs, divKey, autoCount) {
 }
 
 // 昇降格判定のみ（自動昇格＋昇格PO勝者。シーズン終了時はクラブ配列を入れ替えず最終順位表の整合性を保持）
+// 18クラブ制（GER / FRA）: 1部16位 vs 2部3位の2レグ入れ替え戦
+function runRelegationPlayoffTwoLeg(d1Club, d2Club) {
+  if (!d1Club || !d2Club) return null;
+  const leg1 = simKnockoutMatch(d1Club, d2Club, 'promotionPlayoff', { roundKey: 'SF', legNumber: 1 });
+  const leg2 = simKnockoutMatch(d2Club, d1Club, 'promotionPlayoff', {
+    roundKey: 'SF',
+    legNumber: 2,
+    aggHomeBefore: leg1.awayScore,
+    aggAwayBefore: leg1.homeScore
+  });
+  const d1Agg = leg1.homeScore + leg2.awayScore;
+  const d2Agg = leg1.awayScore + leg2.homeScore;
+  const winner = leg2.winnerClub || (d2Agg > d1Agg ? d2Club : d1Club);
+  const d2Won = winner && winner.id === d2Club.id;
+  const decidedByPk = leg2.pkHome != null && leg2.pkAway != null;
+  return {
+    type: 'relegation_playoff',
+    d1ClubId: d1Club.id,
+    d1ClubName: d1Club.name,
+    d2ClubId: d2Club.id,
+    d2ClubName: d2Club.name,
+    leg1: `${leg1.homeScore}-${leg1.awayScore}`,
+    leg2: `${leg2.homeScore}-${leg2.awayScore}`,
+    d1Agg,
+    d2Agg,
+    isExtraTime: Boolean(leg2.isExtraTime),
+    decidedByPk,
+    pkScore: decidedByPk ? `${leg2.pkHome}-${leg2.pkAway}` : null,
+    winner,
+    winnerId: winner ? winner.id : d1Club.id,
+    winnerName: winner ? winner.name : d1Club.name,
+    d2Promoted: Boolean(d2Won)
+  };
+}
+
 function evaluatePromotionAndRelegation() {
   const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
+  const countryCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(activeCC) : null;
   const hasD3D4 = activeCC === 'ENG';
+  const useRelegationPlayoff = Boolean(countryCfg && countryCfg.relegationPlayoff);
   const p1Sorted = typeof getSortedStandings === 'function' ? getSortedStandings() : sortDivStandingsList(gameState.clubs);
-  const defaultD2Defs = activeCC === 'ESP' ? SPAIN_D2_CLUBS_DEFINITIONS : CHAMPIONSHIP_CLUBS_DEFINITIONS;
+  const defaultD2Defs = getCountryD2Definitions(activeCC);
   const p2Sorted = sortDivStandingsList((gameState.competitions && gameState.competitions.championship && gameState.competitions.championship.clubs) || defaultD2Defs);
   const p3Sorted = hasD3D4 ? sortDivStandingsList((gameState.competitions && gameState.competitions.leagueOne && gameState.competitions.leagueOne.clubs) || LEAGUE_ONE_CLUBS_DEFINITIONS) : [];
   const p4Sorted = hasD3D4 ? sortDivStandingsList((gameState.competitions && gameState.competitions.leagueTwo && gameState.competitions.leagueTwo.clubs) || LEAGUE_TWO_CLUBS_DEFINITIONS) : [];
 
-  const d1Rel = p1Sorted.slice(Math.max(0, p1Sorted.length - 3));
-  const d2Auto = p2Sorted.slice(0, 2);
-  const d2Po = runDivisionPromotionPlayoff(p2Sorted, 'd2', 2);
-  const d2Pro = [...d2Auto, (d2Po && d2Po.winner) ? d2Po.winner : p2Sorted[2]].filter(Boolean);
+  let d1Rel;
+  let d2Auto = p2Sorted.slice(0, 2);
+  let d2Po = null;
+  let d2Pro;
+  if (useRelegationPlayoff) {
+    // 18クラブ制: 17〜18位自動降格 + 1〜2位自動昇格 + 16位 vs 2部3位 2レグ入れ替え戦
+    const d1AutoRel = p1Sorted.slice(Math.max(0, p1Sorted.length - 2));
+    const d1PoClub = p1Sorted[Math.max(0, p1Sorted.length - 3)] || null;
+    const d2PoClub = p2Sorted[2] || null;
+    d2Po = runRelegationPlayoffTwoLeg(d1PoClub, d2PoClub);
+    if (d2Po && d2Po.d2Promoted && d1PoClub && d2PoClub) {
+      d1Rel = [d1PoClub, ...d1AutoRel];
+      d2Pro = [...d2Auto, d2PoClub];
+    } else {
+      d1Rel = [...d1AutoRel];
+      d2Pro = [...d2Auto];
+    }
+  } else {
+    d1Rel = p1Sorted.slice(Math.max(0, p1Sorted.length - 3));
+    d2Po = runDivisionPromotionPlayoff(p2Sorted, 'd2', 2);
+    d2Pro = [...d2Auto, (d2Po && d2Po.winner) ? d2Po.winner : p2Sorted[2]].filter(Boolean);
+  }
 
   const d2Rel = hasD3D4 ? p2Sorted.slice(Math.max(0, p2Sorted.length - 3)) : [];
   const d3Auto = hasD3D4 ? p3Sorted.slice(0, 2) : [];
@@ -3463,9 +3647,12 @@ function evaluatePromotionAndRelegation() {
 // 昇降格処理（新シーズン開幕時にD1〜D4全ディビジョンのクラブ入れ替えを実行）
 function processPromotionAndRelegation() {
   const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
+  const countryCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(activeCC) : null;
   const hasD3D4 = activeCC === 'ENG';
+  const useRelegationPlayoff = Boolean(countryCfg && countryCfg.relegationPlayoff);
+  const fallbackSwapCount = useRelegationPlayoff ? 2 : 3;
   const p1Sorted = typeof getSortedStandings === 'function' ? getSortedStandings() : sortDivStandingsList(gameState.clubs);
-  const defaultD2Defs = activeCC === 'ESP' ? SPAIN_D2_CLUBS_DEFINITIONS : CHAMPIONSHIP_CLUBS_DEFINITIONS;
+  const defaultD2Defs = getCountryD2Definitions(activeCC);
   const p2Sorted = sortDivStandingsList((gameState.competitions && gameState.competitions.championship && gameState.competitions.championship.clubs) || defaultD2Defs);
   const p3Sorted = hasD3D4 ? sortDivStandingsList((gameState.competitions && gameState.competitions.leagueOne && gameState.competitions.leagueOne.clubs) || LEAGUE_ONE_CLUBS_DEFINITIONS) : [];
   const p4Sorted = hasD3D4 ? sortDivStandingsList((gameState.competitions && gameState.competitions.leagueTwo && gameState.competitions.leagueTwo.clubs) || LEAGUE_TWO_CLUBS_DEFINITIONS) : [];
@@ -3481,8 +3668,8 @@ function processPromotionAndRelegation() {
     return fallbackSlice;
   };
 
-  const d1Rel = pickByIds(p1Sorted, tr && tr.d1_d2 && tr.d1_d2.relegatedIds, p1Sorted.slice(Math.max(0, p1Sorted.length - 3)));
-  const d2Pro = pickByIds(p2Sorted, tr && tr.d1_d2 && tr.d1_d2.promotedIds, p2Sorted.slice(0, 3));
+  const d1Rel = pickByIds(p1Sorted, tr && tr.d1_d2 && tr.d1_d2.relegatedIds, p1Sorted.slice(Math.max(0, p1Sorted.length - fallbackSwapCount)));
+  const d2Pro = pickByIds(p2Sorted, tr && tr.d1_d2 && tr.d1_d2.promotedIds, p2Sorted.slice(0, fallbackSwapCount));
   const d2Rel = hasD3D4 ? pickByIds(p2Sorted, tr && tr.d2_d3 && tr.d2_d3.relegatedIds, p2Sorted.slice(Math.max(0, p2Sorted.length - 3))) : [];
   const d3Pro = hasD3D4 ? pickByIds(p3Sorted, tr && tr.d2_d3 && tr.d2_d3.promotedIds, p3Sorted.slice(0, 3)) : [];
   const d3Rel = hasD3D4 ? pickByIds(p3Sorted, tr && tr.d3_d4 && tr.d3_d4.relegatedIds, p3Sorted.slice(Math.max(0, p3Sorted.length - 4))) : [];
@@ -3580,8 +3767,9 @@ function processPromotionAndRelegation() {
       }
     }
   };
-  if (activeCC === 'ESP') {
-    syncComp('championship', 'スペイン・セカンドディビジョン', 'ESP-D2', newP2Clubs);
+  if (activeCC !== 'ENG') {
+    const cName = countryCfg ? countryCfg.name : activeCC;
+    syncComp('championship', `${cName}・セカンドディビジョン`, `${activeCC}-D2`, newP2Clubs);
     delete gameState.competitions.leagueOne;
     delete gameState.competitions.leagueTwo;
   } else {
