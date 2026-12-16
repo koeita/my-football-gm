@@ -114,6 +114,7 @@ const SPAIN_CLUBS_DEFINITIONS = [
   { id: 'es20', name: 'レガネス B', shortName: 'LGB', city: 'レガネス', country: 'ESP', primaryColor: '#0053A0', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'shield', basePower: 59 }
 ];
 
+
 // イタリア（セリエA相当）：20クラブ
 const ITALY_CLUBS_DEFINITIONS = [
   { id: 'it01', name: 'インテル B', shortName: 'ITB', city: 'ミラノ', country: 'ITA', primaryColor: '#0066B2', secondaryColor: '#000000', pattern: 'stripes-vertical', shape: 'circle', basePower: 76 },
@@ -290,6 +291,35 @@ function getEuropeanMajorClubDefinitions() {
   ];
 }
 
+// スペイン2部（ラ・リーガ2部相当）：22クラブ（世界共通 basePower: 50〜58）
+const SPAIN_D2_CLUBS_DEFINITIONS = [
+  { id: 'es_d2_01', name: 'アルメリア R', shortName: 'ALR', city: 'アルメリア', country: 'ESP', primaryColor: '#EE1C25', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 58 },
+  { id: 'es_d2_02', name: 'グラナダ R', shortName: 'GRN', city: 'グラナダ', country: 'ESP', primaryColor: '#E30613', secondaryColor: '#FFFFFF', pattern: 'stripes-horizontal', shape: 'shield', basePower: 58 },
+  { id: 'es_d2_03', name: 'カディス Y', shortName: 'CDY', city: 'カディス', country: 'ESP', primaryColor: '#FFE600', secondaryColor: '#004B9B', pattern: 'halves-vertical', shape: 'shield', basePower: 57 },
+  { id: 'es_d2_04', name: 'エルチェ G', shortName: 'ELG', city: 'エルチェ', country: 'ESP', primaryColor: '#FFFFFF', secondaryColor: '#008B45', pattern: 'band-horizontal', shape: 'shield', basePower: 57 },
+  { id: 'es_d2_05', name: 'レバンテ B', shortName: 'LVB', city: 'バレンシア', country: 'ESP', primaryColor: '#004D98', secondaryColor: '#A50044', pattern: 'stripes-vertical', shape: 'circle', basePower: 57 },
+  { id: 'es_d2_06', name: 'エイバル R', shortName: 'EBR', city: 'エイバル', country: 'ESP', primaryColor: '#A50044', secondaryColor: '#004D98', pattern: 'stripes-vertical', shape: 'shield', basePower: 56 },
+  { id: 'es_d2_07', name: 'オビエド B', shortName: 'OVB', city: 'オビエド', country: 'ESP', primaryColor: '#0055A5', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'shield', basePower: 56 },
+  { id: 'es_d2_08', name: 'スポルティング R', shortName: 'SPR', city: 'ヒホン', country: 'ESP', primaryColor: '#E20613', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 56 },
+  { id: 'es_d2_09', name: 'ラシン G', shortName: 'RCG', city: 'サンタンデール', country: 'ESP', primaryColor: '#008C45', secondaryColor: '#FFFFFF', pattern: 'split-vertical', shape: 'circle', basePower: 55 },
+  { id: 'es_d2_10', name: 'サラゴサ W', shortName: 'ZGW', city: 'サラゴサ', country: 'ESP', primaryColor: '#FFFFFF', secondaryColor: '#00539F', pattern: 'sash-diagonal', shape: 'shield', basePower: 55 },
+  { id: 'es_d2_11', name: 'テネリフェ B', shortName: 'TNB', city: 'サンタ・クルス', country: 'ESP', primaryColor: '#FFFFFF', secondaryColor: '#0055A5', pattern: 'cross-center', shape: 'circle', basePower: 55 },
+  { id: 'es_d2_12', name: 'ブルゴス W', shortName: 'BGW', city: 'ブルゴス', country: 'ESP', primaryColor: '#FFFFFF', secondaryColor: '#111111', pattern: 'split-vertical', shape: 'shield', basePower: 54 },
+  { id: 'es_d2_13', name: 'ウエスカ B', shortName: 'HSB', city: 'ウエスカ', country: 'ESP', primaryColor: '#004D98', secondaryColor: '#A50044', pattern: 'stripes-vertical', shape: 'shield', basePower: 54 },
+  { id: 'es_d2_14', name: 'ミランデス R', shortName: 'MRR', city: 'ミランダ・デ・エブロ', country: 'ESP', primaryColor: '#D4001F', secondaryColor: '#111111', pattern: 'halves-vertical', shape: 'shield', basePower: 53 },
+  { id: 'es_d2_15', name: 'アルバセテ W', shortName: 'ABW', city: 'アルバセテ', country: 'ESP', primaryColor: '#FFFFFF', secondaryColor: '#111111', pattern: 'circle-center', shape: 'shield', basePower: 53 },
+  { id: 'es_d2_16', name: 'カルタヘナ B', shortName: 'CTB', city: 'カルタヘナ', country: 'ESP', primaryColor: '#111111', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 53 },
+  { id: 'es_d2_17', name: 'フェロル G', shortName: 'FRG', city: 'フェロル', country: 'ESP', primaryColor: '#007A3D', secondaryColor: '#FFFFFF', pattern: 'halves-vertical', shape: 'shield', basePower: 52 },
+  { id: 'es_d2_18', name: 'デポルティーボ B', shortName: 'DPB', city: 'ア・コルーニャ', country: 'ESP', primaryColor: '#00539F', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'circle', basePower: 54 },
+  { id: 'es_d2_19', name: 'マラガ B', shortName: 'MGB', city: 'マラガ', country: 'ESP', primaryColor: '#0072CE', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 54 },
+  { id: 'es_d2_20', name: 'カステリョン B', shortName: 'CSB', city: 'カステリョン', country: 'ESP', primaryColor: '#111111', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 51 },
+  { id: 'es_d2_21', name: 'コルドバ G', shortName: 'CRG', city: 'コルドバ', country: 'ESP', primaryColor: '#008C45', secondaryColor: '#FFFFFF', pattern: 'stripes-vertical', shape: 'shield', basePower: 51 },
+  { id: 'es_d2_22', name: 'エルデンセ R', shortName: 'EDR', city: 'エルダ', country: 'ESP', primaryColor: '#004D98', secondaryColor: '#C8102E', pattern: 'stripes-vertical', shape: 'shield', basePower: 50 }
+];
+if (typeof window !== 'undefined') {
+  window.SPAIN_D2_CLUBS_DEFINITIONS = SPAIN_D2_CLUBS_DEFINITIONS;
+}
+
 function findEuropeanClubDefinitionById(clubId) {
   if (!clubId) return null;
   const allEuro = getEuropeanMajorClubDefinitions();
@@ -324,12 +354,18 @@ function prepareClubLineupForQuickMatch(club, compCategory = 'league') {
 }
 
 /**
- * イングランド以外の欧州クラブ（定義済み他国クラブ）かを判定する
+ * プレイヤー所属国（activeCountry）以外の欧州他国クラブかを判定する
  */
 function isForeignEuroClub(club) {
   if (!club) return false;
-  if (club.country && club.country !== 'ENG') return true;
+  const activeCountry = typeof getActiveCountry === 'function'
+    ? getActiveCountry()
+    : ((typeof gameState !== 'undefined' && gameState && gameState.activeCountry) || 'ENG');
   const cid = String(club.id || '');
+  const clubCountry = club.country || ((typeof CLUB_DEFINITIONS !== 'undefined' && Array.isArray(CLUB_DEFINITIONS) && CLUB_DEFINITIONS.some(c => c && c.id === cid)) ? 'ENG' : null);
+  if (clubCountry) return clubCountry !== activeCountry;
+  if (activeCountry === 'ENG') return /^[a-z]{2}\d+$/.test(cid);
+  if (activeCountry === 'ESP') return !(cid.startsWith('es') || cid.startsWith('es_d2_'));
   return /^[a-z]{2}\d+$/.test(cid);
 }
 if (typeof window !== 'undefined') {
@@ -1372,22 +1408,44 @@ function selectEuropeanCompetitionEntries() {
     return (a.targetRank || 10) - (b.targetRank || 10);
   });
 
-  const p2Clubs = [...((gameState.competitions && gameState.competitions.championship && gameState.competitions.championship.clubs) || CHAMPIONSHIP_CLUBS_DEFINITIONS)]
-    .sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.basePower || 70) - (a.basePower || 70));
-  const p3Clubs = [...((gameState.competitions && gameState.competitions.leagueOne && gameState.competitions.leagueOne.clubs) || (typeof LEAGUE_ONE_CLUBS_DEFINITIONS !== 'undefined' ? LEAGUE_ONE_CLUBS_DEFINITIONS : []))]
-    .sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.basePower || 61) - (a.basePower || 61));
-  const p4Clubs = [...((gameState.competitions && gameState.competitions.leagueTwo && gameState.competitions.leagueTwo.clubs) || (typeof LEAGUE_TWO_CLUBS_DEFINITIONS !== 'undefined' ? LEAGUE_TWO_CLUBS_DEFINITIONS : []))]
-    .sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.basePower || 53) - (a.basePower || 53));
+  const activeCountry = typeof getActiveCountry === 'function'
+    ? getActiveCountry()
+    : ((typeof gameState !== 'undefined' && gameState && gameState.activeCountry) || 'ENG');
+  const countryCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(activeCountry) : null;
+  const hasLeagueCup = countryCfg ? Boolean(countryCfg.hasLeagueCup) : (activeCountry === 'ENG');
+
+  const defaultD2Defs = activeCountry === 'ESP' ? SPAIN_D2_CLUBS_DEFINITIONS : CHAMPIONSHIP_CLUBS_DEFINITIONS;
+  const p2Clubs = [...((gameState.competitions && gameState.competitions.championship && gameState.competitions.championship.clubs) || defaultD2Defs)]
+    .sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.basePower || 60) - (a.basePower || 60));
+  const p3Clubs = activeCountry === 'ENG'
+    ? [...((gameState.competitions && gameState.competitions.leagueOne && gameState.competitions.leagueOne.clubs) || (typeof LEAGUE_ONE_CLUBS_DEFINITIONS !== 'undefined' ? LEAGUE_ONE_CLUBS_DEFINITIONS : []))]
+        .sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.basePower || 61) - (a.basePower || 61))
+    : [];
+  const p4Clubs = activeCountry === 'ENG'
+    ? [...((gameState.competitions && gameState.competitions.leagueTwo && gameState.competitions.leagueTwo.clubs) || (typeof LEAGUE_TWO_CLUBS_DEFINITIONS !== 'undefined' ? LEAGUE_TWO_CLUBS_DEFINITIONS : []))]
+        .sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.basePower || 53) - (a.basePower || 53))
+    : [];
+
+  const engDefClubs = (typeof CLUB_DEFINITIONS !== 'undefined' && Array.isArray(CLUB_DEFINITIONS))
+    ? [...CLUB_DEFINITIONS].map(c => ({ ...c, country: 'ENG' })).sort((a, b) => (b.basePower || 65) - (a.basePower || 65))
+    : [];
   const espClubs = [...SPAIN_CLUBS_DEFINITIONS].sort((a, b) => b.basePower - a.basePower);
   const itaClubs = [...ITALY_CLUBS_DEFINITIONS].sort((a, b) => b.basePower - a.basePower);
   const gerClubs = [...GERMANY_CLUBS_DEFINITIONS].sort((a, b) => b.basePower - a.basePower);
   const fraClubs = [...FRANCE_CLUBS_DEFINITIONS].sort((a, b) => b.basePower - a.basePower);
+  const foreignBigFiveLists = [
+    { code: 'ENG', list: engDefClubs },
+    { code: 'ESP', list: espClubs },
+    { code: 'ITA', list: itaClubs },
+    { code: 'GER', list: gerClubs },
+    { code: 'FRA', list: fraClubs }
+  ].filter(x => x.code !== activeCountry).map(x => x.list);
 
   const otherClubs = [...OTHER_EURO_CLUBS_DEFINITIONS].sort((a, b) => b.basePower - a.basePower);
 
   const cupWinners = gameState.lastSeasonCupWinners || {};
-  const allEngClubs = [...premClubs, ...p2Clubs, ...p3Clubs, ...p4Clubs];
-  const findEngClub = (id) => id ? allEngClubs.find(c => c.id === id) : null;
+  const allDomClubs = [...premClubs, ...p2Clubs, ...p3Clubs, ...p4Clubs];
+  const findDomClub = (id) => id ? allDomClubs.find(c => c && c.id === id) : null;
 
   const usedIds = new Set();
   const takeUnique = (list, count) => {
@@ -1403,86 +1461,71 @@ function selectEuropeanCompetitionEntries() {
   };
 
   // 1. ECT (36クラブ):
-  //    - ENG: 1部1〜4位（4枠）＋ 前季ECT/EPC覇者が5位以下（未出場）なら追加枠を確保
+  //    - 自国: 1部1〜4位（4枠）＋ 前季ECT/EPC覇者が5位以下（未出場）なら追加枠を確保
   //    - 他4大リーグ: 各4枠（計16枠）
-  //    - その他欧州（POR/NED/BEL/SCO/TUR等）: 残り枠（16枠、ENG追加枠があればその分調整）
-  const engCl = takeUnique(premClubs, 4);
-  const ectHolder = findEngClub(cupWinners.championsCupId);
+  //    - その他欧州（POR/NED/BEL/SCO/TUR等）: 残り枠（16枠、自国追加枠があればその分調整）
+  const domCl = takeUnique(premClubs, 4);
+  const ectHolder = findDomClub(cupWinners.championsCupId);
   if (ectHolder && !usedIds.has(ectHolder.id)) {
     usedIds.add(ectHolder.id);
-    engCl.push(ectHolder);
+    domCl.push(ectHolder);
   }
-  const epcHolder = findEngClub(cupWinners.europaCupId);
+  const epcHolder = findDomClub(cupWinners.europaCupId);
   if (epcHolder && !usedIds.has(epcHolder.id)) {
     usedIds.add(epcHolder.id);
-    engCl.push(epcHolder);
+    domCl.push(epcHolder);
   }
-  const foreignCl = [
-    ...takeUnique(espClubs, 4),
-    ...takeUnique(itaClubs, 4),
-    ...takeUnique(gerClubs, 4),
-    ...takeUnique(fraClubs, 4)
-  ];
-  const otherClCount = Math.max(0, 36 - engCl.length - foreignCl.length);
+  const foreignCl = foreignBigFiveLists.flatMap(list => takeUnique(list, 4));
+  const otherClCount = Math.max(0, 36 - domCl.length - foreignCl.length);
   const clEntries = [
-    ...engCl,
+    ...domCl,
     ...foreignCl,
     ...takeUnique(otherClubs, otherClCount)
   ];
 
   // 2. EPC (36クラブ):
-  //    - ENG: N-CUP覇者（1枠）＋ 1部5位（未出場最上位1枠）の通常2枠（重複時は次順位へ繰り下げ）＋ 前季ECS覇者が未出場なら追加枠
+  //    - 自国: 国内カップ覇者（1枠）＋ 1部5位（未出場最上位1枠）の計2枠（重複時は6位へ繰り下げ）＋ 前季ECS覇者が未出場なら追加枠
   //    - 他4大リーグ: 各2枠（計8枠）
-  //    - その他欧州: 残り枠（26枠、ENG追加枠があればその分調整）
-  const engEl = [];
-  const natWinner = findEngClub(cupWinners.nationalCupId);
+  //    - その他欧州: 残り枠（26枠、自国追加枠があればその分調整）
+  const domEl = [];
+  const natWinner = findDomClub(cupWinners.nationalCupId);
   if (natWinner && !usedIds.has(natWinner.id)) {
     usedIds.add(natWinner.id);
-    engEl.push(natWinner);
+    domEl.push(natWinner);
   }
-  const elRemainFromLeague = Math.max(0, 2 - engEl.length);
+  const elRemainFromLeague = Math.max(0, 2 - domEl.length);
   if (elRemainFromLeague > 0) {
-    engEl.push(...takeUnique(premClubs, elRemainFromLeague));
+    domEl.push(...takeUnique(premClubs, elRemainFromLeague));
   }
-  const ecsHolder = findEngClub(cupWinners.conferenceCupId);
+  const ecsHolder = findDomClub(cupWinners.conferenceCupId);
   if (ecsHolder && !usedIds.has(ecsHolder.id)) {
     usedIds.add(ecsHolder.id);
-    engEl.push(ecsHolder);
+    domEl.push(ecsHolder);
   }
-  const foreignEl = [
-    ...takeUnique(espClubs, 2),
-    ...takeUnique(itaClubs, 2),
-    ...takeUnique(gerClubs, 2),
-    ...takeUnique(fraClubs, 2)
-  ];
-  const otherElCount = Math.max(0, 36 - engEl.length - foreignEl.length);
+  const foreignEl = foreignBigFiveLists.flatMap(list => takeUnique(list, 2));
+  const otherElCount = Math.max(0, 36 - domEl.length - foreignEl.length);
   const elEntries = [
-    ...engEl,
+    ...domEl,
     ...foreignEl,
     ...takeUnique(otherClubs, otherElCount)
   ];
 
   // 3. ECS (36クラブ):
-  //    - ENG: L-CUP覇者（1枠、すでにECT/EPC出場枠がある場合は1部未出場最上位へ繰り下げ）
+  //    - 自国: L-CUP保有国（ENG）はL-CUP覇者（重複時はリーグ未出場最上位へ繰り下げ）、非保有国（ESP等）はリーグ未出場最上位（通常6位・繰り下げ時7位）
   //    - 他4大リーグ: 各1枠（計4枠）
   //    - その他欧州: 残り枠（31枠）
-  const engEcl = [];
-  const lgcWinner = findEngClub(cupWinners.leagueCupId);
+  const domEcl = [];
+  const lgcWinner = hasLeagueCup ? findDomClub(cupWinners.leagueCupId) : null;
   if (lgcWinner && !usedIds.has(lgcWinner.id)) {
     usedIds.add(lgcWinner.id);
-    engEcl.push(lgcWinner);
+    domEcl.push(lgcWinner);
   } else {
-    engEcl.push(...takeUnique(premClubs, 1));
+    domEcl.push(...takeUnique(premClubs, 1));
   }
-  const foreignEcl = [
-    ...takeUnique(espClubs, 1),
-    ...takeUnique(itaClubs, 1),
-    ...takeUnique(gerClubs, 1),
-    ...takeUnique(fraClubs, 1)
-  ];
-  const otherEclCount = Math.max(0, 36 - engEcl.length - foreignEcl.length);
+  const foreignEcl = foreignBigFiveLists.flatMap(list => takeUnique(list, 1));
+  const otherEclCount = Math.max(0, 36 - domEcl.length - foreignEcl.length);
   const eclEntries = [
-    ...engEcl,
+    ...domEcl,
     ...foreignEcl,
     ...takeUnique(otherClubs, otherEclCount)
   ];

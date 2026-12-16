@@ -222,16 +222,24 @@
   /**
    * リーグの開幕土曜・最終節土曜の目標範囲を取得
    */
-  function getLeagueSeasonBounds(seasonYear, totalRounds) {
-    const isD2 = (totalRounds || 38) > 38;
+  function getLeagueSeasonBounds(seasonYear, totalRounds, countryCode = 'ENG') {
+    const rounds = totalRounds || 38;
+    const isD2 = rounds > 38;
+    const isEsp42 = (String(countryCode || 'ENG').toUpperCase() === 'ESP' && rounds === 42);
     const hasPriorSummerMajor = (seasonYear % 4 === 2) || (seasonYear % 4 === 0);
     const hasNextSummerMajor = ((seasonYear + 1) % 4 === 2) || ((seasonYear + 1) % 4 === 0);
 
     let openDate;
     let closeDate;
 
-    if (isD2) {
-      // 2部（46節）は直前夏大会の有無を問わず8月第2土曜（8/8〜14）開幕で余裕を確保
+    if (isEsp42) {
+      // スペイン2部（42節・冬期中断あり）は8月中旬開幕〜5月中旬〜下旬閉幕
+      openDate = firstWeekdayOnOrAfter(seasonYear, 8, 15, 6);
+      closeDate = hasNextSummerMajor
+        ? firstWeekdayOnOrAfter(seasonYear + 1, 5, 18, 6)
+        : firstWeekdayOnOrAfter(seasonYear + 1, 5, 23, 6);
+    } else if (isD2) {
+      // イングランド2〜4部（46節）は直前夏大会の有無を問わず8月第2土曜（8/8〜14）開幕で余裕を確保
       openDate = firstWeekdayOnOrAfter(seasonYear, 8, 8, 6);
       // 2部は5月上旬（5/2〜5/8の土曜）
       closeDate = firstWeekdayOnOrAfter(seasonYear + 1, 5, 2, 6);
@@ -288,6 +296,11 @@
    */
   function planSeasonSlots(seasonYear, totalRounds = 38, options = {}) {
     const targetRounds = totalRounds || 38;
+    const countryCode = String(options.countryCode || 'ENG').toUpperCase();
+    const hasLeagueCup = options.hasLeagueCup !== undefined ? Boolean(options.hasLeagueCup) : (countryCode === 'ENG');
+    const hasWinterBreak = options.hasWinterBreak !== undefined ? Boolean(options.hasWinterBreak) : (countryCode !== 'ENG');
+    const hasEft = options.hasEft !== undefined ? Boolean(options.hasEft) : (countryCode === 'ENG');
+    const domesticCupCode = options.domesticCupCode || (countryCode === 'ESP' ? 'S-CUP' : 'N-CUP');
     const isD2 = targetRounds > 38;
     const playerEuroCompKey = options.playerEuroCompKey || 'championsCup';
     const playerEuroCode =
@@ -302,13 +315,14 @@
 
     const intlWindows = getIntlWindows(seasonYear);
     const tournaments = getSeasonTournaments(seasonYear);
-    const bounds = getLeagueSeasonBounds(seasonYear, targetRounds);
+    const bounds = getLeagueSeasonBounds(seasonYear, targetRounds, countryCode);
 
-    // 1. 禁止日（代表ウィーク・夏国際大会期間）および冬大会期間を収集
+    // 1. 禁止日（代表ウィーク・夏国際大会期間・冬期中断期間）および冬大会期間を収集
     const blockedSet = new Set();
     const intlBreakSet = new Set();
     const summerTournamentSet = new Set();
     const winterTournamentSet = new Set();
+    const winterBreakSet = new Set();
 
     for (const w of intlWindows) {
       for (let o = w.startOffset; o <= w.endOffset; o++) {
@@ -330,6 +344,17 @@
       }
     }
 
+    if (hasWinterBreak) {
+      const wbStart = dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 12, 23));
+      const wbEnd = dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 1, 3));
+      for (let o = wbStart; o <= wbEnd; o++) {
+        if (o >= 0 && o < totalDays) {
+          winterBreakSet.add(o);
+          blockedSet.add(o);
+        }
+      }
+    }
+
     const playerDivOpt = options.playerDivision || 'd1';
     const playerHasEuro = options.playerHasEuro !== undefined ? Boolean(options.playerHasEuro) : Boolean(options.playerEuroCompKey);
 
@@ -346,7 +371,13 @@
       ? dayOffsetFromJuly1(seasonYear, firstWeekdayOnOrAfter(seasonYear + 1, 5, 9, 6))
       : bounds.closeOffset - 7;
 
-    const ncupTargets = [
+    const ncupTargets = countryCode === 'ESP' ? [
+      { roundKey: 'R32', label: `${domesticCupCode} 2回戦`, targetDate: firstWeekdayOnOrAfter(seasonYear + 1, 1, 4, 6), minSat: firstWeekdayOnOrAfter(seasonYear + 1, 1, 4, 6), maxSat: firstWeekdayOnOrAfter(seasonYear + 1, 1, 14, 6) },
+      { roundKey: 'R16', label: `${domesticCupCode} 3回戦`, targetDate: firstWeekdayOnOrAfter(seasonYear + 1, 2, 7, 6), minSat: firstWeekdayOnOrAfter(seasonYear + 1, 1, 31, 6), maxSat: firstWeekdayOnOrAfter(seasonYear + 1, 2, 16, 6) },
+      { roundKey: 'QF', label: `${domesticCupCode} 準々決勝`, targetDate: firstWeekdayOnOrAfter(seasonYear + 1, 3, 7, 6), minSat: firstWeekdayOnOrAfter(seasonYear + 1, 2, 28, 6), maxSat: firstWeekdayOnOrAfter(seasonYear + 1, 3, 21, 6) },
+      { roundKey: 'SF', label: `${domesticCupCode} 準決勝`, targetDate: firstWeekdayOnOrAfter(seasonYear + 1, 4, 18, 6), minSat: firstWeekdayOnOrAfter(seasonYear + 1, 4, 10, 6), maxSat: firstWeekdayOnOrAfter(seasonYear + 1, 4, 27, 6) },
+      { roundKey: 'FINAL', label: `${domesticCupCode} 決勝`, targetDate: dayDates[ncupFinalSatOffset], minSat: makeLocalDate(seasonYear + 1, 5, 2), maxSat: makeLocalDate(seasonYear + 1, 5, 23) }
+    ] : [
       { roundKey: 'R32', label: 'N-CUP 4回戦', targetDate: firstWeekdayOnOrAfter(seasonYear + 1, 1, 4, 6), minSat: firstWeekdayOnOrAfter(seasonYear + 1, 1, 4, 6), maxSat: firstWeekdayOnOrAfter(seasonYear + 1, 1, 14, 6) },
       { roundKey: 'R16', label: 'N-CUP 5回戦', targetDate: firstWeekdayOnOrAfter(seasonYear + 1, 2, 7, 6), minSat: firstWeekdayOnOrAfter(seasonYear + 1, 1, 31, 6), maxSat: firstWeekdayOnOrAfter(seasonYear + 1, 2, 16, 6) },
       { roundKey: 'QF', label: 'N-CUP 準々決勝', targetDate: firstWeekdayOnOrAfter(seasonYear + 1, 3, 7, 6), minSat: firstWeekdayOnOrAfter(seasonYear + 1, 2, 28, 6), maxSat: firstWeekdayOnOrAfter(seasonYear + 1, 3, 21, 6) },
@@ -392,7 +423,7 @@
           compType: 'nationalCup',
           roundKey: nt.roundKey,
           label: nt.label,
-          code: 'N-CUP'
+          code: domesticCupCode
         });
       }
     }
@@ -401,11 +432,13 @@
     const boxingOff = dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 12, 26));
     const newYearOff = dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 1, 1));
     const fixedLeagueOffsets = new Set([bounds.openOffset, bounds.closeOffset]);
-    if (!blockedSet.has(boxingOff) && isRestGapOk(boxingOff, occupied, 3)) {
-      fixedLeagueOffsets.add(boxingOff);
-    }
-    if (!blockedSet.has(newYearOff) && isRestGapOk(newYearOff, occupied, 3)) {
-      fixedLeagueOffsets.add(newYearOff);
+    if (!hasWinterBreak) {
+      if (!blockedSet.has(boxingOff) && isRestGapOk(boxingOff, occupied, 3)) {
+        fixedLeagueOffsets.add(boxingOff);
+      }
+      if (!blockedSet.has(newYearOff) && isRestGapOk(newYearOff, occupied, 3)) {
+        fixedLeagueOffsets.add(newYearOff);
+      }
     }
     for (const fl of fixedLeagueOffsets) {
       occupied.add(fl);
@@ -544,7 +577,7 @@
 
     const lcupSlots = [];
     let prevLcupOff = -1;
-    for (const lt of lcupTargets) {
+    for (const lt of (hasLeagueCup ? lcupTargets : [])) {
       let bestOff = -1;
       let bestScore = 999999;
       for (let o = Math.max(prevLcupOff + 6, lt.minOff); o <= Math.min(totalDays - 1, lt.maxOff); o++) {
@@ -857,13 +890,16 @@
     const ncupR32Off = ncupSlots[0] ? ncupSlots[0].dayIndex : dayOffsetFromJuly1(seasonYear + 1, makeLocalDate(seasonYear + 1, 1, 4));
     const wctLastOff = wctSlots.length > 0 ? wctSlots[wctSlots.length - 1].dayIndex : (bounds.openOffset - 3);
 
-    const earlyCupDefs = [
+    const earlyCupDefs = hasLeagueCup ? [
       { compType: 'leagueCup', code: 'L-CUP', roundKey: 'R1', label: 'L-CUP 1回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 8, 12)), minOff: Math.max(wctLastOff + 3, bounds.openOffset - 4), maxOff: lcupR32Off - 10, dows: [2, 3, 4], joinedDivs: ['d3', 'd4'] },
       { compType: 'leagueCup', code: 'L-CUP', roundKey: 'R2', label: 'L-CUP 2回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 8, 26)), minOff: Math.max(wctLastOff + 3, bounds.openOffset + 3), maxOff: lcupR32Off - 6, dows: [2, 3, 4], joinedDivs: ['d2', 'd3', 'd4'] },
       { compType: 'leagueCup', code: 'L-CUP', roundKey: 'R3', label: 'L-CUP 3回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 9, 10)), minOff: bounds.openOffset + 10, maxOff: lcupR32Off - 3, dows: [2, 3, 4], joinedDivs: ['d2', 'd3', 'd4'] },
-      { compType: 'nationalCup', code: 'N-CUP', roundKey: 'R1', label: 'N-CUP 1回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 11, 4)), minOff: sepSat + 7, maxOff: ncupR32Off - 10, dows: [6, 3, 2, 4, 0], joinedDivs: ['d3', 'd4'] },
-      { compType: 'nationalCup', code: 'N-CUP', roundKey: 'R2', label: 'N-CUP 2回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 11, 25)), minOff: octSat + 7, maxOff: ncupR32Off - 6, dows: [6, 3, 2, 4, 0], joinedDivs: ['d2', 'd3', 'd4'] },
-      { compType: 'nationalCup', code: 'N-CUP', roundKey: 'R3', label: 'N-CUP 3回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 12, 16)), minOff: novSat + 7, maxOff: ncupR32Off - 3, dows: [6, 3, 2, 4, 0], joinedDivs: ['d2', 'd3', 'd4'] }
+      { compType: 'nationalCup', code: domesticCupCode, roundKey: 'R1', label: `${domesticCupCode} 1回戦`, targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 11, 4)), minOff: sepSat + 7, maxOff: ncupR32Off - 10, dows: [6, 3, 2, 4, 0], joinedDivs: ['d3', 'd4'] },
+      { compType: 'nationalCup', code: domesticCupCode, roundKey: 'R2', label: `${domesticCupCode} 2回戦`, targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 11, 25)), minOff: octSat + 7, maxOff: ncupR32Off - 6, dows: [6, 3, 2, 4, 0], joinedDivs: ['d2', 'd3', 'd4'] },
+      { compType: 'nationalCup', code: domesticCupCode, roundKey: 'R3', label: `${domesticCupCode} 3回戦`, targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 12, 16)), minOff: novSat + 7, maxOff: ncupR32Off - 3, dows: [6, 3, 2, 4, 0], joinedDivs: ['d2', 'd3', 'd4'] }
+    ] : [
+      // 国内カップ1大会国（ESP: S-CUP 64クラブ制）はR64（1回戦）を冬期中断前の12月上旬〜中旬へ配置
+      { compType: 'nationalCup', code: domesticCupCode, roundKey: 'R64', label: `${domesticCupCode} 1回戦`, targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 12, 3)), minOff: novSat + 5, maxOff: ncupR32Off - 5, dows: [3, 2, 4, 6], joinedDivs: ['d1', 'd2'] }
     ];
 
     const earlyCupSlots = [];
@@ -977,7 +1013,7 @@
     }
 
     // 9. 3部・4部限定カップ戦（EFT: フットボール・トロフィー, 48クラブ・6ラウンド）の配置
-    const eftJoin = (playerDivOpt === 'd3' || playerDivOpt === 'd4');
+    const eftJoin = hasEft && (playerDivOpt === 'd3' || playerDivOpt === 'd4');
     const eftDefs = [
       { roundKey: 'R1', label: 'EFT 1回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 8, 28)), minOff: bounds.openOffset + 5, maxOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 9, 25)) },
       { roundKey: 'R32', label: 'EFT 2回戦', targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 10, 9)), minOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 9, 26)), maxOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 11, 5)) },
@@ -988,7 +1024,7 @@
     ];
     const eftSlots = [];
     let lastEftOff = -1;
-    for (const ed of eftDefs) {
+    for (const ed of (hasEft ? eftDefs : [])) {
       const minBound = Math.max(ed.minOff, lastEftOff + 3);
       const maxBound = Math.min(bounds.closeOffset - 6, ed.maxOff);
       let bestOff = -1;
@@ -1047,6 +1083,11 @@
 
     return {
       version: CALENDAR_RULES_VERSION,
+      countryCode,
+      hasLeagueCup,
+      hasWinterBreak,
+      hasEft,
+      domesticCupCode,
       seasonYear,
       totalDays,
       totalRounds: targetRounds,
@@ -1058,6 +1099,7 @@
       intlBreakSet,
       summerTournamentSet,
       winterTournamentSet,
+      winterBreakSet,
       boxingOff,
       newYearOff,
       matchdayOffsets,

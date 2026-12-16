@@ -3276,6 +3276,63 @@ const SECRETARIES_DATABASE = [
 // ==========================================================================
 // ダービーマッチ・因縁カード定義 & SNSアカウント辞書
 // ==========================================================================
+// ==========================================================================
+// 国別リーグ構成メタデータ（他リーグ展開用：ENG / ESP）
+// ==========================================================================
+const COUNTRY_LEAGUE_CONFIGS = {
+  ENG: {
+    country: 'ENG',
+    name: 'イングランド',
+    currencySymbol: '£',
+    divisions: ['d1', 'd2', 'd3', 'd4'],
+    divisionMeta: {
+      d1: { code: 'ENG-D1', name: 'イングランド1部', clubs: 20, rounds: 38 },
+      d2: { code: 'ENG-D2', name: 'イングランド2部', clubs: 24, rounds: 46 },
+      d3: { code: 'ENG-D3', name: 'イングランド3部', clubs: 24, rounds: 46 },
+      d4: { code: 'ENG-D4', name: 'イングランド4部', clubs: 24, rounds: 46 }
+    },
+    hasLeagueCup: true,
+    hasEft: true,
+    hasWinterBreak: false,
+    domesticCupCode: 'N-CUP',
+    domesticCupName: 'ナショナル・カップ',
+    euroSlots: { ectLeague: 4, epcTotal: 2, epcFromCup: true, ecsFromLeagueCup: true }
+  },
+  ESP: {
+    country: 'ESP',
+    name: 'スペイン',
+    currencySymbol: '€',
+    divisions: ['d1', 'd2'],
+    divisionMeta: {
+      d1: { code: 'ESP-D1', name: 'スペイン1部', clubs: 20, rounds: 38 },
+      d2: { code: 'ESP-D2', name: 'スペイン2部', clubs: 22, rounds: 42 }
+    },
+    hasLeagueCup: false,
+    hasEft: false,
+    hasWinterBreak: true,
+    domesticCupCode: 'S-CUP',
+    domesticCupName: 'スペイン・カップ',
+    euroSlots: { ectLeague: 4, epcTotal: 2, epcFromCup: true, ecsFromLeagueCup: false }
+  }
+};
+
+function getActiveCountry() {
+  if (typeof gameState !== 'undefined' && gameState && gameState.activeCountry && COUNTRY_LEAGUE_CONFIGS[gameState.activeCountry]) {
+    return gameState.activeCountry;
+  }
+  return 'ENG';
+}
+
+function getCountryLeagueConfig(countryCode = null) {
+  const code = String(countryCode || getActiveCountry() || 'ENG').toUpperCase();
+  return COUNTRY_LEAGUE_CONFIGS[code] || COUNTRY_LEAGUE_CONFIGS.ENG;
+}
+if (typeof window !== 'undefined') {
+  window.COUNTRY_LEAGUE_CONFIGS = COUNTRY_LEAGUE_CONFIGS;
+  window.getActiveCountry = getActiveCountry;
+  window.getCountryLeagueConfig = getCountryLeagueConfig;
+}
+
 // ロンドン主要ビッグ3（広域ロンドン・ダービーの自動フォールバック対象を主要対決に限定）
 const LONDON_DERBY_CLUB_IDS = [
   'northlondon_a', 'london_fc', 'northlondon_w'
@@ -3324,7 +3381,17 @@ const DERBY_MATCHUPS = [
   { a: 'c05', b: 'l1_10', key: 'south_yorkshire_derby_b', label: 'サウス・ヨークシャー・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 },
   { a: 'sunderland_a', b: 'c06', key: 'tees_wear_derby', label: 'ティーズ・ウェア・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 },
   { a: 'c23', b: 'l1_06', key: 'lancashire_derby', label: 'ランカシャー・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 },
-  { a: 'c21', b: 'l1_13', key: 'cross_border_derby', label: 'クロスボーダー・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 }
+  { a: 'c21', b: 'l1_13', key: 'cross_border_derby', label: 'クロスボーダー・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 },
+  // スペイン主要ダービー
+  { a: 'es01', b: 'es02', key: 'el_clasico', label: 'エル・クラシコ', kind: 'classic', theme: 'gold', attendanceBoost: 0.20, fanWinMult: 2.2 },
+  { a: 'es01', b: 'es03', key: 'madrid_derby', label: 'マドリード・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.18, fanWinMult: 2.0 },
+  { a: 'es02', b: 'es18', key: 'barcelona_derby', label: 'バルセロナ・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
+  { a: 'es05', b: 'es08', key: 'seville_derby', label: 'セビージャ・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.18, fanWinMult: 2.0 },
+  { a: 'es04', b: 'es07', key: 'basque_derby', label: 'バスク・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.17, fanWinMult: 1.9 },
+  { a: 'es09', b: 'es06', key: 'valencia_regional_derby', label: 'バレンシア州ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.15, fanWinMult: 1.7 },
+  { a: 'es09', b: 'es_d2_05', key: 'valencia_city_derby', label: 'バレンシア・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
+  { a: 'es11', b: 'es_d2_18', key: 'galician_derby', label: 'ガリシア・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
+  { a: 'es_d2_07', b: 'es_d2_08', key: 'asturian_derby', label: 'アストゥリアス・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 }
 ];
 
 // 欧州・南米・各国の宿敵（禁断の移籍）クラブ名ペア定義（イングランドは上記 DERBY_MATCHUPS とも自動連携）

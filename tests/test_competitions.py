@@ -152,5 +152,20 @@ class TestCompetitionsPhase4(unittest.TestCase):
         self.assertIn('if (!isD2 && o >= boxingOff - 4 && o <= newYearOff + 3) continue;', cal_js)
         self.assertIn('const usedMidweekMonths = new Set();', cal_js)
         self.assertIn('const ncupLateWeeks = new Set(', cal_js)
+    def test_spain_league_step_a_data_calendar_and_euro_symmetry(self):
+        """スペインリーグ ステップA: COUNTRY_LEAGUE_CONFIGS・ESP-D2(22クラブ)・スペインダービー9カード・ESP日程(冬期中断/S-CUP/42節)・欧州枠対称化が定義されていること"""
+        root = Path(__file__).resolve().parent.parent
+        data_js = (root / 'data.js').read_text(encoding='utf-8')
+        comp_js = (root / 'competitions.js').read_text(encoding='utf-8')
+        cal_js = (root / 'calendar-rules.js').read_text(encoding='utf-8')
+        self.assertIn('const COUNTRY_LEAGUE_CONFIGS = {', data_js)
+        self.assertIn("domesticCupCode: 'S-CUP'", data_js)
+        for key in ['el_clasico', 'madrid_derby', 'barcelona_derby', 'seville_derby', 'basque_derby', 'valencia_regional_derby', 'valencia_city_derby', 'galician_derby', 'asturian_derby']:
+            self.assertIn(f"key: '{key}'", data_js)
+        self.assertIn('const SPAIN_D2_CLUBS_DEFINITIONS = [', comp_js)
+        self.assertIn("id: 'es_d2_22'", comp_js)
+        self.assertIn('const foreignBigFiveLists = [', comp_js)
+        self.assertIn('const hasWinterBreak =', cal_js)
+        self.assertIn('winterBreakSet', cal_js)
 if __name__ == '__main__':
     unittest.main()
