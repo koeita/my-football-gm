@@ -2855,9 +2855,6 @@ function detectSkipStopReason(snapshot) {
       return `主力の長期離脱（${injuredStarter.name}・約${wks}週間）`;
     }
   }
-  if (s.board && !snapshot.hadBoardCrisis && Boolean(gameState.pendingBoardCrisis)) {
-    return '取締役会からの警告';
-  }
   if (s.deadline) {
     const curDay = getCurrentCalendarDay();
     if (curDay && curDay.isTransferDeadline && (gameState.currentDayIndex || 0) > snapshot.startIdx) {
@@ -4496,9 +4493,6 @@ function triggerYouthAwakeningEvent() {
       </div>`
     : '';
   const detailHtml = `
-    <div class="event-modal-hero-visual">
-      <img src="assets/images/ui/event_medical.webp" alt="クラブメディカルルーム" loading="lazy">
-    </div>
     <div class="gm-modal-flat-list">
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">対象選手</span>
@@ -12005,7 +11999,7 @@ function promoteYouthPlayer(youthId) {
   if (!playerClub) return false;
 
   if (playerClub.players.length >= MAX_SQUAD_SIZE) {
-    showToast(`トップチーム枠（最大${MAX_SQUAD_SIZE}名）が満杯です。昇格させるには先に選手を放出またはU-21へ派遣してください。`, 'warning');
+    showToast(`トップチーム枠（最大${MAX_SQUAD_SIZE}名）が満杯です。昇格させるには先に選手を放出してください。`, 'warning');
     alert(`トップチーム枠（最大${MAX_SQUAD_SIZE}名）が満杯です。`);
     return false;
   }
@@ -46584,9 +46578,6 @@ function openRetirementConsultationModal(playerId) {
   const wageNow = p.wage || Math.max(1, Math.round((p.salary || 0) / 52));
 
   const detailHtml = `
-    <div class="event-modal-hero-visual">
-      <img src="assets/images/ui/event_medical.webp" alt="クラブメディカルルーム" loading="lazy">
-    </div>
     <div class="gm-modal-flat-list">
       <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">選手・能力</span><span class="gm-modal-flat-val mono">${escapeCommHtml(p.pos)} #${p.squadNumber || '-'} ${escapeCommHtml(p.fullName || p.name)} / OVR ${ovr}</span></div>
       <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">年齢・残契約</span><span class="gm-modal-flat-val mono">${p.age}歳 / 残${p.contractYears || 0}年 (${formatWage(wageNow)})</span></div>
