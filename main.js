@@ -15633,9 +15633,10 @@ function renderMatchLog() {
       </div>
     `;
 
-    // 業務タスク直下のMATCHDAYヒーローコンテナに本日の自チーム対戦カードを描画
+    // 最上部のMATCHDAYヒーローコンテナに本日の自チーム対戦カードを描画
     if (matchdaySection && matchdayHero) {
       matchdaySection.classList.remove('hidden');
+      matchdaySection.classList.toggle('is-matchday-today', !gameState.isAdvancingCalendar);
       matchdayHero.innerHTML = myMatchHtml;
 
       // MATCHDAY内のキックオフ＆クイック結果ボタンのイベントバインド
@@ -15714,10 +15715,112 @@ function renderMatchLog() {
     return;
   }
 
-  // 試合日以外（平日・試合消化済み）：業務タスク下のMATCHDAYは非表示
-  if (matchdaySection) {
-    matchdaySection.classList.add('hidden');
-    if (matchdayHero) matchdayHero.innerHTML = '';
+  // 試合日以外（平日・オフシーズン・キャリア終了）：最上部に次戦プレビューカードを常時描画
+  if (matchdaySection && matchdayHero) {
+    matchdaySection.classList.remove('hidden');
+    matchdaySection.classList.remove('is-matchday-today');
+
+    if (gameState.isGameOver) {
+      matchdayHero.innerHTML = `
+        <div class="matchday-card-preview is-upcoming is-ended">
+          <div class="matchday-preview-header">
+            <span class="matchday-upcoming-eyebrow mono">CAREER ENDED</span>
+            <span class="mono text-danger">GM任期終了</span>
+          </div>
+          <div class="matchday-upcoming-body">
+            <div class="matchday-upcoming-sub">債務超過によりキャリアが終了しました。タイトル画面から新規キャリアを開始できます。</div>
+          </div>
+        </div>
+      `;
+    } else if (gameState.isSeasonOver) {
+      matchdayHero.innerHTML = `
+        <div class="matchday-card-preview is-upcoming is-offseason">
+          <div class="matchday-preview-header">
+            <span class="matchday-upcoming-eyebrow mono">OFF-SEASON</span>
+            <span class="mono accent-gold">Season ${gameState.season} 全日程終了</span>
+          </div>
+          <div class="matchday-upcoming-body">
+            <div class="matchday-upcoming-sub">契約更新・スタッフ調整を確認のうえ、新シーズンを開幕できます。</div>
+          </div>
+        </div>
+      `;
+    } else {
+      let nextDayObj = null;
+      let nextMatchObj = null;
+      if (Array.isArray(gameState.calendar)) {
+        const startIdx = Math.max(0, gameState.currentDayIndex || 0);
+        for (let i = startIdx; i < gameState.calendar.length; i++) {
+          const d = gameState.calendar[i];
+          if (!d || d.played) continue;
+          const mInfo = typeof getCalendarDayPlayerMatch === 'function' ? getCalendarDayPlayerMatch(d) : null;
+          if (mInfo && !mInfo.played) {
+            nextDayObj = d;
+            nextMatchObj = mInfo;
+            break;
+          }
+        }
+      }
+
+      if (nextDayObj && nextMatchObj) {
+        const daysLeft = Math.max(0, nextDayObj.dayIndex - (gameState.currentDayIndex || 0));
+        const isHomeNext = Boolean(nextMatchObj.isHome);
+        const oppNext = nextMatchObj.oppClub || { name: '対戦相手' };
+        const calcOvrMini = (c) => {
+          if (!c) return 70;
+          if (Array.isArray(c.players) && c.players.length > 0) {
+            const st = c.players.filter(p => p && p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+            const lineup = st.length >= 11 ? st.slice(0, 11) : c.players.filter(p => p && !p.isRetired).slice(0, 11);
+            if (lineup.length > 0) return Math.round(lineup.reduce((s, p) => s + getPlayerOverallRating(p), 0) / lineup.length);
+          }
+          if (typeof getClubMatchPowerForSim === 'function') return Math.round(getClubMatchPowerForSim(c));
+          return c.ovr || 72;
+        };
+        const oppOvrNext = calcOvrMini(oppNext);
+        const myOvrNext = calcOvrMini(playerClub);
+        const venueLabel = isHomeNext ? 'HOME' : 'AWAY';
+        const countdownLabel = daysLeft === 0 ? '本日開催' : `あと${daysLeft}日`;
+
+        matchdayHero.innerHTML = `
+          <div class="matchday-card-preview is-upcoming">
+            <div class="matchday-preview-header">
+              <span class="matchday-upcoming-comp">
+                <span class="matchday-upcoming-eyebrow mono">NEXT MATCH</span>
+                <span class="matchday-upcoming-title">${escapeCommHtml(nextMatchObj.title || '')}</span>
+              </span>
+              <span class="matchday-upcoming-date mono">${countdownLabel} · ${escapeCommHtml(nextDayObj.displayDate || '')}</span>
+            </div>
+            <div class="matchday-upcoming-fixture">
+              <div class="matchday-upcoming-opp">
+                ${typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(oppNext, 30, 'matchday-club-emblem') : ''}
+                <div class="matchday-upcoming-opp-meta">
+                  <div class="matchday-upcoming-opp-line">
+                    <span class="matchday-upcoming-vs mono">vs</span>
+                    <strong class="matchday-upcoming-opp-name">${escapeCommHtml(oppNext.name || '対戦相手')}</strong>
+                  </div>
+                  <div class="matchday-upcoming-sub-line mono">
+                    <span class="matchday-venue-text ${isHomeNext ? 'is-home' : 'is-away'}">${venueLabel}</span>
+                    <span>相手OVR <strong class="${typeof getOvrTierClass === 'function' ? getOvrTierClass(oppOvrNext) : ''}">${oppOvrNext}</strong></span>
+                    <span>自OVR <strong class="${typeof getOvrTierClass === 'function' ? getOvrTierClass(myOvrNext) : ''}">${myOvrNext}</strong></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        matchdayHero.innerHTML = `
+          <div class="matchday-card-preview is-upcoming">
+            <div class="matchday-preview-header">
+              <span class="matchday-upcoming-eyebrow mono">SCHEDULE</span>
+              <span class="mono text-muted">${currentDay ? escapeCommHtml(currentDay.displayDate || '') : ''}</span>
+            </div>
+            <div class="matchday-upcoming-body">
+              <div class="matchday-upcoming-sub">次の公式戦日程を待機しています。日程を進めてください。</div>
+            </div>
+          </div>
+        `;
+      }
+    }
   }
 
   // 画面下に試合ログコンテナが存在しない場合はここで終了
@@ -18724,9 +18827,26 @@ function renderGmDuties() {
   const levels = duties.map(d => d.level);
   window._lastGmDutySummary = { count: duties.length, levels };
 
+  const getGmDutyCategoryTag = (action) => {
+    const a = String(action || '');
+    if (a.includes('mega-offer') || a.includes('offer')) return 'OFFER';
+    if (a.includes('sponsor')) return 'SPONSOR';
+    if (a.includes('commercial')) return 'COMMERCIAL';
+    if (a.includes('staff') || a.includes('manager-renewal')) return 'STAFF';
+    if (a.includes('youth')) return 'YOUTH';
+    if (a.includes('proposal') || a.includes('tactics') || a.includes('board')) return 'TACTICS';
+    if (a.includes('contract') || a.includes('renewal')) return 'CONTRACT';
+    if (a.includes('market') || a.includes('scout')) return 'SCOUT';
+    if (a.includes('identity') || a.includes('facility')) return 'CLUB';
+    if (a.includes('finance') || a.includes('restart')) return 'FINANCE';
+    if (a.includes('roster') || a.includes('injury') || a.includes('squad')) return 'SQUAD';
+    if (a.includes('match') || a.includes('kickoff')) return 'MATCH';
+    return 'CLUB';
+  };
+
   const countBadgeEl = document.getElementById('gm-tasks-count-badge');
   if (countBadgeEl) {
-    countBadgeEl.textContent = `残り ${duties.length}`;
+    countBadgeEl.textContent = `${duties.length}件`;
   }
   const barsEl = document.getElementById('gm-tasks-bars');
   if (barsEl) {
@@ -18734,64 +18854,37 @@ function renderGmDuties() {
   }
 
   gameState.gmTasksCollapsed = false;
-  const isCollapsed = false;
-  const toggleBtn = document.getElementById('btn-toggle-gm-tasks');
-  const toggleBtnText = document.getElementById('gm-tasks-toggle-text');
-  const toggleBtnIcon = document.getElementById('gm-tasks-toggle-icon');
   const miniSummaryEl = document.getElementById('gm-tasks-mini-summary');
-
-  if (toggleBtn) toggleBtn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
-  if (toggleBtnText) toggleBtnText.textContent = isCollapsed ? 'すべて表示' : '折りたたむ';
-  if (toggleBtnIcon) toggleBtnIcon.textContent = isCollapsed ? '▼' : '▲';
+  if (miniSummaryEl) {
+    miniSummaryEl.classList.add('hidden');
+    miniSummaryEl.innerHTML = '';
+  }
 
   const isLocked = gameState.isGameOver || gameState.isSimulating;
-
-  // 折りたたみ時の1行サマリー表示（展開時は完全に空＆非表示にして重複を防ぐ）
-  if (miniSummaryEl) {
-    if (isCollapsed && duties.length > 0) {
-      const topDuty = duties[0];
-      miniSummaryEl.classList.remove('hidden');
-      miniSummaryEl.innerHTML = `
-        <div class="gm-task-card duty-${topDuty.level} is-mini ${isLocked && topDuty.action !== 'restart-game' ? 'is-disabled' : ''}" role="button" tabindex="0" data-duty-action="${topDuty.action}" aria-disabled="${isLocked && topDuty.action !== 'restart-game' ? 'true' : 'false'}">
-          <div class="duty-icon-stack">
-            <span class="duty-icon-circle">${getGmDutyIconSvg(topDuty.action, topDuty.level)}</span>
-            <span class="duty-icon-pill">${getGmDutyBadgeLabel(topDuty.level)}</span>
-          </div>
-          <div class="gm-task-main">
-            <div class="gm-task-title">${topDuty.title}</div>
-          </div>
-          ${DUTY_CHEVRON_SVG}
-        </div>
-      `;
-    } else {
-      miniSummaryEl.classList.add('hidden');
-      miniSummaryEl.innerHTML = '';
-    }
-  }
-
-  if (isCollapsed) {
+  if (duties.length === 0) {
     listEl.classList.add('hidden');
     listEl.innerHTML = '';
-  } else {
-    listEl.classList.remove('hidden');
-    listEl.innerHTML = duties.map(d => {
-      const disabledRow = isLocked && d.action !== 'restart-game';
-      return `
-        <div class="gm-task-card duty-${d.level} ${disabledRow ? 'is-disabled' : ''}" role="button" tabindex="0" data-duty-action="${d.action}" aria-disabled="${disabledRow ? 'true' : 'false'}">
-          <div class="duty-icon-stack">
-            <span class="duty-icon-circle">${getGmDutyIconSvg(d.action, d.level)}</span>
-            <span class="duty-icon-pill">${getGmDutyBadgeLabel(d.level)}</span>
-          </div>
-          <div class="gm-task-main">
-            <div class="gm-task-title">${d.title}</div>
-            <p class="gm-task-desc">${d.desc}</p>
-            ${d.warningText ? `<p class="gm-task-warning-line">${d.warningText}</p>` : ''}
-          </div>
+    return;
+  }
+  listEl.classList.remove('hidden');
+  listEl.innerHTML = duties.map(d => {
+    const disabledRow = isLocked && d.action !== 'restart-game';
+    const catTag = getGmDutyCategoryTag(d.action);
+    const levelLabel = typeof getGmDutyBadgeLabel === 'function' ? getGmDutyBadgeLabel(d.level) : '';
+    return `
+      <div class="gm-task-card gm-desk-row duty-${d.level} ${disabledRow ? 'is-disabled' : ''}" role="button" tabindex="0" data-duty-action="${d.action}" aria-disabled="${disabledRow ? 'true' : 'false'}" title="${levelLabel}">
+        <div class="gm-task-main">
+          <div class="gm-task-title">${d.title}</div>
+          <p class="gm-task-desc">${d.desc}</p>
+          ${d.warningText ? `<p class="gm-task-warning-line">${d.warningText}</p>` : ''}
+        </div>
+        <div class="gm-desk-row-right">
+          <span class="gm-desk-cat-tag mono is-${d.level}">${catTag}</span>
           ${DUTY_CHEVRON_SVG}
         </div>
-      `;
-    }).join('');
-  }
+      </div>
+    `;
+  }).join('');
 }
 
 /**
@@ -36993,24 +37086,78 @@ function renderSecretaryBriefing() {
   const sec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
   if (!sec) return;
 
-  const avatarHtml = typeof getSecretaryAvatarHtml === 'function' ? getSecretaryAvatarHtml(sec, 'avatar-md', 46) : '';
-  const summary = window._lastGmDutySummary || { count: 3, levels: ['critical', 'recommended', 'optional'] };
-  const barsHtml = typeof buildGmDutyBarsHtml === 'function' ? buildGmDutyBarsHtml(summary.levels) : '';
+  let adviceText = '本日のクラブ状況を確認しています。';
+  if (playerClub && typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue) {
+    const curDay = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
+    const spWin = typeof getSponsorContractWindowInfo === 'function' ? getSponsorContractWindowInfo() : { isOpen: false, daysLeft: 99 };
+    const psr = typeof evaluateClubPSR === 'function' ? evaluateClubPSR(playerClub) : { isBreach: false };
+    const urgentExpiringCount = (playerClub.players || []).filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoan) && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.preContractDeparture && (p.contractYears || 0) <= 1).length;
+    const openOfferCount = ((gameState.incomingOffers || []).filter(o => o && (o.status === 'pending' || o.status === 'cpu_revised' || o.status === 'counter_agreed')).length)
+      + ((gameState.outgoingOffers || []).filter(o => o && (o.status === 'agreed' || o.status === 'cpu_counter')).length);
+    let winStreak = 0;
+    let lossStreak = 0;
+    const officialStreaks = typeof getPlayerOfficialMatchStreaks === 'function'
+      ? getPlayerOfficialMatchStreaks(playerClub)
+      : null;
+    if (officialStreaks && officialStreaks.sampleCount > 0) {
+      winStreak = officialStreaks.winStreak;
+      lossStreak = officialStreaks.lossStreak;
+    } else if (Array.isArray(gameState.schedule)) {
+      const playedMatches = [];
+      for (const weekArr of gameState.schedule) {
+        if (!Array.isArray(weekArr)) continue;
+        const m = weekArr.find(x => x && x.played && (x.homeId === playerClub.id || x.awayId === playerClub.id));
+        if (m) playedMatches.push(m);
+      }
+      for (let i = playedMatches.length - 1; i >= 0; i--) {
+        const m = playedMatches[i];
+        const isH = m.homeId === playerClub.id;
+        const diff = isH ? (m.homeScore - m.awayScore) : (m.awayScore - m.homeScore);
+        if (i === playedMatches.length - 1) {
+          if (diff > 0) winStreak = 1;
+          else if (diff < 0) lossStreak = 1;
+          else break;
+        } else if (winStreak > 0 && diff > 0) {
+          winStreak++;
+        } else if (lossStreak > 0 && diff < 0) {
+          lossStreak++;
+        } else {
+          break;
+        }
+      }
+    }
+    const isMatchDay = typeof isTodayMatchDayPending === 'function' ? isTodayMatchDayPending() : false;
+    adviceText = SecretaryDialogue.getOfficeBriefingAdvice({
+      staffMissing: Boolean(gameState.pendingInitialStaffSetup),
+      isDeadlineDay: Boolean(curDay && curDay.isTransferDeadline),
+      pendingCommercialSetup: Boolean(gameState.pendingCommercialSetup),
+      hasPendingSponsors: Boolean(spWin && spWin.isOpen),
+      sponsorDaysLeft: spWin ? spWin.daysLeft : 99,
+      isMatchDay,
+      matchLabel: curDay && curDay.isCupMatchDay ? 'カップ戦' : '公式戦',
+      isPsrBreach: Boolean(psr && psr.isBreach),
+      boardConfidence: typeof playerClub.boardConfidence === 'number' ? playerClub.boardConfidence : 75,
+      urgentExpiringCount,
+      isWindowOpen: Boolean(typeof isTransferWindowCurrentlyOpen === 'function' ? isTransferWindowCurrentlyOpen() : false),
+      openOfferCount,
+      winStreak,
+      lossStreak,
+      isSeasonOver: Boolean(gameState.isSeasonOver),
+      canEditClubIdentity: typeof isClubIdentityEditablePeriod === 'function' ? isClubIdentityEditablePeriod() : false,
+      identityCustomizedThisSeason: Number(gameState.lastIdentityCustomizedSeason || 0) === Number(gameState.season || 1)
+    }, sec) || adviceText;
+  }
 
+  const avatarHtml = typeof getSecretaryAvatarHtml === 'function' ? getSecretaryAvatarHtml(sec, 'avatar-sm', 32) : '';
   container.innerHTML = `
-    <button type="button" class="secretary-avatar-trigger" id="btn-open-secretary-modal" title="${escapeCommHtml(`${sec.fullName || sec.name}（${sec.roleLabel}）：秘書ブリーフィング確認`)}">
-      <span class="secretary-avatar-box">${avatarHtml}</span>
+    <button type="button" class="secretary-briefing-strip" id="btn-open-secretary-modal" title="${escapeCommHtml(`${sec.fullName || sec.name}（${sec.roleLabel}）：タップして秘書を変更`)}">
+      <span class="secretary-strip-avatar">${avatarHtml}</span>
+      <span class="secretary-strip-body">
+        <span class="secretary-strip-name mono">${escapeCommHtml(sec.name)}</span>
+        <span class="secretary-strip-text">${escapeCommHtml(adviceText)}</span>
+      </span>
+      <svg class="secretary-strip-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
     </button>
-    <div class="duty-header-stack">
-      <div class="duty-header-title-line">
-        <h2 class="gm-tasks-title">業務一覧</h2>
-        <span class="secretary-inline-name">${escapeCommHtml(sec.name)}</span>
-      </div>
-      <div class="duty-header-status-line">
-        <span class="duty-bars-indicator" id="gm-tasks-bars">${barsHtml}</span>
-        <span class="gm-tasks-count-badge" id="gm-tasks-count-badge">残り ${summary.count}</span>
-      </div>
-    </div>
   `;
 
   if (typeof renderAvatarCanvases === 'function') {
@@ -37019,75 +37166,6 @@ function renderSecretaryBriefing() {
   const changeBtn = document.getElementById('btn-open-secretary-modal');
   if (changeBtn) {
     changeBtn.addEventListener('click', () => openSecretarySelectModal());
-  }
-
-  const adviceEl = document.getElementById('secretary-office-advice');
-  if (adviceEl) {
-    if (playerClub && typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue) {
-      const curDay = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
-      const spWin = typeof getSponsorContractWindowInfo === 'function' ? getSponsorContractWindowInfo() : { isOpen: false, daysLeft: 99 };
-      const psr = typeof evaluateClubPSR === 'function' ? evaluateClubPSR(playerClub) : { isBreach: false };
-      const urgentExpiringCount = (playerClub.players || []).filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoan) && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.preContractDeparture && (p.contractYears || 0) <= 1).length;
-      const openOfferCount = ((gameState.incomingOffers || []).filter(o => o && (o.status === 'pending' || o.status === 'cpu_revised' || o.status === 'counter_agreed')).length)
-        + ((gameState.outgoingOffers || []).filter(o => o && (o.status === 'agreed' || o.status === 'cpu_counter')).length);
-      let winStreak = 0;
-      let lossStreak = 0;
-      const officialStreaks = typeof getPlayerOfficialMatchStreaks === 'function'
-        ? getPlayerOfficialMatchStreaks(playerClub)
-        : null;
-      if (officialStreaks && officialStreaks.sampleCount > 0) {
-        winStreak = officialStreaks.winStreak;
-        lossStreak = officialStreaks.lossStreak;
-      } else if (Array.isArray(gameState.schedule)) {
-        const playedMatches = [];
-        for (const weekArr of gameState.schedule) {
-          if (!Array.isArray(weekArr)) continue;
-          const m = weekArr.find(x => x && x.played && (x.homeId === playerClub.id || x.awayId === playerClub.id));
-          if (m) playedMatches.push(m);
-        }
-        for (let i = playedMatches.length - 1; i >= 0; i--) {
-          const m = playedMatches[i];
-          const isH = m.homeId === playerClub.id;
-          const diff = isH ? (m.homeScore - m.awayScore) : (m.awayScore - m.homeScore);
-          if (i === playedMatches.length - 1) {
-            if (diff > 0) winStreak = 1;
-            else if (diff < 0) lossStreak = 1;
-            else break;
-          } else if (winStreak > 0 && diff > 0) {
-            winStreak++;
-          } else if (lossStreak > 0 && diff < 0) {
-            lossStreak++;
-          } else {
-            break;
-          }
-        }
-      }
-      const isMatchDay = typeof isTodayMatchDayPending === 'function' ? isTodayMatchDayPending() : false;
-      const adviceText = SecretaryDialogue.getOfficeBriefingAdvice({
-        staffMissing: Boolean(gameState.pendingInitialStaffSetup),
-        isDeadlineDay: Boolean(curDay && curDay.isTransferDeadline),
-        pendingCommercialSetup: Boolean(gameState.pendingCommercialSetup),
-        hasPendingSponsors: Boolean(spWin && spWin.isOpen),
-        sponsorDaysLeft: spWin ? spWin.daysLeft : 99,
-        isMatchDay,
-        matchLabel: curDay && curDay.isCupMatchDay ? 'カップ戦' : '公式戦',
-        isPsrBreach: Boolean(psr && psr.isBreach),
-        boardConfidence: typeof playerClub.boardConfidence === 'number' ? playerClub.boardConfidence : 75,
-        urgentExpiringCount,
-        isWindowOpen: Boolean(typeof isTransferWindowCurrentlyOpen === 'function' ? isTransferWindowCurrentlyOpen() : false),
-        openOfferCount,
-        winStreak,
-        lossStreak,
-        isSeasonOver: Boolean(gameState.isSeasonOver),
-        canEditClubIdentity: typeof isClubIdentityEditablePeriod === 'function' ? isClubIdentityEditablePeriod() : false,
-        identityCustomizedThisSeason: Number(gameState.lastIdentityCustomizedSeason || 0) === Number(gameState.season || 1)
-      }, sec);
-      adviceEl.innerHTML = `<span class="secretary-office-advice-speaker mono">${escapeCommHtml(sec.name)}</span><span class="secretary-office-advice-text">${escapeCommHtml(adviceText)}</span>`;
-      adviceEl.classList.remove('hidden');
-    } else {
-      adviceEl.classList.add('hidden');
-      adviceEl.innerHTML = '';
-    }
   }
 }
 
@@ -37247,9 +37325,6 @@ function renderOfficeCommPanel() {
   const tabMessagesBtn = document.getElementById('office-comm-tab-messages');
   const tabNewsBtn = document.getElementById('office-comm-tab-news');
   const tabSnsBtn = document.getElementById('office-comm-tab-sns');
-  const carrierEl = document.getElementById('comm-phone-carrier');
-  const phoneTimeEl = document.getElementById('comm-phone-time');
-  const phoneDateEl = document.getElementById('comm-phone-date');
   if (!inboxListEl || !newsListEl) return;
 
   if (typeof pruneExpiredNewsItems === 'function') pruneExpiredNewsItems(7);
@@ -37262,24 +37337,6 @@ function renderOfficeCommPanel() {
   }
   const unreadCount = msgs.filter(m => m && !m.read).length;
   const snsBadgeNum = activeTab === 'sns' ? snsPosts.length : (gameState.snsUnreadCount > 0 ? gameState.snsUnreadCount : snsPosts.length);
-
-  if (carrierEl) {
-    const pClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
-    carrierEl.textContent = pClub ? `${getClubShortCode(pClub)} 5G` : 'GM 5G';
-  }
-  if (phoneTimeEl) {
-    if (typeof isDeadlineDayHourlyActive === 'function' && isDeadlineDayHourlyActive()) {
-      const hr = String(Number(gameState.deadlineDayState.hour) || 10).padStart(2, '0');
-      phoneTimeEl.textContent = `${hr}:00`;
-    } else if (typeof isTodayMatchDayPending === 'function' && isTodayMatchDayPending()) {
-      phoneTimeEl.textContent = '15:00';
-    } else {
-      phoneTimeEl.textContent = '09:41';
-    }
-  }
-  if (phoneDateEl) {
-    phoneDateEl.textContent = getCurrentCommDateLabel();
-  }
 
   if (unreadBadgeEl) {
     unreadBadgeEl.textContent = `${unreadCount}`;
@@ -37855,14 +37912,7 @@ function initOfficeCommAndSecretaryEvents() {
       handleCommDetailActionClick(e);
     });
   }
-  const phoneHomebar = document.getElementById('comm-phone-homebar');
-  if (phoneHomebar) {
-    phoneHomebar.addEventListener('click', () => {
-      if (sheetOverlay && !sheetOverlay.classList.contains('hidden')) {
-        closeCommDetailSheet();
-      }
-    });
-  }
+
   if (sheetPanel) {
     let swipeStartY = 0;
     let swipeStartX = 0;

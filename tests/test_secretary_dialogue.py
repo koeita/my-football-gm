@@ -20,7 +20,7 @@ class TestSecretaryDialogue(unittest.TestCase):
 
     def test_1_secretary_dialogue_loaded_before_main_and_after_cinematic(self):
         """secretary-dialogue.js の読み込み順序と本部アドバイス要素を検証"""
-        self.assertIn('id="secretary-office-advice"', self.html)
+        self.assertIn('id="secretary-briefing-bar"', self.html)
         cin_pos = self.html.find('src="cinematic.js')
         dlg_pos = self.html.find('src="secretary-dialogue.js')
         main_pos = self.html.find('src="main.js')

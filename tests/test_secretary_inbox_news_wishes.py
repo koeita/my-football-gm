@@ -43,7 +43,7 @@ class TestSecretaryInboxNewsAndWishes(unittest.TestCase):
         self.assertIn('function getGmDutyIconSvg(', self.main_js)
         self.assertIn('data-init-sec-id', self.main_js)
         self.assertIn("担当秘書の選任", self.main_js)
-        self.assertIn('業務一覧', self.main_js)
+        self.assertIn('secretary-briefing-strip', self.main_js)
         for css_sym in ['.btn-office-primary-cta', '.duty-icon-stack', '.duty-icon-pill', '.gm-task-chevron']:
             self.assertIn(css_sym, self.css)
 
@@ -788,7 +788,7 @@ console.log(JSON.stringify({
         self.assertNotIn("badge: '人事'", duties_block)
         self.assertNotIn("badge: '進退'", duties_block)
         self.assertNotIn("badge: '要注意'", duties_block)
-        self.assertIn('getGmDutyBadgeLabel(d.level)', duties_block)
+        self.assertIn('getGmDutyCategoryTag(d.action)', duties_block)
 
 
 if __name__ == '__main__':

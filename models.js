@@ -4362,7 +4362,7 @@ function checkTransferBudgetAvailability(club, upfrontFee) {
       ok: false,
       type: 'transfer_budget',
       shortfall: need - tBudget,
-      reason: `移籍予算が不足しています（必要頭金 ${fmtMoney(need)} / 移籍予算残高 ${fmtMoney(tBudget)}）。経営タブの財務・予算で配分を調整するか選手売却で枠を確保してください。`
+      reason: `移籍予算が不足しています（必要頭金 ${fmtMoney(need)} / 移籍予算残高 ${fmtMoney(tBudget)}）。クラブタブの財務・予算で配分を調整するか選手売却で枠を確保してください。`
     };
   }
   if (funds < need) {
@@ -4394,7 +4394,7 @@ function checkWageBudgetAvailability(club, deltaWeeklyWage) {
       type: 'wage_budget',
       shortfall: delta - remaining,
       remaining,
-      reason: `給与予算の残枠を超過します（必要追加週給 +${fmtWage(delta)} / 給与残枠 ${fmtWage(Math.max(0, remaining))}）。経営タブの財務・予算で配分を調整するか人件費を整理してください。`
+      reason: `給与予算の残枠を超過します（必要追加週給 +${fmtWage(delta)} / 給与残枠 ${fmtWage(Math.max(0, remaining))}）。クラブタブの財務・予算で配分を調整するか人件費を整理してください。`
     };
   }
   return { ok: true, shortfall: 0, remaining };

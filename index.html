@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261217_2315">
+  <link rel="stylesheet" href="style.css?v=20261218_0010">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -147,9 +147,9 @@
 
     
 
-    <!-- ナビゲーションタブ（PC: コンテンツ直上 / スマホ: 画面最下部固定5分割ボトムナビ） -->
+    <!-- ナビゲーションタブ（PC: コンテンツ直上 / スマホ: 画面最下部固定 均等フラット5タブ） -->
     <nav class="tab-nav" id="main-tab-nav" aria-label="メインメニュー">
-      <button type="button" class="tab-btn" data-tab="team" id="tab-btn-team" title="チーム">
+      <button type="button" class="tab-btn" data-tab="team" id="tab-btn-team" title="大会">
         <span class="tab-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
             <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
@@ -160,12 +160,12 @@
           </svg>
         </span>
         <span class="tab-label-text">
-          <span class="tab-label-pc">チーム</span>
-          <span class="tab-label-mob">チーム</span>
+          <span class="tab-label-pc">大会</span>
+          <span class="tab-label-mob">大会</span>
         </span>
       </button>
 
-      <button type="button" class="tab-btn" data-tab="roster" id="tab-btn-roster" title="編成">
+      <button type="button" class="tab-btn" data-tab="roster" id="tab-btn-roster" title="スカッド">
         <span class="tab-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
             <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
@@ -175,30 +175,28 @@
           </svg>
         </span>
         <span class="tab-label-text">
-          <span class="tab-label-pc">編成</span>
-          <span class="tab-label-mob">編成</span>
+          <span class="tab-label-pc">スカッド</span>
+          <span class="tab-label-mob">スカッド</span>
         </span>
         <span class="tab-badge mono" id="tab-badge-roster">20名</span>
         <span class="tab-injury-badge hidden mono" id="tab-injury-badge-roster" title="負傷離脱中の選手数"></span>
       </button>
 
-      <button type="button" class="tab-btn tab-btn-office active" data-tab="office" id="tab-btn-office" title="本部">
-        <div class="tab-office-circle">
-          <span class="tab-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-              <polyline points="9 22 9 12 15 12 15 22"></polyline>
-            </svg>
-          </span>
-        </div>
+      <button type="button" class="tab-btn tab-btn-office active" data-tab="office" id="tab-btn-office" title="ホーム">
+        <span class="tab-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+            <polyline points="9 22 9 12 15 12 15 22"></polyline>
+          </svg>
+        </span>
         <span class="tab-label-text">
-          <span class="tab-label-pc">本部</span>
-          <span class="tab-label-mob">本部</span>
+          <span class="tab-label-pc">ホーム</span>
+          <span class="tab-label-mob">ホーム</span>
         </span>
         <span class="tab-badge mono hidden" id="tab-badge-office"></span>
       </button>
 
-      <button type="button" class="tab-btn" data-tab="facilities" id="tab-btn-facilities" title="経営">
+      <button type="button" class="tab-btn" data-tab="facilities" id="tab-btn-facilities" title="クラブ">
         <span class="tab-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
             <rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect>
@@ -213,8 +211,8 @@
           </svg>
         </span>
         <span class="tab-label-text">
-          <span class="tab-label-pc">経営</span>
-          <span class="tab-label-mob">経営</span>
+          <span class="tab-label-pc">クラブ</span>
+          <span class="tab-label-mob">クラブ</span>
         </span>
         <span class="tab-badge mono hidden" id="tab-badge-facilities"></span>
       </button>
@@ -237,14 +235,55 @@
     </div>
 
 
-    <!-- タブ3：本部（GM執務室）初期表示・中央タブ -->
+    <!-- タブ3：ホーム（GMダッシュボード）初期表示 -->
     <main id="view-office" class="tab-view office-hub-view">
-      <!-- クラブ状況サマリー（ミニ順位表 ＋ 主要指標） -->
-      <section class="office-overview-panel" id="office-overview-panel" aria-label="クラブ状況サマリー">
-        <!-- JSで描画 -->
+      <!-- ① 最上部：次戦マッチデーカード ＆ 日程進行統合パネル -->
+      <section class="office-matchday-section" id="office-matchday-section" aria-label="次戦マッチデーと進行">
+        <div id="matchday-hero-container">
+          <!-- JSで次戦プレビュー / 本日の試合 / オフシーズン表示を描画 -->
+        </div>
+        <div class="matchday-actions-dock">
+          <div class="office-action-primary" id="office-action-primary">
+            <button type="button" class="btn-office-primary-cta" id="btn-advance-to-match">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><polygon points="6,4 20,12 6,20"></polygon></svg>
+              <span>次戦へ進める</span>
+            </button>
+            <button type="button" class="btn-office-primary-cta is-matchday hidden" id="btn-header-kickoff">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><polygon points="6,4 20,12 6,20"></polygon></svg>
+              <span>試合へ進む</span>
+            </button>
+            <button type="button" class="btn-office-primary-cta is-pause hidden" id="btn-pause-advance">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+              <span>一時停止</span>
+            </button>
+            <button type="button" class="btn-office-primary-cta hidden" id="btn-next-season">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><polygon points="6,4 20,12 6,20"></polygon></svg>
+              <span>新シーズン開幕</span>
+            </button>
+            <button type="button" class="btn-office-primary-cta is-danger hidden" id="btn-restart-game">
+              <span>タイトルへ戻る</span>
+            </button>
+          </div>
+          <div class="gm-tasks-action-row office-action-controls" id="office-action-controls" aria-label="日程進行・試合操作">
+            <div class="gm-tasks-footer-left">
+              <button type="button" class="btn-office-footer-util" id="btn-advance-day" title="カレンダーを1日進める">
+                <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><polygon points="6,4 18,12 6,20"></polygon></svg>
+                <span>+1日進める</span>
+              </button>
+              <button type="button" class="btn-office-footer-util" id="btn-skip-to-date" title="カレンダーから日付を選んで早送り">日付指定スキップ</button>
+              <button type="button" class="btn btn-primary btn-kickoff-pulse btn-advance-large hidden" id="btn-play-match" style="display: none !important;">キックオフ</button>
+              <button type="button" class="btn btn-primary hidden" id="btn-play-next">次節をプレイ</button>
+            </div>
+          </div>
+        </div>
       </section>
 
-      <!-- 週間スケジュール -->
+      <!-- ② 秘書1行ブリーフィング帯（32px丸アバター＋状況ブリーフィング・タップで秘書変更） -->
+      <section class="secretary-briefing-bar" id="secretary-briefing-bar" aria-label="秘書ブリーフィング">
+        <!-- JSで32px丸アバターと1行ブリーフィングを描画 -->
+      </section>
+
+      <!-- ③ 週間スケジュール -->
       <section class="weekly-schedule-bar" id="weekly-schedule-bar" aria-label="週間スケジュール">
         <div class="weekly-schedule-header">
           <div class="weekly-schedule-title-group">
@@ -312,86 +351,32 @@
         <div class="deadline-ticker-list hidden" id="deadline-ticker-list" role="region" aria-label="移籍最終日 LIVE 速報一覧"></div>
       </section>
 
-      <!-- 本日の試合プレビューパネル（試合日のみ表示） -->
-      <section class="office-matchday-section hidden" id="office-matchday-section" aria-label="本日の試合">
-        <div id="matchday-hero-container">
-          <!-- JSで matchday-card-preview を描画 -->
+      <!-- ④ 優先事項（GM DESK：フラットリスト） -->
+      <section class="gm-tasks-panel gm-desk-panel" id="gm-tasks-panel" aria-label="優先事項">
+        <div class="gm-desk-header">
+          <div class="gm-desk-title-group">
+            <h2 class="gm-desk-title">優先事項</h2>
+            <span class="gm-desk-en mono">GM DESK</span>
+          </div>
+          <span class="gm-tasks-count-badge mono" id="gm-tasks-count-badge">0件</span>
+        </div>
+        <!-- 互換維持用（非表示） -->
+        <div class="gm-tasks-mini-summary hidden" id="gm-tasks-mini-summary"></div>
+        <div class="gm-tasks-grid gm-desk-list" id="gm-tasks-list">
+          <!-- JSでフラットリスト行を描画 -->
         </div>
       </section>
 
-      <!-- 業務一覧・秘書・日程進行パネル -->
-      <section class="gm-tasks-panel" id="gm-tasks-panel" aria-label="業務一覧">
-        <div class="gm-tasks-top-row">
-          <div class="secretary-briefing-bar" id="secretary-briefing-bar">
-            <!-- JSで秘書ドット絵アバター・業務一覧タイトル・残タスクバーを描画 -->
-          </div>
-          <div class="office-action-primary" id="office-action-primary">
-            <button type="button" class="btn-office-primary-cta" id="btn-advance-to-match">
-              <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><polygon points="6,4 20,12 6,20"></polygon></svg>
-              <span>次戦へ進める</span>
-            </button>
-            <button type="button" class="btn-office-primary-cta is-matchday hidden" id="btn-header-kickoff">
-              <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><polygon points="6,4 20,12 6,20"></polygon></svg>
-              <span>試合へ進む</span>
-            </button>
-            <button type="button" class="btn-office-primary-cta is-pause hidden" id="btn-pause-advance">
-              <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
-              <span>一時停止</span>
-            </button>
-            <button type="button" class="btn-office-primary-cta hidden" id="btn-next-season">
-              <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><polygon points="6,4 20,12 6,20"></polygon></svg>
-              <span>新シーズン開幕</span>
-            </button>
-            <button type="button" class="btn-office-primary-cta is-danger hidden" id="btn-restart-game">
-              <span>タイトルへ戻る</span>
-            </button>
-          </div>
+      <!-- ⑤ クラブ通信（CLUB FEED：受信箱 / ニュース / SNS フラットダークパネル） -->
+      <section class="office-comm-panel club-feed-panel" id="office-comm-panel" aria-label="クラブ通信">
+        <div class="club-feed-head">
+          <h2 class="club-feed-title">クラブ通信</h2>
+          <span class="club-feed-en mono">CLUB FEED</span>
         </div>
-        <div class="gm-tasks-action-row office-action-controls" id="office-action-controls" aria-label="日程進行・試合操作">
-          <div class="gm-tasks-footer-left">
-            <button type="button" class="btn-office-footer-util" id="btn-advance-day" title="カレンダーを1日進める">
-              <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><polygon points="6,4 18,12 6,20"></polygon></svg>
-              <span>+1日進める</span>
-            </button>
-            <button type="button" class="btn-office-footer-util" id="btn-skip-to-date" title="カレンダーから日付を選んで早送り">日付指定スキップ</button>
-            <button type="button" class="btn btn-primary btn-kickoff-pulse btn-advance-large hidden" id="btn-play-match" style="display: none !important;">キックオフ</button>
-            <button type="button" class="btn btn-primary hidden" id="btn-play-next">次節をプレイ</button>
-          </div>
-        </div>
-        <div class="secretary-office-advice hidden" id="secretary-office-advice"></div>
-        <!-- 折りたたみ時の1行サマリー表示バー（非表示時はhidden） -->
-        <div class="gm-tasks-mini-summary hidden" id="gm-tasks-mini-summary">
-          <!-- JSで最優先タスクを1行描画 -->
-        </div>
-        <div class="gm-tasks-grid" id="gm-tasks-list">
-          <!-- JSでクリック可能な業務タスク行を自動描画 -->
-        </div>
-      </section>
-
-      <!-- クラブ通信パネル（GMモバイル風：メッセージ / ニュース / SNS） -->
-      <section class="office-comm-panel gm-phone-shell" id="office-comm-panel" aria-label="メッセージとニュースとSNS">
-        <div class="comm-phone-statusbar mono" id="comm-phone-statusbar" aria-hidden="true">
-          <div class="comm-phone-status-left">
-            <span class="comm-phone-time" id="comm-phone-time">09:41</span>
-            <span class="comm-phone-carrier" id="comm-phone-carrier">GM 5G</span>
-          </div>
-          <span class="comm-phone-notch comm-phone-island" aria-hidden="true">
-            <span class="comm-phone-camera"></span>
-          </span>
-          <div class="comm-phone-status-right">
-            <span class="comm-phone-date" id="comm-phone-date">7/1 (水)</span>
-            <span class="comm-phone-sys-icons" aria-hidden="true">
-              <svg viewBox="0 0 14 10" width="12" height="9" fill="currentColor"><rect x="0" y="7" width="2.2" height="3" rx="0.6"/><rect x="3.5" y="5" width="2.2" height="5" rx="0.6"/><rect x="7" y="2.8" width="2.2" height="7.2" rx="0.6"/><rect x="10.5" y="0.5" width="2.2" height="9.5" rx="0.6"/></svg>
-              <svg viewBox="0 0 12 10" width="11" height="9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M1.2 3.6a7 7 0 0 1 9.6 0"/><path d="M3.2 6a4.2 4.2 0 0 1 5.6 0"/><circle cx="6" cy="8.4" r="0.9" fill="currentColor" stroke="none"/></svg>
-              <span class="comm-phone-battery-pill"><span class="comm-phone-battery-lvl">84</span></span>
-            </span>
-          </div>
-        </div>
-        <div class="comm-phone-viewport">
         <div class="office-comm-header">
           <div class="office-comm-tabs" role="tablist">
             <button type="button" class="office-comm-tab active" data-comm-tab="messages" id="office-comm-tab-messages" role="tab" aria-selected="true">
-              メッセージ <span class="comm-tab-count mono" id="office-unread-badge">0</span>
+              受信箱 <span class="comm-tab-count mono" id="office-unread-badge">0</span>
             </button>
             <button type="button" class="office-comm-tab" data-comm-tab="news" id="office-comm-tab-news" role="tab" aria-selected="false">
               ニュース <span class="comm-tab-count mono" id="office-news-badge">0</span>
@@ -401,7 +386,7 @@
             </button>
           </div>
           <div class="office-comm-controls" id="office-inbox-controls">
-            <select id="inbox-filter-select" class="ui-header-select comm-filter-select" aria-label="メッセージ種別">
+            <select id="inbox-filter-select" class="ui-header-select comm-filter-select" aria-label="受信箱種別">
               <option value="ALL">すべて</option>
               <option value="manager">監督</option>
               <option value="player">選手</option>
@@ -434,7 +419,7 @@
         </div>
         <div class="office-comm-body">
           <div class="office-inbox-list" id="office-inbox-list">
-            <!-- JSで受信メッセージフラットリストを描画 -->
+            <!-- JSで受信箱フラットリストを描画 -->
           </div>
           <div class="office-news-list hidden" id="office-news-list">
             <!-- JSでリーグ・移籍ニュースフラットリストを描画 -->
@@ -443,35 +428,39 @@
             <!-- JSでファンSNS・メディア投稿タイムラインを描画 -->
           </div>
         </div>
-        <!-- メッセージ・ニュース スマホ内詳細ビュー -->
-        <div id="comm-detail-sheet-overlay" class="comm-sheet-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="comm-sheet-title">
-          <div class="comm-sheet-panel" id="comm-detail-sheet-panel">
-            <div class="comm-sheet-swipe-header" id="comm-sheet-swipe-footer">
-              <span class="comm-sheet-handle" aria-hidden="true"></span>
-            </div>
-            <div class="comm-sheet-header">
-              <button type="button" class="btn-phone-back mono" id="btn-close-comm-sheet" aria-label="一覧へ戻る" title="一覧へ戻る (Esc)">
-                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>
-                <span>戻る</span>
-              </button>
-              <div class="comm-sheet-meta">
-                <span class="comm-sender-label" id="comm-sheet-sender"></span>
-                <span class="comm-date-text mono" id="comm-sheet-date"></span>
-              </div>
-            </div>
-            <h3 class="comm-sheet-title" id="comm-sheet-title"></h3>
-            <div class="comm-sheet-body" id="comm-sheet-body"></div>
+      </section>
+
+      <!-- ⑥ 順位表プレビュー ＆ クラブ指標 -->
+      <section class="office-overview-panel" id="office-overview-panel" aria-label="順位表プレビューとクラブ指標">
+        <!-- JSで描画 -->
+      </section>
+    </main>
+
+    <!-- クラブ通信 詳細ボトムシート（画面全体固定オーバーレイ） -->
+    <div id="comm-detail-sheet-overlay" class="comm-sheet-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="comm-sheet-title">
+      <div class="comm-sheet-panel" id="comm-detail-sheet-panel">
+        <div class="comm-sheet-swipe-header" id="comm-sheet-swipe-footer">
+          <span class="comm-sheet-handle" aria-hidden="true"></span>
+        </div>
+        <div class="comm-sheet-header">
+          <button type="button" class="btn-phone-back mono" id="btn-close-comm-sheet" aria-label="一覧へ戻る" title="一覧へ戻る (Esc)">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>
+            <span>戻る</span>
+          </button>
+          <div class="comm-sheet-meta">
+            <span class="comm-sender-label" id="comm-sheet-sender"></span>
+            <span class="comm-date-text mono" id="comm-sheet-date"></span>
           </div>
         </div>
-        </div>
-        <div class="comm-phone-homebar" id="comm-phone-homebar" aria-hidden="true"><span></span></div>
-      </section>
-  </main>
+        <h3 class="comm-sheet-title" id="comm-sheet-title"></h3>
+        <div class="comm-sheet-body" id="comm-sheet-body"></div>
+      </div>
+    </div>
 
-    <!-- タブ1：チーム（順位表・日程/結果・個人スタッツ） -->
+    <!-- タブ1：大会（順位表・日程/結果・個人スタッツ・記録） -->
     <main id="view-team" class="tab-view hidden view-team-layout" data-team-subtab="standings">
-      <!-- チームサブタブ切り替えナビゲーションバー（他画面と同一スタイル） -->
-      <div class="roster-subnav-bar team-subnav-bar" id="team-subnav-bar" role="tablist" aria-label="チームメニュー">
+      <!-- 大会サブタブ切り替えナビゲーションバー（他画面と同一スタイル） -->
+      <div class="roster-subnav-bar team-subnav-bar" id="team-subnav-bar" role="tablist" aria-label="大会メニュー">
         <button type="button" class="roster-subtab-btn active" data-team-subtab="standings" id="team-subtab-btn-standings" role="tab" aria-selected="true">順位表</button>
         <button type="button" class="roster-subtab-btn" data-team-subtab="schedule" id="team-subtab-btn-schedule" role="tab" aria-selected="false">日程・結果</button>
         <button type="button" class="roster-subtab-btn" data-team-subtab="stats" id="team-subtab-btn-stats" role="tab" aria-selected="false">個人スタッツ</button>
@@ -2314,7 +2303,7 @@
   <script src="calendar-rules.js?v=20261216_2300"></script>
   <script src="national-teams.js?v=20261216_0205"></script>
   <script src="avatar.js?v=20261217_1405"></script>
-  <script src="models.js?v=20261217_1805"></script>
+  <script src="models.js?v=20261218_0010"></script>
   <script src="career_patterns.js?v=20261214_2050"></script>
   <script src="market_value_patterns.js?v=20261214_2145"></script>
   <script src="player_demographics_patterns.js?v=20261216_0250"></script>
@@ -2331,6 +2320,6 @@
   <script src="dialogue-loader.js?v=20261217_1545"></script>
   <script src="secretary-dialogue.js?v=20261217_1330"></script>
   <script src="stadium-3d.js?v=20261216_1050"></script>
-  <script src="main.js?v=20261217_1545"></script>
+  <script src="main.js?v=20261218_0010"></script>
 </body>
 </html>
