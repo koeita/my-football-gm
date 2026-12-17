@@ -46678,9 +46678,21 @@ function evaluateOffseasonGmJobOffers(playerClub, playerRank, wasDivOrBool, fini
   const cupW = gameState.lastSeasonCupWinners || {};
   const wonMajorCup = [cupW.nationalCupId, cupW.leagueCupId, cupW.championsCupId, cupW.europaCupId, cupW.conferenceCupId].includes(playerClub.id);
 
-  const domesticClubs = (typeof getAllManagedLeagueClubs === 'function')
-    ? getAllManagedLeagueClubs()
-    : ((typeof getAllEnglishLeagueClubs === 'function') ? getAllEnglishLeagueClubs() : []);
+  const allowedDivs = currentCountryCfg && Array.isArray(currentCountryCfg.divisions)
+    ? currentCountryCfg.divisions
+    : ['d1', 'd2', 'd3', 'd4'];
+  const domesticClubs = [];
+  if (typeof getLeagueClubsByDivision === 'function') {
+    for (const dk of allowedDivs) {
+      for (const c of getLeagueClubsByDivision(dk)) {
+        if (c) domesticClubs.push(c);
+      }
+    }
+  } else if (typeof getAllEnglishLeagueClubs === 'function') {
+    domesticClubs.push(...getAllEnglishLeagueClubs());
+  } else if (typeof getAllManagedLeagueClubs === 'function') {
+    domesticClubs.push(...getAllManagedLeagueClubs());
+  }
   const domesticCandidates = domesticClubs
     .filter(c => c && c.id && c.id !== playerClub.id && !c.isPlayer)
     .map(c => ({ club: c, country: currentCountry, isForeignCountry: false }));
@@ -46728,7 +46740,6 @@ function evaluateOffseasonGmJobOffers(playerClub, playerRank, wasDivOrBool, fini
 
   // 国内各ディビジョンの最終順位マップを構築
   const domRankMap = new Map();
-  const allowedDivs = currentCountryCfg && Array.isArray(currentCountryCfg.divisions) ? currentCountryCfg.divisions : ['d1', 'd2', 'd3', 'd4'];
   for (const dk of allowedDivs) {
     const list = dk === 'd1'
       ? (typeof getSortedStandings === 'function' ? getSortedStandings() : (gameState.clubs || []))
@@ -47021,9 +47032,9 @@ function acceptGmJobOffer(targetClubId) {
       generateEuropeanTransferList(usedNames, 1);
     }
   } else {
-    const allClubs = (typeof getAllManagedLeagueClubs === 'function')
-      ? getAllManagedLeagueClubs()
-      : ((typeof getAllEnglishLeagueClubs === 'function') ? getAllEnglishLeagueClubs() : []);
+    const allClubs = (typeof getAllEnglishLeagueClubs === 'function')
+      ? getAllEnglishLeagueClubs()
+      : ((typeof getAllManagedLeagueClubs === 'function') ? getAllManagedLeagueClubs() : []);
     nextClub = allClubs.find(c => c && c.id === targetClubId) || null;
     if (!nextClub) return false;
     closeGmJobOfferModal();

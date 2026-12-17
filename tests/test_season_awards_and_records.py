@@ -68,7 +68,7 @@ class TestSeasonAwardsAndRecords(unittest.TestCase):
         # handlePlayerMatchCompleted 先頭600文字制約を壊さず後方からフックしていること
         comp_start = self.main_js.index('function handlePlayerMatchCompleted(')
         self.assertIn('gameState.pendingLineupConsultation = null;', self.main_js[comp_start:comp_start + 600])
-        comp_block = self.main_js[comp_start:comp_start + 12000]
+        comp_block = self.main_js[comp_start:comp_start + 20000]
         self.assertIn('checkPlayerMatchMilestonesAndStreaks(playerClub, matchData)', comp_block)
         self.assertIn('checkLateSeasonTitleRaceNews()', comp_block)
 

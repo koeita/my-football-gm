@@ -54,7 +54,7 @@ class TestPhase2RatingsAndFatigue(unittest.TestCase):
 
     def test_roster_table_fatigue_column(self):
         """ロスターテーブルに疲労度列が追加され、ヘッダーと各行が整合していること"""
-        self.assertIn('<th class="col-num">疲労</th>', self.index_html)
+        self.assertIn('<th class="col-num" data-roster-sort-col="fatigue">疲労</th>', self.index_html)
         self.assertIn('${formatFatigueCellHtml(p)}', self.main_js)
 
     def test_style_css_fatigue_and_ratings(self):

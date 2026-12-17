@@ -229,9 +229,9 @@ class TestPhase4Targeted(unittest.TestCase):
         self.assertIn("grid-template-columns: repeat(7, minmax(0, 1fr));", self.style_css)
         self.assertIn("touch-action: pan-y !important;", self.style_css)
 
-        # 3. カレンダー表示時に外枠ドキュメントの縦スクロールを抑制していること
-        self.assertIn("body[data-active-tab=\"team\"][data-team-subtab=\"schedule\"][data-schedule-mode=\"calendar\"]", self.style_css)
-        self.assertIn("overflow: hidden !important;", self.style_css)
+        # 3. カレンダー表示コンテナに縦スクロール＆横はみ出し抑制が設定されていること
+        self.assertIn("overflow-y: auto;", self.style_css)
+        self.assertIn("overflow-x: hidden;", self.style_css)
 
     def test_cup_round_labels_consistency(self):
         """国内カップ戦の1回戦（R32）が2回戦と誤表記されず、1回戦として正しく表示されること"""

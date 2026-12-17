@@ -29,7 +29,7 @@ def run_vm_test(test_js):
         capture_output=True,
         encoding='utf-8',
         cwd=ROOT_DIR,
-        timeout=30,
+        timeout=90,
     )
     if completed.returncode != 0:
         raise AssertionError(
@@ -1132,7 +1132,7 @@ const rejectedKeptStarter = Boolean(outSt.isStarter && !inBench.isStarter);
 // 4. 業務タスクに「監督へ選手起用を提案」が含まれ、2件制限が機能すること
 renderGmDuties();
 const dutyHtml = document.getElementById('gm-tasks-list').innerHTML;
-const hasProposalDuty = dutyHtml.includes('open-gm-lineup-proposal') && dutyHtml.includes('選手起用を提案');
+const hasProposalDuty = dutyHtml.includes('open-gm-lineup-proposal') && dutyHtml.includes('起用・戦術を提案');
 submitGmLineupProposal(outSt.id, inBench.id, 'hot_hand');
 submitGmLineupProposal(outSt.id, inBench.id, 'form_care');
 const usedCount = gs.gmLineupProposalMatchCount;

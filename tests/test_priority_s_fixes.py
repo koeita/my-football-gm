@@ -31,7 +31,7 @@ class TestPrioritySCriticalBugFixes(unittest.TestCase):
         self.assertIn('function getAllManagedLeagueClubs()', self.main_js)
         self.assertIn('function ensurePlayableClubStructure(club', self.comp_js)
         self.assertIn('PRIZE_MONEY_TABLE_D2', self.data_js)
-        self.assertIn("gameState.totalWeeks = playerDiv !== 'd1' ? 46 : 38;", self.main_js)
+        self.assertIn("gameState.totalWeeks = (startDivMetaCfg && startDivMetaCfg.rounds) || (isLowerStart ? 46 : 38);", self.main_js)
         self.assertIn('mustPromoteImmediate', self.comp_js)
         self.assertIn('isPlayerPromoted', self.comp_js)
         # 旧バグ（createPlayerの第2引数basePowerにpc.id文字列を渡していた問題）が除去されていること
