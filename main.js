@@ -37264,7 +37264,7 @@ function openSecretarySelectModal(options = null) {
       ${activeSec ? `
         <div class="flat-section-label mono" style="margin-bottom:4px;">現在の担当秘書 · 1年契約 · 来季開幕時に更新</div>
         <div style="display:flex; flex-direction:column;">
-          ${buildSecretarySelectRowHtml(activeSec, true, 'data-current-secretary-id', 48)}
+          ${buildSecretarySelectRowHtml(activeSec, false, 'data-current-secretary-id', 48)}
         </div>
       ` : ''}
     `;
