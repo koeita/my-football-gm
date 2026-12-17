@@ -38144,13 +38144,28 @@ body::-webkit-scrollbar,
 
 .office-collapsible-header {
   width: 100%;
+  min-height: 32px;
   background: transparent;
   border: none;
-  padding: 0 0 0 8px;
+  padding: 4px 2px 4px 10px;
+  align-items: center;
   text-align: left;
   cursor: pointer;
   color: inherit;
   -webkit-tap-highlight-color: transparent;
+}
+
+.gm-tasks-panel.gm-desk-panel.is-collapsed,
+.office-comm-panel.club-feed-panel.is-collapsed {
+  padding: 14px 14px !important;
+  gap: 0 !important;
+}
+
+@media (max-width: 768px) {
+  .gm-tasks-panel.gm-desk-panel.is-collapsed,
+  .office-comm-panel.club-feed-panel.is-collapsed {
+    padding: 14px 12px !important;
+  }
 }
 
 .office-collapsible-right {
