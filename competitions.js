@@ -2185,14 +2185,30 @@ function injectCupMatchesIntoCalendar() {
       }
     });
 
+    const isEuroCompType = (t) => t === 'euroLeaguePhase' || t === 'euroPlayoff' || t === 'championsCup' || t === 'europaCup' || t === 'conferenceCup';
+
     cupOtherSlots.forEach(sc => {
       const targetDay = gameState.calendar[sc.dayIndex];
-      if (!targetDay || targetDay.isMatchDay || targetDay.isCupMatchDay || targetDay.isIntlBreak || targetDay.summerTournamentBlocked) return;
+      if (!targetDay) return;
+      const isEuroSlot = isEuroCompType(sc.compType);
+      const canPlaceOnDay = !targetDay.isMatchDay && !targetDay.isCupMatchDay && !targetDay.isIntlBreak && !targetDay.summerTournamentBlocked;
       // 万一の再注入時にも最低中2日を厳守
       const gapOk = (typeof isRestGapOk === 'function')
         ? !gameState.calendar.some(other => (other.isMatchDay || other.isCupMatchDay) && Math.abs(other.dayIndex - targetDay.dayIndex) < 3)
         : true;
-      if (!gapOk) return;
+      if (!canPlaceOnDay || !gapOk) {
+        // プレイヤー不参加の欧州戦がリーグ/国内カップや中2日制限と衝突した場合は、欠落させず裏消化キューへ退避する
+        if (isEuroSlot && !playerHasEuro) {
+          if (!Array.isArray(targetDay.backgroundEuroSlots)) targetDay.backgroundEuroSlots = [];
+          targetDay.backgroundEuroSlots.push({
+            cupCompType: sc.compType,
+            cupRoundKey: sc.roundKey || null,
+            cupLeg: sc.cupLeg || null,
+            euroMd: sc.euroMd || null
+          });
+        }
+        return;
+      }
       targetDay.isCupMatchDay = true;
       targetDay.cupCompType = sc.compType;
       targetDay.cupRoundKey = sc.roundKey || null;
@@ -2221,12 +2237,12 @@ function injectCupMatchesIntoCalendar() {
           && !targetDay.isMatchDay
           && !targetDay.isIntlBreak
           && !targetDay.summerTournamentBlocked
-          && (!targetDay.isCupMatchDay || (!playerHasEuro && (targetDay.cupCompType === 'euroLeaguePhase' || targetDay.cupCompType === 'euroPlayoff')));
+          && (!targetDay.isCupMatchDay || (!playerHasEuro && isEuroCompType(targetDay.cupCompType)));
 
         if (canPlaceAsPlayerCupDay) {
           const playerGapOk = !gameState.calendar.some(other => {
             if (!other || other.dayIndex === targetDay.dayIndex) return false;
-            const otherIsPlayerMatch = other.isMatchDay || (other.isCupMatchDay && (other.cupCompType !== 'euroLeaguePhase' && other.cupCompType !== 'euroPlayoff' || playerHasEuro));
+            const otherIsPlayerMatch = other.isMatchDay || (other.isCupMatchDay && (!isEuroCompType(other.cupCompType) || playerHasEuro));
             return otherIsPlayerMatch && Math.abs(other.dayIndex - targetDay.dayIndex) < 3;
           });
           if (playerGapOk) {
@@ -2267,7 +2283,6 @@ function injectCupMatchesIntoCalendar() {
 
     // 3部・4部限定カップ戦（EFT）スロットの注入
     const hasEftCup = Boolean(gameState.competitions && gameState.competitions.leagueTrophy && gameState.competitions.leagueTrophy.rounds);
-    const isEuroCompType = (t) => t === 'euroLeaguePhase' || t === 'euroPlayoff' || t === 'championsCup' || t === 'europaCup' || t === 'conferenceCup';
     if (hasEftCup && Array.isArray(plannedEftSlots) && plannedEftSlots.length > 0) {
       plannedEftSlots.forEach(sc => {
         const targetDay = gameState.calendar[sc.dayIndex];
@@ -2594,7 +2609,7 @@ function resolveCompKeyFromObj(comp) {
   if (!comp) return '';
   const sc = comp.shortCode;
   if (sc === 'L-CUP') return 'leagueCup';
-  if (sc === 'N-CUP') return 'nationalCup';
+  if (['N-CUP', 'S-CUP', 'I-CUP', 'G-CUP', 'F-CUP'].includes(sc)) return 'nationalCup';
   if (sc === 'EFT') return 'leagueTrophy';
   if (sc === 'ECT') return 'championsCup';
   if (sc === 'EPC') return 'europaCup';

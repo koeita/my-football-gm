@@ -90,13 +90,20 @@ const DialogueStore = (() => {
 
     const replaced = template.replace(/\{([a-zA-Z0-9_]+)\}/g, (_, key) => {
       let val = safeCtx[key];
+      let usedDefault = false;
       if (val === undefined || val === null || (typeof val === 'number' && Number.isNaN(val))) {
         val = safeDefaults[key];
+        usedDefault = true;
       }
       if (val === undefined || val === null || (typeof val === 'number' && Number.isNaN(val))) {
         return '';
       }
-      return String(val);
+      let out = String(val);
+      if (usedDefault) {
+        if (out.includes('£') && typeof getCurrencySymbol === 'function') out = out.replace(/£/g, getCurrencySymbol());
+        if (out === 'ENG-D1' && typeof getDivisionCode === 'function') out = getDivisionCode('d1');
+      }
+      return out;
     });
 
     return replaced.replace(/[ \t]{2,}/g, ' ').trim();

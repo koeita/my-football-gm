@@ -2568,7 +2568,7 @@ const STADIUM_PRESETS = [
     vipToleranceBonus: -0.02,
     supporterGrowthBonus: 12,
     seatShare: { goal: 0, back: 0, main: 0.94, vip: 0.06 },
-    summary: '4部規模に最適な地域密着型グラウンド（固定3,500席・建設費£1.0M）。維持費が極めて低く満員の熱気を作りやすい設計です。'
+    summary: '4部規模に最適な地域密着型グラウンド（固定3,500席）。維持費が極めて低く満員の熱気を作りやすい設計です。'
   },
   {
     id: 'borough_ground',
@@ -2584,7 +2584,7 @@ const STADIUM_PRESETS = [
     vipToleranceBonus: 0.00,
     supporterGrowthBonus: 14,
     seatShare: { goal: 0.38, back: 0.32, main: 0.24, vip: 0.06 },
-    summary: '3部クラブの標準となる屋根付き4面スタンド（固定7,500席・建設費£3.2M）。4部からの昇格時における最初の拡張目標です。'
+    summary: '3部クラブの標準となる屋根付き4面スタンド（固定7,500席）。4部からの昇格時における最初の拡張目標です。'
   },
   {
     id: 'county_arena',
@@ -2600,7 +2600,7 @@ const STADIUM_PRESETS = [
     vipToleranceBonus: 0.01,
     supporterGrowthBonus: 16,
     seatShare: { goal: 0.36, back: 0.30, main: 0.27, vip: 0.07 },
-    summary: '2部定着を見据えた機能的な地方中核スタジアム（固定13,000席・建設費£8.0M）。1万人規模の動員で高い稼働率を保ちます。'
+    summary: '2部定着を見据えた機能的な地方中核スタジアム（固定13,000席）。1万人規模の動員で高い稼働率を保ちます。'
   },
   {
     id: 'heritage_ground',
@@ -2616,7 +2616,7 @@ const STADIUM_PRESETS = [
     vipToleranceBonus: 0.00,
     supporterGrowthBonus: 15,
     seatShare: { goal: 0.34, back: 0.30, main: 0.28, vip: 0.08 },
-    summary: '伝統的なレンガ建築の堅実なスタジアム（固定20,000席・建設費£14.0M）。1部・2部上位クラブの標準拠点です。'
+    summary: '伝統的なレンガ建築の堅実なスタジアム（固定20,000席）。1部・2部上位クラブの標準拠点です。'
   },
   {
     id: 'compact_fortress',
@@ -2632,7 +2632,7 @@ const STADIUM_PRESETS = [
     vipToleranceBonus: 0.03,
     supporterGrowthBonus: 25,
     seatShare: { goal: 0.38, back: 0.28, main: 0.24, vip: 0.10 },
-    summary: '急勾配スタンドで高い来場率を生む要塞（固定25,000席・建設費£18.0M）。ファン2.2万人超から好採算です。'
+    summary: '急勾配スタンドで高い来場率を生む要塞（固定25,000席）。ファン2.2万人超から好採算です。'
   },
   {
     id: 'modern_bowl',
@@ -2648,7 +2648,7 @@ const STADIUM_PRESETS = [
     vipToleranceBonus: 0.06,
     supporterGrowthBonus: 30,
     seatShare: { goal: 0.28, back: 0.30, main: 0.28, vip: 0.14 },
-    summary: '広い物販コンコースを備える万能アリーナ（固定32,000席・建設費£45.0M）。維持費に見合う集客が必要です。'
+    summary: '広い物販コンコースを備える万能アリーナ（固定32,000席）。維持費に見合う集客が必要です。'
   },
   {
     id: 'sky_arch_dome',
@@ -2664,7 +2664,7 @@ const STADIUM_PRESETS = [
     vipToleranceBonus: 0.14,
     supporterGrowthBonus: 35,
     seatShare: { goal: 0.24, back: 0.26, main: 0.30, vip: 0.20 },
-    summary: '大型VIP設備を備えた近代ドーム（固定40,000席・建設費£80.0M）。空席が多いと高額維持費で赤字化します。'
+    summary: '大型VIP設備を備えた近代ドーム（固定40,000席）。空席が多いと高額維持費で赤字化します。'
   },
   {
     id: 'grand_cathedral',
@@ -2680,7 +2680,7 @@ const STADIUM_PRESETS = [
     vipToleranceBonus: 0.12,
     supporterGrowthBonus: 50,
     seatShare: { goal: 0.28, back: 0.28, main: 0.26, vip: 0.18 },
-    summary: 'メガクラブ級の超大型聖地（固定50,000席・建設費£130.0M）。維持費が極めて高く満員級ファン基盤が必須です。'
+    summary: 'メガクラブ級の超大型聖地（固定50,000席）。維持費が極めて高く満員級ファン基盤が必須です。'
   }
 ];
 
