@@ -18860,9 +18860,23 @@ function renderGmDuties() {
     return 'CLUB';
   };
 
+  const criticalCount = duties.filter(d => d && d.level === 'critical').length;
+  const recommendedCount = duties.filter(d => d && d.level === 'recommended').length;
   const countBadgeEl = document.getElementById('gm-tasks-count-badge');
   if (countBadgeEl) {
-    countBadgeEl.textContent = `${duties.length}件`;
+    countBadgeEl.textContent = criticalCount > 0 ? `重要${criticalCount} / 全${duties.length}件` : `${duties.length}件`;
+    countBadgeEl.classList.toggle('is-critical', criticalCount > 0);
+    countBadgeEl.classList.toggle('is-recommended', criticalCount === 0 && recommendedCount > 0);
+  }
+  const collapsedSummaryEl = document.getElementById('gm-tasks-collapsed-summary');
+  if (collapsedSummaryEl) {
+    if (duties.length === 0) {
+      collapsedSummaryEl.textContent = '現在、対応待ちの事項はありません';
+    } else {
+      const topTitles = duties.slice(0, 2).map(d => String(d.title || '').trim()).filter(Boolean);
+      const joined = topTitles.join('・');
+      collapsedSummaryEl.textContent = duties.length > 2 ? `${joined} ほか` : joined;
+    }
   }
   const barsEl = document.getElementById('gm-tasks-bars');
   if (barsEl) {
@@ -37362,16 +37376,24 @@ function renderOfficeCommPanel() {
   const commPanelEl = document.getElementById('office-comm-panel');
   const commToggleBtn = document.getElementById('btn-toggle-club-feed');
   const commCollapsedMeta = document.getElementById('club-feed-collapsed-meta');
+  const commCollapsedSummary = document.getElementById('club-feed-collapsed-summary');
   const isClubFeedCollapsed = Boolean(gameState.clubFeedCollapsed);
   if (commPanelEl) commPanelEl.classList.toggle('is-collapsed', isClubFeedCollapsed);
   if (commToggleBtn) commToggleBtn.setAttribute('aria-expanded', isClubFeedCollapsed ? 'false' : 'true');
   if (commCollapsedMeta) {
-    if (isClubFeedCollapsed && unreadCount > 0) {
-      commCollapsedMeta.textContent = `未読 ${unreadCount}件`;
-      commCollapsedMeta.classList.remove('hidden');
+    commCollapsedMeta.textContent = unreadCount > 0 ? `未読 ${unreadCount}件` : '未読 0';
+    commCollapsedMeta.classList.toggle('is-unread', unreadCount > 0);
+    commCollapsedMeta.classList.remove('hidden');
+  }
+  if (commCollapsedSummary) {
+    const latestUnread = msgs.find(m => m && !m.read && m.title);
+    const latestAny = msgs.find(m => m && m.title);
+    const picked = latestUnread || latestAny;
+    if (picked) {
+      const cleanTitle = String(picked.title || '').trim();
+      commCollapsedSummary.textContent = `最新：${cleanTitle}`;
     } else {
-      commCollapsedMeta.textContent = '';
-      commCollapsedMeta.classList.add('hidden');
+      commCollapsedSummary.textContent = '新着メッセージはありません';
     }
   }
 
