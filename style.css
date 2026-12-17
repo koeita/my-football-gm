@@ -38155,16 +38155,20 @@ body::-webkit-scrollbar,
   -webkit-tap-highlight-color: transparent;
 }
 
+#view-office .gm-tasks-panel.gm-desk-panel,
+#view-office .office-comm-panel.club-feed-panel {
+  padding: 12px 14px !important;
+}
+
 #view-office .gm-tasks-panel.gm-desk-panel.is-collapsed,
 #view-office .office-comm-panel.club-feed-panel.is-collapsed {
-  padding: 10px 12px !important;
   gap: 0 !important;
 }
 
-@media (max-width: 480px) {
-  #view-office .gm-tasks-panel.gm-desk-panel.is-collapsed,
-  #view-office .office-comm-panel.club-feed-panel.is-collapsed {
-    padding: 8px 12px !important;
+@media (max-width: 768px) {
+  #view-office .gm-tasks-panel.gm-desk-panel,
+  #view-office .office-comm-panel.club-feed-panel {
+    padding: 10px 12px !important;
   }
 }
 
