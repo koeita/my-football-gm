@@ -104,6 +104,48 @@ class TestMatchGoalPresentation(unittest.TestCase):
         self.assertIn('delegation-toggle-thumb', self.index_html)
         self.assertIn('precheck-pitch-container', self.match_js)
 
+    def test_precheck_board_unified_to_fotmob_dark_pitch(self):
+        """作戦最終確認ボードが現行の作戦ボードと同じFotMob風ダークピッチ・丸アバターノードへ統一されていること"""
+        fn_start = self.match_js.index('function openMatchPrecheckModal()')
+        fn_end = self.match_js.index('modal.classList.remove(\'hidden\');', fn_start)
+        precheck_fn = self.match_js[fn_start:fn_end]
+
+        # 新しいFotMob風ピッチラインとノード構造が使われていること
+        for token in [
+            'is-fotmob-precheck',
+            'cd-pitch-lines',
+            'cd-pitch-halfway-line',
+            'cd-pitch-center-circle',
+            'cd-pitch-pen-box',
+            'club-detail-pitch-node tb-fotmob-node precheck-pitch-node',
+            'cd-node-avatar-circle',
+            'cd-pitch-avatar',
+            'cd-node-ovr',
+            'cd-node-label',
+            'CLUB_DETAIL_FORMATION_COORDS',
+            '_buildTacticalBoardLeftCornerHtml',
+            'precheck-node-ftg-track',
+        ]:
+            self.assertIn(token, precheck_fn, f'openMatchPrecheckModal に {token} が見つかりません')
+
+        # 旧式のSVGピッチ・横長カード構造が残っていないこと
+        for legacy in [
+            'pitch-lines-svg',
+            'pitch-direction-label',
+            'precheck-node-avatar',
+            'pitch-node-body',
+            'pitch-node-name-viewport',
+        ]:
+            self.assertNotIn(legacy, precheck_fn, f'openMatchPrecheckModal に旧構造 {legacy} が残っています')
+
+        # style.css 側もダークピッチ (#1a1d20) と縦積み丸アバター指定であること
+        css_idx = self.style_css.index('.pitch-container.precheck-pitch-container')
+        css_slice = self.style_css[css_idx:css_idx + 2200]
+        self.assertIn('background: #1a1d20 !important;', css_slice)
+        self.assertIn('flex-direction: column !important;', css_slice)
+        self.assertIn('background: transparent !important;', css_slice)
+        self.assertIn('.cd-node-avatar-circle', css_slice)
+
     def test_match_engine_goal_functions_and_competition_meta(self):
         for symbol in [
             'COMPETITION_SHORT_LABELS',

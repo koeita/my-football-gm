@@ -33934,101 +33934,104 @@ button.hof-record-name {
   height: 100% !important;
   min-height: 0 !important;
   max-height: none !important;
+  aspect-ratio: auto !important;
   margin: 0 !important;
+  padding: 0 !important;
   position: relative !important;
   overflow: hidden !important;
-  border-radius: 6px !important;
+  background: #1a1d20 !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-radius: var(--radius-panel) !important;
+  box-shadow: none !important;
+}
+
+.pitch-container.precheck-pitch-container .precheck-nodes-layer {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 2 !important;
 }
 
 .precheck-nodes-layer .pitch-node.precheck-pitch-node {
-  overflow: hidden !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  width: 80px !important;
-  min-width: 80px !important;
-  max-width: 80px !important;
-  height: 38px !important;
-  box-sizing: border-box !important;
-  padding: 2px 4px !important;
-  gap: 4px !important;
-  cursor: default !important;
-}
-
-.precheck-pitch-node .pitch-node-avatar-wrap {
-  position: relative !important;
-  width: auto !important;
-  height: auto !important;
-  margin: 0 !important;
-  flex-shrink: 0 !important;
-}
-
-.precheck-pitch-node .player-avatar.precheck-node-avatar {
-  position: static !important;
-  transform: none !important;
-  width: 26px !important;
-  height: 26px !important;
-  border-radius: 50% !important;
-  image-rendering: pixelated;
-}
-
-.precheck-pitch-node .pitch-node-avatar-wrap .pitch-node-ovr {
-  margin-top: -5px !important;
-  padding: 0 3px !important;
-  font-size: 8.5px !important;
-  line-height: 1.05 !important;
-}
-
-.precheck-pitch-node .pitch-node-body {
+  position: absolute !important;
+  transform: translate(-50%, -50%) !important;
   display: flex !important;
   flex-direction: column !important;
-  justify-content: center !important;
-  gap: 1px !important;
-  min-width: 0 !important;
-  flex: 1 !important;
-}
-
-.precheck-pitch-node .pitch-node-top {
-  display: flex !important;
   align-items: center !important;
   justify-content: flex-start !important;
-  gap: 2px !important;
+  gap: 3px !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 92px !important;
+  height: auto !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  border-left: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+  cursor: default !important;
+  z-index: 2 !important;
 }
 
-.precheck-pitch-node .pitch-node-pos {
-  font-size: 8.5px !important;
-  padding: 0 3px !important;
-  line-height: 1.2 !important;
+.precheck-nodes-layer .pitch-node.precheck-pitch-node:hover .cd-node-avatar-wrap {
+  transform: none;
 }
 
-.precheck-pitch-node .pitch-node-name-viewport {
-  display: block !important;
-  overflow: hidden !important;
-  width: 100% !important;
+.precheck-nodes-layer .pitch-node.precheck-pitch-node.is-injured .cd-node-avatar-circle {
+  opacity: 0.72;
 }
 
-.precheck-pitch-node .pitch-node-name-text {
-  display: block !important;
-  font-size: 9.5px !important;
-  font-weight: 700 !important;
-  line-height: 1.15 !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
+.precheck-nodes-layer .precheck-pitch-node .cd-node-avatar-circle {
+  width: 42px;
+  height: 42px;
+}
+
+.precheck-nodes-layer .precheck-pitch-node .cd-node-ovr {
+  font-size: 10.5px;
+  padding: 1px 5px;
+  min-width: 22px;
+  right: -9px;
+}
+
+.precheck-nodes-layer .precheck-pitch-node .cd-node-label {
+  max-width: 88px;
 }
 
 .precheck-node-ftg-track {
-  width: 100%;
+  display: block;
+  width: 42px;
   height: 3px;
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.14);
   overflow: hidden;
-  margin-top: 1px;
+  margin-top: -1px;
 }
 
 .precheck-node-ftg-fill {
   display: block;
   height: 100%;
   border-radius: 2px;
+}
+
+@media (max-width: 600px) {
+  .precheck-nodes-layer .precheck-pitch-node .cd-node-avatar-circle {
+    width: 36px;
+    height: 36px;
+  }
+  .precheck-nodes-layer .precheck-pitch-node .cd-node-ovr {
+    font-size: 9.5px;
+    padding: 0 4px;
+    min-width: 20px;
+    right: -8px;
+  }
+  .precheck-nodes-layer .precheck-pitch-node .cd-node-name {
+    font-size: 10.5px;
+  }
+  .precheck-node-ftg-track {
+    width: 36px;
+  }
 }
 
 /* モバイル・PC共通：1段3ボタンフッター */

@@ -7807,49 +7807,49 @@ function openMatchPrecheckModal() {
     ? Math.round(starters.reduce((s, p) => s + getPlayerOverallRating(p), 0) / starters.length)
     : 70;
 
-  // 各スロットの作戦ボード同一ピッチノードHTML
+  // 各スロットの作戦ボード同一ピッチノードHTML（FotMob風ダークピッチ統一）
+  const presetCoords = (typeof CLUB_DETAIL_FORMATION_COORDS !== 'undefined' && CLUB_DETAIL_FORMATION_COORDS[formationKey])
+    ? CLUB_DETAIL_FORMATION_COORDS[formationKey]
+    : null;
+  const captainId = playerClub.roles ? playerClub.roles.captainId : null;
   let startersPitchNodesHtml = '';
-  formationDef.slots.forEach(slot => {
+  formationDef.slots.forEach((slot, idx) => {
     const p = playerClub.players.find(x => x.isStarter && x.slotIndex === slot.slotIndex);
     if (!p) return;
-    const fitInfo = getPositionFitInfo(p, slot.pos);
     const baseOvr = getPlayerOverallRating(p);
+    const shortName = String(p.name || '').split(' ').slice(-1)[0] || p.name;
     const roleGroup = POS_ROLE_GROUP[slot.pos] || 'MF';
-    const fitClass = fitInfo.type === 'main' ? 'fit-main'
-      : fitInfo.type === 'sub' ? 'fit-sub'
-      : fitInfo.type === 'semi' ? 'fit-semi'
-      : 'fit-out';
+    const posCoord = (presetCoords && presetCoords[slot.slotIndex])
+      ? presetCoords[slot.slotIndex]
+      : (presetCoords && presetCoords[idx]
+        ? presetCoords[idx]
+        : { x: Math.max(12, Math.min(88, Number(slot.x) || 50)), y: Math.max(12, Math.min(89, Number(slot.y) || 50)) });
 
     const ftgVal = getPlayerFatigue(p);
     const ftgPct = Math.max(6, Math.min(100, ftgVal));
     const ftgColor = ftgVal >= 65 ? '#ef4444' : (ftgVal >= 35 ? '#f59e0b' : '#2ecc71');
     const ovrTierCls = typeof getOvrTierClass === 'function' ? getOvrTierClass(baseOvr) : '';
-    const avatarHtml = typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(p, playerClub, 'pitch-node-avatar precheck-node-avatar', 48) : '';
-    const formHtml = typeof formatFormArrowHtml === 'function' ? formatFormArrowHtml(p, { compact: true, corner: true }) : '';
+    const avatarHtml = typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(p, playerClub, 'cd-pitch-avatar', 48) : '';
     const pInjured = typeof isPlayerInjured === 'function' ? isPlayerInjured(p) : ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0);
-    const injBadge = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(p, 'card') : (pInjured ? '<span class="pitch-node-injury">傷</span>' : '');
-    const injOverlay = typeof buildPlayerInjuryBadgeHtml === 'function' ? buildPlayerInjuryBadgeHtml(p, 'overlay') : '';
+    const cornerHtml = typeof _buildTacticalBoardLeftCornerHtml === 'function'
+      ? _buildTacticalBoardLeftCornerHtml(p)
+      : (pInjured ? '<span class="tb-node-corner-badge is-inj" title="負傷離脱中">+</span>' : '');
+    const capHtml = (captainId && p.id === captainId) ? '<span class="cd-node-cap" title="主将">C</span>' : '';
+    const numHtml = p.squadNumber ? `<span class="cd-node-num mono">${p.squadNumber}</span>` : '';
+    const flagHtml = typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(p) : '';
 
     startersPitchNodesHtml += `
-      <div class="pitch-node precheck-pitch-node pos-group-${roleGroup} ${fitClass} ${pInjured ? 'is-injured' : ''}" style="left: ${slot.x}%; top: ${slot.y}%;">
-        <div class="pitch-node-avatar-wrap">
-          ${avatarHtml}
-          ${injOverlay}
-          <span class="pitch-node-ovr ${ovrTierCls}">${baseOvr}</span>
-          ${formHtml}
-        </div>
-        <div class="pitch-node-body">
-          <div class="pitch-node-top">
-            <span class="pitch-node-pos">${slot.pos}</span>
-            ${injBadge}
-          </div>
-          <div class="pitch-node-name-btn">
-            <span class="pitch-node-name-viewport"><span class="pitch-node-name-text">${p.name}</span></span>
-          </div>
-          <div class="precheck-node-ftg-track" aria-hidden="true">
-            <span class="precheck-node-ftg-fill" style="width:${ftgPct}%;background:${ftgColor};"></span>
-          </div>
-        </div>
+      <div class="pitch-node club-detail-pitch-node tb-fotmob-node precheck-pitch-node pos-group-${roleGroup} ${pInjured ? 'is-injured' : ''}" style="left:${posCoord.x}%; top:${posCoord.y}%;" title="${p.name} (${slot.pos})">
+        <span class="cd-node-avatar-wrap">
+          <span class="cd-node-avatar-circle">${avatarHtml}</span>
+          ${cornerHtml}
+          <span class="cd-node-ovr mono ${ovrTierCls}">${baseOvr}</span>
+          ${flagHtml}
+        </span>
+        <span class="cd-node-label">${capHtml}${numHtml}<span class="cd-node-name">${shortName}</span></span>
+        <span class="precheck-node-ftg-track" aria-hidden="true">
+          <span class="precheck-node-ftg-fill" style="width:${ftgPct}%;background:${ftgColor};"></span>
+        </span>
       </div>
     `;
   });
@@ -7925,20 +7925,15 @@ function openMatchPrecheckModal() {
       </div>
 
       <div class="precheck-pitch-stage">
-        <div class="pitch-container precheck-pitch-container">
-          <svg class="pitch-lines-svg" viewBox="0 0 600 420" preserveAspectRatio="none" aria-hidden="true">
-            <rect x="16" y="22" width="568" height="384" fill="none" stroke="rgba(240, 242, 245, 0.28)" stroke-width="2" />
-            <path d="M 232 22 A 68 68 0 0 0 368 22" fill="none" stroke="rgba(240, 242, 245, 0.24)" stroke-width="1.8" />
-            <circle cx="300" cy="22" r="3.5" fill="rgba(240, 242, 245, 0.35)" />
-            <rect x="132" y="292" width="336" height="114" fill="none" stroke="rgba(240, 242, 245, 0.24)" stroke-width="1.8" />
-            <rect x="224" y="366" width="152" height="40" fill="none" stroke="rgba(240, 242, 245, 0.24)" stroke-width="1.6" />
-            <rect x="268" y="406" width="64" height="9" fill="rgba(240, 242, 245, 0.06)" stroke="rgba(240, 242, 245, 0.26)" stroke-width="1.5" />
-            <circle cx="300" cy="326" r="3" fill="rgba(240, 242, 245, 0.35)" />
-            <path d="M 241 292 A 68 68 0 0 1 359 292" fill="none" stroke="rgba(240, 242, 245, 0.22)" stroke-width="1.6" />
-            <path d="M 16 390 A 16 16 0 0 1 32 406" fill="none" stroke="rgba(240, 242, 245, 0.24)" stroke-width="1.6" />
-            <path d="M 568 406 A 16 16 0 0 1 584 390" fill="none" stroke="rgba(240, 242, 245, 0.24)" stroke-width="1.6" />
-          </svg>
-          <div class="pitch-direction-label mono">攻撃方向 ▲</div>
+        <div class="pitch-container precheck-pitch-container is-fotmob-precheck">
+          <div class="cd-pitch-lines" aria-hidden="true">
+            <span class="cd-pitch-halfway-line"></span>
+            <span class="cd-pitch-center-circle"></span>
+            <span class="cd-pitch-center-dot"></span>
+            <span class="cd-pitch-pen-arc"></span>
+            <span class="cd-pitch-pen-box"></span>
+            <span class="cd-pitch-goal-box"></span>
+          </div>
           <div class="pitch-nodes-layer precheck-nodes-layer">
             ${startersPitchNodesHtml}
           </div>
