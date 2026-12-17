@@ -38132,14 +38132,16 @@ body::-webkit-scrollbar,
   }
 }
 
-/* 優先事項・クラブ通信 共通2行サマリー型アコーディオンヘッダー */
+/* 優先事項・クラブ通信 共通1行固定アコーディオンヘッダー（開閉同一高さ48px） */
 .gm-desk-header.office-collapsible-header,
 .club-feed-head.office-collapsible-header {
-  display: block !important;
+  display: flex !important;
+  align-items: center !important;
   width: 100% !important;
+  min-height: 48px !important;
   background: transparent !important;
   border: none !important;
-  padding: 0 !important;
+  padding: 0 14px !important;
   margin: 0 !important;
   text-align: left;
   cursor: pointer;
@@ -38258,45 +38260,24 @@ body::-webkit-scrollbar,
   transform: rotate(0deg);
 }
 
-/* 下段：折りたたみ時のみ表示する1行サマリー */
-.acc-summary-row {
-  display: none;
-  width: 100%;
-  min-width: 0;
-  margin-top: 6px;
-  padding-left: 11px;
-  box-sizing: border-box;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.4;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.gm-tasks-panel.is-collapsed .acc-summary-row,
-.office-comm-panel.is-collapsed .acc-summary-row {
-  display: block;
-}
-
-/* 開閉時の高さ・余白ルール */
+/* 開閉時の高さ・余白ルール（ヘッダーは48px固定・中身のみ内側余白を付与） */
 #view-office .gm-tasks-panel.gm-desk-panel,
 #view-office .office-comm-panel.club-feed-panel {
-  padding: 12px 14px 8px !important;
-  gap: 6px !important;
+  padding: 0 !important;
+  gap: 0 !important;
 }
 
-#view-office .gm-tasks-panel.gm-desk-panel.is-collapsed,
-#view-office .office-comm-panel.club-feed-panel.is-collapsed {
-  padding: 12px 14px !important;
-  gap: 0 !important;
+#view-office .gm-tasks-panel.gm-desk-panel .gm-desk-list {
+  padding: 0 14px 10px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .club-feed-collapsible {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding: 8px 14px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .office-comm-panel.is-collapsed .club-feed-collapsible {
