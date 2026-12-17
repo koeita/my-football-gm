@@ -1490,6 +1490,104 @@ console.log(JSON.stringify({ d2Long }));
             self.assertEqual(res['secModalCalled'], 0, f"{label} のスキップ中に秘書モーダルが割り込んだ")
         self.assertTrue(data_d1['errorRecovered'])
 
+    def test_d2_non_euro_background_euro_fallback_completes_all_euro_cups(self):
+        """全5カ国D2スタート（欧州不出場）でも衝突スロットがbackgroundEuroSlotsへ退避され欧州3大会の全17日程と優勝が決定すること"""
+        script = r"""
+const origLog = console.log;
+console.log = () => {};
+console.warn = () => {};
+
+const countries = ['ENG', 'ESP', 'ITA', 'GER', 'FRA'];
+const euroTypes = new Set(['euroLeaguePhase', 'euroPlayoff', 'championsCup', 'europaCup', 'conferenceCup']);
+const results = [];
+
+for (const cc of countries) {
+  const d2Id = getCountryD2Definitions(cc)[0].id;
+  setupNewGame(d2Id);
+  const gs = gameState;
+  const pClub = getPlayerClub();
+  const cal = gs.calendar || [];
+
+  let visibleEuroSlots = 0;
+  let bgEuroSlots = 0;
+  for (const day of cal) {
+    if (!day) continue;
+    if (day.isCupMatchDay && euroTypes.has(day.cupCompType)) visibleEuroSlots++;
+    if (Array.isArray(day.backgroundEuroSlots)) bgEuroSlots += day.backgroundEuroSlots.length;
+  }
+
+  for (const day of cal) {
+    if (!day) continue;
+    gs.currentDayIndex = day.dayIndex;
+    if (Array.isArray(day.backgroundCupDraws) && day.backgroundCupDraws.length > 0) {
+      for (const draw of day.backgroundCupDraws) {
+        if (draw && draw.compType && draw.roundKey) {
+          processCupMatchDay(draw.compType, draw.roundKey);
+        }
+      }
+    }
+    if (Array.isArray(day.backgroundEuroSlots) && day.backgroundEuroSlots.length > 0) {
+      for (const es of day.backgroundEuroSlots) {
+        if (!es) continue;
+        if (es.cupCompType === 'euroLeaguePhase') {
+          advanceEuroLeaguePhase(es.euroMd);
+        } else if (es.cupCompType === 'euroPlayoff') {
+          advanceEuroPlayoffRound(es.cupLeg || null);
+        } else if (es.cupCompType && es.cupRoundKey) {
+          processCupMatchDay(es.cupCompType, es.cupRoundKey, false, es.cupLeg || null);
+        }
+      }
+    }
+    if (!day.isCupMatchDay || day.played) continue;
+    if (day.cupCompType === 'preseasonCup') { day.played = true; continue; }
+    if (day.cupCompType === 'euroLeaguePhase' || day.euroMd) {
+      advanceEuroLeaguePhase(day.euroMd || 1);
+      day.played = true;
+      continue;
+    }
+    if (day.cupCompType === 'euroPlayoff') {
+      advanceEuroPlayoffRound(day.cupLeg || null);
+      day.played = true;
+      continue;
+    }
+    if (day.cupCompType && day.cupRoundKey) {
+      const comp = gs.competitions && gs.competitions[day.cupCompType];
+      const matches = comp && comp.rounds && comp.rounds[day.cupRoundKey];
+      const pm = Array.isArray(matches) ? matches.find(m => m && (m.homeId === pClub.id || m.awayId === pClub.id)) : null;
+      if (pm && !pm.played) {
+        const isHome = pm.homeId === pClub.id;
+        finalizeCupMatch(day.cupCompType, day.cupRoundKey, pm, true, isHome ? 2 : 0, isHome ? 0 : 2);
+      }
+      processCupMatchDay(day.cupCompType, day.cupRoundKey, false, day.cupLeg || null);
+      day.played = true;
+    }
+  }
+
+  const comps = gs.competitions || {};
+  results.push({
+    country: cc,
+    clubId: d2Id,
+    visibleEuroSlots,
+    bgEuroSlots,
+    totalEuroSlots: visibleEuroSlots + bgEuroSlots,
+    ectWinner: comps.championsCup && comps.championsCup.winner ? comps.championsCup.winner.id : null,
+    epcWinner: comps.europaCup && comps.europaCup.winner ? comps.europaCup.winner.id : null,
+    ecsWinner: comps.conferenceCup && comps.conferenceCup.winner ? comps.conferenceCup.winner.id : null,
+  });
+}
+
+console.log = origLog;
+console.log(JSON.stringify(results));
+"""
+        results = json.loads(run_vm_test(script).strip())
+        self.assertEqual(len(results), 5)
+        for row in results:
+            cc = row['country']
+            self.assertEqual(row['totalEuroSlots'], 17, f"{cc} D2 で欧州大会日程が欠落: {row}")
+            self.assertTrue(row['ectWinner'], f"{cc} D2 で ECT 優勝クラブが未確定: {row}")
+            self.assertTrue(row['epcWinner'], f"{cc} D2 で EPC 優勝クラブが未確定: {row}")
+            self.assertTrue(row['ecsWinner'], f"{cc} D2 で ECS 優勝クラブが未確定: {row}")
+
 
 if __name__ == '__main__':
     unittest.main()
