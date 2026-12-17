@@ -908,18 +908,24 @@ function getSavedGameSummary(slotId = null) {
     const d3Player = Array.isArray(d3Clubs) ? d3Clubs.find(c => c && c.isPlayer) : null;
     const d4Player = Array.isArray(d4Clubs) ? d4Clubs.find(c => c && c.isPlayer) : null;
     const playerClub = d1Player || d2Player || d3Player || d4Player || st.clubs[0];
+    const activeCC = String(st.activeCountry || (playerClub && playerClub.country) || 'ENG').toUpperCase();
     const pDiv = d4Player ? 'd4' : (d3Player ? 'd3' : (d2Player ? 'd2' : (d1Player ? 'd1' : (st.playerDivision || 'd1'))));
-    const divisionLabel = pDiv === 'd4' ? 'ENG-D4' : (pDiv === 'd3' ? 'ENG-D3' : (pDiv === 'd2' ? 'ENG-D2' : 'ENG-D1'));
+    const divisionLabel = typeof getDivisionCode === 'function'
+      ? getDivisionCode(pDiv, activeCC)
+      : `${activeCC}-${pDiv.toUpperCase()}`;
+    const divMetaSaved = typeof getDivisionMeta === 'function' ? getDivisionMeta(pDiv, activeCC) : null;
+    const fallbackTotalWeeks = (divMetaSaved && divMetaSaved.totalRounds) || (pDiv !== 'd1' ? 46 : 38);
     const clubName = playerClub ? playerClub.name : 'チェルシー B';
     const clubId = playerClub ? playerClub.id : (st.selectedClubId || 'london_fc');
     const gmName = st.gmName || 'L. Vance';
     const season = st.season || 1;
-    const week = Math.min(st.totalWeeks || (pDiv !== 'd1' ? 46 : 38), (st.currentWeek || 0) + (st.isSeasonOver ? 0 : 1));
+    const week = Math.min(st.totalWeeks || fallbackTotalWeeks, (st.currentWeek || 0) + (st.isSeasonOver ? 0 : 1));
     const weekLabel = st.isSeasonOver ? 'オフシーズン' : `第${week}節`;
     const funds = playerClub && typeof playerClub.funds === 'number' ? playerClub.funds : null;
     const savedAt = parsed.savedAt || 0;
     return {
       slotId: id,
+      activeCountry: activeCC,
       clubId,
       clubName,
       clubObj: playerClub || null,
@@ -1807,7 +1813,7 @@ function renderSaveSlotsList(mode = _saveSlotsModalMode) {
     const emblem = (typeof getClubEmblemSvg === 'function' && summary.clubObj)
       ? getClubEmblemSvg(summary.clubObj, 24, 'save-slot-emblem')
       : '';
-    const fundsText = (summary.funds !== null && typeof formatMoney === 'function') ? formatMoney(summary.funds) : '-';
+    const fundsText = (summary.funds !== null && typeof formatMoney === 'function') ? formatMoney(summary.funds, summary.activeCountry || null) : '-';
     const actionsHtml = currentMode === 'new'
       ? `
           <button type="button" class="btn btn-secondary btn-xs" data-slot-new="${slotId}">上書きして新規</button>
@@ -1824,7 +1830,7 @@ function renderSaveSlotsList(mode = _saveSlotsModalMode) {
             <strong class="save-slot-num mono">SLOT ${slotId}</strong>
             ${emblem}
             <strong class="save-slot-club">${esc(summary.clubName)}</strong>
-            <span class="save-slot-div mono ${summary.divisionLabel === 'ENG-D2' ? 'accent-gold' : 'accent-green'}">${esc(summary.divisionLabel)}</span>
+            <span class="save-slot-div mono ${String(summary.divisionLabel || '').endsWith('-D2') ? 'accent-gold' : 'accent-green'}">${esc(summary.divisionLabel)}</span>
             ${activeText}
           </div>
           <span class="save-slot-time mono">${fmtTime(summary.savedAt)}</span>
