@@ -18864,7 +18864,13 @@ function renderGmDuties() {
   const recommendedCount = duties.filter(d => d && d.level === 'recommended').length;
   const countBadgeEl = document.getElementById('gm-tasks-count-badge');
   if (countBadgeEl) {
-    countBadgeEl.textContent = criticalCount > 0 ? `重要${criticalCount} / 全${duties.length}件` : `${duties.length}件`;
+    if (criticalCount > 0) {
+      countBadgeEl.innerHTML = `<span class="acc-count-emphasis is-critical">重要${criticalCount}</span> / 全${duties.length}件`;
+    } else if (recommendedCount > 0) {
+      countBadgeEl.innerHTML = `<span class="acc-count-emphasis is-recommended">${duties.length}件</span>`;
+    } else {
+      countBadgeEl.textContent = `${duties.length}件`;
+    }
     countBadgeEl.classList.toggle('is-critical', criticalCount > 0);
     countBadgeEl.classList.toggle('is-recommended', criticalCount === 0 && recommendedCount > 0);
   }
@@ -37381,7 +37387,11 @@ function renderOfficeCommPanel() {
   if (commPanelEl) commPanelEl.classList.toggle('is-collapsed', isClubFeedCollapsed);
   if (commToggleBtn) commToggleBtn.setAttribute('aria-expanded', isClubFeedCollapsed ? 'false' : 'true');
   if (commCollapsedMeta) {
-    commCollapsedMeta.textContent = unreadCount > 0 ? `未読 ${unreadCount}件` : '未読 0';
+    if (unreadCount > 0) {
+      commCollapsedMeta.innerHTML = `未読 <span class="acc-count-emphasis is-unread">${unreadCount}件</span>`;
+    } else {
+      commCollapsedMeta.textContent = '未読 0';
+    }
     commCollapsedMeta.classList.toggle('is-unread', unreadCount > 0);
     commCollapsedMeta.classList.remove('hidden');
   }

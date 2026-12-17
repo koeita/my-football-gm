@@ -38175,15 +38175,15 @@ body::-webkit-scrollbar,
   height: 15px;
   border-radius: 2px;
   flex-shrink: 0;
-  background: #e2e8f0;
+  background: var(--text-main);
 }
 
 .acc-accent-bar.is-desk {
-  background: #f59e0b;
+  background: var(--accent-gold);
 }
 
 .acc-accent-bar.is-feed {
-  background: #2ecc71;
+  background: var(--accent-green);
 }
 
 .acc-title-group .gm-desk-title,
@@ -38213,12 +38213,13 @@ body::-webkit-scrollbar,
 .acc-count-pill,
 .gm-desk-panel .gm-tasks-count-badge.acc-count-pill {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px 8px !important;
-  border-radius: 999px !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  background: #24282c !important;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 3px;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  border: none !important;
+  background: transparent !important;
   color: var(--text-muted) !important;
   font-size: 11px !important;
   font-weight: 700 !important;
@@ -38228,24 +38229,19 @@ body::-webkit-scrollbar,
   flex-shrink: 0;
 }
 
-.acc-count-pill.is-critical,
-.gm-desk-panel .gm-tasks-count-badge.acc-count-pill.is-critical {
-  background: rgba(231, 76, 60, 0.14) !important;
-  border-color: rgba(231, 76, 60, 0.35) !important;
-  color: #f87171 !important;
+.acc-count-emphasis.is-critical {
+  color: var(--danger-red);
+  font-weight: 800;
 }
 
-.acc-count-pill.is-recommended,
-.gm-desk-panel .gm-tasks-count-badge.acc-count-pill.is-recommended {
-  background: rgba(245, 158, 11, 0.14) !important;
-  border-color: rgba(245, 158, 11, 0.35) !important;
-  color: #fbbf24 !important;
+.acc-count-emphasis.is-recommended {
+  color: var(--accent-gold);
+  font-weight: 800;
 }
 
-.acc-count-pill.is-unread {
-  background: rgba(46, 204, 113, 0.14) !important;
-  border-color: rgba(46, 204, 113, 0.32) !important;
-  color: #2ecc71 !important;
+.acc-count-emphasis.is-unread {
+  color: var(--accent-green);
+  font-weight: 800;
 }
 
 /* 開閉アイコン統一：展開時＝上向き(^ 180deg)、折りたたみ時＝下向き(v 0deg) */
@@ -38273,7 +38269,7 @@ body::-webkit-scrollbar,
   font-size: 12px;
   font-weight: 500;
   line-height: 1.4;
-  color: #8a94a0;
+  color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
