@@ -452,10 +452,10 @@ function getAllBigFiveClubs() {
 // ==========================================
 // 2. 高速ダイジェスト試合エンジン（simQuickMatch）
 // ==========================================
-function prepareClubLineupForQuickMatch(club, compCategory = 'league') {
+function prepareClubLineupForQuickMatch(club, compCategory = 'league', matchContext = null) {
   if (!club || club.isPlayer) return;
   if (Array.isArray(club.players) && club.players.length >= 11 && typeof optimizeClubStarters === 'function') {
-    optimizeClubStarters(club, compCategory);
+    optimizeClubStarters(club, compCategory, matchContext);
   }
   if (isForeignEuroClub(club) && Array.isArray(club.players) && club.players.length >= 11 && typeof applyForeignEuroMatchFatigueBaseline === 'function') {
     const starters = club.players.filter(p => p && p.isStarter && !p.isRetired);
@@ -843,9 +843,9 @@ function simulatePenaltyShootout(homeClub, awayClub) {
   };
 }
 
-function simQuickMatch(homeClub, awayClub, compCategory = 'league', isKnockout = false) {
-  prepareClubLineupForQuickMatch(homeClub, compCategory);
-  prepareClubLineupForQuickMatch(awayClub, compCategory);
+function simQuickMatch(homeClub, awayClub, compCategory = 'league', isKnockout = false, matchContext = null) {
+  prepareClubLineupForQuickMatch(homeClub, compCategory, matchContext);
+  prepareClubLineupForQuickMatch(awayClub, compCategory, matchContext);
 
   const homeBonus = isKnockout ? 1.0 : 2.5;
   const hp = getClubMatchPowerForSim(homeClub) + homeBonus;
@@ -869,7 +869,7 @@ function simKnockoutMatch(homeClub, awayClub, compCategory = 'domesticCup', opti
   const extraTimeEnabled = typeof options.extraTimeEnabled === 'boolean' ? options.extraTimeEnabled : rules.extraTime;
   const isNeutral = roundKey === 'FINAL' && compCategory !== 'preseasonCup';
 
-  const result = simQuickMatch(homeClub, awayClub, compCategory, isNeutral);
+  const result = simQuickMatch(homeClub, awayClub, compCategory, isNeutral, { roundKey });
   const ftHomeScore = result.homeScore;
   const ftAwayScore = result.awayScore;
   let homeScore = ftHomeScore;
@@ -2476,7 +2476,7 @@ function advanceEuroLeaguePhase(md) {
         playerMatch = m;
         playerComp = comp;
       } else {
-        const res = simQuickMatch(m.homeClub, m.awayClub, ek);
+        const res = simQuickMatch(m.homeClub, m.awayClub, ek, false, { roundKey: 'LP', euroMd: md });
         m.homeScore = res.homeScore;
         m.awayScore = res.awayScore;
         m.played = true;
