@@ -51,12 +51,9 @@ class TestPhase1DramaAndSnsFeatures(unittest.TestCase):
         self.assertIn('matchday-special-banner', self.main_js)
 
     def test_3_gm_mobile_comm_panel_dom_and_3_tabs(self):
-        """本部通信パネルがスマホ風3タブ（メッセージ・ニュース・SNS）構成であること"""
+        """クラブ通信パネルがフラットダークパネル3タブ（受信箱・ニュース・SNS）構成であること"""
         for elem_id in [
             'office-comm-panel',
-            'comm-phone-statusbar',
-            'comm-phone-carrier',
-            'comm-phone-date',
             'office-comm-tab-messages',
             'office-comm-tab-news',
             'office-comm-tab-sns',
@@ -67,6 +64,8 @@ class TestPhase1DramaAndSnsFeatures(unittest.TestCase):
             'office-sns-list',
         ]:
             self.assertIn(f'id="{elem_id}"', self.html)
+        for removed_phone_id in ['comm-phone-statusbar', 'comm-phone-carrier', 'comm-phone-date', 'comm-phone-homebar']:
+            self.assertNotIn(f'id="{removed_phone_id}"', self.html)
 
         for func in [
             'function addSnsPost(',
@@ -85,7 +84,7 @@ class TestPhase1DramaAndSnsFeatures(unittest.TestCase):
         self.assertIn('Array.isArray(gameState.snsFeed)', self.storage_js)
 
         for cls in [
-            '.comm-phone-statusbar',
+            '.office-comm-panel.club-feed-panel',
             '.office-sns-list',
             '.sns-post-row',
             '.sns-like-btn',
@@ -178,24 +177,19 @@ class TestPhase1DramaAndSnsFeatures(unittest.TestCase):
         self.assertIn("'deadline_window_closed'", self.main_js)
 
     def test_9_iphone_fullscreen_and_sns_account_avatars(self):
-        """iPhone風筐体UI（最下部で全体収容）とSNS個別アカウントアイコン・サポーター増量を検証"""
+        """擬似スマホ枠撤去・クラブ通信フラットパネル・均等5タブナビ・SNS個別アカウントアイコンを検証"""
         self.assertGreaterEqual(self.data_js.count("handle: '@"), 28)
-        for id_name in ['comm-phone-statusbar', 'comm-phone-time', 'comm-phone-homebar']:
-            self.assertIn(f'id="{id_name}"', self.html)
-        for removed_id in ['btn-phone-fullscreen', 'comm-phone-backdrop']:
+        for removed_id in ['comm-phone-statusbar', 'comm-phone-time', 'comm-phone-homebar', 'btn-phone-fullscreen', 'comm-phone-backdrop']:
             self.assertNotIn(f'id="{removed_id}"', self.html)
-        self.assertIn('comm-phone-island', self.html)
-        self.assertIn('comm-phone-battery-pill', self.html)
-        self.assertNotIn('.is-phone-fullscreen', self.css)
-        self.assertNotIn('setCommPhoneFullscreen', self.main_js)
-        for cls in ['.comm-phone-island', '.comm-phone-battery-pill', '.office-comm-panel.gm-phone-shell', '.comm-phone-viewport', '.btn-phone-back', '.sns-avatar-svg', '.sns-media-icon-svg', '.sns-verified-badge']:
+        self.assertNotIn('gm-phone-shell', self.html)
+        self.assertNotIn('tab-office-circle', self.html)
+        for tab_lbl in ['大会', 'スカッド', 'ホーム', 'クラブ', '移籍']:
+            self.assertIn(f'<span class="tab-label-mob">{tab_lbl}</span>', self.html)
+        self.assertIn('class="office-comm-panel club-feed-panel"', self.html)
+        self.assertIn('id="comm-detail-sheet-overlay"', self.html)
+        self.assertIn('class="btn-phone-back mono"', self.html)
+        for cls in ['.office-comm-panel.club-feed-panel', '.club-feed-head', '.gm-desk-panel', '.secretary-briefing-strip', '.btn-phone-back', '.sns-avatar-svg', '.sns-media-icon-svg', '.sns-verified-badge']:
             self.assertIn(cls, self.css)
-        panel_start = self.html.index('id="office-comm-panel"')
-        panel_end = self.html.index('</section>', panel_start)
-        panel_block = self.html[panel_start:panel_end]
-        self.assertIn('comm-phone-viewport', panel_block)
-        self.assertIn('id="comm-detail-sheet-overlay"', panel_block)
-        self.assertIn('class="btn-phone-back mono"', panel_block)
         for fn in ['function buildSnsFanPixelAvatarSvg(', 'function buildSnsMediaIconSvg(', 'function buildSnsAccountAvatarHtml(']:
             self.assertIn(fn, self.main_js)
 
