@@ -520,7 +520,11 @@ function generateSeasonCalendar(seasonYear, seasonSchedule, totalRounds = null) 
     });
     if (typeof gameState !== 'undefined' && gameState) {
       gameState._plannedCupSlots = plan.cupSlots;
+      gameState._plannedEarlyCupSlots = plan.earlyCupSlots || [];
+      gameState._plannedEftSlots = plan.eftSlots || [];
       gameState._plannedEuroCompKey = playerEuroCompKey;
+      gameState._plannedSeasonYear = seasonYear;
+      gameState._plannedCountryCode = plan.countryCode || (typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG');
       gameState.calendarVersion = plan.version || 2;
     }
   }
@@ -10127,7 +10131,7 @@ function getClubRealisticMaxTransferFee(club) {
     return clamp(midCap, 12000, 45000);
   }
   const topCap = Math.round(Math.max(club.transferBudget || 45000, 35000) * 1.35);
-  return clamp(topCap, 35000, 120000);
+  return clamp(topCap, 35000, 180000);
 }
 
 function canClubRealisticallyBidForPlayer(club, target, estimatedFee) {
@@ -10157,7 +10161,7 @@ function canClubRealisticallyBidForPlayer(club, target, estimatedFee) {
 
 function formatForeignClubCountryLabel(countryCode) {
   const map = {
-    ESP: 'スペイン', ITA: 'イタリア', GER: 'ドイツ', FRA: 'フランス',
+    ENG: 'イングランド', ESP: 'スペイン', ITA: 'イタリア', GER: 'ドイツ', FRA: 'フランス',
     POR: 'ポルトガル', NED: 'オランダ', BEL: 'ベルギー', SCO: 'スコットランド',
     TUR: 'トルコ', AUT: 'オーストリア', SUI: 'スイス', GRE: 'ギリシャ',
     DEN: 'デンマーク', CZE: 'チェコ', NOR: 'ノルウェー', SWE: 'スウェーデン',
@@ -10174,9 +10178,9 @@ function getForeignClubRealisticMaxTransferFee(clubDef) {
   const bp = typeof getCalibratedForeignClubPower === 'function'
     ? getCalibratedForeignClubPower(clubDef)
     : Number((clubDef && clubDef.basePower) || 65);
-  if (bp >= 77) return 120000;
-  if (bp >= 73) return 85000;
-  if (bp >= 70) return 55000;
+  if (bp >= 77) return 180000;
+  if (bp >= 73) return 125000;
+  if (bp >= 70) return 75000;
   if (bp >= 67) return 32000;
   if (bp >= 64) return 16000;
   if (bp >= 61) return 8500;
@@ -10255,7 +10259,7 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
 
   const baseValue = calculateTransferFee(target);
   let offerFee = Math.round((marketVal * multiplier) / 100) * 100;
-  offerFee = clamp(offerFee, 300, 120000);
+  offerFee = clamp(offerFee, 300, 180000);
 
   let buyerClubName = '';
   let buyerClubCountry = (typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig().name : 'イングランド');

@@ -2125,7 +2125,7 @@ function injectCupMatchesIntoCalendar() {
 
   const activeCountry = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
   if (typeof planSeasonSlots === 'function') {
-    const needReplan = !plannedCupSlots || !plannedEarlyCupSlots || !plannedEftSlots || (canResyncLeague && (gameState._plannedEuroCompKey !== playerEuroCompKey || gameState._plannedPlayerDiv !== playerDiv || gameState._plannedPlayerHasEuro !== playerHasEuro || gameState._plannedCountryCode !== activeCountry));
+    const needReplan = !plannedCupSlots || !plannedEarlyCupSlots || !plannedEftSlots || gameState._plannedSeasonYear !== seasonYear || (canResyncLeague && (gameState._plannedEuroCompKey !== playerEuroCompKey || gameState._plannedPlayerDiv !== playerDiv || gameState._plannedPlayerHasEuro !== playerHasEuro || gameState._plannedCountryCode !== activeCountry));
     if (needReplan) {
       const plan = planSeasonSlots(seasonYear, targetRounds, { countryCode: activeCountry, playerEuroCompKey, playerDivision: playerDiv, playerHasEuro });
       plannedCupSlots = plan.cupSlots;
@@ -2138,6 +2138,7 @@ function injectCupMatchesIntoCalendar() {
       gameState._plannedPlayerDiv = playerDiv;
       gameState._plannedPlayerHasEuro = playerHasEuro;
       gameState._plannedCountryCode = activeCountry;
+      gameState._plannedSeasonYear = seasonYear;
 
       // プレイヤーの欧州大会（例: EPC/ECSの木曜開催）に合わせて週末リーグ日程を未消化時のみ再同期
       if (canResyncLeague && Array.isArray(gameState.schedule)) {
@@ -3720,7 +3721,8 @@ function processPromotionAndRelegation() {
     });
   };
 
-  configurePromoted(d2Pro, 'd1', 17, '17位以内（残留）');
+  const d1StayTarget = useRelegationPlayoff ? 15 : 17;
+  configurePromoted(d2Pro, 'd1', d1StayTarget, `${d1StayTarget}位以内（残留）`);
   configurePromoted(d3Pro, 'd2', 21, '21位以内（D2残留）');
   configurePromoted(d4Pro, 'd3', 20, '20位以内（D3残留）');
 

@@ -151,7 +151,7 @@ const SecretaryDialogue = (() => {
           pages: pickByTone(sec, {
             active: [
  `1月1日、冬の移籍ウィンドウが開幕しました！監督からは後半戦を戦い抜くための「${posLabel}」補強要望と推薦リストが届いています。`,
- `冬の市場は1月末までの1か月限定です。さらに1月からは、他クラブで契約残り1年を切った選手に「移籍金£0での来季事前合意」を打診できるようになるので要チェックですよ！`
+ `冬の市場は1月末までの1か月限定です。さらに1月からは、他クラブで契約残り1年を切った選手に「移籍金ゼロでの来季事前合意」を打診できるようになるので要チェックですよ！`
             ],
             calm: [
  `1月1日より冬の移籍市場が開幕しました。後半戦の過密日程と目標順位達成に向け、監督より「${posLabel}」に関する補強要請が提出されています。`,
@@ -159,7 +159,7 @@ const SecretaryDialogue = (() => {
             ],
             polite: [
  `1月1日より冬の移籍ウィンドウが開幕いたしました。監督から後半戦へ向けた「${posLabel}」の補強要望書と推薦選手リストが届いております。`,
- `冬の市場は1月末までと期間が短くなっております。あわせて来季以降の移籍金£0加入を狙える「事前合意」も解禁されておりますので、あわせてご検討くださいませ。`
+ `冬の市場は1月末までと期間が短くなっております。あわせて来季以降の移籍金ゼロ加入を狙える「事前合意」も解禁されておりますので、あわせてご検討くださいませ。`
             ]
           })
         };
@@ -383,11 +383,11 @@ const SecretaryDialogue = (() => {
           pages: pickByTone(sec, {
             active: [
  `GM、注意報です！${namesText} など計 ${count}名 の契約残りが1年を切っています。`,
- `このまま更新しないと、1月以降は他クラブと移籍金£0での来季事前合意を許したり、シーズン末に無償退団されたりして大損になります。今のうちに契約延長の交渉を始めましょう！`
+ `このまま更新しないと、1月以降は他クラブと移籍金ゼロでの来季事前合意を許したり、シーズン末に無償退団されたりして大損になります。今のうちに契約延長の交渉を始めましょう！`
             ],
             calm: [
  `契約管理上の懸念事項です。${namesText} を含む ${count}名 の登録選手が契約最終年に入っています。`,
- `£0での無償流出および冬ウィンドウ以降の他クラブとの事前合意を防ぐため、戦力として残す選手は早期の契約更新、構想外なら売却での資金回収をご判断ください。`
+ `無償流出および冬ウィンドウ以降の他クラブとの事前合意を防ぐため、戦力として残す選手は早期の契約更新、構想外なら売却での資金回収をご判断ください。`
             ],
             polite: [
  `GM、契約期間に関する大切なご報告でございます。${namesText} を含む計 ${count}名 の契約残りが1年となっております。`,
@@ -428,7 +428,7 @@ const SecretaryDialogue = (() => {
 
  case 'offseason_guide': {
         const rank = ctx.rank || 1;
- const divLabel = ctx.divLabel || 'ENG-D1';
+ const divLabel = ctx.divLabel || (typeof getDivisionCode === 'function' ? getDivisionCode('d1') : 'ENG-D1');
  const jsonHit = tryPickJsonPages('offseason_guide', { rank, divLabel }, sec);
         if (jsonHit) return jsonHit;
         return {
@@ -725,7 +725,7 @@ const SecretaryDialogue = (() => {
  const sevLabel = ctx.severityLabel || '中傷';
  const normalDur = ctx.normalDurText || '数週間';
  const fastDur = ctx.fastDurText || '短縮見込み';
- const costTxt = ctx.medicalCostText || '£400k';
+ const costTxt = ctx.medicalCostText || `${typeof getCurrencySymbol === 'function' ? getCurrencySymbol() : '£'}400k`;
         const grade = Number(ctx.grade || 2);
  const sourceLabel = ctx.sourceLabel || '公式戦';
  const injKey = grade >= 4 ? 'player_injury_grade4' : (grade === 3 ? 'player_injury_grade3' : 'player_injury_grade2');
@@ -797,7 +797,7 @@ const SecretaryDialogue = (() => {
 
  case 'sponsor_signed': {
         const signedCount = ctx.signedCount || 1;
- const annualText = ctx.annualText || '£0';
+ const annualText = ctx.annualText || `${typeof getCurrencySymbol === 'function' ? getCurrencySymbol() : '£'}0`;
  const bonusClause = ctx.bonusClause || '';
  const jsonHit = tryPickJsonPages('sponsor_signed', { signedCount, annualText, bonusClause }, sec);
         if (jsonHit) return jsonHit;
@@ -814,8 +814,9 @@ const SecretaryDialogue = (() => {
  const stadiumName = ctx.stadiumName || '本拠地スタジアム';
  const capacityText = ctx.capacityText || '10,000席';
  const attendanceText = ctx.attendanceText || '8,000人';
- const netText = ctx.netText || '+£0';
- const costText = ctx.costText || '£0';
+ const _symFin = typeof getCurrencySymbol === 'function' ? getCurrencySymbol() : '£';
+  const netText = ctx.netText || `+${_symFin}0`;
+ const costText = ctx.costText || `${_symFin}0`;
         const isNewStadium = Boolean(ctx.isNewStadium);
  const jsonKey = isNewStadium ? 'commercial_confirmed_new_stadium' : 'commercial_confirmed';
         const jsonHit = tryPickJsonPages(jsonKey, { stadiumName, capacityText, attendanceText, netText, costText }, sec);
