@@ -788,7 +788,7 @@ console.log(JSON.stringify({
         self.assertNotIn("badge: '人事'", duties_block)
         self.assertNotIn("badge: '進退'", duties_block)
         self.assertNotIn("badge: '要注意'", duties_block)
-        self.assertIn('getGmDutyCategoryTag(d.action)', duties_block)
+        self.assertIn('getGmDutyCategoryTag(d)', duties_block)
 
 
 if __name__ == '__main__':

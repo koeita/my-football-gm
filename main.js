@@ -2751,8 +2751,11 @@ function renderWeeklySchedule() {
       const oppCode = getClubShortCode(oppClub);
       const compBadge = matchInfo.compCode ? `${matchInfo.compCode} ` : '';
       const badgeCls = matchInfo.compCode ? `badge-comp-${matchInfo.compCode.toLowerCase()}` : '';
-      const oppEmblem = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(oppClub, 15, 'weekly-opp-emblem') : '';
-      eventHtml = `<span class="day-event-badge day-event-match ${badgeCls}">${oppEmblem}<span class="day-event-match-text">${compBadge}vs ${oppCode} (${isHome ? 'H' : 'A'})</span></span>`;
+      const oppEmblem = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(oppClub, 14, 'weekly-opp-emblem') : '';
+      const venueTag = isHome ? 'H' : 'A';
+      const compactMatchText = compBadge ? `${compBadge}${oppCode} (${venueTag})` : `vs ${oppCode} (${venueTag})`;
+      const fullMatchTitle = `${matchInfo.title || compBadge.trim()} vs ${oppClub.name || oppCode} (${venueTag})`;
+      eventHtml = `<span class="day-event-badge day-event-match ${badgeCls}" title="${escapeCommHtml(fullMatchTitle)}">${oppEmblem}<span class="day-event-match-text">${compactMatchText}</span></span>`;
     } else if ((gameState.calendarVersion >= 2 && day.isIntlBreak) || (gameState.calendarVersion < 2 && (day.isIntlBreak || (day.month === 9 && day.day >= 4 && day.day <= 8) || (day.month === 10 && day.day >= 9 && day.day <= 13) || (day.month === 11 && day.day >= 13 && day.day <= 17) || (day.month === 3 && day.day >= 19 && day.day <= 24)))) {
       eventHtml = `<span class="day-event-badge day-event-intl">代表ウィーク</span>`;
     } else if (day.tournamentDay && day.tournamentCode) {
@@ -18827,16 +18830,29 @@ function renderGmDuties() {
   const levels = duties.map(d => d.level);
   window._lastGmDutySummary = { count: duties.length, levels };
 
-  const getGmDutyCategoryTag = (action) => {
-    const a = String(action || '');
+  const getGmDutyCategoryTag = (duty) => {
+    const a = String((duty && duty.action) || '');
+    const ttl = String((duty && duty.title) || '');
+    if (a === 'goto-pitch') {
+      if (ttl.includes('vs ') || /第\d+節/.test(ttl)) return 'MATCH';
+      if (ttl.includes('負傷')) return 'SQUAD';
+      if (ttl.includes('監督信頼')) return 'STAFF';
+      return 'TACTICS';
+    }
+    if (a === 'goto-roster-table') {
+      if (ttl.includes('赤字') || ttl.includes('人件費')) return 'FINANCE';
+      if (ttl.includes('契約')) return 'CONTRACT';
+      return 'SQUAD';
+    }
     if (a.includes('mega-offer') || a.includes('offer')) return 'OFFER';
     if (a.includes('sponsor')) return 'SPONSOR';
     if (a.includes('commercial')) return 'COMMERCIAL';
-    if (a.includes('staff') || a.includes('manager-renewal')) return 'STAFF';
+    if (a.includes('staff') || a.includes('manager-renewal') || a.includes('coach-renewal')) return 'STAFF';
     if (a.includes('youth')) return 'YOUTH';
-    if (a.includes('proposal') || a.includes('tactics') || a.includes('board')) return 'TACTICS';
-    if (a.includes('contract') || a.includes('renewal')) return 'CONTRACT';
+    if (a.includes('proposal') || a.includes('consultation') || a.includes('tactics') || a.includes('board')) return 'TACTICS';
+    if (a.includes('contract') || a.includes('renewal') || a.includes('retirement')) return 'CONTRACT';
     if (a.includes('market') || a.includes('scout')) return 'SCOUT';
+    if (a.includes('next-season')) return 'SEASON';
     if (a.includes('identity') || a.includes('facility')) return 'CLUB';
     if (a.includes('finance') || a.includes('restart')) return 'FINANCE';
     if (a.includes('roster') || a.includes('injury') || a.includes('squad')) return 'SQUAD';
@@ -18853,7 +18869,12 @@ function renderGmDuties() {
     barsEl.innerHTML = buildGmDutyBarsHtml(levels);
   }
 
-  gameState.gmTasksCollapsed = false;
+  const isCollapsed = Boolean(gameState.gmTasksCollapsed);
+  const deskPanelEl = document.getElementById('gm-tasks-panel');
+  const toggleBtnEl = document.getElementById('btn-toggle-gm-tasks');
+  if (deskPanelEl) deskPanelEl.classList.toggle('is-collapsed', isCollapsed);
+  if (toggleBtnEl) toggleBtnEl.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+
   const miniSummaryEl = document.getElementById('gm-tasks-mini-summary');
   if (miniSummaryEl) {
     miniSummaryEl.classList.add('hidden');
@@ -18861,7 +18882,7 @@ function renderGmDuties() {
   }
 
   const isLocked = gameState.isGameOver || gameState.isSimulating;
-  if (duties.length === 0) {
+  if (isCollapsed || duties.length === 0) {
     listEl.classList.add('hidden');
     listEl.innerHTML = '';
     return;
@@ -18869,7 +18890,7 @@ function renderGmDuties() {
   listEl.classList.remove('hidden');
   listEl.innerHTML = duties.map(d => {
     const disabledRow = isLocked && d.action !== 'restart-game';
-    const catTag = getGmDutyCategoryTag(d.action);
+    const catTag = getGmDutyCategoryTag(d);
     const levelLabel = typeof getGmDutyBadgeLabel === 'function' ? getGmDutyBadgeLabel(d.level) : '';
     return `
       <div class="gm-task-card gm-desk-row duty-${d.level} ${disabledRow ? 'is-disabled' : ''}" role="button" tabindex="0" data-duty-action="${d.action}" aria-disabled="${disabledRow ? 'true' : 'false'}" title="${levelLabel}">
@@ -37338,6 +37359,22 @@ function renderOfficeCommPanel() {
   const unreadCount = msgs.filter(m => m && !m.read).length;
   const snsBadgeNum = activeTab === 'sns' ? snsPosts.length : (gameState.snsUnreadCount > 0 ? gameState.snsUnreadCount : snsPosts.length);
 
+  const commPanelEl = document.getElementById('office-comm-panel');
+  const commToggleBtn = document.getElementById('btn-toggle-club-feed');
+  const commCollapsedMeta = document.getElementById('club-feed-collapsed-meta');
+  const isClubFeedCollapsed = Boolean(gameState.clubFeedCollapsed);
+  if (commPanelEl) commPanelEl.classList.toggle('is-collapsed', isClubFeedCollapsed);
+  if (commToggleBtn) commToggleBtn.setAttribute('aria-expanded', isClubFeedCollapsed ? 'false' : 'true');
+  if (commCollapsedMeta) {
+    if (isClubFeedCollapsed && unreadCount > 0) {
+      commCollapsedMeta.textContent = `未読 ${unreadCount}件`;
+      commCollapsedMeta.classList.remove('hidden');
+    } else {
+      commCollapsedMeta.textContent = '';
+      commCollapsedMeta.classList.add('hidden');
+    }
+  }
+
   if (unreadBadgeEl) {
     unreadBadgeEl.textContent = `${unreadCount}`;
     unreadBadgeEl.classList.toggle('has-unread', unreadCount > 0);
@@ -37805,6 +37842,14 @@ function handleInboxMessageAction(actionType, payload) {
 }
 
 function initOfficeCommAndSecretaryEvents() {
+  const btnToggleClubFeed = document.getElementById('btn-toggle-club-feed');
+  if (btnToggleClubFeed) {
+    btnToggleClubFeed.addEventListener('click', () => {
+      gameState.clubFeedCollapsed = !gameState.clubFeedCollapsed;
+      renderOfficeCommPanel();
+    });
+  }
+
   const tabMessages = document.getElementById('office-comm-tab-messages');
   const tabNews = document.getElementById('office-comm-tab-news');
   const tabSns = document.getElementById('office-comm-tab-sns');

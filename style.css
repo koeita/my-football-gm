@@ -38098,3 +38098,92 @@ body::-webkit-scrollbar,
     max-height: 340px;
   }
 }
+
+
+/* ==========================================================================
+   週間スケジュール文字見切れ防止 ＆ 優先事項/クラブ通信 折りたたみUI
+   ========================================================================== */
+.day-card {
+  height: 68px;
+  min-height: 68px;
+  max-height: 68px;
+}
+
+.day-event-badge.day-event-match {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  padding: 1px 2px;
+}
+
+.day-event-match-text {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9.5px;
+  letter-spacing: -0.02em;
+}
+
+@media (max-width: 768px) {
+  .weekly-schedule-card,
+  .weekly-schedule-track .day-card {
+    flex: 0 0 118px !important;
+    min-width: 118px !important;
+    max-width: 118px !important;
+    height: 68px !important;
+    min-height: 68px !important;
+    max-height: 68px !important;
+    padding: 4px 5px !important;
+  }
+}
+
+.office-collapsible-header {
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 0 0 0 8px;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.office-collapsible-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.office-collapse-chevron {
+  color: var(--text-muted);
+  transition: transform 0.18s ease;
+  flex-shrink: 0;
+}
+
+.gm-tasks-panel.is-collapsed .office-collapse-chevron,
+.office-comm-panel.is-collapsed .office-collapse-chevron {
+  transform: rotate(-90deg);
+}
+
+.club-feed-collapsible {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.office-comm-panel.is-collapsed .club-feed-collapsible {
+  display: none !important;
+}
+
+.club-feed-collapsed-meta {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-green);
+  white-space: nowrap;
+}

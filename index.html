@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261218_0020">
+  <link rel="stylesheet" href="style.css?v=20261218_0035">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -351,15 +351,18 @@
         <div class="deadline-ticker-list hidden" id="deadline-ticker-list" role="region" aria-label="移籍最終日 LIVE 速報一覧"></div>
       </section>
 
-      <!-- ④ 優先事項（GM DESK：フラットリスト） -->
+      <!-- ④ 優先事項（GM DESK：折りたたみ対応フラットリスト） -->
       <section class="gm-tasks-panel gm-desk-panel" id="gm-tasks-panel" aria-label="優先事項">
-        <div class="gm-desk-header">
-          <div class="gm-desk-title-group">
-            <h2 class="gm-desk-title">優先事項</h2>
+        <button type="button" class="gm-desk-header office-collapsible-header" id="btn-toggle-gm-tasks" aria-expanded="true" aria-controls="gm-tasks-list">
+          <span class="gm-desk-title-group">
+            <span class="gm-desk-title">優先事項</span>
             <span class="gm-desk-en mono">GM DESK</span>
-          </div>
-          <span class="gm-tasks-count-badge mono" id="gm-tasks-count-badge">0件</span>
-        </div>
+          </span>
+          <span class="office-collapsible-right">
+            <span class="gm-tasks-count-badge mono" id="gm-tasks-count-badge">0件</span>
+            <svg class="office-collapse-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </span>
+        </button>
         <!-- 互換維持用（非表示） -->
         <div class="gm-tasks-mini-summary hidden" id="gm-tasks-mini-summary"></div>
         <div class="gm-tasks-grid gm-desk-list" id="gm-tasks-list">
@@ -367,12 +370,19 @@
         </div>
       </section>
 
-      <!-- ⑤ クラブ通信（CLUB FEED：受信箱 / ニュース / SNS フラットダークパネル） -->
+      <!-- ⑤ クラブ通信（CLUB FEED：折りたたみ対応フラットダークパネル） -->
       <section class="office-comm-panel club-feed-panel" id="office-comm-panel" aria-label="クラブ通信">
-        <div class="club-feed-head">
-          <h2 class="club-feed-title">クラブ通信</h2>
-          <span class="club-feed-en mono">CLUB FEED</span>
-        </div>
+        <button type="button" class="club-feed-head office-collapsible-header" id="btn-toggle-club-feed" aria-expanded="true" aria-controls="office-comm-collapsible-body">
+          <span class="gm-desk-title-group">
+            <span class="club-feed-title">クラブ通信</span>
+            <span class="club-feed-en mono">CLUB FEED</span>
+          </span>
+          <span class="office-collapsible-right">
+            <span class="club-feed-collapsed-meta mono hidden" id="club-feed-collapsed-meta"></span>
+            <svg class="office-collapse-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </span>
+        </button>
+        <div class="club-feed-collapsible" id="office-comm-collapsible-body">
         <div class="office-comm-header">
           <div class="office-comm-tabs" role="tablist">
             <button type="button" class="office-comm-tab active" data-comm-tab="messages" id="office-comm-tab-messages" role="tab" aria-selected="true">
@@ -427,6 +437,7 @@
           <div class="office-sns-list hidden" id="office-sns-list">
             <!-- JSでファンSNS・メディア投稿タイムラインを描画 -->
           </div>
+        </div>
         </div>
       </section>
 
@@ -2320,6 +2331,6 @@
   <script src="dialogue-loader.js?v=20261217_1545"></script>
   <script src="secretary-dialogue.js?v=20261217_1330"></script>
   <script src="stadium-3d.js?v=20261216_1050"></script>
-  <script src="main.js?v=20261218_0020"></script>
+  <script src="main.js?v=20261218_0035"></script>
 </body>
 </html>
