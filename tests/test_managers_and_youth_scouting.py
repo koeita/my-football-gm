@@ -73,7 +73,7 @@ class TestManagersAndYouthScouting(unittest.TestCase):
         self.assertIn('col-youth-ovr', self.html)
         self.assertIn('col-youth-wage', self.html)
         self.assertIn('POT: ${potRank}', self.main_js)
-        self.assertIn("const ypPot = yp.potential || yp.potentialGrade || 'B';", self.main_js)
+        self.assertIn("const pot = y.potential || y.potentialGrade || 'B';", self.main_js)
         self.assertNotIn('potentialMin}-${p.potentialMax', self.main_js)
         self.assertIn('function releaseYouthPlayer(', self.main_js)
         self.assertIn('btn-release-youth', self.main_js)

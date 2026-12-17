@@ -104,7 +104,7 @@ class TestProjectSyntaxAndStructure(unittest.TestCase):
         with open(self.main_js_path, 'r', encoding='utf-8') as f:
             js = storage_js + '\n' + f.read()
 
-        self.assertIn('overscroll-behavior-y: none', css, "style.css must have overscroll-behavior-y: none")
+        self.assertIn('overscroll-behavior-x: none', css, "style.css must have overscroll-behavior-x: none")
         self.assertIn('initReloadPrevention', js, "main.js must define and call initReloadPrevention")
         self.assertIn('beforeunload', js, "main.js must handle beforeunload to prevent accidental reload")
 
@@ -153,29 +153,24 @@ class TestProjectSyntaxAndStructure(unittest.TestCase):
         self.assertIn('#1a1d20', css)
 
     def test_tactical_board_half_court_svg(self):
-        """作戦ボードの白線SVGがオールコートではなくハーフコート仕様であること"""
+        """作戦ボードの白線レイヤーがハーフコート仕様で構成されていること"""
         with open(self.index_html_path, 'r', encoding='utf-8') as f:
             html = f.read()
 
         match = re.search(
-            r'<svg[^>]*class="pitch-lines-svg"[^>]*>([\s\S]*?)</svg>',
+            r'<div[^>]*class="cd-pitch-lines"[^>]*>([\s\S]*?)</div>',
             html
         )
-        self.assertIsNotNone(match, "pitch-lines-svg must exist in index.html")
-        svg_inner = match.group(1)
+        self.assertIsNotNone(match, "cd-pitch-lines must exist in index.html")
+        pitch_inner = match.group(1)
 
-        # オールコート特有の要素（中央ハーフウェイライン・フル円センターサークル・上側ペナルティエリア）がないこと
-        self.assertNotIn('y1="210"', svg_inner)
-        self.assertNotIn('cy="210"', svg_inner)
-        self.assertNotIn('y="14" width="270" height="72"', svg_inner)
-
-        # ハーフコート要素（上辺ハーフウェイライン・半円センターサークル・自陣ペナルティエリア・ゴール枠・コーナーアーク）が存在すること
-        self.assertIn('y="22" width="568" height="384"', svg_inner)
-        self.assertIn('d="M 232 22 A 68 68 0 0 0 368 22"', svg_inner)
-        self.assertIn('y="292" width="336" height="114"', svg_inner)
-        self.assertIn('y="366" width="152" height="40"', svg_inner)
-        self.assertIn('y="406" width="64" height="9"', svg_inner)
-        self.assertIn('d="M 241 292 A 68 68 0 0 1 359 292"', svg_inner)
+        # ハーフコート要素（ハーフウェイライン・センターサークル・ペナルティアーク・ペナルティボックス・ゴールボックス）が存在すること
+        self.assertIn('cd-pitch-halfway-line', pitch_inner)
+        self.assertIn('cd-pitch-center-circle', pitch_inner)
+        self.assertIn('cd-pitch-center-dot', pitch_inner)
+        self.assertIn('cd-pitch-pen-arc', pitch_inner)
+        self.assertIn('cd-pitch-pen-box', pitch_inner)
+        self.assertIn('cd-pitch-goal-box', pitch_inner)
 
     def test_club_select_categories_structure(self):
         """チーム選択モーダルの分類が目標・実力別の排他的4区分（6/4/6/4）で構成されていること"""

@@ -191,12 +191,19 @@ const COMPETITION_SHORT_LABELS = {
  * 大会キーまたは大会オブジェクトから略称ラベル（ENG-D1 / WCT / ECT 等）を解決する
  */
 function resolveCompetitionShortLabel(compKey, compObj = null) {
+  if (['d1', 'd2', 'd3', 'd4'].includes(compKey) && typeof getDivisionCode === 'function') {
+    return getDivisionCode(compKey);
+  }
+  if (compKey === 'nationalCup' && typeof getCountryLeagueConfig === 'function') {
+    const cfg = getCountryLeagueConfig();
+    if (cfg && cfg.domesticCupCode) return cfg.domesticCupCode;
+  }
   if (compKey && COMPETITION_SHORT_LABELS[compKey]) {
     return COMPETITION_SHORT_LABELS[compKey];
   }
   if (compObj && compObj.code) return String(compObj.code);
   if (compObj && compObj.name) return String(compObj.name);
-  return 'ENG-D1';
+  return typeof getDivisionCode === 'function' ? getDivisionCode('d1') : 'ENG-D1';
 }
 
 /**
@@ -229,12 +236,16 @@ function resolveMatchCompetitionMeta(matchData) {
   if (code === 'EFT' || title.includes('EFT') || title.includes('フットボール・トロフィー')) {
     return { compKey: 'leagueTrophy', compLabel: 'EFT' };
   }
-  if (code === 'N-CUP' || title.includes('N-CUP') || title.includes('ナショナル・カップ')) {
-    return { compKey: 'nationalCup', compLabel: 'N-CUP' };
+  const natCupCodes = ['N-CUP', 'S-CUP', 'I-CUP', 'G-CUP', 'F-CUP'];
+  const matchedNatCode = natCupCodes.find(nc => code === nc || title.includes(nc));
+  if (matchedNatCode || title.includes('ナショナル・カップ') || title.includes('スペイン・カップ') || title.includes('イタリア・カップ') || title.includes('ドイツ・カップ') || title.includes('フランス・カップ')) {
+    const resolvedNat = matchedNatCode || resolveCompetitionShortLabel('nationalCup');
+    return { compKey: 'nationalCup', compLabel: resolvedNat };
   }
-  if (title.includes('ENG-D4')) return { compKey: 'd4', compLabel: 'ENG-D4' };
-  if (title.includes('ENG-D3')) return { compKey: 'd3', compLabel: 'ENG-D3' };
-  if (title.includes('ENG-D2')) return { compKey: 'd2', compLabel: 'ENG-D2' };
+  const divMatch = title.match(/\b((?:ENG|ESP|ITA|GER|FRA)-D([1-4]))\b/i);
+  if (divMatch) {
+    return { compKey: `d${divMatch[2]}`, compLabel: divMatch[1].toUpperCase() };
+  }
   const playerDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
   return { compKey: playerDiv, compLabel: resolveCompetitionShortLabel(playerDiv) };
 }
@@ -1566,19 +1577,22 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
 
   let cupRoundTitle = '';
   const isEftComp = compType === 'leagueTrophy' || Boolean(comp && (comp.shortCode === 'EFT' || comp.isEftSeeded));
-  const is92DomCup = (compType === 'leagueCup' || compType === 'nationalCup') && Boolean(comp && comp.is92ClubSeeded);
+  const is64DomCup = compType === 'nationalCup' && Boolean(comp && (comp.is64ClubCup || (comp.rounds && Array.isArray(comp.rounds.R64))));
+  const is92DomCup = (compType === 'leagueCup' || compType === 'nationalCup') && !is64DomCup && Boolean(comp && comp.is92ClubSeeded);
   const isEuroCupComp = (compType === 'championsCup' || compType === 'europaCup' || compType === 'conferenceCup');
   const roundLabelMap = isEftComp
     ? { R1: '1回戦', R32: '2回戦', R16: '3回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
-    : (is92DomCup
-      ? { R1: '1回戦', R2: '2回戦', R3: '3回戦', R32: '4回戦', R16: '5回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
-      : (isEuroCupComp
-        ? { R16: '決勝T 1回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
-        : { R32: '1回戦', R16: '2回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }));
+    : (is64DomCup
+      ? { R64: '1回戦', R32: '2回戦', R16: '3回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
+      : (is92DomCup
+        ? { R1: '1回戦', R2: '2回戦', R3: '3回戦', R32: '4回戦', R16: '5回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
+        : (isEuroCupComp
+          ? { R16: '決勝T 1回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' }
+          : { R32: '1回戦', R16: '2回戦', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' })));
   if (roundLabelMap[roundKey]) {
     cupRoundTitle = roundLabelMap[roundKey];
   } else if (currentDay.cupLabel) {
-    cupRoundTitle = String(currentDay.cupLabel).replace(/^(?:L-CUP|N-CUP|EFT|ECT|EPC|ECS)\s+/, '').trim() || roundKey;
+    cupRoundTitle = String(currentDay.cupLabel).replace(/^(?:L-CUP|N-CUP|S-CUP|I-CUP|G-CUP|F-CUP|EFT|ECT|EPC|ECS)\s+/, '').trim() || roundKey;
   } else {
     cupRoundTitle = roundKey;
   }

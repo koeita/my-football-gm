@@ -4009,7 +4009,7 @@ function getSafeTransferBudget(club) {
   const estGuaranteedEndRev = estSponsorBase + estMinLeaguePrize;
 
   if (hasState && gameState.isSeasonOver) {
-    const totalMatches = effectiveDiv !== 'd1' ? 46 : 38;
+    const totalMatches = (divMeta && divMeta.totalRounds) || (effectiveDiv !== 'd1' ? 46 : 38);
     const halfMatches = Math.floor(totalMatches / 2);
     const estNextLeagueRev = halfMatches * estHomeGate + halfMatches * estAwayTv + estGuaranteedEndRev;
     const nextAnnualPayroll = weeklyPayroll * 52;
@@ -4021,7 +4021,8 @@ function getSafeTransferBudget(club) {
 
   const paidWeeks = clamp((hasState && gameState.paidPayrollWeeks) || 0, 0, 52);
   const remWeeks = Math.max(0, 52 - paidWeeks);
-  const totalWeeks = (hasState && gameState.totalWeeks) || (currentDiv !== 'd1' ? 46 : 38);
+  const curDivMeta = typeof getDivisionMeta === 'function' ? getDivisionMeta(currentDiv) : null;
+  const totalWeeks = (hasState && gameState.totalWeeks) || (curDivMeta && curDivMeta.totalRounds) || (currentDiv !== 'd1' ? 46 : 38);
   const remMatches = Math.max(0, totalWeeks - ((hasState && gameState.currentWeek) || 0));
   const remHome = Math.floor(remMatches / 2);
   const remAway = remMatches - remHome;

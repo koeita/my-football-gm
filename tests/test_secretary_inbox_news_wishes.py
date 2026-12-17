@@ -493,8 +493,8 @@ class TestSecretaryInboxNewsAndWishes(unittest.TestCase):
         self.assertIn('deadlineDayState: gameState.deadlineDayState || null,', self.storage_js)
         self.assertIn("if (gameState.deadlineDayState === undefined) gameState.deadlineDayState = null;", self.storage_js)
         # デッドラインデーの二重確率掛け算バグ修正（force=true呼び出し）
-        self.assertIn('triggerIncomingTransferOffer(true)', self.main_js)
-        self.assertIn('triggerLoanListingOffers(true)', self.main_js)
+        self.assertIn('triggerIncomingTransferOffer(true,', self.main_js)
+        self.assertIn('triggerLoanListingOffers(true,', self.main_js)
         # 監督相談承諾のスタメン入れ替えが監督一任モードでも次戦に反映されること
         self.assertIn('function applyPromisedNextMatchSwaps(', self.models_js)
         self.assertIn('applyPromisedNextMatchSwaps(club);', self.models_js)
@@ -730,6 +730,9 @@ const sandbox = {
   getClubDivision: () => 'd1',
   getDivisionCode: () => 'ENG-D1',
   getClubRealisticMaxTransferFee: () => 40000,
+  getForeignClubRealisticMaxTransferFee: () => 80000,
+  formatForeignClubCountryLabel: (cc) => cc || 'ESP',
+  pickForeignBuyerClubForOffer: () => null,
   buildOfferPlayerAvatarSnapshot: () => null,
   addDailyLog: () => {},
   addInboxMessage: () => {},

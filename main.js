@@ -74,7 +74,7 @@ function checkAndShowManagerTrustCrisis() {
         }
       },
       {
-        label: '双方合意で契約解除（違約金£0で退任）',
+        label: `双方合意で契約解除（違約金${getCurrencySymbol()}0で退任）`,
         className: 'btn btn-danger',
         onClick: () => {
           const oldName = mgr.name;
@@ -520,7 +520,11 @@ function generateSeasonCalendar(seasonYear, seasonSchedule, totalRounds = null) 
     });
     if (typeof gameState !== 'undefined' && gameState) {
       gameState._plannedCupSlots = plan.cupSlots;
+      gameState._plannedEarlyCupSlots = plan.earlyCupSlots || [];
+      gameState._plannedEftSlots = plan.eftSlots || [];
       gameState._plannedEuroCompKey = playerEuroCompKey;
+      gameState._plannedSeasonYear = seasonYear;
+      gameState._plannedCountryCode = plan.countryCode || (typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG');
       gameState.calendarVersion = plan.version || 2;
     }
   }
@@ -1392,7 +1396,7 @@ function openManagerRenewalDecisionModal() {
         </div>
         <div class="gm-report-next-bar">
           <span class="gm-report-next-label">週給 / 交代違約金</span>
-          <span class="gm-report-next-val mono">${escapeCommHtml(wageStr)} · 違約金 £0（満了）</span>
+          <span class="gm-report-next-val mono">${escapeCommHtml(wageStr)} · 違約金 ${getCurrencySymbol()}0（満了）</span>
         </div>
       </div>
     `,
@@ -1405,7 +1409,7 @@ function openManagerRenewalDecisionModal() {
         }
       },
       {
-        label: '新監督へ交代する（違約金£0）',
+        label: `新監督へ交代する（違約金${getCurrencySymbol()}0）`,
         className: 'btn btn-secondary',
         onClick: () => {
           if (typeof openManagerHireModal === 'function') openManagerHireModal();
@@ -1501,7 +1505,7 @@ function openCoachRenewalDecisionModal() {
         </div>
         <div class="gm-report-next-bar">
           <span class="gm-report-next-label">週給 / 交代違約金</span>
-          <span class="gm-report-next-val mono">${escapeCommHtml(wageStr)} · 違約金 £0（満了）</span>
+          <span class="gm-report-next-val mono">${escapeCommHtml(wageStr)} · 違約金 ${getCurrencySymbol()}0（満了）</span>
         </div>
       </div>
     `,
@@ -1521,7 +1525,7 @@ function openCoachRenewalDecisionModal() {
         }
       },
       {
-        label: '新コーチと交代する（違約金£0）',
+        label: `新コーチと交代する（違約金${getCurrencySymbol()}0）`,
         className: 'btn btn-secondary',
         onClick: () => {
           if (typeof openCoachHireModal === 'function') openCoachHireModal(target.category, target.slotIndex);
@@ -4528,7 +4532,7 @@ function triggerYouthAwakeningEvent() {
         onClick: () => handleAwakeningResult(true)
       },
       {
-        label: 'U-21で伸び伸びと育成を続ける（費用£0）',
+        label: `U-21で伸び伸びと育成を続ける（費用${getCurrencySymbol()}0）`,
         className: 'btn btn-secondary',
         onClick: () => handleAwakeningResult(false)
       }
@@ -5465,7 +5469,7 @@ function showSecretaryOnboardingBriefing(playerClub) {
       </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">担当秘書契約</span>
-        <span class="gm-modal-flat-val">1年契約 · 費用 £0 · 毎季開幕時に更新</span>
+        <span class="gm-modal-flat-val">1年契約 · 費用 ${getCurrencySymbol()}0 · 毎季開幕時に更新</span>
       </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">最優先業務 1</span>
@@ -5527,7 +5531,7 @@ function showSecretaryAnnualContractModal(playerClub, mgr, seasonWish = null) {
       </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">契約費用</span>
-        <span class="gm-modal-flat-val mono accent-green">£0</span>
+        <span class="gm-modal-flat-val mono accent-green">${getCurrencySymbol()}0</span>
       </div>
     </div>
   `;
@@ -6545,18 +6549,22 @@ function processSeasonEnd(isSkipped = false) {
     }
   }
   if (promoRelResult && promoRelResult.playoffs) {
-    const poOrder = [
-      { key: 'd2', code: 'ENG-D2' },
-      { key: 'd3', code: 'ENG-D3' },
-      { key: 'd4', code: 'ENG-D4' }
-    ];
+    const activeCfgPo = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig() : null;
+    const allowedPoDivs = (activeCfgPo && Array.isArray(activeCfgPo.divisions)) ? activeCfgPo.divisions.filter(d => d !== 'd1') : ['d2', 'd3', 'd4'];
     const poLines = [];
-    for (const item of poOrder) {
-      const po = promoRelResult.playoffs[item.key];
-      if (!po || !po.finalMatch || !po.winner) continue;
-      const fm = po.finalMatch;
-      const pkNote = fm.decidedByPk ? ' (PK)' : '';
-      poLines.push(`${item.code}: ${fm.homeName} ${fm.homeScore}-${fm.awayScore}${pkNote} ${fm.awayName} -> ${po.winner.name} 昇格`);
+    for (const dk of allowedPoDivs) {
+      const po = promoRelResult.playoffs[dk];
+      if (!po) continue;
+      const divCodePo = typeof getDivisionCode === 'function' ? getDivisionCode(dk) : dk.toUpperCase();
+      if (po.type === 'relegation_playoff') {
+        const pkNote = po.decidedByPk ? ` (PK ${po.pkScore})` : '';
+        const outcomeTxt = po.d2Promoted ? `${po.d2ClubName} 昇格 / ${po.d1ClubName} 降格` : `${po.d1ClubName} 残留`;
+        poLines.push(`入れ替え戦: ${po.d1ClubName} ${po.d1Agg}-${po.d2Agg}${pkNote} ${po.d2ClubName} -> ${outcomeTxt}`);
+      } else if (po.finalMatch && po.winner) {
+        const fm = po.finalMatch;
+        const pkNote = fm.decidedByPk ? ' (PK)' : '';
+        poLines.push(`${divCodePo}: ${fm.homeName} ${fm.homeScore}-${fm.awayScore}${pkNote} ${fm.awayName} -> ${po.winner.name} 昇格`);
+      }
     }
     if (poLines.length > 0) {
       if (typeof addDailyLog === 'function') {
@@ -6602,9 +6610,14 @@ function processSeasonEnd(isSkipped = false) {
         durationMs: 3000
       });
     }
+    const d1CodeNotice = typeof getDivisionCode === 'function' ? getDivisionCode('d1') : 'ENG-D1';
+    const d2MetaNotice = typeof getDivisionMeta === 'function' ? getDivisionMeta('d2') : null;
+    const promoCondText = (d2MetaNotice && d2MetaNotice.relegationPlayoff)
+      ? '2位以内自動昇格・3位入れ替え戦制覇'
+      : ((d2MetaNotice && d2MetaNotice.playoffEndRank === 6) ? '2位以内自動昇格・3〜6位PO制覇' : '2位以内自動昇格・3〜8位PO制覇');
     const isD1ToD2Drop = (pFromDiv === 'd1' && pToDiv === 'd2');
     const dropDesc = isD1ToD2Drop
-      ? `今シーズンの成績不振により、当クラブは${pToName}（${pToCode}）への降格が決定いたしました。理事会は極めて遺憾の意を表明するとともに、来季1年での「ファーストディビジョン（ENG-D1）復帰（2位以内自動昇格・3〜8位PO制覇）」を絶対厳命といたします。達成できなかった場合は即時解任となります。`
+      ? `今シーズンの成績不振により、当クラブは${pToName}（${pToCode}）への降格が決定いたしました。理事会は極めて遺憾の意を表明するとともに、来季1年での「ファーストディビジョン（${d1CodeNotice}）復帰（${promoCondText}）」を絶対厳命といたします。達成できなかった場合は即時解任となります。`
       : `今シーズンの成績不振により、当クラブは${pToName}（${pToCode}）への降格が決定いたしました。来季は${pFromCode}への早期復帰を目指し、チーム再建を図ります。`;
     showGmModal({
       allowDuringSkip: true,
@@ -6673,7 +6686,7 @@ function processSeasonEnd(isSkipped = false) {
         category: 'BOARD OF DIRECTORS / FINAL REPRIEVE',
         title: '【理事会猶予通知】1部復帰へのラストチャンス（最終警告）',
         description: `セカンドディビジョン ${playerRank}位 に終わり1年での即時復帰は逃しましたが、クラブ財政と現場の信頼を考慮し、理事会は来季1年限りの最終猶予を決定しました。来季は必ず1部昇格を果たしてください。`,
-        detailHtml: `最終順位: ENG-D2 ${playerRank}位 ／ 理事会信頼度: ${curConf}%`,
+        detailHtml: `最終順位: ${typeof getDivisionCode === 'function' ? getDivisionCode('d2') : 'ENG-D2'} ${playerRank}位 ／ 理事会信頼度: ${curConf}%`,
         actions: [
           {
             label: '最終猶予を受け、来季こそ昇格を誓う',
@@ -6690,8 +6703,8 @@ function processSeasonEnd(isSkipped = false) {
         allowDuringSkip: true,
         category: 'BOARD OF DIRECTORS / DISMISSAL NOTICE',
         title: '【GM解任通告】1年でのファーストディビジョン復帰失敗',
-        description: `セカンドディビジョン ${playerRank}位 に終わり、理事会より厳命されていた「ファーストディビジョン（ENG-D1）復帰」を達成できませんでした。本日付でGM契約解除・退任となります。`,
-        detailHtml: `最終順位: ENG-D2 ${playerRank}位（自動昇格2位以内・3〜8位PO制覇）`,
+        description: `セカンドディビジョン ${playerRank}位 に終わり、理事会より厳命されていた「ファーストディビジョン（${typeof getDivisionCode === 'function' ? getDivisionCode('d1') : 'ENG-D1'}）復帰」を達成できませんでした。本日付でGM契約解除・退任となります。`,
+        detailHtml: `最終順位: ${typeof getDivisionCode === 'function' ? getDivisionCode('d2') : 'ENG-D2'} ${playerRank}位（自動昇格2位以内・昇格PO/入れ替え戦制覇）`,
         actions: [
           {
             label: '結果を受け入れる',
@@ -7778,7 +7791,7 @@ function renderNegotiationModal() {
   if (metaEl && hdrData) {
     const wageLabel = isRenewal ? '現在週給' : '現週給';
     metaEl.innerHTML = `
-      <span class="profile-bio-chip">${wageLabel} <strong>£${hdrData.weeklyWageVal.toLocaleString()}k/週</strong></span>
+      <span class="profile-bio-chip">${wageLabel} <strong>${getCurrencySymbol()}${hdrData.weeklyWageVal.toLocaleString()}k/週</strong></span>
       <span class="profile-bio-sep">·</span>
       <span class="profile-bio-chip">市場価値 <strong>${formatMoney(hdrData.estMarketValue)}</strong></span>
       <span class="profile-bio-sep">·</span>
@@ -7813,7 +7826,7 @@ function renderNegotiationModal() {
     if (session.isFreeAgent) {
       dealTypeTabsHtml = `
         <div class="neg-dealtype-tabs">
-          <div class="neg-dealtype-pill active">完全フリー獲得 (移籍金 £0)</div>
+          <div class="neg-dealtype-pill active">完全フリー獲得 (移籍金 ${getCurrencySymbol()}0)</div>
         </div>
       `;
     } else {
@@ -7872,7 +7885,7 @@ function renderNegotiationModal() {
         </div>
         <div class="neg-slider-row">
           <input type="range" id="neg-salary-slider" class="neg-slider" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''}>
-          <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：£1k/週">
+          <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：${getCurrencySymbol()}1k/週">
         </div>
       </div>
 
@@ -7926,7 +7939,7 @@ function renderNegotiationModal() {
         </div>
         <div class="neg-slider-row">
           <input type="range" id="neg-salary-slider" class="neg-slider" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''}>
-          <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：£1k/週">
+          <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：${getCurrencySymbol()}1k/週">
         </div>
       </div>
 
@@ -7963,7 +7976,7 @@ function renderNegotiationModal() {
       <div class="neg-control-group">
         <div class="neg-control-header">
           <span class="neg-control-label">移籍金</span>
-          <span class="neg-control-val accent-green">£0 (レンタル加入)</span>
+          <span class="neg-control-val accent-green">${getCurrencySymbol()}0 (レンタル加入)</span>
         </div>
 
       </div>
@@ -8007,7 +8020,7 @@ function renderNegotiationModal() {
       <div class="neg-control-group">
         <div class="neg-control-header">
           <span class="neg-control-label">移籍金</span>
-          <span class="neg-control-val accent-green">£0 (事前合意・移籍金なし)</span>
+          <span class="neg-control-val accent-green">${getCurrencySymbol()}0 (事前合意・移籍金なし)</span>
         </div>
         <div class="text-muted" style="font-size: 11px;">
           契約満了に伴うボスマンルールに基づき、クラブ間移籍金は不要です。
@@ -8021,7 +8034,7 @@ function renderNegotiationModal() {
         </div>
         <div class="neg-slider-row">
           <input type="range" id="neg-salary-slider" class="neg-slider" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''}>
-          <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：£1k/週">
+          <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：${getCurrencySymbol()}1k/週">
         </div>
         <div class="text-muted" style="font-size: 11px; display: flex; justify-content: flex-end;">
           <span>合流時期: <strong class="accent-green">来季7月1日付で合流</strong></span>
@@ -8050,10 +8063,10 @@ function renderNegotiationModal() {
       <div class="neg-control-group">
         <div class="neg-control-header">
           <span class="neg-control-label">移籍金</span>
-          <span class="neg-control-val accent-green">£0 (無所属・即時加入)</span>
+          <span class="neg-control-val accent-green">${getCurrencySymbol()}0 (無所属・即時加入)</span>
         </div>
         <div class="text-muted" style="font-size: 11px;">
-          所属クラブがないため移籍金£0で即時サイン可能です。
+          所属クラブがないため移籍金${getCurrencySymbol()}0で即時サイン可能です。
         </div>
       </div>
 
@@ -8064,7 +8077,7 @@ function renderNegotiationModal() {
         </div>
         <div class="neg-slider-row">
           <input type="range" id="neg-salary-slider" class="neg-slider" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''}>
-          <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：£1k/週">
+          <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：${getCurrencySymbol()}1k/週">
         </div>
       </div>
 
@@ -8088,7 +8101,7 @@ function renderNegotiationModal() {
         </div>
         <div class="neg-slider-row">
           <input type="range" id="neg-fee-slider" class="neg-slider" min="${minFee}" max="${maxFee}" step="100" value="${session.offeredFee}" ${session.completed ? 'disabled' : ''}>
-          <input type="number" id="neg-fee-input" class="neg-num-input" min="${minFee}" max="${maxFee}" step="100" value="${session.offeredFee}" ${session.completed ? 'disabled' : ''} title="単位：£1k (1000 = £1.0M)">
+          <input type="number" id="neg-fee-input" class="neg-num-input" min="${minFee}" max="${maxFee}" step="100" value="${session.offeredFee}" ${session.completed ? 'disabled' : ''} title="単位：${getCurrencySymbol()}1k (1000 = ${getCurrencySymbol()}1.0M)">
         </div>
       </div>
 
@@ -8223,7 +8236,7 @@ function renderNegotiationModal() {
         </div>
         <div class="ui-stat-plate is-highlight">
           <span class="ui-plate-label">移籍金負担</span>
-          <span class="ui-plate-val accent-green">£0</span>
+          <span class="ui-plate-val accent-green">${getCurrencySymbol()}0</span>
         </div>
       </div>
       <div class="ui-kv-list">
@@ -8243,7 +8256,7 @@ function renderNegotiationModal() {
         </div>
         <div class="ui-stat-plate is-highlight">
           <span class="ui-plate-label">移籍金負担</span>
-          <span class="ui-plate-val accent-green">£0</span>
+          <span class="ui-plate-val accent-green">${getCurrencySymbol()}0</span>
         </div>
       </div>
       <div class="ui-kv-list">
@@ -8334,7 +8347,7 @@ function renderNegotiationModal() {
         <div class="neg-panel-box">
           <div class="neg-box-header">
             <span class="neg-box-title">提示条件</span>
-            <span class="mono text-muted" style="font-size: 10px;">£</span>
+            <span class="mono text-muted" style="font-size: 10px;">${getCurrencySymbol()}</span>
           </div>
 
           ${dealControlsHtml}
@@ -10118,7 +10131,7 @@ function getClubRealisticMaxTransferFee(club) {
     return clamp(midCap, 12000, 45000);
   }
   const topCap = Math.round(Math.max(club.transferBudget || 45000, 35000) * 1.35);
-  return clamp(topCap, 35000, 120000);
+  return clamp(topCap, 35000, 180000);
 }
 
 function canClubRealisticallyBidForPlayer(club, target, estimatedFee) {
@@ -10148,7 +10161,7 @@ function canClubRealisticallyBidForPlayer(club, target, estimatedFee) {
 
 function formatForeignClubCountryLabel(countryCode) {
   const map = {
-    ESP: 'スペイン', ITA: 'イタリア', GER: 'ドイツ', FRA: 'フランス',
+    ENG: 'イングランド', ESP: 'スペイン', ITA: 'イタリア', GER: 'ドイツ', FRA: 'フランス',
     POR: 'ポルトガル', NED: 'オランダ', BEL: 'ベルギー', SCO: 'スコットランド',
     TUR: 'トルコ', AUT: 'オーストリア', SUI: 'スイス', GRE: 'ギリシャ',
     DEN: 'デンマーク', CZE: 'チェコ', NOR: 'ノルウェー', SWE: 'スウェーデン',
@@ -10165,9 +10178,9 @@ function getForeignClubRealisticMaxTransferFee(clubDef) {
   const bp = typeof getCalibratedForeignClubPower === 'function'
     ? getCalibratedForeignClubPower(clubDef)
     : Number((clubDef && clubDef.basePower) || 65);
-  if (bp >= 77) return 120000;
-  if (bp >= 73) return 85000;
-  if (bp >= 70) return 55000;
+  if (bp >= 77) return 180000;
+  if (bp >= 73) return 125000;
+  if (bp >= 70) return 75000;
   if (bp >= 67) return 32000;
   if (bp >= 64) return 16000;
   if (bp >= 61) return 8500;
@@ -10246,7 +10259,7 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
 
   const baseValue = calculateTransferFee(target);
   let offerFee = Math.round((marketVal * multiplier) / 100) * 100;
-  offerFee = clamp(offerFee, 300, 120000);
+  offerFee = clamp(offerFee, 300, 180000);
 
   let buyerClubName = '';
   let buyerClubCountry = (typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig().name : 'イングランド');
@@ -11353,7 +11366,7 @@ function renderCounterOfferModalPlayerHeader(offer, opponentName) {
         </div>
         <div class="counter-player-sub-row mono">
           ${footHtml ? `<span class="profile-meta-foot">${footHtml}</span>` : ''}
-          <span>週給 <strong>£${weeklyWage.toLocaleString()}k/週</strong></span>
+          <span>週給 <strong>${getCurrencySymbol()}${weeklyWage.toLocaleString()}k/週</strong></span>
           <span class="profile-meta-sep">·</span>
           <span>相手: <strong style="color:#f1f5f9;">${escapeCommHtml(opponentName || '相手クラブ')}</strong></span>
         </div>
@@ -11735,7 +11748,7 @@ function openIncomingOfferModal() {
   if (titleEl && hdrData) titleEl.innerHTML = hdrData.nameHtml;
   if (metaEl && hdrData) {
     metaEl.innerHTML = `
-      <span class="profile-bio-chip">週給 <strong>£${hdrData.weeklyWageVal.toLocaleString()}k/週</strong></span>
+      <span class="profile-bio-chip">週給 <strong>${getCurrencySymbol()}${hdrData.weeklyWageVal.toLocaleString()}k/週</strong></span>
       <span class="profile-bio-sep">·</span>
       <span class="profile-bio-chip">市場価値 <strong>${formatMoney(hdrData.estMarketValue)}</strong></span>
       <span class="profile-bio-sep">·</span>
@@ -17259,7 +17272,7 @@ function renderIncomingOffers() {
                 <span class="offer-finance-val mono">${(offer.installmentYears || 1) > 1 ? `${offer.installmentYears}年分割` : '一括払い'}${(offer.sellOnPct || 0) > 0 ? ` · 歩合${offer.sellOnPct}%` : ''}</span>
               ` : `
                 <span class="offer-finance-label">提示週給 / 契約</span>
-                <span class="offer-finance-val mono">£${(offer.offeredWage || 0).toLocaleString()}k/週 (${offer.offeredYears}年)</span>
+                <span class="offer-finance-val mono">${getCurrencySymbol()}${(offer.offeredWage || 0).toLocaleString()}k/週 (${offer.offeredYears}年)</span>
               `}
             </div>
           </div>
@@ -19004,7 +19017,7 @@ function renderFinanceBudgetPanel() {
       <section class="finance-section">
         <div class="finance-section-head">
           <h3 class="finance-section-title">予算配分調整</h3>
-          <span class="finance-section-note mono">£52k ＝ £1k/週</span>
+          <span class="finance-section-note mono">${getCurrencySymbol()}52k ＝ ${getCurrencySymbol()}1k/週</span>
         </div>
 
         <div class="finance-rebalance-grid finance-rebalance-stack">
@@ -22386,13 +22399,13 @@ function openPlayerProfileModal(playerId) {
       const potRank = p.potential || p.potentialGrade || 'B';
       const potRankClass = potRank === 'S' ? 'stat-rank-S' : (potRank === 'A' ? 'stat-rank-A' : (potRank === 'B' ? 'stat-rank-B' : (potRank === 'C' ? 'stat-rank-C' : (potRank === 'D' ? 'stat-rank-D' : 'stat-rank-E'))));
       youthMetaHtml = `
-        <span class="profile-bio-chip">想定週給 <strong>£${(p.wage || 2.5).toLocaleString()}k/週</strong></span>
+        <span class="profile-bio-chip">想定週給 <strong>${getCurrencySymbol()}${(p.wage || 2.5).toLocaleString()}k/週</strong></span>
         <span class="profile-bio-sep">·</span>
         <span class="profile-bio-chip ${potRankClass}" style="font-weight:800;">POT: ${potRank}</span>
       `;
     } else {
       youthMetaHtml = `
-        <span class="profile-bio-chip">${isMarket ? '要求週給' : '週給'} <strong>£${weeklyWageVal.toLocaleString()}k/週</strong></span>
+        <span class="profile-bio-chip">${isMarket ? '要求週給' : '週給'} <strong>${getCurrencySymbol()}${weeklyWageVal.toLocaleString()}k/週</strong></span>
         <span class="profile-bio-sep">·</span>
         <button type="button" class="profile-inline-mv-link profile-metric-clickable" data-switch-profile-tab="market-value" title="市場価値推移グラフを表示">市場価値 <strong>${formatMoney(estMarketValue)}</strong></button>
         <span class="profile-bio-sep">·</span>
@@ -27676,7 +27689,7 @@ function renderManagerManagementPanel() {
                 </div>
                 <div class="ui-stat-plate is-gold">
                   <span class="ui-plate-label">週給</span>
-                  <span class="ui-plate-val">£${mgr.weeklyWage}k/週</span>
+                  <span class="ui-plate-val">${getCurrencySymbol()}${mgr.weeklyWage}k/週</span>
                 </div>
                 <div class="ui-stat-plate">
                   <span class="ui-plate-label">契約残年数</span>
@@ -27693,7 +27706,7 @@ function renderManagerManagementPanel() {
             </button>
           ` : ''}
           <button type="button" class="btn btn-primary mono" id="btn-open-change-manager" style="font-weight: 700; padding: 10px 18px;">
-            監督交代 (違約金 £${buyoutFee.toLocaleString()}k)
+            監督交代 (違約金 ${getCurrencySymbol()}${buyoutFee.toLocaleString()}k)
           </button>
         </div>
       </div>
@@ -28097,7 +28110,7 @@ function openManagerHireModal() {
                 </div>
                 <div class="flat-row-meta mono" style="display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px;">
                   <span class="staff-specialty-tag">${cand.specialty || 'バランス型'}</span>
-                  <strong class="wage-nowrap">£${cand.weeklyWage}k/週</strong>
+                  <strong class="wage-nowrap">${getCurrencySymbol()}${cand.weeklyWage}k/週</strong>
                   ${eff.minReputation > 0 ? `<span class="wage-nowrap" style="color:#cbd5e1;">Rep ${eff.minReputation}</span>` : ''}
                   <span class="wage-nowrap"><strong style="color:#38bdf8;">${cand.preferredFormation}</strong> · <strong class="accent-green">${tacticLabel}</strong></span>
                 </div>
@@ -28389,7 +28402,7 @@ function renderCoachingStaffPanel() {
             <div class="coach-info">
               <div class="coach-name font-bold">${c.name}</div>
               <div class="coach-wage-meta mono">
-                <span class="font-bold">£${c.weeklyWage}k/週</span>
+                <span class="font-bold">${getCurrencySymbol()}${c.weeklyWage}k/週</span>
                 <span class="${contractCls}">· ${contractTxt}</span>
                 <span class="text-muted">(${c.nationality}/${c.age}歳)</span>
               </div>
@@ -28536,7 +28549,7 @@ function openCoachHireModal(category, slotIndex) {
                 <div class="coach-cand-name-row">
                   <strong class="coach-name">${c.name}</strong>
                   <span class="staff-specialty-tag">${c.specialty || '実戦指導型'}</span>
-                  <span class="accent-gold mono" style="font-size: 11px;">£${c.weeklyWage}k/週 ${reqRep > 0 ? `(要Rep ${reqRep})` : ''}</span>
+                  <span class="accent-gold mono" style="font-size: 11px;">${getCurrencySymbol()}${c.weeklyWage}k/週 ${reqRep > 0 ? `(要Rep ${reqRep})` : ''}</span>
                 </div>
                 <div class="coach-cand-meta mono text-muted" style="font-size: 10px;">${c.nationality} / ${c.age}歳 · 提示契約 3年</div>
                 <div class="staff-stats-chips">
@@ -28652,7 +28665,7 @@ function hireCoach(category, slotIndex, coachId) {
   if (oldCoach) {
     oldCoach.contractYears = 2;
     gameState.freeCoaches[category].push(oldCoach);
-    const buyoutLog = buyoutFee > 0 ? `（前任違約金 ${getCurrencySymbol()}${buyoutFee.toLocaleString()}k 支払）` : '（前任違約金 £0）';
+    const buyoutLog = buyoutFee > 0 ? `（前任違約金 ${getCurrencySymbol()}${buyoutFee.toLocaleString()}k 支払）` : `（前任違約金 ${getCurrencySymbol()}0）`;
     addDailyLog(`【指導陣交代】${oldCoach.name}コーチとの契約を終了し、${newCoach.name}コーチ（${newCoach.specialty || '専門'}）と3年契約を締結しました${buyoutLog}（週給: ${getCurrencySymbol()}${newCoach.weeklyWage}k）`);
   } else {
     addDailyLog(`【指導陣招聘】${newCoach.name}コーチ（${newCoach.roleLabel} / ${newCoach.specialty || '専門'}）と3年契約を締結しました（週給: ${getCurrencySymbol()}${newCoach.weeklyWage}k）`);
@@ -29070,7 +29083,7 @@ function openInitialStaffSetupModal(club, options = {}) {
           </div>
           <div class="gm-modal-flat-row">
             <span class="gm-modal-flat-label">契約費用</span>
-            <span class="gm-modal-flat-val mono accent-green">£0</span>
+            <span class="gm-modal-flat-val mono accent-green">${getCurrencySymbol()}0</span>
           </div>
         </div>
       `;
@@ -29102,7 +29115,7 @@ function openInitialStaffSetupModal(club, options = {}) {
                   <span class="flat-row-title" style="color: ${isSelected ? 'var(--accent-green)' : '#ffffff'};">${m.name}</span>
                   <span class="staff-specialty-tag">${m.specialty || 'バランス型'}</span>
                 </div>
-                <span class="mono font-bold flat-row-wage" style="font-size: 12px;">£${m.weeklyWage}k/週</span>
+                <span class="mono font-bold flat-row-wage" style="font-size: 12px;">${getCurrencySymbol()}${m.weeklyWage}k/週</span>
               </div>
               <div class="flat-row-meta mono">
                 ${m.nationality} · ${m.age}歳 · <span style="color:#38bdf8;">${m.preferredFormation}</span> · <span style="color:#2ecc71;">${m.tacticLabel}</span>
@@ -29155,7 +29168,7 @@ function openInitialStaffSetupModal(club, options = {}) {
                   <strong class="flat-row-title" style="font-size:13px; color:${isSel ? 'var(--accent-green)' : '#fff'};">${c.name}</strong>
                   <span class="staff-specialty-tag">${c.specialty}</span>
                 </div>
-                <span class="mono font-bold flat-row-wage" style="font-size:11.5px;">£${c.weeklyWage}k/週</span>
+                <span class="mono font-bold flat-row-wage" style="font-size:11.5px;">${getCurrencySymbol()}${c.weeklyWage}k/週</span>
               </div>
               <div class="flat-row-meta mono" style="font-size:10.5px;">${c.nationality} · ${c.age}歳</div>
               <div class="staff-stats-chips" style="margin-top:4px;">
@@ -31554,7 +31567,7 @@ function renderBoardPsrSponsorPanel(club) {
             <span class="board-sponsor-name ${spWin.isOpen ? 'is-open' : 'text-muted'}">${openSlotStatusText}</span>
           </div>
           <div class="board-sponsor-row-right mono">
-            <span class="board-sponsor-fee text-muted">£0/年</span>
+            <span class="board-sponsor-fee text-muted">${getCurrencySymbol()}0/年</span>
           </div>
         </div>
       `;
@@ -37127,7 +37140,7 @@ function openSecretarySelectModal(options = null) {
 
     const renderRenewalList = () => {
       body.innerHTML = `
-        <div class="flat-section-label mono" style="margin-bottom:4px;">Season ${seasonNum} 担当秘書 · 1年契約 · 費用 £0</div>
+        <div class="flat-section-label mono" style="margin-bottom:4px;">Season ${seasonNum} 担当秘書 · 1年契約 · 費用 ${getCurrencySymbol()}0</div>
         <div style="display:flex; flex-direction:column;">
           ${list.map(sec => buildSecretarySelectRowHtml(sec, sec.id === pendingSecretaryId, 'data-select-secretary-id', 48)).join('')}
         </div>
@@ -39933,12 +39946,12 @@ function buildCommercialTicketEditorInnerHtml(activeZone, locked) {
         <span class="commercial-ticket-rating ${activeZone.ratingClass}">${activeZone.ratingLabel}</span>
       </div>
       <div class="commercial-ticket-editor-sub mono">
-        ${activeZone.capacity.toLocaleString()}席 · 埋まり ${activeZone.occupancyPct}% · 基準 £${activeZone.fairPrice}
+        ${activeZone.capacity.toLocaleString()}席 · 埋まり ${activeZone.occupancyPct}% · 基準 ${getCurrencySymbol()}${activeZone.fairPrice}
       </div>
     </div>
     <div class="commercial-ticket-editor-stepper">
       <button type="button" class="commercial-step-btn is-lg" data-commercial-action="ticket-step" data-zone-id="${activeZone.id}" data-delta="-${activeZone.step}" aria-label="${activeZone.name}を値下げ" ${stepDownDisabled}>-</button>
-      <span class="commercial-editor-price mono ${activeZone.ratingClass}">£${activeZone.price}</span>
+      <span class="commercial-editor-price mono ${activeZone.ratingClass}">${getCurrencySymbol()}${activeZone.price}</span>
       <button type="button" class="commercial-step-btn is-lg" data-commercial-action="ticket-step" data-zone-id="${activeZone.id}" data-delta="${activeZone.step}" aria-label="${activeZone.name}を値上げ" ${stepUpDisabled}>+</button>
     </div>
   `;
@@ -39952,7 +39965,7 @@ function buildCommercialSeatZoneBarHtml(zoneResults, activeZoneId) {
       <div class="commercial-seat-zone-item ${isActive ? 'is-active' : ''}" data-seat-zone="${z.id}" role="button" tabindex="0">
         <span class="commercial-seat-zone-name">${escapeCommHtml(z.name)}</span>
         <span class="commercial-seat-zone-meta mono">
-          <span class="${z.ratingClass}">£${z.price}</span>
+          <span class="${z.ratingClass}">${getCurrencySymbol()}${z.price}</span>
           <span class="commercial-seat-zone-occ">${z.occupancyPct}%</span>
         </span>
       </div>
@@ -40559,7 +40572,7 @@ function renderCommercialSummaryCard() {
   const zoneRowsHtml = (Array.isArray(proj.zoneResults) ? proj.zoneResults : []).map(z => `
     <div class="comm-ov-zone-item">
       <span class="comm-ov-zone-name">${escapeCommHtml(z.name || z.label || '')}</span>
-      <span class="comm-ov-zone-price mono">£${z.price}</span>
+      <span class="comm-ov-zone-price mono">${getCurrencySymbol()}${z.price}</span>
     </div>
   `).join('');
 
@@ -40581,7 +40594,7 @@ function renderCommercialSummaryCard() {
             </div>
             <div class="comm-ov-merch-meta">
               <span class="comm-ov-merch-name">${mName}</span>
-              <span class="comm-ov-merch-sub mono">£${m.price} · <span class="${mNetCls}">${mNetSign}${formatMoney(mNetK)}</span></span>
+              <span class="comm-ov-merch-sub mono">${getCurrencySymbol()}${m.price} · <span class="${mNetCls}">${mNetSign}${formatMoney(mNetK)}</span></span>
             </div>
           </div>
         `;
@@ -40846,7 +40859,7 @@ function renderCommercialManagementPanel() {
             <div class="commercial-merch-control-line">
               <div class="commercial-stepper is-compact">
                 <button type="button" class="commercial-step-btn" data-commercial-action="merch-step" data-merch-id="${m.id}" data-delta="-${m.step}" aria-label="${m.name}を値下げ" ${stepDownDisabled}>-</button>
-                <span class="commercial-step-price mono">£${m.price}</span>
+                <span class="commercial-step-price mono">${getCurrencySymbol()}${m.price}</span>
                 <button type="button" class="commercial-step-btn" data-commercial-action="merch-step" data-merch-id="${m.id}" data-delta="${m.step}" aria-label="${m.name}を値上げ" ${stepUpDisabled}>+</button>
               </div>
               <div class="commercial-merch-profit" data-merch-profit>${buildCommercialMerchProfitInnerHtml(m)}</div>
@@ -41839,7 +41852,7 @@ function buildSnsVarsFromContext(ctx, extras = {}) {
     formation: ctx.formation,
     trust: ctx.managerTrust,
     boardConf: ctx.boardConfidence,
-    fee: extras.fee || (focusPlayer ? ctx.marketValFor(focusPlayer) : '£15.0M'),
+    fee: extras.fee || (focusPlayer ? ctx.marketValFor(focusPlayer) : `${getCurrencySymbol()}15.0M`),
     buyer: extras.buyer || '他クラブ',
     stadium: extras.stadium || 'ホームスタジアム',
     capacity: extras.capacity || '30,000',
@@ -43269,7 +43282,7 @@ function generateEventSnsReactions(eventType, ctx = {}) {
   if (eventType === 'season_review_digest' && ctx.settlement) {
     const st = ctx.settlement;
     const aw = ctx.awards || {};
-    const divLbl = ctx.divLabel || 'ENG-D1';
+    const divLbl = ctx.divLabel || (typeof getDivisionCode === 'function' ? getDivisionCode(typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1') : 'ENG-D1');
     const fans = pickSnsAccounts('fan', 1);
     const media = pickSnsAccounts('media', 1)[0];
     const best11Count = Array.isArray(aw.bestEleven) ? aw.bestEleven.filter(b => b && b.isPlayerClub).length : 0;
@@ -44016,14 +44029,22 @@ function generateEventSnsReactions(eventType, ctx = {}) {
     const vars = buildSnsVarsFromContext(dynCtx);
     vars.rank = ctx.rank || dynCtx.rank;
     vars.season = ctx.season || dynCtx.season;
+    const d1CodeSns = typeof getDivisionCode === 'function' ? getDivisionCode('d1') : 'ENG-D1';
+    const d2CodeSns = typeof getDivisionCode === 'function' ? getDivisionCode('d2') : 'ENG-D2';
+    const prInfo = gameState && gameState.lastPromotionRelegation;
+    const fromDivSns = (prInfo && prInfo.playerFromDiv) || (ctx.isPromoted ? 'd2' : 'd1');
+    const toDivSns = (prInfo && prInfo.playerToDiv) || (ctx.isPromoted ? 'd1' : 'd2');
+    const fromCodeSns = typeof getDivisionCode === 'function' ? getDivisionCode(fromDivSns) : (ctx.isPromoted ? d2CodeSns : d1CodeSns);
+    const toCodeSns = typeof getDivisionCode === 'function' ? getDivisionCode(toDivSns) : (ctx.isPromoted ? d1CodeSns : d2CodeSns);
+    const toTagCode = toCodeSns.replace('-', '');
     if (ctx.isPromoted) {
       const fanBody = composeDynamicVariantParts(
         [
-          '1部昇格きたああああ！！夢見てた ENG-D1 の舞台へ帰ってきたぞ！！',
-          'ENG-D2 を {rank}位 で勝ち抜いて1部昇格決定！最高すぎる！！'
+          `${toCodeSns} 昇格決定。夢見てた上の舞台へたどり着いた。`,
+          `${fromCodeSns} を {rank}位 で勝ち抜いて ${toCodeSns} 昇格決定。最高の結果だ。`
         ],
         [
-          '選手も監督もGMも全員ありがとう！来季はトップリーグで暴れようぜ！'
+          '選手も監督もフロントも全員ありがとう。来季もこの勢いで戦おう。'
         ],
         [],
         vars,
@@ -44036,7 +44057,7 @@ function generateEventSnsReactions(eventType, ctx = {}) {
         displayName: fans[0].displayName,
         handle: fans[0].handle,
         body: fanBody,
-        tags: [clubTag, '#1部昇格'],
+        tags: [clubTag, `#${toTagCode}昇格`],
         likes: 980 * fanPopScale,
         reposts: 240 * fanPopScale,
         replies: 72,
@@ -44044,8 +44065,8 @@ function generateEventSnsReactions(eventType, ctx = {}) {
       });
       const offBody = composeDynamicVariantParts(
         [
-          '{club} は ENG-D2 第{rank}位でフィニッシュし、来季 ENG-D1 への昇格が決定いたしました。',
-          '来季ファーストディビジョン ENG-D1 への昇格が確定しました。'
+          `{club} は ${fromCodeSns} 第{rank}位でフィニッシュし、来季 ${toCodeSns} への昇格が決定いたしました。`,
+          `来季 ${toCodeSns} への昇格が確定しました。`
         ],
         [
           'シーズンを通じた熱いご声援、誠にありがとうございました。'
@@ -44061,7 +44082,7 @@ function generateEventSnsReactions(eventType, ctx = {}) {
         displayName: officialName,
         handle: officialHandle,
         body: offBody,
-        tags: [clubTag, '#ENGD1昇格'],
+        tags: [clubTag, `#${toTagCode}昇格`],
         likes: 2200 * fanPopScale,
         reposts: 860 * fanPopScale,
         replies: 240 * fanPopScale,
@@ -44072,11 +44093,11 @@ function generateEventSnsReactions(eventType, ctx = {}) {
     } else {
       const fanBody = composeDynamicVariantParts(
         [
-          '2部降格決まってしまった…悔しすぎて言葉が出ない…',
-          'ENG-D2 降格か…でもここで下向いてる場合じゃないよな。'
+          `${toCodeSns} 降格が決まってしまった…悔しくて言葉が出ない。`,
+          `${toCodeSns} 降格か…でもここで下を向いてる場合じゃない。`
         ],
         [
-          '1年で必ず ENG-D1 へ戻ろう。オフの立て直し頼むぞフロント！'
+          `1年で必ず ${fromCodeSns} へ戻ろう。オフの立て直しを頼むぞフロント。`
         ],
         [],
         vars,
@@ -44089,7 +44110,7 @@ function generateEventSnsReactions(eventType, ctx = {}) {
         displayName: fans[0].displayName,
         handle: fans[0].handle,
         body: fanBody,
-        tags: [clubTag, '#1年で1部復帰'],
+        tags: [clubTag, `#1年で${fromCodeSns.replace('-', '')}復帰`],
         likes: 410 * fanPopScale,
         reposts: 68,
         replies: 95,
@@ -44097,11 +44118,11 @@ function generateEventSnsReactions(eventType, ctx = {}) {
       });
       const offBody = composeDynamicVariantParts(
         [
-          '今シーズン ENG-D1 第{rank}位の結果により、来季 ENG-D2 への降格が決定いたしました。',
-          'サポーターの皆様のご期待に沿えず、来季 ENG-D2 へ降格する結果となりました。'
+          `今シーズン ${fromCodeSns} 第{rank}位の結果により、来季 ${toCodeSns} への降格が決定いたしました。`,
+          `サポーターの皆様のご期待に沿えず、来季 ${toCodeSns} へ降格する結果となりました。`
         ],
         [
-          '1年での ENG-D1 復帰を目指し、クラブ一丸となって再建に取り組んでまいります。'
+          `1年での ${fromCodeSns} 復帰を目指し、クラブ一丸となって再建に取り組んでまいります。`
         ],
         [],
         vars,
@@ -45222,7 +45243,7 @@ function enqueueSeasonReviewDigest(playerClub, settlement, seasonAwardsObj, seas
   if (!playerClub || !settlement || isFastForwardingSeason) return false;
   if (typeof CinematicOverlay === 'undefined' || !CinematicOverlay) return false;
 
-  const divLabel = seasonDivLabel || 'ENG-D1';
+  const divLabel = seasonDivLabel || (typeof getDivisionCode === 'function' ? getDivisionCode(typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1') : 'ENG-D1');
   const rank = Number(settlement.rank || 1);
   const won = Number(playerClub.won || 0);
   const drawn = Number(playerClub.drawn || 0);
@@ -46031,7 +46052,7 @@ function buildPressConferenceScenario(triggerType, payload = {}) {
   if (triggerType === 'season_end_review') {
     const achieved = Boolean(payload.achieved);
     const rank = payload.rank || 1;
-    const divLabel = payload.divLabel || 'ENG-D1';
+    const divLabel = payload.divLabel || (typeof getDivisionCode === 'function' ? getDivisionCode(typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1') : 'ENG-D1');
     return {
       key: `season_end_${seasonNum}`,
       bypassCooldown: true,
@@ -46657,9 +46678,21 @@ function evaluateOffseasonGmJobOffers(playerClub, playerRank, wasDivOrBool, fini
   const cupW = gameState.lastSeasonCupWinners || {};
   const wonMajorCup = [cupW.nationalCupId, cupW.leagueCupId, cupW.championsCupId, cupW.europaCupId, cupW.conferenceCupId].includes(playerClub.id);
 
-  const domesticClubs = (typeof getAllManagedLeagueClubs === 'function')
-    ? getAllManagedLeagueClubs()
-    : ((typeof getAllEnglishLeagueClubs === 'function') ? getAllEnglishLeagueClubs() : []);
+  const allowedDivs = currentCountryCfg && Array.isArray(currentCountryCfg.divisions)
+    ? currentCountryCfg.divisions
+    : ['d1', 'd2', 'd3', 'd4'];
+  const domesticClubs = [];
+  if (typeof getLeagueClubsByDivision === 'function') {
+    for (const dk of allowedDivs) {
+      for (const c of getLeagueClubsByDivision(dk)) {
+        if (c) domesticClubs.push(c);
+      }
+    }
+  } else if (typeof getAllEnglishLeagueClubs === 'function') {
+    domesticClubs.push(...getAllEnglishLeagueClubs());
+  } else if (typeof getAllManagedLeagueClubs === 'function') {
+    domesticClubs.push(...getAllManagedLeagueClubs());
+  }
   const domesticCandidates = domesticClubs
     .filter(c => c && c.id && c.id !== playerClub.id && !c.isPlayer)
     .map(c => ({ club: c, country: currentCountry, isForeignCountry: false }));
@@ -46707,7 +46740,6 @@ function evaluateOffseasonGmJobOffers(playerClub, playerRank, wasDivOrBool, fini
 
   // 国内各ディビジョンの最終順位マップを構築
   const domRankMap = new Map();
-  const allowedDivs = currentCountryCfg && Array.isArray(currentCountryCfg.divisions) ? currentCountryCfg.divisions : ['d1', 'd2', 'd3', 'd4'];
   for (const dk of allowedDivs) {
     const list = dk === 'd1'
       ? (typeof getSortedStandings === 'function' ? getSortedStandings() : (gameState.clubs || []))
@@ -47000,9 +47032,9 @@ function acceptGmJobOffer(targetClubId) {
       generateEuropeanTransferList(usedNames, 1);
     }
   } else {
-    const allClubs = (typeof getAllManagedLeagueClubs === 'function')
-      ? getAllManagedLeagueClubs()
-      : ((typeof getAllEnglishLeagueClubs === 'function') ? getAllEnglishLeagueClubs() : []);
+    const allClubs = (typeof getAllEnglishLeagueClubs === 'function')
+      ? getAllEnglishLeagueClubs()
+      : ((typeof getAllManagedLeagueClubs === 'function') ? getAllManagedLeagueClubs() : []);
     nextClub = allClubs.find(c => c && c.id === targetClubId) || null;
     if (!nextClub) return false;
     closeGmJobOfferModal();
