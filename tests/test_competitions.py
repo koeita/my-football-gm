@@ -306,5 +306,65 @@ console.log(JSON.stringify({ cupKeys, badSummaries, d2Slots, gerCabinetHtml, ger
         self.assertNotIn('昇格・PO争い圏', out['gerNewsHeadline'])
         if out['dlgLocalized']:
             self.assertEqual(out['dlgLocalized'], 'GER-D1 €1.5M')
+
+    def test_cpu_domestic_cup_turnover_includes_national_cup_and_league_trophy(self):
+        """CPU国内カップターンオーバーが全5カ国のnationalCupおよびEFT(leagueTrophy)で発動することを検証"""
+        import json as _json
+        from tests import test_four_divisions as t4
+
+        script = r"""
+const origLog = console.log;
+console.log = () => {};
+console.warn = () => {};
+
+setupNewGame('manchester_b');
+const cpuClub = getLeagueClubsByDivision('d1').find(c => c && !c.isPlayer);
+const templateP = cpuClub.players.find(p => p && p.pos === 'CM') || cpuClub.players[1];
+
+const makeMockPlayer = (id, ovr, apps) => ({
+  ...templateP,
+  id,
+  pos: 'CM',
+  primaryPosition: 'CM',
+  mainPositions: ['CM'],
+  subPositions: [],
+  ovr,
+  pac: ovr, sho: ovr, pas: ovr, dri: ovr, def: ovr, phy: ovr, sta: 75,
+  fatigue: 15,
+  appearances: apps,
+  injuryDays: 0,
+  injuryWeeks: 0,
+  onIntlDuty: false,
+  isRetired: false,
+  loanStatus: null,
+  suspensionMatches: {}
+});
+
+const starterCore = makeMockPlayer('p_core', 82, 30);
+const reserveYouth = makeMockPlayer('p_res', 74, 4);
+
+const cats = ['league', 'nationalCup', 'leagueCup', 'leagueTrophy', 'championsCup'];
+const scores = {};
+for (const cat of cats) {
+  const sCore = calculateSlotPlayerScore(starterCore, 'CM', cat, { isCpuTurnover: true });
+  const sRes = calculateSlotPlayerScore(reserveYouth, 'CM', cat, { isCpuTurnover: true });
+  scores[cat] = { core: sCore, reserve: sRes, reservePreferred: sRes > sCore };
+}
+
+// プレイヤー側（isCpuTurnover: false）ではnationalCupでも勝手にターンオーバーしないこと
+const playerCore = calculateSlotPlayerScore(starterCore, 'CM', 'nationalCup', { isCpuTurnover: false });
+const playerRes = calculateSlotPlayerScore(reserveYouth, 'CM', 'nationalCup', { isCpuTurnover: false });
+
+console.log = origLog;
+console.log(JSON.stringify({ scores, playerCoreGtRes: playerCore > playerRes }));
+"""
+        out = _json.loads(t4.run_vm_test(script).strip())
+        sc = out['scores']
+        self.assertFalse(sc['league']['reservePreferred'], f"leagueで控えが主力を上回った: {sc['league']}")
+        self.assertFalse(sc['championsCup']['reservePreferred'], f"championsCupで控えが主力を上回った: {sc['championsCup']}")
+        self.assertTrue(sc['nationalCup']['reservePreferred'], f"nationalCupでCPUターンオーバーが発動していない: {sc['nationalCup']}")
+        self.assertTrue(sc['leagueCup']['reservePreferred'], f"leagueCupでCPUターンオーバーが発動していない: {sc['leagueCup']}")
+        self.assertTrue(sc['leagueTrophy']['reservePreferred'], f"leagueTrophy(EFT)でCPUターンオーバーが発動していない: {sc['leagueTrophy']}")
+        self.assertTrue(out['playerCoreGtRes'], "プレイヤー側でisCpuTurnover:falseにもかかわらず主力より控えが上回った")
 if __name__ == '__main__':
     unittest.main()

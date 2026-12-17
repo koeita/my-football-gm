@@ -3707,7 +3707,7 @@ function calculateSlotPlayerScore(player, slotPos, compCategory = 'league', opti
   // 5. CPUクラブ向け大会別ターンオーバー＆過密出場抑制（控え・若手起用と現実的な試合数維持）
   if (options && options.isCpuTurnover) {
     const apps = typeof player.appearances === 'number' ? player.appearances : 0;
-    const isDomesticCup = (compCategory === 'faCup' || compCategory === 'leagueCup' || compCategory === 'domesticCup');
+    const isDomesticCup = (compCategory === 'faCup' || compCategory === 'nationalCup' || compCategory === 'leagueCup' || compCategory === 'leagueTrophy' || compCategory === 'domesticCup');
     if (isDomesticCup) {
       score -= Math.min(28, apps * 0.65);
       if (apps <= 12) {
