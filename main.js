@@ -30572,12 +30572,14 @@ function renderFixtureScoutingModal({ titleText, match, playerClub, oppClub, isH
     : [];
   const d2Sorted = [...d2Clubs].sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.gd || 0) - (a.gd || 0) || (b.gf || 0) - (a.gf || 0));
 
+  const d1CodeRank = typeof getDivisionCode === 'function' ? getDivisionCode('d1') : 'ENG-D1';
+  const d2CodeRank = typeof getDivisionCode === 'function' ? getDivisionCode('d2') : 'ENG-D2';
   const findLeagueRankInfo = (clubObj) => {
     if (!clubObj) return { rank: 0, divLabel: '' };
     const idx1 = d1Sorted.findIndex(c => c && c.id === clubObj.id);
-    if (idx1 !== -1) return { rank: idx1 + 1, divLabel: 'ENG-D1' };
+    if (idx1 !== -1) return { rank: idx1 + 1, divLabel: d1CodeRank };
     const idx2 = d2Sorted.findIndex(c => c && c.id === clubObj.id);
-    if (idx2 !== -1) return { rank: idx2 + 1, divLabel: 'ENG-D2' };
+    if (idx2 !== -1) return { rank: idx2 + 1, divLabel: d2CodeRank };
     return { rank: 0, divLabel: '' };
   };
   const myRankInfo = findLeagueRankInfo(playerClub);
@@ -36349,8 +36351,10 @@ function generateFeatureColumnNews(weekNum, table, divCode, playerClub) {
   gameState._lastFeatureColumnWeek = weekNum;
 
   const themeIdx = Math.floor(weekNum / 3) % 4;
-  const isLowerCode = divCode !== 'ENG-D1';
-  const totalWeeks = isLowerCode ? 46 : 38;
+  const isLowerCode = !/-D1$/i.test(String(divCode || ''));
+  const curDivKey = typeof getPlayerDivision === 'function' ? getPlayerDivision() : (isLowerCode ? 'd2' : 'd1');
+  const divMetaNews = typeof getDivisionMeta === 'function' ? getDivisionMeta(curDivKey) : null;
+  const totalWeeks = Number(gameState.totalWeeks || (divMetaNews && divMetaNews.totalRounds) || (isLowerCode ? 46 : 38));
   const remainWeeks = Math.max(0, totalWeeks - weekNum);
   const myRank = playerClub ? table.findIndex(c => c && c.id === playerClub.id) + 1 : 0;
 
@@ -36420,12 +36424,15 @@ function generateFeatureColumnNews(weekNum, table, divCode, playerClub) {
   }
 
   if (themeIdx === 2) {
-    const cutIdx = isLowerCode ? 5 : 3;
-    const relIdx = Math.max(0, table.length - (divCode === 'ENG-D3' ? 4 : 3));
+    const activeCountryCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig() : null;
+    const ectLeagueSlots = (activeCountryCfg && activeCountryCfg.euroSlots && activeCountryCfg.euroSlots.ectLeague) || 4;
+    const cutIdx = isLowerCode ? 5 : Math.max(0, ectLeagueSlots - 1);
+    const relCount = (divMetaNews && typeof divMetaNews.relegateCount === 'number' && divMetaNews.relegateCount > 0) ? divMetaNews.relegateCount : (divCode === 'ENG-D3' ? 4 : 3);
+    const relIdx = Math.max(0, table.length - relCount);
     const topCutClub = table[Math.min(cutIdx, table.length - 1)];
     const relClub = table[relIdx];
     const leader = table[0];
-    const zoneName = isLowerCode ? '昇格・PO争い圏（上位）' : 'ECT出場圏（4位）';
+    const zoneName = isLowerCode ? '昇格・PO争い圏（上位）' : `ECT出場圏（${ectLeagueSlots}位）`;
     const myStatusText = (playerClub && myRank > 0)
       ? `${playerClub.name}は現在${myRank}位（勝点${playerClub.pts || 0}）につけており、上位陣との差をどう詰めるか・下位からの追撃をどう振り切るかが今後の焦点となる。`
       : `中位集団の勝点差も非常に接近しており、1つの連勝・連敗で順位表が大きく入れ替わる状況だ。`;
@@ -38266,7 +38273,7 @@ function buildClubRankHistoryChartSvg(entries) {
   const polyPoints = points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
   const dotsHtml = points.map(p => {
     const e = p.entry;
-    const dotColor = e.division === 'ENG-D2' ? '#f39c12' : '#2ecc71';
+    const dotColor = /-D1$/i.test(String(e.division || '')) ? '#2ecc71' : '#f39c12';
     const ringAttr = e.isCurrent ? `stroke="#ffffff" stroke-width="1.5"` : `stroke="#1a1d20" stroke-width="1.5"`;
     const labelY = p.y > padT + 20 ? p.y - 9 : p.y + 15;
     return `
@@ -38334,8 +38341,8 @@ function getClubTrophySlotKeyByTitle(titleStr) {
   if (t.includes('ECT')) return 'euro_ect';
   if (t.includes('EPC') || t.includes('ECS')) return 'euro_epc';
   if (t.includes('N-CUP') || t.includes('L-CUP') || t.includes('EFT') || t.includes('CUP')) return 'cup_domestic';
-  if (t.includes('ENG-D2')) return 'league_d2';
-  if (t.includes('ENG-D3') || t.includes('ENG-D4')) return 'league_d34';
+  if (/-D2\b/.test(t) || t.includes('セカンド')) return 'league_d2';
+  if (/-D3\b/.test(t) || /-D4\b/.test(t) || t.includes('サード') || t.includes('フォース')) return 'league_d34';
   return 'league_d1';
 }
 
@@ -38353,14 +38360,21 @@ function getClubTrophyImageByTitle(titleStr) {
 }
 
 function buildClubTrophyCabinetHtml(pastEntries) {
+  const trophyCountryCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig() : null;
+  const trophyD1Code = typeof getDivisionCode === 'function' ? getDivisionCode('d1') : 'ENG-D1';
+  const trophyD2Code = typeof getDivisionCode === 'function' ? getDivisionCode('d2') : 'ENG-D2';
+  const hasLowerD34 = !trophyCountryCfg || (Array.isArray(trophyCountryCfg.divisions) && trophyCountryCfg.divisions.length > 2);
+  const hasPastD34Title = (Array.isArray(pastEntries) ? pastEntries : []).some(entry => entry && Array.isArray(entry.titles) && entry.titles.some(t => getClubTrophySlotKeyByTitle(t) === 'league_d34'));
   const slots = [
-    { key: 'league_d1', label: 'ENG-D1', img: 'assets/images/trophies/trophy_league_d1.webp' },
+    { key: 'league_d1', label: trophyD1Code, img: 'assets/images/trophies/trophy_league_d1.webp' },
     { key: 'euro_ect', label: '欧州 ECT', img: 'assets/images/trophies/trophy_euro_ect.webp' },
     { key: 'euro_epc', label: 'EPC / ECS', img: 'assets/images/trophies/trophy_euro_epc.webp' },
     { key: 'cup_domestic', label: '国内カップ', img: 'assets/images/trophies/trophy_cup_domestic.webp' },
-    { key: 'league_d2', label: 'ENG-D2', img: 'assets/images/trophies/trophy_league_d2.webp' },
-    { key: 'league_d34', label: 'ENG-D3 / D4', img: 'assets/images/trophies/trophy_league_d34.webp' }
+    { key: 'league_d2', label: trophyD2Code, img: 'assets/images/trophies/trophy_league_d2.webp' }
   ];
+  if (hasLowerD34 || hasPastD34Title) {
+    slots.push({ key: 'league_d34', label: 'ENG-D3 / D4', img: 'assets/images/trophies/trophy_league_d34.webp' });
+  }
   const counts = {};
   const seasonsMap = {};
   (Array.isArray(pastEntries) ? pastEntries : []).forEach(entry => {
@@ -39663,7 +39677,7 @@ function renderClubRecordsView() {
     const totalMatchesAll = chartEntries.reduce((sum, e) => sum + (e.played || 0), 0);
     const totalWinsAll = chartEntries.reduce((sum, e) => sum + (e.won || 0), 0);
     const winRateStr = totalMatchesAll > 0 ? `${Math.round((totalWinsAll / totalMatchesAll) * 100)}%` : '-';
-    const d1Entries = chartEntries.filter(e => e.division === 'ENG-D1');
+    const d1Entries = chartEntries.filter(e => /-D1$/i.test(String(e.division || '')));
     const bestPool = d1Entries.length > 0 ? d1Entries : chartEntries;
     const bestEntry = bestPool.length > 0
       ? bestPool.reduce((best, e) => ((e.rank || 99) < (best.rank || 99) ? e : best), bestPool[0])
@@ -39678,7 +39692,7 @@ function renderClubRecordsView() {
       const statusCls = e.isCurrent
         ? 'text-muted'
         : (e.achieved ? 'accent-green' : 'text-danger');
-      const divCls = e.division === 'ENG-D2' ? 'accent-gold' : 'accent-green';
+      const divCls = /-D1$/i.test(String(e.division || '')) ? 'accent-green' : 'accent-gold';
       const gdSign = (e.gd || 0) > 0 ? `+${e.gd}` : `${e.gd || 0}`;
       const titlesHtml = (Array.isArray(e.titles) && e.titles.length > 0)
         ? `<span class="club-timeline-titles accent-gold">${e.titles.map(t => `<span class="club-timeline-title-item"><img class="club-timeline-trophy-mini" src="${getClubTrophyImageByTitle(t)}" alt="" width="16" height="16" loading="lazy" decoding="async" /><span>${escapeCommHtml(t)}</span></span>`).join('')}</span>`
@@ -41819,7 +41833,7 @@ function buildSnsVarsFromContext(ctx, extras = {}) {
     opp: extras.opp || m.oppName || '相手クラブ',
     score: extras.score || m.scoreLine || '0-0',
     oppScoreLine: extras.oppScoreLine || m.oppScoreLine || '0-0',
-    comp: extras.comp || m.compLabel || 'ENG-D1',
+    comp: extras.comp || m.compLabel || (typeof getDivisionCode === 'function' ? getDivisionCode(typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1') : 'ENG-D1'),
     rank: ctx.rank,
     pts: ctx.pts,
     gd: ctx.gd,
@@ -41860,7 +41874,7 @@ function buildSnsVarsFromContext(ctx, extras = {}) {
     targetLabel: ctx.targetLabel,
     gmName: ctx.gmName,
     season: ctx.season,
-    divLabel: extras.divLabel || ctx.playerClub.division || 'ENG-D1',
+    divLabel: extras.divLabel || ctx.playerClub.division || (typeof getDivisionCode === 'function' ? getDivisionCode(typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1') : 'ENG-D1'),
     milestoneTitle: extras.milestoneTitle || 'クラブ記録達成',
     dealText: extras.dealText || '完全移籍加入',
     windowLabel: extras.windowLabel || '移籍市場',
@@ -43962,7 +43976,7 @@ function generateEventSnsReactions(eventType, ctx = {}) {
     const p = ctx.player;
     const fans = pickSnsAccounts('fan', 1, { club: playerClub });
     const vars = {
-      ...buildSnsVarsFromContext(dynCtx, { player: p, divLabel: ctx.divLabel || dynCtx.playerClub.division || 'ENG-D1' }),
+      ...buildSnsVarsFromContext(dynCtx, { player: p, divLabel: ctx.divLabel || dynCtx.playerClub.division || (typeof getDivisionCode === 'function' ? getDivisionCode(typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1') : 'ENG-D1') }),
       reportMonth: ctx.month || 1,
       mGoals: ctx.goals || 0,
       mAssists: ctx.assists || 0
@@ -44391,7 +44405,7 @@ function generateEventSnsReactions(eventType, ctx = {}) {
   if (eventType === 'new_season_start') {
     generateSnsPosts(gameState, { trigger: 'ambient', count: 16, club: playerClub });
     const vars = buildSnsVarsFromContext(dynCtx, {
-      divLabel: ctx.divLabel || dynCtx.playerClub.division || 'ENG-D1'
+      divLabel: ctx.divLabel || dynCtx.playerClub.division || (typeof getDivisionCode === 'function' ? getDivisionCode(typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1') : 'ENG-D1')
     });
     vars.season = ctx.season || dynCtx.season;
     vars.targetLabel = String(ctx.targetLabel || dynCtx.targetLabel || '上位進出').replace(/[「」]/g, '');
@@ -44428,7 +44442,7 @@ function generateEventSnsReactions(eventType, ctx = {}) {
   if (eventType === 'gm_club_appointed') {
     generateSnsPosts(gameState, { trigger: 'ambient', count: 16, club: playerClub });
     const vars = {
-      ...buildSnsVarsFromContext(dynCtx, { divLabel: ctx.divLabel || dynCtx.playerClub.division || 'ENG-D1' }),
+      ...buildSnsVarsFromContext(dynCtx, { divLabel: ctx.divLabel || dynCtx.playerClub.division || (typeof getDivisionCode === 'function' ? getDivisionCode(typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1') : 'ENG-D1') }),
       prevClubName: String(ctx.prevClubName || '').replace(/[「」]/g, '')
     };
     const offBody = composeDynamicVariantParts(

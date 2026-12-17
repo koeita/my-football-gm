@@ -257,5 +257,54 @@ class TestCompetitionsPhase4(unittest.TestCase):
         self.assertIn('3位: 昇格入れ替え戦（vs ${d1Code} 16位・2レグ）', main_js)
         self.assertIn("nonHgBadgeEl.classList.toggle('hidden', isOpenRule);", main_js)
         self.assertIn('const foreignCountries = allPlayableCountries.filter(cc => cc !== currentCountry);', main_js)
+
+    def test_big5_hardcode_audit_fixes_regression(self):
+        """5大リーグ残存ハードコード監査10件の修正（国内カップ解決・トロフィー判定/棚・特集ニュース・スタジアムsummary・対話デフォルト変換・HTML見出し）を検証"""
+        import json as _json
+        from tests import test_four_divisions as t4
+        root = Path(__file__).resolve().parent.parent
+        html = (root / 'index.html').read_text(encoding='utf-8')
+        self.assertNotIn('ENG-D1 / GM就任', html)
+        self.assertIn('欧州5大リーグ / GM就任', html)
+
+        script = r"""
+const origLog = console.log;
+console.log = () => {};
+console.warn = () => {};
+
+const cupKeys = ['N-CUP', 'S-CUP', 'I-CUP', 'G-CUP', 'F-CUP'].map(sc => resolveCompKeyFromObj({ shortCode: sc }));
+const badSummaries = (typeof STADIUM_PRESETS !== 'undefined' ? STADIUM_PRESETS : [])
+  .filter(p => p && typeof p.summary === 'string' && p.summary.includes('£'))
+  .map(p => p.id);
+const d2Slots = ['ENG-D2 優勝', 'ESP-D2 優勝', 'ITA-D2 優勝', 'GER-D2 優勝', 'FRA-D2 優勝']
+  .map(t => getClubTrophySlotKeyByTitle(t));
+
+setupNewGame('de01');
+const gerCabinetHtml = buildClubTrophyCabinetHtml([]);
+const gerTable = getLeagueClubsByDivision('d1');
+gameState.newsFeed = [];
+gameState._lastFeatureColumnWeek = -1;
+generateFeatureColumnNews(6, gerTable, 'GER-D1', getPlayerClub());
+const gerNewsHeadline = (gameState.newsFeed[0] && gameState.newsFeed[0].headline) || '';
+
+let dlgLocalized = '';
+if (typeof DialogueLoader !== 'undefined' && typeof DialogueLoader.formatTemplate === 'function') {
+  dlgLocalized = DialogueLoader.formatTemplate('{divLabel} {cost}', {}, { divLabel: 'ENG-D1', cost: '£1.5M' });
+}
+
+console.log = origLog;
+console.log(JSON.stringify({ cupKeys, badSummaries, d2Slots, gerCabinetHtml, gerNewsHeadline, dlgLocalized }));
+"""
+        out = _json.loads(t4.run_vm_test(script).strip())
+        self.assertEqual(out['cupKeys'], ['nationalCup'] * 5)
+        self.assertEqual(out['badSummaries'], [])
+        self.assertEqual(out['d2Slots'], ['league_d2'] * 5)
+        self.assertIn('GER-D1', out['gerCabinetHtml'])
+        self.assertIn('GER-D2', out['gerCabinetHtml'])
+        self.assertNotIn('ENG-D3 / D4', out['gerCabinetHtml'])
+        self.assertIn('ECT出場圏', out['gerNewsHeadline'])
+        self.assertNotIn('昇格・PO争い圏', out['gerNewsHeadline'])
+        if out['dlgLocalized']:
+            self.assertEqual(out['dlgLocalized'], 'GER-D1 €1.5M')
 if __name__ == '__main__':
     unittest.main()

@@ -2609,7 +2609,7 @@ function resolveCompKeyFromObj(comp) {
   if (!comp) return '';
   const sc = comp.shortCode;
   if (sc === 'L-CUP') return 'leagueCup';
-  if (sc === 'N-CUP') return 'nationalCup';
+  if (['N-CUP', 'S-CUP', 'I-CUP', 'G-CUP', 'F-CUP'].includes(sc)) return 'nationalCup';
   if (sc === 'EFT') return 'leagueTrophy';
   if (sc === 'ECT') return 'championsCup';
   if (sc === 'EPC') return 'europaCup';
