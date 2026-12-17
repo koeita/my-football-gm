@@ -1044,7 +1044,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     ensureClubStartersForMatch(playerClub);
     ensureClubStartersForMatch(oppClub);
 
-    const simRes = simQuickMatch(isHome ? playerClub : oppClub, isHome ? oppClub : playerClub, euroCompKey);
+    const simRes = simQuickMatch(isHome ? playerClub : oppClub, isHome ? oppClub : playerClub, euroCompKey, false, { roundKey: 'LP' });
     const homeScore = simRes.homeScore;
     const awayScore = simRes.awayScore;
     myMatch.homeScore = homeScore;

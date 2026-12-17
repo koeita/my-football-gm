@@ -307,8 +307,8 @@ console.log(JSON.stringify({ cupKeys, badSummaries, d2Slots, gerCabinetHtml, ger
         if out['dlgLocalized']:
             self.assertEqual(out['dlgLocalized'], 'GER-D1 €1.5M')
 
-    def test_cpu_domestic_cup_turnover_includes_national_cup_and_league_trophy(self):
-        """CPU国内カップターンオーバーが全5カ国のnationalCupおよびEFT(leagueTrophy)で発動することを検証"""
+    def test_competition_round_turnover_profiles_cup_gk_and_congestion_boost(self):
+        """大会×ラウンド別ターンオーバー(L0〜L3)・自チーム監督自動適用・カップGK枠・過密日程1.25倍疲労補正を検証"""
         import json as _json
         from tests import test_four_divisions as t4
 
@@ -318,10 +318,11 @@ console.log = () => {};
 console.warn = () => {};
 
 setupNewGame('manchester_b');
+const pClub = getPlayerClub();
 const cpuClub = getLeagueClubsByDivision('d1').find(c => c && !c.isPlayer);
 const templateP = cpuClub.players.find(p => p && p.pos === 'CM') || cpuClub.players[1];
 
-const makeMockPlayer = (id, ovr, apps) => ({
+const makeMockPlayer = (id, ovr, apps, fatigue = 15, age = 26) => ({
   ...templateP,
   id,
   pos: 'CM',
@@ -330,8 +331,9 @@ const makeMockPlayer = (id, ovr, apps) => ({
   subPositions: [],
   ovr,
   pac: ovr, sho: ovr, pas: ovr, dri: ovr, def: ovr, phy: ovr, sta: 75,
-  fatigue: 15,
+  fatigue,
   appearances: apps,
+  age,
   injuryDays: 0,
   injuryWeeks: 0,
   onIntlDuty: false,
@@ -340,31 +342,119 @@ const makeMockPlayer = (id, ovr, apps) => ({
   suspensionMatches: {}
 });
 
-const starterCore = makeMockPlayer('p_core', 82, 30);
-const reserveYouth = makeMockPlayer('p_res', 74, 4);
+// 1. resolveTurnoverProfile matrix checks
+const profiles = {
+  ncupR32CpuD1: resolveTurnoverProfile('nationalCup', { isCpuTurnover: true, roundKey: 'R32', clubDivision: 'd1' }),
+  ncupR32Player: resolveTurnoverProfile('nationalCup', { isCpuTurnover: false, roundKey: 'R32', clubDivision: 'd1' }),
+  ncupQfPlayer: resolveTurnoverProfile('nationalCup', { isCpuTurnover: false, roundKey: 'QF', clubDivision: 'd1' }),
+  ncupFinalCpu: resolveTurnoverProfile('nationalCup', { isCpuTurnover: true, roundKey: 'FINAL', clubDivision: 'd1' }),
+  lcupR32Cpu: resolveTurnoverProfile('leagueCup', { isCpuTurnover: true, roundKey: 'R32' }),
+  lcupQfPlayer: resolveTurnoverProfile('leagueCup', { isCpuTurnover: false, roundKey: 'QF' }),
+  eftR1Cpu: resolveTurnoverProfile('leagueTrophy', { isCpuTurnover: true, roundKey: 'R1' }),
+  eftFinalPlayer: resolveTurnoverProfile('leagueTrophy', { isCpuTurnover: false, roundKey: 'FINAL' }),
+  ectLpCpu: resolveTurnoverProfile('championsCup', { isCpuTurnover: true, roundKey: 'LP' }),
+  epcLpPlayer: resolveTurnoverProfile('europaCup', { isCpuTurnover: false, roundKey: 'LP' }),
+  epcQfPlayer: resolveTurnoverProfile('europaCup', { isCpuTurnover: false, roundKey: 'QF' }),
+  ecsLpCpu: resolveTurnoverProfile('conferenceCup', { isCpuTurnover: true, roundKey: 'LP' }),
+  ecsLpPlayer: resolveTurnoverProfile('conferenceCup', { isCpuTurnover: false, roundKey: 'LP' }),
+  ecsQfCpu: resolveTurnoverProfile('conferenceCup', { isCpuTurnover: true, roundKey: 'QF' }),
+  wctPlayer: resolveTurnoverProfile('preseasonCup', { isCpuTurnover: false, roundKey: 'WCT' }),
+};
 
-const cats = ['league', 'nationalCup', 'leagueCup', 'leagueTrophy', 'championsCup'];
-const scores = {};
-for (const cat of cats) {
-  const sCore = calculateSlotPlayerScore(starterCore, 'CM', cat, { isCpuTurnover: true });
-  const sRes = calculateSlotPlayerScore(reserveYouth, 'CM', cat, { isCpuTurnover: true });
-  scores[cat] = { core: sCore, reserve: sRes, reservePreferred: sRes > sCore };
+// 2. Score comparison: early cup rotates reserve in, final/league/ECT keeps core
+const starterCore = makeMockPlayer('p_core', 82, 30, 15, 27);
+const reserveYouth = makeMockPlayer('p_res', 74, 4, 15, 20);
+
+const scoreCheck = {};
+for (const [key, cat, opts] of [
+  ['leagueCpu', 'league', { isCpuTurnover: true }],
+  ['ectCpu', 'championsCup', { isCpuTurnover: true, roundKey: 'LP' }],
+  ['ncupEarlyCpu', 'nationalCup', { isCpuTurnover: true, roundKey: 'R32' }],
+  ['ncupEarlyPlayer', 'nationalCup', { isCpuTurnover: false, roundKey: 'R32' }],
+  ['ncupFinalPlayer', 'nationalCup', { isCpuTurnover: false, roundKey: 'FINAL' }],
+  ['lcupEarlyCpu', 'leagueCup', { isCpuTurnover: true, roundKey: 'R32' }],
+  ['eftEarlyCpu', 'leagueTrophy', { isCpuTurnover: true, roundKey: 'R1' }],
+]) {
+  const sc = calculateSlotPlayerScore(starterCore, 'CM', cat, opts);
+  const sr = calculateSlotPlayerScore(reserveYouth, 'CM', cat, opts);
+  scoreCheck[key] = { core: sc, reserve: sr, reservePreferred: sr > sc };
 }
 
-// プレイヤー側（isCpuTurnover: false）ではnationalCupでも勝手にターンオーバーしないこと
-const playerCore = calculateSlotPlayerScore(starterCore, 'CM', 'nationalCup', { isCpuTurnover: false });
-const playerRes = calculateSlotPlayerScore(reserveYouth, 'CM', 'nationalCup', { isCpuTurnover: false });
+// 3. Congestion 1.25x fatigue penalty check
+const tiredPlayer = makeMockPlayer('p_tired', 80, 15, 65, 25);
+const normalScore = calculateSlotPlayerScore(tiredPlayer, 'CM', 'league', { isCpuTurnover: false, isCongested: false });
+const congestedScore = calculateSlotPlayerScore(tiredPlayer, 'CM', 'league', { isCpuTurnover: false, isCongested: true });
+const penaltyDiff = +(normalScore - congestedScore).toFixed(4); // base penalty at ftg=65 for player L0 is 8 -> +25% = +2.0
+
+// 4. Cup GK priority in early round vs 1st GK in FINAL
+const gks = pClub.players.filter(p => p && p.pos === 'GK' && !p.isRetired).sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a));
+let cupGkEarlyPickedSecond = false;
+let cupGkFinalPickedFirst = false;
+if (gks.length >= 2) {
+  gks[0].appearances = 20; gks[0].fatigue = 10; gks[0].injuryDays = 0; gks[0].injuryWeeks = 0;
+  gks[1].appearances = 2;  gks[1].fatigue = 10; gks[1].injuryDays = 0; gks[1].injuryWeeks = 0;
+  const g0Ovr = getPlayerOverallRating(gks[0]);
+  const g1Ovr = getPlayerOverallRating(gks[1]);
+  if (g0Ovr - g1Ovr > 10) {
+    // テスト用にOVR差を6に調整
+    for (const k of ['pac','sho','pas','dri','def','phy']) gks[1][k] = Math.max(40, (gks[0][k] || 75) - 6);
+    gks[1].ovr = g0Ovr - 6;
+  }
+  optimizeClubStarters(pClub, 'nationalCup', { roundKey: 'R32', isCongested: false });
+  const earlyStarterGk = pClub.players.find(p => p.isStarter && p.assignedPos === 'GK');
+  cupGkEarlyPickedSecond = Boolean(earlyStarterGk && earlyStarterGk.id === gks[1].id);
+
+  optimizeClubStarters(pClub, 'nationalCup', { roundKey: 'FINAL', isCongested: false });
+  const finalStarterGk = pClub.players.find(p => p.isStarter && p.assignedPos === 'GK');
+  cupGkFinalPickedFirst = Boolean(finalStarterGk && finalStarterGk.id === gks[0].id);
+}
+
+// 5. Calendar auto-resolution & congestion detection via applyManagerPreMatchDelegation
+const cupDay = (gameState.calendar || []).find(d => d && d.isCupMatchDay && d.cupCompType === 'nationalCup' && d.cupRoundKey === 'R32');
+let resolvedCupCtx = null;
+if (cupDay) {
+  gameState.currentDayIndex = cupDay.dayIndex;
+  resolvedCupCtx = resolveCurrentMatchContextForClub(pClub);
+  applyManagerPreMatchDelegation(pClub, false);
+}
 
 console.log = origLog;
-console.log(JSON.stringify({ scores, playerCoreGtRes: playerCore > playerRes }));
+console.log(JSON.stringify({ profiles, scoreCheck, penaltyDiff, cupGkEarlyPickedSecond, cupGkFinalPickedFirst, resolvedCupCtx }));
 """
         out = _json.loads(t4.run_vm_test(script).strip())
-        sc = out['scores']
-        self.assertFalse(sc['league']['reservePreferred'], f"leagueで控えが主力を上回った: {sc['league']}")
-        self.assertFalse(sc['championsCup']['reservePreferred'], f"championsCupで控えが主力を上回った: {sc['championsCup']}")
-        self.assertTrue(sc['nationalCup']['reservePreferred'], f"nationalCupでCPUターンオーバーが発動していない: {sc['nationalCup']}")
-        self.assertTrue(sc['leagueCup']['reservePreferred'], f"leagueCupでCPUターンオーバーが発動していない: {sc['leagueCup']}")
-        self.assertTrue(sc['leagueTrophy']['reservePreferred'], f"leagueTrophy(EFT)でCPUターンオーバーが発動していない: {sc['leagueTrophy']}")
-        self.assertTrue(out['playerCoreGtRes'], "プレイヤー側でisCpuTurnover:falseにもかかわらず主力より控えが上回った")
+        pr = out['profiles']
+        self.assertEqual(pr['ncupR32CpuD1']['level'], 3)
+        self.assertTrue(pr['ncupR32CpuD1']['allowCupGk'])
+        self.assertEqual(pr['ncupR32Player']['level'], 2)
+        self.assertTrue(pr['ncupR32Player']['allowCupGk'])
+        self.assertEqual(pr['ncupQfPlayer']['level'], 1)
+        self.assertEqual(pr['ncupFinalCpu']['level'], 0)
+        self.assertEqual(pr['lcupR32Cpu']['level'], 3)
+        self.assertEqual(pr['lcupQfPlayer']['level'], 1)
+        self.assertEqual(pr['eftR1Cpu']['level'], 3)
+        self.assertEqual(pr['eftFinalPlayer']['level'], 0)
+        self.assertEqual(pr['ectLpCpu']['level'], 0)
+        self.assertEqual(pr['epcLpPlayer']['level'], 1)
+        self.assertEqual(pr['epcQfPlayer']['level'], 0)
+        self.assertEqual(pr['ecsLpCpu']['level'], 2)
+        self.assertEqual(pr['ecsLpPlayer']['level'], 1)
+        self.assertEqual(pr['ecsQfCpu']['level'], 0)
+        self.assertEqual(pr['wctPlayer']['level'], 2)
+
+        sc = out['scoreCheck']
+        self.assertFalse(sc['leagueCpu']['reservePreferred'])
+        self.assertFalse(sc['ectCpu']['reservePreferred'])
+        self.assertFalse(sc['ncupFinalPlayer']['reservePreferred'])
+        self.assertTrue(sc['ncupEarlyCpu']['reservePreferred'])
+        self.assertTrue(sc['ncupEarlyPlayer']['reservePreferred'])
+        self.assertTrue(sc['lcupEarlyCpu']['reservePreferred'])
+        self.assertTrue(sc['eftEarlyCpu']['reservePreferred'])
+
+        self.assertAlmostEqual(out['penaltyDiff'], 2.0, places=3)
+        self.assertTrue(out['cupGkEarlyPickedSecond'])
+        self.assertTrue(out['cupGkFinalPickedFirst'])
+        if out['resolvedCupCtx']:
+            self.assertEqual(out['resolvedCupCtx']['compCategory'], 'nationalCup')
+            self.assertEqual(out['resolvedCupCtx']['roundKey'], 'R32')
 if __name__ == '__main__':
     unittest.main()

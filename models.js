@@ -408,7 +408,32 @@ function applyPromisedNextMatchSwaps(club) {
   }
 }
 
-function applyManagerPreMatchDelegation(club, syncPhilosophy = true) {
+function resolveCurrentMatchContextForClub(club) {
+  const curDay = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
+  if (!curDay) return { compCategory: 'league', roundKey: null };
+  if (curDay.isMatchDay) return { compCategory: 'league', roundKey: null };
+  if (curDay.isCupMatchDay) {
+    const cType = curDay.cupCompType || 'nationalCup';
+    if (cType === 'preseasonCup') return { compCategory: 'preseasonCup', roundKey: 'WCT' };
+    const resolvePlayerEuroKey = () => {
+      if (!club || typeof gameState === 'undefined' || !gameState || !gameState.competitions) return 'championsCup';
+      for (const ek of ['championsCup', 'europaCup', 'conferenceCup']) {
+        const comp = gameState.competitions[ek];
+        if (comp && Array.isArray(comp.participants) && comp.participants.some(p => p && p.id === club.id)) return ek;
+      }
+      return 'championsCup';
+    };
+    if (cType === 'euroLeaguePhase') return { compCategory: resolvePlayerEuroKey(), roundKey: 'LP', euroMd: curDay.euroMd || null };
+    if (cType === 'euroPlayoff') return { compCategory: resolvePlayerEuroKey(), roundKey: 'PO' };
+    if (cType === 'championsCup' || cType === 'europaCup' || cType === 'conferenceCup') {
+      return { compCategory: resolvePlayerEuroKey(), roundKey: curDay.cupRoundKey || null };
+    }
+    return { compCategory: cType, roundKey: curDay.cupRoundKey || null };
+  }
+  return { compCategory: 'league', roundKey: null };
+}
+
+function applyManagerPreMatchDelegation(club, syncPhilosophy = true, matchContext = null) {
   if (!club) return;
   const mgr = club.manager;
   const plan = club.promisedTacticalPlan && typeof club.promisedTacticalPlan === 'object'
@@ -428,7 +453,8 @@ function applyManagerPreMatchDelegation(club, syncPhilosophy = true) {
       club.tactic = normalizeTacticKey(mgr.preferredTactic);
     }
   }
-  optimizeClubStarters(club);
+  const resolvedCtx = (matchContext && typeof matchContext === 'object') ? matchContext : resolveCurrentMatchContextForClub(club);
+  optimizeClubStarters(club, resolvedCtx.compCategory || 'league', resolvedCtx);
   applyPromisedNextMatchSwaps(club);
 }
 
@@ -3612,6 +3638,73 @@ function shouldExcludeIntlDutyForLineup(options = {}) {
 }
 
 /**
+ * 中3日以内（前回試合から4日以内、または次回試合まで3日以内）の過密日程かを判定する
+ */
+function isScheduleCongestedForTurnover(club = null, options = {}) {
+  if (options && typeof options.isCongested === 'boolean') return options.isCongested;
+  if (typeof gameState === 'undefined' || !gameState || !Array.isArray(gameState.calendar) || gameState.currentDayIndex == null) return false;
+  const curIdx = gameState.currentDayIndex;
+  const cal = gameState.calendar;
+  const isPlayer = Boolean(club && club.isPlayer);
+  for (let i = Math.max(0, curIdx - 4); i <= Math.min(cal.length - 1, curIdx + 3); i++) {
+    if (i === curIdx) continue;
+    const d = cal[i];
+    if (!d) continue;
+    if (d.isMatchDay) return true;
+    if (d.isCupMatchDay) {
+      if (isPlayer) {
+        const hasPlayerMatch = typeof getCalendarDayPlayerMatch === 'function' ? Boolean(getCalendarDayPlayerMatch(d)) : true;
+        if (hasPlayerMatch) return true;
+      } else {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * 大会種別・ラウンド・CPU/自チーム区分からターンオーバー強度（L0〜L3）とカップGK枠を解決する
+ */
+function resolveTurnoverProfile(compCategory = 'league', options = {}) {
+  const isCpu = Boolean(options && options.isCpuTurnover);
+  const rk = String((options && options.roundKey) || '').toUpperCase();
+  const clubDiv = String((options && options.clubDivision) || 'd1').toLowerCase();
+  const isCongested = Boolean(options && options.isCongested);
+
+  const isFinalOrSf = (rk === 'SF' || rk === 'FINAL');
+  const isQf = (rk === 'QF');
+  const isEuroLate = (rk === 'QF' || rk === 'SF' || rk === 'FINAL');
+  const isEuroPoR16 = (rk === 'PO' || rk === 'R16');
+
+  let level = 0;
+  let allowCupGk = false;
+  if (compCategory === 'preseasonCup') {
+    level = 2; allowCupGk = true;
+  } else if (compCategory === 'championsCup') {
+    level = 0;
+  } else if (compCategory === 'europaCup') {
+    level = (!isEuroLate && !isEuroPoR16) ? 1 : 0;
+  } else if (compCategory === 'conferenceCup') {
+    if (isEuroLate) level = 0;
+    else if (isEuroPoR16) level = 1;
+    else { level = isCpu ? 2 : 1; allowCupGk = isCpu; }
+  } else if (compCategory === 'leagueCup') {
+    if (isFinalOrSf) level = 0;
+    else if (isQf) { level = isCpu ? 2 : 1; allowCupGk = isCpu; }
+    else { level = isCpu ? 3 : 2; allowCupGk = true; }
+  } else if (compCategory === 'leagueTrophy') {
+    if (isFinalOrSf) level = isCpu ? 1 : 0;
+    else { level = isCpu ? 3 : 2; allowCupGk = true; }
+  } else if (compCategory === 'nationalCup' || compCategory === 'faCup' || compCategory === 'domesticCup') {
+    if (isFinalOrSf) level = 0;
+    else if (isQf) level = 1;
+    else { level = isCpu ? (clubDiv === 'd1' ? 3 : 2) : 2; allowCupGk = true; }
+  }
+  return { level, allowCupGk, isCongested };
+}
+
+/**
  * スロットと選手の最適マッチング用スコア計算
  */
 function calculateSlotPlayerScore(player, slotPos, compCategory = 'league', options = {}) {
@@ -3666,61 +3759,78 @@ function calculateSlotPlayerScore(player, slotPos, compCategory = 'league', opti
   }
 
   const isEuroComp = (compCategory === 'championsCup' || compCategory === 'europaCup' || compCategory === 'conferenceCup');
-  // 4. 蓄積疲労度を考慮したローテーション補正 ＆ 基礎スタミナ微調整
+  const isCpu = Boolean(options && options.isCpuTurnover);
+  const profile = resolveTurnoverProfile(compCategory, options);
+  const fatigueMult = profile.isCongested ? 1.25 : 1.0;
+
+  // 4. 蓄積疲労度を考慮したローテーション補正（過密日程時は疲労ペナルティ1.25倍）＆ 基礎スタミナ微調整
   const ftg = typeof player.fatigue === 'number' ? player.fatigue : 0;
-  if (options && options.isCpuTurnover) {
+  let ftgPenalty = 0;
+  let freshBonus = 0;
+  if (profile.level === 3) {
+    if (ftg >= 65) ftgPenalty = 24;
+    else if (ftg >= 45) ftgPenalty = 14;
+    else if (ftg >= 25) ftgPenalty = 6;
+    else if (ftg <= 12) freshBonus = 5;
+  } else if (profile.level === 2) {
+    if (ftg >= 75) ftgPenalty = 26;
+    else if (ftg >= 55) ftgPenalty = 15;
+    else if (ftg >= 35) ftgPenalty = 6;
+    else if (ftg <= 12) freshBonus = 4;
+  } else if (profile.level === 1) {
+    if (ftg >= 80) ftgPenalty = 26;
+    else if (ftg >= 65) ftgPenalty = 14;
+    else if (ftg >= 50) ftgPenalty = 6;
+    else if (ftg <= 12) freshBonus = 3;
+  } else if (isCpu) {
     if (isEuroComp) {
-      if (ftg >= 80) {
-        score -= 26;
-      } else if (ftg >= 65) {
-        score -= 12;
-      } else if (ftg <= 12) {
-        score += 2;
-      }
+      if (ftg >= 80) ftgPenalty = 26;
+      else if (ftg >= 65) ftgPenalty = 12;
+      else if (ftg <= 12) freshBonus = 2;
     } else if (ftg >= 80) {
-      score -= 28;
-    } else if (ftg >= 60) {
-      score -= 18;
-    } else if (ftg >= 42) {
-      score -= 10;
-    } else if (ftg >= 28) {
-      score -= 5;
-    } else if (ftg <= 12) {
-      score += 4;
-    }
+      if (!profile.isCongested) score -= 28;
+      else ftgPenalty = 28;
+    } else if (ftg >= 60) ftgPenalty = 18;
+    else if (ftg >= 42) ftgPenalty = 10;
+    else if (ftg >= 28) ftgPenalty = 5;
+    else if (ftg <= 12) freshBonus = 4;
   } else {
-    if (ftg >= 80) {
-      score -= 18;
-    } else if (ftg >= 65) {
-      score -= 8;
-    } else if (ftg >= 50) {
-      score -= 3;
-    } else if (ftg <= 12) {
-      score += 2;
-    }
+    if (ftg >= 80) ftgPenalty = 18;
+    else if (ftg >= 65) ftgPenalty = 8;
+    else if (ftg >= 50) ftgPenalty = 3;
+    else if (ftg <= 12) freshBonus = 2;
   }
+  if (ftgPenalty > 0) score -= ftgPenalty * fatigueMult;
+  if (freshBonus > 0) score += freshBonus;
 
   if (player.sta) {
     score += (player.sta - 70) * 0.05;
   }
 
-  // 5. CPUクラブ向け大会別ターンオーバー＆過密出場抑制（控え・若手起用と現実的な試合数維持）
-  if (options && options.isCpuTurnover) {
-    const apps = typeof player.appearances === 'number' ? player.appearances : 0;
-    const isDomesticCup = (compCategory === 'faCup' || compCategory === 'nationalCup' || compCategory === 'leagueCup' || compCategory === 'leagueTrophy' || compCategory === 'domesticCup');
-    if (isDomesticCup) {
-      score -= Math.min(28, apps * 0.65);
-      if (apps <= 12) {
-        score += 10;
-      }
-    }
+  // 5. 大会別・ラウンド別ターンオーバー（控え・若手起用・カップGK枠）＆ CPU過密出場抑制
+  const apps = typeof player.appearances === 'number' ? player.appearances : 0;
+  const age = typeof player.age === 'number' ? player.age : 25;
+  if (profile.level === 3) {
+    score -= Math.min(28, apps * 0.65);
+    if (apps <= 12) score += 10;
+    if (age <= 21) score += 5;
+  } else if (profile.level === 2) {
+    score -= Math.min(18, apps * 0.45);
+    if (apps <= 12) score += 7;
+    if (age <= 21) score += 3;
+  } else if (profile.level === 1) {
+    score -= Math.min(10, apps * 0.25);
+    if (apps <= 12) score += 4;
+  }
+
+  if (isGkSlot && isGkPlayer && profile.allowCupGk && options && options.cupGkId && player.id === options.cupGkId) {
+    score += 10;
+  }
+
+  if (isCpu) {
     if (!isEuroComp) {
-      if (apps >= 40) {
-        score -= Math.min(50, (apps - 39) * 2.2);
-      }
-      if (apps >= 52) {
-        score -= 25;
-      }
+      if (apps >= 40) score -= Math.min(50, (apps - 39) * 2.2);
+      if (apps >= 52) score -= 25;
     } else if (apps >= 55) {
       score -= 12;
     }
@@ -3816,19 +3926,43 @@ function findOptimalAssignment(players, slots, compCategory = 'league', options 
 /**
  * 選択されているフォーメーションで組める一番バランスのいい組み方を自動選定する
  */
-function optimizeClubStarters(club, compCategory = 'league') {
+function optimizeClubStarters(club, compCategory = 'league', matchContext = null) {
   if (!club.formation || !FORMATIONS[club.formation]) {
     club.formation = '4-3-3';
   }
   const formationDef = getClubFormationDef(club);
   const slots = formationDef.slots;
   const nonRetiredPool = club.players.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
-  const excludeIntl = shouldExcludeIntlDutyForLineup({ isCpuTurnover: !club.isPlayer });
+  const ctx = (matchContext && typeof matchContext === 'object') ? matchContext : {};
+  const isCpuTurnover = !club.isPlayer;
+  const excludeIntl = shouldExcludeIntlDutyForLineup({ isCpuTurnover });
   const intlAvailable = excludeIntl ? nonRetiredPool.filter(p => !p.onIntlDuty) : nonRetiredPool;
   const availablePlayers = intlAvailable.length >= 11 ? intlAvailable : nonRetiredPool;
 
+  const isCongested = isScheduleCongestedForTurnover(club, ctx);
+  const clubDivision = club.division || (club.isPlayer && typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1');
+  const assignOptions = { isCpuTurnover, roundKey: ctx.roundKey || null, clubDivision, isCongested };
+  const turnoverProfile = resolveTurnoverProfile(compCategory, assignOptions);
+  if (turnoverProfile.allowCupGk) {
+    const discCatGk = typeof resolveDisciplineCategory === 'function' ? resolveDisciplineCategory(compCategory) : compCategory;
+    const healthyGks = availablePlayers
+      .filter(p => {
+        const isGk = p.pos === 'GK' || (Array.isArray(p.mainPositions) && p.mainPositions.includes('GK'));
+        const injured = (p.injuryWeeks > 0) || (p.injuryDays > 0);
+        const suspended = typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, discCatGk);
+        return isGk && !injured && !suspended;
+      })
+      .sort((a, b) => (getPlayerOverallRating(b) || 0) - (getPlayerOverallRating(a) || 0));
+    if (healthyGks.length >= 2) {
+      const ovrGap = (getPlayerOverallRating(healthyGks[0]) || 0) - (getPlayerOverallRating(healthyGks[1]) || 0);
+      if (ovrGap <= 12 && (healthyGks[1].appearances || 0) <= (healthyGks[0].appearances || 0)) {
+        assignOptions.cupGkId = healthyGks[1].id;
+      }
+    }
+  }
+
   // 最適マッチングの実行
-  const assignment = findOptimalAssignment(availablePlayers, slots, compCategory, { isCpuTurnover: !club.isPlayer });
+  const assignment = findOptimalAssignment(availablePlayers, slots, compCategory, assignOptions);
 
   club.players.forEach(p => {
     p.isStarter = false;
