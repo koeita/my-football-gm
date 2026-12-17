@@ -2413,13 +2413,14 @@ function getStadiumSeatingMapSvg(stadiumId = 'heritage_ground', club = null, zon
     ? activeZoneId
     : ((results[0] && results[0].id) || 'main');
 
+  const _curSym = typeof getCurrencySymbol === 'function' ? getCurrencySymbol() : '£';
   const getZoneInfo = (id, fallbackName) => {
     const found = results.find(z => z && z.id === id);
     if (!found) {
       return {
         id,
         name: fallbackName,
-        priceText: '£--',
+        priceText: `${_curSym}--`,
         capText: '--席',
         occText: '--%',
         ratingColor: '#e6edf3',
@@ -2432,7 +2433,7 @@ function getStadiumSeatingMapSvg(stadiumId = 'heritage_ground', club = null, zon
     return {
       id,
       name: found.name || fallbackName,
-      priceText: `£${found.price}`,
+      priceText: `${_curSym}${found.price}`,
       capText: `${Number(found.capacity || 0).toLocaleString()}席`,
       occText: `${found.occupancyPct}%`,
       ratingColor,

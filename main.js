@@ -43282,7 +43282,7 @@ function generateEventSnsReactions(eventType, ctx = {}) {
   if (eventType === 'season_review_digest' && ctx.settlement) {
     const st = ctx.settlement;
     const aw = ctx.awards || {};
-    const divLbl = ctx.divLabel || 'ENG-D1';
+    const divLbl = ctx.divLabel || (typeof getDivisionCode === 'function' ? getDivisionCode(typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1') : 'ENG-D1');
     const fans = pickSnsAccounts('fan', 1);
     const media = pickSnsAccounts('media', 1)[0];
     const best11Count = Array.isArray(aw.bestEleven) ? aw.bestEleven.filter(b => b && b.isPlayerClub).length : 0;
@@ -44029,14 +44029,22 @@ function generateEventSnsReactions(eventType, ctx = {}) {
     const vars = buildSnsVarsFromContext(dynCtx);
     vars.rank = ctx.rank || dynCtx.rank;
     vars.season = ctx.season || dynCtx.season;
+    const d1CodeSns = typeof getDivisionCode === 'function' ? getDivisionCode('d1') : 'ENG-D1';
+    const d2CodeSns = typeof getDivisionCode === 'function' ? getDivisionCode('d2') : 'ENG-D2';
+    const prInfo = gameState && gameState.lastPromotionRelegation;
+    const fromDivSns = (prInfo && prInfo.playerFromDiv) || (ctx.isPromoted ? 'd2' : 'd1');
+    const toDivSns = (prInfo && prInfo.playerToDiv) || (ctx.isPromoted ? 'd1' : 'd2');
+    const fromCodeSns = typeof getDivisionCode === 'function' ? getDivisionCode(fromDivSns) : (ctx.isPromoted ? d2CodeSns : d1CodeSns);
+    const toCodeSns = typeof getDivisionCode === 'function' ? getDivisionCode(toDivSns) : (ctx.isPromoted ? d1CodeSns : d2CodeSns);
+    const toTagCode = toCodeSns.replace('-', '');
     if (ctx.isPromoted) {
       const fanBody = composeDynamicVariantParts(
         [
-          '1部昇格きたああああ！！夢見てた ENG-D1 の舞台へ帰ってきたぞ！！',
-          'ENG-D2 を {rank}位 で勝ち抜いて1部昇格決定！最高すぎる！！'
+          `${toCodeSns} 昇格決定。夢見てた上の舞台へたどり着いた。`,
+          `${fromCodeSns} を {rank}位 で勝ち抜いて ${toCodeSns} 昇格決定。最高の結果だ。`
         ],
         [
-          '選手も監督もGMも全員ありがとう！来季はトップリーグで暴れようぜ！'
+          '選手も監督もフロントも全員ありがとう。来季もこの勢いで戦おう。'
         ],
         [],
         vars,
@@ -44049,7 +44057,7 @@ function generateEventSnsReactions(eventType, ctx = {}) {
         displayName: fans[0].displayName,
         handle: fans[0].handle,
         body: fanBody,
-        tags: [clubTag, '#1部昇格'],
+        tags: [clubTag, `#${toTagCode}昇格`],
         likes: 980 * fanPopScale,
         reposts: 240 * fanPopScale,
         replies: 72,
@@ -44057,8 +44065,8 @@ function generateEventSnsReactions(eventType, ctx = {}) {
       });
       const offBody = composeDynamicVariantParts(
         [
-          '{club} は ENG-D2 第{rank}位でフィニッシュし、来季 ENG-D1 への昇格が決定いたしました。',
-          '来季ファーストディビジョン ENG-D1 への昇格が確定しました。'
+          `{club} は ${fromCodeSns} 第{rank}位でフィニッシュし、来季 ${toCodeSns} への昇格が決定いたしました。`,
+          `来季 ${toCodeSns} への昇格が確定しました。`
         ],
         [
           'シーズンを通じた熱いご声援、誠にありがとうございました。'
@@ -44074,7 +44082,7 @@ function generateEventSnsReactions(eventType, ctx = {}) {
         displayName: officialName,
         handle: officialHandle,
         body: offBody,
-        tags: [clubTag, '#ENGD1昇格'],
+        tags: [clubTag, `#${toTagCode}昇格`],
         likes: 2200 * fanPopScale,
         reposts: 860 * fanPopScale,
         replies: 240 * fanPopScale,
@@ -44085,11 +44093,11 @@ function generateEventSnsReactions(eventType, ctx = {}) {
     } else {
       const fanBody = composeDynamicVariantParts(
         [
-          '2部降格決まってしまった…悔しすぎて言葉が出ない…',
-          'ENG-D2 降格か…でもここで下向いてる場合じゃないよな。'
+          `${toCodeSns} 降格が決まってしまった…悔しくて言葉が出ない。`,
+          `${toCodeSns} 降格か…でもここで下を向いてる場合じゃない。`
         ],
         [
-          '1年で必ず ENG-D1 へ戻ろう。オフの立て直し頼むぞフロント！'
+          `1年で必ず ${fromCodeSns} へ戻ろう。オフの立て直しを頼むぞフロント。`
         ],
         [],
         vars,
@@ -44102,7 +44110,7 @@ function generateEventSnsReactions(eventType, ctx = {}) {
         displayName: fans[0].displayName,
         handle: fans[0].handle,
         body: fanBody,
-        tags: [clubTag, '#1年で1部復帰'],
+        tags: [clubTag, `#1年で${fromCodeSns.replace('-', '')}復帰`],
         likes: 410 * fanPopScale,
         reposts: 68,
         replies: 95,
@@ -44110,11 +44118,11 @@ function generateEventSnsReactions(eventType, ctx = {}) {
       });
       const offBody = composeDynamicVariantParts(
         [
-          '今シーズン ENG-D1 第{rank}位の結果により、来季 ENG-D2 への降格が決定いたしました。',
-          'サポーターの皆様のご期待に沿えず、来季 ENG-D2 へ降格する結果となりました。'
+          `今シーズン ${fromCodeSns} 第{rank}位の結果により、来季 ${toCodeSns} への降格が決定いたしました。`,
+          `サポーターの皆様のご期待に沿えず、来季 ${toCodeSns} へ降格する結果となりました。`
         ],
         [
-          '1年での ENG-D1 復帰を目指し、クラブ一丸となって再建に取り組んでまいります。'
+          `1年での ${fromCodeSns} 復帰を目指し、クラブ一丸となって再建に取り組んでまいります。`
         ],
         [],
         vars,
@@ -45235,7 +45243,7 @@ function enqueueSeasonReviewDigest(playerClub, settlement, seasonAwardsObj, seas
   if (!playerClub || !settlement || isFastForwardingSeason) return false;
   if (typeof CinematicOverlay === 'undefined' || !CinematicOverlay) return false;
 
-  const divLabel = seasonDivLabel || 'ENG-D1';
+  const divLabel = seasonDivLabel || (typeof getDivisionCode === 'function' ? getDivisionCode(typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1') : 'ENG-D1');
   const rank = Number(settlement.rank || 1);
   const won = Number(playerClub.won || 0);
   const drawn = Number(playerClub.drawn || 0);
@@ -46044,7 +46052,7 @@ function buildPressConferenceScenario(triggerType, payload = {}) {
   if (triggerType === 'season_end_review') {
     const achieved = Boolean(payload.achieved);
     const rank = payload.rank || 1;
-    const divLabel = payload.divLabel || 'ENG-D1';
+    const divLabel = payload.divLabel || (typeof getDivisionCode === 'function' ? getDivisionCode(typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1') : 'ENG-D1');
     return {
       key: `season_end_${seasonNum}`,
       bypassCooldown: true,
