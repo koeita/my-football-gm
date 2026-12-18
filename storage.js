@@ -560,6 +560,9 @@ function saveGameToStorage(force = false, targetSlot = null) {
         d1BackgroundSchedule: gameState.d1BackgroundSchedule || null,
         divisionMatchdayOffsets: gameState.divisionMatchdayOffsets || null,
         _divisionMatchdayOffsetsMeta: gameState._divisionMatchdayOffsetsMeta || null,
+        foreignLeagues: gameState.foreignLeagues || null,
+        selectedForeignCountry: gameState.selectedForeignCountry || null,
+        selectedForeignDivision: gameState.selectedForeignDivision || 'd1',
         activeTab: gameState.activeTab || 'office',
         rosterSubtab: gameState.rosterSubtab || 'board',
         teamSubtab: gameState.teamSubtab || 'standings',
@@ -1391,7 +1394,10 @@ function resetGameStateForLoad() {
     hallOfFameSortKey: 'goals',
     selectedAwardSeason: null,
     divisionMatchdayOffsets: null,
-    _divisionMatchdayOffsetsMeta: null
+    _divisionMatchdayOffsetsMeta: null,
+    foreignLeagues: null,
+    selectedForeignCountry: null,
+    selectedForeignDivision: 'd1'
   });
 }
 

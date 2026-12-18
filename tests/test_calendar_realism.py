@@ -497,5 +497,213 @@ console.log(JSON.stringify({
         self.assertTrue(res['d1BgSaved'])
 
 
+    def test_6_foreign_leagues_simultaneous_promo_euro_and_midseason_switch(self):
+        """他4カ国1部・2部の軽量同時進行、シーズン末昇降格、欧州枠の実順位連動、およびシーズン途中海外移籍＋旧国退避を検証"""
+        node_code = r'''
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+
+const baseDir = process.argv[1];
+const sandbox = {
+  console, Math, Date, JSON, Number, String, Array, Object, Map, Set, Boolean,
+  isNaN, parseFloat, parseInt, RegExp, Error,
+  clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
+  randInt: (lo, hi) => lo,
+  document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], body: { classList: { add(){}, remove(){} }, dataset: {} } },
+  window: null,
+  localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+  setTimeout: () => 0,
+  clearTimeout: () => {},
+  addDailyLog: () => {},
+  markAllViewsDirty: () => {},
+  renderAll: () => {},
+  scheduleAutoSave: () => {},
+  setBodyModalLock: () => {},
+  syncPlayerClubStatsToHallOfFame: () => {},
+  captureMonthlyPlayerBaseline: () => {},
+  syncCountrySelectOptions: () => {},
+  createSquad: () => [],
+  createYouthSquad: () => [],
+  createManager: () => null,
+  createInitialCoaches: () => null,
+  ensureValidSquadAndStarters: () => {},
+  autoSelectStarters: () => {},
+  ensureClubRealismFields: () => {},
+  ensurePlayableClubStructure: () => {},
+  getInitialFacilitiesForClub: () => ({ stadium: 1, training: 1, scouting: 1 }),
+  simQuickMatch: () => ({ homeScore: 1, awayScore: 0 }),
+  simulateAndRecordQuickMatchPlayerStats: () => {},
+  snapshotLeaguePrevRanks: () => {},
+  MANAGERS_DATABASE: [{ name: 'M1', preferredFormation: '4-3-3', preferredTactic: 'possession' }]
+};
+sandbox.globalThis = sandbox;
+sandbox.window = sandbox;
+const ctx = vm.createContext(sandbox);
+
+for (const fn of ['data.js', 'calendar-rules.js', 'models.js', 'competitions.js']) {
+  const c = fs.readFileSync(path.join(baseDir, fn), 'utf8');
+  vm.runInContext(c, ctx, { filename: fn });
+}
+
+const mainSrc = fs.readFileSync(path.join(baseDir, 'main.js'), 'utf8');
+const extractFn = (name) => {
+  const re = new RegExp('function ' + name + '\\([\\s\\S]*?\\n\\}', 'm');
+  const m = mainSrc.match(re);
+  if (!m) throw new Error('Function not found: ' + name);
+  return m[0];
+};
+for (const fnName of ['generateSeasonSchedule', 'generateSeasonCalendar', 'buildCountryD1ClubsForTransfer', 'handleBoardRelegationRestart']) {
+  vm.runInContext(extractFn(fnName), ctx);
+}
+
+const mkClubs = (defs, div) => defs.map((d, idx) => ({
+  ...d,
+  division: div,
+  isPlayer: div === 'd1' && idx === 0,
+  played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: 0, pts: 0,
+  funds: 50000, supporters: 20000, boardConfidence: 75,
+  players: []
+}));
+
+const engD1 = mkClubs(vm.runInContext('CLUB_DEFINITIONS', ctx).slice(0, 20), 'd1');
+const engD2 = mkClubs(vm.runInContext('CHAMPIONSHIP_CLUBS_DEFINITIONS', ctx).slice(0, 24), 'd2');
+const engD1Sched = ctx.generateSeasonSchedule(engD1);
+const engD2Sched = ctx.generateSeasonSchedule(engD2);
+
+sandbox.gameState = {
+  season: 1,
+  activeCountry: 'ENG',
+  playerDivision: 'd1',
+  selectedLeagueDivision: 'd1',
+  selectedClubId: engD1[0].id,
+  currentWeek: 0,
+  totalWeeks: 38,
+  currentDayIndex: 0,
+  isSeasonOver: false,
+  isGameOver: false,
+  clubs: engD1,
+  schedule: engD1Sched,
+  d1BackgroundSchedule: null,
+  competitions: {
+    championship: { name: 'ENG-D2', shortName: 'ENG-D2', currentWeek: 0, clubs: engD2, schedule: engD2Sched }
+  },
+  clubHallOfFame: { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, seasonTimeline: [] }
+};
+
+sandbox.getActiveCountry = () => sandbox.gameState.activeCountry || 'ENG';
+sandbox.getPlayerDivision = () => sandbox.gameState.playerDivision || 'd1';
+sandbox.getAllEnglishLeagueClubs = () => sandbox.gameState.clubs.concat((sandbox.gameState.competitions.championship && sandbox.gameState.competitions.championship.clubs) || []);
+sandbox.getAllManagedLeagueClubs = () => sandbox.getAllEnglishLeagueClubs();
+sandbox.getLeagueClubsByDivision = (dk) => dk === 'd1' ? sandbox.gameState.clubs : (dk === 'd2' ? ((sandbox.gameState.competitions.championship && sandbox.gameState.competitions.championship.clubs) || []) : []);
+sandbox.getLeagueCompetitionByDivision = (dk) => dk === 'd2' ? sandbox.gameState.competitions.championship : null;
+sandbox.getPlayerClub = () => sandbox.getAllManagedLeagueClubs().find(c => c && c.isPlayer);
+
+sandbox.gameState.calendar = ctx.generateSeasonCalendar(2026, engD1Sched, 38);
+const flMap = ctx.ensureForeignLeaguesInitialized(true);
+const flKeys = Object.keys(flMap).sort();
+
+// 1) 中盤（dayIndex = 210: 1月末頃）まで他国リーグを独立同時進行
+for (let d = 0; d <= 210; d++) {
+  sandbox.gameState.currentDayIndex = d;
+  ctx.advanceIndependentOtherDivisionsForDay(d);
+}
+const espD1MidWeek = flMap.ESP.d1.currentWeek;
+const espD2MidWeek = flMap.ESP.d2.currentWeek;
+const gerD1MidWeek = flMap.GER.d1.currentWeek;
+const espD2SamplePtsBefore = flMap.ESP.d2.clubs[0].pts;
+const espD2TargetId = flMap.ESP.d2.clubs[0].id;
+
+// 2) 欧州枠の実順位連動テスト（仮にESPの順位を下位クラブ4チームを1〜4位にした lastSeasonD1Order を設定して確認）
+const espD1Ids = flMap.ESP.d1.clubs.map(c => c.id);
+const customTop4 = espD1Ids.slice(-4);
+flMap.ESP.lastSeasonD1Order = [...customTop4, ...espD1Ids.slice(0, -4)];
+const euroEntries = ctx.selectEuropeanCompetitionEntries();
+const clIds = new Set(euroEntries.clEntries.map(c => c.id));
+const customTop4AllInCl = customTop4.every(id => clIds.has(id));
+
+// 3) シーズン途中の海外移籍（ENG-D1 -> ESP-D2）を検証
+engD1.forEach(c => { c.played = 20; c.pts = 30; });
+sandbox.gameState.currentWeek = 20;
+ctx.handleBoardRelegationRestart(espD2TargetId, { country: 'ESP', division: 'd2' });
+
+const switchedCountry = sandbox.gameState.activeCountry;
+const switchedDiv = sandbox.gameState.playerDivision;
+const engSavedInForeign = Boolean(sandbox.gameState.foreignLeagues && sandbox.gameState.foreignLeagues.ENG);
+const engSavedD1Played = engSavedInForeign ? sandbox.gameState.foreignLeagues.ENG.d1.clubs[0].played : -1;
+const espRemovedFromForeign = !(sandbox.gameState.foreignLeagues && sandbox.gameState.foreignLeagues.ESP);
+const newEspD2Club = sandbox.gameState.competitions.championship.clubs.find(c => c.id === espD2TargetId);
+const espD2PreservedPts = newEspD2Club ? newEspD2Club.pts : -1;
+const espD2PreservedPlayed = newEspD2Club ? newEspD2Club.played : -1;
+const remCalDays = sandbox.gameState.calendar.filter((d, idx) => idx > 210 && d.isMatchDay && !d.played);
+const remExpected = 42 - espD2MidWeek;
+const remHasIntlCollision = remCalDays.some(d => d.isIntlBreak);
+
+// 4) シーズン末昇降格の検証（残りの他国4カ国: ENG/ITA/GER/FRA）
+sandbox.gameState.season = 2;
+const itaD1BeforeIds = new Set(sandbox.gameState.foreignLeagues.ITA.d1.clubs.map(c => c.id));
+ctx.processForeignLeaguesPromotionAndRelegation();
+const itaD1After = sandbox.gameState.foreignLeagues.ITA.d1;
+const itaPromotedCount = itaD1After.clubs.filter(c => !itaD1BeforeIds.has(c.id)).length;
+const itaResetPlayed = itaD1After.clubs.every(c => c.played === 0 && c.pts === 0);
+const itaHasLastOrder = Array.isArray(sandbox.gameState.foreignLeagues.ITA.lastSeasonD1Order) && sandbox.gameState.foreignLeagues.ITA.lastSeasonD1Order.length === 20;
+
+console.log(JSON.stringify({
+  flKeys,
+  espD1MidWeek,
+  espD2MidWeek,
+  gerD1MidWeek,
+  customTop4AllInCl,
+  switchedCountry,
+  switchedDiv,
+  engSavedInForeign,
+  engSavedD1Played,
+  espRemovedFromForeign,
+  espD2SamplePtsBefore,
+  espD2PreservedPts,
+  espD2PreservedPlayed,
+  remCalCount: remCalDays.length,
+  remExpected,
+  remHasIntlCollision,
+  itaPromotedCount,
+  itaResetPlayed,
+  itaHasLastOrder
+}));
+'''
+        proc = subprocess.run(
+            ['node', '-e', node_code, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))],
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            check=True
+        )
+        res = json.loads(proc.stdout.strip().splitlines()[-1])
+
+        # 1) 自国(ENG)以外の4カ国が初期化され、日次独立進行していること
+        self.assertEqual(res['flKeys'], ['ESP', 'FRA', 'GER', 'ITA'])
+        self.assertGreater(res['espD1MidWeek'], 15)
+        self.assertGreater(res['espD2MidWeek'], 18)
+        self.assertGreater(res['gerD1MidWeek'], 12)
+
+        # 2) 欧州大会(ECT)の他国枠が lastSeasonD1Order（実順位）を参照すること
+        self.assertTrue(res['customTop4AllInCl'])
+
+        # 3) シーズン途中海外移籍（ENG-D1 -> ESP-D2）で旧国退避・新国進行状態引継ぎ・残り日程整合が保たれること
+        self.assertEqual(res['switchedCountry'], 'ESP')
+        self.assertEqual(res['switchedDiv'], 'd2')
+        self.assertTrue(res['engSavedInForeign'])
+        self.assertEqual(res['engSavedD1Played'], 20)
+        self.assertTrue(res['espRemovedFromForeign'])
+        self.assertEqual(res['espD2PreservedPts'], res['espD2SamplePtsBefore'])
+        self.assertEqual(res['espD2PreservedPlayed'], res['espD2MidWeek'])
+        self.assertEqual(res['remCalCount'], res['remExpected'])
+        self.assertFalse(res['remHasIntlCollision'])
+
+        # 4) シーズン末に他国リーグで昇降格（ITAは3クラブ入れ替え）と次季リセットが機能すること
+        self.assertEqual(res['itaPromotedCount'], 3)
+        self.assertTrue(res['itaResetPlayed'])
+        self.assertTrue(res['itaHasLastOrder'])
+
+
 if __name__ == '__main__':
     unittest.main()

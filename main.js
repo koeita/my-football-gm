@@ -14208,6 +14208,25 @@ function syncCountryAwareUiControls() {
         opt.textContent = `${cupName} (${cupCode})`;
       }
     });
+    if (selId === 'standings-comp-select' && typeof COUNTRY_LEAGUE_CONFIGS !== 'undefined' && COUNTRY_LEAGUE_CONFIGS) {
+      const otherCountries = Object.keys(COUNTRY_LEAGUE_CONFIGS).filter(cc => cc !== activeCC);
+      if (otherCountries.length > 0) {
+        const og = document.createElement('optgroup');
+        og.label = '他国リーグ';
+        otherCountries.forEach(cc => {
+          const cCfg = COUNTRY_LEAGUE_CONFIGS[cc];
+          const cName = (cCfg && cCfg.name) ? cCfg.name : cc;
+          ['d1', 'd2'].forEach(dk => {
+            const opt = document.createElement('option');
+            opt.value = `foreign:${cc}:${dk}`;
+            const labelPrefix = dk === 'd1' ? '1部' : '2部';
+            opt.textContent = `${cName} ${labelPrefix} (${cc}-${dk.toUpperCase()})`;
+            og.appendChild(opt);
+          });
+        });
+        tempSel.appendChild(og);
+      }
+    }
     sel.innerHTML = tempSel.innerHTML;
     if (sel.dataset) sel.dataset.syncedCountry = activeCC;
     const validVals = Array.from(sel.querySelectorAll('option')).map(o => o.value);
@@ -15021,6 +15040,99 @@ function renderStandings() {
         }).join('');
       }
     }
+  } else if (compView === 'foreign') {
+    if (tableWrapper) tableWrapper.classList.remove('hidden');
+    if (bracketWrapper) bracketWrapper.classList.add('hidden');
+    if (subnavRow) {
+      subnavRow.classList.add('hidden');
+      subnavRow.innerHTML = '';
+    }
+    if (typeof ensureForeignLeaguesInitialized === 'function') {
+      ensureForeignLeaguesInitialized(false);
+    }
+    const activeCCNow = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
+    const fallbackCC = ['ESP', 'ITA', 'GER', 'FRA', 'ENG'].find(c => c !== activeCCNow) || 'ESP';
+    const targetCC = (gameState.selectedForeignCountry && gameState.selectedForeignCountry !== activeCCNow)
+      ? gameState.selectedForeignCountry
+      : fallbackCC;
+    const targetDiv = gameState.selectedForeignDivision === 'd2' ? 'd2' : 'd1';
+    if (compSelect) compSelect.value = `foreign:${targetCC}:${targetDiv}`;
+
+    const flEntry = gameState.foreignLeagues && gameState.foreignLeagues[targetCC];
+    const divObj = flEntry && flEntry[targetDiv];
+    const clubsRaw = (divObj && Array.isArray(divObj.clubs)) ? divObj.clubs : [];
+    const sorted = [...clubsRaw].sort((a, b) => ((b.pts || 0) - (a.pts || 0)) || ((b.gd || 0) - (a.gd || 0)) || ((b.gf || 0) - (a.gf || 0)) || ((b.basePower || 65) - (a.basePower || 65)));
+    const fCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(targetCC) : null;
+    const divCode = `${targetCC}-${targetDiv.toUpperCase()}`;
+    const totalDivRounds = (divObj && Array.isArray(divObj.schedule) && divObj.schedule.length > 0)
+      ? divObj.schedule.length
+      : Math.max(2, (sorted.length - 1) * 2);
+    const playedCount = divObj ? (divObj.currentWeek || (sorted[0] ? (sorted[0].played || 0) : 0)) : 0;
+    if (statusText) statusText.textContent = `${divCode} MATCHWEEK ${playedCount} / ${totalDivRounds}`;
+
+    const hasRelPo = Boolean(fCfg && fCfg.relegationPlayoff);
+    const d1RelStart = hasRelPo ? (sorted.length - 1) : (sorted.length - 2);
+    const d1RelPoRank = hasRelPo ? (sorted.length - 2) : -1;
+
+    if (legendEl) {
+      legendEl.classList.remove('hidden');
+      if (targetDiv === 'd1') {
+        const relPoLegend = hasRelPo
+          ? `<div class="legend-item"><span class="legend-color-box zone-uel-bg"></span><span class="legend-text">${d1RelPoRank}位: 入れ替え戦（vs ${targetCC}-D2 3位）</span></div>`
+          : '';
+        legendEl.innerHTML = `
+          <div class="legend-item"><span class="legend-color-box zone-ucl-bg"></span><span class="legend-text">1-4位: ユーロ・チャンピオンズ・トロフィー（ECT）出場権</span></div>
+          <div class="legend-item"><span class="legend-color-box zone-uel-bg"></span><span class="legend-text">5位: ユーロ・プレステージ・カップ（EPC）出場権</span></div>
+          ${relPoLegend}
+          <div class="legend-item"><span class="legend-color-box zone-rel-bg"></span><span class="legend-text">${d1RelStart}-${sorted.length}位: ${targetCC}-D2 降格</span></div>
+        `;
+      } else {
+        const poText = hasRelPo ? `3位: ${targetCC}-D1 入れ替え戦` : `3-6位: 昇格プレーオフ`;
+        legendEl.innerHTML = `
+          <div class="legend-item"><span class="legend-color-box zone-promotion-bg"></span><span class="legend-text">1-2位: ${targetCC}-D1 自動昇格</span></div>
+          <div class="legend-item"><span class="legend-color-box zone-uel-bg"></span><span class="legend-text">${poText}</span></div>
+        `;
+      }
+    }
+
+    const tbody = document.getElementById('standings-tbody');
+    if (tbody) {
+      tbody.innerHTML = sorted.map((club, idx) => {
+        const rank = idx + 1;
+        let zoneClass = '';
+        if (targetDiv === 'd1') {
+          zoneClass = rank <= 4
+            ? 'zone-ucl'
+            : (rank === 5 || (hasRelPo && rank === d1RelPoRank)
+              ? 'zone-uel'
+              : (rank >= d1RelStart ? 'zone-rel' : ''));
+        } else {
+          zoneClass = rank <= 2
+            ? 'zone-promotion'
+            : ((hasRelPo ? rank === 3 : rank <= 6) ? 'zone-uel' : '');
+        }
+        const rankBadgeClass = rank === 1 ? 'rank-badge rank-1' : 'rank-badge';
+        const rankDeltaHtml = buildRankDeltaHtml(rank, club.prevRank);
+        const gdSign = (club.gd || 0) > 0 ? `+${club.gd}` : `${club.gd || 0}`;
+        const formDots = (club.played || 0) > 0 && typeof buildFormDotsHtml === 'function'
+          ? buildFormDotsHtml(Array.isArray(club.recentForm) ? club.recentForm.slice(-5) : [], 'xs', 5)
+          : '';
+        return `
+          <tr class="${zoneClass}">
+            <td class="col-rank"><span class="rank-cell-inner"><span class="${rankBadgeClass}">${rank}</span>${rankDeltaHtml}</span></td>
+            <td class="col-team"><span class="team-cell-wrap club-link-trigger" data-open-club-id="${club.id}">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-main"><span class="team-name-text">${club.name}</span>${formDots}</span></span></td>
+            <td class="col-num col-played">${club.played || 0}</td>
+            <td class="col-num col-won">${club.won || 0}</td>
+            <td class="col-num col-drawn">${club.drawn || 0}</td>
+            <td class="col-num col-lost">${club.lost || 0}</td>
+            <td class="col-num col-gf"><span class="td-pc">${club.gf || 0}</span><span class="td-mob">${club.gf || 0}-${club.ga || 0}</span></td>
+            <td class="col-num col-ga">${club.ga || 0}</td>
+            <td class="col-num col-gd">${gdSign}</td>
+            <td class="col-pts">${club.pts || 0}</td>
+          </tr>
+        `;
+      }).join('');
+    }
   } else if (compView === 'domestic') {
     // 国内カップ戦（トーナメントブラケット表示）
     if (tableWrapper) tableWrapper.classList.add('hidden');
@@ -15199,11 +15311,16 @@ function setupCompetitionNavListeners() {
 
   selectEl.addEventListener('change', () => {
     const val = selectEl.value || 'league:d1';
-    const [group, key] = val.split(':');
+    const parts = val.split(':');
+    const group = parts[0];
+    const key = parts[1];
     if (!group || !key) return;
     gameState.selectedCompView = group;
     if (group === 'league') {
       gameState.selectedLeagueDivision = key;
+    } else if (group === 'foreign') {
+      gameState.selectedForeignCountry = key;
+      gameState.selectedForeignDivision = parts[2] || 'd1';
     } else if (group === 'domestic') {
       gameState.selectedDomesticCup = key;
     } else if (group === 'europe') {
@@ -24946,6 +25063,9 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
   gameState.d1BackgroundSchedule = null;
   gameState.divisionMatchdayOffsets = null;
   gameState._divisionMatchdayOffsetsMeta = null;
+  gameState.foreignLeagues = null;
+  gameState.selectedForeignCountry = null;
+  gameState.selectedForeignDivision = 'd1';
   gameState.lastSeasonStandingsOrder = null;
   gameState.lastSeasonCupWinners = null;
   gameState.lastPromotionRelegation = null;
@@ -32603,10 +32723,31 @@ function openBoardCrisisModal() {
     }
     if (offerPool.length >= 6) break;
   }
-  const pickedOffers = offerPool.slice(0, 3);
+  const pickedOffers = offerPool.slice(0, 2);
+  // 他国2部（または下位1部）の再建オファーを1枠提示
+  if (typeof ensureForeignLeaguesInitialized === 'function') {
+    ensureForeignLeaguesInitialized(false);
+  }
+  const activeCCNow = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
+  const foreignCandidates = [];
+  if (gameState.foreignLeagues && typeof gameState.foreignLeagues === 'object') {
+    Object.entries(gameState.foreignLeagues).forEach(([cc, fl]) => {
+      if (cc === activeCCNow || !fl || !fl.d2 || !Array.isArray(fl.d2.clubs)) return;
+      const midClubs = [...fl.d2.clubs].sort((a, b) => (a.pts || 0) - (b.pts || 0));
+      const pick = midClubs[Math.floor(midClubs.length / 3)] || midClubs[0];
+      if (pick) {
+        foreignCandidates.push({ club: pick, div: 'd2', country: cc, code: `${cc}-D2` });
+      }
+    });
+  }
+  if (foreignCandidates.length > 0) {
+    pickedOffers.push(foreignCandidates[Math.floor(Math.random() * foreignCandidates.length)]);
+  } else if (offerPool[2]) {
+    pickedOffers.push(offerPool[2]);
+  }
 
-  const offerBtns = pickedOffers.map(({ club, code }) => `
-    <button type="button" class="btn btn-primary btn-sm mono" data-restart-club-id="${club.id}" style="width:100%; margin-bottom:8px; justify-content:space-between; display:flex;">
+  const offerBtns = pickedOffers.map(({ club, code, country, div }) => `
+    <button type="button" class="btn btn-primary btn-sm mono" data-restart-club-id="${club.id}" data-restart-country="${country || activeCCNow}" data-restart-div="${div || 'd2'}" style="width:100%; margin-bottom:8px; justify-content:space-between; display:flex;">
       <span>${club.name} (${code})</span>
       <span>就任へ →</span>
     </button>
@@ -32629,7 +32770,10 @@ function openBoardCrisisModal() {
   `;
 
   body.querySelectorAll('[data-restart-club-id]').forEach(btn => {
-    btn.addEventListener('click', () => handleBoardRelegationRestart(btn.dataset.restartClubId));
+    btn.addEventListener('click', () => handleBoardRelegationRestart(btn.dataset.restartClubId, {
+      country: btn.dataset.restartCountry || null,
+      division: btn.dataset.restartDiv || null
+    }));
   });
   const retireBtn = document.getElementById('btn-board-crisis-retire');
   if (retireBtn) {
@@ -32646,28 +32790,142 @@ function openBoardCrisisModal() {
   setBodyModalLock(true);
 }
 
-function handleBoardRelegationRestart(newClubId) {
+function handleBoardRelegationRestart(newClubId, options = {}) {
   const modal = document.getElementById('board-crisis-modal');
   if (modal) {
     modal.classList.add('hidden');
     setBodyModalLock(false);
   }
-  const allClubs = typeof getAllEnglishLeagueClubs === 'function' ? getAllEnglishLeagueClubs() : getAllManagedLeagueClubs();
-  const nextClub = allClubs.find(c => c && c.id === newClubId);
-  if (!nextClub) return;
-
+  const prevCountry = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
   const prevDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
-  allClubs.forEach(c => { if (c) c.isPlayer = (c.id === nextClub.id); });
-  gameState.selectedClubId = nextClub.id;
+  const targetCountry = (options && options.country)
+    ? String(options.country).toUpperCase()
+    : (typeof detectCountryCodeFromClubId === 'function' ? detectCountryCodeFromClubId(newClubId) : prevCountry);
+  const isMidSeasonCountrySwitch = targetCountry !== prevCountry;
 
-  let nextDiv = 'd1';
-  for (const dk of ['d2', 'd3', 'd4']) {
-    const arr = getLeagueClubsByDivision(dk);
-    if (arr.some(c => c && c.id === nextClub.id)) {
-      nextDiv = dk;
-      break;
+  let nextClub = null;
+  let nextDiv = (options && options.division) ? options.division : 'd1';
+  let adoptedForeignDivSchedule = null;
+  let adoptedForeignCompletedWeeks = null;
+
+  if (isMidSeasonCountrySwitch) {
+    if (typeof ensureForeignLeaguesInitialized === 'function') ensureForeignLeaguesInitialized(false);
+    const foreignSnapshot = (gameState.foreignLeagues && gameState.foreignLeagues[targetCountry])
+      ? gameState.foreignLeagues[targetCountry]
+      : null;
+
+    // 旧国の進行状態を foreignLeagues[prevCountry] へ退避し、裏で継続進行させる
+    if (typeof snapshotActiveCountryToForeignLeague === 'function') {
+      snapshotActiveCountryToForeignLeague(prevCountry);
+    }
+
+    // ターゲットクラブが新国のD1/D2どちらにいるか判定
+    if (foreignSnapshot) {
+      if (foreignSnapshot.d1 && Array.isArray(foreignSnapshot.d1.clubs) && foreignSnapshot.d1.clubs.some(c => c && c.id === newClubId)) {
+        nextDiv = 'd1';
+      } else if (foreignSnapshot.d2 && Array.isArray(foreignSnapshot.d2.clubs) && foreignSnapshot.d2.clubs.some(c => c && c.id === newClubId)) {
+        nextDiv = 'd2';
+      }
+    }
+
+    gameState.activeCountry = targetCountry;
+    if (gameState.foreignLeagues && gameState.foreignLeagues[targetCountry]) {
+      delete gameState.foreignLeagues[targetCountry];
+    }
+
+    const usedNames = new Set();
+    const newD1Clubs = buildCountryD1ClubsForTransfer(targetCountry, nextDiv === 'd1' ? newClubId : null, usedNames, {
+      foreignDivObj: foreignSnapshot ? foreignSnapshot.d1 : null,
+      preserveStats: true
+    });
+    gameState.clubs = newD1Clubs;
+    if (!gameState.competitions) gameState.competitions = {};
+
+    // 新国D2を foreignSnapshot.d2 の進行中成績・顔ぶれを引き継いで構築
+    const d2Source = (foreignSnapshot && foreignSnapshot.d2 && Array.isArray(foreignSnapshot.d2.clubs) && foreignSnapshot.d2.clubs.length >= 2)
+      ? foreignSnapshot.d2
+      : null;
+    const targetCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(targetCountry) : null;
+    const cName = targetCfg ? targetCfg.name : targetCountry;
+    if (d2Source) {
+      const d2Clubs = d2Source.clubs.map(fc => {
+        const cObj = {
+          ...fc,
+          country: fc.country || targetCountry,
+          division: 'd2',
+          isPlayer: nextDiv === 'd2' && fc.id === newClubId,
+          funds: fc.funds || 8000,
+          supporters: fc.supporters || 14000,
+          boardConfidence: 75
+        };
+        if (typeof ensurePlayableClubStructure === 'function') ensurePlayableClubStructure(cObj, 'd2');
+        return cObj;
+      });
+      gameState.competitions.championship = {
+        name: `${cName}・セカンドディビジョン`,
+        shortName: `${targetCountry}-D2`,
+        currentWeek: d2Source.currentWeek || 0,
+        clubs: d2Clubs,
+        schedule: Array.isArray(d2Source.schedule) && d2Source.schedule.length > 0
+          ? d2Source.schedule
+          : generateSeasonSchedule(d2Clubs)
+      };
+    } else {
+      delete gameState.competitions.championship;
+      if (typeof initChampionshipLeague === 'function') initChampionshipLeague(true);
+    }
+
+    if (targetCountry === 'ENG') {
+      delete gameState.competitions.leagueOne;
+      delete gameState.competitions.leagueTwo;
+      if (typeof initLeagueOne === 'function') initLeagueOne();
+      if (typeof initLeagueTwo === 'function') initLeagueTwo();
+    } else {
+      delete gameState.competitions.leagueOne;
+      delete gameState.competitions.leagueTwo;
+      delete gameState.competitions.leagueTrophy;
+    }
+
+    const d1SchedFromForeign = (foreignSnapshot && foreignSnapshot.d1 && Array.isArray(foreignSnapshot.d1.schedule) && foreignSnapshot.d1.schedule.length > 0)
+      ? foreignSnapshot.d1.schedule
+      : generateSeasonSchedule(newD1Clubs);
+    gameState.d1BackgroundSchedule = nextDiv !== 'd1' ? d1SchedFromForeign : null;
+    adoptedForeignDivSchedule = nextDiv === 'd1'
+      ? d1SchedFromForeign
+      : (gameState.competitions.championship ? gameState.competitions.championship.schedule : null);
+    adoptedForeignCompletedWeeks = nextDiv === 'd1'
+      ? (foreignSnapshot && foreignSnapshot.d1 ? (foreignSnapshot.d1.currentWeek || 0) : 0)
+      : (gameState.competitions.championship ? (gameState.competitions.championship.currentWeek || 0) : 0);
+
+    const searchPool = nextDiv === 'd1' ? gameState.clubs : (gameState.competitions.championship ? gameState.competitions.championship.clubs : []);
+    nextClub = searchPool.find(c => c && c.id === newClubId) || null;
+    if (!nextClub) return;
+    nextClub.isPlayer = true;
+
+    gameState.divisionMatchdayOffsets = null;
+    gameState._divisionMatchdayOffsetsMeta = null;
+    const switchDomCup = (targetCfg && !targetCfg.hasLeagueCup) ? 'nationalCup' : 'leagueCup';
+    gameState.statsDomesticCup = switchDomCup;
+    gameState.selectedDomesticCup = switchDomCup;
+    gameState.statsLeagueDivision = nextDiv;
+    if (typeof syncCountrySelectOptions === 'function') syncCountrySelectOptions();
+  } else {
+    const allClubs = typeof getAllEnglishLeagueClubs === 'function' ? getAllEnglishLeagueClubs() : getAllManagedLeagueClubs();
+    nextClub = allClubs.find(c => c && c.id === newClubId);
+    if (!nextClub) return;
+
+    allClubs.forEach(c => { if (c) c.isPlayer = (c.id === nextClub.id); });
+    nextDiv = 'd1';
+    for (const dk of ['d2', 'd3', 'd4']) {
+      const arr = getLeagueClubsByDivision(dk);
+      if (arr.some(c => c && c.id === nextClub.id)) {
+        nextDiv = dk;
+        break;
+      }
     }
   }
+
+  gameState.selectedClubId = nextClub.id;
   nextClub.division = nextDiv;
   gameState.playerDivision = nextDiv;
   gameState.selectedLeagueDivision = nextDiv;
@@ -32720,13 +32978,18 @@ function handleBoardRelegationRestart(newClubId) {
       : (2025 + (gameState.season || 1));
 
     // 旧ディビジョンがD1で他ディビジョンへ移る場合、D1スケジュールをバックグラウンド進行用に保全
-    if (prevDiv === 'd1' && nextDiv !== 'd1' && Array.isArray(gameState.schedule) && gameState.schedule.length > 0) {
+    if (!isMidSeasonCountrySwitch && prevDiv === 'd1' && nextDiv !== 'd1' && Array.isArray(gameState.schedule) && gameState.schedule.length > 0) {
       gameState.d1BackgroundSchedule = gameState.schedule;
     }
 
     let nextComp = null;
-    if (prevDiv !== nextDiv) {
-      if (nextDiv !== 'd1') {
+    if (prevDiv !== nextDiv || isMidSeasonCountrySwitch) {
+      if (isMidSeasonCountrySwitch && Array.isArray(adoptedForeignDivSchedule) && adoptedForeignDivSchedule.length > 0) {
+        gameState.schedule = adoptedForeignDivSchedule;
+        if (nextDiv !== 'd1') {
+          nextComp = typeof getLeagueCompetitionByDivision === 'function' ? getLeagueCompetitionByDivision(nextDiv) : null;
+        }
+      } else if (nextDiv !== 'd1') {
         nextComp = typeof getLeagueCompetitionByDivision === 'function' ? getLeagueCompetitionByDivision(nextDiv) : null;
         const nextClubs = getLeagueClubsByDivision(nextDiv);
         nextClubs.forEach(c => {
@@ -32751,9 +33014,11 @@ function handleBoardRelegationRestart(newClubId) {
       const totalWeeks = Array.isArray(gameState.schedule) && gameState.schedule.length > 0
         ? gameState.schedule.length
         : fallbackRounds;
-      const rawCompleted = nextDiv !== 'd1'
-        ? Math.max(nextClub.played || 0, (nextComp && typeof nextComp.currentWeek === 'number') ? nextComp.currentWeek : 0)
-        : (nextClub.played || 0);
+      const rawCompleted = isMidSeasonCountrySwitch && typeof adoptedForeignCompletedWeeks === 'number'
+        ? Math.max(nextClub.played || 0, adoptedForeignCompletedWeeks)
+        : (nextDiv !== 'd1'
+          ? Math.max(nextClub.played || 0, (nextComp && typeof nextComp.currentWeek === 'number') ? nextComp.currentWeek : 0)
+          : (nextClub.played || 0));
       const completedWeeks = Math.min(totalWeeks, Math.max(0, rawCompleted));
 
       if (nextComp) nextComp.currentWeek = completedWeeks;
@@ -47210,13 +47475,20 @@ function openGmJobOfferModal() {
   if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
 }
 
-function buildCountryD1ClubsForTransfer(targetCountry, targetClubId, usedNames) {
-  const d1Defs = typeof getPlayableD1IntroClubDefinitions === 'function'
+function buildCountryD1ClubsForTransfer(targetCountry, targetClubId, usedNames, opts = {}) {
+  const foreignDivObj = opts && opts.foreignDivObj ? opts.foreignDivObj : null;
+  const preserveStats = Boolean(opts && opts.preserveStats);
+  const baseDefs = typeof getPlayableD1IntroClubDefinitions === 'function'
     ? getPlayableD1IntroClubDefinitions(targetCountry)
     : (typeof getCountryD1Definitions === 'function' ? getCountryD1Definitions(targetCountry) : CLUB_DEFINITIONS);
+  const baseDefById = new Map();
+  (baseDefs || []).forEach(d => { if (d && d.id) baseDefById.set(d.id, d); });
+  const d1Defs = (foreignDivObj && Array.isArray(foreignDivObj.clubs) && foreignDivObj.clubs.length >= 2)
+    ? foreignDivObj.clubs.map(fc => ({ ...(baseDefById.get(fc.id) || {}), ...fc }))
+    : baseDefs;
   const usedMgrIdx = new Set();
   return d1Defs.map((def, cIdx) => {
-    const isPlayer = def.id === targetClubId;
+    const isPlayer = Boolean(targetClubId && def.id === targetClubId);
     const normTactic = typeof normalizeTacticKey === 'function' ? normalizeTacticKey(def.defaultTactic) : (def.defaultTactic || 'possession');
     const formKey = (def.defaultFormation && typeof FORMATIONS !== 'undefined' && FORMATIONS[def.defaultFormation]) ? def.defaultFormation : '4-3-3';
     let mgrIdx = MANAGERS_DATABASE.findIndex((m, idx) => !usedMgrIdx.has(idx) && m.preferredFormation === formKey && m.preferredTactic === normTactic);
@@ -47246,7 +47518,16 @@ function buildCountryD1ClubsForTransfer(targetCountry, targetClubId, usedNames) 
       formation: isPlayer && managerObj ? managerObj.preferredFormation : formKey,
       manager: managerObj,
       coaches: typeof createInitialCoaches === 'function' ? createInitialCoaches(isPlayer) : null,
-      played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: 0, pts: 0,
+      played: preserveStats ? (def.played || 0) : 0,
+      won: preserveStats ? (def.won || 0) : 0,
+      drawn: preserveStats ? (def.drawn || 0) : 0,
+      lost: preserveStats ? (def.lost || 0) : 0,
+      gf: preserveStats ? (def.gf || 0) : 0,
+      ga: preserveStats ? (def.ga || 0) : 0,
+      gd: preserveStats ? (def.gd || 0) : 0,
+      pts: preserveStats ? (def.pts || 0) : 0,
+      prevRank: preserveStats ? (def.prevRank || null) : null,
+      recentForm: preserveStats && Array.isArray(def.recentForm) ? def.recentForm.slice(-5) : [],
       players: createSquad(def.basePower, usedNames, { division: 'd1' }),
       youthSquad: typeof createYouthSquad === 'function' ? createYouthSquad(usedNames) : []
     };
@@ -47275,9 +47556,21 @@ function acceptGmJobOffer(targetClubId) {
 
   if (isCountrySwitch) {
     closeGmJobOfferModal();
+    const targetForeignSnap = (gameState.foreignLeagues && gameState.foreignLeagues[inferredCountry])
+      ? gameState.foreignLeagues[inferredCountry]
+      : null;
+    if (typeof snapshotActiveCountryToForeignLeague === 'function') {
+      snapshotActiveCountryToForeignLeague(prevCountry);
+    }
     gameState.activeCountry = inferredCountry;
+    if (gameState.foreignLeagues && gameState.foreignLeagues[inferredCountry]) {
+      delete gameState.foreignLeagues[inferredCountry];
+    }
     const usedNames = new Set();
-    const newD1Clubs = buildCountryD1ClubsForTransfer(inferredCountry, targetClubId, usedNames);
+    const newD1Clubs = buildCountryD1ClubsForTransfer(inferredCountry, targetClubId, usedNames, {
+      foreignDivObj: targetForeignSnap ? targetForeignSnap.d1 : null,
+      preserveStats: false
+    });
     nextClub = newD1Clubs.find(c => c && c.id === targetClubId) || null;
     if (!nextClub) {
       gameState.activeCountry = prevCountry;
