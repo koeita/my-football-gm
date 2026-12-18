@@ -2927,12 +2927,61 @@ function resolveSwissClubAssociation(club) {
   return 'ENG';
 }
 
+
 /**
- * 36チーム・8節のスイスリーグフェーズ対戦表を「同国対戦0回・同一他リーグ最大2回（最小重複）」で最適生成する
+ * 36チーム・6ポット(各6チーム)・6節（各ポット1戦、H3/A3）のベース対戦表を生成する
+ * - Round 0: 同ポット内対戦 (0,1), (2,3), (4,5) -> 偶数H / 奇数A
+ * - Round 1〜5: 6ポットの1-因子分解（全異ポット各1回）、偶数vs奇数ペアリングで全チーム厳密に H3/A3
  */
-function buildProtectedSwissRounds(pots) {
+const SWISS_36_6MD_BASE_ROUNDS = (() => {
+  const rounds = [];
+  const r0 = [];
+  for (let p = 0; p < 6; p++) {
+    const base = p * 6;
+    r0.push([base + 0, base + 1], [base + 2, base + 3], [base + 4, base + 5]);
+  }
+  rounds.push(r0);
+
+  const potPairings = [
+    [[0, 1], [2, 3], [4, 5]], // Round 1: 偶数H (+1H -> 偶数2H, 奇数0H)
+    [[0, 2], [1, 4], [3, 5]], // Round 2: 偶数H (+1H -> 偶数3H, 奇数0H)
+    [[0, 3], [1, 5], [2, 4]], // Round 3: 奇数H (+1H -> 偶数3H, 奇数1H)
+    [[0, 4], [1, 3], [2, 5]], // Round 4: 奇数H (+1H -> 偶数3H, 奇数2H)
+    [[0, 5], [1, 2], [3, 4]]  // Round 5: 奇数H (+1H -> 偶数3H, 奇数3H)
+  ];
+  for (let rIdx = 0; rIdx < potPairings.length; rIdx++) {
+    const evenHosts = rIdx < 2;
+    const round = [];
+    for (const [pA, pB] of potPairings[rIdx]) {
+      for (let k = 0; k < 6; k++) {
+        const u = pA * 6 + k;
+        const v = pB * 6 + ((k + 1) % 6);
+        const uIsEven = (k % 2 === 0);
+        if ((evenHosts && uIsEven) || (!evenHosts && !uIsEven)) {
+          round.push([u, v]);
+        } else {
+          round.push([v, u]);
+        }
+      }
+    }
+    rounds.push(round);
+  }
+  return rounds;
+})();
+
+/**
+ * 36チームのスイスリーグフェーズ対戦表（8節=4ポット×9 / 6節=6ポット×6）を「同国対戦0回・同一他リーグ最大2回（最小重複）」で最適生成する
+ */
+function buildProtectedSwissRounds(pots, numRounds = 8) {
+  const isSixRounds = numRounds === 6;
+  const baseRounds = isSixRounds ? SWISS_36_6MD_BASE_ROUNDS : SWISS_36_BASE_ROUNDS;
+  const numPots = isSixRounds ? 6 : 4;
+  const potSize = isSixRounds ? 6 : 9;
+  const targetPerPot = isSixRounds ? 1 : 2;
+  const roundCount = baseRounds.length;
+
   const adj = Array.from({ length: 36 }, () => []);
-  for (const r of SWISS_36_BASE_ROUNDS) {
+  for (const r of baseRounds) {
     for (const [h, a] of r) {
       adj[h].push(a);
       adj[a].push(h);
@@ -2946,9 +2995,9 @@ function buildProtectedSwissRounds(pots) {
     const cMap = new Map();
     let cNext = 0;
     const slots = [];
-    for (let p = 0; p < 4; p++) {
+    for (let p = 0; p < numPots; p++) {
       const potCopy = shuffleArrayInPlace([...pots[p]]);
-      for (let k = 0; k < 9; k++) {
+      for (let k = 0; k < potSize; k++) {
         const club = potCopy[k];
         const assoc = resolveSwissClubAssociation(club);
         if (!cMap.has(assoc)) cMap.set(assoc, cNext++);
@@ -2964,11 +3013,11 @@ function buildProtectedSwissRounds(pots) {
       const cu = slotCid[u];
       seen.fill(0);
       const nb = adj[u];
-      for (let t = 0; t < 8; t++) seen[slotCid[nb[t]]]++;
+      for (let t = 0; t < roundCount; t++) seen[slotCid[nb[t]]]++;
       const sc = seen[cu];
       let over2 = 0;
       let pair2 = 0;
-      for (let t = 0; t < 8; t++) {
+      for (let t = 0; t < roundCount; t++) {
         const cv = slotCid[nb[t]];
         if (cv === cu) continue;
         const cnt = seen[cv];
@@ -2983,17 +3032,17 @@ function buildProtectedSwissRounds(pots) {
       return sc * 10000 + over2 * 500 + pair2;
     };
 
-    // Phase 1: 同ポット内のスロットスワップで各ポット2戦ルールを保ったまま同国回避
+    // Phase 1: 同ポット内のスロットスワップで各ポット既定戦数ルールを保ったまま同国回避
     for (let step = 0; step < 5000; step++) {
-      const p = (Math.random() * 4) | 0;
-      const i = p * 9 + ((Math.random() * 9) | 0);
-      const j = p * 9 + ((Math.random() * 9) | 0);
+      const p = (Math.random() * numPots) | 0;
+      const i = p * potSize + ((Math.random() * potSize) | 0);
+      const j = p * potSize + ((Math.random() * potSize) | 0);
       if (i === j || slotCid[i] === slotCid[j]) continue;
 
       const aff = [i, j];
       const ni = adj[i];
       const nj = adj[j];
-      for (let t = 0; t < 8; t++) {
+      for (let t = 0; t < roundCount; t++) {
         if (ni[t] !== i && ni[t] !== j) aff.push(ni[t]);
         if (nj[t] !== i && nj[t] !== j && ni.indexOf(nj[t]) === -1) aff.push(nj[t]);
       }
@@ -3015,13 +3064,13 @@ function buildProtectedSwissRounds(pots) {
       }
     }
 
-    const roundPairs = SWISS_36_BASE_ROUNDS.map(r => r.map(([h, a]) => [h, a]));
+    const roundPairs = baseRounds.map(r => r.map(([h, a]) => [h, a]));
 
     const evalGraph = () => {
       const oppSets = Array.from({ length: 36 }, () => new Set());
       const cCnt = Array.from({ length: 36 }, () => new Int32Array(numC));
-      const potCnt = Array.from({ length: 36 }, () => new Int32Array(4));
-      for (let r = 0; r < 8; r++) {
+      const potCnt = Array.from({ length: 36 }, () => new Int32Array(numPots));
+      for (let r = 0; r < roundCount; r++) {
         for (const [h, a] of roundPairs[r]) {
           oppSets[h].add(a);
           oppSets[a].add(h);
@@ -3044,7 +3093,7 @@ function buildProtectedSwissRounds(pots) {
           if (cnt >= 3) over2 += (cnt - 2);
           else if (cnt === 2) pair2++;
         }
-        for (let p = 0; p < 4; p++) potDiff += Math.abs(potCnt[u][p] - 2);
+        for (let p = 0; p < numPots; p++) potDiff += Math.abs(potCnt[u][p] - targetPerPot);
       }
       return { sc: sc / 2, over2, pair2, potDiff, oppSets, cCnt, potCnt };
     };
@@ -3063,14 +3112,14 @@ function buildProtectedSwissRounds(pots) {
           else if (cnt === 2) p2++;
         }
         let pd = 0;
-        for (let p = 0; p < 4; p++) pd += Math.abs(state.potCnt[u][p] - 2);
+        for (let p = 0; p < numPots; p++) pd += Math.abs(state.potCnt[u][p] - targetPerPot);
         return sc * 10000 + o2 * 1000 + pd * 20 + p2;
       };
 
-      // Phase 2: 同節内の2-opt交換でH4/A4・重複なしを保ちつつ同国対戦を0にする
+      // Phase 2: 同節内の2-opt交換でH/A均等・重複なしを保ちつつ同国対戦を0にする
       for (let step = 0; step < 6000; step++) {
         if (state.sc === 0 && state.over2 === 0) break;
-        const r = (Math.random() * 8) | 0;
+        const r = (Math.random() * roundCount) | 0;
         const m1 = (Math.random() * 18) | 0;
         const m2 = (Math.random() * 18) | 0;
         if (m1 === m2) continue;
@@ -3123,9 +3172,10 @@ function buildProtectedSwissRounds(pots) {
 }
 
 /**
- * 36チームのスイス方式リーグフェーズ（各チーム8試合：ホーム4、アウェイ4）の対戦スケジュールをポット抽選生成
+ * 36チームのスイス方式リーグフェーズ（ECT/EPC: 8試合・4ポット×9 / ECS: 6試合・6ポット×6）の対戦スケジュールをポット抽選生成
  */
-function createSwissLeaguePhase(participants, compName, enName, shortCode, prizeMoney) {
+function createSwissLeaguePhase(participants, compName, enName, shortCode, prizeMoney, leagueMatchCount = 8) {
+  const targetMatchCount = leagueMatchCount === 6 ? 6 : 8;
   const clubs = participants.slice(0, 36).map(c => ({
     ...c,
     played: 0,
@@ -3138,20 +3188,21 @@ function createSwissLeaguePhase(participants, compName, enName, shortCode, prize
     pts: 0
   }));
 
-  // ポット分け（4ポット × 各9チーム）
+  // ポット分け（8節制: 4ポット×9チーム / 6節制: 6ポット×6チーム）
   const sortedByPower = [...clubs].sort((a, b) => (b.basePower || 75) - (a.basePower || 75));
-  const pots = [
-    sortedByPower.slice(0, 9),   // Pot 1
-    sortedByPower.slice(9, 18),  // Pot 2
-    sortedByPower.slice(18, 27), // Pot 3
-    sortedByPower.slice(27, 36)  // Pot 4
-  ];
+  const numPots = targetMatchCount === 6 ? 6 : 4;
+  const potSize = targetMatchCount === 6 ? 6 : 9;
+  const pots = [];
+  for (let p = 0; p < numPots; p++) {
+    pots.push(sortedByPower.slice(p * potSize, (p + 1) * potSize));
+  }
 
-  // 全8節（Matchday 1〜8）の対戦カードを同国対戦回避・同一リーグ重複抑止で抽選生成
+  // 全targetMatchCount節（Matchday 1〜8 または 1〜6）の対戦カードを同国対戦回避・同一リーグ重複抑止で抽選生成
   const leagueSchedule = [];
-  if (clubs.length === 36 && pots.every(p => p.length === 9)) {
-    const { slots, roundPairs } = buildProtectedSwissRounds(pots);
-    const roundOrder = shuffleArrayInPlace([0, 1, 2, 3, 4, 5, 6, 7]);
+  if (clubs.length === 36 && pots.every(p => p.length === potSize)) {
+    const { slots, roundPairs } = buildProtectedSwissRounds(pots, targetMatchCount);
+    const roundIndices = Array.from({ length: targetMatchCount }, (_, i) => i);
+    const roundOrder = shuffleArrayInPlace(roundIndices);
     for (const rIdx of roundOrder) {
       const pairs = roundPairs[rIdx];
       const matches = pairs.map(([hSlot, aSlot]) => {
@@ -3170,14 +3221,14 @@ function createSwissLeaguePhase(participants, compName, enName, shortCode, prize
       leagueSchedule.push(matches);
     }
   } else {
-    // 36クラブ未満のフォールバック（重複なしラウンドロビン・最大8節）
+    // 36クラブ未満のフォールバック（重複なしラウンドロビン・最大targetMatchCount節）
     const pool = shuffleArrayInPlace([...clubs]);
     if (pool.length % 2 === 1) pool.push(null);
     const total = pool.length;
-    const roundsCount = Math.min(8, Math.max(0, total - 1));
+    const roundsCount = Math.min(targetMatchCount, Math.max(0, total - 1));
     const fixed = pool[total - 1];
     let ring = pool.slice(0, total - 1);
-    for (let round = 1; round <= 8; round++) {
+    for (let round = 1; round <= targetMatchCount; round++) {
       if (round > roundsCount) break;
       const r = round - 1;
       const matches = [];
@@ -3209,7 +3260,8 @@ function createSwissLeaguePhase(participants, compName, enName, shortCode, prize
     enName,
     shortCode,
     phase: 'LEAGUE', // 'LEAGUE' -> 'PLAYOFF' -> 'KNOCKOUT'
-    currentMatchweek: 0, // 0 〜 8
+    leagueMatchCount: targetMatchCount,
+    currentMatchweek: 0, // 0 〜 targetMatchCount
     participants: clubs,
     pots,
     leagueSchedule,
@@ -3227,9 +3279,9 @@ function createSwissLeaguePhase(participants, compName, enName, shortCode, prize
 
 function initEuropeanCups36() {
   const entries = selectEuropeanCompetitionEntries();
-  gameState.competitions.championsCup = createSwissLeaguePhase(entries.clEntries, 'ユーロ・チャンピオンズ・トロフィー', 'EURO CHAMPIONS TROPHY', 'ECT', 30000);
-  gameState.competitions.europaCup = createSwissLeaguePhase(entries.elEntries, 'ユーロ・プレステージ・カップ', 'EURO PRESTIGE CUP', 'EPC', 18000);
-  gameState.competitions.conferenceCup = createSwissLeaguePhase(entries.eclEntries, 'ユーロ・カンファレンス・シールド', 'EURO CONFERENCE SHIELD', 'ECS', 10000);
+  gameState.competitions.championsCup = createSwissLeaguePhase(entries.clEntries, 'ユーロ・チャンピオンズ・トロフィー', 'EURO CHAMPIONS TROPHY', 'ECT', 30000, 8);
+  gameState.competitions.europaCup = createSwissLeaguePhase(entries.elEntries, 'ユーロ・プレステージ・カップ', 'EURO PRESTIGE CUP', 'EPC', 18000, 8);
+  gameState.competitions.conferenceCup = createSwissLeaguePhase(entries.eclEntries, 'ユーロ・カンファレンス・シールド', 'EURO CONFERENCE SHIELD', 'ECS', 10000, 6);
 }
 
 // カレンダーにカップ戦＆欧州戦（全8試合リーグフェーズ＋PO＋決勝T）日程をマッピング
@@ -3261,6 +3313,7 @@ function injectCupMatchesIntoCalendar() {
     delete d.cupRoundKey;
     delete d.cupLeg;
     delete d.euroMd;
+    delete d.euroCompKeys;
     delete d.cupLabel;
     delete d.cupCode;
     delete d.preseasonRound;
@@ -3272,21 +3325,24 @@ function injectCupMatchesIntoCalendar() {
   let plannedCupSlots = Array.isArray(gameState._plannedCupSlots) ? gameState._plannedCupSlots : null;
   let plannedEarlyCupSlots = Array.isArray(gameState._plannedEarlyCupSlots) ? gameState._plannedEarlyCupSlots : null;
   let plannedEftSlots = Array.isArray(gameState._plannedEftSlots) ? gameState._plannedEftSlots : null;
+  let plannedBgEuroLeagueSlots = Array.isArray(gameState._plannedBgEuroLeagueSlots) ? gameState._plannedBgEuroLeagueSlots : null;
   const seasonYear = gameState.calendar[0] ? gameState.calendar[0].year : (2025 + (gameState.season || 1));
   const targetRounds = gameState.totalWeeks || (Array.isArray(gameState.schedule) && gameState.schedule.length > 0 ? gameState.schedule.length : 38);
   const canResyncLeague = (gameState.currentWeek || 0) === 0 && gameState.calendar.every(d => !d.played);
 
   const activeCountry = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
   if (typeof planSeasonSlots === 'function') {
-    const needReplan = !plannedCupSlots || !plannedEarlyCupSlots || !plannedEftSlots || gameState._plannedSeasonYear !== seasonYear || (canResyncLeague && (gameState._plannedEuroCompKey !== playerEuroCompKey || gameState._plannedPlayerDiv !== playerDiv || gameState._plannedPlayerHasEuro !== playerHasEuro || gameState._plannedCountryCode !== activeCountry));
+    const needReplan = !plannedCupSlots || !plannedEarlyCupSlots || !plannedEftSlots || !plannedBgEuroLeagueSlots || gameState._plannedSeasonYear !== seasonYear || (canResyncLeague && (gameState._plannedEuroCompKey !== playerEuroCompKey || gameState._plannedPlayerDiv !== playerDiv || gameState._plannedPlayerHasEuro !== playerHasEuro || gameState._plannedCountryCode !== activeCountry));
     if (needReplan) {
       const plan = planSeasonSlots(seasonYear, targetRounds, { countryCode: activeCountry, playerEuroCompKey, playerDivision: playerDiv, playerHasEuro });
       plannedCupSlots = plan.cupSlots;
       plannedEarlyCupSlots = plan.earlyCupSlots || [];
       plannedEftSlots = plan.eftSlots || [];
+      plannedBgEuroLeagueSlots = plan.backgroundEuroLeagueSlots || [];
       gameState._plannedCupSlots = plannedCupSlots;
       gameState._plannedEarlyCupSlots = plannedEarlyCupSlots;
       gameState._plannedEftSlots = plannedEftSlots;
+      gameState._plannedBgEuroLeagueSlots = plannedBgEuroLeagueSlots;
       gameState._plannedEuroCompKey = playerEuroCompKey;
       gameState._plannedPlayerDiv = playerDiv;
       gameState._plannedPlayerHasEuro = playerHasEuro;
@@ -3357,7 +3413,8 @@ function injectCupMatchesIntoCalendar() {
             cupCompType: sc.compType,
             cupRoundKey: sc.roundKey || null,
             cupLeg: sc.cupLeg || null,
-            euroMd: sc.euroMd || null
+            euroMd: sc.euroMd || null,
+            euroCompKeys: Array.isArray(sc.euroCompKeys) ? sc.euroCompKeys.slice() : null
           });
         }
         return;
@@ -3367,10 +3424,27 @@ function injectCupMatchesIntoCalendar() {
       targetDay.cupRoundKey = sc.roundKey || null;
       targetDay.cupLeg = sc.cupLeg || null;
       targetDay.euroMd = sc.euroMd || null;
+      targetDay.euroCompKeys = Array.isArray(sc.euroCompKeys) ? sc.euroCompKeys.slice() : null;
       targetDay.cupLabel = sc.label;
       targetDay.cupCode = sc.code;
       targetDay.eventType = 'match';
     });
+
+    // 別フォーマットの欧州リーグフェーズ（ECS 6節 / ECT・EPC 8節）の裏進行スロットを注入
+    if (Array.isArray(plannedBgEuroLeagueSlots) && plannedBgEuroLeagueSlots.length > 0) {
+      plannedBgEuroLeagueSlots.forEach(bg => {
+        const targetDay = gameState.calendar[bg.dayIndex];
+        if (!targetDay) return;
+        if (!Array.isArray(targetDay.backgroundEuroSlots)) targetDay.backgroundEuroSlots = [];
+        targetDay.backgroundEuroSlots.push({
+          cupCompType: bg.compType || 'euroLeaguePhase',
+          cupRoundKey: bg.roundKey || null,
+          cupLeg: bg.cupLeg || null,
+          euroMd: bg.euroMd || null,
+          euroCompKeys: Array.isArray(bg.euroCompKeys) ? bg.euroCompKeys.slice() : null
+        });
+      });
+    }
 
     // 国内カップ戦早期ラウンド（R1: D3+D4, R2: +D2, R3: 3回戦）の注入
     const hasSeededDomesticCups = Boolean(
@@ -3406,7 +3480,8 @@ function injectCupMatchesIntoCalendar() {
                 cupCompType: targetDay.cupCompType,
                 cupRoundKey: targetDay.cupRoundKey || null,
                 cupLeg: targetDay.cupLeg || null,
-                euroMd: targetDay.euroMd || null
+                euroMd: targetDay.euroMd || null,
+                euroCompKeys: Array.isArray(targetDay.euroCompKeys) ? targetDay.euroCompKeys.slice() : null
               });
             }
             targetDay.isCupMatchDay = true;
@@ -3458,7 +3533,8 @@ function injectCupMatchesIntoCalendar() {
                 cupCompType: targetDay.cupCompType,
                 cupRoundKey: targetDay.cupRoundKey || null,
                 cupLeg: targetDay.cupLeg || null,
-                euroMd: targetDay.euroMd || null
+                euroMd: targetDay.euroMd || null,
+                euroCompKeys: Array.isArray(targetDay.euroCompKeys) ? targetDay.euroCompKeys.slice() : null
               });
             }
             targetDay.isCupMatchDay = true;
@@ -3604,8 +3680,10 @@ function injectCupMatchesIntoCalendar() {
 // ==========================================
 // 5. 欧州リーグフェーズ＆プレーオフの進行
 // ==========================================
-function advanceEuroLeaguePhase(md) {
-  const euroKeys = ['championsCup', 'europaCup', 'conferenceCup'];
+function advanceEuroLeaguePhase(md, targetEuroKeys = null) {
+  const euroKeys = (Array.isArray(targetEuroKeys) && targetEuroKeys.length > 0)
+    ? targetEuroKeys
+    : ['championsCup', 'europaCup', 'conferenceCup'];
   const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : (gameState.clubs && gameState.clubs.find(c => c.isPlayer));
   let playerMatch = null;
   let playerComp = null;
@@ -3617,7 +3695,7 @@ function advanceEuroLeaguePhase(md) {
     const roundMatches = comp.leagueSchedule[md - 1];
     if (!roundMatches) return;
 
-    comp.currentMatchweek = md;
+    comp.currentMatchweek = Math.max(comp.currentMatchweek || 0, md);
 
     roundMatches.forEach(m => {
       if (m.played) return;
@@ -3668,8 +3746,11 @@ function advanceEuroLeaguePhase(md) {
       }
     });
 
-    // 第8節の全試合消化完了時：1〜8位がR16進出、9〜24位がプレーオフ進出
-    if (md === 8 && roundMatches.every(m => m.played)) {
+    // 最終節（ECT/EPCは第8節、ECSは第6節）の全試合消化完了時：1〜8位がR16進出、9〜24位がプレーオフ進出
+    const totalMds = Array.isArray(comp.leagueSchedule) && comp.leagueSchedule.length > 0
+      ? comp.leagueSchedule.length
+      : (comp.leagueMatchCount || (comp.shortCode === 'ECS' ? 6 : 8));
+    if (md >= totalMds && roundMatches.every(m => m.played)) {
       finalizeEuroLeaguePhaseToKnockout(comp);
     }
   });
@@ -5131,7 +5212,8 @@ function renderEuroScheduleListHtml(compKey) {
   const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : (gameState.clubs && gameState.clubs.find(c => c.isPlayer));
   const schedule = Array.isArray(comp.leagueSchedule) ? comp.leagueSchedule : [];
   const poList = Array.isArray(comp.playoffs) ? comp.playoffs : [];
-  const keys = ['MD1', 'MD2', 'MD3', 'MD4', 'MD5', 'MD6', 'MD7', 'MD8', 'PO'];
+  const totalMds = schedule.length > 0 ? schedule.length : (comp.leagueMatchCount || (comp.shortCode === 'ECS' ? 6 : 8));
+  const keys = [...Array.from({ length: totalMds }, (_, i) => `MD${i + 1}`), 'PO'];
 
   const getMatchesForKey = (rk) => {
     if (rk === 'PO') return poList;
@@ -5140,7 +5222,7 @@ function renderEuroScheduleListHtml(compKey) {
   };
 
   const allMdPlayed = schedule.length > 0 && schedule.every(arr => Array.isArray(arr) && arr.length > 0 && arr.every(m => m.played));
-  let latestKey = 'MD8';
+  let latestKey = `MD${totalMds}`;
   if (comp.phase === 'PLAYOFF' || (allMdPlayed && poList.length > 0)) {
     latestKey = 'PO';
   } else {

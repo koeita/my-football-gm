@@ -1304,10 +1304,11 @@ function checkEuroComp(comp) {
       if (cntObj[k] >= 3) over2SameOther++;
     }
   }
+  const expectedHalf = Math.floor(sched.length / 2);
   for (const [, ha] of haMap.entries()) {
-    if (ha.h !== 4 || ha.a !== 4) badHomeAway++;
+    if (ha.h !== expectedHalf || ha.a !== expectedHalf) badHomeAway++;
   }
-  return { rounds: sched.length, sameAssoc, over2SameOther, dupOpp, badHomeAway, teamCount: oppMap.size };
+  return { shortCode: comp.shortCode, rounds: sched.length, sameAssoc, over2SameOther, dupOpp, badHomeAway, teamCount: oppMap.size };
 }
 
 function checkLeagueSched(schedule, clubs) {
@@ -1380,12 +1381,13 @@ console.log(JSON.stringify({
 """
         data = json.loads(run_vm_test(script).strip())
         for ec in data['euroChecks']:
-            self.assertEqual(ec['rounds'], 8)
+            expected_rounds = 6 if ec['shortCode'] == 'ECS' else 8
+            self.assertEqual(ec['rounds'], expected_rounds, f"{ec['shortCode']} の節数が想定外: {ec}")
             self.assertEqual(ec['teamCount'], 36)
             self.assertEqual(ec['sameAssoc'], 0, f"同国対戦が発生: {ec}")
             self.assertEqual(ec['over2SameOther'], 0, f"他国同リーグと3回以上対戦: {ec}")
             self.assertEqual(ec['dupOpp'], 0, f"同一相手との重複対戦: {ec}")
-            self.assertEqual(ec['badHomeAway'], 0, f"H4/A4でないクラブあり: {ec}")
+            self.assertEqual(ec['badHomeAway'], 0, f"H/A均等でないクラブあり: {ec}")
         self.assertTrue(data['streakOkD1'])
         self.assertEqual(data['chkD3']['weeks'], 46)
         self.assertEqual(data['chkD3']['uniqueDirectedPairs'], 24 * 23)
@@ -1530,7 +1532,7 @@ for (const cc of countries) {
       for (const es of day.backgroundEuroSlots) {
         if (!es) continue;
         if (es.cupCompType === 'euroLeaguePhase') {
-          advanceEuroLeaguePhase(es.euroMd);
+          advanceEuroLeaguePhase(es.euroMd, es.euroCompKeys || null);
         } else if (es.cupCompType === 'euroPlayoff') {
           advanceEuroPlayoffRound(es.cupLeg || null);
         } else if (es.cupCompType && es.cupRoundKey) {
@@ -1541,7 +1543,7 @@ for (const cc of countries) {
     if (!day.isCupMatchDay || day.played) continue;
     if (day.cupCompType === 'preseasonCup') { day.played = true; continue; }
     if (day.cupCompType === 'euroLeaguePhase' || day.euroMd) {
-      advanceEuroLeaguePhase(day.euroMd || 1);
+      advanceEuroLeaguePhase(day.euroMd || 1, day.euroCompKeys || null);
       day.played = true;
       continue;
     }
@@ -1583,7 +1585,7 @@ console.log(JSON.stringify(results));
         self.assertEqual(len(results), 5)
         for row in results:
             cc = row['country']
-            self.assertEqual(row['totalEuroSlots'], 17, f"{cc} D2 で欧州大会日程が欠落: {row}")
+            self.assertEqual(row['totalEuroSlots'], 23, f"{cc} D2 で欧州大会日程(ECT/EPC 17 + ECS LP裏6 = 23)が欠落: {row}")
             self.assertTrue(row['ectWinner'], f"{cc} D2 で ECT 優勝クラブが未確定: {row}")
             self.assertTrue(row['epcWinner'], f"{cc} D2 で EPC 優勝クラブが未確定: {row}")
             self.assertTrue(row['ecsWinner'], f"{cc} D2 で ECS 優勝クラブが未確定: {row}")

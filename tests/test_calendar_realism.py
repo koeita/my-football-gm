@@ -168,13 +168,21 @@ for (let y = 2026; y <= 2060; y++) {
         if (diff < 3) errors.push(`${y}/${rounds}/${euroKey}: gap=${diff} (${allMatchDays[i-1].dateStr} -> ${allMatchDays[i].dateStr})`);
       }
 
-      // カップ本数・曜日・時系列（L-CUP準決勝2レグ化で6枠、欧州PO〜SF 2レグ化で17枠）
+      // カップ本数・曜日・時系列（L-CUP準決勝2レグ化で6枠、欧州: ECT/EPCは17枠、ECSはリーグ6節制で15枠）
       const wct = cups.filter(d => d.cupCompType === 'preseasonCup');
       const ncup = cups.filter(d => d.cupCompType === 'nationalCup');
       const lcup = cups.filter(d => d.cupCompType === 'leagueCup');
       const euro = cups.filter(d => d.cupCompType === 'euroLeaguePhase' || d.cupCompType === 'euroPlayoff' || d.cupCompType === euroKey);
-      if (wct.length !== 3 || ncup.length !== 5 || lcup.length !== 6 || euro.length !== 17) {
+      const expectedEuroCount = euroKey === 'conferenceCup' ? 15 : 17;
+      if (wct.length !== 3 || ncup.length !== 5 || lcup.length !== 6 || euro.length !== expectedEuroCount) {
         errors.push(`${y}/${rounds}/${euroKey}: counts wct=${wct.length} n=${ncup.length} l=${lcup.length} e=${euro.length}`);
+      }
+      if (euroKey === 'conferenceCup') {
+        const ecsLpDays = euro.filter(d => d.cupCompType === 'euroLeaguePhase');
+        if (ecsLpDays.length !== 6) errors.push(`${y}/${rounds}/conferenceCup: lp=${ecsLpDays.length}`);
+        for (const d of ecsLpDays) {
+          if (!([10, 11, 12].includes(d.month) || (d.month === 9 && d.day >= 28))) errors.push(`${y}/${rounds}/conferenceCup: lp month=${d.month} (${d.dateStr})`);
+        }
       }
       if (ncup.some(d => d.dayOfWeek !== 6)) errors.push(`${y}/${rounds}/${euroKey}: ncup not sat`);
       const expectedEuroCode = codeMap[euroKey];

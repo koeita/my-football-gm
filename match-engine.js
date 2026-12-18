@@ -1025,7 +1025,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
   // 1. 欧州リーグフェーズ（MD1〜8）の場合
   if (currentDay.cupCompType === 'euroLeaguePhase' || currentDay.euroMd) {
     const euroMd = currentDay.euroMd || 1;
-    const euroRes = typeof advanceEuroLeaguePhase === 'function' ? advanceEuroLeaguePhase(euroMd) : null;
+    const euroRes = typeof advanceEuroLeaguePhase === 'function' ? advanceEuroLeaguePhase(euroMd, currentDay.euroCompKeys || null) : null;
     const myMatch = euroRes && euroRes.playerMatch;
     const comp = (euroRes && euroRes.playerComp) || (gameState.competitions && gameState.competitions.championsCup);
 
@@ -1069,7 +1069,10 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       else if (homeScore < awayScore) { a.won++; a.pts += 3; h.lost++; }
       else { h.drawn++; a.drawn++; h.pts++; a.pts++; }
     }
-    if (euroMd === 8 && typeof finalizeEuroLeaguePhaseToKnockout === 'function') {
+    const totalEuroMds = (comp && Array.isArray(comp.leagueSchedule) && comp.leagueSchedule.length > 0)
+      ? comp.leagueSchedule.length
+      : ((comp && comp.leagueMatchCount) || (euroCompKey === 'conferenceCup' ? 6 : 8));
+    if (euroMd >= totalEuroMds && typeof finalizeEuroLeaguePhaseToKnockout === 'function') {
       finalizeEuroLeaguePhaseToKnockout(comp);
     }
 
