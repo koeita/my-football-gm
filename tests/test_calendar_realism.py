@@ -320,5 +320,182 @@ console.log(JSON.stringify({
         self.assertGreater(res['strongWins'], res['weakWins'] + 100)
 
 
+    def test_5_independent_division_progression_and_midseason_restart(self):
+        """同国内他ディビジョンが正規 matchdayOffsets で独立同時進行し、シーズン途中D1→D2移籍時に節飛びや6月延びが起きないこと"""
+        node_code = r'''
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+
+const baseDir = process.argv[1];
+const sandbox = {
+  console, Math, Date, JSON, Number, String, Array, Object, Map, Set, Boolean,
+  isNaN, parseFloat, parseInt, RegExp, Error,
+  clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
+  randInt: (lo, hi) => lo,
+  document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], body: { classList: { add(){}, remove(){} }, dataset: {} } },
+  window: null,
+  localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+  setTimeout: () => 0,
+  clearTimeout: () => {},
+  addDailyLog: () => {},
+  markAllViewsDirty: () => {},
+  renderAll: () => {},
+  scheduleAutoSave: () => {},
+  setBodyModalLock: () => {},
+  syncPlayerClubStatsToHallOfFame: () => {},
+  captureMonthlyPlayerBaseline: () => {}
+};
+sandbox.globalThis = sandbox;
+sandbox.window = sandbox;
+const ctx = vm.createContext(sandbox);
+
+for (const fn of ['data.js', 'calendar-rules.js', 'models.js', 'competitions.js']) {
+  const c = fs.readFileSync(path.join(baseDir, fn), 'utf8');
+  vm.runInContext(c, ctx, { filename: fn });
+}
+
+// main.js から generateSeasonCalendar と handleBoardRelegationRestart と generateSeasonSchedule を抽出実行
+const mainSrc = fs.readFileSync(path.join(baseDir, 'main.js'), 'utf8');
+const extractFn = (name) => {
+  const re = new RegExp('function ' + name + '\\([\\s\\S]*?\\n\\}', 'm');
+  const m = mainSrc.match(re);
+  if (!m) throw new Error('Function not found: ' + name);
+  return m[0];
+};
+vm.runInContext(extractFn('generateSeasonSchedule'), ctx);
+vm.runInContext(extractFn('generateSeasonCalendar'), ctx);
+vm.runInContext(extractFn('handleBoardRelegationRestart'), ctx);
+
+// 簡易クラブ群を構築（ENG D1: 20, D2: 24）
+const mkClubs = (defs, div) => defs.map((d, idx) => ({
+  ...d,
+  division: div,
+  isPlayer: div === 'd1' && idx === 0,
+  played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: 0, pts: 0,
+  funds: 50000, supporters: 20000, boardConfidence: 75,
+  players: []
+}));
+
+const d1Clubs = mkClubs(vm.runInContext('CLUB_DEFINITIONS', ctx).slice(0, 20), 'd1');
+const d2Clubs = mkClubs(vm.runInContext('CHAMPIONSHIP_CLUBS_DEFINITIONS', ctx).slice(0, 24), 'd2');
+const d1Sched = ctx.generateSeasonSchedule(d1Clubs);
+const d2Sched = ctx.generateSeasonSchedule(d2Clubs);
+
+sandbox.gameState = {
+  season: 1,
+  activeCountry: 'ENG',
+  playerDivision: 'd1',
+  selectedLeagueDivision: 'd1',
+  selectedClubId: d1Clubs[0].id,
+  currentWeek: 0,
+  totalWeeks: 38,
+  currentDayIndex: 0,
+  isSeasonOver: false,
+  isGameOver: false,
+  clubs: d1Clubs,
+  schedule: d1Sched,
+  d1BackgroundSchedule: null,
+  competitions: {
+    championship: { name: 'ENG-D2', shortName: 'ENG-D2', currentWeek: 0, clubs: d2Clubs, schedule: d2Sched }
+  },
+  clubHallOfFame: { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, seasonTimeline: [] }
+};
+
+sandbox.getActiveCountry = () => 'ENG';
+sandbox.getPlayerDivision = () => sandbox.gameState.playerDivision;
+sandbox.getAllEnglishLeagueClubs = () => d1Clubs.concat(d2Clubs);
+sandbox.getAllManagedLeagueClubs = () => d1Clubs.concat(d2Clubs);
+sandbox.getLeagueClubsByDivision = (dk) => dk === 'd1' ? d1Clubs : (dk === 'd2' ? d2Clubs : []);
+sandbox.getLeagueCompetitionByDivision = (dk) => dk === 'd2' ? sandbox.gameState.competitions.championship : null;
+sandbox.getPlayerClub = () => d1Clubs.concat(d2Clubs).find(c => c.isPlayer);
+sandbox.ensurePlayableClubStructure = () => {};
+sandbox.ensureClubRealismFields = () => {};
+sandbox.getInitialFacilitiesForClub = () => ({ stadium: 1, training: 1, scouting: 1 });
+sandbox.simQuickMatch = () => ({ homeScore: 1, awayScore: 0 });
+sandbox.simulateAndRecordQuickMatchPlayerStats = () => {};
+sandbox.snapshotLeaguePrevRanks = () => {};
+
+sandbox.gameState.calendar = ctx.generateSeasonCalendar(2026, d1Sched, 38);
+const offsetsMap = ctx.ensureDivisionMatchdayOffsets(true);
+const d1Offsets = offsetsMap.d1;
+const d2Offsets = offsetsMap.d2;
+
+// 1部30節終了時点の dayIndex まで日次独立進行を実行
+const dayAtD1Week30 = d1Offsets[29];
+for (let d = 0; d <= dayAtD1Week30; d++) {
+  sandbox.gameState.currentDayIndex = d;
+  ctx.advanceIndependentOtherDivisionsForDay(d);
+}
+// 1部側も30試合消化扱いに更新
+d1Clubs.forEach(c => { c.played = 30; });
+sandbox.gameState.currentWeek = 30;
+for (let i = 0; i <= dayAtD1Week30; i++) {
+  if (sandbox.gameState.calendar[i].isMatchDay) sandbox.gameState.calendar[i].played = true;
+}
+
+const expectedD2AtDay = d2Offsets.filter(o => o <= dayAtD1Week30).length;
+const actualD2Week = sandbox.gameState.competitions.championship.currentWeek;
+const actualD2Played = d2Clubs[0].played;
+
+// ここで解雇→2部クラブへ途中移籍
+ctx.handleBoardRelegationRestart(d2Clubs[0].id);
+
+const remainingCalDays = sandbox.gameState.calendar
+  .filter((d, idx) => idx > dayAtD1Week30 && d.isMatchDay && !d.played);
+const remainingWeeks = remainingCalDays.map(d => d.matchWeek);
+const expectedRemCount = 46 - actualD2Week;
+const d2Bounds = ctx.getLeagueSeasonBounds(2026, 46, 'ENG');
+const lastPlacedDayIdx = remainingCalDays.length > 0 ? remainingCalDays[remainingCalDays.length - 1].dayIndex : -1;
+const hasIntlCollision = remainingCalDays.some(d => d.isIntlBreak);
+const hasEventTypeMismatch = remainingCalDays.some(d => d.eventType !== 'match');
+const expectedRemainingOfficial = d2Offsets.filter(o => o > dayAtD1Week30);
+
+console.log(JSON.stringify({
+  expectedD2AtDay,
+  actualD2Week,
+  actualD2Played,
+  expectedRemCount,
+  placedCount: remainingCalDays.length,
+  firstRemWeek: remainingWeeks[0],
+  lastRemWeek: remainingWeeks[remainingWeeks.length - 1],
+  uniqueWeekCount: new Set(remainingWeeks).size,
+  lastPlacedDayIdx,
+  d2CloseOffset: d2Bounds.closeOffset,
+  hasIntlCollision,
+  hasEventTypeMismatch,
+  exactMatchOfficialCount: remainingCalDays.filter(d => expectedRemainingOfficial.includes(d.dayIndex)).length,
+  d1BgSaved: Array.isArray(sandbox.gameState.d1BackgroundSchedule) && sandbox.gameState.d1BackgroundSchedule.length === 38
+}));
+'''
+        proc = subprocess.run(
+            ['node', '-e', node_code, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))],
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            check=True
+        )
+        res = json.loads(proc.stdout.strip().splitlines()[-1])
+
+        # 1) 独立進行によりD2の消化節数が正規 matchdayOffsets と完全一致（過剰進行なし）
+        self.assertEqual(res['actualD2Week'], res['expectedD2AtDay'])
+        self.assertEqual(res['actualD2Played'], res['expectedD2AtDay'])
+
+        # 2) 途中移籍後、残り全節が1節の欠落・重複もなく配置される
+        self.assertEqual(res['placedCount'], res['expectedRemCount'])
+        self.assertEqual(res['uniqueWeekCount'], res['expectedRemCount'])
+        self.assertEqual(res['firstRemWeek'], res['actualD2Week'] + 1)
+        self.assertEqual(res['lastRemWeek'], 46)
+
+        # 3) 6月下旬へ延びず、正規D2最終節（5月上旬 closeOffset）以内に収まり、正規日程と一致
+        self.assertLessEqual(res['lastPlacedDayIdx'], res['d2CloseOffset'])
+        self.assertEqual(res['exactMatchOfficialCount'], res['expectedRemCount'])
+
+        # 4) 代表ウィーク衝突・eventType不整合なし、旧D1スケジュールも保全
+        self.assertFalse(res['hasIntlCollision'])
+        self.assertFalse(res['hasEventTypeMismatch'])
+        self.assertTrue(res['d1BgSaved'])
+
+
 if __name__ == '__main__':
     unittest.main()

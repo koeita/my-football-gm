@@ -558,6 +558,8 @@ function saveGameToStorage(force = false, targetSlot = null) {
         lastSeasonCupWinners: gameState.lastSeasonCupWinners || null,
         lastPromotionRelegation: gameState.lastPromotionRelegation || null,
         d1BackgroundSchedule: gameState.d1BackgroundSchedule || null,
+        divisionMatchdayOffsets: gameState.divisionMatchdayOffsets || null,
+        _divisionMatchdayOffsetsMeta: gameState._divisionMatchdayOffsetsMeta || null,
         activeTab: gameState.activeTab || 'office',
         rosterSubtab: gameState.rosterSubtab || 'board',
         teamSubtab: gameState.teamSubtab || 'standings',
@@ -1387,7 +1389,9 @@ function resetGameStateForLoad() {
     clubHallOfFame: { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, titleRaceNewsSeason: null },
     recordsSubtab: 'hall',
     hallOfFameSortKey: 'goals',
-    selectedAwardSeason: null
+    selectedAwardSeason: null,
+    divisionMatchdayOffsets: null,
+    _divisionMatchdayOffsetsMeta: null
   });
 }
 

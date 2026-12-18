@@ -1284,29 +1284,144 @@ function advanceLeagueTwoWeek() {
   advanceLowerDivisionWeek('leagueTwo', 'd4');
 }
 
+/**
+ * 同国内の全ディビジョン（ENG: d1〜d4 / 他国: d1〜d2）の正規試合日オフセット配列を算出・保持する
+ */
+function ensureDivisionMatchdayOffsets(forceRebuild = false) {
+  if (typeof gameState === 'undefined' || !gameState) return null;
+  if (typeof planSeasonSlots !== 'function') return null;
+
+  const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
+  const seasonYear = (Array.isArray(gameState.calendar) && gameState.calendar[0] && typeof gameState.calendar[0].year === 'number')
+    ? gameState.calendar[0].year
+    : (2025 + (gameState.season || 1));
+  const meta = gameState._divisionMatchdayOffsetsMeta;
+  if (!forceRebuild && gameState.divisionMatchdayOffsets && meta && meta.seasonYear === seasonYear && meta.countryCode === activeCC) {
+    return gameState.divisionMatchdayOffsets;
+  }
+
+  const divKeys = activeCC === 'ENG' ? ['d1', 'd2', 'd3', 'd4'] : ['d1', 'd2'];
+  const offsetsMap = {};
+  for (const dk of divKeys) {
+    const divMeta = typeof getDivisionMeta === 'function' ? getDivisionMeta(dk, activeCC) : null;
+    const fallbackRounds = dk === 'd1' ? 38 : 46;
+    let totalRounds = (divMeta && (divMeta.totalRounds || divMeta.rounds)) || fallbackRounds;
+    if (dk === 'd1' && Array.isArray(gameState.clubs) && gameState.clubs.length >= 2) {
+      totalRounds = (gameState.clubs.length - 1) * 2;
+    } else if (dk !== 'd1' && gameState.competitions) {
+      const compKey = dk === 'd2' ? 'championship' : (dk === 'd3' ? 'leagueOne' : 'leagueTwo');
+      const comp = gameState.competitions[compKey];
+      if (comp && Array.isArray(comp.schedule) && comp.schedule.length > 0) {
+        totalRounds = comp.schedule.length;
+      } else if (comp && Array.isArray(comp.clubs) && comp.clubs.length >= 2) {
+        totalRounds = (comp.clubs.length - 1) * 2;
+      }
+    }
+    const plan = planSeasonSlots(seasonYear, totalRounds, {
+      countryCode: activeCC,
+      playerDivision: dk,
+      playerHasEuro: false
+    });
+    offsetsMap[dk] = (plan && Array.isArray(plan.matchdayOffsets)) ? plan.matchdayOffsets.slice() : [];
+  }
+
+  gameState.divisionMatchdayOffsets = offsetsMap;
+  gameState._divisionMatchdayOffsetsMeta = { seasonYear, countryCode: activeCC };
+  return offsetsMap;
+}
+
+/**
+ * 指定日（dayIndex）時点で、プレイヤー所属外の各国内ディビジョンを各自の正規試合日に基づき独立同時進行させる
+ */
+function advanceIndependentOtherDivisionsForDay(dayIndex) {
+  if (typeof gameState === 'undefined' || !gameState || typeof dayIndex !== 'number' || dayIndex < 0) return false;
+  const offsetsMap = ensureDivisionMatchdayOffsets(false);
+  if (!offsetsMap) return false;
+
+  const playerDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
+
+  // D1の独立バックグラウンド進行（プレイヤーがD2〜D4所属時）
+  if (playerDiv !== 'd1' && typeof advanceFirstDivisionBackgroundWeek === 'function' && Array.isArray(offsetsMap.d1) && offsetsMap.d1.length > 0) {
+    let expectedD1 = 0;
+    for (let i = 0; i < offsetsMap.d1.length; i++) {
+      if (offsetsMap.d1[i] <= dayIndex) expectedD1++;
+      else break;
+    }
+    const d1Max = Array.isArray(gameState.clubs) && gameState.clubs.length >= 2
+      ? (gameState.clubs.length - 1) * 2
+      : offsetsMap.d1.length;
+    const targetD1 = Math.min(d1Max, expectedD1);
+    let guard = 0;
+    while ((gameState.clubs && gameState.clubs[0] ? (gameState.clubs[0].played || 0) : d1Max) < targetD1 && guard < 50) {
+      guard++;
+      advanceFirstDivisionBackgroundWeek();
+    }
+  }
+
+  // D2〜D4の独立バックグラウンド進行
+  const lowerDefs = [
+    { div: 'd2', key: 'championship' },
+    { div: 'd3', key: 'leagueOne' },
+    { div: 'd4', key: 'leagueTwo' }
+  ];
+  for (const ld of lowerDefs) {
+    if (ld.div === playerDiv) continue;
+    const comp = gameState.competitions && gameState.competitions[ld.key];
+    if (!comp || !Array.isArray(comp.schedule) || comp.schedule.length === 0) continue;
+    const divOffsets = offsetsMap[ld.div];
+    if (!Array.isArray(divOffsets) || divOffsets.length === 0) continue;
+
+    let expectedW = 0;
+    for (let i = 0; i < divOffsets.length; i++) {
+      if (divOffsets[i] <= dayIndex) expectedW++;
+      else break;
+    }
+    const maxW = comp.schedule.length;
+    const targetW = Math.min(maxW, expectedW);
+    let guard = 0;
+    while ((comp.currentWeek || 0) < targetW && guard < 55) {
+      guard++;
+      advanceLowerDivisionWeek(ld.key, ld.div);
+    }
+  }
+  return true;
+}
+
 function advanceOtherDivisionsOnMatchday(dayOfWeek = 6, syncAllToEnd = false) {
   const playerDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
+
+  // 通常進行時は正規 matchdayOffsets に基づく独立同時進行を優先（進みすぎ・2節暴走を防止）
+  if (!syncAllToEnd && Array.isArray(gameState.calendar) && typeof gameState.currentDayIndex === 'number') {
+    const curDay = gameState.calendar[gameState.currentDayIndex];
+    const dayIdx = curDay && typeof curDay.dayIndex === 'number' ? curDay.dayIndex : gameState.currentDayIndex;
+    if (advanceIndependentOtherDivisionsForDay(dayIdx)) {
+      return;
+    }
+  }
+
+  const d1MaxRounds = Array.isArray(gameState.clubs) && gameState.clubs.length >= 2
+    ? (gameState.clubs.length - 1) * 2
+    : 38;
 
   if (playerDiv !== 'd1' && typeof advanceFirstDivisionBackgroundWeek === 'function') {
     if (syncAllToEnd) {
       let guard = 0;
-      while ((gameState.clubs && gameState.clubs[0] ? (gameState.clubs[0].played || 0) : 38) < 38 && guard < 42) {
+      while ((gameState.clubs && gameState.clubs[0] ? (gameState.clubs[0].played || 0) : d1MaxRounds) < d1MaxRounds && guard < 45) {
         guard++;
         advanceFirstDivisionBackgroundWeek();
       }
     } else {
       const pTotal = gameState.totalWeeks || 46;
       const pCur = gameState.currentWeek || 0;
-      const d1Cur = gameState.clubs && gameState.clubs[0] ? (gameState.clubs[0].played || 0) : 0;
-      const targetD1 = Math.min(38, Math.round((pCur / Math.max(1, pTotal)) * 38));
+      const targetD1 = Math.min(d1MaxRounds, Math.round((pCur / Math.max(1, pTotal)) * d1MaxRounds));
       let catchupGuardD1 = 0;
-      while ((gameState.clubs && gameState.clubs[0] ? (gameState.clubs[0].played || 0) : 38) < Math.max(d1Cur, targetD1) && catchupGuardD1 < 42) {
+      while ((gameState.clubs && gameState.clubs[0] ? (gameState.clubs[0].played || 0) : d1MaxRounds) < targetD1 && catchupGuardD1 < 42) {
         catchupGuardD1++;
         advanceFirstDivisionBackgroundWeek();
       }
       if (pCur >= pTotal) {
         let guard = 0;
-        while ((gameState.clubs && gameState.clubs[0] ? (gameState.clubs[0].played || 0) : 38) < 38 && guard < 42) {
+        while ((gameState.clubs && gameState.clubs[0] ? (gameState.clubs[0].played || 0) : d1MaxRounds) < d1MaxRounds && guard < 45) {
           guard++;
           advanceFirstDivisionBackgroundWeek();
         }
@@ -1319,7 +1434,7 @@ function advanceOtherDivisionsOnMatchday(dayOfWeek = 6, syncAllToEnd = false) {
     { div: 'd3', key: 'leagueOne' },
     { div: 'd4', key: 'leagueTwo' }
   ];
-  const pTotal = gameState.totalWeeks || (playerDiv === 'd1' ? 38 : 46);
+  const pTotal = gameState.totalWeeks || (playerDiv === 'd1' ? d1MaxRounds : 46);
   const pCur = gameState.currentWeek || 0;
 
   for (const ld of lowerDefs) {
@@ -1329,15 +1444,11 @@ function advanceOtherDivisionsOnMatchday(dayOfWeek = 6, syncAllToEnd = false) {
     const maxW = comp.schedule.length || 46;
     if (syncAllToEnd || pCur >= pTotal) {
       let guard = 0;
-      while ((comp.currentWeek || 0) < maxW && guard < 50) {
+      while ((comp.currentWeek || 0) < maxW && guard < 55) {
         guard++;
         advanceLowerDivisionWeek(ld.key, ld.div);
       }
     } else {
-      advanceLowerDivisionWeek(ld.key, ld.div);
-      if (playerDiv === 'd1' && dayOfWeek !== 6 && (comp.currentWeek || 0) < maxW) {
-        advanceLowerDivisionWeek(ld.key, ld.div);
-      }
       const targetW = Math.min(maxW, Math.round((pCur / Math.max(1, pTotal)) * maxW));
       let catchupGuardLower = 0;
       while ((comp.currentWeek || 0) < targetW && catchupGuardLower < 50) {
@@ -4726,6 +4837,8 @@ window.advanceLowerDivisionWeek = advanceLowerDivisionWeek;
 window.advanceChampionshipWeek = advanceChampionshipWeek;
 window.advanceLeagueOneWeek = advanceLeagueOneWeek;
 window.advanceLeagueTwoWeek = advanceLeagueTwoWeek;
+window.ensureDivisionMatchdayOffsets = ensureDivisionMatchdayOffsets;
+window.advanceIndependentOtherDivisionsForDay = advanceIndependentOtherDivisionsForDay;
 window.advanceOtherDivisionsOnMatchday = advanceOtherDivisionsOnMatchday;
 window.advanceEuroLeaguePhase = advanceEuroLeaguePhase;
 window.finalizeEuroLeaguePhaseToKnockout = finalizeEuroLeaguePhaseToKnockout;
