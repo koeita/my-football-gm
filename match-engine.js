@@ -5178,8 +5178,8 @@ function animatePitchStep(minute, ev, subStepOpts = null) {
         syncMatchPitch3dFrame({
           fromX: startX,
           fromY: startY,
-          arcHeight: 0.42,
-          durationMs: Math.round(stepDurMs * 0.92),
+          arcHeight: 1.55,
+          durationMs: Math.max(460, Math.round(stepDurMs * 1.15)),
           showTrail: true,
           trailColor: '#ffffff'
         });
@@ -5232,8 +5232,8 @@ function animatePitchStep(minute, ev, subStepOpts = null) {
         syncMatchPitch3dFrame({
           fromX: cornerX,
           fromY: cornerY,
-          arcHeight: 1.35,
-          durationMs: Math.round(stepDurMs * 0.92),
+          arcHeight: 2.10,
+          durationMs: Math.max(520, Math.round(stepDurMs * 1.25)),
           showTrail: true,
           trailColor: '#f1c40f'
         });
@@ -5407,8 +5407,10 @@ function animatePitchStep(minute, ev, subStepOpts = null) {
       syncMatchPitch3dFrame({
         fromX: prevX,
         fromY: prevY,
-        arcHeight: curPhase === 'counter' ? Math.min(0.95, 0.22 + passDist * 0.016) : Math.min(0.68, 0.12 + passDist * 0.011),
-        durationMs: Math.round(stepDurMs * 0.90),
+        arcHeight: curPhase === 'counter'
+          ? Math.min(1.85, 0.45 + passDist * 0.036)
+          : (passDist >= 20 ? Math.min(1.65, 0.48 + passDist * 0.032) : Math.min(0.55, 0.14 + passDist * 0.012)),
+        durationMs: Math.max(420, Math.round(stepDurMs * (passDist >= 20 ? 1.22 : 1.05))),
         showTrail: !switchedPossession && passDist >= 6,
         trailColor: '#ffffff'
       });
