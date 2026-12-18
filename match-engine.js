@@ -4538,6 +4538,8 @@ function setupMatch2DPitchTokens(homeClub, awayClub) {
   matchLiveState.lastBallX = 50;
   matchLiveState.lastBallY = 50;
   matchLiveState.lastShiftX = 0;
+  matchLiveState.ballHoldStepsLeft = 0;
+  matchLiveState.pendingSetPiece = null;
   matchLiveState.matchKits = kits;
 }
 
@@ -4568,11 +4570,13 @@ function syncMatchPitch3dFrame(options = {}) {
     const p = t.player;
     const rawName = p && p.name ? String(p.name).trim() : '';
     const shortName = rawName.includes('・') ? rawName.split('・').pop() : (rawName.includes(' ') ? rawName.split(' ').pop() : rawName);
+    const role = typeof getPitchTokenRole === 'function' ? getPitchTokenRole(t) : 'CM';
     return {
       x: c.x,
       y: c.y,
       number: p ? (p.squadNumber || idx + 1) : (idx + 1),
       name: shortName,
+      role,
       isGk: Boolean(t.isGk),
       sentOff: Boolean(t.sentOff),
       isActive: Boolean(t.el && t.el.classList.contains('active-actor')),
@@ -5125,6 +5129,118 @@ function animatePitchStep(minute, ev, subStepOpts = null) {
       ? sideTokens.find(t => t.player && t.player.id === prevId)
       : null;
 
+    // ステップ2：アウト・オブ・プレーからのセットプレー再開（ゴールキック / コーナーキック）
+    if (matchLiveState.pendingSetPiece && !upcomingAtkEv) {
+      const sp = matchLiveState.pendingSetPiece;
+      matchLiveState.pendingSetPiece = null;
+      const isSpHome = sp.side === 'home';
+      const spTokens = (isSpHome ? matchLiveState.homeBaseTokens : matchLiveState.awayBaseTokens).filter(t => !t.sentOff);
+      const spOppTokens = (isSpHome ? matchLiveState.awayBaseTokens : matchLiveState.homeBaseTokens).filter(t => !t.sentOff);
+      matchLiveState.possessionSide = sp.side;
+      matchLiveState.possessionRemain = randInt(2, 4);
+
+      if (sp.type === 'goal_kick') {
+        // GKがボールを置いて味方CB/SBへショート配球
+        const gkTok = spTokens.find(t => t.isGk) || spTokens[0];
+        const targetTok = spTokens.find(t => !t.isGk && (getPitchTokenRole(t) === 'CB' || getPitchTokenRole(t) === 'SB')) || spTokens.find(t => !t.isGk);
+        const startX = isSpHome ? 6 : 94;
+        const startY = 50;
+        const endX = targetTok ? (isSpHome ? clamp(targetTok.curX, 16, 30) : clamp(targetTok.curX, 70, 84)) : (isSpHome ? 24 : 76);
+        const endY = targetTok ? clamp(targetTok.curY, 20, 80) : 50;
+        if (gkTok) {
+          gkTok.curX = startX;
+          gkTok.curY = startY;
+          const gc = toRenderedPitchCoord(startX, startY);
+          gkTok.el.style.left = `${gc.x}%`;
+          gkTok.el.style.top = `${gc.y}%`;
+        }
+        if (targetTok) {
+          targetTok.curX = endX;
+          targetTok.curY = endY;
+          targetTok.el.classList.add('active-actor');
+          const tc = toRenderedPitchCoord(endX, endY);
+          targetTok.el.style.left = `${tc.x}%`;
+          targetTok.el.style.top = `${tc.y}%`;
+          if (ballEl) {
+            ballEl.style.left = `${tc.x}%`;
+            ballEl.style.top = `${tc.y}%`;
+          }
+          matchLiveState.lastBallHolderId = targetTok.player ? targetTok.player.id : null;
+        }
+        if (svgEl) {
+          const sc = toRenderedPitchCoord(startX, startY);
+          const ec = toRenderedPitchCoord(endX, endY);
+          svgEl.innerHTML = `<line class="pitch-pass-trail" x1="${sc.x}" y1="${sc.y}" x2="${ec.x}" y2="${ec.y}" stroke="rgba(255,255,255,0.45)" stroke-width="1.2" stroke-dasharray="2.5,2.5"/>`;
+        }
+        matchLiveState.lastBallX = endX;
+        matchLiveState.lastBallY = endY;
+        matchLiveState.ballHoldStepsLeft = 1;
+        syncMatchPitch3dFrame({
+          fromX: startX,
+          fromY: startY,
+          arcHeight: 0.42,
+          durationMs: Math.round(stepDurMs * 0.92),
+          showTrail: true,
+          trailColor: '#ffffff'
+        });
+        return;
+      }
+
+      if (sp.type === 'corner') {
+        // コーナーキック：キッカーからペナルティエリア中央へクロス
+        const cornerX = isSpHome ? 97 : 3;
+        const cornerY = sp.y < 50 ? 6 : 94;
+        const kickerTok = spTokens.find(t => !t.isGk && (getPitchTokenRole(t) === 'WG' || getPitchTokenRole(t) === 'SB')) || spTokens.find(t => !t.isGk);
+        const boxTargetTok = spTokens.find(t => !t.isGk && t !== kickerTok && (getPitchTokenRole(t) === 'CF' || getPitchTokenRole(t) === 'CB')) || spTokens.find(t => !t.isGk && t !== kickerTok);
+        const boxX = isSpHome ? randInt(84, 91) : randInt(9, 16);
+        const boxY = randInt(40, 60);
+        if (kickerTok) {
+          kickerTok.curX = cornerX;
+          kickerTok.curY = cornerY;
+          kickerTok.el.classList.add('is-assister');
+          const kc = toRenderedPitchCoord(cornerX, cornerY);
+          kickerTok.el.style.left = `${kc.x}%`;
+          kickerTok.el.style.top = `${kc.y}%`;
+        }
+        if (boxTargetTok) {
+          boxTargetTok.curX = boxX;
+          boxTargetTok.curY = boxY;
+          boxTargetTok.el.classList.add('active-actor');
+          const bc = toRenderedPitchCoord(boxX, boxY);
+          boxTargetTok.el.style.left = `${bc.x}%`;
+          boxTargetTok.el.style.top = `${bc.y}%`;
+          if (ballEl) {
+            ballEl.style.left = `${bc.x}%`;
+            ballEl.style.top = `${bc.y}%`;
+          }
+          matchLiveState.lastBallHolderId = boxTargetTok.player ? boxTargetTok.player.id : null;
+        }
+        // 守備側CB・GKもゴール前へ寄せる
+        const oppGk = spOppTokens.find(t => t.isGk);
+        if (oppGk) {
+          oppGk.curX = isSpHome ? 95 : 5;
+          oppGk.curY = 50;
+        }
+        if (svgEl) {
+          const kc = toRenderedPitchCoord(cornerX, cornerY);
+          const bc = toRenderedPitchCoord(boxX, boxY);
+          svgEl.innerHTML = `<line class="pitch-pass-trail" x1="${kc.x}" y1="${kc.y}" x2="${bc.x}" y2="${bc.y}" stroke="rgba(255,255,255,0.65)" stroke-width="1.3" stroke-dasharray="2.5,2.5"/>`;
+        }
+        matchLiveState.lastBallX = boxX;
+        matchLiveState.lastBallY = boxY;
+        matchLiveState.ballHoldStepsLeft = 1;
+        syncMatchPitch3dFrame({
+          fromX: cornerX,
+          fromY: cornerY,
+          arcHeight: 1.35,
+          durationMs: Math.round(stepDurMs * 0.92),
+          showTrail: true,
+          trailColor: '#f1c40f'
+        });
+        return;
+      }
+    }
+
     // ステップ1：ボール保持ステート（トラップ/キープの「間」＋ワープ防止＋自然なシュート判断）
     const curRole = curHolder ? getPitchTokenRole(curHolder) : null;
     if (switchedPossession) {
@@ -5171,6 +5287,12 @@ function animatePitchStep(minute, ev, subStepOpts = null) {
       matchLiveState.lastBallX = targetX;
       matchLiveState.lastBallY = targetY;
       matchLiveState.ballHoldStepsLeft = 1;
+      // 枠外ならゴールキック、GKセーブの一部はコーナーキックへ遷移
+      if (!isSaved) {
+        matchLiveState.pendingSetPiece = { type: 'goal_kick', side: isHomeAtk ? 'away' : 'home', y: 50 };
+      } else if (Math.random() < 0.45) {
+        matchLiveState.pendingSetPiece = { type: 'corner', side: attackingSide, y: targetY };
+      }
       syncMatchPitch3dFrame({
         fromX: prevX,
         fromY: prevY,

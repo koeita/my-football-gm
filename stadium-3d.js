@@ -1837,6 +1837,7 @@ const Stadium3DViewer = (() => {
         }
         if (item.number != null) node.number = item.number;
         if (typeof item.name === 'string') node.name = item.name;
+        if (typeof item.role === 'string') node.role = item.role;
         const wasActive = node.isActive;
         node.isActive = Boolean(item.isActive);
         if (node.isActive && !wasActive && !immediate && match3d.receivePulseMesh && match3d.receivePulseMat) {
@@ -2112,8 +2113,15 @@ const Stadium3DViewer = (() => {
           if (!n.group.visible) continue;
           const prevX = n.curX;
           const prevZ = n.curZ;
-          n.curX += (n.targetX - n.curX) * playerEase;
-          n.curZ += (n.targetZ - n.curZ) * playerEase;
+          // 役割ごとの追従速度差（保持者・前線はキビキビ、CB/GKは落ち着いてスライド）
+          let easeRate = 5.4;
+          if (n.isActive) easeRate = 7.4;
+          else if (n.isGk || n.role === 'GK') easeRate = 4.2;
+          else if (n.role === 'CB') easeRate = 4.6;
+          else if (n.role === 'WG' || n.role === 'CF' || n.role === 'AM') easeRate = 6.4;
+          const nodeEase = Math.min(1, dt * easeRate);
+          n.curX += (n.targetX - n.curX) * nodeEase;
+          n.curZ += (n.targetZ - n.curZ) * nodeEase;
 
           const stepX = n.curX - prevX;
           const stepZ = n.curZ - prevZ;
