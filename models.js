@@ -2706,7 +2706,7 @@ function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null,
     candidates = basePool.filter(name => name && !excludeSet.has(name));
   }
   if (candidates.length === 0) {
-    candidates = basePool.length > 0 ? basePool : ['ロンドン・B'];
+    candidates = basePool.length > 0 ? basePool : ['ウエストロンドン B'];
   }
 
   return candidates[absHash % candidates.length];

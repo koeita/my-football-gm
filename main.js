@@ -9858,7 +9858,7 @@ function completeOutgoingTransferSigning(offerId) {
     if (originSellerName && !originSellerName.includes('無所属')) {
       target.lastClubName = originSellerName;
     }
-    const prevClubForHist = target.lastClubName || (typeof pickFormerClubForPlayer === 'function' ? pickFormerClubForPlayer(target, 0) : 'リーズ・U');
+    const prevClubForHist = target.lastClubName || (typeof pickFormerClubForPlayer === 'function' ? pickFormerClubForPlayer(target, 0) : 'リーズ W');
     if (!Array.isArray(target.seasonHistory)) {
       ensurePlayerHistoryAndCareer(target, originSellerName || '無所属 (Free Agent)');
     }
@@ -12601,7 +12601,7 @@ function upgradeFacility(facilityKey) {
       candidate.isFreeAgent = true;
       candidate.contractYears = 0;
       candidate.transferFee = 0;
-      candidate.lastClubName = typeof pickFormerClubForPlayer === 'function' ? pickFormerClubForPlayer(candidate, 0) : 'リーズ・U';
+      candidate.lastClubName = typeof pickFormerClubForPlayer === 'function' ? pickFormerClubForPlayer(candidate, 0) : 'リーズ W';
       if (typeof gameState !== 'undefined' && gameState.isSeasonOver) {
         candidate._generatedInOffseasonOfSeason = gameState.season || 1;
       }
@@ -13571,7 +13571,7 @@ function startNextSeason() {
         gameState.season = savedSeason;
       }
       if (!fp.seasonHistory.some(r => r && r.seasonYear === prevYearStr)) {
-        const formerName = fp.lastClubName || (typeof pickFormerClubForPlayer === 'function' ? pickFormerClubForPlayer(fp, 0) : 'リーズ・U');
+        const formerName = fp.lastClubName || (typeof pickFormerClubForPlayer === 'function' ? pickFormerClubForPlayer(fp, 0) : 'リーズ W');
         fp.lastClubName = formerName;
         const ovr = getPlayerOverallRating(fp);
         const pos = fp.primaryPosition || fp.pos || 'CM';
@@ -20333,7 +20333,7 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
       const initTier = baseOvr >= 80 ? 'elite' : (baseOvr >= 74 ? 'upper' : 'mid_lower');
       p.lastClubName = typeof pickFormerClubForPlayer === 'function'
         ? pickFormerClubForPlayer(p, 0, isCurrentlyFreeAgent ? null : currentClubName, { tier: initTier })
-        : 'ノース・ロンドンFC';
+        : 'ノースロンドン R';
     }
   }
 

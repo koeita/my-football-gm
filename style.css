@@ -7173,7 +7173,7 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
     background-color: #22272e !important;
   }
 
-  /* 自チーム行（ロンドン・FC）の固定列の背景色完全不透明追従 */
+  /* 自チーム行（ウエストロンドン B）の固定列の背景色完全不透明追従 */
   .standings-table tr.row-player-club td.col-rank,
   .standings-table tr.row-player-club td.col-team {
     background-color: #1a2e22 !important;
