@@ -2236,12 +2236,26 @@ const Stadium3DViewer = (() => {
         targetRadius = 7.2;
       } else {
         const isGoalZoom = ts < match3d.goalFocusUntilTs;
-        targetLookAtX = bx * 0.36;
-        targetLookAtY = b.y + 0.25;
-        targetLookAtZ = bz * 0.16;
-        targetTheta = 0.0; // ベンチ側（+Z メインスタンド上空からピッチ長辺を水平に見下ろす放送アングル）
-        targetPhi = isGoalZoom ? 0.66 : 0.78;
-        targetRadius = isGoalZoom ? Math.max(9.8, b.baseRadius * 0.76) : b.baseRadius;
+        if (isGoalZoom) {
+          // ゴール時：スコアラー（またはゴール地点）へ客席目線でグッと寄るセレブレーションカメラ
+          const focusNode = activeHolderNode || null;
+          const fx = focusNode ? focusNode.curX : match3d.ballToX;
+          const fz = focusNode ? focusNode.curZ : match3d.ballToZ;
+          targetLookAtX = fx;
+          targetLookAtY = b.y + 0.36;
+          targetLookAtZ = fz;
+          targetTheta = focusNode && focusNode.side === 'away' ? -0.34 : 0.34;
+          targetPhi = 1.12;
+          targetRadius = 5.4;
+        } else {
+          // 通常時：スタンド中段〜上段あたりから見下ろす低い客席目線アングル
+          targetLookAtX = bx * 0.36;
+          targetLookAtY = b.y + 0.25;
+          targetLookAtZ = bz * 0.16;
+          targetTheta = 0.0;
+          targetPhi = 0.98;
+          targetRadius = b.baseRadius;
+        }
       }
     }
   }
@@ -3018,8 +3032,8 @@ const Stadium3DViewer = (() => {
           userManualOrbit = false;
           camTheta = 0.0;
           targetTheta = 0.0;
-          camPhi = 0.78;
-          targetPhi = 0.78;
+          camPhi = 0.98;
+          targetPhi = 0.98;
           const mY = (match3d && match3d.bounds) ? match3d.bounds.y + 0.35 : 1.25;
           camLookAtX = 0; targetLookAtX = 0;
           camLookAtY = mY; targetLookAtY = mY;
