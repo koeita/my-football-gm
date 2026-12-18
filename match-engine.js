@@ -4563,11 +4563,16 @@ function syncMatchPitch3dFrame(options = {}) {
     return;
   }
   if (matchLiveState.pitchViewMode !== '3d') return;
-  const toPayloadList = (tokens) => (tokens || []).map(t => {
+  const toPayloadList = (tokens) => (tokens || []).map((t, idx) => {
     const c = toRenderedPitchCoord(t.curX, t.curY);
+    const p = t.player;
+    const rawName = p && p.name ? String(p.name).trim() : '';
+    const shortName = rawName.includes('・') ? rawName.split('・').pop() : (rawName.includes(' ') ? rawName.split(' ').pop() : rawName);
     return {
       x: c.x,
       y: c.y,
+      number: p ? (p.squadNumber || idx + 1) : (idx + 1),
+      name: shortName,
       isGk: Boolean(t.isGk),
       sentOff: Boolean(t.sentOff),
       isActive: Boolean(t.el && t.el.classList.contains('active-actor')),
@@ -4593,7 +4598,9 @@ function syncMatchPitch3dFrame(options = {}) {
       durationMs: options.durationMs || baseDur,
       showTrail: Boolean(options.showTrail),
       trailColor: options.trailColor || '#ffffff',
-      isGoal: Boolean(options.isGoal)
+      isGoal: Boolean(options.isGoal),
+      isShot: Boolean(options.isShot),
+      scoringSide: options.scoringSide || null
     }
   });
 }
@@ -5891,7 +5898,9 @@ function playGoalSequenceOnPitch(minute, ev, onImpactDone) {
       durationMs: Math.max(220, Math.round(stepMs * 0.85)),
       showTrail: true,
       trailColor: lineColor,
-      isGoal: true
+      isGoal: true,
+      isShot: true,
+      scoringSide: isHome ? 'home' : 'away'
     });
 
     scheduleStep(() => {
