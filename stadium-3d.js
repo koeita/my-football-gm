@@ -1631,6 +1631,9 @@ const Stadium3DViewer = (() => {
       ballTargetYOffset: 0.12,
       ballProgress: 1,
       ballDurationSec: 0.38,
+      ballIsDribble: false,
+      ballClearHolder: false,
+      lastHolderNode: null,
       trailOpacity: 0,
       goalFocusUntilTs: 0,
       goalScoringSide: null,
@@ -1920,6 +1923,10 @@ const Stadium3DViewer = (() => {
     if (payload.ball) {
       const b = payload.ball;
       const toW = pitchPctToWorld(b.toX, b.toY);
+      // ゴール時はネットの奥までしっかり吸い込まれるようにゴールラインを越えさせる
+      if (b.isGoal) {
+        toW.x = toW.x >= 0 ? (mb.maxX + 0.58) : (mb.minX - 0.58);
+      }
       const fromW = (typeof b.fromX === 'number' && typeof b.fromY === 'number')
         ? pitchPctToWorld(b.fromX, b.fromY)
         : { x: match3d.ballCurX, z: match3d.ballCurZ };
@@ -1927,6 +1934,8 @@ const Stadium3DViewer = (() => {
       match3d.ballFromZ = fromW.z;
       match3d.ballToX = toW.x;
       match3d.ballToZ = toW.z;
+      match3d.ballIsDribble = Boolean(b.isDribble);
+      match3d.ballClearHolder = Boolean(b.isShot && !b.isGoal);
       match3d.ballArcHeight = typeof b.arcHeight === 'number' ? b.arcHeight : 0.36;
       match3d.ballDurationSec = Math.max(0.16, (Number(b.durationMs) || 560) / 1000);
       match3d.ballProgress = immediate ? 1 : 0;
@@ -1954,7 +1963,7 @@ const Stadium3DViewer = (() => {
       }
 
       if (b.isGoal) {
-        match3d.goalFocusUntilTs = performance.now() + 2100;
+        match3d.goalFocusUntilTs = performance.now() + 2600;
         triggerMatchGoalDioramaEffects(toW.x, toW.z, b.scoringSide || (toW.x >= 0 ? 'home' : 'away'));
       }
     }
@@ -2102,8 +2111,10 @@ const Stadium3DViewer = (() => {
     const playerEase = Math.min(1, dt * 6.0);
 
     const isGoalCelebration = ts < match3d.goalFocusUntilTs;
-    const isBallInFlight = !match3d.pkActive && match3d.ballProgress < 0.90;
+    const isBallInFlight = !match3d.pkActive && !match3d.ballIsDribble && match3d.ballProgress < 0.88;
+    const isShotUnheld = !match3d.pkActive && match3d.ballClearHolder;
     let activeHolderNode = null;
+    let rawActiveNode = null;
 
     if (!match3d.pkActive) {
       const safeDt = Math.max(0.008, dt);
@@ -2139,8 +2150,9 @@ const Stadium3DViewer = (() => {
           const stepZ = n.curZ - prevZ;
           const speed = Math.hypot(stepX, stepZ) / safeDt;
 
-          // ボール飛行中は保持者リングを点灯せず「中間（ルーズ／空中）」を演出、着弾で点灯
-          const showAsHolder = n.isActive && (!isBallInFlight || isGoalCelebration);
+          if (n.isActive) rawActiveNode = n;
+          // シュート後（非ゴール）は保持者表示を解除。通常パス飛行中は着弾で点灯
+          const showAsHolder = n.isActive && !isShotUnheld && (!isBallInFlight || isGoalCelebration);
           if (showAsHolder) {
             n.ringMat.color.setHex(0xfbbf24);
             n.ringMat.opacity = 0.98;
@@ -2175,6 +2187,11 @@ const Stadium3DViewer = (() => {
             targetTiltX = (stepZ / dirLen) * tiltMag;
             n.walkPhase += Math.min(0.85, speed * safeDt * 12.0);
             hopY = Math.abs(Math.sin(n.walkPhase)) * Math.min(0.08, speed * 0.018);
+          } else if (!n.isGk && !isGoalCelebration) {
+            // 待ち姿勢でも完全棒立ちにならないよう、ごく小さなステップ揺らぎを付与
+            const idleWave = Math.sin(ts * 0.0055 + n.walkPhase * 1.7);
+            hopY = Math.max(0, idleWave) * 0.016;
+            targetTiltZ = Math.cos(ts * 0.0038 + n.walkPhase) * 0.035;
           }
 
           // ゴール時のセレブレーションジャンプ（得点側スコアラーと近接味方）
@@ -2190,7 +2207,10 @@ const Stadium3DViewer = (() => {
           n.group.rotation.set(n.tiltX, 0, n.tiltZ);
           n.group.position.set(n.curX, b.y + hopY, n.curZ);
 
-          if (showAsHolder) activeHolderNode = n;
+          if (showAsHolder) {
+            activeHolderNode = n;
+            match3d.lastHolderNode = n;
+          }
         }
       };
       updateList(match3d.homeNodes);
@@ -2203,27 +2223,41 @@ const Stadium3DViewer = (() => {
       match3d.pkGkNode.group.rotation.x = match3d.pkGkTargetTilt * dtEase;
     }
 
-    // 3Dボールの放物線移動＋影追従
+    // 3Dボールの放物線移動＋影追従（ドリブル時は保持者の足元へ同期追従してズレを防止）
     if (match3d.ballProgress < 1) {
       match3d.ballProgress = Math.min(1, match3d.ballProgress + dt / Math.max(0.08, match3d.ballDurationSec));
     }
     const t = match3d.ballProgress;
     const easeT = 1 - Math.pow(1 - t, 2.2);
-    const bx = match3d.ballFromX + (match3d.ballToX - match3d.ballFromX) * easeT;
-    const bz = match3d.ballFromZ + (match3d.ballToZ - match3d.ballFromZ) * easeT;
+    let bx = match3d.ballFromX + (match3d.ballToX - match3d.ballFromX) * easeT;
+    let bz = match3d.ballFromZ + (match3d.ballToZ - match3d.ballFromZ) * easeT;
     const endYOff = typeof match3d.ballTargetYOffset === 'number' ? match3d.ballTargetYOffset : 0.12;
-    const baseYOff = 0.12 + (endYOff - 0.12) * easeT;
-    const arcY = Math.sin(t * Math.PI) * match3d.ballArcHeight;
-    match3d.ballCurX = bx;
-    match3d.ballCurZ = bz;
-    match3d.ballMesh.position.set(bx, b.y + baseYOff + arcY, bz);
-    if (match3d.ballProgress < 1) {
+    let baseYOff = 0.12 + (endYOff - 0.12) * easeT;
+    let arcY = Math.sin(t * Math.PI) * match3d.ballArcHeight;
+
+    if (match3d.ballIsDribble && rawActiveNode && !match3d.pkActive && !isGoalCelebration) {
+      const vLen = Math.hypot(rawActiveNode.vx || 0, rawActiveNode.vz || 0);
+      const lead = 0.22;
+      const dirX = vLen > 0.08 ? (rawActiveNode.vx / vLen) : (rawActiveNode.side === 'home' ? 1 : -1);
+      const dirZ = vLen > 0.08 ? (rawActiveNode.vz / vLen) : 0;
+      bx = rawActiveNode.curX + dirX * lead;
+      bz = rawActiveNode.curZ + dirZ * lead;
+      baseYOff = 0.13;
+      arcY = Math.abs(Math.sin((rawActiveNode.walkPhase || 0) * 0.8)) * 0.04;
+      if (vLen > 0.08) {
+        match3d.ballMesh.rotation.z -= dirX * Math.min(14, vLen * 3.2) * dt;
+        match3d.ballMesh.rotation.x += dirZ * Math.min(12, vLen * 2.8) * dt;
+      }
+    } else if (match3d.ballProgress < 1) {
       const bdx = match3d.ballToX - match3d.ballFromX;
       const bdz = match3d.ballToZ - match3d.ballFromZ;
       const bSpeed = Math.hypot(bdx, bdz) / Math.max(0.12, match3d.ballDurationSec);
       match3d.ballMesh.rotation.z -= (bdx >= 0 ? 1 : -1) * Math.min(18, bSpeed * 1.4) * dt;
       match3d.ballMesh.rotation.x += (bdz >= 0 ? 1 : -1) * Math.min(14, bSpeed * 1.1) * dt;
     }
+    match3d.ballCurX = bx;
+    match3d.ballCurZ = bz;
+    match3d.ballMesh.position.set(bx, b.y + baseYOff + arcY, bz);
     match3d.ballShadow.position.set(bx, b.y + 0.015, bz);
     const shadowScale = Math.max(0.45, 1.0 - (baseYOff + arcY - 0.12) * 0.24);
     match3d.ballShadow.scale.set(shadowScale, shadowScale, 1);
@@ -2233,16 +2267,24 @@ const Stadium3DViewer = (() => {
       match3d.trailMat.opacity = match3d.trailOpacity;
     }
 
-    // ボール保持者の頭上背番号＋選手名プレート追従
+    // ボール保持者の頭上背番号＋選手名プレート追従（飛行中は出し手を薄く残しチカチカ防止・ズーム時は縮小）
     if (match3d.activeLabelSprite) {
-      if (activeHolderNode && !match3d.pkActive && (activeHolderNode.name || activeHolderNode.number)) {
-        const tHex = activeHolderNode.side === 'home' ? match3d.homeKitHex : match3d.awayKitHex;
-        redrawActivePlayerLabel(activeHolderNode, tHex);
+      const plateNode = activeHolderNode || (!isShotUnheld && isBallInFlight ? match3d.lastHolderNode : null);
+      if (plateNode && !match3d.pkActive && (plateNode.name || plateNode.number)) {
+        const tHex = plateNode.side === 'home' ? match3d.homeKitHex : match3d.awayKitHex;
+        redrawActivePlayerLabel(plateNode, tHex);
         match3d.activeLabelSprite.visible = true;
+        const isFadedPasser = !activeHolderNode;
+        if (match3d.activeLabelSprite.material) {
+          match3d.activeLabelSprite.material.opacity = isFadedPasser ? 0.48 : 0.98;
+        }
+        const scX = isGoalCelebration ? 1.18 : 2.10;
+        const scY = isGoalCelebration ? 0.295 : 0.525;
+        match3d.activeLabelSprite.scale.set(scX, scY, 1);
         match3d.activeLabelSprite.position.set(
-          activeHolderNode.curX,
-          activeHolderNode.group.position.y + 0.62,
-          activeHolderNode.curZ
+          plateNode.curX,
+          plateNode.group.position.y + (isGoalCelebration ? 0.54 : 0.62),
+          plateNode.curZ
         );
       } else {
         match3d.activeLabelSprite.visible = false;
