@@ -708,7 +708,7 @@ const pClub = { id: 'my', name: 'ロンドン FC', isPlayer: true, players };
 const cpuClubs = [
   { id: 'c1', name: 'マンチェスター R', isPlayer: false, division: 'd1' },
   { id: 'c2', name: 'リバプール FC', isPlayer: false, division: 'd1' },
-  { id: 'c3', name: 'チェルシー B', isPlayer: false, division: 'd1' }
+  { id: 'c3', name: 'ウエストロンドン B', isPlayer: false, division: 'd1' }
 ];
 const history7 = Array.from({ length: 7 }, (_, i) => ({
   id: 'old_' + i, playerId: 'p1', buyerClubId: 'c1', buyerClubName: 'マンチェスター R', status: 'rejected'

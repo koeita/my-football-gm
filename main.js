@@ -3633,8 +3633,10 @@ function triggerMegaOfferEvent(autoOpenModal = false) {
   const candidatePool = contractedPool.length > 0 ? contractedPool : eligiblePlayers;
 
   const candidates = [...candidatePool].sort((a, b) => {
-    const scoreA = getPlayerOverallRating(a) + a.goals * 4 + (a.appearances > 0 ? (a.totalRating / a.appearances) * 3 : 0);
-    const scoreB = getPlayerOverallRating(b) + b.goals * 4 + (b.appearances > 0 ? (b.totalRating / b.appearances) * 3 : 0);
+    const avgA = getPlayerAverageRating(a);
+    const avgB = getPlayerAverageRating(b);
+    const scoreA = getPlayerOverallRating(a) + a.goals * 4 + (avgA !== null ? avgA * 3 : 0);
+    const scoreB = getPlayerOverallRating(b) + b.goals * 4 + (avgB !== null ? avgB * 3 : 0);
     return scoreB - scoreA;
   });
 
@@ -3652,7 +3654,7 @@ function triggerMegaOfferEvent(autoOpenModal = false) {
   // 通常の1.8倍〜2.4倍の破格オファー（ポンド建て、£0防止のため下限£1,000K保証）
   const offerAmount = Math.max(1000, Math.round((baseValue * (1.8 + Math.random() * 0.6)) / 100) * 100);
   const ovr = targetOvr;
-  const avgRating = target.appearances > 0 ? (target.totalRating / target.appearances).toFixed(1) : 'N/A';
+  const avgRating = formatPlayerAverageRating(target, 1, 'N/A');
   const linkedOfferId = `mega_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
   gameState.pendingMegaOffer = {
@@ -3697,7 +3699,7 @@ function openMegaOfferModal() {
   }
 
   const ovr = getPlayerOverallRating(target);
-  const avgRating = target.appearances > 0 ? (target.totalRating / target.appearances).toFixed(1) : 'N/A';
+  const avgRating = formatPlayerAverageRating(target, 1, 'N/A');
 
   showGmModal({
     category: '大型買取オファー',
@@ -6291,7 +6293,7 @@ function processSeasonEnd(isSkipped = false) {
             p.age = savedAge;
           }
           if (!p.seasonHistory.some(r => r && r.seasonYear === finishedYearStr)) {
-            const prevAvg = p.appearances > 0 ? (p.totalRating / p.appearances).toFixed(2) : '-';
+            const prevAvg = formatPlayerAverageRating(p, 2, '-');
             const seasonAwardLabels = Array.isArray(p.awards)
               ? p.awards.filter(a => a && a.seasonYear === finishedYearStr && !a.isMonthly).map(a => a.label)
               : [];
@@ -6319,6 +6321,7 @@ function processSeasonEnd(isSkipped = false) {
           p.assignedPos = null;
           p.slotIndex = null;
           p.appearances = 0;
+          p.ratedAppearances = 0;
           p.goals = 0;
           p.assists = 0;
           p.totalRating = 0;
@@ -6808,8 +6811,10 @@ function calculatePlayerDemandSalary(player) {
   }
   const assessed = calculatePlayerSalary(player.pos, player.atk, player.def, player.sta, player.age);
   const goalBonus = (player.goals || 0) * 90;
-  const avgRat = player.appearances > 0 ? player.totalRating / player.appearances : 6.4;
-  const ratingBonus = player.appearances >= 3 ? Math.max(0, Math.round((avgRat - 6.4) * 400)) : 0;
+  const ratedApps = getPlayerRatedAppearances(player);
+  const avgRatVal = getPlayerAverageRating(player);
+  const avgRat = avgRatVal !== null ? avgRatVal : 6.4;
+  const ratingBonus = ratedApps >= 3 ? Math.max(0, Math.round((avgRat - 6.4) * 400)) : 0;
   const baseDemand = Math.max(assessed, Math.round(player.salary * 1.05)) + goalBonus + ratingBonus;
   const prideFactor = (player.megaOfferRejected ? 1.12 : 1.0) * (player.dramaLoyaltyBoost ? 0.90 : 1.0);
   const demanded = Math.max(800, Math.round((baseDemand * prideFactor) / 50) * 50);
@@ -9858,7 +9863,7 @@ function completeOutgoingTransferSigning(offerId) {
     if (originSellerName && !originSellerName.includes('無所属')) {
       target.lastClubName = originSellerName;
     }
-    const prevClubForHist = target.lastClubName || (typeof pickFormerClubForPlayer === 'function' ? pickFormerClubForPlayer(target, 0) : 'リーズ・U');
+    const prevClubForHist = target.lastClubName || (typeof pickFormerClubForPlayer === 'function' ? pickFormerClubForPlayer(target, 0) : 'リーズ W');
     if (!Array.isArray(target.seasonHistory)) {
       ensurePlayerHistoryAndCareer(target, originSellerName || '無所属 (Free Agent)');
     }
@@ -9871,8 +9876,9 @@ function completeOutgoingTransferSigning(offerId) {
       const aRate = pos === 'GK' ? 0 : (['AM', 'LW', 'RW', 'LM', 'RM'].includes(pos) ? 0.18 : 0.08);
       const estGoals = hadApps ? (target.goals || 0) : (pos === 'GK' ? 0 : Math.round(estApps * gRate));
       const estAssists = hadApps ? (target.assists || 0) : (pos === 'GK' ? 0 : Math.round(estApps * aRate));
-      const estRating = (hadApps && target.totalRating > 0)
-        ? (target.totalRating / target.appearances).toFixed(2)
+      const targetAvgR = hadApps ? getPlayerAverageRating(target) : null;
+      const estRating = (targetAvgR !== null)
+        ? targetAvgR.toFixed(2)
         : clamp(6.5 + (ovr - 68) * 0.04, 6.2, 8.2).toFixed(2);
       const estMom = (hadApps && typeof target.momCount === 'number' && target.momCount > 0)
         ? target.momCount
@@ -12156,6 +12162,7 @@ function releaseYouthToFreeMarket(club, youth, opts = {}) {
   youth.contractYears = 0;
   youth.transferFee = 0;
   youth.appearances = 0;
+  youth.ratedAppearances = 0;
   youth.goals = 0;
   youth.assists = 0;
   youth.totalRating = 0;
@@ -12601,7 +12608,7 @@ function upgradeFacility(facilityKey) {
       candidate.isFreeAgent = true;
       candidate.contractYears = 0;
       candidate.transferFee = 0;
-      candidate.lastClubName = typeof pickFormerClubForPlayer === 'function' ? pickFormerClubForPlayer(candidate, 0) : 'リーズ・U';
+      candidate.lastClubName = typeof pickFormerClubForPlayer === 'function' ? pickFormerClubForPlayer(candidate, 0) : 'リーズ W';
       if (typeof gameState !== 'undefined' && gameState.isSeasonOver) {
         candidate._generatedInOffseasonOfSeason = gameState.season || 1;
       }
@@ -12968,7 +12975,7 @@ function startNextSeason() {
         p.age = savedAge;
       }
       if (!p.seasonHistory.some(r => r && r.seasonYear === finishedYearStrForOut)) {
-        const prevAvg = p.appearances > 0 ? (p.totalRating / p.appearances).toFixed(2) : '-';
+        const prevAvg = formatPlayerAverageRating(p, 2, '-');
         const seasonAwardLabels = Array.isArray(p.awards)
           ? p.awards.filter(a => a && a.seasonYear === finishedYearStrForOut && !a.isMonthly).map(a => a.label)
           : [];
@@ -12998,12 +13005,13 @@ function startNextSeason() {
       p.assignedPos = null;
       p.slotIndex = null;
       p.appearances = 0;
+      p.ratedAppearances = 0;
       p.goals = 0;
       p.assists = 0;
       p.totalRating = 0;
       p.cleanSheets = 0;
       p.momCount = 0;
-      p._hofSynced = { apps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
+      p._hofSynced = { apps: 0, ratedApps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
       p._clubSeasonStats = null;
       p.yellowCards = 0;
       p.redCards = 0;
@@ -13112,7 +13120,7 @@ function startNextSeason() {
         p.age = savedAge;
       }
       if (!p.seasonHistory.some(r => r && r.seasonYear === finishedYearStrForOut)) {
-        const prevAvg = p.appearances > 0 ? (p.totalRating / p.appearances).toFixed(2) : '-';
+        const prevAvg = formatPlayerAverageRating(p, 2, '-');
         const seasonAwardLabels = Array.isArray(p.awards)
           ? p.awards.filter(a => a && a.seasonYear === finishedYearStrForOut && !a.isMonthly).map(a => a.label)
           : [];
@@ -13141,12 +13149,13 @@ function startNextSeason() {
       p.isFreeAgent = false;
       p.contractYears = randInt(2, 4);
       p.appearances = 0;
+      p.ratedAppearances = 0;
       p.goals = 0;
       p.assists = 0;
       p.totalRating = 0;
       p.cleanSheets = 0;
       p.momCount = 0;
-      p._hofSynced = { apps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
+      p._hofSynced = { apps: 0, ratedApps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
       p._clubSeasonStats = null;
       p.yellowCards = 0;
       p.redCards = 0;
@@ -13184,7 +13193,7 @@ function startNextSeason() {
         p.age = savedAge;
       }
       if (!p.seasonHistory.some(r => r && r.seasonYear === finishedYearStrForOut)) {
-        const prevAvg = p.appearances > 0 ? (p.totalRating / p.appearances).toFixed(2) : '-';
+        const prevAvg = formatPlayerAverageRating(p, 2, '-');
         const seasonAwardLabels = Array.isArray(p.awards)
           ? p.awards.filter(a => a && a.seasonYear === finishedYearStrForOut && !a.isMonthly).map(a => a.label)
           : [];
@@ -13213,12 +13222,13 @@ function startNextSeason() {
       p.assignedPos = null;
       p.slotIndex = null;
       p.appearances = 0;
+      p.ratedAppearances = 0;
       p.goals = 0;
       p.assists = 0;
       p.totalRating = 0;
       p.cleanSheets = 0;
       p.momCount = 0;
-      p._hofSynced = { apps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
+      p._hofSynced = { apps: 0, ratedApps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
       p._clubSeasonStats = null;
       p.yellowCards = 0;
       p.redCards = 0;
@@ -13484,7 +13494,7 @@ function startNextSeason() {
       if (!promotedAfterPrevSeason && !p.seasonHistory.some(r => r && r.seasonYear === prevYearStr)) {
         const joinedOffseason = p._joinedInOffseasonOfSeason === prevSeasonNum;
         const histClubName = joinedOffseason ? (p.lastClubName || club.name) : club.name;
-        const prevAvg = p.appearances > 0 ? (p.totalRating / p.appearances).toFixed(2) : '-';
+        const prevAvg = formatPlayerAverageRating(p, 2, '-');
         let histApps = p.appearances || 0;
         let histGoals = p.goals || 0;
         let histAssists = p.assists || 0;
@@ -13526,14 +13536,15 @@ function startNextSeason() {
         p.seasonHistory = p.seasonHistory.slice(-3);
       }
       p.appearances = 0;
+      p.ratedAppearances = 0;
       p.goals = 0;
       p.assists = 0;
       p.totalRating = 0;
       p.cleanSheets = 0;
       p.momCount = 0;
       p.goalStreak = 0;
-      p._hofSynced = { apps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
-      p._clubSeasonStats = { season: gameState.season || 1, apps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
+      p._hofSynced = { apps: 0, ratedApps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
+      p._clubSeasonStats = { season: gameState.season || 1, apps: 0, ratedApps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
       p.yellowCards = 0;
       p.redCards = 0;
       p.compYellowAccum = { league: 0, domesticCup: 0, euroCup: 0 };
@@ -13571,7 +13582,7 @@ function startNextSeason() {
         gameState.season = savedSeason;
       }
       if (!fp.seasonHistory.some(r => r && r.seasonYear === prevYearStr)) {
-        const formerName = fp.lastClubName || (typeof pickFormerClubForPlayer === 'function' ? pickFormerClubForPlayer(fp, 0) : 'リーズ・U');
+        const formerName = fp.lastClubName || (typeof pickFormerClubForPlayer === 'function' ? pickFormerClubForPlayer(fp, 0) : 'リーズ W');
         fp.lastClubName = formerName;
         const ovr = getPlayerOverallRating(fp);
         const pos = fp.primaryPosition || fp.pos || 'CM';
@@ -13619,7 +13630,7 @@ function startNextSeason() {
         const eClubName = (eDef && eDef.name) ? eDef.name : '欧州主要クラブ';
         if (!ep.seasonHistory.some(r => r && r.seasonYear === prevYearStr)) {
           const histApps = Math.min(44, ep.appearances || 0);
-          const prevAvg = histApps > 0 && ep.totalRating > 0 ? (ep.totalRating / (ep.appearances || histApps)).toFixed(2) : '-';
+          const prevAvg = histApps > 0 ? formatPlayerAverageRating(ep, 2, '-') : '-';
           const epOvr = getPlayerOverallRating(ep);
           const epMom = (typeof ep.momCount === 'number' && ep.momCount > 0)
             ? ep.momCount
@@ -13647,6 +13658,7 @@ function startNextSeason() {
         ep.contractYears = Math.max(0, ep.contractYears - 1);
       }
       ep.appearances = 0;
+      ep.ratedAppearances = 0;
       ep.goals = 0;
       ep.assists = 0;
       ep.totalRating = 0;
@@ -15233,7 +15245,11 @@ const LEAGUE_STATS_CATEGORIES = {
     title: 'リーグ平均評価点ランキング',
     desc: '公式戦2試合以上出場のハイパフォーマンス選手（平均7.0以上が高水準）',
     mainColHeader: '平均評価',
-    getScore: (p, apps) => (apps >= 2 ? (p.totalRating / apps) : 0),
+    getScore: (p, apps) => {
+      const rApps = getPlayerRatedAppearances(p);
+      const avg = getPlayerAverageRating(p);
+      return (rApps >= 2 && avg !== null) ? avg : 0;
+    },
     formatScore: (val) => {
       const info = typeof getRatingTierInfo === 'function' ? getRatingTierInfo(val) : { textClass: 'rat-text-mid', text: val.toFixed(1) };
       return `<strong class="${info.textClass}">${val.toFixed(1)}</strong>`;
@@ -15413,6 +15429,7 @@ function renderLeagueStats(catKey = 'goals') {
         primaryPosition: (baseP && baseP.primaryPosition) || entry.pos || 'MF',
         squadNumber: (baseP && baseP.squadNumber) || entry.squadNumber || 10,
         appearances: entry.apps || 0,
+        ratedAppearances: typeof entry.ratedApps === 'number' ? entry.ratedApps : undefined,
         goals: entry.goals || 0,
         assists: entry.assists || 0,
         totalRating: entry.totalRating || 0,
@@ -15425,9 +15442,11 @@ function renderLeagueStats(catKey = 'goals') {
 
       if (config.filter && !config.filter(compViewPlayer)) continue;
       const apps = compViewPlayer.appearances;
-      const avgRating = apps > 0 ? (compViewPlayer.totalRating / apps).toFixed(1) : 'N/A';
+      const ratedApps = getPlayerRatedAppearances(compViewPlayer);
+      const avgRatingNum = getPlayerAverageRating(compViewPlayer);
+      const avgRating = avgRatingNum !== null ? avgRatingNum.toFixed(1) : 'N/A';
       const score = normalizedCat === 'ratings'
-        ? (apps >= minAppsForRating ? (compViewPlayer.totalRating / apps) : 0)
+        ? (ratedApps >= minAppsForRating && avgRatingNum !== null ? avgRatingNum : 0)
         : config.getScore(compViewPlayer, apps);
 
       allPlayers.push({
@@ -15448,7 +15467,7 @@ function renderLeagueStats(catKey = 'goals') {
         for (const p of (club.players || [])) {
           if (p.isRetired || (config.filter && !config.filter(p))) continue;
           const apps = p.appearances || 0;
-          const avgRating = apps > 0 ? (p.totalRating / apps).toFixed(1) : 'N/A';
+          const avgRating = formatPlayerAverageRating(p, 1, 'N/A');
           allPlayers.push({ player: p, clubName: club.name, isPlayerClub: club.isPlayer, apps, avgRating, score: config.getScore(p, apps) });
         }
       }
@@ -16439,8 +16458,8 @@ function _sortSquadPlayersList(players, sortState, opts = {}) {
     } else if (col === 'goals') {
       cmp = (a.goals || 0) - (b.goals || 0);
     } else if (col === 'rating') {
-      const ra = (a.appearances > 0 && typeof a.totalRating === 'number' && a.totalRating > 0) ? (a.totalRating / a.appearances) : null;
-      const rb = (b.appearances > 0 && typeof b.totalRating === 'number' && b.totalRating > 0) ? (b.totalRating / b.appearances) : null;
+      const ra = getPlayerAverageRating(a);
+      const rb = getPlayerAverageRating(b);
       if (ra === null && rb === null) cmp = 0;
       else if (ra === null) return 1;
       else if (rb === null) return -1;
@@ -16752,7 +16771,7 @@ function renderRoster() {
     const ovrGrowthHtml = formatSeasonOvrGrowthBadgeHtml(p, baseOvr);
     const ovrDisplay = `<span class="ovr-cell-wrap"><span class="ovr-cell-badge ${ovrTierCls}">${baseOvr}</span>${ovrGrowthHtml}</span>`;
 
-    const avgRating = p.appearances > 0 ? (p.totalRating / p.appearances).toFixed(1) : 'N/A';
+    const avgRating = formatPlayerAverageRating(p, 1, 'N/A');
     const avgRatInfo = getRatingTierInfo(avgRating);
 
     let contractClass = '';
@@ -16798,7 +16817,7 @@ function renderRoster() {
         <td class="col-name">
           <div class="roster-name-main">
             <button type="button" class="player-name-link clickable-player-name" data-profile-id="${p.id}" title="クリックで選手詳細プロフィールを表示">
-              <span class="roster-avatar-wrap">${getPlayerAvatarHtml(p, playerClub, 'avatar-sm table-avatar')}${injuryOverlayHtml}${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(p) : ''}</span><span class="roster-name-meta-row"><span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span>${hgTag}${u21Tag}</span> <span class="player-name-text">${p.name}</span>
+              <span class="roster-avatar-wrap">${getPlayerAvatarHtml(p, playerClub, 'avatar-sm table-avatar')}${injuryOverlayHtml}</span><span class="roster-name-meta-row">${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(p) : ''}<span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span>${hgTag}${u21Tag}</span> <span class="player-name-text">${p.name}</span>
             </button>
             <span class="roster-name-badges">${fitBadge}${trainingBadge}${injuryBadge}${intlDutyBadge}${refusedBadge}${moraleBadge}${loanInBadge}${loanOutBadge}${listingStatusSlotHtml}${preDepartBadge}</span>
           </div>
@@ -17903,7 +17922,10 @@ function renderMarket() {
     const intel = gameState.scoutingIntel && gameState.scoutingIntel[entry.player.id];
     return intel && typeof intel.level === 'number' ? intel.level : 0;
   };
-  const getAvgRatingNum = (p) => ((p.appearances || 0) > 0 && p.totalRating > 0) ? (p.totalRating / p.appearances) : 0;
+  const getAvgRatingNum = (p) => {
+    const avg = getPlayerAverageRating(p);
+    return avg !== null ? avg : 0;
+  };
 
   const isAttrSort = sortKey.startsWith('attr-') && sortKey.endsWith('-desc');
   const attrKeyForSort = isAttrSort ? sortKey.replace('attr-', '').replace('-desc', '') : null;
@@ -18077,10 +18099,12 @@ function renderMarket() {
       <tr>
         <td class="col-pos">${formatPlayerPositionsHtml(p)}</td>
         <td class="col-name">
-          <button type="button" class="player-name-link clickable-player-name" data-profile-id="${p.id}" title="スカウティングレポートを表示">
-            ${getPlayerAvatarHtml(p, c, 'avatar-sm table-avatar')}${p.name}
-          </button>
-          ${preContractBadge}${freeBadge}${euroBadge}${d2Badge}${bargainBadge}${myClubBadge}${failedBadge}
+          <div class="roster-name-main">
+            <button type="button" class="player-name-link clickable-player-name" data-profile-id="${p.id}" title="スカウティングレポートを表示">
+              <span class="roster-avatar-wrap">${getPlayerAvatarHtml(p, c, 'avatar-sm table-avatar')}</span><span class="roster-name-meta-row">${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(p) : ''}${!p.isFreeAgent ? `<span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span>` : ''}</span> <span class="player-name-text">${p.name}</span>
+            </button>
+            <span class="roster-name-badges">${preContractBadge}${freeBadge}${euroBadge}${d2Badge}${bargainBadge}${myClubBadge}${failedBadge}</span>
+          </div>
         </td>
         <td class="col-team" title="${c.name}"><span class="team-cell-wrap ${!p.isFreeAgent ? 'club-link-trigger' : ''}" ${!p.isFreeAgent ? `data-open-club-id="${c.id || ''}" data-open-club-name="${c.name}"` : ''}>${getClubEmblemSvg(c, 18, 'market-club-emblem')}<span class="team-name-text">${c.name}</span></span></td>
         <td class="col-num">${p.age}歳</td>
@@ -19830,6 +19854,7 @@ function findPlayerWithContextById(playerId) {
           wage: 68,
           contractYears: 3,
           appearances: totalApps,
+          ratedAppearances: (typeof entry.ratedApps === 'number' ? entry.ratedApps : (entry.apps || 0)) + domApps,
           goals: (entry.goals || 0) + domGoals,
           assists: (entry.assists || 0) + domAssists,
           totalRating: (entry.totalRating || 0) + Number((domApps * avgRt).toFixed(2)),
@@ -19878,6 +19903,7 @@ function findPlayerWithContextById(playerId) {
       wage: 0,
       contractYears: 0,
       appearances: apps,
+      ratedAppearances: apps,
       goals: entry.goals || 0,
       assists: entry.assists || 0,
       cleanSheets: entry.cleanSheets || 0,
@@ -19995,6 +20021,7 @@ function findPlayerWithContextById(playerId) {
       wage: 0,
       contractYears: 0,
       appearances: apps,
+      ratedAppearances: apps,
       goals: item.goals || 0,
       assists: item.assists || 0,
       cleanSheets: item.cleanSheets || 0,
@@ -20333,7 +20360,7 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
       const initTier = baseOvr >= 80 ? 'elite' : (baseOvr >= 74 ? 'upper' : 'mid_lower');
       p.lastClubName = typeof pickFormerClubForPlayer === 'function'
         ? pickFormerClubForPlayer(p, 0, isCurrentlyFreeAgent ? null : currentClubName, { tier: initTier })
-        : 'ノース・ロンドンFC';
+        : 'ノースロンドン R';
     }
   }
 
@@ -22368,7 +22395,7 @@ function openPlayerProfileModal(playerId) {
       valEl.style.fontSize = scoutView.isScouted ? '' : '16px';
     }
   }
-  const avgRating = p.appearances > 0 ? (p.totalRating / p.appearances).toFixed(2) : 'N/A';
+  const avgRating = formatPlayerAverageRating(p, 2, 'N/A');
   const pFtgVal = getPlayerFatigue(p);
   const pFtgStatus = getPlayerFatigueStatus(pFtgVal);
   const pFormStatus = typeof getPlayerFormStatus === 'function'
@@ -22825,19 +22852,24 @@ function openPlayerProfileModal(playerId) {
     ${yearlyFotmobRows}
   `;
 
-  const timelineHtml = careerEvents.map(ev => `
-    <div class="profile-timeline-item ${ev.badge === 'CURRENT' ? 'is-current' : ''}">
+  const timelineHtml = careerEvents.map(ev => {
+    const badgeKey = String(ev.badge || '').toUpperCase();
+    const itemModClass = badgeKey === 'CURRENT'
+      ? 'is-current'
+      : (badgeKey === 'AWARD' ? 'is-award' : (badgeKey === 'RECORD' ? 'is-record' : ''));
+    return `
+    <div class="profile-timeline-item ${itemModClass}">
       <div class="profile-timeline-dot"></div>
       <div class="profile-timeline-content">
         <div class="profile-timeline-head">
           <span class="profile-timeline-year mono">${ev.year}</span>
-          <span class="profile-timeline-badge mono badge-${ev.badge.toLowerCase()}">${ev.badge}</span>
         </div>
         <div class="profile-timeline-title">${ev.title}</div>
         <div class="profile-timeline-desc">${ev.desc}</div>
       </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 
   const youthMinPromoAge = typeof YOUTH_MIN_PROMOTION_AGE === 'number' ? YOUTH_MIN_PROMOTION_AGE : 16;
   const isYouthUnderAge = isYouth && (p.age || 18) < youthMinPromoAge;
@@ -23989,9 +24021,7 @@ function renderClubDetailTabContent() {
       const wageVal = p.wage || (p.salary ? Math.round(p.salary / 52) : 0);
       const apps = p.appearances || 0;
       const goals = p.goals || 0;
-      const avgRating = (apps > 0 && typeof p.totalRating === 'number' && p.totalRating > 0)
-        ? (p.totalRating / apps).toFixed(1)
-        : 'N/A';
+      const avgRating = formatPlayerAverageRating(p, 1, 'N/A');
       const avgRatInfo = typeof getRatingTierInfo === 'function' ? getRatingTierInfo(avgRating) : { textClass: 'text-muted' };
       const avatarHtml = typeof getPlayerAvatarHtml === 'function'
         ? getPlayerAvatarHtml(p, ctx.clubObj, 'avatar-sm table-avatar')
@@ -24009,7 +24039,7 @@ function renderClubDetailTabContent() {
           <td class="col-name">
             <div class="roster-name-main">
               <button type="button" class="player-name-link clickable-player-name" data-cd-player-id="${p.id}">
-                <span class="roster-avatar-wrap">${avatarHtml}</span><span class="roster-name-meta-row"><span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span></span> <span class="player-name-text">${p.name}</span>
+                <span class="roster-avatar-wrap">${avatarHtml}</span><span class="roster-name-meta-row">${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(p) : ''}<span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span></span> <span class="player-name-text">${p.name}</span>
               </button>
             </div>
           </td>
@@ -32665,8 +32695,8 @@ function handleBoardRelegationRestart(newClubId) {
   if (Array.isArray(nextClub.players)) {
     nextClub.players.forEach(p => {
       if (p) {
-        p._hofSynced = { apps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
-        p._clubSeasonStats = { season: gameState.season || 1, apps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
+        p._hofSynced = { apps: 0, ratedApps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
+        p._clubSeasonStats = { season: gameState.season || 1, apps: 0, ratedApps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
       }
     });
   }
@@ -32981,9 +33011,8 @@ function emitPostMatchTeamAndPlayerNews(playerClub, matchData, oppClub, myScore,
   }
 
   if (spotlight && ((gameState.totalPlayerMatchesPlayed || 0) % 2 === 1 || userWon || (matchData.momPlayer && matchData.momPlayer.id === spotlight.id))) {
-    const avgRat = (spotlight.appearances || 0) > 0 && spotlight.totalRating
-      ? (spotlight.totalRating / spotlight.appearances).toFixed(2)
-      : null;
+    const spAvgNum = getPlayerAverageRating(spotlight);
+    const avgRat = spAvgNum !== null ? spAvgNum.toFixed(2) : null;
     const spFull = spotlight.fullName || spotlight.name;
     const statSentence = `今季ここまで${spotlight.appearances || 1}試合に出場し、${spotlight.goals || 0}得点・${spotlight.assists || 0}アシスト${avgRat ? `（平均評価点 ${avgRat}）` : ''}を記録しており、スカッド内でも確かな信頼を勝ち得ている。`;
     const isMom = Boolean(matchData.momPlayer && matchData.momPlayer.id === spotlight.id);
@@ -35171,10 +35200,8 @@ function getPlayerRecentPerfSummary(player) {
   const recentAvg = last3.length > 0 ? Number((last3.reduce((s, v) => s + v, 0) / last3.length).toFixed(2)) : null;
   const lastRating = arr.length > 0 ? arr[arr.length - 1] : null;
   const isConsecutiveSlump = arr.length >= 2 && arr[arr.length - 1] < 6.0 && arr[arr.length - 2] < 6.0;
-  const apps = Number(player.appearances || 0);
-  const seasonAvg = (apps > 0 && typeof player.totalRating === 'number')
-    ? Number((player.totalRating / apps).toFixed(2))
-    : null;
+  const seasonAvgNum = getPlayerAverageRating(player);
+  const seasonAvg = seasonAvgNum !== null ? Number(seasonAvgNum.toFixed(2)) : null;
   const form = typeof getPlayerFormValue === 'function' ? getPlayerFormValue(player) : (typeof player.form === 'number' ? player.form : 50);
   const ga = (player.goals || 0) + (player.assists || 0);
   return { recentAvg, lastRating, isConsecutiveSlump, seasonAvg, form, ga };
@@ -38602,6 +38629,7 @@ function initPlayerClubHofBaseline(p, isNewArrival = true) {
   const seasonNum = gameState.season || 1;
   p._hofSynced = {
     apps: p.appearances || 0,
+    ratedApps: getPlayerRatedAppearances(p),
     goals: p.goals || 0,
     assists: p.assists || 0,
     cleanSheets: p.cleanSheets || 0,
@@ -38609,10 +38637,11 @@ function initPlayerClubHofBaseline(p, isNewArrival = true) {
     totalRating: p.totalRating || 0
   };
   p._clubSeasonStats = isNewArrival
-    ? { season: seasonNum, apps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 }
+    ? { season: seasonNum, apps: 0, ratedApps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 }
     : {
         season: seasonNum,
         apps: p.appearances || 0,
+        ratedApps: getPlayerRatedAppearances(p),
         goals: p.goals || 0,
         assists: p.assists || 0,
         cleanSheets: p.cleanSheets || 0,
@@ -38633,29 +38662,33 @@ function syncPlayerClubStatsToHallOfFame(playerClub, { retiredIds = null } = {})
     if (!p || !p.id || (p.loanStatus && p.loanStatus.isLoanOut)) continue;
     activeIds.add(p.id);
     if (!p._hofSynced || typeof p._hofSynced !== 'object') {
-      p._hofSynced = { apps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
+      p._hofSynced = { apps: 0, ratedApps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
     }
     const apps = p.appearances || 0;
+    const ratedApps = getPlayerRatedAppearances(p);
     const goals = p.goals || 0;
     const assists = p.assists || 0;
     const cs = p.cleanSheets || 0;
     const mom = p.momCount || 0;
     const totRat = p.totalRating || 0;
 
+    const prevHofRated = typeof p._hofSynced.ratedApps === 'number' ? p._hofSynced.ratedApps : (p._hofSynced.apps || 0);
     const dApps = Math.max(0, apps - (p._hofSynced.apps || 0));
+    const dRatedApps = Math.max(0, ratedApps - prevHofRated);
     const dGoals = Math.max(0, goals - (p._hofSynced.goals || 0));
     const dAssists = Math.max(0, assists - (p._hofSynced.assists || 0));
     const dCs = Math.max(0, cs - (p._hofSynced.cleanSheets || 0));
     const dMom = Math.max(0, mom - (p._hofSynced.momCount || 0));
     const dRat = Math.max(0, totRat - (p._hofSynced.totalRating || 0));
 
-    p._hofSynced = { apps, goals, assists, cleanSheets: cs, momCount: mom, totalRating: totRat };
+    p._hofSynced = { apps, ratedApps, goals, assists, cleanSheets: cs, momCount: mom, totalRating: totRat };
 
     if (!p._clubSeasonStats || typeof p._clubSeasonStats !== 'object' || p._clubSeasonStats.season !== seasonNum) {
-      p._clubSeasonStats = { season: seasonNum, apps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
+      p._clubSeasonStats = { season: seasonNum, apps: 0, ratedApps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
     }
     const csStats = p._clubSeasonStats;
     csStats.apps = (csStats.apps || 0) + dApps;
+    csStats.ratedApps = (typeof csStats.ratedApps === 'number' ? csStats.ratedApps : (csStats.apps || 0)) + dRatedApps;
     csStats.goals = (csStats.goals || 0) + dGoals;
     csStats.assists = (csStats.assists || 0) + dAssists;
     csStats.cleanSheets = (csStats.cleanSheets || 0) + dCs;
@@ -38723,8 +38756,9 @@ function syncPlayerClubStatsToHallOfFame(playerClub, { retiredIds = null } = {})
 
     if (clubGoals > (entry.bestSeasonGoals || 0)) entry.bestSeasonGoals = clubGoals;
     if (clubAssists > (entry.bestSeasonAssists || 0)) entry.bestSeasonAssists = clubAssists;
-    const avgNum = clubApps > 0 ? Number(((csStats.totalRating || 0) / clubApps).toFixed(2)) : 0;
-    if (clubApps >= 15 && avgNum > (entry.bestSeasonRating || 0)) entry.bestSeasonRating = avgNum;
+    const clubRatedApps = getPlayerRatedAppearances(csStats);
+    const avgNum = clubRatedApps > 0 ? Number(((csStats.totalRating || 0) / clubRatedApps).toFixed(2)) : 0;
+    if (clubRatedApps >= 15 && avgNum > (entry.bestSeasonRating || 0)) entry.bestSeasonRating = avgNum;
 
     if (Array.isArray(p.awards) && p.awards.length > 0) {
       entry.awards = p.awards.slice(-12);
@@ -39001,6 +39035,7 @@ function captureMonthlyPlayerBaseline() {
       if (!p || !p.id) continue;
       baseline[p.id] = {
         apps: p.appearances || 0,
+        ratedApps: getPlayerRatedAppearances(p),
         goals: p.goals || 0,
         assists: p.assists || 0,
         totalRating: p.totalRating || 0,
@@ -39022,15 +39057,18 @@ function evaluateMonthlyMvpAward(reportYear, reportMonth, dayObj) {
   for (const c of leagueClubs) {
     for (const p of (c.players || [])) {
       if (!p || !p.id || p.isRetired) continue;
-      const prev = base[p.id] || { apps: 0, goals: 0, assists: 0, totalRating: 0, cleanSheets: 0, momCount: 0 };
+      const prev = base[p.id] || { apps: 0, ratedApps: 0, goals: 0, assists: 0, totalRating: 0, cleanSheets: 0, momCount: 0 };
       const dApps = Math.max(0, (p.appearances || 0) - (prev.apps || 0));
       if (dApps < 2) continue;
+      const prevRated = typeof prev.ratedApps === 'number' ? prev.ratedApps : (prev.apps || 0);
+      const dRatedApps = Math.max(0, getPlayerRatedAppearances(p) - prevRated);
+      if (dRatedApps < 1) continue;
       const dGoals = Math.max(0, (p.goals || 0) - (prev.goals || 0));
       const dAssists = Math.max(0, (p.assists || 0) - (prev.assists || 0));
       const dRating = Math.max(0, (p.totalRating || 0) - (prev.totalRating || 0));
       const dCs = Math.max(0, (p.cleanSheets || 0) - (prev.cleanSheets || 0));
       const dMom = Math.max(0, (p.momCount || 0) - (prev.momCount || 0));
-      const monthAvg = dApps > 0 ? dRating / dApps : 6.7;
+      const monthAvg = dRatedApps > 0 && dRating > 0 ? dRating / dRatedApps : 6.7;
       const score = dGoals * 4.5 + dAssists * 3.0 + dMom * 4.0 + dCs * 1.6 + Math.max(0, monthAvg - 6.0) * 10 + Math.min(dApps, 6) * 0.4;
       candidates.push({
         p,
@@ -39261,14 +39299,15 @@ function evaluateAndRecordSeasonAwards(leagueClubs, divisionLabel, playerClub, s
       const assists = p.assists || 0;
       const cs = p.cleanSheets || 0;
       const mom = p.momCount || 0;
-      const avgRatingNum = apps > 0 ? (p.totalRating || 0) / apps : 0;
+      const avgVal = getPlayerAverageRating(p);
+      const avgRatingNum = avgVal !== null ? avgVal : 0;
       const ovr = getPlayerOverallRating(p);
       const pos = p.primaryPosition || p.assignedPos || p.pos || 'CM';
       const roleGrp = typeof POS_ROLE_GROUP !== 'undefined' ? (POS_ROLE_GROUP[pos] || 'MF') : 'MF';
       const csWeight = pos === 'GK' ? 2.4 : (roleGrp === 'DF' ? 1.6 : 0.8);
       const ratingWeight = (pos === 'GK' || roleGrp === 'DF') ? 19 : 14;
       const mvpScore = goals * 2.4 + assists * 1.8 + mom * 3.0 + cs * csWeight + Math.max(0, avgRatingNum - 6.0) * ratingWeight + rankBonus + Math.min(apps, 46) * 0.25 + ovr * 0.05;
-      pool.push({ p, club, rank, apps, goals, assists, cs, mom, avgRatingNum, avgRating: apps > 0 ? avgRatingNum.toFixed(2) : 'N/A', ovr, pos, mvpScore });
+      pool.push({ p, club, rank, apps, goals, assists, cs, mom, avgRatingNum, avgRating: avgVal !== null ? avgVal.toFixed(2) : 'N/A', ovr, pos, mvpScore });
     }
   }
 
@@ -45405,7 +45444,7 @@ function enqueueSeasonReviewDigest(playerClub, settlement, seasonAwardsObj, seas
         appearances: apps,
         goals: topP.goals || 0,
         assists: topP.assists || 0,
-        avgRating: apps > 0 ? ((topP.totalRating || 0) / apps).toFixed(2) : '-',
+        avgRating: formatPlayerAverageRating(topP, 2, '-'),
         avatarSpec: typeof buildAvatarSpecSnapshot === 'function' ? buildAvatarSpecSnapshot(topP) : null
       };
     }
@@ -47220,8 +47259,8 @@ function acceptGmJobOffer(targetClubId) {
   if (Array.isArray(nextClub.players)) {
     nextClub.players.forEach(p => {
       if (!p) return;
-      p._hofSynced = { apps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
-      p._clubSeasonStats = { season: gameState.season || 1, apps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
+      p._hofSynced = { apps: 0, ratedApps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
+      p._clubSeasonStats = { season: gameState.season || 1, apps: 0, ratedApps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
     });
   }
   if (typeof syncPlayerClubStatsToHallOfFame === 'function') syncPlayerClubStatsToHallOfFame(nextClub);

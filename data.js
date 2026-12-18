@@ -3613,7 +3613,7 @@ const DERBY_MATCHUPS = [
   { a: 'c12', b: 'l1_21', key: 'potteries_derby', label: 'ポッタリーズ・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.15, fanWinMult: 1.7 },
   { a: 'c11', b: 'l1_15', key: 'bristol_derby', label: 'ブリストル・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.15, fanWinMult: 1.7 },
   { a: 'c10', b: 'l1_03', key: 'west_lancashire_derby', label: 'ウェスト・ランカシャー・ダービー', kind: 'derby', theme: 'crimson', attendanceBoost: 0.15, fanWinMult: 1.7 },
-  { a: 'l2_04', b: 'l2_02', key: 'wimbledon_mk_rivalry', label: 'ウィンブルドン因縁戦', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
+  { a: 'l2_04', b: 'l2_02', key: 'wimbledon_mk_rivalry', label: 'マートン因縁戦', kind: 'derby', theme: 'crimson', attendanceBoost: 0.16, fanWinMult: 1.8 },
   { a: 'l1_01', b: 'l1_16', key: 'cambridgeshire_derby', label: 'ケンブリッジシャー・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 },
   { a: 'c05', b: 'l1_02', key: 'south_yorkshire_derby', label: 'サウス・ヨークシャー・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 },
   { a: 'c05', b: 'l1_10', key: 'south_yorkshire_derby_b', label: 'サウス・ヨークシャー・ダービー', kind: 'derby', theme: 'green', attendanceBoost: 0.14, fanWinMult: 1.6 },
@@ -3654,27 +3654,27 @@ const DERBY_MATCHUPS = [
 // 欧州・南米・各国の宿敵（禁断の移籍）クラブ名ペア定義（イングランドは上記 DERBY_MATCHUPS とも自動連携）
 const FORBIDDEN_RIVAL_CLUB_PAIRS = [
   // スペイン
-  ['レアルマドリード W', 'バルセロナ G'],
-  ['レアルマドリード W', 'アトレティコ R'],
-  ['バルセロナ G', 'エスパニョール B'],
-  ['セビージャ W', 'ベティス G'],
+  ['マドリード W', 'バルセロナ G'],
+  ['マドリード W', 'カスティーリャ R'],
+  ['バルセロナ G', 'カタルーニャ B'],
+  ['セビージャ W', 'アンダルシア G'],
   // イタリア
-  ['インテル B', 'ミラン R'],
-  ['インテル B', 'ユヴェントス W'],
-  ['ローマ R', 'ラツィオ S'],
+  ['ロンバルディア B', 'ミラノ R'],
+  ['ロンバルディア B', 'ピエモンテ W'],
+  ['ローマ R', 'テヴェレ S'],
   // ドイツ
-  ['バイエルン R', 'ドルトムント Y'],
+  ['ミュンヘン R', 'ドルトムント Y'],
   // フランス
   ['パリ B', 'マルセイユ S'],
   ['リヨン W', 'サンテティエンヌ G'],
   // その他欧州
-  ['アヤックス W', 'フェイエノールト R'],
-  ['ベンフィカ R', 'ポルト B'],
-  ['ベンフィカ R', 'スポルティング G'],
-  ['セルティック G', 'レンジャーズ B'],
-  ['ガラタサライ Y', 'フェネルバフチェ Y'],
-  ['ガラタサライ Y', 'ベシクタシュ K'],
-  ['フェネルバフチェ Y', 'ベシクタシュ K'],
+  ['アムステルダム W', 'ロッテルダム R'],
+  ['リスボン R', 'ポルト B'],
+  ['リスボン R', 'テージョ G'],
+  ['グラスゴー G', 'クライド B'],
+  ['ボスポラス Y', 'カドゥキョイ Y'],
+  ['ボスポラス Y', 'イスタンブール K'],
+  ['カドゥキョイ Y', 'イスタンブール K'],
   // 南米
   ['ボカ B', 'リーベル W'],
   ['サンパウロ R', 'サントス W'],

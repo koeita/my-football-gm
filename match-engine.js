@@ -535,6 +535,7 @@ function recordCompetitionPlayerMatchStats(compKey, homeClub, awayClub, homeStar
         clubName: club ? club.name : '不明',
         isPlayerClub: Boolean(club && club.isPlayer),
         apps: 0,
+        ratedApps: 0,
         goals: 0,
         assists: 0,
         totalRating: 0,
@@ -563,6 +564,7 @@ function recordCompetitionPlayerMatchStats(compKey, homeClub, awayClub, homeStar
       if (p.lastMatchRating !== null) {
         const rat = typeof p.lastMatchRating === 'number' ? p.lastMatchRating : (isStarter ? 6.7 : 6.6);
         entry.totalRating = Number((entry.totalRating + rat).toFixed(2));
+        entry.ratedApps = (entry.ratedApps || 0) + 1;
       }
       if (isStarter && conceded === 0 && isDefOrGk(p)) entry.cleanSheets += 1;
       if (ratingRes && ratingRes.momPlayer && ratingRes.momPlayer.id === p.id) entry.momCount += 1;
@@ -2505,6 +2507,7 @@ function calculateAndAssignMatchRatings(homeClub, awayClub, homeStarters, awaySt
       p.lastMatchRating = Number(r.toFixed(1));
       if (recordOfficial) {
         p.totalRating = (p.totalRating || 0) + p.lastMatchRating;
+        p.ratedAppearances = (p.ratedAppearances || 0) + 1;
         if (typeof applyPostMatchRealTimeGrowth === 'function') {
           applyPostMatchRealTimeGrowth(p, club, p.lastMatchRating, goalsInMatch, assistsInMatch);
         }
@@ -2535,6 +2538,7 @@ function calculateAndAssignMatchRatings(homeClub, awayClub, homeStarters, awaySt
       p.lastMatchRating = Number(r.toFixed(1));
       if (recordOfficial) {
         p.totalRating = (p.totalRating || 0) + p.lastMatchRating;
+        p.ratedAppearances = (p.ratedAppearances || 0) + 1;
         if (typeof applyPostMatchRealTimeGrowth === 'function') {
           applyPostMatchRealTimeGrowth(p, club, p.lastMatchRating, goalsInMatch, assistsInMatch);
         }
@@ -4071,6 +4075,7 @@ function ensureClubStartersForMatch(club) {
         isStarter: true,
         slotIndex: idx,
         appearances: 0,
+        ratedAppearances: 0,
         goals: 0,
         assists: 0,
         totalRating: 0,

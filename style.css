@@ -1560,6 +1560,16 @@ body {
   flex-shrink: 0;
 }
 
+.roster-name-meta-row .avatar-flag-badge {
+  position: static;
+  right: auto;
+  bottom: auto;
+  width: 13px;
+  height: 9px;
+  flex-shrink: 0;
+  box-shadow: none;
+}
+
 .badge-non-eu {
   display: inline-flex;
   align-items: center;
@@ -4178,9 +4188,9 @@ tbody tr.row-injured:hover {
 .profile-career-timeline {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 4px;
   position: relative;
-  padding-left: 14px;
+  padding-left: 16px;
   margin-top: 2px;
 }
 
@@ -4188,10 +4198,10 @@ tbody tr.row-injured:hover {
   content: '';
   position: absolute;
   left: 4px;
-  top: 6px;
-  bottom: 6px;
+  top: 8px;
+  bottom: 8px;
   width: 2px;
-  background-color: #32383e;
+  background-color: rgba(255, 255, 255, 0.12);
 }
 
 .profile-timeline-item {
@@ -4202,12 +4212,12 @@ tbody tr.row-injured:hover {
 
 .profile-timeline-dot {
   position: absolute;
-  left: -14px;
-  top: 8px;
+  left: -16px;
+  top: 7px;
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background-color: #3d444d;
+  background-color: #48505a;
   border: 2px solid #1a1d20;
 }
 
@@ -4215,54 +4225,54 @@ tbody tr.row-injured:hover {
   background-color: var(--accent-green);
 }
 
+.profile-timeline-item.is-award .profile-timeline-dot {
+  background-color: var(--accent-gold);
+}
+
+.profile-timeline-item.is-record .profile-timeline-dot {
+  background-color: var(--accent-cyan);
+}
+
 .profile-timeline-content {
-  background-color: #202428;
-  border: 1px solid #32383e;
-  border-radius: 4px;
-  padding: 8px 10px;
+  background-color: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 0;
+  padding: 4px 0 10px;
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
 
-.profile-timeline-item.is-current .profile-timeline-content {
-  border-color: rgba(46, 204, 113, 0.45);
-  background-color: rgba(46, 204, 113, 0.06);
+.profile-timeline-item:last-child .profile-timeline-content {
+  border-bottom: none;
+  padding-bottom: 2px;
 }
 
 .profile-timeline-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 8px;
 }
 
 .profile-timeline-year {
   font-size: 11px;
   font-weight: 700;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-timeline-item.is-current .profile-timeline-year {
+  color: var(--accent-green);
+}
+
+.profile-timeline-item.is-award .profile-timeline-year {
   color: var(--accent-gold);
 }
 
-.profile-timeline-badge {
-  font-size: 9.5px;
-  font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 2px;
-  background-color: #2b3137;
-  color: var(--text-muted);
-  border: 1px solid #3d444d;
-}
-
-.profile-timeline-badge.badge-current {
-  background-color: rgba(46, 204, 113, 0.16);
-  color: var(--accent-green);
-  border-color: var(--accent-green);
-}
-
-.profile-timeline-badge.badge-transfer {
-  background-color: rgba(52, 152, 219, 0.16);
-  color: #5dade2;
-  border-color: #3498db;
+.profile-timeline-item.is-record .profile-timeline-year {
+  color: var(--accent-cyan);
 }
 
 .profile-timeline-title {
@@ -7173,7 +7183,7 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
     background-color: #22272e !important;
   }
 
-  /* 自チーム行（ロンドン・FC）の固定列の背景色完全不透明追従 */
+  /* 自チーム行（ウエストロンドン B）の固定列の背景色完全不透明追従 */
   .standings-table tr.row-player-club td.col-rank,
   .standings-table tr.row-player-club td.col-team {
     background-color: #1a2e22 !important;
@@ -9337,6 +9347,16 @@ body.is-tactical-dragging .bench-sub-item * {
     overflow: hidden !important;
   }
 
+  .roster-table td.col-name .roster-name-meta-row .avatar-flag-badge {
+    position: static !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: 12px !important;
+    height: 8px !important;
+    flex-shrink: 0 !important;
+    box-shadow: none !important;
+  }
+
   .roster-table td.col-name .roster-squad-num {
     font-size: 8.5px !important;
     line-height: 1.1 !important;
@@ -9489,28 +9509,86 @@ body.is-tactical-dragging .bench-sub-item * {
     white-space: nowrap !important;
   }
 
-  .market-table td.col-name .player-name-link {
+  .market-table td.col-name .roster-name-main {
     display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    gap: 1px !important;
+    width: 100% !important;
+  }
+
+  .market-table td.col-name .player-name-link {
+    display: grid !important;
+    grid-template-columns: 24px minmax(0, 1fr) !important;
+    grid-template-rows: auto auto !important;
+    column-gap: 4px !important;
+    row-gap: 0 !important;
     align-items: center !important;
-    gap: 4px !important;
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
-    font-size: 11px !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
     text-align: left !important;
   }
 
+  .market-table td.col-name .roster-avatar-wrap {
+    grid-row: 1 / span 2 !important;
+    grid-column: 1 !important;
+    width: 24px !important;
+    height: 24px !important;
+    margin: 0 !important;
+  }
+
+  .market-table td.col-name .roster-avatar-wrap .player-avatar.table-avatar,
   .market-table td.col-name .player-avatar.table-avatar {
-    width: 22px !important;
-    height: 22px !important;
+    grid-row: 1 / span 2 !important;
+    grid-column: 1 !important;
+    width: 24px !important;
+    height: 24px !important;
     flex-shrink: 0 !important;
     margin: 0 !important;
   }
 
-  .market-table td.col-name .sub-badge {
+  .market-table td.col-name .roster-name-meta-row {
+    grid-row: 1 !important;
+    grid-column: 2 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 2px !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .market-table td.col-name .roster-name-meta-row .avatar-flag-badge {
+    position: static !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: 12px !important;
+    height: 8px !important;
+    flex-shrink: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .market-table td.col-name .roster-squad-num {
+    font-size: 8.5px !important;
+    line-height: 1.1 !important;
+    flex-shrink: 0 !important;
+  }
+
+  .market-table td.col-name .player-name-text {
+    grid-row: 2 !important;
+    grid-column: 2 !important;
+    display: block !important;
+    min-width: 0 !important;
+    font-size: 11px !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  .market-table td.col-name .sub-badge,
+  .market-table td.col-name .roster-name-badges {
     display: none !important;
   }
 
@@ -26110,14 +26188,6 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   white-space: nowrap;
 }
 
-.profile-timeline-badge.badge-award {
-  color: #f59e0b;
-}
-
-.profile-timeline-badge.badge-record {
-  color: #2ecc71;
-}
-
 /* チームタブ「記録・表彰」ビュー */
 .records-subnav-bar {
   display: flex;
@@ -26623,12 +26693,45 @@ button.hof-record-name {
   .market-table td.col-name {
     max-width: 145px;
   }
+  .market-table td.col-name .roster-name-main {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1px;
+    max-width: 100%;
+  }
   .market-table td.col-name .player-name-link {
-    gap: 3px;
-    white-space: nowrap;
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    column-gap: 4px;
+    row-gap: 0;
+    align-items: center;
     max-width: 140px;
+    width: 100%;
+    overflow: hidden;
+  }
+  .market-table td.col-name .roster-avatar-wrap {
+    grid-row: 1 / span 2;
+    grid-column: 1;
+  }
+  .market-table td.col-name .roster-name-meta-row {
+    grid-row: 1;
+    grid-column: 2;
+    gap: 2px;
+  }
+  .market-table td.col-name .roster-squad-num {
+    font-size: 9px;
+    line-height: 1.1;
+  }
+  .market-table td.col-name .player-name-text {
+    grid-row: 2;
+    grid-column: 2;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
   }
   .market-table .player-avatar.table-avatar {
     width: 20px;
@@ -36754,16 +36857,53 @@ body::-webkit-scrollbar,
 
 .cd-squad-table .roster-name-main {
   display: flex;
-  align-items: center;
-  gap: 4px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  width: 100%;
 }
 
 .cd-squad-table .player-name-link {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 6px;
+  row-gap: 1px;
+  align-items: center;
+  width: 100%;
+  max-width: 156px;
+  min-width: 0;
+  text-align: left;
+}
+
+.cd-squad-table .roster-avatar-wrap {
+  grid-row: 1 / span 2;
+  grid-column: 1;
+}
+
+.cd-squad-table .roster-name-meta-row {
+  grid-row: 1;
+  grid-column: 2;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 3px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.cd-squad-table .roster-squad-num {
+  font-size: 10px;
+  line-height: 1.1;
+  flex-shrink: 0;
+}
+
+.cd-squad-table .player-name-text {
+  grid-row: 2;
+  grid-column: 2;
+  display: block;
+  min-width: 0;
   white-space: nowrap;
-  max-width: 156px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -36993,6 +37133,32 @@ body::-webkit-scrollbar,
     left: 44px;
     min-width: 132px;
     max-width: 152px;
+  }
+  .cd-squad-table td.col-name .player-name-link {
+    grid-template-columns: 24px minmax(0, 1fr);
+    column-gap: 4px;
+    row-gap: 0;
+    max-width: 100%;
+  }
+  .cd-squad-table td.col-name .roster-avatar-wrap,
+  .cd-squad-table td.col-name .player-avatar.table-avatar {
+    width: 24px !important;
+    height: 24px !important;
+    margin: 0 !important;
+  }
+  .cd-squad-table td.col-name .roster-name-meta-row {
+    gap: 2px;
+  }
+  .cd-squad-table td.col-name .roster-name-meta-row .avatar-flag-badge {
+    width: 12px !important;
+    height: 8px !important;
+  }
+  .cd-squad-table td.col-name .roster-squad-num {
+    font-size: 8.5px;
+  }
+  .cd-squad-table td.col-name .player-name-text {
+    font-size: 11px;
+    line-height: 1.2;
   }
   .cd-squad-table th:last-child,
   .cd-squad-table td:last-child {

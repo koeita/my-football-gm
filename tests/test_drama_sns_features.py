@@ -300,7 +300,7 @@ class TestPhase1DramaAndSnsFeatures(unittest.TestCase):
         for key in ['m23_derby', 'roses_rivalry', 'east_midlands_derby', 'east_anglian_derby', 'nottingham_derby', 'potteries_derby', 'bristol_derby', 'west_lancashire_derby']:
             self.assertIn(f"key: '{key}'", self.data_js)
         comp_js = read_text('competitions.js')
-        self.assertIn("id: 'l1_21', name: 'ポートヴェイル W', shortName: 'PVW', city: 'ストーク・オン・トレント'", comp_js)
+        self.assertIn("id: 'l1_21', name: 'ポッタリーズ W', shortName: 'PTW', city: 'ストーク・オン・トレント'", comp_js)
     def test_tier2_lower_division_english_derbies(self):
         """Tier 2 下部リーグ有名ダービー（7ペア）が DERBY_MATCHUPS に登録されていること"""
         for key in ['wimbledon_mk_rivalry', 'cambridgeshire_derby', 'south_yorkshire_derby', 'south_yorkshire_derby_b', 'tees_wear_derby', 'lancashire_derby', 'cross_border_derby']:

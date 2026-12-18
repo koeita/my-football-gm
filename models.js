@@ -1414,9 +1414,7 @@ function calculatePlayerMarketValue(player) {
   let perfStats = { careerApps, pos: posStr };
 
   if (curApps >= 15 || (curApps >= 5 && !lastSh)) {
-    const avgR = (typeof player.totalRating === 'number' && curApps > 0)
-      ? (player.totalRating / curApps)
-      : null;
+    const avgR = getPlayerAverageRating(player);
     perfStats = {
       appearances: curApps,
       goals: player.goals || 0,
@@ -1429,9 +1427,7 @@ function calculatePlayerMarketValue(player) {
     // 序盤（1〜14試合）は過去直近シーズンと今季実績を出場比率でブレンドし、開幕直後の急落・急騰を抑制
     const wCur = curApps / 15;
     const wPrev = 1 - wCur;
-    const curAvgR = (typeof player.totalRating === 'number' && curApps > 0)
-      ? (player.totalRating / curApps)
-      : null;
+    const curAvgR = getPlayerAverageRating(player);
     const parsedPrevR = parseFloat(lastSh.avgRating);
     const hasPrevR = !Number.isNaN(parsedPrevR);
 
@@ -2155,6 +2151,7 @@ function createPlayer(pos, basePower, isStarter, usedNames, customAgeRange = nul
     isStarter,
     isYouth: false,
     appearances: 0,
+    ratedAppearances: 0,
     goals: 0,
     assists: 0,
     totalRating: 0,
@@ -2272,6 +2269,7 @@ function createYouthPlayer(pos, usedNames, forcedNationality = null, divisionOve
     isStarter: false,
     isYouth: true,
     appearances: 0,
+    ratedAppearances: 0,
     goals: 0,
     assists: 0,
     totalRating: 0,
@@ -2667,7 +2665,7 @@ function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null,
 
   const fallbackEng = [
     'シェフィールド B', 'バーンリー C', 'ノリッジ Y', 'ワトフォード Y', 'ミドルズブラ R',
-    'ウェストブロム B', 'プレストン W', 'ブリストル R', 'ストーク R', 'スウォンジー W',
+    'サンドウェル B', 'プレストン W', 'ブリストル R', 'ストーク R', 'スウォンジー W',
     'ダービー W', 'ポーツマス B', 'ブラックバーン B', 'バーミンガム B'
   ];
   const champClubs = (typeof CHAMPIONSHIP_CLUBS_DEFINITIONS !== 'undefined' && Array.isArray(CHAMPIONSHIP_CLUBS_DEFINITIONS) && CHAMPIONSHIP_CLUBS_DEFINITIONS.length > 0)
@@ -2680,21 +2678,21 @@ function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null,
 
   const PAST_CLUBS_BY_NATIONALITY = {
     England: engPool,
-    Spain: ['アラベス B', 'エスパニョール B', 'バジャドリード V', 'レガネス B', 'オサスナ R', 'マジョルカ R', 'セルタ S', 'バレンシア O', 'セビージャ W'],
-    Italy: ['パルマ W', 'コモ B', 'レッチェ Y', 'エンポリ B', 'ヴェネツィア O', 'ウディネーゼ K', 'カリアリ B', 'トリノ G', 'ボローニャ R'],
-    Germany: ['ウニオン R', 'ハイデンハイム B', 'ザンクトパウリ K', 'キール B', 'ボーフム B', 'ブレーメン G', 'アウクスブルク R', 'マインツ R', 'フライブルク R'],
+    Spain: ['ビトリア B', 'カタルーニャ B', 'バジャドリード V', 'レガネス B', 'パンプローナ R', 'マジョルカ R', 'ビーゴ S', 'バレンシア O', 'セビージャ W'],
+    Italy: ['パルマ W', 'コモ B', 'レッチェ Y', 'エンポリ B', 'ヴェネツィア O', 'ウディーネ K', 'カリアリ B', 'トリノ G', 'ボローニャ R'],
+    Germany: ['オストベルリン R', 'ハイデンハイム B', 'エルベ K', 'キール B', 'ボーフム B', 'ブレーメン G', 'アウクスブルク R', 'マインツ R', 'フライブルク R'],
     France: ['オセール W', 'ルアーヴル S', 'アンジェ K', 'サンテティエンヌ G', 'ストラスブール B', 'ナント Y', 'モンペリエ O', 'ブレスト R', 'ランス G'],
-    Netherlands: ['アヤックス W', 'アイントホーフェン R', 'フェイエノールト R', 'アルクマール R', 'トゥウェンテ R', 'ユトレヒト R'],
-    Portugal: ['スポルティング G', 'ポルト B', 'ベンフィカ R', 'ブラガ R', 'ギマランイス W'],
-    Belgium: ['ブルージュ B', 'サンジロワーズ Y', 'アンデルレヒト V', 'ゲント B', 'ヘンク B'],
-    Croatia: ['ディナモザグレブ B', 'スプリト W', 'リエカ W'],
+    Netherlands: ['アムステルダム W', 'アイントホーフェン R', 'ロッテルダム R', 'アルクマール R', 'トゥウェンテ R', 'ユトレヒト R'],
+    Portugal: ['テージョ G', 'ポルト B', 'リスボン R', 'ブラガ R', 'ギマランイス W'],
+    Belgium: ['ブルージュ B', 'ブラバン Y', 'ブリュッセル V', 'ゲント B', 'ヘンク B'],
+    Croatia: ['ザグレブ B', 'スプリト W', 'リエカ W'],
     ...NON_EURO_PAST_CLUBS_BY_NATIONALITY
   };
 
   const euroMidLower = euroDefs.length > 0
     ? euroDefs.filter(c => c && (c.basePower || 0) <= 67).map(c => c.name).filter(Boolean)
     : [];
-  const fallbackPool = ['コペンハーゲン W', 'スパルタプラハ M', 'セルティック G', 'ウィーン G', 'バーゼル R', ...engPool.slice(0, 8), ...euroMidLower.slice(0, 12)];
+  const fallbackPool = ['コペンハーゲン W', 'プラハ M', 'グラスゴー G', 'ウィーン G', 'バーゼル R', ...engPool.slice(0, 8), ...euroMidLower.slice(0, 12)];
   const useEuroOnlyPool = preferEuropean && hasNonEuroHomeClubs(nat);
   const basePool = (!useEuroOnlyPool && nat && PAST_CLUBS_BY_NATIONALITY[nat]) ? PAST_CLUBS_BY_NATIONALITY[nat] : fallbackPool;
 
@@ -2706,7 +2704,7 @@ function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null,
     candidates = basePool.filter(name => name && !excludeSet.has(name));
   }
   if (candidates.length === 0) {
-    candidates = basePool.length > 0 ? basePool : ['ロンドン・B'];
+    candidates = basePool.length > 0 ? basePool : ['ウエストロンドン B'];
   }
 
   return candidates[absHash % candidates.length];
@@ -2962,6 +2960,7 @@ function applyInitialEuropeanDomesticStats(p, curW) {
   const estAssists = pos === 'GK' ? 0 : Math.max(0, Math.round(estApps * aRate * (0.75 + Math.random() * 0.5)));
   const avgRt = clamp(6.5 + (pOvr - 68) * 0.038, 6.2, 7.9);
   p.appearances = (p.appearances || 0) + estApps;
+  p.ratedAppearances = (p.ratedAppearances || 0) + estApps;
   p.goals = (p.goals || 0) + estGoals;
   p.assists = (p.assists || 0) + estAssists;
   p.totalRating = Number(((p.totalRating || 0) + estApps * avgRt).toFixed(2));
@@ -2998,6 +2997,7 @@ function advanceEuropeanTransferListMatchweek() {
     const rt = clamp(6.3 + (ovr - 68) * 0.035 + (g * 0.65) + (a * 0.4) + (Math.random() * 0.8 - 0.35), 5.8, 9.2);
 
     p.appearances = (p.appearances || 0) + 1;
+    p.ratedAppearances = (p.ratedAppearances || 0) + 1;
     p.goals = (p.goals || 0) + g;
     p.assists = (p.assists || 0) + a;
     p.totalRating = Number(((p.totalRating || 0) + rt).toFixed(2));
@@ -3477,6 +3477,7 @@ function initPromotedYouthCareerFields(player, clubName, seasonOffset = null) {
   player.seasonHistory = [];
   player.valueHistory = null;
   player.appearances = 0;
+  player.ratedAppearances = 0;
   player.goals = 0;
   player.assists = 0;
   player.totalRating = 0;
@@ -4519,8 +4520,9 @@ function computeStatGrowth(player, isPlayerClub = false, clubContext = null) {
   }
 
   // 実戦出場・好成績ボーナス（試合に出て活躍した若手はさらに伸びる）
-  if (age <= 23 && (player.appearances || 0) >= 20 && player.totalRating > 0) {
-    const avgR = player.totalRating / player.appearances;
+  const growthAvgR = getPlayerAverageRating(player);
+  if (age <= 23 && (player.appearances || 0) >= 20 && growthAvgR !== null) {
+    const avgR = growthAvgR;
     if (avgR >= 7.1) {
       dAtk += 1;
       dDef += 1;
@@ -8005,3 +8007,66 @@ if (typeof window !== 'undefined') {
   window.rollSeasonEndInjuryHistoryDecay = rollSeasonEndInjuryHistoryDecay;
 }
 
+
+
+/**
+ * 評価対象となった試合数（ratedAppearances）を返す。
+ * 15分未満の途中出場など「評価なし（lastMatchRating === null）」試合を平均評価の分母から除外する。
+ * 旧セーブデータ等で ratedAppearances が未設定かつ平均が5.2未満（評価なし試合混入）の場合は妥当な分母へ補正する。
+ */
+function getPlayerRatedAppearances(player) {
+  if (!player || typeof player !== 'object') return 0;
+  const apps = Math.max(0, Number(player.appearances != null ? player.appearances : (player.apps || 0)));
+  const tot = Number(player.totalRating || 0);
+  if (tot <= 0 || apps <= 0) return 0;
+  if (typeof player.ratedAppearances === 'number' && !Number.isNaN(player.ratedAppearances)) {
+    return Math.min(apps, Math.max(0, Math.round(player.ratedAppearances)));
+  }
+  if (typeof player.ratedApps === 'number' && !Number.isNaN(player.ratedApps)) {
+    return Math.min(apps, Math.max(0, Math.round(player.ratedApps)));
+  }
+  if (tot / apps < 5.2) {
+    return Math.min(apps, Math.max(1, Math.round(tot / 6.5)));
+  }
+  return apps;
+}
+
+/**
+ * 選手の平均評価点（数値）を返す。評価対象試合がない場合は null。
+ */
+function getPlayerAverageRating(player) {
+  if (!player || typeof player !== 'object') return null;
+  const denom = getPlayerRatedAppearances(player);
+  const tot = Number(player.totalRating || 0);
+  if (denom <= 0 || tot <= 0) return null;
+  return tot / denom;
+}
+
+/**
+ * 選手の平均評価点を表示用文字列にフォーマットする。
+ */
+function formatPlayerAverageRating(player, decimals = 1, emptyLabel = 'N/A') {
+  const avg = getPlayerAverageRating(player);
+  return avg !== null ? avg.toFixed(decimals) : emptyLabel;
+}
+
+/**
+ * セーブデータ読み込み時などに ratedAppearances / ratedApps を正規化・補正する。
+ */
+function normalizePlayerRatedAppearances(obj, isCompEntry = false) {
+  if (!obj || typeof obj !== 'object') return;
+  const key = isCompEntry ? 'ratedApps' : 'ratedAppearances';
+  const apps = Math.max(0, Number(isCompEntry ? (obj.apps || 0) : (obj.appearances || 0)));
+  const tot = Number(obj.totalRating || 0);
+  if (tot <= 0 || apps <= 0) {
+    obj[key] = 0;
+    return;
+  }
+  const cur = obj[key];
+  if (typeof cur === 'number' && !Number.isNaN(cur) && cur > 0) {
+    const clamped = Math.min(apps, Math.max(1, Math.round(cur)));
+    obj[key] = (tot / clamped < 5.2) ? Math.min(apps, Math.max(1, Math.round(tot / 6.5))) : clamped;
+    return;
+  }
+  obj[key] = (tot / apps < 5.2) ? Math.min(apps, Math.max(1, Math.round(tot / 6.5))) : apps;
+}

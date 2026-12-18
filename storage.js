@@ -1712,18 +1712,37 @@ function loadGameFromStorage(targetSlot = null) {
         c.players.forEach(p => {
           if (typeof p.fatigue !== 'number') p.fatigue = 0;
           if (p.lastMatchRating == null) p.lastMatchRating = 6.7;
+          if (typeof normalizePlayerRatedAppearances === 'function') normalizePlayerRatedAppearances(p, false);
+          if (p._hofSynced && typeof p._hofSynced === 'object' && typeof p._hofSynced.ratedApps !== 'number') {
+            p._hofSynced.ratedApps = typeof getPlayerRatedAppearances === 'function' ? getPlayerRatedAppearances(p) : (p._hofSynced.apps || 0);
+          }
+          if (p._clubSeasonStats && typeof p._clubSeasonStats === 'object' && typeof p._clubSeasonStats.ratedApps !== 'number') {
+            if (typeof normalizePlayerRatedAppearances === 'function') normalizePlayerRatedAppearances(p._clubSeasonStats, true);
+          }
           if (typeof ensurePlayerInjuryProneness === 'function') ensurePlayerInjuryProneness(p);
         });
       }
       if (Array.isArray(c.youthSquad)) {
         c.youthSquad.forEach(yp => {
           if (typeof yp.fatigue !== 'number') yp.fatigue = 0;
+          if (typeof normalizePlayerRatedAppearances === 'function') normalizePlayerRatedAppearances(yp, false);
           if (typeof ensurePlayerInjuryProneness === 'function') ensurePlayerInjuryProneness(yp);
         });
       }
       if (!Array.isArray(c.retiredNumbers)) c.retiredNumbers = [];
       if (!Array.isArray(c.activeDramaPromises)) c.activeDramaPromises = [];
     });
+    if (typeof normalizePlayerRatedAppearances === 'function') {
+      (gameState.transferMarket || []).forEach(p => normalizePlayerRatedAppearances(p, false));
+      (gameState.euroTransferList || []).forEach(p => normalizePlayerRatedAppearances(p, false));
+      if (gameState.competitionStats && typeof gameState.competitionStats === 'object') {
+        Object.values(gameState.competitionStats).forEach(bucket => {
+          if (bucket && typeof bucket === 'object') {
+            Object.values(bucket).forEach(entry => normalizePlayerRatedAppearances(entry, true));
+          }
+        });
+      }
+    }
     if (!gameState.scoutingIntel || typeof gameState.scoutingIntel !== 'object') gameState.scoutingIntel = {};
     if (!Array.isArray(gameState.activeScoutAssignments)) gameState.activeScoutAssignments = [];
     if (!Array.isArray(gameState.installments)) gameState.installments = [];
@@ -2216,7 +2235,7 @@ function openRecordsModal() {
       </div>
     </div>
     <div class="records-section">
-      <h4 class="records-section-title">現在の担当クラブ成績（${activeClub ? activeClub.name : 'チェルシー B'}）</h4>
+      <h4 class="records-section-title">現在の担当クラブ成績（${activeClub ? activeClub.name : 'ウエストロンドン B'}）</h4>
       <div class="records-current-line mono">${currentStats}</div>
     </div>
     <div class="records-section">
