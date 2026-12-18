@@ -4538,6 +4538,8 @@ function setupMatch2DPitchTokens(homeClub, awayClub) {
   matchLiveState.lastBallX = 50;
   matchLiveState.lastBallY = 50;
   matchLiveState.lastShiftX = 0;
+  matchLiveState.ballHoldStepsLeft = 0;
+  matchLiveState.pendingSetPiece = null;
   matchLiveState.matchKits = kits;
 }
 
@@ -4568,11 +4570,13 @@ function syncMatchPitch3dFrame(options = {}) {
     const p = t.player;
     const rawName = p && p.name ? String(p.name).trim() : '';
     const shortName = rawName.includes('・') ? rawName.split('・').pop() : (rawName.includes(' ') ? rawName.split(' ').pop() : rawName);
+    const role = typeof getPitchTokenRole === 'function' ? getPitchTokenRole(t) : 'CM';
     return {
       x: c.x,
       y: c.y,
       number: p ? (p.squadNumber || idx + 1) : (idx + 1),
       name: shortName,
+      role,
       isGk: Boolean(t.isGk),
       sentOff: Boolean(t.sentOff),
       isActive: Boolean(t.el && t.el.classList.contains('active-actor')),
@@ -4939,10 +4943,31 @@ function updateTacticalTeamPositions(attackingSide, phase, flank, ballX, ballY, 
     }
   });
 
-  // 最も近い守備者1人だけがボール保持者へ距離を詰めてプレス！
-  if (nearestPresser && nearestDist > 3 && nearestDist < 28) {
-    nearestPresser.curX = clamp(nearestPresser.curX + (ballX - nearestPresser.curX) * 0.45, 11, 89);
-    nearestPresser.curY = clamp(nearestPresser.curY + (ballY - nearestPresser.curY) * 0.45, 10, 90);
+  // 相手FW/WGやボールが自陣深くへ侵入した場合、CBはラインを下げてゴール前を固める
+  const defGoalX = isHomeAtk ? 98 : 2;
+  if (atkZone >= 54) {
+    const retreatDepth = clamp(oppDefDepth + (atkZone - 54) * 0.22, oppDefDepth, 90);
+    defTokens.forEach((t) => {
+      if (t.sentOff) return;
+      const role = getPitchTokenRole(t);
+      if (role === 'CB') {
+        const dropX = toWorldX(retreatDepth);
+        t.curX = clamp(t.curX + (dropX - t.curX) * 0.65, 10, 90);
+        t.curY = clamp(50 + (t.curY - 50) * 0.80, 26, 74);
+      }
+    });
+  }
+
+  // 最も近い守備者1人は「ボール保持者と自陣ゴール中心を結ぶ線上の手前」に入り、シュートコースを切る
+  if (nearestPresser && nearestDist > 3 && nearestDist < 30) {
+    const toGoalX = defGoalX - ballX;
+    const toGoalY = 50 - ballY;
+    const toGoalLen = Math.hypot(toGoalX, toGoalY) || 1;
+    const blockDist = atkZone >= 62 ? 4.2 : 5.6;
+    const laneX = clamp(ballX + (toGoalX / toGoalLen) * blockDist, 10, 90);
+    const laneY = clamp(ballY + (toGoalY / toGoalLen) * blockDist, 10, 90);
+    nearestPresser.curX = clamp(nearestPresser.curX + (laneX - nearestPresser.curX) * 0.72, 10, 90);
+    nearestPresser.curY = clamp(nearestPresser.curY + (laneY - nearestPresser.curY) * 0.72, 10, 90);
   }
 
   // 密集・団子防止の軽量反発パス（2D/3D共通でスペースとフォーメーション視認性を維持）
@@ -5077,6 +5102,10 @@ function animatePitchStep(minute, ev, subStepOpts = null) {
   const curFlank = matchLiveState.attackFlank || 'top';
   const prevX = typeof matchLiveState.lastBallX === 'number' ? matchLiveState.lastBallX : 50;
   const prevY = typeof matchLiveState.lastBallY === 'number' ? matchLiveState.lastBallY : 50;
+  const isKickoffProtected = (matchLiveState.kickoffProtectSteps || 0) > 0;
+  if (isKickoffProtected && !ev) {
+    matchLiveState.kickoffProtectSteps -= 1;
+  }
 
   // 交代・レッドカード時の処理
   if (ev && ev.type === 'sub') {
@@ -5125,17 +5154,189 @@ function animatePitchStep(minute, ev, subStepOpts = null) {
       ? sideTokens.find(t => t.player && t.player.id === prevId)
       : null;
 
-    // ドリブル持ち運び判定（サイド突破のWG/SBやカウンター時の前線、または中盤での運ぶドリブル）
-    const curRole = curHolder ? getPitchTokenRole(curHolder) : null;
-    const canDribble = Boolean(curHolder) && (
-      (curPhase === 'wing_break' && (curRole === 'WG' || curRole === 'SB') && Math.random() < 0.52)
-      || (curPhase === 'counter' && (curRole === 'CF' || curRole === 'WG' || curRole === 'AM') && Math.random() < 0.50)
-      || (Math.random() < 0.24)
-    );
+    // ステップ2：アウト・オブ・プレーからのセットプレー再開（ゴールキック / コーナーキック）
+    if (matchLiveState.pendingSetPiece && !upcomingAtkEv) {
+      const sp = matchLiveState.pendingSetPiece;
+      matchLiveState.pendingSetPiece = null;
+      const isSpHome = sp.side === 'home';
+      const spTokens = (isSpHome ? matchLiveState.homeBaseTokens : matchLiveState.awayBaseTokens).filter(t => !t.sentOff);
+      const spOppTokens = (isSpHome ? matchLiveState.awayBaseTokens : matchLiveState.homeBaseTokens).filter(t => !t.sentOff);
+      matchLiveState.possessionSide = sp.side;
+      matchLiveState.possessionRemain = randInt(2, 4);
 
-    if (canDribble && curHolder) {
-      const dribX = clamp(curHolder.curX + dir * randInt(6, 11), 13, 87);
-      const dribY = clamp(curHolder.curY + randInt(-5, 5), 10, 90);
+      if (sp.type === 'goal_kick') {
+        // GKがボールを置いて味方CB/SBへショート配球
+        const gkTok = spTokens.find(t => t.isGk) || spTokens[0];
+        const targetTok = spTokens.find(t => !t.isGk && (getPitchTokenRole(t) === 'CB' || getPitchTokenRole(t) === 'SB')) || spTokens.find(t => !t.isGk);
+        const startX = isSpHome ? 6 : 94;
+        const startY = 50;
+        const endX = targetTok ? (isSpHome ? clamp(targetTok.curX, 16, 30) : clamp(targetTok.curX, 70, 84)) : (isSpHome ? 24 : 76);
+        const endY = targetTok ? clamp(targetTok.curY, 20, 80) : 50;
+        if (gkTok) {
+          gkTok.curX = startX;
+          gkTok.curY = startY;
+          const gc = toRenderedPitchCoord(startX, startY);
+          gkTok.el.style.left = `${gc.x}%`;
+          gkTok.el.style.top = `${gc.y}%`;
+        }
+        if (targetTok) {
+          targetTok.curX = endX;
+          targetTok.curY = endY;
+          targetTok.el.classList.add('active-actor');
+          const tc = toRenderedPitchCoord(endX, endY);
+          targetTok.el.style.left = `${tc.x}%`;
+          targetTok.el.style.top = `${tc.y}%`;
+          if (ballEl) {
+            ballEl.style.left = `${tc.x}%`;
+            ballEl.style.top = `${tc.y}%`;
+          }
+          matchLiveState.lastBallHolderId = targetTok.player ? targetTok.player.id : null;
+        }
+        if (svgEl) {
+          const sc = toRenderedPitchCoord(startX, startY);
+          const ec = toRenderedPitchCoord(endX, endY);
+          svgEl.innerHTML = `<line class="pitch-pass-trail" x1="${sc.x}" y1="${sc.y}" x2="${ec.x}" y2="${ec.y}" stroke="rgba(255,255,255,0.45)" stroke-width="1.2" stroke-dasharray="2.5,2.5"/>`;
+        }
+        matchLiveState.lastBallX = endX;
+        matchLiveState.lastBallY = endY;
+        matchLiveState.ballHoldStepsLeft = 1;
+        syncMatchPitch3dFrame({
+          fromX: startX,
+          fromY: startY,
+          arcHeight: 1.55,
+          durationMs: Math.max(460, Math.round(stepDurMs * 1.15)),
+          showTrail: true,
+          trailColor: '#ffffff'
+        });
+        return;
+      }
+
+      if (sp.type === 'corner') {
+        // コーナーキック：キッカーからペナルティエリア中央へクロス
+        const cornerX = isSpHome ? 97 : 3;
+        const cornerY = sp.y < 50 ? 6 : 94;
+        const kickerTok = spTokens.find(t => !t.isGk && (getPitchTokenRole(t) === 'WG' || getPitchTokenRole(t) === 'SB')) || spTokens.find(t => !t.isGk);
+        const boxTargetTok = spTokens.find(t => !t.isGk && t !== kickerTok && (getPitchTokenRole(t) === 'CF' || getPitchTokenRole(t) === 'CB')) || spTokens.find(t => !t.isGk && t !== kickerTok);
+        const boxX = isSpHome ? randInt(84, 91) : randInt(9, 16);
+        const boxY = randInt(40, 60);
+        if (kickerTok) {
+          kickerTok.curX = cornerX;
+          kickerTok.curY = cornerY;
+          kickerTok.el.classList.add('is-assister');
+          const kc = toRenderedPitchCoord(cornerX, cornerY);
+          kickerTok.el.style.left = `${kc.x}%`;
+          kickerTok.el.style.top = `${kc.y}%`;
+        }
+        if (boxTargetTok) {
+          boxTargetTok.curX = boxX;
+          boxTargetTok.curY = boxY;
+          boxTargetTok.el.classList.add('active-actor');
+          const bc = toRenderedPitchCoord(boxX, boxY);
+          boxTargetTok.el.style.left = `${bc.x}%`;
+          boxTargetTok.el.style.top = `${bc.y}%`;
+          if (ballEl) {
+            ballEl.style.left = `${bc.x}%`;
+            ballEl.style.top = `${bc.y}%`;
+          }
+          matchLiveState.lastBallHolderId = boxTargetTok.player ? boxTargetTok.player.id : null;
+        }
+        // 守備側CB・GKもゴール前へ寄せる
+        const oppGk = spOppTokens.find(t => t.isGk);
+        if (oppGk) {
+          oppGk.curX = isSpHome ? 95 : 5;
+          oppGk.curY = 50;
+        }
+        if (svgEl) {
+          const kc = toRenderedPitchCoord(cornerX, cornerY);
+          const bc = toRenderedPitchCoord(boxX, boxY);
+          svgEl.innerHTML = `<line class="pitch-pass-trail" x1="${kc.x}" y1="${kc.y}" x2="${bc.x}" y2="${bc.y}" stroke="rgba(255,255,255,0.65)" stroke-width="1.3" stroke-dasharray="2.5,2.5"/>`;
+        }
+        matchLiveState.lastBallX = boxX;
+        matchLiveState.lastBallY = boxY;
+        matchLiveState.ballHoldStepsLeft = 1;
+        syncMatchPitch3dFrame({
+          fromX: cornerX,
+          fromY: cornerY,
+          arcHeight: 2.10,
+          durationMs: Math.max(520, Math.round(stepDurMs * 1.25)),
+          showTrail: true,
+          trailColor: '#f1c40f'
+        });
+        return;
+      }
+    }
+
+    // ステップ1：ボール保持ステート（トラップ/キープの「間」＋ワープ防止＋自然なシュート判断）
+    const curRole = curHolder ? getPitchTokenRole(curHolder) : null;
+    if (switchedPossession) {
+      matchLiveState.ballHoldStepsLeft = 0;
+    }
+
+    // 1. ペナルティエリア〜バイタル付近で前が空いた時の自然なシュート（枠外・GKセーブ演出のみ、スコア非変更）
+    const distToGoal = isHomeAtk ? (100 - prevX) : prevX;
+    const isShooterZone = Boolean(curHolder) && !switchedPossession && !upcomingAtkEv
+      && distToGoal >= 8 && distToGoal <= 24 && Math.abs(prevY - 50) <= 22;
+    const canAmbientShot = isShooterZone
+      && (curRole === 'CF' || curRole === 'WG' || curRole === 'AM' || curRole === 'CM')
+      && (matchLiveState.ballHoldStepsLeft || 0) <= 0
+      && Math.random() < (distToGoal <= 16 ? 0.34 : 0.18);
+
+    if (canAmbientShot && curHolder) {
+      const oppTokensAll = (isHomeAtk ? matchLiveState.awayBaseTokens : matchLiveState.homeBaseTokens).filter(t => !t.sentOff);
+      const isSaved = Math.random() < 0.45;
+      const targetX = isHomeAtk ? (isSaved ? 94 : 99) : (isSaved ? 6 : 1);
+      const targetY = isSaved
+        ? (Math.random() < 0.5 ? randInt(42, 46) : randInt(54, 58))
+        : (Math.random() < 0.5 ? randInt(22, 34) : randInt(66, 78));
+      curHolder.el.classList.add('active-actor');
+      const scDraw = toRenderedPitchCoord(prevX, prevY);
+      const tcDraw = toRenderedPitchCoord(targetX, targetY);
+      if (isSaved) {
+        const oppGk = oppTokensAll.find(t => t.isGk);
+        if (oppGk) {
+          oppGk.curX = targetX;
+          oppGk.curY = targetY;
+          oppGk.el.style.left = `${tcDraw.x}%`;
+          oppGk.el.style.top = `${tcDraw.y}%`;
+          oppGk.el.classList.add('is-gk-diving');
+        }
+      }
+      if (svgEl) {
+        const sColor = isSaved ? '#60a5fa' : '#94a3b8';
+        svgEl.innerHTML = `<line x1="${scDraw.x}" y1="${scDraw.y}" x2="${tcDraw.x}" y2="${tcDraw.y}" stroke="${sColor}" stroke-width="1.3" stroke-dasharray="2.5,2"/>`;
+      }
+      if (ballEl) {
+        ballEl.style.left = `${tcDraw.x}%`;
+        ballEl.style.top = `${tcDraw.y}%`;
+      }
+      matchLiveState.lastBallX = targetX;
+      matchLiveState.lastBallY = targetY;
+      matchLiveState.ballHoldStepsLeft = 1;
+      // 枠外ならゴールキック、GKセーブの一部はコーナーキックへ遷移
+      if (!isSaved) {
+        matchLiveState.pendingSetPiece = { type: 'goal_kick', side: isHomeAtk ? 'away' : 'home', y: 50 };
+      } else if (Math.random() < 0.45) {
+        matchLiveState.pendingSetPiece = { type: 'corner', side: attackingSide, y: targetY };
+      }
+      syncMatchPitch3dFrame({
+        fromX: prevX,
+        fromY: prevY,
+        arcHeight: isSaved ? 0.28 : 0.46,
+        durationMs: Math.round(stepDurMs * 0.88),
+        showTrail: true,
+        isShot: true,
+        trailColor: isSaved ? '#60a5fa' : '#e2e8f0'
+      });
+      return;
+    }
+
+    // 2. パス受信後の「間（トラップ・キープ・小さな持ち運び）」
+    if (curHolder && !switchedPossession && (matchLiveState.ballHoldStepsLeft || 0) > 0) {
+      matchLiveState.ballHoldStepsLeft -= 1;
+      const gentleStepX = curHolder.curX + dir * (Math.random() < 0.55 ? randInt(1, 3) : 0);
+      const gentleStepY = curHolder.curY + randInt(-2, 2);
+      const dribX = clamp(gentleStepX, 12, 88);
+      const dribY = clamp(gentleStepY, 10, 90);
       curHolder.curX = dribX;
       curHolder.curY = dribY;
       const dc = toRenderedPitchCoord(dribX, dribY);
@@ -5151,16 +5352,51 @@ function animatePitchStep(minute, ev, subStepOpts = null) {
       syncMatchPitch3dFrame({
         fromX: prevX,
         fromY: prevY,
-        arcHeight: 0.06,
+        arcHeight: 0.04,
+        durationMs: Math.round(stepDurMs * 0.90),
+        showTrail: false
+      });
+      return;
+    }
+
+    // 3. ドリブル持ち運び判定（サイド突破のWG/SBやカウンター時の前線、または中盤での運ぶドリブル）
+    const canDribble = Boolean(curHolder) && !switchedPossession && (
+      (curPhase === 'wing_break' && (curRole === 'WG' || curRole === 'SB') && Math.random() < 0.48)
+      || (curPhase === 'counter' && (curRole === 'CF' || curRole === 'WG' || curRole === 'AM') && Math.random() < 0.46)
+      || (Math.random() < 0.22)
+    );
+
+    if (canDribble && curHolder) {
+      const dribX = clamp(curHolder.curX + dir * randInt(4, 8), 13, 87);
+      const dribY = clamp(curHolder.curY + randInt(-4, 4), 10, 90);
+      curHolder.curX = dribX;
+      curHolder.curY = dribY;
+      const dc = toRenderedPitchCoord(dribX, dribY);
+      curHolder.el.style.left = `${dc.x}%`;
+      curHolder.el.style.top = `${dc.y}%`;
+      curHolder.el.classList.add('active-actor');
+      if (ballEl) {
+        ballEl.style.left = `${dc.x}%`;
+        ballEl.style.top = `${dc.y}%`;
+      }
+      matchLiveState.lastBallX = dribX;
+      matchLiveState.lastBallY = dribY;
+      matchLiveState.ballHoldStepsLeft = 0;
+      syncMatchPitch3dFrame({
+        fromX: prevX,
+        fromY: prevY,
+        arcHeight: 0.05,
         durationMs: Math.round(stepDurMs * 0.92),
         showTrail: false
       });
       return;
     }
 
-    // パス先の戦術的選定（ライン間AM/CM、サイドWG/SB、カウンター前線など）
+    // 4. パス先の戦術的選定（ワープ防止：長距離ジャンプを抑え、現実的なパス距離を優先）
     let candidates = sideTokens.filter(t => !(t.player && prevId && t.player.id === prevId));
     if (candidates.length === 0) candidates = sideTokens;
+    const realisticCandidates = candidates.filter(t => Math.hypot(t.curX - prevX, t.curY - prevY) <= 34);
+    if (realisticCandidates.length > 0) candidates = realisticCandidates;
 
     candidates = candidates.slice().sort((a, b) => {
       const scoreToken = (tok) => {
@@ -5191,12 +5427,16 @@ function animatePitchStep(minute, ev, subStepOpts = null) {
       matchLiveState.lastBallHolderId = holder.player ? holder.player.id : null;
       matchLiveState.lastBallX = holder.curX;
       matchLiveState.lastBallY = holder.curY;
+      // パスを受けた直後は1サブステップ分の「間（トラップ・確認）」を確保
+      matchLiveState.ballHoldStepsLeft = switchedPossession ? 1 : (Math.random() < 0.72 ? 1 : 0);
       syncMatchPitch3dFrame({
         fromX: prevX,
         fromY: prevY,
-        arcHeight: curPhase === 'counter' ? Math.min(1.05, 0.24 + passDist * 0.018) : Math.min(0.75, 0.12 + passDist * 0.012),
-        durationMs: Math.round(stepDurMs * 0.90),
-        showTrail: !switchedPossession && passDist >= 7,
+        arcHeight: curPhase === 'counter'
+          ? Math.min(1.85, 0.45 + passDist * 0.036)
+          : (passDist >= 20 ? Math.min(1.65, 0.48 + passDist * 0.032) : Math.min(0.55, 0.14 + passDist * 0.012)),
+        durationMs: Math.max(420, Math.round(stepDurMs * (passDist >= 20 ? 1.22 : 1.05))),
+        showTrail: !switchedPossession && passDist >= 6,
         trailColor: '#ffffff'
       });
     }
@@ -5204,6 +5444,10 @@ function animatePitchStep(minute, ev, subStepOpts = null) {
   }
 
   // イベント発生時（セーブ・シュート）
+  if (isKickoffProtected && ev && (ev.type === 'shot' || ev.type === 'save')) {
+    // キックオフ直後に中央からいきなり相手ゴール前へワープするのを防止
+    matchLiveState.kickoffProtectSteps = 0;
+  }
   updateTacticalTeamPositions(attackingSide, curPhase, curFlank, prevX, prevY, null);
   const isHome = ev.side === 'home';
   const sideTokens = (isHome ? matchLiveState.homeBaseTokens : matchLiveState.awayBaseTokens).filter(t => !t.sentOff);
@@ -5492,6 +5736,8 @@ function resetPitchToKickoff(kickoffSide = 'home') {
   matchLiveState.phaseStepsLeft = randInt(2, 4);
   matchLiveState.lastBallX = 50;
   matchLiveState.lastBallY = 50;
+  matchLiveState.ballHoldStepsLeft = 1;
+  matchLiveState.kickoffProtectSteps = 2;
   syncMatchPitch3dFrame({ immediate: true });
 }
 

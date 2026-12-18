@@ -1364,6 +1364,8 @@ const Stadium3DViewer = (() => {
           curZ: 0,
           targetX: 0,
           targetZ: 0,
+          vx: 0,
+          vz: 0,
           walkPhase: i * 0.9,
           tiltX: 0,
           tiltZ: 0,
@@ -1824,6 +1826,8 @@ const Stadium3DViewer = (() => {
         if (immediate) {
           node.curX = w.x;
           node.curZ = w.z;
+          node.vx = 0;
+          node.vz = 0;
           node.group.position.set(w.x, match3d.bounds.y, w.z);
         }
 
@@ -1837,28 +1841,25 @@ const Stadium3DViewer = (() => {
         }
         if (item.number != null) node.number = item.number;
         if (typeof item.name === 'string') node.name = item.name;
+        if (typeof item.role === 'string') node.role = item.role;
         const wasActive = node.isActive;
         node.isActive = Boolean(item.isActive);
-        if (node.isActive && !wasActive && !immediate && match3d.receivePulseMesh && match3d.receivePulseMat) {
-          match3d.receivePulseMesh.position.set(w.x, match3d.bounds.y + 0.025, w.z);
-          match3d.receivePulseMesh.scale.set(1, 1, 1);
-          match3d.receivePulseMat.color.set(parseSafeColor(node.side === 'home' ? match3d.homeKitHex : match3d.awayKitHex, '#f1c40f'));
-          match3d.receivePulseMat.opacity = 0.78;
-          match3d.receivePulseMesh.visible = true;
-          match3d.receivePulseProgress = 0;
-        }
-        if (item.isActive) {
-          node.ringMat.color.setHex(0xfbbf24);
-          node.ringMat.opacity = 0.98;
-          node.ring.scale.set(1.55, 1.55, 1);
-        } else if (item.isAssister) {
-          node.ringMat.color.setHex(0xffffff);
-          node.ringMat.opacity = 0.78;
-          node.ring.scale.set(1.25, 1.25, 1);
-        } else {
-          node.ringMat.color.setHex(0xffffff);
-          node.ringMat.opacity = 0.22;
-          node.ring.scale.set(1, 1, 1);
+        node.pendingReceivePulse = Boolean(node.isActive && !wasActive && !immediate);
+        node.isAssister = Boolean(item.isAssister);
+        if (immediate) {
+          if (item.isActive) {
+            node.ringMat.color.setHex(0xfbbf24);
+            node.ringMat.opacity = 0.98;
+            node.ring.scale.set(1.55, 1.55, 1);
+          } else if (item.isAssister) {
+            node.ringMat.color.setHex(0xffffff);
+            node.ringMat.opacity = 0.78;
+            node.ring.scale.set(1.25, 1.25, 1);
+          } else {
+            node.ringMat.color.setHex(0xffffff);
+            node.ringMat.opacity = 0.22;
+            node.ring.scale.set(1, 1, 1);
+          }
         }
       }
     };
@@ -1926,8 +1927,8 @@ const Stadium3DViewer = (() => {
       match3d.ballFromZ = fromW.z;
       match3d.ballToX = toW.x;
       match3d.ballToZ = toW.z;
-      match3d.ballArcHeight = typeof b.arcHeight === 'number' ? b.arcHeight : 0.25;
-      match3d.ballDurationSec = Math.max(0.12, (Number(b.durationMs) || 340) / 1000);
+      match3d.ballArcHeight = typeof b.arcHeight === 'number' ? b.arcHeight : 0.36;
+      match3d.ballDurationSec = Math.max(0.16, (Number(b.durationMs) || 560) / 1000);
       match3d.ballProgress = immediate ? 1 : 0;
 
       if (immediate) {
@@ -2101,23 +2102,67 @@ const Stadium3DViewer = (() => {
     const playerEase = Math.min(1, dt * 6.0);
 
     const isGoalCelebration = ts < match3d.goalFocusUntilTs;
+    const isBallInFlight = !match3d.pkActive && match3d.ballProgress < 0.90;
     let activeHolderNode = null;
 
     if (!match3d.pkActive) {
       const safeDt = Math.max(0.008, dt);
-      const tiltEase = Math.min(1, dt * 10.0);
+      const tiltEase = Math.min(1, dt * 8.5);
       const updateList = (nodes) => {
         for (let i = 0; i < nodes.length; i++) {
           const n = nodes[i];
           if (!n.group.visible) continue;
           const prevX = n.curX;
           const prevZ = n.curZ;
-          n.curX += (n.targetX - n.curX) * playerEase;
-          n.curZ += (n.targetZ - n.curZ) * playerEase;
+          // 役割ごとのスプリング・ダンピング追従（急発進・カクつきを解消し滑らかに加減速）
+          let stiffness = 18.0;
+          let maxSpeed = 4.8;
+          if (n.isActive) { stiffness = 24.0; maxSpeed = 5.6; }
+          else if (n.isGk || n.role === 'GK') { stiffness = 12.0; maxSpeed = 3.2; }
+          else if (n.role === 'CB') { stiffness = 14.0; maxSpeed = 3.8; }
+          else if (n.role === 'WG' || n.role === 'CF' || n.role === 'AM') { stiffness = 21.0; maxSpeed = 5.4; }
+          const damping = Math.max(0.0, 1.0 - safeDt * 6.8);
+          const ax = (n.targetX - n.curX) * stiffness;
+          const az = (n.targetZ - n.curZ) * stiffness;
+          n.vx = (n.vx || 0) * damping + ax * safeDt;
+          n.vz = (n.vz || 0) * damping + az * safeDt;
+          const vMag = Math.hypot(n.vx, n.vz);
+          if (vMag > maxSpeed) {
+            const vScale = maxSpeed / vMag;
+            n.vx *= vScale;
+            n.vz *= vScale;
+          }
+          n.curX += n.vx * safeDt;
+          n.curZ += n.vz * safeDt;
 
           const stepX = n.curX - prevX;
           const stepZ = n.curZ - prevZ;
           const speed = Math.hypot(stepX, stepZ) / safeDt;
+
+          // ボール飛行中は保持者リングを点灯せず「中間（ルーズ／空中）」を演出、着弾で点灯
+          const showAsHolder = n.isActive && (!isBallInFlight || isGoalCelebration);
+          if (showAsHolder) {
+            n.ringMat.color.setHex(0xfbbf24);
+            n.ringMat.opacity = 0.98;
+            n.ring.scale.set(1.55, 1.55, 1);
+            if (n.pendingReceivePulse && match3d.receivePulseMesh && match3d.receivePulseMat) {
+              n.pendingReceivePulse = false;
+              match3d.receivePulseMesh.position.set(n.curX, b.y + 0.025, n.curZ);
+              match3d.receivePulseMesh.scale.set(1, 1, 1);
+              match3d.receivePulseMat.color.set(parseSafeColor(n.side === 'home' ? match3d.homeKitHex : match3d.awayKitHex, '#f1c40f'));
+              match3d.receivePulseMat.opacity = 0.80;
+              match3d.receivePulseMesh.visible = true;
+              match3d.receivePulseProgress = 0;
+            }
+          } else if (n.isAssister) {
+            n.ringMat.color.setHex(0xffffff);
+            n.ringMat.opacity = 0.72;
+            n.ring.scale.set(1.22, 1.22, 1);
+          } else {
+            n.ringMat.color.setHex(0xffffff);
+            n.ringMat.opacity = 0.20;
+            n.ring.scale.set(1, 1, 1);
+          }
 
           // トコトコ走行（移動量に応じた前傾チルト＋小刻み上下バウンス）
           let targetTiltX = 0;
@@ -2145,7 +2190,7 @@ const Stadium3DViewer = (() => {
           n.group.rotation.set(n.tiltX, 0, n.tiltZ);
           n.group.position.set(n.curX, b.y + hopY, n.curZ);
 
-          if (n.isActive) activeHolderNode = n;
+          if (showAsHolder) activeHolderNode = n;
         }
       };
       updateList(match3d.homeNodes);
