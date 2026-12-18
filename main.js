@@ -2100,6 +2100,12 @@ function advanceCalendarDay(skipRender = false) {
     }
   }
 
+  // 同国内の他ディビジョンを各自の正規試合日（matchdayOffsets）に基づき毎日独立同時進行させる
+  if (!gameState.isSeasonOver && typeof advanceIndependentOtherDivisionsForDay === 'function') {
+    const nextDayIdx = typeof nextDay.dayIndex === 'number' ? nextDay.dayIndex : (gameState.currentDayIndex || 0);
+    advanceIndependentOtherDivisionsForDay(nextDayIdx);
+  }
+
   // プレイヤーのリーグ試合がない日程（空振りガード）に限り他ディビジョンを消化
   if (nextDay.isMatchDay && !nextDay.played && !getCalendarDayPlayerMatch(nextDay)) {
     if (typeof advanceOtherDivisionsOnMatchday === 'function') {
@@ -13398,6 +13404,8 @@ function startNextSeason() {
     }
   }
   gameState.d1BackgroundSchedule = null;
+  gameState.divisionMatchdayOffsets = null;
+  gameState._divisionMatchdayOffsetsMeta = null;
 
   // 新シーズン開始時に1部・2部の昇降格入れ替えを適用
   if (typeof processPromotionAndRelegation === 'function') {
@@ -24936,6 +24944,8 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
   gameState.selectedCupRounds = {};
   gameState.selectedEuroScheduleRound = {};
   gameState.d1BackgroundSchedule = null;
+  gameState.divisionMatchdayOffsets = null;
+  gameState._divisionMatchdayOffsetsMeta = null;
   gameState.lastSeasonStandingsOrder = null;
   gameState.lastSeasonCupWinners = null;
   gameState.lastPromotionRelegation = null;
@@ -32703,70 +32713,189 @@ function handleBoardRelegationRestart(newClubId) {
   if (typeof syncPlayerClubStatsToHallOfFame === 'function') syncPlayerClubStatsToHallOfFame(nextClub);
   if (typeof captureMonthlyPlayerBaseline === 'function') captureMonthlyPlayerBaseline();
 
-  if ((prevDiv !== nextDiv || (prevDiv === 'd1' && nextDiv !== 'd1')) && Array.isArray(gameState.calendar)) {
-    if (nextDiv !== 'd1') {
-      const nextComp = typeof getLeagueCompetitionByDivision === 'function' ? getLeagueCompetitionByDivision(nextDiv) : null;
-      const nextClubs = getLeagueClubsByDivision(nextDiv);
-      nextClubs.forEach(c => {
-        if (typeof ensurePlayableClubStructure === 'function') ensurePlayableClubStructure(c, nextDiv);
-      });
-      if (nextComp) {
-        if (!Array.isArray(nextComp.schedule) || nextComp.schedule.length === 0) {
-          nextComp.schedule = generateSeasonSchedule(nextClubs);
+  if (Array.isArray(gameState.calendar)) {
+    const activeCountry = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
+    const seasonYear = (gameState.calendar[0] && typeof gameState.calendar[0].year === 'number')
+      ? gameState.calendar[0].year
+      : (2025 + (gameState.season || 1));
+
+    // 旧ディビジョンがD1で他ディビジョンへ移る場合、D1スケジュールをバックグラウンド進行用に保全
+    if (prevDiv === 'd1' && nextDiv !== 'd1' && Array.isArray(gameState.schedule) && gameState.schedule.length > 0) {
+      gameState.d1BackgroundSchedule = gameState.schedule;
+    }
+
+    let nextComp = null;
+    if (prevDiv !== nextDiv) {
+      if (nextDiv !== 'd1') {
+        nextComp = typeof getLeagueCompetitionByDivision === 'function' ? getLeagueCompetitionByDivision(nextDiv) : null;
+        const nextClubs = getLeagueClubsByDivision(nextDiv);
+        nextClubs.forEach(c => {
+          if (typeof ensurePlayableClubStructure === 'function') ensurePlayableClubStructure(c, nextDiv);
+        });
+        if (nextComp) {
+          if (!Array.isArray(nextComp.schedule) || nextComp.schedule.length === 0) {
+            nextComp.schedule = generateSeasonSchedule(nextClubs);
+          }
+          gameState.schedule = nextComp.schedule;
         }
-        gameState.schedule = nextComp.schedule;
+      } else if (Array.isArray(gameState.clubs)) {
+        if (Array.isArray(gameState.d1BackgroundSchedule) && gameState.d1BackgroundSchedule.length > 0) {
+          gameState.schedule = gameState.d1BackgroundSchedule;
+        } else {
+          gameState.schedule = generateSeasonSchedule(gameState.clubs);
+        }
       }
-    } else if (Array.isArray(gameState.clubs)) {
-      gameState.schedule = generateSeasonSchedule(gameState.clubs);
-    }
 
-    const totalWeeks = Array.isArray(gameState.schedule) ? gameState.schedule.length : (nextDiv !== 'd1' ? 46 : 38);
-    const completedWeeks = Math.min(totalWeeks, Math.max(0, nextClub.played || 0));
-    for (let wIdx = 0; wIdx < completedWeeks && wIdx < gameState.schedule.length; wIdx++) {
-      (gameState.schedule[wIdx] || []).forEach(m => { if (m) m.played = true; });
-    }
-    gameState.totalWeeks = totalWeeks;
-    gameState.currentWeek = completedWeeks;
+      const divMeta = typeof getDivisionMeta === 'function' ? getDivisionMeta(nextDiv, activeCountry) : null;
+      const fallbackRounds = (divMeta && (divMeta.totalRounds || divMeta.rounds)) || (nextDiv !== 'd1' ? 46 : 38);
+      const totalWeeks = Array.isArray(gameState.schedule) && gameState.schedule.length > 0
+        ? gameState.schedule.length
+        : fallbackRounds;
+      const rawCompleted = nextDiv !== 'd1'
+        ? Math.max(nextClub.played || 0, (nextComp && typeof nextComp.currentWeek === 'number') ? nextComp.currentWeek : 0)
+        : (nextClub.played || 0);
+      const completedWeeks = Math.min(totalWeeks, Math.max(0, rawCompleted));
 
-    // 現在日以降の未消化リーグ日程をクリアし、残り節をシーズン末までに均等再配置する
-    const startIdx = Math.max(0, (gameState.currentDayIndex || 0) + 1);
-    for (let i = startIdx; i < gameState.calendar.length; i++) {
-      const d = gameState.calendar[i];
-      if (d && d.isMatchDay && !d.played) {
-        d.isMatchDay = false;
-        d.matchWeek = null;
-        d.matchFixture = null;
+      if (nextComp) nextComp.currentWeek = completedWeeks;
+      for (let wIdx = 0; wIdx < gameState.schedule.length; wIdx++) {
+        (gameState.schedule[wIdx] || []).forEach(m => {
+          if (!m) return;
+          if (wIdx < completedWeeks) m.played = true;
+        });
       }
-    }
-    const remWeeks = [];
-    for (let w = completedWeeks + 1; w <= totalWeeks; w++) remWeeks.push(w);
-    if (remWeeks.length > 0) {
-      const endIdx = Math.max(startIdx, gameState.calendar.length - 7);
-      let candidateDays = [];
-      for (let i = startIdx; i <= endIdx; i++) {
+      gameState.totalWeeks = totalWeeks;
+      gameState.currentWeek = completedWeeks;
+
+      // 現在日以降の未消化リーグ日程をクリアし、eventTypeも正規状態へ戻す
+      const startIdx = Math.max(0, (gameState.currentDayIndex || 0) + 1);
+      for (let i = startIdx; i < gameState.calendar.length; i++) {
         const d = gameState.calendar[i];
-        if (d && !d.isCupMatchDay && !d.isMatchDay && (d.dayOfWeek === 6 || d.dayOfWeek === 0 || d.dayOfWeek === 3)) {
-          candidateDays.push(i);
+        if (!d) continue;
+        if (d.isMatchDay && !d.played) {
+          d.isMatchDay = false;
+          d.matchWeek = null;
+          d.matchFixture = null;
+          if (d.isCupMatchDay) {
+            d.eventType = 'match';
+          } else if (d.isTransferDeadline) {
+            d.eventType = 'deadline';
+          } else if (d.isIntlBreak) {
+            d.eventType = 'intl';
+          } else {
+            d.eventType = 'training';
+          }
+        } else if (d.eventType === 'recovery' && !d.isMatchDay && !d.isCupMatchDay && !d.isTransferDeadline && !d.isIntlBreak) {
+          d.eventType = 'training';
         }
       }
-      if (candidateDays.length < remWeeks.length) {
-        candidateDays = [];
-        for (let i = startIdx; i < gameState.calendar.length; i++) {
-          const d = gameState.calendar[i];
-          if (d && !d.isCupMatchDay && !d.isMatchDay) candidateDays.push(i);
+
+      const remWeeks = [];
+      for (let w = completedWeeks + 1; w <= totalWeeks; w++) remWeeks.push(w);
+
+      if (remWeeks.length > 0) {
+        const isAvailableLeagueDay = (idx) => {
+          const d = gameState.calendar[idx];
+          return Boolean(d && !d.isCupMatchDay && !d.isMatchDay && !d.isIntlBreak && !d.summerTournamentBlocked);
+        };
+
+        // 1) 正規の divisionMatchdayOffsets から startIdx 以降の空きスロットを優先採用
+        const offsetsMap = typeof ensureDivisionMatchdayOffsets === 'function' ? ensureDivisionMatchdayOffsets(false) : null;
+        const officialOffsets = (offsetsMap && Array.isArray(offsetsMap[nextDiv])) ? offsetsMap[nextDiv] : [];
+        const pickedDaySet = new Set();
+        for (const off of officialOffsets) {
+          if (off >= startIdx && off < gameState.calendar.length && isAvailableLeagueDay(off)) {
+            pickedDaySet.add(off);
+          }
         }
+
+        // 2) 正規スロット数が不足する場合のみ、正規シーズン最終節（closeOffset）までを目標に重複なしで補完
+        const bounds = typeof getLeagueSeasonBounds === 'function'
+          ? getLeagueSeasonBounds(seasonYear, totalWeeks, activeCountry)
+          : null;
+        const closeEndIdx = bounds && typeof bounds.closeOffset === 'number'
+          ? Math.min(gameState.calendar.length - 1, Math.max(startIdx, bounds.closeOffset))
+          : Math.max(startIdx, gameState.calendar.length - 45);
+
+        const fillFromPool = (pool) => {
+          const need = remWeeks.length - pickedDaySet.size;
+          if (need <= 0 || pool.length === 0) return;
+          if (pool.length <= need) {
+            pool.forEach(idx => pickedDaySet.add(idx));
+            return;
+          }
+          const used = new Set();
+          for (let k = 0; k < need; k++) {
+            let pos = Math.floor((k * pool.length) / need);
+            while (pos < pool.length && used.has(pos)) pos++;
+            if (pos >= pool.length) {
+              pos = 0;
+              while (pos < pool.length && used.has(pos)) pos++;
+            }
+            if (pos < pool.length) {
+              used.add(pos);
+              pickedDaySet.add(pool[pos]);
+            }
+          }
+        };
+
+        if (pickedDaySet.size < remWeeks.length) {
+          const weekendWedPool = [];
+          for (let i = startIdx; i <= closeEndIdx; i++) {
+            const d = gameState.calendar[i];
+            if (!pickedDaySet.has(i) && isAvailableLeagueDay(i) && (d.dayOfWeek === 6 || d.dayOfWeek === 0 || d.dayOfWeek === 3)) {
+              weekendWedPool.push(i);
+            }
+          }
+          fillFromPool(weekendWedPool);
+        }
+        if (pickedDaySet.size < remWeeks.length) {
+          const anyClosePool = [];
+          for (let i = startIdx; i <= closeEndIdx; i++) {
+            if (!pickedDaySet.has(i) && isAvailableLeagueDay(i)) anyClosePool.push(i);
+          }
+          fillFromPool(anyClosePool);
+        }
+        if (pickedDaySet.size < remWeeks.length) {
+          const extendedPool = [];
+          for (let i = startIdx; i < gameState.calendar.length; i++) {
+            if (!pickedDaySet.has(i) && isAvailableLeagueDay(i)) extendedPool.push(i);
+          }
+          fillFromPool(extendedPool);
+        }
+        if (pickedDaySet.size < remWeeks.length) {
+          for (let i = startIdx; i < gameState.calendar.length && pickedDaySet.size < remWeeks.length; i++) {
+            const d = gameState.calendar[i];
+            if (d && !pickedDaySet.has(i) && !d.isCupMatchDay && !d.isMatchDay) pickedDaySet.add(i);
+          }
+        }
+
+        // 3) 選出したスロットが remWeeks より多い場合は均等に間引き、時系列昇順で1日1節ずつ配置
+        let chosenDays = Array.from(pickedDaySet).sort((a, b) => a - b);
+        if (chosenDays.length > remWeeks.length) {
+          // 既に正規オフセットと一致する後半を残す（最終節が closeOffset に揃うよう後ろ合わせ優先）
+          chosenDays = chosenDays.slice(chosenDays.length - remWeeks.length);
+        }
+        const placedOffsets = new Set();
+        remWeeks.forEach((wNum, idx) => {
+          const dayPos = chosenDays[idx];
+          if (typeof dayPos !== 'number') return;
+          const d = gameState.calendar[dayPos];
+          if (d) {
+            d.isMatchDay = true;
+            d.matchWeek = wNum;
+            d.matchFixture = gameState.schedule[wNum - 1] || null;
+            d.played = false;
+            d.eventType = 'match';
+            placedOffsets.add(dayPos);
+          }
+        });
+        placedOffsets.forEach(pos => {
+          const nextD = gameState.calendar[pos + 1];
+          if (nextD && !nextD.isMatchDay && !nextD.isCupMatchDay && !nextD.isTransferDeadline && !nextD.isIntlBreak) {
+            nextD.eventType = 'recovery';
+          }
+        });
       }
-      const step = candidateDays.length / remWeeks.length;
-      remWeeks.forEach((wNum, idx) => {
-        const dayPos = candidateDays[Math.min(candidateDays.length - 1, Math.floor(idx * step))];
-        const d = gameState.calendar[dayPos];
-        if (d) {
-          d.isMatchDay = true;
-          d.matchWeek = wNum;
-          d.matchFixture = gameState.schedule[wNum - 1] || null;
-          d.played = false;
-        }
-      });
     }
   }
 
@@ -47175,6 +47304,8 @@ function acceptGmJobOffer(targetClubId) {
     gameState.lastPromotionRelegation = null;
     gameState.lastSeasonCupWinners = null;
     gameState.d1BackgroundSchedule = null;
+    gameState.divisionMatchdayOffsets = null;
+    gameState._divisionMatchdayOffsetsMeta = null;
     gameState.lastWeekResults = [];
     gameState.lastMatchTicker = null;
     gameState.matchHistory = [];
