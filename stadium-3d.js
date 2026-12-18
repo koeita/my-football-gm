@@ -1403,10 +1403,64 @@ const Stadium3DViewer = (() => {
       group.add(activeLabelSprite);
     }
 
+    // 3Dサッカーボール用クラシック五角形パネルテクスチャ（軽量CanvasTexture）
+    let ballTex = null;
+    if (typeof document !== 'undefined') {
+      const bc = document.createElement('canvas');
+      bc.width = 128;
+      bc.height = 64;
+      const bctx = bc.getContext('2d');
+      if (bctx) {
+        bctx.fillStyle = '#f8fafc';
+        bctx.fillRect(0, 0, 128, 64);
+        bctx.strokeStyle = '#334155';
+        bctx.lineWidth = 1.4;
+        const patches = [
+          [16, 16], [48, 16], [80, 16], [112, 16],
+          [32, 32], [64, 32], [96, 32], [0, 32], [128, 32],
+          [16, 48], [48, 48], [80, 48], [112, 48]
+        ];
+        // パッチ間をつなぐシーム線
+        bctx.beginPath();
+        for (let i = 0; i < patches.length; i++) {
+          const [px, py] = patches[i];
+          bctx.moveTo(px - 10, py); bctx.lineTo(px + 10, py);
+          bctx.moveTo(px, py - 9); bctx.lineTo(px, py + 9);
+        }
+        bctx.stroke();
+        // 黒五角形パネル
+        bctx.fillStyle = '#111827';
+        for (let i = 0; i < patches.length; i++) {
+          const [px, py] = patches[i];
+          bctx.beginPath();
+          for (let k = 0; k < 5; k++) {
+            const ang = -Math.PI / 2 + (k * Math.PI * 2) / 5;
+            const vx = px + Math.cos(ang) * 7.2;
+            const vy = py + Math.sin(ang) * 6.8;
+            if (k === 0) bctx.moveTo(vx, vy);
+            else bctx.lineTo(vx, vy);
+          }
+          bctx.closePath();
+          bctx.fill();
+        }
+        ballTex = new THREE.CanvasTexture(bc);
+        if ('encoding' in ballTex && THREE.sRGBEncoding !== undefined) {
+          ballTex.encoding = THREE.sRGBEncoding;
+        }
+        ballTex.needsUpdate = true;
+      }
+    }
+
     // 3Dボール＋地面の影（小型化した選手コマ上で見失わないサイズ＆高コントラスト）
     const ballMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.135, 14, 12),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x666666, emissiveIntensity: 0.55, roughness: 0.28 })
+      new THREE.SphereGeometry(0.135, 16, 14),
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: ballTex,
+        emissive: 0x333333,
+        emissiveIntensity: 0.35,
+        roughness: 0.32
+      })
     );
     ballMesh.castShadow = true;
     ballMesh.position.set(0, bounds.y + 0.14, 0);
@@ -2118,6 +2172,13 @@ const Stadium3DViewer = (() => {
     match3d.ballCurX = bx;
     match3d.ballCurZ = bz;
     match3d.ballMesh.position.set(bx, b.y + baseYOff + arcY, bz);
+    if (match3d.ballProgress < 1) {
+      const bdx = match3d.ballToX - match3d.ballFromX;
+      const bdz = match3d.ballToZ - match3d.ballFromZ;
+      const bSpeed = Math.hypot(bdx, bdz) / Math.max(0.12, match3d.ballDurationSec);
+      match3d.ballMesh.rotation.z -= (bdx >= 0 ? 1 : -1) * Math.min(18, bSpeed * 1.4) * dt;
+      match3d.ballMesh.rotation.x += (bdz >= 0 ? 1 : -1) * Math.min(14, bSpeed * 1.1) * dt;
+    }
     match3d.ballShadow.position.set(bx, b.y + 0.015, bz);
     const shadowScale = Math.max(0.45, 1.0 - (baseYOff + arcY - 0.12) * 0.24);
     match3d.ballShadow.scale.set(shadowScale, shadowScale, 1);
