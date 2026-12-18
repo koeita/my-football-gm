@@ -5125,17 +5125,71 @@ function animatePitchStep(minute, ev, subStepOpts = null) {
       ? sideTokens.find(t => t.player && t.player.id === prevId)
       : null;
 
-    // ドリブル持ち運び判定（サイド突破のWG/SBやカウンター時の前線、または中盤での運ぶドリブル）
+    // ステップ1：ボール保持ステート（トラップ/キープの「間」＋ワープ防止＋自然なシュート判断）
     const curRole = curHolder ? getPitchTokenRole(curHolder) : null;
-    const canDribble = Boolean(curHolder) && (
-      (curPhase === 'wing_break' && (curRole === 'WG' || curRole === 'SB') && Math.random() < 0.52)
-      || (curPhase === 'counter' && (curRole === 'CF' || curRole === 'WG' || curRole === 'AM') && Math.random() < 0.50)
-      || (Math.random() < 0.24)
-    );
+    if (switchedPossession) {
+      matchLiveState.ballHoldStepsLeft = 0;
+    }
 
-    if (canDribble && curHolder) {
-      const dribX = clamp(curHolder.curX + dir * randInt(6, 11), 13, 87);
-      const dribY = clamp(curHolder.curY + randInt(-5, 5), 10, 90);
+    // 1. ペナルティエリア〜バイタル付近で前が空いた時の自然なシュート（枠外・GKセーブ演出のみ、スコア非変更）
+    const distToGoal = isHomeAtk ? (100 - prevX) : prevX;
+    const isShooterZone = Boolean(curHolder) && !switchedPossession && !upcomingAtkEv
+      && distToGoal >= 8 && distToGoal <= 24 && Math.abs(prevY - 50) <= 22;
+    const canAmbientShot = isShooterZone
+      && (curRole === 'CF' || curRole === 'WG' || curRole === 'AM' || curRole === 'CM')
+      && (matchLiveState.ballHoldStepsLeft || 0) <= 0
+      && Math.random() < (distToGoal <= 16 ? 0.34 : 0.18);
+
+    if (canAmbientShot && curHolder) {
+      const oppTokensAll = (isHomeAtk ? matchLiveState.awayBaseTokens : matchLiveState.homeBaseTokens).filter(t => !t.sentOff);
+      const isSaved = Math.random() < 0.45;
+      const targetX = isHomeAtk ? (isSaved ? 94 : 99) : (isSaved ? 6 : 1);
+      const targetY = isSaved
+        ? (Math.random() < 0.5 ? randInt(42, 46) : randInt(54, 58))
+        : (Math.random() < 0.5 ? randInt(22, 34) : randInt(66, 78));
+      curHolder.el.classList.add('active-actor');
+      const scDraw = toRenderedPitchCoord(prevX, prevY);
+      const tcDraw = toRenderedPitchCoord(targetX, targetY);
+      if (isSaved) {
+        const oppGk = oppTokensAll.find(t => t.isGk);
+        if (oppGk) {
+          oppGk.curX = targetX;
+          oppGk.curY = targetY;
+          oppGk.el.style.left = `${tcDraw.x}%`;
+          oppGk.el.style.top = `${tcDraw.y}%`;
+          oppGk.el.classList.add('is-gk-diving');
+        }
+      }
+      if (svgEl) {
+        const sColor = isSaved ? '#60a5fa' : '#94a3b8';
+        svgEl.innerHTML = `<line x1="${scDraw.x}" y1="${scDraw.y}" x2="${tcDraw.x}" y2="${tcDraw.y}" stroke="${sColor}" stroke-width="1.3" stroke-dasharray="2.5,2"/>`;
+      }
+      if (ballEl) {
+        ballEl.style.left = `${tcDraw.x}%`;
+        ballEl.style.top = `${tcDraw.y}%`;
+      }
+      matchLiveState.lastBallX = targetX;
+      matchLiveState.lastBallY = targetY;
+      matchLiveState.ballHoldStepsLeft = 1;
+      syncMatchPitch3dFrame({
+        fromX: prevX,
+        fromY: prevY,
+        arcHeight: isSaved ? 0.28 : 0.46,
+        durationMs: Math.round(stepDurMs * 0.88),
+        showTrail: true,
+        isShot: true,
+        trailColor: isSaved ? '#60a5fa' : '#e2e8f0'
+      });
+      return;
+    }
+
+    // 2. パス受信後の「間（トラップ・キープ・小さな持ち運び）」
+    if (curHolder && !switchedPossession && (matchLiveState.ballHoldStepsLeft || 0) > 0) {
+      matchLiveState.ballHoldStepsLeft -= 1;
+      const gentleStepX = curHolder.curX + dir * (Math.random() < 0.55 ? randInt(1, 3) : 0);
+      const gentleStepY = curHolder.curY + randInt(-2, 2);
+      const dribX = clamp(gentleStepX, 12, 88);
+      const dribY = clamp(gentleStepY, 10, 90);
       curHolder.curX = dribX;
       curHolder.curY = dribY;
       const dc = toRenderedPitchCoord(dribX, dribY);
@@ -5151,16 +5205,51 @@ function animatePitchStep(minute, ev, subStepOpts = null) {
       syncMatchPitch3dFrame({
         fromX: prevX,
         fromY: prevY,
-        arcHeight: 0.06,
+        arcHeight: 0.04,
+        durationMs: Math.round(stepDurMs * 0.90),
+        showTrail: false
+      });
+      return;
+    }
+
+    // 3. ドリブル持ち運び判定（サイド突破のWG/SBやカウンター時の前線、または中盤での運ぶドリブル）
+    const canDribble = Boolean(curHolder) && !switchedPossession && (
+      (curPhase === 'wing_break' && (curRole === 'WG' || curRole === 'SB') && Math.random() < 0.48)
+      || (curPhase === 'counter' && (curRole === 'CF' || curRole === 'WG' || curRole === 'AM') && Math.random() < 0.46)
+      || (Math.random() < 0.22)
+    );
+
+    if (canDribble && curHolder) {
+      const dribX = clamp(curHolder.curX + dir * randInt(4, 8), 13, 87);
+      const dribY = clamp(curHolder.curY + randInt(-4, 4), 10, 90);
+      curHolder.curX = dribX;
+      curHolder.curY = dribY;
+      const dc = toRenderedPitchCoord(dribX, dribY);
+      curHolder.el.style.left = `${dc.x}%`;
+      curHolder.el.style.top = `${dc.y}%`;
+      curHolder.el.classList.add('active-actor');
+      if (ballEl) {
+        ballEl.style.left = `${dc.x}%`;
+        ballEl.style.top = `${dc.y}%`;
+      }
+      matchLiveState.lastBallX = dribX;
+      matchLiveState.lastBallY = dribY;
+      matchLiveState.ballHoldStepsLeft = 0;
+      syncMatchPitch3dFrame({
+        fromX: prevX,
+        fromY: prevY,
+        arcHeight: 0.05,
         durationMs: Math.round(stepDurMs * 0.92),
         showTrail: false
       });
       return;
     }
 
-    // パス先の戦術的選定（ライン間AM/CM、サイドWG/SB、カウンター前線など）
+    // 4. パス先の戦術的選定（ワープ防止：長距離ジャンプを抑え、現実的なパス距離を優先）
     let candidates = sideTokens.filter(t => !(t.player && prevId && t.player.id === prevId));
     if (candidates.length === 0) candidates = sideTokens;
+    const realisticCandidates = candidates.filter(t => Math.hypot(t.curX - prevX, t.curY - prevY) <= 34);
+    if (realisticCandidates.length > 0) candidates = realisticCandidates;
 
     candidates = candidates.slice().sort((a, b) => {
       const scoreToken = (tok) => {
@@ -5191,12 +5280,14 @@ function animatePitchStep(minute, ev, subStepOpts = null) {
       matchLiveState.lastBallHolderId = holder.player ? holder.player.id : null;
       matchLiveState.lastBallX = holder.curX;
       matchLiveState.lastBallY = holder.curY;
+      // パスを受けた直後は1サブステップ分の「間（トラップ・確認）」を確保
+      matchLiveState.ballHoldStepsLeft = switchedPossession ? 1 : (Math.random() < 0.72 ? 1 : 0);
       syncMatchPitch3dFrame({
         fromX: prevX,
         fromY: prevY,
-        arcHeight: curPhase === 'counter' ? Math.min(1.05, 0.24 + passDist * 0.018) : Math.min(0.75, 0.12 + passDist * 0.012),
+        arcHeight: curPhase === 'counter' ? Math.min(0.95, 0.22 + passDist * 0.016) : Math.min(0.68, 0.12 + passDist * 0.011),
         durationMs: Math.round(stepDurMs * 0.90),
-        showTrail: !switchedPossession && passDist >= 7,
+        showTrail: !switchedPossession && passDist >= 6,
         trailColor: '#ffffff'
       });
     }
