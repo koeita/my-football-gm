@@ -2978,10 +2978,18 @@ function advanceEuropeanTransferListMatchweek() {
   const processedIds = new Set();
   const curW = Math.max(1, gameState.currentWeek || 1);
   const maxSeasonApps = Math.min(44, Math.min(38, curW) + 4);
+  const managedForeignClubIds = (typeof getForeignManagedClubIdSet === 'function')
+    ? getForeignManagedClubIdSet()
+    : null;
 
-  const stepPlayerMatchweek = (p) => {
+  const stepPlayerMatchweek = (p, fallbackClubId = null) => {
     if (!p || p.isRetired || !p.id || processedIds.has(p.id)) return;
     processedIds.add(p.id);
+    // 方式A: foreignLeagues で試合スコアが同期されているクラブ所属選手は週次ランダム加算を行わない
+    const pClubId = p.euroClubId || p.clubId || fallbackClubId;
+    if (managedForeignClubIds && managedForeignClubIds.size > 0 && pClubId && managedForeignClubIds.has(pClubId)) {
+      return;
+    }
     if ((p.appearances || 0) >= maxSeasonApps) return;
     const ovr = getPlayerOverallRating(p);
     const availFactor = typeof getInjuryAvailabilityFactor === 'function' ? getInjuryAvailabilityFactor(p) : 1.0;
@@ -3015,7 +3023,7 @@ function advanceEuropeanTransferListMatchweek() {
   if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
     for (const c of getEuropeanCompetitionClubsWithPlayers()) {
       for (const p of (c.players || [])) {
-        stepPlayerMatchweek(p);
+        stepPlayerMatchweek(p, c.id);
       }
     }
   }
@@ -3031,8 +3039,9 @@ function getEuropeanCompetitionClubsWithPlayers() {
     const comp = gameState.competitions[ek];
     if (!comp || !Array.isArray(comp.participants)) continue;
     for (const c of comp.participants) {
+      const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
       if (!c || !c.id || c.isPlayer) continue;
-      if (!c.country || c.country === 'ENG') continue;
+      if (!c.country || c.country === activeCC) continue;
       if (!Array.isArray(c.players) || c.players.length === 0) continue;
       if (!clubMap.has(c.id)) {
         clubMap.set(c.id, c);
