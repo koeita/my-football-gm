@@ -28428,8 +28428,8 @@ button.hof-record-name {
 
 @media (max-width: 768px) {
   #tab-btn-office .tab-badge {
-    top: -10px !important;
-    right: 6% !important;
+    top: 2px !important;
+    right: 8% !important;
     z-index: 3 !important;
   }
 }
