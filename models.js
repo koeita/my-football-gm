@@ -2608,20 +2608,20 @@ function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null,
   const nat = player && player.nationality;
   const engElite = (typeof CLUB_DEFINITIONS !== 'undefined' && Array.isArray(CLUB_DEFINITIONS))
     ? CLUB_DEFINITIONS.filter(c => c && c.targetRank <= 6).map(c => c.name).filter(Boolean)
-    : ['マンチェスター S', 'リヴァプール R', 'アーセナル R', 'チェルシー B', 'マンチェスター R', 'トッテナム W'];
+    : ['マンチェスター B', 'リヴァプール R', 'ノースロンドン R', 'ウエストロンドン B', 'マンチェスター R', 'ハーリンゲイ W'];
   const engUpper = (typeof CLUB_DEFINITIONS !== 'undefined' && Array.isArray(CLUB_DEFINITIONS))
     ? CLUB_DEFINITIONS.filter(c => c && c.targetRank >= 5 && c.targetRank <= 12).map(c => c.name).filter(Boolean)
-    : ['ニューカッスル K', 'アストンヴィラ C', 'ブライトン B', 'ウェストハム W'];
+    : ['ニューカッスル K', 'ミッドランズ C', 'ブライトン G', 'イーストロンドン C'];
 
   const euroDefs = (typeof getEuropeanMajorClubDefinitions === 'function')
     ? getEuropeanMajorClubDefinitions()
     : [];
   const euroElite = euroDefs.length > 0
     ? euroDefs.filter(c => c && (c.basePower || 0) >= 73).map(c => c.name).filter(Boolean)
-    : ['レアルマドリード W', 'バルセロナ G', 'アトレティコ R', 'インテル B', 'ミラン R', 'ユヴェントス W', 'ナポリ B', 'バイエルン R', 'レバークーゼン R', 'ドルトムント Y', 'ライプツィヒ R', 'パリ B', 'モナコ R', 'マルセイユ S'];
+    : ['マドリード W', 'バルセロナ G', 'カスティーリャ R', 'ロンバルディア B', 'ミラノ R', 'ピエモンテ W', 'ナポリ B', 'ミュンヘン R', 'レバークーゼン R', 'ドルトムント Y', 'ライプツィヒ R', 'パリ B', 'モナコ R', 'マルセイユ S'];
   const euroUpper = euroDefs.length > 0
     ? euroDefs.filter(c => c && (c.basePower || 0) >= 67 && (c.basePower || 0) <= 73).map(c => c.name).filter(Boolean)
-    : ['ソシエダ B', 'ビジャレアル Y', 'セビージャ W', 'ローマ R', 'ラツィオ S', 'フィオレンティーナ V', 'シュトゥットガルト W', 'フランクフルト K', 'リヨン W', 'リール R', 'アヤックス W', 'アイントホーフェン R', 'ベンフィカ R', 'ポルト B', 'スポルティング G'];
+    : ['サンセバスティアン B', 'ビジャレアル Y', 'セビージャ W', 'ローマ R', 'テヴェレ S', 'フィレンツェ V', 'シュトゥットガルト W', 'フランクフルト K', 'リヨン W', 'リール R', 'アムステルダム W', 'アイントホーフェン R', 'リスボン R', 'ポルト B', 'テージョ G'];
 
   const natToCountryCode = {
     England: 'ENG', Spain: 'ESP', Italy: 'ITA', Germany: 'GER', France: 'FRA',
@@ -6022,10 +6022,10 @@ function isLocalDerbyMatch(clubA, clubB) {
   const extractMetro = (nameStr) => {
     const s = String(nameStr || '');
     if (s.includes('マンチェスター')) return 'マンチェスター';
-    if (s.includes('リヴァプール') || s.includes('エヴァートン')) return 'マージーサイド';
-    if (s.includes('バーミンガム') || s.includes('アストンヴィラ')) return 'ウェストミッドランズ';
+    if (s.includes('リヴァプール') || s.includes('マージーサイド')) return 'マージーサイド';
+    if (s.includes('バーミンガム') || s.includes('ミッドランズ')) return 'ウェストミッドランズ';
     if (s.includes('シェフィールド')) return 'シェフィールド';
-    if (s.includes('ブリストル')) return 'ブリストル';
+    if (s.includes('ブリストル') || s.includes('エイヴォン')) return 'ブリストル';
     return '';
   };
   const mA = extractMetro(clubA.name);

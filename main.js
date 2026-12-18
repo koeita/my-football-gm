@@ -10307,9 +10307,9 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
     const d1Fallback = allLeagueClubs.filter(c => (typeof getClubDivision === 'function' ? getClubDivision(c) : 'd1') === 'd1');
     const fallbackPool = (offerFee > 15000 && d1Fallback.length > 0) ? d1Fallback : allLeagueClubs;
     selectedCpuClub = fallbackPool[randInt(0, fallbackPool.length - 1)];
-  } else if (!activeBuyerNames.has('レアルマドリード W')) {
+  } else if (!activeBuyerNames.has('マドリード W')) {
     buyerClubId = 'es01';
-    buyerClubName = 'レアルマドリード W';
+    buyerClubName = 'マドリード W';
     buyerClubCountry = 'スペイン';
     isMegaClub = true;
   } else {
