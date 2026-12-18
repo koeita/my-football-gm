@@ -3429,6 +3429,11 @@ const matchLiveState = {
   pkLiveAway: 0,
   homeBaseTokens: [],
   awayBaseTokens: [],
+  highlightActive: false,
+  highlightRafId: null,
+  highlightFadeTimeoutId: null,
+  highlightScript: null,
+  highlightMinuteSet: null,
   onComplete: null,
   eventsBound: false
 };
@@ -3783,6 +3788,9 @@ function clearMatchLiveTimers() {
   if (matchLiveState.miniBannerTimeoutId) {
     clearTimeout(matchLiveState.miniBannerTimeoutId);
     matchLiveState.miniBannerTimeoutId = null;
+  }
+  if (typeof stopHighlightScriptPlayer === 'function') {
+    stopHighlightScriptPlayer();
   }
   matchLiveState.goalFreezeActive = false;
   if (typeof document !== 'undefined') {
@@ -4557,6 +4565,1261 @@ function toRenderedPitchCoord(x, y) {
   return { x, y };
 }
 
+/* ==========================================================================
+   ハイライト台本生成 ＆ 純粋再生評価器（Hybrid Scripted Highlight Engine）
+   ========================================================================== */
+
+/**
+ * 決定論的な疑似乱数（台本生成内の自然なばらつき用・再現可能）
+ */
+function _hlSeededRng(seedNum) {
+  let s = Math.abs(Math.floor(seedNum || 1)) % 2147483647;
+  if (s <= 0) s = 1337;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+
+/**
+ * 1つの決定機・ゴールイベントから「連続したボール物理区間＋関与選手キーフレーム＋演出キュー」の台本を生成する。
+ * すべての座標は論理ピッチ座標 (0..100, ホーム攻撃方向 = +X) で記述し、描画時に左右反転を適用する。
+ */
+function buildHighlightScript(ev, ctx = {}) {
+  const homeTokens = Array.isArray(ctx.homeTokens) ? ctx.homeTokens : (matchLiveState.homeBaseTokens || []);
+  const awayTokens = Array.isArray(ctx.awayTokens) ? ctx.awayTokens : (matchLiveState.awayBaseTokens || []);
+  const homeClub = ctx.homeClub || (matchLiveState.matchData && matchLiveState.matchData.homeClub) || null;
+  const awayClub = ctx.awayClub || (matchLiveState.matchData && matchLiveState.matchData.awayClub) || null;
+
+  const isHome = (ev && ev.side) !== 'away';
+  const atkSide = isHome ? 'home' : 'away';
+  const defSide = isHome ? 'away' : 'home';
+  const atkTokens = isHome ? homeTokens : awayTokens;
+  const defTokens = isHome ? awayTokens : homeTokens;
+  const atkClub = isHome ? homeClub : awayClub;
+
+  const minute = Number(ev && ev.minute) || 45;
+  const outcome = (ev && ev.type === 'goal') ? 'goal' : ((ev && ev.type === 'save') ? 'save' : 'shot');
+  const rng = _hlSeededRng(minute * 997 + (isHome ? 31 : 73) + (outcome === 'goal' ? 17 : 5));
+  const rf = (lo, hi) => lo + rng() * (hi - lo);
+
+  // 座標変換ヘルパー：攻撃側基準 (depth: 0=自陣ゴール..100=相手ゴール, lat: 0..100) -> 論理ピッチ (0..100)
+  const toPitch = (depth, lat) => ({
+    x: isHome ? depth : (100 - depth),
+    y: isHome ? lat : (100 - lat)
+  });
+
+  // パターン決定（イベントの goalType を最優先、なければ攻撃側戦術スタイルを反映）
+  let pattern = (ev && ev.goalType) || '';
+  if (!pattern) {
+    const tac = String((atkClub && atkClub.tactic) || 'balanced').toLowerCase();
+    const r = rng();
+    if (tac.includes('counter')) {
+      pattern = r < 0.48 ? 'counter' : (r < 0.72 ? 'wing_cross' : 'openPlay');
+    } else if (tac.includes('wing') || tac.includes('side')) {
+      pattern = r < 0.50 ? 'wing_cross' : (r < 0.72 ? 'corner' : 'openPlay');
+    } else if (tac.includes('possession') || tac.includes('tiki')) {
+      pattern = r < 0.62 ? 'openPlay' : (r < 0.84 ? 'wing_cross' : 'longShot');
+    } else {
+      pattern = r < 0.36 ? 'openPlay' : (r < 0.62 ? 'wing_cross' : (r < 0.80 ? 'counter' : 'longShot'));
+    }
+  }
+  if (pattern === 'crossHeader') pattern = 'wing_cross';
+
+  // 選手スロット抽出（退場者除外）
+  const activeAtk = atkTokens.map((t, i) => ({ tok: t, idx: i, role: getPitchTokenRole(t) })).filter(x => x.tok && !x.tok.sentOff);
+  const activeDef = defTokens.map((t, i) => ({ tok: t, idx: i, role: getPitchTokenRole(t) })).filter(x => x.tok && !x.tok.sentOff);
+
+  const findSlotByPlayer = (list, playerObj) => {
+    if (!playerObj) return null;
+    return list.find(x => x.tok.player && x.tok.player.id === playerObj.id) || null;
+  };
+  const pickByRoles = (list, roles, excludeIdxSet) => {
+    for (const r of roles) {
+      const cand = list.find(x => !x.tok.isGk && x.role === r && !excludeIdxSet.has(x.idx));
+      if (cand) return cand;
+    }
+    return list.find(x => !x.tok.isGk && !excludeIdxSet.has(x.idx)) || list[0] || null;
+  };
+
+  const usedAtk = new Set();
+  let shooter = findSlotByPlayer(activeAtk, ev && ev.actor)
+    || pickByRoles(activeAtk, ['CF', 'WG', 'AM', 'CM'], usedAtk);
+  if (shooter) usedAtk.add(shooter.idx);
+
+  let assister = findSlotByPlayer(activeAtk, ev && ev.assister);
+  if (!assister || usedAtk.has(assister.idx)) {
+    const preferRoles = (pattern === 'wing_cross' || pattern === 'corner')
+      ? ['WG', 'SB', 'AM', 'CM']
+      : ['AM', 'CM', 'WG', 'DM', 'SB'];
+    assister = pickByRoles(activeAtk, preferRoles, usedAtk);
+  }
+  if (assister) usedAtk.add(assister.idx);
+
+  const passer = pickByRoles(activeAtk, ['CM', 'DM', 'AM', 'SB', 'CB'], usedAtk);
+  if (passer) usedAtk.add(passer.idx);
+
+  const support1 = pickByRoles(activeAtk, ['WG', 'AM', 'CF', 'CM', 'SB'], usedAtk);
+  if (support1) usedAtk.add(support1.idx);
+
+  const usedDef = new Set();
+  const oppGk = activeDef.find(x => x.tok.isGk) || activeDef[0] || null;
+  if (oppGk) usedDef.add(oppGk.idx);
+  const defPress1 = pickByRoles(activeDef, ['CB', 'DM', 'SB', 'CM'], usedDef);
+  if (defPress1) usedDef.add(defPress1.idx);
+  const defPress2 = pickByRoles(activeDef, ['CB', 'SB', 'DM', 'CM'], usedDef);
+  if (defPress2) usedDef.add(defPress2.idx);
+
+  const mdGoal = matchLiveState.matchData;
+  const { homeTheme, awayTheme } = (typeof resolveSummaryKitThemes === 'function')
+    ? resolveSummaryKitThemes(homeClub, awayClub)
+    : { homeTheme: { accentColor: '#2ecc71' }, awayTheme: { accentColor: '#e74c3c' } };
+  const goalColor = (isHome ? homeTheme.accentColor : awayTheme.accentColor) || (isHome ? '#2ecc71' : '#e74c3c');
+  const shotTrailColor = outcome === 'goal' ? goalColor : (outcome === 'save' ? '#60a5fa' : '#cbd5e1');
+
+  const flankSign = rng() < 0.5 ? -1 : 1; // -1=上サイド, +1=下サイド
+  const flankY = flankSign < 0 ? rf(12, 20) : rf(80, 88);
+  const oppFlankY = 100 - flankY;
+
+  const trackMap = {}; // key: `${side}_${idx}` -> [{ t, x, y, act }]
+  const addKey = (side, slotObj, t, depth, lat, act = 'jog') => {
+    if (!slotObj) return;
+    const key = `${side}_${slotObj.idx}`;
+    if (!trackMap[key]) trackMap[key] = [];
+    const p = toPitch(clamp(depth, 3, 97), clamp(lat, 5, 95));
+    trackMap[key].push({ t, x: p.x, y: p.y, act });
+  };
+
+  const ballSegments = [];
+  const cues = [];
+  const pushBallSeg = (seg) => {
+    const fromP = toPitch(seg.fromDepth, seg.fromLat);
+    const toP = toPitch(seg.toDepth, seg.toLat);
+    ballSegments.push({
+      t0: seg.t0,
+      t1: seg.t1,
+      type: seg.type,
+      from: [fromP.x, fromP.y],
+      to: [toP.x, toP.y],
+      peakZ: seg.peakZ || 0,
+      holder: seg.holder || null,
+      passer: seg.passer || null,
+      receiver: seg.receiver || null,
+      showTrail: Boolean(seg.showTrail),
+      trailColor: seg.trailColor || '#ffffff',
+      isGoal: Boolean(seg.isGoal),
+      isShot: Boolean(seg.isShot)
+    });
+  };
+
+  // フィニッシュ地点と着弾地点（共通の決着フェーズ）
+  let shootDepth = rf(81, 87);
+  let shootLat = rf(40, 60);
+  let tShotStart = 3.2;
+  let shotDur = 0.52;
+  let shotPeakZ = 0.42;
+
+  if (pattern === 'penalty') {
+    shootDepth = 88;
+    shootLat = 50;
+    tShotStart = 1.15;
+    shotDur = 0.46;
+    shotPeakZ = 0.36;
+
+    addKey(atkSide, shooter, 0.0, 83.5, 50, 'idle');
+    addKey(atkSide, shooter, 0.55, 83.5, 50, 'idle');
+    addKey(atkSide, shooter, 1.15, 88.0, 50, 'kick');
+    addKey(atkSide, assister, 0.0, 74, 38, 'idle');
+    addKey(atkSide, support1, 0.0, 74, 62, 'idle');
+    addKey(defSide, defPress1, 0.0, 76, 42, 'idle');
+    addKey(defSide, defPress2, 0.0, 76, 58, 'idle');
+
+    pushBallSeg({ t0: 0.0, t1: tShotStart, type: 'hold', holder: shooter ? { side: atkSide, idx: shooter.idx } : null, fromDepth: 88, fromLat: 50, toDepth: 88, toLat: 50 });
+  } else if (pattern === 'freeKick') {
+    shootDepth = rf(72, 76);
+    shootLat = rf(36, 64);
+    tShotStart = 1.25;
+    shotDur = 0.72;
+    shotPeakZ = 1.15;
+
+    addKey(atkSide, shooter, 0.0, shootDepth - 4, shootLat - flankSign * 2, 'idle');
+    addKey(atkSide, shooter, 0.65, shootDepth - 4, shootLat - flankSign * 2, 'idle');
+    addKey(atkSide, shooter, tShotStart, shootDepth, shootLat, 'kick');
+    addKey(atkSide, assister, 0.0, 82, 42, 'jog');
+    addKey(atkSide, assister, tShotStart, 86, 46, 'sprint');
+    addKey(atkSide, support1, 0.0, 82, 58, 'jog');
+    addKey(atkSide, support1, tShotStart, 87, 55, 'sprint');
+    // 壁を作るDF2人
+    addKey(defSide, defPress1, 0.0, shootDepth + 9, shootLat - 2.5, 'idle');
+    addKey(defSide, defPress2, 0.0, shootDepth + 9, shootLat + 2.5, 'idle');
+
+    pushBallSeg({ t0: 0.0, t1: tShotStart, type: 'hold', holder: shooter ? { side: atkSide, idx: shooter.idx } : null, fromDepth: shootDepth, fromLat: shootLat, toDepth: shootDepth, toLat: shootLat });
+  } else if (pattern === 'corner') {
+    const cLat = flankSign < 0 ? 5 : 95;
+    shootDepth = rf(87, 91);
+    shootLat = rf(43, 57);
+    const tCrossStart = 0.75;
+    const tCrossEnd = 1.95;
+    tShotStart = 2.05;
+    shotDur = 0.44;
+    shotPeakZ = 0.34;
+
+    addKey(atkSide, assister, 0.0, 96.5, cLat, 'idle');
+    addKey(atkSide, assister, tCrossStart, 97.5, cLat, 'kick');
+    addKey(atkSide, shooter, 0.0, 80, shootLat - flankSign * 10, 'jog');
+    addKey(atkSide, shooter, tCrossStart, 82, shootLat - flankSign * 6, 'sprint');
+    addKey(atkSide, shooter, tCrossEnd, shootDepth, shootLat, 'kick');
+    addKey(atkSide, support1, 0.0, 84, 50 + flankSign * 12, 'jog');
+    addKey(atkSide, support1, tCrossEnd, 89, 50 + flankSign * 8, 'sprint');
+    addKey(defSide, defPress1, 0.0, 88, shootLat - 4, 'jog');
+    addKey(defSide, defPress1, tCrossEnd, shootDepth + 1.5, shootLat - 2.5, 'sprint');
+    addKey(defSide, defPress2, 0.0, 90, 50 + flankSign * 9, 'jog');
+    addKey(defSide, defPress2, tCrossEnd, 91, 50 + flankSign * 5, 'jog');
+
+    pushBallSeg({ t0: 0.0, t1: tCrossStart, type: 'hold', holder: assister ? { side: atkSide, idx: assister.idx } : null, fromDepth: 97.5, fromLat: cLat, toDepth: 97.5, toLat: cLat });
+    cues.push({ t: tCrossStart, type: 'kick', vol: 0.75 });
+    pushBallSeg({
+      t0: tCrossStart, t1: tCrossEnd, type: 'lob', peakZ: 2.05,
+      passer: assister ? { side: atkSide, idx: assister.idx } : null,
+      receiver: shooter ? { side: atkSide, idx: shooter.idx } : null,
+      fromDepth: 97.5, fromLat: cLat, toDepth: shootDepth, toLat: shootLat,
+      showTrail: true, trailColor: '#f1c40f'
+    });
+    pushBallSeg({ t0: tCrossEnd, t1: tShotStart, type: 'hold', holder: shooter ? { side: atkSide, idx: shooter.idx } : null, fromDepth: shootDepth, fromLat: shootLat, toDepth: shootDepth, toLat: shootLat });
+  } else if (pattern === 'wing_cross') {
+    const pStartD = rf(48, 56);
+    const pStartL = rf(40, 60);
+    const wRecD = rf(64, 72);
+    const wCrossD = rf(84, 90);
+    shootDepth = rf(85, 90);
+    shootLat = rf(42, 58);
+
+    const tP1 = 0.45;
+    const tP1End = 1.25;
+    const tDribEnd = 2.25;
+    const tCrossEnd = 3.25;
+    tShotStart = 3.35;
+    shotDur = 0.46;
+    shotPeakZ = 0.36;
+
+    addKey(atkSide, passer, 0.0, pStartD, pStartL, 'jog');
+    addKey(atkSide, passer, tP1, pStartD + 3, pStartL, 'kick');
+    addKey(atkSide, passer, tCrossEnd, pStartD + 12, pStartL, 'jog');
+
+    addKey(atkSide, assister, 0.0, wRecD - 6, flankY, 'jog');
+    addKey(atkSide, assister, tP1End, wRecD, flankY, 'sprint');
+    addKey(atkSide, assister, tDribEnd, wCrossD, flankY, 'kick');
+
+    addKey(atkSide, shooter, 0.0, 66, 50 - flankSign * 8, 'jog');
+    addKey(atkSide, shooter, tDribEnd, 78, shootLat - flankSign * 5, 'sprint');
+    addKey(atkSide, shooter, tCrossEnd, shootDepth, shootLat, 'kick');
+
+    addKey(atkSide, support1, 0.0, 62, oppFlankY, 'jog');
+    addKey(atkSide, support1, tCrossEnd, 82, 50 - flankSign * 14, 'sprint');
+
+    addKey(defSide, defPress1, 0.0, wRecD + 5, flankY - flankSign * 5, 'jog');
+    addKey(defSide, defPress1, tDribEnd, wCrossD + 2, flankY - flankSign * 4, 'sprint');
+    addKey(defSide, defPress2, 0.0, 74, 50, 'jog');
+    addKey(defSide, defPress2, tCrossEnd, shootDepth + 3, shootLat + 2, 'sprint');
+
+    pushBallSeg({ t0: 0.0, t1: tP1, type: 'hold', holder: passer ? { side: atkSide, idx: passer.idx } : null, fromDepth: pStartD + 3, fromLat: pStartL, toDepth: pStartD + 3, toLat: pStartL });
+    cues.push({ t: tP1, type: 'kick', vol: 0.55 });
+    pushBallSeg({
+      t0: tP1, t1: tP1End, type: 'ground_pass',
+      passer: passer ? { side: atkSide, idx: passer.idx } : null,
+      receiver: assister ? { side: atkSide, idx: assister.idx } : null,
+      fromDepth: pStartD + 3, fromLat: pStartL, toDepth: wRecD, toLat: flankY,
+      showTrail: true, trailColor: '#ffffff'
+    });
+    pushBallSeg({
+      t0: tP1End, t1: tDribEnd, type: 'dribble',
+      holder: assister ? { side: atkSide, idx: assister.idx } : null,
+      fromDepth: wRecD, fromLat: flankY, toDepth: wCrossD, toLat: flankY
+    });
+    cues.push({ t: tDribEnd, type: 'kick', vol: 0.72 });
+    pushBallSeg({
+      t0: tDribEnd, t1: tCrossEnd, type: 'lob', peakZ: 1.75,
+      passer: assister ? { side: atkSide, idx: assister.idx } : null,
+      receiver: shooter ? { side: atkSide, idx: shooter.idx } : null,
+      fromDepth: wCrossD, fromLat: flankY, toDepth: shootDepth, toLat: shootLat,
+      showTrail: true, trailColor: '#ffffff'
+    });
+    pushBallSeg({ t0: tCrossEnd, t1: tShotStart, type: 'hold', holder: shooter ? { side: atkSide, idx: shooter.idx } : null, fromDepth: shootDepth, fromLat: shootLat, toDepth: shootDepth, toLat: shootLat });
+  } else if (pattern === 'counter') {
+    const startD = rf(34, 42);
+    const startL = rf(34, 66);
+    const recD = rf(62, 69);
+    const recL = clamp(startL + flankSign * rf(8, 16), 22, 78);
+    shootDepth = rf(82, 87);
+    shootLat = clamp(recL + (50 - recL) * 0.45, 34, 66);
+
+    const tPass = 0.55;
+    const tRec = 1.65;
+    tShotStart = 2.95;
+    shotDur = 0.48;
+    shotPeakZ = 0.36;
+
+    addKey(atkSide, assister, 0.0, startD, startL, 'jog');
+    addKey(atkSide, assister, tPass, startD + 4, startL, 'kick');
+    addKey(atkSide, assister, tShotStart, startD + 22, startL, 'jog');
+
+    addKey(atkSide, shooter, 0.0, 50, recL, 'jog');
+    addKey(atkSide, shooter, tRec, recD, recL, 'sprint');
+    addKey(atkSide, shooter, tShotStart, shootDepth, shootLat, 'kick');
+
+    addKey(atkSide, support1, 0.0, 48, 100 - recL, 'jog');
+    addKey(atkSide, support1, tShotStart, 78, 50 + (50 - shootLat) * 0.5, 'sprint');
+
+    addKey(defSide, defPress1, 0.0, 58, recL + 3, 'jog');
+    addKey(defSide, defPress1, tRec, recD + 3, recL + 2, 'sprint');
+    addKey(defSide, defPress1, tShotStart, shootDepth + 4, shootLat + 2, 'sprint');
+    addKey(defSide, defPress2, 0.0, 62, 50, 'jog');
+    addKey(defSide, defPress2, tShotStart, 86, 50 - flankSign * 6, 'sprint');
+
+    pushBallSeg({ t0: 0.0, t1: tPass, type: 'hold', holder: assister ? { side: atkSide, idx: assister.idx } : null, fromDepth: startD + 4, fromLat: startL, toDepth: startD + 4, toLat: startL });
+    cues.push({ t: tPass, type: 'kick', vol: 0.68 });
+    pushBallSeg({
+      t0: tPass, t1: tRec, type: 'lob', peakZ: 1.55,
+      passer: assister ? { side: atkSide, idx: assister.idx } : null,
+      receiver: shooter ? { side: atkSide, idx: shooter.idx } : null,
+      fromDepth: startD + 4, fromLat: startL, toDepth: recD, toLat: recL,
+      showTrail: true, trailColor: '#ffffff'
+    });
+    pushBallSeg({
+      t0: tRec, t1: tShotStart, type: 'dribble',
+      holder: shooter ? { side: atkSide, idx: shooter.idx } : null,
+      fromDepth: recD, fromLat: recL, toDepth: shootDepth, toLat: shootLat
+    });
+  } else if (pattern === 'longShot') {
+    const pD = rf(52, 58);
+    const pL = flankSign < 0 ? rf(24, 34) : rf(66, 76);
+    const recD = rf(66, 71);
+    const recL = rf(40, 60);
+    shootDepth = recD + rf(4, 6);
+    shootLat = clamp(recL + (50 - recL) * 0.25, 36, 64);
+
+    const tP = 0.55;
+    const tRec = 1.40;
+    tShotStart = 2.35;
+    shotDur = 0.68;
+    shotPeakZ = 0.88;
+
+    addKey(atkSide, assister, 0.0, pD, pL, 'jog');
+    addKey(atkSide, assister, tP, pD + 2, pL, 'kick');
+    addKey(atkSide, shooter, 0.0, recD - 4, recL, 'jog');
+    addKey(atkSide, shooter, tRec, recD, recL, 'jog');
+    addKey(atkSide, shooter, tShotStart, shootDepth, shootLat, 'kick');
+    addKey(atkSide, support1, 0.0, 78, 50 - flankSign * 12, 'jog');
+    addKey(atkSide, support1, tShotStart, 84, 50 - flankSign * 8, 'sprint');
+    addKey(defSide, defPress1, 0.0, recD + 8, recL, 'jog');
+    addKey(defSide, defPress1, tShotStart, shootDepth + 5, shootLat, 'sprint');
+    addKey(defSide, defPress2, 0.0, 82, 50, 'jog');
+
+    pushBallSeg({ t0: 0.0, t1: tP, type: 'hold', holder: assister ? { side: atkSide, idx: assister.idx } : null, fromDepth: pD + 2, fromLat: pL, toDepth: pD + 2, toLat: pL });
+    cues.push({ t: tP, type: 'kick', vol: 0.55 });
+    pushBallSeg({
+      t0: tP, t1: tRec, type: 'ground_pass',
+      passer: assister ? { side: atkSide, idx: assister.idx } : null,
+      receiver: shooter ? { side: atkSide, idx: shooter.idx } : null,
+      fromDepth: pD + 2, fromLat: pL, toDepth: recD, toLat: recL,
+      showTrail: true, trailColor: '#ffffff'
+    });
+    pushBallSeg({
+      t0: tRec, t1: tShotStart, type: 'dribble',
+      holder: shooter ? { side: atkSide, idx: shooter.idx } : null,
+      fromDepth: recD, fromLat: recL, toDepth: shootDepth, toLat: shootLat
+    });
+  } else {
+    // openPlay（ビルドアップ → ライン間パス → 裏抜けスルーパス → トラップ＆フィニッシュ）
+    const p1D = rf(46, 54);
+    const p1L = rf(32, 68);
+    const aD = rf(64, 72);
+    const aL = clamp(p1L + flankSign * rf(10, 18), 22, 78);
+    const sRecD = rf(77, 82);
+    const sRecL = clamp(50 - flankSign * rf(4, 12), 34, 66);
+    shootDepth = clamp(sRecD + rf(4, 6), 80, 88);
+    shootLat = clamp(sRecL + (50 - sRecL) * 0.3, 36, 64);
+
+    const tP1 = 0.45;
+    const tP1End = 1.25;
+    const tAWait = 1.65;
+    const tP2End = 2.45;
+    tShotStart = 3.15;
+    shotDur = 0.50;
+    shotPeakZ = 0.38;
+
+    addKey(atkSide, passer, 0.0, p1D, p1L, 'jog');
+    addKey(atkSide, passer, tP1, p1D + 2, p1L, 'kick');
+    addKey(atkSide, passer, tShotStart, p1D + 12, p1L, 'jog');
+
+    addKey(atkSide, assister, 0.0, aD - 4, aL, 'jog');
+    addKey(atkSide, assister, tP1End, aD, aL, 'jog');
+    addKey(atkSide, assister, tAWait, aD + 2, aL, 'kick');
+
+    addKey(atkSide, shooter, 0.0, 68, sRecL + flankSign * 6, 'jog');
+    addKey(atkSide, shooter, tAWait, 73, sRecL + flankSign * 3, 'sprint');
+    addKey(atkSide, shooter, tP2End, sRecD, sRecL, 'sprint');
+    addKey(atkSide, shooter, tShotStart, shootDepth, shootLat, 'kick');
+
+    addKey(atkSide, support1, 0.0, 66, oppFlankY, 'jog');
+    addKey(atkSide, support1, tShotStart, 82, 50 + flankSign * 14, 'sprint');
+
+    addKey(defSide, defPress1, 0.0, aD + 7, aL, 'jog');
+    addKey(defSide, defPress1, tAWait, aD + 4, aL, 'sprint');
+    addKey(defSide, defPress2, 0.0, 76, sRecL, 'jog');
+    addKey(defSide, defPress2, tP2End, sRecD + 3.5, sRecL + 1.5, 'sprint');
+    addKey(defSide, defPress2, tShotStart, shootDepth + 4, shootLat + 2, 'sprint');
+
+    pushBallSeg({ t0: 0.0, t1: tP1, type: 'hold', holder: passer ? { side: atkSide, idx: passer.idx } : null, fromDepth: p1D + 2, fromLat: p1L, toDepth: p1D + 2, toLat: p1L });
+    cues.push({ t: tP1, type: 'kick', vol: 0.55 });
+    pushBallSeg({
+      t0: tP1, t1: tP1End, type: 'ground_pass',
+      passer: passer ? { side: atkSide, idx: passer.idx } : null,
+      receiver: assister ? { side: atkSide, idx: assister.idx } : null,
+      fromDepth: p1D + 2, fromLat: p1L, toDepth: aD, toLat: aL,
+      showTrail: true, trailColor: '#ffffff'
+    });
+    pushBallSeg({
+      t0: tP1End, t1: tAWait, type: 'dribble',
+      holder: assister ? { side: atkSide, idx: assister.idx } : null,
+      fromDepth: aD, fromLat: aL, toDepth: aD + 2, toLat: aL
+    });
+    cues.push({ t: tAWait, type: 'kick', vol: 0.65 });
+    pushBallSeg({
+      t0: tAWait, t1: tP2End, type: 'ground_pass',
+      passer: assister ? { side: atkSide, idx: assister.idx } : null,
+      receiver: shooter ? { side: atkSide, idx: shooter.idx } : null,
+      fromDepth: aD + 2, fromLat: aL, toDepth: sRecD, toLat: sRecL,
+      showTrail: true, trailColor: '#ffffff'
+    });
+    pushBallSeg({
+      t0: tP2End, t1: tShotStart, type: 'dribble',
+      holder: shooter ? { side: atkSide, idx: shooter.idx } : null,
+      fromDepth: sRecD, fromLat: sRecL, toDepth: shootDepth, toLat: shootLat
+    });
+  }
+
+  // --- シュート発射〜決着〜余韻 ---
+  const tImpact = tShotStart + shotDur;
+  cues.push({ t: tShotStart, type: 'kick', vol: 1.0 });
+
+  let durationSec = tImpact + 1.0;
+  let impactLat = 50;
+
+  if (outcome === 'goal') {
+    impactLat = rf(44.5, 55.5);
+    const netEndDepth = 103.0;
+    const netEndLat = clamp(impactLat + (impactLat >= 50 ? 1.5 : -1.5), 43, 57);
+    const tBounceEnd = tImpact + 0.95;
+    const tCard = tImpact + 1.30;
+    durationSec = tImpact + 1.40;
+
+    pushBallSeg({
+      t0: tShotStart, t1: tImpact, type: 'shot', peakZ: shotPeakZ,
+      fromDepth: shootDepth, fromLat: shootLat, toDepth: 100.2, toLat: impactLat,
+      showTrail: true, trailColor: shotTrailColor, isGoal: true, isShot: true
+    });
+    pushBallSeg({
+      t0: tImpact, t1: tBounceEnd, type: 'net_bounce', peakZ: 0.24,
+      fromDepth: 100.2, fromLat: impactLat, toDepth: netEndDepth, toLat: netEndLat
+    });
+    pushBallSeg({
+      t0: tBounceEnd, t1: durationSec, type: 'hold', holder: null,
+      fromDepth: netEndDepth, fromLat: netEndLat, toDepth: netEndDepth, toLat: netEndLat
+    });
+
+    // GKは飛びつくが届かず
+    addKey(defSide, oppGk, 0.0, 95, 50, 'idle');
+    addKey(defSide, oppGk, tShotStart, 95, clamp(50 + (shootLat - 50) * 0.2, 45, 55), 'idle');
+    addKey(defSide, oppGk, tImpact, 95.5, clamp(impactLat + (impactLat >= 50 ? -2.5 : 2.5), 43, 57), 'dive');
+
+    // スコアラー＆味方の駆け寄りセレブレーション（余韻 0.8〜1.3秒）
+    const celDepth = clamp(shootDepth + 3, 76, 92);
+    const celLat = clamp(shootLat + (flankSign < 0 ? -7 : 7), 18, 82);
+    addKey(atkSide, shooter, tImpact + 0.25, celDepth, celLat, 'celebrate');
+    addKey(atkSide, shooter, durationSec, celDepth + 1, celLat, 'celebrate');
+    addKey(atkSide, assister, durationSec, clamp(celDepth - 4, 68, 90), clamp(celLat + 5, 16, 84), 'celebrate');
+    addKey(atkSide, support1, durationSec, clamp(celDepth - 3, 68, 90), clamp(celLat - 5, 16, 84), 'celebrate');
+
+    cues.push({ t: tImpact, type: 'goal_impact', side: atkSide, goalColor, pitchPos: toPitch(100.5, impactLat) });
+    cues.push({ t: tCard, type: 'show_goal_card' });
+  } else if (outcome === 'save') {
+    impactLat = rng() < 0.5 ? rf(43.5, 47) : rf(53, 56.5);
+    const deflectDepth = 91.0;
+    const deflectLat = impactLat < 50 ? rf(24, 34) : rf(66, 76);
+    durationSec = tImpact + 0.95;
+
+    pushBallSeg({
+      t0: tShotStart, t1: tImpact, type: 'shot', peakZ: shotPeakZ,
+      fromDepth: shootDepth, fromLat: shootLat, toDepth: 94.5, toLat: impactLat,
+      showTrail: true, trailColor: shotTrailColor, isShot: true
+    });
+    pushBallSeg({
+      t0: tImpact, t1: durationSec, type: 'gk_deflect', peakZ: 0.45,
+      fromDepth: 94.5, fromLat: impactLat, toDepth: deflectDepth, toLat: deflectLat
+    });
+
+    addKey(defSide, oppGk, 0.0, 95, 50, 'idle');
+    addKey(defSide, oppGk, tShotStart, 95, clamp(50 + (shootLat - 50) * 0.2, 45, 55), 'idle');
+    addKey(defSide, oppGk, tImpact, 94.8, impactLat, 'dive');
+    addKey(defSide, oppGk, durationSec, 94.8, impactLat, 'dive');
+
+    cues.push({ t: tImpact, type: 'save_impact', side: atkSide });
+  } else {
+    impactLat = rng() < 0.5 ? rf(24, 36) : rf(64, 76);
+    durationSec = tImpact + 0.85;
+
+    pushBallSeg({
+      t0: tShotStart, t1: tImpact, type: 'shot', peakZ: shotPeakZ + 0.25,
+      fromDepth: shootDepth, fromLat: shootLat, toDepth: 100.5, toLat: impactLat,
+      showTrail: true, trailColor: shotTrailColor, isShot: true
+    });
+    pushBallSeg({
+      t0: tImpact, t1: durationSec, type: 'out_roll', peakZ: 0.12,
+      fromDepth: 100.5, fromLat: impactLat, toDepth: 104.5, toLat: clamp(impactLat + (impactLat >= 50 ? 3 : -3), 10, 90)
+    });
+
+    addKey(defSide, oppGk, 0.0, 95, 50, 'idle');
+    addKey(defSide, oppGk, tImpact, 95, clamp(50 + (impactLat - 50) * 0.22, 43, 57), 'jog');
+
+    cues.push({ t: tImpact, type: 'shot_miss', side: atkSide });
+  }
+
+  // 各トラックのキーを時刻昇順にソート
+  Object.keys(trackMap).forEach((k) => {
+    trackMap[k].sort((a, b) => a.t - b.t);
+  });
+  cues.sort((a, b) => a.t - b.t);
+
+  // 全22選手のメタ情報＋反応遅延（0.15〜0.40s）を確定
+  const buildRosterMeta = (tokens, side) => (tokens || []).map((t, idx) => {
+    const p = t && t.player;
+    const rawName = p && p.name ? String(p.name).trim() : '';
+    const shortName = rawName.includes('・') ? rawName.split('・').pop() : (rawName.includes(' ') ? rawName.split(' ').pop() : rawName);
+    const role = t ? getPitchTokenRole(t) : 'CM';
+    const key = `${side}_${idx}`;
+    return {
+      side,
+      idx,
+      role,
+      isGk: Boolean(t && t.isGk),
+      sentOff: Boolean(t && t.sentOff),
+      number: p ? (p.squadNumber || idx + 1) : (idx + 1),
+      name: shortName,
+      baseX: t ? t.baseX : 50,
+      baseY: t ? t.baseY : 50,
+      reactionDelay: 0.15 + ((idx * 37 + (side === 'home' ? 11 : 23)) % 26) * 0.01,
+      track: trackMap[key] || null
+    };
+  });
+
+  return {
+    id: `min_${minute}_${outcome}`,
+    minute,
+    outcome,
+    pattern,
+    atkSide,
+    defSide,
+    goalColor,
+    tShotStart,
+    tImpact,
+    durationSec,
+    ballSegments,
+    cues,
+    roster: {
+      home: buildRosterMeta(homeTokens, 'home'),
+      away: buildRosterMeta(awayTokens, 'away')
+    }
+  };
+}
+
+/**
+ * ボール区間配列から時刻 t のボール位置 (x, y, z)・速度・状態・保持者情報を評価する純粋関数
+ */
+function _evalHighlightBallAt(segments, t) {
+  if (!segments || segments.length === 0) {
+    return { x: 50, y: 50, z: 0, vx: 0, vy: 0, type: 'hold', holder: null, passer: null, showTrail: false };
+  }
+  let seg = segments[segments.length - 1];
+  for (let i = 0; i < segments.length; i++) {
+    if (t <= segments[i].t1 || i === segments.length - 1) {
+      seg = segments[i];
+      break;
+    }
+  }
+  const dur = Math.max(0.001, seg.t1 - seg.t0);
+  const u = clamp((t - seg.t0) / dur, 0, 1);
+  const dx = seg.to[0] - seg.from[0];
+  const dy = seg.to[1] - seg.from[1];
+
+  let posU = u;
+  let z = 0;
+  if (seg.type === 'ground_pass') {
+    // グラウンダーパス：初速あり＋芝摩擦で減速
+    posU = 1 - Math.pow(1 - u, 2.05);
+    z = 0;
+  } else if (seg.type === 'lob') {
+    // 浮き球：高放物線＋緩やかな空気抵抗
+    posU = 1 - Math.pow(1 - u, 1.32);
+    z = Math.sin(u * Math.PI) * (seg.peakZ || 1.6);
+  } else if (seg.type === 'shot') {
+    posU = 1 - Math.pow(1 - u, 1.42);
+    z = Math.sin(u * Math.PI) * (seg.peakZ || 0.42);
+  } else if (seg.type === 'net_bounce') {
+    // ゴールネット奥へ転がり込みながら2回小さくバウンドして減速
+    posU = 1 - Math.pow(1 - u, 2.4);
+    z = Math.abs(Math.sin(u * Math.PI * 2.0)) * (seg.peakZ || 0.24) * (1 - u);
+  } else if (seg.type === 'gk_deflect' || seg.type === 'out_roll') {
+    posU = 1 - Math.pow(1 - u, 2.2);
+    z = Math.abs(Math.sin(u * Math.PI * 1.5)) * (seg.peakZ || 0.32) * (1 - u);
+  } else if (seg.type === 'dribble') {
+    // ドリブル：前方への小刻みな蹴り出しと追走
+    const stepWave = Math.sin(u * Math.PI * 4.0) * 0.018;
+    posU = clamp(u + stepWave, 0, 1);
+    z = Math.abs(Math.sin(u * Math.PI * 4.0)) * 0.05;
+  }
+
+  const x = seg.from[0] + dx * posU;
+  const y = seg.from[1] + dy * posU;
+  const vx = dx / dur;
+  const vy = dy / dur;
+
+  const isInFlight = seg.type === 'ground_pass' || seg.type === 'lob' || seg.type === 'shot';
+  let holder = seg.holder || null;
+  if (!holder && seg.receiver && u >= 0.88) {
+    holder = seg.receiver;
+  }
+
+  return {
+    x,
+    y,
+    z,
+    vx,
+    vy,
+    type: seg.type,
+    u,
+    isInFlight,
+    holder,
+    passer: seg.passer || null,
+    showTrail: Boolean(seg.showTrail && u > 0.02),
+    trailFrom: seg.from,
+    trailTo: seg.to,
+    trailPeakZ: seg.peakZ || 0,
+    trailColor: seg.trailColor || '#ffffff',
+    isGoal: Boolean(seg.isGoal),
+    isShot: Boolean(seg.isShot)
+  };
+}
+
+/**
+ * 1選手トラックの時刻 t における位置・速度・アクションを滑らかに評価する
+ */
+function _evalPlayerTrackAt(keys, t) {
+  if (!keys || keys.length === 0) return null;
+  if (t <= keys[0].t) {
+    return { x: keys[0].x, y: keys[0].y, vx: 0, vy: 0, act: keys[0].act || 'idle' };
+  }
+  const last = keys[keys.length - 1];
+  if (t >= last.t) {
+    return { x: last.x, y: last.y, vx: 0, vy: 0, act: last.act || 'idle' };
+  }
+  for (let i = 0; i < keys.length - 1; i++) {
+    const k0 = keys[i];
+    const k1 = keys[i + 1];
+    if (t >= k0.t && t <= k1.t) {
+      const dur = Math.max(0.001, k1.t - k0.t);
+      const u = clamp((t - k0.t) / dur, 0, 1);
+      // 滑らかな加減速（smoothstep）で氷上の等速滑走感を排除
+      const s = u * u * (3 - 2 * u);
+      const ds = (6 * u * (1 - u)) / dur;
+      const dx = k1.x - k0.x;
+      const dy = k1.y - k0.y;
+      const act = (u > 0.82 && k1.act === 'kick') ? 'kick' : (k1.act || k0.act || 'jog');
+      return {
+        x: k0.x + dx * s,
+        y: k0.y + dy * s,
+        vx: dx * ds,
+        vy: dy * ds,
+        act
+      };
+    }
+  }
+  return { x: last.x, y: last.y, vx: 0, vy: 0, act: last.act || 'idle' };
+}
+
+/**
+ * ハイライト台本の時刻 t における全22選手・ボール・カメラの論理フレームを純粋に評価する。
+ */
+function evaluateHighlightScriptAt(script, rawT) {
+  const t = clamp(Number(rawT) || 0, 0, script.durationSec || 1);
+  const ball = _evalHighlightBallAt(script.ballSegments, t);
+  const isGoalCelebration = script.outcome === 'goal' && t >= script.tImpact;
+
+  const evalSide = (metaList, side) => {
+    const isAtkSide = side === script.atkSide;
+    const isHomeSide = side === 'home';
+    const ownGoalX = isHomeSide ? 4 : 96;
+    const dir = isHomeSide ? 1 : -1;
+
+    return metaList.map((m) => {
+      if (m.sentOff) {
+        return { ...m, x: m.baseX, y: m.baseY, vx: 0, vy: 0, act: 'idle', isActive: false, isAssister: false };
+      }
+
+      let x = m.baseX;
+      let y = m.baseY;
+      let vx = 0;
+      let vy = 0;
+      let act = 'idle';
+
+      if (m.track) {
+        const res = _evalPlayerTrackAt(m.track, t);
+        if (res) {
+          x = res.x;
+          y = res.y;
+          vx = res.vx;
+          vy = res.vy;
+          act = res.act;
+        }
+      } else {
+        // 残りの選手：各自の反応遅延 (0.15..0.40s) を挟んでボールと自陣ゴールのライン基準で控えめにスライド
+        const delayedT = Math.max(0, t - m.reactionDelay);
+        const dBall = _evalHighlightBallAt(script.ballSegments, delayedT);
+        const prevBall = _evalHighlightBallAt(script.ballSegments, Math.max(0, delayedT - 0.12));
+
+        const computeRestPos = (bPos) => {
+          if (m.isGk) {
+            return {
+              rx: isHomeSide ? 6 : 94,
+              ry: clamp(50 + (bPos.y - 50) * 0.18, 43, 57)
+            };
+          }
+          const ballRatio = (bPos.x - 50) / 50; // -1..+1
+          const shiftFactor = isAtkSide
+            ? (m.role === 'CB' ? 0.36 : (m.role === 'DM' || m.role === 'SB' ? 0.48 : 0.56))
+            : (m.role === 'CB' ? 0.42 : (m.role === 'DM' || m.role === 'SB' ? 0.50 : 0.44));
+          let rx = m.baseX + ballRatio * 24 * shiftFactor;
+          // 守備側は自陣ゴールとボールの間にラインを揃える
+          if (!isAtkSide && (m.role === 'CB' || m.role === 'SB')) {
+            const targetLine = ownGoalX + (bPos.x - ownGoalX) * 0.52;
+            rx = rx * 0.45 + targetLine * 0.55;
+          }
+          // 攻撃側はやや押し上げ
+          if (isAtkSide && (m.role === 'CF' || m.role === 'WG' || m.role === 'AM')) {
+            rx += dir * 6;
+          }
+          const ry = 50 + (m.baseY - 50) * 0.86 + (bPos.y - 50) * 0.22;
+          return { rx: clamp(rx, 8, 92), ry: clamp(ry, 8, 92) };
+        };
+
+        const curP = computeRestPos(dBall);
+        const oldP = computeRestPos(prevBall);
+        x = curP.rx;
+        y = curP.ry;
+        vx = (curP.rx - oldP.rx) / 0.12;
+        vy = (curP.ry - oldP.ry) / 0.12;
+        act = Math.hypot(vx, vy) > 1.2 ? 'jog' : 'idle';
+      }
+
+      const isActive = Boolean(ball.holder && ball.holder.side === side && ball.holder.idx === m.idx);
+      const isAssister = Boolean(ball.passer && ball.passer.side === side && ball.passer.idx === m.idx && ball.isInFlight);
+      return {
+        side,
+        idx: m.idx,
+        role: m.role,
+        isGk: m.isGk,
+        sentOff: false,
+        number: m.number,
+        name: m.name,
+        x: clamp(x, 3, 97),
+        y: clamp(y, 5, 95),
+        vx,
+        vy,
+        act,
+        isActive,
+        isAssister
+      };
+    });
+  };
+
+  const homePlayers = evalSide(script.roster.home, 'home');
+  const awayPlayers = evalSide(script.roster.away, 'away');
+
+  // 選手間の重なり防止（決定論的1パス反発、GK除く）
+  const fieldAll = [...homePlayers, ...awayPlayers].filter(p => !p.sentOff && !p.isGk);
+  const minD = 4.6;
+  const minDSq = minD * minD;
+  for (let i = 0; i < fieldAll.length; i++) {
+    const a = fieldAll[i];
+    for (let j = i + 1; j < fieldAll.length; j++) {
+      const b = fieldAll[j];
+      let dx = b.x - a.x;
+      let dy = b.y - a.y;
+      let dSq = dx * dx + dy * dy;
+      if (dSq < minDSq) {
+        if (dSq < 0.01) {
+          dx = (j % 2 === 0 ? 1 : -1) * 0.4;
+          dy = (i % 2 === 0 ? 1 : -1) * 0.4;
+          dSq = dx * dx + dy * dy;
+        }
+        const d = Math.sqrt(dSq);
+        const push = (minD - d) * 0.48;
+        const nx = dx / d;
+        const ny = dy / d;
+        if (!a.isActive) { a.x = clamp(a.x - nx * push, 6, 94); a.y = clamp(a.y - ny * push, 7, 93); }
+        if (!b.isActive) { b.x = clamp(b.x + nx * push, 6, 94); b.y = clamp(b.y + ny * push, 7, 93); }
+      }
+    }
+  }
+
+  return {
+    t,
+    homePlayers,
+    awayPlayers,
+    ball,
+    camera: {
+      mode: isGoalCelebration ? 'goal' : 'highlight',
+      focusX: ball.x,
+      focusY: ball.y
+    },
+    isGoalCelebration,
+    goalScoringSide: isGoalCelebration ? script.atkSide : null
+  };
+}
+
+/**
+ * 1試合のタイムラインからハイライト再生するキーシーン（分）を選定する（全ゴール必須＋主要セーブ優先、計4〜6本目安）
+ */
+function selectHighlightMinutesForMatch(byMinute) {
+  const chosen = new Set();
+  if (!byMinute || typeof byMinute !== 'object') return chosen;
+  const mins = Object.keys(byMinute).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+  const saves = [];
+  const shots = [];
+  for (const m of mins) {
+    const ev = byMinute[m];
+    if (!ev) continue;
+    if (ev.type === 'goal') {
+      chosen.add(m);
+    } else if (ev.type === 'save') {
+      saves.push(m);
+    } else if (ev.type === 'shot') {
+      shots.push(m);
+    }
+  }
+  // セーブを優先的に追加（合計最大6シーン、ただしゴールが多い試合でも主要セーブは最大2本まで採用）
+  const maxTotal = Math.max(6, chosen.size + 1);
+  const saveBudget = Math.min(saves.length, Math.max(2, maxTotal - chosen.size));
+  if (saveBudget > 0 && saves.length > 0) {
+    const step = saves.length / saveBudget;
+    for (let i = 0; i < saveBudget; i++) {
+      chosen.add(saves[Math.min(saves.length - 1, Math.floor(i * step))]);
+    }
+  }
+  // まだ4シーン未満なら枠外シュートから補完
+  if (chosen.size < 4 && shots.length > 0) {
+    const need = Math.min(shots.length, 4 - chosen.size);
+    const step = shots.length / need;
+    for (let i = 0; i < need; i++) {
+      chosen.add(shots[Math.min(shots.length - 1, Math.floor(i * step))]);
+    }
+  }
+  return chosen;
+}
+
+/**
+ * 短フェード演出（シーン切り替え時のワープ感を隠す 0.24秒ワイプ）
+ */
+function triggerMatchSceneFade(onMidpoint, onComplete) {
+  if (matchLiveState.highlightFadeTimeoutId) {
+    clearTimeout(matchLiveState.highlightFadeTimeoutId);
+    matchLiveState.highlightFadeTimeoutId = null;
+  }
+  const stageEl = typeof document !== 'undefined' ? document.getElementById('match-pitch-stage') : null;
+  if (!stageEl) {
+    if (typeof onMidpoint === 'function') onMidpoint();
+    if (typeof onComplete === 'function') onComplete();
+    return;
+  }
+  stageEl.classList.add('is-scene-fading');
+  matchLiveState.highlightFadeTimeoutId = setTimeout(() => {
+    matchLiveState.highlightFadeTimeoutId = null;
+    if (typeof onMidpoint === 'function') onMidpoint();
+    stageEl.classList.remove('is-scene-fading');
+    matchLiveState.highlightFadeTimeoutId = setTimeout(() => {
+      matchLiveState.highlightFadeTimeoutId = null;
+      if (typeof onComplete === 'function') onComplete();
+    }, 120);
+  }, 130);
+}
+
+/**
+ * 再生中のハイライトプレイヤーを安全に停止・リセットする
+ */
+function stopHighlightScriptPlayer() {
+  if (matchLiveState.highlightRafId !== null && matchLiveState.highlightRafId !== undefined) {
+    if (typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(matchLiveState.highlightRafId);
+    }
+    matchLiveState.highlightRafId = null;
+  }
+  if (matchLiveState.highlightFadeTimeoutId) {
+    clearTimeout(matchLiveState.highlightFadeTimeoutId);
+    matchLiveState.highlightFadeTimeoutId = null;
+  }
+  matchLiveState.highlightActive = false;
+  matchLiveState.highlightScript = null;
+  if (typeof document !== 'undefined') {
+    const stageEl = document.getElementById('match-pitch-stage');
+    if (stageEl) stageEl.classList.remove('is-scene-fading');
+  }
+  if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.clearMatchScriptMode === 'function') {
+    Stadium3DViewer.clearMatchScriptMode('ambient');
+  }
+}
+
+/**
+ * ハイライト評価フレームを 2D ピッチ DOM へ直接反映する（2D/3D 共通データソース）
+ */
+function applyHighlightFrameTo2dDom(frame) {
+  if (!frame || typeof document === 'undefined') return;
+  const applySide = (players, tokens) => {
+    if (!Array.isArray(players) || !Array.isArray(tokens)) return;
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      const p = players[i];
+      if (!tok || !tok.el || !p) continue;
+      if (p.sentOff) continue;
+      tok.curX = p.x;
+      tok.curY = p.y;
+      const rc = toRenderedPitchCoord(p.x, p.y);
+      tok.el.style.transition = 'none';
+      tok.el.style.left = `${rc.x}%`;
+      tok.el.style.top = `${rc.y}%`;
+      tok.el.classList.toggle('active-actor', Boolean(p.isActive));
+      tok.el.classList.toggle('is-assister', Boolean(p.isAssister));
+      tok.el.classList.toggle('is-gk-diving', p.act === 'dive');
+    }
+  };
+  applySide(frame.homePlayers, matchLiveState.homeBaseTokens);
+  applySide(frame.awayPlayers, matchLiveState.awayBaseTokens);
+
+  const ballEl = document.getElementById('match-pitch-ball');
+  if (ballEl && frame.ball) {
+    const bc = toRenderedPitchCoord(clamp(frame.ball.x, 0, 100), clamp(frame.ball.y, 0, 100));
+    ballEl.style.transition = 'none';
+    ballEl.style.left = `${bc.x}%`;
+    ballEl.style.top = `${bc.y}%`;
+  }
+  const svgEl = document.getElementById('match-pitch-svg');
+  if (svgEl && frame.ball) {
+    if (frame.ball.showTrail && frame.ball.trailFrom && frame.ball.trailTo) {
+      const fc = toRenderedPitchCoord(clamp(frame.ball.trailFrom[0], 0, 100), clamp(frame.ball.trailFrom[1], 0, 100));
+      const tc = toRenderedPitchCoord(clamp(frame.ball.trailTo[0], 0, 100), clamp(frame.ball.trailTo[1], 0, 100));
+      const col = frame.ball.trailColor || '#ffffff';
+      const sw = frame.ball.isGoal ? '2.0' : (frame.ball.isShot ? '1.5' : '1.15');
+      const dash = frame.ball.isGoal ? 'none' : '2.5,2';
+      svgEl.innerHTML = `<line x1="${fc.x}" y1="${fc.y}" x2="${tc.x}" y2="${tc.y}" stroke="${col}" stroke-width="${sw}" stroke-dasharray="${dash}" />`;
+    } else {
+      svgEl.innerHTML = '';
+    }
+  }
+}
+
+/**
+ * 通常時間帯（アンビエント進行）：支配率とモメンタムに応じたゆったりした陣形押し引きのみ更新
+ */
+function animateAmbientPitchStep(min, stepDurMs) {
+  const md = matchLiveState.matchData || {};
+  const homePoss = Number(md.homePossession) || 50;
+  const buckets = Array.isArray(matchLiveState.momentumBuckets) ? matchLiveState.momentumBuckets : [];
+  const bIdx = clamp(Math.floor((Math.max(1, min) - 1) / 5), 0, Math.max(0, buckets.length - 1));
+  const momVal = buckets[bIdx] && typeof buckets[bIdx].value === 'number' ? buckets[bIdx].value : 0;
+
+  // 支配率とモメンタムから穏やかなピッチ重心 (36..64) を算出
+  const wave = Math.sin(min * 0.42) * 9.5 + Math.cos(min * 0.19) * 5.0;
+  const possBias = (homePoss - 50) * 0.28 + momVal * 0.12;
+  const centerX = clamp(50 + possBias + wave, 34, 66);
+  const centerY = clamp(50 + Math.sin(min * 0.65) * 16, 26, 74);
+
+  const shiftTeam = (tokens, isHomeTeam) => {
+    const ratio = (centerX - 50) / 50;
+    (tokens || []).forEach((t) => {
+      if (!t || t.sentOff) return;
+      if (t.el) {
+        t.el.classList.remove('active-actor', 'is-assister', 'is-gk-diving', 'is-subbed-in');
+      }
+      if (t.isGk) {
+        t.curX = isHomeTeam ? 6 : 94;
+        t.curY = clamp(50 + (centerY - 50) * 0.15, 43, 57);
+      } else {
+        const role = getPitchTokenRole(t);
+        const shiftFactor = role === 'CB' ? 0.35 : (role === 'DM' || role === 'SB' ? 0.48 : 0.60);
+        t.curX = clamp(t.baseX + ratio * 26 * shiftFactor, 12, 88);
+        t.curY = clamp(50 + (t.baseY - 50) * 0.88 + (centerY - 50) * 0.18, 10, 90);
+      }
+      if (t.el) {
+        const rc = toRenderedPitchCoord(t.curX, t.curY);
+        t.el.style.left = `${rc.x}%`;
+        t.el.style.top = `${rc.y}%`;
+      }
+    });
+  };
+
+  shiftTeam(matchLiveState.homeBaseTokens, true);
+  shiftTeam(matchLiveState.awayBaseTokens, false);
+
+  const prevBallX = typeof matchLiveState.lastBallX === 'number' ? matchLiveState.lastBallX : 50;
+  const prevBallY = typeof matchLiveState.lastBallY === 'number' ? matchLiveState.lastBallY : 50;
+  matchLiveState.lastBallX = centerX;
+  matchLiveState.lastBallY = centerY;
+
+  const ballEl = typeof document !== 'undefined' ? document.getElementById('match-pitch-ball') : null;
+  if (ballEl) {
+    const bc = toRenderedPitchCoord(centerX, centerY);
+    ballEl.style.left = `${bc.x}%`;
+    ballEl.style.top = `${bc.y}%`;
+  }
+  const svgEl = typeof document !== 'undefined' ? document.getElementById('match-pitch-svg') : null;
+  if (svgEl) svgEl.innerHTML = '';
+
+  syncMatchPitch3dFrame({
+    fromX: prevBallX,
+    fromY: prevBallY,
+    arcHeight: 0.08,
+    durationMs: Math.max(320, Math.round((stepDurMs || 380) * 0.95)),
+    showTrail: false,
+    cameraMode: 'ambient'
+  });
+}
+
+/**
+ * 台本ベースのハイライトシーンを単一 rAF クロックで等速（倍速係数連動）再生する
+ */
+function playHighlightScriptPlayer(ev, onComplete) {
+  stopHighlightScriptPlayer();
+  if (!ev) {
+    if (typeof onComplete === 'function') onComplete();
+    return;
+  }
+
+  const script = buildHighlightScript(ev, {
+    homeTokens: matchLiveState.homeBaseTokens,
+    awayTokens: matchLiveState.awayBaseTokens,
+    homeClub: matchLiveState.matchData && matchLiveState.matchData.homeClub,
+    awayClub: matchLiveState.matchData && matchLiveState.matchData.awayClub
+  });
+
+  matchLiveState.highlightActive = true;
+  matchLiveState.highlightScript = script;
+
+  const playMatchSfx = (key, opts) => {
+    if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.playSfx === 'function') {
+      SoundEngine.playSfx(key, opts);
+    }
+  };
+
+  const mdNow = matchLiveState.matchData;
+  const isHomeGoal = ev.side === 'home';
+  const isPlayerGoal = Boolean(
+    (isHomeGoal && mdNow?.homeClub?.isPlayer)
+    || (!isHomeGoal && mdNow?.awayClub?.isPlayer)
+  );
+  const firedCueIdx = new Set();
+  let sceneT = 0;
+  let lastTs = 0;
+  let handoffToGoalCard = false;
+
+  const renderFrameAt = (t) => {
+    const frame = evaluateHighlightScriptAt(script, t);
+    applyHighlightFrameTo2dDom(frame);
+    if (matchLiveState.pitchViewMode === '3d'
+      && typeof Stadium3DViewer !== 'undefined'
+      && Stadium3DViewer
+      && typeof Stadium3DViewer.applyMatchScriptFrame === 'function') {
+      const to3dList = (list) => (list || []).map((p) => {
+        const rc = toRenderedPitchCoord(p.x, p.y);
+        const swapped = isMatchSidesSwapped();
+        return {
+          ...p,
+          x: rc.x,
+          y: rc.y,
+          vx: swapped ? -p.vx : p.vx,
+          vy: swapped ? -p.vy : p.vy
+        };
+      });
+      const bSwapped = isMatchSidesSwapped();
+      const bX = bSwapped ? (100 - frame.ball.x) : frame.ball.x;
+      const bY = bSwapped ? (100 - frame.ball.y) : frame.ball.y;
+      const tf = frame.ball.trailFrom
+        ? [bSwapped ? (100 - frame.ball.trailFrom[0]) : frame.ball.trailFrom[0], bSwapped ? (100 - frame.ball.trailFrom[1]) : frame.ball.trailFrom[1]]
+        : null;
+      const tt = frame.ball.trailTo
+        ? [bSwapped ? (100 - frame.ball.trailTo[0]) : frame.ball.trailTo[0], bSwapped ? (100 - frame.ball.trailTo[1]) : frame.ball.trailTo[1]]
+        : null;
+      const camFocusX = bSwapped ? (100 - frame.camera.focusX) : frame.camera.focusX;
+      const camFocusY = bSwapped ? (100 - frame.camera.focusY) : frame.camera.focusY;
+      Stadium3DViewer.applyMatchScriptFrame({
+        homePlayers: to3dList(frame.homePlayers),
+        awayPlayers: to3dList(frame.awayPlayers),
+        ball: {
+          ...frame.ball,
+          x: bX,
+          y: bY,
+          vx: bSwapped ? -frame.ball.vx : frame.ball.vx,
+          vy: bSwapped ? -frame.ball.vy : frame.ball.vy,
+          trailFrom: tf,
+          trailTo: tt
+        },
+        camera: {
+          mode: frame.camera.mode,
+          focusX: camFocusX,
+          focusY: camFocusY
+        }
+      });
+    }
+    matchLiveState.lastBallX = clamp(frame.ball.x, 2, 98);
+    matchLiveState.lastBallY = clamp(frame.ball.y, 4, 96);
+  };
+
+  const processCues = (curT) => {
+    for (let i = 0; i < script.cues.length; i++) {
+      if (firedCueIdx.has(i)) continue;
+      const cue = script.cues[i];
+      if (curT < cue.t) continue;
+      firedCueIdx.add(i);
+
+      if (cue.type === 'kick') {
+        playMatchSfx('sfx_kick', { volumeScale: cue.vol || 0.7 });
+      } else if (cue.type === 'goal_impact') {
+        if (ev.side === 'home') {
+          matchLiveState.liveHomeScore += 1;
+          matchLiveState.liveHomeShots += 1;
+          matchLiveState.liveHomeOnTarget += 1;
+        } else {
+          matchLiveState.liveAwayScore += 1;
+          matchLiveState.liveAwayShots += 1;
+          matchLiveState.liveAwayOnTarget += 1;
+        }
+        const shEl = document.getElementById('match-live-score-home');
+        const saEl = document.getElementById('match-live-score-away');
+        if (shEl) shEl.textContent = matchLiveState.liveHomeScore;
+        if (saEl) saEl.textContent = matchLiveState.liveAwayScore;
+        if (typeof updateMatchLiveScoreboardBanner === 'function') updateMatchLiveScoreboardBanner();
+        appendLiveCommentary(`${ev.minute}'`, ev.text, 'ev-goal');
+
+        const pitchGoalEl = document.getElementById('match-2d-pitch');
+        if (pitchGoalEl) {
+          const visualRightGoal = isHomeGoal !== isMatchSidesSwapped();
+          const netTarget = pitchGoalEl.querySelector(visualRightGoal ? '.pitch-goal-net.right' : '.pitch-goal-net.left');
+          if (netTarget) {
+            netTarget.classList.remove('is-net-hit');
+            void netTarget.offsetWidth;
+            netTarget.classList.add('is-net-hit');
+          }
+        }
+        if (matchLiveState.pitchViewMode === '3d'
+          && typeof Stadium3DViewer !== 'undefined'
+          && Stadium3DViewer
+          && typeof Stadium3DViewer.triggerMatchGoalFx === 'function') {
+          const gp = cue.pitchPos || { x: isHomeGoal ? 100.5 : -0.5, y: 50 };
+          const bSwapped = isMatchSidesSwapped();
+          Stadium3DViewer.triggerMatchGoalFx(
+            bSwapped ? (100 - gp.x) : gp.x,
+            bSwapped ? (100 - gp.y) : gp.y,
+            ev.side
+          );
+        }
+        if (isPlayerGoal) {
+          playMatchSfx('sfx_goal_cheer', { delayMs: 20, volumeScale: isHomeGoal ? 1.15 : 0.9 });
+          if (ev.isDramaticFullscreen && isHomeGoal) {
+            playMatchSfx('sfx_applause', { delayMs: 320, volumeScale: 0.72 });
+          }
+        } else {
+          playMatchSfx('sfx_crowd_groan', { delayMs: 30, volumeScale: isHomeGoal ? 0.85 : 1.0 });
+          if (isHomeGoal) {
+            playMatchSfx('sfx_applause', { delayMs: 140, volumeScale: 0.35 });
+          }
+        }
+      } else if (cue.type === 'save_impact') {
+        if (ev.side === 'home') {
+          matchLiveState.liveHomeShots += 1;
+          matchLiveState.liveHomeOnTarget += 1;
+        } else {
+          matchLiveState.liveAwayShots += 1;
+          matchLiveState.liveAwayOnTarget += 1;
+        }
+        appendLiveCommentary(`${ev.minute}'`, ev.text, 'ev-save');
+        playMatchSfx('sfx_applause', { delayMs: 40, volumeScale: 0.72 });
+      } else if (cue.type === 'shot_miss') {
+        if (ev.side === 'home') matchLiveState.liveHomeShots += 1;
+        else matchLiveState.liveAwayShots += 1;
+        appendLiveCommentary(`${ev.minute}'`, ev.text, '');
+        playMatchSfx('sfx_crowd_groan', { delayMs: 50, volumeScale: 0.55 });
+      } else if (cue.type === 'show_goal_card') {
+        handoffToGoalCard = true;
+      }
+    }
+  };
+
+  const stepRaf = (ts) => {
+    if (!matchLiveState.highlightActive || matchLiveState.highlightScript !== script) return;
+    if (!['FIRST_HALF', 'SECOND_HALF', 'EXTRA_FIRST_HALF', 'EXTRA_SECOND_HALF'].includes(matchLiveState.status)) {
+      stopHighlightScriptPlayer();
+      return;
+    }
+    const rawDt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
+    lastTs = ts;
+    const sp = matchLiveState.speed === 4 ? 4 : (matchLiveState.speed === 2 ? 2 : 1);
+    const speedMult = sp === 4 ? 2.1 : (sp === 2 ? 1.55 : 1.0);
+    sceneT += rawDt * speedMult;
+
+    renderFrameAt(sceneT);
+    processCues(sceneT);
+
+    if (handoffToGoalCard) {
+      matchLiveState.highlightRafId = null;
+      matchLiveState.highlightActive = false;
+      matchLiveState.highlightScript = null;
+      presentMatchGoalSequence(ev);
+      return;
+    }
+
+    if (sceneT >= script.durationSec) {
+      matchLiveState.highlightRafId = null;
+      matchLiveState.highlightActive = false;
+      matchLiveState.highlightScript = null;
+      triggerMatchSceneFade(
+        () => {
+          if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.clearMatchScriptMode === 'function') {
+            Stadium3DViewer.clearMatchScriptMode('ambient');
+          }
+          animateAmbientPitchStep(matchLiveState.minute, 380);
+        },
+        () => {
+          if (typeof onComplete === 'function') onComplete();
+        }
+      );
+      return;
+    }
+
+    matchLiveState.highlightRafId = requestAnimationFrame(stepRaf);
+  };
+
+  // 短フェード（0.25秒）を挟んでシーン開始位置へ切り替え、ワープ感を完全に消す
+  triggerMatchSceneFade(
+    () => {
+      if (!matchLiveState.highlightActive || matchLiveState.highlightScript !== script) return;
+      renderFrameAt(0);
+    },
+    () => {
+      if (!matchLiveState.highlightActive || matchLiveState.highlightScript !== script) return;
+      lastTs = 0;
+      matchLiveState.highlightRafId = requestAnimationFrame(stepRaf);
+    }
+  );
+}
+
 /**
  * 3Dスタジアム試合表示へ現在の22選手・ボール・弾道を同期する
  */
@@ -4591,6 +5854,7 @@ function syncMatchPitch3dFrame(options = {}) {
   const toC = toRenderedPitchCoord(matchLiveState.lastBallX, matchLiveState.lastBallY);
   Stadium3DViewer.updateMatchState({
     immediate: Boolean(options.immediate),
+    cameraMode: options.cameraMode || 'ambient',
     homePlayers: toPayloadList(matchLiveState.homeBaseTokens),
     awayPlayers: toPayloadList(matchLiveState.awayBaseTokens),
     ball: options.ball || {
@@ -5827,8 +7091,11 @@ function finishMatchGoalPresentation() {
     if (saEl) saEl.classList.remove('is-score-bump');
   }
 
-  // 失点側チームのセンターサークルからのキックオフへリセット
+  // 失点側チームのセンターサークルからのキックオフへ短フェードで復帰
   const kickoffSide = matchLiveState.lastGoalSide === 'home' ? 'away' : 'home';
+  if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.clearMatchScriptMode === 'function') {
+    Stadium3DViewer.clearMatchScriptMode('ambient');
+  }
   resetPitchToKickoff(kickoffSide);
 
   if (['FIRST_HALF', 'SECOND_HALF', 'EXTRA_FIRST_HALF', 'EXTRA_SECOND_HALF'].includes(matchLiveState.status)) {
@@ -6360,21 +7627,19 @@ function startMatchLiveTimer() {
     matchLiveState.subStepTimeoutIds = [];
   }
 
-  // 1x: 1500ms/分 (3サブステップ=500ms毎), 2x: 460ms/分 (2サブステップ=230ms毎), 4x: 120ms/分 (1ステップ)
+  // ハイブリッド通常進行速度（1x: 380ms/分, 2x: 200ms/分, 4x: 85ms/分）
   const sp = matchLiveState.speed === 4 ? 4 : (matchLiveState.speed === 2 ? 2 : 1);
-  const baseInterval = sp === 4 ? 120 : (sp === 2 ? 460 : 1500);
-  const subStepCount = sp === 4 ? 1 : (sp === 2 ? 2 : 3);
-  const subStepDur = Math.round(baseInterval / subStepCount);
+  const baseInterval = sp === 4 ? 85 : (sp === 2 ? 200 : 380);
 
-  // 滑らかなCSSトランジション時間をサブステップ間隔に連動
-  const moveDuration = Math.round(subStepDur * 0.92);
+  // 通常時間帯の滑らかな2D陣形スライド用トランジション
+  const moveDuration = Math.round(baseInterval * 0.92);
   const pitchTokens = document.querySelectorAll('.pitch-2d-token');
   pitchTokens.forEach(el => {
-    el.style.transition = `left ${moveDuration}ms cubic-bezier(0.25, 1, 0.5, 1), top ${moveDuration}ms cubic-bezier(0.25, 1, 0.5, 1)`;
+    el.style.transition = `left ${moveDuration}ms ease-out, top ${moveDuration}ms ease-out`;
   });
   const ballEl = document.getElementById('match-pitch-ball');
   if (ballEl) {
-    ballEl.style.transition = `left ${Math.round(moveDuration * 0.85)}ms cubic-bezier(0.22, 1, 0.36, 1), top ${Math.round(moveDuration * 0.85)}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+    ballEl.style.transition = `left ${Math.round(moveDuration * 0.90)}ms ease-out, top ${Math.round(moveDuration * 0.90)}ms ease-out`;
   }
 
   matchLiveState.timerId = setInterval(() => {
@@ -6383,12 +7648,7 @@ function startMatchLiveTimer() {
       matchLiveState.timerId = null;
       return;
     }
-
-    // 前分の残りサブステップがあればクリア
-    if (Array.isArray(matchLiveState.subStepTimeoutIds) && matchLiveState.subStepTimeoutIds.length > 0) {
-      matchLiveState.subStepTimeoutIds.forEach(id => clearTimeout(id));
-      matchLiveState.subStepTimeoutIds = [];
-    }
+    if (matchLiveState.highlightActive || matchLiveState.goalFreezeActive) return;
 
     matchLiveState.minute += 1;
     const min = matchLiveState.minute;
@@ -6397,20 +7657,6 @@ function startMatchLiveTimer() {
     if (clockEl) clockEl.textContent = `${String(min).padStart(2, '0')}'`;
 
     const ev = matchLiveState.timelineByMinute[min] || null;
-    if (!ev || ev.type !== 'goal') {
-      animatePitchStep(min, ev, { isSubStep: false, stepDurMs: subStepDur });
-      // イベントがない通常分では、1分の中でさらに細かなドリブル・パス・オフザボール移動を連続実行
-      if (!ev && subStepCount > 1) {
-        for (let s = 1; s < subStepCount; s++) {
-          const sid = setTimeout(() => {
-            if (!['FIRST_HALF', 'SECOND_HALF', 'EXTRA_FIRST_HALF', 'EXTRA_SECOND_HALF'].includes(matchLiveState.status)) return;
-            if (matchLiveState.goalFreezeActive) return;
-            animatePitchStep(min, null, { isSubStep: true, stepDurMs: subStepDur });
-          }, s * subStepDur);
-          matchLiveState.subStepTimeoutIds.push(sid);
-        }
-      }
-    }
     updateMatchMomentumBar(min);
 
     const isHighSpeed = (matchLiveState.speed || 1) >= 4;
@@ -6419,50 +7665,38 @@ function startMatchLiveTimer() {
         SoundEngine.playSfx(key, opts);
       }
     };
-    const mdNow = matchLiveState.matchData;
+
+    const hlSet = matchLiveState.highlightMinuteSet;
+    const shouldPlayHighlight = Boolean(
+      ev && (
+        ev.type === 'goal'
+        || (!isHighSpeed && (ev.type === 'save' || ev.type === 'shot') && hlSet && hlSet.has(min))
+      )
+    );
+
+    if (shouldPlayHighlight) {
+      // 時計を止めて台本ベースのハイライトシーンを等速再生
+      clearInterval(matchLiveState.timerId);
+      matchLiveState.timerId = null;
+      playHighlightScriptPlayer(ev, () => {
+        if (['FIRST_HALF', 'SECOND_HALF', 'EXTRA_FIRST_HALF', 'EXTRA_SECOND_HALF'].includes(matchLiveState.status)
+          && !matchLiveState.goalFreezeActive) {
+          startMatchLiveTimer();
+        }
+      });
+      return;
+    }
+
+    if (ev && (ev.type === 'sub' || ev.type === 'red')) {
+      // 交代・退場はトークン状態とミニバナーのみ即反映
+      animatePitchStep(min, ev, { isSubStep: false, stepDurMs: baseInterval });
+    } else {
+      // 通常分およびログ流しイベント：引きカメラのゆったりしたアンビエント陣形押し引き
+      animateAmbientPitchStep(min, baseInterval);
+    }
 
     if (ev) {
-      if (ev.type === 'goal') {
-        if (ev.side === 'home') {
-          matchLiveState.liveHomeScore += 1;
-          matchLiveState.liveHomeShots += 1;
-          matchLiveState.liveHomeOnTarget += 1;
-        } else {
-          matchLiveState.liveAwayScore += 1;
-          matchLiveState.liveAwayShots += 1;
-          matchLiveState.liveAwayOnTarget += 1;
-        }
-        const isHomeGoal = ev.side === 'home';
-        const isPlayerGoal = Boolean(
-          (isHomeGoal && mdNow?.homeClub?.isPlayer)
-          || (!isHomeGoal && mdNow?.awayClub?.isPlayer)
-        );
-        // 1. 時計を止め、展開→ラストパス/クロス→フィニッシュの多段階ゴールシーケンスを再生
-        clearInterval(matchLiveState.timerId);
-        matchLiveState.timerId = null;
-
-        playGoalSequenceOnPitch(min, ev, () => {
-          const shEl = document.getElementById('match-live-score-home');
-          const saEl = document.getElementById('match-live-score-away');
-          if (shEl) shEl.textContent = matchLiveState.liveHomeScore;
-          if (saEl) saEl.textContent = matchLiveState.liveAwayScore;
-          if (typeof updateMatchLiveScoreboardBanner === 'function') updateMatchLiveScoreboardBanner();
-          appendLiveCommentary(`${min}'`, ev.text, 'ev-goal');
-          if (isPlayerGoal) {
-            playMatchSfx('sfx_goal_cheer', { delayMs: 20, volumeScale: isHomeGoal ? 1.15 : 0.9 });
-            if (ev.isDramaticFullscreen && isHomeGoal) {
-              playMatchSfx('sfx_applause', { delayMs: 320, volumeScale: 0.72 });
-            }
-          } else {
-            playMatchSfx('sfx_crowd_groan', { delayMs: 30, volumeScale: isHomeGoal ? 0.85 : 1.0 });
-            if (isHomeGoal) {
-              playMatchSfx('sfx_applause', { delayMs: 140, volumeScale: 0.35 });
-            }
-          }
-          presentMatchGoalSequence(ev);
-        });
-        return;
-      } else if (ev.type === 'save') {
+      if (ev.type === 'save') {
         if (ev.side === 'home') {
           matchLiveState.liveHomeShots += 1;
           matchLiveState.liveHomeOnTarget += 1;
@@ -8423,6 +9657,7 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
   const { byMinute, highlights } = buildLiveMatchTimeline(matchData, matchLiveState.homeScorers, matchLiveState.awayScorers);
   matchLiveState.timelineByMinute = byMinute;
   matchLiveState.allHighlights = highlights;
+  matchLiveState.highlightMinuteSet = selectHighlightMinutesForMatch(byMinute);
   matchLiveState.momentumBuckets = buildMatchMomentumBuckets(matchData, byMinute);
   matchLiveState.momentumGoals = collectMomentumGoalEvents(matchData, byMinute);
   matchData.momentumBuckets = matchLiveState.momentumBuckets;
@@ -8578,7 +9813,9 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
         document.querySelectorAll('#match-event-modal .btn-speed').forEach(b => {
           b.classList.toggle('active', Number(b.dataset.speed) === sp);
         });
-        if (['FIRST_HALF', 'SECOND_HALF', 'EXTRA_FIRST_HALF', 'EXTRA_SECOND_HALF'].includes(matchLiveState.status) && !matchLiveState.goalFreezeActive) {
+        if (['FIRST_HALF', 'SECOND_HALF', 'EXTRA_FIRST_HALF', 'EXTRA_SECOND_HALF'].includes(matchLiveState.status)
+          && !matchLiveState.goalFreezeActive
+          && !matchLiveState.highlightActive) {
           startMatchLiveTimer();
         }
       });
