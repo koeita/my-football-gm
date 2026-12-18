@@ -38794,3 +38794,39 @@ body::-webkit-scrollbar,
 #btn-panel-quick-result:hover {
   transform: none !important;
 }
+
+/* ==========================================================================
+   新規キャリア開始モーダル（#intro-modal-overlay）スワイプ時の横ズレ防止
+   ========================================================================== */
+.modal-overlay {
+  overflow-x: hidden !important;
+}
+
+#intro-modal-overlay {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+#intro-modal-overlay .intro-modal-card {
+  max-width: min(480px, 100%) !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+
+#intro-modal-overlay .intro-slider-body,
+#intro-modal-overlay .intro-single-card-container,
+#intro-modal-overlay .intro-single-card {
+  overflow-x: hidden !important;
+  overscroll-behavior-x: none !important;
+  touch-action: pan-y !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+@media (max-width: 768px) {
+  #intro-modal-overlay .intro-modal-card {
+    width: 100% !important;
+    max-width: min(480px, 100%) !important;
+    margin: 0 auto !important;
+  }
+}

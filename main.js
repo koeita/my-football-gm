@@ -49997,11 +49997,268 @@ function initMobileSubtabSwipeGestures() {
   document.addEventListener('touchcancel', cancelSubtabSwipe, { passive: true });
 }
 
+/* ==========================================================================
+   全モーダル内の左右スワイプによるタブ切り替え制御
+   ========================================================================== */
+function initMobileModalTabSwipeGestures() {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  if (window._mobileModalTabSwipeGesturesBound) return;
+  window._mobileModalTabSwipeGesturesBound = true;
+
+  // 新規キャリア開始モーダルはカード上の左右スワイプがクラブ切替に割り当て済みのため除外
+  const EXCLUDED_MODAL_IDS = new Set(['intro-modal-overlay']);
+
+  const MODAL_TAB_BAR_SELECTORS = [
+    '.profile-subnav-bar',
+    '.commercial-subnav',
+    '.sponsor-slot-tabs',
+    '.gm-prop-mode-tabs',
+    '.settlement-tab-bar',
+    '.summary-subnav-bar',
+    '.records-subnav-bar',
+    '[role="tablist"]'
+  ];
+
+  const MODAL_TAB_BAR_COMBINED = MODAL_TAB_BAR_SELECTORS.join(', ');
+
+  let startX = 0;
+  let startY = 0;
+  let startTime = 0;
+  let trackingOverlay = null;
+  let horizScrollEl = null;
+  let startScrollLeft = 0;
+  let startMaxScrollLeft = 0;
+  let isTracking = false;
+
+  function isElementVisible(el) {
+    if (!el) return false;
+    if (el.classList && (el.classList.contains('hidden') || el.classList.contains('is-hidden'))) return false;
+    if (typeof window.getComputedStyle === 'function') {
+      const st = window.getComputedStyle(el);
+      if (st && (st.display === 'none' || st.visibility === 'hidden')) return false;
+    }
+    return true;
+  }
+
+  function getTopmostOpenModalOverlay() {
+    const overlays = Array.from(document.querySelectorAll('.modal-overlay:not(.hidden)'));
+    if (overlays.length === 0) return null;
+    let best = null;
+    let bestZ = -Infinity;
+    for (const ov of overlays) {
+      if (!isElementVisible(ov)) continue;
+      let z = 0;
+      if (typeof window.getComputedStyle === 'function') {
+        const parsed = parseInt(window.getComputedStyle(ov).zIndex, 10);
+        if (!Number.isNaN(parsed)) z = parsed;
+      }
+      if (!best || z >= bestZ) {
+        best = ov;
+        bestZ = z;
+      }
+    }
+    return best;
+  }
+
+  function findModalTabButtons(overlay) {
+    if (!overlay || EXCLUDED_MODAL_IDS.has(overlay.id)) return null;
+    for (const barSel of MODAL_TAB_BAR_SELECTORS) {
+      const bars = Array.from(overlay.querySelectorAll(barSel));
+      for (const bar of bars) {
+        if (!isElementVisible(bar)) continue;
+        const rawBtns = Array.from(bar.querySelectorAll(
+          '[role="tab"], .profile-tab-btn, .commercial-subtab-btn, .sponsor-slot-tab, .gm-prop-mode-tab, .settlement-tab-btn, .summary-subnav-btn, [data-sponsor-tab], [data-club-tab], [data-profile-tab], [data-commercial-tab], [data-identity-tab], [data-settlement-tab], [data-subnav], [data-prop-mode]'
+        ));
+        const visibleBtns = rawBtns.filter(b => b && !b.disabled && isElementVisible(b));
+        if (visibleBtns.length >= 2) {
+          return { bar, btns: visibleBtns };
+        }
+      }
+    }
+    // フォールバック：ラッパー専用クラスがない動的タブボタン群
+    const looseBtns = Array.from(overlay.querySelectorAll('[data-sponsor-tab], [data-subnav]'))
+      .filter(b => b && !b.disabled && isElementVisible(b));
+    if (looseBtns.length >= 2) {
+      return { bar: looseBtns[0].parentElement || overlay, btns: looseBtns };
+    }
+    return null;
+  }
+
+  function isTabButtonActive(btn) {
+    if (!btn) return false;
+    return Boolean(
+      (btn.classList && (btn.classList.contains('active') || btn.classList.contains('is-active')))
+      || (typeof btn.getAttribute === 'function' && btn.getAttribute('aria-selected') === 'true')
+    );
+  }
+
+  function getHorizontallyScrollableAncestor(target, boundaryEl) {
+    let el = target;
+    while (el && el !== boundaryEl && el !== document.body) {
+      if (el.scrollWidth > el.clientWidth + 2) {
+        const style = typeof window.getComputedStyle === 'function' ? window.getComputedStyle(el) : null;
+        const ox = style ? style.overflowX : '';
+        if (ox === 'auto' || ox === 'scroll') {
+          return el;
+        }
+      }
+      el = el.parentElement;
+    }
+    return null;
+  }
+
+  function applyModalTabEnterAnimation(overlay, direction) {
+    if (!overlay) return;
+    const bodyEl = overlay.querySelector(
+      '.summary-tab-pane:not(.hidden), .club-detail-body, .profile-modal-body, .modal-body, .info-popup-body, .settlement-tab-panel:not(.hidden)'
+    );
+    if (!bodyEl) return;
+    if (bodyEl.scrollTop > 0) {
+      bodyEl.scrollTop = 0;
+    }
+    const cls = direction > 0 ? 'is-subtab-enter-next' : 'is-subtab-enter-prev';
+    bodyEl.classList.remove('is-subtab-enter-next', 'is-subtab-enter-prev');
+    void bodyEl.offsetWidth;
+    bodyEl.classList.add(cls);
+    if (bodyEl._modalTabAnimTimer) clearTimeout(bodyEl._modalTabAnimTimer);
+    bodyEl._modalTabAnimTimer = setTimeout(() => {
+      bodyEl.classList.remove('is-subtab-enter-next', 'is-subtab-enter-prev');
+      bodyEl._modalTabAnimTimer = null;
+    }, 200);
+  }
+
+  function cancelModalTabSwipe() {
+    isTracking = false;
+    trackingOverlay = null;
+    horizScrollEl = null;
+    startScrollLeft = 0;
+    startMaxScrollLeft = 0;
+  }
+
+  document.addEventListener('touchstart', (e) => {
+    cancelModalTabSwipe();
+    if (!e.touches || e.touches.length !== 1) return;
+
+    const overlay = getTopmostOpenModalOverlay();
+    if (!overlay || EXCLUDED_MODAL_IDS.has(overlay.id)) return;
+    if (overlay.classList.contains('is-bottomsheet-dragging') || overlay.classList.contains('is-bottomsheet-closing')) return;
+
+    const rawTarget = e.target;
+    const target = (rawTarget && rawTarget.nodeType === 3) ? rawTarget.parentElement : rawTarget;
+    if (!target || !target.closest) return;
+    if (!overlay.contains(target)) return;
+
+    // 入力欄・スライダー・タブバー自体の横スクロール操作との干渉を防止
+    if (target.closest('input, select, textarea, [role="slider"], .commercial-price-range, .finance-range-slider')) return;
+    if (target.closest(MODAL_TAB_BAR_COMBINED)) return;
+
+    const tabInfo = findModalTabButtons(overlay);
+    if (!tabInfo) return;
+
+    const modalCard = overlay.querySelector('.modal-card') || overlay;
+    horizScrollEl = getHorizontallyScrollableAncestor(target, modalCard);
+    startScrollLeft = horizScrollEl ? horizScrollEl.scrollLeft : 0;
+    startMaxScrollLeft = horizScrollEl ? Math.max(0, horizScrollEl.scrollWidth - horizScrollEl.clientWidth) : 0;
+
+    const touch = e.touches[0];
+    startX = touch.clientX;
+    startY = touch.clientY;
+    startTime = Date.now();
+    trackingOverlay = overlay;
+    isTracking = true;
+  }, { passive: true });
+
+  document.addEventListener('touchmove', (e) => {
+    if (!isTracking || !trackingOverlay || !e.touches || e.touches.length !== 1) return;
+    if (trackingOverlay.classList.contains('hidden')
+      || trackingOverlay.classList.contains('is-bottomsheet-dragging')
+      || trackingOverlay.classList.contains('is-bottomsheet-closing')) {
+      cancelModalTabSwipe();
+      return;
+    }
+    const touch = e.touches[0];
+    const absDx = Math.abs(touch.clientX - startX);
+    const absDy = Math.abs(touch.clientY - startY);
+    if (absDy > 14 && absDy > absDx * 1.1) {
+      cancelModalTabSwipe();
+    }
+  }, { passive: true });
+
+  document.addEventListener('touchend', (e) => {
+    if (!isTracking || !trackingOverlay || !e.changedTouches || e.changedTouches.length === 0) {
+      cancelModalTabSwipe();
+      return;
+    }
+    const overlay = trackingOverlay;
+    const scrollerEl = horizScrollEl;
+    const initScrollLeft = startScrollLeft;
+    const initMaxScrollLeft = startMaxScrollLeft;
+    cancelModalTabSwipe();
+
+    if (overlay.classList.contains('hidden')
+      || overlay.classList.contains('is-bottomsheet-dragging')
+      || overlay.classList.contains('is-bottomsheet-closing')) return;
+    if (getTopmostOpenModalOverlay() !== overlay) return;
+
+    const touch = e.changedTouches[0];
+    const dx = touch.clientX - startX;
+    const dy = touch.clientY - startY;
+    const elapsed = Math.max(1, Date.now() - startTime);
+
+    if (elapsed > 800) return;
+    if (Math.abs(dx) < 56) return;
+    if (Math.abs(dx) <= Math.abs(dy) * 1.6) return;
+
+    const direction = dx < 0 ? 1 : -1;
+    if (scrollerEl) {
+      const EDGE_TOLERANCE = 4;
+      const curScrollLeft = scrollerEl.scrollLeft;
+      const curMaxScrollLeft = Math.max(0, scrollerEl.scrollWidth - scrollerEl.clientWidth);
+      if (direction > 0) {
+        const wasAtRightEdge = initMaxScrollLeft <= EDGE_TOLERANCE || initScrollLeft >= initMaxScrollLeft - EDGE_TOLERANCE;
+        const isAtRightEdge = curMaxScrollLeft <= EDGE_TOLERANCE || curScrollLeft >= curMaxScrollLeft - EDGE_TOLERANCE;
+        if (!wasAtRightEdge || !isAtRightEdge) return;
+      } else {
+        const wasAtLeftEdge = initScrollLeft <= EDGE_TOLERANCE;
+        const isAtLeftEdge = curScrollLeft <= EDGE_TOLERANCE;
+        if (!wasAtLeftEdge || !isAtLeftEdge) return;
+      }
+    }
+
+    const tabInfo = findModalTabButtons(overlay);
+    if (!tabInfo) return;
+
+    const { btns } = tabInfo;
+    const curIdx = btns.findIndex(isTabButtonActive);
+    if (curIdx < 0) return;
+
+    const nextIdx = curIdx + direction;
+    if (nextIdx < 0 || nextIdx >= btns.length) return;
+
+    const nextBtn = btns[nextIdx];
+    if (typeof nextBtn.click === 'function') {
+      nextBtn.click();
+    }
+    if (typeof nextBtn.scrollIntoView === 'function') {
+      try {
+        nextBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      } catch (_) {}
+    }
+    applyModalTabEnterAnimation(overlay, direction);
+  }, { passive: true });
+
+  document.addEventListener('touchcancel', cancelModalTabSwipe, { passive: true });
+}
+
 if (typeof document !== 'undefined') {
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initMobileSubtabSwipeGestures);
-  } else {
+  const initAllSwipeGestures = () => {
     initMobileSubtabSwipeGestures();
+    initMobileModalTabSwipeGestures();
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initAllSwipeGestures);
+  } else {
+    initAllSwipeGestures();
   }
 }
 
