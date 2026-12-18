@@ -16817,7 +16817,7 @@ function renderRoster() {
         <td class="col-name">
           <div class="roster-name-main">
             <button type="button" class="player-name-link clickable-player-name" data-profile-id="${p.id}" title="クリックで選手詳細プロフィールを表示">
-              <span class="roster-avatar-wrap">${getPlayerAvatarHtml(p, playerClub, 'avatar-sm table-avatar')}${injuryOverlayHtml}${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(p) : ''}</span><span class="roster-name-meta-row"><span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span>${hgTag}${u21Tag}</span> <span class="player-name-text">${p.name}</span>
+              <span class="roster-avatar-wrap">${getPlayerAvatarHtml(p, playerClub, 'avatar-sm table-avatar')}${injuryOverlayHtml}</span><span class="roster-name-meta-row">${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(p) : ''}<span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span>${hgTag}${u21Tag}</span> <span class="player-name-text">${p.name}</span>
             </button>
             <span class="roster-name-badges">${fitBadge}${trainingBadge}${injuryBadge}${intlDutyBadge}${refusedBadge}${moraleBadge}${loanInBadge}${loanOutBadge}${listingStatusSlotHtml}${preDepartBadge}</span>
           </div>
@@ -18099,10 +18099,12 @@ function renderMarket() {
       <tr>
         <td class="col-pos">${formatPlayerPositionsHtml(p)}</td>
         <td class="col-name">
-          <button type="button" class="player-name-link clickable-player-name" data-profile-id="${p.id}" title="スカウティングレポートを表示">
-            ${getPlayerAvatarHtml(p, c, 'avatar-sm table-avatar')}${p.name}
-          </button>
-          ${preContractBadge}${freeBadge}${euroBadge}${d2Badge}${bargainBadge}${myClubBadge}${failedBadge}
+          <div class="roster-name-main">
+            <button type="button" class="player-name-link clickable-player-name" data-profile-id="${p.id}" title="スカウティングレポートを表示">
+              <span class="roster-avatar-wrap">${getPlayerAvatarHtml(p, c, 'avatar-sm table-avatar')}</span><span class="roster-name-meta-row">${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(p) : ''}${!p.isFreeAgent ? `<span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span>` : ''}</span> <span class="player-name-text">${p.name}</span>
+            </button>
+            <span class="roster-name-badges">${preContractBadge}${freeBadge}${euroBadge}${d2Badge}${bargainBadge}${myClubBadge}${failedBadge}</span>
+          </div>
         </td>
         <td class="col-team" title="${c.name}"><span class="team-cell-wrap ${!p.isFreeAgent ? 'club-link-trigger' : ''}" ${!p.isFreeAgent ? `data-open-club-id="${c.id || ''}" data-open-club-name="${c.name}"` : ''}>${getClubEmblemSvg(c, 18, 'market-club-emblem')}<span class="team-name-text">${c.name}</span></span></td>
         <td class="col-num">${p.age}歳</td>
@@ -24037,7 +24039,7 @@ function renderClubDetailTabContent() {
           <td class="col-name">
             <div class="roster-name-main">
               <button type="button" class="player-name-link clickable-player-name" data-cd-player-id="${p.id}">
-                <span class="roster-avatar-wrap">${avatarHtml}</span><span class="roster-name-meta-row"><span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span></span> <span class="player-name-text">${p.name}</span>
+                <span class="roster-avatar-wrap">${avatarHtml}</span><span class="roster-name-meta-row">${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(p) : ''}<span class="mono text-muted roster-squad-num">#${p.squadNumber || '-'}</span></span> <span class="player-name-text">${p.name}</span>
               </button>
             </div>
           </td>
