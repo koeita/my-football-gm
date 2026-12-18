@@ -6185,7 +6185,7 @@ function startMatchLiveTimer() {
       }
     }
 
-    // ★ 前半45分到達時：環境設定「ハーフタイム自動進行」がONなら自動で後半開始、OFFなら一時停止
+    // 前半45分到達時：環境設定「ハーフタイム自動進行」がONなら自動で後半開始、OFFなら一時停止
     if (min >= 45 && matchLiveState.status === 'FIRST_HALF') {
       clearInterval(matchLiveState.timerId);
       matchLiveState.timerId = null;
@@ -6220,7 +6220,7 @@ function startMatchLiveTimer() {
       return;
     }
 
-    // ★ 後半90分到達時：延長戦 / 即PK / FULLTIME の分岐
+    // 後半90分到達時：延長戦 / 即PK / FULLTIME の分岐
     if (min >= 90 && matchLiveState.status === 'SECOND_HALF') {
       clearInterval(matchLiveState.timerId);
       updateMatchMomentumBar(90);
@@ -6290,7 +6290,7 @@ function startMatchLiveTimer() {
       return;
     }
 
-    // ★ 延長前半105分到達時：延長ハーフタイム
+    // 延長前半105分到達時：延長ハーフタイム
     if (min >= 105 && matchLiveState.status === 'EXTRA_FIRST_HALF') {
       clearInterval(matchLiveState.timerId);
       updateMatchMomentumBar(105);
@@ -6324,7 +6324,7 @@ function startMatchLiveTimer() {
       return;
     }
 
-    // ★ 延長後半120分到達時：PK戦または試合終了 (AET)
+    // 延長後半120分到達時：PK戦または試合終了 (AET)
     if (min >= 120 && matchLiveState.status === 'EXTRA_SECOND_HALF') {
       clearInterval(matchLiveState.timerId);
       updateMatchMomentumBar(120);
