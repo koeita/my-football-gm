@@ -19198,7 +19198,7 @@ function renderGmDuties() {
       level: 'critical',
       badge: '重要',
       title: `監督契約満了：${playerClub.manager.name}監督の進退`,
-      desc: '契約が満了しています。続投（契約延長）または新監督への交代を選択してください',
+      desc: '契約満了：続投（契約延長）または新監督へ交代',
       warningText: '決定するまで日程を進行できません',
       action: 'open-manager-renewal-decision'
     });
@@ -19214,7 +19214,7 @@ function renderGmDuties() {
       level: 'critical',
       badge: '重要',
       title: summaryTitle,
-      desc: '契約が満了したコーチの更新・退任・交代を選択してください',
+      desc: '契約満了コーチあり（更新・退任・交代）',
       warningText: '決定するまで日程を進行できません',
       action: 'open-coach-renewal-decision'
     });
@@ -36553,7 +36553,7 @@ function evaluateManagerTacticalProposal(club, targetFormation, targetTactic, co
       tacChanged: false,
       likelihoodTone: 'mid',
       likelihoodLabel: '変更なし',
-      summaryText: '現在とは異なるフォーメーションまたは戦術を選んでください。',
+      summaryText: '現在の布陣・戦術と同一です',
       reasonText: '現在の布陣・戦術から変更がありません。'
     };
   }
@@ -36947,7 +36947,7 @@ function submitGmTacticalProposal(formationOverride = null, tacticOverride = nul
 
   const evalRes = evaluateManagerTacticalProposal(club, nextForm, nextTac, { stance });
   if (evalRes.decision === 'noop') {
-    if (typeof showToast === 'function') showToast('現在とは異なる陣形または戦術を選択してください。', 'warning');
+    if (typeof showToast === 'function') showToast('現在の陣形・戦術と同一です', 'warning');
     return evalRes;
   }
 

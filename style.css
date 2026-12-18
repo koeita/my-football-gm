@@ -38566,3 +38566,231 @@ body::-webkit-scrollbar,
 .badge-market-closed {
   color: var(--text-muted) !important;
 }
+
+/* ==========================================================================
+   DESIGN.md ルール 3.1 / 3.3 / 3.6 準拠：リスト項目の脱カード化（バッチ2）
+   ========================================================================== */
+/* 1. 監督・指導陣タブ：現監督ブロック */
+.manager-current-card {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-left: 3px solid var(--accent-green) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 12px 10px !important;
+}
+
+/* 2. 日程・結果リスト：各試合行をフラットリスト化 */
+.schedule-month-badge {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  font-weight: 700;
+}
+
+.schedule-fixture-card {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-left: 3px solid transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.schedule-fixture-card:last-child {
+  border-bottom: none !important;
+}
+
+.schedule-fixture-card.fixture-played:hover {
+  background: rgba(255, 255, 255, 0.03) !important;
+  border-color: transparent !important;
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.schedule-fixture-card.fixture-next {
+  background: rgba(46, 204, 113, 0.07) !important;
+  border-left: 3px solid var(--accent-green) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.match-card {
+  background-color: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-left: 3px solid transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.match-card:last-child {
+  border-bottom: none !important;
+}
+
+.match-card.player-match {
+  background-color: rgba(46, 204, 113, 0.06) !important;
+  border-left: 3px solid var(--accent-green) !important;
+}
+
+/* 3. 選手プロフィール：負傷情報・ポジション適性行 */
+.profile-injury-card {
+  border: none !important;
+  border-left: 3px solid var(--danger-red) !important;
+  border-radius: 0 !important;
+  background: rgba(231, 76, 60, 0.08) !important;
+  box-shadow: none !important;
+}
+
+.profile-injury-card.is-minor {
+  border-left-color: var(--accent-gold) !important;
+  background: rgba(243, 156, 18, 0.08) !important;
+}
+
+.profile-injury-card.is-severe {
+  border-left-color: var(--danger-red) !important;
+  background: rgba(231, 76, 60, 0.14) !important;
+}
+
+.profile-pos-fit-list {
+  gap: 0 !important;
+}
+
+.profile-fit-row {
+  background-color: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-radius: 0 !important;
+  padding: 6px 4px !important;
+}
+
+.profile-fit-row:last-child {
+  border-bottom: none !important;
+}
+
+/* 4. 受信オファー内財務行 */
+.offer-card-finances {
+  background: transparent !important;
+  border: none !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-radius: 0 !important;
+  padding: 8px 2px !important;
+}
+
+/* 5. 試合後サマリー評価点リスト */
+.summary-team-ratings-list {
+  gap: 0 !important;
+}
+
+.summary-rating-row {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-left: 3px solid transparent !important;
+  border-radius: 0 !important;
+  padding: 5px 6px !important;
+}
+
+.summary-rating-row:last-child {
+  border-bottom: none !important;
+}
+
+.summary-rating-row.is-mom-row {
+  background: rgba(243, 156, 18, 0.08) !important;
+  border-left: 3px solid var(--accent-gold) !important;
+}
+
+/* 6. 環境設定モーダル各設定行 */
+.settings-row {
+  background-color: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 0 !important;
+  padding: 10px 4px !important;
+}
+
+.settings-row:last-child {
+  border-bottom: none !important;
+}
+
+/* 7. ハーフタイムモーダル枠（ルール 3.6：控えめな境界と標準モーダル角丸） */
+.halftime-card {
+  background-color: #1a1d20 !important;
+  border: 1px solid var(--border-color) !important;
+  border-radius: var(--radius-modal, 18px) !important;
+}
+
+/* ==========================================================================
+   DESIGN.md ルール 5.2 / 6.2 準拠：グラデーション・発光シャドウ・ホバー浮き撤去（バッチ3）
+   ========================================================================== */
+/* 1. 背景グラデーションの単色フラット化 */
+.btn-tactic.active {
+  background: rgba(46, 204, 113, 0.12) !important;
+}
+
+.office-club-avatar,
+.detail-club-avatar {
+  background: var(--accent-green-dark) !important;
+  box-shadow: none !important;
+}
+
+.btn-halftime-resume,
+.btn-match-finish {
+  background: var(--accent-green) !important;
+  color: #111417 !important;
+  box-shadow: none !important;
+}
+
+.btn-halftime-resume:hover:not(:disabled),
+.btn-match-finish:hover:not(:disabled) {
+  background: var(--accent-green-dark) !important;
+}
+
+.precheck-hero-card {
+  background: #161a1e !important;
+}
+
+#btn-panel-quick-result,
+.btn-precheck-quick {
+  background: var(--bg-surface) !important;
+}
+
+#btn-panel-quick-result:hover:not(:disabled),
+.btn-precheck-quick:hover:not(:disabled) {
+  background: var(--bg-row-hover) !important;
+}
+
+.gm-ceremony-banner,
+.profile-awards-showcase,
+.monthly-mvp-hero {
+  background: rgba(243, 156, 18, 0.08) !important;
+}
+
+.monthly-mvp-hero.is-player-club {
+  background: rgba(46, 204, 113, 0.08) !important;
+}
+
+/* 2. 過度な発光風 box-shadow の撤去 */
+.btn-primary,
+.btn-primary:hover:not(:disabled),
+.pitch-node.fit-main,
+.pitch-node.sub-pos,
+.pitch-node.out-of-pos,
+.match-live-you-tag,
+.staff-candidate-card.selected,
+.btn-offers-toggle.active {
+  box-shadow: none !important;
+}
+
+/* 3. モバイルタップ時の位置ズレ誘発（:hover translateY）の撤去 */
+.btn:hover:not(:disabled),
+.bench-sub-item.pitch-node:hover,
+.btn-advance-large:hover,
+#btn-panel-kickoff:hover,
+.manager-candidate-card:hover,
+.cal-day-cell.has-match:hover,
+.profile-metric-clickable:hover,
+#btn-panel-quick-result:hover {
+  transform: none !important;
+}
