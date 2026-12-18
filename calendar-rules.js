@@ -479,16 +479,30 @@
     const novSat = intlWindows[2].saturdayOffset;
     const marSat = intlWindows[3].saturdayOffset;
 
+    const isEcsPlayer = (playerEuroCompKey === 'conferenceCup');
     // 各ラウンドの理想基準日（すべて代表ウィークとの位置関係・月第n週に基づく）
+    // ECT / EPC: 全8節（9月中旬〜1月末）
+    // ECS (現実のECL準拠): 全6節（10月上旬〜12月中旬の木曜、9月MD1前・1月MD7/8は空き週）
+    const ectEpcLeagueDefs = [
+      { compType: 'euroLeaguePhase', md: 1, cupLeg: null, euroCompKeys: ['championsCup', 'europaCup'], label: `${playerEuroCode} MD1`, targetOff: sepSat + 10, minOff: sepSat + 7, maxOff: octSat - 10, dows: euroLeagueDows },
+      { compType: 'euroLeaguePhase', md: 2, cupLeg: null, euroCompKeys: ['championsCup', 'europaCup'], label: `${playerEuroCode} MD2`, targetOff: octSat - 10, minOff: sepSat + 14, maxOff: octSat - 3, dows: euroLeagueDows },
+      { compType: 'euroLeaguePhase', md: 3, cupLeg: null, euroCompKeys: ['championsCup', 'europaCup'], label: `${playerEuroCode} MD3`, targetOff: octSat + 10, minOff: octSat + 6, maxOff: novSat - 10, dows: euroLeagueDows },
+      { compType: 'euroLeaguePhase', md: 4, cupLeg: null, euroCompKeys: ['championsCup', 'europaCup'], label: `${playerEuroCode} MD4`, targetOff: novSat - 10, minOff: octSat + 13, maxOff: novSat - 3, dows: euroLeagueDows },
+      { compType: 'euroLeaguePhase', md: 5, cupLeg: null, euroCompKeys: ['championsCup', 'europaCup'], label: `${playerEuroCode} MD5`, targetOff: novSat + 10, minOff: novSat + 6, maxOff: boxingOff - 14, dows: euroLeagueDows },
+      { compType: 'euroLeaguePhase', md: 6, cupLeg: null, euroCompKeys: ['championsCup', 'europaCup'], label: `${playerEuroCode} MD6`, targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 12, 10)), minOff: novSat + 13, maxOff: boxingOff - 5, dows: euroLeagueDows },
+      { compType: 'euroLeaguePhase', md: 7, cupLeg: null, euroCompKeys: ['championsCup', 'europaCup'], label: `${playerEuroCode} MD7`, targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 1, 21)), minOff: newYearOff + 14, maxOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 1, 25)), dows: euroLeagueDows },
+      { compType: 'euroLeaguePhase', md: 8, cupLeg: null, euroCompKeys: ['championsCup', 'europaCup'], label: `${playerEuroCode} MD8`, targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 1, 28)), minOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 1, 24)), maxOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 2, 1)), dows: euroLeagueDows }
+    ];
+    const ecsLeagueDefs = [
+      { compType: 'euroLeaguePhase', md: 1, cupLeg: null, euroCompKeys: ['conferenceCup'], label: `${playerEuroCode} MD1`, targetOff: octSat - 10, minOff: sepSat + 14, maxOff: octSat - 3, dows: [4] },
+      { compType: 'euroLeaguePhase', md: 2, cupLeg: null, euroCompKeys: ['conferenceCup'], label: `${playerEuroCode} MD2`, targetOff: octSat + 10, minOff: octSat + 6, maxOff: novSat - 10, dows: [4] },
+      { compType: 'euroLeaguePhase', md: 3, cupLeg: null, euroCompKeys: ['conferenceCup'], label: `${playerEuroCode} MD3`, targetOff: novSat - 10, minOff: octSat + 13, maxOff: novSat - 3, dows: [4] },
+      { compType: 'euroLeaguePhase', md: 4, cupLeg: null, euroCompKeys: ['conferenceCup'], label: `${playerEuroCode} MD4`, targetOff: novSat + 10, minOff: novSat + 6, maxOff: boxingOff - 14, dows: [4] },
+      { compType: 'euroLeaguePhase', md: 5, cupLeg: null, euroCompKeys: ['conferenceCup'], label: `${playerEuroCode} MD5`, targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 12, 10)), minOff: novSat + 13, maxOff: boxingOff - 10, dows: [4] },
+      { compType: 'euroLeaguePhase', md: 6, cupLeg: null, euroCompKeys: ['conferenceCup'], label: `${playerEuroCode} MD6`, targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 12, 17)), minOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 12, 12)), maxOff: boxingOff - 4, dows: [4] }
+    ];
     const euroPlanDefs = [
-      { compType: 'euroLeaguePhase', md: 1, cupLeg: null, label: `${playerEuroCode} MD1`, targetOff: sepSat + 10, minOff: sepSat + 7, maxOff: octSat - 10, dows: euroLeagueDows },
-      { compType: 'euroLeaguePhase', md: 2, cupLeg: null, label: `${playerEuroCode} MD2`, targetOff: octSat - 10, minOff: sepSat + 14, maxOff: octSat - 3, dows: euroLeagueDows },
-      { compType: 'euroLeaguePhase', md: 3, cupLeg: null, label: `${playerEuroCode} MD3`, targetOff: octSat + 10, minOff: octSat + 6, maxOff: novSat - 10, dows: euroLeagueDows },
-      { compType: 'euroLeaguePhase', md: 4, cupLeg: null, label: `${playerEuroCode} MD4`, targetOff: novSat - 10, minOff: octSat + 13, maxOff: novSat - 3, dows: euroLeagueDows },
-      { compType: 'euroLeaguePhase', md: 5, cupLeg: null, label: `${playerEuroCode} MD5`, targetOff: novSat + 10, minOff: novSat + 6, maxOff: boxingOff - 14, dows: euroLeagueDows },
-      { compType: 'euroLeaguePhase', md: 6, cupLeg: null, label: `${playerEuroCode} MD6`, targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear, 12, 10)), minOff: novSat + 13, maxOff: boxingOff - 5, dows: euroLeagueDows },
-      { compType: 'euroLeaguePhase', md: 7, cupLeg: null, label: `${playerEuroCode} MD7`, targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 1, 21)), minOff: newYearOff + 14, maxOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 1, 25)), dows: euroLeagueDows },
-      { compType: 'euroLeaguePhase', md: 8, cupLeg: null, label: `${playerEuroCode} MD8`, targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 1, 28)), minOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 1, 24)), maxOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 2, 1)), dows: euroLeagueDows },
+      ...(isEcsPlayer ? ecsLeagueDefs : ectEpcLeagueDefs),
       { compType: 'euroPlayoff', roundKey: null, cupLeg: 1, label: `${playerEuroCode} PO 第1戦`, targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 2, 11)), minOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 2, 3)), maxOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 2, 18)), dows: euroLeagueDows },
       { compType: 'euroPlayoff', roundKey: null, cupLeg: 2, label: `${playerEuroCode} PO 第2戦`, targetOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 2, 18)), minOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 2, 10)), maxOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 2, 26)), dows: euroLeagueDows },
       { compType: playerEuroCompKey, roundKey: 'R16', cupLeg: 1, label: `${playerEuroCode} 決勝T 1回戦 第1戦`, targetOff: marSat - 17, minOff: dayOffsetFromJuly1(seasonYear, makeLocalDate(seasonYear + 1, 2, 24)), maxOff: marSat - 10, dows: euroLeagueDows },
@@ -574,10 +588,43 @@
           roundKey: ep.roundKey || null,
           cupLeg: ep.cupLeg || null,
           euroMd: ep.md || null,
+          euroCompKeys: Array.isArray(ep.euroCompKeys) ? ep.euroCompKeys.slice() : null,
           label: ep.label,
           code: playerEuroCode
         });
       }
+    }
+
+    // 4.5 プレイヤー参加外（または別フォーマット）の欧州リーグフェーズ裏進行スロット
+    // - ECS出場時: 裏で ECT/EPC の全8節（9月中旬〜1月末）を独立進行
+    // - ECT/EPC出場時・不出場時: 裏で ECS の全6節（10月上旬〜12月中旬）を独立進行
+    const bgEuroLeagueDefs = isEcsPlayer ? ectEpcLeagueDefs : ecsLeagueDefs;
+    const backgroundEuroLeagueSlots = [];
+    let prevBgEuroOff = -1;
+    for (const bgDef of bgEuroLeagueDefs) {
+      let chosenOff = Math.max(prevBgEuroOff + 1, Math.min(totalDays - 1, bgDef.targetOff));
+      // 理想日に近い木曜（ECS）または水曜（ECT/EPC）へスナップ
+      const prefDow = isEcsPlayer ? 3 : 4;
+      let snapped = -1;
+      let bestDist = 9999;
+      for (let o = Math.max(prevBgEuroOff + 1, bgDef.minOff); o <= Math.min(totalDays - 1, bgDef.maxOff); o++) {
+        if (dayDates[o].getDay() !== prefDow) continue;
+        const d = Math.abs(o - bgDef.targetOff);
+        if (d < bestDist) {
+          bestDist = d;
+          snapped = o;
+        }
+      }
+      if (snapped !== -1) chosenOff = snapped;
+      prevBgEuroOff = chosenOff;
+      backgroundEuroLeagueSlots.push({
+        dayIndex: chosenOff,
+        compType: 'euroLeaguePhase',
+        roundKey: null,
+        cupLeg: null,
+        euroMd: bgDef.md,
+        euroCompKeys: Array.isArray(bgDef.euroCompKeys) ? bgDef.euroCompKeys.slice() : null
+      });
     }
 
     // 5. L-CUP（6スロット: R32, R16, QF, SF第1戦, SF第2戦, FINAL）
@@ -1121,7 +1168,8 @@
       matchdayOffsets,
       cupSlots,
       earlyCupSlots,
-      eftSlots
+      eftSlots,
+      backgroundEuroLeagueSlots
     };
   }
 

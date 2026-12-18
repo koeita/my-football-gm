@@ -744,10 +744,12 @@ function getCalendarDayPlayerMatch(day) {
       }
     }
 
-    // 欧州リーグフェーズ（MD1〜8）
+    // 欧州リーグフェーズ（ECT/EPC: MD1〜8, ECS: MD1〜6）
     if (day.cupCompType === 'euroLeaguePhase' || day.euroMd) {
       const md = day.euroMd || 1;
-      const euroKeys = ['championsCup', 'europaCup', 'conferenceCup'];
+      const euroKeys = (Array.isArray(day.euroCompKeys) && day.euroCompKeys.length > 0)
+        ? day.euroCompKeys
+        : ['championsCup', 'europaCup', 'conferenceCup'];
       for (const ek of euroKeys) {
         const comp = gameState.competitions && gameState.competitions[ek];
         if (comp && comp.leagueSchedule && comp.leagueSchedule[md - 1]) {
@@ -957,7 +959,8 @@ function hasPlayerCupMatchOnDay(day) {
   }
   if (day.cupCompType === 'euroLeaguePhase' || day.euroMd) {
     const mdIdx = (day.euroMd || 1) - 1;
-    return euroKeys.some(ek => {
+    const targetEuroKeys = (Array.isArray(day.euroCompKeys) && day.euroCompKeys.length > 0) ? day.euroCompKeys : euroKeys;
+    return targetEuroKeys.some(ek => {
       const comp = gameState.competitions[ek];
       const roundMatches = comp && comp.leagueSchedule && comp.leagueSchedule[mdIdx];
       return Array.isArray(roundMatches) && roundMatches.some(m => !m.played && (m.homeId === pId || m.awayId === pId));
@@ -2054,7 +2057,7 @@ function advanceCalendarDay(skipRender = false) {
     nextDay.backgroundEuroSlots.forEach(es => {
       if (!es) return;
       if (es.cupCompType === 'euroLeaguePhase' && typeof advanceEuroLeaguePhase === 'function') {
-        advanceEuroLeaguePhase(es.euroMd);
+        advanceEuroLeaguePhase(es.euroMd, es.euroCompKeys || null);
       } else if (es.cupCompType === 'euroPlayoff' && typeof advanceEuroPlayoffRound === 'function') {
         advanceEuroPlayoffRound(es.cupLeg || null);
       } else if (typeof processCupMatchDay === 'function' && es.cupCompType && es.cupRoundKey) {
@@ -2085,7 +2088,7 @@ function advanceCalendarDay(skipRender = false) {
       isNextDayCupPlayerMatch = true;
     } else if (nextDay.cupCompType === 'euroLeaguePhase') {
       if (typeof advanceEuroLeaguePhase === 'function') {
-        advanceEuroLeaguePhase(nextDay.euroMd);
+        advanceEuroLeaguePhase(nextDay.euroMd, nextDay.euroCompKeys || null);
       }
       nextDay.played = true;
     } else if (nextDay.cupCompType === 'euroPlayoff') {
@@ -2523,6 +2526,7 @@ function getClubRecentOfficialMatches(clubOrId, maxCount = 6) {
 
   const fallbackCupOffsets = { R1: 60, R2: 95, R3: 135, R64: 150, R32: 190, R16: 225, QF: 260, SF: 295, FINAL: 320 };
   const euroMdFallbackOffsets = [80, 94, 115, 129, 150, 164, 206, 213];
+  const ecsMdFallbackOffsets = [94, 115, 129, 150, 164, 171];
   const euroKoFallbackOffsets = { R16: 255, QF: 283, SF: 304, FINAL: 332 };
   const roundShortName = (rk) => {
     const map = { R64: '1回戦', R1: '1回戦', R2: '2回戦', R3: '3回戦', R32: 'R32', R16: 'R16', QF: '準々決勝', SF: '準決勝', FINAL: '決勝' };
@@ -2721,7 +2725,8 @@ function getClubRecentOfficialMatches(clubOrId, maxCount = 6) {
           if (typeof m.homeScore !== 'number' || typeof m.awayScore !== 'number') continue;
           const isHome = hId === cid;
           const mdNum = mdIdx + 1;
-          const dIdx = euroMdDayMap.get(mdNum) ?? (euroMdFallbackOffsets[mdIdx] || (80 + mdIdx * 18));
+          const fallbackArr = ek === 'conferenceCup' ? ecsMdFallbackOffsets : euroMdFallbackOffsets;
+          const dIdx = (ek === 'conferenceCup' ? fallbackArr[mdIdx] : euroMdDayMap.get(mdNum)) ?? (fallbackArr[mdIdx] || (80 + mdIdx * 18));
           pushEntry({
             dayIndex: dIdx,
             compLabel: `${euroCode} MD${mdNum}`,

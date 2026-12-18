@@ -23,13 +23,14 @@ class TestCompetitionsPhase4(unittest.TestCase):
         self.assertEqual(len(matches), 24, "Championship clubs count must be 24")
 
     def test_european_cups_36_teams(self):
-        """欧州3大カップ戦（ECT, EPC, ECS）が各36チーム参加、全8節リーグフェーズで構成されていること"""
+        """欧州3大カップ戦（ECT, EPC: 全8節 / ECS: 全6節）が各36チーム参加のスイス方式リーグフェーズで構成されていること"""
         self.assertIn("function initEuropeanCups36()", self.comp_js)
         self.assertIn("participants.slice(0, 36)", self.comp_js)
         self.assertIn("'ECT'", self.comp_js)
         self.assertIn("'EPC'", self.comp_js)
         self.assertIn("'ECS'", self.comp_js)
-        self.assertIn("round <= 8", self.comp_js)
+        self.assertIn("round <= targetMatchCount", self.comp_js)
+        self.assertIn("'ECS', 10000, 6", self.comp_js)
         self.assertIn("renderEuroLeaguePhaseStandingsHtml", self.comp_js)
 
     def test_premier_league_standings_zones_and_legend(self):
