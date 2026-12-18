@@ -2667,7 +2667,7 @@ function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null,
 
   const fallbackEng = [
     'シェフィールド B', 'バーンリー C', 'ノリッジ Y', 'ワトフォード Y', 'ミドルズブラ R',
-    'ウェストブロム B', 'プレストン W', 'ブリストル R', 'ストーク R', 'スウォンジー W',
+    'サンドウェル B', 'プレストン W', 'ブリストル R', 'ストーク R', 'スウォンジー W',
     'ダービー W', 'ポーツマス B', 'ブラックバーン B', 'バーミンガム B'
   ];
   const champClubs = (typeof CHAMPIONSHIP_CLUBS_DEFINITIONS !== 'undefined' && Array.isArray(CHAMPIONSHIP_CLUBS_DEFINITIONS) && CHAMPIONSHIP_CLUBS_DEFINITIONS.length > 0)
@@ -2680,21 +2680,21 @@ function pickFormerClubForPlayer(player, seedOffset = 0, excludeClubName = null,
 
   const PAST_CLUBS_BY_NATIONALITY = {
     England: engPool,
-    Spain: ['アラベス B', 'エスパニョール B', 'バジャドリード V', 'レガネス B', 'オサスナ R', 'マジョルカ R', 'セルタ S', 'バレンシア O', 'セビージャ W'],
-    Italy: ['パルマ W', 'コモ B', 'レッチェ Y', 'エンポリ B', 'ヴェネツィア O', 'ウディネーゼ K', 'カリアリ B', 'トリノ G', 'ボローニャ R'],
-    Germany: ['ウニオン R', 'ハイデンハイム B', 'ザンクトパウリ K', 'キール B', 'ボーフム B', 'ブレーメン G', 'アウクスブルク R', 'マインツ R', 'フライブルク R'],
+    Spain: ['ビトリア B', 'カタルーニャ B', 'バジャドリード V', 'レガネス B', 'パンプローナ R', 'マジョルカ R', 'ビーゴ S', 'バレンシア O', 'セビージャ W'],
+    Italy: ['パルマ W', 'コモ B', 'レッチェ Y', 'エンポリ B', 'ヴェネツィア O', 'ウディーネ K', 'カリアリ B', 'トリノ G', 'ボローニャ R'],
+    Germany: ['オストベルリン R', 'ハイデンハイム B', 'エルベ K', 'キール B', 'ボーフム B', 'ブレーメン G', 'アウクスブルク R', 'マインツ R', 'フライブルク R'],
     France: ['オセール W', 'ルアーヴル S', 'アンジェ K', 'サンテティエンヌ G', 'ストラスブール B', 'ナント Y', 'モンペリエ O', 'ブレスト R', 'ランス G'],
-    Netherlands: ['アヤックス W', 'アイントホーフェン R', 'フェイエノールト R', 'アルクマール R', 'トゥウェンテ R', 'ユトレヒト R'],
-    Portugal: ['スポルティング G', 'ポルト B', 'ベンフィカ R', 'ブラガ R', 'ギマランイス W'],
-    Belgium: ['ブルージュ B', 'サンジロワーズ Y', 'アンデルレヒト V', 'ゲント B', 'ヘンク B'],
-    Croatia: ['ディナモザグレブ B', 'スプリト W', 'リエカ W'],
+    Netherlands: ['アムステルダム W', 'アイントホーフェン R', 'ロッテルダム R', 'アルクマール R', 'トゥウェンテ R', 'ユトレヒト R'],
+    Portugal: ['テージョ G', 'ポルト B', 'リスボン R', 'ブラガ R', 'ギマランイス W'],
+    Belgium: ['ブルージュ B', 'ブラバン Y', 'ブリュッセル V', 'ゲント B', 'ヘンク B'],
+    Croatia: ['ザグレブ B', 'スプリト W', 'リエカ W'],
     ...NON_EURO_PAST_CLUBS_BY_NATIONALITY
   };
 
   const euroMidLower = euroDefs.length > 0
     ? euroDefs.filter(c => c && (c.basePower || 0) <= 67).map(c => c.name).filter(Boolean)
     : [];
-  const fallbackPool = ['コペンハーゲン W', 'スパルタプラハ M', 'セルティック G', 'ウィーン G', 'バーゼル R', ...engPool.slice(0, 8), ...euroMidLower.slice(0, 12)];
+  const fallbackPool = ['コペンハーゲン W', 'プラハ M', 'グラスゴー G', 'ウィーン G', 'バーゼル R', ...engPool.slice(0, 8), ...euroMidLower.slice(0, 12)];
   const useEuroOnlyPool = preferEuropean && hasNonEuroHomeClubs(nat);
   const basePool = (!useEuroOnlyPool && nat && PAST_CLUBS_BY_NATIONALITY[nat]) ? PAST_CLUBS_BY_NATIONALITY[nat] : fallbackPool;
 

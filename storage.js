@@ -2216,7 +2216,7 @@ function openRecordsModal() {
       </div>
     </div>
     <div class="records-section">
-      <h4 class="records-section-title">現在の担当クラブ成績（${activeClub ? activeClub.name : 'チェルシー B'}）</h4>
+      <h4 class="records-section-title">現在の担当クラブ成績（${activeClub ? activeClub.name : 'ウエストロンドン B'}）</h4>
       <div class="records-current-line mono">${currentStats}</div>
     </div>
     <div class="records-section">

@@ -130,15 +130,15 @@ class TestPhase4Targeted(unittest.TestCase):
     def test_european_clubs_naming_standardization(self):
         """欧州他国クラブ名の漢字・俗称が撤廃され、名称＋半角スペース＋アルファベット形式に統一されていること"""
         # 1. 新名称が存在すること
-        self.assertIn("エスパニョール B", self.comp_js)
+        self.assertIn("カタルーニャ B", self.comp_js)
         self.assertIn("バジャドリード V", self.comp_js)
-        self.assertIn("アラベス B", self.comp_js)
+        self.assertIn("ビトリア B", self.comp_js)
         self.assertIn("レガネス B", self.comp_js)
         self.assertIn("ボーフム B", self.comp_js)
         self.assertIn("キール B", self.comp_js)
-        self.assertIn("ウニオン R", self.comp_js)
+        self.assertIn("オストベルリン R", self.comp_js)
         self.assertIn("ハイデンハイム B", self.comp_js)
-        self.assertIn("ザンクトパウリ K", self.comp_js)
+        self.assertIn("エルベ K", self.comp_js)
         self.assertIn("サンテティエンヌ G", self.comp_js)
         self.assertIn("アンジェ K", self.comp_js)
         self.assertIn("オセール W", self.comp_js)

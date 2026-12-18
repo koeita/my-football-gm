@@ -230,7 +230,7 @@ const SD = vm.runInContext('SecretaryDialogue', sandbox);
 
 // 1. JSON未登録時のフォールバック検証
 const fbBefore = SD.getEventDialogue('match_report', {
-  compLabel: 'ファースト', oppName: 'アーセナル A', myScore: 2, oppScore: 1, resultLabel: '勝利', won: true
+  compLabel: 'ファースト', oppName: 'ノースロンドン R', myScore: 2, oppScore: 1, resultLabel: '勝利', won: true
 }, { name: 'C. Bennett', tone: 'polite' });
 
 // 2. 全4ロール登録＆全エントリ抽選チェック
@@ -305,7 +305,7 @@ for (let i = 1; i < mgrDrawn.length; i++) {
 }
 
 console.log(JSON.stringify({
-  fallbackOk: Boolean(fbBefore && fbBefore.pages && fbBefore.pages[0].includes('アーセナル A')),
+  fallbackOk: Boolean(fbBefore && fbBefore.pages && fbBefore.pages[0].includes('ノースロンドン R')),
   allRegistered: Object.values(regResults).every(Boolean),
   unresolvedCount: unresolved.length,
   unresolvedSample: unresolved.slice(0, 5),
@@ -499,11 +499,11 @@ function checkDeck(role, key, vars, tone, expectedCount) {
 }
 
 console.log(JSON.stringify({
-  secMatchWin: checkDeck('secretary', 'match_report_win', { compLabel: 'リーグ', oppName: 'アーセナル A', myScore: 2, oppScore: 1, resultLabel: '勝利' }, 'polite', 10),
+  secMatchWin: checkDeck('secretary', 'match_report_win', { compLabel: 'リーグ', oppName: 'ノースロンドン R', myScore: 2, oppScore: 1, resultLabel: '勝利' }, 'polite', 10),
   secOfficeMatch: checkDeck('secretary', 'office_match_day', { matchLabel: 'リーグ第10節' }, 'active', 10),
   mgrPostWin: checkDeck('manager', 'post_match_win', { oppName: 'リヴァプール A', myScore: 1, oppScore: 0 }, 'default', 10),
-  plyRenew: checkDeck('player', 'contract_renewal_agreed', { clubName: 'チェルシー B', wageText: '£90k/週', offeredYears: 3, newContractYears: 4 }, 'default', 9),
-  coachRenew: checkDeck('coach', 'contract_renewed', { clubName: 'チェルシー B', roleLabel: 'オフェンス', addedYears: 2, newYears: 3 }, 'default', 9),
+  plyRenew: checkDeck('player', 'contract_renewal_agreed', { clubName: 'ウエストロンドン B', wageText: '£90k/週', offeredYears: 3, newContractYears: 4 }, 'default', 9),
+  coachRenew: checkDeck('coach', 'contract_renewed', { clubName: 'ウエストロンドン B', roleLabel: 'オフェンス', addedYears: 2, newYears: 3 }, 'default', 9),
   secIncomingOffer: checkDeck('secretary', 'incoming_offer', { buyerClubName: 'レアル M', playerText: 'CF K. Vance', feeClause: '（£45.0M）' }, 'calm', 8),
   secMonthlyDeficit: checkDeck('secretary', 'monthly_meeting_deficit', { year: 2026, month: 10 }, 'polite', 8),
   plyTransferCounter: checkDeck('player', 'transfer_terms_counter', { offeredWageText: '£60k/週', nextCounterWageText: '£72k/週', demandedYears: 3, rem: 2 }, 'default', 8),
