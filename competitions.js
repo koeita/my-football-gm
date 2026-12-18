@@ -1532,8 +1532,45 @@ const FOREIGN_ASSIST_POS_WEIGHTS = {
 
 const FOREIGN_DEF_GK_POS_SET = new Set(['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB', 'SB']);
 
+function getForeignLeagueDivKeys(countryCode = 'ENG') {
+  const cc = String(countryCode || 'ENG').toUpperCase();
+  const cfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(cc) : null;
+  if (cfg && Array.isArray(cfg.divisions) && cfg.divisions.length > 0) {
+    return cfg.divisions.slice();
+  }
+  return cc === 'ENG' ? ['d1', 'd2', 'd3', 'd4'] : ['d1', 'd2'];
+}
+
+function getCountryDivDefinitions(countryCode = 'ENG', divKey = 'd1') {
+  const cc = String(countryCode || 'ENG').toUpperCase();
+  if (divKey === 'd1') return getCountryD1Definitions(cc) || [];
+  if (divKey === 'd2') return getCountryD2Definitions(cc) || [];
+  if (cc === 'ENG' && divKey === 'd3') {
+    return (typeof LEAGUE_ONE_CLUBS_DEFINITIONS !== 'undefined' && Array.isArray(LEAGUE_ONE_CLUBS_DEFINITIONS))
+      ? LEAGUE_ONE_CLUBS_DEFINITIONS
+      : [];
+  }
+  if (cc === 'ENG' && divKey === 'd4') {
+    return (typeof LEAGUE_TWO_CLUBS_DEFINITIONS !== 'undefined' && Array.isArray(LEAGUE_TWO_CLUBS_DEFINITIONS))
+      ? LEAGUE_TWO_CLUBS_DEFINITIONS
+      : [];
+  }
+  return [];
+}
+
+function _buildForeignDivObject(seasonYear, cc, divKey, defs) {
+  const clubs = (defs || []).map(d => _createLightweightForeignClub(d, cc, divKey));
+  const rounds = Math.max(2, (clubs.length - 1) * 2);
+  return {
+    currentWeek: 0,
+    matchdayOffsets: _computeForeignDivOffsets(seasonYear, cc, divKey, rounds),
+    clubs,
+    schedule: _buildLightweightSchedule(clubs)
+  };
+}
+
 /**
- * gameState.foreignLeagues で管理されている他国（1部・2部）のクラブID集合を返す。
+ * gameState.foreignLeagues で管理されている他国（ENGは1〜4部、他国は1〜2部）のクラブID集合を返す。
  * advanceEuropeanTransferListMatchweek() が該当クラブの選手を二重更新・ランダム加算しないために使用する。
  */
 function getForeignManagedClubIdSet() {
@@ -1544,7 +1581,7 @@ function getForeignManagedClubIdSet() {
   const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
   for (const [cc, entry] of Object.entries(gameState.foreignLeagues)) {
     if (!entry || cc === activeCC) continue;
-    for (const dk of ['d1', 'd2']) {
+    for (const dk of getForeignLeagueDivKeys(cc)) {
       const clubs = entry[dk] && Array.isArray(entry[dk].clubs) ? entry[dk].clubs : null;
       if (!clubs) continue;
       for (const c of clubs) {
@@ -2001,40 +2038,31 @@ function ensureForeignLeaguesInitialized(forceResetStats = false) {
 
   for (const cc of FOREIGN_BIG5_COUNTRY_CODES) {
     if (cc === activeCC) continue;
+    const divKeys = getForeignLeagueDivKeys(cc);
     let entry = gameState.foreignLeagues[cc];
     const needFresh = !entry || !entry.d1 || !Array.isArray(entry.d1.clubs) || entry.d1.clubs.length < 2
       || !entry.d2 || !Array.isArray(entry.d2.clubs) || entry.d2.clubs.length < 2;
 
     if (needFresh) {
-      const d1Defs = getCountryD1Definitions(cc) || [];
-      const d2Defs = getCountryD2Definitions(cc) || [];
-      const d1Clubs = d1Defs.map(d => _createLightweightForeignClub(d, cc, 'd1'));
-      const d2Clubs = d2Defs.map(d => _createLightweightForeignClub(d, cc, 'd2'));
-      const d1Rounds = Math.max(2, (d1Clubs.length - 1) * 2);
-      const d2Rounds = Math.max(2, (d2Clubs.length - 1) * 2);
-      entry = {
+      const nextEntry = {
         seasonYear,
-        d1: {
-          currentWeek: 0,
-          matchdayOffsets: _computeForeignDivOffsets(seasonYear, cc, 'd1', d1Rounds),
-          clubs: d1Clubs,
-          schedule: _buildLightweightSchedule(d1Clubs)
-        },
-        d2: {
-          currentWeek: 0,
-          matchdayOffsets: _computeForeignDivOffsets(seasonYear, cc, 'd2', d2Rounds),
-          clubs: d2Clubs,
-          schedule: _buildLightweightSchedule(d2Clubs)
-        },
-        cup: _buildForeignCupObject(cc, d1Clubs, d2Clubs),
         lastSeasonD1Order: (entry && Array.isArray(entry.lastSeasonD1Order)) ? entry.lastSeasonD1Order : null,
         lastPromotionRelegation: (entry && entry.lastPromotionRelegation) ? entry.lastPromotionRelegation : null
       };
+      for (const dk of divKeys) {
+        nextEntry[dk] = _buildForeignDivObject(seasonYear, cc, dk, getCountryDivDefinitions(cc, dk));
+      }
+      nextEntry.cup = _buildForeignCupObject(cc, nextEntry.d1.clubs, nextEntry.d2.clubs);
+      entry = nextEntry;
       gameState.foreignLeagues[cc] = entry;
     } else if (forceResetStats || entry.seasonYear !== seasonYear) {
       entry.seasonYear = seasonYear;
-      for (const dk of ['d1', 'd2']) {
+      for (const dk of divKeys) {
         const divObj = entry[dk];
+        if (!divObj || !Array.isArray(divObj.clubs) || divObj.clubs.length < 2) {
+          entry[dk] = _buildForeignDivObject(seasonYear, cc, dk, getCountryDivDefinitions(cc, dk));
+          continue;
+        }
         divObj.clubs.forEach(c => {
           c.division = dk;
           c.played = 0; c.won = 0; c.drawn = 0; c.lost = 0;
@@ -2048,8 +2076,31 @@ function ensureForeignLeaguesInitialized(forceResetStats = false) {
       }
       entry.cup = _buildForeignCupObject(cc, entry.d1.clubs, entry.d2.clubs);
     } else {
-      for (const dk of ['d1', 'd2']) {
-        const divObj = entry[dk];
+      const curDayIdx = (typeof gameState.currentDayIndex === 'number' && gameState.currentDayIndex > 0)
+        ? gameState.currentDayIndex
+        : -1;
+      const shouldCatchUpAddedDiv = curDayIdx >= 0 && (entry.d1.currentWeek || 0) > 0;
+      for (const dk of divKeys) {
+        let divObj = entry[dk];
+        if (!divObj || !Array.isArray(divObj.clubs) || divObj.clubs.length < 2) {
+          divObj = _buildForeignDivObject(seasonYear, cc, dk, getCountryDivDefinitions(cc, dk));
+          entry[dk] = divObj;
+          if (shouldCatchUpAddedDiv) {
+            let expectedW = 0;
+            for (let i = 0; i < divObj.matchdayOffsets.length; i++) {
+              if (divObj.matchdayOffsets[i] <= curDayIdx) expectedW++;
+              else break;
+            }
+            const targetW = Math.min(divObj.schedule.length, expectedW);
+            const pIdx = _buildForeignClubPlayersIndex();
+            let guard = 0;
+            while ((divObj.currentWeek || 0) < targetW && guard < 60) {
+              guard++;
+              _advanceForeignDivOneWeek(divObj, pIdx);
+            }
+          }
+          continue;
+        }
         const rounds = Math.max(2, (divObj.clubs.length - 1) * 2);
         if (!Array.isArray(divObj.matchdayOffsets) || divObj.matchdayOffsets.length === 0) {
           divObj.matchdayOffsets = _computeForeignDivOffsets(seasonYear, cc, dk, rounds);
@@ -2077,7 +2128,7 @@ function advanceForeignLeaguesForDay(dayIndex) {
     if (cc === activeCC) continue;
     const entry = flMap[cc];
     if (!entry) continue;
-    for (const dk of ['d1', 'd2']) {
+    for (const dk of getForeignLeagueDivKeys(cc)) {
       const divObj = entry[dk];
       if (!divObj || !Array.isArray(divObj.matchdayOffsets) || !Array.isArray(divObj.schedule)) continue;
       let expectedW = 0;
@@ -2110,7 +2161,7 @@ function syncForeignLeaguesToSeasonEnd() {
     if (cc === activeCC) continue;
     const entry = flMap[cc];
     if (!entry) continue;
-    for (const dk of ['d1', 'd2']) {
+    for (const dk of getForeignLeagueDivKeys(cc)) {
       const divObj = entry[dk];
       if (!divObj || !Array.isArray(divObj.schedule)) continue;
       let guard = 0;
@@ -2184,43 +2235,79 @@ function processForeignLeaguesPromotionAndRelegation() {
       }
     }
 
+    const runLightPromoPo = (sortedList, autoCount) => {
+      const poPool = sortedList.slice(autoCount, autoCount + 4);
+      if (poPool.length >= 4) {
+        const sf1 = _simLightweightForeignMatch(poPool[0], poPool[3]);
+        const w1 = sf1.homeScore >= sf1.awayScore ? poPool[0] : poPool[3];
+        const sf2 = _simLightweightForeignMatch(poPool[1], poPool[2]);
+        const w2 = sf2.homeScore >= sf2.awayScore ? poPool[1] : poPool[2];
+        const fin = _simLightweightForeignMatch(w1, w2);
+        return fin.homeScore >= fin.awayScore ? w1 : w2;
+      }
+      return sortedList[autoCount] || null;
+    };
+
+    const hasD3D4 = cc === 'ENG' && entry.d3 && Array.isArray(entry.d3.clubs) && entry.d3.clubs.length >= 2
+      && entry.d4 && Array.isArray(entry.d4.clubs) && entry.d4.clubs.length >= 2;
+    const d3Sorted = hasD3D4 ? _sortForeignClubs(entry.d3.clubs) : [];
+    const d4Sorted = hasD3D4 ? _sortForeignClubs(entry.d4.clubs) : [];
+
+    const d2Rel = hasD3D4 ? d2Sorted.slice(Math.max(0, d2Sorted.length - 3)) : [];
+    const d3Pro = hasD3D4
+      ? [...d3Sorted.slice(0, 2), runLightPromoPo(d3Sorted, 2)].filter(Boolean)
+      : [];
+    const d3Rel = hasD3D4 ? d3Sorted.slice(Math.max(0, d3Sorted.length - 4)) : [];
+    const d4Pro = hasD3D4
+      ? [...d4Sorted.slice(0, 3), runLightPromoPo(d4Sorted, 3)].filter(Boolean)
+      : [];
+
     const relIds = new Set(relegated.map(c => c.id));
     const proIds = new Set(promoted.map(c => c.id));
+    const d2RelIds = new Set(d2Rel.map(c => c.id));
+    const d3ProIds = new Set(d3Pro.map(c => c.id));
+    const d3RelIds = new Set(d3Rel.map(c => c.id));
+    const d4ProIds = new Set(d4Pro.map(c => c.id));
+
     const newD1 = [...d1Sorted.filter(c => !relIds.has(c.id)), ...promoted];
-    const newD2 = [...d2Sorted.filter(c => !proIds.has(c.id)), ...relegated];
+    const newD2 = [...d2Sorted.filter(c => !proIds.has(c.id) && !d2RelIds.has(c.id)), ...relegated, ...d3Pro];
+    const newD3 = hasD3D4
+      ? [...d3Sorted.filter(c => !d3ProIds.has(c.id) && !d3RelIds.has(c.id)), ...d2Rel, ...d4Pro]
+      : [];
+    const newD4 = hasD3D4
+      ? [...d4Sorted.filter(c => !d4ProIds.has(c.id)), ...d3Rel]
+      : [];
 
-    newD1.forEach(c => {
-      c.division = 'd1';
-      c.played = 0; c.won = 0; c.drawn = 0; c.lost = 0;
-      c.gf = 0; c.ga = 0; c.gd = 0; c.pts = 0;
-      c.prevRank = null; c.recentForm = [];
-    });
-    newD2.forEach(c => {
-      c.division = 'd2';
-      c.played = 0; c.won = 0; c.drawn = 0; c.lost = 0;
-      c.gf = 0; c.ga = 0; c.gd = 0; c.pts = 0;
-      c.prevRank = null; c.recentForm = [];
-    });
+    const resetDivClubs = (list, dk) => {
+      list.forEach(c => {
+        c.division = dk;
+        c.played = 0; c.won = 0; c.drawn = 0; c.lost = 0;
+        c.gf = 0; c.ga = 0; c.gd = 0; c.pts = 0;
+        c.prevRank = null; c.recentForm = [];
+      });
+      const rounds = Math.max(2, (list.length - 1) * 2);
+      return {
+        currentWeek: 0,
+        matchdayOffsets: _computeForeignDivOffsets(nextSeasonYear, cc, dk, rounds),
+        clubs: list,
+        schedule: _buildLightweightSchedule(list)
+      };
+    };
 
-    const d1Rounds = Math.max(2, (newD1.length - 1) * 2);
-    const d2Rounds = Math.max(2, (newD2.length - 1) * 2);
     entry.seasonYear = nextSeasonYear;
-    entry.d1 = {
-      currentWeek: 0,
-      matchdayOffsets: _computeForeignDivOffsets(nextSeasonYear, cc, 'd1', d1Rounds),
-      clubs: newD1,
-      schedule: _buildLightweightSchedule(newD1)
-    };
-    entry.d2 = {
-      currentWeek: 0,
-      matchdayOffsets: _computeForeignDivOffsets(nextSeasonYear, cc, 'd2', d2Rounds),
-      clubs: newD2,
-      schedule: _buildLightweightSchedule(newD2)
-    };
+    entry.d1 = resetDivClubs(newD1, 'd1');
+    entry.d2 = resetDivClubs(newD2, 'd2');
+    if (hasD3D4) {
+      entry.d3 = resetDivClubs(newD3, 'd3');
+      entry.d4 = resetDivClubs(newD4, 'd4');
+    }
     entry.cup = _buildForeignCupObject(cc, newD1, newD2);
     entry.lastPromotionRelegation = {
       promotedIds: Array.from(proIds),
-      relegatedIds: Array.from(relIds)
+      relegatedIds: Array.from(relIds),
+      d1_d2: { promotedIds: Array.from(proIds), relegatedIds: Array.from(relIds) },
+      d2_d3: hasD3D4 ? { promotedIds: Array.from(d3ProIds), relegatedIds: Array.from(d2RelIds) } : null,
+      d3_d4: hasD3D4 ? { promotedIds: Array.from(d4ProIds), relegatedIds: Array.from(d3RelIds) } : null
     };
   }
 }
@@ -2272,48 +2359,46 @@ function snapshotActiveCountryToForeignLeague(prevCountry) {
     return _buildLightweightSchedule(clubs);
   };
 
-  const d1Clubs = (Array.isArray(gameState.clubs) ? gameState.clubs : []).map(c => toLightClub(c, 'd1'));
-  const d2Raw = (gameState.competitions && gameState.competitions.championship && Array.isArray(gameState.competitions.championship.clubs))
-    ? gameState.competitions.championship.clubs
-    : getCountryD2Definitions(cc);
-  const d2Clubs = d2Raw.map(c => toLightClub(c, 'd2'));
-
   const prevPlayerDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
-  const d1SchedRaw = prevPlayerDiv === 'd1'
-    ? gameState.schedule
-    : (Array.isArray(gameState.d1BackgroundSchedule) && gameState.d1BackgroundSchedule.length > 0 ? gameState.d1BackgroundSchedule : null);
-  const d2SchedRaw = prevPlayerDiv === 'd2'
-    ? gameState.schedule
-    : (gameState.competitions && gameState.competitions.championship ? gameState.competitions.championship.schedule : null);
-
-  const d1Played = d1Clubs[0] ? (d1Clubs[0].played || 0) : 0;
-  const d2Played = d2Clubs[0] ? (d2Clubs[0].played || 0) : 0;
-  const d1Rounds = Math.max(2, (d1Clubs.length - 1) * 2);
-  const d2Rounds = Math.max(2, (d2Clubs.length - 1) * 2);
   const existingOffsets = gameState.divisionMatchdayOffsets || {};
-
-  gameState.foreignLeagues[cc] = {
+  const compKeyMap = { d2: 'championship', d3: 'leagueOne', d4: 'leagueTwo' };
+  const snapObj = {
     seasonYear,
-    d1: {
-      currentWeek: d1Played,
-      matchdayOffsets: Array.isArray(existingOffsets.d1) && existingOffsets.d1.length > 0
-        ? existingOffsets.d1.slice()
-        : _computeForeignDivOffsets(seasonYear, cc, 'd1', d1Rounds),
-      clubs: d1Clubs,
-      schedule: toLightSchedule(d1SchedRaw, d1Clubs)
-    },
-    d2: {
-      currentWeek: d2Played,
-      matchdayOffsets: Array.isArray(existingOffsets.d2) && existingOffsets.d2.length > 0
-        ? existingOffsets.d2.slice()
-        : _computeForeignDivOffsets(seasonYear, cc, 'd2', d2Rounds),
-      clubs: d2Clubs,
-      schedule: toLightSchedule(d2SchedRaw, d2Clubs)
-    },
-    cup: _buildForeignCupObject(cc, d1Clubs, d2Clubs),
     lastSeasonD1Order: Array.isArray(gameState.lastSeasonStandingsOrder) ? gameState.lastSeasonStandingsOrder.slice() : null,
     lastPromotionRelegation: null
   };
+
+  for (const dk of getForeignLeagueDivKeys(cc)) {
+    let rawClubs;
+    let rawSched;
+    if (dk === 'd1') {
+      rawClubs = Array.isArray(gameState.clubs) ? gameState.clubs : [];
+      rawSched = prevPlayerDiv === 'd1'
+        ? gameState.schedule
+        : (Array.isArray(gameState.d1BackgroundSchedule) && gameState.d1BackgroundSchedule.length > 0 ? gameState.d1BackgroundSchedule : null);
+    } else {
+      const compObj = gameState.competitions && gameState.competitions[compKeyMap[dk]];
+      rawClubs = (compObj && Array.isArray(compObj.clubs))
+        ? compObj.clubs
+        : getCountryDivDefinitions(cc, dk);
+      rawSched = prevPlayerDiv === dk
+        ? gameState.schedule
+        : (compObj ? compObj.schedule : null);
+    }
+    const lightClubs = rawClubs.map(c => toLightClub(c, dk));
+    const playedW = lightClubs[0] ? (lightClubs[0].played || 0) : 0;
+    const rounds = Math.max(2, (lightClubs.length - 1) * 2);
+    snapObj[dk] = {
+      currentWeek: playedW,
+      matchdayOffsets: Array.isArray(existingOffsets[dk]) && existingOffsets[dk].length > 0
+        ? existingOffsets[dk].slice()
+        : _computeForeignDivOffsets(seasonYear, cc, dk, rounds),
+      clubs: lightClubs,
+      schedule: toLightSchedule(rawSched, lightClubs)
+    };
+  }
+  snapObj.cup = _buildForeignCupObject(cc, snapObj.d1 ? snapObj.d1.clubs : [], snapObj.d2 ? snapObj.d2.clubs : []);
+  gameState.foreignLeagues[cc] = snapObj;
 }
 
 function advanceOtherDivisionsOnMatchday(dayOfWeek = 6, syncAllToEnd = false) {
@@ -5800,6 +5885,8 @@ window.advanceLeagueTwoWeek = advanceLeagueTwoWeek;
 window.ensureDivisionMatchdayOffsets = ensureDivisionMatchdayOffsets;
 window.advanceIndependentOtherDivisionsForDay = advanceIndependentOtherDivisionsForDay;
 window.advanceOtherDivisionsOnMatchday = advanceOtherDivisionsOnMatchday;
+window.getForeignLeagueDivKeys = getForeignLeagueDivKeys;
+window.getCountryDivDefinitions = getCountryDivDefinitions;
 window.getForeignManagedClubIdSet = getForeignManagedClubIdSet;
 window.ensureForeignLeaguesInitialized = ensureForeignLeaguesInitialized;
 window.advanceForeignLeaguesForDay = advanceForeignLeaguesForDay;

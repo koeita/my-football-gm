@@ -928,5 +928,272 @@ console.log(JSON.stringify({
         self.assertEqual(ep['totalRating'], 70)
 
 
+    def test_8_foreign_england_d3_d4_pyramid_and_ui(self):
+        """他国プレイ時(ESP)に ENG-D1〜D4 が初期化・補完・独立進行・4部制昇降格・退避復元・プルダウン＆順位表表示されること"""
+        node_code = r"""
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+
+const baseDir = process.argv[1];
+const sandbox = {
+  console, Math, Date, JSON, Number, String, Array, Object, Map, Set, Boolean,
+  isNaN, parseFloat, parseInt, RegExp, Error,
+  clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
+  randInt: (lo, hi) => lo,
+  getPlayerOverallRating: (p) => Math.round(((p.atk || 70) + (p.def || 68)) / 2),
+  getInjuryAvailabilityFactor: () => 1.0,
+  getClubEmblemSvg: () => '<svg></svg>',
+  buildRankDeltaHtml: () => '',
+  buildFormDotsHtml: () => '',
+  document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], body: { classList: { add(){}, remove(){} }, dataset: {} } },
+  setTimeout: () => 0,
+  clearTimeout: () => {},
+  addDailyLog: () => {},
+  markAllViewsDirty: () => {},
+  renderAll: () => {},
+  scheduleAutoSave: () => {},
+  setBodyModalLock: () => {},
+  syncPlayerClubStatsToHallOfFame: () => {},
+  captureMonthlyPlayerBaseline: () => {},
+  syncCountrySelectOptions: () => {},
+  createSquad: () => [],
+  createYouthSquad: () => [],
+  createManager: () => null,
+  createInitialCoaches: () => null,
+  ensureValidSquadAndStarters: () => {},
+  autoSelectStarters: () => {},
+  ensureClubRealismFields: () => {},
+  ensurePlayableClubStructure: () => {},
+  getInitialFacilitiesForClub: () => ({ stadium: 1, training: 1, scouting: 1 }),
+  simQuickMatch: () => ({ homeScore: 1, awayScore: 0 }),
+  simulateAndRecordQuickMatchPlayerStats: () => {},
+  snapshotLeaguePrevRanks: () => {},
+  MANAGERS_DATABASE: [{ name: 'M1', preferredFormation: '4-3-3', preferredTactic: 'possession' }]
+};
+sandbox.globalThis = sandbox;
+sandbox.window = sandbox;
+const ctx = vm.createContext(sandbox);
+
+for (const fn of ['data.js', 'calendar-rules.js', 'models.js', 'competitions.js']) {
+  vm.runInContext(fs.readFileSync(path.join(baseDir, fn), 'utf8'), ctx, { filename: fn });
+}
+
+const mainSrc = fs.readFileSync(path.join(baseDir, 'main.js'), 'utf8');
+const extractFn = (name) => {
+  const re = new RegExp('function ' + name + '\\([\\s\\S]*?\\n\\}', 'm');
+  const m = mainSrc.match(re);
+  if (!m) throw new Error('Function not found: ' + name);
+  return m[0];
+};
+for (const fnName of ['generateSeasonSchedule', 'generateSeasonCalendar', 'getClubRecentFormSummary', 'buildCountryD1ClubsForTransfer', 'handleBoardRelegationRestart']) {
+  vm.runInContext(extractFn(fnName), ctx);
+}
+
+const mkClubs = (defs, div) => defs.map((d, idx) => ({
+  ...d,
+  division: div,
+  isPlayer: div === 'd1' && idx === 0,
+  played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: 0, pts: 0,
+  funds: 50000, supporters: 20000, boardConfidence: 75,
+  players: []
+}));
+
+const espD1 = mkClubs(vm.runInContext('SPAIN_CLUBS_DEFINITIONS', ctx).slice(0, 20), 'd1');
+const espD2 = mkClubs(vm.runInContext('SPAIN_D2_CLUBS_DEFINITIONS', ctx).slice(0, 22), 'd2');
+const espD1Sched = ctx.generateSeasonSchedule(espD1);
+const espD2Sched = ctx.generateSeasonSchedule(espD2);
+
+sandbox.gameState = {
+  season: 1,
+  activeCountry: 'ESP',
+  playerDivision: 'd1',
+  selectedLeagueDivision: 'd1',
+  selectedClubId: espD1[0].id,
+  currentWeek: 0,
+  totalWeeks: 38,
+  currentDayIndex: 0,
+  isSeasonOver: false,
+  isGameOver: false,
+  clubs: espD1,
+  schedule: espD1Sched,
+  d1BackgroundSchedule: null,
+  competitions: {
+    championship: { name: 'ESP-D2', shortName: 'ESP-D2', currentWeek: 0, clubs: espD2, schedule: espD2Sched }
+  },
+  euroTransferList: [],
+  clubHallOfFame: { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, seasonTimeline: [] }
+};
+sandbox.getActiveCountry = () => sandbox.gameState.activeCountry || 'ESP';
+sandbox.getPlayerDivision = () => sandbox.gameState.playerDivision || 'd1';
+sandbox.getAllEnglishLeagueClubs = () => {
+  const c = sandbox.gameState.competitions || {};
+  return sandbox.gameState.clubs
+    .concat((c.championship && c.championship.clubs) || [])
+    .concat((c.leagueOne && c.leagueOne.clubs) || [])
+    .concat((c.leagueTwo && c.leagueTwo.clubs) || []);
+};
+sandbox.getAllManagedLeagueClubs = () => sandbox.getAllEnglishLeagueClubs();
+sandbox.getLeagueClubsByDivision = (dk) => {
+  const c = sandbox.gameState.competitions || {};
+  if (dk === 'd1') return sandbox.gameState.clubs;
+  if (dk === 'd2') return (c.championship && c.championship.clubs) || [];
+  if (dk === 'd3') return (c.leagueOne && c.leagueOne.clubs) || [];
+  if (dk === 'd4') return (c.leagueTwo && c.leagueTwo.clubs) || [];
+  return [];
+};
+sandbox.getLeagueCompetitionByDivision = (dk) => {
+  const c = sandbox.gameState.competitions || {};
+  if (dk === 'd2') return c.championship || null;
+  if (dk === 'd3') return c.leagueOne || null;
+  if (dk === 'd4') return c.leagueTwo || null;
+  return null;
+};
+sandbox.getPlayerClub = () => sandbox.getAllManagedLeagueClubs().find(c => c && c.isPlayer);
+
+sandbox.gameState.calendar = ctx.generateSeasonCalendar(2026, espD1Sched, 38);
+
+// 1) 新規初期化で ENG の d1/d2/d3/d4 がすべて生成されること
+const flMap = ctx.ensureForeignLeaguesInitialized(true);
+const eng = flMap.ENG;
+const initCounts = {
+  d1: eng.d1.clubs.length,
+  d2: eng.d2.clubs.length,
+  d3: eng.d3.clubs.length,
+  d4: eng.d4.clubs.length
+};
+const managedIds = ctx.getForeignManagedClubIdSet();
+const d3SampleId = eng.d3.clubs[0].id;
+const d4SampleId = eng.d4.clubs[0].id;
+
+// 2) dayIndex = 180 まで進行 -> ENG-D3 / D4 も独立進行し getClubRecentFormSummary でも取得可能
+for (let d = 0; d <= 180; d++) {
+  sandbox.gameState.currentDayIndex = d;
+  ctx.advanceForeignLeaguesForDay(d);
+}
+const midD3Week = eng.d3.currentWeek;
+const midD4Week = eng.d4.currentWeek;
+const d3Form = ctx.getClubRecentFormSummary({ id: d3SampleId }, 5);
+const d4Form = ctx.getClubRecentFormSummary({ id: d4SampleId }, 5);
+
+// 3) 既存セーブ互換: d3/d4 を欠落させて ensureForeignLeaguesInitialized を呼ぶと自動補完＆追いつきされること
+delete eng.d3;
+delete eng.d4;
+ctx.ensureForeignLeaguesInitialized(false);
+const backfilledD3Week = eng.d3 ? eng.d3.currentWeek : -1;
+const backfilledD4Week = eng.d4 ? eng.d4.currentWeek : -1;
+
+// 4) シーズン末4部制昇降格で全92クラブが重複・欠落せず入れ替わること
+const engBeforeAllIds = [...eng.d1.clubs, ...eng.d2.clubs, ...eng.d3.clubs, ...eng.d4.clubs].map(c => c.id);
+const engBeforeD3Set = new Set(eng.d3.clubs.map(c => c.id));
+const engBeforeD4Set = new Set(eng.d4.clubs.map(c => c.id));
+sandbox.gameState.season = 2;
+ctx.processForeignLeaguesPromotionAndRelegation();
+const engAfterAllIds = [...eng.d1.clubs, ...eng.d2.clubs, ...eng.d3.clubs, ...eng.d4.clubs].map(c => c.id);
+const d3RelInfo = eng.lastPromotionRelegation && eng.lastPromotionRelegation.d3_d4;
+const d2RelInfo = eng.lastPromotionRelegation && eng.lastPromotionRelegation.d2_d3;
+const engD3NewCount = eng.d3.clubs.filter(c => !engBeforeD3Set.has(c.id)).length;
+const engD4NewCount = eng.d4.clubs.filter(c => !engBeforeD4Set.has(c.id)).length;
+
+// 5) シーズン途中 ESP-D1 -> ENG-D3 移籍で d3/d4 スナップショットが引き継がれ、再退避時にも d3/d4 が保持されること
+sandbox.gameState.season = 2;
+sandbox.gameState.calendar = ctx.generateSeasonCalendar(2027, espD1Sched, 38);
+for (let d = 0; d <= 150; d++) {
+  sandbox.gameState.currentDayIndex = d;
+  ctx.advanceForeignLeaguesForDay(d);
+}
+const targetD3Club = sandbox.gameState.foreignLeagues.ENG.d3.clubs[0];
+const savedD3Pts = targetD3Club.pts;
+const savedD3Week = sandbox.gameState.foreignLeagues.ENG.d3.currentWeek;
+const savedD4Week = sandbox.gameState.foreignLeagues.ENG.d4.currentWeek;
+ctx.handleBoardRelegationRestart(targetD3Club.id, { country: 'ENG', division: 'd3' });
+const afterSwitchCountry = sandbox.gameState.activeCountry;
+const afterSwitchDiv = sandbox.gameState.playerDivision;
+const restoredD3Club = sandbox.gameState.competitions.leagueOne.clubs.find(c => c.id === targetD3Club.id);
+const restoredD3Pts = restoredD3Club ? restoredD3Club.pts : -1;
+const restoredD3Week = sandbox.gameState.competitions.leagueOne.currentWeek;
+const restoredD4Week = sandbox.gameState.competitions.leagueTwo.currentWeek;
+ctx.snapshotActiveCountryToForeignLeague('ENG');
+const resnapEngHasD3D4 = Boolean(
+  sandbox.gameState.foreignLeagues.ENG &&
+  sandbox.gameState.foreignLeagues.ENG.d3 &&
+  sandbox.gameState.foreignLeagues.ENG.d3.clubs.length === 24 &&
+  sandbox.gameState.foreignLeagues.ENG.d4 &&
+  sandbox.gameState.foreignLeagues.ENG.d4.clubs.length === 24
+);
+
+// 6) UI定義の静的チェック（cCfg.divisions で選択肢生成、d3/d4 を許可）
+const hasDynamicDivSelect = mainSrc.includes("const fDivs = (cCfg && Array.isArray(cCfg.divisions) && cCfg.divisions.length > 0)");
+const hasForeignD3D4Guard = mainSrc.includes("['d1', 'd2', 'd3', 'd4', 'cup'].includes(gameState.selectedForeignDivision)");
+
+console.log(JSON.stringify({
+  initCounts,
+  d3InManaged: managedIds.has(d3SampleId),
+  d4InManaged: managedIds.has(d4SampleId),
+  midD3Week,
+  midD4Week,
+  d3FormCount: d3Form.count,
+  d4FormCount: d4Form.count,
+  backfilledD3Week,
+  backfilledD4Week,
+  beforeUniqueCount: new Set(engBeforeAllIds).size,
+  afterUniqueCount: new Set(engAfterAllIds).size,
+  afterTotalCount: engAfterAllIds.length,
+  d2RelCount: d2RelInfo ? d2RelInfo.relegatedIds.length : -1,
+  d2ProCount: d2RelInfo ? d2RelInfo.promotedIds.length : -1,
+  d3RelCount: d3RelInfo ? d3RelInfo.relegatedIds.length : -1,
+  d3ProCount: d3RelInfo ? d3RelInfo.promotedIds.length : -1,
+  engD3NewCount,
+  engD4NewCount,
+  afterSwitchCountry,
+  afterSwitchDiv,
+  savedD3Pts,
+  restoredD3Pts,
+  savedD3Week,
+  restoredD3Week,
+  savedD4Week,
+  restoredD4Week,
+  resnapEngHasD3D4,
+  hasDynamicDivSelect,
+  hasForeignD3D4Guard
+}));
+"""
+        proc = subprocess.run(
+            ['node', '-e', node_code, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))],
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            check=True
+        )
+        res = json.loads(proc.stdout.strip().splitlines()[-1])
+
+        self.assertEqual(res['initCounts'], {'d1': 20, 'd2': 24, 'd3': 24, 'd4': 24})
+        self.assertTrue(res['d3InManaged'])
+        self.assertTrue(res['d4InManaged'])
+        self.assertGreater(res['midD3Week'], 10)
+        self.assertGreater(res['midD4Week'], 10)
+        self.assertEqual(res['d3FormCount'], 5)
+        self.assertEqual(res['d4FormCount'], 5)
+        self.assertEqual(res['backfilledD3Week'], res['midD3Week'])
+        self.assertEqual(res['backfilledD4Week'], res['midD4Week'])
+        self.assertEqual(res['beforeUniqueCount'], 92)
+        self.assertEqual(res['afterUniqueCount'], 92)
+        self.assertEqual(res['afterTotalCount'], 92)
+        self.assertEqual(res['d2RelCount'], 3)
+        self.assertEqual(res['d2ProCount'], 3)
+        self.assertEqual(res['d3RelCount'], 4)
+        self.assertEqual(res['d3ProCount'], 4)
+        self.assertEqual(res['engD3NewCount'], 7)
+        self.assertEqual(res['engD4NewCount'], 4)
+        self.assertEqual(res['afterSwitchCountry'], 'ENG')
+        self.assertEqual(res['afterSwitchDiv'], 'd3')
+        self.assertEqual(res['restoredD3Pts'], res['savedD3Pts'])
+        self.assertEqual(res['restoredD3Week'], res['savedD3Week'])
+        self.assertEqual(res['restoredD4Week'], res['savedD4Week'])
+        self.assertTrue(res['resnapEngHasD3D4'])
+        self.assertTrue(res['hasDynamicDivSelect'])
+        self.assertTrue(res['hasForeignD3D4Guard'])
+
+
 if __name__ == '__main__':
     unittest.main()

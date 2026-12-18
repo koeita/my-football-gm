@@ -2437,8 +2437,9 @@ function getClubRecentFormSummary(clubOrId, maxCount = 5) {
   if (gameState.foreignLeagues && typeof gameState.foreignLeagues === 'object') {
     Object.values(gameState.foreignLeagues).forEach(fl => {
       if (!fl || typeof fl !== 'object') return;
-      if (fl.d1 && Array.isArray(fl.d1.schedule)) pushSched(fl.d1.schedule);
-      if (fl.d2 && Array.isArray(fl.d2.schedule)) pushSched(fl.d2.schedule);
+      ['d1', 'd2', 'd3', 'd4'].forEach(dk => {
+        if (fl[dk] && Array.isArray(fl[dk].schedule)) pushSched(fl[dk].schedule);
+      });
     });
   }
 
@@ -2522,7 +2523,7 @@ function getClubRecentFormSummary(clubOrId, maxCount = 5) {
   if (gameState.foreignLeagues && typeof gameState.foreignLeagues === 'object') {
     for (const fl of Object.values(gameState.foreignLeagues)) {
       if (!fl) continue;
-      for (const dk of ['d1', 'd2']) {
+      for (const dk of ['d1', 'd2', 'd3', 'd4']) {
         const list = fl[dk] && Array.isArray(fl[dk].clubs) ? fl[dk].clubs : null;
         if (!list) continue;
         const fc = list.find(c => c && c.id === cid);
@@ -14315,10 +14316,13 @@ function syncCountryAwareUiControls() {
         otherCountries.forEach(cc => {
           const cCfg = COUNTRY_LEAGUE_CONFIGS[cc];
           const cName = (cCfg && cCfg.name) ? cCfg.name : cc;
-          ['d1', 'd2'].forEach(dk => {
+          const fDivs = (cCfg && Array.isArray(cCfg.divisions) && cCfg.divisions.length > 0)
+            ? cCfg.divisions
+            : (cc === 'ENG' ? ['d1', 'd2', 'd3', 'd4'] : ['d1', 'd2']);
+          fDivs.forEach(dk => {
             const opt = document.createElement('option');
             opt.value = `foreign:${cc}:${dk}`;
-            const labelPrefix = dk === 'd1' ? '1部' : '2部';
+            const labelPrefix = dk === 'd1' ? '1部' : (dk === 'd2' ? '2部' : (dk === 'd3' ? '3部' : '4部'));
             opt.textContent = `${cName} ${labelPrefix} (${cc}-${dk.toUpperCase()})`;
             og.appendChild(opt);
           });
@@ -15160,9 +15164,17 @@ function renderStandings() {
     const targetCC = (gameState.selectedForeignCountry && gameState.selectedForeignCountry !== activeCCNow)
       ? gameState.selectedForeignCountry
       : fallbackCC;
-    const targetDiv = (gameState.selectedForeignDivision === 'd2' || gameState.selectedForeignDivision === 'cup')
+    const fCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(targetCC) : null;
+    const fAllowedDivs = (fCfg && Array.isArray(fCfg.divisions) && fCfg.divisions.length > 0)
+      ? fCfg.divisions
+      : (targetCC === 'ENG' ? ['d1', 'd2', 'd3', 'd4'] : ['d1', 'd2']);
+    let targetDiv = (['d1', 'd2', 'd3', 'd4', 'cup'].includes(gameState.selectedForeignDivision))
       ? gameState.selectedForeignDivision
       : 'd1';
+    if (targetDiv !== 'cup' && !fAllowedDivs.includes(targetDiv)) {
+      targetDiv = 'd1';
+      gameState.selectedForeignDivision = 'd1';
+    }
     if (compSelect) compSelect.value = `foreign:${targetCC}:${targetDiv}`;
 
     const flEntry = gameState.foreignLeagues && gameState.foreignLeagues[targetCC];
@@ -15189,7 +15201,7 @@ function renderStandings() {
     const divObj = flEntry && flEntry[targetDiv];
     const clubsRaw = (divObj && Array.isArray(divObj.clubs)) ? divObj.clubs : [];
     const sorted = [...clubsRaw].sort((a, b) => ((b.pts || 0) - (a.pts || 0)) || ((b.gd || 0) - (a.gd || 0)) || ((b.gf || 0) - (a.gf || 0)) || ((b.basePower || 65) - (a.basePower || 65)));
-    const fCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(targetCC) : null;
+    const fDivMeta = typeof getDivisionMeta === 'function' ? getDivisionMeta(targetDiv, targetCC) : null;
     const divCode = `${targetCC}-${targetDiv.toUpperCase()}`;
     const totalDivRounds = (divObj && Array.isArray(divObj.schedule) && divObj.schedule.length > 0)
       ? divObj.schedule.length
@@ -15200,6 +15212,14 @@ function renderStandings() {
     const hasRelPo = Boolean(fCfg && fCfg.relegationPlayoff);
     const d1RelStart = hasRelPo ? (sorted.length - 1) : (sorted.length - 2);
     const d1RelPoRank = hasRelPo ? (sorted.length - 2) : -1;
+    const fAutoPromo = (fDivMeta && fDivMeta.autoPromoteCount) ? fDivMeta.autoPromoteCount : (targetDiv === 'd4' ? 3 : 2);
+    const fPoTeams = (fDivMeta && fDivMeta.playoffTeamsCount) ? fDivMeta.playoffTeamsCount : (hasRelPo && targetDiv === 'd2' ? 1 : 4);
+    const fPoEndRank = (fDivMeta && fDivMeta.playoffEndRank) ? fDivMeta.playoffEndRank : (fAutoPromo + fPoTeams);
+    const fRelCount = (fDivMeta && typeof fDivMeta.relegateCount === 'number')
+      ? fDivMeta.relegateCount
+      : (targetCC === 'ENG' ? (targetDiv === 'd2' ? 3 : (targetDiv === 'd3' ? 4 : 0)) : 0);
+    const promoTargetCode = targetDiv === 'd4' ? `${targetCC}-D3` : (targetDiv === 'd3' ? `${targetCC}-D2` : `${targetCC}-D1`);
+    const relTargetCode = targetDiv === 'd2' ? `${targetCC}-D3` : (targetDiv === 'd3' ? `${targetCC}-D4` : '');
 
     if (legendEl) {
       legendEl.classList.remove('hidden');
@@ -15214,10 +15234,17 @@ function renderStandings() {
           <div class="legend-item"><span class="legend-color-box zone-rel-bg"></span><span class="legend-text">${d1RelStart}-${sorted.length}位: ${targetCC}-D2 降格</span></div>
         `;
       } else {
-        const poText = hasRelPo ? `3位: ${targetCC}-D1 入れ替え戦` : `3-6位: 昇格プレーオフ`;
+        const isRelPoD2 = Boolean(hasRelPo && targetDiv === 'd2');
+        const poText = isRelPoD2
+          ? `3位: ${targetCC}-D1 入れ替え戦`
+          : `${fAutoPromo + 1}-${fPoEndRank}位: 昇格プレーオフ（4チームPO・勝者1枠）`;
+        const relLegendHtml = (fRelCount > 0 && relTargetCode && sorted.length > 0)
+          ? `<div class="legend-item"><span class="legend-color-box zone-rel-bg"></span><span class="legend-text">${sorted.length + 1 - fRelCount}-${sorted.length}位: ${relTargetCode} 降格圏</span></div>`
+          : '';
         legendEl.innerHTML = `
-          <div class="legend-item"><span class="legend-color-box zone-promotion-bg"></span><span class="legend-text">1-2位: ${targetCC}-D1 自動昇格</span></div>
+          <div class="legend-item"><span class="legend-color-box zone-promotion-bg"></span><span class="legend-text">1-${fAutoPromo}位: ${promoTargetCode} 自動昇格</span></div>
           <div class="legend-item"><span class="legend-color-box zone-uel-bg"></span><span class="legend-text">${poText}</span></div>
+          ${relLegendHtml}
         `;
       }
     }
@@ -15234,9 +15261,11 @@ function renderStandings() {
               ? 'zone-uel'
               : (rank >= d1RelStart ? 'zone-rel' : ''));
         } else {
-          zoneClass = rank <= 2
+          zoneClass = rank <= fAutoPromo
             ? 'zone-promotion'
-            : ((hasRelPo ? rank === 3 : rank <= 6) ? 'zone-uel' : '');
+            : ((hasRelPo && targetDiv === 'd2' ? rank === 3 : rank <= fPoEndRank)
+              ? 'zone-uel'
+              : (fRelCount > 0 && rank > sorted.length - fRelCount ? 'zone-relegation-p2' : ''));
         }
         const rankBadgeClass = rank === 1 ? 'rank-badge rank-1' : 'rank-badge';
         const rankDeltaHtml = buildRankDeltaHtml(rank, club.prevRank);
@@ -23981,7 +24010,7 @@ function resolveClubDetailData(clubIdOrName) {
     if (gameState.foreignLeagues && typeof gameState.foreignLeagues === 'object') {
       for (const [fCc, fl] of Object.entries(gameState.foreignLeagues)) {
         if (!fl) continue;
-        for (const dk of ['d1', 'd2']) {
+        for (const dk of ['d1', 'd2', 'd3', 'd4']) {
           const list = fl[dk] && Array.isArray(fl[dk].clubs) ? fl[dk].clubs : null;
           if (!list) continue;
           const idxClub = list.find(c => c && c.id === euroDef.id);
@@ -32978,12 +33007,13 @@ function handleBoardRelegationRestart(newClubId, options = {}) {
       snapshotActiveCountryToForeignLeague(prevCountry);
     }
 
-    // ターゲットクラブが新国のD1/D2どちらにいるか判定
+    // ターゲットクラブが新国のどのディビジョンにいるか判定（ENGはd1〜d4、他国はd1〜d2）
     if (foreignSnapshot) {
-      if (foreignSnapshot.d1 && Array.isArray(foreignSnapshot.d1.clubs) && foreignSnapshot.d1.clubs.some(c => c && c.id === newClubId)) {
-        nextDiv = 'd1';
-      } else if (foreignSnapshot.d2 && Array.isArray(foreignSnapshot.d2.clubs) && foreignSnapshot.d2.clubs.some(c => c && c.id === newClubId)) {
-        nextDiv = 'd2';
+      for (const dk of ['d1', 'd2', 'd3', 'd4']) {
+        if (foreignSnapshot[dk] && Array.isArray(foreignSnapshot[dk].clubs) && foreignSnapshot[dk].clubs.some(c => c && c.id === newClubId)) {
+          nextDiv = dk;
+          break;
+        }
       }
     }
 
@@ -33034,11 +33064,42 @@ function handleBoardRelegationRestart(newClubId, options = {}) {
       if (typeof initChampionshipLeague === 'function') initChampionshipLeague(true);
     }
 
+    const restoreLowerDivFromSnapshot = (dk, compKey, compName, initFn, defaultSup) => {
+      const src = (foreignSnapshot && foreignSnapshot[dk] && Array.isArray(foreignSnapshot[dk].clubs) && foreignSnapshot[dk].clubs.length >= 2)
+        ? foreignSnapshot[dk]
+        : null;
+      if (src) {
+        const clubs = src.clubs.map(fc => {
+          const cObj = {
+            ...fc,
+            country: fc.country || targetCountry,
+            division: dk,
+            isPlayer: nextDiv === dk && fc.id === newClubId,
+            funds: fc.funds || (dk === 'd4' ? 2000 : 4000),
+            supporters: fc.supporters || defaultSup,
+            boardConfidence: 75
+          };
+          if (typeof ensurePlayableClubStructure === 'function') ensurePlayableClubStructure(cObj, dk);
+          return cObj;
+        });
+        gameState.competitions[compKey] = {
+          name: compName,
+          shortName: `${targetCountry}-${dk.toUpperCase()}`,
+          currentWeek: src.currentWeek || 0,
+          clubs,
+          schedule: Array.isArray(src.schedule) && src.schedule.length > 0
+            ? src.schedule
+            : generateSeasonSchedule(clubs)
+        };
+      } else {
+        delete gameState.competitions[compKey];
+        if (typeof initFn === 'function') initFn();
+      }
+    };
+
     if (targetCountry === 'ENG') {
-      delete gameState.competitions.leagueOne;
-      delete gameState.competitions.leagueTwo;
-      if (typeof initLeagueOne === 'function') initLeagueOne();
-      if (typeof initLeagueTwo === 'function') initLeagueTwo();
+      restoreLowerDivFromSnapshot('d3', 'leagueOne', 'イングランド・サードディビジョン', typeof initLeagueOne === 'function' ? initLeagueOne : null, 7500);
+      restoreLowerDivFromSnapshot('d4', 'leagueTwo', 'イングランド・フォースディビジョン', typeof initLeagueTwo === 'function' ? initLeagueTwo : null, 4500);
     } else {
       delete gameState.competitions.leagueOne;
       delete gameState.competitions.leagueTwo;
@@ -33048,15 +33109,17 @@ function handleBoardRelegationRestart(newClubId, options = {}) {
     const d1SchedFromForeign = (foreignSnapshot && foreignSnapshot.d1 && Array.isArray(foreignSnapshot.d1.schedule) && foreignSnapshot.d1.schedule.length > 0)
       ? foreignSnapshot.d1.schedule
       : generateSeasonSchedule(newD1Clubs);
+    const compKeyByDiv = { d2: 'championship', d3: 'leagueOne', d4: 'leagueTwo' };
+    const nextCompObj = nextDiv !== 'd1' ? gameState.competitions[compKeyByDiv[nextDiv]] : null;
     gameState.d1BackgroundSchedule = nextDiv !== 'd1' ? d1SchedFromForeign : null;
     adoptedForeignDivSchedule = nextDiv === 'd1'
       ? d1SchedFromForeign
-      : (gameState.competitions.championship ? gameState.competitions.championship.schedule : null);
+      : (nextCompObj ? nextCompObj.schedule : null);
     adoptedForeignCompletedWeeks = nextDiv === 'd1'
       ? (foreignSnapshot && foreignSnapshot.d1 ? (foreignSnapshot.d1.currentWeek || 0) : 0)
-      : (gameState.competitions.championship ? (gameState.competitions.championship.currentWeek || 0) : 0);
+      : (nextCompObj ? (nextCompObj.currentWeek || 0) : 0);
 
-    const searchPool = nextDiv === 'd1' ? gameState.clubs : (gameState.competitions.championship ? gameState.competitions.championship.clubs : []);
+    const searchPool = nextDiv === 'd1' ? gameState.clubs : (nextCompObj ? nextCompObj.clubs : []);
     nextClub = searchPool.find(c => c && c.id === newClubId) || null;
     if (!nextClub) return;
     nextClub.isPlayer = true;
@@ -47737,15 +47800,45 @@ function acceptGmJobOffer(targetClubId) {
     }
     gameState.clubs = newD1Clubs;
     if (!gameState.competitions) gameState.competitions = {};
-    delete gameState.competitions.championship;
-    if (typeof initChampionshipLeague === 'function') {
-      initChampionshipLeague();
-    }
+    const resetLowerFromSnap = (dk, compKey, compName, initFn, defaultSup) => {
+      const src = (targetForeignSnap && targetForeignSnap[dk] && Array.isArray(targetForeignSnap[dk].clubs) && targetForeignSnap[dk].clubs.length >= 2)
+        ? targetForeignSnap[dk]
+        : null;
+      if (src) {
+        const clubs = src.clubs.map(fc => {
+          const cObj = {
+            ...fc,
+            country: inferredCountry,
+            division: dk,
+            isPlayer: false,
+            played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: 0, pts: 0,
+            prevRank: null, recentForm: [],
+            funds: fc.funds || (dk === 'd4' ? 2000 : (dk === 'd3' ? 4000 : 8000)),
+            supporters: fc.supporters || defaultSup,
+            boardConfidence: 75
+          };
+          if (typeof ensurePlayableClubStructure === 'function') ensurePlayableClubStructure(cObj, dk);
+          return cObj;
+        });
+        gameState.competitions[compKey] = {
+          name: compName,
+          shortName: `${inferredCountry}-${dk.toUpperCase()}`,
+          currentWeek: 0,
+          clubs,
+          schedule: generateSeasonSchedule(clubs)
+        };
+      } else {
+        delete gameState.competitions[compKey];
+        if (typeof initFn === 'function') initFn();
+      }
+    };
+    const nextCfgSwitchName = (typeof getCountryLeagueConfig === 'function' && getCountryLeagueConfig(inferredCountry))
+      ? getCountryLeagueConfig(inferredCountry).name
+      : inferredCountry;
+    resetLowerFromSnap('d2', 'championship', `${nextCfgSwitchName}・セカンドディビジョン`, typeof initChampionshipLeague === 'function' ? initChampionshipLeague : null, 14000);
     if (inferredCountry === 'ENG') {
-      delete gameState.competitions.leagueOne;
-      delete gameState.competitions.leagueTwo;
-      if (typeof initLeagueOne === 'function') initLeagueOne();
-      if (typeof initLeagueTwo === 'function') initLeagueTwo();
+      resetLowerFromSnap('d3', 'leagueOne', 'イングランド・サードディビジョン', typeof initLeagueOne === 'function' ? initLeagueOne : null, 7500);
+      resetLowerFromSnap('d4', 'leagueTwo', 'イングランド・フォースディビジョン', typeof initLeagueTwo === 'function' ? initLeagueTwo : null, 4500);
     } else {
       delete gameState.competitions.leagueOne;
       delete gameState.competitions.leagueTwo;
