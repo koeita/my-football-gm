@@ -38449,3 +38449,120 @@ body::-webkit-scrollbar,
 .office-comm-panel.is-collapsed .club-feed-collapsible {
   display: none !important;
 }
+
+/* ==========================================================================
+   DESIGN.md ルール 3.2 準拠：タグ・バッジ一括フラット化（バッチ1）
+   ========================================================================== */
+/* 1. スカッド・移籍市場・ショートリストのステータスバッジ */
+.badge-injury,
+.badge-penalty,
+.badge-subpos,
+.badge-training,
+.badge-refused,
+.badge-morale-down,
+.badge-loan,
+.badge-loanout,
+.badge-loanlisted,
+.badge-bargain,
+.badge-precontract,
+.badge-free,
+.badge-hg,
+.badge-u21 {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 2. 監督・指導陣タブ：コーチ役職ラベル・ランク表示 */
+.coach-role-tag,
+.coach-role-tag.tag-attacking,
+.coach-role-tag.tag-defending,
+.coach-role-tag.tag-goalkeeping,
+.coach-role-tag.tag-fitness,
+.coach-rank-badge,
+.coach-rank-badge.rank-s,
+.coach-rank-badge.rank-a,
+.coach-rank-badge.rank-b,
+.coach-rank-badge.rank-c {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.coach-role-tag.tag-attacking { color: var(--danger-red) !important; }
+.coach-role-tag.tag-defending { color: #38bdf8 !important; }
+.coach-role-tag.tag-goalkeeping { color: var(--accent-green) !important; }
+.coach-role-tag.tag-fitness { color: var(--accent-gold) !important; }
+.coach-rank-badge.rank-s { color: #7dd3fc !important; }
+.coach-rank-badge.rank-a { color: var(--accent-green) !important; }
+.coach-rank-badge.rank-b { color: var(--accent-gold) !important; }
+.coach-rank-badge.rank-c { color: var(--danger-red) !important; }
+
+/* 3. スカウティングレポート「直近5戦」・カレンダーイベントタグ */
+.scout-form-badges {
+  gap: 8px;
+  align-items: center;
+}
+
+.form-badge,
+.form-badge.form-w,
+.form-badge.form-d,
+.form-badge.form-l {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  width: auto !important;
+  min-width: 14px;
+  height: auto !important;
+  padding: 0 !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.02em;
+}
+
+.form-badge.form-w { color: var(--accent-green) !important; }
+.form-badge.form-d { color: var(--accent-gold) !important; }
+.form-badge.form-l { color: var(--danger-red) !important; }
+
+.cal-event-tag {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+/* 4. ホーム画面・交渉モーダル・新規キャリア選択のステータスバッジ */
+.badge-market-open,
+.badge-market-closed,
+.ticker-live-badge,
+.neg-patience-badge,
+.neg-patience-badge.patience-warn,
+.neg-patience-badge.patience-danger,
+.detail-tier-badge {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.badge-market-open,
+.ticker-live-badge {
+  color: var(--accent-green) !important;
+}
+
+.badge-market-closed {
+  color: var(--text-muted) !important;
+}
