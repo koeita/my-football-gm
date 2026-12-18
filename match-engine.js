@@ -4943,10 +4943,31 @@ function updateTacticalTeamPositions(attackingSide, phase, flank, ballX, ballY, 
     }
   });
 
-  // 最も近い守備者1人だけがボール保持者へ距離を詰めてプレス！
-  if (nearestPresser && nearestDist > 3 && nearestDist < 28) {
-    nearestPresser.curX = clamp(nearestPresser.curX + (ballX - nearestPresser.curX) * 0.45, 11, 89);
-    nearestPresser.curY = clamp(nearestPresser.curY + (ballY - nearestPresser.curY) * 0.45, 10, 90);
+  // 相手FW/WGやボールが自陣深くへ侵入した場合、CBはラインを下げてゴール前を固める
+  const defGoalX = isHomeAtk ? 98 : 2;
+  if (atkZone >= 54) {
+    const retreatDepth = clamp(oppDefDepth + (atkZone - 54) * 0.22, oppDefDepth, 90);
+    defTokens.forEach((t) => {
+      if (t.sentOff) return;
+      const role = getPitchTokenRole(t);
+      if (role === 'CB') {
+        const dropX = toWorldX(retreatDepth);
+        t.curX = clamp(t.curX + (dropX - t.curX) * 0.65, 10, 90);
+        t.curY = clamp(50 + (t.curY - 50) * 0.80, 26, 74);
+      }
+    });
+  }
+
+  // 最も近い守備者1人は「ボール保持者と自陣ゴール中心を結ぶ線上の手前」に入り、シュートコースを切る
+  if (nearestPresser && nearestDist > 3 && nearestDist < 30) {
+    const toGoalX = defGoalX - ballX;
+    const toGoalY = 50 - ballY;
+    const toGoalLen = Math.hypot(toGoalX, toGoalY) || 1;
+    const blockDist = atkZone >= 62 ? 4.2 : 5.6;
+    const laneX = clamp(ballX + (toGoalX / toGoalLen) * blockDist, 10, 90);
+    const laneY = clamp(ballY + (toGoalY / toGoalLen) * blockDist, 10, 90);
+    nearestPresser.curX = clamp(nearestPresser.curX + (laneX - nearestPresser.curX) * 0.72, 10, 90);
+    nearestPresser.curY = clamp(nearestPresser.curY + (laneY - nearestPresser.curY) * 0.72, 10, 90);
   }
 
   // 密集・団子防止の軽量反発パス（2D/3D共通でスペースとフォーメーション視認性を維持）
@@ -5081,6 +5102,10 @@ function animatePitchStep(minute, ev, subStepOpts = null) {
   const curFlank = matchLiveState.attackFlank || 'top';
   const prevX = typeof matchLiveState.lastBallX === 'number' ? matchLiveState.lastBallX : 50;
   const prevY = typeof matchLiveState.lastBallY === 'number' ? matchLiveState.lastBallY : 50;
+  const isKickoffProtected = (matchLiveState.kickoffProtectSteps || 0) > 0;
+  if (isKickoffProtected && !ev) {
+    matchLiveState.kickoffProtectSteps -= 1;
+  }
 
   // 交代・レッドカード時の処理
   if (ev && ev.type === 'sub') {
@@ -5419,6 +5444,10 @@ function animatePitchStep(minute, ev, subStepOpts = null) {
   }
 
   // イベント発生時（セーブ・シュート）
+  if (isKickoffProtected && ev && (ev.type === 'shot' || ev.type === 'save')) {
+    // キックオフ直後に中央からいきなり相手ゴール前へワープするのを防止
+    matchLiveState.kickoffProtectSteps = 0;
+  }
   updateTacticalTeamPositions(attackingSide, curPhase, curFlank, prevX, prevY, null);
   const isHome = ev.side === 'home';
   const sideTokens = (isHome ? matchLiveState.homeBaseTokens : matchLiveState.awayBaseTokens).filter(t => !t.sentOff);
@@ -5707,6 +5736,8 @@ function resetPitchToKickoff(kickoffSide = 'home') {
   matchLiveState.phaseStepsLeft = randInt(2, 4);
   matchLiveState.lastBallX = 50;
   matchLiveState.lastBallY = 50;
+  matchLiveState.ballHoldStepsLeft = 1;
+  matchLiveState.kickoffProtectSteps = 2;
   syncMatchPitch3dFrame({ immediate: true });
 }
 
