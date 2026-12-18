@@ -22825,19 +22825,24 @@ function openPlayerProfileModal(playerId) {
     ${yearlyFotmobRows}
   `;
 
-  const timelineHtml = careerEvents.map(ev => `
-    <div class="profile-timeline-item ${ev.badge === 'CURRENT' ? 'is-current' : ''}">
+  const timelineHtml = careerEvents.map(ev => {
+    const badgeKey = String(ev.badge || '').toUpperCase();
+    const itemModClass = badgeKey === 'CURRENT'
+      ? 'is-current'
+      : (badgeKey === 'AWARD' ? 'is-award' : (badgeKey === 'RECORD' ? 'is-record' : ''));
+    return `
+    <div class="profile-timeline-item ${itemModClass}">
       <div class="profile-timeline-dot"></div>
       <div class="profile-timeline-content">
         <div class="profile-timeline-head">
           <span class="profile-timeline-year mono">${ev.year}</span>
-          <span class="profile-timeline-badge mono badge-${ev.badge.toLowerCase()}">${ev.badge}</span>
         </div>
         <div class="profile-timeline-title">${ev.title}</div>
         <div class="profile-timeline-desc">${ev.desc}</div>
       </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 
   const youthMinPromoAge = typeof YOUTH_MIN_PROMOTION_AGE === 'number' ? YOUTH_MIN_PROMOTION_AGE : 16;
   const isYouthUnderAge = isYouth && (p.age || 18) < youthMinPromoAge;

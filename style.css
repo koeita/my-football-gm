@@ -4178,9 +4178,9 @@ tbody tr.row-injured:hover {
 .profile-career-timeline {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 4px;
   position: relative;
-  padding-left: 14px;
+  padding-left: 16px;
   margin-top: 2px;
 }
 
@@ -4188,10 +4188,10 @@ tbody tr.row-injured:hover {
   content: '';
   position: absolute;
   left: 4px;
-  top: 6px;
-  bottom: 6px;
+  top: 8px;
+  bottom: 8px;
   width: 2px;
-  background-color: #32383e;
+  background-color: rgba(255, 255, 255, 0.12);
 }
 
 .profile-timeline-item {
@@ -4202,12 +4202,12 @@ tbody tr.row-injured:hover {
 
 .profile-timeline-dot {
   position: absolute;
-  left: -14px;
-  top: 8px;
+  left: -16px;
+  top: 7px;
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background-color: #3d444d;
+  background-color: #48505a;
   border: 2px solid #1a1d20;
 }
 
@@ -4215,54 +4215,54 @@ tbody tr.row-injured:hover {
   background-color: var(--accent-green);
 }
 
+.profile-timeline-item.is-award .profile-timeline-dot {
+  background-color: var(--accent-gold);
+}
+
+.profile-timeline-item.is-record .profile-timeline-dot {
+  background-color: var(--accent-cyan);
+}
+
 .profile-timeline-content {
-  background-color: #202428;
-  border: 1px solid #32383e;
-  border-radius: 4px;
-  padding: 8px 10px;
+  background-color: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 0;
+  padding: 4px 0 10px;
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
 
-.profile-timeline-item.is-current .profile-timeline-content {
-  border-color: rgba(46, 204, 113, 0.45);
-  background-color: rgba(46, 204, 113, 0.06);
+.profile-timeline-item:last-child .profile-timeline-content {
+  border-bottom: none;
+  padding-bottom: 2px;
 }
 
 .profile-timeline-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 8px;
 }
 
 .profile-timeline-year {
   font-size: 11px;
   font-weight: 700;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-timeline-item.is-current .profile-timeline-year {
+  color: var(--accent-green);
+}
+
+.profile-timeline-item.is-award .profile-timeline-year {
   color: var(--accent-gold);
 }
 
-.profile-timeline-badge {
-  font-size: 9.5px;
-  font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 2px;
-  background-color: #2b3137;
-  color: var(--text-muted);
-  border: 1px solid #3d444d;
-}
-
-.profile-timeline-badge.badge-current {
-  background-color: rgba(46, 204, 113, 0.16);
-  color: var(--accent-green);
-  border-color: var(--accent-green);
-}
-
-.profile-timeline-badge.badge-transfer {
-  background-color: rgba(52, 152, 219, 0.16);
-  color: #5dade2;
-  border-color: #3498db;
+.profile-timeline-item.is-record .profile-timeline-year {
+  color: var(--accent-cyan);
 }
 
 .profile-timeline-title {
@@ -26108,14 +26108,6 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   font-weight: 800;
   color: #f8fafc;
   white-space: nowrap;
-}
-
-.profile-timeline-badge.badge-award {
-  color: #f59e0b;
-}
-
-.profile-timeline-badge.badge-record {
-  color: #2ecc71;
 }
 
 /* チームタブ「記録・表彰」ビュー */
