@@ -705,5 +705,228 @@ console.log(JSON.stringify({
         self.assertTrue(res['itaHasLastOrder'])
 
 
+    def test_7_foreign_player_stats_sync_method_a(self):
+        """方式A: 他国管理クラブの既存選手とリーグ／カップ得失点同期、少人数集中抑制、週次二重加算スキップ、activeCountry対応、クランプ整合を検証"""
+        node_code = r"""
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+
+const baseDir = process.argv[1];
+const sandbox = {
+  console, Math, Date, JSON, Number, String, Array, Object, Map, Set, Boolean,
+  isNaN, parseFloat, parseInt, RegExp, Error,
+  clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
+  randInt: (lo, hi) => lo,
+  getPlayerOverallRating: (p) => Math.round(((p.atk || 70) + (p.def || 68)) / 2),
+  getInjuryAvailabilityFactor: () => 1.0
+};
+sandbox.globalThis = sandbox;
+sandbox.window = sandbox;
+const ctx = vm.createContext(sandbox);
+
+for (const fn of ['data.js', 'calendar-rules.js', 'models.js', 'competitions.js']) {
+  vm.runInContext(fs.readFileSync(path.join(baseDir, fn), 'utf8'), ctx, { filename: fn });
+}
+
+sandbox.gameState = {
+  season: 1,
+  activeCountry: 'ENG',
+  playerDivision: 'd1',
+  currentWeek: 10,
+  calendar: [{ year: 2026 }],
+  clubs: [],
+  competitions: {},
+  euroTransferList: []
+};
+sandbox.getActiveCountry = () => sandbox.gameState.activeCountry || 'ENG';
+
+const flMap = ctx.ensureForeignLeaguesInitialized(true);
+const managedIds = ctx.getForeignManagedClubIdSet();
+
+// 1) フルスカッド（健全15名）のチームスコア同期テスト
+const makePlayer = (id, clubId, pos, isStarter, atk = 74, def = 70) => ({
+  id, name: id, clubId, euroClubId: clubId, pos, primaryPosition: pos, isStarter,
+  atk, def, sta: 76, injuryDays: 0, injuryWeeks: 0, isRetired: false,
+  appearances: 0, ratedAppearances: 0, goals: 0, assists: 0, cleanSheets: 0,
+  totalRating: 0, lastMatchRating: null, careerStats: { appearances: 0, goals: 0, assists: 0, cleanSheets: 0 }
+});
+
+const es01Full = [
+  makePlayer('es01_gk1', 'es01', 'GK', true, 50, 82),
+  makePlayer('es01_gk2', 'es01', 'GK', false, 48, 72),
+  makePlayer('es01_cb1', 'es01', 'CB', true, 55, 80),
+  makePlayer('es01_cb2', 'es01', 'CB', true, 54, 79),
+  makePlayer('es01_lb1', 'es01', 'LB', true, 66, 76),
+  makePlayer('es01_rb1', 'es01', 'RB', true, 66, 76),
+  makePlayer('es01_dm1', 'es01', 'DM', true, 68, 78),
+  makePlayer('es01_cm1', 'es01', 'CM', true, 76, 74),
+  makePlayer('es01_am1', 'es01', 'AM', true, 82, 62),
+  makePlayer('es01_lw1', 'es01', 'LW', true, 84, 55),
+  makePlayer('es01_cf1', 'es01', 'CF', true, 86, 52),
+  makePlayer('es01_rw1', 'es01', 'RW', true, 83, 55),
+  makePlayer('es01_cm2', 'es01', 'CM', false, 72, 70),
+  makePlayer('es01_cf2', 'es01', 'CF', false, 78, 48),
+  makePlayer('es01_cb3', 'es01', 'CB', false, 50, 72)
+];
+const es02Small = [
+  makePlayer('es02_cf1', 'es02', 'CF', true, 82, 50),
+  makePlayer('es02_lw1', 'es02', 'LW', false, 78, 52)
+];
+const por01Player = makePlayer('por01_cf1', 'por01', 'CF', true, 84, 52);
+
+sandbox.gameState.euroTransferList = [...es01Full, ...es02Small, por01Player];
+
+const idx = ctx._buildForeignClubPlayersIndex();
+ctx._syncForeignClubMatchPlayerStats({ id: 'es01' }, 3, 0, true, false, idx);
+
+const es01Played = es01Full.filter(p => p.appearances === 1);
+const es01GoalSum = es01Full.reduce((s, p) => s + p.goals, 0);
+const es01AssistSum = es01Full.reduce((s, p) => s + p.assists, 0);
+const es01CsTotal = es01Full.reduce((s, p) => s + p.cleanSheets, 0);
+const es01GkPlayed = es01Full.filter(p => p.pos === 'GK' && p.appearances === 1).length;
+const es01AllRatingValid = es01Played.every(p =>
+  p.ratedAppearances === 1 &&
+  p.totalRating === p.lastMatchRating &&
+  p.lastMatchRating >= 5.2 && p.lastMatchRating <= 9.6 &&
+  p.careerStats.appearances === 1
+);
+
+// 2) 少人数クラブ（2名のみ）の得点集中抑制テスト
+for (let i = 0; i < 40; i++) {
+  ctx._syncForeignClubMatchPlayerStats({ id: 'es02' }, 2, 1, true, false, idx);
+}
+const es02GoalSum = es02Small.reduce((s, p) => s + p.goals, 0);
+
+// 3) advanceEuropeanTransferListMatchweek が foreignLeagues 管理クラブをスキップし、その他欧州クラブを更新すること
+const es01Before = es01Full.map(p => ({ apps: p.appearances, goals: p.goals, tot: p.totalRating }));
+const porBeforeApps = por01Player.appearances;
+for (let w = 0; w < 20; w++) {
+  ctx.advanceEuropeanTransferListMatchweek();
+}
+const es01Unchanged = es01Full.every((p, i) =>
+  p.appearances === es01Before[i].apps &&
+  p.goals === es01Before[i].goals &&
+  p.totalRating === es01Before[i].tot
+);
+const porAppsDelta = por01Player.appearances - porBeforeApps;
+
+// 4) リーグ節（_advanceForeignDivOneWeek）とカップ戦（_advanceForeignCupRound）の同期テスト
+const resetSquad = (arr) => arr.forEach(p => {
+  p.appearances = 0; p.ratedAppearances = 0; p.goals = 0; p.assists = 0;
+  p.cleanSheets = 0; p.totalRating = 0; p.lastMatchRating = null;
+  p.careerStats = { appearances: 0, goals: 0, assists: 0, cleanSheets: 0 };
+});
+resetSquad(es01Full);
+
+const week0 = flMap.ESP.d1.schedule[0];
+ctx._advanceForeignDivOneWeek(flMap.ESP.d1, idx);
+const es01LeagueMatch = week0.find(m => m && (m.homeId === 'es01' || m.awayId === 'es01'));
+const es01LeagueScored = es01LeagueMatch ? (es01LeagueMatch.homeId === 'es01' ? es01LeagueMatch.homeScore : es01LeagueMatch.awayScore) : -1;
+const es01LeagueGoalSum = es01Full.reduce((s, p) => s + p.goals, 0);
+const es01LeagueAppsSum = es01Full.reduce((s, p) => s + p.appearances, 0);
+
+const preCupGoalSum = es01LeagueGoalSum;
+const preCupAppsSum = es01LeagueAppsSum;
+ctx._advanceForeignCupRound(flMap.ESP.cup, 'R32', idx);
+const es01CupMatch = flMap.ESP.cup.rounds.R32.find(m => m && (m.homeId === 'es01' || m.awayId === 'es01'));
+const es01CupScored = es01CupMatch ? (es01CupMatch.homeId === 'es01' ? es01CupMatch.homeScore : es01CupMatch.awayScore) : -1;
+const es01CupGoalDelta = es01Full.reduce((s, p) => s + p.goals, 0) - preCupGoalSum;
+const es01CupAppsDelta = es01Full.reduce((s, p) => s + p.appearances, 0) - preCupAppsSum;
+
+// 5) getEuropeanCompetitionClubsWithPlayers が activeCountry を尊重すること
+sandbox.gameState.activeCountry = 'ESP';
+sandbox.gameState.competitions = {
+  championsCup: {
+    participants: [
+      { id: 'eng_test', country: 'ENG', isPlayer: false, players: [{ id: 'ep1' }] },
+      { id: 'esp_test', country: 'ESP', isPlayer: false, players: [{ id: 'sp1' }] }
+    ]
+  }
+};
+const euroClubsForEsp = ctx.getEuropeanCompetitionClubsWithPlayers().map(c => c.id);
+
+// 6) storage.js clampEuroPlayerSeasonApps の比率クランプ整合性
+const storageSrc = fs.readFileSync(path.join(baseDir, 'storage.js'), 'utf8');
+const clampMatch = storageSrc.match(/const clampEuroPlayerSeasonApps = \([\s\S]*?\};/);
+if (!clampMatch) throw new Error('clampEuroPlayerSeasonApps not found in storage.js');
+const clampSandbox = { maxAllowedEuroApps: 14, Math, Number };
+const clampCtx = vm.createContext(clampSandbox);
+vm.runInContext(clampMatch[0] + '; this.fn = clampEuroPlayerSeasonApps;', clampCtx);
+const sampleEp = { appearances: 28, ratedAppearances: 20, goals: 10, assists: 6, cleanSheets: 8, totalRating: 140.0 };
+clampSandbox.fn(sampleEp);
+
+console.log(JSON.stringify({
+  hasEs01Managed: managedIds.has('es01'),
+  hasPor01Managed: managedIds.has('por01'),
+  es01PlayedCount: es01Played.length,
+  es01GoalSum,
+  es01AssistSum,
+  es01CsTotal,
+  es01GkPlayed,
+  es01AllRatingValid,
+  es02GoalSum,
+  es01Unchanged,
+  porAppsDelta,
+  es01LeagueScored,
+  es01LeagueGoalSum,
+  es01LeagueAppsSum,
+  es01CupMatchFound: Boolean(es01CupMatch && es01CupMatch.played),
+  es01CupScored,
+  es01CupGoalDelta,
+  es01CupAppsDelta,
+  euroClubsForEsp,
+  sampleEp
+}));
+"""
+        proc = subprocess.run(
+            ['node', '-e', node_code, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))],
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            check=True
+        )
+        res = json.loads(proc.stdout.strip().splitlines()[-1])
+
+        # 管理対象クラブIDセット
+        self.assertTrue(res['hasEs01Managed'])
+        self.assertFalse(res['hasPor01Managed'])
+
+        # 1) フルスカッド: チーム得点3・無失点と完全同期
+        self.assertGreaterEqual(res['es01PlayedCount'], 14)
+        self.assertLessEqual(res['es01PlayedCount'], 15)
+        self.assertEqual(res['es01GoalSum'], 3)
+        self.assertLessEqual(res['es01AssistSum'], 3)
+        self.assertEqual(res['es01GkPlayed'], 1)
+        self.assertGreaterEqual(res['es01CsTotal'], 4)
+        self.assertTrue(res['es01AllRatingValid'])
+
+        # 2) 少人数クラブ: 40試合×2得点=80点が2名に全量集中しないこと
+        self.assertLess(res['es02GoalSum'], 80)
+
+        # 3) 週次更新: 管理下クラブはスキップ、その他欧州クラブは継続更新
+        self.assertTrue(res['es01Unchanged'])
+        self.assertGreater(res['porAppsDelta'], 0)
+
+        # 4) リーグ節・カップ戦ラウンド同期
+        self.assertGreater(res['es01LeagueAppsSum'], 0)
+        self.assertEqual(res['es01LeagueGoalSum'], res['es01LeagueScored'])
+        self.assertTrue(res['es01CupMatchFound'])
+        self.assertGreater(res['es01CupAppsDelta'], 0)
+        self.assertEqual(res['es01CupGoalDelta'], res['es01CupScored'])
+
+        # 5) activeCountry=ESP 時はイングランド勢を含みスペイン勢を除外
+        self.assertEqual(res['euroClubsForEsp'], ['eng_test'])
+
+        # 6) storage.js クランプ整合
+        ep = res['sampleEp']
+        self.assertEqual(ep['appearances'], 14)
+        self.assertEqual(ep['ratedAppearances'], 10)
+        self.assertEqual(ep['goals'], 5)
+        self.assertEqual(ep['assists'], 3)
+        self.assertEqual(ep['cleanSheets'], 4)
+        self.assertEqual(ep['totalRating'], 70)
+
+
 if __name__ == '__main__':
     unittest.main()

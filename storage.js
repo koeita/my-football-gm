@@ -1688,8 +1688,10 @@ function loadGameFromStorage(targetSlot = null) {
       const oldApps = ep.appearances;
       const ratio = maxAllowedEuroApps > 0 ? (maxAllowedEuroApps / oldApps) : 0;
       ep.appearances = maxAllowedEuroApps;
+      if (typeof ep.ratedAppearances === 'number') ep.ratedAppearances = Math.min(maxAllowedEuroApps, Math.round(ep.ratedAppearances * ratio));
       if (typeof ep.goals === 'number') ep.goals = Math.round(ep.goals * ratio);
       if (typeof ep.assists === 'number') ep.assists = Math.round(ep.assists * ratio);
+      if (typeof ep.cleanSheets === 'number') ep.cleanSheets = Math.min(maxAllowedEuroApps, Math.round(ep.cleanSheets * ratio));
       if (typeof ep.totalRating === 'number') ep.totalRating = Number((ep.totalRating * ratio).toFixed(2));
     };
     if (Array.isArray(gameState.euroTransferList)) {

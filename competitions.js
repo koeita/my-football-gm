@@ -1505,7 +1505,275 @@ function _simLightweightForeignMatch(h, a) {
   return { homeScore: samplePoisson(hLambda), awayScore: samplePoisson(aLambda) };
 }
 
-function _advanceForeignDivOneWeek(divObj) {
+
+const FOREIGN_GOAL_POS_WEIGHTS = {
+  CF: 22, ST: 22,
+  LW: 16, RW: 16, WG: 16,
+  AM: 13,
+  LM: 8.5, RM: 8.5, SM: 8.5,
+  CM: 6.0,
+  DM: 3.0,
+  CB: 3.5,
+  LB: 2.6, RB: 2.6, LWB: 2.6, RWB: 2.6, SB: 2.6,
+  GK: 0
+};
+
+const FOREIGN_ASSIST_POS_WEIGHTS = {
+  AM: 18,
+  LW: 15, RW: 15, WG: 15,
+  LM: 13, RM: 13, SM: 13,
+  CM: 11,
+  LB: 7.5, RB: 7.5, LWB: 7.5, RWB: 7.5, SB: 7.5,
+  CF: 7.0, ST: 7.0,
+  DM: 5.0,
+  CB: 1.5,
+  GK: 0
+};
+
+const FOREIGN_DEF_GK_POS_SET = new Set(['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB', 'SB']);
+
+/**
+ * gameState.foreignLeagues で管理されている他国（1部・2部）のクラブID集合を返す。
+ * advanceEuropeanTransferListMatchweek() が該当クラブの選手を二重更新・ランダム加算しないために使用する。
+ */
+function getForeignManagedClubIdSet() {
+  const ids = new Set();
+  if (typeof gameState === 'undefined' || !gameState || !gameState.foreignLeagues || typeof gameState.foreignLeagues !== 'object') {
+    return ids;
+  }
+  const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
+  for (const [cc, entry] of Object.entries(gameState.foreignLeagues)) {
+    if (!entry || cc === activeCC) continue;
+    for (const dk of ['d1', 'd2']) {
+      const clubs = entry[dk] && Array.isArray(entry[dk].clubs) ? entry[dk].clubs : null;
+      if (!clubs) continue;
+      for (const c of clubs) {
+        if (c && c.id) ids.add(c.id);
+      }
+    }
+  }
+  return ids;
+}
+
+/**
+ * 既存の他国選手（euroTransferList および欧州コンペ参加クラブ所属選手）を clubId ごとに索引化する
+ */
+function _buildForeignClubPlayersIndex() {
+  const byClub = new Map();
+  if (typeof gameState === 'undefined' || !gameState) return byClub;
+  const seenPlayerIds = new Set();
+  const pushPlayer = (p, fallbackClubId = null) => {
+    if (!p || p.isRetired || !p.id || seenPlayerIds.has(p.id)) return;
+    const cid = p.euroClubId || p.clubId || fallbackClubId;
+    if (!cid) return;
+    seenPlayerIds.add(p.id);
+    if (!byClub.has(cid)) byClub.set(cid, []);
+    byClub.get(cid).push(p);
+  };
+  if (Array.isArray(gameState.euroTransferList)) {
+    for (const p of gameState.euroTransferList) {
+      pushPlayer(p);
+    }
+  }
+  if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
+    for (const c of getEuropeanCompetitionClubsWithPlayers()) {
+      if (!c || !Array.isArray(c.players)) continue;
+      for (const p of c.players) {
+        pushPlayer(p, c.id);
+      }
+    }
+  }
+  return byClub;
+}
+
+function _pickWeightedFromEntries(entries, virtualOtherWeight = 0) {
+  let total = virtualOtherWeight;
+  for (let i = 0; i < entries.length; i++) total += entries[i].weight;
+  if (total <= 0) return null;
+  let r = Math.random() * total;
+  if (virtualOtherWeight > 0) {
+    if (r < virtualOtherWeight) return null;
+    r -= virtualOtherWeight;
+  }
+  for (let i = 0; i < entries.length; i++) {
+    r -= entries[i].weight;
+    if (r <= 0) return entries[i].player;
+  }
+  return entries.length > 0 ? entries[entries.length - 1].player : null;
+}
+
+/**
+ * 他国リーグ／カップの1試合結果（スコア・勝敗）を、そのクラブに紐づく既存選手（euroTransferList 等）の成績へ同期反映する
+ */
+function _syncForeignClubMatchPlayerStats(club, scored, conceded, isWin, isDraw, playerIndex) {
+  if (!club || !club.id || !playerIndex) return;
+  const clubPlayers = playerIndex.get(club.id);
+  if (!clubPlayers || clubPlayers.length === 0) return;
+
+  const clampFn = (v, lo, hi) => (typeof clamp === 'function' ? clamp(v, lo, hi) : Math.max(lo, Math.min(hi, v)));
+  const getPos = (p) => p.primaryPosition || p.pos || 'CM';
+  const getOvr = (p) => {
+    if (typeof getPlayerOverallRating === 'function') return getPlayerOverallRating(p);
+    const atk = typeof p.atk === 'number' ? p.atk : 70;
+    const def = typeof p.def === 'number' ? p.def : 68;
+    return Math.round((atk + def) / 2);
+  };
+
+  const nonRetired = clubPlayers.filter(p => p && !p.isRetired);
+  if (nonRetired.length === 0) return;
+  const healthy = nonRetired.filter(p => !((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0));
+  const avail = healthy.length > 0 ? healthy : nonRetired;
+
+  const starters = [];
+  const subs = [];
+  if (avail.length >= 11) {
+    const gks = avail.filter(p => getPos(p) === 'GK');
+    const outfields = avail.filter(p => getPos(p) !== 'GK');
+    const starterGkPool = gks.filter(p => p.isStarter);
+    let chosenGk = null;
+    if (gks.length === 1) {
+      chosenGk = gks[0];
+    } else if (gks.length > 1) {
+      const backupGks = gks.filter(p => !p.isStarter);
+      if (starterGkPool.length > 0 && (backupGks.length === 0 || Math.random() >= 0.08)) {
+        chosenGk = starterGkPool[0];
+      } else {
+        const sortedGks = [...gks].sort((a, b) => getOvr(b) - getOvr(a));
+        chosenGk = (backupGks.length > 0 && Math.random() < 0.08)
+          ? backupGks[Math.floor(Math.random() * backupGks.length)]
+          : sortedGks[0];
+      }
+    }
+    if (chosenGk) starters.push(chosenGk);
+
+    const rankedOutfield = outfields
+      .map(p => ({ p, score: (p.isStarter ? 6 : 0) + getOvr(p) * 0.1 + Math.random() * 4.5 }))
+      .sort((a, b) => b.score - a.score);
+    const needOutfield = Math.max(0, 11 - starters.length);
+    for (let i = 0; i < Math.min(needOutfield, rankedOutfield.length); i++) {
+      starters.push(rankedOutfield[i].p);
+    }
+    const remainingOutfield = rankedOutfield.slice(needOutfield).map(x => x.p);
+    if (starters.length < 11) {
+      const usedSet = new Set(starters.map(p => p.id));
+      for (const p of avail) {
+        if (starters.length >= 11) break;
+        if (!usedSet.has(p.id)) {
+          starters.push(p);
+          usedSet.add(p.id);
+        }
+      }
+    }
+    const desiredSubs = Math.min(remainingOutfield.length, 3 + (Math.random() < 0.45 ? 1 : 0));
+    const subPool = remainingOutfield
+      .map(p => ({ p, score: getOvr(p) * 0.1 + Math.random() * 4.0 }))
+      .sort((a, b) => b.score - a.score);
+    for (let i = 0; i < desiredSubs; i++) {
+      subs.push(subPool[i].p);
+    }
+  } else {
+    // 移籍等で一部選手しか残っていないクラブは個別の出場確率で判定し、後段で未登録選手分の重みを設けて過剰集中を防ぐ
+    for (const p of avail) {
+      const ovr = getOvr(p);
+      const availFactor = typeof getInjuryAvailabilityFactor === 'function' ? getInjuryAvailabilityFactor(p) : 1.0;
+      const baseProb = p.isStarter ? 0.85 : (ovr >= 78 ? 0.78 : (ovr >= 72 ? 0.62 : 0.45));
+      if (Math.random() < clampFn(baseProb * availFactor, 0.22, 0.94)) {
+        if (p.isStarter) starters.push(p);
+        else subs.push(p);
+      }
+    }
+  }
+
+  const playedEntries = [];
+  starters.forEach(p => playedEntries.push({ p, isStarterMatch: true }));
+  subs.forEach(p => playedEntries.push({ p, isStarterMatch: false }));
+  if (playedEntries.length === 0) return;
+
+  // 得点・アシストの割り振り（チームスコアに同期。少人数クラブは未表示選手分のダミー重みで過剰集中を防止）
+  const goalsMap = new Map();
+  const assistsMap = new Map();
+  const safeScored = Math.max(0, Math.round(scored || 0));
+  const safeConceded = Math.max(0, Math.round(conceded || 0));
+  if (safeScored > 0) {
+    const isFullSquad = avail.length >= 11;
+    const starterOutfieldCount = starters.filter(p => getPos(p) !== 'GK').length;
+    const missingOutfield = isFullSquad ? 0 : Math.max(0, 10 - starterOutfieldCount);
+    const virtualGoalOther = missingOutfield * 8.5;
+    const virtualAssistOther = missingOutfield * 9.5;
+
+    const goalCandidates = playedEntries
+      .map(({ p, isStarterMatch }) => {
+        const pos = getPos(p);
+        const baseW = FOREIGN_GOAL_POS_WEIGHTS[pos] !== undefined ? FOREIGN_GOAL_POS_WEIGHTS[pos] : 6.0;
+        if (baseW <= 0) return null;
+        const atk = typeof p.atk === 'number' ? p.atk : getOvr(p);
+        const weight = baseW * Math.max(0.55, 1 + (atk - 70) * 0.025) * (isStarterMatch ? 1.0 : 0.55);
+        return { player: p, weight };
+      })
+      .filter(Boolean);
+
+    for (let g = 0; g < safeScored; g++) {
+      const scorer = _pickWeightedFromEntries(goalCandidates, virtualGoalOther);
+      if (!scorer) continue;
+      goalsMap.set(scorer.id, (goalsMap.get(scorer.id) || 0) + 1);
+
+      if (Math.random() < 0.75) {
+        const assistCandidates = playedEntries
+          .map(({ p, isStarterMatch }) => {
+            if (p.id === scorer.id) return null;
+            const pos = getPos(p);
+            const baseW = FOREIGN_ASSIST_POS_WEIGHTS[pos] !== undefined ? FOREIGN_ASSIST_POS_WEIGHTS[pos] : 8.0;
+            if (baseW <= 0) return null;
+            const atk = typeof p.atk === 'number' ? p.atk : getOvr(p);
+            const weight = baseW * Math.max(0.55, 1 + (atk - 70) * 0.02) * (isStarterMatch ? 1.0 : 0.55);
+            return { player: p, weight };
+          })
+          .filter(Boolean);
+        const assister = _pickWeightedFromEntries(assistCandidates, virtualAssistOther);
+        if (assister) {
+          assistsMap.set(assister.id, (assistsMap.get(assister.id) || 0) + 1);
+        }
+      }
+    }
+  }
+
+  for (const { p, isStarterMatch } of playedEntries) {
+    const pos = getPos(p);
+    const isDefOrGk = FOREIGN_DEF_GK_POS_SET.has(pos);
+    const gIn = goalsMap.get(p.id) || 0;
+    const aIn = assistsMap.get(p.id) || 0;
+    const ovr = getOvr(p);
+
+    let rat = isStarterMatch ? 6.6 : 6.4;
+    rat += clampFn((ovr - 70) * 0.025, -0.20, 0.45);
+    if (isWin) rat += 0.35;
+    else if (!isDraw) rat -= 0.30;
+    if (isStarterMatch && isDefOrGk) {
+      if (safeConceded === 0) rat += 0.45;
+      else if (safeConceded >= 4) rat -= 0.5;
+      else if (safeConceded === 3) rat -= 0.3;
+    }
+    rat += gIn * 0.8 + aIn * 0.5 + (Math.random() * 0.6 - 0.3);
+    rat = Number(clampFn(rat, 5.2, 9.6).toFixed(1));
+
+    p.appearances = (p.appearances || 0) + 1;
+    p.ratedAppearances = (p.ratedAppearances || 0) + 1;
+    p.goals = (p.goals || 0) + gIn;
+    p.assists = (p.assists || 0) + aIn;
+    p.totalRating = Number(((p.totalRating || 0) + rat).toFixed(2));
+    p.lastMatchRating = rat;
+    if (!p.careerStats) p.careerStats = { appearances: 0, goals: 0, assists: 0, cleanSheets: 0 };
+    p.careerStats.appearances = (p.careerStats.appearances || 0) + 1;
+    p.careerStats.goals = (p.careerStats.goals || 0) + gIn;
+    p.careerStats.assists = (p.careerStats.assists || 0) + aIn;
+    if (isStarterMatch && isDefOrGk && safeConceded === 0) {
+      p.cleanSheets = (p.cleanSheets || 0) + 1;
+      p.careerStats.cleanSheets = (p.careerStats.cleanSheets || 0) + 1;
+    }
+  }
+}
+
+function _advanceForeignDivOneWeek(divObj, playerIndex = null) {
   if (!divObj || !Array.isArray(divObj.clubs) || !Array.isArray(divObj.schedule)) return;
   const weekIdx = divObj.currentWeek || 0;
   if (weekIdx >= divObj.schedule.length) return;
@@ -1517,6 +1785,7 @@ function _advanceForeignDivOneWeek(divObj) {
 
   const clubMap = new Map();
   divObj.clubs.forEach(c => { if (c && c.id) clubMap.set(c.id, c); });
+  const pIndex = playerIndex || _buildForeignClubPlayersIndex();
 
   for (const m of matches) {
     if (!m || m.played) continue;
@@ -1539,11 +1808,14 @@ function _advanceForeignDivOneWeek(divObj) {
 
     if (!Array.isArray(h.recentForm)) h.recentForm = [];
     if (!Array.isArray(a.recentForm)) a.recentForm = [];
-    if (res.homeScore > res.awayScore) {
+    const isHomeWin = res.homeScore > res.awayScore;
+    const isAwayWin = res.homeScore < res.awayScore;
+    const isDraw = res.homeScore === res.awayScore;
+    if (isHomeWin) {
       h.won = (h.won || 0) + 1; h.pts = (h.pts || 0) + 3;
       a.lost = (a.lost || 0) + 1;
       h.recentForm.push('W'); a.recentForm.push('L');
-    } else if (res.homeScore < res.awayScore) {
+    } else if (isAwayWin) {
       a.won = (a.won || 0) + 1; a.pts = (a.pts || 0) + 3;
       h.lost = (h.lost || 0) + 1;
       h.recentForm.push('L'); a.recentForm.push('W');
@@ -1554,8 +1826,163 @@ function _advanceForeignDivOneWeek(divObj) {
     }
     if (h.recentForm.length > 5) h.recentForm.shift();
     if (a.recentForm.length > 5) a.recentForm.shift();
+
+    // 方式A: 該当クラブの既存選手（移籍リスト・欧州戦クラブ）のみチーム得失点と同期更新
+    _syncForeignClubMatchPlayerStats(h, res.homeScore, res.awayScore, isHomeWin, isDraw, pIndex);
+    _syncForeignClubMatchPlayerStats(a, res.awayScore, res.homeScore, isAwayWin, isDraw, pIndex);
   }
   divObj.currentWeek = weekIdx + 1;
+}
+
+
+const FOREIGN_CUP_ROUND_KEYS = ['R32', 'R16', 'QF', 'SF', 'FINAL'];
+const FOREIGN_CUP_ROUND_OFFSETS = { R32: 190, R16: 225, QF: 260, SF: 295, FINAL: 320 };
+
+function _slimForeignCupClub(c) {
+  if (!c) return null;
+  return {
+    id: c.id,
+    name: c.name,
+    shortName: c.shortName || '',
+    country: c.country || '',
+    primaryColor: c.primaryColor || null,
+    secondaryColor: c.secondaryColor || null,
+    pattern: c.pattern || null,
+    shape: c.shape || null,
+    basePower: typeof c.basePower === 'number' ? c.basePower : 68
+  };
+}
+
+function _buildForeignCupObject(cc, d1Clubs, d2Clubs) {
+  const cfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(cc) : null;
+  const cupName = (cfg && cfg.domesticCupName) ? cfg.domesticCupName : `${cc} カップ`;
+  const cupEnName = (cfg && cfg.domesticCupEnName) ? cfg.domesticCupEnName : `${cc} CUP`;
+  const cupCode = (cfg && cfg.domesticCupCode) ? cfg.domesticCupCode : `${cc}-CUP`;
+
+  const pool = [...(d1Clubs || []).map(_slimForeignCupClub)];
+  const d2Sorted = [...(d2Clubs || [])].sort((a, b) => ((b.pts || 0) - (a.pts || 0)) || ((b.basePower || 63) - (a.basePower || 63)));
+  for (const c of d2Sorted) {
+    if (pool.length >= 32) break;
+    if (c && !pool.some(x => x && x.id === c.id)) {
+      pool.push(_slimForeignCupClub(c));
+    }
+  }
+  const participants = pool.slice(0, 32);
+  // シャッフルして16試合のR32カードを生成
+  for (let i = participants.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = participants[i];
+    participants[i] = participants[j];
+    participants[j] = tmp;
+  }
+  const r32 = [];
+  for (let i = 0; i + 1 < participants.length; i += 2) {
+    const h = participants[i];
+    const a = participants[i + 1];
+    r32.push({
+      homeId: h.id,
+      awayId: a.id,
+      homeClub: h,
+      awayClub: a,
+      played: false,
+      homeScore: null,
+      awayScore: null,
+      pkHome: null,
+      pkAway: null,
+      winnerId: null
+    });
+  }
+  return {
+    name: cupName,
+    enName: cupEnName,
+    shortCode: cupCode,
+    country: cc,
+    roundOffsets: { ...FOREIGN_CUP_ROUND_OFFSETS },
+    rounds: { R32: r32, R16: [], QF: [], SF: [], FINAL: [] },
+    winner: null
+  };
+}
+
+function _advanceForeignCupRound(cupObj, roundKey, playerIndex = null) {
+  if (!cupObj || !cupObj.rounds || !Array.isArray(cupObj.rounds[roundKey])) return;
+  const matches = cupObj.rounds[roundKey];
+  if (matches.length === 0) return;
+
+  let pIndex = playerIndex;
+  const winners = [];
+  for (const m of matches) {
+    if (!m) continue;
+    if (!m.played) {
+      const res = _simLightweightForeignMatch(m.homeClub, m.awayClub);
+      m.homeScore = res.homeScore;
+      m.awayScore = res.awayScore;
+      m.played = true;
+      const isHomeWin = res.homeScore > res.awayScore;
+      const isAwayWin = res.awayScore > res.homeScore;
+      const isDraw = res.homeScore === res.awayScore;
+      if (isHomeWin) {
+        m.winnerId = m.homeId;
+      } else if (isAwayWin) {
+        m.winnerId = m.awayId;
+      } else {
+        // 引き分け時はPK戦で決着
+        let pH = 3 + Math.floor(Math.random() * 3);
+        let pA = 3 + Math.floor(Math.random() * 3);
+        if (pH === pA) {
+          if (Math.random() < 0.52) pH += 1;
+          else pA += 1;
+        }
+        m.pkHome = pH;
+        m.pkAway = pA;
+        m.winnerId = pH > pA ? m.homeId : m.awayId;
+      }
+      if (!pIndex) pIndex = _buildForeignClubPlayersIndex();
+      _syncForeignClubMatchPlayerStats(m.homeClub, res.homeScore, res.awayScore, isHomeWin, isDraw, pIndex);
+      _syncForeignClubMatchPlayerStats(m.awayClub, res.awayScore, res.homeScore, isAwayWin, isDraw, pIndex);
+    }
+    const wClub = m.winnerId === m.homeId ? m.homeClub : m.awayClub;
+    if (wClub) winners.push(wClub);
+  }
+
+  const rIdx = FOREIGN_CUP_ROUND_KEYS.indexOf(roundKey);
+  if (rIdx >= 0 && rIdx + 1 < FOREIGN_CUP_ROUND_KEYS.length) {
+    const nextKey = FOREIGN_CUP_ROUND_KEYS[rIdx + 1];
+    if (!Array.isArray(cupObj.rounds[nextKey]) || cupObj.rounds[nextKey].length === 0) {
+      const nextMatches = [];
+      for (let i = 0; i + 1 < winners.length; i += 2) {
+        const h = winners[i];
+        const a = winners[i + 1];
+        nextMatches.push({
+          homeId: h.id,
+          awayId: a.id,
+          homeClub: h,
+          awayClub: a,
+          played: false,
+          homeScore: null,
+          awayScore: null,
+          pkHome: null,
+          pkAway: null,
+          winnerId: null
+        });
+      }
+      cupObj.rounds[nextKey] = nextMatches;
+    }
+  } else if (roundKey === 'FINAL' && winners.length > 0) {
+    cupObj.winner = winners[0];
+  }
+}
+
+function _advanceForeignCupForDay(cupObj, dayIndex, syncAll = false, playerIndex = null) {
+  if (!cupObj || !cupObj.rounds) return;
+  const offsets = cupObj.roundOffsets || FOREIGN_CUP_ROUND_OFFSETS;
+  for (const rk of FOREIGN_CUP_ROUND_KEYS) {
+    const targetOff = typeof offsets[rk] === 'number' ? offsets[rk] : FOREIGN_CUP_ROUND_OFFSETS[rk];
+    if (!syncAll && dayIndex < targetOff) break;
+    const list = cupObj.rounds[rk];
+    if (Array.isArray(list) && list.length > 0 && list.some(m => m && !m.played)) {
+      _advanceForeignCupRound(cupObj, rk, playerIndex);
+    }
+  }
 }
 
 function ensureForeignLeaguesInitialized(forceResetStats = false) {
@@ -1599,6 +2026,7 @@ function ensureForeignLeaguesInitialized(forceResetStats = false) {
           clubs: d2Clubs,
           schedule: _buildLightweightSchedule(d2Clubs)
         },
+        cup: _buildForeignCupObject(cc, d1Clubs, d2Clubs),
         lastSeasonD1Order: (entry && Array.isArray(entry.lastSeasonD1Order)) ? entry.lastSeasonD1Order : null,
         lastPromotionRelegation: (entry && entry.lastPromotionRelegation) ? entry.lastPromotionRelegation : null
       };
@@ -1618,6 +2046,7 @@ function ensureForeignLeaguesInitialized(forceResetStats = false) {
         divObj.matchdayOffsets = _computeForeignDivOffsets(seasonYear, cc, dk, rounds);
         divObj.schedule = _buildLightweightSchedule(divObj.clubs);
       }
+      entry.cup = _buildForeignCupObject(cc, entry.d1.clubs, entry.d2.clubs);
     } else {
       for (const dk of ['d1', 'd2']) {
         const divObj = entry[dk];
@@ -1629,6 +2058,9 @@ function ensureForeignLeaguesInitialized(forceResetStats = false) {
           divObj.schedule = _buildLightweightSchedule(divObj.clubs);
         }
       }
+      if (!entry.cup || !entry.cup.rounds) {
+        entry.cup = _buildForeignCupObject(cc, entry.d1.clubs, entry.d2.clubs);
+      }
     }
   }
   return gameState.foreignLeagues;
@@ -1639,6 +2071,7 @@ function advanceForeignLeaguesForDay(dayIndex) {
   const flMap = ensureForeignLeaguesInitialized(false);
   if (!flMap) return;
   const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
+  let sharedPlayerIndex = null;
 
   for (const cc of FOREIGN_BIG5_COUNTRY_CODES) {
     if (cc === activeCC) continue;
@@ -1656,8 +2089,12 @@ function advanceForeignLeaguesForDay(dayIndex) {
       let guard = 0;
       while ((divObj.currentWeek || 0) < targetW && guard < 60) {
         guard++;
-        _advanceForeignDivOneWeek(divObj);
+        if (!sharedPlayerIndex) sharedPlayerIndex = _buildForeignClubPlayersIndex();
+        _advanceForeignDivOneWeek(divObj, sharedPlayerIndex);
       }
+    }
+    if (entry.cup) {
+      _advanceForeignCupForDay(entry.cup, dayIndex, false, sharedPlayerIndex);
     }
   }
 }
@@ -1667,6 +2104,7 @@ function syncForeignLeaguesToSeasonEnd() {
   const flMap = ensureForeignLeaguesInitialized(false);
   if (!flMap) return;
   const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
+  let sharedPlayerIndex = null;
 
   for (const cc of FOREIGN_BIG5_COUNTRY_CODES) {
     if (cc === activeCC) continue;
@@ -1678,8 +2116,13 @@ function syncForeignLeaguesToSeasonEnd() {
       let guard = 0;
       while ((divObj.currentWeek || 0) < divObj.schedule.length && guard < 60) {
         guard++;
-        _advanceForeignDivOneWeek(divObj);
+        if (!sharedPlayerIndex) sharedPlayerIndex = _buildForeignClubPlayersIndex();
+        _advanceForeignDivOneWeek(divObj, sharedPlayerIndex);
       }
+    }
+    if (entry.cup) {
+      if (!sharedPlayerIndex) sharedPlayerIndex = _buildForeignClubPlayersIndex();
+      _advanceForeignCupForDay(entry.cup, 999, true, sharedPlayerIndex);
     }
     if (entry.d1 && Array.isArray(entry.d1.clubs)) {
       entry.lastSeasonD1Order = _sortForeignClubs(entry.d1.clubs).map(c => c.id);
@@ -1774,6 +2217,7 @@ function processForeignLeaguesPromotionAndRelegation() {
       clubs: newD2,
       schedule: _buildLightweightSchedule(newD2)
     };
+    entry.cup = _buildForeignCupObject(cc, newD1, newD2);
     entry.lastPromotionRelegation = {
       promotedIds: Array.from(proIds),
       relegatedIds: Array.from(relIds)
@@ -1866,6 +2310,7 @@ function snapshotActiveCountryToForeignLeague(prevCountry) {
       clubs: d2Clubs,
       schedule: toLightSchedule(d2SchedRaw, d2Clubs)
     },
+    cup: _buildForeignCupObject(cc, d1Clubs, d2Clubs),
     lastSeasonD1Order: Array.isArray(gameState.lastSeasonStandingsOrder) ? gameState.lastSeasonStandingsOrder.slice() : null,
     lastPromotionRelegation: null
   };
@@ -5179,8 +5624,8 @@ function renderEuroSymmetricalBracketHtml(compKey) {
 }
 
 // トーナメント表描画（国内カップはラウンド切替タブ、欧州コンペは固定左右対称ツリー）
-function renderCupBracketHtml(compKey) {
-  const comp = gameState.competitions && gameState.competitions[compKey];
+function renderCupBracketHtml(compKey, overrideComp = null) {
+  const comp = overrideComp || (gameState.competitions && gameState.competitions[compKey]);
   if (!comp || !comp.rounds) return '<p class="empty-state">大会データがありません</p>';
 
   const isEuroComp = (compKey === 'championsCup' || compKey === 'europaCup' || compKey === 'conferenceCup');
@@ -5355,6 +5800,7 @@ window.advanceLeagueTwoWeek = advanceLeagueTwoWeek;
 window.ensureDivisionMatchdayOffsets = ensureDivisionMatchdayOffsets;
 window.advanceIndependentOtherDivisionsForDay = advanceIndependentOtherDivisionsForDay;
 window.advanceOtherDivisionsOnMatchday = advanceOtherDivisionsOnMatchday;
+window.getForeignManagedClubIdSet = getForeignManagedClubIdSet;
 window.ensureForeignLeaguesInitialized = ensureForeignLeaguesInitialized;
 window.advanceForeignLeaguesForDay = advanceForeignLeaguesForDay;
 window.syncForeignLeaguesToSeasonEnd = syncForeignLeaguesToSeasonEnd;
