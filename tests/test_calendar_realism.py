@@ -986,7 +986,7 @@ const extractFn = (name) => {
   if (!m) throw new Error('Function not found: ' + name);
   return m[0];
 };
-for (const fnName of ['generateSeasonSchedule', 'generateSeasonCalendar', 'getClubRecentFormSummary', 'buildCountryD1ClubsForTransfer', 'handleBoardRelegationRestart']) {
+for (const fnName of ['generateSeasonSchedule', 'generateSeasonCalendar', '_canonicalizeClubLookupId', '_resolveClubNameForHistory', 'getClubRecentOfficialMatches', 'getClubRecentFormSummary', 'buildCountryD1ClubsForTransfer', 'handleBoardRelegationRestart']) {
   vm.runInContext(extractFn(fnName), ctx);
 }
 
@@ -1193,6 +1193,252 @@ console.log(JSON.stringify({
         self.assertTrue(res['resnapEngHasD3D4'])
         self.assertTrue(res['hasDynamicDivSelect'])
         self.assertTrue(res['hasForeignD3D4Guard'])
+
+
+    def test_9_all_official_recent_matches_and_cup_scouting_report(self):
+        """他国・国内チームの戦績直近試合が全公式戦(リーグ/国内カップ/他国カップ/欧州戦)を参照し、リーグ外スカウトで直近5戦とスタメン11名が出ること"""
+        node_code = r"""
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+
+const baseDir = process.argv[1];
+const elements = {};
+const makeEl = (id) => ({
+  id,
+  innerHTML: '',
+  textContent: '',
+  classList: { add(){}, remove(){}, contains: () => false },
+  querySelector: () => null,
+  querySelectorAll: () => []
+});
+['fixture-preview-modal', 'fixture-preview-modal-body', 'fixture-preview-title'].forEach(id => {
+  elements[id] = makeEl(id);
+});
+
+const sandbox = {
+  console, Math, Date, JSON, Number, String, Array, Object, Map, Set, Boolean,
+  isNaN, parseFloat, parseInt, RegExp, Error,
+  clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
+  randInt: (lo, hi) => lo,
+  getPlayerOverallRating: (p) => Math.round(((p.atk || 72) + (p.def || 68)) / 2),
+  getClubEmblemSvg: () => '<svg></svg>',
+  getClubShortCode: (c) => (c && c.shortName) || 'CLB',
+  getManagerTacticLabel: (k) => k || 'ポゼッション',
+  normalizeTacticKey: (k) => k || 'possession',
+  getOvrTextClass: () => '',
+  getOvrTierClass: () => '',
+  escapeCommHtml: (s) => String(s || ''),
+  getPlayerScoutedView: (p) => ({ isScouted: true, ovrMin: p.calculatedOvr || 75, ovrMax: p.calculatedOvr || 75 }),
+  buildOvrRangeHtml: (lo, hi) => `${lo}-${hi}`,
+  resolveSummaryKitThemes: () => ({ homeTheme: { inlineVars: '' }, awayTheme: { inlineVars: '' } }),
+  setBodyModalLock: () => {},
+  document: {
+    getElementById: (id) => elements[id] || null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    body: { classList: { add(){}, remove(){} }, dataset: {} }
+  }
+};
+sandbox.globalThis = sandbox;
+sandbox.window = sandbox;
+const ctx = vm.createContext(sandbox);
+
+for (const fn of ['data.js', 'calendar-rules.js', 'models.js', 'competitions.js']) {
+  vm.runInContext(fs.readFileSync(path.join(baseDir, fn), 'utf8'), ctx, { filename: fn });
+}
+
+const mainSrc = fs.readFileSync(path.join(baseDir, 'main.js'), 'utf8');
+const extractFn = (name) => {
+  const re = new RegExp('function ' + name + '\\([\\s\\S]*?\\n\\}', 'm');
+  const m = mainSrc.match(re);
+  if (!m) throw new Error('Function not found: ' + name);
+  return m[0];
+};
+for (const fnName of [
+  '_canonicalizeClubLookupId',
+  '_resolveClubNameForHistory',
+  'getClubRecentOfficialMatches',
+  'getClubRecentFormSummary',
+  'getClubRecentFormResults',
+  'renderFixtureScoutingModal'
+]) {
+  vm.runInContext(extractFn(fnName), ctx);
+}
+
+const mkRoster = (clubId, count = 14) => {
+  const posList = ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'CM', 'AM', 'LW', 'CF', 'RW', 'CM', 'CB', 'CF'];
+  return Array.from({ length: count }, (_, i) => ({
+    id: `${clubId}_p${i + 1}`,
+    name: `${clubId} Player ${i + 1}`,
+    clubId,
+    euroClubId: clubId,
+    pos: posList[i % posList.length],
+    primaryPosition: posList[i % posList.length],
+    age: 22 + (i % 8),
+    atk: 74 + (i % 6),
+    def: 70 + (i % 5),
+    sta: 75,
+    isRetired: false
+  }));
+};
+
+const playerClub = { id: 'manchester_b', name: 'マンチェスター B', shortName: 'MNB', country: 'ENG', isPlayer: true, pts: 40, gd: 18, gf: 35, players: mkRoster('manchester_b') };
+const engOpp = { id: 'london_r', name: 'ロンドン R', shortName: 'LNR', country: 'ENG', pts: 35, gd: 10, gf: 28, players: mkRoster('london_r') };
+const d2LightClub = { id: 'c01', name: 'イーストロンドン C', shortName: 'ELC', country: 'ENG', pts: 28, gd: 5, gf: 20, players: [] };
+const espClubDef = { id: 'es01', name: 'マドリード W', shortName: 'MDW', country: 'ESP', pts: 45, gd: 22, gf: 40 };
+const espOpp = { id: 'es02', name: 'カタルーニャ G', shortName: 'CTG', country: 'ESP', pts: 42, gd: 19, gf: 38 };
+const espD2Club = { id: 'es_d2_01', name: 'アルメリア R', shortName: 'ALR', country: 'ESP', pts: 30, gd: 8, gf: 25 };
+
+sandbox.gameState = {
+  season: 1,
+  activeCountry: 'ENG',
+  playerDivision: 'd1',
+  clubs: [playerClub, engOpp],
+  schedule: [
+    [{ homeId: 'manchester_b', awayId: 'london_r', played: true, homeScore: 2, awayScore: 1, week: 1 }]
+  ],
+  divisionMatchdayOffsets: { d1: [50], d2: [45] },
+  calendar: [
+    { dayIndex: 50, isMatchDay: true, matchWeek: 1 },
+    { dayIndex: 80, isCupMatchDay: true, cupCompType: 'euroLeaguePhase', euroMd: 1 },
+    { dayIndex: 190, isCupMatchDay: true, cupCompType: 'nationalCup', cupRoundKey: 'R32' }
+  ],
+  competitions: {
+    championship: {
+      clubs: [d2LightClub],
+      schedule: [
+        [{ homeId: 'c01', awayId: 'c02', played: true, homeScore: 3, awayScore: 1, week: 1 }]
+      ]
+    },
+    nationalCup: {
+      shortCode: 'N-CUP',
+      rounds: {
+        R32: [{ homeId: 'manchester_b', awayId: 'c01', homeClub: playerClub, awayClub: d2LightClub, played: true, homeScore: 2, awayScore: 0, winnerId: 'manchester_b' }]
+      }
+    },
+    championsCup: {
+      shortCode: 'ECT',
+      leagueSchedule: [
+        [{ homeId: 'es01', awayId: 'manchester_b', homeClub: espClubDef, awayClub: playerClub, played: true, homeScore: 1, awayScore: 1 }]
+      ],
+      playoffs: [],
+      rounds: {
+        QF: [{
+          homeId: 'es01', awayId: 'london_r', homeClub: espClubDef, awayClub: engOpp, isTwoLeg: true, played: true,
+          leg1: { homeId: 'es01', awayId: 'london_r', played: true, homeScore: 2, awayScore: 0 },
+          leg2: { homeId: 'london_r', awayId: 'es01', played: true, homeScore: 1, awayScore: 1 }
+        }]
+      }
+    }
+  },
+  foreignLeagues: {
+    ESP: {
+      d1: {
+        clubs: [espClubDef, espOpp],
+        matchdayOffsets: [48, 55],
+        schedule: [
+          [{ homeId: 'es01', awayId: 'es02', played: true, homeScore: 3, awayScore: 0 }],
+          [{ homeId: 'es02', awayId: 'es01', played: true, homeScore: 1, awayScore: 2 }]
+        ]
+      },
+      d2: {
+        clubs: [espD2Club],
+        matchdayOffsets: [46],
+        schedule: [
+          [{ homeId: 'es_d2_01', awayId: 'es_d2_02', played: true, homeScore: 2, awayScore: 2 }]
+        ]
+      },
+      cup: {
+        shortCode: 'S-CUP',
+        roundOffsets: { R32: 190 },
+        rounds: {
+          R32: [{ homeId: 'es01', awayId: 'es_d2_01', homeClub: espClubDef, awayClub: espD2Club, played: true, homeScore: 4, awayScore: 1, winnerId: 'es01' }]
+        }
+      }
+    }
+  },
+  euroTransferList: mkRoster('es01', 14)
+};
+
+sandbox.getActiveCountry = () => 'ENG';
+sandbox.getPlayerDivision = () => 'd1';
+sandbox.getClubById = (id) => [playerClub, engOpp, d2LightClub].find(c => c.id === id) || null;
+sandbox.ensurePlayableClubStructure = (c) => { if (!c.players || c.players.length < 11) c.players = mkRoster(c.id, 14); };
+sandbox.getEuropeanCompetitionClubsWithPlayers = () => [];
+
+// 1) 国内クラブの全公式戦（リーグ + ECT MD1 + N-CUP R32）
+const domMatches = ctx.getClubRecentOfficialMatches(playerClub, 6);
+
+// 2) 他国クラブ(es01)の全公式戦（ESP-D1 x2 + ECT MD1 + S-CUP R32 + ECT QF 1st/2nd）
+const espMatches = ctx.getClubRecentOfficialMatches(espClubDef, 6);
+const espD2Matches = ctx.getClubRecentOfficialMatches(espD2Club, 6);
+
+// 3) 欧州戦スカウティングレポート（players 未添付の slim oppClub = es01）
+ctx.renderFixtureScoutingModal({
+  titleText: 'ECT 対戦スカウティングレポート',
+  match: { homeId: 'manchester_b', awayId: 'es01' },
+  playerClub,
+  oppClub: { id: 'es01', name: 'マドリード W', shortName: 'MDW', country: 'ESP' },
+  isHome: true,
+  dateStr: '4月10日 (水)'
+});
+const euroScoutHtml = elements['fixture-preview-modal-body'].innerHTML;
+
+// 4) プレシーズン相手（pre_madrid -> es01 正規化）
+ctx.renderFixtureScoutingModal({
+  titleText: 'WCT 第1戦 対戦スカウティングレポート',
+  match: { homeId: 'manchester_b', awayId: 'pre_madrid' },
+  playerClub,
+  oppClub: { id: 'pre_madrid', name: 'マドリード W', shortName: 'MDW', country: 'ESP' },
+  isHome: true,
+  dateStr: '7月20日 (月)'
+});
+const preScoutHtml = elements['fixture-preview-modal-body'].innerHTML;
+
+// 5) 国内カップ相手（未展開軽量クラブ c01）
+ctx.renderFixtureScoutingModal({
+  titleText: 'N-CUP 4回戦 対戦スカウティングレポート',
+  match: { homeId: 'manchester_b', awayId: 'c01' },
+  playerClub,
+  oppClub: { id: 'c01', name: 'イーストロンドン C', shortName: 'ELC', country: 'ENG' },
+  isHome: true,
+  dateStr: '1月15日 (土)'
+});
+const cupScoutHtml = elements['fixture-preview-modal-body'].innerHTML;
+
+console.log(JSON.stringify({
+  domLabels: domMatches.map(m => m.compLabel),
+  espLabels: espMatches.map(m => m.compLabel),
+  espD2Labels: espD2Matches.map(m => m.compLabel),
+  euroScoutHasForm: euroScoutHtml.includes('form-badge') && !euroScoutHtml.includes('直近データなし'),
+  euroScoutStarterRows: (euroScoutHtml.match(/<tr style=/g) || []).length,
+  euroScoutHasForeignRank: euroScoutHtml.includes('ESP-D1') && euroScoutHtml.includes('現在 1位 (45pt)'),
+  preScoutHasForm: preScoutHtml.includes('form-badge') && !preScoutHtml.includes('直近データなし'),
+  preScoutStarterRows: (preScoutHtml.match(/<tr style=/g) || []).length,
+  cupScoutHasForm: cupScoutHtml.includes('form-badge') && !cupScoutHtml.includes('直近データなし'),
+  cupScoutStarterRows: (cupScoutHtml.match(/<tr style=/g) || []).length
+}));
+"""
+        proc = subprocess.run(
+            ['node', '-e', node_code, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))],
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            check=True
+        )
+        res = json.loads(proc.stdout.strip().splitlines()[-1])
+
+        self.assertEqual(res['domLabels'], ['ENG-D1 第1節', 'ECT MD1', 'N-CUP R32'])
+        self.assertEqual(res['espLabels'], ['ESP-D1 第1節', 'ESP-D1 第2節', 'ECT MD1', 'S-CUP R32', 'ECT 準々決勝 1st', 'ECT 準々決勝 2nd'])
+        self.assertEqual(res['espD2Labels'], ['ESP-D2 第1節', 'S-CUP R32'])
+        self.assertTrue(res['euroScoutHasForm'])
+        self.assertEqual(res['euroScoutStarterRows'], 11)
+        self.assertTrue(res['euroScoutHasForeignRank'])
+        self.assertTrue(res['preScoutHasForm'])
+        self.assertEqual(res['preScoutStarterRows'], 11)
+        self.assertTrue(res['cupScoutHasForm'])
+        self.assertEqual(res['cupScoutStarterRows'], 11)
 
 
 if __name__ == '__main__':
