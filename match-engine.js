@@ -4580,7 +4580,7 @@ function syncMatchPitch3dFrame(options = {}) {
     };
   });
   const speed = Math.max(1, Number(matchLiveState.speed) || 1);
-  const baseDur = speed === 4 ? 140 : (speed === 2 ? 220 : 380);
+  const baseDur = speed === 4 ? 140 : (speed === 2 ? 280 : 560);
   const rawFromX = typeof options.fromX === 'number' ? options.fromX : matchLiveState.lastBallX;
   const rawFromY = typeof options.fromY === 'number' ? options.fromY : matchLiveState.lastBallY;
   const fromC = toRenderedPitchCoord(rawFromX, rawFromY);
@@ -5811,8 +5811,8 @@ function playGoalSequenceOnPitch(minute, ev, onImpactDone) {
   const isHome = ev.side === 'home';
   const gType = ev.goalType || 'openPlay';
   const speed = Math.max(1, Number(matchLiveState.speed) || 1);
-  const stepMs = speed >= 4 ? 210 : (speed === 2 ? 360 : 480);
-  const finishDelayMs = speed >= 4 ? 340 : (speed === 2 ? 520 : 660);
+  const stepMs = speed >= 4 ? 210 : (speed === 2 ? 380 : 720);
+  const finishDelayMs = speed >= 4 ? 340 : (speed === 2 ? 580 : 1150);
 
   if (!Array.isArray(matchLiveState.goalStepTimeoutIds)) {
     matchLiveState.goalStepTimeoutIds = [];
@@ -6077,9 +6077,9 @@ function startMatchLiveTimer() {
     matchLiveState.subStepTimeoutIds = [];
   }
 
-  // 1x: 900ms/分 (3サブステップ=300ms毎), 2x: 380ms/分 (2サブステップ=190ms毎), 4x: 110ms/分 (1ステップ)
+  // 1x: 1500ms/分 (3サブステップ=500ms毎), 2x: 460ms/分 (2サブステップ=230ms毎), 4x: 120ms/分 (1ステップ)
   const sp = matchLiveState.speed === 4 ? 4 : (matchLiveState.speed === 2 ? 2 : 1);
-  const baseInterval = sp === 4 ? 110 : (sp === 2 ? 380 : 900);
+  const baseInterval = sp === 4 ? 120 : (sp === 2 ? 460 : 1500);
   const subStepCount = sp === 4 ? 1 : (sp === 2 ? 2 : 3);
   const subStepDur = Math.round(baseInterval / subStepCount);
 

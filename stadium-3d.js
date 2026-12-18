@@ -1647,10 +1647,10 @@ const Stadium3DViewer = (() => {
     ctx.font = '700 30px "M PLUS Rounded 1c", "Barlow Condensed", sans-serif';
     const nameW = shortName ? ctx.measureText(shortName).width : 0;
 
-    const padLeft = 22;
-    const padRight = 18;
-    const gap = (numStr && shortName) ? 10 : 0;
-    const boxW = Math.min(w - 8, Math.max(120, Math.ceil(padLeft + numW + gap + nameW + padRight)));
+    const padLeft = 26;
+    const padRight = 24;
+    const gap = (numStr && shortName) ? 14 : 0;
+    const boxW = Math.min(w - 6, Math.max(136, Math.ceil(padLeft + numW + gap + nameW + padRight)));
     const boxX = Math.floor((w - boxW) / 2);
     const boxY = 12;
     const boxH = h - 24;
@@ -2792,8 +2792,8 @@ const Stadium3DViewer = (() => {
           }
         } else {
           for (let i = 0; i < activeLedMaterials.length; i++) {
-            if (activeLedMaterials[i].color.getHex() !== 0xffffff) {
-              activeLedMaterials[i].color.setHex(0xffffff);
+            if (activeLedMaterials[i].color.getHex() !== 0xc8d0da) {
+              activeLedMaterials[i].color.setHex(0xc8d0da);
             }
           }
         }
