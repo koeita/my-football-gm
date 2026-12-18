@@ -4563,11 +4563,16 @@ function syncMatchPitch3dFrame(options = {}) {
     return;
   }
   if (matchLiveState.pitchViewMode !== '3d') return;
-  const toPayloadList = (tokens) => (tokens || []).map(t => {
+  const toPayloadList = (tokens) => (tokens || []).map((t, idx) => {
     const c = toRenderedPitchCoord(t.curX, t.curY);
+    const p = t.player;
+    const rawName = p && p.name ? String(p.name).trim() : '';
+    const shortName = rawName.includes('・') ? rawName.split('・').pop() : (rawName.includes(' ') ? rawName.split(' ').pop() : rawName);
     return {
       x: c.x,
       y: c.y,
+      number: p ? (p.squadNumber || idx + 1) : (idx + 1),
+      name: shortName,
       isGk: Boolean(t.isGk),
       sentOff: Boolean(t.sentOff),
       isActive: Boolean(t.el && t.el.classList.contains('active-actor')),
@@ -4575,7 +4580,7 @@ function syncMatchPitch3dFrame(options = {}) {
     };
   });
   const speed = Math.max(1, Number(matchLiveState.speed) || 1);
-  const baseDur = speed === 4 ? 140 : (speed === 2 ? 220 : 380);
+  const baseDur = speed === 4 ? 140 : (speed === 2 ? 280 : 560);
   const rawFromX = typeof options.fromX === 'number' ? options.fromX : matchLiveState.lastBallX;
   const rawFromY = typeof options.fromY === 'number' ? options.fromY : matchLiveState.lastBallY;
   const fromC = toRenderedPitchCoord(rawFromX, rawFromY);
@@ -4593,7 +4598,9 @@ function syncMatchPitch3dFrame(options = {}) {
       durationMs: options.durationMs || baseDur,
       showTrail: Boolean(options.showTrail),
       trailColor: options.trailColor || '#ffffff',
-      isGoal: Boolean(options.isGoal)
+      isGoal: Boolean(options.isGoal),
+      isShot: Boolean(options.isShot),
+      scoringSide: options.scoringSide || null
     }
   });
 }
@@ -4772,12 +4779,12 @@ function updateTacticalTeamPositions(attackingSide, phase, flank, ballX, ballY, 
   // 相手DFライン・MFライン・FWラインの深さ（攻撃側ゴール基準 0..100）
   // 攻撃側がボールを持っている間は守備ブロックを押し下げ、両チームが噛み合う基準座標にする
   const oppDefDepth = phase === 'counter'
-    ? clamp(Math.max(66, atkZone + 10), 64, 85)
+    ? clamp(Math.max(64, atkZone + 12), 62, 84)
     : (phase === 'buildup'
-      ? clamp(Math.max(68, atkZone + 16), 66, 82)
-      : clamp(Math.max(74, atkZone + 14), 72, 87));
-  const oppMidDepth = clamp(oppDefDepth - 15, 46, 72);
-  const oppFwdDepth = clamp(oppMidDepth - 14, 30, 58);
+      ? clamp(Math.max(64, atkZone + 18), 62, 80)
+      : clamp(Math.max(70, atkZone + 15), 68, 85));
+  const oppMidDepth = clamp(oppDefDepth - 17, 42, 68);
+  const oppFwdDepth = clamp(oppMidDepth - 16, 26, 54);
 
   const oppDefX = toWorldX(oppDefDepth);
   const oppMidX = toWorldX(oppMidDepth);
@@ -4885,7 +4892,7 @@ function updateTacticalTeamPositions(attackingSide, phase, flank, ballX, ballY, 
   });
 
   // --- 2. 守備側の戦術的ポジショニング（ボールサイド圧縮＋最寄りプレス＋カウンター帰陣遅れ） ---
-  const ballSideShiftY = (ballY - 50) * 0.34;
+  const ballSideShiftY = (ballY - 50) * 0.24;
   let nearestPresser = null;
   let nearestDist = Infinity;
 
@@ -4914,14 +4921,14 @@ function updateTacticalTeamPositions(attackingSide, phase, flank, ballX, ballY, 
       // 通常・サイド突破・ライン間守備：コンパクトブロックでボールサイドへ横スライド圧縮
       if (role === 'CB' || role === 'SB') {
         t.curX = toWorldX(clamp(oppDefDepth + (role === 'SB' ? -2 : 0), 12, 88));
-        t.curY = clamp(50 + (t.baseY - 50) * 0.72 + ballSideShiftY, 12, 88);
+        t.curY = clamp(50 + (t.baseY - 50) * 0.86 + ballSideShiftY, 10, 90);
       } else if (role === 'DM' || role === 'CM') {
         t.curX = toWorldX(clamp(oppMidDepth + (role === 'DM' ? 3 : 0), 16, 84));
-        t.curY = clamp(50 + (t.baseY - 50) * 0.68 + ballSideShiftY * 1.05, 14, 86);
+        t.curY = clamp(50 + (t.baseY - 50) * 0.82 + ballSideShiftY * 0.9, 12, 88);
       } else {
         // 守備側FWは攻撃側CB・ボランチにプレスをかける位置（攻撃陣形の中へ食い込む）
         t.curX = toWorldX(clamp(oppFwdDepth, 18, 82));
-        t.curY = clamp(50 + (t.baseY - 50) * 0.60 + ballSideShiftY * 0.85, 16, 84);
+        t.curY = clamp(50 + (t.baseY - 50) * 0.76 + ballSideShiftY * 0.75, 14, 86);
       }
     }
 
@@ -4936,6 +4943,37 @@ function updateTacticalTeamPositions(attackingSide, phase, flank, ballX, ballY, 
   if (nearestPresser && nearestDist > 3 && nearestDist < 28) {
     nearestPresser.curX = clamp(nearestPresser.curX + (ballX - nearestPresser.curX) * 0.45, 11, 89);
     nearestPresser.curY = clamp(nearestPresser.curY + (ballY - nearestPresser.curY) * 0.45, 10, 90);
+  }
+
+  // 密集・団子防止の軽量反発パス（2D/3D共通でスペースとフォーメーション視認性を維持）
+  const activePitchTokens = [...atkTokens, ...defTokens].filter(t => t && !t.sentOff && !t.isGk);
+  const minDistPct = 5.6;
+  const minDistSq = minDistPct * minDistPct;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < activePitchTokens.length; i++) {
+      const a = activePitchTokens[i];
+      for (let j = i + 1; j < activePitchTokens.length; j++) {
+        const b = activePitchTokens[j];
+        let dx = b.curX - a.curX;
+        let dy = b.curY - a.curY;
+        let dSq = dx * dx + dy * dy;
+        if (dSq < minDistSq) {
+          if (dSq < 0.01) {
+            dx = (j % 2 === 0 ? 1 : -1) * 0.5;
+            dy = (i % 2 === 0 ? 1 : -1) * 0.5;
+            dSq = dx * dx + dy * dy;
+          }
+          const dist = Math.sqrt(dSq);
+          const push = (minDistPct - dist) * 0.52;
+          const nx = dx / dist;
+          const ny = dy / dist;
+          a.curX = clamp(a.curX - nx * push, 10, 90);
+          a.curY = clamp(a.curY - ny * push, 9, 91);
+          b.curX = clamp(b.curX + nx * push, 10, 90);
+          b.curY = clamp(b.curY + ny * push, 9, 91);
+        }
+      }
+    }
   }
 
   // DOM（2Dピン）へ反映
@@ -5773,8 +5811,8 @@ function playGoalSequenceOnPitch(minute, ev, onImpactDone) {
   const isHome = ev.side === 'home';
   const gType = ev.goalType || 'openPlay';
   const speed = Math.max(1, Number(matchLiveState.speed) || 1);
-  const stepMs = speed >= 4 ? 210 : (speed === 2 ? 360 : 480);
-  const finishDelayMs = speed >= 4 ? 340 : (speed === 2 ? 520 : 660);
+  const stepMs = speed >= 4 ? 210 : (speed === 2 ? 380 : 720);
+  const finishDelayMs = speed >= 4 ? 340 : (speed === 2 ? 580 : 1150);
 
   if (!Array.isArray(matchLiveState.goalStepTimeoutIds)) {
     matchLiveState.goalStepTimeoutIds = [];
@@ -5891,7 +5929,9 @@ function playGoalSequenceOnPitch(minute, ev, onImpactDone) {
       durationMs: Math.max(220, Math.round(stepMs * 0.85)),
       showTrail: true,
       trailColor: lineColor,
-      isGoal: true
+      isGoal: true,
+      isShot: true,
+      scoringSide: isHome ? 'home' : 'away'
     });
 
     scheduleStep(() => {
@@ -6037,9 +6077,9 @@ function startMatchLiveTimer() {
     matchLiveState.subStepTimeoutIds = [];
   }
 
-  // 1x: 900ms/分 (3サブステップ=300ms毎), 2x: 380ms/分 (2サブステップ=190ms毎), 4x: 110ms/分 (1ステップ)
+  // 1x: 1500ms/分 (3サブステップ=500ms毎), 2x: 460ms/分 (2サブステップ=230ms毎), 4x: 120ms/分 (1ステップ)
   const sp = matchLiveState.speed === 4 ? 4 : (matchLiveState.speed === 2 ? 2 : 1);
-  const baseInterval = sp === 4 ? 110 : (sp === 2 ? 380 : 900);
+  const baseInterval = sp === 4 ? 120 : (sp === 2 ? 460 : 1500);
   const subStepCount = sp === 4 ? 1 : (sp === 2 ? 2 : 3);
   const subStepDur = Math.round(baseInterval / subStepCount);
 
