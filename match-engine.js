@@ -10190,8 +10190,14 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
             onComplete: (simResult) => {
               if (simResult && matchLiveState && matchLiveState.matchData) {
                 const md = matchLiveState.matchData;
-                if (typeof simResult.homeGoals === 'number') md.homeGoals = simResult.homeGoals;
-                if (typeof simResult.awayGoals === 'number') md.awayGoals = simResult.awayGoals;
+                if (typeof simResult.homeGoals === 'number') {
+                  md.homeGoals = simResult.homeGoals;
+                  md.homeScore = simResult.homeGoals;
+                }
+                if (typeof simResult.awayGoals === 'number') {
+                  md.awayGoals = simResult.awayGoals;
+                  md.awayScore = simResult.awayGoals;
+                }
                 if (typeof simResult.homeGoals === 'number' && typeof simResult.awayGoals === 'number') {
                   md.score = `${simResult.homeGoals}-${simResult.awayGoals}`;
                   md.result = simResult.homeGoals > simResult.awayGoals ? 'W' : (simResult.homeGoals < simResult.awayGoals ? 'L' : 'D');
@@ -10638,8 +10644,14 @@ function toggleSimPitchTestPlayback() {
     onComplete: (simResult) => {
       if (simResult && typeof matchLiveState !== 'undefined' && matchLiveState && matchLiveState.matchData) {
         const md = matchLiveState.matchData;
-        if (typeof simResult.homeGoals === 'number') md.homeGoals = simResult.homeGoals;
-        if (typeof simResult.awayGoals === 'number') md.awayGoals = simResult.awayGoals;
+        if (typeof simResult.homeGoals === 'number') {
+          md.homeGoals = simResult.homeGoals;
+          md.homeScore = simResult.homeGoals;
+        }
+        if (typeof simResult.awayGoals === 'number') {
+          md.awayGoals = simResult.awayGoals;
+          md.awayScore = simResult.awayGoals;
+        }
         if (typeof simResult.homeGoals === 'number' && typeof simResult.awayGoals === 'number') {
           md.score = `${simResult.homeGoals}-${simResult.awayGoals}`;
           md.result = simResult.homeGoals > simResult.awayGoals ? 'W' : (simResult.homeGoals < simResult.awayGoals ? 'L' : 'D');
