@@ -10440,18 +10440,25 @@ function playSimPitchMatchOn3d(options = {}) {
           reusableVf.ball.y = Math.max(0, Math.min(100, ((b0[1] + (b1[1] - b0[1]) * alpha) / pitchH) * 100));
           reusableVf.ball.z = (b0[2] || 0) + ((b1[2] || 0) - (b0[2] || 0)) * alpha;
         }
-        if (Array.isArray(reusableVf.players) && Array.isArray(curFrame.p)) {
-          const len = Math.min(reusableVf.players.length, curFrame.p.length);
-          for (let i = 0; i < len; i++) {
-            const pObj = reusableVf.players[i];
-            const p0 = curFrame.p[i];
-            const p1 = (nextFrame.p && nextFrame.p[i]) || p0;
-            if (pObj && p0) {
-              pObj.x = Math.max(0, Math.min(100, ((p0[0] + (p1[0] - p0[0]) * alpha) / pitchW) * 100));
-              pObj.y = Math.max(0, Math.min(100, ((p0[1] + (p1[1] - p0[1]) * alpha) / pitchH) * 100));
-              pObj.act = p0[2] || 'idle';
+        if (Array.isArray(curFrame.p)) {
+          const updateSide = (list, offset, metaList) => {
+            if (!Array.isArray(list)) return;
+            for (let i = 0; i < list.length; i++) {
+              const idx = offset + i;
+              const pObj = list[i];
+              const p0 = curFrame.p[idx];
+              const p1 = (nextFrame.p && nextFrame.p[idx]) || p0;
+              if (pObj && p0) {
+                pObj.x = Math.max(0, Math.min(100, ((p0[0] + (p1[0] - p0[0]) * alpha) / pitchW) * 100));
+                pObj.y = Math.max(0, Math.min(100, ((p0[1] + (p1[1] - p0[1]) * alpha) / pitchH) * 100));
+                pObj.act = p0[2] || 'idle';
+                const m = metaList && metaList[i];
+                pObj.isActive = Boolean(m && curFrame.holderId === m.id);
+              }
             }
-          }
+          };
+          updateSide(reusableVf.homePlayers, 0, simResult.homeMeta);
+          updateSide(reusableVf.awayPlayers, 11, simResult.awayMeta);
         }
         Stadium3DViewer.applyMatchScriptFrame(reusableVf);
       }
