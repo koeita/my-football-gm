@@ -5120,7 +5120,7 @@ function buildHighlightScript(ev, ctx = {}) {
   cues.sort((a, b) => a.t - b.t);
 
   const isSetPiece = pattern === 'corner' || pattern === 'freeKick' || pattern === 'penalty';
-  const seamlessFrom = (!isSetPiece && ctx && ctx.seamlessFrom) ? ctx.seamlessFrom : null;
+  const seamlessFrom = (ctx && ctx.seamlessFrom) ? ctx.seamlessFrom : null;
   let seamlessBlendSec = 0;
 
   // 流れの中の決定機・ゴールは、直前の通常時間帯のボール・全22選手位置から暗転なしでシームレス接続
@@ -6127,46 +6127,26 @@ function playHighlightScriptPlayer(ev, onComplete) {
       matchLiveState.highlightRafId = null;
       matchLiveState.highlightActive = false;
       matchLiveState.highlightScript = null;
-      triggerMatchSceneFade(
-        () => {
-          if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.clearMatchScriptMode === 'function') {
-            Stadium3DViewer.clearMatchScriptMode('ambient');
-          }
-          // セーブ・枠外後は守備側リスタート（GK/DF保持）へ自然に引き継ぐ
-          matchLiveState.ambientPossSide = ev.side === 'home' ? 'away' : 'home';
-          matchLiveState.ambientPossRemain = randInt(4, 7);
-          matchLiveState.ambientHolderId = null;
-          matchLiveState.ambientPassCooldown = 1;
-          animateAmbientPitchStep(matchLiveState.minute, 520);
-        },
-        () => {
-          if (typeof onComplete === 'function') onComplete();
-        }
-      );
+      if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.clearMatchScriptMode === 'function') {
+        Stadium3DViewer.clearMatchScriptMode('ambient');
+      }
+      // 暗転せず、セーブ・枠外後のリスタート（守備側GK/DF保持）へシームレスに引き継ぐ
+      matchLiveState.ambientPossSide = ev.side === 'home' ? 'away' : 'home';
+      matchLiveState.ambientPossRemain = randInt(4, 7);
+      matchLiveState.ambientHolderId = null;
+      matchLiveState.ambientPassCooldown = 1;
+      animateAmbientPitchStep(matchLiveState.minute, 520);
+      if (typeof onComplete === 'function') onComplete();
       return;
     }
 
     matchLiveState.highlightRafId = requestAnimationFrame(stepRaf);
   };
 
-  // セットプレー（CK/FK/PK）のみ短フェードで切り替え、流れの中の決定機は暗転なしでシームレス突入
-  if (script.isSetPiece) {
-    triggerMatchSceneFade(
-      () => {
-        if (!matchLiveState.highlightActive || matchLiveState.highlightScript !== script) return;
-        renderFrameAt(0);
-      },
-      () => {
-        if (!matchLiveState.highlightActive || matchLiveState.highlightScript !== script) return;
-        lastTs = 0;
-        matchLiveState.highlightRafId = requestAnimationFrame(stepRaf);
-      }
-    );
-  } else {
-    renderFrameAt(0);
-    lastTs = 0;
-    matchLiveState.highlightRafId = requestAnimationFrame(stepRaf);
-  }
+  // セットプレー（CK/FK/PK）も含め暗転なしでシームレスに突入
+  renderFrameAt(0);
+  lastTs = 0;
+  matchLiveState.highlightRafId = requestAnimationFrame(stepRaf);
 }
 
 /**
