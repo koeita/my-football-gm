@@ -3562,7 +3562,7 @@ function expandMomentumBarForExtraTime() {
   barsEl.insertAdjacentHTML('beforeend', extraHtml);
 }
 
-function updateMatchMomentumBar(minute) {
+function updateMatchMomentumBar(minute, curTimeSec = null) {
   const barsEl = document.getElementById('match-momentum-bars');
   const buckets = matchLiveState.momentumBuckets || [];
   if (!barsEl || buckets.length === 0) return;
@@ -3573,7 +3573,8 @@ function updateMatchMomentumBar(minute) {
   const goalsUp = new Array(slotCount).fill(0);
   const goalsDown = new Array(slotCount).fill(0);
   (matchLiveState.momentumGoals || []).forEach(g => {
-    if (g && g.minute <= minute && g.bucketIdx >= 0 && g.bucketIdx < slotCount) {
+    const goalReached = (curTimeSec != null && g && g.t != null) ? (g.t <= curTimeSec) : (g && g.minute <= minute);
+    if (goalReached && g.bucketIdx >= 0 && g.bucketIdx < slotCount) {
       if (g.side === 'away') goalsDown[g.bucketIdx] += 1;
       else goalsUp[g.bucketIdx] += 1;
     }
@@ -10382,8 +10383,9 @@ function playSimPitchMatchOn3d(options = {}) {
       matchLiveState.momentumBuckets = buildMatchMomentumBuckets({ isExtraTime: false, homePossession: 50 }, simTimelineByMinute);
     }
     matchLiveState.momentumGoals = goalEvents.map(ev => {
-      const m = Math.max(1, Math.min(90, Number(ev.minute) || (Math.floor((Number(ev.t) || 0) / 60) + 1)));
-      return { minute: m, side: ev.side, bucketIdx: Math.max(0, Math.min(17, Math.floor((m - 1) / 5))) };
+      const sec = ev.t != null ? Number(ev.t) : Number(ev.minute || 0) * 60;
+      const m = Math.max(1, Math.min(90, Number(ev.minute) || (Math.floor(sec / 60) + 1)));
+      return { minute: m, t: sec, side: ev.side, bucketIdx: Math.max(0, Math.min(17, Math.floor((m - 1) / 5))) };
     });
     if (typeof initMatchMomentumBar === 'function' && matchLiveState.matchData) {
       initMatchMomentumBar(matchLiveState.matchData);
@@ -10497,7 +10499,7 @@ function playSimPitchMatchOn3d(options = {}) {
           emitSimCommentaryUpTo(curFrame.t || 0);
           if (typeof updateMatchMomentumBar === 'function') {
             const curMin = Math.max(1, Math.min(90, Math.floor(totalClockSec / 60) + 1));
-            updateMatchMomentumBar(curMin);
+            updateMatchMomentumBar(curMin, curFrame.t || 0);
           }
           let hG = 0;
           let aG = 0;
