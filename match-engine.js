@@ -10559,32 +10559,80 @@ function playSimPitchMatchOn3d(options = {}) {
     }
   };
 
-  // ハイライト区間（決定機・ゴール・セーブ・CKの前後）を正確な秒数(ev.t)基準で構築し、重なる区間をマージ
+  // ハイライト区間（キックオフ導入＋ゴール・セーブ・セットプレー＋前後半の最低見せ場補充）を構築
   const rawWindows = [];
   if (highlightMode) {
+    // 試合開始直後にいきなり終盤へ飛ばないよう、キックオフ直後の導入3秒を必ず含める
+    rawWindows.push([0, Math.min(totalSec, 3.2)]);
+
+    const majorWindows = [];
     for (const ev of allEvents) {
       if (ev.type === 'goal' || ev.type === 'save' || ev.type === 'corner' || ev.type === 'free_kick' || ev.type === 'penalty') {
         const centerSec = ev.t != null ? Math.max(0, Number(ev.t)) : Math.max(0, Number(ev.minute || 0) * 60);
         const pre = ev.type === 'goal' ? 10 : ((ev.type === 'free_kick' || ev.type === 'penalty') ? 3.5 : 6);
         const post = ev.type === 'goal' ? 3.2 : (ev.type === 'corner' ? 9.0 : (ev.type === 'penalty' ? 8.5 : (ev.type === 'free_kick' ? 8.0 : 2.5)));
-        rawWindows.push([Math.max(0, centerSec - pre), Math.min(totalSec, centerSec + post)]);
+        const win = [Math.max(0, centerSec - pre), Math.min(totalSec, centerSec + post)];
+        rawWindows.push(win);
+        majorWindows.push(win);
       }
     }
-    // ゴール・セーブ・CKが0件の試合でも等速90分再生にならないよう、シュートや代表時間帯をフォールバック採用
-    if (rawWindows.length === 0) {
-      const shotEvs = allEvents.filter(e => e.type === 'shot');
-      const pickCount = Math.min(6, shotEvs.length);
-      if (pickCount > 0) {
-        const stepPick = shotEvs.length / pickCount;
-        for (let k = 0; k < pickCount; k++) {
-          const ev = shotEvs[Math.min(shotEvs.length - 1, Math.floor(k * stepPick))];
-          const centerSec = ev.t != null ? Math.max(0, Number(ev.t)) : Math.max(0, Number(ev.minute || 0) * 60);
-          rawWindows.push([Math.max(0, centerSec - 5), Math.min(totalSec, centerSec + 2.5)]);
+
+    // 前半(0..45分)・後半(45..90分)それぞれで最低2件以上のハイライトを保証（枠外シュート等から優先補充）
+    const halfSec = totalSec / 2;
+    const isNearExisting = (sec) => majorWindows.some(w => sec >= w[0] - 12 && sec <= w[1] + 12);
+    const shotEvsAll = allEvents
+      .filter(e => e && e.type === 'shot')
+      .map(e => {
+        const sec = e.t != null ? Math.max(0, Number(e.t)) : Math.max(0, Number(e.minute || 0) * 60);
+        const oppGx = e.side === 'home' ? (SimPitchEngine.PITCH_W || 105) : 0;
+        const distG = (e.x != null && e.y != null) ? Math.hypot(e.x - oppGx, e.y - ((SimPitchEngine.PITCH_H || 68) / 2)) : 18;
+        const kindBonus = (e.shotKind === 'header' || e.shotKind === 'cutin' || e.shotKind === 'close') ? 8 : (e.shotKind === 'box' ? 4 : 0);
+        return { ev: e, sec, score: kindBonus + Math.max(0, 26 - distG) };
+      });
+
+    const ensureHalfHighlights = (startSec, endSec, minCount) => {
+      const existingInHalf = majorWindows.filter(w => {
+        const mid = (w[0] + w[1]) * 0.5;
+        return mid >= startSec && mid < endSec;
+      });
+      const need = minCount - existingInHalf.length;
+      if (need <= 0) return;
+
+      const cands = shotEvsAll
+        .filter(item => item.sec >= startSec + 20 && item.sec <= endSec - 15 && !isNearExisting(item.sec))
+        .sort((a, b) => b.score - a.score);
+
+      const picked = [];
+      for (const c of cands) {
+        if (picked.length >= need) break;
+        if (picked.some(p => Math.abs(p.sec - c.sec) < 90)) continue;
+        picked.push(c);
+        const win = [Math.max(startSec, c.sec - 6.0), Math.min(endSec, c.sec + 2.5)];
+        rawWindows.push(win);
+        majorWindows.push(win);
+      }
+      // 間隔90秒制約で足りなければ制約を緩めて再補充
+      if (picked.length < need) {
+        for (const c of cands) {
+          if (picked.length >= need) break;
+          if (picked.includes(c) || picked.some(p => Math.abs(p.sec - c.sec) < 25)) continue;
+          picked.push(c);
+          const win = [Math.max(startSec, c.sec - 6.0), Math.min(endSec, c.sec + 2.5)];
+          rawWindows.push(win);
+          majorWindows.push(win);
         }
-      } else {
-        rawWindows.push([15 * 60, 15 * 60 + 8], [44 * 60 + 50, 45 * 60 + 4], [75 * 60, 75 * 60 + 8]);
       }
-    }
+      // 万が一そのハーフにシュートが1本も無い場合でも、1シーンだけ攻防を見せて丸ごとスキップを防ぐ
+      if (existingInHalf.length + picked.length === 0) {
+        const fallbackT = startSec + (endSec - startSec) * 0.55;
+        const win = [Math.max(startSec, fallbackT - 3), Math.min(endSec, fallbackT + 4)];
+        rawWindows.push(win);
+        majorWindows.push(win);
+      }
+    };
+
+    ensureHalfHighlights(0, halfSec, 3);
+    ensureHalfHighlights(halfSec, totalSec, 3);
     rawWindows.sort((a, b) => a[0] - b[0]);
   }
   const highlightWindows = [];
