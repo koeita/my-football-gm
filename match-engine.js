@@ -10190,6 +10190,7 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
  * SimPitchEngine 座標履歴の3Dシームレス再生（プロトタイプ連携）
  */
 let _simPitchRafId = null;
+let _simPitchWasTimerRunning = false;
 
 function stopSimPitchPlayback() {
   if (_simPitchRafId) {
@@ -10198,6 +10199,12 @@ function stopSimPitchPlayback() {
   }
   if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.clearMatchScriptMode === 'function') {
     Stadium3DViewer.clearMatchScriptMode('ambient');
+  }
+  if (_simPitchWasTimerRunning) {
+    _simPitchWasTimerRunning = false;
+    if (typeof startMatchLiveTimer === 'function' && matchLiveState && ['FIRST_HALF', 'SECOND_HALF', 'EXTRA_FIRST_HALF', 'EXTRA_SECOND_HALF'].includes(matchLiveState.status)) {
+      startMatchLiveTimer();
+    }
   }
 }
 
@@ -10211,6 +10218,18 @@ function playSimPitchMatchOn3d(options = {}) {
     return null;
   }
   stopSimPitchPlayback();
+
+  // 従来の試合タイマー・ハイライト再生と競合しないよう一時停止
+  if (typeof matchLiveState !== 'undefined' && matchLiveState) {
+    if (matchLiveState.timerId) {
+      clearInterval(matchLiveState.timerId);
+      matchLiveState.timerId = null;
+      _simPitchWasTimerRunning = true;
+    }
+    if (typeof stopHighlightScriptPlayer === 'function') {
+      stopHighlightScriptPlayer();
+    }
+  }
 
   const buildAppearanceMeta = (tokens) => (tokens || []).map((t, idx) => {
     const p = t && t.player;
@@ -10240,6 +10259,7 @@ function playSimPitchMatchOn3d(options = {}) {
   const speed = Number(options.speed) || 1.0;
   const startTime = performance.now();
   const totalSec = simResult.frames.length > 0 ? simResult.frames[simResult.frames.length - 1].t : 0;
+  let lastFrameIdx = -1;
 
   const step = (ts) => {
     const elapsedSec = ((ts - startTime) / 1000) * speed;
@@ -10249,9 +10269,12 @@ function playSimPitchMatchOn3d(options = {}) {
       return;
     }
     const frameIdx = Math.min(simResult.frames.length - 1, Math.floor(elapsedSec / SimPitchEngine.DT));
-    const vf = SimPitchEngine.toViewerFrame(simResult, frameIdx, options.cameraMode || 'ambient', appearanceMeta);
-    if (vf) {
-      Stadium3DViewer.applyMatchScriptFrame(vf);
+    if (frameIdx !== lastFrameIdx) {
+      lastFrameIdx = frameIdx;
+      const vf = SimPitchEngine.toViewerFrame(simResult, frameIdx, options.cameraMode || 'ambient', appearanceMeta);
+      if (vf) {
+        Stadium3DViewer.applyMatchScriptFrame(vf);
+      }
     }
     _simPitchRafId = requestAnimationFrame(step);
   };
