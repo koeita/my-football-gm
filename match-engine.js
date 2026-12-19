@@ -10279,6 +10279,33 @@ function playSimPitchMatchOn3d(options = {}) {
   const scoreAwayEl = typeof document !== 'undefined' ? document.getElementById('match-live-score-away') : null;
   const goalBannerEl = typeof document !== 'undefined' ? document.getElementById('match-pitch-goal-broadcast') : null;
   const pitch3dWrapEl = typeof document !== 'undefined' ? document.getElementById('match-pitch-3d-wrap') : null;
+  let simJumpPillEl = typeof document !== 'undefined' ? document.getElementById('sim-jump-pill') : null;
+  if (!simJumpPillEl && pitch3dWrapEl && typeof document !== 'undefined') {
+    simJumpPillEl = document.createElement('div');
+    simJumpPillEl.id = 'sim-jump-pill';
+    simJumpPillEl.style.cssText = [
+      'position:absolute',
+      'left:50%',
+      'top:50%',
+      'transform:translate(-50%,-50%)',
+      'padding:6px 14px',
+      'border-radius:999px',
+      'background:rgba(15,23,42,0.86)',
+      'color:#f8fafc',
+      'font-size:13px',
+      'font-weight:700',
+      'letter-spacing:0.06em',
+      'font-variant-numeric:tabular-nums',
+      'pointer-events:none',
+      'z-index:25',
+      'opacity:0',
+      'transition:opacity 120ms ease'
+    ].join(';');
+    if (typeof getComputedStyle === 'function' && getComputedStyle(pitch3dWrapEl).position === 'static') {
+      pitch3dWrapEl.style.position = 'relative';
+    }
+    pitch3dWrapEl.appendChild(simJumpPillEl);
+  }
   const allEvents = Array.isArray(simResult.events) ? simResult.events : [];
   const goalEvents = allEvents.filter(e => e.type === 'goal');
 
@@ -10435,17 +10462,14 @@ function playSimPitchMatchOn3d(options = {}) {
       updateClockText(curSec);
       if (pitch3dWrapEl) {
         pitch3dWrapEl.style.transition = 'opacity 140ms ease';
-        pitch3dWrapEl.style.opacity = '0.82';
+        pitch3dWrapEl.style.opacity = '0.52';
       }
-      if (goalBannerEl && goalPauseRemaining <= 0) {
+      if (simJumpPillEl) {
         const ts = Math.max(0, Math.floor(curSec));
         const mm = String(Math.floor(ts / 60)).padStart(2, '0');
         const ss = String(ts % 60).padStart(2, '0');
-        goalBannerEl.textContent = `>> ${mm}:${ss}`;
-        goalBannerEl.style.background = 'rgba(15, 23, 42, 0.68)';
-        goalBannerEl.style.backdropFilter = 'none';
-        goalBannerEl.style.pointerEvents = 'none';
-        goalBannerEl.classList.remove('hidden');
+        simJumpPillEl.textContent = `>> ${mm}:${ss}`;
+        simJumpPillEl.style.opacity = '1';
       }
       if (pRaw >= 1) {
         simTimeSec = clockJumpState.toSec;
@@ -10453,8 +10477,8 @@ function playSimPitchMatchOn3d(options = {}) {
         if (pitch3dWrapEl) {
           pitch3dWrapEl.style.opacity = '1';
         }
-        if (goalBannerEl && goalPauseRemaining <= 0 && goalBannerEl.textContent.startsWith('>> ')) {
-          goalBannerEl.classList.add('hidden');
+        if (simJumpPillEl) {
+          simJumpPillEl.style.opacity = '0';
         }
       }
       _simPitchRafId = requestAnimationFrame(step);
@@ -10478,7 +10502,7 @@ function playSimPitchMatchOn3d(options = {}) {
         const nextWin = highlightWindows[activeWinIdx];
         const targetSec = nextWin ? nextWin[0] : totalSec;
         const jumpSpan = Math.max(0, targetSec - curWin[1]);
-        const jumpDur = Math.max(0.45, Math.min(0.9, 0.42 + (jumpSpan / 1800) * 0.45));
+        const jumpDur = Math.max(0.55, Math.min(1.1, 0.5 + (jumpSpan / 1800) * 0.55));
         clockJumpState = { fromSec: curWin[1], toSec: targetSec, elapsed: 0, duration: jumpDur };
         _simPitchRafId = requestAnimationFrame(step);
         return;
