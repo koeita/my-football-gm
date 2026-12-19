@@ -300,6 +300,7 @@
       ball.isShot = isShotKind;
       ball.lastKind = kind;
       ball.lastShotKind = isShotKind ? (shotMeta || 'open') : null;
+      ball.gkChecked = false;
       p.kickCooldown = 0.7;
       p.act = 'kick';
     }
@@ -1065,6 +1066,9 @@
       }
 
       // 1. ボール保持者の行動決定
+      const prevBallX = ball.x;
+      const prevBallY = ball.y;
+      const prevBallZ = ball.z;
       if (holder) {
         decideHolderAction(holder, minute, timeSec);
       } else {
@@ -1089,6 +1093,115 @@
             ball.inFlight = false;
           }
         }
+
+        // 2.5. シュートが守備側GKのXラインを通過する瞬間に、GKの実際の位置で接触セーブ判定を行う
+        if (ball.isShot && !ball.gkChecked && Math.abs(ball.vx) > 0.5) {
+          const headingRight = ball.vx > 0;
+          const defSide = headingRight ? 'away' : 'home';
+          const atkSide = headingRight ? 'home' : 'away';
+          const defGk = allPlayers.find(p => p.side === defSide && p.isGk);
+          if (defGk) {
+            const crossedGkX = headingRight
+              ? (prevBallX < defGk.x && ball.x >= defGk.x)
+              : (prevBallX > defGk.x && ball.x <= defGk.x);
+            if (crossedGkX) {
+              ball.gkChecked = true;
+              const frac = clamp((defGk.x - prevBallX) / ((ball.x - prevBallX) || 1e-6), 0, 1);
+              const hitX = defGk.x;
+              const hitY = prevBallY + (ball.y - prevBallY) * frac;
+              const hitZ = Math.max(0, prevBallZ + (ball.z - prevBallZ) * frac);
+              const inSaveY = hitY >= GOAL_Y_MIN - 1.8 && hitY <= GOAL_Y_MAX + 1.8;
+              const inSaveZ = hitZ <= GOAL_H + 0.65;
+              const dyGk = Math.abs(defGk.y - hitY);
+              const dxGk = Math.abs(defGk.x - (headingRight ? PITCH_W : 0));
+              const shotSpeed = Math.hypot(ball.vx, ball.vy);
+              const ovrBonus = (defGk.ovr - 70) * 0.006;
+              const isPkShot = ball.lastShotKind === 'pk';
+              const isFkShot = ball.lastShotKind === 'fk';
+              const isHeaderShot = ball.lastShotKind === 'header';
+              const canReach = inSaveY && inSaveZ && dyGk <= (isPkShot ? 4.2 : 4.2) && dxGk <= 8.5;
+              let saveProb = 0;
+              if (canReach) {
+                if (isPkShot) {
+                  saveProb = clamp(0.22 + ovrBonus * 0.6, 0.14, 0.32);
+                } else if (isFkShot) {
+                  saveProb = clamp(0.72 - dyGk * 0.075 + ovrBonus, 0.30, 0.84);
+                } else if (isHeaderShot) {
+                  saveProb = clamp(0.85 - dyGk * 0.072 + ovrBonus, 0.44, 0.93);
+                } else {
+                  saveProb = clamp(0.91 - dyGk * 0.076 - Math.max(0, shotSpeed - 24) * 0.012 + ovrBonus, 0.42, 0.94);
+                }
+              }
+              if (canReach && rng() < saveProb) {
+                stats[atkSide].onTarget += 1;
+                const saveDirSign = hitY >= defGk.y ? 1 : -1;
+                const diveAct = (hitZ >= 0.85 && dyGk < 1.6)
+                  ? 'jump_save'
+                  : (saveDirSign > 0 ? 'dive_r' : 'dive_l');
+                defGk.saveAnimTicks = 4;
+                defGk.saveAnimAct = diveAct;
+                defGk.act = diveAct;
+                // GKが実際にボールの通過点へ飛び込んで手で触る
+                defGk.y = clamp(hitY, GOAL_Y_MIN - 1.2, GOAL_Y_MAX + 1.2);
+                defGk.tackleProtect = 0.9;
+                defGk.kickCooldown = 0.8;
+
+                // 接触点にボールを合わせてから、キャッチ / ピッチ内弾き / コーナー弾きへ分岐
+                const outDirX = headingRight ? 1 : -1;
+                const outDirY = hitY < PITCH_H / 2 ? -1 : 1;
+                const parryRoll = rng();
+                const isHardShot = dyGk > 1.35 || shotSpeed > 25.0 || hitZ > 1.1;
+
+                if (isHardShot && parryRoll < 0.40) {
+                  // コーナー方向へ鋭く弾き出す（GKの手元を起点にポスト外側へ物理飛行）
+                  ball.x = hitX;
+                  ball.y = defGk.y;
+                  ball.z = clamp(hitZ, 0.45, 2.1);
+                  ball.vx = outDirX * (6.8 + rng() * 2.5);
+                  ball.vy = outDirY * (14.0 + rng() * 3.5);
+                  ball.vz = 1.8 + rng() * 1.0;
+                  ball.holderId = null;
+                  ball.lastTouchSide = defSide;
+                  ball.lastTouchId = defGk.id;
+                  ball.inFlight = true;
+                  ball.isShot = false;
+                  ball.lastKind = 'parry';
+                  events.push({ type: 'save', side: defSide, saveKind: 'parry', minute, t: timeSec, actorId: defGk.id, actorName: defGk.name, x: hitX, y: defGk.y });
+                } else if (isHardShot && parryRoll < 0.72) {
+                  // ピッチ内斜め前方（ペナルティエリア外のサイド方向）へ力強くパンチングで弾き出す
+                  ball.x = hitX - outDirX * 0.3;
+                  ball.y = defGk.y;
+                  ball.z = clamp(hitZ, 0.45, 2.0);
+                  ball.vx = -outDirX * (13.5 + rng() * 5.0);
+                  ball.vy = outDirY * (10.5 + rng() * 5.5);
+                  ball.vz = 2.4 + rng() * 1.2;
+                  ball.holderId = null;
+                  ball.lastTouchSide = defSide;
+                  ball.lastTouchId = defGk.id;
+                  ball.inFlight = true;
+                  ball.isShot = false;
+                  ball.lastKind = 'parry';
+                  events.push({ type: 'save', side: defSide, saveKind: 'parry', minute, t: timeSec, actorId: defGk.id, actorName: defGk.name, x: hitX, y: defGk.y });
+                } else {
+                  // キャッチセーブ：GKの手元でそのままガッチリ収める
+                  ball.x = defGk.x;
+                  ball.y = defGk.y;
+                  ball.z = diveAct === 'jump_save' ? 1.35 : 0.45;
+                  ball.holderId = defGk.id;
+                  ball.lastTouchSide = defSide;
+                  ball.lastTouchId = defGk.id;
+                  ball.vx = 0;
+                  ball.vy = 0;
+                  ball.vz = 0;
+                  ball.inFlight = false;
+                  ball.isShot = false;
+                  ball.lastKind = 'catch';
+                  events.push({ type: 'save', side: defSide, saveKind: 'catch', minute, t: timeSec, actorId: defGk.id, actorName: defGk.name, x: defGk.x, y: defGk.y });
+                }
+              }
+            }
+          }
+        }
       }
 
       // 3. ゴール・アウトオブバウンズ判定
@@ -1110,7 +1223,7 @@
           const isPkShot = ball.lastShotKind === 'pk';
           const isFkShot = ball.lastShotKind === 'fk';
           const isHeaderShot = ball.lastShotKind === 'header';
-          const canReach = Boolean(defGk && dyGk <= (isPkShot ? 4.2 : 3.6) && dxGk <= 8.5);
+          const canReach = Boolean(!ball.gkChecked && defGk && dyGk <= (isPkShot ? 4.2 : 2.6) && dxGk <= 4.5);
           let saveProb = 0;
           if (canReach) {
             if (isPkShot) {

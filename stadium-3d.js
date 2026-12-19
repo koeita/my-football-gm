@@ -2039,6 +2039,22 @@ const Stadium3DViewer = (() => {
     return true;
   }
 
+  function triggerMatchSaveFx(pitchX, pitchY, saveSide) {
+    if (activeMode !== 'match' || !match3d || !match3d.bounds) return false;
+    const w = pitchPctToWorldAllowGoal(pitchX, pitchY);
+    const b = match3d.bounds;
+    if (match3d.receivePulseMesh && match3d.receivePulseMat) {
+      match3d.receivePulseMesh.position.set(w.x, b.y + 0.04, w.z);
+      match3d.receivePulseMesh.scale.set(1.5, 1.5, 1);
+      match3d.receivePulseMat.color.set('#fde047');
+      match3d.receivePulseMat.opacity = 0.95;
+      match3d.receivePulseMesh.visible = true;
+      match3d.receivePulseProgress = 0;
+    }
+    triggerMatchCrowdReaction('save', saveSide);
+    return true;
+  }
+
   function triggerMatchCrowdReaction(kind = 'shot', side = null) {
     if (activeMode !== 'match' || !match3d) return false;
     const dur = kind === 'save' ? 1400 : (kind === 'anticipation' ? 950 : 1050);
@@ -2483,16 +2499,21 @@ const Stadium3DViewer = (() => {
               && (n.isActive || Math.hypot(n.curX - match3d.ballCurX, n.curZ - match3d.ballCurZ) < 4.5));
 
           if (act === 'dive_l' || act === 'dive_r' || act === 'dive') {
-            // GK横っ飛びダイビング（横倒し＋両腕を頭上へピンと伸ばす）
-            const diveDir = act === 'dive_l' ? 1 : (act === 'dive_r' ? -1 : (n.vz >= 0 ? -1 : 1));
-            targetRoll = diveDir * 1.32;
-            targetLeftArm = -2.45;
-            targetRightArm = -2.45;
-            targetLeftArmZ = -0.25;
-            targetRightArmZ = 0.25;
-            targetLeftLeg = 0.22;
-            targetRightLeg = -0.18;
-            hopY = 0.14;
+            // GK横っ飛びダイビング：常にボールがある方向へ体を倒して両腕を伸ばす（エンドチェンジ対応）
+            const toBxDive = match3d.ballCurX - n.curX;
+            const toBzDive = match3d.ballCurZ - n.curZ;
+            const localRightDot = Math.cos(n.yaw) * toBxDive - Math.sin(n.yaw) * toBzDive;
+            const diveDir = Math.abs(localRightDot) > 0.04
+              ? (localRightDot > 0 ? -1 : 1)
+              : (act === 'dive_l' ? 1 : -1);
+            targetRoll = diveDir * 1.36;
+            targetLeftArm = -2.55;
+            targetRightArm = -2.55;
+            targetLeftArmZ = -0.22;
+            targetRightArmZ = 0.22;
+            targetLeftLeg = 0.24;
+            targetRightLeg = -0.20;
+            hopY = 0.16;
           } else if (act === 'jump_save') {
             // GKジャンプセーブ（高く飛び上がって両手を上へ伸ばす）
             targetPitch = -0.08;
@@ -3712,6 +3733,7 @@ const Stadium3DViewer = (() => {
     updateMatchState,
     applyMatchScriptFrame,
     triggerMatchGoalFx,
+    triggerMatchSaveFx,
     triggerMatchCrowdReaction,
     clearMatchScriptMode,
     playMatchPkVisual,

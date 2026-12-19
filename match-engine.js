@@ -10828,18 +10828,31 @@ function playSimPitchMatchOn3d(options = {}) {
         }
         appendLiveCommentary(minLabel, msg, 'commentary-goal');
       } else if (e.type === 'save') {
-        const msg = pickTpl([
-          `${sideLabel} GK ${actor}が横っ飛びのビッグセーブ！`,
-          `${sideLabel} GK ${actor}が鋭い反応でゴールを死守！`,
-          `決定機を阻止！${sideLabel} GK ${actor}のファインセーブ！`,
-          `${sideLabel} GK ${actor}が正面でしっかりキャッチ！`
-        ], seed);
+        const msg = e.saveKind === 'parry'
+          ? pickTpl([
+              `${sideLabel} GK ${actor}が横っ飛びで弾き出した！ビッグセーブ！`,
+              `${sideLabel} GK ${actor}が指先で弾くファインセーブ！`,
+              `決定機を阻止！${sideLabel} GK ${actor}が力強くパンチングで弾き返す！`
+            ], seed)
+          : pickTpl([
+              `${sideLabel} GK ${actor}が鋭い反応でしっかりキャッチ！`,
+              `${sideLabel} GK ${actor}が正面でガッチリとセーブ！`,
+              `決定機を阻止！${sideLabel} GK ${actor}の安定したセービング！`
+            ], seed);
         appendLiveCommentary(minLabel, msg, '');
         if (!silent) {
-          playSimSfx('sfx_crowd_groan', { volumeScale: 0.72 });
+          playSimSfx('sfx_kick', { volumeScale: 0.62 });
+          playSimSfx('sfx_crowd_groan', { delayMs: 60, volumeScale: 0.72 });
           playSimSfx('sfx_applause', { delayMs: 220, volumeScale: 0.42 });
-          if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.triggerMatchCrowdReaction === 'function') {
-            Stadium3DViewer.triggerMatchCrowdReaction('save', e.side);
+          if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer) {
+            if (typeof Stadium3DViewer.triggerMatchSaveFx === 'function') {
+              const is2ndSave = item.sec >= 45 * 60;
+              const rawSx = e.x != null ? (e.x / pitchW) * 100 : (e.side === 'home' ? 4 : 96);
+              const rawSy = e.y != null ? (e.y / pitchH) * 100 : 50;
+              Stadium3DViewer.triggerMatchSaveFx(is2ndSave ? (100 - rawSx) : rawSx, is2ndSave ? (100 - rawSy) : rawSy, e.side);
+            } else if (typeof Stadium3DViewer.triggerMatchCrowdReaction === 'function') {
+              Stadium3DViewer.triggerMatchCrowdReaction('save', e.side);
+            }
           }
         }
       } else if (e.type === 'penalty') {
