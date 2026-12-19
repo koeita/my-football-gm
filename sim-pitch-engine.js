@@ -242,17 +242,21 @@
       const mates = (isHome ? homePlayers : awayPlayers).filter(m => m.id !== p.id && !m.isGk);
       const opps = (isHome ? awayPlayers : homePlayers).filter(o => !o.isGk);
 
-      // 1. シュート判断（ゴール前でのみ評価。DFが密着している時は撃ちにくくする）
+      // 1. シュート判断（ペナルティエリア内ではDFが近くても積極的に撃つ）
       if (!p.isGk && distGoal <= cfg.shootMaxDist) {
         let minOppShootD = 99;
         for (const o of opps) {
           const od = dist2(p.x, p.y, o.x, o.y);
           if (od < minOppShootD) minOppShootD = od;
         }
-        const pressurePenalty = minOppShootD < 2.2 ? 0.35 : (minOppShootD < 3.8 ? 0.68 : 1.0);
-        const angleFactor = 1.0 - Math.min(0.65, Math.abs(p.y - oppGoalY) / 26);
+        const inBox = distGoal <= 16.5;
+        const pressurePenalty = inBox
+          ? (minOppShootD < 1.6 ? 0.72 : 1.0)
+          : (minOppShootD < 2.2 ? 0.45 : (minOppShootD < 3.8 ? 0.75 : 1.0));
+        const angleFactor = 1.0 - Math.min(0.55, Math.abs(p.y - oppGoalY) / 28);
         const distFactor = 1.0 - (distGoal / (cfg.shootMaxDist + 4));
-        const shootProb = cfg.shootDecisionBase * Math.max(0.12, distFactor * 1.35) * angleFactor * pressurePenalty;
+        const boxBoost = inBox ? 1.55 : 1.0;
+        const shootProb = cfg.shootDecisionBase * Math.max(0.18, distFactor * 1.45) * angleFactor * pressurePenalty * boxBoost;
         if (rng() < shootProb) {
           const targetY = GOAL_Y_MIN + (rng() - 0.5) * 11.5 + 0.5 + rng() * (GOAL_H_SPAN() - 1.0);
           const shotSpeed = 24 + (p.ovr - 60) * 0.14 + rng() * 6;
@@ -308,7 +312,7 @@
       if (distOwnGoal < 26 && nearestOppD < 6.5 && rng() < (p.isGk ? 0.35 : 0.22)) {
         const clearX = isHome ? clamp(p.x + 38 + rng() * 18, 45, 78) : clamp(p.x - 38 - rng() * 18, 27, 60);
         const clearY = clamp(p.y + (rng() - 0.5) * 32, 6, PITCH_H - 6);
-        kickBallTo(p, clearX, clearY, 24 + rng() * 5, 2.8 + rng() * 1.6, 'pass');
+        kickBallTo(p, clearX, clearY, 24 + rng() * 5, 1.8 + rng() * 1.0, 'pass');
         return;
       }
 
@@ -318,7 +322,7 @@
         const leadX = bestMate.x + bestMate.vx * 0.35;
         const leadY = bestMate.y + bestMate.vy * 0.35;
         const speed = clamp(cfg.passBaseSpeed * (0.72 + pd / 42), 11, 27);
-        const loft = pd > 24 ? 3.2 : 0;
+        const loft = pd > 28 ? 1.6 : 0;
         kickBallTo(p, leadX, leadY, speed, loft, 'pass');
         stats[p.side].passes += 1;
         return;
@@ -371,7 +375,7 @@
           ball.vz -= cfg.ballGravity * DT;
           if (ball.z <= 0) {
             ball.z = 0;
-            ball.vz = Math.abs(ball.vz) > 2.6 ? -ball.vz * Math.min(cfg.ballBounce || 0.34, 0.34) : 0;
+            ball.vz = Math.abs(ball.vz) > 3.8 ? -ball.vz * 0.22 : 0;
           }
           ball.vx *= cfg.ballAirDrag;
           ball.vy *= cfg.ballAirDrag;
