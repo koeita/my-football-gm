@@ -10816,14 +10816,14 @@ function playSimPitchMatchOn3d(options = {}) {
           if (jf) {
             const isSh = (jf.t || 0) >= 45 * 60;
             if (reusableVf.ball && jf.ball) {
-              const rbx = Math.max(0, Math.min(100, (jf.ball[0] / pitchW) * 100));
-              const rby = Math.max(0, Math.min(100, (jf.ball[1] / pitchH) * 100));
+              const rbx = Math.max(-6, Math.min(106, (jf.ball[0] / pitchW) * 100));
+              const rby = Math.max(-5, Math.min(105, (jf.ball[1] / pitchH) * 100));
               reusableVf.ball.x = isSh ? (100 - rbx) : rbx;
               reusableVf.ball.y = isSh ? (100 - rby) : rby;
               reusableVf.ball.z = jf.ball[2] || 0;
               if (!reusableVf.camera) reusableVf.camera = { mode: 'highlight', focusX: 50, focusY: 50 };
-              reusableVf.camera.focusX = reusableVf.ball.x;
-              reusableVf.camera.focusY = reusableVf.ball.y;
+              reusableVf.camera.focusX = Math.max(0, Math.min(100, reusableVf.ball.x));
+              reusableVf.camera.focusY = Math.max(0, Math.min(100, reusableVf.ball.y));
               reusableVf.camera.mode = 'highlight';
             }
             if (Array.isArray(jf.p)) {
@@ -11001,15 +11001,17 @@ function playSimPitchMatchOn3d(options = {}) {
         const b0 = curFrame.ball;
         const b1 = nextFrame.ball || b0;
         if (reusableVf.ball && b0) {
-          const rawBx = Math.max(0, Math.min(100, ((b0[0] + (b1[0] - b0[0]) * alpha) / pitchW) * 100));
-          const rawBy = Math.max(0, Math.min(100, ((b0[1] + (b1[1] - b0[1]) * alpha) / pitchH) * 100));
+          const ballStepDist = Math.hypot((b1[0] - b0[0]), (b1[1] - b0[1]));
+          const bAlpha = ballStepDist > 14 ? 0 : alpha;
+          const rawBx = Math.max(-6, Math.min(106, ((b0[0] + (b1[0] - b0[0]) * bAlpha) / pitchW) * 100));
+          const rawBy = Math.max(-5, Math.min(105, ((b0[1] + (b1[1] - b0[1]) * bAlpha) / pitchH) * 100));
           reusableVf.ball.x = isSecondHalfFrame ? (100 - rawBx) : rawBx;
           reusableVf.ball.y = isSecondHalfFrame ? (100 - rawBy) : rawBy;
-          reusableVf.ball.z = (b0[2] || 0) + ((b1[2] || 0) - (b0[2] || 0)) * alpha;
+          reusableVf.ball.z = (b0[2] || 0) + ((b1[2] || 0) - (b0[2] || 0)) * bAlpha;
           if (!reusableVf.camera) reusableVf.camera = { mode: 'highlight', focusX: 50, focusY: 50 };
-          reusableVf.camera.focusX = reusableVf.ball.x;
-          reusableVf.camera.focusY = reusableVf.ball.y;
-          const inBoxZone = reusableVf.ball.x < 28 || reusableVf.ball.x > 72;
+          reusableVf.camera.focusX = Math.max(0, Math.min(100, reusableVf.ball.x));
+          reusableVf.camera.focusY = Math.max(0, Math.min(100, reusableVf.ball.y));
+          const inBoxZone = reusableVf.camera.focusX < 28 || reusableVf.camera.focusX > 72;
           reusableVf.camera.mode = inBoxZone ? 'box' : 'highlight';
         }
         if (Array.isArray(curFrame.p)) {
