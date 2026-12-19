@@ -10285,9 +10285,13 @@ function playSimPitchMatchOn3d(options = {}) {
     if (frameIdx !== lastFrameIdx) {
       lastFrameIdx = frameIdx;
       const curFrame = simResult.frames[frameIdx];
-      if (curFrame && curFrame.min !== lastShownMin) {
-        lastShownMin = curFrame.min;
-        if (clockEl) clockEl.textContent = `${String(Math.floor(curFrame.min)).padStart(2, '0')}'`;
+      if (curFrame) {
+        const totalClockSec = Math.max(0, Math.floor(curFrame.t || 0));
+        if (totalClockSec !== lastShownMin) {
+          lastShownMin = totalClockSec;
+          const mm = String(Math.floor(totalClockSec / 60)).padStart(2, '0');
+          const ss = String(totalClockSec % 60).padStart(2, '0');
+          if (clockEl) clockEl.textContent = `${mm}:${ss}`;
         let hG = 0;
         let aG = 0;
         for (const ev of goalEvents) {
@@ -10295,8 +10299,9 @@ function playSimPitchMatchOn3d(options = {}) {
             if (ev.side === 'home') hG++; else aG++;
           }
         }
-        if (scoreHomeEl) scoreHomeEl.textContent = String(hG);
-        if (scoreAwayEl) scoreAwayEl.textContent = String(aG);
+          if (scoreHomeEl) scoreHomeEl.textContent = String(hG);
+          if (scoreAwayEl) scoreAwayEl.textContent = String(aG);
+        }
       }
       const vf = SimPitchEngine.toViewerFrame(simResult, frameIdx, options.cameraMode || 'ambient', appearanceMeta);
       if (vf) {
@@ -10317,8 +10322,8 @@ function toggleSimPitchTestPlayback() {
     return;
   }
   const res = playSimPitchMatchOn3d({
-    minutes: 5,
-    speed: 2.0,
+    minutes: 10,
+    speed: 6.0,
     onComplete: () => {
       if (btn) { btn.textContent = 'SIM'; btn.classList.remove('active'); }
     }
