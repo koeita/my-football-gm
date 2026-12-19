@@ -10353,6 +10353,9 @@ function stopSimPitchPlayback() {
     if (wrap) wrap.style.opacity = '1';
   }
   // SIM再生終了・停止時に旧エンジンのタイマーを自動再開しない（スコア・時計の上書き防止）
+  if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.setCrowdExcitement === 'function') {
+    SoundEngine.setCrowdExcitement(0);
+  }
   _simPitchWasTimerRunning = false;
   _simPitchHalftimeResumeFn = null;
 }
@@ -10499,6 +10502,59 @@ function playSimPitchMatchOn3d(options = {}) {
   }
   const allEvents = Array.isArray(simResult.events) ? simResult.events : [];
   const goalEvents = allEvents.filter(e => e.type === 'goal');
+  const shotLeadEvents = allEvents
+    .filter(e => e && (e.type === 'shot' || e.type === 'goal'))
+    .map(e => ({ sec: e.t != null ? Number(e.t) : Number(e.minute || 0) * 60, side: e.side || 'home', type: e.type }))
+    .sort((a, b) => a.sec - b.sec);
+  let lastCrowdLevel = 0;
+  let lastAnticipationSwellAt = 0;
+  const updateCrowdAnticipation = (curSec, ballPos, hasHolder) => {
+    let targetLevel = 0;
+    let exciteSide = null;
+    // 1. ボールがシュート圏内（ペナルティエリア付近〜バイタル中央）に入ったら早めにざわめきを上げる
+    if (ballPos) {
+      const bx = Number(ballPos[0]) || 52.5;
+      const by = Number(ballPos[1]) || 34;
+      const distRight = Math.hypot(pitchW - bx, by - (pitchH / 2));
+      const distLeft = Math.hypot(bx, by - (pitchH / 2));
+      const minGoalDist = Math.min(distRight, distLeft);
+      if (minGoalDist < 27) {
+        const prox = Math.max(0, Math.min(1, (27 - minGoalDist) / 17));
+        targetLevel = Math.max(targetLevel, prox * (hasHolder ? 0.68 : 0.45));
+        exciteSide = distRight < distLeft ? 'home' : 'away';
+      }
+    }
+    // 2. シュート・ゴールの 2.4秒前から先読みして一気にボルテージを上げる
+    for (let i = 0; i < shotLeadEvents.length; i++) {
+      const se = shotLeadEvents[i];
+      const dt = se.sec - curSec;
+      if (dt < -0.3) continue;
+      if (dt > 2.4) break;
+      const lead = dt >= 0 ? (1 - dt / 2.4) : 1.0;
+      const boost = 0.52 + lead * 0.48;
+      if (boost > targetLevel) {
+        targetLevel = boost;
+        exciteSide = se.side;
+      }
+      break;
+    }
+    if (Math.abs(targetLevel - lastCrowdLevel) > 0.04 || (targetLevel === 0 && lastCrowdLevel > 0)) {
+      lastCrowdLevel = targetLevel;
+      if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.setCrowdExcitement === 'function') {
+        SoundEngine.setCrowdExcitement(targetLevel);
+      }
+    }
+    const nowMs = performance.now();
+    if (targetLevel >= 0.62 && nowMs - lastAnticipationSwellAt > 2400) {
+      lastAnticipationSwellAt = nowMs;
+      if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.playCrowdAnticipationSwell === 'function') {
+        SoundEngine.playCrowdAnticipationSwell(targetLevel);
+      }
+      if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.triggerMatchCrowdReaction === 'function') {
+        Stadium3DViewer.triggerMatchCrowdReaction('anticipation', exciteSide);
+      }
+    }
+  };
 
   // ハイライト区間（決定機・ゴール・セーブ・CKの前後）を正確な秒数(ev.t)基準で構築し、重なる区間をマージ
   const rawWindows = [];
@@ -10623,6 +10679,10 @@ function playSimPitchMatchOn3d(options = {}) {
     const htOverlay = typeof document !== 'undefined' ? document.getElementById('match-halftime-overlay') : null;
     if (!htOverlay) return false;
     simHalftimePaused = true;
+    lastCrowdLevel = 0;
+    if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.setCrowdExcitement === 'function') {
+      SoundEngine.setCrowdExcitement(0);
+    }
     if (pitch3dWrapEl) pitch3dWrapEl.style.opacity = '1';
     if (simJumpPillEl) simJumpPillEl.style.opacity = '0';
     if (typeof matchLiveState !== 'undefined' && matchLiveState) {
@@ -10929,6 +10989,12 @@ function playSimPitchMatchOn3d(options = {}) {
       return;
     }
     if (clockJumpState) {
+      if (lastCrowdLevel > 0) {
+        lastCrowdLevel = 0;
+        if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.setCrowdExcitement === 'function') {
+          SoundEngine.setCrowdExcitement(0);
+        }
+      }
       clockJumpState.elapsed += dtReal;
       const pRaw = Math.min(1, clockJumpState.elapsed / clockJumpState.duration);
       // 終盤の減速で一瞬止まったように見えないよう緩やかな easeInOutQuad を使用
@@ -11043,6 +11109,7 @@ function playSimPitchMatchOn3d(options = {}) {
       lastFrameIdx = frameIdx;
       const curFrame = simResult.frames[frameIdx];
       if (curFrame) {
+        updateCrowdAnticipation(curFrame.t || 0, curFrame.ball, Boolean(curFrame.holderId));
         const totalClockSec = Math.max(0, Math.floor(curFrame.t || 0));
         if (totalClockSec !== lastShownSec) {
           lastShownSec = totalClockSec;

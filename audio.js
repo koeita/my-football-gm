@@ -379,7 +379,7 @@ const SoundEngine = (() => {
         // Paul Kellet のピンクノイズ近似 + 低中域ワンポールバンドパス（女性の甲高い声域を排除し、落ち着いた観衆のざわめきのみ生成）
         let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
         let lp1 = 0, lp2 = 0, hp = 0, prevIn = 0;
-        const lpAlpha = 0.085; // 約 600Hz 付近でロールオフ
+        const lpAlpha = 0.145; // 動的ローパスで通常520Hz・期待時1350Hzまで開閉できるよう中域を保持
         const hpAlpha = 0.985; // 超低域DCカット
         let seed = (ch + 1) * 1234567;
         const nextRand = () => {
@@ -731,7 +731,17 @@ const SoundEngine = (() => {
       gainNode.gain.linearRampToValueAtTime(baseGain, now + fadeSec);
 
       const dest = def.channel === 'bgm' ? state.bgmDuckGainNode : state.seChannelGainNode;
-      source.connect(gainNode);
+      let filterNode = null;
+      if (key === 'amb_stadium' && typeof ctx.createBiquadFilter === 'function') {
+        filterNode = ctx.createBiquadFilter();
+        filterNode.type = 'lowpass';
+        filterNode.frequency.setValueAtTime(520, now);
+        filterNode.Q.setValueAtTime(0.65, now);
+        source.connect(filterNode);
+        filterNode.connect(gainNode);
+      } else {
+        source.connect(gainNode);
+      }
       gainNode.connect(dest);
       source.start(now, 0);
 
@@ -739,7 +749,8 @@ const SoundEngine = (() => {
         key,
         baseGain,
         source,
-        gainNode
+        gainNode,
+        filterNode
       };
       source.onended = () => {
         if (state.activeLoopNode === nodeEntry) {
@@ -748,6 +759,7 @@ const SoundEngine = (() => {
         const idx = state.fadingOutLoopNodes.indexOf(nodeEntry);
         if (idx >= 0) state.fadingOutLoopNodes.splice(idx, 1);
         try { source.disconnect(); } catch (e) {}
+        if (filterNode) { try { filterNode.disconnect(); } catch (e) {} }
         try { gainNode.disconnect(); } catch (e) {}
       };
 
@@ -1583,12 +1595,103 @@ const SoundEngine = (() => {
     return true;
   }
 
+  let lastCrowdAnticipationAt = 0;
+
+  /**
+   * 試合中の観衆ボルテージ（0.0=通常ザワザワ 〜 1.0=シュート直前の盛り上がり）をシームレスに制御
+   */
+  function setCrowdExcitement(level = 0) {
+    const lv = clampNum(Number(level) || 0, 0, 1);
+    const entry = state.activeLoopNode;
+    const ctx = state.audioCtx;
+    if (!entry || entry.key !== 'amb_stadium' || !ctx) return false;
+    try {
+      const now = ctx.currentTime;
+      const targetGain = clampNum(entry.baseGain * (1.0 + lv * 1.45), 0.05, 1.25);
+      entry.gainNode.gain.setTargetAtTime(targetGain, now, lv > 0.15 ? 0.18 : 0.35);
+      if (entry.filterNode && entry.filterNode.frequency) {
+        const targetFreq = 520 + lv * 880; // 520Hz -> 1400Hz
+        entry.filterNode.frequency.setTargetAtTime(targetFreq, now, lv > 0.15 ? 0.18 : 0.35);
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /**
+   * シュートを打てそうな場面での「オオオ…！」という観衆の期待スウェル音（低中域ノイズ合成）
+   */
+  function playCrowdAnticipationSwell(intensity = 0.8) {
+    if (!state.settings.soundEnabled || !state.unlocked || state.pausedByBackground) return false;
+    if (isFastForwardSuppressed({})) return false;
+    const nowMs = Date.now();
+    if (nowMs - lastCrowdAnticipationAt < 2200) return false;
+    const ctx = ensureAudioContext();
+    if (!ctx) return false;
+    const scale = typeof getChannelScale === 'function' ? getChannelScale('se') : 0.7;
+    if (scale <= 0) return false;
+    lastCrowdAnticipationAt = nowMs;
+
+    try {
+      const sr = ctx.sampleRate || 44100;
+      const durSec = 1.9;
+      const len = Math.floor(sr * durSec);
+      const buf = ctx.createBuffer(2, len, sr);
+      for (let ch = 0; ch < 2; ch++) {
+        const out = buf.getChannelData(ch);
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + w * 0.0555179;
+          b1 = 0.99332 * b1 + w * 0.0750759;
+          b2 = 0.96900 * b2 + w * 0.1538520;
+          b3 = 0.86650 * b3 + w * 0.3104856;
+          b4 = 0.55000 * b4 + w * 0.5329522;
+          b5 = -0.7616 * b5 - w * 0.0168980;
+          out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11;
+          b6 = w * 0.115926;
+        }
+      }
+      const now = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+
+      // 人の声の低い母音「オ〜」帯域（340Hz -> 620Hzへ迫り上がる）
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(340, now);
+      bp.frequency.exponentialRampToValueAtTime(640, now + 0.95);
+      bp.frequency.exponentialRampToValueAtTime(420, now + durSec);
+      bp.Q.setValueAtTime(1.15, now);
+
+      const gain = ctx.createGain();
+      const peak = clampNum(0.24 * clampNum(intensity, 0.4, 1.0), 0.08, 0.28);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(peak, now + 0.55);
+      gain.gain.setValueAtTime(peak * 0.92, now + 1.15);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + durSec);
+
+      const dest = state.seChannelGainNode || ctx.destination;
+      src.connect(bp);
+      bp.connect(gain);
+      gain.connect(dest);
+      src.start(now);
+      src.stop(now + durSec + 0.05);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   return {
     init,
     unlock,
     setScene,
     playSfx,
     playCameraShutter,
+    setCrowdExcitement,
+    playCrowdAnticipationSwell,
     syncFromSettings,
     getDebugState,
     manifest: AUDIO_MANIFEST

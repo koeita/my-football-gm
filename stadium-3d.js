@@ -2037,7 +2037,7 @@ const Stadium3DViewer = (() => {
 
   function triggerMatchCrowdReaction(kind = 'shot', side = null) {
     if (activeMode !== 'match' || !match3d) return false;
-    const dur = kind === 'save' ? 1400 : 1050;
+    const dur = kind === 'save' ? 1400 : (kind === 'anticipation' ? 950 : 1050);
     match3d.crowdExciteUntilTs = Math.max(match3d.crowdExciteUntilTs || 0, performance.now() + dur);
     match3d.crowdExciteKind = kind;
     match3d.crowdExciteSide = side;
@@ -2692,10 +2692,12 @@ const Stadium3DViewer = (() => {
           awayGroup.position.y = Math.abs(Math.sin(ts * 0.021 + 0.5)) * aAmp;
         } else if (isCrowdExcited) {
           const isSave = match3d.crowdExciteKind === 'save';
-          const lift = isSave ? 0.055 : 0.038;
-          homeGroupA.position.y = lift + Math.abs(Math.sin(ts * 0.013)) * 0.045;
-          homeGroupB.position.y = lift + Math.abs(Math.sin(ts * 0.013 + 0.9)) * 0.045;
-          awayGroup.position.y = lift * 0.8 + Math.abs(Math.sin(ts * 0.014 + 0.4)) * 0.04;
+          const isAnticipation = match3d.crowdExciteKind === 'anticipation';
+          const lift = isSave ? 0.055 : (isAnticipation ? 0.028 : 0.038);
+          const amp = isAnticipation ? 0.026 : 0.045;
+          homeGroupA.position.y = lift + Math.abs(Math.sin(ts * 0.013)) * amp;
+          homeGroupB.position.y = lift + Math.abs(Math.sin(ts * 0.013 + 0.9)) * amp;
+          awayGroup.position.y = lift * 0.85 + Math.abs(Math.sin(ts * 0.014 + 0.4)) * (amp * 0.9);
         } else {
           // 通常時の微細なスタンドの息づかい（位相差つき）
           homeGroupA.position.y = (Math.sin(ts * 0.0028) + 1) * 0.006;
