@@ -2443,10 +2443,11 @@ function simulateMatch(homeClub, awayClub) {
   const awayPassAccuracy = clamp(Math.round(awayPassAccBase + randInt(-2, 2)), 68, 93);
 
   const isPlayerInvolvedSim = Boolean((homeClub && homeClub.isPlayer) || (awayClub && awayClub.isPlayer));
-  if (isPlayerInvolvedSim && typeof SimPitchEngine !== 'undefined' && SimPitchEngine && typeof SimPitchEngine.simulateMatch === 'function') {
+  const isFastFwdLeague = typeof isFastForwardingSeason !== 'undefined' && Boolean(isFastForwardingSeason);
+  if (isPlayerInvolvedSim && !isFastFwdLeague && typeof SimPitchEngine !== 'undefined' && SimPitchEngine && typeof SimPitchEngine.simulateMatch === 'function') {
     const pitchSim = SimPitchEngine.simulateMatch(
-      { ovr: Math.round(homeStats.avgEffOvr || 72) },
-      { ovr: Math.round(awayStats.avgEffOvr || 72) },
+      { ovr: Math.round(homeStats.avgEffOvr || 72), tactic: hTactic },
+      { ovr: Math.round(awayStats.avgEffOvr || 72), tactic: aTactic },
       { minutes: 90, seed: (Date.now() ^ Math.floor(Math.random() * 1000000)) >>> 0, recordFrames: true }
     );
     const pHomeScore = pitchSim.homeGoals;
@@ -6366,7 +6367,7 @@ function syncMatchPitchViewMode(requestedMode = null) {
       setTimeout(() => {
         pitchEl.classList.remove('is-3d-loading');
         resolve(false);
-      }, 3500);
+      }, 8000);
     });
     return Promise.race([mountPromise, timeoutPromise]);
   } else {
@@ -10353,6 +10354,9 @@ function stopSimPitchPlayback() {
     if (wrap) wrap.style.opacity = '1';
   }
   // SIM再生終了・停止時に旧エンジンのタイマーを自動再開しない（スコア・時計の上書き防止）
+  if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.setCrowdExcitement === 'function') {
+    SoundEngine.setCrowdExcitement(0);
+  }
   _simPitchWasTimerRunning = false;
   _simPitchHalftimeResumeFn = null;
 }
@@ -10391,8 +10395,11 @@ function playSimPitchMatchOn3d(options = {}) {
     };
   });
 
-  const homeTeam = options.homeTeam || { ovr: 75 };
-  const awayTeam = options.awayTeam || { ovr: 75 };
+  const mdTac = (typeof matchLiveState !== 'undefined' && matchLiveState && matchLiveState.matchData) ? matchLiveState.matchData : null;
+  const hFallbackTac = (mdTac && (mdTac.homeTactic || (mdTac.homeClub && mdTac.homeClub.tactic))) || 'possession';
+  const aFallbackTac = (mdTac && (mdTac.awayTactic || (mdTac.awayClub && mdTac.awayClub.tactic))) || 'possession';
+  const homeTeam = options.homeTeam || { ovr: 75, tactic: hFallbackTac };
+  const awayTeam = options.awayTeam || { ovr: 75, tactic: aFallbackTac };
   const simResult = options.simResult || SimPitchEngine.simulateMatch(homeTeam, awayTeam, {
     minutes: Number(options.minutes) || 90,
     seed: options.seed != null ? options.seed : (Date.now() % 1000000),
@@ -10499,33 +10506,134 @@ function playSimPitchMatchOn3d(options = {}) {
   }
   const allEvents = Array.isArray(simResult.events) ? simResult.events : [];
   const goalEvents = allEvents.filter(e => e.type === 'goal');
+  const shotLeadEvents = allEvents
+    .filter(e => e && (e.type === 'shot' || e.type === 'goal' || e.type === 'free_kick' || e.type === 'penalty'))
+    .map(e => ({ sec: e.t != null ? Number(e.t) : Number(e.minute || 0) * 60, side: e.side || 'home', type: e.type }))
+    .sort((a, b) => a.sec - b.sec);
+  let lastCrowdLevel = 0;
+  let lastAnticipationSwellAt = 0;
+  const updateCrowdAnticipation = (curSec, ballPos, hasHolder) => {
+    let targetLevel = 0;
+    let exciteSide = null;
+    // 1. ボールがシュート圏内（ペナルティエリア付近〜バイタル中央）に入ったら早めにざわめきを上げる
+    if (ballPos) {
+      const bx = Number(ballPos[0]) || 52.5;
+      const by = Number(ballPos[1]) || 34;
+      const distRight = Math.hypot(pitchW - bx, by - (pitchH / 2));
+      const distLeft = Math.hypot(bx, by - (pitchH / 2));
+      const minGoalDist = Math.min(distRight, distLeft);
+      if (minGoalDist < 27) {
+        const prox = Math.max(0, Math.min(1, (27 - minGoalDist) / 17));
+        targetLevel = Math.max(targetLevel, prox * (hasHolder ? 0.68 : 0.45));
+        exciteSide = distRight < distLeft ? 'home' : 'away';
+      }
+    }
+    // 2. シュート・ゴールの 2.4秒前から先読みして一気にボルテージを上げる
+    for (let i = 0; i < shotLeadEvents.length; i++) {
+      const se = shotLeadEvents[i];
+      const dt = se.sec - curSec;
+      if (dt < -0.3) continue;
+      if (dt > 2.4) break;
+      const lead = dt >= 0 ? (1 - dt / 2.4) : 1.0;
+      const boost = 0.52 + lead * 0.48;
+      if (boost > targetLevel) {
+        targetLevel = boost;
+        exciteSide = se.side;
+      }
+      break;
+    }
+    if (Math.abs(targetLevel - lastCrowdLevel) > 0.04 || (targetLevel === 0 && lastCrowdLevel > 0)) {
+      lastCrowdLevel = targetLevel;
+      if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.setCrowdExcitement === 'function') {
+        SoundEngine.setCrowdExcitement(targetLevel);
+      }
+    }
+    const nowMs = performance.now();
+    if (targetLevel >= 0.62 && nowMs - lastAnticipationSwellAt > 2400) {
+      lastAnticipationSwellAt = nowMs;
+      if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.playCrowdAnticipationSwell === 'function') {
+        SoundEngine.playCrowdAnticipationSwell(targetLevel);
+      }
+      if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.triggerMatchCrowdReaction === 'function') {
+        Stadium3DViewer.triggerMatchCrowdReaction('anticipation', exciteSide);
+      }
+    }
+  };
 
-  // ハイライト区間（決定機・ゴール・セーブ・CKの前後）を正確な秒数(ev.t)基準で構築し、重なる区間をマージ
+  // ハイライト区間（キックオフ導入＋ゴール・セーブ・セットプレー＋前後半の最低見せ場補充）を構築
   const rawWindows = [];
   if (highlightMode) {
+    // 試合開始直後にいきなり終盤へ飛ばないよう、キックオフ直後の導入3秒を必ず含める
+    rawWindows.push([0, Math.min(totalSec, 3.2)]);
+
+    const majorWindows = [];
     for (const ev of allEvents) {
-      if (ev.type === 'goal' || ev.type === 'save' || ev.type === 'corner') {
+      if (ev.type === 'goal' || ev.type === 'save' || ev.type === 'corner' || ev.type === 'free_kick' || ev.type === 'penalty') {
         const centerSec = ev.t != null ? Math.max(0, Number(ev.t)) : Math.max(0, Number(ev.minute || 0) * 60);
-        const pre = ev.type === 'goal' ? 10 : 6;
-        const post = ev.type === 'goal' ? 3.2 : (ev.type === 'corner' ? 7.5 : 2.5);
-        rawWindows.push([Math.max(0, centerSec - pre), Math.min(totalSec, centerSec + post)]);
+        const pre = ev.type === 'goal' ? 10 : ((ev.type === 'free_kick' || ev.type === 'penalty') ? 3.5 : 6);
+        const post = ev.type === 'goal' ? 3.2 : (ev.type === 'corner' ? 9.0 : (ev.type === 'penalty' ? 8.5 : (ev.type === 'free_kick' ? 8.0 : 2.5)));
+        const win = [Math.max(0, centerSec - pre), Math.min(totalSec, centerSec + post)];
+        rawWindows.push(win);
+        majorWindows.push(win);
       }
     }
-    // ゴール・セーブ・CKが0件の試合でも等速90分再生にならないよう、シュートや代表時間帯をフォールバック採用
-    if (rawWindows.length === 0) {
-      const shotEvs = allEvents.filter(e => e.type === 'shot');
-      const pickCount = Math.min(6, shotEvs.length);
-      if (pickCount > 0) {
-        const stepPick = shotEvs.length / pickCount;
-        for (let k = 0; k < pickCount; k++) {
-          const ev = shotEvs[Math.min(shotEvs.length - 1, Math.floor(k * stepPick))];
-          const centerSec = ev.t != null ? Math.max(0, Number(ev.t)) : Math.max(0, Number(ev.minute || 0) * 60);
-          rawWindows.push([Math.max(0, centerSec - 5), Math.min(totalSec, centerSec + 2.5)]);
+
+    // 前半(0..45分)・後半(45..90分)それぞれで最低2件以上のハイライトを保証（枠外シュート等から優先補充）
+    const halfSec = totalSec / 2;
+    const isNearExisting = (sec) => majorWindows.some(w => sec >= w[0] - 12 && sec <= w[1] + 12);
+    const shotEvsAll = allEvents
+      .filter(e => e && e.type === 'shot')
+      .map(e => {
+        const sec = e.t != null ? Math.max(0, Number(e.t)) : Math.max(0, Number(e.minute || 0) * 60);
+        const oppGx = e.side === 'home' ? (SimPitchEngine.PITCH_W || 105) : 0;
+        const distG = (e.x != null && e.y != null) ? Math.hypot(e.x - oppGx, e.y - ((SimPitchEngine.PITCH_H || 68) / 2)) : 18;
+        const kindBonus = (e.shotKind === 'header' || e.shotKind === 'cutin' || e.shotKind === 'close') ? 8 : (e.shotKind === 'box' ? 4 : 0);
+        return { ev: e, sec, score: kindBonus + Math.max(0, 26 - distG) };
+      });
+
+    const ensureHalfHighlights = (startSec, endSec, minCount) => {
+      const existingInHalf = majorWindows.filter(w => {
+        const mid = (w[0] + w[1]) * 0.5;
+        return mid >= startSec && mid < endSec;
+      });
+      const need = minCount - existingInHalf.length;
+      if (need <= 0) return;
+
+      const cands = shotEvsAll
+        .filter(item => item.sec >= startSec + 20 && item.sec <= endSec - 15 && !isNearExisting(item.sec))
+        .sort((a, b) => b.score - a.score);
+
+      const picked = [];
+      for (const c of cands) {
+        if (picked.length >= need) break;
+        if (picked.some(p => Math.abs(p.sec - c.sec) < 90)) continue;
+        picked.push(c);
+        const win = [Math.max(startSec, c.sec - 6.0), Math.min(endSec, c.sec + 2.5)];
+        rawWindows.push(win);
+        majorWindows.push(win);
+      }
+      // 間隔90秒制約で足りなければ制約を緩めて再補充
+      if (picked.length < need) {
+        for (const c of cands) {
+          if (picked.length >= need) break;
+          if (picked.includes(c) || picked.some(p => Math.abs(p.sec - c.sec) < 25)) continue;
+          picked.push(c);
+          const win = [Math.max(startSec, c.sec - 6.0), Math.min(endSec, c.sec + 2.5)];
+          rawWindows.push(win);
+          majorWindows.push(win);
         }
-      } else {
-        rawWindows.push([15 * 60, 15 * 60 + 8], [44 * 60 + 50, 45 * 60 + 4], [75 * 60, 75 * 60 + 8]);
       }
-    }
+      // 万が一そのハーフにシュートが1本も無い場合でも、1シーンだけ攻防を見せて丸ごとスキップを防ぐ
+      if (existingInHalf.length + picked.length === 0) {
+        const fallbackT = startSec + (endSec - startSec) * 0.55;
+        const win = [Math.max(startSec, fallbackT - 3), Math.min(endSec, fallbackT + 4)];
+        rawWindows.push(win);
+        majorWindows.push(win);
+      }
+    };
+
+    ensureHalfHighlights(0, halfSec, 3);
+    ensureHalfHighlights(halfSec, totalSec, 3);
     rawWindows.sort((a, b) => a[0] - b[0]);
   }
   const highlightWindows = [];
@@ -10547,9 +10655,9 @@ function playSimPitchMatchOn3d(options = {}) {
   const reusableVf = simResult.frames.length > 0
     ? SimPitchEngine.toViewerFrame(simResult, 0, options.cameraMode || 'highlight', appearanceMeta)
     : null;
-  const commTypeOrder = { shot: 1, save: 2, corner: 3, goal: 4 };
+  const commTypeOrder = { penalty: 0, free_kick: 0, shot: 1, save: 2, corner: 3, goal: 4 };
   const commentaryEvents = allEvents
-    .filter(e => e.type === 'goal' || e.type === 'save' || e.type === 'shot' || e.type === 'corner')
+    .filter(e => e.type === 'goal' || e.type === 'save' || e.type === 'shot' || e.type === 'corner' || e.type === 'free_kick' || e.type === 'penalty')
     .map((e, i) => ({ ev: e, sec: e.t != null ? Number(e.t) : Number(e.minute || 0) * 60, idx: i }))
     .sort((a, b) => {
       if (Math.abs(a.sec - b.sec) > 0.001) return a.sec - b.sec;
@@ -10623,6 +10731,10 @@ function playSimPitchMatchOn3d(options = {}) {
     const htOverlay = typeof document !== 'undefined' ? document.getElementById('match-halftime-overlay') : null;
     if (!htOverlay) return false;
     simHalftimePaused = true;
+    lastCrowdLevel = 0;
+    if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.setCrowdExcitement === 'function') {
+      SoundEngine.setCrowdExcitement(0);
+    }
     if (pitch3dWrapEl) pitch3dWrapEl.style.opacity = '1';
     if (simJumpPillEl) simJumpPillEl.style.opacity = '0';
     if (typeof matchLiveState !== 'undefined' && matchLiveState) {
@@ -10717,35 +10829,78 @@ function playSimPitchMatchOn3d(options = {}) {
         }
         appendLiveCommentary(minLabel, msg, 'commentary-goal');
       } else if (e.type === 'save') {
-        const msg = pickTpl([
-          `${sideLabel} GK ${actor}が横っ飛びのビッグセーブ！`,
-          `${sideLabel} GK ${actor}が鋭い反応でゴールを死守！`,
-          `決定機を阻止！${sideLabel} GK ${actor}のファインセーブ！`,
-          `${sideLabel} GK ${actor}が正面でしっかりキャッチ！`
-        ], seed);
+        const msg = e.saveKind === 'parry'
+          ? pickTpl([
+              `${sideLabel} GK ${actor}が横っ飛びで弾き出した！ビッグセーブ！`,
+              `${sideLabel} GK ${actor}が指先で弾くファインセーブ！`,
+              `決定機を阻止！${sideLabel} GK ${actor}が力強くパンチングで弾き返す！`
+            ], seed)
+          : pickTpl([
+              `${sideLabel} GK ${actor}が鋭い反応でしっかりキャッチ！`,
+              `${sideLabel} GK ${actor}が正面でガッチリとセーブ！`,
+              `決定機を阻止！${sideLabel} GK ${actor}の安定したセービング！`
+            ], seed);
         appendLiveCommentary(minLabel, msg, '');
         if (!silent) {
-          playSimSfx('sfx_crowd_groan', { volumeScale: 0.72 });
+          playSimSfx('sfx_kick', { volumeScale: 0.62 });
+          playSimSfx('sfx_crowd_groan', { delayMs: 60, volumeScale: 0.72 });
           playSimSfx('sfx_applause', { delayMs: 220, volumeScale: 0.42 });
-          if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.triggerMatchCrowdReaction === 'function') {
-            Stadium3DViewer.triggerMatchCrowdReaction('save', e.side);
+          if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer) {
+            if (typeof Stadium3DViewer.triggerMatchSaveFx === 'function') {
+              const is2ndSave = item.sec >= 45 * 60;
+              const rawSx = e.x != null ? (e.x / pitchW) * 100 : (e.side === 'home' ? 4 : 96);
+              const rawSy = e.y != null ? (e.y / pitchH) * 100 : 50;
+              Stadium3DViewer.triggerMatchSaveFx(is2ndSave ? (100 - rawSx) : rawSx, is2ndSave ? (100 - rawSy) : rawSy, e.side);
+            } else if (typeof Stadium3DViewer.triggerMatchCrowdReaction === 'function') {
+              Stadium3DViewer.triggerMatchCrowdReaction('save', e.side);
+            }
           }
         }
+      } else if (e.type === 'penalty') {
+        appendLiveCommentary(minLabel, `ペナルティエリア内でファウル！主審がペナルティスポットを指差す！${sideLabel}にPKの絶好機！`, 'ev-period');
+        if (!silent) playSimSfx('sfx_whistle_short', { volumeScale: 0.9 });
+      } else if (e.type === 'free_kick') {
+        const msg = pickTpl([
+          `ゴール前絶好の位置でファウル！${sideLabel}が直接フリーキックを獲得！`,
+          `ファウルの笛！${sideLabel}、直接狙える位置からのフリーキック。`
+        ], seed);
+        appendLiveCommentary(minLabel, msg, '');
+        if (!silent) playSimSfx('sfx_whistle_short', { volumeScale: 0.78 });
       } else if (e.type === 'shot') {
         const oppGx = e.side === 'home' ? pitchW : 0;
         const distG = (e.x != null && e.y != null) ? Math.hypot(e.x - oppGx, e.y - (pitchH / 2)) : 16;
-        const msg = distG > 19
-          ? pickTpl([
-              `${sideLabel} ${actor}がペナルティエリア外から思い切ったミドルシュート！`,
-              `${sideLabel} ${actor}、遠目から強烈な一撃を放つ！`,
-              `${sideLabel} ${actor}がコースを狙ってミドルレンジから振り抜く！`
-            ], seed)
-          : pickTpl([
-              `${sideLabel} ${actor}がボックス内からシュート！`,
-              `${sideLabel} ${actor}がゴール前へ抜け出して右足を振り抜く！`,
-              `チャンス！${sideLabel} ${actor}が際どいコースへシュートを放つ！`,
-              `${sideLabel} ${actor}が素早く反転してシュート！`
-            ], seed);
+        let msg;
+        if (e.shotKind === 'pk') {
+          msg = `${sideLabel} ${actor}が助走を取ってペナルティキックを蹴り込む！`;
+        } else if (e.shotKind === 'fk') {
+          msg = pickTpl([
+            `${sideLabel} ${actor}が壁の上を越える直接フリーキックを放つ！`,
+            `${sideLabel} ${actor}、右足一閃！直接ゴールを狙ったフリーキック！`
+          ], seed);
+        } else if (e.shotKind === 'cutin') {
+          msg = pickTpl([
+            `${sideLabel} ${actor}がサイドからカットインしてファーを狙うコントロールシュート！`,
+            `鋭い切り返し！${sideLabel} ${actor}が内へ切れ込んで右足を振り抜く！`
+          ], seed);
+        } else if (e.shotKind === 'header') {
+          msg = pickTpl([
+            `${sideLabel} ${actor}が高い打点で合わせるヘディングシュート！`,
+            `クロスに飛び込んだ！${sideLabel} ${actor}がダイレクトで頭を合わせる！`
+          ], seed);
+        } else if (distG > 19) {
+          msg = pickTpl([
+            `${sideLabel} ${actor}がペナルティエリア外から思い切ったミドルシュート！`,
+            `${sideLabel} ${actor}、遠目から強烈な一撃を放つ！`,
+            `${sideLabel} ${actor}がコースを狙ってミドルレンジから振り抜く！`
+          ], seed);
+        } else {
+          msg = pickTpl([
+            `${sideLabel} ${actor}がボックス内からシュート！`,
+            `${sideLabel} ${actor}がゴール前へ抜け出して右足を振り抜く！`,
+            `チャンス！${sideLabel} ${actor}が際どいコースへシュートを放つ！`,
+            `${sideLabel} ${actor}が素早く反転してシュート！`
+          ], seed);
+        }
         appendLiveCommentary(minLabel, msg, '');
         if (!silent) {
           playSimSfx('sfx_kick', { volumeScale: 0.78 });
@@ -10839,8 +10994,10 @@ function playSimPitchMatchOn3d(options = {}) {
       return;
     }
     if (ball2dEl && vf.ball) {
-      const bx2d = Math.max(0, Math.min(100, Number(vf.ball.x) || 50));
-      const by2d = Math.max(0, Math.min(100, Number(vf.ball.y) || 50));
+      const rawBx2d = Number(vf.ball.x);
+      const rawBy2d = Number(vf.ball.y);
+      const bx2d = Math.max(0, Math.min(100, Number.isFinite(rawBx2d) ? rawBx2d : 50));
+      const by2d = Math.max(0, Math.min(100, Number.isFinite(rawBy2d) ? rawBy2d : 50));
       ball2dEl.style.left = `${bx2d.toFixed(2)}%`;
       ball2dEl.style.top = `${by2d.toFixed(2)}%`;
     }
@@ -10929,6 +11086,12 @@ function playSimPitchMatchOn3d(options = {}) {
       return;
     }
     if (clockJumpState) {
+      if (lastCrowdLevel > 0) {
+        lastCrowdLevel = 0;
+        if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.setCrowdExcitement === 'function') {
+          SoundEngine.setCrowdExcitement(0);
+        }
+      }
       clockJumpState.elapsed += dtReal;
       const pRaw = Math.min(1, clockJumpState.elapsed / clockJumpState.duration);
       // 終盤の減速で一瞬止まったように見えないよう緩やかな easeInOutQuad を使用
@@ -10962,7 +11125,7 @@ function playSimPitchMatchOn3d(options = {}) {
               const rby = Math.max(-5, Math.min(105, (jf.ball[1] / pitchH) * 100));
               reusableVf.ball.x = isSh ? (100 - rbx) : rbx;
               reusableVf.ball.y = isSh ? (100 - rby) : rby;
-              reusableVf.ball.z = jf.ball[2] || 0;
+              reusableVf.ball.z = Math.min(1.25, Math.max(0, Number(jf.ball[2]) || 0) * 0.22);
               if (!reusableVf.camera) reusableVf.camera = { mode: 'highlight', focusX: 50, focusY: 50 };
               reusableVf.camera.focusX = Math.max(0, Math.min(100, reusableVf.ball.x));
               reusableVf.camera.focusY = Math.max(0, Math.min(100, reusableVf.ball.y));
@@ -11039,10 +11202,11 @@ function playSimPitchMatchOn3d(options = {}) {
       }
     }
     const frameIdx = Math.min(simResult.frames.length - 1, Math.floor(simTimeSec / SimPitchEngine.DT));
+    const curFrame = simResult.frames[frameIdx];
     if (frameIdx !== lastFrameIdx) {
       lastFrameIdx = frameIdx;
-      const curFrame = simResult.frames[frameIdx];
       if (curFrame) {
+        updateCrowdAnticipation(curFrame.t || 0, curFrame.ball, Boolean(curFrame.holderId));
         const totalClockSec = Math.max(0, Math.floor(curFrame.t || 0));
         if (totalClockSec !== lastShownSec) {
           lastShownSec = totalClockSec;
@@ -11111,54 +11275,61 @@ function playSimPitchMatchOn3d(options = {}) {
           }
         }
       }
-      if (reusableVf && curFrame) {
-        const nextIdx = Math.min(simResult.frames.length - 1, frameIdx + 1);
-        const nextFrame = simResult.frames[nextIdx] || curFrame;
-        const alpha = nextIdx > frameIdx ? Math.max(0, Math.min(1, (simTimeSec / SimPitchEngine.DT) - frameIdx)) : 0;
-        const isSecondHalfFrame = (curFrame.t || 0) >= 45 * 60;
-        const b0 = curFrame.ball;
-        const b1 = nextFrame.ball || b0;
-        if (reusableVf.ball && b0) {
-          const ballStepDist = Math.hypot((b1[0] - b0[0]), (b1[1] - b0[1]));
-          const bAlpha = ballStepDist > 6.5 ? 0 : alpha;
-          const rawBx = Math.max(-6, Math.min(106, ((b0[0] + (b1[0] - b0[0]) * bAlpha) / pitchW) * 100));
-          const rawBy = Math.max(-5, Math.min(105, ((b0[1] + (b1[1] - b0[1]) * bAlpha) / pitchH) * 100));
-          reusableVf.ball.x = isSecondHalfFrame ? (100 - rawBx) : rawBx;
-          reusableVf.ball.y = isSecondHalfFrame ? (100 - rawBy) : rawBy;
-          reusableVf.ball.z = (b0[2] || 0) + ((b1[2] || 0) - (b0[2] || 0)) * bAlpha;
-          if (!reusableVf.camera) reusableVf.camera = { mode: 'highlight', focusX: 50, focusY: 50 };
-          reusableVf.camera.focusX = Math.max(0, Math.min(100, reusableVf.ball.x));
-          reusableVf.camera.focusY = Math.max(0, Math.min(100, reusableVf.ball.y));
-          const inBoxZone = reusableVf.camera.focusX < 28 || reusableVf.camera.focusX > 72;
-          reusableVf.camera.mode = inBoxZone ? 'box' : 'highlight';
-        }
-        if (Array.isArray(curFrame.p)) {
-          const updateSide = (list, offset, metaList) => {
-            if (!Array.isArray(list)) return;
-            for (let i = 0; i < list.length; i++) {
-              const idx = offset + i;
-              const pObj = list[i];
-              const p0 = curFrame.p[idx];
-              const p1 = (nextFrame.p && nextFrame.p[idx]) || p0;
-              if (pObj && p0) {
-                const rawPx = Math.max(0, Math.min(100, ((p0[0] + (p1[0] - p0[0]) * alpha) / pitchW) * 100));
-                const rawPy = Math.max(0, Math.min(100, ((p0[1] + (p1[1] - p0[1]) * alpha) / pitchH) * 100));
-                pObj.x = isSecondHalfFrame ? (100 - rawPx) : rawPx;
-                pObj.y = isSecondHalfFrame ? (100 - rawPy) : rawPy;
-                pObj.act = p0[2] || 'idle';
-                const m = metaList && metaList[i];
-                pObj.isActive = Boolean(m && curFrame.holderId === m.id);
-              }
-            }
-          };
-          updateSide(reusableVf.homePlayers, 0, simResult.homeMeta);
-          updateSide(reusableVf.awayPlayers, 11, simResult.awayMeta);
-        }
-        if (ts - lastRenderTs >= 33) {
-          lastRenderTs = ts;
-          renderSimFrameToPitch(reusableVf);
-        }
+    }
+    if (reusableVf && curFrame) {
+      const dtStep = SimPitchEngine.DT || 0.2;
+      const nextIdx = Math.min(simResult.frames.length - 1, frameIdx + 1);
+      const nextFrame = simResult.frames[nextIdx] || curFrame;
+      const alpha = nextIdx > frameIdx ? Math.max(0, Math.min(1, (simTimeSec / dtStep) - frameIdx)) : 0;
+      const isSecondHalfFrame = (curFrame.t || 0) >= 45 * 60;
+      const signFlip = isSecondHalfFrame ? -1 : 1;
+      const b0 = curFrame.ball;
+      const b1 = nextFrame.ball || b0;
+      if (reusableVf.ball && b0) {
+        const ballStepDist = Math.hypot((b1[0] - b0[0]), (b1[1] - b0[1]));
+        const bAlpha = ballStepDist > 6.5 ? 0 : alpha;
+        const rawBx = Math.max(-6, Math.min(106, ((b0[0] + (b1[0] - b0[0]) * bAlpha) / pitchW) * 100));
+        const rawBy = Math.max(-5, Math.min(105, ((b0[1] + (b1[1] - b0[1]) * bAlpha) / pitchH) * 100));
+        reusableVf.ball.x = isSecondHalfFrame ? (100 - rawBx) : rawBx;
+        reusableVf.ball.y = isSecondHalfFrame ? (100 - rawBy) : rawBy;
+        const rawBz = Math.max(0, (b0[2] || 0) + ((b1[2] || 0) - (b0[2] || 0)) * bAlpha);
+        reusableVf.ball.z = Math.min(1.25, rawBz * 0.22);
+        reusableVf.ball.vx = ballStepDist > 6.5 ? 0 : (((b1[0] - b0[0]) / dtStep) / pitchW) * 100 * signFlip;
+        reusableVf.ball.vy = ballStepDist > 6.5 ? 0 : (((b1[1] - b0[1]) / dtStep) / pitchH) * 100 * signFlip;
+        if (!reusableVf.camera) reusableVf.camera = { mode: 'highlight', focusX: 50, focusY: 50 };
+        reusableVf.camera.focusX = Math.max(0, Math.min(100, reusableVf.ball.x));
+        reusableVf.camera.focusY = Math.max(0, Math.min(100, reusableVf.ball.y));
+        const inBoxZone = reusableVf.camera.focusX < 28 || reusableVf.camera.focusX > 72;
+        reusableVf.camera.mode = inBoxZone ? 'box' : 'highlight';
       }
+      if (Array.isArray(curFrame.p)) {
+        const updateSide = (list, offset, metaList) => {
+          if (!Array.isArray(list)) return;
+          for (let i = 0; i < list.length; i++) {
+            const idx = offset + i;
+            const pObj = list[i];
+            const p0 = curFrame.p[idx];
+            const p1 = (nextFrame.p && nextFrame.p[idx]) || p0;
+            if (pObj && p0) {
+              const pStepDist = Math.hypot((p1[0] - p0[0]), (p1[1] - p0[1]));
+              const pAlpha = pStepDist > 6.5 ? 0 : alpha;
+              const rawPx = Math.max(0, Math.min(100, ((p0[0] + (p1[0] - p0[0]) * pAlpha) / pitchW) * 100));
+              const rawPy = Math.max(0, Math.min(100, ((p0[1] + (p1[1] - p0[1]) * pAlpha) / pitchH) * 100));
+              pObj.x = isSecondHalfFrame ? (100 - rawPx) : rawPx;
+              pObj.y = isSecondHalfFrame ? (100 - rawPy) : rawPy;
+              pObj.vx = pStepDist > 6.5 ? 0 : (((p1[0] - p0[0]) / dtStep) / pitchW) * 100 * signFlip;
+              pObj.vy = pStepDist > 6.5 ? 0 : (((p1[1] - p0[1]) / dtStep) / pitchH) * 100 * signFlip;
+              pObj.act = p0[2] || 'idle';
+              const m = metaList && metaList[i];
+              pObj.isActive = Boolean(m && curFrame.holderId === m.id);
+            }
+          }
+        };
+        updateSide(reusableVf.homePlayers, 0, simResult.homeMeta);
+        updateSide(reusableVf.awayPlayers, 11, simResult.awayMeta);
+      }
+      lastRenderTs = ts;
+      renderSimFrameToPitch(reusableVf);
     }
     _simPitchRafId = requestAnimationFrame(step);
   };
