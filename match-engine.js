@@ -10307,6 +10307,11 @@ function playSimPitchMatchOn3d(options = {}) {
   if (highlightMode && highlightWindows.length > 0) {
     simTimeSec = highlightWindows[0][0];
   }
+  const reusableVf = simResult.frames.length > 0
+    ? SimPitchEngine.toViewerFrame(simResult, 0, options.cameraMode || 'ambient', appearanceMeta)
+    : null;
+  const pitchW = SimPitchEngine.PITCH_W || 105;
+  const pitchH = SimPitchEngine.PITCH_H || 68;
   const updateClockText = (sec) => {
     const s = Math.max(0, Math.floor(sec));
     const mm = String(Math.floor(s / 60)).padStart(2, '0');
@@ -10424,32 +10429,31 @@ function playSimPitchMatchOn3d(options = {}) {
           }
         }
       }
-      const vf = SimPitchEngine.toViewerFrame(simResult, frameIdx, options.cameraMode || 'ambient', appearanceMeta);
-      if (vf) {
+      if (reusableVf && curFrame) {
         const nextIdx = Math.min(simResult.frames.length - 1, frameIdx + 1);
-        if (nextIdx > frameIdx) {
-          const alpha = Math.max(0, Math.min(1, (simTimeSec / SimPitchEngine.DT) - frameIdx));
-          const vfNext = SimPitchEngine.toViewerFrame(simResult, nextIdx, options.cameraMode || 'ambient', appearanceMeta);
-          if (vfNext && vf.ball && vfNext.ball) {
-            vf.ball.x = vf.ball.x + (vfNext.ball.x - vf.ball.x) * alpha;
-            vf.ball.y = vf.ball.y + (vfNext.ball.y - vf.ball.y) * alpha;
-            if (vf.ball.z != null && vfNext.ball.z != null) {
-              vf.ball.z = vf.ball.z + (vfNext.ball.z - vf.ball.z) * alpha;
-            }
-          }
-          if (vfNext && Array.isArray(vf.players) && Array.isArray(vfNext.players)) {
-            const len = Math.min(vf.players.length, vfNext.players.length);
-            for (let i = 0; i < len; i++) {
-              const pa = vf.players[i];
-              const pb = vfNext.players[i];
-              if (pa && pb) {
-                pa.x = pa.x + (pb.x - pa.x) * alpha;
-                pa.y = pa.y + (pb.y - pa.y) * alpha;
-              }
+        const nextFrame = simResult.frames[nextIdx] || curFrame;
+        const alpha = nextIdx > frameIdx ? Math.max(0, Math.min(1, (simTimeSec / SimPitchEngine.DT) - frameIdx)) : 0;
+        const b0 = curFrame.ball;
+        const b1 = nextFrame.ball || b0;
+        if (reusableVf.ball && b0) {
+          reusableVf.ball.x = Math.max(0, Math.min(100, ((b0[0] + (b1[0] - b0[0]) * alpha) / pitchW) * 100));
+          reusableVf.ball.y = Math.max(0, Math.min(100, ((b0[1] + (b1[1] - b0[1]) * alpha) / pitchH) * 100));
+          reusableVf.ball.z = (b0[2] || 0) + ((b1[2] || 0) - (b0[2] || 0)) * alpha;
+        }
+        if (Array.isArray(reusableVf.players) && Array.isArray(curFrame.p)) {
+          const len = Math.min(reusableVf.players.length, curFrame.p.length);
+          for (let i = 0; i < len; i++) {
+            const pObj = reusableVf.players[i];
+            const p0 = curFrame.p[i];
+            const p1 = (nextFrame.p && nextFrame.p[i]) || p0;
+            if (pObj && p0) {
+              pObj.x = Math.max(0, Math.min(100, ((p0[0] + (p1[0] - p0[0]) * alpha) / pitchW) * 100));
+              pObj.y = Math.max(0, Math.min(100, ((p0[1] + (p1[1] - p0[1]) * alpha) / pitchH) * 100));
+              pObj.act = p0[2] || 'idle';
             }
           }
         }
-        Stadium3DViewer.applyMatchScriptFrame(vf);
+        Stadium3DViewer.applyMatchScriptFrame(reusableVf);
       }
     }
     _simPitchRafId = requestAnimationFrame(step);
