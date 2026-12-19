@@ -10278,6 +10278,7 @@ function playSimPitchMatchOn3d(options = {}) {
   const scoreHomeEl = typeof document !== 'undefined' ? document.getElementById('match-live-score-home') : null;
   const scoreAwayEl = typeof document !== 'undefined' ? document.getElementById('match-live-score-away') : null;
   const goalBannerEl = typeof document !== 'undefined' ? document.getElementById('match-pitch-goal-broadcast') : null;
+  const pitch3dWrapEl = typeof document !== 'undefined' ? document.getElementById('match-pitch-3d-wrap') : null;
   const allEvents = Array.isArray(simResult.events) ? simResult.events : [];
   const goalEvents = allEvents.filter(e => e.type === 'goal');
 
@@ -10426,22 +10427,30 @@ function playSimPitchMatchOn3d(options = {}) {
     }
     if (clockJumpState) {
       clockJumpState.elapsed += dtReal;
-      const p = Math.min(1, clockJumpState.elapsed / clockJumpState.duration);
+      const pRaw = Math.min(1, clockJumpState.elapsed / clockJumpState.duration);
+      const p = 1 - Math.pow(1 - pRaw, 3); // ease-out cubic
       const curSec = clockJumpState.fromSec + (clockJumpState.toSec - clockJumpState.fromSec) * p;
       updateClockText(curSec);
+      if (pitch3dWrapEl) {
+        pitch3dWrapEl.style.transition = 'opacity 140ms ease';
+        pitch3dWrapEl.style.opacity = '0.82';
+      }
       if (goalBannerEl && goalPauseRemaining <= 0) {
         const ts = Math.max(0, Math.floor(curSec));
         const mm = String(Math.floor(ts / 60)).padStart(2, '0');
         const ss = String(ts % 60).padStart(2, '0');
         goalBannerEl.textContent = `>> ${mm}:${ss}`;
-        goalBannerEl.style.background = 'rgba(15, 23, 42, 0.55)';
+        goalBannerEl.style.background = 'rgba(15, 23, 42, 0.68)';
         goalBannerEl.style.backdropFilter = 'none';
         goalBannerEl.style.pointerEvents = 'none';
         goalBannerEl.classList.remove('hidden');
       }
-      if (p >= 1) {
+      if (pRaw >= 1) {
         simTimeSec = clockJumpState.toSec;
         clockJumpState = null;
+        if (pitch3dWrapEl) {
+          pitch3dWrapEl.style.opacity = '1';
+        }
         if (goalBannerEl && goalPauseRemaining <= 0 && goalBannerEl.textContent.startsWith('>> ')) {
           goalBannerEl.classList.add('hidden');
         }
@@ -10465,11 +10474,10 @@ function playSimPitchMatchOn3d(options = {}) {
       if (simTimeSec > curWin[1]) {
         activeWinIdx += 1;
         const nextWin = highlightWindows[activeWinIdx];
-        if (nextWin) {
-          clockJumpState = { fromSec: curWin[1], toSec: nextWin[0], elapsed: 0, duration: 0.7 };
-        } else {
-          clockJumpState = { fromSec: curWin[1], toSec: totalSec, elapsed: 0, duration: 0.7 };
-        }
+        const targetSec = nextWin ? nextWin[0] : totalSec;
+        const jumpSpan = Math.max(0, targetSec - curWin[1]);
+        const jumpDur = Math.max(0.45, Math.min(0.9, 0.42 + (jumpSpan / 1800) * 0.45));
+        clockJumpState = { fromSec: curWin[1], toSec: targetSec, elapsed: 0, duration: jumpDur };
         _simPitchRafId = requestAnimationFrame(step);
         return;
       }
