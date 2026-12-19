@@ -10265,7 +10265,6 @@ function playSimPitchMatchOn3d(options = {}) {
     away: buildAppearanceMeta(matchLiveState && matchLiveState.awayBaseTokens)
   };
   const baseSpeed = Number(options.speed) || 1.25;
-  const skipSpeed = Number(options.skipSpeed) || 12.0;
   const highlightMode = options.highlightMode !== false;
   const totalSec = simResult.frames.length > 0 ? simResult.frames[simResult.frames.length - 1].t : 0;
   let simTimeSec = 0;
@@ -10274,6 +10273,8 @@ function playSimPitchMatchOn3d(options = {}) {
   let lastGoalCount = 0;
   let lastFrameIdx = -1;
   let lastShownSec = -1;
+  let activeWinIdx = 0;
+  let clockJumpState = null; // { fromSec, toSec, elapsed, duration }
   const clockEl = typeof document !== 'undefined' ? document.getElementById('match-live-clock') : null;
   const scoreHomeEl = typeof document !== 'undefined' ? document.getElementById('match-live-score-home') : null;
   const scoreAwayEl = typeof document !== 'undefined' ? document.getElementById('match-live-score-away') : null;
@@ -10281,23 +10282,40 @@ function playSimPitchMatchOn3d(options = {}) {
   const allEvents = Array.isArray(simResult.events) ? simResult.events : [];
   const goalEvents = allEvents.filter(e => e.type === 'goal');
 
-  // ハイライト区間（決定機・ゴール・セーブ・CKの前後）を正確な秒数(ev.t)基準で構築
-  const highlightWindows = [];
+  // ハイライト区間（決定機・ゴール・セーブ・CKの前後）を正確な秒数(ev.t)基準で構築し、重なる区間をマージ
+  const rawWindows = [];
   if (highlightMode) {
     for (const ev of allEvents) {
       if (ev.type === 'goal' || ev.type === 'save' || ev.type === 'corner') {
         const centerSec = ev.t != null ? Math.max(0, Number(ev.t)) : Math.max(0, Number(ev.minute || 0) * 60);
         const pre = ev.type === 'goal' ? 10 : 6;
         const post = ev.type === 'goal' ? 3 : 2;
-        highlightWindows.push([Math.max(0, centerSec - pre), Math.min(totalSec, centerSec + post)]);
+        rawWindows.push([Math.max(0, centerSec - pre), Math.min(totalSec, centerSec + post)]);
+      }
+    }
+    rawWindows.sort((a, b) => a[0] - b[0]);
+  }
+  const highlightWindows = [];
+  for (const w of rawWindows) {
+    if (highlightWindows.length === 0) {
+      highlightWindows.push([w[0], w[1]]);
+    } else {
+      const prev = highlightWindows[highlightWindows.length - 1];
+      if (w[0] <= prev[1] + 3) {
+        prev[1] = Math.max(prev[1], w[1]);
+      } else {
+        highlightWindows.push([w[0], w[1]]);
       }
     }
   }
-  const isInHighlight = (t) => {
-    for (let i = 0; i < highlightWindows.length; i++) {
-      if (t >= highlightWindows[i][0] && t <= highlightWindows[i][1]) return true;
-    }
-    return false;
+  if (highlightMode && highlightWindows.length > 0) {
+    simTimeSec = highlightWindows[0][0];
+  }
+  const updateClockText = (sec) => {
+    const s = Math.max(0, Math.floor(sec));
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    if (clockEl) clockEl.textContent = `${mm}:${ss}`;
   };
   let goalBannerTimer = null;
   const showSimGoalBanner = (side) => {
@@ -10321,12 +10339,46 @@ function playSimPitchMatchOn3d(options = {}) {
       _simPitchRafId = requestAnimationFrame(step);
       return;
     }
-    const curSpeed = (highlightMode && !isInHighlight(simTimeSec)) ? skipSpeed : baseSpeed;
-    simTimeSec += dtReal * curSpeed;
-    if (simTimeSec >= totalSec) {
-      stopSimPitchPlayback();
-      if (typeof options.onComplete === 'function') options.onComplete(simResult);
+    if (clockJumpState) {
+      clockJumpState.elapsed += dtReal;
+      const p = Math.min(1, clockJumpState.elapsed / clockJumpState.duration);
+      const curSec = clockJumpState.fromSec + (clockJumpState.toSec - clockJumpState.fromSec) * p;
+      updateClockText(curSec);
+      if (p >= 1) {
+        simTimeSec = clockJumpState.toSec;
+        clockJumpState = null;
+      }
+      _simPitchRafId = requestAnimationFrame(step);
       return;
+    }
+
+    if (highlightMode && highlightWindows.length > 0) {
+      const curWin = highlightWindows[activeWinIdx];
+      if (!curWin) {
+        updateClockText(totalSec);
+        stopSimPitchPlayback();
+        if (typeof options.onComplete === 'function') options.onComplete(simResult);
+        return;
+      }
+      simTimeSec += dtReal * baseSpeed;
+      if (simTimeSec > curWin[1]) {
+        activeWinIdx += 1;
+        const nextWin = highlightWindows[activeWinIdx];
+        if (nextWin) {
+          clockJumpState = { fromSec: curWin[1], toSec: nextWin[0], elapsed: 0, duration: 0.7 };
+        } else {
+          clockJumpState = { fromSec: curWin[1], toSec: totalSec, elapsed: 0, duration: 0.7 };
+        }
+        _simPitchRafId = requestAnimationFrame(step);
+        return;
+      }
+    } else {
+      simTimeSec += dtReal * baseSpeed;
+      if (simTimeSec >= totalSec) {
+        stopSimPitchPlayback();
+        if (typeof options.onComplete === 'function') options.onComplete(simResult);
+        return;
+      }
     }
     const frameIdx = Math.min(simResult.frames.length - 1, Math.floor(simTimeSec / SimPitchEngine.DT));
     if (frameIdx !== lastFrameIdx) {
