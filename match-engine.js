@@ -11133,9 +11133,9 @@ function playSimPitchMatchOn3d(options = {}) {
       }
     }
     const frameIdx = Math.min(simResult.frames.length - 1, Math.floor(simTimeSec / SimPitchEngine.DT));
+    const curFrame = simResult.frames[frameIdx];
     if (frameIdx !== lastFrameIdx) {
       lastFrameIdx = frameIdx;
-      const curFrame = simResult.frames[frameIdx];
       if (curFrame) {
         updateCrowdAnticipation(curFrame.t || 0, curFrame.ball, Boolean(curFrame.holderId));
         const totalClockSec = Math.max(0, Math.floor(curFrame.t || 0));
@@ -11206,54 +11206,60 @@ function playSimPitchMatchOn3d(options = {}) {
           }
         }
       }
-      if (reusableVf && curFrame) {
-        const nextIdx = Math.min(simResult.frames.length - 1, frameIdx + 1);
-        const nextFrame = simResult.frames[nextIdx] || curFrame;
-        const alpha = nextIdx > frameIdx ? Math.max(0, Math.min(1, (simTimeSec / SimPitchEngine.DT) - frameIdx)) : 0;
-        const isSecondHalfFrame = (curFrame.t || 0) >= 45 * 60;
-        const b0 = curFrame.ball;
-        const b1 = nextFrame.ball || b0;
-        if (reusableVf.ball && b0) {
-          const ballStepDist = Math.hypot((b1[0] - b0[0]), (b1[1] - b0[1]));
-          const bAlpha = ballStepDist > 6.5 ? 0 : alpha;
-          const rawBx = Math.max(-6, Math.min(106, ((b0[0] + (b1[0] - b0[0]) * bAlpha) / pitchW) * 100));
-          const rawBy = Math.max(-5, Math.min(105, ((b0[1] + (b1[1] - b0[1]) * bAlpha) / pitchH) * 100));
-          reusableVf.ball.x = isSecondHalfFrame ? (100 - rawBx) : rawBx;
-          reusableVf.ball.y = isSecondHalfFrame ? (100 - rawBy) : rawBy;
-          reusableVf.ball.z = (b0[2] || 0) + ((b1[2] || 0) - (b0[2] || 0)) * bAlpha;
-          if (!reusableVf.camera) reusableVf.camera = { mode: 'highlight', focusX: 50, focusY: 50 };
-          reusableVf.camera.focusX = Math.max(0, Math.min(100, reusableVf.ball.x));
-          reusableVf.camera.focusY = Math.max(0, Math.min(100, reusableVf.ball.y));
-          const inBoxZone = reusableVf.camera.focusX < 28 || reusableVf.camera.focusX > 72;
-          reusableVf.camera.mode = inBoxZone ? 'box' : 'highlight';
-        }
-        if (Array.isArray(curFrame.p)) {
-          const updateSide = (list, offset, metaList) => {
-            if (!Array.isArray(list)) return;
-            for (let i = 0; i < list.length; i++) {
-              const idx = offset + i;
-              const pObj = list[i];
-              const p0 = curFrame.p[idx];
-              const p1 = (nextFrame.p && nextFrame.p[idx]) || p0;
-              if (pObj && p0) {
-                const rawPx = Math.max(0, Math.min(100, ((p0[0] + (p1[0] - p0[0]) * alpha) / pitchW) * 100));
-                const rawPy = Math.max(0, Math.min(100, ((p0[1] + (p1[1] - p0[1]) * alpha) / pitchH) * 100));
-                pObj.x = isSecondHalfFrame ? (100 - rawPx) : rawPx;
-                pObj.y = isSecondHalfFrame ? (100 - rawPy) : rawPy;
-                pObj.act = p0[2] || 'idle';
-                const m = metaList && metaList[i];
-                pObj.isActive = Boolean(m && curFrame.holderId === m.id);
-              }
-            }
-          };
-          updateSide(reusableVf.homePlayers, 0, simResult.homeMeta);
-          updateSide(reusableVf.awayPlayers, 11, simResult.awayMeta);
-        }
-        if (ts - lastRenderTs >= 33) {
-          lastRenderTs = ts;
-          renderSimFrameToPitch(reusableVf);
-        }
+    }
+    if (reusableVf && curFrame) {
+      const dtStep = SimPitchEngine.DT || 0.2;
+      const nextIdx = Math.min(simResult.frames.length - 1, frameIdx + 1);
+      const nextFrame = simResult.frames[nextIdx] || curFrame;
+      const alpha = nextIdx > frameIdx ? Math.max(0, Math.min(1, (simTimeSec / dtStep) - frameIdx)) : 0;
+      const isSecondHalfFrame = (curFrame.t || 0) >= 45 * 60;
+      const signFlip = isSecondHalfFrame ? -1 : 1;
+      const b0 = curFrame.ball;
+      const b1 = nextFrame.ball || b0;
+      if (reusableVf.ball && b0) {
+        const ballStepDist = Math.hypot((b1[0] - b0[0]), (b1[1] - b0[1]));
+        const bAlpha = ballStepDist > 6.5 ? 0 : alpha;
+        const rawBx = Math.max(-6, Math.min(106, ((b0[0] + (b1[0] - b0[0]) * bAlpha) / pitchW) * 100));
+        const rawBy = Math.max(-5, Math.min(105, ((b0[1] + (b1[1] - b0[1]) * bAlpha) / pitchH) * 100));
+        reusableVf.ball.x = isSecondHalfFrame ? (100 - rawBx) : rawBx;
+        reusableVf.ball.y = isSecondHalfFrame ? (100 - rawBy) : rawBy;
+        reusableVf.ball.z = (b0[2] || 0) + ((b1[2] || 0) - (b0[2] || 0)) * bAlpha;
+        reusableVf.ball.vx = ballStepDist > 6.5 ? 0 : (((b1[0] - b0[0]) / dtStep) / pitchW) * 100 * signFlip;
+        reusableVf.ball.vy = ballStepDist > 6.5 ? 0 : (((b1[1] - b0[1]) / dtStep) / pitchH) * 100 * signFlip;
+        if (!reusableVf.camera) reusableVf.camera = { mode: 'highlight', focusX: 50, focusY: 50 };
+        reusableVf.camera.focusX = Math.max(0, Math.min(100, reusableVf.ball.x));
+        reusableVf.camera.focusY = Math.max(0, Math.min(100, reusableVf.ball.y));
+        const inBoxZone = reusableVf.camera.focusX < 28 || reusableVf.camera.focusX > 72;
+        reusableVf.camera.mode = inBoxZone ? 'box' : 'highlight';
       }
+      if (Array.isArray(curFrame.p)) {
+        const updateSide = (list, offset, metaList) => {
+          if (!Array.isArray(list)) return;
+          for (let i = 0; i < list.length; i++) {
+            const idx = offset + i;
+            const pObj = list[i];
+            const p0 = curFrame.p[idx];
+            const p1 = (nextFrame.p && nextFrame.p[idx]) || p0;
+            if (pObj && p0) {
+              const pStepDist = Math.hypot((p1[0] - p0[0]), (p1[1] - p0[1]));
+              const pAlpha = pStepDist > 6.5 ? 0 : alpha;
+              const rawPx = Math.max(0, Math.min(100, ((p0[0] + (p1[0] - p0[0]) * pAlpha) / pitchW) * 100));
+              const rawPy = Math.max(0, Math.min(100, ((p0[1] + (p1[1] - p0[1]) * pAlpha) / pitchH) * 100));
+              pObj.x = isSecondHalfFrame ? (100 - rawPx) : rawPx;
+              pObj.y = isSecondHalfFrame ? (100 - rawPy) : rawPy;
+              pObj.vx = pStepDist > 6.5 ? 0 : (((p1[0] - p0[0]) / dtStep) / pitchW) * 100 * signFlip;
+              pObj.vy = pStepDist > 6.5 ? 0 : (((p1[1] - p0[1]) / dtStep) / pitchH) * 100 * signFlip;
+              pObj.act = p0[2] || 'idle';
+              const m = metaList && metaList[i];
+              pObj.isActive = Boolean(m && curFrame.holderId === m.id);
+            }
+          }
+        };
+        updateSide(reusableVf.homePlayers, 0, simResult.homeMeta);
+        updateSide(reusableVf.awayPlayers, 11, simResult.awayMeta);
+      }
+      lastRenderTs = ts;
+      renderSimFrameToPitch(reusableVf);
     }
     _simPitchRafId = requestAnimationFrame(step);
   };
