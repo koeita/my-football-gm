@@ -128,6 +128,7 @@ const Stadium3DViewer = (() => {
   let activeGlareCount = 0;
   let activeLedRibbonCount = 0;
   let activeMatchCrowdGroup = null;
+  let activeMatchCrowdMeta = null;
 
   // カメラ軌道状態
   let camTheta = Math.PI * 0.24;
@@ -611,21 +612,24 @@ const Stadium3DViewer = (() => {
     const dummy = new THREE.Object3D();
     const tmpColor = new THREE.Color();
     const skinTones = isMatchCrowd
-      ? [0x7e6d5e, 0x726152, 0x675648, 0x847262, 0x604f42]
+      ? [0xd8b294, 0xc99c7a, 0xb68662, 0xe4c4a8, 0x8d6346, 0x3d2e24, 0x221d1a]
       : [0xf2d2b6, 0xe8be9b, 0xd4a37a, 0xf7dec6, 0xc9966f];
     const casualColors = isMatchCrowd
-      ? [0x3b4452, 0x2f3744, 0x262d38, 0x475264, 0x1f2630]
+      ? [0x2c3e50, 0x34495e, 0xd8dee9, 0x4b5563, 0x1e293b, 0x64748b, 0x7c2d12, 0x365314, 0x94a3b8]
       : [0xe2e8f0, 0x94a3b8, 0x475569, 0x334155, 0xcbd5e1];
     const vipBodyColors = [0xfbbf24, 0xfde68a, 0xd97706, 0xe2e8f0, 0x1e293b];
 
     for (let i = 0; i < count; i++) {
       const slot = ordered[i];
-      const jitterX = (rng() - 0.5) * 0.08;
-      const jitterZ = (rng() - 0.5) * 0.08;
-      const hScale = 0.90 + rng() * 0.22;
+      const jitterX = (rng() - 0.5) * 0.09;
+      const jitterZ = (rng() - 0.5) * 0.09;
+      const hScale = 0.88 + rng() * 0.25;
+      const wScale = 0.92 + rng() * 0.16;
+      const yawJitter = (rng() - 0.5) * 0.24;
+      const leanJitter = (rng() - 0.5) * 0.07;
       dummy.position.set(slot.x + jitterX, slot.y, slot.z + jitterZ);
-      dummy.rotation.set(0, slot.rotY || 0, 0);
-      dummy.scale.set(1, hScale, 1);
+      dummy.rotation.set(leanJitter, (slot.rotY || 0) + yawJitter, 0);
+      dummy.scale.set(wScale, hScale, wScale);
       dummy.updateMatrix();
       bodyMesh.setMatrixAt(i, dummy.matrix);
       headMesh.setMatrixAt(i, dummy.matrix);
@@ -635,15 +639,15 @@ const Stadium3DViewer = (() => {
           tmpColor.setHex(vipBodyColors[Math.floor(rng() * vipBodyColors.length)]);
         } else {
           const r = rng();
-          if (r < 0.56) {
-            tmpColor.copy(primaryColor).offsetHSL(0, 0, (rng() - 0.5) * 0.10);
-          } else if (r < 0.72) {
-            tmpColor.copy(secondaryColor).offsetHSL(0, 0, (rng() - 0.5) * 0.08);
+          if (r < 0.58) {
+            tmpColor.copy(primaryColor).offsetHSL((rng() - 0.5) * 0.02, (rng() - 0.5) * 0.08, (rng() - 0.5) * 0.12);
+          } else if (r < 0.76) {
+            tmpColor.copy(secondaryColor).offsetHSL(0, (rng() - 0.5) * 0.06, (rng() - 0.5) * 0.10);
           } else {
             tmpColor.setHex(casualColors[Math.floor(rng() * casualColors.length)]);
           }
           if (isMatchCrowd) {
-            tmpColor.multiplyScalar(0.45);
+            tmpColor.multiplyScalar(0.78);
           }
         }
         bodyMesh.setColorAt(i, tmpColor);
@@ -1111,6 +1115,7 @@ const Stadium3DViewer = (() => {
     buildScrollingLedRibbons(THREE, root, model, opts);
 
     activeMatchCrowdGroup = null;
+    activeMatchCrowdMeta = null;
     if (isSeatMap) {
       match3d = null;
       buildSeatZoneOverlays(THREE, root, model, opts);
@@ -1242,13 +1247,26 @@ const Stadium3DViewer = (() => {
       }
     }
 
-    addCrowdMeeplesForZone(THREE, crowdGroup, 'match_home_all', homeSlots, primaryColor, secondaryColor);
+    const homeGroupA = new THREE.Group();
+    const homeGroupB = new THREE.Group();
+    const awayGroup = new THREE.Group();
+    const homeSlotsA = [];
+    const homeSlotsB = [];
+    for (let i = 0; i < homeSlots.length; i++) {
+      if ((i & 1) === 0) homeSlotsA.push(homeSlots[i]);
+      else homeSlotsB.push(homeSlots[i]);
+    }
+    addCrowdMeeplesForZone(THREE, homeGroupA, 'match_home_a', homeSlotsA, primaryColor, secondaryColor);
+    addCrowdMeeplesForZone(THREE, homeGroupB, 'match_home_b', homeSlotsB, primaryColor, secondaryColor);
+    crowdGroup.add(homeGroupA);
+    crowdGroup.add(homeGroupB);
     if (awaySlots.length > 0) {
-      addCrowdMeeplesForZone(THREE, crowdGroup, 'match_goal_away', awaySlots, awayColor, awaySecColor);
+      addCrowdMeeplesForZone(THREE, awayGroup, 'match_goal_away', awaySlots, awayColor, awaySecColor);
+      crowdGroup.add(awayGroup);
     }
 
     // 動員率に応じて各エリアの観客コマ表示数を調整（前段から順に埋まる）
-    ['match_home_all', 'match_goal_away'].forEach((zk) => {
+    ['match_home_a', 'match_home_b', 'match_goal_away'].forEach((zk) => {
       const entry = seatZoneRegistry[zk];
       if (!entry || !entry.crowdMeshes || entry.totalSlots <= 0) return;
       const visibleCount = Math.max(1, Math.min(entry.totalSlots, Math.round(entry.totalSlots * attendanceRatio)));
@@ -1257,6 +1275,7 @@ const Stadium3DViewer = (() => {
     });
 
     activeMatchCrowdGroup = crowdGroup;
+    activeMatchCrowdMeta = { homeGroupA, homeGroupB, awayGroup };
     root.add(crowdGroup);
   }
 
@@ -1699,6 +1718,9 @@ const Stadium3DViewer = (() => {
       trailOpacity: 0,
       goalFocusUntilTs: 0,
       goalScoringSide: null,
+      crowdExciteUntilTs: 0,
+      crowdExciteKind: null,
+      crowdExciteSide: null,
       goalAccentHex: homeKitHex,
       pkActive: false,
       pkGkNode: null,
@@ -2008,7 +2030,17 @@ const Stadium3DViewer = (() => {
     if (activeMode !== 'match' || !match3d) return false;
     const w = pitchPctToWorldAllowGoal(pitchX, pitchY);
     match3d.goalFocusUntilTs = performance.now() + 2400;
+    match3d.goalScoringSide = scoringSide || 'home';
     triggerMatchGoalDioramaEffects(w.x, w.z, scoringSide || 'home');
+    return true;
+  }
+
+  function triggerMatchCrowdReaction(kind = 'shot', side = null) {
+    if (activeMode !== 'match' || !match3d) return false;
+    const dur = kind === 'save' ? 1400 : 1050;
+    match3d.crowdExciteUntilTs = Math.max(match3d.crowdExciteUntilTs || 0, performance.now() + dur);
+    match3d.crowdExciteKind = kind;
+    match3d.crowdExciteSide = side;
     return true;
   }
 
@@ -2646,9 +2678,32 @@ const Stadium3DViewer = (() => {
       }
     }
 
-    // ミープル観客のゴール総立ちジャンプ
+    // 観客の3段階リアクション（通常揺れ / チャンス・セーブ立ち上がり / ゴール総立ちウェーブ）
     if (activeMatchCrowdGroup) {
-      if (isGoalCelebration) {
+      const isCrowdExcited = ts < (match3d.crowdExciteUntilTs || 0);
+      if (activeMatchCrowdMeta) {
+        const { homeGroupA, homeGroupB, awayGroup } = activeMatchCrowdMeta;
+        if (isGoalCelebration) {
+          const isAwayGoal = match3d.goalScoringSide === 'away';
+          const hAmp = isAwayGoal ? 0.018 : 0.16;
+          const aAmp = isAwayGoal ? 0.17 : 0.015;
+          homeGroupA.position.y = Math.abs(Math.sin(ts * 0.019)) * hAmp;
+          homeGroupB.position.y = Math.abs(Math.sin(ts * 0.019 + 1.15)) * hAmp;
+          awayGroup.position.y = Math.abs(Math.sin(ts * 0.021 + 0.5)) * aAmp;
+        } else if (isCrowdExcited) {
+          const isSave = match3d.crowdExciteKind === 'save';
+          const lift = isSave ? 0.055 : 0.038;
+          homeGroupA.position.y = lift + Math.abs(Math.sin(ts * 0.013)) * 0.045;
+          homeGroupB.position.y = lift + Math.abs(Math.sin(ts * 0.013 + 0.9)) * 0.045;
+          awayGroup.position.y = lift * 0.8 + Math.abs(Math.sin(ts * 0.014 + 0.4)) * 0.04;
+        } else {
+          // 通常時の微細なスタンドの息づかい（位相差つき）
+          homeGroupA.position.y = (Math.sin(ts * 0.0028) + 1) * 0.006;
+          homeGroupB.position.y = (Math.sin(ts * 0.0028 + 1.8) + 1) * 0.006;
+          awayGroup.position.y = (Math.sin(ts * 0.0032 + 0.9) + 1) * 0.007;
+        }
+        activeMatchCrowdGroup.position.y = 0;
+      } else if (isGoalCelebration) {
         activeMatchCrowdGroup.position.y = Math.abs(Math.sin(ts * 0.018)) * 0.14;
       } else if (activeMatchCrowdGroup.position.y !== 0) {
         activeMatchCrowdGroup.position.y = 0;
@@ -3414,6 +3469,7 @@ const Stadium3DViewer = (() => {
     activeStageEl = null;
     activeOnSelectZone = null;
     activeMatchCrowdGroup = null;
+    activeMatchCrowdMeta = null;
     activeLedMaterials = [];
     match3d = null;
   }
@@ -3619,6 +3675,7 @@ const Stadium3DViewer = (() => {
     updateMatchState,
     applyMatchScriptFrame,
     triggerMatchGoalFx,
+    triggerMatchCrowdReaction,
     clearMatchScriptMode,
     playMatchPkVisual,
     getDebugState

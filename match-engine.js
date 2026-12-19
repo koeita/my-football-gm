@@ -8819,6 +8819,13 @@ function resumeSecondHalfMatch() {
   if (popupEl) popupEl.classList.add('hidden');
 
   matchLiveState.status = 'SECOND_HALF';
+  if (typeof _simPitchHalftimeResumeFn === 'function') {
+    const resumeSim = _simPitchHalftimeResumeFn;
+    _simPitchHalftimeResumeFn = null;
+    appendLiveCommentary(`46'`, '後半キックオフ！', 'ev-period');
+    resumeSim();
+    return;
+  }
 
   const ballEl = document.getElementById('match-pitch-ball');
   if (ballEl) {
@@ -10281,6 +10288,7 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
  */
 let _simPitchRafId = null;
 let _simPitchWasTimerRunning = false;
+let _simPitchHalftimeResumeFn = null;
 
 function stopSimPitchPlayback() {
   if (_simPitchRafId) {
@@ -10292,6 +10300,7 @@ function stopSimPitchPlayback() {
   }
   // SIM再生終了・停止時に旧エンジンのタイマーを自動再開しない（スコア・時計の上書き防止）
   _simPitchWasTimerRunning = false;
+  _simPitchHalftimeResumeFn = null;
 }
 
 function playSimPitchMatchOn3d(options = {}) {
@@ -10497,6 +10506,61 @@ function playSimPitchMatchOn3d(options = {}) {
   let simCommHomeGoals = 0;
   let simCommAwayGoals = 0;
   let simHalfTimeLogged = false;
+  let simHalftimePaused = false;
+  let simHalftimeHandled = false;
+  const triggerSimHalftimeBreak = (afterResumeTargetSec = null) => {
+    if (simHalftimeHandled) return false;
+    simHalftimeHandled = true;
+    const htSec = 45 * 60;
+    updateClockText(htSec);
+    emitSimCommentaryUpTo(htSec, false);
+    if (typeof updateMatchMomentumBar === 'function') updateMatchMomentumBar(45, htSec);
+    const autoResume = typeof appSettings !== 'undefined' && appSettings && Boolean(appSettings.autoHalftimeResume);
+    if (autoResume) {
+      if (typeof matchLiveState !== 'undefined' && matchLiveState) matchLiveState.status = 'SECOND_HALF';
+      return false;
+    }
+    const htOverlay = typeof document !== 'undefined' ? document.getElementById('match-halftime-overlay') : null;
+    if (!htOverlay) return false;
+    simHalftimePaused = true;
+    if (pitch3dWrapEl) pitch3dWrapEl.style.opacity = '1';
+    if (simJumpPillEl) simJumpPillEl.style.opacity = '0';
+    if (typeof matchLiveState !== 'undefined' && matchLiveState) {
+      matchLiveState.status = 'HALFTIME';
+      matchLiveState.liveHomeScore = simCommHomeGoals;
+      matchLiveState.liveAwayScore = simCommAwayGoals;
+    }
+    const htBadge = document.getElementById('match-halftime-badge');
+    const htBtn = document.getElementById('btn-match-resume-second-half');
+    const htScore = document.getElementById('halftime-score-display');
+    const htStats = document.getElementById('halftime-stats-mini');
+    const htDetails = document.getElementById('halftime-details');
+    if (htBadge) htBadge.textContent = '前半終了';
+    if (htBtn) htBtn.textContent = '▶ 後半キックオフ';
+    if (htScore) htScore.textContent = `${simCommHomeGoals} - ${simCommAwayGoals}`;
+    if (htStats && mdClubs) {
+      const hShotsHt = allEvents.filter(ev => ev.type === 'shot' && ev.side === 'home' && (ev.t != null ? ev.t : ev.minute * 60) <= htSec).length;
+      const aShotsHt = allEvents.filter(ev => ev.type === 'shot' && ev.side === 'away' && (ev.t != null ? ev.t : ev.minute * 60) <= htSec).length;
+      htStats.textContent = `支配率 ${mdClubs.homePossession || 50}% : ${mdClubs.awayPossession || 50}% ｜ シュート ${hShotsHt} : ${aShotsHt}`;
+    }
+    if (htDetails && mdClubs && typeof buildHalftimeDetailsHtml === 'function') {
+      htDetails.innerHTML = buildHalftimeDetailsHtml(mdClubs);
+    }
+    htOverlay.classList.remove('hidden');
+    _simPitchHalftimeResumeFn = () => {
+      simHalftimePaused = false;
+      lastTs = performance.now();
+      if (afterResumeTargetSec != null && afterResumeTargetSec > htSec + 1) {
+        const jumpSpan = afterResumeTargetSec - htSec;
+        const jumpDur = Math.max(0.55, Math.min(1.1, 0.5 + (jumpSpan / 1800) * 0.55));
+        clockJumpState = { fromSec: htSec, toSec: afterResumeTargetSec, elapsed: 0, duration: jumpDur };
+      } else {
+        simTimeSec = Math.max(simTimeSec, htSec + 0.2);
+      }
+      _simPitchRafId = requestAnimationFrame(step);
+    };
+    return true;
+  };
   const pickTpl = (list, seed) => list[Math.abs(seed) % list.length];
   const emitSimCommentaryUpTo = (curSec, silent = false) => {
     if (typeof appendLiveCommentary !== 'function') return;
@@ -10563,6 +10627,9 @@ function playSimPitchMatchOn3d(options = {}) {
         if (!silent) {
           playSimSfx('sfx_crowd_groan', { volumeScale: 0.72 });
           playSimSfx('sfx_applause', { delayMs: 220, volumeScale: 0.42 });
+          if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.triggerMatchCrowdReaction === 'function') {
+            Stadium3DViewer.triggerMatchCrowdReaction('save', e.side);
+          }
         }
       } else if (e.type === 'shot') {
         const oppGx = e.side === 'home' ? pitchW : 0;
@@ -10580,7 +10647,12 @@ function playSimPitchMatchOn3d(options = {}) {
               `${sideLabel} ${actor}が素早く反転してシュート！`
             ], seed);
         appendLiveCommentary(minLabel, msg, '');
-        if (!silent) playSimSfx('sfx_kick', { volumeScale: 0.78 });
+        if (!silent) {
+          playSimSfx('sfx_kick', { volumeScale: 0.78 });
+          if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.triggerMatchCrowdReaction === 'function') {
+            Stadium3DViewer.triggerMatchCrowdReaction('shot', e.side);
+          }
+        }
       } else if (e.type === 'corner') {
         const msg = pickTpl([
           `${sideLabel}がコーナーキックを獲得。セットプレーのチャンス！`,
@@ -10658,6 +10730,9 @@ function playSimPitchMatchOn3d(options = {}) {
   const step = (ts) => {
     const dtReal = Math.min(0.1, Math.max(0, (ts - lastTs) / 1000));
     lastTs = ts;
+    if (simHalftimePaused) {
+      return;
+    }
     if (goalPauseRemaining > 0) {
       goalPauseRemaining -= dtReal;
       _simPitchRafId = requestAnimationFrame(step);
@@ -10712,11 +10787,18 @@ function playSimPitchMatchOn3d(options = {}) {
         if (typeof options.onComplete === 'function') options.onComplete(simResult);
         return;
       }
+      const prevSimSec = simTimeSec;
       simTimeSec += dtReal * baseSpeed;
+      if (!simHalftimeHandled && prevSimSec < 45 * 60 && simTimeSec >= 45 * 60) {
+        if (triggerSimHalftimeBreak(null)) return;
+      }
       if (simTimeSec > curWin[1]) {
         activeWinIdx += 1;
         const nextWin = highlightWindows[activeWinIdx];
         const targetSec = nextWin ? nextWin[0] : totalSec;
+        if (!simHalftimeHandled && curWin[1] < 45 * 60 && targetSec >= 45 * 60) {
+          if (triggerSimHalftimeBreak(targetSec)) return;
+        }
         const jumpSpan = Math.max(0, targetSec - curWin[1]);
         const jumpDur = Math.max(0.55, Math.min(1.1, 0.5 + (jumpSpan / 1800) * 0.55));
         clockJumpState = { fromSec: curWin[1], toSec: targetSec, elapsed: 0, duration: jumpDur };
