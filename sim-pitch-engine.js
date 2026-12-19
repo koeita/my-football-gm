@@ -433,23 +433,90 @@
             continue;
           }
         } else {
-          // 枠外・ゴールライン外 -> ゴールキックで再開
-          const gk = allPlayers.find(p => p.side === defendingSide && p.isGk);
-          ball.x = defendingSide === 'home' ? 6 : (PITCH_W - 6);
-          ball.y = PITCH_H / 2;
-          ball.z = 0;
-          ball.vx = 0;
-          ball.vy = 0;
-          ball.vz = 0;
-          ball.holderId = gk ? gk.id : null;
-          ball.lastTouchSide = defendingSide;
-          ball.inFlight = false;
-          ball.isShot = false;
+          // ゴールライン割れ -> 守備側が最後に触っていればコーナーキック、攻撃側ならゴールキック
+          const isCorner = ball.lastTouchSide === defendingSide;
+          if (isCorner) {
+            const cornerSide = scoringSide;
+            const cornerX = isRightGoal ? PITCH_W - 1.2 : 1.2;
+            const cornerY = ball.y < PITCH_H / 2 ? 1.5 : PITCH_H - 1.5;
+            const takers = allPlayers.filter(p => p.side === cornerSide && !p.isGk);
+            let bestTaker = takers[0] || null;
+            let bestD = Infinity;
+            for (const p of takers) {
+              const d = dist2(p.x, p.y, cornerX, cornerY);
+              if (d < bestD) { bestD = d; bestTaker = p; }
+            }
+            ball.x = cornerX;
+            ball.y = cornerY;
+            ball.z = 0;
+            ball.vx = 0;
+            ball.vy = 0;
+            ball.vz = 0;
+            if (bestTaker) {
+              bestTaker.x = cornerX;
+              bestTaker.y = cornerY;
+              bestTaker.kickCooldown = 0.6;
+              ball.holderId = bestTaker.id;
+            } else {
+              ball.holderId = null;
+            }
+            ball.lastTouchSide = cornerSide;
+            ball.inFlight = false;
+            ball.isShot = false;
+            events.push({ type: 'corner', side: cornerSide, minute, actorId: bestTaker ? bestTaker.id : null, x: cornerX, y: cornerY });
+          } else {
+            const gk = allPlayers.find(p => p.side === defendingSide && p.isGk);
+            ball.x = defendingSide === 'home' ? 6 : (PITCH_W - 6);
+            ball.y = PITCH_H / 2;
+            ball.z = 0;
+            ball.vx = 0;
+            ball.vy = 0;
+            ball.vz = 0;
+            if (gk) {
+              gk.x = ball.x;
+              gk.y = ball.y;
+              gk.kickCooldown = 0.6;
+              ball.holderId = gk.id;
+            } else {
+              ball.holderId = null;
+            }
+            ball.lastTouchSide = defendingSide;
+            ball.inFlight = false;
+            ball.isShot = false;
+            events.push({ type: 'goal_kick', side: defendingSide, minute, actorId: gk ? gk.id : null, x: ball.x, y: ball.y });
+          }
         }
       }
       if (ball.y <= 0.5 || ball.y >= PITCH_H - 0.5) {
-        ball.y = clamp(ball.y, 1.5, PITCH_H - 1.5);
-        ball.vy *= -0.35;
+        // タッチライン割れ -> 相手チームのスローインで再開
+        const throwSide = ball.lastTouchSide === 'home' ? 'away' : 'home';
+        const tx = clamp(ball.x, 3, PITCH_W - 3);
+        const ty = ball.y <= 0.5 ? 1.2 : PITCH_H - 1.2;
+        const throwers = allPlayers.filter(p => p.side === throwSide && !p.isGk);
+        let bestThrower = throwers[0] || null;
+        let bestD = Infinity;
+        for (const p of throwers) {
+          const d = dist2(p.x, p.y, tx, ty);
+          if (d < bestD) { bestD = d; bestThrower = p; }
+        }
+        ball.x = tx;
+        ball.y = ty;
+        ball.z = 0;
+        ball.vx = 0;
+        ball.vy = 0;
+        ball.vz = 0;
+        if (bestThrower) {
+          bestThrower.x = tx;
+          bestThrower.y = ty;
+          bestThrower.kickCooldown = 0.6;
+          ball.holderId = bestThrower.id;
+        } else {
+          ball.holderId = null;
+        }
+        ball.lastTouchSide = throwSide;
+        ball.inFlight = false;
+        ball.isShot = false;
+        events.push({ type: 'throw_in', side: throwSide, minute, actorId: bestThrower ? bestThrower.id : null, x: tx, y: ty });
       }
 
       // 4. 全22選手の移動AI（役割ベース：1st DFプレス / 2nd DFカバー / サポート / アンカー連動スライド）

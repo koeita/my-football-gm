@@ -10268,6 +10268,11 @@ function playSimPitchMatchOn3d(options = {}) {
   const startTime = performance.now();
   const totalSec = simResult.frames.length > 0 ? simResult.frames[simResult.frames.length - 1].t : 0;
   let lastFrameIdx = -1;
+  let lastShownMin = -1;
+  const clockEl = typeof document !== 'undefined' ? document.getElementById('match-live-clock') : null;
+  const scoreHomeEl = typeof document !== 'undefined' ? document.getElementById('match-live-score-home') : null;
+  const scoreAwayEl = typeof document !== 'undefined' ? document.getElementById('match-live-score-away') : null;
+  const goalEvents = Array.isArray(simResult.events) ? simResult.events.filter(e => e.type === 'goal') : [];
 
   const step = (ts) => {
     const elapsedSec = ((ts - startTime) / 1000) * speed;
@@ -10279,6 +10284,20 @@ function playSimPitchMatchOn3d(options = {}) {
     const frameIdx = Math.min(simResult.frames.length - 1, Math.floor(elapsedSec / SimPitchEngine.DT));
     if (frameIdx !== lastFrameIdx) {
       lastFrameIdx = frameIdx;
+      const curFrame = simResult.frames[frameIdx];
+      if (curFrame && curFrame.min !== lastShownMin) {
+        lastShownMin = curFrame.min;
+        if (clockEl) clockEl.textContent = `${String(Math.floor(curFrame.min)).padStart(2, '0')}'`;
+        let hG = 0;
+        let aG = 0;
+        for (const ev of goalEvents) {
+          if (ev.minute <= curFrame.min) {
+            if (ev.side === 'home') hG++; else aG++;
+          }
+        }
+        if (scoreHomeEl) scoreHomeEl.textContent = String(hG);
+        if (scoreAwayEl) scoreAwayEl.textContent = String(aG);
+      }
       const vf = SimPitchEngine.toViewerFrame(simResult, frameIdx, options.cameraMode || 'ambient', appearanceMeta);
       if (vf) {
         Stadium3DViewer.applyMatchScriptFrame(vf);
