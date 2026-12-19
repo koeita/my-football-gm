@@ -49881,9 +49881,10 @@ function initMobileSubtabSwipeGestures() {
     if (!isInsideActiveView && !isBlankMargin) return;
 
     const touch = e.touches[0];
-    // 作戦ボードでは選手ドラッグ操作および右端からの控え選手ドロワー展開スワイプを優先
+    // 作戦ボードではピッチ上の選手ドラッグ操作および右端からの控え選手ドロワー展開スワイプを優先
+    // （控え・ベンチ外リストの通常表示領域ではサブタブの左右スワイプ移動を許可）
     if (activeTab === 'roster' && cfg.getCurrent() === 'board') {
-      if (touch.clientX > window.innerWidth - 70 || target.closest('#btn-open-bench-sheet, #tactical-side-column, .pitch-node, .bench-sub-item')) return;
+      if (touch.clientX > window.innerWidth - 70 || target.closest('#btn-open-bench-sheet, .pitch-node')) return;
     }
 
     const isEmptyMessageArea = Boolean(target.closest('.empty-log-message'));
