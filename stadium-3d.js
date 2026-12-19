@@ -1316,10 +1316,6 @@ const Stadium3DViewer = (() => {
     const ringGeo = new THREE.RingGeometry(0.115, 0.160, 18);
     ringGeo.rotateX(-Math.PI / 2);
 
-    const skinPalette = [0xf2d2b6, 0xe8be9e, 0xd8a47f, 0xc48b66, 0x8d5b3e];
-    const hairPalette = [0x1f242b, 0x2c221c, 0x4b3621, 0x6b4c2e, 0x18181b];
-    const skinMats = skinPalette.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.68, metalness: 0.04 }));
-    const hairMats = hairPalette.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.78, metalness: 0.04 }));
     const socksMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65, metalness: 0.08 });
 
     const createPlayerNodes = (side, count, fieldHex, secHex, gkHex) => {
@@ -1378,9 +1374,9 @@ const Stadium3DViewer = (() => {
         rightArm.rotation.z = -0.12;
         rig.add(rightArm);
 
-        // 頭＋髪キャップ
-        const skinMat = skinMats[(i * 3 + (side === 'home' ? 0 : 2)) % skinMats.length];
-        const hairMat = hairMats[(i * 5 + (side === 'home' ? 1 : 3)) % hairMats.length];
+        // 頭＋髪キャップ（選手ごとの顔アバター肌色・髪色・坊主/スキンヘッドを個別反映）
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xd29462, roughness: 0.68, metalness: 0.04 });
+        const hairMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.78, metalness: 0.04 });
         const head = new THREE.Mesh(headGeo, skinMat);
         head.position.y = 0.366;
         head.castShadow = true;
@@ -1412,6 +1408,11 @@ const Stadium3DViewer = (() => {
           rightArm,
           bodyMat,
           collarMat,
+          skinMat,
+          hairMat,
+          hairMesh: hair,
+          skinHex: '#d29462',
+          hairHex: '#1a1a1a',
           ring,
           ringMat,
           curX: 0,
@@ -1914,6 +1915,17 @@ const Stadium3DViewer = (() => {
             node.collarMat.color.set(isGk ? '#111827' : (node.side === 'home' ? match3d.homeSecHex : match3d.awaySecHex));
           }
         }
+        if (item.skinColor && node.skinMat && node.skinHex !== item.skinColor) {
+          node.skinHex = item.skinColor;
+          node.skinMat.color.set(parseSafeColor(item.skinColor, '#d29462'));
+        }
+        if (item.hairColor && node.hairMat && node.hairHex !== item.hairColor) {
+          node.hairHex = item.hairColor;
+          node.hairMat.color.set(parseSafeColor(item.hairColor, '#1a1a1a'));
+        }
+        if (node.hairMesh && typeof item.isBald === 'boolean') {
+          node.hairMesh.visible = !item.isBald;
+        }
         if (item.number != null) node.number = item.number;
         if (typeof item.name === 'string') node.name = item.name;
         if (typeof item.role === 'string') node.role = item.role;
@@ -2047,6 +2059,17 @@ const Stadium3DViewer = (() => {
           if (node.collarMat) {
             node.collarMat.color.set(isGk ? '#111827' : (node.side === 'home' ? match3d.homeSecHex : match3d.awaySecHex));
           }
+        }
+        if (item.skinColor && node.skinMat && node.skinHex !== item.skinColor) {
+          node.skinHex = item.skinColor;
+          node.skinMat.color.set(parseSafeColor(item.skinColor, '#d29462'));
+        }
+        if (item.hairColor && node.hairMat && node.hairHex !== item.hairColor) {
+          node.hairHex = item.hairColor;
+          node.hairMat.color.set(parseSafeColor(item.hairColor, '#1a1a1a'));
+        }
+        if (node.hairMesh && typeof item.isBald === 'boolean') {
+          node.hairMesh.visible = !item.isBald;
         }
         if (item.number != null) node.number = item.number;
         if (typeof item.name === 'string') node.name = item.name;

@@ -4572,6 +4572,34 @@ function toRenderedPitchCoord(x, y) {
 /**
  * 決定論的な疑似乱数（台本生成内の自然なばらつき用・再現可能）
  */
+/**
+ * 顔アバター（avatar.js）から3D選手コマ用の肌色・髪色・スキンヘッド有無を取得
+ */
+function resolvePlayer3dAppearance(player) {
+  let skinColor = '#d29462';
+  let hairColor = '#1a1a1a';
+  let isBald = false;
+  if (player) {
+    const ad = (typeof ensurePlayerAvatarData === 'function')
+      ? ensurePlayerAvatarData(player)
+      : (player.avatarData || null);
+    if (ad) {
+      if (typeof findSkinPalette === 'function' && ad.skinColor) {
+        const sp = findSkinPalette(ad.skinColor);
+        if (sp && sp.base) skinColor = sp.base;
+      }
+      if (typeof findHairPalette === 'function' && ad.hairColor) {
+        const hp = findHairPalette(ad.hairColor);
+        if (hp && hp.base) hairColor = hp.base;
+      }
+      if (ad.hairStyle === 'bald') {
+        isBald = true;
+      }
+    }
+  }
+  return { skinColor, hairColor, isBald };
+}
+
 function _hlSeededRng(seedNum) {
   let s = Math.abs(Math.floor(seedNum || 1)) % 2147483647;
   if (s <= 0) s = 1337;
@@ -5092,7 +5120,7 @@ function buildHighlightScript(ev, ctx = {}) {
   cues.sort((a, b) => a.t - b.t);
 
   const isSetPiece = pattern === 'corner' || pattern === 'freeKick' || pattern === 'penalty';
-  const seamlessFrom = (!isSetPiece && ctx && ctx.seamlessFrom) ? ctx.seamlessFrom : null;
+  const seamlessFrom = (ctx && ctx.seamlessFrom) ? ctx.seamlessFrom : null;
   let seamlessBlendSec = 0;
 
   // 流れの中の決定機・ゴールは、直前の通常時間帯のボール・全22選手位置から暗転なしでシームレス接続
@@ -5162,6 +5190,7 @@ function buildHighlightScript(ev, ctx = {}) {
       const role = t ? getPitchTokenRole(t) : 'CM';
       const key = `${side}_${idx}`;
       const sp = Array.isArray(posArr) && posArr[idx] ? posArr[idx] : null;
+      const appearance = resolvePlayer3dAppearance(p);
       return {
         side,
         idx,
@@ -5170,6 +5199,9 @@ function buildHighlightScript(ev, ctx = {}) {
         sentOff: Boolean(t && t.sentOff),
         number: p ? (p.squadNumber || idx + 1) : (idx + 1),
         name: shortName,
+        skinColor: appearance.skinColor,
+        hairColor: appearance.hairColor,
+        isBald: appearance.isBald,
         baseX: t ? t.baseX : 50,
         baseY: t ? t.baseY : 50,
         startX: sp ? clamp(Number(sp.x) || 50, 3, 97) : null,
@@ -5365,17 +5397,32 @@ function evaluateHighlightScriptAt(script, rawT) {
           }
           const ballRatio = (bPos.x - 50) / 50; // -1..+1
           const shiftFactor = isAtkSide
-            ? (m.role === 'CB' ? 0.36 : (m.role === 'DM' || m.role === 'SB' ? 0.48 : 0.56))
-            : (m.role === 'CB' ? 0.42 : (m.role === 'DM' || m.role === 'SB' ? 0.50 : 0.44));
-          let rx = m.baseX + ballRatio * 24 * shiftFactor;
-          // 守備側は自陣ゴールとボールの間にラインを揃える
-          if (!isAtkSide && (m.role === 'CB' || m.role === 'SB')) {
-            const targetLine = ownGoalX + (bPos.x - ownGoalX) * 0.52;
-            rx = rx * 0.45 + targetLine * 0.55;
-          }
-          // 攻撃側はやや押し上げ
-          if (isAtkSide && (m.role === 'CF' || m.role === 'WG' || m.role === 'AM')) {
-            rx += dir * 6;
+            ? (m.role === 'CB' ? 0.58 : (m.role === 'DM' || m.role === 'SB' ? 0.64 : 0.66))
+            : (m.role === 'CB' ? 0.44 : (m.role === 'DM' || m.role === 'SB' ? 0.50 : 0.46));
+          let rx = m.baseX + ballRatio * 26 * shiftFactor;
+          if (isAtkSide) {
+            // 決定機・ゴール時は攻撃側の最終ラインもハーフウェーライン付近までしっかり押し上げる
+            const atkBallDepth = isHomeSide ? bPos.x : (100 - bPos.x);
+            const maxCbLine = script.pattern === 'counter' ? 47 : 56;
+            const toX = (depth) => (isHomeSide ? depth : (100 - depth));
+            if (m.role === 'CB') {
+              const targetDepth = clamp(atkBallDepth - 30, 34, maxCbLine);
+              rx = rx * 0.22 + toX(targetDepth) * 0.78;
+            } else if (m.role === 'SB' || m.role === 'DM') {
+              const targetDepth = clamp(atkBallDepth - 18, 42, script.pattern === 'counter' ? 58 : 68);
+              rx = rx * 0.28 + toX(targetDepth) * 0.72;
+            } else if (m.role === 'CM') {
+              const targetDepth = clamp(atkBallDepth - 12, 48, 74);
+              rx = rx * 0.35 + toX(targetDepth) * 0.65;
+            } else if (m.role === 'CF' || m.role === 'WG' || m.role === 'AM') {
+              rx += dir * 8;
+            }
+          } else {
+            // 守備側は自陣ゴールとボールの間にラインを揃える
+            if (m.role === 'CB' || m.role === 'SB') {
+              const targetLine = ownGoalX + (bPos.x - ownGoalX) * 0.52;
+              rx = rx * 0.42 + targetLine * 0.58;
+            }
           }
           const ry = 50 + (m.baseY - 50) * 0.86 + (bPos.y - 50) * 0.22;
           return { rx: clamp(rx, 8, 92), ry: clamp(ry, 8, 92) };
@@ -5411,6 +5458,9 @@ function evaluateHighlightScriptAt(script, rawT) {
         sentOff: false,
         number: m.number,
         name: m.name,
+        skinColor: m.skinColor,
+        hairColor: m.hairColor,
+        isBald: Boolean(m.isBald),
         x: clamp(x, 3, 97),
         y: clamp(y, 5, 95),
         vx,
@@ -5731,17 +5781,44 @@ function animateAmbientPitchStep(min, stepDurMs) {
   const ratio = (centerX - 50) / 50;
 
   const shiftSide = (tokens, isHomeTeam) => {
+    const isAtkTeam = isHomeTeam === isHomeAtk;
+    const toTeamX = (depth) => (isHomeTeam ? depth : (100 - depth));
+    const ballDepthFromOwn = isHomeTeam ? targetBallX : (100 - targetBallX);
     tokens.forEach(t => {
       if (t.isGk) {
         t.curX = isHomeTeam ? 6 : 94;
         t.curY = clamp(50 + (targetBallY - 50) * 0.14, 43, 57);
       } else {
         const role = getPitchTokenRole(t);
-        const shiftFactor = role === 'CB' ? 0.30 : (role === 'DM' || role === 'SB' ? 0.42 : 0.52);
-        const basePush = (isHomeTeam === isHomeAtk)
-          ? (isHomeTeam ? (4 + approachPush * 0.55) : -(4 + approachPush * 0.55))
-          : (isHomeTeam ? -(3 + approachPush * 0.40) : (3 + approachPush * 0.40));
-        t.curX = clamp(t.baseX + ratio * 18 * shiftFactor + basePush, 10, 90);
+        if (isAtkTeam) {
+          const shiftFactor = role === 'CB' ? 0.42 : (role === 'DM' || role === 'SB' ? 0.50 : 0.56);
+          const basePush = isHomeTeam ? (5 + approachPush * 0.60) : -(5 + approachPush * 0.60);
+          let nx = t.baseX + ratio * 20 * shiftFactor + basePush;
+          if (role === 'CB') {
+            const atkCbDepth = clamp(ballDepthFromOwn - 22 + approachPush * 0.4, 28, 48);
+            nx = nx * 0.35 + toTeamX(atkCbDepth) * 0.65;
+          }
+          t.curX = clamp(nx, 10, 90);
+        } else {
+          // 守備側：ボール位置に応じてミドル〜ハイラインを保ち、自陣ベタ引きを防止
+          const defCbDepth = clamp(ballDepthFromOwn - 18 - approachPush * 0.45, 18, 45);
+          let targetDepth = defCbDepth;
+          if (role === 'CB') {
+            targetDepth = defCbDepth;
+          } else if (role === 'SB') {
+            targetDepth = clamp(defCbDepth + 2, 20, 47);
+          } else if (role === 'DM') {
+            targetDepth = clamp(defCbDepth + 11, 28, 56);
+          } else if (role === 'CM') {
+            targetDepth = clamp(defCbDepth + 15, 32, 62);
+          } else if (role === 'AM' || role === 'WG') {
+            targetDepth = clamp(defCbDepth + 21, 38, 68);
+          } else {
+            targetDepth = clamp(defCbDepth + 26, 44, 74);
+          }
+          const baseMapped = t.baseX + ratio * 16 * 0.42;
+          t.curX = clamp(baseMapped * 0.25 + toTeamX(targetDepth) * 0.75, 12, 88);
+        }
         t.curY = clamp(50 + (t.baseY - 50) * 0.88 + (targetBallY - 50) * 0.18, 10, 90);
       }
     });
@@ -6050,46 +6127,26 @@ function playHighlightScriptPlayer(ev, onComplete) {
       matchLiveState.highlightRafId = null;
       matchLiveState.highlightActive = false;
       matchLiveState.highlightScript = null;
-      triggerMatchSceneFade(
-        () => {
-          if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.clearMatchScriptMode === 'function') {
-            Stadium3DViewer.clearMatchScriptMode('ambient');
-          }
-          // セーブ・枠外後は守備側リスタート（GK/DF保持）へ自然に引き継ぐ
-          matchLiveState.ambientPossSide = ev.side === 'home' ? 'away' : 'home';
-          matchLiveState.ambientPossRemain = randInt(4, 7);
-          matchLiveState.ambientHolderId = null;
-          matchLiveState.ambientPassCooldown = 1;
-          animateAmbientPitchStep(matchLiveState.minute, 520);
-        },
-        () => {
-          if (typeof onComplete === 'function') onComplete();
-        }
-      );
+      if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.clearMatchScriptMode === 'function') {
+        Stadium3DViewer.clearMatchScriptMode('ambient');
+      }
+      // 暗転せず、セーブ・枠外後のリスタート（守備側GK/DF保持）へシームレスに引き継ぐ
+      matchLiveState.ambientPossSide = ev.side === 'home' ? 'away' : 'home';
+      matchLiveState.ambientPossRemain = randInt(4, 7);
+      matchLiveState.ambientHolderId = null;
+      matchLiveState.ambientPassCooldown = 1;
+      animateAmbientPitchStep(matchLiveState.minute, 520);
+      if (typeof onComplete === 'function') onComplete();
       return;
     }
 
     matchLiveState.highlightRafId = requestAnimationFrame(stepRaf);
   };
 
-  // セットプレー（CK/FK/PK）のみ短フェードで切り替え、流れの中の決定機は暗転なしでシームレス突入
-  if (script.isSetPiece) {
-    triggerMatchSceneFade(
-      () => {
-        if (!matchLiveState.highlightActive || matchLiveState.highlightScript !== script) return;
-        renderFrameAt(0);
-      },
-      () => {
-        if (!matchLiveState.highlightActive || matchLiveState.highlightScript !== script) return;
-        lastTs = 0;
-        matchLiveState.highlightRafId = requestAnimationFrame(stepRaf);
-      }
-    );
-  } else {
-    renderFrameAt(0);
-    lastTs = 0;
-    matchLiveState.highlightRafId = requestAnimationFrame(stepRaf);
-  }
+  // セットプレー（CK/FK/PK）も含め暗転なしでシームレスに突入
+  renderFrameAt(0);
+  lastTs = 0;
+  matchLiveState.highlightRafId = requestAnimationFrame(stepRaf);
 }
 
 /**
@@ -6106,12 +6163,16 @@ function syncMatchPitch3dFrame(options = {}) {
     const rawName = p && p.name ? String(p.name).trim() : '';
     const shortName = rawName.includes('・') ? rawName.split('・').pop() : (rawName.includes(' ') ? rawName.split(' ').pop() : rawName);
     const role = typeof getPitchTokenRole === 'function' ? getPitchTokenRole(t) : 'CM';
+    const appearance = resolvePlayer3dAppearance(p);
     return {
       x: c.x,
       y: c.y,
       number: p ? (p.squadNumber || idx + 1) : (idx + 1),
       name: shortName,
       role,
+      skinColor: appearance.skinColor,
+      hairColor: appearance.hairColor,
+      isBald: appearance.isBald,
       isGk: Boolean(t.isGk),
       sentOff: Boolean(t.sentOff),
       isActive: Boolean(t.el && t.el.classList.contains('active-actor')),
