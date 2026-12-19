@@ -10186,3 +10186,96 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
   }
 }
 
+/**
+ * SimPitchEngine 座標履歴の3Dシームレス再生（プロトタイプ連携）
+ */
+let _simPitchRafId = null;
+
+function stopSimPitchPlayback() {
+  if (_simPitchRafId) {
+    cancelAnimationFrame(_simPitchRafId);
+    _simPitchRafId = null;
+  }
+  if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.clearMatchScriptMode === 'function') {
+    Stadium3DViewer.clearMatchScriptMode('ambient');
+  }
+}
+
+function playSimPitchMatchOn3d(options = {}) {
+  if (typeof SimPitchEngine === 'undefined' || !SimPitchEngine || typeof SimPitchEngine.simulateMatch !== 'function') {
+    console.warn('SimPitchEngine is not loaded.');
+    return null;
+  }
+  if (typeof Stadium3DViewer === 'undefined' || !Stadium3DViewer || typeof Stadium3DViewer.applyMatchScriptFrame !== 'function') {
+    console.warn('Stadium3DViewer is not available.');
+    return null;
+  }
+  stopSimPitchPlayback();
+
+  const buildAppearanceMeta = (tokens) => (tokens || []).map((t, idx) => {
+    const p = t && t.player;
+    const rawName = p && p.name ? String(p.name).trim() : '';
+    const shortName = rawName.includes('・') ? rawName.split('・').pop() : (rawName.includes(' ') ? rawName.split(' ').pop() : rawName);
+    const app = (typeof resolvePlayer3dAppearance === 'function') ? resolvePlayer3dAppearance(p) : { skinColor: '#d29462', hairColor: '#1a1a1a', isBald: false };
+    return {
+      number: p ? (p.squadNumber || idx + 1) : (idx + 1),
+      name: shortName || `P${idx + 1}`,
+      skinColor: app.skinColor,
+      hairColor: app.hairColor,
+      isBald: Boolean(app.isBald)
+    };
+  });
+
+  const homeTeam = options.homeTeam || { ovr: 75 };
+  const awayTeam = options.awayTeam || { ovr: 75 };
+  const simResult = options.simResult || SimPitchEngine.simulateMatch(homeTeam, awayTeam, {
+    minutes: Number(options.minutes) || 90,
+    seed: options.seed != null ? options.seed : (Date.now() % 1000000),
+    recordFrames: true
+  });
+  const appearanceMeta = {
+    home: buildAppearanceMeta(matchLiveState && matchLiveState.homeBaseTokens),
+    away: buildAppearanceMeta(matchLiveState && matchLiveState.awayBaseTokens)
+  };
+  const speed = Number(options.speed) || 1.0;
+  const startTime = performance.now();
+  const totalSec = simResult.frames.length > 0 ? simResult.frames[simResult.frames.length - 1].t : 0;
+
+  const step = (ts) => {
+    const elapsedSec = ((ts - startTime) / 1000) * speed;
+    if (elapsedSec >= totalSec) {
+      stopSimPitchPlayback();
+      if (typeof options.onComplete === 'function') options.onComplete(simResult);
+      return;
+    }
+    const frameIdx = Math.min(simResult.frames.length - 1, Math.floor(elapsedSec / SimPitchEngine.DT));
+    const vf = SimPitchEngine.toViewerFrame(simResult, frameIdx, options.cameraMode || 'ambient', appearanceMeta);
+    if (vf) {
+      Stadium3DViewer.applyMatchScriptFrame(vf);
+    }
+    _simPitchRafId = requestAnimationFrame(step);
+  };
+  _simPitchRafId = requestAnimationFrame(step);
+  return simResult;
+}
+
+function toggleSimPitchTestPlayback() {
+  const btn = typeof document !== 'undefined' ? document.getElementById('btn-match-sim-test') : null;
+  if (_simPitchRafId) {
+    stopSimPitchPlayback();
+    if (btn) { btn.textContent = 'SIM'; btn.classList.remove('active'); }
+    return;
+  }
+  const res = playSimPitchMatchOn3d({
+    minutes: 5,
+    speed: 2.0,
+    onComplete: () => {
+      if (btn) { btn.textContent = 'SIM'; btn.classList.remove('active'); }
+    }
+  });
+  if (res && btn) {
+    btn.textContent = 'STOP';
+    btn.classList.add('active');
+  }
+}
+
