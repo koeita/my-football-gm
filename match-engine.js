@@ -10208,12 +10208,8 @@ function stopSimPitchPlayback() {
   if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.clearMatchScriptMode === 'function') {
     Stadium3DViewer.clearMatchScriptMode('ambient');
   }
-  if (_simPitchWasTimerRunning) {
-    _simPitchWasTimerRunning = false;
-    if (typeof startMatchLiveTimer === 'function' && matchLiveState && ['FIRST_HALF', 'SECOND_HALF', 'EXTRA_FIRST_HALF', 'EXTRA_SECOND_HALF'].includes(matchLiveState.status)) {
-      startMatchLiveTimer();
-    }
-  }
+  // SIM再生終了・停止時に旧エンジンのタイマーを自動再開しない（スコア・時計の上書き防止）
+  _simPitchWasTimerRunning = false;
 }
 
 function playSimPitchMatchOn3d(options = {}) {
@@ -10356,6 +10352,8 @@ function playSimPitchMatchOn3d(options = {}) {
       const curWin = highlightWindows[activeWinIdx];
       if (!curWin) {
         updateClockText(totalSec);
+        if (scoreHomeEl && simResult.homeGoals != null) scoreHomeEl.textContent = String(simResult.homeGoals);
+        if (scoreAwayEl && simResult.awayGoals != null) scoreAwayEl.textContent = String(simResult.awayGoals);
         stopSimPitchPlayback();
         if (typeof options.onComplete === 'function') options.onComplete(simResult);
         return;
@@ -10375,6 +10373,9 @@ function playSimPitchMatchOn3d(options = {}) {
     } else {
       simTimeSec += dtReal * baseSpeed;
       if (simTimeSec >= totalSec) {
+        updateClockText(totalSec);
+        if (scoreHomeEl && simResult.homeGoals != null) scoreHomeEl.textContent = String(simResult.homeGoals);
+        if (scoreAwayEl && simResult.awayGoals != null) scoreAwayEl.textContent = String(simResult.awayGoals);
         stopSimPitchPlayback();
         if (typeof options.onComplete === 'function') options.onComplete(simResult);
         return;
