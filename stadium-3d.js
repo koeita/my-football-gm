@@ -3287,7 +3287,10 @@ const Stadium3DViewer = (() => {
     }
 
     updateCameraTransform();
-    renderer.render(scene, camera);
+    if (!animate._lastRenderTs || (ts - animate._lastRenderTs) >= 33) {
+      animate._lastRenderTs = ts;
+      renderer.render(scene, camera);
+    }
 
     rafId = requestAnimationFrame(animate);
   }
@@ -3459,6 +3462,8 @@ const Stadium3DViewer = (() => {
           renderer.toneMappingExposure = 1.08;
           renderer.shadowMap.enabled = true;
           renderer.shadowMap.type = THREE.PCFShadowMap;
+          renderer.shadowMap.autoUpdate = false;
+          renderer.shadowMap.needsUpdate = true;
           renderer.domElement.className = 'stadium-3d-canvas';
           bindPointerControls(renderer.domElement);
         }
