@@ -2772,7 +2772,7 @@ function applyPostMatchDiscipline(compCategory, homeClub, awayClub, homePlayed, 
 /**
  * 試合から得点者を抽出し、今季＆キャリア通算スタッツを更新する
  */
-function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awayScore, compKey = null) {
+function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awayScore, compKey = null, simResult = null) {
   const compCat = typeof resolveDisciplineCategory === 'function' ? resolveDisciplineCategory(compKey || 'd1') : 'league';
   const preSuspendedIds = new Set();
   [homeClub, awayClub].forEach(c => {
@@ -2815,16 +2815,23 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
   const hTacticNorm = normalizeTacticKey(homeClub.tactic);
   const aTacticNorm = normalizeTacticKey(awayClub.tactic);
 
-  const buildSideScorers = (sideStarters, sideSubEvents, sideScore, sideTactic, oppTactic) => {
+  const buildSideScorers = (sideStarters, sideSubEvents, sideScore, sideTactic, oppTactic, sideKey) => {
     const scorers = [];
     const goalBins = (typeof MATCH_PATTERN_MODEL !== 'undefined' && MATCH_PATTERN_MODEL && MATCH_PATTERN_MODEL.goalMinuteBins5)
       ? MATCH_PATTERN_MODEL.goalMinuteBins5
       : null;
+    const simGoalEvs = (simResult && Array.isArray(simResult.events))
+      ? simResult.events.filter(ev => ev && ev.type === 'goal' && ev.side === sideKey)
+      : [];
+    const simMeta = simResult ? (sideKey === 'away' ? simResult.awayMeta : simResult.homeMeta) : null;
     for (let i = 0; i < sideScore; i++) {
+      const simEv = simGoalEvs[i] || null;
       // 相手がゲーゲンプレスの場合、終盤（70〜89分）のスタミナ切れ失点が発生しやすい演出
-      const minute = (oppTactic === 'gegenpress' && Math.random() < 0.45)
-        ? randInt(70, 89)
-        : sampleMinuteFrom5MinBins(goalBins, 2, 89);
+      const minute = simEv
+        ? Math.max(1, Math.min(90, Number(simEv.minute) || (Math.floor((Number(simEv.t) || 0) / 60) + 1)))
+        : ((oppTactic === 'gegenpress' && Math.random() < 0.45)
+          ? randInt(70, 89)
+          : sampleMinuteFrom5MinBins(goalBins, 2, 89));
       const subMap = new Map();
       for (const ev of sideSubEvents) {
         if (ev && ev.minute <= minute && ev.outPlayer && ev.inPlayer) {
@@ -2834,7 +2841,14 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
       const activePitchPlayers = subMap.size > 0
         ? sideStarters.map(p => (p && subMap.has(p.id)) ? subMap.get(p.id) : p)
         : sideStarters;
-      const scorer = getScorer(activePitchPlayers, sideTactic);
+      let scorer = null;
+      if (simEv && Array.isArray(simMeta) && simEv.actorId != null) {
+        const mIdx = simMeta.findIndex(m => m && m.id === simEv.actorId);
+        if (mIdx >= 0 && sideStarters[mIdx]) {
+          scorer = sideStarters[mIdx];
+        }
+      }
+      if (!scorer) scorer = getScorer(activePitchPlayers, sideTactic);
       if (scorer) {
         const gMeta = pickWeightedGoalType(sideTactic, scorer);
         scorer.goals = (scorer.goals || 0) + 1;
@@ -2860,8 +2874,8 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
     return scorers;
   };
 
-  const homeScorers = buildSideScorers(homeStarters, homeSubEvents, homeScore, hTacticNorm, aTacticNorm);
-  const awayScorers = buildSideScorers(awayStarters, awaySubEvents, awayScore, aTacticNorm, hTacticNorm);
+  const homeScorers = buildSideScorers(homeStarters, homeSubEvents, homeScore, hTacticNorm, aTacticNorm, 'home');
+  const awayScorers = buildSideScorers(awayStarters, awaySubEvents, awayScore, aTacticNorm, hTacticNorm, 'away');
 
   const allMatchGoals = homeScorers.concat(awayScorers);
 
@@ -3311,7 +3325,7 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
     const awaySupportersDelta = awayClub.supporters - prevAwaySupporters;
 
     const leagueCompKey = leagueDivKey;
-    const { homeScorers, awayScorers, momPlayer, momClub, momRating } = processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awayScore, leagueCompKey);
+    const { homeScorers, awayScorers, momPlayer, momClub, momRating } = processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awayScore, leagueCompKey, simResult._simResult || null);
     match.homeScorers = homeScorers;
     match.awayScorers = awayScorers;
     match.momPlayer = momPlayer;
@@ -9958,8 +9972,13 @@ function openMatchPrecheckModal() {
         if (typeof showToast === 'function') showToast('負傷中の先発選手がいるためキックオフできません。', 'warning');
         return;
       }
-      closeMatchPrecheckModal(true);
-      playCurrentMatchday(false, false);
+      if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.playSfx === 'function') {
+        SoundEngine.playSfx('ui_tap', { cooldownMs: 0 });
+      }
+      setTimeout(() => {
+        closeMatchPrecheckModal(true);
+        playCurrentMatchday(false, false);
+      }, 25);
     };
   }
 
@@ -10369,6 +10388,31 @@ function playSimPitchMatchOn3d(options = {}) {
       mdSync.score = `${simResult.homeGoals}-${simResult.awayGoals}`;
       mdSync.result = simResult.homeGoals > simResult.awayGoals ? 'W' : (simResult.homeGoals < simResult.awayGoals ? 'L' : 'D');
     }
+    if (!options.simResult && Array.isArray(simResult.events)) {
+      const rebuildScorersFromSim = (sideKey, tokens, metaList) => {
+        const list = [];
+        for (const ev of simResult.events) {
+          if (!ev || ev.type !== 'goal' || ev.side !== sideKey) continue;
+          const minVal = Math.max(1, Math.min(90, Number(ev.minute) || (Math.floor((Number(ev.t) || 0) / 60) + 1)));
+          let playerObj = null;
+          if (Array.isArray(metaList) && Array.isArray(tokens) && ev.actorId != null) {
+            const idx = metaList.findIndex(m => m && m.id === ev.actorId);
+            if (idx >= 0 && tokens[idx] && tokens[idx].player) playerObj = tokens[idx].player;
+          }
+          if (!playerObj && Array.isArray(tokens) && tokens.length > 0) {
+            playerObj = (tokens[9] && tokens[9].player) || (tokens[8] && tokens[8].player) || tokens[0].player;
+          }
+          if (playerObj) list.push({ scorer: playerObj, assister: null, minute: minVal, goalType: 'openPlay' });
+        }
+        return list;
+      };
+      const syncedH = rebuildScorersFromSim('home', matchLiveState.homeBaseTokens, simResult.homeMeta);
+      const syncedA = rebuildScorersFromSim('away', matchLiveState.awayBaseTokens, simResult.awayMeta);
+      mdSync.homeScorers = syncedH;
+      mdSync.awayScorers = syncedA;
+      matchLiveState.homeScorers = syncedH;
+      matchLiveState.awayScorers = syncedA;
+    }
   }
   const appearanceMeta = {
     home: buildAppearanceMeta(matchLiveState && matchLiveState.homeBaseTokens),
@@ -10454,10 +10498,14 @@ function playSimPitchMatchOn3d(options = {}) {
   const reusableVf = simResult.frames.length > 0
     ? SimPitchEngine.toViewerFrame(simResult, 0, options.cameraMode || 'highlight', appearanceMeta)
     : null;
+  const commTypeOrder = { shot: 1, save: 2, corner: 3, goal: 4 };
   const commentaryEvents = allEvents
     .filter(e => e.type === 'goal' || e.type === 'save' || e.type === 'shot' || e.type === 'corner')
     .map((e, i) => ({ ev: e, sec: e.t != null ? Number(e.t) : Number(e.minute || 0) * 60, idx: i }))
-    .sort((a, b) => a.sec - b.sec);
+    .sort((a, b) => {
+      if (Math.abs(a.sec - b.sec) > 0.001) return a.sec - b.sec;
+      return ((commTypeOrder[a.ev.type] || 9) - (commTypeOrder[b.ev.type] || 9)) || (a.idx - b.idx);
+    });
   let nextCommentaryIdx = 0;
   const commentaryFeedEl = typeof document !== 'undefined' ? document.getElementById('match-live-commentary-feed') : null;
   if (commentaryFeedEl) {
@@ -10885,10 +10933,13 @@ function playSimPitchMatchOn3d(options = {}) {
               showSimGoalBanner(lastGoalSide);
             }
             if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.triggerMatchGoalFx === 'function') {
+              const isSecondHalfGoal = (curFrame.t || 0) >= 45 * 60;
               const bx = (curFrame.ball && curFrame.ball[0] != null) ? (curFrame.ball[0] / pitchW) * 100 : (lastGoalSide === 'away' ? 0 : 100);
               const by = (curFrame.ball && curFrame.ball[1] != null) ? (curFrame.ball[1] / pitchH) * 100 : 50;
-              const gx = (lastGoalEv && lastGoalEv.x != null) ? (lastGoalEv.x / pitchW) * 100 : bx;
-              const gy = (lastGoalEv && lastGoalEv.y != null) ? (lastGoalEv.y / pitchH) * 100 : by;
+              const rawGx = (lastGoalEv && lastGoalEv.x != null) ? (lastGoalEv.x / pitchW) * 100 : bx;
+              const rawGy = (lastGoalEv && lastGoalEv.y != null) ? (lastGoalEv.y / pitchH) * 100 : by;
+              const gx = isSecondHalfGoal ? (100 - rawGx) : rawGx;
+              const gy = isSecondHalfGoal ? (100 - rawGy) : rawGy;
               Stadium3DViewer.triggerMatchGoalFx(gx, gy, lastGoalSide || 'home');
             }
           }
@@ -10898,11 +10949,14 @@ function playSimPitchMatchOn3d(options = {}) {
         const nextIdx = Math.min(simResult.frames.length - 1, frameIdx + 1);
         const nextFrame = simResult.frames[nextIdx] || curFrame;
         const alpha = nextIdx > frameIdx ? Math.max(0, Math.min(1, (simTimeSec / SimPitchEngine.DT) - frameIdx)) : 0;
+        const isSecondHalfFrame = (curFrame.t || 0) >= 45 * 60;
         const b0 = curFrame.ball;
         const b1 = nextFrame.ball || b0;
         if (reusableVf.ball && b0) {
-          reusableVf.ball.x = Math.max(0, Math.min(100, ((b0[0] + (b1[0] - b0[0]) * alpha) / pitchW) * 100));
-          reusableVf.ball.y = Math.max(0, Math.min(100, ((b0[1] + (b1[1] - b0[1]) * alpha) / pitchH) * 100));
+          const rawBx = Math.max(0, Math.min(100, ((b0[0] + (b1[0] - b0[0]) * alpha) / pitchW) * 100));
+          const rawBy = Math.max(0, Math.min(100, ((b0[1] + (b1[1] - b0[1]) * alpha) / pitchH) * 100));
+          reusableVf.ball.x = isSecondHalfFrame ? (100 - rawBx) : rawBx;
+          reusableVf.ball.y = isSecondHalfFrame ? (100 - rawBy) : rawBy;
           reusableVf.ball.z = (b0[2] || 0) + ((b1[2] || 0) - (b0[2] || 0)) * alpha;
           if (!reusableVf.camera) reusableVf.camera = { mode: 'highlight', focusX: 50, focusY: 50 };
           reusableVf.camera.focusX = reusableVf.ball.x;
@@ -10919,8 +10973,10 @@ function playSimPitchMatchOn3d(options = {}) {
               const p0 = curFrame.p[idx];
               const p1 = (nextFrame.p && nextFrame.p[idx]) || p0;
               if (pObj && p0) {
-                pObj.x = Math.max(0, Math.min(100, ((p0[0] + (p1[0] - p0[0]) * alpha) / pitchW) * 100));
-                pObj.y = Math.max(0, Math.min(100, ((p0[1] + (p1[1] - p0[1]) * alpha) / pitchH) * 100));
+                const rawPx = Math.max(0, Math.min(100, ((p0[0] + (p1[0] - p0[0]) * alpha) / pitchW) * 100));
+                const rawPy = Math.max(0, Math.min(100, ((p0[1] + (p1[1] - p0[1]) * alpha) / pitchH) * 100));
+                pObj.x = isSecondHalfFrame ? (100 - rawPx) : rawPx;
+                pObj.y = isSecondHalfFrame ? (100 - rawPy) : rawPy;
                 pObj.act = p0[2] || 'idle';
                 const m = metaList && metaList[i];
                 pObj.isActive = Boolean(m && curFrame.holderId === m.id);

@@ -20,7 +20,7 @@ const AUDIO_MANIFEST = {
   amb_stadium: {
     src: 'assets/audio/amb_stadium.mp3',
     channel: 'ambience',
-    gain: 0.44,
+    gain: 0.56,
     loop: true
   },
 
@@ -366,9 +366,77 @@ const SoundEngine = (() => {
     }
   }
 
+  function createStadiumMurmurBuffer(ctx) {
+    if (!ctx) return null;
+    try {
+      const sr = ctx.sampleRate || 44100;
+      const durSec = 6.0;
+      const len = Math.floor(sr * durSec);
+      const buf = ctx.createBuffer(2, len, sr);
+      const fadeSamples = Math.floor(sr * 0.6);
+      for (let ch = 0; ch < 2; ch++) {
+        const raw = new Float32Array(len + fadeSamples);
+        // Paul Kellet のピンクノイズ近似 + 低中域ワンポールバンドパス（女性の甲高い声域を排除し、落ち着いた観衆のざわめきのみ生成）
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        let lp1 = 0, lp2 = 0, hp = 0, prevIn = 0;
+        const lpAlpha = 0.085; // 約 600Hz 付近でロールオフ
+        const hpAlpha = 0.985; // 超低域DCカット
+        let seed = (ch + 1) * 1234567;
+        const nextRand = () => {
+          seed = (seed * 16807) % 2147483647;
+          return ((seed - 1) / 2147483646) * 2 - 1;
+        };
+        for (let i = 0; i < raw.length; i++) {
+          const white = nextRand();
+          b0 = 0.99886 * b0 + white * 0.0555179;
+          b1 = 0.99332 * b1 + white * 0.0750759;
+          b2 = 0.96900 * b2 + white * 0.1538520;
+          b3 = 0.86650 * b3 + white * 0.3104856;
+          b4 = 0.55000 * b4 + white * 0.5329522;
+          b5 = -0.7616 * b5 - white * 0.0168980;
+          const pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.085;
+          b6 = white * 0.115926;
+
+          lp1 += lpAlpha * (pink - lp1);
+          lp2 += lpAlpha * (lp1 - lp2);
+          hp = hpAlpha * (hp + lp2 - prevIn);
+          prevIn = lp2;
+
+          // 周期に同期した緩やかなスタジアムのうねり（シームレスループ対応）
+          const phase = (i / len) * Math.PI * 2;
+          const swell = 0.84 + 0.12 * Math.sin(phase + ch * 1.1) + 0.05 * Math.sin(phase * 2 + ch * 0.7);
+          raw[i] = hp * swell * 2.4;
+        }
+        const out = buf.getChannelData(ch);
+        for (let i = 0; i < len; i++) {
+          if (i < fadeSamples) {
+            const w = i / fadeSamples;
+            out[i] = raw[i] * w + raw[len + i] * (1 - w);
+          } else {
+            out[i] = raw[i];
+          }
+        }
+      }
+      return buf;
+    } catch (e) {
+      return null;
+    }
+  }
+
   function fetchAndDecodeTrack(key) {
     const def = AUDIO_MANIFEST[key];
-    if (!def || typeof fetch !== 'function') return Promise.resolve(null);
+    if (!def) return Promise.resolve(null);
+    if (key === 'amb_stadium') {
+      if (state.decodedBuffers[key]) return Promise.resolve(state.decodedBuffers[key]);
+      const ctx = ensureAudioContext();
+      const murmurBuf = createStadiumMurmurBuffer(ctx);
+      if (murmurBuf) {
+        state.decodedBuffers[key] = murmurBuf;
+        return Promise.resolve(murmurBuf);
+      }
+      return Promise.resolve(null);
+    }
+    if (typeof fetch !== 'function') return Promise.resolve(null);
     if (state.decodedBuffers[key]) return Promise.resolve(state.decodedBuffers[key]);
     if (state.inflightLoads[key]) return state.inflightLoads[key];
 
@@ -765,6 +833,20 @@ const SoundEngine = (() => {
     state.currentTrackKey = nextTrackKey;
     if (!nextTrackKey) {
       state.activeLoopFadeFactor = 0;
+      ensureHtmlLoopFadeTimer();
+      return;
+    }
+
+    if (nextTrackKey === 'amb_stadium') {
+      if (!state.unlocked) {
+        ensureHtmlLoopFadeTimer();
+        return;
+      }
+      const murmurBuf = state.decodedBuffers[nextTrackKey] || createStadiumMurmurBuffer(ensureAudioContext());
+      if (murmurBuf) {
+        state.decodedBuffers[nextTrackKey] = murmurBuf;
+        startWebAudioLoopNode(nextTrackKey, murmurBuf, 0.55);
+      }
       ensureHtmlLoopFadeTimer();
       return;
     }
@@ -1349,8 +1431,7 @@ const SoundEngine = (() => {
     const skipIds = new Set([
       'btn-panel-quick-result',
       'btn-precheck-quick-result',
-      'btn-panel-kickoff',
-      'btn-precheck-start-match',
+
       'btn-advance-day',
       'btn-office-primary-cta',
       'btn-test-sound-se',
