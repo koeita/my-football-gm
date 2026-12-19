@@ -1,4 +1,4 @@
-
+﻿
 // ==========================================================================
 // 監督（ヘッドコーチ）采配一任UI ＆ 現場介入イベント制御
 // ==========================================================================
@@ -3902,7 +3902,7 @@ function openSkipToDateModal() {
   const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
   if (!modal || !gridEl || !playerClub || cal.length === 0 || curIdx >= cal.length - 1) return;
 
-  skipSelectedDayIndex = Math.min(curIdx + 7, cal.length - 1);
+  skipSelectedDayIndex = null;
   const curDay = cal[curIdx];
   const initYear = curDay ? curDay.year : 2026;
   const initMonth = curDay ? curDay.month : 8;
