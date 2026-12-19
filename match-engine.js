@@ -10927,8 +10927,10 @@ function playSimPitchMatchOn3d(options = {}) {
       return;
     }
     if (ball2dEl && vf.ball) {
-      const bx2d = Math.max(0, Math.min(100, Number(vf.ball.x) || 50));
-      const by2d = Math.max(0, Math.min(100, Number(vf.ball.y) || 50));
+      const rawBx2d = Number(vf.ball.x);
+      const rawBy2d = Number(vf.ball.y);
+      const bx2d = Math.max(0, Math.min(100, Number.isFinite(rawBx2d) ? rawBx2d : 50));
+      const by2d = Math.max(0, Math.min(100, Number.isFinite(rawBy2d) ? rawBy2d : 50));
       ball2dEl.style.left = `${bx2d.toFixed(2)}%`;
       ball2dEl.style.top = `${by2d.toFixed(2)}%`;
     }
@@ -11056,7 +11058,7 @@ function playSimPitchMatchOn3d(options = {}) {
               const rby = Math.max(-5, Math.min(105, (jf.ball[1] / pitchH) * 100));
               reusableVf.ball.x = isSh ? (100 - rbx) : rbx;
               reusableVf.ball.y = isSh ? (100 - rby) : rby;
-              reusableVf.ball.z = jf.ball[2] || 0;
+              reusableVf.ball.z = Math.min(1.25, Math.max(0, Number(jf.ball[2]) || 0) * 0.22);
               if (!reusableVf.camera) reusableVf.camera = { mode: 'highlight', focusX: 50, focusY: 50 };
               reusableVf.camera.focusX = Math.max(0, Math.min(100, reusableVf.ball.x));
               reusableVf.camera.focusY = Math.max(0, Math.min(100, reusableVf.ball.y));
@@ -11223,7 +11225,8 @@ function playSimPitchMatchOn3d(options = {}) {
         const rawBy = Math.max(-5, Math.min(105, ((b0[1] + (b1[1] - b0[1]) * bAlpha) / pitchH) * 100));
         reusableVf.ball.x = isSecondHalfFrame ? (100 - rawBx) : rawBx;
         reusableVf.ball.y = isSecondHalfFrame ? (100 - rawBy) : rawBy;
-        reusableVf.ball.z = (b0[2] || 0) + ((b1[2] || 0) - (b0[2] || 0)) * bAlpha;
+        const rawBz = Math.max(0, (b0[2] || 0) + ((b1[2] || 0) - (b0[2] || 0)) * bAlpha);
+        reusableVf.ball.z = Math.min(1.25, rawBz * 0.22);
         reusableVf.ball.vx = ballStepDist > 6.5 ? 0 : (((b1[0] - b0[0]) / dtStep) / pitchW) * 100 * signFlip;
         reusableVf.ball.vy = ballStepDist > 6.5 ? 0 : (((b1[1] - b0[1]) / dtStep) / pitchH) * 100 * signFlip;
         if (!reusableVf.camera) reusableVf.camera = { mode: 'highlight', focusX: 50, focusY: 50 };

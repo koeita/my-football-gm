@@ -238,10 +238,10 @@
       p.act = Math.hypot(p.vx, p.vy) > p.maxSpeed * 0.72 ? 'sprint' : 'jog';
     }
 
-    function calcAirLoftZ(dist, horizSpeed, targetZ = 1.65) {
-      const avgHoriz = Math.max(8, horizSpeed * 0.90);
-      const tFlight = clamp(dist / avgHoriz, 0.55, 1.85);
-      return clamp((targetZ + 0.5 * cfg.ballGravity * tFlight * tFlight) / tFlight, 4.6, 10.2);
+    function calcAirLoftZ(dist, horizSpeed, targetZ = 1.55) {
+      const avgHoriz = Math.max(10, horizSpeed * 0.92);
+      const tFlight = clamp(dist / avgHoriz, 0.50, 1.35);
+      return clamp((targetZ + 0.5 * cfg.ballGravity * tFlight * tFlight) / tFlight, 4.0, 7.2);
     }
 
     function kickBallTo(p, tx, ty, speed, loftZ = 0, kind = 'pass', shotMeta = null) {
@@ -319,16 +319,16 @@
         let shootProb = 0;
         let shotKind = 'box';
         if (inGoalArea) {
-          shootProb = 0.28;
+          shootProb = 0.19;
           shotKind = 'close';
         } else if (inBox) {
-          const distBoost = clamp(1.25 - (distGoal - 8) / 16, 0.45, 1.25);
-          shootProb = Math.min(0.075, 0.024 * distBoost * angleFactor * pressureFactor);
+          const distBoost = clamp(1.20 - (distGoal - 8) / 16, 0.45, 1.20);
+          shootProb = Math.min(0.056, 0.017 * distBoost * angleFactor * pressureFactor);
           shotKind = 'box';
         } else if (Math.abs(p.y - oppGoalY) < 15.5) {
           // エリア外バイタル〜26mのミドルシュート（コースが空いているとき積極的に狙う）
           const distFalloff = clamp(1.0 - (distGoal - 17.5) / 11.5, 0.22, 1.0);
-          shootProb = (hasShootingLane ? 0.013 : 0.003) * distFalloff * angleFactor * tac.longShot;
+          shootProb = (hasShootingLane ? 0.010 : 0.0025) * distFalloff * angleFactor * tac.longShot;
           shotKind = 'long';
         }
         if (rng() < shootProb) {
@@ -495,7 +495,7 @@
 
       // 1.6. 敵陣ゴールライン際での張り付き・コネコネ防止（折り返しパス優先、無ければシュート）
       if (!p.isGk && oppDistX < 9.0) {
-        if (bestMate && (Math.abs(p.y - oppGoalY) > 6.0 || rng() < 0.78)) {
+        if (bestMate && (Math.abs(p.y - oppGoalY) > 5.5 || rng() < 0.85)) {
           const pd = dist2(p.x, p.y, bestMate.x, bestMate.y);
           kickBallTo(p, bestMate.x + bestMate.vx * 0.22, bestMate.y + bestMate.vy * 0.22, clamp(9.5 + pd * 0.42, 10, 19.5), pd > 22 ? 1.2 : 0.3, 'pass');
           stats[p.side].passes += 1;
@@ -703,7 +703,7 @@
           if (taker && p.id === taker.id) {
             if (isSetPieceWithPause) {
               if (setPieceState.arrivedTicks === 0) {
-                movePlayerToward(p, runupX, runupY, 1.15);
+                movePlayerToward(p, runupX, runupY, 1.38);
               } else if (setPieceState.arrivedTicks < requiredPauseTicks - 2) {
                 // ボールを見据えて構える間（ため）
                 p.vx *= 0.35;
@@ -711,7 +711,7 @@
                 p.act = 'idle';
               } else {
                 // 助走してボールへ踏み込む
-                movePlayerToward(p, setPieceState.x, setPieceState.y, 1.05);
+                movePlayerToward(p, setPieceState.x, setPieceState.y, 1.18);
               }
             } else {
               movePlayerToward(p, setPieceState.x, setPieceState.y, 1.12);
@@ -818,12 +818,13 @@
         const checkX = isSetPieceWithPause && setPieceState.arrivedTicks === 0 ? runupX : setPieceState.x;
         const checkY = isSetPieceWithPause && setPieceState.arrivedTicks === 0 ? runupY : setPieceState.y;
         const takerDist = taker ? dist2(taker.x, taker.y, checkX, checkY) : 0;
-        if (isSetPieceWithPause && (setPieceState.arrivedTicks > 0 || takerDist <= 2.2 || setPieceState.ticks >= 14)) {
+        const takerBallDist = taker ? dist2(taker.x, taker.y, setPieceState.x, setPieceState.y) : 0;
+        if (isSetPieceWithPause && (setPieceState.arrivedTicks > 0 || takerDist <= 2.2)) {
           setPieceState.arrivedTicks += 1;
         }
-        const maxWaitTicks = isSetPieceWithPause ? 24 : 16;
+        const maxWaitTicks = isSetPieceWithPause ? 55 : 22;
         const readyToKick = isSetPieceWithPause
-          ? (!taker || setPieceState.arrivedTicks >= requiredPauseTicks || setPieceState.ticks >= maxWaitTicks)
+          ? (!taker || (setPieceState.arrivedTicks >= requiredPauseTicks && takerBallDist <= 2.4) || setPieceState.ticks >= maxWaitTicks)
           : (!taker || takerDist <= 1.8 || setPieceState.ticks >= maxWaitTicks);
 
         if (readyToKick) {
@@ -1040,11 +1041,11 @@
             if (isPkShot) {
               saveProb = clamp(0.22 + ovrBonus * 0.6, 0.14, 0.32);
             } else if (isFkShot) {
-              saveProb = clamp(0.68 - dyGk * 0.085 + ovrBonus, 0.25, 0.80);
+              saveProb = clamp(0.70 - dyGk * 0.080 + ovrBonus, 0.28, 0.82);
             } else if (isHeaderShot) {
-              saveProb = clamp(0.80 - dyGk * 0.080 + ovrBonus, 0.34, 0.90);
+              saveProb = clamp(0.84 - dyGk * 0.078 + ovrBonus, 0.42, 0.92);
             } else {
-              saveProb = clamp(0.86 - dyGk * 0.088 - Math.max(0, shotSpeed - 24) * 0.015 + ovrBonus, 0.28, 0.91);
+              saveProb = clamp(0.89 - dyGk * 0.082 - Math.max(0, shotSpeed - 24) * 0.014 + ovrBonus, 0.36, 0.93);
             }
           }
           if (canReach && rng() < saveProb) {
@@ -1409,7 +1410,7 @@
             const oppGx = taker.side === 'home' ? PITCH_W : 0;
             const inOppBox = Math.abs(oppGx - taker.x) < 16.5 && Math.abs(taker.y - PITCH_H / 2) < 15.5;
             // クロス／コーナーに対して攻撃側がボックス内で競り勝ったらダイレクトヘディング／ボレー！
-            if (isAerialCross && !taker.isGk && taker.side === ball.lastTouchSide && inOppBox && rng() < 0.56) {
+            if (isAerialCross && !taker.isGk && taker.side === ball.lastTouchSide && inOppBox && rng() < 0.44) {
               stats[taker.side].passCompleted += 1;
               stats[taker.side].shots += 1;
               stats[taker.side].headers += 1;
@@ -1483,7 +1484,7 @@
                 const fkX = clamp(holder.x, 8, PITCH_W - 8);
                 const fkY = clamp(holder.y, 8, PITCH_H - 8);
                 const cands = (holderIsHome ? homePlayers : awayPlayers).filter(m => !m.isGk);
-                const fkTaker = cands.slice().sort((a, b) => ((b.role === 'CM' || b.role === 'LW' || b.role === 'RW' ? 6 : 0) + b.ovr) - ((a.role === 'CM' || a.role === 'LW' || a.role === 'RW' ? 6 : 0) + a.ovr))[0] || holder;
+                const fkTaker = cands.slice().sort((a, b) => ((b.role === 'CM' || b.role === 'LW' || b.role === 'RW' ? 4 : 0) + b.ovr * 0.25 - dist2(b.x, b.y, fkX, fkY) * 0.8) - ((a.role === 'CM' || a.role === 'LW' || a.role === 'RW' ? 4 : 0) + a.ovr * 0.25 - dist2(a.x, a.y, fkX, fkY) * 0.8))[0] || holder;
                 ball.x = fkX; ball.y = fkY; ball.z = 0;
                 ball.vx = 0; ball.vy = 0; ball.vz = 0;
                 ball.holderId = null;

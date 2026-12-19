@@ -1879,8 +1879,10 @@ const Stadium3DViewer = (() => {
   function pitchPctToWorld(pctX, pctY) {
     if (!match3d || !match3d.bounds) return { x: 0, z: 0 };
     const b = match3d.bounds;
-    const fx = Math.max(0, Math.min(100, Number(pctX) || 50)) / 100;
-    const fy = Math.max(0, Math.min(100, Number(pctY) || 50)) / 100;
+    const nx = Number(pctX);
+    const ny = Number(pctY);
+    const fx = Math.max(0, Math.min(100, Number.isFinite(nx) ? nx : 50)) / 100;
+    const fy = Math.max(0, Math.min(100, Number.isFinite(ny) ? ny : 50)) / 100;
     return {
       x: b.minX + fx * (b.maxX - b.minX),
       z: b.minZ + fy * (b.maxZ - b.minZ)
@@ -1890,8 +1892,10 @@ const Stadium3DViewer = (() => {
   function pitchPctToWorldAllowGoal(pctX, pctY) {
     if (!match3d || !match3d.bounds) return { x: 0, z: 0 };
     const b = match3d.bounds;
-    const fx = Math.max(-0.07, Math.min(1.07, (Number(pctX) || 50) / 100));
-    const fy = Math.max(-0.05, Math.min(1.05, (Number(pctY) || 50) / 100));
+    const nx = Number(pctX);
+    const ny = Number(pctY);
+    const fx = Math.max(-0.07, Math.min(1.07, (Number.isFinite(nx) ? nx : 50) / 100));
+    const fy = Math.max(-0.05, Math.min(1.05, (Number.isFinite(ny) ? ny : 50) / 100));
     return {
       x: b.minX + fx * (b.maxX - b.minX),
       z: b.minZ + fy * (b.maxZ - b.minZ)
