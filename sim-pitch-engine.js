@@ -319,16 +319,16 @@
         let shootProb = 0;
         let shotKind = 'box';
         if (inGoalArea) {
-          shootProb = 0.34;
+          shootProb = 0.28;
           shotKind = 'close';
         } else if (inBox) {
           const distBoost = clamp(1.25 - (distGoal - 8) / 16, 0.45, 1.25);
-          shootProb = Math.min(0.095, 0.032 * distBoost * angleFactor * pressureFactor);
+          shootProb = Math.min(0.075, 0.024 * distBoost * angleFactor * pressureFactor);
           shotKind = 'box';
         } else if (Math.abs(p.y - oppGoalY) < 15.5) {
           // エリア外バイタル〜26mのミドルシュート（コースが空いているとき積極的に狙う）
           const distFalloff = clamp(1.0 - (distGoal - 17.5) / 11.5, 0.22, 1.0);
-          shootProb = (hasShootingLane ? 0.017 : 0.004) * distFalloff * angleFactor * tac.longShot;
+          shootProb = (hasShootingLane ? 0.013 : 0.003) * distFalloff * angleFactor * tac.longShot;
           shotKind = 'long';
         }
         if (rng() < shootProb) {
@@ -1394,8 +1394,10 @@
             if (p.kickCooldown > 0) continue;
             if (ball.lastTouchId === p.id && isAerialCross) continue;
             const isGkNonShot = p.isGk && !ball.isShot;
-            const maxZ = isGkNonShot ? 2.8 : (isAerialCross ? 2.55 : 1.8);
+            const isFkShotBall = ball.isShot && ball.lastShotKind === 'fk';
+            const maxZ = isGkNonShot ? 2.8 : (isAerialCross ? 2.55 : (isFkShotBall ? 1.55 : 1.8));
             if (ball.z > maxZ) continue;
+            if (isFkShotBall && !p.isGk && rng() < 0.65) continue;
             const reach = isGkNonShot ? 2.6 : (isAerialCross ? 2.35 : cfg.tackleRadius);
             const d = dist2(p.x, p.y, ball.x, ball.y);
             if (d < reach && d < bestD) {
@@ -1459,7 +1461,7 @@
               // タックル空振り・遅れによるファウル判定
               const inOppPenBox = Math.abs(holderOppGx - holder.x) <= 16.5 && Math.abs(holder.y - PITCH_H / 2) <= 20.15;
               const distOppG = dist2(holder.x, holder.y, holderOppGx, PITCH_H / 2);
-              if (inOppPenBox && rng() < 0.00075) {
+              if (inOppPenBox && rng() < 0.00038) {
                 // ペナルティキック獲得
                 const pkSide = holder.side;
                 const pkX = holderIsHome ? (PITCH_W - 11.0) : 11.0;
