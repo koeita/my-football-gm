@@ -544,6 +544,29 @@
         }
       }
 
+      // 5.5. 選手同士の反発（敵味方の重なり解消）
+      const minSep = 1.6;
+      const minSepSq = minSep * minSep;
+      for (let i = 0; i < allPlayers.length; i++) {
+        const a = allPlayers[i];
+        for (let j = i + 1; j < allPlayers.length; j++) {
+          const b = allPlayers[j];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dSq = dx * dx + dy * dy;
+          if (dSq > 0.0001 && dSq < minSepSq) {
+            const d = Math.sqrt(dSq);
+            const push = (minSep - d) * 0.5;
+            const nx = dx / d;
+            const ny = dy / d;
+            a.x = clamp(a.x - nx * push, 1.5, PITCH_W - 1.5);
+            a.y = clamp(a.y - ny * push, 1.5, PITCH_H - 1.5);
+            b.x = clamp(b.x + nx * push, 1.5, PITCH_W - 1.5);
+            b.y = clamp(b.y + ny * push, 1.5, PITCH_H - 1.5);
+          }
+        }
+      }
+
       // 6. フレーム記録（再生機用）
       if (recordFrames && (tick % cfg.recordFrameEvery === 0)) {
         frames.push({

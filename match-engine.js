@@ -5921,6 +5921,10 @@ function animateAmbientPitchStep(min, stepDurMs) {
  * 台本ベースのハイライトシーンを単一 rAF クロックで等速（倍速係数連動）再生する
  */
 function playHighlightScriptPlayer(ev, onComplete) {
+  if (typeof _simPitchRafId !== 'undefined' && _simPitchRafId) {
+    if (typeof onComplete === 'function') onComplete();
+    return;
+  }
   stopHighlightScriptPlayer();
   if (!ev) {
     if (typeof onComplete === 'function') onComplete();
@@ -7949,6 +7953,10 @@ function playGoalSequenceOnPitch(minute, ev, onImpactDone) {
  * 試合経過タイマーの開始・再開
  */
 function startMatchLiveTimer() {
+  if (typeof _simPitchRafId !== 'undefined' && _simPitchRafId) {
+    _simPitchWasTimerRunning = true;
+    return;
+  }
   if (matchLiveState.timerId) {
     clearInterval(matchLiveState.timerId);
     matchLiveState.timerId = null;
