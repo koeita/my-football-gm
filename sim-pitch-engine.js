@@ -452,13 +452,9 @@
             ball.vx = 0;
             ball.vy = 0;
             ball.vz = 0;
+            ball.holderId = null;
             if (bestTaker) {
-              bestTaker.x = cornerX;
-              bestTaker.y = cornerY;
-              bestTaker.kickCooldown = 0.6;
-              ball.holderId = bestTaker.id;
-            } else {
-              ball.holderId = null;
+              bestTaker.kickCooldown = 0.4;
             }
             ball.lastTouchSide = cornerSide;
             ball.inFlight = false;
@@ -472,13 +468,9 @@
             ball.vx = 0;
             ball.vy = 0;
             ball.vz = 0;
+            ball.holderId = null;
             if (gk) {
-              gk.x = ball.x;
-              gk.y = ball.y;
-              gk.kickCooldown = 0.6;
-              ball.holderId = gk.id;
-            } else {
-              ball.holderId = null;
+              gk.kickCooldown = 0.4;
             }
             ball.lastTouchSide = defendingSide;
             ball.inFlight = false;
@@ -505,13 +497,9 @@
         ball.vx = 0;
         ball.vy = 0;
         ball.vz = 0;
+        ball.holderId = null;
         if (bestThrower) {
-          bestThrower.x = tx;
-          bestThrower.y = ty;
-          bestThrower.kickCooldown = 0.6;
-          ball.holderId = bestThrower.id;
-        } else {
-          ball.holderId = null;
+          bestThrower.kickCooldown = 0.4;
         }
         ball.lastTouchSide = throwSide;
         ball.inFlight = false;
@@ -536,9 +524,16 @@
         for (const p of team) {
           if (holder && p.id === holder.id) continue;
           if (p.isGk) {
-            const gx = isHome ? 3.5 : (PITCH_W - 3.5);
-            const gy = clamp(PITCH_H / 2 + (ball.y - PITCH_H / 2) * 0.16, GOAL_Y_MIN + 0.8, GOAL_Y_MAX - 0.8);
-            movePlayerToward(p, gx, gy, 0.85);
+            const ownGx = isHome ? 0 : PITCH_W;
+            const ballDistOwnGoal = dist2(ball.x, ball.y, ownGx, PITCH_H / 2);
+            const isLooseInBox = !holder && ballDistOwnGoal < 22;
+            if (isLooseInBox) {
+              movePlayerToward(p, ball.x, ball.y, 0.98);
+            } else {
+              const gx = isHome ? 3.5 : (PITCH_W - 3.5);
+              const gy = clamp(PITCH_H / 2 + (ball.y - PITCH_H / 2) * 0.16, GOAL_Y_MIN + 0.8, GOAL_Y_MAX - 0.8);
+              movePlayerToward(p, gx, gy, 0.85);
+            }
             continue;
           }
 
