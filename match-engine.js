@@ -10278,7 +10278,7 @@ function playSimPitchMatchOn3d(options = {}) {
   const scoreHomeEl = typeof document !== 'undefined' ? document.getElementById('match-live-score-home') : null;
   const scoreAwayEl = typeof document !== 'undefined' ? document.getElementById('match-live-score-away') : null;
   const goalBannerEl = typeof document !== 'undefined' ? document.getElementById('match-pitch-goal-broadcast') : null;
-  const pitch3dWrapEl = typeof document !== 'undefined' ? document.getElementById('match-pitch-3d-wrap') : null;
+  const pitch3dWrapEl = typeof document !== 'undefined' ? (document.getElementById('match-pitch-3d-wrap') || (goalBannerEl && goalBannerEl.parentElement) || document.getElementById('match-pitch-stage')) : null;
   let simJumpPillEl = typeof document !== 'undefined' ? document.getElementById('sim-jump-pill') : null;
   if (!simJumpPillEl && pitch3dWrapEl && typeof document !== 'undefined') {
     simJumpPillEl = document.createElement('div');
@@ -10439,7 +10439,10 @@ function playSimPitchMatchOn3d(options = {}) {
     goalBannerEl.style.background = 'rgba(15, 23, 42, 0.78)';
     goalBannerEl.style.backdropFilter = 'none';
     goalBannerEl.style.pointerEvents = 'none';
-    goalBannerEl.classList.remove('hidden');
+    goalBannerEl.style.background = '';
+      goalBannerEl.style.backdropFilter = '';
+      goalBannerEl.style.pointerEvents = '';
+      goalBannerEl.classList.remove('hidden');
     if (goalBannerTimer) clearTimeout(goalBannerTimer);
     goalBannerTimer = setTimeout(() => {
       if (goalBannerEl) goalBannerEl.classList.add('hidden');

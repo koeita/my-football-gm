@@ -318,7 +318,26 @@
         return;
       }
 
-      const passTendency = p.isGk ? 0.14 : (nearestOppD < 4.2 ? 0.030 : 0.006);
+      // GK は相手に突っ込んでドリブルせず、持ったら即パスまたはクリアする
+      if (p.isGk) {
+        if (nearestOppD < 10.0 || !bestMate || rng() < 0.35) {
+          const clearX = isHome ? clamp(p.x + 42 + rng() * 18, 46, 82) : clamp(p.x - 42 - rng() * 18, 23, 59);
+          const clearY = clamp(p.y + (rng() - 0.5) * 34, 6, PITCH_H - 6);
+          stats[p.side].clearances += 1;
+          kickBallTo(p, clearX, clearY, 26 + rng() * 5, 2.2 + rng() * 1.0, 'clearance');
+          return;
+        }
+        const pd = dist2(p.x, p.y, bestMate.x, bestMate.y);
+        const leadX = bestMate.x + bestMate.vx * 0.35;
+        const leadY = bestMate.y + bestMate.vy * 0.35;
+        const speed = clamp(cfg.passBaseSpeed * (0.78 + pd / 40), 13, 28);
+        const loft = pd > 26 ? 1.8 : 0;
+        kickBallTo(p, leadX, leadY, speed, loft, 'pass');
+        stats[p.side].passes += 1;
+        return;
+      }
+
+      const passTendency = nearestOppD < 4.2 ? 0.030 : 0.006;
       if (bestMate && rng() < passTendency) {
         const pd = dist2(p.x, p.y, bestMate.x, bestMate.y);
         const leadX = bestMate.x + bestMate.vx * 0.35;
@@ -400,7 +419,7 @@
         const inGoalY = ball.y >= GOAL_Y_MIN && ball.y <= GOAL_Y_MAX;
         const inGoalZ = ball.z <= GOAL_H;
 
-        if (inGoalY && inGoalZ && ball.isShot) {
+        if (inGoalY && inGoalZ) {
           const defGk = allPlayers.find(p => p.side === defendingSide && p.isGk);
           // 1ティック(0.2s)の飛び抜けによる誤判定を防ぐため、ゴールライン上の横ズレ(dy)＋OVR＋シュート速度でセーブ確率を算出
           const dyGk = defGk ? Math.abs(defGk.y - ball.y) : 99;
