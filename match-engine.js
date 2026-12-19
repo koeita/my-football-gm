@@ -2420,6 +2420,52 @@ function simulateMatch(homeClub, awayClub) {
   const homePassAccuracy = clamp(Math.round(homePassAccBase + randInt(-2, 2)), 68, 93);
   const awayPassAccuracy = clamp(Math.round(awayPassAccBase + randInt(-2, 2)), 68, 93);
 
+  const isPlayerInvolvedSim = Boolean((homeClub && homeClub.isPlayer) || (awayClub && awayClub.isPlayer));
+  if (isPlayerInvolvedSim && typeof SimPitchEngine !== 'undefined' && SimPitchEngine && typeof SimPitchEngine.simulateMatch === 'function') {
+    const pitchSim = SimPitchEngine.simulateMatch(
+      { ovr: Math.round(homeStats.avgEffOvr || 72) },
+      { ovr: Math.round(awayStats.avgEffOvr || 72) },
+      { minutes: 90, seed: (Date.now() ^ Math.floor(Math.random() * 1000000)) >>> 0, recordFrames: true }
+    );
+    const pHomeScore = pitchSim.homeGoals;
+    const pAwayScore = pitchSim.awayGoals;
+    const pHomeShots = Math.max(pHomeScore, pitchSim.homeShots || 0);
+    const pAwayShots = Math.max(pAwayScore, pitchSim.awayShots || 0);
+    const pHomeOnTarget = Math.max(pHomeScore, Math.min(pHomeShots, pitchSim.homeOnTarget || 0));
+    const pAwayOnTarget = Math.max(pAwayScore, Math.min(pAwayShots, pitchSim.awayOnTarget || 0));
+    const pHomePoss = clamp(pitchSim.homePossession || homePossession, 22, 78);
+    const pAwayPoss = 100 - pHomePoss;
+    const pHomeXg = Math.round(clamp((pHomeOnTarget * 0.24) + (pHomeShots * 0.05) + (pHomeScore * 0.22), 0.12, 4.80) * 100) / 100;
+    const pAwayXg = Math.round(clamp((pAwayOnTarget * 0.24) + (pAwayShots * 0.05) + (pAwayScore * 0.22), 0.10, 4.60) * 100) / 100;
+    const pHomePasses = Math.round(baseMatchPasses * (pHomePoss / 100));
+    const pAwayPasses = Math.max(120, baseMatchPasses - pHomePasses);
+    return {
+      homeScore: pHomeScore,
+      awayScore: pAwayScore,
+      homePossession: pHomePoss,
+      awayPossession: pAwayPoss,
+      homeShots: pHomeShots,
+      awayShots: pAwayShots,
+      homeOnTarget: pHomeOnTarget,
+      awayOnTarget: pAwayOnTarget,
+      homeXg: pHomeXg,
+      awayXg: pAwayXg,
+      homePasses: pHomePasses,
+      awayPasses: pAwayPasses,
+      homePassAccuracy,
+      awayPassAccuracy,
+      homeTactic: hTactic,
+      awayTactic: aTactic,
+      homeFormation: hForm,
+      awayFormation: aForm,
+      homeRedCard,
+      awayRedCard,
+      homeRedMinute,
+      awayRedMinute,
+      _simResult: pitchSim
+    };
+  }
+
   return {
     homeScore,
     awayScore,
@@ -3306,7 +3352,8 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
       playerSupportersDelta: homeClub.isPlayer ? homeSupportersDelta : awaySupportersDelta,
       specialContext: leagueSpecialCtx,
       homeScorers,
-      awayScorers
+      awayScorers,
+      _simResult: simResult._simResult || null
     };
     results.push(matchObj);
 
@@ -9415,6 +9462,8 @@ function buildMatchSummaryHtml(md) {
 function transitionToMatchSummary(isQuickResult = false) {
   if (matchLiveState.status === 'SUMMARY') return;
   clearMatchLiveTimers();
+  if (typeof stopSimPitchPlayback === 'function') stopSimPitchPlayback();
+  if (matchLiveState && matchLiveState.matchData && matchLiveState.matchData._simResult) { delete matchLiveState.matchData._simResult; }
   if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.unmount === 'function') {
     Stadium3DViewer.unmount();
   }
@@ -10187,6 +10236,7 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
             speed: 1.25,
             skipSpeed: 12.0,
             highlightMode: true,
+            simResult: (matchData && matchData._simResult) ? matchData._simResult : null,
             onComplete: (simResult) => {
               if (simResult && matchLiveState && matchLiveState.matchData) {
                 const md = matchLiveState.matchData;
@@ -10283,6 +10333,29 @@ function playSimPitchMatchOn3d(options = {}) {
     seed: options.seed != null ? options.seed : (Date.now() % 1000000),
     recordFrames: true
   });
+  if (simResult && typeof matchLiveState !== 'undefined' && matchLiveState && matchLiveState.matchData) {
+    const mdSync = matchLiveState.matchData;
+    if (typeof simResult.homeGoals === 'number') {
+      mdSync.homeGoals = simResult.homeGoals;
+      mdSync.homeScore = simResult.homeGoals;
+    }
+    if (typeof simResult.awayGoals === 'number') {
+      mdSync.awayGoals = simResult.awayGoals;
+      mdSync.awayScore = simResult.awayGoals;
+    }
+    if (typeof simResult.homeShots === 'number') mdSync.homeShots = Math.max(mdSync.homeScore || 0, simResult.homeShots);
+    if (typeof simResult.awayShots === 'number') mdSync.awayShots = Math.max(mdSync.awayScore || 0, simResult.awayShots);
+    if (typeof simResult.homeOnTarget === 'number') mdSync.homeOnTarget = Math.max(mdSync.homeScore || 0, Math.min(mdSync.homeShots || 0, simResult.homeOnTarget));
+    if (typeof simResult.awayOnTarget === 'number') mdSync.awayOnTarget = Math.max(mdSync.awayScore || 0, Math.min(mdSync.awayShots || 0, simResult.awayOnTarget));
+    if (typeof simResult.homePossession === 'number') {
+      mdSync.homePossession = clamp(simResult.homePossession, 22, 78);
+      mdSync.awayPossession = 100 - mdSync.homePossession;
+    }
+    if (typeof simResult.homeGoals === 'number' && typeof simResult.awayGoals === 'number') {
+      mdSync.score = `${simResult.homeGoals}-${simResult.awayGoals}`;
+      mdSync.result = simResult.homeGoals > simResult.awayGoals ? 'W' : (simResult.homeGoals < simResult.awayGoals ? 'L' : 'D');
+    }
+  }
   const appearanceMeta = {
     home: buildAppearanceMeta(matchLiveState && matchLiveState.homeBaseTokens),
     away: buildAppearanceMeta(matchLiveState && matchLiveState.awayBaseTokens)
@@ -10342,7 +10415,7 @@ function playSimPitchMatchOn3d(options = {}) {
       if (ev.type === 'goal' || ev.type === 'save' || ev.type === 'corner') {
         const centerSec = ev.t != null ? Math.max(0, Number(ev.t)) : Math.max(0, Number(ev.minute || 0) * 60);
         const pre = ev.type === 'goal' ? 10 : 6;
-        const post = ev.type === 'goal' ? 3 : 2;
+        const post = ev.type === 'goal' ? 3.2 : 2;
         rawWindows.push([Math.max(0, centerSec - pre), Math.min(totalSec, centerSec + post)]);
       }
     }
@@ -10516,6 +10589,13 @@ function playSimPitchMatchOn3d(options = {}) {
         if (scoreAwayEl && simResult.awayGoals != null) scoreAwayEl.textContent = String(simResult.awayGoals);
         emitSimFullTimeCommentary();
         stopSimPitchPlayback();
+        if (typeof matchLiveState !== 'undefined' && matchLiveState) {
+          matchLiveState.status = 'FULL_TIME';
+        }
+        const btnSkipEnd = typeof document !== 'undefined' ? document.getElementById('btn-match-skip-to-summary') : null;
+        const btnFooterEnd = typeof document !== 'undefined' ? document.getElementById('btn-match-to-summary-footer') : null;
+        if (btnSkipEnd) btnSkipEnd.classList.add('hidden');
+        if (btnFooterEnd) btnFooterEnd.classList.remove('hidden');
         if (typeof options.onComplete === 'function') options.onComplete(simResult);
         return;
       }
@@ -10538,6 +10618,13 @@ function playSimPitchMatchOn3d(options = {}) {
         if (scoreAwayEl && simResult.awayGoals != null) scoreAwayEl.textContent = String(simResult.awayGoals);
         emitSimFullTimeCommentary();
         stopSimPitchPlayback();
+        if (typeof matchLiveState !== 'undefined' && matchLiveState) {
+          matchLiveState.status = 'FULL_TIME';
+        }
+        const btnSkipEnd = typeof document !== 'undefined' ? document.getElementById('btn-match-skip-to-summary') : null;
+        const btnFooterEnd = typeof document !== 'undefined' ? document.getElementById('btn-match-to-summary-footer') : null;
+        if (btnSkipEnd) btnSkipEnd.classList.add('hidden');
+        if (btnFooterEnd) btnFooterEnd.classList.remove('hidden');
         if (typeof options.onComplete === 'function') options.onComplete(simResult);
         return;
       }
@@ -10574,7 +10661,7 @@ function playSimPitchMatchOn3d(options = {}) {
           if (scoreAwayEl) scoreAwayEl.textContent = String(aG);
           if (hG + aG > lastGoalCount) {
             lastGoalCount = hG + aG;
-            goalPauseRemaining = 2.4;
+            goalPauseRemaining = 0;
             showSimGoalBanner(lastGoalSide);
             if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.triggerMatchGoalFx === 'function') {
               const bx = (curFrame.ball && curFrame.ball[0] != null) ? (curFrame.ball[0] / pitchW) * 100 : (lastGoalSide === 'away' ? 0 : 100);

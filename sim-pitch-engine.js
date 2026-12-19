@@ -364,13 +364,69 @@
       return GOAL_Y_MAX - GOAL_Y_MIN;
     }
 
+    let goalCelebrationTicks = 0;
+    let pendingKickoffSide = null;
+    let goalScorerId = null;
+    let goalSpot = null;
+
     for (let tick = 0; tick < totalTicks; tick++) {
       const timeSec = tick * DT;
       const minute = Math.min(totalMinutes, Math.floor(timeSec / 60) + 1);
 
       if (!halfSwitched && timeSec >= (totalMinutes * 60) / 2) {
         halfSwitched = true;
+        goalCelebrationTicks = 0;
+        pendingKickoffSide = null;
+        goalScorerId = null;
+        goalSpot = null;
         resetKickoff(allPlayers, ball, 'away');
+      }
+
+      // ゴール余韻・祝福フェーズ（即キックオフへワープさせず2.4秒間ネット揺れ＆祝福を記録）
+      if (goalCelebrationTicks > 0) {
+        goalCelebrationTicks -= 1;
+        if (goalSpot) {
+          ball.x = goalSpot.x;
+          ball.y = goalSpot.y;
+          ball.z = 0;
+          ball.vx = 0;
+          ball.vy = 0;
+          ball.vz = 0;
+          ball.holderId = null;
+        }
+        const scorer = goalScorerId ? playerById.get(goalScorerId) : null;
+        const celebSide = scorer ? scorer.side : (pendingKickoffSide === 'home' ? 'away' : 'home');
+        const celebTargetX = scorer ? clamp(scorer.x + (celebSide === 'home' ? -6 : 6), 8, PITCH_W - 8) : (PITCH_W / 2);
+        const celebTargetY = scorer ? (scorer.y < PITCH_H / 2 ? 4 : PITCH_H - 4) : 6;
+        for (const p of allPlayers) {
+          if (scorer && p.id === scorer.id) {
+            movePlayerToward(p, celebTargetX, celebTargetY, 0.72);
+            p.act = 'celebrate';
+          } else if (p.side === celebSide && !p.isGk && scorer && dist2(p.x, p.y, scorer.x, scorer.y) < 28) {
+            movePlayerToward(p, scorer.x, scorer.y, 0.78);
+            p.act = 'celebrate';
+          } else {
+            p.vx *= 0.4;
+            p.vy *= 0.4;
+            p.act = 'idle';
+          }
+        }
+        if (recordFrames && (tick % cfg.recordFrameEvery === 0)) {
+          frames.push({
+            t: timeSec,
+            min: minute,
+            ball: [ball.x, ball.y, ball.z],
+            holderId: null,
+            p: allPlayers.map(p => [p.x, p.y, p.act])
+          });
+        }
+        if (goalCelebrationTicks === 0 && pendingKickoffSide) {
+          resetKickoff(allPlayers, ball, pendingKickoffSide);
+          pendingKickoffSide = null;
+          goalScorerId = null;
+          goalSpot = null;
+        }
+        continue;
       }
 
       // クールダウン更新
@@ -451,7 +507,31 @@
               x: ball.x,
               y: ball.y
             });
-            resetKickoff(allPlayers, ball, defendingSide);
+            goalCelebrationTicks = Math.max(1, Math.round(2.4 / DT));
+            pendingKickoffSide = defendingSide;
+            goalScorerId = ball.lastTouchId;
+            goalSpot = {
+              x: isRightGoal ? PITCH_W + 1.1 : -1.1,
+              y: clamp(ball.y, GOAL_Y_MIN + 0.5, GOAL_Y_MAX - 0.5)
+            };
+            ball.x = goalSpot.x;
+            ball.y = goalSpot.y;
+            ball.z = 0;
+            ball.vx = 0;
+            ball.vy = 0;
+            ball.vz = 0;
+            ball.holderId = null;
+            ball.inFlight = false;
+            ball.isShot = false;
+            if (recordFrames && (tick % cfg.recordFrameEvery === 0)) {
+              frames.push({
+                t: timeSec,
+                min: minute,
+                ball: [ball.x, ball.y, ball.z],
+                holderId: null,
+                p: allPlayers.map(p => [p.x, p.y, p.act])
+              });
+            }
             continue;
           }
         } else {
