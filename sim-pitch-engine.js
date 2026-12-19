@@ -178,8 +178,8 @@
     };
 
     const stats = {
-      home: { goals: 0, shots: 0, onTarget: 0, passes: 0, passCompleted: 0, possTicks: 0 },
-      away: { goals: 0, shots: 0, onTarget: 0, passes: 0, passCompleted: 0, possTicks: 0 }
+      home: { goals: 0, shots: 0, onTarget: 0, passes: 0, passCompleted: 0, clearances: 0, possTicks: 0 },
+      away: { goals: 0, shots: 0, onTarget: 0, passes: 0, passCompleted: 0, clearances: 0, possTicks: 0 }
     };
     const events = [];
     const frames = recordFrames ? [] : null;
@@ -312,11 +312,12 @@
       if (distOwnGoal < 26 && nearestOppD < 6.5 && rng() < (p.isGk ? 0.35 : 0.22)) {
         const clearX = isHome ? clamp(p.x + 38 + rng() * 18, 45, 78) : clamp(p.x - 38 - rng() * 18, 27, 60);
         const clearY = clamp(p.y + (rng() - 0.5) * 32, 6, PITCH_H - 6);
-        kickBallTo(p, clearX, clearY, 24 + rng() * 5, 1.8 + rng() * 1.0, 'pass');
+        stats[p.side].clearances += 1;
+        kickBallTo(p, clearX, clearY, 24 + rng() * 5, 1.8 + rng() * 1.0, 'clearance');
         return;
       }
 
-      const passTendency = p.isGk ? 0.14 : (nearestOppD < 4.2 ? 0.036 : 0.008);
+      const passTendency = p.isGk ? 0.14 : (nearestOppD < 4.2 ? 0.030 : 0.006);
       if (bestMate && rng() < passTendency) {
         const pd = dist2(p.x, p.y, bestMate.x, bestMate.y);
         const leadX = bestMate.x + bestMate.vx * 0.35;
@@ -454,7 +455,7 @@
             ball.vz = 0;
             ball.holderId = null;
             if (bestTaker) {
-              bestTaker.kickCooldown = 0.4;
+              bestTaker.kickCooldown = 0.9;
             }
             ball.lastTouchSide = cornerSide;
             ball.inFlight = false;
@@ -470,7 +471,7 @@
             ball.vz = 0;
             ball.holderId = null;
             if (gk) {
-              gk.kickCooldown = 0.4;
+              gk.kickCooldown = 0.9;
             }
             ball.lastTouchSide = defendingSide;
             ball.inFlight = false;
@@ -499,7 +500,7 @@
         ball.vz = 0;
         ball.holderId = null;
         if (bestThrower) {
-          bestThrower.kickCooldown = 0.4;
+          bestThrower.kickCooldown = 0.9;
         }
         ball.lastTouchSide = throwSide;
         ball.inFlight = false;
@@ -659,6 +660,8 @@
       homePassPct: stats.home.passes > 0 ? Math.round((stats.home.passCompleted / stats.home.passes) * 100) : 0,
       awayPasses: stats.away.passes,
       awayPassPct: stats.away.passes > 0 ? Math.round((stats.away.passCompleted / stats.away.passes) * 100) : 0,
+      homeClearances: stats.home.clearances,
+      awayClearances: stats.away.clearances,
       homeMeta: homePlayers.map(p => ({ id: p.id, idx: p.idx, name: p.name, role: p.role, isGk: p.isGk })),
       awayMeta: awayPlayers.map(p => ({ id: p.id, idx: p.idx, name: p.name, role: p.role, isGk: p.isGk })),
       events,
