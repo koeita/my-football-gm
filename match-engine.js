@@ -10315,7 +10315,7 @@ function playSimPitchMatchOn3d(options = {}) {
     ? SimPitchEngine.toViewerFrame(simResult, 0, options.cameraMode || 'ambient', appearanceMeta)
     : null;
   const commentaryEvents = allEvents
-    .filter(e => e.type === 'goal' || e.type === 'save' || e.type === 'corner')
+    .filter(e => e.type === 'goal' || e.type === 'save' || e.type === 'shot' || e.type === 'corner')
     .map((e, i) => ({ ev: e, sec: e.t != null ? Number(e.t) : Number(e.minute || 0) * 60, idx: i }))
     .sort((a, b) => a.sec - b.sec);
   let nextCommentaryIdx = 0;
@@ -10356,6 +10356,8 @@ function playSimPitchMatchOn3d(options = {}) {
         appendLiveCommentary(minLabel, `GOAL!! ${sideLabel} ${actor}がネットを揺らした！`, 'commentary-goal');
       } else if (e.type === 'save') {
         appendLiveCommentary(minLabel, `${sideLabel} GK ${actor}のナイスセーブ！`, '');
+      } else if (e.type === 'shot') {
+        appendLiveCommentary(minLabel, `${sideLabel} ${actor}がシュート！`, '');
       } else if (e.type === 'corner') {
         appendLiveCommentary(minLabel, `${sideLabel} コーナーキックを獲得。`, '');
       }
@@ -10372,7 +10374,7 @@ function playSimPitchMatchOn3d(options = {}) {
   };
   if (typeof matchLiveState !== 'undefined' && matchLiveState) {
     const simTimelineByMinute = {};
-    const prio = { goal: 3, save: 2, corner: 1 };
+    const prio = { goal: 4, save: 3, shot: 2, corner: 1 };
     for (const ev of allEvents) {
       const m = Math.max(1, Math.min(90, Number(ev.minute) || (Math.floor((Number(ev.t) || 0) / 60) + 1)));
       const prev = simTimelineByMinute[m];
