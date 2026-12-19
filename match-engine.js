@@ -5091,38 +5091,107 @@ function buildHighlightScript(ev, ctx = {}) {
   });
   cues.sort((a, b) => a.t - b.t);
 
-  // 全22選手のメタ情報＋反応遅延（0.15〜0.40s）を確定
-  const buildRosterMeta = (tokens, side) => (tokens || []).map((t, idx) => {
-    const p = t && t.player;
-    const rawName = p && p.name ? String(p.name).trim() : '';
-    const shortName = rawName.includes('・') ? rawName.split('・').pop() : (rawName.includes(' ') ? rawName.split(' ').pop() : rawName);
-    const role = t ? getPitchTokenRole(t) : 'CM';
-    const key = `${side}_${idx}`;
-    return {
-      side,
-      idx,
-      role,
-      isGk: Boolean(t && t.isGk),
-      sentOff: Boolean(t && t.sentOff),
-      number: p ? (p.squadNumber || idx + 1) : (idx + 1),
-      name: shortName,
-      baseX: t ? t.baseX : 50,
-      baseY: t ? t.baseY : 50,
-      reactionDelay: 0.15 + ((idx * 37 + (side === 'home' ? 11 : 23)) % 26) * 0.01,
-      track: trackMap[key] || null
-    };
-  });
+  const isSetPiece = pattern === 'corner' || pattern === 'freeKick' || pattern === 'penalty';
+  const seamlessFrom = (!isSetPiece && ctx && ctx.seamlessFrom) ? ctx.seamlessFrom : null;
+  let seamlessBlendSec = 0;
+
+  // 流れの中の決定機・ゴールは、直前の通常時間帯のボール・全22選手位置から暗転なしでシームレス接続
+  let tShotStartOut = tShotStart;
+  let tImpactOut = tImpact;
+  if (seamlessFrom && ballSegments.length > 0) {
+    const startBx = clamp(Number(seamlessFrom.ballX) || 50, 5, 95);
+    const startBy = clamp(Number(seamlessFrom.ballY) || 50, 6, 94);
+    const firstSeg = ballSegments[0];
+    const bridgeDist = Math.hypot(firstSeg.from[0] - startBx, firstSeg.from[1] - startBy);
+    const leadSec = clamp(0.45 + bridgeDist * 0.014, 0.55, 1.05);
+    seamlessBlendSec = leadSec;
+
+    ballSegments.forEach((seg) => {
+      seg.t0 += leadSec;
+      seg.t1 += leadSec;
+    });
+    Object.keys(trackMap).forEach((k) => {
+      trackMap[k].forEach((kf) => {
+        kf.t += leadSec;
+      });
+      const [sideKey, idxStr] = k.split('_');
+      const pIdx = Number(idxStr);
+      const posArr = sideKey === 'home' ? seamlessFrom.homePos : seamlessFrom.awayPos;
+      const startPos = Array.isArray(posArr) && posArr[pIdx] ? posArr[pIdx] : null;
+      if (startPos) {
+        trackMap[k].unshift({
+          t: 0,
+          x: clamp(Number(startPos.x) || 50, 3, 97),
+          y: clamp(Number(startPos.y) || 50, 5, 95),
+          act: 'jog'
+        });
+      }
+    });
+    cues.forEach((c) => {
+      c.t += leadSec;
+    });
+    tShotStartOut += leadSec;
+    tImpactOut += leadSec;
+    durationSec += leadSec;
+
+    const bridgeType = bridgeDist > 26 ? 'lob' : (bridgeDist > 8 ? 'ground_pass' : 'dribble');
+    ballSegments.unshift({
+      t0: 0,
+      t1: leadSec,
+      type: bridgeType,
+      from: [startBx, startBy],
+      to: [firstSeg.from[0], firstSeg.from[1]],
+      peakZ: bridgeType === 'lob' ? 0.85 : 0,
+      holder: bridgeType === 'dribble' ? (firstSeg.holder || firstSeg.passer || null) : null,
+      passer: null,
+      receiver: firstSeg.holder || firstSeg.passer || null,
+      showTrail: false,
+      trailColor: '#ffffff',
+      isGoal: false,
+      isShot: false
+    });
+  }
+
+  // 全22選手のメタ情報＋反応遅延（0.15〜0.40s）＋シームレス開始位置を確定
+  const buildRosterMeta = (tokens, side) => {
+    const posArr = seamlessFrom ? (side === 'home' ? seamlessFrom.homePos : seamlessFrom.awayPos) : null;
+    return (tokens || []).map((t, idx) => {
+      const p = t && t.player;
+      const rawName = p && p.name ? String(p.name).trim() : '';
+      const shortName = rawName.includes('・') ? rawName.split('・').pop() : (rawName.includes(' ') ? rawName.split(' ').pop() : rawName);
+      const role = t ? getPitchTokenRole(t) : 'CM';
+      const key = `${side}_${idx}`;
+      const sp = Array.isArray(posArr) && posArr[idx] ? posArr[idx] : null;
+      return {
+        side,
+        idx,
+        role,
+        isGk: Boolean(t && t.isGk),
+        sentOff: Boolean(t && t.sentOff),
+        number: p ? (p.squadNumber || idx + 1) : (idx + 1),
+        name: shortName,
+        baseX: t ? t.baseX : 50,
+        baseY: t ? t.baseY : 50,
+        startX: sp ? clamp(Number(sp.x) || 50, 3, 97) : null,
+        startY: sp ? clamp(Number(sp.y) || 50, 5, 95) : null,
+        reactionDelay: 0.15 + ((idx * 37 + (side === 'home' ? 11 : 23)) % 26) * 0.01,
+        track: trackMap[key] || null
+      };
+    });
+  };
 
   return {
     id: `min_${minute}_${outcome}`,
     minute,
     outcome,
     pattern,
+    isSetPiece,
+    seamlessBlendSec,
     atkSide,
     defSide,
     goalColor,
-    tShotStart,
-    tImpact,
+    tShotStart: tShotStartOut,
+    tImpact: tImpactOut,
     durationSec,
     ballSegments,
     cues,
@@ -5314,10 +5383,21 @@ function evaluateHighlightScriptAt(script, rawT) {
 
         const curP = computeRestPos(dBall);
         const oldP = computeRestPos(prevBall);
-        x = curP.rx;
-        y = curP.ry;
-        vx = (curP.rx - oldP.rx) / 0.12;
-        vy = (curP.ry - oldP.ry) / 0.12;
+        const blendSec = Number(script.seamlessBlendSec) || 0;
+        if (blendSec > 0 && t < blendSec && typeof m.startX === 'number' && typeof m.startY === 'number') {
+          const bu = clamp(t / blendSec, 0, 1);
+          const bs = bu * bu * (3 - 2 * bu);
+          const bds = (6 * bu * (1 - bu)) / blendSec;
+          x = m.startX + (curP.rx - m.startX) * bs;
+          y = m.startY + (curP.ry - m.startY) * bs;
+          vx = (curP.rx - m.startX) * bds + ((curP.rx - oldP.rx) / 0.12) * bs;
+          vy = (curP.ry - m.startY) * bds + ((curP.ry - oldP.ry) / 0.12) * bs;
+        } else {
+          x = curP.rx;
+          y = curP.ry;
+          vx = (curP.rx - oldP.rx) / 0.12;
+          vy = (curP.ry - oldP.ry) / 0.12;
+        }
         act = Math.hypot(vx, vy) > 1.2 ? 'jog' : 'idle';
       }
 
@@ -5539,9 +5619,31 @@ function animateAmbientPitchStep(min, stepDurMs) {
   const bIdx = clamp(Math.floor((Math.max(1, min) - 1) / 5), 0, Math.max(0, buckets.length - 1));
   const momVal = buckets[bIdx] && typeof buckets[bIdx].value === 'number' ? buckets[bIdx].value : 0;
 
-  // 1. 保持チームを4〜7分単位で固定（毎分コロコロ攻守を変えない）
+  // 0. 1〜3分先にハイライトがあるか先読みし、通常時間帯のうちから攻撃側へ保持＆前進を繋げる
+  const isHighSpeedNow = (matchLiveState.speed || 1) >= 4;
+  const hlSetNow = matchLiveState.highlightMinuteSet;
+  const tlMap = matchLiveState.timelineByMinute || {};
+  let upcomingHl = null;
+  let upcomingDistMin = 0;
+  for (let dm = 1; dm <= 3; dm++) {
+    const cand = tlMap[min + dm];
+    if (cand && (cand.type === 'goal' || (!isHighSpeedNow && (cand.type === 'save' || cand.type === 'shot') && hlSetNow && hlSetNow.has(min + dm)))) {
+      upcomingHl = cand;
+      upcomingDistMin = dm;
+      break;
+    }
+  }
+
+  // 1. 保持チームを5〜8分単位で固定（ハイライト接近時は攻撃側へ自然に切り替え）
   let possChanged = false;
-  if (!matchLiveState.ambientPossSide || (matchLiveState.ambientPossRemain || 0) <= 0) {
+  if (upcomingHl && upcomingHl.side) {
+    if (matchLiveState.ambientPossSide !== upcomingHl.side) {
+      possChanged = Boolean(matchLiveState.ambientPossSide);
+      matchLiveState.ambientPossSide = upcomingHl.side;
+      matchLiveState.ambientPossRemain = upcomingDistMin + 2;
+      matchLiveState.ambientPassCooldown = 0;
+    }
+  } else if (!matchLiveState.ambientPossSide || (matchLiveState.ambientPossRemain || 0) <= 0) {
     const homeProb = clamp(homePoss + momVal * 0.8, 22, 78);
     const nextSide = Math.random() * 100 < homeProb ? 'home' : 'away';
     possChanged = Boolean(matchLiveState.ambientPossSide && nextSide !== matchLiveState.ambientPossSide);
@@ -5581,6 +5683,9 @@ function animateAmbientPitchStep(min, stepDurMs) {
   const buildUpPool = atkTokens.filter(t => {
     if (t.isGk) return false;
     const r = getPitchTokenRole(t);
+    if (upcomingHl) {
+      return r === 'DM' || r === 'CM' || r === 'AM' || r === 'SB' || r === 'WG';
+    }
     return r === 'CB' || r === 'SB' || r === 'DM' || r === 'CM' || r === 'AM';
   });
   const pool = buildUpPool.length >= 2 ? buildUpPool : atkTokens.filter(t => !t.isGk);
@@ -5589,23 +5694,40 @@ function animateAmbientPitchStep(min, stepDurMs) {
     const prevId = holder && holder.player ? holder.player.id : null;
     let cands = pool.filter(t => !(t.player && prevId && t.player.id === prevId));
     if (cands.length === 0) cands = pool;
-    // 現在ボールに近い味方（2〜3人）からランダムに選択してゆったり回す
-    cands = cands.slice().sort((a, b) =>
-      Math.hypot((a.curX ?? a.baseX) - prevBallX, (a.curY ?? a.baseY) - prevBallY)
-      - Math.hypot((b.curX ?? b.baseX) - prevBallX, (b.curY ?? b.baseY) - prevBallY)
-    );
-    const pickTop = Math.min(3, cands.length);
-    holder = cands[randInt(0, Math.max(0, pickTop - 1))];
-    matchLiveState.ambientHolderId = holder && holder.player ? holder.player.id : null;
-    matchLiveState.ambientPassCooldown = randInt(2, 3);
+    if (upcomingHl) {
+      // ハイライト接近時は相手陣内の起点エリアへ前進する味方を優先
+      const goalDepth = upcomingDistMin === 1 ? 72 : (upcomingDistMin === 2 ? 64 : 58);
+      const aimX = isHomeAtk ? goalDepth : (100 - goalDepth);
+      cands = cands.slice().sort((a, b) => {
+        const da = Math.hypot((a.curX ?? a.baseX) - prevBallX, (a.curY ?? a.baseY) - prevBallY) * 0.45
+          + Math.abs((a.curX ?? a.baseX) - aimX) * 0.85;
+        const db = Math.hypot((b.curX ?? b.baseX) - prevBallX, (b.curY ?? b.baseY) - prevBallY) * 0.45
+          + Math.abs((b.curX ?? b.baseX) - aimX) * 0.85;
+        return da - db;
+      });
+      holder = cands[0];
+      matchLiveState.ambientHolderId = holder && holder.player ? holder.player.id : null;
+      matchLiveState.ambientPassCooldown = 1;
+    } else {
+      // 通常時は現在ボールに近い味方（2〜3人）から選んでゆったり回す
+      cands = cands.slice().sort((a, b) =>
+        Math.hypot((a.curX ?? a.baseX) - prevBallX, (a.curY ?? a.baseY) - prevBallY)
+        - Math.hypot((b.curX ?? b.baseX) - prevBallX, (b.curY ?? b.baseY) - prevBallY)
+      );
+      const pickTop = Math.min(3, cands.length);
+      holder = cands[randInt(0, Math.max(0, pickTop - 1))];
+      matchLiveState.ambientHolderId = holder && holder.player ? holder.player.id : null;
+      matchLiveState.ambientPassCooldown = randInt(2, 3);
+    }
   }
 
   const targetBallX = holder ? (holder.curX ?? holder.baseX) : 50;
   const targetBallY = holder ? (holder.curY ?? holder.baseY) : 50;
 
-  // 3. チーム全体の穏やかなスライド（保持位置に合わせて陣形を維持）
+  // 3. チーム全体の穏やかなスライド（ハイライト接近時は徐々に押し上げて前兆を作る）
   const wave = Math.sin(min * 0.35) * 3.5;
-  const centerX = clamp(targetBallX + wave * (isHomeAtk ? 1 : -1), 30, 70);
+  const approachPush = upcomingHl ? (4 - upcomingDistMin) * 4.5 : 0;
+  const centerX = clamp(targetBallX + (wave + approachPush) * (isHomeAtk ? 1 : -1), 24, 76);
   const ratio = (centerX - 50) / 50;
 
   const shiftSide = (tokens, isHomeTeam) => {
@@ -5616,8 +5738,10 @@ function animateAmbientPitchStep(min, stepDurMs) {
       } else {
         const role = getPitchTokenRole(t);
         const shiftFactor = role === 'CB' ? 0.30 : (role === 'DM' || role === 'SB' ? 0.42 : 0.52);
-        const basePush = (isHomeTeam === isHomeAtk) ? (isHomeTeam ? 4 : -4) : (isHomeTeam ? -3 : 3);
-        t.curX = clamp(t.baseX + ratio * 18 * shiftFactor + basePush, 12, 88);
+        const basePush = (isHomeTeam === isHomeAtk)
+          ? (isHomeTeam ? (4 + approachPush * 0.55) : -(4 + approachPush * 0.55))
+          : (isHomeTeam ? -(3 + approachPush * 0.40) : (3 + approachPush * 0.40));
+        t.curX = clamp(t.baseX + ratio * 18 * shiftFactor + basePush, 10, 90);
         t.curY = clamp(50 + (t.baseY - 50) * 0.88 + (targetBallY - 50) * 0.18, 10, 90);
       }
     });
@@ -5726,11 +5850,25 @@ function playHighlightScriptPlayer(ev, onComplete) {
     return;
   }
 
+  const seamlessFrom = {
+    ballX: typeof matchLiveState.lastBallX === 'number' ? matchLiveState.lastBallX : 50,
+    ballY: typeof matchLiveState.lastBallY === 'number' ? matchLiveState.lastBallY : 50,
+    homePos: (matchLiveState.homeBaseTokens || []).map(t => ({
+      x: t ? (t.curX ?? t.baseX) : 50,
+      y: t ? (t.curY ?? t.baseY) : 50
+    })),
+    awayPos: (matchLiveState.awayBaseTokens || []).map(t => ({
+      x: t ? (t.curX ?? t.baseX) : 50,
+      y: t ? (t.curY ?? t.baseY) : 50
+    }))
+  };
+
   const script = buildHighlightScript(ev, {
     homeTokens: matchLiveState.homeBaseTokens,
     awayTokens: matchLiveState.awayBaseTokens,
     homeClub: matchLiveState.matchData && matchLiveState.matchData.homeClub,
-    awayClub: matchLiveState.matchData && matchLiveState.matchData.awayClub
+    awayClub: matchLiveState.matchData && matchLiveState.matchData.awayClub,
+    seamlessFrom
   });
 
   matchLiveState.highlightActive = true;
@@ -5917,7 +6055,12 @@ function playHighlightScriptPlayer(ev, onComplete) {
           if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.clearMatchScriptMode === 'function') {
             Stadium3DViewer.clearMatchScriptMode('ambient');
           }
-          animateAmbientPitchStep(matchLiveState.minute, 380);
+          // セーブ・枠外後は守備側リスタート（GK/DF保持）へ自然に引き継ぐ
+          matchLiveState.ambientPossSide = ev.side === 'home' ? 'away' : 'home';
+          matchLiveState.ambientPossRemain = randInt(4, 7);
+          matchLiveState.ambientHolderId = null;
+          matchLiveState.ambientPassCooldown = 1;
+          animateAmbientPitchStep(matchLiveState.minute, 520);
         },
         () => {
           if (typeof onComplete === 'function') onComplete();
@@ -5929,18 +6072,24 @@ function playHighlightScriptPlayer(ev, onComplete) {
     matchLiveState.highlightRafId = requestAnimationFrame(stepRaf);
   };
 
-  // 短フェード（0.25秒）を挟んでシーン開始位置へ切り替え、ワープ感を完全に消す
-  triggerMatchSceneFade(
-    () => {
-      if (!matchLiveState.highlightActive || matchLiveState.highlightScript !== script) return;
-      renderFrameAt(0);
-    },
-    () => {
-      if (!matchLiveState.highlightActive || matchLiveState.highlightScript !== script) return;
-      lastTs = 0;
-      matchLiveState.highlightRafId = requestAnimationFrame(stepRaf);
-    }
-  );
+  // セットプレー（CK/FK/PK）のみ短フェードで切り替え、流れの中の決定機は暗転なしでシームレス突入
+  if (script.isSetPiece) {
+    triggerMatchSceneFade(
+      () => {
+        if (!matchLiveState.highlightActive || matchLiveState.highlightScript !== script) return;
+        renderFrameAt(0);
+      },
+      () => {
+        if (!matchLiveState.highlightActive || matchLiveState.highlightScript !== script) return;
+        lastTs = 0;
+        matchLiveState.highlightRafId = requestAnimationFrame(stepRaf);
+      }
+    );
+  } else {
+    renderFrameAt(0);
+    lastTs = 0;
+    matchLiveState.highlightRafId = requestAnimationFrame(stepRaf);
+  }
 }
 
 /**
