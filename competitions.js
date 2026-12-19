@@ -860,9 +860,11 @@ function simQuickMatch(homeClub, awayClub, compCategory = 'league', isKnockout =
   const isPlayerInvolvedQuick = Boolean((homeClub && homeClub.isPlayer) || (awayClub && awayClub.isPlayer));
   const isFastFwd = typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason;
   if (isPlayerInvolvedQuick && typeof SimPitchEngine !== 'undefined' && SimPitchEngine && typeof SimPitchEngine.simulateMatch === 'function') {
+    const hTacQuick = typeof normalizeTacticKey === 'function' ? normalizeTacticKey(homeClub && homeClub.tactic) : ((homeClub && homeClub.tactic) || 'possession');
+    const aTacQuick = typeof normalizeTacticKey === 'function' ? normalizeTacticKey(awayClub && awayClub.tactic) : ((awayClub && awayClub.tactic) || 'possession');
     const pitchSim = SimPitchEngine.simulateMatch(
-      { ovr: Math.round(hp) },
-      { ovr: Math.round(ap) },
+      { ovr: Math.round(hp), tactic: hTacQuick },
+      { ovr: Math.round(ap), tactic: aTacQuick },
       { minutes: 90, seed: (Date.now() ^ Math.floor(Math.random() * 1000000)) >>> 0, recordFrames: !isFastFwd }
     );
     return {

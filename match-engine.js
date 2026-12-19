@@ -2445,8 +2445,8 @@ function simulateMatch(homeClub, awayClub) {
   const isPlayerInvolvedSim = Boolean((homeClub && homeClub.isPlayer) || (awayClub && awayClub.isPlayer));
   if (isPlayerInvolvedSim && typeof SimPitchEngine !== 'undefined' && SimPitchEngine && typeof SimPitchEngine.simulateMatch === 'function') {
     const pitchSim = SimPitchEngine.simulateMatch(
-      { ovr: Math.round(homeStats.avgEffOvr || 72) },
-      { ovr: Math.round(awayStats.avgEffOvr || 72) },
+      { ovr: Math.round(homeStats.avgEffOvr || 72), tactic: hTactic },
+      { ovr: Math.round(awayStats.avgEffOvr || 72), tactic: aTactic },
       { minutes: 90, seed: (Date.now() ^ Math.floor(Math.random() * 1000000)) >>> 0, recordFrames: true }
     );
     const pHomeScore = pitchSim.homeGoals;
@@ -10394,8 +10394,11 @@ function playSimPitchMatchOn3d(options = {}) {
     };
   });
 
-  const homeTeam = options.homeTeam || { ovr: 75 };
-  const awayTeam = options.awayTeam || { ovr: 75 };
+  const mdTac = (typeof matchLiveState !== 'undefined' && matchLiveState && matchLiveState.matchData) ? matchLiveState.matchData : null;
+  const hFallbackTac = (mdTac && (mdTac.homeTactic || (mdTac.homeClub && mdTac.homeClub.tactic))) || 'possession';
+  const aFallbackTac = (mdTac && (mdTac.awayTactic || (mdTac.awayClub && mdTac.awayClub.tactic))) || 'possession';
+  const homeTeam = options.homeTeam || { ovr: 75, tactic: hFallbackTac };
+  const awayTeam = options.awayTeam || { ovr: 75, tactic: aFallbackTac };
   const simResult = options.simResult || SimPitchEngine.simulateMatch(homeTeam, awayTeam, {
     minutes: Number(options.minutes) || 90,
     seed: options.seed != null ? options.seed : (Date.now() % 1000000),
