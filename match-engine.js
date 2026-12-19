@@ -10281,14 +10281,14 @@ function playSimPitchMatchOn3d(options = {}) {
   const allEvents = Array.isArray(simResult.events) ? simResult.events : [];
   const goalEvents = allEvents.filter(e => e.type === 'goal');
 
-  // ハイライト区間（決定機・ゴール・セーブ・CKの前後）を構築
+  // ハイライト区間（決定機・ゴール・セーブ・CKの前後）を正確な秒数(ev.t)基準で構築
   const highlightWindows = [];
   if (highlightMode) {
     for (const ev of allEvents) {
       if (ev.type === 'goal' || ev.type === 'save' || ev.type === 'corner') {
-        const centerSec = Math.max(0, Number(ev.minute || 0) * 60);
-        const pre = ev.type === 'goal' ? 12 : 8;
-        const post = ev.type === 'goal' ? 4 : 3;
+        const centerSec = ev.t != null ? Math.max(0, Number(ev.t)) : Math.max(0, Number(ev.minute || 0) * 60);
+        const pre = ev.type === 'goal' ? 10 : 6;
+        const post = ev.type === 'goal' ? 3 : 2;
         highlightWindows.push([Math.max(0, centerSec - pre), Math.min(totalSec, centerSec + post)]);
       }
     }
@@ -10303,11 +10303,14 @@ function playSimPitchMatchOn3d(options = {}) {
   const showSimGoalBanner = (side) => {
     if (!goalBannerEl) return;
     goalBannerEl.textContent = side === 'home' ? 'GOAL! HOME' : 'GOAL! AWAY';
+    goalBannerEl.style.background = 'rgba(15, 23, 42, 0.78)';
+    goalBannerEl.style.backdropFilter = 'none';
+    goalBannerEl.style.pointerEvents = 'none';
     goalBannerEl.classList.remove('hidden');
     if (goalBannerTimer) clearTimeout(goalBannerTimer);
     goalBannerTimer = setTimeout(() => {
       if (goalBannerEl) goalBannerEl.classList.add('hidden');
-    }, 2000);
+    }, 1800);
   };
 
   const step = (ts) => {
@@ -10340,7 +10343,8 @@ function playSimPitchMatchOn3d(options = {}) {
           let aG = 0;
           let lastGoalSide = null;
           for (const ev of goalEvents) {
-            if (ev.minute <= curFrame.min) {
+            const evSec = ev.t != null ? Number(ev.t) : Number(ev.minute || 0) * 60;
+            if (evSec <= (curFrame.t || 0)) {
               if (ev.side === 'home') hG++; else aG++;
               lastGoalSide = ev.side;
             }
