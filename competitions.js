@@ -857,6 +857,21 @@ function simQuickMatch(homeClub, awayClub, compCategory = 'league', isKnockout =
   homeExp = Math.max(0.2, Math.min(4.5, homeExp));
   awayExp = Math.max(0.2, Math.min(4.0, awayExp));
 
+  const isPlayerInvolvedQuick = Boolean((homeClub && homeClub.isPlayer) || (awayClub && awayClub.isPlayer));
+  const isFastFwd = typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason;
+  if (isPlayerInvolvedQuick && typeof SimPitchEngine !== 'undefined' && SimPitchEngine && typeof SimPitchEngine.simulateMatch === 'function') {
+    const pitchSim = SimPitchEngine.simulateMatch(
+      { ovr: Math.round(hp) },
+      { ovr: Math.round(ap) },
+      { minutes: 90, seed: (Date.now() ^ Math.floor(Math.random() * 1000000)) >>> 0, recordFrames: !isFastFwd }
+    );
+    return {
+      homeScore: pitchSim.homeGoals,
+      awayScore: pitchSim.awayGoals,
+      _simResult: isFastFwd ? null : pitchSim
+    };
+  }
+
   const homeScore = genPoissonGoals(homeExp, 8);
   const awayScore = genPoissonGoals(awayExp, 8);
   return { homeScore, awayScore };
@@ -902,7 +917,8 @@ function simKnockoutMatch(homeClub, awayClub, compCategory = 'domesticCup', opti
       totalHome: homeScore,
       totalAway: awayScore,
       winnerId: null,
-      winnerClub: null
+      winnerClub: null,
+      _simResult: result._simResult || null
     };
   }
 
@@ -954,7 +970,8 @@ function simKnockoutMatch(homeClub, awayClub, compCategory = 'domesticCup', opti
     totalHome,
     totalAway,
     winnerId: winner ? winner.id : null,
-    winnerClub: winner
+    winnerClub: winner,
+    _simResult: result._simResult || null
   };
 }
 

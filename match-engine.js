@@ -456,21 +456,34 @@ function generateScorersForQuickMatch(homeClub, awayClub, homeScore, awayScore, 
     return selectWeightedMatchAssister(pool, scorer, club && club.tactic);
   };
 
-  const buildSideQuickScorers = (starters, subs, totalScore, club, ftScore = null) => {
+  const simResOpt = options.simResult || null;
+  const buildSideQuickScorers = (starters, subs, totalScore, club, ftScore = null, sideKey = 'home') => {
     const list = [];
     const regLimit = (ftScore != null && ftScore >= 0) ? Math.min(totalScore, ftScore) : totalScore;
+    const simGoalEvs = (simResOpt && Array.isArray(simResOpt.events))
+      ? simResOpt.events.filter(ev => ev && ev.type === 'goal' && ev.side === sideKey)
+      : [];
+    const simMeta = simResOpt ? (sideKey === 'away' ? simResOpt.awayMeta : simResOpt.homeMeta) : null;
     for (let i = 0; i < totalScore; i++) {
       const isEtGoal = (ftScore != null && i >= regLimit);
+      const simEv = (!isEtGoal && simGoalEvs[i]) ? simGoalEvs[i] : null;
       const goalBins = (typeof MATCH_PATTERN_MODEL !== 'undefined' && MATCH_PATTERN_MODEL && MATCH_PATTERN_MODEL.goalMinuteBins5)
         ? MATCH_PATTERN_MODEL.goalMinuteBins5
         : null;
       const minute = isEtGoal
         ? randInt(91, 120)
-        : sampleMinuteFrom5MinBins(goalBins, 2, 89);
+        : (simEv
+          ? Math.max(1, Math.min(90, Number(simEv.minute) || (Math.floor((Number(simEv.t) || 0) / 60) + 1)))
+          : sampleMinuteFrom5MinBins(goalBins, 2, 89));
       const activePool = (minute >= 65 && Array.isArray(subs) && subs.length > 0)
         ? [...starters.slice(0, Math.max(6, 11 - subs.length)), ...subs]
         : starters;
-      const p = pickScorer(activePool, club);
+      let p = null;
+      if (simEv && Array.isArray(simMeta) && simEv.actorId != null) {
+        const mIdx = simMeta.findIndex(m => m && m.id === simEv.actorId);
+        if (mIdx >= 0 && starters[mIdx]) p = starters[mIdx];
+      }
+      if (!p) p = pickScorer(activePool, club);
       const gMeta = pickWeightedGoalType(club && club.tactic, p);
       const assister = gMeta.noAssist ? null : pickAssister(activePool, p, club);
       if (recordOfficial) {
@@ -503,8 +516,8 @@ function generateScorersForQuickMatch(homeClub, awayClub, homeScore, awayScore, 
 
   const ftH = (options.ftHomeScore != null) ? options.ftHomeScore : null;
   const ftA = (options.ftAwayScore != null) ? options.ftAwayScore : null;
-  const homeScorers = buildSideQuickScorers(homeStarters, homeSubs, homeScore, homeClub, ftH);
-  const awayScorers = buildSideQuickScorers(awayStarters, awaySubs, awayScore, awayClub, ftA);
+  const homeScorers = buildSideQuickScorers(homeStarters, homeSubs, homeScore, homeClub, ftH, 'home');
+  const awayScorers = buildSideQuickScorers(awayStarters, awaySubs, awayScore, awayClub, ftA, 'away');
   return { homeScorers, awayScorers };
 }
 
@@ -631,7 +644,8 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
     homeSubs,
     awaySubs,
     ftHomeScore: options.ftHomeScore != null ? options.ftHomeScore : null,
-    ftAwayScore: options.ftAwayScore != null ? options.ftAwayScore : null
+    ftAwayScore: options.ftAwayScore != null ? options.ftAwayScore : null,
+    simResult: options.simResult || null
   });
   const ratingRes = calculateAndAssignMatchRatings(
     homeClub, awayClub,
@@ -853,7 +867,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       matchAwayClub,
       homeScore,
       awayScore,
-      { recordOfficial: false, applyTraining: true }
+      { recordOfficial: false, applyTraining: true, simResult: simRes._simResult || null }
     );
     const homeScorers = cupRatings.homeScorers;
     const awayScorers = cupRatings.awayScorers;
@@ -990,10 +1004,12 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       homeScorers,
       awayScorers,
       prizeText: `+${formatMoney(totalPreseasonIncome)}`,
-      fanGainText: `${totalPreFanGain >= 0 ? '+' : ''}${totalPreFanGain.toLocaleString()}人`
+      fanGainText: `${totalPreFanGain >= 0 ? '+' : ''}${totalPreFanGain.toLocaleString()}人`,
+      _simResult: simRes._simResult || null
     };
     currentDay.matchResult = {
       ...matchData,
+      _simResult: null,
       isHome,
       oppClub,
       title: `WCT ${myMatch.roundName}`,
@@ -1083,7 +1099,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       isHome ? oppClub : playerClub,
       homeScore,
       awayScore,
-      { recordOfficial: true, applyTraining: true }
+      { recordOfficial: true, applyTraining: true, simResult: simRes._simResult || null }
     );
     const homeScorers = cupRatings.homeScorers;
     const awayScorers = cupRatings.awayScorers;
@@ -1145,13 +1161,15 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       playerSupportersDelta: euroFin.playerSupportersDelta,
       specialContext: sfEuro,
       homeScorers,
-      awayScorers
+      awayScorers,
+      _simResult: simRes._simResult || null
     };
 
     currentDay.played = true;
     if (typeof generateCupMatchNews === 'function') {
       currentDay.matchResult = {
         ...matchData,
+        _simResult: null,
         isHome,
         oppClub,
         title: matchData.compTitle,
@@ -1312,7 +1330,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       matchAwayClub,
       homeScore,
       awayScore,
-      { recordOfficial: true, applyTraining: true, ftHomeScore: simRes.ftHomeScore, ftAwayScore: simRes.ftAwayScore, isExtraTime: simRes.isExtraTime }
+      { recordOfficial: true, applyTraining: true, ftHomeScore: simRes.ftHomeScore, ftAwayScore: simRes.ftAwayScore, isExtraTime: simRes.isExtraTime, simResult: simRes._simResult || null }
     );
     const homeScorers = poRatings.homeScorers;
     const awayScorers = poRatings.awayScorers;
@@ -1403,13 +1421,15 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       playerSupportersDelta: poFin.playerSupportersDelta,
       specialContext: sfPo,
       homeScorers,
-      awayScorers
+      awayScorers,
+      _simResult: simRes._simResult || null
     };
 
     currentDay.played = true;
     if (typeof generateCupMatchNews === 'function') {
       currentDay.matchResult = {
         ...matchData,
+        _simResult: null,
         isHome,
         oppClub,
         title: matchData.compTitle,
@@ -1560,7 +1580,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     matchAwayClub,
     homeScore,
     awayScore,
-    { recordOfficial: true, applyTraining: true, ftHomeScore: simRes.ftHomeScore, ftAwayScore: simRes.ftAwayScore, isExtraTime: simRes.isExtraTime }
+    { recordOfficial: true, applyTraining: true, ftHomeScore: simRes.ftHomeScore, ftAwayScore: simRes.ftAwayScore, isExtraTime: simRes.isExtraTime, simResult: simRes._simResult || null }
   );
   const homeScorers = cupFinalRatings.homeScorers;
   const awayScorers = cupFinalRatings.awayScorers;
@@ -1698,11 +1718,13 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     playerSupportersDelta: koFin.playerSupportersDelta,
     specialContext: sfKo,
     homeScorers,
-    awayScorers
+    awayScorers,
+    _simResult: simRes._simResult || null
   };
 
   currentDay.matchResult = {
     ...matchData,
+    _simResult: null,
     isHome,
     oppClub,
     title: matchData.compTitle,
@@ -2785,8 +2807,12 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
     }
   });
 
-  const homeStarters = homeClub.players.filter(p => p.isStarter && !p.isRetired);
-  const awayStarters = awayClub.players.filter(p => p.isStarter && !p.isRetired);
+  const homeStarters = (typeof ensureClubStartersForMatch === 'function')
+    ? ensureClubStartersForMatch(homeClub)
+    : homeClub.players.filter(p => p.isStarter && !p.isRetired);
+  const awayStarters = (typeof ensureClubStartersForMatch === 'function')
+    ? ensureClubStartersForMatch(awayClub)
+    : awayClub.players.filter(p => p.isStarter && !p.isRetired);
   const homeBenchLimit = typeof getEffectiveBenchLimit === 'function' ? getEffectiveBenchLimit(homeClub) : 9;
   const awayBenchLimit = typeof getEffectiveBenchLimit === 'function' ? getEffectiveBenchLimit(awayClub) : 9;
   const isBenchPlayerInjured = (p) => (typeof isPlayerInjured === 'function' ? isPlayerInjured(p) : Boolean(p && ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0)));
@@ -10271,17 +10297,19 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
             onComplete: (simResult) => {
               if (simResult && matchLiveState && matchLiveState.matchData) {
                 const md = matchLiveState.matchData;
-                if (typeof simResult.homeGoals === 'number') {
-                  md.homeGoals = simResult.homeGoals;
-                  md.homeScore = simResult.homeGoals;
-                }
-                if (typeof simResult.awayGoals === 'number') {
-                  md.awayGoals = simResult.awayGoals;
-                  md.awayScore = simResult.awayGoals;
-                }
-                if (typeof simResult.homeGoals === 'number' && typeof simResult.awayGoals === 'number') {
-                  md.score = `${simResult.homeGoals}-${simResult.awayGoals}`;
-                  md.result = simResult.homeGoals > simResult.awayGoals ? 'W' : (simResult.homeGoals < simResult.awayGoals ? 'L' : 'D');
+                if (!md.isExtraTime) {
+                  if (typeof simResult.homeGoals === 'number') {
+                    md.homeGoals = simResult.homeGoals;
+                    md.homeScore = simResult.homeGoals;
+                  }
+                  if (typeof simResult.awayGoals === 'number') {
+                    md.awayGoals = simResult.awayGoals;
+                    md.awayScore = simResult.awayGoals;
+                  }
+                  if (typeof simResult.homeGoals === 'number' && typeof simResult.awayGoals === 'number') {
+                    md.score = `${simResult.homeGoals}-${simResult.awayGoals}`;
+                    md.result = simResult.homeGoals > simResult.awayGoals ? 'W' : (simResult.homeGoals < simResult.awayGoals ? 'L' : 'D');
+                  }
                 }
               }
             }
@@ -10317,6 +10345,13 @@ function stopSimPitchPlayback() {
   if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.clearMatchScriptMode === 'function') {
     Stadium3DViewer.clearMatchScriptMode('ambient');
   }
+  // ジャンプピル・フェード状態を確実にリセット
+  if (typeof document !== 'undefined') {
+    const pill = document.getElementById('sim-jump-pill');
+    if (pill) pill.style.opacity = '0';
+    const wrap = document.getElementById('match-pitch-3d-wrap') || document.getElementById('match-pitch-stage');
+    if (wrap) wrap.style.opacity = '1';
+  }
   // SIM再生終了・停止時に旧エンジンのタイマーを自動再開しない（スコア・時計の上書き防止）
   _simPitchWasTimerRunning = false;
   _simPitchHalftimeResumeFn = null;
@@ -10327,10 +10362,7 @@ function playSimPitchMatchOn3d(options = {}) {
     console.warn('SimPitchEngine is not loaded.');
     return null;
   }
-  if (typeof Stadium3DViewer === 'undefined' || !Stadium3DViewer || typeof Stadium3DViewer.applyMatchScriptFrame !== 'function') {
-    console.warn('Stadium3DViewer is not available.');
-    return null;
-  }
+  const canUse3dApply = typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.applyMatchScriptFrame === 'function';
   stopSimPitchPlayback();
 
   // 従来の試合タイマー・ハイライト再生と競合しないよう一時停止
@@ -10368,13 +10400,15 @@ function playSimPitchMatchOn3d(options = {}) {
   });
   if (simResult && typeof matchLiveState !== 'undefined' && matchLiveState && matchLiveState.matchData) {
     const mdSync = matchLiveState.matchData;
-    if (typeof simResult.homeGoals === 'number') {
-      mdSync.homeGoals = simResult.homeGoals;
-      mdSync.homeScore = simResult.homeGoals;
-    }
-    if (typeof simResult.awayGoals === 'number') {
-      mdSync.awayGoals = simResult.awayGoals;
-      mdSync.awayScore = simResult.awayGoals;
+    if (!mdSync.isExtraTime) {
+      if (typeof simResult.homeGoals === 'number') {
+        mdSync.homeGoals = simResult.homeGoals;
+        mdSync.homeScore = simResult.homeGoals;
+      }
+      if (typeof simResult.awayGoals === 'number') {
+        mdSync.awayGoals = simResult.awayGoals;
+        mdSync.awayScore = simResult.awayGoals;
+      }
     }
     if (typeof simResult.homeShots === 'number') mdSync.homeShots = Math.max(mdSync.homeScore || 0, simResult.homeShots);
     if (typeof simResult.awayShots === 'number') mdSync.awayShots = Math.max(mdSync.awayScore || 0, simResult.awayShots);
@@ -10477,6 +10511,21 @@ function playSimPitchMatchOn3d(options = {}) {
         rawWindows.push([Math.max(0, centerSec - pre), Math.min(totalSec, centerSec + post)]);
       }
     }
+    // ゴール・セーブ・CKが0件の試合でも等速90分再生にならないよう、シュートや代表時間帯をフォールバック採用
+    if (rawWindows.length === 0) {
+      const shotEvs = allEvents.filter(e => e.type === 'shot');
+      const pickCount = Math.min(6, shotEvs.length);
+      if (pickCount > 0) {
+        const stepPick = shotEvs.length / pickCount;
+        for (let k = 0; k < pickCount; k++) {
+          const ev = shotEvs[Math.min(shotEvs.length - 1, Math.floor(k * stepPick))];
+          const centerSec = ev.t != null ? Math.max(0, Number(ev.t)) : Math.max(0, Number(ev.minute || 0) * 60);
+          rawWindows.push([Math.max(0, centerSec - 5), Math.min(totalSec, centerSec + 2.5)]);
+        }
+      } else {
+        rawWindows.push([15 * 60, 15 * 60 + 8], [44 * 60 + 50, 45 * 60 + 4], [75 * 60, 75 * 60 + 8]);
+      }
+    }
     rawWindows.sort((a, b) => a[0] - b[0]);
   }
   const highlightWindows = [];
@@ -10508,10 +10557,13 @@ function playSimPitchMatchOn3d(options = {}) {
     });
   let nextCommentaryIdx = 0;
   const commentaryFeedEl = typeof document !== 'undefined' ? document.getElementById('match-live-commentary-feed') : null;
+  const mdClubsPre = (typeof matchLiveState !== 'undefined' && matchLiveState && matchLiveState.matchData) ? matchLiveState.matchData : null;
+  const koHomeName = (mdClubsPre && mdClubsPre.homeClub && mdClubsPre.homeClub.name) || 'HOME';
+  const koAwayName = (mdClubsPre && mdClubsPre.awayClub && mdClubsPre.awayClub.name) || 'AWAY';
   if (commentaryFeedEl) {
     commentaryFeedEl.innerHTML = '';
     if (typeof appendLiveCommentary === 'function') {
-      appendLiveCommentary("00'", 'キックオフ！（シミュレーション再生）', '');
+      appendLiveCommentary("00'", `前半キックオフ！ ${koHomeName} vs ${koAwayName}`, 'ev-period');
     }
   }
   const mdClubs = (typeof matchLiveState !== 'undefined' && matchLiveState && matchLiveState.matchData) ? matchLiveState.matchData : null;
@@ -10742,7 +10794,10 @@ function playSimPitchMatchOn3d(options = {}) {
       }
     }
     if (typeof buildMatchMomentumBuckets === 'function') {
-      matchLiveState.momentumBuckets = buildMatchMomentumBuckets({ isExtraTime: false, homePossession: 50 }, simTimelineByMinute);
+      const actualHomePoss = (typeof simResult.homePossession === 'number' && !Number.isNaN(simResult.homePossession))
+        ? Math.max(22, Math.min(78, Math.round(simResult.homePossession)))
+        : ((matchLiveState.matchData && typeof matchLiveState.matchData.homePossession === 'number') ? matchLiveState.matchData.homePossession : 50);
+      matchLiveState.momentumBuckets = buildMatchMomentumBuckets({ isExtraTime: false, homePossession: actualHomePoss }, simTimelineByMinute);
     }
     matchLiveState.momentumGoals = goalEvents.map(ev => {
       const sec = ev.t != null ? Number(ev.t) : Number(ev.minute || 0) * 60;
@@ -10773,6 +10828,93 @@ function playSimPitchMatchOn3d(options = {}) {
       goalBannerEl.style.backdropFilter = '';
       goalBannerEl.style.pointerEvents = '';
     }
+  };
+
+  const ball2dEl = typeof document !== 'undefined' ? document.getElementById('match-pitch-ball') : null;
+  const renderSimFrameToPitch = (vf) => {
+    if (!vf) return;
+    const is2dMode = (typeof matchLiveState !== 'undefined' && matchLiveState && matchLiveState.pitchViewMode === '2d') || !canUse3dApply;
+    if (!is2dMode && canUse3dApply) {
+      Stadium3DViewer.applyMatchScriptFrame(vf);
+      return;
+    }
+    if (ball2dEl && vf.ball) {
+      const bx2d = Math.max(0, Math.min(100, Number(vf.ball.x) || 50));
+      const by2d = Math.max(0, Math.min(100, Number(vf.ball.y) || 50));
+      ball2dEl.style.left = `${bx2d.toFixed(2)}%`;
+      ball2dEl.style.top = `${by2d.toFixed(2)}%`;
+    }
+    const sync2dTokens = (players, tokens) => {
+      if (!Array.isArray(players) || !Array.isArray(tokens)) return;
+      const len = Math.min(players.length, tokens.length);
+      for (let i = 0; i < len; i++) {
+        const p = players[i];
+        const tk = tokens[i];
+        if (!p || !tk || !tk.el) continue;
+        tk.curX = p.x;
+        tk.curY = p.y;
+        tk.el.style.left = `${Math.max(2, Math.min(98, p.x)).toFixed(2)}%`;
+        tk.el.style.top = `${Math.max(3, Math.min(97, p.y)).toFixed(2)}%`;
+      }
+    };
+    if (typeof matchLiveState !== 'undefined' && matchLiveState) {
+      sync2dTokens(vf.homePlayers, matchLiveState.homeBaseTokens);
+      sync2dTokens(vf.awayPlayers, matchLiveState.awayBaseTokens);
+    }
+  };
+  const finishSim90Minutes = () => {
+    updateClockText(totalSec);
+    if (scoreHomeEl && simResult.homeGoals != null) scoreHomeEl.textContent = String(simResult.homeGoals);
+    if (scoreAwayEl && simResult.awayGoals != null) scoreAwayEl.textContent = String(simResult.awayGoals);
+    if (typeof matchLiveState !== 'undefined' && matchLiveState) {
+      matchLiveState.liveHomeScore = simResult.homeGoals != null ? simResult.homeGoals : 0;
+      matchLiveState.liveAwayScore = simResult.awayGoals != null ? simResult.awayGoals : 0;
+    }
+    const mdEnd = (typeof matchLiveState !== 'undefined' && matchLiveState) ? matchLiveState.matchData : null;
+    if (mdEnd && mdEnd.isExtraTime && typeof startExtraTimeFirstHalf === 'function') {
+      emitSimCommentaryUpTo(totalSec + 1, true);
+      stopSimPitchPlayback();
+      playSimSfx('sfx_whistle_short', { volumeScale: 0.9 });
+      matchLiveState.status = 'ET_BREAK_START';
+      const autoRes = typeof appSettings !== 'undefined' && appSettings && Boolean(appSettings.autoHalftimeResume);
+      if (autoRes) {
+        if (typeof appendLiveCommentary === 'function') appendLiveCommentary("90'", '90分終了！決着がつかず延長戦（30分）へ突入します！', 'ev-period');
+        startExtraTimeFirstHalf();
+        return;
+      }
+      if (typeof appendLiveCommentary === 'function') appendLiveCommentary("90'", '90分終了！決着がつかず延長戦（30分）へ突入します！', 'ev-period');
+      const htOverlay = document.getElementById('match-halftime-overlay');
+      const htBadge = document.getElementById('match-halftime-badge');
+      const htBtn = document.getElementById('btn-match-resume-second-half');
+      const htScore = document.getElementById('halftime-score-display');
+      const htStats = document.getElementById('halftime-stats-mini');
+      const htDetails = document.getElementById('halftime-details');
+      if (htBadge) htBadge.textContent = '90分終了 · 延長戦へ';
+      if (htBtn) htBtn.textContent = '▶ 延長前半キックオフ';
+      if (htScore) htScore.textContent = `${matchLiveState.liveHomeScore} - ${matchLiveState.liveAwayScore}`;
+      if (htStats) htStats.textContent = '前後半15分ずつの延長戦を行います';
+      if (htDetails && typeof buildHalftimeDetailsHtml === 'function') htDetails.innerHTML = buildHalftimeDetailsHtml(mdEnd);
+      if (htOverlay) htOverlay.classList.remove('hidden');
+      return;
+    }
+    if (mdEnd && mdEnd.pkHome != null && typeof startLivePenaltyShootout === 'function') {
+      emitSimCommentaryUpTo(totalSec + 1, true);
+      stopSimPitchPlayback();
+      playSimSfx('sfx_whistle_short', { volumeScale: 0.9 });
+      if (typeof appendLiveCommentary === 'function') appendLiveCommentary("90'", '90分終了！勝敗はPK戦へ！', 'ev-period');
+      startLivePenaltyShootout();
+      return;
+    }
+    emitSimFullTimeCommentary();
+    stopSimPitchPlayback();
+    if (typeof matchLiveState !== 'undefined' && matchLiveState) {
+      matchLiveState.status = 'FULL_TIME';
+    }
+    const btnSkipEnd = typeof document !== 'undefined' ? document.getElementById('btn-match-skip-to-summary') : null;
+    const btnFooterEnd = typeof document !== 'undefined' ? document.getElementById('btn-match-to-summary-footer') : null;
+    if (btnSkipEnd) btnSkipEnd.classList.add('hidden');
+    if (btnFooterEnd) btnFooterEnd.classList.remove('hidden');
+    if (typeof options.onComplete === 'function') options.onComplete(simResult);
   };
 
   const step = (ts) => {
@@ -10846,7 +10988,7 @@ function playSimPitchMatchOn3d(options = {}) {
               syncFast(reusableVf.awayPlayers, 11);
             }
             lastRenderTs = ts;
-            Stadium3DViewer.applyMatchScriptFrame(reusableVf);
+            renderSimFrameToPitch(reusableVf);
           }
         }
         _simPitchRafId = requestAnimationFrame(step);
@@ -10868,19 +11010,7 @@ function playSimPitchMatchOn3d(options = {}) {
     if (highlightMode && highlightWindows.length > 0) {
       const curWin = highlightWindows[activeWinIdx];
       if (!curWin) {
-        updateClockText(totalSec);
-        if (scoreHomeEl && simResult.homeGoals != null) scoreHomeEl.textContent = String(simResult.homeGoals);
-        if (scoreAwayEl && simResult.awayGoals != null) scoreAwayEl.textContent = String(simResult.awayGoals);
-        emitSimFullTimeCommentary();
-        stopSimPitchPlayback();
-        if (typeof matchLiveState !== 'undefined' && matchLiveState) {
-          matchLiveState.status = 'FULL_TIME';
-        }
-        const btnSkipEnd = typeof document !== 'undefined' ? document.getElementById('btn-match-skip-to-summary') : null;
-        const btnFooterEnd = typeof document !== 'undefined' ? document.getElementById('btn-match-to-summary-footer') : null;
-        if (btnSkipEnd) btnSkipEnd.classList.add('hidden');
-        if (btnFooterEnd) btnFooterEnd.classList.remove('hidden');
-        if (typeof options.onComplete === 'function') options.onComplete(simResult);
+        finishSim90Minutes();
         return;
       }
       const prevSimSec = simTimeSec;
@@ -10904,19 +11034,7 @@ function playSimPitchMatchOn3d(options = {}) {
     } else {
       simTimeSec += dtReal * baseSpeed;
       if (simTimeSec >= totalSec) {
-        updateClockText(totalSec);
-        if (scoreHomeEl && simResult.homeGoals != null) scoreHomeEl.textContent = String(simResult.homeGoals);
-        if (scoreAwayEl && simResult.awayGoals != null) scoreAwayEl.textContent = String(simResult.awayGoals);
-        emitSimFullTimeCommentary();
-        stopSimPitchPlayback();
-        if (typeof matchLiveState !== 'undefined' && matchLiveState) {
-          matchLiveState.status = 'FULL_TIME';
-        }
-        const btnSkipEnd = typeof document !== 'undefined' ? document.getElementById('btn-match-skip-to-summary') : null;
-        const btnFooterEnd = typeof document !== 'undefined' ? document.getElementById('btn-match-to-summary-footer') : null;
-        if (btnSkipEnd) btnSkipEnd.classList.add('hidden');
-        if (btnFooterEnd) btnFooterEnd.classList.remove('hidden');
-        if (typeof options.onComplete === 'function') options.onComplete(simResult);
+        finishSim90Minutes();
         return;
       }
     }
@@ -11038,7 +11156,7 @@ function playSimPitchMatchOn3d(options = {}) {
         }
         if (ts - lastRenderTs >= 33) {
           lastRenderTs = ts;
-          Stadium3DViewer.applyMatchScriptFrame(reusableVf);
+          renderSimFrameToPitch(reusableVf);
         }
       }
     }
@@ -11047,41 +11165,3 @@ function playSimPitchMatchOn3d(options = {}) {
   _simPitchRafId = requestAnimationFrame(step);
   return simResult;
 }
-
-function toggleSimPitchTestPlayback() {
-  const btn = typeof document !== 'undefined' ? document.getElementById('btn-match-sim-test') : null;
-  if (_simPitchRafId) {
-    stopSimPitchPlayback();
-    if (btn) { btn.textContent = 'SIM'; btn.classList.remove('active'); }
-    return;
-  }
-  const res = playSimPitchMatchOn3d({
-    minutes: 90,
-    speed: 1.25,
-    skipSpeed: 12.0,
-    highlightMode: true,
-    onComplete: (simResult) => {
-      if (simResult && typeof matchLiveState !== 'undefined' && matchLiveState && matchLiveState.matchData) {
-        const md = matchLiveState.matchData;
-        if (typeof simResult.homeGoals === 'number') {
-          md.homeGoals = simResult.homeGoals;
-          md.homeScore = simResult.homeGoals;
-        }
-        if (typeof simResult.awayGoals === 'number') {
-          md.awayGoals = simResult.awayGoals;
-          md.awayScore = simResult.awayGoals;
-        }
-        if (typeof simResult.homeGoals === 'number' && typeof simResult.awayGoals === 'number') {
-          md.score = `${simResult.homeGoals}-${simResult.awayGoals}`;
-          md.result = simResult.homeGoals > simResult.awayGoals ? 'W' : (simResult.homeGoals < simResult.awayGoals ? 'L' : 'D');
-        }
-      }
-      if (btn) { btn.textContent = 'SIM'; btn.classList.remove('active'); }
-    }
-  });
-  if (res && btn) {
-    btn.textContent = 'STOP';
-    btn.classList.add('active');
-  }
-}
-
