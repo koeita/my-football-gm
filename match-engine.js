@@ -10511,6 +10511,21 @@ function playSimPitchMatchOn3d(options = {}) {
         rawWindows.push([Math.max(0, centerSec - pre), Math.min(totalSec, centerSec + post)]);
       }
     }
+    // ゴール・セーブ・CKが0件の試合でも等速90分再生にならないよう、シュートや代表時間帯をフォールバック採用
+    if (rawWindows.length === 0) {
+      const shotEvs = allEvents.filter(e => e.type === 'shot');
+      const pickCount = Math.min(6, shotEvs.length);
+      if (pickCount > 0) {
+        const stepPick = shotEvs.length / pickCount;
+        for (let k = 0; k < pickCount; k++) {
+          const ev = shotEvs[Math.min(shotEvs.length - 1, Math.floor(k * stepPick))];
+          const centerSec = ev.t != null ? Math.max(0, Number(ev.t)) : Math.max(0, Number(ev.minute || 0) * 60);
+          rawWindows.push([Math.max(0, centerSec - 5), Math.min(totalSec, centerSec + 2.5)]);
+        }
+      } else {
+        rawWindows.push([15 * 60, 15 * 60 + 8], [44 * 60 + 50, 45 * 60 + 4], [75 * 60, 75 * 60 + 8]);
+      }
+    }
     rawWindows.sort((a, b) => a[0] - b[0]);
   }
   const highlightWindows = [];
@@ -10779,7 +10794,10 @@ function playSimPitchMatchOn3d(options = {}) {
       }
     }
     if (typeof buildMatchMomentumBuckets === 'function') {
-      matchLiveState.momentumBuckets = buildMatchMomentumBuckets({ isExtraTime: false, homePossession: 50 }, simTimelineByMinute);
+      const actualHomePoss = (typeof simResult.homePossession === 'number' && !Number.isNaN(simResult.homePossession))
+        ? Math.max(22, Math.min(78, Math.round(simResult.homePossession)))
+        : ((matchLiveState.matchData && typeof matchLiveState.matchData.homePossession === 'number') ? matchLiveState.matchData.homePossession : 50);
+      matchLiveState.momentumBuckets = buildMatchMomentumBuckets({ isExtraTime: false, homePossession: actualHomePoss }, simTimelineByMinute);
     }
     matchLiveState.momentumGoals = goalEvents.map(ev => {
       const sec = ev.t != null ? Number(ev.t) : Number(ev.minute || 0) * 60;
