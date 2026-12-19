@@ -10615,7 +10615,16 @@ function toggleSimPitchTestPlayback() {
     speed: 1.25,
     skipSpeed: 12.0,
     highlightMode: true,
-    onComplete: () => {
+    onComplete: (simResult) => {
+      if (simResult && typeof matchLiveState !== 'undefined' && matchLiveState && matchLiveState.matchData) {
+        const md = matchLiveState.matchData;
+        if (typeof simResult.homeGoals === 'number') md.homeGoals = simResult.homeGoals;
+        if (typeof simResult.awayGoals === 'number') md.awayGoals = simResult.awayGoals;
+        if (typeof simResult.homeGoals === 'number' && typeof simResult.awayGoals === 'number') {
+          md.score = `${simResult.homeGoals}-${simResult.awayGoals}`;
+          md.result = simResult.homeGoals > simResult.awayGoals ? 'W' : (simResult.homeGoals < simResult.awayGoals ? 'L' : 'D');
+        }
+      }
       if (btn) { btn.textContent = 'SIM'; btn.classList.remove('active'); }
     }
   });
