@@ -2178,13 +2178,25 @@ function getPreloadImagePaths() {
 
 function preloadGameImages() {
   if (typeof Image === 'undefined' || PRELOADED_IMAGE_REFS.length > 0) return;
-  getPreloadImagePaths().forEach(src => {
-    const img = new Image();
-    img.decoding = 'async';
-    img.src = src;
-    if (typeof img.decode === 'function') img.decode().catch(() => {});
-    PRELOADED_IMAGE_REFS.push(img);
-  });
+  const paths = getPreloadImagePaths();
+  let idx = 0;
+  const loadBatch = () => {
+    const end = Math.min(paths.length, idx + 4);
+    for (; idx < end; idx++) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = paths[idx];
+      PRELOADED_IMAGE_REFS.push(img);
+    }
+    if (idx < paths.length) {
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(loadBatch, { timeout: 1500 });
+      } else {
+        setTimeout(loadBatch, 250);
+      }
+    }
+  };
+  setTimeout(loadBatch, 800);
 }
 
 if (typeof document !== 'undefined') {

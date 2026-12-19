@@ -2443,7 +2443,8 @@ function simulateMatch(homeClub, awayClub) {
   const awayPassAccuracy = clamp(Math.round(awayPassAccBase + randInt(-2, 2)), 68, 93);
 
   const isPlayerInvolvedSim = Boolean((homeClub && homeClub.isPlayer) || (awayClub && awayClub.isPlayer));
-  if (isPlayerInvolvedSim && typeof SimPitchEngine !== 'undefined' && SimPitchEngine && typeof SimPitchEngine.simulateMatch === 'function') {
+  const isFastFwdLeague = typeof isFastForwardingSeason !== 'undefined' && Boolean(isFastForwardingSeason);
+  if (isPlayerInvolvedSim && !isFastFwdLeague && typeof SimPitchEngine !== 'undefined' && SimPitchEngine && typeof SimPitchEngine.simulateMatch === 'function') {
     const pitchSim = SimPitchEngine.simulateMatch(
       { ovr: Math.round(homeStats.avgEffOvr || 72), tactic: hTactic },
       { ovr: Math.round(awayStats.avgEffOvr || 72), tactic: aTactic },
@@ -6366,7 +6367,7 @@ function syncMatchPitchViewMode(requestedMode = null) {
       setTimeout(() => {
         pitchEl.classList.remove('is-3d-loading');
         resolve(false);
-      }, 3500);
+      }, 8000);
     });
     return Promise.race([mountPromise, timeoutPromise]);
   } else {
