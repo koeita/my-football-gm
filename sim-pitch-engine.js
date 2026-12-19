@@ -308,7 +308,7 @@
       if (distOwnGoal < 26 && nearestOppD < 6.5 && rng() < (p.isGk ? 0.35 : 0.22)) {
         const clearX = isHome ? clamp(p.x + 38 + rng() * 18, 45, 78) : clamp(p.x - 38 - rng() * 18, 27, 60);
         const clearY = clamp(p.y + (rng() - 0.5) * 32, 6, PITCH_H - 6);
-        kickBallTo(p, clearX, clearY, 24 + rng() * 5, 4.5 + rng() * 2.5, 'pass');
+        kickBallTo(p, clearX, clearY, 24 + rng() * 5, 2.8 + rng() * 1.6, 'pass');
         return;
       }
 
@@ -371,7 +371,7 @@
           ball.vz -= cfg.ballGravity * DT;
           if (ball.z <= 0) {
             ball.z = 0;
-            ball.vz = Math.abs(ball.vz) > 1.2 ? -ball.vz * cfg.ballBounce : 0;
+            ball.vz = Math.abs(ball.vz) > 2.6 ? -ball.vz * Math.min(cfg.ballBounce || 0.34, 0.34) : 0;
           }
           ball.vx *= cfg.ballAirDrag;
           ball.vy *= cfg.ballAirDrag;
@@ -545,7 +545,7 @@
       }
 
       // 5.5. 選手同士の反発（敵味方の重なり解消）
-      const minSep = 1.6;
+      const minSep = 2.1;
       const minSepSq = minSep * minSep;
       for (let i = 0; i < allPlayers.length; i++) {
         const a = allPlayers[i];
