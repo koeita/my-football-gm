@@ -10340,9 +10340,22 @@ function playSimPitchMatchOn3d(options = {}) {
       const p = Math.min(1, clockJumpState.elapsed / clockJumpState.duration);
       const curSec = clockJumpState.fromSec + (clockJumpState.toSec - clockJumpState.fromSec) * p;
       updateClockText(curSec);
+      if (goalBannerEl && goalPauseRemaining <= 0) {
+        const ts = Math.max(0, Math.floor(curSec));
+        const mm = String(Math.floor(ts / 60)).padStart(2, '0');
+        const ss = String(ts % 60).padStart(2, '0');
+        goalBannerEl.textContent = `>> ${mm}:${ss}`;
+        goalBannerEl.style.background = 'rgba(15, 23, 42, 0.55)';
+        goalBannerEl.style.backdropFilter = 'none';
+        goalBannerEl.style.pointerEvents = 'none';
+        goalBannerEl.classList.remove('hidden');
+      }
       if (p >= 1) {
         simTimeSec = clockJumpState.toSec;
         clockJumpState = null;
+        if (goalBannerEl && goalPauseRemaining <= 0 && goalBannerEl.textContent.startsWith('>> ')) {
+          goalBannerEl.classList.add('hidden');
+        }
       }
       _simPitchRafId = requestAnimationFrame(step);
       return;
@@ -10413,6 +10426,29 @@ function playSimPitchMatchOn3d(options = {}) {
       }
       const vf = SimPitchEngine.toViewerFrame(simResult, frameIdx, options.cameraMode || 'ambient', appearanceMeta);
       if (vf) {
+        const nextIdx = Math.min(simResult.frames.length - 1, frameIdx + 1);
+        if (nextIdx > frameIdx) {
+          const alpha = Math.max(0, Math.min(1, (simTimeSec / SimPitchEngine.DT) - frameIdx));
+          const vfNext = SimPitchEngine.toViewerFrame(simResult, nextIdx, options.cameraMode || 'ambient', appearanceMeta);
+          if (vfNext && vf.ball && vfNext.ball) {
+            vf.ball.x = vf.ball.x + (vfNext.ball.x - vf.ball.x) * alpha;
+            vf.ball.y = vf.ball.y + (vfNext.ball.y - vf.ball.y) * alpha;
+            if (vf.ball.z != null && vfNext.ball.z != null) {
+              vf.ball.z = vf.ball.z + (vfNext.ball.z - vf.ball.z) * alpha;
+            }
+          }
+          if (vfNext && Array.isArray(vf.players) && Array.isArray(vfNext.players)) {
+            const len = Math.min(vf.players.length, vfNext.players.length);
+            for (let i = 0; i < len; i++) {
+              const pa = vf.players[i];
+              const pb = vfNext.players[i];
+              if (pa && pb) {
+                pa.x = pa.x + (pb.x - pa.x) * alpha;
+                pa.y = pa.y + (pb.y - pa.y) * alpha;
+              }
+            }
+          }
+        }
         Stadium3DViewer.applyMatchScriptFrame(vf);
       }
     }
