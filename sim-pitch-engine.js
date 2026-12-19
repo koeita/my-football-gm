@@ -418,7 +418,7 @@
             ball.vz = 0;
             ball.inFlight = false;
             ball.isShot = false;
-            events.push({ type: 'save', side: defendingSide, minute, t, actorId: defGk.id, actorName: defGk.name, x: defGk.x, y: defGk.y });
+            events.push({ type: 'save', side: defendingSide, minute, t: timeSec, actorId: defGk.id, actorName: defGk.name, x: defGk.x, y: defGk.y });
           } else {
             // GOAL
             stats[scoringSide].goals += 1;
@@ -427,7 +427,7 @@
               type: 'goal',
               side: scoringSide,
               minute,
-              t,
+              t: timeSec,
               actorId: ball.lastTouchId,
               x: ball.x,
               y: ball.y
@@ -462,7 +462,7 @@
             ball.lastTouchSide = cornerSide;
             ball.inFlight = false;
             ball.isShot = false;
-            events.push({ type: 'corner', side: cornerSide, minute, t, actorId: bestTaker ? bestTaker.id : null, x: cornerX, y: cornerY });
+            events.push({ type: 'corner', side: cornerSide, minute, t: timeSec, actorId: bestTaker ? bestTaker.id : null, x: cornerX, y: cornerY });
           } else {
             const gk = allPlayers.find(p => p.side === defendingSide && p.isGk);
             ball.x = defendingSide === 'home' ? 6 : (PITCH_W - 6);
@@ -478,7 +478,7 @@
             ball.lastTouchSide = defendingSide;
             ball.inFlight = false;
             ball.isShot = false;
-            events.push({ type: 'goal_kick', side: defendingSide, minute, t, actorId: gk ? gk.id : null, x: ball.x, y: ball.y });
+            events.push({ type: 'goal_kick', side: defendingSide, minute, t: timeSec, actorId: gk ? gk.id : null, x: ball.x, y: ball.y });
           }
         }
       }
@@ -507,7 +507,7 @@
         ball.lastTouchSide = throwSide;
         ball.inFlight = false;
         ball.isShot = false;
-        events.push({ type: 'throw_in', side: throwSide, minute, t, actorId: bestThrower ? bestThrower.id : null, x: tx, y: ty });
+        events.push({ type: 'throw_in', side: throwSide, minute, t: timeSec, actorId: bestThrower ? bestThrower.id : null, x: tx, y: ty });
       }
 
       // 4. 全22選手の移動AI（役割ベース：1st DFプレス / 2nd DFカバー / サポート / アンカー連動スライド）
