@@ -10311,6 +10311,43 @@ function playSimPitchMatchOn3d(options = {}) {
   const reusableVf = simResult.frames.length > 0
     ? SimPitchEngine.toViewerFrame(simResult, 0, options.cameraMode || 'ambient', appearanceMeta)
     : null;
+  const commentaryEvents = allEvents
+    .filter(e => e.type === 'goal' || e.type === 'save' || e.type === 'corner')
+    .map((e, i) => ({ ev: e, sec: e.t != null ? Number(e.t) : Number(e.minute || 0) * 60, idx: i }))
+    .sort((a, b) => a.sec - b.sec);
+  let nextCommentaryIdx = 0;
+  const commentaryFeedEl = typeof document !== 'undefined' ? document.getElementById('match-live-commentary-feed') : null;
+  if (commentaryFeedEl) {
+    commentaryFeedEl.innerHTML = '';
+    if (typeof appendLiveCommentary === 'function') {
+      appendLiveCommentary("00'", 'キックオフ！（シミュレーション再生）', '');
+    }
+  }
+  const emitSimCommentaryUpTo = (curSec) => {
+    if (typeof appendLiveCommentary !== 'function') return;
+    while (nextCommentaryIdx < commentaryEvents.length && commentaryEvents[nextCommentaryIdx].sec <= curSec) {
+      const item = commentaryEvents[nextCommentaryIdx++];
+      const e = item.ev;
+      const minLabel = `${String(Math.max(1, Number(e.minute) || (Math.floor(item.sec / 60) + 1))).padStart(2, '0')}'`;
+      const sideLabel = e.side === 'home' ? 'HOME' : 'AWAY';
+      const actor = e.actorName ? `${e.actorName} ` : '';
+      if (e.type === 'goal') {
+        appendLiveCommentary(minLabel, `GOAL!! ${sideLabel} ${actor}がネットを揺らした！`, 'commentary-goal');
+      } else if (e.type === 'save') {
+        appendLiveCommentary(minLabel, `${sideLabel} GK ${actor}のナイスセーブ！`, '');
+      } else if (e.type === 'corner') {
+        appendLiveCommentary(minLabel, `${sideLabel} コーナーキックを獲得。`, '');
+      }
+    }
+  };
+  const emitSimFullTimeCommentary = () => {
+    emitSimCommentaryUpTo(totalSec + 1);
+    if (typeof appendLiveCommentary === 'function') {
+      const hG = simResult.homeGoals != null ? simResult.homeGoals : 0;
+      const aG = simResult.awayGoals != null ? simResult.awayGoals : 0;
+      appendLiveCommentary("90'", `試合終了！ HOME ${hG} - ${aG} AWAY`, '');
+    }
+  };
   const pitchW = SimPitchEngine.PITCH_W || 105;
   const pitchH = SimPitchEngine.PITCH_H || 68;
   const updateClockText = (sec) => {
@@ -10373,6 +10410,7 @@ function playSimPitchMatchOn3d(options = {}) {
         updateClockText(totalSec);
         if (scoreHomeEl && simResult.homeGoals != null) scoreHomeEl.textContent = String(simResult.homeGoals);
         if (scoreAwayEl && simResult.awayGoals != null) scoreAwayEl.textContent = String(simResult.awayGoals);
+        emitSimFullTimeCommentary();
         stopSimPitchPlayback();
         if (typeof options.onComplete === 'function') options.onComplete(simResult);
         return;
@@ -10395,6 +10433,7 @@ function playSimPitchMatchOn3d(options = {}) {
         updateClockText(totalSec);
         if (scoreHomeEl && simResult.homeGoals != null) scoreHomeEl.textContent = String(simResult.homeGoals);
         if (scoreAwayEl && simResult.awayGoals != null) scoreAwayEl.textContent = String(simResult.awayGoals);
+        emitSimFullTimeCommentary();
         stopSimPitchPlayback();
         if (typeof options.onComplete === 'function') options.onComplete(simResult);
         return;
@@ -10411,6 +10450,7 @@ function playSimPitchMatchOn3d(options = {}) {
           const mm = String(Math.floor(totalClockSec / 60)).padStart(2, '0');
           const ss = String(totalClockSec % 60).padStart(2, '0');
           if (clockEl) clockEl.textContent = `${mm}:${ss}`;
+          emitSimCommentaryUpTo(curFrame.t || 0);
           let hG = 0;
           let aG = 0;
           let lastGoalSide = null;
