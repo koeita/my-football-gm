@@ -20,7 +20,7 @@ const AUDIO_MANIFEST = {
   amb_stadium: {
     src: 'assets/audio/amb_stadium.mp3',
     channel: 'ambience',
-    gain: 0.56,
+    gain: 0.30,
     loop: true
   },
 

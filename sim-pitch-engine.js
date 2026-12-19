@@ -415,6 +415,7 @@
     let pendingKickoffSide = null;
     let goalScorerId = null;
     let goalSpot = null;
+    let setPieceState = null; // { type: 'corner'|'throw_in', side, takerId, x, y, ticks }
 
     for (let tick = 0; tick < totalTicks; tick++) {
       const timeSec = tick * DT;
@@ -426,7 +427,102 @@
         pendingKickoffSide = null;
         goalScorerId = null;
         goalSpot = null;
+        setPieceState = null;
         resetKickoff(allPlayers, ball, 'away');
+      }
+
+      // セットプレー待機（キッカーがワープせずボール位置へ走り寄ってから蹴る／投げる）
+      if (setPieceState) {
+        setPieceState.ticks += 1;
+        ball.x = setPieceState.x;
+        ball.y = setPieceState.y;
+        ball.z = 0;
+        ball.vx = 0;
+        ball.vy = 0;
+        ball.vz = 0;
+        ball.holderId = null;
+        const taker = setPieceState.takerId ? playerById.get(setPieceState.takerId) : null;
+        const spSide = setPieceState.side;
+        const spIsHome = spSide === 'home';
+        const oppGx = spIsHome ? PITCH_W : 0;
+        const dir = spIsHome ? 1 : -1;
+
+        for (const p of allPlayers) {
+          if (taker && p.id === taker.id) {
+            movePlayerToward(p, setPieceState.x, setPieceState.y, 1.05);
+          } else if (p.isGk) {
+            const pIsHome = p.side === 'home';
+            const gx = pIsHome ? 3.5 : (PITCH_W - 3.5);
+            const gy = clamp(PITCH_H / 2 + (setPieceState.y - PITCH_H / 2) * 0.14, GOAL_Y_MIN + 0.8, GOAL_Y_MAX - 0.8);
+            movePlayerToward(p, gx, gy, 0.85);
+          } else if (setPieceState.type === 'corner') {
+            if (p.side === spSide) {
+              if (p.role === 'CF' || p.role === 'CB' || p.role === 'LW' || p.role === 'RW') {
+                const tx = oppGx - dir * (8.5 + (p.idx % 3) * 2.5);
+                const ty = clamp(PITCH_H / 2 + ((p.idx % 5) - 2) * 4.2, 16, PITCH_H - 16);
+                movePlayerToward(p, tx, ty, 0.85);
+              } else {
+                const tx = oppGx - dir * (p.role === 'DM' ? 25 : 19);
+                const ty = clamp(p.anchorY, 12, PITCH_H - 12);
+                movePlayerToward(p, tx, ty, 0.8);
+              }
+            } else {
+              const tx = oppGx - dir * (7.0 + (p.idx % 4) * 2.4);
+              const ty = clamp(PITCH_H / 2 + ((p.idx % 5) - 2) * 4.0, 14, PITCH_H - 14);
+              movePlayerToward(p, tx, ty, 0.85);
+            }
+          } else {
+            // スローイン時は相手だけ少し距離を取る
+            if (p.side !== spSide && dist2(p.x, p.y, setPieceState.x, setPieceState.y) < 5.5) {
+              const awayX = clamp(p.x + (p.x >= setPieceState.x ? 3 : -3), 3, PITCH_W - 3);
+              const awayY = clamp(setPieceState.y < PITCH_H / 2 ? setPieceState.y + 6 : setPieceState.y - 6, 4, PITCH_H - 4);
+              movePlayerToward(p, awayX, awayY, 0.8);
+            } else {
+              p.vx *= 0.6;
+              p.vy *= 0.6;
+              p.act = 'idle';
+            }
+          }
+        }
+
+        const takerDist = taker ? dist2(taker.x, taker.y, setPieceState.x, setPieceState.y) : 0;
+        if (!taker || takerDist <= 1.5 || setPieceState.ticks >= 18) {
+          if (taker) {
+            if (setPieceState.type === 'corner') {
+              // ボックス内中央へ向けてクロスを蹴り込む
+              const targetX = oppGx - dir * (9.0 + rng() * 5.0);
+              const targetY = clamp(PITCH_H / 2 + (rng() - 0.5) * 14, 18, PITCH_H - 18);
+              kickBallTo(taker, targetX, targetY, 21 + rng() * 4, 2.6 + rng() * 1.2, 'pass');
+              stats[spSide].passes += 1;
+            } else {
+              const mates = (spIsHome ? homePlayers : awayPlayers).filter(m => m.id !== taker.id && !m.isGk);
+              let targetMate = mates[0] || null;
+              let bestD = Infinity;
+              for (const m of mates) {
+                const d = dist2(taker.x, taker.y, m.x, m.y);
+                if (d >= 4 && d < bestD) { bestD = d; targetMate = m; }
+              }
+              if (targetMate) {
+                kickBallTo(taker, targetMate.x, targetMate.y, 14 + rng() * 3, 1.1, 'pass');
+                stats[spSide].passes += 1;
+              } else {
+                ball.holderId = taker.id;
+                taker.tackleProtect = 0.6;
+              }
+            }
+          }
+          setPieceState = null;
+        }
+        if (recordFrames && (tick % cfg.recordFrameEvery === 0)) {
+          frames.push({
+            t: timeSec,
+            min: minute,
+            ball: [ball.x, ball.y, ball.z],
+            holderId: ball.holderId,
+            p: allPlayers.map(p => [p.x, p.y, p.act])
+          });
+        }
+        continue;
       }
 
       // ゴール余韻・祝福フェーズ（即キックオフへワープさせず2.4秒間ネット揺れ＆祝福を記録）
@@ -603,25 +699,18 @@
             ball.vx = 0;
             ball.vy = 0;
             ball.vz = 0;
-            if (bestTaker) {
-              bestTaker.x = cornerX;
-              bestTaker.y = cornerY;
-              bestTaker.vx = 0;
-              bestTaker.vy = 0;
-              bestTaker.kickCooldown = 0;
-              bestTaker.tackleProtect = 0.8;
-              ball.holderId = bestTaker.id;
-            } else {
-              ball.holderId = null;
-            }
-            for (const opp of allPlayers) {
-              if (opp.side !== cornerSide && !opp.isGk && dist2(opp.x, opp.y, cornerX, cornerY) < 9.5) {
-                opp.x = isRightGoal ? Math.min(opp.x, PITCH_W - 9.5) : Math.max(opp.x, 9.5);
-              }
-            }
+            ball.holderId = null;
             ball.lastTouchSide = cornerSide;
             ball.inFlight = false;
             ball.isShot = false;
+            setPieceState = {
+              type: 'corner',
+              side: cornerSide,
+              takerId: bestTaker ? bestTaker.id : null,
+              x: cornerX,
+              y: cornerY,
+              ticks: 0
+            };
             events.push({ type: 'corner', side: cornerSide, minute, t: timeSec, actorId: bestTaker ? bestTaker.id : null, x: cornerX, y: cornerY });
           } else {
             const gk = allPlayers.find(p => p.side === defendingSide && p.isGk);
@@ -676,20 +765,18 @@
         ball.vx = 0;
         ball.vy = 0;
         ball.vz = 0;
-        if (bestThrower) {
-          bestThrower.x = tx;
-          bestThrower.y = ty;
-          bestThrower.vx = 0;
-          bestThrower.vy = 0;
-          bestThrower.kickCooldown = 0;
-          bestThrower.tackleProtect = 0.8;
-          ball.holderId = bestThrower.id;
-        } else {
-          ball.holderId = null;
-        }
+        ball.holderId = null;
         ball.lastTouchSide = throwSide;
         ball.inFlight = false;
         ball.isShot = false;
+        setPieceState = {
+          type: 'throw_in',
+          side: throwSide,
+          takerId: bestThrower ? bestThrower.id : null,
+          x: tx,
+          y: ty,
+          ticks: 0
+        };
         events.push({ type: 'throw_in', side: throwSide, minute, t: timeSec, actorId: bestThrower ? bestThrower.id : null, x: tx, y: ty });
       }
 

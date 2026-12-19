@@ -10600,7 +10600,7 @@ function playSimPitchMatchOn3d(options = {}) {
       lastTs = performance.now();
       if (afterResumeTargetSec != null && afterResumeTargetSec > htSec + 1) {
         const jumpSpan = afterResumeTargetSec - htSec;
-        const jumpDur = Math.max(0.55, Math.min(1.1, 0.5 + (jumpSpan / 1800) * 0.55));
+        const jumpDur = Math.max(0.42, Math.min(0.78, 0.38 + (jumpSpan / 1800) * 0.38));
         clockJumpState = { fromSec: htSec, toSec: afterResumeTargetSec, elapsed: 0, duration: jumpDur };
       } else {
         simTimeSec = Math.max(simTimeSec, htSec + 0.2);
@@ -10789,32 +10789,80 @@ function playSimPitchMatchOn3d(options = {}) {
     if (clockJumpState) {
       clockJumpState.elapsed += dtReal;
       const pRaw = Math.min(1, clockJumpState.elapsed / clockJumpState.duration);
-      const p = 1 - Math.pow(1 - pRaw, 3); // ease-out cubic
+      // 終盤の減速で一瞬止まったように見えないよう緩やかな easeInOutQuad を使用
+      const p = pRaw < 0.5 ? (2 * pRaw * pRaw) : (1 - Math.pow(-2 * pRaw + 2, 2) / 2);
       const curSec = clockJumpState.fromSec + (clockJumpState.toSec - clockJumpState.fromSec) * p;
       updateClockText(curSec);
-      if (pitch3dWrapEl) {
-        pitch3dWrapEl.style.transition = 'opacity 140ms ease';
-        pitch3dWrapEl.style.opacity = '0.52';
+      if (typeof updateMatchMomentumBar === 'function') {
+        const jumpMin = Math.max(1, Math.min(90, Math.floor(curSec / 60) + 1));
+        updateMatchMomentumBar(jumpMin, curSec);
       }
-      if (simJumpPillEl) {
-        const ts = Math.max(0, Math.floor(curSec));
-        const mm = String(Math.floor(ts / 60)).padStart(2, '0');
-        const ss = String(ts % 60).padStart(2, '0');
-        simJumpPillEl.textContent = `>> ${mm}:${ss}`;
-        simJumpPillEl.style.opacity = '1';
-      }
-      if (pRaw >= 1) {
-        simTimeSec = clockJumpState.toSec;
-        clockJumpState = null;
+      if (pRaw < 1) {
         if (pitch3dWrapEl) {
-          pitch3dWrapEl.style.opacity = '1';
+          pitch3dWrapEl.style.transition = 'opacity 100ms ease';
+          pitch3dWrapEl.style.opacity = '0.82';
         }
         if (simJumpPillEl) {
-          simJumpPillEl.style.opacity = '0';
+          const curTs = Math.max(0, Math.floor(curSec));
+          const mm = String(Math.floor(curTs / 60)).padStart(2, '0');
+          const ss = String(curTs % 60).padStart(2, '0');
+          simJumpPillEl.textContent = `>> ${mm}:${ss}`;
+          simJumpPillEl.style.opacity = '1';
         }
+        // ジャンプ中も早送りフレームを描画して3D画面が一瞬フリーズするのを防ぐ
+        if (reusableVf && simResult.frames.length > 0 && ts - lastRenderTs >= 33) {
+          const jfIdx = Math.min(simResult.frames.length - 1, Math.max(0, Math.floor(curSec / SimPitchEngine.DT)));
+          const jf = simResult.frames[jfIdx];
+          if (jf) {
+            const isSh = (jf.t || 0) >= 45 * 60;
+            if (reusableVf.ball && jf.ball) {
+              const rbx = Math.max(0, Math.min(100, (jf.ball[0] / pitchW) * 100));
+              const rby = Math.max(0, Math.min(100, (jf.ball[1] / pitchH) * 100));
+              reusableVf.ball.x = isSh ? (100 - rbx) : rbx;
+              reusableVf.ball.y = isSh ? (100 - rby) : rby;
+              reusableVf.ball.z = jf.ball[2] || 0;
+              if (!reusableVf.camera) reusableVf.camera = { mode: 'highlight', focusX: 50, focusY: 50 };
+              reusableVf.camera.focusX = reusableVf.ball.x;
+              reusableVf.camera.focusY = reusableVf.ball.y;
+              reusableVf.camera.mode = 'highlight';
+            }
+            if (Array.isArray(jf.p)) {
+              const syncFast = (list, offset) => {
+                if (!Array.isArray(list)) return;
+                for (let i = 0; i < list.length; i++) {
+                  const pObj = list[i];
+                  const pt = jf.p[offset + i];
+                  if (pObj && pt) {
+                    const rpx = Math.max(0, Math.min(100, (pt[0] / pitchW) * 100));
+                    const rpy = Math.max(0, Math.min(100, (pt[1] / pitchH) * 100));
+                    pObj.x = isSh ? (100 - rpx) : rpx;
+                    pObj.y = isSh ? (100 - rpy) : rpy;
+                    pObj.act = pt[2] || 'jog';
+                    pObj.isActive = false;
+                  }
+                }
+              };
+              syncFast(reusableVf.homePlayers, 0);
+              syncFast(reusableVf.awayPlayers, 11);
+            }
+            lastRenderTs = ts;
+            Stadium3DViewer.applyMatchScriptFrame(reusableVf);
+          }
+        }
+        _simPitchRafId = requestAnimationFrame(step);
+        return;
       }
-      _simPitchRafId = requestAnimationFrame(step);
-      return;
+      // 完了時は return せずそのまま toSec のフレーム描画へフォールスルーして途切れをゼロにする
+      simTimeSec = clockJumpState.toSec;
+      clockJumpState = null;
+      lastFrameIdx = -1;
+      lastRenderTs = 0;
+      if (pitch3dWrapEl) {
+        pitch3dWrapEl.style.opacity = '1';
+      }
+      if (simJumpPillEl) {
+        simJumpPillEl.style.opacity = '0';
+      }
     }
 
     if (highlightMode && highlightWindows.length > 0) {
@@ -10848,7 +10896,7 @@ function playSimPitchMatchOn3d(options = {}) {
           if (triggerSimHalftimeBreak(targetSec)) return;
         }
         const jumpSpan = Math.max(0, targetSec - curWin[1]);
-        const jumpDur = Math.max(0.55, Math.min(1.1, 0.5 + (jumpSpan / 1800) * 0.55));
+        const jumpDur = Math.max(0.42, Math.min(0.78, 0.38 + (jumpSpan / 1800) * 0.38));
         clockJumpState = { fromSec: curWin[1], toSec: targetSec, elapsed: 0, duration: jumpDur };
         _simPitchRafId = requestAnimationFrame(step);
         return;
