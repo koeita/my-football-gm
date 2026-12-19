@@ -10473,7 +10473,7 @@ function playSimPitchMatchOn3d(options = {}) {
       if (ev.type === 'goal' || ev.type === 'save' || ev.type === 'corner') {
         const centerSec = ev.t != null ? Math.max(0, Number(ev.t)) : Math.max(0, Number(ev.minute || 0) * 60);
         const pre = ev.type === 'goal' ? 10 : 6;
-        const post = ev.type === 'goal' ? 3.2 : 2;
+        const post = ev.type === 'goal' ? 3.2 : (ev.type === 'corner' ? 7.5 : 2.5);
         rawWindows.push([Math.max(0, centerSec - pre), Math.min(totalSec, centerSec + post)]);
       }
     }
@@ -11002,7 +11002,7 @@ function playSimPitchMatchOn3d(options = {}) {
         const b1 = nextFrame.ball || b0;
         if (reusableVf.ball && b0) {
           const ballStepDist = Math.hypot((b1[0] - b0[0]), (b1[1] - b0[1]));
-          const bAlpha = ballStepDist > 14 ? 0 : alpha;
+          const bAlpha = ballStepDist > 6.5 ? 0 : alpha;
           const rawBx = Math.max(-6, Math.min(106, ((b0[0] + (b1[0] - b0[0]) * bAlpha) / pitchW) * 100));
           const rawBy = Math.max(-5, Math.min(105, ((b0[1] + (b1[1] - b0[1]) * bAlpha) / pitchH) * 100));
           reusableVf.ball.x = isSecondHalfFrame ? (100 - rawBx) : rawBx;

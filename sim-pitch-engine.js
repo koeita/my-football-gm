@@ -511,7 +511,7 @@
 
         for (const p of allPlayers) {
           if (taker && p.id === taker.id) {
-            movePlayerToward(p, setPieceState.x, setPieceState.y, 1.05);
+            movePlayerToward(p, setPieceState.x, setPieceState.y, setPieceState.type === 'corner' ? 1.25 : 1.12);
           } else if (p.isGk) {
             const pIsHome = p.side === 'home';
             const gx = pIsHome ? 3.5 : (PITCH_W - 3.5);
@@ -551,21 +551,35 @@
               p.act = 'idle';
             }
           } else {
-            // スローイン時は相手だけ少し距離を取る
-            if (p.side !== spSide && dist2(p.x, p.y, setPieceState.x, setPieceState.y) < 5.5) {
-              const awayX = clamp(p.x + (p.x >= setPieceState.x ? 3 : -3), 3, PITCH_W - 3);
-              const awayY = clamp(setPieceState.y < PITCH_H / 2 ? setPieceState.y + 6 : setPieceState.y - 6, 4, PITCH_H - 4);
-              movePlayerToward(p, awayX, awayY, 0.8);
+            // スローイン時：相手は6.5m以上離れ、最寄りの味方2人が受けやすい位置へ寄る
+            if (p.side !== spSide) {
+              if (dist2(p.x, p.y, setPieceState.x, setPieceState.y) < 7.0) {
+                const awayX = clamp(p.x + (p.x >= setPieceState.x ? 3.5 : -3.5), 3, PITCH_W - 3);
+                const awayY = clamp(setPieceState.y < PITCH_H / 2 ? setPieceState.y + 7.5 : setPieceState.y - 7.5, 4, PITCH_H - 4);
+                movePlayerToward(p, awayX, awayY, 0.85);
+              } else {
+                p.vx *= 0.6;
+                p.vy *= 0.6;
+                p.act = 'idle';
+              }
             } else {
-              p.vx *= 0.6;
-              p.vy *= 0.6;
-              p.act = 'idle';
+              const dT = dist2(p.x, p.y, setPieceState.x, setPieceState.y);
+              if (dT < 22 && dT > 6.5) {
+                const rx = clamp(setPieceState.x + (p.x >= setPieceState.x ? 5.5 : -5.5), 5, PITCH_W - 5);
+                const ry = clamp(setPieceState.y < PITCH_H / 2 ? 7.5 : PITCH_H - 7.5, 5, PITCH_H - 5);
+                movePlayerToward(p, rx, ry, 0.85);
+              } else {
+                p.vx *= 0.6;
+                p.vy *= 0.6;
+                p.act = 'idle';
+              }
             }
           }
         }
 
         const takerDist = taker ? dist2(taker.x, taker.y, setPieceState.x, setPieceState.y) : 0;
-        if (!taker || takerDist <= 1.5 || setPieceState.ticks >= 18) {
+        const maxWaitTicks = setPieceState.type === 'corner' ? 14 : 16;
+        if (!taker || takerDist <= 1.8 || setPieceState.ticks >= maxWaitTicks) {
           if (taker) {
             if (setPieceState.type === 'corner') {
               // ボックス内中央へ向けてクロスを蹴り込む
@@ -590,14 +604,34 @@
               }
             } else {
               const mates = (spIsHome ? homePlayers : awayPlayers).filter(m => m.id !== taker.id && !m.isGk);
-              let targetMate = mates[0] || null;
-              let bestD = Infinity;
+              const opps = (spIsHome ? awayPlayers : homePlayers).filter(o => !o.isGk);
+              let targetMate = null;
+              let bestScore = -Infinity;
               for (const m of mates) {
                 const d = dist2(taker.x, taker.y, m.x, m.y);
-                if (d >= 4 && d < bestD) { bestD = d; targetMate = m; }
+                if (d < 4.0 || d > 28.0) continue;
+                let minOppD = 99;
+                let blocked = 0;
+                const vx = m.x - taker.x;
+                const vy = m.y - taker.y;
+                const lenSq = vx * vx + vy * vy || 1;
+                for (const o of opps) {
+                  const od = dist2(m.x, m.y, o.x, o.y);
+                  if (od < minOppD) minOppD = od;
+                  const proj = clamp(((o.x - taker.x) * vx + (o.y - taker.y) * vy) / lenSq, 0, 1);
+                  if (proj > 0.06 && proj < 0.96) {
+                    const cx = taker.x + vx * proj;
+                    const cy = taker.y + vy * proj;
+                    const ld = dist2(o.x, o.y, cx, cy);
+                    if (ld < 3.6) blocked += (3.6 - ld) * 8.0;
+                  }
+                }
+                const sc = Math.min(minOppD, 12) * 2.2 - blocked - Math.abs(d - 10) * 0.45;
+                if (sc > bestScore) { bestScore = sc; targetMate = m; }
               }
               if (targetMate) {
-                kickBallTo(taker, targetMate.x, targetMate.y, 14 + rng() * 3, 1.1, 'pass');
+                const pd = dist2(taker.x, taker.y, targetMate.x, targetMate.y);
+                kickBallTo(taker, targetMate.x, targetMate.y, clamp(13 + pd * 0.35, 13, 20), 0.9, 'pass');
                 stats[spSide].passes += 1;
               } else {
                 ball.holderId = taker.id;
@@ -716,15 +750,24 @@
 
         if (inGoalY && inGoalZ && !isClearanceBall) {
           const defGk = allPlayers.find(p => p.side === defendingSide && p.isGk);
-          // 1ティック(0.2s)の飛び抜けによる誤判定を防ぐため、ゴールライン上の横ズレ(dy)＋OVR＋シュート速度でセーブ確率を算出
+          // GKが実際に届く範囲(dyGk <= 3.6m かつ ゴールライン付近)のみセーブ判定し、スルー後のワープ跳ね返りを防ぐ
           const dyGk = defGk ? Math.abs(defGk.y - ball.y) : 99;
+          const dxGk = defGk ? Math.abs(defGk.x - (isRightGoal ? PITCH_W : 0)) : 99;
           const shotSpeed = Math.hypot(ball.vx, ball.vy);
           const ovrBonus = defGk ? (defGk.ovr - 70) * 0.006 : 0;
-          const saveProb = clamp(0.88 - dyGk * 0.068 - Math.max(0, shotSpeed - 24) * 0.012 + ovrBonus, 0.30, 0.94);
-          if (defGk && rng() < saveProb) {
-            // GKセーブ
+          const canReach = Boolean(defGk && dyGk <= 3.6 && dxGk <= 8.5);
+          const saveProb = canReach
+            ? clamp(0.90 - dyGk * 0.085 - Math.max(0, shotSpeed - 24) * 0.014 + ovrBonus, 0.32, 0.95)
+            : 0;
+          if (canReach && rng() < saveProb) {
+            // GKセーブ（GKの現在位置でキャッチしてそのまま保持）
             stats[scoringSide].onTarget += 1;
-            ball.x = isRightGoal ? PITCH_W - 2.5 : 2.5;
+            defGk.y = clamp(ball.y, GOAL_Y_MIN + 0.3, GOAL_Y_MAX - 0.3);
+            defGk.tackleProtect = 0.9;
+            defGk.kickCooldown = 0.6;
+            ball.x = defGk.x;
+            ball.y = defGk.y;
+            ball.z = 0.4;
             ball.holderId = defGk.id;
             ball.lastTouchSide = defendingSide;
             ball.vx = 0;
@@ -834,15 +877,15 @@
           continue;
         }
       }
-      if (ball.y <= 0.5 || ball.y >= PITCH_H - 0.5) {
-        // タッチライン割れ -> ピッチ外へ転がり出る余韻を経てスローインへ
+      if (ball.y <= 0 || ball.y >= PITCH_H) {
+        // タッチライン割れ -> ピッチ外へしっかり転がり出てからライン際でスローインへ
         const throwSide = ball.lastTouchSide === 'home' ? 'away' : 'home';
         const tx = clamp(ball.x, 3, PITCH_W - 3);
-        const isTopOut = ball.y <= 0.5;
-        const ty = isTopOut ? 1.2 : PITCH_H - 1.2;
+        const isTopOut = ball.y <= 0;
+        const ty = isTopOut ? 0.25 : PITCH_H - 0.25;
         const outDirY = isTopOut ? -1 : 1;
-        if (Math.abs(ball.vy) < 4.0) ball.vy = outDirY * 4.8;
-        ball.y = clamp(ball.y + outDirY * 0.8, -3.2, PITCH_H + 3.2);
+        if (Math.abs(ball.vy) < 5.5) ball.vy = outDirY * 6.0;
+        ball.y = clamp(ball.y + outDirY * 1.4, -3.2, PITCH_H + 3.2);
         ball.holderId = null;
         ball.inFlight = false;
         ball.isShot = false;
@@ -987,15 +1030,18 @@
         }
       }
 
-      // 5. トラップ・インターセプト・タックル判定
+      // 5. トラップ・インターセプト・タックル判定（GKはハイボールも広くキャッチしてスルーを防ぐ）
       if (!holder) {
-        if (ball.z <= 1.8) {
+        if (ball.z <= 2.7) {
           let taker = null;
-          let bestD = cfg.tackleRadius;
+          let bestD = Infinity;
           for (const p of allPlayers) {
             if (p.kickCooldown > 0) continue;
+            const maxZ = p.isGk ? 2.7 : 1.8;
+            if (ball.z > maxZ) continue;
+            const reach = p.isGk ? 2.8 : cfg.tackleRadius;
             const d = dist2(p.x, p.y, ball.x, ball.y);
-            if (d < bestD) {
+            if (d < reach && d < bestD) {
               bestD = d;
               taker = p;
             }
