@@ -5546,7 +5546,7 @@ function animateAmbientPitchStep(min, stepDurMs) {
     const nextSide = Math.random() * 100 < homeProb ? 'home' : 'away';
     possChanged = Boolean(matchLiveState.ambientPossSide && nextSide !== matchLiveState.ambientPossSide);
     matchLiveState.ambientPossSide = nextSide;
-    matchLiveState.ambientPossRemain = randInt(4, 7);
+    matchLiveState.ambientPossRemain = randInt(5, 8);
     matchLiveState.ambientPassCooldown = 0;
   } else {
     matchLiveState.ambientPossRemain -= 1;
@@ -5597,7 +5597,7 @@ function animateAmbientPitchStep(min, stepDurMs) {
     const pickTop = Math.min(3, cands.length);
     holder = cands[randInt(0, Math.max(0, pickTop - 1))];
     matchLiveState.ambientHolderId = holder && holder.player ? holder.player.id : null;
-    matchLiveState.ambientPassCooldown = randInt(1, 2);
+    matchLiveState.ambientPassCooldown = randInt(2, 3);
   }
 
   const targetBallX = holder ? (holder.curX ?? holder.baseX) : 50;
@@ -5708,8 +5708,8 @@ function animateAmbientPitchStep(min, stepDurMs) {
   syncMatchPitch3dFrame({
     fromX: prevBallX,
     fromY: prevBallY,
-    arcHeight: shouldPass ? 0.08 : 0.03,
-    durationMs: Math.max(300, Math.round((stepDurMs || 380) * 0.92)),
+    arcHeight: shouldPass ? 0.12 : 0.03,
+    durationMs: Math.max(480, Math.round((stepDurMs || 520) * (shouldPass ? 1.35 : 1.05))),
     showTrail: false,
     isDribble: !shouldPass,
     cameraMode: 'ambient'
@@ -7750,9 +7750,9 @@ function startMatchLiveTimer() {
     matchLiveState.subStepTimeoutIds = [];
   }
 
-  // ハイブリッド通常進行速度（1x: 380ms/分, 2x: 200ms/分, 4x: 85ms/分）
+  // ハイブリッド通常進行速度（1x: 520ms/分, 2x: 280ms/分, 4x: 110ms/分）
   const sp = matchLiveState.speed === 4 ? 4 : (matchLiveState.speed === 2 ? 2 : 1);
-  const baseInterval = sp === 4 ? 85 : (sp === 2 ? 200 : 380);
+  const baseInterval = sp === 4 ? 110 : (sp === 2 ? 280 : 520);
 
   // 通常時間帯の滑らかな2D陣形スライド用トランジション
   const moveDuration = Math.round(baseInterval * 0.92);
