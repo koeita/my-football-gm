@@ -1037,9 +1037,10 @@
           let bestD = Infinity;
           for (const p of allPlayers) {
             if (p.kickCooldown > 0) continue;
-            const maxZ = p.isGk ? 2.7 : 1.8;
+            const isGkNonShot = p.isGk && !ball.isShot;
+            const maxZ = isGkNonShot ? 2.7 : 1.8;
             if (ball.z > maxZ) continue;
-            const reach = p.isGk ? 2.8 : cfg.tackleRadius;
+            const reach = isGkNonShot ? 2.8 : cfg.tackleRadius;
             const d = dist2(p.x, p.y, ball.x, ball.y);
             if (d < reach && d < bestD) {
               bestD = d;
