@@ -10736,12 +10736,29 @@ body.main-menu-active {
 
 /* --- 2Dミニサッカーコート（全画面に合わせて大きく表示） --- */
 .match-pitch-stage {
+  position: relative;
   width: 100%;
   flex: 1;
   min-height: 220px;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.match-pitch-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: #121417;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 40;
+  border-radius: inherit;
+  transition: opacity 0.13s ease-out;
+}
+
+.match-pitch-stage.is-scene-fading::after {
+  opacity: 0.78;
 }
 
 .match-2d-pitch {
