@@ -10434,19 +10434,13 @@ function playSimPitchMatchOn3d(options = {}) {
   };
   let goalBannerTimer = null;
   const showSimGoalBanner = (side) => {
-    if (!goalBannerEl) return;
-    goalBannerEl.textContent = side === 'home' ? 'GOAL! HOME' : 'GOAL! AWAY';
-    goalBannerEl.style.background = 'rgba(15, 23, 42, 0.78)';
-    goalBannerEl.style.backdropFilter = 'none';
-    goalBannerEl.style.pointerEvents = 'none';
-    goalBannerEl.style.background = '';
+    if (goalBannerEl) {
+      goalBannerEl.classList.add('hidden');
+      goalBannerEl.textContent = '';
+      goalBannerEl.style.background = '';
       goalBannerEl.style.backdropFilter = '';
       goalBannerEl.style.pointerEvents = '';
-      goalBannerEl.classList.remove('hidden');
-    if (goalBannerTimer) clearTimeout(goalBannerTimer);
-    goalBannerTimer = setTimeout(() => {
-      if (goalBannerEl) goalBannerEl.classList.add('hidden');
-    }, 1800);
+    }
   };
 
   const step = (ts) => {
