@@ -230,6 +230,7 @@
       ball.lastTouchId = p.id;
       ball.inFlight = true;
       ball.isShot = (kind === 'shot');
+      ball.lastKind = kind;
       p.kickCooldown = 0.7;
       p.act = 'kick';
     }
@@ -255,7 +256,7 @@
           : (minOppShootD < 2.2 ? 0.45 : (minOppShootD < 3.8 ? 0.75 : 1.0));
         const angleFactor = 1.0 - Math.min(0.55, Math.abs(p.y - oppGoalY) / 28);
         const distFactor = 1.0 - (distGoal / (cfg.shootMaxDist + 4));
-        const boxBoost = inBox ? 2.1 : 1.0;
+        const boxBoost = inBox ? 1.15 : 1.0;
         const shootProb = cfg.shootDecisionBase * Math.max(0.18, distFactor * 1.45) * angleFactor * pressurePenalty * boxBoost;
         if (rng() < shootProb) {
           const targetY = GOAL_Y_MIN + (rng() - 0.5) * 11.5 + 0.5 + rng() * (GOAL_H_SPAN() - 1.0);
@@ -579,7 +580,7 @@
             }
           }
           if (taker) {
-            if (taker.side === ball.lastTouchSide && taker.id !== ball.lastTouchId) {
+            if (ball.lastKind === 'pass' && taker.side === ball.lastTouchSide && taker.id !== ball.lastTouchId) {
               stats[taker.side].passCompleted += 1;
             }
             ball.holderId = taker.id;
