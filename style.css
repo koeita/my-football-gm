@@ -38847,3 +38847,16 @@ body::-webkit-scrollbar,
     margin: 0 auto !important;
   }
 }
+
+/* ==========================================================================
+   iPhone ホーム画面追加（PWA / スタンドアロン）時の下部セーフエリア対応
+   試合中コントロール・マッチサマリー等の下部ボタン食い込み防止
+   ========================================================================== */
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+  .match-live-controls,
+  .match-summary-footer,
+  .precheck-modal-footer,
+  .modal-footer-bar {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
