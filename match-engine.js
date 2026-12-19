@@ -10264,43 +10264,94 @@ function playSimPitchMatchOn3d(options = {}) {
     home: buildAppearanceMeta(matchLiveState && matchLiveState.homeBaseTokens),
     away: buildAppearanceMeta(matchLiveState && matchLiveState.awayBaseTokens)
   };
-  const speed = Number(options.speed) || 1.0;
-  const startTime = performance.now();
+  const baseSpeed = Number(options.speed) || 1.25;
+  const skipSpeed = Number(options.skipSpeed) || 12.0;
+  const highlightMode = options.highlightMode !== false;
   const totalSec = simResult.frames.length > 0 ? simResult.frames[simResult.frames.length - 1].t : 0;
+  let simTimeSec = 0;
+  let lastTs = performance.now();
+  let goalPauseRemaining = 0;
+  let lastGoalCount = 0;
   let lastFrameIdx = -1;
-  let lastShownMin = -1;
+  let lastShownSec = -1;
   const clockEl = typeof document !== 'undefined' ? document.getElementById('match-live-clock') : null;
   const scoreHomeEl = typeof document !== 'undefined' ? document.getElementById('match-live-score-home') : null;
   const scoreAwayEl = typeof document !== 'undefined' ? document.getElementById('match-live-score-away') : null;
-  const goalEvents = Array.isArray(simResult.events) ? simResult.events.filter(e => e.type === 'goal') : [];
+  const goalBannerEl = typeof document !== 'undefined' ? document.getElementById('match-pitch-goal-broadcast') : null;
+  const allEvents = Array.isArray(simResult.events) ? simResult.events : [];
+  const goalEvents = allEvents.filter(e => e.type === 'goal');
+
+  // ハイライト区間（決定機・ゴール・セーブ・CKの前後）を構築
+  const highlightWindows = [];
+  if (highlightMode) {
+    for (const ev of allEvents) {
+      if (ev.type === 'goal' || ev.type === 'save' || ev.type === 'corner') {
+        const centerSec = Math.max(0, Number(ev.minute || 0) * 60);
+        const pre = ev.type === 'goal' ? 12 : 8;
+        const post = ev.type === 'goal' ? 4 : 3;
+        highlightWindows.push([Math.max(0, centerSec - pre), Math.min(totalSec, centerSec + post)]);
+      }
+    }
+  }
+  const isInHighlight = (t) => {
+    for (let i = 0; i < highlightWindows.length; i++) {
+      if (t >= highlightWindows[i][0] && t <= highlightWindows[i][1]) return true;
+    }
+    return false;
+  };
+  let goalBannerTimer = null;
+  const showSimGoalBanner = (side) => {
+    if (!goalBannerEl) return;
+    goalBannerEl.textContent = side === 'home' ? 'GOAL! HOME' : 'GOAL! AWAY';
+    goalBannerEl.classList.remove('hidden');
+    if (goalBannerTimer) clearTimeout(goalBannerTimer);
+    goalBannerTimer = setTimeout(() => {
+      if (goalBannerEl) goalBannerEl.classList.add('hidden');
+    }, 2000);
+  };
 
   const step = (ts) => {
-    const elapsedSec = ((ts - startTime) / 1000) * speed;
-    if (elapsedSec >= totalSec) {
+    const dtReal = Math.min(0.1, Math.max(0, (ts - lastTs) / 1000));
+    lastTs = ts;
+    if (goalPauseRemaining > 0) {
+      goalPauseRemaining -= dtReal;
+      _simPitchRafId = requestAnimationFrame(step);
+      return;
+    }
+    const curSpeed = (highlightMode && !isInHighlight(simTimeSec)) ? skipSpeed : baseSpeed;
+    simTimeSec += dtReal * curSpeed;
+    if (simTimeSec >= totalSec) {
       stopSimPitchPlayback();
       if (typeof options.onComplete === 'function') options.onComplete(simResult);
       return;
     }
-    const frameIdx = Math.min(simResult.frames.length - 1, Math.floor(elapsedSec / SimPitchEngine.DT));
+    const frameIdx = Math.min(simResult.frames.length - 1, Math.floor(simTimeSec / SimPitchEngine.DT));
     if (frameIdx !== lastFrameIdx) {
       lastFrameIdx = frameIdx;
       const curFrame = simResult.frames[frameIdx];
       if (curFrame) {
         const totalClockSec = Math.max(0, Math.floor(curFrame.t || 0));
-        if (totalClockSec !== lastShownMin) {
-          lastShownMin = totalClockSec;
+        if (totalClockSec !== lastShownSec) {
+          lastShownSec = totalClockSec;
           const mm = String(Math.floor(totalClockSec / 60)).padStart(2, '0');
           const ss = String(totalClockSec % 60).padStart(2, '0');
           if (clockEl) clockEl.textContent = `${mm}:${ss}`;
-        let hG = 0;
-        let aG = 0;
-        for (const ev of goalEvents) {
-          if (ev.minute <= curFrame.min) {
-            if (ev.side === 'home') hG++; else aG++;
+          let hG = 0;
+          let aG = 0;
+          let lastGoalSide = null;
+          for (const ev of goalEvents) {
+            if (ev.minute <= curFrame.min) {
+              if (ev.side === 'home') hG++; else aG++;
+              lastGoalSide = ev.side;
+            }
           }
-        }
           if (scoreHomeEl) scoreHomeEl.textContent = String(hG);
           if (scoreAwayEl) scoreAwayEl.textContent = String(aG);
+          if (hG + aG > lastGoalCount) {
+            lastGoalCount = hG + aG;
+            goalPauseRemaining = 1.5;
+            showSimGoalBanner(lastGoalSide);
+          }
         }
       }
       const vf = SimPitchEngine.toViewerFrame(simResult, frameIdx, options.cameraMode || 'ambient', appearanceMeta);
@@ -10322,8 +10373,10 @@ function toggleSimPitchTestPlayback() {
     return;
   }
   const res = playSimPitchMatchOn3d({
-    minutes: 10,
-    speed: 6.0,
+    minutes: 90,
+    speed: 1.25,
+    skipSpeed: 12.0,
+    highlightMode: true,
     onComplete: () => {
       if (btn) { btn.textContent = 'SIM'; btn.classList.remove('active'); }
     }
