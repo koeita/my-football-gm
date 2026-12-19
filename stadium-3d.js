@@ -1304,42 +1304,91 @@ const Stadium3DViewer = (() => {
     const group = new THREE.Group();
     group.name = 'Match3D_DynamicLayer';
 
-    const bodyGeo = new THREE.CylinderGeometry(0.072, 0.106, 0.25, 10);
-    const collarGeo = new THREE.CylinderGeometry(0.078, 0.084, 0.046, 10);
-    const headGeo = new THREE.SphereGeometry(0.076, 10, 8);
-    const ringGeo = new THREE.RingGeometry(0.125, 0.175, 18);
+    // 軽量ミニチュア人型フィギュア（胴体・パンツ・両腕・両脚・頭・髪）
+    const torsoGeo = new THREE.CylinderGeometry(0.068, 0.056, 0.148, 10);
+    const shortsGeo = new THREE.CylinderGeometry(0.058, 0.062, 0.056, 10);
+    const legGeo = new THREE.CylinderGeometry(0.022, 0.018, 0.128, 7);
+    legGeo.translate(0, -0.064, 0);
+    const armGeo = new THREE.CylinderGeometry(0.018, 0.015, 0.122, 7);
+    armGeo.translate(0, -0.061, 0);
+    const headGeo = new THREE.SphereGeometry(0.062, 10, 8);
+    const hairGeo = new THREE.SphereGeometry(0.064, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.56);
+    const ringGeo = new THREE.RingGeometry(0.115, 0.160, 18);
     ringGeo.rotateX(-Math.PI / 2);
 
-    const headMat = new THREE.MeshStandardMaterial({ color: 0xf2d2b6, roughness: 0.65, metalness: 0.05 });
+    const skinPalette = [0xf2d2b6, 0xe8be9e, 0xd8a47f, 0xc48b66, 0x8d5b3e];
+    const hairPalette = [0x1f242b, 0x2c221c, 0x4b3621, 0x6b4c2e, 0x18181b];
+    const skinMats = skinPalette.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.68, metalness: 0.04 }));
+    const hairMats = hairPalette.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.78, metalness: 0.04 }));
+    const socksMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65, metalness: 0.08 });
 
     const createPlayerNodes = (side, count, fieldHex, secHex, gkHex) => {
       const nodes = [];
       for (let i = 0; i < count; i++) {
         const g = new THREE.Group();
         const isGk = i === 0;
+        const rig = new THREE.Group();
+        rig.rotation.order = 'YXZ';
+        g.add(rig);
+
         const bodyMat = new THREE.MeshStandardMaterial({
           color: new THREE.Color(isGk ? gkHex : fieldHex),
           roughness: 0.48,
-          metalness: 0.12
+          metalness: 0.10
         });
-        const body = new THREE.Mesh(bodyGeo, bodyMat);
-        body.position.y = 0.13;
-        body.castShadow = true;
-        g.add(body);
-
         const collarMat = new THREE.MeshStandardMaterial({
           color: new THREE.Color(isGk ? '#111827' : secHex),
-          roughness: 0.52,
+          roughness: 0.54,
           metalness: 0.08
         });
-        const collar = new THREE.Mesh(collarGeo, collarMat);
-        collar.position.y = 0.22;
-        g.add(collar);
 
-        const head = new THREE.Mesh(headGeo, headMat);
-        head.position.y = 0.325;
+        // 胴体（少し横広の肩シルエット）
+        const torso = new THREE.Mesh(torsoGeo, bodyMat);
+        torso.scale.set(1.16, 1.0, 0.72);
+        torso.position.y = 0.238;
+        torso.castShadow = true;
+        rig.add(torso);
+
+        // パンツ（セカンドカラー / GKはダーク）
+        const shorts = new THREE.Mesh(shortsGeo, collarMat);
+        shorts.scale.set(1.10, 1.0, 0.75);
+        shorts.position.y = 0.146;
+        shorts.castShadow = true;
+        rig.add(shorts);
+
+        // 両脚（股関節ピボット）
+        const leftLeg = new THREE.Mesh(legGeo, socksMat);
+        leftLeg.position.set(-0.034, 0.132, 0);
+        leftLeg.castShadow = true;
+        rig.add(leftLeg);
+
+        const rightLeg = new THREE.Mesh(legGeo, socksMat);
+        rightLeg.position.set(0.034, 0.132, 0);
+        rightLeg.castShadow = true;
+        rig.add(rightLeg);
+
+        // 両腕（肩ピボット・ユニフォーム色）
+        const leftArm = new THREE.Mesh(armGeo, bodyMat);
+        leftArm.position.set(-0.088, 0.296, 0);
+        leftArm.rotation.z = 0.12;
+        rig.add(leftArm);
+
+        const rightArm = new THREE.Mesh(armGeo, bodyMat);
+        rightArm.position.set(0.088, 0.296, 0);
+        rightArm.rotation.z = -0.12;
+        rig.add(rightArm);
+
+        // 頭＋髪キャップ
+        const skinMat = skinMats[(i * 3 + (side === 'home' ? 0 : 2)) % skinMats.length];
+        const hairMat = hairMats[(i * 5 + (side === 'home' ? 1 : 3)) % hairMats.length];
+        const head = new THREE.Mesh(headGeo, skinMat);
+        head.position.y = 0.366;
         head.castShadow = true;
-        g.add(head);
+        rig.add(head);
+
+        const hair = new THREE.Mesh(hairGeo, hairMat);
+        hair.position.y = 0.368;
+        rig.add(hair);
 
         const ringMat = new THREE.MeshBasicMaterial({
           color: new THREE.Color(secHex),
@@ -1356,6 +1405,11 @@ const Stadium3DViewer = (() => {
         nodes.push({
           side,
           group: g,
+          rig,
+          leftLeg,
+          rightLeg,
+          leftArm,
+          rightArm,
           bodyMat,
           collarMat,
           ring,
@@ -1367,6 +1421,7 @@ const Stadium3DViewer = (() => {
           vx: 0,
           vz: 0,
           walkPhase: i * 0.9,
+          yaw: side === 'home' ? Math.PI / 2 : -Math.PI / 2,
           tiltX: 0,
           tiltZ: 0,
           number: i + 1,
@@ -1453,23 +1508,23 @@ const Stadium3DViewer = (() => {
       }
     }
 
-    // 3Dボール＋地面の影（小型化した選手コマ上で見失わないサイズ＆高コントラスト）
+    // 3Dボール＋地面の影（ミニチュア人型コマの足元に自然に収まるサイズ）
     const ballMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.135, 16, 14),
+      new THREE.SphereGeometry(0.092, 16, 14),
       new THREE.MeshStandardMaterial({
         color: 0xffffff,
         map: ballTex,
         emissive: 0x333333,
-        emissiveIntensity: 0.35,
-        roughness: 0.32
+        emissiveIntensity: 0.38,
+        roughness: 0.30
       })
     );
     ballMesh.castShadow = true;
-    ballMesh.position.set(0, bounds.y + 0.14, 0);
+    ballMesh.position.set(0, bounds.y + 0.095, 0);
     group.add(ballMesh);
 
     const ballShadow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.16, 14),
+      new THREE.CircleGeometry(0.115, 14),
       new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.52 })
     );
     ballShadow.rotation.x = -Math.PI / 2;
@@ -1628,7 +1683,7 @@ const Stadium3DViewer = (() => {
       ballCurX: 0,
       ballCurZ: 0,
       ballArcHeight: 0.25,
-      ballTargetYOffset: 0.12,
+      ballTargetYOffset: 0.095,
       ballProgress: 1,
       ballDurationSec: 0.38,
       ballIsDribble: false,
@@ -1892,7 +1947,7 @@ const Stadium3DViewer = (() => {
       match3d.ballProgress = fb.isInFlight ? (typeof fb.u === 'number' ? fb.u : 0.5) : 1;
 
       // ボール高さと接地影の明確な分離（浮き球ほど影を小さく薄くする）
-      match3d.ballMesh.position.set(bw.x, b.y + 0.13 + bzH, bw.z);
+      match3d.ballMesh.position.set(bw.x, b.y + 0.095 + bzH, bw.z);
       match3d.ballShadow.position.set(bw.x, b.y + 0.015, bw.z);
       const shadowScale = Math.max(0.32, 1.0 - bzH * 0.28);
       match3d.ballShadow.scale.set(shadowScale, shadowScale, 1);
@@ -1958,7 +2013,7 @@ const Stadium3DViewer = (() => {
     match3d.scriptCameraMode = (payload && payload.cameraMode) || 'ambient';
     match3d.pkActive = false;
     match3d.pkGkNode = null;
-    match3d.ballTargetYOffset = 0.12;
+    match3d.ballTargetYOffset = 0.095;
     const immediate = Boolean(payload.immediate);
 
     const syncSide = (list, nodes, fieldHex, gkHex) => {
@@ -2094,7 +2149,7 @@ const Stadium3DViewer = (() => {
       if (immediate) {
         match3d.ballCurX = toW.x;
         match3d.ballCurZ = toW.z;
-        match3d.ballMesh.position.set(toW.x, match3d.bounds.y + 0.12, toW.z);
+        match3d.ballMesh.position.set(toW.x, match3d.bounds.y + 0.095, toW.z);
         match3d.ballShadow.position.set(toW.x, match3d.bounds.y + 0.015, toW.z);
       }
 
@@ -2189,9 +2244,9 @@ const Stadium3DViewer = (() => {
       match3d.ballCurX = spotX;
       match3d.ballCurZ = spotZ;
       match3d.ballArcHeight = 0;
-      match3d.ballTargetYOffset = 0.12;
+      match3d.ballTargetYOffset = 0.095;
       match3d.ballProgress = 1;
-      match3d.ballMesh.position.set(spotX, b.y + 0.12, spotZ);
+      match3d.ballMesh.position.set(spotX, b.y + 0.095, spotZ);
       match3d.ballShadow.position.set(spotX, b.y + 0.015, spotZ);
       match3d.trailOpacity = 0;
       match3d.trailMat.opacity = 0;
@@ -2336,45 +2391,94 @@ const Stadium3DViewer = (() => {
             n.ring.scale.set(1, 1, 1);
           }
 
-          // トコトコ走行（移動量に応じた前傾チルト＋小刻み上下バウンス）
-          let targetTiltX = 0;
-          let targetTiltZ = 0;
+          // 人型フィギュアの向き（Yaw）＋前傾チルト＋腕・脚のスイング
+          let targetPitch = 0;
+          let targetRoll = 0;
           let hopY = 0;
-          const act = match3d.scriptActive ? (n.scriptAct || 'idle') : 'jog';
-          if (act === 'dive') {
-            // GKダイビング（横倒し＋わずかな浮き）
-            targetTiltX = (n.vz >= 0 ? 1 : -1) * 0.95;
-            hopY = 0.09;
-          } else if (act === 'kick') {
-            // キック時の軽い前傾スイング
-            const kDir = n.side === 'home' ? 1 : -1;
-            targetTiltZ = -kDir * 0.24;
-            hopY = 0.04;
-          } else if (speed > 0.12) {
-            const dirLen = Math.hypot(stepX, stepZ) || 1;
-            // 進行方向へ 5〜10度（0.09..0.18 rad）の前傾チルト＋小さな弾み
-            const tiltMag = Math.min(0.18, Math.max(0.08, speed * 0.042));
-            targetTiltZ = -(stepX / dirLen) * tiltMag;
-            targetTiltX = (stepZ / dirLen) * tiltMag;
-            n.walkPhase += Math.min(0.85, speed * safeDt * 11.0);
-            hopY = Math.abs(Math.sin(n.walkPhase)) * Math.min(0.065, speed * 0.016);
-          } else if (!n.isGk && !isGoalCelebration) {
-            const idleWave = Math.sin(ts * 0.0045 + n.walkPhase * 1.7);
-            hopY = Math.max(0, idleWave) * 0.012;
-            targetTiltZ = Math.cos(ts * 0.0032 + n.walkPhase) * 0.025;
-          }
+          let targetLeftLeg = 0;
+          let targetRightLeg = 0;
+          let targetLeftArm = 0;
+          let targetRightArm = 0;
+          let targetLeftArmZ = 0.12;
+          let targetRightArmZ = -0.12;
 
-          // ゴール時のセレブレーションジャンプ（台本act='celebrate'または得点側近接選手）
-          if (act === 'celebrate' || (isGoalCelebration && match3d.goalScoringSide === n.side)) {
-            const distToBall = Math.hypot(n.curX - match3d.ballCurX, n.curZ - match3d.ballCurZ);
-            if (act === 'celebrate' || n.isActive || distToBall < 4.5) {
-              hopY = Math.max(hopY, Math.abs(Math.sin(ts * 0.014 + i * 0.85)) * (n.isActive || act === 'celebrate' ? 0.14 : 0.09));
+          // 向き：移動中は進行方向、静止中はボールの方向を向く
+          let desiredYaw = typeof n.yaw === 'number' ? n.yaw : (n.side === 'home' ? Math.PI / 2 : -Math.PI / 2);
+          if (speed > 0.14) {
+            desiredYaw = Math.atan2(stepX, stepZ);
+          } else {
+            const toBx = match3d.ballCurX - n.curX;
+            const toBz = match3d.ballCurZ - n.curZ;
+            if (Math.hypot(toBx, toBz) > 0.2) {
+              desiredYaw = Math.atan2(toBx, toBz);
             }
           }
+          let yawDiff = desiredYaw - (typeof n.yaw === 'number' ? n.yaw : 0);
+          while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+          while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+          n.yaw = (typeof n.yaw === 'number' ? n.yaw : 0) + yawDiff * Math.min(1, safeDt * 10.5);
 
-          n.tiltX += (targetTiltX - n.tiltX) * tiltEase;
-          n.tiltZ += (targetTiltZ - n.tiltZ) * tiltEase;
-          n.group.rotation.set(n.tiltX, 0, n.tiltZ);
+          const act = match3d.scriptActive ? (n.scriptAct || 'idle') : 'jog';
+          const isCelebrating = act === 'celebrate'
+            || (isGoalCelebration && match3d.goalScoringSide === n.side
+              && (n.isActive || Math.hypot(n.curX - match3d.ballCurX, n.curZ - match3d.ballCurZ) < 4.5));
+
+          if (act === 'dive') {
+            // GKダイビング（横倒し＋両腕を伸ばす）
+            targetRoll = (n.vz >= 0 ? -1 : 1) * 1.15;
+            targetLeftArm = -1.65;
+            targetRightArm = -1.65;
+            hopY = 0.08;
+          } else if (act === 'kick') {
+            // キック時の踏み込み＆振り抜きスイング
+            targetPitch = 0.22;
+            targetRightLeg = -0.88;
+            targetLeftLeg = 0.28;
+            targetLeftArm = -0.48;
+            targetRightArm = 0.56;
+            hopY = 0.035;
+          } else if (speed > 0.12) {
+            // 進行方向へ前傾＋腕と脚の自然なランニングスイング
+            targetPitch = Math.min(0.20, Math.max(0.08, speed * 0.044));
+            n.walkPhase += Math.min(0.85, speed * safeDt * 12.0);
+            const swing = Math.sin(n.walkPhase) * Math.min(0.68, Math.max(0.24, speed * 0.16));
+            targetLeftLeg = swing;
+            targetRightLeg = -swing;
+            targetLeftArm = -swing * 0.85;
+            targetRightArm = swing * 0.85;
+            hopY = Math.abs(Math.sin(n.walkPhase)) * Math.min(0.055, speed * 0.014);
+          } else if (!n.isGk && !isCelebrating) {
+            const idleWave = Math.sin(ts * 0.0045 + n.walkPhase * 1.7);
+            hopY = Math.max(0, idleWave) * 0.010;
+            targetPitch = Math.max(0, idleWave) * 0.025;
+          }
+
+          if (isCelebrating) {
+            hopY = Math.max(hopY, Math.abs(Math.sin(ts * 0.014 + i * 0.85)) * (n.isActive || act === 'celebrate' ? 0.13 : 0.085));
+            targetLeftArmZ = -2.35;
+            targetRightArmZ = 2.35;
+            targetLeftArm = -0.25;
+            targetRightArm = -0.25;
+          }
+
+          n.tiltX += (targetPitch - n.tiltX) * tiltEase;
+          n.tiltZ += (targetRoll - n.tiltZ) * tiltEase;
+          if (n.rig) {
+            n.rig.rotation.set(n.tiltX, n.yaw, n.tiltZ);
+            const limbEase = Math.min(1, safeDt * 16.0);
+            if (n.leftLeg) n.leftLeg.rotation.x += (targetLeftLeg - n.leftLeg.rotation.x) * limbEase;
+            if (n.rightLeg) n.rightLeg.rotation.x += (targetRightLeg - n.rightLeg.rotation.x) * limbEase;
+            if (n.leftArm) {
+              n.leftArm.rotation.x += (targetLeftArm - n.leftArm.rotation.x) * limbEase;
+              n.leftArm.rotation.z += (targetLeftArmZ - n.leftArm.rotation.z) * limbEase;
+            }
+            if (n.rightArm) {
+              n.rightArm.rotation.x += (targetRightArm - n.rightArm.rotation.x) * limbEase;
+              n.rightArm.rotation.z += (targetRightArmZ - n.rightArm.rotation.z) * limbEase;
+            }
+          } else {
+            n.group.rotation.set(n.tiltX, 0, n.tiltZ);
+          }
           n.group.position.set(n.curX, b.y + hopY, n.curZ);
 
           if (showAsHolder) {
@@ -2404,8 +2508,8 @@ const Stadium3DViewer = (() => {
     const easeT = 1 - Math.pow(1 - t, 2.2);
     let bx = match3d.ballFromX + (match3d.ballToX - match3d.ballFromX) * easeT;
     let bz = match3d.ballFromZ + (match3d.ballToZ - match3d.ballFromZ) * easeT;
-    const endYOff = typeof match3d.ballTargetYOffset === 'number' ? match3d.ballTargetYOffset : 0.12;
-    let baseYOff = 0.12 + (endYOff - 0.12) * easeT;
+    const endYOff = typeof match3d.ballTargetYOffset === 'number' ? match3d.ballTargetYOffset : 0.095;
+    let baseYOff = 0.095 + (endYOff - 0.095) * easeT;
     let arcY = Math.sin(t * Math.PI) * match3d.ballArcHeight;
 
     if (match3d.ballIsDribble && rawActiveNode && !match3d.pkActive && !isGoalCelebration) {
@@ -2415,7 +2519,7 @@ const Stadium3DViewer = (() => {
       const dirZ = vLen > 0.08 ? (rawActiveNode.vz / vLen) : 0;
       bx = rawActiveNode.curX + dirX * lead;
       bz = rawActiveNode.curZ + dirZ * lead;
-      baseYOff = 0.13;
+      baseYOff = 0.098;
       arcY = Math.abs(Math.sin((rawActiveNode.walkPhase || 0) * 0.8)) * 0.04;
       if (vLen > 0.08) {
         match3d.ballMesh.rotation.z -= dirX * Math.min(14, vLen * 3.2) * dt;
@@ -2432,10 +2536,10 @@ const Stadium3DViewer = (() => {
     match3d.ballCurZ = bz;
     match3d.ballMesh.position.set(bx, b.y + baseYOff + arcY, bz);
     match3d.ballShadow.position.set(bx, b.y + 0.015, bz);
-    const shadowScale = Math.max(0.35, 1.0 - (baseYOff + arcY - 0.12) * 0.28);
+    const shadowScale = Math.max(0.35, 1.0 - (baseYOff + arcY - 0.095) * 0.28);
     match3d.ballShadow.scale.set(shadowScale, shadowScale, 1);
     if (match3d.ballShadow.material) {
-      match3d.ballShadow.material.opacity = Math.max(0.16, 0.54 - (baseYOff + arcY - 0.12) * 0.16);
+      match3d.ballShadow.material.opacity = Math.max(0.16, 0.54 - (baseYOff + arcY - 0.095) * 0.16);
     }
     }
 
