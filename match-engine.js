@@ -5625,28 +5625,64 @@ function animateAmbientPitchStep(min, stepDurMs) {
   shiftSide(matchLiveState.homeBaseTokens.filter(t => t && !t.sentOff), true);
   shiftSide(matchLiveState.awayBaseTokens.filter(t => t && !t.sentOff), false);
 
-  // 4. 守備側は保持者に最も近い1人だけが軽くプレスに出る
+  // 4. 保持チーム側の三角形サポート（近い味方2人が斜め前・斜め後ろに少し動く）
+  const atkSupports = pool
+    .filter(t => t !== holder)
+    .sort((a, b) => Math.hypot(a.curX - targetBallX, a.curY - targetBallY) - Math.hypot(b.curX - targetBallX, b.curY - targetBallY))
+    .slice(0, 2);
+  atkSupports.forEach((sup, idx) => {
+    const dir = isHomeAtk ? 1 : -1;
+    const latSign = (sup.baseY < targetBallY) ? -1 : 1;
+    const sx = clamp(targetBallX + (idx === 0 ? dir * 8 : -dir * 4), 14, 86);
+    const sy = clamp(targetBallY + latSign * (idx === 0 ? 10 : 12), 12, 88);
+    sup.curX = clamp(sup.curX + (sx - sup.curX) * 0.45, 12, 88);
+    sup.curY = clamp(sup.curY + (sy - sup.curY) * 0.45, 10, 90);
+  });
+
+  // 5. 攻守切替時は「相手にパスした感」を消すため、新保持者をボール付近へ踏み込ませて奪取
+  if (possChanged && holder) {
+    const dInt = Math.hypot(holder.curX - prevBallX, holder.curY - prevBallY);
+    if (dInt > 4.5) {
+      const pull = Math.min(1, 10.5 / dInt);
+      holder.curX = clamp(prevBallX + (holder.curX - prevBallX) * (1 - pull * 0.65), 14, 86);
+      holder.curY = clamp(prevBallY + (holder.curY - prevBallY) * (1 - pull * 0.65), 12, 88);
+    }
+    matchLiveState.ambientPassCooldown = 1;
+  }
+
+  // 6. 守備側の連動プレス（1st DF: 正面寄せ、2nd DF: パスコース切り、3rd DF: ボールサイド絞り）
   const ballX = holder ? holder.curX : targetBallX;
   const ballY = holder ? holder.curY : targetBallY;
-  let nearestDef = null;
-  let nearestD = Infinity;
-  defTokens.forEach(t => {
-    if (t.isGk) return;
-    const d = Math.hypot(t.curX - ballX, t.curY - ballY);
-    if (d < nearestD) {
-      nearestD = d;
-      nearestDef = t;
-    }
-  });
-  if (nearestDef && nearestD > 4.5 && nearestD < 32) {
-    const pressGoalX = isHomeAtk ? 96 : 4;
+  const pressGoalX = isHomeAtk ? 96 : 4;
+  const defSorted = defTokens
+    .filter(t => !t.isGk)
+    .slice()
+    .sort((a, b) => Math.hypot(a.curX - ballX, a.curY - ballY) - Math.hypot(b.curX - ballX, b.curY - ballY));
+
+  const firstDef = defSorted[0] || null;
+  if (firstDef) {
     const gx = pressGoalX - ballX;
     const gy = 50 - ballY;
     const gl = Math.hypot(gx, gy) || 1;
-    const px = clamp(ballX + (gx / gl) * 4.2, 11, 89);
-    const py = clamp(ballY + (gy / gl) * 4.2, 10, 90);
-    nearestDef.curX = clamp(nearestDef.curX + (px - nearestDef.curX) * 0.72, 11, 89);
-    nearestDef.curY = clamp(nearestDef.curY + (py - nearestDef.curY) * 0.72, 10, 90);
+    const px = clamp(ballX + (gx / gl) * 3.8, 11, 89);
+    const py = clamp(ballY + (gy / gl) * 3.8, 10, 90);
+    firstDef.curX = clamp(firstDef.curX + (px - firstDef.curX) * 0.78, 11, 89);
+    firstDef.curY = clamp(firstDef.curY + (py - firstDef.curY) * 0.78, 10, 90);
+  }
+  const secondDef = defSorted[1] || null;
+  const nearestSupport = atkSupports[0] || null;
+  if (secondDef && nearestSupport) {
+    const cx = clamp((ballX + nearestSupport.curX) * 0.5, 11, 89);
+    const cy = clamp((ballY + nearestSupport.curY) * 0.5, 10, 90);
+    secondDef.curX = clamp(secondDef.curX + (cx - secondDef.curX) * 0.58, 11, 89);
+    secondDef.curY = clamp(secondDef.curY + (cy - secondDef.curY) * 0.58, 10, 90);
+  }
+  const thirdDef = defSorted[2] || null;
+  if (thirdDef) {
+    const sx = clamp(thirdDef.curX + (ballX - thirdDef.curX) * 0.22, 11, 89);
+    const sy = clamp(thirdDef.curY + (ballY - thirdDef.curY) * 0.28, 10, 90);
+    thirdDef.curX = sx;
+    thirdDef.curY = sy;
   }
 
   // 2D DOM反映
