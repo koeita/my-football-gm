@@ -5527,7 +5527,10 @@ function applyHighlightFrameTo2dDom(frame) {
 }
 
 /**
- * 通常時間帯（アンビエント進行）：支配率とモメンタムに応じたゆったりした陣形押し引きのみ更新
+ * 通常時間帯（アンビエント進行）：
+ * 保持チームを数分単位で固定し、中盤〜後方で近い味方同士へゆったりパスを回す。
+ * 守備側は保持者に最も近い1人だけがプレスに出て、残りはブロックを保ってスライドする。
+ * （頭上プレート・派手な軌跡は出さず、ハイライト時とのメリハリを維持）
  */
 function animateAmbientPitchStep(min, stepDurMs) {
   const md = matchLiveState.matchData || {};
@@ -5536,47 +5539,130 @@ function animateAmbientPitchStep(min, stepDurMs) {
   const bIdx = clamp(Math.floor((Math.max(1, min) - 1) / 5), 0, Math.max(0, buckets.length - 1));
   const momVal = buckets[bIdx] && typeof buckets[bIdx].value === 'number' ? buckets[bIdx].value : 0;
 
-  // 支配率とモメンタムから穏やかなピッチ重心 (36..64) を算出
-  const wave = Math.sin(min * 0.42) * 9.5 + Math.cos(min * 0.19) * 5.0;
-  const possBias = (homePoss - 50) * 0.28 + momVal * 0.12;
-  const centerX = clamp(50 + possBias + wave, 34, 66);
-  const centerY = clamp(50 + Math.sin(min * 0.65) * 16, 26, 74);
+  // 1. 保持チームを4〜7分単位で固定（毎分コロコロ攻守を変えない）
+  let possChanged = false;
+  if (!matchLiveState.ambientPossSide || (matchLiveState.ambientPossRemain || 0) <= 0) {
+    const homeProb = clamp(homePoss + momVal * 0.8, 22, 78);
+    const nextSide = Math.random() * 100 < homeProb ? 'home' : 'away';
+    possChanged = Boolean(matchLiveState.ambientPossSide && nextSide !== matchLiveState.ambientPossSide);
+    matchLiveState.ambientPossSide = nextSide;
+    matchLiveState.ambientPossRemain = randInt(4, 7);
+    matchLiveState.ambientPassCooldown = 0;
+  } else {
+    matchLiveState.ambientPossRemain -= 1;
+  }
+  const atkSide = matchLiveState.ambientPossSide;
+  const isHomeAtk = atkSide === 'home';
 
-  const shiftTeam = (tokens, isHomeTeam) => {
-    const ratio = (centerX - 50) / 50;
-    (tokens || []).forEach((t) => {
-      if (!t || t.sentOff) return;
-      if (t.el) {
-        t.el.classList.remove('active-actor', 'is-assister', 'is-gk-diving', 'is-subbed-in');
-      }
+  const atkTokens = (isHomeAtk ? matchLiveState.homeBaseTokens : matchLiveState.awayBaseTokens).filter(t => t && !t.sentOff);
+  const defTokens = (isHomeAtk ? matchLiveState.awayBaseTokens : matchLiveState.homeBaseTokens).filter(t => t && !t.sentOff);
+  const allTokens = atkTokens.concat(defTokens);
+  allTokens.forEach(t => {
+    if (t.el) t.el.classList.remove('active-actor', 'is-assister', 'is-gk-diving', 'is-subbed-in');
+  });
+
+  // 2. 現在のボール保持者（未設定・攻守切替時・1〜2分おきに中盤〜後方へ短いパス）
+  let holder = matchLiveState.ambientHolderId
+    ? atkTokens.find(t => t.player && t.player.id === matchLiveState.ambientHolderId)
+    : null;
+  const prevBallX = typeof matchLiveState.lastBallX === 'number' ? matchLiveState.lastBallX : 50;
+  const prevBallY = typeof matchLiveState.lastBallY === 'number' ? matchLiveState.lastBallY : 50;
+
+  let shouldPass = false;
+  if (!holder || possChanged) {
+    shouldPass = true;
+  } else {
+    matchLiveState.ambientPassCooldown = (matchLiveState.ambientPassCooldown || 0) - 1;
+    if (matchLiveState.ambientPassCooldown <= 0) {
+      shouldPass = true;
+    }
+  }
+
+  const buildUpPool = atkTokens.filter(t => {
+    if (t.isGk) return false;
+    const r = getPitchTokenRole(t);
+    return r === 'CB' || r === 'SB' || r === 'DM' || r === 'CM' || r === 'AM';
+  });
+  const pool = buildUpPool.length >= 2 ? buildUpPool : atkTokens.filter(t => !t.isGk);
+
+  if (shouldPass && pool.length > 0) {
+    const prevId = holder && holder.player ? holder.player.id : null;
+    let cands = pool.filter(t => !(t.player && prevId && t.player.id === prevId));
+    if (cands.length === 0) cands = pool;
+    // 現在ボールに近い味方（2〜3人）からランダムに選択してゆったり回す
+    cands = cands.slice().sort((a, b) =>
+      Math.hypot((a.curX ?? a.baseX) - prevBallX, (a.curY ?? a.baseY) - prevBallY)
+      - Math.hypot((b.curX ?? b.baseX) - prevBallX, (b.curY ?? b.baseY) - prevBallY)
+    );
+    const pickTop = Math.min(3, cands.length);
+    holder = cands[randInt(0, Math.max(0, pickTop - 1))];
+    matchLiveState.ambientHolderId = holder && holder.player ? holder.player.id : null;
+    matchLiveState.ambientPassCooldown = randInt(1, 2);
+  }
+
+  const targetBallX = holder ? (holder.curX ?? holder.baseX) : 50;
+  const targetBallY = holder ? (holder.curY ?? holder.baseY) : 50;
+
+  // 3. チーム全体の穏やかなスライド（保持位置に合わせて陣形を維持）
+  const wave = Math.sin(min * 0.35) * 3.5;
+  const centerX = clamp(targetBallX + wave * (isHomeAtk ? 1 : -1), 30, 70);
+  const ratio = (centerX - 50) / 50;
+
+  const shiftSide = (tokens, isHomeTeam) => {
+    tokens.forEach(t => {
       if (t.isGk) {
         t.curX = isHomeTeam ? 6 : 94;
-        t.curY = clamp(50 + (centerY - 50) * 0.15, 43, 57);
+        t.curY = clamp(50 + (targetBallY - 50) * 0.14, 43, 57);
       } else {
         const role = getPitchTokenRole(t);
-        const shiftFactor = role === 'CB' ? 0.35 : (role === 'DM' || role === 'SB' ? 0.48 : 0.60);
-        t.curX = clamp(t.baseX + ratio * 26 * shiftFactor, 12, 88);
-        t.curY = clamp(50 + (t.baseY - 50) * 0.88 + (centerY - 50) * 0.18, 10, 90);
-      }
-      if (t.el) {
-        const rc = toRenderedPitchCoord(t.curX, t.curY);
-        t.el.style.left = `${rc.x}%`;
-        t.el.style.top = `${rc.y}%`;
+        const shiftFactor = role === 'CB' ? 0.30 : (role === 'DM' || role === 'SB' ? 0.42 : 0.52);
+        const basePush = (isHomeTeam === isHomeAtk) ? (isHomeTeam ? 4 : -4) : (isHomeTeam ? -3 : 3);
+        t.curX = clamp(t.baseX + ratio * 18 * shiftFactor + basePush, 12, 88);
+        t.curY = clamp(50 + (t.baseY - 50) * 0.88 + (targetBallY - 50) * 0.18, 10, 90);
       }
     });
   };
+  shiftSide(matchLiveState.homeBaseTokens.filter(t => t && !t.sentOff), true);
+  shiftSide(matchLiveState.awayBaseTokens.filter(t => t && !t.sentOff), false);
 
-  shiftTeam(matchLiveState.homeBaseTokens, true);
-  shiftTeam(matchLiveState.awayBaseTokens, false);
+  // 4. 守備側は保持者に最も近い1人だけが軽くプレスに出る
+  const ballX = holder ? holder.curX : targetBallX;
+  const ballY = holder ? holder.curY : targetBallY;
+  let nearestDef = null;
+  let nearestD = Infinity;
+  defTokens.forEach(t => {
+    if (t.isGk) return;
+    const d = Math.hypot(t.curX - ballX, t.curY - ballY);
+    if (d < nearestD) {
+      nearestD = d;
+      nearestDef = t;
+    }
+  });
+  if (nearestDef && nearestD > 4.5 && nearestD < 32) {
+    const pressGoalX = isHomeAtk ? 96 : 4;
+    const gx = pressGoalX - ballX;
+    const gy = 50 - ballY;
+    const gl = Math.hypot(gx, gy) || 1;
+    const px = clamp(ballX + (gx / gl) * 4.2, 11, 89);
+    const py = clamp(ballY + (gy / gl) * 4.2, 10, 90);
+    nearestDef.curX = clamp(nearestDef.curX + (px - nearestDef.curX) * 0.72, 11, 89);
+    nearestDef.curY = clamp(nearestDef.curY + (py - nearestDef.curY) * 0.72, 10, 90);
+  }
 
-  const prevBallX = typeof matchLiveState.lastBallX === 'number' ? matchLiveState.lastBallX : 50;
-  const prevBallY = typeof matchLiveState.lastBallY === 'number' ? matchLiveState.lastBallY : 50;
-  matchLiveState.lastBallX = centerX;
-  matchLiveState.lastBallY = centerY;
+  // 2D DOM反映
+  allTokens.forEach(t => {
+    if (!t.el) return;
+    const rc = toRenderedPitchCoord(t.curX, t.curY);
+    t.el.style.left = `${rc.x}%`;
+    t.el.style.top = `${rc.y}%`;
+  });
+
+  matchLiveState.lastBallX = ballX;
+  matchLiveState.lastBallY = ballY;
 
   const ballEl = typeof document !== 'undefined' ? document.getElementById('match-pitch-ball') : null;
   if (ballEl) {
-    const bc = toRenderedPitchCoord(centerX, centerY);
+    const bc = toRenderedPitchCoord(ballX, ballY);
     ballEl.style.left = `${bc.x}%`;
     ballEl.style.top = `${bc.y}%`;
   }
@@ -5586,9 +5672,10 @@ function animateAmbientPitchStep(min, stepDurMs) {
   syncMatchPitch3dFrame({
     fromX: prevBallX,
     fromY: prevBallY,
-    arcHeight: 0.08,
-    durationMs: Math.max(320, Math.round((stepDurMs || 380) * 0.95)),
+    arcHeight: shouldPass ? 0.08 : 0.03,
+    durationMs: Math.max(300, Math.round((stepDurMs || 380) * 0.92)),
     showTrail: false,
+    isDribble: !shouldPass,
     cameraMode: 'ambient'
   });
 }
