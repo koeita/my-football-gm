@@ -39,7 +39,7 @@
     gkSaveRadiusOvrScale: 0.025,
     tackleRadius: 1.65,
     tackleProbBase: 0.13,
-    shootDecisionBase: 0.044,
+    shootDecisionBase: 0.022,
     // 記録
     recordFrameEvery: 1          // 1 = 0.2秒毎 (全27,000フレームだと大きいので再生時は必要に応じて間引き)
   };
@@ -256,7 +256,7 @@
           : (minOppShootD < 2.2 ? 0.45 : (minOppShootD < 3.8 ? 0.75 : 1.0));
         const angleFactor = 1.0 - Math.min(0.55, Math.abs(p.y - oppGoalY) / 28);
         const distFactor = 1.0 - (distGoal / (cfg.shootMaxDist + 4));
-        const boxBoost = inBox ? 1.15 : 1.0;
+        const boxBoost = inBox ? 1.0 : 1.0;
         const shootProb = cfg.shootDecisionBase * Math.max(0.18, distFactor * 1.45) * angleFactor * pressurePenalty * boxBoost;
         if (rng() < shootProb) {
           const targetY = GOAL_Y_MIN + (rng() - 0.5) * 11.5 + 0.5 + rng() * (GOAL_H_SPAN() - 1.0);
@@ -406,7 +406,7 @@
           const dyGk = defGk ? Math.abs(defGk.y - ball.y) : 99;
           const shotSpeed = Math.hypot(ball.vx, ball.vy);
           const ovrBonus = defGk ? (defGk.ovr - 70) * 0.006 : 0;
-          const saveProb = clamp(0.84 - dyGk * 0.075 - Math.max(0, shotSpeed - 24) * 0.015 + ovrBonus, 0.20, 0.92);
+          const saveProb = clamp(0.88 - dyGk * 0.068 - Math.max(0, shotSpeed - 24) * 0.012 + ovrBonus, 0.30, 0.94);
           if (defGk && rng() < saveProb) {
             // GKセーブ
             stats[scoringSide].onTarget += 1;
