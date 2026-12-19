@@ -10262,7 +10262,8 @@ function playSimPitchMatchOn3d(options = {}) {
   };
   const baseSpeed = Number(options.speed) || 1.25;
   const highlightMode = options.highlightMode !== false;
-  const totalSec = simResult.frames.length > 0 ? simResult.frames[simResult.frames.length - 1].t : 0;
+  const rawTotalSec = simResult.frames.length > 0 ? simResult.frames[simResult.frames.length - 1].t : 0;
+  const totalSec = Math.max(rawTotalSec, (Number(options.minutes) || 90) * 60);
   let simTimeSec = 0;
   let lastTs = performance.now();
   let goalPauseRemaining = 0;
@@ -10323,14 +10324,32 @@ function playSimPitchMatchOn3d(options = {}) {
       appendLiveCommentary("00'", 'キックオフ！（シミュレーション再生）', '');
     }
   }
+  const mdClubs = (typeof matchLiveState !== 'undefined' && matchLiveState && matchLiveState.matchData) ? matchLiveState.matchData : null;
+  const homeTeamName = (mdClubs && mdClubs.homeClub && (mdClubs.homeClub.shortName || mdClubs.homeClub.name)) || 'HOME';
+  const awayTeamName = (mdClubs && mdClubs.awayClub && (mdClubs.awayClub.shortName || mdClubs.awayClub.name)) || 'AWAY';
+  const resolveSimActorName = (ev) => {
+    const side = ev.side === 'away' ? 'away' : 'home';
+    const metaList = side === 'away' ? simResult.awayMeta : simResult.homeMeta;
+    const appList = appearanceMeta && appearanceMeta[side] ? appearanceMeta[side] : null;
+    if (Array.isArray(metaList) && Array.isArray(appList) && ev.actorId != null) {
+      const idx = metaList.findIndex(m => m && m.id === ev.actorId);
+      if (idx >= 0 && appList[idx] && appList[idx].name) return appList[idx].name;
+    }
+    if (ev.type === 'save' && Array.isArray(appList) && appList[0] && appList[0].name) {
+      return appList[0].name;
+    }
+    if (ev.actorName && !/^(HOME|AWAY)_\d+$/i.test(String(ev.actorName))) return ev.actorName;
+    return '';
+  };
   const emitSimCommentaryUpTo = (curSec) => {
     if (typeof appendLiveCommentary !== 'function') return;
     while (nextCommentaryIdx < commentaryEvents.length && commentaryEvents[nextCommentaryIdx].sec <= curSec) {
       const item = commentaryEvents[nextCommentaryIdx++];
       const e = item.ev;
       const minLabel = `${String(Math.max(1, Number(e.minute) || (Math.floor(item.sec / 60) + 1))).padStart(2, '0')}'`;
-      const sideLabel = e.side === 'home' ? 'HOME' : 'AWAY';
-      const actor = e.actorName ? `${e.actorName} ` : '';
+      const sideLabel = e.side === 'home' ? homeTeamName : awayTeamName;
+      const actorRaw = resolveSimActorName(e);
+      const actor = actorRaw ? `${actorRaw} ` : '';
       if (e.type === 'goal') {
         appendLiveCommentary(minLabel, `GOAL!! ${sideLabel} ${actor}がネットを揺らした！`, 'commentary-goal');
       } else if (e.type === 'save') {
@@ -10346,7 +10365,7 @@ function playSimPitchMatchOn3d(options = {}) {
     if (typeof appendLiveCommentary === 'function') {
       const hG = simResult.homeGoals != null ? simResult.homeGoals : 0;
       const aG = simResult.awayGoals != null ? simResult.awayGoals : 0;
-      appendLiveCommentary("90'", `試合終了！ HOME ${hG} - ${aG} AWAY`, '');
+      appendLiveCommentary("90'", `試合終了！ ${homeTeamName} ${hG} - ${aG} ${awayTeamName}`, '');
     }
   };
   if (typeof matchLiveState !== 'undefined' && matchLiveState) {
