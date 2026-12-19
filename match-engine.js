@@ -10342,12 +10342,37 @@ function playSimPitchMatchOn3d(options = {}) {
   };
   const emitSimFullTimeCommentary = () => {
     emitSimCommentaryUpTo(totalSec + 1);
+    if (typeof updateMatchMomentumBar === 'function') updateMatchMomentumBar(90);
     if (typeof appendLiveCommentary === 'function') {
       const hG = simResult.homeGoals != null ? simResult.homeGoals : 0;
       const aG = simResult.awayGoals != null ? simResult.awayGoals : 0;
       appendLiveCommentary("90'", `試合終了！ HOME ${hG} - ${aG} AWAY`, '');
     }
   };
+  if (typeof matchLiveState !== 'undefined' && matchLiveState) {
+    const simTimelineByMinute = {};
+    const prio = { goal: 3, save: 2, corner: 1 };
+    for (const ev of allEvents) {
+      const m = Math.max(1, Math.min(90, Number(ev.minute) || (Math.floor((Number(ev.t) || 0) / 60) + 1)));
+      const prev = simTimelineByMinute[m];
+      if (!prev || (prio[ev.type] || 0) > (prio[prev.type] || 0)) {
+        simTimelineByMinute[m] = ev;
+      }
+    }
+    if (typeof buildMatchMomentumBuckets === 'function') {
+      matchLiveState.momentumBuckets = buildMatchMomentumBuckets({ isExtraTime: false, homePossession: 50 }, simTimelineByMinute);
+    }
+    matchLiveState.momentumGoals = goalEvents.map(ev => {
+      const m = Math.max(1, Math.min(90, Number(ev.minute) || (Math.floor((Number(ev.t) || 0) / 60) + 1)));
+      return { minute: m, side: ev.side, bucketIdx: Math.max(0, Math.min(17, Math.floor((m - 1) / 5))) };
+    });
+    if (typeof initMatchMomentumBar === 'function' && matchLiveState.matchData) {
+      initMatchMomentumBar(matchLiveState.matchData);
+    }
+    if (typeof updateMatchMomentumBar === 'function') {
+      updateMatchMomentumBar(0);
+    }
+  }
   const pitchW = SimPitchEngine.PITCH_W || 105;
   const pitchH = SimPitchEngine.PITCH_H || 68;
   const updateClockText = (sec) => {
@@ -10451,6 +10476,10 @@ function playSimPitchMatchOn3d(options = {}) {
           const ss = String(totalClockSec % 60).padStart(2, '0');
           if (clockEl) clockEl.textContent = `${mm}:${ss}`;
           emitSimCommentaryUpTo(curFrame.t || 0);
+          if (typeof updateMatchMomentumBar === 'function') {
+            const curMin = Math.max(1, Math.min(90, Math.floor(totalClockSec / 60) + 1));
+            updateMatchMomentumBar(curMin);
+          }
           let hG = 0;
           let aG = 0;
           let lastGoalSide = null;
