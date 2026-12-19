@@ -10269,6 +10269,7 @@ function playSimPitchMatchOn3d(options = {}) {
   let lastGoalCount = 0;
   let lastFrameIdx = -1;
   let lastShownSec = -1;
+  let lastRenderTs = 0;
   let activeWinIdx = 0;
   let clockJumpState = null; // { fromSec, toSec, elapsed, duration }
   const clockEl = typeof document !== 'undefined' ? document.getElementById('match-live-clock') : null;
@@ -10460,7 +10461,10 @@ function playSimPitchMatchOn3d(options = {}) {
           updateSide(reusableVf.homePlayers, 0, simResult.homeMeta);
           updateSide(reusableVf.awayPlayers, 11, simResult.awayMeta);
         }
-        Stadium3DViewer.applyMatchScriptFrame(reusableVf);
+        if (ts - lastRenderTs >= 33) {
+          lastRenderTs = ts;
+          Stadium3DViewer.applyMatchScriptFrame(reusableVf);
+        }
       }
     }
     _simPitchRafId = requestAnimationFrame(step);
