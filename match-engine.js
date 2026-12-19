@@ -10506,7 +10506,7 @@ function playSimPitchMatchOn3d(options = {}) {
   const allEvents = Array.isArray(simResult.events) ? simResult.events : [];
   const goalEvents = allEvents.filter(e => e.type === 'goal');
   const shotLeadEvents = allEvents
-    .filter(e => e && (e.type === 'shot' || e.type === 'goal'))
+    .filter(e => e && (e.type === 'shot' || e.type === 'goal' || e.type === 'free_kick' || e.type === 'penalty'))
     .map(e => ({ sec: e.t != null ? Number(e.t) : Number(e.minute || 0) * 60, side: e.side || 'home', type: e.type }))
     .sort((a, b) => a.sec - b.sec);
   let lastCrowdLevel = 0;
@@ -10563,10 +10563,10 @@ function playSimPitchMatchOn3d(options = {}) {
   const rawWindows = [];
   if (highlightMode) {
     for (const ev of allEvents) {
-      if (ev.type === 'goal' || ev.type === 'save' || ev.type === 'corner') {
+      if (ev.type === 'goal' || ev.type === 'save' || ev.type === 'corner' || ev.type === 'free_kick' || ev.type === 'penalty') {
         const centerSec = ev.t != null ? Math.max(0, Number(ev.t)) : Math.max(0, Number(ev.minute || 0) * 60);
-        const pre = ev.type === 'goal' ? 10 : 6;
-        const post = ev.type === 'goal' ? 3.2 : (ev.type === 'corner' ? 7.5 : 2.5);
+        const pre = ev.type === 'goal' ? 10 : ((ev.type === 'free_kick' || ev.type === 'penalty') ? 3.5 : 6);
+        const post = ev.type === 'goal' ? 3.2 : (ev.type === 'corner' ? 9.0 : (ev.type === 'penalty' ? 8.5 : (ev.type === 'free_kick' ? 8.0 : 2.5)));
         rawWindows.push([Math.max(0, centerSec - pre), Math.min(totalSec, centerSec + post)]);
       }
     }
@@ -10606,9 +10606,9 @@ function playSimPitchMatchOn3d(options = {}) {
   const reusableVf = simResult.frames.length > 0
     ? SimPitchEngine.toViewerFrame(simResult, 0, options.cameraMode || 'highlight', appearanceMeta)
     : null;
-  const commTypeOrder = { shot: 1, save: 2, corner: 3, goal: 4 };
+  const commTypeOrder = { penalty: 0, free_kick: 0, shot: 1, save: 2, corner: 3, goal: 4 };
   const commentaryEvents = allEvents
-    .filter(e => e.type === 'goal' || e.type === 'save' || e.type === 'shot' || e.type === 'corner')
+    .filter(e => e.type === 'goal' || e.type === 'save' || e.type === 'shot' || e.type === 'corner' || e.type === 'free_kick' || e.type === 'penalty')
     .map((e, i) => ({ ev: e, sec: e.t != null ? Number(e.t) : Number(e.minute || 0) * 60, idx: i }))
     .sort((a, b) => {
       if (Math.abs(a.sec - b.sec) > 0.001) return a.sec - b.sec;
@@ -10794,21 +10794,46 @@ function playSimPitchMatchOn3d(options = {}) {
             Stadium3DViewer.triggerMatchCrowdReaction('save', e.side);
           }
         }
+      } else if (e.type === 'penalty') {
+        appendLiveCommentary(minLabel, `ペナルティエリア内でファウル！主審がペナルティスポットを指差す！${sideLabel}にPKの絶好機！`, 'ev-period');
+        if (!silent) playSimSfx('sfx_whistle_short', { volumeScale: 0.9 });
+      } else if (e.type === 'free_kick') {
+        const msg = pickTpl([
+          `ゴール前絶好の位置でファウル！${sideLabel}が直接フリーキックを獲得！`,
+          `ファウルの笛！${sideLabel}、直接狙える位置からのフリーキック。`
+        ], seed);
+        appendLiveCommentary(minLabel, msg, '');
+        if (!silent) playSimSfx('sfx_whistle_short', { volumeScale: 0.78 });
       } else if (e.type === 'shot') {
         const oppGx = e.side === 'home' ? pitchW : 0;
         const distG = (e.x != null && e.y != null) ? Math.hypot(e.x - oppGx, e.y - (pitchH / 2)) : 16;
-        const msg = distG > 19
-          ? pickTpl([
-              `${sideLabel} ${actor}がペナルティエリア外から思い切ったミドルシュート！`,
-              `${sideLabel} ${actor}、遠目から強烈な一撃を放つ！`,
-              `${sideLabel} ${actor}がコースを狙ってミドルレンジから振り抜く！`
-            ], seed)
-          : pickTpl([
-              `${sideLabel} ${actor}がボックス内からシュート！`,
-              `${sideLabel} ${actor}がゴール前へ抜け出して右足を振り抜く！`,
-              `チャンス！${sideLabel} ${actor}が際どいコースへシュートを放つ！`,
-              `${sideLabel} ${actor}が素早く反転してシュート！`
-            ], seed);
+        let msg;
+        if (e.shotKind === 'pk') {
+          msg = `${sideLabel} ${actor}が助走を取ってペナルティキックを蹴り込む！`;
+        } else if (e.shotKind === 'fk') {
+          msg = pickTpl([
+            `${sideLabel} ${actor}が壁の上を越える直接フリーキックを放つ！`,
+            `${sideLabel} ${actor}、右足一閃！直接ゴールを狙ったフリーキック！`
+          ], seed);
+        } else if (e.shotKind === 'header') {
+          msg = pickTpl([
+            `${sideLabel} ${actor}が高い打点で合わせるヘディングシュート！`,
+            `クロスに飛び込んだ！${sideLabel} ${actor}がダイレクトで頭を合わせる！`
+          ], seed);
+        } else if (distG > 19) {
+          msg = pickTpl([
+            `${sideLabel} ${actor}がペナルティエリア外から思い切ったミドルシュート！`,
+            `${sideLabel} ${actor}、遠目から強烈な一撃を放つ！`,
+            `${sideLabel} ${actor}がコースを狙ってミドルレンジから振り抜く！`
+          ], seed);
+        } else {
+          msg = pickTpl([
+            `${sideLabel} ${actor}がボックス内からシュート！`,
+            `${sideLabel} ${actor}がゴール前へ抜け出して右足を振り抜く！`,
+            `チャンス！${sideLabel} ${actor}が際どいコースへシュートを放つ！`,
+            `${sideLabel} ${actor}が素早く反転してシュート！`
+          ], seed);
+        }
         appendLiveCommentary(minLabel, msg, '');
         if (!silent) {
           playSimSfx('sfx_kick', { volumeScale: 0.78 });
