@@ -10181,7 +10181,27 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
           SoundEngine.setScene('match');
           SoundEngine.playSfx('sfx_whistle_short', { delayMs: 20 });
         }
-        startMatchLiveTimer();
+        if (typeof playSimPitchMatchOn3d === 'function' && typeof SimPitchEngine !== 'undefined' && SimPitchEngine) {
+          playSimPitchMatchOn3d({
+            minutes: 90,
+            speed: 1.25,
+            skipSpeed: 12.0,
+            highlightMode: true,
+            onComplete: (simResult) => {
+              if (simResult && matchLiveState && matchLiveState.matchData) {
+                const md = matchLiveState.matchData;
+                if (typeof simResult.homeGoals === 'number') md.homeGoals = simResult.homeGoals;
+                if (typeof simResult.awayGoals === 'number') md.awayGoals = simResult.awayGoals;
+                if (typeof simResult.homeGoals === 'number' && typeof simResult.awayGoals === 'number') {
+                  md.score = `${simResult.homeGoals}-${simResult.awayGoals}`;
+                  md.result = simResult.homeGoals > simResult.awayGoals ? 'W' : (simResult.homeGoals < simResult.awayGoals ? 'L' : 'D');
+                }
+              }
+            }
+          });
+        } else {
+          startMatchLiveTimer();
+        }
       };
       // 試合前シネマティック（ダービー／トーナメント）終了後に3Dスタジアムを確実にマウントしてから開始
       const readyPromise = syncMatchPitchViewMode();
