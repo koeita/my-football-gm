@@ -1,4 +1,4 @@
-/* ==========================================
+﻿/* ==========================================
    上部サブタブナビゲーション（セグメントコントロール：編成・移籍 共通UI）
    ========================================== */
 .roster-subnav-bar,
@@ -38856,7 +38856,16 @@ body::-webkit-scrollbar,
   .match-live-controls,
   .match-summary-footer,
   .precheck-modal-footer,
-  .modal-footer-bar {
+  .modal-footer-bar,
+  .season-summary-modal-footer,
+  .profile-modal-footer,
+  #negotiation-modal .profile-modal-footer,
+  .skip-date-modal-footer,
+  .skip-confirm-footer,
+  .sponsor-modal-footer,
+  .commercial-modal-footer,
+  .fixture-preview-footer,
+  .club-identity-modal-footer {
     padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
