@@ -441,8 +441,8 @@ const Stadium3DViewer = (() => {
     const keyDir = new THREE.DirectionalLight(0xffe6bf, activeMode === 'seatmap' ? 1.28 : 1.18);
     keyDir.position.set(24, 34, 20);
     keyDir.castShadow = true;
-    keyDir.shadow.mapSize.width = 1024;
-    keyDir.shadow.mapSize.height = 1024;
+    keyDir.shadow.mapSize.width = 512;
+    keyDir.shadow.mapSize.height = 512;
     keyDir.shadow.camera.near = 6;
     keyDir.shadow.camera.far = 92;
     const d = 26;
@@ -3287,7 +3287,10 @@ const Stadium3DViewer = (() => {
     }
 
     updateCameraTransform();
-    renderer.render(scene, camera);
+    if (!animate._lastRenderTs || (ts - animate._lastRenderTs) >= 33) {
+      animate._lastRenderTs = ts;
+      renderer.render(scene, camera);
+    }
 
     rafId = requestAnimationFrame(animate);
   }
@@ -3451,14 +3454,16 @@ const Stadium3DViewer = (() => {
             stageEl.classList.remove('is-3d-active');
             return false;
           }
-          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
           if ('outputEncoding' in renderer && THREE.sRGBEncoding !== undefined) {
             renderer.outputEncoding = THREE.sRGBEncoding;
           }
           renderer.toneMapping = THREE.ACESFilmicToneMapping;
           renderer.toneMappingExposure = 1.08;
           renderer.shadowMap.enabled = true;
-          renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          renderer.shadowMap.type = THREE.PCFShadowMap;
+          renderer.shadowMap.autoUpdate = false;
+          renderer.shadowMap.needsUpdate = true;
           renderer.domElement.className = 'stadium-3d-canvas';
           bindPointerControls(renderer.domElement);
         }
