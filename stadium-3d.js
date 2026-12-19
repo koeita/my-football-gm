@@ -2691,29 +2691,37 @@ const Stadium3DViewer = (() => {
         const fx = match3d.scriptActive ? match3d.scriptFocusX : bx;
         const fz = match3d.scriptActive ? match3d.scriptFocusZ : bz;
         if (isGoalZoom) {
-          // ゴール時：急接近ズームを廃止し、ネット奥バウンドと味方の合流が品よく収まる穏やかな寄り
-          targetLookAtX = fx * 0.72;
+          // ゴール時：ネットの揺れと祝福の輪が迫力よく収まる寄りカメラ
+          targetLookAtX = fx * 0.82;
           targetLookAtY = b.y + 0.30;
-          targetLookAtZ = fz * 0.38;
-          targetTheta = fx >= 0 ? 0.16 : -0.16;
-          targetPhi = 0.98;
-          targetRadius = Math.max(9.6, b.baseRadius * 0.78);
+          targetLookAtZ = fz * 0.48;
+          targetTheta = fx >= 0 ? 0.18 : -0.18;
+          targetPhi = 1.02;
+          targetRadius = Math.max(8.2, b.baseRadius * 0.66);
+        } else if (match3d.scriptActive && match3d.scriptCameraMode === 'box') {
+          // ファイナルサード・ボックス内進入時：ゴール前の密集とシュートにグッと寄る
+          targetLookAtX = fx * 0.72;
+          targetLookAtY = b.y + 0.28;
+          targetLookAtZ = fz * 0.42;
+          targetTheta = fx >= 0 ? 0.08 : -0.08;
+          targetPhi = 1.00;
+          targetRadius = Math.max(9.0, b.baseRadius * 0.74);
         } else if (match3d.scriptActive && match3d.scriptCameraMode === 'highlight') {
-          // ハイライト再生時：ボール位置を遅れて緩く追う安定した中距離カメラ
-          targetLookAtX = fx * 0.42;
+          // ハイライト再生時：ボール位置にしっかり追従する臨場感ある中距離カメラ
+          targetLookAtX = fx * 0.62;
           targetLookAtY = b.y + 0.26;
-          targetLookAtZ = fz * 0.22;
+          targetLookAtZ = fz * 0.34;
           targetTheta = 0.0;
-          targetPhi = 0.96;
-          targetRadius = b.baseRadius * 0.92;
+          targetPhi = 0.98;
+          targetRadius = b.baseRadius * 0.82;
         } else {
-          // 通常時間帯（アンビエント）：引きの客席目線でスタジアム全体をゆったり見渡す
-          targetLookAtX = fx * 0.18;
+          // 通常時間帯（アンビエント）：ボールを緩く追う広角カメラ
+          targetLookAtX = fx * 0.35;
           targetLookAtY = b.y + 0.24;
-          targetLookAtZ = fz * 0.10;
+          targetLookAtZ = fz * 0.20;
           targetTheta = 0.0;
-          targetPhi = 0.94;
-          targetRadius = b.baseRadius * 1.06;
+          targetPhi = 0.95;
+          targetRadius = b.baseRadius * 0.96;
         }
       }
     }
