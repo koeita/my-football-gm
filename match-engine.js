@@ -10815,6 +10815,11 @@ function playSimPitchMatchOn3d(options = {}) {
             `${sideLabel} ${actor}が壁の上を越える直接フリーキックを放つ！`,
             `${sideLabel} ${actor}、右足一閃！直接ゴールを狙ったフリーキック！`
           ], seed);
+        } else if (e.shotKind === 'cutin') {
+          msg = pickTpl([
+            `${sideLabel} ${actor}がサイドからカットインしてファーを狙うコントロールシュート！`,
+            `鋭い切り返し！${sideLabel} ${actor}が内へ切れ込んで右足を振り抜く！`
+          ], seed);
         } else if (e.shotKind === 'header') {
           msg = pickTpl([
             `${sideLabel} ${actor}が高い打点で合わせるヘディングシュート！`,

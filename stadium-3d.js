@@ -1528,9 +1528,9 @@ const Stadium3DViewer = (() => {
       }
     }
 
-    // 3Dボール＋地面の影（ミニチュア人型コマの足元に自然に収まるサイズ）
+    // 3Dボール＋地面の影（ミニチュア人型コマの足元に自然に収まるコンパクトサイズ）
     const ballMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.092, 16, 14),
+      new THREE.SphereGeometry(0.058, 16, 14),
       new THREE.MeshStandardMaterial({
         color: 0xffffff,
         map: ballTex,
@@ -1540,11 +1540,11 @@ const Stadium3DViewer = (() => {
       })
     );
     ballMesh.castShadow = true;
-    ballMesh.position.set(0, bounds.y + 0.095, 0);
+    ballMesh.position.set(0, bounds.y + 0.060, 0);
     group.add(ballMesh);
 
     const ballShadow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.115, 14),
+      new THREE.CircleGeometry(0.072, 14),
       new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.52 })
     );
     ballShadow.rotation.x = -Math.PI / 2;
@@ -1985,7 +1985,7 @@ const Stadium3DViewer = (() => {
       match3d.ballProgress = fb.isInFlight ? (typeof fb.u === 'number' ? fb.u : 0.5) : 1;
 
       // ボール高さと接地影の明確な分離（浮き球ほど影を小さく薄くする）
-      match3d.ballMesh.position.set(bw.x, b.y + 0.095 + bzH, bw.z);
+      match3d.ballMesh.position.set(bw.x, b.y + 0.060 + bzH, bw.z);
       match3d.ballShadow.position.set(bw.x, b.y + 0.015, bw.z);
       const shadowScale = Math.max(0.32, 1.0 - bzH * 0.28);
       match3d.ballShadow.scale.set(shadowScale, shadowScale, 1);
@@ -2208,7 +2208,7 @@ const Stadium3DViewer = (() => {
       if (immediate) {
         match3d.ballCurX = toW.x;
         match3d.ballCurZ = toW.z;
-        match3d.ballMesh.position.set(toW.x, match3d.bounds.y + 0.095, toW.z);
+        match3d.ballMesh.position.set(toW.x, match3d.bounds.y + 0.060, toW.z);
         match3d.ballShadow.position.set(toW.x, match3d.bounds.y + 0.015, toW.z);
       }
 
@@ -2305,7 +2305,7 @@ const Stadium3DViewer = (() => {
       match3d.ballArcHeight = 0;
       match3d.ballTargetYOffset = 0.095;
       match3d.ballProgress = 1;
-      match3d.ballMesh.position.set(spotX, b.y + 0.095, spotZ);
+      match3d.ballMesh.position.set(spotX, b.y + 0.060, spotZ);
       match3d.ballShadow.position.set(spotX, b.y + 0.015, spotZ);
       match3d.trailOpacity = 0;
       match3d.trailMat.opacity = 0;
@@ -2482,12 +2482,43 @@ const Stadium3DViewer = (() => {
             || (isGoalCelebration && match3d.goalScoringSide === n.side
               && (n.isActive || Math.hypot(n.curX - match3d.ballCurX, n.curZ - match3d.ballCurZ) < 4.5));
 
-          if (act === 'dive') {
-            // GKダイビング（横倒し＋両腕を伸ばす）
-            targetRoll = (n.vz >= 0 ? -1 : 1) * 1.15;
-            targetLeftArm = -1.65;
-            targetRightArm = -1.65;
-            hopY = 0.08;
+          if (act === 'dive_l' || act === 'dive_r' || act === 'dive') {
+            // GK横っ飛びダイビング（横倒し＋両腕を頭上へピンと伸ばす）
+            const diveDir = act === 'dive_l' ? 1 : (act === 'dive_r' ? -1 : (n.vz >= 0 ? -1 : 1));
+            targetRoll = diveDir * 1.32;
+            targetLeftArm = -2.45;
+            targetRightArm = -2.45;
+            targetLeftArmZ = -0.25;
+            targetRightArmZ = 0.25;
+            targetLeftLeg = 0.22;
+            targetRightLeg = -0.18;
+            hopY = 0.14;
+          } else if (act === 'jump_save') {
+            // GKジャンプセーブ（高く飛び上がって両手を上へ伸ばす）
+            targetPitch = -0.08;
+            targetLeftArm = -2.65;
+            targetRightArm = -2.65;
+            targetLeftArmZ = -0.18;
+            targetRightArmZ = 0.18;
+            targetLeftLeg = -0.15;
+            targetRightLeg = -0.15;
+            hopY = 0.25;
+          } else if (act === 'throw_hold') {
+            // スローイン構え（両手でボールを頭上後ろへ振りかぶる）
+            targetPitch = -0.20;
+            targetLeftArm = -2.70;
+            targetRightArm = -2.70;
+            targetLeftArmZ = -0.12;
+            targetRightArmZ = 0.12;
+            hopY = 0.01;
+          } else if (act === 'throw') {
+            // スローイン投球（両腕を前方へ振り下ろしてリリース）
+            targetPitch = 0.24;
+            targetLeftArm = -1.05;
+            targetRightArm = -1.05;
+            targetLeftArmZ = -0.10;
+            targetRightArmZ = 0.10;
+            hopY = 0.02;
           } else if (act === 'kick') {
             // キック時の踏み込み＆振り抜きスイング
             targetPitch = 0.22;
