@@ -10514,19 +10514,28 @@ function playSimPitchMatchOn3d(options = {}) {
           let hG = 0;
           let aG = 0;
           let lastGoalSide = null;
+          let lastGoalEv = null;
           for (const ev of goalEvents) {
             const evSec = ev.t != null ? Number(ev.t) : Number(ev.minute || 0) * 60;
             if (evSec <= (curFrame.t || 0)) {
               if (ev.side === 'home') hG++; else aG++;
               lastGoalSide = ev.side;
+              lastGoalEv = ev;
             }
           }
           if (scoreHomeEl) scoreHomeEl.textContent = String(hG);
           if (scoreAwayEl) scoreAwayEl.textContent = String(aG);
           if (hG + aG > lastGoalCount) {
             lastGoalCount = hG + aG;
-            goalPauseRemaining = 1.5;
+            goalPauseRemaining = 2.4;
             showSimGoalBanner(lastGoalSide);
+            if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.triggerMatchGoalFx === 'function') {
+              const bx = (curFrame.ball && curFrame.ball[0] != null) ? (curFrame.ball[0] / pitchW) * 100 : (lastGoalSide === 'away' ? 0 : 100);
+              const by = (curFrame.ball && curFrame.ball[1] != null) ? (curFrame.ball[1] / pitchH) * 100 : 50;
+              const gx = (lastGoalEv && lastGoalEv.x != null) ? (lastGoalEv.x / pitchW) * 100 : bx;
+              const gy = (lastGoalEv && lastGoalEv.y != null) ? (lastGoalEv.y / pitchH) * 100 : by;
+              Stadium3DViewer.triggerMatchGoalFx(gx, gy, lastGoalSide || 'home');
+            }
           }
         }
       }
