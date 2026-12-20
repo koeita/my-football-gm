@@ -5864,7 +5864,7 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
 }
 
 .neg-feedback-box {
-  padding: 10px 14px;
+  padding: 9px 12px;
   border-radius: var(--radius-sm);
   border: 1px solid rgba(255, 255, 255, 0.12);
   background-color: #161a1e;
@@ -5874,22 +5874,26 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
 }
 
 .neg-feedback-box.status-info {
-  border-color: rgba(46, 204, 113, 0.35);
+  border-color: rgba(46, 204, 113, 0.32);
+  color: var(--text-main);
 }
 
 .neg-feedback-box.status-success {
   border-color: rgba(46, 204, 113, 0.48);
-  background-color: rgba(46, 204, 113, 0.10);
+  background-color: rgba(46, 204, 113, 0.12);
+  color: #6ee7b7;
 }
 
 .neg-feedback-box.status-warn {
-  border-color: rgba(243, 156, 18, 0.48);
-  background-color: rgba(243, 156, 18, 0.10);
+  border-color: rgba(243, 156, 18, 0.45);
+  background-color: rgba(243, 156, 18, 0.12);
+  color: #fbbf24;
 }
 
 .neg-feedback-box.status-error {
   border-color: rgba(231, 76, 60, 0.48);
-  background-color: rgba(231, 76, 60, 0.10);
+  background-color: rgba(231, 76, 60, 0.12);
+  color: #f87171;
 }
 
 .badge-refused {
@@ -20270,17 +20274,17 @@ body {
 /* 交渉モーダル内：実質移籍予算・キャッシュフロー警告バー */
 .neg-cashflow-warning {
   margin: 0;
-  padding: 8px 10px;
-  border-radius: 6px;
-  font-size: 11.5px;
-  line-height: 1.45;
-  background: rgba(243, 156, 18, 0.14);
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  line-height: 1.5;
+  background: rgba(243, 156, 18, 0.12);
   border: 1px solid rgba(243, 156, 18, 0.45);
   color: #fbbf24;
 }
 .neg-cashflow-warning.is-critical {
-  background: rgba(231, 76, 60, 0.16);
-  border-color: rgba(231, 76, 60, 0.5);
+  background: rgba(231, 76, 60, 0.12);
+  border-color: rgba(231, 76, 60, 0.48);
   color: #f87171;
 }
 

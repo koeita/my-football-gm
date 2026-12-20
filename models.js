@@ -757,6 +757,128 @@ function formatFatigueCellHtml(player) {
 /**
  * 選手の調子（form: 0〜100、初期50）を取得
  */
+function getCurrentTransferWindowInfo() {
+  const gs = typeof gameState !== 'undefined' ? gameState : null;
+  const season = (gs && typeof gs.season === 'number' && gs.season >= 1) ? gs.season : 1;
+  const day = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
+  const month = day && typeof day.month === 'number' ? day.month : 8;
+  // 夏期（7〜8月）・秋季閉鎖中（9〜12月）は season*2、冬期〜春（1〜6月）は season*2+1
+  const isSecondHalf = month >= 1 && month <= 6;
+  return {
+    season,
+    half: isSecondHalf ? 'winter' : 'summer',
+    seq: isSecondHalf ? (season * 2 + 1) : (season * 2),
+    windowOpen: day ? Boolean(day.windowOpen) : true
+  };
+}
+
+function recordPlayerSeasonClubAppearance(player, clubId) {
+  if (!player || !clubId) return;
+  const gs = typeof gameState !== 'undefined' ? gameState : null;
+  const season = (gs && typeof gs.season === 'number' && gs.season >= 1) ? gs.season : 1;
+  if (!player.seasonPlayedClubs || player.seasonPlayedClubs.season !== season || !Array.isArray(player.seasonPlayedClubs.clubIds)) {
+    player.seasonPlayedClubs = { season, clubIds: [] };
+  }
+  const cid = String(clubId);
+  if (!player.seasonPlayedClubs.clubIds.includes(cid)) {
+    player.seasonPlayedClubs.clubIds.push(cid);
+  }
+}
+
+function markPlayerJustJoinedWindow(player) {
+  if (!player) return;
+  const w = getCurrentTransferWindowInfo();
+  player.joinedWindowSeq = w.seq;
+  player.joinedWindowSeason = w.season;
+}
+
+function markPlayerContractRenewed(player, untilSeqOverride = null) {
+  if (!player) return;
+  const w = getCurrentTransferWindowInfo();
+  player.renewedBlockUntilSeq = typeof untilSeqOverride === 'number' ? untilSeqOverride : (w.seq + 1);
+}
+
+function isClubKeyUntouchablePlayer(sellerClub, player) {
+  if (!sellerClub || !player || sellerClub.isPlayer || sellerClub.isEuroVirtual) return false;
+  if (player.isFreeAgent || player.isRetired) return false;
+  if ((player.contractYears || 0) < 2) return false;
+  if (!Array.isArray(sellerClub.players) || sellerClub.players.length < 11) return false;
+  const active = sellerClub.players.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+  if (active.length < 11) return false;
+  const sorted = [...active].sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a));
+  return sorted.slice(0, 2).some(p => p && p.id === player.id);
+}
+
+function evaluateTransferAvailability(sellerClub, player, dealType = 'buy', buyerClub = null) {
+  if (!player) return { allowed: false, code: 'missing', loanException: false, reason: '対象選手が見つかりません。' };
+  if (player.isFreeAgent || dealType === 'free_agent') {
+    return { allowed: true, code: 'ok', loanException: false, reason: '' };
+  }
+  if (dealType === 'pre_contract') {
+    return { allowed: true, code: 'ok', loanException: false, reason: '' };
+  }
+  const w = getCurrentTransferWindowInfo();
+  const isYouthBenchLoan = dealType === 'loan' && (player.age || 25) <= 23 && !player.isStarter;
+  const canYouthBenchLoan = (player.age || 25) <= 23 && !player.isStarter;
+  const myClubId = buyerClub && buyerClub.id ? String(buyerClub.id) : null;
+  const clubLabel = (sellerClub && sellerClub.name) ? sellerClub.name : '相手クラブ';
+
+  // 1. 同一シーズン公式戦出場クラブ数上限（FIFA規定：最大2クラブ出場）
+  if (player.seasonPlayedClubs && player.seasonPlayedClubs.season === w.season && Array.isArray(player.seasonPlayedClubs.clubIds)) {
+    const playedIds = player.seasonPlayedClubs.clubIds;
+    if (playedIds.length >= 2 && (!myClubId || !playedIds.includes(myClubId))) {
+      return {
+        allowed: false,
+        code: 'season_club_limit',
+        loanException: false,
+        reason: `規定により同一シーズンで3クラブ目の公式戦出場ができないため、${player.name} の今季中の獲得はできません。`
+      };
+    }
+  }
+
+  // 2. クラブ最重要戦力（上位2名・残契約2年以上）
+  if (isClubKeyUntouchablePlayer(sellerClub, player)) {
+    return {
+      allowed: false,
+      code: 'key_player',
+      loanException: false,
+      reason: `${clubLabel} は中心選手である ${player.name} の放出に応じない方針です。`
+    };
+  }
+
+  // 3. 加入直後（今ウィンドウのみ）
+  if (typeof player.joinedWindowSeq === 'number' && player.joinedWindowSeq === w.seq) {
+    if (isYouthBenchLoan) {
+      return { allowed: true, code: 'ok', loanException: true, reason: '' };
+    }
+    return {
+      allowed: false,
+      code: 'just_joined',
+      loanException: canYouthBenchLoan,
+      reason: canYouthBenchLoan
+        ? `${player.name} は今ウィンドウで加入したばかりのため完全移籍は不可です。若手控えのためレンタル交渉は検討可能です。`
+        : `${player.name} は今ウィンドウで加入したばかりのため、${clubLabel} は再移籍の交渉に応じません。`
+    };
+  }
+
+  // 4. 契約更新直後（次の移籍ウィンドウ終了まで）
+  if (typeof player.renewedBlockUntilSeq === 'number' && w.seq <= player.renewedBlockUntilSeq) {
+    if (isYouthBenchLoan) {
+      return { allowed: true, code: 'ok', loanException: true, reason: '' };
+    }
+    return {
+      allowed: false,
+      code: 'just_renewed',
+      loanException: canYouthBenchLoan,
+      reason: canYouthBenchLoan
+        ? `${player.name} は契約を更新したばかりのため完全移籍は不可です。若手控えのためレンタル交渉は検討可能です。`
+        : `${player.name} は新契約を締結したばかりのため、${clubLabel} は移籍交渉に応じない方針です。`
+    };
+  }
+
+  return { allowed: true, code: 'ok', loanException: false, reason: '' };
+}
+
 function getPlayerFormValue(player) {
   if (!player) return 50;
   return typeof player.form === 'number' && Number.isFinite(player.form)
@@ -3005,6 +3127,7 @@ function advanceEuropeanTransferListMatchweek() {
     const rt = clamp(6.3 + (ovr - 68) * 0.035 + (g * 0.65) + (a * 0.4) + (Math.random() * 0.8 - 0.35), 5.8, 9.2);
 
     p.appearances = (p.appearances || 0) + 1;
+    recordPlayerSeasonClubAppearance(p, p.euroClubId || p.clubId);
     p.ratedAppearances = (p.ratedAppearances || 0) + 1;
     p.goals = (p.goals || 0) + g;
     p.assists = (p.assists || 0) + a;

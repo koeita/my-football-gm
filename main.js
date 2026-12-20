@@ -6828,6 +6828,9 @@ function processSeasonEnd(isSkipped = false) {
           continue;
         }
         p.contractYears = randInt(2, 4);
+        if (typeof markPlayerContractRenewed === 'function') {
+          markPlayerContractRenewed(p, (finishedSeasonNum + 1) * 2);
+        }
         p.salary = calculatePlayerSalary(p.pos, p.atk, p.def, p.sta, p.age);
         p.wage = Math.max(1, Math.round(p.salary / 52));
       }
@@ -7362,10 +7365,10 @@ function openContractNegotiationModal(playerId) {
 
   if (isRefused) {
     statusType = 'error';
-    statusMessage = `【交渉打ち切り済】2回連続の条件不一致により、#${target.squadNumber || '-'} ${target.name} の代理人は契約延長交渉を打ち切りました。オフシーズンにフリー移籍での退団が確定しています。`;
+    statusMessage = `2回連続の条件不一致により、#${target.squadNumber || '-'} ${target.name} の代理人は契約延長交渉を打ち切りました。オフシーズンにフリー移籍での退団が確定しています。`;
   } else if (failCount === 1) {
     statusType = 'warn';
-    statusMessage = `【再交渉（残りチャンス1回）】前回の提示額に不満を示し、要求週給が ${formatWage(Math.max(5, Math.round(demandedSalary / 52)))} に引き上げられています。今回合意できない場合は交渉決裂（フリー流出確定）となります。`;
+    statusMessage = `前回の提示額に不満を示し、要求週給が ${formatWage(Math.max(5, Math.round(demandedSalary / 52)))} に引き上げられています。今回合意できない場合は交渉決裂となります。`;
   }
 
   gameState.negotiationSession = {
@@ -7911,7 +7914,10 @@ function openTransferNegotiationModal(candidateId) {
     : (target.contractYears >= 3 ? 3 : 4);
   const demandedYears = clamp(baseDemandY, 1, maxAllowedYears);
   const failCount = target.transferFailCount || 0;
-  const isRefused = Boolean(target.negotiationFailed) || repBlocked;
+  const hardRefused = Boolean(target.negotiationFailed) || repBlocked;
+  const availCheck = evaluateTransferAvailability(sellerClub, target, dealType, playerClub);
+  const dealBlocked = !hardRefused && !availCheck.allowed;
+  const isRefused = hardRefused;
 
   const clubName = isFreeAgent ? '無所属 (Free Agent)' : (sellerClub ? sellerClub.name : '相手クラブ');
   let statusType = 'info';
@@ -7921,13 +7927,16 @@ function openTransferNegotiationModal(candidateId) {
     const svRep = typeof getPlayerScoutedView === 'function' ? getPlayerScoutedView(target, false) : { isScouted: true, ovrMin: baseOvr, ovrMax: baseOvr };
     const repOvrTxt = svRep.isScouted ? `${baseOvr}` : `${svRep.ovrMin}~${svRep.ovrMax}`;
     statusType = 'error';
-    statusMessage = `【クラブの格・実績不足】${target.name}（OVR ${repOvrTxt}）は「欧州トップレベルの舞台や格上のクラブでのプレーを望んでいる」として、交渉のテーブルに着くことを拒否しました。`;
-  } else if (isRefused) {
+    statusMessage = `${target.name}（OVR ${repOvrTxt}）は欧州トップレベルや格上クラブでのプレーを望んでおり、交渉のテーブルに着くことを拒否しました。`;
+  } else if (hardRefused) {
     statusType = 'error';
-    statusMessage = `【移籍交渉決裂済】2回連続で合意に至らなかったため、${clubName}および代理人は今ウィンドウでの交渉を打ち切りました。`;
+    statusMessage = `2回連続で合意に至らなかったため、${clubName}および代理人は今ウィンドウでの交渉を打ち切りました。`;
+  } else if (dealBlocked) {
+    statusType = availCheck.loanException ? 'warn' : 'error';
+    statusMessage = availCheck.reason;
   } else if (failCount === 1) {
     statusType = 'warn';
-    statusMessage = `【再オファー（残り1回）】前回の提示条件が不足していたため、相手側の要求条件が引き上げられています。`;
+    statusMessage = `前回の提示条件が不足していたため、相手側の要求条件が引き上げられています。`;
   }
 
   gameState.negotiationSession = {
@@ -7961,6 +7970,8 @@ function openTransferNegotiationModal(candidateId) {
     round: 1,
     maxRounds: rivalInfo ? 3 : 4,
     completed: isRefused,
+    dealBlocked: dealBlocked,
+    dealBlockedReason: dealBlocked ? availCheck.reason : '',
     statusType,
     statusMessage
   };
@@ -8865,6 +8876,23 @@ function renderNegotiationModal() {
         } else {
           session.offeredFee = session.demandedFee;
         }
+        if (session.mode === 'transfer' && !session.completed && typeof evaluateTransferAvailability === 'function') {
+          const resolvedSw = findTransferTargetWithSeller(session.playerId);
+          const swCheck = evaluateTransferAvailability(resolvedSw ? resolvedSw.sellerClub : null, resolvedSw ? resolvedSw.player : target, dType, playerClub);
+          if (!swCheck.allowed) {
+            session.dealBlocked = true;
+            session.dealBlockedReason = swCheck.reason;
+            session.statusType = swCheck.loanException ? 'warn' : 'error';
+            session.statusMessage = swCheck.reason;
+          } else {
+            session.dealBlocked = false;
+            session.dealBlockedReason = '';
+            session.statusType = swCheck.loanException ? 'info' : ((resolvedSw && resolvedSw.player && resolvedSw.player.transferFailCount === 1) ? 'warn' : 'info');
+            session.statusMessage = swCheck.loanException
+              ? '若手控え選手のため、レンタル移籍での交渉を受け付けています。'
+              : ((resolvedSw && resolvedSw.player && resolvedSw.player.transferFailCount === 1) ? '前回の提示条件が不足していたため、相手側の要求条件が引き上げられています。' : '');
+          }
+        }
         renderNegotiationModal();
       });
     });
@@ -8917,8 +8945,11 @@ function renderNegotiationModal() {
       if (negFooterEl) negFooterEl.classList.add('hidden');
     } else {
       submitBtn.classList.remove('hidden');
+      submitBtn.disabled = Boolean(session.dealBlocked);
       if (negFooterEl) negFooterEl.classList.remove('hidden');
-      if (isPersonalTerms) {
+      if (session.dealBlocked) {
+        submitBtn.textContent = 'この条件では交渉不可';
+      } else if (isPersonalTerms) {
         submitBtn.textContent = 'この条件で個人条件を提示';
       } else if (isRenewal) {
         submitBtn.textContent = 'この条件で契約延長オファーを提示';
@@ -9189,7 +9220,7 @@ function submitNegotiationOffer() {
     }
     if (playerClub.players.length >= MAX_SQUAD_SIZE) {
       session.statusType = 'error';
-      session.statusMessage = `【獲得不可】チームの登録上限（${MAX_SQUAD_SIZE}名）に達しているため獲得できません。先に選手を放出して枠を空けてください。`;
+      session.statusMessage = `チームの登録上限（${MAX_SQUAD_SIZE}名）に達しているため獲得できません。`;
       renderNegotiationModal();
       return;
     }
@@ -9270,7 +9301,7 @@ function submitNegotiationOffer() {
 
   if (session.dealType !== 'pre_contract' && playerClub.players.length >= MAX_SQUAD_SIZE) {
     session.statusType = 'error';
-    session.statusMessage = `【獲得不可】チームの登録上限（${MAX_SQUAD_SIZE}名）に達しているため獲得できません。先に選手を放出して枠を空けてください。`;
+    session.statusMessage = `チームの登録上限（${MAX_SQUAD_SIZE}名）に達しているため獲得できません。`;
     renderNegotiationModal();
     return;
   }
@@ -9278,10 +9309,21 @@ function submitNegotiationOffer() {
   const dealType = session.dealType || 'buy';
 
   if (dealType === 'buy' || dealType === 'loan') {
+    if (typeof evaluateTransferAvailability === 'function') {
+      const avail = evaluateTransferAvailability(sellerClub, target, dealType, playerClub);
+      if (!avail.allowed) {
+        session.dealBlocked = true;
+        session.dealBlockedReason = avail.reason;
+        session.statusType = avail.loanException ? 'warn' : 'error';
+        session.statusMessage = avail.reason;
+        renderNegotiationModal();
+        return;
+      }
+    }
     const sellerCheck = validateCpuSellerDeparture(sellerClub, target);
     if (!sellerCheck.ok) {
       session.statusType = 'error';
-      session.statusMessage = `【交渉不可】${sellerCheck.reason}`;
+      session.statusMessage = sellerCheck.reason;
       renderNegotiationModal();
       return;
     }
@@ -9501,7 +9543,7 @@ function submitNegotiationOffer() {
   if (dealType === 'loan') typeName = 'レンタルオファー';
   const waitText = timing.unit === 'hours' ? `約${timing.pendingHours}時間後` : `約${timing.pendingDays}日後`;
 
-  session.statusMessage = `【オファー送信完了】${offerObj.sellerClubName}へ ${target.name}の${typeName}を正式提示しました。${waitText}に回答が届きます。`;
+  session.statusMessage = `${offerObj.sellerClubName}へ ${target.name}の${typeName}を正式提示しました。${waitText}に回答が届きます。`;
   addDailyLog(`【オファー提示】${offerObj.sellerClubName}の ${target.pos} ${target.name} へ${typeName}を送信しました（${waitText}に回答予定）。`);
 
   closeNegotiationModal();
@@ -10117,6 +10159,17 @@ function completeOutgoingTransferSigning(offerId) {
   }
 
   if (dealType === 'buy' || dealType === 'loan') {
+    if (typeof evaluateTransferAvailability === 'function') {
+      const avail = evaluateTransferAvailability(sellerClub, target, dealType, playerClub);
+      if (!avail.allowed) {
+        session.dealBlocked = true;
+        session.dealBlockedReason = avail.reason;
+        session.statusType = avail.loanException ? 'warn' : 'error';
+        session.statusMessage = avail.reason;
+        renderNegotiationModal();
+        return;
+      }
+    }
     const sellerCheck = validateCpuSellerDeparture(sellerClub, target);
     if (!sellerCheck.ok) {
       alert(sellerCheck.reason);
@@ -10392,6 +10445,7 @@ function completeOutgoingTransferSigning(offerId) {
   target.slotIndex = null;
   target.transferFailCount = 0;
   target.negotiationFailed = false;
+  if (typeof markPlayerJustJoinedWindow === 'function') markPlayerJustJoinedWindow(target);
 
   const usedNumbers = new Set(playerClub.players.map(p => p.squadNumber).filter(Boolean));
   if (Array.isArray(playerClub.retiredNumbers)) {
@@ -17805,7 +17859,7 @@ function renderShortlist() {
         offerBtnHtml = `<button type="button" class="btn btn-sm btn-disabled market-offer-slot-btn" disabled style="opacity: 0.65;">送信中</button>`;
       }
     } else {
-      offerBtnHtml = `<button type="button" class="btn btn-primary btn-sm btn-formal-offer market-offer-slot-btn" data-formal-offer-id="${p.id}" ${p.negotiationFailed ? 'disabled' : ''}>交渉</button>`;
+      offerBtnHtml = `<button type="button" class="btn btn-primary btn-sm btn-formal-offer market-offer-slot-btn" data-formal-offer-id="${p.id}">交渉</button>`;
     }
     let scoutBtnHtml = '';
     if (!isMyClub && !scoutView.isScouted) {
@@ -18581,6 +18635,20 @@ function renderMarket() {
       if ((p.nationality || fallbackNat) !== mf.nationality) return false;
     }
     if (mf.statusFilter && mf.statusFilter !== 'ALL') {
+      if (mf.statusFilter === 'AVAILABLE') {
+        if (entry.isMyClub || p.negotiationFailed) return false;
+        const pOvr = getPlayerOverallRating(p);
+        const myRep = playerClub.reputation || 4000;
+        const repBlockedNow = (pOvr >= 85 && myRep < 5800) || (pOvr >= 82 && myRep < 4200);
+        if (repBlockedNow) return false;
+        if (typeof evaluateTransferAvailability === 'function') {
+          const buyChk = evaluateTransferAvailability(c, p, 'buy', playerClub);
+          if (!buyChk.allowed) {
+            const loanChk = evaluateTransferAvailability(c, p, 'loan', playerClub);
+            if (!loanChk.allowed) return false;
+          }
+        }
+      }
       if (mf.statusFilter === 'EXPIRING' && (p.isFreeAgent || p.contractYears !== 1)) return false;
       if (mf.statusFilter === 'FREE' && !p.isFreeAgent) return false;
       if (mf.statusFilter === 'SCOUTED') {
@@ -18785,7 +18853,7 @@ function renderMarket() {
           directOfferBtn = `<button type="button" class="btn btn-sm btn-disabled market-offer-slot-btn" disabled style="opacity:0.65;">回答待(${waitTxt})</button>`;
         }
       } else {
-        directOfferBtn = `<button type="button" class="btn btn-primary btn-sm btn-market-direct-offer market-offer-slot-btn" data-formal-offer-id="${p.id}" ${p.negotiationFailed ? 'disabled' : ''} title="直接オファー・交渉を開く">交渉</button>`;
+        directOfferBtn = `<button type="button" class="btn btn-primary btn-sm btn-market-direct-offer market-offer-slot-btn" data-formal-offer-id="${p.id}" title="直接オファー・交渉を開く">交渉</button>`;
       }
       let scoutBtn = '';
       if (!scoutView.isScouted) {
@@ -23598,8 +23666,8 @@ function openPlayerProfileModal(playerId) {
     return `
     <div class="profile-ability-actions">
       ${scoutActionBtn}
-      <button type="button" class="btn btn-primary btn-sm mono" data-profile-direct-offer="${p.id}" ${p.negotiationFailed ? 'disabled' : ''} style="flex: 1; font-weight: 700; padding: 8px 12px;">
-        ${p.negotiationFailed ? '今ウィンドウ交渉決裂済' : '獲得交渉を開く'}
+      <button type="button" class="btn btn-primary btn-sm mono" data-profile-direct-offer="${p.id}" style="flex: 1; font-weight: 700; padding: 8px 12px;">
+        獲得交渉を開く
       </button>
       <button type="button" class="btn btn-secondary btn-sm mono" data-profile-shortlist-toggle="${p.id}" style="padding: 8px 14px; font-weight: 700;">
         ${isInShortlist(p.id) ? 'ターゲット登録済' : 'ターゲットに追加'}
@@ -38637,6 +38705,7 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
             picked.clubId = euroBuyer.id;
             picked.euroClubId = euroBuyer.id;
             picked.contractYears = randInt(3, 5);
+            if (typeof markPlayerJustJoinedWindow === 'function') markPlayerJustJoinedWindow(picked);
             if (!Array.isArray(gameState.euroTransferList)) gameState.euroTransferList = [];
             if (!gameState.euroTransferList.some(x => x && x.id === picked.id)) {
               gameState.euroTransferList.unshift(picked);
@@ -38684,6 +38753,7 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
           ep.clubId = euroBuyer.id;
           ep.euroClubId = euroBuyer.id;
           ep.contractYears = randInt(3, 5);
+          if (typeof markPlayerJustJoinedWindow === 'function') markPlayerJustJoinedWindow(ep);
           const euroBigHeadline = `欧州ビッグディール：${euroBuyer.name}が${prevClubName}から${epPos} ${ep.name}を${formatMoney(epFee)}で獲得`;
           addNewsItem({
             category: '移籍',
@@ -38743,6 +38813,7 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
     playerObj.assignedPos = null;
     playerObj.slotIndex = null;
     playerObj.contractYears = randInt(2, 4);
+    if (typeof markPlayerJustJoinedWindow === 'function') markPlayerJustJoinedWindow(playerObj);
     buyer.players.push(playerObj);
     if (typeof ensureClubSquadNumbers === 'function') ensureClubSquadNumbers(buyer);
     ensureValidSquadAndStarters(buyer);

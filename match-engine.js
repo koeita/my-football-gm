@@ -317,6 +317,9 @@ function applyOfficialAppearancesAndTraining(club, starters = [], playedSubs = [
   const bumpApps = (p) => {
     if (!recordOfficial || !p) return;
     p.appearances = (p.appearances || 0) + 1;
+    if (typeof recordPlayerSeasonClubAppearance === 'function' && club && club.id) {
+      recordPlayerSeasonClubAppearance(p, club.id);
+    }
     if (typeof p.assists !== 'number') p.assists = 0;
     if (!p.careerStats) p.careerStats = { appearances: 0, goals: 0, assists: 0 };
     if (typeof p.careerStats.assists !== 'number') p.careerStats.assists = 0;

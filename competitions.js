@@ -1813,6 +1813,7 @@ function _syncForeignClubMatchPlayerStats(club, scored, conceded, isWin, isDraw,
     rat = Number(clampFn(rat, 5.2, 9.6).toFixed(1));
 
     p.appearances = (p.appearances || 0) + 1;
+    if (typeof recordPlayerSeasonClubAppearance === 'function') recordPlayerSeasonClubAppearance(p, club.id);
     p.ratedAppearances = (p.ratedAppearances || 0) + 1;
     p.goals = (p.goals || 0) + gIn;
     p.assists = (p.assists || 0) + aIn;
