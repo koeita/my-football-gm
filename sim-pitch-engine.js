@@ -753,7 +753,14 @@
 
         const isSetPieceWithPause = (setPieceState.type === 'corner' || setPieceState.type === 'free_kick' || setPieceState.type === 'penalty');
         const isThrowIn = setPieceState.type === 'throw_in';
-        const requiredPauseTicks = setPieceState.type === 'penalty' ? 7 : (setPieceState.type === 'free_kick' ? 6 : (setPieceState.type === 'corner' ? 5 : (isThrowIn ? 2 : 0)));
+        const isGoalKick = setPieceState.type === 'goal_kick';
+        const requiredPauseTicks = setPieceState.type === 'penalty'
+          ? 14
+          : (setPieceState.type === 'free_kick'
+            ? 12
+            : (setPieceState.type === 'corner'
+              ? 11
+              : (isGoalKick ? 8 : (isThrowIn ? 6 : 0))));
 
         // 壁を作る守備選手（直接FK用）
         let wallIds = null;
@@ -770,7 +777,7 @@
             if (isSetPieceWithPause) {
               if (setPieceState.arrivedTicks === 0) {
                 movePlayerToward(p, runupX, runupY, 1.38);
-              } else if (setPieceState.arrivedTicks < requiredPauseTicks - 2) {
+              } else if (setPieceState.arrivedTicks < requiredPauseTicks - 3) {
                 // ボールを見据えて構える間（ため）
                 p.vx *= 0.35;
                 p.vy *= 0.35;
@@ -785,6 +792,11 @@
               p.vy *= 0.3;
               p.act = 'throw_hold';
               ball.z = 1.95;
+            } else if (isGoalKick && setPieceState.arrivedTicks > 0) {
+              // ゴールキック：ボールを置いて味方の立ち位置を確認してから蹴る
+              p.vx *= 0.3;
+              p.vy *= 0.3;
+              p.act = 'idle';
             } else {
               movePlayerToward(p, setPieceState.x, setPieceState.y, 1.12);
             }
@@ -891,13 +903,13 @@
         const checkY = isSetPieceWithPause && setPieceState.arrivedTicks === 0 ? runupY : setPieceState.y;
         const takerDist = taker ? dist2(taker.x, taker.y, checkX, checkY) : 0;
         const takerBallDist = taker ? dist2(taker.x, taker.y, setPieceState.x, setPieceState.y) : 0;
-        if ((isSetPieceWithPause || isThrowIn) && (setPieceState.arrivedTicks > 0 || takerDist <= (isThrowIn ? 1.8 : 2.2))) {
+        if ((isSetPieceWithPause || isThrowIn || isGoalKick) && (setPieceState.arrivedTicks > 0 || takerDist <= (isThrowIn || isGoalKick ? 1.8 : 2.2))) {
           setPieceState.arrivedTicks += 1;
         }
-        const maxWaitTicks = isSetPieceWithPause ? 55 : 24;
+        const maxWaitTicks = isSetPieceWithPause ? 70 : (isGoalKick ? 45 : 34);
         const readyToKick = isSetPieceWithPause
           ? (!taker || (setPieceState.arrivedTicks >= requiredPauseTicks && takerBallDist <= 2.4) || setPieceState.ticks >= maxWaitTicks)
-          : (isThrowIn
+          : ((isThrowIn || isGoalKick)
             ? (!taker || setPieceState.arrivedTicks >= requiredPauseTicks || setPieceState.ticks >= maxWaitTicks)
             : (!taker || takerDist <= 1.8 || setPieceState.ticks >= maxWaitTicks));
 
