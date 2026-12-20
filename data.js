@@ -388,6 +388,8 @@ function resolveMatchKits(homeClub, awayClub) {
     secondary: hKitSpec.home.secondary,
     accent: hKitSpec.home.accent || hKitSpec.home.secondary,
     pattern: hKitSpec.home.pattern || null,
+    sleeve: hKitSpec.home.sleeve || null,
+    collar: hKitSpec.home.collar || null,
     text: getContrastTextColor(hKitSpec.home.primary)
   };
 
@@ -407,6 +409,8 @@ function resolveMatchKits(homeClub, awayClub) {
     secondary: awayCand.secondary,
     accent: awayCand.accent || awayCand.secondary,
     pattern: awayCand.pattern || null,
+    sleeve: awayCand.sleeve || null,
+    collar: awayCand.collar || null,
     text: getContrastTextColor(awayCand.primary)
   };
 
