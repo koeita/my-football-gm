@@ -311,6 +311,38 @@ function getColorDistance(hex1, hex2) {
   return Math.sqrt((2 + rMean / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rMean) / 256) * db * db);
 }
 
+function parseHexToHsl(hex) {
+  const { r, g, b } = parseHexToRgb(hex);
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const d = max - min;
+  const l = (max + min) / 2;
+  let h = 0;
+  let s = 0;
+  if (d !== 0) {
+    s = d / (1 - Math.abs(2 * l - 1));
+    if (max === rn) h = ((gn - bn) / d + (gn < bn ? 6 : 0)) * 60;
+    else if (max === gn) h = ((bn - rn) / d + 2) * 60;
+    else h = ((rn - gn) / d + 4) * 60;
+  }
+  return { h, s, l };
+}
+
+function isKitColorClash(hex1, hex2) {
+  if (getColorDistance(hex1, hex2) < 200) return true;
+  const c1 = parseHexToHsl(hex1);
+  const c2 = parseHexToHsl(hex2);
+  if (c1.s >= 0.22 && c2.s >= 0.22) {
+    const rawHueDiff = Math.abs(c1.h - c2.h) % 360;
+    const hueDiff = rawHueDiff > 180 ? 360 - rawHueDiff : rawHueDiff;
+    if (hueDiff <= 45 && Math.abs(c1.l - c2.l) <= 0.42) return true;
+  }
+  return false;
+}
+
 function resolveClubKit(clubOrId) {
   let clubObj = null;
   let clubId = '';
@@ -394,14 +426,14 @@ function resolveMatchKits(homeClub, awayClub) {
   };
 
   let awayCand = aKitSpec.home;
-  if (getColorDistance(homeActive.primary, awayCand.primary) < 125) {
+  if (isKitColorClash(homeActive.primary, awayCand.primary)) {
     awayCand = aKitSpec.away;
   }
-  if (getColorDistance(homeActive.primary, awayCand.primary) < 120) {
+  if (isKitColorClash(homeActive.primary, awayCand.primary)) {
     const hLum = getColorLuminance(homeActive.primary);
     awayCand = hLum >= 140
-      ? { primary: '#111827', secondary: '#f5c542' }
-      : { primary: '#f8fafc', secondary: '#1e293b' };
+      ? { primary: '#111827', secondary: '#f5c542', accent: '#f5c542', pattern: 'solid' }
+      : { primary: '#f8fafc', secondary: '#1e293b', accent: '#1e293b', pattern: 'solid' };
   }
 
   const awayActive = {
@@ -424,7 +456,12 @@ function resolveMatchKits(homeClub, awayClub) {
 
   const pickGkKit = (avoidHexList) => {
     for (const cand of gkCandidates) {
-      if (avoidHexList.every(hex => getColorDistance(cand.primary, hex) >= 100)) {
+      if (avoidHexList.every(hex => !isKitColorClash(cand.primary, hex))) {
+        return { primary: cand.primary, secondary: cand.secondary, text: getContrastTextColor(cand.primary) };
+      }
+    }
+    for (const cand of gkCandidates) {
+      if (avoidHexList.every(hex => getColorDistance(cand.primary, hex) >= 120)) {
         return { primary: cand.primary, secondary: cand.secondary, text: getContrastTextColor(cand.primary) };
       }
     }

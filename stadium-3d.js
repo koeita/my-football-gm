@@ -1820,7 +1820,7 @@ const Stadium3DViewer = (() => {
         metalness: 0.0,
         envMapIntensity: 0.25
       });
-      return { fieldBody, fieldShorts, fieldSleeve, fieldSocks, gkBody, gkShorts, gkSleeve, gkSocks, gkGlove };
+      return { fieldBody, fieldShorts, fieldSleeve, fieldSocks, gkBody, gkShorts, gkSleeve, gkSocks, gkGlove, fieldHex, gkHex };
     };
 
     const homeTeamMats = buildTeamKitMaterials(homeKit, homeKitHex, homeSecHex, homeGkHex, parseSafeColor(homeGkKit.secondary, '#111827'));
@@ -1843,6 +1843,45 @@ const Stadium3DViewer = (() => {
       }
       return hairMatCache.get(key);
     };
+
+    // 超軽量 32x32 透過 CanvasTexture 背面背番号キャッシュ（同じ番号・文字色の選手で共有）
+    const isLightHex = (hex) => {
+      const clean = String(hex || '').replace('#', '');
+      if (clean.length !== 6) return false;
+      const r = parseInt(clean.slice(0, 2), 16) || 0;
+      const g = parseInt(clean.slice(2, 4), 16) || 0;
+      const b = parseInt(clean.slice(4, 6), 16) || 0;
+      return (0.299 * r + 0.587 * g + 0.114 * b) >= 162;
+    };
+    const backNumTexCache = new Map();
+    const getBackNumberTex = (numVal, darkText) => {
+      if (typeof document === 'undefined') return null;
+      const txt = String(numVal != null && numVal !== '' ? numVal : '').slice(0, 2);
+      if (!txt) return null;
+      const key = `${txt}_${darkText ? 'd' : 'l'}`;
+      if (backNumTexCache.has(key)) return backNumTexCache.get(key);
+      const cv = document.createElement('canvas');
+      cv.width = 32;
+      cv.height = 32;
+      const ctx = cv.getContext('2d');
+      if (!ctx) return null;
+      ctx.clearRect(0, 0, 32, 32);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 22px system-ui, -apple-system, sans-serif';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = darkText ? 'rgba(255,255,255,0.92)' : 'rgba(10,14,20,0.92)';
+      ctx.fillStyle = darkText ? '#111827' : '#ffffff';
+      ctx.strokeText(txt, 16, 17);
+      ctx.fillText(txt, 16, 17);
+      const tex = new THREE.CanvasTexture(cv);
+      if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      backNumTexCache.set(key, tex);
+      return tex;
+    };
+    const backNumGeo = new THREE.PlaneGeometry(0.112, 0.098);
 
     const group = new THREE.Group();
     group.name = 'Match3D_DynamicLayer';
@@ -1894,6 +1933,20 @@ const Stadium3DViewer = (() => {
         torso.position.y = 0.238;
         torso.castShadow = true;
         rig.add(torso);
+
+        // 背面背番号プレーン（共有ジオメトリ1個・透過32x32キャッシュ）
+        const initDarkNum = isLightHex(isGk ? teamMats.gkHex : teamMats.fieldHex);
+        const initNumTex = getBackNumberTex(i + 1, initDarkNum);
+        const backNumMat = new THREE.MeshBasicMaterial({
+          map: initNumTex || null,
+          transparent: true,
+          depthWrite: false
+        });
+        const backNumMesh = new THREE.Mesh(backNumGeo, backNumMat);
+        backNumMesh.position.set(0, 0.242, -0.050);
+        backNumMesh.rotation.y = Math.PI;
+        backNumMesh.visible = Boolean(initNumTex);
+        rig.add(backNumMesh);
 
         // パンツ（セカンドカラー / GKはダーク）
         const shorts = new THREE.Mesh(shortsGeo, initShortsMat);
@@ -1996,6 +2049,9 @@ const Stadium3DViewer = (() => {
           group: g,
           rig,
           torso,
+          backNumMesh,
+          backNumMat,
+          _numTexKey: initNumTex ? `${i + 1}_${initDarkNum ? 'd' : 'l'}` : '',
           shorts,
           head,
           hairMesh: hair,
@@ -2258,6 +2314,8 @@ const Stadium3DViewer = (() => {
       awayNodes,
       getSharedSkinMat,
       getSharedHairMat,
+      getBackNumberTex,
+      isLightHex,
       ballMesh,
       ballShadow,
       trailLine: trailRibbonMesh,
@@ -2584,6 +2642,17 @@ const Stadium3DViewer = (() => {
           node.hairMesh.visible = !item.isBald;
         }
         if (item.number != null) node.number = item.number;
+        if (node.backNumMesh && node.backNumMat && match3d.getBackNumberTex && node.teamMats) {
+          const darkNum = match3d.isLightHex ? match3d.isLightHex(node.isGk ? node.teamMats.gkHex : node.teamMats.fieldHex) : false;
+          const nKey = `${node.number}_${darkNum ? 'd' : 'l'}`;
+          if (node._numTexKey !== nKey) {
+            node._numTexKey = nKey;
+            const nTex = match3d.getBackNumberTex(node.number, darkNum);
+            node.backNumMat.map = nTex || null;
+            node.backNumMat.needsUpdate = true;
+            node.backNumMesh.visible = Boolean(nTex);
+          }
+        }
         if (typeof item.name === 'string') node.name = item.name;
         if (typeof item.role === 'string') node.role = item.role;
 
@@ -2767,6 +2836,17 @@ const Stadium3DViewer = (() => {
           node.hairMesh.visible = !item.isBald;
         }
         if (item.number != null) node.number = item.number;
+        if (node.backNumMesh && node.backNumMat && match3d.getBackNumberTex && node.teamMats) {
+          const darkNum = match3d.isLightHex ? match3d.isLightHex(node.isGk ? node.teamMats.gkHex : node.teamMats.fieldHex) : false;
+          const nKey = `${node.number}_${darkNum ? 'd' : 'l'}`;
+          if (node._numTexKey !== nKey) {
+            node._numTexKey = nKey;
+            const nTex = match3d.getBackNumberTex(node.number, darkNum);
+            node.backNumMat.map = nTex || null;
+            node.backNumMat.needsUpdate = true;
+            node.backNumMesh.visible = Boolean(nTex);
+          }
+        }
         if (typeof item.name === 'string') node.name = item.name;
         if (typeof item.role === 'string') node.role = item.role;
         const wasActive = node.isActive;
