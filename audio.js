@@ -1235,9 +1235,15 @@ const SoundEngine = (() => {
     return label === '閉じる' || label === 'キャンセル' || label === '✕';
   }
 
+  function isTabSwitchControl(btn) {
+    if (!btn || !btn.matches) return false;
+    return btn.matches('.tab-btn, .roster-subtab-btn, .commercial-subtab-btn, .profile-tab-btn, .settlement-tab-btn, .office-comm-tab, .gm-prop-mode-tab, .summary-subnav-btn');
+  }
+
   function shouldSkipAutoUiSfx(btn) {
     if (!btn || btn.disabled) return true;
     if (btn.hasAttribute('data-no-auto-ui-sfx')) return true;
+    if (isTabSwitchControl(btn)) return true;
     // 設定の試聴ボタンは専用ハンドラで cooldownMs: 0 再生するため二重再生を避ける
     if (btn.id === 'btn-test-sound-se') return true;
     return (Date.now() - state.lastNonUiSfxAt) < 95;

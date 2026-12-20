@@ -10240,6 +10240,62 @@ function transitionToMatchSummary(isQuickResult = false) {
         sfx: 'sfx_applause',
         durationMs: 4800
       });
+    } else if (
+      md.isLeagueMatch
+      && !md.isCupMatch
+      && !md.isKnockout
+      && !md.isPreseason
+      && typeof gameState !== 'undefined'
+      && gameState
+      && gameState.leagueTitleClinchedSeason !== gameState.season
+      && typeof getActivePlayerLeagueClubs === 'function'
+    ) {
+      const leagueClubs = getActivePlayerLeagueClubs();
+      const playerClubObj = isPlayerHome ? md.homeClub : md.awayClub;
+      if (playerClubObj && Array.isArray(leagueClubs) && leagueClubs.length >= 2) {
+        const totalMatches = (leagueClubs.length - 1) * 2;
+        const myPts = Number(playerClubObj.pts) || 0;
+        const rivals = leagueClubs.filter(c => c && c.id !== playerClubObj.id);
+        const clinched = rivals.length > 0 && rivals.every(c => {
+          const played = Number(c.played) || 0;
+          const rem = Math.max(0, totalMatches - played);
+          return ((Number(c.pts) || 0) + rem * 3) < myPts;
+        });
+        if (clinched) {
+          gameState.leagueTitleClinchedSeason = gameState.season;
+          const pDiv = (typeof getPlayerDivision === 'function') ? getPlayerDivision() : 'd1';
+          const leagueTrophyType = pDiv === 'd2' ? 'league_d2' : ((pDiv === 'd3' || pDiv === 'd4') ? 'league_d34' : 'league_d1');
+          const divLabel = (typeof getDivisionCode === 'function') ? getDivisionCode(pDiv) : String(pDiv || 'ENG-D1').toUpperCase();
+          const remMy = Math.max(0, totalMatches - (Number(playerClubObj.played) || 0));
+          const subText = remMy > 0
+            ? `残り${remMy}試合を残して優勝確定（勝点${myPts}）`
+            : `${gameState.season}年目シーズン 第1位（勝点${myPts}）`;
+          const trophyStadiumId = (typeof getClubStadiumId === 'function' ? getClubStadiumId(playerClubObj) : null)
+            || (playerClubObj && playerClubObj.stadium && playerClubObj.stadium.id)
+            || 'modern_bowl';
+          if (typeof generateEventSnsReactions === 'function') {
+            generateEventSnsReactions('trophy_championship', { club: playerClubObj, season: gameState.season, rank: 1 });
+          }
+          if (typeof addDailyLog === 'function') {
+            addDailyLog(`${divLabel} リーグ優勝確定：${playerClubObj.name}（${subText}）`);
+          }
+          CinematicOverlay.enqueue({
+            type: 'trophy_championship',
+            tier: 'major',
+            theme: 'gold',
+            stadiumId: trophyStadiumId,
+            trophyType: leagueTrophyType,
+            eyebrow: `${divLabel} リーグ優勝確定`,
+            title: `${playerClubObj.name} リーグ制覇`,
+            subtitle: subText,
+            club: playerClubObj,
+            ...(buildTrophyLiftPayload(playerClubObj)),
+            confetti: true,
+            sfx: 'sfx_applause',
+            durationMs: 4800
+          });
+        }
+      }
     }
   }
 }

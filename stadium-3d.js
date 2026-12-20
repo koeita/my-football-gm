@@ -1635,12 +1635,12 @@ const Stadium3DViewer = (() => {
     const primaryColor = new THREE.Color(primaryHex);
     const secondaryColor = new THREE.Color(secondaryHex);
     const seatTintColor = new THREE.Color(0xffffff).lerp(primaryColor, isSeatMap ? 0.35 : 0.58);
-    const matchCrowdTex = isMatchMode
+    const matchCrowdTex = (isMatchMode || isTrophyLift)
       ? createMatchCrowdSeatTexture(
         THREE,
         primaryHex,
         secondaryHex,
-        typeof (opts && opts.attendanceRatio) === 'number' ? opts.attendanceRatio : 0.88
+        typeof (opts && opts.attendanceRatio) === 'number' ? opts.attendanceRatio : (isTrophyLift ? 0.96 : 0.88)
       )
       : null;
 
@@ -1711,7 +1711,7 @@ const Stadium3DViewer = (() => {
             obj.userData.isSharedGlbGeoOnly = true;
           } else if (mn === 'Mat_Seats') {
             const clonedMat = obj.material.clone();
-            if (isMatchMode && matchCrowdTex) {
+            if ((isMatchMode || isTrophyLift) && matchCrowdTex) {
               clonedMat.map = matchCrowdTex;
               clonedMat.color.setHex(0xffffff);
               if (typeof clonedMat.roughness === 'number') clonedMat.roughness = 0.88;
@@ -5662,7 +5662,7 @@ const Stadium3DViewer = (() => {
   function mount(stageEl, options = {}) {
     if (!stageEl) return Promise.resolve(false);
     activeState = options;
-    activeMode = (options.mode === 'seatmap' || options.mode === 'inauguration' || options.mode === 'kickoff' || options.mode === 'match')
+    activeMode = (options.mode === 'seatmap' || options.mode === 'inauguration' || options.mode === 'kickoff' || options.mode === 'match' || options.mode === 'trophy_lift')
       ? options.mode
       : 'preview';
     cinematicStartTs = 0;
@@ -5785,6 +5785,9 @@ const Stadium3DViewer = (() => {
         stageEl.classList.add('is-3d-active');
 
         resizeRenderer();
+        if (isCinematicMode()) {
+          applyCinematicCameraPose(cinematicStartTs);
+        }
         updateCameraTransform();
         renderer.render(scene, camera);
         startLoop();

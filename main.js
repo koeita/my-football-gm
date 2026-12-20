@@ -6969,10 +6969,12 @@ function processSeasonEnd(isSkipped = false) {
   switchTab('office');
   const seasonDivLabel = typeof getDivisionCode === 'function' ? getDivisionCode(wasDiv) : (wasInD2 ? 'ENG-D2' : 'ENG-D1');
   let playedVictoryCin = false;
-  if (playerRank === 1 && typeof generateEventSnsReactions === 'function') {
+  const alreadyClinchedLeagueTitle = gameState.leagueTitleClinchedSeason === gameState.season;
+  if (playerRank === 1 && !alreadyClinchedLeagueTitle && typeof generateEventSnsReactions === 'function') {
     generateEventSnsReactions('trophy_championship', { club: playerClub, season: gameState.season, rank: playerRank });
   }
-  if (!isSkipped && playerRank === 1 && typeof CinematicOverlay !== 'undefined' && CinematicOverlay) {
+  if (!isSkipped && playerRank === 1 && !alreadyClinchedLeagueTitle && typeof CinematicOverlay !== 'undefined' && CinematicOverlay) {
+    gameState.leagueTitleClinchedSeason = gameState.season;
     const leagueTrophyType = wasDiv === 'd2' ? 'league_d2' : ((wasDiv === 'd3' || wasDiv === 'd4') ? 'league_d34' : 'league_d1');
     const trophyStadiumId = (typeof getClubStadiumId === 'function' ? getClubStadiumId(playerClub) : null) || (playerClub && playerClub.stadium && playerClub.stadium.id) || 'modern_bowl';
     playedVictoryCin = CinematicOverlay.enqueue({
@@ -6991,7 +6993,7 @@ function processSeasonEnd(isSkipped = false) {
       durationMs: 4800
     });
   }
-  if (!playedVictoryCin && !isSkipped && playerRank === 1 && typeof SoundEngine !== 'undefined' && SoundEngine) {
+  if (!playedVictoryCin && !alreadyClinchedLeagueTitle && !isSkipped && playerRank === 1 && typeof SoundEngine !== 'undefined' && SoundEngine) {
     SoundEngine.playSfx('sfx_applause');
   }
 
