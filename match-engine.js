@@ -5181,13 +5181,13 @@ function buildHighlightScript(ev, ctx = {}) {
   if (pattern === 'penalty') {
     shootDepth = 88;
     shootLat = 50;
-    tShotStart = 1.15;
+    tShotStart = 1.95;
     shotDur = 0.46;
     shotPeakZ = 0.36;
 
     addKey(atkSide, shooter, 0.0, 83.5, 50, 'idle');
-    addKey(atkSide, shooter, 0.55, 83.5, 50, 'idle');
-    addKey(atkSide, shooter, 1.15, 88.0, 50, 'kick');
+    addKey(atkSide, shooter, 1.20, 83.5, 50, 'idle');
+    addKey(atkSide, shooter, tShotStart, 88.0, 50, 'kick');
     addKey(atkSide, assister, 0.0, 74, 38, 'idle');
     addKey(atkSide, support1, 0.0, 74, 62, 'idle');
     addKey(defSide, defPress1, 0.0, 76, 42, 'idle');
@@ -5197,12 +5197,12 @@ function buildHighlightScript(ev, ctx = {}) {
   } else if (pattern === 'freeKick') {
     shootDepth = rf(72, 76);
     shootLat = rf(36, 64);
-    tShotStart = 1.25;
+    tShotStart = 2.05;
     shotDur = 0.72;
     shotPeakZ = 1.15;
 
     addKey(atkSide, shooter, 0.0, shootDepth - 4, shootLat - flankSign * 2, 'idle');
-    addKey(atkSide, shooter, 0.65, shootDepth - 4, shootLat - flankSign * 2, 'idle');
+    addKey(atkSide, shooter, 1.35, shootDepth - 4, shootLat - flankSign * 2, 'idle');
     addKey(atkSide, shooter, tShotStart, shootDepth, shootLat, 'kick');
     addKey(atkSide, assister, 0.0, 82, 42, 'jog');
     addKey(atkSide, assister, tShotStart, 86, 46, 'sprint');
@@ -5217,9 +5217,9 @@ function buildHighlightScript(ev, ctx = {}) {
     const cLat = flankSign < 0 ? 5 : 95;
     shootDepth = rf(87, 91);
     shootLat = rf(43, 57);
-    const tCrossStart = 0.75;
-    const tCrossEnd = 1.95;
-    tShotStart = 2.05;
+    const tCrossStart = 1.45;
+    const tCrossEnd = 2.65;
+    tShotStart = 2.75;
     shotDur = 0.44;
     shotPeakZ = 0.34;
 
