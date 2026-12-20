@@ -1832,6 +1832,8 @@ const Stadium3DViewer = (() => {
     sleeveGeo.translate(0, -0.026, 0);
     const foreArmGeo = new THREE.CylinderGeometry(0.016, 0.014, 0.072, 7);
     foreArmGeo.translate(0, -0.086, 0);
+    const gloveGeo = new THREE.BoxGeometry(0.030, 0.032, 0.036);
+    gloveGeo.translate(0, -0.126, 0.004);
     const headGeo = new THREE.SphereGeometry(0.062, 10, 8);
     const hairGeo = new THREE.SphereGeometry(0.064, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.56);
     const ringGeo = new THREE.RingGeometry(0.115, 0.160, 18);
@@ -1905,17 +1907,20 @@ const Stadium3DViewer = (() => {
         const leftKnee = leftLegRig.knee;
         const rightKnee = rightLegRig.knee;
 
-        // 両腕（肩ピボット・半袖＋前腕。GKの前腕先はグローブカラー）
+        // 両腕（肩ピボット・フィールドは半袖＋肌、GKは長袖＋立体キーパーグローブ）
         const buildArmRig = (offsetX, tiltZ) => {
           const arm = new THREE.Group();
           arm.position.set(offsetX, 0.296, 0);
           arm.rotation.z = tiltZ;
           const sleeve = new THREE.Mesh(sleeveGeo, initSleeveMat);
           arm.add(sleeve);
-          const foreArm = new THREE.Mesh(foreArmGeo, isGk ? teamMats.gkGlove : initSkinMat);
+          const foreArm = new THREE.Mesh(foreArmGeo, isGk ? teamMats.gkSleeve : initSkinMat);
           arm.add(foreArm);
+          const glove = new THREE.Mesh(gloveGeo, teamMats.gkGlove);
+          glove.visible = isGk;
+          arm.add(glove);
           rig.add(arm);
-          return { arm, sleeve, foreArm };
+          return { arm, sleeve, foreArm, glove };
         };
         const leftArmRig = buildArmRig(-0.088, 0.12);
         const rightArmRig = buildArmRig(0.088, -0.12);
@@ -1970,6 +1975,7 @@ const Stadium3DViewer = (() => {
           shinMeshes,
           sleeveMeshes: [leftArmRig.sleeve, rightArmRig.sleeve],
           foreArmMeshes: [leftArmRig.foreArm, rightArmRig.foreArm],
+          gloveMeshes: [leftArmRig.glove, rightArmRig.glove],
           teamMats,
           contactShadow,
           leftLeg,
@@ -2528,8 +2534,11 @@ const Stadium3DViewer = (() => {
           if (node.sleeveMeshes) node.sleeveMeshes.forEach(m => { if (m) m.material = isGk ? tm.gkSleeve : tm.fieldSleeve; });
           if (node.shinMeshes) node.shinMeshes.forEach(m => { if (m) m.material = isGk ? tm.gkSocks : tm.fieldSocks; });
           if (node.foreArmMeshes) {
-            const fm = isGk ? tm.gkGlove : (match3d.getSharedSkinMat ? match3d.getSharedSkinMat(node.skinHex) : null);
+            const fm = isGk ? tm.gkSleeve : (match3d.getSharedSkinMat ? match3d.getSharedSkinMat(node.skinHex) : null);
             if (fm) node.foreArmMeshes.forEach(m => { if (m) m.material = fm; });
+          }
+          if (node.gloveMeshes) {
+            node.gloveMeshes.forEach(m => { if (m) m.visible = isGk; });
           }
         }
         if (item.skinColor && node.skinHex !== item.skinColor && match3d.getSharedSkinMat) {
@@ -2708,8 +2717,11 @@ const Stadium3DViewer = (() => {
           if (node.sleeveMeshes) node.sleeveMeshes.forEach(m => { if (m) m.material = isGk ? tm.gkSleeve : tm.fieldSleeve; });
           if (node.shinMeshes) node.shinMeshes.forEach(m => { if (m) m.material = isGk ? tm.gkSocks : tm.fieldSocks; });
           if (node.foreArmMeshes) {
-            const fm = isGk ? tm.gkGlove : (match3d.getSharedSkinMat ? match3d.getSharedSkinMat(node.skinHex) : null);
+            const fm = isGk ? tm.gkSleeve : (match3d.getSharedSkinMat ? match3d.getSharedSkinMat(node.skinHex) : null);
             if (fm) node.foreArmMeshes.forEach(m => { if (m) m.material = fm; });
+          }
+          if (node.gloveMeshes) {
+            node.gloveMeshes.forEach(m => { if (m) m.visible = isGk; });
           }
         }
         if (item.skinColor && node.skinHex !== item.skinColor && match3d.getSharedSkinMat) {
