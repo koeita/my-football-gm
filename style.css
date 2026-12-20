@@ -40927,6 +40927,90 @@ body::-webkit-scrollbar,
   }
 }
 
+/* 決算モーダル：フラットリスト収支サマリー（DESIGN.md 準拠） */
+.settlement-hero-bar {
+  display: flex;
+  gap: 20px;
+  padding: 10px 0 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.settlement-hero-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.settlement-hero-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.settlement-hero-val {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.settlement-section {
+  margin-bottom: 14px;
+}
+.settlement-flat-list {
+  display: flex;
+  flex-direction: column;
+}
+.settlement-flat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 13px;
+}
+.settlement-flat-row.is-total {
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 14px;
+  font-weight: 800;
+  padding: 10px 0;
+}
+.settlement-row-label {
+  color: var(--text-muted);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settlement-flat-row.is-total .settlement-row-label {
+  color: var(--text-main);
+}
+.settlement-exp-name {
+  color: var(--text-main);
+}
+.settlement-row-val {
+  color: var(--text-main);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.settlement-row-sub {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.settlement-warn-line {
+  margin-top: 8px;
+  padding-left: 10px;
+  border-left: 3px solid var(--danger-red);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--danger-red);
+}
+
 /* 初期チーム選択：半星対応SVG5つ星（10段階）格付け */
 .club-power-stars {
   display: inline-flex;
