@@ -1491,11 +1491,38 @@ const Stadium3DViewer = (() => {
   function buildMatch3dLayer(THREE, root, model, opts) {
     model.updateMatrixWorld(true);
     const pitchBox = new THREE.Box3();
+    const goalNetBoxes = { left: null, right: null };
+    const goalNetMeshes = { left: null, right: null };
     let hasPitch = false;
     model.traverse((obj) => {
-      if (obj.isMesh && /^Pitch_Turf$/i.test(obj.name || '')) {
+      if (!obj.isMesh) return;
+      const n = obj.name || '';
+      if (/^Pitch_Turf$/i.test(n)) {
         pitchBox.expandByObject(obj);
         hasPitch = true;
+      } else if (/^Goal_Net_/i.test(n)) {
+        const nb = new THREE.Box3().setFromObject(obj);
+        if (!nb.isEmpty()) {
+          const nc = new THREE.Vector3();
+          nb.getCenter(nc);
+          if (nc.x >= 0) {
+            goalNetBoxes.right = nb;
+            goalNetMeshes.right = {
+              mesh: obj,
+              baseX: obj.position.x,
+              baseScaleX: obj.scale.x,
+              sign: 1
+            };
+          } else {
+            goalNetBoxes.left = nb;
+            goalNetMeshes.left = {
+              mesh: obj,
+              baseX: obj.position.x,
+              baseScaleX: obj.scale.x,
+              sign: -1
+            };
+          }
+        }
       }
     });
 
@@ -1509,11 +1536,19 @@ const Stadium3DViewer = (() => {
     const spanZ = Math.max(3.0, rawMaxZ - rawMinZ);
     const padX = spanX * 0.055;
     const padZ = spanZ * 0.065;
+    const leftGoalLineX = goalNetBoxes.left ? goalNetBoxes.left.max.x : (rawMinX + spanX * 0.045);
+    const leftNetBackX = goalNetBoxes.left ? goalNetBoxes.left.min.x : (rawMinX + spanX * 0.006);
+    const rightGoalLineX = goalNetBoxes.right ? goalNetBoxes.right.min.x : (rawMaxX - spanX * 0.045);
+    const rightNetBackX = goalNetBoxes.right ? goalNetBoxes.right.max.x : (rawMaxX - spanX * 0.006);
     const bounds = {
       minX: rawMinX + padX,
       maxX: rawMaxX - padX,
       minZ: rawMinZ + padZ,
       maxZ: rawMaxZ - padZ,
+      leftGoalLineX,
+      leftNetBackX,
+      rightGoalLineX,
+      rightNetBackX,
       y: pitchY,
       baseRadius: Math.max(12.2, Math.min(16.8, spanX * 1.15))
     };
@@ -1968,6 +2003,9 @@ const Stadium3DViewer = (() => {
       trailOpacity: 0,
       goalFocusUntilTs: 0,
       goalScoringSide: null,
+      goalNetMeshes,
+      netShakeSide: null,
+      netShakeProgress: 1,
       crowdExciteUntilTs: 0,
       crowdExciteKind: null,
       crowdExciteSide: null,
@@ -2079,6 +2117,9 @@ const Stadium3DViewer = (() => {
     const secHex = isHomeScore ? match3d.homeSecHex : match3d.awaySecHex;
     match3d.goalScoringSide = isHomeScore ? 'home' : 'away';
     match3d.goalAccentHex = priHex;
+    // ボール着弾側のゴールネットを揺らす
+    match3d.netShakeSide = x >= 0 ? 'right' : 'left';
+    match3d.netShakeProgress = 0;
 
     // ゴール着弾波紋
     if (match3d.goalWaveMesh && match3d.goalWaveMat) {
@@ -2144,11 +2185,26 @@ const Stadium3DViewer = (() => {
     const b = match3d.bounds;
     const nx = Number(pctX);
     const ny = Number(pctY);
-    const fx = Math.max(-0.07, Math.min(1.07, (Number.isFinite(nx) ? nx : 50) / 100));
+    const fx = Number.isFinite(nx) ? nx / 100 : 0.5;
     const fy = Math.max(-0.05, Math.min(1.05, (Number.isFinite(ny) ? ny : 50) / 100));
+    const z = b.minZ + fy * (b.maxZ - b.minZ);
+    // ゴールライン越え（fx > 1.0 または fx < 0.0）は実測 Goal_Net の裏ネット内側まで正確に伸ばす
+    const ballPad = 0.055;
+    if (fx > 1.0) {
+      const t = Math.max(0, Math.min(1, (fx - 1.0) / 0.05));
+      const targetBack = (typeof b.rightNetBackX === 'number' ? b.rightNetBackX : b.maxX + 0.85) - ballPad;
+      const startX = typeof b.rightGoalLineX === 'number' ? Math.max(b.maxX, b.rightGoalLineX) : b.maxX;
+      return { x: startX + t * Math.max(0.1, targetBack - startX), z };
+    }
+    if (fx < 0.0) {
+      const t = Math.max(0, Math.min(1, (-fx) / 0.05));
+      const targetBack = (typeof b.leftNetBackX === 'number' ? b.leftNetBackX : b.minX - 0.85) + ballPad;
+      const startX = typeof b.leftGoalLineX === 'number' ? Math.min(b.minX, b.leftGoalLineX) : b.minX;
+      return { x: startX - t * Math.max(0.1, startX - targetBack), z };
+    }
     return {
       x: b.minX + fx * (b.maxX - b.minX),
-      z: b.minZ + fy * (b.maxZ - b.minZ)
+      z
     };
   }
 
@@ -2454,9 +2510,11 @@ const Stadium3DViewer = (() => {
     if (payload.ball) {
       const b = payload.ball;
       const toW = pitchPctToWorld(b.toX, b.toY);
-      // ゴール時はネットの奥までしっかり吸い込まれるようにゴールラインを越えさせる
+      // ゴール時は実測の奥ネット内側までしっかり突き刺さらせる
       if (b.isGoal) {
-        toW.x = toW.x >= 0 ? (mb.maxX + 0.58) : (mb.minX - 0.58);
+        const rightTarget = (typeof mb.rightNetBackX === 'number' ? mb.rightNetBackX : mb.maxX + 0.85) - 0.06;
+        const leftTarget = (typeof mb.leftNetBackX === 'number' ? mb.leftNetBackX : mb.minX - 0.85) + 0.06;
+        toW.x = toW.x >= 0 ? rightTarget : leftTarget;
       }
       const fromW = (typeof b.fromX === 'number' && typeof b.fromY === 'number')
         ? pitchPctToWorld(b.fromX, b.fromY)
@@ -2514,8 +2572,9 @@ const Stadium3DViewer = (() => {
     const kickerNodes = kickSide === 'home' ? match3d.homeNodes : match3d.awayNodes;
     const gkNodes = kickSide === 'home' ? match3d.awayNodes : match3d.homeNodes;
 
-    // 右側ペナルティエリアを使用（ゴールライン = maxX, ペナルティスポット = 約87%）
-    const goalX = b.maxX + 0.05;
+    // 右側ペナルティエリアを使用（実測ゴールライン・裏ネット基準）
+    const goalX = typeof b.rightGoalLineX === 'number' ? b.rightGoalLineX : (b.maxX + 0.05);
+    const netBackX = (typeof b.rightNetBackX === 'number' ? b.rightNetBackX : (goalX + 0.65)) - 0.06;
     const spotX = b.minX + (b.maxX - b.minX) * 0.865;
     const spotZ = 0;
 
@@ -2586,7 +2645,7 @@ const Stadium3DViewer = (() => {
     const gkDive = kick.gkDive || (kick.outcome === 'saved' ? aimX : 'center');
 
     let targetZ = aimX === 'left' ? -0.92 : (aimX === 'right' ? 0.92 : 0);
-    let targetX = goalX + 0.24;
+    let targetX = netBackX;
     let targetYOff = aimY === 'top' ? 0.72 : 0.18;
     let arcH = aimY === 'top' ? 0.34 : 0.14;
 
@@ -2970,6 +3029,24 @@ const Stadium3DViewer = (() => {
       match3d.goalWaveMesh.scale.set(sc, sc, 1);
       match3d.goalWaveMat.opacity = (1 - gp) * 0.88;
       if (gp >= 1) match3d.goalWaveMesh.visible = false;
+    }
+
+    // ゴールネット揺れアニメーション（奥へドンッと膨らんで減衰振動）
+    if (match3d.goalNetMeshes && match3d.netShakeSide && match3d.netShakeProgress < 1) {
+      const target = match3d.goalNetMeshes[match3d.netShakeSide];
+      match3d.netShakeProgress = Math.min(1, match3d.netShakeProgress + dt / 0.85);
+      if (target && target.mesh) {
+        if (match3d.netShakeProgress >= 1) {
+          target.mesh.position.x = target.baseX;
+          target.mesh.scale.x = target.baseScaleX;
+        } else {
+          const p = match3d.netShakeProgress;
+          const damp = Math.pow(1 - p, 1.8);
+          const wave = Math.sin(p * Math.PI * 5.0) * damp;
+          target.mesh.position.x = target.baseX + target.sign * wave * 0.055;
+          target.mesh.scale.x = target.baseScaleX * (1 + Math.max(0, wave) * 0.14);
+        }
+      }
     }
 
     // ゴール時クラブカラー紙吹雪パーティクル更新
