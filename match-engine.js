@@ -9214,9 +9214,9 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
   const goalBallSvg = typeof buildMomentumGoalIconSvg === 'function'
     ? buildMomentumGoalIconSvg()
     : '<svg class="momentum-goal-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="#ffffff" stroke="#101316" stroke-width="1.8"/><polygon points="12,6.8 16.3,9.9 14.7,14.9 9.3,14.9 7.7,9.9" fill="#101316"/><line x1="12" y1="2" x2="12" y2="6.8" stroke="#101316" stroke-width="1.4"/><line x1="21" y1="8.8" x2="16.3" y2="9.9" stroke="#101316" stroke-width="1.4"/><line x1="18" y1="19.2" x2="14.7" y2="14.9" stroke="#101316" stroke-width="1.4"/><line x1="6" y1="19.2" x2="9.3" y2="14.9" stroke="#101316" stroke-width="1.4"/><line x1="3" y1="8.8" x2="7.7" y2="9.9" stroke="#101316" stroke-width="1.4"/></svg>';
-  const assistBootSvg = '<svg width="10" height="10" viewBox="0 0 24 24" fill="#14171b" aria-hidden="true"><path d="M3 16.5V7.5h4.5l2.3 2.8 6.7 1.6c3 .7 4.5 2.2 4.5 4v.6H3z"/><rect x="4" y="17.5" width="2.5" height="2.5" rx="0.4"/><rect x="10.75" y="17.5" width="2.5" height="2.5" rx="0.4"/><rect x="17.5" y="17.5" width="2.5" height="2.5" rx="0.4"/></svg>';
-  const yellowCardSvg = '<svg width="8" height="10" viewBox="0 0 16 20" aria-hidden="true"><rect x="2" y="1" width="12" height="18" rx="2" fill="#facc15" stroke="#101316" stroke-width="1.8"/></svg>';
-  const redCardSvg = '<svg width="8" height="10" viewBox="0 0 16 20" aria-hidden="true"><rect x="2" y="1" width="12" height="18" rx="2" fill="#e74c3c" stroke="#101316" stroke-width="1.8"/></svg>';
+  const assistBootSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="#38bdf8" aria-hidden="true"><path d="M3 16.5V7.5h4.5l2.3 2.8 6.7 1.6c3 .7 4.5 2.2 4.5 4v.6H3z"/><rect x="4" y="17.5" width="2.5" height="2.5" rx="0.4"/><rect x="10.75" y="17.5" width="2.5" height="2.5" rx="0.4"/><rect x="17.5" y="17.5" width="2.5" height="2.5" rx="0.4"/></svg>';
+  const yellowCardSvg = '<svg width="9" height="11" viewBox="0 0 16 20" aria-hidden="true"><rect x="2" y="1" width="12" height="18" rx="2" fill="#fbbf24" stroke="#101316" stroke-width="1.6"/></svg>';
+  const redCardSvg = '<svg width="9" height="11" viewBox="0 0 16 20" aria-hidden="true"><rect x="2" y="1" width="12" height="18" rx="2" fill="#e74c3c" stroke="#101316" stroke-width="1.6"/></svg>';
   const momCrownSvg = '<svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="2,18 4,7 9,12 12,5 15,12 20,7 22,18"/></svg>';
   const subOutSvg = '<svg width="8" height="8" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2v8M3 7l3 3 3-3" stroke="#e74c3c" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -9379,7 +9379,7 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
       }
 
       const subOutBadge = subOutMin !== null
-        ? `<span class="sbn-corner-tl" title="${subOutMin}分 交代"><span class="sbn-icon-dot is-subout-dot">${subOutSvg}</span></span>`
+        ? `<span class="sbn-corner-tl mono" title="${subOutMin}分 交代">${subOutSvg}${subOutMin}'</span>`
         : '';
 
       const momBadge = isMom ? `<span class="sbn-mom-mark" title="MAN OF THE MATCH">${momCrownSvg}</span>` : '';
