@@ -4825,7 +4825,9 @@ function buildHighlightScript(ev, ctx = {}) {
       showTrail: Boolean(seg.showTrail),
       trailColor: seg.trailColor || '#ffffff',
       isGoal: Boolean(seg.isGoal),
-      isShot: Boolean(seg.isShot)
+      isShot: Boolean(seg.isShot),
+      startZ: typeof seg.startZ === 'number' ? seg.startZ : 0,
+      endZ: typeof seg.endZ === 'number' ? seg.endZ : 0
     });
   };
 
@@ -5124,21 +5126,25 @@ function buildHighlightScript(ev, ctx = {}) {
   let impactLat = 50;
 
   if (outcome === 'goal') {
-    impactLat = rf(44.5, 55.5);
-    const netEndDepth = 103.0;
-    const netEndLat = clamp(impactLat + (impactLat >= 50 ? 1.5 : -1.5), 43, 57);
+    impactLat = rf(44.8, 55.2);
+    const impactDepth = 105.0; // ゴールラインを越えて奥のネットにしっかり当てる
+    const netEndDepth = 103.6; // ネットから少し跳ね返ってネット内で落ち着く
+    const netEndLat = clamp(impactLat + (impactLat >= 50 ? 1.2 : -1.2), 44, 56);
     const tBounceEnd = tImpact + 0.95;
     const tCard = tImpact + 1.30;
     durationSec = tImpact + 1.40;
+    const netHitZ = clamp(shotPeakZ * 0.68, 0.22, 0.56);
 
     pushBallSeg({
       t0: tShotStart, t1: tImpact, type: 'shot', peakZ: shotPeakZ,
-      fromDepth: shootDepth, fromLat: shootLat, toDepth: 100.2, toLat: impactLat,
-      showTrail: true, trailColor: shotTrailColor, isGoal: true, isShot: true
+      fromDepth: shootDepth, fromLat: shootLat, toDepth: impactDepth, toLat: impactLat,
+      showTrail: true, trailColor: shotTrailColor, isGoal: true, isShot: true,
+      endZ: netHitZ
     });
     pushBallSeg({
-      t0: tImpact, t1: tBounceEnd, type: 'net_bounce', peakZ: 0.24,
-      fromDepth: 100.2, fromLat: impactLat, toDepth: netEndDepth, toLat: netEndLat
+      t0: tImpact, t1: tBounceEnd, type: 'net_bounce', peakZ: Math.max(0.22, netHitZ * 0.62),
+      fromDepth: impactDepth, fromLat: impactLat, toDepth: netEndDepth, toLat: netEndLat,
+      startZ: netHitZ
     });
     pushBallSeg({
       t0: tBounceEnd, t1: durationSec, type: 'hold', holder: null,
@@ -5353,12 +5359,16 @@ function _evalHighlightBallAt(segments, t) {
     posU = 1 - Math.pow(1 - u, 1.32);
     z = Math.sin(u * Math.PI) * (seg.peakZ || 1.6);
   } else if (seg.type === 'shot') {
-    posU = 1 - Math.pow(1 - u, 1.42);
-    z = Math.sin(u * Math.PI) * (seg.peakZ || 0.42);
+    posU = 1 - Math.pow(1 - u, 1.38);
+    const endZ = typeof seg.endZ === 'number' ? seg.endZ : 0;
+    z = Math.sin(u * Math.PI) * (seg.peakZ || 0.42) + endZ * u;
   } else if (seg.type === 'net_bounce') {
-    // ゴールネット奥へ転がり込みながら2回小さくバウンドして減速
-    posU = 1 - Math.pow(1 - u, 2.4);
-    z = Math.abs(Math.sin(u * Math.PI * 2.0)) * (seg.peakZ || 0.24) * (1 - u);
+    // 奥のネットに当たってから落下・小バウンドしながら減速
+    posU = 1 - Math.pow(1 - u, 2.35);
+    const startZ = typeof seg.startZ === 'number' ? seg.startZ : 0;
+    const drop = startZ * Math.pow(1 - u, 1.7);
+    const bounce = Math.abs(Math.sin(u * Math.PI * 2.0)) * (seg.peakZ || 0.24) * (1 - u);
+    z = Math.max(drop, bounce);
   } else if (seg.type === 'gk_deflect' || seg.type === 'out_roll') {
     posU = 1 - Math.pow(1 - u, 2.2);
     z = Math.abs(Math.sin(u * Math.PI * 1.5)) * (seg.peakZ || 0.32) * (1 - u);

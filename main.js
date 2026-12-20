@@ -49878,7 +49878,7 @@ function initMobileSubtabSwipeGestures() {
     const rawTarget = e.target;
     const target = (rawTarget && rawTarget.nodeType === 3) ? rawTarget.parentElement : rawTarget;
     if (!target || !target.closest) return;
-    if (target.closest('input, select, textarea, [role="slider"], .commercial-price-range, .tab-nav, .status-header')) return;
+    if (target.closest('input, select, textarea, [role="slider"], .commercial-price-range, .tab-nav, .status-header, .stadium-3d-canvas, .stadium-3d-mount, [data-stadium-3d-mount], .commercial-stadium-stage.is-3d-active, .commercial-seatmap-stage.is-3d-active')) return;
 
     const activeView = document.getElementById(`view-${activeTab}`);
     if (!activeView || activeView.classList.contains('hidden')) return;

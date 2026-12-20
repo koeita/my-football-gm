@@ -27063,6 +27063,11 @@ button.hof-record-name {
   cursor: grabbing;
 }
 
+.commercial-stadium-stage.is-3d-active .stadium-3d-canvas,
+.commercial-seatmap-stage.is-3d-active .stadium-3d-canvas {
+  touch-action: none;
+}
+
 .stadium-3d-hud {
   position: absolute;
   top: 8px;
@@ -28277,14 +28282,24 @@ button.hof-record-name {
 
 .cinematic-title {
   margin: 0;
-  font-size: clamp(22px, 4.2vw, 38px);
+  font-size: clamp(20px, 4.2vw, 38px);
   font-weight: 900;
-  line-height: 1.22;
+  line-height: 1.24;
   color: #ffffff;
   letter-spacing: 0.02em;
   word-break: keep-all;
   overflow-wrap: break-word;
   text-wrap: balance;
+}
+
+.cinematic-title-main {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.cinematic-title-suffix {
+  display: inline-block;
+  white-space: nowrap;
 }
 
 .cinematic-subtitle {
@@ -38867,5 +38882,30 @@ body::-webkit-scrollbar,
   .fixture-preview-footer,
   .club-identity-modal-footer {
     padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+/* モバイル動作軽量化：常時固定バー・オーバーレイの高負荷 backdrop-filter を無効化 */
+@media (max-width: 768px) {
+  .status-header {
+    background: rgba(16, 19, 23, 0.97) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .tab-nav {
+    background: rgba(14, 17, 21, 0.98) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .modal-overlay,
+  #player-profile-modal-overlay,
+  .match-halftime-overlay,
+  .bench-sheet-backdrop {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .modal-overlay,
+  #player-profile-modal-overlay {
+    background-color: rgba(10, 12, 16, 0.80) !important;
   }
 }

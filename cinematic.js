@@ -334,9 +334,16 @@ const CinematicOverlay = (() => {
     const subHtml = cfg.subtitle
       ? `<div class="cinematic-subtitle">${escapeHtml(cfg.subtitle)}</div>`
       : '';
-    const titleHtml = (cfg.type === 'big_match_kickoff' || !cfg.title)
-      ? ''
-      : `<h2 class="cinematic-title">${escapeHtml(cfg.title)}</h2>`;
+    let titleHtml = '';
+    if (cfg.type !== 'big_match_kickoff' && cfg.title) {
+      const rawTitle = String(cfg.title);
+      const inaugMatch = cfg.type === 'stadium_inauguration' ? rawTitle.match(/^(.+?)\s+(完成)$/) : null;
+      if (inaugMatch) {
+        titleHtml = `<h2 class="cinematic-title is-stadium-inauguration"><span class="cinematic-title-main">${escapeHtml(inaugMatch[1])}</span> <span class="cinematic-title-suffix">${escapeHtml(inaugMatch[2])}</span></h2>`;
+      } else {
+        titleHtml = `<h2 class="cinematic-title">${escapeHtml(rawTitle)}</h2>`;
+      }
+    }
 
     return `
       ${bgPhotoHtml}
