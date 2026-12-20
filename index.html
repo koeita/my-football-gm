@@ -1941,62 +1941,131 @@
   <!-- GM起用・戦術提案モーダル -->
   <div id="gm-lineup-proposal-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gm-prop-modal-title">
     <div class="modal-card info-popup-card gm-prop-modal-card">
-      <div class="info-popup-header">
-        <div class="info-popup-title-wrap">
-          <span class="info-popup-tag mono" id="gm-prop-quota-label">次戦残り 2/2</span>
-          <h2 class="info-popup-title" id="gm-prop-modal-title">監督へ起用・戦術を提案</h2>
+      <div class="info-popup-header gm-prop-header">
+        <div class="info-popup-title-wrap gm-prop-title-wrap">
+          <h2 class="info-popup-title" id="gm-prop-modal-title">監督へ提案</h2>
+          <div class="gm-prop-quota-wrap">
+            <span class="gm-prop-quota-bars" id="gm-prop-quota-bars" aria-hidden="true"></span>
+            <span class="info-popup-tag mono" id="gm-prop-quota-label">残り 2/2</span>
+          </div>
         </div>
         <button type="button" class="btn-modal-close mono" id="btn-close-gm-prop-modal" aria-label="閉じる" title="閉じる (Esc)">✕</button>
       </div>
-      <div class="info-popup-body gm-prop-body">
-        <div class="gm-prop-mode-tabs" id="gm-prop-mode-tabs" role="tablist" aria-label="提案種別">
-          <button type="button" class="gm-prop-mode-tab is-active" data-prop-mode="lineup" id="gm-prop-tab-lineup" role="tab" aria-selected="true">選手起用</button>
-          <button type="button" class="gm-prop-mode-tab" data-prop-mode="tactics" id="gm-prop-tab-tactics" role="tab" aria-selected="false">戦術・陣形</button>
-        </div>
 
-        <div class="gm-prop-form-list" id="gm-prop-panel-lineup" role="tabpanel" aria-labelledby="gm-prop-tab-lineup">
-          <div class="gm-prop-form-row">
-            <label class="gm-prop-field-label" for="gm-prop-out-select">外す先発 (OUT)</label>
-            <select id="gm-prop-out-select" class="gm-prop-select mono"></select>
+      <div class="gm-prop-manager-strip" id="gm-prop-manager-strip"></div>
+
+      <div class="gm-prop-mode-tabs" id="gm-prop-mode-tabs" role="tablist" aria-label="提案種別">
+        <button type="button" class="gm-prop-mode-tab is-active" data-prop-mode="lineup" id="gm-prop-tab-lineup" role="tab" aria-selected="true">選手起用</button>
+        <button type="button" class="gm-prop-mode-tab" data-prop-mode="tactics" id="gm-prop-tab-tactics" role="tab" aria-selected="false">戦術・陣形</button>
+      </div>
+
+      <div class="info-popup-body gm-prop-body" id="gm-prop-scroll-body">
+        <div class="gm-prop-panel" id="gm-prop-panel-lineup" role="tabpanel" aria-labelledby="gm-prop-tab-lineup">
+          <select id="gm-prop-out-select" class="gm-prop-hidden-select" aria-hidden="true" tabindex="-1"></select>
+          <select id="gm-prop-in-select" class="gm-prop-hidden-select" aria-hidden="true" tabindex="-1"></select>
+
+          <div class="gm-prop-swap-hero" id="gm-prop-swap-hero">
+            <button type="button" class="gm-prop-swap-card is-out" id="gm-prop-out-trigger" aria-expanded="false">
+              <div class="gm-prop-swap-role">外す先発 · OUT</div>
+              <div class="gm-prop-swap-main" id="gm-prop-out-preview"></div>
+              <div class="gm-prop-swap-change">選手を変更</div>
+            </button>
+            <div class="gm-prop-swap-arrow" aria-hidden="true">→</div>
+            <button type="button" class="gm-prop-swap-card is-in" id="gm-prop-in-trigger" aria-expanded="false">
+              <div class="gm-prop-swap-role">入れる控え · IN</div>
+              <div class="gm-prop-swap-main" id="gm-prop-in-preview"></div>
+              <div class="gm-prop-swap-change">選手を変更</div>
+            </button>
           </div>
-          <div class="gm-prop-form-row">
-            <label class="gm-prop-field-label" for="gm-prop-in-select">入れる控え (IN)</label>
-            <select id="gm-prop-in-select" class="gm-prop-select mono"></select>
-          </div>
-          <div class="gm-prop-form-row gm-prop-stance-block">
-            <span class="gm-prop-field-label">提案スタンス</span>
-            <div class="gm-prop-stance-row" id="gm-prop-stance-group" role="radiogroup" aria-label="提案スタンス">
-              <button type="button" class="gm-prop-stance-btn is-active" data-stance="form_care">不振・疲労ケア</button>
-              <button type="button" class="gm-prop-stance-btn" data-stance="hot_hand">好調控え抜擢</button>
-              <button type="button" class="gm-prop-stance-btn" data-stance="youth_test">若手テスト</button>
+
+          <div class="gm-prop-picker-drawer hidden" id="gm-prop-picker-drawer">
+            <div class="gm-prop-picker-head">
+              <span class="gm-prop-picker-title" id="gm-prop-picker-title">候補一覧</span>
+              <button type="button" class="gm-prop-picker-close" id="gm-prop-picker-close">閉じる</button>
             </div>
+            <div class="gm-prop-picker-list" id="gm-prop-picker-list"></div>
           </div>
+
+          <div class="gm-prop-section-head">能力・状態比較</div>
+          <div class="gm-prop-compare-box" id="gm-prop-compare-box"></div>
+
+          <div class="gm-prop-section-head">提案スタンス</div>
+          <div class="gm-prop-stance-list" id="gm-prop-stance-group" role="radiogroup" aria-label="提案スタンス">
+            <button type="button" class="gm-prop-stance-btn is-active" data-stance="form_care">
+              <span class="gm-prop-stance-main">
+                <span class="gm-prop-stance-name">不振・疲労ケア</span>
+                <span class="gm-prop-stance-desc">先発の評価低下や疲労蓄積を理由に交代</span>
+              </span>
+              <span class="gm-prop-stance-fit mono" data-stance-fit="form_care"></span>
+            </button>
+            <button type="button" class="gm-prop-stance-btn" data-stance="hot_hand">
+              <span class="gm-prop-stance-main">
+                <span class="gm-prop-stance-name">好調控え抜擢</span>
+                <span class="gm-prop-stance-desc">控えの調子・実力を理由に先発昇格</span>
+              </span>
+              <span class="gm-prop-stance-fit mono" data-stance-fit="hot_hand"></span>
+            </button>
+            <button type="button" class="gm-prop-stance-btn" data-stance="youth_test">
+              <span class="gm-prop-stance-main">
+                <span class="gm-prop-stance-name">若手テスト</span>
+                <span class="gm-prop-stance-desc">22歳以下の選手へ実戦経験を付与</span>
+              </span>
+              <span class="gm-prop-stance-fit mono" data-stance-fit="youth_test"></span>
+            </button>
+          </div>
+
+          <div class="gm-prop-section-head">判断材料</div>
+          <div class="gm-prop-factors" id="gm-prop-lineup-factors"></div>
         </div>
 
-        <div class="gm-prop-form-list hidden" id="gm-prop-panel-tactics" role="tabpanel" aria-labelledby="gm-prop-tab-tactics">
-          <div class="gm-prop-form-row">
-            <label class="gm-prop-field-label" for="gm-prop-formation-select">フォーメーション</label>
-            <select id="gm-prop-formation-select" class="gm-prop-select mono"></select>
-          </div>
-          <div class="gm-prop-form-row">
-            <label class="gm-prop-field-label" for="gm-prop-tactic-select">戦術スタイル</label>
-            <select id="gm-prop-tactic-select" class="gm-prop-select mono"></select>
-          </div>
-          <div class="gm-prop-form-row gm-prop-stance-block">
-            <span class="gm-prop-field-label">提案スタンス</span>
-            <div class="gm-prop-stance-row" id="gm-prop-tactic-stance-group" role="radiogroup" aria-label="戦術提案スタンス">
-              <button type="button" class="gm-prop-stance-btn is-active" data-tactic-stance="match_plan">対戦相手対策</button>
-              <button type="button" class="gm-prop-stance-btn" data-tactic-stance="squad_fit">選手適性重視</button>
-              <button type="button" class="gm-prop-stance-btn" data-tactic-stance="change_flow">流れの打開</button>
-            </div>
-          </div>
-        </div>
+        <div class="gm-prop-panel hidden" id="gm-prop-panel-tactics" role="tabpanel" aria-labelledby="gm-prop-tab-tactics">
+          <select id="gm-prop-formation-select" class="gm-prop-hidden-select" aria-hidden="true" tabindex="-1"></select>
+          <select id="gm-prop-tactic-select" class="gm-prop-hidden-select" aria-hidden="true" tabindex="-1"></select>
 
-        <div class="gm-prop-compare-box" id="gm-prop-compare-box"></div>
+          <div class="gm-prop-pitch-compare" id="gm-prop-pitch-compare"></div>
+
+          <div class="gm-prop-section-head">フォーメーション</div>
+          <div class="gm-prop-form-grid" id="gm-prop-formation-grid" role="radiogroup" aria-label="フォーメーション"></div>
+
+          <div class="gm-prop-section-head">戦術スタイル</div>
+          <div class="gm-prop-tactic-list" id="gm-prop-tactic-list" role="radiogroup" aria-label="戦術スタイル"></div>
+
+          <div class="gm-prop-section-head">変更サマリー</div>
+          <div class="gm-prop-compare-box" id="gm-prop-tactics-compare-box"></div>
+
+          <div class="gm-prop-section-head">提案スタンス</div>
+          <div class="gm-prop-stance-list" id="gm-prop-tactic-stance-group" role="radiogroup" aria-label="戦術提案スタンス">
+            <button type="button" class="gm-prop-stance-btn is-active" data-tactic-stance="match_plan">
+              <span class="gm-prop-stance-main">
+                <span class="gm-prop-stance-name">対戦相手対策</span>
+                <span class="gm-prop-stance-desc">陣形か戦術のどちらか一方を修正</span>
+              </span>
+              <span class="gm-prop-stance-fit mono" data-tactic-stance-fit="match_plan"></span>
+            </button>
+            <button type="button" class="gm-prop-stance-btn" data-tactic-stance="squad_fit">
+              <span class="gm-prop-stance-main">
+                <span class="gm-prop-stance-name">選手適性重視</span>
+                <span class="gm-prop-stance-desc">現有戦力の本適性が活きる陣形を優先</span>
+              </span>
+              <span class="gm-prop-stance-fit mono" data-tactic-stance-fit="squad_fit"></span>
+            </button>
+            <button type="button" class="gm-prop-stance-btn" data-tactic-stance="change_flow">
+              <span class="gm-prop-stance-main">
+                <span class="gm-prop-stance-name">流れの打開</span>
+                <span class="gm-prop-stance-desc">直近の不振・停滞を断ち切る変更を提案</span>
+              </span>
+              <span class="gm-prop-stance-fit mono" data-tactic-stance-fit="change_flow"></span>
+            </button>
+          </div>
+
+          <div class="gm-prop-section-head">判断材料</div>
+          <div class="gm-prop-factors" id="gm-prop-tactics-factors"></div>
+        </div>
+      </div>
+
+      <div class="gm-prop-footer">
         <div class="gm-prop-likelihood-row" id="gm-prop-likelihood-box"></div>
-        <div class="gm-prop-submit-row">
-          <button type="button" class="btn btn-primary gm-prop-submit-btn" id="btn-submit-gm-lineup-proposal">監督へ提案する</button>
-        </div>
+        <button type="button" class="btn btn-primary gm-prop-submit-btn" id="btn-submit-gm-lineup-proposal">この起用を提案する</button>
       </div>
     </div>
   </div>

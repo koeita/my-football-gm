@@ -36319,12 +36319,16 @@ function evaluateManagerLineupProposal(club, outP, inP, context = {}) {
     return {
       decision: 'reject',
       score: -12,
+      scorePct: 6,
       hasFit: false,
       slotPos,
       likelihoodLabel: '難色',
+      outcomeLabel: '反発リスク',
       likelihoodTone: 'low',
       summaryText: 'ポジション適性不足',
-      reasonText: `${inP ? inP.name : '候補選手'}は ${slotPos} への適性が不足しており、戦術バランスを保てないため見送ります。`
+      reasonText: `${inP ? inP.name : '候補選手'}は ${slotPos} への適性が不足しており、戦術バランスを保てないため見送ります。`,
+      factors: [{ label: `${slotPos} ポジション適性`, value: '適性外', tone: 'bad' }],
+      stanceBonuses: { form_care: 0, hot_hand: 0, youth_test: 0 }
     };
   }
 
@@ -36352,32 +36356,81 @@ function evaluateManagerLineupProposal(club, outP, inP, context = {}) {
   const trust = mgr && typeof mgr.trust === 'number' ? mgr.trust : 75;
   const trustScore = (trust - 65) * 0.08;
 
+  const stanceBonuses = {
+    form_care: (outRef < 6.30 || outFatigue >= 50 || outPerf.form < 44) ? 2.2 : -1.2,
+    hot_hand: (inPerf.form >= 62 || inRef >= 6.80 || inEff >= outEff - 1) ? 2.2 : -1.0,
+    youth_test: ((inP.age || 25) <= 22 && momentum.winStreak < 3) ? 2.4 : -1.5
+  };
+
   const stance = context.stance || 'form_care';
-  let stanceBonus = 0;
-  if (stance === 'form_care') {
-    stanceBonus = (outRef < 6.30 || outFatigue >= 50 || outPerf.form < 44) ? 2.2 : -1.2;
-  } else if (stance === 'hot_hand') {
-    stanceBonus = (inPerf.form >= 62 || inRef >= 6.80 || inEff >= outEff - 1) ? 2.2 : -1.0;
-  } else if (stance === 'youth_test') {
-    stanceBonus = ((inP.age || 25) <= 22 && momentum.winStreak < 3) ? 2.4 : -1.5;
-  }
+  const stanceBonus = stanceBonuses[stance] || 0;
 
   const sourceMod = context.source === 'player_request' ? -0.5 : 0;
   const rawScore = ovrDelta * 0.9 + ratingScore + formScore + fatigueBonus + momentumScore + trustScore + stanceBonus + sourceMod;
   const score = Number(rawScore.toFixed(2));
+  const scorePct = Math.max(4, Math.min(96, Math.round(((score + 8) / 14) * 100)));
 
   let decision = 'reject';
   let likelihoodLabel = '難色';
+  let outcomeLabel = '反発リスク';
   let likelihoodTone = 'low';
   if (score >= 1.5) {
     decision = 'approve';
     likelihoodLabel = '高い';
+    outcomeLabel = '承認見込み';
     likelihoodTone = 'high';
   } else if (score >= -2.5) {
     decision = 'conditional';
     likelihoodLabel = '五分';
+    outcomeLabel = score >= -0.8 ? '試験起用見込み' : '途中出場見込み';
     likelihoodTone = 'mid';
   }
+
+  const fmtPts = (n) => `${n >= 0 ? '+' : ''}${n.toFixed(1)}`;
+  const factors = [];
+  if (Math.abs(ovrDelta) >= 0.5) {
+    factors.push({
+      label: `実効OVR差 (${Math.round(outEff)} → ${Math.round(inEff)})`,
+      value: fmtPts(ovrDelta * 0.9),
+      tone: ovrDelta > 0 ? 'good' : 'bad'
+    });
+  }
+  if (Math.abs(ratingScore) >= 0.6) {
+    const rLabel = outPerf.isConsecutiveSlump
+      ? `先発の連続不振 (平均 ${outRef.toFixed(2)})`
+      : `直近評価比較 (${outRef.toFixed(2)} → ${inRef.toFixed(2)})`;
+    factors.push({ label: rLabel, value: fmtPts(ratingScore), tone: ratingScore > 0 ? 'good' : 'bad' });
+  }
+  if (Math.abs(fatigueBonus) >= 0.6) {
+    factors.push({
+      label: `疲労差 (${outFatigue} → ${inFatigue})`,
+      value: fmtPts(fatigueBonus),
+      tone: fatigueBonus > 0 ? 'good' : 'bad'
+    });
+  }
+  if (Math.abs(formScore) >= 0.6) {
+    const outFormLbl = typeof getPlayerFormStatus === 'function' ? getPlayerFormStatus(outPerf.form).label : String(outPerf.form);
+    const inFormLbl = typeof getPlayerFormStatus === 'function' ? getPlayerFormStatus(inPerf.form).label : String(inPerf.form);
+    factors.push({
+      label: `調子比較 (${outFormLbl} → ${inFormLbl})`,
+      value: fmtPts(formScore),
+      tone: formScore > 0 ? 'good' : 'bad'
+    });
+  }
+  if (momentum.winStreak >= 2) {
+    factors.push({ label: `チーム状況 (${momentum.winStreak}連勝中)`, value: fmtPts(momentumScore), tone: 'bad' });
+  } else if (momentum.loseStreak >= 2) {
+    factors.push({ label: `チーム状況 (${momentum.loseStreak}連敗中)`, value: fmtPts(momentumScore), tone: 'good' });
+  }
+  if (Math.abs(trustScore) >= 0.4) {
+    factors.push({ label: `監督信頼度 (${trust})`, value: fmtPts(trustScore), tone: trustScore > 0 ? 'good' : 'bad' });
+  }
+  const stanceLabelMap = { form_care: '不振・疲労ケア', hot_hand: '好調控え抜擢', youth_test: '若手テスト' };
+  factors.push({
+    label: `スタンス相性 (${stanceLabelMap[stance] || stance})`,
+    value: fmtPts(stanceBonus),
+    tone: stanceBonus >= 0 ? 'good' : 'warn'
+  });
 
   let reasonText = '';
   let summaryText = '';
@@ -36422,7 +36475,23 @@ function evaluateManagerLineupProposal(club, outP, inP, context = {}) {
     }
   }
 
-  return { decision, score, hasFit, slotPos, likelihoodLabel, likelihoodTone, summaryText, reasonText };
+  return {
+    decision,
+    score,
+    scorePct,
+    hasFit,
+    slotPos,
+    likelihoodLabel,
+    outcomeLabel,
+    likelihoodTone,
+    summaryText,
+    reasonText,
+    factors,
+    stanceBonuses,
+    outEff,
+    inEff,
+    ovrDelta
+  };
 }
 
 function registerTrackedLineupProposal(club, outP, inP, opts = {}) {
@@ -36573,16 +36642,36 @@ function evaluateManagerTacticalProposal(club, targetFormation, targetTactic, co
 
   const formChanged = nextForm !== curForm;
   const tacChanged = nextTac !== curTac;
+  const curFitScore = estimateFormationSquadFitScore(club, curForm);
+  const nextFitScore = estimateFormationSquadFitScore(club, nextForm);
+  const fitDiff = nextFitScore - curFitScore;
+  const recentForm = Array.isArray(club && club.recentForm) ? club.recentForm.slice(-4) : [];
+  const recentLosses = recentForm.filter(r => r === 'L').length;
+  const recentWins = recentForm.filter(r => r === 'W').length;
+
+  const stanceBonuses = {
+    match_plan: (formChanged !== tacChanged) ? 0.5 : 0,
+    squad_fit: (formChanged && fitDiff >= 1.0) ? 0.6 : 0,
+    change_flow: (recentLosses >= 2) ? 0.6 : 0
+  };
+
   if (!formChanged && !tacChanged) {
     return {
       decision: 'noop',
       score: 0,
+      scorePct: 50,
       formChanged: false,
       tacChanged: false,
+      curFitScore,
+      nextFitScore,
+      fitDiff: 0,
       likelihoodTone: 'mid',
       likelihoodLabel: '変更なし',
-      summaryText: '現在の布陣・戦術と同一です',
-      reasonText: '現在の布陣・戦術から変更がありません。'
+      outcomeLabel: '変更なし',
+      summaryText: '陣形または戦術を1つ以上変更すると判定されます',
+      reasonText: '現在の布陣・戦術から変更がありません。',
+      factors: [],
+      stanceBonuses
     };
   }
 
@@ -36591,38 +36680,38 @@ function evaluateManagerTacticalProposal(club, targetFormation, targetTactic, co
   const formMatchesPref = nextForm === prefForm;
   const tacMatchesPref = nextTac === prefTac;
   const trust = mgr ? (mgr.trust ?? 75) : 75;
-  const recentForm = Array.isArray(club && club.recentForm) ? club.recentForm.slice(-4) : [];
-  const recentLosses = recentForm.filter(r => r === 'L').length;
-  const recentWins = recentForm.filter(r => r === 'W').length;
-
-  const curFitScore = estimateFormationSquadFitScore(club, curForm);
-  const nextFitScore = estimateFormationSquadFitScore(club, nextForm);
-  const fitDiff = nextFitScore - curFitScore;
 
   let score = 0;
   const positives = [];
   const negatives = [];
+  const factors = [];
+  const fmtPts = (n) => `${n >= 0 ? '+' : ''}${n.toFixed(1)}`;
 
   if (formMatchesPref && tacMatchesPref) {
     score += 3.5;
     positives.push('監督自身の得意哲学への回帰');
+    factors.push({ label: '監督の得意哲学と完全一致', value: '+3.5', tone: 'good' });
   } else {
     if (formChanged) {
       if (formMatchesPref) {
         score += 1.6;
         positives.push(`得意陣形(${prefForm})への一致`);
+        factors.push({ label: `得意陣形 (${prefForm}) と一致`, value: '+1.6', tone: 'good' });
       } else {
         score -= 1.0;
         negatives.push(`得意陣形(${prefForm})と異なる布陣`);
+        factors.push({ label: `得意陣形 (${prefForm}) と不一致`, value: '-1.0', tone: 'bad' });
       }
     }
     if (tacChanged) {
       if (tacMatchesPref) {
         score += 1.6;
         positives.push(`得意戦術(${getManagerTacticLabel(prefTac)})への一致`);
+        factors.push({ label: `得意戦術 (${getManagerTacticLabel(prefTac)}) と一致`, value: '+1.6', tone: 'good' });
       } else {
         score -= 1.2;
         negatives.push(`得意戦術(${getManagerTacticLabel(prefTac)})と異なる方針`);
+        factors.push({ label: `得意戦術 (${getManagerTacticLabel(prefTac)}) と不一致`, value: '-1.2', tone: 'bad' });
       }
     }
   }
@@ -36631,30 +36720,39 @@ function evaluateManagerTacticalProposal(club, targetFormation, targetTactic, co
   if (trust >= 80) {
     score += 1.2;
     positives.push('高い信頼関係');
+    factors.push({ label: `監督信頼度 (${trust})`, value: '+1.2', tone: 'good' });
   } else if (trust >= 60) {
     score += 0.4;
+    factors.push({ label: `監督信頼度 (${trust})`, value: '+0.4', tone: 'good' });
   } else if (trust < 40) {
     score -= 1.4;
     negatives.push('フロントへの不信感');
+    factors.push({ label: `監督信頼度 (${trust})`, value: '-1.4', tone: 'bad' });
   }
 
   // 直近のチーム状況とスタンスの噛み合い
   if (recentLosses >= 2) {
-    score += stance === 'change_flow' ? 1.5 : 0.9;
+    const val = stance === 'change_flow' ? 1.5 : 0.9;
+    score += val;
     positives.push('直近の不振打開の必要性');
+    factors.push({ label: `直近${recentLosses}敗 (打開の必要性)`, value: fmtPts(val), tone: 'good' });
   } else if (recentWins >= 3 && !(formMatchesPref && tacMatchesPref)) {
     score -= 1.0;
     negatives.push('好調な現行システムを崩すリスク');
+    factors.push({ label: `直近${recentWins}勝 (現行維持志向)`, value: '-1.0', tone: 'bad' });
   }
 
   // スカッド適性比較
   if (formChanged) {
     if (fitDiff >= 1.0) {
-      score += stance === 'squad_fit' ? 1.5 : 0.9;
+      const val = stance === 'squad_fit' ? 1.5 : 0.9;
+      score += val;
       positives.push('現有戦力のポジション適性向上');
+      factors.push({ label: `スカッド適性 (+${fitDiff.toFixed(1)})`, value: fmtPts(val), tone: 'good' });
     } else if (fitDiff <= -1.5) {
       score -= 1.3;
       negatives.push('現有スカッドとのポジション適性低下');
+      factors.push({ label: `スカッド適性 (${fitDiff.toFixed(1)})`, value: '-1.3', tone: 'bad' });
     }
   }
 
@@ -36662,30 +36760,37 @@ function evaluateManagerTacticalProposal(club, targetFormation, targetTactic, co
   if (stance === 'match_plan' && (!formChanged || !tacChanged)) {
     score += 0.5;
     positives.push('次戦ピンポイントの戦術修正');
+    factors.push({ label: '単一変更 (対戦相手対策)', value: '+0.5', tone: 'good' });
   }
 
   // 監督の専門性補正
   const spec = (mgr && mgr.specialty) || '';
   if (spec.includes('戦術') || spec.includes('バランス')) {
     score += 0.5;
+    factors.push({ label: `監督特性 (${spec})`, value: '+0.5', tone: 'good' });
   }
+
+  const scorePct = Math.max(4, Math.min(96, Math.round(((score + 4) / 8) * 100)));
 
   let decision = 'reject';
   let likelihoodTone = 'low';
   let likelihoodLabel = '低（反発の恐れ）';
+  let outcomeLabel = '反発リスク';
   if (score >= 1.2) {
     decision = 'approve';
     likelihoodTone = 'high';
     likelihoodLabel = '高（承認見込み）';
+    outcomeLabel = '承認見込み';
   } else if (score >= -0.8) {
     decision = 'conditional';
     likelihoodTone = 'mid';
     likelihoodLabel = '中（次戦1試合テスト見込み）';
+    outcomeLabel = '1試合テスト見込み';
   }
 
   const summaryText = positives.length > 0 && negatives.length > 0
-    ? `${positives[0]}が追い風だが、${negatives[0]}が懸念点。`
-    : (positives.length > 0 ? `${positives.join('・')}により納得しやすい提案。` : `${negatives.join('・')}のため慎重判断の見込み。`);
+    ? `${positives[0]}が追い風だが、${negatives[0]}が懸念点`
+    : (positives.length > 0 ? `${positives.join('・')}` : `${negatives.join('・')}`);
 
   const reasonText = decision === 'approve'
     ? (positives[0] ? `${positives[0]}を踏まえると合理的な判断です。` : 'チームの現状に噛み合う調整です。')
@@ -36696,19 +36801,332 @@ function evaluateManagerTacticalProposal(club, targetFormation, targetTactic, co
   return {
     decision,
     score,
+    scorePct,
     formChanged,
     tacChanged,
     formMatchesPref,
     tacMatchesPref,
+    curFitScore,
+    nextFitScore,
+    fitDiff,
     likelihoodTone,
     likelihoodLabel,
+    outcomeLabel,
     summaryText,
-    reasonText
+    reasonText,
+    factors,
+    stanceBonuses
   };
+}
+
+let activeGmLineupPickerSide = null;
+
+function gmPropEsc(val) {
+  if (typeof escapeCommHtml === 'function') return escapeCommHtml(String(val ?? ''));
+  return String(val ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+function gmPropOvrClass(ovr) {
+  return typeof getOvrTextClass === 'function' ? getOvrTextClass(ovr) : '';
+}
+
+function gmPropRatingClass(val) {
+  if (val === null || val === undefined || Number.isNaN(Number(val))) return 'gm-prop-tone-mute';
+  if (typeof getRatingTierInfo === 'function') return getRatingTierInfo(Number(val)).textClass;
+  const n = Number(val);
+  if (n >= 7.0) return 'gm-prop-tone-good';
+  if (n < 6.0) return 'gm-prop-tone-bad';
+  return '';
+}
+
+function gmPropFormArrowHtml(player, opts = {}) {
+  if (typeof formatFormArrowHtml === 'function') return formatFormArrowHtml(player, opts);
+  const v = typeof getPlayerFormValue === 'function' ? getPlayerFormValue(player) : 50;
+  return v >= 62 ? '↗' : (v >= 39 ? '→' : '↘');
+}
+
+function gmPropPosLine(pos) {
+  const p = String(pos || '').toUpperCase();
+  if (p === 'GK') return 'GK';
+  if (['CB', 'LB', 'RB', 'LWB', 'RWB', 'SB'].includes(p)) return 'DF';
+  if (['LW', 'RW', 'WG', 'CF', 'ST'].includes(p)) return 'FW';
+  return 'MF';
+}
+
+function renderGmProposalHeaderAndManager(club) {
+  const used = Number((gameState && gameState.gmLineupProposalMatchCount) || 0);
+  const rem = Math.max(0, 2 - used);
+  const quotaEl = document.getElementById('gm-prop-quota-label');
+  const barsEl = document.getElementById('gm-prop-quota-bars');
+  if (quotaEl) quotaEl.textContent = `残り ${rem}/2`;
+  if (barsEl) {
+    barsEl.innerHTML = [0, 1].map(i => `<span class="gm-prop-quota-bar${i < rem ? ' is-filled' : ''}"></span>`).join('');
+  }
+
+  const stripEl = document.getElementById('gm-prop-manager-strip');
+  if (!stripEl || !club || !club.manager) return;
+  const mgr = club.manager;
+  const trust = typeof mgr.trust === 'number' ? mgr.trust : 75;
+  const trustTone = trust >= 75 ? 'gm-prop-tone-good' : (trust >= 50 ? 'gm-prop-tone-warn' : 'gm-prop-tone-bad');
+  const prefForm = mgr.preferredFormation || (club.formation || '4-3-3');
+  const prefTacLabel = typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(mgr.preferredTactic || club.tactic) : (mgr.preferredTactic || '-');
+  const mgrAvatar = typeof getManagerAvatarHtml === 'function' ? getManagerAvatarHtml(mgr, 'gm-prop-mgr-avatar', 40) : '';
+  const recentForm = Array.isArray(club.recentForm) ? club.recentForm.slice(-5) : [];
+  const formHtml = recentForm.length > 0
+    ? recentForm.map(r => {
+      const ch = r === 'W' ? 'W' : (r === 'L' ? 'L' : 'D');
+      return `<span class="gm-prop-res-${ch}">${ch}</span>`;
+    }).join('')
+    : '<span class="gm-prop-res-D">-</span>';
+
+  stripEl.innerHTML = `
+    <div class="gm-prop-mgr-left">
+      ${mgrAvatar}
+      <div class="gm-prop-mgr-info">
+        <div class="gm-prop-mgr-name-row">
+          <span class="gm-prop-mgr-name">${gmPropEsc(mgr.name)}</span>
+          <span class="gm-prop-mgr-trust mono ${trustTone}">信頼 ${trust}</span>
+        </div>
+        <div class="gm-prop-mgr-pref">得意 ${gmPropEsc(prefForm)} · ${gmPropEsc(prefTacLabel)}</div>
+      </div>
+    </div>
+    <div class="gm-prop-mgr-right">
+      <div class="gm-prop-form-dots mono">${formHtml}</div>
+      <div class="gm-prop-mgr-right-label">直近戦績</div>
+    </div>
+  `;
+  if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(stripEl);
+}
+
+function renderGmProposalFactors(containerId, factors) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  if (!Array.isArray(factors) || factors.length === 0) {
+    el.innerHTML = '<div class="gm-prop-factor-row"><span class="gm-prop-factor-label gm-prop-tone-mute">変更項目を選択すると判定要素が表示されます</span></div>';
+    return;
+  }
+  el.innerHTML = factors.map(f => {
+    const toneClass = f.tone === 'good' ? 'is-good' : (f.tone === 'bad' ? 'is-bad' : (f.tone === 'warn' ? 'is-warn' : ''));
+    const valTone = f.tone === 'good' ? 'gm-prop-tone-good' : (f.tone === 'bad' ? 'gm-prop-tone-bad' : (f.tone === 'warn' ? 'gm-prop-tone-warn' : 'gm-prop-tone-mute'));
+    return `
+      <div class="gm-prop-factor-row ${toneClass}">
+        <span class="gm-prop-factor-label">${gmPropEsc(f.label)}</span>
+        <span class="gm-prop-factor-val mono ${valTone}">${gmPropEsc(f.value)}</span>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderGmProposalLikelihoodFooter(evalRes, rem, mode) {
+  const likeEl = document.getElementById('gm-prop-likelihood-box');
+  const submitBtn = document.getElementById('btn-submit-gm-lineup-proposal');
+  if (likeEl && evalRes) {
+    const tone = evalRes.likelihoodTone || 'mid';
+    const pct = typeof evalRes.scorePct === 'number' ? evalRes.scorePct : 50;
+    const title = evalRes.outcomeLabel || evalRes.likelihoodLabel || '-';
+    likeEl.className = `gm-prop-likelihood-row tone-${tone}`;
+    likeEl.innerHTML = `
+      <div class="gm-prop-like-top">
+        <span class="gm-prop-like-title">${gmPropEsc(title)}</span>
+        <div class="gm-prop-like-meter" aria-hidden="true">
+          <div class="gm-prop-like-meter-fill" style="width:${pct}%;"></div>
+        </div>
+      </div>
+      <div class="gm-prop-like-reason">${gmPropEsc(evalRes.summaryText || '')}</div>
+    `;
+  }
+  if (submitBtn) {
+    if (rem <= 0) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = '次戦の提案枠を使用済み';
+    } else if (mode === 'tactics' && evalRes && evalRes.decision === 'noop') {
+      submitBtn.disabled = true;
+      submitBtn.textContent = '陣形か戦術を変更してください';
+    } else {
+      submitBtn.disabled = false;
+      submitBtn.textContent = mode === 'tactics' ? 'この戦術変更を提案する' : 'この起用を提案する';
+    }
+  }
+}
+
+function buildGmLineupHeroPreviewHtml(player, slotPos, club) {
+  if (!player) return '<span class="gm-prop-tone-mute">未選択</span>';
+  const perf = getPlayerRecentPerfSummary(player);
+  const ovr = getPlayerOverallRating(player);
+  const fit = typeof getPositionFitInfo === 'function' ? getPositionFitInfo(player, slotPos) : { type: 'main' };
+  const fitShort = fit.type === 'main' ? '適' : (fit.type === 'sub' ? 'サブ' : '外');
+  const fitTone = fit.type === 'main' ? 'gm-prop-tone-good' : (fit.type === 'sub' ? 'gm-prop-tone-warn' : 'gm-prop-tone-bad');
+  const pos = player.assignedPos || player.pos || slotPos;
+  const ratingVal = perf.recentAvg !== null ? perf.recentAvg : perf.seasonAvg;
+  const ratingTxt = ratingVal !== null ? ratingVal.toFixed(1) : '-';
+  const fat = player.fatigue || 0;
+  const fatTone = fat >= 60 ? 'gm-prop-tone-bad' : (fat >= 45 ? 'gm-prop-tone-warn' : '');
+  const avatarHtml = typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(player, club, 'gm-prop-player-avatar', 40) : '';
+  return `
+    <div class="gm-prop-player-top">
+      ${avatarHtml}
+      <div class="gm-prop-player-id">
+        <div class="gm-prop-player-name">${gmPropEsc(player.name)}</div>
+        <div class="gm-prop-player-sub">
+          <span class="pos-inline pos-${gmPropEsc(pos)}">${gmPropEsc(pos)}</span>
+          <span class="${gmPropOvrClass(ovr)} mono">${ovr}</span>
+          <span class="${fitTone}">${fitShort}</span>
+        </div>
+      </div>
+    </div>
+    <div class="gm-prop-player-metrics mono">
+      <span>評 <b class="${gmPropRatingClass(ratingVal)}">${ratingTxt}</b></span>
+      <span>調 ${gmPropFormArrowHtml(player, { compact: true })}</span>
+      <span class="${fatTone}">疲 ${fat}</span>
+    </div>
+  `;
+}
+
+function closeGmLineupPicker() {
+  activeGmLineupPickerSide = null;
+  const drawer = document.getElementById('gm-prop-picker-drawer');
+  const outTrig = document.getElementById('gm-prop-out-trigger');
+  const inTrig = document.getElementById('gm-prop-in-trigger');
+  if (drawer) drawer.classList.add('hidden');
+  if (outTrig) {
+    outTrig.classList.remove('is-picker-open');
+    outTrig.setAttribute('aria-expanded', 'false');
+  }
+  if (inTrig) {
+    inTrig.classList.remove('is-picker-open');
+    inTrig.setAttribute('aria-expanded', 'false');
+  }
+}
+
+function renderGmLineupPickerList(side) {
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  const drawer = document.getElementById('gm-prop-picker-drawer');
+  const titleEl = document.getElementById('gm-prop-picker-title');
+  const listEl = document.getElementById('gm-prop-picker-list');
+  const outSel = document.getElementById('gm-prop-out-select');
+  const inSel = document.getElementById('gm-prop-in-select');
+  if (!club || !drawer || !listEl || !outSel || !inSel) return;
+
+  const active = (club.players || []).filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+  const outP = active.find(p => p.id === outSel.value) || null;
+  const slotPos = outP ? (outP.assignedPos || outP.pos) : 'CM';
+
+  const isOut = side === 'out';
+  const rows = isOut
+    ? active.filter(p => p.isStarter).sort((a, b) => (a.slotIndex || 0) - (b.slotIndex || 0))
+    : active.filter(p => !p.isStarter && (p.injuryDays || 0) === 0 && (p.injuryWeeks || 0) === 0 && !p.onIntlDuty)
+      .sort((a, b) => {
+        const fitA = hasUsablePositionFit(a, slotPos) ? 1 : 0;
+        const fitB = hasUsablePositionFit(b, slotPos) ? 1 : 0;
+        if (fitA !== fitB) return fitB - fitA;
+        return getPlayerOverallRating(b) - getPlayerOverallRating(a);
+      });
+
+  const selectedId = isOut ? outSel.value : inSel.value;
+  if (titleEl) {
+    titleEl.textContent = isOut ? '外す先発を選択' : `${slotPos} に入る控えを選択`;
+  }
+
+  listEl.innerHTML = rows.map(p => {
+    const perf = getPlayerRecentPerfSummary(p);
+    const ovr = getPlayerOverallRating(p);
+    const pos = isOut ? (p.assignedPos || p.pos) : p.pos;
+    const fit = isOut ? { type: 'main' } : (typeof getPositionFitInfo === 'function' ? getPositionFitInfo(p, slotPos) : { type: 'main' });
+    const fitTxt = isOut ? `先発 ${p.assignedPos || p.pos}` : (fit.type === 'main' ? '本適性' : (fit.type === 'sub' ? 'サブ適性' : '適性外'));
+    const fitTone = fit.type === 'main' ? 'gm-prop-tone-good' : (fit.type === 'sub' ? 'gm-prop-tone-warn' : 'gm-prop-tone-bad');
+    const ratingVal = perf.recentAvg !== null ? perf.recentAvg : perf.seasonAvg;
+    const ratingTxt = ratingVal !== null ? ratingVal.toFixed(1) : '-';
+    const fat = p.fatigue || 0;
+    const fatTone = fat >= 60 ? 'gm-prop-tone-bad' : (fat >= 45 ? 'gm-prop-tone-warn' : '');
+    const selectedClass = p.id === selectedId ? ' is-selected' : '';
+    const unfitClass = (!isOut && fit.type === 'out') ? ' is-unfit' : '';
+    const slumpMark = perf.isConsecutiveSlump ? '<span class="gm-prop-tone-bad">不振</span>' : '';
+    const avatarHtml = typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(p, club, 'gm-prop-picker-avatar', 36) : '';
+    return `
+      <button type="button" class="gm-prop-picker-row${selectedClass}${unfitClass}" data-pick-side="${side}" data-pick-id="${gmPropEsc(p.id)}">
+        ${avatarHtml}
+        <div class="gm-prop-picker-info">
+          <div class="gm-prop-picker-name-line">
+            <span class="pos-inline pos-${gmPropEsc(pos)}">${gmPropEsc(pos)}</span>
+            <span class="gm-prop-picker-name">${gmPropEsc(p.name)}</span>
+            ${slumpMark}
+          </div>
+          <div class="gm-prop-picker-sub mono">
+            <span>${p.age || '-'}歳</span>
+            <span>評 <b class="${gmPropRatingClass(ratingVal)}">${ratingTxt}</b></span>
+            <span>調 ${gmPropFormArrowHtml(p, { compact: true })}</span>
+            <span class="${fatTone}">疲 ${fat}</span>
+          </div>
+        </div>
+        <div class="gm-prop-picker-ovr">
+          <span class="gm-prop-picker-ovr-num ${gmPropOvrClass(ovr)} mono">${ovr}</span>
+          <span class="gm-prop-picker-fit ${isOut ? 'gm-prop-tone-mute' : fitTone}">${fitTxt}</span>
+        </div>
+      </button>
+    `;
+  }).join('');
+
+  listEl.querySelectorAll('.gm-prop-picker-row').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const pid = btn.dataset.pickId;
+      if (!pid) return;
+      if (btn.dataset.pickSide === 'out') {
+        outSel.value = pid;
+        closeGmLineupPicker();
+        renderGmLineupProposalPreview(true);
+      } else {
+        inSel.value = pid;
+        closeGmLineupPicker();
+        renderGmLineupProposalPreview(false);
+      }
+    });
+  });
+
+  if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(listEl);
+}
+
+function toggleGmLineupPicker(side) {
+  if (activeGmLineupPickerSide === side) {
+    closeGmLineupPicker();
+    return;
+  }
+  activeGmLineupPickerSide = side;
+  const drawer = document.getElementById('gm-prop-picker-drawer');
+  const outTrig = document.getElementById('gm-prop-out-trigger');
+  const inTrig = document.getElementById('gm-prop-in-trigger');
+  if (outTrig) {
+    outTrig.classList.toggle('is-picker-open', side === 'out');
+    outTrig.setAttribute('aria-expanded', side === 'out' ? 'true' : 'false');
+  }
+  if (inTrig) {
+    inTrig.classList.toggle('is-picker-open', side === 'in');
+    inTrig.setAttribute('aria-expanded', side === 'in' ? 'true' : 'false');
+  }
+  renderGmLineupPickerList(side);
+  if (drawer) drawer.classList.remove('hidden');
+}
+
+function renderGmMiniPitchCardHtml(roleLabel, formationKey, isChanged) {
+  const def = typeof FORMATIONS !== 'undefined' ? FORMATIONS[formationKey] : null;
+  const slots = def && Array.isArray(def.slots) ? def.slots : [];
+  const dots = slots.map(sl => {
+    const line = gmPropPosLine(sl.pos);
+    return `<span class="gm-prop-pitch-dot line-${line}" style="left:${sl.x}%;top:${sl.y}%;" title="${gmPropEsc(sl.label || sl.pos)}"></span>`;
+  }).join('');
+  return `
+    <div class="gm-prop-pitch-card${isChanged ? ' is-changed' : ''}">
+      <div class="gm-prop-pitch-head">
+        <span class="gm-prop-pitch-role">${gmPropEsc(roleLabel)}</span>
+        <span class="gm-prop-pitch-form mono">${gmPropEsc(formationKey)}</span>
+      </div>
+      <div class="gm-prop-mini-pitch" aria-hidden="true">${dots}</div>
+    </div>
+  `;
 }
 
 function switchGmProposalMode(mode) {
   activeGmProposalMode = mode === 'tactics' ? 'tactics' : 'lineup';
+  closeGmLineupPicker();
   const lineupTab = document.getElementById('gm-prop-tab-lineup');
   const tacticsTab = document.getElementById('gm-prop-tab-tactics');
   const lineupPanel = document.getElementById('gm-prop-panel-lineup');
@@ -36724,6 +37142,9 @@ function switchGmProposalMode(mode) {
   }
   if (lineupPanel) lineupPanel.classList.toggle('hidden', activeGmProposalMode !== 'lineup');
   if (tacticsPanel) tacticsPanel.classList.toggle('hidden', activeGmProposalMode !== 'tactics');
+
+  const scrollBody = document.getElementById('gm-prop-scroll-body');
+  if (scrollBody) scrollBody.scrollTop = 0;
 
   if (activeGmProposalMode === 'tactics') {
     renderGmTacticalProposalPreview();
@@ -36751,6 +37172,13 @@ function bindGmLineupProposalModalEvents() {
       });
     });
   }
+
+  const outTrig = document.getElementById('gm-prop-out-trigger');
+  const inTrig = document.getElementById('gm-prop-in-trigger');
+  const pickerClose = document.getElementById('gm-prop-picker-close');
+  if (outTrig) outTrig.addEventListener('click', () => toggleGmLineupPicker('out'));
+  if (inTrig) inTrig.addEventListener('click', () => toggleGmLineupPicker('in'));
+  if (pickerClose) pickerClose.addEventListener('click', closeGmLineupPicker);
 
   const outSel = document.getElementById('gm-prop-out-select');
   const inSel = document.getElementById('gm-prop-in-select');
@@ -36801,6 +37229,7 @@ function bindGmLineupProposalModalEvents() {
 }
 
 function closeGmLineupProposalModal() {
+  closeGmLineupPicker();
   const modal = document.getElementById('gm-lineup-proposal-modal');
   if (modal) modal.classList.add('hidden');
   if (typeof setBodyModalLock === 'function') setBodyModalLock(false);
@@ -36842,7 +37271,11 @@ function openGmLineupProposalModal(initialMode = 'lineup') {
     const pf = getPlayerRecentPerfSummary(s);
     return (pf.recentAvg !== null && pf.recentAvg < 6.25) || (s.fatigue || 0) >= 50;
   });
-  if (slumpStarter) outSel.value = slumpStarter.id;
+  if (slumpStarter) {
+    outSel.value = slumpStarter.id;
+  } else if (starters[0]) {
+    outSel.value = starters[0].id;
+  }
 
   // 戦術・フォーメーションセレクトの初期化
   const mgr = club.manager;
@@ -36900,15 +37333,16 @@ function renderGmTacticalProposalPreview() {
   const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
   const formSel = document.getElementById('gm-prop-formation-select');
   const tacSel = document.getElementById('gm-prop-tactic-select');
-  const quotaEl = document.getElementById('gm-prop-quota-label');
-  const compareEl = document.getElementById('gm-prop-compare-box');
-  const likeEl = document.getElementById('gm-prop-likelihood-box');
-  const submitBtn = document.getElementById('btn-submit-gm-lineup-proposal');
-  if (!club || !formSel || !tacSel || !compareEl || !likeEl) return;
+  const compareEl = document.getElementById('gm-prop-tactics-compare-box');
+  const pitchCompareEl = document.getElementById('gm-prop-pitch-compare');
+  const formGridEl = document.getElementById('gm-prop-formation-grid');
+  const tacticListEl = document.getElementById('gm-prop-tactic-list');
+  if (!club || !formSel || !tacSel) return;
+
+  renderGmProposalHeaderAndManager(club);
 
   const used = Number((gameState && gameState.gmLineupProposalMatchCount) || 0);
   const rem = Math.max(0, 2 - used);
-  if (quotaEl) quotaEl.textContent = `次戦残り ${rem}/2`;
 
   const curForm = club.formation || '4-3-3';
   const curTac = normalizeTacticKey(club.tactic || 'possession');
@@ -36919,43 +37353,132 @@ function renderGmTacticalProposalPreview() {
   const nextTacLabel = typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(nextTac) : nextTac;
   const mgr = club.manager;
   const prefForm = mgr ? mgr.preferredFormation : '-';
+  const prefTac = mgr ? normalizeTacticKey(mgr.preferredTactic) : '';
   const prefTacLabel = mgr ? getManagerTacticLabel(mgr.preferredTactic) : '-';
 
-  const evalRes = evaluateManagerTacticalProposal(club, nextForm, nextTac, { stance: activeGmTacticProposalStance });
-  if (submitBtn) {
-    submitBtn.disabled = rem <= 0 || evalRes.decision === 'noop';
+  if (pitchCompareEl) {
+    pitchCompareEl.innerHTML = `
+      ${renderGmMiniPitchCardHtml('現在', curForm, false)}
+      <div class="gm-prop-swap-arrow" aria-hidden="true">→</div>
+      ${renderGmMiniPitchCardHtml('提案', nextForm, nextForm !== curForm)}
+    `;
   }
 
-  compareEl.innerHTML = `
-    <div class="gm-prop-compare-row">
-      <span class="gm-prop-compare-label">フォーメーション</span>
-      <div class="gm-prop-compare-vals mono">
-        <span class="gm-prop-val-out">${escapeCommHtml(curForm)}</span>
-        <span class="gm-prop-val-arrow">→</span>
-        <span class="gm-prop-val-in">${escapeCommHtml(nextForm)}</span>
-      </div>
-    </div>
-    <div class="gm-prop-compare-row">
-      <span class="gm-prop-compare-label">戦術スタイル</span>
-      <div class="gm-prop-compare-vals">
-        <span class="gm-prop-val-out">${escapeCommHtml(curTacLabel)}</span>
-        <span class="gm-prop-val-arrow">→</span>
-        <span class="gm-prop-val-in">${escapeCommHtml(nextTacLabel)}</span>
-      </div>
-    </div>
-    <div class="gm-prop-compare-row">
-      <span class="gm-prop-compare-label">監督の得意哲学</span>
-      <div class="gm-prop-compare-vals mono">
-        <span class="gm-prop-val-out">${escapeCommHtml(prefForm)} / ${escapeCommHtml(prefTacLabel)}</span>
-      </div>
-    </div>
-  `;
+  if (formGridEl && typeof FORMATIONS !== 'undefined') {
+    formGridEl.innerHTML = Object.keys(FORMATIONS).map(fKey => {
+      const marks = [];
+      if (fKey === curForm) marks.push('<span class="gm-prop-tag-cur">現</span>');
+      if (fKey === prefForm) marks.push('<span class="gm-prop-tag-pref">得</span>');
+      return `
+        <button type="button" class="gm-prop-form-chip${fKey === nextForm ? ' is-active' : ''}" data-form-key="${gmPropEsc(fKey)}">
+          <span class="gm-prop-form-chip-name mono">${gmPropEsc(fKey)}</span>
+          <span class="gm-prop-form-chip-tags">${marks.join(' ')}</span>
+        </button>
+      `;
+    }).join('');
+    formGridEl.querySelectorAll('.gm-prop-form-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.formKey) {
+          formSel.value = btn.dataset.formKey;
+          renderGmTacticalProposalPreview();
+        }
+      });
+    });
+  }
 
-  likeEl.className = `gm-prop-likelihood-row tone-${evalRes.likelihoodTone}`;
-  likeEl.innerHTML = `
-    <span class="gm-prop-like-title">監督の納得見込み：${evalRes.likelihoodLabel}</span>
-    <span class="gm-prop-like-reason">${escapeCommHtml(evalRes.summaryText)}</span>
-  `;
+  if (tacticListEl && typeof TACTICS_DEFINITIONS !== 'undefined') {
+    const order = Array.isArray(TACTICS_VIEWER_ORDER) ? TACTICS_VIEWER_ORDER : Object.keys(TACTICS_DEFINITIONS);
+    tacticListEl.innerHTML = order.filter(k => TACTICS_DEFINITIONS[k]).map(tKey => {
+      const def = TACTICS_DEFINITIONS[tKey];
+      const label = typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(tKey) : def.name;
+      const aim = def.aim || '';
+      const marks = [];
+      if (tKey === curTac) marks.push('<span class="gm-prop-tag-cur">現在</span>');
+      if (tKey === prefTac) marks.push('<span class="gm-prop-tag-pref">得意</span>');
+      return `
+        <button type="button" class="gm-prop-tactic-row${tKey === nextTac ? ' is-active' : ''}" data-tactic-key="${gmPropEsc(tKey)}">
+          <span class="gm-prop-tactic-main">
+            <span class="gm-prop-tactic-title">${gmPropEsc(label)}</span>
+            ${aim ? `<span class="gm-prop-tactic-aim">${gmPropEsc(aim)}</span>` : ''}
+          </span>
+          <span class="gm-prop-tactic-marks">${marks.join(' ')}</span>
+        </button>
+      `;
+    }).join('');
+    tacticListEl.querySelectorAll('.gm-prop-tactic-row').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.tacticKey) {
+          tacSel.value = btn.dataset.tacticKey;
+          renderGmTacticalProposalPreview();
+        }
+      });
+    });
+  }
+
+  const evalRes = evaluateManagerTacticalProposal(club, nextForm, nextTac, { stance: activeGmTacticProposalStance });
+
+  const tacStanceGroup = document.getElementById('gm-prop-tactic-stance-group');
+  if (tacStanceGroup && evalRes.stanceBonuses) {
+    tacStanceGroup.querySelectorAll('[data-tactic-stance-fit]').forEach(el => {
+      const k = el.dataset.tacticStanceFit;
+      const bonus = evalRes.stanceBonuses[k] || 0;
+      if (bonus > 0) {
+        el.textContent = `追い風 +${bonus.toFixed(1)}`;
+        el.className = 'gm-prop-stance-fit mono gm-prop-tone-good';
+      } else {
+        el.textContent = '標準';
+        el.className = 'gm-prop-stance-fit mono gm-prop-tone-mute';
+      }
+    });
+  }
+
+  if (compareEl) {
+    const formState = evalRes.formChanged ? (evalRes.formMatchesPref ? '得意一致' : '変更') : '維持';
+    const formStateTone = evalRes.formChanged ? (evalRes.formMatchesPref ? 'gm-prop-tone-good' : 'gm-prop-tone-warn') : 'gm-prop-tone-mute';
+    const tacState = evalRes.tacChanged ? (evalRes.tacMatchesPref ? '得意一致' : '変更') : '維持';
+    const tacStateTone = evalRes.tacChanged ? (evalRes.tacMatchesPref ? 'gm-prop-tone-good' : 'gm-prop-tone-warn') : 'gm-prop-tone-mute';
+    const fitDiff = typeof evalRes.fitDiff === 'number' ? evalRes.fitDiff : 0;
+    const fitDiffTxt = `${fitDiff > 0 ? '+' : ''}${fitDiff.toFixed(1)}`;
+    const fitDiffTone = fitDiff > 0.2 ? 'gm-prop-tone-good' : (fitDiff < -0.2 ? 'gm-prop-tone-bad' : 'gm-prop-tone-mute');
+    compareEl.innerHTML = `
+      <div class="gm-prop-compare-row">
+        <span class="gm-prop-compare-label">陣形</span>
+        <div class="gm-prop-compare-vals mono">
+          <span class="gm-prop-val-out">${gmPropEsc(curForm)}</span>
+          <span class="gm-prop-val-arrow">→</span>
+          <span class="gm-prop-val-in">${gmPropEsc(nextForm)}</span>
+        </div>
+        <span class="gm-prop-compare-delta ${formStateTone}">${formState}</span>
+      </div>
+      <div class="gm-prop-compare-row">
+        <span class="gm-prop-compare-label">戦術</span>
+        <div class="gm-prop-compare-vals">
+          <span class="gm-prop-val-out">${gmPropEsc(curTacLabel)}</span>
+          <span class="gm-prop-val-arrow">→</span>
+          <span class="gm-prop-val-in">${gmPropEsc(nextTacLabel)}</span>
+        </div>
+        <span class="gm-prop-compare-delta ${tacStateTone}">${tacState}</span>
+      </div>
+      <div class="gm-prop-compare-row">
+        <span class="gm-prop-compare-label">適性スコア</span>
+        <div class="gm-prop-compare-vals mono">
+          <span class="gm-prop-val-out">${(evalRes.curFitScore ?? 0).toFixed(1)}</span>
+          <span class="gm-prop-val-arrow">→</span>
+          <span class="gm-prop-val-in">${(evalRes.nextFitScore ?? 0).toFixed(1)}</span>
+        </div>
+        <span class="gm-prop-compare-delta mono ${fitDiffTone}">${fitDiffTxt}</span>
+      </div>
+      <div class="gm-prop-compare-row no-delta">
+        <span class="gm-prop-compare-label">監督得意</span>
+        <div class="gm-prop-compare-vals is-single mono">
+          <span class="gm-prop-val-out">${gmPropEsc(prefForm)} · ${gmPropEsc(prefTacLabel)}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  renderGmProposalFactors('gm-prop-tactics-factors', evalRes.factors);
+  renderGmProposalLikelihoodFooter(evalRes, rem, 'tactics');
 }
 
 function submitGmTacticalProposal(formationOverride = null, tacticOverride = null, stanceOverride = null) {
@@ -37055,16 +37578,15 @@ function renderGmLineupProposalPreview(refreshInOptions = false) {
   const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
   const outSel = document.getElementById('gm-prop-out-select');
   const inSel = document.getElementById('gm-prop-in-select');
-  const quotaEl = document.getElementById('gm-prop-quota-label');
   const compareEl = document.getElementById('gm-prop-compare-box');
-  const likeEl = document.getElementById('gm-prop-likelihood-box');
-  const submitBtn = document.getElementById('btn-submit-gm-lineup-proposal');
-  if (!club || !outSel || !inSel || !compareEl || !likeEl) return;
+  const outPreviewEl = document.getElementById('gm-prop-out-preview');
+  const inPreviewEl = document.getElementById('gm-prop-in-preview');
+  if (!club || !outSel || !inSel || !compareEl) return;
+
+  renderGmProposalHeaderAndManager(club);
 
   const used = Number((gameState && gameState.gmLineupProposalMatchCount) || 0);
   const rem = Math.max(0, 2 - used);
-  if (quotaEl) quotaEl.textContent = `次戦残り ${rem}/2`;
-  if (submitBtn) submitBtn.disabled = rem <= 0;
 
   const outP = (club.players || []).find(p => p && p.id === outSel.value);
   const slotPos = outP ? (outP.assignedPos || outP.pos) : 'CM';
@@ -37096,53 +37618,140 @@ function renderGmLineupProposalPreview(refreshInOptions = false) {
   const inP = (club.players || []).find(p => p && p.id === inSel.value);
   if (!outP || !inP) return;
 
+  if (outPreviewEl) outPreviewEl.innerHTML = buildGmLineupHeroPreviewHtml(outP, slotPos, club);
+  if (inPreviewEl) inPreviewEl.innerHTML = buildGmLineupHeroPreviewHtml(inP, slotPos, club);
+  if (typeof renderAvatarCanvases === 'function') {
+    if (outPreviewEl) renderAvatarCanvases(outPreviewEl);
+    if (inPreviewEl) renderAvatarCanvases(inPreviewEl);
+  }
+
   const outPerf = getPlayerRecentPerfSummary(outP);
   const inPerf = getPlayerRecentPerfSummary(inP);
   const outFit = getPositionFitInfo(outP, slotPos);
   const inFit = getPositionFitInfo(inP, slotPos);
+  const outOvr = getPlayerOverallRating(outP);
+  const inOvr = getPlayerOverallRating(inP);
+  const outEff = Math.round(outOvr * (outFit.factor || 1.0));
+  const inEff = Math.round(inOvr * (inFit.factor || 1.0));
+  const effDelta = inEff - outEff;
   const fitLabel = (f) => f.type === 'main' ? '本適性' : (f.type === 'sub' ? 'サブ適性' : '適性外');
+  const fitTone = (f) => f.type === 'main' ? 'gm-prop-tone-good' : (f.type === 'sub' ? 'gm-prop-tone-warn' : 'gm-prop-tone-bad');
+
+  const outRat = outPerf.recentAvg !== null ? outPerf.recentAvg : outPerf.seasonAvg;
+  const inRat = inPerf.recentAvg !== null ? inPerf.recentAvg : inPerf.seasonAvg;
+  const ratDelta = (outRat !== null && inRat !== null) ? (inRat - outRat) : null;
+  const formDelta = inPerf.form - outPerf.form;
+  const outFat = outP.fatigue || 0;
+  const inFat = inP.fatigue || 0;
+  const fatDelta = inFat - outFat;
+  const ageDelta = (inP.age || 0) - (outP.age || 0);
+
+  const fmtDiff = (v, digits = 0) => `${v > 0 ? '+' : ''}${v.toFixed(digits)}`;
+  const toneDiff = (v, invert = false) => {
+    const eff = invert ? -v : v;
+    if (eff > 0.05) return 'gm-prop-tone-good';
+    if (eff < -0.05) return 'gm-prop-tone-bad';
+    return 'gm-prop-tone-mute';
+  };
+
+  const fitDeltaInfo = (() => {
+    const rank = (f) => f.type === 'main' ? 2 : (f.type === 'sub' ? 1 : 0);
+    const d = rank(inFit) - rank(outFit);
+    if (d > 0) return { text: '上昇', cls: 'gm-prop-tone-good' };
+    if (d < 0) return { text: '低下', cls: 'gm-prop-tone-bad' };
+    return { text: '', cls: 'gm-prop-tone-mute' };
+  })();
+
+  const formDeltaInfo = (() => {
+    const rank = (lvl) => ({ top: 4, good: 3, normal: 2, poor: 1, slump: 0 }[lvl] ?? 2);
+    if (typeof getPlayerFormStatus === 'function') {
+      const d = rank(getPlayerFormStatus(inP).level) - rank(getPlayerFormStatus(outP).level);
+      if (d > 0) return { text: '上昇', cls: 'gm-prop-tone-good' };
+      if (d < 0) return { text: '低下', cls: 'gm-prop-tone-bad' };
+      return { text: '', cls: 'gm-prop-tone-mute' };
+    }
+    return { text: fmtDiff(formDelta), cls: toneDiff(formDelta) };
+  })();
 
   compareEl.innerHTML = `
     <div class="gm-prop-compare-row">
-      <span class="gm-prop-compare-label">対象選手</span>
-      <div class="gm-prop-compare-vals">
-        <span class="gm-prop-val-out">${escapeCommHtml(outP.name)}</span>
+      <span class="gm-prop-compare-label">実効OVR</span>
+      <div class="gm-prop-compare-vals mono">
+        <span class="gm-prop-val-out ${gmPropOvrClass(outEff)}">${outEff}</span>
         <span class="gm-prop-val-arrow">→</span>
-        <span class="gm-prop-val-in">${escapeCommHtml(inP.name)}</span>
+        <span class="gm-prop-val-in ${gmPropOvrClass(inEff)}">${inEff}</span>
       </div>
+      <span class="gm-prop-compare-delta mono ${toneDiff(effDelta)}">${fmtDiff(effDelta)}</span>
     </div>
     <div class="gm-prop-compare-row">
-      <span class="gm-prop-compare-label">総合 OVR</span>
-      <div class="gm-prop-compare-vals mono">
-        <span class="gm-prop-val-out">${getPlayerOverallRating(outP)} (${fitLabel(outFit)})</span>
+      <span class="gm-prop-compare-label">${gmPropEsc(slotPos)} 適性</span>
+      <div class="gm-prop-compare-vals">
+        <span class="gm-prop-val-out ${fitTone(outFit)}">${fitLabel(outFit)}</span>
         <span class="gm-prop-val-arrow">→</span>
-        <span class="gm-prop-val-in">${getPlayerOverallRating(inP)} (${fitLabel(inFit)})</span>
+        <span class="gm-prop-val-in ${fitTone(inFit)}">${fitLabel(inFit)}</span>
       </div>
+      <span class="gm-prop-compare-delta ${fitDeltaInfo.cls}">${fitDeltaInfo.text}</span>
     </div>
     <div class="gm-prop-compare-row">
       <span class="gm-prop-compare-label">直近評価</span>
       <div class="gm-prop-compare-vals mono">
-        <span class="gm-prop-val-out">${outPerf.recentAvg !== null ? outPerf.recentAvg.toFixed(2) : (outPerf.seasonAvg !== null ? outPerf.seasonAvg.toFixed(2) : '-')}</span>
+        <span class="gm-prop-val-out ${gmPropRatingClass(outRat)}">${outRat !== null ? outRat.toFixed(2) : '-'}</span>
         <span class="gm-prop-val-arrow">→</span>
-        <span class="gm-prop-val-in">${inPerf.recentAvg !== null ? inPerf.recentAvg.toFixed(2) : (inPerf.seasonAvg !== null ? inPerf.seasonAvg.toFixed(2) : '-')}</span>
+        <span class="gm-prop-val-in ${gmPropRatingClass(inRat)}">${inRat !== null ? inRat.toFixed(2) : '-'}</span>
       </div>
+      <span class="gm-prop-compare-delta mono ${ratDelta !== null ? toneDiff(ratDelta) : 'gm-prop-tone-mute'}">${ratDelta !== null ? fmtDiff(ratDelta, 2) : '-'}</span>
     </div>
     <div class="gm-prop-compare-row">
-      <span class="gm-prop-compare-label">調子 / 疲労</span>
-      <div class="gm-prop-compare-vals mono">
-        <span class="gm-prop-val-out">調子${outPerf.form} · 疲${outP.fatigue || 0}</span>
+      <span class="gm-prop-compare-label">調子</span>
+      <div class="gm-prop-compare-vals">
+        <span class="gm-prop-val-out">${gmPropFormArrowHtml(outP, { withLabel: true })}</span>
         <span class="gm-prop-val-arrow">→</span>
-        <span class="gm-prop-val-in">調子${inPerf.form} · 疲${inP.fatigue || 0}</span>
+        <span class="gm-prop-val-in">${gmPropFormArrowHtml(inP, { withLabel: true })}</span>
       </div>
+      <span class="gm-prop-compare-delta ${formDeltaInfo.cls}">${formDeltaInfo.text}</span>
+    </div>
+    <div class="gm-prop-compare-row">
+      <span class="gm-prop-compare-label">疲労</span>
+      <div class="gm-prop-compare-vals mono">
+        <span class="gm-prop-val-out ${outFat >= 60 ? 'gm-prop-tone-bad' : ''}">${outFat}</span>
+        <span class="gm-prop-val-arrow">→</span>
+        <span class="gm-prop-val-in ${inFat >= 60 ? 'gm-prop-tone-bad' : ''}">${inFat}</span>
+      </div>
+      <span class="gm-prop-compare-delta mono ${toneDiff(fatDelta, true)}">${fmtDiff(fatDelta)}</span>
+    </div>
+    <div class="gm-prop-compare-row">
+      <span class="gm-prop-compare-label">年齢</span>
+      <div class="gm-prop-compare-vals mono">
+        <span class="gm-prop-val-out">${outP.age || '-'}歳</span>
+        <span class="gm-prop-val-arrow">→</span>
+        <span class="gm-prop-val-in ${(inP.age || 99) <= 22 ? 'gm-prop-tone-good' : ''}">${inP.age || '-'}歳</span>
+      </div>
+      <span class="gm-prop-compare-delta mono gm-prop-tone-mute">${(inP.age || 99) <= 22 ? '若手' : fmtDiff(ageDelta)}</span>
     </div>
   `;
 
   const evalRes = evaluateManagerLineupProposal(club, outP, inP, { source: 'gm', stance: activeGmProposalStance });
-  likeEl.className = `gm-prop-likelihood-row tone-${evalRes.likelihoodTone}`;
-  likeEl.innerHTML = `
-    <span class="gm-prop-like-title">監督の納得見込み：${evalRes.likelihoodLabel}</span>
-    <span class="gm-prop-like-reason">${escapeCommHtml(evalRes.summaryText)}</span>
-  `;
+
+  const stanceGroup = document.getElementById('gm-prop-stance-group');
+  if (stanceGroup && evalRes.stanceBonuses) {
+    stanceGroup.querySelectorAll('[data-stance-fit]').forEach(el => {
+      const k = el.dataset.stanceFit;
+      const bonus = evalRes.stanceBonuses[k] || 0;
+      if (bonus > 0) {
+        el.textContent = `追い風 +${bonus.toFixed(1)}`;
+        el.className = 'gm-prop-stance-fit mono gm-prop-tone-good';
+      } else if (bonus < 0) {
+        el.textContent = `不利 ${bonus.toFixed(1)}`;
+        el.className = 'gm-prop-stance-fit mono gm-prop-tone-bad';
+      } else {
+        el.textContent = '標準';
+        el.className = 'gm-prop-stance-fit mono gm-prop-tone-mute';
+      }
+    });
+  }
+
+  renderGmProposalFactors('gm-prop-lineup-factors', evalRes.factors);
+  renderGmProposalLikelihoodFooter(evalRes, rem, 'lineup');
 }
 
 function submitGmLineupProposal(outIdOverride = null, inIdOverride = null, stanceOverride = null) {
