@@ -1653,7 +1653,7 @@ const Stadium3DViewer = (() => {
       const n = obj.name || '';
       if (/plinth/i.test(n)) hasBuiltInPlinth = true;
 
-      if ((isSeatMap || isMatchMode) && CUTAWAY_NODE_RE.test(n)) {
+      if ((isSeatMap || isMatchMode || isTrophyLift) && CUTAWAY_NODE_RE.test(n)) {
         obj.visible = false;
         cutawayHiddenCount++;
         return;
@@ -5036,18 +5036,26 @@ const Stadium3DViewer = (() => {
   function buildTrophyLiftRig(THREE, root, model, opts) {
     model.updateMatrixWorld(true);
     let pitchY = 0.18;
+    let pitchMinZ = -4.3;
+    let pitchMaxZ = 4.3;
     model.traverse((obj) => {
       if (obj.isMesh && /^Pitch_Turf$/i.test(obj.name || '')) {
         const bx = new THREE.Box3().setFromObject(obj);
-        if (!bx.isEmpty()) pitchY = bx.max.y;
+        if (!bx.isEmpty()) {
+          pitchY = bx.max.y;
+          pitchMinZ = bx.min.z;
+          pitchMaxZ = bx.max.z;
+        }
       }
     });
 
-    // 試合観戦モデルの身長(約0.43m)をトロフィーリフト用に2.3倍スケール(約0.99m)
-    const LIFT_SCALE = 2.3;
+    // 選手11人をバックスタンド前の芝の上へ寄せ、手前メインスタンドまでの空間を広く確保してスマホ縦画面でもカメラがスタンド外に出ないよう配置
+    const pitchSpanZ = Math.max(4.0, pitchMaxZ - pitchMinZ);
+    const rigZ = pitchMinZ + pitchSpanZ * 0.24;
+    const LIFT_SCALE = 1.25;
     const rigGroup = new THREE.Group();
     rigGroup.name = 'TrophyLiftRig';
-    rigGroup.position.set(0, pitchY, 0);
+    rigGroup.position.set(0, pitchY, rigZ);
     rigGroup.scale.setScalar(LIFT_SCALE);
 
     const kits = (opts && opts.kits) || {};
@@ -5109,15 +5117,15 @@ const Stadium3DViewer = (() => {
     const captainData = rawList[capIdx];
     const othersData = rawList.filter((_, i) => i !== capIdx);
 
-    // 隊形（ローカル座標・全幅約1.30m × LIFT_SCALE 2.3 ≈ 3.0m）：スマホ縦画面でも11人全員収まる2列タイト配置
+    // 隊形（ローカル座標・全幅約1.30m × LIFT_SCALE 1.25 ≈ 1.63m）：スマホ縦画面でも11人全員がピッチ内カメラに収まる集合隊形
     const formationSpots = [
       // 前列（キャプテン両脇）
-      [-0.27, 0.04], [0.27, 0.04],
-      [-0.53, -0.06], [0.53, -0.06],
+      [-0.23, 0.02], [0.23, 0.02],
+      [-0.45, -0.06], [0.45, -0.06],
       // 後列（隙間を埋めて6人）
-      [-0.14, -0.26], [0.14, -0.26],
-      [-0.40, -0.32], [0.40, -0.32],
-      [-0.64, -0.36], [0.64, -0.36]
+      [-0.12, -0.24], [0.12, -0.24],
+      [-0.35, -0.28], [0.35, -0.28],
+      [-0.56, -0.32], [0.56, -0.32]
     ];
 
     const addSquadPlayer = (idx, pData, x, z, isCaptain) => {
@@ -5215,6 +5223,9 @@ const Stadium3DViewer = (() => {
       confettiMesh,
       cfSeeds,
       pitchY,
+      pitchMinZ,
+      pitchMaxZ,
+      rigZ,
       scale: LIFT_SCALE,
       dummy
     };
@@ -5286,19 +5297,27 @@ const Stadium3DViewer = (() => {
     const extraSec = Math.max(0, (elapsedMs - dur) / 1000);
 
     if (activeMode === 'trophy_lift') {
-      // 完全真正面固定（11人全員の隊形・ユニフォーム柄・カップ挙上がPC横長/スマホ縦長とも収まる距離を自動算出）
+      // 完全真正面固定（バックスタンド前の選手11人をピッチ内の安全な距離から撮影し、スタンドや屋根・木へのめり込みを防ぐ）
       const basePy = trophyLiftRig ? trophyLiftRig.pitchY : 0.18;
+      const rigZ = trophyLiftRig ? trophyLiftRig.rigZ : -2.2;
+      const pitchMaxZ = trophyLiftRig ? trophyLiftRig.pitchMaxZ : 4.3;
+      const sc = trophyLiftRig ? trophyLiftRig.scale : 1.25;
       const aspect = (camera && camera.aspect > 0) ? camera.aspect : 1.0;
-      const halfW = 1.92;
+      const isPortrait = aspect < 0.78;
+      const phi = isPortrait ? 1.32 : 1.28;
+      const halfW = 0.88; // 11人集合隊形(±0.65 * 1.25)＋左右余白
       const tanHalfV = 0.3153; // tan(35deg / 2)
-      const fitDist = Math.min(9.6, Math.max(4.6, halfW / (tanHalfV * Math.max(0.48, aspect))));
+      const desiredDist = Math.max(2.6, halfW / (tanHalfV * Math.max(0.42, aspect)));
+      // カメラZ座標が必ずピッチ内（pitchMaxZ - 0.18）に収まる最大距離
+      const maxPitchDist = Math.max(2.4, (pitchMaxZ - 0.18 - rigZ) / Math.max(0.5, Math.sin(phi)));
+      const fitDist = Math.min(desiredDist, maxPitchDist);
       camTheta = 0;
-      camPhi = 1.24;
+      camPhi = phi;
       targetRadius = fitDist;
       camRadius = targetRadius;
       targetLookAtX = 0;
-      targetLookAtY = basePy + 0.66;
-      targetLookAtZ = -0.10;
+      targetLookAtY = basePy + 0.30 * sc;
+      targetLookAtZ = rigZ;
       camLookAtX = 0;
       camLookAtY = targetLookAtY;
       camLookAtZ = targetLookAtZ;
