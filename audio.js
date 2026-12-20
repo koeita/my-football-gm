@@ -66,11 +66,11 @@ const AUDIO_MANIFEST = {
     cooldownMs: 250
   },
 
-  // UI操作音（Kenney Interface Sounds / CC0 実音源・低めピッチ調整）
+  // UI操作音（Kenney Interface Sounds / CC0 実音源・低めピッチ・控えめ音量）
   ui_tap: {
     src: 'assets/audio/ui_tap.wav',
     channel: 'se',
-    gain: 0.48,
+    gain: 0.30,
     playbackRate: 0.65,
     cooldownMs: 60
   }

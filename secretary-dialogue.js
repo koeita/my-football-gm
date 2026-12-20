@@ -69,20 +69,21 @@ const SecretaryDialogue = (() => {
 
  case 'secretary_contract_renewal': {
         const season = ctx.season || 2;
+        const formatSeasonLabelText = (s) => (typeof formatSeasonSlash === 'function' ? formatSeasonSlash(s) : `${2025 + (Number(s) || 1)}/${String((2026 + (Number(s) || 1)) % 100).padStart(2, '0')}`);
  const jsonHit = tryPickJsonPages('secretary_contract_renewal', { secName, clubName, season }, sec);
         if (jsonHit) return jsonHit;
         return {
           pages: pickByTone(sec, {
             active: [
- `GM、いよいよ Season ${season} のスタートですね！本題に入る前に1つだけ、私との1年契約が満了を迎えています。`,
+ `GM、いよいよ ${formatSeasonLabelText(season)} のスタートですね！本題に入る前に1つだけ、私との1年契約が満了を迎えています。`,
  `今季も引き続き ${clubName} の担当秘書としてタッグを組んでいただけますか？別の秘書にお願いしたい場合も費用は一切かかりませんので、遠慮なくお選びくださいね！`
             ],
             calm: [
- `GM、Season ${season} の開始にあたり1点ご確認があります。私との1年契約が満了を迎えました。`,
+ `GM、${formatSeasonLabelText(season)} の開始にあたり1点ご確認があります。私との1年契約が満了を迎えました。`,
  `今季も引き続き担当秘書として契約を延長するか、別の秘書へ交代するかをご判断ください。なお、契約延長・交代ともに費用は発生しません。`
             ],
             polite: [
- `GM、Season ${season} の幕開けでございますね。開幕のご報告の前に、私との1年契約が満了を迎えましたことをお伝え申し上げます。`,
+ `GM、${formatSeasonLabelText(season)} の幕開けでございますね。開幕のご報告の前に、私との1年契約が満了を迎えましたことをお伝え申し上げます。`,
  `今季も引き続き ${clubName} の担当秘書としてお支えさせていただいてもよろしいでしょうか。新たな体制のために別の秘書をお選びいただくことも可能で、費用は一切発生いたしません。`
             ]
           })
@@ -92,6 +93,7 @@ const SecretaryDialogue = (() => {
  case 'club_opening': {
         const isFirst = Boolean(ctx.isFirstCareer);
         const season = ctx.season || 1;
+        const formatSeasonLabelText = (s) => (typeof formatSeasonSlash === 'function' ? formatSeasonSlash(s) : `${2025 + (Number(s) || 1)}/${String((2026 + (Number(s) || 1)) % 100).padStart(2, '0')}`);
  const mgrName = ctx.mgrName || '新監督';
  const wishPos = ctx.wishPosText || '戦力全体のバランス';
         const hasPendingSp = Boolean(ctx.hasPendingSponsors);
@@ -121,21 +123,21 @@ const SecretaryDialogue = (() => {
             active: [
               isFirst
  ? `GM、${mgrName}監督のもと新体制がスタートしましたね！7月1日より夏の移籍市場が解禁され、監督からは「${wishPos}」の補強リクエストが届いています。`
- : `GM、Season ${season} の開幕です！夏の移籍市場もオープンしています。${mgrName}監督の補強希望「${wishPos}」を軸にスカッドを強化していきましょう！`,
+ : `GM、${formatSeasonLabelText(season)} の開幕です！夏の移籍市場もオープンしています。${mgrName}監督の補強希望「${wishPos}」を軸にスカッドを強化していきましょう！`,
  `補強の際は現在資金だけでなく、今後の週給支払いを差し引いた「安全移籍予算」を意識するのがコツです。${spClause}`,
  `それと、開幕戦の前日までエンブレムと Home / Away ユニフォームを新しくデザインできますよ！新体制のスタートに合わせてお披露目するのも最高ですね！`
             ],
             calm: [
               isFirst
  ? `GM、${mgrName}監督との指導体制が発足しました。本日7月1日より夏の移籍市場が開幕しており、初期査定では「${wishPos}」の補強優先度が高い結果となっています。`
- : `GM、Season ${season} の基準日を迎えました。目標順位の達成に向け、${mgrName}監督が求める「${wishPos}」の補強精査をおすすめします。`,
+ : `GM、${formatSeasonLabelText(season)} の基準日を迎えました。目標順位の達成に向け、${mgrName}監督が求める「${wishPos}」の補強精査をおすすめします。`,
  `無理な移籍金や高騰した週給は3年累積収支のPSRを圧迫します。必ず安全移籍予算の範囲内で獲得をご検討ください。${hasPendingSp ? `${deadlineLabel} 締切の未契約スポンサーの締結も計画的に進めましょう。` : ''}`,
  `なお、リーグ開幕戦の前日まではクラブのエンブレムおよび Home / Away ユニフォームの改定が可能です。必要であればプレシーズン中にデザインを確定してください。`
             ],
             polite: [
               isFirst
  ? `GM、${mgrName}監督およびコーチ陣の選任が完了いたしました。本日より移籍市場も開いており、監督からは「${wishPos}」の補強要望が届いております。`
- : `GM、Season ${season} が開幕いたしました。移籍市場も同時に開いておりますので、まずは${mgrName}監督の補強希望「${wishPos}」をご確認くださいませ。`,
+ : `GM、${formatSeasonLabelText(season)} が開幕いたしました。移籍市場も同時に開いておりますので、まずは${mgrName}監督の補強希望「${wishPos}」をご確認くださいませ。`,
  `選手獲得の際は、シーズン中の給与支払いを確保した「安全移籍予算」を目安にされると経営が安定いたします。${p2PoliteSp}`,
  `なお、リーグ開幕戦の前日までクラブのエンブレムおよび Home / Away ユニフォームの新調が可能でございます。ぜひご検討くださいませ。`
             ]

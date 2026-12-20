@@ -3,6 +3,15 @@
 // 監督（ヘッドコーチ）采配一任UI ＆ 現場介入イベント制御
 // ==========================================================================
 
+/**
+ * シーズン番号（1始まり）を「2026/27」形式の年度表記へ変換
+ */
+function formatSeasonSlash(seasonNum = (typeof gameState !== 'undefined' && gameState ? gameState.season : 1)) {
+  const n = Math.max(1, parseInt(seasonNum, 10) || 1);
+  const baseYear = 2025 + n;
+  return `${baseYear}/${String((baseYear + 1) % 100).padStart(2, '0')}`;
+}
+
 
 /**
  * 監督への「采配一任（戦術同期＋毎試合疲労ローテーション）」同期処理
@@ -6005,7 +6014,7 @@ function showSecretaryAnnualContractModal(playerClub, mgr, seasonWish = null) {
         season: seasonNum,
         clubName: playerClub.name
       }, sec)
-    : { pages: [`GM、Season ${seasonNum} の開始にあたり、私との1年契約が満了を迎えました。今季も契約を延長するか、別の秘書をお選びください。費用は一切かかりません。`] };
+    : { pages: [`GM、${formatSeasonSlash(seasonNum)} の開始にあたり、私との1年契約が満了を迎えました。今季も契約を延長するか、別の秘書をお選びください。費用は一切かかりません。`] };
 
   const detailHtml = `
     <div class="gm-modal-flat-list">
@@ -6025,7 +6034,7 @@ function showSecretaryAnnualContractModal(playerClub, mgr, seasonWish = null) {
   `;
 
   showSecretaryModal({
-    topic: `Season ${seasonNum} 秘書契約更新`,
+    topic: `${formatSeasonSlash(seasonNum)} 秘書契約更新`,
     title: `${sec.name} 1年契約満了のご相談`,
     speechPages: renewDlg.pages,
     detailHtml,
@@ -6035,7 +6044,7 @@ function showSecretaryAnnualContractModal(playerClub, mgr, seasonWish = null) {
         className: 'btn btn-primary',
         onClick: () => {
           gameState.secretaryContractSeason = seasonNum;
-          addDailyLog(`【秘書契約更新】${sec.name}（${sec.roleLabel || '秘書'}）と Season ${seasonNum} の1年契約を延長しました（費用 ${getCurrencySymbol()}0）。`);
+          addDailyLog(`【秘書契約更新】${sec.name}（${sec.roleLabel || '秘書'}）と ${formatSeasonSlash(seasonNum)} の1年契約を延長しました（費用 ${getCurrencySymbol()}0）。`);
           if (typeof renderSecretaryBriefing === 'function') renderSecretaryBriefing();
           if (gameState.hasStartedOnce && typeof scheduleAutoSave === 'function') scheduleAutoSave(120);
           showSecretaryClubOpeningBriefing(playerClub, playerClub.manager, false, seasonWish);
@@ -6051,9 +6060,9 @@ function showSecretaryAnnualContractModal(playerClub, mgr, seasonWish = null) {
             onSelected: (nextSec) => {
               gameState.secretaryContractSeason = seasonNum;
               if (nextSec && nextSec.id === sec.id) {
-                addDailyLog(`【秘書契約更新】${nextSec.name}（${nextSec.roleLabel || '秘書'}）と Season ${seasonNum} の1年契約を延長しました（費用 ${getCurrencySymbol()}0）。`);
+                addDailyLog(`【秘書契約更新】${nextSec.name}（${nextSec.roleLabel || '秘書'}）と ${formatSeasonSlash(seasonNum)} の1年契約を延長しました（費用 ${getCurrencySymbol()}0）。`);
               } else if (nextSec) {
-                addDailyLog(`【秘書交代】Season ${seasonNum} より担当秘書を ${nextSec.name}（${nextSec.roleLabel || '秘書'}）へ交代しました（1年契約・費用 ${getCurrencySymbol()}0）。`);
+                addDailyLog(`【秘書交代】${formatSeasonSlash(seasonNum)} より担当秘書を ${nextSec.name}（${nextSec.roleLabel || '秘書'}）へ交代しました（1年契約・費用 ${getCurrencySymbol()}0）。`);
               }
               if (typeof renderSecretaryBriefing === 'function') renderSecretaryBriefing();
               if (gameState.hasStartedOnce && typeof scheduleAutoSave === 'function') scheduleAutoSave(120);
@@ -6080,10 +6089,10 @@ function showSecretaryClubOpeningBriefing(playerClub, mgr, isFirstCareer = false
   const wishPosText = (activeWish && Array.isArray(activeWish.positions) && activeWish.positions.length > 0)
     ? activeWish.positions.join('・')
     : '戦力全体のバランス';
-  const topic = isFirstCareer ? '指導体制発足・補強相談' : `Season ${gameState.season} 開幕報告`;
+  const topic = isFirstCareer ? '指導体制発足・補強相談' : `${formatSeasonSlash(gameState.season)} 開幕報告`;
   const title = isFirstCareer
     ? `${playerClub.name} 指導体制始動`
-    : `Season ${gameState.season} 新体制始動`;
+    : `${formatSeasonSlash(gameState.season)} 新体制始動`;
 
   const spWin = typeof getSponsorContractWindowInfo === 'function'
     ? getSponsorContractWindowInfo()
@@ -6103,7 +6112,7 @@ function showSecretaryClubOpeningBriefing(playerClub, mgr, isFirstCareer = false
     addInboxMessage({
       senderType: 'secretary',
       senderName: sec.name || 'C. Bennett',
-      title: `Season ${seasonNumForInbox} エンブレム・ユニフォーム変更のご案内`,
+      title: `${formatSeasonSlash(seasonNumForInbox)} エンブレム・ユニフォーム変更のご案内`,
       body: `新シーズンの開幕準備期間（リーグ開幕戦の前日まで）に限り、クラブのエンブレムおよび Home / Away ユニフォームのデザインを変更できます。変更せずにそのまま開幕へ進むことも可能です。`,
       actionType: 'open-club-identity',
       actionLabel: 'エンブレム・ユニフォーム設定',
@@ -6985,7 +6994,7 @@ function processSeasonEnd(isSkipped = false) {
       trophyType: leagueTrophyType,
       eyebrow: `${seasonDivLabel} リーグ優勝`,
       title: `${playerClub.name} リーグ制覇`,
-      subtitle: `${gameState.season}年目シーズン 第1位`,
+      subtitle: `${formatSeasonSlash(gameState.season)} シーズン 第1位`,
       club: playerClub,
       ...(typeof buildTrophyLiftPayload === 'function' ? buildTrophyLiftPayload(playerClub) : {}),
       confetti: true,
@@ -7259,7 +7268,7 @@ function processSeasonEnd(isSkipped = false) {
       : { pages: [`今シーズンの全日程が完了し、${seasonDivLabel} 第${playerRank}位となりました。オフ期間中に契約更新・ユース昇格・補強をお進めください。`] };
     showSecretaryModal({
       topic: 'オフシーズン案内',
-      title: `Season ${gameState.season} 終了・オフシーズン開始`,
+      title: `${formatSeasonSlash(gameState.season)} 終了・オフシーズン開始`,
       speechPages: offDlg.pages,
       actions: [
         {
@@ -13309,8 +13318,6 @@ function handleGmDutyAction(actionKey) {
   }
 
   if (actionKey === 'open-commercial-setup') {
-    switchTab('facilities');
-    switchFacilitiesSubtab('commercial');
     if (typeof openCommercialSetupModal === 'function') openCommercialSetupModal();
     return;
   }
@@ -14259,15 +14266,15 @@ function startNextSeason() {
   if (typeof gmModalQueue !== 'undefined') gmModalQueue.length = 0;
   const firstCalDateStr = (Array.isArray(gameState.calendar) && gameState.calendar[0] && gameState.calendar[0].displayDate) ? gameState.calendar[0].displayDate : '7/1 (水)';
   gameState.dailyLogs = [
-    { date: firstCalDateStr, message: `Season ${gameState.season} (${divCodeLabel}) が開幕しました！目標順位達成に向けてチームを指揮しましょう。` }
+    { date: firstCalDateStr, message: `${formatSeasonSlash(gameState.season)} (${divCodeLabel}) が開幕しました！目標順位達成に向けてチームを指揮しましょう。` }
   ];
   const seasonWish = typeof generateAndSendManagerWishReport === 'function'
-    ? generateAndSendManagerWishReport(`Season ${gameState.season} 開幕`)
+    ? generateAndSendManagerWishReport(`${formatSeasonSlash(gameState.season)} 開幕`)
     : null;
   if (typeof addNewsItem === 'function') {
     addNewsItem({
       category: 'リーグ',
-      headline: `Season ${gameState.season} ${divCodeLabel} が開幕、移籍市場もオープン`,
+      headline: `${formatSeasonSlash(gameState.season)} ${divCodeLabel} が開幕、移籍市場もオープン`,
       body: `${playerClub.name}は目標「${playerClub.targetLabel || '上位進出'}」を掲げ新シーズンへ臨む。`,
       highlight: true
     });
@@ -14777,6 +14784,12 @@ function syncCountryAwareUiControls() {
           const fCupCode = (cCfg && cCfg.domesticCupCode) ? cCfg.domesticCupCode : `${cc}-CUP`;
           cupOpt.textContent = `${fCupName} (${fCupCode})`;
           og.appendChild(cupOpt);
+          if (cCfg && cCfg.hasLeagueCup) {
+            const lCupOpt = document.createElement('option');
+            lCupOpt.value = `foreign:${cc}:leagueCup`;
+            lCupOpt.textContent = 'リーグ・トロフィー (L-CUP)';
+            og.appendChild(lCupOpt);
+          }
         });
         tempSel.appendChild(og);
       }
@@ -15070,7 +15083,7 @@ function renderHeader() {
   }
   setHeaderText('header-gm-name', gameState.gmName);
   setHeaderText('header-target-rank', `目標：${playerClub.targetLabel || '4位以内'}`);
-  setHeaderText('header-season', `${gameState.season}年目`);
+  setHeaderText('header-season', formatSeasonSlash(gameState.season));
 
   // 日付・曜日表示
   const dateEl = document.getElementById('header-date');
@@ -15319,7 +15332,7 @@ function renderSeasonSettlement() {
   const headlineEl = document.getElementById('summary-headline');
   if (headlineEl) {
     headlineEl.textContent =
-      `${s.season}年目シーズン終了・決算報告（最終順位：第${s.rank}位 ／ ${targetStatusText}）`;
+      `${formatSeasonSlash(s.season)} シーズン終了・決算報告（最終順位：第${s.rank}位 ／ ${targetStatusText}）`;
   }
 
   const settledNote = s.offseasonPayrollSettled > 0
@@ -15620,19 +15633,20 @@ function renderStandings() {
     let targetDiv = (['d1', 'd2', 'd3', 'd4', 'cup'].includes(gameState.selectedForeignDivision))
       ? gameState.selectedForeignDivision
       : 'd1';
-    if (targetDiv !== 'cup' && !fAllowedDivs.includes(targetDiv)) {
+    if (targetDiv !== 'cup' && targetDiv !== 'leagueCup' && !fAllowedDivs.includes(targetDiv)) {
       targetDiv = 'd1';
       gameState.selectedForeignDivision = 'd1';
     }
     if (compSelect) compSelect.value = `foreign:${targetCC}:${targetDiv}`;
 
     const flEntry = gameState.foreignLeagues && gameState.foreignLeagues[targetCC];
-    if (targetDiv === 'cup') {
+    if (targetDiv === 'cup' || targetDiv === 'leagueCup') {
       if (tableWrapper) tableWrapper.classList.add('hidden');
       if (bracketWrapper) bracketWrapper.classList.remove('hidden');
       if (legendEl) legendEl.classList.add('hidden');
-      const cupObj = flEntry && flEntry.cup;
-      const foreignCupKey = `foreign_${targetCC}_cup`;
+      const isLCup = targetDiv === 'leagueCup';
+      const cupObj = flEntry && (isLCup ? flEntry.leagueCup : flEntry.cup);
+      const foreignCupKey = isLCup ? `foreign_${targetCC}_leagueCup` : `foreign_${targetCC}_cup`;
       if (bracketWrapper) {
         bracketWrapper.classList.remove('standings-view');
         bracketWrapper.innerHTML = cupObj
@@ -15643,7 +15657,7 @@ function renderStandings() {
       if (statusText) {
         statusText.textContent = cupObj && cupObj.enName && cupObj.shortCode
           ? `${cupObj.enName} (${cupObj.shortCode})`
-          : `${targetCC} CUP`;
+          : (isLCup ? 'LEAGUE TROPHY (L-CUP)' : `${targetCC} CUP`);
       }
       return;
     }
@@ -15765,7 +15779,7 @@ function renderStandings() {
       const domCompObj = gameState.competitions && gameState.competitions[curDom];
       statusText.textContent = domCompObj && domCompObj.enName && domCompObj.shortCode
         ? `${domCompObj.enName} (${domCompObj.shortCode})`
-        : (curDom === 'leagueCup' ? 'LEAGUE TROPHY (L-CUP)' : (curDom === 'leagueTrophy' ? 'FOOTBALL TROPHY (EFT)' : 'NATIONAL CUP (N-CUP)'));
+        : (curDom === 'leagueCup' ? 'LEAGUE TROPHY (L-CUP)' : (curDom === 'leagueTrophy' ? 'FOOTBALL TROPHY (EFT)' : 'ENGLAND CUP (E-CUP)'));
     }
   } else if (compView === 'europe') {
     // 欧州コンペ：全36チーム スイス方式リーグフェーズ（各8試合） ＆ 日程 ＆ 決勝トーナメント
@@ -16489,7 +16503,7 @@ function renderMatchLog() {
         <div class="matchday-card-preview is-upcoming is-offseason">
           <div class="matchday-preview-header">
             <span class="matchday-upcoming-eyebrow mono">OFF-SEASON</span>
-            <span class="mono accent-gold">Season ${gameState.season} 全日程終了</span>
+            <span class="mono accent-gold">${formatSeasonSlash(gameState.season)} 全日程終了</span>
           </div>
           <div class="matchday-upcoming-body">
             <div class="matchday-upcoming-sub">契約更新・スタッフ調整を確認のうえ、新シーズンを開幕できます。</div>
@@ -19262,11 +19276,11 @@ function renderGmDuties() {
 
   if (subtitleEl) {
     if (gameState.isSeasonOver) {
-      subtitleEl.textContent = `Season ${gameState.season} オフシーズン経営・編成タスク`;
+      subtitleEl.textContent = `${formatSeasonSlash(gameState.season)} オフシーズン経営・編成タスク`;
     } else if (nextMatchInfo && nextMatchInfo.type !== 'league') {
-      subtitleEl.textContent = `Season ${gameState.season} / ${nextMatchInfo.title} 優先業務`;
+      subtitleEl.textContent = `${formatSeasonSlash(gameState.season)} / ${nextMatchInfo.title} 優先業務`;
     } else {
-      subtitleEl.textContent = `Season ${gameState.season} / 第${Math.min(gameState.currentWeek + 1, gameState.totalWeeks)}節 優先業務`;
+      subtitleEl.textContent = `${formatSeasonSlash(gameState.season)} / 第${Math.min(gameState.currentWeek + 1, gameState.totalWeeks)}節 優先業務`;
     }
   }
 
@@ -24454,7 +24468,7 @@ function resolveClubDetailData(clubIdOrName) {
   }
   if (euroDef) {
     const euroPlayers = (Array.isArray(gameState.euroTransferList) ? gameState.euroTransferList : [])
-      .filter(p => p && !p.isRetired && (p.euroClubId === euroDef.id || p.clubId === euroDef.id));
+      .filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && (p.euroClubId === euroDef.id || p.clubId === euroDef.id));
 
     const countryCode = euroDef.country || 'EUR';
     const countryName = typeof formatForeignClubCountryLabel === 'function'
@@ -32572,7 +32586,7 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
             category: 'チーム',
             clubId: st.club.id,
             headline: `${st.club.name}、新スポンサー契約を正式発表`,
-            lead: `Season ${gameState.season} パートナー発表`,
+            lead: `${formatSeasonSlash(gameState.season)} パートナー発表`,
             body: `${st.club.name}は新シーズンに向け ${signedNames.join('・')} との契約締結を発表した。基本年額合計は ${annualText}${signNote}。`,
             highlight: true
           });
@@ -32686,7 +32700,7 @@ function renderBoardPsrSponsorPanel(club) {
     ? `<div class="board-psr-hist">${club.psrHistory.slice(-3).map(h => {
         const np = h.netProfit || 0;
         const npSign = np >= 0 ? '+' : '';
-        return `<div class="board-psr-hist-row mono"><span>Season ${h.season}</span><span class="${np >= 0 ? 'accent-green' : 'text-danger'}">${npSign}${formatMoney(np)}</span></div>`;
+        return `<div class="board-psr-hist-row mono"><span>${formatSeasonSlash(h.season)}</span><span class="${np >= 0 ? 'accent-green' : 'text-danger'}">${npSign}${formatMoney(np)}</span></div>`;
       }).join('')}</div>`
     : '<div class="board-psr-sub text-muted">初年度集計中</div>';
   const conf = club.boardConfidence ?? 75;
@@ -39106,7 +39120,7 @@ function openSecretarySelectModal(options = null) {
 
     const renderRenewalList = () => {
       body.innerHTML = `
-        <div class="flat-section-label mono" style="margin-bottom:4px;">Season ${seasonNum} 担当秘書 · 1年契約 · 費用 ${getCurrencySymbol()}0</div>
+        <div class="flat-section-label mono" style="margin-bottom:4px;">${formatSeasonSlash(seasonNum)} 担当秘書 · 1年契約 · 費用 ${getCurrencySymbol()}0</div>
         <div style="display:flex; flex-direction:column;">
           ${list.map(sec => buildSecretarySelectRowHtml(sec, sec.id === pendingSecretaryId, 'data-select-secretary-id', 48)).join('')}
         </div>
@@ -39611,14 +39625,12 @@ function openNewsDetailSheet(newsId) {
       <div class="comm-sheet-news-body">
         ${(leadSummary ? paragraphs : paragraphs.slice(1)).map(p => `<p class="comm-sheet-body-text">${escapeCommHtml(p)}</p>`).join('')}
       </div>
-      ${thumb.hasPlayer ? `<div class="news-detail-actions"><button type="button" class="btn btn-secondary btn-sm mono" data-news-profile="${escapeCommHtml(thumb.player.id)}" style="white-space:nowrap;">選手詳細を見る</button></div>` : ''}
     `
     : `
       <div class="comm-sheet-news-hero">
         ${thumb.html}
         <p class="comm-sheet-body-text">${escapeCommHtml(rawBodyText)}</p>
       </div>
-      ${thumb.hasPlayer ? `<div class="news-detail-actions"><button type="button" class="btn btn-secondary btn-sm mono" data-news-profile="${escapeCommHtml(thumb.player.id)}" style="white-space:nowrap;">選手詳細を見る</button></div>` : ''}
     `;
 
   openCommDetailSheet({
@@ -41054,19 +41066,13 @@ function showMonthlyMvpAwardModal(monthlyMvp) {
     </div>
   `;
 
-  const actions = [];
-  if (canOpen) {
-    actions.push({
-      label: '選手詳細を見る',
-      className: 'btn btn-secondary',
-      onClick: () => { if (typeof openPlayerProfileModal === 'function') openPlayerProfileModal(monthlyMvp.playerId); }
-    });
-  }
-  actions.push({
-    label: '表彰を閉じる',
-    className: 'btn btn-primary',
-    onClick: () => { if (typeof renderAll === 'function') renderAll(); }
-  });
+  const actions = [
+    {
+      label: '表彰を閉じる',
+      className: 'btn btn-primary',
+      onClick: () => { if (typeof renderAll === 'function') renderAll(); }
+    }
+  ];
 
   const descText = monthlyMvp.isPlayerClub
     ? `自クラブの ${monthlyMvp.playerName} が ${monthlyMvp.month}月度の${monthlyMvp.divisionLabel || 'ENG-D1'}月間最優秀選手（月間MVP）に選出されました。`
@@ -41289,7 +41295,7 @@ function evaluateAndRecordSeasonAwards(leagueClubs, divisionLabel, playerClub, s
   }
 
   if (typeof addDailyLog === 'function' && mvpItem && topScorerItem) {
-    addDailyLog(`【Season ${seasonNum} 表彰】MVP: ${mvpItem.p.name}(${mvpItem.club.name}) / 得点王: ${topScorerItem.p.name}(${topScorerItem.goals}G) / クラブMVP: ${clubMvpItem ? clubMvpItem.p.name : '-'}`);
+    addDailyLog(`【${formatSeasonSlash(seasonNum)} 表彰】MVP: ${mvpItem.p.name}(${mvpItem.club.name}) / 得点王: ${topScorerItem.p.name}(${topScorerItem.goals}G) / クラブMVP: ${clubMvpItem ? clubMvpItem.p.name : '-'}`);
   }
   if (typeof addNewsItem === 'function' && mvpItem && topScorerItem) {
     const bodyLines = [
@@ -41414,7 +41420,7 @@ function buildSeasonAwardsHtml(awardsObj) {
   return `
     <div class="awards-view-wrap">
       <div class="awards-section-block">
-        <div class="flat-section-label mono">Season ${awardsObj.season} (${escapeCommHtml(awardsObj.seasonYear)}) 個人タイトル</div>
+        <div class="flat-section-label mono">${formatSeasonSlash(awardsObj.season)} 個人タイトル</div>
         <div class="awards-title-list">${rowsHtml}</div>
       </div>
       ${buildBestElevenPitchHtml(awardsObj)}
@@ -41781,7 +41787,7 @@ function renderClubRecordsView() {
         <option value="season-awards" ${subtab === 'season-awards' ? 'selected' : ''}>シーズン表彰</option>
         <option value="monthly-awards" ${subtab === 'monthly-awards' ? 'selected' : ''}>月間MVP</option>
       </select>
-      <span class="panel-subtitle mono">Season ${gameState.season || 1}</span>
+      <span class="panel-subtitle mono">${formatSeasonSlash(gameState.season || 1)}</span>
     </div>
     <div class="records-panel-body">${contentHtml}</div>
   `;
@@ -47222,7 +47228,7 @@ function enqueueSeasonReviewDigest(playerClub, settlement, seasonAwardsObj, seas
     tier: 'major',
     theme: (rank === 1 || targetAchieved) ? 'gold' : 'green',
     eyebrow: 'SEASON SUMMARY',
-    title: `${settlement.season}年目シーズン 第${rank}位`,
+    title: `${formatSeasonSlash(settlement.season)} シーズン 第${rank}位`,
     subtitle: `${playerClub.name} · ${divLabel}（${targetAchieved ? '目標達成' : '目標未達'}）`,
     club: playerClub,
     metrics: [
@@ -47536,7 +47542,7 @@ function buildPressConferenceScenario(triggerType, payload = {}) {
   if (!playerClub) return null;
   const seasonNum = gameState.season || 1;
   const curDay = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
-  const dateLabel = curDay && curDay.displayDate ? curDay.displayDate : `${seasonNum}年目`;
+  const dateLabel = curDay && curDay.displayDate ? curDay.displayDate : formatSeasonSlash(seasonNum);
   const clubName = playerClub.name || '当クラブ';
   const targetLabel = playerClub.targetLabel || `${playerClub.targetRank || 4}位以内`;
 
@@ -47967,7 +47973,7 @@ function buildPressConferenceScenario(triggerType, payload = {}) {
       bypassCooldown: true,
       category: 'シーズン総括会見',
       dateLabel,
-      title: `${seasonNum}年目シーズン 総括会見`,
+      title: `${formatSeasonSlash(seasonNum)} シーズン総括会見`,
       question: `${divLabel} 第${rank}位で今シーズンを終えました（目標: ${targetLabel}）。今期の総括と来季への方針をお聞かせください。`,
       choices: achieved
         ? [
@@ -48739,7 +48745,7 @@ function evaluateOffseasonGmJobOffers(playerClub, playerRank, wasDivOrBool, fini
     const reason = isForeignCountry
       ? `${currentCountryName}（${playerClub.name}）での実績を高く評価し、${targetCountryName}1部への挑戦を打診`
       : (achieved
-        ? `${playerClub.name}での${wasLower ? '手腕と昇格争い' : `Season ${finishedSeasonNum}の目標達成`}を高く評価`
+        ? `${playerClub.name}での${wasLower ? '手腕と昇格争い' : `${formatSeasonSlash(finishedSeasonNum)} の目標達成`}を高く評価`
         : `豊富なリーグ指揮経験と再建能力を見込んで打診`);
     return {
       clubId: club.id,
@@ -51173,7 +51179,7 @@ function applyPlayerClubIdentity(club, nextEmblem, nextKit, options = {}) {
   if (!options.silent) {
     if (typeof addDailyLog === 'function') {
       addDailyLog(firstUpdateThisSeason
-        ? `【新デザイン発表】Season ${curSeason} の新エンブレム（${cleanCode}）および Home / Away ユニフォームを発表しました。`
+        ? `【新デザイン発表】${formatSeasonSlash(curSeason)} の新エンブレム（${cleanCode}）および Home / Away ユニフォームを発表しました。`
         : `【クラブデザイン更新】エンブレム・ユニフォーム（Home / Away）のデザインを更新しました。`);
     }
     if (firstUpdateThisSeason && typeof generateEventSnsReactions === 'function') {
@@ -51266,7 +51272,7 @@ function renderClubIdentityModal() {
 
   const statusEl = modal.querySelector('#club-identity-modal-status');
   if (statusEl) {
-    statusEl.textContent = editable ? `Season ${gameState.season || 1} 開幕前編集` : '開幕後は閲覧専用';
+    statusEl.textContent = editable ? `${formatSeasonSlash(gameState.season || 1)} 開幕前編集` : '開幕後は閲覧専用';
     statusEl.className = `club-identity-modal-status mono ${editable ? 'accent-green' : 'text-muted'}`;
   }
 

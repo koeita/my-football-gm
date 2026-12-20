@@ -40944,10 +40944,12 @@ body::-webkit-scrollbar,
   box-sizing: border-box;
   pointer-events: none;
 }
+.cinematic-overlay[data-layout="trophy_lift"] {
+  background: transparent;
+}
 .cin-lift-top {
-  background-color: rgba(18, 20, 23, 0.76);
-  padding: 5px 14px;
-  border-radius: 6px;
+  background-color: transparent;
+  padding: 4px 12px;
 }
 .cin-lift-eyebrow {
   font-size: 12px;
@@ -40955,6 +40957,7 @@ body::-webkit-scrollbar,
   letter-spacing: 0.14em;
   color: #f39c12;
   white-space: nowrap;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
 }
 .cin-lift-fallback-trophy {
   display: flex;
@@ -40969,10 +40972,11 @@ body::-webkit-scrollbar,
 .cin-lift-bottom {
   width: 100%;
   max-width: 520px;
-  background-color: rgba(22, 26, 30, 0.88);
+  background-color: transparent;
   border-left: 3px solid #f39c12;
-  padding: 12px 16px;
+  padding: 8px 14px;
   box-sizing: border-box;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.9);
 }
 .cin-lift-bottom-row {
   display: flex;

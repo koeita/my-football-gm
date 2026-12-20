@@ -3766,8 +3766,28 @@ const CPU_MIN_ACTIVE_SQUAD_SIZE = 16;
 const CPU_MIN_ACTIVE_GK_COUNT = 2;
 
 function getClubActiveSquadPlayers(club) {
-  if (!club || !Array.isArray(club.players)) return [];
-  return club.players.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+  if (!club) return [];
+  const base = Array.isArray(club.players) ? club.players : [];
+  const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
+  const isForeign = !club.isPlayer && Boolean(club.country) && club.country !== activeCC;
+  let merged = base;
+  if (isForeign && typeof gameState !== 'undefined' && gameState && Array.isArray(gameState.euroTransferList)) {
+    const seenIds = new Set();
+    merged = [];
+    for (const p of base) {
+      if (p && p.id && !seenIds.has(p.id)) {
+        seenIds.add(p.id);
+        merged.push(p);
+      }
+    }
+    for (const p of gameState.euroTransferList) {
+      if (p && p.id && (p.euroClubId === club.id || p.clubId === club.id) && !seenIds.has(p.id)) {
+        seenIds.add(p.id);
+        merged.push(p);
+      }
+    }
+  }
+  return merged.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
 }
 
 /**
