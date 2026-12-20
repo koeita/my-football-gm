@@ -11933,8 +11933,8 @@ function playSimPitchMatchOn3d(options = {}) {
             if (pObj && p0) {
               const pStepDist = Math.hypot((p1[0] - p0[0]), (p1[1] - p0[1]));
               const pAlpha = pStepDist > 6.5 ? 0 : alpha;
-              const rawPx = Math.max(0, Math.min(100, ((p0[0] + (p1[0] - p0[0]) * pAlpha) / pitchW) * 100));
-              const rawPy = Math.max(0, Math.min(100, ((p0[1] + (p1[1] - p0[1]) * pAlpha) / pitchH) * 100));
+              const rawPx = Math.max(-4, Math.min(104, ((p0[0] + (p1[0] - p0[0]) * pAlpha) / pitchW) * 100));
+              const rawPy = Math.max(-4, Math.min(104, ((p0[1] + (p1[1] - p0[1]) * pAlpha) / pitchH) * 100));
               pObj.x = isSecondHalfFrame ? (100 - rawPx) : rawPx;
               pObj.y = isSecondHalfFrame ? (100 - rawPy) : rawPy;
               pObj.vx = pStepDist > 6.5 ? 0 : (((p1[0] - p0[0]) / dtStep) / pitchW) * 100 * signFlip;

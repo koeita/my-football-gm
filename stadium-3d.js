@@ -1290,7 +1290,30 @@ const Stadium3DViewer = (() => {
         obj.receiveShadow = true;
         if (obj.material && !Array.isArray(obj.material)) {
           const mn = obj.material.name || '';
-          if (mn === 'Mat_Trim' || mn === 'Mat_LED' || mn === 'Mat_PlinthEdge') {
+          if (/^Flag_\-?\d+_\-?\d+$/i.test(n)) {
+            // コーナーフラッグ：クラブカラーに影響されず視認性の高い定番ブライトオレンジに統一
+            const clonedMat = obj.material.clone();
+            clonedMat.color.set('#f97316');
+            if (clonedMat.emissive) {
+              clonedMat.emissive.set('#000000');
+              clonedMat.emissiveIntensity = 0;
+            }
+            if (typeof clonedMat.roughness === 'number') clonedMat.roughness = 0.68;
+            if (typeof clonedMat.metalness === 'number') clonedMat.metalness = 0.0;
+            obj.material = clonedMat;
+            obj.userData.isSharedGlbAsset = false;
+            obj.userData.isSharedGlbGeoOnly = true;
+          } else if (/^FlagPole_/i.test(n)) {
+            const clonedMat = obj.material.clone();
+            clonedMat.color.set('#f1f5f9');
+            if (clonedMat.emissive) {
+              clonedMat.emissive.set('#000000');
+              clonedMat.emissiveIntensity = 0;
+            }
+            obj.material = clonedMat;
+            obj.userData.isSharedGlbAsset = false;
+            obj.userData.isSharedGlbGeoOnly = true;
+          } else if (mn === 'Mat_Trim' || mn === 'Mat_LED' || mn === 'Mat_PlinthEdge') {
             const clonedMat = obj.material.clone();
             clonedMat.color.copy(primaryColor);
             if (clonedMat.emissive) {
@@ -2539,6 +2562,19 @@ const Stadium3DViewer = (() => {
     };
   }
 
+  function pitchPctToWorldAllowOut(pctX, pctY) {
+    if (!match3d || !match3d.bounds) return { x: 0, z: 0 };
+    const b = match3d.bounds;
+    const nx = Number(pctX);
+    const ny = Number(pctY);
+    const fx = Math.max(-4, Math.min(104, Number.isFinite(nx) ? nx : 50)) / 100;
+    const fy = Math.max(-4, Math.min(104, Number.isFinite(ny) ? ny : 50)) / 100;
+    return {
+      x: b.minX + fx * (b.maxX - b.minX),
+      z: b.minZ + fy * (b.maxZ - b.minZ)
+    };
+  }
+
   function pitchPctToWorldAllowGoal(pctX, pctY, clampToGoalWidth = false) {
     if (!match3d || !match3d.bounds) return { x: 0, z: 0 };
     const b = match3d.bounds;
@@ -2602,7 +2638,7 @@ const Stadium3DViewer = (() => {
         }
         node.sentOff = false;
         node.group.visible = true;
-        const w = pitchPctToWorld(item.x, item.y);
+        const w = pitchPctToWorldAllowOut(item.x, item.y);
         node.curX = w.x;
         node.curZ = w.z;
         node.targetX = w.x;
