@@ -53,7 +53,7 @@ const Stadium3DViewer = (() => {
   // 3Dライブ試合モード状態
   let match3d = null;
 
-  function createMatchCrowdSeatTexture(THREE, homeHex, awayHex) {
+  function createMatchCrowdSeatTexture(THREE, homeHex, awayHex, attendanceRatio) {
     if (typeof document === 'undefined') return null;
     const canvas = document.createElement('canvas');
     canvas.width = 256;
@@ -65,7 +65,9 @@ const Stadium3DViewer = (() => {
     ctx.fillStyle = '#182028';
     ctx.fillRect(0, 0, 256, 256);
 
+    const fillRate = Math.max(0.20, Math.min(0.96, typeof attendanceRatio === 'number' ? attendanceRatio : 0.88));
     const palette = [
+      homeHex || '#2ecc71',
       homeHex || '#2ecc71',
       homeHex || '#2ecc71',
       homeHex || '#2ecc71',
@@ -84,15 +86,15 @@ const Stadium3DViewer = (() => {
     // 段ごとの座席列と密集する観客ドット（服＋頭）
     for (let row = 0; row < 32; row++) {
       const y = row * 8;
-      ctx.fillStyle = 'rgba(0,0,0,0.32)';
+      ctx.fillStyle = 'rgba(0,0,0,0.42)';
       ctx.fillRect(0, y + 6, 256, 2);
       for (let col = 0; col < 42; col++) {
-        if (rnd() < 0.10) continue; // わずかな空席で自然さを演出
+        if (rnd() > fillRate) continue; // 動員率に応じた自然な空席
         const x = col * 6 + (row % 2) * 2;
         const c = palette[Math.floor(rnd() * palette.length)];
         ctx.fillStyle = c;
-        ctx.fillRect(x, y + 2, 4, 4);
-        ctx.fillStyle = rnd() < 0.7 ? '#e8c4a6' : '#c99b78';
+        ctx.fillRect(x, y + 2, 5, 4);
+        ctx.fillStyle = rnd() < 0.72 ? '#e8c4a6' : '#c99b78';
         ctx.fillRect(x + 1, y, 2, 2);
       }
     }
@@ -100,10 +102,11 @@ const Stadium3DViewer = (() => {
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(6, 6);
+    tex.repeat.set(5, 5);
     if ('encoding' in tex && THREE.sRGBEncoding !== undefined) {
       tex.encoding = THREE.sRGBEncoding;
     }
+    tex.userData = { isDynamicTexture: true };
     tex.needsUpdate = true;
     return tex;
   }
@@ -737,13 +740,12 @@ const Stadium3DViewer = (() => {
     const count = ordered.length;
     const isVip = zoneId === 'vip';
     const isMatchCrowd = zoneId.startsWith('match_');
-    const scale = isMatchCrowd ? 0.56 : (isVip ? 1.12 : 1.0);
-
+    const scale = isMatchCrowd ? 0.72 : (isVip ? 1.12 : 1.0);
     const isCompact = isCompactViewport();
     // 人のコマ（ポーン型）：胴体（テーパード円柱）＋頭部（球）— モバイルは頂点分割を軽量化
-    const bodyGeo = new THREE.CylinderGeometry(0.085 * scale, 0.145 * scale, 0.34 * scale, isCompact ? 6 : 8);
+    const bodyGeo = new THREE.CylinderGeometry(0.105 * scale, 0.165 * scale, 0.34 * scale, isCompact ? 6 : 8);
     bodyGeo.translate(0, 0.17 * scale, 0);
-    const headGeo = new THREE.SphereGeometry(0.095 * scale, isCompact ? 6 : 8, isCompact ? 4 : 6);
+    const headGeo = new THREE.SphereGeometry(0.100 * scale, isCompact ? 6 : 8, isCompact ? 4 : 6);
     headGeo.translate(0, 0.41 * scale, 0);
 
     const bodyMat = new THREE.MeshStandardMaterial({
@@ -1252,6 +1254,14 @@ const Stadium3DViewer = (() => {
     const primaryColor = new THREE.Color(primaryHex);
     const secondaryColor = new THREE.Color(secondaryHex);
     const seatTintColor = new THREE.Color(0xffffff).lerp(primaryColor, isSeatMap ? 0.35 : 0.58);
+    const matchCrowdTex = isMatchMode
+      ? createMatchCrowdSeatTexture(
+        THREE,
+        primaryHex,
+        secondaryHex,
+        typeof (opts && opts.attendanceRatio) === 'number' ? opts.attendanceRatio : 0.88
+      )
+      : null;
 
     cutawayHiddenCount = 0;
     const model = templateScene.clone(true);
@@ -1297,7 +1307,15 @@ const Stadium3DViewer = (() => {
             obj.userData.isSharedGlbGeoOnly = true;
           } else if (mn === 'Mat_Seats') {
             const clonedMat = obj.material.clone();
-            clonedMat.color.copy(seatTintColor);
+            if (isMatchMode && matchCrowdTex) {
+              clonedMat.map = matchCrowdTex;
+              clonedMat.color.setHex(0xffffff);
+              if (typeof clonedMat.roughness === 'number') clonedMat.roughness = 0.88;
+              if (typeof clonedMat.envMapIntensity === 'number') clonedMat.envMapIntensity = 0.35;
+              clonedMat.needsUpdate = true;
+            } else {
+              clonedMat.color.copy(seatTintColor);
+            }
             obj.material = clonedMat;
             obj.userData.isSharedGlbAsset = false;
             obj.userData.isSharedGlbGeoOnly = true;
@@ -1424,8 +1442,8 @@ const Stadium3DViewer = (() => {
       const rc = new THREE.Raycaster();
       const downDir = new THREE.Vector3(0, -1, 0);
       const originVec = new THREE.Vector3();
-      // モバイルは配置間隔を広げてレイキャスト回数・観客インスタンス数を大幅削減
-      const step = isCompact ? 0.78 : 0.48;
+      // 背景の密集観客テクスチャ＋立体コマで満員感と軽量さを両立
+      const step = isCompact ? 0.58 : 0.48;
       const castTopY = sTopY + 3.0;
       const exclMinX = pMinX - 0.30;
       const exclMaxX = pMaxX + 0.30;
