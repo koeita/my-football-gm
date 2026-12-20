@@ -3119,6 +3119,7 @@ const Stadium3DViewer = (() => {
               && (n.isActive || Math.hypot(n.curX - match3d.ballCurX, n.curZ - match3d.ballCurZ) < 4.5));
 
           if (act === 'dive_l' || act === 'dive_r' || act === 'dive') {
+            n._kickElapsed = 0;
             // GK横っ飛びダイビング：常にボールがある方向へ体を倒して両腕を伸ばす（エンドチェンジ対応）
             const toBxDive = match3d.ballCurX - n.curX;
             const toBzDive = match3d.ballCurZ - n.curZ;
@@ -3135,6 +3136,7 @@ const Stadium3DViewer = (() => {
             targetRightLeg = -0.20;
             hopY = 0.16;
           } else if (act === 'jump_save') {
+            n._kickElapsed = 0;
             // GKジャンプセーブ（高く飛び上がって両手を上へ伸ばす）
             targetPitch = -0.08;
             targetLeftArm = -2.65;
@@ -3145,6 +3147,7 @@ const Stadium3DViewer = (() => {
             targetRightLeg = -0.15;
             hopY = 0.25;
           } else if (act === 'throw_hold') {
+            n._kickElapsed = 0;
             // スローイン構え（両手でボールを頭上後ろへ振りかぶる）
             targetPitch = -0.20;
             targetLeftArm = -2.70;
@@ -3153,6 +3156,7 @@ const Stadium3DViewer = (() => {
             targetRightArmZ = 0.12;
             hopY = 0.01;
           } else if (act === 'throw') {
+            n._kickElapsed = 0;
             // スローイン投球（両腕を前方へ振り下ろしてリリース）
             targetPitch = 0.24;
             targetLeftArm = -1.05;
@@ -3161,33 +3165,75 @@ const Stadium3DViewer = (() => {
             targetRightArmZ = 0.10;
             hopY = 0.02;
           } else if (act === 'kick') {
-            // キック時の踏み込み＆振り抜きスイング（軸足の膝を少し曲げ、蹴り足を大きく振り抜く）
-            targetPitch = 0.24;
-            targetRightLeg = -1.15;
-            targetRightKnee = 0.32;
-            targetLeftLeg = 0.34;
-            targetLeftKnee = 0.28;
-            targetLeftArm = -0.58;
-            targetRightArm = 0.66;
-            hopY = 0.04;
-          } else if (speed > 0.06) {
-            // 3D空間の移動速度(最高約0.75)を実走スピードへ正規化し、股関節と膝を大きく自然にスイング
+            // 利き足判定＆振りかぶり→振り抜き→フォロースルーの滑らかな1周期
+            const kickPhase = Math.min(1, (n._kickElapsed || 0) / 0.34);
+            n._kickElapsed = (n._kickElapsed || 0) + safeDt;
+            const swingCurve = kickPhase < 0.30
+              ? (kickPhase / 0.30) * -0.55
+              : (kickPhase < 0.65
+                ? -0.55 + ((kickPhase - 0.30) / 0.35) * 1.65
+                : 1.10 * (1 - ((kickPhase - 0.65) / 0.35) * 0.45));
+            const isLeftFoot = ((Number(n.number) || i) % 5) === 2;
+            const kickLegX = -swingCurve;
+            const kickKneeX = kickPhase < 0.35 ? 0.65 : 0.24;
+            const plantLegX = 0.28;
+            const plantKneeX = 0.26;
+            targetPitch = 0.10 + Math.max(0, swingCurve) * 0.16;
+            targetRoll = isLeftFoot ? 0.08 : -0.08;
+            if (isLeftFoot) {
+              targetLeftLeg = kickLegX;
+              targetLeftKnee = kickKneeX;
+              targetRightLeg = plantLegX;
+              targetRightKnee = plantKneeX;
+              targetLeftArm = 0.62;
+              targetRightArm = -0.54;
+            } else {
+              targetRightLeg = kickLegX;
+              targetRightKnee = kickKneeX;
+              targetLeftLeg = plantLegX;
+              targetLeftKnee = plantKneeX;
+              targetLeftArm = -0.54;
+              targetRightArm = 0.62;
+            }
+            hopY = 0.032 * Math.sin(kickPhase * Math.PI);
+          } else {
+            n._kickElapsed = 0;
+            // 速度に応じた滑らかな移動ブレンド（止まり際・動き出しの不自然な段差を解消）
+            const moveBlend = Math.min(1, Math.max(0, (speed - 0.02) / 0.14));
             const normSpeed = Math.min(1.0, speed / 0.65);
-            targetPitch = 0.06 + normSpeed * 0.18;
-            n.walkPhase += Math.min(0.95, (0.38 + normSpeed * 1.18) * safeDt * 13.5);
-            const amp = 0.38 + normSpeed * 0.64;
-            const swing = Math.sin(n.walkPhase) * amp;
-            targetLeftLeg = swing;
-            targetRightLeg = -swing;
-            targetLeftKnee = Math.max(0, Math.sin(n.walkPhase + 0.55)) * (0.45 + normSpeed * 0.58);
-            targetRightKnee = Math.max(0, Math.sin(n.walkPhase + Math.PI + 0.55)) * (0.45 + normSpeed * 0.58);
-            targetLeftArm = -swing * 0.85;
-            targetRightArm = swing * 0.85;
-            hopY = Math.abs(Math.sin(n.walkPhase)) * (0.016 + normSpeed * 0.036);
-          } else if (!n.isGk && !isCelebrating) {
-            const idleWave = Math.sin(ts * 0.0045 + n.walkPhase * 1.7);
-            hopY = Math.max(0, idleWave) * 0.010;
-            targetPitch = Math.max(0, idleWave) * 0.025;
+            if (moveBlend > 0.01) {
+              n.walkPhase += Math.min(0.95, (0.34 + normSpeed * 1.18) * safeDt * 13.5);
+              const amp = (0.36 + normSpeed * 0.64) * moveBlend;
+              const swing = Math.sin(n.walkPhase) * amp;
+              targetLeftLeg = swing;
+              targetRightLeg = -swing;
+              targetLeftKnee = Math.max(0, Math.sin(n.walkPhase + 0.55)) * (0.42 + normSpeed * 0.58) * moveBlend;
+              targetRightKnee = Math.max(0, Math.sin(n.walkPhase + Math.PI + 0.55)) * (0.42 + normSpeed * 0.58) * moveBlend;
+              targetLeftArm = -swing * 0.85;
+              targetRightArm = swing * 0.85;
+              targetPitch = (0.05 + normSpeed * 0.18) * moveBlend;
+              hopY = Math.abs(Math.sin(n.walkPhase)) * (0.014 + normSpeed * 0.034) * moveBlend;
+              // 急旋回時の重心傾き（既存 yawDiff を流用）
+              targetRoll = Math.max(-0.22, Math.min(0.22, -yawDiff * 0.24 * normSpeed));
+            }
+            if (n.isGk && !isCelebrating && moveBlend < 0.75) {
+              // GKの通常構え（軽く腰を落とし、膝を曲げて両腕を前方へ開く）
+              const readyW = 1 - moveBlend * 0.85;
+              targetPitch += 0.14 * readyW;
+              targetLeftLeg += -0.22 * readyW;
+              targetRightLeg += -0.22 * readyW;
+              targetLeftKnee += 0.42 * readyW;
+              targetRightKnee += 0.42 * readyW;
+              targetLeftArm += -0.68 * readyW;
+              targetRightArm += -0.68 * readyW;
+              targetLeftArmZ = 0.12 + 0.42 * readyW;
+              targetRightArmZ = -0.12 - 0.42 * readyW;
+              hopY -= 0.018 * readyW;
+            } else if (!n.isGk && !isCelebrating && moveBlend < 0.35) {
+              // 静止時は跳ねずに呼吸程度のわずかな前傾のみ
+              const breath = Math.sin(ts * 0.0028 + n.walkPhase * 1.3);
+              targetPitch += Math.max(0, breath) * 0.018 * (1 - moveBlend);
+            }
           }
 
           if (isCelebrating) {
