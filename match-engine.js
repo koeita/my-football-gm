@@ -11159,7 +11159,7 @@ function playSimPitchMatchOn3d(options = {}) {
       if (ev.type === 'goal' || ev.type === 'save' || ev.type === 'corner' || ev.type === 'free_kick' || ev.type === 'penalty') {
         const centerSec = ev.t != null ? Math.max(0, Number(ev.t)) : Math.max(0, Number(ev.minute || 0) * 60);
         const pre = ev.type === 'goal' ? 10 : ((ev.type === 'free_kick' || ev.type === 'penalty') ? 3.5 : 6);
-        const post = ev.type === 'goal' ? 4.5 : (ev.type === 'corner' ? 9.0 : (ev.type === 'penalty' ? 8.5 : (ev.type === 'free_kick' ? 8.0 : 2.5)));
+        const post = ev.type === 'goal' ? 5.6 : (ev.type === 'corner' ? 9.0 : (ev.type === 'penalty' ? 8.5 : (ev.type === 'free_kick' ? 8.0 : 2.5)));
         const win = [Math.max(0, centerSec - pre), Math.min(totalSec, centerSec + post)];
         rawWindows.push(win);
         majorWindows.push(win);
