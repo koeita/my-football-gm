@@ -42159,3 +42159,122 @@ input[type="range"]:not(.finance-range-slider)::-moz-range-thumb {
 .settlement-hero-item {
   min-width: 0;
 }
+
+/* 10. オファータブ上部の折り返し防止（375px幅対応） */
+.market-offers-header {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px 12px !important;
+}
+.market-offers-title-wrap {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px 12px !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+}
+.market-offers-title-wrap .panel-title {
+  margin: 0 !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+.market-offers-header .offers-toggle-group {
+  display: inline-flex !important;
+  align-items: center !important;
+  background: #14181c !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 8px !important;
+  padding: 3px !important;
+  gap: 3px !important;
+  box-sizing: border-box !important;
+  max-width: 100% !important;
+}
+.market-offers-header .btn-offers-toggle {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  min-width: 0 !important;
+  padding: 6px 12px !important;
+  border-radius: 6px !important;
+  font-size: 12px !important;
+}
+.market-offers-header .offers-toggle-badge {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+.market-offers-header .team-power-badges {
+  display: flex !important;
+  grid-template-columns: none !important;
+  width: auto !important;
+  flex-wrap: nowrap !important;
+  justify-content: flex-end !important;
+  flex-shrink: 0 !important;
+}
+.market-offers-header .power-badge {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  width: auto !important;
+}
+@media (max-width: 768px) {
+  .market-offers-header {
+    gap: 8px !important;
+  }
+  .market-offers-title-wrap {
+    width: 100% !important;
+    flex: 1 1 100% !important;
+    justify-content: space-between !important;
+  }
+  .market-offers-header .offers-toggle-group {
+    width: 100% !important;
+    flex: 1 1 100% !important;
+  }
+  .market-offers-header .btn-offers-toggle {
+    flex: 1 1 0 !important;
+    padding: 7px 6px !important;
+    font-size: 11.5px !important;
+  }
+  .market-offers-header .team-power-badges {
+    width: 100% !important;
+    justify-content: flex-end !important;
+  }
+}
+
+/* 11. 日程進行カード：長い次戦大会名と日付の干渉防止 */
+.matchday-preview-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.matchday-upcoming-comp {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 180px;
+  overflow: hidden;
+}
+.matchday-upcoming-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.matchday-badge-big {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.matchday-upcoming-date,
+.matchday-preview-header > :last-child {
+  flex-shrink: 0;
+  white-space: nowrap;
+  margin-left: auto;
+}
