@@ -10601,9 +10601,6 @@ function openMatchPrecheckModal() {
       if (!isPreseasonDay && typeof blockIfPreseasonCommercialOrSponsorRequired === 'function' && blockIfPreseasonCommercialOrSponsorRequired({ forceCheck: true })) {
         return;
       }
-      if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.playSfx === 'function') {
-        SoundEngine.playSfx('ui_tap', { cooldownMs: 0 });
-      }
       setTimeout(() => {
         closeMatchPrecheckModal(true);
         playCurrentMatchday(false, false);
@@ -10620,7 +10617,6 @@ function openMatchPrecheckModal() {
   }
   if (typeof SoundEngine !== 'undefined' && SoundEngine) {
     SoundEngine.setScene('prematch');
-    SoundEngine.playSfx('ui_tap');
   }
 }
 

@@ -1237,21 +1237,9 @@ const SoundEngine = (() => {
 
   function shouldSkipAutoUiSfx(btn) {
     if (!btn || btn.disabled) return true;
-    if (btn.hasAttribute('data-no-auto-ui-sfx') || btn.hasAttribute('data-offer-accept')) return true;
-    const id = btn.id || '';
-    const skipIds = new Set([
-      'btn-panel-quick-result',
-      'btn-precheck-quick-result',
-
-      'btn-advance-day',
-      'btn-office-primary-cta',
-      'btn-test-sound-se',
-      'btn-confirm-sponsor-modal',
-      'btn-submit-neg-offer',
-      'btn-incoming-accept',
-      'btn-match-resume-second-half'
-    ]);
-    if (skipIds.has(id)) return true;
+    if (btn.hasAttribute('data-no-auto-ui-sfx')) return true;
+    // 設定の試聴ボタンは専用ハンドラで cooldownMs: 0 再生するため二重再生を避ける
+    if (btn.id === 'btn-test-sound-se') return true;
     return (Date.now() - state.lastNonUiSfxAt) < 95;
   }
 

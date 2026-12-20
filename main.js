@@ -1202,10 +1202,6 @@ function advanceDeadlineHour(skipRender = false) {
     return false;
   }
 
-  if (!skipRender && typeof SoundEngine !== 'undefined' && SoundEngine) {
-    SoundEngine.playSfx('ui_tap');
-  }
-
   const hrLabel = `${String(ds.hour).padStart(2, '0')}:00`;
   const statusNotes = [];
 
@@ -1811,9 +1807,6 @@ function advanceCalendarDay(skipRender = false) {
   const prevDay = getCurrentCalendarDay();
   gameState.currentDayIndex++;
   const nextDay = getCurrentCalendarDay();
-  if (!skipRender && typeof SoundEngine !== 'undefined' && SoundEngine) {
-    SoundEngine.playSfx('ui_tap');
-  }
   if (typeof pruneExpiredNewsItems === 'function') pruneExpiredNewsItems(7);
 
   // シーズンカレンダーの終了判定（リーグ戦全節完了 かつ 残りのカップ戦・欧州コンペ完了時のみ終了）
