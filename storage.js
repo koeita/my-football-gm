@@ -1938,7 +1938,6 @@ function renderSaveSlotsList(mode = _saveSlotsModalMode) {
         `
       : `
           <button type="button" class="btn btn-primary btn-xs" data-slot-load="${slotId}">ロード</button>
-          <button type="button" class="btn btn-danger btn-xs" data-slot-delete="${slotId}">削除</button>
         `;
     return `
       <div class="save-slot-row ${isActive ? 'is-active' : ''}">

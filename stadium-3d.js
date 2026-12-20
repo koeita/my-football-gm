@@ -155,6 +155,11 @@ const Stadium3DViewer = (() => {
   let targetLookAtZ = 0;
   let velTheta = 0;
   let userManualOrbit = false;
+  let manualZoomActive = false;
+  let lastManualOrbitTs = 0;
+  let lastTapTs = 0;
+  let pinchStartDist = 0;
+  let pinchStartRadius = 0;
   let isDragging = false;
   let pointerStartX = 0;
   let pointerStartY = 0;
@@ -1594,6 +1599,10 @@ const Stadium3DViewer = (() => {
     const leftNetBackX = goalNetBoxes.left ? goalNetBoxes.left.min.x : (rawMinX + spanX * 0.006);
     const rightGoalLineX = goalNetBoxes.right ? goalNetBoxes.right.min.x : (rawMaxX - spanX * 0.045);
     const rightNetBackX = goalNetBoxes.right ? goalNetBoxes.right.max.x : (rawMaxX - spanX * 0.006);
+    const leftNetMinZ = goalNetBoxes.left ? goalNetBoxes.left.min.z : -1.0;
+    const leftNetMaxZ = goalNetBoxes.left ? goalNetBoxes.left.max.z : 1.0;
+    const rightNetMinZ = goalNetBoxes.right ? goalNetBoxes.right.min.z : -1.0;
+    const rightNetMaxZ = goalNetBoxes.right ? goalNetBoxes.right.max.z : 1.0;
     const bounds = {
       minX: rawMinX + padX,
       maxX: rawMaxX - padX,
@@ -1603,6 +1612,10 @@ const Stadium3DViewer = (() => {
       leftNetBackX,
       rightGoalLineX,
       rightNetBackX,
+      leftNetMinZ,
+      leftNetMaxZ,
+      rightNetMinZ,
+      rightNetMaxZ,
       y: pitchY,
       baseRadius: Math.max(12.2, Math.min(16.8, spanX * 1.15))
     };
@@ -2234,7 +2247,7 @@ const Stadium3DViewer = (() => {
     };
   }
 
-  function pitchPctToWorldAllowGoal(pctX, pctY) {
+  function pitchPctToWorldAllowGoal(pctX, pctY, clampToGoalWidth = false) {
     if (!match3d || !match3d.bounds) return { x: 0, z: 0 };
     const b = match3d.bounds;
     const nx = Number(pctX);
@@ -2242,19 +2255,32 @@ const Stadium3DViewer = (() => {
     const fx = Number.isFinite(nx) ? nx / 100 : 0.5;
     const fy = Math.max(-0.05, Math.min(1.05, (Number.isFinite(ny) ? ny : 50) / 100));
     const z = b.minZ + fy * (b.maxZ - b.minZ);
-    // ゴールライン越え（fx > 1.0 または fx < 0.0）は実測 Goal_Net の裏ネット内側まで正確に伸ばす
-    const ballPad = 0.055;
+    // ゴールライン越え：ゴール時（clampToGoalWidth=true）のみ実測 Goal_Net の内幅・裏ネットへ収める
+    // ゴールキック・コーナーキック・枠外シュートは絶対に枠内へ押し込まない
+    const ballPad = 0.05;
     if (fx > 1.0) {
-      const t = Math.max(0, Math.min(1, (fx - 1.0) / 0.05));
-      const targetBack = (typeof b.rightNetBackX === 'number' ? b.rightNetBackX : b.maxX + 0.85) - ballPad;
       const startX = typeof b.rightGoalLineX === 'number' ? Math.max(b.maxX, b.rightGoalLineX) : b.maxX;
-      return { x: startX + t * Math.max(0.1, targetBack - startX), z };
+      if (clampToGoalWidth) {
+        const t = Math.max(0, Math.min(1, (fx - 1.0) / 0.05));
+        const targetBack = (typeof b.rightNetBackX === 'number' ? b.rightNetBackX : b.maxX + 0.85) - ballPad;
+        const zMin = (typeof b.rightNetMinZ === 'number' ? b.rightNetMinZ : -1.0) + 0.12;
+        const zMax = (typeof b.rightNetMaxZ === 'number' ? b.rightNetMaxZ : 1.0) - 0.12;
+        return { x: startX + t * Math.max(0.1, targetBack - startX), z: Math.max(zMin, Math.min(zMax, z)) };
+      }
+      const outX = b.minX + Math.min(1.07, fx) * (b.maxX - b.minX);
+      return { x: Math.max(startX + 0.06, outX), z };
     }
     if (fx < 0.0) {
-      const t = Math.max(0, Math.min(1, (-fx) / 0.05));
-      const targetBack = (typeof b.leftNetBackX === 'number' ? b.leftNetBackX : b.minX - 0.85) + ballPad;
       const startX = typeof b.leftGoalLineX === 'number' ? Math.min(b.minX, b.leftGoalLineX) : b.minX;
-      return { x: startX - t * Math.max(0.1, startX - targetBack), z };
+      if (clampToGoalWidth) {
+        const t = Math.max(0, Math.min(1, (-fx) / 0.05));
+        const targetBack = (typeof b.leftNetBackX === 'number' ? b.leftNetBackX : b.minX - 0.85) + ballPad;
+        const zMin = (typeof b.leftNetMinZ === 'number' ? b.leftNetMinZ : -1.0) + 0.12;
+        const zMax = (typeof b.leftNetMaxZ === 'number' ? b.leftNetMaxZ : 1.0) - 0.12;
+        return { x: startX - t * Math.max(0.1, startX - targetBack), z: Math.max(zMin, Math.min(zMax, z)) };
+      }
+      const outX = b.minX + Math.max(-0.07, fx) * (b.maxX - b.minX);
+      return { x: Math.min(startX - 0.06, outX), z };
     }
     return {
       x: b.minX + fx * (b.maxX - b.minX),
@@ -2335,7 +2361,8 @@ const Stadium3DViewer = (() => {
 
     if (frame.ball) {
       const fb = frame.ball;
-      const bw = pitchPctToWorldAllowGoal(fb.x, fb.y);
+      const isGoalBall = Boolean(fb.isGoal);
+      const bw = pitchPctToWorldAllowGoal(fb.x, fb.y, isGoalBall);
       const bzH = Math.max(0, Number(fb.z) || 0);
       match3d.ballCurX = bw.x;
       match3d.ballCurZ = bw.z;
@@ -2364,8 +2391,8 @@ const Stadium3DViewer = (() => {
         const tKey = `${fb.trailFrom[0].toFixed(1)},${fb.trailFrom[1].toFixed(1)}->${fb.trailTo[0].toFixed(1)},${fb.trailTo[1].toFixed(1)}`;
         if (match3d.lastScriptTrailKey !== tKey) {
           match3d.lastScriptTrailKey = tKey;
-          const tfW = pitchPctToWorldAllowGoal(fb.trailFrom[0], fb.trailFrom[1]);
-          const ttW = pitchPctToWorldAllowGoal(fb.trailTo[0], fb.trailTo[1]);
+          const tfW = pitchPctToWorldAllowGoal(fb.trailFrom[0], fb.trailFrom[1], false);
+          const ttW = pitchPctToWorldAllowGoal(fb.trailTo[0], fb.trailTo[1], Boolean(fb.isGoal));
           const isHeavy = Boolean(fb.isGoal || fb.isShot);
           updateMatchTrailRibbon(
             tfW.x, tfW.z, ttW.x, ttW.z,
@@ -2392,7 +2419,7 @@ const Stadium3DViewer = (() => {
 
   function triggerMatchGoalFx(pitchX, pitchY, scoringSide) {
     if (activeMode !== 'match' || !match3d) return false;
-    const w = pitchPctToWorldAllowGoal(pitchX, pitchY);
+    const w = pitchPctToWorldAllowGoal(pitchX, pitchY, true);
     match3d.goalFocusUntilTs = performance.now() + 2400;
     match3d.goalScoringSide = scoringSide || 'home';
     triggerMatchGoalDioramaEffects(w.x, w.z, scoringSide || 'home');
@@ -2401,7 +2428,7 @@ const Stadium3DViewer = (() => {
 
   function triggerMatchSaveFx(pitchX, pitchY, saveSide) {
     if (activeMode !== 'match' || !match3d || !match3d.bounds) return false;
-    const w = pitchPctToWorldAllowGoal(pitchX, pitchY);
+    const w = pitchPctToWorldAllowGoal(pitchX, pitchY, false);
     const b = match3d.bounds;
     if (match3d.receivePulseMesh && match3d.receivePulseMat) {
       match3d.receivePulseMesh.position.set(w.x, b.y + 0.04, w.z);
@@ -2564,12 +2591,20 @@ const Stadium3DViewer = (() => {
     if (payload.ball) {
       const b = payload.ball;
       const toW = pitchPctToWorld(b.toX, b.toY);
-      // ゴール時は実測の奥ネット内側までしっかり突き刺さらせる
+      // ゴール時は実測の奥ネット内側（幅内）までしっかり突き刺さらせる
       if (b.isGoal) {
-        const rightTarget = (typeof mb.rightNetBackX === 'number' ? mb.rightNetBackX : mb.maxX + 0.85) - 0.06;
-        const leftTarget = (typeof mb.leftNetBackX === 'number' ? mb.leftNetBackX : mb.minX - 0.85) + 0.06;
-        toW.x = toW.x >= 0 ? rightTarget : leftTarget;
+        const isRightGoal = toW.x >= 0;
+        const rightTarget = (typeof mb.rightNetBackX === 'number' ? mb.rightNetBackX : mb.maxX + 0.85) - 0.05;
+        const leftTarget = (typeof mb.leftNetBackX === 'number' ? mb.leftNetBackX : mb.minX - 0.85) + 0.05;
+        toW.x = isRightGoal ? rightTarget : leftTarget;
+        const zMin = (isRightGoal ? mb.rightNetMinZ : mb.leftNetMinZ);
+        const zMax = (isRightGoal ? mb.rightNetMaxZ : mb.leftNetMaxZ);
+        if (typeof zMin === 'number' && typeof zMax === 'number') {
+          toW.z = Math.max(zMin + 0.14, Math.min(zMax - 0.14, toW.z));
+        }
       }
+      match3d.ballIsGoalShot = Boolean(b.isGoal);
+      match3d.ballTargetYOffset = b.isGoal ? 0.30 : 0.095;
       const fromW = (typeof b.fromX === 'number' && typeof b.fromY === 'number')
         ? pitchPctToWorld(b.fromX, b.fromY)
         : { x: match3d.ballCurX, z: match3d.ballCurZ };
@@ -2997,12 +3032,13 @@ const Stadium3DViewer = (() => {
       match3d.ballProgress = Math.min(1, match3d.ballProgress + dt / Math.max(0.08, match3d.ballDurationSec));
     }
     const t = match3d.ballProgress;
-    const easeT = 1 - Math.pow(1 - t, 2.2);
+    // ゴールシュートは終盤まで勢いを維持して奥ネットへ鋭く突き刺す
+    const easeT = match3d.ballIsGoalShot ? Math.pow(t, 0.90) : (1 - Math.pow(1 - t, 2.2));
     let bx = match3d.ballFromX + (match3d.ballToX - match3d.ballFromX) * easeT;
     let bz = match3d.ballFromZ + (match3d.ballToZ - match3d.ballFromZ) * easeT;
     const endYOff = typeof match3d.ballTargetYOffset === 'number' ? match3d.ballTargetYOffset : 0.095;
     let baseYOff = 0.095 + (endYOff - 0.095) * easeT;
-    let arcY = Math.sin(t * Math.PI) * match3d.ballArcHeight;
+    let arcY = Math.sin(t * Math.PI) * (match3d.ballIsGoalShot ? Math.min(match3d.ballArcHeight, 0.38) : match3d.ballArcHeight);
 
     if (match3d.ballIsDribble && rawActiveNode && !match3d.pkActive && !isGoalCelebration) {
       const vLen = Math.hypot(rawActiveNode.vx || 0, rawActiveNode.vz || 0);
@@ -3085,20 +3121,26 @@ const Stadium3DViewer = (() => {
       if (gp >= 1) match3d.goalWaveMesh.visible = false;
     }
 
-    // ゴールネット揺れアニメーション（奥へドンッと膨らんで減衰振動）
+    // ゴールネット揺れアニメーション（奥へドンッと膨らんで減衰振動＋一瞬白く視認強調）
     if (match3d.goalNetMeshes && match3d.netShakeSide && match3d.netShakeProgress < 1) {
       const target = match3d.goalNetMeshes[match3d.netShakeSide];
-      match3d.netShakeProgress = Math.min(1, match3d.netShakeProgress + dt / 0.85);
+      match3d.netShakeProgress = Math.min(1, match3d.netShakeProgress + dt / 0.90);
       if (target && target.mesh) {
         if (match3d.netShakeProgress >= 1) {
           target.mesh.position.x = target.baseX;
           target.mesh.scale.x = target.baseScaleX;
+          if (target.mesh.material && typeof target.mesh.material.opacity === 'number') {
+            target.mesh.material.opacity = 0.86;
+          }
         } else {
           const p = match3d.netShakeProgress;
-          const damp = Math.pow(1 - p, 1.8);
+          const damp = Math.pow(1 - p, 1.65);
           const wave = Math.sin(p * Math.PI * 5.0) * damp;
-          target.mesh.position.x = target.baseX + target.sign * wave * 0.055;
-          target.mesh.scale.x = target.baseScaleX * (1 + Math.max(0, wave) * 0.14);
+          target.mesh.position.x = target.baseX + target.sign * wave * 0.095;
+          target.mesh.scale.x = target.baseScaleX * (1 + Math.max(0, wave) * 0.22);
+          if (target.mesh.material && typeof target.mesh.material.opacity === 'number') {
+            target.mesh.material.opacity = 0.86 + Math.max(0, damp) * 0.14;
+          }
         }
       }
     }
@@ -3210,7 +3252,25 @@ const Stadium3DViewer = (() => {
     }
 
     // カメラ制御（PK戦時はペナルティエリア迫力視点、通常時はベンチ側・テレビ中継アングル）
-    if (!isDragging && !userManualOrbit) {
+    // 手動操作時：ズーム倍率を尊重しつつ、逆ハーフが見にくくならないよう注視点を中央またはボールへ緩く追従させる
+    if (!isDragging && (userManualOrbit || manualZoomActive) && !match3d.pkActive) {
+      const isZoomedIn = targetRadius < b.baseRadius * 0.85;
+      if (isZoomedIn) {
+        const fxZoom = match3d.scriptActive ? match3d.scriptFocusX : bx;
+        const fzZoom = match3d.scriptActive ? match3d.scriptFocusZ : bz;
+        targetLookAtX = fxZoom * 0.62;
+        targetLookAtY = b.y + 0.28;
+        targetLookAtZ = fzZoom * 0.34;
+      } else {
+        targetLookAtX = 0;
+        targetLookAtY = b.y + 0.24;
+        targetLookAtZ = 0;
+      }
+      if (!manualZoomActive && userManualOrbit && lastManualOrbitTs && (ts - lastManualOrbitTs) > 4000) {
+        userManualOrbit = false;
+      }
+    }
+    if (!isDragging && !userManualOrbit && !manualZoomActive) {
       if (match3d.pkActive) {
         const goalX = b.maxX;
         targetLookAtX = goalX - 0.85;
@@ -4288,6 +4348,32 @@ const Stadium3DViewer = (() => {
     }
   }
 
+  function adjustZoom(delta) {
+    if (isCinematicMode()) return targetRadius;
+    const minR = activeMode === 'match' ? 6.5 : 9.5;
+    const maxR = activeMode === 'match' ? 32.0 : 58.0;
+    targetRadius = Math.max(minR, Math.min(maxR, targetRadius + (Number(delta) || 0)));
+    if (activeMode === 'match') {
+      manualZoomActive = true;
+      lastManualOrbitTs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    }
+    return targetRadius;
+  }
+
+  function resetCamera() {
+    userManualOrbit = false;
+    manualZoomActive = false;
+    velTheta = 0;
+    if (activeMode === 'match' && match3d && match3d.bounds) {
+      targetTheta = 0.0;
+      targetPhi = 0.96;
+      targetLookAtX = 0;
+      targetLookAtY = match3d.bounds.y + 0.24;
+      targetLookAtZ = 0;
+      targetRadius = match3d.bounds.baseRadius * 0.96;
+    }
+  }
+
   function bindPointerControls(canvas) {
     if (!canvas || canvas._stadium3dBound) return;
     canvas._stadium3dBound = true;
@@ -4308,16 +4394,45 @@ const Stadium3DViewer = (() => {
       }
     });
 
-    // 親のサブタブスワイプや画面スクロールへのタッチ伝播を遮断（興行計画タブでのカメラ回転優先）
+    // 親のサブタブスワイプや画面スクロールへのタッチ伝播を遮断＋2本指ピンチイン／ピンチアウト対応
     canvas.addEventListener('touchstart', (e) => {
       if (isCinematicMode()) return;
       if (e.stopPropagation) e.stopPropagation();
+      if (e.touches && e.touches.length === 2) {
+        isDragging = false;
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        pinchStartDist = Math.hypot(dx, dy);
+        pinchStartRadius = targetRadius;
+      }
     }, { passive: true });
     canvas.addEventListener('touchmove', (e) => {
       if (isCinematicMode()) return;
       if (e.stopPropagation) e.stopPropagation();
+      if (e.touches && e.touches.length === 2 && pinchStartDist > 8) {
+        if (e.cancelable) e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const curDist = Math.max(8, Math.hypot(dx, dy));
+        const minR = activeMode === 'match' ? 6.5 : 9.5;
+        const maxR = activeMode === 'match' ? 32.0 : 58.0;
+        const nextRadius = pinchStartRadius * (pinchStartDist / curDist);
+        targetRadius = Math.max(minR, Math.min(maxR, nextRadius));
+        if (activeMode === 'match') {
+          manualZoomActive = true;
+          lastManualOrbitTs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        }
+        return;
+      }
       if (activeMode !== 'match' && e.cancelable) e.preventDefault();
     }, { passive: false });
+    const endPinch = (e) => {
+      if (!e.touches || e.touches.length < 2) {
+        pinchStartDist = 0;
+      }
+    };
+    canvas.addEventListener('touchend', endPinch, { passive: true });
+    canvas.addEventListener('touchcancel', endPinch, { passive: true });
 
     // WebGLコンテキスト喪失時の安全な2Dフォールバック（クラッシュ・強制リロード防止）
     canvas.addEventListener('webglcontextlost', (e) => {
@@ -4351,11 +4466,12 @@ const Stadium3DViewer = (() => {
       }
       if (dragLockedHorizontal !== false) {
         userManualOrbit = true;
+        lastManualOrbitTs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         camTheta -= dx * 0.0085;
         velTheta = -dx * 0.0055;
         camPhi = Math.max(0.52, Math.min(1.26, camPhi - dy * 0.004));
         updateCameraTransform();
-        const nowTs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        const nowTs = lastManualOrbitTs;
         const dragGap = isCompactViewport() ? 40 : 33;
         if (renderer && scene && camera && (nowTs - lastDragRenderTs) >= dragGap) {
           lastDragRenderTs = nowTs;
@@ -4370,6 +4486,19 @@ const Stadium3DViewer = (() => {
       const wasDragging = isDragging;
       isDragging = false;
       dragLockedHorizontal = null;
+      if (wasDragging && e && e.type === 'pointerup') {
+        const dist = Math.hypot(e.clientX - pointerStartX, e.clientY - pointerStartY);
+        if (activeMode === 'match' && dist < 8) {
+          const nowTs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+          if (nowTs - lastTapTs < 320) {
+            // ダブルタップで標準中継カメラ＆ズームへ即時リセット
+            resetCamera();
+            lastTapTs = 0;
+          } else {
+            lastTapTs = nowTs;
+          }
+        }
+      }
       if (wasDragging && e && e.type === 'pointerup' && activeMode === 'seatmap') {
         const dist = Math.hypot(e.clientX - pointerStartX, e.clientY - pointerStartY);
         if (dist < 7) {
@@ -4391,7 +4520,7 @@ const Stadium3DViewer = (() => {
     canvas.addEventListener('wheel', (e) => {
       if (isCinematicMode()) return;
       e.preventDefault();
-      targetRadius = Math.max(9.5, Math.min(58, targetRadius + e.deltaY * 0.018));
+      adjustZoom(e.deltaY * 0.018);
     }, { passive: false });
   }
 
@@ -4524,6 +4653,7 @@ const Stadium3DViewer = (() => {
           focusCameraOnSeatZone(activeSeatZoneId || (activeSeatZones[0] && activeSeatZones[0].id) || 'main', true);
         } else if (activeMode === 'match') {
           userManualOrbit = false;
+          manualZoomActive = false;
           camTheta = 0.0;
           targetTheta = 0.0;
           camPhi = 0.98;
@@ -4645,6 +4775,8 @@ const Stadium3DViewer = (() => {
     triggerMatchCrowdReaction,
     clearMatchScriptMode,
     playMatchPkVisual,
+    adjustZoom,
+    resetCamera,
     getDebugState
   };
 })();

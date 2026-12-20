@@ -38909,3 +38909,60 @@ body::-webkit-scrollbar,
     background-color: rgba(10, 12, 16, 0.80) !important;
   }
 }
+
+/* 興行計画ヘッダーアクション（モバイル未設定時のボタンはみ出し防止） */
+.comm-ov-header {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.comm-ov-head-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.comm-ov-head-actions .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+@media (max-width: 768px) {
+  .comm-ov-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .comm-ov-head-actions {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  .comm-ov-status {
+    width: 100%;
+  }
+  .comm-ov-head-actions .btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 7px 10px;
+    font-size: 12px;
+    text-align: center;
+  }
+}
+
+/* 3D観戦キャンバスのピンチ・回転タッチ優先 */
+.match-2d-pitch.is-3d-active .match-3d-mount canvas.stadium-3d-canvas {
+  touch-action: none;
+}
+
+/* レッドカード表示（試合の流れマーカー・選手評価点行） */
+.momentum-red-svg {
+  width: 7.5px;
+  height: 9.5px;
+  display: block;
+  flex-shrink: 0;
+}
+.rating-event-badge.red {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}

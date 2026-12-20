@@ -3167,7 +3167,9 @@ function advanceInjuryRecovery() {
 function playQuickMatchResult() {
   if (gameState.isGameOver || gameState.isSeasonOver || gameState.isSimulating) return;
   if (!isTodayMatchDayPending()) return;
-  if (typeof blockIfPreseasonCommercialOrSponsorRequired === 'function' && blockIfPreseasonCommercialOrSponsorRequired({ forceCheck: true })) return;
+  const curDayForGate = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
+  const isPreseasonMatchDay = Boolean(curDayForGate && (curDayForGate.cupCompType === 'preseasonCup' || curDayForGate.preseasonRound));
+  if (!isPreseasonMatchDay && typeof blockIfPreseasonCommercialOrSponsorRequired === 'function' && blockIfPreseasonCommercialOrSponsorRequired({ forceCheck: true })) return;
   const playerClub = getPlayerClub();
   if (playerClub) {
     if (gameState.managerDelegationEnabled) {
@@ -3511,6 +3513,7 @@ const matchLiveState = {
   liveAwayOnTarget: 0,
   momentumBuckets: [],
   momentumGoals: [],
+  momentumReds: [],
   etMomentumExpanded: false,
   pkCursor: 0,
   pkLiveHome: 0,
@@ -3528,6 +3531,51 @@ const matchLiveState = {
 
 function buildMomentumGoalIconSvg() {
   return '<svg class="momentum-goal-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="#ffffff" stroke="#101316" stroke-width="1.8"/><polygon points="12,6.8 16.3,9.9 14.7,14.9 9.3,14.9 7.7,9.9" fill="#101316"/><line x1="12" y1="2" x2="12" y2="6.8" stroke="#101316" stroke-width="1.4"/><line x1="21" y1="8.8" x2="16.3" y2="9.9" stroke="#101316" stroke-width="1.4"/><line x1="18" y1="19.2" x2="14.7" y2="14.9" stroke="#101316" stroke-width="1.4"/><line x1="6" y1="19.2" x2="9.3" y2="14.9" stroke="#101316" stroke-width="1.4"/><line x1="3" y1="8.8" x2="7.7" y2="9.9" stroke="#101316" stroke-width="1.4"/></svg>';
+}
+
+function buildMomentumRedCardIconSvg() {
+  return '<svg class="momentum-red-svg" viewBox="0 0 16 20" aria-hidden="true"><rect x="2" y="1" width="12" height="18" rx="2" fill="#e74c3c" stroke="#101316" stroke-width="1.6"/></svg>';
+}
+
+function collectMomentumRedEvents(md, timelineByMinute) {
+  const maxMin = (md && md.isExtraTime) ? 120 : 90;
+  const maxIdx = maxMin > 90 ? 23 : 17;
+  const reds = [];
+  const seen = new Set();
+  const homeId = md && md.homeClub ? md.homeClub.id : null;
+  const pushRed = (rawMin, side, tSec = null) => {
+    const m = Number(rawMin);
+    if (!Number.isFinite(m) || m <= 0) return;
+    const min = clamp(Math.round(m), 1, maxMin);
+    const s = side === 'away' ? 'away' : 'home';
+    const key = `${min}|${s}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    reds.push({
+      minute: min,
+      t: tSec != null ? Number(tSec) : null,
+      bucketIdx: Math.min(maxIdx, Math.floor((min - 1) / 5)),
+      side: s
+    });
+  };
+  if (md && Array.isArray(md.redCardEvents)) {
+    md.redCardEvents.forEach(rc => {
+      if (!rc) return;
+      const side = rc.side || (homeId != null && rc.clubId === homeId ? 'home' : 'away');
+      pushRed(rc.minute, side, rc.t != null ? rc.t : null);
+    });
+  }
+  if (timelineByMinute && typeof timelineByMinute === 'object') {
+    Object.keys(timelineByMinute).forEach(k => {
+      const m = parseInt(k, 10);
+      const ev = timelineByMinute[k];
+      if (!Number.isNaN(m) && ev && ev.type === 'red') {
+        pushRed(m, ev.side === 'away' ? 'away' : 'home', ev.t != null ? ev.t : null);
+      }
+    });
+  }
+  reds.sort((a, b) => a.minute - b.minute);
+  return reds;
 }
 
 function collectMomentumGoalEvents(md, timelineByMinute) {
@@ -3660,6 +3708,8 @@ function updateMatchMomentumBar(minute, curTimeSec = null) {
   const activeIdx = minute <= 0 ? -1 : Math.min(slotCount - 1, Math.floor((minute - 1) / 5));
   const goalsUp = new Array(slotCount).fill(0);
   const goalsDown = new Array(slotCount).fill(0);
+  const redsUp = new Array(slotCount).fill(0);
+  const redsDown = new Array(slotCount).fill(0);
   (matchLiveState.momentumGoals || []).forEach(g => {
     const goalReached = (curTimeSec != null && g && g.t != null) ? (g.t <= curTimeSec) : (g && g.minute <= minute);
     if (goalReached && g.bucketIdx >= 0 && g.bucketIdx < slotCount) {
@@ -3667,7 +3717,15 @@ function updateMatchMomentumBar(minute, curTimeSec = null) {
       else goalsUp[g.bucketIdx] += 1;
     }
   });
+  (matchLiveState.momentumReds || []).forEach(r => {
+    const redReached = (curTimeSec != null && r && r.t != null) ? (r.t <= curTimeSec) : (r && r.minute <= minute);
+    if (redReached && r.bucketIdx >= 0 && r.bucketIdx < slotCount) {
+      if (r.side === 'away') redsDown[r.bucketIdx] += 1;
+      else redsUp[r.bucketIdx] += 1;
+    }
+  });
   const goalIconSvg = buildMomentumGoalIconSvg();
+  const redIconSvg = buildMomentumRedCardIconSvg();
 
   const slots = barsEl.querySelectorAll('.momentum-slot');
   slots.forEach((slot) => {
@@ -3677,15 +3735,23 @@ function updateMatchMomentumBar(minute, curTimeSec = null) {
     const marksUp = slot.querySelector('.momentum-goal-marks.up');
     const marksDown = slot.querySelector('.momentum-goal-marks.down');
 
-    const upCount = goalsUp[idx] || 0;
-    const downCount = goalsDown[idx] || 0;
-    if (marksUp && Number(marksUp.dataset.goalCount || 0) !== upCount) {
-      marksUp.dataset.goalCount = String(upCount);
-      marksUp.innerHTML = upCount > 0 ? goalIconSvg.repeat(Math.min(2, upCount)) : '';
+    const upG = goalsUp[idx] || 0;
+    const upR = redsUp[idx] || 0;
+    const upSig = `${upG}|${upR}`;
+    if (marksUp && marksUp.dataset.markSig !== upSig) {
+      marksUp.dataset.markSig = upSig;
+      marksUp.dataset.goalCount = String(upG);
+      marksUp.innerHTML = (upG > 0 ? goalIconSvg.repeat(Math.min(2, upG)) : '')
+        + (upR > 0 ? redIconSvg.repeat(Math.min(2, upR)) : '');
     }
-    if (marksDown && Number(marksDown.dataset.goalCount || 0) !== downCount) {
-      marksDown.dataset.goalCount = String(downCount);
-      marksDown.innerHTML = downCount > 0 ? goalIconSvg.repeat(Math.min(2, downCount)) : '';
+    const dnG = goalsDown[idx] || 0;
+    const dnR = redsDown[idx] || 0;
+    const dnSig = `${dnG}|${dnR}`;
+    if (marksDown && marksDown.dataset.markSig !== dnSig) {
+      marksDown.dataset.markSig = dnSig;
+      marksDown.dataset.goalCount = String(dnG);
+      marksDown.innerHTML = (dnG > 0 ? goalIconSvg.repeat(Math.min(2, dnG)) : '')
+        + (dnR > 0 ? redIconSvg.repeat(Math.min(2, dnR)) : '');
     }
 
     if (idx > activeIdx) {
@@ -3728,15 +3794,25 @@ function buildSummaryMomentumHtml(md, homeTheme, awayTheme) {
 
   const slotCount = buckets.length;
   const goals = Array.isArray(md.momentumGoals) ? md.momentumGoals : collectMomentumGoalEvents(md, null);
+  const reds = Array.isArray(md.momentumReds) ? md.momentumReds : collectMomentumRedEvents(md, null);
   const goalsUp = new Array(slotCount).fill(0);
   const goalsDown = new Array(slotCount).fill(0);
+  const redsUp = new Array(slotCount).fill(0);
+  const redsDown = new Array(slotCount).fill(0);
   goals.forEach(g => {
     if (g && g.bucketIdx >= 0 && g.bucketIdx < slotCount) {
       if (g.side === 'away') goalsDown[g.bucketIdx] += 1;
       else goalsUp[g.bucketIdx] += 1;
     }
   });
+  reds.forEach(r => {
+    if (r && r.bucketIdx >= 0 && r.bucketIdx < slotCount) {
+      if (r.side === 'away') redsDown[r.bucketIdx] += 1;
+      else redsUp[r.bucketIdx] += 1;
+    }
+  });
   const goalIconSvg = buildMomentumGoalIconSvg();
+  const redIconSvg = buildMomentumRedCardIconSvg();
 
   const homeColor = (homeTheme && homeTheme.barColor) ? homeTheme.barColor : '#2ecc71';
   const awayColor = (awayTheme && awayTheme.barColor) ? awayTheme.barColor : '#38bdf8';
@@ -3746,8 +3822,12 @@ function buildSummaryMomentumHtml(md, homeTheme, awayTheme) {
     const pct = Math.max(20, Math.min(100, Math.abs(val)));
     const hPct = val >= 0 ? pct : 0;
     const aPct = val < 0 ? pct : 0;
-    const upSvg = goalsUp[idx] > 0 ? `<span class="momentum-goal-marks up">${goalIconSvg.repeat(Math.min(2, goalsUp[idx]))}</span>` : '';
-    const downSvg = goalsDown[idx] > 0 ? `<span class="momentum-goal-marks down">${goalIconSvg.repeat(Math.min(2, goalsDown[idx]))}</span>` : '';
+    const upIcons = (goalsUp[idx] > 0 ? goalIconSvg.repeat(Math.min(2, goalsUp[idx])) : '')
+      + (redsUp[idx] > 0 ? redIconSvg.repeat(Math.min(2, redsUp[idx])) : '');
+    const downIcons = (goalsDown[idx] > 0 ? goalIconSvg.repeat(Math.min(2, goalsDown[idx])) : '')
+      + (redsDown[idx] > 0 ? redIconSvg.repeat(Math.min(2, redsDown[idx])) : '');
+    const upSvg = upIcons ? `<span class="momentum-goal-marks up">${upIcons}</span>` : '';
+    const downSvg = downIcons ? `<span class="momentum-goal-marks down">${downIcons}</span>` : '';
     const divHtml = idx === 18 ? '<div class="momentum-et-divider" aria-hidden="true"></div>' : '';
     return `${divHtml}
       <div class="momentum-slot ${idx >= 18 ? 'is-extra-time' : ''}" data-bucket-idx="${idx}">
@@ -5126,23 +5206,25 @@ function buildHighlightScript(ev, ctx = {}) {
   let impactLat = 50;
 
   if (outcome === 'goal') {
-    impactLat = rf(44.8, 55.2);
+    impactLat = rf(45.2, 54.8);
     const impactDepth = 105.0; // ゴールラインを越えて奥のネットにしっかり当てる
-    const netEndDepth = 103.6; // ネットから少し跳ね返ってネット内で落ち着く
-    const netEndLat = clamp(impactLat + (impactLat >= 50 ? 1.2 : -1.2), 44, 56);
-    const tBounceEnd = tImpact + 0.95;
+    const netEndDepth = 103.8; // ネットから少し跳ね返ってネット内で落ち着く
+    const netEndLat = clamp(impactLat + (impactLat >= 50 ? 1.0 : -1.0), 44.5, 55.5);
+    const tBounceEnd = tImpact + 0.90;
     const tCard = tImpact + 1.30;
     durationSec = tImpact + 1.40;
-    const netHitZ = clamp(shotPeakZ * 0.68, 0.22, 0.56);
+    // クロスバー高を超えずネット中段〜上段へ突き刺さる高さに調整
+    const goalShotPeak = Math.min(shotPeakZ, 0.54);
+    const netHitZ = clamp(goalShotPeak * 0.58, 0.22, 0.42);
 
     pushBallSeg({
-      t0: tShotStart, t1: tImpact, type: 'shot', peakZ: shotPeakZ,
+      t0: tShotStart, t1: tImpact, type: 'shot', peakZ: goalShotPeak,
       fromDepth: shootDepth, fromLat: shootLat, toDepth: impactDepth, toLat: impactLat,
       showTrail: true, trailColor: shotTrailColor, isGoal: true, isShot: true,
       endZ: netHitZ
     });
     pushBallSeg({
-      t0: tImpact, t1: tBounceEnd, type: 'net_bounce', peakZ: Math.max(0.22, netHitZ * 0.62),
+      t0: tImpact, t1: tBounceEnd, type: 'net_bounce', peakZ: Math.max(0.18, netHitZ * 0.52),
       fromDepth: impactDepth, fromLat: impactLat, toDepth: netEndDepth, toLat: netEndLat,
       startZ: netHitZ
     });
@@ -5359,9 +5441,11 @@ function _evalHighlightBallAt(segments, t) {
     posU = 1 - Math.pow(1 - u, 1.32);
     z = Math.sin(u * Math.PI) * (seg.peakZ || 1.6);
   } else if (seg.type === 'shot') {
-    posU = 1 - Math.pow(1 - u, 1.38);
+    // ゴールシュートは終盤まで勢いが落ちないようにしてネット着弾の迫力を出す
+    posU = seg.isGoal ? Math.pow(u, 0.92) : (1 - Math.pow(1 - u, 1.38));
     const endZ = typeof seg.endZ === 'number' ? seg.endZ : 0;
-    z = Math.sin(u * Math.PI) * (seg.peakZ || 0.42) + endZ * u;
+    const arcScale = seg.isGoal ? 0.55 : 1.0;
+    z = Math.sin(u * Math.PI) * (seg.peakZ || 0.42) * arcScale + endZ * u;
   } else if (seg.type === 'net_bounce') {
     // 奥のネットに当たってから落下・小バウンドしながら減速
     posU = 1 - Math.pow(1 - u, 2.35);
@@ -9008,6 +9092,14 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
   const awaySubEntries = buildSubEntries(awayClub, md && md.awaySubEvents, (typeof matchLiveState !== 'undefined' && matchLiveState.awaySubs) ? matchLiveState.awaySubs : []);
   const homeScorers = md.homeScorers || [];
   const awayScorers = md.awayScorers || [];
+  const redByPlayerId = new Map();
+  if (md && Array.isArray(md.redCardEvents)) {
+    md.redCardEvents.forEach(rc => {
+      if (rc && rc.player && rc.player.id) {
+        redByPlayerId.set(rc.player.id, rc.minute || null);
+      }
+    });
+  }
 
   const POS_ORDER = {
     GK: 1,
@@ -9049,10 +9141,14 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
 
       const goalBallSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="2"/><polygon points="12,7.2 16.5,10.5 14.8,15.8 9.2,15.8 7.5,10.5" fill="currentColor"/><line x1="12" y1="7.2" x2="12" y2="2.5" stroke="currentColor" stroke-width="1.6"/><line x1="16.5" y1="10.5" x2="21" y2="9" stroke="currentColor" stroke-width="1.6"/><line x1="14.8" y1="15.8" x2="17.6" y2="19.7" stroke="currentColor" stroke-width="1.6"/><line x1="9.2" y1="15.8" x2="6.4" y2="19.7" stroke="currentColor" stroke-width="1.6"/><line x1="7.5" y1="10.5" x2="3" y2="9" stroke="currentColor" stroke-width="1.6"/></svg>';
       const assistBootSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 16.5V7.5h4.5l2.3 2.8 6.7 1.6c3 .7 4.5 2.2 4.5 4v.6H3z"/><rect x="4" y="17.5" width="2.5" height="2.5" rx="0.4"/><rect x="10.75" y="17.5" width="2.5" height="2.5" rx="0.4"/><rect x="17.5" y="17.5" width="2.5" height="2.5" rx="0.4"/></svg>';
+      const redCardSvg = '<svg width="10" height="12" viewBox="0 0 16 20" aria-hidden="true"><rect x="2" y="1" width="12" height="18" rx="2" fill="#e74c3c" stroke="#101316" stroke-width="1.4"/></svg>';
+      const isSentOff = redByPlayerId.has(p.id);
+      const redMinute = isSentOff ? redByPlayerId.get(p.id) : null;
 
       let eventBadges = '';
       if (goalsCount > 0) eventBadges += `<span class="rating-event-badge goal" title="${goalsCount}得点" aria-label="${goalsCount}得点">${goalBallSvg.repeat(goalsCount)}</span>`;
       if (assistsCount > 0) eventBadges += `<span class="rating-event-badge assist" title="${assistsCount}アシスト" aria-label="${assistsCount}アシスト">${assistBootSvg.repeat(assistsCount)}</span>`;
+      if (isSentOff) eventBadges += `<span class="rating-event-badge red" title="${redMinute ? `${redMinute}分 退場` : '退場'}" aria-label="${redMinute ? `${redMinute}分 退場` : '退場'}">${redCardSvg}</span>`;
 
       const momStarSvg = '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
       const momBadge = isMomPlayer ? `<span class="rating-mom-crown" title="MAN OF THE MATCH">${momStarSvg}MOM</span>` : '';
@@ -9749,14 +9845,17 @@ function closeMatchEventModal() {
 function closeMatchPrecheckModal(preserveScene = false) {
   const modal = document.getElementById('match-precheck-modal');
   if (modal) modal.classList.add('hidden');
-  if (typeof setBodyModalLock === 'function') {
-    setBodyModalLock(false);
-  } else {
-    document.documentElement.classList.remove('modal-open', 'modal-locked');
-    document.body.classList.remove('modal-open', 'modal-locked');
-  }
   if (!preserveScene && typeof SoundEngine !== 'undefined' && SoundEngine) {
     SoundEngine.setScene('office');
+  }
+  const hasOtherOpenOverlay = typeof isAnyBlockingOverlayOpen === 'function' ? isAnyBlockingOverlayOpen() : false;
+  if (!hasOtherOpenOverlay) {
+    if (typeof setBodyModalLock === 'function') {
+      setBodyModalLock(false);
+    } else {
+      document.documentElement.classList.remove('modal-open', 'modal-locked');
+      document.body.classList.remove('modal-open', 'modal-locked');
+    }
   }
 }
 
@@ -10009,6 +10108,10 @@ function openMatchPrecheckModal() {
         if (typeof showToast === 'function') showToast('負傷中の先発選手がいるためキックオフできません。', 'warning');
         return;
       }
+      const isPreseasonDay = Boolean(currentDay && (currentDay.cupCompType === 'preseasonCup' || currentDay.preseasonRound));
+      if (!isPreseasonDay && typeof blockIfPreseasonCommercialOrSponsorRequired === 'function' && blockIfPreseasonCommercialOrSponsorRequired({ forceCheck: true })) {
+        return;
+      }
       if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.playSfx === 'function') {
         SoundEngine.playSfx('ui_tap', { cooldownMs: 0 });
       }
@@ -10119,8 +10222,10 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
   matchLiveState.highlightMinuteSet = selectHighlightMinutesForMatch(byMinute);
   matchLiveState.momentumBuckets = buildMatchMomentumBuckets(matchData, byMinute);
   matchLiveState.momentumGoals = collectMomentumGoalEvents(matchData, byMinute);
+  matchLiveState.momentumReds = collectMomentumRedEvents(matchData, byMinute);
   matchData.momentumBuckets = matchLiveState.momentumBuckets;
   matchData.momentumGoals = matchLiveState.momentumGoals;
+  matchData.momentumReds = matchLiveState.momentumReds;
   initMatchMomentumBar(matchData);
   const htDetailsReset = document.getElementById('halftime-details');
   if (htDetailsReset) htDetailsReset.innerHTML = '';
@@ -10950,7 +11055,7 @@ function playSimPitchMatchOn3d(options = {}) {
   };
   if (typeof matchLiveState !== 'undefined' && matchLiveState) {
     const simTimelineByMinute = {};
-    const prio = { goal: 4, save: 3, shot: 2, corner: 1 };
+    const prio = { goal: 4, red: 3, save: 3, shot: 2, corner: 1 };
     for (const ev of allEvents) {
       const m = Math.max(1, Math.min(90, Number(ev.minute) || (Math.floor((Number(ev.t) || 0) / 60) + 1)));
       const prev = simTimelineByMinute[m];
@@ -10969,6 +11074,10 @@ function playSimPitchMatchOn3d(options = {}) {
       const m = Math.max(1, Math.min(90, Number(ev.minute) || (Math.floor(sec / 60) + 1)));
       return { minute: m, t: sec, side: ev.side, bucketIdx: Math.max(0, Math.min(17, Math.floor((m - 1) / 5))) };
     });
+    matchLiveState.momentumReds = collectMomentumRedEvents(matchLiveState.matchData, simTimelineByMinute);
+    if (matchLiveState.matchData) {
+      matchLiveState.matchData.momentumReds = matchLiveState.momentumReds;
+    }
     if (typeof initMatchMomentumBar === 'function' && matchLiveState.matchData) {
       initMatchMomentumBar(matchLiveState.matchData);
     }

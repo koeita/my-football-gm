@@ -1568,6 +1568,25 @@ function blockIfPreseasonCommercialOrSponsorRequired({ forceCheck = false, targe
   if (typeof stopAdvancingCalendar === 'function') {
     stopAdvancingCalendar();
   }
+  // 作戦最終確認モーダルが開いたままだと showGmModal() が裏キューに隠れて無反応・閉じ時に状態不整合になるため先に閉じる
+  const precheckEl = typeof document !== 'undefined' ? document.getElementById('match-precheck-modal') : null;
+  if (precheckEl && !precheckEl.classList.contains('hidden')) {
+    if (typeof closeMatchPrecheckModal === 'function') {
+      closeMatchPrecheckModal(false);
+    } else {
+      precheckEl.classList.add('hidden');
+    }
+  }
+  // 既に同一の必須設定モーダルが表示中または待機中なら重複キュー積みを防ぐ
+  const requiredTitle = 'スポンサー契約・興行計画の設定が必要です';
+  if (Array.isArray(gmModalQueue) && gmModalQueue.some(m => m && m.title === requiredTitle)) {
+    return true;
+  }
+  const gmOverlayEl = typeof document !== 'undefined' ? document.getElementById('gm-modal-overlay') : null;
+  const gmTitleEl = typeof document !== 'undefined' ? document.getElementById('modal-title') : null;
+  if (gmOverlayEl && !gmOverlayEl.classList.contains('hidden') && gmTitleEl && gmTitleEl.textContent === requiredTitle) {
+    return true;
+  }
   if (typeof showSecretaryModal === 'function') {
     const pClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
     const esc = (s) => (typeof escapeCommHtml === 'function')
@@ -41843,7 +41862,7 @@ function renderCommercialSummaryCard() {
   const identityBtnLabel = identityEditable ? 'エンブレム・ユニフォーム' : 'デザイン確認';
 
   sumRoot.innerHTML = `
-    <div class="panel-header">
+    <div class="panel-header comm-ov-header">
       <div>
         <h2 class="panel-title">興行計画</h2>
       </div>
