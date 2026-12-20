@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261221_0030">
+  <link rel="stylesheet" href="style.css?v=20261221_0045">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -1751,33 +1751,27 @@
   <!-- 記者会見・メディア対応モーダル -->
   <div id="press-conference-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="press-conf-title">
     <div class="modal-card press-conf-modal-card">
-      <div class="profile-top-club-bar">
-        <div class="profile-top-club-left">
-          <span class="modal-category mono" id="press-conf-category">記者会見</span>
+      <div class="info-popup-header">
+        <div class="info-popup-title-wrap">
+          <div class="press-conf-header-meta">
+            <span class="press-conf-category mono" id="press-conf-category">記者会見</span>
+            <span class="press-conf-date mono" id="press-conf-date"></span>
+          </div>
+          <h2 class="info-popup-title" id="press-conf-title">記者会見</h2>
         </div>
-        <div class="profile-top-club-right">
-          <span class="press-conf-date mono" id="press-conf-date"></span>
-          <button type="button" class="btn-modal-close mono hidden" id="btn-close-press-conf" aria-label="閉じる">✕</button>
-        </div>
+        <button type="button" class="btn-modal-close mono hidden" id="btn-close-press-conf" aria-label="閉じる">✕</button>
       </div>
-      <div class="press-conf-body">
+      <div class="modal-body press-conf-body">
         <div class="press-conf-stage" id="press-conf-stage">
           <div class="press-conf-flash-layer" id="press-conf-flash-layer" aria-hidden="true"></div>
-          <div class="press-conf-backdrop" id="press-conf-backdrop"></div>
           <div class="press-conf-speaker-row" id="press-conf-speaker-row"></div>
-          <div class="press-conf-desk" aria-hidden="true">
-            <span class="press-conf-mic"></span>
-            <span class="press-conf-mic"></span>
-            <span class="press-conf-mic"></span>
-          </div>
         </div>
-        <h2 class="press-conf-title" id="press-conf-title">記者会見</h2>
         <div class="press-conf-reporter-row" id="press-conf-reporter-row"></div>
         <div class="press-conf-question" id="press-conf-question"></div>
         <div class="press-conf-options" id="press-conf-options"></div>
         <div class="press-conf-result hidden" id="press-conf-result"></div>
       </div>
-      <div class="press-conf-footer hidden" id="press-conf-footer">
+      <div class="modal-footer press-conf-footer hidden" id="press-conf-footer">
         <button type="button" class="btn btn-primary btn-sm" id="btn-press-conf-done">会見を終了</button>
       </div>
     </div>
@@ -2350,28 +2344,45 @@
     </div>
   </div>
 
-  <!-- シーズン終了・決算・世代交代サマリーモーダル -->
+  <!-- シーズン表彰・ベスト11モーダル（1枚目） -->
+  <div id="season-awards-box" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="awards-headline">
+    <div class="modal-card season-summary-modal-card">
+      <div class="info-popup-header">
+        <div class="info-popup-title-wrap">
+          <h2 class="info-popup-title" id="awards-headline">シーズン表彰</h2>
+        </div>
+      </div>
+      <div class="modal-body season-summary-modal-body">
+        <div class="settlement-tab-pane" id="summary-awards-pane">
+          <!-- JSで年間アワード・ベストイレブンを描画 -->
+        </div>
+      </div>
+      <div class="modal-footer season-summary-modal-footer">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-season-awards">決算報告へ進む</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- シーズン終了・決算・世代交代サマリーモーダル（2枚目） -->
   <div id="season-summary-box" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="summary-headline">
     <div class="modal-card season-summary-modal-card">
       <div class="info-popup-header">
         <div class="info-popup-title-wrap">
-          <h2 class="info-popup-title" id="summary-headline">シーズン終了・決算報告</h2>
+          <h2 class="info-popup-title" id="summary-headline">決算報告</h2>
         </div>
       </div>
       <div class="modal-body season-summary-modal-body">
-        <div class="settlement-tab-bar" id="settlement-tab-bar" role="tablist">
-          <button type="button" class="settlement-tab-btn active" data-settlement-tab="awards" role="tab" aria-selected="true">シーズン表彰・ベスト11</button>
-          <button type="button" class="settlement-tab-btn" data-settlement-tab="finance" role="tab" aria-selected="false">決算・世代交代</button>
-        </div>
-        <div class="settlement-tab-pane" id="summary-awards-pane" role="tabpanel">
-          <!-- JSで年間アワード・ベストイレブンを描画 -->
-        </div>
-        <div class="settlement-tab-pane hidden" id="summary-finance-pane" role="tabpanel">
-          <div class="summary-banner">
-            <p id="summary-reward-text" class="mono"></p>
-            <p id="summary-payroll-projection" class="mono"></p>
-            <p id="summary-contract-warning" class="mono text-danger"></p>
+        <div class="settlement-tab-pane" id="summary-finance-pane">
+          <div id="summary-hero-bar" class="settlement-hero-bar"></div>
+          <div class="settlement-section">
+            <h4 class="summary-subhead">シーズン収支</h4>
+            <div id="summary-reward-text" class="settlement-flat-list mono"></div>
           </div>
+          <div class="settlement-section">
+            <h4 class="summary-subhead">資金・来季予算</h4>
+            <div id="summary-payroll-projection" class="settlement-flat-list mono"></div>
+          </div>
+          <div id="summary-contract-warning" class="settlement-section hidden"></div>
           <div class="summary-logs-wrapper">
             <div class="summary-log-block">
               <h4 class="summary-subhead">現役引退・契約満了・昇格通知</h4>
@@ -2412,6 +2423,6 @@
   <script src="dialogue-loader.js?v=20261217_1545"></script>
   <script src="secretary-dialogue.js?v=20261221_0015"></script>
   <script src="stadium-3d.js?v=20261221_0005"></script>
-  <script src="main.js?v=20261221_0030"></script>
+  <script src="main.js?v=20261221_0045"></script>
 </body>
 </html>

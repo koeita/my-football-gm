@@ -3689,8 +3689,9 @@ function finishSkipRun() {
   if (!gameState.isSeasonOver && !gameState.isGameOver && hasElapsed) {
     openSkipReportModal(buildSkipReport(finishedState));
   } else {
+    const awardsModal = document.getElementById('season-awards-box');
     const seasonModal = document.getElementById('season-summary-box');
-    const seasonOpen = Boolean(seasonModal && !seasonModal.classList.contains('hidden'));
+    const seasonOpen = Boolean((awardsModal && !awardsModal.classList.contains('hidden')) || (seasonModal && !seasonModal.classList.contains('hidden')));
     if (!seasonOpen && typeof setBodyModalLock === 'function') setBodyModalLock(false);
   }
 }
@@ -15294,16 +15295,42 @@ function renderFinancialAlert() {
   }
 }
 
-function openSeasonSettlementModal() {
+function openSeasonAwardsModal() {
+  const modal = document.getElementById('season-awards-box');
+  if (!modal) return;
+  const body = modal.querySelector('.season-summary-modal-body');
+  if (body) body.scrollTop = 0;
+  modal.classList.remove('hidden');
+  if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+}
+
+function closeSeasonAwardsModalAndOpenFinance() {
+  const awardsModal = document.getElementById('season-awards-box');
+  if (awardsModal) awardsModal.classList.add('hidden');
+  openSeasonSettlementModal('finance');
+}
+
+function openSeasonSettlementModal(step = null) {
+  const hasAwards = Boolean(gameState && gameState.lastSettlement && gameState.lastSettlement.awards);
+  if (step !== 'finance' && hasAwards && document.getElementById('season-awards-box')) {
+    openSeasonAwardsModal();
+    return;
+  }
+  const awardsModal = document.getElementById('season-awards-box');
+  if (awardsModal) awardsModal.classList.add('hidden');
   const modal = document.getElementById('season-summary-box');
   if (!modal) return;
+  const body = modal.querySelector('.season-summary-modal-body');
+  if (body) body.scrollTop = 0;
   modal.classList.remove('hidden');
   if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
 }
 
 function closeSeasonSettlementModal() {
+  const awardsModal = document.getElementById('season-awards-box');
   const modal = document.getElementById('season-summary-box');
-  const wasOpen = Boolean(modal && !modal.classList.contains('hidden'));
+  const wasOpen = Boolean((awardsModal && !awardsModal.classList.contains('hidden')) || (modal && !modal.classList.contains('hidden')));
+  if (awardsModal) awardsModal.classList.add('hidden');
   if (modal) modal.classList.add('hidden');
   if (wasOpen && typeof setBodyModalLock === 'function') setBodyModalLock(false);
 }
@@ -15325,29 +15352,53 @@ function renderSeasonSettlement() {
   const weeklyPayroll = getClubWeeklyPayroll(playerClub);
   const safeBudget = getSafeTransferBudget(playerClub);
 
-  const targetStatusText = s.targetAchieved
-    ? `目標（${s.targetLabel}）達成！理事会ボーナス +${formatMoney(s.targetBonus)}`
-    : `目標（${s.targetLabel}）未達`;
-
   const headlineEl = document.getElementById('summary-headline');
   if (headlineEl) {
-    headlineEl.textContent =
-      `${formatSeasonSlash(s.season)} シーズン終了・決算報告（最終順位：第${s.rank}位 ／ ${targetStatusText}）`;
+    headlineEl.textContent = `${formatSeasonSlash(s.season)} 決算報告`;
   }
 
-  const settledNote = s.offseasonPayrollSettled > 0
-    ? ` ／ オフ残週給与精算(${s.remPayrollWeeks || 0}週分) -${formatMoney(s.offseasonPayrollSettled)}`
-    : '';
+  const heroBarEl = document.getElementById('summary-hero-bar');
+  if (heroBarEl) {
+    const goalToneCls = s.targetAchieved ? 'accent-green' : 'text-danger';
+    const goalResultWord = s.targetAchieved ? '達成' : '未達';
+    heroBarEl.innerHTML = `
+      <div class="settlement-hero-item">
+        <span class="settlement-hero-label">最終順位</span>
+        <span class="settlement-hero-val mono">${escapeCommHtml(String(s.rank))}位</span>
+      </div>
+      <div class="settlement-hero-item">
+        <span class="settlement-hero-label">目標 ${escapeCommHtml(s.targetLabel || '')}</span>
+        <span class="settlement-hero-val ${goalToneCls}">${goalResultWord}</span>
+      </div>
+    `;
+  }
+
+  const settledAmt = Math.max(0, Number(s.offseasonPayrollSettled) || 0);
+  const netSeasonCash = (Number(s.totalIncome) || 0) - settledAmt;
   const rewardTextEl = document.getElementById('summary-reward-text');
   if (rewardTextEl) {
-    rewardTextEl.textContent =
-      `収入加算：順位賞金 +${formatMoney(s.prize)} ／ 年間スポンサー・放映権 +${formatMoney(s.sponsorIncome)}${s.targetBonus > 0 ? ` ／ 目標達成ボーナス +${formatMoney(s.targetBonus)}` : ''}（計 +${formatMoney(s.totalIncome)}）${settledNote}`;
+    const rows = [
+      { label: '順位賞金', val: `+${formatMoney(s.prize || 0)}`, cls: 'accent-green' },
+      { label: 'スポンサー・放映権', val: `+${formatMoney(s.sponsorIncome || 0)}`, cls: 'accent-green' }
+    ];
+    if ((s.targetBonus || 0) > 0) {
+      rows.push({ label: '目標達成ボーナス', val: `+${formatMoney(s.targetBonus)}`, cls: 'accent-gold' });
+    }
+    if (settledAmt > 0) {
+      rows.push({ label: `オフ残週給与精算 (${s.remPayrollWeeks || 0}週)`, val: `-${formatMoney(settledAmt)}`, cls: 'text-danger' });
+    }
+    const netSign = netSeasonCash >= 0 ? '+' : '-';
+    const netCls = netSeasonCash >= 0 ? 'accent-green' : 'text-danger';
+    rewardTextEl.innerHTML = `
+      ${rows.map(r => `<div class="settlement-flat-row"><span class="settlement-row-label">${escapeCommHtml(r.label)}</span><span class="settlement-row-val ${r.cls}">${escapeCommHtml(r.val)}</span></div>`).join('')}
+      <div class="settlement-flat-row is-total">
+        <span class="settlement-row-label">収支合計</span>
+        <span class="settlement-row-val ${netCls}">${netSign}${escapeCommHtml(formatMoney(Math.abs(netSeasonCash)))}</span>
+      </div>
+    `;
   }
 
   const projEl = document.getElementById('summary-payroll-projection');
-  const deficitWarning = playerClub.funds < 0
-    ? ' · 債務超過中（収支改善が必要）'
-    : (safeBudget < 0 ? ' · 週給規模過多（収支超過注意）' : '');
   if (projEl) {
     const nextTransferBgt = typeof s.nextTransferBudget === 'number'
       ? s.nextTransferBudget
@@ -15355,20 +15406,40 @@ function renderSeasonSettlement() {
     const nextWageBgt = typeof s.nextWageBudgetWeekly === 'number'
       ? s.nextWageBudgetWeekly
       : (typeof playerClub.wageBudgetWeekly === 'number' ? playerClub.wageBudgetWeekly : weeklyPayroll);
-    projEl.textContent =
-      `総資金：${formatMoney(playerClub.funds)} ／ 来季移籍予算：${formatMoney(nextTransferBgt)} ／ 来季週給枠：${formatWage(nextWageBgt)}（現週給 ${formatWage(weeklyPayroll)}）${deficitWarning}`;
-    projEl.className = (playerClub.funds < 0 || safeBudget < 0) ? 'mono text-danger' : 'mono accent-green';
+    const fundsCls = playerClub.funds < 0 ? 'text-danger' : '';
+    const warnLine = playerClub.funds < 0
+      ? '債務超過中（収支改善が必要）'
+      : (safeBudget < 0 ? '週給規模過多（予算超過注意）' : '');
+    projEl.className = 'settlement-flat-list mono';
+    projEl.innerHTML = `
+      <div class="settlement-flat-row">
+        <span class="settlement-row-label">総資金</span>
+        <span class="settlement-row-val ${fundsCls}">${escapeCommHtml(formatMoney(playerClub.funds))}</span>
+      </div>
+      <div class="settlement-flat-row">
+        <span class="settlement-row-label">来季移籍予算</span>
+        <span class="settlement-row-val">${escapeCommHtml(formatMoney(nextTransferBgt))}</span>
+      </div>
+      <div class="settlement-flat-row">
+        <span class="settlement-row-label">来季週給枠</span>
+        <span class="settlement-row-val">${escapeCommHtml(formatWage(nextWageBgt))}<span class="settlement-row-sub"> / 現 ${escapeCommHtml(formatWage(weeklyPayroll))}</span></span>
+      </div>
+      ${warnLine ? `<div class="settlement-warn-line">${escapeCommHtml(warnLine)}</div>` : ''}
+    `;
   }
 
   const expiringPlayers = playerClub.players.filter(p => p && p.contractYears <= 0 && !(p.loanStatus && p.loanStatus.isLoan) && !p.preContractDeparture);
   const contractWarnEl = document.getElementById('summary-contract-warning');
   if (contractWarnEl) {
     if (expiringPlayers.length > 0) {
-      const names = expiringPlayers.map(p => `${p.pos} ${p.name}`).join('、');
-      contractWarnEl.textContent = `契約満了選手（${expiringPlayers.length}名）：${names}（未更新で開幕すると自由契約で退団）`;
+      const expiringRows = expiringPlayers.map(p => {
+        const pos = escapeCommHtml(p.pos || 'MF');
+        return `<div class="settlement-flat-row"><span class="settlement-row-label"><span class="pos-inline pos-${pos} mono" style="font-weight:800;margin-right:6px;">${pos}</span><span class="settlement-exp-name">${escapeCommHtml(p.name || '')}</span></span><span class="settlement-row-val text-danger">未更新で退団</span></div>`;
+      }).join('');
+      contractWarnEl.innerHTML = `<h4 class="summary-subhead text-danger">契約満了（${expiringPlayers.length}名）</h4><div class="settlement-flat-list">${expiringRows}</div>`;
       contractWarnEl.classList.remove('hidden');
     } else {
-      contractWarnEl.textContent = '';
+      contractWarnEl.innerHTML = '';
       contractWarnEl.classList.add('hidden');
     }
   }
@@ -15407,41 +15478,28 @@ function renderSeasonSettlement() {
     if (typeof bindAwardProfileClicks === 'function') bindAwardProfileClicks(agingEl);
   }
 
+  const awardsHeadlineEl = document.getElementById('awards-headline');
+  if (awardsHeadlineEl) {
+    awardsHeadlineEl.textContent = `${formatSeasonSlash(s.season)} シーズン表彰`;
+  }
   const awardsPaneEl = document.getElementById('summary-awards-pane');
   const financePaneEl = document.getElementById('summary-finance-pane');
-  const tabBarEl = document.getElementById('settlement-tab-bar');
   const hasAwards = Boolean(s.awards);
   if (awardsPaneEl) {
+    awardsPaneEl.classList.remove('hidden');
     awardsPaneEl.innerHTML = hasAwards && typeof buildSeasonAwardsHtml === 'function'
       ? buildSeasonAwardsHtml(s.awards)
       : '<div class="comm-empty-msg">今シーズンの表彰データはありません。</div>';
     if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(awardsPaneEl);
     if (typeof bindAwardProfileClicks === 'function') bindAwardProfileClicks(awardsPaneEl);
   }
-  const setSettlementTab = (tabKey) => {
-    if (awardsPaneEl) awardsPaneEl.classList.toggle('hidden', tabKey !== 'awards');
-    if (financePaneEl) financePaneEl.classList.toggle('hidden', tabKey !== 'finance');
-    if (tabBarEl) {
-      tabBarEl.querySelectorAll('.settlement-tab-btn').forEach(b => {
-        const active = b.dataset.settlementTab === tabKey;
-        b.classList.toggle('active', active);
-        b.setAttribute('aria-selected', active ? 'true' : 'false');
-      });
-    }
-  };
-  setSettlementTab(hasAwards ? 'awards' : 'finance');
-  if (tabBarEl && !tabBarEl._boundSettlementTabs) {
-    tabBarEl._boundSettlementTabs = true;
-    tabBarEl.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-settlement-tab]');
-      if (!btn || !btn.dataset.settlementTab) return;
-      setSettlementTab(btn.dataset.settlementTab);
-    });
+  if (financePaneEl) {
+    financePaneEl.classList.remove('hidden');
   }
 
   if (!s._modalShown && !gameState.isGameOver && !gameState.pendingManagerCrisis) {
     s._modalShown = true;
-    openSeasonSettlementModal();
+    openSeasonSettlementModal(hasAwards ? 'awards' : 'finance');
   }
 }
 
@@ -28338,6 +28396,7 @@ function initGame() {
       const skipConfirmModalTop = document.getElementById('skip-confirm-modal');
       const skipReportModalTop = document.getElementById('skip-report-modal');
       const skipDateModalTop = document.getElementById('skip-to-date-modal');
+      const seasonAwardsModal = document.getElementById('season-awards-box');
       const seasonSummaryModal = document.getElementById('season-summary-box');
       const gmOverlay = document.getElementById('gm-modal-overlay');
       if (recordsOverlay && !recordsOverlay.classList.contains('hidden')) {
@@ -28364,6 +28423,8 @@ function initGame() {
         closeSkipReportModal();
       } else if (skipDateModalTop && !skipDateModalTop.classList.contains('hidden')) {
         closeSkipToDateModal();
+      } else if (seasonAwardsModal && !seasonAwardsModal.classList.contains('hidden')) {
+        closeSeasonAwardsModalAndOpenFinance();
       } else if (seasonSummaryModal && !seasonSummaryModal.classList.contains('hidden')) {
         closeSeasonSettlementModal();
       }
@@ -28515,7 +28576,19 @@ function initGame() {
     });
   }
 
-  // シーズン終了・決算サマリーモーダルの確認・背景クリック
+  // シーズン表彰モーダル（1枚目）：確認ボタン・背景クリックで決算モーダルへ進む
+  const btnConfirmSeasonAwards = document.getElementById('btn-confirm-season-awards');
+  if (btnConfirmSeasonAwards) {
+    btnConfirmSeasonAwards.addEventListener('click', closeSeasonAwardsModalAndOpenFinance);
+  }
+  const modalSeasonAwards = document.getElementById('season-awards-box');
+  if (modalSeasonAwards) {
+    modalSeasonAwards.addEventListener('click', (e) => {
+      if (e.target === modalSeasonAwards) closeSeasonAwardsModalAndOpenFinance();
+    });
+  }
+
+  // シーズン終了・決算サマリーモーダル（2枚目）の確認・背景クリック
   const btnConfirmSeasonSummary = document.getElementById('btn-confirm-season-summary');
   if (btnConfirmSeasonSummary) {
     btnConfirmSeasonSummary.addEventListener('click', closeSeasonSettlementModal);
@@ -48371,7 +48444,6 @@ function openPressConferenceModal(scenario) {
 
   const catEl = document.getElementById('press-conf-category');
   const dateEl = document.getElementById('press-conf-date');
-  const backdropEl = document.getElementById('press-conf-backdrop');
   const speakerRowEl = document.getElementById('press-conf-speaker-row');
   const reporterRowEl = document.getElementById('press-conf-reporter-row');
   const titleEl = document.getElementById('press-conf-title');
@@ -48383,9 +48455,6 @@ function openPressConferenceModal(scenario) {
   const doneBtn = document.getElementById('btn-press-conf-done');
 
   const initClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
-  if (backdropEl) {
-    backdropEl.innerHTML = buildPressConfBackdropHtml(initClub);
-  }
   if (speakerRowEl) {
     const spk = scenario.speaker || (initClub && initClub.manager ? { kind: 'manager', person: initClub.manager, name: initClub.manager.name, roleLabel: '監督' } : null);
     let bustHtml = '';
@@ -48521,15 +48590,6 @@ function openPressConferenceModal(scenario) {
         }
 
         if (resEl) {
-          const headlineText = choice.newsHeadline || scenario.title || '会見記事が公開されました';
-          const leadText = choice.newsLead || `「${choice.speech}」`;
-          const headlineHtml = `
-            <div class="press-conf-headline-box">
-              <span class="press-conf-breaking-label mono">速報記事</span>
-              <div class="press-conf-breaking-title">${escapeCommHtml(headlineText)}</div>
-              <div class="press-conf-breaking-lead">${escapeCommHtml(leadText)}</div>
-            </div>
-          `;
           const deltasHtml = deltaChips.length > 0
             ? deltaChips.map(d => `
                 <div class="gm-modal-flat-row">
@@ -48537,22 +48597,8 @@ function openPressConferenceModal(scenario) {
                   <span class="gm-modal-flat-val mono ${d.pos ? 'accent-green' : 'text-danger'}">${escapeCommHtml(d.val)}</span>
                 </div>
               `).join('')
-            : '<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">会見反応</span><span class="gm-modal-flat-val">記事がニュース欄に掲載されました</span></div>';
-          const fanList = buildPressConfFanReactions(choice, scenario, playerClub);
-          const fansHtml = fanList.length > 0
-            ? `
-              <div class="press-conf-fan-list">
-                <div class="press-conf-fan-head">サポーター反応</div>
-                ${fanList.map(r => `
-                  <div class="press-conf-fan-item">
-                    <span class="press-conf-fan-handle mono">${escapeCommHtml(r.handle)}</span>
-                    <span>${escapeCommHtml(r.text)}</span>
-                  </div>
-                `).join('')}
-              </div>
-            `
-            : '';
-          resEl.innerHTML = `${headlineHtml}${deltasHtml}${fansHtml}`;
+            : '<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">会見結果</span><span class="gm-modal-flat-val">回答を記録しました</span></div>';
+          resEl.innerHTML = `<div class="gm-modal-flat-list">${deltasHtml}</div>`;
           resEl.classList.remove('hidden');
           if (typeof resEl.scrollIntoView === 'function') {
             resEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
