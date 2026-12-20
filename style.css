@@ -42278,3 +42278,17 @@ input[type="range"]:not(.finance-range-slider)::-moz-range-thumb {
   white-space: nowrap;
   margin-left: auto;
 }
+
+/* 12. 共通：タップで詳細モーダルが開けるクラブ名・選手名 */
+[data-open-club-id],
+[data-open-club-name],
+[data-open-player-id] {
+  cursor: pointer;
+}
+[data-open-club-id]:hover,
+[data-open-club-name]:hover,
+[data-open-player-id]:hover {
+  text-decoration: underline;
+  text-decoration-color: rgba(46, 204, 113, 0.55);
+  text-underline-offset: 2px;
+}
