@@ -920,20 +920,19 @@ body {
 
 /* 赤字経営・ゲームオーバー警告バー */
 .financial-alert-banner {
-  background-color: var(--bg-panel);
-  border: 1px solid var(--accent-gold);
-  border-left: 4px solid var(--accent-gold);
+  background-color: rgba(243, 156, 18, 0.08);
+  border: 1px solid rgba(243, 156, 18, 0.42);
   color: var(--accent-gold);
   padding: 8px 14px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   margin-bottom: 8px;
   font-size: 12.5px;
   font-weight: 700;
 }
 
 .financial-alert-banner.alert-gameover {
-  border-color: var(--danger-red);
-  border-left-color: var(--danger-red);
+  background-color: rgba(231, 76, 60, 0.10);
+  border-color: rgba(231, 76, 60, 0.48);
   color: var(--danger-red);
 }
 
@@ -1917,8 +1916,7 @@ tbody tr.row-injured:hover {
 .match-ticker-box {
   background-color: var(--bg-main);
   border: 1px solid var(--border-color);
-  border-left: 3px solid var(--accent-green);
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   padding: 10px 14px;
   margin-bottom: 8px;
 }
@@ -2337,8 +2335,7 @@ tbody tr.row-injured:hover {
   gap: 16px;
   background-color: var(--bg-main);
   border: 1px solid var(--border-color);
-  border-left: 3px solid var(--accent-green);
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   padding: 8px 14px;
   flex-shrink: 0;
 }
@@ -2673,9 +2670,8 @@ tbody tr.row-injured:hover {
 
 .detail-mission-box {
   background-color: var(--bg-panel);
-  border: 1px solid var(--border-color);
-  border-left: 3px solid var(--accent-gold);
-  border-radius: 3px;
+  border: 1px solid rgba(243, 156, 18, 0.30);
+  border-radius: var(--radius-sm);
   padding: 10px 14px;
 }
 
@@ -3002,16 +2998,16 @@ tbody tr.row-injured:hover {
 }
 
 .bench-sub-item.fit-main {
-  border-left: 3px solid #2ecc71 !important;
+  border-color: rgba(46, 204, 113, 0.55) !important;
 }
 .bench-sub-item.fit-sub {
-  border-left: 3px solid #38bdf8 !important;
+  border-color: rgba(56, 189, 248, 0.55) !important;
 }
 .bench-sub-item.fit-semi {
-  border-left: 3px solid #f1c40f !important;
+  border-color: rgba(241, 196, 15, 0.55) !important;
 }
 .bench-sub-item.fit-out {
-  border-left: 3px solid #e74c3c !important;
+  border-color: rgba(231, 76, 60, 0.60) !important;
 }
 
 .pitch-node-top {
@@ -3375,7 +3371,7 @@ tbody tr.row-injured:hover {
 }
 
 .bench-sub-item.fit-sub {
-  border-left: 3px solid #38bdf8;
+  border-color: rgba(56, 189, 248, 0.55);
 }
 
 .bench-fit-tag.fit-sub {
@@ -5256,12 +5252,11 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
 }
 
 .facility-feedback-banner {
-  background-color: rgba(46, 204, 113, 0.14);
-  border: 1px solid var(--accent-green);
-  border-left: 4px solid var(--accent-green);
+  background-color: rgba(46, 204, 113, 0.10);
+  border: 1px solid rgba(46, 204, 113, 0.40);
   color: var(--text-main);
   padding: 10px 14px;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   font-size: 13px;
   font-weight: 700;
 }
@@ -5822,35 +5817,31 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
 
 .neg-feedback-box {
   padding: 10px 14px;
-  border-radius: 4px;
-  border: 1px solid #3a3f45;
-  border-left: 4px solid var(--text-muted);
-  background-color: #1a1d20;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background-color: #161a1e;
   font-size: 12px;
   line-height: 1.5;
   color: var(--text-main);
 }
 
 .neg-feedback-box.status-info {
-  border-left-color: var(--accent-green);
+  border-color: rgba(46, 204, 113, 0.35);
 }
 
 .neg-feedback-box.status-success {
-  border-color: var(--accent-green);
-  border-left-color: var(--accent-green);
-  background-color: rgba(46, 204, 113, 0.12);
+  border-color: rgba(46, 204, 113, 0.48);
+  background-color: rgba(46, 204, 113, 0.10);
 }
 
 .neg-feedback-box.status-warn {
-  border-color: var(--accent-gold);
-  border-left-color: var(--accent-gold);
-  background-color: rgba(243, 156, 18, 0.12);
+  border-color: rgba(243, 156, 18, 0.48);
+  background-color: rgba(243, 156, 18, 0.10);
 }
 
 .neg-feedback-box.status-error {
-  border-color: var(--danger-red);
-  border-left-color: var(--danger-red);
-  background-color: rgba(231, 76, 60, 0.12);
+  border-color: rgba(231, 76, 60, 0.48);
+  background-color: rgba(231, 76, 60, 0.10);
 }
 
 .badge-refused {
@@ -6493,12 +6484,9 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
   max-width: 420px;
   background: #24282c;
   color: #ecf0f1;
-  border-left: 4px solid var(--accent-green);
-  border-top: 1px solid #3a3f45;
-  border-right: 1px solid #3a3f45;
-  border-bottom: 1px solid #3a3f45;
+  border: 1px solid rgba(46, 204, 113, 0.42);
   padding: 10px 14px;
-  border-radius: 4px;
+  border-radius: var(--radius-control);
   font-size: 13px;
   box-shadow: 0 4px 16px rgba(0,0,0,0.5);
   pointer-events: auto;
@@ -6513,20 +6501,20 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
 }
 
 .toast-item.toast-success {
-  border-left-color: var(--accent-green);
+  border-color: rgba(46, 204, 113, 0.48);
 }
 
 .toast-item.toast-warning {
-  border-left-color: #f1c40f;
+  border-color: rgba(241, 196, 15, 0.50);
 }
 
 .toast-item.toast-danger,
 .toast-item.toast-error {
-  border-left-color: #e74c3c;
+  border-color: rgba(231, 76, 60, 0.55);
 }
 
 .toast-item.toast-info {
-  border-left-color: #3498db;
+  border-color: rgba(52, 152, 219, 0.50);
 }
 
 /* ==========================================================================
@@ -10003,7 +9991,6 @@ body.main-menu-active {
   padding: 4px 10px;
   background-color: #20242a;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-left: 3px solid #2ecc71;
   color: #e6edf3;
   border-radius: 6px;
   cursor: pointer;
@@ -14548,22 +14535,22 @@ button.hidden,
   }
 
   body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node.fit-main:not(.tactical-drag-ghost-card) {
-    border-left: 3px solid #2ecc71 !important;
+    border-color: rgba(46, 204, 113, 0.62) !important;
   }
 
   body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node.fit-sub:not(.tactical-drag-ghost-card),
   body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node.sub-pos:not(.tactical-drag-ghost-card) {
-    border-left: 3px solid #38bdf8 !important;
+    border-color: rgba(56, 189, 248, 0.62) !important;
   }
 
   body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node.fit-semi:not(.tactical-drag-ghost-card),
   body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node.semi-pos:not(.tactical-drag-ghost-card) {
-    border-left: 3px solid #f1c40f !important;
+    border-color: rgba(241, 196, 15, 0.62) !important;
   }
 
   body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node.fit-out:not(.tactical-drag-ghost-card),
   body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node.out-of-pos:not(.tactical-drag-ghost-card) {
-    border-left: 3px solid #e74c3c !important;
+    border-color: rgba(231, 76, 60, 0.68) !important;
   }
 
   body[data-active-tab="roster"][data-roster-subtab="board"] #pitch-nodes-layer .pitch-node.selected:not(.tactical-drag-ghost-card) {
@@ -14955,10 +14942,10 @@ button.hidden,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 12px;
-  background: #14171a;
-  border-left: 3px solid var(--accent-green);
-  border-radius: 4px;
+  padding: 6px 4px;
+  background: transparent;
+  border-bottom: 1px solid rgba(46, 204, 113, 0.28);
+  border-radius: 0;
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;
@@ -19462,10 +19449,8 @@ body {
   justify-content: center;
   gap: 12px;
   background: linear-gradient(90deg, var(--home-kit-bg, transparent) 0%, #14171a 35%, #14171a 65%, var(--away-kit-bg, transparent) 100%);
-  border: 1px solid #282e35;
-  border-left: 3px solid var(--home-kit-border, #282e35);
-  border-right: 3px solid var(--away-kit-border, #282e35);
-  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: var(--radius-sm);
   padding: 5px 12px;
   font-size: 13px;
   flex-shrink: 0;
@@ -23908,8 +23893,8 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   gap: 3px;
   padding: 7px 10px;
   background: rgba(148, 163, 184, 0.08);
-  border-left: 3px solid #38bdf8;
-  border-radius: 4px;
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  border-radius: var(--radius-sm);
 }
 
 .gm-report-mgr-meta {
@@ -23933,8 +23918,8 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   gap: 10px;
   padding: 7px 10px;
   background: rgba(46, 204, 113, 0.08);
-  border-left: 3px solid #2ecc71;
-  border-radius: 4px;
+  border: 1px solid rgba(46, 204, 113, 0.26);
+  border-radius: var(--radius-sm);
 }
 
 .gm-report-next-label {
@@ -24101,9 +24086,9 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   flex-direction: column;
   gap: 2px;
   padding: 7px 10px;
-  background: rgba(255, 255, 255, 0.03);
-  border-left: 3px solid #f59e0b;
-  border-radius: 4px;
+  background: rgba(245, 158, 11, 0.06);
+  border: 1px solid rgba(245, 158, 11, 0.26);
+  border-radius: var(--radius-sm);
 }
 
 .gm-ceremony-verdict-label {
@@ -25483,11 +25468,8 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 
 .office-deadline-section {
   background: #1a1d20;
-  border-left: 3px solid #f59e0b;
-  border-top: 1px solid rgba(245, 158, 11, 0.28);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 6px;
+  border: 1px solid rgba(245, 158, 11, 0.30);
+  border-radius: var(--radius-sm);
   padding: 10px 14px;
   display: flex;
   flex-direction: column;
@@ -25495,8 +25477,7 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 }
 
 .office-deadline-section.is-urgent {
-  border-left-color: #ef4444;
-  border-top-color: rgba(239, 68, 68, 0.4);
+  border-color: rgba(239, 68, 68, 0.45);
 }
 
 .deadline-banner-top {
@@ -35790,8 +35771,8 @@ body::-webkit-scrollbar,
   max-width: calc(100% - 16px);
   padding: 5px 12px;
   background: rgba(18, 20, 23, 0.90);
-  border-left: 3px solid #2ecc71;
-  border-radius: 4px;
+  border: 1px solid rgba(46, 204, 113, 0.38);
+  border-radius: var(--radius-sm);
   color: #f0f3f6;
   font-size: 11px;
   pointer-events: none;
@@ -35799,7 +35780,7 @@ body::-webkit-scrollbar,
 }
 
 .match-pitch-mini-banner.is-red {
-  border-left-color: #e74c3c;
+  border-color: rgba(231, 76, 60, 0.48);
 }
 
 .match-pitch-mini-banner.hidden {
