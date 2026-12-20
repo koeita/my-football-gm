@@ -9630,7 +9630,7 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
     const formationKey = (club && club.formation) || '4-3-3';
     return `
       <div class="summary-board-team-strip ${isHome ? 'is-home' : 'is-away'}">
-        <div class="sbts-left">
+        <div class="sbts-left" ${club ? `data-open-club-id="${club.id || ''}" data-open-club-name="${club.name || ''}"` : ''}>
           ${getClubEmblemSvg(club, 18, 'sbts-emblem')}
           <span class="sbts-code mono">${getClubShortCode(club)}</span>
           <span class="sbts-side mono">${isHome ? 'HOME' : 'AWAY'}</span>
@@ -9766,11 +9766,19 @@ function buildMatchSummaryHtml(md) {
   }
 
   const homeScorersHtml = homeScorers.length > 0
-    ? homeScorers.slice().sort((a, b) => a.minute - b.minute).map(s => `<div class="scorer-item">${s.minute}' ${s.scorer ? s.scorer.name : (s.name || '得点')}${s.goalTag ? ` (${s.goalTag})` : ''}</div>`).join('')
+    ? homeScorers.slice().sort((a, b) => a.minute - b.minute).map(s => {
+        const pid = (s.scorer && s.scorer.id) || s.scorerId || '';
+        const sName = s.scorer ? s.scorer.name : (s.name || '得点');
+        return `<div class="scorer-item">${s.minute}' <span ${pid ? `data-open-player-id="${pid}"` : ''}>${sName}</span>${s.goalTag ? ` (${s.goalTag})` : ''}</div>`;
+      }).join('')
     : '<div class="scorer-item" style="color:var(--text-muted);">-</div>';
 
   const awayScorersHtml = awayScorers.length > 0
-    ? awayScorers.slice().sort((a, b) => a.minute - b.minute).map(s => `<div class="scorer-item">${s.minute}' ${s.scorer ? s.scorer.name : (s.name || '得点')}${s.goalTag ? ` (${s.goalTag})` : ''}</div>`).join('')
+    ? awayScorers.slice().sort((a, b) => a.minute - b.minute).map(s => {
+        const pid = (s.scorer && s.scorer.id) || s.scorerId || '';
+        const sName = s.scorer ? s.scorer.name : (s.name || '得点');
+        return `<div class="scorer-item">${s.minute}' <span ${pid ? `data-open-player-id="${pid}"` : ''}>${sName}</span>${s.goalTag ? ` (${s.goalTag})` : ''}</div>`;
+      }).join('')
     : '<div class="scorer-item" style="color:var(--text-muted);">-</div>';
 
   // 枠内シュート数・xG・パス数の取得または算出（必ず スコア <= 枠内シュート <= 総シュート数 を保証）
@@ -9817,7 +9825,13 @@ function buildMatchSummaryHtml(md) {
   } else {
     if (homeScorers.length > 0 || awayScorers.length > 0) {
       const allScorers = [...homeScorers.map(s => ({ ...s, club: homeClub })), ...awayScorers.map(s => ({ ...s, club: awayClub }))].sort((a,b) => a.minute - b.minute);
-      highlightsHtml = allScorers.slice(0, 3).map(s => `<div class="summary-highlight-item"><span class="mono" style="color:#f1c40f;font-weight:700;min-width:26px;">[${s.minute}']</span><span>GOAL!! ${s.club.name} ${s.scorer ? s.scorer.name : (s.name || '')} が鮮やかなゴールを記録！</span></div>`).join('');
+      highlightsHtml = allScorers.slice(0, 3).map(s => {
+        const pid = (s.scorer && s.scorer.id) || s.scorerId || '';
+        const sName = s.scorer ? s.scorer.name : (s.name || '');
+        const cId = (s.club && s.club.id) || '';
+        const cName = (s.club && s.club.name) || '';
+        return `<div class="summary-highlight-item"><span class="mono" style="color:#f1c40f;font-weight:700;min-width:26px;">[${s.minute}']</span><span>GOAL!! <span ${cName ? `data-open-club-id="${cId}" data-open-club-name="${cName}"` : ''}>${cName}</span> <span ${pid ? `data-open-player-id="${pid}"` : ''}>${sName}</span> が鮮やかなゴールを記録！</span></div>`;
+      }).join('');
     } else {
       highlightsHtml = `<div class="summary-highlight-item" style="color:var(--text-muted);">両チーム堅い守備で決定機を許さずタイムアップ。</div>`;
     }
@@ -10551,7 +10565,7 @@ function openMatchPrecheckModal() {
       <div class="precheck-top-summary">
         <div class="precheck-vs-row">
           <div class="precheck-club-box is-player" style="${myPreTheme.inlineVars || ''}">
-            <div class="precheck-club-title-wrap">
+            <div class="precheck-club-title-wrap" data-open-club-id="${playerClub.id || ''}" data-open-club-name="${playerClub.name || ''}">
               ${getClubEmblemSvg(playerClub, 22, 'precheck-emblem')}
               <span class="precheck-club-name mono">${getClubShortCode(playerClub)}</span>
               <span class="precheck-club-ovr mono"><strong class="${typeof getOvrTierClass === 'function' ? getOvrTierClass(homeAvgOvr) : ''}">${homeAvgOvr}</strong></span>
@@ -10567,7 +10581,7 @@ function openMatchPrecheckModal() {
           </div>
           <div class="precheck-vs-badge">VS</div>
           <div class="precheck-club-box" style="${oppPreTheme.inlineVars || ''}" data-side="opp">
-            <div class="precheck-club-title-wrap">
+            <div class="precheck-club-title-wrap" ${(opponentClub || oppName) ? `data-open-club-id="${(opponentClub && opponentClub.id) || ''}" data-open-club-name="${(opponentClub && opponentClub.name) || oppName || ''}"` : ''}>
               <span class="precheck-venue-tag">${isHome ? 'A' : 'H'}</span>
               <span class="precheck-club-ovr mono"><strong class="${typeof getOvrTierClass === 'function' ? getOvrTierClass(oppOvr) : ''}">${oppOvr}</strong></span>
               <span class="precheck-club-name mono">${getClubShortCode(opponentClub || oppName)}</span>

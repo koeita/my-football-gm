@@ -3012,7 +3012,7 @@ function renderOfficeOverview() {
     return `
       <tr class="${rowClass}" data-office-jump="standings">
         <td class="col-rank"><span class="rank-cell-inner"><span class="${rankBadgeClass}">${rankNum}</span>${rankDeltaHtml}</span></td>
-        <td class="col-team"><span class="team-cell-wrap">${emblemHtml}<span class="team-name-text">${escapeCommHtml(c.name || '')}</span></span></td>
+        <td class="col-team"><span class="team-cell-wrap" data-open-club-id="${escapeCommHtml(c.id || '')}" data-open-club-name="${escapeCommHtml(c.name || '')}">${emblemHtml}<span class="team-name-text">${escapeCommHtml(c.name || '')}</span></span></td>
         <td class="col-num col-played">${c.played || 0}</td>
         <td class="col-num col-won">${c.won || 0}</td>
         <td class="col-num col-drawn">${c.drawn || 0}</td>
@@ -5884,7 +5884,7 @@ function checkAndShowSecretaryImportantAlerts(dayObj) {
       const dlg = hasHelper
         ? SecretaryDialogue.getEventDialogue('contract_expiry_warning', { expiringCount: expiring.length, namesText }, sec)
         : { pages: [`${namesText} など${expiring.length}名の契約残りが1年となっております。`] };
-      const expRows = expiring.slice(0, 3).map(p => `<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">${escapeCommHtml(p.pos)} ${escapeCommHtml(p.name)}</span><span class="gm-modal-flat-val text-danger mono">残${p.contractYears || 0}年 / OVR ${typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : '-'}</span></div>`).join('');
+      const expRows = expiring.slice(0, 3).map(p => `<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">${escapeCommHtml(p.pos)} <span data-open-player-id="${escapeCommHtml(p.id || '')}">${escapeCommHtml(p.name)}</span></span><span class="gm-modal-flat-val text-danger mono">残${p.contractYears || 0}年 / OVR ${typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : '-'}</span></div>`).join('');
       showSecretaryModal({
         topic: '契約満了注意',
         title: `契約残り1年の選手が ${expiring.length}名 います`,
@@ -9753,7 +9753,7 @@ function updateOutgoingOffersExpiry(opts = {}) {
 function buildOutgoingOfferSummaryRowsHtml(respondedItems) {
   return (respondedItems || []).map(({ offer, outcome, color, fee }) => `
     <div class="gm-modal-flat-row">
-      <span class="gm-modal-flat-label">${escapeCommHtml(offer.playerName)} (${escapeCommHtml(offer.sellerClubName)})</span>
+      <span class="gm-modal-flat-label"><span ${offer.playerId ? `data-open-player-id="${escapeCommHtml(offer.playerId)}"` : ''}>${escapeCommHtml(offer.playerName)}</span> (<span ${(offer.sellerClubId || offer.sellerClubName) ? `data-open-club-id="${escapeCommHtml(offer.sellerClubId || '')}" data-open-club-name="${escapeCommHtml(offer.sellerClubName || '')}"` : ''}>${escapeCommHtml(offer.sellerClubName)}</span>)</span>
       <span class="gm-modal-flat-val mono" style="color:${color};">${escapeCommHtml(outcome)} · ${formatMoney(fee)}</span>
     </div>
   `).join('');
@@ -10948,7 +10948,7 @@ function buildIncomingOfferSummaryRowsHtml(validEvents) {
     }
     return `
       <div class="gm-modal-flat-row">
-        <span class="gm-modal-flat-label">${escapeCommHtml(o.playerName)} (${escapeCommHtml(o.buyerClubName)})</span>
+        <span class="gm-modal-flat-label"><span ${o.playerId ? `data-open-player-id="${escapeCommHtml(o.playerId)}"` : ''}>${escapeCommHtml(o.playerName)}</span> (<span ${(o.buyerClubId || o.buyerClubName) ? `data-open-club-id="${escapeCommHtml(o.buyerClubId || '')}" data-open-club-name="${escapeCommHtml(o.buyerClubName || '')}"` : ''}>${escapeCommHtml(o.buyerClubName)}</span>)</span>
         <span class="gm-modal-flat-val mono" style="color:${tagColor};">${escapeCommHtml(tagLabel)} · ${escapeCommHtml(valText)}</span>
       </div>
     `;
@@ -11185,7 +11185,7 @@ function showIncomingOffersSecretarySummaryModal(events) {
     }
     return `
       <div class="gm-modal-flat-row">
-        <span class="gm-modal-flat-label">${escapeCommHtml(o.playerName)} (${escapeCommHtml(o.buyerClubName)})</span>
+        <span class="gm-modal-flat-label"><span ${o.playerId ? `data-open-player-id="${escapeCommHtml(o.playerId)}"` : ''}>${escapeCommHtml(o.playerName)}</span> (<span ${(o.buyerClubId || o.buyerClubName) ? `data-open-club-id="${escapeCommHtml(o.buyerClubId || '')}" data-open-club-name="${escapeCommHtml(o.buyerClubName || '')}"` : ''}>${escapeCommHtml(o.buyerClubName)}</span>)</span>
         <span class="gm-modal-flat-val mono" style="color:${tagColor};">${escapeCommHtml(tagLabel)} · ${escapeCommHtml(valText)}</span>
       </div>
     `;
@@ -16335,7 +16335,7 @@ function renderLeagueStats(catKey = 'goals') {
           </div>
           <div class="stats-podium-info">
             <div class="stats-podium-name">${posBadgeHtml}<span class="stats-podium-name-text">${escapeCommHtml(item.player.name)}</span></div>
-            <div class="stats-podium-club">${embHtml}<span>${escapeCommHtml(item.clubName)}</span></div>
+            <div class="stats-podium-club" data-open-club-id="${escapeCommHtml((clubObj && clubObj.id) || item.clubId || '')}" data-open-club-name="${escapeCommHtml(item.clubName || '')}">${embHtml}<span>${escapeCommHtml(item.clubName)}</span></div>
           </div>
           <div class="stats-podium-score mono">${config.formatScore(item.score, item.player)}</div>
         </div>
@@ -16441,7 +16441,7 @@ function renderMatchLog() {
         ${sfBannerHtml}
         <div class="matchday-vs-hero">
           <div class="matchday-club-side ${home.isPlayer ? 'is-player-side' : ''}">
-            <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:3px;">
+            <div data-open-club-id="${escapeCommHtml(home.id || '')}" data-open-club-name="${escapeCommHtml(home.name || '')}" style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:3px;">
               ${getClubEmblemSvg(home, 26, 'matchday-club-emblem')}
               <span class="matchday-club-name mono" style="font-weight:800; font-size:15px; letter-spacing:0.05em;">${getClubShortCode(home)}</span>
             </div>
@@ -16449,7 +16449,7 @@ function renderMatchLog() {
           </div>
           <div class="matchday-vs-badge">VS</div>
           <div class="matchday-club-side ${away.isPlayer ? 'is-player-side' : ''}">
-            <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:3px;">
+            <div data-open-club-id="${escapeCommHtml(away.id || '')}" data-open-club-name="${escapeCommHtml(away.name || '')}" style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:3px;">
               <span class="matchday-club-name mono" style="font-weight:800; font-size:15px; letter-spacing:0.05em;">${getClubShortCode(away)}</span>
               ${getClubEmblemSvg(away, 26, 'matchday-club-emblem')}
             </div>
@@ -16627,7 +16627,7 @@ function renderMatchLog() {
               <div class="matchday-upcoming-opp">
                 ${typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(oppNext, 30, 'matchday-club-emblem') : ''}
                 <div class="matchday-upcoming-opp-meta">
-                  <div class="matchday-upcoming-opp-line">
+                  <div class="matchday-upcoming-opp-line" data-open-club-id="${escapeCommHtml(oppNext.id || '')}" data-open-club-name="${escapeCommHtml(oppNext.name || '')}">
                     <span class="matchday-upcoming-vs mono">vs</span>
                     <strong class="matchday-upcoming-opp-name">${escapeCommHtml(oppNext.name || '対戦相手')}</strong>
                   </div>
@@ -20150,14 +20150,14 @@ function renderFinanceBudgetPanel() {
               const isOut = inst.direction === 'out';
               return `
                 <div class="finance-flat-row">
-                  <span class="finance-row-label">${escapeCommHtml(inst.playerName || '移籍分割')} · 残${inst.remainingSeasons}季</span>
+                  <span class="finance-row-label"><span ${inst.playerId ? `data-open-player-id="${escapeCommHtml(inst.playerId)}"` : ''}>${escapeCommHtml(inst.playerName || '移籍分割')}</span> · 残${inst.remainingSeasons}季</span>
                   <span class="finance-row-val mono ${isOut ? 'text-danger' : 'accent-green'}">${isOut ? '-' : '+'}${formatMoney(inst.amountPerSeason || 0)}/季</span>
                 </div>
               `;
             }).join('')}
             ${sellOnList.map(r => `
               <div class="finance-flat-row">
-                <span class="finance-row-label">売却歩合：${escapeCommHtml(r.playerName || '対象選手')}</span>
+                <span class="finance-row-label">売却歩合：<span ${r.playerId ? `data-open-player-id="${escapeCommHtml(r.playerId)}"` : ''}>${escapeCommHtml(r.playerName || '対象選手')}</span></span>
                 <span class="finance-row-val mono">${r.pct}% 分配契約</span>
               </div>
             `).join('')}
@@ -23564,7 +23564,7 @@ function openPlayerProfileModal(playerId) {
     return `
     <tr class="${r.isCurrent ? 'profile-yearly-current-row' : ''}">
       <td class="mono">${r.seasonYear}</td>
-      <td class="col-yearly-club">${r.clubName}</td>
+      <td class="col-yearly-club">${(r.clubName && !/ユース|フリー|無所属|^-?$/.test(String(r.clubName))) ? `<span data-open-club-id="${escapeCommHtml(r.clubId || '')}" data-open-club-name="${escapeCommHtml(r.clubName)}">${r.clubName}</span>` : r.clubName}</td>
       <td class="mono col-num">${r.age}</td>
       <td class="mono col-num">${r.appearances}</td>
       <td class="mono col-num ${r.goals > 0 ? 'accent-green' : ''}">${r.goals}</td>
@@ -25151,6 +25151,13 @@ function openClubDetailModal(clubIdOrName, initialTab = 'lineup') {
 
   const modalEl = document.getElementById('club-detail-modal');
   if (!modalEl) return false;
+  const cardEl = document.getElementById('club-detail-modal-card');
+  const clubAccent = typeof getClubAccentColor === 'function'
+    ? getClubAccentColor(ctx.clubObj || ctx.id || ctx.name, '#2ecc71')
+    : '#2ecc71';
+  if (cardEl) {
+    cardEl.style.setProperty('--profile-club-accent', clubAccent);
+  }
 
   const leagueEl = document.getElementById('club-detail-league-label');
   const rankEl = document.getElementById('club-detail-rank-inline');
@@ -25221,6 +25228,36 @@ function closeClubDetailModal() {
 (function initClubDetailModalBindings() {
   if (typeof document === 'undefined' || !document.addEventListener) return;
   document.addEventListener('click', (ev) => {
+    const target = ev.target && ev.target.closest ? ev.target : null;
+    if (!target) return;
+    // クラブ詳細モーダル内タブ・閉じるボタンや、別ボタンのクリックは邪魔しない
+    if (target.closest('#btn-close-club-detail-modal, [data-club-tab], [data-msg-profile], [data-msg-negotiate], [data-msg-shortlist], [data-accept-gm-club]')) {
+      return;
+    }
+    const clubTrigger = target.closest('[data-open-club-id], [data-open-club-name]');
+    if (clubTrigger) {
+      const cid = clubTrigger.getAttribute('data-open-club-id');
+      const cname = clubTrigger.getAttribute('data-open-club-name');
+      const key = cid || cname;
+      if (key) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openClubDetailModal(key);
+        return;
+      }
+    }
+    const playerTrigger = target.closest('[data-open-player-id]');
+    if (playerTrigger) {
+      const pid = playerTrigger.getAttribute('data-open-player-id');
+      if (pid && typeof openPlayerProfileModal === 'function') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openPlayerProfileModal(pid);
+      }
+    }
+  }, true);
+
+  document.addEventListener('click', (ev) => {
     const target = ev.target;
     if (!target || !target.closest) return;
 
@@ -25253,17 +25290,6 @@ function closeClubDetailModal() {
         if (bodyEl) bodyEl.scrollTop = 0;
       }
       return;
-    }
-
-    const clubTrigger = target.closest('[data-open-club-id], [data-open-club-name]');
-    if (clubTrigger) {
-      const cid = clubTrigger.getAttribute('data-open-club-id');
-      const cname = clubTrigger.getAttribute('data-open-club-name');
-      const key = cid || cname;
-      if (key) {
-        ev.stopPropagation();
-        openClubDetailModal(key);
-      }
     }
   });
 
@@ -30652,7 +30678,7 @@ function renderSeasonSchedule() {
           <span class="fixture-round-badge">第${weekNum}節</span>
           <span class="fixture-date-badge">${dateStr}</span>
           <span class="fixture-venue-badge ${isHome ? 'fixture-venue-home' : 'fixture-venue-away'}">${isHome ? 'HOME' : 'AWAY'}</span>
-          <span class="fixture-opponent-name" style="display:inline-flex;align-items:center;gap:6px;">vs ${getClubEmblemSvg(oppClub, 18, 'fixture-opp-emblem')}<span class="mono" style="font-weight:700;">${getClubShortCode(oppClub)}</span></span>
+          <span class="fixture-opponent-name" data-open-club-id="${escapeCommHtml((oppClub && oppClub.id) || '')}" data-open-club-name="${escapeCommHtml((oppClub && oppClub.name) || '')}" style="display:inline-flex;align-items:center;gap:6px;">vs ${getClubEmblemSvg(oppClub, 18, 'fixture-opp-emblem')}<span class="mono" style="font-weight:700;">${getClubShortCode(oppClub)}</span></span>
         </div>
         ${statusColHtml}
       </div>
@@ -31878,31 +31904,74 @@ function renderFixtureScoutingModal({ titleText, match, playerClub, oppClub, isH
   else if (oppTac === 'counter') adviceText = '相手の鋭いカウンターに警戒が必要です。ポゼッションで主導権を握り被カウンター機会を減らしましょう。';
   else if (oppTac === 'wingplay') adviceText = '両翼からのクロス攻撃が主軸です。SBの守備力とCBの空中戦が鍵になります。';
 
-  const squadRowsHtml = starters.map((p) => {
-    const isKey = p.calculatedOvr === maxOvr;
-    const pos = p.primaryPosition || p.assignedPos || p.pos || 'MF';
-    const roleGroup = (typeof POS_ROLE_GROUP !== 'undefined' && POS_ROLE_GROUP[pos]) ? POS_ROLE_GROUP[pos] : 'MF';
-    const sv = typeof getPlayerScoutedView === 'function'
-      ? getPlayerScoutedView(p, false)
-      : { isScouted: true, ovrMin: p.calculatedOvr, ovrMax: p.calculatedOvr };
-    const oppOvrHtml = sv.isScouted
-      ? `${p.calculatedOvr}`
-      : buildOvrRangeHtml(sv.ovrMin, sv.ovrMax);
-    const oppOvrCls = sv.isScouted ? getOvrTierClass(p.calculatedOvr) : '';
+  const oppCdCtx = (typeof resolveClubDetailData === 'function')
+    ? resolveClubDetailData(oppClub.id || oppClub.name)
+    : null;
+  const scoutBoardClub = (oppCdCtx && oppCdCtx.clubObj) ? oppCdCtx.clubObj : oppClub;
+  const scoutBoardFormKey = (oppCdCtx && oppCdCtx.formationKey) ? oppCdCtx.formationKey : formation;
+  const scoutBoardSlots = (oppCdCtx && Array.isArray(oppCdCtx.slottedStarters) && oppCdCtx.slottedStarters.length > 0)
+    ? oppCdCtx.slottedStarters
+    : starters.map((p, idx) => ({ player: p, slot: { slotIndex: idx, pos: p.primaryPosition || p.assignedPos || p.pos || 'MF', x: 50, y: 50 } }));
+  const scoutLaidOutNodes = (typeof _layoutClubDetailPitchNodes === 'function')
+    ? _layoutClubDetailPitchNodes(scoutBoardSlots, scoutBoardFormKey)
+    : [];
+  const scoutCaptainId = scoutBoardClub && scoutBoardClub.roles ? scoutBoardClub.roles.captainId : null;
+  const scoutNodesHtml = scoutLaidOutNodes.map(({ player, slot, x, y }) => {
+    const ovrDisp = (typeof _getClubDetailPlayerOvrDisplay === 'function')
+      ? _getClubDetailPlayerOvrDisplay(player, false)
+      : { isScouted: true, text: String(player.calculatedOvr || '-'), tierCls: '' };
+    const shortName = String(player.name || '').split(' ').slice(-1)[0] || player.name;
+    const avatarHtml = typeof getPlayerAvatarHtml === 'function'
+      ? getPlayerAvatarHtml(player, scoutBoardClub, 'cd-pitch-avatar', 48)
+      : '';
+    const ovrPillHtml = ovrDisp.isScouted
+      ? `<span class="cd-node-ovr mono ${ovrDisp.tierCls}">${ovrDisp.text}</span>`
+      : `<span class="cd-node-ovr mono is-range">${ovrDisp.text}</span>`;
+    const isCap = scoutCaptainId && player.id === scoutCaptainId;
+    const capHtml = isCap ? '<span class="cd-node-cap" title="主将">C</span>' : '';
+    const numHtml = player.squadNumber ? `<span class="cd-node-num mono">${player.squadNumber}</span>` : '';
     return `
-      <tr style="${isKey ? 'background:rgba(245,158,11,0.08);' : ''}">
-        <td class="mono" style="font-weight:700; width:44px;"><span class="pos-badge pos-${roleGroup.toLowerCase()} pos-${escapeCommHtml(pos)}">${pos}</span></td>
-        <td>
-          <div style="display:flex; align-items:center; gap:6px;">
-            <span style="font-weight:${isKey ? '800' : '500'}; color:${isKey ? '#ffffff' : '#cbd5e1'};">${p.name}</span>
-            ${isKey ? '<span class="scout-key-badge">主力</span>' : ''}
-          </div>
-        </td>
-        <td class="mono" style="color:var(--text-muted); width:44px;">${p.age}歳</td>
-        <td class="mono" style="width:66px; text-align:right; white-space:nowrap;"><span class="ovr-cell-badge ${oppOvrCls}" style="font-size:12px;">${oppOvrHtml}</span></td>
-      </tr>
+      <button type="button" class="club-detail-pitch-node" data-open-player-id="${escapeCommHtml(player.id)}" style="left:${x.toFixed(2)}%; top:${y.toFixed(2)}%;" title="${escapeCommHtml(player.name)} (${escapeCommHtml(slot.pos)})">
+        <span class="cd-node-avatar-wrap">
+          <span class="cd-node-avatar-circle">${avatarHtml}</span>
+          ${ovrPillHtml}
+          ${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(player) : ''}
+        </span>
+        <span class="cd-node-label">${capHtml}${numHtml}<span class="cd-node-name">${escapeCommHtml(shortName)}</span></span>
+      </button>
     `;
   }).join('');
+  const scoutTeamOvrVal = (oppCdCtx && oppCdCtx.ovrSummary && typeof oppCdCtx.ovrSummary.overall === 'number')
+    ? oppCdCtx.ovrSummary.overall
+    : (oppClub.avgOvr || avgOvr || '-');
+  const scoutTeamOvrTierCls = typeof scoutTeamOvrVal === 'number' && typeof getOvrTierClass === 'function'
+    ? getOvrTierClass(scoutTeamOvrVal)
+    : '';
+  const scoutClubName = (oppCdCtx && oppCdCtx.name) ? oppCdCtx.name : (oppClub.name || '');
+  const scoutEmblemSvg = typeof getClubEmblemSvg === 'function'
+    ? getClubEmblemSvg(scoutBoardClub || scoutClubName, 18)
+    : '';
+  const squadBoardHtml = `
+    <div class="club-detail-pitch-wrap">
+      <div class="club-detail-pitch-stage">
+        <div class="cd-pitch-lines" aria-hidden="true">
+          <span class="cd-pitch-halfway-line"></span>
+          <span class="cd-pitch-center-circle"></span>
+          <span class="cd-pitch-center-dot"></span>
+          <span class="cd-pitch-pen-arc"></span>
+          <span class="cd-pitch-pen-box"></span>
+          <span class="cd-pitch-goal-box"></span>
+        </div>
+        ${scoutNodesHtml}
+      </div>
+      <div class="club-detail-pitch-footer">
+        <span class="cd-pitch-footer-ovr mono ${scoutTeamOvrTierCls}">${scoutTeamOvrVal}</span>
+        ${scoutEmblemSvg ? `<span class="cd-pitch-footer-emblem">${scoutEmblemSvg}</span>` : ''}
+        <span class="cd-pitch-footer-club">${escapeCommHtml(scoutClubName)}</span>
+        <span class="cd-pitch-footer-form mono">${escapeCommHtml(scoutBoardFormKey)}</span>
+      </div>
+    </div>
+  `;
 
   const myMetaText = myRankInfo.rank > 0
     ? `${myRankInfo.divLabel !== oppRankInfo.divLabel && myRankInfo.divLabel ? `${myRankInfo.divLabel} ` : ''}現在 ${myRankInfo.rank}位 (${playerClub.pts || 0}pt)`
@@ -31986,27 +32055,13 @@ function renderFixtureScoutingModal({ titleText, match, playerClub, oppClub, isH
       </div>
     </div>
 
-    <!-- 相手チーム想定スタメン（スカッド一覧11名） -->
+    <!-- 相手チーム想定スタメン（クラブ詳細と同一の作戦ボード） -->
     <div class="scout-squad-panel">
       <div class="scout-panel-header">
         <span class="scout-panel-title">想定スタメン (11名)</span>
         <span class="mono" style="font-size:11px; color:var(--text-muted);">登録選手数: ${oppPlayers.length}名</span>
       </div>
-      <div class="table-wrapper" style="max-height: 280px; overflow-y: auto;">
-        <table class="scout-squad-table">
-          <thead>
-            <tr>
-              <th>POS</th>
-              <th>選手名</th>
-              <th>年齢</th>
-              <th>能力</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${squadRowsHtml}
-          </tbody>
-        </table>
-      </div>
+      ${squadBoardHtml}
     </div>
   `;
 
@@ -38374,7 +38429,7 @@ function sendMonthlyBoardReport(dayObj, closingDayObj = null) {
             </div>
             ${monthlyMvp ? `<div class="gm-ledger-row">
               <span class="gm-ledger-label">月間MVP</span>
-              <span class="gm-ledger-val accent-gold">${escapeCommHtml(monthlyMvp.playerName)} (${escapeCommHtml(monthlyMvp.clubShortCode || monthlyMvp.clubName)} · ${monthlyMvp.goals}G${monthlyMvp.assists}A)</span>
+              <span class="gm-ledger-val accent-gold"><span ${monthlyMvp.playerId ? `data-open-player-id="${escapeCommHtml(monthlyMvp.playerId)}"` : ''}>${escapeCommHtml(monthlyMvp.playerName)}</span> (<span ${(monthlyMvp.clubId || monthlyMvp.clubName) ? `data-open-club-id="${escapeCommHtml(monthlyMvp.clubId || '')}" data-open-club-name="${escapeCommHtml(monthlyMvp.clubName || '')}"` : ''}>${escapeCommHtml(monthlyMvp.clubShortCode || monthlyMvp.clubName)}</span> · ${monthlyMvp.goals}G${monthlyMvp.assists}A)</span>
             </div>` : ''}
             <div class="gm-ledger-row">
               <span class="gm-ledger-label">順位 / シーズン目標</span>
@@ -39609,8 +39664,8 @@ function buildInboxCandidatesHtml(m) {
       <div class="wish-candidate-row">
         <div class="wish-candidate-info">
           <span class="wish-candidate-pos pos-${escapeCommHtml(c.pos)} mono">${escapeCommHtml(c.pos)}</span>
-          <span class="wish-candidate-name">${escapeCommHtml(c.name)}</span>
-          <span class="wish-candidate-meta mono">OVR ${c.ovr} · ${c.age}歳 · ${escapeCommHtml(c.clubName)}</span>
+          <span class="wish-candidate-name" ${c.playerId ? `data-open-player-id="${escapeCommHtml(c.playerId)}"` : ''}>${escapeCommHtml(c.name)}</span>
+          <span class="wish-candidate-meta mono">OVR ${c.ovr} · ${c.age}歳 · <span ${(c.clubId || c.clubName) ? `data-open-club-id="${escapeCommHtml(c.clubId || '')}" data-open-club-name="${escapeCommHtml(c.clubName || '')}"` : ''}>${escapeCommHtml(c.clubName)}</span></span>
           <span class="wish-candidate-fee mono">${feeLabel}</span>
         </div>
         <div class="wish-candidate-actions">
@@ -41157,9 +41212,9 @@ function showMonthlyMvpAwardModal(monthlyMvp) {
           </div>
           <div class="monthly-mvp-player-row">
             <span class="pos-tag pos-${escapeCommHtml(monthlyMvp.pos || 'MF')}">${escapeCommHtml(monthlyMvp.pos || 'MF')}</span>
-            <strong class="monthly-mvp-player-name">${escapeCommHtml(monthlyMvp.playerName)}</strong>
+            <strong class="monthly-mvp-player-name" ${canOpen ? `data-open-player-id="${escapeCommHtml(monthlyMvp.playerId)}"` : ''}>${escapeCommHtml(monthlyMvp.playerName)}</strong>
           </div>
-          <div class="monthly-mvp-club-row">
+          <div class="monthly-mvp-club-row" ${(clubObj || monthlyMvp.clubName) ? `data-open-club-id="${escapeCommHtml((clubObj && clubObj.id) || monthlyMvp.clubId || '')}" data-open-club-name="${escapeCommHtml(monthlyMvp.clubName || '')}"` : ''}>
             ${emblemHtml}
             <span class="monthly-mvp-club-name">${escapeCommHtml(monthlyMvp.clubName)}</span>
             ${ownTagHtml}
@@ -41498,7 +41553,7 @@ function buildSeasonAwardsHtml(awardsObj) {
           ${avatarHtml}
           ${emblemHtml}
           ${nameHtml}
-          <span class="awards-club-code mono">${escapeCommHtml(winner.clubShortCode || winner.clubName || '')}</span>
+          <span class="awards-club-code mono" ${(clubObj || winner.clubName) ? `data-open-club-id="${escapeCommHtml((clubObj && clubObj.id) || winner.clubId || '')}" data-open-club-name="${escapeCommHtml(winner.clubName || '')}"` : ''}>${escapeCommHtml(winner.clubShortCode || winner.clubName || '')}</span>
         </div>
         <span class="awards-stat-inline mono">${escapeCommHtml(statText)}</span>
       </div>
@@ -41716,7 +41771,7 @@ function renderClubRecordsView() {
               ${renderAwardPlayerAvatarHtml(item.p.id, item.p, item.c, 28, 'awards-row-avatar')}
               ${typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(item.c, 18, 'awards-club-emblem') : ''}
               <button type="button" class="player-name-link clickable-player-name awards-winner-name" data-award-profile-id="${escapeCommHtml(item.p.id)}">${escapeCommHtml(item.p.name)}</button>
-              <span class="awards-club-code mono">${escapeCommHtml(getClubShortCode(item.c))}</span>
+              <span class="awards-club-code mono" ${item.c ? `data-open-club-id="${escapeCommHtml(item.c.id || '')}" data-open-club-name="${escapeCommHtml(item.c.name || '')}"` : ''}>${escapeCommHtml(getClubShortCode(item.c))}</span>
             </div>
             <span class="awards-stat-inline mono">${valStr}</span>
           </div>
@@ -48946,7 +49001,7 @@ function openGmJobOfferModal() {
             <div class="gm-job-offer-club-group">
               ${embHtml}
               <div class="gm-job-offer-names">
-                <strong class="gm-job-offer-club">${escapeCommHtml(o.clubName)}</strong>
+                <strong class="gm-job-offer-club" data-open-club-id="${escapeCommHtml(o.clubId || '')}" data-open-club-name="${escapeCommHtml(o.clubName || '')}">${escapeCommHtml(o.clubName)}</strong>
                 <span class="gm-job-offer-div mono ${divCls}">${escapeCommHtml(o.lastRankLabel || o.divisionLabel)}</span>
               </div>
             </div>
@@ -49386,7 +49441,7 @@ function openRetirementConsultationModal(playerId) {
 
   const detailHtml = `
     <div class="gm-modal-flat-list">
-      <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">選手・能力</span><span class="gm-modal-flat-val mono">${escapeCommHtml(p.pos)} #${p.squadNumber || '-'} ${escapeCommHtml(p.fullName || p.name)} / OVR ${ovr}</span></div>
+      <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">選手・能力</span><span class="gm-modal-flat-val mono">${escapeCommHtml(p.pos)} #${p.squadNumber || '-'} <span ${p.id ? `data-open-player-id="${escapeCommHtml(p.id)}"` : ''}>${escapeCommHtml(p.fullName || p.name)}</span> / OVR ${ovr}</span></div>
       <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">年齢・残契約</span><span class="gm-modal-flat-val mono">${p.age}歳 / 残${p.contractYears || 0}年 (${formatWage(wageNow)})</span></div>
       <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">今季成績 / クラブ通算</span><span class="gm-modal-flat-val mono">${p.appearances || 0}試 ${p.goals || 0}G ${p.assists || 0}A / 通算 ${totalClubApps}試 ${totalClubGoals}G</span></div>
       <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">現在市場価値</span><span class="gm-modal-flat-val mono">${formatMoney(mv)}</span></div>

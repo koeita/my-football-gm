@@ -646,29 +646,29 @@
 /* 英数字は各要素本来のウェイトの Barlow Condensed に統一し、日本語は M PLUS Rounded 1c にフォールバックする */
 
 :root {
-  --bg-main: #121417;
-  --bg-panel: #1a1e23;
-  --bg-card: #1e2228;
+  --bg-main: #111519;
+  --bg-panel: #171b20;
+  --bg-card: #1e2329;
   --bg-surface: #22272e;
-  --bg-modal: #1a1d20;
-  --bg-surface-dark: #161a1e;
+  --bg-modal: #171b20;
+  --bg-surface-dark: #14181c;
   --bg-elevated: #24282c;
-  --bg-row-hover: #262c33;
+  --bg-row-hover: #282e36;
   --bg-row-player: rgba(46, 204, 113, 0.10);
-  --border-color: rgba(255, 255, 255, 0.09);
-  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-color: rgba(255, 255, 255, 0.06);
+  --border-subtle: rgba(255, 255, 255, 0.05);
   --border-focus: rgba(46, 204, 113, 0.45);
   --radius-sm: 6px;
   --radius-control: 8px;
   --radius-md: 10px;
   --radius-panel: 14px;
   --radius-modal: 18px;
-  --text-main: #f0f3f6;
-  --text-muted: #8b949e;
+  --text-main: #e2e8f0;
+  --text-muted: #8a94a0;
   --accent-green: #2ecc71;
   --accent-green-dark: #27ae60;
-  --accent-gold: #f39c12;
-  --accent-gold-dark: #d68910;
+  --accent-gold: #f59e0b;
+  --accent-gold-dark: #d97706;
   --accent-cyan: #00d2d3;
   --danger-red: #e74c3c;
   --danger-red-dark: #c0392b;
@@ -678,7 +678,7 @@
   --tier-mid: #fbbf24;
   --tier-low: #f87171;
   --font-sans: 'Barlow Condensed', 'M PLUS Rounded 1c', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: 'Barlow Condensed', 'Roboto Mono', Menlo, Consolas, monospace;
+  --font-mono: 'Roboto Mono', 'Barlow Condensed', Menlo, Consolas, monospace;
   --font-display: 'Barlow Condensed', 'Roboto Mono', sans-serif;
 
   /* セーフエリア & 画面レイアウト一元管理変数 */
@@ -41488,4 +41488,807 @@ body::-webkit-scrollbar,
 }
 .app-dialog-actions .btn.is-danger:hover {
   background: var(--danger-red-dark);
+}
+
+/* 環境設定モーダル：モダン・ダークUIリデザイン */
+#settings-modal-overlay .settings-modal-card {
+  background: #171b20 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #e2e8f0;
+}
+#settings-modal-overlay .profile-modal-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+#settings-modal-overlay #settings-modal-title {
+  color: #e2e8f0;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+#settings-modal-overlay .settings-modal-body {
+  padding: 14px 16px 22px !important;
+  gap: 0 !important;
+}
+
+/* クラブ情報サマリー：2×3 角丸ダークタイル + 資金ワイド強調タイル */
+#settings-modal-overlay .settings-mobile-header-summary:not(.hidden) {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 0 14px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+#settings-modal-overlay .settings-mh-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 2px;
+  border-bottom: none;
+}
+#settings-modal-overlay .settings-mh-club {
+  color: #e2e8f0;
+  font-size: 14.5px;
+  font-weight: 800;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#settings-modal-overlay .settings-mh-gm {
+  color: #8b949e;
+  font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#settings-modal-overlay .settings-mh-gm strong {
+  color: #e2e8f0;
+}
+#settings-modal-overlay .settings-mh-meta-row {
+  color: #8b949e;
+  font-size: 11px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#settings-modal-overlay .settings-mh-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#settings-modal-overlay .settings-mh-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  background: #24282c;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  min-width: 0;
+}
+#settings-modal-overlay .settings-mh-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #8b949e;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+#settings-modal-overlay .settings-mh-val {
+  font-family: 'Roboto Mono', var(--font-mono), monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: #e2e8f0;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#settings-modal-overlay .settings-mh-item-wide {
+  grid-column: span 2;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+#settings-modal-overlay .settings-mh-item-wide .settings-mh-val {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+#settings-modal-overlay .settings-mh-item-wide .accent-gold {
+  color: #f59e0b;
+}
+#settings-modal-overlay .settings-mh-sub {
+  font-size: 11px;
+  font-weight: 600;
+  margin-left: 0;
+  white-space: nowrap;
+}
+
+/* セクション見出し：左端 3px×12px アクセントライン */
+#settings-modal-overlay .settings-section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #9aa4af;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 16px 2px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+#settings-modal-overlay .settings-section-head::before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  background: #2ecc71;
+  flex-shrink: 0;
+}
+
+/* 各設定行 */
+#settings-modal-overlay .settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background-color: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 0 !important;
+  padding: 11px 2px !important;
+  min-width: 0;
+}
+#settings-modal-overlay .settings-row:last-child {
+  border-bottom: none !important;
+}
+#settings-modal-overlay .settings-label-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+#settings-modal-overlay .settings-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#settings-modal-overlay .settings-danger-zone .settings-label {
+  color: #f87171;
+}
+#settings-modal-overlay .settings-desc {
+  font-size: 11px;
+  color: #8b949e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#settings-modal-overlay .settings-control-col {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+/* トグルスイッチ：44×24px フラット */
+#settings-modal-overlay .settings-switch-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  flex-shrink: 0;
+}
+#settings-modal-overlay .settings-switch-text {
+  font-family: 'Roboto Mono', var(--font-mono), monospace;
+  font-size: 11px;
+  font-weight: 700;
+  min-width: 26px;
+  text-align: right;
+  color: #8b949e;
+  white-space: nowrap;
+}
+#settings-modal-overlay .settings-switch-input:checked + .settings-switch-text {
+  color: #2ecc71;
+}
+#settings-modal-overlay .delegation-toggle-track {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: #2f363e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+  flex-shrink: 0;
+}
+#settings-modal-overlay .settings-switch-input:checked ~ .delegation-toggle-track {
+  background: rgba(46, 204, 113, 0.85);
+  border-color: rgba(46, 204, 113, 0.35);
+}
+#settings-modal-overlay .delegation-toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  box-shadow: none;
+  transform: translateX(0);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#settings-modal-overlay .settings-switch-input:checked ~ .delegation-toggle-track .delegation-toggle-thumb {
+  transform: translateX(20px);
+}
+
+/* 音量スライダー：4pxトラック + 15pxシャープ円形つまみ */
+#settings-modal-overlay .settings-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 108px;
+  height: 24px;
+  background: transparent;
+  margin: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  outline: none;
+}
+#settings-modal-overlay .settings-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #2f363e;
+}
+#settings-modal-overlay .settings-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  margin-top: -5.5px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  border: 2px solid #2ecc71;
+  box-shadow: none;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+#settings-modal-overlay .settings-range:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+#settings-modal-overlay .settings-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #2f363e;
+}
+#settings-modal-overlay .settings-range::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  border: 2px solid #2ecc71;
+  box-shadow: none;
+  cursor: pointer;
+}
+#settings-modal-overlay .settings-volume-val {
+  font-family: 'Roboto Mono', var(--font-mono), monospace;
+  min-width: 34px;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 600;
+  color: #e2e8f0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 試聴・補助ボタン：フラット角丸 */
+#settings-modal-overlay .btn-settings-sound-test,
+#settings-modal-overlay .settings-control-col .btn-secondary {
+  background: #2a2f35;
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: none;
+  transition: background-color 0.14s ease, transform 0.08s ease;
+}
+#settings-modal-overlay .btn-settings-sound-test:hover,
+#settings-modal-overlay .settings-control-col .btn-secondary:hover {
+  background: #353c44;
+}
+#settings-modal-overlay .btn-settings-sound-test:active,
+#settings-modal-overlay .settings-control-col .btn-secondary:active {
+  background: #3d454e;
+  transform: scale(0.97);
+}
+#settings-modal-overlay .settings-control-col .btn-danger {
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 試合再生速度・イベント演出：セグメントコントロール */
+#settings-modal-overlay .settings-seg-group {
+  display: inline-flex;
+  align-items: center;
+  background: #24282c;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+#settings-modal-overlay .settings-seg-btn {
+  font-family: 'Roboto Mono', var(--font-mono), monospace;
+  border: none;
+  background: transparent;
+  color: #8b949e;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+#settings-modal-overlay .settings-seg-btn:hover {
+  color: #e2e8f0;
+}
+#settings-modal-overlay .settings-seg-btn.is-active {
+  background: rgba(46, 204, 113, 0.2);
+  color: #2ecc71;
+}
+
+@media (max-width: 420px) {
+  #settings-modal-overlay .settings-range {
+    width: 84px;
+  }
+  #settings-modal-overlay .settings-mh-item {
+    padding: 9px 10px;
+  }
+  #settings-modal-overlay .settings-mh-val {
+    font-size: 12.5px;
+  }
+  #settings-modal-overlay .settings-mh-item-wide .settings-mh-val {
+    font-size: 14px;
+  }
+  #settings-modal-overlay .settings-seg-btn {
+    padding: 5px 9px;
+  }
+}
+
+/* ==========================================
+   グローバル統一ダークUIレイヤー
+   （全タブ・全モーダル・共通UIパーツのモダン化）
+   ========================================== */
+
+/* 1. ベース背景・文字コントラスト・数値フォント */
+body {
+  background-color: var(--bg-main);
+  color: var(--text-main);
+}
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.accent-gold {
+  color: var(--accent-gold);
+}
+
+/* 2. パネル・モーダル外枠（控えめな枠線・発光シャドウ廃止） */
+.panel {
+  background-color: var(--bg-panel);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-panel);
+  box-shadow: none;
+}
+.panel-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.modal-card {
+  background-color: var(--bg-modal);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-main);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+}
+
+/* 3. セクション見出し：左端 3×12px アクセントライン統一 */
+.panel-title,
+.finance-section-title,
+.gm-prop-section-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-main);
+}
+.gm-prop-section-head {
+  display: flex;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.panel-title::before,
+.finance-section-title::before,
+.gm-prop-section-head::before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--accent-green);
+  flex-shrink: 0;
+}
+
+/* 4. ボタン・アクション系（脱・標準枠線ボタン） */
+.btn {
+  border-radius: 8px;
+  box-shadow: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, color 0.14s ease, opacity 0.14s ease, transform 0.08s ease;
+}
+.btn-primary {
+  background-color: var(--accent-green);
+  color: #0e1114;
+  border: 1px solid rgba(46, 204, 113, 0.35);
+  font-weight: 800;
+  box-shadow: none;
+}
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--accent-green-dark);
+  color: #0e1114;
+}
+.btn-secondary {
+  background-color: #2a2f35;
+  color: var(--text-main);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: none;
+}
+.btn-secondary:hover:not(:disabled) {
+  background-color: #353c44;
+  color: var(--text-main);
+}
+.btn-danger {
+  border-radius: 8px;
+  box-shadow: none;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+/* 5. トグルスイッチ全画面統一（44×24px フラット） */
+.delegation-toggle-track {
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: #2f363e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+.delegation-toggle-thumb {
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  background: var(--text-main);
+  box-shadow: none;
+}
+.settings-switch-input:checked ~ .delegation-toggle-track,
+.delegation-toggle-btn.is-on .delegation-toggle-track,
+.delegation-toggle-btn[aria-pressed="true"] .delegation-toggle-track {
+  background: rgba(46, 204, 113, 0.85);
+  border-color: rgba(46, 204, 113, 0.35);
+}
+.settings-switch-input:checked ~ .delegation-toggle-track .delegation-toggle-thumb,
+.delegation-toggle-btn.is-on .delegation-toggle-track .delegation-toggle-thumb,
+.delegation-toggle-btn[aria-pressed="true"] .delegation-toggle-track .delegation-toggle-thumb {
+  transform: translateX(20px);
+}
+
+/* 6. スライダー全画面統一（4pxトラック＋15px円形つまみ）
+   ※ .finance-range-slider は白丸・単色トラック仕様のため除外 */
+input[type="range"]:not(.finance-range-slider) {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 24px;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+}
+input[type="range"]:not(.finance-range-slider)::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #2f363e;
+}
+input[type="range"]:not(.finance-range-slider)::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  margin-top: -5.5px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  border: 2px solid #2ecc71;
+  box-shadow: none;
+  cursor: pointer;
+}
+input[type="range"]:not(.finance-range-slider)::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #2f363e;
+}
+input[type="range"]:not(.finance-range-slider)::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  border: 2px solid #2ecc71;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+/* 7. セグメントコントロール統一（上部サブタブ・財務内タブ） */
+.roster-subnav-bar,
+.market-subnav-bar,
+.facilities-subnav-bar,
+.team-subnav-bar {
+  background: #14181c !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 8px !important;
+  padding: 4px !important;
+  gap: 3px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+}
+.roster-subtab-btn {
+  border-radius: 6px !important;
+  border-bottom: none !important;
+  color: #8a94a0 !important;
+  font-size: 12px !important;
+  min-width: 0 !important;
+}
+.roster-subtab-btn:hover {
+  color: #e2e8f0 !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+}
+.roster-subtab-btn.active {
+  background: rgba(46, 204, 113, 0.16) !important;
+  color: #2ecc71 !important;
+  border-bottom: none !important;
+}
+.finance-inner-tabs {
+  background: #14181c;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  padding: 4px;
+  gap: 3px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.finance-inner-tab-btn {
+  border-bottom: none;
+  border-radius: 6px;
+  padding: 6px 8px;
+  color: #8a94a0;
+  white-space: nowrap;
+  min-width: 0;
+}
+.finance-inner-tab-btn.active {
+  background: rgba(46, 204, 113, 0.16);
+  color: #2ecc71;
+  border-bottom: none;
+}
+
+/* 8. 主要指標サマリー群：角丸ダークタイル化（#24282c / 10px） */
+.finance-hero-pair {
+  gap: 8px;
+  padding: 6px 0 8px;
+}
+.finance-hero-col {
+  background: #24282c;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.finance-cashflow-strip {
+  gap: 8px;
+  padding: 6px 0 8px;
+}
+.finance-cf-cell {
+  background: #24282c;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  padding: 9px 10px;
+}
+.settlement-hero-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  border-bottom: none;
+  padding: 4px 0 8px;
+  margin-bottom: 10px;
+}
+.settlement-hero-item {
+  background: #24282c;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  padding: 10px 12px;
+  justify-content: space-between;
+}
+
+/* 9. モバイル 375px 幅セーフガード */
+.header-funds,
+.finance-total-val,
+.finance-hero-val,
+.finance-cf-val,
+.tab-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.settings-mh-val,
+.finance-hero-col,
+.finance-cf-cell,
+.settlement-hero-item {
+  min-width: 0;
+}
+
+/* 10. オファータブ上部の折り返し防止（375px幅対応） */
+.market-offers-header {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px 12px !important;
+}
+.market-offers-title-wrap {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px 12px !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+}
+.market-offers-title-wrap .panel-title {
+  margin: 0 !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+.market-offers-header .offers-toggle-group {
+  display: inline-flex !important;
+  align-items: center !important;
+  background: #14181c !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 8px !important;
+  padding: 3px !important;
+  gap: 3px !important;
+  box-sizing: border-box !important;
+  max-width: 100% !important;
+}
+.market-offers-header .btn-offers-toggle {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  min-width: 0 !important;
+  padding: 6px 12px !important;
+  border-radius: 6px !important;
+  font-size: 12px !important;
+}
+.market-offers-header .offers-toggle-badge {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+.market-offers-header .team-power-badges {
+  display: flex !important;
+  grid-template-columns: none !important;
+  width: auto !important;
+  flex-wrap: nowrap !important;
+  justify-content: flex-end !important;
+  flex-shrink: 0 !important;
+}
+.market-offers-header .power-badge {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  width: auto !important;
+}
+@media (max-width: 768px) {
+  .market-offers-header {
+    gap: 8px !important;
+  }
+  .market-offers-title-wrap {
+    width: 100% !important;
+    flex: 1 1 100% !important;
+    justify-content: space-between !important;
+  }
+  .market-offers-header .offers-toggle-group {
+    width: 100% !important;
+    flex: 1 1 100% !important;
+  }
+  .market-offers-header .btn-offers-toggle {
+    flex: 1 1 0 !important;
+    padding: 7px 6px !important;
+    font-size: 11.5px !important;
+  }
+  .market-offers-header .team-power-badges {
+    width: 100% !important;
+    justify-content: flex-end !important;
+  }
+}
+
+/* 11. 日程進行カード：長い次戦大会名と日付の干渉防止 */
+.matchday-preview-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.matchday-upcoming-comp {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 180px;
+  overflow: hidden;
+}
+.matchday-upcoming-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.matchday-badge-big {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.matchday-upcoming-date,
+.matchday-preview-header > :last-child {
+  flex-shrink: 0;
+  white-space: nowrap;
+  margin-left: auto;
+}
+
+/* 12. 共通：タップで詳細モーダルが開けるクラブ名・選手名 */
+[data-open-club-id],
+[data-open-club-name],
+[data-open-player-id] {
+  cursor: pointer;
+}
+[data-open-club-id]:hover,
+[data-open-club-name]:hover,
+[data-open-player-id]:hover {
+  text-decoration: underline;
+  text-decoration-color: rgba(46, 204, 113, 0.55);
+  text-underline-offset: 2px;
 }
