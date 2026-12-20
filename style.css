@@ -1875,6 +1875,32 @@ tbody tr.row-injured:hover {
   flex: 1 1 240px;
 }
 
+.precheck-susp-warn {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(243, 156, 18, 0.7);
+  background: rgba(243, 156, 18, 0.14);
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.precheck-susp-warn strong {
+  color: var(--accent-gold);
+}
+
+.precheck-susp-warn-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 240px;
+}
+
 .badge-bargain {
   background-color: rgba(46, 204, 113, 0.18);
   color: var(--accent-green);

@@ -7111,9 +7111,45 @@ function isPlayerSuspendedForComp(player, compCategory = 'league') {
 
 function resolveDisciplineCategory(compKey) {
   if (!compKey || compKey === 'd1' || compKey === 'd2' || compKey === 'd3' || compKey === 'd4' || compKey === 'league') return 'league';
-  if (compKey === 'leagueCup' || compKey === 'nationalCup' || compKey === 'domesticCup') return 'domesticCup';
-  if (compKey === 'championsCup' || compKey === 'europaCup' || compKey === 'conferenceCup' || compKey === 'euroCup') return 'euroCup';
+  if (compKey === 'leagueCup' || compKey === 'nationalCup' || compKey === 'domesticCup' || compKey === 'faCup' || compKey === 'leagueTrophy') return 'domesticCup';
+  if (compKey === 'championsCup' || compKey === 'europaCup' || compKey === 'conferenceCup' || compKey === 'euroCup' || compKey === 'euroLeaguePhase' || compKey === 'euroPlayoff') return 'euroCup';
   return 'preseason';
+}
+
+function resolveCurrentDisciplineCategory(club = null) {
+  const isEuroType = (t) => t === 'euroLeaguePhase' || t === 'euroPlayoff' || t === 'championsCup' || t === 'europaCup' || t === 'conferenceCup';
+  const isClubInEuro = (targetClub) => {
+    if (!targetClub || typeof gameState === 'undefined' || !gameState || !gameState.competitions) return false;
+    return ['championsCup', 'europaCup', 'conferenceCup'].some(ek => {
+      const comp = gameState.competitions[ek];
+      return Boolean(comp && Array.isArray(comp.participants) && comp.participants.some(p => p && p.id === targetClub.id));
+    });
+  };
+  const fromDay = (d) => {
+    if (!d) return null;
+    if (d.isMatchDay) return 'league';
+    if (d.isCupMatchDay) {
+      const cType = d.cupCompType || 'nationalCup';
+      if (isEuroType(cType) && club && !isClubInEuro(club)) return null;
+      return resolveDisciplineCategory(cType);
+    }
+    return null;
+  };
+  const curDay = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
+  if (curDay && !curDay.played) {
+    const todayCat = fromDay(curDay);
+    if (todayCat) return todayCat;
+  }
+  if (typeof gameState !== 'undefined' && gameState && Array.isArray(gameState.calendar)) {
+    const startIdx = Math.max(0, Number(gameState.currentDayIndex) || 0);
+    for (let i = startIdx; i < gameState.calendar.length; i++) {
+      const d = gameState.calendar[i];
+      if (!d || d.played) continue;
+      const cat = fromDay(d);
+      if (cat) return cat;
+    }
+  }
+  return 'league';
 }
 
 function autoAssignClubRoles(club) {

@@ -6819,6 +6819,8 @@ function processSeasonEnd(isSkipped = false) {
           p.momCount = 0;
           p.yellowCards = 0;
           p.redCards = 0;
+          p.compYellowAccum = { league: 0, domesticCup: 0, euroCup: 0 };
+          p.suspensionMatches = { league: 0, domesticCup: 0, euroCup: 0 };
           p._generatedInOffseasonOfSeason = finishedSeasonNum;
           expiredDepartures.add(p.id);
           remainingPoolCount = Math.max(0, remainingPoolCount - 1);
@@ -13589,6 +13591,8 @@ function startNextSeason() {
       p._clubSeasonStats = null;
       p.yellowCards = 0;
       p.redCards = 0;
+      p.compYellowAccum = { league: 0, domesticCup: 0, euroCup: 0 };
+      p.suspensionMatches = { league: 0, domesticCup: 0, euroCup: 0 };
 
       const parentClub = fromId ? getClubById(fromId) : null;
       if (parentClub && !parentClub.isPlayer && Array.isArray(parentClub.players) && parentClub.players.length < MAX_SQUAD_SIZE) {
@@ -13733,6 +13737,8 @@ function startNextSeason() {
       p._clubSeasonStats = null;
       p.yellowCards = 0;
       p.redCards = 0;
+      p.compYellowAccum = { league: 0, domesticCup: 0, euroCup: 0 };
+      p.suspensionMatches = { league: 0, domesticCup: 0, euroCup: 0 };
 
       const destClub = destId ? getClubById(destId) : null;
       if (destClub && !destClub.isPlayer && Array.isArray(destClub.players) && destClub.players.length < MAX_SQUAD_SIZE) {
@@ -13806,6 +13812,8 @@ function startNextSeason() {
       p._clubSeasonStats = null;
       p.yellowCards = 0;
       p.redCards = 0;
+      p.compYellowAccum = { league: 0, domesticCup: 0, euroCup: 0 };
+      p.suspensionMatches = { league: 0, domesticCup: 0, euroCup: 0 };
       if (Array.isArray(gameState.transferMarket) && !gameState.transferMarket.some(x => x.id === p.id)) {
         gameState.transferMarket.push(p);
       }
@@ -14134,6 +14142,7 @@ function startNextSeason() {
       p.yellowCards = 0;
       p.redCards = 0;
       p.compYellowAccum = { league: 0, domesticCup: 0, euroCup: 0 };
+      p.suspensionMatches = { league: 0, domesticCup: 0, euroCup: 0 };
       if (p.injuryDays && p.injuryDays > 0) {
         p.injuryDays = Math.max(0, p.injuryDays - 45);
         p.injuryWeeks = Math.ceil(p.injuryDays / 7);
@@ -14262,6 +14271,8 @@ function startNextSeason() {
       ep.momCount = 0;
       ep.yellowCards = 0;
       ep.redCards = 0;
+      ep.compYellowAccum = { league: 0, domesticCup: 0, euroCup: 0 };
+      ep.suspensionMatches = { league: 0, domesticCup: 0, euroCup: 0 };
     }
   }
 
@@ -14974,15 +14985,19 @@ function updateNavigationTabBadges(playerClub, currentDay, squadCount) {
   if (rosterBadge) {
     const activeSquad = (playerClub.players || []).filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
     const starters = activeSquad.filter(p => p.isStarter);
-    let rawCompKey = 'league';
-    if (currentDay && currentDay.isCupMatchDay) {
-      rawCompKey = currentDay.cupCompType || 'domesticCup';
-    } else if (currentDay && currentDay.isMatchDay) {
-      rawCompKey = currentDay.matchComp || 'league';
-    }
-    const compCat = typeof resolveDisciplineCategory === 'function'
-      ? resolveDisciplineCategory(rawCompKey)
-      : (typeof getCompDisciplineCategory === 'function' ? getCompDisciplineCategory(rawCompKey) : 'league');
+    const compCat = typeof resolveCurrentDisciplineCategory === 'function'
+      ? resolveCurrentDisciplineCategory(playerClub)
+      : (() => {
+          let rawCompKey = 'league';
+          if (currentDay && currentDay.isCupMatchDay) {
+            rawCompKey = currentDay.cupCompType || 'domesticCup';
+          } else if (currentDay && currentDay.isMatchDay) {
+            rawCompKey = currentDay.matchComp || 'league';
+          }
+          return typeof resolveDisciplineCategory === 'function'
+            ? resolveDisciplineCategory(rawCompKey)
+            : 'league';
+        })();
     const excludeIntlNow = typeof shouldExcludeIntlDutyForLineup === 'function' ? shouldExcludeIntlDutyForLineup({}) : true;
     const hasStarterIssue = starters.length < 11 || starters.some(p =>
       (p.injuryDays || 0) > 0 ||
@@ -16706,7 +16721,7 @@ function formatDiffHtml(val) {
 /**
  * 作戦ボード（ピッチUI・フォーメーション選択・控えワンクリック入替リスト）の描画
  */
-function _buildTacticalBoardLeftCornerHtml(player) {
+function _buildTacticalBoardLeftCornerHtml(player, discCat = null) {
   if (!player) return '';
   const isInj = typeof isPlayerInjured === 'function'
     ? isPlayerInjured(player)
@@ -16714,7 +16729,10 @@ function _buildTacticalBoardLeftCornerHtml(player) {
   if (isInj) {
     return '<span class="tb-node-corner-badge is-inj" title="負傷離脱中">+</span>';
   }
-  const isSusp = typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(player, 'league');
+  const cat = discCat || (typeof resolveCurrentDisciplineCategory === 'function'
+    ? resolveCurrentDisciplineCategory(typeof getPlayerClub === 'function' ? getPlayerClub() : null)
+    : 'league');
+  const isSusp = typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(player, cat);
   if (isSusp) {
     return '<span class="tb-node-corner-badge is-susp" title="出場停止">停</span>';
   }
@@ -16735,14 +16753,14 @@ function _buildNodeFatigueTrackHtml(player) {
   return `<span class="precheck-node-ftg-track" aria-hidden="true"><span class="precheck-node-ftg-fill" style="width:${ftgPct}%;background:${ftgColor};"></span></span>`;
 }
 
-function _buildTacticalBoardGridNodeHtml(player, playerClub, isReserve = false) {
+function _buildTacticalBoardGridNodeHtml(player, playerClub, isReserve = false, discCat = null) {
   const baseOvr = getPlayerOverallRating(player);
   const shortName = String(player.name || '').split(' ').slice(-1)[0] || player.name;
   const mainPos = player.primaryPosition || player.pos || 'CM';
   const isCap = playerClub && playerClub.roles && playerClub.roles.captainId === player.id;
   const capHtml = isCap ? '<span class="cd-node-cap" title="主将">C</span>' : '';
   const numHtml = player.squadNumber ? `<span class="cd-node-num mono">${player.squadNumber}</span>` : '';
-  const cornerHtml = _buildTacticalBoardLeftCornerHtml(player);
+  const cornerHtml = _buildTacticalBoardLeftCornerHtml(player, discCat);
   const isInj = typeof isPlayerInjured === 'function'
     ? isPlayerInjured(player)
     : ((player.injuryDays || 0) > 0 || (player.injuryWeeks || 0) > 0);
@@ -16807,6 +16825,9 @@ function renderTacticalBoard() {
     : null;
   const captainId = playerClub.roles ? playerClub.roles.captainId : null;
   const starterPlayers = [];
+  const boardDiscCat = typeof resolveCurrentDisciplineCategory === 'function'
+    ? resolveCurrentDisciplineCategory(playerClub)
+    : 'league';
 
   const pitchLayer = document.getElementById('pitch-nodes-layer');
   if (pitchLayer) {
@@ -16828,7 +16849,7 @@ function renderTacticalBoard() {
       const avatarHtml = typeof getPlayerAvatarHtml === 'function'
         ? getPlayerAvatarHtml(starter, playerClub, 'cd-pitch-avatar', 48)
         : '';
-      const cornerHtml = _buildTacticalBoardLeftCornerHtml(starter);
+      const cornerHtml = _buildTacticalBoardLeftCornerHtml(starter, boardDiscCat);
       const capHtml = (captainId && starter.id === captainId) ? '<span class="cd-node-cap" title="主将">C</span>' : '';
       const numHtml = starter.squadNumber ? `<span class="cd-node-num mono">${starter.squadNumber}</span>` : '';
 
@@ -16912,7 +16933,7 @@ function renderTacticalBoard() {
   if (sortedBench.length === 0) {
     benchListEl.innerHTML = `<div class="empty-log-message">控え選手がいません。</div>`;
   } else {
-    benchListEl.innerHTML = sortedBench.map(bp => _buildTacticalBoardGridNodeHtml(bp, playerClub, false)).join('');
+    benchListEl.innerHTML = sortedBench.map(bp => _buildTacticalBoardGridNodeHtml(bp, playerClub, false, boardDiscCat)).join('');
   }
   if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(benchListEl);
 
@@ -16929,7 +16950,7 @@ function renderTacticalBoard() {
       `;
     } else {
       const sortedReserves = [...reservePlayers].sort(sortByPosThenOvr);
-      reservesListEl.innerHTML = sortedReserves.map(rp => _buildTacticalBoardGridNodeHtml(rp, playerClub, true)).join('');
+      reservesListEl.innerHTML = sortedReserves.map(rp => _buildTacticalBoardGridNodeHtml(rp, playerClub, true, boardDiscCat)).join('');
       if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(reservesListEl);
     }
   }
@@ -34529,6 +34550,7 @@ function autoReplaceInjuredStarterByManager(club, injuredPlayer) {
   const slotIndex = injuredPlayer.slotIndex;
   const isGkSlot = slotPos === 'GK' || slotIndex === 0;
 
+  const replaceDiscCat = typeof resolveCurrentDisciplineCategory === 'function' ? resolveCurrentDisciplineCategory(club) : 'league';
   const healthyPool = (club.players || []).filter(p => (
     p
     && p.id !== injuredPlayer.id
@@ -34537,7 +34559,7 @@ function autoReplaceInjuredStarterByManager(club, injuredPlayer) {
     && !(p.loanStatus && p.loanStatus.isLoanOut)
     && !((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0)
     && !p.onIntlDuty
-    && (typeof isPlayerSuspendedForComp !== 'function' || !isPlayerSuspendedForComp(p, 'league'))
+    && (typeof isPlayerSuspendedForComp !== 'function' || !isPlayerSuspendedForComp(p, replaceDiscCat))
   ));
   if (healthyPool.length === 0) return null;
 

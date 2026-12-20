@@ -858,7 +858,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     ensureClubStartersForMatch(playerClub);
     ensureClubStartersForMatch(oppClub);
 
-    const simRes = simQuickMatch(matchHomeClub, matchAwayClub);
+    const simRes = simQuickMatch(matchHomeClub, matchAwayClub, 'preseasonCup');
     const homeScore = simRes.homeScore;
     const awayScore = simRes.awayScore;
     myMatch.homeScore = homeScore;
@@ -867,7 +867,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
 
     // 同ラウンドの招待クラブ同士の裏カードもシミュレートし、WCT全4クラブの個人スタッツを公平に記録
     if (myMatch.otherHomeClub && myMatch.otherAwayClub) {
-      const otherRes = simQuickMatch(myMatch.otherHomeClub, myMatch.otherAwayClub);
+      const otherRes = simQuickMatch(myMatch.otherHomeClub, myMatch.otherAwayClub, 'preseasonCup');
       simulateAndRecordQuickMatchPlayerStats(
         'preseasonCup',
         myMatch.otherHomeClub,
@@ -3224,6 +3224,15 @@ function playQuickMatchResult() {
     if (injuredStarters.length > 0 && healthyCount >= 11) {
       openMatchPrecheckModal();
       return;
+    }
+    const quickDiscCat = typeof resolveCurrentDisciplineCategory === 'function'
+      ? resolveCurrentDisciplineCategory(playerClub)
+      : 'league';
+    if (quickDiscCat !== 'preseason' && typeof isPlayerSuspendedForComp === 'function') {
+      const suspendedStarters = activeList.filter(p => p.isStarter && isPlayerSuspendedForComp(p, quickDiscCat));
+      if (suspendedStarters.length > 0 && typeof showToast === 'function') {
+        showToast(`出場停止中の先発選手がいます（${suspendedStarters.map(p => p.name).join(' / ')}）`, 'warning');
+      }
     }
   }
   closeMatchPrecheckModal(true);
@@ -9970,6 +9979,9 @@ function openMatchPrecheckModal() {
     ? CLUB_DETAIL_FORMATION_COORDS[formationKey]
     : null;
   const captainId = playerClub.roles ? playerClub.roles.captainId : null;
+  const precheckDiscCat = typeof resolveCurrentDisciplineCategory === 'function'
+    ? resolveCurrentDisciplineCategory(playerClub)
+    : 'league';
   let startersPitchNodesHtml = '';
   formationDef.slots.forEach((slot, idx) => {
     const p = playerClub.players.find(x => x.isStarter && x.slotIndex === slot.slotIndex);
@@ -9990,7 +10002,7 @@ function openMatchPrecheckModal() {
     const avatarHtml = typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(p, playerClub, 'cd-pitch-avatar', 48) : '';
     const pInjured = typeof isPlayerInjured === 'function' ? isPlayerInjured(p) : ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0);
     const cornerHtml = typeof _buildTacticalBoardLeftCornerHtml === 'function'
-      ? _buildTacticalBoardLeftCornerHtml(p)
+      ? _buildTacticalBoardLeftCornerHtml(p, precheckDiscCat)
       : (pInjured ? '<span class="tb-node-corner-badge is-inj" title="負傷離脱中">+</span>' : '');
     const capHtml = (captainId && p.id === captainId) ? '<span class="cd-node-cap" title="主将">C</span>' : '';
     const numHtml = p.squadNumber ? `<span class="cd-node-num mono">${p.squadNumber}</span>` : '';
@@ -10041,6 +10053,16 @@ function openMatchPrecheckModal() {
       ${healthyActiveCount >= 11 ? '<button type="button" class="btn btn-danger btn-sm mono" id="btn-precheck-auto-replace-injured">負傷者を自動入れ替え</button>' : ''}
     </div>
   ` : '';
+  const suspendedInLineup = (precheckDiscCat !== 'preseason' && typeof isPlayerSuspendedForComp === 'function')
+    ? activePlayers.filter(p => (p.isStarter || p.isBench === true) && isPlayerSuspendedForComp(p, precheckDiscCat))
+    : [];
+  const suspWarnHtml = suspendedInLineup.length > 0 ? `
+    <div class="precheck-susp-warn">
+      <div class="precheck-susp-warn-text">
+        <span><strong>出場停止選手が出場枠に含まれています</strong>（${suspendedInLineup.map(p => p.name).join(' / ')}）</span>
+      </div>
+    </div>
+  ` : '';
 
   body.innerHTML = `
     <div class="precheck-body-grid precheck-one-screen">
@@ -10080,6 +10102,7 @@ function openMatchPrecheckModal() {
         </div>
         ${natWarnHtml}
         ${injuryWarnHtml}
+        ${suspWarnHtml}
       </div>
 
       <div class="precheck-pitch-stage">
