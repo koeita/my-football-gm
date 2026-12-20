@@ -1379,8 +1379,15 @@ function ensureDivisionMatchdayOffsets(forceRebuild = false) {
         totalRounds = (comp.clubs.length - 1) * 2;
       }
     }
+    const cCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(activeCC) : null;
     const plan = planSeasonSlots(seasonYear, totalRounds, {
       countryCode: activeCC,
+      hasLeagueCup: cCfg ? Boolean(cCfg.hasLeagueCup) : (activeCC === 'ENG'),
+      hasEft: cCfg ? Boolean(cCfg.hasEft) : (activeCC === 'ENG'),
+      hasWinterBreak: cCfg ? Boolean(cCfg.hasWinterBreak) : (activeCC !== 'ENG'),
+      winterBreakStart: cCfg ? cCfg.winterBreakStart : null,
+      winterBreakEnd: cCfg ? cCfg.winterBreakEnd : null,
+      domesticCupCode: cCfg ? cCfg.domesticCupCode : undefined,
       playerDivision: dk,
       playerHasEuro: false
     });
@@ -1515,8 +1522,15 @@ function _buildLightweightSchedule(clubs) {
 
 function _computeForeignDivOffsets(seasonYear, countryCode, divKey, totalRounds) {
   if (typeof planSeasonSlots === 'function') {
+    const cCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(countryCode) : null;
     const plan = planSeasonSlots(seasonYear, totalRounds, {
       countryCode,
+      hasLeagueCup: cCfg ? Boolean(cCfg.hasLeagueCup) : (countryCode === 'ENG'),
+      hasEft: cCfg ? Boolean(cCfg.hasEft) : (countryCode === 'ENG'),
+      hasWinterBreak: cCfg ? Boolean(cCfg.hasWinterBreak) : (countryCode !== 'ENG'),
+      winterBreakStart: cCfg ? cCfg.winterBreakStart : null,
+      winterBreakEnd: cCfg ? cCfg.winterBreakEnd : null,
+      domesticCupCode: cCfg ? cCfg.domesticCupCode : undefined,
       playerDivision: divKey,
       playerHasEuro: false
     });
@@ -1943,7 +1957,7 @@ function _advanceForeignDivOneWeek(divObj, playerIndex = null) {
 
 
 const FOREIGN_CUP_ROUND_KEYS = ['R32', 'R16', 'QF', 'SF', 'FINAL'];
-const FOREIGN_CUP_ROUND_OFFSETS = { R32: 190, R16: 225, QF: 260, SF: 295, FINAL: 320 };
+const FOREIGN_CUP_ROUND_OFFSETS = { R32: 198, R16: 228, QF: 260, SF: 295, FINAL: 322 };
 const FOREIGN_LEAGUE_CUP_ROUND_OFFSETS = { R32: 85, R16: 120, QF: 170, SF: 195, FINAL: 245 };
 
 function _slimForeignCupClub(c) {
@@ -3441,7 +3455,19 @@ function injectCupMatchesIntoCalendar() {
   if (typeof planSeasonSlots === 'function') {
     const needReplan = !plannedCupSlots || !plannedEarlyCupSlots || !plannedEftSlots || !plannedBgEuroLeagueSlots || gameState._plannedSeasonYear !== seasonYear || (canResyncLeague && (gameState._plannedEuroCompKey !== playerEuroCompKey || gameState._plannedPlayerDiv !== playerDiv || gameState._plannedPlayerHasEuro !== playerHasEuro || gameState._plannedCountryCode !== activeCountry));
     if (needReplan) {
-      const plan = planSeasonSlots(seasonYear, targetRounds, { countryCode: activeCountry, playerEuroCompKey, playerDivision: playerDiv, playerHasEuro });
+      const cCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(activeCountry) : null;
+      const plan = planSeasonSlots(seasonYear, targetRounds, {
+        countryCode: activeCountry,
+        hasLeagueCup: cCfg ? Boolean(cCfg.hasLeagueCup) : (activeCountry === 'ENG'),
+        hasEft: cCfg ? Boolean(cCfg.hasEft) : (activeCountry === 'ENG'),
+        hasWinterBreak: cCfg ? Boolean(cCfg.hasWinterBreak) : (activeCountry !== 'ENG'),
+        winterBreakStart: cCfg ? cCfg.winterBreakStart : null,
+        winterBreakEnd: cCfg ? cCfg.winterBreakEnd : null,
+        domesticCupCode: cCfg ? cCfg.domesticCupCode : undefined,
+        playerEuroCompKey,
+        playerDivision: playerDiv,
+        playerHasEuro
+      });
       plannedCupSlots = plan.cupSlots;
       plannedEarlyCupSlots = plan.earlyCupSlots || [];
       plannedEftSlots = plan.eftSlots || [];
@@ -3751,11 +3777,11 @@ function injectCupMatchesIntoCalendar() {
     { month: 1, minDay: 6, maxDay: 15, preferredDays: [2, 3], compType: 'leagueCup', roundKey: 'SF', cupLeg: 1, label: 'L-CUP 準決勝 第1戦', code: 'L-CUP' },
     { month: 2, minDay: 1, maxDay: 10, preferredDays: [2, 3], compType: 'leagueCup', roundKey: 'SF', cupLeg: 2, label: 'L-CUP 準決勝 第2戦', code: 'L-CUP' },
     { month: 2, minDay: 22, maxDay: 28, preferredDays: [0, 6, 2, 3], compType: 'leagueCup', roundKey: 'FINAL', label: 'L-CUP 決勝', code: 'L-CUP' },
-    { month: 1, minDay: 5, maxDay: 12, preferredDays: [6, 3], compType: 'nationalCup', roundKey: 'R32', label: 'N-CUP 4回戦', code: 'N-CUP' },
-    { month: 2, minDay: 3, maxDay: 12, preferredDays: [6, 3], compType: 'nationalCup', roundKey: 'R16', label: 'N-CUP 5回戦', code: 'N-CUP' },
-    { month: 3, minDay: 1, maxDay: 22, preferredDays: [6, 3], compType: 'nationalCup', roundKey: 'QF', label: 'N-CUP 準々決勝', code: 'N-CUP' },
-    { month: 4, minDay: 10, maxDay: 25, preferredDays: [6, 2, 3], compType: 'nationalCup', roundKey: 'SF', label: 'N-CUP 準決勝', code: 'N-CUP' },
-    { month: 5, minDay: 12, maxDay: 20, preferredDays: [6, 3], compType: 'nationalCup', roundKey: 'FINAL', label: 'N-CUP 決勝', code: 'N-CUP' }
+    { month: 1, minDay: 5, maxDay: 12, preferredDays: [6, 3], compType: 'nationalCup', roundKey: 'R32', label: 'E-CUP 4回戦', code: 'E-CUP' },
+    { month: 2, minDay: 3, maxDay: 12, preferredDays: [6, 3], compType: 'nationalCup', roundKey: 'R16', label: 'E-CUP 5回戦', code: 'E-CUP' },
+    { month: 3, minDay: 1, maxDay: 22, preferredDays: [6, 3], compType: 'nationalCup', roundKey: 'QF', label: 'E-CUP 準々決勝', code: 'E-CUP' },
+    { month: 4, minDay: 10, maxDay: 25, preferredDays: [6, 2, 3], compType: 'nationalCup', roundKey: 'SF', label: 'E-CUP 準決勝', code: 'E-CUP' },
+    { month: 5, minDay: 12, maxDay: 20, preferredDays: [6, 3], compType: 'nationalCup', roundKey: 'FINAL', label: 'E-CUP 決勝', code: 'E-CUP' }
   ];
   const lastDomesticDayByComp = { leagueCup: -1, nationalCup: -1 };
   domesticCupScheduleList.forEach(sc => {

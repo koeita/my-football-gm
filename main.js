@@ -522,8 +522,16 @@ function generateSeasonCalendar(seasonYear, seasonSchedule, totalRounds = null) 
 
   let plan = null;
   if (typeof planSeasonSlots === 'function') {
+    const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
+    const cCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(activeCC) : null;
     plan = planSeasonSlots(seasonYear, targetRounds, {
-      countryCode: typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG',
+      countryCode: activeCC,
+      hasLeagueCup: cCfg ? Boolean(cCfg.hasLeagueCup) : (activeCC === 'ENG'),
+      hasEft: cCfg ? Boolean(cCfg.hasEft) : (activeCC === 'ENG'),
+      hasWinterBreak: cCfg ? Boolean(cCfg.hasWinterBreak) : (activeCC !== 'ENG'),
+      winterBreakStart: cCfg ? cCfg.winterBreakStart : null,
+      winterBreakEnd: cCfg ? cCfg.winterBreakEnd : null,
+      domesticCupCode: cCfg ? cCfg.domesticCupCode : undefined,
       playerEuroCompKey,
       playerDivision: typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1'
     });
@@ -26127,7 +26135,7 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
     }
   } else {
     gameState.schedule = generateSeasonSchedule(gameState.clubs);
-    gameState.calendar = generateSeasonCalendar(2025 + gameState.season, gameState.schedule, 38);
+    gameState.calendar = generateSeasonCalendar(2025 + gameState.season, gameState.schedule, gameState.totalWeeks);
     if (typeof initSeasonCompetitions === 'function') {
       initSeasonCompetitions();
     }
@@ -48444,6 +48452,7 @@ function openPressConferenceModal(scenario) {
 
   const catEl = document.getElementById('press-conf-category');
   const dateEl = document.getElementById('press-conf-date');
+  const backdropEl = document.getElementById('press-conf-backdrop');
   const speakerRowEl = document.getElementById('press-conf-speaker-row');
   const reporterRowEl = document.getElementById('press-conf-reporter-row');
   const titleEl = document.getElementById('press-conf-title');
@@ -48455,6 +48464,9 @@ function openPressConferenceModal(scenario) {
   const doneBtn = document.getElementById('btn-press-conf-done');
 
   const initClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (backdropEl) {
+    backdropEl.innerHTML = buildPressConfBackdropHtml(initClub);
+  }
   if (speakerRowEl) {
     const spk = scenario.speaker || (initClub && initClub.manager ? { kind: 'manager', person: initClub.manager, name: initClub.manager.name, roleLabel: '監督' } : null);
     let bustHtml = '';
