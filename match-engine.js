@@ -10152,50 +10152,6 @@ function transitionToMatchSummary(isQuickResult = false) {
     const oppScore = isPlayerHome ? md.awayScore : md.homeScore;
     const isFinalMatch = isTournamentFinalMatch(md);
 
-    const allowFulltimeCinematic = typeof isFastForwardingSeason === 'undefined' || !isFastForwardingSeason;
-    if (allowFulltimeCinematic) {
-      const isDecidedKoCin = Boolean(md.isKnockout && !md.canDrawThisLeg);
-      const outcomeWin = isDecidedKoCin ? Boolean(md.userWon) : (myScore > oppScore);
-      const outcomeDraw = !isDecidedKoCin && myScore === oppScore;
-      const ftTheme = outcomeWin ? 'green' : (outcomeDraw ? 'slate' : 'crimson');
-      const ftTitle = (md.twoLegContext && md.twoLegContext.leg === 2)
-        ? (outcomeWin ? '第2戦終了 · 勝ち抜け' : '第2戦終了 · 敗退')
-        : (outcomeWin ? '試合終了 · 勝利' : (outcomeDraw ? '試合終了 · 引分' : '試合終了 · 敗戦'));
-      const ftMetrics = [
-        { label: '結果', value: (md.twoLegContext && md.twoLegContext.leg === 2) ? (outcomeWin ? 'PASS' : 'OUT') : (outcomeWin ? 'WIN' : (outcomeDraw ? 'DRAW' : 'LOSE')), tone: outcomeWin ? 'green' : (outcomeDraw ? '' : 'red') }
-      ];
-      if (md.twoLegContext && md.twoLegContext.leg === 2) {
-        ftMetrics.push({ label: '2戦合計', value: `${md.twoLegContext.aggHome} - ${md.twoLegContext.aggAway}`, tone: outcomeWin ? 'green' : 'red' });
-      }
-      if (isPlayerHome && md.commercialBreakdown && typeof md.commercialBreakdown.totalAttendance === 'number') {
-        ftMetrics.push({ label: '観客動員', value: `${md.commercialBreakdown.totalAttendance.toLocaleString()}人` });
-      }
-      if (typeof md.matchIncome === 'number' && md.matchIncome > 0) {
-        ftMetrics.push({ label: isPlayerHome ? '試合収入' : '放映収入', value: `+${formatMoney(md.matchIncome)}`, tone: 'gold' });
-      }
-      CinematicOverlay.enqueue({
-        type: 'match_fulltime',
-        tier: isFinalMatch ? 'major' : 'normal',
-        theme: ftTheme,
-        eyebrow: md.compTitle || `第${md.week || 1}節 公式戦`,
-        title: ftTitle,
-        club: md.homeClub,
-        awayClub: md.awayClub,
-        score: {
-          home: md.homeScore,
-          away: md.awayScore,
-          ftHome: md.ftHomeScore,
-          ftAway: md.ftAwayScore,
-          isExtraTime: Boolean(md.isExtraTime),
-          pkHome: md.pkHome,
-          pkAway: md.pkAway
-        },
-        metrics: ftMetrics,
-        sfx: null,
-        durationMs: isQuickResult ? 1900 : 1700
-      });
-    }
-
     const wonFinalTrophy = isFinalMatch && ((md.isKnockout && !md.canDrawThisLeg) ? Boolean(md.userWon) : (myScore > oppScore));
     if (wonFinalTrophy) {
       const playerClubObj = isPlayerHome ? md.homeClub : md.awayClub;
@@ -10205,22 +10161,22 @@ function transitionToMatchSummary(isQuickResult = false) {
       const resolvedTrophyType = isEuroEct ? 'euro_ect' : (isEuroTrophy ? 'euro_epc' : 'cup');
       const trophyEtNote = md.isExtraTime ? ' (AET)' : '';
       const trophyPkNote = (md.pkHome != null && md.pkAway != null) ? ` (PK ${md.pkHome}-${md.pkAway})` : '';
+      const trophyStadiumId = (typeof getClubStadiumId === 'function' ? getClubStadiumId(playerClubObj) : null)
+        || (playerClubObj && playerClubObj.stadium && playerClubObj.stadium.id)
+        || 'modern_bowl';
       CinematicOverlay.enqueue({
         type: 'trophy_championship',
         tier: 'major',
         theme: 'gold',
+        stadiumId: trophyStadiumId,
         trophyType: resolvedTrophyType,
         eyebrow: `${compLabel} 優勝`,
         title: `${playerClubObj ? playerClubObj.name : ''} タイトル獲得`,
         subtitle: `${md.homeClub ? md.homeClub.name : ''} ${md.homeScore}-${md.awayScore} ${md.awayClub ? md.awayClub.name : ''}${trophyEtNote}${trophyPkNote}`,
         club: playerClubObj,
-        metrics: [
-          { label: '大会', value: compLabel, tone: 'gold' },
-          { label: 'シーズン', value: `${(typeof gameState !== 'undefined' && gameState.season) || 1}年目` }
-        ],
         confetti: true,
-        sfx: myScore === oppScore ? 'sfx_applause' : null,
-        durationMs: 3600
+        sfx: 'sfx_applause',
+        durationMs: 4800
       });
     }
   }
@@ -10610,46 +10566,7 @@ function openMatchPrecheckModal() {
  * ダービー・大一番試合のキックオフ前フルスクリーン演出を共通処理として再生する
  */
 function playBigMatchKickoffCinematicIfNeeded(matchData, homeClub, awayClub, onDone) {
-  const finish = typeof onDone === 'function' ? onDone : () => {};
-  const allowCin = typeof isFastForwardingSeason === 'undefined' || !isFastForwardingSeason;
-  const sfKick = (allowCin && matchData && matchData.isPlayerMatch && typeof evaluateSpecialFixtureContext === 'function')
-    ? (matchData.specialContext || evaluateSpecialFixtureContext(homeClub, awayClub, { title: matchData.compTitle }))
-    : null;
-  if (sfKick && typeof CinematicOverlay !== 'undefined' && CinematicOverlay && CinematicOverlay.canPlay('major')) {
-    const mMetrics = [
-      { label: '注目対決', value: sfKick.h2hText || 'BIG MATCH', tone: 'gold' }
-    ];
-    if (homeClub && homeClub.isPlayer && sfKick.attendanceBoost > 0) {
-      mMetrics.push({ label: 'ホーム動員熱気', value: `+${Math.round(sfKick.attendanceBoost * 100)}%`, tone: 'green' });
-    }
-    mMetrics.push({ label: '勝利ファン補正', value: `${sfKick.fanWinMult.toFixed(1)}x`, tone: 'gold' });
-    const homeStadiumId = (homeClub && homeClub.commercial && homeClub.commercial.stadiumId)
-      || (homeClub && homeClub.stadiumId)
-      || (homeClub && homeClub.isPlayer && typeof gameState !== 'undefined' && gameState.commercial && gameState.commercial.stadiumId)
-      || (typeof getDefaultStadiumIdForClub === 'function' ? getDefaultStadiumIdForClub(homeClub, (homeClub && homeClub.division) || 'd1') : 'heritage_ground');
-    const homeSponsors = (typeof getClubActiveSponsorNamesFor3d === 'function' && homeClub)
-      ? getClubActiveSponsorNamesFor3d(homeClub)
-      : [];
-    CinematicOverlay.enqueue({
-      type: 'big_match_kickoff',
-      tier: 'major',
-      theme: sfKick.theme || 'gold',
-      eyebrow: sfKick.label,
-      title: `${homeClub.name} vs ${awayClub.name}`,
-      subtitle: `${matchData.compTitle || '公式戦'} キックオフ直前`,
-      club: homeClub,
-      awayClub,
-      stadiumId: homeStadiumId,
-      sponsorNames: homeSponsors,
-      homeStar: sfKick.homeStar || null,
-      awayStar: sfKick.awayStar || null,
-      metrics: mMetrics,
-      sfx: 'sfx_applause',
-      durationMs: 2800
-    }, finish);
-    return;
-  }
-  finish();
+  if (typeof onDone === 'function') onDone();
 }
 
 /**

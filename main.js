@@ -6981,22 +6981,20 @@ function processSeasonEnd(isSkipped = false) {
   }
   if (!isSkipped && playerRank === 1 && typeof CinematicOverlay !== 'undefined' && CinematicOverlay) {
     const leagueTrophyType = wasDiv === 'd2' ? 'league_d2' : ((wasDiv === 'd3' || wasDiv === 'd4') ? 'league_d34' : 'league_d1');
+    const trophyStadiumId = (typeof getClubStadiumId === 'function' ? getClubStadiumId(playerClub) : null) || (playerClub && playerClub.stadium && playerClub.stadium.id) || 'modern_bowl';
     playedVictoryCin = CinematicOverlay.enqueue({
       type: 'trophy_championship',
       tier: 'major',
       theme: 'gold',
+      stadiumId: trophyStadiumId,
       trophyType: leagueTrophyType,
       eyebrow: `${seasonDivLabel} リーグ優勝`,
       title: `${playerClub.name} リーグ制覇`,
-      subtitle: `${gameState.season}年目シーズン 第1位フィニッシュ`,
+      subtitle: `${gameState.season}年目シーズン 第1位`,
       club: playerClub,
-      metrics: [
-        { label: '最終順位', value: '1位', tone: 'gold' },
-        { label: '賞金収入', value: `+${formatMoney(playerPrize)}`, tone: 'green' }
-      ],
       confetti: true,
       sfx: 'sfx_applause',
-      durationMs: 3600
+      durationMs: 4800
     });
   }
   if (!playedVictoryCin && !isSkipped && playerRank === 1 && typeof SoundEngine !== 'undefined' && SoundEngine) {
@@ -7014,23 +7012,13 @@ function processSeasonEnd(isSkipped = false) {
       const awName = topAw.item.name || topAw.item.playerName || '選出選手';
       const awApps = topAw.item.appearances ?? topAw.item.apps ?? 0;
       const foundPl = (typeof findPlayerWithContextById === 'function' && findPlayerWithContextById(topAw.item.playerId)) || { player: { id: topAw.item.playerId, name: awName, pos: topAw.item.pos, ...topAw.item.avatarSpec }, club: playerClub };
-      CinematicOverlay.enqueue({
-        type: 'individual_award',
-        tier: 'major',
-        theme: 'gold',
-        awardCode: topAw.code,
-        eyebrow: `${seasonDivLabel} シーズン個人賞`,
+      enqueueAwardPressConference({
+        category: `${seasonDivLabel} 受賞会見`,
         title: `${awName} ${topAw.title}`,
-        subtitle: `${playerClub.name} · ${gameState.season}年目シーズン`,
         player: foundPl.player,
         club: playerClub,
-        metrics: [
-          { label: '出場', value: `${awApps}試合` },
-          { label: '得点 / アシスト', value: `${topAw.item.goals || 0}G ${topAw.item.assists || 0}A`, tone: 'green' },
-          { label: '平均評価', value: String(topAw.item.avgRating || '-'), tone: 'gold' }
-        ],
-        sfx: null,
-        durationMs: 2800
+        question: `${awName}選手が ${topAw.title}（${awApps}試合 / ${topAw.item.goals || 0}G ${topAw.item.assists || 0}A / 評価${topAw.item.avgRating || '-'}）を受賞しました。受け止めをお聞かせください。`,
+        headline: `${playerClub.name} ${awName}、${topAw.title}を受賞`
       });
     }
   }
@@ -9136,27 +9124,7 @@ function submitNegotiationOffer() {
       };
       renderNegotiationModal();
       renderAll();
-      const playedRenewalCin = typeof CinematicOverlay !== 'undefined' && CinematicOverlay && CinematicOverlay.enqueue({
-        type: 'contract_renewal',
-        tier: 'normal',
-        theme: 'gold',
-        eyebrow: 'CONTRACT RENEWAL',
-        title: `${target.name} 契約更新`,
-        subtitle: `${playerClub.name}との新契約にサイン`,
-        player: target,
-        club: playerClub,
-        metrics: [
-          { label: '残契約', value: `${newContractYears}年`, tone: 'gold' },
-          { label: '新週給', value: renewalWage },
-          { label: 'OVR', value: String(renewalOvr), tone: 'green' }
-        ],
-        sfx: null,
-        durationMs: 2400
-      }, showRenewalReplyAfterCin);
-      if (!playedRenewalCin) {
-        // deal sfx removed
-        if (typeof CinematicOverlay === 'undefined' || !CinematicOverlay) showRenewalReplyAfterCin();
-      }
+      showRenewalReplyAfterCin();
       return;
     }
 
@@ -10037,26 +10005,8 @@ function withdrawPersonalTermsNegotiation(offerId) {
   closeNegotiationModal();
 }
 
-function triggerPlayerDepartureCinematic(playerClub, player, eyebrowText, subtitleText, feeLabel, feeValue, feeTone = 'gold') {
-  if (typeof CinematicOverlay === 'undefined' || !CinematicOverlay || !player) return false;
-  const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(player) : '-';
-  return CinematicOverlay.enqueue({
-    type: 'player_departure',
-    tier: 'normal',
-    theme: 'slate',
-    eyebrow: eyebrowText,
-    title: `${player.name} 退団`,
-    subtitle: subtitleText,
-    player,
-    club: playerClub,
-    metrics: [
-      { label: 'POS', value: player.pos || 'MF' },
-      { label: 'OVR', value: String(ovr) },
-      { label: feeLabel, value: feeValue, tone: feeTone }
-    ],
-    sfx: 'sfx_applause',
-    durationMs: 2200
-  });
+function triggerPlayerDepartureCinematic() {
+  return false;
 }
 
 function triggerYouthPromotionCinematic(playerClub, player, yearsCount, wageVal) {
@@ -32619,25 +32569,6 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
             ]
           });
         };
-        if (typeof CinematicOverlay !== 'undefined' && CinematicOverlay) {
-          playedSponsorCin = CinematicOverlay.enqueue({
-            type: 'sponsor_deal',
-            tier: 'normal',
-            theme: 'gold',
-            eyebrow: 'PARTNERSHIP DEAL',
-            title: `${st.club.name} スポンサー契約締結`,
-            subtitle: signedNames.slice(0, 2).join(' · '),
-            club: st.club,
-            metrics: [
-              { label: '基本年額合計', value: `+${annualText}/年`, tone: 'gold' },
-              { label: '契約一時金', value: totalSigningBonus > 0 ? `+${formatMoney(totalSigningBonus)}` : `${getCurrencySymbol()}0`, tone: totalSigningBonus > 0 ? 'green' : '' },
-              { label: '契約件数', value: `${signedNames.length}件` }
-            ],
-            sfx: null,
-            durationMs: 2400
-          }, openSponsorSignedBriefing);
-        }
-        // deal sfx removed
         const signNote = totalSigningBonus > 0 ? ` / 契約一時金 +${formatMoney(totalSigningBonus)}` : '';
         addDailyLog(`【スポンサー契約締結】${signedNames.join(' / ')}（基本年額計 ${annualText}${signNote}）と合意しました。`);
         if (typeof addNewsItem === 'function') {
@@ -32654,7 +32585,7 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
           generateEventSnsReactions('sponsor_signed', { club: st.club, signedNames, totalAddedAnnual });
         }
       }
-      if (openSponsorSignedBriefing && !playedSponsorCin && (typeof CinematicOverlay === 'undefined' || !CinematicOverlay)) {
+      if (openSponsorSignedBriefing) {
         openSponsorSignedBriefing();
       }
       if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') {
@@ -40707,24 +40638,14 @@ function recordPlayerMilestoneEvent(player, playerClub, key, { badge = 'RECORD',
   if (!isFastForwardingSeason && typeof generateEventSnsReactions === 'function') {
     generateEventSnsReactions('player_milestone', { club: playerClub, player, title, desc });
   }
-  if (!isFastForwardingSeason && typeof CinematicOverlay !== 'undefined' && CinematicOverlay) {
-    CinematicOverlay.enqueue({
-      type: 'player_milestone',
-      tier: isMajor ? 'major' : 'normal',
-      theme: 'gold',
-      eyebrow: 'CLUB MILESTONE',
-      milestoneTag: cinematicTag || badge,
+  if (!isFastForwardingSeason && typeof enqueueAwardPressConference === 'function') {
+    enqueueAwardPressConference({
+      category: 'クラブ記録 達成会見',
       title: `${player.name} ${title}`,
-      subtitle: `${playerClub.name} · #${player.squadNumber || '-'} ${player.pos || ''}`,
       player,
       club: playerClub,
-      metrics: [
-        { label: '背番号', value: `#${player.squadNumber || '-'}` },
-        { label: 'ポジション', value: player.pos || 'MF' },
-        { label: 'シーズン', value: seasonYear, tone: 'gold' }
-      ],
-      sfx: null,
-      durationMs: 2500
+      question: `${player.name}選手（#${player.squadNumber || '-'} / ${player.pos || 'MF'}）が「${title}」を達成しました。今の気持ちをお聞かせください。`,
+      headline: `${playerClub.name} ${player.name}、${title}を達成`
     });
   }
 }
@@ -41063,28 +40984,19 @@ function evaluateMonthlyMvpAward(reportYear, reportMonth, dayObj) {
 
 function showMonthlyMvpAwardModal(monthlyMvp) {
   if (!monthlyMvp || typeof showGmModal !== 'function') return;
-  if (monthlyMvp.isPlayerClub && typeof CinematicOverlay !== 'undefined' && CinematicOverlay) {
+  if (monthlyMvp.isPlayerClub && typeof enqueueAwardPressConference === 'function') {
     const clubObjCin = typeof getClubById === 'function' ? getClubById(monthlyMvp.clubId) : getPlayerClub();
     const playerCin = (typeof findPlayerWithContextById === 'function' && findPlayerWithContextById(monthlyMvp.playerId)?.player)
       || { id: monthlyMvp.playerId, name: monthlyMvp.playerName, pos: monthlyMvp.pos, ...monthlyMvp.avatarSpec };
-    CinematicOverlay.enqueue({
-      type: 'individual_award',
-      tier: 'major',
-      theme: 'gold',
-      awardCode: `MONTHLY_MVP_${monthlyMvp.year}_${monthlyMvp.month}`,
-      eyebrow: `${monthlyMvp.divisionLabel || 'ENG-D1'} ${monthlyMvp.month}月度MVP`,
+    enqueueAwardPressConference({
+      category: `${monthlyMvp.divisionLabel || 'ENG-D1'} ${monthlyMvp.month}月度MVP 会見`,
       title: `${monthlyMvp.playerName} 月間MVP受賞`,
-      subtitle: monthlyMvp.clubName || '',
       player: playerCin,
       club: clubObjCin,
-      metrics: [
-        { label: '出場', value: `${monthlyMvp.apps}試合` },
-        { label: '得点 / アシスト', value: `${monthlyMvp.goals}G ${monthlyMvp.assists}A`, tone: 'green' },
-        { label: '平均評価', value: String(monthlyMvp.avgRating || '-'), tone: 'gold' }
-      ],
-      sfx: null,
-      durationMs: 2600
+      question: `${monthlyMvp.month}月度MVPを受賞しました（${monthlyMvp.apps}試合 / ${monthlyMvp.goals}G ${monthlyMvp.assists}A / 評価${monthlyMvp.avgRating || '-'}）。今月の活躍についてコメントをお願いします。`,
+      headline: `${monthlyMvp.clubName || ''} ${monthlyMvp.playerName}、${monthlyMvp.month}月度MVPに輝く`
     });
+    return;
   }
   const clubObj = typeof getClubById === 'function' ? getClubById(monthlyMvp.clubId) : null;
   const avatarHtml = renderAwardPlayerAvatarHtml(
@@ -47306,28 +47218,27 @@ function enqueueSeasonReviewDigest(playerClub, settlement, seasonAwardsObj, seas
   const gd = Number(playerClub.gd || 0);
   const targetAchieved = Boolean(settlement.targetAchieved);
 
-  // Slide 1: シーズン総括
+  // シーズン総括（1枚に統合）
+  const aw = seasonAwardsObj || {};
+  const clubBest11Count = Array.isArray(aw.bestEleven) ? aw.bestEleven.filter(b => b && b.isPlayerClub).length : 0;
   CinematicOverlay.enqueue({
     type: 'season_digest',
     tier: 'major',
     theme: (rank === 1 || targetAchieved) ? 'gold' : 'green',
-    digestStep: '1 / 3',
-    digestRank: `#${rank}`,
-    eyebrow: 'SEASON REVIEW 1/3 · SUMMARY',
-    title: `${settlement.season}年目シーズン 総括`,
-    subtitle: `${playerClub.name} · ${divLabel} 第${rank}位（${targetAchieved ? '目標達成' : '目標未達'}）`,
+    eyebrow: 'SEASON SUMMARY',
+    title: `${settlement.season}年目シーズン 第${rank}位`,
+    subtitle: `${playerClub.name} · ${divLabel}（${targetAchieved ? '目標達成' : '目標未達'}）`,
     club: playerClub,
     metrics: [
-      { label: 'リーグ戦績', value: `${won}勝${drawn}分${lost}敗` },
+      { label: '戦績', value: `${won}勝${drawn}分${lost}敗` },
       { label: '勝点 / 得失点差', value: `${pts}pt / ${gd >= 0 ? '+' : ''}${gd}`, tone: 'green' },
-      { label: '理事会目標', value: settlement.targetLabel || '-', tone: targetAchieved ? 'gold' : 'red' }
+      { label: 'ベスト11', value: `${clubBest11Count}名選出`, tone: clubBest11Count > 0 ? 'gold' : '' }
     ],
     sfx: null,
-    durationMs: 2800
+    durationMs: 3000
   });
 
-  // Slide 2: クラブ年間MVP
-  const aw = seasonAwardsObj || {};
+  // クラブ年間MVPは記者会見として表示
   let cmvp = aw.clubMvp || null;
   if (!cmvp && Array.isArray(playerClub.players) && playerClub.players.length > 0) {
     const topP = [...playerClub.players].sort((a, b) => ((b.goals || 0) * 3 + (b.assists || 0) * 2 + (b.appearances || 0)) - ((a.goals || 0) * 3 + (a.assists || 0) * 2 + (a.appearances || 0)))[0];
@@ -47345,54 +47256,20 @@ function enqueueSeasonReviewDigest(playerClub, settlement, seasonAwardsObj, seas
       };
     }
   }
-  if (cmvp) {
+  if (cmvp && typeof enqueueAwardPressConference === 'function') {
     const cmvpName = cmvp.name || cmvp.playerName || 'クラブMVP';
     const foundCmvp = (typeof findPlayerWithContextById === 'function' && findPlayerWithContextById(cmvp.playerId))
       || { player: { id: cmvp.playerId, name: cmvpName, pos: cmvp.pos || 'CM', ...(cmvp.avatarSpec || {}) }, club: playerClub };
     const cApps = cmvp.appearances ?? cmvp.apps ?? 0;
-    CinematicOverlay.enqueue({
-      type: 'season_digest',
-      tier: 'major',
-      theme: 'gold',
-      digestStep: '2 / 3',
-      digestBadge: 'CLUB MVP',
-      eyebrow: 'SEASON REVIEW 2/3 · CLUB MVP',
+    enqueueAwardPressConference({
+      category: 'クラブ年間MVP 会見',
       title: `${cmvpName} クラブ年間MVP`,
-      subtitle: `${playerClub.name} · ${cmvp.pos || 'CM'}`,
       player: foundCmvp.player,
       club: playerClub,
-      metrics: [
-        { label: '公式戦出場', value: `${cApps}試合` },
-        { label: '得点 / アシスト', value: `${cmvp.goals || 0}G ${cmvp.assists || 0}A`, tone: 'green' },
-        { label: '平均評価点', value: String(cmvp.avgRating || '-'), tone: 'gold' }
-      ],
-      sfx: null,
-      durationMs: 2800
+      question: `今季のクラブ年間MVPに選出されました（${cApps}試合 / ${cmvp.goals || 0}G ${cmvp.assists || 0}A / 評価${cmvp.avgRating || '-'}）。シーズンを振り返って一言お願いします。`,
+      headline: `${playerClub.name} 年間MVPは ${cmvpName}`
     });
   }
-
-  // Slide 3: 年間アワード・ベスト11発表
-  const mvp = aw.mvp || null;
-  const topScorer = aw.topScorer || null;
-  const clubBest11Count = Array.isArray(aw.bestEleven) ? aw.bestEleven.filter(b => b && b.isPlayerClub).length : 0;
-  CinematicOverlay.enqueue({
-    type: 'season_digest',
-    tier: 'major',
-    theme: 'gold',
-    digestStep: '3 / 3',
-    awardCode: 'MVP',
-    eyebrow: 'SEASON REVIEW 3/3 · ANNUAL AWARDS',
-    title: `${divLabel} 年間アワード`,
-    subtitle: clubBest11Count > 0 ? `自クラブから年間ベスト11に ${clubBest11Count}名選出` : `${divLabel} 年間主要タイトル確定`,
-    club: playerClub,
-    metrics: [
-      { label: '年間MVP', value: mvp ? `${mvp.name || mvp.playerName}` : '-', tone: 'gold' },
-      { label: '得点王', value: topScorer ? `${topScorer.name || topScorer.playerName} (${topScorer.goals || 0}G)` : '-' },
-      { label: '自クラブB11', value: `${clubBest11Count}名選出`, tone: clubBest11Count > 0 ? 'green' : '' }
-    ],
-    sfx: null,
-    durationMs: 2800
-  });
   return true;
 }
 
@@ -47572,24 +47449,6 @@ function triggerDeadlineWindowClosedSummary(playerClub, curDay, opts = {}) {
 
   if (!skipRender && !isFastForwardingSeason) {
     openClosingBriefing();
-    if (typeof CinematicOverlay !== 'undefined' && CinematicOverlay) {
-      CinematicOverlay.enqueue({
-        type: 'deadline_closed',
-        tier: 'normal',
-        theme: 'gold',
-        eyebrow: 'TRANSFER WINDOW CLOSED',
-        title: `${summary.windowLabel} 閉幕`,
-        subtitle: `${summary.clubName} 補強ウィンドウ確定`,
-        club: playerClub,
-        metrics: [
-          { label: '加入選手', value: `${summary.signings.length}名`, tone: 'green' },
-          { label: '放出・退団', value: `${summary.departures.length}名` },
-          { label: '純支出', value: `${summary.netSpend >= 0 ? '-' : '+'}${formatMoney(Math.abs(summary.netSpend))}`, tone: 'gold' }
-        ],
-        sfx: null,
-        durationMs: 2500
-      });
-    }
   }
 
   gameState.windowTransferRecap = { signings: [], departures: [] };
@@ -48438,6 +48297,37 @@ function triggerPressConfFlash(modal) {
   flashEl.classList.remove('is-flashing');
   void flashEl.offsetWidth;
   flashEl.classList.add('is-flashing');
+}
+
+function enqueueAwardPressConference({ category = '受賞会見', title = '', player = null, club = null, question = '', headline = '' }) {
+  if (typeof openPressConferenceModal !== 'function') return false;
+  if (typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason) return false;
+  const plName = (player && player.name) || '受賞選手';
+  const scenario = {
+    category,
+    title: title || `${plName} 受賞会見`,
+    question: question || `${plName}選手の受賞についてコメントをお願いします。`,
+    dateLabel: (typeof gameState !== 'undefined' && gameState && gameState.currentDateStr) ? gameState.currentDateStr : '',
+    speaker: player ? { kind: 'player', person: player, name: plName, roleLabel: player.pos || 'PLAYER' } : null,
+    choices: [
+      {
+        stance: 'チームに感謝',
+        speech: '仲間とスタッフ、サポーター全員の支えがあってこその結果です。',
+        hint: '士気と一体感に好影響',
+        newsHeadline: headline || title,
+        effects: { chem: 1, fansPct: 0.4 }
+      },
+      {
+        stance: '次への決意',
+        speech: 'ここで満足せず、次の試合・次のタイトルに向けて結果を積み上げます。',
+        hint: '理事会とファンへ強い姿勢',
+        newsHeadline: headline || title,
+        effects: { board: 1, fansPct: 0.5 }
+      }
+    ]
+  };
+  openPressConferenceModal(scenario);
+  return true;
 }
 
 function openPressConferenceModal(scenario) {

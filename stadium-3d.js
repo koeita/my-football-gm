@@ -52,6 +52,7 @@ const Stadium3DViewer = (() => {
 
   // 3Dライブ試合モード状態
   let match3d = null;
+  let trophyLiftRig = null;
 
   function createMatchCrowdSeatTexture(THREE, homeHex, awayHex, attendanceRatio) {
     if (typeof document === 'undefined') return null;
@@ -1254,6 +1255,7 @@ const Stadium3DViewer = (() => {
     const root = new THREE.Group();
     const isSeatMap = opts && opts.mode === 'seatmap';
     const isMatchMode = opts && opts.mode === 'match';
+    const isTrophyLift = opts && opts.mode === 'trophy_lift';
     const primaryHex = parseSafeColor(opts && opts.primaryColor, '#2ecc71');
     const secondaryHex = parseSafeColor(opts && opts.secondaryColor, '#f39c12');
     const primaryColor = new THREE.Color(primaryHex);
@@ -1394,20 +1396,31 @@ const Stadium3DViewer = (() => {
     buildScrollingLedRibbons(THREE, root, model, opts);
 
     activeMatchCrowdGroup = null;
+    trophyLiftRig = null;
     activeMatchCrowdMeta = null;
     activeCrowdFlagMeshes = [];
     if (isSeatMap) {
       match3d = null;
+      trophyLiftRig = null;
       buildSeatZoneOverlays(THREE, root, model, opts);
       targetRadius = Math.max(26, Math.min(36, Math.max(scaledSize.x, scaledSize.z) * 0.88));
     } else if (isMatchMode) {
+      trophyLiftRig = null;
       seatZoneRegistry = {};
       seatZoneHitMeshes = [];
       buildMatchCrowdMeeples(THREE, root, model, opts);
       buildMatch3dLayer(THREE, root, model, opts);
       targetRadius = Math.max(15.5, Math.min(22.5, Math.max(scaledSize.x, scaledSize.z) * 0.54));
+    } else if (isTrophyLift) {
+      match3d = null;
+      seatZoneRegistry = {};
+      seatZoneHitMeshes = [];
+      buildMatchCrowdMeeples(THREE, root, model, opts);
+      trophyLiftRig = buildTrophyLiftRig(THREE, root, model, opts);
+      targetRadius = 9.0;
     } else {
       match3d = null;
+      trophyLiftRig = null;
       seatZoneRegistry = {};
       seatZoneHitMeshes = [];
       targetRadius = Math.max(31, Math.min(44, Math.max(scaledSize.x, scaledSize.z) * 1.08));
@@ -5002,8 +5015,243 @@ const Stadium3DViewer = (() => {
     return true;
   }
 
+  function buildTrophyLiftRig(THREE, root, model, opts) {
+    model.updateMatrixWorld(true);
+    let pitchY = 0.18;
+    model.traverse((obj) => {
+      if (obj.isMesh && /^Pitch_Turf$/i.test(obj.name || '')) {
+        const bx = new THREE.Box3().setFromObject(obj);
+        if (!bx.isEmpty()) pitchY = bx.max.y;
+      }
+    });
+
+    const rigGroup = new THREE.Group();
+    rigGroup.name = 'TrophyLiftRig';
+    rigGroup.position.set(0, pitchY, 0);
+
+    const primaryHex = parseSafeColor(opts && opts.primaryColor, '#2ecc71');
+    const secondaryHex = parseSafeColor(opts && opts.secondaryColor, '#f8fafc');
+    const tType = String((opts && opts.trophyType) || 'league').toLowerCase();
+    const isSilverCup = tType === 'league_d2' || tType === 'league_d34' || tType === 'euro_epc' || tType === 'euro_ecs';
+    const cupColor = isSilverCup ? 0xdbe4ee : 0xeab308;
+
+    // 共有マテリアル（DrawCall最小化）
+    const jerseyMat = new THREE.MeshStandardMaterial({ color: primaryHex, roughness: 0.72, metalness: 0.0 });
+    const shortMat = new THREE.MeshStandardMaterial({ color: secondaryHex, roughness: 0.76, metalness: 0.0 });
+    const sockMat = jerseyMat;
+    const bootMat = new THREE.MeshStandardMaterial({ color: 0x1a1d20, roughness: 0.65, metalness: 0.1 });
+    const skinTones = [0xf1c7a5, 0xe0ac82, 0xc6865c, 0x8d5524].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.78, metalness: 0.0 }));
+    const hairTones = [0x1f1916, 0x4a3525, 0xb89356, 0x2c221e].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.82, metalness: 0.0 }));
+
+    // 共有ジオメトリ
+    const torsoGeo = new THREE.CylinderGeometry(0.145, 0.125, 0.36, 10);
+    const headGeo = new THREE.SphereGeometry(0.115, 10, 8);
+    const hairGeo = new THREE.SphereGeometry(0.118, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.56);
+    const shortsGeo = new THREE.CylinderGeometry(0.122, 0.11, 0.14, 10);
+    const armGeo = new THREE.CylinderGeometry(0.042, 0.036, 0.28, 7);
+    const legGeo = new THREE.CylinderGeometry(0.052, 0.042, 0.26, 7);
+    const bootGeo = new THREE.BoxGeometry(0.08, 0.05, 0.13);
+
+    const makePlayer = (idx, x, z, isCaptain) => {
+      const pGroup = new THREE.Group();
+      pGroup.position.set(x, 0, z);
+      const skinM = skinTones[idx % skinTones.length];
+      const hairM = hairTones[(idx * 3) % hairTones.length];
+
+      const torso = new THREE.Mesh(torsoGeo, jerseyMat);
+      torso.position.y = 0.56;
+      torso.castShadow = true;
+      pGroup.add(torso);
+
+      const shorts = new THREE.Mesh(shortsGeo, shortMat);
+      shorts.position.y = 0.33;
+      pGroup.add(shorts);
+
+      const head = new THREE.Mesh(headGeo, skinM);
+      head.position.y = 0.84;
+      pGroup.add(head);
+
+      const hair = new THREE.Mesh(hairGeo, hairM);
+      hair.position.y = 0.86;
+      pGroup.add(hair);
+
+      const leftLeg = new THREE.Mesh(legGeo, sockMat);
+      leftLeg.position.set(-0.065, 0.15, 0);
+      const leftBoot = new THREE.Mesh(bootGeo, bootMat);
+      leftBoot.position.set(0, -0.11, 0.02);
+      leftLeg.add(leftBoot);
+      pGroup.add(leftLeg);
+
+      const rightLeg = new THREE.Mesh(legGeo, sockMat);
+      rightLeg.position.set(0.065, 0.15, 0);
+      const rightBoot = new THREE.Mesh(bootGeo, bootMat);
+      rightBoot.position.set(0, -0.11, 0.02);
+      rightLeg.add(rightBoot);
+      pGroup.add(rightLeg);
+
+      const leftArmPivot = new THREE.Group();
+      leftArmPivot.position.set(-0.18, 0.70, 0);
+      const leftArm = new THREE.Mesh(armGeo, jerseyMat);
+      leftArm.position.y = -0.12;
+      leftArmPivot.add(leftArm);
+      pGroup.add(leftArmPivot);
+
+      const rightArmPivot = new THREE.Group();
+      rightArmPivot.position.set(0.18, 0.70, 0);
+      const rightArm = new THREE.Mesh(armGeo, jerseyMat);
+      rightArm.position.y = -0.12;
+      rightArmPivot.add(rightArm);
+      pGroup.add(rightArmPivot);
+
+      // カメラ側(+Z)を向く
+      pGroup.rotation.y = Math.atan2(-x * 0.18, 1);
+      rigGroup.add(pGroup);
+      return {
+        group: pGroup,
+        leftArmPivot,
+        rightArmPivot,
+        isCaptain,
+        phase: idx * 0.75
+      };
+    };
+
+    // 隊形：キャプテン中央＋両脇・後方に10名の半円アーチ
+    const players = [];
+    players.push(makePlayer(0, 0, 0.25, true));
+    const archPositions = [
+      [-0.68, -0.15], [0.68, -0.15],
+      [-1.32, -0.55], [1.32, -0.55],
+      [-0.36, -0.95], [0.36, -0.95],
+      [-1.08, -1.25], [1.08, -1.25],
+      [-1.82, -1.10], [1.82, -1.10]
+    ];
+    archPositions.forEach(([ax, az], idx) => {
+      players.push(makePlayer(idx + 1, ax, az, false));
+    });
+
+    // 軽量3Dトロフィーカップ（プリミティブ合成）
+    const trophyGroup = new THREE.Group();
+    const cupMat = new THREE.MeshStandardMaterial({ color: cupColor, metalness: 0.78, roughness: 0.24 });
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0x1a1d20, metalness: 0.35, roughness: 0.42 });
+    const baseMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.11, 12), baseMat);
+    baseMesh.position.y = 0.055;
+    trophyGroup.add(baseMesh);
+    const stemMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.06, 0.16, 10), cupMat);
+    stemMesh.position.y = 0.18;
+    trophyGroup.add(stemMesh);
+    const bowlMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.085, 0.26, 14), cupMat);
+    bowlMesh.position.y = 0.38;
+    trophyGroup.add(bowlMesh);
+    const rimMesh = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.018, 8, 18), cupMat);
+    rimMesh.rotation.x = Math.PI / 2;
+    rimMesh.position.y = 0.51;
+    trophyGroup.add(rimMesh);
+    const handleGeo = new THREE.TorusGeometry(0.075, 0.016, 6, 12, Math.PI * 1.2);
+    const hLeft = new THREE.Mesh(handleGeo, cupMat);
+    hLeft.position.set(-0.16, 0.39, 0);
+    hLeft.rotation.z = Math.PI * 0.4;
+    trophyGroup.add(hLeft);
+    const hRight = new THREE.Mesh(handleGeo, cupMat);
+    hRight.position.set(0.16, 0.39, 0);
+    hRight.rotation.z = -Math.PI * 0.4;
+    trophyGroup.add(hRight);
+    trophyGroup.position.set(0, 0.62, 0.38);
+    rigGroup.add(trophyGroup);
+
+    // 3D紙吹雪（InstancedMesh 72枚）
+    const confettiCount = 72;
+    const cfGeo = new THREE.PlaneGeometry(0.11, 0.06);
+    const cfMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+    const confettiMesh = new THREE.InstancedMesh(cfGeo, cfMat, confettiCount);
+    const cfColors = [new THREE.Color(cupColor), new THREE.Color(primaryHex), new THREE.Color(0xf8fafc)];
+    const cfSeeds = [];
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < confettiCount; i++) {
+      cfSeeds.push({
+        x: ((i * 73) % 100 - 50) * 0.13,
+        z: ((i * 41) % 100 - 50) * 0.09,
+        yBase: 1.8 + ((i * 19) % 30) * 0.16,
+        spd: 0.7 + (i % 5) * 0.18,
+        rot: i * 0.6,
+        sway: 0.35 + (i % 4) * 0.14
+      });
+      if (typeof confettiMesh.setColorAt === 'function') {
+        confettiMesh.setColorAt(i, cfColors[i % cfColors.length]);
+      }
+      dummy.position.set(cfSeeds[i].x, cfSeeds[i].yBase, cfSeeds[i].z);
+      dummy.updateMatrix();
+      confettiMesh.setMatrixAt(i, dummy.matrix);
+    }
+    confettiMesh.instanceMatrix.needsUpdate = true;
+    if (confettiMesh.instanceColor) confettiMesh.instanceColor.needsUpdate = true;
+    rigGroup.add(confettiMesh);
+
+    root.add(rigGroup);
+    return {
+      group: rigGroup,
+      players,
+      trophyGroup,
+      confettiMesh,
+      cfSeeds,
+      pitchY,
+      dummy
+    };
+  }
+
+  function tickTrophyLiftFrame(ts) {
+    if (!trophyLiftRig) return;
+    if (!cinematicStartTs) cinematicStartTs = ts || performance.now();
+    const elapsedSec = Math.max(0, ((ts || performance.now()) - cinematicStartTs) * 0.001);
+    const liftT = Math.max(0, Math.min(1, (elapsedSec - 0.9) / 0.55));
+    const liftEase = 1 - Math.pow(1 - liftT, 2.5);
+    const afterLift = elapsedSec >= 1.1;
+
+    for (let i = 0; i < trophyLiftRig.players.length; i++) {
+      const pl = trophyLiftRig.players[i];
+      if (pl.isCaptain) {
+        const armAngle = -1.25 - liftEase * 1.62;
+        pl.leftArmPivot.rotation.x = armAngle;
+        pl.rightArmPivot.rotation.x = armAngle;
+        pl.leftArmPivot.rotation.z = -0.14;
+        pl.rightArmPivot.rotation.z = 0.14;
+        pl.group.position.y = afterLift ? Math.abs(Math.sin((elapsedSec - 1.1) * 5.2)) * 0.08 : 0;
+      } else {
+        const jumpAmp = afterLift ? 0.18 : 0.03;
+        pl.group.position.y = Math.abs(Math.sin(elapsedSec * (afterLift ? 6.8 : 2.6) + pl.phase)) * jumpAmp;
+        const armTarget = afterLift ? (-2.35 + Math.sin(elapsedSec * 7.5 + pl.phase) * 0.25) : -0.4;
+        pl.leftArmPivot.rotation.x = armTarget;
+        pl.rightArmPivot.rotation.x = armTarget;
+        pl.leftArmPivot.rotation.z = afterLift ? -0.35 : -0.08;
+        pl.rightArmPivot.rotation.z = afterLift ? 0.35 : 0.08;
+      }
+    }
+
+    // カップを頭上へリフト
+    trophyLiftRig.trophyGroup.position.y = 0.62 + liftEase * 0.56 + (afterLift ? Math.abs(Math.sin((elapsedSec - 1.1) * 5.2)) * 0.08 : 0);
+    trophyLiftRig.trophyGroup.position.z = 0.38 - liftEase * 0.12;
+    trophyLiftRig.trophyGroup.rotation.y = Math.sin(elapsedSec * 0.9) * 0.25;
+
+    // 紙吹雪の降下
+    const d = trophyLiftRig.dummy;
+    const cf = trophyLiftRig.cfSeeds;
+    for (let i = 0; i < cf.length; i++) {
+      const s = cf[i];
+      const y = ((s.yBase - elapsedSec * s.spd) % 5.2 + 5.2) % 5.2 + 0.15;
+      const x = s.x + Math.sin(elapsedSec * 2.1 + s.rot) * s.sway;
+      d.position.set(x, y, s.z);
+      d.rotation.set(elapsedSec * 2.8 + s.rot, elapsedSec * 1.9, s.rot);
+      d.updateMatrix();
+      trophyLiftRig.confettiMesh.setMatrixAt(i, d.matrix);
+    }
+    trophyLiftRig.confettiMesh.instanceMatrix.needsUpdate = true;
+
+    if (activeMatchCrowdGroup) {
+      activeMatchCrowdGroup.position.y = afterLift ? Math.abs(Math.sin(ts * 0.016)) * 0.12 : 0;
+    }
+  }
+
   function isCinematicMode() {
-    return activeMode === 'inauguration' || activeMode === 'kickoff';
+    return activeMode === 'inauguration' || activeMode === 'kickoff' || activeMode === 'trophy_lift';
   }
 
   function applyCinematicCameraPose(ts) {
@@ -5014,7 +5262,19 @@ const Stadium3DViewer = (() => {
     const ease = 1 - Math.pow(1 - t, 2.4);
     const extraSec = Math.max(0, (elapsedMs - dur) / 1000);
 
-    if (activeMode === 'inauguration') {
+    if (activeMode === 'trophy_lift') {
+      const basePy = trophyLiftRig ? trophyLiftRig.pitchY : 0.18;
+      camTheta = -0.34 + ease * 0.68 + extraSec * 0.22;
+      camPhi = 1.18 - ease * 0.12;
+      targetRadius = 6.2 + ease * 1.8;
+      camRadius = targetRadius;
+      targetLookAtX = 0;
+      targetLookAtY = basePy + 0.78 + ease * 0.22;
+      targetLookAtZ = -0.15;
+      camLookAtX = 0;
+      camLookAtY = targetLookAtY;
+      camLookAtZ = targetLookAtZ;
+    } else if (activeMode === 'inauguration') {
       camTheta = Math.PI * 0.12 + ease * 0.84 + extraSec * 0.22;
       camPhi = 0.60 + ease * 0.38;
       targetRadius = cinematicBaseRadius * (1.28 - ease * 0.42);
@@ -5049,6 +5309,7 @@ const Stadium3DViewer = (() => {
 
     if (isCinematicMode()) {
       applyCinematicCameraPose(ts);
+      if (activeMode === 'trophy_lift') tickTrophyLiftFrame(ts);
     } else if (!isDragging) {
       if (activeMode === 'seatmap') {
         if (!userManualOrbit) {
@@ -5361,6 +5622,7 @@ const Stadium3DViewer = (() => {
     activeStageEl = null;
     activeOnSelectZone = null;
     activeMatchCrowdGroup = null;
+    trophyLiftRig = null;
     activeMatchCrowdMeta = null;
     activeCrowdFlagMeshes = [];
     activeLedTextures = [];
