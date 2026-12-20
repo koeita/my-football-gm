@@ -130,11 +130,12 @@ const Stadium3DViewer = (() => {
   let activeMatchCrowdGroup = null;
   let activeMatchCrowdMeta = null;
   let contactShadowTexture = null;
-  let cachedPitchTextures = null;
+  let cachedPitchTexture = null;
   let cachedGoalNetTexture = null;
-  let cachedGroundFadeTexture = null;
+  let cachedSkyGradientTexture = null;
   let activeSkyDome = null;
   let activeCrowdFlagMeshes = [];
+  const glbCacheOrder = []; // LRU順（古いほど先頭）
 
   // カメラ軌道状態
   let camTheta = Math.PI * 0.24;
@@ -267,6 +268,53 @@ const Stadium3DViewer = (() => {
     return gltfLoaderLoadPromise;
   }
 
+  function disposeGlbScene(loadedScene) {
+    if (!loadedScene) return;
+    loadedScene.traverse((obj) => {
+      if (obj.geometry && typeof obj.geometry.dispose === 'function') obj.geometry.dispose();
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((m) => {
+          if (!m) return;
+          if (m.map && typeof m.map.dispose === 'function') m.map.dispose();
+          if (m.emissiveMap && typeof m.emissiveMap.dispose === 'function') m.emissiveMap.dispose();
+          if (m.normalMap && typeof m.normalMap.dispose === 'function') m.normalMap.dispose();
+          if (m.roughnessMap && typeof m.roughnessMap.dispose === 'function') m.roughnessMap.dispose();
+          if (m.metalnessMap && typeof m.metalnessMap.dispose === 'function') m.metalnessMap.dispose();
+          if (typeof m.dispose === 'function') m.dispose();
+        });
+      }
+    });
+  }
+
+  function touchGlbCacheLru(stadiumId) {
+    const idx = glbCacheOrder.indexOf(stadiumId);
+    if (idx !== -1) glbCacheOrder.splice(idx, 1);
+    glbCacheOrder.push(stadiumId);
+  }
+
+  function evictGlbCacheIfNeeded(keepId) {
+    // モバイルは直近1〜2スタジアムのみ保持してタブ強制リロード（OOM）を防止
+    const maxEntries = isCompactViewport() ? 1 : 3;
+    const activeId = activeState && activeState.stadiumId;
+    let guard = 0;
+    while (glbCacheOrder.length > maxEntries && guard < 16) {
+      guard++;
+      const oldestId = glbCacheOrder.shift();
+      if (!oldestId) continue;
+      if (oldestId === keepId || oldestId === activeId) {
+        glbCacheOrder.push(oldestId);
+        if (glbCacheOrder.every((id) => id === keepId || id === activeId)) break;
+        continue;
+      }
+      const entry = glbTemplateCache.get(oldestId);
+      glbTemplateCache.delete(oldestId);
+      if (entry && entry.status === 'ok' && entry.scene) {
+        disposeGlbScene(entry.scene);
+      }
+    }
+  }
+
   function loadGlbTemplate(THREE, stadiumId) {
     if (!stadiumId) return Promise.resolve(null);
     if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') {
@@ -274,6 +322,7 @@ const Stadium3DViewer = (() => {
     }
     const cached = glbTemplateCache.get(stadiumId);
     if (cached) {
+      touchGlbCacheLru(stadiumId);
       return Promise.resolve(cached.status === 'ok' ? cached.scene : null);
     }
     if (glbInFlight.has(stadiumId)) {
@@ -317,6 +366,8 @@ const Stadium3DViewer = (() => {
                 }
               });
               glbTemplateCache.set(stadiumId, { status: 'ok', scene: loadedScene });
+              touchGlbCacheLru(stadiumId);
+              evictGlbCacheIfNeeded(stadiumId);
               resolve(loadedScene);
             },
             () => {
@@ -359,21 +410,11 @@ const Stadium3DViewer = (() => {
   function clearModelCache() {
     glbTemplateCache.forEach((entry) => {
       if (entry && entry.status === 'ok' && entry.scene) {
-        entry.scene.traverse((obj) => {
-          if (obj.geometry && typeof obj.geometry.dispose === 'function') obj.geometry.dispose();
-          if (obj.material) {
-            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            mats.forEach((m) => {
-              if (!m) return;
-              if (m.map && typeof m.map.dispose === 'function') m.map.dispose();
-              if (m.emissiveMap && typeof m.emissiveMap.dispose === 'function') m.emissiveMap.dispose();
-              if (typeof m.dispose === 'function') m.dispose();
-            });
-          }
-        });
+        disposeGlbScene(entry.scene);
       }
     });
     glbTemplateCache.clear();
+    glbCacheOrder.length = 0;
     glbInFlight.clear();
   }
 
@@ -432,7 +473,7 @@ const Stadium3DViewer = (() => {
     try {
       const maxAniso = renderer.capabilities.getMaxAnisotropy() || 1;
       // モバイルGPUのメモリ帯域圧迫を防ぐため上限を抑える
-      const cap = isCompactViewport() ? 4 : 8;
+      const cap = isCompactViewport() ? 2 : 4;
       return Math.max(1, Math.min(cap, maxAniso));
     } catch (_) {
       return 1;
@@ -459,49 +500,41 @@ const Stadium3DViewer = (() => {
     return tex;
   }
 
+  function ensureSkyGradientTexture(THREE) {
+    if (cachedSkyGradientTexture) return cachedSkyGradientTexture;
+    if (typeof document === 'undefined') return null;
+    // 超軽量 4x128 グラデーション（全画面 ShaderMaterial より圧倒的に高速・省メモリ）
+    const canvas = document.createElement('canvas');
+    canvas.width = 4;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    const grad = ctx.createLinearGradient(0, 0, 0, 128);
+    grad.addColorStop(0.0, '#050912');
+    grad.addColorStop(0.32, '#0c1524');
+    grad.addColorStop(0.49, '#1f2e42');
+    grad.addColorStop(0.54, '#242a34');
+    grad.addColorStop(0.62, '#101823');
+    grad.addColorStop(1.0, '#080c12');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 4, 128);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    if ('encoding' in tex && THREE.sRGBEncoding !== undefined) {
+      tex.encoding = THREE.sRGBEncoding;
+    }
+    tex.needsUpdate = true;
+    cachedSkyGradientTexture = tex;
+    return tex;
+  }
+
   function createNightSkyDome(THREE) {
-    const geo = new THREE.SphereGeometry(125, 20, 12);
-    const mat = new THREE.ShaderMaterial({
-      uniforms: {
-        uZenith: { value: new THREE.Color(0x050912) },
-        uMid: { value: new THREE.Color(0x0e1828) },
-        uHorizon: { value: new THREE.Color(0x1f3047) },
-        uCityGlow: { value: new THREE.Color(0x3a2e22) },
-        uGround: { value: new THREE.Color(0x080c12) }
-      },
-      vertexShader: [
-        'varying vec3 vWorldPos;',
-        'void main() {',
-        '  vec4 wp = modelMatrix * vec4(position, 1.0);',
-        '  vWorldPos = wp.xyz;',
-        '  gl_Position = projectionMatrix * viewMatrix * wp;',
-        '}'
-      ].join('\n'),
-      fragmentShader: [
-        'uniform vec3 uZenith;',
-        'uniform vec3 uMid;',
-        'uniform vec3 uHorizon;',
-        'uniform vec3 uCityGlow;',
-        'uniform vec3 uGround;',
-        'varying vec3 vWorldPos;',
-        'void main() {',
-        '  vec3 dir = normalize(vWorldPos);',
-        '  float h = dir.y;',
-        '  vec3 col;',
-        '  if (h >= 0.0) {',
-        '    float tLow = smoothstep(0.0, 0.26, h);',
-        '    float tHigh = smoothstep(0.18, 0.85, h);',
-        '    col = mix(uHorizon, uMid, tLow);',
-        '    col = mix(col, uZenith, tHigh);',
-        '    float band = exp(-pow((h - 0.03) / 0.11, 2.0));',
-        '    float az = 0.5 + 0.5 * sin(atan(dir.z, dir.x) * 3.0 + 0.7);',
-        '    col += uCityGlow * band * (0.28 + 0.28 * az);',
-        '  } else {',
-        '    col = mix(uHorizon * 0.65, uGround, smoothstep(0.0, -0.35, h));',
-        '  }',
-        '  gl_FragColor = vec4(col, 1.0);',
-        '}'
-      ].join('\n'),
+    const tex = ensureSkyGradientTexture(THREE);
+    if (!tex) return null;
+    const geo = new THREE.SphereGeometry(120, 16, 10);
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
       side: THREE.BackSide,
       depthWrite: false,
       fog: false
@@ -531,9 +564,9 @@ const Stadium3DViewer = (() => {
     scene.fog = new THREE.FogExp2(isMatch ? 0x0d1520 : 0x0f1824, isMatch ? 0.0042 : 0.0062);
     scene.environment = envMapNight;
 
-    // グラデーション夜空スカイドーム（完成カットイン・プレビュー・試合共通）
+    // 軽量グラデーション夜空スカイドーム（モバイル・PC共通）
     activeSkyDome = createNightSkyDome(THREE);
-    lightingGroup.add(activeSkyDome);
+    if (activeSkyDome) lightingGroup.add(activeSkyDome);
 
     if (renderer) {
       renderer.toneMappingExposure = isSeatMap ? 1.08 : (isMatch ? 0.94 : 0.99);
@@ -1236,7 +1269,9 @@ const Stadium3DViewer = (() => {
       }
 
       if (obj.isMesh) {
-        obj.castShadow = true;
+        // 平面・床・ネット・看板・遠景小物などは影を落とさず受けるのみにしてシャドウパスを大幅高速化
+        const skipCast = /^(?:Pitch_Turf|Pitch_Apron|Plaza_Surface|Plinth|LED_|Goal_Net_|Dugout_|Flag|Tree_)/i.test(n);
+        obj.castShadow = !skipCast;
         obj.receiveShadow = true;
         if (obj.material && !Array.isArray(obj.material)) {
           const mn = obj.material.name || '';
@@ -1302,11 +1337,7 @@ const Stadium3DViewer = (() => {
       root.add(plinth);
     }
 
-    // 台座外周を夜空・地面へ自然に馴染ませる放射グラデーションフロア
-    const groundFade = createGroundHorizonFade(THREE, scaledSize);
-    if (groundFade) root.add(groundFade);
-
-    // 深いエメラルド芝＋極細シャープ白線オーバーレイを適用
+    // 深いエメラルド芝＋シャープ白線（1枚統合テクスチャ・省メモリ）を適用
     applyEnhancedPitchSurface(THREE, root, model);
 
     // ゴールネット網目・後部フレーム & ダグアウト（ガラスキャノピー・座席・接地シャドウ）強化
@@ -3453,57 +3484,14 @@ const Stadium3DViewer = (() => {
     root.add(fxGroup);
   }
 
-  function ensureGroundFadeTexture(THREE) {
-    if (cachedGroundFadeTexture) return cachedGroundFadeTexture;
-    if (typeof document === 'undefined') return null;
-    const canvas = document.createElement('canvas');
-    canvas.width = 128;
-    canvas.height = 128;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
-    const grad = ctx.createRadialGradient(64, 64, 14, 64, 64, 64);
-    grad.addColorStop(0.0, 'rgba(10, 16, 24, 0.92)');
-    grad.addColorStop(0.45, 'rgba(12, 19, 28, 0.65)');
-    grad.addColorStop(0.76, 'rgba(14, 22, 34, 0.20)');
-    grad.addColorStop(1.0, 'rgba(14, 22, 34, 0.0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 128, 128);
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.needsUpdate = true;
-    cachedGroundFadeTexture = tex;
-    return tex;
-  }
-
-  function createGroundHorizonFade(THREE, scaledSize) {
-    const tex = ensureGroundFadeTexture(THREE);
-    if (!tex) return null;
-
-    const span = Math.max(58, Math.max(scaledSize.x, scaledSize.z) * 2.25);
-    const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(span, span),
-      new THREE.MeshBasicMaterial({
-        map: tex,
-        transparent: true,
-        depthWrite: false,
-        fog: true
-      })
-    );
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.y = -0.06;
-    mesh.name = 'GroundHorizonFade';
-    mesh.renderOrder = -2;
-    return mesh;
-  }
-
-  function createHighResPitchTextures(THREE) {
-    // 毎 mount() での高解像度Canvas生成・GPU再アップロードによるメモリ圧迫を防止
-    if (cachedPitchTextures) return cachedPitchTextures;
+  function createUnifiedPitchTexture(THREE) {
+    // 芝＋シャープ白線を1枚に統合し、テクスチャメモリ・オーバードローを半減
+    if (cachedPitchTexture) return cachedPitchTexture;
     if (typeof document === 'undefined') return null;
     const isCompact = isCompactViewport();
     const W = isCompact ? 1024 : 1536;
     const H = isCompact ? 712 : 1068;
-    const S = W / 1024; // scripts/generate_stadium_glbs.py (1024x712) との正確な比率
+    const S = W / 1024;
     const padX = 54 * S;
     const padY = 44 * S;
     const fw = W - padX * 2;
@@ -3511,169 +3499,143 @@ const Stadium3DViewer = (() => {
     const midX = W * 0.5;
     const midY = H * 0.5;
 
-    // 1. 深いエメラルド芝テクスチャ（白線なし）
-    const turfCanvas = document.createElement('canvas');
-    turfCanvas.width = W;
-    turfCanvas.height = H;
-    const tctx = turfCanvas.getContext('2d');
-    if (!tctx) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
 
-    tctx.fillStyle = '#0e361c';
-    tctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#0e361c';
+    ctx.fillRect(0, 0, W, H);
 
     // 18本刈り目ストライプ（深いエメラルド）
     const stripes = 18;
     const stripeW = W / stripes;
     for (let i = 0; i < stripes; i++) {
-      tctx.fillStyle = (i % 2 === 0) ? '#1b5a2f' : '#144924';
-      tctx.fillRect(i * stripeW, 0, Math.ceil(stripeW) + 1, H);
+      ctx.fillStyle = (i % 2 === 0) ? '#1b5a2f' : '#144924';
+      ctx.fillRect(i * stripeW, 0, Math.ceil(stripeW) + 1, H);
     }
 
-    // 縦方向のわずかな芝刈りクロスバンド
     const yBands = 12;
     const bandH = H / yBands;
-    tctx.fillStyle = 'rgba(255, 255, 255, 0.025)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.025)';
     for (let j = 0; j < yBands; j += 2) {
-      tctx.fillRect(0, j * bandH, W, bandH);
+      ctx.fillRect(0, j * bandH, W, bandH);
     }
 
-    // 外周ランオフエリアを少し引き締める
-    tctx.fillStyle = 'rgba(5, 16, 10, 0.24)';
-    tctx.fillRect(0, 0, W, padY);
-    tctx.fillRect(0, H - padY, W, padY);
-    tctx.fillRect(0, padY, padX, fh);
-    tctx.fillRect(W - padX, padY, padX, fh);
+    ctx.fillStyle = 'rgba(5, 16, 10, 0.24)';
+    ctx.fillRect(0, 0, W, padY);
+    ctx.fillRect(0, H - padY, W, padY);
+    ctx.fillRect(0, padY, padX, fh);
+    ctx.fillRect(W - padX, padY, padX, fh);
 
-    // 決定論的マイクロノイズで芝ブレード感を付与（軽量化）
+    // 控えめな芝ノイズ
     const rng = createSeededRng(20261220);
-    const grainCount = isCompact ? 3500 : 6000;
+    const grainCount = isCompact ? 1800 : 4000;
     for (let i = 0; i < grainCount; i++) {
       const gx = rng() * W;
       const gy = rng() * H;
-      const bright = rng() > 0.5;
-      tctx.fillStyle = bright ? 'rgba(130, 210, 140, 0.06)' : 'rgba(6, 20, 10, 0.08)';
-      tctx.fillRect(gx, gy, 2.0, 1.6);
+      ctx.fillStyle = rng() > 0.5 ? 'rgba(130, 210, 140, 0.055)' : 'rgba(6, 20, 10, 0.075)';
+      ctx.fillRect(gx, gy, 2.0, 1.6);
     }
 
-    // ゴール前・センターの控えめな踏圧（試合感）
-    const wearSpots = [
-      [padX + 28 * S, midY, 44 * S, 64 * S, 0.24],
-      [padX + fw - 28 * S, midY, 44 * S, 64 * S, 0.24],
-      [midX, midY, 64 * S, 64 * S, 0.12]
-    ];
-    wearSpots.forEach(([wx, wy, rx, ry, alpha]) => {
-      tctx.save();
-      tctx.translate(wx, wy);
-      tctx.scale(1, ry / rx);
-      const wg = tctx.createRadialGradient(0, 0, 4, 0, 0, rx);
+    // ゴール前・センターの控えめな踏圧
+    [
+      [padX + 28 * S, midY, 44 * S, 64 * S, 0.22],
+      [padX + fw - 28 * S, midY, 44 * S, 64 * S, 0.22],
+      [midX, midY, 64 * S, 64 * S, 0.11]
+    ].forEach(([wx, wy, rx, ry, alpha]) => {
+      ctx.save();
+      ctx.translate(wx, wy);
+      ctx.scale(1, ry / rx);
+      const wg = ctx.createRadialGradient(0, 0, 4, 0, 0, rx);
       wg.addColorStop(0.0, `rgba(68, 86, 40, ${alpha})`);
       wg.addColorStop(1.0, 'rgba(68, 86, 40, 0.0)');
-      tctx.fillStyle = wg;
-      tctx.beginPath();
-      tctx.arc(0, 0, rx, 0, Math.PI * 2);
-      tctx.fill();
-      tctx.restore();
+      ctx.fillStyle = wg;
+      ctx.beginPath();
+      ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     });
 
-    // ナイター用の柔らかな周辺ビネット
-    const vig = tctx.createRadialGradient(midX, midY, fh * 0.28, midX, midY, W * 0.62);
+    const vig = ctx.createRadialGradient(midX, midY, fh * 0.28, midX, midY, W * 0.62);
     vig.addColorStop(0.0, 'rgba(255, 255, 255, 0.04)');
     vig.addColorStop(0.7, 'rgba(0, 0, 0, 0.0)');
     vig.addColorStop(1.0, 'rgba(0, 8, 4, 0.28)');
-    tctx.fillStyle = vig;
-    tctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
 
-    // 2. 極細・高精細 白線オーバーレイ（透過テクスチャ）
-    const lineCanvas = document.createElement('canvas');
-    lineCanvas.width = W;
-    lineCanvas.height = H;
-    const lctx = lineCanvas.getContext('2d');
-    if (!lctx) return null;
+    // シャープな極細白線
+    ctx.strokeStyle = 'rgba(236, 244, 238, 0.94)';
+    ctx.fillStyle = 'rgba(236, 244, 238, 0.94)';
+    ctx.lineWidth = Math.max(1.8, 2.0 * S);
+    ctx.lineCap = 'square';
+    ctx.lineJoin = 'miter';
+    ctx.strokeRect(padX, padY, fw, fh);
 
-    lctx.clearRect(0, 0, W, H);
-    lctx.strokeStyle = 'rgba(236, 244, 238, 0.94)';
-    lctx.fillStyle = 'rgba(236, 244, 238, 0.94)';
-    lctx.lineWidth = Math.max(1.8, 1.9 * S);
-    lctx.lineCap = 'square';
-    lctx.lineJoin = 'miter';
+    ctx.beginPath();
+    ctx.moveTo(midX, padY);
+    ctx.lineTo(midX, padY + fh);
+    ctx.stroke();
 
-    lctx.strokeRect(padX, padY, fw, fh);
-
-    lctx.beginPath();
-    lctx.moveTo(midX, padY);
-    lctx.lineTo(midX, padY + fh);
-    lctx.stroke();
-
-    lctx.beginPath();
-    lctx.arc(midX, midY, 82 * S, 0, Math.PI * 2);
-    lctx.stroke();
-    lctx.beginPath();
-    lctx.arc(midX, midY, 3.0 * S, 0, Math.PI * 2);
-    lctx.fill();
+    ctx.beginPath();
+    ctx.arc(midX, midY, 82 * S, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(midX, midY, 3.0 * S, 0, Math.PI * 2);
+    ctx.fill();
 
     const penW = 144 * S;
     const penH = 330 * S;
     const goalW = 52 * S;
     const goalH = 154 * S;
-    lctx.strokeRect(padX, midY - penH / 2, penW, penH);
-    lctx.strokeRect(padX, midY - goalH / 2, goalW, goalH);
-    lctx.strokeRect(padX + fw - penW, midY - penH / 2, penW, penH);
-    lctx.strokeRect(padX + fw - goalW, midY - goalH / 2, goalW, goalH);
+    ctx.strokeRect(padX, midY - penH / 2, penW, penH);
+    ctx.strokeRect(padX, midY - goalH / 2, goalW, goalH);
+    ctx.strokeRect(padX + fw - penW, midY - penH / 2, penW, penH);
+    ctx.strokeRect(padX + fw - goalW, midY - goalH / 2, goalW, goalH);
 
     const leftSpotX = padX + 104 * S;
     const rightSpotX = padX + fw - 104 * S;
-    lctx.beginPath();
-    lctx.arc(leftSpotX, midY, 2.7 * S, 0, Math.PI * 2);
-    lctx.arc(rightSpotX, midY, 2.7 * S, 0, Math.PI * 2);
-    lctx.fill();
+    ctx.beginPath();
+    ctx.arc(leftSpotX, midY, 2.7 * S, 0, Math.PI * 2);
+    ctx.arc(rightSpotX, midY, 2.7 * S, 0, Math.PI * 2);
+    ctx.fill();
 
     const arcR = 68 * S;
     const dxArc = penW - 104 * S;
     const arcHalfAngle = Math.acos(Math.max(-1, Math.min(1, dxArc / arcR)));
-    lctx.beginPath();
-    lctx.arc(leftSpotX, midY, arcR, -arcHalfAngle, arcHalfAngle);
-    lctx.stroke();
-    lctx.beginPath();
-    lctx.arc(rightSpotX, midY, arcR, Math.PI - arcHalfAngle, Math.PI + arcHalfAngle);
-    lctx.stroke();
+    ctx.beginPath();
+    ctx.arc(leftSpotX, midY, arcR, -arcHalfAngle, arcHalfAngle);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(rightSpotX, midY, arcR, Math.PI - arcHalfAngle, Math.PI + arcHalfAngle);
+    ctx.stroke();
 
     const cr = 18 * S;
-    lctx.lineWidth = Math.max(1.6, 1.7 * S);
-    lctx.beginPath();
-    lctx.arc(padX, padY, cr, 0, Math.PI * 0.5);
-    lctx.stroke();
-    lctx.beginPath();
-    lctx.arc(padX + fw, padY, cr, Math.PI * 0.5, Math.PI);
-    lctx.stroke();
-    lctx.beginPath();
-    lctx.arc(padX + fw, padY + fh, cr, Math.PI, Math.PI * 1.5);
-    lctx.stroke();
-    lctx.beginPath();
-    lctx.arc(padX, padY + fh, cr, Math.PI * 1.5, Math.PI * 2);
-    lctx.stroke();
+    ctx.lineWidth = Math.max(1.6, 1.8 * S);
+    ctx.beginPath();
+    ctx.arc(padX, padY, cr, 0, Math.PI * 0.5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(padX + fw, padY, cr, Math.PI * 0.5, Math.PI);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(padX + fw, padY + fh, cr, Math.PI, Math.PI * 1.5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(padX, padY + fh, cr, Math.PI * 1.5, Math.PI * 2);
+    ctx.stroke();
 
-    const maxAniso = getSafeMaxAnisotropy();
-
-    const turfTex = new THREE.CanvasTexture(turfCanvas);
-    turfTex.anisotropy = maxAniso;
-    turfTex.minFilter = THREE.LinearMipmapLinearFilter;
-    turfTex.magFilter = THREE.LinearFilter;
-    if ('encoding' in turfTex && THREE.sRGBEncoding !== undefined) {
-      turfTex.encoding = THREE.sRGBEncoding;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = getSafeMaxAnisotropy();
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    if ('encoding' in tex && THREE.sRGBEncoding !== undefined) {
+      tex.encoding = THREE.sRGBEncoding;
     }
-    turfTex.needsUpdate = true;
-
-    const lineTex = new THREE.CanvasTexture(lineCanvas);
-    lineTex.anisotropy = maxAniso;
-    lineTex.minFilter = THREE.LinearMipmapLinearFilter;
-    lineTex.magFilter = THREE.LinearFilter;
-    if ('encoding' in lineTex && THREE.sRGBEncoding !== undefined) {
-      lineTex.encoding = THREE.sRGBEncoding;
-    }
-    lineTex.needsUpdate = true;
-
-    cachedPitchTextures = { turfTex, lineTex };
-    return cachedPitchTextures;
+    tex.needsUpdate = true;
+    cachedPitchTexture = tex;
+    return tex;
   }
 
   function applyEnhancedPitchSurface(THREE, root, model) {
@@ -3686,12 +3648,12 @@ const Stadium3DViewer = (() => {
     });
     if (!pitchMesh) return;
 
-    const textures = createHighResPitchTextures(THREE);
-    if (!textures) return;
+    const pitchTex = createUnifiedPitchTexture(THREE);
+    if (!pitchTex) return;
 
     if (pitchMesh.material && !Array.isArray(pitchMesh.material)) {
       const cloned = pitchMesh.material.clone();
-      cloned.map = textures.turfTex;
+      cloned.map = pitchTex;
       if (cloned.color && typeof cloned.color.setHex === 'function') {
         cloned.color.setHex(0xffffff);
       }
@@ -3703,29 +3665,6 @@ const Stadium3DViewer = (() => {
       pitchMesh.userData.isSharedGlbAsset = false;
       pitchMesh.userData.isSharedGlbGeoOnly = true;
     }
-
-    const pBox = new THREE.Box3().setFromObject(pitchMesh);
-    if (pBox.isEmpty()) return;
-    const pSize = new THREE.Vector3();
-    const pCenter = new THREE.Vector3();
-    pBox.getSize(pSize);
-    pBox.getCenter(pCenter);
-
-    const lineGeo = new THREE.PlaneGeometry(pSize.x, pSize.z);
-    const lineMat = new THREE.MeshBasicMaterial({
-      map: textures.lineTex,
-      transparent: true,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1
-    });
-    const lineMesh = new THREE.Mesh(lineGeo, lineMat);
-    lineMesh.rotation.x = -Math.PI / 2;
-    lineMesh.position.set(pCenter.x, pBox.max.y + 0.005, pCenter.z);
-    lineMesh.name = 'PitchLinesOverlay';
-    lineMesh.renderOrder = 1;
-    root.add(lineMesh);
   }
 
   function createGoalNetTexture(THREE) {
@@ -3803,7 +3742,8 @@ const Stadium3DViewer = (() => {
           cloned.color.setHex(0xf1f5f9);
           cloned.transparent = true;
           cloned.opacity = 0.86;
-          cloned.alphaTest = 0.08;
+          // モバイルGPUでEarly-Zを無効化してしまう alphaTest はPCのみ適用
+          cloned.alphaTest = isCompactViewport() ? 0 : 0.08;
           cloned.side = THREE.DoubleSide;
           cloned.depthWrite = false;
           cloned.roughness = 0.85;
@@ -4014,13 +3954,15 @@ const Stadium3DViewer = (() => {
       ctx.fillStyle = idx % 2 === 0 ? secondaryHex : primaryHex;
       ctx.fillRect(segW * idx + 4 * S, 16 * S, 6 * S, 32 * S);
 
-      // 発光テキスト（モバイルは shadowBlur を控えめにして描画負荷削減）
-      ctx.shadowColor = idx % 2 === 0 ? primaryHex : secondaryHex;
-      ctx.shadowBlur = isCompact ? 6 : 10;
+      // 発光テキスト（モバイルは shadowBlur=0 にして Canvas 生成負荷を削減）
+      if (!isCompact) {
+        ctx.shadowColor = idx % 2 === 0 ? primaryHex : secondaryHex;
+        ctx.shadowBlur = 8;
+      }
       ctx.fillStyle = idx === 0 ? '#ffffff' : (idx % 2 === 1 ? '#fde68a' : '#f1f5f9');
       const maxTextW = Math.max(60 * S, segW - 28 * S);
       ctx.fillText(label, cx + 4 * S, 33 * S, maxTextW);
-      ctx.shadowBlur = 0;
+      if (!isCompact) ctx.shadowBlur = 0;
     });
 
     // LEDドットマトリクス風スキャンライン
@@ -4074,7 +4016,25 @@ const Stadium3DViewer = (() => {
     const ribbonGroup = new THREE.Group();
     ribbonGroup.name = 'ScrollingLedRibbons';
 
-    ledNodes.forEach((item, idx) => {
+    // 4面すべて同一の1枚テクスチャを共有してGPUメモリ・アップロード回数を1/4に削減
+    baseTex.userData = { isDynamicLedTexture: true };
+    baseTex.wrapS = THREE.RepeatWrapping;
+    baseTex.wrapT = THREE.ClampToEdgeWrapping;
+    baseTex.anisotropy = getSafeMaxAnisotropy();
+    baseTex.minFilter = THREE.LinearMipmapLinearFilter;
+    baseTex.magFilter = THREE.LinearFilter;
+    baseTex.repeat.set(1.5, 1);
+    baseTex.needsUpdate = true;
+    activeLedTextures.push(baseTex);
+
+    const sharedLedMat = new THREE.MeshBasicMaterial({
+      map: baseTex,
+      transparent: false,
+      toneMapped: false
+    });
+    activeLedMaterials.push(sharedLedMat);
+
+    ledNodes.forEach((item) => {
       const sz = new THREE.Vector3();
       const ctr = new THREE.Vector3();
       item.box.getSize(sz);
@@ -4084,26 +4044,7 @@ const Stadium3DViewer = (() => {
       const width = Math.max(2.0, isLongX ? sz.x : sz.z);
       const height = Math.max(0.30, Math.min(0.75, sz.y * 1.15));
 
-      const tex = idx === 0 ? baseTex : baseTex.clone();
-      tex.userData = { isDynamicLedTexture: true };
-      tex.wrapS = THREE.RepeatWrapping;
-      tex.wrapT = THREE.ClampToEdgeWrapping;
-      tex.anisotropy = getSafeMaxAnisotropy();
-      tex.minFilter = THREE.LinearMipmapLinearFilter;
-      tex.magFilter = THREE.LinearFilter;
-      tex.repeat.set(Math.max(1.0, width / 9.5), 1);
-      tex.offset.x = idx * 0.23;
-      tex.needsUpdate = true;
-      activeLedTextures.push(tex);
-
-      const mat = new THREE.MeshBasicMaterial({
-        map: tex,
-        transparent: false,
-        toneMapped: false
-      });
-      activeLedMaterials.push(mat);
-
-      const plane = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(width, height), sharedLedMat);
       // ピッチ中心側（内側面）を向くように配置
       if (isLongX) {
         if (ctr.z > 0) {
