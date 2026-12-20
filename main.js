@@ -25151,6 +25151,13 @@ function openClubDetailModal(clubIdOrName, initialTab = 'lineup') {
 
   const modalEl = document.getElementById('club-detail-modal');
   if (!modalEl) return false;
+  const cardEl = document.getElementById('club-detail-modal-card');
+  const clubAccent = typeof getClubAccentColor === 'function'
+    ? getClubAccentColor(ctx.clubObj || ctx.id || ctx.name, '#2ecc71')
+    : '#2ecc71';
+  if (cardEl) {
+    cardEl.style.setProperty('--profile-club-accent', clubAccent);
+  }
 
   const leagueEl = document.getElementById('club-detail-league-label');
   const rankEl = document.getElementById('club-detail-rank-inline');
@@ -31897,31 +31904,74 @@ function renderFixtureScoutingModal({ titleText, match, playerClub, oppClub, isH
   else if (oppTac === 'counter') adviceText = '相手の鋭いカウンターに警戒が必要です。ポゼッションで主導権を握り被カウンター機会を減らしましょう。';
   else if (oppTac === 'wingplay') adviceText = '両翼からのクロス攻撃が主軸です。SBの守備力とCBの空中戦が鍵になります。';
 
-  const squadRowsHtml = starters.map((p) => {
-    const isKey = p.calculatedOvr === maxOvr;
-    const pos = p.primaryPosition || p.assignedPos || p.pos || 'MF';
-    const roleGroup = (typeof POS_ROLE_GROUP !== 'undefined' && POS_ROLE_GROUP[pos]) ? POS_ROLE_GROUP[pos] : 'MF';
-    const sv = typeof getPlayerScoutedView === 'function'
-      ? getPlayerScoutedView(p, false)
-      : { isScouted: true, ovrMin: p.calculatedOvr, ovrMax: p.calculatedOvr };
-    const oppOvrHtml = sv.isScouted
-      ? `${p.calculatedOvr}`
-      : buildOvrRangeHtml(sv.ovrMin, sv.ovrMax);
-    const oppOvrCls = sv.isScouted ? getOvrTierClass(p.calculatedOvr) : '';
+  const oppCdCtx = (typeof resolveClubDetailData === 'function')
+    ? resolveClubDetailData(oppClub.id || oppClub.name)
+    : null;
+  const scoutBoardClub = (oppCdCtx && oppCdCtx.clubObj) ? oppCdCtx.clubObj : oppClub;
+  const scoutBoardFormKey = (oppCdCtx && oppCdCtx.formationKey) ? oppCdCtx.formationKey : formation;
+  const scoutBoardSlots = (oppCdCtx && Array.isArray(oppCdCtx.slottedStarters) && oppCdCtx.slottedStarters.length > 0)
+    ? oppCdCtx.slottedStarters
+    : starters.map((p, idx) => ({ player: p, slot: { slotIndex: idx, pos: p.primaryPosition || p.assignedPos || p.pos || 'MF', x: 50, y: 50 } }));
+  const scoutLaidOutNodes = (typeof _layoutClubDetailPitchNodes === 'function')
+    ? _layoutClubDetailPitchNodes(scoutBoardSlots, scoutBoardFormKey)
+    : [];
+  const scoutCaptainId = scoutBoardClub && scoutBoardClub.roles ? scoutBoardClub.roles.captainId : null;
+  const scoutNodesHtml = scoutLaidOutNodes.map(({ player, slot, x, y }) => {
+    const ovrDisp = (typeof _getClubDetailPlayerOvrDisplay === 'function')
+      ? _getClubDetailPlayerOvrDisplay(player, false)
+      : { isScouted: true, text: String(player.calculatedOvr || '-'), tierCls: '' };
+    const shortName = String(player.name || '').split(' ').slice(-1)[0] || player.name;
+    const avatarHtml = typeof getPlayerAvatarHtml === 'function'
+      ? getPlayerAvatarHtml(player, scoutBoardClub, 'cd-pitch-avatar', 48)
+      : '';
+    const ovrPillHtml = ovrDisp.isScouted
+      ? `<span class="cd-node-ovr mono ${ovrDisp.tierCls}">${ovrDisp.text}</span>`
+      : `<span class="cd-node-ovr mono is-range">${ovrDisp.text}</span>`;
+    const isCap = scoutCaptainId && player.id === scoutCaptainId;
+    const capHtml = isCap ? '<span class="cd-node-cap" title="主将">C</span>' : '';
+    const numHtml = player.squadNumber ? `<span class="cd-node-num mono">${player.squadNumber}</span>` : '';
     return `
-      <tr ${p.id ? `data-open-player-id="${escapeCommHtml(p.id)}"` : ''} style="${isKey ? 'background:rgba(245,158,11,0.08);' : ''}${p.id ? ' cursor:pointer;' : ''}">
-        <td class="mono" style="font-weight:700; width:44px;"><span class="pos-badge pos-${roleGroup.toLowerCase()} pos-${escapeCommHtml(pos)}">${pos}</span></td>
-        <td>
-          <div style="display:flex; align-items:center; gap:6px;">
-            <span style="font-weight:${isKey ? '800' : '500'}; color:${isKey ? '#e2e8f0' : '#cbd5e1'};">${p.name}</span>
-            ${isKey ? '<span class="scout-key-badge">主力</span>' : ''}
-          </div>
-        </td>
-        <td class="mono" style="color:var(--text-muted); width:44px;">${p.age}歳</td>
-        <td class="mono" style="width:66px; text-align:right; white-space:nowrap;"><span class="ovr-cell-badge ${oppOvrCls}" style="font-size:12px;">${oppOvrHtml}</span></td>
-      </tr>
+      <button type="button" class="club-detail-pitch-node" data-open-player-id="${escapeCommHtml(player.id)}" style="left:${x.toFixed(2)}%; top:${y.toFixed(2)}%;" title="${escapeCommHtml(player.name)} (${escapeCommHtml(slot.pos)})">
+        <span class="cd-node-avatar-wrap">
+          <span class="cd-node-avatar-circle">${avatarHtml}</span>
+          ${ovrPillHtml}
+          ${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(player) : ''}
+        </span>
+        <span class="cd-node-label">${capHtml}${numHtml}<span class="cd-node-name">${escapeCommHtml(shortName)}</span></span>
+      </button>
     `;
   }).join('');
+  const scoutTeamOvrVal = (oppCdCtx && oppCdCtx.ovrSummary && typeof oppCdCtx.ovrSummary.overall === 'number')
+    ? oppCdCtx.ovrSummary.overall
+    : (oppClub.avgOvr || avgOvr || '-');
+  const scoutTeamOvrTierCls = typeof scoutTeamOvrVal === 'number' && typeof getOvrTierClass === 'function'
+    ? getOvrTierClass(scoutTeamOvrVal)
+    : '';
+  const scoutClubName = (oppCdCtx && oppCdCtx.name) ? oppCdCtx.name : (oppClub.name || '');
+  const scoutEmblemSvg = typeof getClubEmblemSvg === 'function'
+    ? getClubEmblemSvg(scoutBoardClub || scoutClubName, 18)
+    : '';
+  const squadBoardHtml = `
+    <div class="club-detail-pitch-wrap">
+      <div class="club-detail-pitch-stage">
+        <div class="cd-pitch-lines" aria-hidden="true">
+          <span class="cd-pitch-halfway-line"></span>
+          <span class="cd-pitch-center-circle"></span>
+          <span class="cd-pitch-center-dot"></span>
+          <span class="cd-pitch-pen-arc"></span>
+          <span class="cd-pitch-pen-box"></span>
+          <span class="cd-pitch-goal-box"></span>
+        </div>
+        ${scoutNodesHtml}
+      </div>
+      <div class="club-detail-pitch-footer">
+        <span class="cd-pitch-footer-ovr mono ${scoutTeamOvrTierCls}">${scoutTeamOvrVal}</span>
+        ${scoutEmblemSvg ? `<span class="cd-pitch-footer-emblem">${scoutEmblemSvg}</span>` : ''}
+        <span class="cd-pitch-footer-club">${escapeCommHtml(scoutClubName)}</span>
+        <span class="cd-pitch-footer-form mono">${escapeCommHtml(scoutBoardFormKey)}</span>
+      </div>
+    </div>
+  `;
 
   const myMetaText = myRankInfo.rank > 0
     ? `${myRankInfo.divLabel !== oppRankInfo.divLabel && myRankInfo.divLabel ? `${myRankInfo.divLabel} ` : ''}現在 ${myRankInfo.rank}位 (${playerClub.pts || 0}pt)`
@@ -32005,27 +32055,13 @@ function renderFixtureScoutingModal({ titleText, match, playerClub, oppClub, isH
       </div>
     </div>
 
-    <!-- 相手チーム想定スタメン（スカッド一覧11名） -->
+    <!-- 相手チーム想定スタメン（クラブ詳細と同一の作戦ボード） -->
     <div class="scout-squad-panel">
       <div class="scout-panel-header">
         <span class="scout-panel-title">想定スタメン (11名)</span>
         <span class="mono" style="font-size:11px; color:var(--text-muted);">登録選手数: ${oppPlayers.length}名</span>
       </div>
-      <div class="table-wrapper" style="max-height: 280px; overflow-y: auto;">
-        <table class="scout-squad-table">
-          <thead>
-            <tr>
-              <th>POS</th>
-              <th>選手名</th>
-              <th>年齢</th>
-              <th>能力</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${squadRowsHtml}
-          </tbody>
-        </table>
-      </div>
+      ${squadBoardHtml}
     </div>
   `;
 
