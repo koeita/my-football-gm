@@ -842,7 +842,7 @@ function evaluateTransferAvailability(sellerClub, player, dealType = 'buy', buye
       allowed: false,
       code: 'key_player',
       loanException: false,
-      reason: `${clubLabel} は中心選手である ${player.name} の放出に応じない方針です（契約残1年になると交渉可能）。`
+      reason: `${clubLabel} は中心選手である ${player.name} の放出に応じない方針です。`
     };
   }
 

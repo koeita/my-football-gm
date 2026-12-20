@@ -7365,10 +7365,10 @@ function openContractNegotiationModal(playerId) {
 
   if (isRefused) {
     statusType = 'error';
-    statusMessage = `【交渉打ち切り済】2回連続の条件不一致により、#${target.squadNumber || '-'} ${target.name} の代理人は契約延長交渉を打ち切りました。オフシーズンにフリー移籍での退団が確定しています。`;
+    statusMessage = `2回連続の条件不一致により、#${target.squadNumber || '-'} ${target.name} の代理人は契約延長交渉を打ち切りました。オフシーズンにフリー移籍での退団が確定しています。`;
   } else if (failCount === 1) {
     statusType = 'warn';
-    statusMessage = `【再交渉（残りチャンス1回）】前回の提示額に不満を示し、要求週給が ${formatWage(Math.max(5, Math.round(demandedSalary / 52)))} に引き上げられています。今回合意できない場合は交渉決裂（フリー流出確定）となります。`;
+    statusMessage = `前回の提示額に不満を示し、要求週給が ${formatWage(Math.max(5, Math.round(demandedSalary / 52)))} に引き上げられています。今回合意できない場合は交渉決裂となります。`;
   }
 
   gameState.negotiationSession = {
@@ -7927,16 +7927,16 @@ function openTransferNegotiationModal(candidateId) {
     const svRep = typeof getPlayerScoutedView === 'function' ? getPlayerScoutedView(target, false) : { isScouted: true, ovrMin: baseOvr, ovrMax: baseOvr };
     const repOvrTxt = svRep.isScouted ? `${baseOvr}` : `${svRep.ovrMin}~${svRep.ovrMax}`;
     statusType = 'error';
-    statusMessage = `【クラブの格・実績不足】${target.name}（OVR ${repOvrTxt}）は「欧州トップレベルの舞台や格上のクラブでのプレーを望んでいる」として、交渉のテーブルに着くことを拒否しました。`;
+    statusMessage = `${target.name}（OVR ${repOvrTxt}）は欧州トップレベルや格上クラブでのプレーを望んでおり、交渉のテーブルに着くことを拒否しました。`;
   } else if (hardRefused) {
     statusType = 'error';
-    statusMessage = `【移籍交渉決裂済】2回連続で合意に至らなかったため、${clubName}および代理人は今ウィンドウでの交渉を打ち切りました。`;
+    statusMessage = `2回連続で合意に至らなかったため、${clubName}および代理人は今ウィンドウでの交渉を打ち切りました。`;
   } else if (dealBlocked) {
     statusType = availCheck.loanException ? 'warn' : 'error';
-    statusMessage = `【交渉不可】${availCheck.reason}`;
+    statusMessage = availCheck.reason;
   } else if (failCount === 1) {
     statusType = 'warn';
-    statusMessage = `【再オファー（残り1回）】前回の提示条件が不足していたため、相手側の要求条件が引き上げられています。`;
+    statusMessage = `前回の提示条件が不足していたため、相手側の要求条件が引き上げられています。`;
   }
 
   gameState.negotiationSession = {
@@ -8883,14 +8883,14 @@ function renderNegotiationModal() {
             session.dealBlocked = true;
             session.dealBlockedReason = swCheck.reason;
             session.statusType = swCheck.loanException ? 'warn' : 'error';
-            session.statusMessage = `【交渉不可】${swCheck.reason}`;
+            session.statusMessage = swCheck.reason;
           } else {
             session.dealBlocked = false;
             session.dealBlockedReason = '';
             session.statusType = swCheck.loanException ? 'info' : ((resolvedSw && resolvedSw.player && resolvedSw.player.transferFailCount === 1) ? 'warn' : 'info');
             session.statusMessage = swCheck.loanException
               ? '若手控え選手のため、レンタル移籍での交渉を受け付けています。'
-              : ((resolvedSw && resolvedSw.player && resolvedSw.player.transferFailCount === 1) ? '【再オファー（残り1回）】前回の提示条件が不足していたため、相手側の要求条件が引き上げられています。' : '');
+              : ((resolvedSw && resolvedSw.player && resolvedSw.player.transferFailCount === 1) ? '前回の提示条件が不足していたため、相手側の要求条件が引き上げられています。' : '');
           }
         }
         renderNegotiationModal();
@@ -9220,7 +9220,7 @@ function submitNegotiationOffer() {
     }
     if (playerClub.players.length >= MAX_SQUAD_SIZE) {
       session.statusType = 'error';
-      session.statusMessage = `【獲得不可】チームの登録上限（${MAX_SQUAD_SIZE}名）に達しているため獲得できません。先に選手を放出して枠を空けてください。`;
+      session.statusMessage = `チームの登録上限（${MAX_SQUAD_SIZE}名）に達しているため獲得できません。`;
       renderNegotiationModal();
       return;
     }
@@ -9301,7 +9301,7 @@ function submitNegotiationOffer() {
 
   if (session.dealType !== 'pre_contract' && playerClub.players.length >= MAX_SQUAD_SIZE) {
     session.statusType = 'error';
-    session.statusMessage = `【獲得不可】チームの登録上限（${MAX_SQUAD_SIZE}名）に達しているため獲得できません。先に選手を放出して枠を空けてください。`;
+    session.statusMessage = `チームの登録上限（${MAX_SQUAD_SIZE}名）に達しているため獲得できません。`;
     renderNegotiationModal();
     return;
   }
@@ -9315,7 +9315,7 @@ function submitNegotiationOffer() {
         session.dealBlocked = true;
         session.dealBlockedReason = avail.reason;
         session.statusType = avail.loanException ? 'warn' : 'error';
-        session.statusMessage = `【交渉不可】${avail.reason}`;
+        session.statusMessage = avail.reason;
         renderNegotiationModal();
         return;
       }
@@ -9323,7 +9323,7 @@ function submitNegotiationOffer() {
     const sellerCheck = validateCpuSellerDeparture(sellerClub, target);
     if (!sellerCheck.ok) {
       session.statusType = 'error';
-      session.statusMessage = `【交渉不可】${sellerCheck.reason}`;
+      session.statusMessage = sellerCheck.reason;
       renderNegotiationModal();
       return;
     }
@@ -9543,7 +9543,7 @@ function submitNegotiationOffer() {
   if (dealType === 'loan') typeName = 'レンタルオファー';
   const waitText = timing.unit === 'hours' ? `約${timing.pendingHours}時間後` : `約${timing.pendingDays}日後`;
 
-  session.statusMessage = `【オファー送信完了】${offerObj.sellerClubName}へ ${target.name}の${typeName}を正式提示しました。${waitText}に回答が届きます。`;
+  session.statusMessage = `${offerObj.sellerClubName}へ ${target.name}の${typeName}を正式提示しました。${waitText}に回答が届きます。`;
   addDailyLog(`【オファー提示】${offerObj.sellerClubName}の ${target.pos} ${target.name} へ${typeName}を送信しました（${waitText}に回答予定）。`);
 
   closeNegotiationModal();
@@ -10165,7 +10165,7 @@ function completeOutgoingTransferSigning(offerId) {
         session.dealBlocked = true;
         session.dealBlockedReason = avail.reason;
         session.statusType = avail.loanException ? 'warn' : 'error';
-        session.statusMessage = `【交渉不可】${avail.reason}`;
+        session.statusMessage = avail.reason;
         renderNegotiationModal();
         return;
       }
