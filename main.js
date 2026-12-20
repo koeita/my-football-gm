@@ -15086,7 +15086,7 @@ function renderHeader() {
   };
   const headerClubEl = document.getElementById('header-club-name');
   if (headerClubEl) {
-    headerClubEl.innerHTML = `${getClubEmblemSvg(playerClub, 36, 'header-club-emblem')}<span>${playerClub.name}</span>`;
+    headerClubEl.innerHTML = `${getClubEmblemSvg(playerClub, 48, 'header-club-emblem')}<span>${playerClub.name}</span>`;
   }
   const headerLeagueEl = document.getElementById('header-league-label');
   if (headerLeagueEl) {
