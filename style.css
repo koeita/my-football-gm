@@ -27063,6 +27063,11 @@ button.hof-record-name {
   cursor: grabbing;
 }
 
+.commercial-stadium-stage.is-3d-active .stadium-3d-canvas,
+.commercial-seatmap-stage.is-3d-active .stadium-3d-canvas {
+  touch-action: none;
+}
+
 .stadium-3d-hud {
   position: absolute;
   top: 8px;
