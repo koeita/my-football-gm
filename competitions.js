@@ -1944,6 +1944,7 @@ function _advanceForeignDivOneWeek(divObj, playerIndex = null) {
 
 const FOREIGN_CUP_ROUND_KEYS = ['R32', 'R16', 'QF', 'SF', 'FINAL'];
 const FOREIGN_CUP_ROUND_OFFSETS = { R32: 190, R16: 225, QF: 260, SF: 295, FINAL: 320 };
+const FOREIGN_LEAGUE_CUP_ROUND_OFFSETS = { R32: 85, R16: 120, QF: 170, SF: 195, FINAL: 245 };
 
 function _slimForeignCupClub(c) {
   if (!c) return null;
@@ -1960,11 +1961,12 @@ function _slimForeignCupClub(c) {
   };
 }
 
-function _buildForeignCupObject(cc, d1Clubs, d2Clubs) {
+function _buildForeignCupObject(cc, d1Clubs, d2Clubs, overrideOpts = null) {
   const cfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(cc) : null;
-  const cupName = (cfg && cfg.domesticCupName) ? cfg.domesticCupName : `${cc} カップ`;
-  const cupEnName = (cfg && cfg.domesticCupEnName) ? cfg.domesticCupEnName : `${cc} CUP`;
-  const cupCode = (cfg && cfg.domesticCupCode) ? cfg.domesticCupCode : `${cc}-CUP`;
+  const cupName = (overrideOpts && overrideOpts.name) || ((cfg && cfg.domesticCupName) ? cfg.domesticCupName : `${cc} カップ`);
+  const cupEnName = (overrideOpts && overrideOpts.enName) || ((cfg && cfg.domesticCupEnName) ? cfg.domesticCupEnName : `${cc} CUP`);
+  const cupCode = (overrideOpts && overrideOpts.shortCode) || ((cfg && cfg.domesticCupCode) ? cfg.domesticCupCode : `${cc}-CUP`);
+  const offsets = (overrideOpts && overrideOpts.roundOffsets) ? overrideOpts.roundOffsets : FOREIGN_CUP_ROUND_OFFSETS;
 
   const pool = [...(d1Clubs || []).map(_slimForeignCupClub)];
   const d2Sorted = [...(d2Clubs || [])].sort((a, b) => ((b.pts || 0) - (a.pts || 0)) || ((b.basePower || 63) - (a.basePower || 63)));
@@ -2004,10 +2006,21 @@ function _buildForeignCupObject(cc, d1Clubs, d2Clubs) {
     enName: cupEnName,
     shortCode: cupCode,
     country: cc,
-    roundOffsets: { ...FOREIGN_CUP_ROUND_OFFSETS },
+    roundOffsets: { ...offsets },
     rounds: { R32: r32, R16: [], QF: [], SF: [], FINAL: [] },
     winner: null
   };
+}
+
+function _buildForeignLeagueCupObject(cc, d1Clubs, d2Clubs) {
+  const cfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(cc) : null;
+  if (!(cfg ? Boolean(cfg.hasLeagueCup) : cc === 'ENG')) return null;
+  return _buildForeignCupObject(cc, d1Clubs, d2Clubs, {
+    name: 'リーグ・トロフィー',
+    enName: 'LEAGUE TROPHY',
+    shortCode: 'L-CUP',
+    roundOffsets: FOREIGN_LEAGUE_CUP_ROUND_OFFSETS
+  });
 }
 
 function _advanceForeignCupRound(cupObj, roundKey, playerIndex = null) {
@@ -2123,6 +2136,7 @@ function ensureForeignLeaguesInitialized(forceResetStats = false) {
         nextEntry[dk] = _buildForeignDivObject(seasonYear, cc, dk, getCountryDivDefinitions(cc, dk));
       }
       nextEntry.cup = _buildForeignCupObject(cc, nextEntry.d1.clubs, nextEntry.d2.clubs);
+      nextEntry.leagueCup = _buildForeignLeagueCupObject(cc, nextEntry.d1.clubs, nextEntry.d2.clubs);
       entry = nextEntry;
       gameState.foreignLeagues[cc] = entry;
     } else if (forceResetStats || entry.seasonYear !== seasonYear) {
@@ -2145,6 +2159,7 @@ function ensureForeignLeaguesInitialized(forceResetStats = false) {
         divObj.schedule = _buildLightweightSchedule(divObj.clubs);
       }
       entry.cup = _buildForeignCupObject(cc, entry.d1.clubs, entry.d2.clubs);
+      entry.leagueCup = _buildForeignLeagueCupObject(cc, entry.d1.clubs, entry.d2.clubs);
     } else {
       const curDayIdx = (typeof gameState.currentDayIndex === 'number' && gameState.currentDayIndex > 0)
         ? gameState.currentDayIndex
@@ -2181,6 +2196,19 @@ function ensureForeignLeaguesInitialized(forceResetStats = false) {
       }
       if (!entry.cup || !entry.cup.rounds) {
         entry.cup = _buildForeignCupObject(cc, entry.d1.clubs, entry.d2.clubs);
+      } else if (cc === 'ENG' && (entry.cup.shortCode === 'N-CUP' || entry.cup.name === 'ナショナル・カップ')) {
+        entry.cup.name = 'イングランド・カップ';
+        entry.cup.enName = 'ENGLAND CUP';
+        entry.cup.shortCode = 'E-CUP';
+      }
+      const cCfgLc = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(cc) : null;
+      if (cCfgLc ? Boolean(cCfgLc.hasLeagueCup) : cc === 'ENG') {
+        if (!entry.leagueCup || !entry.leagueCup.rounds) {
+          entry.leagueCup = _buildForeignLeagueCupObject(cc, entry.d1.clubs, entry.d2.clubs);
+          if (curDayIdx >= 0 && entry.leagueCup) {
+            _advanceForeignCupForDay(entry.leagueCup, curDayIdx, false, _buildForeignClubPlayersIndex());
+          }
+        }
       }
     }
   }
@@ -2217,6 +2245,9 @@ function advanceForeignLeaguesForDay(dayIndex) {
     if (entry.cup) {
       _advanceForeignCupForDay(entry.cup, dayIndex, false, sharedPlayerIndex);
     }
+    if (entry.leagueCup) {
+      _advanceForeignCupForDay(entry.leagueCup, dayIndex, false, sharedPlayerIndex);
+    }
   }
 }
 
@@ -2244,6 +2275,10 @@ function syncForeignLeaguesToSeasonEnd() {
     if (entry.cup) {
       if (!sharedPlayerIndex) sharedPlayerIndex = _buildForeignClubPlayersIndex();
       _advanceForeignCupForDay(entry.cup, 999, true, sharedPlayerIndex);
+    }
+    if (entry.leagueCup) {
+      if (!sharedPlayerIndex) sharedPlayerIndex = _buildForeignClubPlayersIndex();
+      _advanceForeignCupForDay(entry.leagueCup, 999, true, sharedPlayerIndex);
     }
     if (entry.d1 && Array.isArray(entry.d1.clubs)) {
       entry.lastSeasonD1Order = _sortForeignClubs(entry.d1.clubs).map(c => c.id);
@@ -2372,6 +2407,7 @@ function processForeignLeaguesPromotionAndRelegation() {
       entry.d4 = resetDivClubs(newD4, 'd4');
     }
     entry.cup = _buildForeignCupObject(cc, newD1, newD2);
+    entry.leagueCup = _buildForeignLeagueCupObject(cc, newD1, newD2);
     entry.lastPromotionRelegation = {
       promotedIds: Array.from(proIds),
       relegatedIds: Array.from(relIds),
@@ -2468,6 +2504,7 @@ function snapshotActiveCountryToForeignLeague(prevCountry) {
     };
   }
   snapObj.cup = _buildForeignCupObject(cc, snapObj.d1 ? snapObj.d1.clubs : [], snapObj.d2 ? snapObj.d2.clubs : []);
+  snapObj.leagueCup = _buildForeignLeagueCupObject(cc, snapObj.d1 ? snapObj.d1.clubs : [], snapObj.d2 ? snapObj.d2.clubs : []);
   gameState.foreignLeagues[cc] = snapObj;
 }
 

@@ -10269,7 +10269,7 @@ function transitionToMatchSummary(isQuickResult = false) {
           const remMy = Math.max(0, totalMatches - (Number(playerClubObj.played) || 0));
           const subText = remMy > 0
             ? `残り${remMy}試合を残して優勝確定（勝点${myPts}）`
-            : `${gameState.season}年目シーズン 第1位（勝点${myPts}）`;
+            : `${typeof formatSeasonSlash === 'function' ? formatSeasonSlash(gameState.season) : `${2025 + (gameState.season || 1)}/${String((2026 + (gameState.season || 1)) % 100).padStart(2, '0')}`} シーズン 第1位（勝点${myPts}）`;
           const trophyStadiumId = (typeof getClubStadiumId === 'function' ? getClubStadiumId(playerClubObj) : null)
             || (playerClubObj && playerClubObj.stadium && playerClubObj.stadium.id)
             || 'modern_bowl';
