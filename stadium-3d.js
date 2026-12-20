@@ -129,6 +129,9 @@ const Stadium3DViewer = (() => {
   let activeLedRibbonCount = 0;
   let activeMatchCrowdGroup = null;
   let activeMatchCrowdMeta = null;
+  let contactShadowTexture = null;
+  let activeSkyDome = null;
+  let activeCrowdFlagMeshes = [];
 
   // カメラ軌道状態
   let camTheta = Math.PI * 0.24;
@@ -340,7 +343,7 @@ const Stadium3DViewer = (() => {
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         mats.forEach((m) => {
           if (!m) return;
-          if (m.map && m.map.userData && m.map.userData.isDynamicLedTexture && typeof m.map.dispose === 'function') {
+          if (m.map && m.map.userData && (m.map.userData.isDynamicLedTexture || m.map.userData.isDynamicTexture) && typeof m.map.dispose === 'function') {
             m.map.dispose();
           }
           if (typeof m.dispose === 'function') m.dispose();
@@ -412,6 +415,90 @@ const Stadium3DViewer = (() => {
     envMapNight = rt.texture;
   }
 
+  function getSafeMaxAnisotropy() {
+    if (!renderer || !renderer.capabilities || typeof renderer.capabilities.getMaxAnisotropy !== 'function') {
+      return 1;
+    }
+    try {
+      return Math.max(1, Math.min(16, renderer.capabilities.getMaxAnisotropy() || 1));
+    } catch (_) {
+      return 1;
+    }
+  }
+
+  function ensureContactShadowTexture(THREE) {
+    if (contactShadowTexture) return contactShadowTexture;
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    grad.addColorStop(0.0, 'rgba(0, 0, 0, 0.58)');
+    grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.28)');
+    grad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    contactShadowTexture = tex;
+    return tex;
+  }
+
+  function createNightSkyDome(THREE) {
+    const geo = new THREE.SphereGeometry(125, 32, 20);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uZenith: { value: new THREE.Color(0x050912) },
+        uMid: { value: new THREE.Color(0x0e1828) },
+        uHorizon: { value: new THREE.Color(0x1f3047) },
+        uCityGlow: { value: new THREE.Color(0x3a2e22) },
+        uGround: { value: new THREE.Color(0x080c12) }
+      },
+      vertexShader: [
+        'varying vec3 vWorldPos;',
+        'void main() {',
+        '  vec4 wp = modelMatrix * vec4(position, 1.0);',
+        '  vWorldPos = wp.xyz;',
+        '  gl_Position = projectionMatrix * viewMatrix * wp;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'uniform vec3 uZenith;',
+        'uniform vec3 uMid;',
+        'uniform vec3 uHorizon;',
+        'uniform vec3 uCityGlow;',
+        'uniform vec3 uGround;',
+        'varying vec3 vWorldPos;',
+        'void main() {',
+        '  vec3 dir = normalize(vWorldPos);',
+        '  float h = dir.y;',
+        '  vec3 col;',
+        '  if (h >= 0.0) {',
+        '    float tLow = smoothstep(0.0, 0.26, h);',
+        '    float tHigh = smoothstep(0.18, 0.85, h);',
+        '    col = mix(uHorizon, uMid, tLow);',
+        '    col = mix(col, uZenith, tHigh);',
+        '    float band = exp(-pow((h - 0.03) / 0.11, 2.0));',
+        '    float az = 0.5 + 0.5 * sin(atan(dir.z, dir.x) * 3.0 + 0.7);',
+        '    col += uCityGlow * band * (0.28 + 0.28 * az);',
+        '  } else {',
+        '    col = mix(uHorizon * 0.65, uGround, smoothstep(0.0, -0.35, h));',
+        '  }',
+        '  gl_FragColor = vec4(col, 1.0);',
+        '}'
+      ].join('\n'),
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false
+    });
+    const dome = new THREE.Mesh(geo, mat);
+    dome.name = 'NightSkyDome';
+    dome.renderOrder = -10;
+    return dome;
+  }
+
   function applyNightLighting() {
     if (!scene || !window.THREE) return;
     const THREE = window.THREE;
@@ -423,38 +510,65 @@ const Stadium3DViewer = (() => {
     }
     lightingGroup = new THREE.Group();
 
-    scene.background = new THREE.Color(0x13181d);
-    scene.fog = new THREE.FogExp2(0x13181d, 0.0055);
+    const isMatch = activeMode === 'match';
+    const isSeatMap = activeMode === 'seatmap';
+    const isPreviewLike = !isMatch && !isSeatMap;
+
+    scene.background = new THREE.Color(isMatch ? 0x0b111a : 0x090f18);
+    scene.fog = new THREE.FogExp2(isMatch ? 0x0d1520 : 0x0f1824, isMatch ? 0.0042 : 0.0062);
     scene.environment = envMapNight;
 
+    // グラデーション夜空スカイドーム（完成カットイン・プレビュー・試合共通）
+    activeSkyDome = createNightSkyDome(THREE);
+    lightingGroup.add(activeSkyDome);
+
     if (renderer) {
-      renderer.toneMappingExposure = activeMode === 'seatmap' ? 1.14 : 1.08;
+      renderer.toneMappingExposure = isSeatMap ? 1.08 : (isMatch ? 0.94 : 0.99);
+      renderer.shadowMap.needsUpdate = true;
     }
 
-    const hemi = new THREE.HemisphereLight(0x88a8d0, 0x10161e, activeMode === 'seatmap' ? 0.72 : 0.56);
+    const hemi = new THREE.HemisphereLight(
+      0x80a4cf,
+      0x0e141c,
+      isSeatMap ? 0.62 : (isMatch ? 0.42 : 0.48)
+    );
     lightingGroup.add(hemi);
 
-    const keyDir = new THREE.DirectionalLight(0xffe6bf, activeMode === 'seatmap' ? 1.28 : 1.18);
-    keyDir.position.set(24, 34, 20);
+    const keyDir = new THREE.DirectionalLight(
+      0xfff0d4,
+      isSeatMap ? 1.22 : (isMatch ? 1.38 : 1.24)
+    );
+    keyDir.position.set(22, 34, 18);
     keyDir.castShadow = true;
-    keyDir.shadow.mapSize.width = 512;
-    keyDir.shadow.mapSize.height = 512;
+    const isDesktopViewport = typeof window !== 'undefined'
+      && (window.innerWidth || 0) >= 768
+      && !(typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
+    const shadowSize = isMatch ? (isDesktopViewport ? 2048 : 1024) : 1024;
+    keyDir.shadow.mapSize.width = shadowSize;
+    keyDir.shadow.mapSize.height = shadowSize;
     keyDir.shadow.camera.near = 6;
     keyDir.shadow.camera.far = 92;
-    const d = 26;
+    const d = isMatch ? 12.5 : (isPreviewLike ? 22 : 20);
     keyDir.shadow.camera.left = -d;
     keyDir.shadow.camera.right = d;
     keyDir.shadow.camera.top = d;
     keyDir.shadow.camera.bottom = -d;
-    keyDir.shadow.bias = -0.0007;
+    keyDir.shadow.bias = -0.0005;
+    if ('normalBias' in keyDir.shadow) keyDir.shadow.normalBias = 0.025;
+    if ('radius' in keyDir.shadow) keyDir.shadow.radius = 2.0;
     lightingGroup.add(keyDir);
 
-    const rimDir = new THREE.DirectionalLight(0x4b7ec4, 0.56);
+    const rimDir = new THREE.DirectionalLight(0x5b8fd6, isMatch ? 0.68 : 0.62);
     rimDir.position.set(-22, 18, -20);
     lightingGroup.add(rimDir);
 
-    const pitchLight = new THREE.PointLight(0xffe8b5, activeMode === 'seatmap' ? 1.45 : 1.25, 42, 1.35);
-    pitchLight.position.set(0, 12.0, 0);
+    const pitchLight = new THREE.PointLight(
+      0xffeec8,
+      isSeatMap ? 1.18 : (isMatch ? 0.78 : 0.94),
+      44,
+      1.45
+    );
+    pitchLight.position.set(0, 12.5, 0);
     lightingGroup.add(pitchLight);
 
     scene.add(lightingGroup);
@@ -614,20 +728,77 @@ const Stadium3DViewer = (() => {
       : [0xe2e8f0, 0x94a3b8, 0x475569, 0x334155, 0xcbd5e1];
     const vipBodyColors = [0xfbbf24, 0xfde68a, 0xd97706, 0xe2e8f0, 0x1e293b];
 
+    // チームカラー応援フラッグ／マフラー（試合中のみ約21%の観客に混在）
+    let flagMesh = null;
+    const flagSlots = [];
+    if (isMatchCrowd && count > 0) {
+      for (let i = 0; i < count; i++) {
+        if (rng() < 0.21) {
+          flagSlots.push({
+            slotIndex: i,
+            phase: rng() * Math.PI * 2,
+            isScarf: rng() < 0.58,
+            useSecondary: rng() < 0.35
+          });
+        }
+      }
+      if (flagSlots.length > 0) {
+        const flagGeo = new THREE.PlaneGeometry(0.20 * scale, 0.085 * scale);
+        const flagMat = new THREE.MeshBasicMaterial({
+          color: 0xffffff,
+          side: THREE.DoubleSide
+        });
+        flagMesh = new THREE.InstancedMesh(flagGeo, flagMat, flagSlots.length);
+        flagMesh.castShadow = false;
+        flagMesh.receiveShadow = false;
+      }
+    }
+
+    const posJitterRange = isMatchCrowd ? 0.19 : 0.11;
+    const hMin = isMatchCrowd ? 0.80 : 0.86;
+    const hSpan = isMatchCrowd ? 0.42 : 0.28;
+    const wMin = isMatchCrowd ? 0.84 : 0.90;
+    const wSpan = isMatchCrowd ? 0.36 : 0.20;
+    const yawSpan = isMatchCrowd ? 0.56 : 0.28;
+    const leanSpan = isMatchCrowd ? 0.16 : 0.08;
+    const flagSlotMap = new Map();
+    flagSlots.forEach((f, idx) => flagSlotMap.set(f.slotIndex, { ...f, flagIdx: idx }));
+
     for (let i = 0; i < count; i++) {
       const slot = ordered[i];
-      const jitterX = (rng() - 0.5) * 0.09;
-      const jitterZ = (rng() - 0.5) * 0.09;
-      const hScale = 0.88 + rng() * 0.25;
-      const wScale = 0.92 + rng() * 0.16;
-      const yawJitter = (rng() - 0.5) * 0.24;
-      const leanJitter = (rng() - 0.5) * 0.07;
+      const jitterX = (rng() - 0.5) * posJitterRange;
+      const jitterZ = (rng() - 0.5) * posJitterRange;
+      const hScale = hMin + rng() * hSpan;
+      const wScale = wMin + rng() * wSpan;
+      const yawJitter = (rng() - 0.5) * yawSpan;
+      const leanJitter = (rng() - 0.5) * leanSpan;
       dummy.position.set(slot.x + jitterX, slot.y, slot.z + jitterZ);
-      dummy.rotation.set(leanJitter, (slot.rotY || 0) + yawJitter, 0);
+      dummy.rotation.set(leanJitter, (slot.rotY || 0) + yawJitter, (rng() - 0.5) * (isMatchCrowd ? 0.08 : 0.02));
       dummy.scale.set(wScale, hScale, wScale);
       dummy.updateMatrix();
       bodyMesh.setMatrixAt(i, dummy.matrix);
       headMesh.setMatrixAt(i, dummy.matrix);
+
+      if (flagMesh && flagSlotMap.has(i)) {
+        const fInfo = flagSlotMap.get(i);
+        const fY = slot.y + (fInfo.isScarf ? 0.50 : 0.58) * scale * hScale;
+        const sideOff = fInfo.isScarf ? 0 : (0.14 * scale);
+        const yaw = (slot.rotY || 0) + yawJitter;
+        dummy.position.set(
+          slot.x + jitterX + Math.cos(yaw) * sideOff,
+          fY,
+          slot.z + jitterZ - Math.sin(yaw) * sideOff
+        );
+        dummy.rotation.set((rng() - 0.5) * 0.22, yaw + (rng() - 0.5) * 0.35, (rng() - 0.5) * 0.28);
+        dummy.scale.set(fInfo.isScarf ? 1.45 : 1.0, fInfo.isScarf ? 0.68 : 1.25, 1.0);
+        dummy.updateMatrix();
+        flagMesh.setMatrixAt(fInfo.flagIdx, dummy.matrix);
+        if (typeof flagMesh.setColorAt === 'function') {
+          tmpColor.copy(fInfo.useSecondary ? secondaryColor : primaryColor)
+            .offsetHSL((rng() - 0.5) * 0.02, 0.0, (rng() - 0.5) * 0.08);
+          flagMesh.setColorAt(fInfo.flagIdx, tmpColor);
+        }
+      }
 
       if (typeof bodyMesh.setColorAt === 'function') {
         if (isVip) {
@@ -642,7 +813,7 @@ const Stadium3DViewer = (() => {
             tmpColor.setHex(casualColors[Math.floor(rng() * casualColors.length)]);
           }
           if (isMatchCrowd) {
-            tmpColor.multiplyScalar(0.78);
+            tmpColor.multiplyScalar(0.80);
           }
         }
         bodyMesh.setColorAt(i, tmpColor);
@@ -662,10 +833,22 @@ const Stadium3DViewer = (() => {
     parentGroup.add(bodyMesh);
     parentGroup.add(headMesh);
 
+    if (flagMesh) {
+      flagMesh.instanceMatrix.needsUpdate = true;
+      if (flagMesh.instanceColor) flagMesh.instanceColor.needsUpdate = true;
+      flagMesh.userData = { isCrowdFlagMesh: true, totalFlags: flagSlots.length };
+      parentGroup.add(flagMesh);
+      activeCrowdFlagMeshes.push(flagMesh);
+    }
+
     if (!seatZoneRegistry[zoneId]) {
-      seatZoneRegistry[zoneId] = { fillMats: [], edgeMats: [], meshes: [], crowdMeshes: [], totalSlots: 0, visibleSlots: 0 };
+      seatZoneRegistry[zoneId] = { fillMats: [], edgeMats: [], meshes: [], crowdMeshes: [], flagMeshes: [], totalSlots: 0, visibleSlots: 0 };
     }
     seatZoneRegistry[zoneId].crowdMeshes.push(bodyMesh, headMesh);
+    if (flagMesh) {
+      if (!seatZoneRegistry[zoneId].flagMeshes) seatZoneRegistry[zoneId].flagMeshes = [];
+      seatZoneRegistry[zoneId].flagMeshes.push(flagMesh);
+    }
     seatZoneRegistry[zoneId].totalSlots = count;
     seatZoneRegistry[zoneId].visibleSlots = count;
   }
@@ -1105,12 +1288,23 @@ const Stadium3DViewer = (() => {
       root.add(plinth);
     }
 
+    // 台座外周を夜空・地面へ自然に馴染ませる放射グラデーションフロア
+    const groundFade = createGroundHorizonFade(THREE, scaledSize);
+    if (groundFade) root.add(groundFade);
+
+    // 深いエメラルド芝＋極細シャープ白線オーバーレイを適用
+    applyEnhancedPitchSurface(THREE, root, model);
+
+    // ゴールネット網目・後部フレーム & ダグアウト（ガラスキャノピー・座席・接地シャドウ）強化
+    enhanceGoalsAndDugouts(THREE, root, model, opts);
+
     // ナイター照明のライトビーム・発光グレア・契約中スポンサー連動LEDボードを構築
     buildNightAtmosphereEffects(THREE, root, model, opts, isSeatMap);
     buildScrollingLedRibbons(THREE, root, model, opts);
 
     activeMatchCrowdGroup = null;
     activeMatchCrowdMeta = null;
+    activeCrowdFlagMeshes = [];
     if (isSeatMap) {
       match3d = null;
       buildSeatZoneOverlays(THREE, root, model, opts);
@@ -1260,13 +1454,19 @@ const Stadium3DViewer = (() => {
       crowdGroup.add(awayGroup);
     }
 
-    // 動員率に応じて各エリアの観客コマ表示数を調整（前段から順に埋まる）
+    // 動員率に応じて各エリアの観客コマ表示数（およびフラッグ表示数）を調整
     ['match_home_a', 'match_home_b', 'match_goal_away'].forEach((zk) => {
       const entry = seatZoneRegistry[zk];
       if (!entry || !entry.crowdMeshes || entry.totalSlots <= 0) return;
       const visibleCount = Math.max(1, Math.min(entry.totalSlots, Math.round(entry.totalSlots * attendanceRatio)));
       entry.visibleSlots = visibleCount;
       entry.crowdMeshes.forEach((im) => { im.count = visibleCount; });
+      if (Array.isArray(entry.flagMeshes)) {
+        entry.flagMeshes.forEach((fm) => {
+          const totalFlags = (fm.userData && fm.userData.totalFlags) || 0;
+          fm.count = Math.max(0, Math.min(totalFlags, Math.round(totalFlags * attendanceRatio)));
+        });
+      }
     });
 
     activeMatchCrowdGroup = crowdGroup;
@@ -1333,6 +1533,9 @@ const Stadium3DViewer = (() => {
     const hairGeo = new THREE.SphereGeometry(0.064, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.56);
     const ringGeo = new THREE.RingGeometry(0.115, 0.160, 18);
     ringGeo.rotateX(-Math.PI / 2);
+    const contactTex = ensureContactShadowTexture(THREE);
+    const contactGeo = new THREE.PlaneGeometry(0.42, 0.42);
+    contactGeo.rotateX(-Math.PI / 2);
 
     const socksMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.58, metalness: 0.04 });
     const bootMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45, metalness: 0.16 });
@@ -1433,12 +1636,28 @@ const Stadium3DViewer = (() => {
         ring.position.y = 0.018;
         g.add(ring);
 
+        // 足元の柔らかい接地シャドウ（浮遊感解消）
+        let contactShadow = null;
+        if (contactTex) {
+          const csMat = new THREE.MeshBasicMaterial({
+            map: contactTex,
+            transparent: true,
+            opacity: 0.72,
+            depthWrite: false
+          });
+          contactShadow = new THREE.Mesh(contactGeo, csMat);
+          contactShadow.position.y = 0.011;
+          contactShadow.renderOrder = 2;
+          g.add(contactShadow);
+        }
+
         g.position.set(0, bounds.y, 0);
         group.add(g);
         nodes.push({
           side,
           group: g,
           rig,
+          contactShadow,
           leftLeg,
           rightLeg,
           leftKnee,
@@ -2621,6 +2840,14 @@ const Stadium3DViewer = (() => {
             n.group.rotation.set(n.tiltX, 0, n.tiltZ);
           }
           n.group.position.set(n.curX, b.y + hopY, n.curZ);
+          if (n.contactShadow) {
+            n.contactShadow.position.y = 0.011 - hopY;
+            const csScale = Math.max(0.55, 1.0 - hopY * 1.45);
+            n.contactShadow.scale.set(csScale, 1, csScale);
+            if (n.contactShadow.material) {
+              n.contactShadow.material.opacity = Math.max(0.24, 0.72 - hopY * 1.9);
+            }
+          }
 
           if (showAsHolder) {
             activeHolderNode = n;
@@ -2764,37 +2991,58 @@ const Stadium3DViewer = (() => {
       }
     }
 
-    // 観客の3段階リアクション（通常揺れ / チャンス・セーブ立ち上がり / ゴール総立ちウェーブ）
+    // 観客の3段階リアクション（通常揺れ / チャンス・セーブ立ち上がり / ゴール総立ちウェーブ＋フラッグ脈動）
     if (activeMatchCrowdGroup) {
       const isCrowdExcited = ts < (match3d.crowdExciteUntilTs || 0);
       if (activeMatchCrowdMeta) {
         const { homeGroupA, homeGroupB, awayGroup } = activeMatchCrowdMeta;
         if (isGoalCelebration) {
           const isAwayGoal = match3d.goalScoringSide === 'away';
-          const hAmp = isAwayGoal ? 0.018 : 0.16;
-          const aAmp = isAwayGoal ? 0.17 : 0.015;
-          homeGroupA.position.y = Math.abs(Math.sin(ts * 0.019)) * hAmp;
-          homeGroupB.position.y = Math.abs(Math.sin(ts * 0.019 + 1.15)) * hAmp;
-          awayGroup.position.y = Math.abs(Math.sin(ts * 0.021 + 0.5)) * aAmp;
+          const hAmp = isAwayGoal ? 0.020 : 0.19;
+          const aAmp = isAwayGoal ? 0.20 : 0.016;
+          homeGroupA.position.y = Math.abs(Math.sin(ts * 0.020)) * hAmp;
+          homeGroupB.position.y = Math.abs(Math.sin(ts * 0.020 + 1.25)) * hAmp;
+          awayGroup.position.y = Math.abs(Math.sin(ts * 0.022 + 0.55)) * aAmp;
+          homeGroupA.position.x = isAwayGoal ? 0 : Math.sin(ts * 0.016) * 0.025;
+          homeGroupB.position.x = isAwayGoal ? 0 : Math.sin(ts * 0.016 + 1.4) * 0.025;
+          awayGroup.position.x = isAwayGoal ? Math.sin(ts * 0.018) * 0.025 : 0;
         } else if (isCrowdExcited) {
           const isSave = match3d.crowdExciteKind === 'save';
           const isAnticipation = match3d.crowdExciteKind === 'anticipation';
-          const lift = isSave ? 0.055 : (isAnticipation ? 0.028 : 0.038);
-          const amp = isAnticipation ? 0.026 : 0.045;
-          homeGroupA.position.y = lift + Math.abs(Math.sin(ts * 0.013)) * amp;
-          homeGroupB.position.y = lift + Math.abs(Math.sin(ts * 0.013 + 0.9)) * amp;
-          awayGroup.position.y = lift * 0.85 + Math.abs(Math.sin(ts * 0.014 + 0.4)) * (amp * 0.9);
+          const lift = isSave ? 0.062 : (isAnticipation ? 0.032 : 0.044);
+          const amp = isAnticipation ? 0.030 : 0.055;
+          homeGroupA.position.y = lift + Math.abs(Math.sin(ts * 0.014)) * amp;
+          homeGroupB.position.y = lift + Math.abs(Math.sin(ts * 0.014 + 1.0)) * amp;
+          awayGroup.position.y = lift * 0.85 + Math.abs(Math.sin(ts * 0.015 + 0.45)) * (amp * 0.92);
+          homeGroupA.position.x = Math.sin(ts * 0.011) * 0.010;
+          homeGroupB.position.x = Math.sin(ts * 0.011 + 1.2) * 0.010;
+          awayGroup.position.x = Math.sin(ts * 0.012 + 0.5) * 0.010;
         } else {
-          // 通常時の微細なスタンドの息づかい（位相差つき）
-          homeGroupA.position.y = (Math.sin(ts * 0.0028) + 1) * 0.006;
-          homeGroupB.position.y = (Math.sin(ts * 0.0028 + 1.8) + 1) * 0.006;
-          awayGroup.position.y = (Math.sin(ts * 0.0032 + 0.9) + 1) * 0.007;
+          homeGroupA.position.y = (Math.sin(ts * 0.0030) + 1) * 0.007;
+          homeGroupB.position.y = (Math.sin(ts * 0.0030 + 1.9) + 1) * 0.007;
+          awayGroup.position.y = (Math.sin(ts * 0.0034 + 0.9) + 1) * 0.008;
+          homeGroupA.position.x = 0;
+          homeGroupB.position.x = 0;
+          awayGroup.position.x = 0;
         }
         activeMatchCrowdGroup.position.y = 0;
       } else if (isGoalCelebration) {
         activeMatchCrowdGroup.position.y = Math.abs(Math.sin(ts * 0.018)) * 0.14;
       } else if (activeMatchCrowdGroup.position.y !== 0) {
         activeMatchCrowdGroup.position.y = 0;
+      }
+      if (activeCrowdFlagMeshes.length > 0) {
+        for (let i = 0; i < activeCrowdFlagMeshes.length; i++) {
+          const fm = activeCrowdFlagMeshes[i];
+          if (fm && fm.visible !== false) {
+            fm.position.y = isGoalCelebration
+              ? 0.05 + Math.abs(Math.sin(ts * 0.022 + i)) * 0.12
+              : (isCrowdExcited ? 0.02 + Math.abs(Math.sin(ts * 0.015 + i)) * 0.045 : 0);
+            fm.position.x = isGoalCelebration
+              ? Math.sin(ts * 0.018 + i * 1.3) * 0.04
+              : (isCrowdExcited ? Math.sin(ts * 0.012 + i) * 0.015 : 0);
+          }
+        }
       }
     }
 
@@ -3107,32 +3355,538 @@ const Stadium3DViewer = (() => {
     root.add(fxGroup);
   }
 
-  function createLedBoardTexture(THREE, clubName, sponsorNames, primaryHex, secondaryHex) {
+  function createGroundHorizonFade(THREE, scaledSize) {
     if (typeof document === 'undefined') return null;
     const canvas = document.createElement('canvas');
-    canvas.width = 1024;
-    canvas.height = 64;
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    const grad = ctx.createRadialGradient(128, 128, 28, 128, 128, 128);
+    grad.addColorStop(0.0, 'rgba(10, 16, 24, 0.92)');
+    grad.addColorStop(0.45, 'rgba(12, 19, 28, 0.65)');
+    grad.addColorStop(0.76, 'rgba(14, 22, 34, 0.20)');
+    grad.addColorStop(1.0, 'rgba(14, 22, 34, 0.0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.userData = { isDynamicTexture: true };
+    tex.needsUpdate = true;
+
+    const span = Math.max(58, Math.max(scaledSize.x, scaledSize.z) * 2.25);
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(span, span),
+      new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+        fog: true
+      })
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.y = -0.06;
+    mesh.name = 'GroundHorizonFade';
+    mesh.renderOrder = -2;
+    return mesh;
+  }
+
+  function createHighResPitchTextures(THREE) {
+    if (typeof document === 'undefined') return null;
+    const W = 2048;
+    const H = 1424;
+    const S = 2; // scripts/generate_stadium_glbs.py (1024x712) との比率2倍
+    const padX = 54 * S;
+    const padY = 44 * S;
+    const fw = W - padX * 2;
+    const fh = H - padY * 2;
+    const midX = W * 0.5;
+    const midY = H * 0.5;
+
+    // 1. 深いエメラルド芝テクスチャ（白線なし）
+    const turfCanvas = document.createElement('canvas');
+    turfCanvas.width = W;
+    turfCanvas.height = H;
+    const tctx = turfCanvas.getContext('2d');
+    if (!tctx) return null;
+
+    // 外周エッジの暗めの芝ベース
+    tctx.fillStyle = '#0e361c';
+    tctx.fillRect(0, 0, W, H);
+
+    // 18本刈り目ストライプ（深いエメラルド）
+    const stripes = 18;
+    const stripeW = W / stripes;
+    for (let i = 0; i < stripes; i++) {
+      tctx.fillStyle = (i % 2 === 0) ? '#1b5a2f' : '#144924';
+      tctx.fillRect(i * stripeW, 0, Math.ceil(stripeW) + 1, H);
+    }
+
+    // 縦方向のわずかな芝刈りクロスバンド
+    const yBands = 12;
+    const bandH = H / yBands;
+    tctx.fillStyle = 'rgba(255, 255, 255, 0.025)';
+    for (let j = 0; j < yBands; j += 2) {
+      tctx.fillRect(0, j * bandH, W, bandH);
+    }
+
+    // 外周ランオフエリアを少し引き締める
+    tctx.fillStyle = 'rgba(5, 16, 10, 0.24)';
+    tctx.fillRect(0, 0, W, padY);
+    tctx.fillRect(0, H - padY, W, padY);
+    tctx.fillRect(0, padY, padX, fh);
+    tctx.fillRect(W - padX, padY, padX, fh);
+
+    // 決定論的マイクロノイズで芝ブレード感を付与
+    const rng = createSeededRng(20261220);
+    for (let i = 0; i < 18000; i++) {
+      const gx = rng() * W;
+      const gy = rng() * H;
+      const bright = rng() > 0.5;
+      tctx.fillStyle = bright ? 'rgba(130, 210, 140, 0.055)' : 'rgba(6, 20, 10, 0.075)';
+      tctx.fillRect(gx, gy, 2.2, 1.8);
+    }
+
+    // ゴール前・センターの控えめな踏圧（試合感）
+    const wearSpots = [
+      [padX + 28 * S, midY, 44 * S, 64 * S, 0.24],
+      [padX + fw - 28 * S, midY, 44 * S, 64 * S, 0.24],
+      [midX, midY, 64 * S, 64 * S, 0.12]
+    ];
+    wearSpots.forEach(([wx, wy, rx, ry, alpha]) => {
+      tctx.save();
+      tctx.translate(wx, wy);
+      tctx.scale(1, ry / rx);
+      const wg = tctx.createRadialGradient(0, 0, 4, 0, 0, rx);
+      wg.addColorStop(0.0, `rgba(68, 86, 40, ${alpha})`);
+      wg.addColorStop(1.0, 'rgba(68, 86, 40, 0.0)');
+      tctx.fillStyle = wg;
+      tctx.beginPath();
+      tctx.arc(0, 0, rx, 0, Math.PI * 2);
+      tctx.fill();
+      tctx.restore();
+    });
+
+    // ナイター用の柔らかな周辺ビネット（中央に光を集めて立体感アップ）
+    const vig = tctx.createRadialGradient(midX, midY, fh * 0.28, midX, midY, W * 0.62);
+    vig.addColorStop(0.0, 'rgba(255, 255, 255, 0.04)');
+    vig.addColorStop(0.7, 'rgba(0, 0, 0, 0.0)');
+    vig.addColorStop(1.0, 'rgba(0, 8, 4, 0.28)');
+    tctx.fillStyle = vig;
+    tctx.fillRect(0, 0, W, H);
+
+    // 2. 極細・高精細 白線オーバーレイ（透過テクスチャ）
+    const lineCanvas = document.createElement('canvas');
+    lineCanvas.width = W;
+    lineCanvas.height = H;
+    const lctx = lineCanvas.getContext('2d');
+    if (!lctx) return null;
+
+    lctx.clearRect(0, 0, W, H);
+    lctx.strokeStyle = 'rgba(236, 244, 238, 0.94)';
+    lctx.fillStyle = 'rgba(236, 244, 238, 0.94)';
+    lctx.lineWidth = 3.4;
+    lctx.lineCap = 'square';
+    lctx.lineJoin = 'miter';
+
+    // 外枠タッチライン & ゴールライン
+    lctx.strokeRect(padX, padY, fw, fh);
+
+    // ハーフウェーライン
+    lctx.beginPath();
+    lctx.moveTo(midX, padY);
+    lctx.lineTo(midX, padY + fh);
+    lctx.stroke();
+
+    // センターサークル & センタースポット
+    lctx.beginPath();
+    lctx.arc(midX, midY, 82 * S, 0, Math.PI * 2);
+    lctx.stroke();
+    lctx.beginPath();
+    lctx.arc(midX, midY, 5.5, 0, Math.PI * 2);
+    lctx.fill();
+
+    // ペナルティエリア & ゴールエリア
+    const penW = 144 * S;
+    const penH = 330 * S;
+    const goalW = 52 * S;
+    const goalH = 154 * S;
+    lctx.strokeRect(padX, midY - penH / 2, penW, penH);
+    lctx.strokeRect(padX, midY - goalH / 2, goalW, goalH);
+    lctx.strokeRect(padX + fw - penW, midY - penH / 2, penW, penH);
+    lctx.strokeRect(padX + fw - goalW, midY - goalH / 2, goalW, goalH);
+
+    // ペナルティスポット
+    const leftSpotX = padX + 104 * S;
+    const rightSpotX = padX + fw - 104 * S;
+    lctx.beginPath();
+    lctx.arc(leftSpotX, midY, 5.0, 0, Math.PI * 2);
+    lctx.arc(rightSpotX, midY, 5.0, 0, Math.PI * 2);
+    lctx.fill();
+
+    // ペナルティアーク（ボックス外側のみ）
+    const arcR = 68 * S;
+    const dxArc = penW - 104 * S;
+    const arcHalfAngle = Math.acos(Math.max(-1, Math.min(1, dxArc / arcR)));
+    lctx.beginPath();
+    lctx.arc(leftSpotX, midY, arcR, -arcHalfAngle, arcHalfAngle);
+    lctx.stroke();
+    lctx.beginPath();
+    lctx.arc(rightSpotX, midY, arcR, Math.PI - arcHalfAngle, Math.PI + arcHalfAngle);
+    lctx.stroke();
+
+    // コーナーアーク
+    const cr = 18 * S;
+    lctx.lineWidth = 3.0;
+    lctx.beginPath();
+    lctx.arc(padX, padY, cr, 0, Math.PI * 0.5);
+    lctx.stroke();
+    lctx.beginPath();
+    lctx.arc(padX + fw, padY, cr, Math.PI * 0.5, Math.PI);
+    lctx.stroke();
+    lctx.beginPath();
+    lctx.arc(padX + fw, padY + fh, cr, Math.PI, Math.PI * 1.5);
+    lctx.stroke();
+    lctx.beginPath();
+    lctx.arc(padX, padY + fh, cr, Math.PI * 1.5, Math.PI * 2);
+    lctx.stroke();
+
+    const maxAniso = getSafeMaxAnisotropy();
+
+    const turfTex = new THREE.CanvasTexture(turfCanvas);
+    turfTex.anisotropy = maxAniso;
+    turfTex.minFilter = THREE.LinearMipmapLinearFilter;
+    turfTex.magFilter = THREE.LinearFilter;
+    if ('encoding' in turfTex && THREE.sRGBEncoding !== undefined) {
+      turfTex.encoding = THREE.sRGBEncoding;
+    }
+    turfTex.userData = { isDynamicTexture: true };
+    turfTex.needsUpdate = true;
+
+    const lineTex = new THREE.CanvasTexture(lineCanvas);
+    lineTex.anisotropy = maxAniso;
+    lineTex.minFilter = THREE.LinearMipmapLinearFilter;
+    lineTex.magFilter = THREE.LinearFilter;
+    if ('encoding' in lineTex && THREE.sRGBEncoding !== undefined) {
+      lineTex.encoding = THREE.sRGBEncoding;
+    }
+    lineTex.userData = { isDynamicTexture: true };
+    lineTex.needsUpdate = true;
+
+    return { turfTex, lineTex };
+  }
+
+  function applyEnhancedPitchSurface(THREE, root, model) {
+    let pitchMesh = null;
+    model.updateMatrixWorld(true);
+    model.traverse((obj) => {
+      if (obj.isMesh && /^Pitch_Turf$/i.test(obj.name || '')) {
+        pitchMesh = obj;
+      }
+    });
+    if (!pitchMesh) return;
+
+    const textures = createHighResPitchTextures(THREE);
+    if (!textures) return;
+
+    if (pitchMesh.material && !Array.isArray(pitchMesh.material)) {
+      const cloned = pitchMesh.material.clone();
+      cloned.map = textures.turfTex;
+      if (cloned.color && typeof cloned.color.setHex === 'function') {
+        cloned.color.setHex(0xffffff);
+      }
+      if (typeof cloned.roughness === 'number') cloned.roughness = 0.90;
+      if (typeof cloned.metalness === 'number') cloned.metalness = 0.0;
+      if (typeof cloned.envMapIntensity === 'number') cloned.envMapIntensity = 0.36;
+      cloned.needsUpdate = true;
+      pitchMesh.material = cloned;
+      pitchMesh.userData.isSharedGlbAsset = false;
+      pitchMesh.userData.isSharedGlbGeoOnly = true;
+    }
+
+    const pBox = new THREE.Box3().setFromObject(pitchMesh);
+    if (pBox.isEmpty()) return;
+    const pSize = new THREE.Vector3();
+    const pCenter = new THREE.Vector3();
+    pBox.getSize(pSize);
+    pBox.getCenter(pCenter);
+
+    const lineGeo = new THREE.PlaneGeometry(pSize.x, pSize.z);
+    const lineMat = new THREE.MeshBasicMaterial({
+      map: textures.lineTex,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1
+    });
+    const lineMesh = new THREE.Mesh(lineGeo, lineMat);
+    lineMesh.rotation.x = -Math.PI / 2;
+    lineMesh.position.set(pCenter.x, pBox.max.y + 0.005, pCenter.z);
+    lineMesh.name = 'PitchLinesOverlay';
+    lineMesh.renderOrder = 1;
+    root.add(lineMesh);
+  }
+
+  function createGoalNetTexture(THREE) {
+    if (typeof document === 'undefined') return null;
+    const S = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = S;
+    canvas.height = S;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.clearRect(0, 0, S, S);
+    ctx.strokeStyle = 'rgba(242, 246, 250, 0.92)';
+    ctx.lineWidth = 3.2;
+    const step = 16;
+    ctx.beginPath();
+    for (let i = 0; i <= S; i += step) {
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, S);
+      ctx.moveTo(0, i);
+      ctx.lineTo(S, i);
+    }
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(6, 3);
+    tex.anisotropy = getSafeMaxAnisotropy();
+    tex.userData = { isDynamicTexture: true };
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function enhanceGoalsAndDugouts(THREE, root, model, opts) {
+    const primaryHex = parseSafeColor(opts && opts.primaryColor, '#2ecc71');
+    const secondaryHex = parseSafeColor(opts && opts.secondaryColor, '#f39c12');
+    const detailGroup = new THREE.Group();
+    detailGroup.name = 'PitchPropsEnhancement';
+
+    const netMeshes = [];
+    const dugoutMeshes = [];
+    model.updateMatrixWorld(true);
+    model.traverse((obj) => {
+      if (!obj.isMesh) return;
+      const n = obj.name || '';
+      if (/^Goal_Net_/i.test(n)) {
+        netMeshes.push(obj);
+      } else if (/^Dugout_/i.test(n)) {
+        dugoutMeshes.push(obj);
+      }
+    });
+
+    // 1. ゴールネットにアルファ付き網目テクスチャ＋後部サポートパイプ付与
+    if (netMeshes.length > 0) {
+      const netTex = createGoalNetTexture(THREE);
+      const frameMat = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        roughness: 0.35,
+        metalness: 0.45
+      });
+      const tmpBox = new THREE.Box3();
+      const sz = new THREE.Vector3();
+      const ctr = new THREE.Vector3();
+
+      netMeshes.forEach((nm) => {
+        tmpBox.setFromObject(nm);
+        if (tmpBox.isEmpty()) return;
+        tmpBox.getSize(sz);
+        tmpBox.getCenter(ctr);
+
+        if (netTex && nm.material && !Array.isArray(nm.material)) {
+          const cloned = nm.material.clone();
+          cloned.map = netTex;
+          cloned.color.setHex(0xf1f5f9);
+          cloned.transparent = true;
+          cloned.opacity = 0.86;
+          cloned.alphaTest = 0.08;
+          cloned.side = THREE.DoubleSide;
+          cloned.depthWrite = false;
+          cloned.roughness = 0.85;
+          cloned.needsUpdate = true;
+          nm.material = cloned;
+          nm.userData.isSharedGlbAsset = false;
+          nm.userData.isSharedGlbGeoOnly = true;
+          nm.castShadow = false;
+        }
+
+        // 後部サポートフレーム（ゴール奥側を細パイプで引き締め）
+        const isRight = ctr.x >= 0;
+        const backX = isRight ? tmpBox.max.x : tmpBox.min.x;
+        const frontX = isRight ? tmpBox.min.x : tmpBox.max.x;
+        const topY = tmpBox.max.y;
+        const botY = tmpBox.min.y;
+        const h = Math.max(0.2, topY - botY);
+        const depthX = Math.max(0.1, Math.abs(backX - frontX));
+        const z0 = tmpBox.min.z;
+        const z1 = tmpBox.max.z;
+
+        const r = Math.max(0.018, h * 0.025);
+        const backPostGeo = new THREE.CylinderGeometry(r, r, h, 6);
+        [z0, z1].forEach((zPos) => {
+          const bp = new THREE.Mesh(backPostGeo, frameMat);
+          bp.position.set(backX, botY + h * 0.5, zPos);
+          detailGroup.add(bp);
+
+          const sideRail = new THREE.Mesh(new THREE.BoxGeometry(depthX, r * 2, r * 2), frameMat);
+          sideRail.position.set((frontX + backX) * 0.5, topY, zPos);
+          detailGroup.add(sideRail);
+        });
+        const backBar = new THREE.Mesh(new THREE.BoxGeometry(r * 2, r * 2, Math.max(0.2, z1 - z0)), frameMat);
+        backBar.position.set(backX, topY, ctr.z);
+        detailGroup.add(backBar);
+      });
+    }
+
+    // 2. ダグアウト（元の灰色ボックスを半透明ガラスキャノピー・金属フレーム・チームカラー座席・接地影へ置換）
+    if (dugoutMeshes.length > 0) {
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.65 });
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: 0xa5d8ff,
+        roughness: 0.14,
+        metalness: 0.12,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const baseMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.78, metalness: 0.15 });
+      const seatColorA = new THREE.Color(primaryHex);
+      const seatColorB = new THREE.Color(secondaryHex);
+      const seatMatA = new THREE.MeshStandardMaterial({ color: seatColorA, roughness: 0.48, metalness: 0.08 });
+      const seatMatB = new THREE.MeshStandardMaterial({ color: seatColorB, roughness: 0.48, metalness: 0.08 });
+      const contactTex = ensureContactShadowTexture(THREE);
+
+      const tmpBox = new THREE.Box3();
+      const sz = new THREE.Vector3();
+      const ctr = new THREE.Vector3();
+
+      dugoutMeshes.forEach((dm, idx) => {
+        tmpBox.setFromObject(dm);
+        if (tmpBox.isEmpty()) return;
+        tmpBox.getSize(sz);
+        tmpBox.getCenter(ctr);
+
+        // 元の箱を非表示にしてジオメトリは触らない
+        dm.visible = false;
+
+        const w = Math.max(0.8, sz.x);
+        const h = Math.max(0.32, sz.y);
+        const d = Math.max(0.32, sz.z);
+        const botY = tmpBox.min.y;
+        const backSign = ctr.z >= 0 ? 1 : -1; // +Z側が背面、-Z(ピッチ側)が開口
+        const backZ = ctr.z + backSign * (d * 0.46);
+        const dg = new THREE.Group();
+        dg.position.set(ctr.x, botY, ctr.z);
+
+        // ベース台座
+        const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.055, d), baseMat);
+        base.position.y = 0.0275;
+        base.receiveShadow = true;
+        dg.add(base);
+
+        // 金属ピラー（左右＋中央）
+        const pillarGeo = new THREE.BoxGeometry(0.045, h, 0.045);
+        [-w * 0.47, 0, w * 0.47].forEach((px) => {
+          const p = new THREE.Mesh(pillarGeo, frameMat);
+          p.position.set(px, h * 0.5, backZ - ctr.z);
+          p.castShadow = true;
+          dg.add(p);
+        });
+
+        // 半透明ガラスバックパネル & 側面パネル
+        const backGlass = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.96, h * 0.88), glassMat);
+        backGlass.position.set(0, h * 0.5, backZ - ctr.z);
+        dg.add(backGlass);
+
+        const sideGlassGeo = new THREE.PlaneGeometry(d * 0.92, h * 0.86);
+        [-w * 0.48, w * 0.48].forEach((sx) => {
+          const sg = new THREE.Mesh(sideGlassGeo, glassMat);
+          sg.rotation.y = Math.PI / 2;
+          sg.position.set(sx, h * 0.48, 0);
+          dg.add(sg);
+        });
+
+        // 傾斜／アーチ風ガラスキャノピー屋根＋フロントフレーム
+        const canopy = new THREE.Mesh(new THREE.BoxGeometry(w * 1.02, 0.028, d * 1.06), glassMat);
+        canopy.position.set(0, h * 0.97, -backSign * d * 0.04);
+        canopy.rotation.x = backSign * -0.10;
+        dg.add(canopy);
+
+        const frontTrim = new THREE.Mesh(new THREE.BoxGeometry(w * 1.02, 0.036, 0.036), frameMat);
+        frontTrim.position.set(0, h * 0.92, -backSign * d * 0.50);
+        dg.add(frontTrim);
+
+        // チームカラーバケットシート（6席）
+        const seatCount = 6;
+        const seatGeo = new THREE.BoxGeometry((w * 0.78) / seatCount, 0.14, 0.16);
+        const backRestGeo = new THREE.BoxGeometry((w * 0.78) / seatCount, 0.18, 0.045);
+        for (let s = 0; s < seatCount; s++) {
+          const sx = -w * 0.39 + ((s + 0.5) / seatCount) * (w * 0.78);
+          const sMat = (idx === 0) ? seatMatA : seatMatB;
+          const seat = new THREE.Mesh(seatGeo, sMat);
+          seat.position.set(sx, 0.14, (backZ - ctr.z) * 0.62);
+          dg.add(seat);
+          const rest = new THREE.Mesh(backRestGeo, sMat);
+          rest.position.set(sx, 0.25, (backZ - ctr.z) * 0.80);
+          dg.add(rest);
+        }
+
+        // ダグアウト下の接地シャドウ
+        if (contactTex) {
+          const csMat = new THREE.MeshBasicMaterial({
+            map: contactTex,
+            transparent: true,
+            opacity: 0.62,
+            depthWrite: false
+          });
+          const cs = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.24, d * 1.5), csMat);
+          cs.rotation.x = -Math.PI / 2;
+          cs.position.y = 0.008;
+          cs.renderOrder = 1;
+          dg.add(cs);
+        }
+
+        detailGroup.add(dg);
+      });
+    }
+
+    if (detailGroup.children.length > 0) {
+      root.add(detailGroup);
+    }
+  }
+
+  function createLedBoardTexture(THREE, clubName, sponsorNames, primaryHex, secondaryHex) {
+    if (typeof document === 'undefined') return null;
+    const W = 2048;
+    const H = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
     // ベース：ダークLEDパネル
-    ctx.fillStyle = '#090e14';
-    ctx.fillRect(0, 0, 1024, 64);
+    ctx.fillStyle = '#070c12';
+    ctx.fillRect(0, 0, W, H);
 
     // 上下チームカラー発光帯
     ctx.fillStyle = primaryHex;
-    ctx.fillRect(0, 0, 1024, 7);
-    ctx.fillRect(0, 57, 1024, 7);
+    ctx.fillRect(0, 0, W, 14);
+    ctx.fillRect(0, H - 14, W, 14);
 
     // グラデーションの背景アクセント
-    const bgGrad = ctx.createLinearGradient(0, 0, 1024, 0);
+    const bgGrad = ctx.createLinearGradient(0, 0, W, 0);
     bgGrad.addColorStop(0.0, 'rgba(255,255,255,0.0)');
     bgGrad.addColorStop(0.25, `${primaryHex}33`);
     bgGrad.addColorStop(0.5, 'rgba(255,255,255,0.0)');
     bgGrad.addColorStop(0.75, `${secondaryHex}33`);
     bgGrad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
     ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 7, 1024, 50);
+    ctx.fillRect(0, 14, W, H - 28);
 
     // 表示するスポンサー＆クラブ名セグメントを組み立て
     const cleanClub = String(clubName || 'MATCHDAY LIVE').trim().toUpperCase().slice(0, 22);
@@ -3144,35 +3898,41 @@ const Stadium3DViewer = (() => {
       ? [cleanClub, ...cleanSponsors]
       : [cleanClub, 'OFFICIAL MATCHDAY', cleanClub, 'FOOTBALL CLUB'];
 
-    ctx.font = '900 28px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.font = '900 54px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'center';
 
-    const segW = 1024 / segments.length;
+    const segW = W / segments.length;
     segments.forEach((label, idx) => {
       const cx = segW * idx + segW * 0.5;
       // 区切りバー（セカンダリ／プライマリ交互）
       ctx.fillStyle = idx % 2 === 0 ? secondaryHex : primaryHex;
-      ctx.fillRect(segW * idx + 4, 16, 6, 32);
+      ctx.fillRect(segW * idx + 8, 32, 12, 64);
 
       // 発光テキスト
       ctx.shadowColor = idx % 2 === 0 ? primaryHex : secondaryHex;
-      ctx.shadowBlur = 10;
+      ctx.shadowBlur = 16;
       ctx.fillStyle = idx === 0 ? '#ffffff' : (idx % 2 === 1 ? '#fde68a' : '#f1f5f9');
-      const maxTextW = Math.max(60, segW - 28);
-      ctx.fillText(label, cx + 4, 33, maxTextW);
+      const maxTextW = Math.max(120, segW - 56);
+      ctx.fillText(label, cx + 8, 66, maxTextW);
       ctx.shadowBlur = 0;
     });
 
     // LEDドットマトリクス風スキャンライン
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
-    for (let y = 8; y < 57; y += 4) {
-      ctx.fillRect(0, y, 1024, 1.2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.20)';
+    for (let y = 16; y < H - 14; y += 8) {
+      ctx.fillRect(0, y, W, 2);
     }
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.anisotropy = getSafeMaxAnisotropy();
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    if ('encoding' in tex && THREE.sRGBEncoding !== undefined) {
+      tex.encoding = THREE.sRGBEncoding;
+    }
     tex.userData = { isDynamicLedTexture: true };
     tex.needsUpdate = true;
     return tex;
@@ -3223,6 +3983,9 @@ const Stadium3DViewer = (() => {
       tex.userData = { isDynamicLedTexture: true };
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.anisotropy = getSafeMaxAnisotropy();
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
       tex.repeat.set(Math.max(1.0, width / 9.5), 1);
       tex.offset.x = idx * 0.23;
       tex.needsUpdate = true;
@@ -3558,6 +4321,7 @@ const Stadium3DViewer = (() => {
     activeOnSelectZone = null;
     activeMatchCrowdGroup = null;
     activeMatchCrowdMeta = null;
+    activeCrowdFlagMeshes = [];
     activeLedMaterials = [];
     match3d = null;
   }
@@ -3613,7 +4377,7 @@ const Stadium3DViewer = (() => {
           renderer.toneMapping = THREE.ACESFilmicToneMapping;
           renderer.toneMappingExposure = 1.08;
           renderer.shadowMap.enabled = true;
-          renderer.shadowMap.type = THREE.PCFShadowMap;
+          renderer.shadowMap.type = THREE.PCFSoftShadowMap;
           renderer.shadowMap.autoUpdate = false;
           renderer.shadowMap.needsUpdate = true;
           renderer.domElement.className = 'stadium-3d-canvas';
