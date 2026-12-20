@@ -9832,7 +9832,7 @@ function acceptCpuCounterOffer(offerId) {
   const dealType = offer.dealType || 'buy';
   if ((dealType === 'buy' || dealType === 'loan') && !isTransferWindowCurrentlyOpen()) {
     offer.status = 'expired';
-    alert('移籍ウィンドウ期間外のため、この交渉は失効しました。');
+    showAppAlert('移籍ウィンドウ期間外のため、この交渉は失効しました。');
     updateMarketBadges();
     renderAll();
     return;
@@ -9844,11 +9844,11 @@ function acceptCpuCounterOffer(offerId) {
     if (typeof checkTransferBudgetAvailability === 'function') {
       const tCheck = checkTransferBudgetAvailability(playerClub, upfrontCounter);
       if (!tCheck.ok) {
-        alert(tCheck.reason);
+        showAppAlert(tCheck.reason);
         return;
       }
     } else if (playerClub.funds < upfrontCounter) {
-      alert(`資金が不足しています（必要頭金: ${formatMoney(upfrontCounter)} / クラブ資金: ${formatMoney(playerClub.funds)}）`);
+      showAppAlert(`資金が不足しています（必要頭金: ${formatMoney(upfrontCounter)} / クラブ資金: ${formatMoney(playerClub.funds)}）`);
       return;
     }
   }
@@ -9888,7 +9888,7 @@ function submitOutgoingCounterOffer(offerId, nextFee) {
   const dealType = offer.dealType || 'buy';
   if ((dealType === 'buy' || dealType === 'loan') && !isTransferWindowCurrentlyOpen()) {
     offer.status = 'expired';
-    alert('移籍ウィンドウ期間外のため、この交渉は失効しました。');
+    showAppAlert('移籍ウィンドウ期間外のため、この交渉は失効しました。');
     updateMarketBadges();
     renderAll();
     return false;
@@ -9901,11 +9901,11 @@ function submitOutgoingCounterOffer(offerId, nextFee) {
     if (typeof checkTransferBudgetAvailability === 'function') {
       const tCheck = checkTransferBudgetAvailability(playerClub, upfront);
       if (!tCheck.ok) {
-        alert(tCheck.reason);
+        showAppAlert(tCheck.reason);
         return false;
       }
     } else if (playerClub.funds < upfront) {
-      alert(`資金が不足しています（必要頭金: ${formatMoney(upfront)} / クラブ資金: ${formatMoney(playerClub.funds)}）`);
+      showAppAlert(`資金が不足しています（必要頭金: ${formatMoney(upfront)} / クラブ資金: ${formatMoney(playerClub.funds)}）`);
       return false;
     }
   }
@@ -9948,7 +9948,7 @@ function openPersonalTermsNegotiationModal(offerId) {
   }
   if (!isTransferWindowCurrentlyOpen()) {
     offer.status = 'expired';
-    alert('移籍ウィンドウ期間外のため、この交渉は失効しました。');
+    showAppAlert('移籍ウィンドウ期間外のため、この交渉は失効しました。');
     updateMarketBadges();
     renderAll();
     return;
@@ -9960,7 +9960,7 @@ function openPersonalTermsNegotiationModal(offerId) {
   const target = resolved ? resolved.player : null;
   const sellerClub = resolved ? resolved.sellerClub : null;
   if (!target) {
-    alert('対象選手が見つかりませんでした。');
+    showAppAlert('対象選手が見つかりませんでした。');
     offer.status = 'cancelled';
     updateMarketBadges();
     renderAll();
@@ -10065,21 +10065,21 @@ function completeOutgoingTransferSigning(offerId) {
   }
   if ((dealType === 'buy' || dealType === 'loan') && !isTransferWindowCurrentlyOpen()) {
     offer.status = 'expired';
-    alert('移籍ウィンドウ期間外のため、この合意は失効しました。');
+    showAppAlert('移籍ウィンドウ期間外のため、この合意は失効しました。');
     updateMarketBadges();
     renderAll();
     return;
   }
 
   if (dealType !== 'pre_contract' && playerClub.players.length >= MAX_SQUAD_SIZE) {
-    alert(`チーム上限枠（${MAX_SQUAD_SIZE}名）に達しているため契約締結できません。選手を放出して枠を空けてください。`);
+    showAppAlert(`チーム上限枠（${MAX_SQUAD_SIZE}名）に達しているため契約締結できません。選手を放出して枠を空けてください。`);
     return;
   }
   if (dealType === 'pre_contract') {
     const retainedCount = playerClub.players.filter(pl => pl && (pl.contractYears || 0) > 1 && !pl.preContractDeparture && !(pl.loanStatus && pl.loanStatus.isLoan)).length;
     const incomingPreCount = (gameState.preContractPlayers || []).length;
     if ((retainedCount + incomingPreCount) >= MAX_SQUAD_SIZE) {
-      alert(`来季残留見込み選手と事前合意内定選手の合計が上限枠（${MAX_SQUAD_SIZE}名）に達しているため締結できません。`);
+      showAppAlert(`来季残留見込み選手と事前合意内定選手の合計が上限枠（${MAX_SQUAD_SIZE}名）に達しているため締結できません。`);
       return;
     }
   }
@@ -10089,11 +10089,11 @@ function completeOutgoingTransferSigning(offerId) {
     if (typeof checkTransferBudgetAvailability === 'function') {
       const tCheck = checkTransferBudgetAvailability(playerClub, upfrontFeeRequired);
       if (!tCheck.ok) {
-        alert(tCheck.reason);
+        showAppAlert(tCheck.reason);
         return;
       }
     } else if (playerClub.funds < upfrontFeeRequired) {
-      alert(`頭金（${formatMoney(upfrontFeeRequired)}）に対して資金が不足しています（現在資金: ${formatMoney(playerClub.funds)}）。`);
+      showAppAlert(`頭金（${formatMoney(upfrontFeeRequired)}）に対して資金が不足しています（現在資金: ${formatMoney(playerClub.funds)}）。`);
       return;
     }
   }
@@ -10107,7 +10107,7 @@ function completeOutgoingTransferSigning(offerId) {
   }
 
   if (!target) {
-    alert('対象選手が見つかりませんでした。');
+    showAppAlert('対象選手が見つかりませんでした。');
     offer.status = 'cancelled';
     renderAll();
     return;
@@ -10119,7 +10119,7 @@ function completeOutgoingTransferSigning(offerId) {
   if (typeof checkWageBudgetAvailability === 'function') {
     const wCheck = checkWageBudgetAvailability(playerClub, reqWageOnSign);
     if (!wCheck.ok) {
-      alert(wCheck.reason);
+      showAppAlert(wCheck.reason);
       return;
     }
   }
@@ -10138,7 +10138,7 @@ function completeOutgoingTransferSigning(offerId) {
     }
     const sellerCheck = validateCpuSellerDeparture(sellerClub, target);
     if (!sellerCheck.ok) {
-      alert(sellerCheck.reason);
+      showAppAlert(sellerCheck.reason);
       offer.status = 'cancelled';
       updateMarketBadges();
       renderAll();
@@ -11770,7 +11770,7 @@ function acceptIncomingOffer(offerId) {
       updateMarketBadges();
       renderAll();
     }
-    alert(check.reason);
+    showAppAlert(check.reason);
     return;
   }
 
@@ -12413,7 +12413,7 @@ function acceptIncomingOfferModal() {
 
   const check = validatePlayerDeparture(playerClub, target);
   if (!check.ok) {
-    alert(check.reason);
+    showAppAlert(check.reason);
     return;
   }
 
@@ -12479,7 +12479,7 @@ function counterDemandIncomingOffer() {
 
   const check = validatePlayerDeparture(playerClub, target);
   if (!check.ok) {
-    alert(check.reason);
+    showAppAlert(check.reason);
     return;
   }
 
@@ -12547,13 +12547,14 @@ function closeIncomingOfferModal() {
 /**
  * 常設U-21ユースチームの選手をトップチームへプロ契約昇格させる
  */
-function releaseYouthPlayer(youthId) {
+async function releaseYouthPlayer(youthId) {
   const playerClub = getPlayerClub();
   if (!playerClub || !Array.isArray(playerClub.youthSquad)) return false;
   const idx = playerClub.youthSquad.findIndex(y => y.id === youthId);
   if (idx === -1) return false;
   const target = playerClub.youthSquad[idx];
-  if (!window.confirm(`${target.pos} ${target.name}（${target.age}歳 / POT:${target.potential || target.potentialGrade || 'B'}）をユースチームから放出（退団）させますか？`)) {
+  const okReleaseYouth = await showAppConfirm(`${target.pos} ${target.name}（${target.age}歳 / POT:${target.potential || target.potentialGrade || 'B'}）をユースチームから放出（退団）させますか？`, { okText: '放出する', danger: true });
+  if (!okReleaseYouth) {
     return false;
   }
   playerClub.youthSquad.splice(idx, 1);
@@ -12571,13 +12572,13 @@ function promoteYouthPlayer(youthId) {
 
   if (playerClub.players.length >= MAX_SQUAD_SIZE) {
     showToast(`トップチーム枠（最大${MAX_SQUAD_SIZE}名）が満杯です。昇格させるには先に選手を放出してください。`, 'warning');
-    alert(`トップチーム枠（最大${MAX_SQUAD_SIZE}名）が満杯です。`);
+    showAppAlert(`トップチーム枠（最大${MAX_SQUAD_SIZE}名）が満杯です。`);
     return false;
   }
 
   const SIGN_FEE = 40; // 初回契約金 £40k
   if (playerClub.funds < SIGN_FEE) {
-    alert(`資金不足です。初回プロ契約金 ${getCurrencySymbol()}${SIGN_FEE}k を支払えません。`);
+    showAppAlert(`資金不足です。初回プロ契約金 ${getCurrencySymbol()}${SIGN_FEE}k を支払えません。`);
     return false;
   }
 
@@ -12603,7 +12604,7 @@ function promoteYouthPlayer(youthId) {
     const wCheck = checkWageBudgetAvailability(playerClub, projectedWage);
     if (!wCheck.ok) {
       if (typeof showToast === 'function') showToast(wCheck.reason, 'warning');
-      alert(wCheck.reason);
+      showAppAlert(wCheck.reason);
       return false;
     }
   }
@@ -13008,7 +13009,7 @@ function signMarketPlayer(candidateId) {
 /**
  * 自チームの選手を自由契約（解雇）する
  */
-function releaseRosterPlayer(playerId) {
+async function releaseRosterPlayer(playerId) {
   if (gameState.isGameOver || gameState.isSimulating) return;
 
   const playerClub = getPlayerClub();
@@ -13017,23 +13018,24 @@ function releaseRosterPlayer(playerId) {
   if (!target) return;
 
   if (target.loanStatus && (target.loanStatus.isLoan || target.loanStatus.isLoanOut)) {
-    alert('レンタル契約中の選手は自由契約（解雇）にできません。');
+    showAppAlert('レンタル契約中の選手は自由契約（解雇）にできません。');
     return;
   }
 
   const activePlayers = playerClub.players.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
   const remainingActive = activePlayers.filter(p => p.id !== playerId);
   if (remainingActive.length < 11) {
-    alert('実働選手が11名未満になるため、これ以上自由契約にできません。');
+    showAppAlert('実働選手が11名未満になるため、これ以上自由契約にできません。');
     return;
   }
   if (target.pos === 'GK' && remainingActive.filter(p => p.pos === 'GK').length === 0) {
-    alert('実働GKがいなくなるため、このGKを自由契約にできません。');
+    showAppAlert('実働GKがいなくなるため、このGKを自由契約にできません。');
     return;
   }
 
   const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(target) : '-';
-  if (!window.confirm(`#${target.squadNumber || '-'} ${target.name}（${target.pos} / ${target.age}歳 / OVR ${ovr}）を自由契約（退団）にしますか？\n※この操作は取り消せません。`)) {
+  const okReleaseRoster = await showAppConfirm(`#${target.squadNumber || '-'} ${target.name}（${target.pos} / ${target.age}歳 / OVR ${ovr}）を自由契約（退団）にしますか？\n※この操作は取り消せません。`, { okText: '退団にする', danger: true });
+  if (!okReleaseRoster) {
     return;
   }
 
@@ -13184,7 +13186,7 @@ function promoteYouthCandidate(candidateId) {
     const wCheck = checkWageBudgetAvailability(playerClub, projectedCandidateWage);
     if (!wCheck.ok) {
       if (typeof showToast === 'function') showToast(wCheck.reason, 'warning');
-      alert(wCheck.reason);
+      showAppAlert(wCheck.reason);
       return;
     }
   }
@@ -20037,7 +20039,6 @@ function renderFinanceBudgetPanel() {
       <section class="finance-section">
         <div class="finance-section-head">
           <h3 class="finance-section-title">今季年間収支予測（賞金除く）</h3>
-          <span class="finance-section-note mono">現行体制ベース</span>
         </div>
         <div class="finance-cashflow-strip">
           <div class="finance-cf-cell">
@@ -20243,7 +20244,6 @@ function renderFinanceBudgetPanel() {
       <section class="finance-section">
         <div class="finance-section-head">
           <h3 class="finance-section-title">高給選手トップ10</h3>
-          <span class="finance-section-note mono">タップで詳細表示</span>
         </div>
         <div class="finance-flat-list">
           ${topEarners.length > 0 ? topEarners.map((p, idx) => {
@@ -23995,8 +23995,8 @@ function openPlayerProfileModal(playerId) {
     // ユース選手のトップ昇格・放出ボタンイベント
     const btnPromoteModal = bodyEl.querySelector(`.btn-modal-promote-youth[data-youth-id="${p.id}"]`);
     if (btnPromoteModal) {
-      btnPromoteModal.addEventListener('click', () => {
-        const ok = window.confirm(`${p.name}選手とプロ契約を締結し、トップチームへ昇格させますか？\n（初回契約金: ${getCurrencySymbol()}40k / 週給: ${getCurrencySymbol()}${p.wage || 2.5}k / 契約年数: 3年）`);
+      btnPromoteModal.addEventListener('click', async () => {
+        const ok = await showAppConfirm(`${p.name}選手とプロ契約を締結し、トップチームへ昇格させますか？\n（初回契約金: ${getCurrencySymbol()}40k / 週給: ${getCurrencySymbol()}${p.wage || 2.5}k / 契約年数: 3年）`, { okText: '昇格させる' });
         if (!ok) return;
         const success = promoteYouthPlayer(p.id);
         if (success) {
@@ -24006,8 +24006,8 @@ function openPlayerProfileModal(playerId) {
     }
     const btnReleaseModal = bodyEl.querySelector(`.btn-modal-release-youth[data-youth-id="${p.id}"]`);
     if (btnReleaseModal) {
-      btnReleaseModal.addEventListener('click', () => {
-        if (releaseYouthPlayer(p.id)) {
+      btnReleaseModal.addEventListener('click', async () => {
+        if (await releaseYouthPlayer(p.id)) {
           closePlayerProfileModal();
         }
       });
@@ -28913,7 +28913,7 @@ function renderManagerManagementPanel() {
 /**
  * 現監督との契約を延長する
  */
-function extendPlayerManagerContract(options = {}) {
+async function extendPlayerManagerContract(options = {}) {
   const club = getPlayerClub();
   if (!club || !club.manager) return false;
   const mgr = club.manager;
@@ -28923,7 +28923,7 @@ function extendPlayerManagerContract(options = {}) {
   if (newYears <= curYears) return false;
 
   if (!(options && options.skipConfirm)) {
-    const ok = window.confirm(`${mgr.name}監督との契約を延長しますか？\n（延長後契約: ${newYears}年 / 週給: ${getCurrencySymbol()}${mgr.weeklyWage}k）`);
+    const ok = await showAppConfirm(`${mgr.name}監督との契約を延長しますか？\n（延長後契約: ${newYears}年 / 週給: ${getCurrencySymbol()}${mgr.weeklyWage}k）`, { okText: '延長する' });
     if (!ok) return false;
   }
 
@@ -29302,10 +29302,10 @@ function openManagerHireModal() {
       });
 
       body.querySelectorAll('.btn-hire-manager').forEach(btn => {
-        btn.addEventListener('click', (e) => {
+        btn.addEventListener('click', async (e) => {
           const mid = e.currentTarget.dataset.managerId;
           if (mid) {
-            const success = hireNewManager(mid);
+            const success = await hireNewManager(mid);
             if (success) closeManagerHireModal();
           }
         });
@@ -29333,15 +29333,16 @@ function closeManagerHireModal() {
 /**
  * 監督を解任する
  */
-function sackCurrentManager() {
+async function sackCurrentManager() {
   const club = getPlayerClub();
   if (!club || !club.manager) return false;
   const fee = getManagerBuyoutFee(club.manager);
   if (club.funds < fee) {
-    alert(`資金不足です。解任違約金 ${getCurrencySymbol()}${fee.toLocaleString()}k を支払えません。`);
+    showAppAlert(`資金不足です。解任違約金 ${getCurrencySymbol()}${fee.toLocaleString()}k を支払えません。`);
     return false;
   }
-  if (!confirm(`${club.manager.name}監督を解任しますか？\n解任違約金 ${getCurrencySymbol()}${fee.toLocaleString()}k がクラブ資金から引き落とされます。`)) {
+  const okSackMgr = await showAppConfirm(`${club.manager.name}監督を解任しますか？\n解任違約金 ${getCurrencySymbol()}${fee.toLocaleString()}k がクラブ資金から引き落とされます。`, { okText: '解任する', danger: true });
+  if (!okSackMgr) {
     return false;
   }
   club.funds -= fee;
@@ -29361,7 +29362,7 @@ function sackCurrentManager() {
 /**
  * 後任監督を招聘する
  */
-function hireNewManager(managerId) {
+async function hireNewManager(managerId) {
   const club = getPlayerClub();
   if (!club) return false;
   const idx = (gameState.freeManagers || []).findIndex(m => m.id === managerId);
@@ -29375,7 +29376,7 @@ function hireNewManager(managerId) {
   if (!gameState.pendingInitialStaffSetup && typeof checkWageBudgetAvailability === 'function') {
     const wCheck = checkWageBudgetAvailability(club, mgrWageDelta);
     if (!wCheck.ok) {
-      alert(wCheck.reason);
+      showAppAlert(wCheck.reason);
       return false;
     }
   }
@@ -29383,10 +29384,10 @@ function hireNewManager(managerId) {
   if (oldMgr) {
     const fee = getManagerBuyoutFee(oldMgr);
     if (club.funds < fee) {
-      alert(`資金不足です。現任監督の解任違約金 ${getCurrencySymbol()}${fee.toLocaleString()}k を支払えません。`);
+      showAppAlert(`資金不足です。現任監督の解任違約金 ${getCurrencySymbol()}${fee.toLocaleString()}k を支払えません。`);
       return false;
     }
-    const ok = window.confirm(`${oldMgr.name}監督を解任し、${newMgr.name}氏を新監督として招聘しますか？\n（前任違約金: ${getCurrencySymbol()}${fee.toLocaleString()}k / 新監督週給: ${getCurrencySymbol()}${newMgr.weeklyWage}k）`);
+    const ok = await showAppConfirm(`${oldMgr.name}監督を解任し、${newMgr.name}氏を新監督として招聘しますか？\n（前任違約金: ${getCurrencySymbol()}${fee.toLocaleString()}k / 新監督週給: ${getCurrencySymbol()}${newMgr.weeklyWage}k）`, { okText: '招聘する' });
     if (!ok) return false;
 
     gameState.freeManagers.splice(idx, 1);
@@ -29397,7 +29398,7 @@ function hireNewManager(managerId) {
     club.promisedTacticalPlan = null;
     buyoutMsg = `（前任違約金 ${getCurrencySymbol()}${fee.toLocaleString()}k 支払）`;
   } else {
-    const ok = window.confirm(`${newMgr.name}氏を新監督として招聘しますか？\n（契約期間: 3年 / 週給: ${getCurrencySymbol()}${newMgr.weeklyWage}k）`);
+    const ok = await showAppConfirm(`${newMgr.name}氏を新監督として招聘しますか？\n（契約期間: 3年 / 週給: ${getCurrencySymbol()}${newMgr.weeklyWage}k）`, { okText: '招聘する' });
     if (!ok) return false;
     gameState.freeManagers.splice(idx, 1);
     club.promisedTacticalPlan = null;
@@ -29742,11 +29743,11 @@ function openCoachHireModal(category, slotIndex) {
         });
       });
       body.querySelectorAll('.btn-sign-coach').forEach(btn => {
-        btn.addEventListener('click', (e) => {
+        btn.addEventListener('click', async (e) => {
           const cid = e.currentTarget.dataset.coachId;
           const cat = e.currentTarget.dataset.category;
           const sIdx = parseInt(e.currentTarget.dataset.index, 10);
-          if (hireCoach(cat, sIdx, cid)) {
+          if (await hireCoach(cat, sIdx, cid)) {
             closeCoachHireModal();
           }
         });
@@ -29768,7 +29769,7 @@ function closeCoachHireModal() {
   }
 }
 
-function hireCoach(category, slotIndex, coachId) {
+async function hireCoach(category, slotIndex, coachId) {
   const club = getPlayerClub();
   if (!club) return;
   ensureClubCoaches(club);
@@ -29785,7 +29786,7 @@ function hireCoach(category, slotIndex, coachId) {
   if (!gameState.pendingInitialStaffSetup && typeof checkWageBudgetAvailability === 'function') {
     const wCheck = checkWageBudgetAvailability(club, coachWageDelta);
     if (!wCheck.ok) {
-      alert(wCheck.reason);
+      showAppAlert(wCheck.reason);
       return false;
     }
   }
@@ -29796,14 +29797,14 @@ function hireCoach(category, slotIndex, coachId) {
 
   if (previewOldCoach) {
     if (buyoutFee > 0 && (club.funds || 0) < buyoutFee) {
-      alert(`資金不足です。現任コーチの解任違約金 ${getCurrencySymbol()}${buyoutFee.toLocaleString()}k を支払えません。`);
+      showAppAlert(`資金不足です。現任コーチの解任違約金 ${getCurrencySymbol()}${buyoutFee.toLocaleString()}k を支払えません。`);
       return false;
     }
     const feeNote = buyoutFee === 0 ? `${getCurrencySymbol()}0（契約満了）` : `${getCurrencySymbol()}${buyoutFee.toLocaleString()}k`;
-    const ok = window.confirm(`${previewOldCoach.name}コーチを退任させ、${previewNewCoach.name}コーチ（${previewNewCoach.roleLabel || category}）と新規契約しますか？\n（前任違約金: ${feeNote} / 新コーチ週給: ${getCurrencySymbol()}${previewNewCoach.weeklyWage}k · 3年契約）`);
+    const ok = await showAppConfirm(`${previewOldCoach.name}コーチを退任させ、${previewNewCoach.name}コーチ（${previewNewCoach.roleLabel || category}）と新規契約しますか？\n（前任違約金: ${feeNote} / 新コーチ週給: ${getCurrencySymbol()}${previewNewCoach.weeklyWage}k · 3年契約）`, { okText: '契約する' });
     if (!ok) return false;
   } else {
-    const ok = window.confirm(`${previewNewCoach.name}コーチ（${previewNewCoach.roleLabel || category}）と新規契約しますか？\n（契約期間: 3年 / 週給: ${getCurrencySymbol()}${previewNewCoach.weeklyWage}k）`);
+    const ok = await showAppConfirm(`${previewNewCoach.name}コーチ（${previewNewCoach.roleLabel || category}）と新規契約しますか？\n（契約期間: 3年 / 週給: ${getCurrencySymbol()}${previewNewCoach.weeklyWage}k）`, { okText: '契約する' });
     if (!ok) return false;
   }
 
@@ -29893,7 +29894,7 @@ function getCoachAtSlot(club, category, slotIndex = 0) {
   return club.coaches[category] || null;
 }
 
-function extendCoachContract(category, slotIndex = 0, options = {}) {
+async function extendCoachContract(category, slotIndex = 0, options = {}) {
   const club = getPlayerClub();
   if (!club) return false;
   ensureClubCoaches(club);
@@ -29905,7 +29906,7 @@ function extendCoachContract(category, slotIndex = 0, options = {}) {
   if (newYears <= curYears) return false;
 
   if (!(options && options.skipConfirm)) {
-    const ok = window.confirm(`${co.name}コーチ（${co.roleLabel || category}）との契約を延長しますか？\n（延長後契約: ${newYears}年 / 週給: ${getCurrencySymbol()}${co.weeklyWage}k）`);
+    const ok = await showAppConfirm(`${co.name}コーチ（${co.roleLabel || category}）との契約を延長しますか？\n（延長後契約: ${newYears}年 / 週給: ${getCurrencySymbol()}${co.weeklyWage}k）`, { okText: '延長する' });
     if (!ok) return false;
   }
 
@@ -30006,7 +30007,7 @@ function releaseExpiredCoach(category, slotIndex = 0, options = {}) {
   return true;
 }
 
-function sackCoach(category, slotIndex) {
+async function sackCoach(category, slotIndex) {
   const club = getPlayerClub();
   if (!club) return false;
   ensureClubCoaches(club);
@@ -30018,14 +30019,15 @@ function sackCoach(category, slotIndex) {
     ? getCoachBuyoutFee(targetCoach)
     : 0;
   if (buyoutFee > 0 && (club.funds || 0) < buyoutFee) {
-    alert(`資金不足です。解任違約金 ${getCurrencySymbol()}${buyoutFee.toLocaleString()}k を支払えません。`);
+    showAppAlert(`資金不足です。解任違約金 ${getCurrencySymbol()}${buyoutFee.toLocaleString()}k を支払えません。`);
     return false;
   }
 
   const confirmMsg = buyoutFee > 0
     ? `${targetCoach.name}コーチ（${targetCoach.roleLabel}）を解任しますか？\n解任違約金 ${getCurrencySymbol()}${buyoutFee.toLocaleString()}k がクラブ資金から引き落とされます。`
     : `${targetCoach.name}コーチ（${targetCoach.roleLabel}）を退任させますか？（契約満了につき違約金 ${getCurrencySymbol()}0）`;
-  if (!confirm(confirmMsg)) return false;
+  const okSackCoach = await showAppConfirm(confirmMsg, { okText: '解任する', danger: true });
+  if (!okSackCoach) return false;
 
   if (buyoutFee > 0) {
     club.funds -= buyoutFee;
@@ -30724,7 +30726,7 @@ function openPastMatchSummaryModal(weekNum) {
   }
 
   if (!matchData) {
-    alert(`第${weekNum}節の試合詳細データが見つかりません。`);
+    showAppAlert(`第${weekNum}節の試合詳細データが見つかりません。`);
     return;
   }
 
@@ -37642,7 +37644,6 @@ function renderGmTacticalProposalPreview() {
     tacticListEl.innerHTML = order.filter(k => TACTICS_DEFINITIONS[k]).map(tKey => {
       const def = TACTICS_DEFINITIONS[tKey];
       const label = typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(tKey) : def.name;
-      const aim = def.aim || '';
       const marks = [];
       if (tKey === curTac) marks.push('<span class="gm-prop-tag-cur">現在</span>');
       if (tKey === prefTac) marks.push('<span class="gm-prop-tag-pref">得意</span>');
@@ -37650,7 +37651,6 @@ function renderGmTacticalProposalPreview() {
         <button type="button" class="gm-prop-tactic-row${tKey === nextTac ? ' is-active' : ''}" data-tactic-key="${gmPropEsc(tKey)}">
           <span class="gm-prop-tactic-main">
             <span class="gm-prop-tactic-title">${gmPropEsc(label)}</span>
-            ${aim ? `<span class="gm-prop-tactic-aim">${gmPropEsc(aim)}</span>` : ''}
           </span>
           <span class="gm-prop-tactic-marks">${marks.join(' ')}</span>
         </button>

@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261221_0135">
+  <link rel="stylesheet" href="style.css?v=20261221_0151">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -1997,21 +1997,18 @@
             <button type="button" class="gm-prop-stance-btn is-active" data-stance="form_care">
               <span class="gm-prop-stance-main">
                 <span class="gm-prop-stance-name">不振・疲労ケア</span>
-                <span class="gm-prop-stance-desc">先発の評価低下や疲労蓄積を理由に交代</span>
               </span>
               <span class="gm-prop-stance-fit mono" data-stance-fit="form_care"></span>
             </button>
             <button type="button" class="gm-prop-stance-btn" data-stance="hot_hand">
               <span class="gm-prop-stance-main">
                 <span class="gm-prop-stance-name">好調控え抜擢</span>
-                <span class="gm-prop-stance-desc">控えの調子・実力を理由に先発昇格</span>
               </span>
               <span class="gm-prop-stance-fit mono" data-stance-fit="hot_hand"></span>
             </button>
             <button type="button" class="gm-prop-stance-btn" data-stance="youth_test">
               <span class="gm-prop-stance-main">
                 <span class="gm-prop-stance-name">若手テスト</span>
-                <span class="gm-prop-stance-desc">22歳以下の選手へ実戦経験を付与</span>
               </span>
               <span class="gm-prop-stance-fit mono" data-stance-fit="youth_test"></span>
             </button>
@@ -2041,21 +2038,18 @@
             <button type="button" class="gm-prop-stance-btn is-active" data-tactic-stance="match_plan">
               <span class="gm-prop-stance-main">
                 <span class="gm-prop-stance-name">対戦相手対策</span>
-                <span class="gm-prop-stance-desc">陣形か戦術のどちらか一方を修正</span>
               </span>
               <span class="gm-prop-stance-fit mono" data-tactic-stance-fit="match_plan"></span>
             </button>
             <button type="button" class="gm-prop-stance-btn" data-tactic-stance="squad_fit">
               <span class="gm-prop-stance-main">
                 <span class="gm-prop-stance-name">選手適性重視</span>
-                <span class="gm-prop-stance-desc">現有戦力の本適性が活きる陣形を優先</span>
               </span>
               <span class="gm-prop-stance-fit mono" data-tactic-stance-fit="squad_fit"></span>
             </button>
             <button type="button" class="gm-prop-stance-btn" data-tactic-stance="change_flow">
               <span class="gm-prop-stance-main">
                 <span class="gm-prop-stance-name">流れの打開</span>
-                <span class="gm-prop-stance-desc">直近の不振・停滞を断ち切る変更を提案</span>
               </span>
               <span class="gm-prop-stance-fit mono" data-tactic-stance-fit="change_flow"></span>
             </button>
@@ -2420,14 +2414,26 @@
   <script src="competitions.js?v=20261221_0100"></script>
   <script src="sim-pitch-engine.js?v=20261219_2955"></script>
 <script src="match-engine.js?v=20261221_0135"></script>
-  <script src="storage.js?v=20261221_0135"></script>
+  <script src="storage.js?v=20261221_0150"></script>
   <div id="cinematic-overlay" class="cinematic-overlay hidden" role="dialog" aria-modal="true" aria-live="polite"></div>
+
+  <div id="app-dialog-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="app-dialog-message">
+    <div class="modal-card app-dialog-card">
+      <div class="app-dialog-body">
+        <p id="app-dialog-message" class="app-dialog-message"></p>
+      </div>
+      <div class="app-dialog-actions">
+        <button type="button" id="app-dialog-cancel-btn" class="btn btn-secondary">キャンセル</button>
+        <button type="button" id="app-dialog-ok-btn" class="btn btn-primary">OK</button>
+      </div>
+    </div>
+  </div>
 
   <script src="audio.js?v=20261221_0110"></script>
   <script src="cinematic.js?v=20261220_2310"></script>
   <script src="dialogue-loader.js?v=20261217_1545"></script>
   <script src="secretary-dialogue.js?v=20261221_0015"></script>
   <script src="stadium-3d.js?v=20261221_0005"></script>
-  <script src="main.js?v=20261221_0135"></script>
+  <script src="main.js?v=20261221_0157"></script>
 </body>
 </html>
