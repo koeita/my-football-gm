@@ -2787,6 +2787,22 @@ const Stadium3DViewer = (() => {
       match3d._celScorerZ = match3d._celScorerNode.curZ;
     }
     match3d._celStartTs = performance.now();
+    // 得点者のセレブレーション走行方向（ゴール中央・ピッチ内側へ自然な角度）を決定
+    if (match3d._celScorerNode) {
+      const sn = match3d._celScorerNode;
+      sn._celOffX = 0;
+      sn._celOffZ = 0;
+      const goalSideSign = sn.curX >= 0 ? -1 : 1;
+      const zToEdge = sn.curZ >= 0 ? 1 : -1;
+      const rawDx = goalSideSign * 0.72;
+      const rawDz = zToEdge * 0.69;
+      const dLen = Math.hypot(rawDx, rawDz) || 1;
+      match3d._celDirX = rawDx / dLen;
+      match3d._celDirZ = rawDz / dLen;
+    } else {
+      match3d._celDirX = 0;
+      match3d._celDirZ = 1;
+    }
     triggerMatchGoalDioramaEffects(w.x, w.z, side);
     return true;
   }
@@ -3212,10 +3228,19 @@ const Stadium3DViewer = (() => {
         match3d._celScorerNode = scorerNode;
       }
       if (scorerNode) {
-        match3d._celScorerX = scorerNode.curX;
-        match3d._celScorerZ = scorerNode.curZ;
+        match3d._celScorerX = scorerNode.curX + (scorerNode._celOffX || 0);
+        match3d._celScorerZ = scorerNode.curZ + (scorerNode._celOffZ || 0);
       }
       if (!match3d._celStartTs) match3d._celStartTs = ts;
+      if (typeof match3d._celDirX !== 'number' || (match3d._celDirX === 0 && match3d._celDirZ === 0)) {
+        const refNx = scorerNode ? scorerNode.curX : match3d.ballCurX;
+        const refNz = scorerNode ? scorerNode.curZ : match3d.ballCurZ;
+        const rawDx = (refNx >= 0 ? -1 : 1) * 0.72;
+        const rawDz = (refNz >= 0 ? 1 : -1) * 0.69;
+        const dLen = Math.hypot(rawDx, rawDz) || 1;
+        match3d._celDirX = rawDx / dLen;
+        match3d._celDirZ = rawDz / dLen;
+      }
     } else {
       match3d._celStartTs = 0;
       match3d._celScorerNode = null;
@@ -3337,28 +3362,101 @@ const Stadium3DViewer = (() => {
 
           const act = match3d.scriptActive ? (n.scriptAct || 'idle') : 'jog';
           const isGoalSide = Boolean(isGoalCelebration && match3d.goalScoringSide === n.side);
+          const curWX = n.curX + (n._celOffX || 0);
+          const curWZ = n.curZ + (n._celOffZ || 0);
           const distToScorer = (isGoalSide && typeof match3d._celScorerX === 'number')
-            ? Math.hypot(n.curX - match3d._celScorerX, n.curZ - match3d._celScorerZ)
-            : Math.hypot(n.curX - match3d.ballCurX, n.curZ - match3d.ballCurZ);
+            ? Math.hypot(curWX - match3d._celScorerX, curWZ - match3d._celScorerZ)
+            : Math.hypot(curWX - match3d.ballCurX, curWZ - match3d.ballCurZ);
           const isPrimaryScorer = (isGoalSide && (
             (match3d._celScorerNode && n === match3d._celScorerNode)
             || (!match3d._celScorerNode && n.isActive)
           )) || (act === 'celebrate' && n.isActive);
           const isTeammateCelebrate = !isPrimaryScorer && (
             act === 'celebrate'
-            || (isGoalSide && !n.isGk && distToScorer < 6.5)
+            || (isGoalSide && !n.isGk && distToScorer < 9.0)
           );
           const isCelebrating = isPrimaryScorer || isTeammateCelebrate;
           const isConcedingReaction = isGoalCelebration && match3d.goalScoringSide
             && n.side !== match3d.goalScoringSide
             && act !== 'dive' && act !== 'dive_l' && act !== 'dive_r' && act !== 'jump_save'
-            && (n.isGk || Math.hypot(n.curX - match3d.ballCurX, n.curZ - match3d.ballCurZ) < 6.5);
+            && (n.isGk || Math.hypot(curWX - match3d.ballCurX, curWZ - match3d.ballCurZ) < 6.8);
 
-          // 通常観戦時のゴール祝福：近くの味方が得点者の元へ軽く駆け寄る
-          if (isTeammateCelebrate && !match3d.scriptActive && typeof match3d._celScorerX === 'number' && distToScorer > 0.75) {
-            const pull = Math.min(1, safeDt * 1.35);
-            n.curX += (match3d._celScorerX - n.curX) * pull * 0.28;
-            n.curZ += (match3d._celScorerZ - n.curZ) * pull * 0.28;
+          // セレブレーション専用オフセット更新（applyMatchScriptFrame中でも静止させず滑らかに動かす）
+          let celMoveSpeed = 0;
+          let celMoveDx = 0;
+          let celMoveDz = 0;
+          if (!isGoalCelebration) {
+            if (n._celOffX || n._celOffZ) {
+              const decay = Math.max(0, 1 - safeDt * 5.0);
+              n._celOffX = (n._celOffX || 0) * decay;
+              n._celOffZ = (n._celOffZ || 0) * decay;
+              if (Math.abs(n._celOffX) < 0.005) n._celOffX = 0;
+              if (Math.abs(n._celOffZ) < 0.005) n._celOffZ = 0;
+            }
+          } else if (isPrimaryScorer) {
+            const style = getNodeCelStyle(n);
+            const cDx = match3d._celDirX || 0;
+            const cDz = match3d._celDirZ || 1;
+            let desiredOffX = 0;
+            let desiredOffZ = 0;
+            if (style === 'knee_slide') {
+              const tRun = Math.min(1, celElapsedSec / 0.45);
+              const tSlide = Math.max(0, Math.min(1, (celElapsedSec - 0.45) / 1.45));
+              const slideEase = 1 - Math.pow(1 - tSlide, 2.2);
+              const dist = tRun * 0.48 + slideEase * 1.15;
+              desiredOffX = cDx * dist;
+              desiredOffZ = cDz * dist;
+            } else if (style === 'airplane') {
+              const dist = Math.min(1.85, celElapsedSec * 0.92);
+              const curve = Math.sin(celElapsedSec * 1.65) * 0.48;
+              desiredOffX = cDx * dist - cDz * curve;
+              desiredOffZ = cDz * dist + cDx * curve;
+            } else if (style === 'jump_open') {
+              const dist = Math.min(0.85, celElapsedSec * 0.55);
+              desiredOffX = cDx * dist;
+              desiredOffZ = cDz * dist;
+            } else if (style === 'fist_pump') {
+              const dist = Math.min(0.70, celElapsedSec * 0.45);
+              desiredOffX = cDx * dist;
+              desiredOffZ = cDz * dist;
+            } else {
+              const dist = Math.min(0.45, celElapsedSec * 0.30);
+              desiredOffX = cDx * dist;
+              desiredOffZ = cDz * dist;
+            }
+            const clampedX = Math.max(b.minX + 0.55, Math.min(b.maxX - 0.55, n.curX + desiredOffX));
+            const clampedZ = Math.max(b.minZ + 0.55, Math.min(b.maxZ - 0.55, n.curZ + desiredOffZ));
+            const nextOffX = clampedX - n.curX;
+            const nextOffZ = clampedZ - n.curZ;
+            celMoveDx = nextOffX - (n._celOffX || 0);
+            celMoveDz = nextOffZ - (n._celOffZ || 0);
+            celMoveSpeed = Math.hypot(celMoveDx, celMoveDz) / safeDt;
+            n._celOffX = nextOffX;
+            n._celOffZ = nextOffZ;
+          } else if (isTeammateCelebrate && typeof match3d._celScorerX === 'number') {
+            // 味方：得点者の周り（選手ごとの半径・角度）へ実際に走って駆け寄る
+            const ringAng = (i * 1.73) % (Math.PI * 2);
+            const ringRad = 0.85 + (i % 3) * 0.24;
+            const goalX = Math.max(b.minX + 0.55, Math.min(b.maxX - 0.55, match3d._celScorerX + Math.cos(ringAng) * ringRad));
+            const goalZ = Math.max(b.minZ + 0.55, Math.min(b.maxZ - 0.55, match3d._celScorerZ + Math.sin(ringAng) * ringRad));
+            const toX = goalX - curWX;
+            const toZ = goalZ - curWZ;
+            const dist = Math.hypot(toX, toZ);
+            if (dist > 0.14) {
+              const runSpd = Math.min(dist / safeDt, 2.25);
+              celMoveDx = (toX / dist) * runSpd * safeDt;
+              celMoveDz = (toZ / dist) * runSpd * safeDt;
+              celMoveSpeed = runSpd;
+              n._celOffX = (n._celOffX || 0) + celMoveDx;
+              n._celOffZ = (n._celOffZ || 0) + celMoveDz;
+            }
+          }
+          if (celMoveSpeed > 0.18) {
+            const celYaw = Math.atan2(celMoveDx, celMoveDz);
+            let cyDiff = celYaw - n.yaw;
+            while (cyDiff > Math.PI) cyDiff -= Math.PI * 2;
+            while (cyDiff < -Math.PI) cyDiff += Math.PI * 2;
+            n.yaw += cyDiff * Math.min(1, safeDt * 11.0);
           }
 
           if (act === 'dive_l' || act === 'dive_r' || act === 'dive') {
@@ -3482,80 +3580,138 @@ const Stadium3DViewer = (() => {
           if (isPrimaryScorer) {
             const style = getNodeCelStyle(n);
             if (style === 'knee_slide') {
-              if (celElapsedSec >= 0.35) {
-                targetPitch = -0.22;
-                targetRoll = 0;
-                targetLeftLeg = -1.05;
-                targetRightLeg = -1.05;
-                targetLeftKnee = 1.65;
-                targetRightKnee = 1.65;
+              if (celElapsedSec < 0.45) {
+                // 走り出し（しっかり脚と腕を振る）
+                n.walkPhase += safeDt * 17.5;
+                const sw = Math.sin(n.walkPhase) * 0.92;
+                targetLeftLeg = sw;
+                targetRightLeg = -sw;
+                targetLeftKnee = Math.max(0, Math.sin(n.walkPhase + 0.5)) * 0.85;
+                targetRightKnee = Math.max(0, Math.sin(n.walkPhase + Math.PI + 0.5)) * 0.85;
+                targetPitch = 0.24;
                 targetLeftArm = -0.35;
                 targetRightArm = -0.35;
-                targetLeftArmZ = -1.45;
-                targetRightArmZ = 1.45;
-                hopY = -0.055;
+                targetLeftArmZ = -1.15;
+                targetRightArmZ = 1.15;
+                hopY = Math.abs(Math.sin(n.walkPhase)) * 0.045;
+              } else if (celElapsedSec < 2.05) {
+                // 膝スライディングで芝を滑りながら両手を広げて反る
+                targetPitch = -0.24;
+                targetRoll = Math.sin(ts * 0.008) * 0.06;
+                targetLeftLeg = -1.08;
+                targetRightLeg = -1.08;
+                targetLeftKnee = 1.68;
+                targetRightKnee = 1.68;
+                targetLeftArm = -0.32;
+                targetRightArm = -0.32;
+                targetLeftArmZ = -1.55;
+                targetRightArmZ = 1.55;
+                hopY = -0.058;
               } else {
-                targetPitch = 0.22;
-                targetLeftArmZ = -1.25;
-                targetRightArmZ = 1.25;
+                // 立ち上がって両拳を突き上げジャンプ（余韻）
+                hopY = Math.abs(Math.sin(ts * 0.014)) * 0.11;
+                targetPitch = -0.08;
+                targetRoll = 0;
+                targetLeftLeg = 0.08;
+                targetRightLeg = -0.08;
+                targetLeftKnee = 0.15;
+                targetRightKnee = 0.15;
+                targetLeftArm = -2.45 + Math.sin(ts * 0.016) * 0.30;
+                targetRightArm = -2.45 - Math.sin(ts * 0.016) * 0.30;
+                targetLeftArmZ = -0.26;
+                targetRightArmZ = 0.26;
               }
             } else if (style === 'airplane') {
+              n.walkPhase += safeDt * 16.0;
+              const sw = Math.sin(n.walkPhase) * 0.85;
+              targetLeftLeg = sw;
+              targetRightLeg = -sw;
+              targetLeftKnee = Math.max(0, Math.sin(n.walkPhase + 0.5)) * 0.72;
+              targetRightKnee = Math.max(0, Math.sin(n.walkPhase + Math.PI + 0.5)) * 0.72;
               targetPitch = 0.24;
-              targetRoll = Math.sin(ts * 0.008 + i) * 0.26;
+              targetRoll = Math.sin(ts * 0.0065 + i) * 0.30;
               targetLeftArm = 0.05;
               targetRightArm = 0.05;
-              targetLeftArmZ = -1.62;
-              targetRightArmZ = 1.62;
+              targetLeftArmZ = -1.64;
+              targetRightArmZ = 1.64;
+              hopY = Math.abs(Math.sin(n.walkPhase)) * 0.05;
             } else if (style === 'jump_open') {
-              const p = (celElapsedSec % 1.15) / 1.15;
-              if (p < 0.45) {
-                const jp = Math.sin((p / 0.45) * Math.PI);
-                hopY = Math.max(hopY, jp * 0.16);
-                targetLeftArmZ = -2.20;
-                targetRightArmZ = 2.20;
-                targetLeftArm = -0.25;
-                targetRightArm = -0.25;
+              const p = (celElapsedSec % 1.25) / 1.25;
+              if (p < 0.46) {
+                const jp = Math.sin((p / 0.46) * Math.PI);
+                hopY = Math.max(hopY, jp * 0.22);
+                targetLeftArmZ = -2.25;
+                targetRightArmZ = 2.25;
+                targetLeftArm = -0.28;
+                targetRightArm = -0.28;
+                targetLeftKnee = 0.25;
+                targetRightKnee = 0.25;
               } else {
-                targetPitch = -0.14;
-                targetLeftArmZ = -1.05;
-                targetRightArmZ = 1.05;
-                targetLeftArm = 0.55;
-                targetRightArm = 0.55;
-                targetLeftKnee = 0.22;
-                targetRightKnee = 0.22;
+                targetPitch = -0.16;
+                targetLeftArmZ = -1.10;
+                targetRightArmZ = 1.10;
+                targetLeftArm = 0.52;
+                targetRightArm = 0.52;
+                targetLeftKnee = 0.24;
+                targetRightKnee = 0.24;
                 hopY = -0.015;
               }
             } else if (style === 'fist_pump') {
-              hopY = Math.max(hopY, Math.abs(Math.sin(ts * 0.013 + i)) * 0.085);
-              targetPitch = -0.06;
-              targetRightArm = -2.45 + Math.sin(ts * 0.018) * 0.42;
-              targetRightArmZ = -0.18;
-              targetLeftArm = -0.45;
-              targetLeftArmZ = 0.18;
+              hopY = Math.max(hopY, Math.abs(Math.sin(ts * 0.013 + i)) * 0.10);
+              targetPitch = -0.08;
+              targetRightArm = -2.50 + Math.sin(ts * 0.018) * 0.48;
+              targetRightArmZ = -0.20;
+              targetLeftArm = -1.45 + Math.cos(ts * 0.018) * 0.42;
+              targetLeftArmZ = 0.22;
             } else {
-              // thank_sky（天を仰ぐポーズ）
-              targetPitch = -0.26;
-              targetRoll = 0;
-              targetLeftArm = -2.62;
-              targetRightArm = -2.62;
-              targetLeftArmZ = -0.36;
-              targetRightArmZ = 0.36;
-              targetLeftKnee = 0.12;
-              targetRightKnee = 0.12;
-              hopY = 0;
+              // thank_sky（天を仰いで余韻に浸る→途中から拳を掲げる）
+              if (celElapsedSec < 2.2) {
+                targetPitch = -0.26 + Math.sin(ts * 0.005) * 0.04;
+                targetRoll = Math.sin(ts * 0.0035) * 0.08;
+                targetLeftArm = -2.62;
+                targetRightArm = -2.62;
+                targetLeftArmZ = -0.38;
+                targetRightArmZ = 0.38;
+                targetLeftKnee = 0.12;
+                targetRightKnee = 0.12;
+                hopY = 0;
+              } else {
+                hopY = Math.abs(Math.sin(ts * 0.012)) * 0.08;
+                targetPitch = -0.10;
+                targetLeftArm = -2.35;
+                targetRightArm = -2.35 + Math.sin(ts * 0.016) * 0.32;
+                targetLeftArmZ = -0.45;
+                targetRightArmZ = 0.45;
+              }
             }
           } else if (isTeammateCelebrate) {
-            hopY = Math.max(hopY, Math.abs(Math.sin(ts * 0.014 + i * 0.85)) * 0.09);
-            if ((i % 2) === 0) {
-              targetLeftArmZ = -2.25;
-              targetRightArmZ = 2.25;
-              targetLeftArm = -0.25;
-              targetRightArm = -0.25;
+            if (celMoveSpeed > 0.32) {
+              // 得点者へ駆け寄る間は全力ランモーション＋片腕上げ
+              n.walkPhase += safeDt * 15.5;
+              const sw = Math.sin(n.walkPhase) * 0.85;
+              targetLeftLeg = sw;
+              targetRightLeg = -sw;
+              targetLeftKnee = Math.max(0, Math.sin(n.walkPhase + 0.5)) * 0.78;
+              targetRightKnee = Math.max(0, Math.sin(n.walkPhase + Math.PI + 0.5)) * 0.78;
+              targetPitch = 0.18;
+              targetRightArm = -2.15 + Math.sin(ts * 0.014 + i) * 0.25;
+              targetRightArmZ = -0.22;
+              targetLeftArm = -sw * 0.75;
+              hopY = Math.abs(Math.sin(n.walkPhase)) * 0.042;
             } else {
-              targetRightArm = -2.35 + Math.sin(ts * 0.017 + i) * 0.36;
-              targetRightArmZ = -0.20;
-              targetLeftArm = -0.35;
-              targetLeftArmZ = 0.22;
+              // 到着したら跳ねて祝福の輪
+              hopY = Math.max(hopY, Math.abs(Math.sin(ts * 0.014 + i * 0.85)) * 0.11);
+              if ((i % 2) === 0) {
+                targetLeftArmZ = -2.25;
+                targetRightArmZ = 2.25;
+                targetLeftArm = -0.25;
+                targetRightArm = -0.25;
+              } else {
+                targetRightArm = -2.38 + Math.sin(ts * 0.017 + i) * 0.40;
+                targetRightArmZ = -0.20;
+                targetLeftArm = -0.35;
+                targetLeftArmZ = 0.22;
+              }
             }
           } else if (isConcedingReaction) {
             // 失点側のうなだれ（肩を落として前傾）
@@ -3590,7 +3746,7 @@ const Stadium3DViewer = (() => {
           } else {
             n.group.rotation.set(n.tiltX, 0, n.tiltZ);
           }
-          n.group.position.set(n.curX, b.y + hopY, n.curZ);
+          n.group.position.set(n.curX + (n._celOffX || 0), b.y + hopY, n.curZ + (n._celOffZ || 0));
           if (n.contactShadow && Math.abs(hopY - (n._lastHopY || -1)) > 0.004) {
             n._lastHopY = hopY;
             n.contactShadow.position.y = 0.011 - hopY;
@@ -3669,24 +3825,27 @@ const Stadium3DViewer = (() => {
       match3d.trailMat.opacity = match3d.trailOpacity;
     }
 
-    // ボール保持者の頭上背番号＋選手名プレート追従（飛行中は出し手を薄く残しチカチカ防止・ズーム時は縮小）
+    // ボール保持者の頭上背番号＋選手名プレート追従（ゴール祝福中は得点者を優先表示）
     if (match3d.activeLabelSprite) {
-      const plateNode = activeHolderNode || (!isShotUnheld && isBallInFlight ? match3d.lastHolderNode : null);
+      const celPlateNode = (isGoalCelebration && match3d._celScorerNode && match3d._celScorerNode.group && match3d._celScorerNode.group.visible)
+        ? match3d._celScorerNode
+        : null;
+      const plateNode = celPlateNode || activeHolderNode || (!isShotUnheld && isBallInFlight ? match3d.lastHolderNode : null);
       if (plateNode && !match3d.pkActive && (plateNode.name || plateNode.number)) {
         const tHex = plateNode.side === 'home' ? match3d.homeKitHex : match3d.awayKitHex;
         redrawActivePlayerLabel(plateNode, tHex);
         match3d.activeLabelSprite.visible = true;
-        const isFadedPasser = !activeHolderNode;
+        const isFadedPasser = !activeHolderNode && !celPlateNode;
         if (match3d.activeLabelSprite.material) {
           match3d.activeLabelSprite.material.opacity = isFadedPasser ? 0.48 : 0.98;
         }
-        const scX = isGoalCelebration ? 1.18 : 2.10;
-        const scY = isGoalCelebration ? 0.295 : 0.525;
+        const scX = isGoalCelebration ? 1.38 : 2.10;
+        const scY = isGoalCelebration ? 0.345 : 0.525;
         match3d.activeLabelSprite.scale.set(scX, scY, 1);
         match3d.activeLabelSprite.position.set(
-          plateNode.curX,
-          plateNode.group.position.y + (isGoalCelebration ? 0.54 : 0.62),
-          plateNode.curZ
+          plateNode.curX + (plateNode._celOffX || 0),
+          plateNode.group.position.y + (isGoalCelebration ? 0.56 : 0.62),
+          plateNode.curZ + (plateNode._celOffZ || 0)
         );
       } else {
         match3d.activeLabelSprite.visible = false;
@@ -3882,14 +4041,16 @@ const Stadium3DViewer = (() => {
             ? match3d._celScorerNode
             : null;
           if (celNode) {
-            targetLookAtX = celNode.curX;
+            const celX = celNode.curX + (celNode._celOffX || 0);
+            const celZ = celNode.curZ + (celNode._celOffZ || 0);
+            targetLookAtX = celX;
             targetLookAtY = b.y + 0.42;
-            targetLookAtZ = celNode.curZ;
-            const sideSign = celNode.curX >= 0 ? 1 : -1;
-            const panSweep = Math.sin(Math.min(1, celElapsedSec / 4.2) * Math.PI * 0.5) * 0.28;
-            targetTheta = sideSign * (0.20 + panSweep);
-            targetPhi = 1.08;
-            targetRadius = Math.max(4.8, Math.min(6.2, b.baseRadius * 0.36));
+            targetLookAtZ = celZ;
+            const sideSign = celX >= 0 ? 1 : -1;
+            const panSweep = Math.sin(Math.min(1, celElapsedSec / 3.8) * Math.PI * 0.5) * 0.34;
+            targetTheta = sideSign * (0.18 + panSweep);
+            targetPhi = 1.07;
+            targetRadius = Math.max(4.6, Math.min(6.0, b.baseRadius * 0.35));
           } else {
             targetLookAtX = fx * 0.92;
             targetLookAtY = b.y + 0.38;

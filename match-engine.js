@@ -11051,6 +11051,8 @@ function playSimPitchMatchOn3d(options = {}) {
   const totalSec = Math.max(rawTotalSec, (Number(options.minutes) || 90) * 60);
   let simTimeSec = 0;
   let lastTs = performance.now();
+  let goalPreCelRoll = 0;
+  let goalPendingPauseSec = 0;
   let goalPauseRemaining = 0;
   let lastGoalCount = 0;
   let lastFrameIdx = -1;
@@ -11670,7 +11672,14 @@ function playSimPitchMatchOn3d(options = {}) {
     if (simHalftimePaused) {
       return;
     }
-    if (goalPauseRemaining > 0) {
+    if (goalPreCelRoll > 0) {
+      goalPreCelRoll -= dtReal;
+      if (goalPreCelRoll <= 0) {
+        goalPreCelRoll = 0;
+        goalPauseRemaining = goalPendingPauseSec;
+        goalPendingPauseSec = 0;
+      }
+    } else if (goalPauseRemaining > 0) {
       goalPauseRemaining -= dtReal;
       _simPitchRafId = requestAnimationFrame(step);
       return;
@@ -11771,7 +11780,7 @@ function playSimPitchMatchOn3d(options = {}) {
       if (!simHalftimeHandled && prevSimSec < 45 * 60 && simTimeSec >= 45 * 60) {
         if (triggerSimHalftimeBreak(null)) return;
       }
-      if (simTimeSec > curWin[1]) {
+      if (simTimeSec > curWin[1] && goalPreCelRoll <= 0 && goalPendingPauseSec <= 0) {
         activeWinIdx += 1;
         const nextWin = highlightWindows[activeWinIdx];
         const targetSec = nextWin ? nextWin[0] : totalSec;
@@ -11837,11 +11846,20 @@ function playSimPitchMatchOn3d(options = {}) {
             const goalHoldMs = typeof computeGoalPresentationDurationMs === 'function'
               ? computeGoalPresentationDurationMs(curSpd, Boolean(dTag), gIsHome, gIsPlayer)
               : 4000;
-            goalPauseRemaining = goalHoldMs / 1000;
+            // 最初の0.55秒はネットイン＆GK着地を流し、その後セレブレーション余韻ホールドへ移行
+            const preRollSec = 0.55;
+            const totalGoalMs = goalHoldMs + Math.round(preRollSec * 1000);
+            goalPreCelRoll = preRollSec;
+            goalPendingPauseSec = Math.max(1.8, goalHoldMs / 1000);
+            goalPauseRemaining = 0;
             if (typeof matchLiveState !== 'undefined' && matchLiveState) {
               matchLiveState.liveHomeScore = hG;
               matchLiveState.liveAwayScore = aG;
-              matchLiveState.simGoalResumeFn = () => { goalPauseRemaining = 0; };
+              matchLiveState.simGoalResumeFn = () => {
+                goalPreCelRoll = 0;
+                goalPendingPauseSec = 0;
+                goalPauseRemaining = 0;
+              };
             }
             playSimSfx('sfx_kick', { volumeScale: 0.95 });
             playSimSfx('sfx_goal_cheer', { delayMs: 120, volumeScale: 1.0 });
@@ -11854,7 +11872,7 @@ function playSimPitchMatchOn3d(options = {}) {
                 afterHomeScore: hG,
                 afterAwayScore: aG,
                 dramaTag: dTag,
-                durationMs: goalHoldMs,
+                durationMs: totalGoalMs,
                 isDramaticFullscreen: false
               });
             } else {
@@ -11871,7 +11889,7 @@ function playSimPitchMatchOn3d(options = {}) {
               Stadium3DViewer.triggerMatchGoalFx(gx, gy, gSide, {
                 number: gActorPlayer && gActorPlayer.squadNumber,
                 name: gActorName,
-                durationMs: goalHoldMs
+                durationMs: totalGoalMs
               });
             }
           }
