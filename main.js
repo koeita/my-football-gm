@@ -3883,10 +3883,30 @@ function updateSkipDateSummary() {
   const targetDay = cal[targetIdx];
   const dateLabel = targetDay ? (targetDay.displayDate || formatCalendarIsoDate(targetDay)) : '';
   const unconfirmed = (daysSpan > 0 && typeof getUnconfirmedClubSetupItems === 'function') ? getUnconfirmedClubSetupItems() : [];
-  const unconfirmedNote = unconfirmed.length > 0 ? ` · 未設定: ${unconfirmed.map(u => u.label).join(' / ')}` : '';
-  summaryEl.textContent = daysSpan > 0
-    ? `${dateLabel} まで ${daysSpan}日間スキップ · 期間中の試合 ${matchesInSpan}戦を自動進行${unconfirmedNote}`
-    : '翌日以降を指定';
+  if (daysSpan > 0) {
+    const warnHtml = unconfirmed.length > 0
+      ? `<div class="skip-summary-warn">未設定: ${unconfirmed.map(u => escapeCommHtml(u.label)).join(' / ')}</div>`
+      : '';
+    summaryEl.innerHTML = `
+      <div class="skip-summary-grid">
+        <div class="skip-summary-item">
+          <span class="skip-summary-label">スキップ先</span>
+          <span class="skip-summary-val">${escapeCommHtml(dateLabel)}</span>
+        </div>
+        <div class="skip-summary-item">
+          <span class="skip-summary-label">日数</span>
+          <span class="skip-summary-val is-accent">${daysSpan}日</span>
+        </div>
+        <div class="skip-summary-item">
+          <span class="skip-summary-label">自動進行試合</span>
+          <span class="skip-summary-val">${matchesInSpan}戦</span>
+        </div>
+      </div>
+      ${warnHtml}
+    `;
+  } else {
+    summaryEl.textContent = '翌日以降を指定';
+  }
   if (confirmBtn) confirmBtn.disabled = daysSpan <= 0;
 }
 
@@ -12022,21 +12042,38 @@ function updateOutgoingCounterModalCalculation(offer, targetFee) {
   if (targetEl) targetEl.textContent = formatMoney(cleanFee);
 
   const floorFee = offer.cpuFloorFee || Math.round((offer.demandedFee || cleanFee) * 0.95);
-  const chanceEl = document.getElementById('counter-agree-chance');
-  if (chanceEl) {
-    if (cleanFee >= floorFee) {
-      chanceEl.textContent = '合意期待度: 極めて高';
-      chanceEl.className = 'accent-green font-bold';
-    } else if (cleanFee >= Math.round(floorFee * 0.92)) {
-      chanceEl.textContent = '合意期待度: 高〜中';
-      chanceEl.className = 'accent-green font-bold';
-    } else if (cleanFee >= Math.round(floorFee * 0.85)) {
-      chanceEl.textContent = '合意期待度: 中';
-      chanceEl.className = 'accent-gold font-bold';
+  const counterFee = Math.max(300, Number(offer.counterFee) || offer.demandedFee || cleanFee);
+  const deltaEl = document.getElementById('counter-fee-delta');
+  if (deltaEl) {
+    const diff = cleanFee - counterFee;
+    if (diff === 0) {
+      deltaEl.textContent = '要求満額';
+      deltaEl.className = 'counter-fee-delta mono';
     } else {
-      chanceEl.textContent = '合意期待度: 低';
-      chanceEl.className = 'accent-red font-bold';
+      deltaEl.textContent = `${diff > 0 ? '+' : '-'}${formatMoney(Math.abs(diff))}`;
+      deltaEl.className = `counter-fee-delta mono${diff < 0 ? ' is-down' : ''}`;
     }
+  }
+  const chanceEl = document.getElementById('counter-agree-chance');
+  const fillEl = document.getElementById('counter-chance-fill');
+  let fillPct = 20;
+  let fillCls = 'is-red';
+  if (cleanFee >= floorFee) {
+    fillPct = 92; fillCls = '';
+    if (chanceEl) { chanceEl.textContent = '極めて高い'; chanceEl.className = 'accent-green font-bold'; }
+  } else if (cleanFee >= Math.round(floorFee * 0.92)) {
+    fillPct = 74; fillCls = '';
+    if (chanceEl) { chanceEl.textContent = '高〜中'; chanceEl.className = 'accent-green font-bold'; }
+  } else if (cleanFee >= Math.round(floorFee * 0.85)) {
+    fillPct = 48; fillCls = 'is-gold';
+    if (chanceEl) { chanceEl.textContent = '中程度'; chanceEl.className = 'accent-gold font-bold'; }
+  } else {
+    fillPct = 22; fillCls = 'is-red';
+    if (chanceEl) { chanceEl.textContent = '低い'; chanceEl.className = 'accent-red font-bold'; }
+  }
+  if (fillEl) {
+    fillEl.style.width = `${fillPct}%`;
+    fillEl.className = `counter-chance-fill${fillCls ? ' ' + fillCls : ''}`;
   }
 
   const playerClub = getPlayerClub();
@@ -12069,21 +12106,34 @@ function updateCounterOfferModalCalculation(baseFee, ratio) {
   const targetEl = document.getElementById('counter-target-fee');
   if (targetEl) targetEl.textContent = formatMoney(targetFee);
 
+  const deltaEl = document.getElementById('counter-fee-delta');
+  if (deltaEl) {
+    const diff = targetFee - baseFee;
+    const pct = Math.round((ratio - 1) * 100);
+    deltaEl.textContent = `+${formatMoney(Math.max(0, diff))} (+${pct}%)`;
+    deltaEl.className = 'counter-fee-delta mono';
+  }
+
   const chanceEl = document.getElementById('counter-agree-chance');
-  if (chanceEl) {
-    if (ratio <= 1.15) {
-      chanceEl.textContent = '合意期待度: 極めて高 (~85%)';
-      chanceEl.className = 'accent-green font-bold';
-    } else if (ratio <= 1.25) {
-      chanceEl.textContent = '合意期待度: 高 (~70%)';
-      chanceEl.className = 'accent-green font-bold';
-    } else if (ratio <= 1.40) {
-      chanceEl.textContent = '合意期待度: 中 (~45%)';
-      chanceEl.className = 'accent-gold font-bold';
-    } else {
-      chanceEl.textContent = '合意期待度: 低 (~20%)';
-      chanceEl.className = 'accent-red font-bold';
-    }
+  const fillEl = document.getElementById('counter-chance-fill');
+  let fillPct = 20;
+  let fillCls = 'is-red';
+  if (ratio <= 1.15) {
+    fillPct = 85; fillCls = '';
+    if (chanceEl) { chanceEl.textContent = '極めて高い (~85%)'; chanceEl.className = 'accent-green font-bold'; }
+  } else if (ratio <= 1.25) {
+    fillPct = 70; fillCls = '';
+    if (chanceEl) { chanceEl.textContent = '高い (~70%)'; chanceEl.className = 'accent-green font-bold'; }
+  } else if (ratio <= 1.40) {
+    fillPct = 45; fillCls = 'is-gold';
+    if (chanceEl) { chanceEl.textContent = '中程度 (~45%)'; chanceEl.className = 'accent-gold font-bold'; }
+  } else {
+    fillPct = 20; fillCls = 'is-red';
+    if (chanceEl) { chanceEl.textContent = '低い (~20%)'; chanceEl.className = 'accent-red font-bold'; }
+  }
+  if (fillEl) {
+    fillEl.style.width = `${fillPct}%`;
+    fillEl.className = `counter-chance-fill${fillCls ? ' ' + fillCls : ''}`;
   }
 }
 
