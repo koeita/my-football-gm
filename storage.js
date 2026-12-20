@@ -2325,10 +2325,24 @@ function openSettingsModal() {
   if (autoSaveCheck) autoSaveCheck.checked = appSettings.autoSaveEnabled;
   if (autoSaveLabel) autoSaveLabel.textContent = appSettings.autoSaveEnabled ? 'ON' : 'OFF';
   if (speedSelect) speedSelect.value = String(appSettings.matchSpeed || 2);
+  const speedSeg = document.getElementById('setting-match-speed-seg');
+  if (speedSeg) {
+    const curSpeed = String(appSettings.matchSpeed || 2);
+    speedSeg.querySelectorAll('.settings-seg-btn').forEach(btn => {
+      btn.classList.toggle('is-active', btn.dataset.speedVal === curSpeed);
+    });
+  }
   if (autoHtCheck) autoHtCheck.checked = Boolean(appSettings.autoHalftimeResume);
   if (autoHtLabel) autoHtLabel.textContent = appSettings.autoHalftimeResume ? 'ON' : 'OFF';
   const cinematicSelect = document.getElementById('setting-cinematic-mode');
   if (cinematicSelect) cinematicSelect.value = appSettings.cinematicMode || 'all';
+  const cinematicSeg = document.getElementById('setting-cinematic-mode-seg');
+  if (cinematicSeg) {
+    const curMode = appSettings.cinematicMode || 'all';
+    cinematicSeg.querySelectorAll('.settings-seg-btn').forEach(btn => {
+      btn.classList.toggle('is-active', btn.dataset.cinematicVal === curMode);
+    });
+  }
   const pressConfCheck = document.getElementById('setting-press-conference');
   const pressConfLabel = document.getElementById('setting-press-conference-label');
   const pressEnabled = appSettings.pressConferenceEnabled !== false;
@@ -2573,7 +2587,27 @@ function initMainMenuAndModals() {
   if (speedSelect) {
     speedSelect.addEventListener('change', (e) => {
       appSettings.matchSpeed = parseInt(e.target.value, 10) || 2;
+      const speedSeg = document.getElementById('setting-match-speed-seg');
+      if (speedSeg) {
+        const curSpeed = String(appSettings.matchSpeed);
+        speedSeg.querySelectorAll('.settings-seg-btn').forEach(btn => {
+          btn.classList.toggle('is-active', btn.dataset.speedVal === curSpeed);
+        });
+      }
       saveSettingsToStorage();
+    });
+  }
+  const speedSeg = document.getElementById('setting-match-speed-seg');
+  if (speedSeg) {
+    speedSeg.querySelectorAll('.settings-seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const v = btn.dataset.speedVal;
+        if (!v) return;
+        appSettings.matchSpeed = parseInt(v, 10) || 2;
+        if (speedSelect) speedSelect.value = String(appSettings.matchSpeed);
+        speedSeg.querySelectorAll('.settings-seg-btn').forEach(b => b.classList.toggle('is-active', b === btn));
+        saveSettingsToStorage();
+      });
     });
   }
 
@@ -2592,7 +2626,25 @@ function initMainMenuAndModals() {
     cinematicSelect.addEventListener('change', (e) => {
       const val = e.target.value;
       appSettings.cinematicMode = (val === 'major' || val === 'off') ? val : 'all';
+      const cinematicSeg = document.getElementById('setting-cinematic-mode-seg');
+      if (cinematicSeg) {
+        cinematicSeg.querySelectorAll('.settings-seg-btn').forEach(btn => {
+          btn.classList.toggle('is-active', btn.dataset.cinematicVal === appSettings.cinematicMode);
+        });
+      }
       saveSettingsToStorage();
+    });
+  }
+  const cinematicSeg = document.getElementById('setting-cinematic-mode-seg');
+  if (cinematicSeg) {
+    cinematicSeg.querySelectorAll('.settings-seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.cinematicVal;
+        appSettings.cinematicMode = (val === 'major' || val === 'off') ? val : 'all';
+        if (cinematicSelect) cinematicSelect.value = appSettings.cinematicMode;
+        cinematicSeg.querySelectorAll('.settings-seg-btn').forEach(b => b.classList.toggle('is-active', b === btn));
+        saveSettingsToStorage();
+      });
     });
   }
 

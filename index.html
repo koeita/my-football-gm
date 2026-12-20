@@ -1442,15 +1442,19 @@
         <div id="counter-offer-modal-player-info" class="counter-offer-player-info"></div>
 
         <div class="counter-fee-selector-box">
-          <div class="counter-offer-row">
-            <span class="text-muted mono counter-offer-label-sm" id="counter-current-fee-label">相手クラブの提示額</span>
-            <span class="mono counter-offer-current-val" id="counter-current-fee">£0.0M</span>
-          </div>
           <div class="counter-offer-submeta mono hidden" id="counter-submeta-row"></div>
 
-          <div class="counter-offer-target">
-            <span class="counter-offer-target-label" id="counter-target-fee-label">希望移籍金</span>
-            <span class="mono font-bold counter-offer-target-val" id="counter-target-fee">£0.0M</span>
+          <div class="counter-fee-compare-grid">
+            <div class="counter-fee-plate">
+              <span class="counter-offer-label-sm" id="counter-current-fee-label">相手クラブの提示額</span>
+              <span class="mono counter-offer-current-val" id="counter-current-fee">£0.0M</span>
+            </div>
+            <div class="counter-fee-arrow" aria-hidden="true">→</div>
+            <div class="counter-fee-plate is-target">
+              <span class="counter-offer-label-sm" id="counter-target-fee-label">希望移籍金</span>
+              <span class="mono font-bold counter-offer-target-val" id="counter-target-fee">£0.0M</span>
+              <span class="counter-fee-delta mono" id="counter-fee-delta"></span>
+            </div>
           </div>
 
           <div class="counter-preset-btns" id="counter-preset-btns">
@@ -1464,10 +1468,19 @@
 
           <div class="counter-slider-scale mono">
             <span id="counter-scale-min">+5%</span>
-            <span id="counter-agree-chance" class="accent-green">合意期待度: 高 (~70%)</span>
             <span id="counter-scale-max">+100%</span>
           </div>
           <div class="counter-budget-warn text-danger mono hidden" id="counter-budget-warn"></div>
+        </div>
+
+        <div class="counter-chance-bar-wrap">
+          <div class="counter-chance-top">
+            <span class="counter-chance-caption">合意期待度</span>
+            <span id="counter-agree-chance" class="accent-green font-bold">高 (~70%)</span>
+          </div>
+          <div class="counter-chance-track" aria-hidden="true">
+            <div class="counter-chance-fill" id="counter-chance-fill" style="width:70%;"></div>
+          </div>
         </div>
 
         <div class="counter-offer-actions">
@@ -1550,10 +1563,11 @@
       </div>
       <div class="modal-body settings-modal-body">
         <div id="settings-mobile-header-summary" class="settings-mobile-header-summary hidden" aria-label="クラブステータス詳細"></div>
+
+        <div class="settings-section-head">サウンド</div>
         <div class="settings-row">
           <div class="settings-label-col">
             <span class="settings-label">サウンド再生</span>
-            <span class="settings-desc">BGM・効果音・スタジアム環境音のON/OFF</span>
           </div>
           <div class="settings-control-col">
             <label class="settings-toggle-label settings-switch-label mono">
@@ -1566,7 +1580,6 @@
         <div class="settings-row">
           <div class="settings-label-col">
             <span class="settings-label">マスター音量</span>
-            <span class="settings-desc">すべてのBGM・効果音・環境音の基準音量</span>
           </div>
           <div class="settings-control-col mono">
             <input type="range" id="setting-sound-volume" min="0" max="100" value="70" class="settings-range">
@@ -1576,7 +1589,6 @@
         <div class="settings-row">
           <div class="settings-label-col">
             <span class="settings-label">BGM音量</span>
-            <span class="settings-desc">タイトル・試合前・本部画面のBGMボリューム</span>
           </div>
           <div class="settings-control-col mono">
             <input type="range" id="setting-bgm-volume" min="0" max="100" value="60" class="settings-range">
@@ -1585,8 +1597,7 @@
         </div>
         <div class="settings-row">
           <div class="settings-label-col">
-            <span class="settings-label">SE・環境音音量</span>
-            <span class="settings-desc">スタジアム歓声・笛・操作音・ジングル音量</span>
+            <span class="settings-label">SE・環境音</span>
           </div>
           <div class="settings-control-col mono">
             <input type="range" id="setting-se-volume" min="0" max="100" value="80" class="settings-range">
@@ -1594,36 +1605,28 @@
             <button type="button" class="btn btn-secondary btn-sm btn-settings-sound-test" id="btn-test-sound-se">試聴</button>
           </div>
         </div>
+
+        <div class="settings-section-head">試合・演出</div>
         <div class="settings-row">
           <div class="settings-label-col">
-            <span class="settings-label">オートセーブ</span>
-            <span class="settings-desc">日程進行・編成変更時に進行データを自動保存します</span>
+            <span class="settings-label">試合再生速度</span>
           </div>
           <div class="settings-control-col">
-            <label class="settings-toggle-label settings-switch-label mono">
-              <input type="checkbox" id="setting-autosave-enabled" class="settings-switch-input" checked>
-              <span class="settings-switch-text" id="setting-autosave-label">ON</span>
-              <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
-            </label>
-          </div>
-        </div>
-        <div class="settings-row">
-          <div class="settings-label-col">
-            <span class="settings-label">試合演出スピード既定値</span>
-            <span class="settings-desc">試合シミュレーション時の標準再生速度</span>
-          </div>
-          <div class="settings-control-col">
-            <select id="setting-match-speed" class="settings-select mono">
+            <select id="setting-match-speed" class="gm-prop-hidden-select" aria-hidden="true" tabindex="-1">
               <option value="1">1x</option>
               <option value="2">2x</option>
               <option value="4">4x</option>
             </select>
+            <div class="settings-seg-group mono" id="setting-match-speed-seg" role="radiogroup" aria-label="試合再生速度">
+              <button type="button" class="settings-seg-btn" data-speed-val="1">1x</button>
+              <button type="button" class="settings-seg-btn" data-speed-val="2">2x</button>
+              <button type="button" class="settings-seg-btn" data-speed-val="4">4x</button>
+            </div>
           </div>
         </div>
         <div class="settings-row">
           <div class="settings-label-col">
             <span class="settings-label">ハーフタイム自動進行</span>
-            <span class="settings-desc">ONにすると前半45分終了時に一時停止せず自動で後半を開始します</span>
           </div>
           <div class="settings-control-col">
             <label class="settings-toggle-label settings-switch-label mono">
@@ -1636,20 +1639,23 @@
         <div class="settings-row">
           <div class="settings-label-col">
             <span class="settings-label">イベント演出</span>
-            <span class="settings-desc">選手獲得・昇格・優勝・試合終了時のフルスクリーン演出を表示します</span>
           </div>
           <div class="settings-control-col">
-            <select id="setting-cinematic-mode" class="settings-select mono">
+            <select id="setting-cinematic-mode" class="gm-prop-hidden-select" aria-hidden="true" tabindex="-1">
               <option value="all">すべて表示</option>
               <option value="major">重要イベントのみ</option>
               <option value="off">オフ</option>
             </select>
+            <div class="settings-seg-group" id="setting-cinematic-mode-seg" role="radiogroup" aria-label="イベント演出">
+              <button type="button" class="settings-seg-btn" data-cinematic-val="all">全て</button>
+              <button type="button" class="settings-seg-btn" data-cinematic-val="major">重要</button>
+              <button type="button" class="settings-seg-btn" data-cinematic-val="off">オフ</button>
+            </div>
           </div>
         </div>
         <div class="settings-row">
           <div class="settings-label-col">
             <span class="settings-label">記者会見イベント</span>
-            <span class="settings-desc">節目や大型移籍・試合後に記者会見での回答イベントを発生させます</span>
           </div>
           <div class="settings-control-col">
             <label class="settings-toggle-label settings-switch-label mono">
@@ -1662,7 +1668,6 @@
         <div class="settings-row">
           <div class="settings-label-col">
             <span class="settings-label">3Dスタジアム表示</span>
-            <span class="settings-desc">興行画面のスタジアム外観を360°回転できる3Dジオラマで表示します</span>
           </div>
           <div class="settings-control-col">
             <label class="settings-toggle-label settings-switch-label mono">
@@ -1672,10 +1677,12 @@
             </label>
           </div>
         </div>
+
+        <div class="settings-section-head">ガイド・メニュー</div>
         <div class="settings-row">
           <div class="settings-label-col">
             <span class="settings-label">クラブ経営用語</span>
-            <span class="settings-desc">信頼度・戦術浸透度・理事会評価の見方</span>
+            <span class="settings-desc">信頼度・戦術浸透度・理事会評価</span>
           </div>
           <div class="settings-control-col">
             <button type="button" class="btn btn-secondary btn-sm" id="btn-open-glossary-modal">開く</button>
@@ -1683,21 +1690,35 @@
         </div>
         <div class="settings-row settings-title-return-row">
           <div class="settings-label-col">
-            <span class="settings-label">メインメニュー</span>
-            <span class="settings-desc">現在の進行状況を自動保存してタイトル画面へ戻ります</span>
+            <span class="settings-label">タイトル画面</span>
+            <span class="settings-desc">自動保存して戻る</span>
           </div>
           <div class="settings-control-col">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-settings-return-title">タイトル画面へ戻る</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-settings-return-title">戻る</button>
             <button type="button" class="hidden" id="btn-return-title" aria-hidden="true" tabindex="-1"></button>
+          </div>
+        </div>
+
+        <div class="settings-section-head">データ</div>
+        <div class="settings-row">
+          <div class="settings-label-col">
+            <span class="settings-label">オートセーブ</span>
+          </div>
+          <div class="settings-control-col">
+            <label class="settings-toggle-label settings-switch-label mono">
+              <input type="checkbox" id="setting-autosave-enabled" class="settings-switch-input" checked>
+              <span class="settings-switch-text" id="setting-autosave-label">ON</span>
+              <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
+            </label>
           </div>
         </div>
         <div class="settings-row settings-danger-zone">
           <div class="settings-label-col">
-            <span class="settings-label">進行データ・殿堂記録の初期化</span>
-            <span class="settings-desc">保存されている進行データと通算実績を完全に消去します</span>
+            <span class="settings-label">全データ初期化</span>
+            <span class="settings-desc">進行データと殿堂記録を消去</span>
           </div>
           <div class="settings-control-col">
-            <button type="button" class="btn btn-danger btn-sm" id="btn-reset-all-data">全データ初期化</button>
+            <button type="button" class="btn btn-danger btn-sm" id="btn-reset-all-data">初期化</button>
           </div>
         </div>
       </div>
@@ -2296,17 +2317,21 @@
           </div>
           <div class="calendar-days-grid skip-cal-days-grid" id="skip-cal-days-grid"></div>
         </div>
-        <div class="skip-stop-options" role="group" aria-label="自動停止条件">
-          <span class="skip-stop-title">自動停止</span>
-          <label class="skip-stop-chip"><input type="checkbox" id="setting-skip-stop-offers" checked>オファー</label>
-          <label class="skip-stop-chip"><input type="checkbox" id="setting-skip-stop-injury" checked>主力負傷</label>
-          <label class="skip-stop-chip"><input type="checkbox" id="setting-skip-stop-board" checked>警告</label>
-          <label class="skip-stop-chip"><input type="checkbox" id="setting-skip-stop-deadline" checked>締切日</label>
+        <div class="skip-stop-section">
+          <div class="skip-stop-title">自動停止条件</div>
+          <div class="skip-stop-options" role="group" aria-label="自動停止条件">
+            <label class="skip-stop-chip"><input type="checkbox" id="setting-skip-stop-offers" checked><span>オファー</span></label>
+            <label class="skip-stop-chip"><input type="checkbox" id="setting-skip-stop-injury" checked><span>主力負傷</span></label>
+            <label class="skip-stop-chip"><input type="checkbox" id="setting-skip-stop-board" checked><span>警告</span></label>
+            <label class="skip-stop-chip"><input type="checkbox" id="setting-skip-stop-deadline" checked><span>締切日</span></label>
+          </div>
         </div>
-        <div class="skip-date-summary mono" id="skip-date-summary">スキップ先：未選択</div>
+        <div class="skip-date-summary-wrap">
+          <div class="skip-date-summary mono" id="skip-date-summary">翌日以降を指定</div>
+        </div>
       </div>
       <div class="modal-footer skip-date-modal-footer">
-        <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-skip-date">スキップ実行</button>
+        <button type="button" class="btn btn-primary skip-date-submit-btn" id="btn-confirm-skip-date" disabled>スキップ実行</button>
       </div>
     </div>
   </div>
