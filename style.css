@@ -38884,3 +38884,28 @@ body::-webkit-scrollbar,
     padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
+
+/* モバイル動作軽量化：常時固定バー・オーバーレイの高負荷 backdrop-filter を無効化 */
+@media (max-width: 768px) {
+  .status-header {
+    background: rgba(16, 19, 23, 0.97) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .tab-nav {
+    background: rgba(14, 17, 21, 0.98) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .modal-overlay,
+  #player-profile-modal-overlay,
+  .match-halftime-overlay,
+  .bench-sheet-backdrop {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .modal-overlay,
+  #player-profile-modal-overlay {
+    background-color: rgba(10, 12, 16, 0.80) !important;
+  }
+}

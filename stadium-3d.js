@@ -158,6 +158,7 @@ const Stadium3DViewer = (() => {
   let pointerLastY = 0;
   let dragLockedHorizontal = null;
   let lastFrameTs = 0;
+  let lastDragRenderTs = 0;
 
   function is3dEnabledBySettings() {
     if (typeof appSettings !== 'undefined' && appSettings && appSettings.stadium3dEnabled === false) {
@@ -459,7 +460,7 @@ const Stadium3DViewer = (() => {
   }
 
   function createNightSkyDome(THREE) {
-    const geo = new THREE.SphereGeometry(125, 32, 20);
+    const geo = new THREE.SphereGeometry(125, 20, 12);
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         uZenith: { value: new THREE.Color(0x050912) },
@@ -553,8 +554,8 @@ const Stadium3DViewer = (() => {
     keyDir.position.set(22, 34, 18);
     keyDir.castShadow = true;
     const isCompact = isCompactViewport();
-    // 投影範囲 d を絞って 1024px でもシャープな影を維持し、モバイルのOOM/強制リロードを防止
-    const shadowSize = isCompact ? (isMatch ? 1024 : 512) : 1024;
+    // モバイルは投影範囲 d を絞ったうえで 512px に抑え、GPUメモリとシェーダー負荷を大幅に削減
+    const shadowSize = isCompact ? 512 : 1024;
     keyDir.shadow.mapSize.width = shadowSize;
     keyDir.shadow.mapSize.height = shadowSize;
     keyDir.shadow.camera.near = 6;
@@ -566,7 +567,7 @@ const Stadium3DViewer = (() => {
     keyDir.shadow.camera.bottom = -d;
     keyDir.shadow.bias = -0.0005;
     if ('normalBias' in keyDir.shadow) keyDir.shadow.normalBias = 0.025;
-    if ('radius' in keyDir.shadow) keyDir.shadow.radius = isCompact ? 1.5 : 2.0;
+    if ('radius' in keyDir.shadow) keyDir.shadow.radius = isCompact ? 1.0 : 2.0;
     lightingGroup.add(keyDir);
 
     const rimDir = new THREE.DirectionalLight(0x5b8fd6, isMatch ? 0.68 : 0.62);
@@ -705,10 +706,11 @@ const Stadium3DViewer = (() => {
     const isMatchCrowd = zoneId.startsWith('match_');
     const scale = isMatchCrowd ? 0.56 : (isVip ? 1.12 : 1.0);
 
-    // 人のコマ（ポーン型）：胴体（テーパード円柱）＋頭部（球）
-    const bodyGeo = new THREE.CylinderGeometry(0.085 * scale, 0.145 * scale, 0.34 * scale, 8);
+    const isCompact = isCompactViewport();
+    // 人のコマ（ポーン型）：胴体（テーパード円柱）＋頭部（球）— モバイルは頂点分割を軽量化
+    const bodyGeo = new THREE.CylinderGeometry(0.085 * scale, 0.145 * scale, 0.34 * scale, isCompact ? 6 : 8);
     bodyGeo.translate(0, 0.17 * scale, 0);
-    const headGeo = new THREE.SphereGeometry(0.095 * scale, 8, 6);
+    const headGeo = new THREE.SphereGeometry(0.095 * scale, isCompact ? 6 : 8, isCompact ? 4 : 6);
     headGeo.translate(0, 0.41 * scale, 0);
 
     const bodyMat = new THREE.MeshStandardMaterial({
@@ -739,12 +741,13 @@ const Stadium3DViewer = (() => {
       : [0xe2e8f0, 0x94a3b8, 0x475569, 0x334155, 0xcbd5e1];
     const vipBodyColors = [0xfbbf24, 0xfde68a, 0xd97706, 0xe2e8f0, 0x1e293b];
 
-    // チームカラー応援フラッグ／マフラー（試合中のみ約21%の観客に混在）
+    // チームカラー応援フラッグ／マフラー（試合中のみ混在・モバイルは割合を控えめに）
     let flagMesh = null;
     const flagSlots = [];
+    const flagChance = isCompact ? 0.12 : 0.21;
     if (isMatchCrowd && count > 0) {
       for (let i = 0; i < count; i++) {
-        if (rng() < 0.21) {
+        if (rng() < flagChance) {
           flagSlots.push({
             slotIndex: i,
             phase: rng() * Math.PI * 2,
@@ -1385,11 +1388,13 @@ const Stadium3DViewer = (() => {
     const homeSlots = [];
     const awaySlots = [];
 
+    const isCompact = isCompactViewport();
     if (seatingMeshes.length > 0 && typeof THREE.Raycaster === 'function') {
       const rc = new THREE.Raycaster();
       const downDir = new THREE.Vector3(0, -1, 0);
       const originVec = new THREE.Vector3();
-      const step = 0.48;
+      // モバイルは配置間隔を広げてレイキャスト回数・観客インスタンス数を大幅削減
+      const step = isCompact ? 0.78 : 0.48;
       const castTopY = sTopY + 3.0;
       const exclMinX = pMinX - 0.30;
       const exclMaxX = pMaxX + 0.30;
@@ -1426,13 +1431,13 @@ const Stadium3DViewer = (() => {
     if (homeSlots.length === 0) {
       const yLow = pitchY + 0.30;
       const yHigh = Math.max(yLow + 0.85, sTopY - 0.12);
-      const rings = 7;
+      const rings = isCompact ? 5 : 7;
       for (let r = 0; r < rings; r++) {
         const rf = (r + 0.5) / rings;
         const rx = (pMaxX + 0.65) + ((sMaxX - 0.35) - (pMaxX + 0.65)) * rf;
         const rz = (pMaxZ + 0.65) + ((sMaxZ - 0.35) - (pMaxZ + 0.65)) * rf;
         const y = yLow + (yHigh - yLow) * rf + 0.12;
-        const segs = 68 + r * 8;
+        const segs = isCompact ? (42 + r * 6) : (68 + r * 8);
         for (let i = 0; i < segs; i++) {
           const ang = (i / segs) * Math.PI * 2;
           const x = Math.cos(ang) * rx;
@@ -3252,7 +3257,8 @@ const Stadium3DViewer = (() => {
     const len = dir.length();
     if (len < 0.8) return null;
 
-    const geo = new THREE.CylinderGeometry(topRadius, bottomRadius, len, 20, 1, true);
+    const segs = isCompactViewport() ? 10 : 12;
+    const geo = new THREE.CylinderGeometry(topRadius, bottomRadius, len, segs, 1, true);
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         uColor: { value: new THREE.Color(0xfff1cf) },
@@ -3372,27 +3378,31 @@ const Stadium3DViewer = (() => {
     const floodTex = ensureGlowTexture(THREE, 'flood');
     const streetTex = ensureGlowTexture(THREE, 'street');
 
-    // 1. ナイター投光器のライトビーム（光の筋）＋発光グレア（プレビューモード時）
+    // 1. ナイター投光器のライトビーム（光の筋）＋発光グレア
+    // モバイルの試合中はフィルレート負荷の大きい加算ライトビームを省略し動作を優先
+    const skipBeamsForMobileMatch = isCompactViewport() && activeMode === 'match';
     if (!isSeatMap && floodCenters.length > 0) {
       const isRingBased = Boolean(roofRingBox && !model.getObjectByName('WingPylonLamp_0') && !model.getObjectByName('Tower_1_1_HeadLamp'));
       floodCenters.forEach((origin, idx) => {
-        const aimOffset = new THREE.Vector3(
-          (origin.x > 0 ? -1 : 1) * 1.4,
-          0,
-          (origin.z > 0 ? -1 : 1) * 1.0
-        );
-        const beamTarget = pitchCenter.clone().add(aimOffset);
-        const beamMesh = createVolumetricBeamMesh(
-          THREE,
-          origin,
-          beamTarget,
-          isRingBased ? 0.55 : 0.72,
-          isRingBased ? 3.8 : 4.6,
-          isRingBased ? 0.11 : 0.145
-        );
-        if (beamMesh) {
-          fxGroup.add(beamMesh);
-          activeBeamCount++;
+        if (!skipBeamsForMobileMatch) {
+          const aimOffset = new THREE.Vector3(
+            (origin.x > 0 ? -1 : 1) * 1.4,
+            0,
+            (origin.z > 0 ? -1 : 1) * 1.0
+          );
+          const beamTarget = pitchCenter.clone().add(aimOffset);
+          const beamMesh = createVolumetricBeamMesh(
+            THREE,
+            origin,
+            beamTarget,
+            isRingBased ? 0.55 : 0.72,
+            isRingBased ? 3.8 : 4.6,
+            isRingBased ? 0.11 : 0.145
+          );
+          if (beamMesh) {
+            fxGroup.add(beamMesh);
+            activeBeamCount++;
+          }
         }
 
         if (floodTex) {
@@ -3881,10 +3891,11 @@ const Stadium3DViewer = (() => {
 
         // 金属ピラー（左右＋中央）
         const pillarGeo = new THREE.BoxGeometry(0.045, h, 0.045);
+        const pillarCast = !isCompactViewport();
         [-w * 0.47, 0, w * 0.47].forEach((px) => {
           const p = new THREE.Mesh(pillarGeo, frameMat);
           p.position.set(px, h * 0.5, backZ - ctr.z);
-          p.castShadow = true;
+          p.castShadow = pillarCast;
           dg.add(p);
         });
 
@@ -4295,7 +4306,8 @@ const Stadium3DViewer = (() => {
     }
 
     updateCameraTransform();
-    if (!animate._lastRenderTs || (ts - animate._lastRenderTs) >= 33) {
+    const minFrameGap = isCompactViewport() ? 40 : 33;
+    if (!animate._lastRenderTs || (ts - animate._lastRenderTs) >= minFrameGap) {
       animate._lastRenderTs = ts;
       renderer.render(scene, camera);
     }
@@ -4384,7 +4396,12 @@ const Stadium3DViewer = (() => {
         velTheta = -dx * 0.0055;
         camPhi = Math.max(0.52, Math.min(1.26, camPhi - dy * 0.004));
         updateCameraTransform();
-        if (renderer && scene && camera) renderer.render(scene, camera);
+        const nowTs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        const dragGap = isCompactViewport() ? 40 : 33;
+        if (renderer && scene && camera && (nowTs - lastDragRenderTs) >= dragGap) {
+          lastDragRenderTs = nowTs;
+          renderer.render(scene, camera);
+        }
       }
       pointerLastX = e.clientX;
       pointerLastY = e.clientY;
@@ -4497,13 +4514,18 @@ const Stadium3DViewer = (() => {
         }
 
         if (!renderer) {
+          const compact = isCompactViewport();
           try {
-            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+            renderer = new THREE.WebGLRenderer({
+              antialias: !compact,
+              alpha: false,
+              powerPreference: compact ? 'default' : 'high-performance'
+            });
           } catch (err) {
             stageEl.classList.remove('is-3d-active');
             return false;
           }
-          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+          renderer.setPixelRatio(compact ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.25));
           if ('outputEncoding' in renderer && THREE.sRGBEncoding !== undefined) {
             renderer.outputEncoding = THREE.sRGBEncoding;
           }
