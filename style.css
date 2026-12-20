@@ -38948,3 +38948,27 @@ body::-webkit-scrollbar,
     text-align: center;
   }
 }
+
+/* 3D観戦ズームHUD（3Dアクティブ時のみ表示） */
+.match-3d-zoom-hud {
+  display: none;
+  top: 8px;
+  right: 8px;
+  z-index: 6;
+  gap: 4px;
+}
+.match-2d-pitch.is-3d-active .match-3d-zoom-hud {
+  display: inline-flex;
+}
+.match-2d-pitch.is-3d-active .match-3d-mount canvas.stadium-3d-canvas {
+  touch-action: none;
+}
+.match-3d-zoom-hud .stadium-3d-hud-btn {
+  min-width: 28px;
+  height: 26px;
+  padding: 0 7px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  touch-action: manipulation;
+}
