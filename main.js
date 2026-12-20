@@ -18450,6 +18450,23 @@ function updateMarketSortHeaderIndicators(sortKey) {
   });
 }
 
+function updateMarketFilterToggleLabel() {
+  const toggleBtn = document.getElementById('btn-market-filter-toggle');
+  if (!toggleBtn) return;
+  const mf = (typeof gameState !== 'undefined' && gameState.marketFilter) ? gameState.marketFilter : {};
+  let activeCount = 0;
+  if (mf.category && mf.category !== 'ALL') activeCount++;
+  if ((mf.clubId && mf.clubId !== 'ALL') || (mf.club && mf.club !== 'ALL')) activeCount++;
+  if ((mf.position && mf.position !== 'ALL') || (mf.pos && mf.pos !== 'ALL')) activeCount++;
+  if (mf.ageRange && mf.ageRange !== 'ALL') activeCount++;
+  if (mf.nationality && mf.nationality !== 'ALL') activeCount++;
+  if (mf.statusFilter && mf.statusFilter !== 'ALL') activeCount++;
+  const sortKey = mf.sortKey || mf.sort || 'ovr-desc';
+  if (sortKey !== 'ovr-desc') activeCount++;
+  toggleBtn.textContent = activeCount > 0 ? `絞込 (${activeCount})` : '絞込';
+  toggleBtn.classList.toggle('has-active', activeCount > 0);
+}
+
 function renderMarket() {
   const playerClub = getPlayerClub();
   if (!playerClub) return;
@@ -18459,6 +18476,7 @@ function renderMarket() {
   if (!mf.category) mf.category = 'ALL';
   if (!mf.ageRange) mf.ageRange = 'ALL';
   if (!mf.statusFilter) mf.statusFilter = 'ALL';
+  updateMarketFilterToggleLabel();
   if (!mf.sortKey) mf.sortKey = mf.sort || 'ovr-desc';
 
   const d1Clubs = Array.isArray(gameState.clubs) ? gameState.clubs : [];
@@ -27003,9 +27021,22 @@ function initGame() {
   document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => {
     btn.addEventListener('click', () => {
       const tab = btn.dataset.tab;
-      if (tab) {
-        switchTab(tab);
+      if (!tab) return;
+      if (tab === gameState.activeTab) {
+        const scrollEl = typeof _getTabScrollEl === 'function' ? _getTabScrollEl(tab) : null;
+        if (scrollEl && typeof scrollEl.scrollTo === 'function') {
+          scrollEl.scrollTo({ top: 0, behavior: 'smooth' });
+        } else if (scrollEl) {
+          scrollEl.scrollTop = 0;
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        if (typeof tabScrollPositions === 'object' && tabScrollPositions) {
+          tabScrollPositions[tab] = 0;
+        }
+        return;
       }
+      switchTab(tab);
     });
   });
 
@@ -27625,7 +27656,15 @@ function initGame() {
   const marketFilterStatus = document.getElementById('market-filter-status');
   const marketFilterSort = document.getElementById('market-filter-sort');
   const marketFilterSearch = document.getElementById('market-filter-search');
+  const marketFilterBarEl = document.getElementById('market-filter-bar');
+  const btnMarketFilterToggle = document.getElementById('btn-market-filter-toggle');
   const btnMarketFilterReset = document.getElementById('btn-market-filter-reset');
+  if (btnMarketFilterToggle && marketFilterBarEl) {
+    btnMarketFilterToggle.addEventListener('click', () => {
+      const nextOpen = marketFilterBarEl.classList.toggle('is-open');
+      btnMarketFilterToggle.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+    });
+  }
 
   const resetMarketAndRender = () => {
     gameState.marketFilter.displayLimit = 120;
@@ -28005,10 +28044,14 @@ function initGame() {
       }
     });
   }
-  // モーダルは右上の「×」ボタン（#btn-close-profile-modal）または Esc キーのみで閉じる仕様を徹底（オーバーレイ背景クリックでの誤クローズを抑止）
   const profileModalOverlay = document.getElementById('player-profile-modal') || document.getElementById('player-profile-modal-overlay');
   if (profileModalOverlay) {
     profileModalOverlay.addEventListener('click', (e) => {
+      if (e.target === profileModalOverlay) {
+        closeProfileTraitPopover();
+        closePlayerProfileModal();
+        return;
+      }
       const traitBtn = e.target.closest('.profile-trait-tag[data-trait-name]');
       if (!traitBtn) {
         if (!e.target.closest('#profile-trait-popover')) {
@@ -28341,6 +28384,13 @@ function initGame() {
       }
       const recordsOverlay = document.getElementById('records-modal-overlay');
       const settingsOverlay = document.getElementById('settings-modal-overlay');
+      const saveSlotsOverlay = document.getElementById('save-slots-modal');
+      const commercialOverlay = document.getElementById('commercial-setup-modal');
+      const lineupPropOverlay = document.getElementById('gm-lineup-proposal-modal');
+      const gmJobOverlay = document.getElementById('gm-job-offer-modal');
+      const pressConfOverlay = document.getElementById('press-conference-modal');
+      const precheckOverlay = document.getElementById('match-precheck-modal');
+      const counterOverlay = document.getElementById('counter-offer-modal');
       const profileModalTop = document.getElementById('player-profile-modal') || document.getElementById('player-profile-modal-overlay');
       const skipConfirmModalTop = document.getElementById('skip-confirm-modal');
       const skipReportModalTop = document.getElementById('skip-report-modal');
@@ -28348,11 +28398,28 @@ function initGame() {
       const seasonAwardsModal = document.getElementById('season-awards-box');
       const seasonSummaryModal = document.getElementById('season-summary-box');
       const gmOverlay = document.getElementById('gm-modal-overlay');
-      if (recordsOverlay && !recordsOverlay.classList.contains('hidden')) {
+      if (saveSlotsOverlay && !saveSlotsOverlay.classList.contains('hidden')) {
+        if (typeof closeSaveSlotsModal === 'function') closeSaveSlotsModal();
+      } else if (recordsOverlay && !recordsOverlay.classList.contains('hidden')) {
         closeRecordsModal();
       } else if (settingsOverlay && !settingsOverlay.classList.contains('hidden')) {
         saveSettingsToStorage();
         closeSettingsModal();
+      } else if (commercialOverlay && !commercialOverlay.classList.contains('hidden')) {
+        if (typeof closeCommercialSetupModal === 'function') closeCommercialSetupModal();
+      } else if (lineupPropOverlay && !lineupPropOverlay.classList.contains('hidden')) {
+        if (typeof closeGmLineupProposalModal === 'function') closeGmLineupProposalModal();
+      } else if (gmJobOverlay && !gmJobOverlay.classList.contains('hidden')) {
+        if (typeof closeGmJobOfferModal === 'function') closeGmJobOfferModal();
+      } else if (pressConfOverlay && !pressConfOverlay.classList.contains('hidden')) {
+        const pcCloseBtn = document.getElementById('btn-close-press-conf');
+        if (pcCloseBtn && !pcCloseBtn.classList.contains('hidden') && !pcCloseBtn.disabled) {
+          pcCloseBtn.click();
+        }
+      } else if (precheckOverlay && !precheckOverlay.classList.contains('hidden')) {
+        if (typeof closeMatchPrecheckModal === 'function') closeMatchPrecheckModal(false);
+      } else if (counterOverlay && !counterOverlay.classList.contains('hidden')) {
+        if (typeof closeCounterOfferModal === 'function') closeCounterOfferModal();
       } else if (gameState.incomingTransferOffer) {
         closeIncomingOfferModal();
       } else if (gameState.negotiationSession) {
@@ -48461,6 +48528,11 @@ function openPressConferenceModal(scenario) {
     modal._boundPressHandlers = true;
     if (doneBtn) doneBtn.addEventListener('click', finishPressModal);
     if (closeTopEl) closeTopEl.addEventListener('click', finishPressModal);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal && closeTopEl && !closeTopEl.classList.contains('hidden') && !closeTopEl.disabled) {
+        finishPressModal();
+      }
+    });
   }
 
   if (optsEl) {

@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261221_0121">
+  <link rel="stylesheet" href="style.css?v=20261221_0135">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -828,8 +828,14 @@
           </div>
 
           <!-- 移籍市場フィルターバー -->
-          <div class="market-filter-bar">
-            <div class="filter-group">
+          <div class="market-filter-bar" id="market-filter-bar">
+            <div class="market-filter-top-row">
+              <input type="text" id="market-filter-search" class="market-search-input" placeholder="選手名・クラブ検索...">
+              <button type="button" id="btn-market-filter-toggle" class="btn btn-secondary btn-sm market-filter-toggle-btn" aria-expanded="false" aria-controls="market-filter-fields">絞込</button>
+              <button type="button" id="btn-market-filter-reset" class="btn btn-secondary btn-sm mono market-filter-reset-btn">リセット</button>
+            </div>
+            <div class="market-filter-fields" id="market-filter-fields">
+              <div class="filter-group">
               <label class="filter-label mono">リーグ</label>
               <select id="market-filter-category" class="market-select mono">
                 <option value="ALL">全カテゴリー</option>
@@ -947,13 +953,6 @@
                   <option value="shortlist-desc">獲得候補優先</option>
                 </optgroup>
               </select>
-            </div>
-
-            <div class="filter-group filter-search-wrap">
-              <label class="filter-label mono">検索</label>
-              <div class="filter-search-row">
-                <input type="text" id="market-filter-search" class="market-search-input" placeholder="選手名・クラブ検索...">
-                <button type="button" id="btn-market-filter-reset" class="btn btn-secondary btn-sm mono market-filter-reset-btn">リセット</button>
               </div>
             </div>
           </div>
@@ -2420,8 +2419,8 @@
   <script src="season_ops_patterns.js?v=20261216_0250"></script>
   <script src="competitions.js?v=20261221_0100"></script>
   <script src="sim-pitch-engine.js?v=20261219_2955"></script>
-<script src="match-engine.js?v=20261221_0015"></script>
-  <script src="storage.js?v=20261221_0030"></script>
+<script src="match-engine.js?v=20261221_0135"></script>
+  <script src="storage.js?v=20261221_0135"></script>
   <div id="cinematic-overlay" class="cinematic-overlay hidden" role="dialog" aria-modal="true" aria-live="polite"></div>
 
   <script src="audio.js?v=20261221_0110"></script>
@@ -2429,6 +2428,6 @@
   <script src="dialogue-loader.js?v=20261217_1545"></script>
   <script src="secretary-dialogue.js?v=20261221_0015"></script>
   <script src="stadium-3d.js?v=20261221_0005"></script>
-  <script src="main.js?v=20261221_0117"></script>
+  <script src="main.js?v=20261221_0135"></script>
 </body>
 </html>

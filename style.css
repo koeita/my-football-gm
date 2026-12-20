@@ -41367,3 +41367,73 @@ body::-webkit-scrollbar,
   image-rendering: pixelated;
   flex-shrink: 0;
 }
+
+/* 移籍市場フィルターバー：モバイル折りたたみ対応（PCは全展開） */
+.market-filter-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.market-filter-top-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.market-filter-top-row .market-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 32px;
+  box-sizing: border-box;
+}
+.market-filter-toggle-btn {
+  display: none;
+  flex-shrink: 0;
+  white-space: nowrap;
+  height: 32px;
+}
+.market-filter-top-row .market-filter-reset-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+  height: 32px;
+}
+.market-filter-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  width: 100%;
+}
+@media (max-width: 768px) {
+  .market-filter-bar {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+    padding: 6px 8px !important;
+  }
+  .market-filter-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 10px;
+  }
+  .market-filter-bar.is-open .market-filter-toggle-btn,
+  .market-filter-toggle-btn.has-active {
+    color: var(--accent-green);
+  }
+  .market-filter-fields {
+    display: none !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding-top: 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .market-filter-bar.is-open .market-filter-fields {
+    display: grid !important;
+  }
+  .market-filter-bar .filter-group:nth-child(4) {
+    grid-column: span 1 !important;
+  }
+}
