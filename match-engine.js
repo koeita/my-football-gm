@@ -3963,6 +3963,8 @@ function updateMatchMomentumBar(minute, curTimeSec = null) {
   const redIconSvg = buildMomentumRedCardIconSvg();
 
   const slots = barsEl.querySelectorAll('.momentum-slot');
+  let maxUpStack = 0;
+  let maxDownStack = 0;
   slots.forEach((slot) => {
     const idx = Number(slot.dataset.bucketIdx);
     const homeFill = slot.querySelector('.momentum-fill-home');
@@ -3972,21 +3974,27 @@ function updateMatchMomentumBar(minute, curTimeSec = null) {
 
     const upG = goalsUp[idx] || 0;
     const upR = redsUp[idx] || 0;
+    const upTotal = upG + upR;
+    if (upTotal > maxUpStack) maxUpStack = upTotal;
     const upSig = `${upG}|${upR}`;
     if (marksUp && marksUp.dataset.markSig !== upSig) {
       marksUp.dataset.markSig = upSig;
       marksUp.dataset.goalCount = String(upG);
-      marksUp.innerHTML = (upG > 0 ? goalIconSvg.repeat(Math.min(2, upG)) : '')
-        + (upR > 0 ? redIconSvg.repeat(Math.min(2, upR)) : '');
+      marksUp.classList.toggle('is-stacked', upTotal >= 3);
+      marksUp.innerHTML = (upG > 0 ? goalIconSvg.repeat(upG) : '')
+        + (upR > 0 ? redIconSvg.repeat(upR) : '');
     }
     const dnG = goalsDown[idx] || 0;
     const dnR = redsDown[idx] || 0;
+    const dnTotal = dnG + dnR;
+    if (dnTotal > maxDownStack) maxDownStack = dnTotal;
     const dnSig = `${dnG}|${dnR}`;
     if (marksDown && marksDown.dataset.markSig !== dnSig) {
       marksDown.dataset.markSig = dnSig;
       marksDown.dataset.goalCount = String(dnG);
-      marksDown.innerHTML = (dnG > 0 ? goalIconSvg.repeat(Math.min(2, dnG)) : '')
-        + (dnR > 0 ? redIconSvg.repeat(Math.min(2, dnR)) : '');
+      marksDown.classList.toggle('is-stacked', dnTotal >= 3);
+      marksDown.innerHTML = (dnG > 0 ? goalIconSvg.repeat(dnG) : '')
+        + (dnR > 0 ? redIconSvg.repeat(dnR) : '');
     }
 
     if (idx > activeIdx) {
@@ -4008,6 +4016,12 @@ function updateMatchMomentumBar(minute, curTimeSec = null) {
       if (awayFill) awayFill.style.height = `${pct}%`;
     }
   });
+  barsEl.classList.toggle('has-stacked-up', maxUpStack >= 3);
+  barsEl.classList.toggle('has-stacked-down', maxDownStack >= 3);
+  if (maxUpStack >= 3) barsEl.style.setProperty('--stack-up', String(maxUpStack));
+  else barsEl.style.removeProperty('--stack-up');
+  if (maxDownStack >= 3) barsEl.style.setProperty('--stack-down', String(maxDownStack));
+  else barsEl.style.removeProperty('--stack-down');
 }
 
 function buildSummaryMomentumHtml(md, homeTheme, awayTheme) {
@@ -4052,17 +4066,23 @@ function buildSummaryMomentumHtml(md, homeTheme, awayTheme) {
   const homeColor = (homeTheme && homeTheme.barColor) ? homeTheme.barColor : '#2ecc71';
   const awayColor = (awayTheme && awayTheme.barColor) ? awayTheme.barColor : '#38bdf8';
 
+  let maxUpStack = 0;
+  let maxDownStack = 0;
   const slotsHtml = buckets.map((rawVal, idx) => {
     const val = rawVal || 0;
     const pct = Math.max(20, Math.min(100, Math.abs(val)));
     const hPct = val >= 0 ? pct : 0;
     const aPct = val < 0 ? pct : 0;
-    const upIcons = (goalsUp[idx] > 0 ? goalIconSvg.repeat(Math.min(2, goalsUp[idx])) : '')
-      + (redsUp[idx] > 0 ? redIconSvg.repeat(Math.min(2, redsUp[idx])) : '');
-    const downIcons = (goalsDown[idx] > 0 ? goalIconSvg.repeat(Math.min(2, goalsDown[idx])) : '')
-      + (redsDown[idx] > 0 ? redIconSvg.repeat(Math.min(2, redsDown[idx])) : '');
-    const upSvg = upIcons ? `<span class="momentum-goal-marks up">${upIcons}</span>` : '';
-    const downSvg = downIcons ? `<span class="momentum-goal-marks down">${downIcons}</span>` : '';
+    const upTotal = (goalsUp[idx] || 0) + (redsUp[idx] || 0);
+    const dnTotal = (goalsDown[idx] || 0) + (redsDown[idx] || 0);
+    if (upTotal > maxUpStack) maxUpStack = upTotal;
+    if (dnTotal > maxDownStack) maxDownStack = dnTotal;
+    const upIcons = (goalsUp[idx] > 0 ? goalIconSvg.repeat(goalsUp[idx]) : '')
+      + (redsUp[idx] > 0 ? redIconSvg.repeat(redsUp[idx]) : '');
+    const downIcons = (goalsDown[idx] > 0 ? goalIconSvg.repeat(goalsDown[idx]) : '')
+      + (redsDown[idx] > 0 ? redIconSvg.repeat(redsDown[idx]) : '');
+    const upSvg = upIcons ? `<span class="momentum-goal-marks up${upTotal >= 3 ? ' is-stacked' : ''}">${upIcons}</span>` : '';
+    const downSvg = downIcons ? `<span class="momentum-goal-marks down${dnTotal >= 3 ? ' is-stacked' : ''}">${downIcons}</span>` : '';
     const divHtml = idx === 18 ? '<div class="momentum-et-divider" aria-hidden="true"></div>' : '';
     return `${divHtml}
       <div class="momentum-slot ${idx >= 18 ? 'is-extra-time' : ''}" data-bucket-idx="${idx}">
@@ -4076,10 +4096,15 @@ function buildSummaryMomentumHtml(md, homeTheme, awayTheme) {
   const axisHtml = slotCount > 18
     ? `<span>0'</span><span>HT</span><span>90'</span><span>ET</span>`
     : `<span>0'</span><span>HT</span><span>90'</span>`;
+  const stackCls = `${maxUpStack >= 3 ? ' has-stacked-up' : ''}${maxDownStack >= 3 ? ' has-stacked-down' : ''}`;
+  const stackStyleParts = [];
+  if (maxUpStack >= 3) stackStyleParts.push(`--stack-up:${maxUpStack}`);
+  if (maxDownStack >= 3) stackStyleParts.push(`--stack-down:${maxDownStack}`);
+  const stackStyleAttr = stackStyleParts.length > 0 ? ` style="${stackStyleParts.join(';')}"` : '';
 
   return `
     <div class="summary-momentum-body">
-      <div class="summary-momentum-bars ${slotCount > 18 ? 'has-extra-time' : ''}" id="summary-momentum-bars">${slotsHtml}</div>
+      <div class="summary-momentum-bars ${slotCount > 18 ? 'has-extra-time' : ''}${stackCls}" id="summary-momentum-bars"${stackStyleAttr}>${slotsHtml}</div>
       <div class="summary-momentum-axis mono">
         ${axisHtml}
       </div>
