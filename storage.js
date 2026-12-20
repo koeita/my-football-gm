@@ -2526,6 +2526,12 @@ function initMainMenuAndModals() {
   const btnCloseRecFooter = document.getElementById('btn-close-records-footer');
   if (btnCloseRec) btnCloseRec.addEventListener('click', closeRecordsModal);
   if (btnCloseRecFooter) btnCloseRecFooter.addEventListener('click', closeRecordsModal);
+  const recOverlayEl = document.getElementById('records-modal-overlay');
+  if (recOverlayEl) {
+    recOverlayEl.addEventListener('click', (e) => {
+      if (e.target === recOverlayEl) closeRecordsModal();
+    });
+  }
 
   // Settings modal controls
   const soundCheck = document.getElementById('setting-sound-enabled');
@@ -2718,6 +2724,15 @@ function initMainMenuAndModals() {
   const btnCloseSetFooter = document.getElementById('btn-close-settings-footer');
   if (btnCloseSet) btnCloseSet.addEventListener('click', () => { saveSettingsToStorage(); closeSettingsModal(); });
   if (btnCloseSetFooter) btnCloseSetFooter.addEventListener('click', () => { saveSettingsToStorage(); closeSettingsModal(); });
+  const setOverlayEl = document.getElementById('settings-modal-overlay');
+  if (setOverlayEl) {
+    setOverlayEl.addEventListener('click', (e) => {
+      if (e.target === setOverlayEl) {
+        saveSettingsToStorage();
+        closeSettingsModal();
+      }
+    });
+  }
 }
 
 /**

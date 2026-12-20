@@ -10610,6 +10610,11 @@ function openMatchPrecheckModal() {
   }
 
   // イベントバインド
+  if (modal) {
+    modal.onclick = (e) => {
+      if (e.target === modal) closeMatchPrecheckModal(false);
+    };
+  }
   const btnClose = document.getElementById('btn-close-precheck-modal');
   if (btnClose) {
     btnClose.onclick = () => closeMatchPrecheckModal(false);
