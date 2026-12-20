@@ -651,6 +651,8 @@ const CinematicOverlay = (() => {
           sponsorNames: Array.isArray(cfg.sponsorNames) ? cfg.sponsorNames : [],
           primaryColor: clubObj.primaryColor || '#2ecc71',
           secondaryColor: clubObj.secondaryColor || '#f8fafc',
+          kits: cfg.kits || null,
+          trophyPlayers: Array.isArray(cfg.trophyPlayers) ? cfg.trophyPlayers : null,
           stadiumLv: cfg.stadiumLv || 1,
           durationMs: dur
         }).then((ok) => {

@@ -6992,6 +6992,7 @@ function processSeasonEnd(isSkipped = false) {
       title: `${playerClub.name} リーグ制覇`,
       subtitle: `${gameState.season}年目シーズン 第1位`,
       club: playerClub,
+      ...(typeof buildTrophyLiftPayload === 'function' ? buildTrophyLiftPayload(playerClub) : {}),
       confetti: true,
       sfx: 'sfx_applause',
       durationMs: 4800

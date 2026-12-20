@@ -5042,6 +5042,67 @@ function resolvePlayer3dAppearance(player) {
   return { skinColor, hairColor, isBald };
 }
 
+/**
+ * トロフィーリフト3D演出用の実メンバー11人＆クラブユニフォーム情報を組み立てる
+ */
+function buildTrophyLiftPayload(club) {
+  if (!club) return {};
+  const kitSpec = (typeof resolveClubKit === 'function')
+    ? resolveClubKit(club)
+    : { home: { primary: club.primaryColor || '#2ecc71', secondary: club.secondaryColor || '#f8fafc', pattern: 'solid' } };
+  const h = (kitSpec && kitSpec.home) || {};
+  const homeKit = {
+    primary: h.primary || club.primaryColor || '#2ecc71',
+    secondary: h.secondary || club.secondaryColor || '#f8fafc',
+    accent: h.accent || h.secondary || club.secondaryColor || '#f8fafc',
+    pattern: h.pattern || 'solid',
+    sleeve: h.sleeve || null,
+    collar: h.collar || null
+  };
+  const gkCandidates = [
+    { primary: '#f1c40f', secondary: '#111827' },
+    { primary: '#00d2d3', secondary: '#111827' },
+    { primary: '#ff6b35', secondary: '#ffffff' },
+    { primary: '#a855f7', secondary: '#ffffff' },
+    { primary: '#10b981', secondary: '#ffffff' }
+  ];
+  const homeGk = (typeof isKitColorClash === 'function'
+    ? gkCandidates.find(c => !isKitColorClash(c.primary, homeKit.primary))
+    : gkCandidates[0]) || gkCandidates[0];
+
+  const starters = (typeof ensureClubStartersForMatch === 'function')
+    ? ensureClubStartersForMatch(club).slice(0, 11)
+    : (Array.isArray(club.players) ? club.players.slice(0, 11) : []);
+  const fDef = (typeof getClubFormationDef === 'function') ? getClubFormationDef(club) : null;
+  const slots = (fDef && Array.isArray(fDef.slots)) ? fDef.slots : [];
+  const captainId = (club.roles && club.roles.captainId) ? club.roles.captainId : null;
+
+  const trophyPlayers = starters.map((p, idx) => {
+    const app = resolvePlayer3dAppearance(p);
+    const slotPos = slots[idx] && slots[idx].pos;
+    const isGk = slotPos === 'GK' || Boolean(p && p.pos === 'GK');
+    return {
+      id: p && p.id,
+      number: (p && p.squadNumber != null) ? p.squadNumber : (idx + 1),
+      isGk,
+      isCaptain: Boolean(captainId && p && p.id === captainId),
+      skinColor: app.skinColor,
+      hairColor: app.hairColor,
+      isBald: Boolean(app.isBald)
+    };
+  });
+
+  if (trophyPlayers.length > 0 && !trophyPlayers.some(p => p.isCaptain)) {
+    const firstFieldIdx = trophyPlayers.findIndex(p => !p.isGk);
+    trophyPlayers[firstFieldIdx >= 0 ? firstFieldIdx : 0].isCaptain = true;
+  }
+
+  return {
+    kits: { home: homeKit, homeGk },
+    trophyPlayers
+  };
+}
+
 function _hlSeededRng(seedNum) {
   let s = Math.abs(Math.floor(seedNum || 1)) % 2147483647;
   if (s <= 0) s = 1337;
@@ -10174,6 +10235,7 @@ function transitionToMatchSummary(isQuickResult = false) {
         title: `${playerClubObj ? playerClubObj.name : ''} タイトル獲得`,
         subtitle: `${md.homeClub ? md.homeClub.name : ''} ${md.homeScore}-${md.awayScore} ${md.awayClub ? md.awayClub.name : ''}${trophyEtNote}${trophyPkNote}`,
         club: playerClubObj,
+        ...(buildTrophyLiftPayload(playerClubObj)),
         confetti: true,
         sfx: 'sfx_applause',
         durationMs: 4800
