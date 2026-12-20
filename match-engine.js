@@ -9753,14 +9753,17 @@ function closeMatchEventModal() {
 function closeMatchPrecheckModal(preserveScene = false) {
   const modal = document.getElementById('match-precheck-modal');
   if (modal) modal.classList.add('hidden');
-  if (typeof setBodyModalLock === 'function') {
-    setBodyModalLock(false);
-  } else {
-    document.documentElement.classList.remove('modal-open', 'modal-locked');
-    document.body.classList.remove('modal-open', 'modal-locked');
-  }
   if (!preserveScene && typeof SoundEngine !== 'undefined' && SoundEngine) {
     SoundEngine.setScene('office');
+  }
+  const hasOtherOpenOverlay = typeof isAnyBlockingOverlayOpen === 'function' ? isAnyBlockingOverlayOpen() : false;
+  if (!hasOtherOpenOverlay) {
+    if (typeof setBodyModalLock === 'function') {
+      setBodyModalLock(false);
+    } else {
+      document.documentElement.classList.remove('modal-open', 'modal-locked');
+      document.body.classList.remove('modal-open', 'modal-locked');
+    }
   }
 }
 
@@ -10011,6 +10014,9 @@ function openMatchPrecheckModal() {
     btnStartMatch.onclick = () => {
       if (blockKickoffByInjury) {
         if (typeof showToast === 'function') showToast('負傷中の先発選手がいるためキックオフできません。', 'warning');
+        return;
+      }
+      if (typeof blockIfPreseasonCommercialOrSponsorRequired === 'function' && blockIfPreseasonCommercialOrSponsorRequired({ forceCheck: true })) {
         return;
       }
       if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.playSfx === 'function') {
