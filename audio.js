@@ -1237,7 +1237,7 @@ const SoundEngine = (() => {
 
   function isTabSwitchControl(btn) {
     if (!btn || !btn.matches) return false;
-    return btn.matches('.tab-btn, .roster-subtab-btn, .commercial-subtab-btn, .profile-tab-btn, .settlement-tab-btn, .office-comm-tab, .gm-prop-mode-tab, .summary-subnav-btn');
+    return btn.matches('.tab-btn, .roster-subtab-btn, .commercial-subtab-btn, .profile-tab-btn, .settlement-tab-btn, .office-comm-tab, .gm-prop-mode-tab, .summary-subnav-btn, .finance-inner-tab-btn');
   }
 
   function shouldSkipAutoUiSfx(btn) {

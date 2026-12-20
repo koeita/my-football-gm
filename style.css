@@ -30825,13 +30825,7 @@ button.hof-record-name {
 .finance-range-slider::-webkit-slider-runnable-track {
   height: 8px;
   border-radius: 4px;
-  background: linear-gradient(
-    90deg,
-    #2ecc71 0%,
-    #2ecc71 var(--slider-pct, 50%),
-    #475569 var(--slider-pct, 50%),
-    #475569 100%
-  );
+  background: #475569;
 }
 
 .finance-range-slider::-webkit-slider-thumb {
@@ -30841,7 +30835,7 @@ button.hof-record-name {
   height: 22px;
   margin-top: -7px;
   border-radius: 50%;
-  background: #2ecc71;
+  background: #f0f3f6;
   border: 2px solid #1a1d20;
   cursor: pointer;
 }
@@ -30849,20 +30843,14 @@ button.hof-record-name {
 .finance-range-slider::-moz-range-track {
   height: 8px;
   border-radius: 4px;
-  background: linear-gradient(
-    90deg,
-    #2ecc71 0%,
-    #2ecc71 var(--slider-pct, 50%),
-    #475569 var(--slider-pct, 50%),
-    #475569 100%
-  );
+  background: #475569;
 }
 
 .finance-range-slider::-moz-range-thumb {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: #2ecc71;
+  background: #f0f3f6;
   border: 2px solid #1a1d20;
   cursor: pointer;
 }
@@ -40892,6 +40880,81 @@ body::-webkit-scrollbar,
   }
   .goal-ticker-sub {
     font-size: 10px;
+  }
+}
+
+/* 財務・予算タブ：最小限サマリー（週給残枠 / 移籍予算 / 総資金） */
+.finance-hero-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 6px 0 4px;
+}
+.finance-hero-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.finance-hero-col.is-transfer {
+  align-items: flex-end;
+  text-align: right;
+}
+.finance-hero-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.finance-hero-val {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.finance-hero-delta {
+  min-height: 15px;
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.finance-hero-delta.is-empty {
+  visibility: hidden;
+}
+.finance-total-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  margin-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.finance-total-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.finance-total-val {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.finance-slider-bounds {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.finance-slider-bounds span {
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .finance-hero-val {
+    font-size: 19px;
   }
 }
 

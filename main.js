@@ -19906,43 +19906,18 @@ function renderFinanceBudgetPanel() {
     boardPsrPanel.classList.toggle('hidden', fTab !== 'overview');
   }
 
-  const remPayrollWeeks = Math.max(0, 52 - (gameState.paidPayrollWeeks || 0));
-  const transferRatioPct = summary.initialTransferBudget > 0
-    ? Math.max(0, Math.min(100, Math.round((summary.transferBudget / summary.initialTransferBudget) * 100)))
-    : (summary.transferBudget > 0 ? 100 : 0);
-  const wageUsageBarPct = Math.max(0, Math.min(100, summary.wageUsagePct));
-  const wageRemSign = summary.remainingWageWeekly >= 0 ? '+' : '';
-  const retentionPct = Math.round((summary.retentionRate || 0.75) * 100);
-
-  const fundsCls = summary.funds < 0 ? 'text-danger' : 'accent-gold';
+  const fundsCls = summary.funds < 0 ? 'text-danger' : 'text-main';
   const transferCls = summary.transferBudget <= 0 ? 'text-danger' : 'accent-green';
   const wageRemCls = summary.remainingWageWeekly < 0 ? 'text-danger' : (summary.remainingWageWeekly < 15 ? 'accent-gold' : 'accent-green');
-  const safeCls = summary.safeBudget < 0 ? 'text-danger' : 'text-muted';
 
-  // 予算配分スライダー計算（極端な0振りを防ぐプリセット比率: 移籍重視75% / バランス55% / 給与重視30%）
+  // 予算配分スライダー計算
   const step = summary.stepTransfer || 52;
   const pool = Math.max(0, summary.maxTransferBudget - summary.minTransferBudget);
-  const snapToPoolRatio = (ratio) => {
-    if (!summary.canReallocate || pool <= 0) return summary.transferBudget;
-    const raw = summary.minTransferBudget + pool * ratio;
-    const stepDiff = Math.round((raw - summary.transferBudget) / step);
-    return Math.max(summary.minTransferBudget, Math.min(summary.maxTransferBudget, summary.transferBudget + stepDiff * step));
-  };
-  const presetTransferTarget = snapToPoolRatio(0.75);
-  const presetBalancedTarget = snapToPoolRatio(0.55);
-  const presetWageTarget = snapToPoolRatio(0.30);
-
-  const calcPoolSharePct = (tVal) => {
-    if (pool <= 0) return 50;
-    return Math.max(0, Math.min(100, Math.round(((tVal - summary.minTransferBudget) / pool) * 100)));
-  };
   const calcSliderTrackPct = (tVal) => {
     if (pool <= 0) return 50;
     const pct = ((tVal - summary.minTransferBudget) / pool) * 100;
     return Math.max(0, Math.min(100, Number(pct.toFixed(1))));
   };
-  const initTSharePct = calcPoolSharePct(summary.transferBudget);
-  const initWSharePct = 100 - initTSharePct;
   const initSliderPct = calcSliderTrackPct(summary.transferBudget);
 
   // 給与内訳（選手 / 監督 / 指導陣）
@@ -19999,48 +19974,43 @@ function renderFinanceBudgetPanel() {
   const reports = Array.isArray(gameState.monthlyReports) ? gameState.monthlyReports.slice(0, 6) : [];
 
   let activeBodyHtml = '';
+  const wageRemSign = summary.remainingWageWeekly >= 0 ? '+' : '';
   if (fTab === 'overview') {
     activeBodyHtml = `
       <section class="finance-section">
-        <div class="finance-section-head">
-          <h3 class="finance-section-title">予算配分調整</h3>
-          <span class="finance-section-note mono">${getCurrencySymbol()}52k ＝ ${getCurrencySymbol()}1k/週</span>
+        <div class="finance-hero-pair">
+          <div class="finance-hero-col is-wage">
+            <span class="finance-hero-label">週給残枠</span>
+            <span class="finance-hero-val mono ${wageRemCls}" id="finance-preview-wage-rem">${wageRemSign}${formatWage(summary.remainingWageWeekly)}</span>
+            <span class="finance-delta-text finance-hero-delta mono is-empty" id="finance-delta-wage"></span>
+          </div>
+          <div class="finance-hero-col is-transfer">
+            <span class="finance-hero-label">移籍予算</span>
+            <span class="finance-hero-val mono ${transferCls}" id="finance-preview-transfer">${formatMoney(summary.transferBudget)}</span>
+            <span class="finance-delta-text finance-hero-delta mono is-empty" id="finance-delta-transfer"></span>
+          </div>
         </div>
-
-        <div class="finance-rebalance-grid finance-rebalance-stack">
-          <div class="finance-ratio-meta mono">
-            <span>移籍枠 <strong id="finance-share-transfer">${initTSharePct}%</strong></span>
-            <span class="text-muted">給与枠 <strong id="finance-share-wage">${initWSharePct}%</strong></span>
+        <div class="finance-rebalance-slider-box">
+          <input
+            type="range"
+            id="finance-budget-slider"
+            class="finance-range-slider"
+            style="--slider-pct:${initSliderPct}%"
+            min="${summary.minTransferBudget}"
+            max="${summary.maxTransferBudget}"
+            step="${step}"
+            value="${summary.transferBudget}"
+            aria-label="週給予算と移籍予算の配分スライダー"
+            ${summary.canReallocate ? '' : 'disabled'}
+          >
+          <div class="finance-slider-bounds">
+            <span>← 給与を増やす</span>
+            <span>移籍を増やす →</span>
           </div>
-
-          <div class="finance-rebalance-slider-box">
-            <input
-              type="range"
-              id="finance-budget-slider"
-              class="finance-range-slider"
-              style="--slider-pct:${initSliderPct}%"
-              min="${summary.minTransferBudget}"
-              max="${summary.maxTransferBudget}"
-              step="${step}"
-              value="${summary.transferBudget}"
-              ${summary.canReallocate ? '' : 'disabled'}
-            >
-            <div class="finance-slider-bounds mono">
-              <span>下限 ${formatMoney(summary.minTransferBudget)}</span>
-              <span>上限 ${formatMoney(summary.maxTransferBudget)}</span>
-            </div>
-          </div>
-
-          <div class="finance-preset-row finance-preset-grid">
-            <button type="button" class="btn btn-secondary btn-xs" data-budget-preset="${presetTransferTarget}" ${summary.canReallocate ? '' : 'disabled'}>移籍重視</button>
-            <button type="button" class="btn btn-secondary btn-xs" data-budget-preset="${presetBalancedTarget}" ${summary.canReallocate ? '' : 'disabled'}>バランス</button>
-            <button type="button" class="btn btn-secondary btn-xs" data-budget-preset="${presetWageTarget}" ${summary.canReallocate ? '' : 'disabled'}>給与重視</button>
-          </div>
-
-          <div class="finance-apply-row">
-            <button type="button" class="btn btn-secondary btn-xs" id="btn-reset-budget-reallocation" disabled>元に戻す</button>
-            <button type="button" class="btn btn-primary btn-xs" id="btn-apply-budget-reallocation" disabled>配分を確定</button>
-          </div>
+        </div>
+        <div class="finance-apply-row">
+          <button type="button" class="btn btn-secondary btn-xs" id="btn-reset-budget-reallocation" disabled>元に戻す</button>
+          <button type="button" class="btn btn-primary btn-xs" id="btn-apply-budget-reallocation" disabled>確定</button>
         </div>
       </section>
     `;
@@ -20230,6 +20200,10 @@ function renderFinanceBudgetPanel() {
         </div>
         <div class="finance-flat-list">
           <div class="finance-flat-row">
+            <span class="finance-row-label">週給枠（使用 / 上限）</span>
+            <span class="finance-row-val mono">${formatWage(summary.weeklyPayroll).replace('/週', '')} / ${formatWage(summary.wageBudgetWeekly)} · ${summary.wageUsagePct}%</span>
+          </div>
+          <div class="finance-flat-row">
             <span class="finance-row-label"><i class="finance-dot seg-players"></i>選手週給（${activePlayers.length}名）</span>
             <span class="finance-row-val mono">${formatWage(playerWeekly)} · ${pSharePct}%</span>
           </div>
@@ -20276,31 +20250,10 @@ function renderFinanceBudgetPanel() {
 
   root.innerHTML = `
     <div class="finance-dash-wrap">
-      <!-- 1. 3指標サマリーストリップ -->
-      <div class="finance-summary-strip">
-        <div class="finance-kpi-cell is-funds">
-          <span class="finance-kpi-label">クラブ総資金</span>
-          <span class="finance-kpi-val mono ${fundsCls}">${formatMoney(summary.funds)}</span>
-          <span class="finance-kpi-sub mono ${safeCls}">運転余力 ${formatMoney(summary.safeBudget)} · 残${remPayrollWeeks}/52週</span>
-        </div>
-        <div class="finance-kpi-cell">
-          <span class="finance-kpi-label">移籍予算</span>
-          <div class="finance-kpi-val-row">
-            <span class="finance-kpi-val mono ${transferCls}" id="finance-preview-transfer">${formatMoney(summary.transferBudget)}</span>
-            <span class="finance-delta-text mono hidden" id="finance-delta-transfer"></span>
-          </div>
-          <div class="finance-bar-track"><span class="finance-bar-fill is-green" style="width:${transferRatioPct}%"></span></div>
-          <span class="finance-kpi-sub mono">売却還元 ${retentionPct}%（${escapeCommHtml(summary.retentionLabel)}）</span>
-        </div>
-        <div class="finance-kpi-cell">
-          <span class="finance-kpi-label">給与残枠（週給）</span>
-          <div class="finance-kpi-val-row">
-            <span class="finance-kpi-val mono ${wageRemCls}" id="finance-preview-wage-rem">${wageRemSign}${formatWage(summary.remainingWageWeekly)}</span>
-            <span class="finance-delta-text mono hidden" id="finance-delta-wage"></span>
-          </div>
-          <div class="finance-bar-track"><span class="finance-bar-fill ${summary.remainingWageWeekly < 0 ? 'is-danger' : 'is-green'}" style="width:${wageUsageBarPct}%"></span></div>
-          <span class="finance-kpi-sub mono">使用 ${formatWage(summary.weeklyPayroll).replace('/週', '')} / <span id="finance-preview-wage">${formatWage(summary.wageBudgetWeekly)}</span>（${summary.wageUsagePct}%）</span>
-        </div>
+      <!-- 1. 総資金 -->
+      <div class="finance-total-row">
+        <span class="finance-total-label">総資金</span>
+        <span class="finance-total-val mono ${fundsCls}">${formatMoney(summary.funds)}</span>
       </div>
 
       <!-- 2. 財務内セクション切替タブ -->
@@ -20324,17 +20277,14 @@ function renderFinanceBudgetPanel() {
     });
   });
 
-  // スライダー・プリセット・リセット・確定イベント
+  // スライダー・リセット・確定イベント
   const sliderEl = document.getElementById('finance-budget-slider');
   const applyBtn = document.getElementById('btn-apply-budget-reallocation');
   const resetBtn = document.getElementById('btn-reset-budget-reallocation');
   const prevTransferEl = document.getElementById('finance-preview-transfer');
-  const prevWageEl = document.getElementById('finance-preview-wage');
   const prevWageRemEl = document.getElementById('finance-preview-wage-rem');
   const deltaTransferEl = document.getElementById('finance-delta-transfer');
   const deltaWageEl = document.getElementById('finance-delta-wage');
-  const shareTransferEl = document.getElementById('finance-share-transfer');
-  const shareWageEl = document.getElementById('finance-share-wage');
 
   const updatePreview = (rawVal) => {
     const clamped = Math.max(summary.minTransferBudget, Math.min(summary.maxTransferBudget, Number(rawVal) || 0));
@@ -20345,39 +20295,37 @@ function renderFinanceBudgetPanel() {
     const remSignNext = nextRem >= 0 ? '+' : '';
     const dTransfer = nextTransfer - summary.transferBudget;
     const dWage = nextWage - summary.wageBudgetWeekly;
-    const nextTShare = calcPoolSharePct(nextTransfer);
-    const nextWShare = 100 - nextTShare;
     const nextSliderPct = calcSliderTrackPct(nextTransfer);
 
-    if (prevTransferEl) prevTransferEl.textContent = formatMoney(nextTransfer);
-    if (prevWageEl) prevWageEl.textContent = formatWage(nextWage);
+    if (prevTransferEl) {
+      prevTransferEl.textContent = formatMoney(nextTransfer);
+      prevTransferEl.className = `finance-hero-val mono ${nextTransfer <= 0 ? 'text-danger' : 'accent-green'}`;
+    }
     if (prevWageRemEl) {
       prevWageRemEl.textContent = `${remSignNext}${formatWage(nextRem)}`;
-      prevWageRemEl.className = `finance-kpi-val mono ${nextRem < 0 ? 'text-danger' : (nextRem < 15 ? 'accent-gold' : 'accent-green')}`;
+      prevWageRemEl.className = `finance-hero-val mono ${nextRem < 0 ? 'text-danger' : (nextRem < 15 ? 'accent-gold' : 'accent-green')}`;
     }
     if (deltaTransferEl) {
+      deltaTransferEl.classList.remove('is-empty', 'is-pos', 'is-neg');
       if (dTransfer === 0) {
-        deltaTransferEl.classList.add('hidden');
+        deltaTransferEl.classList.add('is-empty');
         deltaTransferEl.textContent = '';
       } else {
-        deltaTransferEl.classList.remove('hidden', 'is-pos', 'is-neg');
         deltaTransferEl.classList.add(dTransfer > 0 ? 'is-pos' : 'is-neg');
         deltaTransferEl.textContent = `${dTransfer > 0 ? '+' : ''}${formatMoney(dTransfer)}`;
       }
     }
     if (deltaWageEl) {
+      deltaWageEl.classList.remove('is-empty', 'is-pos', 'is-neg');
       if (dWage === 0) {
-        deltaWageEl.classList.add('hidden');
+        deltaWageEl.classList.add('is-empty');
         deltaWageEl.textContent = '';
       } else {
-        deltaWageEl.classList.remove('hidden', 'is-pos', 'is-neg');
         deltaWageEl.classList.add(dWage > 0 ? 'is-pos' : 'is-neg');
-        deltaWageEl.textContent = `${dWage > 0 ? '+' : ''}${getCurrencySymbol()}${dWage}k`;
+        deltaWageEl.textContent = `${dWage > 0 ? '+' : ''}${getCurrencySymbol()}${dWage}k/週`;
       }
     }
     if (sliderEl) sliderEl.style.setProperty('--slider-pct', `${nextSliderPct}%`);
-    if (shareTransferEl) shareTransferEl.textContent = `${nextTShare}%`;
-    if (shareWageEl) shareWageEl.textContent = `${nextWShare}%`;
 
     const hasChange = stepDiff !== 0 && summary.canReallocate;
     if (applyBtn) applyBtn.disabled = !hasChange;
@@ -20440,13 +20388,6 @@ function renderFinanceBudgetPanel() {
     sliderEl.addEventListener('input', (e) => updatePreview(e.target.value));
     sliderEl.addEventListener('change', (e) => updatePreview(e.target.value));
   }
-  root.querySelectorAll('[data-budget-preset]').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      if (!sliderEl || sliderEl.disabled) return;
-      sliderEl.value = e.currentTarget.dataset.budgetPreset;
-      updatePreview(sliderEl.value);
-    });
-  });
   if (resetBtn && sliderEl) {
     resetBtn.addEventListener('click', () => {
       sliderEl.value = summary.transferBudget;
