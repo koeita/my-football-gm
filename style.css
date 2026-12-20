@@ -19200,6 +19200,28 @@ body {
   bottom: -11px;
 }
 
+.momentum-goal-marks.up.is-stacked {
+  top: auto;
+  bottom: calc(100% + 2px);
+  flex-direction: column-reverse;
+}
+
+.momentum-goal-marks.down.is-stacked {
+  bottom: auto;
+  top: calc(100% + 2px);
+  flex-direction: column;
+}
+
+.match-momentum-bars.has-stacked-up,
+.summary-momentum-bars.has-stacked-up {
+  margin-top: calc(var(--stack-up, 3) * 10.5px + 4px);
+}
+
+.match-momentum-bars.has-stacked-down,
+.summary-momentum-bars.has-stacked-down {
+  margin-bottom: calc(var(--stack-down, 3) * 10.5px + 4px);
+}
+
 .momentum-goal-svg {
   width: 9.5px;
   height: 9.5px;
