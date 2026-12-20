@@ -33145,53 +33145,174 @@ button.hof-record-name {
 }
 
 /* ==========================================
-   GM選手起用提案モーダル（DESIGN.md フラット仕様）
+   GM選手起用・戦術提案モーダル（DESIGN.md フラット仕様）
    ========================================== */
 #gm-lineup-proposal-modal .gm-prop-modal-card {
-  max-width: 440px;
+  max-width: 480px;
+  width: min(480px, 94vw);
   display: flex;
   flex-direction: column;
-  height: min(560px, 85vh) !important;
+  height: min(680px, 88vh) !important;
+  max-height: 88vh !important;
+  overflow: hidden;
+  background: #1a1d20;
 }
 
-#gm-lineup-proposal-modal .info-popup-header {
+#gm-lineup-proposal-modal .gm-prop-header {
+  flex-shrink: 0;
+  padding: 12px 16px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.gm-prop-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.gm-prop-quota-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.gm-prop-quota-bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.gm-prop-quota-bar {
+  width: 12px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.gm-prop-quota-bar.is-filled {
+  background: var(--accent-green);
+}
+
+/* 監督コンテキスト帯 */
+.gm-prop-manager-strip {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 16px;
+  background: #161a1e;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.gm-prop-mgr-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.gm-prop-mgr-avatar {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.gm-prop-mgr-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.gm-prop-mgr-name-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+
+.gm-prop-mgr-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gm-prop-mgr-trust {
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.gm-prop-mgr-pref {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gm-prop-mgr-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
   flex-shrink: 0;
 }
 
-.gm-prop-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  padding: 4px 14px 12px;
+.gm-prop-form-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
 }
 
-@media (max-width: 768px) {
-  #gm-lineup-proposal-modal .gm-prop-modal-card {
-    height: min(580px, calc(100dvh - max(var(--safe-top), 44px))) !important;
-  }
+.gm-prop-res-W { color: var(--accent-green); }
+.gm-prop-res-D { color: var(--text-muted); }
+.gm-prop-res-L { color: var(--danger-red); }
+
+.gm-prop-mgr-right-label {
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 
+/* タブ（固定） */
 .gm-prop-mode-tabs {
+  flex-shrink: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: #1a1d20;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  margin-bottom: 4px;
+  padding: 0 12px;
 }
 
 .gm-prop-mode-tab {
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
-  padding: 8px 6px;
+  padding: 10px 6px 9px;
   font-size: 12.5px;
   font-weight: 700;
   color: var(--text-muted);
   cursor: pointer;
   white-space: nowrap;
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition: color 0.15s ease, border-color 0.15s ease;
 }
 
@@ -33200,105 +33321,377 @@ button.hof-record-name {
   border-bottom-color: var(--accent-green);
 }
 
-.gm-prop-form-list {
+/* スクロール本体 */
+#gm-lineup-proposal-modal .gm-prop-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 12px 16px 14px;
+  max-height: none;
+}
+
+@media (max-width: 768px) {
+  #gm-lineup-proposal-modal .gm-prop-modal-card {
+    height: min(760px, calc(100dvh - max(var(--safe-top), 44px))) !important;
+    max-height: calc(100dvh - max(var(--safe-top), 44px)) !important;
+  }
+}
+
+.gm-prop-panel {
   display: flex;
   flex-direction: column;
 }
 
-.gm-prop-form-row {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 8px 0;
+.gm-prop-panel.hidden {
+  display: none !important;
+}
+
+.gm-prop-hidden-select {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.gm-prop-section-head {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.05em;
+  padding: 12px 0 4px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.gm-prop-field-label {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--text-muted);
-  letter-spacing: 0.03em;
-}
-
-.gm-prop-select {
-  width: 100%;
-  min-width: 0;
-  height: 36px;
-  padding: 0 10px;
-  background: #161a1e;
-  color: var(--text-main);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: var(--radius-sm);
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-.gm-prop-select:focus {
-  outline: none;
-  border-color: var(--border-focus);
-}
-
-.gm-prop-stance-row {
+/* OUT / IN 対比スロット */
+.gm-prop-swap-hero {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr);
+  align-items: stretch;
   gap: 6px;
 }
 
-.gm-prop-stance-btn {
+.gm-prop-swap-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px 8px;
   min-width: 0;
-  padding: 7px 6px;
-  background: transparent;
-  color: var(--text-muted);
-  border: none;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  border-left: 3px solid transparent;
-  font-size: 11.5px;
-  font-weight: 700;
+  background: #161a1e;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-left: 3px solid rgba(255, 255, 255, 0.22);
+  border-radius: var(--radius-sm);
   text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   cursor: pointer;
+  color: var(--text-main);
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
 }
 
-.gm-prop-stance-btn.is-active {
-  color: var(--text-main);
-  background: rgba(46, 204, 113, 0.08);
+.gm-prop-swap-card.is-out {
+  border-left-color: rgba(231, 76, 60, 0.72);
+}
+
+.gm-prop-swap-card.is-in {
   border-left-color: var(--accent-green);
 }
 
-.gm-prop-compare-box {
-  display: flex;
-  flex-direction: column;
-  min-height: 128px;
+.gm-prop-swap-card.is-picker-open {
+  background: #22272e;
+  border-color: rgba(46, 204, 113, 0.45);
 }
 
-.gm-prop-compare-row {
+.gm-prop-swap-card:hover {
+  background: #1e2228;
+}
+
+.gm-prop-swap-role {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.gm-prop-swap-card.is-out .gm-prop-swap-role {
+  color: #f87171;
+}
+
+.gm-prop-swap-card.is-in .gm-prop-swap-role {
+  color: var(--accent-green);
+}
+
+.gm-prop-swap-main {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.gm-prop-player-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.gm-prop-player-avatar {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.gm-prop-player-id {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.gm-prop-player-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gm-prop-player-sub {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.gm-prop-player-metrics {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.gm-prop-swap-change {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  padding-top: 4px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.gm-prop-swap-card.is-picker-open .gm-prop-swap-change {
+  color: var(--accent-green);
+}
+
+.gm-prop-swap-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+/* 展開式フラット候補ピッカー */
+.gm-prop-picker-drawer {
+  margin-top: 8px;
+  background: #161a1e;
+  border-top: 2px solid var(--accent-green);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.gm-prop-picker-drawer.hidden {
+  display: none !important;
+}
+
+.gm-prop-picker-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  padding: 7px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.gm-prop-picker-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.gm-prop-picker-close {
+  background: transparent;
+  border: none;
+  color: var(--accent-green);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+.gm-prop-picker-list {
+  max-height: 224px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.gm-prop-picker-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
   gap: 8px;
-  padding: 7px 0;
+  padding: 7px 10px 7px 8px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-left: 3px solid transparent;
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gm-prop-picker-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.gm-prop-picker-row.is-selected {
+  background: rgba(46, 204, 113, 0.09);
+  border-left-color: var(--accent-green);
+}
+
+.gm-prop-picker-row.is-unfit {
+  opacity: 0.56;
+}
+
+.gm-prop-picker-avatar {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.gm-prop-picker-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.gm-prop-picker-name-line {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+
+.gm-prop-picker-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gm-prop-picker-sub {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.gm-prop-picker-ovr {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.gm-prop-picker-ovr-num {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.gm-prop-picker-fit {
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 比較フラットリスト */
+.gm-prop-compare-box {
+  display: flex;
+  flex-direction: column;
+}
+
+.gm-prop-compare-row {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 8px;
+  padding: 6.5px 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   font-size: 12px;
 }
 
+.gm-prop-compare-row.no-delta {
+  grid-template-columns: 74px minmax(0, 1fr);
+}
+
 .gm-prop-compare-label {
-  flex: 0 0 76px;
   color: var(--text-muted);
   font-size: 11px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .gm-prop-compare-vals {
-  flex: 1 1 auto;
   min-width: 0;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 4px;
   font-variant-numeric: tabular-nums;
+}
+
+.gm-prop-compare-vals.is-single {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
 }
 
 .gm-prop-val-out {
@@ -33306,13 +33699,15 @@ button.hof-record-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #cbd5e1;
+  color: #aeb6bf;
+  text-align: right;
 }
 
 .gm-prop-val-arrow {
-  flex-shrink: 0;
+  text-align: center;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 10.5px;
+  flex-shrink: 0;
 }
 
 .gm-prop-val-in {
@@ -33322,56 +33717,391 @@ button.hof-record-name {
   white-space: nowrap;
   color: var(--text-main);
   font-weight: 700;
-  text-align: right;
+  text-align: left;
 }
 
-.gm-prop-likelihood-row {
+.gm-prop-compare-delta {
+  text-align: right;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.gm-prop-tone-good { color: var(--accent-green) !important; }
+.gm-prop-tone-warn { color: var(--accent-gold) !important; }
+.gm-prop-tone-bad  { color: var(--danger-red) !important; }
+.gm-prop-tone-mute { color: var(--text-muted) !important; }
+
+/* 提案スタンス（フラット行選択） */
+.gm-prop-stance-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.gm-prop-stance-btn {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  min-height: 46px;
-  padding: 8px 8px;
-  margin-top: 4px;
-  background: #161a1e;
-  border-left: 3px solid var(--text-muted);
-  font-size: 12px;
+  padding: 8px 6px 8px 9px;
+  background: transparent;
+  color: var(--text-muted);
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  border-left: 3px solid transparent;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.14s ease, color 0.14s ease;
 }
 
-.gm-prop-likelihood-row.tone-high {
+.gm-prop-stance-btn:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.gm-prop-stance-btn.is-active {
+  color: var(--text-main);
+  background: rgba(46, 204, 113, 0.08);
   border-left-color: var(--accent-green);
 }
 
-.gm-prop-likelihood-row.tone-mid {
-  border-left-color: var(--accent-gold);
+.gm-prop-stance-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
-.gm-prop-likelihood-row.tone-low {
-  border-left-color: var(--danger-red);
+.gm-prop-stance-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: inherit;
+  white-space: nowrap;
+}
+
+.gm-prop-stance-desc {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  line-height: 1.3;
+}
+
+.gm-prop-stance-fit {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 判断材料（フラット一覧） */
+.gm-prop-factors {
+  display: flex;
+  flex-direction: column;
+}
+
+.gm-prop-factor-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5.5px 0 5.5px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-left: 3px solid transparent;
+  font-size: 11.5px;
+}
+
+.gm-prop-factor-row.is-good { border-left-color: var(--accent-green); }
+.gm-prop-factor-row.is-bad  { border-left-color: var(--danger-red); }
+.gm-prop-factor-row.is-warn { border-left-color: var(--accent-gold); }
+
+.gm-prop-factor-label {
+  color: var(--text-main);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gm-prop-factor-val {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-weight: 700;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 戦術・陣形タブ：ミニピッチ比較 */
+.gm-prop-pitch-compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+
+.gm-prop-pitch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.gm-prop-pitch-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.gm-prop-pitch-role {
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.gm-prop-pitch-form {
+  color: var(--text-main);
+  font-weight: 800;
+  font-size: 12px;
+}
+
+.gm-prop-pitch-card.is-changed .gm-prop-pitch-form {
+  color: var(--accent-green);
+}
+
+.gm-prop-mini-pitch {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 100 / 74;
+  background: #17231d;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.gm-prop-pitch-card.is-changed .gm-prop-mini-pitch {
+  border-color: rgba(46, 204, 113, 0.42);
+}
+
+.gm-prop-mini-pitch::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.10);
+}
+
+.gm-prop-mini-pitch::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 24%;
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.gm-prop-pitch-dot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--accent-green);
+}
+
+.gm-prop-pitch-dot.line-GK { background: var(--accent-gold); }
+.gm-prop-pitch-dot.line-DF { background: #38bdf8; }
+.gm-prop-pitch-dot.line-MF { background: var(--accent-green); }
+.gm-prop-pitch-dot.line-FW { background: var(--danger-red); }
+
+/* フォーメーション 4x2 グリッド */
+.gm-prop-form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  padding-top: 6px;
+}
+
+.gm-prop-form-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 40px;
+  padding: 4px 2px;
+  background: #161a1e;
+  border: none;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gm-prop-form-chip.is-active {
+  background: rgba(46, 204, 113, 0.12);
+  border-bottom-color: var(--accent-green);
+  color: var(--text-main);
+}
+
+.gm-prop-form-chip-name {
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.gm-prop-form-chip-tags {
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.1;
+  min-height: 10px;
+  white-space: nowrap;
+}
+
+.gm-prop-tag-cur { color: #38bdf8; }
+.gm-prop-tag-pref { color: var(--accent-gold); }
+
+/* 戦術スタイル フラットリスト */
+.gm-prop-tactic-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.gm-prop-tactic-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7.5px 6px 7.5px 9px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  border-left: 3px solid transparent;
+  color: var(--text-muted);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gm-prop-tactic-row.is-active {
+  background: rgba(46, 204, 113, 0.08);
+  border-left-color: var(--accent-green);
+  color: var(--text-main);
+}
+
+.gm-prop-tactic-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.gm-prop-tactic-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gm-prop-tactic-aim {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gm-prop-tactic-marks {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* 固定フッター（見込みゲージ + 送信ボタン） */
+.gm-prop-footer {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 16px 12px;
+  background: #161a1e;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.gm-prop-likelihood-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 2px 0 2px 10px;
+  border-left: 3px solid var(--text-muted);
+}
+
+.gm-prop-likelihood-row.tone-high { border-left-color: var(--accent-green); }
+.gm-prop-likelihood-row.tone-mid  { border-left-color: var(--accent-gold); }
+.gm-prop-likelihood-row.tone-low  { border-left-color: var(--danger-red); }
+
+.gm-prop-like-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .gm-prop-like-title {
   flex-shrink: 0;
   white-space: nowrap;
+  font-size: 12.5px;
   font-weight: 800;
 }
 
-.gm-prop-likelihood-row.tone-high .gm-prop-like-title {
-  color: var(--accent-green);
+.gm-prop-likelihood-row.tone-high .gm-prop-like-title { color: var(--accent-green); }
+.gm-prop-likelihood-row.tone-mid  .gm-prop-like-title { color: var(--accent-gold); }
+.gm-prop-likelihood-row.tone-low  .gm-prop-like-title { color: var(--danger-red); }
+
+.gm-prop-like-meter {
+  flex: 1 1 auto;
+  max-width: 140px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.10);
+  overflow: hidden;
 }
 
-.gm-prop-likelihood-row.tone-mid .gm-prop-like-title {
-  color: var(--accent-gold);
+.gm-prop-like-meter-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.2s ease, background-color 0.2s ease;
+  background: var(--text-muted);
 }
 
-.gm-prop-likelihood-row.tone-low .gm-prop-like-title {
-  color: var(--danger-red);
-}
+.gm-prop-likelihood-row.tone-high .gm-prop-like-meter-fill { background: var(--accent-green); }
+.gm-prop-likelihood-row.tone-mid  .gm-prop-like-meter-fill { background: var(--accent-gold); }
+.gm-prop-likelihood-row.tone-low  .gm-prop-like-meter-fill { background: var(--danger-red); }
 
 .gm-prop-like-reason {
-  flex: 1 1 auto;
-  min-width: 0;
-  text-align: right;
   color: var(--text-muted);
   font-size: 11px;
   line-height: 1.35;
@@ -33386,6 +34116,11 @@ button.hof-record-name {
   width: 100%;
   height: 40px;
   font-weight: 700;
+}
+
+.gm-prop-submit-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* 選手一覧・ユース一覧の今季OVR増減インライン表示 */
