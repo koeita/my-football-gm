@@ -1,4 +1,4 @@
-/* ==========================================
+﻿/* ==========================================
    上部サブタブナビゲーション（セグメントコントロール：編成・移籍 共通UI）
    ========================================== */
 .roster-subnav-bar,
@@ -38845,5 +38845,27 @@ body::-webkit-scrollbar,
     width: 100% !important;
     max-width: min(480px, 100%) !important;
     margin: 0 auto !important;
+  }
+}
+
+/* ==========================================================================
+   iPhone ホーム画面追加（PWA / スタンドアロン）時の下部セーフエリア対応
+   試合中コントロール・マッチサマリー等の下部ボタン食い込み防止
+   ========================================================================== */
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+  .match-live-controls,
+  .match-summary-footer,
+  .precheck-modal-footer,
+  .modal-footer-bar,
+  .season-summary-modal-footer,
+  .profile-modal-footer,
+  #negotiation-modal .profile-modal-footer,
+  .skip-date-modal-footer,
+  .skip-confirm-footer,
+  .sponsor-modal-footer,
+  .commercial-modal-footer,
+  .fixture-preview-footer,
+  .club-identity-modal-footer {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }

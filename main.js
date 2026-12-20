@@ -1,4 +1,4 @@
-
+﻿
 // ==========================================================================
 // 監督（ヘッドコーチ）采配一任UI ＆ 現場介入イベント制御
 // ==========================================================================
@@ -3902,7 +3902,7 @@ function openSkipToDateModal() {
   const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
   if (!modal || !gridEl || !playerClub || cal.length === 0 || curIdx >= cal.length - 1) return;
 
-  skipSelectedDayIndex = Math.min(curIdx + 7, cal.length - 1);
+  skipSelectedDayIndex = null;
   const curDay = cal[curIdx];
   const initYear = curDay ? curDay.year : 2026;
   const initMonth = curDay ? curDay.month : 8;
@@ -16585,6 +16585,13 @@ function _buildTacticalBoardLeftCornerHtml(player) {
   return '';
 }
 
+function _buildNodeFatigueTrackHtml(player) {
+  const ftgVal = typeof getPlayerFatigue === 'function' ? getPlayerFatigue(player) : Math.max(0, Math.min(100, Math.round(Number(player && player.fatigue) || 0)));
+  const ftgPct = Math.max(0, Math.min(100, ftgVal));
+  const ftgColor = ftgVal >= 65 ? '#ef4444' : (ftgVal >= 35 ? '#f59e0b' : '#2ecc71');
+  return `<span class="precheck-node-ftg-track" aria-hidden="true"><span class="precheck-node-ftg-fill" style="width:${ftgPct}%;background:${ftgColor};"></span></span>`;
+}
+
 function _buildTacticalBoardGridNodeHtml(player, playerClub, isReserve = false) {
   const baseOvr = getPlayerOverallRating(player);
   const shortName = String(player.name || '').split(' ').slice(-1)[0] || player.name;
@@ -16615,6 +16622,7 @@ function _buildTacticalBoardGridNodeHtml(player, playerClub, isReserve = false) 
         ${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(player) : ''}
       </span>
       <span class="cd-node-label">${capHtml}${numHtml}<span class="cd-node-name">${shortName}</span></span>
+      ${_buildNodeFatigueTrackHtml(player)}
       <span class="tb-bench-node-pos pos-inline pos-${mainPos} mono">${mainPos}</span>
     </button>
   `;
@@ -16698,6 +16706,7 @@ function renderTacticalBoard() {
             ${typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(starter) : ''}
           </span>
           <span class="cd-node-label">${capHtml}${numHtml}<span class="cd-node-name">${shortName}</span></span>
+          ${_buildNodeFatigueTrackHtml(starter)}
         </button>
       `;
     }).join('');

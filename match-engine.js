@@ -9835,7 +9835,7 @@ function openMatchPrecheckModal() {
         : { x: Math.max(12, Math.min(88, Number(slot.x) || 50)), y: Math.max(12, Math.min(89, Number(slot.y) || 50)) });
 
     const ftgVal = getPlayerFatigue(p);
-    const ftgPct = Math.max(6, Math.min(100, ftgVal));
+    const ftgPct = Math.max(0, Math.min(100, ftgVal));
     const ftgColor = ftgVal >= 65 ? '#ef4444' : (ftgVal >= 35 ? '#f59e0b' : '#2ecc71');
     const ovrTierCls = typeof getOvrTierClass === 'function' ? getOvrTierClass(baseOvr) : '';
     const avatarHtml = typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(p, playerClub, 'cd-pitch-avatar', 48) : '';

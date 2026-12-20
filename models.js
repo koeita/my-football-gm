@@ -751,7 +751,7 @@ function formatFatigueCellHtml(player) {
   const st = getPlayerFatigueStatus(ftg);
   const pct = Math.max(0, Math.min(100, ftg));
   const barColor = ftg >= 65 ? '#ef4444' : (ftg >= 35 ? '#f59e0b' : '#2ecc71');
-  return `<span class="fatigue-chip ${st.badgeClass} is-bar-only" title="蓄積疲労度: ${ftg}/100 (${st.label})" aria-label="疲労 ${ftg}"><span class="roster-mini-bar is-solo" aria-hidden="true"><span class="roster-mini-fill" style="width:${Math.max(6, pct)}%;background:${barColor};"></span></span></span>`;
+  return `<span class="fatigue-chip ${st.badgeClass} is-bar-only" title="蓄積疲労度: ${ftg}/100 (${st.label})" aria-label="疲労 ${ftg}"><span class="roster-mini-bar is-solo" aria-hidden="true"><span class="roster-mini-fill" style="width:${pct}%;background:${barColor};"></span></span></span>`;
 }
 
 /**
