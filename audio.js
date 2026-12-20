@@ -4,19 +4,7 @@
 // ==========================================================================
 
 const AUDIO_MANIFEST = {
-  // BGM・環境音トラック（ループ再生）
-  bgm_title: {
-    src: 'assets/audio/bgm_title.mp3',
-    channel: 'bgm',
-    gain: 0.42,
-    loop: true
-  },
-  bgm_office: {
-    src: 'assets/audio/bgm_office.mp3',
-    channel: 'bgm',
-    gain: 0.38,
-    loop: true
-  },
+  // スタジアム環境音（試合中のみループ再生）
   amb_stadium: {
     src: 'assets/audio/amb_stadium.mp3',
     channel: 'ambience',
@@ -145,9 +133,9 @@ const AUDIO_MANIFEST = {
 };
 
 const SCENE_TO_TRACK = {
-  title: 'bgm_title',
-  prematch: 'bgm_title',
-  office: 'bgm_office',
+  title: null,
+  prematch: null,
+  office: null,
   match: 'amb_stadium',
   silent: null
 };
@@ -185,15 +173,13 @@ const SoundEngine = (() => {
     activeSeTimers: new Set(),
     settings: {
       soundEnabled: true,
-      masterVolume: 70,
-      bgmVolume: 60,
       seVolume: 80
     },
-    masterGainTarget: 0.6176,
-    bgmGainTarget: 0.5018,
+    masterGainTarget: 1.0,
+    bgmGainTarget: 0.74,
     seGainTarget: 0.74,
-    effectiveBgmFactor: 0.3099,
-    effectiveSeFactor: 0.457,
+    effectiveBgmFactor: 0.74,
+    effectiveSeFactor: 0.74,
     audioCtx: null,
     fallbackCtx: null,
     masterGainNode: null,
@@ -506,31 +492,24 @@ const SoundEngine = (() => {
   }
 
   /**
-   * appSettings から音量・ミュート状態を同期
+   * appSettings からサウンドON/OFF・効果音音量（単一スライダー）を同期
    */
   function syncFromSettings() {
     if (typeof appSettings === 'object' && appSettings) {
       state.settings.soundEnabled = appSettings.soundEnabled !== false;
-      state.settings.masterVolume = typeof appSettings.soundVolume === 'number'
-        ? clampNum(appSettings.soundVolume, 0, 100)
-        : 70;
-      state.settings.bgmVolume = typeof appSettings.bgmVolume === 'number'
-        ? clampNum(appSettings.bgmVolume, 0, 100)
-        : 60;
       state.settings.seVolume = typeof appSettings.seVolume === 'number'
         ? clampNum(appSettings.seVolume, 0, 100)
         : 80;
     }
 
-    const masterFactor = state.settings.soundEnabled ? volumePercentToGain(state.settings.masterVolume) : 0;
-    const bgmFactor = volumePercentToGain(state.settings.bgmVolume);
+    const enabledFactor = state.settings.soundEnabled ? 1.0 : 0.0;
     const seFactor = volumePercentToGain(state.settings.seVolume);
 
-    state.masterGainTarget = Number(masterFactor.toFixed(4));
-    state.bgmGainTarget = Number(bgmFactor.toFixed(4));
+    state.masterGainTarget = Number(enabledFactor.toFixed(4));
+    state.bgmGainTarget = Number(seFactor.toFixed(4));
     state.seGainTarget = Number(seFactor.toFixed(4));
-    state.effectiveBgmFactor = Number((masterFactor * bgmFactor).toFixed(4));
-    state.effectiveSeFactor = Number((masterFactor * seFactor).toFixed(4));
+    state.effectiveBgmFactor = Number((enabledFactor * seFactor).toFixed(4));
+    state.effectiveSeFactor = Number((enabledFactor * seFactor).toFixed(4));
     if (state.settings.soundEnabled) {
       ensurePlaybackAudioSession();
     }
