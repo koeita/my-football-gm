@@ -147,11 +147,12 @@
     ball.vx = 0;
     ball.vy = 0;
     ball.vz = 0;
-    ball.holderId = kicker ? kicker.id : null;
+    ball.holderId = null;
     ball.lastTouchSide = kickSide;
     ball.lastTouchId = kicker ? kicker.id : null;
     ball.inFlight = false;
     ball.isShot = false;
+    return kicker || null;
   }
 
   function dist2(ax, ay, bx, by) {
@@ -215,7 +216,17 @@
     const frames = recordFrames ? [] : null;
 
     let halfSwitched = false;
-    resetKickoff(allPlayers, ball, 'home');
+    let kickoffWaitState = null; // { side, kickerId, ticks, maxTicks }
+    const startKickoffWait = (side, kicker, waitSec) => {
+      kickoffWaitState = {
+        side,
+        kickerId: kicker ? kicker.id : null,
+        ticks: 0,
+        maxTicks: Math.max(1, Math.round((waitSec || 1.0) / DT))
+      };
+    };
+    const initKicker = resetKickoff(allPlayers, ball, 'home');
+    startKickoffWait('home', initKicker, 1.0);
 
     function movePlayerToward(p, tx, ty, speedRatio = 1.0) {
       const dx = tx - p.x;
@@ -654,7 +665,70 @@
         goalSpot = null;
         outOfBoundsState = null;
         setPieceState = null;
-        resetKickoff(allPlayers, ball, 'away');
+        const halfKicker = resetKickoff(allPlayers, ball, 'away');
+        startKickoffWait('away', halfKicker, 1.0);
+      }
+
+      // キックオフ待機（整列して間を置いてから、必ず味方へ短いパスでリスタート）
+      if (kickoffWaitState) {
+        kickoffWaitState.ticks += 1;
+        ball.x = PITCH_W / 2;
+        ball.y = PITCH_H / 2;
+        ball.z = 0;
+        ball.vx = 0;
+        ball.vy = 0;
+        ball.vz = 0;
+        ball.holderId = null;
+        ball.inFlight = false;
+        ball.isShot = false;
+        for (const p of allPlayers) {
+          p.vx = 0;
+          p.vy = 0;
+          p.act = 'idle';
+        }
+        if (kickoffWaitState.ticks >= kickoffWaitState.maxTicks) {
+          const koSide = kickoffWaitState.side;
+          const koKicker = kickoffWaitState.kickerId ? playerById.get(kickoffWaitState.kickerId) : null;
+          kickoffWaitState = null;
+          if (koKicker) {
+            const mates = (koSide === 'home' ? homePlayers : awayPlayers).filter(m => !m.isGk && m.id !== koKicker.id);
+            const deepMates = mates.filter(m => {
+              const behind = koSide === 'home' ? m.x <= PITCH_W * 0.46 : m.x >= PITCH_W * 0.54;
+              return behind && dist2(m.x, m.y, PITCH_W / 2, PITCH_H / 2) >= 6.0;
+            });
+            const backMates = deepMates.length > 0 ? deepMates : mates.filter(m => koSide === 'home' ? m.x <= PITCH_W * 0.48 : m.x >= PITCH_W * 0.52);
+            const pool = backMates.length > 0 ? backMates : mates;
+            pool.sort((a, b) => dist2(a.x, a.y, PITCH_W / 2, PITCH_H / 2) - dist2(b.x, b.y, PITCH_W / 2, PITCH_H / 2));
+            const targetMate = pool[0];
+            if (targetMate) {
+              const passDist = dist2(targetMate.x, targetMate.y, ball.x, ball.y);
+              const passSpeed = clamp(10.5 + passDist * 0.48, 12.0, 18.5);
+              kickBallTo(koKicker, targetMate.x, targetMate.y, passSpeed, 0.05, 'pass', null);
+            } else {
+              ball.holderId = koKicker.id;
+            }
+          }
+          if (recordFrames && (tick % cfg.recordFrameEvery === 0)) {
+            frames.push({
+              t: timeSec,
+              min: minute,
+              ball: [ball.x, ball.y, ball.z],
+              holderId: ball.holderId,
+              p: allPlayers.map(p => [p.x, p.y, p.act])
+            });
+          }
+          continue;
+        }
+        if (recordFrames && (tick % cfg.recordFrameEvery === 0)) {
+          frames.push({
+            t: timeSec,
+            min: minute,
+            ball: [ball.x, ball.y, ball.z],
+            holderId: null,
+            p: allPlayers.map(p => [p.x, p.y, p.act])
+          });
+        }
+        continue;
       }
 
       // ピッチ外転がり出し余韻フェーズ（ライン上で止めず看板手前まで外へ転がり出てからセットプレーへ移行）
@@ -1049,7 +1123,8 @@
           });
         }
         if (goalCelebrationTicks === 0 && pendingKickoffSide) {
-          resetKickoff(allPlayers, ball, pendingKickoffSide);
+          const postGoalKicker = resetKickoff(allPlayers, ball, pendingKickoffSide);
+          startKickoffWait(pendingKickoffSide, postGoalKicker, 2.0);
           pendingKickoffSide = null;
           goalScorerId = null;
           goalSpot = null;

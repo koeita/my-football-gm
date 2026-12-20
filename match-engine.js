@@ -4227,6 +4227,15 @@ function clearMatchLiveTimers() {
       document.removeEventListener('keydown', matchLiveState.goalKeyListener, true);
       matchLiveState.goalKeyListener = null;
     }
+    const tickerEl = document.getElementById('match-score-goal-ticker');
+    if (tickerEl) {
+      tickerEl.classList.add('hidden');
+      tickerEl.classList.remove('is-leaving', 'is-home', 'is-away', 'is-dramatic');
+      tickerEl.removeAttribute('data-venue-side');
+      tickerEl.removeAttribute('data-player-goal');
+      tickerEl.onclick = null;
+      tickerEl.innerHTML = '';
+    }
     const bcEl = document.getElementById('match-pitch-goal-broadcast');
     if (bcEl) {
       bcEl.classList.add('hidden');
@@ -4255,6 +4264,10 @@ function clearMatchLiveTimers() {
     if (shEl) shEl.classList.remove('is-score-bump');
     if (saEl) saEl.classList.remove('is-score-bump');
   }
+  if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.endMatchGoalFocus === 'function') {
+    Stadium3DViewer.endMatchGoalFocus();
+  }
+  matchLiveState.simGoalResumeFn = null;
 }
 
 /**
@@ -5471,8 +5484,8 @@ function buildHighlightScript(ev, ctx = {}) {
     const netEndDepth = 103.8; // ネットから少し跳ね返ってネット内で落ち着く
     const netEndLat = clamp(impactLat + (impactLat >= 50 ? 1.0 : -1.0), 44.5, 55.5);
     const tBounceEnd = tImpact + 0.90;
-    const tCard = tImpact + 1.30;
-    durationSec = tImpact + 1.40;
+    const tCard = tImpact + 0.95;
+    durationSec = tImpact + 1.05;
     // クロスバー高を超えずネット中段〜上段へ突き刺さる高さに調整
     const goalShotPeak = Math.min(shotPeakZ, 0.54);
     const netHitZ = clamp(goalShotPeak * 0.58, 0.22, 0.42);
@@ -6509,10 +6522,16 @@ function playHighlightScriptPlayer(ev, onComplete) {
           && typeof Stadium3DViewer.triggerMatchGoalFx === 'function') {
           const gp = cue.pitchPos || { x: isHomeGoal ? 100.5 : -0.5, y: 50 };
           const bSwapped = isMatchSidesSwapped();
+          const goalActor = ev.actor || null;
           Stadium3DViewer.triggerMatchGoalFx(
             bSwapped ? (100 - gp.x) : gp.x,
             bSwapped ? (100 - gp.y) : gp.y,
-            ev.side
+            ev.side,
+            {
+              number: goalActor && goalActor.squadNumber,
+              name: goalActor && goalActor.name,
+              durationMs: 5200
+            }
           );
         }
         if (isPlayerGoal) {
@@ -7764,14 +7783,11 @@ function escapeGoalHtml(text) {
  */
 function computeGoalPresentationDurationMs(speed, isFullscreen, isHomeGoal, isPlayerGoal) {
   const sp = Number(speed) === 4 ? 4 : (Number(speed) === 1 ? 1 : 2);
-  let table;
-  if (isFullscreen) {
-    table = isHomeGoal ? { 1: 2600, 2: 1750, 4: 1000 } : { 1: 2200, 2: 1500, 4: 880 };
-  } else {
-    table = isHomeGoal ? { 1: 1850, 2: 1250, 4: 720 } : { 1: 1450, 2: 1000, 4: 580 };
-  }
-  const base = table[sp] || 1250;
-  return isPlayerGoal ? base : Math.max(480, Math.round(base * 0.85));
+  const table = (isHomeGoal || isFullscreen)
+    ? { 1: 4600, 2: 4000, 4: 2800 }
+    : { 1: 4000, 2: 3400, 4: 2300 };
+  const base = table[sp] || 4000;
+  return isPlayerGoal ? base : Math.max(2000, Math.round(base * 0.88));
 }
 
 /**
@@ -7842,6 +7858,15 @@ function finishMatchGoalPresentation() {
       document.removeEventListener('keydown', matchLiveState.goalKeyListener, true);
       matchLiveState.goalKeyListener = null;
     }
+    const tickerEl = document.getElementById('match-score-goal-ticker');
+    if (tickerEl) {
+      tickerEl.classList.add('hidden');
+      tickerEl.classList.remove('is-leaving', 'is-home', 'is-away', 'is-dramatic');
+      tickerEl.removeAttribute('data-venue-side');
+      tickerEl.removeAttribute('data-player-goal');
+      tickerEl.onclick = null;
+      tickerEl.innerHTML = '';
+    }
     const bcEl = document.getElementById('match-pitch-goal-broadcast');
     if (bcEl) {
       bcEl.classList.add('hidden');
@@ -7869,6 +7894,14 @@ function finishMatchGoalPresentation() {
     const saEl = document.getElementById('match-live-score-away');
     if (shEl) shEl.classList.remove('is-score-bump');
     if (saEl) saEl.classList.remove('is-score-bump');
+  }
+  if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.endMatchGoalFocus === 'function') {
+    Stadium3DViewer.endMatchGoalFocus();
+  }
+  if (typeof matchLiveState.simGoalResumeFn === 'function') {
+    const resumeSim = matchLiveState.simGoalResumeFn;
+    matchLiveState.simGoalResumeFn = null;
+    resumeSim();
   }
 
   // SIM物理シミュレーション再生中は旧タイマーやキックオフ強制リセットを走らせない
@@ -7920,7 +7953,10 @@ function presentMatchGoalSequence(ev) {
 
   const { homeTheme, awayTheme } = resolveSummaryKitThemes(homeClub, awayClub);
   const targetTheme = isHomeGoal ? homeTheme : awayTheme;
-  const durationMs = computeGoalPresentationDurationMs(matchLiveState.speed, isFullscreen, isHomeGoal, isPlayerGoal);
+  const evDurRaw = Number(ev.durationMs);
+  const durationMs = (Number.isFinite(evDurRaw) && evDurRaw >= 1200)
+    ? evDurRaw
+    : computeGoalPresentationDurationMs(matchLiveState.speed, isFullscreen, isHomeGoal, isPlayerGoal);
 
   // ピッチ＆スコアボード連動エフェクト
   const pitchEl = document.getElementById('match-2d-pitch');
@@ -7953,7 +7989,9 @@ function presentMatchGoalSequence(ev) {
   const minuteStr = `${ev.minute}'`;
   const compMeta = resolveMatchCompetitionMeta(md);
   const compLabelEsc = escapeGoalHtml(ev.compLabel || compMeta.compLabel || 'ENG-D1');
-  const compGoalNum = Math.max(1, Number(ev.compGoalNumber) || 1);
+  const compGoalRaw = Number(ev.compGoalNumber);
+  const hasCompGoalNum = Number.isFinite(compGoalRaw) && compGoalRaw >= 1;
+  const compGoalNum = hasCompGoalNum ? Math.floor(compGoalRaw) : 0;
   const dramaTagEsc = escapeGoalHtml(ev.dramaTag || '');
   const dramaSubEsc = escapeGoalHtml(ev.dramaSub || '');
   const goalTypeLabelMap = {
@@ -7965,142 +8003,69 @@ function presentMatchGoalSequence(ev) {
     longShot: 'LONG SHOT'
   };
   const goalTypeTagText = goalTypeLabelMap[ev.goalType] || '';
-  const goalTypeInlineHtml = goalTypeTagText ? `<span class="goal-fx-type-tag mono">${goalTypeTagText}</span>` : '';
-  const pkGoalMiniHtml = (ev.goalType === 'penalty' && typeof buildPkGoalVisualSvg === 'function')
-    ? `<div class="goal-bc-pk-mini">${buildPkGoalVisualSvg({
-        scored: true,
-        outcome: 'goal',
-        aimX: Math.random() < 0.5 ? 'left' : 'right',
-        aimY: Math.random() < 0.45 ? 'top' : 'bottom',
-        gkDive: Math.random() < 0.5 ? 'right' : 'left'
-      }, true, (isHomeGoal ? awayTheme.accentColor : homeTheme.accentColor) || '#f39c12')}</div>`
-    : '';
+  const goalTypeInlineHtml = goalTypeTagText ? `<span class="goal-ticker-tag mono">${goalTypeTagText}</span>` : '';
+  const dramaInlineHtml = dramaTagEsc ? `<span class="goal-ticker-drama mono">${dramaTagEsc}</span>` : '';
   const assistName = (ev.assister && ev.assister.name) ? `${ev.assister.squadNumber ? `#${ev.assister.squadNumber} ` : ''}${ev.assister.name}` : '';
-  const assistInlineHtml = assistName ? `<span class="goal-fx-assist">アシスト ${escapeGoalHtml(assistName)}</span>` : '';
 
-  const homeCode = escapeGoalHtml(typeof getClubShortCode === 'function' ? getClubShortCode(homeClub) : ((homeClub && homeClub.shortCode) || 'HOM'));
-  const awayCode = escapeGoalHtml(typeof getClubShortCode === 'function' ? getClubShortCode(awayClub) : ((awayClub && awayClub.shortCode) || 'AWY'));
-  const homeNameEsc = escapeGoalHtml((homeClub && homeClub.name) || 'HOME');
-  const awayNameEsc = escapeGoalHtml((awayClub && awayClub.name) || 'AWAY');
-  const afterH = typeof ev.afterHomeScore === 'number' ? ev.afterHomeScore : matchLiveState.liveHomeScore;
-  const afterA = typeof ev.afterAwayScore === 'number' ? ev.afterAwayScore : matchLiveState.liveAwayScore;
-
+  const tickerEl = document.getElementById('match-score-goal-ticker');
   const bcEl = document.getElementById('match-pitch-goal-broadcast');
   const fsEl = document.getElementById('match-goal-fullscreen');
   if (bcEl) { bcEl.classList.add('hidden'); bcEl.innerHTML = ''; bcEl.onclick = null; }
   if (fsEl) { fsEl.classList.add('hidden'); fsEl.innerHTML = ''; fsEl.onclick = null; }
 
-  const targetContainer = isFullscreen ? fsEl : bcEl;
+  const targetContainer = tickerEl;
   if (!targetContainer) return;
 
   matchLiveState.goalFreezeActive = true;
   targetContainer.style.setProperty('--goal-primary', targetTheme.primaryHex || '#2ecc71');
   targetContainer.style.setProperty('--goal-accent', targetTheme.accentColor || '#2ecc71');
-  targetContainer.style.setProperty('--goal-border', targetTheme.tintBorder || 'rgba(46, 204, 113, 0.65)');
-  targetContainer.style.setProperty('--goal-bg', targetTheme.tintBg || 'rgba(46, 204, 113, 0.20)');
+  targetContainer.style.setProperty('--goal-border', targetTheme.tintBorder || 'rgba(46, 204, 113, 0.55)');
+  targetContainer.style.setProperty('--goal-bg', targetTheme.tintBg || 'rgba(46, 204, 113, 0.14)');
   targetContainer.setAttribute('data-venue-side', venueSide);
   targetContainer.setAttribute('data-player-goal', isPlayerGoal ? '1' : '0');
+  targetContainer.classList.toggle('is-home', isHomeGoal);
+  targetContainer.classList.toggle('is-away', !isHomeGoal);
+  targetContainer.classList.toggle('is-dramatic', isFullscreen);
 
-  if (isFullscreen) {
-    const fsAvatarHtml = (targetPlayer && targetClub && typeof getPlayerAvatarHtml === 'function')
-      ? getPlayerAvatarHtml(targetPlayer, targetClub, 'goal-fs-avatar', 96)
-      : '';
-    const fsEmblemHtml = (targetClub && typeof getClubEmblemSvg === 'function')
-      ? getClubEmblemSvg(targetClub, 46, 'goal-fs-emblem')
-      : '';
-    const showConfetti = isHomeGoal && isPlayerGoal;
-    let confettiHtml = '';
-    if (showConfetti) {
-      const pieces = [];
-      for (let i = 0; i < 16; i++) {
-        const left = ((i * 19 + 5) % 92) + 4;
-        const delay = ((i % 6) * 0.08).toFixed(2);
-        const dur = (1.5 + (i % 4) * 0.22).toFixed(2);
-        const tone = i % 2 === 0 ? 'is-club' : 'is-light';
-        pieces.push(`<span class="goal-fs-confetti-piece ${tone}" style="left:${left}%; animation-delay:${delay}s; animation-duration:${dur}s;"></span>`);
-      }
-      confettiHtml = `<div class="goal-fs-confetti-layer" aria-hidden="true">${pieces.join('')}</div>`;
-    }
+  const tickerAvatarHtml = (targetPlayer && targetClub && typeof getPlayerAvatarHtml === 'function')
+    ? getPlayerAvatarHtml(targetPlayer, targetClub, 'goal-ticker-avatar', 28)
+    : '';
+  const tickerEmblemHtml = (targetClub && typeof getClubEmblemSvg === 'function')
+    ? getClubEmblemSvg(targetClub, 16, 'goal-ticker-emblem')
+    : '';
+  const clubCode = escapeGoalHtml(typeof getClubShortCode === 'function' ? getClubShortCode(targetClub) : ((targetClub && targetClub.shortCode) || clubNameEsc));
 
-    targetContainer.innerHTML = `
-      ${confettiHtml}
-      <div class="goal-fs-backdrop" aria-hidden="true"></div>
-      <div class="goal-fs-watermark mono" aria-hidden="true">GOAL</div>
-      <div class="goal-fs-band" aria-hidden="true"></div>
-      <div class="goal-fs-stage">
-        <div class="goal-fs-eyebrow-row mono">
-          <span class="goal-fs-venue">${venueLabel}</span>
-          <span class="goal-fs-sep">/</span>
-          <span class="goal-fs-minute">${minuteStr}</span>
-          ${dramaTagEsc ? `<span class="goal-fs-sep">/</span><span class="goal-fs-drama-tag">${dramaTagEsc}</span>` : ''}
-        </div>
-        <div class="goal-fs-hero-media">
-          ${fsAvatarHtml ? `<div class="goal-fs-avatar-wrap">${fsAvatarHtml}</div>` : ''}
-          ${fsEmblemHtml ? `<div class="goal-fs-emblem-wrap">${fsEmblemHtml}</div>` : ''}
-        </div>
-        <div class="goal-fs-drama-title">${dramaSubEsc || (isHomeGoal ? 'ホームの歓喜を揺らす一撃' : 'アウェイで決めた価値ある一撃')}</div>
-        <div class="goal-fs-scorer">${scorerDisplayHtml}</div>
-        <div class="goal-fs-club-line">${clubNameEsc}</div>
-        <div class="goal-fs-stat-row">
-          <span class="goal-fx-comp-name mono">${compLabelEsc}</span>
-          <span class="goal-fx-comp-val">今季 ${compGoalNum}点目</span>
-          ${goalTypeInlineHtml}
-          ${assistInlineHtml}
-        </div>
-        <div class="goal-fs-scoreline mono">
-          <span class="goal-fs-team ${isHomeGoal ? 'is-scorer-side' : ''}">${homeNameEsc}</span>
-          <span class="goal-fs-score-nums">
-            <span class="goal-score-num ${isHomeGoal ? 'is-updated' : ''}">${afterH}</span>
-            <span class="goal-score-sep">-</span>
-            <span class="goal-score-num ${!isHomeGoal ? 'is-updated' : ''}">${afterA}</span>
-          </span>
-          <span class="goal-fs-team ${!isHomeGoal ? 'is-scorer-side' : ''}">${awayNameEsc}</span>
-        </div>
-        <div class="goal-fs-hint">タップまたはキーで試合再開</div>
-      </div>
-    `;
-  } else {
-    const bcAvatarHtml = (targetPlayer && targetClub && typeof getPlayerAvatarHtml === 'function')
-      ? getPlayerAvatarHtml(targetPlayer, targetClub, 'goal-bc-avatar', 60)
-      : '';
-    const bcEmblemHtml = (targetClub && typeof getClubEmblemSvg === 'function')
-      ? getClubEmblemSvg(targetClub, 24, 'goal-bc-emblem')
-      : '';
-    const dramaInlineHtml = dramaTagEsc ? `<span class="goal-bc-drama mono">${dramaTagEsc}</span>` : '';
-
-    targetContainer.innerHTML = `
-      <div class="goal-bc-band" aria-hidden="true"></div>
-      <div class="goal-bc-card ${venueSide === 'away' ? 'is-away' : 'is-home'} ${isPlayerGoal ? 'is-player-goal' : 'is-opponent-goal'}">
-        <div class="goal-bc-media">
-          ${bcAvatarHtml ? `<div class="goal-bc-avatar-wrap">${bcAvatarHtml}</div>` : ''}
-          ${bcEmblemHtml ? `<div class="goal-bc-emblem-wrap">${bcEmblemHtml}</div>` : ''}
-        </div>
-        <div class="goal-bc-body">
-          <div class="goal-bc-kicker-row">
-            <span class="goal-bc-venue mono">${venueLabel}</span>
-            <span class="goal-bc-minute mono">${minuteStr}</span>
-            ${dramaInlineHtml}
-          </div>
-          <div class="goal-bc-scorer">${scorerDisplayHtml}</div>
-          <div class="goal-bc-club">${clubNameEsc}</div>
-          <div class="goal-bc-meta-row">
-            <span class="goal-fx-comp-name mono">${compLabelEsc}</span>
-            <span class="goal-fx-comp-val">今季 ${compGoalNum}点目</span>
-            ${goalTypeInlineHtml}
-            ${assistInlineHtml}
-          </div>
-          ${pkGoalMiniHtml}
-          <div class="goal-bc-score-row mono">
-            <span class="goal-score-team ${isHomeGoal ? 'is-scorer-side' : ''}">${homeCode}</span>
-            <span class="goal-score-num ${isHomeGoal ? 'is-updated' : ''}">${afterH}</span>
-            <span class="goal-score-sep">-</span>
-            <span class="goal-score-num ${!isHomeGoal ? 'is-updated' : ''}">${afterA}</span>
-            <span class="goal-score-team ${!isHomeGoal ? 'is-scorer-side' : ''}">${awayCode}</span>
-          </div>
-        </div>
-      </div>
-    `;
+  const subParts = [];
+  if (assistName) {
+    subParts.push(`<span class="goal-ticker-meta-item"><span class="goal-ticker-meta-label">A</span>${escapeGoalHtml(assistName)}</span>`);
   }
+  if (hasCompGoalNum) {
+    subParts.push(`<span class="goal-ticker-meta-item"><span class="goal-ticker-meta-label mono">${compLabelEsc}</span>今季 ${compGoalNum}点目</span>`);
+  }
+  if (isFullscreen && dramaSubEsc) {
+    subParts.push(`<span class="goal-ticker-meta-item goal-ticker-drama-sub">${dramaSubEsc}</span>`);
+  }
+  const subRowHtml = subParts.length > 0
+    ? `<div class="goal-ticker-sub">${subParts.join('<span class="goal-ticker-dot" aria-hidden="true">·</span>')}</div>`
+    : '';
+
+  targetContainer.innerHTML = `
+    <div class="goal-ticker-media">
+      ${tickerAvatarHtml ? `<div class="goal-ticker-avatar-wrap">${tickerAvatarHtml}</div>` : ''}
+      ${tickerEmblemHtml ? `<div class="goal-ticker-emblem-wrap">${tickerEmblemHtml}</div>` : ''}
+    </div>
+    <div class="goal-ticker-body">
+      <div class="goal-ticker-main">
+        <span class="goal-ticker-badge mono">GOAL</span>
+        <span class="goal-ticker-minute mono">${minuteStr}</span>
+        <span class="goal-ticker-club mono">${clubCode}</span>
+        <span class="goal-ticker-scorer">${scorerDisplayHtml}</span>
+        ${goalTypeInlineHtml}
+        ${dramaInlineHtml}
+      </div>
+      ${subRowHtml}
+    </div>
+  `;
 
   targetContainer.classList.remove('hidden', 'is-leaving');
   if (typeof renderAvatarCanvases === 'function') {
@@ -11086,6 +11051,8 @@ function playSimPitchMatchOn3d(options = {}) {
   const totalSec = Math.max(rawTotalSec, (Number(options.minutes) || 90) * 60);
   let simTimeSec = 0;
   let lastTs = performance.now();
+  let goalPreCelRoll = 0;
+  let goalPendingPauseSec = 0;
   let goalPauseRemaining = 0;
   let lastGoalCount = 0;
   let lastFrameIdx = -1;
@@ -11192,7 +11159,7 @@ function playSimPitchMatchOn3d(options = {}) {
       if (ev.type === 'goal' || ev.type === 'save' || ev.type === 'corner' || ev.type === 'free_kick' || ev.type === 'penalty') {
         const centerSec = ev.t != null ? Math.max(0, Number(ev.t)) : Math.max(0, Number(ev.minute || 0) * 60);
         const pre = ev.type === 'goal' ? 10 : ((ev.type === 'free_kick' || ev.type === 'penalty') ? 3.5 : 6);
-        const post = ev.type === 'goal' ? 3.2 : (ev.type === 'corner' ? 9.0 : (ev.type === 'penalty' ? 8.5 : (ev.type === 'free_kick' ? 8.0 : 2.5)));
+        const post = ev.type === 'goal' ? 5.6 : (ev.type === 'corner' ? 9.0 : (ev.type === 'penalty' ? 8.5 : (ev.type === 'free_kick' ? 8.0 : 2.5)));
         const win = [Math.max(0, centerSec - pre), Math.min(totalSec, centerSec + post)];
         rawWindows.push(win);
         majorWindows.push(win);
@@ -11705,7 +11672,14 @@ function playSimPitchMatchOn3d(options = {}) {
     if (simHalftimePaused) {
       return;
     }
-    if (goalPauseRemaining > 0) {
+    if (goalPreCelRoll > 0) {
+      goalPreCelRoll -= dtReal;
+      if (goalPreCelRoll <= 0) {
+        goalPreCelRoll = 0;
+        goalPauseRemaining = goalPendingPauseSec;
+        goalPendingPauseSec = 0;
+      }
+    } else if (goalPauseRemaining > 0) {
       goalPauseRemaining -= dtReal;
       _simPitchRafId = requestAnimationFrame(step);
       return;
@@ -11806,7 +11780,7 @@ function playSimPitchMatchOn3d(options = {}) {
       if (!simHalftimeHandled && prevSimSec < 45 * 60 && simTimeSec >= 45 * 60) {
         if (triggerSimHalftimeBreak(null)) return;
       }
-      if (simTimeSec > curWin[1]) {
+      if (simTimeSec > curWin[1] && goalPreCelRoll <= 0 && goalPendingPauseSec <= 0) {
         activeWinIdx += 1;
         const nextWin = highlightWindows[activeWinIdx];
         const targetSec = nextWin ? nextWin[0] : totalSec;
@@ -11860,20 +11834,36 @@ function playSimPitchMatchOn3d(options = {}) {
           if (hG + aG > lastGoalCount) {
             const prevTotalG = lastGoalCount;
             lastGoalCount = hG + aG;
+            const gSide = lastGoalSide === 'away' ? 'away' : 'home';
+            const gClub = mdClubs ? (gSide === 'home' ? mdClubs.homeClub : mdClubs.awayClub) : null;
+            const gActorPlayer = lastGoalEv ? resolveSimActorPlayer(lastGoalEv) : null;
+            const gActorName = lastGoalEv ? (resolveSimActorName(lastGoalEv) || (gSide === 'home' ? homeTeamName : awayTeamName)) : (gSide === 'home' ? homeTeamName : awayTeamName);
+            const gIsHome = gSide === 'home';
+            const gIsPlayer = Boolean(gClub && gClub.isPlayer);
+            const gMin = lastGoalEv ? Math.max(1, Number(lastGoalEv.minute) || (Math.floor((lastGoalEv.t || 0) / 60) + 1)) : 1;
+            const dTag = prevTotalG === 0 ? 'OPENER' : (hG === aG ? 'EQUALIZER' : (gMin >= 85 ? 'LATE WINNER' : ''));
+            const curSpd = (typeof matchLiveState !== 'undefined' && matchLiveState) ? matchLiveState.speed : 2;
+            const goalHoldMs = typeof computeGoalPresentationDurationMs === 'function'
+              ? computeGoalPresentationDurationMs(curSpd, Boolean(dTag), gIsHome, gIsPlayer)
+              : 4000;
+            // 最初の0.55秒はネットイン＆GK着地を流し、その後セレブレーション余韻ホールドへ移行
+            const preRollSec = 0.55;
+            const totalGoalMs = goalHoldMs + Math.round(preRollSec * 1000);
+            goalPreCelRoll = preRollSec;
+            goalPendingPauseSec = Math.max(1.8, goalHoldMs / 1000);
             goalPauseRemaining = 0;
             if (typeof matchLiveState !== 'undefined' && matchLiveState) {
               matchLiveState.liveHomeScore = hG;
               matchLiveState.liveAwayScore = aG;
+              matchLiveState.simGoalResumeFn = () => {
+                goalPreCelRoll = 0;
+                goalPendingPauseSec = 0;
+                goalPauseRemaining = 0;
+              };
             }
             playSimSfx('sfx_kick', { volumeScale: 0.95 });
             playSimSfx('sfx_goal_cheer', { delayMs: 120, volumeScale: 1.0 });
             if (typeof presentMatchGoalSequence === 'function' && lastGoalEv) {
-              const gSide = lastGoalSide === 'away' ? 'away' : 'home';
-              const gClub = mdClubs ? (gSide === 'home' ? mdClubs.homeClub : mdClubs.awayClub) : null;
-              const gActorPlayer = resolveSimActorPlayer(lastGoalEv);
-              const gActorName = resolveSimActorName(lastGoalEv) || (gSide === 'home' ? homeTeamName : awayTeamName);
-              const gMin = Math.max(1, Number(lastGoalEv.minute) || (Math.floor((lastGoalEv.t || 0) / 60) + 1));
-              const dTag = prevTotalG === 0 ? 'OPENER' : (hG === aG ? 'EQUALIZER' : (gMin >= 85 ? 'LATE WINNER' : ''));
               presentMatchGoalSequence({
                 side: gSide,
                 minute: gMin,
@@ -11882,6 +11872,7 @@ function playSimPitchMatchOn3d(options = {}) {
                 afterHomeScore: hG,
                 afterAwayScore: aG,
                 dramaTag: dTag,
+                durationMs: totalGoalMs,
                 isDramaticFullscreen: false
               });
             } else {
@@ -11895,7 +11886,11 @@ function playSimPitchMatchOn3d(options = {}) {
               const rawGy = (lastGoalEv && lastGoalEv.y != null) ? (lastGoalEv.y / pitchH) * 100 : by;
               const gx = isSecondHalfGoal ? (100 - rawGx) : rawGx;
               const gy = isSecondHalfGoal ? (100 - rawGy) : rawGy;
-              Stadium3DViewer.triggerMatchGoalFx(gx, gy, lastGoalSide || 'home');
+              Stadium3DViewer.triggerMatchGoalFx(gx, gy, gSide, {
+                number: gActorPlayer && gActorPlayer.squadNumber,
+                name: gActorName,
+                durationMs: totalGoalMs
+              });
             }
           }
         }
