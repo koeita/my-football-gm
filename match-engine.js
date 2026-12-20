@@ -5126,23 +5126,25 @@ function buildHighlightScript(ev, ctx = {}) {
   let impactLat = 50;
 
   if (outcome === 'goal') {
-    impactLat = rf(44.8, 55.2);
+    impactLat = rf(45.2, 54.8);
     const impactDepth = 105.0; // ゴールラインを越えて奥のネットにしっかり当てる
-    const netEndDepth = 103.6; // ネットから少し跳ね返ってネット内で落ち着く
-    const netEndLat = clamp(impactLat + (impactLat >= 50 ? 1.2 : -1.2), 44, 56);
-    const tBounceEnd = tImpact + 0.95;
+    const netEndDepth = 103.8; // ネットから少し跳ね返ってネット内で落ち着く
+    const netEndLat = clamp(impactLat + (impactLat >= 50 ? 1.0 : -1.0), 44.5, 55.5);
+    const tBounceEnd = tImpact + 0.90;
     const tCard = tImpact + 1.30;
     durationSec = tImpact + 1.40;
-    const netHitZ = clamp(shotPeakZ * 0.68, 0.22, 0.56);
+    // クロスバー高を超えずネット中段〜上段へ突き刺さる高さに調整
+    const goalShotPeak = Math.min(shotPeakZ, 0.54);
+    const netHitZ = clamp(goalShotPeak * 0.58, 0.22, 0.42);
 
     pushBallSeg({
-      t0: tShotStart, t1: tImpact, type: 'shot', peakZ: shotPeakZ,
+      t0: tShotStart, t1: tImpact, type: 'shot', peakZ: goalShotPeak,
       fromDepth: shootDepth, fromLat: shootLat, toDepth: impactDepth, toLat: impactLat,
       showTrail: true, trailColor: shotTrailColor, isGoal: true, isShot: true,
       endZ: netHitZ
     });
     pushBallSeg({
-      t0: tImpact, t1: tBounceEnd, type: 'net_bounce', peakZ: Math.max(0.22, netHitZ * 0.62),
+      t0: tImpact, t1: tBounceEnd, type: 'net_bounce', peakZ: Math.max(0.18, netHitZ * 0.52),
       fromDepth: impactDepth, fromLat: impactLat, toDepth: netEndDepth, toLat: netEndLat,
       startZ: netHitZ
     });
@@ -5359,9 +5361,11 @@ function _evalHighlightBallAt(segments, t) {
     posU = 1 - Math.pow(1 - u, 1.32);
     z = Math.sin(u * Math.PI) * (seg.peakZ || 1.6);
   } else if (seg.type === 'shot') {
-    posU = 1 - Math.pow(1 - u, 1.38);
+    // ゴールシュートは終盤まで勢いが落ちないようにしてネット着弾の迫力を出す
+    posU = seg.isGoal ? Math.pow(u, 0.92) : (1 - Math.pow(1 - u, 1.38));
     const endZ = typeof seg.endZ === 'number' ? seg.endZ : 0;
-    z = Math.sin(u * Math.PI) * (seg.peakZ || 0.42) + endZ * u;
+    const arcScale = seg.isGoal ? 0.55 : 1.0;
+    z = Math.sin(u * Math.PI) * (seg.peakZ || 0.42) * arcScale + endZ * u;
   } else if (seg.type === 'net_bounce') {
     // 奥のネットに当たってから落下・小バウンドしながら減速
     posU = 1 - Math.pow(1 - u, 2.35);

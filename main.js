@@ -41843,7 +41843,7 @@ function renderCommercialSummaryCard() {
   const identityBtnLabel = identityEditable ? 'エンブレム・ユニフォーム' : 'デザイン確認';
 
   sumRoot.innerHTML = `
-    <div class="panel-header">
+    <div class="panel-header comm-ov-header">
       <div>
         <h2 class="panel-title">興行計画</h2>
       </div>

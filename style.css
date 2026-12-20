@@ -38909,3 +38909,42 @@ body::-webkit-scrollbar,
     background-color: rgba(10, 12, 16, 0.80) !important;
   }
 }
+
+/* 興行計画ヘッダーアクション（モバイル未設定時のボタンはみ出し防止） */
+.comm-ov-header {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.comm-ov-head-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.comm-ov-head-actions .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+@media (max-width: 768px) {
+  .comm-ov-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .comm-ov-head-actions {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  .comm-ov-status {
+    width: 100%;
+  }
+  .comm-ov-head-actions .btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 7px 10px;
+    font-size: 12px;
+    text-align: center;
+  }
+}
