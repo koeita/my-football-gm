@@ -706,10 +706,14 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
   const simQuickCards = (starters, club) => {
     const cardWeights = [48, 36, 13, 3];
     const numYellow = typeof avatarWeightedPick === 'function' ? avatarWeightedPick(cardWeights, Math.random) : randInt(0, 1);
-    const nonGk = starters.filter(p => (p.assignedPos || p.pos) !== 'GK');
-    const pool = nonGk.length > 0 ? nonGk : starters;
+    const nonGk = starters.filter(p => p && (p.assignedPos || p.pos) !== 'GK');
+    const pool = nonGk.length > 0 ? nonGk : starters.filter(Boolean);
+    const sentOffIds = new Set();
+    let hasRed = false;
     for (let c = 0; c < numYellow; c++) {
-      const target = pool[randInt(0, pool.length - 1)];
+      const avail = pool.filter(p => p && p.id && !sentOffIds.has(p.id));
+      if (avail.length === 0) break;
+      const target = avail[randInt(0, avail.length - 1)];
       if (target && target.id) {
         if (!cardsMap[target.id]) cardsMap[target.id] = { yellow: 0, red: 0 };
         cardsMap[target.id].yellow += 1;
@@ -719,18 +723,34 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
           if (!target.careerStats) target.careerStats = { appearances: target.appearances || 0, goals: target.goals || 0, assists: target.assists || 0 };
           target.careerStats.yellowCards = (target.careerStats.yellowCards || 0) + 1;
         }
+        // イエロー2枚目は退場（レッドカード付与）
+        if (cardsMap[target.id].yellow >= 2 && !sentOffIds.has(target.id)) {
+          sentOffIds.add(target.id);
+          hasRed = true;
+          cardsMap[target.id].red += 1;
+          redCardEvents.push({ minute: null, clubId: club ? club.id : null, player: target, isSecondYellow: true });
+          if (recordOfficial) {
+            target.redCards = (target.redCards || 0) + 1;
+            if (!target.careerStats) target.careerStats = { appearances: target.appearances || 0, goals: target.goals || 0, assists: target.assists || 0 };
+            target.careerStats.redCards = (target.careerStats.redCards || 0) + 1;
+          }
+        }
       }
     }
-    if (Math.random() < 0.02) {
-      const target = pool[randInt(0, pool.length - 1)];
-      if (target && target.id) {
-        if (!cardsMap[target.id]) cardsMap[target.id] = { yellow: 0, red: 0 };
-        cardsMap[target.id].red += 1;
-        redCardEvents.push({ minute: null, clubId: club ? club.id : null, player: target });
-        if (recordOfficial) {
-          target.redCards = (target.redCards || 0) + 1;
-          if (!target.careerStats) target.careerStats = { appearances: target.appearances || 0, goals: target.goals || 0, assists: target.assists || 0 };
-          target.careerStats.redCards = (target.careerStats.redCards || 0) + 1;
+    if (!hasRed && Math.random() < 0.02) {
+      const avail = pool.filter(p => p && p.id && !sentOffIds.has(p.id));
+      if (avail.length > 0) {
+        const target = avail[randInt(0, avail.length - 1)];
+        if (target && target.id) {
+          sentOffIds.add(target.id);
+          if (!cardsMap[target.id]) cardsMap[target.id] = { yellow: 0, red: 0 };
+          cardsMap[target.id].red += 1;
+          redCardEvents.push({ minute: null, clubId: club ? club.id : null, player: target, isSecondYellow: false });
+          if (recordOfficial) {
+            target.redCards = (target.redCards || 0) + 1;
+            if (!target.careerStats) target.careerStats = { appearances: target.appearances || 0, goals: target.goals || 0, assists: target.assists || 0 };
+            target.careerStats.redCards = (target.careerStats.redCards || 0) + 1;
+          }
         }
       }
     }
@@ -837,8 +857,11 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     const oppId = isHome ? m.awayId : m.homeId;
     const canonical = (oppId && typeof getClubById === 'function') ? getClubById(oppId) : null;
     const picked = (canonical && Array.isArray(canonical.players) && canonical.players.length > 0) ? canonical : (canonical || rawOpp);
-    if (picked && picked.country === 'ENG' && (!Array.isArray(picked.players) || picked.players.length < 11) && typeof ensurePlayableClubStructure === 'function') {
-      ensurePlayableClubStructure(picked);
+    if (picked && (!Array.isArray(picked.players) || picked.players.length < 11) && typeof ensurePlayableClubStructure === 'function') {
+      ensurePlayableClubStructure(picked, picked.country === 'ENG' ? null : 'd1');
+    }
+    if (picked && Array.isArray(picked.players) && picked.players.length > 11 && !picked.players.some(p => p && !p.isStarter && p.isBench === true) && typeof optimizeClubBench === 'function') {
+      optimizeClubBench(picked, currentDay.cupCompType || 'nationalCup');
     }
     return picked;
   };
@@ -3003,17 +3026,38 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
   const cardsMap = {};
   const yellowCardEvents = [];
   const redCardEvents = [];
-  const buildCardCandidates = (starters, subEvents) => {
-    const outIds = new Set((subEvents || []).map(ev => ev && ev.outPlayer && ev.outPlayer.id).filter(Boolean));
-    const inPlayers = (subEvents || []).map(ev => ev && ev.inPlayer).filter(Boolean);
-    const base = (starters || []).filter(p => p && !outIds.has(p.id));
-    const merged = [...base];
-    inPlayers.forEach(ip => { if (ip && !merged.some(x => x && x.id === ip.id)) merged.push(ip); });
-    return merged.length > 0 ? merged : (starters || []);
+  const buildCardPoolAtMinute = (starters, subEvents, minute = null) => {
+    const events = Array.isArray(subEvents) ? subEvents : [];
+    const outMinById = new Map();
+    const inEntries = [];
+    events.forEach(ev => {
+      if (!ev) return;
+      const evMin = typeof ev.minute === 'number' ? ev.minute : 68;
+      if (ev.outPlayer && ev.outPlayer.id) outMinById.set(ev.outPlayer.id, evMin);
+      if (ev.inPlayer && ev.inPlayer.id) inEntries.push({ player: ev.inPlayer, inMin: evMin });
+    });
+    const merged = [];
+    const pushUnique = (p) => { if (p && p.id && !merged.some(x => x && x.id === p.id)) merged.push(p); };
+    if (minute === null) {
+      // 時刻指定なし：全スタメン（途中OUT前含む）＋途中IN
+      (starters || []).forEach(pushUnique);
+      inEntries.forEach(e => pushUnique(e.player));
+    } else {
+      // 指定時刻にピッチ上にいる選手のみを対象にする（前半退場に後半IN選手が選ばれる矛盾を防止）
+      (starters || []).forEach(p => {
+        if (!p || !p.id) return;
+        const outMin = outMinById.get(p.id);
+        if (outMin !== undefined && outMin <= minute) return;
+        pushUnique(p);
+      });
+      inEntries.forEach(e => {
+        if (e.inMin <= minute) pushUnique(e.player);
+      });
+    }
+    const nonGk = merged.filter(p => (p.assignedPos || p.pos) !== 'GK');
+    return nonGk.length > 0 ? nonGk : (merged.length > 0 ? merged : (starters || []));
   };
-  const homeCardPool = buildCardCandidates(homeStarters, homeSubEvents);
-  const awayCardPool = buildCardCandidates(awayStarters, awaySubEvents);
-  const simulateCardsForSquad = (starters, club, forcedRed = false, forcedRedMinute = null) => {
+  const simulateCardsForSquad = (starters, subEvents, club, forcedRed = false, forcedRedMinute = null) => {
     const tac = typeof normalizeTacticKey === 'function' ? normalizeTacticKey(club && club.tactic) : 'balanced';
     const divProf = getMatchDivisionProfile(club);
     const avgTeamYellows = (divProf && typeof divProf.avgYellowsPerMatch === 'number') ? (divProf.avgYellowsPerMatch / 2) : 1.75;
@@ -3021,14 +3065,46 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
     const expectedYellows = avgTeamYellows * tacCardMult;
     const cardWeights = expectedYellows >= 2.0 ? [22, 36, 26, 12, 4] : [32, 38, 20, 8, 2];
     const numYellow = typeof avatarWeightedPick === 'function' ? avatarWeightedPick(cardWeights, Math.random) : randInt(0, 2);
-    const nonGk = starters.filter(p => (p.assignedPos || p.pos) !== 'GK');
-    const pool = nonGk.length > 0 ? nonGk : starters;
+    const cardBins = (typeof MATCH_PATTERN_MODEL !== 'undefined' && MATCH_PATTERN_MODEL && MATCH_PATTERN_MODEL.cardMinuteBins5)
+      ? MATCH_PATTERN_MODEL.cardMinuteBins5
+      : null;
+    const sentOffIds = new Set();
+    let hasRedEvent = false;
+    const basePool = buildCardPoolAtMinute(starters, subEvents, null);
+    const forcedMinutePool = forcedRed && forcedRedMinute != null
+      ? buildCardPoolAtMinute(starters, subEvents, forcedRedMinute)
+      : basePool;
+    const recordRedForPlayer = (target, redMin, isSecondYellow = false) => {
+      if (!target || !target.id || sentOffIds.has(target.id)) return false;
+      sentOffIds.add(target.id);
+      hasRedEvent = true;
+      if (!cardsMap[target.id]) cardsMap[target.id] = { yellow: 0, red: 0 };
+      cardsMap[target.id].red += 1;
+      target.redCards = (target.redCards || 0) + 1;
+      if (!target.careerStats) target.careerStats = { appearances: target.appearances || 0, goals: target.goals || 0, assists: target.assists || 0 };
+      target.careerStats.redCards = (target.careerStats.redCards || 0) + 1;
+      redCardEvents.push({
+        minute: redMin != null ? redMin : sampleMinuteFrom5MinBins(cardBins, 22, 85),
+        clubId: club ? club.id : null,
+        player: target,
+        isSecondYellow: Boolean(isSecondYellow)
+      });
+      return true;
+    };
+
     for (let c = 0; c < numYellow; c++) {
-      const target = pickWeightedCardPlayer(pool);
-      if (target) {
-        if (target.id) {
-          if (!cardsMap[target.id]) cardsMap[target.id] = { yellow: 0, red: 0 };
-          cardsMap[target.id].yellow += 1;
+      // forcedRed がある場合は退場時刻時点でピッチ上の選手を優先対象にし、2枚目退場と時刻整合を取る
+      const rawCandidates = (forcedRed && !hasRedEvent && c === numYellow - 1) ? forcedMinutePool : basePool;
+      const avail = rawCandidates.filter(p => p && p.id && !sentOffIds.has(p.id));
+      if (avail.length === 0) break;
+      const target = pickWeightedCardPlayer(avail);
+      if (target && target.id) {
+        if (!cardsMap[target.id]) cardsMap[target.id] = { yellow: 0, red: 0 };
+        cardsMap[target.id].yellow += 1;
+        // forcedRed 時に退場時刻時点でピッチ上にいない選手には2枚目を出さない（時刻矛盾防止）
+        if (cardsMap[target.id].yellow >= 2 && forcedRed && !hasRedEvent && !forcedMinutePool.some(x => x && x.id === target.id)) {
+          cardsMap[target.id].yellow -= 1;
+          continue;
         }
         yellowCardEvents.push({
           minute: null,
@@ -3038,32 +3114,28 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
         target.yellowCards = (target.yellowCards || 0) + 1;
         if (!target.careerStats) target.careerStats = { appearances: target.appearances || 0, goals: target.goals || 0, assists: target.assists || 0 };
         target.careerStats.yellowCards = (target.careerStats.yellowCards || 0) + 1;
+        // 同一選手が2枚目のイエローを受けた場合は退場（レッドカードへ昇格）
+        if (cardsMap[target.id].yellow >= 2 && !sentOffIds.has(target.id)) {
+          const redMin = (forcedRed && !hasRedEvent && forcedRedMinute != null)
+            ? forcedRedMinute
+            : sampleMinuteFrom5MinBins(cardBins, 35, 88);
+          recordRedForPlayer(target, redMin, true);
+        }
       }
     }
+
     const redProb = (divProf && typeof divProf.avgRedsPerMatch === 'number') ? clamp(divProf.avgRedsPerMatch / 2, 0.015, 0.07) : 0.025;
-    if (forcedRed || (!match && Math.random() < redProb)) {
-      const target = pickWeightedCardPlayer(pool);
+    if ((forcedRed && !hasRedEvent) || (!match && !hasRedEvent && Math.random() < redProb)) {
+      const redMin = forcedRedMinute != null ? forcedRedMinute : sampleMinuteFrom5MinBins(cardBins, 22, 85);
+      const redPool = buildCardPoolAtMinute(starters, subEvents, redMin).filter(p => p && p.id && !sentOffIds.has(p.id));
+      const target = pickWeightedCardPlayer(redPool.length > 0 ? redPool : basePool.filter(p => p && p.id && !sentOffIds.has(p.id)));
       if (target) {
-        if (target.id) {
-          if (!cardsMap[target.id]) cardsMap[target.id] = { yellow: 0, red: 0 };
-          cardsMap[target.id].red += 1;
-        }
-        target.redCards = (target.redCards || 0) + 1;
-        if (!target.careerStats) target.careerStats = { appearances: target.appearances || 0, goals: target.goals || 0, assists: target.assists || 0 };
-        target.careerStats.redCards = (target.careerStats.redCards || 0) + 1;
-        const cardBins = (typeof MATCH_PATTERN_MODEL !== 'undefined' && MATCH_PATTERN_MODEL && MATCH_PATTERN_MODEL.cardMinuteBins5)
-          ? MATCH_PATTERN_MODEL.cardMinuteBins5
-          : null;
-        redCardEvents.push({
-          minute: forcedRedMinute || sampleMinuteFrom5MinBins(cardBins, 22, 85),
-          clubId: club.id,
-          player: target
-        });
+        recordRedForPlayer(target, redMin, false);
       }
     }
   };
-  simulateCardsForSquad(homeCardPool, homeClub, Boolean(match && match.homeRedCard), match && match.homeRedMinute);
-  simulateCardsForSquad(awayCardPool, awayClub, Boolean(match && match.awayRedCard), match && match.awayRedMinute);
+  simulateCardsForSquad(homeStarters, homeSubEvents, homeClub, Boolean(match && match.homeRedCard), match && match.homeRedMinute);
+  simulateCardsForSquad(awayStarters, awaySubEvents, awayClub, Boolean(match && match.awayRedCard), match && match.awayRedMinute);
   if (match) {
     match.yellowCardEvents = yellowCardEvents;
     match.redCardEvents = redCardEvents;
@@ -9373,9 +9445,13 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
 
       let cardMidLeft = '';
       if (isSentOff || yellowCount > 0) {
-        const yIcons = yellowCount > 0 ? `<span class="sbn-icon-dot">${yellowCardSvg}</span>`.repeat(Math.min(yellowCount, 2)) : '';
-        const rIcon = isSentOff ? `<span class="sbn-icon-dot">${redCardSvg}</span>` : '';
-        cardMidLeft = `<span class="sbn-mid-left sbn-event-group" title="${isSentOff ? (redMinute ? `${redMinute}分 退場` : '退場') : '警告'}">${yIcons}${rIcon}</span>`;
+        if (yellowCount >= 2 && isSentOff) {
+          cardMidLeft = `<span class="sbn-mid-left" title="${redMinute ? `${redMinute}分 警告2枚で退場` : '警告2枚で退場'}"><span class="sbn-card-stack"><span class="sbn-card-back">${yellowCardSvg}</span><span class="sbn-card-front">${redCardSvg}</span></span></span>`;
+        } else {
+          const yIcons = yellowCount > 0 ? `<span class="sbn-icon-dot">${yellowCardSvg}</span>`.repeat(Math.min(yellowCount, 2)) : '';
+          const rIcon = isSentOff ? `<span class="sbn-icon-dot">${redCardSvg}</span>` : '';
+          cardMidLeft = `<span class="sbn-mid-left sbn-event-group" title="${isSentOff ? (redMinute ? `${redMinute}分 退場` : '退場') : '警告'}">${yIcons}${rIcon}</span>`;
+        }
       }
 
       const subOutBadge = subOutMin !== null
@@ -9445,8 +9521,12 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
             : '';
 
           let eventBadges = '';
-          if (yellowCount > 0) eventBadges += `<span class="sbsr-ev" title="警告">${`<span class="sbn-icon-dot is-sm">${yellowCardSvg}</span>`.repeat(Math.min(yellowCount, 2))}</span>`;
-          if (isSentOff) eventBadges += `<span class="sbsr-ev" title="退場"><span class="sbn-icon-dot is-sm">${redCardSvg}</span></span>`;
+          if (yellowCount >= 2 && isSentOff) {
+            eventBadges += `<span class="sbsr-ev" title="警告2枚で退場"><span class="sbn-card-stack is-sm"><span class="sbn-card-back">${yellowCardSvg}</span><span class="sbn-card-front">${redCardSvg}</span></span></span>`;
+          } else {
+            if (yellowCount > 0) eventBadges += `<span class="sbsr-ev" title="警告">${`<span class="sbn-icon-dot is-sm">${yellowCardSvg}</span>`.repeat(Math.min(yellowCount, 2))}</span>`;
+            if (isSentOff) eventBadges += `<span class="sbsr-ev" title="退場"><span class="sbn-icon-dot is-sm">${redCardSvg}</span></span>`;
+          }
           if (assistsCount > 0) eventBadges += `<span class="sbsr-ev" title="${assistsCount}アシスト">${`<span class="sbn-icon-dot is-sm">${assistBootSvg}</span>`.repeat(assistsCount)}</span>`;
           if (goalsCount > 0) eventBadges += `<span class="sbsr-ev" title="${goalsCount}得点">${`<span class="sbn-icon-dot is-sm">${goalBallSvg}</span>`.repeat(goalsCount)}</span>`;
 

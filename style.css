@@ -40410,6 +40410,35 @@ body::-webkit-scrollbar,
 .sbn-icon-dot svg {
   display: block;
 }
+.sbn-card-stack {
+  position: relative;
+  display: inline-block;
+  width: 12px;
+  height: 13px;
+  flex-shrink: 0;
+}
+.sbn-card-stack .sbn-card-back {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  line-height: 0;
+  z-index: 1;
+}
+.sbn-card-stack .sbn-card-front {
+  position: absolute;
+  right: 0;
+  top: 0;
+  line-height: 0;
+  z-index: 2;
+}
+.sbn-card-stack.is-sm {
+  width: 11px;
+  height: 12px;
+}
+.sbn-card-stack.is-sm svg {
+  width: 8px;
+  height: 10px;
+}
 .sbsr-cap {
   width: 12px;
   height: 12px;

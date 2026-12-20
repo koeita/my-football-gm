@@ -1034,11 +1034,19 @@ function initPreseasonCup() {
   // シャッフルして3チームを選出
   const shuffled = [...candidates].sort(() => Math.random() - 0.5);
   const invitedRaw = shuffled.slice(0, 3);
-  const invitedClubs = invitedRaw.map(c => (Array.isArray(c.players) && c.players.length >= 11) ? c : ({
-    ...c,
-    isPlayer: false,
-    avgOvr: c.basePower || 78
-  }));
+  const invitedClubs = invitedRaw.map(c => {
+    const existing = (c && c.id && typeof getClubById === 'function') ? getClubById(c.id) : null;
+    const baseClub = (existing && Array.isArray(existing.players) && existing.players.length >= 11)
+      ? existing
+      : ((Array.isArray(c.players) && c.players.length >= 11) ? c : { ...c, isPlayer: false, avgOvr: c.basePower || 78 });
+    if ((!Array.isArray(baseClub.players) || baseClub.players.length < 11) && typeof ensurePlayableClubStructure === 'function') {
+      ensurePlayableClubStructure(baseClub, 'd1');
+    }
+    if (Array.isArray(baseClub.players) && baseClub.players.length > 11 && !baseClub.players.some(p => p && !p.isStarter && p.isBench === true) && typeof optimizeClubBench === 'function') {
+      optimizeClubBench(baseClub, 'preseasonCup');
+    }
+    return baseClub;
+  });
 
   const participants = [
     {

@@ -688,11 +688,20 @@ function saveGameToStorage(force = false, targetSlot = null) {
         inPlayer: ev.inPlayer ? { id: ev.inPlayer.id, name: ev.inPlayer.name, pos: ev.inPlayer.pos, squadNumber: ev.inPlayer.squadNumber } : null
       };
     };
+    const slimYellowCard = (ev) => {
+      if (!ev || typeof ev !== 'object') return ev;
+      return {
+        minute: ev.minute != null ? ev.minute : null,
+        clubId: ev.clubId,
+        player: ev.player ? { id: ev.player.id, name: ev.player.name, pos: ev.player.pos } : null
+      };
+    };
     const slimRedCard = (ev) => {
       if (!ev || typeof ev !== 'object') return ev;
       return {
-        minute: ev.minute,
+        minute: ev.minute != null ? ev.minute : null,
         clubId: ev.clubId,
+        isSecondYellow: Boolean(ev.isSecondYellow),
         player: ev.player ? { id: ev.player.id, name: ev.player.name, pos: ev.player.pos } : null
       };
     };
@@ -712,6 +721,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
         delete out.awayScorers;
         delete out.homeSubEvents;
         delete out.awaySubEvents;
+        delete out.yellowCardEvents;
         delete out.redCardEvents;
         return out;
       }
@@ -729,6 +739,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
       if (Array.isArray(out.awayScorers)) out.awayScorers = out.awayScorers.map(slimScorerEntry);
       if (Array.isArray(out.homeSubEvents)) out.homeSubEvents = out.homeSubEvents.map(slimSubEvent);
       if (Array.isArray(out.awaySubEvents)) out.awaySubEvents = out.awaySubEvents.map(slimSubEvent);
+      if (Array.isArray(out.yellowCardEvents)) out.yellowCardEvents = out.yellowCardEvents.map(slimYellowCard);
       if (Array.isArray(out.redCardEvents)) out.redCardEvents = out.redCardEvents.map(slimRedCard);
       return out;
     };
@@ -746,6 +757,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
       awayScorers: Array.isArray(r.awayScorers) ? r.awayScorers.map(slimScorerEntry) : [],
       homeSubEvents: Array.isArray(r.homeSubEvents) ? r.homeSubEvents.map(slimSubEvent) : [],
       awaySubEvents: Array.isArray(r.awaySubEvents) ? r.awaySubEvents.map(slimSubEvent) : [],
+      yellowCardEvents: Array.isArray(r.yellowCardEvents) ? r.yellowCardEvents.map(slimYellowCard) : [],
       redCardEvents: Array.isArray(r.redCardEvents) ? r.redCardEvents.map(slimRedCard) : []
     }));
     payload.state.schedule = slimScheduleWeeks(gameState.schedule);
@@ -773,6 +785,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
           if (Array.isArray(mr.awayScorers)) mr.awayScorers = mr.awayScorers.map(slimScorerEntry);
           if (Array.isArray(mr.homeSubEvents)) mr.homeSubEvents = mr.homeSubEvents.map(slimSubEvent);
           if (Array.isArray(mr.awaySubEvents)) mr.awaySubEvents = mr.awaySubEvents.map(slimSubEvent);
+          if (Array.isArray(mr.yellowCardEvents)) mr.yellowCardEvents = mr.yellowCardEvents.map(slimYellowCard);
           if (Array.isArray(mr.redCardEvents)) mr.redCardEvents = mr.redCardEvents.map(slimRedCard);
           rest.matchResult = mr;
         }

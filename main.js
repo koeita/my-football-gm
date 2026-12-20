@@ -30597,7 +30597,7 @@ function openPastMatchSummaryModal(weekNum) {
   const playerClub = getPlayerClub();
   let matchData = null;
   if (gameState.matchHistory) {
-    matchData = gameState.matchHistory.find(m => m && m.week === weekNum && !m.isCupMatch && (!m.compKey || m.compKey === 'league'));
+    matchData = gameState.matchHistory.find(m => m && m.week === weekNum && !m.isCupMatch && (!m.compKey || m.compKey === 'league' || m.compKey === 'd1' || m.compKey === 'd2' || m.compKey === 'd3' || m.compKey === 'd4'));
   }
   if (!matchData && gameState.schedule && gameState.schedule[weekNum - 1]) {
     const rawMatch = gameState.schedule[weekNum - 1].find(m => m.homeId === playerClub.id || m.awayId === playerClub.id);
@@ -30615,6 +30615,10 @@ function openPastMatchSummaryModal(weekNum) {
         momPlayer: rawMatch.momPlayer || null,
         momClub: rawMatch.momClub || homeClub,
         momRating: rawMatch.momRating || null,
+        homeSubEvents: Array.isArray(rawMatch.homeSubEvents) ? rawMatch.homeSubEvents : [],
+        awaySubEvents: Array.isArray(rawMatch.awaySubEvents) ? rawMatch.awaySubEvents : [],
+        yellowCardEvents: Array.isArray(rawMatch.yellowCardEvents) ? rawMatch.yellowCardEvents : [],
+        redCardEvents: Array.isArray(rawMatch.redCardEvents) ? rawMatch.redCardEvents : [],
         homePossession: rawMatch.homePossession || 50,
         awayPossession: rawMatch.awayPossession || 50,
         homeShots: fallbackHShots,
