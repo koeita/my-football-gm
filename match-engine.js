@@ -3167,7 +3167,9 @@ function advanceInjuryRecovery() {
 function playQuickMatchResult() {
   if (gameState.isGameOver || gameState.isSeasonOver || gameState.isSimulating) return;
   if (!isTodayMatchDayPending()) return;
-  if (typeof blockIfPreseasonCommercialOrSponsorRequired === 'function' && blockIfPreseasonCommercialOrSponsorRequired({ forceCheck: true })) return;
+  const curDayForGate = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
+  const isPreseasonMatchDay = Boolean(curDayForGate && (curDayForGate.cupCompType === 'preseasonCup' || curDayForGate.preseasonRound));
+  if (!isPreseasonMatchDay && typeof blockIfPreseasonCommercialOrSponsorRequired === 'function' && blockIfPreseasonCommercialOrSponsorRequired({ forceCheck: true })) return;
   const playerClub = getPlayerClub();
   if (playerClub) {
     if (gameState.managerDelegationEnabled) {
@@ -10016,7 +10018,8 @@ function openMatchPrecheckModal() {
         if (typeof showToast === 'function') showToast('負傷中の先発選手がいるためキックオフできません。', 'warning');
         return;
       }
-      if (typeof blockIfPreseasonCommercialOrSponsorRequired === 'function' && blockIfPreseasonCommercialOrSponsorRequired({ forceCheck: true })) {
+      const isPreseasonDay = Boolean(currentDay && (currentDay.cupCompType === 'preseasonCup' || currentDay.preseasonRound));
+      if (!isPreseasonDay && typeof blockIfPreseasonCommercialOrSponsorRequired === 'function' && blockIfPreseasonCommercialOrSponsorRequired({ forceCheck: true })) {
         return;
       }
       if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.playSfx === 'function') {
