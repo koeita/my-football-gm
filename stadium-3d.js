@@ -2731,12 +2731,74 @@ const Stadium3DViewer = (() => {
     return true;
   }
 
-  function triggerMatchGoalFx(pitchX, pitchY, scoringSide) {
+  function findGoalScorerNode(scoringSide, scorerInfo) {
+    if (!match3d) return null;
+    const list = scoringSide === 'away' ? match3d.awayNodes : match3d.homeNodes;
+    if (!Array.isArray(list) || list.length === 0) return null;
+    const info = scorerInfo && typeof scorerInfo === 'object' ? scorerInfo : null;
+    if (info) {
+      if (info.number != null && info.number !== '') {
+        const numStr = String(info.number);
+        const byNum = list.find(nd => nd && nd.group && nd.group.visible && nd.number != null && String(nd.number) === numStr);
+        if (byNum) return byNum;
+      }
+      if (info.name) {
+        const targetName = String(info.name).trim().toLowerCase();
+        if (targetName) {
+          const byExact = list.find(nd => nd && nd.group && nd.group.visible && nd.name && String(nd.name).trim().toLowerCase() === targetName);
+          if (byExact) return byExact;
+          const byPart = list.find(nd => nd && nd.group && nd.group.visible && nd.name && (
+            String(nd.name).toLowerCase().includes(targetName) || targetName.includes(String(nd.name).toLowerCase())
+          ));
+          if (byPart) return byPart;
+        }
+      }
+    }
+    const byFlag = list.find(nd => nd && nd.group && nd.group.visible && (nd.isActive || nd.scriptAct === 'celebrate'));
+    if (byFlag) return byFlag;
+    // 最終フォールバック：ボール（ゴール方向）に最も近い攻撃側フィールドプレーヤー
+    const refX = typeof match3d._celRefX === 'number' ? match3d._celRefX : match3d.ballCurX;
+    const refZ = typeof match3d._celRefZ === 'number' ? match3d._celRefZ : match3d.ballCurZ;
+    let best = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < list.length; i++) {
+      const nd = list[i];
+      if (!nd || !nd.group || !nd.group.visible || nd.isGk) continue;
+      const d = Math.hypot(nd.curX - refX, nd.curZ - refZ);
+      if (d < bestDist) { bestDist = d; best = nd; }
+    }
+    return best;
+  }
+
+  function triggerMatchGoalFx(pitchX, pitchY, scoringSide, scorerInfo) {
     if (activeMode !== 'match' || !match3d) return false;
     const w = pitchPctToWorldAllowGoal(pitchX, pitchY, true);
-    match3d.goalFocusUntilTs = performance.now() + 2400;
-    match3d.goalScoringSide = scoringSide || 'home';
-    triggerMatchGoalDioramaEffects(w.x, w.z, scoringSide || 'home');
+    const side = scoringSide || 'home';
+    const rawDur = scorerInfo && Number(scorerInfo.durationMs);
+    const durMs = (Number.isFinite(rawDur) && rawDur >= 1200) ? rawDur : 4600;
+    match3d.goalFocusUntilTs = performance.now() + durMs;
+    match3d.goalScoringSide = side;
+    match3d._celRefX = w.x;
+    match3d._celRefZ = w.z;
+    match3d._celScorerInfo = scorerInfo && typeof scorerInfo === 'object' ? { number: scorerInfo.number, name: scorerInfo.name } : null;
+    match3d._celScorerNode = findGoalScorerNode(side, match3d._celScorerInfo);
+    if (match3d._celScorerNode) {
+      match3d._celScorerX = match3d._celScorerNode.curX;
+      match3d._celScorerZ = match3d._celScorerNode.curZ;
+    }
+    match3d._celStartTs = performance.now();
+    triggerMatchGoalDioramaEffects(w.x, w.z, side);
+    return true;
+  }
+
+  function endMatchGoalFocus() {
+    if (!match3d) return false;
+    match3d.goalFocusUntilTs = 0;
+    match3d._celScorerNode = null;
+    match3d._celScorerInfo = null;
+    match3d._celScorerX = undefined;
+    match3d._celScorerZ = undefined;
+    match3d._celStartTs = 0;
     return true;
   }
 
@@ -2977,8 +3039,18 @@ const Stadium3DViewer = (() => {
       }
 
       if (b.isGoal) {
-        match3d.goalFocusUntilTs = performance.now() + 2600;
-        triggerMatchGoalDioramaEffects(toW.x, toW.z, b.scoringSide || (toW.x >= 0 ? 'home' : 'away'));
+        const gSide = b.scoringSide || (toW.x >= 0 ? 'home' : 'away');
+        match3d.goalFocusUntilTs = performance.now() + 4600;
+        match3d.goalScoringSide = gSide;
+        match3d._celRefX = toW.x;
+        match3d._celRefZ = toW.z;
+        match3d._celScorerNode = findGoalScorerNode(gSide, null);
+        if (match3d._celScorerNode) {
+          match3d._celScorerX = match3d._celScorerNode.curX;
+          match3d._celScorerZ = match3d._celScorerNode.curZ;
+        }
+        match3d._celStartTs = performance.now();
+        triggerMatchGoalDioramaEffects(toW.x, toW.z, gSide);
       }
     }
     return true;
@@ -3130,10 +3202,15 @@ const Stadium3DViewer = (() => {
     const isShotUnheld = !match3d.pkActive && match3d.ballClearHolder;
     let activeHolderNode = null;
     let rawActiveNode = null;
-    // 得点者座標キャッシュ（味方駆け寄り判定用）
+    // 得点者座標キャッシュ（味方駆け寄り・寄りカメラ追従用）
     if (isGoalCelebration && match3d.goalScoringSide) {
-      const scorerList = match3d.goalScoringSide === 'away' ? match3d.awayNodes : match3d.homeNodes;
-      const scorerNode = scorerList.find(nd => nd && (nd.isActive || nd.scriptAct === 'celebrate'));
+      let scorerNode = (match3d._celScorerNode && match3d._celScorerNode.group && match3d._celScorerNode.group.visible)
+        ? match3d._celScorerNode
+        : null;
+      if (!scorerNode) {
+        scorerNode = findGoalScorerNode(match3d.goalScoringSide, match3d._celScorerInfo);
+        match3d._celScorerNode = scorerNode;
+      }
       if (scorerNode) {
         match3d._celScorerX = scorerNode.curX;
         match3d._celScorerZ = scorerNode.curZ;
@@ -3141,6 +3218,8 @@ const Stadium3DViewer = (() => {
       if (!match3d._celStartTs) match3d._celStartTs = ts;
     } else {
       match3d._celStartTs = 0;
+      match3d._celScorerNode = null;
+      match3d._celScorerInfo = null;
     }
     const celElapsedSec = match3d._celStartTs ? Math.max(0, (ts - match3d._celStartTs) * 0.001) : 0;
     const CEL_STYLES = ['knee_slide', 'airplane', 'jump_open', 'fist_pump', 'thank_sky'];
@@ -3261,7 +3340,10 @@ const Stadium3DViewer = (() => {
           const distToScorer = (isGoalSide && typeof match3d._celScorerX === 'number')
             ? Math.hypot(n.curX - match3d._celScorerX, n.curZ - match3d._celScorerZ)
             : Math.hypot(n.curX - match3d.ballCurX, n.curZ - match3d.ballCurZ);
-          const isPrimaryScorer = (isGoalSide && n.isActive) || (act === 'celebrate' && n.isActive);
+          const isPrimaryScorer = (isGoalSide && (
+            (match3d._celScorerNode && n === match3d._celScorerNode)
+            || (!match3d._celScorerNode && n.isActive)
+          )) || (act === 'celebrate' && n.isActive);
           const isTeammateCelebrate = !isPrimaryScorer && (
             act === 'celebrate'
             || (isGoalSide && !n.isGk && distToScorer < 6.5)
@@ -3795,13 +3877,27 @@ const Stadium3DViewer = (() => {
         const fx = match3d.scriptActive ? match3d.scriptFocusX : bx;
         const fz = match3d.scriptActive ? match3d.scriptFocusZ : bz;
         if (isGoalZoom) {
-          // ゴール時：ネットの揺れと祝福の輪が迫力よく収まる寄りカメラ
-          targetLookAtX = fx * 0.82;
-          targetLookAtY = b.y + 0.30;
-          targetLookAtZ = fz * 0.48;
-          targetTheta = fx >= 0 ? 0.18 : -0.18;
-          targetPhi = 1.02;
-          targetRadius = Math.max(8.2, b.baseRadius * 0.66);
+          // ゴール時：得点者本人にロックオンしてグッと寄り、ゆっくり回り込んで余韻を見せる
+          const celNode = (isGoalCelebration && match3d._celScorerNode && match3d._celScorerNode.group && match3d._celScorerNode.group.visible)
+            ? match3d._celScorerNode
+            : null;
+          if (celNode) {
+            targetLookAtX = celNode.curX;
+            targetLookAtY = b.y + 0.42;
+            targetLookAtZ = celNode.curZ;
+            const sideSign = celNode.curX >= 0 ? 1 : -1;
+            const panSweep = Math.sin(Math.min(1, celElapsedSec / 4.2) * Math.PI * 0.5) * 0.28;
+            targetTheta = sideSign * (0.20 + panSweep);
+            targetPhi = 1.08;
+            targetRadius = Math.max(4.8, Math.min(6.2, b.baseRadius * 0.36));
+          } else {
+            targetLookAtX = fx * 0.92;
+            targetLookAtY = b.y + 0.38;
+            targetLookAtZ = fz * 0.72;
+            targetTheta = fx >= 0 ? 0.22 : -0.22;
+            targetPhi = 1.05;
+            targetRadius = Math.max(5.8, Math.min(7.4, b.baseRadius * 0.46));
+          }
         } else if (match3d.scriptActive && match3d.scriptCameraMode === 'box') {
           // ファイナルサード・ボックス内進入時：ゴール前の密集とシュートにグッと寄る
           targetLookAtX = fx * 0.72;
@@ -4791,7 +4887,8 @@ const Stadium3DViewer = (() => {
       tickMatch3dFrame(dt, ts);
     }
     if (!isCinematicMode()) {
-      const camEase = Math.min(1, dt * (activeMode === 'match' ? 3.8 : 7.0));
+      const isGoalCamNow = activeMode === 'match' && match3d && ts < match3d.goalFocusUntilTs;
+      const camEase = Math.min(1, dt * (activeMode === 'match' ? (isGoalCamNow ? 4.4 : 3.8) : 7.0));
       camRadius += (targetRadius - camRadius) * camEase;
       camLookAtX += (targetLookAtX - camLookAtX) * camEase;
       camLookAtY += (targetLookAtY - camLookAtY) * camEase;
@@ -5282,6 +5379,7 @@ const Stadium3DViewer = (() => {
     updateMatchState,
     applyMatchScriptFrame,
     triggerMatchGoalFx,
+    endMatchGoalFocus,
     triggerMatchSaveFx,
     triggerMatchCrowdReaction,
     clearMatchScriptMode,

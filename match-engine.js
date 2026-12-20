@@ -4264,6 +4264,10 @@ function clearMatchLiveTimers() {
     if (shEl) shEl.classList.remove('is-score-bump');
     if (saEl) saEl.classList.remove('is-score-bump');
   }
+  if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.endMatchGoalFocus === 'function') {
+    Stadium3DViewer.endMatchGoalFocus();
+  }
+  matchLiveState.simGoalResumeFn = null;
 }
 
 /**
@@ -6518,10 +6522,16 @@ function playHighlightScriptPlayer(ev, onComplete) {
           && typeof Stadium3DViewer.triggerMatchGoalFx === 'function') {
           const gp = cue.pitchPos || { x: isHomeGoal ? 100.5 : -0.5, y: 50 };
           const bSwapped = isMatchSidesSwapped();
+          const goalActor = ev.actor || null;
           Stadium3DViewer.triggerMatchGoalFx(
             bSwapped ? (100 - gp.x) : gp.x,
             bSwapped ? (100 - gp.y) : gp.y,
-            ev.side
+            ev.side,
+            {
+              number: goalActor && goalActor.squadNumber,
+              name: goalActor && goalActor.name,
+              durationMs: 5200
+            }
           );
         }
         if (isPlayerGoal) {
@@ -7774,10 +7784,10 @@ function escapeGoalHtml(text) {
 function computeGoalPresentationDurationMs(speed, isFullscreen, isHomeGoal, isPlayerGoal) {
   const sp = Number(speed) === 4 ? 4 : (Number(speed) === 1 ? 1 : 2);
   const table = (isHomeGoal || isFullscreen)
-    ? { 1: 3200, 2: 2600, 4: 1800 }
-    : { 1: 2600, 2: 2100, 4: 1450 };
-  const base = table[sp] || 2600;
-  return isPlayerGoal ? base : Math.max(1200, Math.round(base * 0.85));
+    ? { 1: 4600, 2: 4000, 4: 2800 }
+    : { 1: 4000, 2: 3400, 4: 2300 };
+  const base = table[sp] || 4000;
+  return isPlayerGoal ? base : Math.max(2000, Math.round(base * 0.88));
 }
 
 /**
@@ -7885,6 +7895,14 @@ function finishMatchGoalPresentation() {
     if (shEl) shEl.classList.remove('is-score-bump');
     if (saEl) saEl.classList.remove('is-score-bump');
   }
+  if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.endMatchGoalFocus === 'function') {
+    Stadium3DViewer.endMatchGoalFocus();
+  }
+  if (typeof matchLiveState.simGoalResumeFn === 'function') {
+    const resumeSim = matchLiveState.simGoalResumeFn;
+    matchLiveState.simGoalResumeFn = null;
+    resumeSim();
+  }
 
   // SIM物理シミュレーション再生中は旧タイマーやキックオフ強制リセットを走らせない
   if (typeof _simPitchRafId !== 'undefined' && _simPitchRafId) {
@@ -7935,7 +7953,10 @@ function presentMatchGoalSequence(ev) {
 
   const { homeTheme, awayTheme } = resolveSummaryKitThemes(homeClub, awayClub);
   const targetTheme = isHomeGoal ? homeTheme : awayTheme;
-  const durationMs = computeGoalPresentationDurationMs(matchLiveState.speed, isFullscreen, isHomeGoal, isPlayerGoal);
+  const evDurRaw = Number(ev.durationMs);
+  const durationMs = (Number.isFinite(evDurRaw) && evDurRaw >= 1200)
+    ? evDurRaw
+    : computeGoalPresentationDurationMs(matchLiveState.speed, isFullscreen, isHomeGoal, isPlayerGoal);
 
   // ピッチ＆スコアボード連動エフェクト
   const pitchEl = document.getElementById('match-2d-pitch');
@@ -11136,7 +11157,7 @@ function playSimPitchMatchOn3d(options = {}) {
       if (ev.type === 'goal' || ev.type === 'save' || ev.type === 'corner' || ev.type === 'free_kick' || ev.type === 'penalty') {
         const centerSec = ev.t != null ? Math.max(0, Number(ev.t)) : Math.max(0, Number(ev.minute || 0) * 60);
         const pre = ev.type === 'goal' ? 10 : ((ev.type === 'free_kick' || ev.type === 'penalty') ? 3.5 : 6);
-        const post = ev.type === 'goal' ? 3.2 : (ev.type === 'corner' ? 9.0 : (ev.type === 'penalty' ? 8.5 : (ev.type === 'free_kick' ? 8.0 : 2.5)));
+        const post = ev.type === 'goal' ? 4.5 : (ev.type === 'corner' ? 9.0 : (ev.type === 'penalty' ? 8.5 : (ev.type === 'free_kick' ? 8.0 : 2.5)));
         const win = [Math.max(0, centerSec - pre), Math.min(totalSec, centerSec + post)];
         rawWindows.push(win);
         majorWindows.push(win);
@@ -11804,20 +11825,27 @@ function playSimPitchMatchOn3d(options = {}) {
           if (hG + aG > lastGoalCount) {
             const prevTotalG = lastGoalCount;
             lastGoalCount = hG + aG;
-            goalPauseRemaining = 0;
+            const gSide = lastGoalSide === 'away' ? 'away' : 'home';
+            const gClub = mdClubs ? (gSide === 'home' ? mdClubs.homeClub : mdClubs.awayClub) : null;
+            const gActorPlayer = lastGoalEv ? resolveSimActorPlayer(lastGoalEv) : null;
+            const gActorName = lastGoalEv ? (resolveSimActorName(lastGoalEv) || (gSide === 'home' ? homeTeamName : awayTeamName)) : (gSide === 'home' ? homeTeamName : awayTeamName);
+            const gIsHome = gSide === 'home';
+            const gIsPlayer = Boolean(gClub && gClub.isPlayer);
+            const gMin = lastGoalEv ? Math.max(1, Number(lastGoalEv.minute) || (Math.floor((lastGoalEv.t || 0) / 60) + 1)) : 1;
+            const dTag = prevTotalG === 0 ? 'OPENER' : (hG === aG ? 'EQUALIZER' : (gMin >= 85 ? 'LATE WINNER' : ''));
+            const curSpd = (typeof matchLiveState !== 'undefined' && matchLiveState) ? matchLiveState.speed : 2;
+            const goalHoldMs = typeof computeGoalPresentationDurationMs === 'function'
+              ? computeGoalPresentationDurationMs(curSpd, Boolean(dTag), gIsHome, gIsPlayer)
+              : 4000;
+            goalPauseRemaining = goalHoldMs / 1000;
             if (typeof matchLiveState !== 'undefined' && matchLiveState) {
               matchLiveState.liveHomeScore = hG;
               matchLiveState.liveAwayScore = aG;
+              matchLiveState.simGoalResumeFn = () => { goalPauseRemaining = 0; };
             }
             playSimSfx('sfx_kick', { volumeScale: 0.95 });
             playSimSfx('sfx_goal_cheer', { delayMs: 120, volumeScale: 1.0 });
             if (typeof presentMatchGoalSequence === 'function' && lastGoalEv) {
-              const gSide = lastGoalSide === 'away' ? 'away' : 'home';
-              const gClub = mdClubs ? (gSide === 'home' ? mdClubs.homeClub : mdClubs.awayClub) : null;
-              const gActorPlayer = resolveSimActorPlayer(lastGoalEv);
-              const gActorName = resolveSimActorName(lastGoalEv) || (gSide === 'home' ? homeTeamName : awayTeamName);
-              const gMin = Math.max(1, Number(lastGoalEv.minute) || (Math.floor((lastGoalEv.t || 0) / 60) + 1));
-              const dTag = prevTotalG === 0 ? 'OPENER' : (hG === aG ? 'EQUALIZER' : (gMin >= 85 ? 'LATE WINNER' : ''));
               presentMatchGoalSequence({
                 side: gSide,
                 minute: gMin,
@@ -11826,6 +11854,7 @@ function playSimPitchMatchOn3d(options = {}) {
                 afterHomeScore: hG,
                 afterAwayScore: aG,
                 dramaTag: dTag,
+                durationMs: goalHoldMs,
                 isDramaticFullscreen: false
               });
             } else {
@@ -11839,7 +11868,11 @@ function playSimPitchMatchOn3d(options = {}) {
               const rawGy = (lastGoalEv && lastGoalEv.y != null) ? (lastGoalEv.y / pitchH) * 100 : by;
               const gx = isSecondHalfGoal ? (100 - rawGx) : rawGx;
               const gy = isSecondHalfGoal ? (100 - rawGy) : rawGy;
-              Stadium3DViewer.triggerMatchGoalFx(gx, gy, lastGoalSide || 'home');
+              Stadium3DViewer.triggerMatchGoalFx(gx, gy, gSide, {
+                number: gActorPlayer && gActorPlayer.squadNumber,
+                name: gActorName,
+                durationMs: goalHoldMs
+              });
             }
           }
         }
