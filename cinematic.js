@@ -320,7 +320,7 @@ const CinematicOverlay = (() => {
       : '';
     const metricsList = Array.isArray(cfg.metrics) ? cfg.metrics.slice(0, 3) : [];
     const metricsHtml = metricsList.length > 0
-      ? `<div class="cinematic-metrics">${metricsList.map(m => {
+      ? `<div class="cinematic-metrics" data-count="${metricsList.length}">${metricsList.map(m => {
         const toneCls = m.tone ? `tone-${escapeHtml(m.tone)}` : '';
         return `
           <div class="cinematic-metric-item">
