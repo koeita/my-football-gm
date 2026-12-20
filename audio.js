@@ -66,11 +66,12 @@ const AUDIO_MANIFEST = {
     cooldownMs: 250
   },
 
-  // UI操作音（Kenney Interface Sounds / CC0 実音源）
+  // UI操作音（Kenney Interface Sounds / CC0 実音源・低めピッチ調整）
   ui_tap: {
     src: 'assets/audio/ui_tap.wav',
     channel: 'se',
-    gain: 0.42,
+    gain: 0.48,
+    playbackRate: 0.65,
     cooldownMs: 60
   }
 };
@@ -1033,9 +1034,12 @@ const SoundEngine = (() => {
 
       const source = ctx.createBufferSource();
       source.buffer = buf;
-      // キック音の単調さを和らげるためわずかにピッチ揺らぎを付与
-      if (key === 'sfx_kick' && source.playbackRate) {
-        source.playbackRate.value = 0.93 + Math.random() * 0.14;
+      // 基本再生ピッチ（ui_tapの低音化等）＋キック音のわずかなランダム揺らぎ
+      if (source.playbackRate) {
+        const baseRate = typeof def.playbackRate === 'number' ? def.playbackRate : 1.0;
+        source.playbackRate.value = key === 'sfx_kick'
+          ? baseRate * (0.93 + Math.random() * 0.14)
+          : baseRate;
       }
       const gainNode = ctx.createGain();
       if (offsetSec > 0) {
@@ -1091,6 +1095,9 @@ const SoundEngine = (() => {
       const vol = computeEffectiveVolume(key, extraScale);
       audio.muted = vol <= 0.001;
       audio.volume = vol;
+      if (typeof def.playbackRate === 'number') {
+        try { audio.playbackRate = def.playbackRate; } catch (e) {}
+      }
       if (def.duckBgmMs) {
         applyBgmDuck(def.duckBgmMs);
       }
