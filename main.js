@@ -91,7 +91,7 @@ function checkAndShowManagerTrustCrisis() {
             showConsultationReplyModal({
               topic: '監督退任 報告',
               title: `${oldName}監督の退任手続きを完了しました`,
-              soundKey: 'ui_confirm',
+              soundKey: 'none',
               speech: `双方合意のもと、${oldName}監督の契約解除を違約金${getCurrencySymbol()}0で完了しました。現在は監督不在のため、早急に後任監督の招聘をご検討ください。`
             });
           }
@@ -1203,7 +1203,7 @@ function advanceDeadlineHour(skipRender = false) {
   }
 
   if (!skipRender && typeof SoundEngine !== 'undefined' && SoundEngine) {
-    SoundEngine.playSfx('ui_page');
+    SoundEngine.playSfx('ui_tap');
   }
 
   const hrLabel = `${String(ds.hour).padStart(2, '0')}:00`;
@@ -1812,7 +1812,7 @@ function advanceCalendarDay(skipRender = false) {
   gameState.currentDayIndex++;
   const nextDay = getCurrentCalendarDay();
   if (!skipRender && typeof SoundEngine !== 'undefined' && SoundEngine) {
-    SoundEngine.playSfx('ui_page');
+    SoundEngine.playSfx('ui_tap');
   }
   if (typeof pruneExpiredNewsItems === 'function') pruneExpiredNewsItems(7);
 
@@ -4305,7 +4305,7 @@ function acceptPendingMegaOffer(options = {}) {
       replyPayload = {
         topic: '移籍成立 報告',
         title: `${offer.playerName} の完全移籍が成立しました`,
-        soundKey: 'sfx_deal',
+        soundKey: 'none',
         speech: `#${offer.squadNumber} ${offer.playerName} の ${offer.megaClubName} への売却手続きが完了し、クラブ資金に +${formatMoney(netFee)} を入金しました。売却益のうち還元率 ${retPctText} の +${formatMoney(saleProceeds.addedTransferBudget)} を移籍予算へ組み入れています。あわせてメンバー編成も再調整しました。`
       };
     }
@@ -4348,7 +4348,7 @@ function rejectPendingMegaOffer(options = {}) {
       replyPayload = {
         topic: 'オファー拒否 報告',
         title: `${target.name} の残留が決定しました`,
-        soundKey: 'ui_confirm',
+        soundKey: 'none',
         speech: `${offer.megaClubName} からの ${formatMoney(offer.offerAmount)} のオファーを正式に辞退いたしました。主力の残留にサポーターからも好感の声が集まり、支持は ${fanDeltaText} となっております。なお本人側の次回契約要求週給は ${getCurrencySymbol()}${reqWage}k/週 に引き上がっております。`
       };
     }
@@ -4516,7 +4516,7 @@ function presentPlayerInjuryReportModal(playerClub, victim, injurySpec, options 
     showConsultationReplyModal({
       topic: fastTrack ? '特別治療 手配完了' : 'リハビリ方針 確定',
       title: fastTrack ? `${victimDisplayName} の専門治療を手配しました` : `${victimDisplayName} のリハビリ計画を確定しました`,
-      soundKey: 'ui_confirm',
+      soundKey: 'none',
       speech: fastTrack
         ? `欧州専門医との調整が完了し、特別治療（-${formatMoney(medicalCost)}）を開始しました。${finalDur}の見通しです。${statMsg}`
         : `クラブ医療チームのもとで通常リハビリに入りました。復帰までは${finalDur}の見込みです。${statMsg}`
@@ -4548,7 +4548,7 @@ function presentPlayerInjuryReportModal(playerClub, victim, injurySpec, options 
     title: `負傷報告：${victimDisplayName}`,
     speechPages: injuryDlg.pages,
     detailHtml,
-    soundKey: 'sfx_alert',
+    soundKey: 'none',
     actions: [
       {
         label: `専門医の特別治療（-${formatMoney(medicalCost)} / ${fastDurText}）`,
@@ -4935,7 +4935,7 @@ function triggerYouthAwakeningEvent() {
       generateEventSnsReactions('youth_breakthrough', { club: playerClub, player: youth, gainedTrait: res.gainedTrait || '' });
     }
     if (typeof SoundEngine !== 'undefined' && SoundEngine) {
-      SoundEngine.playSfx('jingle_awaken');
+      // awaken jingle removed
     }
     renderAll();
     const showReplyAfterBreakthrough = () => {
@@ -5100,7 +5100,7 @@ function triggerSupporterPetitionEvent() {
             showConsultationReplyModal({
               topic: '設備投資 実施報告',
               title: 'スタジアム設備拡張を手配しました',
-              soundKey: 'sfx_deal',
+              soundKey: 'none',
               speech: `ご決断を受け、投資費用 ${formatMoney(investCost)} でスタンド改修およびホスピタリティ拡充を手配しました。サポーター連合からも歓迎の声が届き、クラブの支持基盤が大きく広がっています。`
             });
           }
@@ -5123,7 +5123,7 @@ function triggerSupporterPetitionEvent() {
             showConsultationReplyModal({
               topic: '設備投資 見送り報告',
               title: 'スタジアム設備拡張を見送りました',
-              soundKey: 'ui_confirm',
+              soundKey: 'none',
               speech: `クラブ財務の安定を優先し、今回のスタジアム設備拡張は見送る旨をサポーター連合へ伝達しました。一時的にサポーターの反応は控えめとなりますが、資金の目処が立ち次第いつでも整備計画を再開できます。`
             });
           }
@@ -5514,7 +5514,7 @@ function showGmModal(opts, fromQueue = false) {
     const actList = getActiveActionList();
     const isSingleNextPrompt = actList.length === 1 && actList[0].isNextPrompt;
     if (currentStepIdx < totalSteps - 1) {
-      if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_page');
+      if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_tap');
       currentStepIdx = Math.min(totalSteps - 1, currentStepIdx + 1);
       renderDialoguePage();
       return true;
@@ -5618,7 +5618,7 @@ function showGmModal(opts, fromQueue = false) {
         backBtn.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg><span>セリフへ戻る</span>';
         backBtn.addEventListener('click', (e) => {
           e.stopPropagation();
-          if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_page');
+          if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_tap');
           currentStepIdx = Math.max(0, pages.length - 1);
           renderDialoguePage();
         });
@@ -5777,8 +5777,8 @@ function showGmModal(opts, fromQueue = false) {
     renderAvatarCanvases(overlay);
   }
   if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
-  if (opts.soundKey !== 'none' && typeof SoundEngine !== 'undefined' && SoundEngine) {
-    SoundEngine.playSfx(opts.soundKey || 'sfx_notify', { allowDuringSkip: Boolean(opts.allowDuringSkip) });
+  if (opts.soundKey && opts.soundKey !== 'none' && typeof SoundEngine !== 'undefined' && SoundEngine) {
+    SoundEngine.playSfx(opts.soundKey, { allowDuringSkip: Boolean(opts.allowDuringSkip) });
   }
 }
 
@@ -6995,12 +6995,12 @@ function processSeasonEnd(isSkipped = false) {
         { label: '賞金収入', value: `+${formatMoney(playerPrize)}`, tone: 'green' }
       ],
       confetti: true,
-      sfx: 'jingle_victory',
+      sfx: 'sfx_applause',
       durationMs: 3600
     });
   }
   if (!playedVictoryCin && !isSkipped && playerRank === 1 && typeof SoundEngine !== 'undefined' && SoundEngine) {
-    SoundEngine.playSfx('jingle_victory');
+    SoundEngine.playSfx('sfx_applause');
   }
 
   if (!isSkipped && seasonAwardsObj && typeof CinematicOverlay !== 'undefined' && CinematicOverlay) {
@@ -7029,7 +7029,7 @@ function processSeasonEnd(isSkipped = false) {
           { label: '得点 / アシスト', value: `${topAw.item.goals || 0}G ${topAw.item.assists || 0}A`, tone: 'green' },
           { label: '平均評価', value: String(topAw.item.avgRating || '-'), tone: 'gold' }
         ],
-        sfx: 'jingle_awaken',
+        sfx: null,
         durationMs: 2800
       });
     }
@@ -7107,7 +7107,7 @@ function processSeasonEnd(isSkipped = false) {
           { label: '来季リーグ', value: pToCode, tone: 'red' },
           { label: '目標', value: `1年での${pFromNum}復帰` }
         ],
-        sfx: 'sfx_alert',
+        sfx: null,
         durationMs: 3000
       });
     }
@@ -7122,7 +7122,7 @@ function processSeasonEnd(isSkipped = false) {
       : `今シーズンの成績不振により、当クラブは${pToName}（${pToCode}）への降格が決定いたしました。来季は${pFromCode}への早期復帰を目指し、チーム再建を図ります。`;
     showGmModal({
       allowDuringSkip: true,
-      soundKey: 'sfx_alert',
+      soundKey: 'none',
       category: 'BOARD OF DIRECTORS / CRITICAL WARNING',
       title: `【緊急通告】${pToName}（${pToCode}）への降格決定`,
       description: dropDesc,
@@ -7155,13 +7155,13 @@ function processSeasonEnd(isSkipped = false) {
           { label: '最終順位', value: `${playerRank}位`, tone: 'green' }
         ],
         confetti: true,
-        sfx: playedVictoryCin ? null : 'jingle_victory',
+        sfx: playedVictoryCin ? null : 'sfx_applause',
         durationMs: 3200
       });
     }
     showGmModal({
       allowDuringSkip: true,
-      soundKey: 'jingle_victory',
+      soundKey: 'sfx_applause',
       category: 'BOARD OF DIRECTORS / PROMOTION ACHIEVED',
       title: `【祝・${pToNum}昇格達成】${pToName}（${pToCode}）への昇格決定！`,
       description: `見事${pFromName}（${pFromCode}）を ${playerRank}位 で勝ち抜き、来季からの${pToName}（${pToCode}）昇格が決定しました！理事会およびサポーターはあなたの手腕を高く称賛しています。`,
@@ -7183,7 +7183,7 @@ function processSeasonEnd(isSkipped = false) {
       playerClub.mustPromoteImmediate = true;
       showGmModal({
         allowDuringSkip: true,
-        soundKey: 'sfx_alert',
+        soundKey: 'none',
         category: 'BOARD OF DIRECTORS / FINAL REPRIEVE',
         title: '【理事会猶予通知】1部復帰へのラストチャンス（最終警告）',
         description: `セカンドディビジョン ${playerRank}位 に終わり1年での即時復帰は逃しましたが、クラブ財政と現場の信頼を考慮し、理事会は来季1年限りの最終猶予を決定しました。来季は必ず1部昇格を果たしてください。`,
@@ -9150,11 +9150,11 @@ function submitNegotiationOffer() {
           { label: '新週給', value: renewalWage },
           { label: 'OVR', value: String(renewalOvr), tone: 'green' }
         ],
-        sfx: 'sfx_deal',
+        sfx: null,
         durationMs: 2400
       }, showRenewalReplyAfterCin);
       if (!playedRenewalCin) {
-        if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('sfx_deal');
+        // deal sfx removed
         if (typeof CinematicOverlay === 'undefined' || !CinematicOverlay) showRenewalReplyAfterCin();
       }
       return;
@@ -10077,7 +10077,7 @@ function triggerYouthPromotionCinematic(playerClub, player, yearsCount, wageVal)
       { label: 'OVR / POT', value: `${ovr} / ${pot}`, tone: 'gold' },
       { label: '契約 / 週給', value: `${yearsCount}年 · ${formatWage(wageVal)}`, tone: 'green' }
     ],
-    sfx: 'jingle_awaken',
+    sfx: null,
     durationMs: 2600
   });
 }
@@ -10247,11 +10247,11 @@ function completeOutgoingTransferSigning(offerId) {
         { label: 'OVR', value: String(preOvr), tone: (isStarPre || isMarqueePre) ? 'gold' : 'green' },
         { label: '契約年数', value: `${offer.offeredYears || 3}年` }
       ],
-      sfx: (isStarPre || isMarqueePre) ? 'jingle_awaken' : 'sfx_deal',
+      sfx: null,
       durationMs: isMarqueePre ? 2900 : 2600
     }, showPreContractGreeting);
     if (!playedPreCin) {
-      if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('sfx_deal');
+      // deal sfx removed
       if (typeof CinematicOverlay === 'undefined' || !CinematicOverlay) showPreContractGreeting();
     }
     if (typeof generateEventSnsReactions === 'function') {
@@ -10604,11 +10604,11 @@ function completeOutgoingTransferSigning(offerId) {
       { label: signMetricLbl, value: signMetricVal, tone: 'gold' },
       { label: '契約', value: `${target.contractYears || offer.offeredYears || 1}年` }
     ],
-    sfx: (isStarSign || isMarqueeSign) ? 'jingle_awaken' : 'sfx_deal',
+    sfx: null,
     durationMs: isMarqueeSign ? 3100 : (isStarSign ? 3000 : 2500)
   }, triggerMarqueePressAfterSign);
   if (!playedSignCin) {
-    if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('sfx_deal');
+    // deal sfx removed
     if (typeof CinematicOverlay === 'undefined' || !CinematicOverlay) triggerMarqueePressAfterSign();
   }
   if (typeof generateEventSnsReactions === 'function') {
@@ -11732,7 +11732,7 @@ function finalizeIncomingOfferTransfer(offer) {
       generateEventSnsReactions('player_loan_out', { club: playerClub, player: target, buyerName: offer.buyerClubName });
     }
     const playedLoanOutCin = triggerPlayerDepartureCinematic(playerClub, target, 'LOAN DEPARTURE', `${offer.buyerClubName} へ期限付き移籍`, '期間', '1年レンタル', '');
-    if (!playedLoanOutCin && typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('sfx_deal');
+    // deal sfx removed
     updateMarketBadges();
     renderAll();
     return true;
@@ -11762,7 +11762,7 @@ function finalizeIncomingOfferTransfer(offer) {
   }
 
   const playedSellCin = triggerPlayerDepartureCinematic(playerClub, target, 'TRANSFER DEPARTURE', `${offer.buyerClubName} へ完全移籍`, '売却益', `+${formatMoney(saleFee)}`, 'green');
-  if (!playedSellCin && typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('sfx_deal');
+  // deal sfx removed
   if (typeof generateEventSnsReactions === 'function') {
     generateEventSnsReactions('player_departure', { club: playerClub, player: target, buyerName: offer.buyerClubName, fee: saleFee, reason: 'sale' });
   }
@@ -12545,7 +12545,7 @@ function counterDemandIncomingOffer() {
       message: `当クラブGMの強気な増額カウンターに対し、<strong>${offer.buyerClubName}</strong> 会長は即座に条件を呑み、要求通りの移籍金 <strong>${formatMoney(offer.counterFee)}</strong> での獲得を正式受託しました！<br>クラブ資金に <strong>+${formatMoney(offer.counterFee)}</strong>（移籍予算 +${formatMoney(counterSaleRes.addedTransferBudget)}）が入金され、${target.name} の移籍手続きが完了しました。`
     });
     const playedCounterCin = triggerPlayerDepartureCinematic(playerClub, target, 'TRANSFER DEPARTURE', `${offer.buyerClubName} へ完全移籍`, '売却益', `+${formatMoney(offer.counterFee || 0)}`, 'green');
-    if (!playedCounterCin && typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('sfx_deal');
+    // deal sfx removed
     if (typeof generateEventSnsReactions === 'function') {
       generateEventSnsReactions('player_departure', { club: playerClub, player: target, buyerName: offer.buyerClubName, fee: offer.counterFee || 0, reason: 'sale' });
     }
@@ -12851,7 +12851,7 @@ function showYouthPromotionOrOfferModal(playerClub, youth, options = {}, onDone 
 
     showGmModal({
       allowDuringSkip: false,
-      soundKey: 'sfx_notify',
+      soundKey: 'none',
       category: isGraduation ? 'ユース卒業 · 獲得オファー' : 'ユース · 獲得オファー',
       title: `${triggerTitle}：${youth.name}`,
       description: speech,
@@ -12937,7 +12937,7 @@ function showYouthPromotionOrOfferModal(playerClub, youth, options = {}, onDone 
   } else {
     showGmModal({
       allowDuringSkip: false,
-      soundKey: 'sfx_notify',
+      soundKey: 'none',
       category: isGraduation ? 'ユース卒業 · 昇格相談' : 'ユース · 昇格相談',
       title: `${youth.name}：トップ昇格の相談`,
       description: speechText,
@@ -29409,7 +29409,7 @@ function hireNewManager(managerId) {
         { label: '得意戦術', value: tacticLabel },
         { label: '基本陣形', value: newMgr.preferredFormation || '4-3-3', tone: 'green' }
       ],
-      sfx: 'sfx_deal',
+      sfx: null,
       durationMs: 2600
     }, openMgrBriefing);
   } else {
@@ -32633,11 +32633,11 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
               { label: '契約一時金', value: totalSigningBonus > 0 ? `+${formatMoney(totalSigningBonus)}` : `${getCurrencySymbol()}0`, tone: totalSigningBonus > 0 ? 'green' : '' },
               { label: '契約件数', value: `${signedNames.length}件` }
             ],
-            sfx: 'sfx_deal',
+            sfx: null,
             durationMs: 2400
           }, openSponsorSignedBriefing);
         }
-        if (!playedSponsorCin && typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('sfx_deal');
+        // deal sfx removed
         const signNote = totalSigningBonus > 0 ? ` / 契約一時金 +${formatMoney(totalSigningBonus)}` : '';
         addDailyLog(`【スポンサー契約締結】${signedNames.join(' / ')}（基本年額計 ${annualText}${signNote}）と合意しました。`);
         if (typeof addNewsItem === 'function') {
@@ -33188,7 +33188,7 @@ function notifyIntlBreakPlayerInjuries(playerClub, injuredEntries) {
             <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">離脱見込み</span><span class="gm-modal-flat-val">${escapeCommHtml(durText)}</span></div>
           </div>
         `,
-        soundKey: 'sfx_alert',
+        soundKey: 'none',
         actions: [{ label: '確認する', className: 'btn btn-primary', onClick: () => { if (typeof renderAll === 'function') renderAll(); } }]
       });
     }
@@ -40723,7 +40723,7 @@ function recordPlayerMilestoneEvent(player, playerClub, key, { badge = 'RECORD',
         { label: 'ポジション', value: player.pos || 'MF' },
         { label: 'シーズン', value: seasonYear, tone: 'gold' }
       ],
-      sfx: 'jingle_awaken',
+      sfx: null,
       durationMs: 2500
     });
   }
@@ -41082,7 +41082,7 @@ function showMonthlyMvpAwardModal(monthlyMvp) {
         { label: '得点 / アシスト', value: `${monthlyMvp.goals}G ${monthlyMvp.assists}A`, tone: 'green' },
         { label: '平均評価', value: String(monthlyMvp.avgRating || '-'), tone: 'gold' }
       ],
-      sfx: 'jingle_awaken',
+      sfx: null,
       durationMs: 2600
     });
   }
@@ -41172,7 +41172,7 @@ function showMonthlyMvpAwardModal(monthlyMvp) {
     description: descText,
     detailHtml,
     actions,
-    soundKey: 'sfx_notify'
+    soundKey: 'none'
   });
 }
 
@@ -42346,7 +42346,7 @@ function confirmCommercialSetupTask() {
         { label: '1試合純収益目安', value: `${proj.netMatchdayIncomeK >= 0 ? '+' : ''}${formatMoney(proj.netMatchdayIncomeK)}` }
       ],
       confetti: true,
-      sfx: 'jingle_victory',
+      sfx: 'sfx_applause',
       durationMs: 3200
     }, openCommercialConfirmedBriefing);
   }
@@ -47322,7 +47322,7 @@ function enqueueSeasonReviewDigest(playerClub, settlement, seasonAwardsObj, seas
       { label: '勝点 / 得失点差', value: `${pts}pt / ${gd >= 0 ? '+' : ''}${gd}`, tone: 'green' },
       { label: '理事会目標', value: settlement.targetLabel || '-', tone: targetAchieved ? 'gold' : 'red' }
     ],
-    sfx: 'ui_confirm',
+    sfx: null,
     durationMs: 2800
   });
 
@@ -47366,7 +47366,7 @@ function enqueueSeasonReviewDigest(playerClub, settlement, seasonAwardsObj, seas
         { label: '得点 / アシスト', value: `${cmvp.goals || 0}G ${cmvp.assists || 0}A`, tone: 'green' },
         { label: '平均評価点', value: String(cmvp.avgRating || '-'), tone: 'gold' }
       ],
-      sfx: 'jingle_awaken',
+      sfx: null,
       durationMs: 2800
     });
   }
@@ -47390,7 +47390,7 @@ function enqueueSeasonReviewDigest(playerClub, settlement, seasonAwardsObj, seas
       { label: '得点王', value: topScorer ? `${topScorer.name || topScorer.playerName} (${topScorer.goals || 0}G)` : '-' },
       { label: '自クラブB11', value: `${clubBest11Count}名選出`, tone: clubBest11Count > 0 ? 'green' : '' }
     ],
-    sfx: 'ui_confirm',
+    sfx: null,
     durationMs: 2800
   });
   return true;
@@ -47458,7 +47458,7 @@ function openDeadline21hWarningModal(dayObj, pendingAgreedCount, pendingIncoming
     topic: 'デッドライン残り3時間',
     title: '21:00 緊急チェック（閉幕まで残り3時間）',
     speechPages: dlg.pages,
-    soundKey: 'sfx_alert',
+    soundKey: 'none',
     detailHtml: `
       <div class="gm-modal-flat-list">
         <div class="gm-modal-flat-row">
@@ -47586,7 +47586,7 @@ function triggerDeadlineWindowClosedSummary(playerClub, curDay, opts = {}) {
           { label: '放出・退団', value: `${summary.departures.length}名` },
           { label: '純支出', value: `${summary.netSpend >= 0 ? '-' : '+'}${formatMoney(Math.abs(summary.netSpend))}`, tone: 'gold' }
         ],
-        sfx: 'ui_confirm',
+        sfx: null,
         durationMs: 2500
       });
     }

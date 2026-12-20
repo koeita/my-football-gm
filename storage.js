@@ -2566,7 +2566,7 @@ function initMainMenuAndModals() {
     btnTestSound.addEventListener('click', () => {
       if (typeof SoundEngine !== 'undefined' && SoundEngine) {
         SoundEngine.unlock();
-        SoundEngine.playSfx('sfx_notify', { allowDuringSkip: true, cooldownMs: 0 });
+        SoundEngine.playSfx('ui_tap', { allowDuringSkip: true, cooldownMs: 0 });
       }
     });
   }

@@ -10096,11 +10096,11 @@ function transitionToMatchSummary(isQuickResult = false) {
       }
       const dMs = isQuickResult ? 150 : 40;
       if (isWinSound) {
-        SoundEngine.playSfx('jingle_victory', { delayMs: dMs });
+        SoundEngine.playSfx('sfx_applause', { delayMs: dMs });
       } else if (isDrawSound) {
         SoundEngine.playSfx('sfx_applause', { delayMs: dMs, volumeScale: 0.6 });
       } else if (isQuickResult) {
-        SoundEngine.playSfx('sfx_alert', { delayMs: dMs, volumeScale: 0.72 });
+        // defeat alert sfx removed
       }
     } else if (isQuickResult) {
       SoundEngine.playSfx('sfx_whistle_long');
@@ -10219,7 +10219,7 @@ function transitionToMatchSummary(isQuickResult = false) {
           { label: 'シーズン', value: `${(typeof gameState !== 'undefined' && gameState.season) || 1}年目` }
         ],
         confetti: true,
-        sfx: myScore === oppScore ? 'jingle_victory' : null,
+        sfx: myScore === oppScore ? 'sfx_applause' : null,
         durationMs: 3600
       });
     }
@@ -10602,7 +10602,7 @@ function openMatchPrecheckModal() {
   }
   if (typeof SoundEngine !== 'undefined' && SoundEngine) {
     SoundEngine.setScene('prematch');
-    SoundEngine.playSfx('sfx_notify');
+    SoundEngine.playSfx('ui_tap');
   }
 }
 
@@ -11103,34 +11103,34 @@ function playSimPitchMatchOn3d(options = {}) {
   const updateCrowdAnticipation = (curSec, ballPos, hasHolder) => {
     let targetLevel = 0;
     let exciteSide = null;
-    // 1. ボールがシュート圏内（ペナルティエリア付近〜バイタル中央）に入ったら早めにざわめきを上げる
+    // 1. ボールがペナルティエリア付近に入ったら控えめにざわめきを上げる（シュート前との落差を残す）
     if (ballPos) {
       const bx = Number(ballPos[0]) || 52.5;
       const by = Number(ballPos[1]) || 34;
       const distRight = Math.hypot(pitchW - bx, by - (pitchH / 2));
       const distLeft = Math.hypot(bx, by - (pitchH / 2));
       const minGoalDist = Math.min(distRight, distLeft);
-      if (minGoalDist < 27) {
-        const prox = Math.max(0, Math.min(1, (27 - minGoalDist) / 17));
-        targetLevel = Math.max(targetLevel, prox * (hasHolder ? 0.68 : 0.45));
+      if (minGoalDist < 24) {
+        const prox = Math.max(0, Math.min(1, (24 - minGoalDist) / 16));
+        targetLevel = Math.max(targetLevel, prox * (hasHolder ? 0.38 : 0.24));
         exciteSide = distRight < distLeft ? 'home' : 'away';
       }
     }
-    // 2. シュート・ゴールの 2.4秒前から先読みして一気にボルテージを上げる
+    // 2. シュート・ゴール・FK・PKの 3.4秒前から先読みして一気にボルテージを引き上げる
     for (let i = 0; i < shotLeadEvents.length; i++) {
       const se = shotLeadEvents[i];
       const dt = se.sec - curSec;
-      if (dt < -0.3) continue;
-      if (dt > 2.4) break;
-      const lead = dt >= 0 ? (1 - dt / 2.4) : 1.0;
-      const boost = 0.52 + lead * 0.48;
+      if (dt < -0.5) continue;
+      if (dt > 3.4) break;
+      const lead = dt >= 0 ? (1 - dt / 3.4) : 1.0;
+      const boost = 0.28 + Math.pow(lead, 1.15) * 0.72;
       if (boost > targetLevel) {
         targetLevel = boost;
         exciteSide = se.side;
       }
       break;
     }
-    if (Math.abs(targetLevel - lastCrowdLevel) > 0.04 || (targetLevel === 0 && lastCrowdLevel > 0)) {
+    if (Math.abs(targetLevel - lastCrowdLevel) > 0.03 || (targetLevel === 0 && lastCrowdLevel > 0)) {
       lastCrowdLevel = targetLevel;
       if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.setCrowdExcitement === 'function') {
         SoundEngine.setCrowdExcitement(targetLevel);
