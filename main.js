@@ -36409,8 +36409,10 @@ function evaluateManagerLineupProposal(club, outP, inP, context = {}) {
     });
   }
   if (Math.abs(formScore) >= 0.6) {
+    const outFormLbl = typeof getPlayerFormStatus === 'function' ? getPlayerFormStatus(outPerf.form).label : String(outPerf.form);
+    const inFormLbl = typeof getPlayerFormStatus === 'function' ? getPlayerFormStatus(inPerf.form).label : String(inPerf.form);
     factors.push({
-      label: `調子差 (${outPerf.form} → ${inPerf.form})`,
+      label: `調子比較 (${outFormLbl} → ${inFormLbl})`,
       value: fmtPts(formScore),
       tone: formScore > 0 ? 'good' : 'bad'
     });
@@ -36837,6 +36839,12 @@ function gmPropRatingClass(val) {
   return '';
 }
 
+function gmPropFormArrowHtml(player, opts = {}) {
+  if (typeof formatFormArrowHtml === 'function') return formatFormArrowHtml(player, opts);
+  const v = typeof getPlayerFormValue === 'function' ? getPlayerFormValue(player) : 50;
+  return v >= 62 ? '↗' : (v >= 39 ? '→' : '↘');
+}
+
 function gmPropPosLine(pos) {
   const p = String(pos || '').toUpperCase();
   if (p === 'GK') return 'GK';
@@ -36968,7 +36976,7 @@ function buildGmLineupHeroPreviewHtml(player, slotPos, club) {
     </div>
     <div class="gm-prop-player-metrics mono">
       <span>評 <b class="${gmPropRatingClass(ratingVal)}">${ratingTxt}</b></span>
-      <span>調 ${perf.form}</span>
+      <span>調 ${gmPropFormArrowHtml(player, { compact: true })}</span>
       <span class="${fatTone}">疲 ${fat}</span>
     </div>
   `;
@@ -37046,7 +37054,7 @@ function renderGmLineupPickerList(side) {
           <div class="gm-prop-picker-sub mono">
             <span>${p.age || '-'}歳</span>
             <span>評 <b class="${gmPropRatingClass(ratingVal)}">${ratingTxt}</b></span>
-            <span>調 ${perf.form}</span>
+            <span>調 ${gmPropFormArrowHtml(p, { compact: true })}</span>
             <span class="${fatTone}">疲 ${fat}</span>
           </div>
         </div>
@@ -37646,6 +37654,25 @@ function renderGmLineupProposalPreview(refreshInOptions = false) {
     return 'gm-prop-tone-mute';
   };
 
+  const fitDeltaInfo = (() => {
+    const rank = (f) => f.type === 'main' ? 2 : (f.type === 'sub' ? 1 : 0);
+    const d = rank(inFit) - rank(outFit);
+    if (d > 0) return { text: '上昇', cls: 'gm-prop-tone-good' };
+    if (d < 0) return { text: '低下', cls: 'gm-prop-tone-bad' };
+    return { text: '', cls: 'gm-prop-tone-mute' };
+  })();
+
+  const formDeltaInfo = (() => {
+    const rank = (lvl) => ({ top: 4, good: 3, normal: 2, poor: 1, slump: 0 }[lvl] ?? 2);
+    if (typeof getPlayerFormStatus === 'function') {
+      const d = rank(getPlayerFormStatus(inP).level) - rank(getPlayerFormStatus(outP).level);
+      if (d > 0) return { text: '上昇', cls: 'gm-prop-tone-good' };
+      if (d < 0) return { text: '低下', cls: 'gm-prop-tone-bad' };
+      return { text: '', cls: 'gm-prop-tone-mute' };
+    }
+    return { text: fmtDiff(formDelta), cls: toneDiff(formDelta) };
+  })();
+
   compareEl.innerHTML = `
     <div class="gm-prop-compare-row">
       <span class="gm-prop-compare-label">実効OVR</span>
@@ -37656,13 +37683,14 @@ function renderGmLineupProposalPreview(refreshInOptions = false) {
       </div>
       <span class="gm-prop-compare-delta mono ${toneDiff(effDelta)}">${fmtDiff(effDelta)}</span>
     </div>
-    <div class="gm-prop-compare-row no-delta">
+    <div class="gm-prop-compare-row">
       <span class="gm-prop-compare-label">${gmPropEsc(slotPos)} 適性</span>
       <div class="gm-prop-compare-vals">
         <span class="gm-prop-val-out ${fitTone(outFit)}">${fitLabel(outFit)}</span>
         <span class="gm-prop-val-arrow">→</span>
         <span class="gm-prop-val-in ${fitTone(inFit)}">${fitLabel(inFit)}</span>
       </div>
+      <span class="gm-prop-compare-delta ${fitDeltaInfo.cls}">${fitDeltaInfo.text}</span>
     </div>
     <div class="gm-prop-compare-row">
       <span class="gm-prop-compare-label">直近評価</span>
@@ -37675,12 +37703,12 @@ function renderGmLineupProposalPreview(refreshInOptions = false) {
     </div>
     <div class="gm-prop-compare-row">
       <span class="gm-prop-compare-label">調子</span>
-      <div class="gm-prop-compare-vals mono">
-        <span class="gm-prop-val-out">${outPerf.form}</span>
+      <div class="gm-prop-compare-vals">
+        <span class="gm-prop-val-out">${gmPropFormArrowHtml(outP, { withLabel: true })}</span>
         <span class="gm-prop-val-arrow">→</span>
-        <span class="gm-prop-val-in">${inPerf.form}</span>
+        <span class="gm-prop-val-in">${gmPropFormArrowHtml(inP, { withLabel: true })}</span>
       </div>
-      <span class="gm-prop-compare-delta mono ${toneDiff(formDelta)}">${fmtDiff(formDelta)}</span>
+      <span class="gm-prop-compare-delta ${formDeltaInfo.cls}">${formDeltaInfo.text}</span>
     </div>
     <div class="gm-prop-compare-row">
       <span class="gm-prop-compare-label">疲労</span>
