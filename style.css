@@ -40925,3 +40925,304 @@ body::-webkit-scrollbar,
     font-size: 10px;
   }
 }
+
+/* ==========================================================================
+   新カットイン演出システム（系統別レイアウト・DESIGN.md 準拠）
+   ========================================================================== */
+
+/* 1. 優勝時：3Dトロフィー上げ（中央クリアの上下帯） */
+.cin-lift-shell {
+  position: relative;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: max(22px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.cin-lift-top {
+  background-color: rgba(18, 20, 23, 0.76);
+  padding: 5px 14px;
+  border-radius: 6px;
+}
+.cin-lift-eyebrow {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #f39c12;
+  white-space: nowrap;
+}
+.cin-lift-fallback-trophy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cin-lift-fallback-trophy img {
+  image-rendering: auto;
+  max-width: 132px;
+  height: auto;
+}
+.cin-lift-bottom {
+  width: 100%;
+  max-width: 520px;
+  background-color: rgba(22, 26, 30, 0.88);
+  border-left: 3px solid #f39c12;
+  padding: 12px 16px;
+  box-sizing: border-box;
+}
+.cin-lift-bottom-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.cin-lift-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.cin-lift-title {
+  margin: 0;
+  font-size: clamp(20px, 5.2vw, 28px);
+  font-weight: 900;
+  color: var(--text-main);
+  line-height: 1.15;
+}
+.cin-lift-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* 2. 新スタジアム完成：中央100%クリア・上下端配置 */
+.cinematic-bg-photo.is-clear-stadium {
+  opacity: 0.92 !important;
+  filter: none !important;
+}
+.cin-stad-shell {
+  position: relative;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: max(22px, env(safe-area-inset-top)) 18px max(26px, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.cin-stad-top {
+  background-color: rgba(18, 20, 23, 0.78);
+  padding: 4px 12px;
+}
+.cin-stad-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--accent-green);
+  white-space: nowrap;
+}
+.cin-stad-bottom {
+  width: 100%;
+  max-width: 480px;
+}
+.cin-stad-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background-color: rgba(22, 26, 30, 0.90);
+  border-left: 3px solid var(--accent-green);
+  padding: 10px 14px;
+}
+.cin-stad-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.cin-stad-title {
+  margin: 0;
+  font-size: clamp(18px, 4.8vw, 24px);
+  font-weight: 900;
+  color: var(--text-main);
+  line-height: 1.2;
+}
+.cin-stad-sub {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+/* 3. 重要人物フォーカス：マットなポスター風カード */
+.cin-poster-wrap,
+.cin-rel-wrap,
+.cin-clean-wrap {
+  position: relative;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  box-sizing: border-box;
+}
+.cin-poster-card {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background-color: #161a1e;
+  border-left: 3px solid var(--accent-green);
+  padding: 20px 18px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.cin-poster-card.is-muted {
+  border-left-color: var(--text-muted);
+}
+.cin-poster-watermark {
+  position: absolute;
+  right: 10px;
+  bottom: -14px;
+  font-size: 84px;
+  font-weight: 900;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.045);
+  pointer-events: none;
+  user-select: none;
+}
+.cin-poster-media {
+  position: relative;
+  flex-shrink: 0;
+  z-index: 1;
+}
+.cin-poster-avatar-wrap {
+  width: 78px;
+  height: 78px;
+  background-color: #121417;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.cin-poster-avatar {
+  image-rendering: pixelated;
+  display: block;
+}
+.cin-poster-emblem-mini {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+}
+.cin-poster-copy {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.cin-poster-eyebrow {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--accent-green);
+  margin-bottom: 4px;
+}
+.cin-poster-card.is-muted .cin-poster-eyebrow {
+  color: var(--text-muted);
+}
+.cin-poster-title {
+  margin: 0;
+  font-size: clamp(20px, 5.2vw, 24px);
+  font-weight: 900;
+  color: var(--text-main);
+  line-height: 1.2;
+}
+.cin-poster-sub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* 6. 降格通告カード */
+.cin-rel-card {
+  width: 100%;
+  max-width: 420px;
+  background-color: #161a1e;
+  border-left: 3px solid var(--danger-red);
+  padding: 18px 18px;
+  box-sizing: border-box;
+}
+.cin-rel-eyebrow {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--danger-red);
+  margin-bottom: 8px;
+}
+.cin-rel-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cin-rel-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--text-main);
+}
+.cin-rel-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* 7. 昇格 / シーズン総括（単体ミニマルカード） */
+.cin-clean-card {
+  width: 100%;
+  max-width: 440px;
+  background-color: rgba(22, 26, 30, 0.94);
+  border-top: 2px solid var(--accent-green);
+  padding: 22px 20px 18px;
+  text-align: center;
+  box-sizing: border-box;
+}
+.cin-clean-card.is-promo {
+  border-top-color: #f39c12;
+}
+.cin-clean-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--accent-green);
+  margin-bottom: 10px;
+}
+.cin-clean-card.is-promo .cin-clean-eyebrow {
+  color: #f39c12;
+}
+.cin-clean-emblem {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+.cin-clean-title {
+  margin: 0;
+  font-size: clamp(21px, 5.4vw, 26px);
+  font-weight: 900;
+  color: var(--text-main);
+  line-height: 1.2;
+}
+.cin-clean-sub {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+.cinematic-overlay .cinematic-emblem {
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}

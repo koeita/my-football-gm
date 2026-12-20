@@ -4,23 +4,11 @@
 // ==========================================================================
 
 const AUDIO_MANIFEST = {
-  // BGM・環境音トラック（ループ再生）
-  bgm_title: {
-    src: 'assets/audio/bgm_title.mp3',
-    channel: 'bgm',
-    gain: 0.42,
-    loop: true
-  },
-  bgm_office: {
-    src: 'assets/audio/bgm_office.mp3',
-    channel: 'bgm',
-    gain: 0.38,
-    loop: true
-  },
+  // スタジアム環境音（assets/audio/amb_stadium.wav 配置時に実録音ループ再生）
   amb_stadium: {
-    src: 'assets/audio/amb_stadium.mp3',
+    src: 'assets/audio/amb_stadium.wav',
     channel: 'ambience',
-    gain: 0.30,
+    gain: 0.34,
     loop: true
   },
 
@@ -35,31 +23,31 @@ const AUDIO_MANIFEST = {
   sfx_whistle_long: {
     src: 'assets/audio/sfx_whistle_long.mp3',
     channel: 'se',
-    gain: 0.58,
+    gain: 0.56,
     trimStartSec: 0.095,
-    maxDurationMs: 2500,
+    maxDurationMs: 2200,
     cooldownMs: 250
   },
   sfx_kick: {
     src: 'assets/audio/sfx_kick.mp3',
     channel: 'se',
-    gain: 0.52,
+    gain: 0.58,
     trimStartSec: 0.024,
+    maxDurationMs: 360,
     cooldownMs: 180
   },
   sfx_goal_cheer: {
     src: 'assets/audio/sfx_goal_cheer.mp3',
     channel: 'se',
-    gain: 1.25,
+    gain: 0.85,
     trimStartSec: 0.14,
-    duckBgmMs: 3200,
     cooldownMs: 400
   },
   sfx_crowd_groan: {
     src: 'assets/audio/sfx_crowd_groan.mp3',
     channel: 'se',
-    gain: 3.2,
-    maxDurationMs: 3200,
+    gain: 0.62,
+    maxDurationMs: 2600,
     cooldownMs: 300
   },
   sfx_crowd_boo: {
@@ -72,93 +60,34 @@ const AUDIO_MANIFEST = {
   sfx_applause: {
     src: 'assets/audio/sfx_applause.mp3',
     channel: 'se',
-    gain: 0.52,
+    gain: 0.50,
     trimStartSec: 0.36,
-    maxDurationMs: 2800,
+    maxDurationMs: 2400,
     cooldownMs: 250
   },
 
-  // UI操作音（控えめ・高品位・即時発音）
+  // UI操作音（Kenney Interface Sounds / CC0 実音源・低めピッチ調整）
   ui_tap: {
-    src: 'assets/audio/ui_tap.mp3',
+    src: 'assets/audio/ui_tap.wav',
     channel: 'se',
-    gain: 0.22,
-    cooldownMs: 70
-  },
-  ui_confirm: {
-    src: 'assets/audio/ui_confirm.mp3',
-    channel: 'se',
-    gain: 0.26,
-    cooldownMs: 90
-  },
-  ui_cancel: {
-    src: 'assets/audio/ui_cancel.mp3',
-    channel: 'se',
-    gain: 0.22,
-    trimStartSec: 0.055,
-    cooldownMs: 80
-  },
-  ui_page: {
-    src: 'assets/audio/ui_page.mp3',
-    channel: 'se',
-    gain: 0.30,
-    trimStartSec: 0.25,
-    cooldownMs: 140
-  },
-
-  // イベント演出音・ジングル
-  jingle_victory: {
-    src: 'assets/audio/jingle_victory.mp3',
-    channel: 'se',
-    gain: 0.68,
-    maxDurationMs: 5600,
-    duckBgmMs: 5200,
-    cooldownMs: 400
-  },
-  jingle_awaken: {
-    src: 'assets/audio/jingle_awaken.mp3',
-    channel: 'se',
-    gain: 0.68,
-    maxDurationMs: 4400,
-    duckBgmMs: 4000,
-    cooldownMs: 400
-  },
-  sfx_deal: {
-    src: 'assets/audio/sfx_deal.mp3',
-    channel: 'se',
-    gain: 0.52,
-    maxDurationMs: 2600,
-    cooldownMs: 200
-  },
-  sfx_notify: {
-    src: 'assets/audio/sfx_notify.mp3',
-    channel: 'se',
-    gain: 0.38,
-    cooldownMs: 140
-  },
-  sfx_alert: {
-    src: 'assets/audio/sfx_alert.mp3',
-    channel: 'se',
-    gain: 0.45,
-    cooldownMs: 200
+    gain: 0.48,
+    playbackRate: 0.65,
+    cooldownMs: 60
   }
 };
 
 const SCENE_TO_TRACK = {
-  title: 'bgm_title',
-  prematch: 'bgm_title',
-  office: 'bgm_office',
+  title: null,
+  prematch: null,
+  office: null,
   match: 'amb_stadium',
   silent: null
 };
 
 const SE_PRIORITY_KEYS = [
   'ui_tap',
-  'ui_confirm',
-  'ui_cancel',
-  'ui_page',
-  'sfx_notify',
-  'sfx_alert',
+  'sfx_whistle_short',
+  'sfx_kick',
   'sfx_goal_cheer',
   'sfx_applause'
 ];
@@ -185,18 +114,17 @@ const SoundEngine = (() => {
     activeSeTimers: new Set(),
     settings: {
       soundEnabled: true,
-      masterVolume: 70,
-      bgmVolume: 60,
       seVolume: 80
     },
-    masterGainTarget: 0.6176,
-    bgmGainTarget: 0.5018,
+    masterGainTarget: 1.0,
+    bgmGainTarget: 0.74,
     seGainTarget: 0.74,
-    effectiveBgmFactor: 0.3099,
-    effectiveSeFactor: 0.457,
+    effectiveBgmFactor: 0.74,
+    effectiveSeFactor: 0.74,
     audioCtx: null,
     fallbackCtx: null,
     masterGainNode: null,
+    masterLimiterNode: null,
     bgmChannelGainNode: null,
     bgmDuckGainNode: null,
     seChannelGainNode: null,
@@ -207,6 +135,8 @@ const SoundEngine = (() => {
     activeBufferNodes: new Set(),
     pinkNoiseBuffer: null,
     pinkNoiseSampleRate: 0,
+    shortNoiseBuffer: null,
+    shortNoiseSampleRate: 0,
     lastSfxBackend: null,
     lastLoopBackend: null
   };
@@ -314,7 +244,22 @@ const SoundEngine = (() => {
       bgmDuck.connect(bgmChan);
       bgmChan.connect(master);
       seChan.connect(master);
-      master.connect(ctx.destination);
+
+      // マスター出口にリミッター相当の軽量コンプレッサーを挿入して音割れ・クリッピングを防止
+      if (typeof ctx.createDynamicsCompressor === 'function') {
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.setValueAtTime(-4, now);
+        limiter.knee.setValueAtTime(6, now);
+        limiter.ratio.setValueAtTime(12, now);
+        limiter.attack.setValueAtTime(0.003, now);
+        limiter.release.setValueAtTime(0.15, now);
+        master.connect(limiter);
+        limiter.connect(ctx.destination);
+        state.masterLimiterNode = limiter;
+      } else {
+        master.connect(ctx.destination);
+        state.masterLimiterNode = null;
+      }
 
       state.masterGainNode = master;
       state.bgmChannelGainNode = bgmChan;
@@ -425,18 +370,7 @@ const SoundEngine = (() => {
 
   function fetchAndDecodeTrack(key) {
     const def = AUDIO_MANIFEST[key];
-    if (!def) return Promise.resolve(null);
-    if (key === 'amb_stadium') {
-      if (state.decodedBuffers[key]) return Promise.resolve(state.decodedBuffers[key]);
-      const ctx = ensureAudioContext();
-      const murmurBuf = createStadiumMurmurBuffer(ctx);
-      if (murmurBuf) {
-        state.decodedBuffers[key] = murmurBuf;
-        return Promise.resolve(murmurBuf);
-      }
-      return Promise.resolve(null);
-    }
-    if (typeof fetch !== 'function') return Promise.resolve(null);
+    if (!def || !def.src || typeof fetch !== 'function') return Promise.resolve(null);
     if (state.decodedBuffers[key]) return Promise.resolve(state.decodedBuffers[key]);
     if (state.inflightLoads[key]) return state.inflightLoads[key];
 
@@ -459,8 +393,8 @@ const SoundEngine = (() => {
     if (state.bufferLoadStarted || !isHttpEnvironment()) return;
     state.bufferLoadStarted = true;
     const prioritySet = new Set(SE_PRIORITY_KEYS);
-    const restSeKeys = Object.keys(AUDIO_MANIFEST).filter(k => !AUDIO_MANIFEST[k].loop && !prioritySet.has(k));
-    const loopKeys = Object.keys(AUDIO_MANIFEST).filter(k => AUDIO_MANIFEST[k].loop);
+    const restSeKeys = Object.keys(AUDIO_MANIFEST).filter(k => AUDIO_MANIFEST[k].src && !AUDIO_MANIFEST[k].loop && !prioritySet.has(k));
+    const loopKeys = Object.keys(AUDIO_MANIFEST).filter(k => AUDIO_MANIFEST[k].src && AUDIO_MANIFEST[k].loop);
     const currentLoopKey = SCENE_TO_TRACK[state.currentScene];
     const batch1 = currentLoopKey
       ? [...SE_PRIORITY_KEYS, currentLoopKey]
@@ -476,7 +410,7 @@ const SoundEngine = (() => {
 
   function preloadSeFallbackElements() {
     if (typeof Audio === 'undefined' || isHttpEnvironment()) return;
-    const allSeKeys = Object.keys(AUDIO_MANIFEST).filter(k => !AUDIO_MANIFEST[k].loop);
+    const allSeKeys = Object.keys(AUDIO_MANIFEST).filter(k => AUDIO_MANIFEST[k].src && !AUDIO_MANIFEST[k].loop);
     allSeKeys.forEach(key => {
       if (!state.sePools[key]) state.sePools[key] = [];
       if (state.sePools[key].length === 0) {
@@ -490,31 +424,24 @@ const SoundEngine = (() => {
   }
 
   /**
-   * appSettings から音量・ミュート状態を同期
+   * appSettings からサウンドON/OFF・効果音音量（単一スライダー）を同期
    */
   function syncFromSettings() {
     if (typeof appSettings === 'object' && appSettings) {
       state.settings.soundEnabled = appSettings.soundEnabled !== false;
-      state.settings.masterVolume = typeof appSettings.soundVolume === 'number'
-        ? clampNum(appSettings.soundVolume, 0, 100)
-        : 70;
-      state.settings.bgmVolume = typeof appSettings.bgmVolume === 'number'
-        ? clampNum(appSettings.bgmVolume, 0, 100)
-        : 60;
       state.settings.seVolume = typeof appSettings.seVolume === 'number'
         ? clampNum(appSettings.seVolume, 0, 100)
         : 80;
     }
 
-    const masterFactor = state.settings.soundEnabled ? volumePercentToGain(state.settings.masterVolume) : 0;
-    const bgmFactor = volumePercentToGain(state.settings.bgmVolume);
+    const enabledFactor = state.settings.soundEnabled ? 1.0 : 0.0;
     const seFactor = volumePercentToGain(state.settings.seVolume);
 
-    state.masterGainTarget = Number(masterFactor.toFixed(4));
-    state.bgmGainTarget = Number(bgmFactor.toFixed(4));
+    state.masterGainTarget = Number(enabledFactor.toFixed(4));
+    state.bgmGainTarget = Number(seFactor.toFixed(4));
     state.seGainTarget = Number(seFactor.toFixed(4));
-    state.effectiveBgmFactor = Number((masterFactor * bgmFactor).toFixed(4));
-    state.effectiveSeFactor = Number((masterFactor * seFactor).toFixed(4));
+    state.effectiveBgmFactor = Number((enabledFactor * seFactor).toFixed(4));
+    state.effectiveSeFactor = Number((enabledFactor * seFactor).toFixed(4));
     if (state.settings.soundEnabled) {
       ensurePlaybackAudioSession();
     }
@@ -527,6 +454,9 @@ const SoundEngine = (() => {
   function getChannelScale(channel) {
     if (channel === 'bgm') {
       return state.effectiveBgmFactor * state.duckMultiplier;
+    }
+    if (channel === 'ambience') {
+      return state.effectiveBgmFactor;
     }
     return state.effectiveSeFactor;
   }
@@ -557,8 +487,8 @@ const SoundEngine = (() => {
     if (state.audioCtx && ensureMixerNodes(state.audioCtx)) {
       const ctx = state.audioCtx;
       const loopDef = state.activeLoopNode ? AUDIO_MANIFEST[state.activeLoopNode.key] : null;
-      const bgmActive = Boolean(loopDef && loopDef.channel === 'bgm');
-      const seActive = Boolean(state.activeBufferNodes.size > 0 || (loopDef && loopDef.channel === 'ambience'));
+      const bgmActive = Boolean(loopDef && (loopDef.channel === 'bgm' || loopDef.channel === 'ambience'));
+      const seActive = Boolean(state.activeBufferNodes.size > 0);
       const anyActive = Boolean(bgmActive || seActive);
 
       smoothSetGainParam(state.masterGainNode.gain, state.masterGainTarget, ctx, anyActive);
@@ -599,7 +529,7 @@ const SoundEngine = (() => {
 
   function createAudioElement(key) {
     const def = AUDIO_MANIFEST[key];
-    if (!def || typeof Audio === 'undefined') return null;
+    if (!def || !def.src || typeof Audio === 'undefined') return null;
     const audio = new Audio(def.src);
     audio.preload = 'auto';
     audio.loop = Boolean(def.loop);
@@ -730,13 +660,16 @@ const SoundEngine = (() => {
       gainNode.gain.setValueAtTime(0.001, now);
       gainNode.gain.linearRampToValueAtTime(baseGain, now + fadeSec);
 
-      const dest = def.channel === 'bgm' ? state.bgmDuckGainNode : state.seChannelGainNode;
+      const dest = def.channel === 'bgm'
+        ? state.bgmDuckGainNode
+        : (def.channel === 'ambience' ? state.bgmChannelGainNode : state.seChannelGainNode);
       let filterNode = null;
       if (key === 'amb_stadium' && typeof ctx.createBiquadFilter === 'function') {
         filterNode = ctx.createBiquadFilter();
         filterNode.type = 'lowpass';
-        filterNode.frequency.setValueAtTime(520, now);
-        filterNode.Q.setValueAtTime(0.65, now);
+        // 普段は落ち着いた遠景ざわめき、シュート前に大きく開いて迫力を出す
+        filterNode.frequency.setValueAtTime(1600, now);
+        filterNode.Q.setValueAtTime(0.55, now);
         source.connect(filterNode);
         filterNode.connect(gainNode);
       } else {
@@ -849,21 +782,8 @@ const SoundEngine = (() => {
       return;
     }
 
-    if (nextTrackKey === 'amb_stadium') {
-      if (!state.unlocked) {
-        ensureHtmlLoopFadeTimer();
-        return;
-      }
-      const murmurBuf = state.decodedBuffers[nextTrackKey] || createStadiumMurmurBuffer(ensureAudioContext());
-      if (murmurBuf) {
-        state.decodedBuffers[nextTrackKey] = murmurBuf;
-        startWebAudioLoopNode(nextTrackKey, murmurBuf, 0.55);
-      }
-      ensureHtmlLoopFadeTimer();
-      return;
-    }
-
     if (isHttpEnvironment()) {
+      const fadeSec = nextTrackKey === 'amb_stadium' ? 0.55 : 0.65;
       const cachedBuf = state.decodedBuffers[nextTrackKey];
       if (!state.unlocked) {
         // 初回操作前の待機中もバックグラウンドで事前デコード
@@ -872,14 +792,16 @@ const SoundEngine = (() => {
         return;
       }
       if (cachedBuf) {
-        if (!startWebAudioLoopNode(nextTrackKey, cachedBuf, 0.65)) {
+        if (!startWebAudioLoopNode(nextTrackKey, cachedBuf, fadeSec)) {
           startHtmlLoopFallback(nextTrackKey);
         }
       } else {
         fetchAndDecodeTrack(nextTrackKey).then(buf => {
           if (seq !== state.loopTransitionSeq || state.currentTrackKey !== nextTrackKey) return;
           if (!state.unlocked) return;
-          if (buf && startWebAudioLoopNode(nextTrackKey, buf, 0.65)) return;
+          if (buf && startWebAudioLoopNode(nextTrackKey, buf, fadeSec)) return;
+          // amb_stadium.wav が未配置の場合は飛行機系ノイズを鳴らさず無音で待機
+          if (nextTrackKey === 'amb_stadium') return;
           startHtmlLoopFallback(nextTrackKey);
         });
       }
@@ -1043,180 +965,46 @@ const SoundEngine = (() => {
   }
 
   function playGoalCheerRoarLayers(ctx, buf, offsetSec, startTime, nodeGain) {
-    const comp = typeof ctx.createDynamicsCompressor === 'function'
-      ? ctx.createDynamicsCompressor()
-      : ctx.createGain();
-    if (comp.threshold) {
-      comp.threshold.setValueAtTime(-10, startTime);
-      comp.knee.setValueAtTime(12, startTime);
-      comp.ratio.setValueAtTime(6, startTime);
-      comp.attack.setValueAtTime(0.004, startTime);
-      comp.release.setValueAtTime(0.18, startTime);
-    }
-    comp.connect(state.seChannelGainNode);
-
     let layerCount = 0;
-    let activeLayers = 0;
-    const auxNodes = [];
-    const cleanupRoarGraph = () => {
-      while (auxNodes.length > 0) {
-        const n = auxNodes.pop();
-        try { if (n && typeof n.disconnect === 'function') n.disconnect(); } catch (e) {}
-      }
-      try { comp.disconnect(); } catch (e) {}
-    };
-    const attachAndTrack = (source, tailNode, extraNodes = []) => {
+    const attachAndTrack = (source, gainNode) => {
       layerCount += 1;
-      activeLayers += 1;
-      extraNodes.forEach(n => { if (n) auxNodes.push(n); });
-      const entry = { source, gainNode: tailNode };
+      const entry = { source, gainNode };
       state.activeBufferNodes.add(entry);
       source.onended = () => {
         state.activeBufferNodes.delete(entry);
         try { source.disconnect(); } catch (e) {}
-        try { tailNode.disconnect(); } catch (e) {}
-        extraNodes.forEach(n => { try { if (n && typeof n.disconnect === 'function') n.disconnect(); } catch (e) {} });
-        activeLayers = Math.max(0, activeLayers - 1);
-        if (activeLayers === 0) cleanupRoarGraph();
+        try { gainNode.disconnect(); } catch (e) {}
       };
     };
 
-    const connectWithOptionalPan = (node, panVal) => {
-      if (typeof ctx.createStereoPanner === 'function' && panVal !== 0) {
-        const panner = ctx.createStereoPanner();
-        panner.pan.setValueAtTime(clampNum(panVal, -1, 1), startTime);
-        node.connect(panner);
-        panner.connect(comp);
-        return panner;
-      }
-      node.connect(comp);
-      return null;
-    };
-
-    // 1. メイン実録音強化（低域の厚みと中域の存在感をブースト）
+    // 1. 実録音（sfx_goal_cheer.mp3）を素直に再生（過度なEQ・合成ノイズ・ピッチずらしを撤去）
     const mainSrc = ctx.createBufferSource();
     mainSrc.buffer = buf;
-    const lowShelf = ctx.createBiquadFilter();
-    lowShelf.type = 'lowshelf';
-    lowShelf.frequency.setValueAtTime(220, startTime);
-    lowShelf.gain.setValueAtTime(4.0, startTime);
-    const presence = ctx.createBiquadFilter();
-    presence.type = 'peaking';
-    presence.frequency.setValueAtTime(1100, startTime);
-    presence.Q.setValueAtTime(0.9, startTime);
-    presence.gain.setValueAtTime(3.5, startTime);
     const mainGain = ctx.createGain();
     mainGain.gain.setValueAtTime(0.001, startTime);
-    mainGain.gain.linearRampToValueAtTime(nodeGain, startTime + 0.015);
-    mainSrc.connect(lowShelf);
-    lowShelf.connect(presence);
-    presence.connect(mainGain);
-    mainGain.connect(comp);
-    attachAndTrack(mainSrc, mainGain, [lowShelf, presence]);
+    mainGain.gain.linearRampToValueAtTime(nodeGain, startTime + 0.012);
+    mainSrc.connect(mainGain);
+    mainGain.connect(state.seChannelGainNode);
+    attachAndTrack(mainSrc, mainGain);
     mainSrc.start(startTime, offsetSec);
 
-    // 2. ステレオ大群衆コーラス（ピッチとタイミングをわずかにずらした左右2本重ね）
-    [
-      { pan: -0.55, rate: 0.94, delay: 0.035, scale: 0.56 },
-      { pan: 0.55, rate: 1.06, delay: 0.075, scale: 0.52 }
-    ].forEach(ch => {
-      const cSrc = ctx.createBufferSource();
-      cSrc.buffer = buf;
-      cSrc.playbackRate.setValueAtTime(ch.rate, startTime + ch.delay);
-      const cGain = ctx.createGain();
-      const cStart = startTime + ch.delay;
-      cGain.gain.setValueAtTime(0.001, cStart);
-      cGain.gain.linearRampToValueAtTime(nodeGain * ch.scale, cStart + 0.05);
-      cSrc.connect(cGain);
-      const panner = connectWithOptionalPan(cGain, ch.pan);
-      attachAndTrack(cSrc, cGain, [panner]);
-      cSrc.start(cStart, offsetSec);
-    });
-
-    // 3. スタジアム地鳴り＆「ウォォォーッ！」歓声スウェル（ピンクノイズ多段フォルマント合成）
-    const pinkBuf = getOrCreatePinkNoiseBuffer(ctx);
-    if (pinkBuf) {
-      // 3a. スタンドの地鳴り低域
-      const rumbleSrc = ctx.createBufferSource();
-      rumbleSrc.buffer = pinkBuf;
-      const rumbleFilter = ctx.createBiquadFilter();
-      rumbleFilter.type = 'lowpass';
-      rumbleFilter.frequency.setValueAtTime(190, startTime);
-      const rumbleGain = ctx.createGain();
-      rumbleGain.gain.setValueAtTime(0.001, startTime);
-      rumbleGain.gain.linearRampToValueAtTime(nodeGain * 0.65, startTime + 0.045);
-      rumbleGain.gain.exponentialRampToValueAtTime(Math.max(0.001, nodeGain * 0.16), startTime + 1.1);
-      rumbleGain.gain.linearRampToValueAtTime(0.0001, startTime + 2.8);
-      rumbleSrc.connect(rumbleFilter);
-      rumbleFilter.connect(rumbleGain);
-      rumbleGain.connect(comp);
-      attachAndTrack(rumbleSrc, rumbleGain, [rumbleFilter]);
-      rumbleSrc.start(startTime, 0);
-      rumbleSrc.stop(startTime + 2.85);
-
-      // 3b. 群衆の「ウォォーッ！」第1フォルマント（2段階の熱狂の波）
-      const roarSrc1 = ctx.createBufferSource();
-      roarSrc1.buffer = pinkBuf;
-      const roarFilter1 = ctx.createBiquadFilter();
-      roarFilter1.type = 'bandpass';
-      roarFilter1.frequency.setValueAtTime(480, startTime);
-      roarFilter1.frequency.linearRampToValueAtTime(560, startTime + 0.65);
-      roarFilter1.frequency.linearRampToValueAtTime(440, startTime + 2.0);
-      roarFilter1.Q.setValueAtTime(1.4, startTime);
-      const roarGain1 = ctx.createGain();
-      roarGain1.gain.setValueAtTime(0.001, startTime);
-      roarGain1.gain.linearRampToValueAtTime(nodeGain * 0.55, startTime + 0.09);
-      roarGain1.gain.linearRampToValueAtTime(nodeGain * 0.42, startTime + 0.65);
-      roarGain1.gain.linearRampToValueAtTime(nodeGain * 0.50, startTime + 1.45);
-      roarGain1.gain.linearRampToValueAtTime(0.0001, startTime + 3.2);
-      roarSrc1.connect(roarFilter1);
-      roarFilter1.connect(roarGain1);
-      roarGain1.connect(comp);
-      attachAndTrack(roarSrc1, roarGain1, [roarFilter1]);
-      roarSrc1.start(startTime, 0);
-      roarSrc1.stop(startTime + 3.25);
-
-      // 3c. 高揚感を出す高域フォルマント（1300Hz & 2350Hz）
-      [
-        { freq: 1300, q: 1.6, scale: 0.42 },
-        { freq: 2350, q: 1.8, scale: 0.28 }
-      ].forEach(fm => {
-        const fSrc = ctx.createBufferSource();
-        fSrc.buffer = pinkBuf;
-        const fFilter = ctx.createBiquadFilter();
-        fFilter.type = 'bandpass';
-        fFilter.frequency.setValueAtTime(fm.freq, startTime);
-        fFilter.Q.setValueAtTime(fm.q, startTime);
-        const fGain = ctx.createGain();
-        fGain.gain.setValueAtTime(0.001, startTime);
-        fGain.gain.linearRampToValueAtTime(nodeGain * fm.scale, startTime + 0.11);
-        fGain.gain.linearRampToValueAtTime(0.0001, startTime + 3.2);
-        fSrc.connect(fFilter);
-        fFilter.connect(fGain);
-        fGain.connect(comp);
-        attachAndTrack(fSrc, fGain, [fFilter]);
-        fSrc.start(startTime, 0);
-        fSrc.stop(startTime + 3.25);
-      });
-    }
-
-    // 4. 実録音拍手の重ね（遅延+220msで広がりを加える）
+    // 2. 実録音拍手（デコード済みの場合のみ軽く重ねて余韻を添える）
     const applauseBuf = state.decodedBuffers.sfx_applause;
     if (applauseBuf) {
       const appDef = AUDIO_MANIFEST.sfx_applause || {};
       const appOffset = clampNum(appDef.trimStartSec || 0, 0, Math.max(0, applauseBuf.duration - 0.1));
-      const appStart = startTime + 0.22;
+      const appStart = startTime + 0.20;
       const appSrc = ctx.createBufferSource();
       appSrc.buffer = applauseBuf;
       const appGain = ctx.createGain();
       appGain.gain.setValueAtTime(0.001, appStart);
-      appGain.gain.linearRampToValueAtTime(nodeGain * 0.45, appStart + 0.15);
-      appGain.gain.linearRampToValueAtTime(0.0001, appStart + 2.6);
+      appGain.gain.linearRampToValueAtTime(nodeGain * 0.28, appStart + 0.14);
+      appGain.gain.linearRampToValueAtTime(0.0001, appStart + 2.4);
       appSrc.connect(appGain);
-      appGain.connect(comp);
+      appGain.connect(state.seChannelGainNode);
       attachAndTrack(appSrc, appGain);
       appSrc.start(appStart, appOffset);
-      appSrc.stop(appStart + 2.65);
+      appSrc.stop(appStart + 2.45);
     }
 
     state.lastGoalCheerLayerCount = layerCount;
@@ -1234,18 +1022,25 @@ const SoundEngine = (() => {
       const playableSec = Math.max(0.03, buf.duration - offsetSec);
       const startTime = ctx.currentTime + Math.max(0, delayMs || 0) / 1000;
       // チャンネル音量(Master * SE)はseChannelGainNode/masterGainNodeが適用するため二重掛けしない
-      const nodeGain = clampNum(def.gain * extraScale, 0, 4.0);
+      const nodeGain = clampNum(def.gain * extraScale, 0, 1.5);
       if (nodeGain <= 0.001) return true;
 
       if (key === 'sfx_goal_cheer') {
         playGoalCheerRoarLayers(ctx, buf, offsetSec, startTime, nodeGain);
         scheduleDuckWithDelay(def, delayMs || 0);
-        state.lastSfxBackend = 'webaudio_roar';
+        state.lastSfxBackend = 'webaudio_goal';
         return true;
       }
 
       const source = ctx.createBufferSource();
       source.buffer = buf;
+      // 基本再生ピッチ（ui_tapの低音化等）＋キック音のわずかなランダム揺らぎ
+      if (source.playbackRate) {
+        const baseRate = typeof def.playbackRate === 'number' ? def.playbackRate : 1.0;
+        source.playbackRate.value = key === 'sfx_kick'
+          ? baseRate * (0.93 + Math.random() * 0.14)
+          : baseRate;
+      }
       const gainNode = ctx.createGain();
       if (offsetSec > 0) {
         gainNode.gain.setValueAtTime(0.001, startTime);
@@ -1300,6 +1095,9 @@ const SoundEngine = (() => {
       const vol = computeEffectiveVolume(key, extraScale);
       audio.muted = vol <= 0.001;
       audio.volume = vol;
+      if (typeof def.playbackRate === 'number') {
+        try { audio.playbackRate = def.playbackRate; } catch (e) {}
+      }
       if (def.duckBgmMs) {
         applyBgmDuck(def.duckBgmMs);
       }
@@ -1330,7 +1128,7 @@ const SoundEngine = (() => {
     if (isFastForwardSuppressed(opts)) return false;
 
     const extraScale = typeof opts.volumeScale === 'number' ? clampNum(opts.volumeScale, 0, 1.5) : 1.0;
-    const targetGain = computeEffectiveGain(key, extraScale, 4.0);
+    const targetGain = computeEffectiveGain(key, extraScale, 1.5);
     if (!state.settings.soundEnabled || targetGain <= 0.0005) return false;
 
     const now = Date.now();
@@ -1339,13 +1137,14 @@ const SoundEngine = (() => {
       return false;
     }
     state.lastPlayedAt[key] = now;
-    if (!key.startsWith('ui_') || key === 'ui_confirm' || key === 'ui_page') {
+    if (!key.startsWith('ui_')) {
       state.lastNonUiSfxAt = now;
     }
 
     if (!state.unlocked) return false;
 
     const delayMs = typeof opts.delayMs === 'number' ? Math.max(0, opts.delayMs) : 0;
+    if (!def.src) return false;
     const maxDurationMs = opts.maxDurationMs || def.maxDurationMs || 0;
     if (playBufferSfx(key, def, extraScale, delayMs, maxDurationMs)) {
       return true;
@@ -1436,23 +1235,17 @@ const SoundEngine = (() => {
     return label === '閉じる' || label === 'キャンセル' || label === '✕';
   }
 
+  function isTabSwitchControl(btn) {
+    if (!btn || !btn.matches) return false;
+    return btn.matches('.tab-btn, .roster-subtab-btn, .commercial-subtab-btn, .profile-tab-btn, .settlement-tab-btn, .office-comm-tab, .gm-prop-mode-tab, .summary-subnav-btn');
+  }
+
   function shouldSkipAutoUiSfx(btn) {
     if (!btn || btn.disabled) return true;
-    if (btn.hasAttribute('data-no-auto-ui-sfx') || btn.hasAttribute('data-offer-accept')) return true;
-    const id = btn.id || '';
-    const skipIds = new Set([
-      'btn-panel-quick-result',
-      'btn-precheck-quick-result',
-
-      'btn-advance-day',
-      'btn-office-primary-cta',
-      'btn-test-sound-se',
-      'btn-confirm-sponsor-modal',
-      'btn-submit-neg-offer',
-      'btn-incoming-accept',
-      'btn-match-resume-second-half'
-    ]);
-    if (skipIds.has(id)) return true;
+    if (btn.hasAttribute('data-no-auto-ui-sfx')) return true;
+    if (isTabSwitchControl(btn)) return true;
+    // 設定の試聴ボタンは専用ハンドラで cooldownMs: 0 再生するため二重再生を避ける
+    if (btn.id === 'btn-test-sound-se') return true;
     return (Date.now() - state.lastNonUiSfxAt) < 95;
   }
 
@@ -1483,10 +1276,9 @@ const SoundEngine = (() => {
         : null;
       if (!target || shouldSkipAutoUiSfx(target)) return;
       if (isCancelControl(target)) {
-        playSfx('ui_cancel');
-      } else {
-        playSfx('ui_tap');
+        return;
       }
+      playSfx('ui_tap');
     }, true);
   }
 
@@ -1607,11 +1399,17 @@ const SoundEngine = (() => {
     if (!entry || entry.key !== 'amb_stadium' || !ctx) return false;
     try {
       const now = ctx.currentTime;
-      const targetGain = clampNum(entry.baseGain * (1.0 + lv * 1.45), 0.05, 1.25);
-      entry.gainNode.gain.setTargetAtTime(targetGain, now, lv > 0.15 ? 0.18 : 0.35);
+      const tc = lv > 0.15 ? 0.22 : 0.45;
+      // 普段(0.34)からシュート前(最大約1.10)へ明確に膨らませるクレッシェンド
+      const targetGain = clampNum(entry.baseGain * (1.0 + lv * 2.25), 0.05, 1.45);
+      entry.gainNode.gain.setTargetAtTime(targetGain, now, tc);
       if (entry.filterNode && entry.filterNode.frequency) {
-        const targetFreq = 520 + lv * 880; // 520Hz -> 1400Hz
-        entry.filterNode.frequency.setTargetAtTime(targetFreq, now, lv > 0.15 ? 0.18 : 0.35);
+        const targetFreq = 1600 + lv * 5200; // 1600Hz -> 6800Hz
+        entry.filterNode.frequency.setTargetAtTime(targetFreq, now, tc);
+      }
+      if (entry.source && entry.source.playbackRate) {
+        const targetRate = 1.0 + lv * 0.06; // 興奮時にわずかに張りが出る
+        entry.source.playbackRate.setTargetAtTime(targetRate, now, tc);
       }
       return true;
     } catch (e) {
@@ -1620,68 +1418,10 @@ const SoundEngine = (() => {
   }
 
   /**
-   * シュートを打てそうな場面での「オオオ…！」という観衆の期待スウェル音（低中域ノイズ合成）
+   * 期待スウェルは飛行機風の合成ノイズを廃止し、実録音 amb_stadium の自然な音量制御へ一本化
    */
-  function playCrowdAnticipationSwell(intensity = 0.8) {
-    if (!state.settings.soundEnabled || !state.unlocked || state.pausedByBackground) return false;
-    if (isFastForwardSuppressed({})) return false;
-    const nowMs = Date.now();
-    if (nowMs - lastCrowdAnticipationAt < 2200) return false;
-    const ctx = ensureAudioContext();
-    if (!ctx) return false;
-    const scale = typeof getChannelScale === 'function' ? getChannelScale('se') : 0.7;
-    if (scale <= 0) return false;
-    lastCrowdAnticipationAt = nowMs;
-
-    try {
-      const sr = ctx.sampleRate || 44100;
-      const durSec = 1.9;
-      const len = Math.floor(sr * durSec);
-      const buf = ctx.createBuffer(2, len, sr);
-      for (let ch = 0; ch < 2; ch++) {
-        const out = buf.getChannelData(ch);
-        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-        for (let i = 0; i < len; i++) {
-          const w = Math.random() * 2 - 1;
-          b0 = 0.99886 * b0 + w * 0.0555179;
-          b1 = 0.99332 * b1 + w * 0.0750759;
-          b2 = 0.96900 * b2 + w * 0.1538520;
-          b3 = 0.86650 * b3 + w * 0.3104856;
-          b4 = 0.55000 * b4 + w * 0.5329522;
-          b5 = -0.7616 * b5 - w * 0.0168980;
-          out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11;
-          b6 = w * 0.115926;
-        }
-      }
-      const now = ctx.currentTime;
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-
-      // 人の声の低い母音「オ〜」帯域（340Hz -> 620Hzへ迫り上がる）
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(340, now);
-      bp.frequency.exponentialRampToValueAtTime(640, now + 0.95);
-      bp.frequency.exponentialRampToValueAtTime(420, now + durSec);
-      bp.Q.setValueAtTime(1.15, now);
-
-      const gain = ctx.createGain();
-      const peak = clampNum(0.24 * clampNum(intensity, 0.4, 1.0), 0.08, 0.28);
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(peak, now + 0.55);
-      gain.gain.setValueAtTime(peak * 0.92, now + 1.15);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + durSec);
-
-      const dest = state.seChannelGainNode || ctx.destination;
-      src.connect(bp);
-      bp.connect(gain);
-      gain.connect(dest);
-      src.start(now);
-      src.stop(now + durSec + 0.05);
-      return true;
-    } catch (e) {
-      return false;
-    }
+  function playCrowdAnticipationSwell() {
+    return false;
   }
 
   return {

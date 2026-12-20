@@ -307,17 +307,43 @@ const CinematicOverlay = (() => {
     return '';
   }
 
+  const DISABLED_TYPES = new Set([
+    'big_match_kickoff',
+    'match_fulltime',
+    'contract_renewal',
+    'player_departure',
+    'sponsor_deal',
+    'deadline_closed'
+  ]);
+
+  function resolveLayout(cfg) {
+    if (cfg.layout) return cfg.layout;
+    const type = cfg.type || '';
+    if (type === 'trophy_championship') return 'trophy_lift';
+    if (type === 'stadium_inauguration') return 'stadium_open';
+    if (type === 'division_change') {
+      const isRel = cfg.theme === 'crimson' || String(cfg.title || '').includes('降格') || String(cfg.eyebrow || '').includes('降格');
+      return isRel ? 'relegation_card' : 'promotion';
+    }
+    if (['player_signing', 'youth_promotion', 'legend_retirement', 'manager_appointed', 'player_breakthrough'].includes(type)) {
+      return 'person_poster';
+    }
+    if (type === 'season_digest') return 'season_summary';
+    return 'person_poster';
+  }
+
+  function canMount3dBg() {
+    return typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer
+      && typeof Stadium3DViewer.mount === 'function'
+      && (!Stadium3DViewer.is3dEnabledBySettings || Stadium3DViewer.is3dEnabledBySettings())
+      && (typeof window === 'undefined' || !window.location || window.location.protocol !== 'file:');
+  }
+
   function buildOverlayHtml(cfg) {
-    const mediaHtml = buildMediaHtml(cfg);
-    const bgUrl = resolveCinematicBgImageUrl(cfg);
-    const bgPhotoHtml = bgUrl
-      ? `<div class="cinematic-bg-photo" style="background-image: url('${escapeHtml(bgUrl)}');" aria-hidden="true"></div>`
-      : '';
-    const isBg3dType = cfg.type === 'big_match_kickoff' || cfg.type === 'stadium_inauguration';
-    const bg3dMode = cfg.type === 'stadium_inauguration' ? 'inauguration' : 'kickoff';
-    const bg3dHtml = (isBg3dType && cfg.stadiumId)
-      ? `<div class="cinematic-bg-3d-stage" data-cin-stadium-stage="${bg3dMode}" aria-hidden="true"><div class="stadium-3d-mount" data-stadium-3d-mount></div></div>`
-      : '';
+    const layout = resolveLayout(cfg);
+    const type = cfg.type || '';
+    const can3d = canMount3dBg();
+    const club = cfg.club || null;
     const metricsList = Array.isArray(cfg.metrics) ? cfg.metrics.slice(0, 3) : [];
     const metricsHtml = metricsList.length > 0
       ? `<div class="cinematic-metrics" data-count="${metricsList.length}">${metricsList.map(m => {
@@ -331,33 +357,138 @@ const CinematicOverlay = (() => {
       }).join('')}</div>`
       : '';
 
-    const subHtml = cfg.subtitle
-      ? `<div class="cinematic-subtitle">${escapeHtml(cfg.subtitle)}</div>`
-      : '';
-    let titleHtml = '';
-    if (cfg.type !== 'big_match_kickoff' && cfg.title) {
-      const rawTitle = String(cfg.title);
-      const inaugMatch = cfg.type === 'stadium_inauguration' ? rawTitle.match(/^(.+?)\s+(完成)$/) : null;
-      if (inaugMatch) {
-        titleHtml = `<h2 class="cinematic-title is-stadium-inauguration"><span class="cinematic-title-main">${escapeHtml(inaugMatch[1])}</span> <span class="cinematic-title-suffix">${escapeHtml(inaugMatch[2])}</span></h2>`;
-      } else {
-        titleHtml = `<h2 class="cinematic-title">${escapeHtml(rawTitle)}</h2>`;
-      }
+    // 1. 優勝時：3Dトロフィー上げ（3D不可時は2Dトロフィーフォールバック）＋ 中央クリアの上下帯
+    if (layout === 'trophy_lift') {
+      const stageId = cfg.stadiumId || 'modern_bowl';
+      const bg3dHtml = can3d
+        ? `<div class="cinematic-bg-3d-stage" data-cin-stadium-stage="trophy_lift" aria-hidden="true"><div class="stadium-3d-mount" data-stadium-3d-mount></div></div>`
+        : '';
+      const bgPhotoHtml = !can3d
+        ? `<div class="cinematic-bg-photo" style="background-image: url('assets/images/ui/cin_trophy_bg.webp');" aria-hidden="true"></div>`
+        : '';
+      const fallbackHero = !can3d
+        ? `<div class="cin-lift-fallback-trophy">${buildTrophySvg(cfg.trophyType || 'league')}</div>`
+        : '';
+      return `
+        ${bgPhotoHtml}
+        ${bg3dHtml}
+        <div class="cin-lift-shell">
+          <div class="cin-lift-top">
+            <span class="cin-lift-eyebrow mono">${escapeHtml(cfg.eyebrow || '')}</span>
+          </div>
+          ${fallbackHero}
+          <div class="cin-lift-bottom">
+            <div class="cin-lift-bottom-row">
+              ${club ? renderEmblem(club, 40) : ''}
+              <div class="cin-lift-copy">
+                <h2 class="cin-lift-title">${escapeHtml(cfg.title || '')}</h2>
+                ${cfg.subtitle ? `<div class="cin-lift-sub">${escapeHtml(cfg.subtitle)}</div>` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
     }
 
+    // 2. 新スタジアム完成：中央を100%クリアにし、上下端にテキストを配置
+    if (layout === 'stadium_open') {
+      const bgUrl = cfg.stadiumId ? `assets/images/stadiums/${cfg.stadiumId}.webp` : '';
+      const bgPhotoHtml = bgUrl
+        ? `<div class="cinematic-bg-photo is-clear-stadium" style="background-image: url('${escapeHtml(bgUrl)}');" aria-hidden="true"></div>`
+        : '';
+      const bg3dHtml = (can3d && cfg.stadiumId)
+        ? `<div class="cinematic-bg-3d-stage" data-cin-stadium-stage="inauguration" aria-hidden="true"><div class="stadium-3d-mount" data-stadium-3d-mount></div></div>`
+        : '';
+      const capMetric = metricsList.find(m => m && (String(m.label || '').includes('収容') || String(m.value || '').includes('人')));
+      const metaLine = [cfg.subtitle, capMetric ? `${capMetric.label} ${capMetric.value}` : ''].filter(Boolean).join(' · ');
+      return `
+        ${bgPhotoHtml}
+        ${bg3dHtml}
+        <div class="cin-stad-shell">
+          <div class="cin-stad-top">
+            <span class="cin-stad-eyebrow mono">${escapeHtml(cfg.eyebrow || 'NEW STADIUM')}</span>
+          </div>
+          <div class="cin-stad-bottom">
+            <div class="cin-stad-card">
+              ${club ? renderEmblem(club, 34) : ''}
+              <div class="cin-stad-copy">
+                <h2 class="cin-stad-title">${escapeHtml(cfg.title || '')}</h2>
+                ${metaLine ? `<div class="cin-stad-sub mono">${escapeHtml(metaLine)}</div>` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // 3. 重要人物フォーカス：マットなポスター風カード（透かし背番号＋アバター＋3点のみ）
+    if (layout === 'person_poster') {
+      const isMuted = type === 'legend_retirement' || type === 'player_departure';
+      const numVal = cfg.retiredNum || cfg.squadNumber || (cfg.player && cfg.player.squadNumber) || '';
+      const watermark = numVal
+        ? escapeHtml(String(numVal))
+        : (type === 'manager_appointed' ? 'BOSS' : (type === 'player_breakthrough' ? 'PRO' : 'NEW'));
+      const avatarHtml = (cfg.player && typeof getPlayerAvatarHtml === 'function')
+        ? `<div class="cin-poster-avatar-wrap">${getPlayerAvatarHtml(cfg.player, club, 'cin-poster-avatar', 84)}</div>`
+        : '';
+      const emblemHtml = club ? renderEmblem(club, 36) : '';
+      const metaTags = [];
+      if (cfg.player && cfg.player.pos) metaTags.push(String(cfg.player.pos));
+      if (cfg.player && cfg.player.age) metaTags.push(`${cfg.player.age}歳`);
+      if (cfg.subtitle) metaTags.push(String(cfg.subtitle));
+      return `
+        <div class="cinematic-backdrop" aria-hidden="true"></div>
+        <div class="cin-poster-wrap">
+          <div class="cin-poster-card ${isMuted ? 'is-muted' : 'is-green'}">
+            <div class="cin-poster-watermark mono" aria-hidden="true">${watermark}</div>
+            <div class="cin-poster-media">
+              ${avatarHtml || emblemHtml}
+              ${avatarHtml && emblemHtml ? `<div class="cin-poster-emblem-mini">${emblemHtml}</div>` : ''}
+            </div>
+            <div class="cin-poster-copy">
+              <div class="cin-poster-eyebrow mono">${escapeHtml(cfg.eyebrow || '')}</div>
+              <h2 class="cin-poster-title">${escapeHtml(cfg.title || '')}</h2>
+              ${metaTags.length > 0 ? `<div class="cin-poster-sub">${escapeHtml(metaTags.slice(0, 2).join(' · '))}</div>` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // 6. 降格決定：彩度を落とした静かな通告カード
+    if (layout === 'relegation_card') {
+      return `
+        <div class="cinematic-backdrop" aria-hidden="true"></div>
+        <div class="cin-rel-wrap">
+          <div class="cin-rel-card">
+            <div class="cin-rel-eyebrow mono">${escapeHtml(cfg.eyebrow || 'RELEGATED')}</div>
+            <div class="cin-rel-row">
+              ${club ? renderEmblem(club, 42) : ''}
+              <div class="cin-rel-copy">
+                <h2 class="cin-rel-title">${escapeHtml(cfg.title || '')}</h2>
+                ${cfg.subtitle ? `<div class="cin-rel-sub">${escapeHtml(cfg.subtitle)}</div>` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // 7. 昇格決定 / シーズン総括（単体1枚・ミニマル構成）
+    const bgPhotoHtml = (layout === 'promotion')
+      ? `<div class="cinematic-bg-photo" style="background-image: url('assets/images/ui/cin_trophy_bg.webp');" aria-hidden="true"></div>`
+      : '';
     return `
       ${bgPhotoHtml}
-      ${bg3dHtml}
-      ${buildConfettiHtml(Boolean(cfg.confetti))}
       <div class="cinematic-backdrop" aria-hidden="true"></div>
-      <div class="cinematic-band" aria-hidden="true"></div>
-      <div class="cinematic-stage">
-        <div class="cinematic-eyebrow mono">${escapeHtml(cfg.eyebrow || '')}</div>
-        ${mediaHtml}
-        ${titleHtml}
-        ${subHtml}
-        ${metricsHtml}
-        <div class="cinematic-skip-hint">タップまたはキーでスキップ</div>
+      <div class="cin-clean-wrap">
+        <div class="cin-clean-card ${layout === 'promotion' ? 'is-promo' : ''}">
+          <div class="cin-clean-eyebrow mono">${escapeHtml(cfg.eyebrow || '')}</div>
+          ${club ? `<div class="cin-clean-emblem">${renderEmblem(club, 56)}</div>` : ''}
+          <h2 class="cin-clean-title">${escapeHtml(cfg.title || '')}</h2>
+          ${cfg.subtitle ? `<div class="cin-clean-sub">${escapeHtml(cfg.subtitle)}</div>` : ''}
+          ${metricsHtml}
+        </div>
       </div>
     `;
   }
@@ -386,6 +517,7 @@ const CinematicOverlay = (() => {
       overlay.classList.add('hidden');
       overlay.classList.remove('is-entering', 'is-leaving');
       overlay.removeAttribute('data-theme');
+      overlay.removeAttribute('data-layout');
       overlay.innerHTML = '';
     }
 
@@ -429,6 +561,7 @@ const CinematicOverlay = (() => {
       overlay.classList.add('hidden');
       overlay.classList.remove('is-entering', 'is-leaving');
       overlay.removeAttribute('data-theme');
+      overlay.removeAttribute('data-layout');
       overlay.innerHTML = '';
     }
     if (!prevBodyLocked && !hasAnyOpenModal() && typeof setBodyModalLock === 'function') {
@@ -460,7 +593,9 @@ const CinematicOverlay = (() => {
     detachListeners(overlay);
 
     const cfg = entry.config || {};
+    const layout = resolveLayout(cfg);
     overlay.setAttribute('data-theme', cfg.theme || 'green');
+    overlay.setAttribute('data-layout', layout);
     overlay.innerHTML = buildOverlayHtml(cfg);
     overlay.classList.remove('hidden', 'is-leaving');
     void overlay.offsetWidth;
@@ -493,21 +628,31 @@ const CinematicOverlay = (() => {
     };
     document.addEventListener('keydown', keyListener, true);
 
-    const rawDur = Math.max(800, Number(cfg.durationMs) || 2400);
+    const rawDur = Math.max(
+      800,
+      Number(cfg.durationMs) || (layout === 'trophy_lift' ? 4600 : (layout === 'stadium_open' ? 3800 : 2400))
+    );
     const dur = prefersReducedMotion() ? Math.min(rawDur, 1100) : rawDur;
 
-    if ((cfg.type === 'stadium_inauguration' || cfg.type === 'big_match_kickoff') && cfg.stadiumId && typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.mount === 'function') {
+    const mountMode = layout === 'trophy_lift'
+      ? 'trophy_lift'
+      : (layout === 'stadium_open' ? 'inauguration' : '');
+    const mountStadiumId = cfg.stadiumId || (layout === 'trophy_lift' ? 'modern_bowl' : '');
+    if (mountMode && mountStadiumId && canMount3dBg()) {
       const stageEl = overlay.querySelector('[data-cin-stadium-stage]');
-      if (stageEl && (!Stadium3DViewer.is3dEnabledBySettings || Stadium3DViewer.is3dEnabledBySettings())) {
+      if (stageEl) {
         const clubObj = cfg.club || {};
         activeStadium3dMounted = true;
         Stadium3DViewer.mount(stageEl, {
-          mode: cfg.type === 'stadium_inauguration' ? 'inauguration' : 'kickoff',
-          stadiumId: cfg.stadiumId,
+          mode: mountMode,
+          stadiumId: mountStadiumId,
+          trophyType: cfg.trophyType || 'league',
           clubName: clubObj.name || '',
           sponsorNames: Array.isArray(cfg.sponsorNames) ? cfg.sponsorNames : [],
           primaryColor: clubObj.primaryColor || '#2ecc71',
-          secondaryColor: clubObj.secondaryColor || '#f39c12',
+          secondaryColor: clubObj.secondaryColor || '#f8fafc',
+          kits: cfg.kits || null,
+          trophyPlayers: Array.isArray(cfg.trophyPlayers) ? cfg.trophyPlayers : null,
           stadiumLv: cfg.stadiumLv || 1,
           durationMs: dur
         }).then((ok) => {
@@ -524,7 +669,7 @@ const CinematicOverlay = (() => {
   }
 
   function enqueue(config, onComplete = null) {
-    if (!config) {
+    if (!config || DISABLED_TYPES.has(config.type || '')) {
       if (typeof onComplete === 'function') onComplete();
       return false;
     }

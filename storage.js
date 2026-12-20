@@ -206,8 +206,6 @@ function hydrateSaveFromIndexedDBAsync() {
 
 const appSettings = {
   soundEnabled: true,
-  soundVolume: 70,
-  bgmVolume: 60,
   seVolume: 80,
   autoSaveEnabled: true,
   matchSpeed: 2,
@@ -232,8 +230,6 @@ function loadSettingsFromStorage() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (typeof parsed.soundEnabled === 'boolean') appSettings.soundEnabled = parsed.soundEnabled;
-      if (typeof parsed.soundVolume === 'number') appSettings.soundVolume = parsed.soundVolume;
-      if (typeof parsed.bgmVolume === 'number') appSettings.bgmVolume = parsed.bgmVolume;
       if (typeof parsed.seVolume === 'number') appSettings.seVolume = parsed.seVolume;
       if (typeof parsed.autoSaveEnabled === 'boolean') appSettings.autoSaveEnabled = parsed.autoSaveEnabled;
       if (typeof parsed.matchSpeed === 'number') appSettings.matchSpeed = parsed.matchSpeed;
@@ -2313,10 +2309,6 @@ function openSettingsModal() {
   const overlay = document.getElementById('settings-modal-overlay');
   const soundCheck = document.getElementById('setting-sound-enabled');
   const soundLabel = document.getElementById('setting-sound-enabled-label');
-  const volInput = document.getElementById('setting-sound-volume');
-  const volVal = document.getElementById('setting-sound-volume-val');
-  const bgmInput = document.getElementById('setting-bgm-volume');
-  const bgmVal = document.getElementById('setting-bgm-volume-val');
   const seInput = document.getElementById('setting-se-volume');
   const seVal = document.getElementById('setting-se-volume-val');
   const autoSaveCheck = document.getElementById('setting-autosave-enabled');
@@ -2327,12 +2319,7 @@ function openSettingsModal() {
   const soundEnabled = appSettings.soundEnabled !== false;
   if (soundCheck) soundCheck.checked = soundEnabled;
   if (soundLabel) soundLabel.textContent = soundEnabled ? 'ON' : 'OFF';
-  if (volInput) volInput.value = appSettings.soundVolume;
-  if (volVal) volVal.textContent = `${appSettings.soundVolume}%`;
-  const bgmVolVal = typeof appSettings.bgmVolume === 'number' ? appSettings.bgmVolume : 60;
   const seVolVal = typeof appSettings.seVolume === 'number' ? appSettings.seVolume : 80;
-  if (bgmInput) bgmInput.value = bgmVolVal;
-  if (bgmVal) bgmVal.textContent = `${bgmVolVal}%`;
   if (seInput) seInput.value = seVolVal;
   if (seVal) seVal.textContent = `${seVolVal}%`;
   if (autoSaveCheck) autoSaveCheck.checked = appSettings.autoSaveEnabled;
@@ -2555,8 +2542,6 @@ function initMainMenuAndModals() {
   }
 
   const volumeBindings = [
-    { inputId: 'setting-sound-volume', settingKey: 'soundVolume', labelId: 'setting-sound-volume-val' },
-    { inputId: 'setting-bgm-volume', settingKey: 'bgmVolume', labelId: 'setting-bgm-volume-val' },
     { inputId: 'setting-se-volume', settingKey: 'seVolume', labelId: 'setting-se-volume-val' }
   ];
   volumeBindings.forEach(({ inputId, settingKey, labelId }) => {
@@ -2581,7 +2566,7 @@ function initMainMenuAndModals() {
     btnTestSound.addEventListener('click', () => {
       if (typeof SoundEngine !== 'undefined' && SoundEngine) {
         SoundEngine.unlock();
-        SoundEngine.playSfx('sfx_notify', { allowDuringSkip: true, cooldownMs: 0 });
+        SoundEngine.playSfx('ui_tap', { allowDuringSkip: true, cooldownMs: 0 });
       }
     });
   }

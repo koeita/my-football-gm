@@ -52,6 +52,7 @@ const Stadium3DViewer = (() => {
 
   // 3Dライブ試合モード状態
   let match3d = null;
+  let trophyLiftRig = null;
 
   function createMatchCrowdSeatTexture(THREE, homeHex, awayHex, attendanceRatio) {
     if (typeof document === 'undefined') return null;
@@ -506,6 +507,380 @@ const Stadium3DViewer = (() => {
     tex.needsUpdate = true;
     contactShadowTexture = tex;
     return tex;
+  }
+
+  // --------------------------------------------------------------------------
+  // 共通ヘルパー：試合観戦・トロフィーリフト共用ユニフォーム柄＆ミニチュア選手リグ
+  // --------------------------------------------------------------------------
+  function isLightHexColor(hex) {
+    const clean = String(hex || '').replace('#', '');
+    if (clean.length !== 6) return false;
+    const r = parseInt(clean.slice(0, 2), 16) || 0;
+    const g = parseInt(clean.slice(2, 4), 16) || 0;
+    const b = parseInt(clean.slice(4, 6), 16) || 0;
+    return (0.299 * r + 0.587 * g + 0.114 * b) >= 162;
+  }
+
+  // 128x128 CanvasTexture でユーザー設定の全15柄を UV 正面(u=0/1)・背面(u=0.5)中央基準で描画
+  function createKitPatternTexture3d(THREE, kitSpec, baseHex, secHex, accHex) {
+    if (typeof document === 'undefined') return null;
+    const pattern = String((kitSpec && kitSpec.pattern) || 'solid').toLowerCase();
+    if (pattern === 'solid' || pattern === 'sleeve-split') return null;
+    const W = 128;
+    const H = 128;
+    const HW = 64; // 半周（正面 -32..+32 / 背面 -32..+32）
+    const cv = document.createElement('canvas');
+    cv.width = W;
+    cv.height = H;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return null;
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, W, H);
+
+    // CylinderGeometry は u=0(x=0 / x=128) が正面中央(+Z)、u=0.5(x=64) が背面中央(-Z)
+    const drawCenteredAt = (cx, mirrorX = false) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(cx - HW / 2, 0, HW, H);
+      ctx.clip();
+      ctx.translate(cx, 0);
+      if (mirrorX) ctx.scale(-1, 1);
+
+      if (pattern === 'stripes-vertical' || pattern === 'stripes') {
+        ctx.fillStyle = secHex;
+        [-25, -4, 17].forEach(x => ctx.fillRect(x, 0, 8, H));
+      } else if (pattern === 'pinstripes') {
+        ctx.fillStyle = secHex;
+        [-24, -12, 0, 12, 24].forEach(x => ctx.fillRect(x - 1, 0, 2, H));
+      } else if (pattern === 'hoops' || pattern === 'stripes-horizontal') {
+        ctx.fillStyle = secHex;
+        [14, 42, 70, 98].forEach(y => ctx.fillRect(-HW / 2, y, HW, 12));
+      } else if (pattern === 'split-vertical') {
+        ctx.fillStyle = secHex;
+        ctx.fillRect(0, 0, HW / 2, H);
+      } else if (pattern === 'halves-horizontal') {
+        ctx.fillStyle = secHex;
+        ctx.fillRect(-HW / 2, H / 2, HW, H / 2);
+        ctx.fillStyle = accHex;
+        ctx.fillRect(-HW / 2, H / 2 - 2, HW, 4);
+      } else if (pattern === 'quarters') {
+        ctx.fillStyle = secHex;
+        ctx.fillRect(0, 0, HW / 2, H / 2);
+        ctx.fillRect(-HW / 2, H / 2, HW / 2, H / 2);
+      } else if (pattern === 'sash-diagonal') {
+        ctx.fillStyle = secHex;
+        ctx.beginPath();
+        ctx.moveTo(-26, 0); ctx.lineTo(-8, 0); ctx.lineTo(26, H); ctx.lineTo(8, H);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = accHex; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(-26, 0); ctx.lineTo(8, H); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(26, H); ctx.stroke();
+      } else if (pattern === 'diagonal-stripes') {
+        ctx.fillStyle = secHex;
+        ctx.translate(0, H / 2);
+        ctx.rotate(-0.55);
+        for (let y = -96; y <= 96; y += 28) ctx.fillRect(-80, y, 160, 10);
+      } else if (pattern === 'cross') {
+        ctx.fillStyle = secHex;
+        ctx.fillRect(-7, 0, 14, H);
+        ctx.fillRect(-HW / 2, 40, HW, 14);
+        ctx.fillStyle = accHex;
+        ctx.fillRect(-1.75, 0, 3.5, H);
+        ctx.fillRect(-HW / 2, 45.25, HW, 3.5);
+      } else if (pattern === 'center-band') {
+        ctx.fillStyle = secHex;
+        ctx.fillRect(-10, 0, 20, H);
+        ctx.fillStyle = accHex;
+        ctx.fillRect(-14.5, 0, 3, H);
+        ctx.fillRect(11.5, 0, 3, H);
+      } else if (pattern === 'chest-band') {
+        ctx.fillStyle = secHex;
+        ctx.fillRect(-HW / 2, 38, HW, 22);
+        ctx.fillStyle = accHex;
+        ctx.fillRect(-HW / 2, 34.5, HW, 3);
+        ctx.fillRect(-HW / 2, 60.5, HW, 3);
+      } else if (pattern === 'chevron') {
+        ctx.fillStyle = secHex;
+        ctx.beginPath();
+        ctx.moveTo(-HW / 2, 26); ctx.lineTo(0, 52); ctx.lineTo(HW / 2, 26);
+        ctx.lineTo(HW / 2, 42); ctx.lineTo(0, 68); ctx.lineTo(-HW / 2, 42);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = accHex; ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-HW / 2, 47); ctx.lineTo(0, 73); ctx.lineTo(HW / 2, 47);
+        ctx.stroke();
+      } else if (pattern === 'checkers') {
+        ctx.fillStyle = secHex;
+        const sq = 16;
+        for (let r = 0; r < H / sq; r++) {
+          for (let c = 0; c < 4; c++) {
+            if ((r + c) % 2 === 1) ctx.fillRect(-HW / 2 + c * sq, r * sq, sq, sq);
+          }
+        }
+      } else if (pattern === 'ring') {
+        ctx.fillStyle = secHex;
+        ctx.fillRect(-HW / 2, 4, HW, 5);
+        ctx.fillRect(-HW / 2, 108, HW, 9);
+        ctx.fillStyle = accHex;
+        ctx.fillRect(-HW / 2, 101, HW, 3.5);
+      }
+      ctx.restore();
+    };
+
+    const isAsymSplit = pattern === 'split-vertical' || pattern === 'quarters' || pattern === 'sash-diagonal';
+    drawCenteredAt(0, false);
+    drawCenteredAt(W, false);
+    drawCenteredAt(W / 2, isAsymSplit);
+
+    const tex = new THREE.CanvasTexture(cv);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    if (THREE.RepeatWrapping) tex.wrapS = THREE.RepeatWrapping;
+    if (THREE.ClampToEdgeWrapping) tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function buildTeamKitMaterials3d(THREE, kitSpec, fieldHex, secHex, gkHex, gkSecHex) {
+    const accHex = parseSafeColor(kitSpec && kitSpec.accent, secHex);
+    const pattern = String((kitSpec && kitSpec.pattern) || 'solid').toLowerCase();
+    const sleeveStyle = String((kitSpec && kitSpec.sleeve) || '').toLowerCase();
+    const bodyTex = createKitPatternTexture3d(THREE, kitSpec, fieldHex, secHex, accHex);
+    const useAltSleeve = pattern === 'sleeve-split' || sleeveStyle === 'raglan';
+
+    const fieldBody = new THREE.MeshStandardMaterial({
+      color: bodyTex ? 0xffffff : new THREE.Color(fieldHex),
+      map: bodyTex || null,
+      roughness: 0.74,
+      metalness: 0.0,
+      envMapIntensity: 0.25
+    });
+    const fieldShorts = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(secHex),
+      roughness: 0.76,
+      metalness: 0.0,
+      envMapIntensity: 0.25
+    });
+    const fieldSleeve = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(useAltSleeve ? secHex : fieldHex),
+      roughness: 0.74,
+      metalness: 0.0,
+      envMapIntensity: 0.25
+    });
+    const fieldSocks = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(fieldHex),
+      roughness: 0.78,
+      metalness: 0.0,
+      envMapIntensity: 0.22
+    });
+    const gkBody = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(gkHex),
+      roughness: 0.72,
+      metalness: 0.0,
+      envMapIntensity: 0.25
+    });
+    const gkShorts = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(gkSecHex || '#111827'),
+      roughness: 0.76,
+      metalness: 0.0,
+      envMapIntensity: 0.25
+    });
+    const gkSleeve = gkBody;
+    const gkSocks = gkShorts;
+    const gkGlove = new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#f8fafc'),
+      roughness: 0.70,
+      metalness: 0.0,
+      envMapIntensity: 0.25
+    });
+    return { fieldBody, fieldShorts, fieldSleeve, fieldSocks, gkBody, gkShorts, gkSleeve, gkSocks, gkGlove, fieldHex, gkHex };
+  }
+
+  function createMiniPlayerRigParts(THREE) {
+    const torsoGeo = new THREE.CylinderGeometry(0.068, 0.056, 0.148, 10);
+    const shortsGeo = new THREE.CylinderGeometry(0.058, 0.062, 0.056, 10);
+    const thighGeo = new THREE.CylinderGeometry(0.025, 0.021, 0.068, 7);
+    thighGeo.translate(0, -0.034, 0);
+    const shinGeo = new THREE.CylinderGeometry(0.020, 0.017, 0.064, 7);
+    shinGeo.translate(0, -0.032, 0);
+    const bootGeo = new THREE.BoxGeometry(0.034, 0.022, 0.058);
+    bootGeo.translate(0, -0.011, 0.012);
+    const sleeveGeo = new THREE.CylinderGeometry(0.021, 0.019, 0.052, 7);
+    sleeveGeo.translate(0, -0.026, 0);
+    const foreArmGeo = new THREE.CylinderGeometry(0.016, 0.014, 0.072, 7);
+    foreArmGeo.translate(0, -0.086, 0);
+    const gloveGeo = new THREE.BoxGeometry(0.030, 0.032, 0.036);
+    gloveGeo.translate(0, -0.126, 0.004);
+    const headGeo = new THREE.SphereGeometry(0.062, 10, 8);
+    const hairGeo = new THREE.SphereGeometry(0.064, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.56);
+    const armbandGeo = new THREE.CylinderGeometry(0.0235, 0.0225, 0.018, 8);
+    armbandGeo.translate(0, -0.032, 0);
+    const backNumGeo = new THREE.PlaneGeometry(0.112, 0.098);
+    const ringGeo = new THREE.RingGeometry(0.115, 0.160, 18);
+    ringGeo.rotateX(-Math.PI / 2);
+    const contactTex = ensureContactShadowTexture(THREE);
+    const contactGeo = new THREE.PlaneGeometry(0.42, 0.42);
+    contactGeo.rotateX(-Math.PI / 2);
+    const bootMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45, metalness: 0.16 });
+    const armbandMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55, metalness: 0.08 });
+    return {
+      torsoGeo, shortsGeo, thighGeo, shinGeo, bootGeo, sleeveGeo, foreArmGeo, gloveGeo,
+      headGeo, hairGeo, armbandGeo, backNumGeo, ringGeo, contactTex, contactGeo, bootMat, armbandMat
+    };
+  }
+
+  function createMiniPlayerMeshNode(THREE, parts, teamMats, opts = {}) {
+    const isGk = Boolean(opts.isGk);
+    const g = new THREE.Group();
+    const rig = new THREE.Group();
+    rig.rotation.order = 'YXZ';
+    g.add(rig);
+
+    const initBodyMat = isGk ? teamMats.gkBody : teamMats.fieldBody;
+    const initShortsMat = isGk ? teamMats.gkShorts : teamMats.fieldShorts;
+    const initSleeveMat = isGk ? teamMats.gkSleeve : teamMats.fieldSleeve;
+    const initSocksMat = isGk ? teamMats.gkSocks : teamMats.fieldSocks;
+    const initSkinMat = opts.skinMat;
+    const initHairMat = opts.hairMat;
+
+    const torso = new THREE.Mesh(parts.torsoGeo, initBodyMat);
+    torso.scale.set(1.16, 1.0, 0.72);
+    torso.position.y = 0.238;
+    torso.castShadow = true;
+    rig.add(torso);
+
+    let backNumMesh = null;
+    let backNumMat = null;
+    if (opts.includeBackNum !== false) {
+      backNumMat = new THREE.MeshBasicMaterial({
+        map: opts.backNumTex || null,
+        transparent: true,
+        depthWrite: false
+      });
+      backNumMesh = new THREE.Mesh(parts.backNumGeo, backNumMat);
+      backNumMesh.position.set(0, 0.242, -0.050);
+      backNumMesh.rotation.y = Math.PI;
+      backNumMesh.visible = Boolean(opts.backNumTex);
+      rig.add(backNumMesh);
+    }
+
+    const shorts = new THREE.Mesh(parts.shortsGeo, initShortsMat);
+    shorts.scale.set(1.10, 1.0, 0.75);
+    shorts.position.y = 0.146;
+    shorts.castShadow = true;
+    rig.add(shorts);
+
+    const shinMeshes = [];
+    const thighMeshes = [];
+    const buildLegRig = (offsetX) => {
+      const hip = new THREE.Group();
+      hip.position.set(offsetX, 0.132, 0);
+      const thigh = new THREE.Mesh(parts.thighGeo, initSkinMat);
+      thigh.castShadow = false;
+      thighMeshes.push(thigh);
+      hip.add(thigh);
+
+      const knee = new THREE.Group();
+      knee.position.set(0, -0.064, 0);
+      const shin = new THREE.Mesh(parts.shinGeo, initSocksMat);
+      shin.castShadow = false;
+      shinMeshes.push(shin);
+      knee.add(shin);
+
+      const boot = new THREE.Mesh(parts.bootGeo, parts.bootMat);
+      boot.position.set(0, -0.062, 0);
+      knee.add(boot);
+
+      hip.add(knee);
+      rig.add(hip);
+      return { hip, knee };
+    };
+    const leftLegRig = buildLegRig(-0.034);
+    const rightLegRig = buildLegRig(0.034);
+
+    const buildArmRig = (offsetX, tiltZ, withArmband) => {
+      const arm = new THREE.Group();
+      arm.position.set(offsetX, 0.296, 0);
+      arm.rotation.z = tiltZ;
+      const sleeve = new THREE.Mesh(parts.sleeveGeo, initSleeveMat);
+      arm.add(sleeve);
+      if (withArmband) {
+        const band = new THREE.Mesh(parts.armbandGeo, parts.armbandMat);
+        arm.add(band);
+      }
+      const foreArm = new THREE.Mesh(parts.foreArmGeo, isGk ? teamMats.gkSleeve : initSkinMat);
+      arm.add(foreArm);
+      const glove = new THREE.Mesh(parts.gloveGeo, teamMats.gkGlove);
+      glove.visible = isGk;
+      arm.add(glove);
+      rig.add(arm);
+      return { arm, sleeve, foreArm, glove };
+    };
+    const leftArmRig = buildArmRig(-0.088, 0.12, Boolean(opts.isCaptain));
+    const rightArmRig = buildArmRig(0.088, -0.12, false);
+
+    const head = new THREE.Mesh(parts.headGeo, initSkinMat);
+    head.position.y = 0.366;
+    head.castShadow = true;
+    rig.add(head);
+
+    const hair = new THREE.Mesh(parts.hairGeo, initHairMat);
+    hair.position.y = 0.368;
+    hair.visible = !opts.isBald;
+    rig.add(hair);
+
+    let ring = null;
+    let ringMat = null;
+    if (opts.includeRing) {
+      ringMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(opts.secHex || '#ffffff'),
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.DoubleSide
+      });
+      ring = new THREE.Mesh(parts.ringGeo, ringMat);
+      ring.position.y = 0.018;
+      g.add(ring);
+    }
+
+    let contactShadow = null;
+    if (opts.includeContactShadow !== false && parts.contactTex) {
+      const csMat = new THREE.MeshBasicMaterial({
+        map: parts.contactTex,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false
+      });
+      contactShadow = new THREE.Mesh(parts.contactGeo, csMat);
+      contactShadow.position.y = 0.011;
+      contactShadow.renderOrder = 2;
+      g.add(contactShadow);
+    }
+
+    return {
+      group: g,
+      rig,
+      torso,
+      backNumMesh,
+      backNumMat,
+      shorts,
+      head,
+      hairMesh: hair,
+      thighMeshes,
+      shinMeshes,
+      sleeveMeshes: [leftArmRig.sleeve, rightArmRig.sleeve],
+      foreArmMeshes: [leftArmRig.foreArm, rightArmRig.foreArm],
+      gloveMeshes: [leftArmRig.glove, rightArmRig.glove],
+      leftLeg: leftLegRig.hip,
+      rightLeg: rightLegRig.hip,
+      leftKnee: leftLegRig.knee,
+      rightKnee: rightLegRig.knee,
+      leftArm: leftArmRig.arm,
+      rightArm: rightArmRig.arm,
+      ring,
+      ringMat,
+      contactShadow
+    };
   }
 
   function ensureSkyGradientTexture(THREE) {
@@ -1254,17 +1629,18 @@ const Stadium3DViewer = (() => {
     const root = new THREE.Group();
     const isSeatMap = opts && opts.mode === 'seatmap';
     const isMatchMode = opts && opts.mode === 'match';
+    const isTrophyLift = opts && opts.mode === 'trophy_lift';
     const primaryHex = parseSafeColor(opts && opts.primaryColor, '#2ecc71');
     const secondaryHex = parseSafeColor(opts && opts.secondaryColor, '#f39c12');
     const primaryColor = new THREE.Color(primaryHex);
     const secondaryColor = new THREE.Color(secondaryHex);
     const seatTintColor = new THREE.Color(0xffffff).lerp(primaryColor, isSeatMap ? 0.35 : 0.58);
-    const matchCrowdTex = isMatchMode
+    const matchCrowdTex = (isMatchMode || isTrophyLift)
       ? createMatchCrowdSeatTexture(
         THREE,
         primaryHex,
         secondaryHex,
-        typeof (opts && opts.attendanceRatio) === 'number' ? opts.attendanceRatio : 0.88
+        typeof (opts && opts.attendanceRatio) === 'number' ? opts.attendanceRatio : (isTrophyLift ? 0.96 : 0.88)
       )
       : null;
 
@@ -1277,7 +1653,7 @@ const Stadium3DViewer = (() => {
       const n = obj.name || '';
       if (/plinth/i.test(n)) hasBuiltInPlinth = true;
 
-      if ((isSeatMap || isMatchMode) && CUTAWAY_NODE_RE.test(n)) {
+      if ((isSeatMap || isMatchMode || isTrophyLift) && CUTAWAY_NODE_RE.test(n)) {
         obj.visible = false;
         cutawayHiddenCount++;
         return;
@@ -1335,7 +1711,7 @@ const Stadium3DViewer = (() => {
             obj.userData.isSharedGlbGeoOnly = true;
           } else if (mn === 'Mat_Seats') {
             const clonedMat = obj.material.clone();
-            if (isMatchMode && matchCrowdTex) {
+            if ((isMatchMode || isTrophyLift) && matchCrowdTex) {
               clonedMat.map = matchCrowdTex;
               clonedMat.color.setHex(0xffffff);
               if (typeof clonedMat.roughness === 'number') clonedMat.roughness = 0.88;
@@ -1394,20 +1770,31 @@ const Stadium3DViewer = (() => {
     buildScrollingLedRibbons(THREE, root, model, opts);
 
     activeMatchCrowdGroup = null;
+    trophyLiftRig = null;
     activeMatchCrowdMeta = null;
     activeCrowdFlagMeshes = [];
     if (isSeatMap) {
       match3d = null;
+      trophyLiftRig = null;
       buildSeatZoneOverlays(THREE, root, model, opts);
       targetRadius = Math.max(26, Math.min(36, Math.max(scaledSize.x, scaledSize.z) * 0.88));
     } else if (isMatchMode) {
+      trophyLiftRig = null;
       seatZoneRegistry = {};
       seatZoneHitMeshes = [];
       buildMatchCrowdMeeples(THREE, root, model, opts);
       buildMatch3dLayer(THREE, root, model, opts);
       targetRadius = Math.max(15.5, Math.min(22.5, Math.max(scaledSize.x, scaledSize.z) * 0.54));
+    } else if (isTrophyLift) {
+      match3d = null;
+      seatZoneRegistry = {};
+      seatZoneHitMeshes = [];
+      buildMatchCrowdMeeples(THREE, root, model, opts);
+      trophyLiftRig = buildTrophyLiftRig(THREE, root, model, opts);
+      targetRadius = 9.0;
     } else {
       match3d = null;
+      trophyLiftRig = null;
       seatZoneRegistry = {};
       seatZoneHitMeshes = [];
       targetRadius = Math.max(31, Math.min(44, Math.max(scaledSize.x, scaledSize.z) * 1.08));
@@ -1655,199 +2042,8 @@ const Stadium3DViewer = (() => {
     const homeGkHex = parseSafeColor(homeGkKit.primary, '#f1c40f');
     const awayGkHex = parseSafeColor(awayGkKit.primary, '#00d2d3');
 
-    // 128x128 CanvasTexture でユーザー設定の全15柄を UV 正面(u=0/1)・背面(u=0.5)中央基準で描画
-    const createKitPatternTexture = (kitSpec, baseHex, secHex, accHex) => {
-      if (typeof document === 'undefined') return null;
-      const pattern = String((kitSpec && kitSpec.pattern) || 'solid').toLowerCase();
-      if (pattern === 'solid' || pattern === 'sleeve-split') return null;
-      const W = 128;
-      const H = 128;
-      const HW = 64; // 半周（正面 -32..+32 / 背面 -32..+32）
-      const cv = document.createElement('canvas');
-      cv.width = W;
-      cv.height = H;
-      const ctx = cv.getContext('2d');
-      if (!ctx) return null;
-      ctx.fillStyle = baseHex;
-      ctx.fillRect(0, 0, W, H);
-
-      // CylinderGeometry は u=0(x=0 / x=128) が正面中央(+Z)、u=0.5(x=64) が背面中央(-Z)
-      const drawCenteredAt = (cx, mirrorX = false) => {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(cx - HW / 2, 0, HW, H);
-        ctx.clip();
-        ctx.translate(cx, 0);
-        if (mirrorX) ctx.scale(-1, 1);
-
-        if (pattern === 'stripes-vertical' || pattern === 'stripes') {
-          // 主色 67% : 副色 33%（遠目でも白潰れしないクッキリ3本縦ストライプ）
-          ctx.fillStyle = secHex;
-          [-25, -4, 17].forEach(x => ctx.fillRect(x, 0, 8, H));
-        } else if (pattern === 'pinstripes') {
-          // 主色 84% 維持の繊細ピンストライプ（整数2pxで遠目でも滲まずクッキリ）
-          ctx.fillStyle = secHex;
-          [-24, -12, 0, 12, 24].forEach(x => ctx.fillRect(x - 1, 0, 2, H));
-        } else if (pattern === 'hoops' || pattern === 'stripes-horizontal') {
-          // 主色 63% : 副色 37%（横4段ボーダー）
-          ctx.fillStyle = secHex;
-          [14, 42, 70, 98].forEach(y => ctx.fillRect(-HW / 2, y, HW, 12));
-        } else if (pattern === 'split-vertical') {
-          // 正面中央(x=0)で左右2分割
-          ctx.fillStyle = secHex;
-          ctx.fillRect(0, 0, HW / 2, H);
-        } else if (pattern === 'halves-horizontal') {
-          // 上半分 主色 / 下半分 副色 ＋ 中央アクセント線
-          ctx.fillStyle = secHex;
-          ctx.fillRect(-HW / 2, H / 2, HW, H / 2);
-          ctx.fillStyle = accHex;
-          ctx.fillRect(-HW / 2, H / 2 - 2, HW, 4);
-        } else if (pattern === 'quarters') {
-          // 正面中央・上下中央で4分割
-          ctx.fillStyle = secHex;
-          ctx.fillRect(0, 0, HW / 2, H / 2);
-          ctx.fillRect(-HW / 2, H / 2, HW / 2, H / 2);
-        } else if (pattern === 'sash-diagonal') {
-          // 左肩〜右腰の斜めサッシュ＋両縁アクセント
-          ctx.fillStyle = secHex;
-          ctx.beginPath();
-          ctx.moveTo(-26, 0); ctx.lineTo(-8, 0); ctx.lineTo(26, H); ctx.lineTo(8, H);
-          ctx.closePath(); ctx.fill();
-          ctx.strokeStyle = accHex; ctx.lineWidth = 2.5;
-          ctx.beginPath(); ctx.moveTo(-26, 0); ctx.lineTo(8, H); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(26, H); ctx.stroke();
-        } else if (pattern === 'diagonal-stripes') {
-          // 斜め平行ストライプ（主色 64%）
-          ctx.fillStyle = secHex;
-          ctx.translate(0, H / 2);
-          ctx.rotate(-0.55);
-          for (let y = -96; y <= 96; y += 28) ctx.fillRect(-80, y, 160, 10);
-        } else if (pattern === 'cross') {
-          // 正面中央クロス＋内側アクセント
-          ctx.fillStyle = secHex;
-          ctx.fillRect(-7, 0, 14, H);
-          ctx.fillRect(-HW / 2, 40, HW, 14);
-          ctx.fillStyle = accHex;
-          ctx.fillRect(-1.75, 0, 3.5, H);
-          ctx.fillRect(-HW / 2, 45.25, HW, 3.5);
-        } else if (pattern === 'center-band') {
-          // 中央縦帯＋両外側アクセント
-          ctx.fillStyle = secHex;
-          ctx.fillRect(-10, 0, 20, H);
-          ctx.fillStyle = accHex;
-          ctx.fillRect(-14.5, 0, 3, H);
-          ctx.fillRect(11.5, 0, 3, H);
-        } else if (pattern === 'chest-band') {
-          // 胸一文字バンド＋上下アクセント
-          ctx.fillStyle = secHex;
-          ctx.fillRect(-HW / 2, 38, HW, 22);
-          ctx.fillStyle = accHex;
-          ctx.fillRect(-HW / 2, 34.5, HW, 3);
-          ctx.fillRect(-HW / 2, 60.5, HW, 3);
-        } else if (pattern === 'chevron') {
-          // V字シェブロン＋下縁アクセント
-          ctx.fillStyle = secHex;
-          ctx.beginPath();
-          ctx.moveTo(-HW / 2, 26); ctx.lineTo(0, 52); ctx.lineTo(HW / 2, 26);
-          ctx.lineTo(HW / 2, 42); ctx.lineTo(0, 68); ctx.lineTo(-HW / 2, 42);
-          ctx.closePath(); ctx.fill();
-          ctx.strokeStyle = accHex; ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.moveTo(-HW / 2, 47); ctx.lineTo(0, 73); ctx.lineTo(HW / 2, 47);
-          ctx.stroke();
-        } else if (pattern === 'checkers') {
-          // 大きめ4x8市松（遠目でも潰れずクッキリ）
-          ctx.fillStyle = secHex;
-          const sq = 16;
-          for (let r = 0; r < H / sq; r++) {
-            for (let c = 0; c < 4; c++) {
-              if ((r + c) % 2 === 1) ctx.fillRect(-HW / 2 + c * sq, r * sq, sq, sq);
-            }
-          }
-        } else if (pattern === 'ring') {
-          // 首元・裾リング
-          ctx.fillStyle = secHex;
-          ctx.fillRect(-HW / 2, 4, HW, 5);
-          ctx.fillRect(-HW / 2, 108, HW, 9);
-          ctx.fillStyle = accHex;
-          ctx.fillRect(-HW / 2, 101, HW, 3.5);
-        }
-        ctx.restore();
-      };
-
-      // 正面中央(x=0 と x=W のラップ端) ＋ 背面中央(x=W/2)
-      const isAsymSplit = pattern === 'split-vertical' || pattern === 'quarters' || pattern === 'sash-diagonal';
-      drawCenteredAt(0, false);
-      drawCenteredAt(W, false);
-      drawCenteredAt(W / 2, isAsymSplit);
-
-      const tex = new THREE.CanvasTexture(cv);
-      if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-      if (THREE.RepeatWrapping) tex.wrapS = THREE.RepeatWrapping;
-      if (THREE.ClampToEdgeWrapping) tex.wrapT = THREE.ClampToEdgeWrapping;
-      tex.anisotropy = 4;
-      tex.needsUpdate = true;
-      return tex;
-    };
-
-    const buildTeamKitMaterials = (kitSpec, fieldHex, secHex, gkHex, gkSecHex) => {
-      const accHex = parseSafeColor(kitSpec && kitSpec.accent, secHex);
-      const pattern = String((kitSpec && kitSpec.pattern) || 'solid').toLowerCase();
-      const sleeveStyle = String((kitSpec && kitSpec.sleeve) || '').toLowerCase();
-      const bodyTex = createKitPatternTexture(kitSpec, fieldHex, secHex, accHex);
-      const useAltSleeve = pattern === 'sleeve-split' || sleeveStyle === 'raglan';
-
-      const fieldBody = new THREE.MeshStandardMaterial({
-        color: bodyTex ? 0xffffff : new THREE.Color(fieldHex),
-        map: bodyTex || null,
-        roughness: 0.74,
-        metalness: 0.0,
-        envMapIntensity: 0.25
-      });
-      const fieldShorts = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(secHex),
-        roughness: 0.76,
-        metalness: 0.0,
-        envMapIntensity: 0.25
-      });
-      const fieldSleeve = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(useAltSleeve ? secHex : fieldHex),
-        roughness: 0.74,
-        metalness: 0.0,
-        envMapIntensity: 0.25
-      });
-      // 白い副色時に全身が白っぽく見えないよう、ソックスは主色で統一してコントラスト確保
-      const fieldSocks = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(fieldHex),
-        roughness: 0.78,
-        metalness: 0.0,
-        envMapIntensity: 0.22
-      });
-      const gkBody = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(gkHex),
-        roughness: 0.72,
-        metalness: 0.0,
-        envMapIntensity: 0.25
-      });
-      const gkShorts = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(gkSecHex || '#111827'),
-        roughness: 0.76,
-        metalness: 0.0,
-        envMapIntensity: 0.25
-      });
-      const gkSleeve = gkBody;
-      const gkSocks = gkShorts;
-      const gkGlove = new THREE.MeshStandardMaterial({
-        color: new THREE.Color('#f8fafc'),
-        roughness: 0.70,
-        metalness: 0.0,
-        envMapIntensity: 0.25
-      });
-      return { fieldBody, fieldShorts, fieldSleeve, fieldSocks, gkBody, gkShorts, gkSleeve, gkSocks, gkGlove, fieldHex, gkHex };
-    };
-
-    const homeTeamMats = buildTeamKitMaterials(homeKit, homeKitHex, homeSecHex, homeGkHex, parseSafeColor(homeGkKit.secondary, '#111827'));
-    const awayTeamMats = buildTeamKitMaterials(awayKit, awayKitHex, awaySecHex, awayGkHex, parseSafeColor(awayGkKit.secondary, '#111827'));
+    const homeTeamMats = buildTeamKitMaterials3d(THREE, homeKit, homeKitHex, homeSecHex, homeGkHex, parseSafeColor(homeGkKit.secondary, '#111827'));
+    const awayTeamMats = buildTeamKitMaterials3d(THREE, awayKit, awayKitHex, awaySecHex, awayGkHex, parseSafeColor(awayGkKit.secondary, '#111827'));
 
     // 肌色・髪色マテリアルをキャッシュ共有（22人分の重複生成を削減）
     const skinMatCache = new Map();
@@ -1867,15 +2063,7 @@ const Stadium3DViewer = (() => {
       return hairMatCache.get(key);
     };
 
-    // 超軽量 32x32 透過 CanvasTexture 背面背番号キャッシュ（同じ番号・文字色の選手で共有）
-    const isLightHex = (hex) => {
-      const clean = String(hex || '').replace('#', '');
-      if (clean.length !== 6) return false;
-      const r = parseInt(clean.slice(0, 2), 16) || 0;
-      const g = parseInt(clean.slice(2, 4), 16) || 0;
-      const b = parseInt(clean.slice(4, 6), 16) || 0;
-      return (0.299 * r + 0.587 * g + 0.114 * b) >= 162;
-    };
+    const isLightHex = isLightHexColor;
     const backNumTexCache = new Map();
     const getBackNumberTex = (numVal, darkText) => {
       if (typeof document === 'undefined') return null;
@@ -1904,197 +2092,40 @@ const Stadium3DViewer = (() => {
       backNumTexCache.set(key, tex);
       return tex;
     };
-    const backNumGeo = new THREE.PlaneGeometry(0.112, 0.098);
 
     const group = new THREE.Group();
     group.name = 'Match3D_DynamicLayer';
 
-    // 軽量ミニチュア人型フィギュア（胴体・パンツ・半袖＋前腕・両脚・頭・髪）
-    const torsoGeo = new THREE.CylinderGeometry(0.068, 0.056, 0.148, 10);
-    const shortsGeo = new THREE.CylinderGeometry(0.058, 0.062, 0.056, 10);
-    const thighGeo = new THREE.CylinderGeometry(0.025, 0.021, 0.068, 7);
-    thighGeo.translate(0, -0.034, 0);
-    const shinGeo = new THREE.CylinderGeometry(0.020, 0.017, 0.064, 7);
-    shinGeo.translate(0, -0.032, 0);
-    const bootGeo = new THREE.BoxGeometry(0.034, 0.022, 0.058);
-    bootGeo.translate(0, -0.011, 0.012);
-    const sleeveGeo = new THREE.CylinderGeometry(0.021, 0.019, 0.052, 7);
-    sleeveGeo.translate(0, -0.026, 0);
-    const foreArmGeo = new THREE.CylinderGeometry(0.016, 0.014, 0.072, 7);
-    foreArmGeo.translate(0, -0.086, 0);
-    const gloveGeo = new THREE.BoxGeometry(0.030, 0.032, 0.036);
-    gloveGeo.translate(0, -0.126, 0.004);
-    const headGeo = new THREE.SphereGeometry(0.062, 10, 8);
-    const hairGeo = new THREE.SphereGeometry(0.064, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.56);
-    const ringGeo = new THREE.RingGeometry(0.115, 0.160, 18);
-    ringGeo.rotateX(-Math.PI / 2);
-    const contactTex = ensureContactShadowTexture(THREE);
-    const contactGeo = new THREE.PlaneGeometry(0.42, 0.42);
-    contactGeo.rotateX(-Math.PI / 2);
-
-    const bootMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45, metalness: 0.16 });
+    const playerParts = createMiniPlayerRigParts(THREE);
 
     const createPlayerNodes = (side, count, secHex, teamMats) => {
       const nodes = [];
       for (let i = 0; i < count; i++) {
-        const g = new THREE.Group();
         const isGk = i === 0;
-        const rig = new THREE.Group();
-        rig.rotation.order = 'YXZ';
-        g.add(rig);
-
-        const initBodyMat = isGk ? teamMats.gkBody : teamMats.fieldBody;
-        const initShortsMat = isGk ? teamMats.gkShorts : teamMats.fieldShorts;
-        const initSleeveMat = isGk ? teamMats.gkSleeve : teamMats.fieldSleeve;
-        const initSocksMat = isGk ? teamMats.gkSocks : teamMats.fieldSocks;
         const initSkinMat = getSharedSkinMat('#d29462');
         const initHairMat = getSharedHairMat('#1a1a1a');
-
-        // 胴体（少し横広の肩シルエット・柄テクスチャ共用）
-        const torso = new THREE.Mesh(torsoGeo, initBodyMat);
-        torso.scale.set(1.16, 1.0, 0.72);
-        torso.position.y = 0.238;
-        torso.castShadow = true;
-        rig.add(torso);
-
-        // 背面背番号プレーン（共有ジオメトリ1個・透過32x32キャッシュ）
         const initDarkNum = isLightHex(isGk ? teamMats.gkHex : teamMats.fieldHex);
         const initNumTex = getBackNumberTex(i + 1, initDarkNum);
-        const backNumMat = new THREE.MeshBasicMaterial({
-          map: initNumTex || null,
-          transparent: true,
-          depthWrite: false
+        const meshNode = createMiniPlayerMeshNode(THREE, playerParts, teamMats, {
+          isGk,
+          skinMat: initSkinMat,
+          hairMat: initHairMat,
+          isBald: false,
+          backNumTex: initNumTex,
+          includeRing: true,
+          includeContactShadow: true,
+          includeBackNum: true,
+          secHex
         });
-        const backNumMesh = new THREE.Mesh(backNumGeo, backNumMat);
-        backNumMesh.position.set(0, 0.242, -0.050);
-        backNumMesh.rotation.y = Math.PI;
-        backNumMesh.visible = Boolean(initNumTex);
-        rig.add(backNumMesh);
-
-        // パンツ（セカンドカラー / GKはダーク）
-        const shorts = new THREE.Mesh(shortsGeo, initShortsMat);
-        shorts.scale.set(1.10, 1.0, 0.75);
-        shorts.position.y = 0.146;
-        shorts.castShadow = true;
-        rig.add(shorts);
-
-        // 両脚（シャドウ負荷軽減：脚の影はオフ、足元 contactShadow に集約）
-        const shinMeshes = [];
-        const thighMeshes = [];
-        const buildLegRig = (offsetX) => {
-          const hip = new THREE.Group();
-          hip.position.set(offsetX, 0.132, 0);
-          const thigh = new THREE.Mesh(thighGeo, initSkinMat);
-          thigh.castShadow = false;
-          thighMeshes.push(thigh);
-          hip.add(thigh);
-
-          const knee = new THREE.Group();
-          knee.position.set(0, -0.064, 0);
-          const shin = new THREE.Mesh(shinGeo, initSocksMat);
-          shin.castShadow = false;
-          shinMeshes.push(shin);
-          knee.add(shin);
-
-          const boot = new THREE.Mesh(bootGeo, bootMat);
-          boot.position.set(0, -0.062, 0);
-          knee.add(boot);
-
-          hip.add(knee);
-          rig.add(hip);
-          return { hip, knee };
-        };
-        const leftLegRig = buildLegRig(-0.034);
-        const rightLegRig = buildLegRig(0.034);
-        const leftLeg = leftLegRig.hip;
-        const rightLeg = rightLegRig.hip;
-        const leftKnee = leftLegRig.knee;
-        const rightKnee = rightLegRig.knee;
-
-        // 両腕（肩ピボット・フィールドは半袖＋肌、GKは長袖＋立体キーパーグローブ）
-        const buildArmRig = (offsetX, tiltZ) => {
-          const arm = new THREE.Group();
-          arm.position.set(offsetX, 0.296, 0);
-          arm.rotation.z = tiltZ;
-          const sleeve = new THREE.Mesh(sleeveGeo, initSleeveMat);
-          arm.add(sleeve);
-          const foreArm = new THREE.Mesh(foreArmGeo, isGk ? teamMats.gkSleeve : initSkinMat);
-          arm.add(foreArm);
-          const glove = new THREE.Mesh(gloveGeo, teamMats.gkGlove);
-          glove.visible = isGk;
-          arm.add(glove);
-          rig.add(arm);
-          return { arm, sleeve, foreArm, glove };
-        };
-        const leftArmRig = buildArmRig(-0.088, 0.12);
-        const rightArmRig = buildArmRig(0.088, -0.12);
-        const leftArm = leftArmRig.arm;
-        const rightArm = rightArmRig.arm;
-
-        const head = new THREE.Mesh(headGeo, initSkinMat);
-        head.position.y = 0.366;
-        head.castShadow = true;
-        rig.add(head);
-
-        const hair = new THREE.Mesh(hairGeo, initHairMat);
-        hair.position.y = 0.368;
-        rig.add(hair);
-
-        const ringMat = new THREE.MeshBasicMaterial({
-          color: new THREE.Color(secHex),
-          transparent: true,
-          opacity: 0.22,
-          side: THREE.DoubleSide
-        });
-        const ring = new THREE.Mesh(ringGeo, ringMat);
-        ring.position.y = 0.018;
-        g.add(ring);
-
-        // 足元の柔らかい接地シャドウ（浮遊感解消）
-        let contactShadow = null;
-        if (contactTex) {
-          const csMat = new THREE.MeshBasicMaterial({
-            map: contactTex,
-            transparent: true,
-            opacity: 0.72,
-            depthWrite: false
-          });
-          contactShadow = new THREE.Mesh(contactGeo, csMat);
-          contactShadow.position.y = 0.011;
-          contactShadow.renderOrder = 2;
-          g.add(contactShadow);
-        }
-
-        g.position.set(0, bounds.y, 0);
-        group.add(g);
+        meshNode.group.position.set(0, bounds.y, 0);
+        group.add(meshNode.group);
         nodes.push({
           side,
-          group: g,
-          rig,
-          torso,
-          backNumMesh,
-          backNumMat,
+          ...meshNode,
           _numTexKey: initNumTex ? `${i + 1}_${initDarkNum ? 'd' : 'l'}` : '',
-          shorts,
-          head,
-          hairMesh: hair,
-          thighMeshes,
-          shinMeshes,
-          sleeveMeshes: [leftArmRig.sleeve, rightArmRig.sleeve],
-          foreArmMeshes: [leftArmRig.foreArm, rightArmRig.foreArm],
-          gloveMeshes: [leftArmRig.glove, rightArmRig.glove],
           teamMats,
-          contactShadow,
-          leftLeg,
-          rightLeg,
-          leftKnee,
-          rightKnee,
-          leftArm,
-          rightArm,
           skinHex: '#d29462',
           hairHex: '#1a1a1a',
-          ring,
-          ringMat,
           _ringMode: '',
           _lastHopY: -1,
           curX: 0,
@@ -5002,8 +5033,259 @@ const Stadium3DViewer = (() => {
     return true;
   }
 
+  function buildTrophyLiftRig(THREE, root, model, opts) {
+    model.updateMatrixWorld(true);
+    let pitchY = 0.18;
+    let pitchMinZ = -4.3;
+    let pitchMaxZ = 4.3;
+    model.traverse((obj) => {
+      if (obj.isMesh && /^Pitch_Turf$/i.test(obj.name || '')) {
+        const bx = new THREE.Box3().setFromObject(obj);
+        if (!bx.isEmpty()) {
+          pitchY = bx.max.y;
+          pitchMinZ = bx.min.z;
+          pitchMaxZ = bx.max.z;
+        }
+      }
+    });
+
+    // 選手11人をバックスタンド前の芝の上へ寄せ、手前メインスタンドまでの空間を広く確保してスマホ縦画面でもカメラがスタンド外に出ないよう配置
+    const pitchSpanZ = Math.max(4.0, pitchMaxZ - pitchMinZ);
+    const rigZ = pitchMinZ + pitchSpanZ * 0.24;
+    const LIFT_SCALE = 1.25;
+    const rigGroup = new THREE.Group();
+    rigGroup.name = 'TrophyLiftRig';
+    rigGroup.position.set(0, pitchY, rigZ);
+    rigGroup.scale.setScalar(LIFT_SCALE);
+
+    const kits = (opts && opts.kits) || {};
+    const homeKit = kits.home || {
+      primary: opts && opts.primaryColor,
+      secondary: opts && opts.secondaryColor
+    };
+    const homeGkKit = kits.homeGk || {};
+    const primaryHex = parseSafeColor(homeKit.primary, '#2ecc71');
+    const secondaryHex = parseSafeColor(homeKit.secondary, '#f8fafc');
+    const gkHex = parseSafeColor(homeGkKit.primary, '#f1c40f');
+    const gkSecHex = parseSafeColor(homeGkKit.secondary, '#111827');
+
+    const tType = String((opts && opts.trophyType) || 'league').toLowerCase();
+    const isSilverCup = tType === 'league_d2' || tType === 'league_d34' || tType === 'euro_epc' || tType === 'euro_ecs';
+    const cupColor = isSilverCup ? 0xdbe4ee : 0xeab308;
+
+    // 試合観戦と完全同一の柄マテリアル・選手リグパーツを共有利用
+    const teamMats = buildTeamKitMaterials3d(THREE, homeKit, primaryHex, secondaryHex, gkHex, gkSecHex);
+    const playerParts = createMiniPlayerRigParts(THREE);
+
+    const skinMatCache = new Map();
+    const hairMatCache = new Map();
+    const getSkinMat = (hex) => {
+      const key = parseSafeColor(hex, '#d29462');
+      if (!skinMatCache.has(key)) {
+        skinMatCache.set(key, new THREE.MeshStandardMaterial({ color: new THREE.Color(key), roughness: 0.68, metalness: 0.04 }));
+      }
+      return skinMatCache.get(key);
+    };
+    const getHairMat = (hex) => {
+      const key = parseSafeColor(hex, '#1a1a1a');
+      if (!hairMatCache.has(key)) {
+        hairMatCache.set(key, new THREE.MeshStandardMaterial({ color: new THREE.Color(key), roughness: 0.78, metalness: 0.04 }));
+      }
+      return hairMatCache.get(key);
+    };
+
+    // 実メンバー11人を整形（キャプテンが中央、残り10人が周囲2列）
+    const rawList = Array.isArray(opts && opts.trophyPlayers) && opts.trophyPlayers.length > 0
+      ? opts.trophyPlayers.slice(0, 11)
+      : [];
+    const fallbackSkins = ['#f1c7a5', '#e0ac82', '#d29462', '#8d5524'];
+    const fallbackHairs = ['#1a1a1a', '#4a3525', '#b89356', '#2c221e'];
+    while (rawList.length < 11) {
+      const i = rawList.length;
+      rawList.push({
+        isGk: i === 0,
+        isCaptain: i === 1,
+        skinColor: fallbackSkins[i % fallbackSkins.length],
+        hairColor: fallbackHairs[(i * 3) % fallbackHairs.length],
+        isBald: false,
+        number: i + 1
+      });
+    }
+    let capIdx = rawList.findIndex(p => p && p.isCaptain);
+    if (capIdx < 0) capIdx = rawList.findIndex(p => p && !p.isGk);
+    if (capIdx < 0) capIdx = 0;
+    const captainData = rawList[capIdx];
+    const othersData = rawList.filter((_, i) => i !== capIdx);
+
+    // 隊形（ローカル座標・全幅約1.30m × LIFT_SCALE 1.25 ≈ 1.63m）：スマホ縦画面でも11人全員がピッチ内カメラに収まる集合隊形
+    const formationSpots = [
+      // 前列（キャプテン両脇）
+      [-0.23, 0.02], [0.23, 0.02],
+      [-0.45, -0.06], [0.45, -0.06],
+      // 後列（隙間を埋めて6人）
+      [-0.12, -0.24], [0.12, -0.24],
+      [-0.35, -0.28], [0.35, -0.28],
+      [-0.56, -0.32], [0.56, -0.32]
+    ];
+
+    const addSquadPlayer = (idx, pData, x, z, isCaptain) => {
+      const node = createMiniPlayerMeshNode(THREE, playerParts, teamMats, {
+        isGk: Boolean(pData && pData.isGk),
+        isCaptain,
+        skinMat: getSkinMat(pData && pData.skinColor),
+        hairMat: getHairMat(pData && pData.hairColor),
+        isBald: Boolean(pData && pData.isBald),
+        includeRing: false,
+        includeContactShadow: true,
+        includeBackNum: false
+      });
+      node.group.position.set(x, 0, z);
+      // 全員カメラ側(+Z)の正面を向く（わずかに中央寄り）
+      node.rig.rotation.y = Math.atan2(-x * 0.08, 1);
+      rigGroup.add(node.group);
+      return {
+        group: node.group,
+        leftArmPivot: node.leftArm,
+        rightArmPivot: node.rightArm,
+        isCaptain,
+        phase: idx * 0.72
+      };
+    };
+
+    const players = [];
+    players.push(addSquadPlayer(0, captainData, 0, 0.18, true));
+    formationSpots.forEach(([ax, az], idx) => {
+      players.push(addSquadPlayer(idx + 1, othersData[idx], ax, az, false));
+    });
+
+    // 軽量3Dトロフィーカップ（試合観戦モデル身長0.43m比・ローカル座標）
+    const trophyGroup = new THREE.Group();
+    const cupMat = new THREE.MeshStandardMaterial({ color: cupColor, metalness: 0.78, roughness: 0.24 });
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0x1a1d20, metalness: 0.35, roughness: 0.42 });
+    const baseMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.056, 0.044, 12), baseMat);
+    baseMesh.position.y = 0.022;
+    trophyGroup.add(baseMesh);
+    const stemMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.025, 0.068, 10), cupMat);
+    stemMesh.position.y = 0.078;
+    trophyGroup.add(stemMesh);
+    const bowlMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.036, 0.106, 14), cupMat);
+    bowlMesh.position.y = 0.160;
+    trophyGroup.add(bowlMesh);
+    const rimMesh = new THREE.Mesh(new THREE.TorusGeometry(0.076, 0.008, 8, 18), cupMat);
+    rimMesh.rotation.x = Math.PI / 2;
+    rimMesh.position.y = 0.213;
+    trophyGroup.add(rimMesh);
+    const handleGeo = new THREE.TorusGeometry(0.032, 0.007, 6, 12, Math.PI * 1.2);
+    const hLeft = new THREE.Mesh(handleGeo, cupMat);
+    hLeft.position.set(-0.068, 0.164, 0);
+    hLeft.rotation.z = Math.PI * 0.4;
+    trophyGroup.add(hLeft);
+    const hRight = new THREE.Mesh(handleGeo, cupMat);
+    hRight.position.set(0.068, 0.164, 0);
+    hRight.rotation.z = -Math.PI * 0.4;
+    trophyGroup.add(hRight);
+    trophyGroup.position.set(0, 0.24, 0.32);
+    rigGroup.add(trophyGroup);
+
+    // 3D紙吹雪（InstancedMesh 72枚・ローカル座標）
+    const confettiCount = 72;
+    const cfGeo = new THREE.PlaneGeometry(0.048, 0.026);
+    const cfMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+    const confettiMesh = new THREE.InstancedMesh(cfGeo, cfMat, confettiCount);
+    const cfColors = [new THREE.Color(cupColor), new THREE.Color(primaryHex), new THREE.Color(0xf8fafc)];
+    const cfSeeds = [];
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < confettiCount; i++) {
+      cfSeeds.push({
+        x: ((i * 73) % 100 - 50) * 0.028,
+        z: ((i * 41) % 100 - 50) * 0.018,
+        yBase: 0.78 + ((i * 19) % 30) * 0.068,
+        spd: 0.30 + (i % 5) * 0.08,
+        rot: i * 0.6,
+        sway: 0.12 + (i % 4) * 0.05
+      });
+      if (typeof confettiMesh.setColorAt === 'function') {
+        confettiMesh.setColorAt(i, cfColors[i % cfColors.length]);
+      }
+      dummy.position.set(cfSeeds[i].x, cfSeeds[i].yBase, cfSeeds[i].z);
+      dummy.updateMatrix();
+      confettiMesh.setMatrixAt(i, dummy.matrix);
+    }
+    confettiMesh.instanceMatrix.needsUpdate = true;
+    if (confettiMesh.instanceColor) confettiMesh.instanceColor.needsUpdate = true;
+    rigGroup.add(confettiMesh);
+
+    root.add(rigGroup);
+    return {
+      group: rigGroup,
+      players,
+      trophyGroup,
+      confettiMesh,
+      cfSeeds,
+      pitchY,
+      pitchMinZ,
+      pitchMaxZ,
+      rigZ,
+      scale: LIFT_SCALE,
+      dummy
+    };
+  }
+
+  function tickTrophyLiftFrame(ts) {
+    if (!trophyLiftRig) return;
+    if (!cinematicStartTs) cinematicStartTs = ts || performance.now();
+    const elapsedSec = Math.max(0, ((ts || performance.now()) - cinematicStartTs) * 0.001);
+    const liftT = Math.max(0, Math.min(1, (elapsedSec - 0.9) / 0.55));
+    const liftEase = 1 - Math.pow(1 - liftT, 2.5);
+    const afterLift = elapsedSec >= 1.1;
+
+    for (let i = 0; i < trophyLiftRig.players.length; i++) {
+      const pl = trophyLiftRig.players[i];
+      if (pl.isCaptain) {
+        const armAngle = -1.30 - liftEase * 1.56;
+        pl.leftArmPivot.rotation.x = armAngle;
+        pl.rightArmPivot.rotation.x = armAngle;
+        pl.leftArmPivot.rotation.z = -0.16;
+        pl.rightArmPivot.rotation.z = 0.16;
+        pl.group.position.y = afterLift ? Math.abs(Math.sin((elapsedSec - 1.1) * 5.2)) * 0.035 : 0;
+      } else {
+        const jumpAmp = afterLift ? 0.078 : 0.012;
+        pl.group.position.y = Math.abs(Math.sin(elapsedSec * (afterLift ? 6.8 : 2.6) + pl.phase)) * jumpAmp;
+        const armTarget = afterLift ? (-2.35 + Math.sin(elapsedSec * 7.5 + pl.phase) * 0.25) : -0.36;
+        pl.leftArmPivot.rotation.x = armTarget;
+        pl.rightArmPivot.rotation.x = armTarget;
+        pl.leftArmPivot.rotation.z = afterLift ? -0.32 : -0.10;
+        pl.rightArmPivot.rotation.z = afterLift ? 0.32 : 0.10;
+      }
+    }
+
+    // カップを頭上へリフト（キャプテン両手の間に収まるローカル座標）
+    const capBounce = afterLift ? Math.abs(Math.sin((elapsedSec - 1.1) * 5.2)) * 0.035 : 0;
+    trophyLiftRig.trophyGroup.position.y = 0.24 + liftEase * 0.17 + capBounce;
+    trophyLiftRig.trophyGroup.position.z = 0.32 - liftEase * 0.11;
+    trophyLiftRig.trophyGroup.rotation.y = Math.sin(elapsedSec * 0.9) * 0.18;
+
+    // 紙吹雪の降下
+    const d = trophyLiftRig.dummy;
+    const cf = trophyLiftRig.cfSeeds;
+    for (let i = 0; i < cf.length; i++) {
+      const s = cf[i];
+      const y = ((s.yBase - elapsedSec * s.spd) % 2.1 + 2.1) % 2.1 + 0.06;
+      const x = s.x + Math.sin(elapsedSec * 2.1 + s.rot) * s.sway;
+      d.position.set(x, y, s.z);
+      d.rotation.set(elapsedSec * 2.8 + s.rot, elapsedSec * 1.9, s.rot);
+      d.updateMatrix();
+      trophyLiftRig.confettiMesh.setMatrixAt(i, d.matrix);
+    }
+    trophyLiftRig.confettiMesh.instanceMatrix.needsUpdate = true;
+
+    if (activeMatchCrowdGroup) {
+      activeMatchCrowdGroup.position.y = afterLift ? Math.abs(Math.sin(ts * 0.016)) * 0.12 : 0;
+    }
+  }
+
   function isCinematicMode() {
-    return activeMode === 'inauguration' || activeMode === 'kickoff';
+    return activeMode === 'inauguration' || activeMode === 'kickoff' || activeMode === 'trophy_lift';
   }
 
   function applyCinematicCameraPose(ts) {
@@ -5014,7 +5296,32 @@ const Stadium3DViewer = (() => {
     const ease = 1 - Math.pow(1 - t, 2.4);
     const extraSec = Math.max(0, (elapsedMs - dur) / 1000);
 
-    if (activeMode === 'inauguration') {
+    if (activeMode === 'trophy_lift') {
+      // 完全真正面固定（バックスタンド前の選手11人をピッチ内の安全な距離から撮影し、スタンドや屋根・木へのめり込みを防ぐ）
+      const basePy = trophyLiftRig ? trophyLiftRig.pitchY : 0.18;
+      const rigZ = trophyLiftRig ? trophyLiftRig.rigZ : -2.2;
+      const pitchMaxZ = trophyLiftRig ? trophyLiftRig.pitchMaxZ : 4.3;
+      const sc = trophyLiftRig ? trophyLiftRig.scale : 1.25;
+      const aspect = (camera && camera.aspect > 0) ? camera.aspect : 1.0;
+      const isPortrait = aspect < 0.78;
+      const phi = isPortrait ? 1.32 : 1.28;
+      const halfW = 0.88; // 11人集合隊形(±0.65 * 1.25)＋左右余白
+      const tanHalfV = 0.3153; // tan(35deg / 2)
+      const desiredDist = Math.max(2.6, halfW / (tanHalfV * Math.max(0.42, aspect)));
+      // カメラZ座標が必ずピッチ内（pitchMaxZ - 0.18）に収まる最大距離
+      const maxPitchDist = Math.max(2.4, (pitchMaxZ - 0.18 - rigZ) / Math.max(0.5, Math.sin(phi)));
+      const fitDist = Math.min(desiredDist, maxPitchDist);
+      camTheta = 0;
+      camPhi = phi;
+      targetRadius = fitDist;
+      camRadius = targetRadius;
+      targetLookAtX = 0;
+      targetLookAtY = basePy + 0.30 * sc;
+      targetLookAtZ = rigZ;
+      camLookAtX = 0;
+      camLookAtY = targetLookAtY;
+      camLookAtZ = targetLookAtZ;
+    } else if (activeMode === 'inauguration') {
       camTheta = Math.PI * 0.12 + ease * 0.84 + extraSec * 0.22;
       camPhi = 0.60 + ease * 0.38;
       targetRadius = cinematicBaseRadius * (1.28 - ease * 0.42);
@@ -5049,6 +5356,7 @@ const Stadium3DViewer = (() => {
 
     if (isCinematicMode()) {
       applyCinematicCameraPose(ts);
+      if (activeMode === 'trophy_lift') tickTrophyLiftFrame(ts);
     } else if (!isDragging) {
       if (activeMode === 'seatmap') {
         if (!userManualOrbit) {
@@ -5361,6 +5669,7 @@ const Stadium3DViewer = (() => {
     activeStageEl = null;
     activeOnSelectZone = null;
     activeMatchCrowdGroup = null;
+    trophyLiftRig = null;
     activeMatchCrowdMeta = null;
     activeCrowdFlagMeshes = [];
     activeLedTextures = [];
@@ -5372,7 +5681,7 @@ const Stadium3DViewer = (() => {
   function mount(stageEl, options = {}) {
     if (!stageEl) return Promise.resolve(false);
     activeState = options;
-    activeMode = (options.mode === 'seatmap' || options.mode === 'inauguration' || options.mode === 'kickoff' || options.mode === 'match')
+    activeMode = (options.mode === 'seatmap' || options.mode === 'inauguration' || options.mode === 'kickoff' || options.mode === 'match' || options.mode === 'trophy_lift')
       ? options.mode
       : 'preview';
     cinematicStartTs = 0;
@@ -5495,6 +5804,9 @@ const Stadium3DViewer = (() => {
         stageEl.classList.add('is-3d-active');
 
         resizeRenderer();
+        if (isCinematicMode()) {
+          applyCinematicCameraPose(cinematicStartTs);
+        }
         updateCameraTransform();
         renderer.render(scene, camera);
         startLoop();
