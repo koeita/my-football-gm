@@ -38953,3 +38953,23 @@ body::-webkit-scrollbar,
 .match-2d-pitch.is-3d-active .match-3d-mount canvas.stadium-3d-canvas {
   touch-action: none;
 }
+
+/* レッドカード表示（試合の流れマーカー・選手評価点行） */
+.momentum-red-svg {
+  width: 7.5px;
+  height: 9.5px;
+  display: block;
+  flex-shrink: 0;
+}
+.rating-event-badge.red {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.rating-red-tag {
+  color: #e74c3c;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
