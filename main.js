@@ -48444,7 +48444,6 @@ function openPressConferenceModal(scenario) {
 
   const catEl = document.getElementById('press-conf-category');
   const dateEl = document.getElementById('press-conf-date');
-  const backdropEl = document.getElementById('press-conf-backdrop');
   const speakerRowEl = document.getElementById('press-conf-speaker-row');
   const reporterRowEl = document.getElementById('press-conf-reporter-row');
   const titleEl = document.getElementById('press-conf-title');
@@ -48456,9 +48455,6 @@ function openPressConferenceModal(scenario) {
   const doneBtn = document.getElementById('btn-press-conf-done');
 
   const initClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
-  if (backdropEl) {
-    backdropEl.innerHTML = buildPressConfBackdropHtml(initClub);
-  }
   if (speakerRowEl) {
     const spk = scenario.speaker || (initClub && initClub.manager ? { kind: 'manager', person: initClub.manager, name: initClub.manager.name, roleLabel: '監督' } : null);
     let bustHtml = '';
@@ -48594,15 +48590,6 @@ function openPressConferenceModal(scenario) {
         }
 
         if (resEl) {
-          const headlineText = choice.newsHeadline || scenario.title || '会見記事が公開されました';
-          const leadText = choice.newsLead || `「${choice.speech}」`;
-          const headlineHtml = `
-            <div class="press-conf-headline-box">
-              <span class="press-conf-breaking-label mono">速報記事</span>
-              <div class="press-conf-breaking-title">${escapeCommHtml(headlineText)}</div>
-              <div class="press-conf-breaking-lead">${escapeCommHtml(leadText)}</div>
-            </div>
-          `;
           const deltasHtml = deltaChips.length > 0
             ? deltaChips.map(d => `
                 <div class="gm-modal-flat-row">
@@ -48610,22 +48597,8 @@ function openPressConferenceModal(scenario) {
                   <span class="gm-modal-flat-val mono ${d.pos ? 'accent-green' : 'text-danger'}">${escapeCommHtml(d.val)}</span>
                 </div>
               `).join('')
-            : '<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">会見反応</span><span class="gm-modal-flat-val">記事がニュース欄に掲載されました</span></div>';
-          const fanList = buildPressConfFanReactions(choice, scenario, playerClub);
-          const fansHtml = fanList.length > 0
-            ? `
-              <div class="press-conf-fan-list">
-                <div class="press-conf-fan-head">サポーター反応</div>
-                ${fanList.map(r => `
-                  <div class="press-conf-fan-item">
-                    <span class="press-conf-fan-handle mono">${escapeCommHtml(r.handle)}</span>
-                    <span>${escapeCommHtml(r.text)}</span>
-                  </div>
-                `).join('')}
-              </div>
-            `
-            : '';
-          resEl.innerHTML = `${headlineHtml}${deltasHtml}${fansHtml}`;
+            : '<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">会見結果</span><span class="gm-modal-flat-val">回答を記録しました</span></div>';
+          resEl.innerHTML = `<div class="gm-modal-flat-list">${deltasHtml}</div>`;
           resEl.classList.remove('hidden');
           if (typeof resEl.scrollIntoView === 'function') {
             resEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });

@@ -29023,38 +29023,58 @@ button.hof-record-name {
 }
 
 /* ==========================================
-   第5弾：記者会見・年度別ヒストリー
+   第5弾：記者会見・年度別ヒストリー（DESIGN.md 準拠フラットUI）
    ========================================== */
 .press-conf-modal-card {
-  max-width: 480px;
+  max-width: 500px;
   width: 94vw;
+  max-height: 88dvh;
   background: #1a1d20;
+  border-radius: var(--radius-modal, 18px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.press-conf-header-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.press-conf-category {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent-green);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
 }
 
 .press-conf-date {
   font-size: 11px;
-  color: #8b949e;
+  color: var(--text-muted);
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .press-conf-body {
-  padding: 14px 18px;
-  max-height: 76vh;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 14px 18px 16px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
-/* 記者会見ステージ（バックボード＋登壇者＋記者席マイク＋フラッシュ） */
+/* 登壇者サマリー行（他モーダルと同じフラット構造＋フラッシュ演出） */
 .press-conf-stage {
   position: relative;
-  margin: -14px -18px 12px;
-  padding: 12px 14px 0;
-  background: #14171a;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: #161a1e;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid var(--accent-green);
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
 }
 
 .press-conf-flash-layer {
@@ -29063,73 +29083,39 @@ button.hof-record-name {
   pointer-events: none;
   z-index: 4;
   opacity: 0;
-  background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.25) 45%, rgba(255, 255, 255, 0) 75%);
+  background: rgba(255, 255, 255, 0.55);
 }
 
 .press-conf-flash-layer.is-flashing {
-  animation: pressConfFlash 0.55s ease-out forwards;
+  animation: pressConfFlash 0.45s ease-out forwards;
 }
 
 @keyframes pressConfFlash {
   0% { opacity: 0; }
-  12% { opacity: 0.72; }
-  26% { opacity: 0.1; }
-  40% { opacity: 0.45; }
+  18% { opacity: 0.5; }
   100% { opacity: 0; }
-}
-
-.press-conf-backdrop {
-  position: absolute;
-  inset: 0;
-  padding: 8px 10px 26px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 6px;
-  opacity: 0.24;
-  pointer-events: none;
-  z-index: 1;
-}
-
-.press-conf-wall-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
-  gap: 10px;
-  overflow: hidden;
-}
-
-.press-conf-wall-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  color: #cbd5e1;
-  text-transform: uppercase;
-  white-space: nowrap;
-  flex-shrink: 0;
 }
 
 .press-conf-speaker-row {
   position: relative;
   z-index: 2;
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
+  align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 92px;
+  min-width: 0;
 }
 
 .press-conf-bust-wrap {
-  width: 96px;
-  height: 108px;
+  width: 56px;
+  height: 56px;
   flex-shrink: 0;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #121417;
 }
 
 .press-conf-bust-wrap canvas.player-avatar,
@@ -29147,53 +29133,23 @@ button.hof-record-name {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding-bottom: 10px;
   min-width: 0;
 }
 
 .press-conf-speaker-role {
   font-size: 11px;
   font-weight: 700;
-  color: #2ecc71;
+  color: var(--accent-green);
   white-space: nowrap;
 }
 
 .press-conf-speaker-name {
   font-size: 14px;
   font-weight: 800;
-  color: #f0f3f6;
+  color: var(--text-main);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.press-conf-desk {
-  position: relative;
-  z-index: 3;
-  width: calc(100% + 28px);
-  height: 14px;
-  background: #24282c;
-  border-top: 2px solid #2ecc71;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 32px;
-}
-
-.press-conf-mic {
-  width: 7px;
-  height: 11px;
-  margin-top: -8px;
-  border-radius: 3px 3px 0 0;
-  background: #475569;
-  border-top: 2px solid #94a3b8;
-}
-
-.press-conf-title {
-  margin: 0 0 6px;
-  font-size: 15.5px;
-  font-weight: 800;
-  color: #f0f3f6;
 }
 
 .press-conf-reporter-row {
@@ -29201,14 +29157,14 @@ button.hof-record-name {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   font-size: 11px;
-  color: #8b949e;
+  color: var(--text-muted);
 }
 
 .press-conf-reporter-outlet {
   font-weight: 700;
-  color: #94a3b8;
+  color: var(--text-muted);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -29219,21 +29175,21 @@ button.hof-record-name {
   font-weight: 800;
   white-space: nowrap;
   flex-shrink: 0;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 .press-conf-mood-tag.is-high {
-  color: #2ecc71;
+  color: var(--accent-green);
 }
 
 .press-conf-mood-tag.is-tense {
-  color: #f59e0b;
+  color: var(--accent-gold);
 }
 
 .press-conf-question {
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 1.55;
-  color: #cbd5e1;
+  color: var(--text-main);
   padding-bottom: 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
@@ -29249,21 +29205,24 @@ button.hof-record-name {
   align-items: flex-start;
   gap: 3px;
   width: 100%;
-  padding: 10px 4px;
+  padding: 11px 10px;
   background: transparent;
   border: none;
+  border-left: 3px solid transparent;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   text-align: left;
   cursor: pointer;
-  transition: background-color 0.14s ease, opacity 0.14s ease;
+  transition: background-color 0.14s ease, opacity 0.14s ease, border-color 0.14s ease;
 }
 
 .press-conf-choice-btn:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.04);
+  border-left-color: rgba(46, 204, 113, 0.45);
 }
 
 .press-conf-choice-btn.is-selected {
-  background: rgba(46, 204, 113, 0.09);
+  background: rgba(46, 204, 113, 0.08);
+  border-left-color: var(--accent-green);
 }
 
 .press-conf-choice-btn.is-dimmed {
@@ -29271,86 +29230,36 @@ button.hof-record-name {
 }
 
 .press-conf-choice-stance {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
-  color: #2ecc71;
+  color: var(--accent-green);
 }
 
 .press-conf-choice-speech {
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.45;
-  color: #f0f3f6;
+  color: var(--text-main);
 }
 
 .press-conf-choice-hint {
   font-size: 11px;
-  color: #8b949e;
+  color: var(--text-muted);
 }
 
 .press-conf-result {
   padding-top: 10px;
 }
 
-.press-conf-headline-box {
-  padding: 8px 0 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+.press-conf-footer {
+  flex-shrink: 0;
 }
 
-.press-conf-breaking-label {
-  display: inline-block;
-  font-size: 10.5px;
-  font-weight: 800;
-  color: #2ecc71;
-  letter-spacing: 0.06em;
-  margin-bottom: 3px;
-}
-
-.press-conf-breaking-title {
-  font-size: 13.5px;
-  font-weight: 800;
-  color: #f0f3f6;
-  line-height: 1.4;
-}
-
-.press-conf-breaking-lead {
-  font-size: 11.5px;
-  color: #8b949e;
-  line-height: 1.45;
-  margin-top: 3px;
-}
-
-.press-conf-fan-list {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  display: flex;
-  flex-direction: column;
-}
-
-.press-conf-fan-head {
-  font-size: 11px;
-  font-weight: 800;
-  color: #8b949e;
-  margin-bottom: 4px;
-}
-
-.press-conf-fan-item {
-  font-size: 11.5px;
-  line-height: 1.45;
-  color: #cbd5e1;
-  padding: 5px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.press-conf-fan-item:last-child {
-  border-bottom: none;
-}
-
-.press-conf-fan-handle {
-  color: #8b949e;
-  font-weight: 700;
-  margin-right: 6px;
-  white-space: nowrap;
+@media (max-width: 768px) {
+  .press-conf-modal-card {
+    width: 100%;
+    max-width: 100%;
+    border-radius: 20px 20px 0 0;
+  }
 }
 
 .press-conf-footer {
