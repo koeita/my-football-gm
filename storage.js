@@ -17,6 +17,93 @@ const __idbCachedSavesBySlot = { 1: null, 2: null, 3: null };
 let __idbHydratePromise = null;
 let __localStorageQuotaExceeded = false;
 
+// ゲーム内共通の確認・お知らせダイアログ（標準 alert / confirm 置換）
+let __appDialogResolve = null;
+let __appDialogIsAlert = false;
+let __appDialogBound = false;
+
+function __finishAppDialog(result) {
+  const modal = document.getElementById('app-dialog-modal');
+  if (modal) modal.classList.add('hidden');
+  const resolve = __appDialogResolve;
+  __appDialogResolve = null;
+  if (typeof setBodyModalLock === 'function') {
+    const stillOpen = document.querySelector('.modal-overlay:not(.hidden)');
+    if (!stillOpen) setBodyModalLock(false);
+  }
+  if (resolve) resolve(result);
+}
+
+function __ensureAppDialogBound() {
+  if (__appDialogBound) return;
+  const modal = document.getElementById('app-dialog-modal');
+  const okBtn = document.getElementById('app-dialog-ok-btn');
+  const cancelBtn = document.getElementById('app-dialog-cancel-btn');
+  if (!modal || !okBtn || !cancelBtn) return;
+  __appDialogBound = true;
+  okBtn.addEventListener('click', () => __finishAppDialog(true));
+  cancelBtn.addEventListener('click', () => __finishAppDialog(false));
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) __finishAppDialog(__appDialogIsAlert ? true : false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const m = document.getElementById('app-dialog-modal');
+    if (m && !m.classList.contains('hidden')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      __finishAppDialog(__appDialogIsAlert ? true : false);
+    }
+  }, true);
+}
+
+function showAppAlert(message, options = {}) {
+  const modal = typeof document !== 'undefined' ? document.getElementById('app-dialog-modal') : null;
+  const msgEl = typeof document !== 'undefined' ? document.getElementById('app-dialog-message') : null;
+  const okBtn = typeof document !== 'undefined' ? document.getElementById('app-dialog-ok-btn') : null;
+  const cancelBtn = typeof document !== 'undefined' ? document.getElementById('app-dialog-cancel-btn') : null;
+  if (!modal || !msgEl || !okBtn || !cancelBtn) {
+    if (typeof window !== 'undefined' && typeof window.alert === 'function') window.alert(message);
+    return Promise.resolve(true);
+  }
+  if (__appDialogResolve) __finishAppDialog(false);
+  __ensureAppDialogBound();
+  __appDialogIsAlert = true;
+  msgEl.textContent = String(message == null ? '' : message);
+  cancelBtn.classList.add('hidden');
+  okBtn.textContent = (options && options.okText) ? options.okText : 'OK';
+  okBtn.classList.toggle('is-danger', !!(options && options.danger));
+  modal.classList.remove('hidden');
+  if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+  return new Promise((resolve) => {
+    __appDialogResolve = resolve;
+  });
+}
+
+function showAppConfirm(message, options = {}) {
+  const modal = typeof document !== 'undefined' ? document.getElementById('app-dialog-modal') : null;
+  const msgEl = typeof document !== 'undefined' ? document.getElementById('app-dialog-message') : null;
+  const okBtn = typeof document !== 'undefined' ? document.getElementById('app-dialog-ok-btn') : null;
+  const cancelBtn = typeof document !== 'undefined' ? document.getElementById('app-dialog-cancel-btn') : null;
+  if (!modal || !msgEl || !okBtn || !cancelBtn) {
+    const res = (typeof window !== 'undefined' && typeof window.confirm === 'function') ? window.confirm(message) : false;
+    return Promise.resolve(res);
+  }
+  if (__appDialogResolve) __finishAppDialog(false);
+  __ensureAppDialogBound();
+  __appDialogIsAlert = false;
+  msgEl.textContent = String(message == null ? '' : message);
+  cancelBtn.classList.remove('hidden');
+  cancelBtn.textContent = (options && options.cancelText) ? options.cancelText : 'キャンセル';
+  okBtn.textContent = (options && options.okText) ? options.okText : 'OK';
+  okBtn.classList.toggle('is-danger', !!(options && options.danger));
+  modal.classList.remove('hidden');
+  if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+  return new Promise((resolve) => {
+    __appDialogResolve = resolve;
+  });
+}
+
 function normalizeSaveSlotId(slotId) {
   const n = Number(slotId);
   if (n >= 1 && n <= SAVE_SLOT_COUNT) return Math.floor(n);
@@ -877,9 +964,14 @@ function saveGameToStorage(force = false, targetSlot = null) {
     return false;
   } catch (e) {
     console.error('[saveGameToStorage] Failed to save game:', e);
-    if (!hasShownStorageQuotaWarning && typeof addDailyLog === 'function') {
+    if (!hasShownStorageQuotaWarning) {
       hasShownStorageQuotaWarning = true;
-      addDailyLog('【保存容量上限】空き容量不足のため自動保存できませんでした。');
+      if (typeof addDailyLog === 'function') {
+        addDailyLog('【保存容量上限】空き容量不足のため自動保存できませんでした。');
+      }
+      if (typeof showAppAlert === 'function') {
+        showAppAlert('空き容量不足のため、セーブデータを保存できませんでした。不要なデータやセーブ枠を整理してください。');
+      }
     }
 
     return false;
@@ -1974,7 +2066,7 @@ function renderSaveSlotsList(mode = _saveSlotsModalMode) {
 
   if (!listEl._boundSlotHandlers) {
     listEl._boundSlotHandlers = true;
-    listEl.addEventListener('click', (e) => {
+    listEl.addEventListener('click', async (e) => {
       const loadBtn = e.target.closest('[data-slot-load]');
       if (loadBtn) {
         const sid = normalizeSaveSlotId(loadBtn.dataset.slotLoad);
@@ -1996,7 +2088,10 @@ function renderSaveSlotsList(mode = _saveSlotsModalMode) {
       if (newBtn) {
         const sid = normalizeSaveSlotId(newBtn.dataset.slotNew);
         const existing = getSavedGameSummary(sid);
-        if (existing && !window.confirm(`スロット${sid}（${existing.clubName}）を上書きして新しく始めますか？`)) return;
+        if (existing) {
+          const ok = await showAppConfirm(`スロット${sid}（${existing.clubName}）を上書きして新しく始めますか？`, { okText: '上書きする', danger: true });
+          if (!ok) return;
+        }
         window._pendingNewCareerSlot = sid;
         closeSaveSlotsModal();
         if (typeof openIntroModal === 'function') openIntroModal(true);
@@ -2005,7 +2100,8 @@ function renderSaveSlotsList(mode = _saveSlotsModalMode) {
       const delBtn = e.target.closest('[data-slot-delete]');
       if (delBtn) {
         const sid = normalizeSaveSlotId(delBtn.dataset.slotDelete);
-        if (!window.confirm(`スロット${sid}のセーブデータを削除しますか？`)) return;
+        const ok = await showAppConfirm(`スロット${sid}のセーブデータを削除しますか？`, { okText: '削除する', danger: true });
+        if (!ok) return;
         deleteSaveSlot(sid);
       }
     });
@@ -2505,8 +2601,8 @@ function initMainMenuAndModals() {
   }
 
   const btnReturnTitle = document.getElementById('btn-return-title');
-  const handleReturnToTitle = () => {
-    const ok = window.confirm('現在の進行状況を自動保存してタイトル画面へ戻りますか？');
+  const handleReturnToTitle = async () => {
+    const ok = await showAppConfirm('現在の進行状況を自動保存してタイトル画面へ戻りますか？', { okText: '戻る' });
     if (!ok) return;
     saveSettingsToStorage();
     closeSettingsModal();
@@ -2695,8 +2791,8 @@ function initMainMenuAndModals() {
 
   const btnResetAll = document.getElementById('btn-reset-all-data');
   if (btnResetAll) {
-    btnResetAll.addEventListener('click', () => {
-      const ok = window.confirm('保存されている進行データと殿堂記録をすべて消去しますか？');
+    btnResetAll.addEventListener('click', async () => {
+      const ok = await showAppConfirm('保存されている進行データと殿堂記録をすべて消去しますか？', { okText: '消去する', danger: true });
       if (!ok) return;
       try {
         for (let sid = 1; sid <= SAVE_SLOT_COUNT; sid++) {

@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261221_0135">
+  <link rel="stylesheet" href="style.css?v=20261221_0151">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -2420,14 +2420,26 @@
   <script src="competitions.js?v=20261221_0100"></script>
   <script src="sim-pitch-engine.js?v=20261219_2955"></script>
 <script src="match-engine.js?v=20261221_0135"></script>
-  <script src="storage.js?v=20261221_0135"></script>
+  <script src="storage.js?v=20261221_0150"></script>
   <div id="cinematic-overlay" class="cinematic-overlay hidden" role="dialog" aria-modal="true" aria-live="polite"></div>
+
+  <div id="app-dialog-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="app-dialog-message">
+    <div class="modal-card app-dialog-card">
+      <div class="app-dialog-body">
+        <p id="app-dialog-message" class="app-dialog-message"></p>
+      </div>
+      <div class="app-dialog-actions">
+        <button type="button" id="app-dialog-cancel-btn" class="btn btn-secondary">キャンセル</button>
+        <button type="button" id="app-dialog-ok-btn" class="btn btn-primary">OK</button>
+      </div>
+    </div>
+  </div>
 
   <script src="audio.js?v=20261221_0110"></script>
   <script src="cinematic.js?v=20261220_2310"></script>
   <script src="dialogue-loader.js?v=20261217_1545"></script>
   <script src="secretary-dialogue.js?v=20261221_0015"></script>
   <script src="stadium-3d.js?v=20261221_0005"></script>
-  <script src="main.js?v=20261221_0135"></script>
+  <script src="main.js?v=20261221_0150"></script>
 </body>
 </html>

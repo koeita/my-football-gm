@@ -7883,7 +7883,7 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
 
   /* トースト通知 */
   #toast-container {
-    top: 10px;
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
     right: 10px;
     left: 10px;
   }
@@ -41436,4 +41436,56 @@ body::-webkit-scrollbar,
   .market-filter-bar .filter-group:nth-child(4) {
     grid-column: span 1 !important;
   }
+}
+
+/* 共通確認・お知らせモーダル（標準 alert / confirm 置換・DESIGN.md 準拠） */
+#app-dialog-modal.modal-overlay {
+  z-index: 99990 !important;
+  background: rgba(10, 12, 16, 0.72) !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: max(var(--safe-top, 0px), 16px) 16px max(var(--safe-bottom, 0px), 16px) !important;
+}
+#app-dialog-modal .app-dialog-card {
+  width: 100% !important;
+  max-width: 360px !important;
+  background: #1a1d20 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 18px !important;
+  overflow: hidden;
+  padding: 0 !important;
+  margin: 0 !important;
+  animation: none !important;
+}
+.app-dialog-body {
+  padding: 20px 18px 16px;
+}
+.app-dialog-message {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-main);
+  white-space: pre-line;
+  word-break: break-word;
+}
+.app-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.app-dialog-actions .btn {
+  min-width: 88px;
+  min-height: 38px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.app-dialog-actions .btn.is-danger {
+  background: var(--danger-red);
+  color: #fff;
+  border-color: var(--danger-red);
+}
+.app-dialog-actions .btn.is-danger:hover {
+  background: var(--danger-red-dark);
 }
