@@ -38966,10 +38966,3 @@ body::-webkit-scrollbar,
   align-items: center;
   flex-shrink: 0;
 }
-.rating-red-tag {
-  color: #e74c3c;
-  font-size: 10px;
-  font-weight: 700;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
