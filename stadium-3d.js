@@ -1632,13 +1632,14 @@ const Stadium3DViewer = (() => {
     const homeGkHex = parseSafeColor(homeGkKit.primary, '#f1c40f');
     const awayGkHex = parseSafeColor(awayGkKit.primary, '#00d2d3');
 
-    // 軽量 64x64 CanvasTexture でユーザー設定の全15柄を再現（チーム全員で1枚を共有）
+    // 128x128 CanvasTexture でユーザー設定の全15柄を UV 正面(u=0/1)・背面(u=0.5)中央基準で描画
     const createKitPatternTexture = (kitSpec, baseHex, secHex, accHex) => {
       if (typeof document === 'undefined') return null;
       const pattern = String((kitSpec && kitSpec.pattern) || 'solid').toLowerCase();
       if (pattern === 'solid' || pattern === 'sleeve-split') return null;
-      const W = 64;
-      const H = 64;
+      const W = 128;
+      const H = 128;
+      const HW = 64; // 半周（正面 -32..+32 / 背面 -32..+32）
       const cv = document.createElement('canvas');
       cv.width = W;
       cv.height = H;
@@ -1647,102 +1648,121 @@ const Stadium3DViewer = (() => {
       ctx.fillStyle = baseHex;
       ctx.fillRect(0, 0, W, H);
 
-      // CylinderGeometry 側面は u=0..1 が一周するため、半周(32px)ごとに前後対称で描画
-      const drawHalf = (ox) => {
+      // CylinderGeometry は u=0(x=0 / x=128) が正面中央(+Z)、u=0.5(x=64) が背面中央(-Z)
+      const drawCenteredAt = (cx, mirrorX = false) => {
         ctx.save();
         ctx.beginPath();
-        ctx.rect(ox, 0, 32, H);
+        ctx.rect(cx - HW / 2, 0, HW, H);
         ctx.clip();
-        ctx.translate(ox, 0);
+        ctx.translate(cx, 0);
+        if (mirrorX) ctx.scale(-1, 1);
+
         if (pattern === 'stripes-vertical' || pattern === 'stripes') {
+          // 主色 67% : 副色 33%（遠目でも白潰れしないクッキリ3本縦ストライプ）
           ctx.fillStyle = secHex;
-          [2, 10, 18, 26].forEach(x => ctx.fillRect(x, 0, 4, H));
+          [-25, -4, 17].forEach(x => ctx.fillRect(x, 0, 8, H));
         } else if (pattern === 'pinstripes') {
+          // 主色 84% 維持の繊細ピンストライプ（整数2pxで遠目でも滲まずクッキリ）
           ctx.fillStyle = secHex;
-          for (let x = 2; x < 32; x += 4) ctx.fillRect(x, 0, 1, H);
+          [-24, -12, 0, 12, 24].forEach(x => ctx.fillRect(x - 1, 0, 2, H));
         } else if (pattern === 'hoops' || pattern === 'stripes-horizontal') {
+          // 主色 63% : 副色 37%（横4段ボーダー）
           ctx.fillStyle = secHex;
-          [6, 20, 34, 48].forEach(y => ctx.fillRect(0, y, 32, 7));
+          [14, 42, 70, 98].forEach(y => ctx.fillRect(-HW / 2, y, HW, 12));
         } else if (pattern === 'split-vertical') {
+          // 正面中央(x=0)で左右2分割
           ctx.fillStyle = secHex;
-          ctx.fillRect(16, 0, 16, H);
+          ctx.fillRect(0, 0, HW / 2, H);
         } else if (pattern === 'halves-horizontal') {
+          // 上半分 主色 / 下半分 副色 ＋ 中央アクセント線
           ctx.fillStyle = secHex;
-          ctx.fillRect(0, 32, 32, 32);
+          ctx.fillRect(-HW / 2, H / 2, HW, H / 2);
           ctx.fillStyle = accHex;
-          ctx.fillRect(0, 31, 32, 2);
+          ctx.fillRect(-HW / 2, H / 2 - 2, HW, 4);
         } else if (pattern === 'quarters') {
+          // 正面中央・上下中央で4分割
           ctx.fillStyle = secHex;
-          ctx.fillRect(16, 0, 16, 32);
-          ctx.fillRect(0, 32, 16, 32);
+          ctx.fillRect(0, 0, HW / 2, H / 2);
+          ctx.fillRect(-HW / 2, H / 2, HW / 2, H / 2);
         } else if (pattern === 'sash-diagonal') {
+          // 左肩〜右腰の斜めサッシュ＋両縁アクセント
           ctx.fillStyle = secHex;
           ctx.beginPath();
-          ctx.moveTo(2, 0); ctx.lineTo(12, 0); ctx.lineTo(30, H); ctx.lineTo(20, H);
+          ctx.moveTo(-26, 0); ctx.lineTo(-8, 0); ctx.lineTo(26, H); ctx.lineTo(8, H);
           ctx.closePath(); ctx.fill();
-          ctx.strokeStyle = accHex; ctx.lineWidth = 1;
-          ctx.beginPath(); ctx.moveTo(2, 0); ctx.lineTo(20, H); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(30, H); ctx.stroke();
+          ctx.strokeStyle = accHex; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(-26, 0); ctx.lineTo(8, H); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(26, H); ctx.stroke();
         } else if (pattern === 'diagonal-stripes') {
+          // 斜め平行ストライプ（主色 64%）
           ctx.fillStyle = secHex;
-          ctx.translate(16, 32);
+          ctx.translate(0, H / 2);
           ctx.rotate(-0.55);
-          for (let y = -48; y <= 48; y += 12) ctx.fillRect(-40, y, 80, 5);
+          for (let y = -96; y <= 96; y += 28) ctx.fillRect(-80, y, 160, 10);
         } else if (pattern === 'cross') {
+          // 正面中央クロス＋内側アクセント
           ctx.fillStyle = secHex;
-          ctx.fillRect(12, 0, 8, H);
-          ctx.fillRect(0, 22, 32, 8);
+          ctx.fillRect(-7, 0, 14, H);
+          ctx.fillRect(-HW / 2, 40, HW, 14);
           ctx.fillStyle = accHex;
-          ctx.fillRect(15, 0, 2, H);
-          ctx.fillRect(0, 25, 32, 2);
+          ctx.fillRect(-1.75, 0, 3.5, H);
+          ctx.fillRect(-HW / 2, 45.25, HW, 3.5);
         } else if (pattern === 'center-band') {
+          // 中央縦帯＋両外側アクセント
           ctx.fillStyle = secHex;
-          ctx.fillRect(10, 0, 12, H);
+          ctx.fillRect(-10, 0, 20, H);
           ctx.fillStyle = accHex;
-          ctx.fillRect(8, 0, 1.5, H);
-          ctx.fillRect(22.5, 0, 1.5, H);
+          ctx.fillRect(-14.5, 0, 3, H);
+          ctx.fillRect(11.5, 0, 3, H);
         } else if (pattern === 'chest-band') {
+          // 胸一文字バンド＋上下アクセント
           ctx.fillStyle = secHex;
-          ctx.fillRect(0, 20, 32, 10);
+          ctx.fillRect(-HW / 2, 38, HW, 22);
           ctx.fillStyle = accHex;
-          ctx.fillRect(0, 18.5, 32, 1.5);
-          ctx.fillRect(0, 30, 32, 1.5);
+          ctx.fillRect(-HW / 2, 34.5, HW, 3);
+          ctx.fillRect(-HW / 2, 60.5, HW, 3);
         } else if (pattern === 'chevron') {
+          // V字シェブロン＋下縁アクセント
           ctx.fillStyle = secHex;
           ctx.beginPath();
-          ctx.moveTo(0, 14); ctx.lineTo(16, 28); ctx.lineTo(32, 14);
-          ctx.lineTo(32, 22); ctx.lineTo(16, 36); ctx.lineTo(0, 22);
+          ctx.moveTo(-HW / 2, 26); ctx.lineTo(0, 52); ctx.lineTo(HW / 2, 26);
+          ctx.lineTo(HW / 2, 42); ctx.lineTo(0, 68); ctx.lineTo(-HW / 2, 42);
           ctx.closePath(); ctx.fill();
-          ctx.strokeStyle = accHex; ctx.lineWidth = 1.5;
+          ctx.strokeStyle = accHex; ctx.lineWidth = 3;
           ctx.beginPath();
-          ctx.moveTo(0, 25); ctx.lineTo(16, 39); ctx.lineTo(32, 25);
+          ctx.moveTo(-HW / 2, 47); ctx.lineTo(0, 73); ctx.lineTo(HW / 2, 47);
           ctx.stroke();
         } else if (pattern === 'checkers') {
+          // 大きめ4x8市松（遠目でも潰れずクッキリ）
           ctx.fillStyle = secHex;
-          const sq = 8;
+          const sq = 16;
           for (let r = 0; r < H / sq; r++) {
             for (let c = 0; c < 4; c++) {
-              if ((r + c) % 2 === 1) ctx.fillRect(c * sq, r * sq, sq, sq);
+              if ((r + c) % 2 === 1) ctx.fillRect(-HW / 2 + c * sq, r * sq, sq, sq);
             }
           }
         } else if (pattern === 'ring') {
-          ctx.strokeStyle = secHex; ctx.lineWidth = 3;
-          ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(32, 4); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(0, 56); ctx.lineTo(32, 56); ctx.stroke();
-          ctx.strokeStyle = accHex; ctx.lineWidth = 1.5;
-          ctx.beginPath(); ctx.moveTo(0, 51); ctx.lineTo(32, 51); ctx.stroke();
+          // 首元・裾リング
+          ctx.fillStyle = secHex;
+          ctx.fillRect(-HW / 2, 4, HW, 5);
+          ctx.fillRect(-HW / 2, 108, HW, 9);
+          ctx.fillStyle = accHex;
+          ctx.fillRect(-HW / 2, 101, HW, 3.5);
         }
         ctx.restore();
       };
-      drawHalf(0);
-      drawHalf(32);
 
-      // さりげない襟トリム（上端）
-      ctx.fillStyle = secHex;
-      ctx.fillRect(0, 0, W, 3);
+      // 正面中央(x=0 と x=W のラップ端) ＋ 背面中央(x=W/2)
+      const isAsymSplit = pattern === 'split-vertical' || pattern === 'quarters' || pattern === 'sash-diagonal';
+      drawCenteredAt(0, false);
+      drawCenteredAt(W, false);
+      drawCenteredAt(W / 2, isAsymSplit);
 
       const tex = new THREE.CanvasTexture(cv);
       if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+      if (THREE.RepeatWrapping) tex.wrapS = THREE.RepeatWrapping;
+      if (THREE.ClampToEdgeWrapping) tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.anisotropy = 4;
       tex.needsUpdate = true;
       return tex;
     };
@@ -1752,45 +1772,53 @@ const Stadium3DViewer = (() => {
       const pattern = String((kitSpec && kitSpec.pattern) || 'solid').toLowerCase();
       const sleeveStyle = String((kitSpec && kitSpec.sleeve) || '').toLowerCase();
       const bodyTex = createKitPatternTexture(kitSpec, fieldHex, secHex, accHex);
-      const useAltSleeve = pattern === 'sleeve-split' || sleeveStyle === 'raglan' || pattern === 'split-vertical' || pattern === 'quarters';
+      const useAltSleeve = pattern === 'sleeve-split' || sleeveStyle === 'raglan';
 
       const fieldBody = new THREE.MeshStandardMaterial({
         color: bodyTex ? 0xffffff : new THREE.Color(fieldHex),
         map: bodyTex || null,
-        roughness: 0.48,
-        metalness: 0.08
+        roughness: 0.74,
+        metalness: 0.0,
+        envMapIntensity: 0.25
       });
       const fieldShorts = new THREE.MeshStandardMaterial({
         color: new THREE.Color(secHex),
-        roughness: 0.54,
-        metalness: 0.06
+        roughness: 0.76,
+        metalness: 0.0,
+        envMapIntensity: 0.25
       });
       const fieldSleeve = new THREE.MeshStandardMaterial({
         color: new THREE.Color(useAltSleeve ? secHex : fieldHex),
-        roughness: 0.48,
-        metalness: 0.08
+        roughness: 0.74,
+        metalness: 0.0,
+        envMapIntensity: 0.25
       });
+      // 白い副色時に全身が白っぽく見えないよう、ソックスは主色で統一してコントラスト確保
       const fieldSocks = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(secHex),
-        roughness: 0.58,
-        metalness: 0.04
+        color: new THREE.Color(fieldHex),
+        roughness: 0.78,
+        metalness: 0.0,
+        envMapIntensity: 0.22
       });
       const gkBody = new THREE.MeshStandardMaterial({
         color: new THREE.Color(gkHex),
-        roughness: 0.48,
-        metalness: 0.10
+        roughness: 0.72,
+        metalness: 0.0,
+        envMapIntensity: 0.25
       });
       const gkShorts = new THREE.MeshStandardMaterial({
         color: new THREE.Color(gkSecHex || '#111827'),
-        roughness: 0.54,
-        metalness: 0.08
+        roughness: 0.76,
+        metalness: 0.0,
+        envMapIntensity: 0.25
       });
       const gkSleeve = gkBody;
       const gkSocks = gkShorts;
       const gkGlove = new THREE.MeshStandardMaterial({
         color: new THREE.Color('#f8fafc'),
-        roughness: 0.55,
-        metalness: 0.05
+        roughness: 0.70,
+        metalness: 0.0,
+        envMapIntensity: 0.25
       });
       return { fieldBody, fieldShorts, fieldSleeve, fieldSocks, gkBody, gkShorts, gkSleeve, gkSocks, gkGlove };
     };
