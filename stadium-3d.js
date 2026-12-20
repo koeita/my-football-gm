@@ -4374,27 +4374,6 @@ const Stadium3DViewer = (() => {
     }
   }
 
-  function bindMatchZoomHud(stageEl) {
-    if (!stageEl || stageEl._matchZoomHudBound) return;
-    const hud = stageEl.querySelector('#match-3d-zoom-hud');
-    if (!hud) return;
-    stageEl._matchZoomHudBound = true;
-    const bindBtn = (sel, fn) => {
-      const btn = hud.querySelector(sel);
-      if (!btn) return;
-      btn.addEventListener('pointerdown', (e) => { if (e.stopPropagation) e.stopPropagation(); });
-      btn.addEventListener('touchstart', (e) => { if (e.stopPropagation) e.stopPropagation(); }, { passive: true });
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        if (e.stopPropagation) e.stopPropagation();
-        fn();
-      });
-    };
-    bindBtn('#btn-match-3d-zoom-in', () => adjustZoom(-2.4));
-    bindBtn('#btn-match-3d-zoom-out', () => adjustZoom(2.4));
-    bindBtn('#btn-match-3d-zoom-reset', () => resetCamera());
-  }
-
   function bindPointerControls(canvas) {
     if (!canvas || canvas._stadium3dBound) return;
     canvas._stadium3dBound = true;
@@ -4675,7 +4654,6 @@ const Stadium3DViewer = (() => {
         } else if (activeMode === 'match') {
           userManualOrbit = false;
           manualZoomActive = false;
-          bindMatchZoomHud(stageEl);
           camTheta = 0.0;
           targetTheta = 0.0;
           camPhi = 0.98;
