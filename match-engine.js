@@ -701,7 +701,9 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
   }
 
   const cardsMap = {};
-  const simQuickCards = (starters) => {
+  const yellowCardEvents = [];
+  const redCardEvents = [];
+  const simQuickCards = (starters, club) => {
     const cardWeights = [48, 36, 13, 3];
     const numYellow = typeof avatarWeightedPick === 'function' ? avatarWeightedPick(cardWeights, Math.random) : randInt(0, 1);
     const nonGk = starters.filter(p => (p.assignedPos || p.pos) !== 'GK');
@@ -711,6 +713,7 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
       if (target && target.id) {
         if (!cardsMap[target.id]) cardsMap[target.id] = { yellow: 0, red: 0 };
         cardsMap[target.id].yellow += 1;
+        yellowCardEvents.push({ minute: null, clubId: club ? club.id : null, player: target });
         if (recordOfficial) {
           target.yellowCards = (target.yellowCards || 0) + 1;
           if (!target.careerStats) target.careerStats = { appearances: target.appearances || 0, goals: target.goals || 0, assists: target.assists || 0 };
@@ -723,6 +726,7 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
       if (target && target.id) {
         if (!cardsMap[target.id]) cardsMap[target.id] = { yellow: 0, red: 0 };
         cardsMap[target.id].red += 1;
+        redCardEvents.push({ minute: null, clubId: club ? club.id : null, player: target });
         if (recordOfficial) {
           target.redCards = (target.redCards || 0) + 1;
           if (!target.careerStats) target.careerStats = { appearances: target.appearances || 0, goals: target.goals || 0, assists: target.assists || 0 };
@@ -731,8 +735,8 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
       }
     }
   };
-  simQuickCards(homeStarters);
-  simQuickCards(awayStarters);
+  simQuickCards(homeStarters, homeClub);
+  simQuickCards(awayStarters, awayClub);
 
   if (recordOfficial && typeof applyPostMatchDiscipline === 'function') {
     applyPostMatchDiscipline(compCat, homeClub, awayClub, [...homeStarters, ...homeSubs], [...awayStarters, ...awaySubs], cardsMap, preSuspendedIds);
@@ -755,6 +759,8 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
     awaySubs,
     homeSubEvents: homeSubRes.subEvents || [],
     awaySubEvents: awaySubRes.subEvents || [],
+    yellowCardEvents,
+    redCardEvents,
     momPlayer: ratingRes.momPlayer,
     momClub: ratingRes.momClub,
     momRating: ratingRes.momRating
@@ -1019,6 +1025,8 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       specialContext: sfPre,
       homeSubEvents: cupRatings.homeSubEvents || [],
       awaySubEvents: cupRatings.awaySubEvents || [],
+      yellowCardEvents: cupRatings.yellowCardEvents || [],
+      redCardEvents: cupRatings.redCardEvents || [],
       homeScorers,
       awayScorers,
       prizeText: `+${formatMoney(totalPreseasonIncome)}`,
@@ -1176,6 +1184,8 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       awayBroadcastingFee: euroFin.awayBroadcastingFee,
       homeSubEvents: cupRatings.homeSubEvents || [],
       awaySubEvents: cupRatings.awaySubEvents || [],
+      yellowCardEvents: cupRatings.yellowCardEvents || [],
+      redCardEvents: cupRatings.redCardEvents || [],
       playerSupportersDelta: euroFin.playerSupportersDelta,
       specialContext: sfEuro,
       homeScorers,
@@ -1436,6 +1446,8 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       awayBroadcastingFee: poFin.awayBroadcastingFee,
       homeSubEvents: poRatings.homeSubEvents || [],
       awaySubEvents: poRatings.awaySubEvents || [],
+      yellowCardEvents: poRatings.yellowCardEvents || [],
+      redCardEvents: poRatings.redCardEvents || [],
       playerSupportersDelta: poFin.playerSupportersDelta,
       specialContext: sfPo,
       homeScorers,
@@ -1733,6 +1745,8 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     awayBroadcastingFee: koFin.awayBroadcastingFee,
     homeSubEvents: cupFinalRatings.homeSubEvents || [],
     awaySubEvents: cupFinalRatings.awaySubEvents || [],
+    yellowCardEvents: cupFinalRatings.yellowCardEvents || [],
+    redCardEvents: cupFinalRatings.redCardEvents || [],
     playerSupportersDelta: koFin.playerSupportersDelta,
     specialContext: sfKo,
     homeScorers,
@@ -2987,6 +3001,7 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
 
   // 警告（イエロー）・退場（レッド）カードの記録シミュレーション
   const cardsMap = {};
+  const yellowCardEvents = [];
   const redCardEvents = [];
   const buildCardCandidates = (starters, subEvents) => {
     const outIds = new Set((subEvents || []).map(ev => ev && ev.outPlayer && ev.outPlayer.id).filter(Boolean));
@@ -3015,6 +3030,11 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
           if (!cardsMap[target.id]) cardsMap[target.id] = { yellow: 0, red: 0 };
           cardsMap[target.id].yellow += 1;
         }
+        yellowCardEvents.push({
+          minute: null,
+          clubId: club ? club.id : null,
+          player: target
+        });
         target.yellowCards = (target.yellowCards || 0) + 1;
         if (!target.careerStats) target.careerStats = { appearances: target.appearances || 0, goals: target.goals || 0, assists: target.assists || 0 };
         target.careerStats.yellowCards = (target.careerStats.yellowCards || 0) + 1;
@@ -3045,6 +3065,7 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
   simulateCardsForSquad(homeCardPool, homeClub, Boolean(match && match.homeRedCard), match && match.homeRedMinute);
   simulateCardsForSquad(awayCardPool, awayClub, Boolean(match && match.awayRedCard), match && match.awayRedMinute);
   if (match) {
+    match.yellowCardEvents = yellowCardEvents;
     match.redCardEvents = redCardEvents;
     match.homeSubEvents = homeSubRes.subEvents || [];
     match.awaySubEvents = awaySubRes.subEvents || [];
@@ -3105,6 +3126,7 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
     momRating: ratingRes.momRating,
     homeSubEvents: homeSubRes.subEvents || [],
     awaySubEvents: awaySubRes.subEvents || [],
+    yellowCardEvents,
     redCardEvents
   };
 }
@@ -3423,6 +3445,7 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
       momRating,
       homeSubEvents: match.homeSubEvents || [],
       awaySubEvents: match.awaySubEvents || [],
+      yellowCardEvents: match.yellowCardEvents || [],
       redCardEvents: match.redCardEvents || [],
       homePossession,
       awayPossession,
@@ -9107,7 +9130,7 @@ function resolveSummaryKitThemes(homeClub, awayClub, resolvedKits = null) {
 }
 
 /**
- * マッチサマリー用：両チーム全出場選手の詳細採点一覧HTMLを構築
+ * マッチサマリー用：FotMob / Sofascore風 フルピッチ上下対向評価点ボードHTMLを構築
  */
 function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = null) {
   const { homeTheme, awayTheme } = resolveSummaryKitThemes(homeClub, awayClub, resolvedKits);
@@ -9128,19 +9151,43 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
 
   const homeStarters = getStartersList(homeClub);
   const awayStarters = getStartersList(awayClub);
+
   const buildSubEntries = (club, evList, fallbackList) => {
     if (Array.isArray(evList) && evList.length > 0) {
       return evList.map(ev => {
-        const fullP = (club && club.players && ev.inPlayer) ? (club.players.find(x => x.id === ev.inPlayer.id) || ev.inPlayer) : ev.inPlayer;
-        return { p: fullP, inMinute: ev.minute || 68 };
+        const fullIn = (club && club.players && ev.inPlayer) ? (club.players.find(x => x.id === ev.inPlayer.id) || ev.inPlayer) : ev.inPlayer;
+        return { p: fullIn, inMinute: ev.minute || 68 };
       }).filter(x => x.p);
     }
     return (fallbackList || []).map(p => ({ p, inMinute: p.lastMatchSubMinute || 68 }));
   };
+  const buildSubOutMap = (evList) => {
+    const outMap = new Map();
+    if (Array.isArray(evList)) {
+      evList.forEach(ev => {
+        if (ev && ev.outPlayer && ev.outPlayer.id) {
+          outMap.set(ev.outPlayer.id, ev.minute || 68);
+        }
+      });
+    }
+    return outMap;
+  };
+
   const homeSubEntries = buildSubEntries(homeClub, md && md.homeSubEvents, (typeof matchLiveState !== 'undefined' && matchLiveState.homeSubs) ? matchLiveState.homeSubs : []);
   const awaySubEntries = buildSubEntries(awayClub, md && md.awaySubEvents, (typeof matchLiveState !== 'undefined' && matchLiveState.awaySubs) ? matchLiveState.awaySubs : []);
+  const homeSubOutMap = buildSubOutMap(md && md.homeSubEvents);
+  const awaySubOutMap = buildSubOutMap(md && md.awaySubEvents);
+
   const homeScorers = md.homeScorers || [];
   const awayScorers = md.awayScorers || [];
+  const yellowByPlayerId = new Map();
+  if (md && Array.isArray(md.yellowCardEvents)) {
+    md.yellowCardEvents.forEach(yc => {
+      if (yc && yc.player && yc.player.id) {
+        yellowByPlayerId.set(yc.player.id, (yellowByPlayerId.get(yc.player.id) || 0) + 1);
+      }
+    });
+  }
   const redByPlayerId = new Map();
   if (md && Array.isArray(md.redCardEvents)) {
     md.redCardEvents.forEach(rc => {
@@ -9157,130 +9204,315 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
     LW: 12, RW: 13, CF: 14, ST: 15
   };
 
-  const renderClubList = (club, starters, subEntries, scorers, isHome, teamTheme) => {
-    // スタメン11名をポジション順に整列
-    const sortedStarters = [...starters].sort((a, b) => {
-      const posA = a.assignedPos || a.pos || 'MF';
-      const posB = b.assignedPos || b.pos || 'MF';
-      return (POS_ORDER[posA] || 99) - (POS_ORDER[posB] || 99);
+  const FALLBACK_COORDS_433 = [
+    { x: 50, y: 88 },
+    { x: 14, y: 68 }, { x: 38, y: 70 }, { x: 62, y: 70 }, { x: 86, y: 68 },
+    { x: 50, y: 52 }, { x: 26, y: 42 }, { x: 74, y: 42 },
+    { x: 18, y: 21 }, { x: 50, y: 14 }, { x: 82, y: 21 }
+  ];
+
+  const goalBallSvg = typeof buildMomentumGoalIconSvg === 'function'
+    ? buildMomentumGoalIconSvg()
+    : '<svg class="momentum-goal-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="#ffffff" stroke="#101316" stroke-width="1.8"/><polygon points="12,6.8 16.3,9.9 14.7,14.9 9.3,14.9 7.7,9.9" fill="#101316"/><line x1="12" y1="2" x2="12" y2="6.8" stroke="#101316" stroke-width="1.4"/><line x1="21" y1="8.8" x2="16.3" y2="9.9" stroke="#101316" stroke-width="1.4"/><line x1="18" y1="19.2" x2="14.7" y2="14.9" stroke="#101316" stroke-width="1.4"/><line x1="6" y1="19.2" x2="9.3" y2="14.9" stroke="#101316" stroke-width="1.4"/><line x1="3" y1="8.8" x2="7.7" y2="9.9" stroke="#101316" stroke-width="1.4"/></svg>';
+  const assistBootSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="#38bdf8" aria-hidden="true"><path d="M3 16.5V7.5h4.5l2.3 2.8 6.7 1.6c3 .7 4.5 2.2 4.5 4v.6H3z"/><rect x="4" y="17.5" width="2.5" height="2.5" rx="0.4"/><rect x="10.75" y="17.5" width="2.5" height="2.5" rx="0.4"/><rect x="17.5" y="17.5" width="2.5" height="2.5" rx="0.4"/></svg>';
+  const yellowCardSvg = '<svg width="9" height="11" viewBox="0 0 16 20" aria-hidden="true"><rect x="2" y="1" width="12" height="18" rx="2" fill="#fbbf24" stroke="#101316" stroke-width="1.6"/></svg>';
+  const redCardSvg = '<svg width="9" height="11" viewBox="0 0 16 20" aria-hidden="true"><rect x="2" y="1" width="12" height="18" rx="2" fill="#e74c3c" stroke="#101316" stroke-width="1.6"/></svg>';
+  const momCrownSvg = '<svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="2,18 4,7 9,12 12,5 15,12 20,7 22,18"/></svg>';
+  const subOutSvg = '<svg width="8" height="8" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2v8M3 7l3 3 3-3" stroke="#e74c3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  const getRatInfo = (p, isSub, playedMins, goalsCount, assistsCount, unusedBench = false) => {
+    if (unusedBench) {
+      return { isNoRating: true, rat: '-', numRat: 0, isMom: false, ratClass: 'summary-rat-none', pillClass: 'is-rat-none' };
+    }
+    const isNoRating = (p.lastMatchRating === null) || (isSub && playedMins < 15 && goalsCount === 0 && assistsCount === 0 && typeof p.lastMatchRating !== 'number');
+    const hasNumRating = !isNoRating && typeof p.lastMatchRating === 'number';
+    const rat = isNoRating ? '-' : (hasNumRating ? p.lastMatchRating.toFixed(1) : '6.7');
+    const numRat = isNoRating ? 0 : Number(rat);
+    const explicitMomId = (md && md.momPlayer && md.momPlayer.id) ? md.momPlayer.id : null;
+    const isMom = !isNoRating && (explicitMomId ? (p.id === explicitMomId) : Boolean(p.isMOM));
+    let ratClass = 'summary-rat-mid';
+    let pillClass = 'is-rat-mid';
+    if (isNoRating) {
+      ratClass = 'summary-rat-none';
+      pillClass = 'is-rat-none';
+    } else if (numRat >= 8.0) {
+      ratClass = 'summary-rat-elite';
+      pillClass = 'is-rat-elite';
+    } else if (numRat >= 7.0) {
+      ratClass = 'summary-rat-high';
+      pillClass = 'is-rat-high';
+    } else if (numRat >= 6.0) {
+      ratClass = 'summary-rat-mid';
+      pillClass = 'is-rat-mid';
+    } else {
+      ratClass = 'summary-rat-low';
+      pillClass = 'is-rat-low';
+    }
+    return { isNoRating, rat, numRat, isMom, ratClass, pillClass };
+  };
+
+  const buildBenchEntries = (club, starters, subEntries) => {
+    const starterIds = new Set(starters.map(p => p.id));
+    const subInMap = new Map();
+    (subEntries || []).forEach(se => {
+      if (se && se.p && !starterIds.has(se.p.id)) {
+        subInMap.set(se.p.id, se.inMinute || 68);
+      }
+    });
+    const benchMap = new Map();
+    // 1. 途中出場した選手（ベンチ外から呼ばれた例外も漏れなく含める）
+    (subEntries || []).forEach(se => {
+      if (se && se.p && !starterIds.has(se.p.id)) {
+        benchMap.set(se.p.id, { p: se.p, playedSub: true, inMinute: se.inMinute || 68 });
+      }
+    });
+    // 2. ベンチ入り未出場選手も含めて全員追加
+    const allPlayers = (club && Array.isArray(club.players)) ? club.players : [];
+    const benchLimit = typeof getEffectiveBenchLimit === 'function' ? getEffectiveBenchLimit(club) : 9;
+    const benchCandidates = allPlayers
+      .filter(p => p && !starterIds.has(p.id) && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && p.isBench !== false)
+      .sort((a, b) => (POS_ORDER[a.primaryPosition || a.pos] || 99) - (POS_ORDER[b.primaryPosition || b.pos] || 99));
+    benchCandidates.forEach(p => {
+      if (!benchMap.has(p.id) && benchMap.size < Math.max(benchLimit, subInMap.size)) {
+        benchMap.set(p.id, { p, playedSub: false, inMinute: null });
+      }
+    });
+    // 途中出場（早い順）→ 未出場ベンチ（ポジション順）
+    return Array.from(benchMap.values()).sort((a, b) => {
+      if (a.playedSub && !b.playedSub) return -1;
+      if (!a.playedSub && b.playedSub) return 1;
+      if (a.playedSub && b.playedSub) return (a.inMinute || 0) - (b.inMinute || 0);
+      return (POS_ORDER[a.p.primaryPosition || a.p.pos] || 99) - (POS_ORDER[b.p.primaryPosition || b.p.pos] || 99);
+    });
+  };
+
+  const getAvgRatingInfo = (club, starters, subEntries) => {
+    const benchEntries = buildBenchEntries(club, starters, subEntries);
+    const playedSubs = benchEntries.filter(be => be.playedSub).map(be => be.p);
+    const rated = starters.concat(playedSubs).filter(p => typeof p.lastMatchRating === 'number');
+    const hasAvg = rated.length > 0;
+    const avgStr = hasAvg ? (rated.reduce((s, p) => s + p.lastMatchRating, 0) / rated.length).toFixed(1) : '-';
+    const avgNum = hasAvg ? Number(avgStr) : 0;
+    let avgClass = 'is-rat-none';
+    if (hasAvg) {
+      if (avgNum >= 8.0) avgClass = 'is-rat-elite';
+      else if (avgNum >= 7.0) avgClass = 'is-rat-high';
+      else if (avgNum >= 6.0) avgClass = 'is-rat-mid';
+      else avgClass = 'is-rat-low';
+    }
+    return { avgStr, avgClass, benchEntries };
+  };
+
+  const assignSlotCoords = (club, starters, isHome) => {
+    const formationKey = (club && club.formation) || '4-3-3';
+    const preset = (typeof CLUB_DETAIL_FORMATION_COORDS !== 'undefined' && CLUB_DETAIL_FORMATION_COORDS[formationKey])
+      ? CLUB_DETAIL_FORMATION_COORDS[formationKey]
+      : FALLBACK_COORDS_433;
+    const usedSlots = new Set();
+    const assigned = new Map();
+
+    // 1. 有効な slotIndex を持つ選手を先に確保
+    starters.forEach(p => {
+      const si = typeof p.slotIndex === 'number' ? p.slotIndex : null;
+      if (si !== null && si >= 0 && si < preset.length && !usedSlots.has(si)) {
+        usedSlots.add(si);
+        assigned.set(p.id, si);
+      }
+    });
+    // 2. 未割り当て選手をポジション順に空きスロットへ配置（重複回避）
+    const remainingSlots = [];
+    for (let i = 0; i < preset.length; i++) {
+      if (!usedSlots.has(i)) remainingSlots.push(i);
+    }
+    const unassigned = starters
+      .filter(p => !assigned.has(p.id))
+      .sort((a, b) => (POS_ORDER[a.assignedPos || a.pos] || 99) - (POS_ORDER[b.assignedPos || b.pos] || 99));
+    unassigned.forEach((p, idx) => {
+      const fallbackIdx = remainingSlots[idx] !== undefined ? remainingSlots[idx] : Math.min(idx, preset.length - 1);
+      assigned.set(p.id, fallbackIdx);
     });
 
-    const starterIds = new Set(sortedStarters.map(p => p.id));
-    const filteredSubs = (subEntries || []).filter(se => se.p && !starterIds.has(se.p.id));
+    return starters.map(p => {
+      const slotIdx = assigned.get(p.id) || 0;
+      const raw = preset[slotIdx] || FALLBACK_COORDS_433[slotIdx] || { x: 50, y: 50 };
+      const clampedY = Math.max(12, Math.min(90, Number(raw.y) || 50));
+      const clampedX = Math.max(11, Math.min(89, Number(raw.x) || 50));
+      // HOME = 上ハーフ（GK上端 6.5% 〜 FW中央寄り 44%・左右反転でマッチアップ一致）
+      // AWAY = 下ハーフ（GK下端 93.5% 〜 FW中央寄り 56%）
+      const yOffset = ((90 - clampedY) / 78) * 37.5;
+      const topPct = isHome ? (6.5 + yOffset) : (93.5 - yOffset);
+      const leftPct = isHome ? (100 - clampedX) : clampedX;
+      return { p, leftPct, topPct };
+    });
+  };
 
-    const buildRowHtml = ({ p, isSub, inMinute }) => {
-      const pos = p.assignedPos || p.pos || 'MF';
-      const playedMins = isSub ? Math.max(1, 90 - (inMinute || 68)) : 90;
+  const buildPitchNodesHtml = (club, starters, scorers, subOutMap, isHome) => {
+    const placements = assignSlotCoords(club, starters, isHome);
+    return placements.map(({ p, leftPct, topPct }) => {
       const goalsCount = scorers.filter(s => s && s.scorer && s.scorer.id === p.id).length;
       const assistsCount = scorers.filter(s => s && s.assister && s.assister.id === p.id).length;
-      const isNoRating = (p.lastMatchRating === null) || (isSub && playedMins < 15 && goalsCount === 0 && assistsCount === 0 && typeof p.lastMatchRating !== 'number');
-      const hasNumRating = !isNoRating && typeof p.lastMatchRating === 'number';
-      const rat = isNoRating ? 'N/A' : (hasNumRating ? p.lastMatchRating.toFixed(1) : '6.7');
-      const numRat = isNoRating ? 0 : Number(rat);
-
-      const explicitMomId = (md && md.momPlayer && md.momPlayer.id) ? md.momPlayer.id : null;
-      const isMomPlayer = !isNoRating && (explicitMomId ? (p.id === explicitMomId) : Boolean(p.isMOM));
-
-      let ratClass = 'summary-rat-mid';
-      if (isNoRating) ratClass = 'summary-rat-none';
-      else if (numRat >= 8.0) ratClass = 'summary-rat-elite';
-      else if (numRat >= 7.0) ratClass = 'summary-rat-high';
-      else if (numRat >= 6.0) ratClass = 'summary-rat-mid';
-      else ratClass = 'summary-rat-low';
-
-      const goalBallSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="2"/><polygon points="12,7.2 16.5,10.5 14.8,15.8 9.2,15.8 7.5,10.5" fill="currentColor"/><line x1="12" y1="7.2" x2="12" y2="2.5" stroke="currentColor" stroke-width="1.6"/><line x1="16.5" y1="10.5" x2="21" y2="9" stroke="currentColor" stroke-width="1.6"/><line x1="14.8" y1="15.8" x2="17.6" y2="19.7" stroke="currentColor" stroke-width="1.6"/><line x1="9.2" y1="15.8" x2="6.4" y2="19.7" stroke="currentColor" stroke-width="1.6"/><line x1="7.5" y1="10.5" x2="3" y2="9" stroke="currentColor" stroke-width="1.6"/></svg>';
-      const assistBootSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 16.5V7.5h4.5l2.3 2.8 6.7 1.6c3 .7 4.5 2.2 4.5 4v.6H3z"/><rect x="4" y="17.5" width="2.5" height="2.5" rx="0.4"/><rect x="10.75" y="17.5" width="2.5" height="2.5" rx="0.4"/><rect x="17.5" y="17.5" width="2.5" height="2.5" rx="0.4"/></svg>';
-      const redCardSvg = '<svg width="10" height="12" viewBox="0 0 16 20" aria-hidden="true"><rect x="2" y="1" width="12" height="18" rx="2" fill="#e74c3c" stroke="#101316" stroke-width="1.4"/></svg>';
+      const yellowCount = yellowByPlayerId.get(p.id) || 0;
       const isSentOff = redByPlayerId.has(p.id);
       const redMinute = isSentOff ? redByPlayerId.get(p.id) : null;
+      const subOutMin = subOutMap.has(p.id) ? subOutMap.get(p.id) : null;
+      const { rat, isMom, pillClass } = getRatInfo(p, false, 90, goalsCount, assistsCount, false);
+      const shortName = String(p.name || '').split(' ').slice(-1)[0] || p.name;
+      const avatarHtml = typeof getPlayerAvatarHtml === 'function'
+        ? getPlayerAvatarHtml(p, club, 'cd-pitch-avatar', 40)
+        : '';
 
-      let eventBadges = '';
-      if (goalsCount > 0) eventBadges += `<span class="rating-event-badge goal" title="${goalsCount}得点" aria-label="${goalsCount}得点">${goalBallSvg.repeat(goalsCount)}</span>`;
-      if (assistsCount > 0) eventBadges += `<span class="rating-event-badge assist" title="${assistsCount}アシスト" aria-label="${assistsCount}アシスト">${assistBootSvg.repeat(assistsCount)}</span>`;
-      if (isSentOff) eventBadges += `<span class="rating-event-badge red" title="${redMinute ? `${redMinute}分 退場` : '退場'}" aria-label="${redMinute ? `${redMinute}分 退場` : '退場'}">${redCardSvg}</span>`;
+      const assistBadge = assistsCount > 0
+        ? `<span class="sbn-corner-bl sbn-event-pill" title="${assistsCount}アシスト">${assistBootSvg}${assistsCount > 1 ? `<span>${assistsCount}</span>` : ''}</span>`
+        : '';
+      const goalBadge = goalsCount > 0
+        ? `<span class="sbn-corner-br sbn-event-pill" title="${goalsCount}得点">${goalBallSvg}${goalsCount > 1 ? `<span>${goalsCount}</span>` : ''}</span>`
+        : '';
 
-      const momStarSvg = '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
-      const momBadge = isMomPlayer ? `<span class="rating-mom-crown" title="MAN OF THE MATCH">${momStarSvg}MOM</span>` : '';
-      const subBadge = isSub ? `<span class="rating-sub-tag" title="${inMinute || 68}分から途中出場">IN ${inMinute || 68}' (${playedMins}分)</span>` : '';
+      let cardMidLeft = '';
+      if (isSentOff || yellowCount > 0) {
+        cardMidLeft = `<span class="sbn-mid-left" title="${isSentOff ? (redMinute ? `${redMinute}分 退場` : '退場') : '警告'}">${yellowCount > 0 ? yellowCardSvg.repeat(Math.min(yellowCount, 2)) : ''}${isSentOff ? redCardSvg : ''}</span>`;
+      }
+
+      const subOutBadge = subOutMin !== null
+        ? `<span class="sbn-corner-tl mono" title="${subOutMin}分 交代">${subOutSvg}${subOutMin}'</span>`
+        : '';
+
+      const momBadge = isMom ? `<span class="sbn-mom-mark" title="MAN OF THE MATCH">${momCrownSvg}</span>` : '';
 
       return `
-        <div class="summary-rating-row ${isMomPlayer ? 'is-mom-row' : ''}">
-          <div class="rating-row-player">
-            <span class="rating-pos-tag pos-${pos}">${pos}</span>
-            <span class="rating-squad-num mono">#${p.squadNumber || '-'}</span>
-            <span class="rating-player-name text-truncate">${p.name}</span>
-            ${subBadge}
-            ${eventBadges}
-          </div>
-          <div class="rating-row-score">
-            ${momBadge}
-            <span class="summary-rating-pill mono ${ratClass}">${rat}</span>
-          </div>
-        </div>
+        <button type="button"
+          class="summary-board-node ${isHome ? 'is-home' : 'is-away'}"
+          data-player-id="${p.id}"
+          style="left:${leftPct.toFixed(1)}%; top:${topPct.toFixed(1)}%;"
+          title="${p.name} (${p.assignedPos || p.pos || '-'}) ${rat}">
+          <span class="sbn-avatar-wrap">
+            <span class="cd-node-avatar-circle sbn-avatar-circle">${avatarHtml}</span>
+            ${subOutBadge}
+            ${cardMidLeft}
+            <span class="cd-node-ovr sbn-rating-pill mono ${pillClass}">${momBadge}${rat}</span>
+            ${assistBadge}
+            ${goalBadge}
+          </span>
+          <span class="cd-node-label sbn-name-label">
+            ${p.squadNumber ? `<span class="cd-node-num mono">${p.squadNumber}</span>` : ''}
+            <span class="cd-node-name">${shortName}</span>
+          </span>
+        </button>
       `;
-    };
+    }).join('');
+  };
 
-    const starterRowsHtml = sortedStarters.map(p => buildRowHtml({ p, isSub: false, inMinute: 0 })).join('');
-    const subRowsHtml = filteredSubs.length > 0
-      ? filteredSubs.map(se => buildRowHtml({ p: se.p, isSub: true, inMinute: se.inMinute })).join('')
-      : '<div class="summary-rating-empty text-muted mono">途中交代出場なし</div>';
-
-    const ratedPlayers = sortedStarters.concat(filteredSubs.map(se => se.p)).filter(p => typeof p.lastMatchRating === 'number');
-    const hasAvgRat = ratedPlayers.length > 0;
-    const avgRat = hasAvgRat ? (ratedPlayers.reduce((s, p) => s + p.lastMatchRating, 0) / ratedPlayers.length).toFixed(1) : 'N/A';
-    const avgNumRat = hasAvgRat ? Number(avgRat) : 0;
-    let avgRatClass = 'summary-rat-none';
-    if (hasAvgRat) {
-      if (avgNumRat >= 8.0) avgRatClass = 'summary-rat-elite';
-      else if (avgNumRat >= 7.0) avgRatClass = 'summary-rat-high';
-      else if (avgNumRat >= 6.0) avgRatClass = 'summary-rat-mid';
-      else avgRatClass = 'summary-rat-low';
-    }
-    const sideKey = isHome ? 'home' : 'away';
-    const isHidden = sideKey !== defaultTeam;
-
+  const buildTeamStripHtml = (club, isHome, avgStr, avgClass) => {
+    const formationKey = (club && club.formation) || '4-3-3';
     return `
-      <div class="summary-team-ratings-panel ${club.isPlayer ? 'is-player' : ''} ${isHidden ? 'hidden' : ''}" data-ratings-panel="${sideKey}" style="${teamTheme ? teamTheme.inlineVars : ''}">
-        <div class="summary-team-ratings-title">
-          <div class="team-title-left">
-            ${getClubEmblemSvg(club, 20, 'team-ratings-emblem')}
-            <span class="team-title-code mono">${getClubShortCode(club)}</span>
-            <span class="team-title-side mono">${isHome ? 'HOME' : 'AWAY'}${club.isPlayer ? ' (YOU)' : ''}</span>
-          </div>
-          <span class="team-title-avg">平均採点: <span class="summary-rating-pill mono ${avgRatClass}">${avgRat}</span></span>
+      <div class="summary-board-team-strip ${isHome ? 'is-home' : 'is-away'}">
+        <div class="sbts-left">
+          ${getClubEmblemSvg(club, 18, 'sbts-emblem')}
+          <span class="sbts-code mono">${getClubShortCode(club)}</span>
+          <span class="sbts-side mono">${isHome ? 'HOME' : 'AWAY'}</span>
+          <span class="sbts-formation mono">${formationKey}</span>
         </div>
-        <div class="summary-ratings-section-box">
-          <div class="summary-ratings-group-label mono">▼ スターティングメンバー (${sortedStarters.length}名)</div>
-          <div class="summary-team-ratings-list">
-            ${starterRowsHtml}
-          </div>
-        </div>
-        <div class="summary-ratings-section-box">
-          <div class="summary-ratings-group-label mono">▼ 控え・途中交代出場 (${filteredSubs.length}名)</div>
-          <div class="summary-team-ratings-list">
-            ${subRowsHtml}
-          </div>
+        <div class="sbts-right">
+          <span class="sbts-avg-label">平均</span>
+          <span class="cd-node-ovr sbn-rating-pill sbts-avg-pill mono ${avgClass}">${avgStr}</span>
         </div>
       </div>
     `;
   };
 
-  const defaultTeam = (awayClub && awayClub.isPlayer && !(homeClub && homeClub.isPlayer)) ? 'away' : 'home';
+  const buildSubsColHtml = (club, benchEntries, scorers, isHome) => {
+    const rowsHtml = benchEntries.length > 0
+      ? benchEntries.map(({ p, playedSub, inMinute }) => {
+          const pos = p.assignedPos || p.pos || 'MF';
+          const playedMins = playedSub ? Math.max(1, 90 - (inMinute || 68)) : 0;
+          const goalsCount = playedSub ? scorers.filter(s => s && s.scorer && s.scorer.id === p.id).length : 0;
+          const assistsCount = playedSub ? scorers.filter(s => s && s.assister && s.assister.id === p.id).length : 0;
+          const yellowCount = playedSub ? (yellowByPlayerId.get(p.id) || 0) : 0;
+          const isSentOff = playedSub && redByPlayerId.has(p.id);
+          const { rat, isMom, pillClass } = getRatInfo(p, true, playedMins, goalsCount, assistsCount, !playedSub);
+          const shortName = String(p.name || '').split(' ').slice(-1)[0] || p.name;
+          const avatarHtml = typeof getPlayerAvatarHtml === 'function'
+            ? getPlayerAvatarHtml(p, club, 'cd-pitch-avatar', 32)
+            : '';
+
+          let eventBadges = '';
+          if (yellowCount > 0) eventBadges += `<span class="sbsr-ev" title="警告">${yellowCardSvg.repeat(Math.min(yellowCount, 2))}</span>`;
+          if (isSentOff) eventBadges += `<span class="sbsr-ev" title="退場">${redCardSvg}</span>`;
+          if (assistsCount > 0) eventBadges += `<span class="sbsr-ev" title="${assistsCount}アシスト">${assistBootSvg}${assistsCount > 1 ? assistsCount : ''}</span>`;
+          if (goalsCount > 0) eventBadges += `<span class="sbsr-ev" title="${goalsCount}得点">${goalBallSvg}${goalsCount > 1 ? goalsCount : ''}</span>`;
+
+          const statusHtml = playedSub
+            ? `<span class="sbsr-in mono">IN ${inMinute || 68}'</span>`
+            : `<span class="sbsr-unused">未出場</span>`;
+
+          return `
+            <button type="button" class="summary-board-sub-row ${playedSub ? '' : 'is-unused'}" data-player-id="${p.id}" title="${p.name} (${pos})">
+              <span class="sbsr-avatar-circle">${avatarHtml}</span>
+              <span class="sbsr-body">
+                <span class="sbsr-name-line">
+                  ${p.squadNumber ? `<span class="sbsr-num mono">${p.squadNumber}</span>` : ''}
+                  <span class="sbsr-name">${shortName}</span>
+                </span>
+                <span class="sbsr-meta-line">
+                  <span class="pos-inline pos-${pos} mono sbsr-pos">${pos}</span>
+                  ${statusHtml}
+                  ${eventBadges}
+                </span>
+              </span>
+              <span class="cd-node-ovr sbn-rating-pill sbts-avg-pill sbsr-rat mono ${pillClass}">${isMom ? `<span class="sbn-mom-mark">${momCrownSvg}</span>` : ''}${rat}</span>
+            </button>
+          `;
+        }).join('')
+      : '<div class="summary-board-sub-empty">ベンチ入りなし</div>';
+
+    return `
+      <div class="summary-board-subs-col">
+        <div class="summary-board-subs-head">
+          ${getClubEmblemSvg(club, 14)}
+          <span class="mono">${getClubShortCode(club)}</span>
+          <span class="summary-board-subs-side">${isHome ? 'HOME' : 'AWAY'}</span>
+          <span class="summary-board-subs-count mono">${benchEntries.length}名</span>
+        </div>
+        <div class="summary-board-subs-list">
+          ${rowsHtml}
+        </div>
+      </div>
+    `;
+  };
+
+  const homeAvg = getAvgRatingInfo(homeClub, homeStarters, homeSubEntries);
+  const awayAvg = getAvgRatingInfo(awayClub, awayStarters, awaySubEntries);
 
   return `
-    <div class="summary-ratings-team-tabs">
-      <button type="button" class="summary-team-tab-btn ${defaultTeam === 'home' ? 'active' : ''}" data-ratings-team="home" style="${homeTheme.inlineVars}">
-        ${getClubEmblemSvg(homeClub, 16)}
-        <span class="mono">${getClubShortCode(homeClub)} (HOME)</span>
-      </button>
-      <button type="button" class="summary-team-tab-btn ${defaultTeam === 'away' ? 'active' : ''}" data-ratings-team="away" style="${awayTheme.inlineVars}">
-        ${getClubEmblemSvg(awayClub, 16)}
-        <span class="mono">${getClubShortCode(awayClub)} (AWAY)</span>
-      </button>
-    </div>
-    <div class="summary-ratings-grid">
-      ${renderClubList(homeClub, homeStarters, homeSubEntries, homeScorers, true, homeTheme)}
-      ${renderClubList(awayClub, awayStarters, awaySubEntries, awayScorers, false, awayTheme)}
+    <div class="summary-rating-board-wrap">
+      <div class="summary-pitch-card">
+        ${buildTeamStripHtml(homeClub, true, homeAvg.avgStr, homeAvg.avgClass)}
+        <div class="summary-full-pitch" role="region" aria-label="両チーム選手評価点ピッチボード">
+          <div class="sfp-lines" aria-hidden="true">
+            <span class="sfp-box top"></span>
+            <span class="sfp-six top"></span>
+            <span class="sfp-arc top"></span>
+            <span class="sfp-half-line"></span>
+            <span class="sfp-center-circle"></span>
+            <span class="sfp-center-dot"></span>
+            <span class="sfp-arc bottom"></span>
+            <span class="sfp-six bottom"></span>
+            <span class="sfp-box bottom"></span>
+          </div>
+          <div class="sfp-nodes-layer">
+            ${buildPitchNodesHtml(homeClub, homeStarters, homeScorers, homeSubOutMap, true)}
+            ${buildPitchNodesHtml(awayClub, awayStarters, awayScorers, awaySubOutMap, false)}
+          </div>
+        </div>
+        ${buildTeamStripHtml(awayClub, false, awayAvg.avgStr, awayAvg.avgClass)}
+      </div>
+      <div class="summary-board-subs-section">
+        <div class="summary-board-subs-title mono">ベンチメンバー</div>
+        <div class="summary-board-subs-grid">
+          ${buildSubsColHtml(homeClub, homeAvg.benchEntries, homeScorers, true)}
+          ${buildSubsColHtml(awayClub, awayAvg.benchEntries, awayScorers, false)}
+        </div>
+      </div>
     </div>
   `;
 }
@@ -9559,7 +9791,7 @@ function buildMatchSummaryHtml(md) {
           試合結果・チームスタッツ
         </button>
         <button type="button" class="summary-subnav-btn" data-subnav="ratings">
-          全選手評価点一覧
+          全選手評価点
         </button>
       </div>
 
@@ -9640,7 +9872,7 @@ function buildMatchSummaryHtml(md) {
               ${momPlayer ? `
                 <div class="summary-mom-box">
                   <div class="mom-left">
-                    ${typeof getPlayerBustHtml === 'function' ? getPlayerBustHtml(momPlayer, momClub, 'summary-mom-bust') : (typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(momPlayer, momClub, 'avatar-sm', 32) : '')}
+                    ${typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(momPlayer, momClub, 'summary-mom-avatar', 40) : ''}
                     <div class="mom-info">
                       <span class="mom-tag">MAN OF THE MATCH</span>
                       <span class="mom-name">${typeof getClubEmblemSvg === 'function' && momClub ? getClubEmblemSvg(momClub, 14, 'mom-club-emblem') : ''}${momPlayer.squadNumber ? '#' + momPlayer.squadNumber + ' ' : ''}${momPlayer.name} (${momPlayer.assignedPos || momPlayer.pos})</span>
@@ -9834,17 +10066,22 @@ function bindSummarySubnavEvents(container) {
       const ratingsView = container.querySelector('#summary-tab-ratings');
       if (statsView) statsView.classList.toggle('hidden', target !== 'stats');
       if (ratingsView) ratingsView.classList.toggle('hidden', target !== 'ratings');
+      if (target === 'ratings' && typeof renderAvatarCanvases === 'function') {
+        renderAvatarCanvases(ratingsView || container);
+      }
     });
   });
 
-  const teamBtns = container.querySelectorAll('.summary-team-tab-btn');
-  teamBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      const targetTeam = btn.dataset.ratingsTeam;
-      teamBtns.forEach(b => b.classList.toggle('active', b === btn));
-      container.querySelectorAll('.summary-team-ratings-panel[data-ratings-panel]').forEach(panel => {
-        panel.classList.toggle('hidden', panel.dataset.ratingsPanel !== targetTeam);
-      });
+  if (typeof renderAvatarCanvases === 'function') {
+    renderAvatarCanvases(container);
+  }
+
+  container.querySelectorAll('.summary-board-node[data-player-id], .summary-board-sub-row[data-player-id]').forEach(el => {
+    el.addEventListener('click', () => {
+      const pid = el.dataset.playerId;
+      if (pid && typeof openPlayerProfileModal === 'function') {
+        openPlayerProfileModal(pid);
+      }
     });
   });
 }
