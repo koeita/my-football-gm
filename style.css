@@ -41489,3 +41489,392 @@ body::-webkit-scrollbar,
 .app-dialog-actions .btn.is-danger:hover {
   background: var(--danger-red-dark);
 }
+
+/* 環境設定モーダル：モダン・ダークUIリデザイン */
+#settings-modal-overlay .settings-modal-card {
+  background: #171b20 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #e2e8f0;
+}
+#settings-modal-overlay .profile-modal-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+#settings-modal-overlay #settings-modal-title {
+  color: #e2e8f0;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+#settings-modal-overlay .settings-modal-body {
+  padding: 14px 16px 22px !important;
+  gap: 0 !important;
+}
+
+/* クラブ情報サマリー：2×3 角丸ダークタイル + 資金ワイド強調タイル */
+#settings-modal-overlay .settings-mobile-header-summary:not(.hidden) {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 0 14px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+#settings-modal-overlay .settings-mh-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 2px;
+  border-bottom: none;
+}
+#settings-modal-overlay .settings-mh-club {
+  color: #e2e8f0;
+  font-size: 14.5px;
+  font-weight: 800;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#settings-modal-overlay .settings-mh-gm {
+  color: #8b949e;
+  font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#settings-modal-overlay .settings-mh-gm strong {
+  color: #e2e8f0;
+}
+#settings-modal-overlay .settings-mh-meta-row {
+  color: #8b949e;
+  font-size: 11px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#settings-modal-overlay .settings-mh-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#settings-modal-overlay .settings-mh-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  background: #24282c;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  min-width: 0;
+}
+#settings-modal-overlay .settings-mh-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #8b949e;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+#settings-modal-overlay .settings-mh-val {
+  font-family: 'Roboto Mono', var(--font-mono), monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: #e2e8f0;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#settings-modal-overlay .settings-mh-item-wide {
+  grid-column: span 2;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+#settings-modal-overlay .settings-mh-item-wide .settings-mh-val {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+#settings-modal-overlay .settings-mh-item-wide .accent-gold {
+  color: #f59e0b;
+}
+#settings-modal-overlay .settings-mh-sub {
+  font-size: 11px;
+  font-weight: 600;
+  margin-left: 0;
+  white-space: nowrap;
+}
+
+/* セクション見出し：左端 3px×12px アクセントライン */
+#settings-modal-overlay .settings-section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #9aa4af;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 16px 2px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+#settings-modal-overlay .settings-section-head::before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  background: #2ecc71;
+  flex-shrink: 0;
+}
+
+/* 各設定行 */
+#settings-modal-overlay .settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background-color: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 0 !important;
+  padding: 11px 2px !important;
+  min-width: 0;
+}
+#settings-modal-overlay .settings-row:last-child {
+  border-bottom: none !important;
+}
+#settings-modal-overlay .settings-label-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+#settings-modal-overlay .settings-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#settings-modal-overlay .settings-danger-zone .settings-label {
+  color: #f87171;
+}
+#settings-modal-overlay .settings-desc {
+  font-size: 11px;
+  color: #8b949e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#settings-modal-overlay .settings-control-col {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+/* トグルスイッチ：44×24px フラット */
+#settings-modal-overlay .settings-switch-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  flex-shrink: 0;
+}
+#settings-modal-overlay .settings-switch-text {
+  font-family: 'Roboto Mono', var(--font-mono), monospace;
+  font-size: 11px;
+  font-weight: 700;
+  min-width: 26px;
+  text-align: right;
+  color: #8b949e;
+  white-space: nowrap;
+}
+#settings-modal-overlay .settings-switch-input:checked + .settings-switch-text {
+  color: #2ecc71;
+}
+#settings-modal-overlay .delegation-toggle-track {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: #2f363e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+  flex-shrink: 0;
+}
+#settings-modal-overlay .settings-switch-input:checked ~ .delegation-toggle-track {
+  background: rgba(46, 204, 113, 0.85);
+  border-color: rgba(46, 204, 113, 0.35);
+}
+#settings-modal-overlay .delegation-toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  box-shadow: none;
+  transform: translateX(0);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#settings-modal-overlay .settings-switch-input:checked ~ .delegation-toggle-track .delegation-toggle-thumb {
+  transform: translateX(20px);
+}
+
+/* 音量スライダー：4pxトラック + 15pxシャープ円形つまみ */
+#settings-modal-overlay .settings-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 108px;
+  height: 24px;
+  background: transparent;
+  margin: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  outline: none;
+}
+#settings-modal-overlay .settings-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #2f363e;
+}
+#settings-modal-overlay .settings-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  margin-top: -5.5px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  border: 2px solid #2ecc71;
+  box-shadow: none;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+#settings-modal-overlay .settings-range:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+#settings-modal-overlay .settings-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #2f363e;
+}
+#settings-modal-overlay .settings-range::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  border: 2px solid #2ecc71;
+  box-shadow: none;
+  cursor: pointer;
+}
+#settings-modal-overlay .settings-volume-val {
+  font-family: 'Roboto Mono', var(--font-mono), monospace;
+  min-width: 34px;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 600;
+  color: #e2e8f0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 試聴・補助ボタン：フラット角丸 */
+#settings-modal-overlay .btn-settings-sound-test,
+#settings-modal-overlay .settings-control-col .btn-secondary {
+  background: #2a2f35;
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: none;
+  transition: background-color 0.14s ease, transform 0.08s ease;
+}
+#settings-modal-overlay .btn-settings-sound-test:hover,
+#settings-modal-overlay .settings-control-col .btn-secondary:hover {
+  background: #353c44;
+}
+#settings-modal-overlay .btn-settings-sound-test:active,
+#settings-modal-overlay .settings-control-col .btn-secondary:active {
+  background: #3d454e;
+  transform: scale(0.97);
+}
+#settings-modal-overlay .settings-control-col .btn-danger {
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 試合再生速度・イベント演出：セグメントコントロール */
+#settings-modal-overlay .settings-seg-group {
+  display: inline-flex;
+  align-items: center;
+  background: #24282c;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+#settings-modal-overlay .settings-seg-btn {
+  font-family: 'Roboto Mono', var(--font-mono), monospace;
+  border: none;
+  background: transparent;
+  color: #8b949e;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+#settings-modal-overlay .settings-seg-btn:hover {
+  color: #e2e8f0;
+}
+#settings-modal-overlay .settings-seg-btn.is-active {
+  background: rgba(46, 204, 113, 0.2);
+  color: #2ecc71;
+}
+
+@media (max-width: 420px) {
+  #settings-modal-overlay .settings-range {
+    width: 84px;
+  }
+  #settings-modal-overlay .settings-mh-item {
+    padding: 9px 10px;
+  }
+  #settings-modal-overlay .settings-mh-val {
+    font-size: 12.5px;
+  }
+  #settings-modal-overlay .settings-mh-item-wide .settings-mh-val {
+    font-size: 14px;
+  }
+  #settings-modal-overlay .settings-seg-btn {
+    padding: 5px 9px;
+  }
+}
