@@ -857,26 +857,54 @@ function simQuickMatch(homeClub, awayClub, compCategory = 'league', isKnockout =
   homeExp = Math.max(0.2, Math.min(4.5, homeExp));
   awayExp = Math.max(0.2, Math.min(4.0, awayExp));
 
+  // リーグ戦と同様に試合中レッドカード（10人戦の数的不利）をシミュレーション
+  const homeRedCard = Math.random() < 0.025;
+  const awayRedCard = Math.random() < 0.025;
+  const homeRedMinute = homeRedCard ? (18 + Math.floor(Math.random() * 61)) : null;
+  const awayRedMinute = awayRedCard ? (18 + Math.floor(Math.random() * 61)) : null;
+  let simHp = hp;
+  let simAp = ap;
+  if (homeRedCard) {
+    const remainRatio = Math.max(0.15, (90 - homeRedMinute) / 90);
+    homeExp *= (1 - 0.35 * remainRatio);
+    awayExp *= (1 + 0.28 * remainRatio);
+    simHp -= 8 * remainRatio;
+    simAp += 4 * remainRatio;
+  }
+  if (awayRedCard) {
+    const remainRatio = Math.max(0.15, (90 - awayRedMinute) / 90);
+    awayExp *= (1 - 0.35 * remainRatio);
+    homeExp *= (1 + 0.28 * remainRatio);
+    simAp -= 8 * remainRatio;
+    simHp += 4 * remainRatio;
+  }
+  homeExp = Math.max(0.18, Math.min(4.5, homeExp));
+  awayExp = Math.max(0.15, Math.min(4.0, awayExp));
+
   const isPlayerInvolvedQuick = Boolean((homeClub && homeClub.isPlayer) || (awayClub && awayClub.isPlayer));
   const isFastFwd = typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason;
   if (isPlayerInvolvedQuick && !isFastFwd && typeof SimPitchEngine !== 'undefined' && SimPitchEngine && typeof SimPitchEngine.simulateMatch === 'function') {
     const hTacQuick = typeof normalizeTacticKey === 'function' ? normalizeTacticKey(homeClub && homeClub.tactic) : ((homeClub && homeClub.tactic) || 'possession');
     const aTacQuick = typeof normalizeTacticKey === 'function' ? normalizeTacticKey(awayClub && awayClub.tactic) : ((awayClub && awayClub.tactic) || 'possession');
     const pitchSim = SimPitchEngine.simulateMatch(
-      { ovr: Math.round(hp), tactic: hTacQuick },
-      { ovr: Math.round(ap), tactic: aTacQuick },
+      { ovr: Math.max(35, Math.round(simHp)), tactic: hTacQuick },
+      { ovr: Math.max(35, Math.round(simAp)), tactic: aTacQuick },
       { minutes: 90, seed: (Date.now() ^ Math.floor(Math.random() * 1000000)) >>> 0, recordFrames: !isFastFwd }
     );
     return {
       homeScore: pitchSim.homeGoals,
       awayScore: pitchSim.awayGoals,
+      homeRedCard,
+      awayRedCard,
+      homeRedMinute,
+      awayRedMinute,
       _simResult: isFastFwd ? null : pitchSim
     };
   }
 
   const homeScore = genPoissonGoals(homeExp, 8);
   const awayScore = genPoissonGoals(awayExp, 8);
-  return { homeScore, awayScore };
+  return { homeScore, awayScore, homeRedCard, awayRedCard, homeRedMinute, awayRedMinute };
 }
 
 function simKnockoutMatch(homeClub, awayClub, compCategory = 'domesticCup', options = {}) {
@@ -973,6 +1001,10 @@ function simKnockoutMatch(homeClub, awayClub, compCategory = 'domesticCup', opti
     totalAway,
     winnerId: winner ? winner.id : null,
     winnerClub: winner,
+    homeRedCard: Boolean(result.homeRedCard),
+    awayRedCard: Boolean(result.awayRedCard),
+    homeRedMinute: result.homeRedMinute || null,
+    awayRedMinute: result.awayRedMinute || null,
     _simResult: result._simResult || null
   };
 }

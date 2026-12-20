@@ -703,20 +703,58 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
   const cardsMap = {};
   const yellowCardEvents = [];
   const redCardEvents = [];
-  const simQuickCards = (starters, club) => {
+  const hasForcedHomeRedProp = Object.prototype.hasOwnProperty.call(options || {}, 'homeRedCard');
+  const hasForcedAwayRedProp = Object.prototype.hasOwnProperty.call(options || {}, 'awayRedCard');
+  const buildQuickCardPoolAtMinute = (starters, subEvents, minute = null) => {
+    const events = Array.isArray(subEvents) ? subEvents : [];
+    const outMinById = new Map();
+    const inEntries = [];
+    events.forEach(ev => {
+      if (!ev) return;
+      const evMin = typeof ev.minute === 'number' ? ev.minute : 68;
+      if (ev.outPlayer && ev.outPlayer.id) outMinById.set(ev.outPlayer.id, evMin);
+      if (ev.inPlayer && ev.inPlayer.id) inEntries.push({ player: ev.inPlayer, inMin: evMin });
+    });
+    const merged = [];
+    const pushUnique = (p) => { if (p && p.id && !merged.some(x => x && x.id === p.id)) merged.push(p); };
+    if (minute === null) {
+      (starters || []).forEach(pushUnique);
+      inEntries.forEach(e => pushUnique(e.player));
+    } else {
+      (starters || []).forEach(p => {
+        if (!p || !p.id) return;
+        const outMin = outMinById.get(p.id);
+        if (outMin !== undefined && outMin <= minute) return;
+        pushUnique(p);
+      });
+      inEntries.forEach(e => {
+        if (e.inMin <= minute) pushUnique(e.player);
+      });
+    }
+    const nonGk = merged.filter(p => p && (p.assignedPos || p.pos) !== 'GK');
+    return nonGk.length > 0 ? nonGk : merged.filter(Boolean);
+  };
+  const simQuickCards = (starters, subEvents, club, hasForcedProp = false, forcedRed = false, forcedRedMinute = null) => {
     const cardWeights = [48, 36, 13, 3];
     const numYellow = typeof avatarWeightedPick === 'function' ? avatarWeightedPick(cardWeights, Math.random) : randInt(0, 1);
-    const nonGk = starters.filter(p => p && (p.assignedPos || p.pos) !== 'GK');
-    const pool = nonGk.length > 0 ? nonGk : starters.filter(Boolean);
+    const pool = buildQuickCardPoolAtMinute(starters, subEvents, null);
+    const forcedMinutePool = (forcedRed && forcedRedMinute != null)
+      ? buildQuickCardPoolAtMinute(starters, subEvents, forcedRedMinute)
+      : pool;
     const sentOffIds = new Set();
     let hasRed = false;
     for (let c = 0; c < numYellow; c++) {
-      const avail = pool.filter(p => p && p.id && !sentOffIds.has(p.id));
+      const rawCand = (forcedRed && !hasRed && c === numYellow - 1) ? forcedMinutePool : pool;
+      const avail = rawCand.filter(p => p && p.id && !sentOffIds.has(p.id));
       if (avail.length === 0) break;
       const target = avail[randInt(0, avail.length - 1)];
       if (target && target.id) {
         if (!cardsMap[target.id]) cardsMap[target.id] = { yellow: 0, red: 0 };
         cardsMap[target.id].yellow += 1;
+        if (cardsMap[target.id].yellow >= 2 && forcedRed && !hasRed && !forcedMinutePool.some(x => x && x.id === target.id)) {
+          cardsMap[target.id].yellow -= 1;
+          continue;
+        }
         yellowCardEvents.push({ minute: null, clubId: club ? club.id : null, player: target });
         if (recordOfficial) {
           target.yellowCards = (target.yellowCards || 0) + 1;
@@ -728,7 +766,12 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
           sentOffIds.add(target.id);
           hasRed = true;
           cardsMap[target.id].red += 1;
-          redCardEvents.push({ minute: null, clubId: club ? club.id : null, player: target, isSecondYellow: true });
+          redCardEvents.push({
+            minute: (forcedRed && forcedRedMinute != null) ? forcedRedMinute : null,
+            clubId: club ? club.id : null,
+            player: target,
+            isSecondYellow: true
+          });
           if (recordOfficial) {
             target.redCards = (target.redCards || 0) + 1;
             if (!target.careerStats) target.careerStats = { appearances: target.appearances || 0, goals: target.goals || 0, assists: target.assists || 0 };
@@ -737,15 +780,18 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
         }
       }
     }
-    if (!hasRed && Math.random() < 0.02) {
-      const avail = pool.filter(p => p && p.id && !sentOffIds.has(p.id));
-      if (avail.length > 0) {
-        const target = avail[randInt(0, avail.length - 1)];
+    const shouldDirectRed = hasForcedProp ? (forcedRed && !hasRed) : (!hasRed && Math.random() < 0.02);
+    if (shouldDirectRed) {
+      const redMin = forcedRedMinute != null ? forcedRedMinute : null;
+      const avail = buildQuickCardPoolAtMinute(starters, subEvents, redMin).filter(p => p && p.id && !sentOffIds.has(p.id));
+      const fallbackAvail = avail.length > 0 ? avail : pool.filter(p => p && p.id && !sentOffIds.has(p.id));
+      if (fallbackAvail.length > 0) {
+        const target = fallbackAvail[randInt(0, fallbackAvail.length - 1)];
         if (target && target.id) {
           sentOffIds.add(target.id);
           if (!cardsMap[target.id]) cardsMap[target.id] = { yellow: 0, red: 0 };
           cardsMap[target.id].red += 1;
-          redCardEvents.push({ minute: null, clubId: club ? club.id : null, player: target, isSecondYellow: false });
+          redCardEvents.push({ minute: redMin, clubId: club ? club.id : null, player: target, isSecondYellow: false });
           if (recordOfficial) {
             target.redCards = (target.redCards || 0) + 1;
             if (!target.careerStats) target.careerStats = { appearances: target.appearances || 0, goals: target.goals || 0, assists: target.assists || 0 };
@@ -755,8 +801,8 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
       }
     }
   };
-  simQuickCards(homeStarters, homeClub);
-  simQuickCards(awayStarters, awayClub);
+  simQuickCards(homeStarters, homeSubRes.subEvents || [], homeClub, hasForcedHomeRedProp, Boolean(options.homeRedCard), options.homeRedMinute != null ? options.homeRedMinute : null);
+  simQuickCards(awayStarters, awaySubRes.subEvents || [], awayClub, hasForcedAwayRedProp, Boolean(options.awayRedCard), options.awayRedMinute != null ? options.awayRedMinute : null);
 
   if (recordOfficial && typeof applyPostMatchDiscipline === 'function') {
     applyPostMatchDiscipline(compCat, homeClub, awayClub, [...homeStarters, ...homeSubs], [...awayStarters, ...awaySubs], cardsMap, preSuspendedIds);
@@ -903,7 +949,14 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
         myMatch.otherAwayClub,
         otherRes.homeScore,
         otherRes.awayScore,
-        { recordOfficial: false, applyTraining: false }
+        {
+          recordOfficial: false,
+          applyTraining: false,
+          homeRedCard: Boolean(otherRes.homeRedCard),
+          awayRedCard: Boolean(otherRes.awayRedCard),
+          homeRedMinute: otherRes.homeRedMinute || null,
+          awayRedMinute: otherRes.awayRedMinute || null
+        }
       );
     }
 
@@ -914,7 +967,15 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       matchAwayClub,
       homeScore,
       awayScore,
-      { recordOfficial: false, applyTraining: true, simResult: simRes._simResult || null }
+      {
+        recordOfficial: false,
+        applyTraining: true,
+        simResult: simRes._simResult || null,
+        homeRedCard: Boolean(simRes.homeRedCard),
+        awayRedCard: Boolean(simRes.awayRedCard),
+        homeRedMinute: simRes.homeRedMinute || null,
+        awayRedMinute: simRes.awayRedMinute || null
+      }
     );
     const homeScorers = cupRatings.homeScorers;
     const awayScorers = cupRatings.awayScorers;
@@ -1148,7 +1209,15 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       isHome ? oppClub : playerClub,
       homeScore,
       awayScore,
-      { recordOfficial: true, applyTraining: true, simResult: simRes._simResult || null }
+      {
+        recordOfficial: true,
+        applyTraining: true,
+        simResult: simRes._simResult || null,
+        homeRedCard: Boolean(simRes.homeRedCard),
+        awayRedCard: Boolean(simRes.awayRedCard),
+        homeRedMinute: simRes.homeRedMinute || null,
+        awayRedMinute: simRes.awayRedMinute || null
+      }
     );
     const homeScorers = cupRatings.homeScorers;
     const awayScorers = cupRatings.awayScorers;
@@ -1381,7 +1450,18 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       matchAwayClub,
       homeScore,
       awayScore,
-      { recordOfficial: true, applyTraining: true, ftHomeScore: simRes.ftHomeScore, ftAwayScore: simRes.ftAwayScore, isExtraTime: simRes.isExtraTime, simResult: simRes._simResult || null }
+      {
+        recordOfficial: true,
+        applyTraining: true,
+        ftHomeScore: simRes.ftHomeScore,
+        ftAwayScore: simRes.ftAwayScore,
+        isExtraTime: simRes.isExtraTime,
+        simResult: simRes._simResult || null,
+        homeRedCard: Boolean(simRes.homeRedCard),
+        awayRedCard: Boolean(simRes.awayRedCard),
+        homeRedMinute: simRes.homeRedMinute || null,
+        awayRedMinute: simRes.awayRedMinute || null
+      }
     );
     const homeScorers = poRatings.homeScorers;
     const awayScorers = poRatings.awayScorers;
@@ -1633,7 +1713,18 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     matchAwayClub,
     homeScore,
     awayScore,
-    { recordOfficial: true, applyTraining: true, ftHomeScore: simRes.ftHomeScore, ftAwayScore: simRes.ftAwayScore, isExtraTime: simRes.isExtraTime, simResult: simRes._simResult || null }
+    {
+      recordOfficial: true,
+      applyTraining: true,
+      ftHomeScore: simRes.ftHomeScore,
+      ftAwayScore: simRes.ftAwayScore,
+      isExtraTime: simRes.isExtraTime,
+      simResult: simRes._simResult || null,
+      homeRedCard: Boolean(simRes.homeRedCard),
+      awayRedCard: Boolean(simRes.awayRedCard),
+      homeRedMinute: simRes.homeRedMinute || null,
+      awayRedMinute: simRes.awayRedMinute || null
+    }
   );
   const homeScorers = cupFinalRatings.homeScorers;
   const awayScorers = cupFinalRatings.awayScorers;
