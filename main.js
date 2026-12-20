@@ -20039,7 +20039,6 @@ function renderFinanceBudgetPanel() {
       <section class="finance-section">
         <div class="finance-section-head">
           <h3 class="finance-section-title">今季年間収支予測（賞金除く）</h3>
-          <span class="finance-section-note mono">現行体制ベース</span>
         </div>
         <div class="finance-cashflow-strip">
           <div class="finance-cf-cell">
@@ -20245,7 +20244,6 @@ function renderFinanceBudgetPanel() {
       <section class="finance-section">
         <div class="finance-section-head">
           <h3 class="finance-section-title">高給選手トップ10</h3>
-          <span class="finance-section-note mono">タップで詳細表示</span>
         </div>
         <div class="finance-flat-list">
           ${topEarners.length > 0 ? topEarners.map((p, idx) => {
@@ -37646,7 +37644,6 @@ function renderGmTacticalProposalPreview() {
     tacticListEl.innerHTML = order.filter(k => TACTICS_DEFINITIONS[k]).map(tKey => {
       const def = TACTICS_DEFINITIONS[tKey];
       const label = typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(tKey) : def.name;
-      const aim = def.aim || '';
       const marks = [];
       if (tKey === curTac) marks.push('<span class="gm-prop-tag-cur">現在</span>');
       if (tKey === prefTac) marks.push('<span class="gm-prop-tag-pref">得意</span>');
@@ -37654,7 +37651,6 @@ function renderGmTacticalProposalPreview() {
         <button type="button" class="gm-prop-tactic-row${tKey === nextTac ? ' is-active' : ''}" data-tactic-key="${gmPropEsc(tKey)}">
           <span class="gm-prop-tactic-main">
             <span class="gm-prop-tactic-title">${gmPropEsc(label)}</span>
-            ${aim ? `<span class="gm-prop-tactic-aim">${gmPropEsc(aim)}</span>` : ''}
           </span>
           <span class="gm-prop-tactic-marks">${marks.join(' ')}</span>
         </button>
