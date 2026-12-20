@@ -320,6 +320,9 @@ function applyOfficialAppearancesAndTraining(club, starters = [], playedSubs = [
     if (typeof recordPlayerSeasonClubAppearance === 'function' && club && club.id) {
       recordPlayerSeasonClubAppearance(p, club.id);
     }
+    if (typeof recordPlayerClubStintDelta === 'function' && club && club.id) {
+      recordPlayerClubStintDelta(p, club, club.name, { appearances: 1 });
+    }
     if (typeof p.assists !== 'number') p.assists = 0;
     if (!p.careerStats) p.careerStats = { appearances: 0, goals: 0, assists: 0 };
     if (typeof p.careerStats.assists !== 'number') p.careerStats.assists = 0;
@@ -494,11 +497,17 @@ function generateScorersForQuickMatch(homeClub, awayClub, homeScore, awayScore, 
           p.goals = (p.goals || 0) + 1;
           if (!p.careerStats) p.careerStats = { appearances: p.appearances || 0, goals: 0, assists: p.assists || 0 };
           p.careerStats.goals = (p.careerStats.goals || 0) + 1;
+          if (typeof recordPlayerClubStintDelta === 'function' && club && club.id) {
+            recordPlayerClubStintDelta(p, club, club.name, { goals: 1 });
+          }
         }
         if (assister) {
           assister.assists = (assister.assists || 0) + 1;
           if (!assister.careerStats) assister.careerStats = { appearances: assister.appearances || 0, goals: assister.goals || 0, assists: 0 };
           assister.careerStats.assists = (assister.careerStats.assists || 0) + 1;
+          if (typeof recordPlayerClubStintDelta === 'function' && club && club.id) {
+            recordPlayerClubStintDelta(assister, club, club.name, { assists: 1 });
+          }
         }
       }
       if (p) list.push({
@@ -671,6 +680,9 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
           p.cleanSheets = (p.cleanSheets || 0) + 1;
           if (!p.careerStats) p.careerStats = { appearances: p.appearances || 0, goals: p.goals || 0, assists: p.assists || 0, cleanSheets: 0 };
           p.careerStats.cleanSheets = (p.careerStats.cleanSheets || 0) + 1;
+          if (typeof recordPlayerClubStintDelta === 'function' && homeClub && homeClub.id) {
+            recordPlayerClubStintDelta(p, homeClub, homeClub.name, { cleanSheets: 1 });
+          }
         }
       });
     }
@@ -680,6 +692,9 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
           p.cleanSheets = (p.cleanSheets || 0) + 1;
           if (!p.careerStats) p.careerStats = { appearances: p.appearances || 0, goals: p.goals || 0, assists: p.assists || 0, cleanSheets: 0 };
           p.careerStats.cleanSheets = (p.careerStats.cleanSheets || 0) + 1;
+          if (typeof recordPlayerClubStintDelta === 'function' && awayClub && awayClub.id) {
+            recordPlayerClubStintDelta(p, awayClub, awayClub.name, { cleanSheets: 1 });
+          }
         }
       });
     }
@@ -2583,6 +2598,9 @@ function calculateAndAssignMatchRatings(homeClub, awayClub, homeStarters, awaySt
       if (recordOfficial) {
         p.totalRating = (p.totalRating || 0) + p.lastMatchRating;
         p.ratedAppearances = (p.ratedAppearances || 0) + 1;
+        if (typeof recordPlayerClubStintDelta === 'function' && club && club.id) {
+          recordPlayerClubStintDelta(p, club, club.name, { totalRating: p.lastMatchRating, ratedAppearances: 1 });
+        }
         if (typeof applyPostMatchRealTimeGrowth === 'function') {
           applyPostMatchRealTimeGrowth(p, club, p.lastMatchRating, goalsInMatch, assistsInMatch);
         }
@@ -2614,6 +2632,9 @@ function calculateAndAssignMatchRatings(homeClub, awayClub, homeStarters, awaySt
       if (recordOfficial) {
         p.totalRating = (p.totalRating || 0) + p.lastMatchRating;
         p.ratedAppearances = (p.ratedAppearances || 0) + 1;
+        if (typeof recordPlayerClubStintDelta === 'function' && club && club.id) {
+          recordPlayerClubStintDelta(p, club, club.name, { totalRating: p.lastMatchRating, ratedAppearances: 1 });
+        }
         if (typeof applyPostMatchRealTimeGrowth === 'function') {
           applyPostMatchRealTimeGrowth(p, club, p.lastMatchRating, goalsInMatch, assistsInMatch);
         }
@@ -2649,6 +2670,9 @@ function calculateAndAssignMatchRatings(homeClub, awayClub, homeStarters, awaySt
       entry.p.momCount = (entry.p.momCount || 0) + 1;
       if (!entry.p.careerStats) entry.p.careerStats = { appearances: entry.p.appearances || 0, goals: entry.p.goals || 0, assists: entry.p.assists || 0 };
       entry.p.careerStats.momCount = (entry.p.careerStats.momCount || 0) + 1;
+      if (typeof recordPlayerClubStintDelta === 'function' && entry.club && entry.club.id) {
+        recordPlayerClubStintDelta(entry.p, entry.club, entry.club.name, { momCount: 1 });
+      }
     }
     if (isMom && typeof clamp === 'function') {
       entry.p.morale = clamp((entry.p.morale || 75) + 3, 10, 100);
@@ -2881,14 +2905,21 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
       if (!scorer) scorer = getScorer(activePitchPlayers, sideTactic);
       if (scorer) {
         const gMeta = pickWeightedGoalType(sideTactic, scorer);
+        const sideClubRef = sideKey === 'home' ? homeClub : awayClub;
         scorer.goals = (scorer.goals || 0) + 1;
         if (!scorer.careerStats) scorer.careerStats = { appearances: scorer.appearances || 0, goals: 0, assists: scorer.assists || 0 };
         scorer.careerStats.goals = (scorer.careerStats.goals || 0) + 1;
+        if (typeof recordPlayerClubStintDelta === 'function' && sideClubRef && sideClubRef.id) {
+          recordPlayerClubStintDelta(scorer, sideClubRef, sideClubRef.name, { goals: 1 });
+        }
         const assister = gMeta.noAssist ? null : getAssister(activePitchPlayers, scorer, sideTactic);
         if (assister) {
           assister.assists = (assister.assists || 0) + 1;
           if (!assister.careerStats) assister.careerStats = { appearances: assister.appearances || 0, goals: assister.goals || 0, assists: 0 };
           assister.careerStats.assists = (assister.careerStats.assists || 0) + 1;
+          if (typeof recordPlayerClubStintDelta === 'function' && sideClubRef && sideClubRef.id) {
+            recordPlayerClubStintDelta(assister, sideClubRef, sideClubRef.name, { assists: 1 });
+          }
         }
         scorers.push({
           scorer,
@@ -2933,6 +2964,9 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
         p.cleanSheets = (p.cleanSheets || 0) + 1;
         if (!p.careerStats) p.careerStats = { appearances: p.appearances || 0, goals: p.goals || 0, assists: p.assists || 0, cleanSheets: 0 };
         p.careerStats.cleanSheets = (p.careerStats.cleanSheets || 0) + 1;
+        if (typeof recordPlayerClubStintDelta === 'function' && homeClub && homeClub.id) {
+          recordPlayerClubStintDelta(p, homeClub, homeClub.name, { cleanSheets: 1 });
+        }
       }
     });
   }
@@ -2944,6 +2978,9 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
         p.cleanSheets = (p.cleanSheets || 0) + 1;
         if (!p.careerStats) p.careerStats = { appearances: p.appearances || 0, goals: p.goals || 0, assists: p.assists || 0, cleanSheets: 0 };
         p.careerStats.cleanSheets = (p.careerStats.cleanSheets || 0) + 1;
+        if (typeof recordPlayerClubStintDelta === 'function' && awayClub && awayClub.id) {
+          recordPlayerClubStintDelta(p, awayClub, awayClub.name, { cleanSheets: 1 });
+        }
       }
     });
   }

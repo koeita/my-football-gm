@@ -785,6 +785,142 @@ function recordPlayerSeasonClubAppearance(player, clubId) {
   }
 }
 
+function recordPlayerClubStintDelta(player, clubOrId, clubName = '', delta = {}) {
+  if (!player) return;
+  const gs = typeof gameState !== 'undefined' ? gameState : null;
+  const season = (gs && typeof gs.season === 'number' && gs.season >= 1) ? gs.season : 1;
+  const isObj = clubOrId && typeof clubOrId === 'object';
+  const rawId = isObj ? clubOrId.id : clubOrId;
+  const cid = rawId ? String(rawId) : (clubName ? `name:${clubName}` : '');
+  if (!cid) return;
+  const resolvedName = (clubName && String(clubName).trim())
+    || (isObj && clubOrId.name ? String(clubOrId.name).trim() : '')
+    || cid;
+  const isLoan = Boolean(
+    delta.isLoan ||
+    (player.loanStatus && (player.loanStatus.isLoan || player.loanStatus.isLoanIn) && String(player.loanStatus.toClubId || cid) === cid)
+  );
+  if (!player.seasonClubStints || player.seasonClubStints.season !== season || !Array.isArray(player.seasonClubStints.stints)) {
+    player.seasonClubStints = { season, stints: [] };
+  }
+  let stint = player.seasonClubStints.stints.find(s => s && s.clubId === cid);
+  if (!stint) {
+    stint = {
+      clubId: cid,
+      clubName: resolvedName,
+      appearances: 0,
+      goals: 0,
+      assists: 0,
+      momCount: 0,
+      cleanSheets: 0,
+      totalRating: 0,
+      ratedAppearances: 0,
+      isLoan
+    };
+    player.seasonClubStints.stints.push(stint);
+  } else {
+    if (resolvedName && resolvedName !== cid) stint.clubName = resolvedName;
+    if (isLoan) stint.isLoan = true;
+  }
+  if (delta.appearances) stint.appearances += delta.appearances;
+  if (delta.goals) stint.goals += delta.goals;
+  if (delta.assists) stint.assists += delta.assists;
+  if (delta.momCount) stint.momCount += delta.momCount;
+  if (delta.cleanSheets) stint.cleanSheets += delta.cleanSheets;
+  if (delta.totalRating) stint.totalRating = Number(((stint.totalRating || 0) + delta.totalRating).toFixed(2));
+  if (delta.ratedAppearances) stint.ratedAppearances += delta.ratedAppearances;
+}
+
+function getPlayerSeasonStintRows(player, seasonNum, seasonYearStr, currentClubName, fallbackAge, fallbackOvr, awards = []) {
+  const sc = player && player.seasonClubStints;
+  if (sc && sc.season === seasonNum && Array.isArray(sc.stints)) {
+    const played = sc.stints.filter(s => s && (s.appearances || 0) > 0);
+    if (played.length > 0) {
+      return played.map((s, idx) => {
+        const avgR = (s.ratedAppearances || 0) > 0
+          ? ((s.totalRating || 0) / s.ratedAppearances).toFixed(2)
+          : 'N/A';
+        const row = {
+          seasonYear: seasonYearStr,
+          clubName: s.clubName || currentClubName,
+          age: fallbackAge,
+          appearances: s.appearances || 0,
+          goals: s.goals || 0,
+          assists: s.assists || 0,
+          momCount: s.momCount || 0,
+          cleanSheets: s.cleanSheets || 0,
+          avgRating: avgR,
+          ovr: fallbackOvr,
+          awards: idx === played.length - 1 ? awards : []
+        };
+        if (s.isLoan) row.isLoan = true;
+        return row;
+      });
+    }
+  }
+  return null;
+}
+
+function trimSeasonHistoryToRecentSeasons(history, maxSeasons = 3) {
+  if (!Array.isArray(history) || history.length === 0) return [];
+  const keptYears = [];
+  for (let i = history.length - 1; i >= 0; i--) {
+    const yr = history[i] && history[i].seasonYear;
+    if (!yr) continue;
+    if (!keptYears.includes(yr)) {
+      if (keptYears.length >= maxSeasons) break;
+      keptYears.push(yr);
+    }
+  }
+  const keepSet = new Set(keptYears);
+  return history.filter(r => r && keepSet.has(r.seasonYear));
+}
+
+function aggregateSeasonHistoryByYear(history) {
+  if (!Array.isArray(history) || history.length === 0) return [];
+  const map = new Map();
+  const order = [];
+  for (const r of history) {
+    if (!r || !r.seasonYear) continue;
+    let agg = map.get(r.seasonYear);
+    if (!agg) {
+      agg = {
+        ...r,
+        appearances: 0,
+        goals: 0,
+        assists: 0,
+        momCount: 0,
+        cleanSheets: 0,
+        _ratSum: 0,
+        _ratApps: 0
+      };
+      map.set(r.seasonYear, agg);
+      order.push(agg);
+    }
+    const apps = r.appearances || 0;
+    agg.appearances += apps;
+    agg.goals += (r.goals || 0);
+    agg.assists += (r.assists || 0);
+    agg.momCount += (r.momCount || 0);
+    agg.cleanSheets += (r.cleanSheets || 0);
+    const numR = parseFloat(r.avgRating);
+    if (!Number.isNaN(numR) && apps > 0) {
+      agg._ratSum += numR * apps;
+      agg._ratApps += apps;
+    }
+    agg.clubName = r.clubName || agg.clubName;
+    agg.ovr = r.ovr ?? agg.ovr;
+    agg.age = r.age ?? agg.age;
+  }
+  return order.map(a => {
+    const avgRating = a._ratApps > 0 ? (a._ratSum / a._ratApps).toFixed(2) : (a.avgRating || 'N/A');
+    const out = { ...a, avgRating };
+    delete out._ratSum;
+    delete out._ratApps;
+    return out;
+  });
+}
+
 function markPlayerJustJoinedWindow(player) {
   if (!player) return;
   const w = getCurrentTransferWindowInfo();
@@ -3127,7 +3263,16 @@ function advanceEuropeanTransferListMatchweek() {
     const rt = clamp(6.3 + (ovr - 68) * 0.035 + (g * 0.65) + (a * 0.4) + (Math.random() * 0.8 - 0.35), 5.8, 9.2);
 
     p.appearances = (p.appearances || 0) + 1;
-    recordPlayerSeasonClubAppearance(p, p.euroClubId || p.clubId);
+    const euroCid = p.euroClubId || p.clubId;
+    recordPlayerSeasonClubAppearance(p, euroCid);
+    const euroDefObj = (typeof findEuropeanClubDefinitionById === 'function' && euroCid) ? findEuropeanClubDefinitionById(euroCid) : null;
+    recordPlayerClubStintDelta(p, euroCid, (euroDefObj && euroDefObj.name) || '欧州クラブ', {
+      appearances: 1,
+      goals: g,
+      assists: a,
+      totalRating: rt,
+      ratedAppearances: 1
+    });
     p.ratedAppearances = (p.ratedAppearances || 0) + 1;
     p.goals = (p.goals || 0) + g;
     p.assists = (p.assists || 0) + a;

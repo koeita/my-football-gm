@@ -1814,6 +1814,16 @@ function _syncForeignClubMatchPlayerStats(club, scored, conceded, isWin, isDraw,
 
     p.appearances = (p.appearances || 0) + 1;
     if (typeof recordPlayerSeasonClubAppearance === 'function') recordPlayerSeasonClubAppearance(p, club.id);
+    if (typeof recordPlayerClubStintDelta === 'function') {
+      recordPlayerClubStintDelta(p, club, club.name, {
+        appearances: 1,
+        goals: gIn,
+        assists: aIn,
+        totalRating: rat,
+        ratedAppearances: 1,
+        cleanSheets: (isStarterMatch && isDefOrGk && safeConceded === 0) ? 1 : 0
+      });
+    }
     p.ratedAppearances = (p.ratedAppearances || 0) + 1;
     p.goals = (p.goals || 0) + gIn;
     p.assists = (p.assists || 0) + aIn;

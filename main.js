@@ -14092,23 +14092,33 @@ function startNextSeason() {
         const seasonAwardLabels = Array.isArray(p.awards)
           ? p.awards.filter(a => a && a.seasonYear === prevYearStr && !a.isMonthly).map(a => a.label)
           : [];
-        p.seasonHistory.push({
-          seasonYear: prevYearStr,
-          clubName: histClubName,
-          age: seasonAge,
-          appearances: histApps,
-          goals: histGoals,
-          assists: histAssists,
-          momCount: p.momCount || 0,
-          cleanSheets: p.cleanSheets || 0,
-          avgRating: histRating,
-          ovr: getPlayerOverallRating(p),
-          awards: seasonAwardLabels
-        });
+        const stintRows = (!joinedOffseason && typeof getPlayerSeasonStintRows === 'function')
+          ? getPlayerSeasonStintRows(p, prevSeasonNum, prevYearStr, histClubName, seasonAge, getPlayerOverallRating(p), seasonAwardLabels)
+          : null;
+        if (stintRows && stintRows.length > 0) {
+          stintRows.forEach(sr => p.seasonHistory.push(sr));
+        } else {
+          p.seasonHistory.push({
+            seasonYear: prevYearStr,
+            clubName: histClubName,
+            age: seasonAge,
+            appearances: histApps,
+            goals: histGoals,
+            assists: histAssists,
+            momCount: p.momCount || 0,
+            cleanSheets: p.cleanSheets || 0,
+            avgRating: histRating,
+            ovr: getPlayerOverallRating(p),
+            awards: seasonAwardLabels
+          });
+        }
       }
       p._joinedInOffseasonOfSeason = null;
+      p.seasonClubStints = null;
       // CPUクラブ所属選手の古い年度履歴は直近3シーズン分に圧縮し長期プレイ時のセーブ肥大化を防止（通算成績 careerStats は完全保持）
-      if (!club.isPlayer && p.seasonHistory.length > 3) {
+      if (!club.isPlayer && typeof trimSeasonHistoryToRecentSeasons === 'function') {
+        p.seasonHistory = trimSeasonHistoryToRecentSeasons(p.seasonHistory, 3);
+      } else if (!club.isPlayer && p.seasonHistory.length > 3) {
         p.seasonHistory = p.seasonHistory.slice(-3);
       }
       p.appearances = 0;
@@ -14213,19 +14223,29 @@ function startNextSeason() {
             : (typeof estimateHistoricalSeasonMomCount === 'function'
               ? estimateHistoricalSeasonMomCount(histApps, ep.goals || 0, ep.assists || 0, prevAvg, epOvr, (ep.age || 25) * 47 + histApps)
               : 0);
-          ep.seasonHistory.push({
-            seasonYear: prevYearStr,
-            clubName: eClubName,
-            age: ep.age || 25,
-            appearances: histApps,
-            goals: ep.goals || 0,
-            assists: ep.assists || 0,
-            momCount: epMom,
-            avgRating: prevAvg,
-            ovr: epOvr
-          });
+          const epStintRows = typeof getPlayerSeasonStintRows === 'function'
+            ? getPlayerSeasonStintRows(ep, (gameState.season || 2) - 1, prevYearStr, eClubName, ep.age || 25, epOvr, [])
+            : null;
+          if (epStintRows && epStintRows.length > 0) {
+            epStintRows.forEach(sr => ep.seasonHistory.push(sr));
+          } else {
+            ep.seasonHistory.push({
+              seasonYear: prevYearStr,
+              clubName: eClubName,
+              age: ep.age || 25,
+              appearances: histApps,
+              goals: ep.goals || 0,
+              assists: ep.assists || 0,
+              momCount: epMom,
+              avgRating: prevAvg,
+              ovr: epOvr
+            });
+          }
         }
-        if (ep.seasonHistory.length > 3) {
+        ep.seasonClubStints = null;
+        if (typeof trimSeasonHistoryToRecentSeasons === 'function') {
+          ep.seasonHistory = trimSeasonHistoryToRecentSeasons(ep.seasonHistory, 3);
+        } else if (ep.seasonHistory.length > 3) {
           ep.seasonHistory = ep.seasonHistory.slice(-3);
         }
       }
@@ -22541,7 +22561,10 @@ function ensurePlayerValueHistory(p, currentClubName) {
   const posVal = p.primaryPosition || p.pos || '';
 
   const historyData = ensurePlayerHistoryAndCareer(p, currentClubName);
-  const { seasonHistory } = historyData;
+  const { seasonHistory: rawSeasonHistory } = historyData;
+  const seasonHistory = typeof aggregateSeasonHistoryByYear === 'function'
+    ? aggregateSeasonHistoryByYear(rawSeasonHistory)
+    : rawSeasonHistory;
 
   const vHistory = [];
 
@@ -23445,30 +23468,51 @@ function openPlayerProfileModal(playerId) {
     return list;
   };
   const allRowsData = [
-    ...seasonHistory.map(row => ({
-      ...row,
-      momCount: typeof row.momCount === 'number' ? row.momCount : 0,
-      awards: getSeasonAwardsForYear(row.seasonYear, row.awards),
-      isCurrent: false
-    }))
+    ...seasonHistory.map((row, idx) => {
+      const nextRow = seasonHistory[idx + 1];
+      const isLastOfYear = !nextRow || nextRow.seasonYear !== row.seasonYear;
+      return {
+        ...row,
+        momCount: typeof row.momCount === 'number' ? row.momCount : 0,
+        awards: isLastOfYear ? getSeasonAwardsForYear(row.seasonYear, row.awards) : [],
+        isCurrent: false
+      };
+    })
   ];
   if (!hasCurrentSeasonInHistory) {
-    allRowsData.push({
-      seasonYear: `${curSeasonStr}`,
-      clubName: isFreeAgentPlayer ? '無所属 (契約満了)' : clubName,
-      age: p.age,
-      appearances: p.appearances || 0,
-      goals: p.goals || 0,
-      assists: typeof p.assists === 'number' ? p.assists : 0,
-      momCount: p.momCount || 0,
-      avgRating: avgRating,
-      ovr: baseOvr,
-      awards: getSeasonAwardsForYear(curSeasonStr, null),
-      isCurrent: true
-    });
+    const curAwards = getSeasonAwardsForYear(curSeasonStr, null);
+    const curStintRows = typeof getPlayerSeasonStintRows === 'function'
+      ? getPlayerSeasonStintRows(p, gameState.season || 1, curSeasonStr, isFreeAgentPlayer ? '無所属 (契約満了)' : clubName, p.age, baseOvr, curAwards)
+      : null;
+    if (curStintRows && curStintRows.length > 0) {
+      curStintRows.forEach((sr, idx) => {
+        allRowsData.push({
+          ...sr,
+          isCurrent: idx === curStintRows.length - 1
+        });
+      });
+    } else {
+      allRowsData.push({
+        seasonYear: `${curSeasonStr}`,
+        clubName: isFreeAgentPlayer ? '無所属 (契約満了)' : clubName,
+        age: p.age,
+        appearances: p.appearances || 0,
+        goals: p.goals || 0,
+        assists: typeof p.assists === 'number' ? p.assists : 0,
+        momCount: p.momCount || 0,
+        avgRating: avgRating,
+        ovr: baseOvr,
+        awards: curAwards,
+        isCurrent: true
+      });
+    }
   }
-  // 過去行の年齢が現在年齢や直後行より大きくなる逆転を防止
+  // 過去行の年齢が現在年齢や直後行より大きくなる逆転を防止（同一シーズンの2クラブ行は同年齢を維持）
   for (let rIdx = allRowsData.length - 2; rIdx >= 0; rIdx--) {
+    if (allRowsData[rIdx].seasonYear === allRowsData[rIdx + 1].seasonYear) {
+      allRowsData[rIdx].age = allRowsData[rIdx + 1].age;
+      continue;
+    }
     const nextAge = allRowsData[rIdx + 1].age;
     if (typeof nextAge === 'number' && typeof allRowsData[rIdx].age === 'number' && allRowsData[rIdx].age >= nextAge) {
       allRowsData[rIdx].age = Math.max(15, nextAge - 1);
