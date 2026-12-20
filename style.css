@@ -2646,29 +2646,30 @@ tbody tr.row-injured:hover {
 .detail-category-pill {
   font-size: 11px;
   font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 2px;
-  border: 1px solid transparent;
+  padding: 0;
+  border-radius: 0;
+  border: none;
+  background-color: transparent;
   line-height: 1.3;
   white-space: nowrap;
 }
 
 .detail-category-pill.cat-title-ucl {
-  background-color: rgba(243, 156, 18, 0.16);
+  background-color: transparent;
   color: #f5b041;
-  border-color: rgba(243, 156, 18, 0.55);
+  border: none;
 }
 
 .detail-category-pill.cat-euro-race {
-  background-color: rgba(56, 189, 248, 0.14);
+  background-color: transparent;
   color: #38bdf8;
-  border-color: rgba(56, 189, 248, 0.5);
+  border: none;
 }
 
 .detail-category-pill.cat-mid-table {
-  background-color: rgba(46, 204, 113, 0.14);
+  background-color: transparent;
   color: #2ecc71;
-  border-color: rgba(46, 204, 113, 0.48);
+  border: none;
 }
 
 .detail-category-pill.cat-relegation {
@@ -7630,8 +7631,8 @@ body:has(.modal-overlay:not(.hidden)) .tab-nav {
   }
 
   .detail-category-pill {
-    font-size: 9px !important;
-    padding: 1px 5px !important;
+    font-size: 10px !important;
+    padding: 0 !important;
     line-height: 1.25 !important;
   }
 
@@ -40924,6 +40925,27 @@ body::-webkit-scrollbar,
   .goal-ticker-sub {
     font-size: 10px;
   }
+}
+
+/* 初期チーム選択：半星対応SVG5つ星（10段階）格付け */
+.club-power-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+.power-star-svg {
+  display: block;
+  flex-shrink: 0;
+}
+.club-power-star-num {
+  margin-left: 5px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--accent-gold);
+  line-height: 1;
 }
 
 /* ==========================================================================

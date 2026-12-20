@@ -167,7 +167,7 @@ function setBodyModalLock(locked) {
 // ゲーム全体の状態管理
 const gameState = {
   gmName: 'L. Vance',
-  selectedClubId: 'london_fc',
+  selectedClubId: 'manchester_b',
   hasStartedOnce: false,
   season: 1,
   playerDivision: 'd1',
@@ -25587,6 +25587,37 @@ function renderIntroClubList() {
   renderIntroClubDetail();
 }
 
+function getClubPowerStars(basePower) {
+  const p = Number(basePower) || 60;
+  if (p >= 75) return 5.0;
+  if (p >= 72) return 4.5;
+  if (p >= 69) return 4.0;
+  if (p >= 66) return 3.5;
+  if (p >= 62) return 3.0;
+  if (p >= 59) return 2.5;
+  if (p >= 56) return 2.0;
+  if (p >= 53) return 1.5;
+  if (p >= 50) return 1.0;
+  return 0.5;
+}
+
+function buildClubPowerStarsHtml(basePower) {
+  const rating = getClubPowerStars(basePower);
+  const fullPath = 'M12 2.2l2.92 5.92 6.53.95-4.73 4.61 1.12 6.51L12 17.11l-5.84 3.08 1.12-6.51L2.55 9.07l6.53-.95L12 2.2z';
+  const leftHalfPath = 'M12 2.2v14.91l-5.84 3.08 1.12-6.51L2.55 9.07l6.53-.95L12 2.2z';
+  const stars = [];
+  for (let i = 1; i <= 5; i++) {
+    if (rating >= i) {
+      stars.push(`<svg class="power-star-svg" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="${fullPath}" fill="#f39c12"/></svg>`);
+    } else if (rating >= i - 0.5) {
+      stars.push(`<svg class="power-star-svg" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="${fullPath}" fill="rgba(255,255,255,0.16)"/><path d="${leftHalfPath}" fill="#f39c12"/></svg>`);
+    } else {
+      stars.push(`<svg class="power-star-svg" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="${fullPath}" fill="rgba(255,255,255,0.16)"/></svg>`);
+    }
+  }
+  return `<span class="club-power-stars" role="img" aria-label="クラブ格付け ${rating.toFixed(1)} / 5.0">${stars.join('')}</span>`;
+}
+
 /**
  * GM就任モーダル：1クラブ専用リッチカード描画（スライド式）
  */
@@ -25649,7 +25680,6 @@ function renderIntroClubDetail() {
             <h3 class="detail-club-name">${club.name}</h3>
             <div class="detail-club-badges">
               <span class="detail-category-pill ${catMeta.badgeClass}">${catMeta.label}</span>
-              <span class="detail-tier-badge">${club.tier}</span>
             </div>
           </div>
         </div>
@@ -25667,8 +25697,8 @@ function renderIntroClubDetail() {
         <span class="detail-metric-val mono accent-green">${club.targetLabel}</span>
       </div>
       <div class="detail-metric-card">
-        <span class="detail-metric-label">チーム戦力値</span>
-        <span class="detail-metric-val">OVR <span class="${getOvrTierClass(club.basePower)}">${club.basePower}</span></span>
+        <span class="detail-metric-label">クラブ格付け</span>
+        <span class="detail-metric-val">${buildClubPowerStarsHtml(club.basePower)}</span>
       </div>
       <div class="detail-metric-card">
         <span class="detail-metric-label">ファン総数</span>
@@ -25720,6 +25750,9 @@ function openIntroModal(allowCancel = false) {
     });
   }
   introClubFilter = 'all';
+  if (!allowCancel) {
+    gameState.selectedClubId = 'manchester_b';
+  }
   syncIntroFilterTagCounts();
   document.querySelectorAll('#club-filter-tags .btn-filter-tag').forEach(b => {
     b.classList.toggle('active', b.dataset.filter === 'all');

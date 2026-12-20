@@ -1277,7 +1277,7 @@ function resetGameStateForLoad() {
   }
   Object.assign(gameState, {
     gmName: 'L. Vance',
-    selectedClubId: 'london_fc',
+    selectedClubId: 'manchester_b',
     hasStartedOnce: false,
     season: 1,
     activeCountry: 'ENG',
