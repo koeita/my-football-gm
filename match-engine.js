@@ -9214,11 +9214,11 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
   const goalBallSvg = typeof buildMomentumGoalIconSvg === 'function'
     ? buildMomentumGoalIconSvg()
     : '<svg class="momentum-goal-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="#ffffff" stroke="#101316" stroke-width="1.8"/><polygon points="12,6.8 16.3,9.9 14.7,14.9 9.3,14.9 7.7,9.9" fill="#101316"/><line x1="12" y1="2" x2="12" y2="6.8" stroke="#101316" stroke-width="1.4"/><line x1="21" y1="8.8" x2="16.3" y2="9.9" stroke="#101316" stroke-width="1.4"/><line x1="18" y1="19.2" x2="14.7" y2="14.9" stroke="#101316" stroke-width="1.4"/><line x1="6" y1="19.2" x2="9.3" y2="14.9" stroke="#101316" stroke-width="1.4"/><line x1="3" y1="8.8" x2="7.7" y2="9.9" stroke="#101316" stroke-width="1.4"/></svg>';
-  const assistBootSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="#38bdf8" aria-hidden="true"><path d="M3 16.5V7.5h4.5l2.3 2.8 6.7 1.6c3 .7 4.5 2.2 4.5 4v.6H3z"/><rect x="4" y="17.5" width="2.5" height="2.5" rx="0.4"/><rect x="10.75" y="17.5" width="2.5" height="2.5" rx="0.4"/><rect x="17.5" y="17.5" width="2.5" height="2.5" rx="0.4"/></svg>';
-  const yellowCardSvg = '<svg width="9" height="11" viewBox="0 0 16 20" aria-hidden="true"><rect x="2" y="1" width="12" height="18" rx="2" fill="#fbbf24" stroke="#101316" stroke-width="1.6"/></svg>';
-  const redCardSvg = '<svg width="9" height="11" viewBox="0 0 16 20" aria-hidden="true"><rect x="2" y="1" width="12" height="18" rx="2" fill="#e74c3c" stroke="#101316" stroke-width="1.6"/></svg>';
+  const assistBootSvg = '<svg width="10" height="10" viewBox="0 0 24 24" fill="#14171b" aria-hidden="true"><path d="M3 16.5V7.5h4.5l2.3 2.8 6.7 1.6c3 .7 4.5 2.2 4.5 4v.6H3z"/><rect x="4" y="17.5" width="2.5" height="2.5" rx="0.4"/><rect x="10.75" y="17.5" width="2.5" height="2.5" rx="0.4"/><rect x="17.5" y="17.5" width="2.5" height="2.5" rx="0.4"/></svg>';
+  const yellowCardSvg = '<svg width="8" height="10" viewBox="0 0 16 20" aria-hidden="true"><rect x="2" y="1" width="12" height="18" rx="2" fill="#facc15" stroke="#101316" stroke-width="1.8"/></svg>';
+  const redCardSvg = '<svg width="8" height="10" viewBox="0 0 16 20" aria-hidden="true"><rect x="2" y="1" width="12" height="18" rx="2" fill="#e74c3c" stroke="#101316" stroke-width="1.8"/></svg>';
   const momCrownSvg = '<svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="2,18 4,7 9,12 12,5 15,12 20,7 22,18"/></svg>';
-  const subOutSvg = '<svg width="8" height="8" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2v8M3 7l3 3 3-3" stroke="#e74c3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const subOutSvg = '<svg width="8" height="8" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2v8M3 7l3 3 3-3" stroke="#e74c3c" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
   const getRatInfo = (p, isSub, playedMins, goalsCount, assistsCount, unusedBench = false) => {
     if (unusedBench) {
@@ -9348,6 +9348,7 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
 
   const buildPitchNodesHtml = (club, starters, scorers, subOutMap, isHome) => {
     const placements = assignSlotCoords(club, starters, isHome);
+    const captainId = (club && club.roles && club.roles.captainId) ? club.roles.captainId : null;
     return placements.map(({ p, leftPct, topPct }) => {
       const goalsCount = scorers.filter(s => s && s.scorer && s.scorer.id === p.id).length;
       const assistsCount = scorers.filter(s => s && s.assister && s.assister.id === p.id).length;
@@ -9357,24 +9358,28 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
       const subOutMin = subOutMap.has(p.id) ? subOutMap.get(p.id) : null;
       const { rat, isMom, pillClass } = getRatInfo(p, false, 90, goalsCount, assistsCount, false);
       const shortName = String(p.name || '').split(' ').slice(-1)[0] || p.name;
+      const isCap = Boolean(captainId && p.id === captainId);
+      const capHtml = isCap ? '<span class="cd-node-cap" title="主将">C</span>' : '';
       const avatarHtml = typeof getPlayerAvatarHtml === 'function'
         ? getPlayerAvatarHtml(p, club, 'cd-pitch-avatar', 40)
         : '';
 
       const assistBadge = assistsCount > 0
-        ? `<span class="sbn-corner-bl sbn-event-pill" title="${assistsCount}アシスト">${assistBootSvg}${assistsCount > 1 ? `<span>${assistsCount}</span>` : ''}</span>`
+        ? `<span class="sbn-corner-bl sbn-event-group" title="${assistsCount}アシスト">${`<span class="sbn-icon-dot">${assistBootSvg}</span>`.repeat(assistsCount)}</span>`
         : '';
       const goalBadge = goalsCount > 0
-        ? `<span class="sbn-corner-br sbn-event-pill" title="${goalsCount}得点">${goalBallSvg}${goalsCount > 1 ? `<span>${goalsCount}</span>` : ''}</span>`
+        ? `<span class="sbn-corner-br sbn-event-group" title="${goalsCount}得点">${`<span class="sbn-icon-dot">${goalBallSvg}</span>`.repeat(goalsCount)}</span>`
         : '';
 
       let cardMidLeft = '';
       if (isSentOff || yellowCount > 0) {
-        cardMidLeft = `<span class="sbn-mid-left" title="${isSentOff ? (redMinute ? `${redMinute}分 退場` : '退場') : '警告'}">${yellowCount > 0 ? yellowCardSvg.repeat(Math.min(yellowCount, 2)) : ''}${isSentOff ? redCardSvg : ''}</span>`;
+        const yIcons = yellowCount > 0 ? `<span class="sbn-icon-dot">${yellowCardSvg}</span>`.repeat(Math.min(yellowCount, 2)) : '';
+        const rIcon = isSentOff ? `<span class="sbn-icon-dot">${redCardSvg}</span>` : '';
+        cardMidLeft = `<span class="sbn-mid-left sbn-event-group" title="${isSentOff ? (redMinute ? `${redMinute}分 退場` : '退場') : '警告'}">${yIcons}${rIcon}</span>`;
       }
 
       const subOutBadge = subOutMin !== null
-        ? `<span class="sbn-corner-tl mono" title="${subOutMin}分 交代">${subOutSvg}${subOutMin}'</span>`
+        ? `<span class="sbn-corner-tl" title="${subOutMin}分 交代"><span class="sbn-icon-dot is-subout-dot">${subOutSvg}</span></span>`
         : '';
 
       const momBadge = isMom ? `<span class="sbn-mom-mark" title="MAN OF THE MATCH">${momCrownSvg}</span>` : '';
@@ -9394,6 +9399,7 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
             ${goalBadge}
           </span>
           <span class="cd-node-label sbn-name-label">
+            ${capHtml}
             ${p.squadNumber ? `<span class="cd-node-num mono">${p.squadNumber}</span>` : ''}
             <span class="cd-node-name">${shortName}</span>
           </span>
@@ -9421,6 +9427,7 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
   };
 
   const buildSubsColHtml = (club, benchEntries, scorers, isHome) => {
+    const captainId = (club && club.roles && club.roles.captainId) ? club.roles.captainId : null;
     const rowsHtml = benchEntries.length > 0
       ? benchEntries.map(({ p, playedSub, inMinute }) => {
           const pos = p.assignedPos || p.pos || 'MF';
@@ -9431,15 +9438,17 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
           const isSentOff = playedSub && redByPlayerId.has(p.id);
           const { rat, isMom, pillClass } = getRatInfo(p, true, playedMins, goalsCount, assistsCount, !playedSub);
           const shortName = String(p.name || '').split(' ').slice(-1)[0] || p.name;
+          const isCap = Boolean(captainId && p.id === captainId);
+          const capHtml = isCap ? '<span class="cd-node-cap sbsr-cap" title="主将">C</span>' : '';
           const avatarHtml = typeof getPlayerAvatarHtml === 'function'
             ? getPlayerAvatarHtml(p, club, 'cd-pitch-avatar', 32)
             : '';
 
           let eventBadges = '';
-          if (yellowCount > 0) eventBadges += `<span class="sbsr-ev" title="警告">${yellowCardSvg.repeat(Math.min(yellowCount, 2))}</span>`;
-          if (isSentOff) eventBadges += `<span class="sbsr-ev" title="退場">${redCardSvg}</span>`;
-          if (assistsCount > 0) eventBadges += `<span class="sbsr-ev" title="${assistsCount}アシスト">${assistBootSvg}${assistsCount > 1 ? assistsCount : ''}</span>`;
-          if (goalsCount > 0) eventBadges += `<span class="sbsr-ev" title="${goalsCount}得点">${goalBallSvg}${goalsCount > 1 ? goalsCount : ''}</span>`;
+          if (yellowCount > 0) eventBadges += `<span class="sbsr-ev" title="警告">${`<span class="sbn-icon-dot is-sm">${yellowCardSvg}</span>`.repeat(Math.min(yellowCount, 2))}</span>`;
+          if (isSentOff) eventBadges += `<span class="sbsr-ev" title="退場"><span class="sbn-icon-dot is-sm">${redCardSvg}</span></span>`;
+          if (assistsCount > 0) eventBadges += `<span class="sbsr-ev" title="${assistsCount}アシスト">${`<span class="sbn-icon-dot is-sm">${assistBootSvg}</span>`.repeat(assistsCount)}</span>`;
+          if (goalsCount > 0) eventBadges += `<span class="sbsr-ev" title="${goalsCount}得点">${`<span class="sbn-icon-dot is-sm">${goalBallSvg}</span>`.repeat(goalsCount)}</span>`;
 
           const statusHtml = playedSub
             ? `<span class="sbsr-in mono">IN ${inMinute || 68}'</span>`
@@ -9450,6 +9459,7 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
               <span class="sbsr-avatar-circle">${avatarHtml}</span>
               <span class="sbsr-body">
                 <span class="sbsr-name-line">
+                  ${capHtml}
                   ${p.squadNumber ? `<span class="sbsr-num mono">${p.squadNumber}</span>` : ''}
                   <span class="sbsr-name">${shortName}</span>
                 </span>
