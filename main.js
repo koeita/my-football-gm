@@ -18186,7 +18186,7 @@ function renderIncomingOffers() {
             <div class="offer-player-meta">
               <div class="offer-player-name">
                 <span class="pos-inline pos-${escapeCommHtml(offer.playerPos)} mono" style="font-weight:800;">${offer.playerPos}</span>
-                <button type="button" class="player-name-link clickable-player-name" data-profile-id="${offer.playerId}" title="選手詳細プロフィール表示" style="font-weight: 700; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; background: none; border: none; padding: 0; color: #fff;">
+                <button type="button" class="player-name-link clickable-player-name" data-profile-id="${offer.playerId}" title="選手詳細プロフィール表示" style="font-weight: 700; font-size: 14px; text-decoration: none; cursor: pointer; background: none; border: none; padding: 0; color: #fff;">
                   #${offer.squadNumber} ${(target && (target.fullName || target.name)) || offer.playerName}
                 </button>
               </div>
@@ -18354,7 +18354,7 @@ function renderIncomingOffers() {
           <div class="offer-player-meta">
             <div class="offer-player-name">
               <span class="pos-inline pos-${escapeCommHtml(offer.playerPos)} mono" style="font-weight:800;">${offer.playerPos}</span>
-              <button type="button" class="player-name-link clickable-player-name" data-profile-id="${offer.playerId}" title="選手詳細プロフィール表示" style="font-weight: 700; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; background: none; border: none; padding: 0; color: #fff;">
+              <button type="button" class="player-name-link clickable-player-name" data-profile-id="${offer.playerId}" title="選手詳細プロフィール表示" style="font-weight: 700; font-size: 14px; text-decoration: none; cursor: pointer; background: none; border: none; padding: 0; color: #fff;">
                 #${offer.squadNumber} ${(target && (target.fullName || target.name)) || offer.playerName}
               </button>
             </div>
