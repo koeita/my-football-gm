@@ -3452,13 +3452,12 @@ tbody tr.row-injured:hover {
   color: var(--text-main);
   cursor: pointer;
   text-align: left;
-  border-bottom: 1px dotted rgba(240, 242, 245, 0.35);
-  transition: color 0.12s ease, border-color 0.12s ease;
+  border-bottom: none;
+  transition: color 0.12s ease;
 }
 
 .player-name-link:hover {
   color: var(--accent-green);
-  border-bottom-color: var(--accent-green);
 }
 
 .pitch-node-name-btn {
@@ -3476,13 +3475,12 @@ tbody tr.row-injured:hover {
   max-width: 118px;
   text-align: center;
   cursor: pointer;
-  border-bottom: 1px dotted rgba(255, 255, 255, 0.35);
-  transition: color 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+  border-bottom: none;
+  transition: color 0.12s ease, background-color 0.12s ease;
 }
 
 .pitch-node-name-btn:hover {
   color: var(--accent-green);
-  border-bottom-color: var(--accent-green);
   background-color: rgba(46, 204, 113, 0.12);
   border-radius: 2px;
 }
@@ -8984,12 +8982,12 @@ body.is-tactical-dragging .bench-sub-item * {
   max-width: 100%;
   overflow: hidden;
   padding: 0 0 1px 0;
-  border-bottom: 1px dotted rgba(255, 255, 255, 0.35);
+  border-bottom: none;
   text-decoration: none;
 }
 
 .pitch-node-name-btn.clickable-player-name:hover {
-  border-bottom-color: var(--accent-green);
+  color: var(--accent-green);
 }
 
 .pitch-node-num {
