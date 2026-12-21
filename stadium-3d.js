@@ -1292,6 +1292,35 @@ const Stadium3DViewer = (() => {
     };
   }
 
+  let cachedCrowdHeadFaceTexture = null;
+  function ensureCrowdHeadFaceTexture(THREE) {
+    if (cachedCrowdHeadFaceTexture) return cachedCrowdHeadFaceTexture;
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    // 白ベース（InstancedMesh の instanceColor 肌色をそのまま乗算反映）
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 64, 64);
+    // Three.js SphereGeometry: u=0.25 (x=16px) が +Z 正面
+    ctx.fillStyle = '#241c18';
+    ctx.fillRect(12, 31, 2.6, 3.2);
+    ctx.fillRect(18, 31, 2.6, 3.2);
+    // 控えめな口元
+    ctx.fillStyle = 'rgba(72, 40, 32, 0.72)';
+    ctx.fillRect(14.5, 37.5, 3.6, 1.4);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    if ('encoding' in tex && THREE.sRGBEncoding !== undefined) {
+      tex.encoding = THREE.sRGBEncoding;
+    }
+    tex.needsUpdate = true;
+    cachedCrowdHeadFaceTexture = tex;
+    return tex;
+  }
+
   function addCrowdMeeplesForZone(THREE, parentGroup, zoneId, slots, primaryColor, secondaryColor) {
     if (!slots || slots.length === 0 || typeof THREE.InstancedMesh !== 'function') return;
 
@@ -1307,35 +1336,49 @@ const Stadium3DViewer = (() => {
     const isMatchCrowd = zoneId.startsWith('match_');
     const scale = isMatchCrowd ? 0.72 : (isVip ? 1.12 : 1.0);
     const isCompact = isCompactViewport();
-    // 人のコマ（ポーン型）：胴体（テーパード円柱）＋頭部（球）— モバイルは頂点分割を軽量化
-    const bodyGeo = new THREE.CylinderGeometry(0.105 * scale, 0.165 * scale, 0.34 * scale, isCompact ? 6 : 8);
+    // 観客：肩付き上半身（横長テーパード胴体）＋簡易顔テクスチャ付き頭部＋髪キャップ
+    const bodyGeo = new THREE.CylinderGeometry(0.138 * scale, 0.114 * scale, 0.34 * scale, isCompact ? 6 : 8);
+    bodyGeo.scale(1.20, 1.0, 0.68);
     bodyGeo.translate(0, 0.17 * scale, 0);
     const headGeo = new THREE.SphereGeometry(0.100 * scale, isCompact ? 6 : 8, isCompact ? 4 : 6);
     headGeo.translate(0, 0.41 * scale, 0);
+    const hairGeo = new THREE.SphereGeometry(0.106 * scale, isCompact ? 6 : 8, isCompact ? 4 : 5, 0, Math.PI * 2, 0, Math.PI * 0.56);
+    hairGeo.translate(0, 0.416 * scale, 0);
 
     const bodyMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      roughness: 0.52,
-      metalness: isVip ? 0.18 : 0.06
+      roughness: 0.62,
+      metalness: isVip ? 0.16 : 0.04
     });
+    const crowdFaceTex = ensureCrowdHeadFaceTexture(THREE);
     const headMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      roughness: 0.62,
+      map: crowdFaceTex || null,
+      roughness: 0.64,
+      metalness: 0.03
+    });
+    const hairMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.74,
       metalness: 0.04
     });
 
     const bodyMesh = new THREE.InstancedMesh(bodyGeo, bodyMat, count);
     const headMesh = new THREE.InstancedMesh(headGeo, headMat, count);
+    const hairMesh = new THREE.InstancedMesh(hairGeo, hairMat, count);
     bodyMesh.castShadow = false;
     bodyMesh.receiveShadow = true;
     headMesh.castShadow = false;
     headMesh.receiveShadow = true;
+    hairMesh.castShadow = false;
+    hairMesh.receiveShadow = true;
 
     const dummy = new THREE.Object3D();
     const tmpColor = new THREE.Color();
     const skinTones = isMatchCrowd
-      ? [0xd8b294, 0xc99c7a, 0xb68662, 0xe4c4a8, 0x8d6346, 0x3d2e24, 0x221d1a]
+      ? [0xd8b294, 0xc99c7a, 0xb68662, 0xe4c4a8, 0x8d6346, 0x5c3e2b]
       : [0xf2d2b6, 0xe8be9b, 0xd4a37a, 0xf7dec6, 0xc9966f];
+    const hairTones = [0x1c1816, 0x2b211a, 0x453224, 0x6b4e34, 0xb28f5c, 0x737980, 0x141416];
     const casualColors = isMatchCrowd
       ? [0x2c3e50, 0x34495e, 0xd8dee9, 0x4b5563, 0x1e293b, 0x64748b, 0x7c2d12, 0x365314, 0x94a3b8]
       : [0xe2e8f0, 0x94a3b8, 0x475569, 0x334155, 0xcbd5e1];
@@ -1392,6 +1435,7 @@ const Stadium3DViewer = (() => {
       dummy.updateMatrix();
       bodyMesh.setMatrixAt(i, dummy.matrix);
       headMesh.setMatrixAt(i, dummy.matrix);
+      hairMesh.setMatrixAt(i, dummy.matrix);
 
       if (flagMesh && flagSlotMap.has(i)) {
         const fInfo = flagSlotMap.get(i);
@@ -1437,15 +1481,22 @@ const Stadium3DViewer = (() => {
         tmpColor.setHex(skinTones[Math.floor(rng() * skinTones.length)]);
         headMesh.setColorAt(i, tmpColor);
       }
+      if (typeof hairMesh.setColorAt === 'function') {
+        tmpColor.setHex(hairTones[Math.floor(rng() * hairTones.length)]);
+        hairMesh.setColorAt(i, tmpColor);
+      }
     }
 
     bodyMesh.instanceMatrix.needsUpdate = true;
     headMesh.instanceMatrix.needsUpdate = true;
+    hairMesh.instanceMatrix.needsUpdate = true;
     if (bodyMesh.instanceColor) bodyMesh.instanceColor.needsUpdate = true;
     if (headMesh.instanceColor) headMesh.instanceColor.needsUpdate = true;
+    if (hairMesh.instanceColor) hairMesh.instanceColor.needsUpdate = true;
 
     parentGroup.add(bodyMesh);
     parentGroup.add(headMesh);
+    parentGroup.add(hairMesh);
 
     if (flagMesh) {
       flagMesh.instanceMatrix.needsUpdate = true;
@@ -1458,7 +1509,7 @@ const Stadium3DViewer = (() => {
     if (!seatZoneRegistry[zoneId]) {
       seatZoneRegistry[zoneId] = { fillMats: [], edgeMats: [], meshes: [], crowdMeshes: [], flagMeshes: [], totalSlots: 0, visibleSlots: 0 };
     }
-    seatZoneRegistry[zoneId].crowdMeshes.push(bodyMesh, headMesh);
+    seatZoneRegistry[zoneId].crowdMeshes.push(bodyMesh, headMesh, hairMesh);
     if (flagMesh) {
       if (!seatZoneRegistry[zoneId].flagMeshes) seatZoneRegistry[zoneId].flagMeshes = [];
       seatZoneRegistry[zoneId].flagMeshes.push(flagMesh);
