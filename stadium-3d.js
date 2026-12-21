@@ -780,6 +780,62 @@ const Stadium3DViewer = (() => {
     return { fieldBody, fieldShorts, fieldSleeve, fieldSocks, gkBody, gkShorts, gkSleeve, gkSocks, gkGlove, fieldHex, gkHex };
   }
 
+  let cachedPlayerFaceTexture = null;
+  function ensurePlayerFaceTexture(THREE) {
+    if (cachedPlayerFaceTexture) return cachedPlayerFaceTexture;
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 96;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.clearRect(0, 0, 96, 64);
+
+    // 眉（凛々しいスポーツゲーム調）
+    ctx.fillStyle = 'rgba(26, 20, 16, 0.88)';
+    ctx.fillRect(22, 16, 17, 4);
+    ctx.fillRect(57, 16, 17, 4);
+
+    // 目（白目ベースは控えめにし、くっきり黒目＋小さな光）
+    ctx.fillStyle = '#141418';
+    ctx.beginPath();
+    ctx.ellipse(31, 29, 6.2, 7.6, 0, 0, Math.PI * 2);
+    ctx.ellipse(65, 29, 6.2, 7.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.beginPath();
+    ctx.arc(33.2, 26.2, 2.2, 0, Math.PI * 2);
+    ctx.arc(67.2, 26.2, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ごく薄い頬
+    ctx.fillStyle = 'rgba(224, 128, 114, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(19, 39, 6, 3.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(77, 39, 6, 3.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // さりげない鼻影と口元
+    ctx.fillStyle = 'rgba(72, 42, 28, 0.26)';
+    ctx.beginPath();
+    ctx.arc(48, 39, 2.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(72, 36, 28, 0.78)';
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(48, 44, 7.5, Math.PI * 0.16, Math.PI * 0.84, false);
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(canvas);
+    if ('encoding' in tex && THREE.sRGBEncoding !== undefined) {
+      tex.encoding = THREE.sRGBEncoding;
+    }
+    tex.needsUpdate = true;
+    cachedPlayerFaceTexture = tex;
+    return tex;
+  }
+
   function createMiniPlayerRigParts(THREE) {
     const torsoGeo = new THREE.CylinderGeometry(0.068, 0.056, 0.148, 10);
     const shortsGeo = new THREE.CylinderGeometry(0.058, 0.062, 0.056, 10);
@@ -796,7 +852,22 @@ const Stadium3DViewer = (() => {
     const gloveGeo = new THREE.BoxGeometry(0.030, 0.032, 0.036);
     gloveGeo.translate(0, -0.126, 0.004);
     const headGeo = new THREE.SphereGeometry(0.062, 10, 8);
+    // 顔デカール球面パッチ（Three.js SphereGeometry は phi=PI/2 が +Z 正面）
+    const faceGeo = new THREE.SphereGeometry(0.0638, 10, 6, Math.PI * 0.24, Math.PI * 0.52, Math.PI * 0.34, Math.PI * 0.40);
+    const faceTex = ensurePlayerFaceTexture(THREE);
+    const faceMat = faceTex
+      ? new THREE.MeshBasicMaterial({ map: faceTex, transparent: true, depthWrite: false, alphaTest: 0.04 })
+      : null;
     const hairGeo = new THREE.SphereGeometry(0.064, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.56);
+    const hairTopSpikeGeo = new THREE.BoxGeometry(0.056, 0.028, 0.062);
+    hairTopSpikeGeo.translate(0, 0.058, 0.012);
+    hairTopSpikeGeo.rotateX(-0.22);
+    const hairFringeGeo = new THREE.BoxGeometry(0.088, 0.022, 0.034);
+    hairFringeGeo.translate(0.008, 0.038, 0.044);
+    hairFringeGeo.rotateZ(-0.14);
+    const hairBackGeo = new THREE.SphereGeometry(0.056, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.72);
+    hairBackGeo.scale(1.04, 1.06, 0.85);
+    hairBackGeo.translate(0, -0.012, -0.026);
     const armbandGeo = new THREE.CylinderGeometry(0.0235, 0.0225, 0.018, 8);
     armbandGeo.translate(0, -0.032, 0);
     const backNumGeo = new THREE.PlaneGeometry(0.112, 0.098);
@@ -809,7 +880,8 @@ const Stadium3DViewer = (() => {
     const armbandMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55, metalness: 0.08 });
     return {
       torsoGeo, shortsGeo, thighGeo, shinGeo, bootGeo, sleeveGeo, foreArmGeo, gloveGeo,
-      headGeo, hairGeo, armbandGeo, backNumGeo, ringGeo, contactTex, contactGeo, bootMat, armbandMat
+      headGeo, faceGeo, faceMat, hairGeo, hairTopSpikeGeo, hairFringeGeo, hairBackGeo,
+      armbandGeo, backNumGeo, ringGeo, contactTex, contactGeo, bootMat, armbandMat
     };
   }
 
@@ -908,10 +980,39 @@ const Stadium3DViewer = (() => {
     head.castShadow = true;
     rig.add(head);
 
-    const hair = new THREE.Mesh(parts.hairGeo, initHairMat);
-    hair.position.y = 0.368;
-    hair.visible = !opts.isBald;
-    rig.add(hair);
+    if (parts.faceGeo && parts.faceMat) {
+      const faceMesh = new THREE.Mesh(parts.faceGeo, parts.faceMat);
+      faceMesh.position.y = 0.366;
+      rig.add(faceMesh);
+    }
+
+    const hairGroup = new THREE.Group();
+    hairGroup.position.y = 0.368;
+    const hairCap = new THREE.Mesh(parts.hairGeo, initHairMat);
+    hairGroup.add(hairCap);
+    const styleIdx = Math.abs(Number(opts.hairStyle || 0)) % 4;
+    let hairExtra = null;
+    if (styleIdx === 1 && parts.hairTopSpikeGeo) {
+      hairExtra = new THREE.Mesh(parts.hairTopSpikeGeo, initHairMat);
+      hairGroup.add(hairExtra);
+    } else if (styleIdx === 2 && parts.hairFringeGeo) {
+      hairExtra = new THREE.Mesh(parts.hairFringeGeo, initHairMat);
+      hairGroup.add(hairExtra);
+    } else if (styleIdx === 3 && parts.hairBackGeo) {
+      hairExtra = new THREE.Mesh(parts.hairBackGeo, initHairMat);
+      hairGroup.add(hairExtra);
+    }
+    hairGroup.visible = !opts.isBald;
+    rig.add(hairGroup);
+    const hair = {
+      get visible() { return hairGroup.visible; },
+      set visible(v) { hairGroup.visible = v; },
+      get material() { return hairCap.material; },
+      set material(m) {
+        hairCap.material = m;
+        if (hairExtra) hairExtra.material = m;
+      }
+    };
 
     let ring = null;
     let ringMat = null;
@@ -2194,6 +2295,7 @@ const Stadium3DViewer = (() => {
           isGk,
           skinMat: initSkinMat,
           hairMat: initHairMat,
+          hairStyle: (i + (side === 'away' ? 2 : 0)) % 4,
           isBald: false,
           backNumTex: initNumTex,
           includeRing: true,
@@ -5218,6 +5320,7 @@ const Stadium3DViewer = (() => {
         isCaptain,
         skinMat: getSkinMat(pData && pData.skinColor),
         hairMat: getHairMat(pData && pData.hairColor),
+        hairStyle: idx % 4,
         isBald: Boolean(pData && pData.isBald),
         includeRing: false,
         includeContactShadow: true,
