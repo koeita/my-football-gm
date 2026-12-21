@@ -8126,7 +8126,7 @@ function formatColoredPosListHtml(posList, isSub = false) {
   return posList.map(pos => {
     const safePos = escapeCommHtml(pos);
     return `<span class="pos-inline pos-${safePos}${isSub ? ' is-subpos' : ''}">${safePos}</span>`;
-  }).join(' ');
+  }).join('');
 }
 
 function getClubAccentColor(clubOrId, fallback = '#2ecc71') {

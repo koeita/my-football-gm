@@ -43066,7 +43066,23 @@ body:not(.main-menu-active) .tab-view {
   column-gap: 10px;
   row-gap: 4px;
 }
+#player-profile-modal .profile-pos-pill,
+#negotiation-modal .profile-pos-pill,
+#incoming-offer-modal .profile-pos-pill {
+  column-gap: 4px;
+}
+.profile-meta-mainpos,
+.profile-meta-subpos {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 #player-profile-modal .profile-meta-subpos {
+  margin-left: 0;
+}
+#player-profile-modal .profile-meta-foot,
+#negotiation-modal .profile-meta-foot,
+#incoming-offer-modal .profile-meta-foot {
   margin-left: 6px;
 }
 #player-profile-modal .profile-traits-wrap {
