@@ -1041,7 +1041,7 @@ function getSavedGameSummary(slotId = null) {
       weekLabel,
       funds,
       savedAt,
-      summaryText: `Slot ${id} · ${clubName} (${divisionLabel}) ・ ${season}年目 ・ ${weekLabel}`,
+      summaryText: `Slot ${id}　${clubName} (${divisionLabel})　${season}年目　${weekLabel}`,
       parsed
     };
   } catch (e) {
@@ -2053,7 +2053,7 @@ function renderSaveSlotsList(mode = _saveSlotsModalMode) {
           <span class="save-slot-time mono">${fmtTime(summary.savedAt)}</span>
         </div>
         <div class="save-slot-meta mono">
-          <span>${summary.season}年目 · ${esc(summary.weekLabel)}</span>
+          <span>${summary.season}年目　${esc(summary.weekLabel)}</span>
           <span>GM ${esc(summary.gmName)}</span>
           <span>資金 ${esc(fundsText)}</span>
         </div>
@@ -2327,7 +2327,7 @@ function openRecordsModal() {
     ? timelineList.slice(0, 12).map(t => {
         const titleText = Array.isArray(t.titles) && t.titles.length > 0 ? ` / ${t.titles.join('・')}` : '';
         const fundsText = typeof t.funds === 'number' ? ` / 資産 ${formatMoney(t.funds)}` : '';
-        return `<div class="records-scorer-item mono"><span>S${t.season} (${t.yearStr || ''}) ${t.clubName || ''} · ${t.division || 'ENG-D1'} ${t.rank}位${titleText}${fundsText}</span><strong class="${t.achieved ? 'accent-green' : 'accent-gold'}">${t.pts || 0}pt (${t.outcomeLabel || (t.achieved ? '目標達成' : '終了')})</strong></div>`;
+        return `<div class="records-scorer-item mono"><span>S${t.season} (${t.yearStr || ''}) ${t.clubName || ''}　${t.division || 'ENG-D1'} ${t.rank}位${titleText}${fundsText}</span><strong class="${t.achieved ? 'accent-green' : 'accent-gold'}">${t.pts || 0}pt (${t.outcomeLabel || (t.achieved ? '目標達成' : '終了')})</strong></div>`;
       }).join('')
     : '<div class="records-empty mono">シーズン終了ごとにキャリア・クラブ年表が刻まれます</div>';
 
@@ -2500,9 +2500,7 @@ function openSettingsModal() {
           </div>
           <div class="settings-mh-meta-row mono">
             <span class="settings-mh-league">${esc(leagueLabel)}</span>
-            <span class="settings-mh-meta-sep">·</span>
             <span class="settings-mh-fin ${finColorCls}">${esc(finText)}</span>
-            <span class="settings-mh-meta-sep">·</span>
             <span class="settings-mh-target">${esc(targetRank)}</span>
           </div>
         </div>
