@@ -42794,3 +42794,51 @@ body:not(.main-menu-active) .tab-view {
     top: calc(var(--header-total-h) + 84px) !important;
   }
 }
+
+/* ヘッダー設定ボタン：すりガラスになじむフラット・アイコンデザイン */
+.header-utility-actions #btn-header-settings {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 9px !important;
+  color: #cbd5e1 !important;
+  box-shadow: none !important;
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease !important;
+}
+.header-utility-actions #btn-header-settings:hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #e2e8f0 !important;
+}
+.header-utility-actions #btn-header-settings:active {
+  background: rgba(255, 255, 255, 0.16) !important;
+  transform: scale(0.94) !important;
+}
+.header-utility-actions #btn-header-settings .header-settings-icon {
+  stroke: #cbd5e1 !important;
+  stroke-width: 1.85 !important;
+  transition: stroke 0.16s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+.header-utility-actions #btn-header-settings:hover .header-settings-icon {
+  stroke: #e2e8f0 !important;
+  transform: rotate(45deg) !important;
+}
+@media (max-width: 768px) {
+  .header-utility-actions #btn-header-settings {
+    width: 30px !important;
+    height: 30px !important;
+    min-width: 30px !important;
+    min-height: 30px !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 50% !important;
+  }
+  .header-utility-actions #btn-header-settings:active {
+    background: rgba(255, 255, 255, 0.10) !important;
+  }
+  .header-utility-actions #btn-header-settings .header-settings-icon {
+    width: 19px !important;
+    height: 19px !important;
+    stroke: #cbd5e1 !important;
+  }
+}
