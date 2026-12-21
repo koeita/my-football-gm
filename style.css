@@ -42785,24 +42785,54 @@ body:not(.main-menu-active) .tab-view {
     overflow-x: clip !important;
   }
   body:not(.main-menu-active) #team-subview-schedule {
-    padding-top: calc(var(--header-total-h) + 56px) !important;
+    padding-top: calc(var(--header-total-h) + 126px) !important;
+  }
+  body:not(.main-menu-active) #team-subview-schedule .team-schedule-panel {
+    border-top: none !important;
+    border-radius: 0 0 12px 12px !important;
   }
   body:not(.main-menu-active) #team-subview-schedule .schedule-view-controls {
+    position: fixed !important;
     top: calc(var(--header-total-h) + 56px) !important;
+    left: 10px !important;
+    right: 10px !important;
+    width: auto !important;
+    z-index: 840 !important;
     height: 44px !important;
     min-height: 44px !important;
+    max-height: 44px !important;
     flex-wrap: nowrap !important;
     padding: 0 10px !important;
     gap: 6px !important;
-    background: rgba(18, 22, 27, 0.92) !important;
-    backdrop-filter: blur(12px) !important;
-    -webkit-backdrop-filter: blur(12px) !important;
+    margin: 0 !important;
+    border-radius: 10px 10px 0 0 !important;
+    border: 1px solid rgba(255, 255, 255, 0.06) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    background: rgba(20, 25, 31, 0.78) !important;
+    backdrop-filter: blur(16px) saturate(135%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(135%) !important;
+    box-sizing: border-box !important;
   }
   body:not(.main-menu-active) #team-subview-schedule .calendar-weekdays-row {
+    position: fixed !important;
     top: calc(var(--header-total-h) + 100px) !important;
-    background: rgba(18, 22, 27, 0.92) !important;
-    backdrop-filter: blur(12px) !important;
-    -webkit-backdrop-filter: blur(12px) !important;
+    left: 10px !important;
+    right: 10px !important;
+    width: auto !important;
+    z-index: 839 !important;
+    height: 26px !important;
+    min-height: 26px !important;
+    max-height: 26px !important;
+    align-items: center !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-left: 1px solid rgba(255, 255, 255, 0.06) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    background: rgba(20, 25, 31, 0.78) !important;
+    backdrop-filter: blur(16px) saturate(135%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(135%) !important;
+    box-sizing: border-box !important;
   }
 }
 
@@ -42862,7 +42892,17 @@ body:not(.main-menu-active) .tab-view {
   background: transparent !important;
   background-color: transparent !important;
   border: none !important;
-  color: #94a3b8 !important;
+  color: #cbd5e1 !important;
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  font-size: 20px !important;
+  line-height: 1 !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   border-radius: 50% !important;
   box-shadow: none !important;
   transition: background-color 0.14s ease, color 0.14s ease, transform 0.1s ease !important;
