@@ -56,54 +56,138 @@ const Stadium3DViewer = (() => {
 
   function createMatchCrowdSeatTexture(THREE, homeHex, awayHex, attendanceRatio) {
     if (typeof document === 'undefined') return null;
+    const W = 512;
+    const H = 512;
     const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 256;
+    canvas.width = W;
+    canvas.height = H;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
-    // 暗い座席ベース
-    ctx.fillStyle = '#182028';
-    ctx.fillRect(0, 0, 256, 256);
+    // 明るいコンクリート＋座席の階段ベース
+    ctx.fillStyle = '#252f3a';
+    ctx.fillRect(0, 0, W, H);
 
-    const fillRate = Math.max(0.20, Math.min(0.96, typeof attendanceRatio === 'number' ? attendanceRatio : 0.88));
-    const palette = [
-      homeHex || '#2ecc71',
-      homeHex || '#2ecc71',
-      homeHex || '#2ecc71',
-      homeHex || '#2ecc71',
-      '#e5e7eb',
-      '#cbd5e1',
-      '#334155',
-      '#1e293b',
-      awayHex || '#e74c3c'
+    const fillRate = Math.max(0.24, Math.min(0.96, typeof attendanceRatio === 'number' ? attendanceRatio : 0.88));
+    const homeBase = homeHex || '#2ecc71';
+    const awayBase = awayHex || '#e74c3c';
+    const seatPalette = [homeBase, '#2a3744', '#334155'];
+    const clothPalette = [
+      homeBase, homeBase, homeBase, homeBase,
+      '#eef2f6', '#d8dee6', '#cbd5e1',
+      '#263140', '#1e293b', '#3d4a5c', '#5a6573',
+      '#c8b39a', '#8f7e6c',
+      awayBase
     ];
+    const hairPalette = ['#1f1a17', '#2f241d', '#4a3728', '#6b4f35', '#b5935f', '#787e85', '#151517'];
+    const skinPalette = ['#f0cfb3', '#e4bc9a', '#d3a27d', '#ba8662', '#8f6041'];
+
     let seed = 1337;
     const rnd = () => {
       seed = (seed * 16807) % 2147483647;
       return (seed - 1) / 2147483646;
     };
 
-    // 段ごとの座席列と密集する観客ドット（服＋頭）
-    for (let row = 0; row < 32; row++) {
-      const y = row * 8;
-      ctx.fillStyle = 'rgba(0,0,0,0.42)';
-      ctx.fillRect(0, y + 6, 256, 2);
-      for (let col = 0; col < 42; col++) {
-        if (rnd() > fillRate) continue; // 動員率に応じた自然な空席
-        const x = col * 6 + (row % 2) * 2;
-        const c = palette[Math.floor(rnd() * palette.length)];
-        ctx.fillStyle = c;
-        ctx.fillRect(x, y + 2, 5, 4);
-        ctx.fillStyle = rnd() < 0.72 ? '#e8c4a6' : '#c99b78';
-        ctx.fillRect(x + 1, y, 2, 2);
+    const rows = 32;
+    const rowH = H / rows; // 16px per terrace step
+    const cols = 48;
+    const cellW = W / cols; // ~10.67px
+    const isAisleCol = (col) => (col === 0 || col === 1 || col === 16 || col === 17 || col === 32 || col === 33);
+
+    for (let row = 0; row < rows; row++) {
+      const y = row * rowH;
+
+      // 段ごとのコンクリートステップ明暗（上のエッジが光り、足元に強い落ち影）
+      ctx.fillStyle = '#3f4a57';
+      ctx.fillRect(0, y, W, 2);
+      ctx.fillStyle = '#2a3440';
+      ctx.fillRect(0, y + 2, W, rowH - 5);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.56)';
+      ctx.fillRect(0, y + rowH - 3, W, 3);
+
+      // 奇数段に微妙な明度差を付けて遠くからも横の段差をくっきり見せる
+      if (row % 2 === 1) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+        ctx.fillRect(0, y, W, rowH - 3);
+      }
+
+      // 縦の階段通路（コンクリート＋安全ライン）
+      for (const aisleX of [0, 16 * cellW, 32 * cellW]) {
+        ctx.fillStyle = '#606b78';
+        ctx.fillRect(aisleX, y, cellW * 2, rowH);
+        ctx.fillStyle = '#7b8794';
+        ctx.fillRect(aisleX + 1, y + 1, cellW * 2 - 2, 2);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+        ctx.fillRect(aisleX, y + rowH - 3, cellW * 2, 3);
+        ctx.fillStyle = 'rgba(245, 196, 66, 0.65)';
+        ctx.fillRect(aisleX + 1, y + rowH - 5, cellW * 2 - 2, 1.5);
+      }
+
+      // 各座席と観客（肩のある上半身＋首＋頭＋髪）
+      for (let col = 0; col < cols; col++) {
+        if (isAisleCol(col)) continue;
+        const jitterX = (rnd() - 0.5) * 1.4;
+        const cx = col * cellW + cellW * 0.5 + jitterX;
+        const seatX = col * cellW + 1;
+
+        // プラスチック座席の背もたれ（空席でも座席列として綺麗に読める）
+        ctx.fillStyle = seatPalette[row % 5 === 0 ? 0 : (col % 7 === 0 ? 2 : 0)];
+        ctx.fillRect(seatX, y + 4, cellW - 2, 7);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.fillRect(seatX, y + 4, cellW - 2, 1.5);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+        ctx.fillRect(seatX, y + 10, cellW - 2, 2);
+
+        if (rnd() > fillRate) continue;
+
+        const isStanding = rnd() < 0.12;
+        const dy = isStanding ? -1.5 : 0;
+        const cloth = clothPalette[Math.floor(rnd() * clothPalette.length)];
+        const skin = skinPalette[Math.floor(rnd() * skinPalette.length)];
+        const hair = hairPalette[Math.floor(rnd() * hairPalette.length)];
+
+        // 肩の落ち影
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.30)';
+        ctx.fillRect(cx - 4.2, y + 10.5 + dy, 8.4, 2.5);
+
+        // 胴体・肩（丸みを帯びた台形風）
+        ctx.fillStyle = cloth;
+        ctx.beginPath();
+        ctx.roundRect
+          ? ctx.roundRect(cx - 4.0, y + 6.2 + dy, 8.0, 6.2, 2.0)
+          : ctx.rect(cx - 4.0, y + 6.2 + dy, 8.0, 6.2);
+        ctx.fill();
+        // 肩の上面ハイライト
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.fillRect(cx - 3.2, y + 6.4 + dy, 6.4, 1.3);
+
+        // 頭部（顔）
+        ctx.fillStyle = skin;
+        ctx.beginPath();
+        ctx.arc(cx, y + 4.3 + dy, 2.35, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 髪（上半分キャップ）
+        ctx.fillStyle = hair;
+        ctx.beginPath();
+        ctx.arc(cx, y + 3.9 + dy, 2.45, Math.PI * 1.05, Math.PI * -0.05, false);
+        ctx.fill();
+
+        // たまに掲げるマフラー／ミニフラッグ
+        if (rnd() < 0.04) {
+          ctx.fillStyle = rnd() < 0.7 ? homeBase : '#eef2f6';
+          ctx.fillRect(cx - 4.2, y + 1.5 + dy, 8.4, 1.7);
+        }
       }
     }
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(5, 5);
+    tex.repeat.set(4, 4);
+    if (typeof tex.anisotropy === 'number') {
+      tex.anisotropy = 4;
+    }
     if ('encoding' in tex && THREE.sRGBEncoding !== undefined) {
       tex.encoding = THREE.sRGBEncoding;
     }
@@ -696,6 +780,62 @@ const Stadium3DViewer = (() => {
     return { fieldBody, fieldShorts, fieldSleeve, fieldSocks, gkBody, gkShorts, gkSleeve, gkSocks, gkGlove, fieldHex, gkHex };
   }
 
+  let cachedPlayerFaceTexture = null;
+  function ensurePlayerFaceTexture(THREE) {
+    if (cachedPlayerFaceTexture) return cachedPlayerFaceTexture;
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 96;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.clearRect(0, 0, 96, 64);
+
+    // 眉（凛々しいスポーツゲーム調）
+    ctx.fillStyle = 'rgba(26, 20, 16, 0.88)';
+    ctx.fillRect(22, 16, 17, 4);
+    ctx.fillRect(57, 16, 17, 4);
+
+    // 目（白目ベースは控えめにし、くっきり黒目＋小さな光）
+    ctx.fillStyle = '#141418';
+    ctx.beginPath();
+    ctx.ellipse(31, 29, 6.2, 7.6, 0, 0, Math.PI * 2);
+    ctx.ellipse(65, 29, 6.2, 7.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.beginPath();
+    ctx.arc(33.2, 26.2, 2.2, 0, Math.PI * 2);
+    ctx.arc(67.2, 26.2, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ごく薄い頬
+    ctx.fillStyle = 'rgba(224, 128, 114, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(19, 39, 6, 3.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(77, 39, 6, 3.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // さりげない鼻影と口元
+    ctx.fillStyle = 'rgba(72, 42, 28, 0.26)';
+    ctx.beginPath();
+    ctx.arc(48, 39, 2.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(72, 36, 28, 0.78)';
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(48, 44, 7.5, Math.PI * 0.16, Math.PI * 0.84, false);
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(canvas);
+    if ('encoding' in tex && THREE.sRGBEncoding !== undefined) {
+      tex.encoding = THREE.sRGBEncoding;
+    }
+    tex.needsUpdate = true;
+    cachedPlayerFaceTexture = tex;
+    return tex;
+  }
+
   function createMiniPlayerRigParts(THREE) {
     const torsoGeo = new THREE.CylinderGeometry(0.068, 0.056, 0.148, 10);
     const shortsGeo = new THREE.CylinderGeometry(0.058, 0.062, 0.056, 10);
@@ -712,7 +852,22 @@ const Stadium3DViewer = (() => {
     const gloveGeo = new THREE.BoxGeometry(0.030, 0.032, 0.036);
     gloveGeo.translate(0, -0.126, 0.004);
     const headGeo = new THREE.SphereGeometry(0.062, 10, 8);
+    // 顔デカール球面パッチ（Three.js SphereGeometry は phi=PI/2 が +Z 正面）
+    const faceGeo = new THREE.SphereGeometry(0.0638, 10, 6, Math.PI * 0.24, Math.PI * 0.52, Math.PI * 0.34, Math.PI * 0.40);
+    const faceTex = ensurePlayerFaceTexture(THREE);
+    const faceMat = faceTex
+      ? new THREE.MeshBasicMaterial({ map: faceTex, transparent: true, depthWrite: false, alphaTest: 0.04 })
+      : null;
     const hairGeo = new THREE.SphereGeometry(0.064, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.56);
+    const hairTopSpikeGeo = new THREE.BoxGeometry(0.056, 0.028, 0.062);
+    hairTopSpikeGeo.translate(0, 0.058, 0.012);
+    hairTopSpikeGeo.rotateX(-0.22);
+    const hairFringeGeo = new THREE.BoxGeometry(0.088, 0.022, 0.034);
+    hairFringeGeo.translate(0.008, 0.038, 0.044);
+    hairFringeGeo.rotateZ(-0.14);
+    const hairBackGeo = new THREE.SphereGeometry(0.056, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.72);
+    hairBackGeo.scale(1.04, 1.06, 0.85);
+    hairBackGeo.translate(0, -0.012, -0.026);
     const armbandGeo = new THREE.CylinderGeometry(0.0235, 0.0225, 0.018, 8);
     armbandGeo.translate(0, -0.032, 0);
     const backNumGeo = new THREE.PlaneGeometry(0.112, 0.098);
@@ -725,7 +880,8 @@ const Stadium3DViewer = (() => {
     const armbandMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55, metalness: 0.08 });
     return {
       torsoGeo, shortsGeo, thighGeo, shinGeo, bootGeo, sleeveGeo, foreArmGeo, gloveGeo,
-      headGeo, hairGeo, armbandGeo, backNumGeo, ringGeo, contactTex, contactGeo, bootMat, armbandMat
+      headGeo, faceGeo, faceMat, hairGeo, hairTopSpikeGeo, hairFringeGeo, hairBackGeo,
+      armbandGeo, backNumGeo, ringGeo, contactTex, contactGeo, bootMat, armbandMat
     };
   }
 
@@ -824,10 +980,39 @@ const Stadium3DViewer = (() => {
     head.castShadow = true;
     rig.add(head);
 
-    const hair = new THREE.Mesh(parts.hairGeo, initHairMat);
-    hair.position.y = 0.368;
-    hair.visible = !opts.isBald;
-    rig.add(hair);
+    if (parts.faceGeo && parts.faceMat) {
+      const faceMesh = new THREE.Mesh(parts.faceGeo, parts.faceMat);
+      faceMesh.position.y = 0.366;
+      rig.add(faceMesh);
+    }
+
+    const hairGroup = new THREE.Group();
+    hairGroup.position.y = 0.368;
+    const hairCap = new THREE.Mesh(parts.hairGeo, initHairMat);
+    hairGroup.add(hairCap);
+    const styleIdx = Math.abs(Number(opts.hairStyle || 0)) % 4;
+    let hairExtra = null;
+    if (styleIdx === 1 && parts.hairTopSpikeGeo) {
+      hairExtra = new THREE.Mesh(parts.hairTopSpikeGeo, initHairMat);
+      hairGroup.add(hairExtra);
+    } else if (styleIdx === 2 && parts.hairFringeGeo) {
+      hairExtra = new THREE.Mesh(parts.hairFringeGeo, initHairMat);
+      hairGroup.add(hairExtra);
+    } else if (styleIdx === 3 && parts.hairBackGeo) {
+      hairExtra = new THREE.Mesh(parts.hairBackGeo, initHairMat);
+      hairGroup.add(hairExtra);
+    }
+    hairGroup.visible = !opts.isBald;
+    rig.add(hairGroup);
+    const hair = {
+      get visible() { return hairGroup.visible; },
+      set visible(v) { hairGroup.visible = v; },
+      get material() { return hairCap.material; },
+      set material(m) {
+        hairCap.material = m;
+        if (hairExtra) hairExtra.material = m;
+      }
+    };
 
     let ring = null;
     let ringMat = null;
@@ -952,20 +1137,20 @@ const Stadium3DViewer = (() => {
     if (activeSkyDome) lightingGroup.add(activeSkyDome);
 
     if (renderer) {
-      renderer.toneMappingExposure = isSeatMap ? 1.08 : (isMatch ? 0.94 : 0.99);
+      renderer.toneMappingExposure = isSeatMap ? 1.08 : (isMatch ? 1.04 : 0.99);
       renderer.shadowMap.needsUpdate = true;
     }
 
     const hemi = new THREE.HemisphereLight(
-      0x80a4cf,
-      0x0e141c,
-      isSeatMap ? 0.62 : (isMatch ? 0.42 : 0.48)
+      isMatch ? 0x9bb8db : 0x80a4cf,
+      isMatch ? 0x16202a : 0x0e141c,
+      isSeatMap ? 0.62 : (isMatch ? 0.46 : 0.48)
     );
     lightingGroup.add(hemi);
 
     const keyDir = new THREE.DirectionalLight(
-      0xfff0d4,
-      isSeatMap ? 1.22 : (isMatch ? 1.38 : 1.24)
+      isMatch ? 0xfff3dc : 0xfff0d4,
+      isSeatMap ? 1.22 : (isMatch ? 1.58 : 1.24)
     );
     keyDir.position.set(22, 34, 18);
     keyDir.castShadow = true;
@@ -986,7 +1171,7 @@ const Stadium3DViewer = (() => {
     if ('radius' in keyDir.shadow) keyDir.shadow.radius = isCompact ? 1.0 : 2.0;
     lightingGroup.add(keyDir);
 
-    const rimDir = new THREE.DirectionalLight(0x5b8fd6, isMatch ? 0.68 : 0.62);
+    const rimDir = new THREE.DirectionalLight(isMatch ? 0x6b9fe3 : 0x5b8fd6, isMatch ? 0.74 : 0.62);
     rimDir.position.set(-22, 18, -20);
     lightingGroup.add(rimDir);
 
@@ -1107,6 +1292,35 @@ const Stadium3DViewer = (() => {
     };
   }
 
+  let cachedCrowdHeadFaceTexture = null;
+  function ensureCrowdHeadFaceTexture(THREE) {
+    if (cachedCrowdHeadFaceTexture) return cachedCrowdHeadFaceTexture;
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    // 白ベース（InstancedMesh の instanceColor 肌色をそのまま乗算反映）
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 64, 64);
+    // Three.js SphereGeometry: u=0.25 (x=16px) が +Z 正面
+    ctx.fillStyle = '#241c18';
+    ctx.fillRect(12, 31, 2.6, 3.2);
+    ctx.fillRect(18, 31, 2.6, 3.2);
+    // 控えめな口元
+    ctx.fillStyle = 'rgba(72, 40, 32, 0.72)';
+    ctx.fillRect(14.5, 37.5, 3.6, 1.4);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    if ('encoding' in tex && THREE.sRGBEncoding !== undefined) {
+      tex.encoding = THREE.sRGBEncoding;
+    }
+    tex.needsUpdate = true;
+    cachedCrowdHeadFaceTexture = tex;
+    return tex;
+  }
+
   function addCrowdMeeplesForZone(THREE, parentGroup, zoneId, slots, primaryColor, secondaryColor) {
     if (!slots || slots.length === 0 || typeof THREE.InstancedMesh !== 'function') return;
 
@@ -1122,35 +1336,49 @@ const Stadium3DViewer = (() => {
     const isMatchCrowd = zoneId.startsWith('match_');
     const scale = isMatchCrowd ? 0.72 : (isVip ? 1.12 : 1.0);
     const isCompact = isCompactViewport();
-    // 人のコマ（ポーン型）：胴体（テーパード円柱）＋頭部（球）— モバイルは頂点分割を軽量化
-    const bodyGeo = new THREE.CylinderGeometry(0.105 * scale, 0.165 * scale, 0.34 * scale, isCompact ? 6 : 8);
+    // 観客：肩付き上半身（横長テーパード胴体）＋簡易顔テクスチャ付き頭部＋髪キャップ
+    const bodyGeo = new THREE.CylinderGeometry(0.138 * scale, 0.114 * scale, 0.34 * scale, isCompact ? 6 : 8);
+    bodyGeo.scale(1.20, 1.0, 0.68);
     bodyGeo.translate(0, 0.17 * scale, 0);
     const headGeo = new THREE.SphereGeometry(0.100 * scale, isCompact ? 6 : 8, isCompact ? 4 : 6);
     headGeo.translate(0, 0.41 * scale, 0);
+    const hairGeo = new THREE.SphereGeometry(0.106 * scale, isCompact ? 6 : 8, isCompact ? 4 : 5, 0, Math.PI * 2, 0, Math.PI * 0.56);
+    hairGeo.translate(0, 0.416 * scale, 0);
 
     const bodyMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      roughness: 0.52,
-      metalness: isVip ? 0.18 : 0.06
+      roughness: 0.62,
+      metalness: isVip ? 0.16 : 0.04
     });
+    const crowdFaceTex = ensureCrowdHeadFaceTexture(THREE);
     const headMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      roughness: 0.62,
+      map: crowdFaceTex || null,
+      roughness: 0.64,
+      metalness: 0.03
+    });
+    const hairMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.74,
       metalness: 0.04
     });
 
     const bodyMesh = new THREE.InstancedMesh(bodyGeo, bodyMat, count);
     const headMesh = new THREE.InstancedMesh(headGeo, headMat, count);
+    const hairMesh = new THREE.InstancedMesh(hairGeo, hairMat, count);
     bodyMesh.castShadow = false;
     bodyMesh.receiveShadow = true;
     headMesh.castShadow = false;
     headMesh.receiveShadow = true;
+    hairMesh.castShadow = false;
+    hairMesh.receiveShadow = true;
 
     const dummy = new THREE.Object3D();
     const tmpColor = new THREE.Color();
     const skinTones = isMatchCrowd
-      ? [0xd8b294, 0xc99c7a, 0xb68662, 0xe4c4a8, 0x8d6346, 0x3d2e24, 0x221d1a]
+      ? [0xd8b294, 0xc99c7a, 0xb68662, 0xe4c4a8, 0x8d6346, 0x5c3e2b]
       : [0xf2d2b6, 0xe8be9b, 0xd4a37a, 0xf7dec6, 0xc9966f];
+    const hairTones = [0x1c1816, 0x2b211a, 0x453224, 0x6b4e34, 0xb28f5c, 0x737980, 0x141416];
     const casualColors = isMatchCrowd
       ? [0x2c3e50, 0x34495e, 0xd8dee9, 0x4b5563, 0x1e293b, 0x64748b, 0x7c2d12, 0x365314, 0x94a3b8]
       : [0xe2e8f0, 0x94a3b8, 0x475569, 0x334155, 0xcbd5e1];
@@ -1207,6 +1435,7 @@ const Stadium3DViewer = (() => {
       dummy.updateMatrix();
       bodyMesh.setMatrixAt(i, dummy.matrix);
       headMesh.setMatrixAt(i, dummy.matrix);
+      hairMesh.setMatrixAt(i, dummy.matrix);
 
       if (flagMesh && flagSlotMap.has(i)) {
         const fInfo = flagSlotMap.get(i);
@@ -1252,15 +1481,22 @@ const Stadium3DViewer = (() => {
         tmpColor.setHex(skinTones[Math.floor(rng() * skinTones.length)]);
         headMesh.setColorAt(i, tmpColor);
       }
+      if (typeof hairMesh.setColorAt === 'function') {
+        tmpColor.setHex(hairTones[Math.floor(rng() * hairTones.length)]);
+        hairMesh.setColorAt(i, tmpColor);
+      }
     }
 
     bodyMesh.instanceMatrix.needsUpdate = true;
     headMesh.instanceMatrix.needsUpdate = true;
+    hairMesh.instanceMatrix.needsUpdate = true;
     if (bodyMesh.instanceColor) bodyMesh.instanceColor.needsUpdate = true;
     if (headMesh.instanceColor) headMesh.instanceColor.needsUpdate = true;
+    if (hairMesh.instanceColor) hairMesh.instanceColor.needsUpdate = true;
 
     parentGroup.add(bodyMesh);
     parentGroup.add(headMesh);
+    parentGroup.add(hairMesh);
 
     if (flagMesh) {
       flagMesh.instanceMatrix.needsUpdate = true;
@@ -1273,7 +1509,7 @@ const Stadium3DViewer = (() => {
     if (!seatZoneRegistry[zoneId]) {
       seatZoneRegistry[zoneId] = { fillMats: [], edgeMats: [], meshes: [], crowdMeshes: [], flagMeshes: [], totalSlots: 0, visibleSlots: 0 };
     }
-    seatZoneRegistry[zoneId].crowdMeshes.push(bodyMesh, headMesh);
+    seatZoneRegistry[zoneId].crowdMeshes.push(bodyMesh, headMesh, hairMesh);
     if (flagMesh) {
       if (!seatZoneRegistry[zoneId].flagMeshes) seatZoneRegistry[zoneId].flagMeshes = [];
       seatZoneRegistry[zoneId].flagMeshes.push(flagMesh);
@@ -1714,8 +1950,8 @@ const Stadium3DViewer = (() => {
             if ((isMatchMode || isTrophyLift) && matchCrowdTex) {
               clonedMat.map = matchCrowdTex;
               clonedMat.color.setHex(0xffffff);
-              if (typeof clonedMat.roughness === 'number') clonedMat.roughness = 0.88;
-              if (typeof clonedMat.envMapIntensity === 'number') clonedMat.envMapIntensity = 0.35;
+              if (typeof clonedMat.roughness === 'number') clonedMat.roughness = 0.82;
+              if (typeof clonedMat.envMapIntensity === 'number') clonedMat.envMapIntensity = 0.42;
               clonedMat.needsUpdate = true;
             } else {
               clonedMat.color.copy(seatTintColor);
@@ -2110,6 +2346,7 @@ const Stadium3DViewer = (() => {
           isGk,
           skinMat: initSkinMat,
           hairMat: initHairMat,
+          hairStyle: (i + (side === 'away' ? 2 : 0)) % 4,
           isBald: false,
           backNumTex: initNumTex,
           includeRing: true,
@@ -4077,9 +4314,12 @@ const Stadium3DViewer = (() => {
       if (isZoomedIn) {
         const fxZoom = match3d.scriptActive ? match3d.scriptFocusX : bx;
         const fzZoom = match3d.scriptActive ? match3d.scriptFocusZ : bz;
-        targetLookAtX = fxZoom * 0.62;
+        const zoomFactor = Math.max(0, Math.min(1, (b.baseRadius - targetRadius) / Math.max(1, b.baseRadius * 0.6)));
+        const panXRate = 0.76 + zoomFactor * 0.18;
+        const panZRate = 0.42 + zoomFactor * 0.16;
+        targetLookAtX = fxZoom * panXRate;
         targetLookAtY = b.y + 0.28;
-        targetLookAtZ = fzZoom * 0.34;
+        targetLookAtZ = fzZoom * panZRate;
       } else {
         targetLookAtX = 0;
         targetLookAtY = b.y + 0.24;
@@ -4128,25 +4368,25 @@ const Stadium3DViewer = (() => {
           }
         } else if (match3d.scriptActive && match3d.scriptCameraMode === 'box') {
           // ファイナルサード・ボックス内進入時：ゴール前の密集とシュートにグッと寄る
-          targetLookAtX = fx * 0.72;
+          targetLookAtX = fx * 0.88;
           targetLookAtY = b.y + 0.28;
-          targetLookAtZ = fz * 0.42;
-          targetTheta = fx >= 0 ? 0.08 : -0.08;
+          targetLookAtZ = fz * 0.50;
+          targetTheta = fx >= 0 ? 0.13 : -0.13;
           targetPhi = 1.00;
           targetRadius = Math.max(9.0, b.baseRadius * 0.74);
         } else if (match3d.scriptActive && match3d.scriptCameraMode === 'highlight') {
           // ハイライト再生時：ボール位置にしっかり追従する臨場感ある中距離カメラ
-          targetLookAtX = fx * 0.62;
+          targetLookAtX = fx * 0.76;
           targetLookAtY = b.y + 0.26;
-          targetLookAtZ = fz * 0.34;
+          targetLookAtZ = fz * 0.42;
           targetTheta = 0.0;
           targetPhi = 0.98;
           targetRadius = b.baseRadius * 0.82;
         } else {
           // 通常時間帯（アンビエント）：ボールを緩く追う広角カメラ
-          targetLookAtX = fx * 0.35;
+          targetLookAtX = fx * 0.48;
           targetLookAtY = b.y + 0.24;
-          targetLookAtZ = fz * 0.20;
+          targetLookAtZ = fz * 0.24;
           targetTheta = 0.0;
           targetPhi = 0.95;
           targetRadius = b.baseRadius * 0.96;
@@ -5134,6 +5374,7 @@ const Stadium3DViewer = (() => {
         isCaptain,
         skinMat: getSkinMat(pData && pData.skinColor),
         hairMat: getHairMat(pData && pData.hairColor),
+        hairStyle: idx % 4,
         isBald: Boolean(pData && pData.isBald),
         includeRing: false,
         includeContactShadow: true,
