@@ -3452,13 +3452,12 @@ tbody tr.row-injured:hover {
   color: var(--text-main);
   cursor: pointer;
   text-align: left;
-  border-bottom: 1px dotted rgba(240, 242, 245, 0.35);
-  transition: color 0.12s ease, border-color 0.12s ease;
+  border-bottom: none;
+  transition: color 0.12s ease;
 }
 
 .player-name-link:hover {
   color: var(--accent-green);
-  border-bottom-color: var(--accent-green);
 }
 
 .pitch-node-name-btn {
@@ -3476,13 +3475,12 @@ tbody tr.row-injured:hover {
   max-width: 118px;
   text-align: center;
   cursor: pointer;
-  border-bottom: 1px dotted rgba(255, 255, 255, 0.35);
-  transition: color 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+  border-bottom: none;
+  transition: color 0.12s ease, background-color 0.12s ease;
 }
 
 .pitch-node-name-btn:hover {
   color: var(--accent-green);
-  border-bottom-color: var(--accent-green);
   background-color: rgba(46, 204, 113, 0.12);
   border-radius: 2px;
 }
@@ -4556,15 +4554,12 @@ tbody tr.row-injured:hover {
   font: inherit;
   color: var(--text-main);
   text-align: left;
-  transition: color 0.12s ease, text-decoration-color 0.12s ease;
-  text-decoration: underline;
-  text-decoration-color: rgba(255, 255, 255, 0.2);
-  text-underline-offset: 3px;
+  transition: color 0.12s ease;
+  text-decoration: none;
 }
 
 .clickable-player-name:hover {
   color: var(--accent-green);
-  text-decoration-color: var(--accent-green);
 }
 
 /* ==========================================
@@ -8984,12 +8979,12 @@ body.is-tactical-dragging .bench-sub-item * {
   max-width: 100%;
   overflow: hidden;
   padding: 0 0 1px 0;
-  border-bottom: 1px dotted rgba(255, 255, 255, 0.35);
+  border-bottom: none;
   text-decoration: none;
 }
 
 .pitch-node-name-btn.clickable-player-name:hover {
-  border-bottom-color: var(--accent-green);
+  color: var(--accent-green);
 }
 
 .pitch-node-num {
@@ -15018,7 +15013,8 @@ button.hidden,
 .btn-view-full-schedule:hover {
   background: transparent !important;
   border: none !important;
-  text-decoration: underline;
+  text-decoration: none;
+  color: #4ade80;
 }
 
 .season-schedule-list {
@@ -18395,7 +18391,8 @@ body {
 }
 
 .office-overview-link:hover {
-  text-decoration: underline;
+  text-decoration: none;
+  color: #4ade80;
 }
 
 .office-mini-standings-wrap {
@@ -19012,7 +19009,7 @@ body {
 
 .skip-report-player-link:hover {
   color: #2ecc71;
-  text-decoration: underline;
+  text-decoration: none;
 }
 
 /* スキップ前 未設定確認モーダル */
@@ -23605,17 +23602,14 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   font-weight: 700;
   color: #2ecc71;
   text-align: right;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-color: rgba(46, 204, 113, 0.45);
+  text-decoration: none;
   cursor: pointer;
-  transition: color 0.14s ease, text-decoration-color 0.14s ease;
+  transition: color 0.14s ease;
 }
 
 .gm-consult-player-name-link:hover,
 .gm-consult-player-name-link:focus-visible {
   color: #4ade80;
-  text-decoration-color: #4ade80;
   outline: none;
 }
 
@@ -37399,8 +37393,7 @@ body::-webkit-scrollbar,
 
 .club-link-trigger:hover {
   color: var(--accent-green);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration: none;
 }
 
 .club-detail-modal-card {
@@ -42288,9 +42281,8 @@ input[type="range"]:not(.finance-range-slider)::-moz-range-thumb {
 [data-open-club-id]:hover,
 [data-open-club-name]:hover,
 [data-open-player-id]:hover {
-  text-decoration: underline;
-  text-decoration-color: rgba(46, 204, 113, 0.55);
-  text-underline-offset: 2px;
+  color: var(--accent-green);
+  text-decoration: none;
 }
 
 /* ヘッダーリレイアウト（エンブレム＆クラブ名強調・不要項目非表示・最小余白） */
