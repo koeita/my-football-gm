@@ -646,9 +646,9 @@
 /* 英数字は各要素本来のウェイトの Barlow Condensed に統一し、日本語は M PLUS Rounded 1c にフォールバックする */
 
 :root {
-  --bg-main: #111519;
-  --bg-panel: #171b20;
-  --bg-card: #1e2329;
+  --bg-main: #0d1014;
+  --bg-panel: #171b21;
+  --bg-card: #1d222a;
   --bg-surface: #22272e;
   --bg-modal: #171b20;
   --bg-surface-dark: #14181c;
@@ -42631,5 +42631,166 @@ input[type="range"]:not(.finance-range-slider)::-moz-range-thumb {
     color: var(--text-main) !important;
     white-space: nowrap !important;
     line-height: 1.1 !important;
+  }
+}
+
+/* ==========================================
+   3層背景レイヤー・すりガラス固定UI・サブタブ分離
+   ========================================== */
+
+/* 1. 最背面・内側（スクロールコンテンツ背景を一番暗く沈める） */
+html,
+body,
+body:not(.main-menu-active) .app-container,
+body:not(.main-menu-active) .tab-view {
+  background-color: #0d1014;
+}
+
+/* 2. カード類（内側よりワントーン明るく浮かせる） */
+.panel,
+.office-matchday-section,
+.gm-tasks-panel,
+.matchday-card-preview,
+.incoming-offer-card,
+.fixture-card {
+  background: #171b21;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.finance-hero-col,
+.finance-cf-cell,
+.settlement-hero-item,
+#settings-modal-overlay .settings-mh-item {
+  background: #1d222a;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* 3. 上部サブタブの分離＆すりガラス（スクロール貫通対応） */
+.roster-subnav-bar,
+.market-subnav-bar,
+.facilities-subnav-bar,
+.team-subnav-bar {
+  background: rgba(24, 29, 36, 0.78) !important;
+  background-color: rgba(24, 29, 36, 0.78) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: 8px !important;
+  padding: 3px !important;
+  gap: 3px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+}
+.roster-subtab-btn {
+  border-bottom: none !important;
+  border-radius: 6px !important;
+  color: #8a94a0 !important;
+}
+.roster-subtab-btn.active {
+  background: rgba(46, 204, 113, 0.16) !important;
+  color: #2ecc71 !important;
+  border-bottom: none !important;
+}
+
+/* 4. 固定ヘッダー＆ボトムナビ：半透明ダークスレート＋すりガラス */
+@media (min-width: 769px) {
+  .status-header {
+    background: rgba(24, 29, 36, 0.86);
+    background-color: rgba(24, 29, 36, 0.86);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  }
+}
+
+@media (max-width: 768px) {
+  body:not(.main-menu-active) .status-header {
+    background: rgba(24, 29, 36, 0.86) !important;
+    background-color: rgba(24, 29, 36, 0.86) !important;
+    backdrop-filter: blur(14px) !important;
+    -webkit-backdrop-filter: blur(14px) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;
+  }
+  body:not(.main-menu-active) .status-header::before {
+    background: transparent !important;
+  }
+  body:not(.main-menu-active) .tab-nav {
+    background: rgba(24, 29, 36, 0.86) !important;
+    background-color: rgba(24, 29, 36, 0.86) !important;
+    backdrop-filter: blur(14px) !important;
+    -webkit-backdrop-filter: blur(14px) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.09) !important;
+  }
+
+  /* スクロール領域をヘッダー／サブタブ／ボトムナビすべての裏側へ潜り込ませる */
+  body:not(.main-menu-active) .tab-view {
+    top: 0 !important;
+    bottom: 0 !important;
+    background: #0d1014 !important;
+    padding-top: calc(var(--header-total-h) + 8px) !important;
+    padding-bottom: calc(var(--tab-nav-total-h) + 20px) !important;
+  }
+  body:not(.main-menu-active) #view-team:not(.hidden),
+  body:not(.main-menu-active) #view-roster:not(.hidden),
+  body:not(.main-menu-active) #view-market:not(.hidden),
+  body:not(.main-menu-active) #view-facilities:not(.hidden) {
+    display: block !important;
+    overflow: hidden !important;
+    padding: 0 !important;
+    background: #0d1014 !important;
+  }
+  body:not(.main-menu-active) #view-team .team-subnav-bar,
+  body:not(.main-menu-active) #view-roster .roster-subnav-bar,
+  body:not(.main-menu-active) #view-market .market-subnav-bar,
+  body:not(.main-menu-active) #view-facilities .facilities-subnav-bar {
+    position: fixed !important;
+    top: calc(var(--header-total-h) + 8px) !important;
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    z-index: 850 !important;
+    background: rgba(24, 29, 36, 0.78) !important;
+    background-color: rgba(24, 29, 36, 0.78) !important;
+    backdrop-filter: blur(14px) !important;
+    -webkit-backdrop-filter: blur(14px) !important;
+    border: 1px solid rgba(255, 255, 255, 0.09) !important;
+    border-radius: 8px !important;
+    padding: 3px !important;
+  }
+  body:not(.main-menu-active) #facility-feedback-banner {
+    position: fixed !important;
+    top: calc(var(--header-total-h) + 54px) !important;
+    left: 10px !important;
+    right: 10px !important;
+    z-index: 840 !important;
+    margin: 0 !important;
+  }
+  body:not(.main-menu-active) .team-subview,
+  body:not(.main-menu-active) .roster-subview,
+  body:not(.main-menu-active) .market-subview,
+  body:not(.main-menu-active) .facilities-subview {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    padding: calc(var(--header-total-h) + 56px) 10px calc(var(--tab-nav-total-h) + 20px) 10px !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    overflow-y: auto !important;
+    overflow-x: clip !important;
+  }
+  body:not(.main-menu-active) #team-subview-schedule {
+    padding-top: calc(var(--header-total-h) + 48px) !important;
+  }
+  body:not(.main-menu-active) #team-subview-schedule .schedule-view-controls {
+    top: calc(var(--header-total-h) + 48px) !important;
+  }
+  body:not(.main-menu-active) #team-subview-schedule .calendar-weekdays-row {
+    top: calc(var(--header-total-h) + 84px) !important;
   }
 }
