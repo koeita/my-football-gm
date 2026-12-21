@@ -646,9 +646,9 @@
 /* 英数字は各要素本来のウェイトの Barlow Condensed に統一し、日本語は M PLUS Rounded 1c にフォールバックする */
 
 :root {
-  --bg-main: #111519;
-  --bg-panel: #171b20;
-  --bg-card: #1e2329;
+  --bg-main: #0d1014;
+  --bg-panel: #171b21;
+  --bg-card: #1d222a;
   --bg-surface: #22272e;
   --bg-modal: #171b20;
   --bg-surface-dark: #14181c;
@@ -42291,4 +42291,506 @@ input[type="range"]:not(.finance-range-slider)::-moz-range-thumb {
   text-decoration: underline;
   text-decoration-color: rgba(46, 204, 113, 0.55);
   text-underline-offset: 2px;
+}
+
+/* ヘッダーリレイアウト（エンブレム＆クラブ名強調・不要項目非表示・最小余白） */
+#header-finance-badge,
+#header-target-rank,
+.status-header .metric-season,
+.status-header .metric-matchweek {
+  display: none !important;
+}
+.status-header {
+  background-color: var(--bg-main);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  border-left: none;
+  border-right: none;
+  box-sizing: border-box;
+}
+.status-header .club-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.1;
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.status-header .club-title > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.status-header .header-club-emblem {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+}
+.status-header .game-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  padding: 0;
+  white-space: nowrap;
+}
+.status-header .gm-badge {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.status-header .gm-badge strong {
+  color: var(--text-main);
+  font-weight: 700;
+}
+@media (min-width: 769px) {
+  .status-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "brand actions"
+      "metrics metrics";
+    align-items: center;
+    gap: 5px 12px;
+    padding: 7px 10px;
+  }
+  .status-header .brand-area {
+    grid-area: brand;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .status-header .brand-top-row {
+    order: 2;
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .status-header .club-title-row {
+    order: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .status-header .header-utility-actions {
+    grid-area: actions;
+    align-self: center;
+    margin: 0;
+    flex-shrink: 0;
+  }
+  .status-header .status-metrics {
+    grid-area: metrics;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 14px;
+    padding-top: 5px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    min-width: 0;
+    overflow: hidden;
+  }
+  .status-header .status-metrics-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0;
+    border: none;
+    min-width: 0;
+    flex-shrink: 0;
+  }
+  .status-header .metric-box {
+    background: transparent;
+    border: none;
+    padding: 0;
+    gap: 1px;
+    min-width: 0;
+    flex-shrink: 0;
+  }
+  .status-header .metric-value {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+  }
+  .status-header .metric-funds .metric-value {
+    color: var(--accent-gold);
+  }
+}
+@media (max-width: 768px) {
+  :root {
+    --header-content-h: 74px !important;
+    --header-total-h: calc(var(--safe-top) + 74px) !important;
+  }
+  .status-header {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto auto !important;
+    grid-template-rows: auto auto auto !important;
+    grid-template-areas:
+      "title league actions"
+      "title date actions"
+      "metrics metrics metrics" !important;
+    align-items: center !important;
+    align-content: space-between !important;
+    column-gap: 7px !important;
+    row-gap: 1px !important;
+    padding: calc(var(--safe-top) + 4px) 8px 5px 8px !important;
+    background: var(--bg-main) !important;
+    background-color: var(--bg-main) !important;
+    border-top: none !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    height: var(--header-total-h) !important;
+    max-height: var(--header-total-h) !important;
+    overflow: hidden !important;
+  }
+  .status-header::before {
+    background: var(--bg-main) !important;
+  }
+  .status-header .brand-area {
+    display: contents !important;
+  }
+  .status-header .club-title-row {
+    grid-area: title !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    overflow: hidden !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .status-header .club-title {
+    display: flex !important;
+    align-items: center !important;
+    font-size: 17.5px !important;
+    font-weight: 800 !important;
+    gap: 7px !important;
+    line-height: 1.1 !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .status-header .club-title > span {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+  .status-header .header-club-emblem {
+    width: 32px !important;
+    height: 32px !important;
+    flex-shrink: 0 !important;
+  }
+  .status-header .gm-badge {
+    display: none !important;
+  }
+  .status-header .brand-top-row {
+    grid-area: league !important;
+    align-self: end !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    line-height: 1 !important;
+    flex-shrink: 0 !important;
+  }
+  .status-header .game-label {
+    font-size: 9.5px !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+    color: var(--text-muted) !important;
+  }
+  .status-header .header-utility-actions {
+    grid-area: actions !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    flex-shrink: 0 !important;
+  }
+  .status-header .btn-header-settings {
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+    min-height: 28px !important;
+    padding: 0 !important;
+  }
+  .status-header .status-metrics {
+    display: contents !important;
+  }
+  .status-header .status-metrics-row-primary {
+    grid-area: date !important;
+    align-self: start !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    flex-shrink: 0 !important;
+  }
+  .status-header .status-metrics-row-secondary {
+    grid-area: metrics !important;
+    display: flex !important;
+    align-items: flex-end !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    margin: 0 !important;
+    padding: 3px 0 0 0 !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    line-height: 1.1 !important;
+  }
+  .status-header .metric-box {
+    display: inline-flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 1px !important;
+    background: transparent !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-width: 0 !important;
+    flex-shrink: 0 !important;
+  }
+  .status-header .metric-box.metric-date {
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 3px !important;
+    flex-wrap: nowrap !important;
+    white-space: nowrap !important;
+  }
+  .status-header .metric-fans {
+    align-items: flex-start !important;
+  }
+  .status-header .metric-date .metric-label,
+  .status-header .metric-sub-value,
+  .status-header .metric-box.metric-season,
+  .status-header .metric-box.metric-matchweek {
+    display: none !important;
+  }
+  .status-header .metric-box[data-mobile-label]::before {
+    content: none !important;
+    display: none !important;
+  }
+  .status-header .metric-funds .metric-label,
+  .status-header .metric-payroll .metric-label,
+  .status-header .metric-squad .metric-label,
+  .status-header .metric-fans .metric-label {
+    display: block !important;
+    font-size: 9px !important;
+    font-weight: 600 !important;
+    color: var(--text-muted) !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+  }
+  .status-header .metric-date .metric-value {
+    display: block !important;
+    font-size: 10.5px !important;
+    font-weight: 700 !important;
+    color: var(--text-main) !important;
+    white-space: nowrap !important;
+    line-height: 1.1 !important;
+  }
+  .status-header .metric-funds .metric-value {
+    font-size: 14px !important;
+    font-weight: 800 !important;
+    color: var(--accent-gold) !important;
+    white-space: nowrap !important;
+    line-height: 1.1 !important;
+  }
+  .status-header .metric-payroll .metric-value,
+  .status-header .metric-squad .metric-value,
+  .status-header .metric-fans .metric-value {
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    color: var(--text-main) !important;
+    white-space: nowrap !important;
+    line-height: 1.1 !important;
+  }
+}
+
+/* ==========================================
+   3層背景レイヤー・すりガラス固定UI・サブタブ分離
+   ========================================== */
+
+/* 1. 最背面・内側（スクロールコンテンツ背景を一番暗く沈める） */
+html,
+body,
+body:not(.main-menu-active) .app-container,
+body:not(.main-menu-active) .tab-view {
+  background-color: #0d1014;
+}
+
+/* 2. カード類（内側よりワントーン明るく浮かせる） */
+.panel,
+.office-matchday-section,
+.gm-tasks-panel,
+.matchday-card-preview,
+.incoming-offer-card,
+.fixture-card {
+  background: #171b21;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.finance-hero-col,
+.finance-cf-cell,
+.settlement-hero-item,
+#settings-modal-overlay .settings-mh-item {
+  background: #1d222a;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* 3. 上部サブタブの分離＆すりガラス（スクロール貫通対応） */
+.roster-subnav-bar,
+.market-subnav-bar,
+.facilities-subnav-bar,
+.team-subnav-bar {
+  background: rgba(24, 29, 36, 0.54) !important;
+  background-color: rgba(24, 29, 36, 0.54) !important;
+  backdrop-filter: blur(18px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  border-radius: 8px !important;
+  padding: 3px !important;
+  gap: 3px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+}
+.roster-subtab-btn {
+  border-bottom: none !important;
+  border-radius: 6px !important;
+  color: #8a94a0 !important;
+}
+.roster-subtab-btn.active {
+  background: rgba(46, 204, 113, 0.18) !important;
+  color: #2ecc71 !important;
+  border-bottom: none !important;
+}
+
+/* 4. 固定ヘッダー＆ボトムナビ：半透明ダークスレート＋すりガラス */
+@media (min-width: 769px) {
+  .status-header {
+    background: rgba(24, 29, 36, 0.62);
+    background-color: rgba(24, 29, 36, 0.62);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+  }
+}
+
+@media (max-width: 768px) {
+  body:not(.main-menu-active) .status-header {
+    background: rgba(24, 29, 36, 0.62) !important;
+    background-color: rgba(24, 29, 36, 0.62) !important;
+    backdrop-filter: blur(18px) saturate(140%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.11) !important;
+  }
+  body:not(.main-menu-active) .status-header::before {
+    background: transparent !important;
+  }
+  body:not(.main-menu-active) .tab-nav {
+    background: rgba(24, 29, 36, 0.62) !important;
+    background-color: rgba(24, 29, 36, 0.62) !important;
+    backdrop-filter: blur(18px) saturate(140%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.11) !important;
+  }
+
+  /* スクロール領域をヘッダー／サブタブ／ボトムナビすべての裏側へ潜り込ませる */
+  body:not(.main-menu-active) .tab-view {
+    top: 0 !important;
+    bottom: 0 !important;
+    background: #0d1014 !important;
+    padding-top: calc(var(--header-total-h) + 8px) !important;
+    padding-bottom: calc(var(--tab-nav-total-h) + 20px) !important;
+  }
+  body:not(.main-menu-active) #view-team:not(.hidden),
+  body:not(.main-menu-active) #view-roster:not(.hidden),
+  body:not(.main-menu-active) #view-market:not(.hidden),
+  body:not(.main-menu-active) #view-facilities:not(.hidden) {
+    display: block !important;
+    overflow: hidden !important;
+    padding: 0 !important;
+    background: #0d1014 !important;
+  }
+  body:not(.main-menu-active) #view-team .team-subnav-bar,
+  body:not(.main-menu-active) #view-roster .roster-subnav-bar,
+  body:not(.main-menu-active) #view-market .market-subnav-bar,
+  body:not(.main-menu-active) #view-facilities .facilities-subnav-bar {
+    position: fixed !important;
+    top: calc(var(--header-total-h) + 8px) !important;
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    z-index: 850 !important;
+    background: rgba(24, 29, 36, 0.54) !important;
+    background-color: rgba(24, 29, 36, 0.54) !important;
+    backdrop-filter: blur(18px) saturate(140%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.11) !important;
+    border-radius: 8px !important;
+    padding: 3px !important;
+  }
+  body:not(.main-menu-active) #facility-feedback-banner {
+    position: fixed !important;
+    top: calc(var(--header-total-h) + 54px) !important;
+    left: 10px !important;
+    right: 10px !important;
+    z-index: 840 !important;
+    margin: 0 !important;
+  }
+  body:not(.main-menu-active) .team-subview,
+  body:not(.main-menu-active) .roster-subview,
+  body:not(.main-menu-active) .market-subview,
+  body:not(.main-menu-active) .facilities-subview {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    padding: calc(var(--header-total-h) + 56px) 10px calc(var(--tab-nav-total-h) + 20px) 10px !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    overflow-y: auto !important;
+    overflow-x: clip !important;
+  }
+  body:not(.main-menu-active) #team-subview-schedule {
+    padding-top: calc(var(--header-total-h) + 48px) !important;
+  }
+  body:not(.main-menu-active) #team-subview-schedule .schedule-view-controls {
+    top: calc(var(--header-total-h) + 48px) !important;
+  }
+  body:not(.main-menu-active) #team-subview-schedule .calendar-weekdays-row {
+    top: calc(var(--header-total-h) + 84px) !important;
+  }
 }
