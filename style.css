@@ -42785,13 +42785,24 @@ body:not(.main-menu-active) .tab-view {
     overflow-x: clip !important;
   }
   body:not(.main-menu-active) #team-subview-schedule {
-    padding-top: calc(var(--header-total-h) + 48px) !important;
+    padding-top: calc(var(--header-total-h) + 56px) !important;
   }
   body:not(.main-menu-active) #team-subview-schedule .schedule-view-controls {
-    top: calc(var(--header-total-h) + 48px) !important;
+    top: calc(var(--header-total-h) + 56px) !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    flex-wrap: nowrap !important;
+    padding: 0 10px !important;
+    gap: 6px !important;
+    background: rgba(18, 22, 27, 0.92) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
   }
   body:not(.main-menu-active) #team-subview-schedule .calendar-weekdays-row {
-    top: calc(var(--header-total-h) + 84px) !important;
+    top: calc(var(--header-total-h) + 100px) !important;
+    background: rgba(18, 22, 27, 0.92) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
   }
 }
 
@@ -42841,4 +42852,166 @@ body:not(.main-menu-active) .tab-view {
     height: 19px !important;
     stroke: #cbd5e1 !important;
   }
+}
+
+/* 枠なしアイコン／テキストボタン統一（設定ボタンと同系統のフラット仕様） */
+
+/* 1. 全モーダル右上の「×」・ポップオーバー閉じボタン */
+.btn-modal-close,
+.trait-popover-close {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  color: #94a3b8 !important;
+  border-radius: 50% !important;
+  box-shadow: none !important;
+  transition: background-color 0.14s ease, color 0.14s ease, transform 0.1s ease !important;
+}
+.btn-modal-close:hover,
+.trait-popover-close:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #e2e8f0 !important;
+}
+.btn-modal-close:active,
+.trait-popover-close:active {
+  background: rgba(255, 255, 255, 0.14) !important;
+  transform: scale(0.92) !important;
+}
+
+/* 2. 移籍市場「絞込」「リセット」 */
+#btn-market-filter-toggle,
+#btn-market-filter-reset {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 4px 8px !important;
+  color: #94a3b8 !important;
+  font-weight: 700 !important;
+  border-radius: 6px !important;
+}
+#btn-market-filter-toggle:hover,
+#btn-market-filter-reset:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #e2e8f0 !important;
+}
+#btn-market-filter-toggle.has-active,
+.market-filter-bar.is-open #btn-market-filter-toggle {
+  color: #2ecc71 !important;
+}
+
+/* 3. 施設の「i」アイコンボタン */
+.btn-facility-info {
+  background: transparent !important;
+  border: none !important;
+  color: #94a3b8 !important;
+  box-shadow: none !important;
+  border-radius: 50% !important;
+}
+.btn-facility-info:hover,
+.btn-facility-info.active {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #e2e8f0 !important;
+}
+
+/* 4. ホーム画面「+1日進める」「日付指定スキップ」 */
+.btn-office-footer-util {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #cbd5e1 !important;
+  padding: 6px 8px !important;
+  border-radius: 6px !important;
+}
+.btn-office-footer-util:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #e2e8f0 !important;
+}
+.btn-office-footer-util:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.11) !important;
+}
+
+/* 5. 初期クラブ選択「前へ / 次へ」矢印ボタン */
+.btn-slider-arrow {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #cbd5e1 !important;
+  border-radius: 8px !important;
+  padding: 6px 8px !important;
+}
+.btn-slider-arrow:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #e2e8f0 !important;
+}
+
+/* 6. 補助テキストボタン（キャンセル・元に戻す・試聴・開く・戻る） */
+#app-dialog-cancel-btn,
+#btn-reset-budget-reallocation,
+#btn-close-comm-sheet,
+#btn-back-to-mgr-step,
+#settings-modal-overlay .btn-settings-sound-test,
+#settings-modal-overlay .settings-control-col .btn-secondary {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #94a3b8 !important;
+  border-radius: 6px !important;
+}
+#app-dialog-cancel-btn:hover:not(:disabled),
+#btn-reset-budget-reallocation:hover:not(:disabled),
+#btn-close-comm-sheet:hover:not(:disabled),
+#btn-back-to-mgr-step:hover:not(:disabled),
+#settings-modal-overlay .btn-settings-sound-test:hover:not(:disabled),
+#settings-modal-overlay .settings-control-col .btn-secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #e2e8f0 !important;
+}
+
+/* 7. カレンダーの月送り矢印「◀ / ▶」＆「今月」 */
+.btn-cal-nav {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #cbd5e1 !important;
+  border-radius: 50% !important;
+  width: 28px !important;
+  height: 28px !important;
+  flex-shrink: 0 !important;
+}
+.btn-cal-nav:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #e2e8f0 !important;
+}
+.btn-cal-nav:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14) !important;
+}
+.btn-cal-today {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #2ecc71 !important;
+  font-weight: 700 !important;
+  padding: 0 6px !important;
+  height: 28px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+.btn-cal-today:hover:not(:disabled) {
+  background: rgba(46, 204, 113, 0.10) !important;
+  color: #2ecc71 !important;
+}
+.calendar-month-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+.calendar-month-label {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.schedule-view-toggle {
+  flex-shrink: 0;
 }
