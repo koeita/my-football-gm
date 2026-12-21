@@ -56,54 +56,138 @@ const Stadium3DViewer = (() => {
 
   function createMatchCrowdSeatTexture(THREE, homeHex, awayHex, attendanceRatio) {
     if (typeof document === 'undefined') return null;
+    const W = 512;
+    const H = 512;
     const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 256;
+    canvas.width = W;
+    canvas.height = H;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
-    // 暗い座席ベース
-    ctx.fillStyle = '#182028';
-    ctx.fillRect(0, 0, 256, 256);
+    // 明るいコンクリート＋座席の階段ベース
+    ctx.fillStyle = '#252f3a';
+    ctx.fillRect(0, 0, W, H);
 
-    const fillRate = Math.max(0.20, Math.min(0.96, typeof attendanceRatio === 'number' ? attendanceRatio : 0.88));
-    const palette = [
-      homeHex || '#2ecc71',
-      homeHex || '#2ecc71',
-      homeHex || '#2ecc71',
-      homeHex || '#2ecc71',
-      '#e5e7eb',
-      '#cbd5e1',
-      '#334155',
-      '#1e293b',
-      awayHex || '#e74c3c'
+    const fillRate = Math.max(0.24, Math.min(0.96, typeof attendanceRatio === 'number' ? attendanceRatio : 0.88));
+    const homeBase = homeHex || '#2ecc71';
+    const awayBase = awayHex || '#e74c3c';
+    const seatPalette = [homeBase, '#2a3744', '#334155'];
+    const clothPalette = [
+      homeBase, homeBase, homeBase, homeBase,
+      '#eef2f6', '#d8dee6', '#cbd5e1',
+      '#263140', '#1e293b', '#3d4a5c', '#5a6573',
+      '#c8b39a', '#8f7e6c',
+      awayBase
     ];
+    const hairPalette = ['#1f1a17', '#2f241d', '#4a3728', '#6b4f35', '#b5935f', '#787e85', '#151517'];
+    const skinPalette = ['#f0cfb3', '#e4bc9a', '#d3a27d', '#ba8662', '#8f6041'];
+
     let seed = 1337;
     const rnd = () => {
       seed = (seed * 16807) % 2147483647;
       return (seed - 1) / 2147483646;
     };
 
-    // 段ごとの座席列と密集する観客ドット（服＋頭）
-    for (let row = 0; row < 32; row++) {
-      const y = row * 8;
-      ctx.fillStyle = 'rgba(0,0,0,0.42)';
-      ctx.fillRect(0, y + 6, 256, 2);
-      for (let col = 0; col < 42; col++) {
-        if (rnd() > fillRate) continue; // 動員率に応じた自然な空席
-        const x = col * 6 + (row % 2) * 2;
-        const c = palette[Math.floor(rnd() * palette.length)];
-        ctx.fillStyle = c;
-        ctx.fillRect(x, y + 2, 5, 4);
-        ctx.fillStyle = rnd() < 0.72 ? '#e8c4a6' : '#c99b78';
-        ctx.fillRect(x + 1, y, 2, 2);
+    const rows = 32;
+    const rowH = H / rows; // 16px per terrace step
+    const cols = 48;
+    const cellW = W / cols; // ~10.67px
+    const isAisleCol = (col) => (col === 0 || col === 1 || col === 16 || col === 17 || col === 32 || col === 33);
+
+    for (let row = 0; row < rows; row++) {
+      const y = row * rowH;
+
+      // 段ごとのコンクリートステップ明暗（上のエッジが光り、足元に強い落ち影）
+      ctx.fillStyle = '#3f4a57';
+      ctx.fillRect(0, y, W, 2);
+      ctx.fillStyle = '#2a3440';
+      ctx.fillRect(0, y + 2, W, rowH - 5);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.56)';
+      ctx.fillRect(0, y + rowH - 3, W, 3);
+
+      // 奇数段に微妙な明度差を付けて遠くからも横の段差をくっきり見せる
+      if (row % 2 === 1) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+        ctx.fillRect(0, y, W, rowH - 3);
+      }
+
+      // 縦の階段通路（コンクリート＋安全ライン）
+      for (const aisleX of [0, 16 * cellW, 32 * cellW]) {
+        ctx.fillStyle = '#606b78';
+        ctx.fillRect(aisleX, y, cellW * 2, rowH);
+        ctx.fillStyle = '#7b8794';
+        ctx.fillRect(aisleX + 1, y + 1, cellW * 2 - 2, 2);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+        ctx.fillRect(aisleX, y + rowH - 3, cellW * 2, 3);
+        ctx.fillStyle = 'rgba(245, 196, 66, 0.65)';
+        ctx.fillRect(aisleX + 1, y + rowH - 5, cellW * 2 - 2, 1.5);
+      }
+
+      // 各座席と観客（肩のある上半身＋首＋頭＋髪）
+      for (let col = 0; col < cols; col++) {
+        if (isAisleCol(col)) continue;
+        const jitterX = (rnd() - 0.5) * 1.4;
+        const cx = col * cellW + cellW * 0.5 + jitterX;
+        const seatX = col * cellW + 1;
+
+        // プラスチック座席の背もたれ（空席でも座席列として綺麗に読める）
+        ctx.fillStyle = seatPalette[row % 5 === 0 ? 0 : (col % 7 === 0 ? 2 : 0)];
+        ctx.fillRect(seatX, y + 4, cellW - 2, 7);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.fillRect(seatX, y + 4, cellW - 2, 1.5);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+        ctx.fillRect(seatX, y + 10, cellW - 2, 2);
+
+        if (rnd() > fillRate) continue;
+
+        const isStanding = rnd() < 0.12;
+        const dy = isStanding ? -1.5 : 0;
+        const cloth = clothPalette[Math.floor(rnd() * clothPalette.length)];
+        const skin = skinPalette[Math.floor(rnd() * skinPalette.length)];
+        const hair = hairPalette[Math.floor(rnd() * hairPalette.length)];
+
+        // 肩の落ち影
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.30)';
+        ctx.fillRect(cx - 4.2, y + 10.5 + dy, 8.4, 2.5);
+
+        // 胴体・肩（丸みを帯びた台形風）
+        ctx.fillStyle = cloth;
+        ctx.beginPath();
+        ctx.roundRect
+          ? ctx.roundRect(cx - 4.0, y + 6.2 + dy, 8.0, 6.2, 2.0)
+          : ctx.rect(cx - 4.0, y + 6.2 + dy, 8.0, 6.2);
+        ctx.fill();
+        // 肩の上面ハイライト
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.fillRect(cx - 3.2, y + 6.4 + dy, 6.4, 1.3);
+
+        // 頭部（顔）
+        ctx.fillStyle = skin;
+        ctx.beginPath();
+        ctx.arc(cx, y + 4.3 + dy, 2.35, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 髪（上半分キャップ）
+        ctx.fillStyle = hair;
+        ctx.beginPath();
+        ctx.arc(cx, y + 3.9 + dy, 2.45, Math.PI * 1.05, Math.PI * -0.05, false);
+        ctx.fill();
+
+        // たまに掲げるマフラー／ミニフラッグ
+        if (rnd() < 0.04) {
+          ctx.fillStyle = rnd() < 0.7 ? homeBase : '#eef2f6';
+          ctx.fillRect(cx - 4.2, y + 1.5 + dy, 8.4, 1.7);
+        }
       }
     }
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(5, 5);
+    tex.repeat.set(4, 4);
+    if (typeof tex.anisotropy === 'number') {
+      tex.anisotropy = 4;
+    }
     if ('encoding' in tex && THREE.sRGBEncoding !== undefined) {
       tex.encoding = THREE.sRGBEncoding;
     }
@@ -952,20 +1036,20 @@ const Stadium3DViewer = (() => {
     if (activeSkyDome) lightingGroup.add(activeSkyDome);
 
     if (renderer) {
-      renderer.toneMappingExposure = isSeatMap ? 1.08 : (isMatch ? 0.94 : 0.99);
+      renderer.toneMappingExposure = isSeatMap ? 1.08 : (isMatch ? 1.04 : 0.99);
       renderer.shadowMap.needsUpdate = true;
     }
 
     const hemi = new THREE.HemisphereLight(
-      0x80a4cf,
-      0x0e141c,
-      isSeatMap ? 0.62 : (isMatch ? 0.42 : 0.48)
+      isMatch ? 0x9bb8db : 0x80a4cf,
+      isMatch ? 0x16202a : 0x0e141c,
+      isSeatMap ? 0.62 : (isMatch ? 0.46 : 0.48)
     );
     lightingGroup.add(hemi);
 
     const keyDir = new THREE.DirectionalLight(
-      0xfff0d4,
-      isSeatMap ? 1.22 : (isMatch ? 1.38 : 1.24)
+      isMatch ? 0xfff3dc : 0xfff0d4,
+      isSeatMap ? 1.22 : (isMatch ? 1.58 : 1.24)
     );
     keyDir.position.set(22, 34, 18);
     keyDir.castShadow = true;
@@ -986,7 +1070,7 @@ const Stadium3DViewer = (() => {
     if ('radius' in keyDir.shadow) keyDir.shadow.radius = isCompact ? 1.0 : 2.0;
     lightingGroup.add(keyDir);
 
-    const rimDir = new THREE.DirectionalLight(0x5b8fd6, isMatch ? 0.68 : 0.62);
+    const rimDir = new THREE.DirectionalLight(isMatch ? 0x6b9fe3 : 0x5b8fd6, isMatch ? 0.74 : 0.62);
     rimDir.position.set(-22, 18, -20);
     lightingGroup.add(rimDir);
 
@@ -1714,8 +1798,8 @@ const Stadium3DViewer = (() => {
             if ((isMatchMode || isTrophyLift) && matchCrowdTex) {
               clonedMat.map = matchCrowdTex;
               clonedMat.color.setHex(0xffffff);
-              if (typeof clonedMat.roughness === 'number') clonedMat.roughness = 0.88;
-              if (typeof clonedMat.envMapIntensity === 'number') clonedMat.envMapIntensity = 0.35;
+              if (typeof clonedMat.roughness === 'number') clonedMat.roughness = 0.82;
+              if (typeof clonedMat.envMapIntensity === 'number') clonedMat.envMapIntensity = 0.42;
               clonedMat.needsUpdate = true;
             } else {
               clonedMat.color.copy(seatTintColor);
