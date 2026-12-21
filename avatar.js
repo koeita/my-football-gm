@@ -2476,7 +2476,7 @@ function getStadiumSeatingMapSvg(stadiumId = 'heritage_ground', club = null, zon
         <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="${boxFill(info.id)}" stroke="${boxStroke(info.id)}" stroke-width="${boxStrokeWidth(info.id)}"/>
         <text x="${cx}" y="${y + 14}" text-anchor="middle" fill="${titleColor(info.id)}" font-size="10" font-weight="700">${info.name}</text>
         <text x="${cx}" y="${y + 30}" text-anchor="middle" fill="${info.ratingColor}" font-size="13.5" font-weight="800">${info.priceText}</text>
-        <text x="${cx}" y="${y + 42}" text-anchor="middle" fill="#8b949e" font-size="9" font-weight="600">${info.capText} · ${info.occText}</text>
+        <text x="${cx}" y="${y + 42}" text-anchor="middle" fill="#8b949e" font-size="9" font-weight="600">${info.capText}　${info.occText}</text>
       </g>
     `;
   };

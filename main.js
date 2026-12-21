@@ -60,7 +60,7 @@ function checkAndShowManagerTrustCrisis() {
     category: '緊急会談',
     title: `${mgr.name}監督からの進退伺い`,
     description: `フロントによる継続的な戦術・起用への現場介入と成績不振を受け、${mgr.name}監督との信頼関係が限界に達しています。「自身の哲学（${mgr.preferredFormation} / ${tacName}）で現場を任せてもらえないなら、双方合意のもと退任したい」と申し出ています。`,
-    detailHtml: `<div class="gm-modal-flat-list"><div class="gm-modal-flat-row"><span class="gm-modal-flat-label">現在の監督信頼度</span><span class="gm-modal-flat-val text-danger font-bold">${mgr.trust}%</span></div><div class="gm-modal-flat-row"><span class="gm-modal-flat-label">得意哲学</span><span class="gm-modal-flat-val">${escapeCommHtml(mgr.preferredFormation)} · ${escapeCommHtml(tacName)}</span></div></div>`,
+    detailHtml: `<div class="gm-modal-flat-list"><div class="gm-modal-flat-row"><span class="gm-modal-flat-label">現在の監督信頼度</span><span class="gm-modal-flat-val text-danger font-bold">${mgr.trust}%</span></div><div class="gm-modal-flat-row"><span class="gm-modal-flat-label">得意哲学</span><span class="gm-modal-flat-val">${escapeCommHtml(mgr.preferredFormation)}　${escapeCommHtml(tacName)}</span></div></div>`,
     actions: [
       {
         label: '現場の裁量を尊重し、監督の基本方針で和解する',
@@ -1398,22 +1398,22 @@ function openManagerRenewalDecisionModal() {
     : { pages: [`GM、${mgr.name}監督との契約が満了しております。新シーズンに向けて続投か交代かをご判断ください。`] };
 
   showSecretaryModal({
-    topic: '監督契約満了 · 重要人事',
+    topic: '監督契約満了　重要人事',
     title: `${mgr.name}監督の進退（続投 / 交代）`,
     speechPages: dlg.pages,
     detailHtml: `
       <div class="gm-report-wrap">
         <div class="gm-report-next-bar">
           <span class="gm-report-next-label">現監督 / ランク</span>
-          <span class="gm-report-next-val">${escapeCommHtml(mgr.name)}（${mgr.age || 45}歳 · Rank ${escapeCommHtml(mgr.rank || 'B')}）</span>
+          <span class="gm-report-next-val">${escapeCommHtml(mgr.name)}（${mgr.age || 45}歳　Rank ${escapeCommHtml(mgr.rank || 'B')}）</span>
         </div>
         <div class="gm-report-next-bar">
           <span class="gm-report-next-label">得意布陣 / 信頼度</span>
-          <span class="gm-report-next-val">${escapeCommHtml(formation)} / ${escapeCommHtml(tacticLabel)} · 信頼度 ${trust}%</span>
+          <span class="gm-report-next-val">${escapeCommHtml(formation)} / ${escapeCommHtml(tacticLabel)}　信頼度 ${trust}%</span>
         </div>
         <div class="gm-report-next-bar">
           <span class="gm-report-next-label">週給 / 交代違約金</span>
-          <span class="gm-report-next-val mono">${escapeCommHtml(wageStr)} · 違約金 ${getCurrencySymbol()}0（満了）</span>
+          <span class="gm-report-next-val mono">${escapeCommHtml(wageStr)}　違約金 ${getCurrencySymbol()}0（満了）</span>
         </div>
       </div>
     `,
@@ -1507,22 +1507,22 @@ function openCoachRenewalDecisionModal() {
     : { pages: [`GM、${target.roleLabel}担当の${co.name}コーチとの契約が満了しております。${remainingCountNote}更新するか退任・交代とするかご判断ください。`] };
 
   showSecretaryModal({
-    topic: 'コーチ契約満了 · 重要人事',
+    topic: 'コーチ契約満了　重要人事',
     title: `${co.name}コーチ（${target.roleLabel}）の契約更新`,
     speechPages: dlg.pages,
     detailHtml: `
       <div class="gm-report-wrap">
         <div class="gm-report-next-bar">
           <span class="gm-report-next-label">担当 / コーチ名</span>
-          <span class="gm-report-next-val">${escapeCommHtml(target.roleLabel)} · ${escapeCommHtml(co.name)}（${co.age || 45}歳）</span>
+          <span class="gm-report-next-val">${escapeCommHtml(target.roleLabel)}　${escapeCommHtml(co.name)}（${co.age || 45}歳）</span>
         </div>
         <div class="gm-report-next-bar">
           <span class="gm-report-next-label">指導 / 育成 / 分析</span>
-          <span class="gm-report-next-val mono">指導 ${escapeCommHtml(rC)} · 育成 ${escapeCommHtml(rY)} · 分析 ${escapeCommHtml(rA)}（${escapeCommHtml(co.specialty || '実戦指導型')}）</span>
+          <span class="gm-report-next-val mono">指導 ${escapeCommHtml(rC)}　育成 ${escapeCommHtml(rY)}　分析 ${escapeCommHtml(rA)}（${escapeCommHtml(co.specialty || '実戦指導型')}）</span>
         </div>
         <div class="gm-report-next-bar">
           <span class="gm-report-next-label">週給 / 交代違約金</span>
-          <span class="gm-report-next-val mono">${escapeCommHtml(wageStr)} · 違約金 ${getCurrencySymbol()}0（満了）</span>
+          <span class="gm-report-next-val mono">${escapeCommHtml(wageStr)}　違約金 ${getCurrencySymbol()}0（満了）</span>
         </div>
       </div>
     `,
@@ -3608,7 +3608,7 @@ function openSkipReportModal(report) {
           return `
             <div class="skip-report-row">
               <div class="skip-report-row-left">
-                <span class="skip-report-meta mono">${esc(p.pos)} · ${roleNote}</span>
+                <span class="skip-report-meta mono">${esc(p.pos)}　${roleNote}</span>
                 <button type="button" class="skip-report-player-link" data-skip-player-id="${esc(p.id)}">${esc(p.name)}</button>
               </div>
               <div class="skip-report-row-right mono">
@@ -4206,7 +4206,7 @@ function openMegaOfferModal() {
     category: '大型買取オファー',
     title: `${offer.megaClubName}から #${target.squadNumber || offer.squadNumber} ${target.fullName || target.name} への正式オファー`,
     description: `${gameState.gmName} GM、当クラブの主力 ${target.pos} #${target.squadNumber || offer.squadNumber} ${target.name}（${target.age}歳）に対し、${offer.megaClubCountry}の強豪「${offer.megaClubName}」から移籍金 ${formatMoney(offer.offerAmount)} の買取オファーが届いています。`,
-    detailHtml: `<div class="gm-modal-flat-list"><div class="gm-modal-flat-row"><span class="gm-modal-flat-label">対象選手</span><span class="gm-modal-flat-val">${target.pos} #${target.squadNumber || offer.squadNumber} ${target.fullName || target.name} (OVR ${ovr})</span></div><div class="gm-modal-flat-row"><span class="gm-modal-flat-label">買収提示額 (即時入金)</span><span class="gm-modal-flat-val accent-gold mono">${formatMoney(offer.offerAmount)}</span></div><div class="gm-modal-flat-row"><span class="gm-modal-flat-label">拒否時の影響</span><span class="gm-modal-flat-val">支持 +250人 · 次回契約要求週給 +12%</span></div></div>`,
+    detailHtml: `<div class="gm-modal-flat-list"><div class="gm-modal-flat-row"><span class="gm-modal-flat-label">対象選手</span><span class="gm-modal-flat-val">${target.pos} #${target.squadNumber || offer.squadNumber} ${target.fullName || target.name} (OVR ${ovr})</span></div><div class="gm-modal-flat-row"><span class="gm-modal-flat-label">買収提示額 (即時入金)</span><span class="gm-modal-flat-val accent-gold mono">${formatMoney(offer.offerAmount)}</span></div><div class="gm-modal-flat-row"><span class="gm-modal-flat-label">拒否時の影響</span><span class="gm-modal-flat-val">支持 +250人　次回契約要求週給 +12%</span></div></div>`,
     actions: [
       {
         label: `承諾して売却 (+${formatMoney(offer.offerAmount)})`,
@@ -4994,8 +4994,8 @@ function triggerYouthAwakeningEvent() {
   };
 
   const potOutlook = nextPot !== beforePot
-    ? `能力大幅上昇 · POT ${beforePot}→${nextPot}`
-    : '能力大幅上昇 · POT S維持';
+    ? `能力大幅上昇　POT ${beforePot}→${nextPot}`
+    : '能力大幅上昇　POT S維持';
   const traitRowHtml = candidateTrait
     ? `
       <div class="gm-modal-flat-row">
@@ -5011,7 +5011,7 @@ function triggerYouthAwakeningEvent() {
       </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">現在評価</span>
-        <span class="gm-modal-flat-val accent-green font-bold">OVR ${beforeOvr} · POT ${beforePot}</span>
+        <span class="gm-modal-flat-val accent-green font-bold">OVR ${beforeOvr}　POT ${beforePot}</span>
       </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">開花見込み</span>
@@ -5936,7 +5936,7 @@ function buildWishModalDetailHtml(playerClub, wish) {
     rows.push(`<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">監督補強希望 (${escapeCommHtml(wish.managerName || '監督')})</span><span class="gm-modal-flat-val" style="color:#38bdf8;">${escapeCommHtml(wish.positions.join('・'))}（布陣 ${escapeCommHtml(wish.formation || '4-3-3')}）</span></div>`);
     (wish.candidates || []).slice(0, 3).forEach(c => {
       const feeTxt = c.isFreeAgent ? `${getCurrencySymbol()}0` : formatMoney(c.estimatedFee);
-      rows.push(`<div class="gm-modal-flat-row"><span class="gm-modal-flat-label"><strong class="pos-inline pos-${escapeCommHtml(c.pos)}">${escapeCommHtml(c.pos)}</strong> ${escapeCommHtml(c.name)} (${escapeCommHtml(c.clubName)})</span><span class="gm-modal-flat-val mono">OVR ${c.ovr} · 推定 ${feeTxt}</span></div>`);
+      rows.push(`<div class="gm-modal-flat-row"><span class="gm-modal-flat-label"><strong class="pos-inline pos-${escapeCommHtml(c.pos)}">${escapeCommHtml(c.pos)}</strong> ${escapeCommHtml(c.name)} (${escapeCommHtml(c.clubName)})</span><span class="gm-modal-flat-val mono">OVR ${c.ovr}　推定 ${feeTxt}</span></div>`);
     });
   }
   if (typeof isClubIdentityEditablePeriod === 'function' && isClubIdentityEditablePeriod()) {
@@ -5975,7 +5975,7 @@ function showSecretaryOnboardingBriefing(playerClub) {
       </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">担当秘書契約</span>
-        <span class="gm-modal-flat-val">1年契約 · 費用 ${getCurrencySymbol()}0 · 毎季開幕時に更新</span>
+        <span class="gm-modal-flat-val">1年契約　費用 ${getCurrencySymbol()}0　毎季開幕時に更新</span>
       </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">最優先業務 1</span>
@@ -6029,11 +6029,11 @@ function showSecretaryAnnualContractModal(playerClub, mgr, seasonWish = null) {
     <div class="gm-modal-flat-list">
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">担当秘書</span>
-        <span class="gm-modal-flat-val">${escapeCommHtml(sec.fullName || sec.name)} · ${escapeCommHtml(sec.roleLabel || '秘書')}</span>
+        <span class="gm-modal-flat-val">${escapeCommHtml(sec.fullName || sec.name)}　${escapeCommHtml(sec.roleLabel || '秘書')}</span>
       </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">契約形態</span>
-        <span class="gm-modal-flat-val">1年契約 · 毎季開幕時に更新</span>
+        <span class="gm-modal-flat-val">1年契約　毎季開幕時に更新</span>
       </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">契約費用</span>
@@ -8126,7 +8126,7 @@ function formatColoredPosListHtml(posList, isSub = false) {
   return posList.map(pos => {
     const safePos = escapeCommHtml(pos);
     return `<span class="pos-inline pos-${safePos}${isSub ? ' is-subpos' : ''}">${safePos}</span>`;
-  }).join('·');
+  }).join(' ');
 }
 
 function getClubAccentColor(clubOrId, fallback = '#2ecc71') {
@@ -8181,7 +8181,7 @@ function buildUnifiedPlayerModalHeaderData(p, clubObj, clubLabelText, opts = {})
   const footHtml = typeof formatFootBadge === 'function' ? formatFootBadge(p) : '';
   const nationalityDisplay = `<span style="display:inline-flex;align-items:center;gap:5px;"><span class="profile-flag-wrapper">${flagHtml}</span><span>${rawNat}</span></span>`;
   const subPosTextHtml = subsFiltered.length > 0
-    ? `<span class="profile-meta-subpos">/${formatColoredPosListHtml(subsFiltered, true)}</span>`
+    ? `<span class="profile-meta-subpos">${formatColoredPosListHtml(subsFiltered, true)}</span>`
     : '';
   const emblemHtml = (clubObj && typeof getClubEmblemSvg === 'function')
     ? getClubEmblemSvg(clubObj, 17, 'profile-club-emblem')
@@ -8305,9 +8305,7 @@ function renderNegotiationModal() {
     const wageLabel = isRenewal ? '現在週給' : '現週給';
     metaEl.innerHTML = `
       <span class="profile-bio-chip">${wageLabel} <strong>${getCurrencySymbol()}${hdrData.weeklyWageVal.toLocaleString()}k/週</strong></span>
-      <span class="profile-bio-sep">·</span>
       <span class="profile-bio-chip">市場価値 <strong>${formatMoney(hdrData.estMarketValue)}</strong></span>
-      <span class="profile-bio-sep">·</span>
       <span class="profile-bio-chip">${hdrData.contractText}</span>
     `;
   }
@@ -8691,7 +8689,7 @@ function renderNegotiationModal() {
       <div class="ui-kv-list">
         <div class="ui-kv-row">
           <div class="ui-kv-label accent-gold-bar">希望契約</div>
-          <div class="ui-kv-content mono" style="font-size:12px;">${session.demandedYears}年契約 · ${sellerClub ? sellerClub.name : '相手クラブ'}</div>
+          <div class="ui-kv-content mono" style="font-size:12px;">${session.demandedYears}年契約　${sellerClub ? sellerClub.name : '相手クラブ'}</div>
         </div>
         ${budgetKvRowsHtml}
       </div>
@@ -8711,11 +8709,11 @@ function renderNegotiationModal() {
       <div class="ui-kv-list">
         <div class="ui-kv-row">
           <div class="ui-kv-label accent-gold-bar">現在契約</div>
-          <div class="ui-kv-content mono" style="font-size:12px;">${formatWage(target.wage || Math.round((target.salary || 500) / 52))} · 残${target.contractYears || 0}年</div>
+          <div class="ui-kv-content mono" style="font-size:12px;">${formatWage(target.wage || Math.round((target.salary || 500) / 52))}　残${target.contractYears || 0}年</div>
         </div>
         <div class="ui-kv-row">
           <div class="ui-kv-label">今季成績</div>
-          <div class="ui-kv-content mono" style="font-size:12px;">${target.appearances || 0}試合 · ${target.goals || 0}G · OVR <span class="${getOvrTextClass(ovr)}">${ovr}</span></div>
+          <div class="ui-kv-content mono" style="font-size:12px;">${target.appearances || 0}試合　${target.goals || 0}G　OVR <span class="${getOvrTextClass(ovr)}">${ovr}</span></div>
         </div>
         ${budgetKvRowsHtml}
       </div>
@@ -8735,7 +8733,7 @@ function renderNegotiationModal() {
       <div class="ui-kv-list">
         <div class="ui-kv-row">
           <div class="ui-kv-label accent-gold-bar">取引種別</div>
-          <div class="ui-kv-content mono accent-green" style="font-size:12px;">1シーズン レンタル · ${sellerClub ? sellerClub.name : '相手クラブ'}</div>
+          <div class="ui-kv-content mono accent-green" style="font-size:12px;">1シーズン レンタル　${sellerClub ? sellerClub.name : '相手クラブ'}</div>
         </div>
         ${budgetKvRowsHtml}
       </div>
@@ -8755,7 +8753,7 @@ function renderNegotiationModal() {
       <div class="ui-kv-list">
         <div class="ui-kv-row">
           <div class="ui-kv-label accent-gold-bar">契約状況</div>
-          <div class="ui-kv-content mono" style="font-size:12px;">来季事前合意 · <span class="text-danger">今季満了</span></div>
+          <div class="ui-kv-content mono" style="font-size:12px;">来季事前合意　<span class="text-danger">今季満了</span></div>
         </div>
         ${budgetKvRowsHtml}
       </div>
@@ -8795,7 +8793,7 @@ function renderNegotiationModal() {
       <div class="ui-kv-list">
         <div class="ui-kv-row">
           <div class="ui-kv-label accent-gold-bar">交渉手順</div>
-          <div class="ui-kv-content mono" style="font-size:12px;">クラブ間合意後に週給・年数を交渉${target.contractYears === 1 ? ' · <span class="accent-gold">現契約最終年</span>' : ''}</div>
+          <div class="ui-kv-content mono" style="font-size:12px;">クラブ間合意後に週給・年数を交渉${target.contractYears === 1 ? '　<span class="accent-gold">現契約最終年</span>' : ''}</div>
         </div>
         ${budgetKvRowsHtml}
       </div>
@@ -9116,7 +9114,7 @@ function submitNegotiationOffer() {
       const renewalDetailHtml = `
         <div class="gm-report-next-bar">
           <span class="gm-report-next-label">更新条件</span>
-          <span class="gm-report-next-val mono">週給 ${escapeCommHtml(renewalWage)} · ${session.offeredYears}年延長（残契約 ${newContractYears}年）</span>
+          <span class="gm-report-next-val mono">週給 ${escapeCommHtml(renewalWage)}　${session.offeredYears}年延長（残契約 ${newContractYears}年）</span>
         </div>`;
       const showRenewalReplyAfterCin = () => {
         if (typeof closeNegotiationModal === 'function') closeNegotiationModal();
@@ -9754,7 +9752,7 @@ function buildOutgoingOfferSummaryRowsHtml(respondedItems) {
   return (respondedItems || []).map(({ offer, outcome, color, fee }) => `
     <div class="gm-modal-flat-row">
       <span class="gm-modal-flat-label"><span ${offer.playerId ? `data-open-player-id="${escapeCommHtml(offer.playerId)}"` : ''}>${escapeCommHtml(offer.playerName)}</span> (<span ${(offer.sellerClubId || offer.sellerClubName) ? `data-open-club-id="${escapeCommHtml(offer.sellerClubId || '')}" data-open-club-name="${escapeCommHtml(offer.sellerClubName || '')}"` : ''}>${escapeCommHtml(offer.sellerClubName)}</span>)</span>
-      <span class="gm-modal-flat-val mono" style="color:${color};">${escapeCommHtml(outcome)} · ${formatMoney(fee)}</span>
+      <span class="gm-modal-flat-val mono" style="color:${color};">${escapeCommHtml(outcome)}　${formatMoney(fee)}</span>
     </div>
   `).join('');
 }
@@ -10039,7 +10037,7 @@ function triggerYouthPromotionCinematic(playerClub, player, yearsCount, wageVal)
     metrics: [
       { label: '背番号 / POS', value: `#${player.squadNumber || '-'} ${player.pos || 'MF'}` },
       { label: 'OVR / POT', value: `${ovr} / ${pot}`, tone: 'gold' },
-      { label: '契約 / 週給', value: `${yearsCount}年 · ${formatWage(wageVal)}`, tone: 'green' }
+      { label: '契約 / 週給', value: `${yearsCount}年　${formatWage(wageVal)}`, tone: 'green' }
     ],
     sfx: null,
     durationMs: 2600
@@ -10186,7 +10184,7 @@ function completeOutgoingTransferSigning(offerId) {
           kind: 'player',
           person: target,
           name: target.fullName || target.name,
-          roleLabel: `来季加入内定 · ${target.pos || target.primaryPosition || 'MF'}`,
+          roleLabel: `来季加入内定　${target.pos || target.primaryPosition || 'MF'}`,
           club: playerClub
         },
         topic: '事前合意 締結',
@@ -10207,7 +10205,7 @@ function completeOutgoingTransferSigning(offerId) {
       squadNumber: target.squadNumber || null,
       confetti: isMarqueePre,
       metrics: [
-        { label: 'POS / 年齢', value: `${target.pos || 'MF'} · ${target.age || '-'}歳` },
+        { label: 'POS / 年齢', value: `${target.pos || 'MF'}　${target.age || '-'}歳` },
         { label: 'OVR', value: String(preOvr), tone: (isStarPre || isMarqueePre) ? 'gold' : 'green' },
         { label: '契約年数', value: `${offer.offeredYears || 3}年` }
       ],
@@ -10564,7 +10562,7 @@ function completeOutgoingTransferSigning(offerId) {
     squadNumber: target.squadNumber || null,
     confetti: isMarqueeSign,
     metrics: [
-      { label: 'POS / OVR', value: `${target.pos || 'MF'} · ${signedOvr}`, tone: (isStarSign || isMarqueeSign) ? 'gold' : 'green' },
+      { label: 'POS / OVR', value: `${target.pos || 'MF'}　${signedOvr}`, tone: (isStarSign || isMarqueeSign) ? 'gold' : 'green' },
       { label: signMetricLbl, value: signMetricVal, tone: 'gold' },
       { label: '契約', value: `${target.contractYears || offer.offeredYears || 1}年` }
     ],
@@ -10940,7 +10938,7 @@ function buildIncomingOfferSummaryRowsHtml(validEvents) {
     if (ev.kind === 'loan') {
       tagLabel = 'レンタル';
       tagColor = '#2ecc71';
-      valText = '1年 · 給与100%';
+      valText = '1年　給与100%';
     } else if (ev.kind === 'reply') {
       tagLabel = ev.outcomeLabel || '回答';
       tagColor = ev.outcomeColor || '#38bdf8';
@@ -10949,7 +10947,7 @@ function buildIncomingOfferSummaryRowsHtml(validEvents) {
     return `
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label"><span ${o.playerId ? `data-open-player-id="${escapeCommHtml(o.playerId)}"` : ''}>${escapeCommHtml(o.playerName)}</span> (<span ${(o.buyerClubId || o.buyerClubName) ? `data-open-club-id="${escapeCommHtml(o.buyerClubId || '')}" data-open-club-name="${escapeCommHtml(o.buyerClubName || '')}"` : ''}>${escapeCommHtml(o.buyerClubName)}</span>)</span>
-        <span class="gm-modal-flat-val mono" style="color:${tagColor};">${escapeCommHtml(tagLabel)} · ${escapeCommHtml(valText)}</span>
+        <span class="gm-modal-flat-val mono" style="color:${tagColor};">${escapeCommHtml(tagLabel)}　${escapeCommHtml(valText)}</span>
       </div>
     `;
   }).join('');
@@ -11102,7 +11100,7 @@ function showIncomingOffersSecretarySummaryModal(events) {
         detailHtml: `
           <div class="gm-modal-flat-list">
             <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">対象選手</span><span class="gm-modal-flat-val">${escapeCommHtml(posStr)} #${numStr} ${escapeCommHtml(o.playerName)} (OVR ${o.ovr})</span></div>
-            <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">提示条件</span><span class="gm-modal-flat-val accent-green mono">1年レンタル · 給与100%負担</span></div>
+            <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">提示条件</span><span class="gm-modal-flat-val accent-green mono">1年レンタル　給与100%負担</span></div>
           </div>
         `,
         actions: [openIncomingTabAction, ackAction]
@@ -11128,7 +11126,7 @@ function showIncomingOffersSecretarySummaryModal(events) {
         detailHtml: `
           <div class="gm-modal-flat-list">
             <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">対象選手</span><span class="gm-modal-flat-val">${escapeCommHtml(posStr)} #${numStr} ${escapeCommHtml(o.playerName)}</span></div>
-            <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">回答結果</span><span class="gm-modal-flat-val mono" style="color:${outcomeColor};">${escapeCommHtml(outcomeLabel)}${feeText ? ` · ${escapeCommHtml(feeText)}` : ''}</span></div>
+            <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">回答結果</span><span class="gm-modal-flat-val mono" style="color:${outcomeColor};">${escapeCommHtml(outcomeLabel)}${feeText ? `　${escapeCommHtml(feeText)}` : ''}</span></div>
           </div>
         `,
         actions: [openIncomingTabAction, ackAction]
@@ -11177,7 +11175,7 @@ function showIncomingOffersSecretarySummaryModal(events) {
     if (ev.kind === 'loan') {
       tagLabel = 'レンタル';
       tagColor = '#2ecc71';
-      valText = '1年 · 給与100%';
+      valText = '1年　給与100%';
     } else if (ev.kind === 'reply') {
       tagLabel = ev.outcomeLabel || '回答';
       tagColor = ev.outcomeColor || '#38bdf8';
@@ -11186,7 +11184,7 @@ function showIncomingOffersSecretarySummaryModal(events) {
     return `
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label"><span ${o.playerId ? `data-open-player-id="${escapeCommHtml(o.playerId)}"` : ''}>${escapeCommHtml(o.playerName)}</span> (<span ${(o.buyerClubId || o.buyerClubName) ? `data-open-club-id="${escapeCommHtml(o.buyerClubId || '')}" data-open-club-name="${escapeCommHtml(o.buyerClubName || '')}"` : ''}>${escapeCommHtml(o.buyerClubName)}</span>)</span>
-        <span class="gm-modal-flat-val mono" style="color:${tagColor};">${escapeCommHtml(tagLabel)} · ${escapeCommHtml(valText)}</span>
+        <span class="gm-modal-flat-val mono" style="color:${tagColor};">${escapeCommHtml(tagLabel)}　${escapeCommHtml(valText)}</span>
       </div>
     `;
   }).join('');
@@ -11886,7 +11884,6 @@ function renderCounterOfferModalPlayerHeader(offer, opponentName) {
         <div class="counter-player-sub-row mono">
           ${footHtml ? `<span class="profile-meta-foot">${footHtml}</span>` : ''}
           <span>週給 <strong>${getCurrencySymbol()}${weeklyWage.toLocaleString()}k/週</strong></span>
-          <span class="profile-meta-sep">·</span>
           <span>相手: <strong style="color:#f1f5f9;">${escapeCommHtml(opponentName || '相手クラブ')}</strong></span>
         </div>
       </div>
@@ -12010,7 +12007,7 @@ function openOutgoingCounterOfferModal(offerId) {
   const availBgt = bSummary ? bSummary.transferBudget : (playerClub ? playerClub.funds : 0);
   const submetaEl = document.getElementById('counter-submeta-row');
   if (submetaEl) {
-    submetaEl.innerHTML = `<span>前回提示 ${formatMoney(prevFee)} · 第${(offer.round || 1) + 1}/${offer.maxRounds || 3}回</span><span>移籍予算 ${formatMoney(availBgt)}</span>`;
+    submetaEl.innerHTML = `<span>前回提示 ${formatMoney(prevFee)}　第${(offer.round || 1) + 1}/${offer.maxRounds || 3}回</span><span>移籍予算 ${formatMoney(availBgt)}</span>`;
     submetaEl.classList.remove('hidden');
   }
 
@@ -12298,9 +12295,7 @@ function openIncomingOfferModal() {
   if (metaEl && hdrData) {
     metaEl.innerHTML = `
       <span class="profile-bio-chip">週給 <strong>${getCurrencySymbol()}${hdrData.weeklyWageVal.toLocaleString()}k/週</strong></span>
-      <span class="profile-bio-sep">·</span>
       <span class="profile-bio-chip">市場価値 <strong>${formatMoney(hdrData.estMarketValue)}</strong></span>
-      <span class="profile-bio-sep">·</span>
       <span class="profile-bio-chip">${hdrData.contractText}</span>
     `;
   }
@@ -12324,7 +12319,7 @@ function renderIncomingOfferBody(offer, resultData = null) {
       <div class="incoming-offer-result ${isSuccess ? 'result-success' : 'result-failed'}">
         <div class="result-header mono">
           <span class="result-status-tag ${isSuccess ? 'tag-success' : 'tag-fail'}">${isSuccess ? '交渉成立' : '交渉決裂'}</span>
-          <h3 class="result-title">${isSuccess ? '増額オファー合意 · 移籍成立' : '相手クラブが交渉から撤退'}</h3>
+          <h3 class="result-title">${isSuccess ? '増額オファー合意　移籍成立' : '相手クラブが交渉から撤退'}</h3>
         </div>
         <div class="result-body-text" style="padding: 12px 2px; border-top: 1px solid rgba(255,255,255,0.08); border-bottom: 1px solid rgba(255,255,255,0.08); line-height: 1.6; font-size: 13px; margin: 10px 0;">
           ${resultData.message}
@@ -12817,7 +12812,7 @@ function showYouthPromotionOrOfferModal(playerClub, youth, options = {}, onDone 
     showGmModal({
       allowDuringSkip: false,
       soundKey: 'none',
-      category: isGraduation ? 'ユース卒業 · 獲得オファー' : 'ユース · 獲得オファー',
+      category: isGraduation ? 'ユース卒業　獲得オファー' : 'ユース　獲得オファー',
       title: `${triggerTitle}：${youth.name}`,
       description: speech,
       detailHtml: `
@@ -12894,7 +12889,7 @@ function showYouthPromotionOrOfferModal(playerClub, youth, options = {}, onDone 
   if (typeof showConsultationReplyModal === 'function') {
     showConsultationReplyModal({
       speaker,
-      topic: isGraduation ? 'ユース卒業 · 昇格相談' : 'ユース · 昇格相談',
+      topic: isGraduation ? 'ユース卒業　昇格相談' : 'ユース　昇格相談',
       title: `${youth.name}（${youth.age}歳 / OVR ${ovr}）：トップ昇格の直訴`,
       speech: speechText,
       actions
@@ -12903,7 +12898,7 @@ function showYouthPromotionOrOfferModal(playerClub, youth, options = {}, onDone 
     showGmModal({
       allowDuringSkip: false,
       soundKey: 'none',
-      category: isGraduation ? 'ユース卒業 · 昇格相談' : 'ユース · 昇格相談',
+      category: isGraduation ? 'ユース卒業　昇格相談' : 'ユース　昇格相談',
       title: `${youth.name}：トップ昇格の相談`,
       description: speechText,
       actions
@@ -16428,7 +16423,7 @@ function renderMatchLog() {
     const sfBannerHtml = sfPreview
       ? `<div class="matchday-special-banner is-kind-${sfPreview.kind || 'special'}">
           <span class="matchday-special-title mono">${escapeCommHtml(sfPreview.label)}</span>
-          <span class="matchday-special-sub mono">${escapeCommHtml(sfPreview.h2hText)}${isHome && sfPreview.attendanceBoost > 0 ? ` · 動員+${Math.round(sfPreview.attendanceBoost * 100)}%` : ''} · 勝利ファン${sfPreview.fanWinMult.toFixed(1)}x</span>
+          <span class="matchday-special-sub mono">${escapeCommHtml(sfPreview.h2hText)}${isHome && sfPreview.attendanceBoost > 0 ? `　動員+${Math.round(sfPreview.attendanceBoost * 100)}%` : ''}　勝利ファン${sfPreview.fanWinMult.toFixed(1)}x</span>
         </div>`
       : '';
 
@@ -16621,7 +16616,7 @@ function renderMatchLog() {
                 <span class="matchday-upcoming-eyebrow mono">NEXT MATCH</span>
                 <span class="matchday-upcoming-title">${escapeCommHtml(nextMatchObj.title || '')}</span>
               </span>
-              <span class="matchday-upcoming-date mono">${countdownLabel} · ${escapeCommHtml(nextDayObj.displayDate || '')}</span>
+              <span class="matchday-upcoming-date mono">${countdownLabel}　${escapeCommHtml(nextDayObj.displayDate || '')}</span>
             </div>
             <div class="matchday-upcoming-fixture">
               <div class="matchday-upcoming-opp">
@@ -18121,13 +18116,13 @@ function renderIncomingOffers() {
 
       if (offer.status === 'pending') {
         const waitLabel = typeof formatOfferWaitLabel === 'function' ? formatOfferWaitLabel(offer, offer.pendingDays) : `残${offer.pendingDays || 1}日`;
-        statusBadge = `<span class="offer-deadline-badge mono accent-gold">相手回答待ち · ${waitLabel}</span>`;
+        statusBadge = `<span class="offer-deadline-badge mono accent-gold">相手回答待ち　${waitLabel}</span>`;
         actionButtons = `
           <button type="button" class="btn btn-sm btn-offer-reject" data-outgoing-cancel="${offer.id}">オファー撤回</button>
         `;
       } else if (offer.status === 'cpu_counter') {
         const dlLabel = typeof formatOfferDeadlineLabel === 'function' ? formatOfferDeadlineLabel(offer, offer.pendingDays) : `残${offer.pendingDays || 1}日`;
-        statusBadge = `<span class="offer-deadline-badge mono accent-gold">逆提示 · ${dlLabel}</span>`;
+        statusBadge = `<span class="offer-deadline-badge mono accent-gold">逆提示　${dlLabel}</span>`;
         actionButtons = `
           <button type="button" class="btn btn-sm btn-offer-accept" data-outgoing-accept-counter="${offer.id}">受諾 (<span class="mono">${formatMoney(offer.counterFee)}</span>)</button>
           <button type="button" class="btn btn-sm btn-offer-counter" data-outgoing-reoffer="${offer.id}">再提示して交渉</button>
@@ -18137,7 +18132,7 @@ function renderIncomingOffers() {
         const remAgreeDays = Math.max(1, offer.agreedDaysLeft ?? 5);
         const dlLabel = typeof formatOfferDeadlineLabel === 'function' ? formatOfferDeadlineLabel(offer, remAgreeDays) : `残${remAgreeDays}日`;
         const needsPersonal = (offer.dealType || 'buy') === 'buy' && !offer.personalTermsAgreed;
-        statusBadge = `<span class="offer-deadline-badge mono accent-green">${needsPersonal ? 'クラブ間合意' : '合意済'} · ${dlLabel}</span>`;
+        statusBadge = `<span class="offer-deadline-badge mono accent-green">${needsPersonal ? 'クラブ間合意' : '合意済'}　${dlLabel}</span>`;
         actionButtons = needsPersonal
           ? `
             <button type="button" class="btn btn-sm btn-offer-accept" data-outgoing-personal-terms="${offer.id}">個人条件を交渉する</button>
@@ -18221,7 +18216,7 @@ function renderIncomingOffers() {
             <div class="offer-finance-block">
               ${(offer.dealType || 'buy') === 'buy' && !offer.personalTermsAgreed && offer.status !== 'signed' ? `
                 <span class="offer-finance-label">支払条件</span>
-                <span class="offer-finance-val mono">${(offer.installmentYears || 1) > 1 ? `${offer.installmentYears}年分割` : '一括払い'}${(offer.sellOnPct || 0) > 0 ? ` · 歩合${offer.sellOnPct}%` : ''}</span>
+                <span class="offer-finance-val mono">${(offer.installmentYears || 1) > 1 ? `${offer.installmentYears}年分割` : '一括払い'}${(offer.sellOnPct || 0) > 0 ? `　歩合${offer.sellOnPct}%` : ''}</span>
               ` : `
                 <span class="offer-finance-label">提示週給 / 契約</span>
                 <span class="offer-finance-val mono">${getCurrencySymbol()}${(offer.offeredWage || 0).toLocaleString()}k/週 (${offer.offeredYears}年)</span>
@@ -18268,10 +18263,10 @@ function renderIncomingOffers() {
 
     if (offer.status === 'personal_terms') {
       const waitLabel = typeof formatOfferWaitLabel === 'function' ? formatOfferWaitLabel(offer, offer.pendingDays) : `残${offer.pendingDays || 1}日`;
-      deadlineBadge = `<span class="offer-deadline-badge mono accent-green">個人交渉中 · ${waitLabel}</span>`;
+      deadlineBadge = `<span class="offer-deadline-badge mono accent-green">個人交渉中　${waitLabel}</span>`;
       actionButtons = `
         <span class="mono accent-green" style="font-size: 11.5px; padding: 4px 0;">
-          クラブ間合意済 · 選手と条件協議中
+          クラブ間合意済　選手と条件協議中
         </span>
         <button type="button" class="btn btn-sm btn-offer-reject" data-offer-reject="${offer.id}">合意を撤回</button>
       `;
@@ -18280,7 +18275,7 @@ function renderIncomingOffers() {
       actionButtons = `<span class="mono text-muted" style="font-size: 11.5px; padding: 4px;">${escapeCommHtml(offer.personalRejectReason || '選手と相手クラブの個人条件が合意せず破談')}</span>`;
     } else if (offer.status === 'negotiating') {
       const waitLabel = typeof formatOfferWaitLabel === 'function' ? formatOfferWaitLabel(offer, offer.pendingDays) : `残${offer.pendingDays || 1}日`;
-      deadlineBadge = `<span class="offer-deadline-badge mono accent-gold">上乗せ回答待ち · ${waitLabel}</span>`;
+      deadlineBadge = `<span class="offer-deadline-badge mono accent-gold">上乗せ回答待ち　${waitLabel}</span>`;
       actionButtons = `
         <span class="mono accent-gold" style="font-size: 11.5px; padding: 4px 0;">
           要求額: ${formatMoney(offer.demandedFee || offer.counterFee)}
@@ -18289,7 +18284,7 @@ function renderIncomingOffers() {
       `;
     } else if (offer.status === 'cpu_revised') {
       const dlLabel = typeof formatOfferDeadlineLabel === 'function' ? formatOfferDeadlineLabel(offer, offer.daysLeft) : `残${offer.daysLeft}日`;
-      deadlineBadge = `<span class="offer-deadline-badge mono accent-gold">相手再提示 · ${dlLabel}</span>`;
+      deadlineBadge = `<span class="offer-deadline-badge mono accent-gold">相手再提示　${dlLabel}</span>`;
       actionButtons = `
         <button type="button" class="btn btn-sm btn-offer-accept" data-offer-accept="${offer.id}">承諾して売却</button>
         <button type="button" class="btn btn-sm btn-offer-counter" data-offer-counter="${offer.id}">さらに上乗せ要求</button>
@@ -18297,7 +18292,7 @@ function renderIncomingOffers() {
       `;
     } else if (offer.status === 'counter_agreed') {
       const dlLabel = typeof formatOfferDeadlineLabel === 'function' ? formatOfferDeadlineLabel(offer, offer.daysLeft) : `残${offer.daysLeft}日`;
-      deadlineBadge = `<span class="offer-deadline-badge mono accent-green">上乗せ合意 · ${dlLabel}</span>`;
+      deadlineBadge = `<span class="offer-deadline-badge mono accent-green">上乗せ合意　${dlLabel}</span>`;
       actionButtons = `
         <button type="button" class="btn btn-sm btn-offer-accept" data-offer-accept="${offer.id}">新金額で承諾 (<span class="mono">${formatMoney(offer.offerFee)}</span>)</button>
         <button type="button" class="btn btn-sm btn-offer-reject" data-offer-reject="${offer.id}">拒否する</button>
@@ -18326,13 +18321,13 @@ function renderIncomingOffers() {
       // 通常の pending
       const dlLabel = typeof formatOfferDeadlineLabel === 'function' ? formatOfferDeadlineLabel(offer, offer.daysLeft) : `残${offer.daysLeft}日`;
       if (offer.isLoanOffer) {
-        deadlineBadge = `<div class="offer-deadline-badge mono accent-green">レンタル打診 · ${dlLabel}</div>`;
+        deadlineBadge = `<div class="offer-deadline-badge mono accent-green">レンタル打診　${dlLabel}</div>`;
         actionButtons = `
           <button type="button" class="btn btn-sm btn-offer-accept" data-offer-accept="${offer.id}" style="font-weight: 700;">レンタルへ送り出す</button>
           <button type="button" class="btn btn-sm btn-offer-reject" data-offer-reject="${offer.id}">残留させる</button>
         `;
       } else {
-        deadlineBadge = `<div class="offer-deadline-badge mono">回答期限 · ${dlLabel}</div>`;
+        deadlineBadge = `<div class="offer-deadline-badge mono">回答期限　${dlLabel}</div>`;
         actionButtons = `
           <button type="button" class="btn btn-sm btn-offer-accept" data-offer-accept="${offer.id}">承諾して売却</button>
           <button type="button" class="btn btn-sm btn-offer-reject" data-offer-reject="${offer.id}">拒否する</button>
@@ -19163,7 +19158,7 @@ function renderYouthScoutingPanel() {
               `;
             })()}
             <div class="mono text-muted" style="font-size:10.5px; display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
-              <span>${flag} ${nat}</span> · <span>${y.age}歳</span>${footHtml ? ` · <span class="profile-meta-foot">${footHtml}</span>` : ''} · <span>${y.scoutRegionName || '発掘'}</span>
+              <span>${flag} ${nat}</span>　<span>${y.age}歳</span>${footHtml ? `　<span class="profile-meta-foot">${footHtml}</span>` : ''}　<span>${y.scoutRegionName || '発掘'}</span>
             </div>
             <div class="staff-stats-chips" style="margin-top:0;">
               <span class="staff-stat-chip stat-rank-${rAtk.rank}">ATK <strong>${rAtk.rank}</strong> <span class="text-muted">${y.atk}</span></span>
@@ -19467,7 +19462,7 @@ function renderGmDuties() {
       level: 'critical',
       badge: '重要',
       title: 'スポンサー契約の締結',
-      desc: `未契約 ${spWin.pendingSlots.length}枠 · 期限 ${spWin.deadlineLabel}（${spLeftText}）`,
+      desc: `未契約 ${spWin.pendingSlots.length}枠　期限 ${spWin.deadlineLabel}（${spLeftText}）`,
       action: 'open-sponsor-selection'
     };
     if (spWin.daysLeft <= 7) {
@@ -20150,7 +20145,7 @@ function renderFinanceBudgetPanel() {
               const isOut = inst.direction === 'out';
               return `
                 <div class="finance-flat-row">
-                  <span class="finance-row-label"><span ${inst.playerId ? `data-open-player-id="${escapeCommHtml(inst.playerId)}"` : ''}>${escapeCommHtml(inst.playerName || '移籍分割')}</span> · 残${inst.remainingSeasons}季</span>
+                  <span class="finance-row-label"><span ${inst.playerId ? `data-open-player-id="${escapeCommHtml(inst.playerId)}"` : ''}>${escapeCommHtml(inst.playerName || '移籍分割')}</span>　残${inst.remainingSeasons}季</span>
                   <span class="finance-row-val mono ${isOut ? 'text-danger' : 'accent-green'}">${isOut ? '-' : '+'}${formatMoney(inst.amountPerSeason || 0)}/季</span>
                 </div>
               `;
@@ -20220,23 +20215,23 @@ function renderFinanceBudgetPanel() {
         <div class="finance-flat-list">
           <div class="finance-flat-row">
             <span class="finance-row-label">週給枠（使用 / 上限）</span>
-            <span class="finance-row-val mono">${formatWage(summary.weeklyPayroll).replace('/週', '')} / ${formatWage(summary.wageBudgetWeekly)} · ${summary.wageUsagePct}%</span>
+            <span class="finance-row-val mono">${formatWage(summary.weeklyPayroll).replace('/週', '')} / ${formatWage(summary.wageBudgetWeekly)}　${summary.wageUsagePct}%</span>
           </div>
           <div class="finance-flat-row">
             <span class="finance-row-label"><i class="finance-dot seg-players"></i>選手週給（${activePlayers.length}名）</span>
-            <span class="finance-row-val mono">${formatWage(playerWeekly)} · ${pSharePct}%</span>
+            <span class="finance-row-val mono">${formatWage(playerWeekly)}　${pSharePct}%</span>
           </div>
           <div class="finance-flat-row">
             <span class="finance-row-label"><i class="finance-dot seg-manager"></i>監督給与</span>
-            <span class="finance-row-val mono">${formatWage(managerWeekly)} · ${mSharePct}%</span>
+            <span class="finance-row-val mono">${formatWage(managerWeekly)}　${mSharePct}%</span>
           </div>
           <div class="finance-flat-row">
             <span class="finance-row-label"><i class="finance-dot seg-coaches"></i>指導陣給与</span>
-            <span class="finance-row-val mono">${formatWage(coachWeekly)} · ${cSharePct}%</span>
+            <span class="finance-row-val mono">${formatWage(coachWeekly)}　${cSharePct}%</span>
           </div>
           <div class="finance-flat-row">
             <span class="finance-row-label">今季末満了予定（残1年以下）</span>
-            <span class="finance-row-val mono ${expiringPlayers.length > 0 ? 'accent-gold' : 'text-muted'}">${expiringPlayers.length}名 · 解放見込 ${formatWage(expiringWeeklySum)}</span>
+            <span class="finance-row-val mono ${expiringPlayers.length > 0 ? 'accent-gold' : 'text-muted'}">${expiringPlayers.length}名　解放見込 ${formatWage(expiringWeeklySum)}</span>
           </div>
         </div>
       </section>
@@ -20257,7 +20252,7 @@ function renderFinanceBudgetPanel() {
                   <span class="finance-earner-name">${escapeCommHtml(p.name)}</span>
                   <span class="finance-earner-meta mono">残${p.contractYears || 0}年</span>
                 </span>
-                <span class="finance-row-val mono">${formatWage(pw)} · ${pct}%</span>
+                <span class="finance-row-val mono">${formatWage(pw)}　${pct}%</span>
               </div>
             `;
           }).join('') : '<div class="finance-empty-row">対象選手なし</div>'}
@@ -21017,7 +21012,7 @@ function buildPlayerHexagonChartSvg(attrs, scoutRanges = null, compareMeta = nul
     ? `
       <div class="hex-compare-legend mono">
         <span class="hex-legend-item"><i class="hex-legend-dot is-target"></i>対象選手</span>
-        <span class="hex-legend-item"><i class="hex-legend-dot is-bench"></i>自軍比較 (${escapeCommHtml(compareMeta.pos || '')}: ${escapeCommHtml(compareMeta.name || '')} · OVR ${compareMeta.ovr || '-'})</span>
+        <span class="hex-legend-item"><i class="hex-legend-dot is-bench"></i>自軍比較 (${escapeCommHtml(compareMeta.pos || '')}: ${escapeCommHtml(compareMeta.name || '')}　OVR ${compareMeta.ovr || '-'})</span>
       </div>
     `
     : '';
@@ -23318,7 +23313,7 @@ function openPlayerProfileModal(playerId) {
   const posPillEl = document.getElementById('profile-pos-pill');
   if (posPillEl) {
     const subPosTextHtml = subsFiltered.length > 0
-      ? `<span class="profile-meta-subpos">/${formatColoredPosListHtml(subsFiltered, true)}</span>`
+      ? `<span class="profile-meta-subpos">${formatColoredPosListHtml(subsFiltered, true)}</span>`
       : '';
     posPillEl.innerHTML = `
       <span class="profile-meta-mainpos">${formatColoredPosListHtml(mains, false)}</span>${subPosTextHtml}
@@ -23342,9 +23337,7 @@ function openPlayerProfileModal(playerId) {
     if (isArchivedPlayer) {
       youthMetaHtml = `
         <span class="profile-bio-chip">通算出場 <strong>${careerApps}試合</strong></span>
-        <span class="profile-bio-sep">·</span>
         <span class="profile-bio-chip">通算得点 <strong>${careerGoals}G</strong></span>
-        <span class="profile-bio-sep">·</span>
         <span class="profile-bio-chip text-muted">記録アーカイブ</span>
       `;
     } else if (isYouth) {
@@ -23352,15 +23345,12 @@ function openPlayerProfileModal(playerId) {
       const potRankClass = potRank === 'S' ? 'stat-rank-S' : (potRank === 'A' ? 'stat-rank-A' : (potRank === 'B' ? 'stat-rank-B' : (potRank === 'C' ? 'stat-rank-C' : (potRank === 'D' ? 'stat-rank-D' : 'stat-rank-E'))));
       youthMetaHtml = `
         <span class="profile-bio-chip">想定週給 <strong>${getCurrencySymbol()}${(p.wage || 2.5).toLocaleString()}k/週</strong></span>
-        <span class="profile-bio-sep">·</span>
         <span class="profile-bio-chip ${potRankClass}" style="font-weight:800;">POT: ${potRank}</span>
       `;
     } else {
       youthMetaHtml = `
         <span class="profile-bio-chip">${isMarket ? '要求週給' : '週給'} <strong>${getCurrencySymbol()}${weeklyWageVal.toLocaleString()}k/週</strong></span>
-        <span class="profile-bio-sep">·</span>
         <button type="button" class="profile-inline-mv-link profile-metric-clickable" data-switch-profile-tab="market-value" title="市場価値推移グラフを表示">市場価値 <strong>${formatMoney(estMarketValue)}</strong></button>
-        <span class="profile-bio-sep">·</span>
         <span class="profile-bio-chip">契約 ${p.contractYears}年</span>
       `;
     }
@@ -23401,7 +23391,7 @@ function openPlayerProfileModal(playerId) {
                 <div class="training-prog-fill" style="width: ${prog}%;"></div>
               </div>
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:6px;">
-                <span class="text-muted mono" style="font-size: 10px;">同時枠 ${activeTrainCount}/${maxTrainSlots} · 完了 ${completedTrainCount}/${MAX_POSITION_TRAINING_PER_PLAYER} · ${speedHint}</span>
+                <span class="text-muted mono" style="font-size: 10px;">同時枠 ${activeTrainCount}/${maxTrainSlots}　完了 ${completedTrainCount}/${MAX_POSITION_TRAINING_PER_PLAYER}　${speedHint}</span>
                 <button type="button" class="btn btn-secondary btn-sm btn-cancel-training" data-player-id="${p.id}" style="padding: 4px 10px; font-size: 11px; white-space: nowrap;">特訓中止</button>
               </div>
             </div>
@@ -23445,7 +23435,7 @@ function openPlayerProfileModal(playerId) {
                 <button type="button" class="btn btn-accent btn-sm btn-start-training" data-player-id="${p.id}" ${slotFull ? 'disabled' : ''} style="padding: 5px 12px; font-size: 11.5px; white-space: nowrap; flex-shrink: 0;">${slotFull ? '枠満杯' : '特訓開始'}</button>
               </div>
               <div class="text-muted mono" style="font-size: 10px; margin-top: 5px; line-height: 1.35;">
-                同時枠 <span style="color:${slotFull ? '#f87171' : '#2ecc71'}; font-weight:700;">${activeTrainCount}/${maxTrainSlots}</span> · 生涯特訓 ${completedTrainCount}/${MAX_POSITION_TRAINING_PER_PLAYER} · ${speedHint}
+                同時枠 <span style="color:${slotFull ? '#f87171' : '#2ecc71'}; font-weight:700;">${activeTrainCount}/${maxTrainSlots}</span>　生涯特訓 ${completedTrainCount}/${MAX_POSITION_TRAINING_PER_PLAYER}　${speedHint}
               </div>
             </div>
           </div>
@@ -23645,7 +23635,7 @@ function openPlayerProfileModal(playerId) {
           ${clubEmblem}
           <div class="fotmob-yearly-team-stack">
             <span class="fotmob-yearly-club">${r.clubName}</span>
-            <span class="fotmob-yearly-season mono">${r.seasonYear} · ${r.age}歳</span>
+            <span class="fotmob-yearly-season mono">${r.seasonYear} ${r.age}歳</span>
           </div>
         </div>
         <div class="fotmob-yearly-cols mono">
@@ -23700,7 +23690,7 @@ function openPlayerProfileModal(playerId) {
       <button type="button" class="btn ${isYouthUnderAge ? 'btn-secondary' : 'btn-primary'} mono btn-modal-promote-youth" data-youth-id="${p.id}" style="flex: 1; font-weight: 700; padding: 9px 12px;" ${isYouthUnderAge ? 'disabled' : ''}>
         ${isYouthUnderAge
           ? `トップ昇格は${youthMinPromoAge}歳から（現在 ${p.age}歳）`
-          : `トップチームへ昇格 (契約金 ${getCurrencySymbol()}40k · 週給 ${getCurrencySymbol()}${p.wage || 2.5}k · 3年)`}
+          : `トップチームへ昇格 (契約金 ${getCurrencySymbol()}40k　週給 ${getCurrencySymbol()}${p.wage || 2.5}k　3年)`}
       </button>
       <button type="button" class="btn btn-danger-outline mono btn-modal-release-youth" data-youth-id="${p.id}" style="font-weight: 700; padding: 9px 14px;">
         放出
@@ -23793,7 +23783,7 @@ function openPlayerProfileModal(playerId) {
             <span class="profile-inline-label">特徴</span>
             <div class="profile-traits-content">
               <div class="profile-traits-wrap">
-                ${traits.map(t => `<button type="button" class="profile-trait-tag is-active-trait" data-trait-name="${t}" aria-expanded="false">・ ${t}</button>`).join('')}
+                ${traits.map(t => `<button type="button" class="profile-trait-tag is-active-trait" data-trait-name="${t}" aria-expanded="false">${t}</button>`).join('')}
               </div>
             </div>
           </div>
@@ -24454,7 +24444,7 @@ function resolveClubDetailData(clubIdOrName) {
       formationObj,
       tacticalStyleLabel: String((tacticDef && tacticDef.name) || 'ポゼッション').replace(/（.*?）|\(.*?\)/g, '').trim(),
       managerName: (domClub.manager && domClub.manager.name) || null,
-      rankText: rank ? `${rank}位 · ${domClub.pts || 0}pt` : '',
+      rankText: rank ? `${rank}位　${domClub.pts || 0}pt` : '',
       recentForm,
       leagueStats: {
         rank,
@@ -24540,7 +24530,7 @@ function resolveClubDetailData(clubIdOrName) {
             const fRank = sortedFl.findIndex(c => c && c.id === euroDef.id) + 1;
             const fDivCode = `${fCc}-${dk.toUpperCase()}`;
             if ((idxClub.played || 0) > 0 && fRank > 0) {
-              foreignLeagueRankText = `${fDivCode} ${fRank}位 · ${idxClub.pts || 0}pt`;
+              foreignLeagueRankText = `${fDivCode} ${fRank}位　${idxClub.pts || 0}pt`;
               foreignLeagueStats = {
                 compCode: fDivCode,
                 rank: fRank,
@@ -24647,7 +24637,7 @@ function resolveClubDetailData(clubIdOrName) {
       formationObj,
       tacticalStyleLabel,
       managerName: null,
-      rankText: foreignLeagueRankText || (euroCompStats ? `${euroCompStats.compCode} ${euroCompStats.rank}位 · ${euroCompStats.pts}pt` : countryName),
+      rankText: foreignLeagueRankText || (euroCompStats ? `${euroCompStats.compCode} ${euroCompStats.rank}位　${euroCompStats.pts}pt` : countryName),
       recentForm: foreignRecentForm,
       leagueStats: foreignLeagueStats || euroCompStats,
       domesticCups: foreignDomesticCups,
@@ -25030,7 +25020,7 @@ function renderClubDetailTabContent() {
       <div class="cd-section-title">国内カップ戦</div>
       <div class="cd-kv-grid">
         ${ctx.domesticCups.map(dc => {
-          const recStr = dc.played > 0 ? `${dc.played}試 (${dc.won}勝${dc.drawn}分${dc.lost}敗 · ${dc.gf}-${dc.ga})` : '未消化';
+          const recStr = dc.played > 0 ? `${dc.played}試 (${dc.won}勝${dc.drawn}分${dc.lost}敗　${dc.gf}-${dc.ga})` : '未消化';
           return `
             <div class="cd-kv-row">
               <span class="cd-kv-label"><strong style="color:var(--text-main);margin-right:6px;">${dc.code}</strong>${dc.name}</span>
@@ -25759,7 +25749,7 @@ function renderIntroClubDetail() {
 
     <div class="detail-tactic-box">
       <span class="detail-tactic-label">初期陣形 / 戦術:</span>
-      <strong class="detail-tactic-name mono">${formationKey} · ${tacticLabel}</strong>
+      <strong class="detail-tactic-name mono">${formationKey}　${tacticLabel}</strong>
     </div>
     <div class="detail-tactic-box">
       <span class="detail-tactic-label">初期本拠地:</span>
@@ -28685,7 +28675,7 @@ function renderTacticalManagerBanner() {
     container.innerHTML = `
       <div class="manager-banner-unified">
         <div class="manager-banner-row-top">
-          <span class="text-danger mono font-bold">監督不在 · 経営 &gt; 監督・指導陣</span>
+          <span class="text-danger mono font-bold">監督不在　経営 &gt; 監督・指導陣</span>
         </div>
         <div class="manager-banner-row-bottom mono" id="board-readonly-meta">
           <div class="board-readonly-pair">
@@ -28847,7 +28837,7 @@ function renderManagerManagementPanel() {
                 <span class="flat-row-title" style="font-size:16px;">${mgr.name}</span>
                 <span class="staff-specialty-tag">${mgr.specialty || 'バランス型'}</span>
               </div>
-              <span class="mono text-muted wage-nowrap" style="font-size:11.5px;">${mgr.nationality} · ${mgr.age}歳</span>
+              <span class="mono text-muted wage-nowrap" style="font-size:11.5px;">${mgr.nationality}　${mgr.age}歳</span>
             </div>
             <div class="flat-row-meta">${mgr.bio}</div>
           </div>
@@ -28907,7 +28897,7 @@ function renderManagerManagementPanel() {
     currentCardHtml = `
       <div class="manager-current-card" style="border-color: rgba(231, 76, 60, 0.4); justify-content: center; padding: 24px; text-align: center;">
         <div class="mono text-danger font-bold" style="font-size: 14px; margin-bottom: 12px;">
-          監督不在 · 後任監督の招聘が必要
+          監督不在　後任監督の招聘が必要
         </div>
         <div>
           <button type="button" class="btn btn-primary mono" id="btn-open-change-manager" style="font-weight: 700; padding: 10px 24px; font-size: 14px;">
@@ -28994,7 +28984,7 @@ async function extendPlayerManagerContract(options = {}) {
       detailHtml: `
         <div class="gm-report-next-bar">
           <span class="gm-report-next-label">更新条件</span>
-          <span class="gm-report-next-val mono">週給 ${escapeCommHtml(mWageStr)} · ${addedYears}年延長（残契約 ${newYears}年）</span>
+          <span class="gm-report-next-val mono">週給 ${escapeCommHtml(mWageStr)}　${addedYears}年延長（残契約 ${newYears}年）</span>
         </div>`
     });
   }
@@ -29293,7 +29283,7 @@ function openManagerHireModal() {
                   <div style="flex:1; min-width:0;">
                     <div class="flat-row-title" style="font-size:14.5px; line-height:1.25;">${cand.name}</div>
                     <div class="flat-row-meta mono" style="margin-top:2px;">
-                      ${cand.nationality} · ${cand.age}歳
+                      ${cand.nationality}　${cand.age}歳
                     </div>
                   </div>
                   <button type="button" class="btn btn-hire-manager mono" data-manager-id="${cand.id}" ${repBlocked ? 'disabled' : ''} style="font-weight: 700; padding: 6px 12px; font-size: 11.5px; white-space: nowrap; flex-shrink: 0;">
@@ -29304,7 +29294,7 @@ function openManagerHireModal() {
                   <span class="staff-specialty-tag">${cand.specialty || 'バランス型'}</span>
                   <strong class="wage-nowrap">${getCurrencySymbol()}${cand.weeklyWage}k/週</strong>
                   ${eff.minReputation > 0 ? `<span class="wage-nowrap" style="color:#cbd5e1;">Rep ${eff.minReputation}</span>` : ''}
-                  <span class="wage-nowrap"><strong style="color:#38bdf8;">${cand.preferredFormation}</strong> · <strong class="accent-green">${tacticLabel}</strong></span>
+                  <span class="wage-nowrap"><strong style="color:#38bdf8;">${cand.preferredFormation}</strong>　<strong class="accent-green">${tacticLabel}</strong></span>
                 </div>
                 <div class="staff-stats-chips" style="margin-top:0;">
                   <span class="staff-stat-chip stat-rank-${rTac}">戦術眼 <strong>${rTac}</strong></span>
@@ -29596,7 +29586,7 @@ function renderCoachingStaffPanel() {
               <div class="coach-name font-bold">${c.name}</div>
               <div class="coach-wage-meta mono">
                 <span class="font-bold">${getCurrencySymbol()}${c.weeklyWage}k/週</span>
-                <span class="${contractCls}">· ${contractTxt}</span>
+                <span class="${contractCls}">${contractTxt}</span>
                 <span class="text-muted">(${c.nationality}/${c.age}歳)</span>
               </div>
               <div class="staff-stats-chips">
@@ -29744,7 +29734,7 @@ function openCoachHireModal(category, slotIndex) {
                   <span class="staff-specialty-tag">${c.specialty || '実戦指導型'}</span>
                   <span class="accent-gold mono" style="font-size: 11px;">${getCurrencySymbol()}${c.weeklyWage}k/週 ${reqRep > 0 ? `(要Rep ${reqRep})` : ''}</span>
                 </div>
-                <div class="coach-cand-meta mono text-muted" style="font-size: 10px;">${c.nationality} / ${c.age}歳 · 提示契約 3年</div>
+                <div class="coach-cand-meta mono text-muted" style="font-size: 10px;">${c.nationality} / ${c.age}歳　提示契約 3年</div>
                 <div class="staff-stats-chips">
                   <span class="staff-stat-chip stat-rank-${rC}">指導 <strong>${rC}</strong></span>
                   <span class="staff-stat-chip stat-rank-${rY}">育成 <strong>${rY}</strong></span>
@@ -29827,7 +29817,7 @@ async function hireCoach(category, slotIndex, coachId) {
       return false;
     }
     const feeNote = buyoutFee === 0 ? `${getCurrencySymbol()}0（契約満了）` : `${getCurrencySymbol()}${buyoutFee.toLocaleString()}k`;
-    const ok = await showAppConfirm(`${previewOldCoach.name}コーチを退任させ、${previewNewCoach.name}コーチ（${previewNewCoach.roleLabel || category}）と新規契約しますか？\n（前任違約金: ${feeNote} / 新コーチ週給: ${getCurrencySymbol()}${previewNewCoach.weeklyWage}k · 3年契約）`, { okText: '契約する' });
+    const ok = await showAppConfirm(`${previewOldCoach.name}コーチを退任させ、${previewNewCoach.name}コーチ（${previewNewCoach.roleLabel || category}）と新規契約しますか？\n（前任違約金: ${feeNote} / 新コーチ週給: ${getCurrencySymbol()}${previewNewCoach.weeklyWage}k　3年契約）`, { okText: '契約する' });
     if (!ok) return false;
   } else {
     const ok = await showAppConfirm(`${previewNewCoach.name}コーチ（${previewNewCoach.roleLabel || category}）と新規契約しますか？\n（契約期間: 3年 / 週給: ${getCurrencySymbol()}${previewNewCoach.weeklyWage}k）`, { okText: '契約する' });
@@ -29902,7 +29892,7 @@ async function hireCoach(category, slotIndex, coachId) {
       detailHtml: `
         <div class="gm-report-next-bar">
           <span class="gm-report-next-label">契約条件</span>
-          <span class="gm-report-next-val mono">週給 ${escapeCommHtml(wageStr)} · ${newCoach.contractYears}年契約（${escapeCommHtml(newCoach.specialty || '実戦指導型')}）</span>
+          <span class="gm-report-next-val mono">週給 ${escapeCommHtml(wageStr)}　${newCoach.contractYears}年契約（${escapeCommHtml(newCoach.specialty || '実戦指導型')}）</span>
         </div>`,
       actions: stillHasExpired
         ? [{ label: '次の契約満了コーチを確認', className: 'btn btn-primary', onClick: () => { openCoachRenewalDecisionModal(); } }]
@@ -29972,7 +29962,7 @@ async function extendCoachContract(category, slotIndex = 0, options = {}) {
       detailHtml: `
         <div class="gm-report-next-bar">
           <span class="gm-report-next-label">更新条件</span>
-          <span class="gm-report-next-val mono">週給 ${escapeCommHtml(wageStr)} · ${addedYears}年延長（残契約 ${newYears}年）</span>
+          <span class="gm-report-next-val mono">週給 ${escapeCommHtml(wageStr)}　${addedYears}年延長（残契約 ${newYears}年）</span>
         </div>`,
       actions: shouldChain
         ? [{ label: '次の契約満了コーチを確認', className: 'btn btn-primary', onClick: () => { openCoachRenewalDecisionModal(); } }]
@@ -30268,12 +30258,12 @@ function openInitialStaffSetupModal(club, options = {}) {
       )).join('');
 
       body.innerHTML = `
-        <div class="flat-section-label mono">サポート秘書 · 1年契約 · 毎季開幕時に更新</div>
+        <div class="flat-section-label mono">サポート秘書　1年契約　毎季開幕時に更新</div>
         <div style="display: flex; flex-direction: column;">${secretariesHtml}</div>
         <div class="gm-modal-flat-list" style="margin-top: 8px;">
           <div class="gm-modal-flat-row">
             <span class="gm-modal-flat-label">契約期間</span>
-            <span class="gm-modal-flat-val">1年契約 · 毎季開幕時に延長または交代</span>
+            <span class="gm-modal-flat-val">1年契約　毎季開幕時に延長または交代</span>
           </div>
           <div class="gm-modal-flat-row">
             <span class="gm-modal-flat-label">契約費用</span>
@@ -30312,7 +30302,7 @@ function openInitialStaffSetupModal(club, options = {}) {
                 <span class="mono font-bold flat-row-wage" style="font-size: 12px;">${getCurrencySymbol()}${m.weeklyWage}k/週</span>
               </div>
               <div class="flat-row-meta mono">
-                ${m.nationality} · ${m.age}歳 · <span style="color:#38bdf8;">${m.preferredFormation}</span> · <span style="color:#2ecc71;">${m.tacticLabel}</span>
+                ${m.nationality}　${m.age}歳　<span style="color:#38bdf8;">${m.preferredFormation}</span>　<span style="color:#2ecc71;">${m.tacticLabel}</span>
               </div>
               <div class="staff-stats-chips">
                 <span class="staff-stat-chip stat-rank-${rTac}">戦術眼 <strong>${rTac}</strong></span>
@@ -30364,7 +30354,7 @@ function openInitialStaffSetupModal(club, options = {}) {
                 </div>
                 <span class="mono font-bold flat-row-wage" style="font-size:11.5px;">${getCurrencySymbol()}${c.weeklyWage}k/週</span>
               </div>
-              <div class="flat-row-meta mono" style="font-size:10.5px;">${c.nationality} · ${c.age}歳</div>
+              <div class="flat-row-meta mono" style="font-size:10.5px;">${c.nationality}　${c.age}歳</div>
               <div class="staff-stats-chips" style="margin-top:4px;">
                 <span class="staff-stat-chip stat-rank-${rC}">指導 <strong>${rC}</strong></span>
                 <span class="staff-stat-chip stat-rank-${rY}">育成 <strong>${rY}</strong></span>
@@ -32475,7 +32465,7 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
           <div class="sponsor-option-main">
             <div class="sponsor-option-top">
               <span class="sponsor-option-name">${escapeCommHtml(sp.name)}</span>
-              <span class="sponsor-option-sector">${escapeCommHtml(sp.sector || 'パートナー')} · 契約中</span>
+              <span class="sponsor-option-sector">${escapeCommHtml(sp.sector || 'パートナー')}　契約中</span>
             </div>
             <div class="sponsor-option-meta mono">
               <span>${escapeCommHtml(getB1Label(sp))}: <strong>+${formatMoney(sp.clBonus || 0)}</strong></span>
@@ -32538,7 +32528,7 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
       listHtml = `
         <div class="sponsor-slot-summary">
           <span>${curMeta.desc || ''}</span>
-          <span class="mono">契約中 · 残り ${sp.yearsRemaining}年</span>
+          <span class="mono">契約中　残り ${sp.yearsRemaining}年</span>
         </div>
         <div class="sponsor-options-list">
           <div class="sponsor-option-row is-selected">
@@ -32740,7 +32730,7 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
               <div class="gm-report-wrap">
                 <div class="gm-report-next-bar">
                   <span class="gm-report-next-label">締結パートナー</span>
-                  <span class="gm-report-next-val">${escapeCommHtml(signedNames.join(' · '))}</span>
+                  <span class="gm-report-next-val">${escapeCommHtml(signedNames.join('　'))}</span>
                 </div>
                 <div class="gm-report-next-bar">
                   <span class="gm-report-next-label">基本年額合計</span>
@@ -32846,7 +32836,7 @@ function renderBoardPsrSponsorPanel(club) {
         </div>
         <div class="board-sponsor-row-right mono">
           <span class="board-sponsor-fee">${formatMoney(sp.baseAnnual || 0)}/年</span>
-          <span class="board-sponsor-meta">残${sp.yearsRemaining || 1}年 · ${escapeCommHtml(b1Lbl)} +${formatMoney(sp.clBonus || 0)}</span>
+          <span class="board-sponsor-meta">残${sp.yearsRemaining || 1}年　${escapeCommHtml(b1Lbl)} +${formatMoney(sp.clBonus || 0)}</span>
         </div>
       </div>
     `;
@@ -34379,7 +34369,7 @@ function emitPostMatchTeamAndPlayerNews(playerClub, matchData, oppClub, myScore,
   const compLabel = matchData.compTitle || (matchData.week ? `第${matchData.week}節` : '公式戦');
 
   let matchHeadline = `${playerClub.name}、${oppName}と痛み分け　次戦での巻き返し期す`;
-  let matchLead = `${compLabel} · 試合詳報`;
+  let matchLead = `${compLabel}　試合詳報`;
   if (userWon) {
     if (myScore - oppScore === 1) {
       matchHeadline = `${playerClub.name}、僅差をものに　1点上回って${oppName}撃破`;
@@ -34425,7 +34415,7 @@ function emitPostMatchTeamAndPlayerNews(playerClub, matchData, oppClub, myScore,
         clubId: playerClub.id,
         playerId: spotlight.id,
         headline: `${playerClub.name}・${spotlight.name}、大舞台で意地見せる　単独取材に応じる`,
-        lead: `${playerClub.name} · ${spotlight.age}歳 · ${spotlight.pos}`,
+        lead: `${playerClub.name}　${spotlight.age}歳　${spotlight.pos}`,
         body: [
           `期待の若手 ${spFull}（${spotlight.age}歳 / ${spotlight.pos}）が${compLabel}の${oppName}戦でも堂々たるパフォーマンスを披露した。${isMom ? '試合のMOMにも輝くなど、' : ''}激しい局面でも臆せず前へ仕掛ける姿勢がスタンドの歓声を呼んでいる。`,
           statSentence,
@@ -34453,7 +34443,7 @@ function emitPostMatchTeamAndPlayerNews(playerClub, matchData, oppClub, myScore,
         clubId: playerClub.id,
         playerId: spotlight.id,
         headline: `${playerClub.name}・${spotlight.name}がピッチで存在感　仕上がりの良さ示す`,
-        lead: `${spotlight.pos} · ${spotlight.age}歳`,
+        lead: `${spotlight.pos}　${spotlight.age}歳`,
         body: [
           `${compLabel}の${oppName}戦に出場した ${spFull} が、攻守にわたり精力的な動きでアピールに成功した。${isMom ? 'チームを牽引する働きが評価されMOMを獲得するなど、' : ''}ポジション争いの中で確かな存在感を示している。`,
           statSentence,
@@ -34497,7 +34487,7 @@ function ensureInitialOfficeMessagesAndNews() {
         clubId: playerClub.id,
         playerId: ace.id,
         headline: `${playerClub.name}の主軸 ${ace.name}、新体制での飛躍誓う　開幕へ順調`,
-        lead: `${playerClub.name} · ${ace.age}歳 · ${ace.pos}`,
+        lead: `${playerClub.name}　${ace.age}歳　${ace.pos}`,
         body: `新シーズン始動を迎えた${playerClub.name}でエース格の${ace.fullName || ace.name}が充実の動きを見せた。「目標である${playerClub.targetLabel || '上位進出'}へ向けて準備は整っている」と意気込みを語った。`,
         highlight: true
       });
@@ -34506,7 +34496,7 @@ function ensureInitialOfficeMessagesAndNews() {
       category: 'チーム',
       clubId: playerClub.id,
       headline: `${playerClub.name}が新GMに${gameState.gmName || 'L. Vance'}氏を迎えて始動`,
-      lead: `${divLabel}開幕見通し · 目標 ${playerClub.targetLabel || '上位進出'}`,
+      lead: `${divLabel}開幕見通し　目標 ${playerClub.targetLabel || '上位進出'}`,
       body: `${divLabel}所属の${playerClub.name}は新体制でプレシーズンおよび夏の移籍市場に突入した。目標「${playerClub.targetLabel || '上位進出'}」へ向けた補強と戦術整備に注目が集まる。`,
       highlight: true
     });
@@ -36451,7 +36441,7 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
   if (nextFixture && nextFixture.matchInfo && nextFixture.matchInfo.oppClub) {
     const nf = nextFixture;
     const nVenue = nf.matchInfo.isHome ? 'H' : 'A';
-    nextMatchText = `${nf.daysAhead}日後 (${nf.day.month}/${nf.day.day}) · ${nf.matchInfo.title} vs ${nf.matchInfo.oppClub.name} (${nVenue})`;
+    nextMatchText = `${nf.daysAhead}日後 (${nf.day.month}/${nf.day.day})　${nf.matchInfo.title} vs ${nf.matchInfo.oppClub.name} (${nVenue})`;
   }
 
   const sec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : { name: 'C. Bennett', tone: 'polite' };
@@ -36470,10 +36460,10 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
   const fanStr = typeof formatGlobalFansDelta === 'function' ? formatGlobalFansDelta(playerClub, supportersDelta) : `${supportersDelta >= 0 ? '+' : ''}${supportersDelta.toLocaleString()}人`;
   const incomeSubNote = matchData.isPreseason
     ? (gateIncome > 0 && prizeIncome > 0
-      ? `賞金+${formatMoney(prizeIncome)} · 入場+${formatMoney(gateIncome)}`
+      ? `賞金+${formatMoney(prizeIncome)}　入場+${formatMoney(gateIncome)}`
       : (gateIncome > 0 ? '入場・グッズ収入' : 'WCT大会賞金'))
     : (isHome && matchData.commercialBreakdown
-      ? `入場${(matchData.commercialBreakdown.totalAttendance || 0).toLocaleString()}人(${matchData.commercialBreakdown.fillRatePct || 0}%) · チケット+${formatMoney(matchData.commercialBreakdown.ticketRevenueK)}`
+      ? `入場${(matchData.commercialBreakdown.totalAttendance || 0).toLocaleString()}人(${matchData.commercialBreakdown.fillRatePct || 0}%)　チケット+${formatMoney(matchData.commercialBreakdown.ticketRevenueK)}`
       : (isHome ? '入場料・グッズ・放映' : 'アウェイ放映権料'));
   const fanDeltaCls = supportersDelta >= 0 ? 'accent-green' : 'text-danger';
   const activeMgr = playerClub && playerClub.manager ? playerClub.manager : null;
@@ -36505,7 +36495,7 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
       <div class="gm-report-wrap">
         <div class="gm-report-scoreboard">
           <div class="gm-report-sb-meta">
-            <span class="gm-report-sb-comp">${escapeCommHtml(compLabel)} · ${venueLabel}</span>
+            <span class="gm-report-sb-comp">${escapeCommHtml(compLabel)}　${venueLabel}</span>
             <span class="gm-report-sb-outcome ${resultColorCls}">${resultLabel}</span>
           </div>
           <div class="gm-report-sb-main">
@@ -37195,7 +37185,7 @@ function renderGmProposalHeaderAndManager(club) {
           <span class="gm-prop-mgr-name">${gmPropEsc(mgr.name)}</span>
           <span class="gm-prop-mgr-trust mono ${trustTone}">信頼 ${trust}</span>
         </div>
-        <div class="gm-prop-mgr-pref">得意 ${gmPropEsc(prefForm)} · ${gmPropEsc(prefTacLabel)}</div>
+        <div class="gm-prop-mgr-pref">得意 ${gmPropEsc(prefForm)}　${gmPropEsc(prefTacLabel)}</div>
       </div>
     </div>
     <div class="gm-prop-mgr-right">
@@ -37777,7 +37767,7 @@ function renderGmTacticalProposalPreview() {
       <div class="gm-prop-compare-row no-delta">
         <span class="gm-prop-compare-label">監督得意</span>
         <div class="gm-prop-compare-vals is-single mono">
-          <span class="gm-prop-val-out">${gmPropEsc(prefForm)} · ${gmPropEsc(prefTacLabel)}</span>
+          <span class="gm-prop-val-out">${gmPropEsc(prefForm)}　${gmPropEsc(prefTacLabel)}</span>
         </div>
       </div>
     `;
@@ -38281,7 +38271,7 @@ function sendMonthlyBoardReport(dayObj, closingDayObj = null) {
   }
 
   const recordSummary = ledger.played > 0
-    ? `${ledger.played}試合（${ledger.won}勝 ${ledger.drawn}分 ${ledger.lost}敗 · 得失点 ${ledger.gf}-${ledger.ga}）`
+    ? `${ledger.played}試合（${ledger.won}勝 ${ledger.drawn}分 ${ledger.lost}敗　得失点 ${ledger.gf}-${ledger.ga}）`
     : '公式戦・親善試合なし（補強・調整期間）';
   const netSign = netBalance >= 0 ? '+' : '';
 
@@ -38328,7 +38318,7 @@ function sendMonthlyBoardReport(dayObj, closingDayObj = null) {
     senderType: 'board',
     senderName: 'クラブ理事会・財務',
     title: `${reportMonth}月度 月次定例会（戦績・収支報告）`,
-    body: `月間戦績：${recordSummary} ／ ${rankText}（目標：${targetText}）\n月間収支：試合収入 +${formatMoney(matchIncome)} / 売却 +${formatMoney(transferIn)} / 給与 -${formatMoney(payrollPaid)} / 補強 -${formatMoney(transferOut)} ／ 純収支 ${netSign}${formatMoney(netBalance)}（保有資金 ${formatMoney(curFunds)} · 移籍予算目安 ${formatMoney(safeBudget)}）。${statusComment}${monthlyMvpMsgLine}${monthlyGrowthMsgLine}`,
+    body: `月間戦績：${recordSummary} ／ ${rankText}（目標：${targetText}）\n月間収支：試合収入 +${formatMoney(matchIncome)} / 売却 +${formatMoney(transferIn)} / 給与 -${formatMoney(payrollPaid)} / 補強 -${formatMoney(transferOut)} ／ 純収支 ${netSign}${formatMoney(netBalance)}（保有資金 ${formatMoney(curFunds)}　移籍予算目安 ${formatMoney(safeBudget)}）。${statusComment}${monthlyMvpMsgLine}${monthlyGrowthMsgLine}`,
     actionType: null,
     actionLabel: ''
   });
@@ -38429,7 +38419,7 @@ function sendMonthlyBoardReport(dayObj, closingDayObj = null) {
             </div>
             ${monthlyMvp ? `<div class="gm-ledger-row">
               <span class="gm-ledger-label">月間MVP</span>
-              <span class="gm-ledger-val accent-gold"><span ${monthlyMvp.playerId ? `data-open-player-id="${escapeCommHtml(monthlyMvp.playerId)}"` : ''}>${escapeCommHtml(monthlyMvp.playerName)}</span> (<span ${(monthlyMvp.clubId || monthlyMvp.clubName) ? `data-open-club-id="${escapeCommHtml(monthlyMvp.clubId || '')}" data-open-club-name="${escapeCommHtml(monthlyMvp.clubName || '')}"` : ''}>${escapeCommHtml(monthlyMvp.clubShortCode || monthlyMvp.clubName)}</span> · ${monthlyMvp.goals}G${monthlyMvp.assists}A)</span>
+              <span class="gm-ledger-val accent-gold"><span ${monthlyMvp.playerId ? `data-open-player-id="${escapeCommHtml(monthlyMvp.playerId)}"` : ''}>${escapeCommHtml(monthlyMvp.playerName)}</span> (<span ${(monthlyMvp.clubId || monthlyMvp.clubName) ? `data-open-club-id="${escapeCommHtml(monthlyMvp.clubId || '')}" data-open-club-name="${escapeCommHtml(monthlyMvp.clubName || '')}"` : ''}>${escapeCommHtml(monthlyMvp.clubShortCode || monthlyMvp.clubName)}</span>　${monthlyMvp.goals}G${monthlyMvp.assists}A)</span>
             </div>` : ''}
             <div class="gm-ledger-row">
               <span class="gm-ledger-label">順位 / シーズン目標</span>
@@ -38573,7 +38563,7 @@ function generateFeatureColumnNews(weekNum, table, divCode, playerClub) {
         clubId: c.id,
         playerId: p.id,
         headline: `【特集】${divCode}を席巻する若き才能　${c.name}の${p.age}歳・${p.name}に注目`,
-        lead: `U-21注目株レポート · ${p.pos}`,
+        lead: `U-21注目株レポート　${p.pos}`,
         body: [
           `今季の${divCode}で各クラブのスカウトが熱い視線を注いでいるのが、${c.name}に所属する${p.age}歳の${p.fullName || p.name}（${p.pos}）だ。序盤から物怖じしないプレーでポジションを掴み、リーグ屈指のヤングスターとして評価を高めている。`,
           `ここまで公式戦${p.appearances || 1}試合に出場し、${p.goals || 0}得点・${p.assists || 0}アシストを記録。攻守の切り替えの速さと局面打開力はすでにベテラン勢に引けを取らず、クラブの新たな象徴になりつつある。`,
@@ -38602,7 +38592,7 @@ function generateFeatureColumnNews(weekNum, table, divCode, playerClub) {
       category: 'リーグ',
       clubId: playerClub ? playerClub.id : leader.id,
       headline: `【特集】${divCode} 順位争いボーダー検証：${zoneName}は勝点${topCutClub.pts}が基準`,
-      lead: `第${weekNum}節終了時 · 昇格・残留ライン分析`,
+      lead: `第${weekNum}節終了時　昇格・残留ライン分析`,
       body: [
         `${divCode}の第${weekNum}節を終え、順位表の上位圏と残留争いのボーダーラインがくっきりと浮かび上がってきた。首位${leader.name}が勝点${leader.pts}で牽引する一方、${zoneName}ラインに位置する${topCutClub.name}の勝点は${topCutClub.pts}となっている。`,
         `一方、降格圏境界の${relClub.name}は勝点${relClub.pts}。直接対決や下位同士の勝ち点奪い合いが激化しており、残り${remainWeeks}節では6ポイントマッチの勝敗がシーズン全体の明暗を分けることになる。`,
@@ -38619,7 +38609,7 @@ function generateFeatureColumnNews(weekNum, table, divCode, playerClub) {
     category: 'リーグ',
     clubId: playerClub ? playerClub.id : bestAtk.id,
     headline: `【特集】データで見る${divCode}：攻撃の${bestAtk.name}か、堅守の${bestDef.name}か`,
-    lead: `第${weekNum}節 · 攻守チームスタッツ分析`,
+    lead: `第${weekNum}節　攻守チームスタッツ分析`,
     body: [
       `第${weekNum}節を終えた${divCode}のチームスタッツを比較すると、攻撃力と守備力の対照的なカラーが際立っている。リーグ最多得点は${bestAtk.name}の${bestAtk.gf || 0}得点、最少失点は${bestDef.name}の${bestDef.ga || 0}失点だ。`,
       `現代フットボールではハイプレスからのショートカウンターで得点数を伸ばすクラブがある一方、コンパクトなブロックで失点を抑え勝ち点を拾う堅実派も上位に踏みとどまっている。`,
@@ -38653,7 +38643,7 @@ function generateMatchweekNews(weekNum) {
         category: 'リーグ',
         clubId: playerClub.id,
         headline: `${playerClub.name}が${opp.name}に${myScore}-${oppScore}の快勝`,
-        lead: `${divCode} 第${weekNum}節 · 試合詳報`,
+        lead: `${divCode} 第${weekNum}節　試合詳報`,
         body: [
           `${divCode}第${weekNum}節で${playerClub.name}が${opp.name}を相手に${myScore}-${oppScore}と圧倒し、サポーターを沸かせる快勝劇を演じた。`,
           `序盤から攻撃陣が連動してゴールネットを揺らし続け、守備でも相手の反撃を最小限に封じ込めた会心の90分間だった。${rankSuffix}`,
@@ -38667,7 +38657,7 @@ function generateMatchweekNews(weekNum) {
         category: 'リーグ',
         clubId: playerClub.id,
         headline: `${playerClub.name}、${opp.name}に${myScore}-${oppScore}と痛恨の大敗`,
-        lead: `${divCode} 第${weekNum}節 · 試合詳報`,
+        lead: `${divCode} 第${weekNum}節　試合詳報`,
         body: [
           `${divCode}第${weekNum}節は${opp.name}に${myScore}-${oppScore}と大きくリードを許し、手痛い黒星を喫する結果となった。`,
           `中盤のセカンドボール争いと背後のスペース管理で後手に回り、立て直しの糸口を掴めないまま失点を重ねてしまった。${rankSuffix}`,
@@ -38689,7 +38679,7 @@ function generateMatchweekNews(weekNum) {
         category: 'リーグ',
         clubId: leader.id,
         headline: `${divCode}首位交代：${leader.name}が勝点${leader.pts}でトップ浮上`,
-        lead: `第${weekNum}節終了時 · 順位表変動`,
+        lead: `第${weekNum}節終了時　順位表変動`,
         body: [
           `第${weekNum}節の結果を受け、${leader.name}が2位${second.name}（勝点${second.pts}）を上回り、${divCode}の新たな首位に躍り出た。`,
           `ここまで${leader.won || 0}勝${leader.drawn || 0}分${leader.lost || 0}敗と安定した戦績を残しており、攻守両面で高い完成度を維持している。`,
@@ -38703,7 +38693,7 @@ function generateMatchweekNews(weekNum) {
         category: 'リーグ',
         clubId: leader.id,
         headline: `${divCode}第${weekNum}節終了：${leader.name}が勝点${leader.pts}で首位維持`,
-        lead: `2位との勝点差 ${gap} · 優勝争い`,
+        lead: `2位との勝点差 ${gap}　優勝争い`,
         body: [
           `第${weekNum}節を終え、首位${leader.name}（勝点${leader.pts}）がトップの座を守り抜いた。2位${second.name}との勝点差は${gap}ポイントとなっている。`,
           `ここまで総得点${leader.gf || 0}・総失点${leader.ga || 0}と安定したバランスを保ち、取りこぼしの少なさが首位キープの原動力だ。`,
@@ -38745,7 +38735,7 @@ function generateMatchweekNews(weekNum) {
       category: 'リーグ',
       clubId: upsetMatch.winner.id,
       headline: `番狂わせ：${upsetMatch.winner.name}が格上${upsetMatch.loser.name}を${upsetMatch.wScore}-${upsetMatch.lScore}で撃破`,
-      lead: `${divCode} 第${weekNum}節 · 試合詳報`,
+      lead: `${divCode} 第${weekNum}節　試合詳報`,
       body: [
         `${divCode}第${weekNum}節で大きな波乱が起きた。下馬評では劣勢と見られていた${upsetMatch.winner.name}が、強豪${upsetMatch.loser.name}を${upsetMatch.wScore}-${upsetMatch.lScore}で打ち破る大金星を挙げた。`,
         `粘り強い守備ブロックで相手の攻撃を跳ね返し、少ないチャンスを確実に仕留めるゲームプランが見事にはまった。`,
@@ -38757,7 +38747,7 @@ function generateMatchweekNews(weekNum) {
       category: 'リーグ',
       clubId: blowoutMatch.winner.id,
       headline: `${blowoutMatch.winner.name}が${blowoutMatch.loser.name}に${blowoutMatch.wScore}-${blowoutMatch.lScore}で大勝`,
-      lead: `${divCode} 第${weekNum}節 · 試合詳報`,
+      lead: `${divCode} 第${weekNum}節　試合詳報`,
       body: [
         `${divCode}第${weekNum}節の他会場では、${blowoutMatch.winner.name}が${blowoutMatch.loser.name}を相手に${blowoutMatch.wScore}-${blowoutMatch.lScore}の圧勝劇を見せた。`,
         `前線のコンビネーションが冴え渡り、序盤から主導権を握り続けたまま大量リードを築く盤石の内容だった。`,
@@ -38787,7 +38777,7 @@ function generateMatchweekNews(weekNum) {
         clubId: topClub.id,
         playerId: topScorer.id,
         headline: `得点王争い：${topClub.name}・${topScorer.name}が今季${topScorer.goals}得点で首位`,
-        lead: `${topClub.name} · ${topScorer.age}歳 · ${topScorer.appearances || weekNum}試合${topScorer.goals}得点`,
+        lead: `${topClub.name}　${topScorer.age}歳　${topScorer.appearances || weekNum}試合${topScorer.goals}得点`,
         body: [
           `第${weekNum}節終了時点で、${topClub.name}の${topScorer.fullName || topScorer.name}（${topScorer.pos}）が今季${topScorer.goals}得点を記録し、${divCode}の得点ランキング単独トップに立っている。`,
           `ここまで${topScorer.appearances || weekNum}試合に出場し、ゴール前での嗅覚とシュート精度の高さでチームを牽引。アシストも${topScorer.assists || 0}を記録しており、攻撃の起点としても欠かせない存在だ。`,
@@ -38816,7 +38806,7 @@ function generateCupMatchNews(compName, oppClub, isHome, myScore, oppScore, user
     category: 'カップ',
     clubId: playerClub.id,
     headline: `${compName} ${roundTitle}：${playerClub.name}、${oppClub.name}に${myScore}-${oppScore}で${resultLabel}`,
-    lead: `${compName} ${roundTitle} · 試合詳報`,
+    lead: `${compName} ${roundTitle}　試合詳報`,
     body: `${venue}で迎えた${compName} ${roundTitle}の一戦は${myScore}-${oppScore}で決着した。`,
     actionLabel: '試合詳報',
     highlight: userWon
@@ -38904,7 +38894,7 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
               clubId: engSeller.id,
               playerId: picked.id,
               headline: bigHeadline,
-              lead: `${euroBuyer.name} · ${picked.age}歳 · 移籍金 ${formatMoney(fee)}`,
+              lead: `${euroBuyer.name}　${picked.age}歳　移籍金 ${formatMoney(fee)}`,
               body: `欧州強豪の${euroBuyer.name}が${engSeller.name}から${picked.name}（${picked.age}歳・OVR ${ovr}）を引き抜く大型移籍を成立させた。`,
               highlight: ovr >= 79
             });
@@ -38948,7 +38938,7 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
             clubId: null,
             playerId: ep.id,
             headline: euroBigHeadline,
-            lead: `${euroBuyer.name} · ${ep.age}歳 · 移籍金 ${formatMoney(epFee)}`,
+            lead: `${euroBuyer.name}　${ep.age}歳　移籍金 ${formatMoney(epFee)}`,
             body: `${euroBuyer.name}が${prevClubName}の${ep.name}（${ep.age}歳・OVR ${epOvr}）を移籍金${formatMoney(epFee)}で獲得し、欧州の移籍市場を賑わせている。`,
             highlight: epOvr >= 81
           });
@@ -39034,7 +39024,7 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
           clubId: buyer.id,
           playerId: fa.id,
           headline: faHeadline,
-          lead: `${buyer.name} · ${fa.age}歳 · フリートランスファー`,
+          lead: `${buyer.name}　${fa.age}歳　フリートランスファー`,
           body: `${buyer.name}はスカッド強化のため無所属の${fa.name}（${fa.age}歳）と契約を締結した。`,
           highlight: faOvr >= 78
         });
@@ -39079,7 +39069,7 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
         clubId: buyer.id,
         playerId: ep.id,
         headline: euroHeadline,
-        lead: `${buyer.name} · ${ep.age}歳 · 移籍金 ${formatMoney(epFee)}`,
+        lead: `${buyer.name}　${ep.age}歳　移籍金 ${formatMoney(epFee)}`,
         body: `${buyer.name}は${sellerEuroName}から${ep.name}（${ep.age}歳）の獲得を完了。ライバルクラブの戦力増強に市場が沸いている。`,
         highlight: epOvr >= 80
       });
@@ -39128,7 +39118,7 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
           clubId: buyer.id,
           playerId: target.id,
           headline: domHeadline,
-          lead: `${buyer.name} · ${target.age}歳 · 移籍金 ${formatMoney(fee)}`,
+          lead: `${buyer.name}　${target.age}歳　移籍金 ${formatMoney(fee)}`,
           body: `移籍金は${formatMoney(fee)}。${target.name}（${target.age}歳）は4年契約で新天地へ合流する。`,
           highlight: ovr >= 79
         });
@@ -39256,7 +39246,7 @@ function buildSecretarySelectRowHtml(sec, isSelected, dataAttrName, avatarSize =
         </div>
         <div class="secretary-select-meta-line">
           <span class="secretary-role-text">${escapeCommHtml(sec.roleLabel)}</span>
-          <span class="secretary-spec-text mono">· ${escapeCommHtml(sec.specialty)}</span>
+          <span class="secretary-spec-text mono">${escapeCommHtml(sec.specialty)}</span>
         </div>
         <div class="flat-row-meta" style="margin-top:3px;">${escapeCommHtml(sec.bio)}</div>
       </div>
@@ -39297,7 +39287,7 @@ function openSecretarySelectModal(options = null) {
 
     const renderRenewalList = () => {
       body.innerHTML = `
-        <div class="flat-section-label mono" style="margin-bottom:4px;">${formatSeasonSlash(seasonNum)} 担当秘書 · 1年契約 · 費用 ${getCurrencySymbol()}0</div>
+        <div class="flat-section-label mono" style="margin-bottom:4px;">${formatSeasonSlash(seasonNum)} 担当秘書　1年契約　費用 ${getCurrencySymbol()}0</div>
         <div style="display:flex; flex-direction:column;">
           ${list.map(sec => buildSecretarySelectRowHtml(sec, sec.id === pendingSecretaryId, 'data-select-secretary-id', 48)).join('')}
         </div>
@@ -39334,7 +39324,7 @@ function openSecretarySelectModal(options = null) {
         </div>
       ` : ''}
       ${activeSec ? `
-        <div class="flat-section-label mono" style="margin-bottom:4px;">現在の担当秘書 · 1年契約 · 来季開幕時に更新</div>
+        <div class="flat-section-label mono" style="margin-bottom:4px;">現在の担当秘書　1年契約　来季開幕時に更新</div>
         <div style="display:flex; flex-direction:column;">
           ${buildSecretarySelectRowHtml(activeSec, false, 'data-current-secretary-id', 48)}
         </div>
@@ -39665,7 +39655,7 @@ function buildInboxCandidatesHtml(m) {
         <div class="wish-candidate-info">
           <span class="wish-candidate-pos pos-${escapeCommHtml(c.pos)} mono">${escapeCommHtml(c.pos)}</span>
           <span class="wish-candidate-name" ${c.playerId ? `data-open-player-id="${escapeCommHtml(c.playerId)}"` : ''}>${escapeCommHtml(c.name)}</span>
-          <span class="wish-candidate-meta mono">OVR ${c.ovr} · ${c.age}歳 · <span ${(c.clubId || c.clubName) ? `data-open-club-id="${escapeCommHtml(c.clubId || '')}" data-open-club-name="${escapeCommHtml(c.clubName || '')}"` : ''}>${escapeCommHtml(c.clubName)}</span></span>
+          <span class="wish-candidate-meta mono">OVR ${c.ovr}　${c.age}歳　<span ${(c.clubId || c.clubName) ? `data-open-club-id="${escapeCommHtml(c.clubId || '')}" data-open-club-name="${escapeCommHtml(c.clubName || '')}"` : ''}>${escapeCommHtml(c.clubName)}</span></span>
           <span class="wish-candidate-fee mono">${feeLabel}</span>
         </div>
         <div class="wish-candidate-actions">
@@ -40536,7 +40526,7 @@ function buildClubTrophyCabinetHtml(pastEntries) {
     const cnt = counts[slot.key] || 0;
     const isEarned = cnt > 0;
     const seasonList = seasonsMap[slot.key] || [];
-    const latestStr = seasonList.length > 0 ? seasonList.slice(-2).join(' · ') : '未獲得';
+    const latestStr = seasonList.length > 0 ? seasonList.slice(-2).join('　') : '未獲得';
     return `
       <div class="trophy-cabinet-slot ${isEarned ? 'is-earned' : 'is-locked'}">
         <div class="trophy-cabinet-media">
@@ -40815,7 +40805,7 @@ function recordPlayerMilestoneEvent(player, playerClub, key, { badge = 'RECORD',
       clubId: playerClub.id,
       playerId: player.id,
       headline: headline || `${playerClub.name}・${player.name}、${title}`,
-      lead: `${playerClub.name} · ${player.pos}`,
+      lead: `${playerClub.name}　${player.pos}`,
       body: desc,
       highlight: true
     });
@@ -41208,7 +41198,7 @@ function showMonthlyMvpAwardModal(monthlyMvp) {
         <div class="monthly-mvp-hero-meta">
           <div class="monthly-mvp-kicker mono">
             ${trophySvg}
-            <span>${escapeCommHtml(monthlyMvp.divisionLabel || 'ENG-D1')} · ${monthlyMvp.month}月度 最優秀選手</span>
+            <span>${escapeCommHtml(monthlyMvp.divisionLabel || 'ENG-D1')}　${monthlyMvp.month}月度 最優秀選手</span>
           </div>
           <div class="monthly-mvp-player-row">
             <span class="pos-tag pos-${escapeCommHtml(monthlyMvp.pos || 'MF')}">${escapeCommHtml(monthlyMvp.pos || 'MF')}</span>
@@ -41476,7 +41466,7 @@ function evaluateAndRecordSeasonAwards(leagueClubs, divisionLabel, playerClub, s
   }
   if (typeof addNewsItem === 'function' && mvpItem && topScorerItem) {
     const bodyLines = [
-      `年間MVP: ${mvpItem.p.name}（${mvpItem.club.name} / ${mvpItem.goals}G ${mvpItem.assists}A · 平均${mvpItem.avgRating}）`,
+      `年間MVP: ${mvpItem.p.name}（${mvpItem.club.name} / ${mvpItem.goals}G ${mvpItem.assists}A　平均${mvpItem.avgRating}）`,
       `得点王: ${topScorerItem.p.name}（${topScorerItem.club.name} / ${topScorerItem.goals}ゴール）`,
       topAssisterItem ? `アシスト王: ${topAssisterItem.p.name}（${topAssisterItem.club.name} / ${topAssisterItem.assists}アシスト）` : '',
       bestGkItem ? `最優秀GK: ${bestGkItem.p.name}（${bestGkItem.club.name} / ${bestGkItem.cs}完封）` : '',
@@ -41510,14 +41500,14 @@ function buildBestElevenPitchHtml(awardsObj) {
       <div class="awards-best11-node ${node.isPlayerClub ? 'is-player-club' : ''} ${canOpen ? 'is-clickable' : ''}" style="left:${node.x}%; top:${node.y}%;" ${canOpen ? `data-award-profile-id="${escapeCommHtml(node.playerId)}"` : ''}>
         <div class="awards-best11-avatar-wrap">${avatarHtml}<span class="awards-best11-pos pos-${escapeCommHtml(node.slotPos)} mono">${escapeCommHtml(node.slotPos)}</span></div>
         <div class="awards-best11-name">${escapeCommHtml(node.name)}</div>
-        <div class="awards-best11-sub mono">${escapeCommHtml(node.clubShortCode)} · ${statTag}</div>
+        <div class="awards-best11-sub mono">${escapeCommHtml(node.clubShortCode)}　${statTag}</div>
       </div>
     `;
   }).join('');
 
   return `
     <div class="awards-section-block">
-      <div class="flat-section-label mono">年間ベストイレブン (${escapeCommHtml(awardsObj.divisionLabel || 'ENG-D1')} · 4-3-3)</div>
+      <div class="flat-section-label mono">年間ベストイレブン (${escapeCommHtml(awardsObj.divisionLabel || 'ENG-D1')}　4-3-3)</div>
       <div class="awards-best11-pitch">
         <div class="awards-pitch-midline" aria-hidden="true"></div>
         <div class="awards-pitch-circle" aria-hidden="true"></div>
@@ -41580,17 +41570,17 @@ function buildSeasonAwardsHtml(awardsObj) {
         <span class="awards-winner-name">${escapeCommHtml(mgr.name)}</span>
         <span class="awards-club-code mono">${escapeCommHtml(mgr.clubShortCode || mgr.clubName)}</span>
       </div>
-      <span class="awards-stat-inline mono">${mgr.rank}位 · ${mgr.pts}pt (${mgr.won}勝${mgr.drawn}分${mgr.lost}敗)</span>
+      <span class="awards-stat-inline mono">${mgr.rank}位　${mgr.pts}pt (${mgr.won}勝${mgr.drawn}分${mgr.lost}敗)</span>
     </div>
   ` : '';
 
   const rowsHtml = [
-    renderWinnerRow('MVP', '年間MVP', awardsObj.mvp, awardsObj.mvp ? `${awardsObj.mvp.goals || 0}G ${awardsObj.mvp.assists || 0}A · 平均 ${awardsObj.mvp.avgRating || '-'}` : '', 'accent-gold'),
+    renderWinnerRow('MVP', '年間MVP', awardsObj.mvp, awardsObj.mvp ? `${awardsObj.mvp.goals || 0}G ${awardsObj.mvp.assists || 0}A　平均 ${awardsObj.mvp.avgRating || '-'}` : '', 'accent-gold'),
     renderWinnerRow('TOP_SCORER', '得点王', awardsObj.topScorer, awardsObj.topScorer ? `${awardsObj.topScorer.goals || 0}ゴール (${awardsObj.topScorer.appearances || 0}試合)` : '', 'accent-green'),
     renderWinnerRow('TOP_ASSISTER', 'アシスト王', awardsObj.topAssister, awardsObj.topAssister ? `${awardsObj.topAssister.assists || 0}アシスト (${awardsObj.topAssister.appearances || 0}試合)` : '', 'text-cyan'),
-    renderWinnerRow('BEST_GK', '最優秀GK', awardsObj.bestGk, awardsObj.bestGk ? `${awardsObj.bestGk.cleanSheets || 0}完封 · 平均 ${awardsObj.bestGk.avgRating || '-'}` : '', 'accent-gold'),
-    renderWinnerRow('YOUNG_PLAYER', '最優秀若手', awardsObj.youngPlayer, awardsObj.youngPlayer ? `${awardsObj.youngPlayer.age || 18}歳 · ${awardsObj.youngPlayer.goals || 0}G ${awardsObj.youngPlayer.assists || 0}A` : '', 'accent-green'),
-    renderWinnerRow('MVP', 'クラブMVP', awardsObj.clubMvp, awardsObj.clubMvp ? `${awardsObj.clubMvp.goals || 0}G ${awardsObj.clubMvp.assists || 0}A · 平均 ${awardsObj.clubMvp.avgRating || '-'}` : '', 'accent-gold'),
+    renderWinnerRow('BEST_GK', '最優秀GK', awardsObj.bestGk, awardsObj.bestGk ? `${awardsObj.bestGk.cleanSheets || 0}完封　平均 ${awardsObj.bestGk.avgRating || '-'}` : '', 'accent-gold'),
+    renderWinnerRow('YOUNG_PLAYER', '最優秀若手', awardsObj.youngPlayer, awardsObj.youngPlayer ? `${awardsObj.youngPlayer.age || 18}歳　${awardsObj.youngPlayer.goals || 0}G ${awardsObj.youngPlayer.assists || 0}A` : '', 'accent-green'),
+    renderWinnerRow('MVP', 'クラブMVP', awardsObj.clubMvp, awardsObj.clubMvp ? `${awardsObj.clubMvp.goals || 0}G ${awardsObj.clubMvp.assists || 0}A　平均 ${awardsObj.clubMvp.avgRating || '-'}` : '', 'accent-gold'),
     mgrRowHtml
   ].filter(Boolean).join('');
 
@@ -41714,7 +41704,7 @@ function renderClubRecordsView() {
                   <span class="hof-retired-name">${escapeCommHtml(r.playerName || '')}</span>
                 </div>
                 <div class="hof-retired-meta mono">
-                  <span>${Number(r.apps || 0)}試合 · ${Number(r.goals || 0)}G</span>
+                  <span>${Number(r.apps || 0)}試合　${Number(r.goals || 0)}G</span>
                   <span class="text-muted">${escapeCommHtml(r.seasonYear || `S${r.season || 1}`)}引退</span>
                 </div>
               </div>
@@ -41855,7 +41845,7 @@ function renderClubRecordsView() {
           </div>
           <div class="club-timeline-row-stats mono">
             <span>${e.played}試合 ${e.won}勝 ${e.drawn}分 ${e.lost}敗</span>
-            <span>勝点 ${e.pts} · 得失 ${gdSign}</span>
+            <span>勝点 ${e.pts}　得失 ${gdSign}</span>
           </div>
           ${subLine ? `<div class="club-timeline-row-sub">${subLine}</div>` : ''}
         </div>
@@ -41945,7 +41935,7 @@ function renderClubRecordsView() {
                 : `<span>${escapeCommHtml(m.playerName)}</span>`}
               <span class="awards-club-code mono">${escapeCommHtml(m.clubShortCode || m.clubName)}</span>
             </div>
-            <span class="awards-stat-inline mono">${m.apps}試 ${m.goals}G ${m.assists}A · ${m.avgRating}</span>
+            <span class="awards-stat-inline mono">${m.apps}試 ${m.goals}G ${m.assists}A　${m.avgRating}</span>
           </div>
         `;
       }).join('');
@@ -42091,7 +42081,7 @@ function buildCommercialTicketEditorInnerHtml(activeZone, locked) {
         <span class="commercial-ticket-rating ${activeZone.ratingClass}">${activeZone.ratingLabel}</span>
       </div>
       <div class="commercial-ticket-editor-sub mono">
-        ${activeZone.capacity.toLocaleString()}席 · 埋まり ${activeZone.occupancyPct}% · 基準 ${getCurrencySymbol()}${activeZone.fairPrice}
+        ${activeZone.capacity.toLocaleString()}席　埋まり ${activeZone.occupancyPct}%　基準 ${getCurrencySymbol()}${activeZone.fairPrice}
       </div>
     </div>
     <div class="commercial-ticket-editor-stepper">
@@ -42362,7 +42352,7 @@ function confirmCommercialSetupTask() {
     : null;
   if (proj) {
     const costNote = buildCostK > 0 ? `・建設費 -${formatMoney(buildCostK)}精算` : '';
-    addDailyLog(`【興行計画確定】${proj.stadium.name}（${proj.totalCapacity.toLocaleString()}席 / 予想来場 ${proj.totalAttendance.toLocaleString()}人${costNote}）にて今季の興行設定を確定しました（1試合予想純収益 ${proj.netMatchdayIncomeK >= 0 ? '+' : ''}${formatMoney(proj.netMatchdayIncomeK)} · シーズン中変更不可）。`);
+    addDailyLog(`【興行計画確定】${proj.stadium.name}（${proj.totalCapacity.toLocaleString()}席 / 予想来場 ${proj.totalAttendance.toLocaleString()}人${costNote}）にて今季の興行設定を確定しました（1試合予想純収益 ${proj.netMatchdayIncomeK >= 0 ? '+' : ''}${formatMoney(proj.netMatchdayIncomeK)}　シーズン中変更不可）。`);
   }
   if (typeof generateEventSnsReactions === 'function') {
     generateEventSnsReactions('commercial_confirmed', { club: playerClub, stadium: proj ? proj.stadium : null, proj, buildCostK });
@@ -42397,7 +42387,7 @@ function confirmCommercialSetupTask() {
         <div class="gm-report-wrap">
           <div class="gm-report-next-bar">
             <span class="gm-report-next-label">本拠地 / 予想来場</span>
-            <span class="gm-report-next-val mono">${escapeCommHtml(capacityText)} · 予想 ${escapeCommHtml(attendanceText)}</span>
+            <span class="gm-report-next-val mono">${escapeCommHtml(capacityText)}　予想 ${escapeCommHtml(attendanceText)}</span>
           </div>
           <div class="gm-report-next-bar">
             <span class="gm-report-next-label">1試合予想純収益</span>
@@ -42534,7 +42524,7 @@ function buildCommercialStadiumHeroInnerHtml(playerClub, comm, proj, previewPres
       <div class="commercial-inline-kv-list">
         <div class="commercial-inline-kv-row">
           <span class="commercial-kv-label">収容 / 予想来場</span>
-          <span class="commercial-kv-val mono">${previewCap.toLocaleString()}席 · ${previewProj.totalAttendance.toLocaleString()}人 (${previewProj.fillRatePct}%) <span class="commercial-fit-tag ${fitInfo.cls}">${fitInfo.label}</span></span>
+          <span class="commercial-kv-val mono">${previewCap.toLocaleString()}席　${previewProj.totalAttendance.toLocaleString()}人 (${previewProj.fillRatePct}%) <span class="commercial-fit-tag ${fitInfo.cls}">${fitInfo.label}</span></span>
         </div>
         <div class="commercial-inline-kv-row">
           <span class="commercial-kv-label">建設費 / 維持費</span>
@@ -42575,7 +42565,7 @@ function updateCommercialStadiumPreviewDom(stadiumId) {
   const previewPreset = presets[previewIdx] || proj.stadium;
   const stadiumLv = (gameState.facilities && gameState.facilities.stadium) ? gameState.facilities.stadium : 1;
 
-  titleEl.textContent = `${previewIdx + 1} / ${presets.length} · ${previewPreset.name}`;
+  titleEl.textContent = `${previewIdx + 1} / ${presets.length}　${previewPreset.name}`;
   heroEl.innerHTML = buildCommercialStadiumHeroInnerHtml(playerClub, comm, proj, previewPreset, stadiumLv, locked);
   root.querySelectorAll('.commercial-flat-row[data-stadium-preview-row]').forEach(row => {
     row.classList.toggle('is-selected', row.dataset.stadiumPreviewRow === previewPreset.id);
@@ -42739,7 +42729,7 @@ function renderCommercialSummaryCard() {
             </div>
             <div class="comm-ov-merch-meta">
               <span class="comm-ov-merch-name">${mName}</span>
-              <span class="comm-ov-merch-sub mono">${getCurrencySymbol()}${m.price} · <span class="${mNetCls}">${mNetSign}${formatMoney(mNetK)}</span></span>
+              <span class="comm-ov-merch-sub mono">${getCurrencySymbol()}${m.price}　<span class="${mNetCls}">${mNetSign}${formatMoney(mNetK)}</span></span>
             </div>
           </div>
         `;
@@ -42771,7 +42761,7 @@ function renderCommercialSummaryCard() {
         <div class="comm-ov-stadium-row">
           <div class="comm-ov-stadium-info">
             <div class="comm-ov-stadium-name">${escapeCommHtml(proj.stadium.name)}</div>
-            <div class="comm-ov-stadium-meta mono">${proj.totalCapacity.toLocaleString()}席 · 予想来場 ${proj.totalAttendance.toLocaleString()}人（${proj.fillRatePct}%）</div>
+            <div class="comm-ov-stadium-meta mono">${proj.totalCapacity.toLocaleString()}席　予想来場 ${proj.totalAttendance.toLocaleString()}人（${proj.fillRatePct}%）</div>
           </div>
           <div class="comm-ov-stadium-net">
             <span class="comm-ov-mini-label">1試合純収益</span>
@@ -42922,7 +42912,7 @@ function renderCommercialManagementPanel() {
           <div class="commercial-stadium-thumb">${thumbSvg}</div>
           <div class="commercial-row-main">
             <div class="commercial-row-name">${escapeCommHtml(st.name)}</div>
-            <div class="commercial-row-sub mono">${cap.toLocaleString()}席 · ${costText}</div>
+            <div class="commercial-row-sub mono">${cap.toLocaleString()}席　${costText}</div>
           </div>
           <div class="commercial-metric-col">
             <span class="commercial-metric-num mono">${formatSignedMoneyHtml(stProj.netMatchdayIncomeK)}</span>
@@ -42935,7 +42925,7 @@ function renderCommercialManagementPanel() {
     bodyHtml = `
       <div class="commercial-hero-nav">
         <button type="button" class="commercial-hero-nav-btn" data-commercial-action="preview-step" data-dir="-1">前へ</button>
-        <span class="commercial-hero-nav-title mono" data-commercial-hero-title>${previewIdx + 1} / ${presets.length} · ${escapeCommHtml(previewPreset.name)}</span>
+        <span class="commercial-hero-nav-title mono" data-commercial-hero-title>${previewIdx + 1} / ${presets.length}　${escapeCommHtml(previewPreset.name)}</span>
         <button type="button" class="commercial-hero-nav-btn" data-commercial-action="preview-step" data-dir="1">次へ</button>
       </div>
       <div class="commercial-stadium-hero" data-commercial-stadium-hero>${heroInnerHtml}</div>
@@ -46901,7 +46891,7 @@ function triggerLegendRetirementCeremony(playerClub, legendInfo) {
         kind: 'player',
         person: legendInfo.playerRef || legendInfo,
         name: pName,
-        roleLabel: `現役引退 · #${num || '-'} ${legendInfo.pos || ''}`,
+        roleLabel: `現役引退　#${num || '-'} ${legendInfo.pos || ''}`,
         club: playerClub
       },
       topic: 'レジェンド引退セレモニー',
@@ -47143,7 +47133,7 @@ function buildDramaConsultationEvent(club, preferredScenario = null) {
       scenario: 'D2_CAPTAIN_LOCKER',
       speakerKind: 'player',
       playerId: captain.id,
-      speakerRoleLabel: `チームリーダー · #${captain.squadNumber || '-'} ${captain.pos}`,
+      speakerRoleLabel: `チームリーダー　#${captain.squadNumber || '-'} ${captain.pos}`,
       senderName: `${captain.fullName || captain.name}`,
       topic: 'ロッカールーム報告',
       title: `${captain.name}：ロッカールーム結束の確認`,
@@ -47169,7 +47159,7 @@ function buildDramaConsultationEvent(club, preferredScenario = null) {
       scenario: 'D3_STAR_TRANSFER_TALK',
       speakerKind: 'player',
       playerId: starTarget.id,
-      speakerRoleLabel: `主力 · #${starTarget.squadNumber || '-'} ${starTarget.pos}`,
+      speakerRoleLabel: `主力　#${starTarget.squadNumber || '-'} ${starTarget.pos}`,
       senderName: `${starTarget.fullName || starTarget.name}`,
       topic: '1on1 本音面談',
       title: `${starTarget.name}：今後のクラブ野心と去就面談`,
@@ -47195,7 +47185,7 @@ function buildDramaConsultationEvent(club, preferredScenario = null) {
       scenario: 'D4_YOUTH_AMBITION',
       speakerKind: 'player',
       playerId: youngHopeful.id,
-      speakerRoleLabel: `期待の若手 · #${youngHopeful.squadNumber || '-'} ${youngHopeful.pos}`,
+      speakerRoleLabel: `期待の若手　#${youngHopeful.squadNumber || '-'} ${youngHopeful.pos}`,
       senderName: `${youngHopeful.fullName || youngHopeful.name}`,
       topic: '若手1on1アピール',
       title: `${youngHopeful.name}：出場チャンス直訴面談`,
@@ -47406,7 +47396,7 @@ function enqueueSeasonReviewDigest(playerClub, settlement, seasonAwardsObj, seas
     theme: (rank === 1 || targetAchieved) ? 'gold' : 'green',
     eyebrow: 'SEASON SUMMARY',
     title: `${formatSeasonSlash(settlement.season)} シーズン 第${rank}位`,
-    subtitle: `${playerClub.name} · ${divLabel}（${targetAchieved ? '目標達成' : '目標未達'}）`,
+    subtitle: `${playerClub.name}　${divLabel}（${targetAchieved ? '目標達成' : '目標未達'}）`,
     club: playerClub,
     metrics: [
       { label: '戦績', value: `${won}勝${drawn}分${lost}敗` },
@@ -48899,7 +48889,7 @@ function evaluateOffseasonGmJobOffers(playerClub, playerRank, wasDivOrBool, fini
     const divLabel = typeof getDivisionCode === 'function' ? getDivisionCode(cDiv, country) : `${country}-${cDiv.toUpperCase()}`;
     const rankNum = isForeignCountry ? 0 : Number(club.rank || domRankMap.get(club.id) || 0);
     const rankLabel = isForeignCountry
-      ? `海外挑戦 · ${divLabel}`
+      ? `海外挑戦　${divLabel}`
       : (rankNum > 0 ? `${divLabel} ${rankNum}位` : divLabel);
     const reason = isForeignCountry
       ? `${currentCountryName}（${playerClub.name}）での実績を高く評価し、${targetCountryName}1部への挑戦を打診`

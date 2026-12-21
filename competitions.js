@@ -5394,7 +5394,7 @@ function renderEuroScheduleListHtml(compKey) {
   const metaTitle = isPo ? '決勝トーナメント進出プレーオフ（9-24位）' : `MATCHDAY ${activeKey.replace('MD', '')}`;
   const metaStatus = activeMatches.length === 0
     ? (isPo ? 'リーグフェーズ終了後に決定' : '日程未定')
-    : `${activeMatches.length}試合 · ${activeAllPlayed ? '完了' : '進行中'}`;
+    : `${activeMatches.length}試合　${activeAllPlayed ? '完了' : '進行中'}`;
 
   html += `
     <div class="cup-round-meta">
@@ -5505,7 +5505,7 @@ function buildBracketMatchSublineHtml(m) {
     }
   }
   if (parts.length === 0) return '';
-  return `<div class="bracket-match-subline mono">${parts.join(' · ')}</div>`;
+  return `<div class="bracket-match-subline mono">${parts.join('　')}</div>`;
 }
 
 // 欧州コンペ：左右対称・組み合わせ固定トーナメント表描画
@@ -6006,7 +6006,7 @@ function renderCupBracketHtml(compKey, overrideComp = null) {
   const activeAllPlayed = activeMatches.length > 0 && activeMatches.every(m => m.played);
   const roundStatusText = activeMatches.length === 0
     ? '対戦決定前'
-    : `${activeMatches.length}試合 · ${activeAllPlayed ? '完了' : '進行中'}`;
+    : `${activeMatches.length}試合　${activeAllPlayed ? '完了' : '進行中'}`;
 
   html += `
     <div class="cup-round-meta">

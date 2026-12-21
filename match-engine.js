@@ -8107,7 +8107,7 @@ function presentMatchGoalSequence(ev) {
     subParts.push(`<span class="goal-ticker-meta-item goal-ticker-drama-sub">${dramaSubEsc}</span>`);
   }
   const subRowHtml = subParts.length > 0
-    ? `<div class="goal-ticker-sub">${subParts.join('<span class="goal-ticker-dot" aria-hidden="true">·</span>')}</div>`
+    ? `<div class="goal-ticker-sub">${subParts.join('')}</div>`
     : '';
 
   targetContainer.innerHTML = `
@@ -8617,7 +8617,7 @@ function startMatchLiveTimer() {
         const htScore = document.getElementById('halftime-score-display');
         const htStats = document.getElementById('halftime-stats-mini');
         const htDetails = document.getElementById('halftime-details');
-        if (htBadge) htBadge.textContent = '90分終了 · 延長戦へ';
+        if (htBadge) htBadge.textContent = '90分終了　延長戦へ';
         if (htBtn) htBtn.textContent = '▶ 延長前半キックオフ';
         if (htScore) htScore.textContent = `${matchLiveState.liveHomeScore} - ${matchLiveState.liveAwayScore}`;
         if (htStats) {
@@ -8748,7 +8748,7 @@ function updateMatchLiveScoreboardBanner() {
       const fA = md.twoLegContext.firstLegForCurrentAway || 0;
       const liveAggH = fH + (matchLiveState.liveHomeScore || 0);
       const liveAggA = fA + (matchLiveState.liveAwayScore || 0);
-      parts.push(`第1戦 ${fH}-${fA} · 合計 ${liveAggH}-${liveAggA}`);
+      parts.push(`第1戦 ${fH}-${fA}　合計 ${liveAggH}-${liveAggA}`);
     }
   }
   if (matchLiveState.status === 'EXTRA_FIRST_HALF' || matchLiveState.status === 'ET_HALFTIME' || matchLiveState.status === 'EXTRA_SECOND_HALF' || (matchLiveState.status === 'FULLTIME' && md.isExtraTime)) {
@@ -8757,7 +8757,7 @@ function updateMatchLiveScoreboardBanner() {
     parts.push(`PK ${matchLiveState.pkLiveHome}-${matchLiveState.pkLiveAway}`);
   }
   if (parts.length > 0) {
-    aggEl.textContent = parts.join(' · ');
+    aggEl.textContent = parts.join('　');
     aggEl.classList.remove('hidden');
   } else {
     aggEl.textContent = '';
@@ -8998,7 +8998,7 @@ function renderLivePenaltyStage(options = {}) {
     const clubName = lastKick.side === 'home' ? md.homeClub.name : md.awayClub.name;
     const outcomeWord = lastKick.scored ? '成功！' : (lastKick.outcome === 'saved' ? 'GKがストップ！' : '枠の外！');
     const cls = lastKick.scored ? 'is-goal' : 'is-miss';
-    statusHtml = `<div class="pk-stage-last ${cls}">${lastKick.round}巡目 · ${clubName} ${lastKick.kickerName}：${outcomeWord}</div>`;
+    statusHtml = `<div class="pk-stage-last ${cls}">${lastKick.round}巡目　${clubName} ${lastKick.kickerName}：${outcomeWord}</div>`;
   } else {
     statusHtml = `<div class="pk-stage-last">タップで1本ずつPK戦を進行します</div>`;
   }
@@ -9010,7 +9010,7 @@ function renderLivePenaltyStage(options = {}) {
     actionHtml = `
       <div class="pk-stage-result mono">
         ${winEmblem}
-        <span>決着 · PK ${matchLiveState.pkLiveHome} - ${matchLiveState.pkLiveAway} で ${pkWinner ? pkWinner.name : '勝者'} 勝利！</span>
+        <span>決着　PK ${matchLiveState.pkLiveHome} - ${matchLiveState.pkLiveAway} で ${pkWinner ? pkWinner.name : '勝者'} 勝利！</span>
       </div>`;
   } else if (nextKick) {
     const nextClub = nextKick.side === 'home' ? md.homeClub : md.awayClub;
@@ -9948,13 +9948,13 @@ function buildMatchSummaryHtml(md) {
     const outcomeWord = md.userWon
       ? `${isPlayerHome ? getClubShortCode(homeClub) : getClubShortCode(awayClub)} 勝ち抜け`
       : `${isPlayerHome ? getClubShortCode(awayClub) : getClubShortCode(homeClub)} 勝ち抜け`;
-    summaryMetaLines.push(`<div class="summary-score-subline is-agg mono">2戦合計 ${twoLeg.aggHome} - ${twoLeg.aggAway}${leg1Str ? ` (${leg1Str})` : ''} · ${outcomeWord}</div>`);
+    summaryMetaLines.push(`<div class="summary-score-subline is-agg mono">2戦合計 ${twoLeg.aggHome} - ${twoLeg.aggAway}${leg1Str ? ` (${leg1Str})` : ''}　${outcomeWord}</div>`);
   }
   if (isEt || hasPk) {
     const parts = [];
     if (isEt) parts.push(`AET (90分 ${ftH} - ${ftA})`);
     if (hasPk) parts.push(`PK ${md.pkHome} - ${md.pkAway}`);
-    summaryMetaLines.push(`<div class="summary-score-subline is-pk mono">${parts.join(' · ')}</div>`);
+    summaryMetaLines.push(`<div class="summary-score-subline is-pk mono">${parts.join('　')}</div>`);
   }
 
   let pkBreakdownHtml = '';
@@ -11688,7 +11688,7 @@ function playSimPitchMatchOn3d(options = {}) {
       const htScore = document.getElementById('halftime-score-display');
       const htStats = document.getElementById('halftime-stats-mini');
       const htDetails = document.getElementById('halftime-details');
-      if (htBadge) htBadge.textContent = '90分終了 · 延長戦へ';
+      if (htBadge) htBadge.textContent = '90分終了　延長戦へ';
       if (htBtn) htBtn.textContent = '▶ 延長前半キックオフ';
       if (htScore) htScore.textContent = `${matchLiveState.liveHomeScore} - ${matchLiveState.liveAwayScore}`;
       if (htStats) htStats.textContent = '前後半15分ずつの延長戦を行います';

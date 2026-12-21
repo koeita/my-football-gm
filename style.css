@@ -43055,3 +43055,37 @@ body:not(.main-menu-active) .tab-view {
 .schedule-view-toggle {
   flex-shrink: 0;
 }
+
+/* 選手プロフィール・交渉等：不要な区切り点（・/|）・下線・細い囲み線を削除 */
+.profile-meta-sep,
+.profile-bio-sep {
+  display: none !important;
+}
+.profile-meta-inline-row,
+.profile-bio-row {
+  column-gap: 10px;
+  row-gap: 4px;
+}
+#player-profile-modal .profile-meta-subpos {
+  margin-left: 6px;
+}
+#player-profile-modal .profile-traits-wrap {
+  gap: 6px 12px;
+}
+#player-profile-modal .profile-trait-tag,
+#player-profile-modal .profile-trait-tag.is-active-trait {
+  border-bottom: none !important;
+  padding: 1px 0 !important;
+}
+#player-profile-modal .profile-trait-tag.is-selected {
+  border-bottom: none !important;
+}
+#player-profile-modal .profile-stat-bar-bg,
+#player-profile-modal .profile-attr-chip,
+#player-profile-modal .profile-training-box,
+#player-profile-modal .profile-yearly-table-wrap {
+  border: none !important;
+}
+#player-profile-modal .profile-compare-select {
+  border-bottom: none !important;
+}

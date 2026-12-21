@@ -400,7 +400,7 @@ const CinematicOverlay = (() => {
         ? `<div class="cinematic-bg-3d-stage" data-cin-stadium-stage="inauguration" aria-hidden="true"><div class="stadium-3d-mount" data-stadium-3d-mount></div></div>`
         : '';
       const capMetric = metricsList.find(m => m && (String(m.label || '').includes('収容') || String(m.value || '').includes('人')));
-      const metaLine = [cfg.subtitle, capMetric ? `${capMetric.label} ${capMetric.value}` : ''].filter(Boolean).join(' · ');
+      const metaLine = [cfg.subtitle, capMetric ? `${capMetric.label} ${capMetric.value}` : ''].filter(Boolean).join('　');
       return `
         ${bgPhotoHtml}
         ${bg3dHtml}
@@ -448,7 +448,7 @@ const CinematicOverlay = (() => {
             <div class="cin-poster-copy">
               <div class="cin-poster-eyebrow mono">${escapeHtml(cfg.eyebrow || '')}</div>
               <h2 class="cin-poster-title">${escapeHtml(cfg.title || '')}</h2>
-              ${metaTags.length > 0 ? `<div class="cin-poster-sub">${escapeHtml(metaTags.slice(0, 2).join(' · '))}</div>` : ''}
+              ${metaTags.length > 0 ? `<div class="cin-poster-sub">${escapeHtml(metaTags.slice(0, 2).join('　'))}</div>` : ''}
             </div>
           </div>
         </div>
