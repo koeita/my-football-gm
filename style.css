@@ -15013,7 +15013,8 @@ button.hidden,
 .btn-view-full-schedule:hover {
   background: transparent !important;
   border: none !important;
-  text-decoration: underline;
+  text-decoration: none;
+  color: #4ade80;
 }
 
 .season-schedule-list {
@@ -18390,7 +18391,8 @@ body {
 }
 
 .office-overview-link:hover {
-  text-decoration: underline;
+  text-decoration: none;
+  color: #4ade80;
 }
 
 .office-mini-standings-wrap {
@@ -37391,8 +37393,7 @@ body::-webkit-scrollbar,
 
 .club-link-trigger:hover {
   color: var(--accent-green);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration: none;
 }
 
 .club-detail-modal-card {
@@ -42278,11 +42279,7 @@ input[type="range"]:not(.finance-range-slider)::-moz-range-thumb {
   cursor: pointer;
 }
 [data-open-club-id]:hover,
-[data-open-club-name]:hover {
-  text-decoration: underline;
-  text-decoration-color: rgba(46, 204, 113, 0.55);
-  text-underline-offset: 2px;
-}
+[data-open-club-name]:hover,
 [data-open-player-id]:hover {
   color: var(--accent-green);
   text-decoration: none;
