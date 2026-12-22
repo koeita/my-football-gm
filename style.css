@@ -5227,7 +5227,7 @@ tbody tr.row-injured:hover {
 }
 
 
-/* モーダル表示中の背景スクロール完全抑止 ＆ 下部ナビゲーションバーの完全隠蔽
+/* モーダル表示中の背景スクロール完全抑止
    ※ height: 100% を指定するとドキュメント高さが強制圧縮されスクロール位置が0に破棄されるため、overflow: hidden のみで安全に抑止 */
 html.modal-open,
 body.modal-open {
@@ -5238,11 +5238,6 @@ body.modal-open {
 
 body.modal-open .tab-view {
   overflow: hidden !important;
-}
-
-body.modal-open .tab-nav,
-body:has(.modal-overlay:not(.hidden)) .tab-nav {
-  display: none !important;
 }
 
 .modal-overlay {
@@ -35335,13 +35330,16 @@ button.hof-record-name {
   min-width: 0;
   overflow: hidden;
   padding: 3px 8px;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
   border-left: 3px solid var(--team-tint-border, #2ecc71);
   background: transparent;
 }
 
 .precheck-top-summary .precheck-club-box[data-side="opp"] {
   align-items: flex-end;
-  border-left: none;
+  border: none;
   border-right: 3px solid var(--team-tint-border, #64748b);
 }
 
