@@ -6519,6 +6519,8 @@ function playHighlightScriptPlayer(ev, onComplete) {
       const camFocusX = bSwapped ? (100 - frame.camera.focusX) : frame.camera.focusX;
       const camFocusY = bSwapped ? (100 - frame.camera.focusY) : frame.camera.focusY;
       Stadium3DViewer.applyMatchScriptFrame({
+        playerSide: getMatchPlayerSide(),
+        sidesSwapped: isMatchSidesSwapped(),
         homePlayers: to3dList(frame.homePlayers),
         awayPlayers: to3dList(frame.awayPlayers),
         ball: {
@@ -6715,6 +6717,8 @@ function syncMatchPitch3dFrame(options = {}) {
   Stadium3DViewer.updateMatchState({
     immediate: Boolean(options.immediate),
     cameraMode: options.cameraMode || 'ambient',
+    playerSide: getMatchPlayerSide(),
+    sidesSwapped: isMatchSidesSwapped(),
     homePlayers: toPayloadList(matchLiveState.homeBaseTokens),
     awayPlayers: toPayloadList(matchLiveState.awayBaseTokens),
     ball: options.ball || {
@@ -6732,6 +6736,14 @@ function syncMatchPitch3dFrame(options = {}) {
       scoringSide: options.scoringSide || null
     }
   });
+}
+
+function getMatchPlayerSide() {
+  const md = matchLiveState && matchLiveState.matchData;
+  if (md && md.awayClub && md.awayClub.isPlayer && !(md.homeClub && md.homeClub.isPlayer)) {
+    return 'away';
+  }
+  return 'home';
 }
 
 /**
@@ -6782,7 +6794,9 @@ function syncMatchPitchViewMode(requestedMode = null) {
       primaryColor,
       secondaryColor,
       kits,
-      attendanceRatio
+      attendanceRatio,
+      playerSide: getMatchPlayerSide(),
+      sidesSwapped: isMatchSidesSwapped()
     }).then((ok) => {
       pitchEl.classList.remove('is-3d-loading');
       if (ok) {

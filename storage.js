@@ -301,6 +301,7 @@ const appSettings = {
   pressConferenceEnabled: true,
   stadium3dEnabled: true,
   stadium3dQuality: 'standard',
+  matchCameraMode: 'tv',
   skipStop: {
     offers: true,
     injury: true,
@@ -327,6 +328,9 @@ function loadSettingsFromStorage() {
       if (typeof parsed.stadium3dEnabled === 'boolean') appSettings.stadium3dEnabled = parsed.stadium3dEnabled;
       if (parsed.stadium3dQuality === 'low' || parsed.stadium3dQuality === 'standard' || parsed.stadium3dQuality === 'high') {
         appSettings.stadium3dQuality = parsed.stadium3dQuality;
+      }
+      if (parsed.matchCameraMode === 'tv' || parsed.matchCameraMode === 'vip' || parsed.matchCameraMode === 'bench' || parsed.matchCameraMode === 'goal') {
+        appSettings.matchCameraMode = parsed.matchCameraMode;
       }
       if (parsed.skipStop && typeof parsed.skipStop === 'object') {
         if (typeof parsed.skipStop.offers === 'boolean') appSettings.skipStop.offers = parsed.skipStop.offers;
@@ -2612,6 +2616,23 @@ function openSettingsModal() {
       btn.disabled = !stadium3dEnabled;
     });
   }
+  const camMode = (appSettings.matchCameraMode === 'vip' || appSettings.matchCameraMode === 'bench' || appSettings.matchCameraMode === 'goal')
+    ? appSettings.matchCameraMode
+    : 'tv';
+  const camSelect = document.getElementById('setting-match-camera-mode');
+  const camSeg = document.getElementById('setting-match-camera-mode-seg');
+  const camRow = document.getElementById('setting-match-camera-mode-row');
+  if (camSelect) {
+    camSelect.value = camMode;
+    camSelect.disabled = !stadium3dEnabled;
+  }
+  if (camRow) camRow.classList.toggle('is-disabled', !stadium3dEnabled);
+  if (camSeg) {
+    camSeg.querySelectorAll('.settings-seg-btn').forEach(btn => {
+      btn.classList.toggle('is-active', btn.dataset.camModeVal === camMode);
+      btn.disabled = !stadium3dEnabled;
+    });
+  }
   const mainMenuEl = document.getElementById('main-menu-screen');
   const isOnMainMenu = Boolean(mainMenuEl && !mainMenuEl.classList.contains('hidden'));
   const titleReturnRow = overlay ? overlay.querySelector('.settings-title-return-row') : null;
@@ -2970,6 +2991,16 @@ function initMainMenuAndModals() {
         btn.disabled = !enabled;
       });
     }
+    const camRow = document.getElementById('setting-match-camera-mode-row');
+    const camSelect = document.getElementById('setting-match-camera-mode');
+    const camSeg = document.getElementById('setting-match-camera-mode-seg');
+    if (camRow) camRow.classList.toggle('is-disabled', !enabled);
+    if (camSelect) camSelect.disabled = !enabled;
+    if (camSeg) {
+      camSeg.querySelectorAll('.settings-seg-btn').forEach(btn => {
+        btn.disabled = !enabled;
+      });
+    }
   };
   const stadium3dCheck = document.getElementById('setting-stadium-3d');
   const stadium3dLabel = document.getElementById('setting-stadium-3d-label');
@@ -3013,6 +3044,35 @@ function initMainMenuAndModals() {
       btn.addEventListener('click', () => {
         if (btn.disabled) return;
         applyStadium3dQuality(btn.dataset.qualityVal);
+      });
+    });
+  }
+  const applyMatchCameraMode = (val) => {
+    const nextVal = (val === 'vip' || val === 'bench' || val === 'goal') ? val : 'tv';
+    appSettings.matchCameraMode = nextVal;
+    const camSelect = document.getElementById('setting-match-camera-mode');
+    const camSeg = document.getElementById('setting-match-camera-mode-seg');
+    if (camSelect) camSelect.value = nextVal;
+    if (camSeg) {
+      camSeg.querySelectorAll('.settings-seg-btn').forEach(b => {
+        b.classList.toggle('is-active', b.dataset.camModeVal === nextVal);
+      });
+    }
+    saveSettingsToStorage();
+    if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.setMatchCameraMode === 'function') {
+      Stadium3DViewer.setMatchCameraMode(nextVal, false);
+    }
+  };
+  const matchCamSelect = document.getElementById('setting-match-camera-mode');
+  if (matchCamSelect) {
+    matchCamSelect.addEventListener('change', (e) => applyMatchCameraMode(e.target.value));
+  }
+  const matchCamSeg = document.getElementById('setting-match-camera-mode-seg');
+  if (matchCamSeg) {
+    matchCamSeg.querySelectorAll('.settings-seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        applyMatchCameraMode(btn.dataset.camModeVal);
       });
     });
   }
