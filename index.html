@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261222_1516">
+  <link rel="stylesheet" href="style.css?v=20261222_1525">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -33,12 +33,15 @@
 
       <div class="main-menu-bottom">
         <nav class="main-menu-nav" aria-label="スタートメニュー">
-          <button type="button" class="menu-dashboard-btn menu-btn-primary" id="btn-menu-continue" disabled>
-            <span class="menu-btn-jp">続きから</span>
-            <span class="menu-btn-sub mono" id="menu-continue-meta">記録データなし</span>
-          </button>
-
           <div class="main-menu-list">
+            <button type="button" class="menu-list-row menu-list-row-continue" id="btn-menu-continue" disabled>
+              <span class="menu-list-main">
+                <span class="menu-list-label">続きから</span>
+                <span class="menu-btn-sub mono" id="menu-continue-meta">記録データなし</span>
+              </span>
+              <span class="menu-list-arrow mono" aria-hidden="true">&gt;</span>
+            </button>
+
             <button type="button" class="menu-list-row" id="btn-menu-new-career">
               <span class="menu-list-label">新規キャリア</span>
               <span class="menu-list-arrow mono" aria-hidden="true">&gt;</span>
