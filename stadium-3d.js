@@ -247,6 +247,8 @@ const Stadium3DViewer = (() => {
   let targetLookAtX = 0;
   let targetLookAtY = 2.2;
   let targetLookAtZ = 0;
+  let camFov = 35;
+  let targetFov = 35;
   let velTheta = 0;
   let userManualOrbit = false;
   let manualZoomActive = false;
@@ -653,6 +655,15 @@ const Stadium3DViewer = (() => {
     const standMaxZ = hasStand ? Math.max(bounds.maxZ + 2.4, standBox.max.z) : (bounds.maxZ + 3.8);
     const standHeight = Math.max(2.0, standTopY - py);
 
+    // 0. TV画面（メインスタンド正面中央固定＋ボール方向ズーム用）
+    const tvR = bounds.baseRadius * 0.96;
+    const tvPhi = 0.95;
+    const tv = {
+      x: 0,
+      y: py + 0.24 + tvR * Math.cos(tvPhi),
+      z: tvR * Math.sin(tvPhi)
+    };
+
     // 1. VIP席（community_park で Clubhouse があればその前面寄り、他7種はメインスタンド中央上段）
     let vip;
     if (hasClubhouse) {
@@ -709,7 +720,7 @@ const Stadium3DViewer = (() => {
     const goalLeft = { x: leftBackX - 1.85, y: goalY, z: 0 };
     const goalRight = { x: rightBackX + 1.85, y: goalY, z: 0 };
 
-    return { vip, benchHome, benchAway, goalLeft, goalRight };
+    return { tv, vip, benchHome, benchAway, goalLeft, goalRight };
   }
 
   function normalizeQualityMode(mode) {
@@ -4799,10 +4810,13 @@ const Stadium3DViewer = (() => {
       }
     }
 
-    // カメラ制御（PK戦時はペナルティエリア迫力視点、固定席モード時は座席固定＋ボール追従パン、TV時は中継カメラ）
+    // カメラ制御（PK戦・得点シーンは専用アングルへ切替、TV時は中央固定＋ボール方向ズーム、固定席時は座席固定＋パン）
     const activeCamMode = getMatchCameraMode();
-    const isFixedSeatCam = !match3d.pkActive && activeCamMode !== 'tv';
+    const isGoalZoom = ts < match3d.goalFocusUntilTs || (match3d.scriptActive && match3d.scriptCameraMode === 'goal');
+    match3d._isGoalCamActive = Boolean(isGoalZoom);
+    const isFixedSeatCam = !match3d.pkActive && !isGoalZoom && activeCamMode !== 'tv';
     if (isFixedSeatCam) {
+      targetFov = 35;
       const anchor = getFixedMatchCamAnchor(activeCamMode);
       if (anchor) {
         if (!match3d._fixedCamReady) {
@@ -4817,11 +4831,8 @@ const Stadium3DViewer = (() => {
           match3d._fixedCamZ += (anchor.z - match3d._fixedCamZ) * posEase;
         }
       }
-      const celNode = (isGoalCelebration && match3d._celScorerNode && match3d._celScorerNode.group && match3d._celScorerNode.group.visible)
-        ? match3d._celScorerNode
-        : null;
-      const fxRaw = celNode ? (celNode.curX + (celNode._celOffX || 0)) : (match3d.scriptActive ? match3d.scriptFocusX : bx);
-      const fzRaw = celNode ? (celNode.curZ + (celNode._celOffZ || 0)) : (match3d.scriptActive ? match3d.scriptFocusZ : bz);
+      const fxRaw = match3d.scriptActive ? match3d.scriptFocusX : bx;
+      const fzRaw = match3d.scriptActive ? match3d.scriptFocusZ : bz;
       if (activeCamMode === 'vip') {
         targetLookAtX = fxRaw * 0.66;
         targetLookAtY = b.y + 0.24;
@@ -4836,7 +4847,8 @@ const Stadium3DViewer = (() => {
         targetLookAtY = b.y + 0.34;
         targetLookAtZ = fzRaw * 0.58;
       }
-    } else if (!isDragging && (userManualOrbit || manualZoomActive) && !match3d.pkActive) {
+    } else if (!isDragging && (userManualOrbit || manualZoomActive) && !match3d.pkActive && !isGoalZoom) {
+      targetFov = 35;
       const isZoomedIn = targetRadius < b.baseRadius * 0.85;
       if (isZoomedIn) {
         const fxZoom = match3d.scriptActive ? match3d.scriptFocusX : bx;
@@ -4856,8 +4868,9 @@ const Stadium3DViewer = (() => {
         userManualOrbit = false;
       }
     }
-    if (!isDragging && !userManualOrbit && !manualZoomActive) {
+    if (!isDragging && (!userManualOrbit && !manualZoomActive || isGoalZoom || match3d.pkActive)) {
       if (match3d.pkActive) {
+        targetFov = 35;
         const goalX = b.maxX;
         targetLookAtX = goalX - 0.85;
         targetLookAtY = b.y + 0.42;
@@ -4866,11 +4879,11 @@ const Stadium3DViewer = (() => {
         targetPhi = 1.06;
         targetRadius = 7.2;
       } else {
-        const isGoalZoom = ts < match3d.goalFocusUntilTs || (match3d.scriptActive && match3d.scriptCameraMode === 'goal');
         const fx = match3d.scriptActive ? match3d.scriptFocusX : bx;
         const fz = match3d.scriptActive ? match3d.scriptFocusZ : bz;
         if (isGoalZoom) {
-          // ゴール時：得点者本人にロックオンしてグッと寄り、ゆっくり回り込んで余韻を見せる
+          // ゴール時：全視点から得点者ロックオン＆回り込み専用カメラへ切替
+          targetFov = 35;
           const celNode = (isGoalCelebration && match3d._celScorerNode && match3d._celScorerNode.group && match3d._celScorerNode.group.visible)
             ? match3d._celScorerNode
             : null;
@@ -4893,27 +4906,24 @@ const Stadium3DViewer = (() => {
             targetPhi = 1.05;
             targetRadius = Math.max(5.8, Math.min(7.4, b.baseRadius * 0.46));
           }
-        } else if (match3d.scriptActive && match3d.scriptCameraMode === 'box') {
-          // ファイナルサード・ボックス内進入時：ゴール前の密集とシュートにグッと寄る
-          targetLookAtX = fx * 0.88;
-          targetLookAtY = b.y + 0.28;
-          targetLookAtZ = fz * 0.50;
-          targetTheta = fx >= 0 ? 0.13 : -0.13;
-          targetPhi = 1.00;
-          targetRadius = Math.max(9.0, b.baseRadius * 0.74);
-        } else if (match3d.scriptActive && match3d.scriptCameraMode === 'highlight') {
-          // ハイライト再生時：ボール位置にしっかり追従する臨場感ある中距離カメラ
-          targetLookAtX = fx * 0.76;
-          targetLookAtY = b.y + 0.26;
-          targetLookAtZ = fz * 0.42;
-          targetTheta = 0.0;
-          targetPhi = 0.98;
-          targetRadius = b.baseRadius * 0.82;
-        } else {
-          // 通常時間帯（アンビエント）：ボールを緩く追う広角カメラ
-          targetLookAtX = fx * 0.48;
-          targetLookAtY = b.y + 0.24;
-          targetLookAtZ = fz * 0.24;
+        } else if (activeCamMode === 'tv') {
+          // TV画面：中央固定ポジションからボールを中心に滑らかに首振り＋FOVズーム
+          const tvAnchor = match3d.viewAnchors && match3d.viewAnchors.tv;
+          if (tvAnchor) {
+            targetLookAtX = fx * 0.74;
+            targetLookAtY = b.y + 0.26;
+            targetLookAtZ = fz * 0.44;
+            const halfSpanX = Math.max(1, (b.maxX - b.minX) * 0.5);
+            const distFrac = Math.min(1, Math.hypot(fx / halfSpanX, fz / Math.max(1, (b.maxZ - b.minZ) * 0.5)));
+            if (match3d.scriptActive && match3d.scriptCameraMode === 'box') {
+              targetFov = 22.5 - distFrac * 1.5;
+            } else if (match3d.scriptActive && match3d.scriptCameraMode === 'highlight') {
+              targetFov = 28.0 - distFrac * 2.5;
+            } else {
+              // 通常時間帯：ピッチ全体を収めつつボールがサイド・ゴール前へ行くと軽くズーム
+              targetFov = 35.0 - distFrac * 3.5;
+            }
+          }
           targetTheta = 0.0;
           targetPhi = 0.95;
           targetRadius = b.baseRadius * 0.96;
@@ -5777,10 +5787,19 @@ const Stadium3DViewer = (() => {
 
   function updateCameraTransform() {
     if (!camera) return;
-    if (activeMode === 'match' && match3d && !match3d.pkActive && getMatchCameraMode() !== 'tv' && match3d._fixedCamReady) {
-      camera.position.set(match3d._fixedCamX, match3d._fixedCamY, match3d._fixedCamZ);
-      camera.lookAt(camLookAtX, camLookAtY, camLookAtZ);
-      return;
+    if (activeMode === 'match' && match3d && !match3d.pkActive && !match3d._isGoalCamActive) {
+      const mCam = getMatchCameraMode();
+      if (mCam !== 'tv' && match3d._fixedCamReady) {
+        camera.position.set(match3d._fixedCamX, match3d._fixedCamY, match3d._fixedCamZ);
+        camera.lookAt(camLookAtX, camLookAtY, camLookAtZ);
+        return;
+      }
+      if (mCam === 'tv' && !userManualOrbit && !manualZoomActive && match3d.viewAnchors && match3d.viewAnchors.tv) {
+        const tvPos = match3d.viewAnchors.tv;
+        camera.position.set(tvPos.x, tvPos.y, tvPos.z);
+        camera.lookAt(camLookAtX, camLookAtY, camLookAtZ);
+        return;
+      }
     }
     const x = camRadius * Math.sin(camPhi) * Math.sin(camTheta);
     const y = camRadius * Math.cos(camPhi);
@@ -6171,6 +6190,17 @@ const Stadium3DViewer = (() => {
       camLookAtX += (targetLookAtX - camLookAtX) * camEase;
       camLookAtY += (targetLookAtY - camLookAtY) * camEase;
       camLookAtZ += (targetLookAtZ - camLookAtZ) * camEase;
+      const desiredFov = (activeMode === 'match') ? targetFov : 35;
+      camFov += (desiredFov - camFov) * camEase;
+      if (camera && Math.abs(camera.fov - camFov) > 0.05) {
+        camera.fov = camFov;
+        camera.updateProjectionMatrix();
+      }
+    } else if (camera && Math.abs(camera.fov - 35) > 0.05) {
+      camFov = 35;
+      targetFov = 35;
+      camera.fov = 35;
+      camera.updateProjectionMatrix();
     }
 
     // ピッチ周囲LEDボードの横スクロール（ゴール演出中は高速スクロール＋チームカラー点滅）
@@ -6638,6 +6668,7 @@ const Stadium3DViewer = (() => {
       viewMode: getViewMode(),
       qualityMode: getQualityMode(),
       matchCameraMode: getMatchCameraMode(),
+      camFov,
       pixelRatio: renderer && typeof renderer.getPixelRatio === 'function' ? renderer.getPixelRatio() : null,
       allyLabelsVisible: Boolean(match3d && Array.isArray(match3d.allyLabelEntries) && match3d.allyLabelEntries.some(e => e.sprite && e.sprite.visible)),
       viewAnchors: match3d && match3d.viewAnchors ? match3d.viewAnchors : null,

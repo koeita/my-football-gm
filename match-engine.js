@@ -6746,40 +6746,6 @@ function getMatchPlayerSide() {
   return 'home';
 }
 
-function syncMatchCameraModeBar() {
-  const bar = document.getElementById('match-cam-mode-bar');
-  if (!bar) return;
-  const is3d = matchLiveState.pitchViewMode === '3d';
-  bar.classList.toggle('hidden', !is3d);
-  const curMode = (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.getMatchCameraMode === 'function')
-    ? Stadium3DViewer.getMatchCameraMode()
-    : ((typeof appSettings !== 'undefined' && appSettings && appSettings.matchCameraMode) || 'tv');
-  bar.querySelectorAll('.match-cam-btn').forEach((btn) => {
-    const active = btn.dataset.camMode === curMode;
-    btn.classList.toggle('is-active', active);
-    btn.setAttribute('aria-checked', active ? 'true' : 'false');
-  });
-}
-
-function bindMatchCameraModeBar() {
-  const bar = document.getElementById('match-cam-mode-bar');
-  if (!bar || bar._camModeBound) return;
-  bar._camModeBound = true;
-  bar.querySelectorAll('.match-cam-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const mode = btn.dataset.camMode || 'tv';
-      if (typeof appSettings !== 'undefined' && appSettings) {
-        appSettings.matchCameraMode = mode;
-        if (typeof saveSettingsToStorage === 'function') saveSettingsToStorage();
-      }
-      if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.setMatchCameraMode === 'function') {
-        Stadium3DViewer.setMatchCameraMode(mode, false);
-      }
-      syncMatchCameraModeBar();
-    });
-  });
-}
-
 /**
  * ライブ試合の 2D / 3D ピッチ表示モードを切り替え・マウントする（ロード完了Promise返却）
  */
@@ -6804,8 +6770,6 @@ function syncMatchPitchViewMode(requestedMode = null) {
     toggleBtn.classList.toggle('is-active-3d', matchLiveState.pitchViewMode === '3d');
     toggleBtn.textContent = matchLiveState.pitchViewMode === '3d' ? '3D' : '2D';
   }
-  bindMatchCameraModeBar();
-  syncMatchCameraModeBar();
 
   if (!pitchEl) return Promise.resolve(false);
   if (matchLiveState.pitchViewMode === '3d' && canUse3d) {
