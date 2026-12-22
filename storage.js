@@ -2058,7 +2058,7 @@ function renderSaveSlotsList(mode = _saveSlotsModalMode) {
 
     if (currentMode === 'new') {
       return `
-        <div class="save-slot-row ${isActive ? 'is-active' : ''}">
+        <button type="button" class="save-slot-row is-tap-row ${isActive ? 'is-active' : ''}" data-slot-new="${slotId}">
           <div class="save-slot-left">
             <span class="save-slot-index mono">${slotId}</span>
             ${emblem}
@@ -2070,11 +2070,11 @@ function renderSaveSlotsList(mode = _saveSlotsModalMode) {
               <div class="save-slot-meta mono">${metaParts}</div>
             </div>
           </div>
-          <div class="save-slot-actions">
-            <button type="button" class="save-slot-text-btn" data-slot-new="${slotId}">上書き</button>
-            <button type="button" class="save-slot-text-btn is-danger" data-slot-delete="${slotId}">削除</button>
+          <div class="save-slot-right">
+            ${timeText ? `<span class="save-slot-time mono">${timeText}</span>` : ''}
+            <span class="save-slot-chevron mono" aria-hidden="true">&gt;</span>
           </div>
-        </div>
+        </button>
       `;
     }
     return `
