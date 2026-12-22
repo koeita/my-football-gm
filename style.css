@@ -9927,29 +9927,66 @@ body.main-menu-active {
 
 .main-menu-eyebrow {
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  font-weight: 500;
+  letter-spacing: 0.14em;
   color: rgba(226, 232, 240, 0.72);
   background: transparent;
   border: none;
   padding: 0;
+  margin-bottom: 4px;
+}
+
+.main-menu-logo-lockup {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.main-menu-logo-mark {
+  width: 40px;
+  height: 48px;
+  flex-shrink: 0;
+  display: block;
 }
 
 .main-menu-title {
   margin: 0;
-  font-size: 38px;
-  font-weight: 900;
-  letter-spacing: 0.04em;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  font-family: 'Noto Serif JP', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
   color: #f1f5f9;
-  line-height: 1.02;
+  line-height: 1.1;
 }
 
-.main-menu-subtitle {
-  margin: 2px 0 0;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  color: rgba(203, 213, 225, 0.78);
+.main-menu-title-sub {
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  color: rgba(226, 232, 240, 0.88);
+}
+
+.main-menu-title-main {
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #f1f5f9;
+}
+
+@media (max-width: 768px) {
+  .main-menu-logo-mark {
+    width: 34px;
+    height: 41px;
+  }
+  .main-menu-title-sub {
+    font-size: 14px;
+    letter-spacing: 0.18em;
+  }
+  .main-menu-title-main {
+    font-size: 31px;
+    letter-spacing: 0.12em;
+  }
 }
 
 .main-menu-bottom {
@@ -10171,12 +10208,6 @@ body.main-menu-active {
   margin: 0;
   font-size: 10px;
   color: rgba(100, 116, 139, 0.8);
-}
-
-@media (max-width: 768px) {
-  .main-menu-title {
-    font-size: 32px;
-  }
 }
 
 /* ヘッダー右上のユーティリティボタン並び */
@@ -10564,14 +10595,6 @@ body.main-menu-active {
   .main-menu-inner {
     padding: 22px 16px;
     gap: 20px;
-  }
-
-  .main-menu-title {
-    font-size: 21px;
-  }
-
-  .main-menu-subtitle {
-    font-size: 12px;
   }
 
   .menu-dashboard-btn {
@@ -22346,9 +22369,7 @@ body {
 .mini-score-nums.mono,
 .fixture-score-text,
 .cal-score-badge,
-.cal-score-badge.mono,
-.main-menu-title,
-.main-menu-title.mono {
+.cal-score-badge.mono {
   font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
 }
@@ -22449,13 +22470,6 @@ body {
   letter-spacing: 0.02em;
 }
 
-.main-menu-title,
-.main-menu-title.mono {
-  font-size: 32px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-}
-
 @media (max-width: 768px) {
   .ovr-cell-badge {
     font-size: 14px;
@@ -22484,10 +22498,6 @@ body {
   .match-live-score,
   .match-live-score.mono {
     font-size: 28px;
-  }
-  .main-menu-title,
-  .main-menu-title.mono {
-    font-size: 26px;
   }
 }
 
@@ -43217,4 +43227,177 @@ body:not(.main-menu-active) .tab-view {
 }
 #player-profile-modal .profile-compare-select {
   border-bottom: none !important;
+}
+
+/* 経営日誌（記録・表彰内のフラットタイムラインUI） */
+.journal-memo-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.journal-memo-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  background: #14181e;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 8px;
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+.journal-memo-input::placeholder {
+  color: #64748b;
+}
+.journal-memo-input:focus {
+  border-color: rgba(46, 204, 113, 0.5);
+}
+.journal-memo-submit {
+  flex-shrink: 0;
+  white-space: nowrap;
+  height: 34px;
+  padding: 0 12px;
+}
+.journal-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 2px 6px;
+  overflow-x: auto;
+}
+.journal-filter-btn {
+  background: none;
+  border: none;
+  padding: 2px 0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: #8a94a0;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color 0.12s ease;
+}
+.journal-filter-btn.active {
+  color: #2ecc71;
+}
+.journal-timeline {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 8px;
+}
+.journal-season-divider {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  padding: 12px 0 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  margin-bottom: 2px;
+}
+.journal-entry {
+  display: grid;
+  grid-template-columns: 76px 14px minmax(0, 1fr);
+  column-gap: 6px;
+  padding: 8px 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  align-items: start;
+}
+.journal-entry.is-summary {
+  background: rgba(46, 204, 113, 0.05);
+  padding: 9px 6px;
+  border-radius: 6px;
+  border-bottom: none;
+  margin: 4px 0;
+}
+.journal-entry-date {
+  font-size: 10.5px;
+  color: #8a94a0;
+  padding-top: 2px;
+  white-space: nowrap;
+}
+.journal-entry-rail {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-self: stretch;
+  padding-top: 6px;
+}
+.journal-entry-rail::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: -8px;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.1);
+}
+.journal-entry-dot {
+  position: relative;
+  z-index: 1;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #64748b;
+  flex-shrink: 0;
+}
+.journal-entry.is-cat-match .journal-entry-dot {
+  background: #f59e0b;
+}
+.journal-entry.is-cat-transfer .journal-entry-dot {
+  background: #38bdf8;
+}
+.journal-entry.is-cat-club .journal-entry-dot {
+  background: #2ecc71;
+}
+.journal-entry.is-cat-memo .journal-entry-dot {
+  background: #e2e8f0;
+}
+.journal-entry-body {
+  min-width: 0;
+}
+.journal-entry-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.journal-entry-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #e2e8f0;
+  min-width: 0;
+  word-break: break-word;
+}
+.journal-entry-cat {
+  font-size: 10px;
+  color: #8a94a0;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.journal-del-btn {
+  background: none;
+  border: none;
+  color: #8a94a0;
+  font-size: 15px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.journal-del-btn:hover {
+  color: #f87171;
+}
+.journal-entry-detail {
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #94a3b8;
+  word-break: break-word;
 }

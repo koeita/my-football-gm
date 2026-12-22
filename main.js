@@ -912,6 +912,134 @@ function hasRemainingCupMatches() {
   return gameState.calendar.some((d, idx) => idx >= curIdx && d && d.isCupMatchDay && !d.played);
 }
 
+function ensureClubJournal() {
+  if (!Array.isArray(gameState.clubJournal)) {
+    gameState.clubJournal = [];
+  }
+  return gameState.clubJournal;
+}
+
+function getJournalDateString() {
+  const day = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
+  if (day && day.year && day.month && day.day) {
+    return `${day.year}/${String(day.month).padStart(2, '0')}/${String(day.day).padStart(2, '0')}`;
+  }
+  return '';
+}
+
+function addJournalEntry(entry = {}) {
+  const journal = ensureClubJournal();
+  const title = String(entry.title || '').trim();
+  if (!title) return null;
+  const dateStr = String(entry.date || getJournalDateString());
+  const category = ['match', 'transfer', 'club', 'memo'].includes(entry.category) ? entry.category : 'club';
+  const detail = String(entry.detail || '').trim();
+  const season = Number(entry.season || gameState.season || 1);
+  const seasonYear = String(entry.seasonYear || (typeof formatSeasonSlash === 'function' ? formatSeasonSlash(season) : `S${season}`));
+  const isPinned = Boolean(entry.isPinned);
+
+  // 同一キーでの上書き更新（巻末まとめ等）
+  if (entry.uniqueKey) {
+    const existIdx = journal.findIndex(item => item && item.uniqueKey === entry.uniqueKey);
+    if (existIdx !== -1) {
+      journal[existIdx] = {
+        ...journal[existIdx],
+        season,
+        seasonYear,
+        date: dateStr,
+        category,
+        title,
+        detail,
+        isPinned
+      };
+      return journal[existIdx];
+    }
+  } else {
+    // 直近3件と完全一致する重複記録をスキップ
+    const dup = journal.slice(0, 3).some(item => item && item.date === dateStr && item.category === category && item.title === title);
+    if (dup) return null;
+  }
+
+  const rec = {
+    id: `j_${Date.now()}_${Math.floor(Math.random() * 100000)}`,
+    season,
+    seasonYear,
+    date: dateStr,
+    category,
+    title,
+    detail,
+    isPinned,
+    uniqueKey: entry.uniqueKey || null
+  };
+  journal.unshift(rec);
+
+  // セーブ容量保護：非ピン項目は上限120件まで保持
+  let unpinnedCount = 0;
+  for (let i = 0; i < journal.length; i++) {
+    if (journal[i] && !journal[i].isPinned) {
+      unpinnedCount++;
+      if (unpinnedCount > 120) {
+        journal.splice(i, 1);
+        i--;
+      }
+    }
+  }
+  return rec;
+}
+
+function removeJournalEntry(entryId) {
+  const journal = ensureClubJournal();
+  const idx = journal.findIndex(item => item && item.id === entryId);
+  if (idx !== -1) {
+    journal.splice(idx, 1);
+    return true;
+  }
+  return false;
+}
+
+function _classifyDailyLogForJournal(rawMsg) {
+  const text = String(rawMsg || '').trim();
+  const m = text.match(/^【([^】]+)】\s*(.*)$/);
+  if (!m) return null;
+  const tag = m[1].trim();
+  const body = (m[2] || '').trim();
+  if (!body) return null;
+
+  const transferTags = [
+    '新戦力加入', 'レンタル加入', '無所属獲得', '事前合意締結完了', '事前合意新戦力合流',
+    '個人合意・移籍成立', '個人合意・レンタル成立', '移籍成立・増額逆提案',
+    'U-21アカデミー昇格', '契約満了・退団', 'フリー退団', '自由契約・退団',
+    '事前合意流出', 'ユース移籍', 'ユース放出', '売却方針決定'
+  ];
+  const matchTags = [
+    '偉業達成', '月間MVP受賞', '注目カード前夜'
+  ];
+  const clubTags = [
+    '新天地就任', '海外挑戦・新天地就任', '監督退任', '双方合意退任', '監督契約満了',
+    '指導陣交代', '指導陣招聘', '指導陣解任', '監督人事', 'コーチ勇退', 'コーチ契約更新',
+    'スポンサー契約締結', 'スポンサー更改', '興行計画確定', 'スタジアム設備拡張',
+    '商業設備改修', 'クラブデザイン', '永久欠番認定', '殿堂引退セレモニー', 'PSR違反処分',
+    '緊急会談・和解', '秘書交代'
+  ];
+
+  let category = null;
+  let isPinned = false;
+  if (transferTags.some(t => tag.includes(t))) {
+    category = 'transfer';
+    isPinned = /事前合意|増額逆提案/.test(tag);
+  } else if (matchTags.some(t => tag.includes(t)) || /勝利$|敗戦$|表彰$/.test(tag)) {
+    category = 'match';
+    isPinned = /表彰$|偉業達成/.test(tag);
+  } else if (clubTags.some(t => tag.includes(t))) {
+    category = 'club';
+    isPinned = /新天地就任|監督退任|双方合意退任|指導陣交代|指導陣解任|興行計画確定|永久欠番認定|殿堂引退セレモニー|PSR違反処分/.test(tag);
+  }
+  if (!category) return null;
+
+  const cleanBody = body.length > 96 ? `${body.slice(0, 95)}…` : body;
+  return { category, title: tag, detail: cleanBody, isPinned };
+}
+
 /**
  * 日々の進行ミニログを追加（直近5件を保持）
  */
@@ -921,6 +1049,10 @@ function addDailyLog(message) {
   gameState.dailyLogs.unshift({ date: datePrefix, message });
   if (gameState.dailyLogs.length > 5) {
     gameState.dailyLogs.pop();
+  }
+  const jInfo = _classifyDailyLogForJournal(message);
+  if (jInfo) {
+    addJournalEntry(jInfo);
   }
 }
 
@@ -40398,6 +40530,20 @@ function recordClubSeasonTimelineEntry(playerClub, activeStandings, playerRank, 
     hof.seasonTimeline.push(entry);
   }
   hof.seasonTimeline.sort((a, b) => (a.season || 0) - (b.season || 0));
+  if (typeof addJournalEntry === 'function') {
+    const tList = Array.isArray(entry.titles) && entry.titles.length > 0 ? ` 獲得：${entry.titles.join('、')}` : '';
+    const mvpPart = entry.mvpName ? ` チームMVP：${entry.mvpName}` : '';
+    const moneyPart = typeof formatMoney === 'function' ? ` 資金：${formatMoney(entry.funds)}` : '';
+    addJournalEntry({
+      uniqueKey: `season_summary_${sNum}`,
+      season: sNum,
+      seasonYear: entry.yearStr || (typeof formatSeasonSlash === 'function' ? formatSeasonSlash(sNum) : `S${sNum}`),
+      category: 'club',
+      title: `${entry.yearStr || `S${sNum}`} 巻末まとめ`,
+      detail: `${entry.division} ${entry.rank}位（${entry.won}勝${entry.drawn}分${entry.lost}敗・勝点${entry.pts}）${tList}${mvpPart}${moneyPart}`,
+      isPinned: true
+    });
+  }
   return entry;
 }
 
@@ -41980,6 +42126,62 @@ function renderClubRecordsView() {
       </div>
       ${rivalryHtml}
     `;
+  } else if (subtab === 'journal') {
+    const journal = ensureClubJournal();
+    const filterKey = gameState.journalFilter || 'all';
+    const catLabels = { match: '試合', transfer: '移籍', club: '経営', memo: 'メモ' };
+    const filterDefs = [
+      { key: 'all', label: 'すべて' },
+      { key: 'match', label: '試合' },
+      { key: 'transfer', label: '移籍' },
+      { key: 'club', label: '経営' },
+      { key: 'memo', label: 'メモ' }
+    ];
+    const filtered = filterKey === 'all' ? journal : journal.filter(item => item && item.category === filterKey);
+
+    const filterBarHtml = filterDefs.map(f =>
+      `<button type="button" class="journal-filter-btn ${filterKey === f.key ? 'active' : ''}" data-journal-filter="${f.key}">${f.label}</button>`
+    ).join('');
+
+    let lastSeasonGroup = '';
+    const rowsHtml = filtered.length > 0
+      ? filtered.map(item => {
+          const sy = item.seasonYear || `S${item.season || 1}`;
+          const seasonDivider = sy !== lastSeasonGroup
+            ? `<div class="journal-season-divider mono">${escapeCommHtml(sy)}</div>`
+            : '';
+          lastSeasonGroup = sy;
+          const isSummary = Boolean(item.uniqueKey && item.uniqueKey.startsWith('season_summary_'));
+          const catText = catLabels[item.category] || '記録';
+          const delBtn = item.category === 'memo'
+            ? `<button type="button" class="journal-del-btn mono" data-journal-delete="${escapeCommHtml(item.id)}" aria-label="メモを削除">×</button>`
+            : '';
+          return `
+            ${seasonDivider}
+            <div class="journal-entry ${isSummary ? 'is-summary' : ''} is-cat-${escapeCommHtml(item.category)}">
+              <div class="journal-entry-date mono">${escapeCommHtml(item.date || '')}</div>
+              <div class="journal-entry-rail" aria-hidden="true"><span class="journal-entry-dot"></span></div>
+              <div class="journal-entry-body">
+                <div class="journal-entry-head">
+                  <span class="journal-entry-title">${escapeCommHtml(item.title || '')}</span>
+                  <span class="journal-entry-cat mono">${catText}</span>
+                  ${delBtn}
+                </div>
+                ${item.detail ? `<div class="journal-entry-detail">${escapeCommHtml(item.detail)}</div>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('')
+      : '<div class="comm-empty-msg">試合・移籍・経営の節目や、1行メモが日付順に記録されます。</div>';
+
+    contentHtml = `
+      <form class="journal-memo-form" id="journal-memo-form">
+        <input type="text" class="journal-memo-input" id="journal-memo-input" maxlength="60" placeholder="1行メモを残す（最大60文字）" autocomplete="off">
+        <button type="submit" class="btn btn-secondary btn-sm journal-memo-submit">記録</button>
+      </form>
+      <div class="journal-filter-bar" role="tablist" aria-label="日誌カテゴリ絞り込み">${filterBarHtml}</div>
+      <div class="journal-timeline">${rowsHtml}</div>
+    `;
   } else {
     if (monthlyAwardsList.length === 0) {
       contentHtml = '<div class="comm-empty-msg">月末定例会を迎えると、リーグ月間MVPの受賞履歴がここに記録されます。</div>';
@@ -42017,6 +42219,7 @@ function renderClubRecordsView() {
     <div class="panel-header ui-header-toolbar">
       <select id="records-section-select" class="ui-header-select" aria-label="記録・表彰セクション">
         <option value="hall" ${subtab === 'hall' ? 'selected' : ''}>クラブ殿堂</option>
+        <option value="journal" ${subtab === 'journal' ? 'selected' : ''}>経営日誌</option>
         <option value="timeline" ${subtab === 'timeline' ? 'selected' : ''}>年度別履歴</option>
         <option value="season-awards" ${subtab === 'season-awards' ? 'selected' : ''}>シーズン表彰</option>
         <option value="monthly-awards" ${subtab === 'monthly-awards' ? 'selected' : ''}>月間MVP</option>
@@ -42049,7 +42252,37 @@ function renderClubRecordsView() {
       if (seasonBtn && seasonBtn.dataset.awardSeason) {
         gameState.selectedAwardSeason = Number(seasonBtn.dataset.awardSeason);
         renderClubRecordsView();
+        return;
       }
+      const jfBtn = e.target.closest('[data-journal-filter]');
+      if (jfBtn && jfBtn.dataset.journalFilter) {
+        gameState.journalFilter = jfBtn.dataset.journalFilter;
+        renderClubRecordsView();
+        return;
+      }
+      const jdBtn = e.target.closest('[data-journal-delete]');
+      if (jdBtn && jdBtn.dataset.journalDelete) {
+        if (removeJournalEntry(jdBtn.dataset.journalDelete)) {
+          if (typeof saveGame === 'function') saveGame();
+          renderClubRecordsView();
+        }
+      }
+    });
+    panelEl.addEventListener('submit', (e) => {
+      const form = e.target.closest('#journal-memo-form');
+      if (!form) return;
+      e.preventDefault();
+      const input = form.querySelector('#journal-memo-input');
+      const text = input ? input.value.trim() : '';
+      if (!text) return;
+      addJournalEntry({
+        category: 'memo',
+        title: text,
+        detail: '',
+        isPinned: true
+      });
+      if (typeof saveGame === 'function') saveGame();
+      renderClubRecordsView();
     });
   }
 }

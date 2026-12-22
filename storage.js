@@ -665,6 +665,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
         competitions: gameState.competitions,
         currentDayIndex: gameState.currentDayIndex,
         dailyLogs: gameState.dailyLogs,
+    clubJournal: Array.isArray(gameState.clubJournal) ? gameState.clubJournal : [],
         lastWeekResults: gameState.lastWeekResults,
         lastMatchTicker: gameState.lastMatchTicker,
         matchHistory: gameState.matchHistory || [],
@@ -1394,6 +1395,7 @@ function resetGameStateForLoad() {
     isAdvancingCalendar: false,
     calendarAdvanceTimer: null,
     dailyLogs: [],
+    clubJournal: [],
     lastWeekResults: [],
     lastMatchTicker: null,
     transferMarket: [],
@@ -1917,6 +1919,7 @@ function loadGameFromStorage(targetSlot = null) {
       if (!Array.isArray(gameState.clubHallOfFame.seasonTimeline)) gameState.clubHallOfFame.seasonTimeline = [];
       if (typeof gameState.clubHallOfFame.seasonTopTransfer === 'undefined') gameState.clubHallOfFame.seasonTopTransfer = null;
     }
+    if (!Array.isArray(gameState.clubJournal)) gameState.clubJournal = [];
     if (!gameState.pressConferenceState || typeof gameState.pressConferenceState !== 'object') {
       gameState.pressConferenceState = { lastDayIdx: -99, triggeredKeys: {}, streakWin: 0, streakLoss: 0 };
     } else {
