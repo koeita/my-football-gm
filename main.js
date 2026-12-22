@@ -932,25 +932,27 @@ function _normalizeJournalText(raw) {
   let s = String(raw || '').trim();
   // メタ表記（角括弧タグ・システム記号）を除去
   s = s.replace(/\[[^\]]*\]/g, '').replace(/【([^】]+)】/g, '$1 ');
-  // 敬語・丁寧表現を簡潔なメモ調へ変換
+  // 敬語・丁寧表現を簡潔なメモ調へ変換（文中の句点「。」は保持する）
   s = s
-    .replace(/いたしました。?/g, 'した')
-    .replace(/致しました。?/g, 'した')
-    .replace(/しました。?/g, 'した')
-    .replace(/されました。?/g, 'された')
-    .replace(/されます。?/g, 'される')
-    .replace(/いたします。?/g, 'する')
-    .replace(/します。?/g, 'する')
-    .replace(/なりました。?/g, 'なった')
-    .replace(/ありました。?/g, 'あった')
-    .replace(/ございます。?/g, '')
-    .replace(/おります。?/g, 'いる')
-    .replace(/ください。?/g, '')
-    .replace(/くださいませ。?/g, '')
-    .replace(/です。?/g, '')
-    .replace(/ます。?/g, '')
+    .replace(/いたしました(。?)/g, 'した$1')
+    .replace(/致しました(。?)/g, 'した$1')
+    .replace(/しました(。?)/g, 'した$1')
+    .replace(/されました(。?)/g, 'された$1')
+    .replace(/されます(。?)/g, 'される$1')
+    .replace(/いたします(。?)/g, 'する$1')
+    .replace(/します(。?)/g, 'する$1')
+    .replace(/なりました(。?)/g, 'なった$1')
+    .replace(/ありました(。?)/g, 'あった$1')
+    .replace(/ございます(。?)/g, '$1')
+    .replace(/おります(。?)/g, 'いる$1')
+    .replace(/ください(。?)/g, '$1')
+    .replace(/くださいませ(。?)/g, '$1')
+    .replace(/です(。?)/g, '$1')
+    .replace(/ます(。?)/g, '$1')
     .replace(/！+/g, '')
+    .replace(/。。+/g, '。')
     .replace(/\s+/g, ' ')
+    .replace(/^[。、\s]+/, '')
     .replace(/。$/g, '')
     .trim();
   return s;
@@ -42217,76 +42219,59 @@ function renderClubRecordsView() {
     `;
   } else if (subtab === 'journal') {
     const journal = ensureClubJournal();
-    const filterKey = gameState.journalFilter || 'all';
-    const catLabels = { match: '試合', transfer: '移籍', club: '経営', memo: 'メモ' };
-    const filterDefs = [
-      { key: 'all', label: 'すべて' },
-      { key: 'match', label: '試合' },
-      { key: 'transfer', label: '移籍' },
-      { key: 'club', label: '経営' },
-      { key: 'memo', label: 'メモ' }
-    ];
-    const filtered = filterKey === 'all' ? journal : journal.filter(item => item && item.category === filterKey);
+    // 古い方を1ページ目（時系列昇順）に並べる
+    const ordered = [...journal].filter(Boolean).reverse();
 
-    const filterBarHtml = filterDefs.map(f =>
-      `<button type="button" class="journal-filter-btn ${filterKey === f.key ? 'active' : ''}" data-journal-filter="${f.key}">${f.label}</button>`
-    ).join('');
-
-    const PER_PAGE = 6;
-    const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
+    const PER_PAGE = 4;
+    const totalPages = Math.max(1, Math.ceil(ordered.length / PER_PAGE));
     let curPage = Number(gameState.journalPage || 0);
     if (curPage < 0) curPage = 0;
     if (curPage >= totalPages) curPage = totalPages - 1;
     gameState.journalPage = curPage;
-    const pageItems = filtered.slice(curPage * PER_PAGE, (curPage + 1) * PER_PAGE);
+    const pageItems = ordered.slice(curPage * PER_PAGE, (curPage + 1) * PER_PAGE);
     const turnDir = gameState._journalTurnDir || '';
+    const prevPageHtml = gameState._journalPrevPageHtml || '';
     gameState._journalTurnDir = '';
-    const turnCls = turnDir === 'next' ? 'is-page-turn-next' : (turnDir === 'prev' ? 'is-page-turn-prev' : '');
+    gameState._journalPrevPageHtml = '';
 
-    let lastSeasonGroup = '';
-    const rowsHtml = pageItems.length > 0
-      ? pageItems.map(item => {
-          const sy = item.seasonYear || `S${item.season || 1}`;
-          const seasonDivider = sy !== lastSeasonGroup
-            ? `<div class="journal-season-divider mono">${escapeCommHtml(sy)}</div>`
-            : '';
-          lastSeasonGroup = sy;
-          const isSummary = Boolean(item.uniqueKey && item.uniqueKey.startsWith('season_summary_'));
-          const catText = catLabels[item.category] || '記録';
-          const delBtn = item.category === 'memo'
-            ? `<button type="button" class="journal-del-btn mono" data-journal-delete="${escapeCommHtml(item.id)}" aria-label="メモを削除">×</button>`
-            : '';
-          return `
-            ${seasonDivider}
-            <div class="journal-entry ${isSummary ? 'is-summary' : ''} is-cat-${escapeCommHtml(item.category)}">
-              <div class="journal-entry-date mono">${escapeCommHtml(item.date || '')}</div>
-              <div class="journal-entry-rail" aria-hidden="true"><span class="journal-entry-dot"></span></div>
-              <div class="journal-entry-body">
-                <div class="journal-entry-head">
-                  <span class="journal-entry-title">${escapeCommHtml(item.title || '')}</span>
-                  <span class="journal-entry-cat mono">${catText}</span>
-                  ${delBtn}
-                </div>
-                ${item.detail ? `<div class="journal-entry-detail">${escapeCommHtml(item.detail)}</div>` : ''}
-              </div>
+    const buildJournalPageInner = (items) => {
+      if (!items || items.length === 0) {
+        return '<div class="comm-empty-msg">試合・移籍・経営の節目が日付順に記される。</div>';
+      }
+      let lastSeasonGroup = '';
+      return items.map(item => {
+        const sy = item.seasonYear || '';
+        const seasonDivider = (sy && sy !== lastSeasonGroup)
+          ? `<div class="journal-season-divider mono">${escapeCommHtml(sy)}</div>`
+          : '';
+        lastSeasonGroup = sy;
+        const isSummary = Boolean(item.uniqueKey && item.uniqueKey.startsWith('season_summary_'));
+        return `
+          ${seasonDivider}
+          <div class="journal-entry ${isSummary ? 'is-summary' : ''}">
+            <div class="journal-entry-date mono">${escapeCommHtml(item.date || '')}</div>
+            <div class="journal-entry-body">
+              <div class="journal-entry-title">${escapeCommHtml(item.title || '')}</div>
+              ${item.detail ? `<div class="journal-entry-detail">${escapeCommHtml(item.detail)}</div>` : ''}
             </div>
-          `;
-        }).join('')
-      : '<div class="comm-empty-msg">試合・移籍・経営の節目やメモが日付順に記される。</div>';
+          </div>
+        `;
+      }).join('');
+    };
 
-    const pagerHtml = totalPages > 1
-      ? `
-        <div class="journal-pager">
-          <button type="button" class="journal-pager-btn" data-journal-page-nav="prev" ${curPage <= 0 ? 'disabled' : ''}>&lt; 前頁</button>
-          <span class="journal-pager-num mono">${curPage + 1} / ${totalPages}</span>
-          <button type="button" class="journal-pager-btn" data-journal-page-nav="next" ${curPage >= totalPages - 1 ? 'disabled' : ''}>次頁 &gt;</button>
-        </div>
-      `
-      : `
-        <div class="journal-pager is-single">
-          <span class="journal-pager-num mono">1 / 1</span>
-        </div>
-      `;
+    const currentInnerHtml = buildJournalPageInner(pageItems);
+    const turnOverlayHtml = (turnDir && prevPageHtml)
+      ? `<div class="journal-turn-sheet ${turnDir === 'next' ? 'is-turn-next' : 'is-turn-prev'}" aria-hidden="true">${prevPageHtml}</div>`
+      : '';
+    const underRevealCls = turnDir ? (turnDir === 'next' ? 'is-reveal-next' : 'is-reveal-prev') : '';
+
+    const pagerHtml = `
+      <div class="journal-pager">
+        <button type="button" class="journal-pager-btn mono" data-journal-page-nav="prev" aria-label="前のページ" ${curPage <= 0 ? 'disabled' : ''}>&lt;</button>
+        <span class="journal-pager-num mono">${curPage + 1} / ${totalPages}</span>
+        <button type="button" class="journal-pager-btn mono" data-journal-page-nav="next" aria-label="次のページ" ${curPage >= totalPages - 1 ? 'disabled' : ''}>&gt;</button>
+      </div>
+    `;
 
     contentHtml = `
       <div class="journal-paper">
@@ -42294,13 +42279,9 @@ function renderClubRecordsView() {
           <span class="journal-paper-title">${playerClub ? escapeCommHtml(playerClub.name) : ''} 経営日誌</span>
           <span class="journal-paper-season mono">${formatSeasonSlash(gameState.season || 1)}</span>
         </div>
-        <form class="journal-memo-form" id="journal-memo-form">
-          <input type="text" class="journal-memo-input" id="journal-memo-input" maxlength="60" placeholder="メモを記入" autocomplete="off">
-          <button type="submit" class="journal-memo-submit">記入</button>
-        </form>
-        <div class="journal-filter-bar" role="tablist" aria-label="日誌カテゴリ絞り込み">${filterBarHtml}</div>
         <div class="journal-page-stage">
-          <div class="journal-timeline ${turnCls}">${rowsHtml}</div>
+          <div class="journal-page-current ${underRevealCls}" id="journal-page-current">${currentInnerHtml}</div>
+          ${turnOverlayHtml}
         </div>
         ${pagerHtml}
       </div>
@@ -42377,48 +42358,16 @@ function renderClubRecordsView() {
         renderClubRecordsView();
         return;
       }
-      const jfBtn = e.target.closest('[data-journal-filter]');
-      if (jfBtn && jfBtn.dataset.journalFilter) {
-        gameState.journalFilter = jfBtn.dataset.journalFilter;
-        gameState.journalPage = 0;
-        gameState._journalTurnDir = '';
-        renderClubRecordsView();
-        return;
-      }
       const jpBtn = e.target.closest('[data-journal-page-nav]');
       if (jpBtn && !jpBtn.disabled) {
         const nav = jpBtn.dataset.journalPageNav;
+        const curEl = panelEl.querySelector('#journal-page-current');
+        gameState._journalPrevPageHtml = curEl ? curEl.innerHTML : '';
         const cur = Number(gameState.journalPage || 0);
         gameState.journalPage = nav === 'next' ? cur + 1 : Math.max(0, cur - 1);
         gameState._journalTurnDir = nav;
         renderClubRecordsView();
-        return;
       }
-      const jdBtn = e.target.closest('[data-journal-delete]');
-      if (jdBtn && jdBtn.dataset.journalDelete) {
-        if (removeJournalEntry(jdBtn.dataset.journalDelete)) {
-          if (typeof saveGame === 'function') saveGame();
-          renderClubRecordsView();
-        }
-      }
-    });
-    panelEl.addEventListener('submit', (e) => {
-      const form = e.target.closest('#journal-memo-form');
-      if (!form) return;
-      e.preventDefault();
-      const input = form.querySelector('#journal-memo-input');
-      const text = input ? input.value.trim() : '';
-      if (!text) return;
-      addJournalEntry({
-        category: 'memo',
-        title: text,
-        detail: '',
-        isPinned: true
-      });
-      gameState.journalPage = 0;
-      gameState._journalTurnDir = 'prev';
-      if (typeof saveGame === 'function') saveGame();
-      renderClubRecordsView();
     });
   }
 }
