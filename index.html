@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261222_0638">
+  <link rel="stylesheet" href="style.css?v=20261222_1446">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -291,8 +291,6 @@
           </div>
           <div class="weekly-schedule-badges mono">
             <button type="button" class="btn-view-full-schedule mono" id="btn-view-full-schedule" title="シーズン全日程・結果を表示">全日程 &gt;</button>
-            <span class="market-status-pill badge-market-open" id="weekly-market-badge">移籍市場 開催中</span>
-            <span class="weekly-ticker-hint mono" id="weekly-schedule-hint">次戦まで 0日</span>
           </div>
         </div>
         <div class="weekly-schedule-track" id="weekly-schedule-track">
@@ -1872,7 +1870,7 @@
         <!-- JSでパーツ・カラー設定をフラットリスト描画 -->
       </div>
       <div class="club-identity-modal-footer">
-        <span class="club-identity-footer-hint mono text-muted" id="club-identity-footer-hint">開幕戦前日まで変更可能</span>
+        <span class="club-identity-footer-hint mono text-muted hidden" id="club-identity-footer-hint"></span>
         <button type="button" class="btn btn-primary" id="btn-confirm-club-identity">確定して保存</button>
       </div>
     </div>
@@ -2434,6 +2432,6 @@
   <script src="dialogue-loader.js?v=20261217_1545"></script>
   <script src="secretary-dialogue.js?v=20261221_0015"></script>
   <script src="stadium-3d.js?v=20261221_1702"></script>
-  <script src="main.js?v=20261222_0631"></script>
+  <script src="main.js?v=20261222_1446"></script>
 </body>
 </html>

@@ -16607,7 +16607,10 @@ function renderMatchLog() {
         const oppOvrNext = calcOvrMini(oppNext);
         const myOvrNext = calcOvrMini(playerClub);
         const venueLabel = isHomeNext ? 'HOME' : 'AWAY';
-        const countdownLabel = daysLeft === 0 ? '本日開催' : `あと${daysLeft}日`;
+        const countdownLabel = daysLeft === 0 ? '本日' : `あと${daysLeft}日`;
+        const nextDateShort = (nextDayObj.month && nextDayObj.day)
+          ? `${nextDayObj.month}/${nextDayObj.day}${nextDayObj.dayOfWeekName ? `(${nextDayObj.dayOfWeekName})` : ''}`
+          : (nextDayObj.displayDate || '');
 
         matchdayHero.innerHTML = `
           <div class="matchday-card-preview is-upcoming">
@@ -16616,7 +16619,7 @@ function renderMatchLog() {
                 <span class="matchday-upcoming-eyebrow mono">NEXT MATCH</span>
                 <span class="matchday-upcoming-title">${escapeCommHtml(nextMatchObj.title || '')}</span>
               </span>
-              <span class="matchday-upcoming-date mono">${countdownLabel}　${escapeCommHtml(nextDayObj.displayDate || '')}</span>
+              <span class="matchday-upcoming-date mono"><span class="text-muted">${escapeCommHtml(nextDateShort)}</span> <strong style="color:#e2e8f0;">${countdownLabel}</strong></span>
             </div>
             <div class="matchday-upcoming-fixture">
               <div class="matchday-upcoming-opp">
@@ -51570,7 +51573,8 @@ function renderClubIdentityModal() {
   }
   const footHint = modal.querySelector('#club-identity-footer-hint');
   if (footHint) {
-    footHint.textContent = editable ? '開幕戦前日まで変更可能' : '開幕後は変更不可（来季開始時に再編集可能）';
+    footHint.textContent = '';
+    footHint.classList.add('hidden');
   }
 
   syncClubIdentityPreviewDom(club);
