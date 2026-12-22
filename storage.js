@@ -1996,10 +1996,11 @@ function renderSaveSlotsList(mode = _saveSlotsModalMode) {
   const catEl = document.getElementById('save-slots-modal-category');
   const titleEl = document.getElementById('save-slots-modal-title');
   if (catEl) {
-    catEl.textContent = currentMode === 'new' ? '新規キャリア' : '続きから始める';
+    catEl.textContent = '';
+    catEl.classList.add('hidden');
   }
   if (titleEl) {
-    titleEl.textContent = currentMode === 'new' ? '保存先スロットを選択' : '再開するセーブデータを選択';
+    titleEl.textContent = currentMode === 'new' ? '保存先を選択' : '記録を開く';
   }
 
   const listEl = document.getElementById('save-slots-list');
@@ -2010,7 +2011,7 @@ function renderSaveSlotsList(mode = _saveSlotsModalMode) {
     : String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
   const fmtTime = (ts) => {
-    if (!ts) return '-';
+    if (!ts) return '';
     try {
       const d = new Date(ts);
       const m = d.getMonth() + 1;
@@ -2019,61 +2020,81 @@ function renderSaveSlotsList(mode = _saveSlotsModalMode) {
       const mm = String(d.getMinutes()).padStart(2, '0');
       return `${m}/${day} ${hh}:${mm}`;
     } catch (e) {
-      return '-';
+      return '';
     }
   };
+  const fmtSeason = (sNum) => (typeof formatSeasonSlash === 'function'
+    ? formatSeasonSlash(sNum || 1)
+    : `${2025 + (sNum || 1)}/${String((2026 + (sNum || 1)) % 100).padStart(2, '0')}`);
 
   listEl.innerHTML = slots.map(({ slotId, isActive, summary }) => {
-    const activeText = isActive && summary ? '<span class="save-slot-active mono">使用中</span>' : '';
     if (!summary) {
-      const emptyActions = currentMode === 'new'
-        ? `<div class="save-slot-actions"><button type="button" class="btn btn-primary btn-xs" data-slot-new="${slotId}">この枠で始める</button></div>`
-        : '';
+      if (currentMode === 'new') {
+        return `
+          <button type="button" class="save-slot-row is-empty is-tap-row" data-slot-new="${slotId}">
+            <div class="save-slot-left">
+              <span class="save-slot-index mono">${slotId}</span>
+              <span class="save-slot-empty-label">空き</span>
+            </div>
+            <span class="save-slot-chevron mono" aria-hidden="true">&gt;</span>
+          </button>
+        `;
+      }
       return `
         <div class="save-slot-row is-empty">
-          <div class="save-slot-top">
-            <div class="save-slot-title-group">
-              <strong class="save-slot-num mono">SLOT ${slotId}</strong>
-              <span class="save-slot-empty-label">空きスロット</span>
-            </div>
+          <div class="save-slot-left">
+            <span class="save-slot-index mono">${slotId}</span>
+            <span class="save-slot-empty-label">空き</span>
           </div>
-          ${emptyActions}
         </div>
       `;
     }
     const emblem = (typeof getClubEmblemSvg === 'function' && summary.clubObj)
-      ? getClubEmblemSvg(summary.clubObj, 24, 'save-slot-emblem')
+      ? getClubEmblemSvg(summary.clubObj, 30, 'save-slot-emblem')
       : '';
-    const fundsText = (summary.funds !== null && typeof formatMoney === 'function') ? formatMoney(summary.funds, summary.activeCountry || null) : '-';
-    const actionsHtml = currentMode === 'new'
-      ? `
-          <button type="button" class="btn btn-secondary btn-xs" data-slot-new="${slotId}">上書きして新規</button>
-          <button type="button" class="btn btn-danger btn-xs" data-slot-delete="${slotId}">削除</button>
-        `
-      : `
-          <button type="button" class="btn btn-primary btn-xs" data-slot-load="${slotId}">ロード</button>
-        `;
-    return `
-      <div class="save-slot-row ${isActive ? 'is-active' : ''}">
-        <div class="save-slot-top">
-          <div class="save-slot-title-group">
-            <strong class="save-slot-num mono">SLOT ${slotId}</strong>
+    const fundsText = (summary.funds !== null && typeof formatMoney === 'function') ? formatMoney(summary.funds, summary.activeCountry || null) : '';
+    const timeText = fmtTime(summary.savedAt);
+    const metaParts = [fmtSeason(summary.season), summary.weekLabel, fundsText].filter(Boolean).map(esc).join('　');
+
+    if (currentMode === 'new') {
+      return `
+        <button type="button" class="save-slot-row is-tap-row ${isActive ? 'is-active' : ''}" data-slot-new="${slotId}">
+          <div class="save-slot-left">
+            <span class="save-slot-index mono">${slotId}</span>
             ${emblem}
-            <strong class="save-slot-club">${esc(summary.clubName)}</strong>
-            <span class="save-slot-div mono ${String(summary.divisionLabel || '').endsWith('-D2') ? 'accent-gold' : 'accent-green'}">${esc(summary.divisionLabel)}</span>
-            ${activeText}
+            <div class="save-slot-info">
+              <div class="save-slot-club-line">
+                <strong class="save-slot-club">${esc(summary.clubName)}</strong>
+                <span class="save-slot-div mono">${esc(summary.divisionLabel)}</span>
+              </div>
+              <div class="save-slot-meta mono">${metaParts}</div>
+            </div>
           </div>
-          <span class="save-slot-time mono">${fmtTime(summary.savedAt)}</span>
+          <div class="save-slot-right">
+            ${timeText ? `<span class="save-slot-time mono">${timeText}</span>` : ''}
+            <span class="save-slot-chevron mono" aria-hidden="true">&gt;</span>
+          </div>
+        </button>
+      `;
+    }
+    return `
+      <button type="button" class="save-slot-row is-tap-row ${isActive ? 'is-active' : ''}" data-slot-load="${slotId}">
+        <div class="save-slot-left">
+          <span class="save-slot-index mono">${slotId}</span>
+          ${emblem}
+          <div class="save-slot-info">
+            <div class="save-slot-club-line">
+              <strong class="save-slot-club">${esc(summary.clubName)}</strong>
+              <span class="save-slot-div mono">${esc(summary.divisionLabel)}</span>
+            </div>
+            <div class="save-slot-meta mono">${metaParts}</div>
+          </div>
         </div>
-        <div class="save-slot-meta mono">
-          <span>${summary.season}年目　${esc(summary.weekLabel)}</span>
-          <span>GM ${esc(summary.gmName)}</span>
-          <span>資金 ${esc(fundsText)}</span>
+        <div class="save-slot-right">
+          ${timeText ? `<span class="save-slot-time mono">${timeText}</span>` : ''}
+          <span class="save-slot-chevron mono" aria-hidden="true">&gt;</span>
         </div>
-        <div class="save-slot-actions">
-          ${actionsHtml}
-        </div>
-      </div>
+      </button>
     `;
   }).join('');
 
