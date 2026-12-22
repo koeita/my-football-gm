@@ -6749,28 +6749,16 @@ function getMatchPlayerSide() {
 /**
  * ライブ試合の 2D / 3D ピッチ表示モードを切り替え・マウントする（ロード完了Promise返却）
  */
-function syncMatchPitchViewMode(requestedMode = null) {
+function syncMatchPitchViewMode() {
   const canUse3d = typeof Stadium3DViewer !== 'undefined'
     && Stadium3DViewer
     && typeof Stadium3DViewer.mount === 'function'
     && (typeof Stadium3DViewer.is3dEnabledBySettings !== 'function' || Stadium3DViewer.is3dEnabledBySettings());
 
-  if (requestedMode === '2d' || requestedMode === '3d') {
-    matchLiveState.pitchViewMode = (requestedMode === '3d' && canUse3d) ? '3d' : '2d';
-  } else if (!matchLiveState.pitchViewMode) {
-    matchLiveState.pitchViewMode = canUse3d ? '3d' : '2d';
-  } else if (matchLiveState.pitchViewMode === '3d' && !canUse3d) {
-    matchLiveState.pitchViewMode = '2d';
-  }
+  // 試合観戦は3D専用（WebGL非対応/無効時のみ安全フォールバック）
+  matchLiveState.pitchViewMode = canUse3d ? '3d' : '2d';
 
   const pitchEl = document.getElementById('match-2d-pitch');
-  const toggleBtn = document.getElementById('btn-match-toggle-view');
-  if (toggleBtn) {
-    toggleBtn.classList.toggle('hidden', !canUse3d);
-    toggleBtn.classList.toggle('is-active-3d', matchLiveState.pitchViewMode === '3d');
-    toggleBtn.textContent = matchLiveState.pitchViewMode === '3d' ? '3D' : '2D';
-  }
-
   if (!pitchEl) return Promise.resolve(false);
   if (matchLiveState.pitchViewMode === '3d' && canUse3d) {
     const md = matchLiveState.matchData;
@@ -10265,7 +10253,7 @@ function transitionToMatchSummary(isQuickResult = false) {
         club: playerClubObj,
         ...(buildTrophyLiftPayload(playerClubObj)),
         confetti: true,
-        sfx: 'sfx_applause',
+        sfx: 'sfx_goal_cheer',
         durationMs: 4800
       });
     } else if (
@@ -10319,7 +10307,7 @@ function transitionToMatchSummary(isQuickResult = false) {
             club: playerClubObj,
             ...(buildTrophyLiftPayload(playerClubObj)),
             confetti: true,
-            sfx: 'sfx_applause',
+            sfx: 'sfx_goal_cheer',
             durationMs: 4800
           });
         }
@@ -10860,17 +10848,9 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
   const canStart3d = typeof Stadium3DViewer !== 'undefined'
     && Stadium3DViewer
     && typeof Stadium3DViewer.mount === 'function'
-    && (typeof Stadium3DViewer.is3dEnabledBySettings !== 'function' || Stadium3DViewer.is3dEnabledBySettings())
-    && matchLiveState.pitchViewMode !== '2d';
+    && (typeof Stadium3DViewer.is3dEnabledBySettings !== 'function' || Stadium3DViewer.is3dEnabledBySettings());
   if (canStart3d && pitchResetEl) {
     pitchResetEl.classList.add('is-3d-loading');
-  }
-  const toggleViewBtn = document.getElementById('btn-match-toggle-view');
-  if (toggleViewBtn) {
-    toggleViewBtn.onclick = () => {
-      const nextMode = matchLiveState.pitchViewMode === '3d' ? '2d' : '3d';
-      syncMatchPitchViewMode(nextMode);
-    };
   }
   appendLiveCommentary(`00'`, `前半キックオフ！ ${homeClub.name} vs ${awayClub.name}`, 'ev-period');
 

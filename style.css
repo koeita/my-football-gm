@@ -41367,11 +41367,20 @@ body::-webkit-scrollbar,
   pointer-events: none;
 }
 .cinematic-overlay[data-layout="trophy_lift"] {
-  background: transparent;
+  background: #0c0f13;
+}
+.cinematic-overlay[data-layout="trophy_lift"] .cinematic-bg-3d-stage.is-3d-active {
+  opacity: 1;
+}
+.cinematic-overlay[data-layout="trophy_lift"] .cinematic-bg-3d-stage::after {
+  background: radial-gradient(circle at 50% 46%, rgba(10, 14, 20, 0.04) 0%, rgba(10, 14, 20, 0.44) 88%);
 }
 .cin-lift-top {
-  background-color: transparent;
-  padding: 4px 12px;
+  background-color: rgba(12, 15, 19, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 6px;
+  padding: 5px 12px;
 }
 .cin-lift-eyebrow {
   font-size: 12px;
@@ -41394,9 +41403,12 @@ body::-webkit-scrollbar,
 .cin-lift-bottom {
   width: 100%;
   max-width: 520px;
-  background-color: transparent;
+  background-color: rgba(12, 15, 19, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border-left: 3px solid #f39c12;
-  padding: 8px 14px;
+  border-radius: 0 8px 8px 0;
+  padding: 10px 14px;
   box-sizing: border-box;
   text-shadow: 0 1px 5px rgba(0, 0, 0, 0.9);
 }
@@ -43835,5 +43847,293 @@ body:not(.main-menu-active) .tab-view {
   .journal-paper {
     height: 495px;
     padding: 14px 14px 10px 14px;
+  }
+}
+
+/* ==========================================================================
+   試合観戦フルスクリーン化 ＋ 4隅オーバーレイHUD
+   （#match-phase-pitch 表示中のみ適用し、試合結果サマリーには影響させない）
+   ========================================================================== */
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-event-modal-card {
+  position: relative;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: 100vw !important;
+  max-height: 100dvh !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background-color: #0d1014;
+  overflow: hidden;
+}
+
+/* 左上最上段：節バッジ・会場名（コンパクト・透過ダーク・緑ラインなし） */
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-modal-header {
+  position: fixed;
+  top: max(env(safe-area-inset-top, 0px), 10px);
+  left: max(env(safe-area-inset-left, 0px), 10px);
+  z-index: 26;
+  padding: 3px 9px;
+  background: rgba(18, 20, 23, 0.76);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: none;
+  border-radius: 6px;
+  max-width: calc(100vw - 118px);
+  min-height: 26px;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-modal-header-left {
+  flex-wrap: nowrap;
+  gap: 6px;
+  min-width: 0;
+  width: 100%;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .matchday-badge-big {
+  font-size: 9.5px;
+  padding: 2px 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-modal-venue {
+  font-size: 10px;
+  color: #f0f3f6;
+  max-width: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-modal-attendance {
+  font-size: 10px;
+  color: #8b949e;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 全面ピッチコンテナ */
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #match-phase-pitch {
+  position: relative;
+  width: 100vw !important;
+  max-width: none !important;
+  height: 100dvh !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  overflow: hidden !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-pitch-stage {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  z-index: 1;
+  background: #0d1014;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-2d-pitch.is-3d-active,
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-2d-pitch.is-3d-loading {
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-3d-mount {
+  border-radius: 0 !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-2d-pitch:not(.is-3d-active):not(.is-3d-loading) {
+  width: min(96vw, 138vh);
+  height: auto !important;
+  aspect-ratio: 105 / 68;
+  max-height: 76dvh !important;
+  border-radius: 8px;
+}
+
+/* 左上：ライブスコアボードHUD（緑ラインなし・上段バッジ／結果スキップボタンと十分な余白を確保） */
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-live-scoreboard {
+  position: fixed !important;
+  top: calc(max(env(safe-area-inset-top, 0px), 10px) + 38px);
+  left: max(env(safe-area-inset-left, 0px), 10px);
+  z-index: 25;
+  width: auto !important;
+  min-width: 240px;
+  max-width: min(340px, calc(100vw - 20px));
+  padding: 5px 10px !important;
+  gap: 8px !important;
+  background: rgba(18, 20, 23, 0.78) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: none !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+  pointer-events: none;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-live-team-sub {
+  display: none !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-live-team {
+  padding: 2px 6px !important;
+  border-radius: 4px !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-live-team-name {
+  font-size: 12px !important;
+  color: #f0f3f6;
+  max-width: none !important;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-live-score {
+  font-size: 18px !important;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-clock-text {
+  font-size: 10.5px;
+  color: #2ecc71;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 右上：3D切替・結果スキップ操作HUD */
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-live-controls {
+  position: fixed !important;
+  top: max(env(safe-area-inset-top, 0px), 10px);
+  right: max(env(safe-area-inset-right, 0px), 10px);
+  z-index: 26;
+  padding: 0 !important;
+  margin: 0 !important;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  pointer-events: auto;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #btn-match-skip-to-summary,
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #btn-match-to-summary-footer {
+  background: rgba(18, 20, 23, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: none;
+  border-radius: 6px;
+  padding: 4px 10px;
+  min-height: 26px;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #btn-match-to-summary-footer {
+  background: #2ecc71;
+  color: #0f1419;
+}
+
+/* 左下：試合の流れ（モメンタム）HUD（緑ラインなし・右下と高さを統一） */
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-momentum-wrap {
+  position: fixed !important;
+  left: max(env(safe-area-inset-left, 0px), 10px);
+  bottom: max(env(safe-area-inset-bottom, 0px), 10px);
+  z-index: 24;
+  width: 256px;
+  max-width: calc(44vw - 14px);
+  height: 102px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 7px 9px 7px;
+  background: rgba(18, 20, 23, 0.74);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: none !important;
+  border-radius: 6px !important;
+  pointer-events: none;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-momentum-bars {
+  height: 60px;
+  margin: 2px 0 0;
+}
+
+/* 右下：実況ログHUD（緑ラインなし・左下と高さを統一） */
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-live-commentary-box {
+  position: fixed !important;
+  right: max(env(safe-area-inset-right, 0px), 10px);
+  bottom: max(env(safe-area-inset-bottom, 0px), 10px);
+  z-index: 24;
+  width: 340px;
+  max-width: calc(56vw - 14px);
+  height: 102px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 7px 9px;
+  gap: 4px;
+  background: rgba(18, 20, 23, 0.74);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: none !important;
+  border-radius: 6px !important;
+  pointer-events: auto;
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .commentary-feed {
+  flex: 1 1 auto;
+  height: auto !important;
+  min-height: 0;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+
+/* ハーフタイム・PK等は角HUDより手前に表示 */
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-halftime-overlay {
+  z-index: 50;
+}
+
+@media (max-width: 640px) {
+  #match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-modal-attendance {
+    display: none;
+  }
+  #match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-modal-venue {
+    max-width: none;
+    font-size: 9.5px;
+  }
+  #match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-live-scoreboard {
+    right: max(env(safe-area-inset-right, 0px), 10px);
+    min-width: 0;
+    max-width: none;
+    padding: 4px 8px !important;
+    gap: 6px !important;
+  }
+  #match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-live-team-name {
+    font-size: 11px !important;
+  }
+  #match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-live-score {
+    font-size: 16px !important;
+  }
+  #match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-momentum-wrap {
+    width: calc(43vw - 12px);
+    max-width: 168px;
+    height: 86px;
+    padding: 6px 7px;
+  }
+  #match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-momentum-bars {
+    height: 48px;
+  }
+  #match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-live-commentary-box {
+    width: calc(57vw - 12px);
+    max-width: 224px;
+    height: 86px;
+    padding: 6px 7px;
+  }
+  #match-event-modal:has(#match-phase-pitch:not(.hidden)) .commentary-feed {
+    font-size: 10.5px;
   }
 }
