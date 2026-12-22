@@ -1072,8 +1072,7 @@ function _classifyDailyLogForJournal(rawMsg) {
   if (sentences.length >= 2 && sentences[0].length >= 12) {
     cleanBody = sentences[0];
   }
-  const clippedBody = cleanBody.length > 110 ? `${cleanBody.slice(0, 108)}…` : cleanBody;
-  return { category, title: _normalizeJournalText(tag), detail: clippedBody, isPinned };
+  return { category, title: _normalizeJournalText(tag), detail: cleanBody, isPinned };
 }
 
 /**
@@ -42257,18 +42256,17 @@ function renderClubRecordsView() {
     };
 
     // 実際の描画高さをブラウザ上で計測して、余白を最小限にしつつ見切れゼロでページ分割
+    const isNarrowView = typeof window !== 'undefined' && window.innerWidth <= 480;
     const measureStageWidth = (() => {
       const existing = panelEl.querySelector('.journal-page-stage');
       if (existing && existing.clientWidth > 100) return existing.clientWidth;
-      const isNarrow = typeof window !== 'undefined' && window.innerWidth <= 480;
       const vpW = (typeof window !== 'undefined' && window.innerWidth) || 375;
-      return Math.max(200, vpW - (isNarrow ? 74 : 96));
+      return Math.max(200, vpW - (isNarrowView ? 70 : 96));
     })();
     const measureStageHeight = (() => {
       const existing = panelEl.querySelector('.journal-page-stage');
       if (existing && existing.clientHeight > 120) return existing.clientHeight;
-      const isNarrow = typeof window !== 'undefined' && window.innerWidth <= 480;
-      return isNarrow ? 360 : 390;
+      return isNarrowView ? 386 : 400;
     })();
 
     const pages = [];
@@ -42280,6 +42278,9 @@ function renderClubRecordsView() {
       probe.style.left = '-9999px';
       probe.style.width = `${measureStageWidth}px`;
       probe.style.height = 'auto';
+      probe.style.margin = '0';
+      probe.style.padding = '0';
+      probe.style.boxSizing = 'border-box';
       probe.style.visibility = 'hidden';
       probe.style.pointerEvents = 'none';
       probe.style.overflow = 'visible';
@@ -42288,13 +42289,13 @@ function renderClubRecordsView() {
 
       let curBucket = [];
       let prevSy = '';
-      const maxH = Math.max(120, measureStageHeight - 4);
+      const maxH = Math.max(120, measureStageHeight);
       for (const item of ordered) {
         const sy = item.seasonYear || '';
         const res = buildSingleEntryHtml(item, curBucket.length === 0 ? sy : prevSy);
         const prevHtml = probe.innerHTML;
         probe.innerHTML = prevHtml + res.html;
-        if (curBucket.length > 0 && probe.scrollHeight > maxH) {
+        if (curBucket.length > 0 && probe.getBoundingClientRect().height > maxH) {
           pages.push(curBucket);
           curBucket = [item];
           prevSy = sy;

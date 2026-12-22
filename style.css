@@ -43234,12 +43234,12 @@ body:not(.main-menu-active) .tab-view {
   position: relative;
   display: flex;
   flex-direction: column;
-  height: 500px;
+  height: 510px;
   overflow: hidden;
   background-color: #ece3d1;
   color: #24201a;
   border-radius: 5px;
-  padding: 18px 18px 12px 18px;
+  padding: 16px 16px 10px 16px;
   border: 1px solid rgba(92, 76, 56, 0.24);
   font-family: 'Noto Serif JP', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
   perspective: 1400px;
@@ -43302,7 +43302,7 @@ body:not(.main-menu-active) .tab-view {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 9px 0;
+  padding: 7px 0;
 }
 .journal-entry + .journal-entry {
   border-top: 1px solid rgba(92, 76, 56, 0.14);
@@ -43329,9 +43329,9 @@ body:not(.main-menu-active) .tab-view {
   word-break: break-word;
 }
 .journal-entry-detail {
-  margin-top: 2px;
-  font-size: 12px;
-  line-height: 1.55;
+  margin-top: 1px;
+  font-size: 11.5px;
+  line-height: 1.45;
   color: #3c352d;
   word-break: break-word;
 }
@@ -43476,7 +43476,7 @@ body:not(.main-menu-active) .tab-view {
 }
 @media (max-width: 480px) {
   .journal-paper {
-    height: 470px;
-    padding: 15px 15px 10px 15px;
+    height: 495px;
+    padding: 14px 14px 10px 14px;
   }
 }
