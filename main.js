@@ -42256,38 +42256,58 @@ function renderClubRecordsView() {
       };
     };
 
-    // 画面幅・本文行数に応じて紙の高さ内に確実に収まるページへ自動分割
-    const isNarrow = typeof window !== 'undefined' && window.innerWidth <= 480;
-    const availHeight = isNarrow ? 344 : 374;
-    const charsPerLine = isNarrow ? 21 : 27;
-    const estimateEntryHeight = (item, needSeasonDivider) => {
-      const titleLines = Math.max(1, Math.ceil(String(item.title || '').length / Math.max(12, charsPerLine - 4)));
-      const detailText = formatJournalDetailForPage(item.detail);
-      const detailLines = detailText ? Math.ceil(detailText.length / charsPerLine) : 0;
-      const base = 20 + 17 + titleLines * 20 + detailLines * 19;
-      return base + (needSeasonDivider ? 28 : 0);
-    };
+    // 実際の描画高さをブラウザ上で計測して、余白を最小限にしつつ見切れゼロでページ分割
+    const measureStageWidth = (() => {
+      const existing = panelEl.querySelector('.journal-page-stage');
+      if (existing && existing.clientWidth > 100) return existing.clientWidth;
+      const isNarrow = typeof window !== 'undefined' && window.innerWidth <= 480;
+      const vpW = (typeof window !== 'undefined' && window.innerWidth) || 375;
+      return Math.max(200, vpW - (isNarrow ? 74 : 96));
+    })();
+    const measureStageHeight = (() => {
+      const existing = panelEl.querySelector('.journal-page-stage');
+      if (existing && existing.clientHeight > 120) return existing.clientHeight;
+      const isNarrow = typeof window !== 'undefined' && window.innerWidth <= 480;
+      return isNarrow ? 360 : 390;
+    })();
 
     const pages = [];
-    let curBucket = [];
-    let curH = 0;
-    let lastSyForPaginate = '';
-    for (const item of ordered) {
-      const sy = item.seasonYear || '';
-      const needDiv = Boolean(curBucket.length > 0 && sy && sy !== lastSyForPaginate);
-      const h = estimateEntryHeight(item, needDiv);
-      if (curBucket.length > 0 && curH + h > availHeight) {
-        pages.push(curBucket);
-        curBucket = [item];
-        curH = estimateEntryHeight(item, false);
-        lastSyForPaginate = sy || lastSyForPaginate;
-      } else {
-        curBucket.push(item);
-        curH += h;
-        lastSyForPaginate = sy || lastSyForPaginate;
+    if (ordered.length > 0 && typeof document !== 'undefined' && document.body) {
+      const probe = document.createElement('div');
+      probe.className = 'journal-page-current';
+      probe.style.position = 'fixed';
+      probe.style.top = '-9999px';
+      probe.style.left = '-9999px';
+      probe.style.width = `${measureStageWidth}px`;
+      probe.style.height = 'auto';
+      probe.style.visibility = 'hidden';
+      probe.style.pointerEvents = 'none';
+      probe.style.overflow = 'visible';
+      probe.style.fontFamily = "'Noto Serif JP', 'Hiragino Mincho ProN', 'Yu Mincho', serif";
+      document.body.appendChild(probe);
+
+      let curBucket = [];
+      let prevSy = '';
+      const maxH = Math.max(120, measureStageHeight - 4);
+      for (const item of ordered) {
+        const sy = item.seasonYear || '';
+        const res = buildSingleEntryHtml(item, curBucket.length === 0 ? sy : prevSy);
+        const prevHtml = probe.innerHTML;
+        probe.innerHTML = prevHtml + res.html;
+        if (curBucket.length > 0 && probe.scrollHeight > maxH) {
+          pages.push(curBucket);
+          curBucket = [item];
+          prevSy = sy;
+          const freshRes = buildSingleEntryHtml(item, sy);
+          probe.innerHTML = freshRes.html;
+        } else {
+          curBucket.push(item);
+          prevSy = res.season;
+        }
       }
+      if (curBucket.length > 0) pages.push(curBucket);
+      document.body.removeChild(probe);
     }
-    if (curBucket.length > 0) pages.push(curBucket);
     if (pages.length === 0) pages.push([]);
 
     const totalPages = pages.length;
