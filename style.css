@@ -43866,22 +43866,33 @@ body:not(.main-menu-active) .tab-view {
   -webkit-backdrop-filter: blur(8px);
   border: none;
   border-radius: 6px;
-  max-width: calc(100vw - 124px);
+  max-width: calc(100vw - 118px);
+  min-height: 26px;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
   pointer-events: none;
 }
 #match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-modal-header-left {
   flex-wrap: nowrap;
   gap: 6px;
+  min-width: 0;
+  width: 100%;
 }
 #match-event-modal:has(#match-phase-pitch:not(.hidden)) .matchday-badge-big {
-  font-size: 10px;
-  padding: 1px 5px;
+  font-size: 9.5px;
+  padding: 2px 6px;
   white-space: nowrap;
   flex-shrink: 0;
 }
 #match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-modal-venue {
-  font-size: 10.5px;
+  font-size: 10px;
   color: #f0f3f6;
+  max-width: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 #match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-modal-attendance {
   font-size: 10px;
@@ -43939,15 +43950,15 @@ body:not(.main-menu-active) .tab-view {
   border-radius: 8px;
 }
 
-/* 左上：ライブスコアボードHUD（緑ラインなし・3Dボタンの下に重ならず配置） */
+/* 左上：ライブスコアボードHUD（緑ラインなし・上段バッジ／結果スキップボタンと十分な余白を確保） */
 #match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-live-scoreboard {
   position: fixed !important;
-  top: calc(max(env(safe-area-inset-top, 0px), 10px) + 34px);
+  top: calc(max(env(safe-area-inset-top, 0px), 10px) + 38px);
   left: max(env(safe-area-inset-left, 0px), 10px);
   z-index: 25;
   width: auto !important;
-  min-width: 224px;
-  max-width: min(320px, calc(100vw - 20px));
+  min-width: 240px;
+  max-width: min(340px, calc(100vw - 20px));
   padding: 5px 10px !important;
   gap: 8px !important;
   background: rgba(18, 20, 23, 0.78) !important;
@@ -44003,7 +44014,9 @@ body:not(.main-menu-active) .tab-view {
   -webkit-backdrop-filter: blur(8px);
   border: none;
   border-radius: 6px;
-  padding: 5px 10px;
+  padding: 4px 10px;
+  min-height: 26px;
+  line-height: 1.2;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -44077,11 +44090,13 @@ body:not(.main-menu-active) .tab-view {
     display: none;
   }
   #match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-modal-venue {
-    max-width: 108px;
+    max-width: none;
+    font-size: 9.5px;
   }
   #match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-live-scoreboard {
+    right: max(env(safe-area-inset-right, 0px), 10px);
     min-width: 0;
-    max-width: calc(100vw - 20px);
+    max-width: none;
     padding: 4px 8px !important;
     gap: 6px !important;
   }
