@@ -977,110 +977,105 @@ const SoundEngine = (() => {
       };
     };
 
-    // 1. 実録音（sfx_goal_cheer.mp3）：声の芯(620Hz付近)を持ち上げて通常時より大きめに鳴らし、耳に刺さる超高音のみ丸める
-    const mainSrc = ctx.createBufferSource();
-    mainSrc.buffer = buf;
-    const mainGain = ctx.createGain();
-    mainGain.gain.setValueAtTime(0.001, startTime);
-    mainGain.gain.linearRampToValueAtTime(nodeGain * 1.25, startTime + 0.02);
-    if (typeof ctx.createBiquadFilter === 'function') {
-      const lowBoost = ctx.createBiquadFilter();
-      lowBoost.type = 'lowshelf';
-      lowBoost.frequency.setValueAtTime(260, startTime);
-      lowBoost.gain.setValueAtTime(3.5, startTime);
-
-      const coreMid = ctx.createBiquadFilter();
-      coreMid.type = 'peaking';
-      coreMid.frequency.setValueAtTime(620, startTime);
-      coreMid.Q.setValueAtTime(0.9, startTime);
-      coreMid.gain.setValueAtTime(4.0, startTime);
-
-      const highCut = ctx.createBiquadFilter();
-      highCut.type = 'highshelf';
-      highCut.frequency.setValueAtTime(2400, startTime);
-      highCut.gain.setValueAtTime(-3.0, startTime);
-
-      const lpCap = ctx.createBiquadFilter();
-      lpCap.type = 'lowpass';
-      lpCap.frequency.setValueAtTime(4200, startTime);
-      lpCap.Q.setValueAtTime(0.7, startTime);
-
-      mainSrc.connect(lowBoost);
-      lowBoost.connect(coreMid);
-      coreMid.connect(highCut);
-      highCut.connect(lpCap);
-      lpCap.connect(mainGain);
-    } else {
-      mainSrc.connect(mainGain);
+    // 1. 再生中の amb_stadium（シュートチャンスで膨らんでいた音）をそのままさらに大きく・明るく・張りを持たせて炸裂
+    state.goalRoarHoldUntil = Date.now() + 4600;
+    const loopEntry = state.activeLoopNode;
+    if (loopEntry && loopEntry.key === 'amb_stadium' && loopEntry.gainNode) {
+      const boostGain = clampNum(loopEntry.baseGain * 4.4, 0.2, 1.8);
+      try {
+        loopEntry.gainNode.gain.setTargetAtTime(boostGain, startTime, 0.06);
+        if (loopEntry.filterNode && loopEntry.filterNode.frequency) {
+          loopEntry.filterNode.frequency.setTargetAtTime(9200, startTime, 0.08);
+        }
+        if (loopEntry.source && loopEntry.source.playbackRate) {
+          loopEntry.source.playbackRate.setTargetAtTime(1.10, startTime, 0.08);
+        }
+        // 約4.6秒後に通常状態へ自然減衰
+        const settleAt = startTime + 4.6;
+        loopEntry.gainNode.gain.setTargetAtTime(loopEntry.baseGain, settleAt, 0.85);
+        if (loopEntry.filterNode && loopEntry.filterNode.frequency) {
+          loopEntry.filterNode.frequency.setTargetAtTime(1600, settleAt, 0.85);
+        }
+        if (loopEntry.source && loopEntry.source.playbackRate) {
+          loopEntry.source.playbackRate.setTargetAtTime(1.0, settleAt, 0.85);
+        }
+      } catch (e) {}
     }
-    mainGain.connect(state.seChannelGainNode);
-    attachAndTrack(mainSrc, mainGain);
-    mainSrc.start(startTime, offsetSec);
 
-    // 2. 群衆の太く通る大歓声レイヤー（スマホでも聞こえる中低域〜中域中心・約4.5秒ロング余韻）
-    const noiseBuf = getOrCreatePinkNoiseBuffer(ctx);
-    if (noiseBuf && typeof ctx.createBiquadFilter === 'function') {
-      const roarLayers = [
-        // 太い芯（低中域の厚み）
-        { type: 'bandpass', fStart: 280, fPeak: 390, fEnd: 330, q: 0.9, gainMul: 0.85, pan: 0.0, delay: 0.0 },
-        // スマホでもハッキリ抜ける「ウォォォーッ」
-        { type: 'bandpass', fStart: 480, fPeak: 690, fEnd: 560, q: 1.0, gainMul: 0.95, pan: -0.22, delay: 0.015 },
-        // 熱狂の声の層「アァァーッ」
-        { type: 'bandpass', fStart: 780, fPeak: 1080, fEnd: 880, q: 1.1, gainMul: 0.65, pan: 0.22, delay: 0.03 },
-        // スタジアム全体の押し寄せる勢い
-        { type: 'lowpass', fStart: 1200, fPeak: 1500, fEnd: 1050, q: 0.6, gainMul: 0.42, pan: 0.0, delay: 0.04 }
+    // 2. 実録音 amb_stadium.wav をオフセット差で厚く重ねて、ゴール瞬間から約5.0秒の大歓声を鳴らす
+    const ambBuf = state.decodedBuffers.amb_stadium;
+    if (ambBuf) {
+      const dur = Math.max(1.0, ambBuf.duration || 10.0);
+      const layers = [
+        { offset: (dur * 0.18) % dur, rate: 1.09, gainMul: 1.18, pan: -0.18, delay: 0.0 },
+        { offset: (dur * 0.57) % dur, rate: 1.12, gainMul: 0.92, pan: 0.18, delay: 0.03 }
       ];
-      roarLayers.forEach((fm) => {
-        const ns = ctx.createBufferSource();
-        ns.buffer = noiseBuf;
-        const flt = ctx.createBiquadFilter();
-        flt.type = fm.type;
-        flt.Q.setValueAtTime(fm.q, startTime);
-        const t0 = startTime + fm.delay;
-        flt.frequency.setValueAtTime(fm.fStart, t0);
-        flt.frequency.exponentialRampToValueAtTime(fm.fPeak, t0 + 0.22);
-        flt.frequency.exponentialRampToValueAtTime(fm.fEnd, t0 + 3.20);
+      layers.forEach((ly) => {
+        const src = ctx.createBufferSource();
+        src.buffer = ambBuf;
+        src.loop = true;
+        if (src.playbackRate) src.playbackRate.setValueAtTime(ly.rate, startTime + ly.delay);
 
         const g = ctx.createGain();
+        const t0 = startTime + ly.delay;
         g.gain.setValueAtTime(0.001, t0);
-        g.gain.linearRampToValueAtTime(nodeGain * fm.gainMul, t0 + 0.06);
-        g.gain.setValueAtTime(nodeGain * fm.gainMul * 0.95, t0 + 1.55);
-        g.gain.exponentialRampToValueAtTime(0.0008, t0 + 4.45);
+        g.gain.linearRampToValueAtTime(clampNum(nodeGain * ly.gainMul, 0.01, 1.8), t0 + 0.08);
+        g.gain.setValueAtTime(clampNum(nodeGain * ly.gainMul * 0.94, 0.01, 1.8), t0 + 2.2);
+        g.gain.exponentialRampToValueAtTime(0.0008, t0 + 5.1);
 
-        ns.connect(flt);
-        if (typeof ctx.createStereoPanner === 'function') {
-          const pan = ctx.createStereoPanner();
-          pan.pan.setValueAtTime(fm.pan, t0);
-          flt.connect(pan);
-          pan.connect(g);
+        if (typeof ctx.createBiquadFilter === 'function') {
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(8600, t0);
+          lp.Q.setValueAtTime(0.7, t0);
+          src.connect(lp);
+          if (typeof ctx.createStereoPanner === 'function') {
+            const pan = ctx.createStereoPanner();
+            pan.pan.setValueAtTime(ly.pan, t0);
+            lp.connect(pan);
+            pan.connect(g);
+          } else {
+            lp.connect(g);
+          }
         } else {
-          flt.connect(g);
+          src.connect(g);
         }
         g.connect(state.seChannelGainNode);
-        attachAndTrack(ns, g);
-        ns.start(t0);
-        ns.stop(t0 + 4.55);
+        attachAndTrack(src, g);
+        src.start(t0, ly.offset);
+        src.stop(t0 + 5.2);
       });
+    } else if (buf) {
+      // amb_stadium 未デコード時のみ sfx_goal_cheer.mp3 を素直に再生
+      const mainSrc = ctx.createBufferSource();
+      mainSrc.buffer = buf;
+      const mainGain = ctx.createGain();
+      mainGain.gain.setValueAtTime(0.001, startTime);
+      mainGain.gain.linearRampToValueAtTime(nodeGain * 1.1, startTime + 0.02);
+      mainSrc.connect(mainGain);
+      mainGain.connect(state.seChannelGainNode);
+      attachAndTrack(mainSrc, mainGain);
+      mainSrc.start(startTime, offsetSec);
     }
 
-    // 3. 実録音拍手（デコード済みの場合のみ長めの余韻として重ねる）
+    // 3. 実録音拍手（デコード済みの場合のみ余韻として重ねる）
     const applauseBuf = state.decodedBuffers.sfx_applause;
     if (applauseBuf) {
       const appDef = AUDIO_MANIFEST.sfx_applause || {};
       const appOffset = clampNum(appDef.trimStartSec || 0, 0, Math.max(0, applauseBuf.duration - 0.1));
-      const appStart = startTime + 0.28;
+      const appStart = startTime + 0.35;
       const appSrc = ctx.createBufferSource();
       appSrc.buffer = applauseBuf;
       const appGain = ctx.createGain();
       appGain.gain.setValueAtTime(0.001, appStart);
-      appGain.gain.linearRampToValueAtTime(nodeGain * 0.30, appStart + 0.20);
-      appGain.gain.setValueAtTime(nodeGain * 0.26, appStart + 2.0);
-      appGain.gain.linearRampToValueAtTime(0.0001, appStart + 3.8);
+      appGain.gain.linearRampToValueAtTime(nodeGain * 0.28, appStart + 0.22);
+      appGain.gain.setValueAtTime(nodeGain * 0.24, appStart + 2.4);
+      appGain.gain.linearRampToValueAtTime(0.0001, appStart + 4.4);
       appSrc.connect(appGain);
       appGain.connect(state.seChannelGainNode);
       attachAndTrack(appSrc, appGain);
       appSrc.start(appStart, appOffset);
-      appSrc.stop(appStart + 3.9);
+      appSrc.stop(appStart + 4.5);
     }
 
     state.lastGoalCheerLayerCount = layerCount;
@@ -1103,7 +1098,7 @@ const SoundEngine = (() => {
 
       if (key === 'sfx_goal_cheer') {
         playGoalCheerRoarLayers(ctx, buf, offsetSec, startTime, nodeGain);
-        scheduleDuckWithDelay(def, delayMs || 0);
+        // ゴール時は環境音（amb_stadium）をダッキングせずそのまま大きく炸裂させる
         state.lastSfxBackend = 'webaudio_goal';
         return true;
       }
@@ -1470,6 +1465,7 @@ const SoundEngine = (() => {
    */
   function setCrowdExcitement(level = 0) {
     const lv = clampNum(Number(level) || 0, 0, 1);
+    if (Date.now() < (state.goalRoarHoldUntil || 0) && lv < 1) return false;
     const entry = state.activeLoopNode;
     const ctx = state.audioCtx;
     if (!entry || entry.key !== 'amb_stadium' || !ctx) return false;
