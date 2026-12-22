@@ -69,12 +69,22 @@ class TestStadium3DViewer(unittest.TestCase):
         self.assertNotIn('createCorrugatedRoofTexture', self.stadium3d_js)
 
     def test_3_settings_toggle_and_storage_persistence(self):
-        """環境設定に 3Dスタジアム表示 ON/OFF トグルがあり、storage.js で永続化されること"""
+        """環境設定に 3Dスタジアム表示 ON/OFF トグルと 3D画質切替があり、storage.js で永続化されること"""
         self.assertIn('id="setting-stadium-3d"', self.html)
         self.assertIn('id="setting-stadium-3d-label"', self.html)
         self.assertIn('stadium3dEnabled: true', self.storage_js)
         self.assertIn('parsed.stadium3dEnabled', self.storage_js)
         self.assertIn("getElementById('setting-stadium-3d')", self.storage_js)
+
+        self.assertIn('id="setting-stadium-3d-quality"', self.html)
+        self.assertIn('id="setting-stadium-3d-quality-seg"', self.html)
+        self.assertIn("stadium3dQuality: 'standard'", self.storage_js)
+        self.assertIn('parsed.stadium3dQuality', self.storage_js)
+        self.assertIn('Stadium3DViewer.setQualityMode', self.storage_js)
+        self.assertIn('function getQualityProfile(', self.stadium3d_js)
+        self.assertIn('function setQualityMode(', self.stadium3d_js)
+        self.assertIn('getQualityMode', self.stadium3d_js)
+        self.assertIn('setQualityMode', self.stadium3d_js)
 
     def test_4_main_js_integration_and_css_hooks(self):
         """興行画面へのマウント・HUD切替・タブ/モーダル終了時アンマウントとCSSが揃っていること"""

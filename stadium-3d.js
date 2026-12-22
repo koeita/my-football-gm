@@ -43,6 +43,9 @@ const Stadium3DViewer = (() => {
   let activeMountEl = null;
   let activeStageEl = null;
   let activeState = null;
+  let activeMountOptions = null;
+  let qualityModeOverride = null; // null | 'low' | 'standard' | 'high'
+  let activeRendererAntialias = null;
 
   let viewMode = '3d'; // '3d' | '2d'
   let activeMode = 'preview'; // 'preview' | 'seatmap' | 'inauguration' | 'kickoff' | 'match'
@@ -56,13 +59,18 @@ const Stadium3DViewer = (() => {
 
   function createMatchCrowdSeatTexture(THREE, homeHex, awayHex, attendanceRatio) {
     if (typeof document === 'undefined') return null;
-    const W = 512;
-    const H = 512;
+    const qProfile = getQualityProfile();
+    const texScale = qProfile.crowdTexScale;
+    const baseW = 512;
+    const baseH = 512;
+    const W = baseW;
+    const H = baseH;
     const canvas = document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = H;
+    canvas.width = Math.round(baseW * texScale);
+    canvas.height = Math.round(baseH * texScale);
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
+    if (texScale !== 1) ctx.scale(texScale, texScale);
 
     // 明るいコンクリート＋座席の階段ベース
     ctx.fillStyle = '#252f3a';
@@ -186,7 +194,7 @@ const Stadium3DViewer = (() => {
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(4, 4);
     if (typeof tex.anisotropy === 'number') {
-      tex.anisotropy = 4;
+      tex.anisotropy = getSafeMaxAnisotropy();
     }
     if ('encoding' in tex && THREE.sRGBEncoding !== undefined) {
       tex.encoding = THREE.sRGBEncoding;
@@ -387,8 +395,8 @@ const Stadium3DViewer = (() => {
   }
 
   function evictGlbCacheIfNeeded(keepId) {
-    // モバイルは直近1〜2スタジアムのみ保持してタブ強制リロード（OOM）を防止
-    const maxEntries = isCompactViewport() ? 1 : 3;
+    // モバイル・軽量設定は直近1スタジアムのみ保持してタブ強制リロード（OOM）を防止
+    const maxEntries = getQualityProfile().maxGlbCache;
     const activeId = activeState && activeState.stadiumId;
     let guard = 0;
     while (glbCacheOrder.length > maxEntries && guard < 16) {
@@ -559,14 +567,203 @@ const Stadium3DViewer = (() => {
       || (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
   }
 
+  function normalizeQualityMode(mode) {
+    return (mode === 'low' || mode === 'high') ? mode : 'standard';
+  }
+
+  function getQualityMode() {
+    if (qualityModeOverride) return qualityModeOverride;
+    if (typeof appSettings !== 'undefined' && appSettings && appSettings.stadium3dQuality) {
+      return normalizeQualityMode(appSettings.stadium3dQuality);
+    }
+    return 'standard';
+  }
+
+  function getQualityProfile() {
+    const mode = getQualityMode();
+    const compact = isCompactViewport();
+    const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
+    if (mode === 'low') {
+      return {
+        mode: 'low',
+        pixelRatio: 1.0,
+        antialias: false,
+        powerPreference: 'default',
+        shadowSize: 512,
+        shadowRadius: 1.0,
+        maxAnisotropy: 1,
+        pitchW: 1024,
+        pitchH: 712,
+        ledW: 1024,
+        ledH: 64,
+        ledShadowBlur: false,
+        crowdTexScale: 1,
+        kitTexScale: 1,
+        crowdStep: 0.64,
+        crowdRings: 4,
+        crowdLowGeo: true,
+        beamSegs: 8,
+        skipBeamsInMatch: true,
+        alphaTest: 0,
+        pillarCastShadow: false,
+        minFrameGap: 45,
+        maxGlbCache: 1
+      };
+    }
+    if (mode === 'high') {
+      return {
+        mode: 'high',
+        pixelRatio: compact ? Math.min(dpr, 1.5) : Math.min(dpr, 2.0),
+        antialias: true,
+        powerPreference: 'high-performance',
+        shadowSize: compact ? 1024 : 2048,
+        shadowRadius: 2.0,
+        maxAnisotropy: 4,
+        pitchW: compact ? 1536 : 2048,
+        pitchH: compact ? 1068 : 1424,
+        ledW: 1536,
+        ledH: 96,
+        ledShadowBlur: true,
+        crowdTexScale: compact ? 1 : 2,
+        kitTexScale: 2,
+        crowdStep: compact ? 0.50 : 0.44,
+        crowdRings: 7,
+        crowdLowGeo: false,
+        beamSegs: 14,
+        skipBeamsInMatch: false,
+        alphaTest: compact ? 0 : 0.08,
+        pillarCastShadow: true,
+        minFrameGap: compact ? 25 : 16,
+        maxGlbCache: compact ? 1 : 3
+      };
+    }
+    // standard: 従来の自動最適化と同一の安全基準
+    return {
+      mode: 'standard',
+      pixelRatio: compact ? 1.0 : Math.min(dpr, 1.25),
+      antialias: !compact,
+      powerPreference: compact ? 'default' : 'high-performance',
+      shadowSize: compact ? 512 : 1024,
+      shadowRadius: compact ? 1.0 : 2.0,
+      maxAnisotropy: compact ? 2 : 4,
+      pitchW: compact ? 1024 : 1536,
+      pitchH: compact ? 712 : 1068,
+      ledW: compact ? 1024 : 1536,
+      ledH: compact ? 64 : 96,
+      ledShadowBlur: !compact,
+      crowdTexScale: 1,
+      kitTexScale: 1,
+      crowdStep: compact ? 0.58 : 0.48,
+      crowdRings: compact ? 5 : 7,
+      crowdLowGeo: compact,
+      beamSegs: compact ? 10 : 12,
+      skipBeamsInMatch: compact,
+      alphaTest: compact ? 0 : 0.08,
+      pillarCastShadow: !compact,
+      minFrameGap: compact ? 40 : 33,
+      maxGlbCache: compact ? 1 : 3
+    };
+  }
+
+  function clearQualityDependentCaches() {
+    if (cachedPitchTexture && typeof cachedPitchTexture.dispose === 'function') {
+      cachedPitchTexture.dispose();
+    }
+    cachedPitchTexture = null;
+    if (cachedGoalNetTexture && typeof cachedGoalNetTexture.dispose === 'function') {
+      cachedGoalNetTexture.dispose();
+    }
+    cachedGoalNetTexture = null;
+  }
+
+  function resetRendererForRecreate() {
+    stopLoop();
+    if (scene && stadiumGroup) {
+      scene.remove(stadiumGroup);
+      disposeGroup(stadiumGroup);
+      stadiumGroup = null;
+    }
+    if (scene && lightingGroup) {
+      scene.remove(lightingGroup);
+      disposeGroup(lightingGroup);
+      lightingGroup = null;
+      activeSkyDome = null;
+    }
+    if (envMapNight && typeof envMapNight.dispose === 'function') {
+      envMapNight.dispose();
+    }
+    envMapNight = null;
+    if (pmremGenerator && typeof pmremGenerator.dispose === 'function') {
+      pmremGenerator.dispose();
+    }
+    pmremGenerator = null;
+    if (scene) {
+      scene.environment = null;
+    }
+    if (renderer) {
+      if (renderer.domElement && renderer.domElement.parentNode) {
+        renderer.domElement.parentNode.removeChild(renderer.domElement);
+      }
+      if (typeof renderer.dispose === 'function') {
+        renderer.dispose();
+      }
+      renderer = null;
+    }
+    activeRendererAntialias = null;
+  }
+
+  function setQualityMode(mode) {
+    const nextMode = normalizeQualityMode(mode);
+    const prevMode = getQualityMode();
+    qualityModeOverride = nextMode;
+    clearQualityDependentCaches();
+    evictGlbCacheIfNeeded(activeState && activeState.stadiumId);
+
+    const profile = getQualityProfile();
+    if (!renderer) return nextMode;
+
+    const isMounted = Boolean(activeMountEl && activeMountEl.isConnected && activeStageEl && activeStageEl.isConnected);
+    // 試合中は選手リグや進行状態を失わないよう軽量な即時反映に留める（AA・観客密度等は次回反映）
+    if (activeMode === 'match') {
+      renderer.setPixelRatio(profile.pixelRatio);
+      resizeRenderer();
+      if (stadiumGroup && window.THREE) {
+        applyEnhancedPitchSurface(window.THREE, stadiumGroup, stadiumGroup);
+      }
+      applyNightLighting();
+      if (scene && camera) renderer.render(scene, camera);
+      return nextMode;
+    }
+
+    const needsRecreate = (activeRendererAntialias !== null && activeRendererAntialias !== profile.antialias);
+    if (needsRecreate) {
+      const savedStage = activeStageEl;
+      const savedOpts = activeMountOptions ? { ...activeMountOptions } : null;
+      resetRendererForRecreate();
+      if (isMounted && savedStage && savedOpts && is3dEnabledBySettings() && getViewMode() === '3d') {
+        mount(savedStage, savedOpts);
+      }
+      return nextMode;
+    }
+
+    renderer.setPixelRatio(profile.pixelRatio);
+    resizeRenderer();
+    if (isMounted && activeStageEl && activeMountOptions && prevMode !== nextMode && is3dEnabledBySettings() && getViewMode() === '3d') {
+      mount(activeStageEl, { ...activeMountOptions });
+    } else if (isMounted) {
+      applyNightLighting();
+      if (scene && camera) renderer.render(scene, camera);
+    }
+    return nextMode;
+  }
+
   function getSafeMaxAnisotropy() {
     if (!renderer || !renderer.capabilities || typeof renderer.capabilities.getMaxAnisotropy !== 'function') {
       return 1;
     }
     try {
       const maxAniso = renderer.capabilities.getMaxAnisotropy() || 1;
-      // モバイルGPUのメモリ帯域圧迫を防ぐため上限を抑える
-      const cap = isCompactViewport() ? 2 : 4;
+      const cap = getQualityProfile().maxAnisotropy;
       return Math.max(1, Math.min(cap, maxAniso));
     } catch (_) {
       return 1;
@@ -613,11 +810,13 @@ const Stadium3DViewer = (() => {
     const W = 128;
     const H = 128;
     const HW = 64; // 半周（正面 -32..+32 / 背面 -32..+32）
+    const kitScale = getQualityProfile().kitTexScale;
     const cv = document.createElement('canvas');
-    cv.width = W;
-    cv.height = H;
+    cv.width = W * kitScale;
+    cv.height = H * kitScale;
     const ctx = cv.getContext('2d');
     if (!ctx) return null;
+    if (kitScale !== 1) ctx.scale(kitScale, kitScale);
     ctx.fillStyle = baseHex;
     ctx.fillRect(0, 0, W, H);
 
@@ -720,7 +919,7 @@ const Stadium3DViewer = (() => {
     if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
     if (THREE.RepeatWrapping) tex.wrapS = THREE.RepeatWrapping;
     if (THREE.ClampToEdgeWrapping) tex.wrapT = THREE.ClampToEdgeWrapping;
-    tex.anisotropy = 4;
+    tex.anisotropy = getSafeMaxAnisotropy();
     tex.needsUpdate = true;
     return tex;
   }
@@ -1154,9 +1353,9 @@ const Stadium3DViewer = (() => {
     );
     keyDir.position.set(22, 34, 18);
     keyDir.castShadow = true;
-    const isCompact = isCompactViewport();
-    // モバイルは投影範囲 d を絞ったうえで 512px に抑え、GPUメモリとシェーダー負荷を大幅に削減
-    const shadowSize = isCompact ? 512 : 1024;
+    const qProfile = getQualityProfile();
+    // 画質設定に応じて投影範囲 d とシャドウ解像度を調整
+    const shadowSize = qProfile.shadowSize;
     keyDir.shadow.mapSize.width = shadowSize;
     keyDir.shadow.mapSize.height = shadowSize;
     keyDir.shadow.camera.near = 6;
@@ -1168,7 +1367,7 @@ const Stadium3DViewer = (() => {
     keyDir.shadow.camera.bottom = -d;
     keyDir.shadow.bias = -0.0005;
     if ('normalBias' in keyDir.shadow) keyDir.shadow.normalBias = 0.025;
-    if ('radius' in keyDir.shadow) keyDir.shadow.radius = isCompact ? 1.0 : 2.0;
+    if ('radius' in keyDir.shadow) keyDir.shadow.radius = qProfile.shadowRadius;
     lightingGroup.add(keyDir);
 
     const rimDir = new THREE.DirectionalLight(isMatch ? 0x6b9fe3 : 0x5b8fd6, isMatch ? 0.74 : 0.62);
@@ -1335,14 +1534,14 @@ const Stadium3DViewer = (() => {
     const isVip = zoneId === 'vip';
     const isMatchCrowd = zoneId.startsWith('match_');
     const scale = isMatchCrowd ? 0.72 : (isVip ? 1.12 : 1.0);
-    const isCompact = isCompactViewport();
+    const lowGeo = getQualityProfile().crowdLowGeo;
     // 観客：肩付き上半身（横長テーパード胴体）＋簡易顔テクスチャ付き頭部＋髪キャップ
-    const bodyGeo = new THREE.CylinderGeometry(0.138 * scale, 0.114 * scale, 0.34 * scale, isCompact ? 6 : 8);
+    const bodyGeo = new THREE.CylinderGeometry(0.138 * scale, 0.114 * scale, 0.34 * scale, lowGeo ? 6 : 8);
     bodyGeo.scale(1.20, 1.0, 0.68);
     bodyGeo.translate(0, 0.17 * scale, 0);
-    const headGeo = new THREE.SphereGeometry(0.100 * scale, isCompact ? 6 : 8, isCompact ? 4 : 6);
+    const headGeo = new THREE.SphereGeometry(0.100 * scale, lowGeo ? 6 : 8, lowGeo ? 4 : 6);
     headGeo.translate(0, 0.41 * scale, 0);
-    const hairGeo = new THREE.SphereGeometry(0.106 * scale, isCompact ? 6 : 8, isCompact ? 4 : 5, 0, Math.PI * 2, 0, Math.PI * 0.56);
+    const hairGeo = new THREE.SphereGeometry(0.106 * scale, lowGeo ? 6 : 8, lowGeo ? 4 : 5, 0, Math.PI * 2, 0, Math.PI * 0.56);
     hairGeo.translate(0, 0.416 * scale, 0);
 
     const bodyMat = new THREE.MeshStandardMaterial({
@@ -1387,7 +1586,7 @@ const Stadium3DViewer = (() => {
     // チームカラー応援フラッグ／マフラー（試合中のみ混在・モバイルは割合を控えめに）
     let flagMesh = null;
     const flagSlots = [];
-    const flagChance = isCompact ? 0.12 : 0.21;
+    const flagChance = lowGeo ? 0.12 : 0.21;
     if (isMatchCrowd && count > 0) {
       for (let i = 0; i < count; i++) {
         if (rng() < flagChance) {
@@ -2088,13 +2287,13 @@ const Stadium3DViewer = (() => {
     const homeSlots = [];
     const awaySlots = [];
 
-    const isCompact = isCompactViewport();
+    const qProfile = getQualityProfile();
     if (seatingMeshes.length > 0 && typeof THREE.Raycaster === 'function') {
       const rc = new THREE.Raycaster();
       const downDir = new THREE.Vector3(0, -1, 0);
       const originVec = new THREE.Vector3();
       // 背景の密集観客テクスチャ＋立体コマで満員感と軽量さを両立
-      const step = isCompact ? 0.58 : 0.48;
+      const step = qProfile.crowdStep;
       const castTopY = sTopY + 3.0;
       const exclMinX = pMinX - 0.30;
       const exclMaxX = pMaxX + 0.30;
@@ -2131,13 +2330,13 @@ const Stadium3DViewer = (() => {
     if (homeSlots.length === 0) {
       const yLow = pitchY + 0.30;
       const yHigh = Math.max(yLow + 0.85, sTopY - 0.12);
-      const rings = isCompact ? 5 : 7;
+      const rings = qProfile.crowdRings;
       for (let r = 0; r < rings; r++) {
         const rf = (r + 0.5) / rings;
         const rx = (pMaxX + 0.65) + ((sMaxX - 0.35) - (pMaxX + 0.65)) * rf;
         const rz = (pMaxZ + 0.65) + ((sMaxZ - 0.35) - (pMaxZ + 0.65)) * rf;
         const y = yLow + (yHigh - yLow) * rf + 0.12;
-        const segs = isCompact ? (42 + r * 6) : (68 + r * 8);
+        const segs = qProfile.crowdLowGeo ? (42 + r * 6) : (68 + r * 8);
         for (let i = 0; i < segs; i++) {
           const ang = (i / segs) * Math.PI * 2;
           const x = Math.cos(ang) * rx;
@@ -4441,7 +4640,7 @@ const Stadium3DViewer = (() => {
     const len = dir.length();
     if (len < 0.8) return null;
 
-    const segs = isCompactViewport() ? 10 : 12;
+    const segs = getQualityProfile().beamSegs;
     const geo = new THREE.CylinderGeometry(topRadius, bottomRadius, len, segs, 1, true);
     const mat = new THREE.ShaderMaterial({
       uniforms: {
@@ -4564,7 +4763,7 @@ const Stadium3DViewer = (() => {
 
     // 1. ナイター投光器のライトビーム（光の筋）＋発光グレア
     // モバイルの試合中はフィルレート負荷の大きい加算ライトビームを省略し動作を優先
-    const skipBeamsForMobileMatch = isCompactViewport() && activeMode === 'match';
+    const skipBeamsForMobileMatch = getQualityProfile().skipBeamsInMatch && activeMode === 'match';
     if (!isSeatMap && floodCenters.length > 0) {
       const isRingBased = Boolean(roofRingBox && !model.getObjectByName('WingPylonLamp_0') && !model.getObjectByName('Tower_1_1_HeadLamp'));
       floodCenters.forEach((origin, idx) => {
@@ -4641,9 +4840,9 @@ const Stadium3DViewer = (() => {
     // 芝＋シャープ白線を1枚に統合し、テクスチャメモリ・オーバードローを半減
     if (cachedPitchTexture) return cachedPitchTexture;
     if (typeof document === 'undefined') return null;
-    const isCompact = isCompactViewport();
-    const W = isCompact ? 1024 : 1536;
-    const H = isCompact ? 712 : 1068;
+    const qProfile = getQualityProfile();
+    const W = qProfile.pitchW;
+    const H = qProfile.pitchH;
     const S = W / 1024;
     const padX = 54 * S;
     const padY = 44 * S;
@@ -4684,7 +4883,7 @@ const Stadium3DViewer = (() => {
 
     // 控えめな芝ノイズ
     const rng = createSeededRng(20261220);
-    const grainCount = isCompact ? 1800 : 4000;
+    const grainCount = qProfile.crowdLowGeo ? 1800 : 4000;
     for (let i = 0; i < grainCount; i++) {
       const gx = rng() * W;
       const gy = rng() * H;
@@ -4895,8 +5094,8 @@ const Stadium3DViewer = (() => {
           cloned.color.setHex(0xf1f5f9);
           cloned.transparent = true;
           cloned.opacity = 0.86;
-          // モバイルGPUでEarly-Zを無効化してしまう alphaTest はPCのみ適用
-          cloned.alphaTest = isCompactViewport() ? 0 : 0.08;
+          // モバイル/軽量設定でEarly-Zを無効化してしまう alphaTest は品質プロファイルで制御
+          cloned.alphaTest = getQualityProfile().alphaTest;
           cloned.side = THREE.DoubleSide;
           cloned.depthWrite = false;
           cloned.roughness = 0.85;
@@ -4984,7 +5183,7 @@ const Stadium3DViewer = (() => {
 
         // 金属ピラー（左右＋中央）
         const pillarGeo = new THREE.BoxGeometry(0.045, h, 0.045);
-        const pillarCast = !isCompactViewport();
+        const pillarCast = getQualityProfile().pillarCastShadow;
         [-w * 0.47, 0, w * 0.47].forEach((px) => {
           const p = new THREE.Mesh(pillarGeo, frameMat);
           p.position.set(px, h * 0.5, backZ - ctr.z);
@@ -5056,9 +5255,9 @@ const Stadium3DViewer = (() => {
 
   function createLedBoardTexture(THREE, clubName, sponsorNames, primaryHex, secondaryHex) {
     if (typeof document === 'undefined') return null;
-    const isCompact = isCompactViewport();
-    const W = isCompact ? 1024 : 1536;
-    const H = isCompact ? 64 : 96;
+    const qProfile = getQualityProfile();
+    const W = qProfile.ledW;
+    const H = qProfile.ledH;
     const S = W / 1024;
     const canvas = document.createElement('canvas');
     canvas.width = W;
@@ -5107,15 +5306,15 @@ const Stadium3DViewer = (() => {
       ctx.fillStyle = idx % 2 === 0 ? secondaryHex : primaryHex;
       ctx.fillRect(segW * idx + 4 * S, 16 * S, 6 * S, 32 * S);
 
-      // 発光テキスト（モバイルは shadowBlur=0 にして Canvas 生成負荷を削減）
-      if (!isCompact) {
+      // 発光テキスト（軽量設定時は shadowBlur=0 にして Canvas 生成負荷を削減）
+      if (qProfile.ledShadowBlur) {
         ctx.shadowColor = idx % 2 === 0 ? primaryHex : secondaryHex;
         ctx.shadowBlur = 8;
       }
       ctx.fillStyle = idx === 0 ? '#ffffff' : (idx % 2 === 1 ? '#fde68a' : '#f1f5f9');
       const maxTextW = Math.max(60 * S, segW - 28 * S);
       ctx.fillText(label, cx + 4 * S, 33 * S, maxTextW);
-      if (!isCompact) ctx.shadowBlur = 0;
+      if (qProfile.ledShadowBlur) ctx.shadowBlur = 0;
     });
 
     // LEDドットマトリクス風スキャンライン
@@ -5679,7 +5878,7 @@ const Stadium3DViewer = (() => {
     }
 
     updateCameraTransform();
-    const minFrameGap = isCompactViewport() ? 40 : 33;
+    const minFrameGap = getQualityProfile().minFrameGap;
     if (!animate._lastRenderTs || (ts - animate._lastRenderTs) >= minFrameGap) {
       animate._lastRenderTs = ts;
       renderer.render(scene, camera);
@@ -5826,7 +6025,7 @@ const Stadium3DViewer = (() => {
         camPhi = Math.max(0.52, Math.min(1.26, camPhi - dy * 0.004));
         updateCameraTransform();
         const nowTs = lastManualOrbitTs;
-        const dragGap = isCompactViewport() ? 40 : 33;
+        const dragGap = getQualityProfile().minFrameGap;
         if (renderer && scene && camera && (nowTs - lastDragRenderTs) >= dragGap) {
           lastDragRenderTs = nowTs;
           renderer.render(scene, camera);
@@ -5908,6 +6107,7 @@ const Stadium3DViewer = (() => {
     }
     activeMountEl = null;
     activeStageEl = null;
+    activeMountOptions = null;
     activeOnSelectZone = null;
     activeMatchCrowdGroup = null;
     trophyLiftRig = null;
@@ -5957,18 +6157,19 @@ const Stadium3DViewer = (() => {
         }
 
         if (!renderer) {
-          const compact = isCompactViewport();
+          const qProfile = getQualityProfile();
           try {
             renderer = new THREE.WebGLRenderer({
-              antialias: !compact,
+              antialias: qProfile.antialias,
               alpha: false,
-              powerPreference: compact ? 'default' : 'high-performance'
+              powerPreference: qProfile.powerPreference
             });
           } catch (err) {
             stageEl.classList.remove('is-3d-active');
             return false;
           }
-          renderer.setPixelRatio(compact ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.25));
+          activeRendererAntialias = qProfile.antialias;
+          renderer.setPixelRatio(qProfile.pixelRatio);
           if ('outputEncoding' in renderer && THREE.sRGBEncoding !== undefined) {
             renderer.outputEncoding = THREE.sRGBEncoding;
           }
@@ -6038,6 +6239,7 @@ const Stadium3DViewer = (() => {
 
         activeStageEl = stageEl;
         activeMountEl = mountEl;
+        activeMountOptions = { ...options };
         if (renderer.domElement.parentNode !== mountEl) {
           mountEl.innerHTML = '';
           mountEl.appendChild(renderer.domElement);
@@ -6083,6 +6285,8 @@ const Stadium3DViewer = (() => {
       toneMappingACES: Boolean(renderer && window.THREE && renderer.toneMapping === window.THREE.ACESFilmicToneMapping),
       isMounted: Boolean(activeMountEl && activeMountEl.isConnected && activeStageEl && activeStageEl.classList.contains('is-3d-active')),
       viewMode: getViewMode(),
+      qualityMode: getQualityMode(),
+      pixelRatio: renderer && typeof renderer.getPixelRatio === 'function' ? renderer.getPixelRatio() : null,
       mode: activeMode,
       stadiumId: activeState ? activeState.stadiumId : null,
       modelSource: (activeMountEl && activeMountEl.isConnected) ? 'glb' : null,
@@ -6123,6 +6327,8 @@ const Stadium3DViewer = (() => {
     is3dEnabledBySettings,
     getViewMode,
     setViewMode,
+    getQualityMode,
+    setQualityMode,
     mount,
     unmount,
     updateSeatMapState,

@@ -42147,6 +42147,12 @@ body::-webkit-scrollbar,
   background: rgba(46, 204, 113, 0.2);
   color: #2ecc71;
 }
+#settings-modal-overlay .settings-row.is-disabled {
+  opacity: 0.45;
+}
+#settings-modal-overlay .settings-seg-btn:disabled {
+  cursor: not-allowed;
+}
 
 @media (max-width: 420px) {
   #settings-modal-overlay .settings-range {

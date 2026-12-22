@@ -300,6 +300,7 @@ const appSettings = {
   cinematicMode: 'all',
   pressConferenceEnabled: true,
   stadium3dEnabled: true,
+  stadium3dQuality: 'standard',
   skipStop: {
     offers: true,
     injury: true,
@@ -324,6 +325,9 @@ function loadSettingsFromStorage() {
       if (parsed.cinematicMode === 'all' || parsed.cinematicMode === 'major' || parsed.cinematicMode === 'off') appSettings.cinematicMode = parsed.cinematicMode;
       if (typeof parsed.pressConferenceEnabled === 'boolean') appSettings.pressConferenceEnabled = parsed.pressConferenceEnabled;
       if (typeof parsed.stadium3dEnabled === 'boolean') appSettings.stadium3dEnabled = parsed.stadium3dEnabled;
+      if (parsed.stadium3dQuality === 'low' || parsed.stadium3dQuality === 'standard' || parsed.stadium3dQuality === 'high') {
+        appSettings.stadium3dQuality = parsed.stadium3dQuality;
+      }
       if (parsed.skipStop && typeof parsed.skipStop === 'object') {
         if (typeof parsed.skipStop.offers === 'boolean') appSettings.skipStop.offers = parsed.skipStop.offers;
         if (typeof parsed.skipStop.injury === 'boolean') appSettings.skipStop.injury = parsed.skipStop.injury;
@@ -2593,6 +2597,21 @@ function openSettingsModal() {
   const stadium3dEnabled = appSettings.stadium3dEnabled !== false;
   if (stadium3dCheck) stadium3dCheck.checked = stadium3dEnabled;
   if (stadium3dLabel) stadium3dLabel.textContent = stadium3dEnabled ? 'ON' : 'OFF';
+  const qualityMode = (appSettings.stadium3dQuality === 'low' || appSettings.stadium3dQuality === 'high') ? appSettings.stadium3dQuality : 'standard';
+  const qualitySelect = document.getElementById('setting-stadium-3d-quality');
+  const qualitySeg = document.getElementById('setting-stadium-3d-quality-seg');
+  const qualityRow = document.getElementById('setting-stadium-3d-quality-row');
+  if (qualitySelect) {
+    qualitySelect.value = qualityMode;
+    qualitySelect.disabled = !stadium3dEnabled;
+  }
+  if (qualityRow) qualityRow.classList.toggle('is-disabled', !stadium3dEnabled);
+  if (qualitySeg) {
+    qualitySeg.querySelectorAll('.settings-seg-btn').forEach(btn => {
+      btn.classList.toggle('is-active', btn.dataset.qualityVal === qualityMode);
+      btn.disabled = !stadium3dEnabled;
+    });
+  }
   const mainMenuEl = document.getElementById('main-menu-screen');
   const isOnMainMenu = Boolean(mainMenuEl && !mainMenuEl.classList.contains('hidden'));
   const titleReturnRow = overlay ? overlay.querySelector('.settings-title-return-row') : null;
@@ -2940,12 +2959,25 @@ function initMainMenuAndModals() {
     });
   }
 
+  const syncStadium3dQualityRowDisabled = (enabled) => {
+    const qualityRow = document.getElementById('setting-stadium-3d-quality-row');
+    const qualitySelect = document.getElementById('setting-stadium-3d-quality');
+    const qualitySeg = document.getElementById('setting-stadium-3d-quality-seg');
+    if (qualityRow) qualityRow.classList.toggle('is-disabled', !enabled);
+    if (qualitySelect) qualitySelect.disabled = !enabled;
+    if (qualitySeg) {
+      qualitySeg.querySelectorAll('.settings-seg-btn').forEach(btn => {
+        btn.disabled = !enabled;
+      });
+    }
+  };
   const stadium3dCheck = document.getElementById('setting-stadium-3d');
   const stadium3dLabel = document.getElementById('setting-stadium-3d-label');
   if (stadium3dCheck) {
     stadium3dCheck.addEventListener('change', (e) => {
       appSettings.stadium3dEnabled = !!e.target.checked;
       if (stadium3dLabel) stadium3dLabel.textContent = appSettings.stadium3dEnabled ? 'ON' : 'OFF';
+      syncStadium3dQualityRowDisabled(appSettings.stadium3dEnabled);
       saveSettingsToStorage();
       if (!appSettings.stadium3dEnabled && typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer) {
         Stadium3DViewer.unmount();
@@ -2953,6 +2985,35 @@ function initMainMenuAndModals() {
       if (typeof renderCommercialManagementPanel === 'function') {
         renderCommercialManagementPanel();
       }
+    });
+  }
+  const applyStadium3dQuality = (val) => {
+    const nextVal = (val === 'low' || val === 'high') ? val : 'standard';
+    appSettings.stadium3dQuality = nextVal;
+    const qualitySelect = document.getElementById('setting-stadium-3d-quality');
+    const qualitySeg = document.getElementById('setting-stadium-3d-quality-seg');
+    if (qualitySelect) qualitySelect.value = nextVal;
+    if (qualitySeg) {
+      qualitySeg.querySelectorAll('.settings-seg-btn').forEach(b => {
+        b.classList.toggle('is-active', b.dataset.qualityVal === nextVal);
+      });
+    }
+    saveSettingsToStorage();
+    if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.setQualityMode === 'function') {
+      Stadium3DViewer.setQualityMode(nextVal);
+    }
+  };
+  const stadium3dQualitySelect = document.getElementById('setting-stadium-3d-quality');
+  if (stadium3dQualitySelect) {
+    stadium3dQualitySelect.addEventListener('change', (e) => applyStadium3dQuality(e.target.value));
+  }
+  const stadium3dQualitySeg = document.getElementById('setting-stadium-3d-quality-seg');
+  if (stadium3dQualitySeg) {
+    stadium3dQualitySeg.querySelectorAll('.settings-seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        applyStadium3dQuality(btn.dataset.qualityVal);
+      });
     });
   }
 
