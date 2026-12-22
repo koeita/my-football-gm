@@ -6266,8 +6266,12 @@ const Stadium3DViewer = (() => {
     }
   }
 
+  function isMatchCamInputLocked() {
+    return activeMode === 'match' && getMatchCameraMode() === 'tv';
+  }
+
   function adjustZoom(delta) {
-    if (isCinematicMode()) return targetRadius;
+    if (isCinematicMode() || isMatchCamInputLocked()) return targetRadius;
     const minR = activeMode === 'match' ? 6.5 : 9.5;
     const maxR = activeMode === 'match' ? 32.0 : 58.0;
     targetRadius = Math.max(minR, Math.min(maxR, targetRadius + (Number(delta) || 0)));
@@ -6297,11 +6301,11 @@ const Stadium3DViewer = (() => {
         targetLookAtZ = 0;
       } else {
         targetTheta = 0.0;
-        targetPhi = 0.96;
+        targetPhi = 0.94;
         targetLookAtX = 0;
         targetLookAtY = match3d.bounds.y + 0.24;
         targetLookAtZ = 0;
-        targetRadius = match3d.bounds.baseRadius * 0.96;
+        targetRadius = match3d.bounds.baseRadius * 1.18;
       }
     }
   }
@@ -6311,7 +6315,7 @@ const Stadium3DViewer = (() => {
     canvas._stadium3dBound = true;
 
     canvas.addEventListener('pointerdown', (e) => {
-      if (isCinematicMode()) return;
+      if (isCinematicMode() || isMatchCamInputLocked()) return;
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       if (e.stopPropagation) e.stopPropagation();
       isDragging = true;
@@ -6328,7 +6332,7 @@ const Stadium3DViewer = (() => {
 
     // 親のサブタブスワイプや画面スクロールへのタッチ伝播を遮断＋2本指ピンチイン／ピンチアウト対応
     canvas.addEventListener('touchstart', (e) => {
-      if (isCinematicMode()) return;
+      if (isCinematicMode() || isMatchCamInputLocked()) return;
       if (e.stopPropagation) e.stopPropagation();
       if (e.touches && e.touches.length === 2) {
         isDragging = false;
@@ -6339,7 +6343,7 @@ const Stadium3DViewer = (() => {
       }
     }, { passive: true });
     canvas.addEventListener('touchmove', (e) => {
-      if (isCinematicMode()) return;
+      if (isCinematicMode() || isMatchCamInputLocked()) return;
       if (e.stopPropagation) e.stopPropagation();
       if (e.touches && e.touches.length === 2 && pinchStartDist > 8) {
         if (e.cancelable) e.preventDefault();
@@ -6380,6 +6384,10 @@ const Stadium3DViewer = (() => {
     }, false);
 
     canvas.addEventListener('pointermove', (e) => {
+      if (isMatchCamInputLocked()) {
+        isDragging = false;
+        return;
+      }
       if (!isDragging) {
         if (activeMode === 'seatmap') {
           const hoverZone = pickSeatZoneAtClientPos(e.clientX, e.clientY);
@@ -6450,7 +6458,7 @@ const Stadium3DViewer = (() => {
     canvas.addEventListener('pointercancel', endDrag);
 
     canvas.addEventListener('wheel', (e) => {
-      if (isCinematicMode()) return;
+      if (isCinematicMode() || isMatchCamInputLocked()) return;
       e.preventDefault();
       adjustZoom(e.deltaY * 0.018);
     }, { passive: false });
