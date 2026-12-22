@@ -2000,7 +2000,7 @@ function renderSaveSlotsList(mode = _saveSlotsModalMode) {
     catEl.classList.add('hidden');
   }
   if (titleEl) {
-    titleEl.textContent = currentMode === 'new' ? '保存先を選択' : '記録を開く';
+    titleEl.textContent = currentMode === 'new' ? '新規キャリア' : '続きから';
   }
 
   const listEl = document.getElementById('save-slots-list');
@@ -2160,6 +2160,162 @@ function openSaveSlotsModal(mode = 'continue') {
   if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
 }
 
+function showMainMenuRoot() {
+  const rootList = document.getElementById('main-menu-root-list');
+  const subPanel = document.getElementById('main-menu-subpanel');
+  if (subPanel) {
+    subPanel.classList.add('hidden');
+    subPanel.classList.remove('is-menu-panel-enter');
+  }
+  if (rootList) {
+    rootList.classList.remove('hidden');
+    rootList.classList.remove('is-menu-panel-enter');
+    void rootList.offsetWidth;
+    rootList.classList.add('is-menu-panel-enter');
+  }
+}
+
+function buildInlineSaveSlotsHtml(mode) {
+  const currentMode = mode === 'new' ? 'new' : 'continue';
+  const slots = getAllSaveSlotSummaries();
+  const esc = (s) => (typeof escapeCommHtml === 'function')
+    ? escapeCommHtml(s)
+    : String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const fmtTime = (ts) => {
+    if (!ts) return '';
+    try {
+      const d = new Date(ts);
+      return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    } catch (e) {
+      return '';
+    }
+  };
+  const fmtSeason = (sNum) => (typeof formatSeasonSlash === 'function'
+    ? formatSeasonSlash(sNum || 1)
+    : `${2025 + (sNum || 1)}/${String((2026 + (sNum || 1)) % 100).padStart(2, '0')}`);
+
+  return `<div class="main-menu-inline-slots">${slots.map(({ slotId, isActive, summary }) => {
+    if (!summary) {
+      if (currentMode === 'new') {
+        return `
+          <button type="button" class="menu-list-row menu-slot-row is-empty" data-slot-new="${slotId}">
+            <span class="menu-slot-left">
+              <span class="menu-slot-index mono">${slotId}</span>
+              <span class="menu-slot-empty">空き</span>
+            </span>
+            <span class="menu-list-arrow mono" aria-hidden="true">&gt;</span>
+          </button>
+        `;
+      }
+      return `
+        <div class="menu-list-row menu-slot-row is-empty is-disabled">
+          <span class="menu-slot-left">
+            <span class="menu-slot-index mono">${slotId}</span>
+            <span class="menu-slot-empty">空き</span>
+          </span>
+        </div>
+      `;
+    }
+    const emblem = (typeof getClubEmblemSvg === 'function' && summary.clubObj)
+      ? getClubEmblemSvg(summary.clubObj, 26, 'menu-slot-emblem')
+      : '';
+    const fundsText = (summary.funds !== null && typeof formatMoney === 'function') ? formatMoney(summary.funds, summary.activeCountry || null) : '';
+    const metaParts = [fmtSeason(summary.season), summary.weekLabel, fundsText].filter(Boolean).map(esc).join('　');
+    const timeText = fmtTime(summary.savedAt);
+    const dataAttr = currentMode === 'new' ? `data-slot-new="${slotId}"` : `data-slot-load="${slotId}"`;
+    return `
+      <button type="button" class="menu-list-row menu-slot-row ${isActive ? 'is-active' : ''}" ${dataAttr}>
+        <span class="menu-slot-left">
+          <span class="menu-slot-index mono">${slotId}</span>
+          ${emblem}
+          <span class="menu-slot-info">
+            <span class="menu-slot-club-line">
+              <strong class="menu-slot-club">${esc(summary.clubName)}</strong>
+              <span class="menu-slot-div mono">${esc(summary.divisionLabel)}</span>
+            </span>
+            <span class="menu-slot-meta mono">${metaParts}</span>
+          </span>
+        </span>
+        <span class="menu-slot-right">
+          ${timeText ? `<span class="menu-slot-time mono">${timeText}</span>` : ''}
+          <span class="menu-list-arrow mono" aria-hidden="true">&gt;</span>
+        </span>
+      </button>
+    `;
+  }).join('')}</div>`;
+}
+
+function buildInlineRecordsHtml() {
+  let rec = { titlesWon: 0, seasonsCompleted: 0, bestRank: null, maxFunds: 0, topScorersHistory: [] };
+  try {
+    const raw = localStorage.getItem(RECORDS_STORAGE_KEY);
+    if (raw) rec = { ...rec, ...JSON.parse(raw) };
+  } catch (e) {}
+  const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const scorersHtml = (Array.isArray(rec.topScorersHistory) && rec.topScorersHistory.length > 0)
+    ? rec.topScorersHistory.slice(0, 4).map(s => {
+        const sy = typeof formatSeasonSlash === 'function'
+          ? formatSeasonSlash(s.season || 1)
+          : `${2025 + (s.season || 1)}/${String((2026 + (s.season || 1)) % 100).padStart(2, '0')}`;
+        return `<div class="menu-rec-scorer mono"><span>${escHtml(sy)} ${escHtml(s.name)}</span><strong>${s.goals}G</strong></div>`;
+      }).join('')
+    : '<div class="menu-rec-empty">記録なし</div>';
+
+  return `
+    <div class="menu-rec-grid">
+      <div class="menu-rec-cell">
+        <span class="menu-rec-label">通算リーグ優勝</span>
+        <strong class="menu-rec-val mono">${rec.titlesWon || 0}回</strong>
+      </div>
+      <div class="menu-rec-cell">
+        <span class="menu-rec-label">最高到達順位</span>
+        <strong class="menu-rec-val mono">${rec.bestRank ? `${rec.bestRank}位` : '-'}</strong>
+      </div>
+      <div class="menu-rec-cell">
+        <span class="menu-rec-label">完走シーズン</span>
+        <strong class="menu-rec-val mono">${rec.seasonsCompleted || 0}季</strong>
+      </div>
+      <div class="menu-rec-cell">
+        <span class="menu-rec-label">最高クラブ資金</span>
+        <strong class="menu-rec-val mono">${rec.maxFunds ? formatMoney(rec.maxFunds) : '-'}</strong>
+      </div>
+    </div>
+    <div class="menu-rec-scorers">
+      <div class="menu-rec-section-label">歴代得点王</div>
+      ${scorersHtml}
+    </div>
+  `;
+}
+
+function showMainMenuSubpanel(panelType) {
+  const rootList = document.getElementById('main-menu-root-list');
+  const subPanel = document.getElementById('main-menu-subpanel');
+  const titleEl = document.getElementById('main-menu-sub-title');
+  const bodyEl = document.getElementById('main-menu-subpanel-body');
+  if (!rootList || !subPanel || !bodyEl) return;
+
+  if (panelType === 'continue') {
+    if (titleEl) titleEl.textContent = '続きから';
+    bodyEl.innerHTML = buildInlineSaveSlotsHtml('continue');
+  } else if (panelType === 'new') {
+    if (titleEl) titleEl.textContent = '新規キャリア';
+    bodyEl.innerHTML = buildInlineSaveSlotsHtml('new');
+  } else if (panelType === 'records') {
+    if (titleEl) titleEl.textContent = 'GM通算実績';
+    bodyEl.innerHTML = buildInlineRecordsHtml();
+  } else {
+    showMainMenuRoot();
+    return;
+  }
+
+  rootList.classList.add('hidden');
+  rootList.classList.remove('is-menu-panel-enter');
+  subPanel.classList.remove('hidden');
+  subPanel.classList.remove('is-menu-panel-enter');
+  void subPanel.offsetWidth;
+  subPanel.classList.add('is-menu-panel-enter');
+}
+
 function showMainMenuScreen() {
   stopAdvancingCalendar();
   // 表示中のモーダルがあれば全て閉じる（就任モーダル等のリロード時・遷移時残存を完全防止）
@@ -2171,6 +2327,7 @@ function showMainMenuScreen() {
   if (menuEl) menuEl.classList.remove('hidden');
   if (appEl) appEl.classList.add('app-hidden');
   document.body.classList.add('main-menu-active');
+  showMainMenuRoot();
   updateContinueButtonUI();
   hydrateSaveFromIndexedDBAsync();
   window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
@@ -2559,20 +2716,60 @@ function initMainMenuAndModals() {
   if (btnContinue) {
     btnContinue.addEventListener('click', () => {
       if (btnContinue.disabled) return;
-      openSaveSlotsModal('continue');
+      showMainMenuSubpanel('continue');
     });
   }
 
   const btnNewCareer = document.getElementById('btn-menu-new-career');
   if (btnNewCareer) {
     btnNewCareer.addEventListener('click', () => {
-      openSaveSlotsModal('new');
+      showMainMenuSubpanel('new');
     });
   }
 
   const btnRecords = document.getElementById('btn-menu-records');
   if (btnRecords) {
-    btnRecords.addEventListener('click', openRecordsModal);
+    btnRecords.addEventListener('click', () => {
+      showMainMenuSubpanel('records');
+    });
+  }
+
+  const btnMenuBack = document.getElementById('btn-menu-sub-back');
+  if (btnMenuBack) {
+    btnMenuBack.addEventListener('click', showMainMenuRoot);
+  }
+
+  const subpanelBody = document.getElementById('main-menu-subpanel-body');
+  if (subpanelBody && !subpanelBody._boundInlineSlotHandlers) {
+    subpanelBody._boundInlineSlotHandlers = true;
+    subpanelBody.addEventListener('click', async (e) => {
+      const loadBtn = e.target.closest('[data-slot-load]');
+      if (loadBtn) {
+        const sid = normalizeSaveSlotId(loadBtn.dataset.slotLoad);
+        if (typeof stopAdvancingCalendar === 'function') stopAdvancingCalendar();
+        if (typeof clearDeferredDaySlideModals === 'function') clearDeferredDaySlideModals();
+        if (typeof gmModalQueue !== 'undefined' && Array.isArray(gmModalQueue)) gmModalQueue.length = 0;
+        if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.unmount === 'function') Stadium3DViewer.unmount();
+        if (loadGameFromStorage(sid)) {
+          if (typeof hideMainMenuScreen === 'function') hideMainMenuScreen();
+          if (typeof switchTab === 'function') switchTab(gameState.activeTab || 'office');
+          if (typeof renderAll === 'function') renderAll();
+          updateContinueButtonUI();
+        }
+        return;
+      }
+      const newBtn = e.target.closest('[data-slot-new]');
+      if (newBtn) {
+        const sid = normalizeSaveSlotId(newBtn.dataset.slotNew);
+        const existing = getSavedGameSummary(sid);
+        if (existing) {
+          const ok = await showAppConfirm(`スロット${sid}（${existing.clubName}）を上書きして新しく始めますか？`, { okText: '上書きする', danger: true });
+          if (!ok) return;
+        }
+        window._pendingNewCareerSlot = sid;
+        if (typeof openIntroModal === 'function') openIntroModal(true);
+      }
+    });
   }
 
   const btnSettings = document.getElementById('btn-menu-settings');
