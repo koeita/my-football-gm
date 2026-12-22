@@ -665,6 +665,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
         competitions: gameState.competitions,
         currentDayIndex: gameState.currentDayIndex,
         dailyLogs: gameState.dailyLogs,
+    clubJournal: Array.isArray(gameState.clubJournal) ? gameState.clubJournal : [],
         lastWeekResults: gameState.lastWeekResults,
         lastMatchTicker: gameState.lastMatchTicker,
         matchHistory: gameState.matchHistory || [],
@@ -736,6 +737,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
         selectedEuroScheduleRound: (gameState.selectedEuroScheduleRound && typeof gameState.selectedEuroScheduleRound === 'object') ? gameState.selectedEuroScheduleRound : {},
         _plannedCupSlots: Array.isArray(gameState._plannedCupSlots) ? gameState._plannedCupSlots : null,
         totalPlayerMatchesPlayed: Number(gameState.totalPlayerMatchesPlayed || 0),
+    totalPlayerWins: Number(gameState.totalPlayerWins || 0),
         lastConsultationMatchCount: Number(gameState.lastConsultationMatchCount || 0),
         consultationSeq: Number(gameState.consultationSeq || 0),
         seasonAwardsHistory: Array.isArray(gameState.seasonAwardsHistory) ? gameState.seasonAwardsHistory.slice(0, 20) : [],
@@ -1394,6 +1396,7 @@ function resetGameStateForLoad() {
     isAdvancingCalendar: false,
     calendarAdvanceTimer: null,
     dailyLogs: [],
+    clubJournal: [],
     lastWeekResults: [],
     lastMatchTicker: null,
     transferMarket: [],
@@ -1470,6 +1473,7 @@ function resetGameStateForLoad() {
     gmLineupProposalMatchCount: 0,
     trackedLineupProposals: [],
     totalPlayerMatchesPlayed: 0,
+    totalPlayerWins: 0,
     lastConsultationMatchCount: 0,
     consultationSeq: 0,
     recentConsultedPlayerIds: [],
@@ -1917,6 +1921,7 @@ function loadGameFromStorage(targetSlot = null) {
       if (!Array.isArray(gameState.clubHallOfFame.seasonTimeline)) gameState.clubHallOfFame.seasonTimeline = [];
       if (typeof gameState.clubHallOfFame.seasonTopTransfer === 'undefined') gameState.clubHallOfFame.seasonTopTransfer = null;
     }
+    if (!Array.isArray(gameState.clubJournal)) gameState.clubJournal = [];
     if (!gameState.pressConferenceState || typeof gameState.pressConferenceState !== 'object') {
       gameState.pressConferenceState = { lastDayIdx: -99, triggeredKeys: {}, streakWin: 0, streakLoss: 0 };
     } else {
@@ -1929,6 +1934,7 @@ function loadGameFromStorage(targetSlot = null) {
     if (!Array.isArray(gameState.pendingGmJobOffers)) gameState.pendingGmJobOffers = [];
     if (!Array.isArray(gameState.pendingRetirementConsultations)) gameState.pendingRetirementConsultations = [];
     if (typeof gameState.totalPlayerMatchesPlayed !== 'number') gameState.totalPlayerMatchesPlayed = 0;
+    if (typeof gameState.totalPlayerWins !== 'number') gameState.totalPlayerWins = 0;
     if (typeof gameState.lastConsultationMatchCount !== 'number') gameState.lastConsultationMatchCount = 0;
     if (typeof gameState.consultationSeq !== 'number') gameState.consultationSeq = 0;
     if (typeof syncAllSubtabsDOM === 'function') {
@@ -1959,7 +1965,14 @@ function updateContinueButtonUI() {
   if (summary) {
     btnContinue.disabled = false;
     btnContinue.classList.remove('is-disabled');
-    metaEl.textContent = summary.summaryText;
+    const seasonText = typeof formatSeasonSlash === 'function'
+      ? formatSeasonSlash(summary.season || 1)
+      : `${2025 + (summary.season || 1)}/${String((2026 + (summary.season || 1)) % 100).padStart(2, '0')}`;
+    const embHtml = (summary.clubObj && typeof getClubEmblemSvg === 'function')
+      ? getClubEmblemSvg(summary.clubObj, 18, 'menu-continue-emblem')
+      : '';
+    const escFn = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    metaEl.innerHTML = `${embHtml}<span class="menu-continue-club">${escFn(summary.clubName)}</span><span class="menu-continue-detail">${escFn(seasonText)} ${escFn(summary.weekLabel || '')}</span>`;
   } else {
     btnContinue.disabled = true;
     btnContinue.classList.add('is-disabled');
@@ -2290,84 +2303,37 @@ function openRecordsModal() {
   }
   allPlayers.sort((a, b) => b.goals - a.goals);
 
+  const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const scorersList = (rec.topScorersHistory && rec.topScorersHistory.length > 0)
-    ? rec.topScorersHistory.map(s => `<div class="records-scorer-item mono"><span>Season ${s.season}: ${s.name} (${s.clubName})</span><strong class="accent-gold">${s.goals} GOAL</strong></div>`).join('')
-    : (allPlayers.length > 0
-      ? allPlayers.slice(0, 3).map((s, i) => `<div class="records-scorer-item mono"><span>#${i + 1} ${s.name} (${s.clubName})</span><strong class="accent-gold">${s.goals} GOAL</strong></div>`).join('')
-      : '<div class="records-empty mono">シーズン進行後に得点王記録が刻まれます</div>');
-
-  const hofState = (st && st.clubHallOfFame && st.clubHallOfFame.players)
-    ? st.clubHallOfFame
-    : ((typeof gameState !== 'undefined' && gameState.clubHallOfFame && gameState.clubHallOfFame.players) ? gameState.clubHallOfFame : null);
-  const snap = extractHallOfFameSnapshot(hofState, activeClub ? activeClub.name : '') || rec.clubRecordsSnapshot;
-  const hofRowsHtml = snap && (snap.topApps || snap.topGoals || snap.topAssists)
-    ? [
-        snap.topGoals ? `<div class="records-scorer-item mono"><span>通算最多得点: ${snap.topGoals.pos} ${snap.topGoals.name}</span><strong class="accent-green">${snap.topGoals.val} G</strong></div>` : '',
-        snap.topAssists ? `<div class="records-scorer-item mono"><span>通算最多アシスト: ${snap.topAssists.pos} ${snap.topAssists.name}</span><strong class="text-cyan">${snap.topAssists.val} A</strong></div>` : '',
-        snap.topApps ? `<div class="records-scorer-item mono"><span>通算最多出場: ${snap.topApps.pos} ${snap.topApps.name}</span><strong>${snap.topApps.val} 試合</strong></div>` : '',
-        snap.singleSeasonGoals ? `<div class="records-scorer-item mono"><span>単年最多得点 (${snap.singleSeasonGoals.seasonYear}): ${snap.singleSeasonGoals.name}</span><strong class="accent-gold">${snap.singleSeasonGoals.val} G</strong></div>` : ''
-      ].filter(Boolean).join('')
-    : '<div class="records-empty mono">試合やシーズンを重ねるとクラブ殿堂記録が刻まれます</div>';
-
-  const savedAwards = (st && Array.isArray(st.seasonAwardsHistory) && st.seasonAwardsHistory.length > 0)
-    ? st.seasonAwardsHistory.slice(0, 5).map(a => ({
-        season: a.season,
-        seasonYear: a.seasonYear,
-        mvp: a.mvp ? `${a.mvp.name} (${a.mvp.clubName})` : '-',
-        topScorer: a.topScorer ? `${a.topScorer.name} (${a.topScorer.goals}G)` : '-',
-        clubMvp: a.clubMvp ? `${a.clubMvp.name}` : '-'
-      }))
-    : (Array.isArray(rec.awardsHistory) ? rec.awardsHistory.slice(0, 5) : []);
-  const awardsRowsHtml = savedAwards.length > 0
-    ? savedAwards.map(a => `<div class="records-scorer-item mono"><span>S${a.season} (${a.seasonYear}) MVP: ${a.mvp}</span><strong class="accent-gold">クラブMVP: ${a.clubMvp}</strong></div>`).join('')
-    : '<div class="records-empty mono">シーズン終了後に歴代年間アワードが刻まれます</div>';
-
-  const timelineList = hofState && Array.isArray(hofState.seasonTimeline) ? [...hofState.seasonTimeline].reverse() : [];
-  const timelineHtml = timelineList.length > 0
-    ? timelineList.slice(0, 12).map(t => {
-        const titleText = Array.isArray(t.titles) && t.titles.length > 0 ? ` / ${t.titles.join('・')}` : '';
-        const fundsText = typeof t.funds === 'number' ? ` / 資産 ${formatMoney(t.funds)}` : '';
-        return `<div class="records-scorer-item mono"><span>S${t.season} (${t.yearStr || ''}) ${t.clubName || ''}　${t.division || 'ENG-D1'} ${t.rank}位${titleText}${fundsText}</span><strong class="${t.achieved ? 'accent-green' : 'accent-gold'}">${t.pts || 0}pt (${t.outcomeLabel || (t.achieved ? '目標達成' : '終了')})</strong></div>`;
+    ? rec.topScorersHistory.map(s => {
+        const sy = typeof formatSeasonSlash === 'function'
+          ? formatSeasonSlash(s.season || 1)
+          : `${2025 + (s.season || 1)}/${String((2026 + (s.season || 1)) % 100).padStart(2, '0')}`;
+        return `<div class="records-scorer-item mono"><span>${escHtml(sy)} ${escHtml(s.name)} (${escHtml(s.clubName)})</span><strong class="accent-gold">${s.goals}G</strong></div>`;
       }).join('')
-    : '<div class="records-empty mono">シーズン終了ごとにキャリア・クラブ年表が刻まれます</div>';
+    : '<div class="records-empty mono">シーズン終了ごとに歴代得点王が記録されます</div>';
 
   bodyEl.innerHTML = `
     <div class="records-grid">
       <div class="records-stat-box">
-        <span class="records-stat-label">通算リーグ優勝回数</span>
-        <strong class="records-stat-val mono">${rec.titlesWon || 0} 回</strong>
+        <span class="records-stat-label">通算リーグ優勝</span>
+        <strong class="records-stat-val mono">${rec.titlesWon || 0}回</strong>
       </div>
       <div class="records-stat-box">
         <span class="records-stat-label">最高到達順位</span>
-        <strong class="records-stat-val mono">${rec.bestRank ? `${rec.bestRank} 位` : '-'}</strong>
+        <strong class="records-stat-val mono">${rec.bestRank ? `${rec.bestRank}位` : '-'}</strong>
       </div>
       <div class="records-stat-box">
-        <span class="records-stat-label">通算完走シーズン</span>
-        <strong class="records-stat-val mono">${rec.seasonsCompleted || 0} シーズン</strong>
+        <span class="records-stat-label">完走シーズン</span>
+        <strong class="records-stat-val mono">${rec.seasonsCompleted || 0}季</strong>
       </div>
       <div class="records-stat-box">
-        <span class="records-stat-label">最高クラブ資金記録</span>
-        <strong class="records-stat-val mono">${formatMoney(rec.maxFunds || (activeClub ? activeClub.funds : 98000))}</strong>
+        <span class="records-stat-label">最高クラブ資金</span>
+        <strong class="records-stat-val mono">${rec.maxFunds ? formatMoney(rec.maxFunds) : '-'}</strong>
       </div>
     </div>
     <div class="records-section">
-      <h4 class="records-section-title">現在の担当クラブ成績（${activeClub ? activeClub.name : 'ウエストロンドン B'}）</h4>
-      <div class="records-current-line mono">${currentStats}</div>
-    </div>
-    <div class="records-section">
-      <h4 class="records-section-title">クラブ・GMキャリア年表</h4>
-      <div class="records-scorers-list">${timelineHtml}</div>
-    </div>
-    <div class="records-section">
-      <h4 class="records-section-title">クラブ歴代通算・単年記録</h4>
-      <div class="records-scorers-list">${hofRowsHtml}</div>
-    </div>
-    <div class="records-section">
-      <h4 class="records-section-title">歴代年間アワード受賞記録</h4>
-      <div class="records-scorers-list">${awardsRowsHtml}</div>
-    </div>
-    <div class="records-section">
-      <h4 class="records-section-title">歴代・シーズン得点王記録</h4>
+      <h4 class="records-section-title">歴代得点王</h4>
       <div class="records-scorers-list">${scorersList}</div>
     </div>
   `;

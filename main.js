@@ -270,6 +270,7 @@ const gameState = {
   gmLineupProposalMatchCount: 0,
   trackedLineupProposals: [],
   totalPlayerMatchesPlayed: 0,
+  totalPlayerWins: 0,
   lastConsultationMatchCount: 0,
   consultationSeq: 0,
   recentConsultedPlayerIds: [],
@@ -912,6 +913,168 @@ function hasRemainingCupMatches() {
   return gameState.calendar.some((d, idx) => idx >= curIdx && d && d.isCupMatchDay && !d.played);
 }
 
+function ensureClubJournal() {
+  if (!Array.isArray(gameState.clubJournal)) {
+    gameState.clubJournal = [];
+  }
+  return gameState.clubJournal;
+}
+
+function getJournalDateString() {
+  const day = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
+  if (day && day.year && day.month && day.day) {
+    return `${day.year}/${String(day.month).padStart(2, '0')}/${String(day.day).padStart(2, '0')}`;
+  }
+  return '';
+}
+
+function _normalizeJournalText(raw) {
+  let s = String(raw || '').trim();
+  // メタ表記（角括弧タグ・システム記号）を除去
+  s = s.replace(/\[[^\]]*\]/g, '').replace(/【([^】]+)】/g, '$1 ');
+  // 敬語・丁寧表現を簡潔なメモ調へ変換（文中の句点「。」は保持する）
+  s = s
+    .replace(/いたしました(。?)/g, 'した$1')
+    .replace(/致しました(。?)/g, 'した$1')
+    .replace(/しました(。?)/g, 'した$1')
+    .replace(/されました(。?)/g, 'された$1')
+    .replace(/されます(。?)/g, 'される$1')
+    .replace(/いたします(。?)/g, 'する$1')
+    .replace(/します(。?)/g, 'する$1')
+    .replace(/なりました(。?)/g, 'なった$1')
+    .replace(/ありました(。?)/g, 'あった$1')
+    .replace(/ございます(。?)/g, '$1')
+    .replace(/おります(。?)/g, 'いる$1')
+    .replace(/ください(。?)/g, '$1')
+    .replace(/くださいませ(。?)/g, '$1')
+    .replace(/です(。?)/g, '$1')
+    .replace(/ます(。?)/g, '$1')
+    .replace(/！+/g, '')
+    .replace(/。。+/g, '。')
+    .replace(/\s+/g, ' ')
+    .replace(/^[。、\s]+/, '')
+    .replace(/。$/g, '')
+    .trim();
+  return s;
+}
+
+function addJournalEntry(entry = {}) {
+  const journal = ensureClubJournal();
+  const title = _normalizeJournalText(entry.title || '');
+  if (!title) return null;
+  const dateStr = String(entry.date || getJournalDateString());
+  const category = ['match', 'transfer', 'club', 'memo'].includes(entry.category) ? entry.category : 'club';
+  const detail = _normalizeJournalText(entry.detail || '');
+  const season = Number(entry.season || gameState.season || 1);
+  const seasonYear = String(entry.seasonYear || (typeof formatSeasonSlash === 'function' ? formatSeasonSlash(season) : `S${season}`));
+  const isPinned = Boolean(entry.isPinned);
+
+  // 同一キーでの上書き更新（巻末まとめ等）
+  if (entry.uniqueKey) {
+    const existIdx = journal.findIndex(item => item && item.uniqueKey === entry.uniqueKey);
+    if (existIdx !== -1) {
+      journal[existIdx] = {
+        ...journal[existIdx],
+        season,
+        seasonYear,
+        date: dateStr,
+        category,
+        title,
+        detail,
+        isPinned
+      };
+      return journal[existIdx];
+    }
+  } else {
+    // 直近3件と完全一致する重複記録をスキップ
+    const dup = journal.slice(0, 3).some(item => item && item.date === dateStr && item.category === category && item.title === title);
+    if (dup) return null;
+  }
+
+  const rec = {
+    id: `j_${Date.now()}_${Math.floor(Math.random() * 100000)}`,
+    season,
+    seasonYear,
+    date: dateStr,
+    category,
+    title,
+    detail,
+    isPinned,
+    uniqueKey: entry.uniqueKey || null
+  };
+  journal.unshift(rec);
+
+  // セーブ容量保護：非ピン項目は上限120件まで保持
+  let unpinnedCount = 0;
+  for (let i = 0; i < journal.length; i++) {
+    if (journal[i] && !journal[i].isPinned) {
+      unpinnedCount++;
+      if (unpinnedCount > 120) {
+        journal.splice(i, 1);
+        i--;
+      }
+    }
+  }
+  return rec;
+}
+
+function removeJournalEntry(entryId) {
+  const journal = ensureClubJournal();
+  const idx = journal.findIndex(item => item && item.id === entryId);
+  if (idx !== -1) {
+    journal.splice(idx, 1);
+    return true;
+  }
+  return false;
+}
+
+function _classifyDailyLogForJournal(rawMsg) {
+  const text = String(rawMsg || '').trim();
+  const m = text.match(/^【([^】]+)】\s*(.*)$/);
+  if (!m) return null;
+  const tag = m[1].trim();
+  const body = (m[2] || '').trim();
+  if (!body) return null;
+
+  const transferTags = [
+    '新戦力加入', 'レンタル加入', '無所属獲得', '事前合意締結完了', '事前合意新戦力合流',
+    '個人合意・移籍成立', '個人合意・レンタル成立', '移籍成立・増額逆提案',
+    'U-21アカデミー昇格', '契約満了・退団', 'フリー退団', '自由契約・退団',
+    '事前合意流出', 'ユース移籍', 'ユース放出', '売却方針決定'
+  ];
+  const matchTags = [
+    '偉業達成', '月間MVP受賞', '注目カード前夜'
+  ];
+  const clubTags = [
+    '新天地就任', '海外挑戦・新天地就任', '監督退任', '双方合意退任', '監督契約満了',
+    '指導陣交代', '指導陣招聘', '指導陣解任', '監督人事', 'コーチ勇退', 'コーチ契約更新',
+    'スポンサー契約締結', 'スポンサー更改', '興行計画確定', 'スタジアム設備拡張',
+    '商業設備改修', 'クラブデザイン', '永久欠番認定', '殿堂引退セレモニー', 'PSR違反処分',
+    '緊急会談・和解', '秘書交代'
+  ];
+
+  let category = null;
+  let isPinned = false;
+  if (transferTags.some(t => tag.includes(t))) {
+    category = 'transfer';
+    isPinned = /事前合意|増額逆提案/.test(tag);
+  } else if (matchTags.some(t => tag.includes(t)) || /勝利$|敗戦$|表彰$/.test(tag)) {
+    category = 'match';
+    isPinned = /表彰$|偉業達成/.test(tag);
+  } else if (clubTags.some(t => tag.includes(t))) {
+    category = 'club';
+    isPinned = /新天地就任|監督退任|双方合意退任|指導陣交代|指導陣解任|興行計画確定|永久欠番認定|殿堂引退セレモニー|PSR違反処分/.test(tag);
+  }
+  if (!category) return null;
+
+  let cleanBody = _normalizeJournalText(body);
+  const sentences = cleanBody.split('。').map(x => x.trim()).filter(Boolean);
+  if (sentences.length >= 2 && sentences[0].length >= 12) {
+    cleanBody = sentences[0];
+  }
+  return { category, title: _normalizeJournalText(tag), detail: cleanBody, isPinned };
+}
+
 /**
  * 日々の進行ミニログを追加（直近5件を保持）
  */
@@ -921,6 +1084,10 @@ function addDailyLog(message) {
   gameState.dailyLogs.unshift({ date: datePrefix, message });
   if (gameState.dailyLogs.length > 5) {
     gameState.dailyLogs.pop();
+  }
+  const jInfo = _classifyDailyLogForJournal(message);
+  if (jInfo) {
+    addJournalEntry(jInfo);
   }
 }
 
@@ -25842,6 +26009,16 @@ function confirmIntroAndStartGame() {
     } else {
       gameState.pendingSponsorSlots = ['chest', 'sleeve', 'training', 'stadium', 'partners'];
     }
+    if (typeof addJournalEntry === 'function') {
+      const divCode = typeof getPlayerDivisionCode === 'function' ? getPlayerDivisionCode() : '';
+      addJournalEntry({
+        uniqueKey: `gm_appointment_${playerClub.id}_${gameState.season || 1}`,
+        category: 'club',
+        title: 'GM就任',
+        detail: `${playerClub.name}のGMに${gameState.gmName}が就任`,
+        isPinned: true
+      });
+    }
   }
   renderAll();
   if (typeof saveGameToStorage === 'function') {
@@ -26166,6 +26343,7 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
   gameState.pendingInitialStaffSetup = false;
   window._preseasonStaffCandidatesCache = null;
   gameState.totalPlayerMatchesPlayed = 0;
+  gameState.totalPlayerWins = 0;
   gameState.lastConsultationMatchCount = 0;
   gameState.consultationSeq = 0;
   gameState.seasonAwardsHistory = [];
@@ -26174,6 +26352,7 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
   gameState.clubHallOfFame = { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, titleRaceNewsSeason: null, seasonTimeline: [], seasonTopTransfer: null };
   gameState.pressConferenceState = { lastDayIdx: -99, triggeredKeys: {}, streakWin: 0, streakLoss: 0, queuedScenario: null };
   gameState.rivalryRecord = {};
+  gameState.clubJournal = [];
   gameState.pendingGmJobOffers = [];
   gameState.recordsSubtab = 'hall';
   gameState.hallOfFameSortKey = 'goals';
@@ -30451,6 +30630,22 @@ function openInitialStaffSetupModal(club, options = {}) {
         playerClub.tactic = selectedMgr.preferredTactic;
         playerClub.coaches = selCoaches;
         gameState.pendingInitialStaffSetup = false;
+        if (typeof addJournalEntry === 'function') {
+          const coachNames = [
+            ...(Array.isArray(selCoaches.attacking) ? selCoaches.attacking : []),
+            ...(Array.isArray(selCoaches.defending) ? selCoaches.defending : []),
+            selCoaches.goalkeeping,
+            selCoaches.fitness
+          ].filter(Boolean).map(c => c.name).filter(Boolean);
+          const coachPart = coachNames.length > 0 ? `、コーチは${coachNames.join('・')}` : '';
+          addJournalEntry({
+            uniqueKey: `initial_staff_${playerClub.id}_${gameState.season || 1}`,
+            category: 'club',
+            title: '監督・コーチ選任',
+            detail: `監督に${selectedMgr.name}（${selectedMgr.preferredFormation}）を選任${coachPart}`,
+            isPinned: true
+          });
+        }
         if (typeof ensureClubBudgetFields === 'function') {
           ensureClubBudgetFields(playerClub);
           const curWeekly = typeof getClubWeeklyPayroll === 'function' ? getClubWeeklyPayroll(playerClub) : 0;
@@ -36470,6 +36665,37 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
   }
 
   gameState.totalPlayerMatchesPlayed = (gameState.totalPlayerMatchesPlayed || 0) + 1;
+  if (userWon) {
+    gameState.totalPlayerWins = (gameState.totalPlayerWins || 0) + 1;
+  }
+  if (typeof addJournalEntry === 'function') {
+    const oppForJournal = isHome ? matchData.awayClub : matchData.homeClub;
+    const oppNameJ = oppForJournal ? oppForJournal.name : '相手クラブ';
+    const compNameJ = matchData.compTitle || (matchData.week ? `第${matchData.week}節` : '公式戦');
+    const scoreJ = `${myScore}-${oppScore}`;
+    const totalM = gameState.totalPlayerMatchesPlayed;
+    const totalW = gameState.totalPlayerWins || 0;
+    const isMatchMilestone = totalM === 1 || (totalM >= 50 && totalM % 50 === 0);
+    const isWinMilestone = userWon && (totalW === 1 || totalW === 10 || totalW === 25 || (totalW >= 50 && totalW % 50 === 0));
+    if (isMatchMilestone) {
+      addJournalEntry({
+        uniqueKey: `gm_match_milestone_${totalM}`,
+        category: 'match',
+        title: totalM === 1 ? '初陣' : `通算${totalM}試合目`,
+        detail: `${compNameJ} ${oppNameJ}戦（${scoreJ}）`,
+        isPinned: true
+      });
+    }
+    if (isWinMilestone) {
+      addJournalEntry({
+        uniqueKey: `gm_win_milestone_${totalW}`,
+        category: 'match',
+        title: totalW === 1 ? '初勝利' : `通算${totalW}勝目`,
+        detail: `${compNameJ} ${oppNameJ}に${scoreJ}で勝利`,
+        isPinned: true
+      });
+    }
+  }
 
   const oppClub = isHome ? matchData.awayClub : matchData.homeClub;
   if (!isFastForwardingSeason && typeof emitPostMatchTeamAndPlayerNews === 'function') {
@@ -40398,6 +40624,20 @@ function recordClubSeasonTimelineEntry(playerClub, activeStandings, playerRank, 
     hof.seasonTimeline.push(entry);
   }
   hof.seasonTimeline.sort((a, b) => (a.season || 0) - (b.season || 0));
+  if (typeof addJournalEntry === 'function') {
+    const tList = Array.isArray(entry.titles) && entry.titles.length > 0 ? ` 獲得：${entry.titles.join('、')}` : '';
+    const mvpPart = entry.mvpName ? ` チームMVP：${entry.mvpName}` : '';
+    const moneyPart = typeof formatMoney === 'function' ? ` 資金：${formatMoney(entry.funds)}` : '';
+    addJournalEntry({
+      uniqueKey: `season_summary_${sNum}`,
+      season: sNum,
+      seasonYear: entry.yearStr || (typeof formatSeasonSlash === 'function' ? formatSeasonSlash(sNum) : ''),
+      category: 'club',
+      title: `${entry.yearStr || ''} 巻末`,
+      detail: `${entry.division} ${entry.rank}位（${entry.won}勝${entry.drawn}分${entry.lost}敗 勝点${entry.pts}）${tList}${mvpPart}${moneyPart}`,
+      isPinned: true
+    });
+  }
   return entry;
 }
 
@@ -41980,6 +42220,149 @@ function renderClubRecordsView() {
       </div>
       ${rivalryHtml}
     `;
+  } else if (subtab === 'journal') {
+    const journal = ensureClubJournal();
+    // 古い方を1ページ目（時系列昇順）に並べる
+    const ordered = [...journal].filter(Boolean).reverse();
+
+    const formatJournalDetailForPage = (raw) => {
+      const text = String(raw || '').trim();
+      if (!text) return '';
+      const parts = text.split('。').map(x => x.trim()).filter(Boolean);
+      if (parts.length >= 2 && parts[0].length >= 12) return parts[0];
+      return text;
+    };
+
+    const buildSingleEntryHtml = (item, prevSeason) => {
+      const sy = item.seasonYear || '';
+      const seasonDivider = (sy && sy !== prevSeason)
+        ? `<div class="journal-season-divider mono">${escapeCommHtml(sy)}</div>`
+        : '';
+      const isSummary = Boolean(item.uniqueKey && item.uniqueKey.startsWith('season_summary_'));
+      const displayDetail = formatJournalDetailForPage(item.detail);
+      return {
+        season: sy || prevSeason,
+        html: `
+          ${seasonDivider}
+          <div class="journal-entry ${isSummary ? 'is-summary' : ''}">
+            <div class="journal-entry-date mono">${escapeCommHtml(item.date || '')}</div>
+            <div class="journal-entry-body">
+              <div class="journal-entry-title">${escapeCommHtml(item.title || '')}</div>
+              ${displayDetail ? `<div class="journal-entry-detail">${escapeCommHtml(displayDetail)}</div>` : ''}
+            </div>
+          </div>
+        `
+      };
+    };
+
+    // 実際の描画高さをブラウザ上で計測して、余白を最小限にしつつ見切れゼロでページ分割
+    const isNarrowView = typeof window !== 'undefined' && window.innerWidth <= 480;
+    const measureStageWidth = (() => {
+      const existing = panelEl.querySelector('.journal-page-stage');
+      if (existing && existing.clientWidth > 100) return existing.clientWidth;
+      const vpW = (typeof window !== 'undefined' && window.innerWidth) || 375;
+      return Math.max(200, vpW - (isNarrowView ? 70 : 96));
+    })();
+    const measureStageHeight = (() => {
+      const existing = panelEl.querySelector('.journal-page-stage');
+      if (existing && existing.clientHeight > 120) return existing.clientHeight;
+      return isNarrowView ? 386 : 400;
+    })();
+
+    const pages = [];
+    if (ordered.length > 0 && typeof document !== 'undefined' && document.body) {
+      const probe = document.createElement('div');
+      probe.className = 'journal-page-current';
+      probe.style.position = 'fixed';
+      probe.style.top = '-9999px';
+      probe.style.left = '-9999px';
+      probe.style.width = `${measureStageWidth}px`;
+      probe.style.height = 'auto';
+      probe.style.margin = '0';
+      probe.style.padding = '0';
+      probe.style.boxSizing = 'border-box';
+      probe.style.visibility = 'hidden';
+      probe.style.pointerEvents = 'none';
+      probe.style.overflow = 'visible';
+      probe.style.fontFamily = "'Noto Serif JP', 'Hiragino Mincho ProN', 'Yu Mincho', serif";
+      document.body.appendChild(probe);
+
+      let curBucket = [];
+      let prevSy = '';
+      const maxH = Math.max(120, measureStageHeight);
+      for (const item of ordered) {
+        const sy = item.seasonYear || '';
+        const res = buildSingleEntryHtml(item, curBucket.length === 0 ? sy : prevSy);
+        const prevHtml = probe.innerHTML;
+        probe.innerHTML = prevHtml + res.html;
+        if (curBucket.length > 0 && probe.getBoundingClientRect().height > maxH) {
+          pages.push(curBucket);
+          curBucket = [item];
+          prevSy = sy;
+          const freshRes = buildSingleEntryHtml(item, sy);
+          probe.innerHTML = freshRes.html;
+        } else {
+          curBucket.push(item);
+          prevSy = res.season;
+        }
+      }
+      if (curBucket.length > 0) pages.push(curBucket);
+      document.body.removeChild(probe);
+    }
+    if (pages.length === 0) pages.push([]);
+
+    const totalPages = pages.length;
+    let curPage = Number(gameState.journalPage || 0);
+    if (curPage < 0) curPage = 0;
+    if (curPage >= totalPages) curPage = totalPages - 1;
+    gameState.journalPage = curPage;
+    const pageItems = pages[curPage];
+    const pageSeason = (pageItems[0] && pageItems[0].seasonYear) || formatSeasonSlash(gameState.season || 1);
+
+    const turnDir = gameState._journalTurnDir || '';
+    const prevPageHtml = gameState._journalPrevPageHtml || '';
+    gameState._journalTurnDir = '';
+    gameState._journalPrevPageHtml = '';
+
+    const buildJournalPageInner = (items, headSeason) => {
+      if (!items || items.length === 0) {
+        return '<div class="comm-empty-msg">試合・移籍・経営の節目が日付順に記される。</div>';
+      }
+      let prevSy = headSeason;
+      return items.map(item => {
+        const res = buildSingleEntryHtml(item, prevSy);
+        prevSy = res.season;
+        return res.html;
+      }).join('');
+    };
+
+    const currentInnerHtml = buildJournalPageInner(pageItems, pageSeason);
+    const turnOverlayHtml = (turnDir && prevPageHtml)
+      ? `<div class="journal-turn-sheet ${turnDir === 'next' ? 'is-turn-next' : 'is-turn-prev'}" aria-hidden="true">${prevPageHtml}</div>`
+      : '';
+    const underRevealCls = turnDir ? (turnDir === 'next' ? 'is-reveal-next' : 'is-reveal-prev') : '';
+
+    const pagerHtml = `
+      <div class="journal-pager">
+        <button type="button" class="journal-pager-btn mono" data-journal-page-nav="prev" aria-label="前のページ" ${curPage <= 0 ? 'disabled' : ''}>&lt;</button>
+        <span class="journal-pager-num mono">${curPage + 1} / ${totalPages}</span>
+        <button type="button" class="journal-pager-btn mono" data-journal-page-nav="next" aria-label="次のページ" ${curPage >= totalPages - 1 ? 'disabled' : ''}>&gt;</button>
+      </div>
+    `;
+
+    contentHtml = `
+      <div class="journal-paper">
+        <div class="journal-paper-head">
+          <span class="journal-paper-title">${playerClub ? escapeCommHtml(playerClub.name) : ''} 経営日誌</span>
+          <span class="journal-paper-season mono">${escapeCommHtml(pageSeason)}</span>
+        </div>
+        <div class="journal-page-stage">
+          <div class="journal-page-current ${underRevealCls}" id="journal-page-current">${currentInnerHtml}</div>
+          ${turnOverlayHtml}
+        </div>
+        ${pagerHtml}
+      </div>
+    `;
   } else {
     if (monthlyAwardsList.length === 0) {
       contentHtml = '<div class="comm-empty-msg">月末定例会を迎えると、リーグ月間MVPの受賞履歴がここに記録されます。</div>';
@@ -42017,6 +42400,7 @@ function renderClubRecordsView() {
     <div class="panel-header ui-header-toolbar">
       <select id="records-section-select" class="ui-header-select" aria-label="記録・表彰セクション">
         <option value="hall" ${subtab === 'hall' ? 'selected' : ''}>クラブ殿堂</option>
+        <option value="journal" ${subtab === 'journal' ? 'selected' : ''}>経営日誌</option>
         <option value="timeline" ${subtab === 'timeline' ? 'selected' : ''}>年度別履歴</option>
         <option value="season-awards" ${subtab === 'season-awards' ? 'selected' : ''}>シーズン表彰</option>
         <option value="monthly-awards" ${subtab === 'monthly-awards' ? 'selected' : ''}>月間MVP</option>
@@ -42048,6 +42432,17 @@ function renderClubRecordsView() {
       const seasonBtn = e.target.closest('[data-award-season]');
       if (seasonBtn && seasonBtn.dataset.awardSeason) {
         gameState.selectedAwardSeason = Number(seasonBtn.dataset.awardSeason);
+        renderClubRecordsView();
+        return;
+      }
+      const jpBtn = e.target.closest('[data-journal-page-nav]');
+      if (jpBtn && !jpBtn.disabled) {
+        const nav = jpBtn.dataset.journalPageNav;
+        const curEl = panelEl.querySelector('#journal-page-current');
+        gameState._journalPrevPageHtml = curEl ? curEl.innerHTML : '';
+        const cur = Number(gameState.journalPage || 0);
+        gameState.journalPage = nav === 'next' ? cur + 1 : Math.max(0, cur - 1);
+        gameState._journalTurnDir = nav;
         renderClubRecordsView();
       }
     });

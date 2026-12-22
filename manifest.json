@@ -1,7 +1,7 @@
 {
-  "name": "サッカーGMシミュレーター",
-  "short_name": "サッカーGM",
-  "description": "欧州サッカークラブ経営シミュレーションゲーム",
+  "name": "サッカークラブ経営日誌",
+  "short_name": "経営日誌",
+  "description": "欧州サッカークラブ経営シミュレーション",
   "start_url": "./",
   "display": "standalone",
   "orientation": "portrait",
