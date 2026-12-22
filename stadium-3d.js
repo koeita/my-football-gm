@@ -45,6 +45,7 @@ const Stadium3DViewer = (() => {
   let activeState = null;
   let activeMountOptions = null;
   let qualityModeOverride = null; // null | 'low' | 'standard' | 'high'
+  let matchCameraModeOverride = null; // null | 'tv' | 'vip' | 'bench' | 'goal'
   let activeRendererAntialias = null;
 
   let viewMode = '3d'; // '3d' | '2d'
@@ -565,6 +566,150 @@ const Stadium3DViewer = (() => {
     if (typeof window === 'undefined') return false;
     return (window.innerWidth || 0) < 768
       || (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
+  }
+
+  function normalizeMatchCameraMode(mode) {
+    return (mode === 'vip' || mode === 'bench' || mode === 'goal') ? mode : 'tv';
+  }
+
+  function getMatchCameraMode() {
+    if (matchCameraModeOverride) return matchCameraModeOverride;
+    if (typeof appSettings !== 'undefined' && appSettings && appSettings.matchCameraMode) {
+      return normalizeMatchCameraMode(appSettings.matchCameraMode);
+    }
+    return 'tv';
+  }
+
+  function getFixedMatchCamAnchor(mode) {
+    if (!match3d || !match3d.viewAnchors) return null;
+    const va = match3d.viewAnchors;
+    const pSide = match3d.playerSide === 'away' ? 'away' : 'home';
+    const swapped = Boolean(match3d.sidesSwapped);
+    if (mode === 'vip') return va.vip;
+    if (mode === 'bench') {
+      return (pSide === 'away' ? (va.benchAway || va.benchHome) : (va.benchHome || va.benchAway));
+    }
+    if (mode === 'goal') {
+      // 自チーム側のゴール裏（エンドチェンジ時は自動反転）
+      const defendRight = (pSide === 'home') ? swapped : !swapped;
+      return defendRight ? va.goalRight : va.goalLeft;
+    }
+    return null;
+  }
+
+  function setMatchCameraMode(mode, immediate = false) {
+    const nextMode = normalizeMatchCameraMode(mode);
+    matchCameraModeOverride = nextMode;
+    userManualOrbit = false;
+    manualZoomActive = false;
+    velTheta = 0;
+    if (match3d) {
+      if (nextMode === 'tv') {
+        match3d._fixedCamReady = false;
+        if (immediate && match3d.bounds) {
+          targetTheta = 0.0;
+          camTheta = 0.0;
+          targetPhi = 0.96;
+          camPhi = 0.96;
+          targetRadius = match3d.bounds.baseRadius * 0.96;
+          camRadius = targetRadius;
+          targetLookAtX = 0;
+          camLookAtX = 0;
+          targetLookAtY = match3d.bounds.y + 0.24;
+          camLookAtY = targetLookAtY;
+          targetLookAtZ = 0;
+          camLookAtZ = 0;
+        }
+      } else {
+        const anchor = getFixedMatchCamAnchor(nextMode);
+        if (anchor && (immediate || !match3d._fixedCamReady)) {
+          match3d._fixedCamX = anchor.x;
+          match3d._fixedCamY = anchor.y;
+          match3d._fixedCamZ = anchor.z;
+          match3d._fixedCamReady = true;
+          if (immediate && match3d.bounds) {
+            targetLookAtX = 0;
+            camLookAtX = 0;
+            targetLookAtY = match3d.bounds.y + 0.28;
+            camLookAtY = targetLookAtY;
+            targetLookAtZ = 0;
+            camLookAtZ = 0;
+          }
+        }
+      }
+      if (camera && renderer && scene) {
+        updateCameraTransform();
+        renderer.render(scene, camera);
+      }
+    }
+    return nextMode;
+  }
+
+  function computeMatchViewAnchors(bounds, standBox, hasStand, dugoutBoxes, clubhouseBox, hasClubhouse) {
+    const spanX = Math.max(4.0, bounds.maxX - bounds.minX);
+    const spanZ = Math.max(3.0, bounds.maxZ - bounds.minZ);
+    const py = bounds.y;
+    const standTopY = hasStand ? Math.max(py + 2.4, standBox.max.y) : (py + spanZ * 0.45);
+    const standMaxZ = hasStand ? Math.max(bounds.maxZ + 2.4, standBox.max.z) : (bounds.maxZ + 3.8);
+    const standHeight = Math.max(2.0, standTopY - py);
+
+    // 1. VIP席（community_park で Clubhouse があればその前面寄り、他7種はメインスタンド中央上段）
+    let vip;
+    if (hasClubhouse) {
+      const cCenter = {
+        x: (clubhouseBox.min.x + clubhouseBox.max.x) * 0.5,
+        z: (clubhouseBox.min.z + clubhouseBox.max.z) * 0.5
+      };
+      const chZ = cCenter.z < 0
+        ? Math.min(bounds.minZ - 1.2, clubhouseBox.max.z + 0.45)
+        : Math.max(bounds.maxZ + 1.2, clubhouseBox.min.z - 0.45);
+      const chX = Math.max(-spanX * 0.34, Math.min(spanX * 0.34, cCenter.x));
+      const chY = Math.max(py + 2.6, Math.min(py + 5.2, clubhouseBox.max.y + 0.25));
+      vip = { x: chX, y: chY, z: chZ };
+    } else {
+      const depthZ = Math.max(2.2, Math.min(5.0, (standMaxZ - bounds.maxZ) * 0.58));
+      vip = {
+        x: 0,
+        y: Math.max(py + 3.2, Math.min(py + 5.8, py + standHeight * 0.62)),
+        z: bounds.maxZ + depthZ
+      };
+    }
+
+    // 2. ベンチ裏（全8スタジアムの Dugout 実測＋フォールバック）
+    const makeBenchFromBox = (box, fallbackX) => {
+      if (box) {
+        const cx = (box.min.x + box.max.x) * 0.5;
+        const cz = (box.min.z + box.max.z) * 0.5;
+        const isMainSide = cz >= 0;
+        const zOff = isMainSide
+          ? Math.max(bounds.maxZ + 1.15, box.max.z + 0.58)
+          : Math.min(bounds.minZ - 1.15, box.min.z - 0.58);
+        return {
+          x: cx,
+          y: Math.max(py + 1.45, Math.min(py + 2.35, box.max.y + 0.85)),
+          z: zOff
+        };
+      }
+      return {
+        x: fallbackX,
+        y: py + 1.65,
+        z: bounds.maxZ + 1.35
+      };
+    };
+    const sortedDugouts = (dugoutBoxes || []).slice().sort((a, b) => ((a.min.x + a.max.x) * 0.5) - ((b.min.x + b.max.x) * 0.5));
+    const leftDugout = sortedDugouts.length > 0 ? sortedDugouts[0] : null;
+    const rightDugout = sortedDugouts.length > 1 ? sortedDugouts[sortedDugouts.length - 1] : leftDugout;
+    const benchHome = makeBenchFromBox(leftDugout, -spanX * 0.16);
+    const benchAway = makeBenchFromBox(rightDugout, spanX * 0.16);
+
+    // 3. ゴール裏（実測ネット背面よりさらに後ろ・クロスバー上の安全視点）
+    const leftBackX = typeof bounds.leftNetBackX === 'number' ? bounds.leftNetBackX : (bounds.minX - 0.8);
+    const rightBackX = typeof bounds.rightNetBackX === 'number' ? bounds.rightNetBackX : (bounds.maxX + 0.8);
+    const goalY = Math.max(py + 2.65, Math.min(py + 3.45, py + spanZ * 0.34));
+    const goalLeft = { x: leftBackX - 1.85, y: goalY, z: 0 };
+    const goalRight = { x: rightBackX + 1.85, y: goalY, z: 0 };
+
+    return { vip, benchHome, benchAway, goalLeft, goalRight };
   }
 
   function normalizeQualityMode(mode) {
@@ -2395,15 +2540,29 @@ const Stadium3DViewer = (() => {
   function buildMatch3dLayer(THREE, root, model, opts) {
     model.updateMatrixWorld(true);
     const pitchBox = new THREE.Box3();
+    const standBox = new THREE.Box3();
+    const clubhouseBox = new THREE.Box3();
+    const dugoutBoxes = [];
     const goalNetBoxes = { left: null, right: null };
     const goalNetMeshes = { left: null, right: null };
     let hasPitch = false;
+    let hasStand = false;
+    let hasClubhouse = false;
     model.traverse((obj) => {
       if (!obj.isMesh) return;
       const n = obj.name || '';
       if (/^Pitch_Turf$/i.test(n)) {
         pitchBox.expandByObject(obj);
         hasPitch = true;
+      } else if (/^(?:Bowl_Seating|Stand_(?:Main|Back|West|East)_Step_)/i.test(n)) {
+        standBox.expandByObject(obj);
+        hasStand = true;
+      } else if (/^Clubhouse$/i.test(n)) {
+        clubhouseBox.expandByObject(obj);
+        hasClubhouse = true;
+      } else if (/^Dugout_/i.test(n)) {
+        const db = new THREE.Box3().setFromObject(obj);
+        if (!db.isEmpty()) dugoutBoxes.push(db);
       } else if (/^Goal_Net_/i.test(n)) {
         const nb = new THREE.Box3().setFromObject(obj);
         if (!nb.isEmpty()) {
@@ -2464,6 +2623,7 @@ const Stadium3DViewer = (() => {
       y: pitchY,
       baseRadius: Math.max(12.2, Math.min(16.8, spanX * 1.15))
     };
+    const viewAnchors = computeMatchViewAnchors(bounds, standBox, hasStand, dugoutBoxes, clubhouseBox, hasClubhouse);
 
     const kits = (opts && opts.kits) || {};
     const homeKit = kits.home || {};
@@ -2596,6 +2756,12 @@ const Stadium3DViewer = (() => {
       activeLabelCanvas.width = 320;
       activeLabelCanvas.height = 80;
       activeLabelTex = new THREE.CanvasTexture(activeLabelCanvas);
+      if ('encoding' in activeLabelTex && THREE.sRGBEncoding !== undefined) {
+        activeLabelTex.encoding = THREE.sRGBEncoding;
+      } else if (THREE.SRGBColorSpace) {
+        activeLabelTex.colorSpace = THREE.SRGBColorSpace;
+      }
+      activeLabelTex.userData = { isDynamicTexture: true };
       activeLabelTex.needsUpdate = true;
       const labelMat = new THREE.SpriteMaterial({
         map: activeLabelTex,
@@ -2608,6 +2774,37 @@ const Stadium3DViewer = (() => {
       activeLabelSprite.visible = false;
       activeLabelSprite.renderOrder = 18;
       group.add(activeLabelSprite);
+    }
+
+    // 味方選手用の軽量頭上ミニネームプレート（11枚共有・名前/背番号変更時のみ再描画）
+    const allyLabelEntries = [];
+    if (typeof document !== 'undefined') {
+      for (let i = 0; i < 11; i++) {
+        const ac = document.createElement('canvas');
+        ac.width = 224;
+        ac.height = 52;
+        const atex = new THREE.CanvasTexture(ac);
+        if ('encoding' in atex && THREE.sRGBEncoding !== undefined) {
+          atex.encoding = THREE.sRGBEncoding;
+        } else if (THREE.SRGBColorSpace) {
+          atex.colorSpace = THREE.SRGBColorSpace;
+        }
+        atex.userData = { isDynamicTexture: true };
+        atex.needsUpdate = true;
+        const amat = new THREE.SpriteMaterial({
+          map: atex,
+          transparent: true,
+          opacity: 0.84,
+          depthTest: false,
+          depthWrite: false
+        });
+        const asp = new THREE.Sprite(amat);
+        asp.scale.set(1.38, 0.32, 1);
+        asp.visible = false;
+        asp.renderOrder = 14;
+        group.add(asp);
+        allyLabelEntries.push({ canvas: ac, tex: atex, mat: amat, sprite: asp, lastKey: '' });
+      }
     }
 
     // 3Dサッカーボール用クラシック五角形パネルテクスチャ（軽量CanvasTexture）
@@ -2816,7 +3013,15 @@ const Stadium3DViewer = (() => {
       activeLabelSprite,
       activeLabelCanvas,
       activeLabelTex,
+      allyLabelEntries,
       lastLabelKey: '',
+      viewAnchors,
+      playerSide: (opts && opts.playerSide === 'away') ? 'away' : 'home',
+      sidesSwapped: Boolean(opts && opts.sidesSwapped),
+      _fixedCamX: viewAnchors.vip.x,
+      _fixedCamY: viewAnchors.vip.y,
+      _fixedCamZ: viewAnchors.vip.z,
+      _fixedCamReady: false,
       receivePulseMesh,
       receivePulseMat,
       receivePulseProgress: 1,
@@ -2957,6 +3162,57 @@ const Stadium3DViewer = (() => {
     match3d.activeLabelTex.needsUpdate = true;
   }
 
+  function redrawAllyMiniLabel(entry, node, teamHex) {
+    if (!entry || !entry.canvas || !entry.tex) return;
+    const numStr = node.number ? `${node.number}` : '';
+    const rawName = String(node.name || '').trim();
+    const shortName = rawName.length > 8 ? rawName.slice(0, 8) : rawName;
+    const accentHex = parseSafeColor(teamHex, '#2ecc71');
+    const key = `${numStr}|${shortName}|${accentHex}`;
+    if (entry.lastKey === key) return;
+    entry.lastKey = key;
+
+    const canvas = entry.canvas;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 24px "Barlow Condensed", "Roboto Mono", sans-serif';
+    const numW = numStr ? ctx.measureText(numStr).width : 0;
+    ctx.font = '700 22px "M PLUS Rounded 1c", "Barlow Condensed", sans-serif';
+    const nameW = shortName ? ctx.measureText(shortName).width : 0;
+
+    const padL = 16;
+    const padR = 14;
+    const gap = (numStr && shortName) ? 8 : 0;
+    const boxW = Math.min(w - 6, Math.max(88, Math.ceil(padL + numW + gap + nameW + padR)));
+    const boxX = Math.floor((w - boxW) / 2);
+    const boxY = 8;
+    const boxH = h - 16;
+
+    ctx.fillStyle = 'rgba(18, 20, 23, 0.78)';
+    ctx.fillRect(boxX, boxY, boxW, boxH);
+    ctx.fillStyle = accentHex;
+    ctx.fillRect(boxX, boxY, 5, boxH);
+
+    let cx = boxX + padL;
+    if (numStr) {
+      ctx.font = '800 24px "Barlow Condensed", "Roboto Mono", sans-serif';
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillText(numStr, cx, h / 2 + 1);
+      cx += numW + gap;
+    }
+    if (shortName) {
+      ctx.font = '700 22px "M PLUS Rounded 1c", "Barlow Condensed", sans-serif';
+      ctx.fillStyle = '#f0f3f6';
+      ctx.fillText(shortName, cx, h / 2 + 1);
+    }
+    entry.tex.needsUpdate = true;
+  }
+
   function triggerMatchGoalDioramaEffects(x, z, scoringSide) {
     if (!match3d || !window.THREE) return;
     const THREE = window.THREE;
@@ -3091,6 +3347,8 @@ const Stadium3DViewer = (() => {
     match3d.scriptActive = true;
     match3d.pkActive = false;
     match3d.pkGkNode = null;
+    if (frame.playerSide === 'home' || frame.playerSide === 'away') match3d.playerSide = frame.playerSide;
+    if (typeof frame.sidesSwapped === 'boolean') match3d.sidesSwapped = frame.sidesSwapped;
     const b = match3d.bounds;
 
     const syncScriptSide = (list, nodes, fieldHex, gkHex) => {
@@ -3357,6 +3615,8 @@ const Stadium3DViewer = (() => {
     if (activeMode !== 'match' || !match3d || !window.THREE) return false;
     match3d.scriptActive = false;
     match3d.scriptCameraMode = (payload && payload.cameraMode) || 'ambient';
+    if (payload.playerSide === 'home' || payload.playerSide === 'away') match3d.playerSide = payload.playerSide;
+    if (typeof payload.sidesSwapped === 'boolean') match3d.sidesSwapped = payload.sidesSwapped;
     match3d.pkActive = false;
     match3d.pkGkNode = null;
     match3d.ballTargetYOffset = 0.095;
@@ -4328,30 +4588,63 @@ const Stadium3DViewer = (() => {
       match3d.trailMat.opacity = match3d.trailOpacity;
     }
 
+    // 距離に応じた頭上ラベルスケール補正（TV・VIP席・ベンチ裏・ゴール裏すべてで鮮明表示）
+    const getLabelDistScale = (wx, wy, wz) => {
+      if (!camera) return 1.0;
+      const d = Math.hypot(camera.position.x - wx, camera.position.y - wy, camera.position.z - wz);
+      return Math.max(0.46, Math.min(1.42, d / 13.5));
+    };
+
     // ボール保持者の頭上背番号＋選手名プレート追従（ゴール祝福中は得点者を優先表示）
+    let activeLabeledNode = null;
     if (match3d.activeLabelSprite) {
       const celPlateNode = (isGoalCelebration && match3d._celScorerNode && match3d._celScorerNode.group && match3d._celScorerNode.group.visible)
         ? match3d._celScorerNode
         : null;
-      const plateNode = celPlateNode || activeHolderNode || (!isShotUnheld && isBallInFlight ? match3d.lastHolderNode : null);
-      if (plateNode && !match3d.pkActive && (plateNode.name || plateNode.number)) {
+      const plateNode = celPlateNode || activeHolderNode || rawActiveNode || (!isShotUnheld && isBallInFlight ? match3d.lastHolderNode : null);
+      if (plateNode && !match3d.pkActive && plateNode.group && plateNode.group.visible && (plateNode.name || plateNode.number)) {
+        activeLabeledNode = plateNode;
         const tHex = plateNode.side === 'home' ? match3d.homeKitHex : match3d.awayKitHex;
         redrawActivePlayerLabel(plateNode, tHex);
         match3d.activeLabelSprite.visible = true;
-        const isFadedPasser = !activeHolderNode && !celPlateNode;
+        const isFadedPasser = !activeHolderNode && !rawActiveNode && !celPlateNode;
         if (match3d.activeLabelSprite.material) {
-          match3d.activeLabelSprite.material.opacity = isFadedPasser ? 0.48 : 0.98;
+          match3d.activeLabelSprite.material.opacity = isFadedPasser ? 0.62 : 0.98;
         }
-        const scX = isGoalCelebration ? 1.38 : 2.10;
-        const scY = isGoalCelebration ? 0.345 : 0.525;
-        match3d.activeLabelSprite.scale.set(scX, scY, 1);
-        match3d.activeLabelSprite.position.set(
-          plateNode.curX + (plateNode._celOffX || 0),
-          plateNode.group.position.y + (isGoalCelebration ? 0.56 : 0.62),
-          plateNode.curZ + (plateNode._celOffZ || 0)
-        );
+        const px = plateNode.curX + (plateNode._celOffX || 0);
+        const py = plateNode.group.position.y + (isGoalCelebration ? 0.56 : 0.62);
+        const pz = plateNode.curZ + (plateNode._celOffZ || 0);
+        const dScale = getLabelDistScale(px, py, pz);
+        const baseW = isGoalCelebration ? 1.50 : 2.05;
+        const baseH = isGoalCelebration ? 0.375 : 0.5125;
+        match3d.activeLabelSprite.scale.set(baseW * dScale, baseH * dScale, 1);
+        match3d.activeLabelSprite.position.set(px, py, pz);
       } else {
         match3d.activeLabelSprite.visible = false;
+      }
+    }
+
+    // 味方（自チーム）の頭上ミニネームプレート表示（保持者との重複・PK中は自動回避）
+    if (Array.isArray(match3d.allyLabelEntries) && match3d.allyLabelEntries.length > 0) {
+      const pSide = match3d.playerSide === 'away' ? 'away' : 'home';
+      const allyNodes = pSide === 'away' ? match3d.awayNodes : match3d.homeNodes;
+      const allyHex = pSide === 'away' ? match3d.awayKitHex : match3d.homeKitHex;
+      const showAllies = !match3d.pkActive && !isGoalCelebration;
+      for (let i = 0; i < match3d.allyLabelEntries.length; i++) {
+        const entry = match3d.allyLabelEntries[i];
+        const nd = allyNodes && allyNodes[i];
+        if (!showAllies || !nd || !nd.group || !nd.group.visible || nd.sentOff || nd === activeLabeledNode || (!nd.name && !nd.number)) {
+          entry.sprite.visible = false;
+          continue;
+        }
+        redrawAllyMiniLabel(entry, nd, allyHex);
+        const ax = nd.curX + (nd._celOffX || 0);
+        const ay = nd.group.position.y + 0.53;
+        const az = nd.curZ + (nd._celOffZ || 0);
+        const dScale = getLabelDistScale(ax, ay, az);
+        entry.sprite.position.set(ax, ay, az);
+        entry.sprite.scale.set(1.38 * dScale, 0.32 * dScale, 1);
+        entry.sprite.visible = true;
       }
     }
 
@@ -4506,9 +4799,44 @@ const Stadium3DViewer = (() => {
       }
     }
 
-    // カメラ制御（PK戦時はペナルティエリア迫力視点、通常時はベンチ側・テレビ中継アングル）
-    // 手動操作時：ズーム倍率を尊重しつつ、逆ハーフが見にくくならないよう注視点を中央またはボールへ緩く追従させる
-    if (!isDragging && (userManualOrbit || manualZoomActive) && !match3d.pkActive) {
+    // カメラ制御（PK戦時はペナルティエリア迫力視点、固定席モード時は座席固定＋ボール追従パン、TV時は中継カメラ）
+    const activeCamMode = getMatchCameraMode();
+    const isFixedSeatCam = !match3d.pkActive && activeCamMode !== 'tv';
+    if (isFixedSeatCam) {
+      const anchor = getFixedMatchCamAnchor(activeCamMode);
+      if (anchor) {
+        if (!match3d._fixedCamReady) {
+          match3d._fixedCamX = anchor.x;
+          match3d._fixedCamY = anchor.y;
+          match3d._fixedCamZ = anchor.z;
+          match3d._fixedCamReady = true;
+        } else {
+          const posEase = Math.min(1, dt * 4.8);
+          match3d._fixedCamX += (anchor.x - match3d._fixedCamX) * posEase;
+          match3d._fixedCamY += (anchor.y - match3d._fixedCamY) * posEase;
+          match3d._fixedCamZ += (anchor.z - match3d._fixedCamZ) * posEase;
+        }
+      }
+      const celNode = (isGoalCelebration && match3d._celScorerNode && match3d._celScorerNode.group && match3d._celScorerNode.group.visible)
+        ? match3d._celScorerNode
+        : null;
+      const fxRaw = celNode ? (celNode.curX + (celNode._celOffX || 0)) : (match3d.scriptActive ? match3d.scriptFocusX : bx);
+      const fzRaw = celNode ? (celNode.curZ + (celNode._celOffZ || 0)) : (match3d.scriptActive ? match3d.scriptFocusZ : bz);
+      if (activeCamMode === 'vip') {
+        targetLookAtX = fxRaw * 0.66;
+        targetLookAtY = b.y + 0.24;
+        targetLookAtZ = fzRaw * 0.42;
+      } else if (activeCamMode === 'bench') {
+        targetLookAtX = fxRaw * 0.82;
+        targetLookAtY = b.y + 0.42;
+        targetLookAtZ = fzRaw * 0.56;
+      } else {
+        // ゴール裏：奥の相手ゴールやボール方向へ自然に首振り
+        targetLookAtX = fxRaw * 0.68;
+        targetLookAtY = b.y + 0.34;
+        targetLookAtZ = fzRaw * 0.58;
+      }
+    } else if (!isDragging && (userManualOrbit || manualZoomActive) && !match3d.pkActive) {
       const isZoomedIn = targetRadius < b.baseRadius * 0.85;
       if (isZoomedIn) {
         const fxZoom = match3d.scriptActive ? match3d.scriptFocusX : bx;
@@ -5449,6 +5777,11 @@ const Stadium3DViewer = (() => {
 
   function updateCameraTransform() {
     if (!camera) return;
+    if (activeMode === 'match' && match3d && !match3d.pkActive && getMatchCameraMode() !== 'tv' && match3d._fixedCamReady) {
+      camera.position.set(match3d._fixedCamX, match3d._fixedCamY, match3d._fixedCamZ);
+      camera.lookAt(camLookAtX, camLookAtY, camLookAtZ);
+      return;
+    }
     const x = camRadius * Math.sin(camPhi) * Math.sin(camTheta);
     const y = camRadius * Math.cos(camPhi);
     const z = camRadius * Math.sin(camPhi) * Math.cos(camTheta);
@@ -5918,12 +6251,26 @@ const Stadium3DViewer = (() => {
     manualZoomActive = false;
     velTheta = 0;
     if (activeMode === 'match' && match3d && match3d.bounds) {
-      targetTheta = 0.0;
-      targetPhi = 0.96;
-      targetLookAtX = 0;
-      targetLookAtY = match3d.bounds.y + 0.24;
-      targetLookAtZ = 0;
-      targetRadius = match3d.bounds.baseRadius * 0.96;
+      const mMode = getMatchCameraMode();
+      if (mMode !== 'tv') {
+        const anchor = getFixedMatchCamAnchor(mMode);
+        if (anchor) {
+          match3d._fixedCamX = anchor.x;
+          match3d._fixedCamY = anchor.y;
+          match3d._fixedCamZ = anchor.z;
+          match3d._fixedCamReady = true;
+        }
+        targetLookAtX = 0;
+        targetLookAtY = match3d.bounds.y + 0.28;
+        targetLookAtZ = 0;
+      } else {
+        targetTheta = 0.0;
+        targetPhi = 0.96;
+        targetLookAtX = 0;
+        targetLookAtY = match3d.bounds.y + 0.24;
+        targetLookAtZ = 0;
+        targetRadius = match3d.bounds.baseRadius * 0.96;
+      }
     }
   }
 
@@ -6222,6 +6569,10 @@ const Stadium3DViewer = (() => {
             camRadius = match3d.bounds.baseRadius;
             targetRadius = match3d.bounds.baseRadius;
           }
+          const mCamMode = getMatchCameraMode();
+          if (mCamMode !== 'tv') {
+            setMatchCameraMode(mCamMode, true);
+          }
         } else if (isCinematicMode()) {
           userManualOrbit = false;
           cinematicStartTs = performance.now();
@@ -6286,7 +6637,10 @@ const Stadium3DViewer = (() => {
       isMounted: Boolean(activeMountEl && activeMountEl.isConnected && activeStageEl && activeStageEl.classList.contains('is-3d-active')),
       viewMode: getViewMode(),
       qualityMode: getQualityMode(),
+      matchCameraMode: getMatchCameraMode(),
       pixelRatio: renderer && typeof renderer.getPixelRatio === 'function' ? renderer.getPixelRatio() : null,
+      allyLabelsVisible: Boolean(match3d && Array.isArray(match3d.allyLabelEntries) && match3d.allyLabelEntries.some(e => e.sprite && e.sprite.visible)),
+      viewAnchors: match3d && match3d.viewAnchors ? match3d.viewAnchors : null,
       mode: activeMode,
       stadiumId: activeState ? activeState.stadiumId : null,
       modelSource: (activeMountEl && activeMountEl.isConnected) ? 'glb' : null,
@@ -6329,6 +6683,8 @@ const Stadium3DViewer = (() => {
     setViewMode,
     getQualityMode,
     setQualityMode,
+    getMatchCameraMode,
+    setMatchCameraMode,
     mount,
     unmount,
     updateSeatMapState,

@@ -6519,6 +6519,8 @@ function playHighlightScriptPlayer(ev, onComplete) {
       const camFocusX = bSwapped ? (100 - frame.camera.focusX) : frame.camera.focusX;
       const camFocusY = bSwapped ? (100 - frame.camera.focusY) : frame.camera.focusY;
       Stadium3DViewer.applyMatchScriptFrame({
+        playerSide: getMatchPlayerSide(),
+        sidesSwapped: isMatchSidesSwapped(),
         homePlayers: to3dList(frame.homePlayers),
         awayPlayers: to3dList(frame.awayPlayers),
         ball: {
@@ -6715,6 +6717,8 @@ function syncMatchPitch3dFrame(options = {}) {
   Stadium3DViewer.updateMatchState({
     immediate: Boolean(options.immediate),
     cameraMode: options.cameraMode || 'ambient',
+    playerSide: getMatchPlayerSide(),
+    sidesSwapped: isMatchSidesSwapped(),
     homePlayers: toPayloadList(matchLiveState.homeBaseTokens),
     awayPlayers: toPayloadList(matchLiveState.awayBaseTokens),
     ball: options.ball || {
@@ -6731,6 +6735,48 @@ function syncMatchPitch3dFrame(options = {}) {
       isDribble: Boolean(options.isDribble),
       scoringSide: options.scoringSide || null
     }
+  });
+}
+
+function getMatchPlayerSide() {
+  const md = matchLiveState && matchLiveState.matchData;
+  if (md && md.awayClub && md.awayClub.isPlayer && !(md.homeClub && md.homeClub.isPlayer)) {
+    return 'away';
+  }
+  return 'home';
+}
+
+function syncMatchCameraModeBar() {
+  const bar = document.getElementById('match-cam-mode-bar');
+  if (!bar) return;
+  const is3d = matchLiveState.pitchViewMode === '3d';
+  bar.classList.toggle('hidden', !is3d);
+  const curMode = (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.getMatchCameraMode === 'function')
+    ? Stadium3DViewer.getMatchCameraMode()
+    : ((typeof appSettings !== 'undefined' && appSettings && appSettings.matchCameraMode) || 'tv');
+  bar.querySelectorAll('.match-cam-btn').forEach((btn) => {
+    const active = btn.dataset.camMode === curMode;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-checked', active ? 'true' : 'false');
+  });
+}
+
+function bindMatchCameraModeBar() {
+  const bar = document.getElementById('match-cam-mode-bar');
+  if (!bar || bar._camModeBound) return;
+  bar._camModeBound = true;
+  bar.querySelectorAll('.match-cam-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.camMode || 'tv';
+      if (typeof appSettings !== 'undefined' && appSettings) {
+        appSettings.matchCameraMode = mode;
+        if (typeof saveSettingsToStorage === 'function') saveSettingsToStorage();
+      }
+      if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.setMatchCameraMode === 'function') {
+        Stadium3DViewer.setMatchCameraMode(mode, false);
+      }
+      syncMatchCameraModeBar();
+    });
   });
 }
 
@@ -6758,6 +6804,8 @@ function syncMatchPitchViewMode(requestedMode = null) {
     toggleBtn.classList.toggle('is-active-3d', matchLiveState.pitchViewMode === '3d');
     toggleBtn.textContent = matchLiveState.pitchViewMode === '3d' ? '3D' : '2D';
   }
+  bindMatchCameraModeBar();
+  syncMatchCameraModeBar();
 
   if (!pitchEl) return Promise.resolve(false);
   if (matchLiveState.pitchViewMode === '3d' && canUse3d) {
@@ -6782,7 +6830,9 @@ function syncMatchPitchViewMode(requestedMode = null) {
       primaryColor,
       secondaryColor,
       kits,
-      attendanceRatio
+      attendanceRatio,
+      playerSide: getMatchPlayerSide(),
+      sidesSwapped: isMatchSidesSwapped()
     }).then((ok) => {
       pitchEl.classList.remove('is-3d-loading');
       if (ok) {

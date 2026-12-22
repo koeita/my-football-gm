@@ -86,6 +86,24 @@ class TestStadium3DViewer(unittest.TestCase):
         self.assertIn('getQualityMode', self.stadium3d_js)
         self.assertIn('setQualityMode', self.stadium3d_js)
 
+    def test_5_match_camera_modes_and_ally_nameplates(self):
+        """試合4視点（TV/VIP席/ベンチ裏/ゴール裏）切替・全8スタジアム対応アンカー計算・味方頭上ラベルがあること"""
+        match_engine_js = (ROOT_DIR / 'match-engine.js').read_text(encoding='utf-8')
+        for mode in ['tv', 'vip', 'bench', 'goal']:
+            self.assertIn(f'data-cam-mode="{mode}"', self.html)
+        self.assertIn('id="match-cam-mode-bar"', self.html)
+        self.assertIn("matchCameraMode: 'tv'", self.storage_js)
+        self.assertIn('parsed.matchCameraMode', self.storage_js)
+        self.assertIn('function computeMatchViewAnchors(', self.stadium3d_js)
+        self.assertIn('function setMatchCameraMode(', self.stadium3d_js)
+        self.assertIn('function getMatchCameraMode(', self.stadium3d_js)
+        self.assertIn('function redrawAllyMiniLabel(', self.stadium3d_js)
+        self.assertIn('allyLabelEntries', self.stadium3d_js)
+        self.assertIn('getMatchPlayerSide()', match_engine_js)
+        self.assertIn('syncMatchCameraModeBar()', match_engine_js)
+        self.assertIn('setMatchCameraMode(', match_engine_js)
+        self.assertIn('.match-cam-mode-bar', self.css)
+
     def test_4_main_js_integration_and_css_hooks(self):
         """興行画面へのマウント・HUD切替・タブ/モーダル終了時アンマウントとCSSが揃っていること"""
         for sym in [

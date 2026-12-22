@@ -301,6 +301,7 @@ const appSettings = {
   pressConferenceEnabled: true,
   stadium3dEnabled: true,
   stadium3dQuality: 'standard',
+  matchCameraMode: 'tv',
   skipStop: {
     offers: true,
     injury: true,
@@ -327,6 +328,9 @@ function loadSettingsFromStorage() {
       if (typeof parsed.stadium3dEnabled === 'boolean') appSettings.stadium3dEnabled = parsed.stadium3dEnabled;
       if (parsed.stadium3dQuality === 'low' || parsed.stadium3dQuality === 'standard' || parsed.stadium3dQuality === 'high') {
         appSettings.stadium3dQuality = parsed.stadium3dQuality;
+      }
+      if (parsed.matchCameraMode === 'tv' || parsed.matchCameraMode === 'vip' || parsed.matchCameraMode === 'bench' || parsed.matchCameraMode === 'goal') {
+        appSettings.matchCameraMode = parsed.matchCameraMode;
       }
       if (parsed.skipStop && typeof parsed.skipStop === 'object') {
         if (typeof parsed.skipStop.offers === 'boolean') appSettings.skipStop.offers = parsed.skipStop.offers;
