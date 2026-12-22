@@ -655,9 +655,9 @@ const Stadium3DViewer = (() => {
     const standMaxZ = hasStand ? Math.max(bounds.maxZ + 2.4, standBox.max.z) : (bounds.maxZ + 3.8);
     const standHeight = Math.max(2.0, standTopY - py);
 
-    // 0. TV画面（メインスタンド正面中央固定＋ボール方向ズーム用）
-    const tvR = bounds.baseRadius * 0.96;
-    const tvPhi = 0.95;
+    // 0. TV画面（メインスタンド正面中央固定・少し引きのワイド位置＋ボール方向ズーム用）
+    const tvR = bounds.baseRadius * 1.18;
+    const tvPhi = 0.94;
     const tv = {
       x: 0,
       y: py + 0.24 + tvR * Math.cos(tvPhi),
@@ -4603,7 +4603,7 @@ const Stadium3DViewer = (() => {
     const getLabelDistScale = (wx, wy, wz) => {
       if (!camera) return 1.0;
       const d = Math.hypot(camera.position.x - wx, camera.position.y - wy, camera.position.z - wz);
-      return Math.max(0.46, Math.min(1.42, d / 13.5));
+      return Math.max(0.42, Math.min(1.18, d / 16.0));
     };
 
     // ボール保持者の頭上背番号＋選手名プレート追従（ゴール祝福中は得点者を優先表示）
@@ -4626,8 +4626,8 @@ const Stadium3DViewer = (() => {
         const py = plateNode.group.position.y + (isGoalCelebration ? 0.56 : 0.62);
         const pz = plateNode.curZ + (plateNode._celOffZ || 0);
         const dScale = getLabelDistScale(px, py, pz);
-        const baseW = isGoalCelebration ? 1.50 : 2.05;
-        const baseH = isGoalCelebration ? 0.375 : 0.5125;
+        const baseW = isGoalCelebration ? 1.32 : 1.66;
+        const baseH = isGoalCelebration ? 0.33 : 0.415;
         match3d.activeLabelSprite.scale.set(baseW * dScale, baseH * dScale, 1);
         match3d.activeLabelSprite.position.set(px, py, pz);
       } else {
@@ -4654,7 +4654,7 @@ const Stadium3DViewer = (() => {
         const az = nd.curZ + (nd._celOffZ || 0);
         const dScale = getLabelDistScale(ax, ay, az);
         entry.sprite.position.set(ax, ay, az);
-        entry.sprite.scale.set(1.38 * dScale, 0.32 * dScale, 1);
+        entry.sprite.scale.set(1.16 * dScale, 0.27 * dScale, 1);
         entry.sprite.visible = true;
       }
     }
@@ -4812,11 +4812,13 @@ const Stadium3DViewer = (() => {
 
     // カメラ制御（PK戦・得点シーンは専用アングルへ切替、TV時は中央固定＋ボール方向ズーム、固定席時は座席固定＋パン）
     const activeCamMode = getMatchCameraMode();
+    const camAspect = (camera && camera.aspect > 0) ? camera.aspect : 1.0;
+    const portraitFovBoost = camAspect < 1.0 ? Math.min(22, (1.0 - camAspect) * 34) : 0;
     const isGoalZoom = ts < match3d.goalFocusUntilTs || (match3d.scriptActive && match3d.scriptCameraMode === 'goal');
     match3d._isGoalCamActive = Boolean(isGoalZoom);
     const isFixedSeatCam = !match3d.pkActive && !isGoalZoom && activeCamMode !== 'tv';
     if (isFixedSeatCam) {
-      targetFov = 35;
+      targetFov = 35 + portraitFovBoost * 0.72;
       const anchor = getFixedMatchCamAnchor(activeCamMode);
       if (anchor) {
         if (!match3d._fixedCamReady) {
@@ -4870,7 +4872,7 @@ const Stadium3DViewer = (() => {
     }
     if (!isDragging && (!userManualOrbit && !manualZoomActive || isGoalZoom || match3d.pkActive)) {
       if (match3d.pkActive) {
-        targetFov = 35;
+        targetFov = 35 + portraitFovBoost * 0.50;
         const goalX = b.maxX;
         targetLookAtX = goalX - 0.85;
         targetLookAtY = b.y + 0.42;
@@ -4883,7 +4885,7 @@ const Stadium3DViewer = (() => {
         const fz = match3d.scriptActive ? match3d.scriptFocusZ : bz;
         if (isGoalZoom) {
           // ゴール時：全視点から得点者ロックオン＆回り込み専用カメラへ切替
-          targetFov = 35;
+          targetFov = 35 + portraitFovBoost * 0.50;
           const celNode = (isGoalCelebration && match3d._celScorerNode && match3d._celScorerNode.group && match3d._celScorerNode.group.visible)
             ? match3d._celScorerNode
             : null;
@@ -4916,17 +4918,17 @@ const Stadium3DViewer = (() => {
             const halfSpanX = Math.max(1, (b.maxX - b.minX) * 0.5);
             const distFrac = Math.min(1, Math.hypot(fx / halfSpanX, fz / Math.max(1, (b.maxZ - b.minZ) * 0.5)));
             if (match3d.scriptActive && match3d.scriptCameraMode === 'box') {
-              targetFov = 22.5 - distFrac * 1.5;
+              targetFov = 27.0 - distFrac * 1.5 + portraitFovBoost;
             } else if (match3d.scriptActive && match3d.scriptCameraMode === 'highlight') {
-              targetFov = 28.0 - distFrac * 2.5;
+              targetFov = 31.5 - distFrac * 2.0 + portraitFovBoost;
             } else {
-              // 通常時間帯：ピッチ全体を収めつつボールがサイド・ゴール前へ行くと軽くズーム
-              targetFov = 35.0 - distFrac * 3.5;
+              // 通常時間帯：ピッチ全体を余裕をもって収めつつボールがサイド・ゴール前へ行くと軽くズーム
+              targetFov = 38.0 - distFrac * 2.5 + portraitFovBoost;
             }
           }
           targetTheta = 0.0;
-          targetPhi = 0.95;
-          targetRadius = b.baseRadius * 0.96;
+          targetPhi = 0.94;
+          targetRadius = b.baseRadius * 1.18;
         }
       }
     }
