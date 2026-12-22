@@ -16607,7 +16607,10 @@ function renderMatchLog() {
         const oppOvrNext = calcOvrMini(oppNext);
         const myOvrNext = calcOvrMini(playerClub);
         const venueLabel = isHomeNext ? 'HOME' : 'AWAY';
-        const countdownLabel = daysLeft === 0 ? '本日開催' : `あと${daysLeft}日`;
+        const countdownLabel = daysLeft === 0 ? '本日' : `あと${daysLeft}日`;
+        const nextDateShort = (nextDayObj.month && nextDayObj.day)
+          ? `${nextDayObj.month}/${nextDayObj.day}${nextDayObj.dayOfWeekName ? `(${nextDayObj.dayOfWeekName})` : ''}`
+          : (nextDayObj.displayDate || '');
 
         matchdayHero.innerHTML = `
           <div class="matchday-card-preview is-upcoming">
@@ -16616,7 +16619,7 @@ function renderMatchLog() {
                 <span class="matchday-upcoming-eyebrow mono">NEXT MATCH</span>
                 <span class="matchday-upcoming-title">${escapeCommHtml(nextMatchObj.title || '')}</span>
               </span>
-              <span class="matchday-upcoming-date mono">${countdownLabel}　${escapeCommHtml(nextDayObj.displayDate || '')}</span>
+              <span class="matchday-upcoming-date mono"><span class="text-muted">${escapeCommHtml(nextDateShort)}</span> <strong style="color:#e2e8f0;">${countdownLabel}</strong></span>
             </div>
             <div class="matchday-upcoming-fixture">
               <div class="matchday-upcoming-opp">
@@ -32599,7 +32602,67 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
       `;
     }
 
-    bodyEl.innerHTML = `${payoutSummaryHtml}<div class="sponsor-slot-tabs">${tabsHtml}</div><div class="sponsor-modal-list-scroll">${listHtml}</div>`;
+    if (st.editableSet.size === 0) {
+      // 確定後・受付終了後はタブなしで全枠の契約状況を縦一列表示
+      const allRowsHtml = st.allSlots.map(sKey => {
+        const meta = slotMeta[sKey] || { shortLabel: sKey, label: sKey };
+        const slotName = meta.shortLabel || meta.label || sKey;
+        if (sKey === 'partners') {
+          const existingPartners = (st.club.sponsors.partners || []).filter(Boolean);
+          if (existingPartners.length === 0) {
+            return `<div class="sponsor-option-row" style="opacity:0.65;"><div class="sponsor-option-main"><div class="sponsor-option-top"><span class="sponsor-option-sector">${escapeCommHtml(slotName)}</span><span class="sponsor-option-name text-muted">未契約</span></div></div></div>`;
+          }
+          return existingPartners.map(sp => `
+            <div class="sponsor-option-row is-selected">
+              ${typeof getSponsorLogoSvg === 'function' ? `<div class="sponsor-option-logo">${getSponsorLogoSvg(sp, sp.sector)}</div>` : ''}
+              <div class="sponsor-option-main">
+                <div class="sponsor-option-top">
+                  <span class="sponsor-option-name">${escapeCommHtml(sp.name)}</span>
+                  <span class="sponsor-option-sector">${escapeCommHtml(slotName)}</span>
+                </div>
+                <div class="sponsor-option-meta mono">
+                  <span>${escapeCommHtml(getB1Label(sp))}: <strong>+${formatMoney(sp.clBonus || 0)}</strong></span>
+                  <span>${escapeCommHtml(getB2Label(sp))}: <strong>+${formatMoney(sp.titleBonus || 0)}</strong></span>
+                  ${sp.perkLabel ? `<span>${escapeCommHtml(sp.perkLabel)}</span>` : ''}
+                </div>
+              </div>
+              <div class="sponsor-option-right mono">
+                <span class="sponsor-option-annual">${formatMoney(sp.baseAnnual || 0)}/年</span>
+                <span class="sponsor-option-years">残 ${sp.yearsRemaining}年</span>
+              </div>
+            </div>
+          `).join('');
+        }
+        const sp = st.club.sponsors[sKey];
+        if (!sp) {
+          return `<div class="sponsor-option-row" style="opacity:0.65;"><div class="sponsor-option-main"><div class="sponsor-option-top"><span class="sponsor-option-sector">${escapeCommHtml(slotName)}</span><span class="sponsor-option-name text-muted">未契約</span></div></div></div>`;
+        }
+        return `
+          <div class="sponsor-option-row is-selected">
+            ${typeof getSponsorLogoSvg === 'function' ? `<div class="sponsor-option-logo">${getSponsorLogoSvg(sp, sp.sector)}</div>` : ''}
+            <div class="sponsor-option-main">
+              <div class="sponsor-option-top">
+                <span class="sponsor-option-name">${escapeCommHtml(sp.name)}</span>
+                <span class="sponsor-option-sector">${escapeCommHtml(slotName)}</span>
+              </div>
+              <div class="sponsor-option-meta mono">
+                <span>${escapeCommHtml(getB1Label(sp))}: <strong>+${formatMoney(sp.clBonus || 0)}</strong></span>
+                <span>${escapeCommHtml(getB2Label(sp))}: <strong>+${formatMoney(sp.titleBonus || 0)}</strong></span>
+                ${sp.perkLabel ? `<span>${escapeCommHtml(sp.perkLabel)}</span>` : ''}
+              </div>
+            </div>
+            <div class="sponsor-option-right mono">
+              <span class="sponsor-option-annual">${formatMoney(sp.baseAnnual || 0)}/年</span>
+              <span class="sponsor-option-years">残 ${sp.yearsRemaining}年</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+      listHtml = `<div class="sponsor-options-list">${allRowsHtml}</div>`;
+      bodyEl.innerHTML = `${payoutSummaryHtml}<div class="sponsor-modal-list-scroll">${listHtml}</div>`;
+    } else {
+      bodyEl.innerHTML = `${payoutSummaryHtml}<div class="sponsor-slot-tabs">${tabsHtml}</div><div class="sponsor-modal-list-scroll">${listHtml}</div>`;
+    }
 
     bodyEl.querySelectorAll('[data-sponsor-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -32630,6 +32693,10 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
       });
     });
 
+    const sponsorFooterEl = document.getElementById('sponsor-modal-footer');
+    if (sponsorFooterEl) {
+      sponsorFooterEl.classList.toggle('hidden', st.editableSet.size === 0);
+    }
     const confirmBtn = document.getElementById('btn-confirm-sponsor-modal');
     if (confirmBtn) {
       confirmBtn.disabled = st.editableSet.size === 0;
@@ -42824,30 +42891,32 @@ function renderCommercialManagementPanel() {
 
   const modalFooterEl = document.getElementById('commercial-modal-footer');
   if (modalFooterEl) {
-    let footerInfoHtml = '';
     if (locked) {
-      footerInfoHtml = `<span class="commercial-footer-note">今季確定済（来季まで変更不可）</span>`;
-    } else if (pendingBuildCostK > 0) {
-      const costCls = canConfirm ? 'accent-gold' : 'accent-red';
-      footerInfoHtml = `
-        <span class="commercial-footer-name">${escapeCommHtml(proj.stadium.name)}</span>
-        <span class="commercial-footer-cost mono ${costCls}">建設費 -${formatMoney(pendingBuildCostK)}</span>
-      `;
+      modalFooterEl.classList.add('hidden');
+      modalFooterEl.innerHTML = '';
     } else {
-      footerInfoHtml = `
-        <span class="commercial-footer-name">${escapeCommHtml(proj.stadium.name)}</span>
-        <span class="commercial-footer-cost mono text-muted">維持費 -${formatMoney(proj.maintenanceK || 0)}/試合</span>
+      modalFooterEl.classList.remove('hidden');
+      let footerInfoHtml = '';
+      if (pendingBuildCostK > 0) {
+        const costCls = canConfirm ? 'accent-gold' : 'accent-red';
+        footerInfoHtml = `
+          <span class="commercial-footer-name">${escapeCommHtml(proj.stadium.name)}</span>
+          <span class="commercial-footer-cost mono ${costCls}">建設費 -${formatMoney(pendingBuildCostK)}</span>
+        `;
+      } else {
+        footerInfoHtml = `
+          <span class="commercial-footer-name">${escapeCommHtml(proj.stadium.name)}</span>
+          <span class="commercial-footer-cost mono text-muted">維持費 -${formatMoney(proj.maintenanceK || 0)}/試合</span>
+        `;
+      }
+      const confirmBtnHtml = `<button type="button" class="btn btn-primary btn-sm" data-commercial-action="confirm-setup" ${canConfirm ? '' : 'disabled'}>${canConfirm ? '興行計画を確定' : '資金不足'}</button>`;
+      modalFooterEl.innerHTML = `
+        <div class="commercial-footer-info">${footerInfoHtml}</div>
+        <div class="commercial-footer-actions">
+          ${confirmBtnHtml}
+        </div>
       `;
     }
-    const confirmBtnHtml = locked
-      ? ''
-      : `<button type="button" class="btn btn-primary btn-sm" data-commercial-action="confirm-setup" ${canConfirm ? '' : 'disabled'}>${canConfirm ? '興行計画を確定' : '資金不足'}</button>`;
-    modalFooterEl.innerHTML = `
-      <div class="commercial-footer-info">${footerInfoHtml}</div>
-      <div class="commercial-footer-actions">
-        ${confirmBtnHtml}
-      </div>
-    `;
   }
 
   const summaryHtml = `
@@ -51570,7 +51639,8 @@ function renderClubIdentityModal() {
   }
   const footHint = modal.querySelector('#club-identity-footer-hint');
   if (footHint) {
-    footHint.textContent = editable ? '開幕戦前日まで変更可能' : '開幕後は変更不可（来季開始時に再編集可能）';
+    footHint.textContent = '';
+    footHint.classList.add('hidden');
   }
 
   syncClubIdentityPreviewDom(club);
