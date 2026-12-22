@@ -737,6 +737,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
         selectedEuroScheduleRound: (gameState.selectedEuroScheduleRound && typeof gameState.selectedEuroScheduleRound === 'object') ? gameState.selectedEuroScheduleRound : {},
         _plannedCupSlots: Array.isArray(gameState._plannedCupSlots) ? gameState._plannedCupSlots : null,
         totalPlayerMatchesPlayed: Number(gameState.totalPlayerMatchesPlayed || 0),
+    totalPlayerWins: Number(gameState.totalPlayerWins || 0),
         lastConsultationMatchCount: Number(gameState.lastConsultationMatchCount || 0),
         consultationSeq: Number(gameState.consultationSeq || 0),
         seasonAwardsHistory: Array.isArray(gameState.seasonAwardsHistory) ? gameState.seasonAwardsHistory.slice(0, 20) : [],
@@ -1472,6 +1473,7 @@ function resetGameStateForLoad() {
     gmLineupProposalMatchCount: 0,
     trackedLineupProposals: [],
     totalPlayerMatchesPlayed: 0,
+    totalPlayerWins: 0,
     lastConsultationMatchCount: 0,
     consultationSeq: 0,
     recentConsultedPlayerIds: [],
@@ -1932,6 +1934,7 @@ function loadGameFromStorage(targetSlot = null) {
     if (!Array.isArray(gameState.pendingGmJobOffers)) gameState.pendingGmJobOffers = [];
     if (!Array.isArray(gameState.pendingRetirementConsultations)) gameState.pendingRetirementConsultations = [];
     if (typeof gameState.totalPlayerMatchesPlayed !== 'number') gameState.totalPlayerMatchesPlayed = 0;
+    if (typeof gameState.totalPlayerWins !== 'number') gameState.totalPlayerWins = 0;
     if (typeof gameState.lastConsultationMatchCount !== 'number') gameState.lastConsultationMatchCount = 0;
     if (typeof gameState.consultationSeq !== 'number') gameState.consultationSeq = 0;
     if (typeof syncAllSubtabsDOM === 'function') {

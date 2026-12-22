@@ -270,6 +270,7 @@ const gameState = {
   gmLineupProposalMatchCount: 0,
   trackedLineupProposals: [],
   totalPlayerMatchesPlayed: 0,
+  totalPlayerWins: 0,
   lastConsultationMatchCount: 0,
   consultationSeq: 0,
   recentConsultedPlayerIds: [],
@@ -927,13 +928,41 @@ function getJournalDateString() {
   return '';
 }
 
+function _normalizeJournalText(raw) {
+  let s = String(raw || '').trim();
+  // メタ表記（角括弧タグ・システム記号）を除去
+  s = s.replace(/\[[^\]]*\]/g, '').replace(/【([^】]+)】/g, '$1 ');
+  // 敬語・丁寧表現を簡潔なメモ調へ変換
+  s = s
+    .replace(/いたしました。?/g, 'した')
+    .replace(/致しました。?/g, 'した')
+    .replace(/しました。?/g, 'した')
+    .replace(/されました。?/g, 'された')
+    .replace(/されます。?/g, 'される')
+    .replace(/いたします。?/g, 'する')
+    .replace(/します。?/g, 'する')
+    .replace(/なりました。?/g, 'なった')
+    .replace(/ありました。?/g, 'あった')
+    .replace(/ございます。?/g, '')
+    .replace(/おります。?/g, 'いる')
+    .replace(/ください。?/g, '')
+    .replace(/くださいませ。?/g, '')
+    .replace(/です。?/g, '')
+    .replace(/ます。?/g, '')
+    .replace(/！+/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/。$/g, '')
+    .trim();
+  return s;
+}
+
 function addJournalEntry(entry = {}) {
   const journal = ensureClubJournal();
-  const title = String(entry.title || '').trim();
+  const title = _normalizeJournalText(entry.title || '');
   if (!title) return null;
   const dateStr = String(entry.date || getJournalDateString());
   const category = ['match', 'transfer', 'club', 'memo'].includes(entry.category) ? entry.category : 'club';
-  const detail = String(entry.detail || '').trim();
+  const detail = _normalizeJournalText(entry.detail || '');
   const season = Number(entry.season || gameState.season || 1);
   const seasonYear = String(entry.seasonYear || (typeof formatSeasonSlash === 'function' ? formatSeasonSlash(season) : `S${season}`));
   const isPinned = Boolean(entry.isPinned);
@@ -1036,8 +1065,9 @@ function _classifyDailyLogForJournal(rawMsg) {
   }
   if (!category) return null;
 
-  const cleanBody = body.length > 96 ? `${body.slice(0, 95)}…` : body;
-  return { category, title: tag, detail: cleanBody, isPinned };
+  const cleanBody = _normalizeJournalText(body);
+  const clippedBody = cleanBody.length > 96 ? `${cleanBody.slice(0, 95)}…` : cleanBody;
+  return { category, title: _normalizeJournalText(tag), detail: clippedBody, isPinned };
 }
 
 /**
@@ -25974,6 +26004,16 @@ function confirmIntroAndStartGame() {
     } else {
       gameState.pendingSponsorSlots = ['chest', 'sleeve', 'training', 'stadium', 'partners'];
     }
+    if (typeof addJournalEntry === 'function') {
+      const divCode = typeof getPlayerDivisionCode === 'function' ? getPlayerDivisionCode() : '';
+      addJournalEntry({
+        uniqueKey: `gm_appointment_${playerClub.id}_${gameState.season || 1}`,
+        category: 'club',
+        title: 'GM就任',
+        detail: `${playerClub.name}のGMに${gameState.gmName}が就任`,
+        isPinned: true
+      });
+    }
   }
   renderAll();
   if (typeof saveGameToStorage === 'function') {
@@ -26298,6 +26338,7 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
   gameState.pendingInitialStaffSetup = false;
   window._preseasonStaffCandidatesCache = null;
   gameState.totalPlayerMatchesPlayed = 0;
+  gameState.totalPlayerWins = 0;
   gameState.lastConsultationMatchCount = 0;
   gameState.consultationSeq = 0;
   gameState.seasonAwardsHistory = [];
@@ -26306,6 +26347,7 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
   gameState.clubHallOfFame = { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, titleRaceNewsSeason: null, seasonTimeline: [], seasonTopTransfer: null };
   gameState.pressConferenceState = { lastDayIdx: -99, triggeredKeys: {}, streakWin: 0, streakLoss: 0, queuedScenario: null };
   gameState.rivalryRecord = {};
+  gameState.clubJournal = [];
   gameState.pendingGmJobOffers = [];
   gameState.recordsSubtab = 'hall';
   gameState.hallOfFameSortKey = 'goals';
@@ -30583,6 +30625,22 @@ function openInitialStaffSetupModal(club, options = {}) {
         playerClub.tactic = selectedMgr.preferredTactic;
         playerClub.coaches = selCoaches;
         gameState.pendingInitialStaffSetup = false;
+        if (typeof addJournalEntry === 'function') {
+          const coachNames = [
+            ...(Array.isArray(selCoaches.attacking) ? selCoaches.attacking : []),
+            ...(Array.isArray(selCoaches.defending) ? selCoaches.defending : []),
+            selCoaches.goalkeeping,
+            selCoaches.fitness
+          ].filter(Boolean).map(c => c.name).filter(Boolean);
+          const coachPart = coachNames.length > 0 ? `、コーチは${coachNames.join('・')}` : '';
+          addJournalEntry({
+            uniqueKey: `initial_staff_${playerClub.id}_${gameState.season || 1}`,
+            category: 'club',
+            title: '監督・コーチ選任',
+            detail: `監督に${selectedMgr.name}（${selectedMgr.preferredFormation}）を選任${coachPart}`,
+            isPinned: true
+          });
+        }
         if (typeof ensureClubBudgetFields === 'function') {
           ensureClubBudgetFields(playerClub);
           const curWeekly = typeof getClubWeeklyPayroll === 'function' ? getClubWeeklyPayroll(playerClub) : 0;
@@ -36602,6 +36660,37 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
   }
 
   gameState.totalPlayerMatchesPlayed = (gameState.totalPlayerMatchesPlayed || 0) + 1;
+  if (userWon) {
+    gameState.totalPlayerWins = (gameState.totalPlayerWins || 0) + 1;
+  }
+  if (typeof addJournalEntry === 'function') {
+    const oppForJournal = isHome ? matchData.awayClub : matchData.homeClub;
+    const oppNameJ = oppForJournal ? oppForJournal.name : '相手クラブ';
+    const compNameJ = matchData.compTitle || (matchData.week ? `第${matchData.week}節` : '公式戦');
+    const scoreJ = `${myScore}-${oppScore}`;
+    const totalM = gameState.totalPlayerMatchesPlayed;
+    const totalW = gameState.totalPlayerWins || 0;
+    const isMatchMilestone = totalM === 1 || (totalM >= 50 && totalM % 50 === 0);
+    const isWinMilestone = userWon && (totalW === 1 || totalW === 10 || totalW === 25 || (totalW >= 50 && totalW % 50 === 0));
+    if (isMatchMilestone) {
+      addJournalEntry({
+        uniqueKey: `gm_match_milestone_${totalM}`,
+        category: 'match',
+        title: totalM === 1 ? '初陣' : `通算${totalM}試合目`,
+        detail: `${compNameJ} ${oppNameJ}戦（${scoreJ}）`,
+        isPinned: true
+      });
+    }
+    if (isWinMilestone) {
+      addJournalEntry({
+        uniqueKey: `gm_win_milestone_${totalW}`,
+        category: 'match',
+        title: totalW === 1 ? '初勝利' : `通算${totalW}勝目`,
+        detail: `${compNameJ} ${oppNameJ}に${scoreJ}で勝利`,
+        isPinned: true
+      });
+    }
+  }
 
   const oppClub = isHome ? matchData.awayClub : matchData.homeClub;
   if (!isFastForwardingSeason && typeof emitPostMatchTeamAndPlayerNews === 'function') {
@@ -40537,10 +40626,10 @@ function recordClubSeasonTimelineEntry(playerClub, activeStandings, playerRank, 
     addJournalEntry({
       uniqueKey: `season_summary_${sNum}`,
       season: sNum,
-      seasonYear: entry.yearStr || (typeof formatSeasonSlash === 'function' ? formatSeasonSlash(sNum) : `S${sNum}`),
+      seasonYear: entry.yearStr || (typeof formatSeasonSlash === 'function' ? formatSeasonSlash(sNum) : ''),
       category: 'club',
-      title: `${entry.yearStr || `S${sNum}`} 巻末まとめ`,
-      detail: `${entry.division} ${entry.rank}位（${entry.won}勝${entry.drawn}分${entry.lost}敗・勝点${entry.pts}）${tList}${mvpPart}${moneyPart}`,
+      title: `${entry.yearStr || ''} 巻末`,
+      detail: `${entry.division} ${entry.rank}位（${entry.won}勝${entry.drawn}分${entry.lost}敗 勝点${entry.pts}）${tList}${mvpPart}${moneyPart}`,
       isPinned: true
     });
   }
@@ -42143,9 +42232,20 @@ function renderClubRecordsView() {
       `<button type="button" class="journal-filter-btn ${filterKey === f.key ? 'active' : ''}" data-journal-filter="${f.key}">${f.label}</button>`
     ).join('');
 
+    const PER_PAGE = 6;
+    const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
+    let curPage = Number(gameState.journalPage || 0);
+    if (curPage < 0) curPage = 0;
+    if (curPage >= totalPages) curPage = totalPages - 1;
+    gameState.journalPage = curPage;
+    const pageItems = filtered.slice(curPage * PER_PAGE, (curPage + 1) * PER_PAGE);
+    const turnDir = gameState._journalTurnDir || '';
+    gameState._journalTurnDir = '';
+    const turnCls = turnDir === 'next' ? 'is-page-turn-next' : (turnDir === 'prev' ? 'is-page-turn-prev' : '');
+
     let lastSeasonGroup = '';
-    const rowsHtml = filtered.length > 0
-      ? filtered.map(item => {
+    const rowsHtml = pageItems.length > 0
+      ? pageItems.map(item => {
           const sy = item.seasonYear || `S${item.season || 1}`;
           const seasonDivider = sy !== lastSeasonGroup
             ? `<div class="journal-season-divider mono">${escapeCommHtml(sy)}</div>`
@@ -42172,15 +42272,38 @@ function renderClubRecordsView() {
             </div>
           `;
         }).join('')
-      : '<div class="comm-empty-msg">試合・移籍・経営の節目や、1行メモが日付順に記録されます。</div>';
+      : '<div class="comm-empty-msg">試合・移籍・経営の節目やメモが日付順に記される。</div>';
+
+    const pagerHtml = totalPages > 1
+      ? `
+        <div class="journal-pager">
+          <button type="button" class="journal-pager-btn" data-journal-page-nav="prev" ${curPage <= 0 ? 'disabled' : ''}>&lt; 前頁</button>
+          <span class="journal-pager-num mono">${curPage + 1} / ${totalPages}</span>
+          <button type="button" class="journal-pager-btn" data-journal-page-nav="next" ${curPage >= totalPages - 1 ? 'disabled' : ''}>次頁 &gt;</button>
+        </div>
+      `
+      : `
+        <div class="journal-pager is-single">
+          <span class="journal-pager-num mono">1 / 1</span>
+        </div>
+      `;
 
     contentHtml = `
-      <form class="journal-memo-form" id="journal-memo-form">
-        <input type="text" class="journal-memo-input" id="journal-memo-input" maxlength="60" placeholder="1行メモを残す（最大60文字）" autocomplete="off">
-        <button type="submit" class="btn btn-secondary btn-sm journal-memo-submit">記録</button>
-      </form>
-      <div class="journal-filter-bar" role="tablist" aria-label="日誌カテゴリ絞り込み">${filterBarHtml}</div>
-      <div class="journal-timeline">${rowsHtml}</div>
+      <div class="journal-paper">
+        <div class="journal-paper-head">
+          <span class="journal-paper-title">${playerClub ? escapeCommHtml(playerClub.name) : ''} 経営日誌</span>
+          <span class="journal-paper-season mono">${formatSeasonSlash(gameState.season || 1)}</span>
+        </div>
+        <form class="journal-memo-form" id="journal-memo-form">
+          <input type="text" class="journal-memo-input" id="journal-memo-input" maxlength="60" placeholder="メモを記入" autocomplete="off">
+          <button type="submit" class="journal-memo-submit">記入</button>
+        </form>
+        <div class="journal-filter-bar" role="tablist" aria-label="日誌カテゴリ絞り込み">${filterBarHtml}</div>
+        <div class="journal-page-stage">
+          <div class="journal-timeline ${turnCls}">${rowsHtml}</div>
+        </div>
+        ${pagerHtml}
+      </div>
     `;
   } else {
     if (monthlyAwardsList.length === 0) {
@@ -42257,6 +42380,17 @@ function renderClubRecordsView() {
       const jfBtn = e.target.closest('[data-journal-filter]');
       if (jfBtn && jfBtn.dataset.journalFilter) {
         gameState.journalFilter = jfBtn.dataset.journalFilter;
+        gameState.journalPage = 0;
+        gameState._journalTurnDir = '';
+        renderClubRecordsView();
+        return;
+      }
+      const jpBtn = e.target.closest('[data-journal-page-nav]');
+      if (jpBtn && !jpBtn.disabled) {
+        const nav = jpBtn.dataset.journalPageNav;
+        const cur = Number(gameState.journalPage || 0);
+        gameState.journalPage = nav === 'next' ? cur + 1 : Math.max(0, cur - 1);
+        gameState._journalTurnDir = nav;
         renderClubRecordsView();
         return;
       }
@@ -42281,6 +42415,8 @@ function renderClubRecordsView() {
         detail: '',
         isPinned: true
       });
+      gameState.journalPage = 0;
+      gameState._journalTurnDir = 'prev';
       if (typeof saveGame === 'function') saveGame();
       renderClubRecordsView();
     });
