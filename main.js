@@ -1067,8 +1067,12 @@ function _classifyDailyLogForJournal(rawMsg) {
   }
   if (!category) return null;
 
-  const cleanBody = _normalizeJournalText(body);
-  const clippedBody = cleanBody.length > 96 ? `${cleanBody.slice(0, 95)}…` : cleanBody;
+  let cleanBody = _normalizeJournalText(body);
+  const sentences = cleanBody.split('。').map(x => x.trim()).filter(Boolean);
+  if (sentences.length >= 2 && sentences[0].length >= 12) {
+    cleanBody = sentences[0];
+  }
+  const clippedBody = cleanBody.length > 110 ? `${cleanBody.slice(0, 108)}…` : cleanBody;
   return { category, title: _normalizeJournalText(tag), detail: clippedBody, isPinned };
 }
 
@@ -42222,44 +42226,96 @@ function renderClubRecordsView() {
     // 古い方を1ページ目（時系列昇順）に並べる
     const ordered = [...journal].filter(Boolean).reverse();
 
-    const PER_PAGE = 4;
-    const totalPages = Math.max(1, Math.ceil(ordered.length / PER_PAGE));
-    let curPage = Number(gameState.journalPage || 0);
-    if (curPage < 0) curPage = 0;
-    if (curPage >= totalPages) curPage = totalPages - 1;
-    gameState.journalPage = curPage;
-    const pageItems = ordered.slice(curPage * PER_PAGE, (curPage + 1) * PER_PAGE);
-    const turnDir = gameState._journalTurnDir || '';
-    const prevPageHtml = gameState._journalPrevPageHtml || '';
-    gameState._journalTurnDir = '';
-    gameState._journalPrevPageHtml = '';
+    const formatJournalDetailForPage = (raw) => {
+      const text = String(raw || '').trim();
+      if (!text) return '';
+      const parts = text.split('。').map(x => x.trim()).filter(Boolean);
+      if (parts.length >= 2 && parts[0].length >= 12) return parts[0];
+      return text;
+    };
 
-    const buildJournalPageInner = (items) => {
-      if (!items || items.length === 0) {
-        return '<div class="comm-empty-msg">試合・移籍・経営の節目が日付順に記される。</div>';
-      }
-      let lastSeasonGroup = '';
-      return items.map(item => {
-        const sy = item.seasonYear || '';
-        const seasonDivider = (sy && sy !== lastSeasonGroup)
-          ? `<div class="journal-season-divider mono">${escapeCommHtml(sy)}</div>`
-          : '';
-        lastSeasonGroup = sy;
-        const isSummary = Boolean(item.uniqueKey && item.uniqueKey.startsWith('season_summary_'));
-        return `
+    const buildSingleEntryHtml = (item, prevSeason) => {
+      const sy = item.seasonYear || '';
+      const seasonDivider = (sy && sy !== prevSeason)
+        ? `<div class="journal-season-divider mono">${escapeCommHtml(sy)}</div>`
+        : '';
+      const isSummary = Boolean(item.uniqueKey && item.uniqueKey.startsWith('season_summary_'));
+      const displayDetail = formatJournalDetailForPage(item.detail);
+      return {
+        season: sy || prevSeason,
+        html: `
           ${seasonDivider}
           <div class="journal-entry ${isSummary ? 'is-summary' : ''}">
             <div class="journal-entry-date mono">${escapeCommHtml(item.date || '')}</div>
             <div class="journal-entry-body">
               <div class="journal-entry-title">${escapeCommHtml(item.title || '')}</div>
-              ${item.detail ? `<div class="journal-entry-detail">${escapeCommHtml(item.detail)}</div>` : ''}
+              ${displayDetail ? `<div class="journal-entry-detail">${escapeCommHtml(displayDetail)}</div>` : ''}
             </div>
           </div>
-        `;
+        `
+      };
+    };
+
+    // 画面幅・本文行数に応じて紙の高さ内に確実に収まるページへ自動分割
+    const isNarrow = typeof window !== 'undefined' && window.innerWidth <= 480;
+    const availHeight = isNarrow ? 344 : 374;
+    const charsPerLine = isNarrow ? 21 : 27;
+    const estimateEntryHeight = (item, needSeasonDivider) => {
+      const titleLines = Math.max(1, Math.ceil(String(item.title || '').length / Math.max(12, charsPerLine - 4)));
+      const detailText = formatJournalDetailForPage(item.detail);
+      const detailLines = detailText ? Math.ceil(detailText.length / charsPerLine) : 0;
+      const base = 20 + 17 + titleLines * 20 + detailLines * 19;
+      return base + (needSeasonDivider ? 28 : 0);
+    };
+
+    const pages = [];
+    let curBucket = [];
+    let curH = 0;
+    let lastSyForPaginate = '';
+    for (const item of ordered) {
+      const sy = item.seasonYear || '';
+      const needDiv = Boolean(curBucket.length > 0 && sy && sy !== lastSyForPaginate);
+      const h = estimateEntryHeight(item, needDiv);
+      if (curBucket.length > 0 && curH + h > availHeight) {
+        pages.push(curBucket);
+        curBucket = [item];
+        curH = estimateEntryHeight(item, false);
+        lastSyForPaginate = sy || lastSyForPaginate;
+      } else {
+        curBucket.push(item);
+        curH += h;
+        lastSyForPaginate = sy || lastSyForPaginate;
+      }
+    }
+    if (curBucket.length > 0) pages.push(curBucket);
+    if (pages.length === 0) pages.push([]);
+
+    const totalPages = pages.length;
+    let curPage = Number(gameState.journalPage || 0);
+    if (curPage < 0) curPage = 0;
+    if (curPage >= totalPages) curPage = totalPages - 1;
+    gameState.journalPage = curPage;
+    const pageItems = pages[curPage];
+    const pageSeason = (pageItems[0] && pageItems[0].seasonYear) || formatSeasonSlash(gameState.season || 1);
+
+    const turnDir = gameState._journalTurnDir || '';
+    const prevPageHtml = gameState._journalPrevPageHtml || '';
+    gameState._journalTurnDir = '';
+    gameState._journalPrevPageHtml = '';
+
+    const buildJournalPageInner = (items, headSeason) => {
+      if (!items || items.length === 0) {
+        return '<div class="comm-empty-msg">試合・移籍・経営の節目が日付順に記される。</div>';
+      }
+      let prevSy = headSeason;
+      return items.map(item => {
+        const res = buildSingleEntryHtml(item, prevSy);
+        prevSy = res.season;
+        return res.html;
       }).join('');
     };
 
-    const currentInnerHtml = buildJournalPageInner(pageItems);
+    const currentInnerHtml = buildJournalPageInner(pageItems, pageSeason);
     const turnOverlayHtml = (turnDir && prevPageHtml)
       ? `<div class="journal-turn-sheet ${turnDir === 'next' ? 'is-turn-next' : 'is-turn-prev'}" aria-hidden="true">${prevPageHtml}</div>`
       : '';
@@ -42277,7 +42333,7 @@ function renderClubRecordsView() {
       <div class="journal-paper">
         <div class="journal-paper-head">
           <span class="journal-paper-title">${playerClub ? escapeCommHtml(playerClub.name) : ''} 経営日誌</span>
-          <span class="journal-paper-season mono">${formatSeasonSlash(gameState.season || 1)}</span>
+          <span class="journal-paper-season mono">${escapeCommHtml(pageSeason)}</span>
         </div>
         <div class="journal-page-stage">
           <div class="journal-page-current ${underRevealCls}" id="journal-page-current">${currentInnerHtml}</div>
