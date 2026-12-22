@@ -43196,6 +43196,192 @@ body:not(.main-menu-active) .tab-view {
   border-bottom: none !important;
 }
 
+/* セーブスロットシート（タイトル画面統一・すりガラス＆フラットリスト） */
+#save-slots-modal .save-slots-modal-card {
+  background: rgba(18, 22, 28, 0.88) !important;
+  backdrop-filter: blur(22px) saturate(135%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(135%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55) !important;
+  max-width: 440px;
+  overflow: hidden;
+}
+#save-slots-modal .save-slots-modal-card::before {
+  display: none !important;
+  content: none !important;
+}
+#save-slots-modal .profile-top-club-bar {
+  background: transparent !important;
+  border-top: none !important;
+  border-bottom: none !important;
+  padding: 14px 12px 10px 18px !important;
+  min-height: 0 !important;
+  align-items: center !important;
+}
+#save-slots-modal .save-slots-body {
+  padding: 0 18px 18px 18px !important;
+  background: transparent !important;
+}
+#save-slots-modal .save-slots-title {
+  margin: 0 !important;
+  font-size: 16.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0.04em !important;
+  color: #f1f5f9 !important;
+  border-bottom: none !important;
+  padding: 0 !important;
+}
+#save-slots-modal .save-slots-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0 !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+#save-slots-modal .save-slot-row {
+  width: 100%;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  padding: 14px 4px !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  text-align: left;
+  color: #e2e8f0;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+#save-slots-modal .save-slot-row.is-tap-row {
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+#save-slots-modal .save-slot-row.is-tap-row:hover,
+#save-slots-modal .save-slot-row.is-tap-row:active {
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+#save-slots-modal .save-slot-row.is-empty {
+  opacity: 0.55;
+}
+#save-slots-modal .save-slot-row.is-empty.is-tap-row:hover {
+  opacity: 0.95;
+}
+#save-slots-modal .save-slot-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+#save-slots-modal .save-slot-index {
+  width: 14px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748b;
+  flex-shrink: 0;
+  text-align: center;
+}
+#save-slots-modal .save-slot-emblem {
+  width: 30px !important;
+  height: 30px !important;
+  flex-shrink: 0 !important;
+}
+#save-slots-modal .save-slot-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+#save-slots-modal .save-slot-club-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+#save-slots-modal .save-slot-club {
+  font-size: 14.5px !important;
+  font-weight: 700 !important;
+  color: #f1f5f9 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#save-slots-modal .save-slot-div {
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  color: #8a94a0 !important;
+  background: none !important;
+  border: none !important;
+  padding: 0 !important;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#save-slots-modal .save-slot-meta {
+  font-size: 11px !important;
+  color: #94a3b8 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#save-slots-modal .save-slot-empty-label {
+  font-size: 13.5px;
+  color: #94a3b8;
+}
+#save-slots-modal .save-slot-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+#save-slots-modal .save-slot-time {
+  font-size: 10.5px;
+  color: #64748b;
+  white-space: nowrap;
+}
+#save-slots-modal .save-slot-chevron {
+  font-size: 14px;
+  color: rgba(148, 163, 184, 0.7);
+  flex-shrink: 0;
+}
+#save-slots-modal .save-slot-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  flex-shrink: 0 !important;
+}
+#save-slots-modal .save-slot-text-btn {
+  background: none;
+  border: none;
+  padding: 4px 2px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color 0.12s ease;
+}
+#save-slots-modal .save-slot-text-btn:hover,
+#save-slots-modal .save-slot-text-btn:active {
+  color: #2ecc71;
+}
+#save-slots-modal .save-slot-text-btn.is-danger {
+  color: #f87171;
+}
+#save-slots-modal .save-slot-text-btn.is-danger:hover {
+  color: #fca5a5;
+}
+
 /* 経営日誌（記録・表彰内の紙の手帳風UI） */
 .journal-paper {
   position: relative;
