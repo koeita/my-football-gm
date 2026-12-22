@@ -41367,11 +41367,20 @@ body::-webkit-scrollbar,
   pointer-events: none;
 }
 .cinematic-overlay[data-layout="trophy_lift"] {
-  background: transparent;
+  background: #0c0f13;
+}
+.cinematic-overlay[data-layout="trophy_lift"] .cinematic-bg-3d-stage.is-3d-active {
+  opacity: 1;
+}
+.cinematic-overlay[data-layout="trophy_lift"] .cinematic-bg-3d-stage::after {
+  background: radial-gradient(circle at 50% 46%, rgba(10, 14, 20, 0.04) 0%, rgba(10, 14, 20, 0.44) 88%);
 }
 .cin-lift-top {
-  background-color: transparent;
-  padding: 4px 12px;
+  background-color: rgba(12, 15, 19, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 6px;
+  padding: 5px 12px;
 }
 .cin-lift-eyebrow {
   font-size: 12px;
@@ -41394,9 +41403,12 @@ body::-webkit-scrollbar,
 .cin-lift-bottom {
   width: 100%;
   max-width: 520px;
-  background-color: transparent;
+  background-color: rgba(12, 15, 19, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border-left: 3px solid #f39c12;
-  padding: 8px 14px;
+  border-radius: 0 8px 8px 0;
+  padding: 10px 14px;
   box-sizing: border-box;
   text-shadow: 0 1px 5px rgba(0, 0, 0, 0.9);
 }

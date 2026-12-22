@@ -977,28 +977,72 @@ const SoundEngine = (() => {
       };
     };
 
-    // 1. 実録音（sfx_goal_cheer.mp3）を素直に再生（過度なEQ・合成ノイズ・ピッチずらしを撤去）
+    // 1. 実録音（sfx_goal_cheer.mp3）をベースとして再生
     const mainSrc = ctx.createBufferSource();
     mainSrc.buffer = buf;
     const mainGain = ctx.createGain();
     mainGain.gain.setValueAtTime(0.001, startTime);
-    mainGain.gain.linearRampToValueAtTime(nodeGain, startTime + 0.012);
+    mainGain.gain.linearRampToValueAtTime(nodeGain * 1.0, startTime + 0.015);
     mainSrc.connect(mainGain);
     mainGain.connect(state.seChannelGainNode);
     attachAndTrack(mainSrc, mainGain);
     mainSrc.start(startTime, offsetSec);
 
-    // 2. 実録音拍手（デコード済みの場合のみ軽く重ねて余韻を添える）
+    // 2. 群衆の「ワーッ！」という爆発的な歓声レイヤー（母音フォルマントスイープ＋左右パン）
+    const noiseBuf = getOrCreatePinkNoiseBuffer(ctx);
+    if (noiseBuf && typeof ctx.createBiquadFilter === 'function') {
+      const formants = [
+        // F1（ワ→アの口開き：低中域の太い地響き歓声）
+        { fStart: 420, fPeak: 760, fEnd: 610, q: 2.2, gainMul: 0.42, pan: -0.25, delay: 0.0 },
+        // F2（母音「ワァー！」の明瞭な人の声帯域）
+        { fStart: 920, fPeak: 1320, fEnd: 1080, q: 2.8, gainMul: 0.34, pan: 0.25, delay: 0.03 },
+        // F3（スタジアム全体の広がり・高揚感）
+        { fStart: 1950, fPeak: 2450, fEnd: 2050, q: 2.4, gainMul: 0.14, pan: 0.0, delay: 0.05 }
+      ];
+      formants.forEach((fm) => {
+        const ns = ctx.createBufferSource();
+        ns.buffer = noiseBuf;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.setValueAtTime(fm.q, startTime);
+        const t0 = startTime + fm.delay;
+        bp.frequency.setValueAtTime(fm.fStart, t0);
+        bp.frequency.exponentialRampToValueAtTime(fm.fPeak, t0 + 0.20);
+        bp.frequency.exponentialRampToValueAtTime(fm.fEnd, t0 + 1.80);
+
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, t0);
+        g.gain.linearRampToValueAtTime(nodeGain * fm.gainMul, t0 + 0.06);
+        g.gain.setValueAtTime(nodeGain * fm.gainMul * 0.92, t0 + 0.85);
+        g.gain.exponentialRampToValueAtTime(0.0008, t0 + 2.95);
+
+        ns.connect(bp);
+        if (typeof ctx.createStereoPanner === 'function') {
+          const pan = ctx.createStereoPanner();
+          pan.pan.setValueAtTime(fm.pan, t0);
+          bp.connect(pan);
+          pan.connect(g);
+        } else {
+          bp.connect(g);
+        }
+        g.connect(state.seChannelGainNode);
+        attachAndTrack(ns, g);
+        ns.start(t0);
+        ns.stop(t0 + 3.0);
+      });
+    }
+
+    // 3. 実録音拍手（デコード済みの場合のみ少し遅れて重ねて余韻を添える）
     const applauseBuf = state.decodedBuffers.sfx_applause;
     if (applauseBuf) {
       const appDef = AUDIO_MANIFEST.sfx_applause || {};
       const appOffset = clampNum(appDef.trimStartSec || 0, 0, Math.max(0, applauseBuf.duration - 0.1));
-      const appStart = startTime + 0.20;
+      const appStart = startTime + 0.28;
       const appSrc = ctx.createBufferSource();
       appSrc.buffer = applauseBuf;
       const appGain = ctx.createGain();
       appGain.gain.setValueAtTime(0.001, appStart);
-      appGain.gain.linearRampToValueAtTime(nodeGain * 0.28, appStart + 0.14);
+      appGain.gain.linearRampToValueAtTime(nodeGain * 0.24, appStart + 0.16);
       appGain.gain.linearRampToValueAtTime(0.0001, appStart + 2.4);
       appSrc.connect(appGain);
       appGain.connect(state.seChannelGainNode);

@@ -10253,7 +10253,7 @@ function transitionToMatchSummary(isQuickResult = false) {
         club: playerClubObj,
         ...(buildTrophyLiftPayload(playerClubObj)),
         confetti: true,
-        sfx: 'sfx_applause',
+        sfx: 'sfx_goal_cheer',
         durationMs: 4800
       });
     } else if (
@@ -10307,7 +10307,7 @@ function transitionToMatchSummary(isQuickResult = false) {
             club: playerClubObj,
             ...(buildTrophyLiftPayload(playerClubObj)),
             confetti: true,
-            sfx: 'sfx_applause',
+            sfx: 'sfx_goal_cheer',
             durationMs: 4800
           });
         }
