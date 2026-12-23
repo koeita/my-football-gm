@@ -16,5 +16,6 @@ tmp/
 temp/
 node_modules/
 dist/
+www/
 __pycache__/
 *.pyc

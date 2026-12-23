@@ -6464,6 +6464,27 @@ const Stadium3DViewer = (() => {
     }, { passive: false });
   }
 
+  function bindWebGLContextHandlers(canvas) {
+    if (!canvas || canvas.dataset.webglCtxBound === '1') return;
+    canvas.dataset.webglCtxBound = '1';
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      stopLoop();
+      if (activeStageEl) {
+        activeStageEl.classList.remove('is-3d-active');
+      }
+    }, false);
+    canvas.addEventListener('webglcontextrestored', () => {
+      const restoreStage = activeStageEl;
+      const restoreOpts = activeMountOptions ? { ...activeMountOptions } : null;
+      clearQualityDependentCaches();
+      resetRendererForRecreate();
+      if (restoreStage && restoreStage.isConnected && restoreOpts && is3dEnabledBySettings() && viewMode !== '2d') {
+        mount(restoreStage, restoreOpts);
+      }
+    }, false);
+  }
+
   function unmount() {
     mountSeq++;
     stopLoop();
@@ -6568,6 +6589,7 @@ const Stadium3DViewer = (() => {
           renderer.shadowMap.needsUpdate = true;
           renderer.domElement.className = 'stadium-3d-canvas';
           bindPointerControls(renderer.domElement);
+          bindWebGLContextHandlers(renderer.domElement);
         }
 
         renderer.domElement.style.pointerEvents = isCinematicMode() ? 'none' : '';

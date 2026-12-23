@@ -677,7 +677,7 @@
   --tier-good: #a3e635;
   --tier-mid: #fbbf24;
   --tier-low: #f87171;
-  --font-sans: 'Barlow Condensed', 'M PLUS Rounded 1c', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: 'Barlow Condensed', 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', 'Hiragino Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: 'Roboto Mono', 'Barlow Condensed', Menlo, Consolas, monospace;
   --font-display: 'Barlow Condensed', 'Roboto Mono', sans-serif;
 
@@ -15671,6 +15671,7 @@ button.hidden,
   gap: 0;
   width: 100%;
   max-height: calc(100vh - 250px);
+  max-height: calc(100dvh - 250px);
   min-height: 440px;
   overflow-y: auto;
   overflow-x: hidden;

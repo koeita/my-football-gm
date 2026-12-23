@@ -1,0 +1,26 @@
+{
+  "appId": "com.example.footballgm",
+  "appName": "サッカークラブ経営日誌",
+  "webDir": "www",
+  "backgroundColor": "#121417",
+  "server": {
+    "androidScheme": "https"
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#121417",
+    "preferredContentMode": "mobile",
+    "limitsNavigationsToAppBoundDomains": true
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 600,
+      "backgroundColor": "#121417",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#121417"
+    }
+  }
+}

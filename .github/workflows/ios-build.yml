@@ -1,0 +1,54 @@
+name: iOS Web Bundle & Xcode Check
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ios-check:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Build www bundle for Capacitor
+        run: npm run build:ios-web
+
+      - name: Check ios project presence
+        id: check_ios
+        run: |
+          if [ -d "ios/App" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Sync Capacitor and build unsigned simulator archive
+        if: steps.check_ios.outputs.exists == 'true'
+        run: |
+          npm ci
+          npx cap sync ios
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Upload www bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-web-bundle
+          path: www/
+          retention-days: 7
