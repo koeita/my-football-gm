@@ -3092,6 +3092,34 @@ function initMainMenuAndModals() {
     });
   });
 
+  const btnExportSave = document.getElementById('btn-export-save-data');
+  if (btnExportSave) {
+    btnExportSave.addEventListener('click', () => {
+      exportAllSaveDataAsJson();
+    });
+  }
+
+  const btnImportSave = document.getElementById('btn-import-save-data');
+  const inputImportSave = document.getElementById('input-import-save-file');
+  if (btnImportSave && inputImportSave) {
+    btnImportSave.addEventListener('click', () => {
+      inputImportSave.value = '';
+      inputImportSave.click();
+    });
+    inputImportSave.addEventListener('change', async (e) => {
+      const file = e.target && e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        await importAllSaveDataFromJson(text);
+      } catch (err) {
+        await showAppAlert('バックアップファイルの読み込みに失敗しました。', { title: '読み込みエラー' });
+      } finally {
+        inputImportSave.value = '';
+      }
+    });
+  }
+
   const btnResetAll = document.getElementById('btn-reset-all-data');
   if (btnResetAll) {
     btnResetAll.addEventListener('click', async () => {
@@ -3131,6 +3159,242 @@ function initMainMenuAndModals() {
         closeSettingsModal();
       }
     });
+  }
+}
+
+const SAVE_BACKUP_APP_ID = 'my-football-gm';
+const SAVE_BACKUP_FORMAT_VERSION = 1;
+
+function isValidSaveSlotPayload(payload) {
+  return Boolean(payload && typeof payload === 'object' && payload.state && Array.isArray(payload.state.clubs));
+}
+
+function readLocalSlotPayloadSafe(slotId) {
+  try {
+    const raw = localStorage.getItem(getSlotStorageKey(slotId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return isValidSaveSlotPayload(parsed) ? parsed : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function buildSaveBackupPayload() {
+  if (typeof flushPendingAutoSave === 'function') {
+    try { flushPendingAutoSave(); } catch (e) {}
+  }
+
+  const slots = {};
+  for (let sid = 1; sid <= SAVE_SLOT_COUNT; sid++) {
+    let idbData = null;
+    try {
+      idbData = await readSaveFromIndexedDB(sid);
+    } catch (e) {
+      idbData = null;
+    }
+    const localData = readLocalSlotPayloadSafe(sid);
+    const idbValid = isValidSaveSlotPayload(idbData);
+    const localValid = isValidSaveSlotPayload(localData);
+    if (idbValid && localValid) {
+      slots[String(sid)] = (localData.savedAt || 0) >= (idbData.savedAt || 0) ? localData : idbData;
+    } else if (idbValid) {
+      slots[String(sid)] = idbData;
+    } else if (localValid) {
+      slots[String(sid)] = localData;
+    } else {
+      slots[String(sid)] = null;
+    }
+  }
+
+  let records = null;
+  try {
+    const rawRec = localStorage.getItem(RECORDS_STORAGE_KEY);
+    if (rawRec) records = JSON.parse(rawRec);
+  } catch (e) {}
+
+  let settings = null;
+  try {
+    const rawSet = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (rawSet) settings = JSON.parse(rawSet);
+  } catch (e) {}
+
+  return {
+    app: SAVE_BACKUP_APP_ID,
+    formatVersion: SAVE_BACKUP_FORMAT_VERSION,
+    exportedAt: new Date().toISOString(),
+    activeSlot: getActiveSaveSlot(),
+    slots,
+    records,
+    settings
+  };
+}
+
+function formatBackupFilename(dateObj = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  const y = dateObj.getFullYear();
+  const m = pad(dateObj.getMonth() + 1);
+  const d = pad(dateObj.getDate());
+  const hh = pad(dateObj.getHours());
+  const mm = pad(dateObj.getMinutes());
+  return `football_gm_backup_${y}${m}${d}_${hh}${mm}.json`;
+}
+
+async function exportAllSaveDataAsJson() {
+  try {
+    const backup = await buildSaveBackupPayload();
+    const hasAnySlot = Object.values(backup.slots).some(isValidSaveSlotPayload);
+    if (!hasAnySlot && !backup.records) {
+      await showAppAlert('書き出すセーブデータが見つかりません。', { title: 'データ書き出し' });
+      return false;
+    }
+
+    const jsonText = JSON.stringify(backup);
+    const filename = formatBackupFilename();
+    const blob = new Blob([jsonText], { type: 'application/json' });
+
+    // iOS Safari / WKWebView 等でファイル共有シートに対応している場合は優先利用
+    const isTouchMobile = typeof navigator !== 'undefined' && (
+      /iPad|iPhone|iPod/.test(navigator.userAgent || '')
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    );
+    if (isTouchMobile && typeof File === 'function' && typeof navigator.canShare === 'function' && typeof navigator.share === 'function') {
+      try {
+        const shareFile = new File([blob], filename, { type: 'application/json' });
+        if (navigator.canShare({ files: [shareFile] })) {
+          await navigator.share({ files: [shareFile], title: 'サッカークラブ経営日誌 バックアップ' });
+          return true;
+        }
+      } catch (shareErr) {
+        if (shareErr && shareErr.name === 'AbortError') return false;
+      }
+    }
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => {
+      try { URL.revokeObjectURL(url); } catch (e) {}
+    }, 1000);
+    return true;
+  } catch (err) {
+    await showAppAlert('セーブデータの書き出しに失敗しました。', { title: '書き出しエラー' });
+    return false;
+  }
+}
+
+function parseSaveBackupJson(jsonText) {
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch (e) {
+    return { ok: false, error: 'JSON形式が正しくありません。' };
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    return { ok: false, error: 'バックアップデータの形式が不正です。' };
+  }
+  if (parsed.app && parsed.app !== SAVE_BACKUP_APP_ID) {
+    return { ok: false, error: '別のアプリのバックアップファイルです。' };
+  }
+  if (!parsed.slots || typeof parsed.slots !== 'object') {
+    return { ok: false, error: 'セーブスロット情報が見つかりません。' };
+  }
+  const normalizedSlots = {};
+  let validCount = 0;
+  for (let sid = 1; sid <= SAVE_SLOT_COUNT; sid++) {
+    const candidate = parsed.slots[String(sid)];
+    if (isValidSaveSlotPayload(candidate)) {
+      normalizedSlots[sid] = candidate;
+      validCount++;
+    } else {
+      normalizedSlots[sid] = null;
+    }
+  }
+  if (validCount === 0 && !parsed.records) {
+    return { ok: false, error: '復元可能なセーブデータが含まれていません。' };
+  }
+  return {
+    ok: true,
+    activeSlot: normalizeSaveSlotId(parsed.activeSlot || 1),
+    slots: normalizedSlots,
+    validSlotCount: validCount,
+    records: (parsed.records && typeof parsed.records === 'object') ? parsed.records : null,
+    settings: (parsed.settings && typeof parsed.settings === 'object') ? parsed.settings : null
+  };
+}
+
+async function importAllSaveDataFromJson(jsonText) {
+  const parsed = parseSaveBackupJson(jsonText);
+  if (!parsed.ok) {
+    await showAppAlert(parsed.error, { title: '読み込みエラー' });
+    return false;
+  }
+
+  const ok = await showAppConfirm(
+    `バックアップから復元しますか？（セーブデータ ${parsed.validSlotCount}件）\n現在の保存データは上書きされます。`,
+    { okText: '復元する', danger: true }
+  );
+  if (!ok) return false;
+
+  try {
+    await deleteSaveFromIndexedDB('all');
+    for (let sid = 1; sid <= SAVE_SLOT_COUNT; sid++) {
+      try { localStorage.removeItem(getSlotStorageKey(sid)); } catch (e) {}
+      __idbCachedSavesBySlot[sid] = null;
+    }
+    __idbCachedSave = null;
+
+    let restoredActive = parsed.activeSlot;
+    if (!parsed.slots[restoredActive]) {
+      for (let sid = 1; sid <= SAVE_SLOT_COUNT; sid++) {
+        if (parsed.slots[sid]) {
+          restoredActive = sid;
+          break;
+        }
+      }
+    }
+    setActiveSaveSlot(restoredActive);
+
+    for (let sid = 1; sid <= SAVE_SLOT_COUNT; sid++) {
+      const slotData = parsed.slots[sid];
+      if (!slotData) continue;
+      const serialized = JSON.stringify(slotData);
+      await writeSaveToIndexedDB(slotData, sid, serialized);
+      if (sid === restoredActive) {
+        try {
+          localStorage.setItem(getSlotStorageKey(sid), serialized);
+        } catch (e) {
+          __localStorageQuotaExceeded = true;
+        }
+      }
+    }
+
+    if (parsed.records) {
+      try { localStorage.setItem(RECORDS_STORAGE_KEY, JSON.stringify(parsed.records)); } catch (e) {}
+    }
+    if (parsed.settings) {
+      try { localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(parsed.settings)); } catch (e) {}
+      loadSettingsFromStorage();
+    }
+
+    if (typeof stopAdvancingCalendar === 'function') stopAdvancingCalendar();
+    if (typeof clearDeferredDaySlideModals === 'function') clearDeferredDaySlideModals();
+    if (typeof gmModalQueue !== 'undefined' && Array.isArray(gmModalQueue)) gmModalQueue.length = 0;
+    if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.unmount === 'function') Stadium3DViewer.unmount();
+    autoSaveDirty = false;
+    if (typeof resetGameStateForLoad === 'function') resetGameStateForLoad();
+    updateContinueButtonUI();
+    closeSettingsModal();
+    if (typeof showMainMenuScreen === 'function') showMainMenuScreen();
+    await showAppAlert('バックアップの復元が完了しました。「続きから」で再開できます。', { title: '復元完了' });
+    return true;
+  } catch (err) {
+    await showAppAlert('バックアップの復元中にエラーが発生しました。', { title: '読み込みエラー' });
+    return false;
   }
 }
 

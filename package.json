@@ -11,7 +11,8 @@
     "test:unit": "python tests/run_tests.py --changed",
     "test:e2e": "python tests/run_e2e_tests.py",
     "test:vitest": "vitest run --changed",
-    "test:vitest:all": "vitest run"
+    "test:vitest:all": "vitest run",
+    "build:ios-web": "python scripts/build_ios_web.py"
   },
   "keywords": [
     "game",
