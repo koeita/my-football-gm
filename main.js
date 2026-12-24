@@ -22026,7 +22026,9 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
             rawApps = 1 + Math.round(seasonRoll01(i, 61) * 6);
           } else {
             gkEstablishedStarter = true;
-            rawApps = Math.max(26, rawApps);
+            // 下限固定(26)で26/29試合に集中するのを防ぎ、OVR・乱数に応じて自然に分散させる
+            const gkStarterBase = 30 + seasonOvrNorm * 8 + seasonWaveSigned(i, 63) * 5;
+            rawApps = clamp(Math.max(rawApps, gkStarterBase), 28, 45);
           }
         } else {
           // デビュー初年度（i === 0）の控え/ローテ/即主力プロフィールを反映
