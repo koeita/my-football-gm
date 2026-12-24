@@ -1504,10 +1504,10 @@ const MV_SOFT_CAP_BY_POS = {
   CB: { th: 58000, max: 152000 },
   SB: { th: 42000, max: 120000 },
   DM: { th: 55000, max: 150000 },
-  CM: { th: 75000, max: 165000 },
-  AM: { th: 90000, max: 200000 },
-  WG: { th: 90000, max: 200000 },
-  CF: { th: 95000, max: 210000 }
+  CM: { th: 95000, max: 220000 },
+  AM: { th: 135000, max: 270000 },
+  WG: { th: 135000, max: 270000 },
+  CF: { th: 140000, max: 280000 }
 };
 
 function applyMarketValueSoftCap(val, threshold, maxCap) {
@@ -1662,9 +1662,21 @@ function calculateMarketValueFromOvrAndAge(ovr, age = 25, contractYears = 2, per
   const safeBoostMult = (typeof marketBoostMult === 'number' && !Number.isNaN(marketBoostMult) && marketBoostMult > 1.0)
     ? marketBoostMult
     : 1.0;
-  const rawFee = baseVal * ageFactor * contractFactor * posFactor * perfFactor * careerFactor * safeBoostMult;
+  let rawFee = baseVal * ageFactor * contractFactor * posFactor * perfFactor * careerFactor;
+  // ワールドトップ層（OVR 88+・全盛期前〜27歳中心）の攻撃系・CMをさらに引き離す
+  const isSuperstarAttPos = (detailPos === 'CF' || detailPos === 'WG' || detailPos === 'AM');
+  const isSuperstarCmPos = (detailPos === 'CM');
+  if ((isSuperstarAttPos || isSuperstarCmPos) && safeOvr > 87) {
+    const ovrEx = Math.min(7, safeOvr - 87);
+    // 25歳以下=1.00 -> 27歳=0.66 -> 28歳=0.49 -> 30歳以上=0.15（段差なく線形減衰）
+    const ageWeight = 1.0 - clamp((safeAge - 25) / 5, 0, 1) * 0.85;
+    const posWeight = isSuperstarAttPos ? 1.0 : 0.55;
+    const superstarMult = 1.0 + Math.min(0.75, Math.pow(ovrEx, 1.15) * 0.135 * posWeight * ageWeight);
+    rawFee *= superstarMult;
+  }
+  rawFee *= safeBoostMult;
   const softCapCfg = MV_SOFT_CAP_BY_POS[detailPos] || MV_SOFT_CAP_BY_POS.CM;
-  const effMax = safeBoostMult > 1.0 ? Math.round(softCapCfg.max * 1.10) : softCapCfg.max;
+  const effMax = safeBoostMult > 1.0 ? Math.round(softCapCfg.max * 1.08) : softCapCfg.max;
   const fee = Math.round(applyMarketValueSoftCap(rawFee, softCapCfg.th, effMax) / 100) * 100;
   return clamp(fee, safeBoostMult > 1.0 ? 100 : 200, effMax);
 }
@@ -1767,7 +1779,7 @@ function calculatePlayerMarketValue(player) {
   const injMult = typeof getInjuryMarketValueMultiplier === 'function'
     ? getInjuryMarketValueMultiplier(player)
     : 1.0;
-  const maxCap = Math.round(MV_SOFT_CAP_BY_POS.CF.max * 1.10);
+  const maxCap = Math.round(MV_SOFT_CAP_BY_POS.CF.max * 1.08);
   return injMult < 1.0
     ? clamp(Math.round((baseMarketVal * injMult) / 100) * 100, 100, maxCap)
     : baseMarketVal;
@@ -1783,13 +1795,14 @@ function calculateTransferFee(player) {
   const contractYears = player.contractYears !== undefined ? player.contractYears : 2;
   if (contractYears <= 0) return 0;
 
+  const MAX_ASK_FEE = 360000;
   const marketVal = calculatePlayerMarketValue(player);
   const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(player) : (player.ovr || 70);
   const age = player.age || 25;
 
   if (player.transferListed) {
     // 売却リスト掲載時はプレミアなしの市場価値相当額（市場価値は下回らない）
-    return clamp(marketVal, 200, 250000);
+    return clamp(marketVal, 200, MAX_ASK_FEE);
   }
 
   if (contractYears <= 1) {
@@ -1802,7 +1815,7 @@ function calculateTransferFee(player) {
     } else if (age >= 32) {
       expiringRatio = 1.00;
     }
-    const expiringFee = clamp(Math.round((marketVal * expiringRatio) / 100) * 100, marketVal, 250000);
+    const expiringFee = clamp(Math.round((marketVal * expiringRatio) / 100) * 100, marketVal, MAX_ASK_FEE);
     return Math.max(marketVal, expiringFee);
   }
 
@@ -1826,9 +1839,9 @@ function calculateTransferFee(player) {
   askRatio += ((Math.abs(idHash) % 6) - 2) * 0.01;
   askRatio = Math.max(1.02, askRatio);
 
-  let askFee = clamp(Math.round((marketVal * askRatio) / 100) * 100, marketVal, 250000);
-  if (askFee <= marketVal && marketVal < 250000) {
-    askFee = clamp(marketVal + 100, marketVal, 250000);
+  let askFee = clamp(Math.round((marketVal * askRatio) / 100) * 100, marketVal, MAX_ASK_FEE);
+  if (askFee <= marketVal && marketVal < MAX_ASK_FEE) {
+    askFee = clamp(marketVal + 100, marketVal, MAX_ASK_FEE);
   }
   return Math.max(marketVal, askFee);
 }
