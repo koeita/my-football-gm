@@ -172,13 +172,13 @@
   border: 1px solid rgba(167, 139, 250, 0.35);
 }
 
-/* 戦術タブの解説カード */
+/* 戦術タブの解説カード（親パネル内で多重枠線にしないフラット構成） */
 .tactics-overview-card {
-  background: var(--bg-surface, #22272e);
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
-  border-radius: var(--radius-panel, 14px);
-  padding: 14px;
-  margin-bottom: 16px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 6px 0 0;
+  margin-bottom: 0;
 }
 
 .tactics-guide-grid {
@@ -15405,23 +15405,26 @@ button.hidden,
 
 .fixture-venue-badge {
   font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 5px;
-  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 0;
+  border-radius: 0;
+  min-width: 34px;
+  text-align: center;
   flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .fixture-venue-home {
-  background: rgba(46, 204, 113, 0.15);
+  background: transparent;
   color: var(--accent-green);
-  border: 1px solid rgba(46, 204, 113, 0.3);
+  border: none;
 }
 
 .fixture-venue-away {
-  background: rgba(52, 152, 219, 0.15);
-  color: #3498db;
-  border: 1px solid rgba(52, 152, 219, 0.3);
+  background: transparent;
+  color: #38bdf8;
+  border: none;
 }
 
 .fixture-opponent-name {
@@ -20683,18 +20686,31 @@ body {
     box-sizing: border-box !important;
   }
 
-  /* 移籍市場・獲得ターゲット上部の4バッジ/3バッジを整然とした均等グリッドに収容 */
+  /* 移籍市場・獲得ターゲット上部のバッジ群を左揃えで整然と配置 */
   #market-pos-summary {
-    display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 4px !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    justify-content: flex-start !important;
+    align-items: baseline !important;
+    gap: 5px 14px !important;
     width: 100% !important;
   }
+  #market-pos-summary .power-badge {
+    width: auto !important;
+    justify-content: flex-start !important;
+    text-align: left !important;
+  }
   #market-subview-shortlist .team-power-badges {
-    display: grid !important;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    gap: 4px !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    justify-content: flex-start !important;
+    align-items: baseline !important;
+    gap: 5px 14px !important;
     width: 100% !important;
+  }
+  #market-subview-shortlist .team-power-badges .power-badge {
+    width: auto !important;
+    justify-content: flex-start !important;
   }
 
   /* モバイル選手名セルの重複カテゴリーバッジを抑制して行高肥大化を防止 */
@@ -20907,52 +20923,67 @@ body {
    ========================================== */
 .tactical-roles-chem-bar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: stretch;
   gap: 10px;
-  padding: 8px 12px;
+  padding: 0 0 12px;
   margin-bottom: 10px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 6px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0;
 }
 .roles-chem-metrics {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 6px 16px;
   font-size: 11.5px;
 }
 .chem-pill {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 8px;
-  border-radius: 4px;
-  background: rgba(15, 23, 42, 0.65);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: none;
 }
 .roles-chem-selectors {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
 }
 .role-select-item {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   font-size: 11px;
   color: var(--text-muted);
+  min-width: 0;
+}
+.role-select-item > span {
+  white-space: nowrap;
 }
 .role-select {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  height: 32px;
   background: #161b22;
   color: var(--text-main);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 4px;
-  padding: 3px 6px;
-  font-size: 11px;
-  max-width: 135px;
+  border-radius: 6px;
+  padding: 0 8px;
+  font-size: 12px;
+  box-sizing: border-box;
+}
+@media (max-width: 640px) {
+  .roles-chem-selectors {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
 }
 .pitch-node-cap {
   display: inline-flex;
@@ -22647,7 +22678,12 @@ body {
     font-size: 16px;
   }
   .ui-plate-val {
-    font-size: 15.5px;
+    font-size: 13.5px;
+    letter-spacing: 0;
+  }
+  .manager-current-card .ui-plate-grid {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.4fr) minmax(0, 0.85fr);
+    gap: 8px;
   }
   .fotmob-col-ovr {
     font-size: 13.5px;
@@ -23100,7 +23136,9 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 .office-comm-controls {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
+  width: 100%;
   flex-wrap: wrap;
 }
 
@@ -31349,9 +31387,21 @@ button.hof-record-name {
 
 .commercial-facilities-meta {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
   font-size: 11.5px;
   color: #8b949e;
+}
+
+.commercial-facilities-stat {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.commercial-facilities-stat:last-child {
+  white-space: normal;
+  flex-shrink: 1;
 }
 
 .commercial-facilities-stat strong {
@@ -33411,10 +33461,28 @@ button.hof-record-name {
   padding: 24px 12px;
   background: transparent;
   border: none;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 0;
   color: var(--text-muted);
   font-size: 12.5px;
+}
+
+.table-empty-cell {
+  padding: 0 !important;
+  text-align: left !important;
+  border-bottom: none !important;
+}
+
+.table-empty-inner {
+  position: sticky;
+  left: 0;
+  width: 100%;
+  max-width: calc(100vw - 44px);
+  padding: 28px 14px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  white-space: normal;
+  box-sizing: border-box;
 }
 
 .inline-my-club-tag {
@@ -33837,6 +33905,14 @@ button.hof-record-name {
   }
 
   .ui-header-select-group .ui-header-select {
+    flex: 1 1 0;
+  }
+
+  .ui-header-select-group #stats-comp-select {
+    flex: 1.75 1 0;
+  }
+
+  .ui-header-select-group #stats-category-select {
     flex: 1 1 0;
   }
 
@@ -39043,9 +39119,10 @@ body::-webkit-scrollbar,
 
   #tactical-board-panel.is-fotmob-board .manager-banner-row-bottom {
     width: 100% !important;
-    flex-wrap: nowrap !important;
+    flex-wrap: wrap !important;
     justify-content: space-between !important;
-    gap: 6px !important;
+    row-gap: 4px !important;
+    column-gap: 10px !important;
   }
 
   #tactical-board-panel.is-fotmob-board .board-readonly-pair {
@@ -42717,14 +42794,23 @@ input[type="range"]:not(.finance-range-slider)::-moz-range-thumb {
 }
 @media (max-width: 768px) {
   .market-offers-header {
-    gap: 8px !important;
+    gap: 10px 8px !important;
+    align-items: center !important;
   }
   .market-offers-title-wrap {
-    width: 100% !important;
-    flex: 1 1 100% !important;
-    justify-content: space-between !important;
+    display: contents !important;
+  }
+  .market-offers-title-wrap .panel-title {
+    order: 1 !important;
+  }
+  .market-offers-header .team-power-badges {
+    order: 2 !important;
+    width: auto !important;
+    margin-left: auto !important;
+    justify-content: flex-end !important;
   }
   .market-offers-header .offers-toggle-group {
+    order: 3 !important;
     width: 100% !important;
     flex: 1 1 100% !important;
   }
@@ -42732,10 +42818,6 @@ input[type="range"]:not(.finance-range-slider)::-moz-range-thumb {
     flex: 1 1 0 !important;
     padding: 7px 6px !important;
     font-size: 11.5px !important;
-  }
-  .market-offers-header .team-power-badges {
-    width: 100% !important;
-    justify-content: flex-end !important;
   }
 }
 
@@ -43282,6 +43364,9 @@ body:not(.main-menu-active) .tab-view {
   }
   body:not(.main-menu-active) #team-subview-schedule {
     padding-top: calc(var(--header-total-h) + 126px) !important;
+  }
+  body:not(.main-menu-active)[data-schedule-mode="list"] #team-subview-schedule {
+    padding-top: calc(var(--header-total-h) + 100px) !important;
   }
   body:not(.main-menu-active) #team-subview-schedule .team-schedule-panel {
     border-top: none !important;
