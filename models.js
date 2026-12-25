@@ -3246,6 +3246,15 @@ function generateEuropeanTransferList(existingUsedNames = null, scoutingLv = 1) 
 
   euroList.sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a));
   gameState.euroTransferList = euroList;
+
+  // 欧州コンペ参加クラブの players 配列に残留している退団済み・仮生成選手を同期削除
+  if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
+    const validEuroIds = new Set(euroList.map(p => p && p.id).filter(Boolean));
+    for (const ec of getEuropeanCompetitionClubsWithPlayers()) {
+      if (!ec || !Array.isArray(ec.players)) continue;
+      ec.players = ec.players.filter(p => p && !p._isMatchPlaceholder && !p.isRetired && validEuroIds.has(p.id));
+    }
+  }
 }
 
 /**
