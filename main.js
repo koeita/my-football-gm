@@ -31943,8 +31943,15 @@ function openInitialStaffSetupModal(club, options = {}) {
 
       body.querySelectorAll('.staff-candidate-card').forEach(card => {
         card.addEventListener('click', (e) => {
-          state.selectedManagerIdx = parseInt(e.currentTarget.dataset.mgrIndex, 10);
-          renderModalContent();
+          const nextIdx = parseInt(e.currentTarget.dataset.mgrIndex, 10);
+          if (Number.isNaN(nextIdx) || nextIdx === state.selectedManagerIdx) return;
+          state.selectedManagerIdx = nextIdx;
+          body.querySelectorAll('.staff-candidate-card').forEach(el => {
+            const isSel = parseInt(el.dataset.mgrIndex, 10) === nextIdx;
+            el.classList.toggle('selected', isSel);
+            const titleNode = el.querySelector('.flat-row-title');
+            if (titleNode) titleNode.style.color = isSel ? 'var(--accent-green)' : '#ffffff';
+          });
         });
       });
     } else {
@@ -32017,8 +32024,14 @@ function openInitialStaffSetupModal(club, options = {}) {
         el.addEventListener('click', (e) => {
           const cat = e.currentTarget.dataset.coachCat;
           const idx = parseInt(e.currentTarget.dataset.coachIdx, 10);
+          if (!cat || Number.isNaN(idx) || state.selectedCoachIdx[cat] === idx) return;
           state.selectedCoachIdx[cat] = idx;
-          renderModalContent();
+          body.querySelectorAll(`.initial-coach-choice[data-coach-cat="${cat}"]`).forEach(row => {
+            const isSel = parseInt(row.dataset.coachIdx, 10) === idx;
+            row.classList.toggle('selected', isSel);
+            const titleNode = row.querySelector('.flat-row-title');
+            if (titleNode) titleNode.style.color = isSel ? 'var(--accent-green)' : '#fff';
+          });
         });
       });
     }

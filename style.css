@@ -21397,6 +21397,11 @@ body {
   opacity: 0.68;
 }
 
+.staff-candidate-card,
+.initial-coach-choice {
+  border-left: 3px solid transparent !important;
+  box-sizing: border-box !important;
+}
 .staff-candidate-card.selected,
 .initial-coach-choice.selected {
   background: rgba(46, 204, 113, 0.08) !important;
