@@ -27140,33 +27140,46 @@ function renderGmOnboardingModal(renderOpts = {}) {
         nextBtn.disabled = false;
       }
       _gmOnbStreamDone = true;
+      const sealCode = String((st.club && (st.club.code || st.club.abbr || st.club.shortName)) || ctx.divCode || 'CLUB').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+      const contractHtml = (typeof GmCinemaEvents !== 'undefined' && typeof GmCinemaEvents.buildOfficialContractHtml === 'function')
+        ? GmCinemaEvents.buildOfficialContractHtml({
+            docLabel: 'GENERAL MANAGER CONTRACT',
+            docCode: `GM-${sealCode}-2026`,
+            clubName: ctx.clubName,
+            divCode: ctx.divCode,
+            dateText: '2026.07.01',
+            clubSealText: sealCode,
+            avatarHtml: emblemHtml,
+            title: 'GM 就任契約書',
+            partySubtitle: `${ctx.clubName} · ${ctx.divCode}`,
+            rows: [
+              { label: '就任者', value: `${ctx.gmName} / ${prologue.background.shortTitle}` },
+              { label: '所属', value: `${ctx.clubName} / ${ctx.divCode}` },
+              { label: '今季目標', value: prologue.cleanTargetLabel || ctx.targetLabel, accent: true }
+            ],
+            note: page.body,
+            signerLabel: '新GM 署名',
+            signerName: ctx.gmName,
+            signatureBoxId: 'gm-signature-box'
+          })
+        : `
+          <div class="gm-contract-stage">
+            <div class="gm-contract-head">
+              <div class="gm-onb-club-emblem">${emblemHtml}</div>
+              <div>
+                <h3 class="gm-prologue-title">${esc(ctx.clubName)} GM就任契約</h3>
+                <div class="gm-contract-sub mono">${esc(ctx.divCode)} · 2026/07/01</div>
+              </div>
+            </div>
+            <p class="gm-contract-letter">${esc(page.body)}</p>
+            <div class="gm-signature-box" id="gm-signature-box">
+              <span class="gm-signature-label mono">${esc(ctx.gmName)}</span>
+            </div>
+          </div>
+        `;
       bodyEl.innerHTML = `
-        <div class="gm-prologue-top-spacer"></div>
-        <div class="gm-contract-stage">
-          <div class="gm-contract-head">
-            <div class="gm-onb-club-emblem">${emblemHtml}</div>
-            <div>
-              <h3 class="gm-prologue-title">${esc(ctx.clubName)} GM就任契約</h3>
-              <div class="gm-contract-sub mono">${esc(ctx.divCode)} · 2026/07/01</div>
-            </div>
-          </div>
-          <div class="ui-kv-list gm-contract-kv">
-            <div class="ui-kv-row">
-              <div class="ui-kv-label">GM</div>
-              <div class="ui-kv-content mono"><strong>${esc(ctx.gmName)}</strong> / ${esc(prologue.background.shortTitle)}</div>
-            </div>
-            <div class="ui-kv-row">
-              <div class="ui-kv-label">今季目標</div>
-              <div class="ui-kv-content mono"><strong class="accent-green">${esc(prologue.cleanTargetLabel || ctx.targetLabel)}</strong></div>
-            </div>
-          </div>
-          <p class="gm-contract-letter">${esc(page.body)}</p>
-          <div class="gm-signature-box" id="gm-signature-box">
-            <span class="gm-signature-label mono">${esc(ctx.gmName)}</span>
-            <svg class="gm-signature-svg" viewBox="0 0 180 38" aria-hidden="true">
-              <path class="gm-signature-path" d="M8,28 C22,6 34,32 46,16 C56,4 62,29 76,21 C90,13 102,27 118,14 C130,5 142,25 172,17" />
-            </svg>
-          </div>
+        <div class="gm-morning-paper-wrap">
+          ${contractHtml}
         </div>
       `;
     } else {

@@ -45929,6 +45929,251 @@ body:not(.main-menu-active) .tab-view {
   }
 }
 
+/* ==========================================================================
+   クラブ公式契約書ドキュメント（上質ボンド紙・条項表・濃紺万年筆サイン・押印スタンプ）
+   ========================================================================== */
+.gm-contract-document {
+  position: relative;
+  width: 100%;
+  max-width: 600px;
+  background: linear-gradient(170deg, #fcfbf7 0%, #f5f1e6 60%, #ede7d8 100%);
+  color: #1c1a17;
+  padding: 18px 18px 16px;
+  border: 1px solid #302b24;
+  outline: 1px solid rgba(48, 43, 36, 0.24);
+  outline-offset: -6px;
+  box-shadow: 0 20px 46px rgba(0, 0, 0, 0.68), 0 2px 6px rgba(0, 0, 0, 0.35);
+  box-sizing: border-box;
+  animation: gmPaperDropIn 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.gm-ct-letterhead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+  border-bottom: 2px solid #23201c;
+  box-shadow: 0 3px 0 -2px rgba(35, 32, 28, 0.35);
+}
+.gm-ct-lh-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.gm-ct-doc-type {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  color: #14532d;
+  white-space: nowrap;
+}
+.gm-ct-club-line {
+  font-family: Georgia, "Yu Mincho", "Hiragino Mincho ProN", serif;
+  font-size: 12px;
+  font-weight: 700;
+  color: #3b362e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gm-ct-lh-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #5c554a;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.gm-ct-title-block {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.gm-ct-avatar-badge {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.gm-ct-avatar-badge canvas,
+.gm-ct-avatar-badge svg {
+  image-rendering: pixelated;
+}
+.gm-ct-title-text {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.gm-ct-title {
+  margin: 0 0 3px;
+  font-family: Georgia, "Yu Mincho", "Hiragino Mincho ProN", serif;
+  font-size: clamp(16px, 4.4vw, 20px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #11100e;
+  line-height: 1.25;
+}
+.gm-ct-preamble {
+  font-family: Georgia, "Yu Mincho", "Hiragino Mincho ProN", serif;
+  font-size: 10.5px;
+  color: #595246;
+  line-height: 1.45;
+}
+.gm-ct-articles {
+  border-top: 1px solid rgba(35, 32, 28, 0.35);
+  border-bottom: 1px solid rgba(35, 32, 28, 0.35);
+  margin-bottom: 11px;
+}
+.gm-ct-article-row {
+  display: grid;
+  grid-template-columns: 42px 74px 1fr;
+  align-items: baseline;
+  gap: 6px;
+  padding: 7px 2px;
+  border-bottom: 1px solid rgba(35, 32, 28, 0.14);
+}
+.gm-ct-article-row:last-child {
+  border-bottom: none;
+}
+.gm-ct-art-no {
+  font-size: 10px;
+  font-weight: 800;
+  color: #6b6355;
+  white-space: nowrap;
+}
+.gm-ct-art-label {
+  font-family: Georgia, "Yu Mincho", "Hiragino Mincho ProN", serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #3f3a32;
+  white-space: nowrap;
+}
+.gm-ct-art-val {
+  font-size: 12px;
+  font-weight: 800;
+  color: #141311;
+  line-height: 1.4;
+}
+.gm-ct-art-val.is-accent {
+  color: #14532d;
+}
+.gm-ct-clause-note {
+  margin: 0 0 14px;
+  font-family: Georgia, "Yu Mincho", "Hiragino Mincho ProN", serif;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #2b2722;
+}
+.gm-ct-sign-area {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(35, 32, 28, 0.22);
+}
+.gm-ct-seal-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.gm-ct-sign-caption {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #6b6355;
+}
+.gm-ct-seal-stamp {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 2px solid #991b1b;
+  color: #991b1b;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+  transform: rotate(-10deg) scale(1.22);
+  opacity: 0.24;
+  transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.gm-ct-sign-area.is-signed .gm-ct-seal-stamp {
+  opacity: 0.92;
+  transform: rotate(-10deg) scale(1);
+}
+.gm-ct-seal-top {
+  font-size: 7px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+}
+.gm-ct-seal-code {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+.gm-ct-sig-col {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+}
+.gm-ct-sig-line-wrap {
+  width: 100%;
+  max-width: 210px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.gm-ct-sig-svg {
+  width: 164px;
+  height: 36px;
+  display: block;
+}
+.gm-ct-sig-path {
+  fill: none;
+  stroke: #1e3a8a;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 280;
+  stroke-dashoffset: 280;
+  transition: stroke-dashoffset 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.gm-ct-sign-area.is-signed .gm-ct-sig-path {
+  stroke-dashoffset: 0;
+}
+.gm-ct-signer-name {
+  width: 100%;
+  text-align: right;
+  padding-top: 3px;
+  border-top: 1px solid #23201c;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #36322b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (min-width: 640px) {
+  .gm-contract-document {
+    padding: 22px 26px 20px;
+  }
+  .gm-ct-article-row {
+    grid-template-columns: 48px 86px 1fr;
+    padding: 8px 4px;
+  }
+}
+
 @media (max-width: 768px) {
   .gm-cinema-topbar {
     padding: calc(max(var(--safe-top, 0px), 10px) + 2px) 14px 6px;

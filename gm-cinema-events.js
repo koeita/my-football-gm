@@ -300,6 +300,79 @@
     if (cb) cb();
   }
 
+  function buildOfficialContractHtml(opts = {}) {
+    const docLabel = opts.docLabel || 'OFFICIAL CONTRACT';
+    const docCode = opts.docCode || `DOC-${String(opts.dateText || getDateTextSafe()).replace(/[^0-9]/g, '').slice(0, 8) || '20260701'}`;
+    const clubName = opts.clubName || '';
+    const divCode = opts.divCode || getDivCodeSafe();
+    const dateText = String(opts.dateText || getDateTextSafe()).replace(/\//g, '.');
+    const title = opts.title || '公式契約書';
+    const partySubtitle = opts.partySubtitle || `${clubName} · ${divCode}`;
+    const avatarHtml = opts.avatarHtml || '';
+    const rows = Array.isArray(opts.rows) ? opts.rows : [];
+    const note = opts.note || '';
+    const clubSealText = opts.clubSealText || 'OFFICIAL';
+    const signerLabel = opts.signerLabel || '署名';
+    const signerName = opts.signerName || 'L. Vance';
+    const signatureBoxId = opts.signatureBoxId || 'gm-ce-signature-box';
+
+    const articlesHtml = rows.map((r, i) => `
+      <div class="gm-ct-article-row">
+        <span class="gm-ct-art-no mono">第${i + 1}条</span>
+        <span class="gm-ct-art-label">${escHtml(r.label)}</span>
+        <span class="gm-ct-art-val mono ${r.accent ? 'is-accent' : ''}">${escHtml(r.value)}</span>
+      </div>
+    `).join('');
+
+    return `
+      <article class="gm-contract-document" aria-label="公式契約書">
+        <header class="gm-ct-letterhead">
+          <div class="gm-ct-lh-left">
+            <span class="gm-ct-doc-type mono">${escHtml(docLabel)}</span>
+            <span class="gm-ct-club-line">${escHtml(partySubtitle)}</span>
+          </div>
+          <div class="gm-ct-lh-right mono">
+            <span>${escHtml(docCode)}</span>
+            <span>${escHtml(dateText)}</span>
+          </div>
+        </header>
+
+        <div class="gm-ct-title-block">
+          ${avatarHtml ? `<div class="gm-ct-avatar-badge">${avatarHtml}</div>` : ''}
+          <div class="gm-ct-title-text">
+            <h3 class="gm-ct-title">${escHtml(title)}</h3>
+            <div class="gm-ct-preamble">以下の条件をもって、当クラブとの正式契約を締結する。</div>
+          </div>
+        </div>
+
+        <div class="gm-ct-articles">
+          ${articlesHtml}
+        </div>
+
+        ${note ? `<p class="gm-ct-clause-note">${escHtml(note)}</p>` : ''}
+
+        <div class="gm-ct-sign-area" id="${escHtml(signatureBoxId)}">
+          <div class="gm-ct-seal-col">
+            <span class="gm-ct-sign-caption mono">クラブ承認印</span>
+            <div class="gm-ct-seal-stamp mono" aria-hidden="true">
+              <span class="gm-ct-seal-top">SEALED</span>
+              <span class="gm-ct-seal-code">${escHtml(clubSealText)}</span>
+            </div>
+          </div>
+          <div class="gm-ct-sig-col">
+            <span class="gm-ct-sign-caption mono">${escHtml(signerLabel)}</span>
+            <div class="gm-ct-sig-line-wrap">
+              <svg class="gm-ct-sig-svg" viewBox="0 0 180 38" aria-hidden="true">
+                <path class="gm-ct-sig-path" d="M8,28 C22,6 34,32 46,16 C56,4 62,29 76,21 C90,13 102,27 118,14 C130,5 142,25 172,17" />
+              </svg>
+              <span class="gm-ct-signer-name mono">${escHtml(signerName)}</span>
+            </div>
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
   function buildMorningNewspaperHtml(opts = {}) {
     const edition = opts.edition || '最終版';
     const divCode = opts.divCode || getDivCodeSafe();
@@ -435,7 +508,7 @@
       return;
     }
 
-    // 2. 契約書＆直筆サイン演出
+    // 2. 公式契約書＆直筆サイン・押印演出
     if (step.type === 'contract') {
       clearStream();
       sync3DStage(step);
@@ -447,31 +520,26 @@
         nextBtn.textContent = step.buttonLabel || '契約書に署名する';
         nextBtn.disabled = false;
       }
-      const rowsHtml = (step.rows || []).map(r => `
-        <div class="ui-kv-row">
-          <div class="ui-kv-label">${escHtml(r.label)}</div>
-          <div class="ui-kv-content mono">${r.accent ? `<strong class="accent-green">${escHtml(r.value)}</strong>` : `<strong>${escHtml(r.value)}</strong>`}</div>
-        </div>
-      `).join('');
+      const contractHtml = buildOfficialContractHtml({
+        docLabel: step.docLabel || 'OFFICIAL CONTRACT',
+        docCode: step.docCode || '',
+        clubName: step.clubName || '',
+        divCode: step.divCode || getDivCodeSafe(),
+        dateText: step.dateText || getDateTextSafe(),
+        title: step.title || '公式契約書',
+        partySubtitle: step.subtitle || '',
+        avatarHtml: step.avatarHtml || '',
+        rows: step.rows || [],
+        note: step.note || '',
+        clubSealText: step.clubSealText || 'CLUB',
+        signerLabel: step.signerLabel || '当事者署名',
+        signerName: step.signerName || 'L. Vance',
+        signatureBoxId: 'gm-ce-signature-box'
+      });
 
       bodyEl.innerHTML = `
-        <div class="gm-prologue-top-spacer"></div>
-        <div class="gm-contract-stage">
-          <div class="gm-contract-head">
-            ${step.avatarHtml ? `<div class="gm-ce-avatar-wrap">${step.avatarHtml}</div>` : ''}
-            <div>
-              <h3 class="gm-prologue-title">${escHtml(step.title || '')}</h3>
-              <div class="gm-contract-sub mono">${escHtml(step.subtitle || '')}</div>
-            </div>
-          </div>
-          <div class="ui-kv-list gm-contract-kv">${rowsHtml}</div>
-          ${step.note ? `<p class="gm-contract-letter">${escHtml(step.note)}</p>` : ''}
-          <div class="gm-signature-box" id="gm-ce-signature-box">
-            <span class="gm-signature-label mono">${escHtml(step.signerName || 'L. Vance')}</span>
-            <svg class="gm-signature-svg" viewBox="0 0 180 38" aria-hidden="true">
-              <path class="gm-signature-path" d="M8,28 C22,6 34,32 46,16 C56,4 62,29 76,21 C90,13 102,27 118,14 C130,5 142,25 172,17" />
-            </svg>
-          </div>
+        <div class="gm-morning-paper-wrap">
+          ${contractHtml}
         </div>
       `;
       if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(bodyEl);
@@ -1031,15 +1099,21 @@
       {
         type: 'contract',
         bg: 'signing',
+        docLabel: 'GENERAL MANAGER CONTRACT',
+        docCode: `GM-${String(nextClub.code || nextClub.abbr || nextClub.shortName || nextClub.id || 'CLB').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)}`,
+        clubName: nextClub.name,
+        divCode,
+        clubSealText: String(nextClub.code || nextClub.abbr || nextClub.shortName || divCode || 'CLUB').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4),
         avatarHtml: emblemHtml,
-        title: `${nextClub.name} GM就任契約`,
-        subtitle: `${divCode} · ${getDateTextSafe()}`,
+        title: 'GM 就任契約書',
+        subtitle: `${nextClub.name} · ${divCode}`,
         rows: [
-          { label: '新GM', value: gmName },
-          { label: '新天地', value: `${nextClub.name} / ${divCode}` },
-          { label: '目標', value: targetClean, accent: true }
+          { label: '就任者', value: gmName },
+          { label: '所属', value: `${nextClub.name} / ${divCode}` },
+          { label: '今季目標', value: targetClean, accent: true }
         ],
-        note: `${prevClubName}で示した実績を買っての招聘だ。${nextClub.name}を次の高みへ導いてほしい。`,
+        note: `${prevClubName}での実績を評価し、当クラブの強化編成およびフットボール部門の統括権限を委任する。`,
+        signerLabel: '新GM 署名',
         signerName: gmName,
         buttonLabel: '署名して就任会見へ'
       },
@@ -1143,15 +1217,22 @@
         {
           type: 'contract',
           bg: 'signing',
+          docLabel: 'FIRST TEAM MANAGER CONTRACT',
+          docCode: `MGR-${String(club.code || club.abbr || club.shortName || club.id || 'CLB').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)}`,
+          clubName: club.name,
+          divCode,
+          dateText: dateStr,
+          clubSealText: String(club.code || club.abbr || club.shortName || divCode || 'CLUB').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4),
           avatarHtml,
-          title: `${mgr.name} 新監督契約`,
-          subtitle: `${club.name} · ${divCode} · ${dateStr}`,
+          title: 'トップチーム監督 契約書',
+          subtitle: `${club.name} · ${divCode}`,
           rows: [
-            { label: '得意陣形', value: `${mgr.preferredFormation || '4-3-3'} / ${tacticLabel}`, accent: true },
+            { label: '監督', value: `${mgr.name} / ${mgr.nationality || ''} ${mgr.age || 45}歳` },
             { label: '契約条件', value: `週給 ${curSym}${mgr.weeklyWage || 50}k / ${mgr.contractYears || 3}年契約` },
-            { label: '国籍・年齢', value: `${mgr.nationality || ''} ${mgr.age || 45}歳` }
+            { label: '基本方針', value: `${mgr.preferredFormation || '4-3-3'} / ${tacticLabel}`, accent: true }
           ],
-          note: `${club.name}の新たな指揮官として迎え入れる。ピッチ上の戦術構築を託した。`,
+          note: `当クラブトップチームの指揮およびチーム編成に関する協議権限を委任する。`,
+          signerLabel: '契約当事者 署名',
           signerName: `${gmName}  ×  ${mgr.name}`,
           buttonLabel: '契約書に署名する'
         },
@@ -1201,19 +1282,30 @@
     const years = pl.contractYears || ctx.years || 4;
     const pos = pl.primaryPosition || pl.pos || 'FW';
 
+    const tierPraise = ovr >= 84
+      ? '欧州屈指の実力者'
+      : (ovr >= 80 ? 'リーグトップクラスの実力者' : '即戦力クラスの注目株');
+
     return openSequence([
       {
         type: 'contract',
         bg: 'signing',
+        docLabel: 'PLAYER REGISTRATION AGREEMENT',
+        docCode: `REG-${String(club.code || club.abbr || club.shortName || club.id || 'CLB').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)}`,
+        clubName: club.name,
+        divCode,
+        dateText: dateStr,
+        clubSealText: String(club.code || club.abbr || club.shortName || divCode || 'CLUB').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4),
         avatarHtml,
-        title: `${pl.fullName || pl.name} 獲得契約`,
-        subtitle: `${club.name} · ${divCode} · ${dateStr}`,
+        title: '選手登録契約書',
+        subtitle: `${club.name} · ${divCode}`,
         rows: [
-          { label: 'ポジション', value: `${pos} / OVR ${ovr}`, accent: true },
+          { label: '契約選手', value: `${pl.fullName || pl.name} / ${pos}`, accent: true },
           { label: '移籍金', value: feeText },
-          { label: '契約条件', value: `背番号 #${pl.squadNumber || '-'} / 週給 ${curSym}${pl.wage || 40}k / ${years}年` }
+          { label: '契約条件', value: `週給 ${curSym}${pl.wage || 40}k / ${years}年 / #${pl.squadNumber || '-'}` }
         ],
-        note: `${club.name}の新たな主軸として契約に合意した。スタンドの期待を背負いピッチへ立つ。`,
+        note: `当クラブの登録選手として、公式戦およびチーム活動に関する諸規程を遵守する。`,
+        signerLabel: '当事者 署名',
         signerName: `${gmName}  ×  ${pl.name}`,
         buttonLabel: '契約書に署名する'
       },
@@ -1235,7 +1327,7 @@
           {
             tag: '市場解説',
             source: '本紙移籍担当',
-            body: `OVR${ovr}の実力者を${feeText}で確保。${club.name}の本気度がライバル各クラブへ強く印象づけられた。`
+            body: `${tierPraise}を${feeText}で確保。${club.name}の本気度がライバル各クラブへ強く印象づけられた。`
           },
           {
             tag: '現地の声',
@@ -1521,6 +1613,7 @@
     openBoardCrisisSummit,
     maybeTriggerBoardCrisisSummit,
     recordMatchForShortTermPledge,
+    buildOfficialContractHtml,
     buildMorningNewspaperHtml,
     isOpen,
     detectPressMood
