@@ -33749,6 +33749,40 @@ button.hof-record-name {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+  flex-shrink: 0;
+  touch-action: none;
+}
+
+#initial-staff-setup-modal {
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  touch-action: none !important;
+  padding: 12px !important;
+  box-sizing: border-box !important;
+}
+#initial-staff-setup-modal .staff-setup-card {
+  width: 100% !important;
+  max-width: 760px !important;
+  max-height: calc(100dvh - 24px) !important;
+  margin: 0 auto !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+#initial-staff-setup-modal .info-popup-header {
+  flex-shrink: 0 !important;
+  touch-action: none !important;
+}
+#initial-staff-setup-modal #staff-setup-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y !important;
 }
 
 .fixture-preview-footer {
