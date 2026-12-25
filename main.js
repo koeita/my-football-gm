@@ -6504,71 +6504,240 @@ function showTacticInfoPopup(tacticKey) {
   });
 }
 
-const GM_GLOSSARY_DEFINITIONS = [
-  {
-    key: 'manager_trust',
-    group: '監督・戦術',
-    title: '監督信頼度',
-    summary: '采配の尊重と補強への協力がチームの力を引き出す',
-    rows: [
-      { label: '上がる', text: '監督の得意陣形・得意戦術で勝つ。監督要望の補強、起用相談の承認、契約延長、面談での支持でも高まる' },
-      { label: '下がる', text: '業務一覧からの起用・戦術提案をGM権限で強行する。希望に沿わない補強・売却や意見の対立が続くと下がる' },
-      { label: '影響', text: '80%以上で得意方針と一致した試合で攻守が噛み合う。40%未満で戦術が浸透せず不安定になり、10%以下で進退問題に発展' }
-    ]
-  },
-  {
-    key: 'tactical_penetration',
-    group: '監督・戦術',
-    title: '戦術浸透度',
-    summary: '監督の得意方針と積み上げた試合数で決まる組織力',
-    rows: [
-      { label: '決まり方', text: '現在の陣形と戦術が監督の得意方針と一致した状態で試合を重ねるほど浸透度が上がり、一致しない試合や信頼度40%未満では下がって停滞する' },
-      { label: '影響', text: '一致と浸透度が高いほど監督の指導力がピッチ全体に行き渡り、攻守両面の組織力が底上げされる。停滞時は監督効果がなくなりチーム力が落ちる' }
-    ]
-  },
-  {
-    key: 'team_chemistry',
-    group: '監督・戦術',
-    title: 'チーム連携',
-    summary: '高い士気と主将の存在、馴染んだ選手で攻撃が噛み合う',
-    rows: [
-      { label: '上がる', text: '先発メンバーの士気を高く保ち、主将に指名した選手を先発させる。チームに馴染んだメンバーを中心に組む' },
-      { label: '下がる', text: '加入直後で適応途中の選手を同時に多く先発させると下がる' },
-      { label: '影響', text: '選手同士の連係と攻撃の噛み合わせに直結し、得点力と決定力を高める' }
-    ]
-  },
-  {
-    key: 'board_confidence',
-    group: '経営・財務',
-    title: '理事会評価',
-    summary: '戦績と目標順位に対する理事会の信任度',
-    rows: [
-      { label: '上がる', text: '公式戦で勝ち点を重ね、目標順位以内を維持する' },
-      { label: '下がる', text: '目標順位を大きく下回る状況での敗戦や低迷が続く' },
-      { label: '影響', text: '10%以下で解任。2部降格後に1年復帰を逃しても、6位以内かつ評価50%以上なら1度だけ続投の猶予が残る' }
-    ]
-  },
-  {
-    key: 'club_reputation',
-    group: '経営・財務',
-    title: 'クラブ格（Rep）',
-    summary: '戦力と実績に応じたクラブの格付け',
-    rows: [
-      { label: '決まり方', text: 'クラブの戦力規模と所属ディビジョンに応じた評価値' },
-      { label: '影響', text: '名将（目安6200以上・4500以上）の招聘可否、選手の移籍関心度、スポンサー額やファン層の基盤に関わる' }
-    ]
-  },
-  {
-    key: 'psr',
-    group: '経営・財務',
-    title: 'PSR財務規律（3年累積）',
-    summary: `直近3年の累積収支。上限-${getCurrencySymbol()}105.0Mを超えると処分対象`,
-    rows: [
-      { label: '基準', text: `直近3シーズンのクラブ純損益の合計。累積赤字の上限は -${getCurrencySymbol()}105.0M` },
-      { label: '影響', text: '上限を超えると勝ち点剥奪（6点・大幅超過時は10点）や補強禁止処分の対象となり、選手売却時に移籍予算へ回せる割合も下がる' }
-    ]
-  }
+const GM_GLOSSARY_GROUPS = [
+  { id: 'ALL', label: 'すべて' },
+  { id: 'squad', label: '編成・選手' },
+  { id: 'tactics', label: '監督・戦術' },
+  { id: 'transfer', label: '移籍・契約' },
+  { id: 'club', label: '経営・大会' }
 ];
+
+function getGmGlossaryDefinitions() {
+  const curSym = typeof getCurrencySymbol === 'function' ? getCurrencySymbol() : '£';
+  return [
+    {
+      key: 'ovr_and_attrs',
+      groupId: 'squad',
+      group: '編成・選手',
+      title: 'OVR・6大能力',
+      summary: '決定力・ドリブル・パス・スピード・守備・スタミナの加重評価',
+      keywords: 'ovr 能力 決定力 ドリブル パス スピード 守備 スタミナ',
+      rows: [
+        { label: '決まり方', text: 'ポジションごとに重視される6能力の比率で算出（例：CFは決定力40%、WGはスピード・ドリブル重視、CB/GKは守備重視）' },
+        { label: '実効値', text: '試合中は本来のOVRにポジション適性・疲労・調子・士気・負傷の補正が掛かる' }
+      ]
+    },
+    {
+      key: 'position_fit',
+      groupId: 'squad',
+      group: '編成・選手',
+      title: 'ポジション適性',
+      summary: '配置場所と適性の一致度で試合での発揮率が変わる',
+      keywords: 'ポジション 適性 本適性 サブ 不適性 特訓',
+      rows: [
+        { label: '発揮率', text: '本適性 100% / サブ適性 92% / 近接ポジション 85% / 完全不適性 70%' },
+        { label: '習得', text: '選手詳細のポジション特訓で新たなサブ適性・本適性を習得できる' }
+      ]
+    },
+    {
+      key: 'condition_morale',
+      groupId: 'squad',
+      group: '編成・選手',
+      title: '疲労・調子・士気',
+      summary: '日々の連戦負担や出場機会で変動するコンディション指標',
+      keywords: '疲労 調子 士気 コンディション 怪我 負傷 ローテーション',
+      rows: [
+        { label: '疲労', text: '連戦で蓄積し、高いまま出場させるとパフォーマンス低下と負傷リスクが急増。休養で1日あたり自然回復する' },
+        { label: '調子・士気', text: '好成績や出場機会、契約更新で上がり、出場不足や敗戦続きで低下。チーム連携にも影響する' }
+      ]
+    },
+    {
+      key: 'potential_growth',
+      groupId: 'squad',
+      group: '編成・選手',
+      title: '潜在能力（POT）・成長タイプ',
+      summary: '若手の伸びしろ上限（S〜D）と年齢ごとの成長カーブ',
+      keywords: 'pot 潜在 成長 ユース 覚醒 衰え 晩成 早熟',
+      rows: [
+        { label: '成長方法', text: '毎試合の出場経験と毎月1日のトレーニングで6能力が伸びる。練習施設Lvとコーチ能力が成長速度を高める' },
+        { label: '加齢', text: '30歳前後からスピード・スタミナを中心に緩やかに衰え始め、33歳以降は引退判定の対象になる' }
+      ]
+    },
+    {
+      key: 'squad_rules',
+      groupId: 'squad',
+      group: '編成・選手',
+      title: '登録枠・シニア・HG（自国育成）',
+      summary: 'トップ登録上限と22歳以上のシニア・外国籍ルール',
+      keywords: '登録 シニア hg 非hg ホームグロウン 外国籍 枠',
+      rows: [
+        { label: '登録上限', text: 'トップチーム全体は最大50名。うち22歳以上（シニア）は25名上限、非HG（外国籍の22歳以上）は17名上限' },
+        { label: 'HG資格', text: '自国籍の選手、または自クラブのユースから昇格した選手。21歳以下はシニア枠を消費しない' }
+      ]
+    },
+    {
+      key: 'manager_trust',
+      groupId: 'tactics',
+      group: '監督・戦術',
+      title: '監督信頼度',
+      summary: '采配の尊重と補強協力で高まる監督との信頼関係',
+      keywords: '監督 信頼度 現場信頼度 解任 提案 相談',
+      rows: [
+        { label: '上がる', text: '得意陣形・戦術での勝利、監督要望に沿った補強、起用相談の承認、契約延長で上昇' },
+        { label: '下がる', text: '優先事項からの起用・戦術提案の強行や、要望に反する主力放出・意見対立で低下' },
+        { label: '影響', text: '80%以上で戦術効果が最大化。40%未満で戦術浸透が停滞し、10%以下で進退問題に発展する' }
+      ]
+    },
+    {
+      key: 'tactical_penetration',
+      groupId: 'tactics',
+      group: '監督・戦術',
+      title: '戦術浸透度',
+      summary: '監督の得意方針と試合の積み重ねで高まる組織力',
+      keywords: '戦術 浸透度 陣形 フォーメーション スタイル',
+      rows: [
+        { label: '決まり方', text: '陣形と戦術スタイルが監督の得意方針と一致した状態で試合を重ねるほど上昇。不一致や信頼度40%未満で低下' },
+        { label: '影響', text: '高いほど攻守の組織力ボーナスが発揮され、試合の主導権を握りやすくなる' }
+      ]
+    },
+    {
+      key: 'team_chemistry',
+      groupId: 'tactics',
+      group: '監督・戦術',
+      title: 'チーム連携',
+      summary: '高い士気・主将起用・チームへの馴染み度による連係力',
+      keywords: '連携 ケミストリー 主将 キャプテン 適応',
+      rows: [
+        { label: '上がる', text: '先発メンバーの士気を高く保ち、主将を先発させ、チームに馴染んだ選手を中心に組む' },
+        { label: '下がる', text: '加入直後で適応途中の新戦力を一度に多く先発起用すると一時的に下がる' },
+        { label: '影響', text: '前線と中盤の噛み合わせに直結し、得点期待値と決定力を押し上げる' }
+      ]
+    },
+    {
+      key: 'manager_delegation',
+      groupId: 'tactics',
+      group: '監督・戦術',
+      title: '現場采配と起用提案',
+      summary: '毎試合のスタメン・交代は監督が担い、GMは提案で協議する仕組み',
+      keywords: '一任 自動 編成 ローテーション 監督任せ 起用 提案 相談',
+      rows: [
+        { label: '自動編成', text: '試合ごとのスタメン・ベンチは、大会の重要度・疲労・出場停止・適性を踏まえて監督が自動で選出する' },
+        { label: '介入方法', text: '起用や戦術を変えたいときは優先事項の「監督へ起用・戦術を提案」から協議できる（強行すると信頼度が下がる）' }
+      ]
+    },
+    {
+      key: 'scouting_fog',
+      groupId: 'transfer',
+      group: '移籍・契約',
+      title: 'スカウト調査（推定値・霧）',
+      summary: '未調査の他クラブ選手は能力が推定レンジ表示になる仕組み',
+      keywords: 'スカウト 調査 霧 推定 レンジ 市場',
+      rows: [
+        { label: '仕組み', text: '他クラブ所属や市場の選手は初期状態でOVR・能力が推定幅で表示される。スカウトを派遣すると正確な数値が判明する' },
+        { label: '高速化', text: 'クラブタブの「スカウト網」施設Lvを上げると調査速度と同時調査枠が強化される' }
+      ]
+    },
+    {
+      key: 'bosman_precontract',
+      groupId: 'transfer',
+      group: '移籍・契約',
+      title: '契約残1年・事前合意（ボスマン）',
+      summary: '契約最終年の選手は移籍金0で来季加入の事前契約が可能',
+      keywords: '契約 満了 ボスマン 事前合意 フリー 0円 更新',
+      rows: [
+        { label: '獲得側', text: '冬の移籍期間以降、契約残り1年以下の対象選手とは移籍金なしで来季合流の事前合意を結べる' },
+        { label: '防衛側', text: '自クラブ主力の契約残が1年になると他クラブに狙われるため、早めの契約更新が重要' }
+      ]
+    },
+    {
+      key: 'loan_and_option',
+      groupId: 'transfer',
+      group: '移籍・契約',
+      title: 'レンタル移籍・買取オプション',
+      summary: '1シーズン期限付きでの獲得・武者修行と完全移籍への切替',
+      keywords: 'レンタル ローン 期限付き 買取 オプション 武者修行',
+      rows: [
+        { label: '放出', text: '出番の少ない若手をレンタル放出すると給与負担なしで実戦経験を積ませて成長させられる' },
+        { label: '獲得', text: '資金が限られる時期の即戦力確保に有効。買取オプション付きならシーズン末に完全移籍へ切り替えられる' }
+      ]
+    },
+    {
+      key: 'clauses_installments',
+      groupId: 'transfer',
+      group: '移籍・契約',
+      title: '分割払い・違約金・セルオン条項',
+      summary: '移籍交渉で使える支払い分散と付帯条件',
+      keywords: '分割 違約金 セルオン 条項 交渉',
+      rows: [
+        { label: '分割払い', text: '移籍金を複数年に分けて支払う方式。初年度の予算負担を抑えられるが、翌季以降の決算で自動引き落としされる' },
+        { label: 'セルオン条項', text: '将来その選手を再売却した際、移籍金の一部を前所属クラブへ還元（または受取）する契約条件' }
+      ]
+    },
+    {
+      key: 'budget_split',
+      groupId: 'club',
+      group: '経営・大会',
+      title: '総資金・移籍予算・給与予算',
+      summary: 'クラブの現金残高と、補強・人件費に割り当てられる枠',
+      keywords: '資金 移籍予算 給与予算 週給 配分 赤字 解任',
+      rows: [
+        { label: '配分', text: '「クラブ > 財務・予算」のスライダーで、移籍予算と週給予算のバランスを随時調整できる' },
+        { label: '注意', text: '総資金が2シーズン連続でマイナスのまま開幕を迎えると債務超過によりGM解任となる' }
+      ]
+    },
+    {
+      key: 'board_confidence',
+      groupId: 'club',
+      group: '経営・大会',
+      title: '理事会評価',
+      summary: '戦績と目標順位に対するクラブ理事会からの信任度',
+      keywords: '理事会 評価 信任 目標 解任 降格',
+      rows: [
+        { label: '上がる', text: '公式戦で勝ち点を重ね、シーズン目標順位やカップ戦目標を上回る成績を維持する' },
+        { label: '下がる', text: '目標を大きく下回る低迷や連敗、深刻な赤字経営が続くと低下する' },
+        { label: '影響', text: '10%以下で解任危機・解任対象となる。目標達成や昇格・優勝で高く維持できる' }
+      ]
+    },
+    {
+      key: 'club_reputation',
+      groupId: 'club',
+      group: '経営・大会',
+      title: 'クラブ格（Rep）',
+      summary: '所属リーグ・戦力・実績に応じたクラブのブランド力',
+      keywords: 'rep クラブ格 名声 格付け 招聘 スポンサー',
+      rows: [
+        { label: '決まり方', text: '所属ディビジョン、チーム戦力、リーグ順位や大会タイトルの実績に応じて変動する' },
+        { label: '影響', text: '名将（目安6200以上・4500以上）の招聘可否、選手の移籍関心度、スポンサー提示額の基盤になる' }
+      ]
+    },
+    {
+      key: 'psr',
+      groupId: 'club',
+      group: '経営・大会',
+      title: 'PSR財務規律（3年累積）',
+      summary: `直近3年の累積純損益。-${curSym}105.0Mを超過すると処分対象`,
+      keywords: 'psr 財務 規律 累積 赤字 勝ち点 剥奪 補強禁止',
+      rows: [
+        { label: '基準', text: `直近3シーズンのクラブ純損益の合計。累積赤字の上限は -${curSym}105.0M` },
+        { label: '影響', text: '上限を超過すると来季開幕時の勝ち点剥奪（6点・大幅超過時10点）と次ウィンドウ補強禁止が科される' }
+      ]
+    },
+    {
+      key: 'euro_competitions',
+      groupId: 'club',
+      group: '経営・大会',
+      title: '欧州大会（ECT / EPC / ECS）',
+      summary: '国内上位クラブが出場する3つの大陸カップ戦',
+      keywords: 'ect epc ecs 欧州 チャンピオンズ ヨーロッパ カンファレンス スイス',
+      rows: [
+        { label: '大会区分', text: 'ECT（最上位・1部1〜4位）／ EPC（中位・国内カップ覇者＆5位）／ ECS（6位・リーグ杯枠）の3大会' },
+        { label: '形式', text: '36クラブのスイス方式リーグフェーズ（6〜8試合）の後、上位8強＋プレーオフ勝者による決勝トーナメントで優勝を争う' }
+      ]
+    }
+  ];
+}
+
+const GM_GLOSSARY_DEFINITIONS = getGmGlossaryDefinitions();
 
 function getTrustTierClass(trustVal) {
   const t = typeof trustVal === 'number' ? trustVal : 80;
@@ -6610,16 +6779,14 @@ function getStaffCountStatusClass(cur, max) {
 }
 
 function getGlossaryCurrentStatus(key, club) {
-  if (!club) return { label: '---', cls: 'text-muted' };
+  if (!club) return null;
   const mgr = club.manager || null;
   if (key === 'manager_trust') {
     if (!mgr) return { label: '監督不在', cls: 'text-danger' };
     const t = mgr.trust ?? 80;
     const cls = getTrustTierClass(t);
-    if (t >= 80) return { label: `${t}%（良好）`, cls };
-    if (t >= 40) return { label: `${t}%（安定）`, cls };
-    if (t > 10) return { label: `${t}%（低下）`, cls };
-    return { label: `${t}%（危機）`, cls };
+    const state = t >= 80 ? '良好' : (t >= 40 ? '安定' : (t > 10 ? '低下' : '危機'));
+    return { label: `${t}%・${state}`, cls };
   }
   if (key === 'tactical_penetration') {
     if (!mgr) return { label: '監督不在', cls: 'text-danger' };
@@ -6630,40 +6797,57 @@ function getGlossaryCurrentStatus(key, club) {
       ? normalizeTacticKey(club.tactic) === normalizeTacticKey(mgr.preferredTactic)
       : club.tactic === mgr.preferredTactic;
     const matches = (isForm ? 1 : 0) + (isTac ? 1 : 0);
-    if (t < 40) return { label: `停滞・${fam}%`, cls: 'text-danger' };
-    if (matches === 2) return { label: `高・${fam}%`, cls: 'accent-green' };
-    if (matches === 1) return { label: `中・${fam}%`, cls: 'accent-gold' };
-    return { label: `低・${fam}%`, cls: 'text-muted' };
+    if (t < 40) return { label: `停滞 ${fam}%`, cls: 'text-danger' };
+    if (matches === 2) return { label: `高 ${fam}%`, cls: 'accent-green' };
+    if (matches === 1) return { label: `中 ${fam}%`, cls: 'accent-gold' };
+    return { label: `低 ${fam}%`, cls: 'text-muted' };
   }
   if (key === 'team_chemistry') {
     const chem = club.teamChemistry ?? 75;
     const cls = chem >= 80 ? 'accent-green' : (chem >= 60 ? 'accent-gold' : 'text-danger');
     return { label: `${chem}%`, cls };
   }
+  if (key === 'manager_delegation') {
+    if (!mgr) return { label: '監督不在', cls: 'text-danger' };
+    return { label: `${mgr.preferredFormation} 方針`, cls: 'accent-green' };
+  }
+  if (key === 'squad_rules') {
+    const active = (club.players || []).filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+    const senior = active.filter(p => (p.age || 25) >= 22);
+    const nonHg = senior.filter(p => !p.isHomegrown && !p.isYouthGraduate);
+    const cls = (senior.length > 25 || nonHg.length > 17) ? 'text-danger' : 'accent-green';
+    return { label: `登録${active.length}/50 · 非HG ${nonHg.length}/17`, cls };
+  }
+  if (key === 'budget_split') {
+    const f = club.funds || 0;
+    const txt = typeof formatMoney === 'function' ? formatMoney(f) : `${f}`;
+    return { label: `資金 ${txt}`, cls: getFundsStatusClass(f) };
+  }
   if (key === 'board_confidence') {
     const conf = club.boardConfidence ?? 75;
     const target = (club.boardExpectations && club.boardExpectations.targetRank) || club.targetRank || 8;
     const cls = conf >= 60 ? 'accent-green' : (conf >= 35 ? 'accent-gold' : 'text-danger');
-    return { label: `${conf}%（目標 ${target}位以内）`, cls };
+    return { label: `${conf}% · 目標${target}位`, cls };
   }
   if (key === 'club_reputation') {
     const rep = club.reputation || 4000;
-    const tierTxt = rep >= 6200 ? '名将招聘可' : (rep >= 4500 ? '上位監督可' : '標準');
-    return { label: `${rep}（${tierTxt}）`, cls: rep >= 6200 ? 'accent-green' : 'accent-gold' };
+    const tierTxt = rep >= 6200 ? '名将可' : (rep >= 4500 ? '上位可' : '標準');
+    return { label: `${rep} (${tierTxt})`, cls: rep >= 6200 ? 'accent-green' : 'accent-gold' };
   }
   if (key === 'psr') {
     const psr = typeof evaluateClubPSR === 'function' ? evaluateClubPSR(club) : { total3YrNet: 0, isBreach: false };
     const netText = typeof formatMoney === 'function' ? formatMoney(psr.total3YrNet) : `${psr.total3YrNet}`;
     return {
-      label: `${netText}（${psr.isBreach ? '規律違反' : '健全'}）`,
+      label: `${netText} · ${psr.isBreach ? '違反' : '健全'}`,
       cls: psr.isBreach ? 'text-danger' : 'accent-green'
     };
   }
-  return { label: '---', cls: 'text-muted' };
+  return null;
 }
 
 function showGlossaryInfoPopup(key) {
-  const def = GM_GLOSSARY_DEFINITIONS.find(d => d.key === key);
+  const defs = getGmGlossaryDefinitions();
+  const def = defs.find(d => d.key === key);
   if (!def) return;
   const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
   const cur = getGlossaryCurrentStatus(key, club);
@@ -6676,14 +6860,17 @@ function showGlossaryInfoPopup(key) {
   `).join('');
 
   const bodyHtml = `
-    <div class="glossary-status-banner">
-      <span class="glossary-status-label">現在</span>
-      <strong class="mono glossary-status-val ${cur.cls}">${cur.label}</strong>
+    <div class="glossary-top-nav">
+      <button type="button" class="glossary-back-link" data-open-glossary-list="${def.groupId || 'ALL'}">‹ すべての用語を見る</button>
     </div>
+    ${cur ? `
+      <div class="glossary-status-banner">
+        <span class="glossary-status-label">現在の状態</span>
+        <strong class="mono glossary-status-val ${cur.cls}">${cur.label}</strong>
+      </div>
+    ` : ''}
+    <p class="glossary-detail-lead">${def.summary}</p>
     <div class="glossary-section-list">${rowsHtml}</div>
-    <div class="glossary-footer-action">
-      <button type="button" class="btn btn-secondary btn-sm" data-open-glossary-list="true">一覧へ戻る</button>
-    </div>
   `;
 
   showInfoPopup({
@@ -6693,41 +6880,111 @@ function showGlossaryInfoPopup(key) {
   });
 }
 
-function showGlossaryListPopup() {
+let _glossaryActiveGroup = 'ALL';
+let _glossarySearchQuery = '';
+let _glossaryExpandedKey = null;
+
+function renderGlossaryListBody() {
+  const container = document.getElementById('glossary-list-container');
+  if (!container) return;
   const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
-  const groups = ['監督・戦術', '経営・財務'];
-  const groupsHtml = groups.map(groupName => {
-    const items = GM_GLOSSARY_DEFINITIONS.filter(d => d.group === groupName);
+  const defs = getGmGlossaryDefinitions();
+  const q = String(_glossarySearchQuery || '').trim().toLowerCase();
+
+  const filtered = defs.filter(def => {
+    if (_glossaryActiveGroup !== 'ALL' && def.groupId !== _glossaryActiveGroup) return false;
+    if (!q) return true;
+    const hay = `${def.title} ${def.summary} ${def.keywords || ''} ${(def.rows || []).map(r => r.text).join(' ')}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  if (filtered.length === 0) {
+    container.innerHTML = '<div class="glossary-empty">一致する用語が見つかりませんでした</div>';
+    return;
+  }
+
+  const groupOrder = _glossaryActiveGroup === 'ALL'
+    ? GM_GLOSSARY_GROUPS.filter(g => g.id !== 'ALL')
+    : GM_GLOSSARY_GROUPS.filter(g => g.id === _glossaryActiveGroup);
+
+  container.innerHTML = groupOrder.map(grp => {
+    const items = filtered.filter(d => d.groupId === grp.id);
+    if (items.length === 0) return '';
     const rowsHtml = items.map(def => {
       const cur = getGlossaryCurrentStatus(def.key, club);
+      const isOpen = _glossaryExpandedKey === def.key;
+      const detailHtml = isOpen ? `
+        <div class="glossary-accordion-body">
+          ${(def.rows || []).map(item => `
+            <div class="glossary-kv-row">
+              <span class="glossary-kv-label">${item.label}</span>
+              <span class="glossary-kv-text">${item.text}</span>
+            </div>
+          `).join('')}
+        </div>
+      ` : '';
       return `
-        <div class="glossary-index-row" data-glossary-key="${def.key}" role="button" tabindex="0">
-          <div class="glossary-index-main">
-            <strong class="glossary-index-title">${def.title}</strong>
+        <div class="glossary-index-row ${isOpen ? 'is-open' : ''}">
+          <button type="button" class="glossary-index-trigger" data-glossary-toggle-key="${def.key}" aria-expanded="${isOpen ? 'true' : 'false'}">
+            <div class="glossary-index-top">
+              <strong class="glossary-index-title">${def.title}</strong>
+              <div class="glossary-index-right">
+                ${cur ? `<span class="glossary-index-val mono ${cur.cls}">${cur.label}</span>` : ''}
+                <span class="glossary-index-chevron" aria-hidden="true">${isOpen ? '▾' : '›'}</span>
+              </div>
+            </div>
             <span class="glossary-index-summary">${def.summary}</span>
-          </div>
-          <div class="glossary-index-right">
-            <span class="glossary-index-val mono ${cur.cls}">${cur.label}</span>
-            <span class="glossary-index-chevron" aria-hidden="true">›</span>
-          </div>
+          </button>
+          ${detailHtml}
         </div>
       `;
     }).join('');
     return `
       <div class="glossary-group-block">
-        <div class="glossary-section-heading">${groupName}</div>
+        <div class="glossary-section-heading">${grp.label}</div>
         <div class="glossary-index-list">${rowsHtml}</div>
       </div>
     `;
   }).join('');
+}
+
+function showGlossaryListPopup() {
+  const initialGroup = arguments.length > 0 && arguments[0] ? arguments[0] : 'ALL';
+  _glossaryActiveGroup = GM_GLOSSARY_GROUPS.some(g => g.id === initialGroup) ? initialGroup : 'ALL';
+  _glossarySearchQuery = '';
+  _glossaryExpandedKey = null;
+
+  const tabsHtml = GM_GLOSSARY_GROUPS.map(g => `
+    <button type="button" class="glossary-cat-tab ${_glossaryActiveGroup === g.id ? 'active' : ''}" data-glossary-group="${g.id}" role="tab" aria-selected="${_glossaryActiveGroup === g.id ? 'true' : 'false'}">${g.label}</button>
+  `).join('');
+
+  const bodyHtml = `
+    <div class="glossary-toolbar">
+      <div class="glossary-search-wrap">
+        <input type="search" id="glossary-search-input" class="glossary-search-input" placeholder="用語・キーワードを検索（例: OVR, HG, レンタル）" autocomplete="off">
+      </div>
+      <div class="glossary-cat-tabs" role="tablist" aria-label="用語カテゴリ">${tabsHtml}</div>
+    </div>
+    <div class="glossary-list-container" id="glossary-list-container"></div>
+  `;
 
   showInfoPopup({
-    title: 'クラブ経営用語',
+    title: 'クラブ経営ガイド',
     tag: '',
-    bodyHtml: groupsHtml
+    bodyHtml
   });
   const tagEl = document.getElementById('info-popup-tag');
   if (tagEl) tagEl.textContent = '';
+
+  renderGlossaryListBody();
+
+  const searchInput = document.getElementById('glossary-search-input');
+  if (searchInput) {
+    searchInput.addEventListener('input', (ev) => {
+      _glossarySearchQuery = ev.target.value || '';
+      renderGlossaryListBody();
+    });
+  }
 }
 
 
@@ -28519,11 +28776,38 @@ function initGame() {
     });
   }
   document.addEventListener('click', (e) => {
+    const glossaryCatBtn = e.target.closest('[data-glossary-group]');
+    if (glossaryCatBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      _glossaryActiveGroup = glossaryCatBtn.dataset.glossaryGroup || 'ALL';
+      _glossaryExpandedKey = null;
+      const tabWrap = glossaryCatBtn.closest('.glossary-cat-tabs');
+      if (tabWrap) {
+        tabWrap.querySelectorAll('.glossary-cat-tab').forEach(btn => {
+          const isAct = btn.dataset.glossaryGroup === _glossaryActiveGroup;
+          btn.classList.toggle('active', isAct);
+          btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+        });
+      }
+      renderGlossaryListBody();
+      return;
+    }
+    const glossaryToggleBtn = e.target.closest('[data-glossary-toggle-key]');
+    if (glossaryToggleBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const tKey = glossaryToggleBtn.dataset.glossaryToggleKey;
+      _glossaryExpandedKey = (_glossaryExpandedKey === tKey) ? null : tKey;
+      renderGlossaryListBody();
+      return;
+    }
     const glossaryListBtn = e.target.closest('[data-open-glossary-list]');
     if (glossaryListBtn) {
       e.preventDefault();
       e.stopPropagation();
-      showGlossaryListPopup();
+      const targetGroup = glossaryListBtn.dataset.openGlossaryList;
+      showGlossaryListPopup(targetGroup && targetGroup !== 'true' ? targetGroup : 'ALL');
       return;
     }
     const glossaryBtn = e.target.closest('[data-glossary-key]');
