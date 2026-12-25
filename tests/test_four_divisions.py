@@ -1075,24 +1075,25 @@ outSt.fatigue = 10;
 const m4 = buildLineupConsultationCandidate(pc, 'manager');
 
 // 2. 統一評価エンジンの3分岐: approve / conditional / reject
+const setAllAttrs = (p, v) => { p.attributes = { finishing: v, dribbling: v, passing: v, pace: v, defending: v, stamina: v }; };
 // (a) approve: out不振 + in好調・高実力
-outSt.atk = 62; outSt.def = 62; outSt.sta = 62;
+setAllAttrs(outSt, 62);
 outSt.recentFormRatings = [5.6, 5.8, 5.9];
 outSt.form = 32;
 outSt.fatigue = 62;
 inBench.pos = slotPos; inBench.primaryPosition = slotPos;
-inBench.atk = 82; inBench.def = 82; inBench.sta = 82;
+setAllAttrs(inBench, 82);
 inBench.recentFormRatings = [7.4, 7.2, 7.5];
 inBench.form = 78;
 inBench.fatigue = 10;
 const evalApprove = evaluateManagerLineupProposal(pc, outSt, inBench, { source: 'gm', stance: 'form_care' });
 
 // (b) reject: out好調・高実力 + チーム3連勝中 + in低調・低実力
-outSt.atk = 86; outSt.def = 86; outSt.sta = 84;
+setAllAttrs(outSt, 86);
 outSt.recentFormRatings = [7.4, 7.6, 7.3];
 outSt.form = 75;
 outSt.fatigue = 12;
-inBench.atk = 65; inBench.def = 65; inBench.sta = 65;
+setAllAttrs(inBench, 65);
 inBench.recentFormRatings = [6.0, 5.9, 6.1];
 inBench.form = 38;
 gs.matchHistory = [
@@ -1104,19 +1105,19 @@ const evalReject = evaluateManagerLineupProposal(pc, outSt, inBench, { source: '
 
 // (c) conditional: 互角・僅差条件
 gs.matchHistory = [];
-outSt.atk = 74; outSt.def = 74; outSt.sta = 74;
+setAllAttrs(outSt, 74);
 outSt.recentFormRatings = [6.5, 6.6, 6.5];
 outSt.form = 52;
-inBench.atk = 74; inBench.def = 74; inBench.sta = 74;
+setAllAttrs(inBench, 74);
 inBench.recentFormRatings = [6.6, 6.5, 6.6];
 inBench.form = 54;
 const evalCond = evaluateManagerLineupProposal(pc, outSt, inBench, { source: 'gm', stance: 'form_care' });
 
 // 3. 選手直訴を監督に伝えて拒否されるケースがあること
-outSt.atk = 88; outSt.def = 88; outSt.sta = 86;
+setAllAttrs(outSt, 88);
 outSt.recentFormRatings = [7.6, 7.5, 7.7];
 outSt.form = 78;
-inBench.atk = 62; inBench.def = 62; inBench.sta = 62;
+setAllAttrs(inBench, 62);
 inBench.recentFormRatings = [5.9, 6.0, 5.9];
 inBench.form = 35;
 resolveLineupConsultationDecision({

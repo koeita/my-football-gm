@@ -1634,6 +1634,36 @@ function loadGameFromStorage(targetSlot = null) {
       if (typeof rehydrateCompetitionsClubRefs === 'function') {
         rehydrateCompetitionsClubRefs();
       }
+      // 旧セーブデータの atk/def/sta フィールドを6能力（attributes）へ自動移行し旧フィールドを削除
+      if (typeof getPlayerFiveAttributes === 'function') {
+        const migratePlayerObj = (p) => {
+          if (!p || typeof p !== 'object') return;
+          getPlayerFiveAttributes(p);
+          delete p.atk;
+          delete p.def;
+          delete p.sta;
+        };
+        const allClubsToMigrate = [
+          ...(Array.isArray(gameState.clubs) ? gameState.clubs : []),
+          ...((gameState.competitions && gameState.competitions.championship && Array.isArray(gameState.competitions.championship.clubs)) ? gameState.competitions.championship.clubs : []),
+          ...((gameState.competitions && gameState.competitions.leagueOne && Array.isArray(gameState.competitions.leagueOne.clubs)) ? gameState.competitions.leagueOne.clubs : []),
+          ...((gameState.competitions && gameState.competitions.leagueTwo && Array.isArray(gameState.competitions.leagueTwo.clubs)) ? gameState.competitions.leagueTwo.clubs : [])
+        ];
+        allClubsToMigrate.forEach(c => {
+          if (!c) return;
+          (c.players || []).forEach(migratePlayerObj);
+          (c.youthSquad || []).forEach(migratePlayerObj);
+        });
+        (gameState.transferMarket || []).forEach(migratePlayerObj);
+        (gameState.euroTransferList || []).forEach(migratePlayerObj);
+        (gameState.preContractPlayers || []).forEach(migratePlayerObj);
+        (gameState.youthCandidates || []).forEach(migratePlayerObj);
+        if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
+          getEuropeanCompetitionClubsWithPlayers().forEach(ec => {
+            (ec && ec.players || []).forEach(migratePlayerObj);
+          });
+        }
+      }
       const hasAnyCupDay = Array.isArray(gameState.calendar) && gameState.calendar.some(d => d.isCupMatchDay);
       if (!hasAnyCupDay && typeof injectCupMatchesIntoCalendar === 'function') {
         injectCupMatchesIntoCalendar();
@@ -1720,9 +1750,12 @@ function loadGameFromStorage(targetSlot = null) {
           const maxCap = rawTeamOvr >= 72 ? 76 : (rawTeamOvr >= 69 ? 74 : 72);
           c.players.forEach(p => {
             if (!p || p.isRetired) return;
-            p.atk = clamp(p.atk - 14, 12, 99);
-            p.def = clamp(p.def - 14, 12, 99);
-            p.sta = clamp(p.sta - 12, 25, 99);
+            const a = typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(p) : p.attributes;
+            if (a && typeof a === 'object') {
+              for (const k of ['finishing', 'dribbling', 'passing', 'pace', 'defending', 'stamina']) {
+                a[k] = clamp((a[k] || 50) - (k === 'stamina' ? 12 : 14), k === 'stamina' ? 25 : 12, 99);
+              }
+            }
             capGeneratedPlayerOvr(p, maxCap);
           });
           if (typeof autoSelectStarters === 'function') {
@@ -1758,9 +1791,13 @@ function loadGameFromStorage(targetSlot = null) {
         const isBoss = cid === 'es01' || cid === 'es02' || cid === 'de01' || cid === 'fr01';
         const isBig5 = /^(es|it|de|fr)\d/.test(cid);
         const delta = isBoss ? 4 : (isBig5 ? 6 : 7);
-        ep.atk = clamp(Math.round((ep.atk || 65) - delta), 12, 99);
-        ep.def = clamp(Math.round((ep.def || 65) - delta), 12, 99);
-        ep.sta = clamp(Math.round((ep.sta || 70) - Math.max(2, delta - 2)), 25, 99);
+        const a = typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(ep) : ep.attributes;
+        if (a && typeof a === 'object') {
+          for (const k of ['finishing', 'dribbling', 'passing', 'pace', 'defending', 'stamina']) {
+            const d = k === 'stamina' ? Math.max(2, delta - 2) : delta;
+            a[k] = clamp(Math.round((a[k] || 65) - d), k === 'stamina' ? 25 : 12, 99);
+          }
+        }
         const bp = clubDef && typeof clubDef.basePower === 'number' ? clubDef.basePower : 66;
         const eCap = bp >= 77 ? 91 : (bp >= 74 ? 88 : (bp >= 70 ? 84 : (bp >= 65 ? 79 : 75)));
         if (typeof capGeneratedPlayerOvr === 'function') capGeneratedPlayerOvr(ep, eCap);
