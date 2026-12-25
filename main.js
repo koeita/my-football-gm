@@ -7754,6 +7754,7 @@ function processSeasonEnd(isSkipped = false) {
   // シーズン終了時は移籍市場閉幕中のため未締結オファー・メガオファーを整理し、不要なオファータスクを残さない
   gameState.pendingMegaOffer = null;
 
+  let seasonPledgeEval = null;
   if (!gameState.isGameOver && typeof evaluateSeasonPledgeResult === 'function' && gameState.gmProfile && gameState.gmProfile.pressConference && gameState.gmProfile.pressConference.completed) {
     const evalSeasons = Array.isArray(gameState.gmProfile.pledgeEvaluatedSeasons) ? gameState.gmProfile.pledgeEvaluatedSeasons : [];
     const curFinSeason = Number(finishedSeasonNum || gameState.season || 1);
@@ -7779,6 +7780,7 @@ function processSeasonEnd(isSkipped = false) {
         relegated: Boolean(promoRelResult && promoRelResult.playerRelegated),
         boardConfidence: Number(playerClub.boardConfidence || 70)
       });
+      seasonPledgeEval = pledgeEval;
       if (pledgeEval.boardDelta !== 0 && typeof playerClub.boardConfidence === 'number') {
         playerClub.boardConfidence = clamp(Math.round(playerClub.boardConfidence + pledgeEval.boardDelta), 10, 100);
       }
@@ -7836,32 +7838,51 @@ function processSeasonEnd(isSkipped = false) {
     return;
   }
 
-  if (!isSkipped && !gameState.isGameOver && typeof showSecretaryModal === 'function') {
-    const secOff = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
-    const offDlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
-      ? SecretaryDialogue.getEventDialogue('offseason_guide', { rank: playerRank, divLabel: seasonDivLabel }, secOff)
-      : { pages: [`今シーズンの全日程が完了し、${seasonDivLabel} 第${playerRank}位となりました。オフ期間中に契約更新・ユース昇格・補強をお進めください。`] };
-    showSecretaryModal({
-      topic: 'オフシーズン案内',
-      title: `${formatSeasonSlash(gameState.season)} 終了・オフシーズン開始`,
-      speechPages: offDlg.pages,
-      actions: [
-        {
-          label: (typeof appSettings === 'undefined' || appSettings.pressConferenceEnabled !== false) ? 'シーズン総括会見へ進む' : '承知した',
-          className: 'btn btn-primary',
-          onClick: () => {
-            if (typeof renderAll === 'function') renderAll();
-            if (typeof maybeTriggerPressConference === 'function') {
-              maybeTriggerPressConference('season_end_review', {
-                achieved: playerRank <= (playerClub.targetRank || 4),
-                rank: playerRank,
-                divLabel: seasonDivLabel
-              });
+  const proceedSeasonEndGuide = () => {
+    if (typeof showSecretaryModal === 'function') {
+      const secOff = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
+      const offDlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
+        ? SecretaryDialogue.getEventDialogue('offseason_guide', { rank: playerRank, divLabel: seasonDivLabel }, secOff)
+        : { pages: [`今シーズンの全日程が完了し、${seasonDivLabel} 第${playerRank}位となりました。オフ期間中に契約更新・ユース昇格・補強をお進めください。`] };
+      showSecretaryModal({
+        topic: 'オフシーズン案内',
+        title: `${formatSeasonSlash(gameState.season)} 終了・オフシーズン開始`,
+        speechPages: offDlg.pages,
+        actions: [
+          {
+            label: (typeof appSettings === 'undefined' || appSettings.pressConferenceEnabled !== false) ? 'シーズン総括会見へ進む' : '承知した',
+            className: 'btn btn-primary',
+            onClick: () => {
+              if (typeof renderAll === 'function') renderAll();
+              if (typeof maybeTriggerPressConference === 'function') {
+                maybeTriggerPressConference('season_end_review', {
+                  achieved: playerRank <= (playerClub.targetRank || 4),
+                  rank: playerRank,
+                  divLabel: seasonDivLabel
+                });
+              }
             }
           }
-        }
-      ]
-    });
+        ]
+      });
+    }
+  };
+
+  if (!isSkipped && !gameState.isGameOver && typeof GmCinemaEvents !== 'undefined' && typeof GmCinemaEvents.openSeasonEpilogue === 'function') {
+    GmCinemaEvents.openSeasonEpilogue({
+      club: playerClub,
+      season: finishedSeasonNum || gameState.season || 1,
+      divCode: seasonDivLabel,
+      rank: playerRank,
+      promoted: Boolean(promoRelResult && promoRelResult.playerPromoted),
+      relegated: Boolean(promoRelResult && promoRelResult.playerRelegated),
+      pledgeEval: seasonPledgeEval
+    }, proceedSeasonEndGuide);
+    return;
+  }
+
+  if (!isSkipped && !gameState.isGameOver) {
+    proceedSeasonEndGuide();
   }
 }
 
@@ -11077,6 +11098,16 @@ function completeOutgoingTransferSigning(offerId) {
         maybeTriggerPressConference('marquee_signing', { player: target, fee: offer.offeredFee || 0 });
       }
     };
+    if (isMarqueeSign && typeof GmCinemaEvents !== 'undefined' && typeof GmCinemaEvents.openSigningCinema === 'function') {
+      GmCinemaEvents.openSigningCinema({
+        kind: 'player',
+        club: playerClub,
+        player: target,
+        fee: offer.offeredFee || 0,
+        dealType
+      }, runPressIfNeeded);
+      return;
+    }
     if (typeof showConsultationReplyModal === 'function') {
       const signDlgKey = dealType === 'loan'
         ? 'signing_agreed_loan'
@@ -31076,6 +31107,16 @@ async function hireNewManager(managerId) {
     }
   };
   const openMgrBriefing = () => {
+    if (typeof GmCinemaEvents !== 'undefined' && typeof GmCinemaEvents.openSigningCinema === 'function') {
+      GmCinemaEvents.openSigningCinema({
+        kind: 'manager',
+        club,
+        manager: newMgr,
+        oldManager: oldMgr || null,
+        tacticLabel
+      }, triggerManagerPressAfterHire);
+      return;
+    }
     if (typeof showSecretaryModal === 'function') {
       const wishPos = newMgrWish && Array.isArray(newMgrWish.positions) && newMgrWish.positions.length > 0
         ? newMgrWish.positions.join('・')
@@ -50335,6 +50376,15 @@ function maybeTriggerPostMatchPressConference(matchData) {
   const isOfficialMatch = !matchData.isPreseason && !compType.toLowerCase().includes('preseason');
   if (!isOfficialMatch) return false;
 
+  if (typeof GmCinemaEvents !== 'undefined') {
+    if (typeof GmCinemaEvents.recordMatchForShortTermPledge === 'function') {
+      if (GmCinemaEvents.recordMatchForShortTermPledge(matchData)) return true;
+    }
+    if (typeof GmCinemaEvents.maybeTriggerBoardCrisisSummit === 'function') {
+      if (GmCinemaEvents.maybeTriggerBoardCrisisSummit(playerClub)) return true;
+    }
+  }
+
   const pcs = ensurePressConferenceState();
   const isHome = Boolean((matchData.homeClub && matchData.homeClub.id === playerClub.id) || matchData.isPlayerHome || matchData.playerSide === 'home');
   const homeVal = matchData.homeScore != null ? Number(matchData.homeScore) : (matchData.homeGoals != null ? Number(matchData.homeGoals) : 0);
@@ -50581,8 +50631,12 @@ function enqueueAwardPressConference({ category = '受賞会見', title = '', pl
 }
 
 function openPressConferenceModal(scenario) {
+  if (!scenario) return;
+  if (typeof GmCinemaEvents !== 'undefined' && typeof GmCinemaEvents.openPress3D === 'function' && Array.isArray(scenario.choices) && scenario.choices.length > 0) {
+    if (GmCinemaEvents.openPress3D(scenario)) return;
+  }
   const modal = document.getElementById('press-conference-modal');
-  if (!modal || !scenario) return;
+  if (!modal) return;
 
   const catEl = document.getElementById('press-conf-category');
   const dateEl = document.getElementById('press-conf-date');
@@ -51382,7 +51436,13 @@ function acceptGmJobOffer(targetClubId) {
   if (typeof switchTab === 'function') switchTab('office');
   if (typeof renderAll === 'function') renderAll();
   if (typeof saveGameToStorage === 'function') saveGameToStorage(true);
-  if (typeof showToast === 'function') {
+  if (typeof GmCinemaEvents !== 'undefined' && typeof GmCinemaEvents.openTransferAppointmentCinema === 'function') {
+    GmCinemaEvents.openTransferAppointmentCinema({
+      nextClub,
+      prevClubName: prevClub ? prevClub.name : '前クラブ',
+      divCode: nextDivLabel
+    });
+  } else if (typeof showToast === 'function') {
     showToast(`${nextClub.name} のGMに就任しました。`, 'success');
   }
   return true;

@@ -534,26 +534,86 @@
     const gmName = options.gmName || 'L. VANCE';
     const divCode = options.divCode || 'ENG-D1';
     const clubName = (club && club.name) ? club.name : 'CLUB';
+    const mood = options.mood || 'normal'; // 'normal' | 'celebration' | 'crisis'
+
+    const moodCfg = mood === 'celebration'
+      ? {
+          bg: 0x0f1622,
+          fogDensity: 0.030,
+          ambientColor: 0x2c3b54,
+          ambientInt: 0.82,
+          hemiSky: 0x90b0d8,
+          hemiGround: 0x1c222e,
+          hemiInt: 0.82,
+          podiumColor: 0xfff6e5,
+          podiumInt: 4.3,
+          hallFillColor: 0xfff0d8,
+          hallFillInt: 1.05,
+          rimColor: 0xfcd34d,
+          rimInt: 1.65,
+          spotColor: 0xfffbeb,
+          spotInt: 4.5,
+          exposure: 1.35
+        }
+      : (mood === 'crisis'
+        ? {
+            bg: 0x070b12,
+            fogDensity: 0.044,
+            ambientColor: 0x152033,
+            ambientInt: 0.48,
+            hemiSky: 0x4b6588,
+            hemiGround: 0x0e131b,
+            hemiInt: 0.50,
+            podiumColor: 0xe6f0ff,
+            podiumInt: 3.6,
+            hallFillColor: 0x9fc2f5,
+            hallFillInt: 0.62,
+            rimColor: 0x38bdf8,
+            rimInt: 1.85,
+            spotColor: 0xdbeafe,
+            spotInt: 4.8,
+            exposure: 1.16
+          }
+        : {
+            bg: 0x0b1019,
+            fogDensity: 0.036,
+            ambientColor: 0x1f2d42,
+            ambientInt: 0.68,
+            hemiSky: 0x6e8ab0,
+            hemiGround: 0x151c26,
+            hemiInt: 0.72,
+            podiumColor: 0xfff3df,
+            podiumInt: 3.9,
+            hallFillColor: 0xd8e8ff,
+            hallFillInt: 0.88,
+            rimColor: 0x7cb8ff,
+            rimInt: 1.55,
+            spotColor: 0xf1f7ff,
+            spotInt: 4.2,
+            exposure: 1.28
+          });
+
+    if (renderer && 'toneMappingExposure' in renderer) {
+      renderer.toneMappingExposure = moodCfg.exposure;
+    }
 
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0b1019);
-    scene.fog = new THREE.FogExp2(0x0b1019, 0.036);
+    scene.background = new THREE.Color(moodCfg.bg);
+    scene.fog = new THREE.FogExp2(moodCfg.bg, moodCfg.fogDensity);
 
     const clubPrimary = parseClubHex(club && club.color, 0x2ecc71);
     const clubSecondary = parseClubHex(club && club.subColor, 0x1e293b);
 
-    // 環境マップは金属・ガラス・木目が高強度で拾い、客席側は適度に抑えて立体感と視認性を両立
     scene.environment = createStudioEnvironment(THREE, renderer, clubPrimary);
 
-    // 視認性と重厚感を両立するシネマティック照明バランス
-    const ambient = new THREE.AmbientLight(0x1f2d42, 0.68);
+    const ambient = new THREE.AmbientLight(moodCfg.ambientColor, moodCfg.ambientInt);
     scene.add(ambient);
 
-    const hemi = new THREE.HemisphereLight(0x6e8ab0, 0x151c26, 0.72);
+    const hemi = new THREE.HemisphereLight(moodCfg.hemiSky, moodCfg.hemiGround, moodCfg.hemiInt);
     scene.add(hemi);
 
-    // 1) 手前デスク＆マイク群をクリアに照らすウォームキーライト
-    const podiumLight = new THREE.SpotLight(0xfff3df, 3.9, 5.2, Math.PI / 3.4, 0.62, 1.45);
+    // 1) 手前デスク＆マイク群をクリアに照らすキーライト
+    const podiumLight = new THREE.SpotLight(moodCfg.podiumColor, moodCfg.podiumInt, 5.2, Math.PI / 3.4, 0.62, 1.45);
     podiumLight.position.set(0.25, 2.8, 0.48);
     podiumLight.target.position.set(0, 0.96, -0.62);
     podiumLight.castShadow = true;
@@ -563,23 +623,23 @@
     scene.add(podiumLight);
     scene.add(podiumLight.target);
 
-    // 2) 客席全体（報道陣・机・カメラ・木目壁）を柔らかく照らす天井フィルライト
-    const hallFillLight = new THREE.DirectionalLight(0xd8e8ff, 0.88);
+    // 2) 客席全体を柔らかく照らす天井フィルライト
+    const hallFillLight = new THREE.DirectionalLight(moodCfg.hallFillColor, moodCfg.hallFillInt);
     hallFillLight.position.set(1.2, 4.6, 1.8);
     scene.add(hallFillLight);
 
-    // 3) 報道陣の肩と髪のエッジを鋭く切り出すクール逆光リムライト
-    const backRimLight = new THREE.DirectionalLight(0x7cb8ff, 1.55);
+    // 3) 報道陣の肩と髪のエッジを切り出す逆光リムライト
+    const backRimLight = new THREE.DirectionalLight(moodCfg.rimColor, moodCfg.rimInt);
     backRimLight.position.set(0.2, 3.6, -10.5);
     scene.add(backRimLight);
 
-    // 4) サイドからのウォーム建築フィル（木目ルーバーの質感強調）
-    const sideWarm = new THREE.DirectionalLight(0xd4a373, 0.48);
+    // 4) サイドからのウォーム建築フィル
+    const sideWarm = new THREE.DirectionalLight(mood === 'crisis' ? 0x64748b : 0xd4a373, mood === 'crisis' ? 0.32 : 0.48);
     sideWarm.position.set(-5.5, 2.5, -2.0);
     scene.add(sideWarm);
 
     // 5) 質問中の記者をくっきり浮かび上がらせるピンスポットライト
-    activeSpotLight = new THREE.SpotLight(0xf1f7ff, 4.2, 14, Math.PI / 11, 0.65, 1.2);
+    activeSpotLight = new THREE.SpotLight(moodCfg.spotColor, moodCfg.spotInt, 14, Math.PI / 11, 0.65, 1.2);
     activeSpotLight.position.set(0, 4.4, -1.4);
     scene.add(activeSpotLight);
     scene.add(activeSpotLight.target);
@@ -1565,7 +1625,8 @@
       lookCurrent = { x: 0, y: 1.12, z: -4.2 };
       lookTarget = { x: 0, y: 1.12, z: -4.2 };
 
-      focusQuestion(options.questionIndex || 0, { flash: true, flashCount: 5 });
+      const initFlashCount = options.mood === 'celebration' ? 11 : (options.mood === 'crisis' ? 4 : 5);
+      focusQuestion(options.questionIndex || 0, { flash: true, flashCount: initFlashCount });
 
       if (typeof ResizeObserver !== 'undefined') {
         resizeObserver = new ResizeObserver(() => syncSize());

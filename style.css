@@ -44721,7 +44721,8 @@ body:not(.main-menu-active) .tab-view {
    GM就任フルスクリーン・シネマティックシアター
    （1画面出自選択・背景に文字のみのプロローグ・一人称3D記者会見・翌朝一面）
    ========================================================================== */
-#gm-onboarding-modal.gm-cinema-overlay {
+#gm-onboarding-modal.gm-cinema-overlay,
+#gm-cinema-event-modal.gm-cinema-overlay {
   position: fixed !important;
   inset: 0 !important;
   width: 100vw !important;
@@ -44735,7 +44736,11 @@ body:not(.main-menu-active) .tab-view {
   display: block !important;
   overflow: hidden !important;
 }
-#gm-onboarding-modal.gm-cinema-overlay.hidden {
+#gm-cinema-event-modal.gm-cinema-overlay {
+  z-index: 9700 !important;
+}
+#gm-onboarding-modal.gm-cinema-overlay.hidden,
+#gm-cinema-event-modal.gm-cinema-overlay.hidden {
   display: none !important;
 }
 
@@ -44766,10 +44771,12 @@ body:not(.main-menu-active) .tab-view {
   opacity: 0.84;
   transform: scale(1.08);
 }
-#gm-onboarding-modal[data-onb-phase="background"] .gm-cinema-bg-layer.is-active {
+#gm-onboarding-modal[data-onb-phase="background"] .gm-cinema-bg-layer.is-active,
+#gm-cinema-event-modal[data-onb-phase="background"] .gm-cinema-bg-layer.is-active {
   opacity: 0.44;
 }
-#gm-onboarding-modal[data-onb-phase="press"] .gm-cinema-bg-layer {
+#gm-onboarding-modal[data-onb-phase="press"] .gm-cinema-bg-layer,
+#gm-cinema-event-modal[data-onb-phase="press"] .gm-cinema-bg-layer {
   opacity: 0 !important;
 }
 .gm-cinema-ambient-canvas {
@@ -44781,7 +44788,8 @@ body:not(.main-menu-active) .tab-view {
   z-index: 2;
   opacity: 0.72;
 }
-#gm-onboarding-modal[data-onb-phase="press"] .gm-cinema-ambient-canvas {
+#gm-onboarding-modal[data-onb-phase="press"] .gm-cinema-ambient-canvas,
+#gm-cinema-event-modal[data-onb-phase="press"] .gm-cinema-ambient-canvas {
   opacity: 0;
 }
 .gm-cinema-3d-mount {
@@ -44808,7 +44816,8 @@ body:not(.main-menu-active) .tab-view {
       rgba(6, 8, 12, 0.82) 80%,
       rgba(6, 8, 12, 0.95) 100%);
 }
-#gm-onboarding-modal[data-onb-phase="prologue"] .gm-cinema-vignette {
+#gm-onboarding-modal[data-onb-phase="prologue"] .gm-cinema-vignette,
+#gm-cinema-event-modal[data-onb-phase="prologue"] .gm-cinema-vignette {
   background:
     linear-gradient(180deg,
       rgba(6, 8, 12, 0.40) 0%,
@@ -44816,7 +44825,8 @@ body:not(.main-menu-active) .tab-view {
       rgba(6, 8, 12, 0.54) 64%,
       rgba(6, 8, 12, 0.88) 100%);
 }
-#gm-onboarding-modal[data-onb-phase="press"] .gm-cinema-vignette {
+#gm-onboarding-modal[data-onb-phase="press"] .gm-cinema-vignette,
+#gm-cinema-event-modal[data-onb-phase="press"] .gm-cinema-vignette {
   background:
     linear-gradient(180deg,
       rgba(6, 8, 12, 0.42) 0%,
@@ -44931,7 +44941,8 @@ body:not(.main-menu-active) .tab-view {
   border-top: none;
   box-sizing: border-box;
 }
-.gm-cinema-bottombar #btn-gm-onboarding-next {
+.gm-cinema-bottombar #btn-gm-onboarding-next,
+.gm-cinema-bottombar #btn-gm-ce-next {
   width: 100%;
   max-width: 360px;
   min-height: 44px;
@@ -45425,6 +45436,116 @@ body:not(.main-menu-active) .tab-view {
   color: var(--accent-green);
 }
 
+/* 汎用シネマティックイベント追加スタイル（案A〜D共通） */
+.gm-ce-avatar-wrap {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.gm-ce-avatar-wrap canvas,
+.gm-ce-avatar-wrap svg {
+  image-rendering: pixelated;
+}
+.gm-ce-deltas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 11.5px;
+}
+.gm-ce-delta-item {
+  white-space: nowrap;
+  color: #94a3b8;
+}
+.gm-ce-delta-item strong {
+  margin-left: 4px;
+}
+.gm-ce-sns-list {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gm-ce-sns-item {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+.gm-ce-sns-author {
+  color: #94a3b8;
+  margin-right: 6px;
+}
+.gm-ce-crisis-panel {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.gm-ce-crisis-box {
+  background: rgba(12, 16, 22, 0.84);
+  border-top: 2px solid #ef4444;
+  padding: 16px 16px 14px;
+}
+.gm-ce-crisis-box.is-achieved {
+  border-top-color: var(--accent-green);
+}
+.gm-ce-crisis-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #f87171;
+  margin-bottom: 4px;
+}
+.gm-ce-crisis-box.is-achieved .gm-ce-crisis-eyebrow {
+  color: var(--accent-green);
+}
+.gm-ce-pledge-list {
+  background: rgba(12, 16, 22, 0.84);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+}
+.gm-ce-pledge-opt {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid transparent;
+  padding: 12px 14px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.gm-ce-pledge-opt:last-child {
+  border-bottom: none;
+}
+.gm-ce-pledge-opt.is-selected {
+  border-left-color: var(--accent-green);
+  background: rgba(46, 204, 113, 0.12);
+}
+.gm-ce-pledge-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+.gm-ce-pledge-opt.is-selected .gm-ce-pledge-title {
+  color: var(--accent-green);
+}
+.gm-ce-pledge-meta {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
 @media (max-width: 768px) {
   .gm-cinema-topbar {
     padding: calc(max(var(--safe-top, 0px), 10px) + 2px) 14px 6px;
@@ -45435,7 +45556,8 @@ body:not(.main-menu-active) .tab-view {
   .gm-cinema-bottombar {
     padding: 8px 14px calc(max(var(--safe-bottom, 0px), 12px) + 2px);
   }
-  .gm-cinema-bottombar #btn-gm-onboarding-next {
+  .gm-cinema-bottombar #btn-gm-onboarding-next,
+  .gm-cinema-bottombar #btn-gm-ce-next {
     max-width: none;
   }
   .gm-bg-row {
