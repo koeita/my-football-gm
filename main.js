@@ -2024,7 +2024,7 @@ function advanceCalendarDay(skipRender = false) {
       } else if (p.fatigue == null) {
         p.fatigue = 0;
       }
-      if (typeof tickPlayerFormDaily === 'function') {
+      if (typeof tickPlayerFormDaily === 'function' && (club.isPlayer || nextDay.dayOfWeek === 1)) {
         tickPlayerFormDaily(p);
       }
 
@@ -6868,6 +6868,7 @@ function processSeasonEnd(isSkipped = false) {
     (c.players || []).forEach(pl => { if (pl && pl.name) usedCpuNames.add(pl.name); });
   }
   for (const club of getAllManagedLeagueClubs()) {
+    const clubDivForAging = typeof getClubDivision === 'function' ? getClubDivision(club) : 'd1';
     const expiredDepartures = new Set();
     let remainingPoolCount = (club.players || []).filter(pl => pl && !pl.isRetired).length;
 
@@ -6880,7 +6881,7 @@ function processSeasonEnd(isSkipped = false) {
       }
       p.contractYears = Math.max(0, (p.contractYears || 1) - 1);
 
-      if (!p.preContract && !preContractIds.has(p.id) && shouldPlayerRetire(p)) {
+      if (!p.preContract && !preContractIds.has(p.id) && shouldPlayerRetire(p, clubDivForAging)) {
         p.isRetired = true;
         p.isStarter = false;
         remainingPoolCount = Math.max(0, remainingPoolCount - 1);
@@ -7003,8 +7004,9 @@ function processSeasonEnd(isSkipped = false) {
         if (typeof markPlayerContractRenewed === 'function') {
           markPlayerContractRenewed(p, (finishedSeasonNum + 1) * 2);
         }
-        p.salary = calculatePlayerSalary(p);
-        p.wage = Math.max(1, Math.round(p.salary / 52));
+        const renewedWage = calculatePlayerWage(p, clubDivForAging);
+        p.wage = Math.max(1, renewedWage);
+        p.salary = p.wage * 52;
       }
 
       if (club.isPlayer) {
@@ -7027,6 +7029,47 @@ function processSeasonEnd(isSkipped = false) {
     }
 
     club.players = club.players.filter(p => !p.isRetired && !expiredDepartures.has(p.id));
+    // 下部リーグCPUクラブの高OVR滞留・高給破産を防止（ステップアップ移籍売却 ＆ 降格減俸条項）
+    if (!club.isPlayer && clubDivForAging !== 'd1') {
+      const ovrCapForDiv = clubDivForAging === 'd4' ? 60 : (clubDivForAging === 'd3' ? 68 : 76);
+      const wageCapForDiv = clubDivForAging === 'd4' ? 12 : (clubDivForAging === 'd3' ? 28 : 65);
+      const euroDefsPool = typeof getEuropeanMajorClubDefinitions === 'function' ? getEuropeanMajorClubDefinitions() : [];
+      const overqualified = club.players
+        .filter(pl => pl && !pl.isRetired && !(pl.loanStatus && (pl.loanStatus.isLoan || pl.loanStatus.isLoanOut)) && !pl.preContract && getPlayerOverallRating(pl) >= ovrCapForDiv)
+        .sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a));
+      for (const star of overqualified) {
+        if (club.players.length <= 18) break;
+        const gkRem = club.players.filter(pl => pl && !pl.isRetired && (pl.primaryPosition || pl.pos) === 'GK').length;
+        if ((star.primaryPosition || star.pos) === 'GK' && gkRem <= 2) continue;
+        const saleVal = typeof calculateTransferFee === 'function' ? calculateTransferFee(star) : 2000;
+        club.funds = (club.funds || 0) + Math.round(saleVal * 0.85);
+        club.players = club.players.filter(pl => pl && pl.id !== star.id);
+        if (euroDefsPool.length > 0 && Array.isArray(gameState.euroTransferList)) {
+          const destEuro = euroDefsPool[randInt(0, Math.min(40, euroDefsPool.length - 1))];
+          if (destEuro) {
+            star.clubId = destEuro.id;
+            star.euroClubId = destEuro.id;
+            star.isEuroListed = true;
+            star.isFreeAgent = false;
+            star.contractYears = randInt(3, 5);
+            star.wage = calculatePlayerWage(star);
+            star.salary = star.wage * 52;
+            if (!gameState.euroTransferList.some(x => x && x.id === star.id)) {
+              gameState.euroTransferList.unshift(star);
+            }
+          }
+        }
+      }
+      // 残留選手でディビジョン水準を大きく超える高週給には降格減俸条項を適用
+      for (const pl of club.players) {
+        if (!pl || pl.isRetired) continue;
+        if ((pl.wage || 0) > wageCapForDiv) {
+          const recalc = calculatePlayerWage(pl, clubDivForAging);
+          pl.wage = Math.max(1, Math.min(wageCapForDiv, Math.round(pl.wage * 0.72), Math.max(recalc, Math.round(pl.wage * 0.60))));
+          pl.salary = pl.wage * 52;
+        }
+      }
+    }
     if (!club.isPlayer && typeof replenishCpuSquadOffseason === 'function') {
       replenishCpuSquadOffseason(club, usedCpuNames);
     }
@@ -14074,6 +14117,31 @@ function startNextSeason() {
   gameState.pendingBoardCrisis = false;
   gameState.deadlineDayState = null;
   gameState.windowTransferRecap = { signings: [], departures: [] };
+  // 長期プレイ時のメモリ・セーブ肥大化防止（過去オファー・無効スカウト記録・ジャーナルのGC）
+  if (Array.isArray(gameState.incomingOffers)) {
+    gameState.incomingOffers = [];
+  }
+  if (Array.isArray(gameState.outgoingOffers)) {
+    gameState.outgoingOffers = [];
+  }
+  if (Array.isArray(gameState.clubJournal) && gameState.clubJournal.length > 120) {
+    gameState.clubJournal = gameState.clubJournal.slice(-120);
+  }
+  if (gameState.scoutingIntel && typeof gameState.scoutingIntel === 'object') {
+    const liveIds = new Set();
+    if (typeof getAllManagedLeagueClubs === 'function') {
+      for (const mc of getAllManagedLeagueClubs()) {
+        (mc && mc.players || []).forEach(pl => { if (pl && pl.id) liveIds.add(pl.id); });
+        (mc && mc.youthSquad || []).forEach(yp => { if (yp && yp.id) liveIds.add(yp.id); });
+      }
+    }
+    (gameState.transferMarket || []).forEach(pl => { if (pl && pl.id) liveIds.add(pl.id); });
+    (gameState.euroTransferList || []).forEach(pl => { if (pl && pl.id) liveIds.add(pl.id); });
+    (gameState.preContractPlayers || []).forEach(pl => { if (pl && pl.id) liveIds.add(pl.id); });
+    for (const key of Object.keys(gameState.scoutingIntel)) {
+      if (!liveIds.has(key)) delete gameState.scoutingIntel[key];
+    }
+  }
   if (playerClub && typeof playerClub.boardConfidence === 'number') {
     playerClub.boardConfidence = clamp(Math.round((playerClub.boardConfidence + 70) / 2), 45, 85);
   }
@@ -29164,7 +29232,49 @@ function ageAndRenewCoachingStaffAtSeasonEnd(playerRetirementLogs = []) {
       ? MANAGERS_DATABASE
       : [{ nationality: 'England', age: 44, preferredFormation: '4-3-3', preferredTactic: 'possession', weeklyWage: 80, bio: '現代的な戦術眼と指導力でチームを牽引する指揮官。' }];
     const tpl = db[randInt(0, db.length - 1)];
-    return createManager({ ...tpl, age: randInt(39, 53), contractYears: 3 }, null, usedStaffNames);
+    const formPool = ['4-3-3', '4-2-3-1', '4-4-2', '3-5-2', '3-4-3', '4-1-2-3', '5-3-2'];
+    const tacPool = ['possession', 'gegenpress', 'counter', 'wingplay', 'parkthebus'];
+    const specPool = ['戦術家', 'モチベーター', '育成重視', '規律重視', 'バランス型'];
+    const natPool = ['England', 'Spain', 'Italy', 'Germany', 'France', 'Portugal', 'Netherlands', 'Argentina', 'Croatia', 'Belgium', 'Japan'];
+    const dynForm = formPool[randInt(0, formPool.length - 1)];
+    const dynTac = tacPool[randInt(0, tacPool.length - 1)];
+    const dynSpec = specPool[randInt(0, specPool.length - 1)];
+    const dynNat = Math.random() < 0.55 ? (tpl.nationality || natPool[randInt(0, natPool.length - 1)]) : natPool[randInt(0, natPool.length - 1)];
+    const baseStat = randInt(58, 86);
+    const dynStats = {
+      tactics: clamp(baseStat + randInt(-8, 10) + (dynSpec === '戦術家' ? 6 : 0), 45, 95),
+      motivation: clamp(baseStat + randInt(-8, 10) + (dynSpec === 'モチベーター' ? 6 : 0), 45, 95),
+      development: clamp(baseStat + randInt(-8, 10) + (dynSpec === '育成重視' ? 6 : 0), 45, 95),
+      discipline: clamp(baseStat + randInt(-8, 10) + (dynSpec === '規律重視' ? 6 : 0), 45, 95)
+    };
+    // 20%の確率で元クラブ殿堂入りの引退選手から新世代監督を輩出
+    let legendBio = `${dynForm}を軸に独自アプローチでチームを構築する新世代指揮官。`;
+    let legendName = null;
+    if (Math.random() < 0.20 && gameState.clubHallOfFame && gameState.clubHallOfFame.players) {
+      const retiredLegends = Object.values(gameState.clubHallOfFame.players)
+        .filter(e => e && e.isRetired && e.name && !usedStaffNames.has(e.name) && (e.apps || 0) >= 60);
+      if (retiredLegends.length > 0) {
+        const pickedLeg = retiredLegends[randInt(0, retiredLegends.length - 1)];
+        legendName = pickedLeg.name;
+        legendBio = `現役時代に通算${pickedLeg.apps}試合出場を果たした元名選手が指導者へ転身。`;
+      }
+    }
+    const createdMgr = createManager({
+      ...tpl,
+      nationality: dynNat,
+      age: randInt(36, 54),
+      preferredFormation: dynForm,
+      preferredTactic: dynTac,
+      specialty: dynSpec,
+      stats: dynStats,
+      bio: legendBio,
+      contractYears: 3
+    }, null, usedStaffNames);
+    if (legendName && createdMgr) {
+      createdMgr.name = legendName;
+      usedStaffNames.add(legendName);
+    }
+    return createdMgr;
   };
 
   const createReplacementFreeCoach = (cat) => {
@@ -29172,7 +29282,9 @@ function ageAndRenewCoachingStaffAtSeasonEnd(playerRetirementLogs = []) {
       ? COACHES_DATABASE[cat]
       : [{ rank: 'B', nationality: 'England', age: 42, weeklyWage: 20 }];
     const tpl = db[randInt(0, db.length - 1)];
-    return createCoach({ ...tpl, age: randInt(36, 51) }, cat, usedStaffNames);
+    const natPool = ['England', 'Spain', 'Italy', 'Germany', 'France', 'Portugal', 'Netherlands', 'Brazil', 'Argentina', 'Japan'];
+    const dynNat = Math.random() < 0.5 ? (tpl.nationality || 'England') : natPool[randInt(0, natPool.length - 1)];
+    return createCoach({ ...tpl, nationality: dynNat, age: randInt(34, 52) }, cat, usedStaffNames);
   };
 
   for (const club of managedClubs) {
@@ -33333,12 +33445,16 @@ function processSeasonEndFinanceAndPSR(sortedD1, sortedD2, sortedD3 = [], sorted
     }
     const leagueCentralTvShare = divMeta ? divMeta.centralTvShare : (isLowerClub ? 2000 : 18000);
     const euroTvShare = uclIds.has(club.id) ? 10000 : (uelIds.has(club.id) ? 6000 : (ueclIds.has(club.id) ? 3000 : 0));
-    const tvSolidarityShare = leagueCentralTvShare + euroTvShare;
-    let clubOperatingCost = divMeta ? divMeta.baseOperatingCost : (isLowerClub ? 4000 : 12000);
+    const lowerSolidarityFloor = (!club.isPlayer && clubDiv === 'd4') ? 2500 : ((!club.isPlayer && clubDiv === 'd3') ? 1500 : 0);
+    const tvSolidarityShare = leagueCentralTvShare + euroTvShare + lowerSolidarityFloor;
+    const baseOpCost = divMeta ? divMeta.baseOperatingCost : (isLowerClub ? 4000 : 12000);
+    // クラブ規模連動の年間運営固定費（フロント・医療・遠征・スカウト・エージェント手数料等）
+    const scaleOverhead = Math.round(annualPayroll * (clubDiv === 'd1' ? 0.20 : (clubDiv === 'd2' ? 0.14 : 0.08)));
+    let clubOperatingCost = baseOpCost + scaleOverhead;
     if (club.isPlayer) {
       const fac = gameState.facilities || { stadium: 1, training: 1, scouting: 1 };
-      const rawOp = 4000 + (fac.stadium || 1) * 2500 + (fac.training || 1) * 2000 + (fac.scouting || 1) * 1500;
-      clubOperatingCost = Math.round(rawOp * (divMeta ? divMeta.playerOpCostMult : 1.0));
+      const rawOp = 4000 + (fac.stadium || 1) * 2800 + (fac.training || 1) * 2400 + (fac.scouting || 1) * 1800;
+      clubOperatingCost = Math.round(rawOp * (divMeta ? divMeta.playerOpCostMult : 1.0)) + scaleOverhead;
     }
     club.funds = (club.funds || 0) + tvSolidarityShare - clubOperatingCost;
     if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(club);
@@ -33355,12 +33471,27 @@ function processSeasonEndFinanceAndPSR(sortedD1, sortedD2, sortedD3 = [], sorted
     club.seasonTransferProfit = 0;
     const estMatchRev = Math.round((club.supporters || 14000) * gateUnit * homeMatches + awayTvUnit * awayMatches + leaguePrize + spRev + tvSolidarityShare + euroCompMatchAndPrizeRev + cupWinnerRev + saleProfitRev);
     const netProfit = estMatchRev - (annualPayroll + clubOperatingCost);
+
+    // 長期現金バブル抑制：単年黒字への法人税（22%）およびディビジョン基準超過余剰資金の株主配当・資本調整
+    const corpTax = netProfit > 0 ? Math.round(netProfit * 0.22) : 0;
+    const cashCeilingByDiv = { d1: 280000, d2: 95000, d3: 35000, d4: 15000 };
+    const cashCeiling = cashCeilingByDiv[clubDiv] || 280000;
+    const excessCash = Math.max(0, (club.funds || 0) - corpTax - cashCeiling);
+    const dividendAdj = excessCash > 0 ? Math.round(excessCash * (club.isPlayer ? 0.25 : 0.35)) : 0;
+    if (corpTax + dividendAdj > 0) {
+      club.funds = (club.funds || 0) - corpTax - dividendAdj;
+      if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(club);
+      if (club.isPlayer && typeof addDailyLog === 'function') {
+        addDailyLog(`【年次税務・資本調整】法人税 -${formatMoney(corpTax)}${dividendAdj > 0 ? ` / 余剰準備金配当 -${formatMoney(dividendAdj)}` : ''} を精算しました。`);
+      }
+    }
+
     if (!Array.isArray(club.psrHistory)) club.psrHistory = [];
     club.psrHistory.push({
       season: gameState.season || 1,
       revenue: estMatchRev,
-      expenses: annualPayroll + clubOperatingCost,
-      netProfit
+      expenses: annualPayroll + clubOperatingCost + corpTax,
+      netProfit: netProfit - corpTax
     });
     if (club.psrHistory.length > 3) club.psrHistory = club.psrHistory.slice(-3);
 
@@ -33378,9 +33509,13 @@ function processSeasonEndFinanceAndPSR(sortedD1, sortedD2, sortedD3 = [], sorted
       club.psrSanction.pointsDeductedThisSeason = 0;
     }
 
-    // CPUクラブの債務無限スパイラル防止（オーナー増資による債務半減圧縮、PSR評価自体は維持）
-    if (!club.isPlayer && (club.funds || 0) < -60000) {
-      club.funds = Math.round(club.funds * 0.5);
+    // CPUクラブの債務無限スパイラル防止（下部リーグの赤字補填 ＆ 高債務オーナー増資）
+    if (!club.isPlayer) {
+      if ((clubDiv === 'd4' || clubDiv === 'd3') && (club.funds || 0) < -2000) {
+        club.funds = Math.round(club.funds * 0.30);
+      } else if ((club.funds || 0) < -40000) {
+        club.funds = Math.round(club.funds * 0.45);
+      }
     }
   }
   return { playerSponsorIncome };
@@ -41001,9 +41136,18 @@ function syncPlayerClubStatsToHallOfFame(playerClub, { retiredIds = null } = {})
       entry.attributes = { ...pAttrSnap };
     }
     entry.traits = Array.isArray(p.traits) ? [...p.traits] : (entry.traits || []);
-    entry.milestones = Array.isArray(p.milestones) ? p.milestones.slice(-20) : (entry.milestones || []);
+    entry.milestones = Array.isArray(p.milestones) ? p.milestones.slice(-12) : (entry.milestones || []);
     if (Array.isArray(p.seasonHistory) && p.seasonHistory.length > 0) {
-      entry.seasonHistory = p.seasonHistory.map(r => ({ ...r }));
+      entry.seasonHistory = p.seasonHistory.slice(-10).map(r => ({
+        seasonYear: r.seasonYear,
+        clubName: r.clubName,
+        age: r.age,
+        appearances: r.appearances || 0,
+        goals: r.goals || 0,
+        assists: r.assists || 0,
+        avgRating: r.avgRating,
+        ovr: r.ovr
+      }));
     }
     entry.apps = (entry.apps || 0) + dApps;
     entry.goals = (entry.goals || 0) + dGoals;
