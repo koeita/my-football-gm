@@ -64,7 +64,7 @@ function checkAndShowManagerTrustCrisis() {
     actions: [
       {
         label: '現場の裁量を尊重し、監督の基本方針で和解する',
-        className: 'btn btn-primary',
+        className: 'btn btn-secondary',
         onClick: () => {
           mgr.trust = 45;
           mgr.interventionStreak = 0;
@@ -84,7 +84,7 @@ function checkAndShowManagerTrustCrisis() {
       },
       {
         label: `双方合意で契約解除（違約金${getCurrencySymbol()}0で退任）`,
-        className: 'btn btn-danger',
+        className: 'btn btn-secondary',
         onClick: () => {
           const oldName = mgr.name;
           if (Array.isArray(gameState.freeManagers)) {
@@ -1587,7 +1587,7 @@ function openManagerRenewalDecisionModal() {
     actions: [
       {
         label: '続投する（2年延長）',
-        className: 'btn btn-primary',
+        className: 'btn btn-secondary',
         onClick: () => {
           extendPlayerManagerContract({ skipConfirm: true, addedYears: 2 });
         }
@@ -1696,7 +1696,7 @@ function openCoachRenewalDecisionModal() {
     actions: [
       {
         label: '契約を更新する（2年延長）',
-        className: 'btn btn-primary',
+        className: 'btn btn-secondary',
         onClick: () => {
           extendCoachContract(target.category, target.slotIndex, { skipConfirm: true, addedYears: 2, chainNextExpired: true });
         }
@@ -4730,7 +4730,7 @@ function presentPlayerInjuryReportModal(playerClub, victim, injurySpec, options 
     actions: [
       {
         label: `専門医の特別治療（-${formatMoney(medicalCost)} / ${fastDurText}）`,
-        className: 'btn btn-primary',
+        className: 'btn btn-secondary',
         disabled: playerClub.funds < medicalCost,
         onClick: () => {
           playerClub.funds -= medicalCost;
@@ -5188,7 +5188,7 @@ function triggerYouthAwakeningEvent() {
     actions: [
       {
         label: `トップ帯同の特別指導で伸ばす（-${formatMoney(specialCost)}）`,
-        className: 'btn btn-primary',
+        className: 'btn btn-secondary',
         disabled: playerClub.funds < specialCost,
         onClick: () => handleAwakeningResult(true)
       },
@@ -5248,7 +5248,7 @@ function triggerSupporterPetitionEvent() {
     actions: [
       {
         label: `設備投資を実施する（-${formatMoney(investCost)} / ファン ${gainDeltaText}）`,
-        className: 'btn btn-primary',
+        className: 'btn btn-secondary',
         disabled: playerClub.funds < investCost,
         onClick: () => {
           playerClub.funds -= investCost;
@@ -6205,7 +6205,7 @@ function showSecretaryAnnualContractModal(playerClub, mgr, seasonWish = null) {
     actions: [
       {
         label: '契約を延長する',
-        className: 'btn btn-primary',
+        className: 'btn btn-secondary',
         onClick: () => {
           gameState.secretaryContractSeason = seasonNum;
           addDailyLog(`【秘書契約更新】${sec.name}（${sec.roleLabel || '秘書'}）と ${formatSeasonSlash(seasonNum)} の1年契約を延長しました（費用 ${getCurrencySymbol()}0）。`);
@@ -13280,7 +13280,7 @@ function showYouthPromotionOrOfferModal(playerClub, youth, options = {}, onDone 
       actions: [
         {
           label: `トップ昇格で引き留める（${getCurrencySymbol()}40k）`,
-          className: 'btn btn-primary',
+          className: 'btn btn-secondary',
           onClick: () => {
             const ok = promoteYouthPlayer(youth.id);
             if (!ok && isGraduation) {
@@ -13312,7 +13312,7 @@ function showYouthPromotionOrOfferModal(playerClub, youth, options = {}, onDone 
   const actions = [
     {
       label: `トップチームへ昇格させる（${getCurrencySymbol()}40k）`,
-      className: 'btn btn-primary',
+      className: 'btn btn-secondary',
       onClick: () => {
         const ok = promoteYouthPlayer(youth.id);
         if (ok) {
@@ -37614,7 +37614,7 @@ function presentDroppedStarterFollowupModal(club, outP, inP) {
     actions: [
       {
         label: '休養・立て直しを伝える（士気低下を緩和）',
-        className: 'btn btn-primary',
+        className: 'btn btn-secondary',
         onClick: () => {
           outP.morale = clamp((outP.morale || 70) + 3, 25, 100);
           outP.fatigue = Math.max(0, (outP.fatigue || 0) - 6);
@@ -38642,7 +38642,7 @@ function submitGmTacticalProposal(formationOverride = null, tacticOverride = nul
       actions: [
         {
           label: '監督の判断を尊重する',
-          className: 'btn btn-primary',
+          className: 'btn btn-secondary',
           onClick: () => {
             mgr.trust = Math.min(100, (mgr.trust ?? 75) + 1);
             if (typeof renderAll === 'function') renderAll();
@@ -38650,7 +38650,7 @@ function submitGmTacticalProposal(formationOverride = null, tacticOverride = nul
         },
         {
           label: 'GM権限で次戦の変更を指示する（信頼 -10）',
-          className: 'btn btn-danger',
+          className: 'btn btn-secondary',
           onClick: () => {
             mgr.trust = Math.max(10, (mgr.trust ?? 75) - 10);
             applyGmTacticalPlan(club, nextForm, nextTac, { isTrial: true, forced: true, matchesRemaining: 1 });
@@ -38910,7 +38910,7 @@ function submitGmLineupProposal(outIdOverride = null, inIdOverride = null, stanc
         title: `${mgr.name}監督：まずは途中出場で起用`,
         speech: pickRoleDialogueText('manager', 'gm_proposal_sub', { reasonText: evalRes.reasonText }, `GMの狙いは分かりますが、${evalRes.reasonText} いきなり先発は代えず、次戦はベンチからの途中出場で試させてください。`),
         actions: [
-          { label: '監督の起用方針を尊重する', className: 'btn btn-primary', onClick: () => { if (typeof renderAll === 'function') renderAll(); } },
+          { label: '監督の起用方針を尊重する', className: 'btn btn-secondary', onClick: () => { if (typeof renderAll === 'function') renderAll(); } },
           {
             label: 'GM権限で先発起用を指示する（信頼低下）',
             className: 'btn btn-secondary',
@@ -38941,7 +38941,7 @@ function submitGmLineupProposal(outIdOverride = null, inIdOverride = null, stanc
       actions: [
         {
           label: '監督の判断を尊重する',
-          className: 'btn btn-primary',
+          className: 'btn btn-secondary',
           onClick: () => {
             mgr.trust = Math.min(100, (mgr.trust ?? 75) + 1);
             if (typeof renderAll === 'function') renderAll();
@@ -38949,7 +38949,7 @@ function submitGmLineupProposal(outIdOverride = null, inIdOverride = null, stanc
         },
         {
           label: 'GM権限で起用を押し通す（信頼 -10）',
-          className: 'btn btn-danger',
+          className: 'btn btn-secondary',
           onClick: () => {
             mgr.trust = Math.max(10, (mgr.trust ?? 75) - 10);
             swapStarterWithCandidate(club, outP, inP);

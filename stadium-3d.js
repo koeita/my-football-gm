@@ -2819,40 +2819,56 @@ const Stadium3DViewer = (() => {
       }
     }
 
-    // 3Dサッカーボール用クラシック五角形パネルテクスチャ（軽量CanvasTexture）
+    // 3Dサッカーボール用・高視認性クラシック五角形パネルテクスチャ（512x256・白飛び防止）
     let ballTex = null;
     if (typeof document !== 'undefined') {
       const bc = document.createElement('canvas');
-      bc.width = 128;
-      bc.height = 64;
+      bc.width = 512;
+      bc.height = 256;
       const bctx = bc.getContext('2d');
       if (bctx) {
-        bctx.fillStyle = '#f8fafc';
-        bctx.fillRect(0, 0, 128, 64);
+        bctx.fillStyle = '#ffffff';
+        bctx.fillRect(0, 0, 512, 256);
+
+        // パネル同士をつなぐくっきりした縫い目（六角形グリッド感）
         bctx.strokeStyle = '#334155';
-        bctx.lineWidth = 1.4;
+        bctx.lineWidth = 4.0;
         const patches = [
-          [16, 16], [48, 16], [80, 16], [112, 16],
-          [32, 32], [64, 32], [96, 32], [0, 32], [128, 32],
-          [16, 48], [48, 48], [80, 48], [112, 48]
+          // 北緯帯
+          [64, 62], [192, 62], [320, 62], [448, 62],
+          // 赤道帯（シームレスラップ用に0と512両方）
+          [0, 128], [128, 128], [256, 128], [384, 128], [512, 128],
+          // 南緯帯
+          [64, 194], [192, 194], [320, 194], [448, 194]
         ];
-        // パッチ間をつなぐシーム線
+        // 極キャップ（上下端に黒パネルを置いて縦回転も見やすくする）
+        bctx.fillStyle = '#090d14';
+        bctx.fillRect(0, 0, 512, 20);
+        bctx.fillRect(0, 236, 512, 20);
+
+        // パネル間の六角縫い目ライン
         bctx.beginPath();
         for (let i = 0; i < patches.length; i++) {
           const [px, py] = patches[i];
-          bctx.moveTo(px - 10, py); bctx.lineTo(px + 10, py);
-          bctx.moveTo(px, py - 9); bctx.lineTo(px, py + 9);
+          const xScale = py === 128 ? 1.0 : 1.18;
+          bctx.moveTo(px - 44 * xScale, py); bctx.lineTo(px + 44 * xScale, py);
+          bctx.moveTo(px, py - 38); bctx.lineTo(px, py + 38);
+          bctx.moveTo(px - 32 * xScale, py - 28); bctx.lineTo(px + 32 * xScale, py + 28);
+          bctx.moveTo(px + 32 * xScale, py - 28); bctx.lineTo(px - 32 * xScale, py + 28);
         }
         bctx.stroke();
-        // 黒五角形パネル
-        bctx.fillStyle = '#111827';
+
+        // 大きめ＆純黒の高コントラスト五角形パネル（極歪みを横スケール補正）
+        bctx.fillStyle = '#090d14';
         for (let i = 0; i < patches.length; i++) {
           const [px, py] = patches[i];
+          const theta = (py / 256) * Math.PI;
+          const xScale = Math.min(1.45, 1 / Math.max(0.55, Math.sin(theta)));
           bctx.beginPath();
           for (let k = 0; k < 5; k++) {
             const ang = -Math.PI / 2 + (k * Math.PI * 2) / 5;
-            const vx = px + Math.cos(ang) * 7.2;
-            const vy = py + Math.sin(ang) * 6.8;
+            const vx = px + Math.cos(ang) * 29 * xScale;
+            const vy = py + Math.sin(ang) * 27;
             if (k === 0) bctx.moveTo(vx, vy);
             else bctx.lineTo(vx, vy);
           }
@@ -2863,28 +2879,29 @@ const Stadium3DViewer = (() => {
         if ('encoding' in ballTex && THREE.sRGBEncoding !== undefined) {
           ballTex.encoding = THREE.sRGBEncoding;
         }
+        ballTex.anisotropy = getSafeMaxAnisotropy();
         ballTex.needsUpdate = true;
       }
     }
 
-    // 3Dボール＋地面の影（ミニチュア人型コマの足元に自然に収まるコンパクトサイズ）
+    // 3Dボール＋地面の影（白飛びするemissiveを撤廃し、遠景でも模様と回転がくっきり見える仕様）
     const ballMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.058, 16, 14),
+      new THREE.SphereGeometry(0.068, 20, 16),
       new THREE.MeshStandardMaterial({
         color: 0xffffff,
         map: ballTex,
-        emissive: 0x333333,
-        emissiveIntensity: 0.38,
-        roughness: 0.30
+        emissive: 0x000000,
+        roughness: 0.56,
+        metalness: 0.02
       })
     );
     ballMesh.castShadow = true;
-    ballMesh.position.set(0, bounds.y + 0.060, 0);
+    ballMesh.position.set(0, bounds.y + 0.068, 0);
     group.add(ballMesh);
 
     const ballShadow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.072, 14),
-      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.52 })
+      new THREE.CircleGeometry(0.082, 14),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.54 })
     );
     ballShadow.rotation.x = -Math.PI / 2;
     ballShadow.position.set(0, bounds.y + 0.015, 0);
@@ -3473,7 +3490,7 @@ const Stadium3DViewer = (() => {
       match3d.ballProgress = fb.isInFlight ? (typeof fb.u === 'number' ? fb.u : 0.5) : 1;
 
       // ボール高さと接地影の明確な分離（浮き球ほど影を小さく薄くする）
-      match3d.ballMesh.position.set(bw.x, b.y + 0.060 + bzH, bw.z);
+      match3d.ballMesh.position.set(bw.x, b.y + 0.068 + bzH, bw.z);
       match3d.ballShadow.position.set(bw.x, b.y + 0.015, bw.z);
       const shadowScale = Math.max(0.32, 1.0 - bzH * 0.28);
       match3d.ballShadow.scale.set(shadowScale, shadowScale, 1);
@@ -3483,9 +3500,14 @@ const Stadium3DViewer = (() => {
 
       const bvx = (Number(fb.vx) || 0) * ((b.maxX - b.minX) / 100);
       const bvz = (Number(fb.vy) || 0) * ((b.maxZ - b.minZ) / 100);
+      const bSpin = Number(fb.spin) || 0;
       if (Math.hypot(bvx, bvz) > 0.08) {
-        match3d.ballMesh.rotation.z -= bvx * 0.045;
-        match3d.ballMesh.rotation.x += bvz * 0.045;
+        match3d.ballMesh.rotation.z -= bvx * 0.055;
+        match3d.ballMesh.rotation.x += bvz * 0.055;
+      }
+      if (Math.abs(bSpin) > 0.1) {
+        // カーブ・クロス時の高速横スピンを視覚化（模様の回転がはっきり見える）
+        match3d.ballMesh.rotation.y += bSpin * 0.28;
       }
 
       if (fb.showTrail && fb.trailFrom && fb.trailTo) {
@@ -4153,7 +4175,7 @@ const Stadium3DViewer = (() => {
 
           // 向き：蹴り・ヘディング・ボレー・スローイン時は必ず蹴り先／ボール方向を向き、後ろ向きキックを防ぐ
           const isDirectionalAction = (
-            act === 'kick' || act === 'header' || act === 'volley' || act === 'chip'
+            act === 'kick' || act === 'long_kick' || act === 'curve_kick' || act === 'header' || act === 'volley' || act === 'chip'
             || act === 'throw' || act === 'throw_hold'
           );
           let desiredYaw = typeof n.yaw === 'number' ? n.yaw : (n.side === 'home' ? Math.PI / 2 : -Math.PI / 2);
@@ -4444,6 +4466,72 @@ const Stadium3DViewer = (() => {
             targetLeftKnee = 0.16;
             targetRightKnee = 0.16;
             hopY = 0;
+          } else if (act === 'long_kick') {
+            // GKのゴールキック／ロングフィード：大きく振りかぶり上体を反らして高く蹴り上げるダイナミック動作
+            const lkPhase = Math.min(1, (n._kickElapsed || 0) / 0.48);
+            n._kickElapsed = (n._kickElapsed || 0) + safeDt;
+            const isLeftFoot = ((Number(n.number) || i) % 5) === 2;
+            const lkSwing = lkPhase < 0.34
+              ? (lkPhase / 0.34) * -0.82
+              : (lkPhase < 0.70
+                ? -0.82 + ((lkPhase - 0.34) / 0.36) * 2.25
+                : 1.43 * (1 - ((lkPhase - 0.70) / 0.30) * 0.35));
+            targetPitch = lkPhase < 0.38 ? 0.14 : (-0.22 * Math.min(1, (lkPhase - 0.38) / 0.32));
+            targetRoll = (isLeftFoot ? 0.22 : -0.22) * Math.sin(lkPhase * Math.PI);
+            if (isLeftFoot) {
+              targetLeftLeg = -lkSwing;
+              targetLeftKnee = lkPhase < 0.38 ? 0.85 : 0.12;
+              targetRightLeg = 0.34;
+              targetRightKnee = 0.32;
+              targetLeftArm = 0.72;
+              targetRightArm = -0.88;
+              targetRightArmZ = 0.92;
+              targetLeftArmZ = -0.45;
+            } else {
+              targetRightLeg = -lkSwing;
+              targetRightKnee = lkPhase < 0.38 ? 0.85 : 0.12;
+              targetLeftLeg = 0.34;
+              targetLeftKnee = 0.32;
+              targetLeftArm = -0.88;
+              targetRightArm = 0.72;
+              targetLeftArmZ = -0.92;
+              targetRightArmZ = 0.45;
+            }
+            hopY = 0.065 * Math.sin(lkPhase * Math.PI);
+          } else if (act === 'curve_kick') {
+            // 体を斜めに傾けてインフロントで大きく巻き込むカーブシュート／カーブクロス動作
+            const cvPhase = Math.min(1, (n._kickElapsed || 0) / 0.42);
+            n._kickElapsed = (n._kickElapsed || 0) + safeDt;
+            const isLeftFoot = ((Number(n.number) || i) % 5) === 2;
+            const cvSwing = cvPhase < 0.30
+              ? (cvPhase / 0.30) * -0.68
+              : (cvPhase < 0.68
+                ? -0.68 + ((cvPhase - 0.30) / 0.38) * 1.98
+                : 1.30 * (1 - ((cvPhase - 0.68) / 0.32) * 0.35));
+            const leanW = Math.sin(cvPhase * Math.PI);
+            targetPitch = 0.08 + Math.max(0, cvSwing) * 0.10;
+            // 軸足側へしっかり体を傾けてボールに回転をかけるフォーム
+            targetRoll = (isLeftFoot ? 0.38 : -0.38) * (0.45 + 0.55 * leanW);
+            if (isLeftFoot) {
+              targetLeftLeg = -cvSwing;
+              targetLeftKnee = cvPhase < 0.36 ? 0.72 : 0.22;
+              targetRightLeg = 0.30;
+              targetRightKnee = 0.34;
+              targetLeftArm = 0.55;
+              targetRightArm = -0.65;
+              targetRightArmZ = 0.88;
+              targetLeftArmZ = -0.25;
+            } else {
+              targetRightLeg = -cvSwing;
+              targetRightKnee = cvPhase < 0.36 ? 0.72 : 0.22;
+              targetLeftLeg = 0.30;
+              targetLeftKnee = 0.34;
+              targetLeftArm = -0.65;
+              targetRightArm = 0.55;
+              targetLeftArmZ = -0.88;
+              targetRightArmZ = 0.25;
+            }
+            hopY = 0.042 * leanW;
           } else if (act === 'kick') {
             // 利き足判定＆振りかぶり→振り抜き→フォロースルーの滑らかな1周期
             const kickPhase = Math.min(1, (n._kickElapsed || 0) / 0.34);
