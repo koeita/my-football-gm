@@ -384,7 +384,6 @@
             <div class="acc-title-group">
               <span class="acc-accent-bar is-feed" aria-hidden="true"></span>
               <span class="club-feed-title">クラブ通信</span>
-              <span class="club-feed-en mono">CLUB FEED</span>
             </div>
             <div class="acc-meta-group">
               <span class="acc-count-pill club-feed-collapsed-meta mono" id="club-feed-collapsed-meta">未読 0</span>
@@ -744,9 +743,9 @@
             <div class="team-power-badges">
               <span class="power-badge">陣形 <strong class="mono" id="roster-formation-label">4-3-3</strong></span>
               <span class="power-badge">週給総額 <strong class="mono" id="roster-total-payroll">£0</strong></span>
-              <span class="power-badge" id="roster-senior-badge" title="22歳以上のトップ登録上限（25名）">シニア <strong class="mono" id="roster-senior-count">0/25</strong></span>
-              <span class="power-badge" id="roster-nonhg-badge" title="22歳以上の外国籍（非ホームグロウン）上限（17名）">非HG <strong class="mono" id="roster-nonhg-count">0/17</strong></span>
-              <span class="power-badge" id="roster-hg-badge" title="自国籍または自クラブユース昇格選手">HG <strong class="mono" id="roster-hg-count">0名</strong></span>
+              <span class="power-badge" id="roster-senior-badge" data-glossary-key="squad_rules" role="button" tabindex="0" title="22歳以上のトップ登録上限（25名）">シニア <strong class="mono" id="roster-senior-count">0/25</strong></span>
+              <span class="power-badge" id="roster-nonhg-badge" data-glossary-key="squad_rules" role="button" tabindex="0" title="22歳以上の外国籍（非ホームグロウン）上限（17名）">非HG <strong class="mono" id="roster-nonhg-count">0/17</strong></span>
+              <span class="power-badge" id="roster-hg-badge" data-glossary-key="squad_rules" role="button" tabindex="0" title="自国籍または自クラブユース昇格選手">HG <strong class="mono" id="roster-hg-count">0名</strong></span>
             </div>
           </div>
           <div id="roster-nat-warning-banner" class="nationality-rule-warning hidden"></div>
@@ -834,10 +833,14 @@
           <!-- 移籍市場フィルターバー -->
           <div class="market-filter-bar" id="market-filter-bar">
             <div class="market-filter-top-row">
-              <input type="text" id="market-filter-search" class="market-search-input" placeholder="選手名・クラブ検索...">
+              <div class="market-search-input-wrap">
+                <input type="text" id="market-filter-search" class="market-search-input" placeholder="選手名・クラブ検索...">
+                <button type="button" id="btn-market-search-clear" class="market-search-clear-btn mono hidden" aria-label="検索をクリア" title="クリア">✕</button>
+              </div>
               <button type="button" id="btn-market-filter-toggle" class="btn btn-secondary btn-sm market-filter-toggle-btn" aria-expanded="false" aria-controls="market-filter-fields">絞込</button>
-              <button type="button" id="btn-market-filter-reset" class="btn btn-secondary btn-sm mono market-filter-reset-btn">リセット</button>
+              <button type="button" id="btn-market-filter-reset" class="btn btn-secondary btn-sm mono market-filter-reset-btn" disabled>リセット</button>
             </div>
+            <div class="market-active-filters hidden" id="market-active-filters" aria-live="polite"></div>
             <div class="market-filter-fields" id="market-filter-fields">
               <div class="filter-group">
               <label class="filter-label mono">リーグ</label>
@@ -874,7 +877,7 @@
             </div>
 
             <div class="filter-group">
-              <label class="filter-label mono">POS</label>
+              <label class="filter-label mono">ポジション</label>
               <select id="market-filter-pos" class="market-select mono">
                 <option value="ALL">全ポジション</option>
                 <option value="GK">GK</option>
@@ -918,7 +921,7 @@
                 <option value="EXPIRING">契約残1年</option>
                 <option value="FREE">無所属のみ</option>
                 <option value="SCOUTED">調査完了のみ</option>
-                <option value="HG">HG資格 (England)</option>
+                <option value="HG">HG資格（イングランド）</option>
                 <option value="AFFORDABLE">実質移籍予算内</option>
               </select>
             </div>
@@ -1002,7 +1005,7 @@
             <table class="data-table shortlist-table">
               <thead>
                 <tr>
-                  <th class="col-pos">POS</th>
+                  <th class="col-pos">適性</th>
                   <th class="col-name">選手名</th>
                   <th class="col-team">所属クラブ</th>
                   <th class="col-num">年齢</th>
@@ -1158,7 +1161,7 @@
             <table class="data-table youth-squad-table">
               <thead>
                 <tr>
-                  <th class="col-pos">POS</th>
+                  <th class="col-pos">適性</th>
                   <th class="col-name">選手名</th>
                   <th class="col-num col-youth-age">年齢</th>
                   <th class="col-num col-youth-ovr">OVR</th>
@@ -1703,8 +1706,8 @@
         <div class="settings-section-head">ガイド・メニュー</div>
         <div class="settings-row">
           <div class="settings-label-col">
-            <span class="settings-label">クラブ経営用語</span>
-            <span class="settings-desc">信頼度・戦術浸透度・理事会評価</span>
+            <span class="settings-label">クラブ経営ガイド</span>
+            <span class="settings-desc">編成・戦術・移籍・経営の用語と現在値</span>
           </div>
           <div class="settings-control-col">
             <button type="button" class="btn btn-secondary btn-sm" id="btn-open-glossary-modal">開く</button>
@@ -2043,7 +2046,7 @@
           <div class="gm-prop-picker-drawer hidden" id="gm-prop-picker-drawer">
             <div class="gm-prop-picker-head">
               <span class="gm-prop-picker-title" id="gm-prop-picker-title">候補一覧</span>
-              <button type="button" class="gm-prop-picker-close" id="gm-prop-picker-close">閉じる</button>
+              <button type="button" class="btn-modal-close gm-prop-picker-close mono" id="gm-prop-picker-close" aria-label="閉じる" title="閉じる">✕</button>
             </div>
             <div class="gm-prop-picker-list" id="gm-prop-picker-list"></div>
           </div>
@@ -2379,9 +2382,6 @@
         <button type="button" class="btn-modal-close mono" id="btn-close-skip-report" aria-label="閉じる" title="閉じる (Esc)">✕</button>
       </div>
       <div class="modal-body skip-report-body" id="skip-report-body"></div>
-      <div class="modal-footer skip-date-modal-footer">
-        <button type="button" class="btn btn-primary btn-sm" id="btn-ok-skip-report">確認</button>
-      </div>
     </div>
   </div>
 
