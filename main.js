@@ -19685,6 +19685,7 @@ function renderYouthSquad() {
 
 function renderYouthScoutingPanel() {
   const container = document.getElementById('youth-scouting-panel');
+  const reportsContainer = document.getElementById('youth-reports-panel');
   const club = getPlayerClub();
   if (!container || !club) return;
 
@@ -19794,11 +19795,10 @@ function renderYouthScoutingPanel() {
   container.innerHTML = `
     <div class="panel-header">
       <div>
-        <h2 class="panel-title">ユーススカウト ＆ 選手発掘</h2>
+        <h2 class="panel-title">ユーススカウト派遣</h2>
       </div>
       <div class="team-power-badges">
         <span class="power-badge">派遣枠 <strong class="mono ${getStaffCountStatusClass(activeTasks.length, maxSlots)}">${activeTasks.length} / ${maxSlots}</strong></span>
-        <span class="power-badge">発掘報告 <strong class="mono">${reports.length}名</strong></span>
       </div>
     </div>
     <div class="panel-body">
@@ -19833,12 +19833,24 @@ function renderYouthScoutingPanel() {
       <div style="margin-top:10px; display:flex; flex-direction:column; gap:6px;">
         ${tasksHtml}
       </div>
-      <div style="margin-top:12px;">
-        <div class="mono text-muted" style="font-size:11px; font-weight:700;">発掘済み定期レポート（最大12名）</div>
-        ${reportsHtml}
-      </div>
     </div>
   `;
+
+  if (reportsContainer) {
+    reportsContainer.innerHTML = `
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">発掘レポート</h2>
+        </div>
+        <div class="team-power-badges">
+          <span class="power-badge">報告 <strong class="mono">${reports.length} / 12名</strong></span>
+        </div>
+      </div>
+      <div class="panel-body">
+        ${reportsHtml}
+      </div>
+    `;
+  }
 
   const regSelEl = document.getElementById('youth-scout-region-select');
   const durSelEl = document.getElementById('youth-scout-duration-select');
@@ -19878,25 +19890,26 @@ function renderYouthScoutingPanel() {
     });
   });
 
-  container.querySelectorAll('.btn-sign-youth-report').forEach(btn => {
+  const reportRoot = reportsContainer || container;
+  reportRoot.querySelectorAll('.btn-sign-youth-report').forEach(btn => {
     btn.addEventListener('click', (e) => {
       signYouthScoutReportToAcademy(e.currentTarget.dataset.reportId);
       renderAll();
     });
   });
-  container.querySelectorAll('.btn-promote-youth-report').forEach(btn => {
+  reportRoot.querySelectorAll('.btn-promote-youth-report').forEach(btn => {
     btn.addEventListener('click', (e) => {
       promoteYouthScoutReportDirectly(e.currentTarget.dataset.reportId);
       renderAll();
     });
   });
-  container.querySelectorAll('.btn-dismiss-youth-report').forEach(btn => {
+  reportRoot.querySelectorAll('.btn-dismiss-youth-report').forEach(btn => {
     btn.addEventListener('click', (e) => {
       dismissYouthScoutReport(e.currentTarget.dataset.reportId);
       renderYouthScoutingPanel();
     });
   });
-  if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(container);
+  if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(reportRoot);
 }
 
 /**
@@ -20573,14 +20586,18 @@ function renderFinanceBudgetPanel() {
       <section class="finance-section">
         <div class="finance-hero-pair">
           <div class="finance-hero-col is-wage">
-            <span class="finance-hero-label">週給残枠</span>
+            <div class="finance-hero-head">
+              <span class="finance-hero-label">週給残枠</span>
+              <span class="finance-delta-text finance-hero-delta mono is-empty" id="finance-delta-wage"></span>
+            </div>
             <span class="finance-hero-val mono ${wageRemCls}" id="finance-preview-wage-rem">${wageRemSign}${formatWage(summary.remainingWageWeekly)}</span>
-            <span class="finance-delta-text finance-hero-delta mono is-empty" id="finance-delta-wage"></span>
           </div>
           <div class="finance-hero-col is-transfer">
-            <span class="finance-hero-label">移籍予算</span>
+            <div class="finance-hero-head">
+              <span class="finance-hero-label">移籍予算</span>
+              <span class="finance-delta-text finance-hero-delta mono is-empty" id="finance-delta-transfer"></span>
+            </div>
             <span class="finance-hero-val mono ${transferCls}" id="finance-preview-transfer">${formatMoney(summary.transferBudget)}</span>
-            <span class="finance-delta-text finance-hero-delta mono is-empty" id="finance-delta-transfer"></span>
           </div>
         </div>
         <div class="finance-rebalance-slider-box">
