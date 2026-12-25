@@ -201,17 +201,8 @@ class TestProjectSyntaxAndStructure(unittest.TestCase):
         self.assertEqual(categories.count('mid_table'), 6)
         self.assertEqual(categories.count('relegation'), 4)
 
-        # index.html のフィルタータグが新4区分になっていること（旧3区分が存在しないこと）
-        filter_match = re.search(
-            r'<div class="club-filter-tags" id="club-filter-tags">([\s\S]*?)</div>',
-            html
-        )
-        self.assertIsNotNone(filter_match, "#club-filter-tags must exist in index.html")
-        filter_html = filter_match.group(1)
-        for key in ['all', 'title_ucl', 'euro_race', 'mid_table', 'relegation']:
-            self.assertIn(f'data-filter="{key}"', filter_html)
-        for old_key in ['data-filter="big"', 'data-filter="mid"', 'data-filter="challenger"']:
-            self.assertNotIn(old_key, filter_html)
+        # クラブ選択UIのシンプル化によりカテゴリフィルタータグ行は撤廃されていること
+        self.assertNotIn('id="club-filter-tags"', html)
 
 class TestGameLogicUnits(unittest.TestCase):
     """ゲームコアロジックの単体テスト（実行時間: 約0.05秒）"""
