@@ -4153,7 +4153,7 @@ const Stadium3DViewer = (() => {
 
           // 向き：蹴り・ヘディング・ボレー・スローイン時は必ず蹴り先／ボール方向を向き、後ろ向きキックを防ぐ
           const isDirectionalAction = (
-            act === 'kick' || act === 'header' || act === 'volley' || act === 'chip'
+            act === 'kick' || act === 'long_kick' || act === 'header' || act === 'volley' || act === 'chip'
             || act === 'throw' || act === 'throw_hold'
           );
           let desiredYaw = typeof n.yaw === 'number' ? n.yaw : (n.side === 'home' ? Math.PI / 2 : -Math.PI / 2);
@@ -4444,6 +4444,38 @@ const Stadium3DViewer = (() => {
             targetLeftKnee = 0.16;
             targetRightKnee = 0.16;
             hopY = 0;
+          } else if (act === 'long_kick') {
+            // GKのゴールキック／ロングフィード：大きく振りかぶり上体を反らして高く蹴り上げるダイナミック動作
+            const lkPhase = Math.min(1, (n._kickElapsed || 0) / 0.48);
+            n._kickElapsed = (n._kickElapsed || 0) + safeDt;
+            const isLeftFoot = ((Number(n.number) || i) % 5) === 2;
+            const lkSwing = lkPhase < 0.34
+              ? (lkPhase / 0.34) * -0.82
+              : (lkPhase < 0.70
+                ? -0.82 + ((lkPhase - 0.34) / 0.36) * 2.25
+                : 1.43 * (1 - ((lkPhase - 0.70) / 0.30) * 0.35));
+            targetPitch = lkPhase < 0.38 ? 0.14 : (-0.22 * Math.min(1, (lkPhase - 0.38) / 0.32));
+            targetRoll = (isLeftFoot ? 0.22 : -0.22) * Math.sin(lkPhase * Math.PI);
+            if (isLeftFoot) {
+              targetLeftLeg = -lkSwing;
+              targetLeftKnee = lkPhase < 0.38 ? 0.85 : 0.12;
+              targetRightLeg = 0.34;
+              targetRightKnee = 0.32;
+              targetLeftArm = 0.72;
+              targetRightArm = -0.88;
+              targetRightArmZ = 0.92;
+              targetLeftArmZ = -0.45;
+            } else {
+              targetRightLeg = -lkSwing;
+              targetRightKnee = lkPhase < 0.38 ? 0.85 : 0.12;
+              targetLeftLeg = 0.34;
+              targetLeftKnee = 0.32;
+              targetLeftArm = -0.88;
+              targetRightArm = 0.72;
+              targetLeftArmZ = -0.92;
+              targetRightArmZ = 0.45;
+            }
+            hopY = 0.065 * Math.sin(lkPhase * Math.PI);
           } else if (act === 'kick') {
             // 利き足判定＆振りかぶり→振り抜き→フォロースルーの滑らかな1周期
             const kickPhase = Math.min(1, (n._kickElapsed || 0) / 0.34);

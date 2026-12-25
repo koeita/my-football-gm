@@ -39,7 +39,7 @@ const AUDIO_MANIFEST = {
   sfx_goal_cheer: {
     src: 'assets/audio/sfx_goal_cheer.mp3',
     channel: 'se',
-    gain: 1.05,
+    gain: 1.38,
     trimStartSec: 0.14,
     maxDurationMs: 2800,
     cooldownMs: 400
@@ -989,24 +989,30 @@ const SoundEngine = (() => {
       };
     };
 
-    // 1. 再生中の amb_stadium（シュートチャンスで膨らんでいた音）を人声帯域を抑えたまま大きく膨らませる
-    state.goalRoarHoldUntil = Date.now() + 4600;
+    // 1. 再生中の amb_stadium（シュートチャンスで膨らんでいた音）をゴール瞬間に大きく開放して炸裂させる
+    state.goalRoarHoldUntil = Date.now() + 4800;
     const loopEntry = state.activeLoopNode;
     if (loopEntry && loopEntry.key === 'amb_stadium' && loopEntry.gainNode) {
-      const boostGain = clampNum(loopEntry.baseGain * 4.2, 0.2, 1.7);
+      const boostGain = clampNum(loopEntry.baseGain * 5.8, 0.4, 2.4);
       try {
-        loopEntry.gainNode.gain.setTargetAtTime(boostGain, startTime, 0.06);
+        loopEntry.gainNode.gain.setTargetAtTime(boostGain, startTime, 0.05);
         if (loopEntry.filterNode && loopEntry.filterNode.frequency) {
-          loopEntry.filterNode.frequency.setTargetAtTime(3000, startTime, 0.08);
+          loopEntry.filterNode.frequency.setTargetAtTime(4400, startTime, 0.06);
+        }
+        if (loopEntry.voiceCutNode && loopEntry.voiceCutNode.gain) {
+          loopEntry.voiceCutNode.gain.setTargetAtTime(-8, startTime, 0.06);
         }
         if (loopEntry.source && loopEntry.source.playbackRate) {
-          loopEntry.source.playbackRate.setTargetAtTime(1.06, startTime, 0.08);
+          loopEntry.source.playbackRate.setTargetAtTime(1.08, startTime, 0.07);
         }
-        // 約4.6秒後に通常状態へ自然減衰
-        const settleAt = startTime + 4.6;
+        // 約4.8秒後に通常状態へ自然減衰
+        const settleAt = startTime + 4.8;
         loopEntry.gainNode.gain.setTargetAtTime(loopEntry.baseGain, settleAt, 0.85);
         if (loopEntry.filterNode && loopEntry.filterNode.frequency) {
           loopEntry.filterNode.frequency.setTargetAtTime(1150, settleAt, 0.85);
+        }
+        if (loopEntry.voiceCutNode && loopEntry.voiceCutNode.gain) {
+          loopEntry.voiceCutNode.gain.setTargetAtTime(-15, settleAt, 0.85);
         }
         if (loopEntry.source && loopEntry.source.playbackRate) {
           loopEntry.source.playbackRate.setTargetAtTime(1.0, settleAt, 0.85);
@@ -1014,15 +1020,15 @@ const SoundEngine = (() => {
       } catch (e) {}
     }
 
-    // 2. 実録音 amb_stadium.wav をオフセット・ピッチ違いで4重に重ね、人声帯域を削って個人の声を完全に大観衆の渦へ溶け込ませる
+    // 2. 実録音 amb_stadium.wav をオフセット・ピッチ違いで4重に厚く重ね＋低域地鳴りブーストで大迫力の大歓声を生成
     const ambBuf = state.decodedBuffers.amb_stadium;
     if (ambBuf) {
       const dur = Math.max(1.0, ambBuf.duration || 10.0);
       const layers = [
-        { offset: (dur * 0.14) % dur, rate: 0.94, gainMul: 0.62, pan: -0.28, delay: 0.0 },
-        { offset: (dur * 0.41) % dur, rate: 1.03, gainMul: 0.58, pan: 0.24, delay: 0.02 },
-        { offset: (dur * 0.68) % dur, rate: 1.11, gainMul: 0.50, pan: -0.10, delay: 0.05 },
-        { offset: (dur * 0.86) % dur, rate: 0.88, gainMul: 0.54, pan: 0.12, delay: 0.04 }
+        { offset: (dur * 0.14) % dur, rate: 0.94, gainMul: 1.15, pan: -0.32, delay: 0.0 },
+        { offset: (dur * 0.41) % dur, rate: 1.03, gainMul: 1.08, pan: 0.28, delay: 0.02 },
+        { offset: (dur * 0.68) % dur, rate: 1.11, gainMul: 0.96, pan: -0.12, delay: 0.04 },
+        { offset: (dur * 0.86) % dur, rate: 0.88, gainMul: 1.04, pan: 0.14, delay: 0.03 }
       ];
       layers.forEach((ly) => {
         const src = ctx.createBufferSource();
@@ -1033,23 +1039,29 @@ const SoundEngine = (() => {
         const g = ctx.createGain();
         const t0 = startTime + ly.delay;
         g.gain.setValueAtTime(0.001, t0);
-        g.gain.linearRampToValueAtTime(clampNum(nodeGain * ly.gainMul, 0.01, 1.5), t0 + 0.09);
-        g.gain.setValueAtTime(clampNum(nodeGain * ly.gainMul * 0.92, 0.01, 1.5), t0 + 2.2);
-        g.gain.exponentialRampToValueAtTime(0.0008, t0 + 5.0);
+        g.gain.linearRampToValueAtTime(clampNum(nodeGain * ly.gainMul, 0.05, 2.2), t0 + 0.07);
+        g.gain.setValueAtTime(clampNum(nodeGain * ly.gainMul * 0.94, 0.05, 2.2), t0 + 2.4);
+        g.gain.exponentialRampToValueAtTime(0.0008, t0 + 5.2);
 
         if (typeof ctx.createBiquadFilter === 'function') {
+          const lowBoost = ctx.createBiquadFilter();
+          lowBoost.type = 'lowshelf';
+          lowBoost.frequency.setValueAtTime(240, t0);
+          lowBoost.gain.setValueAtTime(6.5, t0);
+
           const vCut = ctx.createBiquadFilter();
           vCut.type = 'peaking';
           vCut.frequency.setValueAtTime(2200, t0);
-          vCut.Q.setValueAtTime(0.65, t0);
-          vCut.gain.setValueAtTime(-14, t0);
+          vCut.Q.setValueAtTime(1.0, t0);
+          vCut.gain.setValueAtTime(-9, t0);
 
           const lp = ctx.createBiquadFilter();
           lp.type = 'lowpass';
-          lp.frequency.setValueAtTime(2900, t0);
+          lp.frequency.setValueAtTime(4200, t0);
           lp.Q.setValueAtTime(0.65, t0);
 
-          src.connect(vCut);
+          src.connect(lowBoost);
+          lowBoost.connect(vCut);
           vCut.connect(lp);
           if (typeof ctx.createStereoPanner === 'function') {
             const pan = ctx.createStereoPanner();
@@ -1065,38 +1077,49 @@ const SoundEngine = (() => {
         g.connect(state.seChannelGainNode);
         attachAndTrack(src, g);
         src.start(t0, ly.offset);
-        src.stop(t0 + 5.15);
+        src.stop(t0 + 5.3);
       });
-    } else if (buf) {
-      // amb_stadium 未デコード時は sfx_goal_cheer.mp3 の純歓声部分（2.8秒まで）を再生し後半の話し声をカット
-      const mainSrc = ctx.createBufferSource();
-      mainSrc.buffer = buf;
-      const mainGain = ctx.createGain();
-      const limitSec = Math.min(2.8, Math.max(0.5, buf.duration - offsetSec));
-      mainGain.gain.setValueAtTime(0.001, startTime);
-      mainGain.gain.linearRampToValueAtTime(nodeGain * 1.0, startTime + 0.04);
-      mainGain.gain.setValueAtTime(nodeGain * 0.92, startTime + Math.max(0.2, limitSec - 0.65));
-      mainGain.gain.exponentialRampToValueAtTime(0.0008, startTime + limitSec);
-      mainSrc.connect(mainGain);
-      mainGain.connect(state.seChannelGainNode);
-      attachAndTrack(mainSrc, mainGain);
-      mainSrc.start(startTime, offsetSec);
-      mainSrc.stop(startTime + limitSec + 0.04);
     }
 
-    // 3. 実録音拍手（デコード済みの場合のみ余韻として重ねる）
+    // 2.5. sfx_goal_cheer.mp3 の先頭純歓声ピーク（〜2.35秒、後半の話し声は完全カット）を厚く重ねて爆発感を強化
+    if (buf) {
+      const cheerSrc = ctx.createBufferSource();
+      cheerSrc.buffer = buf;
+      const cheerGain = ctx.createGain();
+      const limitSec = Math.min(2.35, Math.max(0.5, buf.duration - offsetSec));
+      const peakGain = clampNum(nodeGain * (ambBuf ? 0.92 : 1.35), 0.1, 2.2);
+      cheerGain.gain.setValueAtTime(0.001, startTime);
+      cheerGain.gain.linearRampToValueAtTime(peakGain, startTime + 0.04);
+      cheerGain.gain.setValueAtTime(peakGain * 0.90, startTime + Math.max(0.25, limitSec - 0.65));
+      cheerGain.gain.exponentialRampToValueAtTime(0.0008, startTime + limitSec);
+      if (typeof ctx.createBiquadFilter === 'function') {
+        const clp = ctx.createBiquadFilter();
+        clp.type = 'lowpass';
+        clp.frequency.setValueAtTime(3600, startTime);
+        cheerSrc.connect(clp);
+        clp.connect(cheerGain);
+      } else {
+        cheerSrc.connect(cheerGain);
+      }
+      cheerGain.connect(state.seChannelGainNode);
+      attachAndTrack(cheerSrc, cheerGain);
+      cheerSrc.start(startTime, offsetSec);
+      cheerSrc.stop(startTime + limitSec + 0.04);
+    }
+
+    // 3. 実録音拍手（デコード済みの場合のみ余韻として厚めに重ねる）
     const applauseBuf = state.decodedBuffers.sfx_applause;
     if (applauseBuf) {
       const appDef = AUDIO_MANIFEST.sfx_applause || {};
       const appOffset = clampNum(appDef.trimStartSec || 0, 0, Math.max(0, applauseBuf.duration - 0.1));
-      const appStart = startTime + 0.35;
+      const appStart = startTime + 0.30;
       const appSrc = ctx.createBufferSource();
       appSrc.buffer = applauseBuf;
       const appGain = ctx.createGain();
       appGain.gain.setValueAtTime(0.001, appStart);
-      appGain.gain.linearRampToValueAtTime(nodeGain * 0.28, appStart + 0.22);
-      appGain.gain.setValueAtTime(nodeGain * 0.24, appStart + 2.4);
-      appGain.gain.linearRampToValueAtTime(0.0001, appStart + 4.4);
+      appGain.gain.linearRampToValueAtTime(clampNum(nodeGain * 0.52, 0.05, 1.4), appStart + 0.20);
+      appGain.gain.setValueAtTime(clampNum(nodeGain * 0.44, 0.05, 1.4), appStart + 2.5);
+      appGain.gain.linearRampToValueAtTime(0.0001, appStart + 4.5);
       appSrc.connect(appGain);
       appGain.connect(state.seChannelGainNode);
       attachAndTrack(appSrc, appGain);
@@ -1119,7 +1142,7 @@ const SoundEngine = (() => {
       const playableSec = Math.max(0.03, buf.duration - offsetSec);
       const startTime = ctx.currentTime + Math.max(0, delayMs || 0) / 1000;
       // チャンネル音量(Master * SE)はseChannelGainNode/masterGainNodeが適用するため二重掛けしない
-      const nodeGain = clampNum(def.gain * extraScale, 0, 1.5);
+      const nodeGain = clampNum(def.gain * extraScale, 0, 2.0);
       if (nodeGain <= 0.001) return true;
 
       if (key === 'sfx_goal_cheer') {

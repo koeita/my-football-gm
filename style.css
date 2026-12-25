@@ -44214,9 +44214,12 @@ body:not(.main-menu-active) .tab-view {
 }
 #match-event-modal:has(#match-phase-pitch:not(.hidden)) #btn-match-to-summary-footer {
   position: fixed !important;
-  left: 50%;
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin: 0 auto !important;
   bottom: calc(max(env(safe-area-inset-bottom, 0px), 10px) + 112px);
-  transform: translateX(-50%);
+  transform: none !important;
   z-index: 30;
   background: #2ecc71;
   color: #0f1419;
@@ -44226,6 +44229,11 @@ body:not(.main-menu-active) .tab-view {
   min-height: 38px;
   border-radius: 8px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.42);
+}
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #btn-match-to-summary-footer:hover,
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #btn-match-to-summary-footer:active,
+#match-event-modal:has(#match-phase-pitch:not(.hidden)) #btn-match-to-summary-footer:focus-visible {
+  transform: none !important;
 }
 
 /* 左下：試合の流れ（モメンタム）HUD（上下ゴールマークの余白を確保し溢れを防止） */
