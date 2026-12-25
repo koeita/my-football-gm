@@ -18692,22 +18692,28 @@ function renderMarket() {
   }
 
   const euroClubMap = new Map();
+  const euroCompClubById = new Map();
   const euroCompClubs = typeof getEuropeanCompetitionClubsWithPlayers === 'function'
     ? getEuropeanCompetitionClubsWithPlayers()
     : [];
   for (const ec of euroCompClubs) {
-    if (ec && ec.id && !euroClubMap.has(ec.id)) {
-      euroClubMap.set(ec.id, ec);
+    if (ec && ec.id && !euroCompClubById.has(ec.id)) {
+      euroCompClubById.set(ec.id, ec);
     }
   }
   if (Array.isArray(gameState.euroTransferList)) {
     for (const p of gameState.euroTransferList) {
-      if (!p) continue;
+      if (!p || p.isRetired || p._isMatchPlaceholder || (p.loanStatus && p.loanStatus.isLoanOut)) continue;
       const cid = p.euroClubId || p.clubId;
       if (cid && !euroClubMap.has(cid)) {
-        const euroDef = (typeof findEuropeanClubDefinitionById === 'function') ? findEuropeanClubDefinitionById(cid) : null;
-        if (euroDef) {
-          euroClubMap.set(cid, { ...euroDef, shortCode: euroDef.shortName, isPlayer: false, isEuroVirtual: true });
+        const compClub = euroCompClubById.get(cid);
+        if (compClub) {
+          euroClubMap.set(cid, compClub);
+        } else {
+          const euroDef = (typeof findEuropeanClubDefinitionById === 'function') ? findEuropeanClubDefinitionById(cid) : null;
+          if (euroDef) {
+            euroClubMap.set(cid, { ...euroDef, shortCode: euroDef.shortName, isPlayer: false, isEuroVirtual: true });
+          }
         }
       }
     }
@@ -18774,18 +18780,11 @@ function renderMarket() {
       }
     }
   }
-  for (const c of euroCompClubs) {
-    const eBucket = resolveEuroClubMarketBucket(c);
-    for (const p of (c.players || [])) {
-      if (!p || p.isRetired || seenIds.has(p.id)) continue;
-      seenIds.add(p.id);
-      allEntries.push({ player: p, club: c, category: 'EUROPE', euroBucket: eBucket, isMyClub: false });
-    }
-  }
+  // 欧州クラブはクラブ詳細（resolveClubDetailData）と同一正本である gameState.euroTransferList のみを参照し、仮選手・引退・レンタル放出中を除外
   if (Array.isArray(gameState.euroTransferList)) {
     const fallbackEuroStub = { id: 'euro_club', name: '欧州クラブ', shortName: 'EUR', shortCode: 'EUR', primaryColor: '#1e3a8a', secondaryColor: '#f8fafc', isEuroVirtual: true };
     for (const p of gameState.euroTransferList) {
-      if (!p || seenIds.has(p.id)) continue;
+      if (!p || p.isRetired || p._isMatchPlaceholder || (p.loanStatus && p.loanStatus.isLoanOut) || seenIds.has(p.id)) continue;
       seenIds.add(p.id);
       const eClub = euroClubMap.get(p.euroClubId || p.clubId) || fallbackEuroStub;
       allEntries.push({ player: p, club: eClub, category: 'EUROPE', euroBucket: resolveEuroClubMarketBucket(eClub), isMyClub: false });
@@ -18794,7 +18793,7 @@ function renderMarket() {
   if (Array.isArray(gameState.transferMarket)) {
     const freeClubStub = { id: 'FREE_AGENT', name: '無所属 (Free Agent)', shortName: 'FA', shortCode: 'FA', primaryColor: '#475569', secondaryColor: '#e2e8f0' };
     for (const p of gameState.transferMarket) {
-      if (!p || seenIds.has(p.id)) continue;
+      if (!p || p.isRetired || p._isMatchPlaceholder || seenIds.has(p.id)) continue;
       seenIds.add(p.id);
       allEntries.push({ player: p, club: freeClubStub, category: 'FREE_AGENT', isMyClub: false });
     }
@@ -39324,6 +39323,13 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
       const epFee = typeof calculateTransferFee === 'function' ? calculateTransferFee(ep) : 12000;
       const epOvr = getPlayerOverallRating(ep);
       gameState.euroTransferList = gameState.euroTransferList.filter(x => x && x.id !== ep.id);
+      if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
+        for (const ec of getEuropeanCompetitionClubsWithPlayers()) {
+          if (ec && Array.isArray(ec.players) && ec.players.some(x => x && x.id === ep.id)) {
+            ec.players = ec.players.filter(x => x && x.id !== ep.id);
+          }
+        }
+      }
       buyer.funds -= epFee;
       finalizeCpuSigning(ep, sellerEuroName);
       const euroHeadline = `大型補強：${buyer.name}が${sellerEuroName}から${ep.pos || 'MF'} ${ep.name}を${formatMoney(epFee)}で獲得`;
