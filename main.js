@@ -27270,22 +27270,32 @@ function renderGmOnboardingModal(renderOpts = {}) {
 
   const paperHtml = (typeof GmCinemaEvents !== 'undefined' && typeof GmCinemaEvents.buildMorningNewspaperHtml === 'function')
     ? GmCinemaEvents.buildMorningNewspaperHtml({
-        edition: '朝刊',
+        edition: '最終版',
         divCode: ctx.divCode,
         dateText: '2026.07.01',
         kicker: '独占',
         kickerTone: 'gold',
         subKicker: `${ctx.clubName} 新GM就任`,
         headline: outcome.pressHeadline,
+        byline: `${ctx.clubName}番・本紙特派員`,
         lead: outcome.pressBody,
         photoBg: 'assets/images/ui/title_bg.webp',
         photoOverlayHtml: typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(st.club, 50) : '',
         photoCaption: `就任会見に臨む ${ctx.gmName} 新GM`,
-        snsList: (outcome.snsComments || []).slice(0, 2).map(s => ({
-          author: s.authorType === 'media' ? '@daily_football' : '@supporter_voice',
-          body: s.body
-        })),
-        footerTag: outcome.pledgeLabels.join('  /  ')
+        sideNotes: [
+          {
+            tag: '本紙解説',
+            source: 'フットボール部デスク',
+            body: `${bgDef ? bgDef.shortTitle : '新体制'}の手腕に大きな注目が集まる。掲げた方針「${outcome.pledgeLabels.join('・')}」の成否が今季を占う。`
+          },
+          {
+            tag: '現地の声',
+            source: 'スタジアム前・地元サポーター',
+            body: `初日の会見で方向性がはっきり見えた。まずは開幕へ向けた夏の補強に期待したい。`
+          }
+        ],
+        indexPages: ['2面 会見一問一答', '3面 今夏の補強予算', '5面 チーム戦力分析'],
+        earText: '2面 会見全文 / 3面 予算分析'
       })
     : `
       <div class="gm-morning-stage">

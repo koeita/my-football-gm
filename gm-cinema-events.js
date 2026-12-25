@@ -301,55 +301,71 @@
   }
 
   function buildMorningNewspaperHtml(opts = {}) {
-    const edition = opts.edition || '朝刊';
+    const edition = opts.edition || '最終版';
     const divCode = opts.divCode || getDivCodeSafe();
     const dateText = String(opts.dateText || getDateTextSafe()).replace(/\//g, '.');
-    const kicker = opts.kicker || '特別号';
+    const issueNo = opts.issueNo || (1840 + (typeof gameState !== 'undefined' ? ((gameState.season || 1) * 38 + (gameState.currentWeek || 1)) : 1));
+    const kicker = opts.kicker || '一面';
     const kickerTone = opts.kickerTone === 'danger' ? 'is-danger' : (opts.kickerTone === 'gold' ? 'is-gold' : '');
     const subKicker = opts.subKicker || '';
     const headline = opts.headline || '';
+    const byline = opts.byline || `${divCode}担当・本紙取材班`;
     const lead = opts.lead || '';
     const photoBg = opts.photoBg || 'assets/images/ui/title_bg.webp';
     const photoOverlayHtml = opts.photoOverlayHtml || '';
     const photoCaption = opts.photoCaption || '';
     const deltas = Array.isArray(opts.deltas) ? opts.deltas : [];
-    const snsList = Array.isArray(opts.snsList) ? opts.snsList : [];
-    const footerTag = opts.footerTag || '';
+    const sideNotes = Array.isArray(opts.sideNotes) ? opts.sideNotes : [];
+    const indexPages = Array.isArray(opts.indexPages) && opts.indexPages.length > 0
+      ? opts.indexPages
+      : ['2面 詳報', '4面 戦術分析', '6面 次節展望'];
+    const earText = opts.earText || '3面 市場詳報 / 6面 順位表';
 
     const deltasHtml = deltas.length > 0
-      ? `<div class="gm-np-deltas mono">${deltas.map(d => `<span class="gm-np-delta-item">${escHtml(d.label)}<strong class="${d.pos ? 'is-pos' : 'is-neg'}">${escHtml(d.val)}</strong></span>`).join('')}</div>`
+      ? `<div class="gm-np-deltas mono"><span class="gm-np-deltas-head">本紙指標</span>${deltas.map(d => `<span class="gm-np-delta-item">${escHtml(d.label)}<strong class="${d.pos ? 'is-pos' : 'is-neg'}">${escHtml(d.val)}</strong></span>`).join('')}</div>`
       : '';
 
-    const snsHtml = snsList.length > 0
-      ? `<div class="gm-np-voices"><div class="gm-np-voices-label">街の声・反響</div>${snsList.map(s => `<div class="gm-np-voice-row"><span class="gm-np-voice-author mono">${escHtml(s.author)}</span><span>${escHtml(s.body)}</span></div>`).join('')}</div>`
+    const notesHtml = sideNotes.length > 0
+      ? `<div class="gm-np-notes-grid">${sideNotes.map(n => `
+          <div class="gm-np-note-col">
+            <div class="gm-np-note-head">
+              <span class="gm-np-note-tag">${escHtml(n.tag || '寸評')}</span>
+              <span class="gm-np-note-source">${escHtml(n.source || '')}</span>
+            </div>
+            <p class="gm-np-note-body">${escHtml(n.body || '')}</p>
+          </div>
+        `).join('')}</div>`
       : '';
 
-    const footerHtml = footerTag
-      ? `<div class="gm-np-footer-strip mono">${escHtml(footerTag)}</div>`
-      : '';
+    const indexHtml = `<footer class="gm-np-index-bar mono">${indexPages.map(p => `<span>${escHtml(p)}</span>`).join('<span class="gm-np-index-sep">|</span>')}</footer>`;
 
     const photoHtml = (photoOverlayHtml || photoCaption) ? `
-      <div class="gm-np-photo-frame">
+      <figure class="gm-np-photo-frame">
         <div class="gm-np-photo-img">
           <div class="gm-np-photo-bg" style="background-image: url('${photoBg}');" aria-hidden="true"></div>
           <div class="gm-np-halftone" aria-hidden="true"></div>
           ${photoOverlayHtml ? `<div class="gm-np-photo-subject">${photoOverlayHtml}</div>` : ''}
         </div>
-        ${photoCaption ? `<div class="gm-np-photo-caption">${escHtml(photoCaption)}</div>` : ''}
-      </div>
+        ${photoCaption ? `<figcaption class="gm-np-photo-caption">${escHtml(photoCaption)}　写真・本紙特写</figcaption>` : ''}
+      </figure>
     ` : '';
 
     return `
       <article class="gm-newspaper-sheet" aria-label="スポーツ紙一面">
         <div class="gm-np-fold-crease" aria-hidden="true"></div>
+        <div class="gm-np-top-folio mono">
+          <span>第${escHtml(issueNo)}号 · ${escHtml(edition)}</span>
+          <span>${escHtml(dateText)}</span>
+          <span>定価 £1.50</span>
+        </div>
         <header class="gm-np-masthead">
           <div class="gm-np-brand-block">
             <span class="gm-np-brand-title">DAILY FOOTBALL</span>
-            <span class="gm-np-brand-sub mono">${escHtml(edition)} · ${escHtml(divCode)}</span>
+            <span class="gm-np-brand-sub mono">${escHtml(divCode)} 専門スポーツ朝刊</span>
           </div>
-          <div class="gm-np-issue-meta mono">
-            <span>${escHtml(dateText)}</span>
-            <span>£1.50</span>
+          <div class="gm-np-ear-box mono">
+            <span class="gm-np-ear-label">きょうの紙面</span>
+            <span class="gm-np-ear-val">${escHtml(earText)}</span>
           </div>
         </header>
 
@@ -363,13 +379,14 @@
         <div class="gm-np-content-grid ${photoHtml ? 'has-photo' : ''}">
           ${photoHtml}
           <div class="gm-np-article-col">
+            <div class="gm-np-byline mono">${escHtml(byline)}</div>
             <p class="gm-np-lead">${escHtml(lead)}</p>
           </div>
         </div>
 
+        ${notesHtml}
         ${deltasHtml}
-        ${snsHtml}
-        ${footerHtml}
+        ${indexHtml}
       </article>
     `;
   }
@@ -568,20 +585,22 @@
       }
 
       const paperHtml = buildMorningNewspaperHtml({
-        edition: step.edition || '朝刊',
+        edition: step.edition || '最終版',
         divCode: step.divCode || getDivCodeSafe(),
         dateText: step.dateText || getDateTextSafe(),
         kicker: step.kicker || '一面',
         kickerTone: step.kickerTone || '',
         subKicker: step.subKicker || '',
         headline: step.headline || '',
+        byline: step.byline || '',
         lead: step.lead || '',
         photoBg: step.photoBg || 'assets/images/ui/title_bg.webp',
         photoOverlayHtml: step.photoOverlayHtml || '',
         photoCaption: step.photoCaption || '',
         deltas: step.deltas || [],
-        snsList: step.snsList || [],
-        footerTag: step.footerTag || ''
+        sideNotes: step.sideNotes || [],
+        indexPages: step.indexPages || null,
+        earText: step.earText || ''
       });
 
       bodyEl.innerHTML = `
@@ -843,12 +862,28 @@
           kickerTone: mood === 'crisis' ? 'danger' : (mood === 'celebration' ? 'gold' : ''),
           subKicker: cleanLabel(scenario.category || '記者会見'),
           headline: choice.newsHeadline || scenario.title || '記者会見',
+          byline: `${club ? club.name : divCode}番・本紙特派員`,
           lead: choice.newsLead || `「${choice.speech}」と語った。`,
           photoBg: 'assets/images/ui/title_bg.webp',
           photoOverlayHtml: emblemHtml,
-          photoCaption: `${club ? club.name : ''} 公式会見`,
+          photoCaption: `${club ? club.name : ''} 公式会見場`,
+          sideNotes: [
+            {
+              tag: '本紙寸評',
+              source: 'フットボール部デスク',
+              body: choice.hint || `${cleanLabel(choice.stance || '会見発言')}の姿勢が鮮明に表れた一幕となった。`
+            },
+            {
+              tag: '現地の声',
+              source: 'スタジアム前・地元ファン',
+              body: mood === 'crisis'
+                ? '厳しい状況だからこそ、次の試合でピッチ上の答えを見せてほしい。'
+                : '堂々とした言葉に手応えを感じた。次節もスタンドから後押ししたい。'
+            }
+          ],
           deltas,
-          footerTag: `${cleanLabel(choice.stance || '会見完了')}  /  ${club ? club.name : ''}`
+          indexPages: ['2面 会見一問一答', '4面 戦術検証', '6面 次節展望'],
+          earText: '2面 会見全文 / 4面 寸評'
         };
       }
     };
@@ -943,11 +978,27 @@
         kickerTone: isRelegated ? 'danger' : (isChampion || isPromoted ? 'gold' : ''),
         subKicker: `${club.name} 最終順位 ${rank}位`,
         headline,
+        byline: `${divCode}総括班・本紙編集局`,
         lead: `${club.name}のSeason ${seasonNum}が幕を閉じた。${pledgeText}`,
         photoBg: 'assets/images/ui/title_bg.webp',
         photoOverlayHtml: emblemHtml,
-        photoCaption: `${club.name} Season ${seasonNum} 完走`,
-        footerTag: `最終順位 ${rank}位  /  保有資金 ${fundsText}  /  理事会評価 ${Math.round(club.boardConfidence || 70)}`,
+        photoCaption: `${club.name} Season ${seasonNum} 閉幕`,
+        sideNotes: [
+          {
+            tag: '本紙総括',
+            source: '担当記者',
+            body: `最終順位${rank}位、保有資金${fundsText}で1年を完了。オフの編成が来季の命運を握る。`
+          },
+          {
+            tag: 'クラブ首脳',
+            source: 'フロント関係者談',
+            body: isChampion || isPromoted
+              ? '現場とフロントが一丸となった成果だ。来季はさらに高い基準へ挑む。'
+              : '課題を洗い出し、夏の市場で明確な上積みを図る方針に変わりはない。'
+          }
+        ],
+        indexPages: ['2面 全成績記録', '5面 選手採点', '8面 夏市場展望'],
+        earText: '2面 全記録 / 5面 選手採点',
         buttonLabel: 'オフシーズンへ進む'
       }
     ], { onClose });
@@ -1041,12 +1092,21 @@
             kickerTone: 'gold',
             subKicker: `${nextClub.name} 新体制`,
             headline: `${nextClub.name}に${gmName}新GMが電撃就任`,
+            byline: `${divCode}担当・本紙特派員`,
             lead: `${prevClubName}を離れ新天地へ移った${gmName}氏が就任会見に臨み、「${picked ? picked.label : ''}」と新体制の指針を掲げた。`,
             photoBg: 'assets/images/ui/cin_signing_bg.webp',
             photoOverlayHtml: emblemHtml,
             photoCaption: `新天地 ${nextClub.name} へ着任`,
+            sideNotes: [
+              {
+                tag: '本紙解説',
+                source: '移籍・人事担当',
+                body: `${prevClubName}での実績を買われての抜擢。最初の移籍市場での動きに視線が集中している。`
+              }
+            ],
             deltas: picked ? [{ label: '理事会評価', val: `+${picked.boardDelta}`, pos: true }] : [],
-            footerTag: `${nextClub.name}  /  ${picked ? picked.stance : '新体制始動'}`
+            indexPages: ['2面 就任会見全文', '3面 補強候補リスト', '5面 クラブ分析'],
+            earText: '2面 会見全文 / 3面 補強展望'
           };
         }
       },
@@ -1103,15 +1163,25 @@
           kicker: '新監督',
           subKicker: `${club.name} 新体制`,
           headline: `${club.name}新監督に${mgr.name}氏が正式就任`,
+          byline: `${club.name}番・本紙取材班`,
           lead: `${club.name}は新指揮官として${mgr.name}氏と${mgr.contractYears || 3}年契約を締結した。得意の${mgr.preferredFormation || '4-3-3'}と${tacticLabel}でチーム刷新へ挑む。`,
           photoBg: 'assets/images/ui/cin_signing_bg.webp',
           photoOverlayHtml: avatarHtml,
           photoCaption: `${mgr.name} 新監督`,
-          snsList: [
-            { author: '@supporter_voice', body: `${mgr.name}監督の${tacticLabel}サッカー、今から試合が楽しみすぎる。` },
-            { author: '@daily_football', body: `${gmName}GMの決断が吉と出るか。新戦術の浸透スピードが鍵を握る。` }
+          sideNotes: [
+            {
+              tag: '戦術解説',
+              source: '元代表・本紙評論家',
+              body: `${mgr.preferredFormation || '4-3-3'}と${tacticLabel}が既存戦力へどこまで噛み合うかが序盤戦の焦点となる。`
+            },
+            {
+              tag: 'クラブ談話',
+              source: 'フロント関係者',
+              body: `${gmName}GMが掲げる中長期の強化方針と一致した人選。全面的なバックアップを行う。`
+            }
           ],
-          footerTag: `${mgr.preferredFormation || '4-3-3'}  /  ${tacticLabel}  /  ${mgr.contractYears || 3}年契約`,
+          indexPages: ['2面 新監督プロフィール', '4面 予想布陣', '6面 日程'],
+          earText: '2面 経歴 / 4面 予想布陣',
           buttonLabel: '閉じる'
         }
       ], { onClose });
@@ -1156,15 +1226,25 @@
         kickerTone: 'gold',
         subKicker: `${club.name} 大型補強`,
         headline: `${club.name}電撃獲得　${pl.fullName || pl.name}加入が決定`,
-        lead: `${club.name}は${feeText}で${pos}の${pl.fullName || pl.name}を獲得し、${years}年契約を結んだ。${gmName}GMが仕掛けた大型補強に市場が大きく沸いている。`,
+        byline: '移籍市場担当・本紙特派員',
+        lead: `${club.name}は${feeText}で${pos}の${pl.fullName || pl.name}を獲得し、${years}年契約を結んだ。${gmName}GMが仕掛けた大型補強により、今季の戦力図が大きく塗り替わる。`,
         photoBg: 'assets/images/ui/cin_signing_bg.webp',
         photoOverlayHtml: avatarHtml,
         photoCaption: `背番号 #${pl.squadNumber || '-'}　${pl.name}`,
-        snsList: [
-          { author: '@supporter_voice', body: `ついに${pl.name}がうちに来てくれた。今すぐユニフォームを買う。` },
-          { author: '@tactical_desk', body: `OVR${ovr}の実力者獲得。${club.name}の本気度が伝わる大型ディールだ。` }
+        sideNotes: [
+          {
+            tag: '市場解説',
+            source: '本紙移籍担当',
+            body: `OVR${ovr}の実力者を${feeText}で確保。${club.name}の本気度がライバル各クラブへ強く印象づけられた。`
+          },
+          {
+            tag: '現地の声',
+            source: '練習場前・地元サポーター',
+            body: `まさに欲しかったポジションの主軸級。デビュー戦のスタジアムは満員になるはずだ。`
+          }
         ],
-        footerTag: `${pos}  /  OVR ${ovr}  /  ${feeText}`,
+        indexPages: ['2面 移籍交渉の裏側', '3面 選手能力詳細', '5面 予想先発'],
+        earText: '2面 交渉舞台裏 / 3面 詳細',
         buttonLabel: '閉じる'
       }
     ], { onClose });
@@ -1284,11 +1364,20 @@
             kickerTone: 'danger',
             subKicker: `${targetClub.name} 理事会通告`,
             headline: `${targetClub.name}緊急理事会　${gmName}GMに5試合の最終通告`,
+            byline: `${targetClub.name}番・本紙取材班`,
             lead: `緊迫した緊急理事会の末、${gmName}GMは「${opt.title}」を掲げて続投の猶予を得た。次節からの5試合が命運を分ける。`,
             photoBg: 'assets/images/ui/event_boardroom.webp',
             photoOverlayHtml: emblemHtml,
-            photoCaption: '緊迫の理事会会議室',
-            footerTag: `短期公約  /  ${opt.title}`,
+            photoCaption: '緊迫のクラブ本部会議室',
+            sideNotes: [
+              {
+                tag: '本紙取材',
+                source: 'クラブ関係者談',
+                body: `理事会内部の空気は極めて厳しい。期限の5試合で明確な結果を示せるかがすべてだ。`
+              }
+            ],
+            indexPages: ['2面 緊急理事会詳報', '4面 次5試合日程', '6面 順位表'],
+            earText: '2面 理事会詳報 / 4面 日程',
             buttonLabel: 'クラブハウスへ戻る'
           };
         }
@@ -1397,12 +1486,23 @@
         kickerTone: achieved ? 'gold' : 'danger',
         subKicker: `${club.name} 短期公約判定`,
         headline,
+        byline: `${club.name}番・本紙取材班`,
         lead,
         photoBg: 'assets/images/ui/event_boardroom.webp',
         photoOverlayHtml: emblemHtml,
         photoCaption: achieved ? '公約達成で信任回復' : '理事会評価が急落',
+        sideNotes: [
+          {
+            tag: '本紙寸評',
+            source: 'フットボール部デスク',
+            body: achieved
+              ? `背水の陣で公約「${p.title}」を完遂。クラブ内の動揺を一掃する価値ある結果だ。`
+              : `公約「${p.title}」に届かず、フロントへの風当たりは限界に近づいている。`
+          }
+        ],
         deltas: [{ label: '理事会評価', val: `${delta > 0 ? '+' : ''}${delta}`, pos: delta > 0 }],
-        footerTag: achieved ? `公約達成  /  ${p.title}` : `公約未達  /  ${p.title}`,
+        indexPages: ['2面 5試合の軌跡', '4面 クラブ情勢', '6面 次節展望'],
+        earText: '2面 詳報 / 4面 クラブ情勢',
         buttonLabel: '閉じる'
       }
     ]);
