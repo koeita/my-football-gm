@@ -31948,6 +31948,7 @@ function openInitialStaffSetupModal(club, options = {}) {
         });
       });
     } else {
+      const prevScrollTop = body.scrollTop;
       if (titleEl) titleEl.textContent = 'コーチの選任';
       const catMeta = [
         { cat: 'attacking', role: 'オフェンスコーチ' },
@@ -31960,24 +31961,28 @@ function openInitialStaffSetupModal(club, options = {}) {
         const selIdx = state.selectedCoachIdx[cat] || 0;
         const cards = list.map((c, idx) => {
           const isSel = idx === selIdx;
+          const avatarHtml = typeof getCoachAvatarHtml === 'function' ? getCoachAvatarHtml(c, 'avatar-md', 42) : '';
           const cst = c.stats || { coaching: 70, youthDev: 70, analysis: 70 };
           const rC = getStaffStatRank(cst.coaching);
           const rY = getStaffStatRank(cst.youthDev);
           const rA = getStaffStatRank(cst.analysis);
           return `
-            <div class="initial-coach-choice ${isSel ? 'selected' : ''}" data-coach-cat="${cat}" data-coach-idx="${idx}" style="cursor:pointer;">
-              <div class="flat-row-header">
-                <div class="flat-row-title-wrap">
-                  <strong class="flat-row-title" style="font-size:13px; color:${isSel ? 'var(--accent-green)' : '#fff'};">${c.name}</strong>
-                  <span class="staff-specialty-tag">${c.specialty}</span>
+            <div class="initial-coach-choice ${isSel ? 'selected' : ''}" data-coach-cat="${cat}" data-coach-idx="${idx}" style="cursor:pointer; display:flex; align-items:center; gap:12px;">
+              <div class="staff-avatar-wrap" style="flex-shrink: 0;">${avatarHtml}</div>
+              <div style="flex: 1; min-width: 0;">
+                <div class="flat-row-header">
+                  <div class="flat-row-title-wrap">
+                    <strong class="flat-row-title" style="font-size:13px; color:${isSel ? 'var(--accent-green)' : '#fff'};">${c.name}</strong>
+                    <span class="staff-specialty-tag">${c.specialty}</span>
+                  </div>
+                  <span class="mono font-bold flat-row-wage" style="font-size:11.5px;">${getCurrencySymbol()}${c.weeklyWage}k/週</span>
                 </div>
-                <span class="mono font-bold flat-row-wage" style="font-size:11.5px;">${getCurrencySymbol()}${c.weeklyWage}k/週</span>
-              </div>
-              <div class="flat-row-meta mono" style="font-size:10.5px;">${c.nationality}　${c.age}歳</div>
-              <div class="staff-stats-chips" style="margin-top:4px;">
-                <span class="staff-stat-chip stat-rank-${rC}">指導 <strong>${rC}</strong></span>
-                <span class="staff-stat-chip stat-rank-${rY}">育成 <strong>${rY}</strong></span>
-                <span class="staff-stat-chip stat-rank-${rA}">分析 <strong>${rA}</strong></span>
+                <div class="flat-row-meta mono" style="font-size:10.5px;">${c.nationality}　${c.age}歳</div>
+                <div class="staff-stats-chips" style="margin-top:4px;">
+                  <span class="staff-stat-chip stat-rank-${rC}">指導 <strong>${rC}</strong></span>
+                  <span class="staff-stat-chip stat-rank-${rY}">育成 <strong>${rY}</strong></span>
+                  <span class="staff-stat-chip stat-rank-${rA}">分析 <strong>${rA}</strong></span>
+                </div>
               </div>
             </div>
           `;
@@ -31997,11 +32002,14 @@ function openInitialStaffSetupModal(club, options = {}) {
         ${sectionsHtml}
       `;
       if (confirmBtn) confirmBtn.textContent = '指導体制を確定する';
+      if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(body);
+      body.scrollTop = prevScrollTop;
 
       const backBtn = document.getElementById('btn-back-to-mgr-step');
       if (backBtn) {
         backBtn.addEventListener('click', () => {
           state.step = 1;
+          body.scrollTop = 0;
           renderModalContent();
         });
       }
