@@ -120,17 +120,24 @@ console.log(JSON.stringify({ matrixCount, pressCount, issues }));
         self.assertEqual(payload['issues'], [], f"Story data issues: {payload['issues']}")
 
     def test_2_dom_css_and_storage_wiring(self):
-        """HTML・CSS・storage.js・main.js にオンボーディング要素とセーブ互換が正しく統合されていること"""
+        """HTML・CSS・storage.js・main.js・gm-press-3d.js に全画面シアターと3D会見・セーブ互換が正しく統合されていること"""
         self.assertIn('gm_story_data.js', self.html)
+        self.assertIn('gm-press-3d.js', self.html)
         self.assertIn('id="gm-onboarding-modal"', self.html)
+        self.assertIn('id="gm-onb-press-3d-mount"', self.html)
+        self.assertIn('id="gm-onb-ambient-canvas"', self.html)
         self.assertIn('id="btn-gm-onboarding-skip"', self.html)
         self.assertIn('id="btn-gm-onboarding-next"', self.html)
-        self.assertIn('#gm-onboarding-modal', self.css)
+        self.assertIn('#gm-onboarding-modal.gm-cinema-overlay', self.css)
         self.assertEqual(self.css.count('{'), self.css.count('}'))
         self.assertIn('gmProfile:', self.storage_js)
         self.assertIn('normalizeGmProfile', self.storage_js)
         self.assertIn('openGmOnboardingModal', self.main_js)
+        self.assertIn('_startGmTextStream', self.main_js)
+        self.assertIn('GmPress3D', self.main_js)
         self.assertIn('evaluateSeasonPledgeResult', self.main_js)
+        self.assertTrue(os.path.exists(os.path.join(ROOT_DIR, 'gm-press-3d.js')))
+        self.assertTrue(os.path.exists(os.path.join(ROOT_DIR, 'assets', 'images', 'ui', 'prologue_morning_press.webp')))
 
 
 if __name__ == '__main__':

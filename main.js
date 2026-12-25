@@ -26561,6 +26561,233 @@ function resolvePlayerClubScenarioId(club) {
 }
 
 let _gmOnboardingState = null;
+let _gmOnbActiveBgSlot = 'a';
+let _gmOnbCurrentBgUrl = '';
+let _gmOnbStreamTimer = null;
+let _gmOnbStreamFullText = '';
+let _gmOnbStreamDone = true;
+let _gmOnbAmbientRaf = null;
+let _gmOnbAmbientMode = 'dust'; // 'rain' | 'dust' | 'off'
+
+const GM_CINEMA_BACKGROUNDS = {
+  background: 'assets/images/ui/title_bg.webp',
+  prologue_0: 'assets/images/ui/cin_deadline_bg.webp',
+  prologue_1: 'assets/images/ui/event_boardroom.webp',
+  prologue_2: 'assets/images/ui/cin_signing_bg.webp',
+  press_summary: 'assets/images/ui/prologue_morning_press.webp'
+};
+
+function _clearGmTextStream() {
+  if (_gmOnbStreamTimer) {
+    clearTimeout(_gmOnbStreamTimer);
+    _gmOnbStreamTimer = null;
+  }
+}
+
+function _completeGmTextStreamNow() {
+  _clearGmTextStream();
+  _gmOnbStreamDone = true;
+  const targetEl = document.getElementById('gm-prologue-stream-text');
+  if (targetEl && _gmOnbStreamFullText) {
+    const esc = typeof escapeCommHtml === 'function' ? escapeCommHtml : (v => String(v || ''));
+    targetEl.innerHTML = `${esc(_gmOnbStreamFullText)}<span class="gm-stream-cursor" aria-hidden="true">▸</span>`;
+  }
+  const hintEl = document.getElementById('gm-prologue-tap-hint');
+  if (hintEl) hintEl.textContent = 'タップまたは「次へ」で進行';
+}
+
+function _startGmTextStream(fullText) {
+  _clearGmTextStream();
+  _gmOnbStreamFullText = String(fullText || '');
+  const targetEl = document.getElementById('gm-prologue-stream-text');
+  if (!targetEl) {
+    _gmOnbStreamDone = true;
+    return;
+  }
+  const reduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced || !_gmOnbStreamFullText) {
+    _completeGmTextStreamNow();
+    return;
+  }
+
+  _gmOnbStreamDone = false;
+  targetEl.textContent = '';
+  const hintEl = document.getElementById('gm-prologue-tap-hint');
+  if (hintEl) hintEl.textContent = 'タップで全文表示';
+
+  const chars = Array.from(_gmOnbStreamFullText);
+  let idx = 0;
+  const step = () => {
+    const el = document.getElementById('gm-prologue-stream-text');
+    if (!el || !_gmOnboardingState) {
+      _clearGmTextStream();
+      _gmOnbStreamDone = true;
+      return;
+    }
+    // 1ティック2文字ずつ滑らかに流し、句読点で自然な間を作る
+    const chunk = chars[idx] === '。' || chars[idx] === '、' ? 1 : 2;
+    idx = Math.min(chars.length, idx + chunk);
+    const partial = chars.slice(0, idx).join('');
+    const esc = typeof escapeCommHtml === 'function' ? escapeCommHtml : (v => String(v || ''));
+    if (idx >= chars.length) {
+      _gmOnbStreamDone = true;
+      _gmOnbStreamTimer = null;
+      el.innerHTML = `${esc(_gmOnbStreamFullText)}<span class="gm-stream-cursor" aria-hidden="true">▸</span>`;
+      const hEl = document.getElementById('gm-prologue-tap-hint');
+      if (hEl) hEl.textContent = 'タップまたは「次へ」で進行';
+      return;
+    }
+    el.innerHTML = `${esc(partial)}<span class="gm-stream-cursor" aria-hidden="true">▍</span>`;
+    const lastCh = chars[idx - 1];
+    const delay = lastCh === '。' ? 145 : (lastCh === '、' || lastCh === '―' ? 75 : 22);
+    _gmOnbStreamTimer = setTimeout(step, delay);
+  };
+  _gmOnbStreamTimer = setTimeout(step, 90);
+}
+
+function _setGmCinemaBackground(bgKey) {
+  const nextUrl = GM_CINEMA_BACKGROUNDS[bgKey] || '';
+  const layerA = document.getElementById('gm-onb-bg-a');
+  const layerB = document.getElementById('gm-onb-bg-b');
+  if (!layerA || !layerB) return;
+  if (!nextUrl) {
+    _gmOnbCurrentBgUrl = '';
+    layerA.classList.remove('is-active');
+    layerB.classList.remove('is-active');
+    return;
+  }
+  if (_gmOnbCurrentBgUrl === nextUrl) return;
+  _gmOnbCurrentBgUrl = nextUrl;
+
+  const incoming = _gmOnbActiveBgSlot === 'a' ? layerB : layerA;
+  const outgoing = _gmOnbActiveBgSlot === 'a' ? layerA : layerB;
+  _gmOnbActiveBgSlot = _gmOnbActiveBgSlot === 'a' ? 'b' : 'a';
+
+  incoming.style.transition = 'none';
+  incoming.style.backgroundImage = `url("${nextUrl}")`;
+  incoming.classList.remove('is-active');
+  void incoming.offsetWidth;
+  incoming.style.transition = '';
+  incoming.classList.add('is-active');
+  outgoing.classList.remove('is-active');
+}
+
+function _triggerGmCinemaScreenFlash() {
+  const veil = document.getElementById('gm-onb-flash-veil');
+  if (!veil) return;
+  veil.classList.add('is-flashing');
+  setTimeout(() => {
+    veil.classList.remove('is-flashing');
+  }, 65);
+}
+
+function _startGmAmbientCanvas(mode) {
+  _gmOnbAmbientMode = mode || 'dust';
+  const canvas = document.getElementById('gm-onb-ambient-canvas');
+  if (!canvas) return;
+  if (_gmOnbAmbientMode === 'off') {
+    _stopGmAmbientCanvas();
+    return;
+  }
+  if (_gmOnbAmbientRaf) return;
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const particles = Array.from({ length: 42 }, (_, i) => ({
+    x: Math.random(),
+    y: Math.random(),
+    len: 0.025 + Math.random() * 0.04,
+    spd: 0.006 + Math.random() * 0.011,
+    r: 0.8 + Math.random() * 1.6,
+    alpha: 0.08 + Math.random() * 0.18,
+    phase: i * 0.7
+  }));
+
+  const loop = (ts) => {
+    if (!_gmOnboardingState || _gmOnbAmbientMode === 'off') {
+      _gmOnbAmbientRaf = null;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
+    const w = canvas.clientWidth || window.innerWidth || 375;
+    const h = canvas.clientHeight || window.innerHeight || 812;
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    ctx.clearRect(0, 0, w, h);
+
+    if (_gmOnbAmbientMode === 'rain') {
+      // 深夜の窓ガラス越しに降る静かな雨筋
+      ctx.strokeStyle = 'rgba(186, 214, 245, 0.16)';
+      ctx.lineWidth = 1;
+      for (const p of particles) {
+        p.y += p.spd * 1.35;
+        p.x -= p.spd * 0.14;
+        if (p.y > 1.05) {
+          p.y = -0.05;
+          p.x = Math.random();
+        }
+        if (p.x < -0.05) p.x = 1.02;
+        ctx.beginPath();
+        ctx.moveTo(p.x * w, p.y * h);
+        ctx.lineTo((p.x - 0.008) * w, (p.y + p.len) * h);
+        ctx.stroke();
+      }
+    } else {
+      // 光の中をゆっくり漂う微細な空気粒子
+      const t = ts * 0.001;
+      for (const p of particles) {
+        p.y -= p.spd * 0.08;
+        if (p.y < -0.03) {
+          p.y = 1.03;
+          p.x = Math.random();
+        }
+        const dx = p.x * w + Math.sin(t * 0.7 + p.phase) * 10;
+        const dy = p.y * h;
+        ctx.fillStyle = `rgba(210, 232, 255, ${p.alpha})`;
+        ctx.beginPath();
+        ctx.arc(dx, dy, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    _gmOnbAmbientRaf = requestAnimationFrame(loop);
+  };
+  _gmOnbAmbientRaf = requestAnimationFrame(loop);
+}
+
+function _stopGmAmbientCanvas() {
+  if (_gmOnbAmbientRaf) {
+    cancelAnimationFrame(_gmOnbAmbientRaf);
+    _gmOnbAmbientRaf = null;
+  }
+  const canvas = document.getElementById('gm-onb-ambient-canvas');
+  if (canvas) {
+    const ctx = canvas.getContext('2d');
+    if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+}
+
+function _syncGmPress3DStage(st) {
+  const mountEl = document.getElementById('gm-onb-press-3d-mount');
+  if (!mountEl) return;
+  if (!st || st.phase !== 'press') {
+    mountEl.classList.add('hidden');
+    if (typeof GmPress3D !== 'undefined' && GmPress3D.isMounted()) {
+      GmPress3D.unmount();
+    }
+    return;
+  }
+  mountEl.classList.remove('hidden');
+  if (typeof GmPress3D !== 'undefined') {
+    if (!GmPress3D.isMounted()) {
+      GmPress3D.mount(mountEl, { club: st.club, questionIndex: st.pressIndex });
+    } else {
+      GmPress3D.focusQuestion(st.pressIndex, { flash: true, flashCount: 6 });
+    }
+  }
+}
 
 function _buildGmOnboardingContext(club, backgroundId) {
   const divLabel = typeof getDivisionCode === 'function'
@@ -26592,13 +26819,21 @@ function openGmOnboardingModal(club) {
     return;
   }
 
+  // 全背景イラストを先行プリロードして切替時のチラつきを防止
+  Object.values(GM_CINEMA_BACKGROUNDS).forEach(src => {
+    const img = new Image();
+    img.src = src;
+  });
+
   const scenarioId = resolvePlayerClubScenarioId(club);
+  _gmOnbCurrentBgUrl = '';
   _gmOnboardingState = {
     club,
     phase: 'background', // 'background' | 'prologue' | 'press' | 'press_summary'
     backgroundId: (gameState.gmProfile && gameState.gmProfile.backgroundId) || 'club_insider',
     clubScenarioId: scenarioId,
     prologuePage: 0,
+    isSigningAnim: false,
     pressIndex: 0,
     answers: {
       pledgeTransfer: null,
@@ -26608,9 +26843,78 @@ function openGmOnboardingModal(club) {
   };
 
   _bindGmOnboardingModalEvents();
-  renderGmOnboardingModal();
   modal.classList.remove('hidden');
   setBodyModalLock(true);
+  renderGmOnboardingModal();
+}
+
+function _advanceGmOnboardingStep() {
+  if (!_gmOnboardingState || _gmOnboardingState.isSigningAnim) return;
+  const st = _gmOnboardingState;
+
+  if (st.phase === 'background') {
+    st.phase = 'prologue';
+    st.prologuePage = 0;
+    renderGmOnboardingModal();
+    return;
+  }
+
+  if (st.phase === 'prologue') {
+    // 文字がまだ流れている途中ならまず全文を即時表示する
+    if (st.prologuePage < 2 && !_gmOnbStreamDone) {
+      _completeGmTextStreamNow();
+      return;
+    }
+    if (st.prologuePage < 2) {
+      st.prologuePage += 1;
+      renderGmOnboardingModal();
+      return;
+    }
+    // Page 3（契約書）から署名アニメーション→カメラフラッシュ→一人称3D記者会見へ！
+    const sigBox = document.getElementById('gm-signature-box');
+    const reduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (sigBox && !reduced) {
+      st.isSigningAnim = true;
+      sigBox.classList.add('is-signed');
+      const nextBtn = document.getElementById('btn-gm-onboarding-next');
+      if (nextBtn) nextBtn.disabled = true;
+      setTimeout(() => {
+        if (!_gmOnboardingState) return;
+        _triggerGmCinemaScreenFlash();
+        _gmOnboardingState.isSigningAnim = false;
+        _gmOnboardingState.phase = 'press';
+        _gmOnboardingState.pressIndex = 0;
+        renderGmOnboardingModal();
+      }, 680);
+      return;
+    }
+    _triggerGmCinemaScreenFlash();
+    st.phase = 'press';
+    st.pressIndex = 0;
+    renderGmOnboardingModal();
+    return;
+  }
+
+  if (st.phase === 'press') {
+    const questions = buildPressConferenceQuestions(_buildGmOnboardingContext(st.club, st.backgroundId));
+    const curQ = questions[st.pressIndex];
+    if (curQ && !st.answers[curQ.field]) {
+      st.answers[curQ.field] = curQ.options[1].value;
+    }
+    if (st.pressIndex < questions.length - 1) {
+      st.pressIndex += 1;
+      renderGmOnboardingModal({ focusOnlyQuestionChange: true });
+    } else {
+      _triggerGmCinemaScreenFlash();
+      st.phase = 'press_summary';
+      renderGmOnboardingModal();
+    }
+    return;
+  }
+
+  if (st.phase === 'press_summary') {
+    finalizeGmOnboardingAndProceed({ skipped: false });
+  }
 }
 
 let _gmOnboardingEventsBound = false;
@@ -26632,7 +26936,8 @@ function _bindGmOnboardingModalEvents() {
 
   if (btnPrev) {
     btnPrev.addEventListener('click', () => {
-      if (!_gmOnboardingState) return;
+      if (!_gmOnboardingState || _gmOnboardingState.isSigningAnim) return;
+      _clearGmTextStream();
       const st = _gmOnboardingState;
       if (st.phase === 'prologue') {
         if (st.prologuePage > 0) {
@@ -26644,11 +26949,12 @@ function _bindGmOnboardingModalEvents() {
       } else if (st.phase === 'press') {
         if (st.pressIndex > 0) {
           st.pressIndex -= 1;
+          renderGmOnboardingModal({ focusOnlyQuestionChange: true });
         } else {
           st.phase = 'prologue';
           st.prologuePage = 2;
+          renderGmOnboardingModal();
         }
-        renderGmOnboardingModal();
       } else if (st.phase === 'press_summary') {
         st.phase = 'press';
         st.pressIndex = 2;
@@ -26659,43 +26965,13 @@ function _bindGmOnboardingModalEvents() {
 
   if (btnNext) {
     btnNext.addEventListener('click', () => {
-      if (!_gmOnboardingState) return;
-      const st = _gmOnboardingState;
-      if (st.phase === 'background') {
-        st.phase = 'prologue';
-        st.prologuePage = 0;
-        renderGmOnboardingModal();
-      } else if (st.phase === 'prologue') {
-        if (st.prologuePage < 2) {
-          st.prologuePage += 1;
-          renderGmOnboardingModal();
-        } else {
-          st.phase = 'press';
-          st.pressIndex = 0;
-          renderGmOnboardingModal();
-        }
-      } else if (st.phase === 'press') {
-        const questions = buildPressConferenceQuestions(_buildGmOnboardingContext(st.club, st.backgroundId));
-        const curQ = questions[st.pressIndex];
-        if (curQ && !st.answers[curQ.field]) {
-          st.answers[curQ.field] = curQ.options[1].value;
-        }
-        if (st.pressIndex < questions.length - 1) {
-          st.pressIndex += 1;
-          renderGmOnboardingModal();
-        } else {
-          st.phase = 'press_summary';
-          renderGmOnboardingModal();
-        }
-      } else if (st.phase === 'press_summary') {
-        finalizeGmOnboardingAndProceed({ skipped: false });
-      }
+      _advanceGmOnboardingStep();
     });
   }
 
   if (bodyEl) {
     bodyEl.addEventListener('click', (e) => {
-      if (!_gmOnboardingState) return;
+      if (!_gmOnboardingState || _gmOnboardingState.isSigningAnim) return;
       const bgRow = e.target.closest('[data-gm-bg-id]');
       if (bgRow && _gmOnboardingState.phase === 'background') {
         _gmOnboardingState.backgroundId = bgRow.dataset.gmBgId;
@@ -26704,16 +26980,34 @@ function _bindGmOnboardingModalEvents() {
       }
       const pressOpt = e.target.closest('[data-press-field][data-press-val]');
       if (pressOpt && _gmOnboardingState.phase === 'press') {
-        _gmOnboardingState.answers[pressOpt.dataset.pressField] = pressOpt.dataset.pressVal;
-        renderGmOnboardingModal();
+        const field = pressOpt.dataset.pressField;
+        const val = pressOpt.dataset.pressVal;
+        _gmOnboardingState.answers[field] = val;
+        // 3D記者会見で発言に応じたカメラフラッシュ演出を発火
+        if (typeof GmPress3D !== 'undefined' && GmPress3D.isMounted()) {
+          const isBold = val === 'ambitious' || val === 'win_now' || val === 'results_first';
+          GmPress3D.onAnswerSelected(isBold ? 'bold' : 'normal');
+        }
+        renderGmOnboardingModal({ keepPress3DCamera: true });
+        return;
+      }
+      // プロローグ1・2ページ目の画面タップで「全文即時表示」または「次ページ」へ進行
+      const prologueTapArea = e.target.closest('.gm-prologue-stage-inner');
+      if (prologueTapArea && _gmOnboardingState.phase === 'prologue' && _gmOnboardingState.prologuePage < 2) {
+        if (!_gmOnbStreamDone) {
+          _completeGmTextStreamNow();
+        } else {
+          _advanceGmOnboardingStep();
+        }
       }
     });
   }
 }
 
-function renderGmOnboardingModal() {
+function renderGmOnboardingModal(renderOpts = {}) {
   const st = _gmOnboardingState;
   if (!st || !st.club) return;
+  const modalEl = document.getElementById('gm-onboarding-modal');
   const kickerEl = document.getElementById('gm-onboarding-kicker');
   const titleEl = document.getElementById('gm-onboarding-title');
   const stepEl = document.getElementById('gm-onboarding-step');
@@ -26723,12 +27017,20 @@ function renderGmOnboardingModal() {
   const bodyEl = document.getElementById('gm-onboarding-body');
   if (!bodyEl) return;
 
+  if (modalEl) modalEl.setAttribute('data-onb-phase', st.phase);
+
   const ctx = _buildGmOnboardingContext(st.club, st.backgroundId);
   const prologue = buildGmPrologueData(ctx);
-  const emblemHtml = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(st.club, 36) : '';
+  const emblemHtml = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(st.club, 42) : '';
   const esc = typeof escapeCommHtml === 'function' ? escapeCommHtml : (v => String(v || ''));
 
+  // Scene 1: 全画面・出自選択
   if (st.phase === 'background') {
+    _clearGmTextStream();
+    _syncGmPress3DStage(st);
+    _setGmCinemaBackground('background');
+    _startGmAmbientCanvas('dust');
+
     if (kickerEl) kickerEl.textContent = 'GM経歴';
     if (titleEl) titleEl.textContent = 'GMの出自を選択';
     if (stepEl) stepEl.textContent = '1 / 3';
@@ -26754,46 +27056,57 @@ function renderGmOnboardingModal() {
     }).join('');
 
     bodyEl.innerHTML = `
-      <div class="gm-onb-club-strip">
-        <div class="gm-onb-club-emblem">${emblemHtml}</div>
-        <div class="gm-onb-club-info">
-          <div class="gm-onb-club-name-row">
-            <strong>${esc(ctx.clubName)}</strong>
-            <span class="mono gm-onb-div">${esc(ctx.divCode)}</span>
-          </div>
-          <div class="gm-onb-club-meta mono">
-            <span>シナリオ: <strong class="accent-green">${esc(prologue.scenario.label)}</strong></span>
-            <span>GM: ${esc(ctx.gmName)}</span>
+      <div class="gm-scene-bg-wrap">
+        <div class="gm-onb-club-hero">
+          <div class="gm-onb-club-emblem">${emblemHtml}</div>
+          <div class="gm-onb-club-info">
+            <div class="gm-onb-club-name-row">
+              <strong>${esc(ctx.clubName)}</strong>
+              <span class="mono gm-onb-div">${esc(ctx.divCode)}</span>
+            </div>
+            <div class="gm-onb-club-meta mono">
+              <span>シナリオ: <strong class="accent-green">${esc(prologue.scenario.label)}</strong></span>
+              <span>GM: ${esc(ctx.gmName)}</span>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div class="gm-bg-list" role="radiogroup" aria-label="GMの出自">
-        ${bgListHtml}
-      </div>
+        <div class="gm-bg-glass-panel">
+          <div class="gm-bg-list" role="radiogroup" aria-label="GMの出自">
+            ${bgListHtml}
+          </div>
+        </div>
 
-      <div class="gm-onb-preview-box">
-        <div class="gm-onb-preview-title">${esc(prologue.pairTitle)}</div>
-        <div class="gm-onb-preview-sub">${esc(prologue.hookSummary)}</div>
+        <div class="gm-onb-preview-box">
+          <div class="gm-onb-preview-title">${esc(prologue.pairTitle)}</div>
+          <div class="gm-onb-preview-sub">${esc(prologue.hookSummary)}</div>
+        </div>
       </div>
     `;
     bodyEl.scrollTop = 0;
     return;
   }
 
+  // Scene 2: 全画面プロローグ（背景イラスト × 文字が流れるストーリー × 契約書署名）
   if (st.phase === 'prologue') {
+    _clearGmTextStream();
+    _syncGmPress3DStage(st);
     const pageIdx = clamp(st.prologuePage, 0, prologue.pages.length - 1);
     const page = prologue.pages[pageIdx];
+
+    _setGmCinemaBackground(`prologue_${pageIdx}`);
+    _startGmAmbientCanvas(pageIdx === 0 ? 'rain' : 'dust');
+
     if (kickerEl) kickerEl.textContent = 'クラブ経営日誌';
     if (titleEl) titleEl.textContent = '就任プロローグ';
-    if (stepEl) stepEl.textContent = `2 / 3`;
+    if (stepEl) stepEl.textContent = '2 / 3';
     if (skipBtn) skipBtn.classList.remove('hidden');
     if (prevBtn) {
       prevBtn.classList.remove('hidden');
-      prevBtn.textContent = pageIdx === 0 ? '出自へ戻る' : '前ページ';
+      prevBtn.textContent = pageIdx === 0 ? '出自へ戻る' : '前へ';
     }
     if (nextBtn) {
-      nextBtn.textContent = pageIdx < 2 ? '次ページ' : '署名して記者会見へ';
+      nextBtn.textContent = pageIdx < 2 ? '次へ' : '署名して記者会見へ臨む';
       nextBtn.disabled = false;
     }
 
@@ -26802,12 +27115,14 @@ function renderGmOnboardingModal() {
     ).join('');
 
     if (page.isContractPage) {
+      _gmOnbStreamDone = true;
       bodyEl.innerHTML = `
-        <div class="gm-prologue-pager mono">
-          <div class="gm-prologue-dots">${dotsHtml}</div>
-          <span>${pageIdx + 1} / 3</span>
-        </div>
-        <div class="gm-prologue-sheet is-contract">
+        <div class="gm-prologue-top-spacer"></div>
+        <div class="gm-contract-stage">
+          <div class="gm-prologue-pager mono">
+            <div class="gm-prologue-dots">${dotsHtml}</div>
+            <span>3 / 3</span>
+          </div>
           <div class="gm-prologue-eyebrow mono">${esc(page.eyebrow)}</div>
           <div class="gm-contract-head">
             <div class="gm-onb-club-emblem">${emblemHtml}</div>
@@ -26835,34 +27150,55 @@ function renderGmOnboardingModal() {
             </div>
           </div>
           <blockquote class="gm-contract-letter">「${esc(page.body)}」<span class="gm-contract-signer mono">— ${esc(ctx.clubName)} 理事会</span></blockquote>
+          <div class="gm-signature-box" id="gm-signature-box">
+            <span class="gm-signature-label mono">GM SIGNATURE / ${esc(ctx.gmName)}</span>
+            <svg class="gm-signature-svg" viewBox="0 0 180 38" aria-hidden="true">
+              <path class="gm-signature-path" d="M8,28 C22,6 34,32 46,16 C56,4 62,29 76,21 C90,13 102,27 118,14 C130,5 142,25 172,17" />
+            </svg>
+          </div>
         </div>
       `;
     } else {
       bodyEl.innerHTML = `
-        <div class="gm-prologue-pager mono">
-          <div class="gm-prologue-dots">${dotsHtml}</div>
-          <span>${pageIdx + 1} / 3</span>
-        </div>
-        <div class="gm-prologue-sheet">
-          <div class="gm-prologue-eyebrow mono">${esc(page.eyebrow)}</div>
-          <h3 class="gm-prologue-title">${esc(page.title)}</h3>
-          <p class="gm-prologue-body">${esc(page.body)}</p>
-          <div class="gm-prologue-foot mono">${esc(page.footnote)}</div>
+        <div class="gm-prologue-stage-inner" title="タップで進行">
+          <div class="gm-prologue-top-spacer"></div>
+          <div class="gm-prologue-narrative">
+            <div class="gm-prologue-pager mono">
+              <div class="gm-prologue-dots">${dotsHtml}</div>
+              <span>${pageIdx + 1} / 3</span>
+            </div>
+            <div class="gm-prologue-eyebrow mono">${esc(page.eyebrow)}</div>
+            <h3 class="gm-prologue-title">${esc(page.title)}</h3>
+            <p class="gm-prologue-stream-text" id="gm-prologue-stream-text"></p>
+            <div class="gm-prologue-foot mono">
+              <span>${esc(page.footnote)}</span>
+              <span class="gm-prologue-tap-hint" id="gm-prologue-tap-hint">タップで全文表示</span>
+            </div>
+          </div>
         </div>
       `;
+      _startGmTextStream(page.body);
     }
     bodyEl.scrollTop = 0;
     return;
   }
 
+  // Scene 3: 一人称視点（First-Person POV）3D就任記者会見
   if (st.phase === 'press') {
+    _clearGmTextStream();
+    _stopGmAmbientCanvas();
+    _setGmCinemaBackground('');
+    if (!renderOpts.keepPress3DCamera) {
+      _syncGmPress3DStage(st);
+    }
+
     const questions = buildPressConferenceQuestions(ctx);
     const qIdx = clamp(st.pressIndex, 0, questions.length - 1);
     const curQ = questions[qIdx];
     const selectedVal = st.answers[curQ.field];
     const selectedOpt = curQ.options.find(o => o.value === selectedVal) || null;
 
-    if (kickerEl) kickerEl.textContent = '公式記者会見';
+    if (kickerEl) kickerEl.textContent = 'LIVE 公式記者会見';
     if (titleEl) titleEl.textContent = '就任記者会見';
     if (stepEl) stepEl.textContent = `Q${qIdx + 1} / ${questions.length}`;
     if (skipBtn) skipBtn.classList.remove('hidden');
@@ -26879,35 +27215,47 @@ function renderGmOnboardingModal() {
       const isSelected = opt.value === selectedVal;
       return `
         <button type="button" class="gm-press-opt-row ${isSelected ? 'is-selected' : ''}" data-press-field="${curQ.field}" data-press-val="${opt.value}" aria-pressed="${isSelected ? 'true' : 'false'}">
-          <div class="gm-press-opt-label">${esc(opt.label)}</div>
+          <div class="gm-press-opt-label">「${esc(opt.label)}」</div>
           <div class="gm-press-opt-sub mono">${esc(opt.sub)}</div>
         </button>
       `;
     }).join('');
 
     bodyEl.innerHTML = `
-      <div class="gm-press-reporter">
-        <div class="gm-press-media mono">
-          <span class="gm-press-media-name">${esc(curQ.mediaName)}</span>
-          <span class="gm-press-media-role">${esc(curQ.reporterLabel)}</span>
+      <div class="gm-pov-press-layout">
+        <div class="gm-pov-question-hud">
+          <div class="gm-press-media mono">
+            <span class="gm-press-media-name">${esc(curQ.mediaName)}</span>
+            <span class="gm-press-media-role">${esc(curQ.reporterLabel)}</span>
+          </div>
+          <p class="gm-press-question">「${esc(curQ.question)}」</p>
         </div>
-        <p class="gm-press-question">「${esc(curQ.question)}」</p>
-      </div>
-      <div class="gm-press-options" role="radiogroup" aria-label="記者会見の回答">
-        ${optsHtml}
-      </div>
-      ${selectedOpt ? `
-        <div class="gm-press-reaction">
-          <span class="gm-press-reaction-label mono">会場の反応</span>
-          <p class="gm-press-reaction-text">${esc(selectedOpt.reaction)}</p>
+
+        <div class="gm-pov-window-spacer" aria-hidden="true"></div>
+
+        <div class="gm-pov-answer-dock">
+          ${selectedOpt ? `
+            <div class="gm-press-reaction">
+              <span class="gm-press-reaction-label mono">会場の反応</span>
+              <p class="gm-press-reaction-text">${esc(selectedOpt.reaction)}</p>
+            </div>
+          ` : ''}
+          <div class="gm-press-options" role="radiogroup" aria-label="記者会見の発言">
+            ${optsHtml}
+          </div>
         </div>
-      ` : ''}
+      </div>
     `;
     bodyEl.scrollTop = 0;
     return;
   }
 
-  // phase === 'press_summary'
+  // Scene 4: 翌朝の一面（朝刊スポーツ紙フルスクリーン）
+  _clearGmTextStream();
+  _syncGmPress3DStage(st);
+  _setGmCinemaBackground('press_summary');
+  _startGmAmbientCanvas('dust');
+
   const outcome = buildPressConferenceOutcome(st.answers, ctx);
   const bgDef = getGmBackgroundDef(st.backgroundId);
   const totalBoardDelta = (bgDef.initialEffects.boardDelta || 0) + (outcome.boardDelta || 0);
@@ -26929,25 +27277,28 @@ function renderGmOnboardingModal() {
   }
 
   bodyEl.innerHTML = `
-    <div class="gm-press-paper-preview">
-      <div class="gm-press-paper-meta mono">${esc(ctx.divCode)} MORNING EDITION ・ 2026/07/01</div>
-      <h3 class="gm-press-paper-headline">${esc(outcome.pressHeadline)}</h3>
-      <p class="gm-press-paper-lead">${esc(outcome.pressBody)}</p>
-    </div>
-    <div class="ui-kv-list gm-summary-kv">
-      <div class="ui-kv-row">
-        <div class="ui-kv-label">GM出自</div>
-        <div class="ui-kv-content">${esc(bgDef.name)}</div>
+    <div class="gm-prologue-top-spacer"></div>
+    <div class="gm-morning-stage">
+      <div class="gm-press-paper-preview">
+        <div class="gm-press-paper-meta mono">${esc(ctx.divCode)} MORNING EDITION ・ 2026/07/01</div>
+        <h3 class="gm-press-paper-headline">${esc(outcome.pressHeadline)}</h3>
+        <p class="gm-press-paper-lead">${esc(outcome.pressBody)}</p>
       </div>
-      <div class="ui-kv-row">
-        <div class="ui-kv-label">今季の公約</div>
-        <div class="ui-kv-content mono"><strong class="accent-green">${esc(outcome.pledgeLabels.join(' · '))}</strong></div>
-      </div>
-      <div class="ui-kv-row">
-        <div class="ui-kv-label">初期評価補正</div>
-        <div class="ui-kv-content mono">
-          理事会 <strong class="${deltaCls(totalBoardDelta)}">${fmtDelta(totalBoardDelta)}</strong>
-          　現場信頼 <strong class="${deltaCls(totalTrustDelta)}">${fmtDelta(totalTrustDelta)}</strong>
+      <div class="ui-kv-list gm-summary-kv">
+        <div class="ui-kv-row">
+          <div class="ui-kv-label">GM出自</div>
+          <div class="ui-kv-content">${esc(bgDef.name)}</div>
+        </div>
+        <div class="ui-kv-row">
+          <div class="ui-kv-label">今季の公約</div>
+          <div class="ui-kv-content mono"><strong class="accent-green">${esc(outcome.pledgeLabels.join(' · '))}</strong></div>
+        </div>
+        <div class="ui-kv-row">
+          <div class="ui-kv-label">初期評価補正</div>
+          <div class="ui-kv-content mono">
+            理事会 <strong class="${deltaCls(totalBoardDelta)}">${fmtDelta(totalBoardDelta)}</strong>
+            　現場信頼 <strong class="${deltaCls(totalTrustDelta)}">${fmtDelta(totalTrustDelta)}</strong>
+          </div>
         </div>
       </div>
     </div>
@@ -26956,6 +27307,11 @@ function renderGmOnboardingModal() {
 }
 
 function finalizeGmOnboardingAndProceed({ skipped = false } = {}) {
+  _clearGmTextStream();
+  _stopGmAmbientCanvas();
+  if (typeof GmPress3D !== 'undefined' && GmPress3D.isMounted()) {
+    GmPress3D.unmount();
+  }
   const st = _gmOnboardingState;
   const modal = document.getElementById('gm-onboarding-modal');
   if (modal) modal.classList.add('hidden');
