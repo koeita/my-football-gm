@@ -1181,29 +1181,26 @@
     </main>
   </div>
 
-  <!-- ゲーム開始時：GM就任・クラブ選択モーダル（スライド式1クラブカードUI） -->
-  <div id="intro-modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="intro-modal-title">
-    <div class="modal-card intro-modal-card">
+  <!-- ゲーム開始時：全画面クラブ選択ステージ -->
+  <div id="intro-modal-overlay" class="modal-overlay intro-fullscreen-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="intro-modal-title">
+    <div class="intro-fs-bg" id="intro-fs-bg" aria-hidden="true"></div>
+    <div class="intro-fs-vignette" aria-hidden="true"></div>
+    <div class="modal-card intro-modal-card intro-fs-shell">
       <div class="modal-header intro-modal-header">
         <div class="intro-header-row">
           <div class="intro-header-left">
-            <span class="modal-category mono" id="intro-modal-category">欧州5大リーグ / GM就任</span>
-            <h2 class="modal-title" id="intro-modal-title">ゼネラルマネージャー（GM）就任契約</h2>
+            <span class="modal-category mono hidden" id="intro-modal-category">欧州5大リーグ</span>
+            <h2 class="modal-title" id="intro-modal-title">クラブ選択</h2>
           </div>
-          <span class="intro-badge mono">全20クラブ</span>
+          <div class="intro-gm-input-wrap">
+            <label for="input-gm-name" class="intro-inline-label">GM</label>
+            <input type="text" id="input-gm-name" class="intro-text-input" value="L. Vance" maxlength="20" placeholder="GM氏名">
+          </div>
         </div>
         <button type="button" class="btn-modal-close mono hidden" id="btn-cancel-intro" aria-label="閉じる" title="閉じる (Esc)">✕</button>
       </div>
 
       <div class="modal-body intro-modal-body intro-slider-body">
-        <!-- 上部：GM名入力バー（コンパクト） -->
-        <div class="intro-top-bar">
-          <div class="intro-gm-input-wrap">
-            <label for="input-gm-name" class="intro-inline-label">GM氏名:</label>
-            <input type="text" id="input-gm-name" class="intro-text-input" value="L. Vance" maxlength="20" placeholder="GM氏名">
-          </div>
-        </div>
-
         <!-- 開始国切替タブ -->
         <div class="intro-country-toggle" id="intro-country-toggle" role="tablist" aria-label="開始国選択">
           <button type="button" class="intro-country-btn active" data-intro-country="ENG" role="tab" aria-selected="true">イングランド</button>
@@ -1232,7 +1229,14 @@
           </div>
         </div>
 
-        <!-- スライド切り替えナビゲーションバー（◀ 前へ / CLUB X / 20 / 次へ ▶） -->
+        <!-- 1クラブ表示エリア（左右スワイプ＆ボタン送り） -->
+        <div class="intro-single-card-container" id="intro-single-card-container">
+          <div class="intro-club-detail-pane intro-single-card" id="intro-club-detail-pane">
+            <!-- JSで現在選択中の1クラブ情報を描画 -->
+          </div>
+        </div>
+
+        <!-- スライド切り替えナビゲーションバー -->
         <div class="intro-slider-nav">
           <button type="button" class="btn-slider-arrow" id="btn-prev-club" title="前のクラブへ">
             <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2.5" fill="none"><polyline points="15 18 9 12 15 6"></polyline></svg>
@@ -1249,20 +1253,12 @@
             <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2.5" fill="none"><polyline points="9 18 15 12 9 6"></polyline></svg>
           </button>
         </div>
-
-        <!-- 1クラブ専用リッチカード（左右スワイプ＆ボタン送り） -->
-        <div class="intro-single-card-container" id="intro-single-card-container">
-          <div class="intro-club-detail-pane intro-single-card" id="intro-club-detail-pane">
-            <!-- JSで現在選択中の1クラブ情報を描画 -->
-          </div>
-        </div>
       </div>
 
       <!-- 下部アクションバー -->
-
       <div class="modal-actions intro-modal-actions">
         <div class="action-btn-group">
-          <button type="button" class="btn btn-primary btn-lg" id="btn-confirm-intro">GMに就任してシーズンを開幕する</button>
+          <button type="button" class="btn btn-primary btn-lg" id="btn-confirm-intro">このクラブで就任する</button>
         </div>
       </div>
     </div>
@@ -1270,7 +1266,6 @@
 
   <!-- ゲーム開始時：フルスクリーンGM就任シネマティックシアター（出自選択・背景プロローグ・一人称3D記者会見） -->
   <div id="gm-onboarding-modal" class="modal-overlay gm-cinema-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gm-onboarding-title" data-onb-phase="background">
-    <!-- 最背面ビジュアルステージ（イラストクロスフェード / 夜雨アンビエントCanvas / 一人称3D記者会見） -->
     <div class="gm-cinema-stage" aria-hidden="true">
       <div class="gm-cinema-bg-layer is-active" id="gm-onb-bg-a"></div>
       <div class="gm-cinema-bg-layer" id="gm-onb-bg-b"></div>
@@ -1280,25 +1275,21 @@
       <div class="gm-cinema-flash-veil" id="gm-onb-flash-veil"></div>
     </div>
 
-    <!-- 全画面シアターUIシェル -->
     <div class="gm-onboarding-card gm-cinema-shell">
-      <div class="gm-onboarding-header gm-cinema-topbar">
+      <div class="gm-onboarding-header gm-cinema-topbar" id="gm-onboarding-header">
         <div class="gm-onboarding-head-left">
-          <span class="gm-onboarding-kicker mono" id="gm-onboarding-kicker">GM経歴</span>
-          <h2 class="gm-onboarding-title" id="gm-onboarding-title">GMの出自を選択</h2>
+          <h2 class="gm-onboarding-title" id="gm-onboarding-title">GMの出自</h2>
         </div>
         <div class="gm-onboarding-head-right">
-          <span class="gm-onboarding-step mono" id="gm-onboarding-step">1 / 3</span>
-          <button type="button" class="gm-onboarding-skip-btn mono" id="btn-gm-onboarding-skip">スキップ</button>
+          <span class="gm-onboarding-step mono" id="gm-onboarding-step"></span>
         </div>
       </div>
 
       <div class="gm-onboarding-body gm-cinema-body" id="gm-onboarding-body">
-        <!-- JSで全画面プロローグ・一人称記者会見HUDを描画 -->
+        <!-- JSで全画面出自選択・プロローグ・一人称3D記者会見を描画 -->
       </div>
 
       <div class="gm-onboarding-footer gm-cinema-bottombar" id="gm-onboarding-footer">
-        <button type="button" class="btn btn-secondary" id="btn-gm-onboarding-prev">戻る</button>
         <button type="button" class="btn btn-primary" id="btn-gm-onboarding-next">次へ</button>
       </div>
     </div>

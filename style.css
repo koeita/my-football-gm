@@ -44509,9 +44509,212 @@ body:not(.main-menu-active) .tab-view {
 }
 
 /* ==========================================================================
+   全画面クラブ選択（#intro-modal-overlay）＆ GM就任フルスクリーンシアター
+   シンプル・余白重視・スクロール制御・DESIGN.md 完全準拠
+   ========================================================================== */
+#intro-modal-overlay.intro-fullscreen-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: #07090d !important;
+  display: block !important;
+  overflow: hidden !important;
+}
+#intro-modal-overlay.intro-fullscreen-overlay.hidden {
+  display: none !important;
+}
+.intro-fs-bg {
+  position: absolute;
+  inset: -2%;
+  width: 104%;
+  height: 104%;
+  background-image: url("assets/images/ui/title_bg.webp");
+  background-size: cover;
+  background-position: center center;
+  opacity: 0.42;
+  transition: background-image 0.55s ease;
+  z-index: 1;
+}
+.intro-fs-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(7, 9, 13, 0.86) 0%, rgba(7, 9, 13, 0.52) 34%, rgba(7, 9, 13, 0.88) 76%, rgba(7, 9, 13, 0.98) 100%);
+}
+#intro-modal-overlay.intro-fullscreen-overlay .intro-fs-shell {
+  position: relative !important;
+  z-index: 4 !important;
+  width: 100% !important;
+  max-width: 720px !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  margin: 0 auto !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+}
+#intro-modal-overlay.intro-fullscreen-overlay .intro-modal-header {
+  flex-shrink: 0 !important;
+  padding: calc(max(var(--safe-top, 0px), 12px) + 2px) 16px 8px !important;
+  background: transparent !important;
+  border-bottom: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+}
+#intro-modal-overlay.intro-fullscreen-overlay .intro-header-row {
+  flex: 1 1 auto !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+}
+#intro-modal-overlay.intro-fullscreen-overlay .intro-modal-kicker,
+#intro-modal-overlay.intro-fullscreen-overlay #intro-modal-category {
+  display: none !important;
+}
+#intro-modal-overlay.intro-fullscreen-overlay .modal-title {
+  margin: 0 !important;
+  font-size: 18px !important;
+  font-weight: 900 !important;
+  color: #f0f3f6 !important;
+  white-space: nowrap !important;
+}
+#intro-modal-overlay.intro-fullscreen-overlay .intro-gm-input-wrap {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  margin: 0 !important;
+  flex: 0 1 auto !important;
+}
+#intro-modal-overlay.intro-fullscreen-overlay .intro-inline-label {
+  font-size: 11px !important;
+  color: #94a3b8 !important;
+  white-space: nowrap !important;
+}
+#intro-modal-overlay.intro-fullscreen-overlay .intro-text-input {
+  width: 118px !important;
+  height: 30px !important;
+  padding: 0 8px !important;
+  font-size: 12.5px !important;
+  background: rgba(16, 20, 26, 0.78) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 6px !important;
+  color: #f0f3f6 !important;
+}
+#intro-modal-overlay.intro-fullscreen-overlay .intro-slider-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  padding: 4px 16px 8px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  overflow: hidden !important;
+  background: transparent !important;
+}
+#intro-modal-overlay.intro-fullscreen-overlay .intro-country-toggle,
+#intro-modal-overlay.intro-fullscreen-overlay .intro-league-toggle {
+  flex-shrink: 0 !important;
+  background: rgba(16, 20, 26, 0.72) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 8px !important;
+  padding: 3px !important;
+  margin: 0 !important;
+}
+#intro-modal-overlay.intro-fullscreen-overlay .intro-filter-bar {
+  flex-shrink: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+#intro-modal-overlay.intro-fullscreen-overlay .intro-single-card-container {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  overflow-y: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+#intro-modal-overlay.intro-fullscreen-overlay .intro-single-card {
+  background: rgba(14, 18, 24, 0.76) !important;
+  border: none !important;
+  border-top: 2px solid rgba(46, 204, 113, 0.6) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: 0 !important;
+  padding: 14px 14px !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+}
+#intro-modal-overlay.intro-fullscreen-overlay .detail-header-card {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 0 10px !important;
+  margin-bottom: 10px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+#intro-modal-overlay.intro-fullscreen-overlay .detail-metrics-grid {
+  gap: 8px 12px !important;
+  margin-bottom: 8px !important;
+}
+#intro-modal-overlay.intro-fullscreen-overlay .detail-metric-card {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-radius: 0 !important;
+  padding: 4px 2px 6px !important;
+}
+#intro-modal-overlay.intro-fullscreen-overlay .detail-tactic-box {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 0 !important;
+  padding: 5px 2px !important;
+  margin: 0 !important;
+}
+#intro-modal-overlay.intro-fullscreen-overlay .detail-tactic-box:last-child {
+  border-bottom: none !important;
+}
+#intro-modal-overlay.intro-fullscreen-overlay .intro-slider-nav {
+  flex-shrink: 0 !important;
+  margin: 0 !important;
+  padding: 4px 0 0 !important;
+  background: transparent !important;
+  border: none !important;
+}
+#intro-modal-overlay.intro-fullscreen-overlay .intro-modal-actions {
+  flex-shrink: 0 !important;
+  display: flex !important;
+  justify-content: center !important;
+  padding: 8px 16px calc(max(var(--safe-bottom, 0px), 14px) + 2px) !important;
+  background: transparent !important;
+  border-top: none !important;
+}
+#intro-modal-overlay.intro-fullscreen-overlay #btn-confirm-intro {
+  width: 100% !important;
+  max-width: 420px !important;
+  min-height: 44px !important;
+  margin: 0 auto !important;
+  font-weight: 800 !important;
+}
+
+/* ==========================================================================
    GM就任フルスクリーン・シネマティックシアター
-   （全画面背景イラスト＋流れるプロローグ文字＋契約書署名＋一人称視点3D記者会見）
-   DESIGN.md 準拠：絵文字禁止・多重枠線禁止・左3pxアクセント・375px最適化
+   （1画面出自選択・背景に文字のみのプロローグ・一人称3D記者会見・翌朝一面）
    ========================================================================== */
 #gm-onboarding-modal.gm-cinema-overlay {
   position: fixed !important;
@@ -44523,7 +44726,7 @@ body:not(.main-menu-active) .tab-view {
   z-index: 9600 !important;
   padding: 0 !important;
   margin: 0 !important;
-  background: #07090d !important;
+  background: #06080c !important;
   display: block !important;
   overflow: hidden !important;
 }
@@ -44538,28 +44741,28 @@ body:not(.main-menu-active) .tab-view {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #07090d;
+  background: #06080c;
   z-index: 1;
 }
 .gm-cinema-bg-layer {
   position: absolute;
-  inset: -3%;
-  width: 106%;
-  height: 106%;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   background-size: cover;
   background-position: center center;
   background-repeat: no-repeat;
   opacity: 0;
-  transform: scale(1.0);
-  transition: opacity 0.85s ease, transform 14s ease-out;
+  transform: scale(1.02);
+  transition: opacity 0.9s ease, transform 16s ease-out;
   will-change: opacity, transform;
 }
 .gm-cinema-bg-layer.is-active {
-  opacity: 0.86;
-  transform: scale(1.065);
+  opacity: 0.84;
+  transform: scale(1.08);
 }
 #gm-onboarding-modal[data-onb-phase="background"] .gm-cinema-bg-layer.is-active {
-  opacity: 0.56;
+  opacity: 0.44;
 }
 #gm-onboarding-modal[data-onb-phase="press"] .gm-cinema-bg-layer {
   opacity: 0 !important;
@@ -44571,7 +44774,7 @@ body:not(.main-menu-active) .tab-view {
   height: 100%;
   pointer-events: none;
   z-index: 2;
-  opacity: 0.78;
+  opacity: 0.72;
 }
 #gm-onboarding-modal[data-onb-phase="press"] .gm-cinema-ambient-canvas {
   opacity: 0;
@@ -44582,7 +44785,7 @@ body:not(.main-menu-active) .tab-view {
   width: 100%;
   height: 100%;
   z-index: 3;
-  background: #090c11;
+  background: #06080c;
 }
 .gm-cinema-3d-mount.hidden {
   display: none !important;
@@ -44594,33 +44797,41 @@ body:not(.main-menu-active) .tab-view {
   pointer-events: none;
   background:
     linear-gradient(180deg,
-      rgba(7, 9, 13, 0.76) 0%,
-      rgba(7, 9, 13, 0.14) 22%,
-      rgba(7, 9, 13, 0.22) 50%,
-      rgba(7, 9, 13, 0.86) 78%,
-      rgba(7, 9, 13, 0.96) 100%);
+      rgba(6, 8, 12, 0.72) 0%,
+      rgba(6, 8, 12, 0.14) 24%,
+      rgba(6, 8, 12, 0.24) 52%,
+      rgba(6, 8, 12, 0.82) 80%,
+      rgba(6, 8, 12, 0.95) 100%);
+}
+#gm-onboarding-modal[data-onb-phase="prologue"] .gm-cinema-vignette {
+  background:
+    linear-gradient(180deg,
+      rgba(6, 8, 12, 0.40) 0%,
+      rgba(6, 8, 12, 0.18) 32%,
+      rgba(6, 8, 12, 0.54) 64%,
+      rgba(6, 8, 12, 0.88) 100%);
 }
 #gm-onboarding-modal[data-onb-phase="press"] .gm-cinema-vignette {
   background:
     linear-gradient(180deg,
-      rgba(7, 9, 13, 0.72) 0%,
-      rgba(7, 9, 13, 0.05) 26%,
-      rgba(7, 9, 13, 0.04) 56%,
-      rgba(7, 9, 13, 0.82) 82%,
-      rgba(7, 9, 13, 0.95) 100%);
+      rgba(6, 8, 12, 0.65) 0%,
+      rgba(6, 8, 12, 0.04) 24%,
+      rgba(6, 8, 12, 0.04) 58%,
+      rgba(6, 8, 12, 0.78) 84%,
+      rgba(6, 8, 12, 0.94) 100%);
 }
 .gm-cinema-flash-veil {
   position: absolute;
   inset: 0;
   z-index: 8;
-  background: #f8fbff;
+  background: #f0f6ff;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.42s ease-out;
+  transition: opacity 0.28s ease-out;
 }
 .gm-cinema-flash-veil.is-flashing {
-  opacity: 0.92;
-  transition: opacity 0.04s linear;
+  opacity: 0.42;
+  transition: opacity 0.03s linear;
 }
 
 /* 全画面UIシェル */
@@ -44644,47 +44855,27 @@ body:not(.main-menu-active) .tab-view {
   box-sizing: border-box;
 }
 
-/* 上部フローティングHUD */
+/* 上部シンプルバー */
 .gm-cinema-topbar {
   flex-shrink: 0;
   width: 100%;
-  max-width: 820px;
+  max-width: 720px;
   margin: 0 auto;
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  padding: calc(max(var(--safe-top, 0px), 12px) + 2px) 18px 10px;
+  padding: calc(max(var(--safe-top, 0px), 14px) + 2px) 18px 8px;
   background: transparent;
   border-bottom: none;
   box-sizing: border-box;
 }
+.gm-cinema-topbar.hidden,
+.gm-cinema-bottombar.hidden {
+  display: none !important;
+}
 .gm-onboarding-head-left {
   min-width: 0;
-}
-.gm-onboarding-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  color: var(--accent-green);
-  margin-bottom: 2px;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
-}
-#gm-onboarding-modal[data-onb-phase="press"] .gm-onboarding-kicker::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #ef4444;
-  display: inline-block;
-  animation: gmLiveDotPulse 1.4s ease-in-out infinite;
-}
-@keyframes gmLiveDotPulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.28; }
 }
 .gm-onboarding-title {
   margin: 0;
@@ -44697,7 +44888,7 @@ body:not(.main-menu-active) .tab-view {
 .gm-onboarding-head-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-shrink: 0;
 }
 .gm-onboarding-step {
@@ -44705,88 +44896,60 @@ body:not(.main-menu-active) .tab-view {
   font-weight: 700;
   color: #cbd5e1;
   white-space: nowrap;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
-}
-.gm-onboarding-skip-btn {
-  background: rgba(18, 22, 28, 0.65);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 6px;
-  padding: 5px 11px;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #cbd5e1;
-  cursor: pointer;
-  white-space: nowrap;
-  touch-action: manipulation;
-}
-.gm-onboarding-skip-btn:hover {
-  color: #ffffff;
-  background: rgba(30, 36, 46, 0.82);
 }
 
-/* 中央〜下部メインステージ領域 */
+/* メイン領域：出自選択とプロローグはスクロールなしの1画面固定 */
 .gm-cinema-body {
   flex: 1 1 auto;
   min-height: 0;
   width: 100%;
-  max-width: 820px;
+  max-width: 720px;
   margin: 0 auto;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
-  padding: 8px 18px 12px;
+  overflow: hidden;
+  padding: 6px 18px 10px;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
 }
 
-/* 下部フローティング操作バー */
+/* 下部シングルアクションバー */
 .gm-cinema-bottombar {
   flex-shrink: 0;
   width: 100%;
-  max-width: 820px;
+  max-width: 720px;
   margin: 0 auto;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 18px calc(max(var(--safe-bottom, 0px), 14px) + 2px);
+  justify-content: center;
+  padding: 10px 18px calc(max(var(--safe-bottom, 0px), 16px) + 2px);
   background: transparent;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: none;
   box-sizing: border-box;
 }
-.gm-cinema-bottombar .btn {
-  min-height: 42px;
-  padding: 9px 18px;
-  white-space: nowrap;
-  font-weight: 800;
-}
-.gm-cinema-bottombar #btn-gm-onboarding-prev {
-  background: rgba(24, 29, 36, 0.78);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
 .gm-cinema-bottombar #btn-gm-onboarding-next {
-  flex: 1 1 auto;
-  max-width: 280px;
-  margin-left: auto;
+  width: 100%;
+  max-width: 360px;
+  min-height: 44px;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
-/* ---------- Scene 1: 全画面・出自選択 ---------- */
+/* ---------- Scene 1: 全画面・出自選択（1画面固定・スクロールゼロ） ---------- */
 .gm-scene-bg-wrap {
-  margin-top: auto;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  justify-content: center;
+  gap: 16px;
+  min-height: 0;
 }
 .gm-onb-club-hero {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 6px 2px 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  gap: 10px;
+  padding: 2px 2px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
 }
 .gm-onb-club-emblem {
   flex-shrink: 0;
@@ -44809,34 +44972,35 @@ body:not(.main-menu-active) .tab-view {
   min-width: 0;
 }
 .gm-onb-club-name-row strong {
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 900;
   color: var(--text-main);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
 }
 .gm-onb-div {
-  font-size: 12px;
+  font-size: 11.5px;
   color: #cbd5e1;
   white-space: nowrap;
   flex-shrink: 0;
 }
 .gm-onb-club-meta {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  margin-top: 3px;
-  font-size: 11.5px;
-  color: #cbd5e1;
+  flex-wrap: nowrap;
+  gap: 12px;
+  margin-top: 2px;
+  font-size: 11px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .gm-bg-glass-panel {
-  background: rgba(16, 20, 26, 0.78);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(14, 18, 24, 0.74);
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
 }
 .gm-bg-list {
   display: flex;
@@ -44847,16 +45011,17 @@ body:not(.main-menu-active) .tab-view {
   text-align: left;
   background: transparent;
   border: none;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   border-left: 3px solid transparent;
-  padding: 10px 12px;
+  padding: 13px 12px;
   cursor: pointer;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color 0.15s ease, border-left-color 0.15s ease;
+  transition: background-color 0.14s ease, border-left-color 0.14s ease;
 }
 .gm-bg-row:last-child {
   border-bottom: none;
@@ -44868,75 +45033,68 @@ body:not(.main-menu-active) .tab-view {
   border-left-color: var(--accent-green);
   background: rgba(46, 204, 113, 0.11);
 }
-.gm-bg-row-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
 .gm-bg-row-name {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 800;
   color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .gm-bg-row.is-selected .gm-bg-row-name {
   color: var(--accent-green);
 }
 .gm-bg-row-tag {
-  font-size: 10.5px;
+  font-size: 11px;
   color: #94a3b8;
   white-space: nowrap;
   flex-shrink: 0;
 }
-.gm-bg-row-desc {
-  font-size: 11.5px;
-  color: #cbd5e1;
-  line-height: 1.38;
-}
-.gm-bg-row-effect {
-  font-size: 10.5px;
-  color: #94a3b8;
-  line-height: 1.32;
-}
 .gm-onb-preview-box {
-  padding: 10px 14px;
+  margin-top: 0;
+  padding: 12px 14px;
   border-left: 3px solid var(--accent-green);
-  background: rgba(16, 20, 26, 0.82);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(14, 18, 24, 0.78);
+  flex-shrink: 0;
 }
 .gm-onb-preview-title {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 800;
   color: var(--text-main);
 }
 .gm-onb-preview-sub {
-  margin-top: 2px;
+  margin-top: 4px;
   font-size: 12px;
   color: #cbd5e1;
-  line-height: 1.45;
+  line-height: 1.5;
+}
+.gm-onb-preview-effect {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11px;
+  color: #94a3b8;
+  line-height: 1.4;
 }
 
-/* ---------- Scene 2: 全画面プロローグ（背景イラスト＋流れる文字演出） ---------- */
+/* ---------- Scene 2: ミニマル・プロローグ（背景画像の上に文字だけが静かに浮かぶ） ---------- */
 .gm-prologue-stage-inner {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  gap: 14px;
-  padding-bottom: 6px;
+  padding: 20px 6px calc(max(var(--safe-bottom, 0px), 24px) + 18px);
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
 }
 .gm-prologue-top-spacer {
   flex: 1 1 auto;
-  min-height: 110px;
+  min-height: 60px;
 }
-.gm-prologue-narrative {
-  padding: 4px 2px 2px 14px;
-  border-left: 3px solid var(--accent-green);
-  animation: gmNarrativeFadeUp 0.48s ease-out;
+.gm-prologue-float-text {
+  max-width: 620px;
+  animation: gmNarrativeFadeUp 0.6s ease-out;
 }
 @keyframes gmNarrativeFadeUp {
   from {
@@ -44948,59 +45106,33 @@ body:not(.main-menu-active) .tab-view {
     transform: translateY(0);
   }
 }
-.gm-prologue-pager {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 11px;
-  color: #cbd5e1;
-  margin-bottom: 6px;
-}
-.gm-prologue-dots {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.gm-prologue-dot {
-  width: 28px;
-  height: 3px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.2);
-}
-.gm-prologue-dot.is-done {
-  background: rgba(46, 204, 113, 0.55);
-}
-.gm-prologue-dot.is-active {
-  background: var(--accent-green);
-}
 .gm-prologue-eyebrow {
   font-size: 11.5px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--accent-green);
-  letter-spacing: 0.08em;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+  letter-spacing: 0.1em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
 }
 .gm-prologue-title {
-  margin: 4px 0 10px;
-  font-size: clamp(20px, 5.4vw, 26px);
+  margin: 6px 0 14px;
+  font-size: clamp(21px, 5.6vw, 28px);
   font-weight: 900;
   color: #ffffff;
-  line-height: 1.25;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95);
+  line-height: 1.28;
+  text-shadow: 0 3px 16px rgba(0, 0, 0, 0.98);
 }
 .gm-prologue-stream-text {
   margin: 0;
-  min-height: 108px;
-  font-size: clamp(14px, 3.8vw, 16px);
-  line-height: 1.9;
-  color: #f1f5f9;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
-  letter-spacing: 0.02em;
+  min-height: 124px;
+  font-size: clamp(14.5px, 3.9vw, 16.5px);
+  line-height: 1.95;
+  color: #f8fafc;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.98), 0 0 24px rgba(0, 0, 0, 0.85);
+  letter-spacing: 0.025em;
 }
 .gm-stream-cursor {
   display: inline-block;
-  margin-left: 4px;
+  margin-left: 3px;
   color: var(--accent-green);
   font-weight: 900;
   animation: gmCursorBlink 0.9s steps(2, start) infinite;
@@ -45009,36 +45141,39 @@ body:not(.main-menu-active) .tab-view {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.15; }
 }
-.gm-prologue-foot {
-  margin-top: 12px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
+.gm-prologue-tap-row {
+  margin-top: 18px;
+  min-height: 18px;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 11px;
-  color: #94a3b8;
+  justify-content: flex-end;
 }
 .gm-prologue-tap-hint {
-  font-size: 10.5px;
-  color: #cbd5e1;
-  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: rgba(240, 243, 246, 0.72);
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+.gm-prologue-tap-hint.is-ready {
+  opacity: 1;
+  animation: gmTapBreath 1.8s ease-in-out infinite;
+}
+@keyframes gmTapBreath {
+  0%, 100% { opacity: 0.85; }
+  50% { opacity: 0.32; }
 }
 
-/* Page 3: 就任契約書＆直筆サイン演出 */
+/* Page 3: シンプルな就任契約書＆直筆サイン演出 */
 .gm-contract-stage {
   margin-top: auto;
-  background: rgba(14, 18, 24, 0.84);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(12, 16, 22, 0.82);
   border-top: 2px solid var(--accent-green);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  padding: 16px;
+  padding: 18px 16px 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  animation: gmNarrativeFadeUp 0.45s ease-out;
+  animation: gmNarrativeFadeUp 0.48s ease-out;
 }
 .gm-contract-head {
   display: flex;
@@ -45055,40 +45190,30 @@ body:not(.main-menu-active) .tab-view {
   margin-top: 2px;
 }
 .gm-contract-kv .ui-kv-row {
-  padding: 7px 2px;
+  padding: 6px 2px;
 }
 .gm-contract-letter {
-  margin: 2px 0 0;
-  padding: 9px 12px;
-  background: rgba(255, 255, 255, 0.03);
-  border-left: 2px solid rgba(255, 255, 255, 0.22);
-  font-size: 12px;
-  line-height: 1.6;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.7;
   color: #dbe3ec;
-}
-.gm-contract-signer {
-  display: block;
-  margin-top: 4px;
-  text-align: right;
-  font-size: 10.5px;
-  color: #94a3b8;
 }
 .gm-signature-box {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-top: 8px;
+  padding-top: 10px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 .gm-signature-label {
-  font-size: 10.5px;
+  font-size: 11px;
   color: #94a3b8;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
 }
 .gm-signature-svg {
   width: 156px;
-  height: 34px;
+  height: 32px;
   overflow: visible;
 }
 .gm-signature-path {
@@ -45105,21 +45230,19 @@ body:not(.main-menu-active) .tab-view {
   stroke-dashoffset: 0;
 }
 
-/* ---------- Scene 3: 一人称視点（POV）3D就任記者会見 HUD ---------- */
+/* ---------- Scene 3: 一人称視点（POV）3D就任記者会見 HUD（シンプル＆視界重視） ---------- */
 .gm-pov-press-layout {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   min-height: 0;
 }
 .gm-pov-question-hud {
-  background: rgba(12, 16, 22, 0.74);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(10, 14, 20, 0.72);
   border-left: 3px solid var(--accent-green);
-  padding: 11px 14px;
+  padding: 10px 14px;
   animation: gmNarrativeFadeUp 0.32s ease-out;
 }
 .gm-press-media {
@@ -45127,50 +45250,37 @@ body:not(.main-menu-active) .tab-view {
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 5px;
+  margin-bottom: 4px;
 }
 .gm-press-media-name {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
   color: var(--accent-green);
 }
 .gm-press-media-role {
   font-size: 10.5px;
-  color: #cbd5e1;
+  color: #94a3b8;
 }
 .gm-press-question {
   margin: 0;
   font-size: 13.5px;
-  line-height: 1.6;
+  line-height: 1.55;
   color: #ffffff;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
 }
-
-/* 中央空間は3D会見ホール（立ち上がる記者・TVカメラ・手前のマイク群）を見せるため完全クリア */
 .gm-pov-window-spacer {
   flex: 1 1 auto;
-  min-height: 130px;
+  min-height: 140px;
   pointer-events: none;
 }
-
 .gm-pov-answer-dock {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 .gm-press-reaction {
   padding: 8px 12px;
   border-left: 3px solid var(--accent-gold);
-  background: rgba(16, 20, 26, 0.84);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
-.gm-press-reaction-label {
-  display: block;
-  font-size: 10px;
-  font-weight: 800;
-  color: var(--accent-gold);
-  margin-bottom: 2px;
+  background: rgba(12, 16, 22, 0.82);
 }
 .gm-press-reaction-text {
   margin: 0;
@@ -45181,11 +45291,8 @@ body:not(.main-menu-active) .tab-view {
 .gm-press-options {
   display: flex;
   flex-direction: column;
-  background: rgba(12, 16, 22, 0.82);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(10, 14, 20, 0.80);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 .gm-press-opt-row {
   width: 100%;
@@ -45194,11 +45301,8 @@ body:not(.main-menu-active) .tab-view {
   border: none;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   border-left: 3px solid transparent;
-  padding: 10px 12px;
+  padding: 11px 12px;
   cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   transition: background-color 0.14s ease, border-left-color 0.14s ease;
@@ -45215,44 +45319,34 @@ body:not(.main-menu-active) .tab-view {
 }
 .gm-press-opt-label {
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--text-main);
   line-height: 1.35;
 }
 .gm-press-opt-row.is-selected .gm-press-opt-label {
   color: var(--accent-green);
 }
-.gm-press-opt-sub {
-  font-size: 10.5px;
-  color: #94a3b8;
-}
 
-/* ---------- Scene 4: 翌朝の一面（朝刊スポーツ紙フルスクリーン） ---------- */
+/* ---------- Scene 4: 翌朝の一面（朝刊スポーツ紙シンプル表示） ---------- */
 .gm-morning-stage {
   margin-top: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
   animation: gmNarrativeFadeUp 0.48s ease-out;
 }
 .gm-press-paper-preview {
-  padding: 16px;
-  background: rgba(14, 18, 24, 0.84);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  padding: 18px 16px;
+  background: rgba(12, 16, 22, 0.82);
   border-top: 2px solid var(--accent-green);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 .gm-press-paper-meta {
   font-size: 10.5px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.1em;
   color: var(--accent-green);
   margin-bottom: 6px;
 }
 .gm-press-paper-headline {
-  margin: 0 0 8px;
-  font-size: clamp(16px, 4.4vw, 20px);
+  margin: 0 0 10px;
+  font-size: clamp(16px, 4.5vw, 21px);
   font-weight: 900;
   color: #ffffff;
   line-height: 1.35;
@@ -45260,30 +45354,32 @@ body:not(.main-menu-active) .tab-view {
 .gm-press-paper-lead {
   margin: 0;
   font-size: 12.5px;
-  line-height: 1.65;
+  line-height: 1.7;
   color: #dbe3ec;
 }
-.gm-summary-kv {
-  background: rgba(14, 18, 24, 0.80);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  padding: 4px 12px;
-}
-.gm-summary-kv .ui-kv-row {
-  padding: 8px 2px;
+.gm-morning-pledges {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent-green);
 }
 
 @media (max-width: 768px) {
   .gm-cinema-topbar {
-    padding: calc(max(var(--safe-top, 0px), 10px) + 2px) 14px 8px;
+    padding: calc(max(var(--safe-top, 0px), 10px) + 2px) 14px 6px;
   }
   .gm-cinema-body {
-    padding: 4px 14px 10px;
+    padding: 4px 14px 8px;
   }
   .gm-cinema-bottombar {
-    padding: 10px 14px calc(max(var(--safe-bottom, 0px), 12px) + 2px);
+    padding: 8px 14px calc(max(var(--safe-bottom, 0px), 12px) + 2px);
   }
   .gm-cinema-bottombar #btn-gm-onboarding-next {
     max-width: none;
+  }
+  .gm-bg-row {
+    padding: 11px 12px;
   }
 }
