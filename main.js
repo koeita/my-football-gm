@@ -6134,7 +6134,7 @@ function showSecretaryOnboardingBriefing(playerClub) {
       </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">最優先業務 1</span>
-        <span class="gm-modal-flat-val">監督・コーチ陣の選任（業務一覧）</span>
+        <span class="gm-modal-flat-val">監督・コーチ陣の選任（優先事項）</span>
       </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">最優先業務 2</span>
@@ -6142,7 +6142,7 @@ function showSecretaryOnboardingBriefing(playerClub) {
       </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">最優先業務 3</span>
-        <span class="gm-modal-flat-val">スタジアム選定・チケット・グッズ設定（業務一覧）</span>
+        <span class="gm-modal-flat-val">スタジアム選定・チケット・グッズ設定（優先事項）</span>
       </div>
     </div>
   `;
@@ -14786,7 +14786,7 @@ function startNextSeason() {
   if (openSponsorSlots.length > 0) {
     addDailyLog(`【スポンサー更改】新シーズン開幕に伴い、${openSponsorSlots.length}枠のスポンサー契約選定が可能になりました。`);
   }
-  addDailyLog('【興行計画】新シーズンのスタジアム・チケット・グッズ設定が本部の業務一覧に追加されました。');
+  addDailyLog('【興行計画】新シーズンのスタジアム・チケット・グッズ設定がホームの優先事項に追加されました。');
   addDailyLog('【クラブデザイン】開幕戦前日まで今季のエンブレムおよび Home / Away ユニフォームをデザイン変更できます。');
   if (typeof captureMonthlyPlayerBaseline === 'function') {
     captureMonthlyPlayerBaseline();
@@ -15337,10 +15337,11 @@ function syncCountryAwareUiControls() {
       tempSel.innerHTML = baseHtml;
       const hgOpt = tempSel.querySelector('option[value="HG"]');
       if (hgOpt) {
+        const hgCountryName = cfg ? cfg.name : 'イングランド';
         if (regRule === 'open') {
           hgOpt.remove();
         } else {
-          hgOpt.textContent = regRule === 'non_eu' ? 'EU圏資格 (EU枠内)' : 'HG資格 (England)';
+          hgOpt.textContent = regRule === 'non_eu' ? 'EU圏資格（EU枠内）' : `HG資格（${hgCountryName}）`;
         }
       }
       marketStatus.innerHTML = tempSel.innerHTML;
@@ -18931,8 +18932,6 @@ function updateMarketSortHeaderIndicators(sortKey) {
 }
 
 function updateMarketFilterToggleLabel() {
-  const toggleBtn = document.getElementById('btn-market-filter-toggle');
-  if (!toggleBtn) return;
   const mf = (typeof gameState !== 'undefined' && gameState.marketFilter) ? gameState.marketFilter : {};
   let activeCount = 0;
   if (mf.category && mf.category !== 'ALL') activeCount++;
@@ -18943,8 +18942,84 @@ function updateMarketFilterToggleLabel() {
   if (mf.statusFilter && mf.statusFilter !== 'ALL') activeCount++;
   const sortKey = mf.sortKey || mf.sort || 'ovr-desc';
   if (sortKey !== 'ovr-desc') activeCount++;
-  toggleBtn.textContent = activeCount > 0 ? `絞込 (${activeCount})` : '絞込';
-  toggleBtn.classList.toggle('has-active', activeCount > 0);
+
+  const hasSearch = Boolean(String(mf.searchQuery || mf.search || '').trim());
+  const toggleBtn = document.getElementById('btn-market-filter-toggle');
+  if (toggleBtn) {
+    toggleBtn.textContent = activeCount > 0 ? `絞込 (${activeCount})` : '絞込';
+    toggleBtn.classList.toggle('has-active', activeCount > 0);
+  }
+  const resetBtn = document.getElementById('btn-market-filter-reset');
+  if (resetBtn) {
+    resetBtn.disabled = (activeCount === 0 && !hasSearch);
+  }
+  const clearSearchBtn = document.getElementById('btn-market-search-clear');
+  const searchInput = document.getElementById('market-filter-search');
+  if (clearSearchBtn) {
+    const rawVal = searchInput ? String(searchInput.value || '').trim() : '';
+    clearSearchBtn.classList.toggle('hidden', !hasSearch && !rawVal);
+  }
+}
+
+function getSelectedOptionShortLabel(selectId, fallbackVal = '') {
+  const el = document.getElementById(selectId);
+  if (!el || !el.options || el.selectedIndex < 0) return fallbackVal;
+  const opt = el.options[el.selectedIndex];
+  if (!opt) return fallbackVal;
+  return String(opt.textContent || fallbackVal).replace(/\s*\(\d+\)\s*$/, '').trim();
+}
+
+function renderMarketActiveFilters() {
+  const container = document.getElementById('market-active-filters');
+  if (!container) return;
+  const mf = (typeof gameState !== 'undefined' && gameState.marketFilter) ? gameState.marketFilter : {};
+  const items = [];
+
+  const searchVal = String(mf.searchQuery || mf.search || '').trim();
+  if (searchVal) {
+    items.push({ key: 'search', label: '検索', val: searchVal });
+  }
+  if (mf.category && mf.category !== 'ALL') {
+    items.push({ key: 'category', label: 'リーグ', val: getSelectedOptionShortLabel('market-filter-category', mf.category) });
+  }
+  const clubVal = mf.clubId || mf.club || 'ALL';
+  if (clubVal && clubVal !== 'ALL') {
+    items.push({ key: 'club', label: 'クラブ', val: getSelectedOptionShortLabel('market-filter-club', clubVal) });
+  }
+  const posVal = mf.position || mf.pos || 'ALL';
+  if (posVal && posVal !== 'ALL') {
+    items.push({ key: 'position', label: 'ポジション', val: posVal });
+  }
+  if (mf.ageRange && mf.ageRange !== 'ALL') {
+    items.push({ key: 'ageRange', label: '年齢', val: getSelectedOptionShortLabel('market-filter-age', mf.ageRange) });
+  }
+  if (mf.nationality && mf.nationality !== 'ALL') {
+    items.push({ key: 'nationality', label: '国籍', val: getSelectedOptionShortLabel('market-filter-nationality', mf.nationality) });
+  }
+  if (mf.statusFilter && mf.statusFilter !== 'ALL') {
+    items.push({ key: 'statusFilter', label: '状態', val: getSelectedOptionShortLabel('market-filter-status', mf.statusFilter) });
+  }
+  const sortKey = mf.sortKey || mf.sort || 'ovr-desc';
+  if (sortKey !== 'ovr-desc') {
+    items.push({ key: 'sortKey', label: '並び順', val: getSelectedOptionShortLabel('market-filter-sort', sortKey) });
+  }
+
+  if (items.length === 0) {
+    container.innerHTML = '';
+    container.classList.add('hidden');
+    return;
+  }
+
+  const esc = (s) => (typeof escapeCommHtml === 'function' ? escapeCommHtml(s) : String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+  container.innerHTML = `<span class="market-active-filters-heading">適用中</span>` +
+    items.map(it => `
+      <button type="button" class="market-active-filter-item" data-clear-market-filter="${it.key}" title="${esc(it.label)}の絞込を解除">
+        <span class="maf-label">${esc(it.label)}</span>
+        <span class="maf-val">${esc(it.val)}</span>
+        <span class="maf-x mono" aria-hidden="true">✕</span>
+      </button>
+    `).join('');
+  container.classList.remove('hidden');
 }
 
 function renderMarket() {
@@ -19154,6 +19229,13 @@ function renderMarket() {
     if (!hasSelectedNat) mf.nationality = 'ALL';
     natSelect.value = mf.nationality || 'ALL';
   }
+  const posSelect = document.getElementById('market-filter-pos');
+  if (posSelect) {
+    const posTarget = mf.position || mf.pos || 'ALL';
+    if (posSelect.value !== posTarget) posSelect.value = posTarget;
+  }
+  updateMarketFilterToggleLabel();
+  renderMarketActiveFilters();
 
   const safeBudget = getSafeTransferBudget(playerClub);
   const marketBudgetSummary = typeof getClubBudgetSummary === 'function'
@@ -27312,8 +27394,6 @@ function initGame() {
   }
   const btnCloseSkipReport = document.getElementById('btn-close-skip-report');
   if (btnCloseSkipReport) btnCloseSkipReport.addEventListener('click', closeSkipReportModal);
-  const btnOkSkipReport = document.getElementById('btn-ok-skip-report');
-  if (btnOkSkipReport) btnOkSkipReport.addEventListener('click', closeSkipReportModal);
   const skipReportOverlay = document.getElementById('skip-report-modal');
   if (skipReportOverlay) {
     skipReportOverlay.addEventListener('click', (e) => {
@@ -28139,6 +28219,8 @@ function initGame() {
   const marketFilterStatus = document.getElementById('market-filter-status');
   const marketFilterSort = document.getElementById('market-filter-sort');
   const marketFilterSearch = document.getElementById('market-filter-search');
+  const btnMarketSearchClear = document.getElementById('btn-market-search-clear');
+  const marketActiveFiltersEl = document.getElementById('market-active-filters');
   const marketFilterBarEl = document.getElementById('market-filter-bar');
   const btnMarketFilterToggle = document.getElementById('btn-market-filter-toggle');
   const btnMarketFilterReset = document.getElementById('btn-market-filter-reset');
@@ -28208,6 +28290,9 @@ function initGame() {
       const q = e.target.value.trim().toLowerCase();
       gameState.marketFilter.searchQuery = q;
       gameState.marketFilter.search = q;
+      if (btnMarketSearchClear) {
+        btnMarketSearchClear.classList.toggle('hidden', !q);
+      }
       if (marketSearchDebounceTimer) clearTimeout(marketSearchDebounceTimer);
       marketSearchDebounceTimer = setTimeout(() => {
         marketSearchDebounceTimer = null;
@@ -28215,17 +28300,62 @@ function initGame() {
       }, 150);
     });
   }
+  if (btnMarketSearchClear) {
+    btnMarketSearchClear.addEventListener('click', () => {
+      if (marketFilterSearch) marketFilterSearch.value = '';
+      gameState.marketFilter.searchQuery = '';
+      gameState.marketFilter.search = '';
+      btnMarketSearchClear.classList.add('hidden');
+      resetMarketAndRender();
+    });
+  }
+  if (marketActiveFiltersEl) {
+    marketActiveFiltersEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-clear-market-filter]');
+      if (!btn || !gameState || !gameState.marketFilter) return;
+      const key = btn.dataset.clearMarketFilter;
+      if (key === 'search') {
+        gameState.marketFilter.searchQuery = '';
+        gameState.marketFilter.search = '';
+        if (marketFilterSearch) marketFilterSearch.value = '';
+      } else if (key === 'category') {
+        gameState.marketFilter.category = 'ALL';
+        gameState.marketFilter.clubId = 'ALL';
+        gameState.marketFilter.club = 'ALL';
+      } else if (key === 'club') {
+        gameState.marketFilter.clubId = 'ALL';
+        gameState.marketFilter.club = 'ALL';
+      } else if (key === 'position') {
+        gameState.marketFilter.position = 'ALL';
+        gameState.marketFilter.pos = 'ALL';
+      } else if (key === 'ageRange') {
+        gameState.marketFilter.ageRange = 'ALL';
+      } else if (key === 'nationality') {
+        gameState.marketFilter.nationality = 'ALL';
+      } else if (key === 'statusFilter') {
+        gameState.marketFilter.statusFilter = 'ALL';
+      } else if (key === 'sortKey') {
+        gameState.marketFilter.sortKey = 'ovr-desc';
+        gameState.marketFilter.sort = 'ovr-desc';
+      }
+      resetMarketAndRender();
+    });
+  }
   if (btnMarketFilterReset) {
     btnMarketFilterReset.addEventListener('click', () => {
       gameState.marketFilter = {
         category: 'ALL',
         clubId: 'ALL',
+        club: 'ALL',
         position: 'ALL',
+        pos: 'ALL',
         ageRange: 'ALL',
         nationality: 'ALL',
         statusFilter: 'ALL',
         sortKey: 'ovr-desc',
+        sort: 'ovr-desc',
         searchQuery: '',
+        search: '',
         displayLimit: 120
       };
       if (marketFilterSearch) marketFilterSearch.value = '';
@@ -39810,7 +39940,7 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
 }
 
 /**
- * 本部画面上部の秘書アバター ＆ 業務一覧ヘッダーを描画
+ * 本部画面上部の秘書アバター ＆ 優先事項ヘッダーを描画
  */
 function renderSecretaryBriefing() {
   const container = document.getElementById('secretary-briefing-bar');
@@ -50338,7 +50468,7 @@ function resolveRetirementConsultationDecision(playerId, decision, forceOutcome 
 
   if (decision === 'defer') {
     if (typeof addDailyLog === 'function') {
-      addDailyLog(`【進退相談・保留】${p.name} の引退相談を一旦保留にしました。業務一覧から再確認できます。`);
+      addDailyLog(`【進退相談・保留】${p.name} の引退相談を一旦保留にしました。優先事項から再確認できます。`);
     }
     if (typeof renderAll === 'function') renderAll();
     if (typeof saveGameToStorage === 'function') saveGameToStorage(false);
@@ -50738,7 +50868,7 @@ function ensureSquadNumberManagerModalDom() {
     <div class="modal-card squad-num-modal-card" role="dialog" aria-modal="true" aria-labelledby="squad-num-modal-title">
       <div class="modal-header">
         <h3 class="modal-title" id="squad-num-modal-title">背番号管理</h3>
-        <button type="button" class="btn-modal-close" id="btn-close-squad-num-modal" aria-label="閉じる">×</button>
+        <button type="button" class="btn-modal-close mono" id="btn-close-squad-num-modal" aria-label="閉じる" title="閉じる (Esc)">✕</button>
       </div>
       <div id="squad-num-modal-body" class="squad-num-modal-body"></div>
     </div>
@@ -50912,7 +51042,7 @@ function openSinglePlayerNumberModal(playerId, options = {}) {
       <div class="modal-card single-squad-num-card" role="dialog" aria-modal="true" aria-labelledby="single-squad-num-title">
         <div class="modal-header">
           <h3 class="modal-title" id="single-squad-num-title">背番号設定</h3>
-          <button type="button" class="btn-modal-close" id="btn-close-single-num-modal" aria-label="閉じる">×</button>
+          <button type="button" class="btn-modal-close mono" id="btn-close-single-num-modal" aria-label="閉じる" title="閉じる (Esc)">✕</button>
         </div>
         <div id="single-squad-num-body" class="single-squad-num-body"></div>
       </div>
