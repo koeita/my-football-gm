@@ -6248,7 +6248,7 @@ body.modal-open .tab-view {
 /* 本日のMATCHDAYプレビューパネル */
 .office-matchday-section {
   width: 100%;
-  margin-bottom: 12px;
+  margin-bottom: 0;
 }
 .office-matchday-section.hidden {
   display: none !important;
@@ -15639,6 +15639,7 @@ button.hidden,
   flex-direction: column;
   background: #111417;
   padding: 4px 12px 12px 12px;
+  border-radius: 0 0 var(--radius-panel, 14px) var(--radius-panel, 14px);
   box-sizing: border-box;
 }
 
@@ -43072,6 +43073,10 @@ body:not(.main-menu-active) .tab-view {
   }
   body:not(.main-menu-active) #team-subview-schedule .team-schedule-panel {
     border-top: none !important;
+    border-radius: 0 0 12px 12px !important;
+    overflow: hidden !important;
+  }
+  body:not(.main-menu-active) #team-subview-schedule .season-calendar-view:not(.hidden) {
     border-radius: 0 0 12px 12px !important;
   }
   body:not(.main-menu-active) #team-subview-schedule .schedule-view-controls {
