@@ -20,8 +20,8 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Build www bundle for Capacitor
-        run: npm run build:ios-web
+      - name: Build www bundle for Capacitor (strict offline check)
+        run: npm run build:ios-web:strict
 
       - name: Check ios project presence
         id: check_ios
@@ -38,7 +38,7 @@ jobs:
           npm ci
           npx cap sync ios
           xcodebuild \
-            -workspace ios/App/App.xcworkspace \
+            -project ios/App/App.xcodeproj \
             -scheme App \
             -configuration Debug \
             -sdk iphonesimulator \

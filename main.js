@@ -6948,6 +6948,46 @@ function renderGlossaryListBody() {
   }).join('');
 }
 
+function showAppInfoPopup() {
+  const ver = (typeof AppNative !== 'undefined' && AppNative && AppNative.APP_VERSION) ? AppNative.APP_VERSION : '1.0.0';
+  const envLabel = (typeof AppNative !== 'undefined' && AppNative && AppNative.isNativeIos && AppNative.isNativeIos())
+    ? 'iOS アプリ（オフライン完結）'
+    : 'オフライン完結モード';
+  const bodyHtml = `
+    <div class="glossary-section-list">
+      <div class="glossary-kv-row">
+        <span class="glossary-kv-label">アプリ名</span>
+        <span class="glossary-kv-text">サッカークラブ経営日誌</span>
+      </div>
+      <div class="glossary-kv-row">
+        <span class="glossary-kv-label">バージョン</span>
+        <span class="glossary-kv-text mono">v${ver}（${envLabel}）</span>
+      </div>
+      <div class="glossary-kv-row">
+        <span class="glossary-kv-label">プライバシー</span>
+        <span class="glossary-kv-text">個人情報・位置情報・広告ID・利用履歴などの収集および外部送信は一切行いません。すべてのセーブデータは端末内のみに保存されます。</span>
+      </div>
+      <div class="glossary-kv-row">
+        <span class="glossary-kv-label">バックアップ</span>
+        <span class="glossary-kv-text">機種変更や保護のため、設定画面の「データ書き出し」からJSONファイルとして保存・復元できます。</span>
+      </div>
+      <div class="glossary-kv-row">
+        <span class="glossary-kv-label">名称について</span>
+        <span class="glossary-kv-text">登場するリーグ・大会・クラブ・選手・監督・スタッフはすべて架空の名称およびデータです。</span>
+      </div>
+      <div class="glossary-kv-row">
+        <span class="glossary-kv-label">使用ライブラリ</span>
+        <span class="glossary-kv-text">Three.js (MIT) / Barlow Condensed & Roboto Mono (OFL / Apache 2.0) / CC0 音声素材</span>
+      </div>
+    </div>
+  `;
+  showInfoPopup({
+    title: 'アプリ情報・プライバシー',
+    tag: 'v' + ver,
+    bodyHtml
+  });
+}
+
 function showGlossaryListPopup() {
   const initialGroup = arguments.length > 0 && arguments[0] ? arguments[0] : 'ALL';
   _glossaryActiveGroup = GM_GLOSSARY_GROUPS.some(g => g.id === initialGroup) ? initialGroup : 'ALL';
@@ -28903,6 +28943,14 @@ function initGame() {
       if (typeof saveSettingsToStorage === 'function') saveSettingsToStorage();
       if (typeof closeSettingsModal === 'function') closeSettingsModal();
       showGlossaryListPopup();
+    });
+  }
+  const btnOpenAppInfoModal = document.getElementById('btn-open-app-info-modal');
+  if (btnOpenAppInfoModal) {
+    btnOpenAppInfoModal.addEventListener('click', () => {
+      if (typeof saveSettingsToStorage === 'function') saveSettingsToStorage();
+      if (typeof closeSettingsModal === 'function') closeSettingsModal();
+      showAppInfoPopup();
     });
   }
   document.addEventListener('click', (e) => {
