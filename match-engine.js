@@ -11502,6 +11502,11 @@ function playSimPitchMatchOn3d(options = {}) {
             `GOAL!! こぼれ球に素早く詰めた！${sideLabel} ${actor}が執念で押し込んだ！`,
             `GOAL!! セカンドボールを逃さない！${sideLabel} ${actor}がネットへ叩き込む！`
           ], seed);
+        } else if (e.curved) {
+          msg = pickTpl([
+            `GOAL!! 鮮やかなカーブ弾！${sideLabel} ${actor}が美しい弧を描いてネットへ沈めた！`,
+            `GOAL!! 強烈な回転をかけたコントロールショット！${sideLabel} ${actor}がゴール隅を射抜いた！`
+          ], seed);
         } else {
           msg = pickTpl([
             `GOAL!! ${sideLabel} ${actor}がネットを揺らした！`,
@@ -11618,10 +11623,15 @@ function playSimPitchMatchOn3d(options = {}) {
             `弾かれたボールに素早く反応！ ${sideLabel} ${actor}のダイレクトシュート！`
           ], seed);
         } else if (e.shotKind === 'cutin') {
-          msg = pickTpl([
-            `${sideLabel} ${actor}がサイドからカットインしてファーを狙うコントロールシュート！`,
-            `鋭い切り返し！${sideLabel} ${actor}が内へ切れ込んで右足を振り抜く！`
-          ], seed);
+          msg = e.curved
+            ? pickTpl([
+                `${sideLabel} ${actor}がサイドからカットインして強烈なカーブシュート！`,
+                `鋭い切り返しから巻いた一撃！${sideLabel} ${actor}がファーの隅を狙う！`
+              ], seed)
+            : pickTpl([
+                `${sideLabel} ${actor}がサイドからカットインしてファーを狙うコントロールシュート！`,
+                `鋭い切り返し！${sideLabel} ${actor}が内へ切れ込んで右足を振り抜く！`
+              ], seed);
         } else if (e.shotKind === 'header') {
           msg = pickTpl([
             `${sideLabel} ${actor}が高い打点で合わせるヘディングシュート！`,
@@ -12116,6 +12126,7 @@ function playSimPitchMatchOn3d(options = {}) {
         reusableVf.ball.z = Math.min(1.25, rawBz * 0.22);
         reusableVf.ball.vx = ballStepDist > 6.5 ? 0 : (((b1[0] - b0[0]) / dtStep) / pitchW) * 100 * signFlip;
         reusableVf.ball.vy = ballStepDist > 6.5 ? 0 : (((b1[1] - b0[1]) / dtStep) / pitchH) * 100 * signFlip;
+        reusableVf.ball.spin = (b0.length >= 4 && b0[3] != null) ? Number(b0[3]) : 0;
         if (!reusableVf.camera) reusableVf.camera = { mode: 'highlight', focusX: 50, focusY: 50 };
         reusableVf.camera.focusX = Math.max(0, Math.min(100, reusableVf.ball.x));
         reusableVf.camera.focusY = Math.max(0, Math.min(100, reusableVf.ball.y));

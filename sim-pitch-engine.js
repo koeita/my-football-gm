@@ -176,6 +176,7 @@
     ball.vx = 0;
     ball.vy = 0;
     ball.vz = 0;
+    ball.spin = 0;
     ball.holderId = null;
     ball.lastTouchSide = kickSide;
     ball.lastTouchId = kicker ? kicker.id : null;
@@ -209,6 +210,7 @@
       vx: 0,
       vy: 0,
       vz: 0,
+      spin: 0,
       holderId: null,
       lastTouchSide: 'home',
       lastTouchId: null,
@@ -323,6 +325,7 @@
       ball.vx = Math.cos(angle) * speed;
       ball.vy = Math.sin(angle) * speed;
       ball.vz = loftZ;
+      ball.spin = 0;
       ball.holderId = null;
       ball.lastTouchSide = p.side;
       ball.lastTouchId = p.id;
@@ -337,17 +340,25 @@
       p.act = 'throw';
     }
 
-    function kickBallTo(p, tx, ty, speed, loftZ = 0, kind = 'pass', shotMeta = null) {
+    const MAGNUS_K = 0.28;
+
+    function kickBallTo(p, tx, ty, speed, loftZ = 0, kind = 'pass', shotMeta = null, spinVal = 0) {
       const dx = tx - ball.x;
       const dy = ty - ball.y;
       const d = Math.hypot(dx, dy) || 1;
       const isShotKind = (kind === 'shot');
       const spreadScale = shotMeta === 'pk' ? 0.0016 : (shotMeta === 'fk' ? 0.0028 : (isShotKind ? 0.0042 : 0.0012));
       const spread = (100 - p.ovr) * spreadScale;
-      const angle = Math.atan2(dy, dx) + (rng() - 0.5) * spread;
+      const appliedSpin = Number(spinVal) || 0;
+      // カーブ軌道が目標へ収束するよう、曲がる分だけ発射時に外側へ膨らませるリード角補正
+      const tFlightEst = clamp(d / Math.max(10, speed * 0.90), 0.25, 1.45);
+      const curveLeadAngle = Math.abs(appliedSpin) > 0.05 ? (-0.48 * appliedSpin * MAGNUS_K * tFlightEst) : 0;
+      const baseAngle = Math.atan2(dy, dx);
+      const angle = baseAngle + curveLeadAngle + (rng() - 0.5) * spread;
       ball.vx = Math.cos(angle) * speed;
       ball.vy = Math.sin(angle) * speed;
       ball.vz = loftZ;
+      ball.spin = appliedSpin;
       ball.holderId = null;
       ball.lastTouchSide = p.side;
       ball.lastTouchId = p.id;
@@ -355,11 +366,13 @@
       ball.isShot = isShotKind;
       ball.lastKind = kind;
       ball.lastShotKind = isShotKind ? (shotMeta || 'open') : null;
+      ball.lastShotCurved = isShotKind && Math.abs(appliedSpin) >= 1.1;
       ball.lastShotActorId = isShotKind ? p.id : null;
       ball.gkChecked = false;
       p.kickCooldown = 0.7;
-      p.faceX = Math.cos(angle);
-      p.faceY = Math.sin(angle);
+      p.faceX = Math.cos(baseAngle);
+      p.faceY = Math.sin(baseAngle);
+      const isCurveForm = Math.abs(appliedSpin) >= 1.1 && shotMeta !== 'header' && shotMeta !== 'volley' && shotMeta !== 'chip' && shotMeta !== 'long_kick';
       if (shotMeta === 'header') {
         p.act = 'header';
         p.actAnimName = 'header';
@@ -375,6 +388,10 @@
       } else if (shotMeta === 'long_kick' || (kind === 'goal_kick_long')) {
         p.act = 'long_kick';
         p.actAnimName = 'long_kick';
+        p.actAnimTicks = 3;
+      } else if (isCurveForm) {
+        p.act = 'curve_kick';
+        p.actAnimName = 'curve_kick';
         p.actAnimTicks = 3;
       } else if (isShotKind) {
         p.act = 'kick';
@@ -514,11 +531,23 @@
           const baseV = shotKind === 'long' ? 28.0 : (shotKind === 'cutin' ? 26.5 : (shotKind === 'box' ? 25.5 : 25.8));
           const shotSpeed = baseV + (p.ovr - 60) * 0.14 + rng() * 4.5;
           const loftZ = shotKind === 'long' ? (1.3 + rng() * 1.35) : ((shotKind === 'close' ? 0.55 : 0.9) + rng() * 1.2);
-          kickBallTo(p, oppGoalX, targetY, shotSpeed, loftZ, 'shot', shotKind);
+          // カットインやミドル・コントロールシュートでたまに強烈なカーブ回転を掛ける
+          let shotSpin = 0;
+          if (shotKind === 'cutin' && rng() < 0.65) {
+            const inswingSign = (p.y < oppGoalY ? 1 : -1) * (isHome ? 1 : -1);
+            shotSpin = inswingSign * (1.85 + rng() * 0.95);
+          } else if (shotKind === 'long' && rng() < 0.34) {
+            const cSign = (p.y < oppGoalY ? 1 : -1) * (isHome ? 1 : -1) * (rng() < 0.7 ? 1 : -1);
+            shotSpin = cSign * (1.55 + rng() * 0.95);
+          } else if (shotKind === 'box' && rng() < 0.24) {
+            const cSign = (p.y < oppGoalY ? 1 : -1) * (isHome ? 1 : -1);
+            shotSpin = cSign * (1.40 + rng() * 0.75);
+          }
+          kickBallTo(p, oppGoalX, targetY, shotSpeed, loftZ, 'shot', shotKind, shotSpin);
           p.cutInTicks = 0;
           stats[p.side].shots += 1;
           if (shotKind === 'long') stats[p.side].longShots += 1;
-          events.push({ type: 'shot', side: p.side, shotKind, minute, t: timeSec, actorId: p.id, actorName: p.name, x: p.x, y: p.y });
+          events.push({ type: 'shot', side: p.side, shotKind, curved: Math.abs(shotSpin) >= 1.1, minute, t: timeSec, actorId: p.id, actorName: p.name, x: p.x, y: p.y });
           return;
         }
       }
@@ -557,7 +586,13 @@
             const pd = dist2(p.x, p.y, tx, ty);
             const crossSpeed = clamp(15.5 + pd * 0.36, 16.5, 24.5);
             const crossLoft = calcAirLoftZ(pd, crossSpeed, 1.35 + rng() * 0.65);
-            kickBallTo(p, tx, ty, crossSpeed, crossLoft, 'cross');
+            // 約46%でゴール方向へ巻く／逃げるカーブクロスを供給
+            let crossSpin = 0;
+            if (rng() < 0.46) {
+              const inswingSign = (p.y < oppGoalY ? -1 : 1) * (isHome ? 1 : -1);
+              crossSpin = inswingSign * (rng() < 0.68 ? 1 : -1) * (1.55 + rng() * 1.05);
+            }
+            kickBallTo(p, tx, ty, crossSpeed, crossLoft, 'cross', null, crossSpin);
             stats[p.side].passes += 1;
             stats[p.side].crosses += 1;
             return;
@@ -1167,7 +1202,10 @@
               const pd = dist2(setPieceState.x, setPieceState.y, targetX, targetY);
               const ckSpeed = clamp(18.5 + pd * 0.22, 20.0, 25.5);
               const ckLoft = calcAirLoftZ(pd, ckSpeed, 1.85 + rng() * 0.45);
-              kickBallTo(taker, targetX, targetY, ckSpeed, ckLoft, 'corner');
+              const ckSpin = rng() < 0.68
+                ? ((setPieceState.y < PITCH_H / 2 ? -1 : 1) * (spIsHome ? 1 : -1) * (rng() < 0.65 ? 1 : -1) * (1.7 + rng() * 0.9))
+                : 0;
+              kickBallTo(taker, targetX, targetY, ckSpeed, ckLoft, 'corner', null, ckSpin);
               stats[spSide].passes += 1;
             } else if (setPieceState.type === 'penalty') {
               // PK: 左右いずれかのコースへ高速シュート
@@ -1183,9 +1221,12 @@
               const fkDist = dist2(setPieceState.x, setPieceState.y, oppGx, targetY);
               const fkSpeed = 26.0 + (taker.ovr - 65) * 0.14 + rng() * 4.0;
               const fkLoft = clamp(1.5 + fkDist * 0.065, 2.3, 3.6);
-              kickBallTo(taker, oppGx, targetY, fkSpeed, fkLoft, 'shot', 'fk');
+              const fkSpin = rng() < 0.62
+                ? ((setPieceState.y < PITCH_H / 2 ? 1 : -1) * (spIsHome ? 1 : -1) * (1.85 + rng() * 1.0))
+                : 0;
+              kickBallTo(taker, oppGx, targetY, fkSpeed, fkLoft, 'shot', 'fk', fkSpin);
               stats[spSide].shots += 1;
-              events.push({ type: 'shot', side: spSide, shotKind: 'fk', minute, t: timeSec, actorId: taker.id, actorName: taker.name, x: setPieceState.x, y: setPieceState.y });
+              events.push({ type: 'shot', side: spSide, shotKind: 'fk', curved: Math.abs(fkSpin) >= 1.1, minute, t: timeSec, actorId: taker.id, actorName: taker.name, x: setPieceState.x, y: setPieceState.y });
             } else if (setPieceState.type === 'goal_kick') {
               // GKがラインを押し上げた中盤〜前線へ豪快なロングゴールキック（または空いたCB/SBへ安全ビルドアップ）
               const mates = (spIsHome ? homePlayers : awayPlayers).filter(m => m.id !== taker.id && !m.isGk);
@@ -1359,7 +1400,21 @@
       if (holder) {
         decideHolderAction(holder, minute, timeSec);
       } else {
-        // 2. 独立したボール物理の更新
+        // 2. 独立したボール物理の更新（マグヌス効果によるカーブ軌道対応）
+        if (Math.abs(ball.spin || 0) > 0.05) {
+          const hSpd = Math.hypot(ball.vx, ball.vy);
+          if (hSpd > 3.5) {
+            const dTheta = ball.spin * MAGNUS_K * DT;
+            const cosD = Math.cos(dTheta);
+            const sinD = Math.sin(dTheta);
+            const nvx = ball.vx * cosD - ball.vy * sinD;
+            const nvy = ball.vx * sinD + ball.vy * cosD;
+            ball.vx = nvx;
+            ball.vy = nvy;
+          }
+          ball.spin *= (ball.z > 0.05 ? 0.96 : 0.78);
+          if (Math.abs(ball.spin) < 0.05) ball.spin = 0;
+        }
         ball.x += ball.vx * DT;
         ball.y += ball.vy * DT;
         if (ball.z > 0 || ball.vz > 0) {
@@ -1677,6 +1732,7 @@
               type: 'goal',
               side: scoringSide,
               shotKind: ball.lastShotKind || 'open',
+              curved: Boolean(ball.lastShotCurved),
               minute,
               t: timeSec,
               actorId: ball.lastShotActorId || ball.lastTouchId,
@@ -2115,6 +2171,7 @@
               ball.vx = 0;
               ball.vy = 0;
               ball.vz = 0;
+              ball.spin = 0;
               ball.inFlight = false;
               ball.isShot = false;
             }
@@ -2208,12 +2265,15 @@
         }
       }
 
-      // 6. フレーム記録（再生機用：蹴り・投げ方向があるときのみ向きベクトルを付与）
+      // 6. フレーム記録（再生機用：蹴り・投げ方向やボールスピンがあるときのみ追加要素を付与）
       if (recordFrames && (tick % cfg.recordFrameEvery === 0)) {
+        const bArr = Math.abs(ball.spin || 0) > 0.1
+          ? [ball.x, ball.y, ball.z, Number(ball.spin.toFixed(2))]
+          : [ball.x, ball.y, ball.z];
         frames.push({
           t: timeSec,
           min: minute,
-          ball: [ball.x, ball.y, ball.z],
+          ball: bArr,
           holderId: ball.holderId,
           p: allPlayers.map(p => (p.faceX != null && p.faceY != null) ? [p.x, p.y, p.act, p.faceX, p.faceY] : [p.x, p.y, p.act])
         });
@@ -2305,6 +2365,7 @@
         z: Math.max(0, Number(f.ball[2]) || 0),
         vx: (bx - pbx) / dt,
         vy: (by - pby) / dt,
+        spin: f.ball.length >= 4 && f.ball[3] != null ? Number(f.ball[3]) : 0,
         isInFlight: f.holderId == null,
         isShot: false,
         isGoal: false

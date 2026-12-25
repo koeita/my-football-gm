@@ -44054,7 +44054,7 @@ body:not(.main-menu-active) .tab-view {
   -webkit-backdrop-filter: blur(8px);
   border: none;
   border-radius: 6px;
-  max-width: calc(100vw - 134px);
+  max-width: calc(100vw - 84px);
   min-height: 26px;
   display: flex;
   align-items: center;
