@@ -33453,8 +33453,13 @@ button.hof-record-name {
   margin-top: 16px;
 }
 
-.youth-scouting-panel {
+.youth-scouting-panel,
+.youth-reports-panel {
   margin-bottom: 14px;
+}
+
+.youth-reports-panel .youth-reports-grid {
+  margin-top: 0;
 }
 
 /* モーダル共通整理用クラス（Batch 3 インラインstyle移行先） */
@@ -41245,29 +41250,36 @@ body::-webkit-scrollbar,
 /* 財務・予算タブ：最小限サマリー（週給残枠 / 移籍予算 / 総資金） */
 .finance-hero-pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  padding: 6px 0 4px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 6px 0 8px;
 }
 .finance-hero-col {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  justify-content: center;
+  gap: 4px;
   min-width: 0;
 }
-.finance-hero-col.is-transfer {
-  align-items: flex-end;
-  text-align: right;
+.finance-hero-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  min-height: 16px;
+  line-height: 16px;
 }
 .finance-hero-label {
   font-size: 12px;
   color: var(--text-muted);
+  line-height: 1.25;
   white-space: nowrap;
 }
 .finance-hero-val {
   font-size: 22px;
   font-weight: 800;
-  line-height: 1.1;
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -41275,9 +41287,10 @@ body::-webkit-scrollbar,
   min-height: 15px;
   line-height: 15px;
   font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
 }
 .finance-hero-delta.is-empty {
-  visibility: hidden;
+  display: none;
 }
 .finance-total-row {
   display: flex;
@@ -42596,6 +42609,11 @@ input[type="range"]:not(.finance-range-slider)::-moz-range-thumb {
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 10px;
   padding: 10px 12px;
+}
+@media (max-width: 420px) {
+  .finance-hero-col {
+    padding: 9px 10px;
+  }
 }
 .finance-cashflow-strip {
   gap: 8px;

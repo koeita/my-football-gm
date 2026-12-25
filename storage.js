@@ -167,7 +167,16 @@ function writeSaveToIndexedDB(payload, slotId = null, preSerialized = null) {
         const tx = db.transaction(IDB_STORE_NAME, 'readwrite');
         const store = tx.objectStore(IDB_STORE_NAME);
         store.put(cloned, key);
-        tx.oncomplete = () => { db.close(); resolve(true); };
+        tx.oncomplete = () => {
+          db.close();
+          if (typeof AppNative !== 'undefined' && AppNative && typeof AppNative.mirrorSaveToNative === 'function' && AppNative.isNativePlatform()) {
+            try {
+              const mirrorJson = preSerialized || JSON.stringify(cloned);
+              AppNative.mirrorSaveToNative(id, mirrorJson);
+            } catch (_) {}
+          }
+          resolve(true);
+        };
         tx.onerror = () => { db.close(); resolve(false); };
         tx.onabort = () => { db.close(); resolve(false); };
       } catch (e) {
@@ -236,8 +245,27 @@ function readSaveFromIndexedDB(slotId = null) {
         if (res && res.state && Array.isArray(res.state.clubs)) {
           __idbCachedSavesBySlot[id] = res;
           if (id === getActiveSaveSlot()) __idbCachedSave = res;
+          db.close();
+          resolve(res);
+          return;
         }
         db.close();
+        if (typeof AppNative !== 'undefined' && AppNative && typeof AppNative.readMirroredSave === 'function' && AppNative.isNativePlatform()) {
+          AppNative.readMirroredSave(id).then((raw) => {
+            if (!raw) { resolve(res); return; }
+            try {
+              const parsed = JSON.parse(raw);
+              if (parsed && parsed.state && Array.isArray(parsed.state.clubs)) {
+                __idbCachedSavesBySlot[id] = parsed;
+                if (id === getActiveSaveSlot()) __idbCachedSave = parsed;
+                resolve(parsed);
+                return;
+              }
+            } catch (_) {}
+            resolve(res);
+          }).catch(() => resolve(res));
+          return;
+        }
         resolve(res);
       };
       req.onerror = () => { db.close(); resolve(null); };
@@ -256,6 +284,9 @@ function deleteSaveFromIndexedDB(slotId = 'all') {
     __idbCachedSavesBySlot[id] = null;
     if (id === getActiveSaveSlot()) __idbCachedSave = null;
   });
+  if (typeof AppNative !== 'undefined' && AppNative && typeof AppNative.deleteMirroredSave === 'function' && AppNative.isNativePlatform()) {
+    AppNative.deleteMirroredSave(slotId);
+  }
   return openSaveIdb().then(db => new Promise((resolve) => {
     try {
       const tx = db.transaction(IDB_STORE_NAME, 'readwrite');
@@ -3409,6 +3440,13 @@ async function exportAllSaveDataAsJson() {
 
     const jsonText = JSON.stringify(backup);
     const filename = formatBackupFilename();
+
+    // Capacitor ネイティブ環境では Filesystem + iOS Share シートを最優先利用
+    if (typeof AppNative !== 'undefined' && AppNative && typeof AppNative.shareJsonBackupFile === 'function' && AppNative.isNativePlatform()) {
+      const sharedNative = await AppNative.shareJsonBackupFile(filename, jsonText, 'サッカークラブ経営日誌 バックアップ');
+      if (sharedNative) return true;
+    }
+
     const blob = new Blob([jsonText], { type: 'application/json' });
 
     // iOS Safari / WKWebView 等でファイル共有シートに対応している場合は優先利用

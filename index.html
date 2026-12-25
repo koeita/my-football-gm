@@ -17,9 +17,6 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=20261222_2012">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261222_2012">
   <link rel="stylesheet" href="assets/fonts/fonts.css?v=20261223_2315">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Noto+Serif+JP:wght@500;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=20261225_1635">
 </head>
 <body data-active-tab="office" class="main-menu-active">
@@ -1145,7 +1142,10 @@
       <!-- サブタブ3：ユースチーム -->
       <div class="facilities-subview hidden" id="facilities-subview-youth" role="tabpanel">
         <div class="panel youth-scouting-panel" id="youth-scouting-panel">
-          <!-- JSでユーススカウト派遣・進捗・発掘レポートを描画 -->
+          <!-- JSでユーススカウト派遣・進捗を描画 -->
+        </div>
+        <div class="panel youth-reports-panel" id="youth-reports-panel">
+          <!-- JSで発掘レポートを描画 -->
         </div>
         <div class="panel youth-squad-panel" id="youth-squad-panel">
           <div class="panel-header">
@@ -1711,6 +1711,15 @@
           </div>
           <div class="settings-control-col">
             <button type="button" class="btn btn-secondary btn-sm" id="btn-open-glossary-modal">開く</button>
+          </div>
+        </div>
+        <div class="settings-row">
+          <div class="settings-label-col">
+            <span class="settings-label">アプリ情報・プライバシー</span>
+            <span class="settings-desc">バージョン v1.0.0・オフライン完結・データ取扱い</span>
+          </div>
+          <div class="settings-control-col">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-open-app-info-modal">開く</button>
           </div>
         </div>
         <div class="settings-row settings-title-return-row">
@@ -2471,9 +2480,10 @@
   <script src="match_patterns.js?v=20261216_0250"></script>
   <script src="season_ops_patterns.js?v=20261216_0250"></script>
   <script src="competitions.js?v=20261221_1803"></script>
-  <script src="sim-pitch-engine.js?v=20261219_2955"></script>
-<script src="match-engine.js?v=20261222_1849"></script>
-  <script src="storage.js?v=20261222_1756"></script>
+  <script src="ios-native.js?v=20261225_1645"></script>
+  <script src="sim-pitch-engine.js?v=20261225_1645"></script>
+  <script src="match-engine.js?v=20261225_1645"></script>
+  <script src="storage.js?v=20261225_1645"></script>
   <div id="cinematic-overlay" class="cinematic-overlay hidden" role="dialog" aria-modal="true" aria-live="polite"></div>
 
   <div id="app-dialog-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="app-dialog-message">
@@ -2488,11 +2498,11 @@
     </div>
   </div>
 
-  <script src="audio.js?v=20261222_1934"></script>
+  <script src="audio.js?v=20261225_1645"></script>
   <script src="cinematic.js?v=20261221_1803"></script>
   <script src="dialogue-loader.js?v=20261217_1545"></script>
   <script src="secretary-dialogue.js?v=20261221_0015"></script>
-  <script src="stadium-3d.js?v=20261222_1903"></script>
+  <script src="stadium-3d.js?v=20261225_1645"></script>
   <script src="main.js?v=20261222_1645"></script>
 </body>
 </html>

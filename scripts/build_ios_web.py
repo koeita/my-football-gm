@@ -62,8 +62,39 @@ def collect_index_local_refs(index_html: str) -> tuple[list[str], list[str]]:
 
 def copy_file(src: Path, dst: Path) -> int:
     dst.parent.mkdir(parents=True, exist_ok=True)
+    # 同一サイズかつ同一更新時刻なら再コピーを省略（OneDrive同期負荷・ロック回避）
+    if dst.exists():
+        try:
+            s_stat = src.stat()
+            d_stat = dst.stat()
+            if s_stat.st_size == d_stat.st_size and abs(s_stat.st_mtime - d_stat.st_mtime) < 1.0:
+                return d_stat.st_size
+        except OSError:
+            pass
     shutil.copy2(src, dst)
     return dst.stat().st_size
+
+
+def prune_stale_files(out_dir: Path, keep_rel: set[str]) -> int:
+    removed = 0
+    if not out_dir.exists():
+        return 0
+    for p in sorted(out_dir.rglob("*"), reverse=True):
+        if p.is_file():
+            rel = p.relative_to(out_dir).as_posix()
+            if rel not in keep_rel:
+                try:
+                    p.unlink()
+                    removed += 1
+                except OSError as exc:
+                    print(f"WARN: 不要ファイルの削除をスキップしました ({rel}): {exc}", file=sys.stderr)
+        elif p.is_dir():
+            try:
+                if not any(p.iterdir()):
+                    p.rmdir()
+            except OSError:
+                pass
+    return removed
 
 
 def build_bundle(out_dir: Path, strict_offline: bool = False) -> int:
@@ -75,8 +106,7 @@ def build_bundle(out_dir: Path, strict_offline: bool = False) -> int:
     index_html = index_path.read_text(encoding="utf-8")
     local_refs, external_refs = collect_index_local_refs(index_html)
 
-    if out_dir.exists():
-        shutil.rmtree(out_dir)
+    # OneDrive等の同期ロックで rmtree が失敗しないよう差分同期で出力ディレクトリを更新
     out_dir.mkdir(parents=True, exist_ok=True)
 
     copied_files = 0
@@ -126,6 +156,11 @@ def build_bundle(out_dir: Path, strict_offline: bool = False) -> int:
             total_bytes += copy_file(src, out_dir / rel)
             copied_files += 1
             copied_rel.add(norm)
+
+    # 3.5. バンドル対象外の古いファイルを整理
+    pruned = prune_stale_files(out_dir, copied_rel)
+    if pruned > 0:
+        print(f"不要ファイル {pruned} 件を削除しました。")
 
     # 4. 検証
     if missing_refs:

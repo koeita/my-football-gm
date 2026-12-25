@@ -11533,6 +11533,9 @@ function playSimPitchMatchOn3d(options = {}) {
           } else {
             playSimSfx('sfx_kick', { volumeScale: 0.75 });
           }
+          if (typeof AppNative !== 'undefined' && AppNative && typeof AppNative.hapticImpact === 'function') {
+            AppNative.hapticImpact('light');
+          }
           playSimSfx('sfx_crowd_groan', { delayMs: 90, volumeScale: 0.88 });
           if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.triggerMatchCrowdReaction === 'function') {
             Stadium3DViewer.triggerMatchCrowdReaction('save', e.side === 'home' ? 'away' : 'home');
@@ -11818,6 +11821,9 @@ function playSimPitchMatchOn3d(options = {}) {
     }
     emitSimFullTimeCommentary();
     stopSimPitchPlayback();
+    if (typeof AppNative !== 'undefined' && AppNative && typeof AppNative.hapticNotification === 'function') {
+      AppNative.hapticNotification('success');
+    }
     if (typeof matchLiveState !== 'undefined' && matchLiveState) {
       matchLiveState.status = 'FULL_TIME';
     }
@@ -12074,6 +12080,9 @@ function playSimPitchMatchOn3d(options = {}) {
           }
           playSimSfx('sfx_kick', { volumeScale: 0.92 });
           playSimSfx('sfx_goal_cheer', { delayMs: 90, volumeScale: 1.0 });
+          if (typeof AppNative !== 'undefined' && AppNative && typeof AppNative.hapticImpact === 'function') {
+            AppNative.hapticImpact('heavy');
+          }
           if (typeof presentMatchGoalSequence === 'function' && lastGoalEv) {
             presentMatchGoalSequence({
               side: gSide,

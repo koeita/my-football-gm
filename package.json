@@ -1,7 +1,7 @@
 {
   "name": "my-football-gm",
   "version": "1.0.0",
-  "description": "ぼくのサッカークラブ（仮） - サッカーGMシミュレーションゲーム",
+  "description": "サッカークラブ経営日誌 - 欧州サッカークラブ経営シミュレーション",
   "main": "index.html",
   "scripts": {
     "start": "serve .",
@@ -12,7 +12,8 @@
     "test:e2e": "python tests/run_e2e_tests.py",
     "test:vitest": "vitest run --changed",
     "test:vitest:all": "vitest run",
-    "build:ios-web": "python scripts/build_ios_web.py"
+    "build:ios-web": "python scripts/build_ios_web.py",
+    "build:ios-web:strict": "python scripts/build_ios_web.py --strict-offline"
   },
   "keywords": [
     "game",
@@ -21,5 +22,18 @@
     "soccer"
   ],
   "author": "koeita",
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/share": "^9.0.3",
+    "@capacitor/splash-screen": "^9.0.3",
+    "@capacitor/status-bar": "^9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
 }

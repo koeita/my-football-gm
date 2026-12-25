@@ -6948,6 +6948,46 @@ function renderGlossaryListBody() {
   }).join('');
 }
 
+function showAppInfoPopup() {
+  const ver = (typeof AppNative !== 'undefined' && AppNative && AppNative.APP_VERSION) ? AppNative.APP_VERSION : '1.0.0';
+  const envLabel = (typeof AppNative !== 'undefined' && AppNative && AppNative.isNativeIos && AppNative.isNativeIos())
+    ? 'iOS アプリ（オフライン完結）'
+    : 'オフライン完結モード';
+  const bodyHtml = `
+    <div class="glossary-section-list">
+      <div class="glossary-kv-row">
+        <span class="glossary-kv-label">アプリ名</span>
+        <span class="glossary-kv-text">サッカークラブ経営日誌</span>
+      </div>
+      <div class="glossary-kv-row">
+        <span class="glossary-kv-label">バージョン</span>
+        <span class="glossary-kv-text mono">v${ver}（${envLabel}）</span>
+      </div>
+      <div class="glossary-kv-row">
+        <span class="glossary-kv-label">プライバシー</span>
+        <span class="glossary-kv-text">個人情報・位置情報・広告ID・利用履歴などの収集および外部送信は一切行いません。すべてのセーブデータは端末内のみに保存されます。</span>
+      </div>
+      <div class="glossary-kv-row">
+        <span class="glossary-kv-label">バックアップ</span>
+        <span class="glossary-kv-text">機種変更や保護のため、設定画面の「データ書き出し」からJSONファイルとして保存・復元できます。</span>
+      </div>
+      <div class="glossary-kv-row">
+        <span class="glossary-kv-label">名称について</span>
+        <span class="glossary-kv-text">登場するリーグ・大会・クラブ・選手・監督・スタッフはすべて架空の名称およびデータです。</span>
+      </div>
+      <div class="glossary-kv-row">
+        <span class="glossary-kv-label">使用ライブラリ</span>
+        <span class="glossary-kv-text">Three.js (MIT) / Barlow Condensed & Roboto Mono (OFL / Apache 2.0) / CC0 音声素材</span>
+      </div>
+    </div>
+  `;
+  showInfoPopup({
+    title: 'アプリ情報・プライバシー',
+    tag: 'v' + ver,
+    bodyHtml
+  });
+}
+
 function showGlossaryListPopup() {
   const initialGroup = arguments.length > 0 && arguments[0] ? arguments[0] : 'ALL';
   _glossaryActiveGroup = GM_GLOSSARY_GROUPS.some(g => g.id === initialGroup) ? initialGroup : 'ALL';
@@ -19645,6 +19685,7 @@ function renderYouthSquad() {
 
 function renderYouthScoutingPanel() {
   const container = document.getElementById('youth-scouting-panel');
+  const reportsContainer = document.getElementById('youth-reports-panel');
   const club = getPlayerClub();
   if (!container || !club) return;
 
@@ -19754,11 +19795,10 @@ function renderYouthScoutingPanel() {
   container.innerHTML = `
     <div class="panel-header">
       <div>
-        <h2 class="panel-title">ユーススカウト ＆ 選手発掘</h2>
+        <h2 class="panel-title">ユーススカウト派遣</h2>
       </div>
       <div class="team-power-badges">
         <span class="power-badge">派遣枠 <strong class="mono ${getStaffCountStatusClass(activeTasks.length, maxSlots)}">${activeTasks.length} / ${maxSlots}</strong></span>
-        <span class="power-badge">発掘報告 <strong class="mono">${reports.length}名</strong></span>
       </div>
     </div>
     <div class="panel-body">
@@ -19793,12 +19833,24 @@ function renderYouthScoutingPanel() {
       <div style="margin-top:10px; display:flex; flex-direction:column; gap:6px;">
         ${tasksHtml}
       </div>
-      <div style="margin-top:12px;">
-        <div class="mono text-muted" style="font-size:11px; font-weight:700;">発掘済み定期レポート（最大12名）</div>
-        ${reportsHtml}
-      </div>
     </div>
   `;
+
+  if (reportsContainer) {
+    reportsContainer.innerHTML = `
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">発掘レポート</h2>
+        </div>
+        <div class="team-power-badges">
+          <span class="power-badge">報告 <strong class="mono">${reports.length} / 12名</strong></span>
+        </div>
+      </div>
+      <div class="panel-body">
+        ${reportsHtml}
+      </div>
+    `;
+  }
 
   const regSelEl = document.getElementById('youth-scout-region-select');
   const durSelEl = document.getElementById('youth-scout-duration-select');
@@ -19838,25 +19890,26 @@ function renderYouthScoutingPanel() {
     });
   });
 
-  container.querySelectorAll('.btn-sign-youth-report').forEach(btn => {
+  const reportRoot = reportsContainer || container;
+  reportRoot.querySelectorAll('.btn-sign-youth-report').forEach(btn => {
     btn.addEventListener('click', (e) => {
       signYouthScoutReportToAcademy(e.currentTarget.dataset.reportId);
       renderAll();
     });
   });
-  container.querySelectorAll('.btn-promote-youth-report').forEach(btn => {
+  reportRoot.querySelectorAll('.btn-promote-youth-report').forEach(btn => {
     btn.addEventListener('click', (e) => {
       promoteYouthScoutReportDirectly(e.currentTarget.dataset.reportId);
       renderAll();
     });
   });
-  container.querySelectorAll('.btn-dismiss-youth-report').forEach(btn => {
+  reportRoot.querySelectorAll('.btn-dismiss-youth-report').forEach(btn => {
     btn.addEventListener('click', (e) => {
       dismissYouthScoutReport(e.currentTarget.dataset.reportId);
       renderYouthScoutingPanel();
     });
   });
-  if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(container);
+  if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(reportRoot);
 }
 
 /**
@@ -20533,14 +20586,18 @@ function renderFinanceBudgetPanel() {
       <section class="finance-section">
         <div class="finance-hero-pair">
           <div class="finance-hero-col is-wage">
-            <span class="finance-hero-label">週給残枠</span>
+            <div class="finance-hero-head">
+              <span class="finance-hero-label">週給残枠</span>
+              <span class="finance-delta-text finance-hero-delta mono is-empty" id="finance-delta-wage"></span>
+            </div>
             <span class="finance-hero-val mono ${wageRemCls}" id="finance-preview-wage-rem">${wageRemSign}${formatWage(summary.remainingWageWeekly)}</span>
-            <span class="finance-delta-text finance-hero-delta mono is-empty" id="finance-delta-wage"></span>
           </div>
           <div class="finance-hero-col is-transfer">
-            <span class="finance-hero-label">移籍予算</span>
+            <div class="finance-hero-head">
+              <span class="finance-hero-label">移籍予算</span>
+              <span class="finance-delta-text finance-hero-delta mono is-empty" id="finance-delta-transfer"></span>
+            </div>
             <span class="finance-hero-val mono ${transferCls}" id="finance-preview-transfer">${formatMoney(summary.transferBudget)}</span>
-            <span class="finance-delta-text finance-hero-delta mono is-empty" id="finance-delta-transfer"></span>
           </div>
         </div>
         <div class="finance-rebalance-slider-box">
@@ -28903,6 +28960,14 @@ function initGame() {
       if (typeof saveSettingsToStorage === 'function') saveSettingsToStorage();
       if (typeof closeSettingsModal === 'function') closeSettingsModal();
       showGlossaryListPopup();
+    });
+  }
+  const btnOpenAppInfoModal = document.getElementById('btn-open-app-info-modal');
+  if (btnOpenAppInfoModal) {
+    btnOpenAppInfoModal.addEventListener('click', () => {
+      if (typeof saveSettingsToStorage === 'function') saveSettingsToStorage();
+      if (typeof closeSettingsModal === 'function') closeSettingsModal();
+      showAppInfoPopup();
     });
   }
   document.addEventListener('click', (e) => {
