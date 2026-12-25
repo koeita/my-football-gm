@@ -142,7 +142,18 @@ console.log(JSON.stringify({ matrixCount, pressCount, issues }));
         self.assertIn('GmPress3D', self.main_js)
         self.assertIn('evaluateSeasonPledgeResult', self.main_js)
         self.assertTrue(os.path.exists(os.path.join(ROOT_DIR, 'gm-press-3d.js')))
+        self.assertTrue(os.path.exists(os.path.join(ROOT_DIR, 'gm-cinema-events.js')))
         self.assertTrue(os.path.exists(os.path.join(ROOT_DIR, 'assets', 'images', 'ui', 'prologue_morning_press.webp')))
+        self.assertIn('gm-cinema-events.js', self.html)
+        self.assertIn('id="gm-cinema-event-modal"', self.html)
+        self.assertIn('id="gm-ce-press-3d-mount"', self.html)
+        self.assertIn('gmShortTermPledge', self.storage_js)
+        self.assertIn('GmCinemaEvents.openPress3D', self.main_js)
+        self.assertIn('GmCinemaEvents.openSeasonEpilogue', self.main_js)
+        self.assertIn('GmCinemaEvents.openTransferAppointmentCinema', self.main_js)
+        self.assertIn('GmCinemaEvents.openSigningCinema', self.main_js)
+        self.assertIn('GmCinemaEvents.maybeTriggerBoardCrisisSummit', self.main_js)
+        self.assertIn('GmCinemaEvents.recordMatchForShortTermPledge', self.main_js)
 
 
 if __name__ == '__main__':

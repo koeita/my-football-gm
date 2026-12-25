@@ -1253,6 +1253,34 @@
     </div>
   </div>
 
+  <!-- 汎用フルスクリーン・シネマティックイベントシアター（案A:節目3D会見 / 案B:エピローグ＆移籍就任 / 案C:大型契約サイン / 案D:理事会緊急招集） -->
+  <div id="gm-cinema-event-modal" class="modal-overlay gm-cinema-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gm-ce-title" data-onb-phase="prologue">
+    <div class="gm-cinema-stage" aria-hidden="true">
+      <div class="gm-cinema-bg-layer is-active" id="gm-ce-bg-a"></div>
+      <div class="gm-cinema-bg-layer" id="gm-ce-bg-b"></div>
+      <canvas class="gm-cinema-ambient-canvas" id="gm-ce-ambient-canvas"></canvas>
+      <div class="gm-cinema-3d-mount hidden" id="gm-ce-press-3d-mount"></div>
+      <div class="gm-cinema-vignette"></div>
+      <div class="gm-cinema-flash-veil" id="gm-ce-flash-veil"></div>
+    </div>
+    <div class="modal-card gm-cinema-shell">
+      <header class="gm-cinema-topbar hidden" id="gm-ce-header">
+        <div class="gm-onboarding-head-left">
+          <h2 class="gm-onboarding-title" id="gm-ce-title"></h2>
+        </div>
+        <div class="gm-onboarding-head-right">
+          <span class="gm-onboarding-step mono" id="gm-ce-step"></span>
+        </div>
+      </header>
+
+      <main class="gm-cinema-body" id="gm-ce-body"></main>
+
+      <footer class="gm-cinema-bottombar hidden" id="gm-ce-footer">
+        <button type="button" class="btn btn-primary" id="btn-gm-ce-next">次へ</button>
+      </footer>
+    </div>
+  </div>
+
   <!-- ゲーム開始時：フルスクリーンGM就任シネマティックシアター（出自選択・背景プロローグ・一人称3D記者会見） -->
   <div id="gm-onboarding-modal" class="modal-overlay gm-cinema-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gm-onboarding-title" data-onb-phase="background">
     <div class="gm-cinema-stage" aria-hidden="true">
@@ -2521,6 +2549,7 @@
   <script src="secretary-dialogue.js?v=20261221_0015"></script>
   <script src="gm_story_data.js?v=20261225_1835"></script>
   <script src="gm-press-3d.js?v=20261225_1835"></script>
+  <script src="gm-cinema-events.js?v=20261225_2245"></script>
   <script src="stadium-3d.js?v=20261225_1645"></script>
   <script src="main.js?v=20261222_1645"></script>
 </body>

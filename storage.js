@@ -753,6 +753,8 @@ function saveGameToStorage(force = false, targetSlot = null) {
       state: {
         gmName: gameState.gmName,
         gmProfile: typeof normalizeGmProfile === 'function' ? normalizeGmProfile(gameState.gmProfile) : (gameState.gmProfile || null),
+        gmShortTermPledge: gameState.gmShortTermPledge || null,
+        gmCinemaFlags: gameState.gmCinemaFlags || {},
         selectedClubId: gameState.selectedClubId,
         hasStartedOnce: true,
         season: gameState.season,
@@ -1533,6 +1535,8 @@ function resetGameStateForLoad() {
   Object.assign(gameState, {
     gmName: 'L. Vance',
     gmProfile: typeof createDefaultGmProfile === 'function' ? createDefaultGmProfile() : null,
+    gmShortTermPledge: null,
+    gmCinemaFlags: {},
     selectedClubId: 'manchester_b',
     hasStartedOnce: false,
     season: 1,
@@ -2086,6 +2090,12 @@ function loadGameFromStorage(targetSlot = null) {
     if (!gameState.secretaryId) gameState.secretaryId = 'sec_claire';
     if (typeof normalizeGmProfile === 'function') {
       gameState.gmProfile = normalizeGmProfile(gameState.gmProfile);
+    }
+    if (!gameState.gmShortTermPledge || typeof gameState.gmShortTermPledge !== 'object') {
+      gameState.gmShortTermPledge = null;
+    }
+    if (!gameState.gmCinemaFlags || typeof gameState.gmCinemaFlags !== 'object') {
+      gameState.gmCinemaFlags = {};
     }
     if (typeof gameState.secretaryContractSeason !== 'number') gameState.secretaryContractSeason = gameState.season || 1;
     if (!Array.isArray(gameState.inboxMessages)) gameState.inboxMessages = [];

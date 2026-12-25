@@ -7754,6 +7754,7 @@ function processSeasonEnd(isSkipped = false) {
   // シーズン終了時は移籍市場閉幕中のため未締結オファー・メガオファーを整理し、不要なオファータスクを残さない
   gameState.pendingMegaOffer = null;
 
+  let seasonPledgeEval = null;
   if (!gameState.isGameOver && typeof evaluateSeasonPledgeResult === 'function' && gameState.gmProfile && gameState.gmProfile.pressConference && gameState.gmProfile.pressConference.completed) {
     const evalSeasons = Array.isArray(gameState.gmProfile.pledgeEvaluatedSeasons) ? gameState.gmProfile.pledgeEvaluatedSeasons : [];
     const curFinSeason = Number(finishedSeasonNum || gameState.season || 1);
@@ -7779,6 +7780,7 @@ function processSeasonEnd(isSkipped = false) {
         relegated: Boolean(promoRelResult && promoRelResult.playerRelegated),
         boardConfidence: Number(playerClub.boardConfidence || 70)
       });
+      seasonPledgeEval = pledgeEval;
       if (pledgeEval.boardDelta !== 0 && typeof playerClub.boardConfidence === 'number') {
         playerClub.boardConfidence = clamp(Math.round(playerClub.boardConfidence + pledgeEval.boardDelta), 10, 100);
       }
@@ -7836,32 +7838,51 @@ function processSeasonEnd(isSkipped = false) {
     return;
   }
 
-  if (!isSkipped && !gameState.isGameOver && typeof showSecretaryModal === 'function') {
-    const secOff = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
-    const offDlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
-      ? SecretaryDialogue.getEventDialogue('offseason_guide', { rank: playerRank, divLabel: seasonDivLabel }, secOff)
-      : { pages: [`今シーズンの全日程が完了し、${seasonDivLabel} 第${playerRank}位となりました。オフ期間中に契約更新・ユース昇格・補強をお進めください。`] };
-    showSecretaryModal({
-      topic: 'オフシーズン案内',
-      title: `${formatSeasonSlash(gameState.season)} 終了・オフシーズン開始`,
-      speechPages: offDlg.pages,
-      actions: [
-        {
-          label: (typeof appSettings === 'undefined' || appSettings.pressConferenceEnabled !== false) ? 'シーズン総括会見へ進む' : '承知した',
-          className: 'btn btn-primary',
-          onClick: () => {
-            if (typeof renderAll === 'function') renderAll();
-            if (typeof maybeTriggerPressConference === 'function') {
-              maybeTriggerPressConference('season_end_review', {
-                achieved: playerRank <= (playerClub.targetRank || 4),
-                rank: playerRank,
-                divLabel: seasonDivLabel
-              });
+  const proceedSeasonEndGuide = () => {
+    if (typeof showSecretaryModal === 'function') {
+      const secOff = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
+      const offDlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
+        ? SecretaryDialogue.getEventDialogue('offseason_guide', { rank: playerRank, divLabel: seasonDivLabel }, secOff)
+        : { pages: [`今シーズンの全日程が完了し、${seasonDivLabel} 第${playerRank}位となりました。オフ期間中に契約更新・ユース昇格・補強をお進めください。`] };
+      showSecretaryModal({
+        topic: 'オフシーズン案内',
+        title: `${formatSeasonSlash(gameState.season)} 終了・オフシーズン開始`,
+        speechPages: offDlg.pages,
+        actions: [
+          {
+            label: (typeof appSettings === 'undefined' || appSettings.pressConferenceEnabled !== false) ? 'シーズン総括会見へ進む' : '承知した',
+            className: 'btn btn-primary',
+            onClick: () => {
+              if (typeof renderAll === 'function') renderAll();
+              if (typeof maybeTriggerPressConference === 'function') {
+                maybeTriggerPressConference('season_end_review', {
+                  achieved: playerRank <= (playerClub.targetRank || 4),
+                  rank: playerRank,
+                  divLabel: seasonDivLabel
+                });
+              }
             }
           }
-        }
-      ]
-    });
+        ]
+      });
+    }
+  };
+
+  if (!isSkipped && !gameState.isGameOver && typeof GmCinemaEvents !== 'undefined' && typeof GmCinemaEvents.openSeasonEpilogue === 'function') {
+    GmCinemaEvents.openSeasonEpilogue({
+      club: playerClub,
+      season: finishedSeasonNum || gameState.season || 1,
+      divCode: seasonDivLabel,
+      rank: playerRank,
+      promoted: Boolean(promoRelResult && promoRelResult.playerPromoted),
+      relegated: Boolean(promoRelResult && promoRelResult.playerRelegated),
+      pledgeEval: seasonPledgeEval
+    }, proceedSeasonEndGuide);
+    return;
+  }
+
+  if (!isSkipped && !gameState.isGameOver) {
+    proceedSeasonEndGuide();
   }
 }
 
@@ -11077,6 +11098,16 @@ function completeOutgoingTransferSigning(offerId) {
         maybeTriggerPressConference('marquee_signing', { player: target, fee: offer.offeredFee || 0 });
       }
     };
+    if (isMarqueeSign && typeof GmCinemaEvents !== 'undefined' && typeof GmCinemaEvents.openSigningCinema === 'function') {
+      GmCinemaEvents.openSigningCinema({
+        kind: 'player',
+        club: playerClub,
+        player: target,
+        fee: offer.offeredFee || 0,
+        dealType
+      }, runPressIfNeeded);
+      return;
+    }
     if (typeof showConsultationReplyModal === 'function') {
       const signDlgKey = dealType === 'loan'
         ? 'signing_agreed_loan'
@@ -27237,15 +27268,49 @@ function renderGmOnboardingModal(renderOpts = {}) {
     nextBtn.disabled = false;
   }
 
-  bodyEl.innerHTML = `
-    <div class="gm-prologue-top-spacer"></div>
-    <div class="gm-morning-stage">
-      <div class="gm-press-paper-preview">
-        <div class="gm-press-paper-meta mono">${esc(ctx.divCode)} · 2026/07/01</div>
-        <h3 class="gm-press-paper-headline">${esc(outcome.pressHeadline)}</h3>
-        <p class="gm-press-paper-lead">${esc(outcome.pressBody)}</p>
-        <div class="gm-morning-pledges mono">${esc(outcome.pledgeLabels.join('  /  '))}</div>
+  const paperHtml = (typeof GmCinemaEvents !== 'undefined' && typeof GmCinemaEvents.buildMorningNewspaperHtml === 'function')
+    ? GmCinemaEvents.buildMorningNewspaperHtml({
+        edition: '最終版',
+        divCode: ctx.divCode,
+        dateText: '2026.07.01',
+        kicker: '独占',
+        kickerTone: 'gold',
+        subKicker: `${ctx.clubName} 新GM就任`,
+        headline: outcome.pressHeadline,
+        byline: `${ctx.clubName}番・本紙特派員`,
+        lead: outcome.pressBody,
+        photoBg: 'assets/images/ui/title_bg.webp',
+        photoOverlayHtml: typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(st.club, 50) : '',
+        photoCaption: `就任会見に臨む ${ctx.gmName} 新GM`,
+        sideNotes: [
+          {
+            tag: '本紙解説',
+            source: 'フットボール部デスク',
+            body: `${bgDef ? bgDef.shortTitle : '新体制'}の手腕に大きな注目が集まる。掲げた方針「${outcome.pledgeLabels.join('・')}」の成否が今季を占う。`
+          },
+          {
+            tag: '現地の声',
+            source: 'スタジアム前・地元サポーター',
+            body: `初日の会見で方向性がはっきり見えた。まずは開幕へ向けた夏の補強に期待したい。`
+          }
+        ],
+        indexPages: ['2面 会見一問一答', '3面 今夏の補強予算', '5面 チーム戦力分析'],
+        earText: '2面 会見全文 / 3面 予算分析'
+      })
+    : `
+      <div class="gm-morning-stage">
+        <div class="gm-press-paper-preview">
+          <div class="gm-press-paper-meta mono">${esc(ctx.divCode)} · 2026/07/01</div>
+          <h3 class="gm-press-paper-headline">${esc(outcome.pressHeadline)}</h3>
+          <p class="gm-press-paper-lead">${esc(outcome.pressBody)}</p>
+          <div class="gm-morning-pledges mono">${esc(outcome.pledgeLabels.join('  /  '))}</div>
+        </div>
       </div>
+    `;
+
+  bodyEl.innerHTML = `
+    <div class="gm-morning-paper-wrap">
+      ${paperHtml}
     </div>
   `;
   bodyEl.scrollTop = 0;
@@ -31076,6 +31141,16 @@ async function hireNewManager(managerId) {
     }
   };
   const openMgrBriefing = () => {
+    if (typeof GmCinemaEvents !== 'undefined' && typeof GmCinemaEvents.openSigningCinema === 'function') {
+      GmCinemaEvents.openSigningCinema({
+        kind: 'manager',
+        club,
+        manager: newMgr,
+        oldManager: oldMgr || null,
+        tacticLabel
+      }, triggerManagerPressAfterHire);
+      return;
+    }
     if (typeof showSecretaryModal === 'function') {
       const wishPos = newMgrWish && Array.isArray(newMgrWish.positions) && newMgrWish.positions.length > 0
         ? newMgrWish.positions.join('・')
@@ -31943,11 +32018,19 @@ function openInitialStaffSetupModal(club, options = {}) {
 
       body.querySelectorAll('.staff-candidate-card').forEach(card => {
         card.addEventListener('click', (e) => {
-          state.selectedManagerIdx = parseInt(e.currentTarget.dataset.mgrIndex, 10);
-          renderModalContent();
+          const nextIdx = parseInt(e.currentTarget.dataset.mgrIndex, 10);
+          if (Number.isNaN(nextIdx) || nextIdx === state.selectedManagerIdx) return;
+          state.selectedManagerIdx = nextIdx;
+          body.querySelectorAll('.staff-candidate-card').forEach(el => {
+            const isSel = parseInt(el.dataset.mgrIndex, 10) === nextIdx;
+            el.classList.toggle('selected', isSel);
+            const titleNode = el.querySelector('.flat-row-title');
+            if (titleNode) titleNode.style.color = isSel ? 'var(--accent-green)' : '#ffffff';
+          });
         });
       });
     } else {
+      const prevScrollTop = body.scrollTop;
       if (titleEl) titleEl.textContent = 'コーチの選任';
       const catMeta = [
         { cat: 'attacking', role: 'オフェンスコーチ' },
@@ -31960,24 +32043,28 @@ function openInitialStaffSetupModal(club, options = {}) {
         const selIdx = state.selectedCoachIdx[cat] || 0;
         const cards = list.map((c, idx) => {
           const isSel = idx === selIdx;
+          const avatarHtml = typeof getCoachAvatarHtml === 'function' ? getCoachAvatarHtml(c, 'avatar-md', 42) : '';
           const cst = c.stats || { coaching: 70, youthDev: 70, analysis: 70 };
           const rC = getStaffStatRank(cst.coaching);
           const rY = getStaffStatRank(cst.youthDev);
           const rA = getStaffStatRank(cst.analysis);
           return `
-            <div class="initial-coach-choice ${isSel ? 'selected' : ''}" data-coach-cat="${cat}" data-coach-idx="${idx}" style="cursor:pointer;">
-              <div class="flat-row-header">
-                <div class="flat-row-title-wrap">
-                  <strong class="flat-row-title" style="font-size:13px; color:${isSel ? 'var(--accent-green)' : '#fff'};">${c.name}</strong>
-                  <span class="staff-specialty-tag">${c.specialty}</span>
+            <div class="initial-coach-choice ${isSel ? 'selected' : ''}" data-coach-cat="${cat}" data-coach-idx="${idx}" style="cursor:pointer; display:flex; align-items:center; gap:12px;">
+              <div class="staff-avatar-wrap" style="flex-shrink: 0;">${avatarHtml}</div>
+              <div style="flex: 1; min-width: 0;">
+                <div class="flat-row-header">
+                  <div class="flat-row-title-wrap">
+                    <strong class="flat-row-title" style="font-size:13px; color:${isSel ? 'var(--accent-green)' : '#fff'};">${c.name}</strong>
+                    <span class="staff-specialty-tag">${c.specialty}</span>
+                  </div>
+                  <span class="mono font-bold flat-row-wage" style="font-size:11.5px;">${getCurrencySymbol()}${c.weeklyWage}k/週</span>
                 </div>
-                <span class="mono font-bold flat-row-wage" style="font-size:11.5px;">${getCurrencySymbol()}${c.weeklyWage}k/週</span>
-              </div>
-              <div class="flat-row-meta mono" style="font-size:10.5px;">${c.nationality}　${c.age}歳</div>
-              <div class="staff-stats-chips" style="margin-top:4px;">
-                <span class="staff-stat-chip stat-rank-${rC}">指導 <strong>${rC}</strong></span>
-                <span class="staff-stat-chip stat-rank-${rY}">育成 <strong>${rY}</strong></span>
-                <span class="staff-stat-chip stat-rank-${rA}">分析 <strong>${rA}</strong></span>
+                <div class="flat-row-meta mono" style="font-size:10.5px;">${c.nationality}　${c.age}歳</div>
+                <div class="staff-stats-chips" style="margin-top:4px;">
+                  <span class="staff-stat-chip stat-rank-${rC}">指導 <strong>${rC}</strong></span>
+                  <span class="staff-stat-chip stat-rank-${rY}">育成 <strong>${rY}</strong></span>
+                  <span class="staff-stat-chip stat-rank-${rA}">分析 <strong>${rA}</strong></span>
+                </div>
               </div>
             </div>
           `;
@@ -31997,11 +32084,14 @@ function openInitialStaffSetupModal(club, options = {}) {
         ${sectionsHtml}
       `;
       if (confirmBtn) confirmBtn.textContent = '指導体制を確定する';
+      if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(body);
+      body.scrollTop = prevScrollTop;
 
       const backBtn = document.getElementById('btn-back-to-mgr-step');
       if (backBtn) {
         backBtn.addEventListener('click', () => {
           state.step = 1;
+          body.scrollTop = 0;
           renderModalContent();
         });
       }
@@ -32009,8 +32099,14 @@ function openInitialStaffSetupModal(club, options = {}) {
         el.addEventListener('click', (e) => {
           const cat = e.currentTarget.dataset.coachCat;
           const idx = parseInt(e.currentTarget.dataset.coachIdx, 10);
+          if (!cat || Number.isNaN(idx) || state.selectedCoachIdx[cat] === idx) return;
           state.selectedCoachIdx[cat] = idx;
-          renderModalContent();
+          body.querySelectorAll(`.initial-coach-choice[data-coach-cat="${cat}"]`).forEach(row => {
+            const isSel = parseInt(row.dataset.coachIdx, 10) === idx;
+            row.classList.toggle('selected', isSel);
+            const titleNode = row.querySelector('.flat-row-title');
+            if (titleNode) titleNode.style.color = isSel ? 'var(--accent-green)' : '#fff';
+          });
         });
       });
     }
@@ -50314,6 +50410,15 @@ function maybeTriggerPostMatchPressConference(matchData) {
   const isOfficialMatch = !matchData.isPreseason && !compType.toLowerCase().includes('preseason');
   if (!isOfficialMatch) return false;
 
+  if (typeof GmCinemaEvents !== 'undefined') {
+    if (typeof GmCinemaEvents.recordMatchForShortTermPledge === 'function') {
+      if (GmCinemaEvents.recordMatchForShortTermPledge(matchData)) return true;
+    }
+    if (typeof GmCinemaEvents.maybeTriggerBoardCrisisSummit === 'function') {
+      if (GmCinemaEvents.maybeTriggerBoardCrisisSummit(playerClub)) return true;
+    }
+  }
+
   const pcs = ensurePressConferenceState();
   const isHome = Boolean((matchData.homeClub && matchData.homeClub.id === playerClub.id) || matchData.isPlayerHome || matchData.playerSide === 'home');
   const homeVal = matchData.homeScore != null ? Number(matchData.homeScore) : (matchData.homeGoals != null ? Number(matchData.homeGoals) : 0);
@@ -50560,8 +50665,12 @@ function enqueueAwardPressConference({ category = '受賞会見', title = '', pl
 }
 
 function openPressConferenceModal(scenario) {
+  if (!scenario) return;
+  if (typeof GmCinemaEvents !== 'undefined' && typeof GmCinemaEvents.openPress3D === 'function' && Array.isArray(scenario.choices) && scenario.choices.length > 0) {
+    if (GmCinemaEvents.openPress3D(scenario)) return;
+  }
   const modal = document.getElementById('press-conference-modal');
-  if (!modal || !scenario) return;
+  if (!modal) return;
 
   const catEl = document.getElementById('press-conf-category');
   const dateEl = document.getElementById('press-conf-date');
@@ -51361,7 +51470,13 @@ function acceptGmJobOffer(targetClubId) {
   if (typeof switchTab === 'function') switchTab('office');
   if (typeof renderAll === 'function') renderAll();
   if (typeof saveGameToStorage === 'function') saveGameToStorage(true);
-  if (typeof showToast === 'function') {
+  if (typeof GmCinemaEvents !== 'undefined' && typeof GmCinemaEvents.openTransferAppointmentCinema === 'function') {
+    GmCinemaEvents.openTransferAppointmentCinema({
+      nextClub,
+      prevClubName: prevClub ? prevClub.name : '前クラブ',
+      divCode: nextDivLabel
+    });
+  } else if (typeof showToast === 'function') {
     showToast(`${nextClub.name} のGMに就任しました。`, 'success');
   }
   return true;
