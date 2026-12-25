@@ -44054,12 +44054,21 @@ body:not(.main-menu-active) .tab-view {
   -webkit-backdrop-filter: blur(8px);
   border: none;
   border-radius: 6px;
-  max-width: calc(100vw - 118px);
+  max-width: calc(100vw - 134px);
   min-height: 26px;
   display: flex;
   align-items: center;
   box-sizing: border-box;
   pointer-events: none;
+}
+/* 試合終了後「試合結果サマリーへ ▶」表示時は幅が広いため会場名バーの上限幅を自動で詰める */
+#match-event-modal:has(#match-phase-pitch:not(.hidden)):has(#btn-match-to-summary-footer:not(.hidden)) .match-modal-header {
+  max-width: calc(100vw - 196px);
+}
+@media (max-width: 560px) {
+  #match-event-modal:has(#match-phase-pitch:not(.hidden)):has(#btn-match-to-summary-footer:not(.hidden)) .match-modal-attendance {
+    display: none;
+  }
 }
 #match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-modal-header-left {
   flex-wrap: nowrap;

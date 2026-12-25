@@ -41,6 +41,7 @@ const AUDIO_MANIFEST = {
     channel: 'se',
     gain: 1.05,
     trimStartSec: 0.14,
+    maxDurationMs: 2800,
     cooldownMs: 400
   },
   sfx_crowd_groan: {
@@ -664,13 +665,22 @@ const SoundEngine = (() => {
         ? state.bgmDuckGainNode
         : (def.channel === 'ambience' ? state.bgmChannelGainNode : state.seChannelGainNode);
       let filterNode = null;
+      let voiceCutNode = null;
       if (key === 'amb_stadium' && typeof ctx.createBiquadFilter === 'function') {
+        // 近距離の個人の話し声・叫び声帯域（1.4k〜3.6kHz）を深く削り、遠景の大観衆のうねりへ均す
+        voiceCutNode = ctx.createBiquadFilter();
+        voiceCutNode.type = 'peaking';
+        voiceCutNode.frequency.setValueAtTime(2200, now);
+        voiceCutNode.Q.setValueAtTime(0.65, now);
+        voiceCutNode.gain.setValueAtTime(-15, now);
+
         filterNode = ctx.createBiquadFilter();
         filterNode.type = 'lowpass';
-        // 普段は落ち着いた遠景ざわめき、シュート前に大きく開いて迫力を出す
-        filterNode.frequency.setValueAtTime(1600, now);
+        // 普段は落ち着いた遠景ざわめき、シュート前に適度に開いて迫力を出す
+        filterNode.frequency.setValueAtTime(1150, now);
         filterNode.Q.setValueAtTime(0.55, now);
-        source.connect(filterNode);
+        source.connect(voiceCutNode);
+        voiceCutNode.connect(filterNode);
         filterNode.connect(gainNode);
       } else {
         source.connect(gainNode);
@@ -683,7 +693,8 @@ const SoundEngine = (() => {
         baseGain,
         source,
         gainNode,
-        filterNode
+        filterNode,
+        voiceCutNode
       };
       source.onended = () => {
         if (state.activeLoopNode === nodeEntry) {
@@ -692,6 +703,7 @@ const SoundEngine = (() => {
         const idx = state.fadingOutLoopNodes.indexOf(nodeEntry);
         if (idx >= 0) state.fadingOutLoopNodes.splice(idx, 1);
         try { source.disconnect(); } catch (e) {}
+        if (voiceCutNode) { try { voiceCutNode.disconnect(); } catch (e) {} }
         if (filterNode) { try { filterNode.disconnect(); } catch (e) {} }
         try { gainNode.disconnect(); } catch (e) {}
       };
@@ -977,24 +989,24 @@ const SoundEngine = (() => {
       };
     };
 
-    // 1. 再生中の amb_stadium（シュートチャンスで膨らんでいた音）をそのままさらに大きく・明るく・張りを持たせて炸裂
+    // 1. 再生中の amb_stadium（シュートチャンスで膨らんでいた音）を人声帯域を抑えたまま大きく膨らませる
     state.goalRoarHoldUntil = Date.now() + 4600;
     const loopEntry = state.activeLoopNode;
     if (loopEntry && loopEntry.key === 'amb_stadium' && loopEntry.gainNode) {
-      const boostGain = clampNum(loopEntry.baseGain * 4.4, 0.2, 1.8);
+      const boostGain = clampNum(loopEntry.baseGain * 4.2, 0.2, 1.7);
       try {
         loopEntry.gainNode.gain.setTargetAtTime(boostGain, startTime, 0.06);
         if (loopEntry.filterNode && loopEntry.filterNode.frequency) {
-          loopEntry.filterNode.frequency.setTargetAtTime(9200, startTime, 0.08);
+          loopEntry.filterNode.frequency.setTargetAtTime(3000, startTime, 0.08);
         }
         if (loopEntry.source && loopEntry.source.playbackRate) {
-          loopEntry.source.playbackRate.setTargetAtTime(1.10, startTime, 0.08);
+          loopEntry.source.playbackRate.setTargetAtTime(1.06, startTime, 0.08);
         }
         // 約4.6秒後に通常状態へ自然減衰
         const settleAt = startTime + 4.6;
         loopEntry.gainNode.gain.setTargetAtTime(loopEntry.baseGain, settleAt, 0.85);
         if (loopEntry.filterNode && loopEntry.filterNode.frequency) {
-          loopEntry.filterNode.frequency.setTargetAtTime(1600, settleAt, 0.85);
+          loopEntry.filterNode.frequency.setTargetAtTime(1150, settleAt, 0.85);
         }
         if (loopEntry.source && loopEntry.source.playbackRate) {
           loopEntry.source.playbackRate.setTargetAtTime(1.0, settleAt, 0.85);
@@ -1002,13 +1014,15 @@ const SoundEngine = (() => {
       } catch (e) {}
     }
 
-    // 2. 実録音 amb_stadium.wav をオフセット差で厚く重ねて、ゴール瞬間から約5.0秒の大歓声を鳴らす
+    // 2. 実録音 amb_stadium.wav をオフセット・ピッチ違いで4重に重ね、人声帯域を削って個人の声を完全に大観衆の渦へ溶け込ませる
     const ambBuf = state.decodedBuffers.amb_stadium;
     if (ambBuf) {
       const dur = Math.max(1.0, ambBuf.duration || 10.0);
       const layers = [
-        { offset: (dur * 0.18) % dur, rate: 1.09, gainMul: 1.18, pan: -0.18, delay: 0.0 },
-        { offset: (dur * 0.57) % dur, rate: 1.12, gainMul: 0.92, pan: 0.18, delay: 0.03 }
+        { offset: (dur * 0.14) % dur, rate: 0.94, gainMul: 0.62, pan: -0.28, delay: 0.0 },
+        { offset: (dur * 0.41) % dur, rate: 1.03, gainMul: 0.58, pan: 0.24, delay: 0.02 },
+        { offset: (dur * 0.68) % dur, rate: 1.11, gainMul: 0.50, pan: -0.10, delay: 0.05 },
+        { offset: (dur * 0.86) % dur, rate: 0.88, gainMul: 0.54, pan: 0.12, delay: 0.04 }
       ];
       layers.forEach((ly) => {
         const src = ctx.createBufferSource();
@@ -1019,16 +1033,24 @@ const SoundEngine = (() => {
         const g = ctx.createGain();
         const t0 = startTime + ly.delay;
         g.gain.setValueAtTime(0.001, t0);
-        g.gain.linearRampToValueAtTime(clampNum(nodeGain * ly.gainMul, 0.01, 1.8), t0 + 0.08);
-        g.gain.setValueAtTime(clampNum(nodeGain * ly.gainMul * 0.94, 0.01, 1.8), t0 + 2.2);
-        g.gain.exponentialRampToValueAtTime(0.0008, t0 + 5.1);
+        g.gain.linearRampToValueAtTime(clampNum(nodeGain * ly.gainMul, 0.01, 1.5), t0 + 0.09);
+        g.gain.setValueAtTime(clampNum(nodeGain * ly.gainMul * 0.92, 0.01, 1.5), t0 + 2.2);
+        g.gain.exponentialRampToValueAtTime(0.0008, t0 + 5.0);
 
         if (typeof ctx.createBiquadFilter === 'function') {
+          const vCut = ctx.createBiquadFilter();
+          vCut.type = 'peaking';
+          vCut.frequency.setValueAtTime(2200, t0);
+          vCut.Q.setValueAtTime(0.65, t0);
+          vCut.gain.setValueAtTime(-14, t0);
+
           const lp = ctx.createBiquadFilter();
           lp.type = 'lowpass';
-          lp.frequency.setValueAtTime(8600, t0);
-          lp.Q.setValueAtTime(0.7, t0);
-          src.connect(lp);
+          lp.frequency.setValueAtTime(2900, t0);
+          lp.Q.setValueAtTime(0.65, t0);
+
+          src.connect(vCut);
+          vCut.connect(lp);
           if (typeof ctx.createStereoPanner === 'function') {
             const pan = ctx.createStereoPanner();
             pan.pan.setValueAtTime(ly.pan, t0);
@@ -1043,19 +1065,23 @@ const SoundEngine = (() => {
         g.connect(state.seChannelGainNode);
         attachAndTrack(src, g);
         src.start(t0, ly.offset);
-        src.stop(t0 + 5.2);
+        src.stop(t0 + 5.15);
       });
     } else if (buf) {
-      // amb_stadium 未デコード時のみ sfx_goal_cheer.mp3 を素直に再生
+      // amb_stadium 未デコード時は sfx_goal_cheer.mp3 の純歓声部分（2.8秒まで）を再生し後半の話し声をカット
       const mainSrc = ctx.createBufferSource();
       mainSrc.buffer = buf;
       const mainGain = ctx.createGain();
+      const limitSec = Math.min(2.8, Math.max(0.5, buf.duration - offsetSec));
       mainGain.gain.setValueAtTime(0.001, startTime);
-      mainGain.gain.linearRampToValueAtTime(nodeGain * 1.1, startTime + 0.02);
+      mainGain.gain.linearRampToValueAtTime(nodeGain * 1.0, startTime + 0.04);
+      mainGain.gain.setValueAtTime(nodeGain * 0.92, startTime + Math.max(0.2, limitSec - 0.65));
+      mainGain.gain.exponentialRampToValueAtTime(0.0008, startTime + limitSec);
       mainSrc.connect(mainGain);
       mainGain.connect(state.seChannelGainNode);
       attachAndTrack(mainSrc, mainGain);
       mainSrc.start(startTime, offsetSec);
+      mainSrc.stop(startTime + limitSec + 0.04);
     }
 
     // 3. 実録音拍手（デコード済みの場合のみ余韻として重ねる）
@@ -1100,6 +1126,68 @@ const SoundEngine = (() => {
         playGoalCheerRoarLayers(ctx, buf, offsetSec, startTime, nodeGain);
         // ゴール時は環境音（amb_stadium）をダッキングせずそのまま大きく炸裂させる
         state.lastSfxBackend = 'webaudio_goal';
+        return true;
+      }
+
+      if (key === 'sfx_crowd_groan' || key === 'sfx_crowd_boo') {
+        // 少人数の生々しい人声を避け、スタジアム大観衆の低中域うねり（オォォ…／ブーイング）として合成・重層化
+        const ambBuf = state.decodedBuffers.amb_stadium;
+        const isBoo = key === 'sfx_crowd_boo';
+        const durSec = isBoo ? 1.85 : 1.70;
+        const srcBuf = ambBuf || buf;
+        const baseDur = Math.max(1.0, srcBuf.duration || 3.0);
+        const layerDefs = isBoo
+          ? [
+              { offset: (baseDur * 0.22) % baseDur, rate0: 0.78, rate1: 0.74, gainMul: 0.52, pan: -0.22 },
+              { offset: (baseDur * 0.61) % baseDur, rate0: 0.85, rate1: 0.80, gainMul: 0.48, pan: 0.22 }
+            ]
+          : [
+              { offset: (baseDur * 0.16) % baseDur, rate0: 0.96, rate1: 0.76, gainMul: 0.56, pan: -0.24 },
+              { offset: (baseDur * 0.53) % baseDur, rate0: 0.88, rate1: 0.70, gainMul: 0.50, pan: 0.24 },
+              { offset: (baseDur * 0.79) % baseDur, rate0: 1.02, rate1: 0.82, gainMul: 0.40, pan: 0.0 }
+            ];
+        layerDefs.forEach((ly) => {
+          const src = ctx.createBufferSource();
+          src.buffer = srcBuf;
+          src.loop = Boolean(ambBuf);
+          if (src.playbackRate) {
+            src.playbackRate.setValueAtTime(ly.rate0, startTime);
+            src.playbackRate.exponentialRampToValueAtTime(ly.rate1, startTime + durSec * 0.85);
+          }
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.001, startTime);
+          g.gain.linearRampToValueAtTime(clampNum(nodeGain * ly.gainMul, 0.01, 1.2), startTime + 0.14);
+          g.gain.setValueAtTime(clampNum(nodeGain * ly.gainMul * 0.85, 0.01, 1.2), startTime + durSec * 0.45);
+          g.gain.exponentialRampToValueAtTime(0.0008, startTime + durSec);
+
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(isBoo ? 920 : 1050, startTime);
+          lp.frequency.exponentialRampToValueAtTime(isBoo ? 640 : 540, startTime + durSec);
+          lp.Q.setValueAtTime(0.7, startTime);
+
+          src.connect(lp);
+          if (typeof ctx.createStereoPanner === 'function') {
+            const pan = ctx.createStereoPanner();
+            pan.pan.setValueAtTime(ly.pan, startTime);
+            lp.connect(pan);
+            pan.connect(g);
+          } else {
+            lp.connect(g);
+          }
+          g.connect(state.seChannelGainNode);
+          const entry = { source: src, gainNode: g };
+          state.activeBufferNodes.add(entry);
+          src.onended = () => {
+            state.activeBufferNodes.delete(entry);
+            try { src.disconnect(); } catch (e) {}
+            try { lp.disconnect(); } catch (e) {}
+            try { g.disconnect(); } catch (e) {}
+          };
+          src.start(startTime, ly.offset);
+          src.stop(startTime + durSec + 0.04);
+        });
+        state.lastSfxBackend = 'webaudio_crowd';
         return true;
       }
 
@@ -1476,7 +1564,7 @@ const SoundEngine = (() => {
       const targetGain = clampNum(entry.baseGain * (1.0 + lv * 2.25), 0.05, 1.45);
       entry.gainNode.gain.setTargetAtTime(targetGain, now, tc);
       if (entry.filterNode && entry.filterNode.frequency) {
-        const targetFreq = 1600 + lv * 5200; // 1600Hz -> 6800Hz
+        const targetFreq = 1150 + lv * 1450; // 1150Hz -> 2600Hz（人声帯域を抑えつつ迫力アップ）
         entry.filterNode.frequency.setTargetAtTime(targetFreq, now, tc);
       }
       if (entry.source && entry.source.playbackRate) {
@@ -1496,11 +1584,48 @@ const SoundEngine = (() => {
     return false;
   }
 
+  /**
+   * ゴールポスト／クロスバー直撃の金属反響音（Web Audio合成）
+   */
+  function playPostHitSound(volumeScale = 1.0) {
+    if (!state.unlocked || !state.settings.soundEnabled || state.effectiveSeFactor <= 0) return false;
+    try {
+      const ctx = ensureAudioContext();
+      if (!ctx) return false;
+      if (needsContextResume(ctx)) ctx.resume().catch(() => {});
+      const now = ctx.currentTime;
+      const baseVol = clampNum(0.32 * state.effectiveSeFactor * (Number(volumeScale) || 1.0), 0.02, 0.48);
+
+      // 金属パイプの基音＋高次倍音（カンッという硬質な共鳴）
+      const freqs = [680, 1340, 2190];
+      const gains = [1.0, 0.52, 0.24];
+      const decays = [0.28, 0.19, 0.11];
+      for (let i = 0; i < freqs.length; i++) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = i === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freqs[i], now);
+        osc.frequency.exponentialRampToValueAtTime(freqs[i] * 0.94, now + decays[i]);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(baseVol * gains[i], now + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + decays[i]);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + decays[i] + 0.02);
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   return {
     init,
     unlock,
     setScene,
     playSfx,
+    playPostHitSound,
     playCameraShutter,
     setCrowdExcitement,
     playCrowdAnticipationSwell,

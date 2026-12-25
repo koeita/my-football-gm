@@ -115,7 +115,14 @@
         saveAnimTicks: 0,
         saveAnimAct: null,
         throwAnimTicks: 0,
+        actAnimTicks: 0,
+        actAnimName: null,
+        faceX: null,
+        faceY: null,
         cutInTicks: 0,
+        breakawayTicks: 0,
+        oneTouchReadyTicks: 0,
+        feintCooldown: 0,
         stamina: 1.0
       };
     });
@@ -150,7 +157,14 @@
       p.saveAnimTicks = 0;
       p.saveAnimAct = null;
       p.throwAnimTicks = 0;
+      p.actAnimTicks = 0;
+      p.actAnimName = null;
+      p.faceX = null;
+      p.faceY = null;
       p.cutInTicks = 0;
+      p.breakawayTicks = 0;
+      p.oneTouchReadyTicks = 0;
+      p.feintCooldown = 0;
     }
     if (kicker) {
       kicker.x = kickSide === 'home' ? (cx - 0.8) : (cx + 0.8);
@@ -224,8 +238,8 @@
     let lastPossSide = 'home';
 
     const stats = {
-      home: { goals: 0, shots: 0, onTarget: 0, passes: 0, passCompleted: 0, clearances: 0, possTicks: 0, crosses: 0, throughPasses: 0, oneTwos: 0, longShots: 0, headers: 0, freeKicks: 0, penalties: 0 },
-      away: { goals: 0, shots: 0, onTarget: 0, passes: 0, passCompleted: 0, clearances: 0, possTicks: 0, crosses: 0, throughPasses: 0, oneTwos: 0, longShots: 0, headers: 0, freeKicks: 0, penalties: 0 }
+      home: { goals: 0, shots: 0, onTarget: 0, passes: 0, passCompleted: 0, clearances: 0, possTicks: 0, crosses: 0, cutbacks: 0, throughPasses: 0, oneTwos: 0, longShots: 0, headers: 0, volleys: 0, chips: 0, rebounds: 0, posts: 0, blocks: 0, freeKicks: 0, penalties: 0 },
+      away: { goals: 0, shots: 0, onTarget: 0, passes: 0, passCompleted: 0, clearances: 0, possTicks: 0, crosses: 0, cutbacks: 0, throughPasses: 0, oneTwos: 0, longShots: 0, headers: 0, volleys: 0, chips: 0, rebounds: 0, posts: 0, blocks: 0, freeKicks: 0, penalties: 0 }
     };
     const events = [];
     const frames = recordFrames ? [] : null;
@@ -317,6 +331,8 @@
       ball.lastShotKind = null;
       p.kickCooldown = 0.7;
       p.throwAnimTicks = 2;
+      p.faceX = Math.cos(angle);
+      p.faceY = Math.sin(angle);
       p.act = 'throw';
     }
 
@@ -338,9 +354,32 @@
       ball.isShot = isShotKind;
       ball.lastKind = kind;
       ball.lastShotKind = isShotKind ? (shotMeta || 'open') : null;
+      ball.lastShotActorId = isShotKind ? p.id : null;
       ball.gkChecked = false;
       p.kickCooldown = 0.7;
-      p.act = 'kick';
+      p.faceX = Math.cos(angle);
+      p.faceY = Math.sin(angle);
+      if (shotMeta === 'header') {
+        p.act = 'header';
+        p.actAnimName = 'header';
+        p.actAnimTicks = 3;
+      } else if (shotMeta === 'volley') {
+        p.act = 'volley';
+        p.actAnimName = 'volley';
+        p.actAnimTicks = 3;
+      } else if (shotMeta === 'chip') {
+        p.act = 'chip';
+        p.actAnimName = 'chip';
+        p.actAnimTicks = 3;
+      } else if (isShotKind) {
+        p.act = 'kick';
+        p.actAnimName = 'kick';
+        p.actAnimTicks = 2;
+      } else {
+        p.act = 'kick';
+        p.actAnimName = 'kick';
+        p.actAnimTicks = 2;
+      }
     }
 
     function decideHolderAction(p, minute, timeSec) {
@@ -375,10 +414,55 @@
           const leadX = clamp(passer.x + dir * 4.5 + passer.vx * 0.35, 4, PITCH_W - 4);
           const leadY = clamp(passer.y + passer.vy * 0.25, 5, PITCH_H - 5);
           const pd = dist2(p.x, p.y, leadX, leadY);
-          kickBallTo(p, leadX, leadY, clamp(12.0 + pd * 0.48, 12.5, 22.0), 0.15, 'pass');
+          kickBallTo(p, leadX, leadY, clamp(12.5 + pd * 0.48, 13.0, 22.5), 0.12, 'one_two_return');
           stats[p.side].passes += 1;
           stats[p.side].oneTwos += 1;
           return;
+        }
+      }
+
+      // 0.5. カットバック／ワンツーリターン受取直後のワンタッチ・ダイレクトシュート
+      if (!p.isGk && p.oneTouchReadyTicks > 0 && distGoal <= 21.5 && Math.abs(p.y - oppGoalY) <= 17.5) {
+        p.oneTouchReadyTicks = 0;
+        if (rng() < 0.62) {
+          const targetY = pickShotTargetY(0.52);
+          const otSpeed = 24.8 + (p.ovr - 60) * 0.14 + rng() * 4.2;
+          const otLoft = 0.55 + rng() * 1.15;
+          kickBallTo(p, oppGoalX, targetY, otSpeed, otLoft, 'shot', 'one_touch');
+          stats[p.side].shots += 1;
+          events.push({ type: 'shot', side: p.side, shotKind: 'one_touch', minute, t: timeSec, actorId: p.id, actorName: p.name, x: p.x, y: p.y });
+          return;
+        }
+      }
+
+      // 0.7. 裏抜けスルーパスからの1対1（流し込み or GK頭上を越すチップシュート）
+      if (!p.isGk && p.breakawayTicks > 0 && distGoal <= 19.5 && distGoal >= 6.5 && Math.abs(p.y - oppGoalY) <= 14.0) {
+        const hasOpenBreak = frontOppD >= 3.8;
+        if (hasOpenBreak && (distGoal <= 13.0 || rng() < 0.14)) {
+          p.breakawayTicks = 0;
+          const oppGk = (isHome ? awayPlayers : homePlayers).find(o => o.isGk);
+          const gkOutDist = oppGk ? Math.abs(oppGoalX - oppGk.x) : 3.5;
+          const useChip = (distGoal >= 11.0 && distGoal <= 18.5) && (gkOutDist > 5.0 ? rng() < 0.28 : rng() < 0.16);
+          if (useChip) {
+            const targetY = pickShotTargetY(0.50);
+            const chipSpeed = clamp(15.5 + distGoal * 0.32, 17.5, 22.5);
+            const chipLoft = clamp(3.0 + distGoal * 0.11, 3.8, 5.2);
+            kickBallTo(p, oppGoalX, targetY, chipSpeed, chipLoft, 'shot', 'chip');
+            stats[p.side].shots += 1;
+            stats[p.side].chips += 1;
+            events.push({ type: 'shot', side: p.side, shotKind: 'chip', minute, t: timeSec, actorId: p.id, actorName: p.name, x: p.x, y: p.y });
+            return;
+          } else {
+            const aimTop = oppGk ? (oppGk.y >= oppGoalY) : (rng() < 0.5);
+            const targetY = rng() < 0.56
+              ? (aimTop ? (GOAL_Y_MIN + 0.55 + rng() * 1.45) : (GOAL_Y_MAX - 0.55 - rng() * 1.45))
+              : pickShotTargetY(0.0);
+            const brSpeed = 25.5 + (p.ovr - 60) * 0.14 + rng() * 4.0;
+            kickBallTo(p, oppGoalX, targetY, brSpeed, 0.35 + rng() * 0.75, 'shot', 'breakaway');
+            stats[p.side].shots += 1;
+            events.push({ type: 'shot', side: p.side, shotKind: 'breakaway', minute, t: timeSec, actorId: p.id, actorName: p.name, x: p.x, y: p.y });
+            return;
+          }
         }
       }
 
@@ -390,31 +474,31 @@
         const angleFactor = inGoalArea
           ? 1.0
           : (isCutInShot ? (1.0 - Math.min(0.28, Math.abs(p.y - oppGoalY) / 36)) : (1.0 - Math.min(0.55, Math.abs(p.y - oppGoalY) / 26)));
-        const hasShootingLane = frontOppD >= 2.6;
+        const hasShootingLane = frontOppD >= 2.8;
         const pressureFactor = inGoalArea
           ? 1.0
-          : (hasShootingLane ? 1.32 : (nearestOppD < 2.0 ? 0.42 : 0.78));
+          : (hasShootingLane ? 1.25 : (nearestOppD < 2.0 ? 0.38 : 0.72));
         let shootProb = 0;
         let shotKind = 'box';
         if (inGoalArea) {
-          shootProb = 0.18;
+          shootProb = 0.048;
           shotKind = 'close';
         } else if (isCutInShot) {
           // サイドから斜めに切れ込んだ直後のカットイン・コントロールシュート
-          shootProb = (hasShootingLane ? 0.095 : 0.032) * angleFactor;
+          shootProb = (hasShootingLane ? 0.046 : 0.012) * angleFactor;
           shotKind = 'cutin';
         } else if (inBox) {
-          const distBoost = clamp(1.20 - (distGoal - 8) / 16, 0.45, 1.20);
-          shootProb = Math.min(0.058, 0.018 * distBoost * angleFactor * pressureFactor);
+          const distBoost = clamp(1.15 - (distGoal - 8) / 16, 0.45, 1.15);
+          shootProb = Math.min(0.030, 0.010 * distBoost * angleFactor * pressureFactor);
           shotKind = 'box';
         } else if (Math.abs(p.y - oppGoalY) < 17.0) {
           // エリア外バイタル〜29mのミドルシュート（コースが空いているとき積極的に狙う）
           const distFalloff = clamp(1.0 - (distGoal - 17.5) / 13.0, 0.25, 1.0);
-          shootProb = (hasShootingLane ? 0.015 : 0.003) * distFalloff * angleFactor * tac.longShot;
+          shootProb = (hasShootingLane ? 0.009 : 0.002) * distFalloff * angleFactor * tac.longShot;
           shotKind = 'long';
         }
         if (rng() < shootProb) {
-          const onTargetRate = shotKind === 'close' ? 0.56 : (shotKind === 'cutin' ? 0.48 : (shotKind === 'box' ? 0.46 : 0.36));
+          const onTargetRate = shotKind === 'close' ? 0.50 : (shotKind === 'cutin' ? 0.46 : (shotKind === 'box' ? 0.46 : 0.38));
           let targetY;
           if (shotKind === 'cutin' && rng() < onTargetRate) {
             // カットインはファーサイド（逆サイドポスト際）を狙う巻きシュート
@@ -422,9 +506,9 @@
           } else {
             targetY = pickShotTargetY(onTargetRate);
           }
-          const baseV = shotKind === 'long' ? 27.5 : (shotKind === 'cutin' ? 26.2 : (shotKind === 'box' ? 25.0 : 25.5));
+          const baseV = shotKind === 'long' ? 28.0 : (shotKind === 'cutin' ? 26.5 : (shotKind === 'box' ? 25.5 : 25.8));
           const shotSpeed = baseV + (p.ovr - 60) * 0.14 + rng() * 4.5;
-          const loftZ = shotKind === 'long' ? (1.4 + rng() * 1.5) : ((shotKind === 'close' ? 0.65 : 1.0) + rng() * 1.4);
+          const loftZ = shotKind === 'long' ? (1.3 + rng() * 1.35) : ((shotKind === 'close' ? 0.55 : 0.9) + rng() * 1.2);
           kickBallTo(p, oppGoalX, targetY, shotSpeed, loftZ, 'shot', shotKind);
           p.cutInTicks = 0;
           stats[p.side].shots += 1;
@@ -444,22 +528,22 @@
           const mAbsY = Math.abs(m.y - oppGoalY);
           if (mOppX < 14.5 && mAbsY < 13.5) {
             boxTargets.push(m);
-          } else if (mOppX >= 11 && mOppX <= 22 && mAbsY < 14.5) {
+          } else if (mOppX >= 9.5 && mOppX <= 22 && mAbsY < 15.0) {
             cutbackTargets.push(m);
           }
         }
-        const crossChance = (oppDistX < 13 ? 0.28 : 0.11) * tac.wingDrive;
+        const crossChance = (oppDistX < 13 ? 0.26 : 0.10) * tac.wingDrive;
         if ((boxTargets.length > 0 || cutbackTargets.length > 0) && rng() < crossChance) {
-          // マイナス折り返し（カットバック）か浮き球クロスかを選択
-          const useCutback = cutbackTargets.length > 0 && (boxTargets.length === 0 || (oppDistX < 12 && rng() < 0.48));
+          // グラウンダーのマイナス折り返し（カットバック）比率を高め、浮き球クロス一辺倒を防ぐ
+          const useCutback = cutbackTargets.length > 0 && (boxTargets.length === 0 || (oppDistX < 16 ? rng() < 0.60 : rng() < 0.42));
           if (useCutback) {
             const tm = cutbackTargets[Math.floor(rng() * cutbackTargets.length)];
-            const tx = clamp(tm.x + tm.vx * 0.25, 6, PITCH_W - 6);
-            const ty = clamp(tm.y + tm.vy * 0.25, 8, PITCH_H - 8);
+            const tx = clamp(tm.x + tm.vx * 0.22, 6, PITCH_W - 6);
+            const ty = clamp(tm.y + tm.vy * 0.22, 8, PITCH_H - 8);
             const pd = dist2(p.x, p.y, tx, ty);
-            kickBallTo(p, tx, ty, clamp(12.5 + pd * 0.44, 13.5, 22.0), 0.15, 'pass');
+            kickBallTo(p, tx, ty, clamp(13.8 + pd * 0.44, 15.0, 23.0), 0.10, 'cutback');
             stats[p.side].passes += 1;
-            stats[p.side].crosses += 1;
+            stats[p.side].cutbacks += 1;
             return;
           } else if (boxTargets.length > 0) {
             const tm = boxTargets[Math.floor(rng() * boxTargets.length)];
@@ -467,7 +551,7 @@
             const ty = clamp(tm.y + (oppGoalY - tm.y) * 0.18 + (rng() - 0.5) * 2.6, 12, PITCH_H - 12);
             const pd = dist2(p.x, p.y, tx, ty);
             const crossSpeed = clamp(15.5 + pd * 0.36, 16.5, 24.5);
-            const crossLoft = calcAirLoftZ(pd, crossSpeed, 1.55 + rng() * 0.45);
+            const crossLoft = calcAirLoftZ(pd, crossSpeed, 1.35 + rng() * 0.65);
             kickBallTo(p, tx, ty, crossSpeed, crossLoft, 'cross');
             stats[p.side].passes += 1;
             stats[p.side].crosses += 1;
@@ -477,7 +561,7 @@
       }
 
       // 1.45. 裏抜けスルーパス（カウンター・トランジション時や相手最終ライン背後が空いているとき）
-      if (!p.isGk && oppDistX > 18 && oppDistX < 74) {
+      if (!p.isGk && oppDistX > 16 && oppDistX < 76) {
         // 相手最終DFライン（CB/SBの中で最もゴール寄りのライン）を推定
         let oppDefLineX = isHome ? PITCH_W - 18 : 18;
         const oppDefXs = opps.filter(o => o.role === 'CB' || o.role === 'LB' || o.role === 'RB').map(o => o.x);
@@ -489,32 +573,32 @@
         for (const m of mates) {
           if (m.role !== 'CF' && m.role !== 'LW' && m.role !== 'RW' && m.role !== 'CM') continue;
           const adv = (m.x - p.x) * dir;
-          if (adv < 8 || adv > 36) continue;
+          if (adv < 7 || adv > 38) continue;
           const spaceAhead = isHome ? (PITCH_W - 8 - m.x) : (m.x - 8);
           if (spaceAhead < 7) continue;
           // 相手最終ラインとほぼ並走か抜け出し中
           const relLine = (m.x - oppDefLineX) * dir;
-          if (relLine < -8) continue;
+          if (relLine < -9) continue;
           // スルーパス先スペースに相手DFがいないか確認
-          const spotX = clamp(m.x + dir * Math.min(11, spaceAhead * 0.65), 8, PITCH_W - 8);
-          const spotY = clamp(m.y + (oppGoalY - m.y) * 0.22, 9, PITCH_H - 9);
+          const spotX = clamp(m.x + dir * Math.min(12, spaceAhead * 0.68), 8, PITCH_W - 8);
+          const spotY = clamp(m.y + (oppGoalY - m.y) * 0.25, 9, PITCH_H - 9);
           let minSpotOpp = 99;
           for (const o of opps) {
             const od = dist2(spotX, spotY, o.x, o.y);
             if (od < minSpotOpp) minSpotOpp = od;
           }
-          if (minSpotOpp < 3.5) continue;
-          const sc = minSpotOpp * 1.8 + adv * 0.35 + (relLine > -2 ? 4.0 : 0);
+          if (minSpotOpp < 3.0) continue;
+          const sc = minSpotOpp * 1.8 + adv * 0.35 + (relLine > -2 ? 4.5 : 0);
           if (sc > bestThroughScore) {
             bestThroughScore = sc;
             bestRunner = { m, spotX, spotY };
           }
         }
-        const throughChance = (inTransition ? 0.055 : 0.012) * tac.throughPass;
+        const throughChance = (inTransition ? 0.052 : 0.015) * tac.throughPass;
         if (bestRunner && rng() < throughChance) {
           const pd = dist2(p.x, p.y, bestRunner.spotX, bestRunner.spotY);
-          const loft = pd > 24 ? 1.5 : 0.2;
-          kickBallTo(p, bestRunner.spotX, bestRunner.spotY, clamp(12.0 + pd * 0.46, 14.5, 24.0), loft, 'pass');
+          const loft = pd > 24 ? 1.45 : 0.16;
+          kickBallTo(p, bestRunner.spotX, bestRunner.spotY, clamp(12.5 + pd * 0.46, 15.0, 24.5), loft, 'through');
           stats[p.side].passes += 1;
           stats[p.side].throughPasses += 1;
           return;
@@ -640,12 +724,33 @@
         return;
       }
 
-      // 3. ドリブル（WG/SH/AMのカットイン切れ込み vs サイドポケット縦突破 vs 中央前進）
+      // 3. ドリブル（フェイント突破 / WG・SH・AMのカットイン切れ込み / サイドポケット縦突破 / 中央前進）
       const isWinger = p.role === 'LW' || p.role === 'RW' || p.role === 'LM' || p.role === 'RM' || p.role === 'WG' || p.role === 'SM' || p.role === 'AM';
       const isWidePlayer = isWinger || p.role === 'LB' || p.role === 'RB';
       const inWideLane = Math.abs(p.y - oppGoalY) > 10.5;
       const inCutInZone = isWinger && inWideLane && oppDistX >= 10 && oppDistX <= 38;
       const cutInBias = tac.key === 'wingplay' ? 0.45 : 0.64;
+
+      // 相手DFが正面に迫ったとき、ステップ・切り返しフェイントで1人剥がす
+      if (!p.isGk && p.feintCooldown <= 0 && oppDistX < 36 && frontOppD < 4.0 && frontOppD > 1.2) {
+        const feintProb = clamp(0.06 + (p.ovr - 65) * 0.004 + (isWinger ? 0.04 : 0), 0.04, 0.22);
+        if (rng() < feintProb) {
+          p.actAnimName = 'feint';
+          p.actAnimTicks = 3;
+          p.tackleProtect = 0.7;
+          p.feintCooldown = 3.2;
+          if (inWideLane) p.cutInTicks = Math.max(p.cutInTicks, 10);
+          // 最寄りの正面DFをわずかに逆を突いて遅らせる
+          let frontDef = null;
+          let bestFd = 99;
+          for (const o of opps) {
+            const od = dist2(p.x, p.y, o.x, o.y);
+            if ((o.x - p.x) * dir > -0.5 && od < bestFd) { bestFd = od; frontDef = o; }
+          }
+          if (frontDef) frontDef.kickCooldown = Math.max(frontDef.kickCooldown, 0.65);
+        }
+      }
+
       let dribTargetX, dribTargetY;
       if (p.cutInTicks > 0 || (inCutInZone && rng() < cutInBias)) {
         // ペナルティエリア角〜バイタル中央へ斜めに鋭く切れ込むカットインドリブル
@@ -662,7 +767,10 @@
         dribTargetX = isHome ? clamp(p.x + 8, 2, PITCH_W - 2) : clamp(p.x - 8, 2, PITCH_W - 2);
         dribTargetY = clamp(p.y + (PITCH_H / 2 - p.y) * 0.16 + (rng() - 0.5) * 4, 4, PITCH_H - 4);
       }
-      movePlayerToward(p, dribTargetX, dribTargetY, 0.84);
+      movePlayerToward(p, dribTargetX, dribTargetY, p.actAnimName === 'feint' && p.actAnimTicks > 0 ? 0.96 : 0.84);
+      if (p.actAnimName === 'feint' && p.actAnimTicks > 0) {
+        p.act = 'feint';
+      }
       ball.x = p.x + (isHome ? 0.55 : -0.55);
       ball.y = p.y;
       ball.z = 0;
@@ -895,6 +1003,8 @@
               // スローイン：タッチラインの外側で両手でボールを頭上に掲げて構える
               p.vx *= 0.3;
               p.vy *= 0.3;
+              p.faceX = 0;
+              p.faceY = setPieceState.y < PITCH_H / 2 ? 1 : -1;
               p.act = 'throw_hold';
               ball.z = 1.85;
             } else if (isGoalKick && setPieceState.arrivedTicks > 0) {
@@ -1174,9 +1284,28 @@
       for (const p of allPlayers) {
         if (p.kickCooldown > 0) p.kickCooldown = Math.max(0, p.kickCooldown - DT);
         if (p.tackleProtect > 0) p.tackleProtect = Math.max(0, p.tackleProtect - DT);
+        if (p.feintCooldown > 0) p.feintCooldown = Math.max(0, p.feintCooldown - DT);
         if (p.saveAnimTicks > 0) p.saveAnimTicks -= 1;
-        if (p.throwAnimTicks > 0) p.throwAnimTicks -= 1;
+        if (p.throwAnimTicks > 0) {
+          p.throwAnimTicks -= 1;
+          if (p.throwAnimTicks === 0 && p.actAnimTicks === 0) {
+            p.faceX = null;
+            p.faceY = null;
+          }
+        }
+        if (p.actAnimTicks > 0) {
+          p.actAnimTicks -= 1;
+          if (p.actAnimTicks === 0) {
+            p.actAnimName = null;
+            if (p.throwAnimTicks === 0) {
+              p.faceX = null;
+              p.faceY = null;
+            }
+          }
+        }
         if (p.cutInTicks > 0) p.cutInTicks -= 1;
+        if (p.breakawayTicks > 0) p.breakawayTicks -= 1;
+        if (p.oneTouchReadyTicks > 0) p.oneTouchReadyTicks -= 1;
       }
 
       const holder = ball.holderId ? playerById.get(ball.holderId) : null;
@@ -1244,17 +1373,29 @@
               const isPkShot = ball.lastShotKind === 'pk';
               const isFkShot = ball.lastShotKind === 'fk';
               const isHeaderShot = ball.lastShotKind === 'header';
-              const canReach = inSaveY && inSaveZ && dyGk <= (isPkShot ? 4.2 : 4.2) && dxGk <= 8.5;
+              const isChipShot = ball.lastShotKind === 'chip';
+              const isVolleyShot = ball.lastShotKind === 'volley';
+              const isReboundShot = ball.lastShotKind === 'rebound';
+              const isHighDangerShot = ball.lastShotKind === 'breakaway' || ball.lastShotKind === 'one_touch';
+              const canReach = inSaveY && inSaveZ && dyGk <= 4.2 && dxGk <= 8.5 && !(isChipShot && hitZ > 2.28);
               let saveProb = 0;
               if (canReach) {
                 if (isPkShot) {
-                  saveProb = clamp(0.22 + ovrBonus * 0.6, 0.14, 0.32);
+                  saveProb = clamp(0.24 + ovrBonus * 0.6, 0.16, 0.34);
                 } else if (isFkShot) {
-                  saveProb = clamp(0.72 - dyGk * 0.075 + ovrBonus, 0.30, 0.84);
+                  saveProb = clamp(0.79 - dyGk * 0.070 + ovrBonus, 0.38, 0.89);
+                } else if (isReboundShot) {
+                  saveProb = clamp(0.72 - dyGk * 0.078 + ovrBonus, 0.32, 0.84);
+                } else if (isChipShot) {
+                  saveProb = clamp(0.80 - dyGk * 0.072 + ovrBonus, 0.42, 0.89);
+                } else if (isVolleyShot) {
+                  saveProb = clamp(0.81 - dyGk * 0.075 + ovrBonus, 0.42, 0.90);
                 } else if (isHeaderShot) {
-                  saveProb = clamp(0.85 - dyGk * 0.072 + ovrBonus, 0.44, 0.93);
+                  saveProb = clamp(0.84 - dyGk * 0.070 + ovrBonus, 0.46, 0.92);
+                } else if (isHighDangerShot) {
+                  saveProb = clamp(0.87 - dyGk * 0.074 - Math.max(0, shotSpeed - 25) * 0.011 + ovrBonus, 0.46, 0.93);
                 } else {
-                  saveProb = clamp(0.91 - dyGk * 0.076 - Math.max(0, shotSpeed - 24) * 0.012 + ovrBonus, 0.42, 0.94);
+                  saveProb = clamp(0.92 - dyGk * 0.070 - Math.max(0, shotSpeed - 25) * 0.011 + ovrBonus, 0.52, 0.95);
                 }
               }
               if (canReach && rng() < saveProb) {
@@ -1338,6 +1479,55 @@
         const inGoalZ = ball.z <= GOAL_H;
         const isClearanceBall = ball.lastKind === 'clearance';
 
+        // 3.1 ポスト／クロスバー直撃判定（シュートが枠の縁に当たってピッチ内へ跳ね返る）
+        const hitPostEdge = ball.isShot && !isClearanceBall && ball.z <= GOAL_H + 0.35
+          && (Math.abs(ball.y - GOAL_Y_MIN) <= 0.56 || Math.abs(ball.y - GOAL_Y_MAX) <= 0.56);
+        const hitCrossbarEdge = ball.isShot && !isClearanceBall && inGoalY
+          && ball.z > GOAL_H - 0.16 && ball.z <= GOAL_H + 0.48;
+        if (hitPostEdge || hitCrossbarEdge) {
+          const hitPart = hitCrossbarEdge && !hitPostEdge ? 'crossbar' : 'post';
+          const reboundDirX = isRightGoal ? -1 : 1;
+          const postSideY = ball.y < PITCH_H / 2 ? -1 : 1;
+          ball.x = isRightGoal ? (PITCH_W - 0.45) : 0.45;
+          ball.y = clamp(ball.y, GOAL_Y_MIN - 0.4, GOAL_Y_MAX + 0.4);
+          ball.z = hitPart === 'crossbar' ? GOAL_H : clamp(ball.z, 0.4, GOAL_H);
+          ball.vx = reboundDirX * (9.0 + rng() * 5.5);
+          ball.vy = postSideY * (3.5 + rng() * 5.0) * (rng() < 0.65 ? -1 : 1);
+          ball.vz = hitPart === 'crossbar' ? (2.2 + rng() * 1.4) : (1.2 + rng() * 1.1);
+          ball.holderId = null;
+          ball.inFlight = true;
+          ball.isShot = false;
+          ball.lastKind = 'post';
+          ball.lastShotKind = null;
+          stats[scoringSide].posts += 1;
+          const shooterP = ball.lastShotActorId ? playerById.get(ball.lastShotActorId) : null;
+          if (shooterP && !shooterP.isGk) {
+            shooterP.act = 'miss_react';
+            shooterP.actAnimName = 'miss_react';
+            shooterP.actAnimTicks = 5;
+          }
+          events.push({
+            type: 'post',
+            side: scoringSide,
+            hitPart,
+            minute,
+            t: timeSec,
+            actorId: ball.lastShotActorId || ball.lastTouchId,
+            x: ball.x,
+            y: ball.y
+          });
+          if (recordFrames && (tick % cfg.recordFrameEvery === 0)) {
+            frames.push({
+              t: timeSec,
+              min: minute,
+              ball: [ball.x, ball.y, ball.z],
+              holderId: null,
+              p: allPlayers.map(p => [p.x, p.y, p.act])
+            });
+          }
+          continue;
+        }
+
         if (inGoalY && inGoalZ && !isClearanceBall) {
           const defGk = allPlayers.find(p => p.side === defendingSide && p.isGk);
           // GKが実際に届く範囲(dyGk <= 3.6m かつ ゴールライン付近)のみセーブ判定し、スルー後のワープ跳ね返りを防ぐ
@@ -1348,17 +1538,29 @@
           const isPkShot = ball.lastShotKind === 'pk';
           const isFkShot = ball.lastShotKind === 'fk';
           const isHeaderShot = ball.lastShotKind === 'header';
-          const canReach = Boolean(!ball.gkChecked && defGk && dyGk <= (isPkShot ? 4.2 : 2.6) && dxGk <= 4.5);
+          const isChipShot = ball.lastShotKind === 'chip';
+          const isVolleyShot = ball.lastShotKind === 'volley';
+          const isReboundShot = ball.lastShotKind === 'rebound';
+          const isHighDangerShot = ball.lastShotKind === 'breakaway' || ball.lastShotKind === 'one_touch';
+          const canReach = Boolean(!ball.gkChecked && defGk && dyGk <= (isPkShot ? 4.2 : 2.8) && dxGk <= 4.8 && !(isChipShot && ball.z > 2.25));
           let saveProb = 0;
           if (canReach) {
             if (isPkShot) {
-              saveProb = clamp(0.22 + ovrBonus * 0.6, 0.14, 0.32);
+              saveProb = clamp(0.24 + ovrBonus * 0.6, 0.16, 0.34);
             } else if (isFkShot) {
-              saveProb = clamp(0.70 - dyGk * 0.080 + ovrBonus, 0.28, 0.82);
+              saveProb = clamp(0.78 - dyGk * 0.072 + ovrBonus, 0.36, 0.88);
+            } else if (isReboundShot) {
+              saveProb = clamp(0.70 - dyGk * 0.080 + ovrBonus, 0.30, 0.82);
+            } else if (isChipShot) {
+              saveProb = clamp(0.78 - dyGk * 0.075 + ovrBonus, 0.40, 0.88);
+            } else if (isVolleyShot) {
+              saveProb = clamp(0.80 - dyGk * 0.076 + ovrBonus, 0.40, 0.89);
             } else if (isHeaderShot) {
-              saveProb = clamp(0.84 - dyGk * 0.078 + ovrBonus, 0.42, 0.92);
+              saveProb = clamp(0.83 - dyGk * 0.072 + ovrBonus, 0.44, 0.91);
+            } else if (isHighDangerShot) {
+              saveProb = clamp(0.86 - dyGk * 0.076 - Math.max(0, shotSpeed - 25) * 0.011 + ovrBonus, 0.44, 0.92);
             } else {
-              saveProb = clamp(0.89 - dyGk * 0.082 - Math.max(0, shotSpeed - 24) * 0.014 + ovrBonus, 0.36, 0.93);
+              saveProb = clamp(0.91 - dyGk * 0.072 - Math.max(0, shotSpeed - 25) * 0.011 + ovrBonus, 0.50, 0.94);
             }
           }
           if (canReach && rng() < saveProb) {
@@ -1441,9 +1643,10 @@
             events.push({
               type: 'goal',
               side: scoringSide,
+              shotKind: ball.lastShotKind || 'open',
               minute,
               t: timeSec,
-              actorId: ball.lastTouchId,
+              actorId: ball.lastShotActorId || ball.lastTouchId,
               x: ball.x,
               y: ball.y
             });
@@ -1488,6 +1691,15 @@
               const pushTop = ball.y < PITCH_H / 2;
               ball.y = pushTop ? 21.8 : 46.2;
               ball.vy = pushTop ? Math.min(ball.vy, -3.5) : Math.max(ball.vy, 3.5);
+            }
+          }
+          if (ball.isShot && !isClearanceBall) {
+            // 惜しい決定機枠外シュート直後の悔しがりリアクション
+            const shooterMiss = ball.lastShotActorId ? playerById.get(ball.lastShotActorId) : null;
+            if (shooterMiss && !shooterMiss.isGk && Math.abs((isRightGoal ? PITCH_W : 0) - shooterMiss.x) < 22) {
+              shooterMiss.act = 'miss_react';
+              shooterMiss.actAnimName = 'miss_react';
+              shooterMiss.actAnimTicks = 4;
             }
           }
           if (Math.abs(ball.vx) < 4.5) ball.vx = outDirX * 5.2;
@@ -1622,6 +1834,22 @@
             p.act = 'throw';
             continue;
           }
+          if (p.actAnimTicks > 0 && p.actAnimName) {
+            if (p.actAnimName === 'slide_tackle') {
+              p.vx *= 0.78;
+              p.vy *= 0.78;
+              p.x = clamp(p.x + p.vx * DT, 1.5, PITCH_W - 1.5);
+              p.y = clamp(p.y + p.vy * DT, 1.5, PITCH_H - 1.5);
+            } else if (p.actAnimName === 'miss_react') {
+              p.vx *= 0.45;
+              p.vy *= 0.45;
+            } else {
+              p.vx *= 0.62;
+              p.vy *= 0.62;
+            }
+            p.act = p.actAnimName;
+            continue;
+          }
           if (p.isGk) {
             const ownGx = isHome ? 0 : PITCH_W;
             const ballDistOwnGoal = dist2(ball.x, ball.y, ownGx, PITCH_H / 2);
@@ -1734,22 +1962,36 @@
         }
       }
 
-      // 5. トラップ・空中戦ダイレクトヘディング・インターセプト・タックル／ファウル判定
+      // 5. トラップ・空中戦ダイレクトヘディング/ボレー・シュートブロック・こぼれ球・タックル／ファウル判定
       if (!holder) {
         const isAerialCross = (ball.lastKind === 'cross' || ball.lastKind === 'corner') && !ball.isShot;
         const isThrowInBall = ball.lastKind === 'throw_in' && !ball.isShot;
+        const isReboundLoose = (ball.lastKind === 'parry' || ball.lastKind === 'post') && !ball.isShot;
         if (ball.z <= 2.8) {
           let taker = null;
           let bestD = Infinity;
           for (const p of allPlayers) {
             if (p.kickCooldown > 0) continue;
-            if (ball.lastTouchId === p.id && isAerialCross) continue;
+            if (ball.lastTouchId === p.id && (isAerialCross || ball.isShot)) continue;
             const isGkNonShot = p.isGk && !ball.isShot;
             const isFkShotBall = ball.isShot && ball.lastShotKind === 'fk';
             const isMateThrow = isThrowInBall && p.side === ball.lastTouchSide && !p.isGk;
-            const maxZ = isGkNonShot ? 2.8 : (isAerialCross ? 2.55 : (isMateThrow ? 2.35 : (isFkShotBall ? 1.55 : 1.8)));
+            // シュート飛行中は味方誤トラップを禁止し、相手DFも確率的ブロックのみにする
+            if (ball.isShot) {
+              if (p.isGk) continue;
+              if (p.side === ball.lastTouchSide) continue;
+              if (isFkShotBall && rng() < 0.72) continue;
+              if (ball.lastShotKind === 'chip' && ball.z > 1.4) continue;
+              if (ball.z > 1.45) continue;
+              const dShot = dist2(p.x, p.y, ball.x, ball.y);
+              if (dShot < 1.55 && dShot < bestD) {
+                bestD = dShot;
+                taker = p;
+              }
+              continue;
+            }
+            const maxZ = isGkNonShot ? 2.8 : (isAerialCross ? 2.55 : (isMateThrow ? 2.35 : 1.8));
             if (ball.z > maxZ) continue;
-            if (isFkShotBall && !p.isGk && rng() < 0.65) continue;
             const reach = isGkNonShot ? 2.6 : (isAerialCross ? 2.35 : (isMateThrow ? 2.25 : cfg.tackleRadius));
             const d = dist2(p.x, p.y, ball.x, ball.y);
             if (d < reach && d < bestD) {
@@ -1760,15 +2002,60 @@
           if (taker) {
             const oppGx = taker.side === 'home' ? PITCH_W : 0;
             const inOppBox = Math.abs(oppGx - taker.x) < 16.5 && Math.abs(taker.y - PITCH_H / 2) < 15.5;
-            // クロス／コーナーに対して攻撃側がボックス内で競り勝ったらダイレクトヘディング／ボレー！
-            if (isAerialCross && !taker.isGk && taker.side === ball.lastTouchSide && inOppBox && rng() < 0.44) {
+            if (ball.isShot && !taker.isGk && taker.side !== ball.lastTouchSide) {
+              // 守備DFの決死のスライディング／シュートブロック（確率でブロック、抜ければそのままGK勝負）
+              const blockProb = ball.lastShotKind === 'long' ? 0.48 : (ball.lastShotKind === 'close' ? 0.40 : 0.42);
+              if (rng() < blockProb) {
+                const defDir = taker.side === 'home' ? 1 : -1;
+                taker.act = 'slide_tackle';
+                taker.actAnimName = 'slide_tackle';
+                taker.actAnimTicks = 3;
+                taker.kickCooldown = 0.7;
+                stats[taker.side].blocks += 1;
+                // コーナー方向またはサイド前方へブロック弾き
+                const sideOutSign = taker.y < PITCH_H / 2 ? -1 : 1;
+                const deflectToCorner = Math.abs((taker.side === 'home' ? 0 : PITCH_W) - taker.x) < 11.5 && rng() < 0.38;
+                ball.vx = deflectToCorner ? (-defDir * (7.0 + rng() * 3.5)) : (defDir * (9.5 + rng() * 5.0));
+                ball.vy = sideOutSign * (6.5 + rng() * 6.5);
+                ball.vz = 1.4 + rng() * 1.4;
+                ball.holderId = null;
+                ball.lastTouchSide = taker.side;
+                ball.lastTouchId = taker.id;
+                ball.inFlight = true;
+                ball.isShot = false;
+                ball.lastKind = 'block';
+                ball.lastShotKind = null;
+                events.push({ type: 'block', side: taker.side, minute, t: timeSec, actorId: taker.id, actorName: taker.name, x: taker.x, y: taker.y });
+              }
+            } else if (isReboundLoose && !taker.isGk && inOppBox && rng() < 0.78) {
+              // GK弾き・ポスト跳ね返りのこぼれ球に攻撃側が即座に詰めて押し込む！
+              const useVolley = ball.z > 0.45;
+              const rebKind = 'rebound';
+              stats[taker.side].shots += 1;
+              stats[taker.side].rebounds += 1;
+              if (useVolley) stats[taker.side].volleys += 1;
+              const targetY = pickShotTargetY(0.60);
+              const rebSpeed = 24.5 + (taker.ovr - 60) * 0.14 + rng() * 4.5;
+              kickBallTo(taker, oppGx, targetY, rebSpeed, 0.55 + rng() * 1.1, 'shot', useVolley ? 'volley' : rebKind);
+              if (useVolley) ball.lastShotKind = 'rebound';
+              events.push({ type: 'shot', side: taker.side, shotKind: 'rebound', minute, t: timeSec, actorId: taker.id, actorName: taker.name, x: taker.x, y: taker.y });
+            } else if (isAerialCross && !taker.isGk && taker.side === ball.lastTouchSide && inOppBox && rng() < 0.40) {
+              // クロス／コーナーに攻撃側がボックス内で合わせた際、高さに応じてヘディングとボレーに分岐！
               stats[taker.side].passCompleted += 1;
               stats[taker.side].shots += 1;
-              stats[taker.side].headers += 1;
-              const targetY = pickShotTargetY(0.46);
-              const hdSpeed = 21.5 + (taker.ovr - 60) * 0.14 + rng() * 4.2;
-              kickBallTo(taker, oppGx, targetY, hdSpeed, 0.6 + rng() * 1.4, 'shot', 'header');
-              events.push({ type: 'shot', side: taker.side, shotKind: 'header', minute, t: timeSec, actorId: taker.id, actorName: taker.name, x: taker.x, y: taker.y });
+              const useVolley = ball.z < 1.55 ? (rng() < 0.55) : (rng() < 0.28);
+              const targetY = pickShotTargetY(useVolley ? 0.48 : 0.45);
+              if (useVolley) {
+                stats[taker.side].volleys += 1;
+                const volSpeed = 24.5 + (taker.ovr - 60) * 0.15 + rng() * 4.5;
+                kickBallTo(taker, oppGx, targetY, volSpeed, 0.75 + rng() * 1.25, 'shot', 'volley');
+                events.push({ type: 'shot', side: taker.side, shotKind: 'volley', minute, t: timeSec, actorId: taker.id, actorName: taker.name, x: taker.x, y: taker.y });
+              } else {
+                stats[taker.side].headers += 1;
+                const hdSpeed = 21.0 + (taker.ovr - 60) * 0.14 + rng() * 4.0;
+                kickBallTo(taker, oppGx, targetY, hdSpeed, 0.65 + rng() * 1.35, 'shot', 'header');
+                events.push({ type: 'shot', side: taker.side, shotKind: 'header', minute, t: timeSec, actorId: taker.id, actorName: taker.name, x: taker.x, y: taker.y });
+              }
             } else if (isAerialCross && !taker.isGk && taker.side !== ball.lastTouchSide && Math.abs((taker.side === 'home' ? 0 : PITCH_W) - taker.x) < 16.5) {
               // 守備側が空中戦で競り勝ったら即ヘディングクリア
               const clrDir = taker.side === 'home' ? 1 : -1;
@@ -1776,9 +2063,18 @@
               const clrY = clamp(taker.y + (rng() - 0.5) * 26, 8, PITCH_H - 8);
               stats[taker.side].clearances += 1;
               kickBallTo(taker, clrX, clrY, 18.5 + rng() * 4.0, 2.4 + rng() * 1.0, 'clearance');
+              taker.act = 'header';
+              taker.actAnimName = 'header';
+              taker.actAnimTicks = 2;
             } else {
-              if ((ball.lastKind === 'pass' || ball.lastKind === 'throw_in' || isAerialCross) && taker.side === ball.lastTouchSide && taker.id !== ball.lastTouchId) {
+              const recvKind = ball.lastKind;
+              if ((recvKind === 'pass' || recvKind === 'cutback' || recvKind === 'through' || recvKind === 'one_two_return' || recvKind === 'throw_in' || isAerialCross) && taker.side === ball.lastTouchSide && taker.id !== ball.lastTouchId) {
                 stats[taker.side].passCompleted += 1;
+                if (!taker.isGk && (recvKind === 'cutback' || recvKind === 'one_two_return') && Math.abs(oppGx - taker.x) < 22) {
+                  taker.oneTouchReadyTicks = 2;
+                } else if (!taker.isGk && recvKind === 'through' && Math.abs(oppGx - taker.x) < 34) {
+                  taker.breakawayTicks = 12;
+                }
               }
               ball.holderId = taker.id;
               ball.lastTouchSide = taker.side;
@@ -1804,6 +2100,11 @@
             if (rng() < clamp(cfg.tackleProbBase + ovrDiff, 0.05, 0.48)) {
               holder.kickCooldown = 1.4;
               o.tackleProtect = 0.6;
+              if (rng() < 0.34) {
+                o.act = 'slide_tackle';
+                o.actAnimName = 'slide_tackle';
+                o.actAnimTicks = 2;
+              }
               ball.holderId = o.id;
               ball.lastTouchSide = o.side;
               ball.lastTouchId = o.id;
@@ -1874,14 +2175,14 @@
         }
       }
 
-      // 6. フレーム記録（再生機用）
+      // 6. フレーム記録（再生機用：蹴り・投げ方向があるときのみ向きベクトルを付与）
       if (recordFrames && (tick % cfg.recordFrameEvery === 0)) {
         frames.push({
           t: timeSec,
           min: minute,
           ball: [ball.x, ball.y, ball.z],
           holderId: ball.holderId,
-          p: allPlayers.map(p => [p.x, p.y, p.act])
+          p: allPlayers.map(p => (p.faceX != null && p.faceY != null) ? [p.x, p.y, p.act, p.faceX, p.faceY] : [p.x, p.y, p.act])
         });
       }
     }
@@ -1903,8 +2204,8 @@
       homeClearances: stats.home.clearances,
       awayClearances: stats.away.clearances,
       attackPatterns: {
-        home: { crosses: stats.home.crosses, throughPasses: stats.home.throughPasses, oneTwos: stats.home.oneTwos, longShots: stats.home.longShots, headers: stats.home.headers, freeKicks: stats.home.freeKicks, penalties: stats.home.penalties, tactic: sideTactics.home.key },
-        away: { crosses: stats.away.crosses, throughPasses: stats.away.throughPasses, oneTwos: stats.away.oneTwos, longShots: stats.away.longShots, headers: stats.away.headers, freeKicks: stats.away.freeKicks, penalties: stats.away.penalties, tactic: sideTactics.away.key }
+        home: { crosses: stats.home.crosses, cutbacks: stats.home.cutbacks, throughPasses: stats.home.throughPasses, oneTwos: stats.home.oneTwos, longShots: stats.home.longShots, headers: stats.home.headers, volleys: stats.home.volleys, chips: stats.home.chips, rebounds: stats.home.rebounds, posts: stats.home.posts, blocks: stats.home.blocks, freeKicks: stats.home.freeKicks, penalties: stats.home.penalties, tactic: sideTactics.home.key },
+        away: { crosses: stats.away.crosses, cutbacks: stats.away.cutbacks, throughPasses: stats.away.throughPasses, oneTwos: stats.away.oneTwos, longShots: stats.away.longShots, headers: stats.away.headers, volleys: stats.away.volleys, chips: stats.away.chips, rebounds: stats.away.rebounds, posts: stats.away.posts, blocks: stats.away.blocks, freeKicks: stats.away.freeKicks, penalties: stats.away.penalties, tactic: sideTactics.away.key }
       },
       homeMeta: homePlayers.map(p => ({ id: p.id, idx: p.idx, name: p.name, role: p.role, isGk: p.isGk })),
       awayMeta: awayPlayers.map(p => ({ id: p.id, idx: p.idx, name: p.name, role: p.role, isGk: p.isGk })),
@@ -1949,6 +2250,8 @@
         y,
         vx: (x - px) / dt,
         vy: (y - py) / dt,
+        faceX: cur.length >= 5 && cur[3] != null ? cur[3] : null,
+        faceY: cur.length >= 5 && cur[4] != null ? cur[4] : null,
         act: cur[2] || 'idle',
         isActive: f.holderId === m.id,
         isAssister: false
