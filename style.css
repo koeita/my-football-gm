@@ -44114,3 +44114,27 @@ body:not(.main-menu-active) .tab-view {
     font-size: 10.5px;
   }
 }
+
+/* モバイルの監督・指導陣で監督の4能力を折り返さず1列で表示 */
+@media (max-width: 768px) {
+  .manager-current-card .staff-stats-chips,
+  .manager-candidate-card .staff-stats-chips,
+  .staff-candidate-card .staff-stats-chips {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 4px !important;
+    width: 100%;
+  }
+  .manager-current-card .staff-stat-chip,
+  .manager-candidate-card .staff-stat-chip,
+  .staff-candidate-card .staff-stat-chip {
+    min-width: 0 !important;
+    font-size: 9.5px !important;
+    white-space: nowrap !important;
+  }
+  .manager-current-card .staff-stat-chip strong,
+  .manager-candidate-card .staff-stat-chip strong,
+  .staff-candidate-card .staff-stat-chip strong {
+    font-size: 16px !important;
+  }
+}
