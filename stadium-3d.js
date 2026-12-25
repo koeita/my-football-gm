@@ -3381,6 +3381,13 @@ const Stadium3DViewer = (() => {
         node.targetZ = w.z;
         node.vx = (Number(item.vx) || 0) * ((b.maxX - b.minX) / 100);
         node.vz = (Number(item.vy) || 0) * ((b.maxZ - b.minZ) / 100);
+        if (typeof item.faceX === 'number' && typeof item.faceY === 'number') {
+          node.faceX = item.faceX;
+          node.faceZ = item.faceY;
+        } else {
+          node.faceX = null;
+          node.faceZ = null;
+        }
         node.scriptAct = item.act || 'idle';
 
         const isGk = Boolean(item.isGk);
@@ -4118,9 +4125,30 @@ const Stadium3DViewer = (() => {
           let targetLeftArmZ = 0.12;
           let targetRightArmZ = -0.12;
 
-          // 向き：移動中は進行方向、静止中はボールの方向を向く
+          const act = match3d.scriptActive ? (n.scriptAct || 'idle') : 'jog';
+          if (n._lastAct !== act) {
+            n._lastAct = act;
+            n._kickElapsed = 0;
+          }
+
+          // 向き：蹴り・ヘディング・ボレー・スローイン時は必ず蹴り先／ボール方向を向き、後ろ向きキックを防ぐ
+          const isDirectionalAction = (
+            act === 'kick' || act === 'header' || act === 'volley' || act === 'chip'
+            || act === 'throw' || act === 'throw_hold'
+          );
           let desiredYaw = typeof n.yaw === 'number' ? n.yaw : (n.side === 'home' ? Math.PI / 2 : -Math.PI / 2);
-          if (speed > 0.14) {
+          let snapYaw = false;
+          if (isDirectionalAction && typeof n.faceX === 'number' && typeof n.faceZ === 'number' && Math.hypot(n.faceX, n.faceZ) > 0.001) {
+            desiredYaw = Math.atan2(n.faceX, n.faceZ);
+            snapYaw = true;
+          } else if (isDirectionalAction) {
+            const toBx = match3d.ballCurX - n.curX;
+            const toBz = match3d.ballCurZ - n.curZ;
+            if (Math.hypot(toBx, toBz) > 0.06) {
+              desiredYaw = Math.atan2(toBx, toBz);
+              snapYaw = true;
+            }
+          } else if (speed > 0.14) {
             desiredYaw = Math.atan2(stepX, stepZ);
           } else {
             const toBx = match3d.ballCurX - n.curX;
@@ -4132,13 +4160,8 @@ const Stadium3DViewer = (() => {
           let yawDiff = desiredYaw - (typeof n.yaw === 'number' ? n.yaw : 0);
           while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
           while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
-          n.yaw = (typeof n.yaw === 'number' ? n.yaw : 0) + yawDiff * Math.min(1, safeDt * 10.5);
-
-          const act = match3d.scriptActive ? (n.scriptAct || 'idle') : 'jog';
-          if (n._lastAct !== act) {
-            n._lastAct = act;
-            n._kickElapsed = 0;
-          }
+          const yawSpeed = snapYaw ? 28.0 : 10.5;
+          n.yaw = (typeof n.yaw === 'number' ? n.yaw : 0) + yawDiff * Math.min(1, safeDt * yawSpeed);
           const isGoalSide = Boolean(isGoalCelebration && match3d.goalScoringSide === n.side);
           const curWX = n.curX + (n._celOffX || 0);
           const curWZ = n.curZ + (n._celOffZ || 0);

@@ -6610,6 +6610,7 @@ function playHighlightScriptPlayer(ev, onComplete) {
             }
           );
         }
+        playMatchSfx('sfx_whistle_short', { delayMs: 220, volumeScale: 0.86 });
         if (isPlayerGoal) {
           playMatchSfx('sfx_goal_cheer', { delayMs: 20, volumeScale: isHomeGoal ? 1.15 : 0.9 });
           if (ev.isDramaticFullscreen && isHomeGoal) {
@@ -12007,6 +12008,7 @@ function playSimPitchMatchOn3d(options = {}) {
               };
             }
             playSimSfx('sfx_kick', { volumeScale: 0.95 });
+            playSimSfx('sfx_whistle_short', { delayMs: 260, volumeScale: 0.88 });
             playSimSfx('sfx_goal_cheer', { delayMs: 120, volumeScale: 1.0 });
             if (typeof presentMatchGoalSequence === 'function' && lastGoalEv) {
               presentMatchGoalSequence({
@@ -12084,6 +12086,8 @@ function playSimPitchMatchOn3d(options = {}) {
               pObj.y = isSecondHalfFrame ? (100 - rawPy) : rawPy;
               pObj.vx = pStepDist > 6.5 ? 0 : (((p1[0] - p0[0]) / dtStep) / pitchW) * 100 * signFlip;
               pObj.vy = pStepDist > 6.5 ? 0 : (((p1[1] - p0[1]) / dtStep) / pitchH) * 100 * signFlip;
+              pObj.faceX = (p0.length >= 5 && p0[3] != null) ? (p0[3] * signFlip) : null;
+              pObj.faceY = (p0.length >= 5 && p0[4] != null) ? (p0[4] * signFlip) : null;
               pObj.act = p0[2] || 'idle';
               const m = metaList && metaList[i];
               pObj.isActive = Boolean(m && curFrame.holderId === m.id);

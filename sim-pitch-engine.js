@@ -117,6 +117,8 @@
         throwAnimTicks: 0,
         actAnimTicks: 0,
         actAnimName: null,
+        faceX: null,
+        faceY: null,
         cutInTicks: 0,
         breakawayTicks: 0,
         oneTouchReadyTicks: 0,
@@ -157,6 +159,8 @@
       p.throwAnimTicks = 0;
       p.actAnimTicks = 0;
       p.actAnimName = null;
+      p.faceX = null;
+      p.faceY = null;
       p.cutInTicks = 0;
       p.breakawayTicks = 0;
       p.oneTouchReadyTicks = 0;
@@ -327,6 +331,8 @@
       ball.lastShotKind = null;
       p.kickCooldown = 0.7;
       p.throwAnimTicks = 2;
+      p.faceX = Math.cos(angle);
+      p.faceY = Math.sin(angle);
       p.act = 'throw';
     }
 
@@ -351,6 +357,8 @@
       ball.lastShotActorId = isShotKind ? p.id : null;
       ball.gkChecked = false;
       p.kickCooldown = 0.7;
+      p.faceX = Math.cos(angle);
+      p.faceY = Math.sin(angle);
       if (shotMeta === 'header') {
         p.act = 'header';
         p.actAnimName = 'header';
@@ -369,6 +377,8 @@
         p.actAnimTicks = 2;
       } else {
         p.act = 'kick';
+        p.actAnimName = 'kick';
+        p.actAnimTicks = 2;
       }
     }
 
@@ -993,6 +1003,8 @@
               // スローイン：タッチラインの外側で両手でボールを頭上に掲げて構える
               p.vx *= 0.3;
               p.vy *= 0.3;
+              p.faceX = 0;
+              p.faceY = setPieceState.y < PITCH_H / 2 ? 1 : -1;
               p.act = 'throw_hold';
               ball.z = 1.85;
             } else if (isGoalKick && setPieceState.arrivedTicks > 0) {
@@ -1274,10 +1286,22 @@
         if (p.tackleProtect > 0) p.tackleProtect = Math.max(0, p.tackleProtect - DT);
         if (p.feintCooldown > 0) p.feintCooldown = Math.max(0, p.feintCooldown - DT);
         if (p.saveAnimTicks > 0) p.saveAnimTicks -= 1;
-        if (p.throwAnimTicks > 0) p.throwAnimTicks -= 1;
+        if (p.throwAnimTicks > 0) {
+          p.throwAnimTicks -= 1;
+          if (p.throwAnimTicks === 0 && p.actAnimTicks === 0) {
+            p.faceX = null;
+            p.faceY = null;
+          }
+        }
         if (p.actAnimTicks > 0) {
           p.actAnimTicks -= 1;
-          if (p.actAnimTicks === 0) p.actAnimName = null;
+          if (p.actAnimTicks === 0) {
+            p.actAnimName = null;
+            if (p.throwAnimTicks === 0) {
+              p.faceX = null;
+              p.faceY = null;
+            }
+          }
         }
         if (p.cutInTicks > 0) p.cutInTicks -= 1;
         if (p.breakawayTicks > 0) p.breakawayTicks -= 1;
@@ -2151,14 +2175,14 @@
         }
       }
 
-      // 6. フレーム記録（再生機用）
+      // 6. フレーム記録（再生機用：蹴り・投げ方向があるときのみ向きベクトルを付与）
       if (recordFrames && (tick % cfg.recordFrameEvery === 0)) {
         frames.push({
           t: timeSec,
           min: minute,
           ball: [ball.x, ball.y, ball.z],
           holderId: ball.holderId,
-          p: allPlayers.map(p => [p.x, p.y, p.act])
+          p: allPlayers.map(p => (p.faceX != null && p.faceY != null) ? [p.x, p.y, p.act, p.faceX, p.faceY] : [p.x, p.y, p.act])
         });
       }
     }
@@ -2226,6 +2250,8 @@
         y,
         vx: (x - px) / dt,
         vy: (y - py) / dt,
+        faceX: cur.length >= 5 && cur[3] != null ? cur[3] : null,
+        faceY: cur.length >= 5 && cur[4] != null ? cur[4] : null,
         act: cur[2] || 'idle',
         isActive: f.holderId === m.id,
         isAssister: false
