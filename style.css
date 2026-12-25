@@ -45143,6 +45143,10 @@ body:not(.main-menu-active) .tab-view {
   user-select: none;
   -webkit-user-select: none;
 }
+.gm-prologue-stage-inner.is-align-upper {
+  justify-content: flex-start;
+  padding-top: clamp(76px, 16vh, 148px);
+}
 .gm-prologue-top-spacer {
   flex: 1 1 auto;
   min-height: 60px;

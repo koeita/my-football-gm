@@ -492,8 +492,9 @@
       startAmbient(step.ambient || 'dust');
       if (headerEl) headerEl.classList.add('hidden');
       if (footerEl) footerEl.classList.add('hidden');
+      const alignCls = step.align === 'upper' ? 'is-align-upper' : '';
       bodyEl.innerHTML = `
-        <div class="gm-prologue-stage-inner">
+        <div class="gm-prologue-stage-inner ${alignCls}">
           <div class="gm-prologue-float-text">
             <div class="gm-prologue-eyebrow mono">${escHtml(step.eyebrow || '')}</div>
             <h3 class="gm-prologue-title">${escHtml(step.title || '')}</h3>
@@ -1025,6 +1026,7 @@
         type: 'narrative',
         bg: isChampion || isPromoted ? 'morning' : 'stadium',
         ambient: isRelegated ? 'rain' : 'dust',
+        align: 'upper',
         eyebrow: `Season ${seasonNum} エピローグ`,
         title: outcomeTitle,
         body: page1Body
@@ -1033,6 +1035,7 @@
         type: 'narrative',
         bg: 'boardroom',
         ambient: 'dust',
+        align: 'upper',
         eyebrow: 'シーズン総括と次季への展望',
         title: `${club.name} 経営総括`,
         body: page2Body
