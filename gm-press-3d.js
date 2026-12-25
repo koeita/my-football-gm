@@ -536,25 +536,25 @@
     const clubName = (club && club.name) ? club.name : 'CLUB';
 
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x04060a);
-    scene.fog = new THREE.FogExp2(0x04060a, 0.052);
+    scene.background = new THREE.Color(0x0b1019);
+    scene.fog = new THREE.FogExp2(0x0b1019, 0.036);
 
     const clubPrimary = parseClubHex(club && club.color, 0x2ecc71);
     const clubSecondary = parseClubHex(club && club.subColor, 0x1e293b);
 
-    // 環境マップは金属・ガラス・木目のみが高強度で拾い、客席側は envMapIntensity を絞って暗さを維持
+    // 環境マップは金属・ガラス・木目が高強度で拾い、客席側は適度に抑えて立体感と視認性を両立
     scene.environment = createStudioEnvironment(THREE, renderer, clubPrimary);
 
-    // 環境光をしっかり抑えてシネマティックな黒の締まりを作る
-    const ambient = new THREE.AmbientLight(0x0c1320, 0.28);
+    // 視認性と重厚感を両立するシネマティック照明バランス
+    const ambient = new THREE.AmbientLight(0x1f2d42, 0.68);
     scene.add(ambient);
 
-    const hemi = new THREE.HemisphereLight(0x283a55, 0x05070b, 0.28);
+    const hemi = new THREE.HemisphereLight(0x6e8ab0, 0x151c26, 0.72);
     scene.add(hemi);
 
-    // 1) 手前デスク＆マイク群だけを際立たせるウォームキーライト（距離4.2mで減衰させ客席を白くしない）
-    const podiumLight = new THREE.SpotLight(0xfff0d8, 3.2, 4.5, Math.PI / 3.6, 0.65, 1.8);
-    podiumLight.position.set(0.25, 2.75, 0.45);
+    // 1) 手前デスク＆マイク群をクリアに照らすウォームキーライト
+    const podiumLight = new THREE.SpotLight(0xfff3df, 3.9, 5.2, Math.PI / 3.4, 0.62, 1.45);
+    podiumLight.position.set(0.25, 2.8, 0.48);
     podiumLight.target.position.set(0, 0.96, -0.62);
     podiumLight.castShadow = true;
     podiumLight.shadow.mapSize.width = 512;
@@ -563,19 +563,24 @@
     scene.add(podiumLight);
     scene.add(podiumLight.target);
 
-    // 2) 報道陣の肩と髪のエッジを鋭く切り出す強めのクール逆光リムライト
-    const backRimLight = new THREE.DirectionalLight(0x60a5fa, 1.55);
+    // 2) 客席全体（報道陣・机・カメラ・木目壁）を柔らかく照らす天井フィルライト
+    const hallFillLight = new THREE.DirectionalLight(0xd8e8ff, 0.88);
+    hallFillLight.position.set(1.2, 4.6, 1.8);
+    scene.add(hallFillLight);
+
+    // 3) 報道陣の肩と髪のエッジを鋭く切り出すクール逆光リムライト
+    const backRimLight = new THREE.DirectionalLight(0x7cb8ff, 1.55);
     backRimLight.position.set(0.2, 3.6, -10.5);
     scene.add(backRimLight);
 
-    // 3) サイドからの極控えめなウォーム建築フィル（木目ルーバーの立体感用）
-    const sideWarm = new THREE.DirectionalLight(0xb88652, 0.24);
-    sideWarm.position.set(-5.5, 2.4, -2.0);
+    // 4) サイドからのウォーム建築フィル（木目ルーバーの質感強調）
+    const sideWarm = new THREE.DirectionalLight(0xd4a373, 0.48);
+    sideWarm.position.set(-5.5, 2.5, -2.0);
     scene.add(sideWarm);
 
-    // 4) 質問中の記者だけをドラマチックに浮かび上がらせる狭いピンスポット
-    activeSpotLight = new THREE.SpotLight(0xdbeafe, 2.6, 12, Math.PI / 15, 0.72, 1.4);
-    activeSpotLight.position.set(0, 4.3, -1.6);
+    // 5) 質問中の記者をくっきり浮かび上がらせるピンスポットライト
+    activeSpotLight = new THREE.SpotLight(0xf1f7ff, 4.2, 14, Math.PI / 11, 0.65, 1.2);
+    activeSpotLight.position.set(0, 4.4, -1.4);
     scene.add(activeSpotLight);
     scene.add(activeSpotLight.target);
 
@@ -978,41 +983,41 @@
     flashEmitters = [];
     recLampMeshes = [];
 
-    // 暗所シネマティック逆光用パレット（envMapIntensity を低く抑え白浮きを完全防止）
-    const suitPalette = [0x090d14, 0x0d121b, 0x0b0f17, 0x111014, 0x080c12, 0x0e141e];
-    const skinPalette = [0x4c3a2f, 0x423228, 0x564236, 0x382920, 0x48362b];
-    const hairPalette = [0x080808, 0x110e0c, 0x1a1410, 0x20242c, 0x0b0d11];
-    const tiePalette = [0x261117, 0x112038, 0x11261f, 0x1b212b, 0x261c12];
+    // 視認性と重厚感を両立するシネマティック客席パレット
+    const suitPalette = [0x162030, 0x1d2738, 0x1a2332, 0x242028, 0x141d2b, 0x1e2a3c];
+    const skinPalette = [0x8b6a56, 0x7b5c49, 0x997660, 0x6b4f3e, 0x82624e];
+    const hairPalette = [0x141312, 0x221b15, 0x2f241c, 0x3a404c, 0x181c24];
+    const tiePalette = [0x4c1d28, 0x1e3a5f, 0x1d4236, 0x333f52, 0x4d3622];
 
     const tableMat = new THREE.MeshStandardMaterial({
-      color: 0x0c1018,
-      roughness: 0.62,
+      color: 0x17202e,
+      roughness: 0.56,
       metalness: 0.16,
-      envMapIntensity: 0.10
-    });
-    const tableEdgeMat = new THREE.MeshStandardMaterial({
-      color: 0x151c27,
-      roughness: 0.42,
-      metalness: 0.28,
       envMapIntensity: 0.16
     });
-    const chairMat = new THREE.MeshStandardMaterial({
-      color: 0x080b10,
-      roughness: 0.78,
-      metalness: 0.08,
-      envMapIntensity: 0.06
+    const tableEdgeMat = new THREE.MeshStandardMaterial({
+      color: 0x253244,
+      roughness: 0.38,
+      metalness: 0.28,
+      envMapIntensity: 0.24
     });
-    const screenMat = new THREE.MeshBasicMaterial({ color: 0x60a5fa });
+    const chairMat = new THREE.MeshStandardMaterial({
+      color: 0x121822,
+      roughness: 0.72,
+      metalness: 0.1,
+      envMapIntensity: 0.1
+    });
+    const screenMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
     const laptopShellMat = new THREE.MeshStandardMaterial({
-      color: 0x1e2633,
-      roughness: 0.32,
-      metalness: 0.75,
-      envMapIntensity: 0.35
+      color: 0x2b3648,
+      roughness: 0.30,
+      metalness: 0.76,
+      envMapIntensity: 0.45
     });
     const shirtMat = new THREE.MeshStandardMaterial({
-      color: 0x7a8596,
-      roughness: 0.85,
-      envMapIntensity: 0.05
+      color: 0xb8c4d4,
+      roughness: 0.82,
+      envMapIntensity: 0.10
     });
 
     const sharedTorsoGeo = createTailoredTorsoGeometry(THREE);
@@ -1021,9 +1026,9 @@
 
     const skinMats = skinPalette.map(hex => new THREE.MeshStandardMaterial({
       color: hex,
-      roughness: 0.78,
+      roughness: 0.72,
       metalness: 0.02,
-      envMapIntensity: 0.05
+      envMapIntensity: 0.10
     }));
 
     const rows = [
@@ -1536,7 +1541,7 @@
       if (THREE.PCFSoftShadowMap) renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       if ('toneMapping' in renderer && THREE.ACESFilmicToneMapping) {
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.06;
+        renderer.toneMappingExposure = 1.28;
       }
       if ('outputColorSpace' in renderer && THREE.SRGBColorSpace) {
         renderer.outputColorSpace = THREE.SRGBColorSpace;

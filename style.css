@@ -44814,11 +44814,11 @@ body:not(.main-menu-active) .tab-view {
 #gm-onboarding-modal[data-onb-phase="press"] .gm-cinema-vignette {
   background:
     linear-gradient(180deg,
-      rgba(6, 8, 12, 0.65) 0%,
-      rgba(6, 8, 12, 0.04) 24%,
-      rgba(6, 8, 12, 0.04) 58%,
-      rgba(6, 8, 12, 0.78) 84%,
-      rgba(6, 8, 12, 0.94) 100%);
+      rgba(6, 8, 12, 0.42) 0%,
+      rgba(6, 8, 12, 0.0) 20%,
+      rgba(6, 8, 12, 0.0) 64%,
+      rgba(6, 8, 12, 0.56) 86%,
+      rgba(6, 8, 12, 0.84) 100%);
 }
 .gm-cinema-flash-veil {
   position: absolute;
@@ -44934,14 +44934,35 @@ body:not(.main-menu-active) .tab-view {
   white-space: nowrap;
 }
 
-/* ---------- Scene 1: 全画面・出自選択（1画面固定・スクロールゼロ） ---------- */
+/* ---------- Scene 1: 全画面・出自選択（1画面固定・スクロールゼロ・見出し統合） ---------- */
 .gm-scene-bg-wrap {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 16px;
+  gap: 12px;
   min-height: 0;
+}
+.gm-scene-bg-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 2px 2px;
+  flex-shrink: 0;
+}
+.gm-scene-bg-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--text-main);
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+}
+.gm-scene-bg-gm {
+  font-size: 12px;
+  color: #94a3b8;
+  white-space: nowrap;
 }
 .gm-onb-club-hero {
   display: flex;
@@ -45052,10 +45073,24 @@ body:not(.main-menu-active) .tab-view {
 }
 .gm-onb-preview-box {
   margin-top: 0;
+  min-height: 104px;
   padding: 12px 14px;
   border-left: 3px solid var(--accent-green);
   background: rgba(14, 18, 24, 0.78);
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+}
+.gm-onb-preview-box.is-empty {
+  border-left-color: rgba(255, 255, 255, 0.16);
+  background: rgba(14, 18, 24, 0.44);
+}
+.gm-onb-preview-empty {
+  font-size: 12px;
+  color: #64748b;
+  letter-spacing: 0.04em;
 }
 .gm-onb-preview-title {
   font-size: 14px;
@@ -45094,7 +45129,15 @@ body:not(.main-menu-active) .tab-view {
 }
 .gm-prologue-float-text {
   max-width: 620px;
-  animation: gmNarrativeFadeUp 0.6s ease-out;
+  animation: gmNarrativeFadeOnly 0.45s ease-out;
+}
+@keyframes gmNarrativeFadeOnly {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 @keyframes gmNarrativeFadeUp {
   from {
@@ -45129,6 +45172,13 @@ body:not(.main-menu-active) .tab-view {
   color: #f8fafc;
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.98), 0 0 24px rgba(0, 0, 0, 0.85);
   letter-spacing: 0.025em;
+}
+.gm-stream-ch {
+  opacity: 0;
+  transition: opacity 0.18s ease-out;
+}
+.gm-stream-ch.is-shown {
+  opacity: 1;
 }
 .gm-stream-cursor {
   display: inline-block;

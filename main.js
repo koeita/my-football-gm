@@ -26381,14 +26381,6 @@ function renderIntroClubDetail() {
   const stPreset = (typeof STADIUM_PRESETS !== 'undefined' ? STADIUM_PRESETS : []).find(p => p.id === defaultStId);
   const stadiumText = stPreset ? `${stPreset.name} (${Number(stPreset.capacity || 20000).toLocaleString()}席)` : 'ヘリテージ・ブリック・グラウンド (20,000席)';
 
-  const fsBgEl = document.getElementById('intro-fs-bg');
-  if (fsBgEl) {
-    const safeStId = /^[a-z0-9_]+$/i.test(String(defaultStId || '')) ? defaultStId : 'heritage_ground';
-    const nextBg = `url("assets/images/stadiums/${safeStId}.webp")`;
-    if (fsBgEl.style.backgroundImage !== nextBg) {
-      fsBgEl.style.backgroundImage = nextBg;
-    }
-  }
 
   detailEl.innerHTML = `
     <div class="detail-header-card">
@@ -26597,9 +26589,14 @@ function _completeGmTextStreamNow() {
   _clearGmTextStream();
   _gmOnbStreamDone = true;
   const targetEl = document.getElementById('gm-prologue-stream-text');
-  if (targetEl && _gmOnbStreamFullText) {
-    const esc = typeof escapeCommHtml === 'function' ? escapeCommHtml : (v => String(v || ''));
-    targetEl.innerHTML = esc(_gmOnbStreamFullText);
+  if (targetEl) {
+    const spans = targetEl.querySelectorAll('.gm-stream-ch');
+    if (spans.length > 0) {
+      spans.forEach(sp => sp.classList.add('is-shown'));
+    } else if (_gmOnbStreamFullText) {
+      const esc = typeof escapeCommHtml === 'function' ? escapeCommHtml : (v => String(v || ''));
+      targetEl.innerHTML = esc(_gmOnbStreamFullText);
+    }
   }
   const tapEl = document.getElementById('gm-prologue-tap-hint');
   if (tapEl) {
@@ -26616,37 +26613,42 @@ function _startGmTextStream(fullText) {
     _gmOnbStreamDone = true;
     return;
   }
+  const esc = typeof escapeCommHtml === 'function' ? escapeCommHtml : (v => String(v || ''));
+  const chars = Array.from(_gmOnbStreamFullText);
+
+  // 最初から全文のレイアウト枠を確定配置し、文字のopacityだけを順次点灯して改行時のスライドを完全防止する
+  targetEl.innerHTML = chars.map(ch => `<span class="gm-stream-ch">${esc(ch)}</span>`).join('');
+  const spans = Array.from(targetEl.querySelectorAll('.gm-stream-ch'));
+
   const reduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduced || !_gmOnbStreamFullText) {
+  if (reduced || chars.length === 0) {
     _completeGmTextStreamNow();
     return;
   }
 
   _gmOnbStreamDone = false;
-  targetEl.textContent = '';
   const tapEl = document.getElementById('gm-prologue-tap-hint');
   if (tapEl) {
     tapEl.textContent = '';
     tapEl.classList.remove('is-ready');
   }
 
-  const chars = Array.from(_gmOnbStreamFullText);
   let idx = 0;
   const step = () => {
-    const el = document.getElementById('gm-prologue-stream-text');
-    if (!el || !_gmOnboardingState) {
+    if (!targetEl.isConnected || !_gmOnboardingState) {
       _clearGmTextStream();
       _gmOnbStreamDone = true;
       return;
     }
     const chunk = chars[idx] === '。' || chars[idx] === '、' ? 1 : 2;
-    idx = Math.min(chars.length, idx + chunk);
-    const partial = chars.slice(0, idx).join('');
-    const esc = typeof escapeCommHtml === 'function' ? escapeCommHtml : (v => String(v || ''));
+    const nextIdx = Math.min(chars.length, idx + chunk);
+    for (let i = idx; i < nextIdx; i++) {
+      if (spans[i]) spans[i].classList.add('is-shown');
+    }
+    idx = nextIdx;
     if (idx >= chars.length) {
       _gmOnbStreamDone = true;
       _gmOnbStreamTimer = null;
-      el.innerHTML = esc(_gmOnbStreamFullText);
       const tEl = document.getElementById('gm-prologue-tap-hint');
       if (tEl) {
         tEl.textContent = 'TAP';
@@ -26654,12 +26656,11 @@ function _startGmTextStream(fullText) {
       }
       return;
     }
-    el.innerHTML = `${esc(partial)}<span class="gm-stream-cursor" aria-hidden="true">▍</span>`;
     const lastCh = chars[idx - 1];
-    const delay = lastCh === '。' ? 145 : (lastCh === '、' || lastCh === '―' ? 75 : 22);
+    const delay = lastCh === '。' ? 140 : (lastCh === '、' || lastCh === '―' ? 70 : 22);
     _gmOnbStreamTimer = setTimeout(step, delay);
   };
-  _gmOnbStreamTimer = setTimeout(step, 120);
+  _gmOnbStreamTimer = setTimeout(step, 100);
 }
 
 function _setGmCinemaBackground(bgKey) {
@@ -26855,7 +26856,7 @@ function openGmOnboardingModal(club) {
   _gmOnboardingState = {
     club,
     phase: 'background', // 'background' | 'prologue' | 'press' | 'press_summary'
-    backgroundId: (gameState.gmProfile && gameState.gmProfile.backgroundId) || 'club_insider',
+    backgroundId: null, // 初期選択なし（ユーザーが1つ選んで確定する）
     clubScenarioId: scenarioId,
     prologuePage: 0,
     isSigningAnim: false,
@@ -26878,6 +26879,7 @@ function _advanceGmOnboardingStep() {
   const st = _gmOnboardingState;
 
   if (st.phase === 'background') {
+    if (!st.backgroundId) return;
     st.phase = 'prologue';
     st.prologuePage = 0;
     renderGmOnboardingModal();
@@ -27017,24 +27019,25 @@ function renderGmOnboardingModal(renderOpts = {}) {
   const emblemHtml = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(st.club, 36) : '';
   const esc = typeof escapeCommHtml === 'function' ? escapeCommHtml : (v => String(v || ''));
 
-  // Scene 1: 全画面・出自選択（スクロールなし1画面完全収容・シンプル構成）
+  // Scene 1: 全画面・出自選択（スクロールなし1画面完全収容・初期未選択・見出し統合）
   if (st.phase === 'background') {
     _clearGmTextStream();
     _syncGmPress3DStage(st);
     _setGmCinemaBackground('background');
     _startGmAmbientCanvas('dust');
 
-    if (headerEl) headerEl.classList.remove('hidden');
+    const hasSelection = Boolean(st.backgroundId);
+    if (headerEl) headerEl.classList.add('hidden');
     if (footerEl) footerEl.classList.remove('hidden');
     if (titleEl) titleEl.textContent = 'GMの出自';
     if (stepEl) stepEl.textContent = '';
     if (nextBtn) {
       nextBtn.textContent = 'プロローグへ';
-      nextBtn.disabled = false;
+      nextBtn.disabled = !hasSelection;
     }
 
     const bgListHtml = (typeof GM_BACKGROUNDS !== 'undefined' ? GM_BACKGROUNDS : []).map(bg => {
-      const isSelected = bg.id === st.backgroundId;
+      const isSelected = hasSelection && bg.id === st.backgroundId;
       return `
         <button type="button" class="gm-bg-row ${isSelected ? 'is-selected' : ''}" data-gm-bg-id="${bg.id}" aria-pressed="${isSelected ? 'true' : 'false'}">
           <span class="gm-bg-row-name">${esc(bg.name)}</span>
@@ -27043,8 +27046,25 @@ function renderGmOnboardingModal(renderOpts = {}) {
       `;
     }).join('');
 
+    const previewHtml = hasSelection ? `
+      <div class="gm-onb-preview-box">
+        <div class="gm-onb-preview-title">${esc(prologue.pairTitle)}</div>
+        <div class="gm-onb-preview-sub">${esc(prologue.hookSummary)}</div>
+        <div class="gm-onb-preview-effect mono">${esc(prologue.background.effectSummary)}</div>
+      </div>
+    ` : `
+      <div class="gm-onb-preview-box is-empty">
+        <div class="gm-onb-preview-empty mono">出自未選択</div>
+      </div>
+    `;
+
     bodyEl.innerHTML = `
       <div class="gm-scene-bg-wrap">
+        <div class="gm-scene-bg-head">
+          <h2 class="gm-scene-bg-title">GMの出自</h2>
+          <span class="gm-scene-bg-gm mono">${esc(ctx.gmName)}</span>
+        </div>
+
         <div class="gm-onb-club-hero">
           <div class="gm-onb-club-emblem">${emblemHtml}</div>
           <div class="gm-onb-club-info">
@@ -27054,7 +27074,6 @@ function renderGmOnboardingModal(renderOpts = {}) {
             </div>
             <div class="gm-onb-club-meta mono">
               <span class="accent-green">${esc(prologue.scenario.label)}</span>
-              <span>${esc(ctx.gmName)}</span>
             </div>
           </div>
         </div>
@@ -27065,11 +27084,7 @@ function renderGmOnboardingModal(renderOpts = {}) {
           </div>
         </div>
 
-        <div class="gm-onb-preview-box">
-          <div class="gm-onb-preview-title">${esc(prologue.pairTitle)}</div>
-          <div class="gm-onb-preview-sub">${esc(prologue.hookSummary)}</div>
-          <div class="gm-onb-preview-effect mono">${esc(prologue.background.effectSummary)}</div>
-        </div>
+        ${previewHtml}
       </div>
     `;
     bodyEl.scrollTop = 0;
@@ -27107,14 +27122,14 @@ function renderGmOnboardingModal(renderOpts = {}) {
           <div class="ui-kv-list gm-contract-kv">
             <div class="ui-kv-row">
               <div class="ui-kv-label">GM</div>
-              <div class="ui-kv-content mono"><strong>${esc(ctx.gmName)}</strong>（${esc(prologue.background.shortTitle)}）</div>
+              <div class="ui-kv-content mono"><strong>${esc(ctx.gmName)}</strong> / ${esc(prologue.background.shortTitle)}</div>
             </div>
             <div class="ui-kv-row">
               <div class="ui-kv-label">今季目標</div>
-              <div class="ui-kv-content mono"><strong class="accent-green">${esc(ctx.targetLabel)}</strong></div>
+              <div class="ui-kv-content mono"><strong class="accent-green">${esc(prologue.cleanTargetLabel || ctx.targetLabel)}</strong></div>
             </div>
           </div>
-          <p class="gm-contract-letter">「${esc(page.body)}」</p>
+          <p class="gm-contract-letter">${esc(page.body)}</p>
           <div class="gm-signature-box" id="gm-signature-box">
             <span class="gm-signature-label mono">${esc(ctx.gmName)}</span>
             <svg class="gm-signature-svg" viewBox="0 0 180 38" aria-hidden="true">
