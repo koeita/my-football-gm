@@ -253,7 +253,7 @@
     if (!mountEl) return;
     if (!step || step.type !== 'press3d') {
       mountEl.classList.add('hidden');
-      if (typeof GmPress3D !== 'undefined' && GmPress3D.isMounted()) {
+      if (typeof GmPress3D !== 'undefined' && typeof GmPress3D.unmount === 'function') {
         GmPress3D.unmount();
       }
       return;
@@ -282,7 +282,7 @@
   function closeSequence() {
     clearStream();
     stopAmbient();
-    if (typeof GmPress3D !== 'undefined' && GmPress3D.isMounted()) {
+    if (typeof GmPress3D !== 'undefined' && typeof GmPress3D.unmount === 'function') {
       GmPress3D.unmount();
     }
     const modal = document.getElementById('gm-cinema-event-modal');
