@@ -452,12 +452,29 @@ function isDefaultContractClauses(obj) {
  */
 function compactPlayerForSave(p, compressHist = false) {
   if (!p || typeof p !== 'object') return p;
-  const { attributes, ...rest } = p;
+  const srcAttrs = (p.attributes && typeof p.attributes === 'object' && typeof p.attributes.finishing === 'number')
+    ? p.attributes
+    : (typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(p) : null);
+  const { attributes, atk, def, sta, ...rest } = p;
+  if (srcAttrs && typeof srcAttrs.finishing === 'number') {
+    rest._at = [
+      srcAttrs.finishing,
+      srcAttrs.dribbling,
+      srcAttrs.passing,
+      srcAttrs.pace,
+      srcAttrs.defending,
+      srcAttrs.stamina
+    ];
+  }
   if (compressHist) {
     delete rest.valueHistory;
     delete rest.seasonHistory;
     delete rest.avatarData;
     delete rest._av;
+    delete rest.recentFormRatings;
+    delete rest.lastDiff;
+    delete rest._hofSynced;
+    delete rest._clubSeasonStats;
   }
 
   // 重複エイリアスの省略（元値と完全一致する場合のみ）
@@ -498,6 +515,44 @@ function compactPlayerForSave(p, compressHist = false) {
   if (isPlainEmptyTriStat(rest.compYellowAccum)) delete rest.compYellowAccum;
   if (isDefaultContractClauses(rest.contractClauses)) delete rest.contractClauses;
 
+  // 追加デフォルト値の省略（ロスレス復元可能）
+  if (rest.form === 50) delete rest.form;
+  if (rest.morale === 75) delete rest.morale;
+  if (rest.preferredFoot === 'Right') delete rest.preferredFoot;
+  if (rest.growthCurve === 'standard') delete rest.growthCurve;
+  if (rest.isHomegrown === false) delete rest.isHomegrown;
+  if (rest.slotIndex === null) delete rest.slotIndex;
+  if (rest.ratedAppearances === 0) delete rest.ratedAppearances;
+  if (rest.isStarter && rest.assignedPos === rest.pos) delete rest.assignedPos;
+  if (rest._profStrictInitialized === true) delete rest._profStrictInitialized;
+  if (rest.growthProgress && typeof rest.growthProgress === 'object' && Object.values(rest.growthProgress).every(v => !v)) {
+    delete rest.growthProgress;
+  }
+  if (rest.seasonGrowthDelta && typeof rest.seasonGrowthDelta === 'object' && Object.entries(rest.seasonGrowthDelta).every(([k, v]) => k === 'startOvr' ? false : !v) && rest.seasonGrowthDelta.startOvr === undefined) {
+    delete rest.seasonGrowthDelta;
+  }
+  if (rest.careerStats && typeof rest.careerStats === 'object' && !Array.isArray(rest.careerStats)) {
+    const cs = rest.careerStats;
+    const csA = cs.appearances || 0;
+    const csG = cs.goals || 0;
+    const csAs = cs.assists || 0;
+    const csM = cs.momCount || 0;
+    if (csA === 0 && csG === 0 && csAs === 0 && csM === 0) {
+      delete rest.careerStats;
+    } else {
+      rest._cs = csM > 0 ? [csA, csG, csAs, csM] : [csA, csG, csAs];
+      delete rest.careerStats;
+    }
+  }
+  if (compressHist) {
+    if (rest.firstName && rest.lastName && rest.name === `${rest.firstName[0]}. ${rest.lastName}`) {
+      // 氏名重複の削減（フルネーム復元は firstName + lastName で可能）
+      delete rest.name;
+    }
+    delete rest.seasonGrowthDelta;
+    delete rest.growthProgress;
+  }
+
   // avatarData の配列パック化
   if (!compressHist && rest.avatarData && typeof rest.avatarData === 'object' && !Array.isArray(rest.avatarData)) {
     const av = rest.avatarData;
@@ -521,6 +576,41 @@ function compactPlayerForSave(p, compressHist = false) {
  */
 function hydrateCompactedPlayer(p) {
   if (!p || typeof p !== 'object') return p;
+  if (Array.isArray(p._at) && p._at.length >= 6) {
+    p.attributes = {
+      finishing: Number(p._at[0]) || 50,
+      dribbling: Number(p._at[1]) || 50,
+      passing: Number(p._at[2]) || 50,
+      pace: Number(p._at[3]) || 50,
+      defending: Number(p._at[4]) || 50,
+      stamina: Number(p._at[5]) || 50
+    };
+    delete p._at;
+  }
+  if (Array.isArray(p._cs)) {
+    p.careerStats = {
+      appearances: Number(p._cs[0]) || 0,
+      goals: Number(p._cs[1]) || 0,
+      assists: Number(p._cs[2]) || 0
+    };
+    if (p._cs.length > 3) p.careerStats.momCount = Number(p._cs[3]) || 0;
+    delete p._cs;
+  } else if (p.careerStats === undefined) {
+    p.careerStats = { appearances: 0, goals: 0, assists: 0 };
+  }
+  if (p.name === undefined && p.firstName && p.lastName) {
+    p.name = `${p.firstName[0]}. ${p.lastName}`;
+  }
+  if (p.form === undefined) p.form = 50;
+  if (p.morale === undefined) p.morale = 75;
+  if (p.preferredFoot === undefined) p.preferredFoot = 'Right';
+  if (p.growthCurve === undefined) p.growthCurve = 'standard';
+  if (p.isHomegrown === undefined) p.isHomegrown = false;
+  if (p.slotIndex === undefined) p.slotIndex = null;
+  if (p.ratedAppearances === undefined) p.ratedAppearances = 0;
+  if (p.isStarter && p.assignedPos === undefined && p.pos !== undefined) p.assignedPos = p.pos;
+  if (p.growthProgress === undefined) p.growthProgress = {};
+  if (p.seasonGrowthDelta === undefined) p.seasonGrowthDelta = {};
   if (Array.isArray(p._av)) {
     if (!p.avatarData || typeof p.avatarData !== 'object') {
       p.avatarData = {
@@ -673,7 +763,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
         competitions: gameState.competitions,
         currentDayIndex: gameState.currentDayIndex,
         dailyLogs: gameState.dailyLogs,
-    clubJournal: Array.isArray(gameState.clubJournal) ? gameState.clubJournal : [],
+        clubJournal: Array.isArray(gameState.clubJournal) ? gameState.clubJournal.slice(-120) : [],
         lastWeekResults: gameState.lastWeekResults,
         lastMatchTicker: gameState.lastMatchTicker,
         matchHistory: gameState.matchHistory || [],
@@ -748,7 +838,22 @@ function saveGameToStorage(force = false, targetSlot = null) {
     totalPlayerWins: Number(gameState.totalPlayerWins || 0),
         lastConsultationMatchCount: Number(gameState.lastConsultationMatchCount || 0),
         consultationSeq: Number(gameState.consultationSeq || 0),
-        seasonAwardsHistory: Array.isArray(gameState.seasonAwardsHistory) ? gameState.seasonAwardsHistory.slice(0, 20) : [],
+        // 直近10シーズンはフル詳細を保持、11年目以降は軽量サマリー化して最大100年分を永続保存
+        seasonAwardsHistory: Array.isArray(gameState.seasonAwardsHistory)
+          ? gameState.seasonAwardsHistory.slice(0, 100).map((entry, idx) => {
+              if (!entry || typeof entry !== 'object' || idx < 10) return entry;
+              return {
+                season: entry.season,
+                seasonYear: entry.seasonYear,
+                championName: entry.championName || (entry.leagueChampion && entry.leagueChampion.name) || null,
+                playerRank: entry.playerRank || null,
+                mvp: entry.mvp ? { name: entry.mvp.name, clubName: entry.mvp.clubName, pos: entry.mvp.pos } : null,
+                topScorer: entry.topScorer ? { name: entry.topScorer.name, clubName: entry.topScorer.clubName, goals: entry.topScorer.goals } : null,
+                topAssister: entry.topAssister ? { name: entry.topAssister.name, clubName: entry.topAssister.clubName, assists: entry.topAssister.assists } : null,
+                _archived: true
+              };
+            })
+          : [],
         monthlyAwardsHistory: Array.isArray(gameState.monthlyAwardsHistory) ? gameState.monthlyAwardsHistory.slice(0, 24) : [],
         monthlyPlayerBaseline: (gameState.monthlyPlayerBaseline && typeof gameState.monthlyPlayerBaseline === 'object') ? gameState.monthlyPlayerBaseline : {},
         clubHallOfFame: (gameState.clubHallOfFame && typeof gameState.clubHallOfFame === 'object') ? gameState.clubHallOfFame : { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, titleRaceNewsSeason: null, seasonTimeline: [], seasonTopTransfer: null },
@@ -853,10 +958,26 @@ function saveGameToStorage(force = false, targetSlot = null) {
       yellowCardEvents: Array.isArray(r.yellowCardEvents) ? r.yellowCardEvents.map(slimYellowCard) : [],
       redCardEvents: Array.isArray(r.redCardEvents) ? r.redCardEvents.map(slimRedCard) : []
     }));
-    payload.state.schedule = slimScheduleWeeks(gameState.schedule);
-    payload.state.d1BackgroundSchedule = slimScheduleWeeks(gameState.d1BackgroundSchedule);
+    payload.state.schedule = slimScheduleWeeks(gameState.schedule, true);
+    payload.state.d1BackgroundSchedule = slimScheduleWeeks(gameState.d1BackgroundSchedule, true);
     payload.state.lastWeekResults = slimMatchList(gameState.lastWeekResults);
     payload.state.matchHistory = slimMatchList(gameState.matchHistory);
+    // competitionStats から出場0・得点0・アシスト0の空レコードを除外して容量削減
+    if (payload.state.competitionStats && typeof payload.state.competitionStats === 'object') {
+      const prunedCompStats = {};
+      for (const [ck, bucket] of Object.entries(payload.state.competitionStats)) {
+        if (!bucket || typeof bucket !== 'object') continue;
+        const cleanBucket = {};
+        for (const [pid, st] of Object.entries(bucket)) {
+          if (!st || typeof st !== 'object') continue;
+          if ((st.appearances || 0) > 0 || (st.goals || 0) > 0 || (st.assists || 0) > 0 || (st.cleanSheets || 0) > 0 || (st.momCount || 0) > 0) {
+            cleanBucket[pid] = st;
+          }
+        }
+        prunedCompStats[ck] = cleanBucket;
+      }
+      payload.state.competitionStats = prunedCompStats;
+    }
 
     // シリアライズ容量削減（元データ破壊なし）：
     // 1) calendar 内の matchFixture は schedule と完全重複するため除外（ロード時に再結合）し、matchResult 内の選手/クラブ全量も軽量化
@@ -904,7 +1025,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
         return copy;
       });
     };
-    payload.state.clubs = stripClubPlayerAttrs(gameState.clubs, false);
+    payload.state.clubs = stripClubPlayerAttrs(gameState.clubs, true);
     payload.state.transferMarket = stripPlayerListAttrs(gameState.transferMarket, false);
     // 欧州全135クラブ選手は履歴・アバターを省いてコンパクト化（アバターは描画時に自動補完）
     payload.state.euroTransferList = stripPlayerListAttrs(gameState.euroTransferList, true);
@@ -915,14 +1036,14 @@ function saveGameToStorage(force = false, targetSlot = null) {
         if (payload.state.competitions[divCompKey] && Array.isArray(payload.state.competitions[divCompKey].clubs)) {
           payload.state.competitions[divCompKey] = {
             ...payload.state.competitions[divCompKey],
-            clubs: stripClubPlayerAttrs(payload.state.competitions[divCompKey].clubs, false)
+            clubs: stripClubPlayerAttrs(payload.state.competitions[divCompKey].clubs, true)
           };
         }
       });
     }
 
     requestPersistentStorageOnce();
-    const hasIdb = typeof indexedDB !== 'undefined';
+    const hasIdb = typeof indexedDB !== 'undefined' && Boolean(indexedDB);
     const isLargeSave = Array.isArray(gameState.euroTransferList) && gameState.euroTransferList.length >= 600;
 
     if (hasIdb && (isLargeSave || __localStorageQuotaExceeded)) {

@@ -628,6 +628,10 @@ function generatePlayerProficiencies(primaryPos) {
  * 選手の適性データを確実に初期化・補完する（厳格連動・複数本適性）
  */
 function ensurePlayerProficiencies(p) {
+  if (!p) return p;
+  if (p._profStrictInitialized && Array.isArray(p.mainPositions) && Array.isArray(p.subPositions)) {
+    return p;
+  }
   const primary = p.primaryPosition || p.preferredPosition || p.pos;
   if (!Array.isArray(p.mainPositions)) {
     p.mainPositions = Array.isArray(p.majorPositions) && p.majorPositions.length > 0
@@ -646,8 +650,8 @@ function ensurePlayerProficiencies(p) {
     const profs = generatePlayerProficiencies(primary);
     p.mainPositions = profs.mainPositions;
     p.subPositions = profs.subPositions;
-    p._profStrictInitialized = true;
   }
+  p._profStrictInitialized = true;
 
   // 互換性同期
   p.majorPositions = p.mainPositions;
@@ -1204,62 +1208,116 @@ function tickPlayerFormDaily(player) {
  * 4. 【完全不適性】: 全く異なるポジション系列 ➜ factor: 0.70
  * ※ tests/test_unit_core.py 後方互換用文字列: factor: 0.92, factor: 0.8
  */
+const _FIT_RESULT_MAIN = Object.freeze({ type: 'main', factor: 1.0, label: '本適性' });
+const _FIT_RESULT_SUB_STD = Object.freeze({ type: 'sub', factor: 0.92, label: 'サブ適性' });
+const _FIT_RESULT_SUB_UTIL = Object.freeze({ type: 'sub', factor: 0.97, label: 'サブ適性' });
+const _FIT_RESULT_SUB_FOOT = Object.freeze({ type: 'sub', factor: 0.96, label: 'サブ適性' });
+const _FIT_RESULT_SEMI_STD = Object.freeze({ type: 'semi', factor: 0.85, label: '近接不適性' });
+const _FIT_RESULT_SEMI_UTIL = Object.freeze({ type: 'semi', factor: 0.91, label: '近接不適性' });
+const _FIT_RESULT_SEMI_FOOT = Object.freeze({ type: 'semi', factor: 0.89, label: '近接不適性' });
+const _FIT_RESULT_OUT_STD = Object.freeze({ type: 'out', factor: 0.70, label: '完全不適性' });
+const _FIT_RESULT_OUT_UTIL = Object.freeze({ type: 'out', factor: 0.78, label: '完全不適性' });
+const _POS_SERIES_GROUPS = [
+  ['LW', 'RW', 'LM', 'RM'],
+  ['CM', 'DM', 'AM'],
+  ['CB', 'LB', 'RB', 'DM'],
+  ['CF', 'LW', 'RW', 'AM'],
+  ['LB', 'RB', 'LM', 'RM']
+];
+
 function getPositionFitInfo(p, slotPos) {
+  if (!slotPos) return _FIT_RESULT_MAIN;
   ensurePlayerProficiencies(p);
-  const primary = p.primaryPosition || p.preferredPosition || p.pos;
-  const mains = Array.isArray(p.mainPositions) ? p.mainPositions : [primary];
-  const subs = Array.isArray(p.subPositions) ? p.subPositions : [];
-
-  if (!slotPos) {
-    return { type: 'main', factor: 1.0, label: '本適性' };
-  }
-
-  // サイドバックとウイングバックの完全同一化
   const normSlot = (slotPos === 'LWB') ? 'LB' : ((slotPos === 'RWB') ? 'RB' : slotPos);
-  const normMains = mains.map(m => (m === 'LWB') ? 'LB' : ((m === 'RWB') ? 'RB' : m));
-  const normSubs = subs.map(s => (s === 'LWB') ? 'LB' : ((s === 'RWB') ? 'RB' : s));
+  const mains = p.mainPositions;
+  const subs = p.subPositions;
 
   // 1. 本適性（100%発揮）
-  if (normMains.includes(normSlot)) {
-    return { type: 'main', factor: 1.0, label: '本適性' };
+  if (Array.isArray(mains)) {
+    for (let i = 0; i < mains.length; i++) {
+      const m = mains[i];
+      const nm = (m === 'LWB') ? 'LB' : ((m === 'RWB') ? 'RB' : m);
+      if (nm === normSlot) return _FIT_RESULT_MAIN;
+    }
+  } else {
+    const pri = p.primaryPosition || p.preferredPosition || p.pos;
+    if (((pri === 'LWB') ? 'LB' : ((pri === 'RWB') ? 'RB' : pri)) === normSlot) return _FIT_RESULT_MAIN;
   }
 
-  // 2. サブ適性（実装値 0.92 に統一）
-  const traits = Array.isArray(p.traits) ? p.traits : [];
-  const hasUtility = traits.includes('万能ユーティリティ');
-  const hasBothFoot = traits.includes('両足のスペシャリスト');
-  const isOppositeFlank = (
-    (['LW', 'LM', 'LB'].includes(normSlot) && normMains.concat(normSubs).some(x => ['RW', 'RM', 'RB'].includes(x))) ||
-    (['RW', 'RM', 'RB'].includes(normSlot) && normMains.concat(normSubs).some(x => ['LW', 'LM', 'LB'].includes(x)))
-  );
+  const traits = Array.isArray(p.traits) ? p.traits : null;
+  let hasUtility = false;
+  let hasBothFoot = false;
+  if (traits) {
+    for (let i = 0; i < traits.length; i++) {
+      if (traits[i] === '万能ユーティリティ') hasUtility = true;
+      else if (traits[i] === '両足のスペシャリスト') hasBothFoot = true;
+    }
+  }
 
-  if (normSubs.includes(normSlot)) {
-    if (hasUtility) return { type: 'sub', factor: 0.97, label: 'サブ適性' };
-    if (hasBothFoot && isOppositeFlank) return { type: 'sub', factor: 0.96, label: 'サブ適性' };
-    return { type: 'sub', factor: 0.92, label: 'サブ適性' };
+  const checkOppositeFlank = () => {
+    if (!hasBothFoot) return false;
+    const isLeftSlot = normSlot === 'LW' || normSlot === 'LM' || normSlot === 'LB';
+    const isRightSlot = normSlot === 'RW' || normSlot === 'RM' || normSlot === 'RB';
+    if (!isLeftSlot && !isRightSlot) return false;
+    const hasOpp = (arr) => {
+      if (!Array.isArray(arr)) return false;
+      for (let i = 0; i < arr.length; i++) {
+        const x = (arr[i] === 'LWB') ? 'LB' : ((arr[i] === 'RWB') ? 'RB' : arr[i]);
+        if (isLeftSlot && (x === 'RW' || x === 'RM' || x === 'RB')) return true;
+        if (isRightSlot && (x === 'LW' || x === 'LM' || x === 'LB')) return true;
+      }
+      return false;
+    };
+    return hasOpp(mains) || hasOpp(subs);
+  };
+
+  // 2. サブ適性（実装値 0.92 に統一）
+  if (Array.isArray(subs)) {
+    for (let i = 0; i < subs.length; i++) {
+      const s = subs[i];
+      const ns = (s === 'LWB') ? 'LB' : ((s === 'RWB') ? 'RB' : s);
+      if (ns === normSlot) {
+        if (hasUtility) return _FIT_RESULT_SUB_UTIL;
+        if (checkOppositeFlank()) return _FIT_RESULT_SUB_FOOT;
+        return _FIT_RESULT_SUB_STD;
+      }
+    }
   }
 
   // 3. 近接ポジション判定（同系列グループ内だが未習得）
-  const seriesGroups = [
-    ['LW', 'RW', 'LM', 'RM'],       // サイド攻撃系列
-    ['CM', 'DM', 'AM'],             // 中央中盤系列
-    ['CB', 'LB', 'RB', 'DM'],       // 守備・DF系列
-    ['CF', 'LW', 'RW', 'AM'],       // 前線FW系列
-    ['LB', 'RB', 'LM', 'RM']        // サイド全般系列
-  ];
-
-  const playerAllNorm = [...normMains, ...normSubs];
-  const isNear = seriesGroups.some(group => {
-    return group.includes(normSlot) && playerAllNorm.some(pos => group.includes(pos));
-  });
-
-  if (isNear && normSlot !== 'GK' && !playerAllNorm.includes('GK')) {
-    const semiFactor = hasUtility ? 0.91 : (hasBothFoot && isOppositeFlank ? 0.89 : 0.85);
-    return { type: 'semi', factor: semiFactor, label: '近接不適性' };
+  if (normSlot !== 'GK') {
+    let hasGk = false;
+    if (Array.isArray(mains)) {
+      for (let i = 0; i < mains.length; i++) { if (mains[i] === 'GK') { hasGk = true; break; } }
+    }
+    if (!hasGk) {
+      for (let g = 0; g < _POS_SERIES_GROUPS.length; g++) {
+        const grp = _POS_SERIES_GROUPS[g];
+        if (!grp.includes(normSlot)) continue;
+        let matched = false;
+        if (Array.isArray(mains)) {
+          for (let i = 0; i < mains.length; i++) {
+            const nm = (mains[i] === 'LWB') ? 'LB' : ((mains[i] === 'RWB') ? 'RB' : mains[i]);
+            if (grp.includes(nm)) { matched = true; break; }
+          }
+        }
+        if (!matched && Array.isArray(subs)) {
+          for (let i = 0; i < subs.length; i++) {
+            const ns = (subs[i] === 'LWB') ? 'LB' : ((subs[i] === 'RWB') ? 'RB' : subs[i]);
+            if (grp.includes(ns)) { matched = true; break; }
+          }
+        }
+        if (matched) {
+          if (hasUtility) return _FIT_RESULT_SEMI_UTIL;
+          if (checkOppositeFlank()) return _FIT_RESULT_SEMI_FOOT;
+          return _FIT_RESULT_SEMI_STD;
+        }
+      }
+    }
   }
 
   // 4. 完全不適性（70%発揮・重度ペナルティ）
-  return { type: 'out', factor: hasUtility ? 0.78 : 0.70, label: '完全不適性' };
+  return hasUtility ? _FIT_RESULT_OUT_UTIL : _FIT_RESULT_OUT_STD;
 }
 
 const PLAYER_ATTR_KEYS = ['finishing', 'dribbling', 'passing', 'pace', 'defending', 'stamina'];
@@ -2288,12 +2346,12 @@ function generatePositionAttributes(pos, center, { minVal = 1, maxVal = 99, spre
     case 'SB':
     case 'LWB':
     case 'RWB':
-      finishing = c(center - 18 + r(-6, 6));
-      dribbling = c(center - 4 + r(-6, 7));
-      passing   = c(center - 2 + r(-6, 7));
-      pace      = c(center + 4 + r(-5, 8));
-      defending = c(center + 1 + r(-5, 7));
-      stamina   = c(center + 4 + r(-5, 8));
+      finishing = c(center - 19 + r(-6, 6));
+      dribbling = c(center - 5 + r(-6, 7));
+      passing   = c(center - 3 + r(-6, 7));
+      pace      = c(center + 2 + r(-5, 8));
+      defending = c(center - 1 + r(-5, 7));
+      stamina   = c(center + 2 + r(-5, 8));
       break;
     case 'DM':
       finishing = c(center - 14 + r(-6, 6));
@@ -2314,30 +2372,30 @@ function generatePositionAttributes(pos, center, { minVal = 1, maxVal = 99, spre
     case 'LM':
     case 'RM':
     case 'SM':
-      finishing = c(center - 4 + r(-6, 7));
-      dribbling = c(center + 2 + r(-5, 8));
-      passing   = c(center + 1 + r(-5, 7));
-      pace      = c(center + 4 + r(-5, 8));
-      defending = c(center - 10 + r(-6, 7));
-      stamina   = c(center + 3 + r(-5, 7));
+      finishing = c(center - 2 + r(-6, 7));
+      dribbling = c(center + 4 + r(-5, 8));
+      passing   = c(center + 3 + r(-5, 7));
+      pace      = c(center + 5 + r(-5, 8));
+      defending = c(center - 8 + r(-6, 7));
+      stamina   = c(center + 4 + r(-5, 7));
       break;
     case 'AM':
-      finishing = c(center + 1 + r(-6, 8));
-      dribbling = c(center + 3 + r(-5, 8));
-      passing   = c(center + 4 + r(-5, 8));
-      pace      = c(center - 2 + r(-6, 7));
-      defending = c(center - 16 + r(-6, 6));
-      stamina   = c(center - 3 + r(-6, 7));
+      finishing = c(center + 3 + r(-6, 8));
+      dribbling = c(center + 5 + r(-5, 8));
+      passing   = c(center + 6 + r(-5, 8));
+      pace      = c(center + r(-6, 7));
+      defending = c(center - 15 + r(-6, 6));
+      stamina   = c(center - 1 + r(-6, 7));
       break;
     case 'LW':
     case 'RW':
     case 'WG':
-      finishing = c(center + 1 + r(-6, 8));
-      dribbling = c(center + 4 + r(-5, 8));
-      passing   = c(center - 3 + r(-6, 7));
-      pace      = c(center + 5 + r(-5, 8));
+      finishing = c(center - 1 + r(-6, 8));
+      dribbling = c(center + 2 + r(-5, 8));
+      passing   = c(center - 4 + r(-6, 7));
+      pace      = c(center + 3 + r(-5, 8));
       defending = c(center - 22 + r(-6, 6));
-      stamina   = c(center + r(-6, 7));
+      stamina   = c(center - 1 + r(-6, 7));
       break;
     case 'CF':
     case 'ST':
@@ -2570,8 +2628,8 @@ function createPlayer(pos, basePower, isStarter, usedNames, customAgeRange = nul
     assists: 0,
     totalRating: 0,
     lastDiff: null,
-    growthProgress: { atk: 0, def: 0, sta: 0 },
-    seasonGrowthDelta: { atk: 0, def: 0, sta: 0 },
+    growthProgress: {},
+    seasonGrowthDelta: {},
     squadStatus: isStarter ? ((basePower >= 75) ? 'key' : 'first_team') : (age <= 21 ? 'prospect' : 'rotation'),
     morale: 75,
     unhappyReason: null,
@@ -2682,8 +2740,8 @@ function createYouthPlayer(pos, usedNames, forcedNationality = null, divisionOve
     assists: 0,
     totalRating: 0,
     lastDiff: null,
-    growthProgress: { atk: 0, def: 0, sta: 0 },
-    seasonGrowthDelta: { atk: 0, def: 0, sta: 0 },
+    growthProgress: {},
+    seasonGrowthDelta: {},
     squadStatus: 'prospect',
     morale: 80,
     unhappyReason: null,
@@ -3235,16 +3293,25 @@ function generateEuropeanTransferList(existingUsedNames = null, scoutingLv = 1) 
   const existingList = Array.isArray(gameState.euroTransferList) ? gameState.euroTransferList : [];
   const isSeasonRefresh = existingList.length >= euroClubs.length * 10;
   const playersByClub = new Map();
+  const euroClubDefById = new Map();
   for (const c of euroClubs) {
     playersByClub.set(c.id, []);
+    euroClubDefById.set(c.id, c);
   }
 
   for (const p of existingList) {
     if (!p || p.isRetired) continue;
     const isPre = Boolean(p.preContract || preContractIds.has(p.id));
+    const cid = p.euroClubId || p.clubId;
+    const clubDef = cid ? euroClubDefById.get(cid) : null;
     if (isSeasonRefresh && !isPre) {
       const age = p.age || 25;
-      if (age >= 37 || (age >= 35 && Math.random() < 0.45) || (age === 34 && Math.random() < 0.18)) {
+      const curOvr = getPlayerOverallRating(p);
+      const clubBp = clubDef && typeof getCalibratedForeignClubPower === 'function'
+        ? getCalibratedForeignClubPower(clubDef)
+        : ((clubDef && clubDef.basePower) || 66);
+      const clubOvrCap = clubBp >= 77 ? 91 : (clubBp >= 74 ? 88 : (clubBp >= 70 ? 84 : (clubBp >= 65 ? 79 : 75)));
+      if (age >= 36 || (age >= 34 && Math.random() < 0.48) || (age === 33 && Math.random() < 0.22) || (age >= 30 && curOvr < Math.max(48, clubBp - 14))) {
         continue;
       }
       if ((p.contractYears || 0) <= 0) {
@@ -3254,8 +3321,33 @@ function generateEuropeanTransferList(existingUsedNames = null, scoutingLv = 1) 
           continue;
         }
       }
+      // 欧州クラブ選手も年次で自然な成長・衰えを反映し、国内リーグとのデフレ乖離を防ぐ
+      const pAttrs = getPlayerFiveAttributes(p);
+      const posW = getPositionGrowthWeights(p.primaryPosition || p.pos || 'CM');
+      const headroom = Math.max(0, clubOvrCap - curOvr);
+      let baseDelta = 0;
+      if (age <= 21) baseDelta = headroom > 4 ? randInt(1, 3) : (headroom > 0 ? 1 : 0);
+      else if (age <= 24) baseDelta = headroom > 3 ? randInt(1, 2) : (headroom > 0 && Math.random() < 0.5 ? 1 : 0);
+      else if (age <= 27) baseDelta = (headroom > 2 && Math.random() < 0.35) ? 1 : 0;
+      else if (age >= 31) baseDelta = -randInt(1, age >= 33 ? 3 : 2);
+      if (baseDelta !== 0) {
+        for (const k of PLAYER_ATTR_KEYS) {
+          if ((p.primaryPosition || p.pos) === 'GK' && (k === 'finishing' || k === 'dribbling')) continue;
+          const step = baseDelta > 0
+            ? Math.round(baseDelta * clamp(posW[k] || 0.7, 0.4, 1.35))
+            : Math.round(baseDelta * ((k === 'pace' || k === 'stamina') ? 1.15 : 0.75));
+          pAttrs[k] = clamp((pAttrs[k] || 50) + step, 18, 96);
+        }
+        p.attributes = pAttrs;
+        if (getPlayerOverallRating(p) > clubOvrCap) {
+          capGeneratedPlayerOvr(p, clubOvrCap);
+        } else {
+          p.wage = calculatePlayerWage(p);
+          p.salary = p.wage * 52;
+          p.transferFee = calculateTransferFee(p);
+        }
+      }
     }
-    const cid = p.euroClubId || p.clubId;
     if (!cid || !playersByClub.has(cid)) continue;
     if (!isSeasonRefresh && !isPre) continue;
     playersByClub.get(cid).push(p);
@@ -3981,7 +4073,7 @@ function replenishCpuSquadToMinimum(club, minActive = CPU_MIN_ACTIVE_SQUAD_SIZE,
     p.clubId = club.id;
     p.isFreeAgent = false;
     p.contractYears = randInt(3, 5);
-    p.wage = calculatePlayerWage(p);
+    p.wage = calculatePlayerWage(p, clubDiv);
     p.salary = p.wage * 52;
     p.isStarter = false;
     p.isBench = false;
@@ -4062,7 +4154,7 @@ function replenishCpuSquadOffseason(club, usedNames = null) {
     p.clubId = club.id;
     p.isFreeAgent = false;
     p.contractYears = randInt(3, 5);
-    p.wage = calculatePlayerWage(p);
+    p.wage = calculatePlayerWage(p, clubDiv);
     p.salary = p.wage * 52;
     p.isStarter = false;
     p.isBench = false;
@@ -4306,12 +4398,125 @@ function findOptimalAssignment(players, slots, compCategory = 'league', options 
   const M = slots.length;   // スロット数 (11枠)
   if (N < M) return null;
 
+  // スロット非依存の選手スコア・係数を1回だけ事前計算（11倍の重複計算を排除）
+  const discCat = typeof resolveDisciplineCategory === 'function' ? resolveDisciplineCategory(compCategory) : compCategory;
+  const excludeIntl = shouldExcludeIntlDutyForLineup(options);
+  const isEuroComp = (compCategory === 'championsCup' || compCategory === 'europaCup' || compCategory === 'conferenceCup');
+  const isCpu = Boolean(options && options.isCpuTurnover);
+  const profile = resolveTurnoverProfile(compCategory, options);
+  const fatigueMult = profile.isCongested ? 1.25 : 1.0;
+  const cupGkId = (profile.allowCupGk && options && options.cupGkId) ? options.cupGkId : null;
+
+  const baseScores = new Float64Array(N);
+  const baseOvrs = new Float64Array(N);
+  const nonFitFactors = new Float64Array(N);
+  const isGkArr = new Uint8Array(N);
+
+  for (let i = 0; i < N; i++) {
+    const pl = players[i];
+    ensurePlayerProficiencies(pl);
+    let bs = 0;
+    const isInjured = (pl.injuryWeeks > 0) || (pl.injuryDays > 0);
+    if (isInjured) bs -= 2000;
+    if (typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(pl, discCat)) bs -= 8000;
+    if (pl.onIntlDuty && excludeIntl) bs -= 8000;
+    if (pl.loanStatus && pl.loanStatus.isLoanOut) bs -= 20000;
+
+    isGkArr[i] = (pl.pos === 'GK' || (Array.isArray(pl.mainPositions) && pl.mainPositions.includes('GK'))) ? 1 : 0;
+    baseOvrs[i] = getPlayerOverallRating(pl);
+    const condF = getPlayerConditionPerformanceFactor(pl);
+    nonFitFactors[i] = (isInjured ? 0.75 : 1.0) * condF;
+
+    const ftg = typeof pl.fatigue === 'number' ? pl.fatigue : 0;
+    let ftgPenalty = 0;
+    let freshBonus = 0;
+    if (profile.level === 3) {
+      if (ftg >= 65) ftgPenalty = 24;
+      else if (ftg >= 45) ftgPenalty = 14;
+      else if (ftg >= 25) ftgPenalty = 6;
+      else if (ftg <= 12) freshBonus = 5;
+    } else if (profile.level === 2) {
+      if (ftg >= 75) ftgPenalty = 26;
+      else if (ftg >= 55) ftgPenalty = 15;
+      else if (ftg >= 35) ftgPenalty = 6;
+      else if (ftg <= 12) freshBonus = 4;
+    } else if (profile.level === 1) {
+      if (ftg >= 80) ftgPenalty = 26;
+      else if (ftg >= 65) ftgPenalty = 14;
+      else if (ftg >= 50) ftgPenalty = 6;
+      else if (ftg <= 12) freshBonus = 3;
+    } else if (isCpu) {
+      if (isEuroComp) {
+        if (ftg >= 80) ftgPenalty = 26;
+        else if (ftg >= 65) ftgPenalty = 12;
+        else if (ftg <= 12) freshBonus = 2;
+      } else if (ftg >= 80) {
+        if (!profile.isCongested) bs -= 28;
+        else ftgPenalty = 28;
+      } else if (ftg >= 60) ftgPenalty = 18;
+      else if (ftg >= 42) ftgPenalty = 10;
+      else if (ftg >= 28) ftgPenalty = 5;
+      else if (ftg <= 12) freshBonus = 4;
+    } else {
+      if (ftg >= 80) ftgPenalty = 18;
+      else if (ftg >= 65) ftgPenalty = 8;
+      else if (ftg >= 50) ftgPenalty = 3;
+      else if (ftg <= 12) freshBonus = 2;
+    }
+    if (ftgPenalty > 0) bs -= ftgPenalty * fatigueMult;
+    if (freshBonus > 0) bs += freshBonus;
+
+    const staVal = getPlayerStaminaVal(pl);
+    if (staVal) bs += (staVal - 70) * 0.05;
+
+    const apps = typeof pl.appearances === 'number' ? pl.appearances : 0;
+    const age = typeof pl.age === 'number' ? pl.age : 25;
+    if (profile.level === 3) {
+      bs -= Math.min(28, apps * 0.65);
+      if (apps <= 12) bs += 10;
+      if (age <= 21) bs += 5;
+    } else if (profile.level === 2) {
+      bs -= Math.min(18, apps * 0.45);
+      if (apps <= 12) bs += 7;
+      if (age <= 21) bs += 3;
+    } else if (profile.level === 1) {
+      bs -= Math.min(10, apps * 0.25);
+      if (apps <= 12) bs += 4;
+    }
+    if (isCpu) {
+      if (!isEuroComp) {
+        if (apps >= 40) bs -= Math.min(50, (apps - 39) * 2.2);
+        if (apps >= 52) bs -= 25;
+      } else if (apps >= 55) {
+        bs -= 12;
+      }
+    }
+    baseScores[i] = bs;
+  }
+
   // コスト行列 W[j][i]: スロット j と 選手 i のスコア
-  // M <= N なのでスロットを行(0..M-1)、選手を列(0..N-1)とする
   const W = Array.from({ length: M }, () => new Float64Array(N));
   for (let j = 0; j < M; j++) {
+    const slotPos = slots[j].pos;
+    const isGkSlot = slotPos === 'GK';
+    const rowW = W[j];
     for (let i = 0; i < N; i++) {
-      W[j][i] = calculateSlotPlayerScore(players[i], slots[j].pos, compCategory, options);
+      let sc = baseScores[i];
+      const isGkP = isGkArr[i] === 1;
+      if (isGkSlot) {
+        sc += isGkP ? 1000 : -9500;
+        if (isGkP && cupGkId && players[i].id === cupGkId) sc += 10;
+      } else if (isGkP) {
+        sc -= 9500;
+      }
+      const fitInfo = getPositionFitInfo(players[i], slotPos);
+      const effOvr = clamp(Math.round(baseOvrs[i] * fitInfo.factor * nonFitFactors[i]), 1, 99);
+      sc += effOvr;
+      if (fitInfo.type === 'main') sc += 4;
+      else if (fitInfo.type === 'sub') sc += 1;
+      else if (fitInfo.type === 'semi' || fitInfo.type === 'adjacent') sc -= 5;
+      else sc -= 20;
+      rowW[i] = sc;
     }
   }
 
@@ -5114,19 +5319,22 @@ function computeStatGrowth(player, isPlayerClub = false, clubContext = null) {
   const applySoftCap = (delta, curVal) => {
     if (delta <= 0) return delta;
     if (!isPlayerClub && cpuDiv === 'd4') {
-      if (curVal >= 58) return Math.min(1, Math.round(delta * 0.30));
-      if (curVal >= 54) return Math.min(2, Math.round(delta * 0.60));
+      if (curVal >= 51) return 0;
+      if (curVal >= 47) return Math.min(1, Math.round(delta * 0.25));
+      if (curVal >= 44) return Math.min(1, Math.round(delta * 0.50));
     } else if (!isPlayerClub && cpuDiv === 'd3') {
-      if (curVal >= 65) return Math.min(1, Math.round(delta * 0.35));
-      if (curVal >= 61) return Math.min(2, Math.round(delta * 0.65));
+      if (curVal >= 58) return 0;
+      if (curVal >= 54) return Math.min(1, Math.round(delta * 0.25));
+      if (curVal >= 50) return Math.min(1, Math.round(delta * 0.55));
     } else if (!isPlayerClub && cpuDiv === 'd2') {
-      if (curVal >= 72) return Math.min(1, Math.round(delta * 0.35));
-      if (curVal >= 67) return Math.min(2, Math.round(delta * 0.65));
+      if (curVal >= 66) return 0;
+      if (curVal >= 61) return Math.min(1, Math.round(delta * 0.28));
+      if (curVal >= 57) return Math.min(2, Math.round(delta * 0.55));
     }
-    if (curVal >= 88) return Math.min(1, Math.round(delta * 0.30));
-    if (curVal >= 84) return Math.min(2, Math.max(delta >= 2 ? 1 : 0, Math.round(delta * 0.50)));
-    if (curVal >= 80) return Math.min(3, Math.max(1, Math.round(delta * 0.72)));
-    return Math.min(5, delta);
+    if (curVal >= 86) return Math.min(1, Math.round(delta * 0.25));
+    if (curVal >= 81) return Math.min(2, Math.max(delta >= 2 ? 1 : 0, Math.round(delta * 0.45)));
+    if (curVal >= 76) return Math.min(2, Math.max(1, Math.round(delta * 0.65)));
+    return Math.min(4, delta);
   };
   const attrs = getPlayerFiveAttributes(player);
   const rawDeltas = {
@@ -5378,9 +5586,23 @@ function applyPostMatchRealTimeGrowth(player, club, rating, goals = 0, assists =
   const divKey = !isPlayerClub && typeof getClubDivision === 'function' ? getClubDivision(club) : 'd1';
   let divScale = 1.0;
   if (!isPlayerClub) {
-    if (divKey === 'd4' && curOvr >= 56) divScale = 0.35;
-    else if (divKey === 'd3' && curOvr >= 63) divScale = 0.40;
-    else if (divKey === 'd2' && curOvr >= 70) divScale = 0.45;
+    if (divKey === 'd4') {
+      if (curOvr >= 51) divScale = 0.08;
+      else if (curOvr >= 47) divScale = 0.25;
+      else divScale = 0.55;
+    } else if (divKey === 'd3') {
+      if (curOvr >= 58) divScale = 0.10;
+      else if (curOvr >= 54) divScale = 0.30;
+      else divScale = 0.60;
+    } else if (divKey === 'd2') {
+      if (curOvr >= 66) divScale = 0.12;
+      else if (curOvr >= 61) divScale = 0.35;
+      else divScale = 0.68;
+    } else if (curOvr >= 78) {
+      divScale = 0.45;
+    } else if (curOvr >= 73) {
+      divScale = 0.70;
+    }
   }
 
   const w = getPositionGrowthWeights(player.primaryPosition || player.pos || 'CM');
@@ -5525,22 +5747,29 @@ function applyMonthlyRealTimeGrowthForClub(club, isPlayerClub = false) {
 /**
  * 33歳以上の選手の現役引退判定
  */
-function shouldPlayerRetire(player) {
+function shouldPlayerRetire(player, divKey = null) {
   if (!player) return false;
   if (player.retirementStatus === 'persuaded') return false;
   if (player.retirementStatus === 'accepted') return true;
+  const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(player) : 60;
+  // 極端な低OVRで衰えきった選手の長期滞留を防止
+  if ((player.age || 25) >= 28 && ovr <= 34) return true;
+  const minFloorByDiv = { d1: 52, d2: 45, d3: 40, d4: 35 };
+  const floorOvr = divKey && minFloorByDiv[divKey] ? minFloorByDiv[divKey] : 42;
+  if ((player.age || 25) >= 31 && ovr < floorOvr && Math.random() < 0.60) return true;
   if (player.age < 33) return false;
-  let baseProb = 0.25;
-  if (player.age === 34) baseProb = 0.40;
-  else if (player.age === 35) baseProb = 0.60;
-  else if (player.age >= 36) baseProb = 0.82;
+  let baseProb = 0.28;
+  if (player.age === 34) baseProb = 0.45;
+  else if (player.age === 35) baseProb = 0.65;
+  else if (player.age >= 36) baseProb = 0.85;
+  if (ovr < floorOvr + 4) baseProb += 0.18;
 
   const normCurve = typeof normalizeGrowthCurveId === 'function' ? normalizeGrowthCurveId(player.growthCurve) : player.growthCurve;
   if (normCurve === 'late_bloom' || normCurve === 'steady_iron') baseProb -= 0.15;
   if (normCurve === 'early_fade') baseProb += 0.15;
   if (normCurve === 'fragile_genius') baseProb += 0.10;
 
-  return Math.random() < baseProb;
+  return Math.random() < clamp(baseProb, 0.05, 0.98);
 }
 
 /**
@@ -6405,8 +6634,15 @@ function getClubMaxSupporters(club) {
     }
     const minPlayerCap = div === 'd4' ? 8500 : (div === 'd3' ? 12000 : (div === 'd2' ? 18000 : 26000));
     const baseCap = Math.max(minPlayerCap, Math.round(initSup * 1.18), Math.round(stCap * 1.05));
-    const lvBonus = (stadiumLv - 1) * 2000;
-    return Math.min(75000, baseCap + lvBonus);
+    const lvBonus = (stadiumLv - 1) * 2500;
+    // タイトル獲得実績・長期クラブ格付けによる動的ファンベース上限拡張（最大10万人規模）
+    let trophyBonus = 0;
+    if (typeof gameState !== 'undefined' && gameState && gameState.clubHallOfFame && Array.isArray(gameState.clubHallOfFame.seasonTimeline)) {
+      const tl = gameState.clubHallOfFame.seasonTimeline;
+      const majorTitles = tl.filter(x => x && (x.leagueTitle || x.euroTitle || x.cupTitle)).length;
+      trophyBonus = Math.min(25000, majorTitles * 2500);
+    }
+    return Math.min(100000, baseCap + lvBonus + trophyBonus);
   }
   if (divMeta && div !== 'd1') {
     return Math.min(divMeta.maxCpuSupporters, Math.max(Math.round(divMeta.minSupporters * 2), Math.round(initSup * 1.20)));

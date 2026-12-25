@@ -455,7 +455,20 @@ function getAllBigFiveClubs() {
 function prepareClubLineupForQuickMatch(club, compCategory = 'league', matchContext = null) {
   if (!club || club.isPlayer) return;
   if (Array.isArray(club.players) && club.players.length >= 11 && typeof optimizeClubStarters === 'function') {
-    optimizeClubStarters(club, compCategory, matchContext);
+    const isBgLowerLeague = (compCategory === 'd2' || compCategory === 'd3' || compCategory === 'd4');
+    if (isBgLowerLeague) {
+      // プレイヤー不在の下部リーグ試合では、負傷・離脱や6節ごとのローテ時のみ再編成して計算負荷を大幅削減
+      const starters = club.players.filter(p => p && p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
+      const hasUnavailableStarter = starters.length < 11 || starters.some(p => (p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0);
+      const playedNow = club.played || 0;
+      const lastOpt = typeof club._lastQuickOptPlayed === 'number' ? club._lastQuickOptPlayed : -99;
+      if (hasUnavailableStarter || (playedNow - lastOpt) >= 6) {
+        optimizeClubStarters(club, compCategory, matchContext);
+        club._lastQuickOptPlayed = playedNow;
+      }
+    } else {
+      optimizeClubStarters(club, compCategory, matchContext);
+    }
   }
   if (isForeignEuroClub(club) && Array.isArray(club.players) && club.players.length >= 11 && typeof applyForeignEuroMatchFatigueBaseline === 'function') {
     const starters = club.players.filter(p => p && p.isStarter && !p.isRetired);
@@ -1263,10 +1276,15 @@ function advanceLowerDivisionWeek(compKey, divKey) {
   const supGain = divKey === 'd4' ? 20 : (divKey === 'd3' ? 35 : 60);
   const supLoss = divKey === 'd4' ? -8 : (divKey === 'd3' ? -15 : -25);
 
+  const clubById = new Map();
+  for (const c of comp.clubs) {
+    if (c && c.id) clubById.set(c.id, c);
+  }
+
   for (const m of weekMatches) {
     if (!m || m.played) continue;
-    const h = comp.clubs.find(c => c.id === m.homeId) || m.homeClub;
-    const a = comp.clubs.find(c => c.id === m.awayId) || m.awayClub;
+    const h = clubById.get(m.homeId) || m.homeClub;
+    const a = clubById.get(m.awayId) || m.awayClub;
     if (!h || !a) continue;
 
     const res = simQuickMatch(h, a, divKey);
@@ -1440,11 +1458,12 @@ function advanceIndependentOtherDivisionsForDay(dayIndex) {
     if (!comp || !Array.isArray(comp.schedule) || comp.schedule.length === 0) continue;
     const divOffsets = offsetsMap[ld.div];
     if (!Array.isArray(divOffsets) || divOffsets.length === 0) continue;
+    const curW = comp.currentWeek || 0;
+    if (curW >= comp.schedule.length || (curW < divOffsets.length && divOffsets[curW] > dayIndex)) continue;
 
-    let expectedW = 0;
-    for (let i = 0; i < divOffsets.length; i++) {
-      if (divOffsets[i] <= dayIndex) expectedW++;
-      else break;
+    let expectedW = curW;
+    while (expectedW < divOffsets.length && divOffsets[expectedW] <= dayIndex) {
+      expectedW++;
     }
     const maxW = comp.schedule.length;
     const targetW = Math.min(maxW, expectedW);
@@ -1666,12 +1685,20 @@ function getForeignManagedClubIdSet() {
   return ids;
 }
 
+let _foreignClubPlayersIndexCache = null;
+let _foreignClubPlayersIndexCacheKey = '';
+
 /**
- * 既存の他国選手（euroTransferList および欧州コンペ参加クラブ所属選手）を clubId ごとに索引化する
+ * 既存の他国選手（euroTransferList および欧州コンペ参加クラブ所属選手）を clubId ごとに索引化する（週次キャッシュ付き）
  */
-function _buildForeignClubPlayersIndex() {
+function _buildForeignClubPlayersIndex(forceRebuild = false) {
+  if (typeof gameState === 'undefined' || !gameState) return new Map();
+  const euroLen = Array.isArray(gameState.euroTransferList) ? gameState.euroTransferList.length : 0;
+  const cacheKey = `${gameState.season || 1}_${gameState.currentWeek || 0}_${euroLen}`;
+  if (!forceRebuild && _foreignClubPlayersIndexCache && _foreignClubPlayersIndexCacheKey === cacheKey) {
+    return _foreignClubPlayersIndexCache;
+  }
   const byClub = new Map();
-  if (typeof gameState === 'undefined' || !gameState) return byClub;
   const seenPlayerIds = new Set();
   const pushPlayer = (p, fallbackClubId = null) => {
     if (!p || p.isRetired || !p.id || seenPlayerIds.has(p.id)) return;
@@ -1694,6 +1721,8 @@ function _buildForeignClubPlayersIndex() {
       }
     }
   }
+  _foreignClubPlayersIndexCache = byClub;
+  _foreignClubPlayersIndexCacheKey = cacheKey;
   return byClub;
 }
 
@@ -4472,16 +4501,25 @@ function dehydrateCompetitionsForSave(comps) {
     }
   }
 
+  const euroListIdSet = new Set();
+  if (typeof gameState !== 'undefined' && Array.isArray(gameState.euroTransferList)) {
+    gameState.euroTransferList.forEach(ep => { if (ep && ep.id) euroListIdSet.add(ep.id); });
+  }
+
   const foreignClubPlayers = {};
   const collectForeignPlayers = (c) => {
     if (!c || typeof c !== 'object' || !c.id) return;
     if (engClubIds.has(c.id) || c.country === 'ENG') return;
     if (Array.isArray(c.players) && c.players.length > 0 && !foreignClubPlayers[c.id]) {
-      foreignClubPlayers[c.id] = c.players.map(p => {
-        if (!p || typeof p !== 'object') return p;
-        const { attributes, valueHistory, seasonHistory, avatarData, ...rest } = p;
-        return rest;
-      });
+      // euroTransferList に正本がある選手は重複保存せず、独自選手のみ6能力パック付きで保存
+      const uniqueOnly = c.players.filter(p => p && p.id && !euroListIdSet.has(p.id) && !p._isMatchPlaceholder);
+      if (uniqueOnly.length > 0) {
+        foreignClubPlayers[c.id] = uniqueOnly.map(p => {
+          if (typeof compactPlayerForSave === 'function') return compactPlayerForSave(p, true);
+          const { valueHistory, seasonHistory, avatarData, ...rest } = p;
+          return rest;
+        });
+      }
     }
   };
 
@@ -4543,14 +4581,45 @@ function dehydrateCompetitionsForSave(comps) {
     };
   };
 
-  const slimMatch = (m) => {
+  const slimMatch = (m, minimal = false) => {
     if (!m || typeof m !== 'object') return m;
-    const out = {
-      ...m,
-      homeClub: slimClub(m.homeClub),
-      awayClub: slimClub(m.awayClub),
-      winnerClub: slimClub(m.winnerClub)
-    };
+    const out = { ...m };
+    if (out.homeClub) {
+      collectForeignPlayers(out.homeClub);
+      if (!out.homeId && out.homeClub.id) out.homeId = out.homeClub.id;
+      delete out.homeClub;
+    }
+    if (out.awayClub) {
+      collectForeignPlayers(out.awayClub);
+      if (!out.awayId && out.awayClub.id) out.awayId = out.awayClub.id;
+      delete out.awayClub;
+    }
+    if (out.winnerClub) {
+      collectForeignPlayers(out.winnerClub);
+      if (!out.winnerId && out.winnerClub.id) out.winnerId = out.winnerClub.id;
+      delete out.winnerClub;
+    }
+    if (out.otherHomeClub) {
+      collectForeignPlayers(out.otherHomeClub);
+      if (!out.otherHomeId && out.otherHomeClub.id) out.otherHomeId = out.otherHomeClub.id;
+      delete out.otherHomeClub;
+    }
+    if (out.otherAwayClub) {
+      collectForeignPlayers(out.otherAwayClub);
+      if (!out.otherAwayId && out.otherAwayClub.id) out.otherAwayId = out.otherAwayClub.id;
+      delete out.otherAwayClub;
+    }
+    if (minimal && !out.isPlayerMatch) {
+      delete out.momClub;
+      delete out.momPlayer;
+      delete out.homeScorers;
+      delete out.awayScorers;
+      delete out.homeSubEvents;
+      delete out.awaySubEvents;
+      delete out.redCardEvents;
+      delete out.yellowCardEvents;
+      return out;
+    }
     if (m.momClub) out.momClub = slimClub(m.momClub);
     if (m.momPlayer) {
       out.momPlayer = {
@@ -4566,8 +4635,6 @@ function dehydrateCompetitionsForSave(comps) {
     if (Array.isArray(m.homeSubEvents)) out.homeSubEvents = m.homeSubEvents.map(slimSubEvent);
     if (Array.isArray(m.awaySubEvents)) out.awaySubEvents = m.awaySubEvents.map(slimSubEvent);
     if (Array.isArray(m.redCardEvents)) out.redCardEvents = m.redCardEvents.map(slimRedCard);
-    if (m.otherHomeClub) out.otherHomeClub = slimClub(m.otherHomeClub);
-    if (m.otherAwayClub) out.otherAwayClub = slimClub(m.otherAwayClub);
     return out;
   };
 
@@ -4576,11 +4643,11 @@ function dehydrateCompetitionsForSave(comps) {
     if (!comp || typeof comp !== 'object' || key === '_foreignClubPlayers') {
       continue;
     }
-    // 下部リーグ正本（championship / leagueOne / leagueTwo.clubs）は選手データを保持しつつ日程データ内の重いクラブ/選手埋め込みのみ軽量化する
+    // 下部リーグ正本（championship / leagueOne / leagueTwo.clubs）は選手データを保持しつつ日程データ内の重いクラブ/選手埋め込みをID参照化
     if (key === 'championship' || key === 'leagueOne' || key === 'leagueTwo') {
       const lowerCopy = { ...comp };
       if (Array.isArray(comp.schedule)) {
-        lowerCopy.schedule = comp.schedule.map(wk => Array.isArray(wk) ? wk.map(slimMatch) : wk);
+        lowerCopy.schedule = comp.schedule.map(wk => Array.isArray(wk) ? wk.map(m => slimMatch(m, true)) : wk);
       }
       result[key] = lowerCopy;
       continue;
@@ -4597,18 +4664,18 @@ function dehydrateCompetitionsForSave(comps) {
       copy.top8Direct = comp.top8Direct.map(slimClub);
     }
     if (Array.isArray(comp.matches)) {
-      copy.matches = comp.matches.map(slimMatch);
+      copy.matches = comp.matches.map(m => slimMatch(m, false));
     }
     if (Array.isArray(comp.leagueSchedule)) {
-      copy.leagueSchedule = comp.leagueSchedule.map(md => Array.isArray(md) ? md.map(slimMatch) : md);
+      copy.leagueSchedule = comp.leagueSchedule.map(md => Array.isArray(md) ? md.map(m => slimMatch(m, true)) : md);
     }
     if (Array.isArray(comp.playoffs)) {
-      copy.playoffs = comp.playoffs.map(slimMatch);
+      copy.playoffs = comp.playoffs.map(m => slimMatch(m, false));
     }
     if (comp.rounds && typeof comp.rounds === 'object') {
       const newRounds = {};
       for (const [rKey, arr] of Object.entries(comp.rounds)) {
-        newRounds[rKey] = Array.isArray(arr) ? arr.map(slimMatch) : arr;
+        newRounds[rKey] = Array.isArray(arr) ? arr.map(m => slimMatch(m, false)) : arr;
       }
       copy.rounds = newRounds;
     }
@@ -4645,19 +4712,34 @@ function rehydrateCompetitionsClubRefs() {
   }
 
   const foreignPlayersMap = (gameState.competitions && gameState.competitions._foreignClubPlayers) || {};
+  const euroPlayersByClub = new Map();
+  if (Array.isArray(gameState.euroTransferList)) {
+    gameState.euroTransferList.forEach(ep => {
+      if (!ep || ep.isRetired) return;
+      const cid = ep.euroClubId || ep.clubId;
+      if (!cid) return;
+      if (!euroPlayersByClub.has(cid)) euroPlayersByClub.set(cid, []);
+      euroPlayersByClub.get(cid).push(ep);
+    });
+  }
+  const hydrateForeignList = (arr) => arr.map(p => (typeof hydrateCompactedPlayer === 'function' ? hydrateCompactedPlayer(p) : p));
   const resolveClubRef = (rawClub, fallbackId) => {
     const cid = (rawClub && rawClub.id) || fallbackId;
     if (!cid) return rawClub;
     if (clubMap.has(cid)) {
       const existing = clubMap.get(cid);
       if (!engClubIds.has(cid) && rawClub && Array.isArray(rawClub.players) && rawClub.players.length > 0 && (!Array.isArray(existing.players) || existing.players.length === 0)) {
-        existing.players = rawClub.players;
+        existing.players = hydrateForeignList(rawClub.players);
       }
       return existing;
     }
     if (rawClub && typeof rawClub === 'object') {
-      if ((!Array.isArray(rawClub.players) || rawClub.players.length === 0) && Array.isArray(foreignPlayersMap[cid])) {
-        rawClub.players = foreignPlayersMap[cid];
+      if ((!Array.isArray(rawClub.players) || rawClub.players.length === 0)) {
+        if (Array.isArray(foreignPlayersMap[cid]) && foreignPlayersMap[cid].length > 0) {
+          rawClub.players = hydrateForeignList(foreignPlayersMap[cid]);
+        } else if (euroPlayersByClub.has(cid)) {
+          rawClub.players = euroPlayersByClub.get(cid).slice(0, 25);
+        }
       }
       clubMap.set(cid, rawClub);
       return rawClub;
