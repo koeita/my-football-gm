@@ -245,13 +245,14 @@
     const frames = recordFrames ? [] : null;
 
     let halfSwitched = false;
-    let kickoffWaitState = null; // { side, kickerId, ticks, maxTicks }
-    const startKickoffWait = (side, kicker, waitSec) => {
+    let kickoffWaitState = null; // { side, kickerId, ticks, maxTicks, reason }
+    const startKickoffWait = (side, kicker, waitSec, reason = 'start') => {
       kickoffWaitState = {
         side,
         kickerId: kicker ? kicker.id : null,
         ticks: 0,
-        maxTicks: Math.max(1, Math.round((waitSec || 1.0) / DT))
+        maxTicks: Math.max(1, Math.round((waitSec || 1.0) / DT)),
+        reason
       };
     };
     const initKicker = resetKickoff(allPlayers, ball, 'home');
@@ -808,6 +809,10 @@
       // キックオフ待機（整列して間を置いてから、必ず味方へ短いパスでリスタート）
       if (kickoffWaitState) {
         kickoffWaitState.ticks += 1;
+        // ゴール後の再開キックオフは、蹴り出し直前（0.4秒前）に主審ホイッスルイベントを記録
+        if (kickoffWaitState.reason === 'goal_restart' && kickoffWaitState.ticks === Math.max(1, kickoffWaitState.maxTicks - 2)) {
+          events.push({ type: 'goal_kickoff', side: kickoffWaitState.side, minute, t: timeSec });
+        }
         ball.x = PITCH_W / 2;
         ball.y = PITCH_H / 2;
         ball.z = 0;
@@ -1272,7 +1277,7 @@
         }
         if (goalCelebrationTicks === 0 && pendingKickoffSide) {
           const postGoalKicker = resetKickoff(allPlayers, ball, pendingKickoffSide);
-          startKickoffWait(pendingKickoffSide, postGoalKicker, 2.0);
+          startKickoffWait(pendingKickoffSide, postGoalKicker, 2.0, 'goal_restart');
           pendingKickoffSide = null;
           goalScorerId = null;
           goalSpot = null;
