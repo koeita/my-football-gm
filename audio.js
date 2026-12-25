@@ -1496,11 +1496,48 @@ const SoundEngine = (() => {
     return false;
   }
 
+  /**
+   * ゴールポスト／クロスバー直撃の金属反響音（Web Audio合成）
+   */
+  function playPostHitSound(volumeScale = 1.0) {
+    if (!state.unlocked || !state.settings.soundEnabled || state.effectiveSeFactor <= 0) return false;
+    try {
+      const ctx = ensureAudioContext();
+      if (!ctx) return false;
+      if (needsContextResume(ctx)) ctx.resume().catch(() => {});
+      const now = ctx.currentTime;
+      const baseVol = clampNum(0.32 * state.effectiveSeFactor * (Number(volumeScale) || 1.0), 0.02, 0.48);
+
+      // 金属パイプの基音＋高次倍音（カンッという硬質な共鳴）
+      const freqs = [680, 1340, 2190];
+      const gains = [1.0, 0.52, 0.24];
+      const decays = [0.28, 0.19, 0.11];
+      for (let i = 0; i < freqs.length; i++) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = i === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freqs[i], now);
+        osc.frequency.exponentialRampToValueAtTime(freqs[i] * 0.94, now + decays[i]);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(baseVol * gains[i], now + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + decays[i]);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + decays[i] + 0.02);
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   return {
     init,
     unlock,
     setScene,
     playSfx,
+    playPostHitSound,
     playCameraShutter,
     setCrowdExcitement,
     playCrowdAnticipationSwell,

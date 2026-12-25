@@ -11152,7 +11152,7 @@ function playSimPitchMatchOn3d(options = {}) {
   const allEvents = Array.isArray(simResult.events) ? simResult.events : [];
   const goalEvents = allEvents.filter(e => e.type === 'goal');
   const shotLeadEvents = allEvents
-    .filter(e => e && (e.type === 'shot' || e.type === 'goal' || e.type === 'free_kick' || e.type === 'penalty'))
+    .filter(e => e && (e.type === 'shot' || e.type === 'goal' || e.type === 'post' || e.type === 'free_kick' || e.type === 'penalty'))
     .map(e => ({ sec: e.t != null ? Number(e.t) : Number(e.minute || 0) * 60, side: e.side || 'home', type: e.type }))
     .sort((a, b) => a.sec - b.sec);
   let lastCrowdLevel = 0;
@@ -11212,18 +11212,26 @@ function playSimPitchMatchOn3d(options = {}) {
     rawWindows.push([0, Math.min(totalSec, 3.2)]);
 
     const majorWindows = [];
+    // ゴール時だけ事前再生時間が長くなって結果が読めてしまう問題を解消：
+    // ゴール・ビッグセーブ・ポスト直撃・決死のブロック・決定機外しをすべて同じ7.0〜9.0秒前の揺らぎ幅に統一
+    const calcUnifiedPreSec = (secVal) => 7.0 + ((Math.abs(Math.round(secVal * 13)) % 21) * 0.1);
     for (const ev of allEvents) {
-      if (ev.type === 'goal' || ev.type === 'save' || ev.type === 'corner' || ev.type === 'free_kick' || ev.type === 'penalty') {
+      if (ev.type === 'goal' || ev.type === 'save' || ev.type === 'post' || ev.type === 'block' || ev.type === 'corner' || ev.type === 'free_kick' || ev.type === 'penalty') {
         const centerSec = ev.t != null ? Math.max(0, Number(ev.t)) : Math.max(0, Number(ev.minute || 0) * 60);
-        const pre = ev.type === 'goal' ? 10 : ((ev.type === 'free_kick' || ev.type === 'penalty') ? 3.5 : 6);
-        const post = ev.type === 'goal' ? 5.6 : (ev.type === 'corner' ? 9.0 : (ev.type === 'penalty' ? 8.5 : (ev.type === 'free_kick' ? 8.0 : 2.5)));
+        const isSetPieceStart = ev.type === 'free_kick' || ev.type === 'penalty' || ev.type === 'corner';
+        const pre = isSetPieceStart
+          ? (ev.type === 'corner' ? 5.5 : 3.5)
+          : calcUnifiedPreSec(centerSec);
+        const post = ev.type === 'goal'
+          ? 5.6
+          : (ev.type === 'corner' ? 9.0 : (ev.type === 'penalty' ? 8.5 : (ev.type === 'free_kick' ? 8.0 : (ev.type === 'post' ? 4.2 : 3.2))));
         const win = [Math.max(0, centerSec - pre), Math.min(totalSec, centerSec + post)];
         rawWindows.push(win);
         majorWindows.push(win);
       }
     }
 
-    // 前半(0..45分)・後半(45..90分)それぞれで最低2件以上のハイライトを保証（枠外シュート等から優先補充）
+    // 前半(0..45分)・後半(45..90分)それぞれで最低3件以上のハイライトを保証（枠外シュート等から優先補充）
     const halfSec = totalSec / 2;
     const isNearExisting = (sec) => majorWindows.some(w => sec >= w[0] - 12 && sec <= w[1] + 12);
     const shotEvsAll = allEvents
@@ -11232,7 +11240,7 @@ function playSimPitchMatchOn3d(options = {}) {
         const sec = e.t != null ? Math.max(0, Number(e.t)) : Math.max(0, Number(e.minute || 0) * 60);
         const oppGx = e.side === 'home' ? (SimPitchEngine.PITCH_W || 105) : 0;
         const distG = (e.x != null && e.y != null) ? Math.hypot(e.x - oppGx, e.y - ((SimPitchEngine.PITCH_H || 68) / 2)) : 18;
-        const kindBonus = (e.shotKind === 'header' || e.shotKind === 'cutin' || e.shotKind === 'close') ? 8 : (e.shotKind === 'box' ? 4 : 0);
+        const kindBonus = (e.shotKind === 'volley' || e.shotKind === 'chip' || e.shotKind === 'breakaway' || e.shotKind === 'one_touch' || e.shotKind === 'rebound' || e.shotKind === 'header' || e.shotKind === 'cutin' || e.shotKind === 'close') ? 8 : (e.shotKind === 'box' || e.shotKind === 'long' ? 5 : 0);
         return { ev: e, sec, score: kindBonus + Math.max(0, 26 - distG) };
       });
 
@@ -11253,7 +11261,8 @@ function playSimPitchMatchOn3d(options = {}) {
         if (picked.length >= need) break;
         if (picked.some(p => Math.abs(p.sec - c.sec) < 90)) continue;
         picked.push(c);
-        const win = [Math.max(startSec, c.sec - 6.0), Math.min(endSec, c.sec + 2.5)];
+        const pre = calcUnifiedPreSec(c.sec);
+        const win = [Math.max(startSec, c.sec - pre), Math.min(endSec, c.sec + 3.0)];
         rawWindows.push(win);
         majorWindows.push(win);
       }
@@ -11263,7 +11272,8 @@ function playSimPitchMatchOn3d(options = {}) {
           if (picked.length >= need) break;
           if (picked.includes(c) || picked.some(p => Math.abs(p.sec - c.sec) < 25)) continue;
           picked.push(c);
-          const win = [Math.max(startSec, c.sec - 6.0), Math.min(endSec, c.sec + 2.5)];
+          const pre = calcUnifiedPreSec(c.sec);
+          const win = [Math.max(startSec, c.sec - pre), Math.min(endSec, c.sec + 3.0)];
           rawWindows.push(win);
           majorWindows.push(win);
         }
@@ -11300,9 +11310,9 @@ function playSimPitchMatchOn3d(options = {}) {
   const reusableVf = simResult.frames.length > 0
     ? SimPitchEngine.toViewerFrame(simResult, 0, options.cameraMode || 'highlight', appearanceMeta)
     : null;
-  const commTypeOrder = { penalty: 0, free_kick: 0, shot: 1, save: 2, corner: 3, goal: 4 };
+  const commTypeOrder = { penalty: 0, free_kick: 0, shot: 1, block: 2, post: 2, save: 2, corner: 3, goal: 4 };
   const commentaryEvents = allEvents
-    .filter(e => e.type === 'goal' || e.type === 'save' || e.type === 'shot' || e.type === 'corner' || e.type === 'free_kick' || e.type === 'penalty')
+    .filter(e => e.type === 'goal' || e.type === 'save' || e.type === 'post' || e.type === 'block' || e.type === 'shot' || e.type === 'corner' || e.type === 'free_kick' || e.type === 'penalty')
     .map((e, i) => ({ ev: e, sec: e.t != null ? Number(e.t) : Number(e.minute || 0) * 60, idx: i }))
     .sort((a, b) => {
       if (Math.abs(a.sec - b.sec) > 0.001) return a.sec - b.sec;
@@ -11465,6 +11475,26 @@ function playSimPitchMatchOn3d(options = {}) {
             `GOAL!! ${sideLabel} ${actor}が勝ち越しゴール！一気に流れを引き寄せる！`,
             `GOAL!! ついにリードを奪った！${sideLabel} ${actor}の見事なフィニッシュ！`
           ], seed);
+        } else if (e.shotKind === 'volley') {
+          msg = pickTpl([
+            `GOAL!! ${sideLabel} ${actor}が豪快なダイレクトボレーを突き刺した！`,
+            `GOAL!! 鮮やかなボレー弾！${sideLabel} ${actor}がネットを揺らす！`
+          ], seed);
+        } else if (e.shotKind === 'chip') {
+          msg = pickTpl([
+            `GOAL!! 芸術的なチップシュート！${sideLabel} ${actor}がGKの頭上を越して沈めた！`,
+            `GOAL!! ${sideLabel} ${actor}が冷静なループシュートでネットへ流し込む！`
+          ], seed);
+        } else if (e.shotKind === 'one_touch') {
+          msg = pickTpl([
+            `GOAL!! 鮮やかなワンタッチフィニッシュ！${sideLabel} ${actor}がダイレクトで仕留めた！`,
+            `GOAL!! ${sideLabel} ${actor}、折り返しにダイレクトで合わせてネットを揺らす！`
+          ], seed);
+        } else if (e.shotKind === 'rebound') {
+          msg = pickTpl([
+            `GOAL!! こぼれ球に素早く詰めた！${sideLabel} ${actor}が執念で押し込んだ！`,
+            `GOAL!! セカンドボールを逃さない！${sideLabel} ${actor}がネットへ叩き込む！`
+          ], seed);
         } else {
           msg = pickTpl([
             `GOAL!! ${sideLabel} ${actor}がネットを揺らした！`,
@@ -11473,6 +11503,39 @@ function playSimPitchMatchOn3d(options = {}) {
           ], seed);
         }
         appendLiveCommentary(minLabel, msg, 'commentary-goal');
+      } else if (e.type === 'post') {
+        const isBar = e.hitPart === 'crossbar';
+        const msg = isBar
+          ? pickTpl([
+              `クロスバー直撃！！ ${sideLabel} ${actor}の一撃は惜しくもバーに嫌われた！`,
+              `バーを叩いた！！ 会場から大きいため息が漏れる！`
+            ], seed)
+          : pickTpl([
+              `ポスト直撃！！ ${sideLabel} ${actor}のシュートは惜しくも枠に跳ね返された！`,
+              `右ポストを直撃！！ 紙一重でゴールならず！`
+            ], seed);
+        appendLiveCommentary(minLabel, msg, '');
+        if (!silent) {
+          if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.playPostHitSound === 'function') {
+            SoundEngine.playPostHitSound(1.0);
+          } else {
+            playSimSfx('sfx_kick', { volumeScale: 0.75 });
+          }
+          playSimSfx('sfx_crowd_groan', { delayMs: 90, volumeScale: 0.88 });
+          if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.triggerMatchCrowdReaction === 'function') {
+            Stadium3DViewer.triggerMatchCrowdReaction('save', e.side === 'home' ? 'away' : 'home');
+          }
+        }
+      } else if (e.type === 'block') {
+        const msg = pickTpl([
+          `決死のスライディングブロック！ ${sideLabel} ${actor}がシュートコースを塞ぐ！`,
+          `体を投げ出した！ ${sideLabel} ${actor}が間一髪でシュートをブロック！`
+        ], seed);
+        appendLiveCommentary(minLabel, msg, '');
+        if (!silent) {
+          playSimSfx('sfx_kick', { volumeScale: 0.55 });
+          playSimSfx('sfx_crowd_groan', { delayMs: 50, volumeScale: 0.48 });
+        }
       } else if (e.type === 'save') {
         const msg = e.saveKind === 'parry'
           ? pickTpl([
@@ -11521,6 +11584,31 @@ function playSimPitchMatchOn3d(options = {}) {
           msg = pickTpl([
             `${sideLabel} ${actor}が壁の上を越える直接フリーキックを放つ！`,
             `${sideLabel} ${actor}、右足一閃！直接ゴールを狙ったフリーキック！`
+          ], seed);
+        } else if (e.shotKind === 'volley') {
+          msg = pickTpl([
+            `浮き球に合わせた！ ${sideLabel} ${actor}が豪快なダイレクトボレー！`,
+            `${sideLabel} ${actor}、体勢を倒しながらのボレーシュート！`
+          ], seed);
+        } else if (e.shotKind === 'one_touch') {
+          msg = pickTpl([
+            `折り返しにダイレクト！ ${sideLabel} ${actor}がワンタッチで狙う！`,
+            `${sideLabel} ${actor}、流れる連携からダイレクトシュート！`
+          ], seed);
+        } else if (e.shotKind === 'chip') {
+          msg = pickTpl([
+            `GKの頭上を狙った！ ${sideLabel} ${actor}が絶妙なチップシュート！`,
+            `冷静な判断！ ${sideLabel} ${actor}がふわりと浮かせるループシュート！`
+          ], seed);
+        } else if (e.shotKind === 'breakaway') {
+          msg = pickTpl([
+            `裏へ抜け出してGKと1対1！ ${sideLabel} ${actor}が冷静に流し込む！`,
+            `スルーパスに完璧に反応！ ${sideLabel} ${actor}がGKとの勝負へ！`
+          ], seed);
+        } else if (e.shotKind === 'rebound') {
+          msg = pickTpl([
+            `こぼれ球に詰めた！ ${sideLabel} ${actor}がセカンドボールを押し込む！`,
+            `弾かれたボールに素早く反応！ ${sideLabel} ${actor}のダイレクトシュート！`
           ], seed);
         } else if (e.shotKind === 'cutin') {
           msg = pickTpl([
