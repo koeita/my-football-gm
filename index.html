@@ -1268,6 +1268,29 @@
     </div>
   </div>
 
+  <!-- ゲーム開始時：GM出自選択・就任プロローグ・就任記者会見モーダル -->
+  <div id="gm-onboarding-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gm-onboarding-title">
+    <div class="modal-card gm-onboarding-card">
+      <div class="gm-onboarding-header">
+        <div class="gm-onboarding-head-left">
+          <span class="gm-onboarding-kicker mono" id="gm-onboarding-kicker">GM PROFILE</span>
+          <h2 class="gm-onboarding-title" id="gm-onboarding-title">GMの出自を選択</h2>
+        </div>
+        <div class="gm-onboarding-head-right">
+          <span class="gm-onboarding-step mono" id="gm-onboarding-step">1 / 3</span>
+          <button type="button" class="gm-onboarding-skip-btn mono" id="btn-gm-onboarding-skip">スキップ</button>
+        </div>
+      </div>
+      <div class="gm-onboarding-body" id="gm-onboarding-body">
+        <!-- JSで出自選択・プロローグ3ページ・就任記者会見3問を描画 -->
+      </div>
+      <div class="gm-onboarding-footer" id="gm-onboarding-footer">
+        <button type="button" class="btn btn-secondary" id="btn-gm-onboarding-prev">戻る</button>
+        <button type="button" class="btn btn-primary" id="btn-gm-onboarding-next">次へ</button>
+      </div>
+    </div>
+  </div>
+
   <!-- GMイベント / 秘書ブリーフィング モーダルダイアログ -->
   <div id="gm-modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-card gm-secretary-modal-card">
@@ -2503,6 +2526,7 @@
   <script src="cinematic.js?v=20261221_1803"></script>
   <script src="dialogue-loader.js?v=20261217_1545"></script>
   <script src="secretary-dialogue.js?v=20261221_0015"></script>
+  <script src="gm_story_data.js?v=20261225_1745"></script>
   <script src="stadium-3d.js?v=20261225_1645"></script>
   <script src="main.js?v=20261222_1645"></script>
 </body>

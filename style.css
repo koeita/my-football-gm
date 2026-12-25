@@ -44507,3 +44507,468 @@ body:not(.main-menu-active) .tab-view {
     font-size: 16px !important;
   }
 }
+
+/* ==========================================================================
+   GM就任オンボーディング（出自選択・3ページプロローグ・就任記者会見）
+   DESIGN.md 準拠：固定ヘッダー＋内部スクロール＋左3pxアクセントのフラットリスト
+   ========================================================================== */
+#gm-onboarding-modal.modal-overlay {
+  z-index: 9500 !important;
+  background: rgba(10, 12, 16, 0.78) !important;
+  padding: max(var(--safe-top, 0px), 12px) 12px max(var(--safe-bottom, 0px), 12px) !important;
+}
+#gm-onboarding-modal .gm-onboarding-card {
+  width: 100%;
+  max-width: 520px;
+  max-height: min(88vh, calc(100dvh - var(--safe-top, 0px) - var(--safe-bottom, 0px) - 24px));
+  background: #171b21;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  box-sizing: border-box;
+}
+.gm-onboarding-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px 12px;
+  background: #1a1d20;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.gm-onboarding-head-left {
+  min-width: 0;
+}
+.gm-onboarding-kicker {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--accent-green);
+  margin-bottom: 2px;
+}
+.gm-onboarding-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.25;
+}
+.gm-onboarding-head-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.gm-onboarding-step {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.gm-onboarding-skip-btn {
+  background: transparent;
+  border: none;
+  padding: 4px 2px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.gm-onboarding-skip-btn:hover {
+  color: var(--text-main);
+}
+.gm-onboarding-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.gm-onboarding-footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px;
+  background: #1a1d20;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.gm-onboarding-footer .btn {
+  min-height: 38px;
+  padding: 8px 16px;
+  white-space: nowrap;
+}
+.gm-onboarding-footer #btn-gm-onboarding-next {
+  flex: 1 1 auto;
+  max-width: 240px;
+}
+
+/* クラブ情報ストリップ */
+.gm-onb-club-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #161a1e;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+}
+.gm-onb-club-emblem {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.gm-onb-club-emblem svg,
+.gm-onb-club-emblem img {
+  image-rendering: pixelated;
+}
+.gm-onb-club-info {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.gm-onb-club-name-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.gm-onb-club-name-row strong {
+  font-size: 14px;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gm-onb-div {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.gm-onb-club-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* 出自フラットリスト */
+.gm-bg-list {
+  display: flex;
+  flex-direction: column;
+}
+.gm-bg-row {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid transparent;
+  padding: 10px 10px 10px 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.14s ease, border-left-color 0.14s ease;
+}
+.gm-bg-row:last-child {
+  border-bottom: none;
+}
+.gm-bg-row:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+.gm-bg-row.is-selected {
+  border-left-color: var(--accent-green);
+  background: rgba(46, 204, 113, 0.08);
+}
+.gm-bg-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gm-bg-row-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+.gm-bg-row.is-selected .gm-bg-row-name {
+  color: var(--accent-green);
+}
+.gm-bg-row-tag {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.gm-bg-row-desc {
+  font-size: 11.5px;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+.gm-bg-row-effect {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+.gm-onb-preview-box {
+  padding: 10px 12px;
+  border-left: 3px solid var(--accent-green);
+  background: #161a1e;
+}
+.gm-onb-preview-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+.gm-onb-preview-sub {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+/* プロローグ3ページ */
+.gm-prologue-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.gm-prologue-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gm-prologue-dot {
+  width: 24px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+}
+.gm-prologue-dot.is-done {
+  background: rgba(46, 204, 113, 0.45);
+}
+.gm-prologue-dot.is-active {
+  background: var(--accent-green);
+}
+.gm-prologue-sheet {
+  background: #161a1e;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-left: 3px solid var(--accent-green);
+  border-radius: 10px;
+  padding: 16px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.gm-prologue-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-green);
+  letter-spacing: 0.04em;
+}
+.gm-prologue-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.3;
+}
+.gm-prologue-body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.75;
+  color: #e2e8f0;
+}
+.gm-prologue-foot {
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.gm-contract-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.gm-contract-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.gm-contract-kv .ui-kv-row {
+  padding: 7px 2px;
+}
+.gm-contract-letter {
+  margin: 2px 0 0;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.025);
+  border-left: 2px solid rgba(255, 255, 255, 0.18);
+  font-size: 12px;
+  line-height: 1.6;
+  color: #cbd5e1;
+}
+.gm-contract-signer {
+  display: block;
+  margin-top: 6px;
+  text-align: right;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+/* 就任記者会見 */
+.gm-press-reporter {
+  padding: 12px 14px;
+  background: #161a1e;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+}
+.gm-press-media {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.gm-press-media-name {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--accent-green);
+}
+.gm-press-media-role {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+.gm-press-question {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-main);
+}
+.gm-press-options {
+  display: flex;
+  flex-direction: column;
+}
+.gm-press-opt-row {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid transparent;
+  padding: 11px 10px 11px 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.gm-press-opt-row:last-child {
+  border-bottom: none;
+}
+.gm-press-opt-row:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+.gm-press-opt-row.is-selected {
+  border-left-color: var(--accent-green);
+  background: rgba(46, 204, 113, 0.08);
+}
+.gm-press-opt-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-main);
+  line-height: 1.35;
+}
+.gm-press-opt-row.is-selected .gm-press-opt-label {
+  color: var(--accent-green);
+}
+.gm-press-opt-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.gm-press-reaction {
+  padding: 10px 12px;
+  border-left: 3px solid var(--accent-gold);
+  background: rgba(243, 156, 18, 0.06);
+}
+.gm-press-reaction-label {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--accent-gold);
+  margin-bottom: 3px;
+}
+.gm-press-reaction-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #e2e8f0;
+}
+.gm-press-paper-preview {
+  padding: 14px;
+  background: #161a1e;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 2px solid var(--accent-green);
+  border-radius: 10px;
+}
+.gm-press-paper-meta {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+.gm-press-paper-headline {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--text-main);
+  line-height: 1.35;
+}
+.gm-press-paper-lead {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #cbd5e1;
+}
+.gm-summary-kv .ui-kv-row {
+  padding: 8px 2px;
+}
+
+@media (max-width: 768px) {
+  #gm-onboarding-modal.modal-overlay {
+    align-items: flex-end !important;
+    padding: max(var(--safe-top, 0px), 10px) 0 0 0 !important;
+  }
+  #gm-onboarding-modal .gm-onboarding-card {
+    max-width: none;
+    max-height: calc(100dvh - var(--safe-top, 0px) - 10px);
+    border-radius: 20px 20px 0 0;
+    border-bottom: none;
+    padding-bottom: max(var(--safe-bottom, 0px), 4px);
+  }
+  .gm-onboarding-footer #btn-gm-onboarding-next {
+    max-width: none;
+  }
+}

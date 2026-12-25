@@ -752,6 +752,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
       playerIdCounter,
       state: {
         gmName: gameState.gmName,
+        gmProfile: typeof normalizeGmProfile === 'function' ? normalizeGmProfile(gameState.gmProfile) : (gameState.gmProfile || null),
         selectedClubId: gameState.selectedClubId,
         hasStartedOnce: true,
         season: gameState.season,
@@ -1531,6 +1532,7 @@ function resetGameStateForLoad() {
   }
   Object.assign(gameState, {
     gmName: 'L. Vance',
+    gmProfile: typeof createDefaultGmProfile === 'function' ? createDefaultGmProfile() : null,
     selectedClubId: 'manchester_b',
     hasStartedOnce: false,
     season: 1,
@@ -2082,6 +2084,9 @@ function loadGameFromStorage(targetSlot = null) {
       if (!Array.isArray(gameState.windowTransferRecap.departures)) gameState.windowTransferRecap.departures = [];
     }
     if (!gameState.secretaryId) gameState.secretaryId = 'sec_claire';
+    if (typeof normalizeGmProfile === 'function') {
+      gameState.gmProfile = normalizeGmProfile(gameState.gmProfile);
+    }
     if (typeof gameState.secretaryContractSeason !== 'number') gameState.secretaryContractSeason = gameState.season || 1;
     if (!Array.isArray(gameState.inboxMessages)) gameState.inboxMessages = [];
     if (!Array.isArray(gameState.newsFeed)) gameState.newsFeed = [];
@@ -2865,11 +2870,15 @@ function openSettingsModal() {
         ? 'accent-green'
         : (finStatusCls === 'status-danger' || finStatusCls === 'status-critical' ? 'text-danger' : 'accent-gold');
 
+      const gmBgShort = (typeof gameState !== 'undefined' && gameState.gmProfile && typeof getGmBackgroundDef === 'function')
+        ? getGmBackgroundDef(gameState.gmProfile.backgroundId).shortTitle
+        : '';
+
       summaryEl.innerHTML = `
         <div class="settings-mh-brand">
           <div class="settings-mh-title-row">
             <div class="settings-mh-club">${clubHtml}</div>
-            <span class="settings-mh-gm mono">GM: <strong>${esc(gmName)}</strong></span>
+            <span class="settings-mh-gm mono">GM: <strong>${esc(gmName)}</strong>${gmBgShort ? ` <span class="text-muted">(${esc(gmBgShort)})</span>` : ''}</span>
           </div>
           <div class="settings-mh-meta-row mono">
             <span class="settings-mh-league">${esc(leagueLabel)}</span>
