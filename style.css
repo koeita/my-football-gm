@@ -44820,10 +44820,10 @@ body:not(.main-menu-active) .tab-view {
 #gm-cinema-event-modal[data-onb-phase="prologue"] .gm-cinema-vignette {
   background:
     linear-gradient(180deg,
-      rgba(6, 8, 12, 0.40) 0%,
-      rgba(6, 8, 12, 0.18) 32%,
-      rgba(6, 8, 12, 0.54) 64%,
-      rgba(6, 8, 12, 0.88) 100%);
+      rgba(6, 8, 12, 0.78) 0%,
+      rgba(6, 8, 12, 0.62) 38%,
+      rgba(6, 8, 12, 0.22) 66%,
+      rgba(6, 8, 12, 0.34) 100%);
 }
 #gm-onboarding-modal[data-onb-phase="press"] .gm-cinema-vignette,
 #gm-cinema-event-modal[data-onb-phase="press"] .gm-cinema-vignette {
@@ -45137,15 +45137,15 @@ body:not(.main-menu-active) .tab-view {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  padding: 20px 6px calc(max(var(--safe-bottom, 0px), 24px) + 18px);
+  justify-content: flex-start;
+  padding: calc(max(var(--safe-top, 0px), 16px) + clamp(32px, 7vh, 72px)) 6px 24px;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
 }
 .gm-prologue-stage-inner.is-align-upper {
   justify-content: flex-start;
-  padding-top: clamp(76px, 16vh, 148px);
+  padding-top: calc(max(var(--safe-top, 0px), 16px) + clamp(32px, 7vh, 72px));
 }
 .gm-prologue-top-spacer {
   flex: 1 1 auto;
