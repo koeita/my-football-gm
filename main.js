@@ -167,6 +167,22 @@ function setBodyModalLock(locked) {
 // ゲーム全体の状態管理
 const gameState = {
   gmName: 'L. Vance',
+  gmProfile: typeof createDefaultGmProfile === 'function' ? createDefaultGmProfile() : {
+    backgroundId: 'club_insider',
+    clubScenarioId: 'd1_mid_rebuild',
+    appointedClubId: null,
+    appointedSeason: 1,
+    prologueSummary: '',
+    pressConference: {
+      completed: false,
+      skipped: false,
+      pledgeTransfer: 'win_now',
+      pledgeManager: 'collaborate',
+      pledgeTarget: 'realistic',
+      headlineQuote: ''
+    },
+    pledgeEvaluatedSeasons: []
+  },
   selectedClubId: 'manchester_b',
   hasStartedOnce: false,
   season: 1,
@@ -7738,6 +7754,61 @@ function processSeasonEnd(isSkipped = false) {
   // シーズン終了時は移籍市場閉幕中のため未締結オファー・メガオファーを整理し、不要なオファータスクを残さない
   gameState.pendingMegaOffer = null;
 
+  if (!gameState.isGameOver && typeof evaluateSeasonPledgeResult === 'function' && gameState.gmProfile && gameState.gmProfile.pressConference && gameState.gmProfile.pressConference.completed) {
+    const evalSeasons = Array.isArray(gameState.gmProfile.pledgeEvaluatedSeasons) ? gameState.gmProfile.pledgeEvaluatedSeasons : [];
+    const curFinSeason = Number(finishedSeasonNum || gameState.season || 1);
+    if (!evalSeasons.includes(curFinSeason)) {
+      const targetRankNum = Number(playerClub.targetRank || 10);
+      const rankNum = Number(playerRank || 10);
+      const metLeagueTarget = rankNum <= targetRankNum;
+      const beatLeagueTarget = rankNum < targetRankNum || rankNum === 1;
+      const signingsCount = (gameState.windowTransferRecap && Array.isArray(gameState.windowTransferRecap.signings))
+        ? gameState.windowTransferRecap.signings.length
+        : 0;
+      const u21PlayersUsed = (playerClub.players || []).filter(p => p && !p.isRetired && (p.age || 25) <= 21 && (p.seasonApps || 0) >= 5).length;
+      const youthPromotedCount = (playerClub.players || []).filter(p => p && !p.isRetired && p.isHomegrown && (p.age || 25) <= 20 && p.promotedFromYouth).length;
+      const isFinanciallyHealthy = (playerClub.funds || 0) >= 0 && (gameState.consecutiveDeficitSeasons || 0) === 0;
+      const pledgeEval = evaluateSeasonPledgeResult(gameState.gmProfile, {
+        metLeagueTarget,
+        beatLeagueTarget,
+        rankDiffFromTarget: rankNum - targetRankNum,
+        signingsCount,
+        youthPromotedCount,
+        u21PlayersUsed,
+        isFinanciallyHealthy,
+        relegated: Boolean(promoRelResult && promoRelResult.playerRelegated),
+        boardConfidence: Number(playerClub.boardConfidence || 70)
+      });
+      if (pledgeEval.boardDelta !== 0 && typeof playerClub.boardConfidence === 'number') {
+        playerClub.boardConfidence = clamp(Math.round(playerClub.boardConfidence + pledgeEval.boardDelta), 10, 100);
+      }
+      evalSeasons.push(curFinSeason);
+      gameState.gmProfile.pledgeEvaluatedSeasons = evalSeasons;
+      if (typeof addJournalEntry === 'function') {
+        addJournalEntry({
+          uniqueKey: `gm_pledge_eval_${playerClub.id}_${curFinSeason}`,
+          category: 'club',
+          title: `就任公約の評価（${pledgeEval.achievedCount}/${pledgeEval.totalCount}達成）`,
+          detail: pledgeEval.summaryText
+        });
+      }
+      if (pledgeEval.achievedCount === pledgeEval.totalCount && typeof addSnsPost === 'function') {
+        addSnsPost({
+          authorType: 'fan',
+          displayName: `${playerClub.name} 応援アカウント`,
+          handle: '@supporter_voice',
+          body: `${gameState.gmName}GMが就任会見で掲げた公約（${pledgeEval.summaryText}）を見事に達成してくれた！有言実行だ！`,
+          tags: ['#公約達成', '#シーズン総括'],
+          likes: 340,
+          reposts: 68,
+          replies: 32,
+          clubId: playerClub.id,
+          highlight: true
+        });
+      }
+    }
+  }
+
   if (!gameState.isGameOver && typeof evaluateOffseasonGmJobOffers === 'function') {
     evaluateOffseasonGmJobOffers(playerClub, playerRank, wasDiv, finishedSeasonNum);
   }
@@ -9552,7 +9623,8 @@ function submitNegotiationOffer() {
 
     const yearDiff = session.offeredYears - session.demandedYears;
     const yearAdjustment = yearDiff >= 0 ? 0.97 : (1 + Math.abs(yearDiff) * 0.04);
-    const requiredSalary = Math.round(session.demandedSalary * yearAdjustment);
+    const gmNegBonus = typeof getGmBackgroundPassive === 'function' ? (getGmBackgroundPassive(gameState).negotiationBonus || 0) : 0;
+    const requiredSalary = Math.round(session.demandedSalary * yearAdjustment * (1 - gmNegBonus));
 
     if (session.offeredSalary >= requiredSalary) {
       const prevYears = target.contractYears || 0;
@@ -9714,7 +9786,8 @@ function submitNegotiationOffer() {
     const demandedWage = session.demandedWage || Math.max(5, Math.round((session.demandedSalary || 500) / 52));
     const salaryYearFactor = session.offeredYears >= session.demandedYears ? 0.95 : 1.03;
     const statusFactor = session.squadStatus === 'key' ? 0.95 : (session.squadStatus === 'rotation' ? 1.04 : 1.0);
-    const requiredWage = Math.max(5, Math.round(demandedWage * salaryYearFactor * statusFactor));
+    const gmNegBonus = typeof getGmBackgroundPassive === 'function' ? (getGmBackgroundPassive(gameState).negotiationBonus || 0) : 0;
+    const requiredWage = Math.max(5, Math.round(demandedWage * salaryYearFactor * statusFactor * (1 - gmNegBonus)));
 
     if (offeredWage >= requiredWage) {
       offer.offeredWage = offeredWage;
@@ -26308,6 +26381,7 @@ function renderIntroClubDetail() {
   const stPreset = (typeof STADIUM_PRESETS !== 'undefined' ? STADIUM_PRESETS : []).find(p => p.id === defaultStId);
   const stadiumText = stPreset ? `${stPreset.name} (${Number(stPreset.capacity || 20000).toLocaleString()}席)` : 'ヘリテージ・ブリック・グラウンド (20,000席)';
 
+
   detailEl.innerHTML = `
     <div class="detail-header-card">
       <div class="detail-title-row">
@@ -26435,8 +26509,16 @@ function confirmIntroAndStartGame() {
     } else {
       gameState.pendingSponsorSlots = ['chest', 'sleeve', 'training', 'stadium', 'partners'];
     }
+    const scenarioId = resolvePlayerClubScenarioId(playerClub);
+    if (typeof createDefaultGmProfile === 'function') {
+      gameState.gmProfile = createDefaultGmProfile({
+        backgroundId: 'club_insider',
+        clubScenarioId: scenarioId,
+        appointedClubId: playerClub.id,
+        appointedSeason: gameState.season || 1
+      });
+    }
     if (typeof addJournalEntry === 'function') {
-      const divCode = typeof getPlayerDivisionCode === 'function' ? getPlayerDivisionCode() : '';
       addJournalEntry({
         uniqueKey: `gm_appointment_${playerClub.id}_${gameState.season || 1}`,
         category: 'club',
@@ -26450,7 +26532,809 @@ function confirmIntroAndStartGame() {
   if (typeof saveGameToStorage === 'function') {
     saveGameToStorage(true);
   }
-  if (typeof openInitialStaffSetupModal === 'function' && playerClub) {
+  if (typeof openGmOnboardingModal === 'function' && playerClub) {
+    openGmOnboardingModal(playerClub);
+  } else if (typeof openInitialStaffSetupModal === 'function' && playerClub) {
+    openInitialStaffSetupModal(playerClub, { mode: 'secretary' });
+  }
+}
+
+function resolvePlayerClubScenarioId(club) {
+  if (!club) return 'd1_mid_rebuild';
+  const divKey = typeof getPlayerDivision === 'function' ? getPlayerDivision() : (gameState.playerDivision || 'd1');
+  const tRank = Number(club.targetRank || 10);
+  let catKey = 'mid_table';
+  if (divKey === 'd1') {
+    if (tRank <= 4) catKey = 'title_ucl';
+    else if (tRank <= 7) catKey = 'euro_race';
+    else if (tRank >= 16) catKey = 'relegation';
+    else catKey = 'mid_table';
+  } else {
+    if (tRank <= 3) catKey = 'title_ucl';
+    else if (tRank <= 8) catKey = 'euro_race';
+    else if (tRank >= 18) catKey = 'relegation';
+    else catKey = 'mid_table';
+  }
+  if (typeof resolveClubScenarioId === 'function') {
+    return resolveClubScenarioId(club, divKey, catKey);
+  }
+  return divKey === 'd1' ? 'd1_mid_rebuild' : 'lower_grassroots_rebuild';
+}
+
+let _gmOnboardingState = null;
+let _gmOnbActiveBgSlot = 'a';
+let _gmOnbCurrentBgUrl = '';
+let _gmOnbStreamTimer = null;
+let _gmOnbStreamFullText = '';
+let _gmOnbStreamDone = true;
+let _gmOnbAmbientRaf = null;
+let _gmOnbAmbientMode = 'dust'; // 'rain' | 'dust' | 'off'
+
+const GM_CINEMA_BACKGROUNDS = {
+  background: 'assets/images/ui/title_bg.webp',
+  prologue_0: 'assets/images/ui/cin_deadline_bg.webp',
+  prologue_1: 'assets/images/ui/event_boardroom.webp',
+  prologue_2: 'assets/images/ui/cin_signing_bg.webp',
+  press_summary: 'assets/images/ui/prologue_morning_press.webp'
+};
+
+function _clearGmTextStream() {
+  if (_gmOnbStreamTimer) {
+    clearTimeout(_gmOnbStreamTimer);
+    _gmOnbStreamTimer = null;
+  }
+}
+
+function _completeGmTextStreamNow() {
+  _clearGmTextStream();
+  _gmOnbStreamDone = true;
+  const targetEl = document.getElementById('gm-prologue-stream-text');
+  if (targetEl) {
+    const spans = targetEl.querySelectorAll('.gm-stream-ch');
+    if (spans.length > 0) {
+      spans.forEach(sp => sp.classList.add('is-shown'));
+    } else if (_gmOnbStreamFullText) {
+      const esc = typeof escapeCommHtml === 'function' ? escapeCommHtml : (v => String(v || ''));
+      targetEl.innerHTML = esc(_gmOnbStreamFullText);
+    }
+  }
+  const tapEl = document.getElementById('gm-prologue-tap-hint');
+  if (tapEl) {
+    tapEl.textContent = 'TAP';
+    tapEl.classList.add('is-ready');
+  }
+}
+
+function _startGmTextStream(fullText) {
+  _clearGmTextStream();
+  _gmOnbStreamFullText = String(fullText || '');
+  const targetEl = document.getElementById('gm-prologue-stream-text');
+  if (!targetEl) {
+    _gmOnbStreamDone = true;
+    return;
+  }
+  const esc = typeof escapeCommHtml === 'function' ? escapeCommHtml : (v => String(v || ''));
+  const chars = Array.from(_gmOnbStreamFullText);
+
+  // 最初から全文のレイアウト枠を確定配置し、文字のopacityだけを順次点灯して改行時のスライドを完全防止する
+  targetEl.innerHTML = chars.map(ch => `<span class="gm-stream-ch">${esc(ch)}</span>`).join('');
+  const spans = Array.from(targetEl.querySelectorAll('.gm-stream-ch'));
+
+  const reduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced || chars.length === 0) {
+    _completeGmTextStreamNow();
+    return;
+  }
+
+  _gmOnbStreamDone = false;
+  const tapEl = document.getElementById('gm-prologue-tap-hint');
+  if (tapEl) {
+    tapEl.textContent = '';
+    tapEl.classList.remove('is-ready');
+  }
+
+  let idx = 0;
+  const step = () => {
+    if (!targetEl.isConnected || !_gmOnboardingState) {
+      _clearGmTextStream();
+      _gmOnbStreamDone = true;
+      return;
+    }
+    const chunk = chars[idx] === '。' || chars[idx] === '、' ? 1 : 2;
+    const nextIdx = Math.min(chars.length, idx + chunk);
+    for (let i = idx; i < nextIdx; i++) {
+      if (spans[i]) spans[i].classList.add('is-shown');
+    }
+    idx = nextIdx;
+    if (idx >= chars.length) {
+      _gmOnbStreamDone = true;
+      _gmOnbStreamTimer = null;
+      const tEl = document.getElementById('gm-prologue-tap-hint');
+      if (tEl) {
+        tEl.textContent = 'TAP';
+        tEl.classList.add('is-ready');
+      }
+      return;
+    }
+    const lastCh = chars[idx - 1];
+    const delay = lastCh === '。' ? 140 : (lastCh === '、' || lastCh === '―' ? 70 : 22);
+    _gmOnbStreamTimer = setTimeout(step, delay);
+  };
+  _gmOnbStreamTimer = setTimeout(step, 100);
+}
+
+function _setGmCinemaBackground(bgKey) {
+  const nextUrl = GM_CINEMA_BACKGROUNDS[bgKey] || '';
+  const layerA = document.getElementById('gm-onb-bg-a');
+  const layerB = document.getElementById('gm-onb-bg-b');
+  if (!layerA || !layerB) return;
+  if (!nextUrl) {
+    _gmOnbCurrentBgUrl = '';
+    layerA.classList.remove('is-active');
+    layerB.classList.remove('is-active');
+    return;
+  }
+  if (_gmOnbCurrentBgUrl === nextUrl) return;
+  _gmOnbCurrentBgUrl = nextUrl;
+
+  const incoming = _gmOnbActiveBgSlot === 'a' ? layerB : layerA;
+  const outgoing = _gmOnbActiveBgSlot === 'a' ? layerA : layerB;
+  _gmOnbActiveBgSlot = _gmOnbActiveBgSlot === 'a' ? 'b' : 'a';
+
+  incoming.style.transition = 'none';
+  incoming.style.backgroundImage = `url("${nextUrl}")`;
+  incoming.classList.remove('is-active');
+  void incoming.offsetWidth;
+  incoming.style.transition = '';
+  incoming.classList.add('is-active');
+  outgoing.classList.remove('is-active');
+}
+
+function _triggerGmCinemaScreenFlash() {
+  const veil = document.getElementById('gm-onb-flash-veil');
+  if (!veil) return;
+  veil.classList.add('is-flashing');
+  setTimeout(() => {
+    veil.classList.remove('is-flashing');
+  }, 65);
+}
+
+function _startGmAmbientCanvas(mode) {
+  _gmOnbAmbientMode = mode || 'dust';
+  const canvas = document.getElementById('gm-onb-ambient-canvas');
+  if (!canvas) return;
+  if (_gmOnbAmbientMode === 'off') {
+    _stopGmAmbientCanvas();
+    return;
+  }
+  if (_gmOnbAmbientRaf) return;
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const particles = Array.from({ length: 42 }, (_, i) => ({
+    x: Math.random(),
+    y: Math.random(),
+    len: 0.025 + Math.random() * 0.04,
+    spd: 0.006 + Math.random() * 0.011,
+    r: 0.8 + Math.random() * 1.6,
+    alpha: 0.08 + Math.random() * 0.18,
+    phase: i * 0.7
+  }));
+
+  const loop = (ts) => {
+    if (!_gmOnboardingState || _gmOnbAmbientMode === 'off') {
+      _gmOnbAmbientRaf = null;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
+    const w = canvas.clientWidth || window.innerWidth || 375;
+    const h = canvas.clientHeight || window.innerHeight || 812;
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    ctx.clearRect(0, 0, w, h);
+
+    if (_gmOnbAmbientMode === 'rain') {
+      // 深夜の窓ガラス越しに降る静かな雨筋
+      ctx.strokeStyle = 'rgba(186, 214, 245, 0.16)';
+      ctx.lineWidth = 1;
+      for (const p of particles) {
+        p.y += p.spd * 1.35;
+        p.x -= p.spd * 0.14;
+        if (p.y > 1.05) {
+          p.y = -0.05;
+          p.x = Math.random();
+        }
+        if (p.x < -0.05) p.x = 1.02;
+        ctx.beginPath();
+        ctx.moveTo(p.x * w, p.y * h);
+        ctx.lineTo((p.x - 0.008) * w, (p.y + p.len) * h);
+        ctx.stroke();
+      }
+    } else {
+      // 光の中をゆっくり漂う微細な空気粒子
+      const t = ts * 0.001;
+      for (const p of particles) {
+        p.y -= p.spd * 0.08;
+        if (p.y < -0.03) {
+          p.y = 1.03;
+          p.x = Math.random();
+        }
+        const dx = p.x * w + Math.sin(t * 0.7 + p.phase) * 10;
+        const dy = p.y * h;
+        ctx.fillStyle = `rgba(210, 232, 255, ${p.alpha})`;
+        ctx.beginPath();
+        ctx.arc(dx, dy, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    _gmOnbAmbientRaf = requestAnimationFrame(loop);
+  };
+  _gmOnbAmbientRaf = requestAnimationFrame(loop);
+}
+
+function _stopGmAmbientCanvas() {
+  if (_gmOnbAmbientRaf) {
+    cancelAnimationFrame(_gmOnbAmbientRaf);
+    _gmOnbAmbientRaf = null;
+  }
+  const canvas = document.getElementById('gm-onb-ambient-canvas');
+  if (canvas) {
+    const ctx = canvas.getContext('2d');
+    if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+}
+
+function _syncGmPress3DStage(st) {
+  const mountEl = document.getElementById('gm-onb-press-3d-mount');
+  if (!mountEl) return;
+  if (!st || st.phase !== 'press') {
+    mountEl.classList.add('hidden');
+    if (typeof GmPress3D !== 'undefined' && GmPress3D.isMounted()) {
+      GmPress3D.unmount();
+    }
+    return;
+  }
+  mountEl.classList.remove('hidden');
+  if (typeof GmPress3D !== 'undefined') {
+    if (!GmPress3D.isMounted()) {
+      const divCode = typeof getDivisionCode === 'function'
+        ? getDivisionCode(typeof getPlayerDivision === 'function' ? getPlayerDivision() : (gameState.playerDivision || 'd1'))
+        : 'ENG-D1';
+      GmPress3D.mount(mountEl, {
+        club: st.club,
+        gmName: gameState.gmName || 'L. Vance',
+        divCode,
+        questionIndex: st.pressIndex
+      });
+    } else {
+      GmPress3D.focusQuestion(st.pressIndex, { flash: true, flashCount: 6 });
+    }
+  }
+}
+
+function _buildGmOnboardingContext(club, backgroundId) {
+  const divLabel = typeof getDivisionCode === 'function'
+    ? getDivisionCode(typeof getPlayerDivision === 'function' ? getPlayerDivision() : (gameState.playerDivision || 'd1'))
+    : 'ENG-D1';
+  const sortedPlayers = [...(club && Array.isArray(club.players) ? club.players : [])]
+    .filter(p => p && !p.isRetired)
+    .sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a));
+  const ace = sortedPlayers[0] || null;
+  const scenarioId = resolvePlayerClubScenarioId(club);
+  return {
+    clubName: club ? club.name : 'クラブ',
+    gmName: gameState.gmName || 'L. Vance',
+    divCode: divLabel,
+    targetLabel: (club && club.targetLabel) || '上位進出',
+    aceName: ace ? (ace.fullName || ace.name) : '主力選手',
+    fundsText: typeof formatMoney === 'function' ? formatMoney(club ? (club.funds || 0) : 0) : '£20.0M',
+    backgroundId: backgroundId || (gameState.gmProfile && gameState.gmProfile.backgroundId) || 'club_insider',
+    clubScenarioId: scenarioId
+  };
+}
+
+function openGmOnboardingModal(club) {
+  const modal = document.getElementById('gm-onboarding-modal');
+  if (!modal || !club || typeof buildGmPrologueData !== 'function') {
+    if (typeof openInitialStaffSetupModal === 'function' && club) {
+      openInitialStaffSetupModal(club, { mode: 'secretary' });
+    }
+    return;
+  }
+
+  // 全背景イラストを先行プリロードして切替時のチラつきを防止
+  Object.values(GM_CINEMA_BACKGROUNDS).forEach(src => {
+    const img = new Image();
+    img.src = src;
+  });
+
+  const scenarioId = resolvePlayerClubScenarioId(club);
+  _gmOnbCurrentBgUrl = '';
+  _gmOnboardingState = {
+    club,
+    phase: 'background', // 'background' | 'prologue' | 'press' | 'press_summary'
+    backgroundId: null, // 初期選択なし（ユーザーが1つ選んで確定する）
+    clubScenarioId: scenarioId,
+    prologuePage: 0,
+    isSigningAnim: false,
+    pressIndex: 0,
+    answers: {
+      pledgeTransfer: null,
+      pledgeManager: null,
+      pledgeTarget: null
+    }
+  };
+
+  _bindGmOnboardingModalEvents();
+  modal.classList.remove('hidden');
+  setBodyModalLock(true);
+  renderGmOnboardingModal();
+}
+
+function _advanceGmOnboardingStep() {
+  if (!_gmOnboardingState || _gmOnboardingState.isSigningAnim) return;
+  const st = _gmOnboardingState;
+
+  if (st.phase === 'background') {
+    if (!st.backgroundId) return;
+    st.phase = 'prologue';
+    st.prologuePage = 0;
+    renderGmOnboardingModal();
+    return;
+  }
+
+  if (st.phase === 'prologue') {
+    // 文字がまだ流れている途中ならまず全文を即時表示する
+    if (st.prologuePage < 2 && !_gmOnbStreamDone) {
+      _completeGmTextStreamNow();
+      return;
+    }
+    if (st.prologuePage < 2) {
+      st.prologuePage += 1;
+      renderGmOnboardingModal();
+      return;
+    }
+    // Page 3（契約書）から署名アニメーション→カメラフラッシュ→一人称3D記者会見へ！
+    const sigBox = document.getElementById('gm-signature-box');
+    const reduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (sigBox && !reduced) {
+      st.isSigningAnim = true;
+      sigBox.classList.add('is-signed');
+      const nextBtn = document.getElementById('btn-gm-onboarding-next');
+      if (nextBtn) nextBtn.disabled = true;
+      setTimeout(() => {
+        if (!_gmOnboardingState) return;
+        _triggerGmCinemaScreenFlash();
+        _gmOnboardingState.isSigningAnim = false;
+        _gmOnboardingState.phase = 'press';
+        _gmOnboardingState.pressIndex = 0;
+        renderGmOnboardingModal();
+      }, 680);
+      return;
+    }
+    _triggerGmCinemaScreenFlash();
+    st.phase = 'press';
+    st.pressIndex = 0;
+    renderGmOnboardingModal();
+    return;
+  }
+
+  if (st.phase === 'press') {
+    const questions = buildPressConferenceQuestions(_buildGmOnboardingContext(st.club, st.backgroundId));
+    const curQ = questions[st.pressIndex];
+    if (curQ && !st.answers[curQ.field]) {
+      st.answers[curQ.field] = curQ.options[1].value;
+    }
+    if (st.pressIndex < questions.length - 1) {
+      st.pressIndex += 1;
+      renderGmOnboardingModal({ focusOnlyQuestionChange: true });
+    } else {
+      _triggerGmCinemaScreenFlash();
+      st.phase = 'press_summary';
+      renderGmOnboardingModal();
+    }
+    return;
+  }
+
+  if (st.phase === 'press_summary') {
+    finalizeGmOnboardingAndProceed({ skipped: false });
+  }
+}
+
+let _gmOnboardingEventsBound = false;
+function _bindGmOnboardingModalEvents() {
+  if (_gmOnboardingEventsBound) return;
+  _gmOnboardingEventsBound = true;
+
+  const btnNext = document.getElementById('btn-gm-onboarding-next');
+  const bodyEl = document.getElementById('gm-onboarding-body');
+  const modalEl = document.getElementById('gm-onboarding-modal');
+
+  if (btnNext) {
+    btnNext.addEventListener('click', (e) => {
+      e.stopPropagation();
+      _advanceGmOnboardingStep();
+    });
+  }
+
+  if (bodyEl) {
+    bodyEl.addEventListener('click', (e) => {
+      if (!_gmOnboardingState || _gmOnboardingState.isSigningAnim) return;
+      const bgRow = e.target.closest('[data-gm-bg-id]');
+      if (bgRow && _gmOnboardingState.phase === 'background') {
+        _gmOnboardingState.backgroundId = bgRow.dataset.gmBgId;
+        renderGmOnboardingModal();
+        return;
+      }
+      const pressOpt = e.target.closest('[data-press-field][data-press-val]');
+      if (pressOpt && _gmOnboardingState.phase === 'press') {
+        const field = pressOpt.dataset.pressField;
+        const val = pressOpt.dataset.pressVal;
+        _gmOnboardingState.answers[field] = val;
+        if (typeof GmPress3D !== 'undefined' && GmPress3D.isMounted()) {
+          const isBold = val === 'ambitious' || val === 'win_now' || val === 'results_first';
+          GmPress3D.onAnswerSelected(isBold ? 'bold' : 'normal');
+        }
+        renderGmOnboardingModal({ keepPress3DCamera: true });
+        return;
+      }
+    });
+  }
+
+  // プロローグ1・2ページ目は画面どこをタップしても「全文表示 → 次ページ」へシームレス進行
+  if (modalEl) {
+    modalEl.addEventListener('click', (e) => {
+      if (!_gmOnboardingState || _gmOnboardingState.isSigningAnim) return;
+      if (_gmOnboardingState.phase === 'prologue' && _gmOnboardingState.prologuePage < 2) {
+        if (e.target && e.target.closest('button')) return;
+        if (!_gmOnbStreamDone) {
+          _completeGmTextStreamNow();
+        } else {
+          _advanceGmOnboardingStep();
+        }
+      }
+    });
+  }
+}
+
+function renderGmOnboardingModal(renderOpts = {}) {
+  const st = _gmOnboardingState;
+  if (!st || !st.club) return;
+  const modalEl = document.getElementById('gm-onboarding-modal');
+  const headerEl = document.getElementById('gm-onboarding-header');
+  const footerEl = document.getElementById('gm-onboarding-footer');
+  const titleEl = document.getElementById('gm-onboarding-title');
+  const stepEl = document.getElementById('gm-onboarding-step');
+  const nextBtn = document.getElementById('btn-gm-onboarding-next');
+  const bodyEl = document.getElementById('gm-onboarding-body');
+  if (!bodyEl) return;
+
+  if (modalEl) modalEl.setAttribute('data-onb-phase', st.phase);
+
+  const ctx = _buildGmOnboardingContext(st.club, st.backgroundId);
+  const prologue = buildGmPrologueData(ctx);
+  const emblemHtml = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(st.club, 36) : '';
+  const esc = typeof escapeCommHtml === 'function' ? escapeCommHtml : (v => String(v || ''));
+
+  // Scene 1: 全画面・出自選択（スクロールなし1画面完全収容・初期未選択・見出し統合）
+  if (st.phase === 'background') {
+    _clearGmTextStream();
+    _syncGmPress3DStage(st);
+    _setGmCinemaBackground('background');
+    _startGmAmbientCanvas('dust');
+
+    const hasSelection = Boolean(st.backgroundId);
+    if (headerEl) headerEl.classList.add('hidden');
+    if (footerEl) footerEl.classList.remove('hidden');
+    if (titleEl) titleEl.textContent = 'GMの出自';
+    if (stepEl) stepEl.textContent = '';
+    if (nextBtn) {
+      nextBtn.textContent = 'プロローグへ';
+      nextBtn.disabled = !hasSelection;
+    }
+
+    const bgListHtml = (typeof GM_BACKGROUNDS !== 'undefined' ? GM_BACKGROUNDS : []).map(bg => {
+      const isSelected = hasSelection && bg.id === st.backgroundId;
+      return `
+        <button type="button" class="gm-bg-row ${isSelected ? 'is-selected' : ''}" data-gm-bg-id="${bg.id}" aria-pressed="${isSelected ? 'true' : 'false'}">
+          <span class="gm-bg-row-name">${esc(bg.name)}</span>
+          <span class="gm-bg-row-tag mono">${esc(bg.shortTitle)}</span>
+        </button>
+      `;
+    }).join('');
+
+    const previewHtml = hasSelection ? `
+      <div class="gm-onb-preview-box">
+        <div class="gm-onb-preview-title">${esc(prologue.pairTitle)}</div>
+        <div class="gm-onb-preview-sub">${esc(prologue.hookSummary)}</div>
+        <div class="gm-onb-preview-effect mono">${esc(prologue.background.effectSummary)}</div>
+      </div>
+    ` : `
+      <div class="gm-onb-preview-box is-empty">
+        <div class="gm-onb-preview-empty mono">出自未選択</div>
+      </div>
+    `;
+
+    bodyEl.innerHTML = `
+      <div class="gm-scene-bg-wrap">
+        <div class="gm-scene-bg-head">
+          <h2 class="gm-scene-bg-title">GMの出自</h2>
+          <span class="gm-scene-bg-gm mono">${esc(ctx.gmName)}</span>
+        </div>
+
+        <div class="gm-onb-club-hero">
+          <div class="gm-onb-club-emblem">${emblemHtml}</div>
+          <div class="gm-onb-club-info">
+            <div class="gm-onb-club-name-row">
+              <strong>${esc(ctx.clubName)}</strong>
+              <span class="mono gm-onb-div">${esc(ctx.divCode)}</span>
+            </div>
+            <div class="gm-onb-club-meta mono">
+              <span class="accent-green">${esc(prologue.scenario.label)}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="gm-bg-glass-panel">
+          <div class="gm-bg-list" role="radiogroup" aria-label="GMの出自">
+            ${bgListHtml}
+          </div>
+        </div>
+
+        ${previewHtml}
+      </div>
+    `;
+    bodyEl.scrollTop = 0;
+    return;
+  }
+
+  // Scene 2: 全画面プロローグ（背景画像に文字だけが浮かぶミニマル演出・戻る/スキップなし）
+  if (st.phase === 'prologue') {
+    _clearGmTextStream();
+    _syncGmPress3DStage(st);
+    const pageIdx = clamp(st.prologuePage, 0, prologue.pages.length - 1);
+    const page = prologue.pages[pageIdx];
+
+    _setGmCinemaBackground(`prologue_${pageIdx}`);
+    _startGmAmbientCanvas(pageIdx === 0 ? 'rain' : 'dust');
+
+    if (page.isContractPage) {
+      if (headerEl) headerEl.classList.add('hidden');
+      if (footerEl) footerEl.classList.remove('hidden');
+      if (nextBtn) {
+        nextBtn.textContent = '署名して記者会見へ';
+        nextBtn.disabled = false;
+      }
+      _gmOnbStreamDone = true;
+      bodyEl.innerHTML = `
+        <div class="gm-prologue-top-spacer"></div>
+        <div class="gm-contract-stage">
+          <div class="gm-contract-head">
+            <div class="gm-onb-club-emblem">${emblemHtml}</div>
+            <div>
+              <h3 class="gm-prologue-title">${esc(ctx.clubName)} GM就任契約</h3>
+              <div class="gm-contract-sub mono">${esc(ctx.divCode)} · 2026/07/01</div>
+            </div>
+          </div>
+          <div class="ui-kv-list gm-contract-kv">
+            <div class="ui-kv-row">
+              <div class="ui-kv-label">GM</div>
+              <div class="ui-kv-content mono"><strong>${esc(ctx.gmName)}</strong> / ${esc(prologue.background.shortTitle)}</div>
+            </div>
+            <div class="ui-kv-row">
+              <div class="ui-kv-label">今季目標</div>
+              <div class="ui-kv-content mono"><strong class="accent-green">${esc(prologue.cleanTargetLabel || ctx.targetLabel)}</strong></div>
+            </div>
+          </div>
+          <p class="gm-contract-letter">${esc(page.body)}</p>
+          <div class="gm-signature-box" id="gm-signature-box">
+            <span class="gm-signature-label mono">${esc(ctx.gmName)}</span>
+            <svg class="gm-signature-svg" viewBox="0 0 180 38" aria-hidden="true">
+              <path class="gm-signature-path" d="M8,28 C22,6 34,32 46,16 C56,4 62,29 76,21 C90,13 102,27 118,14 C130,5 142,25 172,17" />
+            </svg>
+          </div>
+        </div>
+      `;
+    } else {
+      // Page 1・2 はヘッダーもフッターボタンも消して、背景イラスト＋浮かび上がる文字だけにする
+      if (headerEl) headerEl.classList.add('hidden');
+      if (footerEl) footerEl.classList.add('hidden');
+      bodyEl.innerHTML = `
+        <div class="gm-prologue-stage-inner">
+          <div class="gm-prologue-float-text">
+            <div class="gm-prologue-eyebrow mono">${esc(page.eyebrow)}</div>
+            <h3 class="gm-prologue-title">${esc(page.title)}</h3>
+            <p class="gm-prologue-stream-text" id="gm-prologue-stream-text"></p>
+            <div class="gm-prologue-tap-row">
+              <span class="gm-prologue-tap-hint mono" id="gm-prologue-tap-hint"></span>
+            </div>
+          </div>
+        </div>
+      `;
+      _startGmTextStream(page.body);
+    }
+    bodyEl.scrollTop = 0;
+    return;
+  }
+
+  // Scene 3: 一人称視点（First-Person POV）3D就任記者会見（シンプルHUD）
+  if (st.phase === 'press') {
+    _clearGmTextStream();
+    _stopGmAmbientCanvas();
+    _setGmCinemaBackground('');
+    if (!renderOpts.keepPress3DCamera) {
+      _syncGmPress3DStage(st);
+    }
+
+    const questions = buildPressConferenceQuestions(ctx);
+    const qIdx = clamp(st.pressIndex, 0, questions.length - 1);
+    const curQ = questions[qIdx];
+    const selectedVal = st.answers[curQ.field];
+    const selectedOpt = curQ.options.find(o => o.value === selectedVal) || null;
+
+    if (headerEl) headerEl.classList.remove('hidden');
+    if (footerEl) footerEl.classList.remove('hidden');
+    if (titleEl) titleEl.textContent = '就任記者会見';
+    if (stepEl) stepEl.textContent = `${qIdx + 1} / ${questions.length}`;
+    if (nextBtn) {
+      nextBtn.textContent = qIdx < questions.length - 1 ? '次へ' : '会見を終える';
+      nextBtn.disabled = !selectedOpt;
+    }
+
+    const optsHtml = curQ.options.map(opt => {
+      const isSelected = opt.value === selectedVal;
+      return `
+        <button type="button" class="gm-press-opt-row ${isSelected ? 'is-selected' : ''}" data-press-field="${curQ.field}" data-press-val="${opt.value}" aria-pressed="${isSelected ? 'true' : 'false'}">
+          <span class="gm-press-opt-label">「${esc(opt.label)}」</span>
+        </button>
+      `;
+    }).join('');
+
+    bodyEl.innerHTML = `
+      <div class="gm-pov-press-layout">
+        <div class="gm-pov-question-hud">
+          <div class="gm-press-media mono">
+            <span class="gm-press-media-name">${esc(curQ.mediaName)}</span>
+            <span class="gm-press-media-role">${esc(curQ.reporterLabel)}</span>
+          </div>
+          <p class="gm-press-question">「${esc(curQ.question)}」</p>
+        </div>
+
+        <div class="gm-pov-window-spacer" aria-hidden="true"></div>
+
+        <div class="gm-pov-answer-dock">
+          ${selectedOpt ? `
+            <div class="gm-press-reaction">
+              <p class="gm-press-reaction-text">${esc(selectedOpt.reaction)}</p>
+            </div>
+          ` : ''}
+          <div class="gm-press-options" role="radiogroup" aria-label="記者会見の発言">
+            ${optsHtml}
+          </div>
+        </div>
+      </div>
+    `;
+    bodyEl.scrollTop = 0;
+    return;
+  }
+
+  // Scene 4: 翌朝の一面（朝刊スポーツ紙フルスクリーン・シンプル構成）
+  _clearGmTextStream();
+  _syncGmPress3DStage(st);
+  _setGmCinemaBackground('press_summary');
+  _startGmAmbientCanvas('dust');
+
+  const outcome = buildPressConferenceOutcome(st.answers, ctx);
+  const bgDef = getGmBackgroundDef(st.backgroundId);
+
+  if (headerEl) headerEl.classList.add('hidden');
+  if (footerEl) footerEl.classList.remove('hidden');
+  if (nextBtn) {
+    nextBtn.textContent = 'クラブハウスへ';
+    nextBtn.disabled = false;
+  }
+
+  bodyEl.innerHTML = `
+    <div class="gm-prologue-top-spacer"></div>
+    <div class="gm-morning-stage">
+      <div class="gm-press-paper-preview">
+        <div class="gm-press-paper-meta mono">${esc(ctx.divCode)} · 2026/07/01</div>
+        <h3 class="gm-press-paper-headline">${esc(outcome.pressHeadline)}</h3>
+        <p class="gm-press-paper-lead">${esc(outcome.pressBody)}</p>
+        <div class="gm-morning-pledges mono">${esc(outcome.pledgeLabels.join('  /  '))}</div>
+      </div>
+    </div>
+  `;
+  bodyEl.scrollTop = 0;
+}
+
+function finalizeGmOnboardingAndProceed({ skipped = false } = {}) {
+  _clearGmTextStream();
+  _stopGmAmbientCanvas();
+  if (typeof GmPress3D !== 'undefined' && GmPress3D.isMounted()) {
+    GmPress3D.unmount();
+  }
+  const st = _gmOnboardingState;
+  const modal = document.getElementById('gm-onboarding-modal');
+  if (modal) modal.classList.add('hidden');
+  setBodyModalLock(false);
+
+  const playerClub = (st && st.club) || getPlayerClub();
+  if (!playerClub) return;
+
+  const bgId = (st && st.backgroundId) || 'club_insider';
+  const scenarioId = (st && st.clubScenarioId) || resolvePlayerClubScenarioId(playerClub);
+  const ctx = _buildGmOnboardingContext(playerClub, bgId);
+  const prologue = buildGmPrologueData(ctx);
+  const bgDef = getGmBackgroundDef(bgId);
+
+  const answers = {
+    pledgeTransfer: (st && st.answers && st.answers.pledgeTransfer) || 'win_now',
+    pledgeManager: (st && st.answers && st.answers.pledgeManager) || 'collaborate',
+    pledgeTarget: (st && st.answers && st.answers.pledgeTarget) || 'realistic'
+  };
+  const outcome = buildPressConferenceOutcome(answers, ctx);
+
+  // gameState.gmProfile を確定
+  gameState.gmProfile = normalizeGmProfile({
+    backgroundId: bgId,
+    clubScenarioId: scenarioId,
+    appointedClubId: playerClub.id,
+    appointedSeason: gameState.season || 1,
+    prologueSummary: `${prologue.pairTitle}（${bgDef.shortTitle} / ${prologue.scenario.label}）`,
+    pressConference: {
+      completed: true,
+      skipped: Boolean(skipped),
+      pledgeTransfer: outcome.pledgeTransfer,
+      pledgeManager: outcome.pledgeManager,
+      pledgeTarget: outcome.pledgeTarget,
+      headlineQuote: outcome.headlineQuote
+    },
+    pledgeEvaluatedSeasons: []
+  });
+
+  // 初期補正（理事会評価・監督信頼度）の適用
+  const boardDelta = (bgDef.initialEffects.boardDelta || 0) + (skipped ? 0 : (outcome.boardDelta || 0));
+  const trustDelta = (bgDef.initialEffects.trustDelta || 0) + (skipped ? 0 : (outcome.trustDelta || 0));
+  if (typeof playerClub.boardConfidence === 'number') {
+    playerClub.boardConfidence = clamp(Math.round(playerClub.boardConfidence + boardDelta), 35, 95);
+  } else {
+    playerClub.boardConfidence = clamp(75 + boardDelta, 35, 95);
+  }
+  if (playerClub.manager && typeof playerClub.manager.trust === 'number') {
+    playerClub.manager.trust = clamp(Math.round(playerClub.manager.trust + trustDelta), 35, 95);
+  }
+  gameState._pendingInitialManagerTrustDelta = trustDelta;
+
+  // クラブ経営日誌（巻頭ピン留め）を出自・背景・公約込みで更新
+  if (typeof addJournalEntry === 'function') {
+    addJournalEntry({
+      uniqueKey: `gm_appointment_${playerClub.id}_${gameState.season || 1}`,
+      category: 'club',
+      title: `GM就任：${prologue.pairTitle}`,
+      detail: `${gameState.gmName}（${bgDef.shortTitle}）が就任。公約：${outcome.pledgeLabels.join('・')}`,
+      isPinned: true
+    });
+  }
+
+  // 初日の受信箱・ニュース・SNSを新プロフィールで再生成
+  gameState.inboxMessages = [];
+  gameState.newsFeed = [];
+  gameState.snsFeed = [];
+  gameState.snsUnreadCount = 0;
+  if (typeof ensureInitialOfficeMessagesAndNews === 'function') {
+    ensureInitialOfficeMessagesAndNews();
+  }
+
+  _gmOnboardingState = null;
+  renderAll();
+  if (typeof saveGameToStorage === 'function') {
+    saveGameToStorage(true);
+  }
+  if (typeof openInitialStaffSetupModal === 'function') {
     openInitialStaffSetupModal(playerClub, { mode: 'secretary' });
   }
 }
@@ -31178,6 +32062,11 @@ function openInitialStaffSetupModal(club, options = {}) {
       };
       let initWish = null;
       if (playerClub && selectedMgr) {
+        if (typeof gameState._pendingInitialManagerTrustDelta === 'number' && gameState._pendingInitialManagerTrustDelta !== 0) {
+          const baseTrust = typeof selectedMgr.trust === 'number' ? selectedMgr.trust : 75;
+          selectedMgr.trust = clamp(Math.round(baseTrust + gameState._pendingInitialManagerTrustDelta), 35, 95);
+          gameState._pendingInitialManagerTrustDelta = 0;
+        }
         playerClub.manager = selectedMgr;
         playerClub.formation = selectedMgr.preferredFormation;
         playerClub.tactic = selectedMgr.preferredTactic;
@@ -32929,7 +33818,10 @@ function getAvailableSponsorOffers(club, slotKey) {
     ? SPONSOR_SLOT_META[slotKey]
     : { scale: 1.0 };
   const minSlotFloor = clubDiv === 'd4' ? 120 : (clubDiv === 'd3' ? 300 : 800);
-  const slotBase = Math.max(minSlotFloor, Math.round((effectiveChestBase * (slotMeta.scale || 1.0)) / 10) * 10);
+  const gmSpMult = (club && club.isPlayer && typeof getGmBackgroundPassive === 'function')
+    ? (getGmBackgroundPassive(gameState).sponsorAmountMultiplier || 1.0)
+    : 1.0;
+  const slotBase = Math.max(minSlotFloor, Math.round((effectiveChestBase * (slotMeta.scale || 1.0) * gmSpMult) / 10) * 10);
   const round10 = (v) => Math.max(100, Math.round(v / 10) * 10);
 
   // クラブ格に適した候補プールから、シーズン・クラブ・枠ごとの決定論的シードで毎年異なる4〜5社をローテーション選出
@@ -35301,42 +36193,87 @@ function ensureInitialOfficeMessagesAndNews() {
   const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
   if (!playerClub) return;
   const sec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : { name: 'C. Bennett', roleLabel: 'チーフセクレタリー' };
+  const divLabel = typeof getDivisionCode === 'function' ? getDivisionCode(getPlayerDivision()) : 'ENG-D1';
+  const gmName = gameState.gmName || 'L. Vance';
+  const gmProf = typeof normalizeGmProfile === 'function' ? normalizeGmProfile(gameState.gmProfile) : null;
+  const bgDef = (gmProf && typeof getGmBackgroundDef === 'function') ? getGmBackgroundDef(gmProf.backgroundId) : null;
+  const storyCtx = typeof _buildGmOnboardingContext === 'function'
+    ? _buildGmOnboardingContext(playerClub, gmProf ? gmProf.backgroundId : 'club_insider')
+    : { clubName: playerClub.name, gmName, divCode: divLabel, targetLabel: playerClub.targetLabel || '上位進出' };
+  const prologue = (typeof buildGmPrologueData === 'function') ? buildGmPrologueData(storyCtx) : null;
+  const pressOutcome = (gmProf && typeof buildPressConferenceOutcome === 'function')
+    ? buildPressConferenceOutcome(gmProf.pressConference || {}, storyCtx)
+    : null;
 
   if (!Array.isArray(gameState.inboxMessages)) gameState.inboxMessages = [];
   if (!Array.isArray(gameState.newsFeed)) gameState.newsFeed = [];
 
   if (gameState.inboxMessages.length === 0) {
-    const divLabel = typeof getDivisionCode === 'function' ? getDivisionCode(getPlayerDivision()) : 'ENG-D1';
+    if (prologue && bgDef) {
+      const pledgeNote = pressOutcome ? ` 就任会見で示された方針（${pressOutcome.pledgeLabels.join('・')}）についても理事会全体で共有済みです。` : '';
+      addInboxMessage({
+        senderType: 'board',
+        senderName: `${playerClub.name} 理事会`,
+        title: `GM就任辞令と今季の期待（${prologue.scenario.label}）`,
+        body: `${gmName}氏へ。${prologue.boardLetterBody}${pledgeNote} 今季の目標は「${playerClub.targetLabel || '上位進出'}」（${divLabel}）です。`,
+        actionType: 'goto-finance',
+        actionLabel: '財務・予算を確認'
+      });
+    }
+    const secExtra = (bgDef && bgDef.secretaryGreeting) ? ` ${bgDef.secretaryGreeting}` : '';
     addInboxMessage({
       senderType: 'secretary',
       senderName: sec.name,
       title: `GM就任のご挨拶と業務開始のご案内`,
-      body: `${gameState.gmName || 'GM'}様、${playerClub.name}へのご就任おめでとうございます。${sec.roleLabel}を務めます${sec.name}です。今シーズンのクラブ目標は「${playerClub.targetLabel || '上位進出'}」（${divLabel}）となっております。日々の進行や重要な報告はすべて私から共有いたします。`,
+      body: `${gmName}様、${playerClub.name}へのご就任おめでとうございます。${sec.roleLabel}を務めます${sec.name}です。${secExtra} 今シーズンのクラブ目標は「${playerClub.targetLabel || '上位進出'}」（${divLabel}）となっております。日々の進行や重要な報告はすべて私から共有いたします。`,
       actionType: 'goto-pitch',
       actionLabel: '作戦ボードを確認'
     });
   }
 
   if (gameState.newsFeed.length === 0) {
-    const divLabel = typeof getDivisionCode === 'function' ? getDivisionCode(getPlayerDivision()) : 'ENG-D1';
     const ace = [...(playerClub.players || [])].sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a))[0];
     if (ace) {
+      const aceBgLine = bgDef && bgDef.id === 'club_legend'
+        ? `「クラブを知る${gmName}氏の就任はロッカールームにとっても大きな刺激だ」`
+        : (bgDef && bgDef.id === 'data_analyst'
+          ? `「新しいアプローチに期待している。ピッチ上でしっかり結果で応えたい」`
+          : `「新体制のもと、目標である${playerClub.targetLabel || '上位進出'}へ向けて準備は整っている」`);
       addNewsItem({
         category: '選手',
         clubId: playerClub.id,
         playerId: ace.id,
         headline: `${playerClub.name}の主軸 ${ace.name}、新体制での飛躍誓う　開幕へ順調`,
         lead: `${playerClub.name}　${ace.age}歳　${ace.pos}`,
-        body: `新シーズン始動を迎えた${playerClub.name}でエース格の${ace.fullName || ace.name}が充実の動きを見せた。「目標である${playerClub.targetLabel || '上位進出'}へ向けて準備は整っている」と意気込みを語った。`,
+        body: `新シーズン始動を迎えた${playerClub.name}でエース格の${ace.fullName || ace.name}が充実の動きを見せた。${aceBgLine}と意気込みを語った。`,
         highlight: true
       });
     }
+    if (pressOutcome && gmProf && gmProf.pressConference && gmProf.pressConference.completed) {
+      addNewsItem({
+        category: 'チーム',
+        clubId: playerClub.id,
+        headline: pressOutcome.pressHeadline,
+        lead: `${playerClub.name} 就任記者会見　公約：${pressOutcome.pledgeLabels.join('・')}`,
+        body: pressOutcome.pressBody,
+        highlight: true
+      });
+    }
+    const appointHeadline = bgDef
+      ? `${playerClub.name}、${bgDef.shortTitle}の${gmName}氏を新GMに招聘`
+      : `${playerClub.name}が新GMに${gmName}氏を迎えて始動`;
+    const appointLead = prologue
+      ? `${divLabel}開幕見通し　${prologue.pairTitle}（目標 ${playerClub.targetLabel || '上位進出'}）`
+      : `${divLabel}開幕見通し　目標 ${playerClub.targetLabel || '上位進出'}`;
+    const appointBody = prologue
+      ? `${prologue.newsAngle} ${divLabel}所属の${playerClub.name}は目標「${playerClub.targetLabel || '上位進出'}」へ向け、プレシーズンおよび夏の移籍市場に突入する。`
+      : `${divLabel}所属の${playerClub.name}は新体制でプレシーズンおよび夏の移籍市場に突入した。目標「${playerClub.targetLabel || '上位進出'}」へ向けた補強と戦術整備に注目が集まる。`;
     addNewsItem({
       category: 'チーム',
       clubId: playerClub.id,
-      headline: `${playerClub.name}が新GMに${gameState.gmName || 'L. Vance'}氏を迎えて始動`,
-      lead: `${divLabel}開幕見通し　目標 ${playerClub.targetLabel || '上位進出'}`,
-      body: `${divLabel}所属の${playerClub.name}は新体制でプレシーズンおよび夏の移籍市場に突入した。目標「${playerClub.targetLabel || '上位進出'}」へ向けた補強と戦術整備に注目が集まる。`,
+      headline: appointHeadline,
+      lead: appointLead,
+      body: appointBody,
       highlight: true
     });
   }
@@ -35364,12 +36301,16 @@ function generateAndSendManagerWishReport(contextLabel = '補強方針ミーテ�
   const candSummary = (wish.candidates && wish.candidates.length > 0)
     ? `スカウトデータも踏まえ、予算内で獲得を狙える具体的な推薦選手を${wish.candidates.length}名ピックアップしました。`
     : '現有予算に合う候補が見つかり次第、移籍市場での獲得をご検討ください。';
+  const gmBgDef = (gameState.gmProfile && typeof getGmBackgroundDef === 'function')
+    ? getGmBackgroundDef(gameState.gmProfile.backgroundId)
+    : null;
+  const bgIntro = (gmBgDef && gmBgDef.managerWishIntro) ? `${gmBgDef.managerWishIntro} ` : '';
 
   addInboxMessage({
     senderType: 'manager',
     senderName: `${mgr.name} 監督`,
     title: `補強要望：${posListText}の戦力強化（${contextLabel}）`,
-    body: `私の得意布陣（${wish.formation}）を最大限に機能させるため、${posListText}の補強を希望します。理由：${reasonText}。${candSummary}`,
+    body: `${bgIntro}私の得意布陣（${wish.formation}）を最大限に機能させるため、${posListText}の補強を希望します。理由：${reasonText}。${candSummary}`,
     actionType: 'goto-market',
     actionLabel: '移籍市場を開く',
     candidatePlayers: wish.candidates || []
@@ -46055,8 +46996,67 @@ function generateEventSnsReactions(eventType, ctx = {}) {
   }
 
   if (eventType === 'career_start') {
-    generateSnsPosts(gameState, { trigger: 'ambient', count: 16, club: playerClub });
+    generateSnsPosts(gameState, { trigger: 'ambient', count: 14, club: playerClub });
     const vars = buildSnsVarsFromContext(dynCtx);
+
+    // GM出自×クラブシナリオ・記者会見の連動反応（ファン賛否＋メディア速報）
+    const gmProf = typeof normalizeGmProfile === 'function' ? normalizeGmProfile(gameState.gmProfile) : null;
+    if (gmProf && typeof buildGmPrologueData === 'function' && typeof _buildGmOnboardingContext === 'function') {
+      const storyCtx = _buildGmOnboardingContext(playerClub, gmProf.backgroundId);
+      const prologue = buildGmPrologueData(storyCtx);
+      const fans = pickSnsAccounts('fan', 3);
+      const mediaAccs = pickSnsAccounts('media', 2);
+
+      if (prologue.snsFanCrit && fans[1]) {
+        addSnsPost({
+          authorType: 'fan',
+          displayName: fans[1].displayName,
+          handle: fans[1].handle,
+          body: prologue.snsFanCrit,
+          tags: [clubTag, '#新GM就任'],
+          likes: Math.round(95 * fanPopScale),
+          reposts: 14,
+          replies: 19,
+          clubId: playerClub.id
+        });
+      }
+      if (prologue.snsFanPos && fans[0]) {
+        addSnsPost({
+          authorType: 'fan',
+          displayName: fans[0].displayName,
+          handle: fans[0].handle,
+          body: prologue.snsFanPos,
+          tags: [clubTag, '#新GM就任'],
+          likes: Math.round(240 * fanPopScale),
+          reposts: 42,
+          replies: 28,
+          clubId: playerClub.id,
+          highlight: true
+        });
+      }
+      if (gmProf.pressConference && gmProf.pressConference.completed && typeof buildPressConferenceOutcome === 'function') {
+        const outcome = buildPressConferenceOutcome(gmProf.pressConference, storyCtx);
+        (outcome.snsComments || []).forEach((item, idx) => {
+          const isMedia = item.authorType === 'media';
+          const acc = isMedia ? (mediaAccs[idx % mediaAccs.length] || { displayName: 'フットボール速報', handle: '@football_desk' }) : (fans[(idx + 2) % fans.length] || fans[0]);
+          if (!acc) return;
+          addSnsPost({
+            authorType: isMedia ? 'media' : 'fan',
+            displayName: acc.displayName,
+            handle: acc.handle,
+            body: item.body,
+            tags: [clubTag, ...(item.tags || [])].slice(0, 3),
+            likes: Math.round((isMedia ? 310 : 165) * fanPopScale),
+            reposts: isMedia ? 64 : 22,
+            replies: isMedia ? 35 : 15,
+            clubId: playerClub.id,
+            highlight: isMedia,
+            verified: isMedia
+          });
+        });
+      }
+    }
+
     const offComp = composeDynamicSnsPost('official', 'career_start', vars, gameState, { batchUsedSet, baseTags: [clubTag] });
     addSnsPost({
       authorType: 'official',
@@ -49951,11 +50951,15 @@ function evaluateOffseasonGmJobOffers(playerClub, playerRank, wasDivOrBool, fini
     const rankLabel = isForeignCountry
       ? `海外挑戦　${divLabel}`
       : (rankNum > 0 ? `${divLabel} ${rankNum}位` : divLabel);
+    const gmBgDef = (gameState.gmProfile && typeof getGmBackgroundDef === 'function')
+      ? getGmBackgroundDef(gameState.gmProfile.backgroundId)
+      : null;
+    const praiseSuffix = (gmBgDef && gmBgDef.jobOfferPraise) ? `（${gmBgDef.jobOfferPraise}）` : '';
     const reason = isForeignCountry
-      ? `${currentCountryName}（${playerClub.name}）での実績を高く評価し、${targetCountryName}1部への挑戦を打診`
+      ? `${currentCountryName}（${playerClub.name}）での実績${praiseSuffix}を高く評価し、${targetCountryName}1部への挑戦を打診`
       : (achieved
-        ? `${playerClub.name}での${wasLower ? '手腕と昇格争い' : `${formatSeasonSlash(finishedSeasonNum)} の目標達成`}を高く評価`
-        : `豊富なリーグ指揮経験と再建能力を見込んで打診`);
+        ? `${playerClub.name}での${wasLower ? '手腕と昇格争い' : `${formatSeasonSlash(finishedSeasonNum)} の目標達成`}${praiseSuffix}を高く評価`
+        : `豊富なリーグ指揮経験と再建能力${praiseSuffix}を見込んで打診`);
     return {
       clubId: club.id,
       clubName: club.name,

@@ -7659,7 +7659,10 @@ function assignScoutToPlayer(playerId) {
   if (gameState.activeScoutAssignments.length >= maxSlots) {
     return { ok: false, reason: 'slots_full', maxSlots };
   }
-  const totalDays = Math.max(3, 8 - Math.floor((sLv - 1) / 2));
+  const baseDays = Math.max(3, 8 - Math.floor((sLv - 1) / 2));
+  const gmPassive = typeof getGmBackgroundPassive === 'function' ? getGmBackgroundPassive(gameState) : null;
+  const scoutMult = gmPassive && typeof gmPassive.scoutDaysMultiplier === 'number' ? gmPassive.scoutDaysMultiplier : 1.0;
+  const totalDays = Math.max(2, Math.round(baseDays * scoutMult));
   gameState.activeScoutAssignments.push({ playerId, daysRemaining: totalDays, totalDays });
   if (!gameState.scoutingIntel[playerId]) {
     gameState.scoutingIntel[playerId] = { progress: 0, level: 0, discoveredAtDay: null };
