@@ -5032,37 +5032,25 @@ function triggerYouthAwakeningEvent() {
   const youthDisplayName = youth.fullName || youth.name;
 
   const applyYouthAwakening = (intensive) => {
-    let dAtk = 0;
-    let dDef = 0;
-    let dSta = 0;
-    if (intensive) {
-      if (role === 'FW') { dAtk = randInt(6, 9); dDef = randInt(2, 4); dSta = randInt(4, 7); }
-      else if (role === 'DF') { dAtk = randInt(2, 4); dDef = randInt(6, 9); dSta = randInt(4, 7); }
-      else if (role === 'GK') { dAtk = randInt(1, 2); dDef = randInt(7, 10); dSta = randInt(4, 7); }
-      else { dAtk = randInt(5, 8); dDef = randInt(5, 8); dSta = randInt(5, 8); }
-    } else {
-      if (role === 'FW') { dAtk = randInt(4, 6); dDef = randInt(1, 3); dSta = randInt(2, 5); }
-      else if (role === 'DF') { dAtk = randInt(1, 3); dDef = randInt(4, 6); dSta = randInt(2, 5); }
-      else if (role === 'GK') { dAtk = randInt(0, 1); dDef = randInt(5, 7); dSta = randInt(2, 5); }
-      else { dAtk = randInt(3, 5); dDef = randInt(3, 5); dSta = randInt(3, 5); }
-    }
-
+    const yAttrs = typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(youth) : (youth.attributes || { finishing: 55, dribbling: 55, passing: 55, pace: 55, defending: 55, stamina: 55 });
+    const w = typeof getPositionOvrWeights === 'function' ? getPositionOvrWeights(youth.primaryPosition || youth.pos || 'CM') : { finishing: 0.16, dribbling: 0.16, passing: 0.16, pace: 0.16, defending: 0.16, stamina: 0.20 };
     const potUps = intensive ? (nextPot !== beforePot) : (nextPot !== beforePot && Math.random() < 0.5);
     const afterPot = potUps ? nextPot : beforePot;
-    if (beforePot === 'S') {
-      const capBonus = intensive ? 2 : 1;
-      if (role === 'FW') dAtk += capBonus;
-      else if (role === 'DF' || role === 'GK') dDef += capBonus;
-      else { dAtk += capBonus; dDef += capBonus; }
-    }
+    const capBonus = beforePot === 'S' ? (intensive ? 2 : 1) : 0;
 
-    youth.atk = clamp((youth.atk || 55) + dAtk, 1, 99);
-    youth.def = clamp((youth.def || 55) + dDef, 1, 99);
-    youth.sta = clamp((youth.sta || 55) + dSta, 1, 99);
-    youth.attributes = null;
-    if (typeof getPlayerFiveAttributes === 'function') {
-      youth.attributes = getPlayerFiveAttributes(youth);
+    for (const k of ['finishing', 'dribbling', 'passing', 'pace', 'defending', 'stamina']) {
+      if (role === 'GK' && (k === 'finishing' || k === 'dribbling')) continue;
+      const weight = w[k] || 0;
+      let delta;
+      if (intensive) {
+        delta = weight >= 0.22 ? randInt(6, 9) : (weight >= 0.10 ? randInt(4, 7) : randInt(2, 4));
+      } else {
+        delta = weight >= 0.22 ? randInt(4, 6) : (weight >= 0.10 ? randInt(2, 5) : randInt(1, 3));
+      }
+      if (capBonus > 0 && weight >= 0.18) delta += capBonus;
+      yAttrs[k] = clamp((yAttrs[k] || 50) + delta, 1, 99);
     }
+    youth.attributes = yAttrs;
     youth.potential = afterPot;
     youth.potentialGrade = afterPot;
     const potFloorMap = { C: 70, B: 76, A: 83, S: 90 };
@@ -6922,19 +6910,23 @@ function processSeasonEnd(isSkipped = false) {
       // シーズン末では年間累積（seasonGrowthDelta）を集計してリセットするのみ（二重成長防止）
       const newOvr = typeof getPlayerOverallRating === 'function'
         ? getPlayerOverallRating(p)
-        : Math.round(((p.atk || 70) + (p.def || 70) + (p.sta || 70)) / 3);
+        : 70;
       const sDelta = (p.seasonGrowthDelta && typeof p.seasonGrowthDelta === 'object')
         ? p.seasonGrowthDelta
-        : { atk: 0, def: 0, sta: 0, startOvr: newOvr };
+        : { finishing: 0, dribbling: 0, passing: 0, pace: 0, defending: 0, stamina: 0, startOvr: newOvr };
       const oldOvr = typeof sDelta.startOvr === 'number' ? sDelta.startOvr : newOvr;
       const ovrDiff = newOvr - oldOvr;
 
       p.lastDiff = {
-        atk: sDelta.atk || 0,
-        def: sDelta.def || 0,
-        sta: sDelta.sta || 0
+        finishing: sDelta.finishing || 0,
+        dribbling: sDelta.dribbling || 0,
+        passing: sDelta.passing || 0,
+        pace: sDelta.pace || 0,
+        defending: sDelta.defending || 0,
+        stamina: sDelta.stamina || 0,
+        ovr: ovrDiff
       };
-      p.seasonGrowthDelta = { atk: 0, def: 0, sta: 0, startOvr: newOvr };
+      p.seasonGrowthDelta = { finishing: 0, dribbling: 0, passing: 0, pace: 0, defending: 0, stamina: 0, startOvr: newOvr };
 
       // ボスマン事前合意（preContract）締結済みの選手はCPUクラブが勝手に再契約しない
       if (!club.isPlayer && p.contractYears === 0 && !p.preContract && !preContractIds.has(p.id)) {
@@ -7011,13 +7003,13 @@ function processSeasonEnd(isSkipped = false) {
         if (typeof markPlayerContractRenewed === 'function') {
           markPlayerContractRenewed(p, (finishedSeasonNum + 1) * 2);
         }
-        p.salary = calculatePlayerSalary(p.pos, p.atk, p.def, p.sta, p.age);
+        p.salary = calculatePlayerSalary(p);
         p.wage = Math.max(1, Math.round(p.salary / 52));
       }
 
       if (club.isPlayer) {
-        const totalDiff = p.lastDiff.atk + p.lastDiff.def + p.lastDiff.sta;
-        const sign = totalDiff > 0 ? `+${totalDiff}` : `${totalDiff}`;
+        const totalDiff = (p.lastDiff.finishing || 0) + (p.lastDiff.dribbling || 0) + (p.lastDiff.passing || 0) + (p.lastDiff.pace || 0) + (p.lastDiff.defending || 0) + (p.lastDiff.stamina || 0);
+        const sign = ovrDiff > 0 ? `+${ovrDiff}` : `${ovrDiff}`;
         const displayPos = p.primaryPosition || p.pos || 'CM';
         playerAgingLogs.push({
           id: p.id,
@@ -7028,9 +7020,6 @@ function processSeasonEnd(isSkipped = false) {
           oldOvr,
           newOvr,
           ovrDiff,
-          dAtk: p.lastDiff.atk,
-          dDef: p.lastDiff.def,
-          dSta: p.lastDiff.sta,
           totalDiff,
           sign
         });
@@ -7057,7 +7046,7 @@ function processSeasonEnd(isSkipped = false) {
       for (const yp of club.youthSquad) {
         yp.age += 1;
         const curYOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(yp) : 55;
-        yp.seasonGrowthDelta = { atk: 0, def: 0, sta: 0, startOvr: curYOvr };
+        yp.seasonGrowthDelta = { finishing: 0, dribbling: 0, passing: 0, pace: 0, defending: 0, stamina: 0, startOvr: curYOvr };
         if (yp.age > 21) {
           graduatingYouths.push(yp);
         }
@@ -7100,20 +7089,19 @@ function processSeasonEnd(isSkipped = false) {
       processedAgedIds.add(pp.id);
       pp.age = (pp.age || 18) + 1;
       pp.injuryWeeks = 0;
-      const { dAtk, dDef, dSta } = computeStatGrowth(pp, false);
-      const oldAtk = pp.atk;
-      const oldDef = pp.def;
-      const oldSta = pp.sta;
-      pp.atk = clamp(pp.atk + dAtk, 1, 99);
-      pp.def = clamp(pp.def + dDef, 1, 99);
-      pp.sta = clamp(pp.sta + dSta, 1, 99);
-      pp.attributes = null;
-      getPlayerFiveAttributes(pp);
-      pp.lastDiff = {
-        atk: pp.atk - oldAtk,
-        def: pp.def - oldDef,
-        sta: pp.sta - oldSta
-      };
+      const deltas = computeStatGrowth(pp, false);
+      const ppAttrs = getPlayerFiveAttributes(pp);
+      const oldOvrPp = getPlayerOverallRating(pp);
+      const diffObj = {};
+      for (const k of ['finishing', 'dribbling', 'passing', 'pace', 'defending', 'stamina']) {
+        const oldV = ppAttrs[k] || 50;
+        const newV = clamp(oldV + (deltas[k] || 0), 15, 99);
+        ppAttrs[k] = newV;
+        diffObj[k] = newV - oldV;
+      }
+      pp.attributes = ppAttrs;
+      diffObj.ovr = getPlayerOverallRating(pp) - oldOvrPp;
+      pp.lastDiff = diffObj;
     }
   }
 
@@ -7473,7 +7461,7 @@ function calculatePlayerDemandSalary(player) {
   if (player.demandedSalary && player.demandedSalary > 0) {
     return player.demandedSalary;
   }
-  const assessed = calculatePlayerSalary(player.pos, player.atk, player.def, player.sta, player.age);
+  const assessed = calculatePlayerSalary(player);
   const goalBonus = (player.goals || 0) * 90;
   const ratedApps = getPlayerRatedAppearances(player);
   const avgRatVal = getPlayerAverageRating(player);
@@ -18579,7 +18567,7 @@ function resolveEuroClubMarketBucket(club) {
 function getMarketSortableAttrValue(player, attrKey, isMyClub) {
   const attrs = typeof getPlayerFiveAttributes === 'function'
     ? getPlayerFiveAttributes(player)
-    : { finishing: player.atk || 50, dribbling: player.atk || 50, passing: 60, defending: player.def || 50, pace: player.sta || 50, stamina: player.sta || 50 };
+    : { finishing: 50, dribbling: 50, passing: 50, defending: 50, pace: 50, stamina: 50 };
   const realVal = attrs[attrKey] || 50;
   if (isMyClub || typeof getPlayerScoutedView !== 'function') return realVal;
   const sv = getPlayerScoutedView(player, false);
@@ -19298,9 +19286,17 @@ function renderYouthScoutingPanel() {
         const traits = Array.isArray(y.traits) ? y.traits.slice(0, 2) : [];
         const yPot = y.potential || 'B';
         const yPotCls = `stat-rank-${['S', 'A', 'B', 'C', 'D', 'E'].includes(yPot) ? yPot : 'B'}`;
-        const rAtk = getAttributeRankInfo(y.atk);
-        const rDef = getAttributeRankInfo(y.def);
-        const rSta = getAttributeRankInfo(y.sta);
+        const yAttrs = typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(y) : (y.attributes || {});
+        const yAttrLabels = { finishing: '決定力', dribbling: 'ドリブル', passing: 'パス', pace: 'スピード', defending: '守備', stamina: 'スタミナ' };
+        const yWeights = typeof getPositionOvrWeights === 'function' ? getPositionOvrWeights(y.primaryPosition || y.pos || 'CM') : { finishing: 0.2, dribbling: 0.2, passing: 0.2, pace: 0.2, defending: 0.1, stamina: 0.1 };
+        const top3AttrKeys = ['finishing', 'dribbling', 'passing', 'pace', 'defending', 'stamina']
+          .sort((a, b) => (yWeights[b] || 0) - (yWeights[a] || 0))
+          .slice(0, 3);
+        const top3ChipsHtml = top3AttrKeys.map(k => {
+          const val = yAttrs[k] || 50;
+          const rk = getAttributeRankInfo(val);
+          return `<span class="staff-stat-chip stat-rank-${rk.rank}">${yAttrLabels[k]} <strong>${rk.rank}</strong> <span class="text-muted">${val}</span></span>`;
+        }).join('');
         return `
           <div class="youth-report-card">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
@@ -19330,9 +19326,7 @@ function renderYouthScoutingPanel() {
               <span>${flag} ${nat}</span>　<span>${y.age}歳</span>${footHtml ? `　<span class="profile-meta-foot">${footHtml}</span>` : ''}　<span>${y.scoutRegionName || '発掘'}</span>
             </div>
             <div class="staff-stats-chips" style="margin-top:0;">
-              <span class="staff-stat-chip stat-rank-${rAtk.rank}">ATK <strong>${rAtk.rank}</strong> <span class="text-muted">${y.atk}</span></span>
-              <span class="staff-stat-chip stat-rank-${rDef.rank}">DEF <strong>${rDef.rank}</strong> <span class="text-muted">${y.def}</span></span>
-              <span class="staff-stat-chip stat-rank-${rSta.rank}">STA <strong>${rSta.rank}</strong> <span class="text-muted">${y.sta}</span></span>
+              ${top3ChipsHtml}
               ${traits.map(tr => `<span class="staff-specialty-tag">${tr}</span>`).join('')}
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:2px;">
@@ -20822,13 +20816,10 @@ function findPlayerWithContextById(playerId) {
       secondaryPositions: [],
       squadNumber: entry.squadNumber || 0,
       age: entry.age || spec.age || 35,
-      atk: typeof entry.atk === 'number' ? entry.atk : 72,
-      def: typeof entry.def === 'number' ? entry.def : 70,
-      sta: typeof entry.sta === 'number' ? entry.sta : 75,
       preferredFoot: entry.preferredFoot || 'Right',
       height: entry.height || 180,
       growthCurve: entry.growthCurve || 'standard',
-      attributes: entry.attributes ? { ...entry.attributes } : null,
+      attributes: entry.attributes ? { ...entry.attributes } : (typeof generatePositionAttributes === 'function' ? generatePositionAttributes(pos, entry.peakOvr || 72, { spreadScale: 0 }) : null),
       salary: 0,
       wage: 0,
       contractYears: 0,
@@ -32007,7 +31998,7 @@ function renderFixtureScoutingModal({ titleText, match, playerClub, oppClub, isH
 
   // 相手チームの選手OVR算出とスタメン選出（GK1名 + フィールド10名）
   const oppPlayers = rawOppPlayers.map(p => {
-    const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : (p.ovr || Math.round(((p.atk || 70) + (p.def || 70) + (p.sta || 70)) / 3));
+    const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : (p.ovr || 70);
     return { ...p, calculatedOvr: ovr };
   });
 
@@ -33634,28 +33625,20 @@ function processWchYoungBreakoutEvent(tDef, podiumRes, wchYoungPool) {
     const beforeVal = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(p) : 0;
     const beforeOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : (p.ovr || 70);
 
-    // 能力値成長（永続）：最優秀若手は主要2項目 +1〜+2、注目若手は +1
+    // 能力値成長（永続）：最優秀若手は主要能力 +1〜+2、注目若手は +1
     const isDefensive = ['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB', 'SB', 'DM', 'CDM'].includes(p.pos);
     const delta1 = isTopAward ? randInt(1, 2) : 1;
     const delta2 = 1;
-    if (isDefensive) {
-      p.def = clamp((p.def || 70) + delta1, 1, 99);
-      p.sta = clamp((p.sta || 70) + delta2, 1, 99);
-    } else {
-      p.atk = clamp((p.atk || 70) + delta1, 1, 99);
-      p.sta = clamp((p.sta || 70) + delta2, 1, 99);
-    }
-    if (p.attributes && typeof p.attributes === 'object') {
+    const pAttrs = typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(p) : p.attributes;
+    if (pAttrs && typeof pAttrs === 'object') {
+      p.attributes = pAttrs;
       const attrKeys = p.pos === 'GK'
-        ? ['defending', 'stamina']
-        : (isDefensive ? ['defending', 'pace'] : ['finishing', 'dribbling']);
+        ? ['defending', 'passing']
+        : (isDefensive ? ['defending', 'pace', 'stamina'] : ['finishing', 'dribbling', 'pace']);
       for (const ak of attrKeys) {
-        if (typeof p.attributes[ak] === 'number') {
-          p.attributes[ak] = clamp(p.attributes[ak] + (ak === attrKeys[0] ? delta1 : delta2), 1, 99);
+        if (typeof pAttrs[ak] === 'number') {
+          pAttrs[ak] = clamp(pAttrs[ak] + (ak === attrKeys[0] ? delta1 : delta2), 1, 99);
         }
-      }
-      if (typeof p.attributes.stamina === 'number' && !attrKeys.includes('stamina')) {
-        p.attributes.stamina = clamp(p.attributes.stamina + delta2, 1, 99);
       }
     }
 
@@ -41010,14 +40993,12 @@ function syncPlayerClubStatsToHallOfFame(playerClub, { retiredIds = null } = {})
     entry.nationality = p.nationality || entry.nationality || 'England';
     entry.age = p.age || entry.age || 25;
     entry.squadNumber = p.squadNumber || entry.squadNumber || 0;
-    entry.atk = typeof p.atk === 'number' ? p.atk : (entry.atk || 70);
-    entry.def = typeof p.def === 'number' ? p.def : (entry.def || 70);
-    entry.sta = typeof p.sta === 'number' ? p.sta : (entry.sta || 75);
     entry.preferredFoot = p.preferredFoot || entry.preferredFoot || 'Right';
     entry.height = p.height || entry.height || 180;
     entry.growthCurve = p.growthCurve || p.growthType || entry.growthCurve || 'standard';
-    if (p.attributes && typeof p.attributes === 'object') {
-      entry.attributes = { ...p.attributes };
+    const pAttrSnap = typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(p) : p.attributes;
+    if (pAttrSnap && typeof pAttrSnap === 'object') {
+      entry.attributes = { ...pAttrSnap };
     }
     entry.traits = Array.isArray(p.traits) ? [...p.traits] : (entry.traits || []);
     entry.milestones = Array.isArray(p.milestones) ? p.milestones.slice(-20) : (entry.milestones || []);
@@ -47770,12 +47751,17 @@ function evaluateDramaPromisesAfterMatch(playerClub, matchData) {
 
     if (appearedIds.has(pr.playerId)) {
       target.morale = Math.min(100, (target.morale || 75) + 12);
-      const isDef = ['GK', 'CB', 'LB', 'RB', 'DM'].includes(target.pos);
-      if (isDef) target.def = Math.min(99, (target.def || 60) + 1);
-      else target.atk = Math.min(99, (target.atk || 60) + 1);
-      target.sta = Math.min(99, (target.sta || 70) + 1);
-      target.attributes = null;
-      if (typeof getPlayerFiveAttributes === 'function') getPlayerFiveAttributes(target);
+      const tAttrs = typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(target) : target.attributes;
+      if (tAttrs && typeof tAttrs === 'object') {
+        const w = typeof getPositionOvrWeights === 'function' ? getPositionOvrWeights(target.primaryPosition || target.pos || 'CM') : {};
+        const top2 = ['finishing', 'dribbling', 'passing', 'pace', 'defending', 'stamina']
+          .sort((a, b) => (w[b] || 0) - (w[a] || 0))
+          .slice(0, 2);
+        for (const k of top2) {
+          tAttrs[k] = Math.min(99, (tAttrs[k] || 60) + 1);
+        }
+        target.attributes = tAttrs;
+      }
 
       addDailyLog(`【面談約束履行】#${target.squadNumber || '-'} ${target.name} が公式戦に出場！約束を果たしたことで士気と能力（+1）が大きく向上しました。`);
       if (typeof addInboxMessage === 'function') {

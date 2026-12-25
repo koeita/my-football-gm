@@ -386,7 +386,7 @@ function selectWeightedMatchScorer(starters, rawTactic = 'balanced') {
     const playerOvr = (typeof getPlayerOverallRating === 'function')
       ? getPlayerOverallRating(p)
       : (typeof p.ovr === 'number' ? p.ovr : 70);
-    const atkVal = typeof p.atk === 'number' ? p.atk : playerOvr;
+    const atkVal = typeof getPlayerAttackEval === 'function' ? getPlayerAttackEval(p) : playerOvr;
     const skillVal = playerOvr * 0.60 + atkVal * 0.40;
     const attrFactor = Math.max(0.60, Math.min(1.45, 0.65 + (skillVal - 74) * 0.032));
     const subMul = (typeof p._subWeightMul === 'number') ? p._subWeightMul : 1.0;
@@ -855,14 +855,16 @@ function applyPostMatchPlayerFatigue(club, playedStarters = null, playedSubs = [
   const drainMult = tacticMult * (coaching.staDrainMult || 1.0) * mgrFatigueMult * preseasonMult * etMult;
 
   starters.forEach(p => {
-    const staFactor = clamp(1.12 - (((p.sta || 70) - 65) * 0.006), 0.85, 1.18);
+    const staVal = typeof getPlayerStaminaVal === 'function' ? getPlayerStaminaVal(p) : 70;
+    const staFactor = clamp(1.12 - ((staVal - 65) * 0.006), 0.85, 1.18);
     const traitFatigueMult = (Array.isArray(p.traits) && p.traits.includes('無尽蔵のスタミナ')) ? 0.80 : 1.0;
     const fatigueDelta = Math.round(randInt(22, 27) * staFactor * drainMult * traitFatigueMult);
     p.fatigue = clamp((p.fatigue || 0) + fatigueDelta, 0, 100);
   });
 
   (playedSubs || []).forEach(p => {
-    const staFactor = clamp(1.10 - (((p.sta || 70) - 65) * 0.005), 0.85, 1.15);
+    const staVal = typeof getPlayerStaminaVal === 'function' ? getPlayerStaminaVal(p) : 70;
+    const staFactor = clamp(1.10 - ((staVal - 65) * 0.005), 0.85, 1.15);
     const traitFatigueMult = (Array.isArray(p.traits) && p.traits.includes('無尽蔵のスタミナ')) ? 0.80 : 1.0;
     const fatigueDelta = Math.round(randInt(10, 15) * staFactor * drainMult * traitFatigueMult);
     p.fatigue = clamp((p.fatigue || 0) + fatigueDelta, 0, 100);
@@ -2188,8 +2190,8 @@ function getTeamStarterStats(club) {
     const effOvr = getEffectivePlayerRatingForSlot(p, slot);
     totalEffOvr += effOvr;
 
-    let pAtk = p.atk * effFactor;
-    let pDef = p.def * effFactor;
+    let pAtk = getPlayerAttackEval(p) * effFactor;
+    let pDef = getPlayerDefenseEval(p) * effFactor;
 
     // ポジション別・6能力指標の集計（戦術スタイル連動用）
     if (CENTRAL_MIDS.includes(slot)) {
@@ -2284,7 +2286,8 @@ function getTeamStarterStats(club) {
       totalAtk += pAtk * (traitAtkMult - 1.0);
       totalDef += pDef * (traitDefMult - 1.0);
     }
-    totalSta += traits.includes('無尽蔵のスタミナ') ? Math.min(99, p.sta + 3) : p.sta;
+    const pSta = typeof getPlayerStaminaVal === 'function' ? getPlayerStaminaVal(p) : (attrs.stamina || 70);
+    totalSta += traits.includes('無尽蔵のスタミナ') ? Math.min(99, pSta + 3) : pSta;
   }
 
   // フォーメーション構造特性によるボーナス
@@ -2528,11 +2531,17 @@ function simulateMatch(homeClub, awayClub) {
 
   if (homeClub.roles && homeClub.roles.setPieceKickerId) {
     const sp = (homeClub.players || []).find(p => p.id === homeClub.roles.setPieceKickerId);
-    if (sp && sp.isStarter) rawHomeLambda *= (1 + clamp(((sp.atk || 70) - 65) / 400, 0, 0.08));
+    if (sp && sp.isStarter) {
+      const spPass = (typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(sp).passing : 70) || 70;
+      rawHomeLambda *= (1 + clamp((spPass - 65) / 400, 0, 0.08));
+    }
   }
   if (awayClub.roles && awayClub.roles.setPieceKickerId) {
     const sp = (awayClub.players || []).find(p => p.id === awayClub.roles.setPieceKickerId);
-    if (sp && sp.isStarter) rawAwayLambda *= (1 + clamp(((sp.atk || 70) - 65) / 400, 0, 0.08));
+    if (sp && sp.isStarter) {
+      const spPass = (typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(sp).passing : 70) || 70;
+      rawAwayLambda *= (1 + clamp((spPass - 65) / 400, 0, 0.08));
+    }
   }
 
   // --- 試合中レッドカード（10人戦の数的不利シミュレーション） ---
@@ -2863,7 +2872,9 @@ function executeAutoSubstitutions(club, starters, bench, matchMinute = 68, score
       if (policy === 'attack_chase' && scoreDiff <= 0) {
         return (roleB === 'DF' ? 20 : 0) - (roleA === 'DF' ? 20 : 0) + ftgDiff * 0.5;
       }
-      return ftgDiff + ((a.sta || 70) - (b.sta || 70)) * 0.3;
+      const aSta = typeof getPlayerStaminaVal === 'function' ? getPlayerStaminaVal(a) : 70;
+      const bSta = typeof getPlayerStaminaVal === 'function' ? getPlayerStaminaVal(b) : 70;
+      return ftgDiff + (aSta - bSta) * 0.3;
     });
 
   const subsIn = [];
@@ -4440,8 +4451,8 @@ function ensureClubStartersForMatch(club) {
               const bGk = b.pos === 'GK' ? 1 : 0;
               if (aGk !== bGk) return bGk - aGk;
             }
-            const aEff = typeof getEffectivePlayerRatingForSlot === 'function' ? getEffectivePlayerRatingForSlot(a, slotPos) : (a.atk || 65);
-            const bEff = typeof getEffectivePlayerRatingForSlot === 'function' ? getEffectivePlayerRatingForSlot(b, slotPos) : (b.atk || 65);
+            const aEff = typeof getEffectivePlayerRatingForSlot === 'function' ? getEffectivePlayerRatingForSlot(a, slotPos) : (typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(a) : 65);
+            const bEff = typeof getEffectivePlayerRatingForSlot === 'function' ? getEffectivePlayerRatingForSlot(b, slotPos) : (typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(b) : 65);
             return bEff - aEff;
           });
           const sub = pool[0];
@@ -4503,6 +4514,10 @@ function ensureClubStartersForMatch(club) {
       const offset = ((seedBase + idx * 7) % 7) - 3;
       const age = 21 + ((seedBase + idx * 5) % 11);
       const preferredFoot = (pos === 'LB' || pos === 'LW') ? 'Left' : (((seedBase + idx) % 5 === 0) ? 'Left' : 'Right');
+      const phAttrs = typeof generatePositionAttributes === 'function'
+        ? generatePositionAttributes(pos, clamp(Math.round(baseP + offset), 45, 88), { spreadScale: 0.4 })
+        : { finishing: baseP, dribbling: baseP, passing: baseP, pace: baseP, defending: baseP, stamina: clamp(Math.round(baseP + 2), 60, 88) };
+      const phWage = typeof calculatePlayerWage === 'function' ? calculatePlayerWage(pos, phAttrs, age) : Math.max(5, Math.round(baseP * 0.6));
       const newPlayer = {
         id: `${targetClub.id}_p${idx + 1}`,
         name: ident.displayName,
@@ -4515,11 +4530,9 @@ function ensureClubStartersForMatch(club) {
         primaryPosition: pos,
         secondaryPositions: [],
         assignedPos: pos,
-        atk: Math.round(baseP + offset),
-        def: Math.round(baseP - offset),
-        sta: clamp(Math.round(baseP + 2), 60, 88),
-        wage: typeof calculatePlayerWage === 'function' ? calculatePlayerWage(pos, Math.round(baseP + offset), Math.round(baseP - offset), clamp(Math.round(baseP + 2), 60, 88), age) : Math.max(5, Math.round(baseP * 0.6)),
-        salary: (typeof calculatePlayerWage === 'function' ? calculatePlayerWage(pos, Math.round(baseP + offset), Math.round(baseP - offset), clamp(Math.round(baseP + 2), 60, 88), age) : Math.max(5, Math.round(baseP * 0.6))) * 52,
+        attributes: phAttrs,
+        wage: phWage,
+        salary: phWage * 52,
         contractYears: 2 + ((seedBase + idx) % 3),
         fatigue: 0,
         injuryDays: 0,

@@ -1262,48 +1262,70 @@ function getPositionFitInfo(p, slotPos) {
   return { type: 'out', factor: hasUtility ? 0.78 : 0.70, label: '完全不適性' };
 }
 
+const PLAYER_ATTR_KEYS = ['finishing', 'dribbling', 'passing', 'pace', 'defending', 'stamina'];
+
+const POSITION_OVR_WEIGHTS = {
+  GK:  { finishing: 0.00, dribbling: 0.00, passing: 0.16, pace: 0.06, defending: 0.74, stamina: 0.04 },
+  CB:  { finishing: 0.02, dribbling: 0.04, passing: 0.14, pace: 0.14, defending: 0.56, stamina: 0.10 },
+  LB:  { finishing: 0.02, dribbling: 0.10, passing: 0.14, pace: 0.22, defending: 0.32, stamina: 0.20 },
+  RB:  { finishing: 0.02, dribbling: 0.10, passing: 0.14, pace: 0.22, defending: 0.32, stamina: 0.20 },
+  SB:  { finishing: 0.02, dribbling: 0.10, passing: 0.14, pace: 0.22, defending: 0.32, stamina: 0.20 },
+  LWB: { finishing: 0.02, dribbling: 0.10, passing: 0.14, pace: 0.22, defending: 0.32, stamina: 0.20 },
+  RWB: { finishing: 0.02, dribbling: 0.10, passing: 0.14, pace: 0.22, defending: 0.32, stamina: 0.20 },
+  DM:  { finishing: 0.04, dribbling: 0.10, passing: 0.24, pace: 0.06, defending: 0.38, stamina: 0.18 },
+  CM:  { finishing: 0.08, dribbling: 0.16, passing: 0.28, pace: 0.10, defending: 0.18, stamina: 0.20 },
+  LM:  { finishing: 0.10, dribbling: 0.20, passing: 0.20, pace: 0.24, defending: 0.08, stamina: 0.18 },
+  RM:  { finishing: 0.10, dribbling: 0.20, passing: 0.20, pace: 0.24, defending: 0.08, stamina: 0.18 },
+  SM:  { finishing: 0.10, dribbling: 0.20, passing: 0.20, pace: 0.24, defending: 0.08, stamina: 0.18 },
+  AM:  { finishing: 0.20, dribbling: 0.26, passing: 0.30, pace: 0.12, defending: 0.04, stamina: 0.08 },
+  LW:  { finishing: 0.20, dribbling: 0.26, passing: 0.14, pace: 0.28, defending: 0.02, stamina: 0.10 },
+  RW:  { finishing: 0.20, dribbling: 0.26, passing: 0.14, pace: 0.28, defending: 0.02, stamina: 0.10 },
+  WG:  { finishing: 0.20, dribbling: 0.26, passing: 0.14, pace: 0.28, defending: 0.02, stamina: 0.10 },
+  CF:  { finishing: 0.40, dribbling: 0.16, passing: 0.12, pace: 0.22, defending: 0.02, stamina: 0.08 },
+  ST:  { finishing: 0.40, dribbling: 0.16, passing: 0.12, pace: 0.22, defending: 0.02, stamina: 0.08 }
+};
+
+function getPositionOvrWeights(pos) {
+  return POSITION_OVR_WEIGHTS[pos] || POSITION_OVR_WEIGHTS.CF;
+}
+
 /**
- * 選手の本来の能力に基づく総合評価値（1〜99スケール）を算出
+ * 6大能力（決定力・ドリブル・パス・スピード・守備・スタミナ）から試合エンジン用の攻撃・守備・スタミナ評価を算出
+ */
+function getPlayerAttackEval(p) {
+  const a = getPlayerFiveAttributes(p);
+  return a.finishing * 0.36 + a.dribbling * 0.24 + a.passing * 0.22 + a.pace * 0.18;
+}
+
+function getPlayerDefenseEval(p) {
+  const a = getPlayerFiveAttributes(p);
+  const pos = (p && (p.primaryPosition || p.preferredPosition || p.position || p.pos)) || 'CM';
+  if (pos === 'GK') {
+    return a.defending * 0.88 + a.passing * 0.08 + a.pace * 0.04;
+  }
+  return a.defending * 0.72 + a.pace * 0.16 + a.stamina * 0.12;
+}
+
+function getPlayerStaminaVal(p) {
+  const a = getPlayerFiveAttributes(p);
+  return a.stamina;
+}
+
+/**
+ * 選手の6大能力に基づく総合評価値（1〜99スケール）を算出
  */
 function getPlayerOverallRating(p) {
-  const prefPos = p.primaryPosition || p.preferredPosition || p.position || p.pos;
-  let raw;
-  switch (prefPos) {
-    case 'GK':
-      raw = p.def * 0.78 + p.sta * 0.17 + p.atk * 0.05;
-      break;
-    case 'CB':
-      raw = p.def * 0.72 + p.sta * 0.20 + p.atk * 0.08;
-      break;
-    case 'LB':
-    case 'RB':
-    case 'SB':
-      raw = p.def * 0.52 + p.sta * 0.30 + p.atk * 0.18;
-      break;
-    case 'DM':
-      raw = p.def * 0.56 + p.sta * 0.26 + p.atk * 0.18;
-      break;
-    case 'CM':
-      raw = p.atk * 0.38 + p.def * 0.36 + p.sta * 0.26;
-      break;
-    case 'LM':
-    case 'RM':
-    case 'SM':
-      raw = p.atk * 0.46 + p.sta * 0.32 + p.def * 0.22;
-      break;
-    case 'AM':
-      raw = p.atk * 0.60 + p.sta * 0.24 + p.def * 0.16;
-      break;
-    case 'LW':
-    case 'RW':
-    case 'WG':
-      raw = p.atk * 0.64 + p.sta * 0.26 + p.def * 0.10;
-      break;
-    case 'CF':
-    default:
-      raw = p.atk * 0.72 + p.sta * 0.20 + p.def * 0.08;
-      break;
-  }
+  if (!p) return 50;
+  const prefPos = p.primaryPosition || p.preferredPosition || p.position || p.pos || 'CF';
+  const a = getPlayerFiveAttributes(p);
+  const w = getPositionOvrWeights(prefPos);
+  const raw =
+    a.finishing * w.finishing +
+    a.dribbling * w.dribbling +
+    a.passing * w.passing +
+    a.pace * w.pace +
+    a.defending * w.defending +
+    a.stamina * w.stamina;
   return clamp(Math.round(raw), 1, 99);
 }
 
@@ -1352,10 +1374,30 @@ function getEffectivePlayerRatingForSlot(p, slotPos) {
 }
 
 /**
- * 選手の能力値と年齢に応じた週給（単位：£1K/週、£4K〜£250K/w）を算出
+ * 選手の能力値と年齢に応じた週給（単位：£1K/週、£1K〜£260K/w）を算出
+ * 呼び出し形式：
+ *   - calculatePlayerWage(player, divKey)
+ *   - calculatePlayerWage(pos, attributes, age, divKey)
  */
-function calculatePlayerWage(pos, atk, def, sta, age, divKey = null) {
-  const ovr = getPlayerOverallRating({ pos, atk, def, sta });
+function calculatePlayerWage(posOrPlayer, attrsOrDiv, ageArg, divKeyArg = null) {
+  let ovr;
+  let age;
+  let divKey = null;
+  if (posOrPlayer && typeof posOrPlayer === 'object') {
+    ovr = getPlayerOverallRating(posOrPlayer);
+    age = posOrPlayer.age || 25;
+    divKey = typeof attrsOrDiv === 'string' ? attrsOrDiv : null;
+  } else if (attrsOrDiv && typeof attrsOrDiv === 'object') {
+    ovr = getPlayerOverallRating({ pos: posOrPlayer, attributes: attrsOrDiv });
+    age = ageArg || 25;
+    divKey = divKeyArg;
+  } else {
+    // 旧シグネチャフォールバック (pos, atk, def, sta, age, divKey)
+    const legacyOvr = getPlayerOverallRating({ pos: posOrPlayer, atk: attrsOrDiv, def: ageArg, sta: divKeyArg });
+    ovr = legacyOvr;
+    age = arguments[4] || 25;
+    divKey = arguments[5] || null;
+  }
   let baseWage;
   if (ovr <= 50) {
     baseWage = 1 + Math.max(0, ovr - 40) * 0.30;
@@ -1411,8 +1453,8 @@ function calculatePlayerWage(pos, atk, def, sta, age, divKey = null) {
 /**
  * 選手の能力値と年齢に応じた年俸（週給 × 52、年間総年俸）を算出
  */
-function calculatePlayerSalary(pos, atk, def, sta, age) {
-  const wage = calculatePlayerWage(pos, atk, def, sta, age);
+function calculatePlayerSalary(posOrPlayer, attrsOrDiv, ageArg) {
+  const wage = calculatePlayerWage(posOrPlayer, attrsOrDiv, ageArg, arguments[3], arguments[4], arguments[5]);
   return wage * 52;
 }
 
@@ -1693,9 +1735,9 @@ function isWchMarketBoostActive(player) {
 function calculatePlayerMarketValue(player) {
   if (!player) return 1000;
 
-  // 実際の能力値（atk/def/sta）からの動的OVR算出を最優先し、成長・衰えを即座に反映
+  // 6大能力からの動的OVR算出を最優先し、成長・衰えを即座に反映
   let ovr = 70;
-  if (typeof getPlayerOverallRating === 'function' && typeof player.atk === 'number') {
+  if (typeof getPlayerOverallRating === 'function' && (player.attributes || typeof player.ovr === 'number' || typeof player.atk === 'number')) {
     const calc = getPlayerOverallRating(player);
     if (typeof calc === 'number' && !Number.isNaN(calc)) {
       ovr = calc;
@@ -2047,9 +2089,10 @@ function getPlayerTraitDescription(traitName) {
 }
 
 /**
- * 選手の能力・ポジション・サブ適性に応じた特徴タグ（1〜2個）を生成
+ * 選手の6大能力・ポジション・サブ適性に応じた特徴タグ（1〜2個）を生成
  */
-function generatePlayerTraits(pos, atk, def, sta, secondaryPositions, height, preferredFoot) {
+function generatePlayerTraits(pos, attributes, secondaryPositions, height, preferredFoot) {
+  const a = (attributes && typeof attributes === 'object') ? attributes : {};
   const candidates = [];
 
   if (secondaryPositions && secondaryPositions.length >= 2) {
@@ -2061,24 +2104,24 @@ function generatePlayerTraits(pos, atk, def, sta, secondaryPositions, height, pr
   if (height >= 189 && (pos === 'CB' || pos === 'CF' || pos === 'GK')) {
     candidates.push('空中戦の覇者');
   }
-  if ((pos === 'LW' || pos === 'RW' || pos === 'WG' || pos === 'LM' || pos === 'RM' || pos === 'SM' || pos === 'LB' || pos === 'RB' || pos === 'SB') && atk >= 66) {
+  if ((pos === 'LW' || pos === 'RW' || pos === 'WG' || pos === 'LM' || pos === 'RM' || pos === 'SM' || pos === 'LB' || pos === 'RB' || pos === 'SB') && (a.pace || 50) >= 68) {
     candidates.push('スピードスター');
   }
-  if ((pos === 'AM' || pos === 'CM' || pos === 'LM' || pos === 'RM' || pos === 'SM') && atk >= 68) {
+  if ((pos === 'AM' || pos === 'CM' || pos === 'LM' || pos === 'RM' || pos === 'SM') && (a.passing || 50) >= 68) {
     candidates.push('高精度キッカー');
     candidates.push('チャンスメイカー');
   }
-  if (pos === 'CF' && atk >= 70) {
+  if (pos === 'CF' && (a.finishing || 50) >= 70) {
     candidates.push('決定力の鬼');
     candidates.push('ラインブレイカー');
   }
-  if ((pos === 'CB' || pos === 'DM') && def >= 70) {
+  if ((pos === 'CB' || pos === 'DM') && (a.defending || 50) >= 70) {
     candidates.push('鉄壁の対人守備');
   }
-  if (pos === 'GK' && def >= 68) {
+  if (pos === 'GK' && (a.defending || 50) >= 68) {
     candidates.push('守護神の反射神経');
   }
-  if (sta >= 72) {
+  if ((a.stamina || 50) >= 72) {
     candidates.push('無尽蔵のスタミナ');
   }
   if (pos === 'DM' || pos === 'CM') {
@@ -2212,27 +2255,143 @@ function ensureClubSquadNumbers(club) {
 }
 
 /**
- * 選手の6大パラメータ（決定力・ドリブル・パス・守備・スピード・スタミナ）を一貫して算出・保持する
+ * ポジションと基準値 center から6大能力（決定力・ドリブル・パス・スピード・守備・スタミナ）を直接生成する
+ */
+function generatePositionAttributes(pos, center, { minVal = 1, maxVal = 99, spreadScale = 1.0 } = {}) {
+  const r = (lo, hi) => {
+    const sLo = Math.round(lo * spreadScale);
+    const sHi = Math.round(hi * spreadScale);
+    return randInt(Math.min(sLo, sHi), Math.max(sLo, sHi));
+  };
+  const c = (v) => clamp(Math.round(v), minVal, maxVal);
+  let finishing, dribbling, passing, pace, defending, stamina;
+
+  switch (pos) {
+    case 'GK':
+      finishing = c(randInt(12, 26));
+      dribbling = c(randInt(16, 34));
+      passing   = c(center - 6 + r(-6, 8));
+      pace      = c(center - 14 + r(-6, 6));
+      defending = c(center + 2 + r(-4, 8));
+      stamina   = c(center - 10 + r(-6, 6));
+      break;
+    case 'CB':
+      finishing = c(center - 24 + r(-6, 6));
+      dribbling = c(center - 16 + r(-6, 6));
+      passing   = c(center - 6 + r(-6, 8));
+      pace      = c(center - 4 + r(-6, 8));
+      defending = c(center + 4 + r(-5, 8));
+      stamina   = c(center + r(-5, 7));
+      break;
+    case 'LB':
+    case 'RB':
+    case 'SB':
+    case 'LWB':
+    case 'RWB':
+      finishing = c(center - 18 + r(-6, 6));
+      dribbling = c(center - 4 + r(-6, 7));
+      passing   = c(center - 2 + r(-6, 7));
+      pace      = c(center + 4 + r(-5, 8));
+      defending = c(center + 1 + r(-5, 7));
+      stamina   = c(center + 4 + r(-5, 8));
+      break;
+    case 'DM':
+      finishing = c(center - 14 + r(-6, 6));
+      dribbling = c(center - 5 + r(-6, 7));
+      passing   = c(center + 1 + r(-5, 7));
+      pace      = c(center - 6 + r(-6, 7));
+      defending = c(center + 3 + r(-5, 7));
+      stamina   = c(center + 3 + r(-5, 7));
+      break;
+    case 'CM':
+      finishing = c(center - 6 + r(-6, 7));
+      dribbling = c(center + r(-6, 7));
+      passing   = c(center + 3 + r(-5, 7));
+      pace      = c(center - 3 + r(-6, 7));
+      defending = c(center - 2 + r(-6, 7));
+      stamina   = c(center + 3 + r(-5, 7));
+      break;
+    case 'LM':
+    case 'RM':
+    case 'SM':
+      finishing = c(center - 4 + r(-6, 7));
+      dribbling = c(center + 2 + r(-5, 8));
+      passing   = c(center + 1 + r(-5, 7));
+      pace      = c(center + 4 + r(-5, 8));
+      defending = c(center - 10 + r(-6, 7));
+      stamina   = c(center + 3 + r(-5, 7));
+      break;
+    case 'AM':
+      finishing = c(center + 1 + r(-6, 8));
+      dribbling = c(center + 3 + r(-5, 8));
+      passing   = c(center + 4 + r(-5, 8));
+      pace      = c(center - 2 + r(-6, 7));
+      defending = c(center - 16 + r(-6, 6));
+      stamina   = c(center - 3 + r(-6, 7));
+      break;
+    case 'LW':
+    case 'RW':
+    case 'WG':
+      finishing = c(center + 1 + r(-6, 8));
+      dribbling = c(center + 4 + r(-5, 8));
+      passing   = c(center - 3 + r(-6, 7));
+      pace      = c(center + 5 + r(-5, 8));
+      defending = c(center - 22 + r(-6, 6));
+      stamina   = c(center + r(-6, 7));
+      break;
+    case 'CF':
+    case 'ST':
+    default:
+      finishing = c(center + 5 + r(-5, 8));
+      dribbling = c(center + r(-6, 8));
+      passing   = c(center - 6 + r(-6, 7));
+      pace      = c(center + 2 + r(-6, 8));
+      defending = c(center - 24 + r(-6, 6));
+      stamina   = c(center - 2 + r(-6, 7));
+      break;
+  }
+
+  return { finishing, dribbling, passing, pace, defending, stamina };
+}
+
+/**
+ * 選手の6大パラメータ（決定力・ドリブル・パス・守備・スピード・スタミナ）を一貫して取得・補完する
+ * 旧セーブデータ（atk/def/sta のみ保有）の場合は初回アクセス時に自動移行し旧フィールドを削除する
  */
 function getPlayerFiveAttributes(p) {
+  if (!p) {
+    return { finishing: 50, dribbling: 50, passing: 50, pace: 50, defending: 50, stamina: 50 };
+  }
   if (
     p.attributes &&
     typeof p.attributes.finishing === 'number' &&
-    typeof p.attributes.dribbling === 'number'
+    typeof p.attributes.dribbling === 'number' &&
+    typeof p.attributes.passing === 'number' &&
+    typeof p.attributes.pace === 'number' &&
+    typeof p.attributes.defending === 'number' &&
+    typeof p.attributes.stamina === 'number'
   ) {
     return p.attributes;
   }
-  const pos = p.primaryPosition || p.preferredPosition || p.pos || 'CM';
-  const atk = p.atk || 50;
-  const def = p.def || 50;
-  const sta = p.sta || 50;
+  const pos = p.primaryPosition || p.preferredPosition || p.position || p.pos || 'CM';
+  const hasLegacy = typeof p.atk === 'number' || typeof p.def === 'number' || typeof p.sta === 'number';
+  if (!hasLegacy) {
+    const base = typeof p.ovr === 'number' ? p.ovr : 65;
+    p.attributes = generatePositionAttributes(pos, base, { spreadScale: 0 });
+    return p.attributes;
+  }
+
+  const atk = typeof p.atk === 'number' ? p.atk : 50;
+  const def = typeof p.def === 'number' ? p.def : 50;
+  const sta = typeof p.sta === 'number' ? p.sta : 50;
   const traits = Array.isArray(p.traits) ? p.traits : [];
 
   let finishing, dribbling, passing, pace, defending, stamina;
-  stamina = sta;
+  stamina = clamp(Math.round(sta), 1, 99);
 
   switch (pos) {
     case 'CF':
+    case 'ST':
       finishing = clamp(Math.round(atk * 0.98 + (traits.includes('決定力の鬼') ? 4 : 0)), 1, 99);
       dribbling = clamp(Math.round(atk * 0.84 + sta * 0.10 + (traits.includes('スピードスター') ? 4 : 0)), 1, 99);
       passing = clamp(Math.round(atk * 0.70 + def * 0.12), 1, 99);
@@ -2281,6 +2440,8 @@ function getPlayerFiveAttributes(p) {
     case 'LB':
     case 'RB':
     case 'SB':
+    case 'LWB':
+    case 'RWB':
       finishing = clamp(Math.round(atk * 0.52), 1, 99);
       dribbling = clamp(Math.round(atk * 0.65 + sta * 0.25), 1, 99);
       passing = clamp(Math.round(def * 0.45 + atk * 0.45), 1, 99);
@@ -2298,13 +2459,16 @@ function getPlayerFiveAttributes(p) {
     default:
       finishing = clamp(Math.round(atk * 0.20), 1, 99);
       dribbling = clamp(Math.round(atk * 0.28 + def * 0.18), 1, 99);
-      passing = clamp(Math.round(atk * 0.40 + def * 0.25), 1, 99);
+      passing = clamp(Math.round(def * 0.72 + atk * 0.18), 1, 99);
       pace = clamp(Math.round(sta * 0.45 + def * 0.30), 1, 99);
-      defending = clamp(Math.round(def * 1.05 + (traits.includes('守護神の反射神経') ? 5 : 0)), 1, 99);
+      defending = clamp(Math.round(def * 1.02 + (traits.includes('守護神の反射神経') ? 4 : 0)), 1, 99);
       break;
   }
 
   p.attributes = { finishing, dribbling, passing, pace, defending, stamina };
+  delete p.atk;
+  delete p.def;
+  delete p.sta;
   return p.attributes;
 }
 
@@ -2341,63 +2505,9 @@ function createPlayer(pos, basePower, isStarter, usedNames, customAgeRange = nul
   const rawCenter = basePower + starterBonus + fragileBonus;
   const center = isStarter ? rawCenter : Math.min(82, rawCenter);
 
-  let atk, def, sta;
-  switch (pos) {
-    case 'GK':
-      atk = clamp(randInt(14, 32), 1, 99);
-      def = clamp(center + randInt(-5, 10), 1, 99);
-      sta = clamp(center + randInt(-10, 6), 1, 99);
-      break;
-    case 'CB':
-      atk = clamp(center - 20 + randInt(-8, 6), 1, 99);
-      def = clamp(center + 6 + randInt(-6, 9), 1, 99);
-      sta = clamp(center + randInt(-6, 7), 1, 99);
-      break;
-    case 'LB':
-    case 'RB':
-    case 'SB':
-      atk = clamp(center - 8 + randInt(-6, 8), 1, 99);
-      def = clamp(center + 2 + randInt(-6, 8), 1, 99);
-      sta = clamp(center + 5 + randInt(-5, 9), 1, 99);
-      break;
-    case 'DM':
-      atk = clamp(center - 6 + randInt(-6, 8), 1, 99);
-      def = clamp(center + 4 + randInt(-6, 8), 1, 99);
-      sta = clamp(center + 3 + randInt(-5, 8), 1, 99);
-      break;
-    case 'CM':
-      atk = clamp(center + randInt(-6, 8), 1, 99);
-      def = clamp(center + randInt(-6, 8), 1, 99);
-      sta = clamp(center + 4 + randInt(-5, 8), 1, 99);
-      break;
-    case 'LM':
-    case 'RM':
-    case 'SM':
-      atk = clamp(center + 3 + randInt(-6, 8), 1, 99);
-      def = clamp(center - 6 + randInt(-6, 8), 1, 99);
-      sta = clamp(center + 5 + randInt(-5, 9), 1, 99);
-      break;
-    case 'AM':
-      atk = clamp(center + 6 + randInt(-5, 9), 1, 99);
-      def = clamp(center - 10 + randInt(-6, 7), 1, 99);
-      sta = clamp(center + randInt(-6, 7), 1, 99);
-      break;
-    case 'LW':
-    case 'RW':
-    case 'WG':
-      atk = clamp(center + 7 + randInt(-5, 9), 1, 99);
-      def = clamp(center - 16 + randInt(-7, 6), 1, 99);
-      sta = clamp(center + 2 + randInt(-6, 8), 1, 99);
-      break;
-    case 'CF':
-    default:
-      atk = clamp(center + 8 + randInt(-5, 10), 1, 99);
-      def = clamp(center - 20 + randInt(-8, 6), 1, 99);
-      sta = clamp(center + randInt(-7, 6), 1, 99);
-      break;
-  }
+  const attributes = generatePositionAttributes(pos, center);
 
-  const wage = calculatePlayerWage(pos, atk, def, sta, age);
+  const wage = calculatePlayerWage(pos, attributes, age);
   const salary = wage * 52;
   const contractYears = randInt(1, 5);
 
@@ -2408,7 +2518,7 @@ function createPlayer(pos, basePower, isStarter, usedNames, customAgeRange = nul
   const secondaryPositions = subPositions;
   const preferredFoot = generatePreferredFoot(pos);
   const height = generatePlayerHeight(pos);
-  const traits = generatePlayerTraits(pos, atk, def, sta, secondaryPositions, height, preferredFoot);
+  const traits = generatePlayerTraits(pos, attributes, secondaryPositions, height, preferredFoot);
   const injuryProneness = generatePlayerInjuryProneness(growthCurve, pos, traits);
   const careerStats = generateInitialCareerStats(pos, age, isStarter, center, injuryProneness);
   const defaultSquadNum = (PREFERRED_SQUAD_NUMBERS[pos] || [14])[0];
@@ -2437,12 +2547,9 @@ function createPlayer(pos, basePower, isStarter, usedNames, customAgeRange = nul
     squadNumber: defaultSquadNum,
     traits,
     careerStats,
-    attributes: getPlayerFiveAttributes({ primaryPosition: pos, atk, def, sta, traits }),
+    attributes,
     assignedPos: isStarter ? pos : null,
     slotIndex: null,
-    atk,
-    def,
-    sta,
     fatigue: 0,
     form: 50,
     recentFormRatings: [],
@@ -2502,14 +2609,11 @@ function createYouthPlayer(pos, usedNames, forcedNationality = null, divisionOve
   const youngAgePenalty = age <= 14 ? -4 : (age === 15 ? -2 : 0);
   const baseCenter = cfg.center + randInt(cfg.minDelta, cfg.maxDelta) + youngAgePenalty;
 
-  let atk = clamp(baseCenter + randInt(-4, 5), cfg.capMin, cfg.capMax);
-  let def = clamp(baseCenter + randInt(-4, 5), cfg.capMin, cfg.capMax);
-  let sta = clamp(baseCenter + randInt(-3, 6), cfg.capMin + 2, cfg.staMax);
-
-  const role = POS_ROLE_GROUP[pos] || 'MF';
-  if (role === 'FW') atk = clamp(atk + cfg.roleAdd, cfg.capMin, cfg.capMax + 2);
-  else if (role === 'DF') def = clamp(def + cfg.roleAdd, cfg.capMin, cfg.capMax + 2);
-  else if (role === 'GK') { atk = 25; def = clamp(baseCenter + cfg.roleAdd + 2, cfg.capMin + 4, cfg.gkCap); }
+  const attributes = generatePositionAttributes(pos, baseCenter, {
+    minVal: Math.max(12, cfg.capMin - 10),
+    maxVal: pos === 'GK' ? cfg.gkCap : (cfg.capMax + 2),
+    spreadScale: 0.75
+  });
 
   const potentialRoll = Math.random();
   let potential = 'B';
@@ -2524,7 +2628,7 @@ function createYouthPlayer(pos, usedNames, forcedNationality = null, divisionOve
   const preferredFoot = generatePreferredFoot(pos);
   const height = generatePlayerHeight(pos);
   const growthCurve = pickRandomGrowthCurve();
-  const traits = generatePlayerTraits(pos, atk, def, sta, secondaryPositions, height, preferredFoot);
+  const traits = generatePlayerTraits(pos, attributes, secondaryPositions, height, preferredFoot);
 
   const wage = randInt(cfg.wageMin, cfg.wageMax); // ディビジョン別ユース週給 £1K〜£3K
 
@@ -2554,12 +2658,9 @@ function createYouthPlayer(pos, usedNames, forcedNationality = null, divisionOve
     traits,
     careerStats: { appearances: 0, goals: 0, assists: 0 },
     seasonHistory: [],
-    attributes: getPlayerFiveAttributes({ primaryPosition: pos, atk, def, sta, traits }),
+    attributes,
     assignedPos: null,
     slotIndex: null,
-    atk,
-    def,
-    sta,
     fatigue: 0,
     form: 50,
     recentFormRatings: [],
@@ -2760,29 +2861,28 @@ function createSquad(basePower, usedNames, options = {}) {
  */
 function capGeneratedPlayerOvr(player, maxOvr) {
   if (!player || typeof getPlayerOverallRating !== 'function') return player;
+  const attrs = getPlayerFiveAttributes(player);
   const curOvr = getPlayerOverallRating(player);
   if (curOvr <= maxOvr) return player;
 
   const ratio = maxOvr / Math.max(1, curOvr);
-  player.atk = clamp(Math.round(player.atk * ratio), 10, 99);
-  player.def = clamp(Math.round(player.def * ratio), 10, 99);
-  player.sta = clamp(Math.round(player.sta * ratio), 20, 99);
+  for (const k of PLAYER_ATTR_KEYS) {
+    attrs[k] = clamp(Math.round((attrs[k] || 50) * ratio), 10, 99);
+  }
+  const pos = player.primaryPosition || player.preferredPosition || player.pos || 'CM';
+  const w = getPositionOvrWeights(pos);
+  const keysByWeight = [...PLAYER_ATTR_KEYS].sort((a, b) => (w[b] || 0) - (w[a] || 0));
   let guard = 0;
-  while (getPlayerOverallRating(player) > maxOvr && guard < 20) {
+  while (getPlayerOverallRating(player) > maxOvr && guard < 30) {
+    const targetKey = keysByWeight[guard % keysByWeight.length];
+    if ((w[targetKey] || 0) > 0 && attrs[targetKey] > 10) {
+      attrs[targetKey] = Math.max(10, attrs[targetKey] - 1);
+    }
     guard++;
-    if (player.atk >= player.def) player.atk = Math.max(10, player.atk - 1);
-    else player.def = Math.max(10, player.def - 1);
   }
 
-  const pos = player.primaryPosition || player.preferredPosition || player.pos;
-  player.attributes = getPlayerFiveAttributes({
-    primaryPosition: pos,
-    atk: player.atk,
-    def: player.def,
-    sta: player.sta,
-    traits: player.traits || []
-  });
-  player.wage = calculatePlayerWage(pos, player.atk, player.def, player.sta, player.age);
+  player.attributes = attrs;
+  player.wage = calculatePlayerWage(player);
   player.salary = player.wage * 52;
   if (!player.isFreeAgent) {
     player.transferFee = calculateTransferFee(player);
@@ -3091,7 +3191,7 @@ function generateTransferMarket() {
     freePlayer.transferFee = 0;
     freePlayer.lastClubName = pickFormerClubForPlayer(freePlayer, 0);
     capGeneratedPlayerOvr(freePlayer, freeMaxOvrCap);
-    freePlayer.salary = calculatePlayerSalary(freePlayer.pos, freePlayer.atk, freePlayer.def, freePlayer.sta, freePlayer.age);
+    freePlayer.salary = calculatePlayerSalary(freePlayer);
     freePlayer.wage = Math.max(5, Math.round(freePlayer.salary / 52));
     if (typeof gameState !== 'undefined' && gameState.isSeasonOver) {
       freePlayer._generatedInOffseasonOfSeason = gameState.season || 1;
@@ -3881,7 +3981,7 @@ function replenishCpuSquadToMinimum(club, minActive = CPU_MIN_ACTIVE_SQUAD_SIZE,
     p.clubId = club.id;
     p.isFreeAgent = false;
     p.contractYears = randInt(3, 5);
-    p.wage = calculatePlayerWage(p.pos, p.atk, p.def, p.sta, p.age);
+    p.wage = calculatePlayerWage(p);
     p.salary = p.wage * 52;
     p.isStarter = false;
     p.isBench = false;
@@ -3962,7 +4062,7 @@ function replenishCpuSquadOffseason(club, usedNames = null) {
     p.clubId = club.id;
     p.isFreeAgent = false;
     p.contractYears = randInt(3, 5);
-    p.wage = calculatePlayerWage(p.pos, p.atk, p.def, p.sta, p.age);
+    p.wage = calculatePlayerWage(p);
     p.salary = p.wage * 52;
     p.isStarter = false;
     p.isBench = false;
@@ -4159,8 +4259,9 @@ function calculateSlotPlayerScore(player, slotPos, compCategory = 'league', opti
   if (ftgPenalty > 0) score -= ftgPenalty * fatigueMult;
   if (freshBonus > 0) score += freshBonus;
 
-  if (player.sta) {
-    score += (player.sta - 70) * 0.05;
+  const staVal = getPlayerStaminaVal(player);
+  if (staVal) {
+    score += (staVal - 70) * 0.05;
   }
 
   // 5. 大会別・ラウンド別ターンオーバー（控え・若手起用・カップGK枠）＆ CPU過密出場抑制
@@ -5027,11 +5128,20 @@ function computeStatGrowth(player, isPlayerClub = false, clubContext = null) {
     if (curVal >= 80) return Math.min(3, Math.max(1, Math.round(delta * 0.72)));
     return Math.min(5, delta);
   };
-  dAtk = applySoftCap(dAtk, player.atk || 70);
-  dDef = applySoftCap(dDef, player.def || 70);
-  dSta = applySoftCap(dSta, player.sta || 70);
-
-  return { dAtk, dDef, dSta };
+  const attrs = getPlayerFiveAttributes(player);
+  const rawDeltas = {
+    finishing: dAtk,
+    dribbling: dAtk,
+    passing: age >= 30 && dAtk < 0 ? Math.min(0, Math.round(dAtk * 0.55)) : dAtk,
+    pace: age >= 30 && dSta < 0 ? dSta : Math.round((dSta * 0.65) + (dAtk * 0.35)),
+    defending: dDef,
+    stamina: dSta
+  };
+  const result = {};
+  for (const k of PLAYER_ATTR_KEYS) {
+    result[k] = applySoftCap(rawDeltas[k], attrs[k] || 70);
+  }
+  return result;
 }
 
 /**
@@ -5042,7 +5152,7 @@ function ensurePlayerPotential(player) {
   if (!player) return 75;
   const curOvr = typeof getPlayerOverallRating === 'function'
     ? getPlayerOverallRating(player)
-    : Math.round(((player.atk || 65) + (player.def || 65) + (player.sta || 65)) / 3);
+    : 65;
 
   if (typeof player.potentialCap === 'number' && Number.isFinite(player.potentialCap)) {
     if (curOvr > player.potentialCap) player.potentialCap = Math.min(96, curOvr);
@@ -5121,28 +5231,33 @@ function syncPlayerPotentialCap(player, { preserveHigher = false } = {}) {
 }
 
 /**
- * ポジション別の成長配分ウェイト（ATK / DEF / STA）
+ * ポジション別の成長配分ウェイト（6大能力）
  */
 function getPositionGrowthWeights(pos) {
-  const role = (typeof POS_ROLE_GROUP !== 'undefined' && POS_ROLE_GROUP[pos]) || 'MF';
-  if (role === 'GK') return { atk: 0.15, def: 1.35, sta: 0.85 };
-  if (role === 'DF') return { atk: 0.55, def: 1.30, sta: 1.00 };
-  if (role === 'FW') return { atk: 1.35, def: 0.45, sta: 1.00 };
-  return { atk: 1.00, def: 1.00, sta: 1.05 };
+  const w = getPositionOvrWeights(pos);
+  const out = {};
+  for (const k of PLAYER_ATTR_KEYS) {
+    const baseW = w[k] || 0;
+    out[k] = pos === 'GK' && (k === 'finishing' || k === 'dribbling')
+      ? 0.05
+      : Number((0.25 + baseW * 3.2).toFixed(2));
+  }
+  return out;
 }
 
 /**
- * 内部成長ゲージ（growthProgress）へ小数点増分を加算し、1.0到達で即座に能力値へ反映
+ * 内部成長ゲージ（growthProgress）へ6能力の小数点増分を加算し、1.0到達で即座に能力値へ反映
  */
-function applyGrowthProgressDelta(player, dAtk, dDef, dSta) {
-  if (!player || player.isRetired) {
-    return { changed: false, beforeOvr: 0, afterOvr: 0, dAtkInt: 0, dDefInt: 0, dStaInt: 0 };
+function applyGrowthProgressDelta(player, attrDeltas) {
+  if (!player || player.isRetired || !attrDeltas || typeof attrDeltas !== 'object') {
+    return { changed: false, beforeOvr: 0, afterOvr: 0, deltas: {} };
   }
+  const attrs = getPlayerFiveAttributes(player);
   if (!player.growthProgress || typeof player.growthProgress !== 'object') {
-    player.growthProgress = { atk: 0, def: 0, sta: 0 };
+    player.growthProgress = {};
   }
   if (!player.seasonGrowthDelta || typeof player.seasonGrowthDelta !== 'object') {
-    player.seasonGrowthDelta = { atk: 0, def: 0, sta: 0 };
+    player.seasonGrowthDelta = {};
   }
 
   const beforeOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(player) : 65;
@@ -5150,12 +5265,15 @@ function applyGrowthProgressDelta(player, dAtk, dDef, dSta) {
     player.seasonGrowthDelta.startOvr = beforeOvr;
   }
 
-  let dAtkInt = 0;
-  let dDefInt = 0;
-  let dStaInt = 0;
+  const applied = {};
+  let changed = false;
 
-  const stepStat = (key, delta) => {
-    if (!Number.isFinite(delta) || delta === 0) return 0;
+  for (const key of PLAYER_ATTR_KEYS) {
+    const delta = attrDeltas[key];
+    if (!Number.isFinite(delta) || delta === 0) {
+      applied[key] = 0;
+      continue;
+    }
     const nextProg = (player.growthProgress[key] || 0) + delta;
     let intChange = 0;
     if (nextProg >= 1.0) {
@@ -5168,35 +5286,33 @@ function applyGrowthProgressDelta(player, dAtk, dDef, dSta) {
       player.growthProgress[key] = Number(nextProg.toFixed(4));
     }
     if (intChange !== 0) {
-      const oldVal = player[key] || 50;
+      const oldVal = attrs[key] || 50;
       const newVal = clamp(oldVal + intChange, 15, 99);
       const actual = newVal - oldVal;
-      player[key] = newVal;
+      attrs[key] = newVal;
       player.seasonGrowthDelta[key] = (player.seasonGrowthDelta[key] || 0) + actual;
-      return actual;
+      applied[key] = actual;
+      if (actual !== 0) changed = true;
+    } else {
+      applied[key] = 0;
     }
-    return 0;
-  };
+  }
 
-  dAtkInt = stepStat('atk', dAtk);
-  dDefInt = stepStat('def', dDef);
-  dStaInt = stepStat('sta', dSta);
-
-  const changed = (dAtkInt !== 0 || dDefInt !== 0 || dStaInt !== 0);
   let afterOvr = beforeOvr;
   if (changed) {
-    player.attributes = null;
-    if (typeof getPlayerFiveAttributes === 'function') {
-      player.attributes = getPlayerFiveAttributes(player);
-    }
+    player.attributes = attrs;
     afterOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(player) : beforeOvr;
     player.lastDiff = {
-      atk: player.seasonGrowthDelta.atk || 0,
-      def: player.seasonGrowthDelta.def || 0,
-      sta: player.seasonGrowthDelta.sta || 0
+      finishing: player.seasonGrowthDelta.finishing || 0,
+      dribbling: player.seasonGrowthDelta.dribbling || 0,
+      passing: player.seasonGrowthDelta.passing || 0,
+      pace: player.seasonGrowthDelta.pace || 0,
+      defending: player.seasonGrowthDelta.defending || 0,
+      stamina: player.seasonGrowthDelta.stamina || 0,
+      ovr: afterOvr - (player.seasonGrowthDelta.startOvr || beforeOvr)
     };
   }
-  return { changed, beforeOvr, afterOvr, dAtkInt, dDefInt, dStaInt };
+  return { changed, beforeOvr, afterOvr, deltas: applied };
 }
 
 /**
@@ -5268,12 +5384,11 @@ function applyPostMatchRealTimeGrowth(player, club, rating, goals = 0, assists =
   }
 
   const w = getPositionGrowthWeights(player.primaryPosition || player.pos || 'CM');
-  const res = applyGrowthProgressDelta(
-    player,
-    baseExp * w.atk * divScale,
-    baseExp * w.def * divScale,
-    baseExp * w.sta * divScale
-  );
+  const matchDeltas = {};
+  for (const k of PLAYER_ATTR_KEYS) {
+    matchDeltas[k] = baseExp * (w[k] || 0.5) * divScale;
+  }
+  const res = applyGrowthProgressDelta(player, matchDeltas);
 
   if (isPlayerClub && res.changed && res.afterOvr !== res.beforeOvr) {
     recordMonthlyPlayerGrowthEvent({
@@ -5326,12 +5441,11 @@ function applyMonthlyRealTimeGrowthForClub(club, isPlayerClub = false) {
       return 0;
     };
 
-    const res = applyGrowthProgressDelta(
-      p,
-      scaleDelta(annual.dAtk, w.atk),
-      scaleDelta(annual.dDef, w.def),
-      scaleDelta(annual.dSta, w.sta)
-    );
+    const monthlyDeltas = {};
+    for (const k of PLAYER_ATTR_KEYS) {
+      monthlyDeltas[k] = scaleDelta(annual[k] || 0, w[k] || 0.5);
+    }
+    const res = applyGrowthProgressDelta(p, monthlyDeltas);
     if (res.changed && res.afterOvr !== res.beforeOvr) {
       if (isPlayerClub) {
         recordMonthlyPlayerGrowthEvent({
@@ -5380,12 +5494,11 @@ function applyMonthlyRealTimeGrowthForClub(club, isPlayerClub = false) {
 
       const monthlyBase = (annualBase / 12) * ageMult * facilityMult * coachMult * academyCapMult * potFactor;
       const w = getPositionGrowthWeights(yp.primaryPosition || yp.pos || 'CM');
-      const res = applyGrowthProgressDelta(
-        yp,
-        monthlyBase * w.atk,
-        monthlyBase * w.def,
-        monthlyBase * w.sta
-      );
+      const youthDeltas = {};
+      for (const k of PLAYER_ATTR_KEYS) {
+        youthDeltas[k] = monthlyBase * (w[k] || 0.5);
+      }
+      const res = applyGrowthProgressDelta(yp, youthDeltas);
       if (res.changed && res.afterOvr !== res.beforeOvr) {
         if (isPlayerClub) {
           recordMonthlyPlayerGrowthEvent({
@@ -5964,22 +6077,12 @@ function applyPlayerInjury(player, injurySpec, options = {}) {
     proneGain = specialistUsed ? randInt(4, 6) : randInt(8, 12);
   }
 
-  const prevAtk = player.atk || 50;
-  const prevDef = player.def || 50;
-  const prevSta = player.sta || 50;
-
-  if (staDrop > 0) {
-    player.sta = clamp(prevSta - staDrop, 25, 99);
-  }
-  if (primaryDrop > 0) {
-    if (isDefensivePos) {
-      player.def = clamp(prevDef - primaryDrop, 25, 99);
-    } else {
-      player.atk = clamp(prevAtk - primaryDrop, 25, 99);
-    }
-  }
-
   const attrs = typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(player) : player.attributes;
+  const prevSta = (attrs && typeof attrs.stamina === 'number') ? attrs.stamina : 50;
+  const prevPace = (attrs && typeof attrs.pace === 'number') ? attrs.pace : 50;
+  const prevDef = (attrs && typeof attrs.defending === 'number') ? attrs.defending : 50;
+  const prevFin = (attrs && typeof attrs.finishing === 'number') ? attrs.finishing : 50;
+
   if (attrs && typeof attrs === 'object') {
     player.attributes = attrs;
     if (staDrop > 0 && typeof attrs.stamina === 'number') {
@@ -6018,9 +6121,10 @@ function applyPlayerInjury(player, injurySpec, options = {}) {
     oldOvr,
     newOvr,
     ovrDelta: newOvr - oldOvr,
-    staDelta: (player.sta || 50) - prevSta,
-    atkDelta: (player.atk || 50) - prevAtk,
-    defDelta: (player.def || 50) - prevDef,
+    staDelta: ((attrs && attrs.stamina) || 50) - prevSta,
+    paceDelta: ((attrs && attrs.pace) || 50) - prevPace,
+    defDelta: ((attrs && attrs.defending) || 50) - prevDef,
+    finDelta: ((attrs && attrs.finishing) || 50) - prevFin,
     proneDelta: (player.injuryProneness || prevProne) - prevProne
   };
   player.lastInjuryAftermath = aftermath;
@@ -7242,13 +7346,13 @@ function autoAssignClubRoles(club) {
     club.roles.captainId = cap ? cap.id : null;
   }
   if (!hasId(club.roles.pkKickerId)) {
-    const pk = [...active].filter(p => (p.primaryPosition || p.pos) !== 'GK').sort((a, b) => (b.atk || 50) - (a.atk || 50))[0] || active[0];
+    const pk = [...active].filter(p => (p.primaryPosition || p.pos) !== 'GK').sort((a, b) => (getPlayerFiveAttributes(b).finishing || 50) - (getPlayerFiveAttributes(a).finishing || 50))[0] || active[0];
     club.roles.pkKickerId = pk ? pk.id : null;
   }
   if (!hasId(club.roles.setPieceKickerId)) {
     const sp = [...active].filter(p => (p.primaryPosition || p.pos) !== 'GK').sort((a, b) => {
-      const sa = (a.atk || 50) + (['AM', 'CM', 'LW', 'RW', 'LM', 'RM'].includes(a.primaryPosition || a.pos) ? 8 : 0);
-      const sb = (b.atk || 50) + (['AM', 'CM', 'LW', 'RW', 'LM', 'RM'].includes(b.primaryPosition || b.pos) ? 8 : 0);
+      const sa = (getPlayerFiveAttributes(a).passing || 50) + (['AM', 'CM', 'LW', 'RW', 'LM', 'RM'].includes(a.primaryPosition || a.pos) ? 8 : 0);
+      const sb = (getPlayerFiveAttributes(b).passing || 50) + (['AM', 'CM', 'LW', 'RW', 'LM', 'RM'].includes(b.primaryPosition || b.pos) ? 8 : 0);
       return sb - sa;
     })[0] || active[0];
     club.roles.setPieceKickerId = sp ? sp.id : null;
@@ -7268,9 +7372,6 @@ function getPlayerScoutedView(player, isPlayerClub = false) {
       ovrDisplay: `${trueOvr}`,
       ovrMin: trueOvr,
       ovrMax: trueOvr,
-      atkDisplay: `${player.atk}`,
-      defDisplay: `${player.def}`,
-      staDisplay: `${player.sta}`,
       curveDisplay: '',
       feeKnown: true
     };
@@ -7286,9 +7387,6 @@ function getPlayerScoutedView(player, isPlayerClub = false) {
       ovrDisplay: `${trueOvr}`,
       ovrMin: trueOvr,
       ovrMax: trueOvr,
-      atkDisplay: `${player.atk}`,
-      defDisplay: `${player.def}`,
-      staDisplay: `${player.sta}`,
       curveDisplay: '',
       feeKnown: true
     };
@@ -7298,21 +7396,12 @@ function getPlayerScoutedView(player, isPlayerClub = false) {
   const shift = (hash % (spread + 1)) - Math.floor(spread / 2);
   const minOvr = clamp(trueOvr - spread + shift, 45, trueOvr);
   const maxOvr = clamp(Math.max(minOvr + (lv === 1 ? 2 : 4), trueOvr + spread + shift), trueOvr, 99);
-  const atkMin = clamp((player.atk || 60) - spread * 2, 20, 99);
-  const atkMax = clamp((player.atk || 60) + spread * 2, 20, 99);
-  const defMin = clamp((player.def || 60) - spread * 2, 20, 99);
-  const defMax = clamp((player.def || 60) + spread * 2, 20, 99);
-  const staMin = clamp((player.sta || 60) - spread * 2, 20, 99);
-  const staMax = clamp((player.sta || 60) + spread * 2, 20, 99);
   return {
     isScouted: false,
     scoutLevel: lv,
     ovrDisplay: `${minOvr}~${maxOvr}`,
     ovrMin: minOvr,
     ovrMax: maxOvr,
-    atkDisplay: `${atkMin}~${atkMax}`,
-    defDisplay: `${defMin}~${defMax}`,
-    staDisplay: `${staMin}~${staMax}`,
     curveDisplay: '',
     feeKnown: true
   };
@@ -7782,11 +7871,12 @@ function createYouthScoutProspect(regionDef, targetRole = 'ANY') {
   const scoutCapByDiv = { d4: 55, d3: 61, d2: 67, d1: 74 };
   const sCap = scoutCapByDiv[pDiv] || 74;
   if (boost > 0) {
-    prospect.atk = clamp(prospect.atk + randInt(0, boost), 30, sCap);
-    prospect.def = clamp(prospect.def + randInt(0, boost), 30, sCap);
-    prospect.sta = clamp(prospect.sta + randInt(0, boost), 32, sCap + 4);
-    if (pos === 'GK') prospect.atk = 25;
-    prospect.attributes = getPlayerFiveAttributes({ primaryPosition: pos, atk: prospect.atk, def: prospect.def, sta: prospect.sta, traits: prospect.traits });
+    const pAttrs = getPlayerFiveAttributes(prospect);
+    for (const k of PLAYER_ATTR_KEYS) {
+      if (pos === 'GK' && (k === 'finishing' || k === 'dribbling')) continue;
+      pAttrs[k] = clamp((pAttrs[k] || 40) + randInt(0, boost), 20, k === 'stamina' ? sCap + 4 : sCap);
+    }
+    prospect.attributes = pAttrs;
   }
   const sBonusRoll = Math.random() - ((sLv - 1) * 0.02) - ((regionDef.potentialBonus || 0) * 0.03);
   if (sBonusRoll < 0.14) prospect.potential = 'S';

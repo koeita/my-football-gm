@@ -657,8 +657,9 @@ function selectPkKickerPool(club) {
     const pos = p.primaryPosition || p.assignedPos || p.pos || 'MF';
     const isGk = pos === 'GK';
     const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : (p.ovr || 70);
-    const atk = p.atk || ovr;
-    const ment = p.mentality || p.sta || ovr;
+    const pAttrs = typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(p) : null;
+    const atk = pAttrs ? (pAttrs.finishing * 0.65 + pAttrs.passing * 0.35) : ovr;
+    const ment = p.mentality || (pAttrs ? pAttrs.stamina : ovr);
     const posBias = isGk ? -25 : ((pos === 'CF' || pos === 'ST' || pos === 'AM' || pos === 'LW' || pos === 'RW') ? 8 : (pos === 'CM' || pos === 'DM' || pos === 'LM' || pos === 'RM' ? 3 : -2));
     return {
       id: p.id || `${club.id}_${p.name}`,
@@ -1724,9 +1725,7 @@ function _syncForeignClubMatchPlayerStats(club, scored, conceded, isWin, isDraw,
   const getPos = (p) => p.primaryPosition || p.pos || 'CM';
   const getOvr = (p) => {
     if (typeof getPlayerOverallRating === 'function') return getPlayerOverallRating(p);
-    const atk = typeof p.atk === 'number' ? p.atk : 70;
-    const def = typeof p.def === 'number' ? p.def : 68;
-    return Math.round((atk + def) / 2);
+    return (typeof p.ovr === 'number') ? p.ovr : 69;
   };
 
   const nonRetired = clubPlayers.filter(p => p && !p.isRetired);
@@ -1816,7 +1815,7 @@ function _syncForeignClubMatchPlayerStats(club, scored, conceded, isWin, isDraw,
         const pos = getPos(p);
         const baseW = FOREIGN_GOAL_POS_WEIGHTS[pos] !== undefined ? FOREIGN_GOAL_POS_WEIGHTS[pos] : 6.0;
         if (baseW <= 0) return null;
-        const atk = typeof p.atk === 'number' ? p.atk : getOvr(p);
+        const atk = typeof getPlayerAttackEval === 'function' ? getPlayerAttackEval(p) : getOvr(p);
         const weight = baseW * Math.max(0.55, 1 + (atk - 70) * 0.025) * (isStarterMatch ? 1.0 : 0.55);
         return { player: p, weight };
       })
@@ -1834,8 +1833,8 @@ function _syncForeignClubMatchPlayerStats(club, scored, conceded, isWin, isDraw,
             const pos = getPos(p);
             const baseW = FOREIGN_ASSIST_POS_WEIGHTS[pos] !== undefined ? FOREIGN_ASSIST_POS_WEIGHTS[pos] : 8.0;
             if (baseW <= 0) return null;
-            const atk = typeof p.atk === 'number' ? p.atk : getOvr(p);
-            const weight = baseW * Math.max(0.55, 1 + (atk - 70) * 0.02) * (isStarterMatch ? 1.0 : 0.55);
+            const passEval = typeof getPlayerFiveAttributes === 'function' ? (getPlayerFiveAttributes(p).passing || getOvr(p)) : getOvr(p);
+            const weight = baseW * Math.max(0.55, 1 + (passEval - 70) * 0.02) * (isStarterMatch ? 1.0 : 0.55);
             return { player: p, weight };
           })
           .filter(Boolean);
