@@ -1577,15 +1577,28 @@
     camera.updateProjectionMatrix();
   }
 
+  function setPressBgmSuppressed(suppressed) {
+    if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.setBgmSuppressed === 'function') {
+      SoundEngine.setBgmSuppressed('press3d', Boolean(suppressed));
+    }
+  }
+
   async function mount(containerEl, options = {}) {
-    unmount();
-    if (!containerEl) return false;
+    unmount({ keepBgmSuppress: true });
+    if (!containerEl) {
+      setPressBgmSuppressed(false);
+      return false;
+    }
     mountContainer = containerEl;
+    setPressBgmSuppressed(true);
     reducedMotion = prefersReducedMotion();
 
     try {
       const THREE = await ensureThreeLoaded();
-      if (mountContainer !== containerEl) return false;
+      if (mountContainer !== containerEl || !containerEl.isConnected || containerEl.classList.contains('hidden')) {
+        unmount();
+        return false;
+      }
 
       const w = Math.max(1, containerEl.clientWidth || window.innerWidth || 375);
       const h = Math.max(1, containerEl.clientHeight || window.innerHeight || 812);
@@ -1649,7 +1662,7 @@
     }
   }
 
-  function unmount() {
+  function unmount(opts) {
     clearPendingTimers();
     if (rafId) {
       cancelAnimationFrame(rafId);
@@ -1712,6 +1725,9 @@
     }
     camera = null;
     mountContainer = null;
+    if (!opts || !opts.keepBgmSuppress) {
+      setPressBgmSuppressed(false);
+    }
   }
 
   function isMounted() {

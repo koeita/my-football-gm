@@ -26823,7 +26823,7 @@ function _syncGmPress3DStage(st) {
   if (!mountEl) return;
   if (!st || st.phase !== 'press') {
     mountEl.classList.add('hidden');
-    if (typeof GmPress3D !== 'undefined' && GmPress3D.isMounted()) {
+    if (typeof GmPress3D !== 'undefined' && typeof GmPress3D.unmount === 'function') {
       GmPress3D.unmount();
     }
     return;
@@ -27332,7 +27332,7 @@ function renderGmOnboardingModal(renderOpts = {}) {
 function finalizeGmOnboardingAndProceed({ skipped = false } = {}) {
   _clearGmTextStream();
   _stopGmAmbientCanvas();
-  if (typeof GmPress3D !== 'undefined' && GmPress3D.isMounted()) {
+  if (typeof GmPress3D !== 'undefined' && typeof GmPress3D.unmount === 'function') {
     GmPress3D.unmount();
   }
   const st = _gmOnboardingState;

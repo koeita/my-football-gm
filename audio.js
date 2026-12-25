@@ -1,12 +1,26 @@
 // ==========================================================================
 // サウンド管理エンジン（audio.js）
-// CC0実録音・本格制作MP3音源 + Web Audio共通ミキサー + シーン別クロスフェード
+// 軽量AAC(.m4a) BGM・環境音 + MP3効果音 + Web Audio共通ミキサー + シーン別クロスフェード
 // ==========================================================================
 
 const AUDIO_MANIFEST = {
-  // スタジアム環境音（assets/audio/amb_stadium.wav 配置時に実録音ループ再生）
+  // タイトル画面BGM（軽量AAC / シームレスループ加工済み・オンデマンド読込）
+  bgm_title: {
+    src: 'assets/audio/bgm_title.m4a',
+    channel: 'bgm',
+    gain: 0.30,
+    loop: true
+  },
+  // ホーム／経営・試合前画面BGM（軽量AAC / シームレスループ加工済み・オンデマンド読込）
+  bgm_office: {
+    src: 'assets/audio/bgm_office.m4a',
+    channel: 'bgm',
+    gain: 0.26,
+    loop: true
+  },
+  // スタジアム環境音（assets/audio/amb_stadium.m4a 実録音ループ再生）
   amb_stadium: {
-    src: 'assets/audio/amb_stadium.wav',
+    src: 'assets/audio/amb_stadium.m4a',
     channel: 'ambience',
     gain: 0.34,
     loop: true
@@ -78,9 +92,9 @@ const AUDIO_MANIFEST = {
 };
 
 const SCENE_TO_TRACK = {
-  title: null,
-  prematch: null,
-  office: null,
+  title: 'bgm_title',
+  prematch: 'bgm_office',
+  office: 'bgm_office',
   match: 'amb_stadium',
   silent: null
 };
@@ -113,14 +127,16 @@ const SoundEngine = (() => {
     lastPlayedAt: {},
     lastNonUiSfxAt: 0,
     activeSeTimers: new Set(),
+    bgmSuppressReasons: new Set(),
     settings: {
       soundEnabled: true,
+      bgmVolume: 60,
       seVolume: 80
     },
     masterGainTarget: 1.0,
-    bgmGainTarget: 0.74,
+    bgmGainTarget: 0.5015,
     seGainTarget: 0.74,
-    effectiveBgmFactor: 0.74,
+    effectiveBgmFactor: 0.5015,
     effectiveSeFactor: 0.74,
     audioCtx: null,
     fallbackCtx: null,
@@ -182,9 +198,19 @@ const SoundEngine = (() => {
     } catch (e) {}
   }
 
+  function resolveEffectiveTrackKey(sceneKey) {
+    const rawKey = SCENE_TO_TRACK[sceneKey] || null;
+    if (!rawKey) return null;
+    const def = AUDIO_MANIFEST[rawKey];
+    if (def && def.channel === 'bgm' && state.bgmSuppressReasons.size > 0) {
+      return null;
+    }
+    return rawKey;
+  }
+
   function ensureCurrentSceneLoopRunning() {
     if (!state.unlocked || state.pausedByBackground || !state.settings.soundEnabled) return;
-    const trackKey = SCENE_TO_TRACK[state.currentScene] || null;
+    const trackKey = resolveEffectiveTrackKey(state.currentScene);
     if (!trackKey) return;
     if (!state.currentTrackKey || (!state.activeLoopNode && !state.activeLoopAudio && !state.inflightLoads[trackKey])) {
       startTrackCrossfade(trackKey);
@@ -395,17 +421,15 @@ const SoundEngine = (() => {
     state.bufferLoadStarted = true;
     const prioritySet = new Set(SE_PRIORITY_KEYS);
     const restSeKeys = Object.keys(AUDIO_MANIFEST).filter(k => AUDIO_MANIFEST[k].src && !AUDIO_MANIFEST[k].loop && !prioritySet.has(k));
-    const loopKeys = Object.keys(AUDIO_MANIFEST).filter(k => AUDIO_MANIFEST[k].src && AUDIO_MANIFEST[k].loop);
+    // 初期通信量とメモリ消費を抑えるため、ループ音源は現在のシーン分のみ先読みし、
+    // 他のBGM・環境音はシーン遷移時にオンデマンドで読み込み・デコードする
     const currentLoopKey = SCENE_TO_TRACK[state.currentScene];
     const batch1 = currentLoopKey
       ? [...SE_PRIORITY_KEYS, currentLoopKey]
       : [...SE_PRIORITY_KEYS];
-    const remainingLoops = loopKeys.filter(k => k !== currentLoopKey);
 
     Promise.all(batch1.map(fetchAndDecodeTrack)).then(() => {
       return Promise.all(restSeKeys.map(fetchAndDecodeTrack));
-    }).then(() => {
-      return Promise.all(remainingLoops.map(fetchAndDecodeTrack));
     }).catch(() => {});
   }
 
@@ -425,23 +449,27 @@ const SoundEngine = (() => {
   }
 
   /**
-   * appSettings からサウンドON/OFF・効果音音量（単一スライダー）を同期
+   * appSettings からサウンドON/OFF・BGM音量・効果音音量を同期
    */
   function syncFromSettings() {
     if (typeof appSettings === 'object' && appSettings) {
       state.settings.soundEnabled = appSettings.soundEnabled !== false;
+      state.settings.bgmVolume = typeof appSettings.bgmVolume === 'number'
+        ? clampNum(appSettings.bgmVolume, 0, 100)
+        : 60;
       state.settings.seVolume = typeof appSettings.seVolume === 'number'
         ? clampNum(appSettings.seVolume, 0, 100)
         : 80;
     }
 
     const enabledFactor = state.settings.soundEnabled ? 1.0 : 0.0;
+    const bgmFactor = volumePercentToGain(state.settings.bgmVolume);
     const seFactor = volumePercentToGain(state.settings.seVolume);
 
     state.masterGainTarget = Number(enabledFactor.toFixed(4));
-    state.bgmGainTarget = Number(seFactor.toFixed(4));
+    state.bgmGainTarget = Number(bgmFactor.toFixed(4));
     state.seGainTarget = Number(seFactor.toFixed(4));
-    state.effectiveBgmFactor = Number((enabledFactor * seFactor).toFixed(4));
+    state.effectiveBgmFactor = Number((enabledFactor * bgmFactor).toFixed(4));
     state.effectiveSeFactor = Number((enabledFactor * seFactor).toFixed(4));
     if (state.settings.soundEnabled) {
       ensurePlaybackAudioSession();
@@ -457,7 +485,7 @@ const SoundEngine = (() => {
       return state.effectiveBgmFactor * state.duckMultiplier;
     }
     if (channel === 'ambience') {
-      return state.effectiveBgmFactor;
+      return state.effectiveSeFactor;
     }
     return state.effectiveSeFactor;
   }
@@ -488,8 +516,8 @@ const SoundEngine = (() => {
     if (state.audioCtx && ensureMixerNodes(state.audioCtx)) {
       const ctx = state.audioCtx;
       const loopDef = state.activeLoopNode ? AUDIO_MANIFEST[state.activeLoopNode.key] : null;
-      const bgmActive = Boolean(loopDef && (loopDef.channel === 'bgm' || loopDef.channel === 'ambience'));
-      const seActive = Boolean(state.activeBufferNodes.size > 0);
+      const bgmActive = Boolean(loopDef && loopDef.channel === 'bgm');
+      const seActive = Boolean(state.activeBufferNodes.size > 0 || (loopDef && loopDef.channel !== 'bgm'));
       const anyActive = Boolean(bgmActive || seActive);
 
       smoothSetGainParam(state.masterGainNode.gain, state.masterGainTarget, ctx, anyActive);
@@ -663,7 +691,7 @@ const SoundEngine = (() => {
 
       const dest = def.channel === 'bgm'
         ? state.bgmDuckGainNode
-        : (def.channel === 'ambience' ? state.bgmChannelGainNode : state.seChannelGainNode);
+        : state.seChannelGainNode;
       let filterNode = null;
       let voiceCutNode = null;
       if (key === 'amb_stadium' && typeof ctx.createBiquadFilter === 'function') {
@@ -706,6 +734,10 @@ const SoundEngine = (() => {
         if (voiceCutNode) { try { voiceCutNode.disconnect(); } catch (e) {} }
         if (filterNode) { try { filterNode.disconnect(); } catch (e) {} }
         try { gainNode.disconnect(); } catch (e) {}
+        // タイトル離脱後は大型デコード済みPCMバッファを解放してメモリ消費を抑える
+        if (key === 'bgm_title' && state.currentTrackKey !== 'bgm_title' && !(state.activeLoopNode && state.activeLoopNode.key === 'bgm_title')) {
+          delete state.decodedBuffers.bgm_title;
+        }
       };
 
       state.activeLoopNode = nodeEntry;
@@ -812,7 +844,7 @@ const SoundEngine = (() => {
           if (seq !== state.loopTransitionSeq || state.currentTrackKey !== nextTrackKey) return;
           if (!state.unlocked) return;
           if (buf && startWebAudioLoopNode(nextTrackKey, buf, fadeSec)) return;
-          // amb_stadium.wav が未配置の場合は飛行機系ノイズを鳴らさず無音で待機
+          // amb_stadium.m4a が未配置の場合は飛行機系ノイズを鳴らさず無音で待機
           if (nextTrackKey === 'amb_stadium') return;
           startHtmlLoopFallback(nextTrackKey);
         });
@@ -830,7 +862,7 @@ const SoundEngine = (() => {
   function setScene(sceneKey) {
     if (!Object.prototype.hasOwnProperty.call(SCENE_TO_TRACK, sceneKey)) return;
     state.currentScene = sceneKey;
-    const nextTrackKey = SCENE_TO_TRACK[sceneKey];
+    const nextTrackKey = resolveEffectiveTrackKey(sceneKey);
 
     if (nextTrackKey === state.currentTrackKey) {
       if (!state.unlocked || !nextTrackKey) return;
@@ -858,6 +890,25 @@ const SoundEngine = (() => {
     }
 
     startTrackCrossfade(nextTrackKey);
+  }
+
+  /**
+   * 3D記者会見などの演出中にBGMのみを一時オフ／解除して元のシーンBGMへ戻す
+   */
+  function setBgmSuppressed(reason, suppressed) {
+    const key = String(reason || 'default');
+    const had = state.bgmSuppressReasons.has(key);
+    const next = Boolean(suppressed);
+    if (had === next) return;
+    if (next) state.bgmSuppressReasons.add(key);
+    else state.bgmSuppressReasons.delete(key);
+
+    const targetTrack = resolveEffectiveTrackKey(state.currentScene);
+    if (targetTrack !== state.currentTrackKey) {
+      startTrackCrossfade(targetTrack);
+    } else if (targetTrack && state.unlocked && !state.pausedByBackground && state.settings.soundEnabled) {
+      ensureCurrentSceneLoopRunning();
+    }
   }
 
   function cancelSeAudioFadeTimers(audio) {
@@ -1020,7 +1071,7 @@ const SoundEngine = (() => {
       } catch (e) {}
     }
 
-    // 2. 実録音 amb_stadium.wav をオフセット・ピッチ違いで4重に厚く重ね＋低域地鳴りブーストで大迫力の大歓声を生成
+    // 2. 実録音 amb_stadium.m4a をオフセット・ピッチ違いで4重に厚く重ね＋低域地鳴りブーストで大迫力の大歓声を生成
     const ambBuf = state.decodedBuffers.amb_stadium;
     if (ambBuf) {
       const dur = Math.max(1.0, ambBuf.duration || 10.0);
@@ -1497,6 +1548,7 @@ const SoundEngine = (() => {
       pausedByBackground: state.pausedByBackground,
       currentScene: state.currentScene,
       currentTrackKey: state.currentTrackKey,
+      bgmSuppressed: state.bgmSuppressReasons.size > 0,
       settings: { ...state.settings },
       effectiveBgmFactor: state.effectiveBgmFactor,
       effectiveSeFactor: state.effectiveSeFactor,
@@ -1647,6 +1699,7 @@ const SoundEngine = (() => {
     init,
     unlock,
     setScene,
+    setBgmSuppressed,
     playSfx,
     playPostHitSound,
     playCameraShutter,

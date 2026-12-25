@@ -324,6 +324,7 @@ function hydrateSaveFromIndexedDBAsync() {
 
 const appSettings = {
   soundEnabled: true,
+  bgmVolume: 60,
   seVolume: 80,
   autoSaveEnabled: true,
   matchSpeed: 2,
@@ -350,6 +351,7 @@ function loadSettingsFromStorage() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (typeof parsed.soundEnabled === 'boolean') appSettings.soundEnabled = parsed.soundEnabled;
+      if (typeof parsed.bgmVolume === 'number') appSettings.bgmVolume = parsed.bgmVolume;
       if (typeof parsed.seVolume === 'number') appSettings.seVolume = parsed.seVolume;
       if (typeof parsed.autoSaveEnabled === 'boolean') appSettings.autoSaveEnabled = parsed.autoSaveEnabled;
       if (typeof parsed.matchSpeed === 'number') appSettings.matchSpeed = parsed.matchSpeed;
@@ -2761,6 +2763,8 @@ function openSettingsModal() {
   const overlay = document.getElementById('settings-modal-overlay');
   const soundCheck = document.getElementById('setting-sound-enabled');
   const soundLabel = document.getElementById('setting-sound-enabled-label');
+  const bgmInput = document.getElementById('setting-bgm-volume');
+  const bgmVal = document.getElementById('setting-bgm-volume-val');
   const seInput = document.getElementById('setting-se-volume');
   const seVal = document.getElementById('setting-se-volume-val');
   const autoSaveCheck = document.getElementById('setting-autosave-enabled');
@@ -2771,6 +2775,9 @@ function openSettingsModal() {
   const soundEnabled = appSettings.soundEnabled !== false;
   if (soundCheck) soundCheck.checked = soundEnabled;
   if (soundLabel) soundLabel.textContent = soundEnabled ? 'ON' : 'OFF';
+  const bgmVolVal = typeof appSettings.bgmVolume === 'number' ? appSettings.bgmVolume : 60;
+  if (bgmInput) bgmInput.value = bgmVolVal;
+  if (bgmVal) bgmVal.textContent = `${bgmVolVal}%`;
   const seVolVal = typeof appSettings.seVolume === 'number' ? appSettings.seVolume : 80;
   if (seInput) seInput.value = seVolVal;
   if (seVal) seVal.textContent = `${seVolVal}%`;
@@ -3074,6 +3081,7 @@ function initMainMenuAndModals() {
   }
 
   const volumeBindings = [
+    { inputId: 'setting-bgm-volume', settingKey: 'bgmVolume', labelId: 'setting-bgm-volume-val' },
     { inputId: 'setting-se-volume', settingKey: 'seVolume', labelId: 'setting-se-volume-val' }
   ];
   volumeBindings.forEach(({ inputId, settingKey, labelId }) => {
