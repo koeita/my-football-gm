@@ -3278,7 +3278,7 @@ function renderOfficeOverview() {
       <div class="office-metric-item is-ring" data-glossary-key="team_chemistry" role="button" tabindex="0">
         <div class="office-metric-ring-wrap">
           ${buildMiniRingGaugeSvg(chemVal, 100, chemColor, 30)}
-          <span class="office-metric-ring-val mono ${chemCls}" style="color:${chemColor};">${chemVal}%</strong>
+          <span class="office-metric-ring-val mono ${chemCls}" style="color:${chemColor};">${chemVal}</span>
         </div>
         <div class="office-metric-text">
           <span class="office-metric-label">チーム連携</span>
@@ -16822,7 +16822,7 @@ function renderLeagueStats(catKey = 'goals') {
     const matchKind = compKey === 'preseasonCup' ? 'プレシーズン親善杯 (WCT)' : `${compFullLabel}の試合`;
     tbody.innerHTML = `
       <tr>
-        <td colspan="5" class="empty-log-message">まだ${compShortLabel}における${config.mainColHeader}の記録がありません。${matchKind}が進行するとリアルタイム集計されます。</td>
+        <td colspan="5" class="empty-log-message">${compShortLabel} の${config.mainColHeader}記録はまだありません</td>
       </tr>
     `;
     return;
@@ -17908,7 +17908,9 @@ function renderRoster() {
   renderTacticsOverview();
 
   const stats = getTeamStarterStats(playerClub);
-  const payroll = getClubTotalPayroll(playerClub);
+  const weeklyPayroll = typeof getClubWeeklyPayroll === 'function'
+    ? getClubWeeklyPayroll(playerClub)
+    : Math.round(getClubTotalPayroll(playerClub) / 52);
 
   const totalAtkEl = document.getElementById('team-total-atk');
   const totalDefEl = document.getElementById('team-total-def');
@@ -17917,7 +17919,7 @@ function renderRoster() {
   if (totalAtkEl) totalAtkEl.textContent = Math.round(stats.totalAtk);
   if (totalDefEl) totalDefEl.textContent = Math.round(stats.totalDef);
   if (avgStaEl) avgStaEl.textContent = stats.avgSta;
-  if (totalPayEl) totalPayEl.textContent = formatMoney(payroll);
+  if (totalPayEl) totalPayEl.textContent = formatWage(weeklyPayroll);
 
   if (typeof evaluateClubNationalityRules === 'function') {
     const natEval = evaluateClubNationalityRules(playerClub);
@@ -18400,8 +18402,8 @@ function renderShortlist() {
   if (ids.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="10" class="empty-log-message" style="text-align: center; padding: 28px;">
-          獲得ターゲットは未登録です（移籍 > 選手市場から追加）
+        <td colspan="10" class="empty-log-message table-empty-cell">
+          <div class="table-empty-inner">獲得ターゲットは未登録です</div>
         </td>
       </tr>
     `;
@@ -19485,8 +19487,8 @@ function renderMarket() {
   if (filtered.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="10" class="empty-log-message" style="text-align: center; padding: 24px;">
-          該当する選手はいません
+        <td colspan="10" class="empty-log-message table-empty-cell">
+          <div class="table-empty-inner">該当する選手はいません</div>
         </td>
       </tr>
     `;
@@ -20825,7 +20827,7 @@ function renderFinanceBudgetPanel() {
             <span class="finance-row-val mono">${formatWage(coachWeekly)}　${cSharePct}%</span>
           </div>
           <div class="finance-flat-row">
-            <span class="finance-row-label">今季末満了予定（残1年以下）</span>
+            <span class="finance-row-label">今季末満了（残1年以下）</span>
             <span class="finance-row-val mono ${expiringPlayers.length > 0 ? 'accent-gold' : 'text-muted'}">${expiringPlayers.length}名　解放見込 ${formatWage(expiringWeeklySum)}</span>
           </div>
         </div>
@@ -31878,14 +31880,23 @@ function _getTeamScheduleScrollContainer() {
 function _getScheduleStickyTopOffset(includeWeekdays = false) {
   const scrollContainer = _getTeamScheduleScrollContainer();
   if (scrollContainer) {
-    let offset = 6;
-    const controls = document.querySelector('#team-subview-schedule .schedule-view-controls');
-    if (controls) offset += controls.getBoundingClientRect().height || 0;
-    if (includeWeekdays) {
-      const wk = document.querySelector('#team-subview-schedule .calendar-weekdays-row');
-      if (wk) offset += wk.getBoundingClientRect().height || 0;
+    const scTop = scrollContainer.getBoundingClientRect().top || 0;
+    const wk = includeWeekdays ? document.querySelector('#team-subview-schedule .calendar-weekdays-row') : null;
+    if (wk) {
+      const wkRect = wk.getBoundingClientRect();
+      if (wkRect.height > 0 && wkRect.bottom > scTop) {
+        return Math.round(wkRect.bottom - scTop);
+      }
     }
-    return Math.round(offset);
+    const controls = document.querySelector('#team-subview-schedule .schedule-view-controls');
+    if (controls) {
+      const ctrlRect = controls.getBoundingClientRect();
+      if (ctrlRect.height > 0 && ctrlRect.bottom > scTop) {
+        return Math.round(ctrlRect.bottom - scTop);
+      }
+    }
+    const padTop = parseFloat(window.getComputedStyle(scrollContainer).paddingTop) || 0;
+    return Math.round(padTop);
   }
   let offset = 12;
   const header = document.querySelector('.status-header');
