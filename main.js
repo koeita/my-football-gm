@@ -19878,36 +19878,6 @@ function renderGmDuties() {
   const levels = duties.map(d => d.level);
   window._lastGmDutySummary = { count: duties.length, levels };
 
-  const getGmDutyCategoryTag = (duty) => {
-    const a = String((duty && duty.action) || '');
-    const ttl = String((duty && duty.title) || '');
-    if (a === 'goto-pitch') {
-      if (ttl.includes('vs ') || /第\d+節/.test(ttl)) return 'MATCH';
-      if (ttl.includes('負傷')) return 'SQUAD';
-      if (ttl.includes('監督信頼')) return 'STAFF';
-      return 'TACTICS';
-    }
-    if (a === 'goto-roster-table') {
-      if (ttl.includes('赤字') || ttl.includes('人件費')) return 'FINANCE';
-      if (ttl.includes('契約')) return 'CONTRACT';
-      return 'SQUAD';
-    }
-    if (a.includes('mega-offer') || a.includes('offer')) return 'OFFER';
-    if (a.includes('sponsor')) return 'SPONSOR';
-    if (a.includes('commercial')) return 'COMMERCIAL';
-    if (a.includes('staff') || a.includes('manager-renewal') || a.includes('coach-renewal')) return 'STAFF';
-    if (a.includes('youth')) return 'YOUTH';
-    if (a.includes('proposal') || a.includes('consultation') || a.includes('tactics') || a.includes('board')) return 'TACTICS';
-    if (a.includes('contract') || a.includes('renewal') || a.includes('retirement')) return 'CONTRACT';
-    if (a.includes('market') || a.includes('scout')) return 'SCOUT';
-    if (a.includes('next-season')) return 'SEASON';
-    if (a.includes('identity') || a.includes('facility')) return 'CLUB';
-    if (a.includes('finance') || a.includes('restart')) return 'FINANCE';
-    if (a.includes('roster') || a.includes('injury') || a.includes('squad')) return 'SQUAD';
-    if (a.includes('match') || a.includes('kickoff')) return 'MATCH';
-    return 'CLUB';
-  };
-
   const criticalCount = duties.filter(d => d && d.level === 'critical').length;
   const recommendedCount = duties.filter(d => d && d.level === 'recommended').length;
   const countBadgeEl = document.getElementById('gm-tasks-count-badge');
@@ -19948,7 +19918,6 @@ function renderGmDuties() {
   listEl.classList.remove('hidden');
   listEl.innerHTML = duties.map(d => {
     const disabledRow = isLocked && d.action !== 'restart-game';
-    const catTag = getGmDutyCategoryTag(d);
     const levelLabel = typeof getGmDutyBadgeLabel === 'function' ? getGmDutyBadgeLabel(d.level) : '';
     return `
       <div class="gm-task-card gm-desk-row duty-${d.level} ${disabledRow ? 'is-disabled' : ''}" role="button" tabindex="0" data-duty-action="${d.action}" aria-disabled="${disabledRow ? 'true' : 'false'}" title="${levelLabel}">
@@ -19958,7 +19927,6 @@ function renderGmDuties() {
           ${d.warningText ? `<p class="gm-task-warning-line">${d.warningText}</p>` : ''}
         </div>
         <div class="gm-desk-row-right">
-          <span class="gm-desk-cat-tag mono is-${d.level}">${catTag}</span>
           ${DUTY_CHEVRON_SVG}
         </div>
       </div>
@@ -22026,7 +21994,9 @@ function ensurePlayerHistoryAndCareer(p, currentClubName) {
             rawApps = 1 + Math.round(seasonRoll01(i, 61) * 6);
           } else {
             gkEstablishedStarter = true;
-            rawApps = Math.max(26, rawApps);
+            // 下限固定(26)で26/29試合に集中するのを防ぎ、OVR・乱数に応じて自然に分散させる
+            const gkStarterBase = 30 + seasonOvrNorm * 8 + seasonWaveSigned(i, 63) * 5;
+            rawApps = clamp(Math.max(rawApps, gkStarterBase), 28, 45);
           }
         } else {
           // デビュー初年度（i === 0）の控え/ローテ/即主力プロフィールを反映

@@ -39478,7 +39478,7 @@ body::-webkit-scrollbar,
   }
 }
 
-/* ④ 優先事項（GM DESK：左3pxアクセント＋インライン英語カテゴリタグのフラットリスト） */
+/* ④ 優先事項（左3pxアクセントのフラットリスト） */
 .gm-tasks-panel.gm-desk-panel {
   background: #161a1e !important;
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06)) !important;
@@ -39505,13 +39505,6 @@ body::-webkit-scrollbar,
   font-size: 13.5px;
   font-weight: 800;
   color: var(--text-main);
-}
-
-.gm-desk-en {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
 }
 
 .gm-desk-panel .gm-tasks-count-badge {
@@ -39571,22 +39564,6 @@ body::-webkit-scrollbar,
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
-}
-
-.gm-desk-cat-tag {
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-  color: var(--text-muted);
-}
-
-.gm-desk-cat-tag.is-critical {
-  color: var(--danger-red);
-}
-
-.gm-desk-cat-tag.is-recommended {
-  color: var(--accent-gold);
 }
 
 /* ⑤ クラブ通信（CLUB FEED：フラットダークパネル） */
@@ -39744,7 +39721,6 @@ body::-webkit-scrollbar,
   line-height: 1.25;
 }
 
-.acc-title-group .gm-desk-en,
 .acc-title-group .club-feed-en {
   white-space: nowrap;
   overflow: hidden;
@@ -44136,5 +44112,29 @@ body:not(.main-menu-active) .tab-view {
   }
   #match-event-modal:has(#match-phase-pitch:not(.hidden)) .commentary-feed {
     font-size: 10.5px;
+  }
+}
+
+/* モバイルの監督・指導陣で監督の4能力を折り返さず1列で表示 */
+@media (max-width: 768px) {
+  .manager-current-card .staff-stats-chips,
+  .manager-candidate-card .staff-stats-chips,
+  .staff-candidate-card .staff-stats-chips {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 4px !important;
+    width: 100%;
+  }
+  .manager-current-card .staff-stat-chip,
+  .manager-candidate-card .staff-stat-chip,
+  .staff-candidate-card .staff-stat-chip {
+    min-width: 0 !important;
+    font-size: 9.5px !important;
+    white-space: nowrap !important;
+  }
+  .manager-current-card .staff-stat-chip strong,
+  .manager-candidate-card .staff-stat-chip strong,
+  .staff-candidate-card .staff-stat-chip strong {
+    font-size: 16px !important;
   }
 }
