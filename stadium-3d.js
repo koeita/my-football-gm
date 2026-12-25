@@ -2579,9 +2579,10 @@ const Stadium3DViewer = (() => {
         if (!nb.isEmpty()) {
           const nc = new THREE.Vector3();
           nb.getCenter(nc);
+          const customRig = obj.userData && obj.userData.customGoalNetRig ? obj.userData.customGoalNetRig : null;
           if (nc.x >= 0) {
             goalNetBoxes.right = nb;
-            goalNetMeshes.right = {
+            goalNetMeshes.right = customRig || {
               mesh: obj,
               baseX: obj.position.x,
               baseScaleX: obj.scale.x,
@@ -2589,7 +2590,7 @@ const Stadium3DViewer = (() => {
             };
           } else {
             goalNetBoxes.left = nb;
-            goalNetMeshes.left = {
+            goalNetMeshes.left = customRig || {
               mesh: obj,
               baseX: obj.position.x,
               baseScaleX: obj.scale.x,
@@ -3233,8 +3234,9 @@ const Stadium3DViewer = (() => {
     const secHex = isHomeScore ? match3d.homeSecHex : match3d.awaySecHex;
     match3d.goalScoringSide = isHomeScore ? 'home' : 'away';
     match3d.goalAccentHex = priHex;
-    // ボール着弾側のゴールネットを揺らす
+    // ボール着弾側のゴールネットを揺らす（着弾Z位置を保存して部分波打ち変形させる）
     match3d.netShakeSide = x >= 0 ? 'right' : 'left';
+    match3d.netShakeImpactZ = Number.isFinite(z) ? z : 0;
     match3d.netShakeProgress = 0;
 
     // ゴール着弾波紋
@@ -3375,6 +3377,12 @@ const Stadium3DViewer = (() => {
         node.sentOff = false;
         node.group.visible = true;
         const w = pitchPctToWorldAllowOut(item.x, item.y);
+        const prevCurX = typeof node.curX === 'number' ? node.curX : w.x;
+        const prevCurZ = typeof node.curZ === 'number' ? node.curZ : w.z;
+        if (Math.hypot(w.x - prevCurX, w.z - prevCurZ) > 1.2) {
+          node._celOffX = 0;
+          node._celOffZ = 0;
+        }
         node.curX = w.x;
         node.curZ = w.z;
         node.targetX = w.x;
@@ -3589,11 +3597,23 @@ const Stadium3DViewer = (() => {
   function endMatchGoalFocus() {
     if (!match3d) return false;
     match3d.goalFocusUntilTs = 0;
+    match3d.goalScoringSide = null;
     match3d._celScorerNode = null;
     match3d._celScorerInfo = null;
     match3d._celScorerX = undefined;
     match3d._celScorerZ = undefined;
     match3d._celStartTs = 0;
+    const clearOff = (nodes) => {
+      if (!Array.isArray(nodes)) return;
+      for (let i = 0; i < nodes.length; i++) {
+        if (nodes[i]) {
+          nodes[i]._celOffX = 0;
+          nodes[i]._celOffZ = 0;
+        }
+      }
+    };
+    clearOff(match3d.homeNodes);
+    clearOff(match3d.awayNodes);
     return true;
   }
 
@@ -4825,26 +4845,75 @@ const Stadium3DViewer = (() => {
       if (gp >= 1) match3d.goalWaveMesh.visible = false;
     }
 
-    // ゴールネット揺れアニメーション（奥へドンッと膨らんで減衰振動＋一瞬白く視認強調）
+    // ゴールネット揺れアニメーション（着弾点を中心に奥へ膨らみ波紋状に減衰振動する頂点変形）
     if (match3d.goalNetMeshes && match3d.netShakeSide && match3d.netShakeProgress < 1) {
       const target = match3d.goalNetMeshes[match3d.netShakeSide];
-      match3d.netShakeProgress = Math.min(1, match3d.netShakeProgress + dt / 0.90);
-      if (target && target.mesh) {
+      match3d.netShakeProgress = Math.min(1, match3d.netShakeProgress + dt / 1.35);
+      if (target && Array.isArray(target.panels) && target.panels.length > 0) {
+        const p = match3d.netShakeProgress;
+        const impactZ = typeof match3d.netShakeImpactZ === 'number' ? match3d.netShakeImpactZ : (target.centerZ || 0);
+        const spanZ = Math.max(0.5, target.spanZ || 2.0);
+        const bulgeAmp = Math.max(0.18, (target.depthX || 0.45) * 0.72);
+        const done = p >= 1;
+        for (let pi = 0; pi < target.panels.length; pi++) {
+          const pan = target.panels[pi];
+          const posAttr = pan.geo && pan.geo.attributes && pan.geo.attributes.position;
+          if (!posAttr || !pan.basePos || !pan.weights) continue;
+          const arr = posAttr.array;
+          const base = pan.basePos;
+          const wts = pan.weights;
+          const vCount = wts.length;
+          if (done) {
+            arr.set(base);
+          } else {
+            const damp = Math.pow(1 - p, 1.55);
+            // 着弾直後は奥へ大きく押し出され、続けて波打つ減衰振動
+            const initialPush = Math.sin(Math.min(1, p * 4.2) * Math.PI) * Math.pow(1 - p, 2.2) * 0.75;
+            for (let vi = 0; vi < vCount; vi++) {
+              const w = wts[vi];
+              const o = vi * 3;
+              if (w <= 0.001) {
+                arr[o] = base[o];
+                arr[o + 1] = base[o + 1];
+                arr[o + 2] = base[o + 2];
+                continue;
+              }
+              const vzWorld = pan.kind === 'back'
+                ? (pan.meshPosZ + (target.sign > 0 ? -base[o] : base[o]))
+                : (pan.kind === 'top' ? (pan.meshPosZ - base[o + 1]) : pan.meshPosZ);
+              const zDistNorm = Math.abs(vzWorld - impactZ) / (spanZ * 0.65);
+              const focus = 0.42 + 0.58 * Math.exp(-zDistNorm * zDistNorm * 1.4);
+              const ripple = Math.sin(p * Math.PI * 6.0 - zDistNorm * 2.1) * damp;
+              const disp = (initialPush + ripple * 0.85) * bulgeAmp * w * focus;
+              if (pan.kind === 'back') {
+                // PlaneGeometryローカルZが奥行き方向（回転によりワールド+X/-Xに対応）
+                arr[o] = base[o];
+                arr[o + 1] = base[o + 1] + Math.sin(p * Math.PI * 5.0 - zDistNorm) * damp * bulgeAmp * 0.14 * w;
+                arr[o + 2] = base[o + 2] + pan.localBulgeSign * disp;
+              } else if (pan.kind === 'top') {
+                arr[o] = base[o] + target.sign * disp * 0.55;
+                arr[o + 1] = base[o + 1];
+                arr[o + 2] = base[o + 2] + Math.abs(disp) * 0.28;
+              } else {
+                // 左右側面：奥側の頂点が奥と外側へ引っ張られて波打つ
+                arr[o] = base[o] + pan.localBackSign * disp * 0.55;
+                arr[o + 1] = base[o + 1];
+                arr[o + 2] = base[o + 2] + pan.localOutSign * disp * 0.34;
+              }
+            }
+          }
+          posAttr.needsUpdate = true;
+        }
+      } else if (target && target.mesh) {
         if (match3d.netShakeProgress >= 1) {
           target.mesh.position.x = target.baseX;
           target.mesh.scale.x = target.baseScaleX;
-          if (target.mesh.material && typeof target.mesh.material.opacity === 'number') {
-            target.mesh.material.opacity = 0.86;
-          }
         } else {
           const p = match3d.netShakeProgress;
           const damp = Math.pow(1 - p, 1.65);
           const wave = Math.sin(p * Math.PI * 5.0) * damp;
-          target.mesh.position.x = target.baseX + target.sign * wave * 0.095;
-          target.mesh.scale.x = target.baseScaleX * (1 + Math.max(0, wave) * 0.22);
-          if (target.mesh.material && typeof target.mesh.material.opacity === 'number') {
-            target.mesh.material.opacity = 0.86 + Math.max(0, damp) * 0.14;
-          }
+          target.mesh.position.x = target.baseX + target.sign * wave * 0.12;
+          target.mesh.scale.x = target.baseScaleX * (1 + Math.max(0, wave) * 0.25);
         }
       }
     }
@@ -5507,16 +5576,19 @@ const Stadium3DViewer = (() => {
   function createGoalNetTexture(THREE) {
     if (cachedGoalNetTexture) return cachedGoalNetTexture;
     if (typeof document === 'undefined') return null;
-    const S = 128;
+    // 高解像度＋柔らかい半透明網目で遠景モアレ・白チカチカを完全に抑止
+    const S = 256;
     const canvas = document.createElement('canvas');
     canvas.width = S;
     canvas.height = S;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
     ctx.clearRect(0, 0, S, S);
-    ctx.strokeStyle = 'rgba(242, 246, 250, 0.92)';
-    ctx.lineWidth = 3.2;
-    const step = 16;
+    ctx.fillStyle = 'rgba(224, 232, 240, 0.07)';
+    ctx.fillRect(0, 0, S, S);
+    ctx.strokeStyle = 'rgba(228, 236, 244, 0.78)';
+    ctx.lineWidth = 4.2;
+    const step = 32;
     ctx.beginPath();
     for (let i = 0; i <= S; i += step) {
       ctx.moveTo(i, 0);
@@ -5529,7 +5601,10 @@ const Stadium3DViewer = (() => {
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(6, 3);
+    tex.repeat.set(3, 2);
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
     tex.anisotropy = getSafeMaxAnisotropy();
     tex.needsUpdate = true;
     cachedGoalNetTexture = tex;
@@ -5555,9 +5630,21 @@ const Stadium3DViewer = (() => {
       }
     });
 
-    // 1. ゴールネットにアルファ付き網目テクスチャ＋後部サポートパイプ付与
+    // 1. ゴールネットを高分割・アンチエイリアス自前メッシュへ置換（白チカチカ解消＋頂点波打ち揺れ対応）
     if (netMeshes.length > 0) {
       const netTex = createGoalNetTexture(THREE);
+      const customNetMat = new THREE.MeshBasicMaterial({
+        map: netTex || null,
+        color: 0xe2e8f0,
+        transparent: true,
+        opacity: 0.74,
+        alphaTest: 0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1
+      });
       const frameMat = new THREE.MeshStandardMaterial({
         color: 0xe2e8f0,
         roughness: 0.35,
@@ -5573,35 +5660,113 @@ const Stadium3DViewer = (() => {
         tmpBox.getSize(sz);
         tmpBox.getCenter(ctr);
 
-        if (netTex && nm.material && !Array.isArray(nm.material)) {
-          const cloned = nm.material.clone();
-          cloned.map = netTex;
-          cloned.color.setHex(0xf1f5f9);
-          cloned.transparent = true;
-          cloned.opacity = 0.86;
-          // モバイル/軽量設定でEarly-Zを無効化してしまう alphaTest は品質プロファイルで制御
-          cloned.alphaTest = getQualityProfile().alphaTest;
-          cloned.side = THREE.DoubleSide;
-          cloned.depthWrite = false;
-          cloned.roughness = 0.85;
-          cloned.needsUpdate = true;
-          nm.material = cloned;
-          nm.userData.isSharedGlbAsset = false;
-          nm.userData.isSharedGlbGeoOnly = true;
-          nm.castShadow = false;
-        }
+        // 元のGLBネットはモアレ・チカチカ原因になるため非表示化（Box3計測は維持）
+        nm.visible = false;
+        nm.castShadow = false;
 
-        // 後部サポートフレーム（ゴール奥側を細パイプで引き締め）
+        // 寸法算出
         const isRight = ctr.x >= 0;
+        const sign = isRight ? 1 : -1;
         const backX = isRight ? tmpBox.max.x : tmpBox.min.x;
         const frontX = isRight ? tmpBox.min.x : tmpBox.max.x;
         const topY = tmpBox.max.y;
         const botY = tmpBox.min.y;
         const h = Math.max(0.2, topY - botY);
-        const depthX = Math.max(0.1, Math.abs(backX - frontX));
+        const depthX = Math.max(0.15, Math.abs(backX - frontX));
         const z0 = tmpBox.min.z;
         const z1 = tmpBox.max.z;
+        const spanZ = Math.max(0.3, z1 - z0);
 
+        const netGroup = new THREE.Group();
+        netGroup.name = isRight ? 'CustomGoalNetRight' : 'CustomGoalNetLeft';
+        const panels = [];
+
+        // (a) 背面ネット（16 x 8 分割：上下端と左右端の枠際を固定し中央〜奥が大きく波打つ）
+        const backGeo = new THREE.PlaneGeometry(spanZ, h, 16, 8);
+        const backPos = backGeo.attributes.position;
+        const backWts = new Float32Array(backPos.count);
+        for (let i = 0; i < backPos.count; i++) {
+          const u = (backPos.getX(i) / spanZ) + 0.5; // 0..1
+          const v = (backPos.getY(i) / h) + 0.5;     // 0=地面..1=上バー
+          const edgeZ = Math.sin(Math.max(0, Math.min(1, u)) * Math.PI);
+          const edgeY = Math.sin(Math.max(0, Math.min(1, v)) * Math.PI);
+          // 地面際(v=0)と上バー際(v=1)を弱めつつ、中腹が大きく膨らむ
+          backWts[i] = Math.pow(edgeZ, 0.55) * (0.25 + 0.75 * Math.pow(edgeY, 0.7));
+        }
+        const backMesh = new THREE.Mesh(backGeo, customNetMat);
+        backMesh.position.set(backX, botY + h * 0.5, ctr.z);
+        backMesh.rotation.y = isRight ? (Math.PI / 2) : (-Math.PI / 2);
+        backMesh.renderOrder = 4;
+        netGroup.add(backMesh);
+        panels.push({
+          kind: 'back',
+          geo: backGeo,
+          basePos: new Float32Array(backPos.array),
+          weights: backWts,
+          meshPosZ: ctr.z,
+          localBulgeSign: 1
+        });
+
+        // (b) 上面ネット（8 x 16 分割：前縁クロスバー側を固定し奥側が揺れる）
+        const topGeo = new THREE.PlaneGeometry(depthX, spanZ, 8, 16);
+        const topPos = topGeo.attributes.position;
+        const topWts = new Float32Array(topPos.count);
+        for (let i = 0; i < topPos.count; i++) {
+          const lx = topPos.getX(i); // -depthX/2 .. +depthX/2
+          const depthFrac = isRight ? ((lx / depthX) + 0.5) : (0.5 - (lx / depthX)); // 0=前縁, 1=奥縁
+          const u = (topPos.getY(i) / spanZ) + 0.5;
+          topWts[i] = Math.max(0, Math.min(1, depthFrac)) * Math.pow(Math.sin(Math.max(0, Math.min(1, u)) * Math.PI), 0.5);
+        }
+        const topMesh = new THREE.Mesh(topGeo, customNetMat);
+        topMesh.position.set((frontX + backX) * 0.5, topY, ctr.z);
+        topMesh.rotation.x = -Math.PI / 2;
+        topMesh.renderOrder = 4;
+        netGroup.add(topMesh);
+        panels.push({
+          kind: 'top',
+          geo: topGeo,
+          basePos: new Float32Array(topPos.array),
+          weights: topWts,
+          meshPosZ: ctr.z
+        });
+
+        // (c) 左右側面ネット（8 x 8 分割：前ポスト側を固定し奥側が連動して波打つ）
+        [z0, z1].forEach((zPos, sIdx) => {
+          const sideGeo = new THREE.PlaneGeometry(depthX, h, 8, 8);
+          const sidePos = sideGeo.attributes.position;
+          const sideWts = new Float32Array(sidePos.count);
+          for (let i = 0; i < sidePos.count; i++) {
+            const lx = sidePos.getX(i);
+            const depthFrac = isRight ? ((lx / depthX) + 0.5) : (0.5 - (lx / depthX));
+            const v = (sidePos.getY(i) / h) + 0.5;
+            sideWts[i] = Math.max(0, Math.min(1, depthFrac)) * (0.25 + 0.75 * Math.sin(Math.max(0, Math.min(1, v)) * Math.PI));
+          }
+          const sideMesh = new THREE.Mesh(sideGeo, customNetMat);
+          sideMesh.position.set((frontX + backX) * 0.5, botY + h * 0.5, zPos);
+          sideMesh.renderOrder = 4;
+          netGroup.add(sideMesh);
+          panels.push({
+            kind: 'side',
+            geo: sideGeo,
+            basePos: new Float32Array(sidePos.array),
+            weights: sideWts,
+            meshPosZ: zPos,
+            localBackSign: sign,
+            localOutSign: sIdx === 0 ? -1 : 1
+          });
+        });
+
+        detailGroup.add(netGroup);
+        nm.userData.customGoalNetRig = {
+          group: netGroup,
+          panels,
+          sign,
+          depthX,
+          spanZ,
+          centerZ: ctr.z
+        };
+
+        // 後部サポートフレーム（ゴール奥側を細パイプで引き締め）
         const r = Math.max(0.018, h * 0.025);
         const backPostGeo = new THREE.CylinderGeometry(r, r, h, 6);
         [z0, z1].forEach((zPos) => {
