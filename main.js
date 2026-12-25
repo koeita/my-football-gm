@@ -27268,15 +27268,39 @@ function renderGmOnboardingModal(renderOpts = {}) {
     nextBtn.disabled = false;
   }
 
-  bodyEl.innerHTML = `
-    <div class="gm-prologue-top-spacer"></div>
-    <div class="gm-morning-stage">
-      <div class="gm-press-paper-preview">
-        <div class="gm-press-paper-meta mono">${esc(ctx.divCode)} · 2026/07/01</div>
-        <h3 class="gm-press-paper-headline">${esc(outcome.pressHeadline)}</h3>
-        <p class="gm-press-paper-lead">${esc(outcome.pressBody)}</p>
-        <div class="gm-morning-pledges mono">${esc(outcome.pledgeLabels.join('  /  '))}</div>
+  const paperHtml = (typeof GmCinemaEvents !== 'undefined' && typeof GmCinemaEvents.buildMorningNewspaperHtml === 'function')
+    ? GmCinemaEvents.buildMorningNewspaperHtml({
+        edition: '朝刊',
+        divCode: ctx.divCode,
+        dateText: '2026.07.01',
+        kicker: '独占',
+        kickerTone: 'gold',
+        subKicker: `${ctx.clubName} 新GM就任`,
+        headline: outcome.pressHeadline,
+        lead: outcome.pressBody,
+        photoBg: 'assets/images/ui/title_bg.webp',
+        photoOverlayHtml: typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(st.club, 50) : '',
+        photoCaption: `就任会見に臨む ${ctx.gmName} 新GM`,
+        snsList: (outcome.snsComments || []).slice(0, 2).map(s => ({
+          author: s.authorType === 'media' ? '@daily_football' : '@supporter_voice',
+          body: s.body
+        })),
+        footerTag: outcome.pledgeLabels.join('  /  ')
+      })
+    : `
+      <div class="gm-morning-stage">
+        <div class="gm-press-paper-preview">
+          <div class="gm-press-paper-meta mono">${esc(ctx.divCode)} · 2026/07/01</div>
+          <h3 class="gm-press-paper-headline">${esc(outcome.pressHeadline)}</h3>
+          <p class="gm-press-paper-lead">${esc(outcome.pressBody)}</p>
+          <div class="gm-morning-pledges mono">${esc(outcome.pledgeLabels.join('  /  '))}</div>
+        </div>
       </div>
+    `;
+
+  bodyEl.innerHTML = `
+    <div class="gm-morning-paper-wrap">
+      ${paperHtml}
     </div>
   `;
   bodyEl.scrollTop = 0;
