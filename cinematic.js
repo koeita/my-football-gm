@@ -102,7 +102,6 @@ const CinematicOverlay = (() => {
     const activeCC = (typeof gameState !== 'undefined' && gameState && gameState.activeCountry) ? gameState.activeCountry : 'ENG';
     if (typeof TrophyRoom !== 'undefined' && TrophyRoom) {
       if (t === 'euro_ecs' || t.includes('ecs')) return 'assets/images/trophies/trophy_euro_ecs.webp';
-      if (t === 'world_wct' || t.includes('wct')) return 'assets/images/trophies/trophy_world_wct.webp';
       if (t === 'l-cup' || t.includes('l-cup') || t.includes('leaguecup')) return 'assets/images/trophies/trophy_eng_lcup.webp';
       if (t === 'eft' || t.includes('eft')) return 'assets/images/trophies/trophy_eng_eft.webp';
       if (t === 'cup' || t.includes('cup')) {

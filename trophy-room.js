@@ -9,7 +9,7 @@
 
   const TROPHY_GROUPS = [
     { id: 'all', label: 'すべて' },
-    { id: 'continental', label: '欧州・世界' },
+    { id: 'continental', label: '欧州' },
     { id: 'ENG', label: 'イングランド' },
     { id: 'ESP', label: 'スペイン' },
     { id: 'ITA', label: 'イタリア' },
@@ -18,7 +18,7 @@
   ];
 
   const TROPHY_CATALOG = [
-    // 欧州・世界コンペ（4）
+    // 欧州コンペ（3）
     {
       id: 'euro_ect',
       group: 'continental',
@@ -48,16 +48,6 @@
       tier: 'standard',
       img: 'assets/images/trophies/trophy_euro_ecs.webp',
       requirement: '欧州クラブ大会 ECS で優勝する'
-    },
-    {
-      id: 'world_wct',
-      group: 'continental',
-      code: 'WCT',
-      name: 'ワールド・クラブ・トーナメント',
-      shortName: '世界 WCT',
-      tier: 'standard',
-      img: 'assets/images/trophies/trophy_world_wct.webp',
-      requirement: 'プレシーズン国際杯 WCT で優勝する'
     },
 
     // イングランド（7）
@@ -377,7 +367,6 @@
     if (t.includes('ECT')) return 'euro_ect';
     if (t.includes('EPC')) return 'euro_epc';
     if (t.includes('ECS')) return 'euro_ecs';
-    if (t.includes('WCT') || t.includes('プレシーズン')) return 'world_wct';
     if (t.includes('L-CUP') || t.includes('リーグカップ')) return 'eng_lcup';
     if (t.includes('EFT') || t.includes('フットボール・トロフィー')) return 'eng_eft';
 
@@ -400,7 +389,6 @@
       case 'championsCup': return 'euro_ect';
       case 'europaCup': return 'euro_epc';
       case 'conferenceCup': return 'euro_ecs';
-      case 'preseasonCup': return 'world_wct';
       case 'leagueCup': return 'eng_lcup';
       case 'leagueTrophy': return 'eng_eft';
       case 'nationalCup': return `${ccLower}_cup`;
@@ -509,7 +497,7 @@
       titles.forEach(titleStr => {
         const tid = resolveTrophyIdFromTitle(titleStr, entryCC);
         if (!tid) return;
-        if (tid !== 'world_wct') officialIds.add(tid);
+        officialIds.add(tid);
         addRecordToStore(careerStore, tid, {
           season: entry.season || 1,
           seasonYear: sYear,
@@ -548,12 +536,12 @@
       }
     });
 
-    // 2. 今季すでに優勝が決まっているカップ戦・WCTをリアルタイム収集
+    // 2. 今季すでに優勝が決まっているカップ戦をリアルタイム収集
     const comps = state.competitions || {};
     const curSeason = Number(state.season || 1);
     const curYear = typeof formatSeasonSlash === 'function' ? formatSeasonSlash(curSeason) : `S${curSeason}`;
     if (playerClub) {
-      ['nationalCup', 'leagueCup', 'leagueTrophy', 'championsCup', 'europaCup', 'conferenceCup', 'preseasonCup'].forEach(compKey => {
+      ['nationalCup', 'leagueCup', 'leagueTrophy', 'championsCup', 'europaCup', 'conferenceCup'].forEach(compKey => {
         const comp = comps[compKey];
         if (!comp || !comp.winner || comp.winner.id !== playerClub.id) return;
         const tid = resolveTrophyIdFromCompKey(compKey, activeCC);
