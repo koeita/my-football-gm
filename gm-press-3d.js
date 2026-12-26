@@ -1627,6 +1627,7 @@
 
       containerEl.innerHTML = '';
       containerEl.appendChild(renderer.domElement);
+      containerEl.classList.add('is-ready');
 
       camera = new THREE.PerspectiveCamera(50, w / h, 0.08, 32);
       camera.position.set(0, 1.33, 0.12);
@@ -1650,7 +1651,10 @@
 
       rafId = requestAnimationFrame(animate);
       return true;
-    } catch (_) {
+    } catch (err) {
+      if (typeof console !== 'undefined' && console.warn) {
+        console.warn('[GmPress3D] mount failed:', err);
+      }
       unmount();
       return false;
     }
@@ -1724,6 +1728,9 @@
       renderer = null;
     }
     camera = null;
+    if (mountContainer) {
+      mountContainer.classList.remove('is-ready');
+    }
     mountContainer = null;
     if (!opts || !opts.keepBgmSuppress) {
       setPressBgmSuppressed(false);

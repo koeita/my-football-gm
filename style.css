@@ -44831,7 +44831,7 @@ body:not(.main-menu-active) .tab-view {
 }
 #gm-onboarding-modal[data-onb-phase="press"] .gm-cinema-bg-layer,
 #gm-cinema-event-modal[data-onb-phase="press"] .gm-cinema-bg-layer {
-  opacity: 0 !important;
+  opacity: 0.28 !important;
 }
 .gm-cinema-ambient-canvas {
   position: absolute;
@@ -44852,7 +44852,12 @@ body:not(.main-menu-active) .tab-view {
   width: 100%;
   height: 100%;
   z-index: 3;
-  background: #06080c;
+  background: transparent;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.gm-cinema-3d-mount.is-ready {
+  opacity: 1;
 }
 .gm-cinema-3d-mount.hidden {
   display: none !important;
@@ -46247,16 +46252,43 @@ body:not(.main-menu-active) .tab-view {
   }
 }
 
-/* PWA スタンドアロン起動時（ホーム画面追加）：今回の全画面シネマ・クラブ選択の上部見切れ防止 */
+/* iOS 26 PWA standalone 上端自動ぼかし／ダークフェード抑制ガード */
+.ios-pwa-top-guard {
+  display: none;
+}
+
+/* PWA スタンドアロン起動時（ホーム画面追加）：通常ヘッダー・クラブ選択・全画面シネマの上部見切れ防止 */
 @media all and (display-mode: standalone) {
+  .ios-pwa-top-guard {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 12px;
+    z-index: 2147483647;
+    pointer-events: none;
+    background-color: #121417;
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+  :root {
+    --header-content-h: 82px !important;
+    --header-total-h: calc(var(--safe-top, 0px) + 82px) !important;
+  }
+  .status-header {
+    padding-top: calc(var(--safe-top, 0px) + 12px) !important;
+    height: var(--header-total-h) !important;
+    max-height: var(--header-total-h) !important;
+  }
   #intro-modal-overlay.intro-fullscreen-overlay .intro-modal-header {
-    padding-top: calc(max(var(--safe-top, 0px), 44px) + 6px) !important;
+    padding-top: calc(max(var(--safe-top, 0px), 44px) + 12px) !important;
   }
   .gm-cinema-topbar {
-    padding-top: calc(max(var(--safe-top, 0px), 44px) + 6px) !important;
+    padding-top: calc(max(var(--safe-top, 0px), 44px) + 12px) !important;
   }
   .gm-cinema-topbar.hidden + .gm-cinema-body {
-    padding-top: calc(max(var(--safe-top, 0px), 44px) + 8px) !important;
+    padding-top: calc(max(var(--safe-top, 0px), 44px) + 14px) !important;
   }
 }
 
