@@ -58,6 +58,11 @@
 | 総資金 | `getFundsStatusClass` | 通常 `var(--text-main)` / 逼迫（£3.0M未満） `var(--warn-yellow)` / 赤字 `var(--danger-red)` |
 | 移籍予算 | `getTransferBudgetStatusClass` | 余裕 `var(--accent-green)` / 逼迫（£3.0M未満） `var(--warn-yellow)` / £0以下 `var(--danger-red)` |
 | 給与残枠 | `getWageRemainingStatusClass` | 余裕 `var(--accent-green)` / 逼迫（+£15k/週未満） `var(--warn-yellow)` / 超過 `var(--danger-red)` |
+| 戦術浸透度 | `getTacticalFamiliarityStatusClass` | 80%以上 `var(--accent-green)` / 60〜79% `var(--warn-yellow)` / 59%以下・監督不在・信頼度40%未満 `var(--danger-red)` |
+| チーム連携 | `getTeamChemistryStatusClass` | 80%以上 `var(--accent-green)` / 60〜79% `var(--warn-yellow)` / 59%以下 `var(--danger-red)` |
+| 監督信頼度 | `getTrustTierClass` | 80%以上 `var(--accent-green)` / 40〜79% `var(--warn-yellow)` / 39%以下 `var(--danger-red)` |
+| 理事会評価 | `getBoardConfidenceStatusClass` | 70%以上 `var(--accent-green)` / 40〜69% `var(--warn-yellow)` / 39%以下 `var(--danger-red)` |
+| PSR（3年累積） | `getPsrStatusInfo` | 健全 `var(--accent-green)` / 許容赤字上限の70%以上に接近 `var(--warn-yellow)` / 違反 `var(--danger-red)` |
 
 ### 2.3 タイポグラフィ
 - **基本フォント**: `--font-sans: 'Barlow Condensed', 'M PLUS Rounded 1c', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;`

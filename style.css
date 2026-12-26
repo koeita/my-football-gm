@@ -13719,6 +13719,10 @@ button.hidden,
   color: var(--accent-gold);
 }
 
+.manager-trust-label.text-warn {
+  color: var(--warn-yellow);
+}
+
 .manager-trust-label.text-danger {
   color: var(--danger-red);
 }
@@ -13754,13 +13758,13 @@ button.hidden,
   background: transparent;
   border: none;
   padding: 0;
-  color: #f87171;
+  color: var(--danger-red);
 }
 
 .mgr-tag.bonus {
-  background: rgba(52, 152, 219, 0.18);
-  border: 1px solid rgba(52, 152, 219, 0.5);
-  color: #3498db;
+  background: rgba(46, 204, 113, 0.14);
+  border: 1px solid rgba(46, 204, 113, 0.42);
+  color: var(--accent-green);
 }
 
 .mgr-tag.none {
@@ -20833,9 +20837,9 @@ body {
 }
 
 .mgr-tag.warn {
-  background: rgba(243, 156, 18, 0.15);
-  border: 1px solid rgba(243, 156, 18, 0.45);
-  color: #f39c12;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  color: var(--warn-yellow);
 }
 
 .precheck-delegation-row {
@@ -35142,8 +35146,12 @@ button.hof-record-name {
   transform: translate(-50%, -50%);
 }
 
+.psr-marker.is-warn {
+  background: var(--warn-yellow);
+}
+
 .psr-marker.is-danger {
-  background: #ef4444;
+  background: var(--danger-red);
 }
 
 .board-psr-gauge-labels {
