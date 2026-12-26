@@ -1535,11 +1535,11 @@ function blockIfPendingInitialStaffSetup() {
       speechPages: dlg.pages,
       actions: [
         {
-          label: '監督・コーチを選任する',
+          label: '監督・指導陣タブへ移動',
           className: 'btn btn-primary',
           onClick: () => {
-            if (pClub && typeof openInitialStaffSetupModal === 'function') {
-              openInitialStaffSetupModal(pClub, { mode: 'staff' });
+            if (typeof navigateToInitialStaffSetupTab === 'function') {
+              navigateToInitialStaffSetupTab();
             }
           }
         }
@@ -6128,8 +6128,13 @@ function showSecretaryOnboardingBriefing(playerClub) {
   const safeBudget = typeof getSafeTransferBudget === 'function' ? getSafeTransferBudget(playerClub) : (playerClub.funds || 0);
 
   const dlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
-    ? SecretaryDialogue.getEventDialogue('onboarding', { clubName: playerClub.name, deadlineLabel: spWin.deadlineLabel }, sec)
-    : { pages: [`GM、${playerClub.name} の担当秘書 ${sec.name} です。まずはクラブ運営の基盤となる最優先業務をお進めください。`] };
+    ? SecretaryDialogue.getEventDialogue('onboarding', {
+        clubName: playerClub.name,
+        deadlineLabel: spWin.deadlineLabel,
+        secRole: sec.roleLabel || 'チーフセクレタリー',
+        secSpecialty: sec.specialty || '財務・日程管理'
+      }, sec)
+    : { pages: [`GM、${playerClub.name} の担当秘書 ${sec.name} です。まずは「クラブ ＞ 監督・指導陣」タブで監督とコーチ陣を招聘してみましょう。`] };
 
   const detailHtml = `
     <div class="event-modal-hero-visual">
@@ -6146,11 +6151,11 @@ function showSecretaryOnboardingBriefing(playerClub) {
       </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">担当秘書契約</span>
-        <span class="gm-modal-flat-val">1年契約　費用 ${getCurrencySymbol()}0　毎季開幕時に更新</span>
+        <span class="gm-modal-flat-val">1年契約・費用 ${getCurrencySymbol()}0（毎季更新）</span>
       </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">最優先業務 1</span>
-        <span class="gm-modal-flat-val">監督・コーチ陣の選任（優先事項）</span>
+        <span class="gm-modal-flat-val">監督1名・コーチ4部門の招聘</span>
       </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">最優先業務 2</span>
@@ -6158,7 +6163,7 @@ function showSecretaryOnboardingBriefing(playerClub) {
       </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">最優先業務 3</span>
-        <span class="gm-modal-flat-val">スタジアム選定・チケット・グッズ設定（優先事項）</span>
+        <span class="gm-modal-flat-val">スタジアム・チケット・グッズ設定</span>
       </div>
     </div>
   `;
@@ -6170,9 +6175,12 @@ function showSecretaryOnboardingBriefing(playerClub) {
     detailHtml,
     actions: [
       {
-        label: '承知した',
+        label: gameState.pendingInitialStaffSetup ? '監督・指導陣を招聘する' : '承知した',
         className: 'btn btn-primary',
         onClick: () => {
+          if (gameState.pendingInitialStaffSetup && typeof navigateToInitialStaffSetupTab === 'function') {
+            navigateToInitialStaffSetupTab();
+          }
           if (typeof renderAll === 'function') renderAll();
         }
       }
@@ -13890,8 +13898,8 @@ function handleGmDutyAction(actionKey) {
   }
 
   if (actionKey === 'open-initial-staff-setup') {
-    if (typeof openInitialStaffSetupModal === 'function') {
-      openInitialStaffSetupModal(getPlayerClub(), { mode: 'staff' });
+    if (typeof navigateToInitialStaffSetupTab === 'function') {
+      navigateToInitialStaffSetupTab();
     }
     return;
   }
@@ -26933,6 +26941,17 @@ function confirmIntroAndStartGame() {
   if (playerClub) {
     gameState.pendingInitialStaffSetup = true;
     gameState.pendingCommercialSetup = true;
+    // 新体制発足に伴い前指導陣は全員退任（空席からGMが監督・コーチを選任）
+    playerClub.manager = null;
+    playerClub.coaches = {
+      attacking: [],
+      defending: [],
+      goalkeeping: null,
+      fitness: null
+    };
+    if (typeof seedInitialStaffMarketForClub === 'function') {
+      seedInitialStaffMarketForClub(playerClub);
+    }
     playerClub._skipAutoSponsorSlots = ['chest', 'sleeve', 'training', 'stadium', 'partners'];
     playerClub.sponsors = { chest: null, sleeve: null, training: null, stadium: null, partners: [] };
     playerClub.sponsor = null;
@@ -30878,9 +30897,297 @@ function renderTacticalRolesAndChemBar(club) {
 }
 
 /**
+ * 初期指導体制の編成進捗を集計（監督1名 + コーチ4部門各1名）
+ */
+function getInitialStaffSetupProgress(club) {
+  const c = club || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
+  const hasManager = Boolean(c && c.manager);
+  const coaches = (c && c.coaches && typeof c.coaches === 'object') ? c.coaches : {};
+  const hasAtk = Array.isArray(coaches.attacking) && coaches.attacking.filter(Boolean).length >= 1;
+  const hasDef = Array.isArray(coaches.defending) && coaches.defending.filter(Boolean).length >= 1;
+  const hasGk = Boolean(coaches.goalkeeping);
+  const hasFit = Boolean(coaches.fitness);
+  const coachDeptCount = (hasAtk ? 1 : 0) + (hasDef ? 1 : 0) + (hasGk ? 1 : 0) + (hasFit ? 1 : 0);
+  return {
+    hasManager,
+    managerCount: hasManager ? 1 : 0,
+    coachDeptCount,
+    hasAtk,
+    hasDef,
+    hasGk,
+    hasFit,
+    isComplete: hasManager && coachDeptCount === 4
+  };
+}
+
+/**
+ * 監督・指導陣タブ上部のシンプルな1行編成進捗バーを描画
+ */
+function renderInitialStaffProgressBar() {
+  const bar = document.getElementById('initial-staff-progress-bar');
+  if (!bar) return;
+  if (!gameState || !gameState.pendingInitialStaffSetup) {
+    bar.classList.add('hidden');
+    bar.innerHTML = '';
+    return;
+  }
+  const prog = getInitialStaffSetupProgress(typeof getPlayerClub === 'function' ? getPlayerClub() : null);
+  bar.classList.remove('hidden');
+  bar.innerHTML = `
+    <span class="initial-staff-progress-title">指導体制の編成</span>
+    <span class="initial-staff-progress-counts mono">
+      <span class="initial-staff-progress-item ${prog.hasManager ? 'is-done' : 'is-pending'}">監督<strong>${prog.managerCount}/1</strong></span>
+      <span class="initial-staff-progress-item ${prog.coachDeptCount >= 4 ? 'is-done' : 'is-pending'}">コーチ<strong>${prog.coachDeptCount}/4</strong></span>
+    </span>
+  `;
+}
+
+/**
+ * クラブ ＞ 監督・指導陣タブへ直接遷移（初期選任チュートリアル兼務）
+ */
+function navigateToInitialStaffSetupTab() {
+  if (typeof switchTab === 'function') {
+    switchTab('facilities');
+  }
+  if (typeof switchFacilitiesSubtab === 'function') {
+    switchFacilitiesSubtab('staff');
+  }
+  renderInitialStaffProgressBar();
+  const subview = document.getElementById('facilities-subview-staff');
+  if (subview) subview.scrollTop = 0;
+  const viewFac = document.getElementById('view-facilities');
+  if (viewFac) viewFac.scrollTop = 0;
+}
+
+/**
+ * 新規キャリア開始時、クラブの格に合った採用可能な監督・4部門コーチ候補を市場へ補充
+ */
+function seedInitialStaffMarketForClub(club) {
+  if (!club) return;
+  if (!Array.isArray(gameState.freeManagers)) gameState.freeManagers = [];
+  if (!gameState.freeCoaches || typeof gameState.freeCoaches !== 'object') {
+    gameState.freeCoaches = { attacking: [], defending: [], goalkeeping: [], fitness: [] };
+  }
+
+  const usedNames = new Set();
+  (club.players || []).forEach(p => { if (p && p.name) usedNames.add(p.name); });
+  gameState.freeManagers.forEach(m => { if (m && m.name) usedNames.add(m.name); });
+  ['attacking', 'defending', 'goalkeeping', 'fitness'].forEach(cat => {
+    if (!Array.isArray(gameState.freeCoaches[cat])) gameState.freeCoaches[cat] = [];
+    gameState.freeCoaches[cat].forEach(co => { if (co && co.name) usedNames.add(co.name); });
+  });
+
+  const isLowerClub = Boolean(club && ((club.division && club.division !== 'd1') || String(club.id || '').startsWith('c')));
+  const clubRep = club ? (club.reputation || (club.basePower ? club.basePower * 80 : 4500)) : 4500;
+  const clubPower = club ? (club.basePower || 65) : 65;
+
+  let mgrProfiles = [];
+  let coachProfiles = [];
+  let baseMgrWage = 62;
+  let baseCoachWage = 20;
+
+  if (!isLowerClub && clubRep >= 6200 && (clubRep >= 6600 || clubPower >= 73)) {
+    baseMgrWage = 115;
+    baseCoachWage = 32;
+    mgrProfiles = [
+      { focus: 'tactics', rank: 'S', stats: { tactics: 91, motivation: 81, development: 74, discipline: 79 } },
+      { focus: 'motivation', rank: 'S', stats: { tactics: 80, motivation: 92, development: 86, discipline: 66 } },
+      { focus: 'development', rank: 'S', stats: { tactics: 74, motivation: 80, development: 91, discipline: 81 } },
+      { focus: 'discipline', rank: 'S', stats: { tactics: 87, motivation: 66, development: 79, discipline: 91 } }
+    ];
+    coachProfiles = [
+      { focus: 'coaching', rank: 'A', stats: { coaching: 89, youthDev: 72, analysis: 81 } },
+      { focus: 'youthDev', rank: 'A', stats: { coaching: 71, youthDev: 90, analysis: 81 } },
+      { focus: 'analysis', rank: 'A', stats: { coaching: 86, youthDev: 64, analysis: 89 } }
+    ];
+  } else if (!isLowerClub && clubRep >= 5200 && (clubRep >= 5200 || clubPower >= 68)) {
+    baseMgrWage = 86;
+    baseCoachWage = 25;
+    mgrProfiles = [
+      { focus: 'tactics', rank: 'A', stats: { tactics: 87, motivation: 74, development: 64, discipline: 78 } },
+      { focus: 'motivation', rank: 'A', stats: { tactics: 73, motivation: 88, development: 78, discipline: 64 } },
+      { focus: 'development', rank: 'A', stats: { tactics: 68, motivation: 77, development: 88, discipline: 72 } },
+      { focus: 'discipline', rank: 'A', stats: { tactics: 79, motivation: 64, development: 71, discipline: 88 } }
+    ];
+    coachProfiles = [
+      { focus: 'coaching', rank: 'A', stats: { coaching: 86, youthDev: 62, analysis: 74 } },
+      { focus: 'youthDev', rank: 'A', stats: { coaching: 72, youthDev: 86, analysis: 64 } },
+      { focus: 'analysis', rank: 'A', stats: { coaching: 76, youthDev: 68, analysis: 85 } }
+    ];
+  } else if (!isLowerClub && clubRep >= 3800 && (clubRep >= 3800 || clubPower >= 59)) {
+    baseMgrWage = 62;
+    baseCoachWage = 18;
+    mgrProfiles = [
+      { focus: 'tactics', rank: 'B', stats: { tactics: 81, motivation: 69, development: 58, discipline: 71 } },
+      { focus: 'motivation', rank: 'B', stats: { tactics: 60, motivation: 82, development: 71, discipline: 68 } },
+      { focus: 'development', rank: 'B', stats: { tactics: 70, motivation: 60, development: 82, discipline: 69 } },
+      { focus: 'discipline', rank: 'B', stats: { tactics: 72, motivation: 69, development: 58, discipline: 81 } }
+    ];
+    coachProfiles = [
+      { focus: 'coaching', rank: 'B', stats: { coaching: 80, youthDev: 56, analysis: 69 } },
+      { focus: 'youthDev', rank: 'B', stats: { coaching: 68, youthDev: 81, analysis: 58 } },
+      { focus: 'analysis', rank: 'B', stats: { coaching: 62, youthDev: 69, analysis: 80 } }
+    ];
+  } else {
+    baseMgrWage = 40;
+    baseCoachWage = 12;
+    mgrProfiles = [
+      { focus: 'tactics', rank: 'C', stats: { tactics: 74, motivation: 60, development: 50, discipline: 64 } },
+      { focus: 'motivation', rank: 'C', stats: { tactics: 54, motivation: 75, development: 66, discipline: 50 } },
+      { focus: 'development', rank: 'C', stats: { tactics: 64, motivation: 52, development: 75, discipline: 59 } },
+      { focus: 'discipline', rank: 'C', stats: { tactics: 58, motivation: 66, development: 50, discipline: 74 } }
+    ];
+    coachProfiles = [
+      { focus: 'coaching', rank: 'C', stats: { coaching: 73, youthDev: 50, analysis: 61 } },
+      { focus: 'youthDev', rank: 'C', stats: { coaching: 55, youthDev: 74, analysis: 52 } },
+      { focus: 'analysis', rank: 'C', stats: { coaching: 61, youthDev: 54, analysis: 73 } }
+    ];
+  }
+
+  const tacticPool = [
+    { formation: '4-3-3', tactic: 'gegenpress' },
+    { formation: '4-2-3-1', tactic: 'possession' },
+    { formation: '3-5-2', tactic: 'counter' },
+    { formation: '4-4-2', tactic: 'wingplay' },
+    { formation: '5-3-2', tactic: 'parkthebus' }
+  ];
+  const shuffledTactics = [...tacticPool].sort(() => Math.random() - 0.5).slice(0, 4);
+  const shuffledMgrProfiles = [...mgrProfiles].sort(() => Math.random() - 0.5);
+
+  const seededManagers = shuffledMgrProfiles.map((prof, i) => {
+    const cfg = shuffledTactics[i];
+    const nat = ['Spain', 'Germany', 'England', 'Portugal', 'Italy'][i % 5];
+    return typeof createManager === 'function'
+      ? createManager({
+          nationality: nat,
+          age: 39 + randInt(0, 18),
+          rank: prof.rank,
+          focus: prof.focus,
+          stats: prof.stats,
+          preferredFormation: cfg.formation,
+          preferredTactic: cfg.tactic,
+          weeklyWage: baseMgrWage + randInt(-4, 5),
+          trust: 85,
+          contractYears: 3
+        }, null, usedNames)
+      : null;
+  }).filter(Boolean);
+
+  if (seededManagers.length > 0) {
+    gameState.freeManagers = [...seededManagers, ...gameState.freeManagers];
+  }
+
+  ['attacking', 'defending', 'goalkeeping', 'fitness'].forEach((cat) => {
+    const db = (typeof COACHES_DATABASE !== 'undefined' && Array.isArray(COACHES_DATABASE[cat])) ? COACHES_DATABASE[cat] : [];
+    const shuffledProfs = [...coachProfiles].sort(() => Math.random() - 0.5);
+    const seededCoaches = shuffledProfs.map((prof, idx) => {
+      const exactMatch = db.find(d => d.focus === prof.focus) || db[idx % Math.max(1, db.length)] || { nationality: 'England', age: 46 };
+      return typeof createCoach === 'function'
+        ? createCoach({
+            ...exactMatch,
+            rank: prof.rank,
+            focus: prof.focus,
+            stats: prof.stats,
+            weeklyWage: baseCoachWage + randInt(-2, 3)
+          }, cat, usedNames)
+        : null;
+    }).filter(Boolean);
+    if (seededCoaches.length > 0) {
+      gameState.freeCoaches[cat] = [...seededCoaches, ...(gameState.freeCoaches[cat] || [])];
+    }
+  });
+}
+
+/**
+ * 初期指導体制の完了判定（監督1名 + コーチ4部門各1名が揃ったら自動完了）
+ */
+function checkAndCompleteInitialStaffSetup(club) {
+  if (!gameState || !gameState.pendingInitialStaffSetup) return false;
+  const playerClub = club || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
+  if (!playerClub) return false;
+
+  const prog = getInitialStaffSetupProgress(playerClub);
+  renderInitialStaffProgressBar();
+  if (!prog.isComplete) return false;
+
+  gameState.pendingInitialStaffSetup = false;
+  const selectedMgr = playerClub.manager;
+  const coaches = playerClub.coaches || {};
+
+  if (typeof addJournalEntry === 'function' && selectedMgr) {
+    const coachNames = [
+      ...(Array.isArray(coaches.attacking) ? coaches.attacking : []),
+      ...(Array.isArray(coaches.defending) ? coaches.defending : []),
+      coaches.goalkeeping,
+      coaches.fitness
+    ].filter(Boolean).map(c => c.name).filter(Boolean);
+    const coachPart = coachNames.length > 0 ? `、コーチは${coachNames.join('・')}` : '';
+    addJournalEntry({
+      uniqueKey: `initial_staff_${playerClub.id}_${gameState.season || 1}`,
+      category: 'club',
+      title: '監督・コーチ選任',
+      detail: `監督に${selectedMgr.name}（${selectedMgr.preferredFormation}）を選任${coachPart}`,
+      isPinned: true
+    });
+  }
+
+  if (typeof ensureClubBudgetFields === 'function') {
+    ensureClubBudgetFields(playerClub);
+    const curWeekly = typeof getClubWeeklyPayroll === 'function' ? getClubWeeklyPayroll(playerClub) : 0;
+    const minBufferWage = curWeekly + 15;
+    if ((playerClub.wageBudgetWeekly || 0) < minBufferWage) {
+      const addWeekly = minBufferWage - (playerClub.wageBudgetWeekly || 0);
+      playerClub.wageBudgetWeekly = minBufferWage;
+      playerClub.initialWageBudgetWeekly = minBufferWage;
+      playerClub.transferBudget = Math.max(0, (playerClub.transferBudget || 0) - addWeekly * 52);
+      playerClub.initialTransferBudget = playerClub.transferBudget;
+    }
+    if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
+  }
+
+  window._preseasonStaffCandidatesCache = null;
+  if (gameState.managerDelegationEnabled && typeof applyManagerPreMatchDelegation === 'function') {
+    applyManagerPreMatchDelegation(playerClub, true);
+  } else if (typeof optimizeClubStarters === 'function') {
+    optimizeClubStarters(playerClub);
+  }
+  if (typeof syncManagerDelegationButtonUI === 'function') {
+    syncManagerDelegationButtonUI();
+  }
+
+  if (selectedMgr && typeof addDailyLog === 'function') {
+    const tacticLabel = typeof getManagerTacticLabel === 'function' ? getManagerTacticLabel(selectedMgr.preferredTactic) : (selectedMgr.preferredTactic || '');
+    addDailyLog(`PRE-SEASON：${selectedMgr.name} 監督および4部門コーチ陣が揃い、新シーズン指導体制が発足しました（得意: ${selectedMgr.preferredFormation} / ${tacticLabel}）。`);
+  }
+  if (typeof ensureInitialOfficeMessagesAndNews === 'function') {
+    ensureInitialOfficeMessagesAndNews();
+  }
+  if (typeof generateAndSendManagerWishReport === 'function') {
+    generateAndSendManagerWishReport('プレシーズン指導体制発足');
+  }
+  if (typeof captureMonthlyPlayerBaseline === 'function') {
+    captureMonthlyPlayerBaseline();
+  }
+  if (typeof syncPlayerClubStatsToHallOfFame === 'function') {
+    syncPlayerClubStatsToHallOfFame(playerClub);
+  }
+
+  renderInitialStaffProgressBar();
+  renderAll();
+  if (typeof saveGameToStorage === 'function') {
+    saveGameToStorage(true);
+  }
+  if (typeof showToast === 'function') {
+    showToast('指導体制の編成が完了しました', 'success');
+  }
+  return true;
+}
+
+/**
  * 経営タブの「監督人事」パネルを描画
  */
 function renderManagerManagementPanel() {
+  renderInitialStaffProgressBar();
   const container = document.getElementById('manager-panel-body');
   if (!container) return;
   const club = getPlayerClub();
@@ -30976,12 +31283,12 @@ function renderManagerManagementPanel() {
     `;
   } else {
     currentCardHtml = `
-      <div class="manager-current-card" style="border-color: rgba(231, 76, 60, 0.4); justify-content: center; padding: 24px; text-align: center;">
-        <div class="mono text-danger font-bold" style="font-size: 14px; margin-bottom: 12px;">
-          監督不在　後任監督の招聘が必要
+      <div class="manager-current-card" style="border: none; background: transparent; justify-content: space-between; align-items: center; padding: 14px 4px; gap: 12px; flex-wrap: wrap;">
+        <div class="mono text-muted" style="font-size: 13px;">
+          監督不在
         </div>
         <div>
-          <button type="button" class="btn btn-primary mono" id="btn-open-change-manager" style="font-weight: 700; padding: 10px 24px; font-size: 14px;">
+          <button type="button" class="btn btn-primary mono" id="btn-open-change-manager" style="font-weight: 700; padding: 9px 20px; font-size: 13px; white-space: nowrap;">
             新監督を招聘する
           </button>
         </div>
@@ -31361,9 +31668,13 @@ function openManagerHireModal() {
         const s = m.stats || { tactics: 70, motivation: 70, development: 70, discipline: 70 };
         return s.tactics + s.motivation + s.development + s.discipline;
       };
+      const isHireableMgr = (m) => {
+        const eff = typeof getManagerRankEffects === 'function' ? getManagerRankEffects(m) : { minReputation: 0 };
+        return clubRep >= (eff.minReputation || 0);
+      };
       const filtered = freeList
         .filter(c => specFilter === 'ALL' || (c.specialty || '') === specFilter)
-        .sort((a, b) => avgOf(b) - avgOf(a) || (b.weeklyWage || 0) - (a.weeklyWage || 0));
+        .sort((a, b) => (Number(isHireableMgr(b)) - Number(isHireableMgr(a))) || (avgOf(b) - avgOf(a)) || (b.weeklyWage || 0) - (a.weeklyWage || 0));
 
       const noteHtml = `
         <div class="ui-plate-grid cols-2" style="margin-bottom: 10px;">
@@ -31511,6 +31822,7 @@ async function hireNewManager(managerId) {
 
   const newMgr = gameState.freeManagers[idx];
   const oldMgr = club.manager;
+  const wasPendingInitialStaff = Boolean(gameState.pendingInitialStaffSetup);
   let buyoutMsg = '';
 
   const mgrWageDelta = (newMgr.weeklyWage || 0) - (oldMgr ? (oldMgr.weeklyWage || 0) : 0);
@@ -31546,6 +31858,10 @@ async function hireNewManager(managerId) {
   }
 
   newMgr.trust = 80;
+  if (wasPendingInitialStaff && typeof gameState._pendingInitialManagerTrustDelta === 'number' && gameState._pendingInitialManagerTrustDelta !== 0) {
+    newMgr.trust = clamp(Math.round(newMgr.trust + gameState._pendingInitialManagerTrustDelta), 35, 95);
+    gameState._pendingInitialManagerTrustDelta = 0;
+  }
   newMgr.contractYears = 3;
   club.manager = newMgr;
   gameState.pendingManagerRenewalDecision = false;
@@ -31572,6 +31888,11 @@ async function hireNewManager(managerId) {
     });
   }
   renderAll();
+  if (wasPendingInitialStaff) {
+    checkAndCompleteInitialStaffSetup(club);
+    if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') saveGameToStorage(false);
+    return true;
+  }
   const triggerManagerPressAfterHire = () => {
     if (typeof maybeTriggerPressConference === 'function') {
       maybeTriggerPressConference('manager_appointed', {
@@ -31657,6 +31978,7 @@ async function hireNewManager(managerId) {
  * 経営タブの「指導陣（COACHING STAFF / 全6枠）」パネルを描画
  */
 function renderCoachingStaffPanel() {
+  renderInitialStaffProgressBar();
   const container = document.getElementById('coach-panel-body');
   if (!container) return;
   const club = getPlayerClub();
@@ -31821,9 +32143,17 @@ function openCoachHireModal(category, slotIndex) {
   } else {
     let coachSpecFilter = 'ALL';
     const renderCoachList = () => {
+      const isHireableCoach = (co) => {
+        const s = co.stats || { coaching: 70, youthDev: 70, analysis: 70 };
+        const avg = (s.coaching + s.youthDev + s.analysis) / 3;
+        const req = avg >= 80 ? 5200 : (avg >= 72 ? 3800 : 0);
+        return clubRep >= req;
+      };
       const filtered = list
         .filter(c => coachSpecFilter === 'ALL' || (c.specialty || '') === coachSpecFilter)
         .sort((a, b) => {
+          const hireDiff = Number(isHireableCoach(b)) - Number(isHireableCoach(a));
+          if (hireDiff !== 0) return hireDiff;
           const sa = a.stats || { coaching: 70, youthDev: 70, analysis: 70 };
           const sb = b.stats || { coaching: 70, youthDev: 70, analysis: 70 };
           return (sb.coaching + sb.youthDev + sb.analysis) - (sa.coaching + sa.youthDev + sa.analysis);
@@ -31930,6 +32260,7 @@ async function hireCoach(category, slotIndex, coachId) {
   if (cIdx === -1) return;
 
   const previewNewCoach = gameState.freeCoaches[category][cIdx];
+  const wasPendingInitialStaff = Boolean(gameState.pendingInitialStaffSetup);
   const previewOldCoach = (category === 'attacking' || category === 'defending')
     ? (club.coaches[category] && club.coaches[category][slotIndex] ? club.coaches[category][slotIndex] : null)
     : (club.coaches[category] || null);
@@ -31991,6 +32322,11 @@ async function hireCoach(category, slotIndex, coachId) {
 
   const stillHasExpired = hasPendingCoachRenewalDecision(club);
   renderAll();
+  if (wasPendingInitialStaff) {
+    checkAndCompleteInitialStaffSetup(club);
+    if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') saveGameToStorage(false);
+    return true;
+  }
   if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') saveGameToStorage(false);
 
   if (typeof showConsultationReplyModal === 'function') {
@@ -32214,6 +32550,12 @@ function openInitialStaffSetupModal(club, options = {}) {
   if (!modal || !body || !club) return;
 
   const mode = (options && options.mode) || (gameState.pendingInitialStaffSetup ? 'staff' : 'secretary');
+  if (mode === 'staff') {
+    if (typeof navigateToInitialStaffSetupTab === 'function') {
+      navigateToInitialStaffSetupTab();
+    }
+    return;
+  }
 
   const getOrBuildStaffCandidates = () => {
     const cache = window._preseasonStaffCandidatesCache;
@@ -32573,13 +32915,17 @@ function openInitialStaffSetupModal(club, options = {}) {
         }
         modal.classList.add('hidden');
         setBodyModalLock(false);
-        if (typeof switchTab === 'function') switchTab('office');
+        if (typeof switchTab === 'function') {
+          switchTab('office');
+        }
         renderAll();
         if (typeof saveGameToStorage === 'function') {
           saveGameToStorage(true);
         }
         if (typeof showSecretaryOnboardingBriefing === 'function' && playerClub) {
           showSecretaryOnboardingBriefing(playerClub);
+        } else if (gameState.pendingInitialStaffSetup && typeof navigateToInitialStaffSetupTab === 'function') {
+          navigateToInitialStaffSetupTab();
         }
         return;
       }
