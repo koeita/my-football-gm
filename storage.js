@@ -2543,6 +2543,9 @@ function showMainMenuScreen() {
   document.body.classList.add('main-menu-active');
   showMainMenuRoot();
   updateContinueButtonUI();
+  if (typeof TrophyRoom !== 'undefined' && typeof TrophyRoom.updateMainMenuTrophyBadge === 'function') {
+    TrophyRoom.updateMainMenuTrophyBadge();
+  }
   hydrateSaveFromIndexedDBAsync();
   window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.setScene === 'function') {
@@ -2646,6 +2649,12 @@ function updateCareerRecordsFromCurrentState() {
       }
     }
     localStorage.setItem(RECORDS_STORAGE_KEY, JSON.stringify(rec));
+    if (typeof TrophyRoom !== 'undefined' && typeof TrophyRoom.syncFromGameState === 'function') {
+      TrophyRoom.syncFromGameState(gameState);
+      if (typeof TrophyRoom.updateMainMenuTrophyBadge === 'function') {
+        TrophyRoom.updateMainMenuTrophyBadge();
+      }
+    }
   } catch (e) {}
 }
 

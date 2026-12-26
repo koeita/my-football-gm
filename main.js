@@ -43023,6 +43023,7 @@ function recordClubSeasonTimelineEntry(playerClub, activeStandings, playerRank, 
     yearStr: yearStr || getCurrentSeasonYearStr(sNum),
     clubId: playerClub.id || '',
     clubName: playerClub.name || '',
+    managerName: (playerClub.manager && playerClub.manager.name) ? playerClub.manager.name : '',
     division: divLabel,
     clubCount,
     rank: Number(playerRank || 1),
@@ -43049,6 +43050,9 @@ function recordClubSeasonTimelineEntry(playerClub, activeStandings, playerRank, 
     hof.seasonTimeline.push(entry);
   }
   hof.seasonTimeline.sort((a, b) => (a.season || 0) - (b.season || 0));
+  if (typeof TrophyRoom !== 'undefined' && typeof TrophyRoom.syncFromGameState === 'function') {
+    TrophyRoom.syncFromGameState(gameState);
+  }
   if (typeof addJournalEntry === 'function') {
     const tList = Array.isArray(entry.titles) && entry.titles.length > 0 ? ` 獲得：${entry.titles.join('、')}` : '';
     const mvpPart = entry.mvpName ? ` チームMVP：${entry.mvpName}` : '';
@@ -43213,6 +43217,10 @@ function getClubTrophySlotKeyByTitle(titleStr) {
 }
 
 function getClubTrophyImageByTitle(titleStr) {
+  if (typeof TrophyRoom !== 'undefined' && typeof TrophyRoom.getTrophyImageForTitle === 'function') {
+    const activeCC = (typeof gameState !== 'undefined' && gameState && gameState.activeCountry) ? gameState.activeCountry : 'ENG';
+    return TrophyRoom.getTrophyImageForTitle(titleStr, activeCC);
+  }
   const slot = getClubTrophySlotKeyByTitle(titleStr);
   const map = {
     league_d1: 'assets/images/trophies/trophy_league_d1.webp',
@@ -44795,6 +44803,10 @@ function renderClubRecordsView() {
         ${pagerHtml}
       </div>
     `;
+  } else if (subtab === 'trophy-room') {
+    contentHtml = (typeof TrophyRoom !== 'undefined' && typeof TrophyRoom.renderTrophyRoomHtml === 'function')
+      ? TrophyRoom.renderTrophyRoomHtml({ context: 'records' })
+      : '<div class="comm-empty-msg">トロフィールームを読み込み中...</div>';
   } else {
     if (monthlyAwardsList.length === 0) {
       contentHtml = '<div class="comm-empty-msg">月末定例会を迎えると、リーグ月間MVPの受賞履歴がここに記録されます。</div>';
@@ -44832,6 +44844,7 @@ function renderClubRecordsView() {
     <div class="panel-header ui-header-toolbar">
       <select id="records-section-select" class="ui-header-select" aria-label="記録・表彰セクション">
         <option value="hall" ${subtab === 'hall' ? 'selected' : ''}>クラブ殿堂</option>
+        <option value="trophy-room" ${subtab === 'trophy-room' ? 'selected' : ''}>トロフィールーム</option>
         <option value="journal" ${subtab === 'journal' ? 'selected' : ''}>経営日誌</option>
         <option value="timeline" ${subtab === 'timeline' ? 'selected' : ''}>年度別履歴</option>
         <option value="season-awards" ${subtab === 'season-awards' ? 'selected' : ''}>シーズン表彰</option>
@@ -44855,6 +44868,9 @@ function renderClubRecordsView() {
       }
     });
     panelEl.addEventListener('click', (e) => {
+      if (typeof TrophyRoom !== 'undefined' && typeof TrophyRoom.handleContainerClick === 'function') {
+        if (TrophyRoom.handleContainerClick(e, renderClubRecordsView)) return;
+      }
       const sortBtn = e.target.closest('[data-hof-sort]');
       if (sortBtn && sortBtn.dataset.hofSort) {
         gameState.hallOfFameSortKey = sortBtn.dataset.hofSort;
@@ -53279,6 +53295,8 @@ const MOBILE_BOTTOM_SHEET_MODAL_IDS = new Set([
   'save-slots-modal',
   'squad-number-modal-overlay',
   'single-squad-num-modal-overlay',
+  'trophy-room-modal',
+  'trophy-detail-modal',
 ]);
 
 function isMobileBottomSheetOverlayActive(overlay) {
