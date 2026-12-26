@@ -27639,7 +27639,7 @@ function renderGmOnboardingModal(renderOpts = {}) {
   if (st.phase === 'press') {
     _clearGmTextStream();
     _stopGmAmbientCanvas();
-    _setGmCinemaBackground('');
+    _setGmCinemaBackground('background');
     if (!renderOpts.keepPress3DCamera) {
       _syncGmPress3DStage(st);
     }

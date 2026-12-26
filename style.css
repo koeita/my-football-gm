@@ -31939,8 +31939,7 @@ button.hof-record-name {
 .board-psr-title[data-glossary-key],
 .board-psr-sub[data-glossary-key],
 .manager-trust-label[data-glossary-key] {
-  text-decoration: underline dotted rgba(255, 255, 255, 0.28);
-  text-underline-offset: 3px;
+  text-decoration: none;
 }
 
 .glossary-top-nav {
@@ -44627,7 +44626,7 @@ body:not(.main-menu-active) .tab-view {
 }
 #intro-modal-overlay.intro-fullscreen-overlay .intro-modal-header {
   flex-shrink: 0 !important;
-  padding: calc(max(var(--safe-top, 0px), 12px) + 2px) 16px 8px !important;
+  padding: calc(max(var(--safe-top, 0px), 14px) + 4px) 16px 8px !important;
   background: transparent !important;
   border-bottom: none !important;
   display: flex !important;
@@ -44832,7 +44831,7 @@ body:not(.main-menu-active) .tab-view {
 }
 #gm-onboarding-modal[data-onb-phase="press"] .gm-cinema-bg-layer,
 #gm-cinema-event-modal[data-onb-phase="press"] .gm-cinema-bg-layer {
-  opacity: 0 !important;
+  opacity: 0.28 !important;
 }
 .gm-cinema-ambient-canvas {
   position: absolute;
@@ -44853,7 +44852,12 @@ body:not(.main-menu-active) .tab-view {
   width: 100%;
   height: 100%;
   z-index: 3;
-  background: #06080c;
+  background: transparent;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.gm-cinema-3d-mount.is-ready {
+  opacity: 1;
 }
 .gm-cinema-3d-mount.hidden {
   display: none !important;
@@ -44935,7 +44939,7 @@ body:not(.main-menu-active) .tab-view {
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  padding: calc(max(var(--safe-top, 0px), 14px) + 2px) 18px 8px;
+  padding: calc(max(var(--safe-top, 0px), 14px) + 4px) 18px 8px;
   background: transparent;
   border-bottom: none;
   box-sizing: border-box;
@@ -44980,6 +44984,9 @@ body:not(.main-menu-active) .tab-view {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
+}
+.gm-cinema-topbar.hidden + .gm-cinema-body {
+  padding-top: calc(max(var(--safe-top, 0px), 14px) + 6px);
 }
 
 /* 下部シングルアクションバー */
@@ -45189,14 +45196,14 @@ body:not(.main-menu-active) .tab-view {
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  padding: calc(max(var(--safe-top, 0px), 16px) + clamp(32px, 7vh, 72px)) 6px 24px;
+  padding: clamp(20px, 5vh, 56px) 6px 24px;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
 }
 .gm-prologue-stage-inner.is-align-upper {
   justify-content: flex-start;
-  padding-top: calc(max(var(--safe-top, 0px), 16px) + clamp(32px, 7vh, 72px));
+  padding-top: clamp(20px, 5vh, 56px);
 }
 .gm-prologue-top-spacer {
   flex: 1 1 auto;
@@ -45602,12 +45609,15 @@ body:not(.main-menu-active) .tab-view {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 6px 0;
+  justify-content: flex-start;
+  padding: 6px 0 12px;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .gm-newspaper-sheet {
+  margin: auto 0;
   position: relative;
   width: 100%;
   max-width: 640px;
@@ -46225,10 +46235,13 @@ body:not(.main-menu-active) .tab-view {
 
 @media (max-width: 768px) {
   .gm-cinema-topbar {
-    padding: calc(max(var(--safe-top, 0px), 10px) + 2px) 14px 6px;
+    padding: calc(max(var(--safe-top, 0px), 14px) + 4px) 14px 6px;
   }
   .gm-cinema-body {
     padding: 4px 14px 8px;
+  }
+  .gm-cinema-topbar.hidden + .gm-cinema-body {
+    padding-top: calc(max(var(--safe-top, 0px), 14px) + 6px);
   }
   .gm-cinema-bottombar {
     padding: 8px 14px calc(max(var(--safe-bottom, 0px), 12px) + 2px);
@@ -46239,6 +46252,32 @@ body:not(.main-menu-active) .tab-view {
   }
   .gm-bg-row {
     padding: 11px 12px;
+  }
+}
+
+/* PWA スタンドアロン起動時（ホーム画面追加）：
+   - black 再追加後（--safe-top = 0px）は余計な空きゼロ（12px / 6px）
+   - black-translucent 未再追加端末（--safe-top ≈ 59px）は OS ぼかし帯（〜86pt）を確実に抜ける高さへ自動調整 */
+@media all and (display-mode: standalone) {
+  :root {
+    --pwa-safe-top: max(12px, calc(var(--safe-top, 0px) * 1.48));
+    --pwa-header-top: max(6px, calc(var(--safe-top, 0px) * 1.48));
+    --header-content-h: 74px !important;
+    --header-total-h: calc(max(6px, var(--safe-top, 0px) * 1.48) + 74px) !important;
+  }
+  .status-header {
+    padding-top: var(--pwa-header-top) !important;
+    height: var(--header-total-h) !important;
+    max-height: var(--header-total-h) !important;
+  }
+  #intro-modal-overlay.intro-fullscreen-overlay .intro-modal-header {
+    padding-top: var(--pwa-safe-top) !important;
+  }
+  .gm-cinema-topbar {
+    padding-top: var(--pwa-safe-top) !important;
+  }
+  .gm-cinema-topbar.hidden + .gm-cinema-body {
+    padding-top: var(--pwa-safe-top) !important;
   }
 }
 
