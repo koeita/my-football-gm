@@ -53295,6 +53295,8 @@ const MOBILE_BOTTOM_SHEET_MODAL_IDS = new Set([
   'save-slots-modal',
   'squad-number-modal-overlay',
   'single-squad-num-modal-overlay',
+  'trophy-room-modal',
+  'trophy-detail-modal',
 ]);
 
 function isMobileBottomSheetOverlayActive(overlay) {

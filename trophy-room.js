@@ -8,7 +8,6 @@
   const FALLBACK_RECORDS_KEY = 'my_football_gm_records_v1';
 
   const TROPHY_GROUPS = [
-    { id: 'all', label: 'すべて' },
     { id: 'continental', label: '欧州' },
     { id: 'ENG', label: 'イングランド' },
     { id: 'ESP', label: 'スペイン' },
@@ -289,7 +288,6 @@
 
   let uiState = {
     scope: 'all', // 'all' | 'career'
-    groupFilter: 'all',
     modalOpen: false
   };
 
@@ -629,7 +627,6 @@
     const context = options.context || 'records'; // 'records' | 'menu'
     const hasActiveCareer = Boolean(typeof gameState !== 'undefined' && gameState && gameState.hasStartedOnce);
     const scope = (options.scope === 'career' && hasActiveCareer) ? 'career' : (options.scope === 'all' ? 'all' : uiState.scope);
-    const groupFilter = options.groupFilter || uiState.groupFilter || 'all';
 
     const store = getStoreForScope(scope);
     const summary = getCollectionSummary(scope);
@@ -643,14 +640,7 @@
       `
       : '';
 
-    const groupTabsHtml = TROPHY_GROUPS.map(g => {
-      const isAct = g.id === groupFilter;
-      return `<button type="button" class="tr-group-btn ${isAct ? 'active' : ''}" data-tr-group="${g.id}">${escHtml(g.label)}</button>`;
-    }).join('');
-
-    const visibleGroups = groupFilter === 'all'
-      ? TROPHY_GROUPS.filter(g => g.id !== 'all')
-      : TROPHY_GROUPS.filter(g => g.id === groupFilter);
+    const visibleGroups = TROPHY_GROUPS;
 
     const shelvesHtml = visibleGroups.map(g => {
       const items = TROPHY_CATALOG.filter(item => item.group === g.id);
@@ -727,10 +717,6 @@
             <div class="tr-progress-fill" style="width:${summary.pct}%;"></div>
           </div>
           ${scopeSwitchHtml}
-        </div>
-
-        <div class="tr-group-bar" role="tablist" aria-label="地域フィルター">
-          ${groupTabsHtml}
         </div>
 
         <div class="tr-shelves-wrap">
@@ -812,7 +798,6 @@
     if (!bodyEl) return;
     bodyEl.innerHTML = renderTrophyRoomHtml({
       scope: uiState.scope,
-      groupFilter: uiState.groupFilter,
       context: 'menu'
     });
   }
@@ -822,7 +807,6 @@
     if (!overlay) return;
     if (options.scope) uiState.scope = options.scope;
     else uiState.scope = 'all';
-    if (options.groupFilter) uiState.groupFilter = options.groupFilter;
     uiState.modalOpen = true;
     renderTrophyRoomModalBody();
     overlay.classList.remove('hidden');
@@ -841,12 +825,6 @@
     const scopeBtn = e.target.closest('[data-tr-scope]');
     if (scopeBtn) {
       uiState.scope = scopeBtn.dataset.trScope === 'career' ? 'career' : 'all';
-      if (typeof onRerender === 'function') onRerender();
-      return true;
-    }
-    const groupBtn = e.target.closest('[data-tr-group]');
-    if (groupBtn && groupBtn.dataset.trGroup) {
-      uiState.groupFilter = groupBtn.dataset.trGroup;
       if (typeof onRerender === 'function') onRerender();
       return true;
     }
