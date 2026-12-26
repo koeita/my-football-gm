@@ -6155,7 +6155,7 @@ function showSecretaryOnboardingBriefing(playerClub) {
       </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">最優先業務 1</span>
-        <span class="gm-modal-flat-val">監督1名・コーチ4部門の招聘</span>
+        <span class="gm-modal-flat-val">監督1名＋コーチ4名（4部門）の招聘</span>
       </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">最優先業務 2</span>
@@ -6319,6 +6319,14 @@ function showSecretaryClubOpeningBriefing(playerClub, mgr, isFirstCareer = false
       }, sec)
     : { pages: [`${mgrName}監督との体制が整いました。${wishPosText}の補強要望をご確認ください。`] };
 
+  const skipInitialPress = Boolean(
+    isFirstCareer &&
+    gameState.gmProfile &&
+    gameState.gmProfile.pressConference &&
+    gameState.gmProfile.pressConference.completed
+  );
+  const pressEnabled = !skipInitialPress && (typeof appSettings === 'undefined' || appSettings.pressConferenceEnabled !== false);
+
   showSecretaryModal({
     topic,
     title,
@@ -6326,11 +6334,14 @@ function showSecretaryClubOpeningBriefing(playerClub, mgr, isFirstCareer = false
     detailHtml: buildWishModalDetailHtml(playerClub, activeWish),
     actions: [
       {
-        label: (typeof appSettings === 'undefined' || appSettings.pressConferenceEnabled !== false) ? '新体制会見へ進む' : '承知した',
+        label: skipInitialPress ? 'ホームへ進む' : (pressEnabled ? '新体制会見へ進む' : '承知した'),
         className: 'btn btn-primary',
         onClick: () => {
+          if (skipInitialPress && typeof switchTab === 'function') {
+            switchTab('office');
+          }
           if (typeof renderAll === 'function') renderAll();
-          if (typeof maybeTriggerPressConference === 'function') {
+          if (pressEnabled && typeof maybeTriggerPressConference === 'function') {
             maybeTriggerPressConference('preseason_launch', { mgr });
           }
         }
@@ -31162,8 +31173,9 @@ function checkAndCompleteInitialStaffSetup(club) {
   if (typeof ensureInitialOfficeMessagesAndNews === 'function') {
     ensureInitialOfficeMessagesAndNews();
   }
+  let initWish = null;
   if (typeof generateAndSendManagerWishReport === 'function') {
-    generateAndSendManagerWishReport('プレシーズン指導体制発足');
+    initWish = generateAndSendManagerWishReport('プレシーズン指導体制発足');
   }
   if (typeof captureMonthlyPlayerBaseline === 'function') {
     captureMonthlyPlayerBaseline();
@@ -31179,6 +31191,13 @@ function checkAndCompleteInitialStaffSetup(club) {
   }
   if (typeof showToast === 'function') {
     showToast('指導体制の編成が完了しました', 'success');
+  }
+  if (selectedMgr && typeof showSecretaryClubOpeningBriefing === 'function') {
+    setTimeout(() => {
+      if (typeof closeCoachHireModal === 'function') closeCoachHireModal();
+      if (typeof closeManagerHireModal === 'function') closeManagerHireModal();
+      showSecretaryClubOpeningBriefing(playerClub, selectedMgr, true, initWish);
+    }, 80);
   }
   return true;
 }
