@@ -107,7 +107,7 @@
       name: 'イングランド4部リーグ',
       shortName: 'ENG-D4',
       tier: 'lower',
-      img: 'assets/images/trophies/trophy_eng_d4.webp',
+      img: 'assets/images/trophies/trophy_eng_d4.webp?v=2',
       requirement: 'イングランド4部（ENG-D4）で優勝する'
     },
     {
@@ -139,7 +139,7 @@
       name: 'スペイン・カップ',
       shortName: 'S-CUP',
       tier: 'major',
-      img: 'assets/images/trophies/trophy_esp_cup.webp',
+      img: 'assets/images/trophies/trophy_esp_cup.webp?v=2',
       requirement: 'スペイン国内杯（S-CUP）で優勝する'
     },
     {
@@ -149,7 +149,7 @@
       name: 'スペイン2部リーグ',
       shortName: 'ESP-D2',
       tier: 'standard',
-      img: 'assets/images/trophies/trophy_esp_d2.webp',
+      img: 'assets/images/trophies/trophy_esp_d2.webp?v=2',
       requirement: 'スペイン2部（ESP-D2）で優勝する'
     },
 
@@ -171,7 +171,7 @@
       name: 'イタリア・カップ',
       shortName: 'I-CUP',
       tier: 'major',
-      img: 'assets/images/trophies/trophy_ita_cup.webp',
+      img: 'assets/images/trophies/trophy_ita_cup.webp?v=2',
       requirement: 'イタリア国内杯（I-CUP）で優勝する'
     },
     {
@@ -193,7 +193,7 @@
       name: 'ドイツ1部リーグ',
       shortName: 'GER-D1',
       tier: 'major',
-      img: 'assets/images/trophies/trophy_ger_d1.webp',
+      img: 'assets/images/trophies/trophy_ger_d1.webp?v=2',
       requirement: 'ドイツ1部（GER-D1）で優勝する'
     },
     {
