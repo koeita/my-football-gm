@@ -10430,8 +10430,11 @@ body.main-menu-active {
 }
 
 .records-modal-card .profile-modal-header,
-.settings-modal-card .profile-modal-header {
+.settings-modal-card .profile-modal-header,
+.trophy-room-modal-card .profile-modal-header,
+.trophy-detail-modal-card .profile-modal-header {
   flex-shrink: 0;
+  align-items: center !important;
 }
 
 .records-modal-card .modal-body {
@@ -37143,7 +37146,8 @@ body::-webkit-scrollbar,
   .records-modal-card .profile-modal-header,
   .trophy-room-modal-card .profile-modal-header,
   .trophy-detail-modal-card .profile-modal-header {
-    padding: 10px 16px 12px !important;
+    padding: 8px 16px 10px !important;
+    align-items: center !important;
   }
 
   /* モバイルヘッダー下部角丸もパネルと調和させる */
