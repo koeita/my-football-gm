@@ -37066,7 +37066,9 @@ body::-webkit-scrollbar,
   #club-identity-modal .club-identity-hero-wrap,
   #save-slots-modal .profile-top-club-bar,
   #squad-number-modal-overlay .modal-header,
-  #single-squad-num-modal-overlay .modal-header {
+  #single-squad-num-modal-overlay .modal-header,
+  #trophy-room-modal .profile-modal-header,
+  #trophy-detail-modal .profile-modal-header {
     touch-action: none !important;
   }
 
@@ -37092,7 +37094,9 @@ body::-webkit-scrollbar,
   #club-identity-modal .club-identity-modal-body,
   #save-slots-modal .modal-body,
   #squad-number-modal-overlay .squad-num-modal-body,
-  #single-squad-num-modal-overlay .single-squad-num-body {
+  #single-squad-num-modal-overlay .single-squad-num-body,
+  #trophy-room-modal .modal-body,
+  #trophy-detail-modal .modal-body {
     overscroll-behavior-y: auto !important;
   }
 
@@ -37112,7 +37116,9 @@ body::-webkit-scrollbar,
   #commercial-setup-modal .modal-card::before,
   #club-identity-modal .modal-card::before,
   #squad-number-modal-overlay .modal-card::before,
-  #single-squad-num-modal-overlay .modal-card::before {
+  #single-squad-num-modal-overlay .modal-card::before,
+  #trophy-room-modal .modal-card::before,
+  #trophy-detail-modal .modal-card::before {
     content: "";
     display: block;
     width: 36px;
@@ -37134,7 +37140,9 @@ body::-webkit-scrollbar,
 
   /* 設定・殿堂ボトムシートのヘッダー左右余白を本文（16px）と揃える */
   .settings-modal-card .profile-modal-header,
-  .records-modal-card .profile-modal-header {
+  .records-modal-card .profile-modal-header,
+  .trophy-room-modal-card .profile-modal-header,
+  .trophy-detail-modal-card .profile-modal-header {
     padding: 10px 16px 12px !important;
   }
 
@@ -46349,14 +46357,26 @@ body:not(.main-menu-active) .tab-view {
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
+  background: #171b20 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #e2e8f0;
+}
+#trophy-room-modal .profile-modal-header,
+#trophy-detail-modal .profile-modal-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+#trophy-room-modal-title,
+#trophy-detail-title {
+  color: #e2e8f0;
+  font-weight: 800;
+  letter-spacing: 0.02em;
 }
 .trophy-room-modal-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  overscroll-behavior: contain;
-  padding: 12px 14px 20px !important;
+  padding: 14px 16px 22px !important;
 }
 #trophy-detail-modal {
   z-index: 36000 !important;
@@ -46368,6 +46388,9 @@ body:not(.main-menu-active) .tab-view {
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
+  background: #171b20 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #e2e8f0;
 }
 @media (max-width: 768px) {
   #trophy-room-modal.modal-overlay,
