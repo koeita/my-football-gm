@@ -99,10 +99,33 @@ const CinematicOverlay = (() => {
 
   function resolveTrophyImagePath(trophyType = 'league') {
     const t = String(trophyType || 'league').toLowerCase();
+    const activeCC = (typeof gameState !== 'undefined' && gameState && gameState.activeCountry) ? gameState.activeCountry : 'ENG';
+    if (typeof TrophyRoom !== 'undefined' && TrophyRoom) {
+      if (t === 'euro_ecs' || t.includes('ecs')) return 'assets/images/trophies/trophy_euro_ecs.webp';
+      if (t === 'world_wct' || t.includes('wct')) return 'assets/images/trophies/trophy_world_wct.webp';
+      if (t === 'l-cup' || t.includes('l-cup') || t.includes('leaguecup')) return 'assets/images/trophies/trophy_eng_lcup.webp';
+      if (t === 'eft' || t.includes('eft')) return 'assets/images/trophies/trophy_eng_eft.webp';
+      if (t === 'cup' || t.includes('cup')) {
+        return TrophyRoom.getTrophyImageForTitle(`${activeCC} CUP`, activeCC);
+      }
+      if (t === 'league_d1' || t === 'league' || t === 'd1') {
+        return TrophyRoom.getTrophyImageForDivision('d1', activeCC);
+      }
+      if (t === 'league_d2' || t === 'd2') {
+        return TrophyRoom.getTrophyImageForDivision('d2', activeCC);
+      }
+      if (t === 'league_d4' || t === 'd4') {
+        return TrophyRoom.getTrophyImageForDivision('d4', activeCC);
+      }
+      if (t === 'league_d34' || t === 'league_d3' || t === 'd3') {
+        return TrophyRoom.getTrophyImageForDivision('d3', activeCC);
+      }
+    }
     if (t === 'euro_ect' || t.includes('ect')) return 'assets/images/trophies/trophy_euro_ect.webp';
-    if (t === 'euro_epc' || t === 'euro_ecs' || t === 'euro' || t.includes('epc') || t.includes('ecs')) {
+    if (t === 'euro_epc' || t === 'euro' || t.includes('epc')) {
       return 'assets/images/trophies/trophy_euro_epc.webp';
     }
+    if (t === 'euro_ecs' || t.includes('ecs')) return 'assets/images/trophies/trophy_euro_ecs.webp';
     if (t === 'cup' || t.includes('cup') || t.includes('eft')) return 'assets/images/trophies/trophy_cup_domestic.webp';
     if (t === 'league_d2' || t === 'd2' || t.includes('eng-d2')) return 'assets/images/trophies/trophy_league_d2.webp';
     if (t === 'league_d34' || t === 'league_d3' || t === 'league_d4' || t === 'd3' || t === 'd4' || t.includes('eng-d3') || t.includes('eng-d4')) {

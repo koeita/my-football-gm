@@ -46331,3 +46331,475 @@ body:not(.main-menu-active) .tab-view {
 .initial-staff-progress-item.is-pending strong {
   color: var(--accent-gold);
 }
+
+/* ==========================================================================
+   トロフィールーム（2Dプレミアム展示棚・詳細観賞モーダル）
+   DESIGN.md 準拠：多重枠線なし・フラット階層・スポットライト＆真鍮棚エッジ
+   ========================================================================== */
+.trophy-room-modal-card {
+  width: min(760px, 96vw) !important;
+  max-width: 760px !important;
+  max-height: min(88dvh, 840px) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+.trophy-room-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 12px 14px 20px !important;
+}
+#trophy-detail-modal {
+  z-index: 36000 !important;
+}
+.trophy-detail-modal-card {
+  width: min(440px, 92vw) !important;
+  max-width: 440px !important;
+  max-height: min(84dvh, 720px) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+.trophy-detail-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 16px 20px !important;
+}
+
+.tr-room-root {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* 最上部サマリープレート */
+.tr-summary-hero {
+  background: #161a1e;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tr-summary-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.tr-summary-nums {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tr-summary-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+.tr-summary-val {
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tr-summary-val span {
+  font-size: 13px;
+  font-weight: 700;
+}
+.tr-summary-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.tr-summary-pct {
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tr-progress-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.tr-progress-fill {
+  height: 100%;
+  background: var(--accent-green);
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+/* スコープ切替（全キャリア通算 / このキャリア） */
+.tr-scope-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding-top: 2px;
+}
+.tr-scope-btn {
+  appearance: none;
+  border: none;
+  border-radius: var(--radius-control);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 7px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+.tr-scope-btn.active {
+  background: rgba(46, 204, 113, 0.18);
+  color: var(--accent-green);
+}
+
+/* 国・地域フィルター帯（横スクロール対応） */
+.tr-group-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.tr-group-bar::-webkit-scrollbar {
+  display: none;
+}
+.tr-group-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+.tr-group-btn.active {
+  color: var(--accent-green);
+  background: rgba(46, 204, 113, 0.12);
+}
+
+/* 2Dプレミアム展示棚 */
+.tr-shelves-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.tr-shelf-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tr-shelf-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+.tr-shelf-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-main);
+  letter-spacing: 0.03em;
+}
+.tr-shelf-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tr-shelf-case {
+  position: relative;
+  border-radius: var(--radius-md);
+  background:
+    linear-gradient(180deg, rgba(16, 19, 24, 0.96) 0%, rgba(22, 25, 31, 0.92) 78%, rgba(29, 25, 21, 0.94) 100%);
+  padding: 12px 10px 0;
+  overflow: hidden;
+}
+.tr-shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 8px;
+  padding-bottom: 12px;
+}
+@media (min-width: 560px) {
+  .tr-shelf-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px 10px;
+  }
+}
+/* ダークウォールナット＆真鍮ラインの棚板エッジ */
+.tr-shelf-ledge {
+  height: 7px;
+  margin: 0 -10px;
+  background: linear-gradient(180deg, #3c3127 0%, #241d17 68%, #14100d 100%);
+  border-top: 1px solid rgba(212, 175, 55, 0.28);
+}
+
+/* 個別展示台座（多重枠線なし・クリック可能） */
+.tr-pedestal {
+  position: relative;
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 8px 4px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  transition: background-color 0.16s ease, transform 0.16s ease;
+  min-width: 0;
+}
+.tr-pedestal:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.tr-pedestal:active {
+  transform: scale(0.98);
+}
+.tr-spotlight {
+  position: absolute;
+  inset: 0 4px 20px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.tr-pedestal.is-earned .tr-spotlight {
+  opacity: 1;
+  background: radial-gradient(ellipse 68% 62% at 50% 34%, rgba(243, 200, 100, 0.22) 0%, rgba(243, 200, 100, 0.05) 55%, transparent 100%);
+}
+.tr-pedestal.is-earned.tier-major .tr-spotlight {
+  background: radial-gradient(ellipse 72% 66% at 50% 34%, rgba(245, 205, 95, 0.30) 0%, rgba(46, 204, 113, 0.06) 55%, transparent 100%);
+}
+.tr-win-count {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  z-index: 2;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent-gold);
+  white-space: nowrap;
+}
+.tr-trophy-visual {
+  position: relative;
+  z-index: 1;
+  width: 82px;
+  height: 82px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+@media (min-width: 560px) {
+  .tr-trophy-visual {
+    width: 96px;
+    height: 96px;
+  }
+}
+.tr-trophy-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  mix-blend-mode: lighten;
+  -webkit-mask-image: radial-gradient(ellipse 78% 84% at 50% 50%, #000 56%, transparent 98%);
+  mask-image: radial-gradient(ellipse 78% 84% at 50% 50%, #000 56%, transparent 98%);
+}
+.tr-pedestal.is-locked .tr-trophy-img {
+  mix-blend-mode: lighten;
+  filter: grayscale(1) brightness(0.36) contrast(1.15);
+  opacity: 0.44;
+}
+.tr-pedestal.is-earned .tr-trophy-img {
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.65));
+}
+
+/* 台座下の真鍮プレート風ラベル */
+.tr-plaque {
+  width: 100%;
+  min-width: 0;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tr-pedestal.is-earned .tr-plaque {
+  border-top-color: rgba(212, 175, 55, 0.36);
+}
+.tr-plaque-code {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tr-pedestal.is-earned .tr-plaque-code {
+  color: #f3e4bc;
+}
+.tr-plaque-sub {
+  font-size: 10px;
+  color: rgba(139, 148, 158, 0.72);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tr-pedestal.is-earned .tr-plaque-sub {
+  color: var(--text-muted);
+}
+
+/* 偉業プレート（フラットリスト） */
+.tr-milestones-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+}
+.tr-milestone-list {
+  display: flex;
+  flex-direction: column;
+}
+.tr-milestone-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.tr-milestone-row.is-locked {
+  opacity: 0.48;
+}
+.tr-milestone-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tr-milestone-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+.tr-milestone-desc {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+.tr-milestone-status {
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 詳細観賞モーダル */
+.tr-detail-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 12px 12px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, #13161b 0%, #191d23 76%, #241e18 100%);
+  border-bottom: 3px solid #3c3127;
+  overflow: hidden;
+}
+.tr-detail-spotlight {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+.tr-detail-stage.is-earned .tr-detail-spotlight {
+  opacity: 1;
+  background: radial-gradient(ellipse 65% 60% at 50% 38%, rgba(243, 200, 100, 0.28) 0%, rgba(243, 200, 100, 0.05) 58%, transparent 100%);
+}
+.tr-detail-img {
+  position: relative;
+  z-index: 1;
+  width: 176px;
+  height: 176px;
+  object-fit: contain;
+  mix-blend-mode: lighten;
+  -webkit-mask-image: radial-gradient(ellipse 80% 85% at 50% 50%, #000 58%, transparent 98%);
+  mask-image: radial-gradient(ellipse 80% 85% at 50% 50%, #000 58%, transparent 98%);
+}
+.tr-detail-stage.is-locked .tr-detail-img {
+  mix-blend-mode: lighten;
+  filter: grayscale(1) brightness(0.36) contrast(1.15);
+  opacity: 0.48;
+}
+.tr-detail-plaque-bar {
+  position: relative;
+  z-index: 1;
+  margin-top: 10px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid rgba(212, 175, 55, 0.28);
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.tr-detail-history-list {
+  display: flex;
+  flex-direction: column;
+}
+.tr-detail-history-row {
+  padding: 10px 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.tr-detail-history-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.tr-detail-club {
+  font-size: 13.5px;
+  color: var(--text-main);
+}
+.tr-detail-history-stat {
+  font-size: 12px;
+  color: var(--accent-green);
+}
+.tr-detail-history-meta {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.tr-detail-empty {
+  padding: 14px 4px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}

@@ -17,7 +17,7 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=20261222_2012">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261222_2012">
   <link rel="stylesheet" href="assets/fonts/fonts.css?v=20261223_2315">
-  <link rel="stylesheet" href="style.css?v=20261226_1440">
+  <link rel="stylesheet" href="style.css?v=20261226_1505">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -47,6 +47,14 @@
 
             <button type="button" class="menu-list-row" id="btn-menu-records">
               <span class="menu-list-label">GM通算実績</span>
+              <span class="menu-list-arrow mono" aria-hidden="true">&gt;</span>
+            </button>
+
+            <button type="button" class="menu-list-row" id="btn-menu-trophy-room">
+              <span class="menu-list-main">
+                <span class="menu-list-label">トロフィールーム</span>
+                <span class="menu-btn-sub mono" id="menu-trophy-meta">0 / 23 獲得</span>
+              </span>
               <span class="menu-list-arrow mono" aria-hidden="true">&gt;</span>
             </button>
 
@@ -1602,6 +1610,36 @@
     </div>
   </div>
 
+  <!-- トロフィールーム（全セーブ横断・2Dプレミアム展示棚）モーダル -->
+  <div id="trophy-room-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="trophy-room-modal-title">
+    <div class="modal-card trophy-room-modal-card">
+      <div class="profile-modal-header">
+        <div class="profile-header-left">
+          <div class="profile-identity">
+            <h2 class="profile-player-name" id="trophy-room-modal-title">トロフィールーム</h2>
+          </div>
+        </div>
+        <button type="button" class="btn-modal-close mono" id="btn-close-trophy-room-modal" aria-label="閉じる">✕</button>
+      </div>
+      <div class="modal-body trophy-room-modal-body" id="trophy-room-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- トロフィー詳細観賞モーダル -->
+  <div id="trophy-detail-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="trophy-detail-title">
+    <div class="modal-card trophy-detail-modal-card">
+      <div class="profile-modal-header">
+        <div class="profile-header-left">
+          <div class="profile-identity">
+            <h2 class="profile-player-name" id="trophy-detail-title">トロフィー詳細</h2>
+          </div>
+        </div>
+        <button type="button" class="btn-modal-close mono" id="btn-close-trophy-detail-modal" aria-label="閉じる">✕</button>
+      </div>
+      <div class="modal-body trophy-detail-modal-body" id="trophy-detail-body"></div>
+    </div>
+  </div>
+
   <!-- 環境設定（SETTINGS）モーダル -->
   <div id="settings-modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
     <div class="modal-card settings-modal-card">
@@ -2564,6 +2602,7 @@
   <script src="gm-press-3d.js?v=20261226_1415"></script>
   <script src="gm-cinema-events.js?v=20261226_0125"></script>
   <script src="stadium-3d.js?v=20261225_1645"></script>
-  <script src="main.js?v=20261226_1415"></script>
+  <script src="trophy-room.js?v=20261226_1505"></script>
+  <script src="main.js?v=20261226_1505"></script>
 </body>
 </html>
