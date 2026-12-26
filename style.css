@@ -43102,7 +43102,13 @@ input[type="range"]:not(.finance-range-slider)::-moz-range-thumb {
     white-space: nowrap;
   }
   .status-header .metric-funds .metric-value {
-    color: var(--accent-gold);
+    color: var(--text-main);
+  }
+  .status-header .metric-funds .metric-value.text-warn {
+    color: var(--warn-yellow);
+  }
+  .status-header .metric-funds .metric-value.text-danger {
+    color: var(--danger-red);
   }
 }
 @media (max-width: 768px) {
@@ -43293,9 +43299,15 @@ input[type="range"]:not(.finance-range-slider)::-moz-range-thumb {
   .status-header .metric-funds .metric-value {
     font-size: 14px !important;
     font-weight: 800 !important;
-    color: var(--accent-gold) !important;
+    color: var(--text-main) !important;
     white-space: nowrap !important;
     line-height: 1.1 !important;
+  }
+  .status-header .metric-funds .metric-value.text-warn {
+    color: var(--warn-yellow) !important;
+  }
+  .status-header .metric-funds .metric-value.text-danger {
+    color: var(--danger-red) !important;
   }
   .status-header .metric-payroll .metric-value,
   .status-header .metric-squad .metric-value,
