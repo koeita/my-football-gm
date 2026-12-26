@@ -4662,7 +4662,7 @@ function presentPlayerInjuryReportModal(playerClub, victim, injurySpec, options 
 
   const detailHtml = `
     <div class="event-modal-hero-visual">
-      <img src="assets/images/ui/event_medical.webp" alt="クラブメディカルルーム" loading="lazy">
+      <img src="assets/images/ui/event_medical.webp" alt="クラブメディカルルーム" width="640" height="360" loading="lazy" decoding="async">
     </div>
     <div class="gm-modal-flat-list">
       <div class="gm-modal-flat-row">
@@ -5242,7 +5242,7 @@ function triggerSupporterPetitionEvent() {
 
   const detailHtml = `
     <div class="event-modal-hero-visual">
-      <img src="assets/images/ui/event_medical.webp" alt="クラブメディカルルーム" loading="lazy">
+      <img src="assets/images/ui/event_medical.webp" alt="クラブメディカルルーム" width="640" height="360" loading="lazy" decoding="async">
     </div>
     <div class="gm-modal-flat-list">
       <div class="gm-modal-flat-row">
@@ -6133,7 +6133,7 @@ function showSecretaryOnboardingBriefing(playerClub) {
 
   const detailHtml = `
     <div class="event-modal-hero-visual">
-      <img src="assets/images/ui/event_medical.webp" alt="クラブメディカルルーム" loading="lazy">
+      <img src="assets/images/ui/event_medical.webp" alt="クラブメディカルルーム" width="640" height="360" loading="lazy" decoding="async">
     </div>
     <div class="gm-modal-flat-list">
       <div class="gm-modal-flat-row">
@@ -13141,15 +13141,17 @@ function closeIncomingOfferModal() {
 /**
  * 常設U-21ユースチームの選手をトップチームへプロ契約昇格させる
  */
-async function releaseYouthPlayer(youthId) {
+async function releaseYouthPlayer(youthId, options = {}) {
   const playerClub = getPlayerClub();
   if (!playerClub || !Array.isArray(playerClub.youthSquad)) return false;
   const idx = playerClub.youthSquad.findIndex(y => y.id === youthId);
   if (idx === -1) return false;
   const target = playerClub.youthSquad[idx];
-  const okReleaseYouth = await showAppConfirm(`${target.pos} ${target.name}（${target.age}歳 / POT:${target.potential || target.potentialGrade || 'B'}）をユースチームから放出（退団）させますか？`, { okText: '放出する', danger: true });
-  if (!okReleaseYouth) {
-    return false;
+  if (!options || !options.skipConfirm) {
+    const okReleaseYouth = await showAppConfirm(`${target.pos} ${target.name}（${target.age}歳 / POT:${target.potential || target.potentialGrade || 'B'}）をユースチームから放出（退団）させますか？`, { okText: '放出する', danger: true });
+    if (!okReleaseYouth) {
+      return false;
+    }
   }
   playerClub.youthSquad.splice(idx, 1);
   if (typeof addDailyLog === 'function') {
@@ -18567,7 +18569,7 @@ function renderShortlist() {
     const footBadge = formatFootBadge(p);
 
     rows.push(`
-      <tr>
+      <tr class="market-player-row" data-player-id="${p.id}">
         <td class="col-pos">${formatPlayerPositionsHtml(p)}</td>
         <td class="col-name">
           <button type="button" class="player-name-link clickable-player-name" data-profile-id="${p.id}" title="スカウティングレポートを表示">
@@ -18799,7 +18801,7 @@ function renderIncomingOffers() {
       }
 
       return `
-        <div class="incoming-offer-card-item ${isClosedOffer ? 'is-offer-closed' : ''}">
+        <div class="incoming-offer-card-item ${isClosedOffer ? 'is-offer-closed' : ''}" data-offer-player-id="${offer.playerId}">
           <div class="offer-card-header">
             <div class="offer-club-badge">
               <span style="display:inline-flex;align-items:center;gap:6px;vertical-align:middle;">相手クラブ: ${getClubEmblemSvg(offer.sellerClubId || offer.sellerClubName, 18, 'offer-club-emblem')}<strong>${offer.sellerClubName}</strong></span>
@@ -18967,7 +18969,7 @@ function renderIncomingOffers() {
     }
 
     return `
-      <div class="incoming-offer-card-item ${offer.isMegaClub ? 'is-mega' : ''} ${isClosedOffer ? 'is-offer-closed' : ''}">
+      <div class="incoming-offer-card-item ${offer.isMegaClub ? 'is-mega' : ''} ${isClosedOffer ? 'is-offer-closed' : ''}" data-offer-player-id="${offer.playerId}">
         <div class="offer-card-header">
           <div class="offer-club-badge">
             <span style="display:inline-flex;align-items:center;flex-wrap:wrap;gap:5px;vertical-align:middle;">${offer.isMegaClub ? '<span class="accent-gold" style="font-weight:700;white-space:nowrap;flex-shrink:0;">欧州名門</span>' : ''}${getClubEmblemSvg(offer.buyerClubName, 18, 'offer-club-emblem')}<strong style="white-space:nowrap;">${offer.buyerClubName}</strong><span style="white-space:nowrap;">(${offer.buyerClubCountry})</span></span>
@@ -19660,7 +19662,7 @@ function renderMarket() {
     }
 
     return `
-      <tr>
+      <tr class="market-player-row" data-player-id="${p.id}">
         <td class="col-pos">${formatPlayerPositionsHtml(p)}</td>
         <td class="col-name">
           <div class="roster-name-main">
@@ -23831,10 +23833,22 @@ function buildMarketPlayerComparisonSectionHtml(targetPlayer, scoutView, playerC
 let lastProfileOpenScrollY = 0;
 let lastProfileOpenContainerScrolls = [];
 
+let __profileSuspendedModalEl = null;
+
 function openPlayerProfileModal(playerId) {
   const existingModalEl = document.getElementById('player-profile-modal') || document.getElementById('player-profile-modal-overlay');
   const isAlreadyOpen = existingModalEl && !existingModalEl.classList.contains('hidden');
   if (!isAlreadyOpen) {
+    // 他モーダルが開いている場合は単層化のため一時非表示にして復帰先を記憶
+    const openOtherModals = Array.from(document.querySelectorAll('.modal-overlay:not(.hidden), #gm-modal-overlay:not(.hidden)'))
+      .filter(el => el && el !== existingModalEl && el.id !== 'app-dialog-modal');
+    if (openOtherModals.length > 0) {
+      const topOther = openOtherModals[openOtherModals.length - 1];
+      topOther.classList.add('hidden');
+      __profileSuspendedModalEl = topOther;
+    } else {
+      __profileSuspendedModalEl = null;
+    }
     // プロフィールを開く直前のスクロール位置（画面全体＆主要ビュー）を保存
     lastProfileOpenScrollY = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
     lastProfileOpenContainerScrolls = [];
@@ -24682,24 +24696,67 @@ function openPlayerProfileModal(playerId) {
       });
     }
 
-    // ユース選手のトップ昇格・放出ボタンイベント
+    // プロフィール内インライン確認バー生成ヘルパー（ネストモーダル回避）
+    const openProfileInlineConfirm = (anchorBtn, message, { okText = '実行する', danger = false, onConfirm }) => {
+      const host = (anchorBtn && anchorBtn.parentElement) || bodyEl;
+      bodyEl.querySelectorAll('.profile-inline-confirm-bar').forEach(el => el.remove());
+      const bar = document.createElement('div');
+      bar.className = `inline-confirm-bar profile-inline-confirm-bar ${danger ? '' : 'is-accent'}`;
+      bar.setAttribute('role', 'region');
+      bar.innerHTML = `
+        <span class="inline-confirm-text">${escapeCommHtml(message)}</span>
+        <div class="inline-confirm-actions">
+          <button type="button" class="btn btn-secondary btn-sm" data-inline-confirm-cancel>キャンセル</button>
+          <button type="button" class="btn ${danger ? 'btn-danger' : 'btn-primary'} btn-sm" data-inline-confirm-ok>${escapeCommHtml(okText)}</button>
+        </div>
+      `;
+      host.insertAdjacentElement('afterend', bar);
+      bar.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      const cancelBtn = bar.querySelector('[data-inline-confirm-cancel]');
+      const okBtn = bar.querySelector('[data-inline-confirm-ok]');
+      if (cancelBtn) cancelBtn.addEventListener('click', () => bar.remove());
+      if (okBtn) {
+        okBtn.addEventListener('click', async () => {
+          bar.remove();
+          if (typeof onConfirm === 'function') await onConfirm();
+        });
+      }
+    };
+
+    // ユース選手のトップ昇格・放出ボタンイベント（インライン確認）
     const btnPromoteModal = bodyEl.querySelector(`.btn-modal-promote-youth[data-youth-id="${p.id}"]`);
     if (btnPromoteModal) {
-      btnPromoteModal.addEventListener('click', async () => {
-        const ok = await showAppConfirm(`${p.name}選手とプロ契約を締結し、トップチームへ昇格させますか？\n（初回契約金: ${getCurrencySymbol()}40k / 週給: ${getCurrencySymbol()}${p.wage || 2.5}k / 契約年数: 3年）`, { okText: '昇格させる' });
-        if (!ok) return;
-        const success = promoteYouthPlayer(p.id);
-        if (success) {
-          closePlayerProfileModal();
-        }
+      btnPromoteModal.addEventListener('click', () => {
+        openProfileInlineConfirm(
+          btnPromoteModal,
+          `${p.name}をプロ契約（初回契約金 ${getCurrencySymbol()}40k / 週給 ${getCurrencySymbol()}${p.wage || 2.5}k / 3年）で昇格させますか？`,
+          {
+            okText: '昇格させる',
+            danger: false,
+            onConfirm: () => {
+              const success = promoteYouthPlayer(p.id);
+              if (success) closePlayerProfileModal();
+            }
+          }
+        );
       });
     }
     const btnReleaseModal = bodyEl.querySelector(`.btn-modal-release-youth[data-youth-id="${p.id}"]`);
     if (btnReleaseModal) {
-      btnReleaseModal.addEventListener('click', async () => {
-        if (await releaseYouthPlayer(p.id)) {
-          closePlayerProfileModal();
-        }
+      btnReleaseModal.addEventListener('click', () => {
+        openProfileInlineConfirm(
+          btnReleaseModal,
+          `${p.pos} ${p.name}（${p.age}歳）をユースから放出しますか？`,
+          {
+            okText: '放出する',
+            danger: true,
+            onConfirm: async () => {
+              if (await releaseYouthPlayer(p.id, { skipConfirm: true })) {
+                closePlayerProfileModal();
+              }
+            }
+          }
+        );
       });
     }
 
@@ -24726,19 +24783,23 @@ function openPlayerProfileModal(playerId) {
       });
     }
 
-    // プロフィール画面からのダイレクト移籍交渉・契約延長・候補トグル
+    // プロフィール画面からのダイレクト移籍交渉・契約延長・候補トグル（単層遷移）
     const btnDirectOffer = bodyEl.querySelector('[data-profile-direct-offer]');
     if (btnDirectOffer) {
       btnDirectOffer.addEventListener('click', (e) => {
         e.stopPropagation();
-        openTransferNegotiationModal(btnDirectOffer.dataset.profileDirectOffer);
+        const targetId = btnDirectOffer.dataset.profileDirectOffer;
+        closePlayerProfileModal({ clearSuspended: true });
+        openTransferNegotiationModal(targetId);
       });
     }
     const btnDirectRenewal = bodyEl.querySelector('[data-profile-direct-renewal]');
     if (btnDirectRenewal) {
       btnDirectRenewal.addEventListener('click', (e) => {
         e.stopPropagation();
-        openContractNegotiationModal(btnDirectRenewal.dataset.profileDirectRenewal);
+        const targetId = btnDirectRenewal.dataset.profileDirectRenewal;
+        closePlayerProfileModal({ clearSuspended: true });
+        openContractNegotiationModal(targetId);
       });
     }
     const btnProfileTransferList = bodyEl.querySelector('[data-profile-transfer-list]');
@@ -24768,11 +24829,14 @@ function openPlayerProfileModal(playerId) {
         e.stopPropagation();
         const pid = btnProfileSquadNum.dataset.profileSquadNumber;
         const playerObj = playerClub && Array.isArray(playerClub.players) ? playerClub.players.find(x => x && x.id === pid) : null;
-        if (typeof openSinglePlayerNumberModal === 'function') {
-          openSinglePlayerNumberModal(pid, {
+        if (typeof renderSinglePlayerNumberPickerInto === 'function') {
+          renderSinglePlayerNumberPickerInto(bodyEl, pid, {
             isNewArrival: Boolean(playerObj && playerObj._canInitialNumberPick),
+            inlineBackLabel: '‹ プロフィールへ戻る',
+            onBack: () => openPlayerProfileModal(pid),
             onChanged: () => openPlayerProfileModal(pid)
           });
+          bodyEl.scrollTop = 0;
         }
       });
     }
@@ -24842,7 +24906,7 @@ function openPlayerProfileModal(playerId) {
 /**
  * 選手詳細プロフィールモーダルを閉じる
  */
-function closePlayerProfileModal() {
+function closePlayerProfileModal(options = {}) {
   if (typeof closeProfileTraitPopover === 'function') closeProfileTraitPopover();
   const modalEl = document.getElementById('player-profile-modal') || document.getElementById('player-profile-modal-overlay');
   const cardEl = document.getElementById('player-profile-modal-card');
@@ -24855,8 +24919,17 @@ function closePlayerProfileModal() {
   if (cardEl) cardEl.scrollTop = 0;
   if (bodyScrollEl) bodyScrollEl.scrollTop = 0;
 
-  if (typeof setBodyModalLock === 'function') setBodyModalLock(false);
   gameState.profileModalPlayerId = null;
+
+  const suspendedModal = __profileSuspendedModalEl;
+  __profileSuspendedModalEl = null;
+  if (suspendedModal && (!options || !options.clearSuspended)) {
+    suspendedModal.classList.remove('hidden');
+    if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+    return;
+  }
+
+  if (typeof setBodyModalLock === 'function') setBodyModalLock(false);
 
   // 他モーダル（相談モーダル等）が背面で開いている場合は、背景スクロール復元を行わず元モーダルを維持
   const hasRemainingOpenModal = document.querySelectorAll('.modal-overlay:not(.hidden), #gm-modal-overlay:not(.hidden)').length > 0;
@@ -29010,6 +29083,12 @@ function initGame() {
       const signBtn = e.target.closest('.btn-sign-player');
       if (signBtn) {
         signMarketPlayer(signBtn.dataset.signId);
+        return;
+      }
+      if (e.target.closest('button, a, select, input, .club-link-trigger, .market-load-more-row')) return;
+      const row = e.target.closest('tr[data-player-id]');
+      if (row && row.dataset.playerId) {
+        openPlayerProfileModal(row.dataset.playerId);
       }
     });
   }
@@ -29072,6 +29151,11 @@ function initGame() {
         e.stopPropagation();
         toggleShortlist(removeBtn.dataset.shortlistRemove);
         return;
+      }
+      if (e.target.closest('button, a, select, input, .club-link-trigger')) return;
+      const row = e.target.closest('tr[data-player-id]');
+      if (row && row.dataset.playerId) {
+        openPlayerProfileModal(row.dataset.playerId);
       }
     });
   }
@@ -29180,6 +29264,13 @@ function initGame() {
       const offerId = cancelBtn.getAttribute('data-outgoing-cancel') || cancelBtn.dataset.outgoingCancel;
       cancelOutgoingOffer(offerId);
       return;
+    }
+
+    // 行全体クリックで選手プロフィール表示（ボタン・クラブリンク以外）
+    if (e.target.closest('button, a, select, input, .club-link-trigger')) return;
+    const offerCard = e.target.closest('.incoming-offer-card-item[data-offer-player-id]');
+    if (offerCard && offerCard.dataset.offerPlayerId) {
+      openPlayerProfileModal(offerCard.dataset.offerPlayerId);
     }
   }
 
@@ -32405,9 +32496,7 @@ function renderSeasonSchedule() {
       `;
     } else {
       statusColHtml = `
-        <div class="fixture-right-col">
-          <span class="fixture-unplayed-badge mono">未消化</span>
-        </div>
+        <div class="fixture-right-col"></div>
       `;
     }
 
@@ -34195,17 +34284,14 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
         <div class="sponsor-payout-cell">
           <span class="sponsor-payout-label">契約時即金</span>
           <span class="sponsor-payout-val ${sumSigningNow > 0 ? 'accent-gold' : 'text-muted'}">${sumSigningNow > 0 ? `+${formatMoney(sumSigningNow)}` : `${getCurrencySymbol()}0`}</span>
-          <span class="sponsor-payout-timing">確定時に即時入金</span>
         </div>
         <div class="sponsor-payout-cell">
           <span class="sponsor-payout-label">基本年額</span>
           <span class="sponsor-payout-val accent-green">${formatMoney(sumAnnualTotal)}/年</span>
-          <span class="sponsor-payout-timing">毎季終了時に入金</span>
         </div>
         <div class="sponsor-payout-cell">
           <span class="sponsor-payout-label">最大ボーナス</span>
           <span class="sponsor-payout-val">+${formatMoney(sumMaxBonusTotal)}</span>
-          <span class="sponsor-payout-timing">条件達成時に季末加算</span>
         </div>
       </div>
     `;
@@ -34226,7 +34312,7 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
           <div class="sponsor-option-main">
             <div class="sponsor-option-top">
               <span class="sponsor-option-name">${escapeCommHtml(sp.name)}</span>
-              <span class="sponsor-option-sector">${escapeCommHtml(sp.sector || 'パートナー')}　契約中</span>
+              <span class="sponsor-option-sector">${escapeCommHtml(sp.sector || 'パートナー')}</span>
             </div>
             <div class="sponsor-option-meta mono">
               <span>${escapeCommHtml(getB1Label(sp))}: <strong>+${formatMoney(sp.clBonus || 0)}</strong></span>
@@ -35560,7 +35646,7 @@ function openBoardCrisisModal() {
 
   body.innerHTML = `
     <div class="event-modal-hero-visual">
-      <img src="assets/images/ui/event_boardroom.webp" alt="クラブ役員会議室" loading="lazy">
+      <img src="assets/images/ui/event_boardroom.webp" alt="クラブ役員会議室" width="640" height="360" loading="lazy" decoding="async">
     </div>
     <p style="margin-bottom: 14px; line-height: 1.6;">
       理事会からの信頼度が限界値を下回り（<strong>${playerClub ? playerClub.boardConfidence : 0}%</strong>）、${playerClub ? playerClub.name : '現クラブ'} のGM解任が決定しました。<br />
@@ -44828,7 +44914,7 @@ function renderCommercialSummaryCard() {
         return `
           <div class="comm-ov-merch-item">
             <div class="comm-ov-merch-thumb">
-              <img src="${imgUrl}" alt="${mName}" loading="lazy">
+              <img src="${imgUrl}" alt="${mName}" width="30" height="30" loading="lazy" decoding="async">
             </div>
             <div class="comm-ov-merch-meta">
               <span class="comm-ov-merch-name">${mName}</span>
@@ -45090,7 +45176,7 @@ function renderCommercialManagementPanel() {
       return `
         <div class="commercial-flat-row commercial-merch-row ${m.enabled ? 'is-merch-on is-selected' : 'is-merch-off'}" data-merch-row-id="${m.id}">
           <div class="commercial-merch-thumb">
-            <img src="${typeof getMerchItemImageUrl === 'function' ? getMerchItemImageUrl(m.id) : `assets/images/merch/${m.id}.webp`}" alt="${escapeCommHtml(m.name)}" loading="lazy">
+            <img src="${typeof getMerchItemImageUrl === 'function' ? getMerchItemImageUrl(m.id) : `assets/images/merch/${m.id}.webp`}" alt="${escapeCommHtml(m.name)}" width="54" height="54" loading="lazy" decoding="async">
           </div>
           <div class="commercial-merch-left">
             <div class="commercial-merch-title-line">
@@ -45106,9 +45192,8 @@ function renderCommercialManagementPanel() {
             </div>
           </div>
           <div class="commercial-merch-right">
-            <button type="button" class="commercial-switch-btn ${m.enabled ? 'is-on' : ''}" data-commercial-action="merch-toggle" data-merch-id="${m.id}" role="switch" aria-checked="${m.enabled ? 'true' : 'false'}" ${disabledAttr}>
+            <button type="button" class="commercial-switch-btn ${m.enabled ? 'is-on' : ''}" data-commercial-action="merch-toggle" data-merch-id="${m.id}" role="switch" aria-checked="${m.enabled ? 'true' : 'false'}" aria-label="${escapeCommHtml(m.name)}の販売切替" ${disabledAttr}>
               <span class="commercial-switch-track"><span class="commercial-switch-thumb"></span></span>
-              <span class="commercial-switch-text">${m.enabled ? '販売中' : '停止中'}</span>
             </button>
           </div>
         </div>
@@ -51514,9 +51599,6 @@ function buildPlayerRetirementOrListingLabelHtml(player, options) {
   if (player.retirementStatus === 'accepted') {
     return '<span class="roster-status-inline is-retire-accepted">今季限り引退</span>';
   }
-  if (player.retirementStatus === 'persuaded') {
-    return '<span class="roster-status-inline is-retire-persuaded">現役続行</span>';
-  }
   if (player.retirementStatus === 'transfer_pushed') {
     return '<span class="roster-status-inline is-retire-sell">売却方針</span>';
   }
@@ -52207,10 +52289,11 @@ function openSquadNumberManagerModal() {
       });
     }
 
-    body.querySelectorAll('[data-squad-profile-id]').forEach(btn => {
-      btn.addEventListener('click', (e) => {
+    body.querySelectorAll('.squad-num-row[data-squad-row-id]').forEach(rowEl => {
+      rowEl.addEventListener('click', (e) => {
+        if (e.target.closest('select, option')) return;
         e.stopPropagation();
-        const pid = btn.dataset.squadProfileId;
+        const pid = rowEl.dataset.squadRowId;
         if (pid && typeof openPlayerProfileModal === 'function') {
           openPlayerProfileModal(pid);
         }
@@ -52218,6 +52301,7 @@ function openSquadNumberManagerModal() {
     });
 
     body.querySelectorAll('.squad-num-select').forEach(sel => {
+      sel.addEventListener('click', (e) => e.stopPropagation());
       sel.addEventListener('change', (e) => {
         const pid = e.target.dataset.squadPlayerId;
         const val = parseInt(e.target.value, 10);
@@ -52235,42 +52319,12 @@ function openSquadNumberManagerModal() {
   if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
 }
 
-function openSinglePlayerNumberModal(playerId, options = {}) {
+function renderSinglePlayerNumberPickerInto(body, playerId, options = {}) {
   const club = getPlayerClub();
-  if (!club) return;
+  if (!club || !body) return false;
   const p = (club.players || []).find(x => x && x.id === playerId && !x.isRetired);
-  if (!p) return;
+  if (!p) return false;
 
-  let overlay = document.getElementById('single-squad-num-modal-overlay');
-  if (!overlay) {
-    overlay = document.createElement('div');
-    overlay.id = 'single-squad-num-modal-overlay';
-    overlay.className = 'modal-overlay hidden';
-    overlay.innerHTML = `
-      <div class="modal-card single-squad-num-card" role="dialog" aria-modal="true" aria-labelledby="single-squad-num-title">
-        <div class="modal-header">
-          <h3 class="modal-title" id="single-squad-num-title">背番号設定</h3>
-          <button type="button" class="btn-modal-close mono" id="btn-close-single-num-modal" aria-label="閉じる" title="閉じる (Esc)">✕</button>
-        </div>
-        <div id="single-squad-num-body" class="single-squad-num-body"></div>
-      </div>
-    `;
-    document.body.appendChild(overlay);
-    const closeFn = () => {
-      overlay.classList.add('hidden');
-      if (typeof flushNextGmModalOrUnlock === 'function') {
-        flushNextGmModalOrUnlock();
-      } else if (typeof setBodyModalLock === 'function') {
-        setBodyModalLock(false);
-      }
-    };
-    overlay.querySelector('#btn-close-single-num-modal').addEventListener('click', closeFn);
-    overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) closeFn();
-    });
-  }
-
-  const body = overlay.querySelector('#single-squad-num-body');
   const retiredMap = getSquadNumberRetiredMap(club);
   const editStatus = canEditSquadNumbers(club, { isNewArrival: Boolean(options.isNewArrival) });
   const active = (club.players || []).filter(x => x && !x.isRetired && !(x.loanStatus && x.loanStatus.isLoanOut));
@@ -52305,35 +52359,50 @@ function openSinglePlayerNumberModal(playerId, options = {}) {
     ? buildClubUniformSvg(club, p, { overrideNumber: selectedNum || '-', width: 82, height: 90, extraClass: 'single-num-kit-svg' })
     : '';
 
+  const inlineHeaderHtml = options.inlineBackLabel
+    ? `<div class="profile-inline-num-head">
+        <button type="button" class="profile-inline-num-back" data-inline-num-back>${escapeCommHtml(options.inlineBackLabel)}</button>
+        <span class="mono text-muted" style="font-size:11.5px;">背番号変更</span>
+      </div>`
+    : '';
+
   body.innerHTML = `
-    <div class="single-num-hero">
-      <div class="single-num-kit-stage" id="single-num-kit-stage">${singleKitHtml}</div>
-      <div class="single-num-hero-info">
-        <div class="single-num-summary">
-          <span class="pos-inline pos-${p.pos} mono">${p.pos}</span>
-          <span class="single-num-player-label">${escapeCommHtml(p.name)}</span>
-        </div>
-        <div class="single-num-meta-row mono">
-          <span class="single-num-meta">現在 #${currentNum || '-'}</span>
-          <span class="single-num-meta">変更先 <strong class="accent-gold" id="single-num-preview-badge">#${selectedNum || '-'}</strong></span>
-          <span class="single-num-meta">希望 #${prefNum || '-'}</span>
-        </div>
-        <div class="single-num-legend">
-          <span class="single-num-leg-item is-current-leg">選択中</span>
-          <span class="single-num-leg-item is-pref-leg">希望枠</span>
-          <span class="single-num-leg-item is-taken-leg">${editStatus.isNewArrivalOnly ? '使用中(不可)' : '使用中(交換)'}</span>
-          <span class="single-num-leg-item is-retired-leg">永久欠番</span>
+    <div class="${options.inlineBackLabel ? 'profile-inline-num-panel' : ''}">
+      ${inlineHeaderHtml}
+      <div class="single-num-hero">
+        <div class="single-num-kit-stage" id="single-num-kit-stage">${singleKitHtml}</div>
+        <div class="single-num-hero-info">
+          <div class="single-num-summary">
+            <span class="pos-inline pos-${p.pos} mono">${p.pos}</span>
+            <span class="single-num-player-label">${escapeCommHtml(p.name)}</span>
+          </div>
+          <div class="single-num-meta-row mono">
+            <span class="single-num-meta">現在 #${currentNum || '-'}</span>
+            <span class="single-num-meta">変更先 <strong class="accent-gold" id="single-num-preview-badge">#${selectedNum || '-'}</strong></span>
+            <span class="single-num-meta">希望 #${prefNum || '-'}</span>
+          </div>
+          <div class="single-num-legend">
+            <span class="single-num-leg-item is-current-leg">選択中</span>
+            <span class="single-num-leg-item is-pref-leg">希望枠</span>
+            <span class="single-num-leg-item is-taken-leg">${editStatus.isNewArrivalOnly ? '使用中(不可)' : '使用中(交換)'}</span>
+            <span class="single-num-leg-item is-retired-leg">永久欠番</span>
+          </div>
         </div>
       </div>
-    </div>
-    <div class="single-num-grid-scroll">
-      <div class="single-num-grid">${gridHtml}</div>
-    </div>
-    <div class="single-num-footer">
-      <span class="single-num-footer-status mono" id="single-num-footer-status">${editStatus.ok ? '番号を選択' : '変更不可期間'}</span>
-      <button type="button" class="btn btn-primary" id="btn-confirm-single-num" disabled>変更を確定</button>
+      <div class="single-num-grid-scroll">
+        <div class="single-num-grid">${gridHtml}</div>
+      </div>
+      <div class="single-num-footer">
+        <span class="single-num-footer-status mono" id="single-num-footer-status">${editStatus.ok ? '番号を選択' : '変更不可期間'}</span>
+        <button type="button" class="btn btn-primary" id="btn-confirm-single-num" disabled>変更を確定</button>
+      </div>
     </div>
   `;
+
+  const backBtn = body.querySelector('[data-inline-num-back]');
+  if (backBtn && typeof options.onBack === 'function') {
+    backBtn.addEventListener('click', () => options.onBack());
+  }
 
   const kitStageEl = body.querySelector('#single-num-kit-stage');
   const previewBadgeEl = body.querySelector('#single-num-preview-badge');
@@ -52398,12 +52467,7 @@ function openSinglePlayerNumberModal(playerId, options = {}) {
         if (typeof showToast === 'function') showToast(res.reason, 'warning');
         return;
       }
-      overlay.classList.add('hidden');
-      if (typeof flushNextGmModalOrUnlock === 'function') {
-        flushNextGmModalOrUnlock();
-      } else if (typeof setBodyModalLock === 'function') {
-        setBodyModalLock(false);
-      }
+      if (typeof options.onCloseModal === 'function') options.onCloseModal();
       if (typeof options.onChanged === 'function') options.onChanged(res);
     });
   }
@@ -52412,6 +52476,56 @@ function openSinglePlayerNumberModal(playerId, options = {}) {
   if (gridEl) {
     gridEl.addEventListener('pointerleave', () => syncSelectionUi(selectedNum, false));
   }
+  return true;
+}
+
+function openSinglePlayerNumberModal(playerId, options = {}) {
+  const club = getPlayerClub();
+  if (!club) return;
+  const p = (club.players || []).find(x => x && x.id === playerId && !x.isRetired);
+  if (!p) return;
+
+  let overlay = document.getElementById('single-squad-num-modal-overlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'single-squad-num-modal-overlay';
+    overlay.className = 'modal-overlay hidden';
+    overlay.innerHTML = `
+      <div class="modal-card single-squad-num-card" role="dialog" aria-modal="true" aria-labelledby="single-squad-num-title">
+        <div class="modal-header">
+          <h3 class="modal-title" id="single-squad-num-title">背番号設定</h3>
+          <button type="button" class="btn-modal-close mono" id="btn-close-single-num-modal" aria-label="閉じる" title="閉じる (Esc)">✕</button>
+        </div>
+        <div id="single-squad-num-body" class="single-squad-num-body"></div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    const closeFn = () => {
+      overlay.classList.add('hidden');
+      if (typeof flushNextGmModalOrUnlock === 'function') {
+        flushNextGmModalOrUnlock();
+      } else if (typeof setBodyModalLock === 'function') {
+        setBodyModalLock(false);
+      }
+    };
+    overlay.querySelector('#btn-close-single-num-modal').addEventListener('click', closeFn);
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) closeFn();
+    });
+  }
+
+  const body = overlay.querySelector('#single-squad-num-body');
+  renderSinglePlayerNumberPickerInto(body, playerId, {
+    ...options,
+    onCloseModal: () => {
+      overlay.classList.add('hidden');
+      if (typeof flushNextGmModalOrUnlock === 'function') {
+        flushNextGmModalOrUnlock();
+      } else if (typeof setBodyModalLock === 'function') {
+        setBodyModalLock(false);
+      }
+    }
+  });
 
   if (!overlay.parentNode) document.body.appendChild(overlay);
   overlay.classList.remove('hidden');

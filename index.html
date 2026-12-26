@@ -358,7 +358,6 @@
         <button type="button" class="gm-desk-header office-collapsible-header" id="btn-toggle-gm-tasks" aria-expanded="true" aria-controls="gm-tasks-list">
           <div class="acc-top-row">
             <div class="acc-title-group">
-              <span class="acc-accent-bar is-desk" aria-hidden="true"></span>
               <span class="gm-desk-title">優先事項</span>
             </div>
             <div class="acc-meta-group">
@@ -379,7 +378,6 @@
         <button type="button" class="club-feed-head office-collapsible-header" id="btn-toggle-club-feed" aria-expanded="true" aria-controls="office-comm-collapsible-body">
           <div class="acc-top-row">
             <div class="acc-title-group">
-              <span class="acc-accent-bar is-feed" aria-hidden="true"></span>
               <span class="club-feed-title">クラブ通信</span>
             </div>
             <div class="acc-meta-group">
@@ -1758,34 +1756,32 @@
         </div>
 
         <div class="settings-section-head">ガイド・メニュー</div>
-        <div class="settings-row">
-          <div class="settings-label-col">
+        <button type="button" class="settings-row settings-row-action" id="btn-open-glossary-modal">
+          <span class="settings-label-col">
             <span class="settings-label">クラブ経営ガイド</span>
-            <span class="settings-desc">編成・戦術・移籍・経営の用語と現在値</span>
-          </div>
-          <div class="settings-control-col">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-open-glossary-modal">開く</button>
-          </div>
-        </div>
-        <div class="settings-row">
-          <div class="settings-label-col">
+          </span>
+          <span class="settings-control-col">
+            <span class="settings-row-chevron" aria-hidden="true">›</span>
+          </span>
+        </button>
+        <button type="button" class="settings-row settings-row-action" id="btn-open-app-info-modal">
+          <span class="settings-label-col">
             <span class="settings-label">アプリ情報・プライバシー</span>
-            <span class="settings-desc">バージョン v1.0.0・オフライン完結・データ取扱い</span>
-          </div>
-          <div class="settings-control-col">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-open-app-info-modal">開く</button>
-          </div>
-        </div>
-        <div class="settings-row settings-title-return-row">
-          <div class="settings-label-col">
+            <span class="settings-desc mono">v1.0.0</span>
+          </span>
+          <span class="settings-control-col">
+            <span class="settings-row-chevron" aria-hidden="true">›</span>
+          </span>
+        </button>
+        <button type="button" class="settings-row settings-row-action settings-title-return-row" id="btn-settings-return-title">
+          <span class="settings-label-col">
             <span class="settings-label">タイトル画面</span>
-            <span class="settings-desc">自動保存して戻る</span>
-          </div>
-          <div class="settings-control-col">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-settings-return-title">戻る</button>
-            <button type="button" class="hidden" id="btn-return-title" aria-hidden="true" tabindex="-1"></button>
-          </div>
-        </div>
+          </span>
+          <span class="settings-control-col">
+            <span class="settings-row-chevron" aria-hidden="true">›</span>
+          </span>
+        </button>
+        <button type="button" class="hidden" id="btn-return-title" aria-hidden="true" tabindex="-1"></button>
 
         <div class="settings-section-head">データ</div>
         <div class="settings-row">
@@ -1800,25 +1796,23 @@
             </label>
           </div>
         </div>
-        <div class="settings-row">
-          <div class="settings-label-col">
+        <button type="button" class="settings-row settings-row-action" id="btn-export-save-data">
+          <span class="settings-label-col">
             <span class="settings-label">データ書き出し</span>
-            <span class="settings-desc">全スロットと記録をJSON保存</span>
-          </div>
-          <div class="settings-control-col">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-export-save-data">書き出し</button>
-          </div>
-        </div>
-        <div class="settings-row">
-          <div class="settings-label-col">
+          </span>
+          <span class="settings-control-col">
+            <span class="settings-row-chevron" aria-hidden="true">›</span>
+          </span>
+        </button>
+        <button type="button" class="settings-row settings-row-action" id="btn-import-save-data">
+          <span class="settings-label-col">
             <span class="settings-label">データ読み込み</span>
-            <span class="settings-desc">JSONバックアップから復元</span>
-          </div>
-          <div class="settings-control-col">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-import-save-data">読み込み</button>
-            <input type="file" id="input-import-save-file" accept=".json,application/json" hidden>
-          </div>
-        </div>
+          </span>
+          <span class="settings-control-col">
+            <span class="settings-row-chevron" aria-hidden="true">›</span>
+          </span>
+        </button>
+        <input type="file" id="input-import-save-file" accept=".json,application/json" hidden>
         <div class="settings-row settings-danger-zone">
           <div class="settings-label-col">
             <span class="settings-label">全データ初期化</span>
@@ -1826,6 +1820,13 @@
           </div>
           <div class="settings-control-col">
             <button type="button" class="btn btn-danger btn-sm" id="btn-reset-all-data">初期化</button>
+          </div>
+        </div>
+        <div class="inline-confirm-bar hidden" id="settings-reset-confirm-bar" role="region" aria-label="初期化の確認">
+          <span class="inline-confirm-text">全セーブデータと殿堂記録を完全に消去しますか？</span>
+          <div class="inline-confirm-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-reset-all-data">キャンセル</button>
+            <button type="button" class="btn btn-danger btn-sm" id="btn-confirm-reset-all-data">消去する</button>
           </div>
         </div>
       </div>

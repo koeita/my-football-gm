@@ -195,7 +195,6 @@
   background: transparent;
   border: none;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
-  border-left: 3px solid rgba(255, 255, 255, 0.14);
   border-radius: 0;
   padding: 10px 12px;
   animation: fadeInTacticDetail 0.18s ease-out;
@@ -214,8 +213,7 @@
 
 .tactics-guide-item.active-guide {
   display: block;
-  border-left-color: #2ecc71;
-  background: rgba(46, 204, 113, 0.04);
+  background: rgba(46, 204, 113, 0.06);
 }
 
 /* 戦術一覧：左右切替ナビゲーション */
@@ -876,13 +874,11 @@ body {
 .metric-box {
   display: flex;
   flex-direction: column;
-  border-left: 2px solid rgba(255, 255, 255, 0.12);
-  padding-left: 8px;
-  transition: border-color 0.15s ease;
+  padding-left: 0;
 }
 
 .metric-box:hover {
-  border-left-color: var(--accent-green);
+  background: transparent;
 }
 
 .metric-label {
@@ -1582,8 +1578,7 @@ body {
   font-weight: 700;
   letter-spacing: 0.02em;
   color: #f59e0b;
-  border-left: 2px solid #f59e0b;
-  padding-left: 4px;
+  padding-left: 0;
   line-height: 1.1;
   white-space: nowrap;
 }
@@ -1758,8 +1753,7 @@ tr.row-injured .roster-avatar-wrap .player-avatar {
 }
 
 tbody tr.row-injured {
-  background-color: transparent;
-  box-shadow: inset 3px 0 0 #ef4444;
+  background-color: rgba(239, 68, 68, 0.05);
 }
 
 tbody tr.row-injured:hover {
@@ -2050,7 +2044,7 @@ tbody tr.row-injured:hover {
 }
 
 .match-card.player-match {
-  border-left: 3px solid var(--accent-green);
+  background-color: rgba(46, 204, 113, 0.06);
 }
 
 .match-team {
@@ -2713,7 +2707,7 @@ tbody tr.row-injured:hover {
 }
 
 .detail-metric-card.highlight {
-  border-left: 3px solid var(--accent-green);
+  background-color: rgba(46, 204, 113, 0.06);
 }
 
 .detail-metric-label {
@@ -4085,7 +4079,6 @@ tbody tr.row-injured:hover {
 .profile-trait-detail {
   margin-top: 6px;
   padding: 6px 10px;
-  border-left: 2px solid var(--accent-green);
   background: rgba(255, 255, 255, 0.04);
   font-size: 11.5px;
   line-height: 1.45;
@@ -4568,7 +4561,6 @@ tbody tr.row-injured:hover {
 .gm-tasks-panel {
   background-color: var(--bg-panel);
   border: 1px solid var(--border-color);
-  border-left: 3px solid var(--accent-green);
   border-radius: 6px;
   padding: 6px 12px;
   margin-bottom: 8px;
@@ -4649,7 +4641,6 @@ tbody tr.row-injured:hover {
   gap: 12px;
   background-color: var(--bg-main);
   border: 1px solid var(--border-color);
-  border-left: 3px solid var(--danger-red);
   padding: 5px 10px;
   border-radius: 4px;
   font-size: 12px;
@@ -5939,7 +5930,7 @@ body.modal-open .tab-view {
    カレンダー日程進行システム（Calendar Engine UI）
    ========================================== */
 .calendar-date-box {
-  border-left-color: var(--accent-green);
+  border-left: none;
 }
 
 .btn-kickoff-pulse {
@@ -9995,16 +9986,6 @@ body.main-menu-active {
   overflow: hidden;
 }
 
-.menu-dashboard-btn.menu-btn-primary:not(:disabled)::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 3px;
-  background-color: #2ecc71;
-}
-
 .menu-dashboard-btn.menu-btn-primary:not(:disabled)::after {
   content: '>';
   position: absolute;
@@ -11504,7 +11485,6 @@ body.main-menu-active {
   gap: 14px;
   padding: 10px 14px;
   background: #1a1d20;
-  border-left: 5px solid var(--goal-accent);
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   box-sizing: border-box;
   min-width: 0;
@@ -12463,8 +12443,6 @@ body.main-menu-active {
   background: linear-gradient(90deg, var(--home-kit-bg, rgba(46, 204, 113, 0.1)) 0%, #14171a 38%, #14171a 62%, var(--away-kit-bg, rgba(59, 130, 246, 0.1)) 100%);
   border-top: 1px solid #282e35;
   border-bottom: 1px solid #282e35;
-  border-left: 3px solid var(--home-kit-border, #2ecc71);
-  border-right: 3px solid var(--away-kit-border, #3b82f6);
 }
 
 .summary-highlights-card {
@@ -13079,7 +13057,7 @@ body.main-menu-active {
   white-space: nowrap;
 }
 .precheck-player-row.is-warn {
-  border-left: 2px solid #f1c40f;
+  background: rgba(243, 156, 18, 0.06);
 }
 
 .precheck-pos-badge {
@@ -15050,7 +15028,7 @@ button.hidden,
 }
 
 .incoming-offer-card-item.is-mega {
-  border-left: 4px solid #f1c40f;
+  background: rgba(243, 156, 18, 0.06);
 }
 
 .offer-card-header {
@@ -15177,8 +15155,7 @@ button.hidden,
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  padding: 5px 0 4px 8px;
-  border-left: 3px solid var(--accent-gold);
+  padding: 5px 0 4px 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   font-size: 11px;
   color: var(--text-muted);
@@ -17190,7 +17167,6 @@ button.hidden,
   padding: 12px 16px;
   background: #1f252b;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: inset 3px 0 0 #2ecc71;
 }
 
 .cup-champion-label {
@@ -17283,7 +17259,6 @@ button.hidden,
   background: #20242a;
   border: none;
   border-radius: 0;
-  box-shadow: inset 3px 0 0 rgba(255, 255, 255, 0.14);
   overflow: hidden;
   min-width: 0;
 }
@@ -17354,7 +17329,6 @@ button.hidden,
 
 .bracket-match-card.is-player-match {
   background: #1e2a24;
-  box-shadow: inset 3px 0 0 #2ecc71;
 }
 
 .bracket-team-row.is-player-team {
@@ -17500,7 +17474,6 @@ button.hidden,
 .euro-tree-node.is-player-team {
   background: rgba(46, 204, 113, 0.16);
   border-color: rgba(46, 204, 113, 0.45);
-  box-shadow: inset 3px 0 0 #2ecc71;
   color: #2ecc71;
 }
 
@@ -17530,7 +17503,6 @@ button.hidden,
 .euro-tree-champion.is-player-champion {
   background: rgba(46, 204, 113, 0.14);
   border-color: rgba(46, 204, 113, 0.5);
-  box-shadow: inset 3px 0 0 #2ecc71;
 }
 
 .euro-tree-champion.is-empty {
@@ -17598,7 +17570,6 @@ button.hidden,
 
 .euro-tree-final-card.is-player-match {
   border-color: rgba(46, 204, 113, 0.55);
-  box-shadow: inset 3px 0 0 #2ecc71;
 }
 
 .euro-tree-final-head {
@@ -17899,7 +17870,6 @@ button.hidden,
 .euro-match-tile.my-match {
   border-color: rgba(46, 204, 113, 0.55);
   background: rgba(46, 204, 113, 0.12);
-  box-shadow: inset 3px 0 0 #2ecc71;
 }
 
 .euro-tile-team {
@@ -21362,13 +21332,12 @@ body {
   background: transparent !important;
   border: none !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-  border-left: 3px solid transparent !important;
   border-radius: 0 !important;
   box-shadow: none !important;
   padding: 12px 10px !important;
   margin: 0 !important;
   transform: none !important;
-  transition: background-color 0.15s ease, border-left-color 0.15s ease !important;
+  transition: background-color 0.15s ease !important;
 }
 
 .staff-candidate-card:last-child,
@@ -21399,19 +21368,16 @@ body {
 
 .staff-candidate-card,
 .initial-coach-choice {
-  border-left: 3px solid transparent !important;
   box-sizing: border-box !important;
 }
 .staff-candidate-card.selected,
 .initial-coach-choice.selected {
-  background: rgba(46, 204, 113, 0.08) !important;
-  border-left: 3px solid var(--accent-green, #2ecc71) !important;
+  background: rgba(46, 204, 113, 0.10) !important;
   box-shadow: none !important;
 }
 
 .coach-slot-card.vacant {
   background: rgba(255, 255, 255, 0.015) !important;
-  border-left: 3px dashed rgba(255, 255, 255, 0.18) !important;
 }
 
 /* 指導陣・オファー・レポートのグリッドを区切り線リストに整理 */
@@ -21840,9 +21806,8 @@ body {
   gap: 10px;
   padding: 11px 10px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  border-left: 3px solid transparent;
   cursor: pointer;
-  transition: background-color 0.14s ease, border-left-color 0.14s ease;
+  transition: background-color 0.14s ease;
 }
 
 .sponsor-option-row:hover {
@@ -21850,8 +21815,7 @@ body {
 }
 
 .sponsor-option-row.is-selected {
-  background: rgba(46, 204, 113, 0.09);
-  border-left-color: #2ecc71;
+  background: rgba(46, 204, 113, 0.10);
 }
 
 .sponsor-option-row.is-locked {
@@ -22124,11 +22088,9 @@ body {
   gap: 10px;
   padding: 10px 8px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  border-left: 3px solid transparent;
 }
 .fotmob-yearly-row.is-current {
-  background: rgba(46, 204, 113, 0.06);
-  border-left-color: #2ecc71;
+  background: rgba(46, 204, 113, 0.08);
 }
 .fotmob-yearly-left {
   display: flex;
@@ -22230,11 +22192,9 @@ body {
     gap: 8px;
     padding: 9px 4px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    border-left: 3px solid transparent;
   }
   .fotmob-yearly-row.is-current {
-    background: rgba(46, 204, 113, 0.06);
-    border-left-color: #2ecc71;
+    background: rgba(46, 204, 113, 0.08);
     padding-left: 6px;
   }
   .fotmob-yearly-left {
@@ -22464,9 +22424,9 @@ body {
 .ui-kv-list { display: flex; flex-direction: column; width: 100%; }
 .ui-kv-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 14px; align-items: start; padding: 11px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
 .ui-kv-row:last-child { border-bottom: none; }
-.ui-kv-label { font-size: 11.5px; font-weight: 800; color: #f1f5f9; border-left: 3px solid var(--accent-green, #2ecc71); padding-left: 8px; line-height: 1.35; white-space: nowrap; margin-top: 2px; }
-.ui-kv-label.accent-gold-bar { border-left-color: #f59e0b; color: #ffffff; }
-.ui-kv-label.accent-cyan-bar { border-left-color: #38bdf8; color: #ffffff; }
+.ui-kv-label { font-size: 11.5px; font-weight: 700; color: var(--text-muted, #8b949e); padding-left: 0; line-height: 1.35; white-space: nowrap; margin-top: 2px; }
+.ui-kv-label.accent-gold-bar { color: var(--accent-gold, #f39c12); }
+.ui-kv-label.accent-cyan-bar { color: #38bdf8; }
 .ui-kv-content { min-width: 0; width: 100%; }
 
 .ui-attr-bars-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; width: 100%; }
@@ -23491,8 +23451,7 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 }
 
 .secretary-select-row.selected {
-  background-color: rgba(46, 204, 113, 0.08);
-  box-shadow: inset 3px 0 0 #2ecc71;
+  background-color: rgba(46, 204, 113, 0.10);
   padding-left: 10px;
 }
 
@@ -24682,11 +24641,11 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 }
 
 .gm-conflict-stance.is-mgr {
-  border-left: 3px solid #38bdf8;
+  background: rgba(56, 189, 248, 0.06);
 }
 
 .gm-conflict-stance.is-coach {
-  border-left: 3px solid #f59e0b;
+  background: rgba(245, 158, 11, 0.06);
 }
 
 .gm-conflict-stance-head {
@@ -25783,9 +25742,7 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
    メッセージ・ニュース 一覧視認性向上 ＆ 上部スライドダウン詳細シート
    ========================================================================== */
 .inbox-row.is-unread {
-  border-left: 2px solid #2ecc71;
-  padding-left: 8px;
-  background-color: rgba(46, 204, 113, 0.04);
+  background-color: rgba(46, 204, 113, 0.06);
 }
 
 .inbox-row-stack {
@@ -25821,8 +25778,7 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 }
 
 .news-row.is-highlight {
-  border-left: 2px solid #2ecc71;
-  padding-left: 8px;
+  background-color: rgba(46, 204, 113, 0.05);
 }
 
 .comm-sheet-overlay {
@@ -26231,9 +26187,7 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 
 .awards-title-row.is-player-club,
 .monthly-award-row.is-player-club {
-  border-left: 2px solid #2ecc71;
-  padding-left: 8px;
-  background-color: rgba(46, 204, 113, 0.05);
+  background-color: rgba(46, 204, 113, 0.07);
 }
 
 .awards-award-name {
@@ -26423,8 +26377,7 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 
 /* 選手プロフィール：年別成績の上部・年度別受賞歴ショーケース */
 .profile-awards-showcase {
-  background: linear-gradient(90deg, rgba(245, 158, 11, 0.11) 0%, rgba(36, 40, 44, 0.55) 100%);
-  border-left: 3px solid #f59e0b;
+  background: rgba(245, 158, 11, 0.07);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   padding: 10px 12px;
   margin-bottom: 10px;
@@ -26593,14 +26546,12 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  background: linear-gradient(90deg, rgba(245, 158, 11, 0.12) 0%, rgba(26, 29, 32, 0.65) 100%);
-  border-left: 3px solid #f59e0b;
+  background: rgba(245, 158, 11, 0.07);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .monthly-mvp-hero.is-player-club {
-  border-left-color: #2ecc71;
-  background: linear-gradient(90deg, rgba(46, 204, 113, 0.14) 0%, rgba(26, 29, 32, 0.65) 100%);
+  background: rgba(46, 204, 113, 0.09);
 }
 
 .monthly-mvp-avatar-frame {
@@ -28135,13 +28086,12 @@ button.hof-record-name {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 6px 10px 10px;
-  border-left: 3px solid transparent;
-  transition: opacity 0.15s ease, border-color 0.15s ease;
+  padding: 10px 6px;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
 }
 
 .commercial-merch-row.is-merch-on {
-  border-left-color: #2ecc71;
+  opacity: 1;
 }
 
 .commercial-merch-left {
@@ -29595,7 +29545,6 @@ button.hof-record-name {
   padding: 11px 10px;
   background: transparent;
   border: none;
-  border-left: 3px solid transparent;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   text-align: left;
   cursor: pointer;
@@ -29604,12 +29553,10 @@ button.hof-record-name {
 
 .press-conf-choice-btn:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.04);
-  border-left-color: rgba(46, 204, 113, 0.45);
 }
 
 .press-conf-choice-btn.is-selected {
-  background: rgba(46, 204, 113, 0.08);
-  border-left-color: var(--accent-green);
+  background: rgba(46, 204, 113, 0.10);
 }
 
 .press-conf-choice-btn.is-dimmed {
@@ -30025,8 +29972,7 @@ button.hof-record-name {
 }
 
 .sns-post-row.is-highlight {
-  border-left: 2px solid #2ecc71;
-  padding-left: 8px;
+  background-color: rgba(46, 204, 113, 0.05);
 }
 
 .sns-avatar-circle {
@@ -32096,7 +32042,6 @@ button.hof-record-name {
   gap: 10px;
   padding: 8px 10px;
   background: #24282c;
-  border-left: 3px solid var(--accent-green);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -32172,13 +32117,11 @@ button.hof-record-name {
   display: flex;
   flex-direction: column;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  border-left: 3px solid transparent;
-  transition: background 0.12s ease, border-color 0.12s ease;
+  transition: background 0.12s ease;
 }
 
 .glossary-index-row.is-open {
-  border-left-color: var(--accent-green);
-  background: rgba(46, 204, 113, 0.04);
+  background: rgba(46, 204, 113, 0.06);
 }
 
 .glossary-index-row:last-child {
@@ -34403,7 +34346,6 @@ button.hof-record-name {
   background: transparent;
   border: none;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  border-left: 3px solid transparent;
   color: var(--text-main);
   text-align: left;
   cursor: pointer;
@@ -34416,8 +34358,7 @@ button.hof-record-name {
 }
 
 .gm-prop-picker-row.is-selected {
-  background: rgba(46, 204, 113, 0.09);
-  border-left-color: var(--accent-green);
+  background: rgba(46, 204, 113, 0.10);
 }
 
 .gm-prop-picker-row.is-unfit {
@@ -34587,7 +34528,6 @@ button.hof-record-name {
   color: var(--text-muted);
   border: none;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-  border-left: 3px solid transparent;
   text-align: left;
   cursor: pointer;
   touch-action: manipulation;
@@ -34601,8 +34541,7 @@ button.hof-record-name {
 
 .gm-prop-stance-btn.is-active {
   color: var(--text-main);
-  background: rgba(46, 204, 113, 0.08);
-  border-left-color: var(--accent-green);
+  background: rgba(46, 204, 113, 0.10);
 }
 
 .gm-prop-stance-main {
@@ -34645,15 +34584,14 @@ button.hof-record-name {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 5.5px 0 5.5px 8px;
+  padding: 5.5px 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  border-left: 3px solid transparent;
   font-size: 11.5px;
 }
 
-.gm-prop-factor-row.is-good { border-left-color: var(--accent-green); }
-.gm-prop-factor-row.is-bad  { border-left-color: var(--danger-red); }
-.gm-prop-factor-row.is-warn { border-left-color: var(--accent-gold); }
+.gm-prop-factor-row.is-good .gm-prop-factor-label { color: var(--accent-green); }
+.gm-prop-factor-row.is-bad .gm-prop-factor-label  { color: var(--danger-red); }
+.gm-prop-factor-row.is-warn .gm-prop-factor-label { color: var(--accent-gold); }
 
 .gm-prop-factor-label {
   color: var(--text-main);
@@ -34827,7 +34765,6 @@ button.hof-record-name {
   background: transparent;
   border: none;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-  border-left: 3px solid transparent;
   color: var(--text-muted);
   text-align: left;
   cursor: pointer;
@@ -34836,8 +34773,7 @@ button.hof-record-name {
 }
 
 .gm-prop-tactic-row.is-active {
-  background: rgba(46, 204, 113, 0.08);
-  border-left-color: var(--accent-green);
+  background: rgba(46, 204, 113, 0.10);
   color: var(--text-main);
 }
 
@@ -34891,13 +34827,12 @@ button.hof-record-name {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  padding: 2px 0 2px 10px;
-  border-left: 3px solid var(--text-muted);
+  padding: 2px 0;
 }
 
-.gm-prop-likelihood-row.tone-high { border-left-color: var(--accent-green); }
-.gm-prop-likelihood-row.tone-mid  { border-left-color: var(--accent-gold); }
-.gm-prop-likelihood-row.tone-low  { border-left-color: var(--danger-red); }
+.gm-prop-likelihood-row.tone-high { color: var(--accent-green); }
+.gm-prop-likelihood-row.tone-mid  { color: var(--accent-gold); }
+.gm-prop-likelihood-row.tone-low  { color: var(--danger-red); }
 
 .gm-prop-like-top {
   display: flex;
@@ -35567,7 +35502,6 @@ button.hof-record-name {
   border: none;
   border-radius: 0;
   box-shadow: none;
-  border-left: 3px solid var(--team-tint-border, #2ecc71);
   background: transparent;
 }
 
@@ -37807,7 +37741,6 @@ body::-webkit-scrollbar,
   padding: 6px 8px;
   background: rgba(255, 255, 255, 0.03);
   border: none;
-  border-left: 3px solid transparent;
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   font-size: 12px;
@@ -37825,9 +37758,8 @@ body::-webkit-scrollbar,
 }
 
 .club-identity-part-btn.is-selected {
-  background: rgba(46, 204, 113, 0.10);
-  border-left-color: var(--accent-green);
-  color: var(--text-main);
+  background: rgba(46, 204, 113, 0.14);
+  color: var(--accent-green);
   font-weight: 700;
 }
 
@@ -37841,7 +37773,6 @@ body::-webkit-scrollbar,
   padding: 6px 12px;
   background: rgba(255, 255, 255, 0.04);
   border: none;
-  border-left: 3px solid transparent;
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   font-size: 12px;
@@ -37853,9 +37784,8 @@ body::-webkit-scrollbar,
 }
 
 .club-identity-chip-btn.is-selected {
-  background: rgba(46, 204, 113, 0.10);
-  border-left-color: var(--accent-green);
-  color: var(--text-main);
+  background: rgba(46, 204, 113, 0.14);
+  color: var(--accent-green);
   font-weight: 700;
 }
 
@@ -38664,8 +38594,7 @@ body::-webkit-scrollbar,
   font-size: 12px;
   font-weight: 800;
   color: var(--text-main);
-  border-left: 3px solid var(--accent-green);
-  padding-left: 8px;
+  padding-left: 0;
   margin: 14px 0 8px;
 }
 
@@ -39025,7 +38954,6 @@ body::-webkit-scrollbar,
   padding: 0 0 10px 8px !important;
   margin: 0 0 12px 0 !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
-  border-left: 3px solid var(--accent-green) !important;
   background: transparent !important;
 }
 
@@ -39924,20 +39852,7 @@ body::-webkit-scrollbar,
 }
 
 .acc-accent-bar {
-  display: inline-block;
-  width: 3px;
-  height: 15px;
-  border-radius: 2px;
-  flex-shrink: 0;
-  background: var(--text-main);
-}
-
-.acc-accent-bar.is-desk {
-  background: var(--accent-gold);
-}
-
-.acc-accent-bar.is-feed {
-  background: var(--accent-green);
+  display: none;
 }
 
 .acc-title-group .gm-desk-title,
@@ -40152,7 +40067,6 @@ body::-webkit-scrollbar,
   background: transparent !important;
   border: none !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-  border-left: 3px solid var(--accent-green) !important;
   border-radius: 0 !important;
   box-shadow: none !important;
   padding: 12px 10px !important;
@@ -40171,7 +40085,6 @@ body::-webkit-scrollbar,
   background: transparent !important;
   border: none !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-  border-left: 3px solid transparent !important;
   border-radius: 0 !important;
   box-shadow: none !important;
 }
@@ -40187,8 +40100,7 @@ body::-webkit-scrollbar,
 }
 
 .schedule-fixture-card.fixture-next {
-  background: rgba(46, 204, 113, 0.07) !important;
-  border-left: 3px solid var(--accent-green) !important;
+  background: rgba(46, 204, 113, 0.08) !important;
   border-bottom-color: rgba(255, 255, 255, 0.08) !important;
 }
 
@@ -40196,7 +40108,6 @@ body::-webkit-scrollbar,
   background-color: transparent !important;
   border: none !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-  border-left: 3px solid transparent !important;
   border-radius: 0 !important;
   box-shadow: none !important;
 }
@@ -40206,27 +40117,23 @@ body::-webkit-scrollbar,
 }
 
 .match-card.player-match {
-  background-color: rgba(46, 204, 113, 0.06) !important;
-  border-left: 3px solid var(--accent-green) !important;
+  background-color: rgba(46, 204, 113, 0.08) !important;
 }
 
 /* 3. 選手プロフィール：負傷情報・ポジション適性行 */
 .profile-injury-card {
   border: none !important;
-  border-left: 3px solid var(--danger-red) !important;
   border-radius: 0 !important;
-  background: transparent !important;
+  background: rgba(231, 76, 60, 0.06) !important;
   box-shadow: none !important;
 }
 
 .profile-injury-card.is-minor {
-  border-left-color: var(--accent-gold) !important;
   background: rgba(243, 156, 18, 0.08) !important;
 }
 
 .profile-injury-card.is-severe {
-  border-left-color: var(--danger-red) !important;
-  background: #161a1e !important;
+  background: rgba(231, 76, 60, 0.10) !important;
 }
 
 .profile-pos-fit-list {
@@ -40264,7 +40171,6 @@ body::-webkit-scrollbar,
   background: transparent !important;
   border: none !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
-  border-left: 3px solid transparent !important;
   border-radius: 0 !important;
   padding: 5px 6px !important;
 }
@@ -40275,7 +40181,6 @@ body::-webkit-scrollbar,
 
 .summary-rating-row.is-mom-row {
   background: rgba(243, 156, 18, 0.08) !important;
-  border-left: 3px solid var(--accent-gold) !important;
 }
 
 /* 6. 環境設定モーダル各設定行 */
@@ -41175,7 +41080,6 @@ body::-webkit-scrollbar,
   padding: 6px 8px 4px 10px;
   background-color: #161a1e;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
-  border-left: 3px solid var(--goal-accent, var(--accent-green));
   cursor: pointer;
   min-width: 0;
   overflow: hidden;
@@ -41185,10 +41089,10 @@ body::-webkit-scrollbar,
   display: none !important;
 }
 .match-score-goal-ticker[data-player-goal="0"] {
-  border-left-color: var(--goal-accent, var(--text-muted));
+  background-color: #161a1e;
 }
 .match-score-goal-ticker.is-away {
-  border-left-color: var(--goal-accent, #38bdf8);
+  background-color: #161a1e;
 }
 .match-score-goal-ticker.is-dramatic {
   background-color: #1a1e23;
@@ -41523,8 +41427,7 @@ body::-webkit-scrollbar,
 }
 .settlement-warn-line {
   margin-top: 8px;
-  padding-left: 10px;
-  border-left: 3px solid var(--danger-red);
+  padding-left: 0;
   font-size: 12px;
   font-weight: 700;
   color: var(--danger-red);
@@ -41609,8 +41512,7 @@ body::-webkit-scrollbar,
   background-color: rgba(12, 15, 19, 0.78);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  border-left: 3px solid #f39c12;
-  border-radius: 0 8px 8px 0;
+  border-radius: 8px;
   padding: 10px 14px;
   box-sizing: border-box;
   text-shadow: 0 1px 5px rgba(0, 0, 0, 0.9);
@@ -41676,7 +41578,6 @@ body::-webkit-scrollbar,
   align-items: center;
   gap: 10px;
   background-color: rgba(22, 26, 30, 0.90);
-  border-left: 3px solid var(--accent-green);
   padding: 10px 14px;
 }
 .cin-stad-copy {
@@ -41718,13 +41619,12 @@ body::-webkit-scrollbar,
   align-items: center;
   gap: 16px;
   background-color: #161a1e;
-  border-left: 3px solid var(--accent-green);
   padding: 20px 18px;
   overflow: hidden;
   box-sizing: border-box;
 }
 .cin-poster-card.is-muted {
-  border-left-color: var(--text-muted);
+  opacity: 0.82;
 }
 .cin-poster-watermark {
   position: absolute;
@@ -41794,7 +41694,6 @@ body::-webkit-scrollbar,
   width: 100%;
   max-width: 420px;
   background-color: #161a1e;
-  border-left: 3px solid var(--danger-red);
   padding: 18px 18px;
   box-sizing: border-box;
 }
@@ -42208,7 +42107,7 @@ body::-webkit-scrollbar,
   white-space: nowrap;
 }
 
-/* セクション見出し：左端 3px×12px アクセントライン */
+/* セクション見出し */
 #settings-modal-overlay .settings-section-head {
   display: flex;
   align-items: center;
@@ -42220,15 +42119,6 @@ body::-webkit-scrollbar,
   letter-spacing: 0.08em;
   padding: 16px 2px 6px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-}
-#settings-modal-overlay .settings-section-head::before {
-  content: '';
-  display: inline-block;
-  width: 3px;
-  height: 12px;
-  border-radius: 2px;
-  background: #2ecc71;
-  flex-shrink: 0;
 }
 
 /* 各設定行 */
@@ -42246,6 +42136,103 @@ body::-webkit-scrollbar,
 }
 #settings-modal-overlay .settings-row:last-child {
   border-bottom: none !important;
+}
+#settings-modal-overlay .settings-row-action {
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.14s ease;
+}
+#settings-modal-overlay .settings-row-action:hover {
+  background-color: rgba(255, 255, 255, 0.04) !important;
+}
+#settings-modal-overlay .settings-row-action:active {
+  background-color: rgba(255, 255, 255, 0.07) !important;
+}
+#settings-modal-overlay .settings-row-chevron {
+  font-size: 18px;
+  line-height: 1;
+  color: var(--text-muted);
+  font-weight: 600;
+  padding: 0 2px;
+  flex-shrink: 0;
+}
+
+/* 行全体クリック可能スタイル（移籍市場・獲得候補・オファー・背番号管理） */
+#market-tbody tr.market-player-row,
+#shortlist-tbody tr.market-player-row,
+.incoming-offer-card-item[data-offer-player-id],
+.squad-num-row {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#market-tbody tr.market-player-row:hover,
+#shortlist-tbody tr.market-player-row:hover,
+.incoming-offer-card-item[data-offer-player-id]:hover,
+.squad-num-row:hover {
+  background-color: rgba(255, 255, 255, 0.035) !important;
+}
+
+/* モーダル内インライン確認バー（ネストモーダル代替） */
+.inline-confirm-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  margin: 6px 0;
+  background-color: rgba(231, 76, 60, 0.10);
+  border-radius: var(--radius-control, 8px);
+}
+.inline-confirm-bar.is-accent {
+  background-color: rgba(46, 204, 113, 0.10);
+}
+.inline-confirm-bar.hidden {
+  display: none !important;
+}
+.inline-confirm-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-main);
+  line-height: 1.4;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.inline-confirm-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* 選手プロフィール内インライン背番号パネル */
+.profile-inline-num-panel {
+  padding: 12px 0 4px;
+}
+.profile-inline-num-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.profile-inline-num-back {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 4px 2px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.profile-inline-num-back:hover {
+  color: var(--text-main);
 }
 #settings-modal-overlay .settings-label-col {
   display: flex;
@@ -42537,17 +42524,6 @@ body {
   letter-spacing: 0.06em;
   color: #94a3b8;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-}
-.panel-title::before,
-.finance-section-title::before,
-.gm-prop-section-head::before {
-  content: '';
-  display: inline-block;
-  width: 3px;
-  height: 12px;
-  border-radius: 2px;
-  background: var(--accent-green);
-  flex-shrink: 0;
 }
 
 /* 4. ボタン・アクション系（脱・標準枠線ボタン） */
@@ -45083,7 +45059,6 @@ body:not(.main-menu-active) .tab-view {
   background: transparent;
   border: none;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-  border-left: 3px solid transparent;
   padding: 13px 12px;
   cursor: pointer;
   display: flex;
@@ -45092,7 +45067,7 @@ body:not(.main-menu-active) .tab-view {
   gap: 8px;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color 0.14s ease, border-left-color 0.14s ease;
+  transition: background-color 0.14s ease;
 }
 .gm-bg-row:last-child {
   border-bottom: none;
@@ -45101,8 +45076,7 @@ body:not(.main-menu-active) .tab-view {
   background: rgba(255, 255, 255, 0.04);
 }
 .gm-bg-row.is-selected {
-  border-left-color: var(--accent-green);
-  background: rgba(46, 204, 113, 0.11);
+  background: rgba(46, 204, 113, 0.12);
 }
 .gm-bg-row-name {
   font-size: 14px;
@@ -45127,7 +45101,6 @@ body:not(.main-menu-active) .tab-view {
   min-height: 142px;
   max-height: 142px;
   padding: 12px 14px;
-  border-left: 3px solid var(--accent-green);
   background: rgba(14, 18, 24, 0.78);
   flex-shrink: 0;
   display: flex;
@@ -45137,7 +45110,6 @@ body:not(.main-menu-active) .tab-view {
   box-sizing: border-box;
 }
 .gm-onb-preview-box.is-empty {
-  border-left-color: rgba(255, 255, 255, 0.16);
   background: rgba(14, 18, 24, 0.44);
   justify-content: center;
 }
@@ -45349,7 +45321,6 @@ body:not(.main-menu-active) .tab-view {
 }
 .gm-pov-question-hud {
   background: rgba(10, 14, 20, 0.72);
-  border-left: 3px solid var(--accent-green);
   padding: 10px 14px;
   animation: gmNarrativeFadeUp 0.32s ease-out;
 }
@@ -45387,7 +45358,6 @@ body:not(.main-menu-active) .tab-view {
 }
 .gm-press-reaction {
   padding: 8px 12px;
-  border-left: 3px solid var(--accent-gold);
   background: rgba(12, 16, 22, 0.82);
 }
 .gm-press-reaction-text {
@@ -45408,12 +45378,11 @@ body:not(.main-menu-active) .tab-view {
   background: transparent;
   border: none;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  border-left: 3px solid transparent;
   padding: 11px 12px;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color 0.14s ease, border-left-color 0.14s ease;
+  transition: background-color 0.14s ease;
 }
 .gm-press-opt-row:last-child {
   border-bottom: none;
@@ -45422,7 +45391,6 @@ body:not(.main-menu-active) .tab-view {
   background: rgba(255, 255, 255, 0.05);
 }
 .gm-press-opt-row.is-selected {
-  border-left-color: var(--accent-green);
   background: rgba(46, 204, 113, 0.14);
 }
 .gm-press-opt-label {
@@ -45555,7 +45523,6 @@ body:not(.main-menu-active) .tab-view {
   background: transparent;
   border: none;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  border-left: 3px solid transparent;
   padding: 12px 14px;
   cursor: pointer;
   display: flex;
@@ -45568,7 +45535,6 @@ body:not(.main-menu-active) .tab-view {
   border-bottom: none;
 }
 .gm-ce-pledge-opt.is-selected {
-  border-left-color: var(--accent-green);
   background: rgba(46, 204, 113, 0.12);
 }
 .gm-ce-pledge-title {

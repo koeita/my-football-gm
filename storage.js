@@ -2960,6 +2960,8 @@ function openSettingsModal() {
 function closeSettingsModal() {
   const overlay = document.getElementById('settings-modal-overlay');
   if (overlay) overlay.classList.add('hidden');
+  const resetBar = document.getElementById('settings-reset-confirm-bar');
+  if (resetBar) resetBar.classList.add('hidden');
   setBodyModalLock(false);
 }
 
@@ -3337,29 +3339,52 @@ function initMainMenuAndModals() {
   }
 
   const btnResetAll = document.getElementById('btn-reset-all-data');
+  const resetConfirmBar = document.getElementById('settings-reset-confirm-bar');
+  const btnCancelReset = document.getElementById('btn-cancel-reset-all-data');
+  const btnConfirmReset = document.getElementById('btn-confirm-reset-all-data');
+  const executeResetAllData = () => {
+    try {
+      for (let sid = 1; sid <= SAVE_SLOT_COUNT; sid++) {
+        localStorage.removeItem(getSlotStorageKey(sid));
+      }
+      localStorage.removeItem(ACTIVE_SLOT_STORAGE_KEY);
+      localStorage.removeItem(RECORDS_STORAGE_KEY);
+    } catch (e) {}
+    deleteSaveFromIndexedDB('all');
+    if (typeof stopAdvancingCalendar === 'function') stopAdvancingCalendar();
+    if (typeof clearDeferredDaySlideModals === 'function') clearDeferredDaySlideModals();
+    if (typeof gmModalQueue !== 'undefined' && Array.isArray(gmModalQueue)) gmModalQueue.length = 0;
+    if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.unmount === 'function') Stadium3DViewer.unmount();
+    autoSaveDirty = false;
+    __idbCachedSave = null;
+    Object.keys(__idbCachedSavesBySlot).forEach(k => delete __idbCachedSavesBySlot[k]);
+    if (typeof resetGameStateForLoad === 'function') resetGameStateForLoad();
+    updateContinueButtonUI();
+    closeSettingsModal();
+    if (typeof showMainMenuScreen === 'function') showMainMenuScreen();
+  };
   if (btnResetAll) {
     btnResetAll.addEventListener('click', async () => {
-      const ok = await showAppConfirm('保存されている進行データと殿堂記録をすべて消去しますか？', { okText: '消去する', danger: true });
-      if (!ok) return;
-      try {
-        for (let sid = 1; sid <= SAVE_SLOT_COUNT; sid++) {
-          localStorage.removeItem(getSlotStorageKey(sid));
+      if (resetConfirmBar) {
+        resetConfirmBar.classList.toggle('hidden');
+        if (!resetConfirmBar.classList.contains('hidden')) {
+          resetConfirmBar.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
-        localStorage.removeItem(ACTIVE_SLOT_STORAGE_KEY);
-        localStorage.removeItem(RECORDS_STORAGE_KEY);
-      } catch (e) {}
-      deleteSaveFromIndexedDB('all');
-      if (typeof stopAdvancingCalendar === 'function') stopAdvancingCalendar();
-      if (typeof clearDeferredDaySlideModals === 'function') clearDeferredDaySlideModals();
-      if (typeof gmModalQueue !== 'undefined' && Array.isArray(gmModalQueue)) gmModalQueue.length = 0;
-      if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.unmount === 'function') Stadium3DViewer.unmount();
-      autoSaveDirty = false;
-      __idbCachedSave = null;
-      Object.keys(__idbCachedSavesBySlot).forEach(k => delete __idbCachedSavesBySlot[k]);
-      if (typeof resetGameStateForLoad === 'function') resetGameStateForLoad();
-      updateContinueButtonUI();
-      closeSettingsModal();
-      if (typeof showMainMenuScreen === 'function') showMainMenuScreen();
+        return;
+      }
+      const ok = await showAppConfirm('保存されている進行データと殿堂記録をすべて消去しますか？', { okText: '消去する', danger: true });
+      if (ok) executeResetAllData();
+    });
+  }
+  if (btnCancelReset && resetConfirmBar) {
+    btnCancelReset.addEventListener('click', () => {
+      resetConfirmBar.classList.add('hidden');
+    });
+  }
+  if (btnConfirmReset) {
+    btnConfirmReset.addEventListener('click', () => {
+      if (resetConfirmBar) resetConfirmBar.classList.add('hidden');
+      executeResetAllData();
     });
   }
 
