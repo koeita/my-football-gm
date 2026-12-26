@@ -669,7 +669,7 @@
             </div>
             <div class="tr-plaque">
               <span class="tr-plaque-code mono">${escHtml(item.code)}</span>
-              <span class="tr-plaque-sub">${escHtml(isEarned && firstRec ? plaqueText : item.shortName)}</span>
+              <span class="tr-plaque-sub">${escHtml(plaqueText)}</span>
             </div>
           </button>
         `;
