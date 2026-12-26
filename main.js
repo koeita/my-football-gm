@@ -23834,10 +23834,11 @@ let lastProfileOpenScrollY = 0;
 let lastProfileOpenContainerScrolls = [];
 
 // ==========================================================================
-// 統一モーダル履歴スタック（双方向・多段遷移保持 ＆ 滑らかな切替制御）
+// 統一モーダル履歴スタック（背面モーダル保持・再出現なし ＆ 多段双方向復帰）
 // ==========================================================================
 const __modalNavStack = [];
 const MODAL_NAV_MAX_DEPTH = 15;
+const MODAL_NAV_BASE_Z = 33100;
 const MODAL_NAV_EXCLUDED_IDS = new Set([
   'app-dialog-modal',
   'gm-onboarding-modal',
@@ -23852,8 +23853,63 @@ function getModalScrollableBodyEl(overlayEl) {
   );
 }
 
+function resetModalLayerStyle(overlayEl) {
+  if (!overlayEl) return;
+  overlayEl.classList.remove(
+    'is-modal-behind',
+    'is-modal-stacked-top',
+    'is-modal-nav-swap',
+    'is-modal-nav-open',
+    'is-modal-nav-forward',
+    'is-modal-nav-back',
+    'is-modal-nav-silent'
+  );
+  overlayEl.style.removeProperty('z-index');
+  if (overlayEl._navAnimTimer) {
+    clearTimeout(overlayEl._navAnimTimer);
+    overlayEl._navAnimTimer = null;
+  }
+}
+
 function clearModalNavStack() {
-  __modalNavStack.length = 0;
+  while (__modalNavStack.length > 0) {
+    const entry = __modalNavStack.pop();
+    if (entry && entry.overlayId) {
+      const el = document.getElementById(entry.overlayId);
+      if (el) {
+        el.classList.add('hidden');
+        resetModalLayerStyle(el);
+      }
+    }
+  }
+}
+
+function syncModalStackVisualLayers(activeOverlayEl = null) {
+  // スタック内の背面モーダルに連番 z-index と is-modal-behind を付与（表示は維持）
+  const activeId = activeOverlayEl ? activeOverlayEl.id : null;
+  const stackedVisibleIds = new Set();
+  for (let i = 0; i < __modalNavStack.length; i++) {
+    const entry = __modalNavStack[i];
+    if (!entry || !entry.overlayId) continue;
+    const el = document.getElementById(entry.overlayId);
+    if (!el || el.id === activeId) continue;
+    if (!el.classList.contains('hidden')) {
+      el.classList.add('is-modal-behind');
+      el.classList.remove('is-modal-stacked-top');
+      el.style.setProperty('z-index', String(MODAL_NAV_BASE_Z + i * 10), 'important');
+      stackedVisibleIds.add(el.id);
+    }
+  }
+  if (activeOverlayEl) {
+    activeOverlayEl.classList.remove('is-modal-behind');
+    const hasBackdropBelow = stackedVisibleIds.size > 0;
+    activeOverlayEl.classList.toggle('is-modal-stacked-top', hasBackdropBelow);
+    activeOverlayEl.style.setProperty(
+      'z-index',
+      String(MODAL_NAV_BASE_Z + (__modalNavStack.length + 1) * 10),
+      'important'
+    );
+  }
 }
 
 function playModalSwapAnimation(overlayEl, mode = 'open') {
@@ -23866,28 +23922,31 @@ function playModalSwapAnimation(overlayEl, mode = 'open') {
     clearTimeout(overlayEl._navAnimTimer);
     overlayEl._navAnimTimer = null;
   }
-  overlayEl.classList.remove('is-modal-nav-swap', 'is-modal-nav-open', 'is-modal-nav-forward', 'is-modal-nav-back');
-  void overlayEl.offsetWidth;
-  if (mode === 'forward') {
-    overlayEl.classList.add('is-modal-nav-swap', 'is-modal-nav-forward');
-  } else if (mode === 'back') {
-    overlayEl.classList.add('is-modal-nav-swap', 'is-modal-nav-back');
-  } else {
-    overlayEl.classList.add('is-modal-nav-open');
+  overlayEl.classList.remove('is-modal-nav-swap', 'is-modal-nav-open', 'is-modal-nav-forward', 'is-modal-nav-back', 'is-modal-nav-silent');
+  if (mode === 'silent') {
+    overlayEl.classList.add('is-modal-nav-silent');
+    return;
   }
-  overlayEl._navAnimTimer = setTimeout(() => {
-    overlayEl.classList.remove('is-modal-nav-swap', 'is-modal-nav-open', 'is-modal-nav-forward', 'is-modal-nav-back');
-    overlayEl._navAnimTimer = null;
-  }, 240);
+  void overlayEl.offsetWidth;
+  overlayEl.classList.add('is-modal-nav-open');
+}
+
+function getTopVisibleNavModalEl() {
+  const openModals = Array.from(document.querySelectorAll('.modal-overlay:not(.hidden), #gm-modal-overlay:not(.hidden)'))
+    .filter(el => el && el.id && !MODAL_NAV_EXCLUDED_IDS.has(el.id) && !el.classList.contains('is-modal-behind'));
+  if (openModals.length === 0) return null;
+  openModals.sort((a, b) => {
+    const za = parseInt(window.getComputedStyle(a).zIndex, 10) || 0;
+    const zb = parseInt(window.getComputedStyle(b).zIndex, 10) || 0;
+    return za - zb;
+  });
+  return openModals[openModals.length - 1];
 }
 
 function captureAndSuspendCurrentModalForNav(nextOverlayId, nextTargetKey = '') {
-  const openModals = Array.from(document.querySelectorAll('.modal-overlay:not(.hidden), #gm-modal-overlay:not(.hidden)'))
-    .filter(el => el && el.id && !MODAL_NAV_EXCLUDED_IDS.has(el.id));
-  if (openModals.length === 0) return false;
+  const activeEl = getTopVisibleNavModalEl();
+  if (!activeEl) return false;
 
-  // 現在最前面のモーダルを優先して退避（player-profile / club-detail 等を末尾優先で取得）
-  const activeEl = openModals[openModals.length - 1];
   const activeId = activeEl.id;
   const scrollEl = getModalScrollableBodyEl(activeEl);
   const scrollTop = scrollEl ? scrollEl.scrollTop : 0;
@@ -23934,7 +23993,6 @@ function captureAndSuspendCurrentModalForNav(nextOverlayId, nextTargetKey = '') 
   }
 
   if (snapshot) {
-    // 直前と完全同一の重複積みを回避
     const topPrev = __modalNavStack[__modalNavStack.length - 1];
     const isDup = topPrev && topPrev.type === snapshot.type && topPrev.overlayId === snapshot.overlayId
       && topPrev.playerId === snapshot.playerId && topPrev.clubKey === snapshot.clubKey;
@@ -23946,11 +24004,36 @@ function captureAndSuspendCurrentModalForNav(nextOverlayId, nextTargetKey = '') 
     }
   }
 
-  // 別DOMのモーダルへ遷移する場合は現在のモーダルを非表示にして単層化
+  // 下のモーダルは hidden にせず、そのまま背面に残す（閉じた時にずっと表示されていたように見せる）
   if (activeId !== nextOverlayId) {
-    activeEl.classList.add('hidden');
+    activeEl.classList.add('is-modal-behind');
   }
   return Boolean(snapshot);
+}
+
+// 現在の最前面モーダルよりさらに下にある同種DOMモーダル（例：クラブA→選手X→クラブB→閉じた後のクラブA）を背面へ静かに復元準備
+function prepareUnderlyingStackedModalSilently(activeOverlayId) {
+  if (__modalNavStack.length === 0) return;
+  const underEntry = __modalNavStack[__modalNavStack.length - 1];
+  if (!underEntry || !underEntry.overlayId || underEntry.overlayId === activeOverlayId) return;
+  const underEl = document.getElementById(underEntry.overlayId);
+  if (!underEl || !underEl.classList.contains('hidden')) return;
+
+  if (underEntry.type === 'club-detail' && underEntry.clubKey && typeof openClubDetailModal === 'function') {
+    openClubDetailModal(underEntry.clubKey, underEntry.tab || 'lineup', {
+      isRestoring: true,
+      silentBehind: true,
+      restoreSort: underEntry.sort,
+      restoreScrollTop: underEntry.scrollTop
+    });
+  } else if (underEntry.type === 'player-profile' && underEntry.playerId && typeof openPlayerProfileModal === 'function') {
+    openPlayerProfileModal(underEntry.playerId, {
+      isRestoring: true,
+      silentBehind: true,
+      restoreTab: underEntry.tab,
+      restoreScrollTop: underEntry.scrollTop
+    });
+  }
 }
 
 function restorePreviousModalFromNavStack() {
@@ -23958,40 +24041,66 @@ function restorePreviousModalFromNavStack() {
     const entry = __modalNavStack.pop();
     if (!entry) continue;
 
+    const existingEl = entry.overlayId ? document.getElementById(entry.overlayId) : null;
+
+    // 1. すでに背面にそのまま表示保持されている場合は、一切アニメーションせずそのまま前面化するだけ！
+    if (existingEl && !existingEl.classList.contains('hidden')) {
+      const isMatchingPlayer = entry.type !== 'player-profile'
+        || String(gameState.profileModalPlayerId || '') === String(entry.playerId || '');
+      const isMatchingClub = entry.type !== 'club-detail'
+        || (_activeClubDetailContext && String(_activeClubDetailContext.id || _activeClubDetailContext.name || '') === String(entry.clubKey || ''));
+
+      if (isMatchingPlayer && isMatchingClub) {
+        existingEl.classList.remove('is-modal-behind');
+        prepareUnderlyingStackedModalSilently(existingEl.id);
+        syncModalStackVisualLayers(existingEl);
+        if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+        return true;
+      }
+    }
+
+    // 2. 同種DOMの上書き等で隠れていた場合のみ、アニメーション無し（silent）で静かに復元
     if (entry.type === 'player-profile' && entry.playerId && typeof openPlayerProfileModal === 'function') {
       openPlayerProfileModal(entry.playerId, {
         isRestoring: true,
+        silentRestore: true,
         restoreTab: entry.tab,
         restoreScrollTop: entry.scrollTop
       });
+      prepareUnderlyingStackedModalSilently('player-profile-modal');
+      syncModalStackVisualLayers(document.getElementById('player-profile-modal'));
       return true;
     }
 
     if (entry.type === 'club-detail' && entry.clubKey && typeof openClubDetailModal === 'function') {
       const ok = openClubDetailModal(entry.clubKey, entry.tab || 'lineup', {
         isRestoring: true,
+        silentRestore: true,
         restoreSort: entry.sort,
         restoreScrollTop: entry.scrollTop
       });
-      if (ok) return true;
+      if (ok) {
+        prepareUnderlyingStackedModalSilently('club-detail-modal');
+        syncModalStackVisualLayers(document.getElementById('club-detail-modal'));
+        return true;
+      }
       continue;
     }
 
-    if (entry.type === 'generic' && entry.overlayId) {
-      const el = document.getElementById(entry.overlayId);
-      if (el) {
-        el.classList.remove('hidden');
-        playModalSwapAnimation(el, 'back');
-        if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
-        const savedTop = Number(entry.scrollTop || 0);
-        if (savedTop > 0) {
-          requestAnimationFrame(() => {
-            const bodyEl = getModalScrollableBodyEl(el);
-            if (bodyEl) bodyEl.scrollTop = savedTop;
-          });
-        }
-        return true;
+    if (entry.type === 'generic' && existingEl) {
+      existingEl.classList.remove('hidden', 'is-modal-behind');
+      playModalSwapAnimation(existingEl, 'silent');
+      prepareUnderlyingStackedModalSilently(existingEl.id);
+      syncModalStackVisualLayers(existingEl);
+      if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+      const savedTop = Number(entry.scrollTop || 0);
+      if (savedTop > 0) {
+        requestAnimationFrame(() => {
+          const bodyEl = getModalScrollableBodyEl(existingEl);
+          if (bodyEl) bodyEl.scrollTop = savedTop;
+        });
       }
+      return true;
     }
   }
   return false;
@@ -23999,7 +24108,7 @@ function restorePreviousModalFromNavStack() {
 
 function openPlayerProfileModal(playerId, navOptions = {}) {
   const existingModalEl = document.getElementById('player-profile-modal') || document.getElementById('player-profile-modal-overlay');
-  const isAlreadyOpen = Boolean(existingModalEl && !existingModalEl.classList.contains('hidden'));
+  const isAlreadyOpen = Boolean(existingModalEl && !existingModalEl.classList.contains('hidden') && !existingModalEl.classList.contains('is-modal-behind'));
   const isSamePlayerReload = isAlreadyOpen && String(gameState.profileModalPlayerId || '') === String(playerId || '');
   const prevProfileTab = isSamePlayerReload ? (gameState.profileActiveTab || 'ability') : null;
   const prevProfileScrollTop = isSamePlayerReload
@@ -25071,12 +25180,20 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
 
   if (modalEl) {
     modalEl.classList.remove('hidden');
-    if (navOptions && navOptions.isRestoring) {
-      playModalSwapAnimation(modalEl, 'back');
+    if (navOptions && navOptions.silentBehind) {
+      playModalSwapAnimation(modalEl, 'silent');
+      modalEl.classList.add('is-modal-behind');
+    } else if (navOptions && navOptions.silentRestore) {
+      playModalSwapAnimation(modalEl, 'silent');
+      syncModalStackVisualLayers(modalEl);
     } else if (didSwapFromModal) {
-      playModalSwapAnimation(modalEl, 'forward');
-    } else if (!isAlreadyOpen) {
+      syncModalStackVisualLayers(modalEl);
       playModalSwapAnimation(modalEl, 'open');
+    } else if (!isAlreadyOpen) {
+      syncModalStackVisualLayers(modalEl);
+      playModalSwapAnimation(modalEl, 'open');
+    } else {
+      syncModalStackVisualLayers(modalEl);
     }
     if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
     requestAnimationFrame(applyProfileScroll);
@@ -25094,6 +25211,7 @@ function closePlayerProfileModal(options = {}) {
 
   if (modalEl) {
     modalEl.classList.add('hidden');
+    resetModalLayerStyle(modalEl);
     modalEl.scrollTop = 0;
   }
   if (cardEl) cardEl.scrollTop = 0;
@@ -26078,7 +26196,7 @@ function openClubDetailModal(clubIdOrName, initialTab = 'lineup', navOptions = {
 
   const modalEl = document.getElementById('club-detail-modal');
   if (!modalEl) return false;
-  const isAlreadyOpen = !modalEl.classList.contains('hidden');
+  const isAlreadyOpen = !modalEl.classList.contains('hidden') && !modalEl.classList.contains('is-modal-behind');
 
   let didSwapFromModal = false;
   if (!navOptions || !navOptions.isRestoring) {
@@ -26148,12 +26266,20 @@ function openClubDetailModal(clubIdOrName, initialTab = 'lineup', navOptions = {
 
   renderClubDetailTabContent();
   modalEl.classList.remove('hidden');
-  if (navOptions && navOptions.isRestoring) {
-    playModalSwapAnimation(modalEl, 'back');
+  if (navOptions && navOptions.silentBehind) {
+    playModalSwapAnimation(modalEl, 'silent');
+    modalEl.classList.add('is-modal-behind');
+  } else if (navOptions && navOptions.silentRestore) {
+    playModalSwapAnimation(modalEl, 'silent');
+    syncModalStackVisualLayers(modalEl);
   } else if (didSwapFromModal) {
-    playModalSwapAnimation(modalEl, 'forward');
-  } else if (!isAlreadyOpen) {
+    syncModalStackVisualLayers(modalEl);
     playModalSwapAnimation(modalEl, 'open');
+  } else if (!isAlreadyOpen) {
+    syncModalStackVisualLayers(modalEl);
+    playModalSwapAnimation(modalEl, 'open');
+  } else {
+    syncModalStackVisualLayers(modalEl);
   }
   const targetClubScroll = (navOptions && typeof navOptions.restoreScrollTop === 'number')
     ? navOptions.restoreScrollTop
@@ -26171,7 +26297,10 @@ function openClubDetailModal(clubIdOrName, initialTab = 'lineup', navOptions = {
 
 function closeClubDetailModal(options = {}) {
   const modalEl = document.getElementById('club-detail-modal');
-  if (modalEl) modalEl.classList.add('hidden');
+  if (modalEl) {
+    modalEl.classList.add('hidden');
+    resetModalLayerStyle(modalEl);
+  }
   _activeClubDetailContext = null;
 
   if (options && options.clearStack) {
@@ -30359,11 +30488,11 @@ function initGame() {
       const seasonAwardsModal = document.getElementById('season-awards-box');
       const seasonSummaryModal = document.getElementById('season-summary-box');
       const gmOverlay = document.getElementById('gm-modal-overlay');
-      if (profileModalTop && !profileModalTop.classList.contains('hidden')) {
+      if (profileModalTop && !profileModalTop.classList.contains('hidden') && !profileModalTop.classList.contains('is-modal-behind')) {
         closePlayerProfileModal();
-      } else if (clubDetailModalTop && !clubDetailModalTop.classList.contains('hidden')) {
+      } else if (clubDetailModalTop && !clubDetailModalTop.classList.contains('hidden') && !clubDetailModalTop.classList.contains('is-modal-behind')) {
         closeClubDetailModal();
-      } else if (squadNumModalTop && !squadNumModalTop.classList.contains('hidden')) {
+      } else if (squadNumModalTop && !squadNumModalTop.classList.contains('hidden') && !squadNumModalTop.classList.contains('is-modal-behind')) {
         const closeSqBtn = squadNumModalTop.querySelector('#btn-close-squad-num-modal');
         if (closeSqBtn) closeSqBtn.click();
       } else if (saveSlotsOverlay && !saveSlotsOverlay.classList.contains('hidden')) {
@@ -52791,6 +52920,7 @@ function isMobileBottomSheetOverlayActive(overlay) {
   if (!overlay || !overlay.id || typeof window === 'undefined') return false;
   if (!MOBILE_BOTTOM_SHEET_MODAL_IDS.has(overlay.id)) return false;
   if (overlay.classList.contains('hidden')) return false;
+  if (overlay.classList.contains('is-modal-behind')) return false;
   if (overlay.classList.contains('is-bottomsheet-closing')) return false;
   return window.innerWidth <= 768;
 }
