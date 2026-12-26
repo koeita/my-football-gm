@@ -37020,6 +37020,23 @@ body::-webkit-scrollbar,
     transition: background-color 0.16s ease-out !important;
   }
 
+  .modal-overlay.is-bottomsheet-closing.is-bottomsheet-closing-to-stack {
+    background-color: rgba(10, 12, 16, 0.68) !important;
+    transition: none !important;
+  }
+
+  /* モーダル履歴スタック間の遷移・復帰時は下からの大ジャンプを抑えて滑らかにクロススライド */
+  .modal-overlay.is-modal-nav-swap > .modal-card {
+    animation-duration: 0.18s !important;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+  }
+  .modal-overlay.is-modal-nav-forward > .modal-card {
+    animation-name: modalNavEnterForward !important;
+  }
+  .modal-overlay.is-modal-nav-back > .modal-card {
+    animation-name: modalNavEnterBack !important;
+  }
+
   /* iOS Safari で固定ヘッダー/タブ領域の縦スワイプをブラウザに奪われないよう touch-action: none を適用 */
   #info-popup-modal .info-popup-header,
   #settings-modal-overlay .profile-modal-header,
@@ -42208,6 +42225,54 @@ body::-webkit-scrollbar,
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+}
+
+/* モーダル履歴スタック遷移アニメーション（PC・モバイル共通） */
+@keyframes modalNavEnterOpen {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes modalNavEnterForward {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes modalNavEnterBack {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+.modal-overlay.is-modal-nav-open > .modal-card {
+  animation: modalNavEnterOpen 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.modal-overlay.is-modal-nav-forward > .modal-card {
+  animation: modalNavEnterForward 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.modal-overlay.is-modal-nav-back > .modal-card {
+  animation: modalNavEnterBack 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay.is-modal-nav-open > .modal-card,
+  .modal-overlay.is-modal-nav-forward > .modal-card,
+  .modal-overlay.is-modal-nav-back > .modal-card {
+    animation: none !important;
+  }
 }
 
 /* 選手プロフィール内インライン背番号パネル */

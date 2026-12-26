@@ -23833,22 +23833,188 @@ function buildMarketPlayerComparisonSectionHtml(targetPlayer, scoutView, playerC
 let lastProfileOpenScrollY = 0;
 let lastProfileOpenContainerScrolls = [];
 
-let __profileSuspendedModalEl = null;
+// ==========================================================================
+// 統一モーダル履歴スタック（双方向・多段遷移保持 ＆ 滑らかな切替制御）
+// ==========================================================================
+const __modalNavStack = [];
+const MODAL_NAV_MAX_DEPTH = 15;
+const MODAL_NAV_EXCLUDED_IDS = new Set([
+  'app-dialog-modal',
+  'gm-onboarding-modal',
+  'gm-cinema-event-modal',
+  'match-event-modal'
+]);
 
-function openPlayerProfileModal(playerId) {
-  const existingModalEl = document.getElementById('player-profile-modal') || document.getElementById('player-profile-modal-overlay');
-  const isAlreadyOpen = existingModalEl && !existingModalEl.classList.contains('hidden');
-  if (!isAlreadyOpen) {
-    // 他モーダルが開いている場合は単層化のため一時非表示にして復帰先を記憶
-    const openOtherModals = Array.from(document.querySelectorAll('.modal-overlay:not(.hidden), #gm-modal-overlay:not(.hidden)'))
-      .filter(el => el && el !== existingModalEl && el.id !== 'app-dialog-modal');
-    if (openOtherModals.length > 0) {
-      const topOther = openOtherModals[openOtherModals.length - 1];
-      topOther.classList.add('hidden');
-      __profileSuspendedModalEl = topOther;
-    } else {
-      __profileSuspendedModalEl = null;
+function getModalScrollableBodyEl(overlayEl) {
+  if (!overlayEl) return null;
+  return overlayEl.querySelector(
+    '#profile-modal-body, #club-detail-modal-body, #past-match-modal-body, #squad-num-modal-body, .profile-modal-body, .info-popup-body, .modal-body, .squad-num-modal-body, .records-modal-body'
+  );
+}
+
+function clearModalNavStack() {
+  __modalNavStack.length = 0;
+}
+
+function playModalSwapAnimation(overlayEl, mode = 'open') {
+  if (!overlayEl) return;
+  const cardEl = overlayEl.querySelector('.modal-card') || overlayEl.firstElementChild;
+  if (typeof clearBottomSheetInlineState === 'function') {
+    clearBottomSheetInlineState(overlayEl, cardEl);
+  }
+  if (overlayEl._navAnimTimer) {
+    clearTimeout(overlayEl._navAnimTimer);
+    overlayEl._navAnimTimer = null;
+  }
+  overlayEl.classList.remove('is-modal-nav-swap', 'is-modal-nav-open', 'is-modal-nav-forward', 'is-modal-nav-back');
+  void overlayEl.offsetWidth;
+  if (mode === 'forward') {
+    overlayEl.classList.add('is-modal-nav-swap', 'is-modal-nav-forward');
+  } else if (mode === 'back') {
+    overlayEl.classList.add('is-modal-nav-swap', 'is-modal-nav-back');
+  } else {
+    overlayEl.classList.add('is-modal-nav-open');
+  }
+  overlayEl._navAnimTimer = setTimeout(() => {
+    overlayEl.classList.remove('is-modal-nav-swap', 'is-modal-nav-open', 'is-modal-nav-forward', 'is-modal-nav-back');
+    overlayEl._navAnimTimer = null;
+  }, 240);
+}
+
+function captureAndSuspendCurrentModalForNav(nextOverlayId, nextTargetKey = '') {
+  const openModals = Array.from(document.querySelectorAll('.modal-overlay:not(.hidden), #gm-modal-overlay:not(.hidden)'))
+    .filter(el => el && el.id && !MODAL_NAV_EXCLUDED_IDS.has(el.id));
+  if (openModals.length === 0) return false;
+
+  // 現在最前面のモーダルを優先して退避（player-profile / club-detail 等を末尾優先で取得）
+  const activeEl = openModals[openModals.length - 1];
+  const activeId = activeEl.id;
+  const scrollEl = getModalScrollableBodyEl(activeEl);
+  const scrollTop = scrollEl ? scrollEl.scrollTop : 0;
+
+  let snapshot = null;
+  if (activeId === 'player-profile-modal' || activeId === 'player-profile-modal-overlay') {
+    const curPid = gameState && gameState.profileModalPlayerId ? String(gameState.profileModalPlayerId) : '';
+    if (activeId === nextOverlayId && curPid && curPid === String(nextTargetKey || '')) {
+      return false; // 同一選手の再描画は履歴に積まない
     }
+    if (curPid) {
+      snapshot = {
+        type: 'player-profile',
+        overlayId: activeId,
+        playerId: curPid,
+        tab: (gameState && gameState.profileActiveTab) || 'ability',
+        scrollTop
+      };
+    }
+  } else if (activeId === 'club-detail-modal') {
+    const curClubKey = (_activeClubDetailContext && (_activeClubDetailContext.id || _activeClubDetailContext.name))
+      ? String(_activeClubDetailContext.id || _activeClubDetailContext.name)
+      : '';
+    if (activeId === nextOverlayId && curClubKey && curClubKey === String(nextTargetKey || '')) {
+      return false; // 同一クラブの再描画は履歴に積まない
+    }
+    if (curClubKey) {
+      snapshot = {
+        type: 'club-detail',
+        overlayId: activeId,
+        clubKey: curClubKey,
+        tab: _activeClubDetailTab || 'lineup',
+        sort: _activeClubDetailSquadSort ? { ..._activeClubDetailSquadSort } : { col: 'pos', dir: 'asc' },
+        scrollTop
+      };
+    }
+  } else {
+    if (activeId === nextOverlayId) return false;
+    snapshot = {
+      type: 'generic',
+      overlayId: activeId,
+      scrollTop
+    };
+  }
+
+  if (snapshot) {
+    // 直前と完全同一の重複積みを回避
+    const topPrev = __modalNavStack[__modalNavStack.length - 1];
+    const isDup = topPrev && topPrev.type === snapshot.type && topPrev.overlayId === snapshot.overlayId
+      && topPrev.playerId === snapshot.playerId && topPrev.clubKey === snapshot.clubKey;
+    if (!isDup) {
+      __modalNavStack.push(snapshot);
+      if (__modalNavStack.length > MODAL_NAV_MAX_DEPTH) {
+        __modalNavStack.shift();
+      }
+    }
+  }
+
+  // 別DOMのモーダルへ遷移する場合は現在のモーダルを非表示にして単層化
+  if (activeId !== nextOverlayId) {
+    activeEl.classList.add('hidden');
+  }
+  return Boolean(snapshot);
+}
+
+function restorePreviousModalFromNavStack() {
+  while (__modalNavStack.length > 0) {
+    const entry = __modalNavStack.pop();
+    if (!entry) continue;
+
+    if (entry.type === 'player-profile' && entry.playerId && typeof openPlayerProfileModal === 'function') {
+      openPlayerProfileModal(entry.playerId, {
+        isRestoring: true,
+        restoreTab: entry.tab,
+        restoreScrollTop: entry.scrollTop
+      });
+      return true;
+    }
+
+    if (entry.type === 'club-detail' && entry.clubKey && typeof openClubDetailModal === 'function') {
+      const ok = openClubDetailModal(entry.clubKey, entry.tab || 'lineup', {
+        isRestoring: true,
+        restoreSort: entry.sort,
+        restoreScrollTop: entry.scrollTop
+      });
+      if (ok) return true;
+      continue;
+    }
+
+    if (entry.type === 'generic' && entry.overlayId) {
+      const el = document.getElementById(entry.overlayId);
+      if (el) {
+        el.classList.remove('hidden');
+        playModalSwapAnimation(el, 'back');
+        if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+        const savedTop = Number(entry.scrollTop || 0);
+        if (savedTop > 0) {
+          requestAnimationFrame(() => {
+            const bodyEl = getModalScrollableBodyEl(el);
+            if (bodyEl) bodyEl.scrollTop = savedTop;
+          });
+        }
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function openPlayerProfileModal(playerId, navOptions = {}) {
+  const existingModalEl = document.getElementById('player-profile-modal') || document.getElementById('player-profile-modal-overlay');
+  const isAlreadyOpen = Boolean(existingModalEl && !existingModalEl.classList.contains('hidden'));
+  const isSamePlayerReload = isAlreadyOpen && String(gameState.profileModalPlayerId || '') === String(playerId || '');
+  const prevProfileTab = isSamePlayerReload ? (gameState.profileActiveTab || 'ability') : null;
+  const prevProfileScrollTop = isSamePlayerReload
+    ? ((document.getElementById('profile-modal-body') && document.getElementById('profile-modal-body').scrollTop) || 0)
+    : 0;
+
+  let didSwapFromModal = false;
+  if (!navOptions || !navOptions.isRestoring) {
+    didSwapFromModal = captureAndSuspendCurrentModalForNav(
+      existingModalEl ? existingModalEl.id : 'player-profile-modal',
+      String(playerId || '')
+    );
+  }
+
+  if (!isAlreadyOpen && !didSwapFromModal && (!navOptions || !navOptions.isRestoring)) {
     // プロフィールを開く直前のスクロール位置（画面全体＆主要ビュー）を保存
     lastProfileOpenScrollY = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
     lastProfileOpenContainerScrolls = [];
@@ -24881,25 +25047,39 @@ function openPlayerProfileModal(playerId) {
     }
   }
 
-  // デフォルトで「能力」タブを選択状態にする
-  switchProfileModalTab('ability');
+  // タブ状態を適用（復帰・同選手再描画時は元のタブを復元、新規時は「能力」）
+  const targetProfileTab = (navOptions && navOptions.restoreTab)
+    ? navOptions.restoreTab
+    : (isSamePlayerReload && prevProfileTab ? prevProfileTab : 'ability');
+  switchProfileModalTab(targetProfileTab);
 
   const modalEl = document.getElementById('player-profile-modal') || document.getElementById('player-profile-modal-overlay');
   const cardEl = document.getElementById('player-profile-modal-card');
   const bodyScrollEl = document.getElementById('profile-modal-body');
 
-  // スクロール位置を最上部に確実にリセット（モバイルで前回のスクロール状態が残るのを防止）
-  const resetProfileScroll = () => {
+  const targetScrollTop = (navOptions && typeof navOptions.restoreScrollTop === 'number')
+    ? navOptions.restoreScrollTop
+    : (isSamePlayerReload ? prevProfileScrollTop : 0);
+
+  // スクロール位置を適用（復帰時は元の閲覧位置、新規時は最上部）
+  const applyProfileScroll = () => {
     if (modalEl) modalEl.scrollTop = 0;
     if (cardEl) cardEl.scrollTop = 0;
-    if (bodyScrollEl) bodyScrollEl.scrollTop = 0;
+    if (bodyScrollEl) bodyScrollEl.scrollTop = targetScrollTop;
   };
-  resetProfileScroll();
+  applyProfileScroll();
 
   if (modalEl) {
     modalEl.classList.remove('hidden');
+    if (navOptions && navOptions.isRestoring) {
+      playModalSwapAnimation(modalEl, 'back');
+    } else if (didSwapFromModal) {
+      playModalSwapAnimation(modalEl, 'forward');
+    } else if (!isAlreadyOpen) {
+      playModalSwapAnimation(modalEl, 'open');
+    }
     if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
-    requestAnimationFrame(resetProfileScroll);
+    requestAnimationFrame(applyProfileScroll);
   }
 }
 
@@ -24921,11 +25101,9 @@ function closePlayerProfileModal(options = {}) {
 
   gameState.profileModalPlayerId = null;
 
-  const suspendedModal = __profileSuspendedModalEl;
-  __profileSuspendedModalEl = null;
-  if (suspendedModal && (!options || !options.clearSuspended)) {
-    suspendedModal.classList.remove('hidden');
-    if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+  if (options && (options.clearSuspended || options.clearStack)) {
+    clearModalNavStack();
+  } else if (restorePreviousModalFromNavStack()) {
     return;
   }
 
@@ -25894,26 +26072,25 @@ function renderClubDetailTabContent() {
   });
 }
 
-function openClubDetailModal(clubIdOrName, initialTab = 'lineup') {
+function openClubDetailModal(clubIdOrName, initialTab = 'lineup', navOptions = {}) {
   const ctx = resolveClubDetailData(clubIdOrName);
   if (!ctx) return false;
 
-  // 選手詳細・マッチプレビューモーダルからクラブ名をクリックした場合は、元モーダルを閉じてスッキリ遷移
-  const profileModal = document.getElementById('player-profile-modal');
-  if (profileModal && !profileModal.classList.contains('hidden')) {
-    closePlayerProfileModal();
-  }
-  const previewModal = document.getElementById('fixture-preview-modal');
-  if (previewModal && !previewModal.classList.contains('hidden')) {
-    previewModal.classList.add('hidden');
+  const modalEl = document.getElementById('club-detail-modal');
+  if (!modalEl) return false;
+  const isAlreadyOpen = !modalEl.classList.contains('hidden');
+
+  let didSwapFromModal = false;
+  if (!navOptions || !navOptions.isRestoring) {
+    didSwapFromModal = captureAndSuspendCurrentModalForNav('club-detail-modal', String(ctx.id || ctx.name));
   }
 
   _activeClubDetailContext = ctx;
   _activeClubDetailTab = initialTab || 'lineup';
-  _activeClubDetailSquadSort = { col: 'pos', dir: 'asc' };
+  _activeClubDetailSquadSort = (navOptions && navOptions.restoreSort)
+    ? { ...navOptions.restoreSort }
+    : { col: 'pos', dir: 'asc' };
 
-  const modalEl = document.getElementById('club-detail-modal');
-  if (!modalEl) return false;
   const cardEl = document.getElementById('club-detail-modal-card');
   const clubAccent = typeof getClubAccentColor === 'function'
     ? getClubAccentColor(ctx.clubObj || ctx.id || ctx.name, '#2ecc71')
@@ -25971,16 +26148,38 @@ function openClubDetailModal(clubIdOrName, initialTab = 'lineup') {
 
   renderClubDetailTabContent();
   modalEl.classList.remove('hidden');
+  if (navOptions && navOptions.isRestoring) {
+    playModalSwapAnimation(modalEl, 'back');
+  } else if (didSwapFromModal) {
+    playModalSwapAnimation(modalEl, 'forward');
+  } else if (!isAlreadyOpen) {
+    playModalSwapAnimation(modalEl, 'open');
+  }
+  const targetClubScroll = (navOptions && typeof navOptions.restoreScrollTop === 'number')
+    ? navOptions.restoreScrollTop
+    : 0;
   const bodyEl = document.getElementById('club-detail-modal-body');
-  if (bodyEl) bodyEl.scrollTop = 0;
+  if (bodyEl) {
+    bodyEl.scrollTop = targetClubScroll;
+    requestAnimationFrame(() => {
+      if (bodyEl) bodyEl.scrollTop = targetClubScroll;
+    });
+  }
   if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
   return true;
 }
 
-function closeClubDetailModal() {
+function closeClubDetailModal(options = {}) {
   const modalEl = document.getElementById('club-detail-modal');
   if (modalEl) modalEl.classList.add('hidden');
   _activeClubDetailContext = null;
+
+  if (options && options.clearStack) {
+    clearModalNavStack();
+  } else if (restorePreviousModalFromNavStack()) {
+    return;
+  }
+
   const hasRemaining = document.querySelectorAll('.modal-overlay:not(.hidden), #gm-modal-overlay:not(.hidden)').length > 0;
   if (!hasRemaining && typeof setBodyModalLock === 'function') {
     setBodyModalLock(false);
@@ -30151,6 +30350,8 @@ function initGame() {
       const pressConfOverlay = document.getElementById('press-conference-modal');
       const precheckOverlay = document.getElementById('match-precheck-modal');
       const counterOverlay = document.getElementById('counter-offer-modal');
+      const clubDetailModalTop = document.getElementById('club-detail-modal');
+      const squadNumModalTop = document.getElementById('squad-number-modal-overlay');
       const profileModalTop = document.getElementById('player-profile-modal') || document.getElementById('player-profile-modal-overlay');
       const skipConfirmModalTop = document.getElementById('skip-confirm-modal');
       const skipReportModalTop = document.getElementById('skip-report-modal');
@@ -30158,7 +30359,14 @@ function initGame() {
       const seasonAwardsModal = document.getElementById('season-awards-box');
       const seasonSummaryModal = document.getElementById('season-summary-box');
       const gmOverlay = document.getElementById('gm-modal-overlay');
-      if (saveSlotsOverlay && !saveSlotsOverlay.classList.contains('hidden')) {
+      if (profileModalTop && !profileModalTop.classList.contains('hidden')) {
+        closePlayerProfileModal();
+      } else if (clubDetailModalTop && !clubDetailModalTop.classList.contains('hidden')) {
+        closeClubDetailModal();
+      } else if (squadNumModalTop && !squadNumModalTop.classList.contains('hidden')) {
+        const closeSqBtn = squadNumModalTop.querySelector('#btn-close-squad-num-modal');
+        if (closeSqBtn) closeSqBtn.click();
+      } else if (saveSlotsOverlay && !saveSlotsOverlay.classList.contains('hidden')) {
         if (typeof closeSaveSlotsModal === 'function') closeSaveSlotsModal();
       } else if (recordsOverlay && !recordsOverlay.classList.contains('hidden')) {
         closeRecordsModal();
@@ -32852,8 +33060,11 @@ function closePastMatchSummaryModal() {
   const modal = document.getElementById('past-match-modal');
   if (modal) {
     modal.classList.add('hidden');
-    setBodyModalLock(false);
   }
+  if (typeof restorePreviousModalFromNavStack === 'function' && restorePreviousModalFromNavStack()) {
+    return;
+  }
+  if (typeof setBodyModalLock === 'function') setBodyModalLock(false);
 }
 
 /**
@@ -52166,6 +52377,9 @@ function ensureSquadNumberManagerModalDom() {
   document.body.appendChild(overlay);
   const closeFn = () => {
     overlay.classList.add('hidden');
+    if (typeof restorePreviousModalFromNavStack === 'function' && restorePreviousModalFromNavStack()) {
+      return;
+    }
     if (typeof flushNextGmModalOrUnlock === 'function') {
       flushNextGmModalOrUnlock();
     } else if (typeof setBodyModalLock === 'function') {
@@ -52612,6 +52826,7 @@ function resetBottomSheetScrollPositions(overlay) {
 const BOTTOM_SHEET_STATE_CLASSES = [
   'is-bottomsheet-dragging',
   'is-bottomsheet-closing',
+  'is-bottomsheet-closing-to-stack',
   'is-bottomsheet-settling',
   'is-bottomsheet-settled',
 ];
@@ -52748,21 +52963,37 @@ function initMobileBottomSheetGestures() {
       overlay._bsCloseTimer = null;
     }
     // 先にモーダルを非表示化してから同期的にインラインstyleをクリアし、チラつきと再オープン時の競合を防ぐ
+    const hadStackBeforeClose = typeof __modalNavStack !== 'undefined' && __modalNavStack.length > 0;
     closeBottomSheetModalOverlay(overlay);
-    resetBottomSheetScrollPositions(overlay);
-    clearBottomSheetInlineState(overlay, card);
+    // 同種モーダル（例：クラブB→クラブA）が履歴復帰で即座に再表示された場合はスクロール復元を消さない
+    if (overlay.classList.contains('hidden')) {
+      resetBottomSheetScrollPositions(overlay);
+      clearBottomSheetInlineState(overlay, card);
+    } else if (hadStackBeforeClose) {
+      overlay.classList.remove('is-bottomsheet-closing', 'is-bottomsheet-closing-to-stack');
+      if (card) {
+        card.style.transform = '';
+        card.style.transition = '';
+      }
+    }
   }
 
   function animateCloseOverlay(overlay, card, currentDy = 0) {
     if (!overlay || !card) return;
     if (overlay._bsCloseTimer) clearTimeout(overlay._bsCloseTimer);
 
+    const hasNavStack = typeof __modalNavStack !== 'undefined' && __modalNavStack.length > 0;
     const cardHeight = card.getBoundingClientRect().height || 480;
     const remaining = Math.max(0, cardHeight - currentDy);
-    const durationMs = Math.round(Math.min(180, Math.max(100, (remaining / Math.max(1, cardHeight)) * 180)));
+    const durationMs = hasNavStack
+      ? Math.round(Math.min(130, Math.max(80, (remaining / Math.max(1, cardHeight)) * 130)))
+      : Math.round(Math.min(180, Math.max(100, (remaining / Math.max(1, cardHeight)) * 180)));
 
     overlay.classList.remove('is-bottomsheet-dragging', 'is-bottomsheet-settling');
     overlay.classList.add('is-bottomsheet-closing');
+    if (hasNavStack) {
+      overlay.classList.add('is-bottomsheet-closing-to-stack');
+    }
     overlay.style.backgroundColor = '';
     overlay.style.backdropFilter = '';
     overlay.style.webkitBackdropFilter = '';
