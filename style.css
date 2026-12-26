@@ -44626,7 +44626,7 @@ body:not(.main-menu-active) .tab-view {
 }
 #intro-modal-overlay.intro-fullscreen-overlay .intro-modal-header {
   flex-shrink: 0 !important;
-  padding: calc(max(var(--safe-top, 0px), 12px) + 2px) 16px 8px !important;
+  padding: calc(max(var(--safe-top, 0px), 14px) + 4px) 16px 8px !important;
   background: transparent !important;
   border-bottom: none !important;
   display: flex !important;
@@ -44934,7 +44934,7 @@ body:not(.main-menu-active) .tab-view {
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  padding: calc(max(var(--safe-top, 0px), 14px) + 2px) 18px 8px;
+  padding: calc(max(var(--safe-top, 0px), 14px) + 4px) 18px 8px;
   background: transparent;
   border-bottom: none;
   box-sizing: border-box;
@@ -44979,6 +44979,9 @@ body:not(.main-menu-active) .tab-view {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
+}
+.gm-cinema-topbar.hidden + .gm-cinema-body {
+  padding-top: calc(max(var(--safe-top, 0px), 14px) + 6px);
 }
 
 /* 下部シングルアクションバー */
@@ -45188,14 +45191,14 @@ body:not(.main-menu-active) .tab-view {
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  padding: calc(max(var(--safe-top, 0px), 16px) + clamp(32px, 7vh, 72px)) 6px 24px;
+  padding: clamp(20px, 5vh, 56px) 6px 24px;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
 }
 .gm-prologue-stage-inner.is-align-upper {
   justify-content: flex-start;
-  padding-top: calc(max(var(--safe-top, 0px), 16px) + clamp(32px, 7vh, 72px));
+  padding-top: clamp(20px, 5vh, 56px);
 }
 .gm-prologue-top-spacer {
   flex: 1 1 auto;
@@ -46224,10 +46227,13 @@ body:not(.main-menu-active) .tab-view {
 
 @media (max-width: 768px) {
   .gm-cinema-topbar {
-    padding: calc(max(var(--safe-top, 0px), 10px) + 2px) 14px 6px;
+    padding: calc(max(var(--safe-top, 0px), 14px) + 4px) 14px 6px;
   }
   .gm-cinema-body {
     padding: 4px 14px 8px;
+  }
+  .gm-cinema-topbar.hidden + .gm-cinema-body {
+    padding-top: calc(max(var(--safe-top, 0px), 14px) + 6px);
   }
   .gm-cinema-bottombar {
     padding: 8px 14px calc(max(var(--safe-bottom, 0px), 12px) + 2px);
@@ -46238,6 +46244,19 @@ body:not(.main-menu-active) .tab-view {
   }
   .gm-bg-row {
     padding: 11px 12px;
+  }
+}
+
+/* PWA スタンドアロン起動時（ホーム画面追加）：今回の全画面シネマ・クラブ選択の上部見切れ防止 */
+@media all and (display-mode: standalone) {
+  #intro-modal-overlay.intro-fullscreen-overlay .intro-modal-header {
+    padding-top: calc(max(var(--safe-top, 0px), 44px) + 6px) !important;
+  }
+  .gm-cinema-topbar {
+    padding-top: calc(max(var(--safe-top, 0px), 44px) + 6px) !important;
+  }
+  .gm-cinema-topbar.hidden + .gm-cinema-body {
+    padding-top: calc(max(var(--safe-top, 0px), 44px) + 8px) !important;
   }
 }
 
