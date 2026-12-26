@@ -667,6 +667,7 @@
   --accent-green-dark: #27ae60;
   --accent-gold: #f59e0b;
   --accent-gold-dark: #d97706;
+  --warn-yellow: #fbbf24;
   --accent-cyan: #00d2d3;
   --danger-red: #e74c3c;
   --danger-red-dark: #c0392b;
@@ -904,6 +905,10 @@ body {
 
 .accent-cyan {
   color: var(--accent-cyan);
+}
+
+.text-warn {
+  color: var(--warn-yellow);
 }
 
 .text-danger {
@@ -1374,6 +1379,14 @@ body {
 
 .power-badge strong.accent-gold {
   color: var(--accent-gold);
+}
+
+.power-badge strong.text-warn {
+  color: var(--warn-yellow);
+}
+
+.power-badge strong.text-main {
+  color: var(--text-main);
 }
 
 .power-badge strong.text-danger {
@@ -13706,6 +13719,10 @@ button.hidden,
   color: var(--accent-gold);
 }
 
+.manager-trust-label.text-warn {
+  color: var(--warn-yellow);
+}
+
 .manager-trust-label.text-danger {
   color: var(--danger-red);
 }
@@ -13741,13 +13758,13 @@ button.hidden,
   background: transparent;
   border: none;
   padding: 0;
-  color: #f87171;
+  color: var(--danger-red);
 }
 
 .mgr-tag.bonus {
-  background: rgba(52, 152, 219, 0.18);
-  border: 1px solid rgba(52, 152, 219, 0.5);
-  color: #3498db;
+  background: rgba(46, 204, 113, 0.14);
+  border: 1px solid rgba(46, 204, 113, 0.42);
+  color: var(--accent-green);
 }
 
 .mgr-tag.none {
@@ -20418,9 +20435,9 @@ body {
   white-space: nowrap;
 }
 .metric-sub-value.is-tight {
-  color: #f39c12;
-  background: rgba(243, 156, 18, 0.14);
-  border-color: rgba(243, 156, 18, 0.35);
+  color: var(--warn-yellow);
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.35);
 }
 .metric-sub-value.is-danger {
   color: #f87171;
@@ -20820,9 +20837,9 @@ body {
 }
 
 .mgr-tag.warn {
-  background: rgba(243, 156, 18, 0.15);
-  border: 1px solid rgba(243, 156, 18, 0.45);
-  color: #f39c12;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  color: var(--warn-yellow);
 }
 
 .precheck-delegation-row {
@@ -35129,8 +35146,12 @@ button.hof-record-name {
   transform: translate(-50%, -50%);
 }
 
+.psr-marker.is-warn {
+  background: var(--warn-yellow);
+}
+
 .psr-marker.is-danger {
-  background: #ef4444;
+  background: var(--danger-red);
 }
 
 .board-psr-gauge-labels {
@@ -41360,6 +41381,12 @@ body::-webkit-scrollbar,
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.finance-total-val.text-warn {
+  color: var(--warn-yellow);
+}
+.finance-total-val.text-danger {
+  color: var(--danger-red);
+}
 .finance-slider-bounds {
   display: flex;
   justify-content: space-between;
@@ -43083,7 +43110,13 @@ input[type="range"]:not(.finance-range-slider)::-moz-range-thumb {
     white-space: nowrap;
   }
   .status-header .metric-funds .metric-value {
-    color: var(--accent-gold);
+    color: var(--text-main);
+  }
+  .status-header .metric-funds .metric-value.text-warn {
+    color: var(--warn-yellow);
+  }
+  .status-header .metric-funds .metric-value.text-danger {
+    color: var(--danger-red);
   }
 }
 @media (max-width: 768px) {
@@ -43274,9 +43307,15 @@ input[type="range"]:not(.finance-range-slider)::-moz-range-thumb {
   .status-header .metric-funds .metric-value {
     font-size: 14px !important;
     font-weight: 800 !important;
-    color: var(--accent-gold) !important;
+    color: var(--text-main) !important;
     white-space: nowrap !important;
     line-height: 1.1 !important;
+  }
+  .status-header .metric-funds .metric-value.text-warn {
+    color: var(--warn-yellow) !important;
+  }
+  .status-header .metric-funds .metric-value.text-danger {
+    color: var(--danger-red) !important;
   }
   .status-header .metric-payroll .metric-value,
   .status-header .metric-squad .metric-value,

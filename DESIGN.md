@@ -30,8 +30,9 @@
 | 補助文字 | `--text-muted` | `#8b949e` | 項目ラベル・日時・補足数値 |
 | 主要アクセント | `--accent-green` | `#2ecc71` | アクティブタブ・ON状態・好調数値 |
 | 緑（濃） | `--accent-green-dark` | `#27ae60` | `.btn-primary:hover` |
-| 警告・金 | `--accent-gold` | `#f39c12` | 放出/レンタル中・GK・強気/注意 |
-| 金（濃） | `--accent-gold-dark` | `#d68910` | ゴールド系ホバー |
+| 金（装飾・属性） | `--accent-gold` | `#f59e0b` | 放出/レンタル中・GK・トロフィー・強気操作 |
+| 金（濃） | `--accent-gold-dark` | `#d97706` | ゴールド系ホバー |
+| 警告・注意（黄） | `--warn-yellow` | `#fbbf24` | 資金/予算の逼迫・スポンサー未契約・締切間近・軽傷 |
 | シアン | `--accent-cyan` | `#00d2d3` | 特別指標・サブ適性補助 |
 | 危険・赤 | `--danger-red` | `#e74c3c` | 赤字・解任/放出・FW・警告数バッジ |
 | 赤（濃） | `--danger-red-dark` | `#c0392b` | 危険ボタンホバー |
@@ -54,6 +55,14 @@
 | | `.ovr-tier-good` / `.tier-text-good` | `#a3e635` (70〜79, font-weight: 800) |
 | | `.ovr-tier-mid` / `.tier-text-mid` | `#fbbf24` (60〜69, font-weight: 700) |
 | | `.ovr-tier-low` / `.tier-text-low` | `#f87171` (59以下, font-weight: 700) |
+| 総資金 | `getFundsStatusClass` | 通常 `var(--text-main)` / 逼迫（£3.0M未満） `var(--warn-yellow)` / 赤字 `var(--danger-red)` |
+| 移籍予算 | `getTransferBudgetStatusClass` | 余裕 `var(--accent-green)` / 逼迫（£3.0M未満） `var(--warn-yellow)` / £0以下 `var(--danger-red)` |
+| 給与残枠 | `getWageRemainingStatusClass` | 余裕 `var(--accent-green)` / 逼迫（+£15k/週未満） `var(--warn-yellow)` / 超過 `var(--danger-red)` |
+| 戦術浸透度 | `getTacticalFamiliarityStatusClass` | 80%以上 `var(--accent-green)` / 60〜79% `var(--warn-yellow)` / 59%以下・監督不在・信頼度40%未満 `var(--danger-red)` |
+| チーム連携 | `getTeamChemistryStatusClass` | 80%以上 `var(--accent-green)` / 60〜79% `var(--warn-yellow)` / 59%以下 `var(--danger-red)` |
+| 監督信頼度 | `getTrustTierClass` | 80%以上 `var(--accent-green)` / 40〜79% `var(--warn-yellow)` / 39%以下 `var(--danger-red)` |
+| 理事会評価 | `getBoardConfidenceStatusClass` | 70%以上 `var(--accent-green)` / 40〜69% `var(--warn-yellow)` / 39%以下 `var(--danger-red)` |
+| PSR（3年累積） | `getPsrStatusInfo` | 健全 `var(--accent-green)` / 許容赤字上限の70%以上に接近 `var(--warn-yellow)` / 違反 `var(--danger-red)` |
 
 ### 2.3 タイポグラフィ
 - **基本フォント**: `--font-sans: 'Barlow Condensed', 'M PLUS Rounded 1c', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;`

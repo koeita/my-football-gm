@@ -3121,11 +3121,17 @@ function buildFormDotsHtml(results = [], size = 'sm', maxSlots = 5) {
   return `<span class="form-dots-row size-${size}" aria-label="直近成績">${dotsHtml.join('')}</span>`;
 }
 
+function getRingGaugeColorByClass(statusCls) {
+  if (statusCls === 'accent-green') return { color: '#2ecc71', textClass: 'accent-green' };
+  if (statusCls === 'text-warn') return { color: '#fbbf24', textClass: 'text-warn' };
+  return { color: '#e74c3c', textClass: 'text-danger' };
+}
+
 function getRingGaugeColorByPct(pct) {
   const v = Number(pct) || 0;
   if (v >= 70) return { color: '#2ecc71', textClass: 'accent-green' };
-  if (v >= 40) return { color: '#facc15', textClass: 'accent-gold' };
-  return { color: '#ef4444', textClass: 'text-danger' };
+  if (v >= 40) return { color: '#fbbf24', textClass: 'text-warn' };
+  return { color: '#e74c3c', textClass: 'text-danger' };
 }
 
 function buildMiniRingGaugeSvg(value, max = 100, color = 'auto', size = 30) {
@@ -3215,15 +3221,15 @@ function renderOfficeOverview() {
   const netCls = cf.estNetAnnual >= 0 ? 'accent-green' : 'text-danger';
   const netTxt = `${cf.estNetSign}${formatMoney(cf.estNetAnnual)}`;
   const boardVal = Math.round(playerClub.boardConfidence ?? 75);
-  const boardStyle = getRingGaugeColorByPct(boardVal);
+  const boardStyle = getRingGaugeColorByClass(getBoardConfidenceStatusClass(boardVal));
   const boardCls = boardStyle.textClass;
   const boardColor = boardStyle.color;
   const famVal = Math.round(playerClub.tacticalFamiliarity ?? 75);
-  const famStyle = getRingGaugeColorByPct(famVal);
+  const famStyle = getRingGaugeColorByClass(getTacticalFamiliarityStatusClass(famVal, playerClub));
   const famCls = famStyle.textClass;
   const famColor = famStyle.color;
   const chemVal = Math.round(playerClub.teamChemistry ?? 75);
-  const chemStyle = getRingGaugeColorByPct(chemVal);
+  const chemStyle = getRingGaugeColorByClass(getTeamChemistryStatusClass(chemVal));
   const chemCls = chemStyle.textClass;
   const chemColor = chemStyle.color;
   const cfRevPct = clamp(Math.round(cf.revBarPct ?? 50), 8, 92);
@@ -6777,15 +6783,61 @@ const GM_GLOSSARY_DEFINITIONS = getGmGlossaryDefinitions();
 function getTrustTierClass(trustVal) {
   const t = typeof trustVal === 'number' ? trustVal : 80;
   if (t >= 80) return 'accent-green';
-  if (t >= 40) return 'accent-gold';
+  if (t >= 40) return 'text-warn';
   return 'text-danger';
+}
+
+function getBoardConfidenceStatusClass(confVal) {
+  const c = typeof confVal === 'number' ? confVal : 75;
+  if (c >= 70) return 'accent-green';
+  if (c >= 40) return 'text-warn';
+  return 'text-danger';
+}
+
+function getTacticalFamiliarityStatusClass(famVal, club) {
+  const f = typeof famVal === 'number' ? famVal : 75;
+  const mgr = club && club.manager ? club.manager : null;
+  const mgrTrust = (mgr && typeof mgr.trust === 'number') ? mgr.trust : 80;
+  if (club && (!mgr || mgrTrust < 40)) return 'text-danger';
+  if (f >= 80) return 'accent-green';
+  if (f >= 60) return 'text-warn';
+  return 'text-danger';
+}
+
+function getTeamChemistryStatusClass(chemVal) {
+  const c = typeof chemVal === 'number' ? chemVal : 75;
+  if (c >= 80) return 'accent-green';
+  if (c >= 60) return 'text-warn';
+  return 'text-danger';
+}
+
+function getPsrStatusInfo(psr) {
+  const limitDef = typeof PSR_MAX_3YR_DEFICIT !== 'undefined' ? PSR_MAX_3YR_DEFICIT : -105000;
+  const total = Number(psr && psr.total3YrNet) || 0;
+  if (psr && psr.isBreach) return { cls: 'text-danger', label: '違反', level: 'danger' };
+  if (total <= limitDef * 0.7) return { cls: 'text-warn', label: '警戒', level: 'warn' };
+  return { cls: 'accent-green', label: '健全', level: 'safe' };
 }
 
 function getFundsStatusClass(funds) {
   const f = typeof funds === 'number' ? funds : 0;
   if (f < 0) return 'text-danger';
-  if (f < 3000) return 'accent-gold';
+  if (f < 3000) return 'text-warn';
   return 'text-main';
+}
+
+function getTransferBudgetStatusClass(transferBudget) {
+  const t = typeof transferBudget === 'number' ? transferBudget : 0;
+  if (t <= 0) return 'text-danger';
+  if (t < 3000) return 'text-warn';
+  return 'accent-green';
+}
+
+function getWageRemainingStatusClass(remainingWageWeekly) {
+  const w = typeof remainingWageWeekly === 'number' ? remainingWageWeekly : 0;
+  if (w < 0) return 'text-danger';
+  if (w < 15) return 'text-warn';
+  return 'accent-green';
 }
 
 function getOfferFeeComparisonClass(offerFee, baseFee) {
@@ -6827,19 +6879,14 @@ function getGlossaryCurrentStatus(key, club) {
     if (!mgr) return { label: '監督不在', cls: 'text-danger' };
     const t = mgr.trust ?? 80;
     const fam = Math.round(club.tacticalFamiliarity ?? 75);
-    const isForm = club.formation === mgr.preferredFormation;
-    const isTac = typeof normalizeTacticKey === 'function'
-      ? normalizeTacticKey(club.tactic) === normalizeTacticKey(mgr.preferredTactic)
-      : club.tactic === mgr.preferredTactic;
-    const matches = (isForm ? 1 : 0) + (isTac ? 1 : 0);
-    if (t < 40) return { label: `停滞 ${fam}%`, cls: 'text-danger' };
-    if (matches === 2) return { label: `高 ${fam}%`, cls: 'accent-green' };
-    if (matches === 1) return { label: `中 ${fam}%`, cls: 'accent-gold' };
-    return { label: `低 ${fam}%`, cls: 'text-muted' };
+    const cls = getTacticalFamiliarityStatusClass(fam, club);
+    if (t < 40) return { label: `停滞 ${fam}%`, cls };
+    const state = fam >= 80 ? '高' : (fam >= 60 ? '中' : '低');
+    return { label: `${state} ${fam}%`, cls };
   }
   if (key === 'team_chemistry') {
-    const chem = club.teamChemistry ?? 75;
-    const cls = chem >= 80 ? 'accent-green' : (chem >= 60 ? 'accent-gold' : 'text-danger');
+    const chem = Math.round(club.teamChemistry ?? 75);
+    const cls = getTeamChemistryStatusClass(chem);
     return { label: `${chem}%`, cls };
   }
   if (key === 'manager_delegation') {
@@ -6861,7 +6908,7 @@ function getGlossaryCurrentStatus(key, club) {
   if (key === 'board_confidence') {
     const conf = club.boardConfidence ?? 75;
     const target = (club.boardExpectations && club.boardExpectations.targetRank) || club.targetRank || 8;
-    const cls = conf >= 60 ? 'accent-green' : (conf >= 35 ? 'accent-gold' : 'text-danger');
+    const cls = getBoardConfidenceStatusClass(conf);
     return { label: `${conf}% · 目標${target}位`, cls };
   }
   if (key === 'club_reputation') {
@@ -6872,9 +6919,10 @@ function getGlossaryCurrentStatus(key, club) {
   if (key === 'psr') {
     const psr = typeof evaluateClubPSR === 'function' ? evaluateClubPSR(club) : { total3YrNet: 0, isBreach: false };
     const netText = typeof formatMoney === 'function' ? formatMoney(psr.total3YrNet) : `${psr.total3YrNet}`;
+    const psrInfo = getPsrStatusInfo(psr);
     return {
-      label: `${netText} · ${psr.isBreach ? '違反' : '健全'}`,
-      cls: psr.isBreach ? 'text-danger' : 'accent-green'
+      label: `${netText} · ${psrInfo.label}`,
+      cls: psrInfo.cls
     };
   }
   return null;
@@ -9256,24 +9304,27 @@ function renderNegotiationModal() {
         remainingWageWeekly: 0
       };
   const wageRemSign = bSummary.remainingWageWeekly >= 0 ? '+' : '';
+  const fundsClsModal = getFundsStatusClass(bSummary.funds);
+  const transferClsModal = getTransferBudgetStatusClass(bSummary.transferBudget);
+  const wageRemClsModal = getWageRemainingStatusClass(bSummary.remainingWageWeekly);
   const budgetKvRowsHtml = `
     <div class="ui-kv-row">
-      <div class="ui-kv-label" style="color:#ffffff;">クラブ総資金</div>
+      <div class="ui-kv-label">クラブ総資金</div>
       <div class="ui-kv-content mono" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; font-size:12px;">
-        <strong style="color:#ffffff; white-space:nowrap;">${formatMoney(bSummary.funds)}</strong>
+        <strong class="${fundsClsModal}" style="white-space:nowrap;">${formatMoney(bSummary.funds)}</strong>
         <span style="color:#cbd5e1; white-space:nowrap;">登録 ${playerClub.players.length}/${MAX_SQUAD_SIZE}名</span>
       </div>
     </div>
     <div class="ui-kv-row">
-      <div class="ui-kv-label accent-cyan-bar">移籍予算</div>
+      <div class="ui-kv-label">移籍予算</div>
       <div class="ui-kv-content mono" style="font-size:12.5px;">
-        <strong class="${bSummary.transferBudget <= 0 ? 'text-danger' : 'accent-green'}" style="white-space:nowrap;">${formatMoney(bSummary.transferBudget)}</strong>
+        <strong class="${transferClsModal}" style="white-space:nowrap;">${formatMoney(bSummary.transferBudget)}</strong>
       </div>
     </div>
     <div class="ui-kv-row">
-      <div class="ui-kv-label accent-gold-bar">給与残枠</div>
+      <div class="ui-kv-label">給与残枠</div>
       <div class="ui-kv-content mono" style="font-size:12.5px;">
-        <strong class="${bSummary.remainingWageWeekly < 0 ? 'text-danger' : 'accent-gold'}" style="white-space:nowrap;">${wageRemSign}${formatWage(bSummary.remainingWageWeekly)}</strong>
+        <strong class="${wageRemClsModal}" style="white-space:nowrap;">${wageRemSign}${formatWage(bSummary.remainingWageWeekly)}</strong>
       </div>
     </div>
   `;
@@ -15779,13 +15830,8 @@ function renderHeader() {
     } else {
       fundsEl.textContent = formatMoney(newFunds);
     }
-    if (newFunds < 0) {
-      fundsEl.classList.remove('accent-gold');
-      fundsEl.classList.add('text-danger');
-    } else {
-      fundsEl.classList.remove('text-danger');
-      fundsEl.classList.add('accent-gold');
-    }
+    fundsEl.classList.remove('accent-gold', 'text-danger', 'text-warn', 'text-main');
+    fundsEl.classList.add(getFundsStatusClass(newFunds));
   }
 
   const weeklyPayroll = getClubWeeklyPayroll(playerClub);
@@ -16057,7 +16103,7 @@ function renderSeasonSettlement() {
     const nextWageBgt = typeof s.nextWageBudgetWeekly === 'number'
       ? s.nextWageBudgetWeekly
       : (typeof playerClub.wageBudgetWeekly === 'number' ? playerClub.wageBudgetWeekly : weeklyPayroll);
-    const fundsCls = playerClub.funds < 0 ? 'text-danger' : '';
+    const fundsCls = getFundsStatusClass(playerClub.funds);
     const warnLine = playerClub.funds < 0
       ? '債務超過中（収支改善が必要）'
       : (safeBudget < 0 ? '週給規模過多（予算超過注意）' : '');
@@ -18507,8 +18553,7 @@ function updateMarketBadges() {
       ? getClubBudgetSummary(playerClub).transferBudget
       : getSafeTransferBudget(playerClub);
     summarySafeBudget.textContent = formatMoney(bgt);
-    summarySafeBudget.classList.toggle('text-danger', bgt <= 0);
-    summarySafeBudget.classList.toggle('accent-green', bgt > 0);
+    summarySafeBudget.className = `mono ${getTransferBudgetStatusClass(bgt)}`;
   }
 
   const offersSummaryCount = document.getElementById('offers-summary-count');
@@ -19591,16 +19636,17 @@ function renderMarket() {
   updateMarketSortHeaderIndicators(sortKey);
 
   // サマリーバーの更新（総資金 ＋ 移籍予算 ＋ 給与残枠）
-  const tBgtCls = marketBudgetSummary.transferBudget <= 0 ? 'text-danger' : 'accent-green';
+  const fundsCls = getFundsStatusClass(playerClub.funds);
+  const tBgtCls = getTransferBudgetStatusClass(marketBudgetSummary.transferBudget);
   const wRemVal = Math.round(marketBudgetSummary.remainingWageWeekly || 0);
-  const wRemCls = wRemVal < 0 ? 'text-danger' : 'accent-gold';
+  const wRemCls = getWageRemainingStatusClass(wRemVal);
   const wRemSign = wRemVal >= 0 ? '+' : '';
   const summaryEl = document.getElementById('market-pos-summary');
   if (summaryEl) {
     summaryEl.innerHTML = `
       <span class="power-badge">対象選手 <strong class="mono">${filtered.length}名</strong></span>
       <span class="power-badge">登録枠 <strong class="mono">${squadCount}/${MAX_SQUAD_SIZE}名</strong></span>
-      <span class="power-badge">総資金 <strong class="mono">${formatMoney(playerClub.funds)}</strong></span>
+      <span class="power-badge">総資金 <strong class="mono ${fundsCls}">${formatMoney(playerClub.funds)}</strong></span>
       <span class="power-badge">移籍予算 <strong class="mono ${tBgtCls}">${formatMoney(marketBudgetSummary.transferBudget)}</strong></span>
       <span class="power-badge">給与残枠 <strong class="mono ${wRemCls}">${wRemSign}${formatWage(wRemVal)}</strong></span>
     `;
@@ -20639,9 +20685,9 @@ function renderFinanceBudgetPanel() {
     boardPsrPanel.classList.toggle('hidden', fTab !== 'overview');
   }
 
-  const fundsCls = summary.funds < 0 ? 'text-danger' : 'text-main';
-  const transferCls = summary.transferBudget <= 0 ? 'text-danger' : 'accent-green';
-  const wageRemCls = summary.remainingWageWeekly < 0 ? 'text-danger' : (summary.remainingWageWeekly < 15 ? 'accent-gold' : 'accent-green');
+  const fundsCls = getFundsStatusClass(summary.funds);
+  const transferCls = getTransferBudgetStatusClass(summary.transferBudget);
+  const wageRemCls = getWageRemainingStatusClass(summary.remainingWageWeekly);
 
   // 予算配分スライダー計算
   const step = summary.stepTransfer || 52;
@@ -21034,11 +21080,11 @@ function renderFinanceBudgetPanel() {
 
     if (prevTransferEl) {
       prevTransferEl.textContent = formatMoney(nextTransfer);
-      prevTransferEl.className = `finance-hero-val mono ${nextTransfer <= 0 ? 'text-danger' : 'accent-green'}`;
+      prevTransferEl.className = `finance-hero-val mono ${getTransferBudgetStatusClass(nextTransfer)}`;
     }
     if (prevWageRemEl) {
       prevWageRemEl.textContent = `${remSignNext}${formatWage(nextRem)}`;
-      prevWageRemEl.className = `finance-hero-val mono ${nextRem < 0 ? 'text-danger' : (nextRem < 15 ? 'accent-gold' : 'accent-green')}`;
+      prevWageRemEl.className = `finance-hero-val mono ${getWageRemainingStatusClass(nextRem)}`;
     }
     if (deltaTransferEl) {
       deltaTransferEl.classList.remove('is-empty', 'is-pos', 'is-neg');
@@ -30805,8 +30851,9 @@ function renderTacticalManagerBanner() {
 
   const mgr = club.manager;
   const mgrTrust = mgr.trust ?? 80;
-  const penCls = mgrTrust < 40 ? 'unmatch' : (fam >= 80 ? 'bonus' : (fam >= 60 ? 'warn' : 'unmatch'));
-  const chemCls = chem >= 80 ? 'bonus' : (chem >= 60 ? 'warn' : 'unmatch');
+  const statusClsToMgrTag = (cls) => (cls === 'accent-green' ? 'bonus' : (cls === 'text-warn' ? 'warn' : 'unmatch'));
+  const penCls = statusClsToMgrTag(getTacticalFamiliarityStatusClass(fam, club));
+  const chemCls = statusClsToMgrTag(getTeamChemistryStatusClass(chem));
   const penTag = `<span class="mgr-tag ${penCls}" data-glossary-key="tactical_penetration" role="button" tabindex="0">戦術浸透度: ${fam}%</span>`;
   const chemTag = `<span class="mgr-tag ${chemCls}" data-glossary-key="team_chemistry" role="button" tabindex="0">チーム連携: ${chem}%</span>`;
 
@@ -30863,14 +30910,14 @@ function renderTacticalRolesAndChemBar(club) {
 
   const chem = club.teamChemistry ?? 75;
   const fam = club.tacticalFamiliarity ?? 75;
-  const mgrTrust = (club.manager && typeof club.manager.trust === 'number') ? club.manager.trust : 80;
-  const penCls = mgrTrust < 40 || !club.manager ? 'text-danger' : (fam >= 80 ? 'accent-green' : (fam >= 60 ? 'accent-gold' : 'text-danger'));
+  const chemClsBar = getTeamChemistryStatusClass(chem);
+  const penCls = getTacticalFamiliarityStatusClass(fam, club);
 
   bar.innerHTML = `
     <div class="roles-chem-metrics mono">
       <div class="chem-pill" data-glossary-key="team_chemistry" role="button" tabindex="0">
         <span>チーム連携:</span>
-        <strong class="${chem >= 80 ? 'accent-green' : (chem >= 60 ? 'accent-gold' : 'text-danger')}">${chem}%</strong>
+        <strong class="${chemClsBar}">${chem}%</strong>
       </div>
       <div class="chem-pill" data-glossary-key="tactical_penetration" role="button" tabindex="0">
         <span>戦術浸透度:</span>
@@ -35489,10 +35536,13 @@ function renderBoardPsrSponsorPanel(club) {
       }).join('')}</div>`
     : '<div class="board-psr-sub text-muted">初年度集計中</div>';
   const conf = club.boardConfidence ?? 75;
+  const confCls = getBoardConfidenceStatusClass(conf);
   const targetRank = (club.boardExpectations && club.boardExpectations.targetRank) || club.targetRank || 8;
+  const psrInfo = getPsrStatusInfo(psr);
+  const psrMarkerCls = psrInfo.level === 'danger' ? 'is-danger' : (psrInfo.level === 'warn' ? 'is-warn' : '');
   const sanctionText = (club.psrSanction && club.psrSanction.transferBanWindows > 0)
     ? `<span class="text-danger mono" style="font-weight:700;">補強禁止処分中 (残${club.psrSanction.transferBanWindows}窓)</span>`
-    : `<span class="accent-green mono">健全</span>`;
+    : `<span class="${psrInfo.cls} mono">${psrInfo.label}</span>`;
 
   panel.innerHTML = `
     <div class="board-psr-grid">
@@ -35509,7 +35559,7 @@ function renderBoardPsrSponsorPanel(club) {
       </div>
       <div class="board-psr-card">
         <div class="board-psr-title mono" data-glossary-key="psr" role="button" tabindex="0">PSR財務規律（3年累積）</div>
-        <div class="board-psr-main mono ${psr.isBreach ? 'text-danger' : 'accent-green'}">${formatMoney(psr.total3YrNet)}</div>
+        <div class="board-psr-main mono ${psrInfo.cls}">${formatMoney(psr.total3YrNet)}</div>
         ${(() => {
           const limitDef = typeof PSR_MAX_3YR_DEFICIT !== 'undefined' ? PSR_MAX_3YR_DEFICIT : -105000;
           const minScale = limitDef * 1.3;
@@ -35522,7 +35572,7 @@ function renderBoardPsrSponsorPanel(club) {
                 <span class="psr-zone-danger" style="width:${limitPct}%;"></span>
                 <span class="psr-zone-safe" style="width:${100 - limitPct}%;"></span>
                 <span class="psr-limit-line" style="left:${limitPct}%;"></span>
-                <span class="psr-marker ${psr.isBreach ? 'is-danger' : ''}" style="left:${curPct}%;"></span>
+                <span class="psr-marker ${psrMarkerCls}" style="left:${curPct}%;"></span>
               </div>
               <div class="board-psr-gauge-labels mono">
                 <span class="text-danger">上限 ${formatMoney(limitDef)}</span>
@@ -35537,7 +35587,7 @@ function renderBoardPsrSponsorPanel(club) {
       </div>
       <div class="board-psr-card">
         <div class="board-psr-title mono" data-glossary-key="board_confidence" role="button" tabindex="0">理事会評価・クラブ格</div>
-        <div class="board-psr-main mono ${conf >= 60 ? 'accent-green' : (conf >= 35 ? 'accent-gold' : 'text-danger')}">${conf}%</div>
+        <div class="board-psr-main mono ${confCls}">${conf}%</div>
         <div class="board-psr-sub mono">今季目標順位: ${targetRank}位以内</div>
         <div class="board-psr-sub mono" data-glossary-key="club_reputation" role="button" tabindex="0">クラブ格: ${club.reputation || 4000}</div>
       </div>
