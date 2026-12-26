@@ -667,6 +667,7 @@
   --accent-green-dark: #27ae60;
   --accent-gold: #f59e0b;
   --accent-gold-dark: #d97706;
+  --warn-yellow: #fbbf24;
   --accent-cyan: #00d2d3;
   --danger-red: #e74c3c;
   --danger-red-dark: #c0392b;
@@ -904,6 +905,10 @@ body {
 
 .accent-cyan {
   color: var(--accent-cyan);
+}
+
+.text-warn {
+  color: var(--warn-yellow);
 }
 
 .text-danger {
@@ -1374,6 +1379,14 @@ body {
 
 .power-badge strong.accent-gold {
   color: var(--accent-gold);
+}
+
+.power-badge strong.text-warn {
+  color: var(--warn-yellow);
+}
+
+.power-badge strong.text-main {
+  color: var(--text-main);
 }
 
 .power-badge strong.text-danger {
@@ -20418,9 +20431,9 @@ body {
   white-space: nowrap;
 }
 .metric-sub-value.is-tight {
-  color: #f39c12;
-  background: rgba(243, 156, 18, 0.14);
-  border-color: rgba(243, 156, 18, 0.35);
+  color: var(--warn-yellow);
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.35);
 }
 .metric-sub-value.is-danger {
   color: #f87171;
@@ -41359,6 +41372,12 @@ body::-webkit-scrollbar,
   color: var(--text-main);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+.finance-total-val.text-warn {
+  color: var(--warn-yellow);
+}
+.finance-total-val.text-danger {
+  color: var(--danger-red);
 }
 .finance-slider-bounds {
   display: flex;

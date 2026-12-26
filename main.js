@@ -6784,8 +6784,22 @@ function getTrustTierClass(trustVal) {
 function getFundsStatusClass(funds) {
   const f = typeof funds === 'number' ? funds : 0;
   if (f < 0) return 'text-danger';
-  if (f < 3000) return 'accent-gold';
+  if (f < 3000) return 'text-warn';
   return 'text-main';
+}
+
+function getTransferBudgetStatusClass(transferBudget) {
+  const t = typeof transferBudget === 'number' ? transferBudget : 0;
+  if (t <= 0) return 'text-danger';
+  if (t < 3000) return 'text-warn';
+  return 'accent-green';
+}
+
+function getWageRemainingStatusClass(remainingWageWeekly) {
+  const w = typeof remainingWageWeekly === 'number' ? remainingWageWeekly : 0;
+  if (w < 0) return 'text-danger';
+  if (w < 15) return 'text-warn';
+  return 'accent-green';
 }
 
 function getOfferFeeComparisonClass(offerFee, baseFee) {
@@ -9256,24 +9270,27 @@ function renderNegotiationModal() {
         remainingWageWeekly: 0
       };
   const wageRemSign = bSummary.remainingWageWeekly >= 0 ? '+' : '';
+  const fundsClsModal = getFundsStatusClass(bSummary.funds);
+  const transferClsModal = getTransferBudgetStatusClass(bSummary.transferBudget);
+  const wageRemClsModal = getWageRemainingStatusClass(bSummary.remainingWageWeekly);
   const budgetKvRowsHtml = `
     <div class="ui-kv-row">
-      <div class="ui-kv-label" style="color:#ffffff;">クラブ総資金</div>
+      <div class="ui-kv-label">クラブ総資金</div>
       <div class="ui-kv-content mono" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; font-size:12px;">
-        <strong style="color:#ffffff; white-space:nowrap;">${formatMoney(bSummary.funds)}</strong>
+        <strong class="${fundsClsModal}" style="white-space:nowrap;">${formatMoney(bSummary.funds)}</strong>
         <span style="color:#cbd5e1; white-space:nowrap;">登録 ${playerClub.players.length}/${MAX_SQUAD_SIZE}名</span>
       </div>
     </div>
     <div class="ui-kv-row">
-      <div class="ui-kv-label accent-cyan-bar">移籍予算</div>
+      <div class="ui-kv-label">移籍予算</div>
       <div class="ui-kv-content mono" style="font-size:12.5px;">
-        <strong class="${bSummary.transferBudget <= 0 ? 'text-danger' : 'accent-green'}" style="white-space:nowrap;">${formatMoney(bSummary.transferBudget)}</strong>
+        <strong class="${transferClsModal}" style="white-space:nowrap;">${formatMoney(bSummary.transferBudget)}</strong>
       </div>
     </div>
     <div class="ui-kv-row">
-      <div class="ui-kv-label accent-gold-bar">給与残枠</div>
+      <div class="ui-kv-label">給与残枠</div>
       <div class="ui-kv-content mono" style="font-size:12.5px;">
-        <strong class="${bSummary.remainingWageWeekly < 0 ? 'text-danger' : 'accent-gold'}" style="white-space:nowrap;">${wageRemSign}${formatWage(bSummary.remainingWageWeekly)}</strong>
+        <strong class="${wageRemClsModal}" style="white-space:nowrap;">${wageRemSign}${formatWage(bSummary.remainingWageWeekly)}</strong>
       </div>
     </div>
   `;
@@ -15779,13 +15796,8 @@ function renderHeader() {
     } else {
       fundsEl.textContent = formatMoney(newFunds);
     }
-    if (newFunds < 0) {
-      fundsEl.classList.remove('accent-gold');
-      fundsEl.classList.add('text-danger');
-    } else {
-      fundsEl.classList.remove('text-danger');
-      fundsEl.classList.add('accent-gold');
-    }
+    fundsEl.classList.remove('accent-gold', 'text-danger', 'text-warn', 'text-main');
+    fundsEl.classList.add(getFundsStatusClass(newFunds));
   }
 
   const weeklyPayroll = getClubWeeklyPayroll(playerClub);
@@ -16057,7 +16069,7 @@ function renderSeasonSettlement() {
     const nextWageBgt = typeof s.nextWageBudgetWeekly === 'number'
       ? s.nextWageBudgetWeekly
       : (typeof playerClub.wageBudgetWeekly === 'number' ? playerClub.wageBudgetWeekly : weeklyPayroll);
-    const fundsCls = playerClub.funds < 0 ? 'text-danger' : '';
+    const fundsCls = getFundsStatusClass(playerClub.funds);
     const warnLine = playerClub.funds < 0
       ? '債務超過中（収支改善が必要）'
       : (safeBudget < 0 ? '週給規模過多（予算超過注意）' : '');
@@ -18507,8 +18519,7 @@ function updateMarketBadges() {
       ? getClubBudgetSummary(playerClub).transferBudget
       : getSafeTransferBudget(playerClub);
     summarySafeBudget.textContent = formatMoney(bgt);
-    summarySafeBudget.classList.toggle('text-danger', bgt <= 0);
-    summarySafeBudget.classList.toggle('accent-green', bgt > 0);
+    summarySafeBudget.className = `mono ${getTransferBudgetStatusClass(bgt)}`;
   }
 
   const offersSummaryCount = document.getElementById('offers-summary-count');
@@ -19591,16 +19602,17 @@ function renderMarket() {
   updateMarketSortHeaderIndicators(sortKey);
 
   // サマリーバーの更新（総資金 ＋ 移籍予算 ＋ 給与残枠）
-  const tBgtCls = marketBudgetSummary.transferBudget <= 0 ? 'text-danger' : 'accent-green';
+  const fundsCls = getFundsStatusClass(playerClub.funds);
+  const tBgtCls = getTransferBudgetStatusClass(marketBudgetSummary.transferBudget);
   const wRemVal = Math.round(marketBudgetSummary.remainingWageWeekly || 0);
-  const wRemCls = wRemVal < 0 ? 'text-danger' : 'accent-gold';
+  const wRemCls = getWageRemainingStatusClass(wRemVal);
   const wRemSign = wRemVal >= 0 ? '+' : '';
   const summaryEl = document.getElementById('market-pos-summary');
   if (summaryEl) {
     summaryEl.innerHTML = `
       <span class="power-badge">対象選手 <strong class="mono">${filtered.length}名</strong></span>
       <span class="power-badge">登録枠 <strong class="mono">${squadCount}/${MAX_SQUAD_SIZE}名</strong></span>
-      <span class="power-badge">総資金 <strong class="mono">${formatMoney(playerClub.funds)}</strong></span>
+      <span class="power-badge">総資金 <strong class="mono ${fundsCls}">${formatMoney(playerClub.funds)}</strong></span>
       <span class="power-badge">移籍予算 <strong class="mono ${tBgtCls}">${formatMoney(marketBudgetSummary.transferBudget)}</strong></span>
       <span class="power-badge">給与残枠 <strong class="mono ${wRemCls}">${wRemSign}${formatWage(wRemVal)}</strong></span>
     `;
@@ -20639,9 +20651,9 @@ function renderFinanceBudgetPanel() {
     boardPsrPanel.classList.toggle('hidden', fTab !== 'overview');
   }
 
-  const fundsCls = summary.funds < 0 ? 'text-danger' : 'text-main';
-  const transferCls = summary.transferBudget <= 0 ? 'text-danger' : 'accent-green';
-  const wageRemCls = summary.remainingWageWeekly < 0 ? 'text-danger' : (summary.remainingWageWeekly < 15 ? 'accent-gold' : 'accent-green');
+  const fundsCls = getFundsStatusClass(summary.funds);
+  const transferCls = getTransferBudgetStatusClass(summary.transferBudget);
+  const wageRemCls = getWageRemainingStatusClass(summary.remainingWageWeekly);
 
   // 予算配分スライダー計算
   const step = summary.stepTransfer || 52;
@@ -21034,11 +21046,11 @@ function renderFinanceBudgetPanel() {
 
     if (prevTransferEl) {
       prevTransferEl.textContent = formatMoney(nextTransfer);
-      prevTransferEl.className = `finance-hero-val mono ${nextTransfer <= 0 ? 'text-danger' : 'accent-green'}`;
+      prevTransferEl.className = `finance-hero-val mono ${getTransferBudgetStatusClass(nextTransfer)}`;
     }
     if (prevWageRemEl) {
       prevWageRemEl.textContent = `${remSignNext}${formatWage(nextRem)}`;
-      prevWageRemEl.className = `finance-hero-val mono ${nextRem < 0 ? 'text-danger' : (nextRem < 15 ? 'accent-gold' : 'accent-green')}`;
+      prevWageRemEl.className = `finance-hero-val mono ${getWageRemainingStatusClass(nextRem)}`;
     }
     if (deltaTransferEl) {
       deltaTransferEl.classList.remove('is-empty', 'is-pos', 'is-neg');
