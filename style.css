@@ -31939,8 +31939,7 @@ button.hof-record-name {
 .board-psr-title[data-glossary-key],
 .board-psr-sub[data-glossary-key],
 .manager-trust-label[data-glossary-key] {
-  text-decoration: underline dotted rgba(255, 255, 255, 0.28);
-  text-underline-offset: 3px;
+  text-decoration: none;
 }
 
 .glossary-top-nav {
