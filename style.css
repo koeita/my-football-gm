@@ -46519,16 +46519,16 @@ body:not(.main-menu-active) .tab-view {
   color: var(--accent-green);
 }
 
-/* 2Dプレミアム展示棚 */
+/* 2Dプレミアム展示棚（欧州クラブハウス木製キャビネット＆ダウンライト） */
 .tr-shelves-wrap {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
 }
 .tr-shelf-section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 .tr-shelf-head {
   display: flex;
@@ -46541,7 +46541,7 @@ body:not(.main-menu-active) .tab-view {
   font-size: 13px;
   font-weight: 800;
   color: var(--text-main);
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
 }
 .tr-shelf-count {
   font-size: 12px;
@@ -46550,150 +46550,304 @@ body:not(.main-menu-active) .tab-view {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.tr-shelf-case {
-  position: relative;
+
+/* キャビネット外枠（ダークウォールナット木枠） */
+.tr-cabinet-frame {
   border-radius: var(--radius-md);
-  background:
-    linear-gradient(180deg, rgba(16, 19, 24, 0.96) 0%, rgba(22, 25, 31, 0.92) 78%, rgba(29, 25, 21, 0.94) 100%);
-  padding: 12px 10px 0;
+  background: #14110f;
+  border: 1px solid rgba(94, 72, 52, 0.36);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.72), 0 6px 18px rgba(0, 0, 0, 0.35);
   overflow: hidden;
-}
-.tr-shelf-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px 8px;
-  padding-bottom: 12px;
-}
-@media (min-width: 560px) {
-  .tr-shelf-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px 10px;
-  }
-}
-/* ダークウォールナット＆真鍮ラインの棚板エッジ */
-.tr-shelf-ledge {
-  height: 7px;
-  margin: 0 -10px;
-  background: linear-gradient(180deg, #3c3127 0%, #241d17 68%, #14100d 100%);
-  border-top: 1px solid rgba(212, 175, 55, 0.28);
+  display: flex;
+  flex-direction: column;
 }
 
-/* 個別展示台座（多重枠線なし・クリック可能） */
-.tr-pedestal {
+.tr-cabinet-tier {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 棚の奥の展示空間（暗い木目背板＋ガラス反射＋ダウンライト） */
+.tr-alcove-stage {
+  position: relative;
+  display: grid;
+  align-items: end;
+  padding: 0 6px;
+  min-height: 118px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.012) 0px,
+      rgba(255, 255, 255, 0.012) 1px,
+      transparent 1px,
+      transparent 18px
+    ),
+    linear-gradient(180deg, #0c0e11 0%, #14161a 46%, #1a1816 100%);
+  box-shadow: inset 0 12px 18px -8px rgba(0, 0, 0, 0.85), inset 0 -10px 14px -8px rgba(0, 0, 0, 0.75);
+  overflow: hidden;
+}
+.tr-cabinet-tier.is-hero-tier .tr-alcove-stage {
+  min-height: 132px;
+}
+.tr-alcove-stage.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+}
+.tr-alcove-stage.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+}
+
+/* ガラス扉の控えめな斜め光沢 */
+.tr-glass-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  background: linear-gradient(
+    118deg,
+    transparent 16%,
+    rgba(255, 255, 255, 0.032) 26%,
+    rgba(255, 255, 255, 0.012) 32%,
+    transparent 42%,
+    transparent 74%,
+    rgba(255, 255, 255, 0.018) 81%,
+    transparent 88%
+  );
+}
+
+/* 個別展示スロット */
+.tr-alcove-slot {
   position: relative;
   appearance: none;
   border: none;
   background: transparent;
-  padding: 8px 4px 6px;
+  padding: 18px 2px 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  text-align: center;
+  justify-content: flex-end;
   cursor: pointer;
-  border-radius: var(--radius-sm);
-  transition: background-color 0.16s ease, transform 0.16s ease;
   min-width: 0;
+  height: 100%;
+  overflow: visible;
+  transition: transform 0.14s ease;
 }
-.tr-pedestal:hover {
-  background: rgba(255, 255, 255, 0.04);
+.tr-cabinet-tier.is-hero-tier .tr-alcove-slot {
+  padding-top: 20px;
 }
-.tr-pedestal:active {
-  transform: scale(0.98);
+.tr-alcove-slot:active {
+  transform: scale(0.97);
 }
-.tr-spotlight {
+
+/* 天井ダウンライト灯具 */
+.tr-downlight-bulb {
   position: absolute;
-  inset: 0 4px 20px;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 3px;
+  border-radius: 0 0 4px 4px;
+  background: rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+  z-index: 2;
+}
+.tr-alcove-slot.is-earned .tr-downlight-bulb {
+  background: linear-gradient(90deg, rgba(255, 232, 168, 0.35), #fff5d6 50%, rgba(255, 232, 168, 0.35));
+  box-shadow: 0 2px 10px 2px rgba(248, 210, 118, 0.55);
+}
+
+/* ダウンライト光円錐（獲得済みのみ点灯・スロット境界で途切れない広幅フェード） */
+.tr-light-cone {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 170%;
+  height: 100%;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.25s ease;
+  z-index: 0;
 }
-.tr-pedestal.is-earned .tr-spotlight {
+.tr-alcove-slot.is-earned .tr-light-cone {
   opacity: 1;
-  background: radial-gradient(ellipse 68% 62% at 50% 34%, rgba(243, 200, 100, 0.22) 0%, rgba(243, 200, 100, 0.05) 55%, transparent 100%);
+  background: radial-gradient(
+    ellipse 40% 80% at 50% 0%,
+    rgba(255, 224, 148, 0.30) 0%,
+    rgba(243, 198, 98, 0.11) 42%,
+    transparent 72%
+  );
 }
-.tr-pedestal.is-earned.tier-major .tr-spotlight {
-  background: radial-gradient(ellipse 72% 66% at 50% 34%, rgba(245, 205, 95, 0.30) 0%, rgba(46, 204, 113, 0.06) 55%, transparent 100%);
+.tr-alcove-slot.is-earned.tier-major .tr-light-cone {
+  background: radial-gradient(
+    ellipse 44% 84% at 50% 0%,
+    rgba(255, 228, 152, 0.36) 0%,
+    rgba(243, 198, 98, 0.14) 46%,
+    transparent 76%
+  );
 }
+
 .tr-win-count {
   position: absolute;
-  top: 4px;
+  top: 10px;
   right: 6px;
-  z-index: 2;
-  font-size: 11px;
+  z-index: 4;
+  font-size: 10.5px;
   font-weight: 800;
-  color: var(--accent-gold);
+  color: #f6d57a;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
   white-space: nowrap;
 }
-.tr-trophy-visual {
+
+/* トロフィー実体（背景透過済み・棚板にそのまま接地） */
+.tr-trophy-figure {
   position: relative;
   z-index: 1;
-  width: 82px;
-  height: 82px;
+  width: 90px;
+  height: 90px;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
-  margin-bottom: 6px;
+  margin-bottom: -2px;
+}
+.tr-cabinet-tier.is-hero-tier .tr-trophy-figure {
+  width: 102px;
+  height: 102px;
+}
+.tr-alcove-stage.cols-4 .tr-trophy-figure {
+  width: 76px;
+  height: 76px;
 }
 @media (min-width: 560px) {
-  .tr-trophy-visual {
+  .tr-trophy-figure {
+    width: 112px;
+    height: 112px;
+  }
+  .tr-cabinet-tier.is-hero-tier .tr-trophy-figure {
+    width: 124px;
+    height: 124px;
+  }
+  .tr-alcove-stage.cols-4 .tr-trophy-figure {
     width: 96px;
     height: 96px;
   }
 }
+
 .tr-trophy-img {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  object-position: center bottom;
   display: block;
-  mix-blend-mode: lighten;
-  -webkit-mask-image: radial-gradient(ellipse 78% 84% at 50% 50%, #000 56%, transparent 98%);
-  mask-image: radial-gradient(ellipse 78% 84% at 50% 50%, #000 56%, transparent 98%);
 }
-.tr-pedestal.is-locked .tr-trophy-img {
-  mix-blend-mode: lighten;
-  filter: grayscale(1) brightness(0.36) contrast(1.15);
-  opacity: 0.44;
+.tr-alcove-slot.is-locked .tr-trophy-img {
+  filter: brightness(0) invert(0.24);
+  opacity: 0.34;
 }
-.tr-pedestal.is-earned .tr-trophy-img {
-  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.65));
+.tr-alcove-slot.is-earned .tr-trophy-img {
+  filter: drop-shadow(0 4px 7px rgba(0, 0, 0, 0.78));
 }
 
-/* 台座下の真鍮プレート風ラベル */
-.tr-plaque {
-  width: 100%;
-  min-width: 0;
-  padding-top: 5px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+/* 棚板上面への接地影 */
+.tr-contact-shadow {
+  position: relative;
+  z-index: 0;
+  width: 54%;
+  height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.82) 0%, transparent 72%);
+  margin-top: -3px;
+  margin-bottom: 1px;
+}
+.tr-alcove-slot.is-locked .tr-contact-shadow {
+  opacity: 0.35;
+}
+
+/* 厚みのあるダークウォールナット木製棚板（上面＋前面） */
+.tr-wood-shelf-top {
+  height: 7px;
+  background: linear-gradient(180deg, #4b3b2d 0%, #3a2d22 55%, #2b2119 100%);
+  border-top: 1px solid rgba(255, 224, 175, 0.14);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.65);
+}
+.tr-wood-shelf-front {
+  display: grid;
+  align-items: stretch;
+  padding: 5px 6px 7px;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.015) 0px,
+      rgba(255, 255, 255, 0.015) 1px,
+      transparent 1px,
+      transparent 5px
+    ),
+    linear-gradient(180deg, #2d2219 0%, #221912 65%, #17110d 100%);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.85);
+}
+.tr-wood-shelf-front.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.tr-wood-shelf-front.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+/* 棚板前面にはめ込まれた真鍮プレート */
+.tr-brass-plate {
+  appearance: none;
+  border: none;
+  border-radius: 3px;
+  padding: 4px 4px 3px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  cursor: pointer;
+  background: rgba(12, 10, 9, 0.56);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.65);
+  transition: background-color 0.15s ease;
 }
-.tr-pedestal.is-earned .tr-plaque {
-  border-top-color: rgba(212, 175, 55, 0.36);
+.tr-brass-plate.is-earned {
+  background: linear-gradient(180deg, rgba(182, 146, 72, 0.22) 0%, rgba(120, 92, 38, 0.16) 100%);
+  border-top: 1px solid rgba(242, 206, 122, 0.42);
+  border-bottom: 1px solid rgba(72, 54, 22, 0.65);
 }
-.tr-plaque-code {
-  font-size: 11.5px;
+.tr-brass-code {
+  font-size: 11px;
   font-weight: 800;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  max-width: 100%;
+  line-height: 1.2;
 }
-.tr-pedestal.is-earned .tr-plaque-code {
-  color: #f3e4bc;
-}
-.tr-plaque-sub {
+.tr-wood-shelf-front.cols-4 .tr-brass-code {
   font-size: 10px;
-  color: rgba(139, 148, 158, 0.72);
+}
+.tr-brass-plate.is-earned .tr-brass-code {
+  color: #f5df9c;
+}
+.tr-brass-sub {
+  font-size: 9.5px;
+  color: rgba(139, 148, 158, 0.68);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  max-width: 100%;
+  line-height: 1.2;
 }
-.tr-pedestal.is-earned .tr-plaque-sub {
-  color: var(--text-muted);
+.tr-brass-plate.is-earned .tr-brass-sub {
+  color: #d6c59a;
 }
 
-/* 偉業プレート（フラットリスト） */
+/* 偉業プレート（壁面フラットパネル） */
 .tr-milestones-section {
   display: flex;
   flex-direction: column;
@@ -46738,18 +46892,33 @@ body:not(.main-menu-active) .tab-view {
   flex-shrink: 0;
 }
 
-/* 詳細観賞モーダル */
+/* 詳細観賞モーダル（単体ショーケース台座） */
 .tr-detail-stage {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 16px 12px 12px;
+  padding: 20px 0 0;
   margin-bottom: 14px;
   border-radius: var(--radius-md);
-  background: linear-gradient(180deg, #13161b 0%, #191d23 76%, #241e18 100%);
-  border-bottom: 3px solid #3c3127;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.012) 0px,
+      rgba(255, 255, 255, 0.012) 1px,
+      transparent 1px,
+      transparent 20px
+    ),
+    linear-gradient(180deg, #0c0e11 0%, #15171b 65%, #1c1916 100%);
+  border: 1px solid rgba(94, 72, 52, 0.36);
+  box-shadow: inset 0 14px 24px -10px rgba(0, 0, 0, 0.85);
   overflow: hidden;
+}
+.tr-detail-stage.is-earned .tr-downlight-bulb {
+  width: 44px;
+  height: 4px;
+  background: linear-gradient(90deg, rgba(255, 232, 168, 0.35), #fff5d6 50%, rgba(255, 232, 168, 0.35));
+  box-shadow: 0 2px 14px 3px rgba(248, 210, 118, 0.6);
 }
 .tr-detail-spotlight {
   position: absolute;
@@ -46759,34 +46928,52 @@ body:not(.main-menu-active) .tab-view {
 }
 .tr-detail-stage.is-earned .tr-detail-spotlight {
   opacity: 1;
-  background: radial-gradient(ellipse 65% 60% at 50% 38%, rgba(243, 200, 100, 0.28) 0%, rgba(243, 200, 100, 0.05) 58%, transparent 100%);
+  background: radial-gradient(ellipse 66% 78% at 50% 14%, rgba(255, 224, 148, 0.32) 0%, rgba(243, 198, 98, 0.08) 54%, transparent 86%);
 }
 .tr-detail-img {
   position: relative;
   z-index: 1;
-  width: 176px;
-  height: 176px;
+  width: 186px;
+  height: 186px;
   object-fit: contain;
-  mix-blend-mode: lighten;
-  -webkit-mask-image: radial-gradient(ellipse 80% 85% at 50% 50%, #000 58%, transparent 98%);
-  mask-image: radial-gradient(ellipse 80% 85% at 50% 50%, #000 58%, transparent 98%);
+  object-position: center bottom;
 }
 .tr-detail-stage.is-locked .tr-detail-img {
-  mix-blend-mode: lighten;
-  filter: grayscale(1) brightness(0.36) contrast(1.15);
-  opacity: 0.48;
+  filter: brightness(0) invert(0.24);
+  opacity: 0.38;
 }
-.tr-detail-plaque-bar {
-  position: relative;
-  z-index: 1;
-  margin-top: 10px;
+.tr-detail-stage.is-earned .tr-detail-img {
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.82));
+}
+.tr-detail-contact-shadow {
+  width: 120px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.85) 0%, transparent 72%);
+  margin-top: -4px;
+  margin-bottom: 2px;
+}
+.tr-detail-shelf-top {
+  width: 100%;
+  height: 8px;
+  background: linear-gradient(180deg, #4b3b2d 0%, #3a2d22 55%, #2b2119 100%);
+  border-top: 1px solid rgba(255, 224, 175, 0.14);
+}
+.tr-detail-shelf-front {
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: 8px;
-  border-top: 1px solid rgba(212, 175, 55, 0.28);
+  padding: 9px 14px;
+  background: linear-gradient(180deg, #2d2219 0%, #1d1510 100%);
   font-size: 12.5px;
+  color: var(--text-muted);
+}
+.tr-detail-brass-code {
+  color: #f5df9c;
+  font-weight: 800;
+}
+.tr-detail-stage.is-locked .tr-detail-brass-code {
   color: var(--text-muted);
 }
 .tr-detail-history-list {

@@ -16,108 +16,121 @@
     { id: 'FRA', label: 'フランス' }
   ];
 
+  const TROPHY_IMG_VER = 'alpha2';
+  const trophyImgUrl = (name) => `assets/images/trophies/${name}?v=${TROPHY_IMG_VER}`;
+
   const TROPHY_CATALOG = [
     // 欧州コンペ（3）
     {
       id: 'euro_ect',
       group: 'continental',
+      row: 0,
       code: 'ECT',
       name: '欧州チャンピオンズ・トロフィー',
       shortName: '欧州 ECT',
       tier: 'major',
-      img: 'assets/images/trophies/trophy_euro_ect.webp',
+      img: trophyImgUrl('trophy_euro_ect.webp'),
       requirement: '欧州最高峰クラブ大会 ECT で優勝する'
     },
     {
       id: 'euro_epc',
       group: 'continental',
+      row: 0,
       code: 'EPC',
       name: '欧州プレミア・カップ',
       shortName: '欧州 EPC',
       tier: 'major',
-      img: 'assets/images/trophies/trophy_euro_epc.webp',
+      img: trophyImgUrl('trophy_euro_epc.webp'),
       requirement: '欧州クラブ大会 EPC で優勝する'
     },
     {
       id: 'euro_ecs',
       group: 'continental',
+      row: 0,
       code: 'ECS',
       name: '欧州コンフェデレーション・シールド',
       shortName: '欧州 ECS',
       tier: 'standard',
-      img: 'assets/images/trophies/trophy_euro_ecs.webp',
+      img: trophyImgUrl('trophy_euro_ecs.webp'),
       requirement: '欧州クラブ大会 ECS で優勝する'
     },
 
-    // イングランド（7）
+    // イングランド（上段3 + 下段4 = 7）
     {
       id: 'eng_d1',
       group: 'ENG',
+      row: 0,
       code: 'ENG-D1',
       name: 'イングランド1部リーグ',
       shortName: 'ENG-D1',
       tier: 'major',
-      img: 'assets/images/trophies/trophy_league_d1.webp',
+      img: trophyImgUrl('trophy_league_d1.webp'),
       requirement: 'イングランド1部（ENG-D1）で優勝する'
     },
     {
       id: 'eng_cup',
       group: 'ENG',
+      row: 0,
       code: 'E-CUP',
       name: 'イングランド・カップ',
       shortName: 'E-CUP',
       tier: 'major',
-      img: 'assets/images/trophies/trophy_cup_domestic.webp',
+      img: trophyImgUrl('trophy_cup_domestic.webp'),
       requirement: 'イングランド国内杯（E-CUP）で優勝する'
     },
     {
       id: 'eng_lcup',
       group: 'ENG',
+      row: 0,
       code: 'L-CUP',
       name: 'イングランド・リーグカップ',
       shortName: 'L-CUP',
       tier: 'standard',
-      img: 'assets/images/trophies/trophy_eng_lcup.webp',
+      img: trophyImgUrl('trophy_eng_lcup.webp'),
       requirement: 'イングランド・リーグカップ（L-CUP）で優勝する'
     },
     {
       id: 'eng_d2',
       group: 'ENG',
+      row: 1,
       code: 'ENG-D2',
       name: 'イングランド2部リーグ',
       shortName: 'ENG-D2',
       tier: 'standard',
-      img: 'assets/images/trophies/trophy_league_d2.webp',
+      img: trophyImgUrl('trophy_league_d2.webp'),
       requirement: 'イングランド2部（ENG-D2）で優勝する'
     },
     {
       id: 'eng_d3',
       group: 'ENG',
+      row: 1,
       code: 'ENG-D3',
       name: 'イングランド3部リーグ',
       shortName: 'ENG-D3',
       tier: 'lower',
-      img: 'assets/images/trophies/trophy_league_d34.webp',
+      img: trophyImgUrl('trophy_league_d34.webp'),
       requirement: 'イングランド3部（ENG-D3）で優勝する'
     },
     {
       id: 'eng_d4',
       group: 'ENG',
+      row: 1,
       code: 'ENG-D4',
       name: 'イングランド4部リーグ',
       shortName: 'ENG-D4',
       tier: 'lower',
-      img: 'assets/images/trophies/trophy_eng_d4.webp?v=2',
+      img: trophyImgUrl('trophy_eng_d4.webp'),
       requirement: 'イングランド4部（ENG-D4）で優勝する'
     },
     {
       id: 'eng_eft',
       group: 'ENG',
+      row: 1,
       code: 'EFT',
       name: 'フットボール・トロフィー',
       shortName: 'EFT',
       tier: 'lower',
-      img: 'assets/images/trophies/trophy_eng_eft.webp',
+      img: trophyImgUrl('trophy_eng_eft.webp'),
       requirement: '下部リーグ杯（EFT）で優勝する'
     },
 
@@ -125,31 +138,34 @@
     {
       id: 'esp_d1',
       group: 'ESP',
+      row: 0,
       code: 'ESP-D1',
       name: 'スペイン1部リーグ',
       shortName: 'ESP-D1',
       tier: 'major',
-      img: 'assets/images/trophies/trophy_esp_d1.webp',
+      img: trophyImgUrl('trophy_esp_d1.webp'),
       requirement: 'スペイン1部（ESP-D1）で優勝する'
     },
     {
       id: 'esp_cup',
       group: 'ESP',
+      row: 0,
       code: 'S-CUP',
       name: 'スペイン・カップ',
       shortName: 'S-CUP',
       tier: 'major',
-      img: 'assets/images/trophies/trophy_esp_cup.webp?v=2',
+      img: trophyImgUrl('trophy_esp_cup.webp'),
       requirement: 'スペイン国内杯（S-CUP）で優勝する'
     },
     {
       id: 'esp_d2',
       group: 'ESP',
+      row: 0,
       code: 'ESP-D2',
       name: 'スペイン2部リーグ',
       shortName: 'ESP-D2',
       tier: 'standard',
-      img: 'assets/images/trophies/trophy_esp_d2.webp?v=2',
+      img: trophyImgUrl('trophy_esp_d2.webp'),
       requirement: 'スペイン2部（ESP-D2）で優勝する'
     },
 
@@ -157,31 +173,34 @@
     {
       id: 'ita_d1',
       group: 'ITA',
+      row: 0,
       code: 'ITA-D1',
       name: 'イタリア1部リーグ',
       shortName: 'ITA-D1',
       tier: 'major',
-      img: 'assets/images/trophies/trophy_ita_d1.webp',
+      img: trophyImgUrl('trophy_ita_d1.webp'),
       requirement: 'イタリア1部（ITA-D1）で優勝する'
     },
     {
       id: 'ita_cup',
       group: 'ITA',
+      row: 0,
       code: 'I-CUP',
       name: 'イタリア・カップ',
       shortName: 'I-CUP',
       tier: 'major',
-      img: 'assets/images/trophies/trophy_ita_cup.webp?v=2',
+      img: trophyImgUrl('trophy_ita_cup.webp'),
       requirement: 'イタリア国内杯（I-CUP）で優勝する'
     },
     {
       id: 'ita_d2',
       group: 'ITA',
+      row: 0,
       code: 'ITA-D2',
       name: 'イタリア2部リーグ',
       shortName: 'ITA-D2',
       tier: 'standard',
-      img: 'assets/images/trophies/trophy_ita_d2.webp',
+      img: trophyImgUrl('trophy_ita_d2.webp'),
       requirement: 'イタリア2部（ITA-D2）で優勝する'
     },
 
@@ -189,31 +208,34 @@
     {
       id: 'ger_d1',
       group: 'GER',
+      row: 0,
       code: 'GER-D1',
       name: 'ドイツ1部リーグ',
       shortName: 'GER-D1',
       tier: 'major',
-      img: 'assets/images/trophies/trophy_ger_d1.webp?v=2',
+      img: trophyImgUrl('trophy_ger_d1.webp'),
       requirement: 'ドイツ1部（GER-D1）で優勝する'
     },
     {
       id: 'ger_cup',
       group: 'GER',
+      row: 0,
       code: 'G-CUP',
       name: 'ドイツ・カップ',
       shortName: 'G-CUP',
       tier: 'major',
-      img: 'assets/images/trophies/trophy_ger_cup.webp',
+      img: trophyImgUrl('trophy_ger_cup.webp'),
       requirement: 'ドイツ国内杯（G-CUP）で優勝する'
     },
     {
       id: 'ger_d2',
       group: 'GER',
+      row: 0,
       code: 'GER-D2',
       name: 'ドイツ2部リーグ',
       shortName: 'GER-D2',
       tier: 'standard',
-      img: 'assets/images/trophies/trophy_ger_d2.webp',
+      img: trophyImgUrl('trophy_ger_d2.webp'),
       requirement: 'ドイツ2部（GER-D2）で優勝する'
     },
 
@@ -221,31 +243,34 @@
     {
       id: 'fra_d1',
       group: 'FRA',
+      row: 0,
       code: 'FRA-D1',
       name: 'フランス1部リーグ',
       shortName: 'FRA-D1',
       tier: 'major',
-      img: 'assets/images/trophies/trophy_fra_d1.webp',
+      img: trophyImgUrl('trophy_fra_d1.webp'),
       requirement: 'フランス1部（FRA-D1）で優勝する'
     },
     {
       id: 'fra_cup',
       group: 'FRA',
+      row: 0,
       code: 'F-CUP',
       name: 'フランス・カップ',
       shortName: 'F-CUP',
       tier: 'major',
-      img: 'assets/images/trophies/trophy_fra_cup.webp',
+      img: trophyImgUrl('trophy_fra_cup.webp'),
       requirement: 'フランス国内杯（F-CUP）で優勝する'
     },
     {
       id: 'fra_d2',
       group: 'FRA',
+      row: 0,
       code: 'FRA-D2',
       name: 'フランス2部リーグ',
       shortName: 'FRA-D2',
       tier: 'standard',
-      img: 'assets/images/trophies/trophy_fra_d2.webp',
+      img: trophyImgUrl('trophy_fra_d2.webp'),
       requirement: 'フランス2部（FRA-D2）で優勝する'
     }
   ];
@@ -646,32 +671,58 @@
       const items = TROPHY_CATALOG.filter(item => item.group === g.id);
       const earnedInGroup = items.filter(item => store.trophies && store.trophies[item.id] && store.trophies[item.id].count > 0).length;
 
-      const slotsHtml = items.map(item => {
-        const data = (store.trophies && store.trophies[item.id]) || null;
-        const count = data ? (data.count || 0) : 0;
-        const isEarned = count > 0;
-        const firstRec = (data && Array.isArray(data.records) && data.records.length > 0)
-          ? data.records[data.records.length - 1]
-          : null;
-        const latestRec = (data && Array.isArray(data.records) && data.records.length > 0)
-          ? data.records[0]
-          : null;
-        const plaqueText = isEarned && latestRec
-          ? `${latestRec.clubName || ''} ${latestRec.seasonYear || ''}`.trim()
-          : '未獲得';
+      // row 属性ごとに段を分割（例: ENG は上段3枠 + 下段4枠で各段ごとに木製棚板が付く）
+      const rowKeys = [...new Set(items.map(it => it.row || 0))].sort((a, b) => a - b);
+      const cabinetRowsHtml = rowKeys.map(rk => {
+        const rowItems = items.filter(it => (it.row || 0) === rk);
+        const colsCls = rowItems.length === 4 ? 'cols-4' : 'cols-3';
+
+        const trophiesCellsHtml = rowItems.map(item => {
+          const data = (store.trophies && store.trophies[item.id]) || null;
+          const count = data ? (data.count || 0) : 0;
+          const isEarned = count > 0;
+          return `
+            <button type="button" class="tr-alcove-slot ${isEarned ? 'is-earned' : 'is-locked'} tier-${item.tier}" data-tr-detail="${item.id}" data-tr-detail-scope="${scope}" aria-label="${escHtml(item.name)}">
+              <span class="tr-downlight-bulb" aria-hidden="true"></span>
+              <span class="tr-light-cone" aria-hidden="true"></span>
+              ${isEarned ? `<span class="tr-win-count mono">×${count}</span>` : ''}
+              <span class="tr-trophy-figure">
+                <img class="tr-trophy-img" src="${item.img}" alt="${escHtml(item.name)}" width="112" height="112" decoding="async" />
+              </span>
+              <span class="tr-contact-shadow" aria-hidden="true"></span>
+            </button>
+          `;
+        }).join('');
+
+        const plaquesCellsHtml = rowItems.map(item => {
+          const data = (store.trophies && store.trophies[item.id]) || null;
+          const count = data ? (data.count || 0) : 0;
+          const isEarned = count > 0;
+          const latestRec = (data && Array.isArray(data.records) && data.records.length > 0)
+            ? data.records[0]
+            : null;
+          const subText = isEarned && latestRec
+            ? `${latestRec.seasonYear || ''}`.trim() || (latestRec.clubName || '')
+            : '未獲得';
+          return `
+            <button type="button" class="tr-brass-plate ${isEarned ? 'is-earned' : 'is-locked'}" data-tr-detail="${item.id}" data-tr-detail-scope="${scope}" aria-label="${escHtml(item.name)}の詳細">
+              <span class="tr-brass-code mono">${escHtml(item.code)}</span>
+              <span class="tr-brass-sub mono">${escHtml(subText)}</span>
+            </button>
+          `;
+        }).join('');
 
         return `
-          <button type="button" class="tr-pedestal ${isEarned ? 'is-earned' : 'is-locked'} tier-${item.tier}" data-tr-detail="${item.id}" data-tr-detail-scope="${scope}" aria-label="${escHtml(item.name)}">
-            <div class="tr-spotlight" aria-hidden="true"></div>
-            ${isEarned ? `<span class="tr-win-count mono">×${count}</span>` : ''}
-            <div class="tr-trophy-visual">
-              <img class="tr-trophy-img" src="${item.img}" alt="${escHtml(item.name)}" width="112" height="112" loading="lazy" decoding="async" />
+          <div class="tr-cabinet-tier ${g.id === 'continental' ? 'is-hero-tier' : ''}">
+            <div class="tr-alcove-stage ${colsCls}">
+              <div class="tr-glass-sheen" aria-hidden="true"></div>
+              ${trophiesCellsHtml}
             </div>
-            <div class="tr-plaque">
-              <span class="tr-plaque-code mono">${escHtml(item.code)}</span>
-              <span class="tr-plaque-sub">${escHtml(plaqueText)}</span>
+            <div class="tr-wood-shelf-top" aria-hidden="true"></div>
+            <div class="tr-wood-shelf-front ${colsCls}">
+              ${plaquesCellsHtml}
             </div>
-          </button>
+          </div>
         `;
       }).join('');
 
@@ -681,9 +732,8 @@
             <span class="tr-shelf-title">${escHtml(g.label)}</span>
             <span class="tr-shelf-count mono ${earnedInGroup === items.length ? 'accent-green' : ''}">${earnedInGroup} / ${items.length}</span>
           </div>
-          <div class="tr-shelf-case">
-            <div class="tr-shelf-grid">${slotsHtml}</div>
-            <div class="tr-shelf-ledge" aria-hidden="true"></div>
+          <div class="tr-cabinet-frame">
+            ${cabinetRowsHtml}
           </div>
         </section>
       `;
@@ -768,10 +818,13 @@
 
     bodyEl.innerHTML = `
       <div class="tr-detail-stage ${isEarned ? 'is-earned' : 'is-locked'}">
+        <span class="tr-downlight-bulb" aria-hidden="true"></span>
         <div class="tr-detail-spotlight" aria-hidden="true"></div>
-        <img class="tr-detail-img" src="${item.img}" alt="${escHtml(item.name)}" width="180" height="180" decoding="async" />
-        <div class="tr-detail-plaque-bar mono">
-          <span>${escHtml(item.code)}</span>
+        <img class="tr-detail-img" src="${item.img}" alt="${escHtml(item.name)}" width="190" height="190" decoding="async" />
+        <div class="tr-detail-contact-shadow" aria-hidden="true"></div>
+        <div class="tr-detail-shelf-top" aria-hidden="true"></div>
+        <div class="tr-detail-shelf-front mono">
+          <span class="tr-detail-brass-code">${escHtml(item.code)}</span>
           <strong class="${isEarned ? 'accent-gold' : 'text-muted'}">${isEarned ? `獲得 ${count}回` : '未獲得'}</strong>
         </div>
       </div>
