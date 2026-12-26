@@ -46241,3 +46241,54 @@ body:not(.main-menu-active) .tab-view {
     padding: 11px 12px;
   }
 }
+
+/* ==========================================================================
+   初期指導体制の編成進捗バー（クラブ ＞ 監督・指導陣タブ上部）
+   ========================================================================== */
+.initial-staff-progress-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  background: #161a1e;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--radius-md);
+}
+
+.initial-staff-progress-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.initial-staff-progress-counts {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.initial-staff-progress-item {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.initial-staff-progress-item strong {
+  margin-left: 4px;
+  font-weight: 800;
+}
+
+.initial-staff-progress-item.is-done strong {
+  color: var(--accent-green);
+}
+
+.initial-staff-progress-item.is-pending strong {
+  color: var(--accent-gold);
+}
