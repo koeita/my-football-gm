@@ -8961,3 +8961,471 @@ function normalizePlayerRatedAppearances(obj, isCompEntry = false) {
   }
   obj[key] = (tot / apps < 5.2) ? Math.min(apps, Math.max(1, Math.round(tot / 6.5))) : apps;
 }
+
+/* ==========================================================================
+   代理人介入システム（4タイプ・関係値・一時金/手数料・出場確約・先行アプローチ）
+   ========================================================================== */
+const AGENT_TYPE_CONFIG = {
+  super: {
+    key: 'super',
+    label: '敏腕ビジネス型',
+    shortLabel: '敏腕型',
+    colorClass: 'accent-gold',
+    bonusMult: 1.35,
+    feeRate: 0.095,
+    renewalWageMult: 1.04,
+    approachSuccessBonus: 0.18,
+    approachDiscountRange: [0.16, 0.22],
+    approachFeeMult: 1.25,
+    promiseStrictness: 1.0,
+    traitsSummary: '一時金・手数料が高め。先行アプローチと移籍金交渉に強い'
+  },
+  balanced: {
+    key: 'balanced',
+    label: '堅実相場型',
+    shortLabel: '堅実型',
+    colorClass: 'text-main',
+    bonusMult: 1.0,
+    feeRate: 0.06,
+    renewalWageMult: 1.0,
+    approachSuccessBonus: 0.0,
+    approachDiscountRange: [0.12, 0.18],
+    approachFeeMult: 1.0,
+    promiseStrictness: 1.0,
+    traitsSummary: '条件は相場通り。誠実な取引で関係値が上がりやすい'
+  },
+  career: {
+    key: 'career',
+    label: 'キャリア重視型',
+    shortLabel: 'キャリア型',
+    colorClass: 'accent-green',
+    bonusMult: 0.85,
+    feeRate: 0.05,
+    renewalWageMult: 0.99,
+    approachSuccessBonus: 0.22,
+    approachDiscountRange: [0.14, 0.20],
+    approachFeeMult: 0.85,
+    promiseStrictness: 1.35,
+    traitsSummary: '手数料は控えめ。出場機会の確約を最重視し、控え選手の獲得に強い'
+  },
+  loyal: {
+    key: 'loyal',
+    label: 'ロイヤル家族型',
+    shortLabel: 'ロイヤル型',
+    colorClass: 'accent-cyan',
+    bonusMult: 0.65,
+    feeRate: 0.035,
+    renewalWageMult: 0.93,
+    approachSuccessBonus: -0.24,
+    approachDiscountRange: [0.10, 0.14],
+    approachFeeMult: 0.8,
+    promiseStrictness: 0.85,
+    traitsSummary: '手数料・一時金が低く延長に協力的。他クラブからの引き抜きには警戒心が強い'
+  }
+};
+
+const AGENT_MASTER_POOL = [
+  // super (6)
+  { id: 'ag_s1', name: 'M. Conti', agency: 'Conti Elite Sports', type: 'super', nationality: 'Italy', age: 52 },
+  { id: 'ag_s2', name: 'J. Mendes-Silva', agency: 'Lusitania Pro', type: 'super', nationality: 'Portugal', age: 49 },
+  { id: 'ag_s3', name: 'P. Zahavi-Kahn', agency: 'Apex Global', type: 'super', nationality: 'Germany', age: 56 },
+  { id: 'ag_s4', name: 'R. Delgado', agency: 'Iberia Prime', type: 'super', nationality: 'Spain', age: 47 },
+  { id: 'ag_s5', name: 'D. Sterling', agency: 'Mayfair Football', type: 'super', nationality: 'England', age: 51 },
+  { id: 'ag_s6', name: 'A. Moreau', agency: 'Etoile Management', type: 'super', nationality: 'France', age: 45 },
+  // balanced (6)
+  { id: 'ag_b1', name: 'T. Weber', agency: 'Rhein Sport', type: 'balanced', nationality: 'Germany', age: 46 },
+  { id: 'ag_b2', name: 'C. Henderson', agency: 'Albion Advisory', type: 'balanced', nationality: 'England', age: 48 },
+  { id: 'ag_b3', name: 'L. Bellini', agency: 'Studio Bellini', type: 'balanced', nationality: 'Italy', age: 44 },
+  { id: 'ag_b4', name: 'S. Navarro', agency: 'Navarro Partners', type: 'balanced', nationality: 'Spain', age: 43 },
+  { id: 'ag_b5', name: 'N. Laurent', agency: 'Hexagone Conseil', type: 'balanced', nationality: 'France', age: 47 },
+  { id: 'ag_b6', name: 'K. van Dijk', agency: 'Oranje Agency', type: 'balanced', nationality: 'Netherlands', age: 45 },
+  // career (6)
+  { id: 'ag_c1', name: 'E. Lindqvist', agency: 'Nordic Pathway', type: 'career', nationality: 'Sweden', age: 39 },
+  { id: 'ag_c2', name: 'H. Takahashi', agency: 'NextGen Pitch', type: 'career', nationality: 'Japan', age: 41 },
+  { id: 'ag_c3', name: 'F. Alvarez', agency: 'Cono Sur Talent', type: 'career', nationality: 'Argentina', age: 42 },
+  { id: 'ag_c4', name: 'O. Mensah', agency: 'Horizon Youth Pro', type: 'career', nationality: 'Ghana', age: 40 },
+  { id: 'ag_c5', name: 'B. Novak', agency: 'Central Talent Lab', type: 'career', nationality: 'Croatia', age: 38 },
+  { id: 'ag_c6', name: 'G. Brooks', agency: 'Meridian Players', type: 'career', nationality: 'England', age: 42 },
+  // loyal (6)
+  { id: 'ag_l1', name: 'R. Bennett', agency: 'Family Counsel', type: 'loyal', nationality: 'England', age: 55 },
+  { id: 'ag_l2', name: 'M. Rossi', agency: 'Casa Sport', type: 'loyal', nationality: 'Italy', age: 53 },
+  { id: 'ag_l3', name: 'J. Morales', agency: 'Familia Futbol', type: 'loyal', nationality: 'Spain', age: 54 },
+  { id: 'ag_l4', name: 'K. Fischer', agency: 'Treue Beratung', type: 'loyal', nationality: 'Germany', age: 57 },
+  { id: 'ag_l5', name: 'P. Dubois', agency: 'Maison Dubois', type: 'loyal', nationality: 'France', age: 51 },
+  { id: 'ag_l6', name: 'C. Ribeiro', agency: 'Raiz Sports', type: 'loyal', nationality: 'Brazil', age: 50 }
+];
+
+const SQUAD_STATUS_PROMISE_META = {
+  key: { key: 'key', label: '絶対的主力', minRate: 0.70, rateLabel: '出場70%+' },
+  first_team: { key: 'first_team', label: 'レギュラー', minRate: 0.45, rateLabel: '出場45%+' },
+  rotation: { key: 'rotation', label: 'ローテーション', minRate: 0.20, rateLabel: '出場20%+' },
+  backup: { key: 'backup', label: 'バックアップ', minRate: 0, rateLabel: '確約なし' }
+};
+
+function _hashAgentSeed(str) {
+  let h = 2166136261;
+  const s = String(str || 'player');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h >>> 0);
+}
+
+function getPlayerAgent(player) {
+  if (!player) return AGENT_MASTER_POOL[6];
+  if (player.agentId) {
+    const found = AGENT_MASTER_POOL.find(a => a.id === player.agentId);
+    if (found) return found;
+  }
+  const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(player) : (player.ovr || 70);
+  const age = Number(player.age || 24);
+  const seed = _hashAgentSeed(`${player.id || ''}_${player.name || ''}`);
+  const roll = seed % 100;
+  let type = 'balanced';
+  if (ovr >= 80) {
+    if (roll < 52) type = 'super';
+    else if (roll < 76) type = 'balanced';
+    else if (roll < 88) type = 'career';
+    else type = 'loyal';
+  } else if (age <= 22) {
+    if (roll < 48) type = 'career';
+    else if (roll < 72) type = 'balanced';
+    else if (roll < 86) type = 'super';
+    else type = 'loyal';
+  } else if (age >= 30 || player.isYouthGrad) {
+    if (roll < 42) type = 'loyal';
+    else if (roll < 74) type = 'balanced';
+    else if (roll < 88) type = 'super';
+    else type = 'career';
+  } else {
+    if (roll < 22) type = 'super';
+    else if (roll < 56) type = 'balanced';
+    else if (roll < 80) type = 'career';
+    else type = 'loyal';
+  }
+  const group = AGENT_MASTER_POOL.filter(a => a.type === type);
+  const picked = group[seed % group.length] || AGENT_MASTER_POOL[0];
+  player.agentId = picked.id;
+  return picked;
+}
+
+function getAgentTypeConfig(agentOrType) {
+  const key = typeof agentOrType === 'string' ? agentOrType : (agentOrType && agentOrType.type);
+  return AGENT_TYPE_CONFIG[key] || AGENT_TYPE_CONFIG.balanced;
+}
+
+function getAgentRelationValue(agentId) {
+  if (!agentId || typeof gameState === 'undefined' || !gameState) return 0;
+  if (!gameState.agentRelations || typeof gameState.agentRelations !== 'object') {
+    gameState.agentRelations = {};
+  }
+  const v = Number(gameState.agentRelations[agentId]);
+  return Number.isFinite(v) ? clamp(Math.round(v), -100, 100) : 0;
+}
+
+function adjustAgentRelation(agentId, delta) {
+  if (!agentId || typeof gameState === 'undefined' || !gameState) return 0;
+  if (!gameState.agentRelations || typeof gameState.agentRelations !== 'object') {
+    gameState.agentRelations = {};
+  }
+  const cur = getAgentRelationValue(agentId);
+  const next = clamp(cur + Math.round(Number(delta) || 0), -100, 100);
+  gameState.agentRelations[agentId] = next;
+  return next;
+}
+
+function getAgentRelationTier(agentId) {
+  const val = getAgentRelationValue(agentId);
+  if (val >= 30) {
+    return {
+      key: 'good',
+      label: '良好',
+      value: val,
+      colorClass: 'accent-green',
+      feeMult: 0.80,
+      bonusMult: 0.90,
+      wageMult: 0.97,
+      approachBonus: 0.12
+    };
+  }
+  if (val <= -30) {
+    return {
+      key: 'wary',
+      label: '警戒',
+      value: val,
+      colorClass: 'danger-red',
+      feeMult: 1.25,
+      bonusMult: 1.15,
+      wageMult: 1.05,
+      approachBonus: -0.15
+    };
+  }
+  return {
+    key: 'neutral',
+    label: '普通',
+    value: val,
+    colorClass: 'text-muted',
+    feeMult: 1.0,
+    bonusMult: 1.0,
+    wageMult: 1.0,
+    approachBonus: 0
+  };
+}
+
+function getDesiredSquadStatusForPlayer(player, club = null) {
+  if (!player) return 'first_team';
+  const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(player) : (player.ovr || 70);
+  const clubPlayers = club && Array.isArray(club.players) ? club.players : [];
+  let teamAvgOvr = 72;
+  if (clubPlayers.length >= 11) {
+    const top11 = [...clubPlayers]
+      .sort((a, b) => (typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(b) - getPlayerOverallRating(a) : 0))
+      .slice(0, 11);
+    teamAvgOvr = top11.reduce((s, pl) => s + (typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(pl) : 72), 0) / 11;
+  }
+  const diff = ovr - teamAvgOvr;
+  if (diff >= 3 || ovr >= 82) return 'key';
+  if (diff >= -3 || ovr >= 73) return 'first_team';
+  if (diff >= -8 || (player.age || 22) <= 21) return 'rotation';
+  return 'backup';
+}
+
+function getSquadStatusRank(status) {
+  const order = { backup: 0, rotation: 1, first_team: 2, key: 3 };
+  return order[status] ?? 2;
+}
+
+function computeAgentContractTerms(opts = {}) {
+  const {
+    player,
+    mode = 'personal_terms', // 'personal_terms' | 'renewal' | 'free_agent' | 'pre_contract' | 'agent_approach' | 'bulk_renewal'
+    demandedWage = 20,
+    offeredWage = demandedWage,
+    offeredYears = 3,
+    agreedFee = 0,
+    squadStatus = 'first_team',
+    desiredSquadStatus = 'first_team'
+  } = opts;
+
+  const agent = getPlayerAgent(player);
+  const cfg = getAgentTypeConfig(agent);
+  const rel = getAgentRelationTier(agent.id);
+
+  const annualDemanded = Math.max(100, Math.round(demandedWage * 52));
+  const annualOffered = Math.max(100, Math.round(offeredWage * 52));
+
+  // 要求契約一時金（£1k単位）
+  let baseBonusRatio = 0.22;
+  if (mode === 'free_agent' || mode === 'pre_contract') baseBonusRatio = 0.50;
+  else if (mode === 'renewal' || mode === 'bulk_renewal') baseBonusRatio = 0.18;
+  else if (mode === 'agent_approach') baseBonusRatio = 0.28;
+
+  const rawBonus = annualDemanded * baseBonusRatio * cfg.bonusMult * rel.bonusMult;
+  const demandedSigningBonus = Math.max(25, Math.round(rawBonus / 25) * 25);
+
+  // 代理人手数料（£1k単位）
+  let baseFee = 0;
+  if ((mode === 'personal_terms' || mode === 'agent_approach') && agreedFee > 0) {
+    baseFee = agreedFee * cfg.feeRate;
+  } else {
+    baseFee = annualOffered * Math.max(1, offeredYears) * cfg.feeRate * 0.55;
+  }
+  // 希望以上の序列を確約すると代理人手数料 -15%
+  const promiseDiscount = getSquadStatusRank(squadStatus) > getSquadStatusRank(desiredSquadStatus) ? 0.85 : 1.0;
+  const rawAgentFee = baseFee * rel.feeMult * promiseDiscount;
+  const maxFeeCap = agreedFee > 0 ? Math.max(150, Math.round(agreedFee * 0.12)) : Math.max(150, Math.round(annualOffered * 0.45));
+  const agentFee = clamp(Math.max(20, Math.round(rawAgentFee / 10) * 10), 20, maxFeeCap);
+
+  // 先行アプローチの口利き料（不成立時でも掛かる小額手数料）
+  const approachRetainerFee = Math.max(50, Math.round((Math.max(agreedFee, annualDemanded * 2) * 0.015 * cfg.approachFeeMult) / 10) * 10);
+
+  return {
+    agent,
+    cfg,
+    rel,
+    demandedSigningBonus,
+    agentFee,
+    approachRetainerFee
+  };
+}
+
+function getAgentSigningBonusWageFactor(offeredBonus, demandedBonus) {
+  const dem = Math.max(25, Number(demandedBonus) || 25);
+  const off = Math.max(0, Number(offeredBonus) || 0);
+  const ratio = (off - dem) / dem;
+  // 一時金を厚くすると要求週給が最大 -12% 低下、削ると最大 +12% 上昇
+  return clamp(1 - ratio * 0.10, 0.88, 1.12);
+}
+
+function getAgentSquadPromiseWageFactor(offeredStatus, desiredStatus, agentType = 'balanced') {
+  const cfg = getAgentTypeConfig(agentType);
+  const diff = getSquadStatusRank(offeredStatus) - getSquadStatusRank(desiredStatus);
+  if (diff >= 1) return clamp(1 - 0.05 * cfg.promiseStrictness, 0.92, 0.96);
+  if (diff === 0) return 1.0;
+  // 希望より低い序列を提示すると、キャリア重視型は強いペナルティ
+  return clamp(1 + Math.abs(diff) * 0.07 * cfg.promiseStrictness, 1.04, 1.24);
+}
+
+function getAgentIntroSpeech(agent, mode, relTier, player) {
+  const cfg = getAgentTypeConfig(agent);
+  const pName = (player && player.name) || 'クライアント';
+  if (mode === 'agent_approach') {
+    if (cfg.key === 'super') return `「クラブ間が難航しているようだな。先に条件を固めれば、${pName}の移籍希望を通じて価格を動かせる。」`;
+    if (cfg.key === 'career') return `「${pName}は出場機会を求めている。役割を確約してくれるなら、本人を説得して移籍を後押ししよう。」`;
+    if (cfg.key === 'loyal') return `「${pName}は現クラブへの愛着が強い。よほど誠意ある条件でない限り、先走った接触は難しいぞ。」`;
+    return `「先に本人側の条件を詰めておけば、クラブ間交渉も進めやすくなる。現実的な提示を期待する。」`;
+  }
+  if (relTier && relTier.key === 'good') {
+    return `「これまでの誠実な取引を評価している。手数料も抑えて前向きに話をまとめよう。」`;
+  }
+  if (relTier && relTier.key === 'wary') {
+    return `「前回の経緯もあり慎重にならざるを得ない。今回は相応の保証と条件を求める。」`;
+  }
+  if (cfg.key === 'super') return `「${pName}の価値は市場が証明している。相応の一時金と手数料を用意してほしい。」`;
+  if (cfg.key === 'career') return `「年俸以上にピッチでの立ち位置が重要だ。約束した出場機会は必ず守ってもらう。」`;
+  if (cfg.key === 'loyal') return `「無理な要求はしない。${pName}が腰を据えて戦える契約をまとめたい。」`;
+  return `「相場に見合った条件であればスムーズに合意できる。まずは提示を聞かせてもらおう。」`;
+}
+
+function canUseAgentApproachForTransfer(session, target, sellerClub, playerClub) {
+  if (!session || !target || !sellerClub || !playerClub) return { allowed: false, reason: '' };
+  if (session.mode !== 'transfer' || session.dealType !== 'buy') return { allowed: false, reason: '' };
+  if (session.completed || session.isFreeAgent) return { allowed: false, reason: '' };
+  if (session.agentApproachUsed) return { allowed: false, reason: '' };
+  if (target.agentApproachAgreed && target.agentApproachAgreed.clubId === playerClub.id && target.agentApproachAgreed.season === gameState.season) {
+    return { allowed: false, reason: '' };
+  }
+  if ((target.transferFailCount || 0) >= 2) return { allowed: false, reason: '' };
+  if (typeof isTransferWindowCurrentlyOpen === 'function' && !isTransferWindowCurrentlyOpen()) {
+    return { allowed: false, reason: '' };
+  }
+  const marketVal = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(target) : (session.demandedFee || 1000);
+  const isOverpriced = (session.demandedFee || 0) >= Math.round(marketVal * 1.15);
+  const isBlockedByClub = Boolean(session.dealBlocked && !String(session.dealBlockedReason || '').includes('登録上限') && !String(session.dealBlockedReason || '').includes('ウィンドウ'));
+  if (!isOverpriced && !session.isRivalClub && !isBlockedByClub) {
+    return { allowed: false, reason: '' };
+  }
+  return { allowed: true, isOverpriced, isBlockedByClub };
+}
+
+function getAgentApproachSuccessChance(target, sellerClub, playerClub, agent, relTier, offeredWage, requiredWage, offeredStatus, desiredStatus) {
+  const cfg = getAgentTypeConfig(agent);
+  let chance = 0.58 + cfg.approachSuccessBonus + (relTier ? relTier.approachBonus : 0);
+  // 提示条件が要求を上回るほど成功率上昇
+  const wageRatio = offeredWage / Math.max(1, requiredWage);
+  if (wageRatio >= 1.0) chance += Math.min(0.22, (wageRatio - 1.0) * 1.1 + 0.08);
+  else chance -= Math.min(0.45, (1.0 - wageRatio) * 1.8);
+  // 序列確約
+  const sDiff = getSquadStatusRank(offeredStatus) - getSquadStatusRank(desiredStatus);
+  chance += sDiff * 0.10;
+  // 現クラブで控え・契約残1年は引き抜きやすい
+  if (!target.isStarter) chance += 0.14;
+  if ((target.contractYears || 2) <= 1) chance += 0.12;
+  // 自クラブが格上ならさらに有利
+  const myRep = playerClub ? (playerClub.reputation || 70) : 70;
+  const sellRep = sellerClub ? (sellerClub.reputation || 70) : 70;
+  chance += clamp((myRep - sellRep) * 0.008, -0.15, 0.15);
+  return clamp(chance, 0.10, 0.92);
+}
+
+function recordPlayerSquadPromise(player, squadStatus, seasonNum) {
+  if (!player) return;
+  const status = squadStatus || 'first_team';
+  const meta = SQUAD_STATUS_PROMISE_META[status] || SQUAD_STATUS_PROMISE_META.first_team;
+  player.squadStatus = status;
+  player.squadPromise = {
+    status,
+    requiredRate: meta.minRate,
+    season: seasonNum || (typeof gameState !== 'undefined' && gameState ? gameState.season : 1),
+    warningSent: false,
+    broken: false
+  };
+}
+
+/**
+ * 出場機会の確約（代理人公約）を半期（1月1日）およびシーズン終了時に判定する
+ */
+function evaluateSquadPromises(phase = 'midseason') {
+  if (typeof gameState === 'undefined' || !gameState) return [];
+  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!playerClub || !Array.isArray(playerClub.players)) return [];
+
+  if (!gameState.promiseEvalHistory || typeof gameState.promiseEvalHistory !== 'object') {
+    gameState.promiseEvalHistory = {};
+  }
+  const evalKey = `s${gameState.season || 1}_${phase}`;
+  if (gameState.promiseEvalHistory[evalKey]) return [];
+
+  const teamMatches = Math.max(
+    Number(playerClub.played || 0),
+    Number(gameState.totalPlayerMatchesThisSeason || 0)
+  );
+  if (teamMatches < 5) return [];
+
+  gameState.promiseEvalHistory[evalKey] = true;
+  const alerts = [];
+
+  for (const p of playerClub.players) {
+    if (!p || p.isRetired || (p.loanStatus && (p.loanStatus.isLoan || p.loanStatus.isLoanOut))) continue;
+    const prom = p.squadPromise;
+    if (!prom || !prom.requiredRate || prom.requiredRate <= 0) continue;
+
+    const apps = Math.max(0, Number(p.appearances || 0));
+    const rate = apps / Math.max(1, teamMatches);
+    const agent = getPlayerAgent(p);
+    const meta = SQUAD_STATUS_PROMISE_META[prom.status] || SQUAD_STATUS_PROMISE_META.first_team;
+
+    if (rate >= prom.requiredRate) {
+      adjustAgentRelation(agent.id, 6);
+      p.morale = clamp((p.morale || 75) + 4, 10, 100);
+      prom.warningSent = false;
+      prom.broken = false;
+      continue;
+    }
+
+    const ratePct = Math.round(rate * 100);
+    const reqPct = Math.round(prom.requiredRate * 100);
+    if (!prom.warningSent) {
+      prom.warningSent = true;
+      adjustAgentRelation(agent.id, -10);
+      p.morale = clamp((p.morale || 75) - 8, 10, 100);
+      const msg = `${p.name}の代理人 ${agent.name} から出場機会についての警告（約束: ${meta.label} ${reqPct}%+ / 現在 ${ratePct}%）。`;
+      alerts.push({ player: p, agent, level: 'warn', msg });
+      if (typeof addDailyLog === 'function') addDailyLog(`【代理人警告】${msg}`);
+      if (typeof addInboxMessage === 'function') {
+        addInboxMessage({
+          senderType: 'agent',
+          senderName: `代理人 ${agent.name}`,
+          title: `出場機会の確約について：${p.name}`,
+          body: `${p.name}との「${meta.label}（出場${reqPct}%以上）」の約束に対し、現在の出場率は${ratePct}%に留まっています。今後の起用改善を強く求めます。`,
+          actionType: 'goto-roster-board',
+          actionLabel: '作戦ボードへ',
+          actionPayload: null
+        });
+      }
+    } else {
+      prom.broken = true;
+      adjustAgentRelation(agent.id, -20);
+      p.morale = clamp((p.morale || 75) - 16, 10, 100);
+      p.transferRequested = true;
+      const msg = `${p.name}の出場機会の約束（${meta.label}）が履行されず、代理人 ${agent.name} との関係が悪化しました。`;
+      alerts.push({ player: p, agent, level: 'broken', msg });
+      if (typeof addDailyLog === 'function') addDailyLog(`【出場確約違反】${msg}`);
+      if (typeof addInboxMessage === 'function') {
+        addInboxMessage({
+          senderType: 'agent',
+          senderName: `代理人 ${agent.name}`,
+          title: `出場確約の未達：${p.name}`,
+          body: `再三の要望にもかかわらず${p.name}の出場機会（現在${ratePct}% / 約束${reqPct}%+）が改善されませんでした。クライアントは移籍を含めた進路の再検討を望んでいます。`,
+          actionType: 'goto-roster-table',
+          actionLabel: '選手一覧へ',
+          actionPayload: null
+        });
+      }
+    }
+  }
+  return alerts;
+}
+
+

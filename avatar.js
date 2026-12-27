@@ -1981,6 +1981,33 @@ function getManagerAvatarHtml(manager, extraClass = 'avatar-sm', canvasSize = 48
 }
 
 /**
+ * 代理人アバターの生成（タイプ別スーツ＋タイのドット絵）
+ */
+function getAgentAvatarHtml(agent, extraClass = 'avatar-sm', canvasSize = 44) {
+  if (!agent) return '';
+  const kitMap = {
+    super: ['#1c1f26', '#f59e0b'],
+    balanced: ['#1f2937', '#e5e7eb'],
+    career: ['#172a26', '#2ecc71'],
+    loyal: ['#1e2636', '#38bdf8']
+  };
+  const suitKit = kitMap[agent.type] || ['#222a35', '#e5e7eb'];
+  return getPlayerAvatarHtml(
+    {
+      id: `agent_${agent.id || agent.name || 'x'}`,
+      name: agent.name || 'Agent',
+      nationality: agent.nationality || 'England',
+      age: agent.age || 44,
+      avatarData: agent.avatarData || null,
+      isManager: true
+    },
+    { kitColors: suitKit },
+    extraClass,
+    canvasSize
+  );
+}
+
+/**
  * コーチ陣アバターの生成（専門カテゴリ別トラックスーツのドット絵）
  */
 function getCoachKitColors(category) {
