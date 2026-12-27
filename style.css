@@ -38355,6 +38355,7 @@ body::-webkit-scrollbar,
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  gap: 0;
   padding: 0 18px 0;
 }
 
@@ -39045,7 +39046,7 @@ body::-webkit-scrollbar,
   }
   .cd-squad-controls {
     margin: 0 -14px;
-    padding: 8px 14px 8px 12px;
+    padding: 6px 14px 6px 12px;
   }
   .cd-squad-table-wrap {
     margin: 0 -14px;
