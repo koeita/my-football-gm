@@ -5022,3 +5022,76 @@ const GM_ACHIEVEMENTS_CATALOG = [
   { id: 'two_country_champ', category: 'キャリア', name: '国境を越えた名将', desc: '異なる2ヵ国の1部リーグ（D1）で優勝を達成する', pts: 220 },
   { id: 'multi_club_journey', category: 'キャリア', name: '旅する敏腕GM', desc: 'キャリア通算で3つ以上の異なるクラブを指揮する', pts: 140 }
 ];
+
+// ==========================================================================
+// Phase 4C: 長期プレステージ投資（クラブミュージアム・レジェンド銅像・海外提携クラブ）
+// ==========================================================================
+const CLUB_MUSEUM_LEVELS = [
+  { level: 0, name: '未建設', cost: 0, merchPct: 0, fanCapBonus: 0, desc: 'クラブの歴史・トロフィーを展示する常設ミュージアムを建設できます。' },
+  { level: 1, name: 'メモリアルギャラリー', cost: 8000, merchPct: 3, fanCapBonus: 2000, desc: '物販効率 +3%・ファン上限 +2,000・トロフィー来場ボーナス' },
+  { level: 2, name: 'ヘリテージ・ホール', cost: 14000, merchPct: 6, fanCapBonus: 4000, desc: '物販効率 +6%・ファン上限 +4,000・トロフィー来場ボーナス' },
+  { level: 3, name: 'クラブ・ミュージアム', cost: 22000, merchPct: 9, fanCapBonus: 6000, desc: '物販効率 +9%・ファン上限 +6,000・トロフィー来場ボーナス' },
+  { level: 4, name: '殿堂エクスペリエンス棟', cost: 32000, merchPct: 12, fanCapBonus: 8000, desc: '物販効率 +12%・ファン上限 +8,000・トロフィー来場ボーナス' },
+  { level: 5, name: '世界最高峰フットボール殿堂', cost: 44000, merchPct: 15, fanCapBonus: 10000, desc: '物販効率 +15%・ファン上限 +10,000・トロフィー来場ボーナス最大' }
+];
+
+const LEGEND_STATUE_CONFIG = {
+  maxStatues: 5,
+  costsByIndex: [15000, 17000, 19000, 22000, 25000],
+  fanCapBonusPerStatue: 2500,
+  minApps: 150,
+  minGoals: 100
+};
+
+const SATELLITE_CLUB_REGIONS = [
+  {
+    id: 'south_america',
+    name: '南米提携アカデミー',
+    partnerName: 'サンパウロ・アトレチコ連携拠点',
+    annualFee: 11000,
+    merchPct: 3,
+    youthPotBonus: 3,
+    matchScoutRegions: ['south_america', 'brazil', 'argentina'],
+    desc: '南米地域のユース発掘POT大幅強化・物販 +3%'
+  },
+  {
+    id: 'europe_continental',
+    name: '欧州大陸提携クラブ',
+    partnerName: 'ベネルクス・ユース連携拠点',
+    annualFee: 10000,
+    merchPct: 3,
+    youthPotBonus: 2,
+    matchScoutRegions: ['europe', 'western_europe', 'northern_europe', 'domestic'],
+    desc: '欧州地域のユース発掘POT強化・物販 +3%'
+  },
+  {
+    id: 'east_asia',
+    name: '東アジア商業・育成拠点',
+    partnerName: '東京・ソウル国際パートナーシップ',
+    annualFee: 9000,
+    merchPct: 5,
+    youthPotBonus: 2,
+    matchScoutRegions: ['asia', 'east_asia'],
+    desc: 'アジア商業物販 +5%・東アジアのユース発掘強化'
+  },
+  {
+    id: 'africa',
+    name: 'アフリカ発掘ネットワーク',
+    partnerName: '西アフリカ・フィジカル育成提携',
+    annualFee: 7000,
+    merchPct: 2,
+    youthPotBonus: 3,
+    matchScoutRegions: ['africa'],
+    desc: 'アフリカの身体能力系ユース発掘POT大幅強化・物販 +2%'
+  },
+  {
+    id: 'north_america',
+    name: '北米ブランド展開拠点',
+    partnerName: 'ニューヨーク商業パートナーシップ',
+    annualFee: 8000,
+    merchPct: 4,
+    youthPotBonus: 1,
+    matchScoutRegions: ['north_america', 'americas'],
+    desc: '北米商業物販 +4%・ファン基盤拡大'
+  }
+];

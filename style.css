@@ -49488,3 +49488,126 @@ body:not(.main-menu-active) .tab-view {
 .cd-node-avatar-circle.is-player-best11 {
   border-color: rgba(46, 204, 113, 0.72);
 }
+
+/* ==========================================================================
+   Phase 4C: 施設コンディション・個別リノベ・長期投資（ミュージアム・銅像・海外提携）
+   ========================================================================== */
+.facility-cond-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0 2px;
+  font-size: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  margin-top: 4px;
+}
+
+.facility-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.facility-card-footer .btn-upgrade-facility {
+  flex: 1 1 auto;
+}
+
+.facility-card-footer .btn-renovate-facility {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.prestige-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.prestige-section-head:first-child {
+  padding-top: 0;
+}
+
+.prestige-flat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.prestige-flat-row:last-child {
+  border-bottom: none;
+}
+
+.prestige-flat-row.is-active-partner {
+  background: rgba(46, 204, 113, 0.06);
+  padding-left: 8px;
+  padding-right: 8px;
+  margin-left: -8px;
+  margin-right: -8px;
+  border-radius: 6px;
+}
+
+.prestige-row-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.prestige-row-info {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.prestige-row-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prestige-row-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+.prestige-row-right {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.prestige-statue-builder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0 4px;
+  flex-wrap: wrap;
+}
+
+.prestige-statue-select {
+  flex: 1 1 180px;
+  min-width: 0;
+  background: #161a1e;
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-control);
+  padding: 7px 10px;
+  font-size: 13px;
+}
