@@ -4602,10 +4602,15 @@ tbody tr.row-injured:hover {
   border: none;
   padding: 0;
   font: inherit;
+  font-weight: 700;
   color: var(--text-main);
   text-align: left;
   transition: color 0.12s ease;
   text-decoration: none;
+}
+
+.player-name-link .player-name-text {
+  font-weight: 700;
 }
 
 .clickable-player-name:hover {
