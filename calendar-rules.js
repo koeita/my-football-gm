@@ -301,7 +301,7 @@
   }
 
   /**
-   * シーズン全体の全スロット計画（代表ウィーク・国際大会・WCT・N-CUP・L-CUP・欧州コンペ・リーグ戦）を算出
+   * シーズン全体の全スロット計画（代表ウィーク・国際大会・WCT・E-CUP等国内杯・L-CUP・欧州コンペ・リーグ戦）を算出
    * すべての試合間で最低中2日（日付差>=3日）、代表ウィーク/夏大会中の公式戦ゼロを保証する
    */
   function planSeasonSlots(seasonYear, totalRounds = 38, options = {}) {
@@ -543,7 +543,7 @@
     ];
 
     // 欧州木曜戦が入った週の週末を日曜に移した際、日曜がその後の代表ウィーク（金〜火）と被らないよう
-    // 「木曜日の3日後（日曜）が代表ウィークやN-CUPでないこと」も保証する
+    // 「木曜日の3日後（日曜）が代表ウィークや国内カップ戦でないこと」も保証する
     const isEuroCandidateValid = (o, prevEuroOff, dows) => {
       if (o <= prevEuroOff || o < 0 || o >= totalDays) return false;
       if (!dows.includes(dayDates[o].getDay())) return false;
@@ -553,7 +553,7 @@
       if (o >= boxingOff - 3 && o <= newYearOff + 2) return false;
       const wIdx = getWeekIndex(seasonYear, o);
       if (euroOccupiedWeeks.has(wIdx)) return false;
-      // 同一週にすでにN-CUPがある場合：木曜欧州戦＋土曜N-CUPは中1日(差2日)になりNG
+      // 同一週にすでに国内カップ戦がある場合：木曜欧州戦＋土曜国内カップ戦は中1日(差2日)になりNG
       if (ncupOccupiedWeeks.has(wIdx)) return false;
       // 木曜欧州戦の場合、その週の日曜(o+3)に代表ウィーク(金曜開始)が重ならないようにする
       if (dayDates[o].getDay() === 4 && blockedSet.has(o + 3)) return false;
@@ -669,10 +669,10 @@
         const wIdx = getWeekIndex(seasonYear, o);
         if (lt.roundKey !== 'FINAL') {
           if (euroOccupiedWeeks.has(wIdx) || lcupOccupiedWeeks.has(wIdx)) continue;
-          // 木曜欧州戦やN-CUPと週が被る場合、中2日はチェック済みだが同週1ミッドウィーク制約を優先
+          // 木曜欧州戦や国内カップ戦と週が被る場合、中2日はチェック済みだが同週1ミッドウィーク制約を優先
           if (ncupOccupiedWeeks.has(wIdx)) continue;
         } else {
-          // FINAL は日曜（または土曜）を強く優先（週末にN-CUPもリーグも置かないようにできる）
+          // FINAL は日曜（または土曜）を強く優先（週末に国内カップ戦もリーグも置かないようにできる）
           if (ncupOccupiedWeeks.has(wIdx)) continue;
         }
         const dowPenalty = lt.roundKey === 'FINAL' ? (dow === 0 ? 0 : (dow === 6 ? 1 : 50)) : (dow === 3 ? 0 : 2);
@@ -771,7 +771,7 @@
       const targetDow = preferSunday ? 0 : 6;
       if (dayDates[o].getDay() !== targetDow) continue;
 
-      // すでにその週の N-CUP や L-CUP FINAL があるならその週末はリーグなし
+      // すでにその週の国内カップ戦や L-CUP FINAL があるならその週末はリーグなし
       if (ncupOccupiedWeeks.has(wIdx)) continue;
       const hasWeekendLcupFinal = lcupSlots.some(s => s.roundKey === 'FINAL' && getWeekIndex(seasonYear, s.dayIndex) === wIdx && (dayDates[s.dayIndex].getDay() === 0 || dayDates[s.dayIndex].getDay() === 6));
       if (hasWeekendLcupFinal) continue;
@@ -826,7 +826,7 @@
 
     if (leagueSet.size < targetRounds) {
       const midweekCandidates = [];
-      // N-CUP準決勝・決勝で週末リーグが休みになる週は、欧州戦準決勝がなければミッドウィーク開催を積極的に開放
+      // 国内カップ戦準決勝・決勝で週末リーグが休みになる週は、欧州戦準決勝がなければミッドウィーク開催を積極的に開放
       const ncupLateWeeks = new Set(
         ncupSlots
           .filter(s => s.roundKey === 'SF' || s.roundKey === 'FINAL')
@@ -859,7 +859,7 @@
             // 8月〜9月第1週は開幕直後・代表ウィーク直前のためミッドウィーク追加を抑える
             priority -= 60;
           }
-          // ③ N-CUP準決勝・決勝週の空きミッドウィークにボーナス
+          // ③ 国内カップ戦準決勝・決勝週の空きミッドウィークにボーナス
           if (ncupLateWeeks.has(wIdx)) priority += 20;
         } else {
           if ([10, 11, 12, 1, 2, 3, 4].includes(month)) priority += 100;

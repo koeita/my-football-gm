@@ -88,8 +88,8 @@ class TestPhase4Targeted(unittest.TestCase):
         self.assertIn('ユーロ・チャンピオンズ・トロフィー', self.comp_js)
         self.assertIn('ユーロ・プレステージ・カップ', self.comp_js)
         self.assertIn('ユーロ・カンファレンス・シールド', self.comp_js)
-        self.assertIn('リーグ・トロフィー', self.comp_js)
-        self.assertIn('ナショナル・カップ', self.comp_js)
+        self.assertIn('リーグ・カップ', self.comp_js)
+        self.assertIn('イングランド・カップ', self.comp_js)
         self.assertIn('イングランド・セカンドディビジョン', self.comp_js)
 
         # 3. 略称タグ
@@ -97,7 +97,7 @@ class TestPhase4Targeted(unittest.TestCase):
         self.assertIn("'EPC'", self.comp_js)
         self.assertIn("'ECS'", self.comp_js)
         self.assertIn("'L-CUP'", self.comp_js)
-        self.assertIn("'N-CUP'", self.comp_js)
+        self.assertIn("'E-CUP'", self.comp_js)
 
         # 4. 旧実在名称が表示テキストとして残っていないこと
         self.assertNotIn('カラバオ', self.index_html)
@@ -237,9 +237,9 @@ class TestPhase4Targeted(unittest.TestCase):
         """国内カップ戦の1回戦（R32）が2回戦と誤表記されず、1回戦として正しく表示されること"""
         # competitions.js の domesticCupScheduleList で R32 が「1回戦」になっていること
         self.assertIn("roundKey: 'R32', label: 'L-CUP 4回戦'", self.comp_js)
-        self.assertIn("roundKey: 'R32', label: 'N-CUP 4回戦'", self.comp_js)
+        self.assertIn("roundKey: 'R32', label: 'E-CUP 4回戦'", self.comp_js)
         self.assertNotIn("roundKey: 'R32', label: 'L-CUP 2回戦'", self.comp_js)
-        self.assertNotIn("roundKey: 'R32', label: 'N-CUP 2回戦'", self.comp_js)
+        self.assertNotIn("roundKey: 'R32', label: 'E-CUP 2回戦'", self.comp_js)
 
         # main.js の getCalendarDayPlayerMatch で R32 が「1回戦」にマッピングされていること
         self.assertIn("day.cupRoundKey === 'R32'", self.main_js)
