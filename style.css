@@ -19067,8 +19067,8 @@ body {
 .skip-date-modal-card {
   max-width: 680px;
   width: 96vw;
-  height: min(82vh, 680px);
-  max-height: 90vh;
+  height: min(88dvh, 720px);
+  max-height: 92dvh;
   display: flex;
   flex-direction: column;
   background-color: #1a1d20;
@@ -48735,22 +48735,66 @@ body:not(.main-menu-active) .tab-view {
    ========================================================================== */
 .skip-preset-bar {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 10px;
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin-bottom: 0;
+  flex-shrink: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.skip-preset-bar::-webkit-scrollbar {
+  display: none;
 }
 
 .skip-preset-btn {
-  flex: 1 1 auto;
-  min-width: 76px;
+  flex: 1 0 auto;
   white-space: nowrap;
-  font-size: 12px;
-  padding: 7px 10px;
+  font-size: 11px;
+  line-height: 1.2;
+  padding: 5px 8px;
 }
 
 .skip-preset-btn.is-active {
   background: rgba(46, 204, 113, 0.16);
   color: var(--accent-green);
+}
+
+.bulk-renewal-avatar {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bulk-renewal-avatar canvas,
+.bulk-renewal-avatar img {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.bulk-renewal-stats-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.bulk-renewal-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.bulk-renewal-replace-btn {
+  padding: 4px 8px;
+  font-size: 11.5px;
+  white-space: nowrap;
 }
 
 .roster-expiring-toggle.active {

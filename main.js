@@ -3980,7 +3980,9 @@ function finishSkipRun() {
     if (checkAndShowManagerTrustCrisis()) return;
   }
   const hasElapsed = finishedState && finishedState.snapshot && (gameState.currentDayIndex || 0) > finishedState.snapshot.startIdx;
-  if (!gameState.isSeasonOver && !gameState.isGameOver && hasElapsed) {
+  if (gameState.isSeasonOver && !gameState.isGameOver && gameState.lastSeasonSummaryHubCtx && typeof openSeasonSummaryHubModal === 'function') {
+    openSeasonSummaryHubModal(gameState.lastSeasonSummaryHubCtx);
+  } else if (!gameState.isSeasonOver && !gameState.isGameOver && hasElapsed) {
     openSkipReportModal(buildSkipReport(finishedState));
   } else {
     const awardsModal = document.getElementById('season-awards-box');
@@ -8049,6 +8051,20 @@ function processSeasonEnd(isSkipped = false) {
   const pendingLegends = Array.isArray(gameState._pendingRetiredLegends) ? [...gameState._pendingRetiredLegends] : [];
   gameState._pendingRetiredLegends = [];
 
+  const seasonHubCtx = {
+    club: playerClub,
+    season: finishedSeasonNum || gameState.season || 1,
+    divLabel: seasonDivLabel,
+    rank: playerRank,
+    settlement: gameState.lastSettlement || null,
+    awards: seasonAwardsObj || null,
+    retiredLegends: pendingLegends,
+    pledgeEval: seasonPledgeEval,
+    promoRelResult,
+    jobOffers: Array.isArray(gameState.pendingGmJobOffers) ? gameState.pendingGmJobOffers : []
+  };
+  gameState.lastSeasonSummaryHubCtx = seasonHubCtx;
+
   if (!isSkipped && !gameState.isGameOver && gameState.pendingBoardCrisis && typeof openBoardCrisisModal === 'function') {
     openBoardCrisisModal();
     return;
@@ -8056,18 +8072,7 @@ function processSeasonEnd(isSkipped = false) {
 
   const proceedSeasonEndGuide = () => {
     if (typeof openSeasonSummaryHubModal === 'function') {
-      openSeasonSummaryHubModal({
-        club: playerClub,
-        season: finishedSeasonNum || gameState.season || 1,
-        divLabel: seasonDivLabel,
-        rank: playerRank,
-        settlement: gameState.lastSettlement || null,
-        awards: seasonAwardsObj || null,
-        retiredLegends: pendingLegends,
-        pledgeEval: seasonPledgeEval,
-        promoRelResult,
-        jobOffers: Array.isArray(gameState.pendingGmJobOffers) ? gameState.pendingGmJobOffers : []
-      });
+      openSeasonSummaryHubModal(seasonHubCtx);
       return;
     }
     if (typeof renderAll === 'function') renderAll();
@@ -14207,6 +14212,13 @@ function handleGmDutyAction(actionKey) {
   if (actionKey === 'open-initial-staff-setup') {
     if (typeof navigateToInitialStaffSetupTab === 'function') {
       navigateToInitialStaffSetupTab();
+    }
+    return;
+  }
+
+  if (actionKey === 'open-season-summary-hub') {
+    if (gameState.lastSeasonSummaryHubCtx && typeof openSeasonSummaryHubModal === 'function') {
+      openSeasonSummaryHubModal(gameState.lastSeasonSummaryHubCtx);
     }
     return;
   }
@@ -21615,7 +21627,16 @@ function renderGmDuties() {
       desc: `資金 ${formatMoney(playerClub.funds)} の債務超過によりキャリア終了となりました`,
       action: 'restart-game'
     });
-  } else if (playerClub.funds < 0) {
+  } else if (gameState.isSeasonOver && gameState.lastSeasonSummaryHubCtx) {
+    duties.push({
+      level: 'normal',
+      badge: '総括',
+      title: `${formatSeasonSlash(gameState.season)} 年間総括ハブ`,
+      desc: '最終順位・収支・年間表彰・引退レジェンド・GMオファーを確認',
+      action: 'open-season-summary-hub'
+    });
+  }
+  if (!gameState.isGameOver && playerClub.funds < 0) {
     duties.push({
       level: 'critical',
       badge: '重要',
@@ -57753,38 +57774,102 @@ function openBulkStaffRenewalModal() {
 
   const items = [];
   if (club.manager && (club.manager.contractYears || 0) <= 0) {
+    const mgr = club.manager;
+    const mst = mgr.stats || { tactics: 70, motivation: 70, development: 70, discipline: 70 };
+    const rTac = typeof getStaffStatRank === 'function' ? getStaffStatRank(mst.tactics) : 'B';
+    const rMot = typeof getStaffStatRank === 'function' ? getStaffStatRank(mst.motivation) : 'B';
+    const rDev = typeof getStaffStatRank === 'function' ? getStaffStatRank(mst.development) : 'B';
+    const rDis = typeof getStaffStatRank === 'function' ? getStaffStatRank(mst.discipline) : 'B';
     items.push({
       key: 'manager',
       kind: 'manager',
       roleLabel: '監督',
-      name: club.manager.name,
-      age: club.manager.age || 45,
-      rank: club.manager.rank || 'B',
-      weeklyWage: club.manager.weeklyWage || 0,
+      name: mgr.name,
+      age: mgr.age || 45,
+      weeklyWage: mgr.weeklyWage || 0,
+      avatarHtml: typeof getManagerAvatarHtml === 'function' ? getManagerAvatarHtml(mgr, 'avatar-md', 40) : '',
+      statsHtml: `<span>戦術 <strong class="stat-rank-${rTac}">${rTac}</strong></span><span>人心 <strong class="stat-rank-${rMot}">${rMot}</strong></span><span>育成 <strong class="stat-rank-${rDev}">${rDev}</strong></span><span>規律 <strong class="stat-rank-${rDis}">${rDis}</strong></span>`,
       checked: true,
-      ref: club.manager
+      ref: mgr
     });
   }
   const expiredCoaches = typeof getExpiredPlayerCoaches === 'function' ? getExpiredPlayerCoaches(club) : [];
   expiredCoaches.forEach((ec, idx) => {
+    const co = ec.coach;
+    if (typeof ensureCoachStats === 'function') ensureCoachStats(co);
+    const cst = co.stats || { coaching: 70, youthDev: 70, analysis: 70 };
+    const rC = typeof getStaffStatRank === 'function' ? getStaffStatRank(cst.coaching) : 'B';
+    const rY = typeof getStaffStatRank === 'function' ? getStaffStatRank(cst.youthDev) : 'B';
+    const rA = typeof getStaffStatRank === 'function' ? getStaffStatRank(cst.analysis) : 'B';
     items.push({
       key: `coach_${ec.category}_${ec.slotIndex}_${idx}`,
       kind: 'coach',
       category: ec.category,
       slotIndex: ec.slotIndex,
       roleLabel: `${ec.roleLabel}コーチ`,
-      name: ec.coach.name,
-      age: ec.coach.age || 45,
-      rank: ec.coach.rank || 'B',
-      weeklyWage: ec.coach.weeklyWage || 0,
+      name: co.name,
+      age: co.age || 45,
+      weeklyWage: co.weeklyWage || 0,
+      avatarHtml: typeof getCoachAvatarHtml === 'function' ? getCoachAvatarHtml(co, 'avatar-md', 40) : '',
+      statsHtml: `<span>指導 <strong class="stat-rank-${rC}">${rC}</strong></span><span>育成 <strong class="stat-rank-${rY}">${rY}</strong></span><span>分析 <strong class="stat-rank-${rA}">${rA}</strong></span>`,
       checked: true,
-      ref: ec.coach
+      ref: co
     });
   });
 
   if (items.length === 0) return false;
   if (tagEl) tagEl.textContent = 'スタッフ契約満了';
-  if (titleEl) titleEl.textContent = `満了スタッフ 一括延長 (${items.length}名)`;
+  if (titleEl) titleEl.textContent = `満了スタッフ 契約管理 (${items.length}名)`;
+
+  const renderStaffDoneReport = (pickedItems) => {
+    const totalWage = pickedItems.reduce((s, it) => s + (it.weeklyWage || 0), 0);
+    if (tagEl) tagEl.textContent = '契約延長 完了';
+    if (titleEl) titleEl.textContent = `スタッフ ${pickedItems.length}名の契約を延長しました`;
+    if (summaryEl) {
+      summaryEl.innerHTML = `
+        <div class="ui-plate-grid cols-2">
+          <div class="ui-stat-plate is-highlight">
+            <span class="ui-plate-label">延長完了</span>
+            <span class="ui-plate-val mono accent-green">${pickedItems.length}名 (+2年)</span>
+          </div>
+          <div class="ui-stat-plate">
+            <span class="ui-plate-label">対象スタッフ週給計</span>
+            <span class="ui-plate-val mono">${formatWage(totalWage)}</span>
+          </div>
+        </div>
+      `;
+    }
+    bodyEl.innerHTML = `
+      <div class="commercial-flat-list">
+        ${pickedItems.map(it => `
+          <div class="bulk-renewal-row" style="cursor:default;">
+            <div class="bulk-renewal-left">
+              ${it.avatarHtml ? `<div class="bulk-renewal-avatar">${it.avatarHtml}</div>` : ''}
+              <div class="bulk-renewal-info">
+                <div class="bulk-renewal-name-line">
+                  <span class="bulk-renewal-name">${escapeCommHtml(it.name)}</span>
+                </div>
+                <div class="bulk-renewal-meta">${escapeCommHtml(it.roleLabel)} · ${it.age}歳</div>
+              </div>
+            </div>
+            <div class="bulk-renewal-right mono">
+              <div class="bulk-renewal-wage accent-green">残${it.ref ? it.ref.contractYears : 2}年契約</div>
+              <div class="bulk-renewal-sub">${formatWage(it.weeklyWage)}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+    footerEl.innerHTML = `
+      <button type="button" class="btn btn-primary" id="btn-bulk-staff-done-close">確認完了</button>
+    `;
+    const doneBtn = document.getElementById('btn-bulk-staff-done-close');
+    if (doneBtn) {
+      doneBtn.addEventListener('click', () => {
+        closeBulkRenewalModal();
+      });
+    }
+  };
 
   const renderStaffBulk = () => {
     const selected = items.filter(it => it.checked);
@@ -57797,7 +57882,7 @@ function openBulkStaffRenewalModal() {
             <span class="ui-plate-val mono">${selected.length} / ${items.length}名</span>
           </div>
           <div class="ui-stat-plate">
-            <span class="ui-plate-label">延長後 週給合計</span>
+            <span class="ui-plate-label">延長対象 週給合計</span>
             <span class="ui-plate-val mono">${formatWage(totalWage)}</span>
           </div>
         </div>
@@ -57806,27 +57891,31 @@ function openBulkStaffRenewalModal() {
     bodyEl.innerHTML = `
       <div class="commercial-flat-list">
         ${items.map((it, i) => `
-          <label class="bulk-renewal-row ${it.checked ? '' : 'is-unchecked'}" data-bulk-idx="${i}">
-            <div class="bulk-renewal-left">
+          <div class="bulk-renewal-row ${it.checked ? '' : 'is-unchecked'}" data-bulk-row-idx="${i}">
+            <label class="bulk-renewal-left" style="cursor:pointer;">
               <input type="checkbox" class="bulk-renewal-check" data-bulk-idx="${i}" ${it.checked ? 'checked' : ''}>
+              ${it.avatarHtml ? `<div class="bulk-renewal-avatar">${it.avatarHtml}</div>` : ''}
               <div class="bulk-renewal-info">
                 <div class="bulk-renewal-name-line">
                   <span class="bulk-renewal-name">${escapeCommHtml(it.name)}</span>
-                  <span class="mono text-muted" style="font-size:11.5px;">Rank ${escapeCommHtml(it.rank)}</span>
                 </div>
                 <div class="bulk-renewal-meta">${escapeCommHtml(it.roleLabel)} · ${it.age}歳</div>
+                <div class="bulk-renewal-stats-line mono">${it.statsHtml}</div>
               </div>
+            </label>
+            <div class="bulk-renewal-actions">
+              <div class="bulk-renewal-right mono">
+                <div class="bulk-renewal-wage">${formatWage(it.weeklyWage)}</div>
+                <div class="bulk-renewal-sub accent-green">+2年</div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm bulk-renewal-replace-btn" data-replace-idx="${i}">交代</button>
             </div>
-            <div class="bulk-renewal-right mono">
-              <div class="bulk-renewal-wage">${formatWage(it.weeklyWage)}</div>
-              <div class="bulk-renewal-sub accent-green">+2年延長</div>
-            </div>
-          </label>
+          </div>
         `).join('')}
       </div>
     `;
     footerEl.innerHTML = `
-      <button type="button" class="btn btn-secondary" id="btn-bulk-staff-individual">個別対応・交代へ</button>
+      <button type="button" class="btn btn-secondary" id="btn-bulk-staff-toggle-all">${selected.length === items.length ? '全解除' : '全選択'}</button>
       <button type="button" class="btn btn-primary" id="btn-bulk-staff-execute" ${selected.length === 0 ? 'disabled' : ''}>選択スタッフを一括延長 (${selected.length}名)</button>
     `;
 
@@ -57840,15 +57929,27 @@ function openBulkStaffRenewalModal() {
       });
     });
 
-    const indivBtn = document.getElementById('btn-bulk-staff-individual');
-    if (indivBtn) {
-      indivBtn.addEventListener('click', () => {
+    bodyEl.querySelectorAll('[data-replace-idx]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = parseInt(btn.dataset.replaceIdx, 10);
+        const it = items[idx];
+        if (!it) return;
         closeBulkRenewalModal();
-        if (hasPendingManagerRenewalDecision(club)) {
-          openManagerRenewalDecisionModal({ forceSingle: true });
-        } else if (hasPendingCoachRenewalDecision(club)) {
-          openCoachRenewalDecisionModal({ forceSingle: true });
+        if (it.kind === 'manager') {
+          if (typeof openManagerHireModal === 'function') openManagerHireModal();
+        } else if (typeof openCoachHireModal === 'function') {
+          openCoachHireModal(it.category, it.slotIndex);
         }
+      });
+    });
+
+    const toggleBtn = document.getElementById('btn-bulk-staff-toggle-all');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', () => {
+        const nextVal = selected.length !== items.length;
+        items.forEach(it => { it.checked = nextVal; });
+        renderStaffBulk();
       });
     }
 
@@ -57873,18 +57974,9 @@ function openBulkStaffRenewalModal() {
         if (typeof addDailyLog === 'function') {
           addDailyLog(`【スタッフ一括延長】${extendedNames.join('・')} の契約を2年延長しました。`);
         }
-        closeBulkRenewalModal();
         if (typeof renderAll === 'function') renderAll();
         if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') saveGameToStorage(false);
-        if (typeof showToast === 'function') {
-          showToast(`スタッフ ${picked.length}名の契約を一括延長しました`, 'success');
-        }
-        // 未チェックの満了スタッフが残っている場合は個別対応を案内
-        if (hasPendingManagerRenewalDecision(club)) {
-          openManagerRenewalDecisionModal({ forceSingle: true });
-        } else if (hasPendingCoachRenewalDecision(club)) {
-          openCoachRenewalDecisionModal({ forceSingle: true });
-        }
+        renderStaffDoneReport(picked);
       });
     }
   };
@@ -58031,12 +58123,54 @@ function openBulkPlayerRenewalModal() {
         if (typeof addDailyLog === 'function') {
           addDailyLog(`【選手契約一括更新】${names.slice(0, 6).join('・')}${names.length > 6 ? ` 他${names.length - 6}名` : ''} と契約を更新しました。`);
         }
-        closeBulkRenewalModal();
         if (typeof renderAll === 'function') renderAll();
         if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') saveGameToStorage(false);
-        if (typeof showToast === 'function') {
-          showToast(`選手 ${picked.length}名の契約を一括更新しました`, 'success');
+
+        const afterPayroll = typeof getClubWeeklyPayroll === 'function' ? getClubWeeklyPayroll(club) : 0;
+        const afterBudget = typeof club.wageBudgetWeekly === 'number' && club.wageBudgetWeekly > 0 ? club.wageBudgetWeekly : (afterPayroll + 100);
+        const afterRem = afterBudget - afterPayroll;
+        if (tagEl) tagEl.textContent = '契約更新 完了';
+        if (titleEl) titleEl.textContent = `選手 ${picked.length}名の契約を更新しました`;
+        if (summaryEl) {
+          summaryEl.innerHTML = `
+            <div class="ui-plate-grid cols-2">
+              <div class="ui-stat-plate is-highlight">
+                <span class="ui-plate-label">更新完了 / 週給増減</span>
+                <span class="ui-plate-val mono accent-green">${picked.length}名 · ${totalDeltaWage >= 0 ? '+' : ''}${formatWage(totalDeltaWage)}</span>
+              </div>
+              <div class="ui-stat-plate">
+                <span class="ui-plate-label">更新後の給与残枠</span>
+                <span class="ui-plate-val mono ${afterRem < 0 ? 'text-danger' : 'accent-green'}">${afterRem >= 0 ? '+' : ''}${formatWage(afterRem)}</span>
+              </div>
+            </div>
+          `;
         }
+        bodyEl.innerHTML = `
+          <div class="commercial-flat-list">
+            ${picked.map(it => `
+              <div class="bulk-renewal-row" style="cursor:default;">
+                <div class="bulk-renewal-left">
+                  <div class="bulk-renewal-info">
+                    <div class="bulk-renewal-name-line">
+                      <span class="pos-inline pos-${escapeCommHtml(it.player.pos)}">${escapeCommHtml(it.player.pos)}</span>
+                      <span class="bulk-renewal-name">${escapeCommHtml(it.player.name)}</span>
+                    </div>
+                    <div class="bulk-renewal-meta mono">新契約 ${it.demandYears}年 · 士気上昇</div>
+                  </div>
+                </div>
+                <div class="bulk-renewal-right mono">
+                  <div class="bulk-renewal-wage accent-green">${formatWage(it.curWage)} → ${formatWage(it.demandWage)}</div>
+                  <div class="bulk-renewal-sub ${it.deltaWage > 0 ? 'text-warn' : 'accent-green'}">${it.deltaWage >= 0 ? '+' : ''}${formatWage(it.deltaWage)}</div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        footerEl.innerHTML = `
+          <button type="button" class="btn btn-primary" id="btn-bulk-player-done-close">確認完了</button>
+        `;
+        const doneBtn = document.getElementById('btn-bulk-player-done-close');
+        if (doneBtn) doneBtn.addEventListener('click', closeBulkRenewalModal);
       });
     }
   };
@@ -58102,14 +58236,14 @@ function syncSkipPresetBar() {
     btn.classList.toggle('is-active', targetIdx !== null && skipSelectedDayIndex === targetIdx);
     const dayObj = targetIdx !== null ? cal[targetIdx] : null;
     const baseLabelMap = {
-      next_match: '次の試合',
-      next_window: (cal[gameState.currentDayIndex || 0] && cal[gameState.currentDayIndex || 0].windowOpen) ? '市場締切' : '次の移籍窓',
+      next_match: '次試合',
+      next_window: (cal[gameState.currentDayIndex || 0] && cal[gameState.currentDayIndex || 0].windowOpen) ? '市場締切' : '移籍窓',
       midseason: '折り返し',
-      season_end: 'シーズン終了'
+      season_end: '今季末'
     };
     const baseLabel = baseLabelMap[key] || key;
     btn.textContent = dayObj && dayObj.month && dayObj.day
-      ? `${baseLabel} (${dayObj.month}/${dayObj.day})`
+      ? `${baseLabel} ${dayObj.month}/${dayObj.day}`
       : baseLabel;
   });
 
