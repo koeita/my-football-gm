@@ -5750,7 +5750,8 @@ function applyMonthlyRealTimeGrowthForClub(club, isPlayerClub = false) {
   // 2. ユースチーム選手の月次アカデミー成長（施設・コーチ連動＋ポジション配分＋頭打ちキャップ）
   if (Array.isArray(club.youthSquad) && club.youthSquad.length > 0) {
     const trainingLv = isPlayerClub && gameState && gameState.facilities ? (gameState.facilities.training || 1) : 2;
-    const facilityMult = 1.0 + (trainingLv - 1) * 0.055;
+    const trainEff = isPlayerClub && typeof getFacilityConditionEfficiency === 'function' ? getFacilityConditionEfficiency('training') : 1.0;
+    const facilityMult = 1.0 + (trainingLv - 1) * 0.055 * trainEff;
     let coachMult = 1.0;
     if (isPlayerClub && typeof getClubCoachingEffects === 'function') {
       const ce = getClubCoachingEffects(club);
@@ -6707,15 +6708,26 @@ function getClubMaxSupporters(club) {
     }
     const minPlayerCap = div === 'd4' ? 8500 : (div === 'd3' ? 12000 : (div === 'd2' ? 18000 : 26000));
     const baseCap = Math.max(minPlayerCap, Math.round(initSup * 1.18), Math.round(stCap * 1.05));
-    const lvBonus = (stadiumLv - 1) * 2500;
-    // タイトル獲得実績・長期クラブ格付けによる動的ファンベース上限拡張（最大10万人規模）
+    const stadiumEff = typeof getFacilityConditionEfficiency === 'function' ? getFacilityConditionEfficiency('stadium') : 1.0;
+    const lvBonus = Math.round((stadiumLv - 1) * 2500 * stadiumEff);
+    // タイトル獲得実績・長期クラブ格付けによる動的ファンベース上限拡張
     let trophyBonus = 0;
     if (typeof gameState !== 'undefined' && gameState && gameState.clubHallOfFame && Array.isArray(gameState.clubHallOfFame.seasonTimeline)) {
       const tl = gameState.clubHallOfFame.seasonTimeline;
       const majorTitles = tl.filter(x => x && (x.leagueTitle || x.euroTitle || x.cupTitle)).length;
       trophyBonus = Math.min(25000, majorTitles * 2500);
     }
-    return Math.min(100000, baseCap + lvBonus + trophyBonus);
+    // Phase 4C: クラブミュージアム＆レジェンド銅像によるファン上限拡張
+    let prestigeCapBonus = 0;
+    if (typeof getClubPrestigeState === 'function') {
+      const pr = getClubPrestigeState();
+      const mDefs = typeof CLUB_MUSEUM_LEVELS !== 'undefined' ? CLUB_MUSEUM_LEVELS : [];
+      const mDef = mDefs.find(m => m && m.level === (pr.museumLevel || 0));
+      if (mDef) prestigeCapBonus += (mDef.fanCapBonus || 0);
+      const statuePer = (typeof LEGEND_STATUE_CONFIG !== 'undefined' && LEGEND_STATUE_CONFIG.fanCapBonusPerStatue) || 2500;
+      prestigeCapBonus += (Array.isArray(pr.legendStatues) ? pr.legendStatues.length : 0) * statuePer;
+    }
+    return Math.min(125000, baseCap + lvBonus + trophyBonus + prestigeCapBonus);
   }
   if (divMeta && div !== 'd1') {
     return Math.min(divMeta.maxCpuSupporters, Math.max(Math.round(divMeta.minSupporters * 2), Math.round(initSup * 1.20)));
@@ -6969,14 +6981,36 @@ function getClubStadiumInfo(club, overrideStadiumId = null) {
   const stadiumLv = (club && club.isPlayer && typeof gameState !== 'undefined' && gameState.facilities && gameState.facilities.stadium)
     ? Math.max(1, Math.min(10, Number(gameState.facilities.stadium || 1)))
     : 1;
+  const stadiumEff = (club && club.isPlayer && typeof getFacilityConditionEfficiency === 'function')
+    ? getFacilityConditionEfficiency('stadium')
+    : 1.0;
+  let prestigeMerchPct = 0;
+  if (club && club.isPlayer && typeof getClubPrestigeState === 'function') {
+    const pr = getClubPrestigeState();
+    const mDefs = typeof CLUB_MUSEUM_LEVELS !== 'undefined' ? CLUB_MUSEUM_LEVELS : [];
+    const mDef = mDefs.find(m => m && m.level === (pr.museumLevel || 0));
+    if (mDef && mDef.merchPct) {
+      prestigeMerchPct += mDef.merchPct;
+      const tl = (typeof gameState !== 'undefined' && gameState.clubHallOfFame && Array.isArray(gameState.clubHallOfFame.seasonTimeline))
+        ? gameState.clubHallOfFame.seasonTimeline
+        : [];
+      const trophyCount = tl.reduce((acc, x) => acc + ((x && Array.isArray(x.titles)) ? x.titles.length : 0), 0);
+      prestigeMerchPct += Math.min(6, trophyCount * 0.5);
+    }
+    const satDefs = typeof SATELLITE_CLUB_REGIONS !== 'undefined' ? SATELLITE_CLUB_REGIONS : [];
+    (Array.isArray(pr.satelliteClubs) ? pr.satelliteClubs : []).forEach(sid => {
+      const sd = satDefs.find(x => x && x.id === sid);
+      if (sd && sd.merchPct) prestigeMerchPct += sd.merchPct;
+    });
+  }
   const capacity = preset.capacity || preset.baseCapacity || 20000;
   const maintenancePerMatchK = preset.maintenancePerMatchK || 140;
   return {
     ...preset,
     stadiumLv,
     facilityLv: stadiumLv,
-    facilityMerchMult: 1 + (stadiumLv - 1) * 0.03,
-    facilityPriceTolerance: (stadiumLv - 1) * 0.015,
+    facilityMerchMult: 1 + (stadiumLv - 1) * 0.03 * stadiumEff + (prestigeMerchPct / 100),
+    facilityPriceTolerance: (stadiumLv - 1) * 0.015 * stadiumEff,
     capacity,
     maintenancePerMatchK
   };
@@ -8289,9 +8323,26 @@ function advanceYouthScoutingDaily() {
 
     if (task.daysUntilNextReport === 0 || task.daysRemaining === 0) {
       const activeHomeNat = typeof getActiveHomeNationality === 'function' ? getActiveHomeNationality() : 'England';
-      const reg = (typeof getYouthScoutRegionDef === 'function' ? getYouthScoutRegionDef(task.regionId) : regions[task.regionId]) || { name: task.regionName || '国内', homeProb: 0.8, nationalities: [activeHomeNat], potentialBonus: 0 };
+      const baseReg = (typeof getYouthScoutRegionDef === 'function' ? getYouthScoutRegionDef(task.regionId) : regions[task.regionId]) || { name: task.regionName || '国内', homeProb: 0.8, nationalities: [activeHomeNat], potentialBonus: 0 };
+      const reg = { ...baseReg };
       const sLv = (gameState.facilities && gameState.facilities.scouting) ? gameState.facilities.scouting : 1;
-      const foundCount = (sLv >= 5 && Math.random() < 0.45) ? 2 : 1;
+      const scoutEff = typeof getFacilityConditionEfficiency === 'function' ? getFacilityConditionEfficiency('scouting') : 1.0;
+      let satMatched = false;
+      if (typeof getClubPrestigeState === 'function' && typeof SATELLITE_CLUB_REGIONS !== 'undefined') {
+        const pr = getClubPrestigeState();
+        const activeSats = Array.isArray(pr.satelliteClubs) ? pr.satelliteClubs : [];
+        const regKey = String(task.regionId || '').toLowerCase();
+        for (const sid of activeSats) {
+          const sd = SATELLITE_CLUB_REGIONS.find(x => x && x.id === sid);
+          if (sd && Array.isArray(sd.matchScoutRegions) && sd.matchScoutRegions.some(k => regKey.includes(k))) {
+            reg.potentialBonus = (reg.potentialBonus || 0) + (sd.youthPotBonus || 2);
+            satMatched = true;
+            break;
+          }
+        }
+      }
+      const doubleChance = Math.min(0.75, (sLv >= 5 ? 0.45 * scoutEff : 0) + (satMatched ? 0.20 : 0));
+      const foundCount = (doubleChance > 0 && Math.random() < doubleChance) ? 2 : 1;
       const foundNames = [];
       const foundInboxLabels = [];
       for (let i = 0; i < foundCount; i++) {

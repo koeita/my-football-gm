@@ -916,6 +916,15 @@ function saveGameToStorage(force = false, targetSlot = null) {
         freeCoaches: gameState.freeCoaches || null,
         facilities: gameState.facilities,
         facilitiesVersion: gameState.facilitiesVersion || 2,
+        facilityCondition: (gameState.facilityCondition && typeof gameState.facilityCondition === 'object')
+          ? { ...gameState.facilityCondition }
+          : { stadium: 100, training: 100, scouting: 100 },
+        clubPrestige: (gameState.clubPrestige && typeof gameState.clubPrestige === 'object')
+          ? gameState.clubPrestige
+          : { museumLevel: 0, legendStatues: [], satelliteClubs: [] },
+        clubPrestigeByClubId: (gameState.clubPrestigeByClubId && typeof gameState.clubPrestigeByClubId === 'object')
+          ? gameState.clubPrestigeByClubId
+          : {},
         lastSettlement: gameState.lastSettlement,
         lastSeasonSummaryHubCtx: (gameState.lastSeasonSummaryHubCtx && typeof gameState.lastSeasonSummaryHubCtx === 'object')
           ? {
@@ -1696,6 +1705,9 @@ function resetGameStateForLoad() {
     youthScoutReports: [],
     facilities: { stadium: 1, training: 1, scouting: 1 },
     facilitiesVersion: 2,
+    facilityCondition: { stadium: 100, training: 100, scouting: 100 },
+    clubPrestige: { museumLevel: 0, legendStatues: [], satelliteClubs: [] },
+    clubPrestigeByClubId: {},
     facilityFeedback: '',
     lastSettlement: null,
     lastSeasonSummaryHubCtx: null,
@@ -2357,6 +2369,25 @@ function loadGameFromStorage(targetSlot = null) {
     if (!Array.isArray(gameState.seasonChronicleSummary)) gameState.seasonChronicleSummary = [];
     if (!Array.isArray(gameState.pendingJobApplications)) gameState.pendingJobApplications = [];
     if (typeof gameState.seasonEndPressDoneSeason !== 'number') gameState.seasonEndPressDoneSeason = null;
+    if (!gameState.facilityCondition || typeof gameState.facilityCondition !== 'object') {
+      gameState.facilityCondition = { stadium: 100, training: 100, scouting: 100 };
+    } else {
+      ['stadium', 'training', 'scouting'].forEach(k => {
+        if (typeof gameState.facilityCondition[k] !== 'number') gameState.facilityCondition[k] = 100;
+      });
+    }
+    if (!gameState.clubPrestige || typeof gameState.clubPrestige !== 'object') {
+      gameState.clubPrestige = { museumLevel: 0, legendStatues: [], satelliteClubs: [], satellitePendingCancel: [], satellitePaidSeasonById: {} };
+    } else {
+      if (typeof gameState.clubPrestige.museumLevel !== 'number') gameState.clubPrestige.museumLevel = 0;
+      if (!Array.isArray(gameState.clubPrestige.legendStatues)) gameState.clubPrestige.legendStatues = [];
+      if (!Array.isArray(gameState.clubPrestige.satelliteClubs)) gameState.clubPrestige.satelliteClubs = [];
+      if (!Array.isArray(gameState.clubPrestige.satellitePendingCancel)) gameState.clubPrestige.satellitePendingCancel = [];
+      if (!gameState.clubPrestige.satellitePaidSeasonById || typeof gameState.clubPrestige.satellitePaidSeasonById !== 'object') gameState.clubPrestige.satellitePaidSeasonById = {};
+    }
+    if (!gameState.clubPrestigeByClubId || typeof gameState.clubPrestigeByClubId !== 'object') {
+      gameState.clubPrestigeByClubId = {};
+    }
     if (gameState.isSeasonOver && !gameState.isGameOver && gameState.lastSeasonSummaryHubCtx && typeof gameState.lastSeasonSummaryHubCtx === 'object') {
       if (!gameState.lastSeasonSummaryHubCtx.settlement && gameState.lastSettlement) {
         gameState.lastSeasonSummaryHubCtx.settlement = gameState.lastSettlement;

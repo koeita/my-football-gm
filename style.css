@@ -32117,7 +32117,7 @@ button.hof-record-name {
   }
   .facilities-grid .facility-card {
     padding: 8px 4px !important;
-    gap: 8px !important;
+    gap: 5px !important;
     min-width: 0;
     justify-content: flex-start !important;
   }
@@ -32160,15 +32160,17 @@ button.hof-record-name {
   }
   .facilities-grid .facility-metric-row {
     flex-direction: column;
-    gap: 4px !important;
-    flex: 1 1 auto;
+    gap: 0 !important;
+    flex: 0 0 auto !important;
     margin: 0 !important;
   }
   .facilities-grid .facility-metric-item {
     flex: 0 0 auto;
+    border-bottom: none !important;
+    padding: 0 !important;
   }
   .facilities-grid .facility-metric-item:last-child {
-    margin-top: auto;
+    margin-top: 0 !important;
   }
   .facilities-grid .metric-caption {
     font-size: 9px !important;
@@ -32178,14 +32180,32 @@ button.hof-record-name {
     font-size: 9.5px !important;
     line-height: 1.25 !important;
     white-space: normal !important;
+    display: block;
+    min-height: 2.5em;
   }
-  .facilities-grid .btn-upgrade-facility {
-    width: 100%;
+  .facilities-grid .btn-upgrade-facility,
+  .facilities-grid .btn-renovate-facility {
+    width: 100% !important;
     padding: 5px 3px !important;
     font-size: 9.5px !important;
+    line-height: 1.2 !important;
+    min-height: 28px !important;
     white-space: nowrap !important;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .facilities-grid .facility-cond-row {
+    font-size: 9.5px !important;
+    padding: 4px 0 0 !important;
+    margin-top: 0 !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  }
+  .facilities-grid .facility-card-footer {
+    margin-top: 4px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 5px !important;
+    width: 100% !important;
   }
   .comm-ov-detail-grid {
     grid-template-columns: 1fr;
@@ -49487,4 +49507,340 @@ body:not(.main-menu-active) .tab-view {
 
 .cd-node-avatar-circle.is-player-best11 {
   border-color: rgba(46, 204, 113, 0.72);
+}
+
+/* ==========================================================================
+   Phase 4C: 施設コンディション・個別リノベ・長期投資（画像付き2列＋海外提携フラット）
+   ========================================================================== */
+.facility-cond-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 0 0;
+  font-size: 11px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  margin-top: 0;
+}
+
+.facility-card-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.facilities-grid .facility-card {
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+.facilities-grid .facility-metric-row {
+  margin: 0;
+  gap: 0;
+}
+
+.facilities-grid .facility-metric-item {
+  border-bottom: none !important;
+  padding: 0 !important;
+}
+
+.facilities-grid .facility-effect-badge {
+  display: block;
+  min-height: 2.5em;
+}
+
+.facility-card-footer .btn-upgrade-facility,
+.facility-card-footer .btn-renovate-facility {
+  width: 100%;
+  white-space: nowrap;
+}
+
+.prestige-visual-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.prestige-visual-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 6px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.prestige-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.prestige-card-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.prestige-info-btn {
+  display: inline-flex !important;
+  position: static !important;
+  width: 18px;
+  height: 18px;
+  font-size: 10.5px;
+  flex-shrink: 0;
+}
+
+.prestige-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prestige-card-lv {
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.prestige-card-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin: 2px 0;
+}
+
+.prestige-card-stats strong {
+  color: var(--text-main);
+}
+
+.prestige-card-footer {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 4px;
+}
+
+.prestige-card-btn {
+  width: 100%;
+  white-space: nowrap;
+  font-size: 11.5px;
+  padding: 6px 8px;
+}
+
+.prestige-statue-select-compact {
+  width: 100%;
+  min-width: 0;
+  background: #161a1e;
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-control);
+  padding: 5px 8px;
+  font-size: 11.5px;
+}
+
+.prestige-statue-built-section {
+  margin-top: 12px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.prestige-statue-built-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.prestige-statue-built-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.prestige-statue-built-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.prestige-statue-built-row:last-child {
+  border-bottom: none;
+}
+
+.statue-pedestal-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.statue-bronze-avatar {
+  filter: sepia(0.82) saturate(0.75) brightness(1.06) contrast(1.08);
+  border-color: rgba(245, 158, 11, 0.55) !important;
+  image-rendering: pixelated;
+}
+
+.statue-pedestal-base {
+  display: block;
+  width: 24px;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, #b08d57 0%, #6b5230 100%);
+}
+
+.prestige-sat-section {
+  margin-top: 14px;
+}
+
+.prestige-sat-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.prestige-sat-thumb {
+  width: 72px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+  background: #1a1d20;
+}
+
+.prestige-sat-header-info {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.prestige-sat-header-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.prestige-sat-header-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.prestige-sat-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.prestige-sat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.prestige-sat-row:last-child {
+  border-bottom: none;
+}
+
+.prestige-sat-row.is-active-partner {
+  background: rgba(46, 204, 113, 0.07);
+  padding-left: 8px;
+  padding-right: 8px;
+  margin-left: -6px;
+  margin-right: -6px;
+  border-radius: 6px;
+}
+
+.prestige-sat-row.is-stopping-partner {
+  background: rgba(251, 191, 36, 0.07);
+  padding-left: 8px;
+  padding-right: 8px;
+  margin-left: -6px;
+  margin-right: -6px;
+  border-radius: 6px;
+}
+
+.prestige-sat-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.prestige-sat-info {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.prestige-sat-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prestige-sat-tag {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.prestige-sat-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.prestige-sat-fee {
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.prestige-sat-btn {
+  min-width: 54px;
+  padding: 5px 10px !important;
+  font-size: 11.5px !important;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .prestige-visual-grid {
+    gap: 8px;
+  }
+  .prestige-card-title {
+    font-size: 12px;
+  }
+  .prestige-card-btn {
+    font-size: 10.5px;
+    padding: 5px 6px;
+  }
 }
