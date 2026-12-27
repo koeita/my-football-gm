@@ -6784,12 +6784,12 @@ function getGmGlossaryDefinitions() {
       key: 'clauses_installments',
       groupId: 'transfer',
       group: '移籍・契約',
-      title: '分割払い・違約金・セルオン条項',
+      title: '分割払い・次回移籍時の分配',
       summary: '移籍交渉で使える支払い分散と付帯条件',
-      keywords: '分割 違約金 セルオン 条項 交渉',
+      keywords: '分割 違約金 セルオン 売却 分配 条項 交渉',
       rows: [
         { label: '分割払い', text: '移籍金を複数年に分けて支払う方式。初年度の予算負担を抑えられるが、翌季以降の決算で自動引き落としされる' },
-        { label: 'セルオン条項', text: '将来その選手を再売却した際、移籍金の一部を前所属クラブへ還元（または受取）する契約条件' }
+        { label: '次回移籍時の分配', text: '将来その選手を他クラブへ売却した際、移籍金の10%〜20%を前所属クラブへ渡す条件。移籍金を抑えて獲得したいときに有効' }
       ]
     },
     {
@@ -9117,26 +9117,22 @@ function renderNegotiationModal() {
     dealControlsHtml = `
       <div class="neg-control-group">
         <div class="neg-control-header">
-          <span class="neg-control-label">クラブ間合意条件</span>
-          <span class="neg-control-val accent-green">${formatMoney(session.agreedFee || 0)}${(session.installmentYears || 1) > 1 ? ` (${session.installmentYears}年分割)` : ''}</span>
-        </div>
-      </div>
-
-      <div class="neg-control-group">
-        <div class="neg-control-header">
           <span class="neg-control-label">提示週給</span>
           <span class="neg-control-val" id="neg-offered-salary-display">${formatWage(curOfferedWage)}</span>
         </div>
         <div class="neg-slider-row">
           <input type="range" id="neg-salary-slider" class="neg-slider" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''}>
-          <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：${getCurrencySymbol()}1k/週">
+          <div class="neg-num-wrap">
+            <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：${getCurrencySymbol()}1k/週">
+            <span class="neg-num-unit mono">k/週</span>
+          </div>
         </div>
       </div>
 
       <div class="neg-control-group">
         <div class="neg-control-header">
-          <span class="neg-control-label">提示契約年数</span>
-          <span class="mono" id="neg-offered-years-display"><strong>${session.offeredYears}年契約</strong></span>
+          <span class="neg-control-label">契約年数</span>
+          <span class="mono neg-sub-val" id="neg-offered-years-display">${session.offeredYears}年契約</span>
         </div>
         <div class="neg-years-group" id="neg-years-group">
           ${yearsButtonsHtml}
@@ -9144,9 +9140,6 @@ function renderNegotiationModal() {
       </div>
 
       <div class="neg-control-group">
-        <div class="neg-control-header">
-          <span class="neg-control-label">個人契約条項</span>
-        </div>
         <div class="neg-clauses-grid">
           <label class="neg-clause-item">
             <span>約束序列</span>
@@ -9171,7 +9164,7 @@ function renderNegotiationModal() {
     const curContractY = target.contractYears || 0;
     const yearsButtonsHtml = [1, 2, 3, 4].map(yr => `
       <button type="button" class="btn-neg-year ${session.offeredYears === yr ? 'active' : ''}" data-neg-year="${yr}" ${session.completed ? 'disabled' : ''}>
-        ${yr}年延長
+        +${yr}年
       </button>
     `).join('');
 
@@ -9183,14 +9176,17 @@ function renderNegotiationModal() {
         </div>
         <div class="neg-slider-row">
           <input type="range" id="neg-salary-slider" class="neg-slider" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''}>
-          <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：${getCurrencySymbol()}1k/週">
+          <div class="neg-num-wrap">
+            <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：${getCurrencySymbol()}1k/週">
+            <span class="neg-num-unit mono">k/週</span>
+          </div>
         </div>
       </div>
 
       <div class="neg-control-group">
         <div class="neg-control-header">
-          <span class="neg-control-label">延長契約年数</span>
-          <span class="mono" id="neg-offered-years-display"><strong>${session.offeredYears}年延長 (計${curContractY + session.offeredYears}年)</strong></span>
+          <span class="neg-control-label">延長年数</span>
+          <span class="mono neg-sub-val" id="neg-offered-years-display">+${session.offeredYears}年（計${curContractY + session.offeredYears}年）</span>
         </div>
         <div class="neg-years-group" id="neg-years-group">
           ${yearsButtonsHtml}
@@ -9208,10 +9204,9 @@ function renderNegotiationModal() {
         const isStarter = Boolean(target.isStarter && target.age >= 23 && target.age <= 30);
         const isLastY = Boolean(target.contractYears <= 1);
         if (isStar || isStarter || isLastY) {
-          const reason = isStar ? 'チームの主力スター' : (isStarter ? 'レギュラー先発陣' : '契約最終年');
           return `
-            <div class="neg-feedback-box status-warn" style="margin-bottom: 12px; font-size: 11px;">
-              <strong>レンタル獲得困難：</strong>主力選手のためレンタル不可となる可能性が高く、完全移籍での交渉を推奨します。
+            <div class="neg-feedback-box status-warn" style="font-size: 11px;">
+              <strong>レンタル困難：</strong>主力または契約最終年のため、完全移籍での交渉が有利です。
             </div>
           `;
         }
@@ -9219,34 +9214,26 @@ function renderNegotiationModal() {
       })()}
       <div class="neg-control-group">
         <div class="neg-control-header">
-          <span class="neg-control-label">移籍金</span>
-          <span class="neg-control-val accent-green">${getCurrencySymbol()}0 (レンタル加入)</span>
-        </div>
-
-      </div>
-
-      <div class="neg-control-group">
-        <div class="neg-control-header">
           <span class="neg-control-label">週給負担率</span>
           <span class="neg-control-val" id="neg-loan-coverage-display">${session.loanCoveragePercent}% (${formatWage(coverageAmt)})</span>
         </div>
         <div class="neg-slider-row">
           <input type="range" id="neg-loan-slider" class="neg-slider" min="50" max="100" step="5" value="${session.loanCoveragePercent}" ${session.completed ? 'disabled' : ''}>
-          <span class="mono text-muted" style="font-size: 12px; width: 60px; text-align: right;">${session.loanCoveragePercent}%</span>
+          <span class="mono text-muted" style="font-size: 12px; width: 44px; text-align: right;">${session.loanCoveragePercent}%</span>
         </div>
       </div>
 
       <div class="neg-control-group">
-        <div class="neg-control-header">
-          <span class="neg-control-label">レンタル期間 & 買取オプション</span>
-          <span class="mono"><strong>1シーズン</strong></span>
-        </div>
-        <div class="neg-clauses-grid" style="margin-top:6px;">
+        <div class="neg-clauses-grid">
+          <div class="neg-clause-item">
+            <span>期間</span>
+            <span class="mono neg-static-val">1シーズン</span>
+          </div>
           <label class="neg-clause-item">
-            <span>買取OP額</span>
+            <span>買取オプション</span>
             <select id="neg-buy-option-select" class="role-select" ${session.completed ? 'disabled' : ''}>
-              <option value="0" ${!session.buyOptionFee ? 'selected' : ''}>設定なし</option>
-              <option value="${Math.max(calculatePlayerMarketValue(target), Math.round((calculateTransferFee(target) * 0.9) / 100) * 100)}" ${session.buyOptionFee ? 'selected' : ''}>あり (${formatMoney(Math.max(calculatePlayerMarketValue(target), Math.round((calculateTransferFee(target) * 0.9) / 100) * 100))})</option>
+              <option value="0" ${!session.buyOptionFee ? 'selected' : ''}>なし</option>
+              <option value="${Math.max(calculatePlayerMarketValue(target), Math.round((calculateTransferFee(target) * 0.9) / 100) * 100)}" ${session.buyOptionFee ? 'selected' : ''}>${formatMoney(Math.max(calculatePlayerMarketValue(target), Math.round((calculateTransferFee(target) * 0.9) / 100) * 100))}</option>
             </select>
           </label>
         </div>
@@ -9256,21 +9243,11 @@ function renderNegotiationModal() {
     // 事前合意（PRE-CONTRACT / ボスマン移籍）
     const yearsButtonsHtml = [2, 3, 4].map(yr => `
       <button type="button" class="btn-neg-year ${session.offeredYears === yr ? 'active' : ''}" data-neg-year="${yr}" ${session.completed ? 'disabled' : ''}>
-        ${yr}年契約
+        ${yr}年
       </button>
     `).join('');
 
     dealControlsHtml = `
-      <div class="neg-control-group">
-        <div class="neg-control-header">
-          <span class="neg-control-label">移籍金</span>
-          <span class="neg-control-val accent-green">${getCurrencySymbol()}0 (事前合意・移籍金なし)</span>
-        </div>
-        <div class="text-muted" style="font-size: 11px;">
-          契約満了に伴うボスマンルールに基づき、クラブ間移籍金は不要です。
-        </div>
-      </div>
-
       <div class="neg-control-group">
         <div class="neg-control-header">
           <span class="neg-control-label">来季提示週給</span>
@@ -9278,17 +9255,17 @@ function renderNegotiationModal() {
         </div>
         <div class="neg-slider-row">
           <input type="range" id="neg-salary-slider" class="neg-slider" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''}>
-          <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：${getCurrencySymbol()}1k/週">
-        </div>
-        <div class="text-muted" style="font-size: 11px; display: flex; justify-content: flex-end;">
-          <span>合流時期: <strong class="accent-green">来季7月1日付で合流</strong></span>
+          <div class="neg-num-wrap">
+            <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：${getCurrencySymbol()}1k/週">
+            <span class="neg-num-unit mono">k/週</span>
+          </div>
         </div>
       </div>
 
       <div class="neg-control-group">
         <div class="neg-control-header">
-          <span class="neg-control-label">来季契約年数</span>
-          <span class="mono" id="neg-offered-years-display"><strong>${session.offeredYears}年契約</strong></span>
+          <span class="neg-control-label">契約年数</span>
+          <span class="mono neg-sub-val" id="neg-offered-years-display">${session.offeredYears}年契約</span>
         </div>
         <div class="neg-years-group" id="neg-years-group">
           ${yearsButtonsHtml}
@@ -9299,21 +9276,11 @@ function renderNegotiationModal() {
     // 完全フリー（無所属選手）
     const yearsButtonsHtml = [1, 2, 3].map(yr => `
       <button type="button" class="btn-neg-year ${session.offeredYears === yr ? 'active' : ''}" data-neg-year="${yr}" ${session.completed ? 'disabled' : ''}>
-        ${yr}年契約
+        ${yr}年
       </button>
     `).join('');
 
     dealControlsHtml = `
-      <div class="neg-control-group">
-        <div class="neg-control-header">
-          <span class="neg-control-label">移籍金</span>
-          <span class="neg-control-val accent-green">${getCurrencySymbol()}0 (無所属・即時加入)</span>
-        </div>
-        <div class="text-muted" style="font-size: 11px;">
-          所属クラブがないため移籍金${getCurrencySymbol()}0で即時サイン可能です。
-        </div>
-      </div>
-
       <div class="neg-control-group">
         <div class="neg-control-header">
           <span class="neg-control-label">提示週給</span>
@@ -9321,14 +9288,17 @@ function renderNegotiationModal() {
         </div>
         <div class="neg-slider-row">
           <input type="range" id="neg-salary-slider" class="neg-slider" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''}>
-          <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：${getCurrencySymbol()}1k/週">
+          <div class="neg-num-wrap">
+            <input type="number" id="neg-salary-input" class="neg-num-input" min="${minWage}" max="${maxWage}" step="1" value="${curOfferedWage}" ${session.completed ? 'disabled' : ''} title="単位：${getCurrencySymbol()}1k/週">
+            <span class="neg-num-unit mono">k/週</span>
+          </div>
         </div>
       </div>
 
       <div class="neg-control-group">
         <div class="neg-control-header">
-          <span class="neg-control-label">提示契約年数</span>
-          <span class="mono" id="neg-offered-years-display"><strong>${session.offeredYears}年契約</strong></span>
+          <span class="neg-control-label">契約年数</span>
+          <span class="mono neg-sub-val" id="neg-offered-years-display">${session.offeredYears}年契約</span>
         </div>
         <div class="neg-years-group" id="neg-years-group">
           ${yearsButtonsHtml}
@@ -9336,7 +9306,7 @@ function renderNegotiationModal() {
       </div>
     `;
   } else {
-    // 完全移籍 (BUY)：ステップ1はクラブ間交渉のみ（移籍金・支払方法・売却歩合）
+    // 完全移籍 (BUY)：クラブ間交渉（移籍金・支払方法・次回移籍時の分配）
     dealControlsHtml = `
       <div class="neg-control-group">
         <div class="neg-control-header">
@@ -9345,17 +9315,17 @@ function renderNegotiationModal() {
         </div>
         <div class="neg-slider-row">
           <input type="range" id="neg-fee-slider" class="neg-slider" min="${minFee}" max="${maxFee}" step="100" value="${session.offeredFee}" ${session.completed ? 'disabled' : ''}>
-          <input type="number" id="neg-fee-input" class="neg-num-input" min="${minFee}" max="${maxFee}" step="100" value="${session.offeredFee}" ${session.completed ? 'disabled' : ''} title="単位：${getCurrencySymbol()}1k (1000 = ${getCurrencySymbol()}1.0M)">
+          <div class="neg-num-wrap">
+            <input type="number" id="neg-fee-input" class="neg-num-input" min="${minFee}" max="${maxFee}" step="100" value="${session.offeredFee}" ${session.completed ? 'disabled' : ''} title="単位：${getCurrencySymbol()}1k (1000 = ${getCurrencySymbol()}1.0M)">
+            <span class="neg-num-unit mono">k</span>
+          </div>
         </div>
       </div>
 
       <div class="neg-control-group">
-        <div class="neg-control-header">
-          <span class="neg-control-label">支払方法・クラブ間条件</span>
-        </div>
         <div class="neg-clauses-grid">
           <label class="neg-clause-item">
-            <span>移籍金支払</span>
+            <span>支払方法</span>
             <select id="neg-installment-select" class="role-select" ${session.completed ? 'disabled' : ''}>
               <option value="1" ${(session.installmentYears || 1) === 1 ? 'selected' : ''}>一括払い</option>
               <option value="2" ${session.installmentYears === 2 ? 'selected' : ''}>2年分割</option>
@@ -9363,11 +9333,11 @@ function renderNegotiationModal() {
             </select>
           </label>
           <label class="neg-clause-item">
-            <span>売却歩合</span>
+            <span>次回移籍時の分配</span>
             <select id="neg-sellon-select" class="role-select" ${session.completed ? 'disabled' : ''}>
-              <option value="0" ${(session.sellOnPct || 0) === 0 ? 'selected' : ''}>なし (0%)</option>
-              <option value="10" ${session.sellOnPct === 10 ? 'selected' : ''}>10%付与</option>
-              <option value="20" ${session.sellOnPct === 20 ? 'selected' : ''}>20%付与</option>
+              <option value="0" ${(session.sellOnPct || 0) === 0 ? 'selected' : ''}>なし</option>
+              <option value="10" ${session.sellOnPct === 10 ? 'selected' : ''}>売却額の10%</option>
+              <option value="20" ${session.sellOnPct === 20 ? 'selected' : ''}>売却額の20%</option>
             </select>
           </label>
         </div>
@@ -9386,53 +9356,42 @@ function renderNegotiationModal() {
   const fundsClsModal = getFundsStatusClass(bSummary.funds);
   const transferClsModal = getTransferBudgetStatusClass(bSummary.transferBudget);
   const wageRemClsModal = getWageRemainingStatusClass(bSummary.remainingWageWeekly);
-  const budgetKvRowsHtml = `
-    <div class="ui-kv-row">
-      <div class="ui-kv-label">クラブ総資金</div>
-      <div class="ui-kv-content mono" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; font-size:12px;">
-        <strong class="${fundsClsModal}" style="white-space:nowrap;">${formatMoney(bSummary.funds)}</strong>
-        <span style="color:#cbd5e1; white-space:nowrap;">登録 ${playerClub.players.length}/${MAX_SQUAD_SIZE}名</span>
+  const showTransferBudget = !isRenewal && session.dealType !== 'free_agent' && session.dealType !== 'pre_contract';
+  const budgetStripHtml = `
+    <div class="neg-budget-strip mono">
+      <div class="neg-budget-item">
+        <span class="neg-budget-label">${showTransferBudget ? '移籍予算' : 'クラブ総資金'}</span>
+        <strong class="neg-budget-val ${showTransferBudget ? transferClsModal : fundsClsModal}">${formatMoney(showTransferBudget ? bSummary.transferBudget : bSummary.funds)}</strong>
       </div>
-    </div>
-    <div class="ui-kv-row">
-      <div class="ui-kv-label">移籍予算</div>
-      <div class="ui-kv-content mono" style="font-size:12.5px;">
-        <strong class="${transferClsModal}" style="white-space:nowrap;">${formatMoney(bSummary.transferBudget)}</strong>
+      <div class="neg-budget-item">
+        <span class="neg-budget-label">給与残枠</span>
+        <strong class="neg-budget-val ${wageRemClsModal}">${wageRemSign}${formatWage(bSummary.remainingWageWeekly)}</strong>
       </div>
-    </div>
-    <div class="ui-kv-row">
-      <div class="ui-kv-label">給与残枠</div>
-      <div class="ui-kv-content mono" style="font-size:12.5px;">
-        <strong class="${wageRemClsModal}" style="white-space:nowrap;">${wageRemSign}${formatWage(bSummary.remainingWageWeekly)}</strong>
+      <div class="neg-budget-item">
+        <span class="neg-budget-label">登録人数</span>
+        <strong class="neg-budget-val">${playerClub.players.length}/${MAX_SQUAD_SIZE}名</strong>
       </div>
     </div>
   `;
 
-  // 要求パネルの表示（上段：主要要求の2連数値プレート ＋ 下段：左見出し2カラム）
+  // 相手側要求（今決めるべき最重要の1〜2指標のみに絞る）
   let demandRowsHtml = '';
   if (isPersonalTerms) {
     demandRowsHtml = `
-      <div class="ui-plate-grid cols-2" style="margin-bottom:8px;">
-        <div class="ui-stat-plate is-highlight">
-          <span class="ui-plate-label">合意移籍金</span>
-          <span class="ui-plate-val">${formatMoney(session.agreedFee || 0)}</span>
-        </div>
+      <div class="ui-plate-grid cols-2">
         <div class="ui-stat-plate is-gold">
           <span class="ui-plate-label">希望週給</span>
           <span class="ui-plate-val">${formatWage(curDemandedWage)}</span>
         </div>
-      </div>
-      <div class="ui-kv-list">
-        <div class="ui-kv-row">
-          <div class="ui-kv-label accent-gold-bar">希望契約</div>
-          <div class="ui-kv-content mono" style="font-size:12px;">${session.demandedYears}年契約　${sellerClub ? sellerClub.name : '相手クラブ'}</div>
+        <div class="ui-stat-plate is-highlight">
+          <span class="ui-plate-label">希望契約 / 合意額</span>
+          <span class="ui-plate-val">${session.demandedYears}年　${formatMoney(session.agreedFee || 0)}</span>
         </div>
-        ${budgetKvRowsHtml}
       </div>
     `;
   } else if (isRenewal) {
     demandRowsHtml = `
-      <div class="ui-plate-grid cols-2" style="margin-bottom:8px;">
+      <div class="ui-plate-grid cols-2">
         <div class="ui-stat-plate is-gold">
           <span class="ui-plate-label">要求週給</span>
           <span class="ui-plate-val">${formatWage(curDemandedWage)}</span>
@@ -9442,96 +9401,58 @@ function renderNegotiationModal() {
           <span class="ui-plate-val">${session.demandedYears}年</span>
         </div>
       </div>
-      <div class="ui-kv-list">
-        <div class="ui-kv-row">
-          <div class="ui-kv-label accent-gold-bar">現在契約</div>
-          <div class="ui-kv-content mono" style="font-size:12px;">${formatWage(target.wage || Math.round((target.salary || 500) / 52))}　残${target.contractYears || 0}年</div>
-        </div>
-        <div class="ui-kv-row">
-          <div class="ui-kv-label">今季成績</div>
-          <div class="ui-kv-content mono" style="font-size:12px;">${target.appearances || 0}試合　${target.goals || 0}G　OVR <span class="${getOvrTextClass(ovr)}">${ovr}</span></div>
-        </div>
-        ${budgetKvRowsHtml}
-      </div>
     `;
   } else if (session.dealType === 'loan') {
+    const reqCoverageAmt = Math.round((target.wage || 20) * ((session.demandedLoanCoverage || 70) / 100));
     demandRowsHtml = `
-      <div class="ui-plate-grid cols-2" style="margin-bottom:8px;">
+      <div class="ui-plate-grid cols-2">
         <div class="ui-stat-plate is-gold">
           <span class="ui-plate-label">要求週給負担</span>
           <span class="ui-plate-val accent-gold">${session.demandedLoanCoverage}%+</span>
         </div>
         <div class="ui-stat-plate">
-          <span class="ui-plate-label">選手現週給</span>
-          <span class="ui-plate-val">${formatWage(target.wage)}</span>
+          <span class="ui-plate-label">負担目安</span>
+          <span class="ui-plate-val">${formatWage(reqCoverageAmt)}</span>
         </div>
-      </div>
-      <div class="ui-kv-list">
-        <div class="ui-kv-row">
-          <div class="ui-kv-label accent-gold-bar">取引種別</div>
-          <div class="ui-kv-content mono accent-green" style="font-size:12px;">1シーズン レンタル　${sellerClub ? sellerClub.name : '相手クラブ'}</div>
-        </div>
-        ${budgetKvRowsHtml}
       </div>
     `;
   } else if (session.dealType === 'pre_contract') {
     demandRowsHtml = `
-      <div class="ui-plate-grid cols-2" style="margin-bottom:8px;">
-        <div class="ui-stat-plate is-gold">
-          <span class="ui-plate-label">要求週給</span>
-          <span class="ui-plate-val">${formatWage(curDemandedWage)}</span>
-        </div>
-        <div class="ui-stat-plate is-highlight">
-          <span class="ui-plate-label">移籍金負担</span>
-          <span class="ui-plate-val accent-green">${getCurrencySymbol()}0</span>
-        </div>
-      </div>
-      <div class="ui-kv-list">
-        <div class="ui-kv-row">
-          <div class="ui-kv-label accent-gold-bar">契約状況</div>
-          <div class="ui-kv-content mono" style="font-size:12px;">来季事前合意　<span class="text-danger">今季満了</span></div>
-        </div>
-        ${budgetKvRowsHtml}
-      </div>
-    `;
-  } else if (session.dealType === 'free_agent') {
-    demandRowsHtml = `
-      <div class="ui-plate-grid cols-2" style="margin-bottom:8px;">
+      <div class="ui-plate-grid cols-2">
         <div class="ui-stat-plate is-gold">
           <span class="ui-plate-label">希望週給</span>
           <span class="ui-plate-val">${formatWage(curDemandedWage)}</span>
         </div>
         <div class="ui-stat-plate is-highlight">
-          <span class="ui-plate-label">移籍金負担</span>
-          <span class="ui-plate-val accent-green">${getCurrencySymbol()}0</span>
+          <span class="ui-plate-label">合流時期</span>
+          <span class="ui-plate-val accent-green">来季7/1（${getCurrencySymbol()}0）</span>
         </div>
       </div>
-      <div class="ui-kv-list">
-        <div class="ui-kv-row">
-          <div class="ui-kv-label accent-gold-bar">所属状況</div>
-          <div class="ui-kv-content mono accent-green" style="font-size:12px;">無所属 (即時加入可)</div>
+    `;
+  } else if (session.dealType === 'free_agent') {
+    demandRowsHtml = `
+      <div class="ui-plate-grid cols-2">
+        <div class="ui-stat-plate is-gold">
+          <span class="ui-plate-label">希望週給</span>
+          <span class="ui-plate-val">${formatWage(curDemandedWage)}</span>
         </div>
-        ${budgetKvRowsHtml}
+        <div class="ui-stat-plate is-highlight">
+          <span class="ui-plate-label">移籍金</span>
+          <span class="ui-plate-val accent-green">${getCurrencySymbol()}0</span>
+        </div>
       </div>
     `;
   } else {
     demandRowsHtml = `
-      <div class="ui-plate-grid cols-2" style="margin-bottom:8px;">
+      <div class="ui-plate-grid cols-2">
         <div class="ui-stat-plate is-gold">
           <span class="ui-plate-label">要求移籍金</span>
           <span class="ui-plate-val">${formatMoney(session.demandedFee)}</span>
         </div>
-        <div class="ui-stat-plate is-highlight">
-          <span class="ui-plate-label">選手現週給（参考）</span>
-          <span class="ui-plate-val">${formatWage(target.wage || Math.round((target.salary || 500) / 52))}</span>
+        <div class="ui-stat-plate">
+          <span class="ui-plate-label">対象契約</span>
+          <span class="ui-plate-val ${target.contractYears === 1 ? 'accent-gold' : ''}">${target.contractYears === 1 ? '残り1年（最終年）' : `残り${target.contractYears || 1}年`}</span>
         </div>
-      </div>
-      <div class="ui-kv-list">
-        <div class="ui-kv-row">
-          <div class="ui-kv-label accent-gold-bar">交渉手順</div>
-          <div class="ui-kv-content mono" style="font-size:12px;">クラブ間合意後に週給・年数を交渉${target.contractYears === 1 ? '　<span class="accent-gold">現契約最終年</span>' : ''}</div>
-        </div>
-        ${budgetKvRowsHtml}
       </div>
     `;
   }
@@ -9569,6 +9490,7 @@ function renderNegotiationModal() {
   if (bodyEl) {
     bodyEl.innerHTML = `
       ${dealTypeTabsHtml}
+      ${budgetStripHtml}
 
       ${session.statusMessage ? `
         <div class="neg-feedback-box status-${session.statusType}" id="neg-feedback-box">
@@ -9578,9 +9500,8 @@ function renderNegotiationModal() {
       <div class="neg-cashflow-warning ${initWarn.isCritical ? 'is-critical' : ''} ${initWarn.visible ? '' : 'hidden'}" id="neg-cashflow-warning-box">${initWarn.text}</div>
       ${natRuleWarnHtml}
 
-      <div class="neg-grid">
-        <!-- 左：相手側（代理人・所属クラブ）の要求条件 -->
-        <div class="neg-panel-box">
+      <div class="neg-stack">
+        <section class="neg-panel-box neg-demand-section">
           <div class="neg-box-header">
             <span class="neg-box-title">${isRenewal ? '要求条件' : '相手側要求'}</span>
             <span class="neg-patience-badge ${patienceClass}">${patienceLabel}</span>
@@ -9588,17 +9509,14 @@ function renderNegotiationModal() {
           <div class="neg-demand-list">
             ${demandRowsHtml}
           </div>
-        </div>
+        </section>
 
-        <!-- 右：GM提示条件コントロール -->
-        <div class="neg-panel-box">
+        <section class="neg-panel-box neg-offer-section">
           <div class="neg-box-header">
             <span class="neg-box-title">提示条件</span>
-            <span class="mono text-muted" style="font-size: 10px;">${getCurrencySymbol()}</span>
           </div>
-
           ${dealControlsHtml}
-        </div>
+        </section>
       </div>
     `;
 
