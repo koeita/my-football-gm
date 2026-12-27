@@ -37974,6 +37974,18 @@ body::-webkit-scrollbar,
   text-decoration: none;
 }
 
+.bracket-team-row.club-link-trigger:hover .bracket-team-name,
+.cup-champion-club.club-link-trigger:hover .cup-champion-name,
+.euro-tree-node.club-link-trigger:hover .euro-tree-node-name,
+.euro-tree-final-row.club-link-trigger:hover .euro-tree-node-name,
+.euro-tree-champion-club.club-link-trigger:hover .euro-tree-champion-name {
+  color: var(--accent-green);
+}
+
+.euro-tree-node.club-link-trigger:hover {
+  border-color: rgba(46, 204, 113, 0.45);
+}
+
 .club-detail-modal-card {
   width: min(720px, 95vw);
   height: min(680px, 88vh);
