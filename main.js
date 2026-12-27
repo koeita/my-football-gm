@@ -47091,7 +47091,15 @@ function renderClubRecordsView() {
       `
       : '';
 
-    const trophyCabinetHtml = buildClubTrophyCabinetHtml(pastEntries);
+    const trophyRoomLinkHtml = `
+      <button type="button" class="records-trophy-link-row" data-open-trophy-room="career">
+        <span class="records-trophy-link-label">トロフィールーム</span>
+        <span class="records-trophy-link-right mono">
+          <span class="${totalTitles > 0 ? 'accent-gold' : 'text-muted'}">${totalTitles}冠</span>
+          <span class="records-trophy-link-arrow" aria-hidden="true">&gt;</span>
+        </span>
+      </button>
+    `;
 
     contentHtml = `
       <div class="club-timeline-summary">
@@ -47112,7 +47120,7 @@ function renderClubRecordsView() {
           <strong class="club-timeline-metric-val mono">${totalTitles}冠</strong>
         </div>
       </div>
-      ${trophyCabinetHtml}
+      ${trophyRoomLinkHtml}
       <div class="flat-section-label mono">年度別順位推移</div>
       ${chartSvgHtml}
       <div class="flat-section-label mono">シーズン別ヒストリー</div>
@@ -47329,6 +47337,11 @@ function renderClubRecordsView() {
       }
     });
     panelEl.addEventListener('click', (e) => {
+      const openTrBtn = e.target.closest('[data-open-trophy-room]');
+      if (openTrBtn && typeof TrophyRoom !== 'undefined' && typeof TrophyRoom.openTrophyRoomModal === 'function') {
+        TrophyRoom.openTrophyRoomModal({ scope: openTrBtn.dataset.openTrophyRoom || 'career' });
+        return;
+      }
       if (typeof TrophyRoom !== 'undefined' && typeof TrophyRoom.handleContainerClick === 'function') {
         if (TrophyRoom.handleContainerClick(e, renderClubRecordsView)) return;
       }

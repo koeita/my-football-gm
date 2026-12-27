@@ -29924,6 +29924,42 @@ button.hof-record-name {
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+.records-trophy-link-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 2px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-main);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  transition: color 0.14s ease, background-color 0.14s ease;
+}
+
+.records-trophy-link-row:hover {
+  color: var(--accent-green);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.records-trophy-link-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.records-trophy-link-arrow {
+  color: var(--text-muted);
+}
+
 .club-timeline-metric {
   display: flex;
   flex-direction: column;
