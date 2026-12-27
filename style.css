@@ -8513,9 +8513,9 @@ body.is-tactical-dragging .bench-sub-item * {
     left: 64px !important;
     z-index: 10 !important;
     background: #161a1f !important;
-    min-width: 152px !important;
-    max-width: 152px !important;
-    width: 152px !important;
+    min-width: 102px !important;
+    max-width: 102px !important;
+    width: 102px !important;
     box-sizing: border-box !important;
     white-space: nowrap !important;
     overflow: hidden !important;
@@ -8563,9 +8563,9 @@ body.is-tactical-dragging .bench-sub-item * {
     left: 42px !important;
     z-index: 10 !important;
     background: #161a1f !important;
-    width: 124px !important;
-    min-width: 124px !important;
-    max-width: 124px !important;
+    width: 102px !important;
+    min-width: 102px !important;
+    max-width: 102px !important;
     box-sizing: border-box !important;
     white-space: nowrap !important;
     overflow: hidden !important;
@@ -9435,9 +9435,9 @@ body.is-tactical-dragging .bench-sub-item * {
   .roster-table th.col-name,
   .roster-table td.col-name {
     left: 42px !important;
-    width: 112px !important;
-    min-width: 112px !important;
-    max-width: 112px !important;
+    width: 102px !important;
+    min-width: 102px !important;
+    max-width: 102px !important;
     padding: 4px 4px 4px 4px !important;
   }
 
@@ -27166,7 +27166,7 @@ button.hof-record-name {
     text-overflow: ellipsis;
   }
   .roster-table td.col-name {
-    max-width: 142px;
+    max-width: 122px;
   }
   .roster-table tbody tr {
     height: 50px;
@@ -27200,7 +27200,7 @@ button.hof-record-name {
   .roster-table td.col-name .player-name-link {
     gap: 3px;
     white-space: nowrap;
-    max-width: 136px;
+    max-width: 116px;
     overflow: hidden;
   }
   .roster-table td.col-name .player-name-text {
@@ -27292,7 +27292,7 @@ button.hof-record-name {
     text-overflow: ellipsis;
   }
   .market-table td.col-name {
-    max-width: 145px;
+    max-width: 122px;
   }
   .market-table td.col-name .roster-name-main {
     display: flex;
@@ -27309,7 +27309,7 @@ button.hof-record-name {
     column-gap: 4px;
     row-gap: 0;
     align-items: center;
-    max-width: 140px;
+    max-width: 116px;
     width: 100%;
     overflow: hidden;
   }
@@ -38576,8 +38576,8 @@ body::-webkit-scrollbar,
   position: sticky;
   left: 48px;
   z-index: 3;
-  min-width: 142px;
-  max-width: 168px;
+  min-width: 118px;
+  max-width: 132px;
   border-right: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -38613,7 +38613,7 @@ body::-webkit-scrollbar,
   row-gap: 1px;
   align-items: center;
   width: 100%;
-  max-width: 156px;
+  max-width: 122px;
   min-width: 0;
   text-align: left;
 }
@@ -38873,8 +38873,9 @@ body::-webkit-scrollbar,
   .cd-squad-table th:nth-child(2),
   .cd-squad-table td:nth-child(2) {
     left: 44px;
-    min-width: 132px;
-    max-width: 152px;
+    width: 102px;
+    min-width: 102px;
+    max-width: 102px;
   }
   .cd-squad-table td.col-name .player-name-link {
     grid-template-columns: 24px minmax(0, 1fr);
