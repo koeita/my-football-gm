@@ -19836,10 +19836,12 @@ function renderShortlist() {
       <tr class="market-player-row" data-player-id="${p.id}">
         <td class="col-pos">${formatPlayerPositionsHtml(p)}</td>
         <td class="col-name">
-          <button type="button" class="player-name-link clickable-player-name" data-profile-id="${p.id}" title="スカウティングレポートを表示">
-            ${getPlayerAvatarHtml(p, ctx.club, 'avatar-sm table-avatar')}${p.name}
-          </button>
-          ${preContractBadge}${freeBadge}${bargainBadge}${failedBadge}${offerStatusBadge}
+          <div class="shortlist-name-wrap">
+            <button type="button" class="player-name-link clickable-player-name" data-profile-id="${p.id}" title="スカウティングレポートを表示">
+              ${getPlayerAvatarHtml(p, ctx.club, 'avatar-sm table-avatar')}<span class="player-name-text">${p.name}</span>
+            </button>
+            ${preContractBadge}${freeBadge}${bargainBadge}${failedBadge}${offerStatusBadge}
+          </div>
         </td>
         <td class="col-team" title="${clubName}"><span class="team-cell-wrap ${!isFree ? 'club-link-trigger' : ''}" ${!isFree ? `data-open-club-id="${(ctx.club && ctx.club.id) || ''}" data-open-club-name="${clubName}"` : ''}>${getClubEmblemSvg(ctx.club || clubName, 18, 'market-club-emblem')}<span class="team-name-text">${clubName}</span></span></td>
         <td class="col-num">${p.age}歳</td>
