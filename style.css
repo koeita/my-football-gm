@@ -923,6 +923,50 @@ body {
   color: var(--text-main);
 }
 
+/* 共通インラインSVGアイコン */
+.ui-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  flex-shrink: 0;
+  line-height: 1;
+}
+.ui-ico svg {
+  display: block;
+}
+.intl-duty-inline-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #38bdf8;
+  border: none;
+  background: none;
+  white-space: nowrap;
+  padding: 0;
+}
+.inbox-sender-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 4px;
+  opacity: 0.9;
+  flex-shrink: 0;
+}
+.rank-delta .ui-ico {
+  margin-right: 1px;
+  vertical-align: -1px;
+}
+.matchday-action-row .btn .ui-ico {
+  margin-left: 4px;
+  vertical-align: -1px;
+}
+.btn-cal-nav .ui-ico,
+.btn-modal-close .ui-ico,
+.market-search-clear-btn .ui-ico {
+  pointer-events: none;
+}
+
 /* 赤字経営・ゲームオーバー警告バー */
 .financial-alert-banner {
   background-color: rgba(243, 156, 18, 0.08);
@@ -20601,6 +20645,9 @@ body {
 .btn-shortlist-icon {
   -webkit-appearance: none;
   appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 28px;
   height: 26px;
   padding: 4px 6px !important;
@@ -38341,6 +38388,13 @@ body::-webkit-scrollbar,
   line-height: 1;
   flex-shrink: 0;
 }
+.cd-node-cap.is-armband {
+  width: auto;
+  height: 13px;
+  background: transparent;
+  border-radius: 0;
+  color: #fbbf24;
+}
 
 .cd-node-num {
   font-size: 10.5px;
@@ -38911,13 +38965,15 @@ body::-webkit-scrollbar,
 }
 
 .tb-node-corner-badge.is-susp {
-  background: var(--danger-red);
-  color: #ffffff;
+  background: #14171c;
+  border: 1px solid rgba(231, 76, 60, 0.65);
+  color: var(--danger-red);
 }
 
 .tb-node-corner-badge.is-intl {
-  background: #38bdf8;
-  color: #0b1116;
+  background: #14171c;
+  border: 1px solid rgba(56, 189, 248, 0.65);
+  color: #38bdf8;
 }
 
 .tb-node-form-corner {

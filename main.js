@@ -2613,13 +2613,91 @@ function calculateClubCashflowProjection(playerClub, summary = null) {
 }
 
 /**
+ * 共通インラインSVGアイコン生成ヘルパー（Phase 0）
+ * OS依存のUnicode絵文字を使わず、currentColor対応の統一SVGを返す
+ */
+function getUiIconSvg(name, opts = {}) {
+  const size = Number(opts.size) || 14;
+  const extraCls = opts.className ? ` ${opts.className}` : '';
+  const colorAttr = opts.color ? ` style="color:${opts.color};"` : '';
+  let viewBox = '0 0 16 16';
+  let body = '';
+  switch (name) {
+    case 'bookmark':
+      body = '<path d="M4 2.5h8a1 1 0 0 1 1 1V14l-5-3.1L3 14V3.5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>';
+      break;
+    case 'bookmark-filled':
+      body = '<path d="M4 2.5h8a1 1 0 0 1 1 1V14l-5-3.1L3 14V3.5a1 1 0 0 1 1-1z" fill="currentColor"/>';
+      break;
+    case 'red-card':
+      viewBox = '0 0 16 20';
+      body = '<rect x="3" y="2" width="10" height="16" rx="1.8" fill="currentColor" stroke="#101316" stroke-width="1.2"/>';
+      break;
+    case 'globe':
+      body = '<circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><ellipse cx="8" cy="8" rx="3" ry="6.2" fill="none" stroke="currentColor" stroke-width="1.25"/><path d="M2.2 6h11.6M2.2 10h11.6" fill="none" stroke="currentColor" stroke-width="1.2"/>';
+      break;
+    case 'captain-band':
+      viewBox = '0 0 20 14';
+      body = '<rect x="1" y="1.5" width="18" height="11" rx="2.2" fill="currentColor"/><rect x="1" y="3.2" width="18" height="1.2" fill="#121417" opacity="0.28"/><rect x="1" y="9.6" width="18" height="1.2" fill="#121417" opacity="0.28"/><path d="M12.2 5.4A2.5 2.5 0 1 0 12.2 8.6" fill="none" stroke="#121417" stroke-width="1.9" stroke-linecap="round"/>';
+      break;
+    case 'rank-up':
+      body = '<path d="M8 3.5l4.6 7.5H3.4L8 3.5z" fill="currentColor"/>';
+      break;
+    case 'rank-down':
+      body = '<path d="M8 12.5L3.4 5h9.2L8 12.5z" fill="currentColor"/>';
+      break;
+    case 'chevron-left':
+      body = '<path d="M10 3.2L5.2 8 10 12.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>';
+      break;
+    case 'chevron-right':
+      body = '<path d="M6 3.2L10.8 8 6 12.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>';
+      break;
+    case 'play':
+      body = '<path d="M4.5 3l8.5 5-8.5 5V3z" fill="currentColor"/>';
+      break;
+    case 'fast-forward':
+      body = '<path d="M2.8 3.2L9.2 8l-6.4 4.8V3.2z" fill="currentColor"/><rect x="10.8" y="3.2" width="2" height="9.6" rx="0.6" fill="currentColor"/>';
+      break;
+    case 'close':
+      body = '<path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>';
+      break;
+    case 'arrow-up-right':
+      body = '<path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>';
+      break;
+    case 'arrow-right':
+      body = '<path d="M3 8h10M9.2 4.5L13 8l-3.8 3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>';
+      break;
+    case 'arrow-down-right':
+      body = '<path d="M4.5 4.5l7 7M11.5 6v5.5H6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>';
+      break;
+    case 'comm-manager':
+      body = '<rect x="2.5" y="3" width="11" height="10" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5 6.5h6M5 9.5h4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>';
+      break;
+    case 'comm-player':
+      body = '<circle cx="8" cy="5.2" r="2.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3.2 13.5a4.8 4.8 0 0 1 9.6 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>';
+      break;
+    case 'comm-scout':
+      body = '<circle cx="7.2" cy="7.2" r="4.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.4 10.4L13.5 13.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>';
+      break;
+    case 'comm-board':
+      body = '<path d="M2.5 6L8 2.5 13.5 6M3.5 6v6.5M8 6v6.5M12.5 6v6.5M2 13h12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>';
+      break;
+    case 'comm-secretary':
+    default:
+      body = '<rect x="2" y="3.5" width="12" height="9" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2.5 4.2L8 8.6l5.5-4.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>';
+      break;
+  }
+  return `<span class="ui-ico${extraCls}" aria-hidden="true"${colorAttr}><svg viewBox="${viewBox}" width="${size}" height="${size}" aria-hidden="true">${body}</svg></span>`;
+}
+
+/**
  * 本部最上部：クラブ状況サマリー（5チームミニ順位表 ＋ 4主要指標）の描画
  */
 function buildRankDeltaHtml(curRank, prevRank) {
   if (typeof prevRank !== 'number' || prevRank <= 0 || typeof curRank !== 'number' || curRank <= 0) return '';
   const diff = prevRank - curRank;
-  if (diff > 0) return `<span class="rank-delta rank-delta-up mono">▲${diff}</span>`;
-  if (diff < 0) return `<span class="rank-delta rank-delta-down mono">▼${Math.abs(diff)}</span>`;
+  if (diff > 0) return `<span class="rank-delta rank-delta-up mono">${getUiIconSvg('rank-up', { size: 9 })}${diff}</span>`;
+  if (diff < 0) return `<span class="rank-delta rank-delta-down mono">${getUiIconSvg('rank-down', { size: 9 })}${Math.abs(diff)}</span>`;
   return '';
 }
 
@@ -17145,10 +17223,10 @@ function renderMatchLog() {
         </div>
         <div class="matchday-action-row matchday-action-dual">
           <button type="button" class="btn btn-secondary mono" id="btn-panel-quick-result" title="作戦確認・2D試合経過を省略して即座に結果サマリーを表示">
-            クイック結果 ▶|
+            クイック結果 ${getUiIconSvg('fast-forward', { size: 12 })}
           </button>
           <button type="button" class="btn btn-primary btn-kickoff-pulse" id="btn-panel-kickoff" title="${playerMatchInfo.title}の作戦確認・観戦を開始">
-            観戦キックオフ ▶
+            観戦キックオフ ${getUiIconSvg('play', { size: 12 })}
           </button>
         </div>
       </div>
@@ -17452,10 +17530,10 @@ function _buildTacticalBoardLeftCornerHtml(player, discCat = null) {
     : 'league');
   const isSusp = typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(player, cat);
   if (isSusp) {
-    return '<span class="tb-node-corner-badge is-susp" title="出場停止">停</span>';
+    return `<span class="tb-node-corner-badge is-susp" title="出場停止" aria-label="出場停止">${getUiIconSvg('red-card', { size: 11 })}</span>`;
   }
   if (player.onIntlDuty) {
-    return '<span class="tb-node-corner-badge is-intl" title="代表招集中">代</span>';
+    return `<span class="tb-node-corner-badge is-intl" title="代表招集中" aria-label="代表招集中">${getUiIconSvg('globe', { size: 11 })}</span>`;
   }
   if (typeof formatFormArrowHtml === 'function') {
     const formHtml = formatFormArrowHtml(player, { compact: true, corner: true });
@@ -17476,7 +17554,7 @@ function _buildTacticalBoardGridNodeHtml(player, playerClub, isReserve = false, 
   const shortName = String(player.name || '').split(' ').slice(-1)[0] || player.name;
   const mainPos = player.primaryPosition || player.pos || 'CM';
   const isCap = playerClub && playerClub.roles && playerClub.roles.captainId === player.id;
-  const capHtml = isCap ? '<span class="cd-node-cap" title="主将">C</span>' : '';
+  const capHtml = isCap ? `<span class="cd-node-cap is-armband" title="主将" aria-label="主将">${getUiIconSvg('captain-band', { size: 15 })}</span>` : '';
   const numHtml = player.squadNumber ? `<span class="cd-node-num mono">${player.squadNumber}</span>` : '';
   const cornerHtml = _buildTacticalBoardLeftCornerHtml(player, discCat);
   const isInj = typeof isPlayerInjured === 'function'
@@ -17568,7 +17646,7 @@ function renderTacticalBoard() {
         ? getPlayerAvatarHtml(starter, playerClub, 'cd-pitch-avatar', 48)
         : '';
       const cornerHtml = _buildTacticalBoardLeftCornerHtml(starter, boardDiscCat);
-      const capHtml = (captainId && starter.id === captainId) ? '<span class="cd-node-cap" title="主将">C</span>' : '';
+      const capHtml = (captainId && starter.id === captainId) ? `<span class="cd-node-cap is-armband" title="主将" aria-label="主将">${getUiIconSvg('captain-band', { size: 15 })}</span>` : '';
       const numHtml = starter.squadNumber ? `<span class="cd-node-num mono">${starter.squadNumber}</span>` : '';
 
       const nodeClasses = [
@@ -18268,7 +18346,7 @@ function renderRoster() {
       ? buildPlayerInjuryBadgeHtml(p, 'roster')
       : (isRowInjured ? `<span class="sub-badge badge-injury">${fallbackRemDays > 0 ? `あと${fallbackRemDays}日` : '負傷'}</span>` : '');
     const intlDutyBadge = p.onIntlDuty
-      ? `<span class="sub-badge" style="color:#38bdf8;border:none;background:none;white-space:nowrap;" title="代表招集中">代表(${escapeCommHtml(p.intlDutyCode || '招集')})</span>`
+      ? `<span class="sub-badge intl-duty-inline-badge" title="代表招集中" aria-label="代表招集中">${getUiIconSvg('globe', { size: 12 })}<span>${escapeCommHtml(p.intlDutyCode || '代表')}</span></span>`
       : '';
     const refusedBadge = p.contractRefused ? `<span class="sub-badge badge-refused">流出確定</span>` : '';
     const moraleBadge = (!p.contractRefused && p.megaOfferRejected) ? `<span class="sub-badge badge-morale-down">昇給要求</span>` : '';
@@ -19722,7 +19800,8 @@ function renderMarket() {
           scoutBtn = `<button type="button" class="btn btn-secondary btn-sm btn-scout-dispatch mono market-scout-slot-btn" data-scout-player-id="${p.id}" title="スカウトを派遣して能力・契約条件を解明">調査</button>`;
         }
       }
-      const shortlistBtn = `<button type="button" class="btn btn-sm btn-shortlist-toggle btn-shortlist-icon ${inShortlist ? 'is-active' : 'btn-outline'}" data-shortlist-toggle="${p.id}" title="${inShortlist ? '獲得ターゲット解除' : '獲得ターゲットに追加'}">${inShortlist ? '済' : '+'}</button>`;
+      const shortlistLabel = inShortlist ? '獲得ターゲット解除' : '獲得ターゲットに追加';
+      const shortlistBtn = `<button type="button" class="btn btn-sm btn-shortlist-toggle btn-shortlist-icon ${inShortlist ? 'is-active' : 'btn-outline'}" data-shortlist-toggle="${p.id}" title="${shortlistLabel}" aria-label="${shortlistLabel}">${getUiIconSvg(inShortlist ? 'bookmark-filled' : 'bookmark', { size: 13 })}</button>`;
       actionBtnHtml = `<div class="market-action-group">${scoutBtn}${directOfferBtn}${shortlistBtn}</div>`;
     }
 
@@ -39901,7 +39980,9 @@ function gmPropRatingClass(val) {
 function gmPropFormArrowHtml(player, opts = {}) {
   if (typeof formatFormArrowHtml === 'function') return formatFormArrowHtml(player, opts);
   const v = typeof getPlayerFormValue === 'function' ? getPlayerFormValue(player) : 50;
-  return v >= 62 ? '↗' : (v >= 39 ? '→' : '↘');
+  if (v >= 62) return getUiIconSvg('arrow-up-right', { size: 12, color: '#2ecc71' });
+  if (v >= 39) return getUiIconSvg('arrow-right', { size: 12, color: '#fbbf24' });
+  return getUiIconSvg('arrow-down-right', { size: 12, color: '#e74c3c' });
 }
 
 function gmPropPosLine(pos) {
@@ -42239,8 +42320,17 @@ function renderOfficeCommPanel() {
       secretary: 'comm-sender-secretary'
     };
 
+    const senderIconMap = {
+      manager: 'comm-manager',
+      player: 'comm-player',
+      scout: 'comm-scout',
+      board: 'comm-board',
+      secretary: 'comm-secretary'
+    };
+
     inboxListEl.innerHTML = filtered.slice(0, 25).map(m => {
       const senderClass = senderClassMap[m.senderType] || 'comm-sender-secretary';
+      const senderIconName = senderIconMap[m.senderType] || 'comm-secretary';
 
       return `
         <div class="inbox-row ${m.read ? 'is-read' : 'is-unread'}" data-inbox-msg-id="${escapeCommHtml(m.id)}">
@@ -42248,7 +42338,7 @@ function renderOfficeCommPanel() {
             <div class="inbox-row-top">
               <div class="inbox-row-sender-wrap">
                 <span class="${m.read ? 'inbox-read-spacer' : 'inbox-unread-dot'}" aria-hidden="true"></span>
-                <span class="comm-sender-label ${senderClass}">${escapeCommHtml(m.senderName)}</span>
+                <span class="comm-sender-label ${senderClass}">${getUiIconSvg(senderIconName, { size: 12, className: 'inbox-sender-ico' })}${escapeCommHtml(m.senderName)}</span>
               </div>
               <span class="comm-date-text mono">${escapeCommHtml(m.date)}</span>
             </div>

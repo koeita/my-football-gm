@@ -196,10 +196,11 @@
 </div>
 ```
 
-### 4.5 ステータス・ボタン標準クラス
+### 4.5 ステータス・ボタン・アイコン標準クラス
 - **ボタン**: `.btn` ＋ `.btn-primary`（確定・実行）/ `.btn-secondary`（補助）/ `.btn-outline`（中立トグル）/ `.btn-danger`（解雇・放出）＋ サイズ `.btn-sm`
 - **ポジション表示**: `<span class="pos-inline pos-CM">CM</span>`、サブ適性 `<span class="pos-inline pos-DM is-subpos">DM</span>`
 - **OVR / 評価**: `<span class="ovr-cell-badge ovr-tier-high">82</span>`、インラインテキスト `<span class="tier-text-high">82</span>`
+- **共通インラインSVGアイコン**: OS依存のUnicode絵文字や文字記号の代わりに `getUiIconSvg(name, opts)`（`.ui-ico` クラス、`currentColor` 継承）を使用する。アイコン単体要素には必ず `title` / `aria-label` を付与し、SVG本体には `aria-hidden="true"` を指定する。
 
 ---
 
