@@ -33247,7 +33247,7 @@ function renderManagerManagementPanel() {
         </div>
         <div class="ui-kv-list">
           <div class="ui-kv-row">
-            <div class="ui-kv-label accent-cyan-bar">戦術方針</div>
+            <div class="ui-kv-label">戦術方針</div>
             <div class="ui-kv-content mono" style="display:flex; gap:16px; flex-wrap:wrap; font-size:12.5px;">
               <span class="text-muted">得意陣形 <strong style="color:#38bdf8; font-size:14px;">${mgr.preferredFormation}</strong></span>
               <span class="text-muted">得意戦術 <strong class="accent-green" style="font-size:14px;">${tacticLabel}</strong></span>
@@ -33265,7 +33265,7 @@ function renderManagerManagementPanel() {
             </div>
           </div>
           <div class="ui-kv-row">
-            <div class="ui-kv-label accent-gold-bar">契約・信頼</div>
+            <div class="ui-kv-label">契約・信頼</div>
             <div class="ui-kv-content">
               <div class="ui-plate-grid">
                 <div class="ui-stat-plate is-highlight" data-glossary-key="manager_trust" role="button" tabindex="0">
@@ -33665,7 +33665,7 @@ function openManagerHireModal() {
   const buyoutFee = currentMgr ? getManagerBuyoutFee(currentMgr) : 0;
 
   if (titleEl) {
-    titleEl.textContent = currentMgr ? '監督交代・後任スカウト' : '新監督招聘・スカウト';
+    titleEl.textContent = currentMgr ? '監督 交代' : '監督 招聘';
   }
 
   const freeList = (gameState.freeManagers || []).map(m => typeof ensureManagerRankAndStats === 'function' ? ensureManagerRankAndStats(m) : m);
@@ -33693,21 +33693,21 @@ function openManagerHireModal() {
         .sort((a, b) => (Number(isHireableMgr(b)) - Number(isHireableMgr(a))) || (avgOf(b) - avgOf(a)) || (b.weeklyWage || 0) - (a.weeklyWage || 0));
 
       const noteHtml = `
-        <div class="ui-plate-grid cols-2" style="margin-bottom: 10px;">
+        <div class="ui-plate-grid cols-2">
           <div class="ui-stat-plate is-highlight">
             <span class="ui-plate-label">現クラブ格 (Rep)</span>
             <span class="ui-plate-val">${clubRep}</span>
           </div>
-          <div class="ui-stat-plate ${currentMgr ? 'is-gold' : ''}">
-            <span class="ui-plate-label">${currentMgr ? `前任解任違約金 (${currentMgr.name})` : '提示契約年数'}</span>
-            <span class="ui-plate-val ${currentMgr ? 'accent-gold' : ''}">${currentMgr ? `${getCurrencySymbol()}${buyoutFee.toLocaleString()}k` : '3年'}</span>
+          <div class="ui-stat-plate ${currentMgr && buyoutFee > 0 ? 'is-gold' : ''}">
+            <span class="ui-plate-label">${currentMgr ? `前任解任違約金 (${escapeCommHtml(currentMgr.name)})` : '提示契約年数'}</span>
+            <span class="ui-plate-val ${currentMgr ? (buyoutFee > 0 ? 'accent-gold' : 'accent-green') : ''}">${currentMgr ? (buyoutFee > 0 ? `${getCurrencySymbol()}${buyoutFee.toLocaleString()}k` : `${getCurrencySymbol()}0（契約満了）`) : '3年'}</span>
           </div>
         </div>
       `;
 
       const specList = ['ALL', '戦術の鬼', '人心掌握', '育成の名匠', '規律重視'];
       const filterHtml = `
-        <div class="mgr-filter-bar">
+        <div class="mgr-filter-bar" style="margin-top:0;">
           ${specList.map(sp => `
             <button type="button" class="btn btn-sm mono ${specFilter === sp ? 'btn-primary' : 'btn-secondary'} btn-mgr-rank-filter" data-spec="${sp}">
               ${sp === 'ALL' ? `すべて (${freeList.length})` : `${sp} (${freeList.filter(x => x.specialty === sp).length})`}
@@ -33745,7 +33745,7 @@ function openManagerHireModal() {
                 <div class="flat-row-meta mono" style="display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px;">
                   <span class="staff-specialty-tag">${cand.specialty || 'バランス型'}</span>
                   <strong class="wage-nowrap">${getCurrencySymbol()}${cand.weeklyWage}k/週</strong>
-                  ${eff.minReputation > 0 ? `<span class="wage-nowrap" style="color:#cbd5e1;">Rep ${eff.minReputation}</span>` : ''}
+                  ${eff.minReputation > 0 ? `<span class="wage-nowrap text-muted">要Rep ${eff.minReputation}</span>` : ''}
                   <span class="wage-nowrap"><strong style="color:#38bdf8;">${cand.preferredFormation}</strong>　<strong class="accent-green">${tacticLabel}</strong></span>
                 </div>
                 <div class="staff-stats-chips" style="margin-top:0;">
@@ -33754,6 +33754,7 @@ function openManagerHireModal() {
                   <span class="staff-stat-chip stat-rank-${rDev}">育成手腕 <strong>${rDev}</strong></span>
                   <span class="staff-stat-chip stat-rank-${rDis}">規律管理 <strong>${rDis}</strong></span>
                 </div>
+                ${cand.bio ? `<div class="flat-row-meta" style="font-size:10.5px; line-height:1.35;">${cand.bio}</div>` : ''}
               </div>
             `;
           }).join('')}
@@ -34143,7 +34144,10 @@ function openCoachHireModal(category, slotIndex) {
   const roleLabels = { attacking: 'オフェンス', defending: 'ディフェンス', goalkeeping: 'GK', fitness: 'フィジカル' };
   const label = roleLabels[category] || category;
 
-  if (title) title.textContent = `${label}コーチ 招聘・交代`;
+  const club = getPlayerClub();
+  const clubRep = club ? (club.reputation || 4000) : 4000;
+  const currentCoach = club ? getCoachAtSlot(club, category, slotIndex) : null;
+  if (title) title.textContent = currentCoach ? `${label}コーチ 交代` : `${label}コーチ 招聘`;
   if (tag) tag.textContent = `${label.toUpperCase()} COACH`;
 
   if (!gameState.freeCoaches) gameState.freeCoaches = {};
@@ -34151,9 +34155,6 @@ function openCoachHireModal(category, slotIndex) {
     gameState.freeCoaches[category] = (COACHES_DATABASE[category] || []).slice(1).map(d => createCoach(d, category));
   }
 
-  const club = getPlayerClub();
-  const clubRep = club ? (club.reputation || 4000) : 4000;
-  const currentCoach = club ? getCoachAtSlot(club, category, slotIndex) : null;
   const currentBuyoutFee = (currentCoach && !gameState.pendingInitialStaffSetup && typeof getCoachBuyoutFee === 'function')
     ? getCoachBuyoutFee(currentCoach)
     : 0;
@@ -34186,7 +34187,7 @@ function openCoachHireModal(category, slotIndex) {
         });
       const specs = ['ALL', '実戦指導型', '若手育成型', '戦術分析型'];
       const noteHtml = `
-        <div class="ui-plate-grid cols-2" style="margin-bottom: 10px;">
+        <div class="ui-plate-grid cols-2">
           <div class="ui-stat-plate is-highlight">
             <span class="ui-plate-label">現クラブ格 (Rep)</span>
             <span class="ui-plate-val">${clubRep}</span>
@@ -34206,8 +34207,8 @@ function openCoachHireModal(category, slotIndex) {
           `).join('')}
         </div>
       `;
-      const cards = filtered.map(c => {
-        const avatarHtml = typeof getCoachAvatarHtml === 'function' ? getCoachAvatarHtml(c, 'avatar-md', 38) : '';
+      const cards = `<div style="display: flex; flex-direction: column; margin-top: 2px;">` + filtered.map(c => {
+        const avatarHtml = typeof getCoachAvatarHtml === 'function' ? getCoachAvatarHtml(c, 'avatar-md', 42) : '';
         const cst = c.stats || { coaching: 70, youthDev: 70, analysis: 70 };
         const avgStat = (cst.coaching + cst.youthDev + cst.analysis) / 3;
         const reqRep = avgStat >= 80 ? 5200 : (avgStat >= 72 ? 3800 : 0);
@@ -34216,32 +34217,33 @@ function openCoachHireModal(category, slotIndex) {
         const rY = getStaffStatRank(cst.youthDev);
         const rA = getStaffStatRank(cst.analysis);
         return `
-          <div class="coach-candidate-card">
-            <div class="coach-cand-left">
-              <div class="coach-avatar-wrap">${avatarHtml}</div>
-              <div class="coach-cand-info">
-                <div class="coach-cand-name-row">
-                  <strong class="coach-name">${c.name}</strong>
-                  <span class="staff-specialty-tag">${c.specialty || '実戦指導型'}</span>
-                  <span class="accent-gold mono" style="font-size: 11px;">${getCurrencySymbol()}${c.weeklyWage}k/週 ${reqRep > 0 ? `(要Rep ${reqRep})` : ''}</span>
+          <div class="coach-candidate-card" style="display:flex; flex-direction:column; gap:6px; align-items:stretch;">
+            <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+              <div class="candidate-avatar">${avatarHtml}</div>
+              <div style="flex:1; min-width:0;">
+                <div class="flat-row-title" style="font-size:14.5px; line-height:1.25;">${c.name}</div>
+                <div class="flat-row-meta mono" style="margin-top:2px;">
+                  ${c.nationality}　${c.age}歳
                 </div>
-                <div class="coach-cand-meta mono text-muted" style="font-size: 10px;">${c.nationality} / ${c.age}歳　提示契約 3年</div>
-                <div class="staff-stats-chips">
-                  <span class="staff-stat-chip stat-rank-${rC}">指導 <strong>${rC}</strong></span>
-                  <span class="staff-stat-chip stat-rank-${rY}">育成 <strong>${rY}</strong></span>
-                  <span class="staff-stat-chip stat-rank-${rA}">分析 <strong>${rA}</strong></span>
-                </div>
-                <div class="coach-cand-bio">${c.bio}</div>
               </div>
-            </div>
-            <div>
-              <button type="button" class="btn btn-sign-coach mono" data-coach-id="${c.id}" data-category="${category}" data-index="${slotIndex}" ${repBlocked ? 'disabled' : ''}>
-                ${repBlocked ? `格不足(Rep ${reqRep})` : '契約する'}
+              <button type="button" class="btn btn-sign-coach mono" data-coach-id="${c.id}" data-category="${category}" data-index="${slotIndex}" ${repBlocked ? 'disabled' : ''} style="font-weight: 700; padding: 6px 12px; font-size: 11.5px; white-space: nowrap; flex-shrink: 0;">
+                ${repBlocked ? `要Rep ${reqRep}` : (currentCoach ? '交代' : '招聘')}
               </button>
             </div>
+            <div class="flat-row-meta mono" style="display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px;">
+              <span class="staff-specialty-tag">${c.specialty || '実戦指導型'}</span>
+              <strong class="wage-nowrap">${getCurrencySymbol()}${c.weeklyWage}k/週</strong>
+              ${reqRep > 0 ? `<span class="wage-nowrap text-muted">要Rep ${reqRep}</span>` : ''}
+            </div>
+            <div class="staff-stats-chips" style="margin-top:0;">
+              <span class="staff-stat-chip stat-rank-${rC}">指導 <strong>${rC}</strong></span>
+              <span class="staff-stat-chip stat-rank-${rY}">育成 <strong>${rY}</strong></span>
+              <span class="staff-stat-chip stat-rank-${rA}">分析 <strong>${rA}</strong></span>
+            </div>
+            ${c.bio ? `<div class="flat-row-meta" style="font-size:10.5px; line-height:1.35;">${c.bio}</div>` : ''}
           </div>
         `;
-      }).join('');
+      }).join('') + `</div>`;
       body.innerHTML = filterBar + cards;
       body.querySelectorAll('.btn-coach-spec-filter').forEach(btn => {
         btn.addEventListener('click', (e) => {

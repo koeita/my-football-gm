@@ -14017,6 +14017,12 @@ button.hidden,
   transition: all 0.2s ease;
 }
 
+.btn-hire-manager:disabled,
+.btn-sign-coach:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .btn-hire-manager:hover {
   background: #27ae60;
   border-color: #27ae60;
@@ -14254,14 +14260,14 @@ button.hidden,
   margin-top: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   touch-action: pan-y !important;
   -webkit-overflow-scrolling: touch !important;
 }
 
 /* コーチ招聘モーダル */
 .coach-modal-card {
-  max-width: 560px;
+  max-width: 600px;
   width: 90%;
   max-height: 88vh;
   max-height: 88dvh;
