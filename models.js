@@ -8412,7 +8412,7 @@ function signYouthScoutReportToAcademy(playerId) {
   if (idx === -1) return false;
 
   if (!Array.isArray(playerClub.youthSquad)) playerClub.youthSquad = [];
-  const maxYouth = typeof MAX_YOUTH_SQUAD_SIZE === 'number' ? MAX_YOUTH_SQUAD_SIZE : 10;
+  const maxYouth = typeof MAX_YOUTH_SQUAD_SIZE === 'number' ? MAX_YOUTH_SQUAD_SIZE : 20;
   if (playerClub.youthSquad.length >= maxYouth) {
     if (typeof showToast === 'function') showToast(`ユースチーム所属上限（${maxYouth}名）に達しています`, 'warn');
     return false;

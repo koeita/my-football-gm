@@ -315,6 +315,9 @@ const gameState = {
   facilityCondition: { stadium: 100, training: 100, scouting: 100 },
   clubPrestige: { museumLevel: 0, legendStatues: [], satelliteClubs: [] },
   clubPrestigeByClubId: {},
+  dynamicRivals: [],
+  randomEventState: { seasonCount: 0, lastSeason: 1, cooldowns: {} },
+  legendSuccessorsGenerated: {},
   recordsSubtab: 'hall',
   hallOfFameSortKey: 'goals',
   selectedAwardSeason: null
@@ -1360,6 +1363,20 @@ function resetAllNegotiationFailedFlags() {
   }
   clearList(gameState.transferMarket);
   clearList(gameState.euroTransferList);
+  if (Array.isArray(gameState.youthScoutReports)) {
+    const repFound = gameState.youthScoutReports.find(p => p && p.id === playerId);
+    if (repFound) {
+      const pClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+      return {
+        player: repFound,
+        club: pClub,
+        clubName: `${repFound.scoutRegionName || '発掘'} スカウト候補`,
+        isMarket: true,
+        isPlayerClub: false,
+        isYouth: true
+      };
+    }
+  }
   if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
     for (const ec of getEuropeanCompetitionClubsWithPlayers()) if (ec && Array.isArray(ec.players)) clearList(ec.players);
   }
@@ -4314,6 +4331,11 @@ function checkPostMatchEvents() {
       triggerMegaOfferEvent(!isFastForwardingSeason);
       return;
     }
+  }
+
+  // Phase 4D: 突発ランダムイベント9種（1シーズン最大3件・クールダウン制御）
+  if (!isFastForwardingSeason && typeof maybeTriggerRandomGmEvent === 'function') {
+    if (maybeTriggerRandomGmEvent()) return;
   }
 
   // 全38/46節の長丁場に合わせ、試合後イベントではユース覚醒またはサポーター嘆願を発生（負傷判定は試合・週次練習側で実施）
@@ -7779,6 +7801,12 @@ function processSeasonEnd(isSkipped = false) {
   if (typeof processSatelliteClubsAnnualRenewalAtSeasonEnd === 'function') {
     processSatelliteClubsAnnualRenewalAtSeasonEnd(playerClub);
   }
+  if (typeof updateDynamicRivalsAtSeasonEnd === 'function') {
+    updateDynamicRivalsAtSeasonEnd(standingsByDiv, comps, playerClub, wasDiv, playerRank, finishedSeasonNum);
+  }
+  if (typeof maybeGenerateLegendSuccessorAtSeasonEnd === 'function') {
+    maybeGenerateLegendSuccessorAtSeasonEnd(playerClub, finishedSeasonNum);
+  }
 
   switchTab('office');
   const seasonDivLabel = typeof getDivisionCode === 'function' ? getDivisionCode(wasDiv) : (wasInD2 ? 'ENG-D2' : 'ENG-D1');
@@ -11206,7 +11234,21 @@ function completeOutgoingTransferSigning(offerId) {
     if (Array.isArray(gameState.euroTransferList)) {
       gameState.euroTransferList = gameState.euroTransferList.filter(p => p.id !== pid);
     }
-    if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
+    if (Array.isArray(gameState.youthScoutReports)) {
+    const repFound = gameState.youthScoutReports.find(p => p && p.id === playerId);
+    if (repFound) {
+      const pClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+      return {
+        player: repFound,
+        club: pClub,
+        clubName: `${repFound.scoutRegionName || '発掘'} スカウト候補`,
+        isMarket: true,
+        isPlayerClub: false,
+        isYouth: true
+      };
+    }
+  }
+  if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
       for (const ec of getEuropeanCompetitionClubsWithPlayers()) {
         if (ec && Array.isArray(ec.players) && ec.players.some(p => p && p.id === pid)) {
           ec.players = ec.players.filter(p => p && p.id !== pid);
@@ -14807,7 +14849,21 @@ function startNextSeason() {
           }
         }
       }
-      if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
+      if (Array.isArray(gameState.youthScoutReports)) {
+    const repFound = gameState.youthScoutReports.find(p => p && p.id === playerId);
+    if (repFound) {
+      const pClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+      return {
+        player: repFound,
+        club: pClub,
+        clubName: `${repFound.scoutRegionName || '発掘'} スカウト候補`,
+        isMarket: true,
+        isPlayerClub: false,
+        isYouth: true
+      };
+    }
+  }
+  if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
         for (const euroClub of getEuropeanCompetitionClubsWithPlayers()) {
           if (Array.isArray(euroClub.players) && euroClub.players.some(x => x && x.id === p.id)) {
             euroClub.players = euroClub.players.filter(x => x && x.id !== p.id);
@@ -21401,77 +21457,57 @@ function renderYouthScoutingPanel() {
         `;
       }).join('');
 
-  const maxYouth = typeof MAX_YOUTH_SQUAD_SIZE === 'number' ? MAX_YOUTH_SQUAD_SIZE : 10;
+  const maxYouth = typeof MAX_YOUTH_SQUAD_SIZE === 'number' ? MAX_YOUTH_SQUAD_SIZE : 20;
   const youthFull = (club.youthSquad || []).length >= maxYouth;
   const topFull = (club.players || []).length >= (typeof MAX_SQUAD_SIZE === 'number' ? MAX_SQUAD_SIZE : 50);
 
   const reportsHtml = reports.length === 0
     ? `<div class="mono text-muted" style="font-size: 11px; padding: 8px 0;">発掘レポートなし</div>`
-    : `<div class="youth-reports-grid">${reports.map(y => {
-        const ovr = getPlayerOverallRating(y);
-        const nat = y.nationality || 'England';
-        const flag = typeof getNationalityFlagHtml === 'function' ? getNationalityFlagHtml(nat) : '';
-        const footHtml = typeof formatFootBadge === 'function' ? formatFootBadge(y) : '';
-        const traits = Array.isArray(y.traits) ? y.traits.slice(0, 2) : [];
-        const yPot = y.potential || 'B';
-        const yPotCls = `stat-rank-${['S', 'A', 'B', 'C', 'D', 'E'].includes(yPot) ? yPot : 'B'}`;
-        const yAttrs = typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(y) : (y.attributes || {});
-        const yAttrLabels = { finishing: '決定力', dribbling: 'ドリブル', passing: 'パス', pace: 'スピード', defending: '守備', stamina: 'スタミナ' };
-        const yWeights = typeof getPositionOvrWeights === 'function' ? getPositionOvrWeights(y.primaryPosition || y.pos || 'CM') : { finishing: 0.2, dribbling: 0.2, passing: 0.2, pace: 0.2, defending: 0.1, stamina: 0.1 };
-        const top3AttrKeys = ['finishing', 'dribbling', 'passing', 'pace', 'defending', 'stamina']
-          .sort((a, b) => (yWeights[b] || 0) - (yWeights[a] || 0))
-          .slice(0, 3);
-        const top3ChipsHtml = top3AttrKeys.map(k => {
-          const val = yAttrs[k] || 50;
-          const rk = getAttributeRankInfo(val);
-          return `<span class="staff-stat-chip stat-rank-${rk.rank}">${yAttrLabels[k]} <strong>${rk.rank}</strong> <span class="text-muted">${val}</span></span>`;
-        }).join('');
-        return `
-          <div class="youth-report-card">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <div style="display:flex; align-items:center; gap:7px; min-width:0;">
-                ${typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(y, club, 'avatar-sm table-avatar') : ''}
-                <span class="pos-tag pos-${y.pos}">${y.pos}</span>
-                <strong style="font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${y.fullName || y.name}</strong>
-              </div>
-              <span class="mono font-bold wage-nowrap" style="display:inline-flex; align-items:center; gap:6px;"><span class="ovr-cell-badge ${getOvrTierClass(ovr)}" style="font-size:12.5px;">OVR ${ovr}</span><span class="${yPotCls}" style="font-size:14px; font-weight:900;">POT ${yPot}</span></span>
-            </div>
-            ${(() => {
-              const potCapMap = { S: 94, A: 87, B: 80, C: 73, D: 66, E: 58 };
-              const potEst = Math.max(ovr + 3, potCapMap[yPot] || 78);
-              const curPct = clamp(Math.round((ovr / 99) * 100), 10, 96);
-              const potPct = clamp(Math.round((potEst / 99) * 100), curPct, 99);
+    : `
+      <div class="table-scroll-container">
+        <table class="data-table youth-squad-table youth-reports-table">
+          <thead>
+            <tr>
+              <th class="col-pos">適性</th>
+              <th class="col-name">選手名</th>
+              <th class="col-num col-youth-age">年齢</th>
+              <th class="col-num col-youth-ovr">OVR</th>
+              <th class="col-num col-youth-pot">POT</th>
+              <th class="col-action">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${reports.map(y => {
+              const ovr = getPlayerOverallRating(y);
+              const yPot = y.potential || 'B';
+              const yPotCls = `stat-rank-${['S', 'A', 'B', 'C', 'D', 'E'].includes(yPot) ? yPot : 'B'}`;
+              const succHtml = y.successorOf && y.successorOf.name
+                ? `<span class="youth-awakened-tag">再来</span>`
+                : '';
               return `
-                <div class="youth-pot-bar-row">
-                  <span class="youth-pot-bar-label mono">現在 ${ovr} → 潜在 ${potEst}</span>
-                  <div class="youth-pot-bar-track" aria-hidden="true">
-                    <span class="youth-pot-bar-pot" style="width:${potPct}%;"></span>
-                    <span class="youth-pot-bar-cur" style="width:${curPct}%;"></span>
-                  </div>
-                </div>
+                <tr class="clickable-youth-row" data-profile-id="${y.id}" style="cursor: pointer;">
+                  <td class="col-pos"><span class="pos-tag pos-${y.pos}">${y.pos}</span></td>
+                  <td class="col-name">
+                    <button type="button" class="player-name-link clickable-player-name" data-profile-id="${y.id}" title="詳細プロフィールを表示">
+                      ${typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(y, club, 'avatar-sm table-avatar') : ''}${escapeCommHtml(y.name)}${succHtml}
+                    </button>
+                  </td>
+                  <td class="col-num col-youth-age">${y.age}歳</td>
+                  <td class="col-num col-youth-ovr"><span class="ovr-cell-wrap"><span class="ovr-cell-badge ${getOvrTierClass(ovr)}">${ovr}</span></span></td>
+                  <td class="col-num col-youth-pot"><span class="youth-pot-val ${yPotCls}">${yPot}</span></td>
+                  <td class="col-action">
+                    <div class="youth-action-group" style="display:flex; gap:4px; justify-content:center;">
+                      <button type="button" class="btn btn-primary btn-sm btn-sign-youth-report" data-report-id="${y.id}" ${youthFull ? 'disabled' : ''}>${youthFull ? '満員' : '入団'}</button>
+                      <button type="button" class="btn btn-secondary btn-sm btn-dismiss-youth-report" data-report-id="${y.id}">見送</button>
+                    </div>
+                  </td>
+                </tr>
               `;
-            })()}
-            <div class="mono text-muted" style="font-size:10.5px; display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
-              <span>${flag} ${nat}</span>　<span>${y.age}歳</span>${footHtml ? `　<span class="profile-meta-foot">${footHtml}</span>` : ''}　<span>${y.scoutRegionName || '発掘'}</span>
-            </div>
-            <div class="staff-stats-chips" style="margin-top:0;">
-              ${top3ChipsHtml}
-              ${traits.map(tr => `<span class="staff-specialty-tag">${tr}</span>`).join('')}
-            </div>
-            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:2px;">
-              <button type="button" class="btn btn-primary btn-sm mono btn-sign-youth-report" data-report-id="${y.id}" ${youthFull ? 'disabled' : ''}>
-                ${youthFull ? 'ユース満員' : 'ユース入団'}
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm mono btn-promote-youth-report" data-report-id="${y.id}" ${(topFull || (y.age || 18) < (typeof YOUTH_MIN_PROMOTION_AGE === 'number' ? YOUTH_MIN_PROMOTION_AGE : 16)) ? 'disabled' : ''}>
-                ${(y.age || 18) < (typeof YOUTH_MIN_PROMOTION_AGE === 'number' ? YOUTH_MIN_PROMOTION_AGE : 16) ? '16歳〜昇格可' : 'トップ昇格'}
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm mono btn-dismiss-youth-report" data-report-id="${y.id}">
-                見送り
-              </button>
-            </div>
-          </div>
-        `;
-      }).join('')}</div>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
 
   container.innerHTML = `
     <div class="panel-header">
@@ -21531,6 +21567,14 @@ function renderYouthScoutingPanel() {
         ${reportsHtml}
       </div>
     `;
+    if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(reportsContainer);
+    reportsContainer.querySelectorAll('.clickable-youth-row').forEach(row => {
+      row.addEventListener('click', (e) => {
+        if (e.target.closest('button') && !e.target.closest('.clickable-player-name')) return;
+        const pid = row.dataset.profileId;
+        if (pid && typeof openPlayerProfile === 'function') openPlayerProfile(pid);
+      });
+    });
   }
 
   const regSelEl = document.getElementById('youth-scout-region-select');
@@ -22852,6 +22896,20 @@ function findPlayerWithContextById(playerId) {
           isYouth: true
         };
       }
+    }
+  }
+  if (Array.isArray(gameState.youthScoutReports)) {
+    const repFound = gameState.youthScoutReports.find(p => p && p.id === playerId);
+    if (repFound) {
+      const pClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+      return {
+        player: repFound,
+        club: pClub,
+        clubName: `${repFound.scoutRegionName || '発掘'} スカウト候補`,
+        isMarket: true,
+        isPlayerClub: false,
+        isYouth: true
+      };
     }
   }
   if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
@@ -26443,7 +26501,10 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
       `;
     }
 
-    bioRowEl.innerHTML = youthMetaHtml;
+    const succChipHtml = (p.successorOf && p.successorOf.name)
+      ? `<span class="profile-bio-chip accent-gold" style="font-weight:700;">${escapeCommHtml(p.successorOf.name)} の再来</span>`
+      : '';
+    bioRowEl.innerHTML = youthMetaHtml + succChipHtml;
   }
 
   // 6大能力パラメータの六角形レーダーチャート（決定力・ドリブル・パス・守備・スピード・スタミナ）
@@ -27595,7 +27656,21 @@ function resolveClubDetailData(clubIdOrName) {
     if (Array.isArray(euroDef.players)) {
       euroDef.players.forEach(pushEuroPlayer);
     }
-    if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
+    if (Array.isArray(gameState.youthScoutReports)) {
+    const repFound = gameState.youthScoutReports.find(p => p && p.id === playerId);
+    if (repFound) {
+      const pClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+      return {
+        player: repFound,
+        club: pClub,
+        clubName: `${repFound.scoutRegionName || '発掘'} スカウト候補`,
+        isMarket: true,
+        isPlayerClub: false,
+        isYouth: true
+      };
+    }
+  }
+  if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
       const compClub = getEuropeanCompetitionClubsWithPlayers().find(c => c && c.id === euroDef.id);
       if (compClub && Array.isArray(compClub.players)) {
         compClub.players.forEach(pushEuroPlayer);
@@ -30532,6 +30607,9 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
   gameState.facilityCondition = { stadium: 100, training: 100, scouting: 100 };
   gameState.clubPrestige = { museumLevel: 0, legendStatues: [], satelliteClubs: [] };
   gameState.clubPrestigeByClubId = {};
+  gameState.dynamicRivals = [];
+  gameState.randomEventState = { seasonCount: 0, lastSeason: 1, cooldowns: {} };
+  gameState.legendSuccessorsGenerated = {};
   if (typeof ensureGmCareer === 'function') ensureGmCareer();
   gameState.pressConferenceState = { lastDayIdx: -99, triggeredKeys: {}, streakWin: 0, streakLoss: 0, queuedScenario: null };
   gameState.rivalryRecord = {};
@@ -44593,7 +44671,21 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
       const epFee = typeof calculateTransferFee === 'function' ? calculateTransferFee(ep) : 12000;
       const epOvr = getPlayerOverallRating(ep);
       gameState.euroTransferList = gameState.euroTransferList.filter(x => x && x.id !== ep.id);
-      if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
+      if (Array.isArray(gameState.youthScoutReports)) {
+    const repFound = gameState.youthScoutReports.find(p => p && p.id === playerId);
+    if (repFound) {
+      const pClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+      return {
+        player: repFound,
+        club: pClub,
+        clubName: `${repFound.scoutRegionName || '発掘'} スカウト候補`,
+        isMarket: true,
+        isPlayerClub: false,
+        isYouth: true
+      };
+    }
+  }
+  if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
         for (const ec of getEuropeanCompetitionClubsWithPlayers()) {
           if (ec && Array.isArray(ec.players) && ec.players.some(x => x && x.id === ep.id)) {
             ec.players = ec.players.filter(x => x && x.id !== ep.id);
@@ -55193,6 +55285,26 @@ function getRivalryInfo(clubIdA, clubIdB) {
       fanWinMult: meta.fanWinMult
     };
   }
+  // Phase 4D: 新興ライバル（動的ダービー・最大2クラブ）
+  if (typeof gameState !== 'undefined' && Array.isArray(gameState.dynamicRivals) && gameState.dynamicRivals.length > 0) {
+    const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+    const myId = playerClub ? playerClub.id : gameState.selectedClubId;
+    const otherId = clubIdA === myId ? clubIdB : (clubIdB === myId ? clubIdA : null);
+    if (otherId) {
+      const dyn = gameState.dynamicRivals.find(r => r && r.isActiveDerby && r.clubId === otherId);
+      if (dyn) {
+        return {
+          key: `dynamic_derby_${[clubIdA, clubIdB].sort().join('_')}`,
+          label: '新興ダービー（宿敵対決）',
+          kind: 'derby',
+          theme: 'gold',
+          attendanceBoost: 0.14,
+          fanWinMult: 1.65,
+          isDynamicDerby: true
+        };
+      }
+    }
+  }
   return null;
 }
 
@@ -60974,4 +61086,903 @@ function showPrestigeInfoPopup(key) {
       `
     });
   }
+}
+
+// ==========================================================================
+// Phase 4D: レジェンドの再来 / 新興ライバル（動的ダービー・最大2クラブ） / 突発ランダムイベント9種
+// ==========================================================================
+
+function maybeGenerateLegendSuccessorAtSeasonEnd(playerClub, finishedSeasonNum) {
+  if (!playerClub) return null;
+  if (!gameState.legendSuccessorsGenerated || typeof gameState.legendSuccessorsGenerated !== 'object') {
+    gameState.legendSuccessorsGenerated = {};
+  }
+  const hof = ensureClubHallOfFame();
+  const retiredNumIds = new Set(((playerClub && playerClub.retiredNumbers) || []).map(r => r && r.playerId).filter(Boolean));
+  const candidates = Object.values(hof.players || {}).filter(p => {
+    if (!p || !p.id || !p.isRetired) return false;
+    if (gameState.legendSuccessorsGenerated[p.id]) return false;
+    const isLeg = retiredNumIds.has(p.id) || (p.apps || 0) >= 150 || (p.goals || 0) >= 100 || ((p.apps || 0) >= 100 && Array.isArray(p.awards) && p.awards.length >= 2);
+    return isLeg;
+  });
+  if (candidates.length === 0) return null;
+  if (Math.random() > 0.18) return null;
+
+  const leg = candidates[randInt(0, candidates.length - 1)];
+  const usedNames = new Set();
+  (playerClub.players || []).forEach(p => { if (p) usedNames.add(p.name); });
+  (playerClub.youthSquad || []).forEach(y => { if (y) usedNames.add(y.name); });
+  (gameState.youthScoutReports || []).forEach(y => { if (y) usedNames.add(y.name); });
+
+  const clubDiv = typeof getClubDivision === 'function' ? getClubDivision(playerClub) : 'd1';
+  const pos = leg.pos || 'CF';
+  const prospect = typeof createYouthPlayer === 'function'
+    ? createYouthPlayer(pos, usedNames, { nationality: leg.nationality || 'England', minAge: 15, maxAge: 17 }, clubDiv)
+    : null;
+  if (!prospect) return null;
+
+  prospect.age = randInt(15, 17);
+  prospect.potential = Math.random() < 0.45 ? 'S' : 'A';
+  prospect.potentialGrade = prospect.potential;
+  prospect.scoutRegionName = 'レジェンド系譜';
+  prospect.successorOf = {
+    playerId: leg.id,
+    name: leg.name,
+    clubName: playerClub.name,
+    pos
+  };
+
+  if (!Array.isArray(gameState.youthScoutReports)) gameState.youthScoutReports = [];
+  if (gameState.youthScoutReports.length >= 12) gameState.youthScoutReports.shift();
+  gameState.youthScoutReports.unshift(prospect);
+  gameState.legendSuccessorsGenerated[leg.id] = { season: finishedSeasonNum || gameState.season || 1, successorId: prospect.id, successorName: prospect.name };
+
+  if (typeof addDailyLog === 'function') {
+    addDailyLog(`【レジェンドの再来】「${leg.name} の再来」と評される逸材 ${prospect.name}（${prospect.age}歳・${pos}）が発掘レポートに届きました。`);
+  }
+  if (typeof addNewsItem === 'function') {
+    addNewsItem({
+      category: 'ユース',
+      headline: `伝説の ${leg.name} の再来か——逸材 ${prospect.name}（${prospect.age}歳）が浮上`,
+      lead: `${playerClub.name} のスカウト網に、かつてクラブを牽引した ${leg.name} と同じ ${pos} の新星がリストアップされた。`,
+      highlight: true,
+      clubId: playerClub.id
+    });
+  }
+  return prospect;
+}
+
+function updateDynamicRivalsAtSeasonEnd(standingsByDiv, comps, playerClub, wasDiv, playerRank, finishedSeasonNum) {
+  if (!playerClub) return;
+  if (!Array.isArray(gameState.dynamicRivals)) gameState.dynamicRivals = [];
+  const sNum = Number(finishedSeasonNum || gameState.season || 1);
+  const activeStandings = (standingsByDiv && Array.isArray(standingsByDiv[wasDiv])) ? standingsByDiv[wasDiv] : [];
+  const sameDivClubIds = new Set(activeStandings.map(c => c && c.id).filter(Boolean));
+
+  const isFixedDerby = (otherId) => {
+    const matchups = (typeof DERBY_MATCHUPS !== 'undefined' && Array.isArray(DERBY_MATCHUPS)) ? DERBY_MATCHUPS : [];
+    if (matchups.some(d => d && ((d.a === playerClub.id && d.b === otherId) || (d.b === playerClub.id && d.a === otherId)))) return true;
+    const londonIds = (typeof LONDON_DERBY_CLUB_IDS !== 'undefined' && Array.isArray(LONDON_DERBY_CLUB_IDS)) ? LONDON_DERBY_CLUB_IDS : [];
+    return londonIds.includes(playerClub.id) && londonIds.includes(otherId);
+  };
+
+  const addPoints = (targetClub, pts, reason) => {
+    if (!targetClub || !targetClub.id || targetClub.id === playerClub.id || isFixedDerby(targetClub.id)) return;
+    let rec = gameState.dynamicRivals.find(r => r && r.clubId === targetClub.id);
+    if (!rec) {
+      rec = {
+        clubId: targetClub.id,
+        clubName: targetClub.name || targetClub.id,
+        rivalryPoints: 0,
+        isActiveDerby: false,
+        formedSeason: null,
+        lastClashSeason: sNum,
+        reason: reason || '激戦の因縁'
+      };
+      gameState.dynamicRivals.push(rec);
+    }
+    rec.clubName = targetClub.name || rec.clubName;
+    rec.rivalryPoints = Math.min(180, (rec.rivalryPoints || 0) + pts);
+    rec.lastClashSeason = sNum;
+    if (reason) rec.reason = reason;
+  };
+
+  // 1. 同リーグ優勝争い（1位・2位）
+  if (activeStandings.length >= 2) {
+    if (playerRank === 1 && activeStandings[1]) {
+      addPoints(activeStandings[1], 40, 'リーグ優勝争い');
+    } else if (playerRank === 2 && activeStandings[0]) {
+      addPoints(activeStandings[0], 40, 'リーグ優勝争い');
+    }
+    // 2. 上位4位圏内の勝点3差以内の接戦ライバル
+    const myPts = playerClub.pts || 0;
+    if (playerRank <= 4) {
+      activeStandings.slice(0, 5).forEach(c => {
+        if (c && c.id !== playerClub.id && Math.abs((c.pts || 0) - myPts) <= 3) {
+          addPoints(c, 20, '上位直接対決');
+        }
+      });
+    }
+  }
+
+  // 3. 国内カップ・欧州大会の決勝/準決勝での対戦相手
+  const cupKeys = ['nationalCup', 'leagueCup', 'championsCup', 'europaCup', 'conferenceCup'];
+  const cObj = comps || gameState.competitions || {};
+  cupKeys.forEach(ck => {
+    const comp = cObj[ck];
+    if (!comp) return;
+    const rounds = Array.isArray(comp.rounds) ? comp.rounds : (comp.knockoutRounds && Array.isArray(comp.knockoutRounds) ? comp.knockoutRounds : []);
+    const lateRounds = rounds.slice(-2);
+    lateRounds.forEach(rd => {
+      const matches = (rd && Array.isArray(rd.matches)) ? rd.matches : [];
+      matches.forEach(m => {
+        if (!m) return;
+        const hId = m.homeId || (m.home && m.home.id);
+        const aId = m.awayId || (m.away && m.away.id);
+        if (hId === playerClub.id && aId) {
+          const opp = (typeof getClubById === 'function' ? getClubById(aId) : null) || { id: aId, name: m.awayName || aId };
+          addPoints(opp, 35, '大会終盤の直接対決');
+        } else if (aId === playerClub.id && hId) {
+          const opp = (typeof getClubById === 'function' ? getClubById(hId) : null) || { id: hId, name: m.homeName || hId };
+          addPoints(opp, 35, '大会終盤の直接対決');
+        }
+      });
+    });
+  });
+
+  // 4. 自然減衰（別ディビジョンへ離れた／2季以上大きな激突がない場合）
+  gameState.dynamicRivals.forEach(r => {
+    if (!r) return;
+    const notClashedRecently = (sNum - (r.lastClashSeason || 0)) >= 2;
+    const notSameDiv = !sameDivClubIds.has(r.clubId);
+    if (notClashedRecently || notSameDiv) {
+      r.rivalryPoints = Math.max(0, (r.rivalryPoints || 0) - 18);
+    }
+  });
+  gameState.dynamicRivals = gameState.dynamicRivals.filter(r => r && (r.rivalryPoints || 0) > 0);
+
+  // 5. 同時上限2クラブ入れ替え制御（閾値60pt以上の上位2クラブのみ isActiveDerby = true）
+  const prevActiveIds = new Set(gameState.dynamicRivals.filter(r => r.isActiveDerby).map(r => r.clubId));
+  gameState.dynamicRivals.sort((a, b) => (b.rivalryPoints || 0) - (a.rivalryPoints || 0));
+  let activeCount = 0;
+  gameState.dynamicRivals.forEach(r => {
+    if ((r.rivalryPoints || 0) >= 60 && activeCount < 2) {
+      r.isActiveDerby = true;
+      if (!r.formedSeason) r.formedSeason = sNum;
+      activeCount++;
+      if (!prevActiveIds.has(r.clubId)) {
+        if (typeof addDailyLog === 'function') {
+          addDailyLog(`【新興ダービー誕生】${r.clubName} との因縁が深まり、新たな宿敵対決（動的ダービー）として定着しました。`);
+        }
+        if (typeof addNewsItem === 'function') {
+          addNewsItem({
+            category: 'リーグ',
+            headline: `${playerClub.name} vs ${r.clubName}、新時代の宿敵ダービーへ`,
+            lead: `${r.reason}を経て両クラブの対抗意識が沸点に達し、メディアも注目の新興ダービーとして報じている。`,
+            highlight: true,
+            clubId: playerClub.id
+          });
+        }
+      }
+    } else {
+      if (r.isActiveDerby && typeof addDailyLog === 'function') {
+        addDailyLog(`【ライバル関係沈静化】${r.clubName} との新興ダービー熱が落ち着き、通常対戦へ戻りました。`);
+      }
+      r.isActiveDerby = false;
+    }
+  });
+}
+
+// --------------------------------------------------------------------------
+// Phase 4D: 突発ランダムイベント9種（1シーズン最大3件・クールダウン制御）
+// --------------------------------------------------------------------------
+const RANDOM_GM_EVENT_IDS = [
+  'owner_takeover',
+  'manager_poach',
+  'star_boycott',
+  'dressing_room_rift',
+  'derby_provocation',
+  'spot_sponsor_deal',
+  'discipline_scandal',
+  'pitch_medical_crisis',
+  'community_outreach'
+];
+
+function ensureRandomEventState() {
+  const curSeason = Number(gameState.season || 1);
+  if (!gameState.randomEventState || typeof gameState.randomEventState !== 'object') {
+    gameState.randomEventState = { seasonCount: 0, lastSeason: curSeason, cooldowns: {} };
+  }
+  const st = gameState.randomEventState;
+  if (st.lastSeason !== curSeason) {
+    st.seasonCount = 0;
+    st.lastSeason = curSeason;
+  }
+  if (typeof st.seasonCount !== 'number') st.seasonCount = 0;
+  if (!st.cooldowns || typeof st.cooldowns !== 'object') st.cooldowns = {};
+  return st;
+}
+
+function _pickRandomVariant(arr) {
+  if (!Array.isArray(arr) || arr.length === 0) return '';
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function _getEventStarPlayer(club) {
+  const list = (club && Array.isArray(club.players) ? club.players : [])
+    .filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut))
+    .sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a));
+  return list[0] || null;
+}
+
+function _getEventCaptainOrSenior(club) {
+  if (!club || !Array.isArray(club.players)) return null;
+  const capId = club.roles && club.roles.captainId;
+  if (capId) {
+    const cap = club.players.find(p => p && p.id === capId && !p.isRetired);
+    if (cap) return cap;
+  }
+  return [...club.players].filter(p => p && !p.isRetired).sort((a, b) => (b.age || 20) - (a.age || 20))[0] || null;
+}
+
+function triggerRandomGmEventById(eventId, options = {}) {
+  const force = Boolean(options && options.force);
+  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!playerClub || typeof showSecretaryModal !== 'function') return false;
+
+  const st = ensureRandomEventState();
+  const curSeason = Number(gameState.season || 1);
+  if (!force) {
+    if (st.seasonCount >= 3) return false;
+    const cdUntil = Number(st.cooldowns[eventId] || 0);
+    if (cdUntil > curSeason) return false;
+  }
+
+  const div = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
+  const divMoneyScale = div === 'd1' ? 1.0 : (div === 'd2' ? 0.45 : (div === 'd3' ? 0.22 : 0.12));
+  const sec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
+  const mgr = playerClub.manager || null;
+  const star = _getEventStarPlayer(playerClub);
+  const captain = _getEventCaptainOrSenior(playerClub);
+
+  const finishAndRecord = (cooldownSeasons, logMsg, replyOpts = null) => {
+    if (!force) {
+      st.seasonCount = (st.seasonCount || 0) + 1;
+      st.cooldowns[eventId] = curSeason + cooldownSeasons;
+    }
+    if (logMsg && typeof addDailyLog === 'function') addDailyLog(logMsg);
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof saveGameToStorage === 'function') saveGameToStorage(false);
+    if (replyOpts && typeof showSecretaryModal === 'function') {
+      const rowsHtml = Array.isArray(replyOpts.rows) && replyOpts.rows.length > 0
+        ? `<div class="gm-modal-flat-list">${replyOpts.rows.map(r => `<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">${escapeCommHtml(r.label)}</span><span class="gm-modal-flat-val mono ${r.cls || ''}">${escapeCommHtml(r.val)}</span></div>`).join('')}</div>`
+        : '';
+      showSecretaryModal({
+        allowDuringSkip: true,
+        speaker: replyOpts.speaker,
+        topic: replyOpts.topic || '対応完了',
+        title: replyOpts.title || '対応を決定しました',
+        speechPages: [replyOpts.speech || '承知しました。直ちに手続きを進めます。'],
+        detailHtml: rowsHtml,
+        actions: [{ label: '確認', className: 'btn btn-primary' }]
+      });
+    }
+  };
+
+  const secSpeaker = { kind: 'secretary', person: sec, name: sec ? sec.name : '秘書', roleLabel: '経営企画室', club: playerClub };
+
+  if (eventId === 'owner_takeover') {
+    const investAmt = Math.round((35000 + Math.random() * 25000) * divMoneyScale / 500) * 500;
+    const strictRank = Math.max(1, Math.min((playerClub.targetRank || 6) - 2, 4));
+    showSecretaryModal({
+      allowDuringSkip: force,
+      speaker: secSpeaker,
+      topic: 'オーナー交代・投資打診',
+      title: '海外コンソーシアムからの資本提携案',
+      speechPages: [
+        _pickRandomVariant([
+          `GM、至急ご報告です。欧州・中東系の投資コンソーシアムから、${playerClub.name} への大型出資と経営参画の正式打診が届きました。`,
+          `GM、理事会宛てに大型の資本注入オファーが届いています。即座に潤沢な資金が入る一方、来季以降の成績要求が厳しくなる条件です。`
+        ])
+      ],
+      detailHtml: `
+        <div class="gm-modal-flat-list">
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">提示出資額</span><span class="gm-modal-flat-val mono accent-green">+${formatMoney(investAmt)}</span></div>
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">引き換え条件</span><span class="gm-modal-flat-val mono warn-yellow">目標順位 ${strictRank}位以内へ厳格化</span></div>
+        </div>
+      `,
+      actions: [
+        {
+          label: `出資を受諾（+${formatMoney(investAmt)}）`,
+          className: 'btn btn-primary',
+          onClick: () => {
+            playerClub.funds = (playerClub.funds || 0) + investAmt;
+            if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
+            playerClub.targetRank = strictRank;
+            playerClub.targetLabel = strictRank === 1 ? 'リーグ優勝' : `${strictRank}位以内`;
+            finishAndRecord(5, `【資本提携合意】コンソーシアムからの出資（+${formatMoney(investAmt)}）を受諾。目標が${playerClub.targetLabel}へ引き上げられました。`, {
+              speaker: secSpeaker,
+              topic: 'オーナー交代・投資打診',
+              title: '資本提携が成立しました',
+              speech: `承知いたしました。コンソーシアムとの合意手続きを完了させ、資金がクラブ口座へ反映されます。新目標の達成に向けて、補強戦略を練り直しましょう。`,
+              rows: [
+                { label: '資金変動', val: `+${formatMoney(investAmt)}`, cls: 'accent-green' },
+                { label: '新目標順位', val: playerClub.targetLabel, cls: 'warn-yellow' }
+              ]
+            });
+          }
+        },
+        {
+          label: '現行体制を維持する',
+          className: 'btn btn-secondary',
+          onClick: () => {
+            playerClub.boardConfidence = clamp((playerClub.boardConfidence ?? 75) + 4, 0, 100);
+            finishAndRecord(4, `【現行体制維持】外部コンソーシアムからの資本提携案を丁重に辞退しました（理事会評価+4）。`, {
+              speaker: secSpeaker,
+              topic: 'オーナー交代・投資打診',
+              title: '現行体制の維持を決定',
+              speech: `先方へ丁重に辞退の旨をお伝えします。既存理事会もGMの一貫した経営姿勢を評価しているようです。`,
+              rows: [{ label: '理事会評価', val: '+4', cls: 'accent-green' }]
+            });
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
+  if (eventId === 'manager_poach') {
+    if (!mgr) return false;
+    const compFee = Math.max(1500, Math.round(((mgr.salary || 40) * 52) * 0.65 / 100) * 100);
+    const raiseWeekly = Math.max(5, Math.round((mgr.salary || 30) * 0.2));
+    const mgrSpeaker = { kind: 'manager', person: mgr, name: mgr.name, roleLabel: 'トップチーム監督', club: playerClub };
+    showSecretaryModal({
+      allowDuringSkip: force,
+      speaker: mgrSpeaker,
+      topic: '監督引き抜きオファー',
+      title: `${mgr.name}監督へ欧州強豪から正式打診`,
+      speechPages: [
+        _pickRandomVariant([
+          `GM、単刀直入にお話しします。海外の強豪クラブから監督就任の正式な打診を受けました。私自身は ${playerClub.name} でのプロジェクトに愛着がありますが、クラブの判断を聞かせてください。`,
+          `GM、他国の有力クラブが違約金を支払ってでも私を招聘したいと連絡してきました。ここで慰留してもらえるのか、それともクラブの利益を優先するのか、率直に話し合いたいです。`
+        ])
+      ],
+      detailHtml: `
+        <div class="gm-modal-flat-list">
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">慰留時の昇給</span><span class="gm-modal-flat-val mono warn-yellow">+${formatWage(raiseWeekly)}</span></div>
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">放出時の違約金収入</span><span class="gm-modal-flat-val mono accent-green">+${formatMoney(compFee)}</span></div>
+        </div>
+      `,
+      actions: [
+        {
+          label: `昇給して慰留（+${formatWage(raiseWeekly)}）`,
+          className: 'btn btn-primary',
+          onClick: () => {
+            mgr.salary = (mgr.salary || 30) + raiseWeekly;
+            mgr.trust = clamp((mgr.trust ?? 70) + 10, 0, 100);
+            (playerClub.players || []).forEach(p => { if (p && !p.isRetired) p.morale = clamp((p.morale ?? 75) + 4, 10, 99); });
+            finishAndRecord(3, `【監督慰留成功】${mgr.name}監督への引き抜き打診を退け、昇給で続投を確約しました。`, {
+              speaker: mgrSpeaker,
+              topic: '監督引き抜きオファー',
+              title: `${mgr.name}監督の続投が確定`,
+              speech: `ありがとうございます、GM。その信頼に必ず結果で応えます。オファーは断り、ここでもう一度頂点を目指しましょう。`,
+              rows: [
+                { label: '監督週給', val: `+${formatWage(raiseWeekly)}`, cls: 'warn-yellow' },
+                { label: '監督信頼度', val: '+10', cls: 'accent-green' },
+                { label: '全選手士気', val: '+4', cls: 'accent-green' }
+              ]
+            });
+          }
+        },
+        {
+          label: `違約金を受領し放出（+${formatMoney(compFee)}）`,
+          className: 'btn btn-secondary',
+          onClick: () => {
+            playerClub.funds = (playerClub.funds || 0) + compFee;
+            if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
+            const oldName = mgr.name;
+            playerClub.manager = null;
+            finishAndRecord(3, `【監督引き抜き成立】${oldName}監督が違約金 ${formatMoney(compFee)} で他国強豪へ移籍。後任監督の選任が必要です。`, {
+              speaker: mgrSpeaker,
+              topic: '監督引き抜きオファー',
+              title: `${oldName}監督の退任が決定`,
+              speech: `これまでのご支援に感謝します。クラブの未来を応援しています。ありがとうございました。`,
+              rows: [
+                { label: '違約金収入', val: `+${formatMoney(compFee)}`, cls: 'accent-green' },
+                { label: '監督人事', val: '後任の選任が必要', cls: 'warn-yellow' }
+              ]
+            });
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
+  if (eventId === 'star_boycott') {
+    if (!star) return false;
+    const fineAmt = Math.max(100, Math.round((star.wage || 40) * 2));
+    const starSpeaker = { kind: 'player', person: star, name: star.name, roleLabel: `${star.pos} · OVR ${getPlayerOverallRating(star)}`, club: playerClub };
+    showSecretaryModal({
+      allowDuringSkip: force,
+      speaker: starSpeaker,
+      topic: '主力選手の移籍強行',
+      title: `${star.name} が練習合流を拒否`,
+      speechPages: [
+        _pickRandomVariant([
+          `GM、はっきり言わせてもらいます。今すぐ他クラブへの移籍を認めてくれないなら、次の全体練習には参加できません。キャリアの次のステップに進みたいんです。`,
+          `納得がいきません。自分にはもっと大きな舞台で戦う資格があるはずです。クラブが移籍をブロックし続けるなら、強硬手段も辞さない覚悟です。`
+        ])
+      ],
+      detailHtml: `
+        <div class="gm-modal-flat-list">
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">対象選手</span><span class="gm-modal-flat-val">${escapeCommHtml(star.name)}（${escapeCommHtml(star.pos)} / ${star.age}歳）</span></div>
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">規律罰金（2週分）</span><span class="gm-modal-flat-val mono">${formatMoney(fineAmt)}</span></div>
+        </div>
+      `,
+      actions: [
+        {
+          label: '厳正処分（罰金・規律優先）',
+          className: 'btn btn-primary',
+          onClick: () => {
+            playerClub.funds = (playerClub.funds || 0) + fineAmt;
+            playerClub.boardConfidence = clamp((playerClub.boardConfidence ?? 75) + 3, 0, 100);
+            star.morale = clamp((star.morale ?? 70) - 12, 10, 99);
+            finishAndRecord(3, `【規律処分】練習合流を拒否した ${star.name} に罰金 ${formatMoney(fineAmt)} を科し、チーム規律を示しました。`, {
+              speaker: starSpeaker,
+              topic: '主力選手の移籍強行',
+              title: '規律処分を言い渡しました',
+              speech: `……分かりました。処分は受け入れますが、この件が完全に終わったとは思わないでください。`,
+              rows: [
+                { label: '罰金収入', val: `+${formatMoney(fineAmt)}`, cls: 'accent-green' },
+                { label: '理事会評価', val: '+3', cls: 'accent-green' },
+                { label: `${star.name} 士気`, val: '-12', cls: 'text-danger' }
+              ]
+            });
+          }
+        },
+        {
+          label: '1on1面談で和解を図る',
+          className: 'btn btn-secondary',
+          onClick: () => {
+            star.morale = clamp((star.morale ?? 70) + 8, 10, 99);
+            if (typeof calculateClubChemistryAndFamiliarity === 'function') calculateClubChemistryAndFamiliarity(playerClub);
+            finishAndRecord(3, `【和解成立】${star.name} と直接面談を行い、クラブでの役割を再確認して練習合流を引き出しました。`, {
+              speaker: starSpeaker,
+              topic: '主力選手の移籍強行',
+              title: '和解・練習合流に合意',
+              speech: `……GMがそこまで真剣に話してくれるなら、もう一度ピッチで全力を尽くします。明日から全体練習に戻ります。`,
+              rows: [{ label: `${star.name} 士気`, val: '+8', cls: 'accent-green' }]
+            });
+          }
+        },
+        {
+          label: '放出リストに登録する',
+          className: 'btn btn-secondary',
+          onClick: () => {
+            star.isTransferListed = true;
+            star.morale = clamp((star.morale ?? 70) + 4, 10, 99);
+            finishAndRecord(3, `【放出方針決定】移籍を強く希望した ${star.name} を放出リストへ登録しました。`, {
+              speaker: starSpeaker,
+              topic: '主力選手の移籍強行',
+              title: '放出リスト登録を了承',
+              speech: `判断に感謝します。移籍が決まるまではプロとして練習にも試合にも全力で取り組みます。`,
+              rows: [
+                { label: '移籍設定', val: '放出リスト登録', cls: 'accent-gold' },
+                { label: `${star.name} 士気`, val: '+4', cls: 'accent-green' }
+              ]
+            });
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
+  if (eventId === 'dressing_room_rift') {
+    const spkObj = captain || star;
+    if (!spkObj) return false;
+    const capSpeaker = { kind: 'player', person: spkObj, name: spkObj.name, roleLabel: 'チーム主将', club: playerClub };
+    showSecretaryModal({
+      allowDuringSkip: force,
+      speaker: capSpeaker,
+      topic: '更衣室の派閥対立',
+      title: 'ロッカールーム内の不協和音',
+      speechPages: [
+        _pickRandomVariant([
+          `GM、少し相談があります。最近の起用や戦術を巡って、ベテラン組と若手組の間で空気が張り詰めています。試合に影響が出る前に手を打った方がいいと思います。`,
+          `ロッカールームの結束が少し揺らいでいます。練習中の声掛けも減ってきました。GMの方から方向性を示してもらえると助かります。`
+        ])
+      ],
+      detailHtml: `
+        <div class="gm-modal-flat-list">
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">現在のチーム連携</span><span class="gm-modal-flat-val mono">${Math.round(playerClub.chemistry || 70)}%</span></div>
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">報告者</span><span class="gm-modal-flat-val">${escapeCommHtml(spkObj.name)}</span></div>
+        </div>
+      `,
+      actions: [
+        {
+          label: '主将に仲裁を託す',
+          className: 'btn btn-primary',
+          onClick: () => {
+            (playerClub.players || []).forEach(p => { if (p && !p.isRetired) p.morale = clamp((p.morale ?? 75) + 4, 10, 99); });
+            playerClub.chemistry = clamp((playerClub.chemistry || 70) + 4, 0, 100);
+            finishAndRecord(3, `【更衣室結束】${spkObj.name} を中心に選手間の対話が行われ、チームの一体感が回復しました。`, {
+              speaker: capSpeaker,
+              topic: '更衣室の派閥対立',
+              title: '主将主導で結束を回復',
+              speech: `任せてください。ベテランとも若手とも本音で話し合って、全員が同じ方向を向けるようにまとめます。`,
+              rows: [
+                { label: '全選手士気', val: '+4', cls: 'accent-green' },
+                { label: 'チーム連携', val: '+4', cls: 'accent-green' }
+              ]
+            });
+          }
+        },
+        {
+          label: '全体ミーティングを開催',
+          className: 'btn btn-secondary',
+          onClick: () => {
+            playerClub.boardConfidence = clamp((playerClub.boardConfidence ?? 75) + 2, 0, 100);
+            playerClub.chemistry = clamp((playerClub.chemistry || 70) + 2, 0, 100);
+            finishAndRecord(3, `【全体ミーティング】GM主導で全体ミーティングを実施し、目標と規律を再共有しました。`, {
+              speaker: capSpeaker,
+              topic: '更衣室の派閥対立',
+              title: '全体ミーティングを実施',
+              speech: `GMから直接方針を伝えてもらえて、みんなも気持ちが引き締まったと思います。次の試合に集中しましょう。`,
+              rows: [
+                { label: '理事会評価', val: '+2', cls: 'accent-green' },
+                { label: 'チーム連携', val: '+2', cls: 'accent-green' }
+              ]
+            });
+          }
+        },
+        {
+          label: '監督の裁量に一任する',
+          className: 'btn btn-secondary',
+          onClick: () => {
+            if (mgr) mgr.trust = clamp((mgr.trust ?? 70) + 6, 0, 100);
+            finishAndRecord(3, `【現場一任】ロッカールームの立て直しを監督陣へ一任しました（監督信頼UP）。`, {
+              speaker: capSpeaker,
+              topic: '更衣室の派閥対立',
+              title: '監督陣へ対応を一任',
+              speech: `了解しました。監督の指示に従い、ピッチで一つになれるよう自分もサポートします。`,
+              rows: [{ label: '監督信頼度', val: '+6', cls: 'accent-green' }]
+            });
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
+  if (eventId === 'derby_provocation') {
+    const spk = mgr
+      ? { kind: 'manager', person: mgr, name: mgr.name, roleLabel: 'トップチーム監督', club: playerClub }
+      : { kind: 'secretary', person: sec, name: sec ? sec.name : '秘書', roleLabel: '広報担当', club: playerClub };
+    const rivalName = (Array.isArray(gameState.dynamicRivals) && gameState.dynamicRivals[0] && gameState.dynamicRivals[0].clubName)
+      || '宿敵クラブ';
+    showSecretaryModal({
+      allowDuringSkip: force,
+      speaker: spk,
+      topic: 'ダービー前哨戦・メディア挑発',
+      title: `${rivalName} 陣営からの挑発コメント`,
+      speechPages: [
+        _pickRandomVariant([
+          `GM、${rivalName} の指揮官が記者会見で「今の ${playerClub.name} には怖さがない」と挑発してきました。選手たちも少し熱くなっていますが、クラブとしてどう応じますか？`,
+          `${rivalName} 側から試合前の心理戦を仕掛けられています。強く言い返してスタジアムを沸かせるか、冷静にピッチで黙らせるか、方針を決めましょう。`
+        ])
+      ],
+      detailHtml: `
+        <div class="gm-modal-flat-list">
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">挑発元</span><span class="gm-modal-flat-val">${escapeCommHtml(rivalName)} 陣営</span></div>
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">注目度</span><span class="gm-modal-flat-val accent-gold">メディア集中報道中</span></div>
+        </div>
+      `,
+      actions: [
+        {
+          label: '強気に応戦して士気を高める',
+          className: 'btn btn-primary',
+          onClick: () => {
+            (playerClub.players || []).forEach(p => { if (p && !p.isRetired) p.morale = clamp((p.morale ?? 75) + 6, 10, 99); });
+            if (typeof adjustClubSupporters === 'function') adjustClubSupporters(playerClub, 350);
+            finishAndRecord(2, `【ダービー舌戦】${rivalName} の挑発に強気で応戦。選手士気とサポーターの熱量が高まりました。`, {
+              speaker: spk,
+              topic: 'ダービー前哨戦',
+              title: '強気なコメントで応戦',
+              speech: `いい覚悟ですね。選手たちの目つきも変わりました。スタジアムを味方につけて必ず叩きましょう。`,
+              rows: [
+                { label: '全選手士気', val: '+6', cls: 'accent-green' },
+                { label: 'サポーター', val: '+350人', cls: 'accent-green' }
+              ]
+            });
+          }
+        },
+        {
+          label: '冷静に受け流し集中を保つ',
+          className: 'btn btn-secondary',
+          onClick: () => {
+            playerClub.boardConfidence = clamp((playerClub.boardConfidence ?? 75) + 3, 0, 100);
+            playerClub.chemistry = clamp((playerClub.chemistry || 70) + 2, 0, 100);
+            finishAndRecord(2, `【大人の対応】${rivalName} の挑発を冷静に受け流し、ピッチ上の準備に集中させました。`, {
+              speaker: spk,
+              topic: 'ダービー前哨戦',
+              title: '冷静にスルーし準備に集中',
+              speech: `賢明な判断です。言葉ではなくピッチの結果で答えを見せましょう。`,
+              rows: [
+                { label: '理事会評価', val: '+3', cls: 'accent-green' },
+                { label: 'チーム連携', val: '+2', cls: 'accent-green' }
+              ]
+            });
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
+  if (eventId === 'spot_sponsor_deal') {
+    const bonusAmt = Math.max(800, Math.round((4500 + Math.random() * 5500) * divMoneyScale / 100) * 100);
+    const bizSpeaker = { kind: 'secretary', person: sec, name: sec ? sec.name : '秘書', roleLabel: '商業パートナー部門', club: playerClub };
+    showSecretaryModal({
+      allowDuringSkip: force,
+      speaker: bizSpeaker,
+      topic: '臨時スポンサー案件',
+      title: '大手グローバル企業からの単年スポット契約',
+      speechPages: [
+        _pickRandomVariant([
+          `GM、嬉しいお知らせです。今季の躍進に注目した大手企業から、単年限定のスポット・パートナー契約の打診が届きました。即金での入金が見込めます。`,
+          `商業部門に高額の臨時タイアップ案件が舞い込みました。資金強化には絶好ですが、ブランド露出の条件から伝統重視のファンが気にする可能性もあります。`
+        ])
+      ],
+      detailHtml: `
+        <div class="gm-modal-flat-list">
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">契約一時金</span><span class="gm-modal-flat-val mono accent-green">+${formatMoney(bonusAmt)}</span></div>
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">契約形態</span><span class="gm-modal-flat-val">今季限定スポット提携</span></div>
+        </div>
+      `,
+      actions: [
+        {
+          label: `契約を受諾（+${formatMoney(bonusAmt)}）`,
+          className: 'btn btn-primary',
+          onClick: () => {
+            playerClub.funds = (playerClub.funds || 0) + bonusAmt;
+            if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
+            finishAndRecord(3, `【臨時スポンサー締結】単年スポット契約を受諾し、${formatMoney(bonusAmt)} の臨時収入を獲得しました。`, {
+              speaker: bizSpeaker,
+              topic: '臨時スポンサー案件',
+              title: 'スポット契約を締結',
+              speech: `契約書を締結しました。一時金の入金が完了していますので、補強や設備投資にご活用ください。`,
+              rows: [{ label: '臨時収入', val: `+${formatMoney(bonusAmt)}`, cls: 'accent-green' }]
+            });
+          }
+        },
+        {
+          label: 'ブランド価値を優先し辞退',
+          className: 'btn btn-secondary',
+          onClick: () => {
+            if (typeof adjustClubSupporters === 'function') adjustClubSupporters(playerClub, 450);
+            playerClub.reputation = Math.min(9999, (playerClub.reputation || 5000) + 60);
+            finishAndRecord(3, `【ブランド重視】臨時スポット契約を辞退し、クラブの伝統とブランドイメージを守りました。`, {
+              speaker: bizSpeaker,
+              topic: '臨時スポンサー案件',
+              title: '案件を辞退しブランドを重視',
+              speech: `承知いたしました。クラブの理念を守る決断として、地元サポーターからも好意的な反応が寄せられています。`,
+              rows: [
+                { label: 'サポーター', val: '+450人', cls: 'accent-green' },
+                { label: 'クラブ格', val: '+60', cls: 'accent-green' }
+              ]
+            });
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
+  if (eventId === 'discipline_scandal') {
+    const targetPl = star || captain;
+    if (!targetPl) return false;
+    const prSpeaker = { kind: 'secretary', person: sec, name: sec ? sec.name : '秘書', roleLabel: '広報・法務室', club: playerClub };
+    showSecretaryModal({
+      allowDuringSkip: force,
+      speaker: prSpeaker,
+      topic: '規律違反・報道対応',
+      title: `${targetPl.name} の深夜外出報道`,
+      speechPages: [
+        _pickRandomVariant([
+          `GM、タブロイド紙が ${targetPl.name} 選手の試合前夜における深夜外出を報じました。クラブとしての公式処分を早急に決める必要があります。`,
+          `広報室へメディアから問い合わせが殺到しています。${targetPl.name} 選手の規律違反報道について、厳正処分とするか内部注意に留めるかご判断ください。`
+        ])
+      ],
+      detailHtml: `
+        <div class="gm-modal-flat-list">
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">対象選手</span><span class="gm-modal-flat-val">${escapeCommHtml(targetPl.name)}（${escapeCommHtml(targetPl.pos)}）</span></div>
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">世論反応</span><span class="gm-modal-flat-val warn-yellow">厳正な対応を求める声</span></div>
+        </div>
+      `,
+      actions: [
+        {
+          label: '厳正処分（罰金・理事会信頼UP）',
+          className: 'btn btn-primary',
+          onClick: () => {
+            playerClub.boardConfidence = clamp((playerClub.boardConfidence ?? 75) + 5, 0, 100);
+            targetPl.morale = clamp((targetPl.morale ?? 75) - 8, 10, 99);
+            finishAndRecord(3, `【規律対応】${targetPl.name} へ厳正処分を科し、クラブのコンプライアンス姿勢を示しました（理事会評価+5）。`, {
+              speaker: prSpeaker,
+              topic: '規律違反・報道対応',
+              title: '公式処分を発表しました',
+              speech: `厳正な処分内容を公表しました。理事会やスポンサーからは迅速かつ毅然とした対応が高く評価されています。`,
+              rows: [
+                { label: '理事会評価', val: '+5', cls: 'accent-green' },
+                { label: `${targetPl.name} 士気`, val: '-8', cls: 'text-danger' }
+              ]
+            });
+          }
+        },
+        {
+          label: 'クラブ内厳重注意に留める',
+          className: 'btn btn-secondary',
+          onClick: () => {
+            if (typeof adjustClubSupporters === 'function') adjustClubSupporters(playerClub, -250);
+            targetPl.morale = clamp((targetPl.morale ?? 75) + 3, 10, 99);
+            finishAndRecord(3, `【内部注意】${targetPl.name} をクラブ内厳重注意に留め、戦力への影響を最小限に抑えました。`, {
+              speaker: prSpeaker,
+              topic: '規律違反・報道対応',
+              title: '内部注意で事態を収束',
+              speech: `公式声明では内部対応と説明しました。一部サポーターから厳しい声もありますが、選手本人は反省の色を見せています。`,
+              rows: [
+                { label: 'サポーター', val: '-250人', cls: 'text-danger' },
+                { label: `${targetPl.name} 士気`, val: '+3', cls: 'accent-green' }
+              ]
+            });
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
+  if (eventId === 'pitch_medical_crisis') {
+    const repairCost = Math.max(400, Math.round(2800 * divMoneyScale / 100) * 100);
+    const facSpeaker = { kind: 'secretary', person: sec, name: sec ? sec.name : '秘書', roleLabel: '施設管理・メディカル', club: playerClub };
+    showSecretaryModal({
+      allowDuringSkip: force,
+      speaker: facSpeaker,
+      topic: '練習場ピッチ不良',
+      title: '練習グラウンドの芝状態が悪化',
+      speechPages: [
+        _pickRandomVariant([
+          `GM、悪天候と連戦の影響で練習グラウンドの芝が急激に傷んでいます。このままでは筋肉系の負傷リスクが高まるとメディカル陣が警告しています。`,
+          `施設管理チームから緊急報告です。トレーニング場の排水と芝面が劣化しており、緊急補修か練習強度の引き下げが必要です。`
+        ])
+      ],
+      detailHtml: `
+        <div class="gm-modal-flat-list">
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">緊急補修費用</span><span class="gm-modal-flat-val mono accent-gold">${formatMoney(repairCost)}</span></div>
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">期待効果</span><span class="gm-modal-flat-val accent-green">全選手疲労回復・負傷リスク軽減</span></div>
+        </div>
+      `,
+      actions: [
+        {
+          label: `緊急補修を実施（${formatMoney(repairCost)}）`,
+          className: 'btn btn-primary',
+          onClick: () => {
+            playerClub.funds = (playerClub.funds || 0) - repairCost;
+            if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
+            (playerClub.players || []).forEach(p => { if (p && !p.isRetired) p.fatigue = Math.max(0, (p.fatigue || 0) - 10); });
+            finishAndRecord(3, `【練習場緊急補修】${formatMoney(repairCost)} を投じて芝を修復し、選手のコンディションを保護しました。`, {
+              speaker: facSpeaker,
+              topic: '練習場ピッチ不良',
+              title: 'グラウンドの緊急補修を手配',
+              speech: `専門業者を手配し、芝の張り替えと排水改善を進めます。選手たちの負担も大きく軽減されるはずです。`,
+              rows: [
+                { label: '補修費用', val: `-${formatMoney(repairCost)}`, cls: 'warn-yellow' },
+                { label: '全選手疲労', val: '-10', cls: 'accent-green' }
+              ]
+            });
+          }
+        },
+        {
+          label: '練習負荷を軽減して凌ぐ（費用なし）',
+          className: 'btn btn-secondary',
+          onClick: () => {
+            (playerClub.players || []).forEach(p => { if (p && !p.isRetired) p.fatigue = Math.max(0, (p.fatigue || 0) - 4); });
+            finishAndRecord(3, `【負荷軽減対応】練習強度を一時的に落とし、予算を抑えながらコンディション維持を図りました。`, {
+              speaker: facSpeaker,
+              topic: '練習場ピッチ不良',
+              title: '練習メニューを調整しました',
+              speech: `メディカル陣と連携して軽いメニュー中心に切り替えました。当面の予算は抑えられています。`,
+              rows: [{ label: '全選手疲労', val: '-4', cls: 'accent-green' }]
+            });
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
+  if (eventId === 'community_outreach') {
+    const eventCost = Math.max(200, Math.round(1200 * divMoneyScale / 50) * 50);
+    const locSpeaker = { kind: 'secretary', person: sec, name: sec ? sec.name : '秘書', roleLabel: '地域連携室', club: playerClub };
+    showSecretaryModal({
+      allowDuringSkip: force,
+      speaker: locSpeaker,
+      topic: '地域コミュニティ活動',
+      title: '地元ジュニアサッカー教室・市民感謝祭',
+      speechPages: [
+        _pickRandomVariant([
+          `GM、地元自治体から共同でのサッカー教室・市民感謝祭の企画が届いています。地域密着の姿勢を示す絶好の機会です。規模をどう設定しますか？`,
+          `地域連携室より提案です。地元の学校や商店街と連携した大規模なファン交流イベントを開催すれば、サポーター基盤とクラブ評価の双方が伸びる見込みです。`
+        ])
+      ],
+      detailHtml: `
+        <div class="gm-modal-flat-list">
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">大規模開催費用</span><span class="gm-modal-flat-val mono accent-gold">${formatMoney(eventCost)}</span></div>
+          <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">見込み効果</span><span class="gm-modal-flat-val accent-green">サポーター増・理事会評価UP</span></div>
+        </div>
+      `,
+      actions: [
+        {
+          label: `大規模開催（${formatMoney(eventCost)}）`,
+          className: 'btn btn-primary',
+          onClick: () => {
+            playerClub.funds = (playerClub.funds || 0) - eventCost;
+            if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
+            if (typeof adjustClubSupporters === 'function') adjustClubSupporters(playerClub, 750);
+            playerClub.boardConfidence = clamp((playerClub.boardConfidence ?? 75) + 4, 0, 100);
+            finishAndRecord(2, `【地域感謝祭開催】大規模な市民交流イベントを成功させ、地元サポーターの支持が大きく高まりました。`, {
+              speaker: locSpeaker,
+              topic: '地域コミュニティ活動',
+              title: '市民感謝祭を盛況のうちに開催',
+              speech: `多くの子どもたちと市民が集まり、街全体が大盛り上がりでした。これからも地域に愛されるクラブであり続けましょう。`,
+              rows: [
+                { label: '開催費用', val: `-${formatMoney(eventCost)}`, cls: 'warn-yellow' },
+                { label: 'サポーター', val: '+750人', cls: 'accent-green' },
+                { label: '理事会評価', val: '+4', cls: 'accent-green' }
+              ]
+            });
+          }
+        },
+        {
+          label: '通常規模で開催（費用なし）',
+          className: 'btn btn-secondary',
+          onClick: () => {
+            if (typeof adjustClubSupporters === 'function') adjustClubSupporters(playerClub, 200);
+            finishAndRecord(2, `【地域交流実施】通常規模で地元の子どもたち向けサッカー教室を開催しました。`, {
+              speaker: locSpeaker,
+              topic: '地域コミュニティ活動',
+              title: 'サッカー教室を実施しました',
+              speech: `コンパクトな開催でしたが、参加した子どもたちにはとても喜んでもらえました。`,
+              rows: [{ label: 'サポーター', val: '+200人', cls: 'accent-green' }]
+            });
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
+  return false;
+}
+
+function maybeTriggerRandomGmEvent() {
+  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!playerClub || gameState.isGameOver || gameState.isSeasonOver) return false;
+  const st = ensureRandomEventState();
+  if ((st.seasonCount || 0) >= 3) return false;
+  // 1試合あたりの発火確率は約7%（38節で平均2〜3件・上限3件）
+  if (Math.random() > 0.07) return false;
+
+  const curSeason = Number(gameState.season || 1);
+  const eligible = RANDOM_GM_EVENT_IDS.filter(id => {
+    if (Number(st.cooldowns[id] || 0) > curSeason) return false;
+    if (id === 'manager_poach' && !playerClub.manager) return false;
+    if ((id === 'star_boycott' || id === 'discipline_scandal') && !_getEventStarPlayer(playerClub)) return false;
+    if (id === 'owner_takeover' && Math.random() > 0.35) return false;
+    return true;
+  });
+  if (eligible.length === 0) return false;
+  const picked = eligible[randInt(0, eligible.length - 1)];
+  return triggerRandomGmEventById(picked, { force: false });
 }

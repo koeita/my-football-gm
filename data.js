@@ -1804,7 +1804,7 @@ const SQUAD_TARGET_SIZE_BY_DIVISION = {
 
 // 所属選手の上限枠（実質無制限の最大50名、常設ユースチーム最大10名）
 const MAX_SQUAD_SIZE = 50;
-const MAX_YOUTH_SQUAD_SIZE = 10;
+const MAX_YOUTH_SQUAD_SIZE = 20;
 
 // プレミア順位賞金テーブル（全20位、単位：£1K -> 1位 £42.0M 〜 20位 £5.0M）
 const PRIZE_MONEY_TABLE = [
