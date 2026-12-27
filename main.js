@@ -14105,6 +14105,9 @@ function upgradeFacility(facilityKey) {
   if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
   const nextLv = currentLv + 1;
   gameState.facilities[facilityKey] = nextLv;
+  if (typeof ensureFacilityConditionState === 'function') {
+    ensureFacilityConditionState()[facilityKey] = 100;
+  }
 
   if (facilityKey === 'stadium') {
     const supGain = 600;
@@ -22768,7 +22771,8 @@ function renderFacilitiesAndYouth() {
         btnLabel = `不足 ${formatMoney(nextCost)}`;
       }
 
-      const curEffect = typeof def.getEffectText === 'function' ? def.getEffectText(lv) : '';
+      const rawEffect = typeof def.getEffectText === 'function' ? def.getEffectText(lv) : '';
+      const shortEffect = String(rawEffect).replace(/[（(][^）)]*[）)]/g, '').trim() || rawEffect;
       const cond = typeof getFacilityCondition === 'function' ? getFacilityCondition(key) : 100;
       const showCondition = lv >= 4 || cond < 100;
       const condCls = cond >= 70 ? 'accent-green' : (cond >= 45 ? 'warn-yellow' : 'text-danger');
@@ -22777,7 +22781,7 @@ function renderFacilitiesAndYouth() {
       const condRowHtml = showCondition
         ? `<div class="facility-cond-row mono">
              <span class="metric-caption">状態</span>
-             <strong class="${condCls}">${cond}%${cond < 70 ? ' 低下' : ''}</strong>
+             <strong class="${condCls}">${cond}%</strong>
            </div>`
         : '';
       const renoBtnHtml = cond < 100
@@ -22801,15 +22805,9 @@ function renderFacilitiesAndYouth() {
             ${pipsHtml}
           </div>
 
-          <!-- デフォルト表示：最小限の効果・数値・費用 -->
           <div class="facility-metric-row">
             <div class="facility-metric-item">
-              <span class="metric-caption">現在の効果</span>
-              <strong class="facility-effect-badge">${curEffect}</strong>
-            </div>
-            <div class="facility-metric-item">
-              <span class="metric-caption">改修費</span>
-              <strong class="facility-cost-badge mono accent-gold">${isMax ? 'MAX' : formatMoney(nextCost)}</strong>
+              <strong class="facility-effect-badge">${shortEffect}</strong>
             </div>
           </div>
           ${condRowHtml}
@@ -60764,7 +60762,10 @@ function renderClubPrestigePanel(playerClub) {
         </div>
         <div class="prestige-card-head">
           <strong class="prestige-card-title">ミュージアム</strong>
-          <span class="mono ${curMuseum.level >= 5 ? 'accent-gold' : 'accent-green'} prestige-card-lv">Lv.${curMuseum.level}/5</span>
+          <div class="prestige-card-head-right">
+            <span class="mono ${curMuseum.level >= 5 ? 'accent-gold' : 'accent-green'} prestige-card-lv">Lv.${curMuseum.level}/5</span>
+            <button type="button" class="btn-facility-info prestige-info-btn" data-prestige-info="museum" title="詳細を表示" aria-label="ミュージアム詳細">ⓘ</button>
+          </div>
         </div>
         <div class="facility-pips-row">${museumPipsHtml}</div>
         <div class="prestige-card-stats mono">
@@ -60774,7 +60775,7 @@ function renderClubPrestigePanel(playerClub) {
         <div class="prestige-card-footer">
           ${nextMuseum
             ? `<button type="button" class="btn btn-primary btn-sm prestige-card-btn" id="btn-upgrade-museum" ${canUpgradeMuseum ? '' : 'disabled'}>Lv.${nextMuseum.level} ${formatMoney(nextMuseum.cost)}</button>`
-            : '<button type="button" class="btn btn-secondary btn-sm prestige-card-btn" disabled>MAX達成</button>'}
+            : '<button type="button" class="btn btn-secondary btn-sm prestige-card-btn" disabled>MAX</button>'}
         </div>
       </div>
 
@@ -60784,12 +60785,14 @@ function renderClubPrestigePanel(playerClub) {
         </div>
         <div class="prestige-card-head">
           <strong class="prestige-card-title">レジェンド銅像</strong>
-          <span class="mono ${statues.length >= statueCfg.maxStatues ? 'accent-gold' : 'accent-green'} prestige-card-lv">${statues.length}/${statueCfg.maxStatues}基</span>
+          <div class="prestige-card-head-right">
+            <span class="mono ${statues.length >= statueCfg.maxStatues ? 'accent-gold' : 'accent-green'} prestige-card-lv">${statues.length}/${statueCfg.maxStatues}基</span>
+            <button type="button" class="btn-facility-info prestige-info-btn" data-prestige-info="statue" title="詳細を表示" aria-label="レジェンド銅像詳細">ⓘ</button>
+          </div>
         </div>
         <div class="facility-pips-row">${statuePipsHtml}</div>
         <div class="prestige-card-stats mono">
           <span>上限 <strong>+${(statues.length * 2500).toLocaleString()}</strong></span>
-          <span class="text-muted">150試/100G/欠番</span>
         </div>
         <div class="prestige-card-footer">
           ${statueActionHtml}
@@ -60803,9 +60806,10 @@ function renderClubPrestigePanel(playerClub) {
       <div class="prestige-sat-header">
         <img class="prestige-sat-thumb" src="assets/images/facilities/satellite.webp" alt="海外提携クラブ" width="800" height="450" decoding="async" />
         <div class="prestige-sat-header-info">
-          <div class="prestige-sat-header-title">海外提携（衛星）クラブ</div>
-          <div class="prestige-sat-header-sub mono">${activeSats.length}/3拠点${totalSatAnnual > 0 ? ` · 計 ${formatMoney(totalSatAnnual)}/年` : ' · 年額自動更新'}</div>
+          <div class="prestige-sat-header-title">海外提携クラブ</div>
+          <div class="prestige-sat-header-sub mono">${activeSats.length}/3拠点${totalSatAnnual > 0 ? ` · ${formatMoney(totalSatAnnual)}/年` : ''}</div>
         </div>
+        <button type="button" class="btn-facility-info prestige-info-btn" data-prestige-info="satellite" title="詳細を表示" aria-label="海外提携詳細">ⓘ</button>
       </div>
       <div class="prestige-sat-list">
         ${satRowsHtml}
@@ -60818,6 +60822,12 @@ function renderClubPrestigePanel(playerClub) {
   if (!rootEl._prestigeBound) {
     rootEl._prestigeBound = true;
     rootEl.addEventListener('click', (e) => {
+      const infoBtn = e.target.closest('[data-prestige-info]');
+      if (infoBtn && infoBtn.dataset.prestigeInfo && typeof showPrestigeInfoPopup === 'function') {
+        e.stopPropagation();
+        showPrestigeInfoPopup(infoBtn.dataset.prestigeInfo);
+        return;
+      }
       if (e.target.closest('#btn-upgrade-museum')) {
         upgradeClubMuseum();
         return;
@@ -60831,6 +60841,72 @@ function renderClubPrestigePanel(playerClub) {
       if (satBtn && satBtn.dataset.toggleSatellite) {
         toggleSatelliteClubContract(satBtn.dataset.toggleSatellite);
       }
+    });
+  }
+}
+
+function showPrestigeInfoPopup(key) {
+  const pr = getClubPrestigeState();
+  if (key === 'museum') {
+    const levels = typeof CLUB_MUSEUM_LEVELS !== 'undefined' ? CLUB_MUSEUM_LEVELS : [];
+    const cur = levels.find(m => m && m.level === (pr.museumLevel || 0)) || { level: 0, name: '未建設', merchPct: 0, fanCapBonus: 0 };
+    const next = levels.find(m => m && m.level === (pr.museumLevel || 0) + 1) || null;
+    showInfoPopup({
+      title: 'クラブミュージアム',
+      tag: `Lv.${cur.level} / 5`,
+      bodyHtml: `
+        <div class="facility-popup-illus-wrap"><img class="facility-illus-img" src="assets/images/facilities/museum.webp" alt="クラブミュージアム" width="800" height="450" /></div>
+        <div class="info-popup-section">
+          <div class="info-popup-meta-row"><span class="info-popup-label">現在グレード</span><strong class="info-popup-value">${escapeCommHtml(cur.name)}</strong></div>
+          <div class="info-popup-meta-row" style="margin-top:8px;"><span class="info-popup-label">現在の効果</span><strong class="info-popup-value mono">物販 +${cur.merchPct || 0}% / ファン上限 +${(cur.fanCapBonus || 0).toLocaleString()}</strong></div>
+          ${next ? `<div class="info-popup-meta-row" style="margin-top:8px;"><span class="info-popup-label">次回拡張 (Lv.${next.level})</span><strong class="info-popup-value mono">${formatMoney(next.cost)}</strong></div>` : ''}
+        </div>
+        <div class="info-popup-desc-box">
+          <h4 class="info-popup-desc-heading">概要</h4>
+          <p class="info-popup-desc-text">クラブの獲得トロフィーや歴史を展示する常設ミュージアムです。物販効率とファン上限を恒久的に拡張し、獲得トロフィー数に応じた来場・物販ボーナス（最大+6%）が上乗せされます。</p>
+        </div>
+      `
+    });
+    return;
+  }
+  if (key === 'statue') {
+    const statues = Array.isArray(pr.legendStatues) ? pr.legendStatues : [];
+    const cfg = typeof LEGEND_STATUE_CONFIG !== 'undefined' ? LEGEND_STATUE_CONFIG : { maxStatues: 5 };
+    const nextCost = getNextLegendStatueCost();
+    showInfoPopup({
+      title: 'レジェンド銅像',
+      tag: `${statues.length} / ${cfg.maxStatues}基`,
+      bodyHtml: `
+        <div class="facility-popup-illus-wrap"><img class="facility-illus-img" src="assets/images/facilities/statue.webp" alt="レジェンド銅像" width="800" height="450" /></div>
+        <div class="info-popup-section">
+          <div class="info-popup-meta-row"><span class="info-popup-label">現在の効果</span><strong class="info-popup-value mono">ファン上限 +${(statues.length * 2500).toLocaleString()}</strong></div>
+          <div class="info-popup-meta-row" style="margin-top:8px;"><span class="info-popup-label">対象条件</span><strong class="info-popup-value">引退済・通算150試 / 100G / 永久欠番等</strong></div>
+          ${nextCost !== null ? `<div class="info-popup-meta-row" style="margin-top:8px;"><span class="info-popup-label">次回建立費用</span><strong class="info-popup-value mono">${formatMoney(nextCost)}</strong></div>` : ''}
+        </div>
+        <div class="info-popup-desc-box">
+          <h4 class="info-popup-desc-heading">概要</h4>
+          <p class="info-popup-desc-text">クラブ殿堂入りの引退レジェンドを讃える銅像をスタジアム前に建立します（最大5基）。1基ごとにファン上限が+2,500拡張され、クラブ殿堂画面にも永続顕彰されます。</p>
+        </div>
+      `
+    });
+    return;
+  }
+  if (key === 'satellite') {
+    const activeSats = Array.isArray(pr.satelliteClubs) ? pr.satelliteClubs : [];
+    showInfoPopup({
+      title: '海外提携（衛星）クラブ',
+      tag: `${activeSats.length} / 3拠点`,
+      bodyHtml: `
+        <div class="facility-popup-illus-wrap"><img class="facility-illus-img" src="assets/images/facilities/satellite.webp" alt="海外提携クラブ" width="800" height="450" /></div>
+        <div class="info-popup-section">
+          <div class="info-popup-meta-row"><span class="info-popup-label">契約方式</span><strong class="info-popup-value">年額契約（シーズン末自動更新・随時解除可）</strong></div>
+          <div class="info-popup-meta-row" style="margin-top:8px;"><span class="info-popup-label">契約上限</span><strong class="info-popup-value mono">最大 3拠点</strong></div>
+        </div>
+        <div class="info-popup-desc-box">
+          <h4 class="info-popup-desc-heading">概要</h4>
+          <p class="info-popup-desc-text">海外地域の提携クラブとパートナー契約を結びます。該当地域へユーススカウトを派遣した際の潜在能力（POT）ボーナスと2名発掘確率が向上し、試合日の物販効率もアップします。</p>
+        </div>
+      `
     });
   }
 }
