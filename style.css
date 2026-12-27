@@ -49008,17 +49008,17 @@ body:not(.main-menu-active) .tab-view {
 .season-hub-tab-btn .nav-badge-pill {
   display: inline-block;
   margin-left: 2px;
-  padding: 0;
+  padding: 0 !important;
   font-size: 11px;
   font-weight: 700;
   color: inherit;
-  background: transparent;
+  background: transparent !important;
   vertical-align: baseline;
 }
 
 .season-hub-tab-btn .nav-badge-pill.has-items {
-  background: transparent;
-  color: #e74c3c;
+  background: transparent !important;
+  color: #e74c3c !important;
 }
 
 .season-hub-entity-row {
