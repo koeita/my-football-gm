@@ -50154,7 +50154,7 @@ body:not(.main-menu-active) :is(#view-office, #view-team, #view-roster, #view-fa
   background-color: rgba(46, 204, 113, 0.18) !important;
 }
 
-/* 横スクロールテーブルの左固定列：後ろのスクロール文字が一切透けない完全不透明で固定 */
+/* 横スクロールテーブル（選手一覧・移籍市場）の左固定列：後ろのスクロール文字が一切透けない完全不透明で固定 */
 body:not(.main-menu-active) #view-roster .roster-table th.col-pos,
 body:not(.main-menu-active) #view-roster .roster-table td.col-pos,
 body:not(.main-menu-active) #view-roster .roster-table th.col-name,
@@ -50162,11 +50162,7 @@ body:not(.main-menu-active) #view-roster .roster-table td.col-name,
 body:not(.main-menu-active) #view-market .market-table th.col-pos,
 body:not(.main-menu-active) #view-market .market-table td.col-pos,
 body:not(.main-menu-active) #view-market .market-table th.col-name,
-body:not(.main-menu-active) #view-market .market-table td.col-name,
-body:not(.main-menu-active) #view-team .standings-table th.col-rank,
-body:not(.main-menu-active) #view-team .standings-table td.col-rank,
-body:not(.main-menu-active) #view-team .standings-table th.col-team,
-body:not(.main-menu-active) #view-team .standings-table td.col-team {
+body:not(.main-menu-active) #view-market .market-table td.col-name {
   background: #0f1318 !important;
   background-color: #0f1318 !important;
 }
@@ -50174,17 +50170,26 @@ body:not(.main-menu-active) #view-team .standings-table td.col-team {
 body:not(.main-menu-active) #view-roster .roster-table thead th.col-pos,
 body:not(.main-menu-active) #view-roster .roster-table thead th.col-name,
 body:not(.main-menu-active) #view-market .market-table thead th.col-pos,
-body:not(.main-menu-active) #view-market .market-table thead th.col-name,
-body:not(.main-menu-active) #view-team .standings-table thead th.col-rank,
-body:not(.main-menu-active) #view-team .standings-table thead th.col-team {
+body:not(.main-menu-active) #view-market .market-table thead th.col-name {
   background: #0d1116 !important;
   background-color: #0d1116 !important;
 }
 
-body:not(.main-menu-active) #view-team .standings-table tr.row-player-club td.col-rank,
-body:not(.main-menu-active) #view-team .standings-table tr.row-player-club td.col-team {
-  background: #142a1e !important;
-  background-color: #142a1e !important;
+/* 順位表（#view-team）：全列1画面に収まるため左2列（#・チーム）の不透明指定を外し、全列フラットに透過を統一 */
+body:not(.main-menu-active) #view-team .standings-table thead th.col-rank,
+body:not(.main-menu-active) #view-team .standings-table thead th.col-team {
+  background: rgba(14, 18, 22, 0.80) !important;
+  background-color: rgba(14, 18, 22, 0.80) !important;
+}
+body:not(.main-menu-active) #view-team .standings-table tbody tr:not(.row-player-club) td.col-rank,
+body:not(.main-menu-active) #view-team .standings-table tbody tr:not(.row-player-club) td.col-team {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+body:not(.main-menu-active) #view-team .standings-table tbody tr.row-player-club td.col-rank,
+body:not(.main-menu-active) #view-team .standings-table tbody tr.row-player-club td.col-team {
+  background: rgba(46, 204, 113, 0.18) !important;
+  background-color: rgba(46, 204, 113, 0.18) !important;
 }
 
 /* 施設・長期投資イラスト枠の角丸背面の透け感を整える */
@@ -50306,4 +50311,200 @@ body:not(.main-menu-active) #view-team #team-subview-schedule .cal-day-cell:not(
 body:not(.main-menu-active) #view-team #team-subview-schedule .cal-day-cell.is-alt-month:not(.has-match):not(.is-current-day):not(.match-next) {
   background: rgba(14, 18, 22, 0.24) !important;
   background-color: rgba(14, 18, 22, 0.24) !important;
+}
+
+/* 大会タブ（#view-team）のトーナメント表・日程リスト・スタッツ・記録・表彰も半透明に統一 */
+body:not(.main-menu-active) #view-team .cup-round-tabs,
+body:not(.main-menu-active) #view-team .cup-round-matches-grid:not(.is-final-round),
+body:not(.main-menu-active) #view-team .euro-schedule-list-wrapper,
+body:not(.main-menu-active) #view-team .euro-schedule-tabs,
+body:not(.main-menu-active) #view-team .euro-tree-viewport {
+  background: rgba(14, 18, 22, 0.56) !important;
+  background-color: rgba(14, 18, 22, 0.56) !important;
+}
+
+body:not(.main-menu-active) #view-team .cup-round-meta,
+body:not(.main-menu-active) #view-team .cup-champion-bar:not(.is-player-champion),
+body:not(.main-menu-active) #view-team .bracket-match-placeholder,
+body:not(.main-menu-active) #view-team .euro-tree-final-head {
+  background: rgba(18, 22, 27, 0.56) !important;
+  background-color: rgba(18, 22, 27, 0.56) !important;
+}
+
+body:not(.main-menu-active) #view-team .bracket-match-card:not(.is-player-match),
+body:not(.main-menu-active) #view-team .euro-tree-node:not(.is-player-team):not(.is-loser):not(.is-tbd),
+body:not(.main-menu-active) #view-team .euro-tree-champion:not(.is-player-champion):not(.is-empty),
+body:not(.main-menu-active) #view-team .euro-tree-final-card {
+  background: rgba(24, 29, 36, 0.62) !important;
+  background-color: rgba(24, 29, 36, 0.62) !important;
+}
+
+body:not(.main-menu-active) #view-team .bracket-match-card.is-player-match {
+  background: rgba(46, 204, 113, 0.14) !important;
+  background-color: rgba(46, 204, 113, 0.14) !important;
+}
+
+body:not(.main-menu-active) #view-team .euro-tree-node.is-loser,
+body:not(.main-menu-active) #view-team .euro-tree-node.is-tbd,
+body:not(.main-menu-active) #view-team .euro-tree-champion.is-empty {
+  background: rgba(16, 20, 25, 0.48) !important;
+  background-color: rgba(16, 20, 25, 0.48) !important;
+}
+
+body:not(.main-menu-active) #view-team .schedule-view-toggle,
+body:not(.main-menu-active) #view-team .pstat-mode-toggle {
+  background: rgba(18, 22, 27, 0.62) !important;
+  background-color: rgba(18, 22, 27, 0.62) !important;
+}
+
+body:not(.main-menu-active) #view-team .schedule-fixture-card:not(.fixture-next),
+body:not(.main-menu-active) #view-team .fixture-card:not(.fixture-next),
+body:not(.main-menu-active) #view-team .records-stat-box,
+body:not(.main-menu-active) #view-team .records-section,
+body:not(.main-menu-active) #view-team .trophy-cabinet-grid {
+  background: rgba(18, 22, 27, 0.56) !important;
+  background-color: rgba(18, 22, 27, 0.56) !important;
+}
+
+body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hover {
+  background: rgba(35, 39, 44, 0.68) !important;
+  background-color: rgba(35, 39, 44, 0.68) !important;
+}
+
+/* 順位表ヘッダーの大会セレクト：右側ステータステキストを非表示にして全幅表示し、長い大会名の省略を防ぐ */
+#team-subview-standings #standings-status-text {
+  display: none !important;
+}
+#team-subview-standings #standings-comp-select {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 100%;
+}
+
+/* 選手一覧（.roster-table）＆クラブ詳細（.cd-squad-table）：
+   タブ切替時の列幅伸縮を防止し、全数値列のラベル・数値を中央揃えでピタッと一致させる */
+.roster-table,
+.cd-squad-table {
+  width: max-content !important;
+  min-width: 0 !important;
+  table-layout: auto !important;
+}
+
+.roster-table th.col-num,
+.roster-table td.col-num,
+.cd-squad-table th.col-num,
+.cd-squad-table td.col-num {
+  text-align: center !important;
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+  box-sizing: border-box !important;
+}
+
+.roster-table th.col-num:last-child,
+.roster-table td.col-num:last-child,
+.cd-squad-table th.col-num:last-child,
+.cd-squad-table td.col-num:last-child {
+  padding-right: 12px !important;
+}
+
+/* 列ごとの固定幅（全タブ共通・1pxもズレない） */
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-ovr {
+  width: 52px !important; min-width: 52px !important; max-width: 52px !important;
+}
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-age {
+  width: 48px !important; min-width: 48px !important; max-width: 48px !important;
+}
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-apps,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-starts,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-subApps {
+  width: 48px !important; min-width: 48px !important; max-width: 48px !important;
+}
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-minutes {
+  width: 50px !important; min-width: 50px !important; max-width: 50px !important;
+}
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-goals,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-assists,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-ga,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-cs,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-yellow,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-red {
+  width: 44px !important; min-width: 44px !important; max-width: 44px !important;
+}
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-xg,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-xa {
+  width: 54px !important; min-width: 54px !important; max-width: 54px !important;
+}
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-mom,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-rating {
+  width: 50px !important; min-width: 50px !important; max-width: 50px !important;
+}
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-shots,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-sot,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-dribbles,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-keyPasses,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-passAcc,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-crosses,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-longBalls,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-tackles,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-interceptions,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-clearances,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-blocks,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-aerials,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-saves,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-savePct,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-fouls {
+  width: 60px !important; min-width: 60px !important; max-width: 60px !important;
+}
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-fatigue,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-morale,
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-form {
+  width: 54px !important; min-width: 54px !important; max-width: 54px !important;
+}
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-contract {
+  width: 72px !important; min-width: 72px !important; max-width: 72px !important;
+}
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-val {
+  width: 74px !important; min-width: 74px !important; max-width: 74px !important;
+}
+:is(.roster-table, .cd-squad-table) :is(th, td).sq-col-wage {
+  width: 80px !important; min-width: 80px !important; max-width: 80px !important;
+}
+
+/* 移籍市場・獲得ターゲット・ユース・順位表・スタッツランキング・選手/クラブ詳細の数値列も中央揃え＋左右対称パディングで統一 */
+:is(
+  .market-table,
+  .shortlist-table,
+  .youth-squad-table,
+  .youth-reports-table,
+  .standings-table,
+  .office-mini-standings-table,
+  .stats-ranking-table,
+  .pstat-comp-table,
+  .profile-yearly-table,
+  .cd-venue-table
+) :is(th.col-num, td.col-num, th.col-pts, td.col-pts) {
+  text-align: center !important;
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+}
+
+/* 財務履歴テーブルは金額の桁揃えを維持しつつ、見出しと数値の左右パディングを完全一致させる */
+.finance-history-table :is(th.col-num, td.col-num) {
+  text-align: right !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+}
+
+/* 移籍市場・獲得ターゲットの数値列幅（タブや文字長でラベルと数値が窮屈にならないよう整える） */
+:is(.market-table, .shortlist-table) :is(th, td).col-num {
+  white-space: nowrap;
+}
+:is(.market-table, .shortlist-table) thead th.col-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 順位表の右端（勝点）だけ端に張り付かないよう対称的な右余白を確保 */
+.standings-table :is(th.col-pts, td.col-pts) {
+  padding-left: 4px !important;
+  padding-right: 8px !important;
 }
