@@ -558,6 +558,12 @@ function compactPlayerForSave(p, compressHist = false) {
   if (rest.ratedAppearances === 0) delete rest.ratedAppearances;
   if (rest.isStarter && rest.assignedPos === rest.pos) delete rest.assignedPos;
   if (rest._profStrictInitialized === true) delete rest._profStrictInitialized;
+  if (rest.seasonExtStats && typeof rest.seasonExtStats === 'object') {
+    const extVals = Object.values(rest.seasonExtStats);
+    if (extVals.length === 0 || extVals.every(v => !v)) {
+      delete rest.seasonExtStats;
+    }
+  }
   if (rest.growthProgress && typeof rest.growthProgress === 'object' && Object.values(rest.growthProgress).every(v => !v)) {
     delete rest.growthProgress;
   }
@@ -2127,10 +2133,13 @@ function loadGameFromStorage(targetSlot = null) {
     if (!Array.isArray(gameState.monthlyAwardsHistory)) gameState.monthlyAwardsHistory = [];
     if (!gameState.monthlyPlayerBaseline || typeof gameState.monthlyPlayerBaseline !== 'object') gameState.monthlyPlayerBaseline = {};
     if (!gameState.clubHallOfFame || typeof gameState.clubHallOfFame !== 'object') {
-      gameState.clubHallOfFame = { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, titleRaceNewsSeason: null, seasonTimeline: [], seasonTopTransfer: null };
+      gameState.clubHallOfFame = { players: {}, singleSeasonRecords: {}, clubTeamRecords: {}, managerHistory: [], _liveStreak: { win: 0, unbeaten: 0 }, milestonesIssued: {}, titleRaceNewsSeason: null, seasonTimeline: [], seasonTopTransfer: null };
     } else {
       if (!gameState.clubHallOfFame.players || typeof gameState.clubHallOfFame.players !== 'object') gameState.clubHallOfFame.players = {};
       if (!gameState.clubHallOfFame.singleSeasonRecords || typeof gameState.clubHallOfFame.singleSeasonRecords !== 'object') gameState.clubHallOfFame.singleSeasonRecords = {};
+      if (!gameState.clubHallOfFame.clubTeamRecords || typeof gameState.clubHallOfFame.clubTeamRecords !== 'object') gameState.clubHallOfFame.clubTeamRecords = {};
+      if (!Array.isArray(gameState.clubHallOfFame.managerHistory)) gameState.clubHallOfFame.managerHistory = [];
+      if (!gameState.clubHallOfFame._liveStreak || typeof gameState.clubHallOfFame._liveStreak !== 'object') gameState.clubHallOfFame._liveStreak = { win: 0, unbeaten: 0 };
       if (!gameState.clubHallOfFame.milestonesIssued || typeof gameState.clubHallOfFame.milestonesIssued !== 'object') gameState.clubHallOfFame.milestonesIssued = {};
       if (!Array.isArray(gameState.clubHallOfFame.seasonTimeline)) gameState.clubHallOfFame.seasonTimeline = [];
       if (typeof gameState.clubHallOfFame.seasonTopTransfer === 'undefined') gameState.clubHallOfFame.seasonTopTransfer = null;
@@ -2155,6 +2164,50 @@ function loadGameFromStorage(targetSlot = null) {
       syncAllSubtabsDOM();
     }
     const pClubLoaded = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+    if (pClubLoaded && pClubLoaded.manager && typeof ensureManagerCareerRecord === 'function') {
+      const mRec = ensureManagerCareerRecord(pClubLoaded.manager);
+      if ((mRec.matches || 0) === 0) {
+        // 旧セーブ互換：過去タイムライン（同監督）および今季公式戦履歴から初期指揮戦績を補完
+        const tl = (gameState.clubHallOfFame && Array.isArray(gameState.clubHallOfFame.seasonTimeline)) ? gameState.clubHallOfFame.seasonTimeline : [];
+        const sameMgrSeasons = tl.filter(e => e && e.managerName === pClubLoaded.manager.name && (!e.clubId || e.clubId === pClubLoaded.id));
+        sameMgrSeasons.forEach(e => {
+          mRec.matches += Number(e.played || 0);
+          mRec.won += Number(e.won || 0);
+          mRec.drawn += Number(e.drawn || 0);
+          mRec.lost += Number(e.lost || 0);
+          mRec.leagueMatches += Number(e.played || 0);
+          mRec.leagueWon += Number(e.won || 0);
+          mRec.leagueDrawn += Number(e.drawn || 0);
+          mRec.leagueLost += Number(e.lost || 0);
+          mRec.seasonsManaged += 1;
+          if (Array.isArray(e.titles)) {
+            e.titles.forEach(t => {
+              const tagged = `${e.yearStr || `S${e.season || 1}`} ${t}`;
+              if (!mRec.titles.includes(tagged)) mRec.titles.push(tagged);
+            });
+          }
+        });
+        const curSeasonInTl = sameMgrSeasons.some(e => e && e.season === (gameState.season || 1));
+        if (!curSeasonInTl && Array.isArray(gameState.matchHistory) && gameState.matchHistory.length > 0) {
+          gameState.matchHistory.forEach(mh => {
+            if (!mh || mh.isPreseason || mh.compKey === 'preseasonCup') return;
+            const isH = Boolean(mh.isPlayerHome);
+            const myS = Number(isH ? mh.homeScore : mh.awayScore) || 0;
+            const opS = Number(isH ? mh.awayScore : mh.homeScore) || 0;
+            mRec.matches += 1;
+            mRec.gf += myS;
+            mRec.ga += opS;
+            if (opS === 0) mRec.cleanSheets += 1;
+            if (myS > opS) mRec.won += 1;
+            else if (myS === opS) mRec.drawn += 1;
+            else mRec.lost += 1;
+          });
+        }
+        if (typeof syncManagerToClubHistory === 'function' && (mRec.matches > 0 || mRec.seasonsManaged > 0)) {
+          syncManagerToClubHistory(pClubLoaded, pClubLoaded.manager, { isCurrent: true });
+        }
+      }
+    }
     if (pClubLoaded && !gameState.managerWishes && typeof evaluateManagerReinforcementWishes === 'function') {
       gameState.managerWishes = evaluateManagerReinforcementWishes(pClubLoaded);
     }
@@ -2565,18 +2618,25 @@ function hideMainMenuScreen() {
 }
 
 function extractHallOfFameSnapshot(hofState, clubName) {
-  if (!hofState || !hofState.players || Object.keys(hofState.players).length === 0) return null;
-  const hofList = Object.values(hofState.players).filter(Boolean);
+  if (!hofState || (!hofState.players && !hofState.clubTeamRecords)) return null;
+  const hofList = Object.values(hofState.players || {}).filter(Boolean);
   const topApps = [...hofList].sort((a, b) => (b.apps || 0) - (a.apps || 0))[0] || null;
   const topGoals = [...hofList].sort((a, b) => (b.goals || 0) - (a.goals || 0))[0] || null;
   const topAssists = [...hofList].sort((a, b) => (b.assists || 0) - (a.assists || 0))[0] || null;
   const ssr = hofState.singleSeasonRecords || {};
+  const ctr = hofState.clubTeamRecords || {};
   return {
     clubName: clubName || '',
     topApps: topApps ? { name: topApps.name, pos: topApps.pos, val: topApps.apps || 0 } : null,
     topGoals: topGoals ? { name: topGoals.name, pos: topGoals.pos, val: topGoals.goals || 0 } : null,
     topAssists: topAssists ? { name: topAssists.name, pos: topAssists.pos, val: topAssists.assists || 0 } : null,
-    singleSeasonGoals: ssr.mostGoals ? { name: ssr.mostGoals.name, val: ssr.mostGoals.val, seasonYear: ssr.mostGoals.seasonYear } : null
+    singleSeasonGoals: ssr.mostGoals ? { name: ssr.mostGoals.name, val: ssr.mostGoals.val, seasonYear: ssr.mostGoals.seasonYear } : null,
+    clubTeamRecords: {
+      maxPoints: ctr.maxPoints || null,
+      maxUnbeatenStreak: ctr.maxUnbeatenStreak || null,
+      maxWinStreak: ctr.maxWinStreak || null,
+      biggestWin: ctr.biggestWin || null
+    }
   };
 }
 
@@ -2610,6 +2670,12 @@ function updateCareerRecordsFromCurrentState() {
       }
       const snap = extractHallOfFameSnapshot(gameState.clubHallOfFame, playerClub.name);
       if (snap) rec.clubRecordsSnapshot = snap;
+      const totalM = Number(gameState.totalPlayerMatchesPlayed || 0);
+      const totalW = Number(gameState.totalPlayerWins || 0);
+      if (totalM > (rec.totalMatchesPlayed || 0)) {
+        rec.totalMatchesPlayed = totalM;
+        rec.totalWins = totalW;
+      }
       if (gameState.isSeasonOver) {
         const pDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : ((typeof isPlayerInSecondDivision === 'function' && isPlayerInSecondDivision()) ? 'd2' : (gameState.playerDivision || 'd1'));
         const isLowerDiv = pDiv !== 'd1';
@@ -2714,6 +2780,21 @@ function openRecordsModal() {
       }).join('')
     : '<div class="records-empty mono">シーズン終了ごとに歴代得点王が記録されます</div>';
 
+  const totalM = Number(rec.totalMatchesPlayed || gameState.totalPlayerMatchesPlayed || 0);
+  const totalW = Number(rec.totalWins || gameState.totalPlayerWins || 0);
+  const gmWinRateStr = totalM > 0 ? `${Math.round((totalW / totalM) * 100)}%` : '-';
+  const snapCtr = (rec.clubRecordsSnapshot && rec.clubRecordsSnapshot.clubTeamRecords)
+    || (gameState && gameState.clubHallOfFame && gameState.clubHallOfFame.clubTeamRecords)
+    || {};
+  const clubHighlights = [
+    { label: '単年最多勝点', val: snapCtr.maxPoints ? `${snapCtr.maxPoints.val}pt (${escHtml(snapCtr.maxPoints.seasonYear || '')})` : '-' },
+    { label: '最長無敗記録', val: snapCtr.maxUnbeatenStreak ? `${snapCtr.maxUnbeatenStreak.val}試合 (${escHtml(snapCtr.maxUnbeatenStreak.seasonYear || '')})` : '-' },
+    { label: '最大得点差勝利', val: snapCtr.biggestWin ? `${escHtml(snapCtr.biggestWin.score)} vs ${escHtml(snapCtr.biggestWin.opponent || '')}` : '-' }
+  ];
+  const clubHighlightsHtml = clubHighlights.map(item => `
+    <div class="records-scorer-item mono"><span>${item.label}</span><strong>${item.val}</strong></div>
+  `).join('');
+
   bodyEl.innerHTML = `
     <div class="records-grid">
       <div class="records-stat-box">
@@ -2732,6 +2813,18 @@ function openRecordsModal() {
         <span class="records-stat-label">最高クラブ資金</span>
         <strong class="records-stat-val mono">${rec.maxFunds ? formatMoney(rec.maxFunds) : '-'}</strong>
       </div>
+      <div class="records-stat-box">
+        <span class="records-stat-label">GM通算指揮</span>
+        <strong class="records-stat-val mono">${totalM}試合 (${totalW}勝)</strong>
+      </div>
+      <div class="records-stat-box">
+        <span class="records-stat-label">GM通算勝率</span>
+        <strong class="records-stat-val mono">${gmWinRateStr}</strong>
+      </div>
+    </div>
+    <div class="records-section">
+      <h4 class="records-section-title">クラブ最高記録</h4>
+      <div class="records-scorers-list">${clubHighlightsHtml}</div>
     </div>
     <div class="records-section">
       <h4 class="records-section-title">歴代得点王</h4>

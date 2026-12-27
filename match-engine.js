@@ -160,6 +160,1021 @@ function buildQuickMatchShotStats(homeScore, awayScore, simRes = null) {
 }
 
 /**
+ * 決定論的疑似乱数（履歴再表示時のスタッツ数値ブレ防止用）
+ */
+function _createStatsDetRng(seedStr) {
+  let h = 2166136261 >>> 0;
+  const s = String(seedStr || 'match_stats');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  let state = (h % 2147483647) || 1337;
+  return () => {
+    state = (state * 16807) % 2147483647;
+    return (state - 1) / 2147483646;
+  };
+}
+
+/**
+ * 試合詳細チームスタッツ19項目を整合性保証付きで算出・補完する共通関数
+ * - 2Dライブ試合（simResult）の実測値、既存確定値（existing）、戦術・スコア・カードイベントを統合
+ * - 厳密整合: 支配率合計100 / 得点 <= 枠内 <= 総シュート / GKセーブ = 相手枠内 - 失点 / ブロック <= 相手枠外 / ファウル >= カード数
+ */
+function buildDetailedMatchTeamStats(params = {}) {
+  const existing = params.existing || {};
+  const homeClub = params.homeClub || null;
+  const awayClub = params.awayClub || null;
+  const homeScore = Math.max(0, Number(params.homeScore != null ? params.homeScore : (existing.homeScore || 0)) || 0);
+  const awayScore = Math.max(0, Number(params.awayScore != null ? params.awayScore : (existing.awayScore || 0)) || 0);
+  const simResult = params.simResult || existing._simResult || null;
+  const apHome = (simResult && simResult.attackPatterns && simResult.attackPatterns.home) || null;
+  const apAway = (simResult && simResult.attackPatterns && simResult.attackPatterns.away) || null;
+
+  const hTac = typeof normalizeTacticKey === 'function'
+    ? normalizeTacticKey(params.homeTactic || existing.homeTactic || (homeClub && homeClub.tactic))
+    : ((homeClub && homeClub.tactic) || 'possession');
+  const aTac = typeof normalizeTacticKey === 'function'
+    ? normalizeTacticKey(params.awayTactic || existing.awayTactic || (awayClub && awayClub.tactic))
+    : ((awayClub && awayClub.tactic) || 'possession');
+
+  const seedKey = [
+    (homeClub && (homeClub.id || homeClub.name)) || 'H',
+    (awayClub && (awayClub.id || awayClub.name)) || 'A',
+    params.week != null ? params.week : (existing.week || 0),
+    params.compKey || existing.compKey || 'league',
+    homeScore,
+    awayScore,
+    params.homeShots != null ? params.homeShots : (existing.homeShots || 0),
+    params.awayShots != null ? params.awayShots : (existing.awayShots || 0)
+  ].join('|');
+  const rng = _createStatsDetRng(seedKey);
+  const detInt = (lo, hi) => lo + Math.floor(rng() * (Math.max(0, hi - lo) + 1));
+
+  // 1. ポゼッション率
+  const rawHomePoss = (typeof params.homePossession === 'number' && !Number.isNaN(params.homePossession))
+    ? params.homePossession
+    : ((typeof existing.homePossession === 'number' && !Number.isNaN(existing.homePossession))
+      ? existing.homePossession
+      : ((simResult && typeof simResult.homePossession === 'number') ? simResult.homePossession : 50));
+  const homePossession = clamp(Math.round(rawHomePoss), 22, 78);
+  const awayPossession = 100 - homePossession;
+
+  // 2. 総シュート数・枠内シュート数
+  const divProf = typeof getMatchDivisionProfile === 'function' ? getMatchDivisionProfile(homeClub) : null;
+  const sotRatio = (divProf && typeof divProf.onTargetRatio === 'number') ? divProf.onTargetRatio : 0.37;
+  const rawHShots = (typeof params.homeShots === 'number' && !Number.isNaN(params.homeShots))
+    ? params.homeShots
+    : ((typeof existing.homeShots === 'number' && !Number.isNaN(existing.homeShots))
+      ? existing.homeShots
+      : ((simResult && typeof simResult.homeShots === 'number') ? simResult.homeShots : (homeScore * 3 + detInt(4, 9))));
+  const rawAShots = (typeof params.awayShots === 'number' && !Number.isNaN(params.awayShots))
+    ? params.awayShots
+    : ((typeof existing.awayShots === 'number' && !Number.isNaN(existing.awayShots))
+      ? existing.awayShots
+      : ((simResult && typeof simResult.awayShots === 'number') ? simResult.awayShots : (awayScore * 3 + detInt(3, 8))));
+  const homeShots = Math.max(homeScore, Math.round(rawHShots));
+  const awayShots = Math.max(awayScore, Math.round(rawAShots));
+
+  const rawHOn = (typeof params.homeOnTarget === 'number' && !Number.isNaN(params.homeOnTarget))
+    ? params.homeOnTarget
+    : ((typeof existing.homeOnTarget === 'number' && !Number.isNaN(existing.homeOnTarget))
+      ? existing.homeOnTarget
+      : ((simResult && typeof simResult.homeOnTarget === 'number') ? simResult.homeOnTarget : Math.round(homeShots * sotRatio)));
+  const rawAOn = (typeof params.awayOnTarget === 'number' && !Number.isNaN(params.awayOnTarget))
+    ? params.awayOnTarget
+    : ((typeof existing.awayOnTarget === 'number' && !Number.isNaN(existing.awayOnTarget))
+      ? existing.awayOnTarget
+      : ((simResult && typeof simResult.awayOnTarget === 'number') ? simResult.awayOnTarget : Math.round(awayShots * sotRatio)));
+  const homeOnTarget = Math.max(homeScore, Math.min(homeShots, Math.round(rawHOn)));
+  const awayOnTarget = Math.max(awayScore, Math.min(awayShots, Math.round(rawAOn)));
+
+  // 3. ゴール期待値 (xG)
+  const homeScorers = Array.isArray(params.homeScorers) ? params.homeScorers : (Array.isArray(existing.homeScorers) ? existing.homeScorers : []);
+  const awayScorers = Array.isArray(params.awayScorers) ? params.awayScorers : (Array.isArray(existing.awayScorers) ? existing.awayScorers : []);
+  const avgNonGoalShotXg = (typeof MATCH_PATTERN_MODEL !== 'undefined' && MATCH_PATTERN_MODEL && typeof MATCH_PATTERN_MODEL.avgShotXg === 'number')
+    ? MATCH_PATTERN_MODEL.avgShotXg
+    : 0.095;
+  const fallbackXg = (scorers, score, shots, onTarget) => {
+    const goalXgSum = (scorers || []).reduce((acc, s) => acc + (typeof s.goalXg === 'number' ? s.goalXg : 0.24), 0);
+    const nonGoalShots = Math.max(0, shots - score);
+    const base = Math.max(goalXgSum, goalXgSum + nonGoalShots * avgNonGoalShotXg * 0.7 + Math.max(0, onTarget - score) * 0.10);
+    return Number(clamp(base, 0.08, 4.90).toFixed(2));
+  };
+  const homeXg = (typeof params.homeXg === 'number' && !Number.isNaN(params.homeXg))
+    ? Number(params.homeXg.toFixed(2))
+    : ((typeof existing.homeXg === 'number' && !Number.isNaN(existing.homeXg))
+      ? Number(existing.homeXg.toFixed(2))
+      : fallbackXg(homeScorers, homeScore, homeShots, homeOnTarget));
+  const awayXg = (typeof params.awayXg === 'number' && !Number.isNaN(params.awayXg))
+    ? Number(params.awayXg.toFixed(2))
+    : ((typeof existing.awayXg === 'number' && !Number.isNaN(existing.awayXg))
+      ? Number(existing.awayXg.toFixed(2))
+      : fallbackXg(awayScorers, awayScore, awayShots, awayOnTarget));
+
+  // 4. 決定機（Big Chances）
+  const calcBigChances = (score, onTarget, xg, shots, existingVal) => {
+    if (typeof existingVal === 'number' && !Number.isNaN(existingVal)) {
+      return Math.max(score, Math.min(Math.max(score, shots), Math.round(existingVal)));
+    }
+    const missedBig = Math.max(0, Math.round((xg - score * 0.45) * 1.15) + (rng() < 0.25 ? 1 : 0));
+    const maxCap = Math.max(score, Math.min(shots, onTarget + 2));
+    return clamp(score + Math.min(missedBig, 3), score, maxCap);
+  };
+  const homeBigChances = calcBigChances(homeScore, homeOnTarget, homeXg, homeShots, params.homeBigChances != null ? params.homeBigChances : existing.homeBigChances);
+  const awayBigChances = calcBigChances(awayScore, awayOnTarget, awayXg, awayShots, params.awayBigChances != null ? params.awayBigChances : existing.awayBigChances);
+
+  // 5. ポスト（バー）直撃
+  const calcWoodwork = (shots, score, simPosts, existingVal) => {
+    if (typeof existingVal === 'number' && !Number.isNaN(existingVal)) return Math.max(0, Math.round(existingVal));
+    const maxNonGoal = Math.max(0, shots - score);
+    if (typeof simPosts === 'number' && !Number.isNaN(simPosts)) return clamp(Math.round(simPosts), 0, Math.min(4, maxNonGoal));
+    if (maxNonGoal <= 1) return 0;
+    const r = rng();
+    const hitChance = Math.min(0.42, 0.08 + maxNonGoal * 0.022);
+    if (r < hitChance * 0.22 && maxNonGoal >= 4) return 2;
+    if (r < hitChance) return 1;
+    return 0;
+  };
+  const homeWoodwork = calcWoodwork(homeShots, homeScore, simResult && typeof simResult.homeWoodwork === 'number' ? simResult.homeWoodwork : (apHome ? apHome.posts : null), params.homeWoodwork != null ? params.homeWoodwork : existing.homeWoodwork);
+  const awayWoodwork = calcWoodwork(awayShots, awayScore, simResult && typeof simResult.awayWoodwork === 'number' ? simResult.awayWoodwork : (apAway ? apAway.posts : null), params.awayWoodwork != null ? params.awayWoodwork : existing.awayWoodwork);
+
+  // 6. パス数（成功率）
+  const baseTotalPasses = 840 + detInt(-40, 40);
+  const homePasses = (typeof params.homePasses === 'number' && !Number.isNaN(params.homePasses))
+    ? Math.max(80, Math.round(params.homePasses))
+    : ((typeof existing.homePasses === 'number' && !Number.isNaN(existing.homePasses))
+      ? Math.max(80, Math.round(existing.homePasses))
+      : Math.max(120, Math.round(baseTotalPasses * (homePossession / 100))));
+  const awayPasses = (typeof params.awayPasses === 'number' && !Number.isNaN(params.awayPasses))
+    ? Math.max(80, Math.round(params.awayPasses))
+    : ((typeof existing.awayPasses === 'number' && !Number.isNaN(existing.awayPasses))
+      ? Math.max(80, Math.round(existing.awayPasses))
+      : Math.max(120, baseTotalPasses - homePasses));
+
+  const fallbackPassAcc = (tac, oppTac, poss) => {
+    let base = 79 + (poss - 50) * 0.18 + (tac === 'possession' ? 4 : 0) - (oppTac === 'gegenpress' ? 3 : 0) + detInt(-2, 2);
+    if (tac === 'parkthebus') base -= 4;
+    return clamp(Math.round(base), 66, 93);
+  };
+  const homePassAccuracy = (typeof params.homePassAccuracy === 'number' && !Number.isNaN(params.homePassAccuracy))
+    ? clamp(Math.round(params.homePassAccuracy), 55, 96)
+    : ((typeof existing.homePassAccuracy === 'number' && !Number.isNaN(existing.homePassAccuracy))
+      ? clamp(Math.round(existing.homePassAccuracy), 55, 96)
+      : fallbackPassAcc(hTac, aTac, homePossession));
+  const awayPassAccuracy = (typeof params.awayPassAccuracy === 'number' && !Number.isNaN(params.awayPassAccuracy))
+    ? clamp(Math.round(params.awayPassAccuracy), 55, 96)
+    : ((typeof existing.awayPassAccuracy === 'number' && !Number.isNaN(existing.awayPassAccuracy))
+      ? clamp(Math.round(existing.awayPassAccuracy), 55, 96)
+      : fallbackPassAcc(aTac, hTac, awayPossession));
+
+  // 7. スルーパス
+  const calcThroughPasses = (tac, poss, shots, simVal, existingVal) => {
+    if (typeof existingVal === 'number' && !Number.isNaN(existingVal)) return Math.max(0, Math.round(existingVal));
+    if (typeof simVal === 'number' && !Number.isNaN(simVal) && simVal > 0) {
+      // SimPitchEngineのtick高密度カウンタ（90〜140）を実試合レンジ（1〜9）へ正規化
+      const scaled = simVal > 20 ? (simVal * 0.048) : (simVal * 0.45);
+      return clamp(Math.round(scaled), 1, 10);
+    }
+    const tacAdd = tac === 'counter' ? 1.8 : (tac === 'possession' ? 1.2 : (tac === 'gegenpress' ? 1.0 : 0.3));
+    return clamp(Math.round(shots * 0.20 + (poss - 50) * 0.03 + tacAdd + detInt(-1, 1)), 0, 10);
+  };
+  const homeThroughPasses = calcThroughPasses(hTac, homePossession, homeShots, simResult && typeof simResult.homeThroughPasses === 'number' ? simResult.homeThroughPasses : (apHome ? apHome.throughPasses : null), params.homeThroughPasses != null ? params.homeThroughPasses : existing.homeThroughPasses);
+  const awayThroughPasses = calcThroughPasses(aTac, awayPossession, awayShots, simResult && typeof simResult.awayThroughPasses === 'number' ? simResult.awayThroughPasses : (apAway ? apAway.throughPasses : null), params.awayThroughPasses != null ? params.awayThroughPasses : existing.awayThroughPasses);
+
+  // 8. クロス
+  const calcCrosses = (tac, poss, shots, simVal, existingVal) => {
+    if (typeof existingVal === 'number' && !Number.isNaN(existingVal)) return Math.max(0, Math.round(existingVal));
+    if (typeof simVal === 'number' && !Number.isNaN(simVal) && simVal > 0) return clamp(Math.round(simVal), 2, 34);
+    const tacMult = tac === 'wingplay' ? 1.48 : (tac === 'possession' ? 0.92 : (tac === 'parkthebus' ? 0.72 : 1.0));
+    return clamp(Math.round((8 + shots * 0.55 + (poss - 50) * 0.12 + detInt(-2, 3)) * tacMult), 2, 32);
+  };
+  const homeCrosses = calcCrosses(hTac, homePossession, homeShots, simResult && typeof simResult.homeCrosses === 'number' ? simResult.homeCrosses : (apHome ? apHome.crosses : null), params.homeCrosses != null ? params.homeCrosses : existing.homeCrosses);
+  const awayCrosses = calcCrosses(aTac, awayPossession, awayShots, simResult && typeof simResult.awayCrosses === 'number' ? simResult.awayCrosses : (apAway ? apAway.crosses : null), params.awayCrosses != null ? params.awayCrosses : existing.awayCrosses);
+
+  // 9. コーナーキック
+  const calcCorners = (shots, crosses, poss, simVal, existingVal) => {
+    if (typeof existingVal === 'number' && !Number.isNaN(existingVal)) return Math.max(0, Math.round(existingVal));
+    if (typeof simVal === 'number' && !Number.isNaN(simVal)) return clamp(Math.round(simVal), 0, 16);
+    return clamp(Math.round(shots * 0.34 + crosses * 0.11 + (poss - 50) * 0.04 + detInt(-1, 2)), 0, 14);
+  };
+  const homeCorners = calcCorners(homeShots, homeCrosses, homePossession, simResult && typeof simResult.homeCorners === 'number' ? simResult.homeCorners : null, params.homeCorners != null ? params.homeCorners : existing.homeCorners);
+  const awayCorners = calcCorners(awayShots, awayCrosses, awayPossession, simResult && typeof simResult.awayCorners === 'number' ? simResult.awayCorners : null, params.awayCorners != null ? params.awayCorners : existing.awayCorners);
+
+  // 10. オフサイド
+  const calcOffsides = (tac, oppTac, throughPasses, existingVal) => {
+    if (typeof existingVal === 'number' && !Number.isNaN(existingVal)) return Math.max(0, Math.round(existingVal));
+    const highLineBonus = (oppTac === 'gegenpress' || oppTac === 'possession') ? 0.65 : 0;
+    const counterBonus = tac === 'counter' ? 0.85 : 0;
+    return clamp(Math.round(throughPasses * 0.25 + highLineBonus + counterBonus + detInt(-1, 2)), 0, 7);
+  };
+  const homeOffsides = calcOffsides(hTac, aTac, homeThroughPasses, params.homeOffsides != null ? params.homeOffsides : existing.homeOffsides);
+  const awayOffsides = calcOffsides(aTac, hTac, awayThroughPasses, params.awayOffsides != null ? params.awayOffsides : existing.awayOffsides);
+
+  // 11. GKセーブ（厳密整合：相手枠内シュート - 失点）
+  const homeSaves = Math.max(0, awayOnTarget - awayScore);
+  const awaySaves = Math.max(0, homeOnTarget - homeScore);
+
+  // 12. タックル成功・13. インターセプト・14. クリア・15. シュートブロック
+  const calcTackles = (tac, oppPoss, simVal, existingVal) => {
+    if (typeof existingVal === 'number' && !Number.isNaN(existingVal)) return Math.max(0, Math.round(existingVal));
+    const tacAdd = tac === 'gegenpress' ? 3.5 : (tac === 'parkthebus' ? 2.5 : (tac === 'possession' ? -1.5 : 0));
+    const base = 14 + (oppPoss - 50) * 0.14 + tacAdd + detInt(-3, 3);
+    if (typeof simVal === 'number' && !Number.isNaN(simVal) && simVal > 0) {
+      const normSim = simVal > 45 ? (simVal * 0.068) : (simVal * 0.55);
+      return clamp(Math.round(base * 0.65 + clamp(normSim, 8, 26) * 0.35), 8, 28);
+    }
+    return clamp(Math.round(base), 8, 28);
+  };
+  const homeTackles = calcTackles(hTac, awayPossession, simResult && typeof simResult.homeTackles === 'number' ? simResult.homeTackles : null, params.homeTackles != null ? params.homeTackles : existing.homeTackles);
+  const awayTackles = calcTackles(aTac, homePossession, simResult && typeof simResult.awayTackles === 'number' ? simResult.awayTackles : null, params.awayTackles != null ? params.awayTackles : existing.awayTackles);
+
+  const calcInterceptions = (tac, oppPoss, oppPasses, simVal, existingVal) => {
+    if (typeof existingVal === 'number' && !Number.isNaN(existingVal)) return Math.max(0, Math.round(existingVal));
+    const tacAdd = tac === 'gegenpress' ? 2.0 : (tac === 'parkthebus' ? 1.6 : 0);
+    const base = 8.5 + (oppPoss - 50) * 0.10 + (oppPasses - 400) * 0.008 + tacAdd + detInt(-2, 3);
+    if (typeof simVal === 'number' && !Number.isNaN(simVal) && simVal > 0) {
+      const normSim = simVal > 40 ? (simVal * 0.055) : (simVal * 0.45);
+      return clamp(Math.round(base * 0.65 + clamp(normSim, 4, 20) * 0.35), 4, 20);
+    }
+    return clamp(Math.round(base), 4, 20);
+  };
+  const homeInterceptions = calcInterceptions(hTac, awayPossession, awayPasses, simResult && typeof simResult.homeInterceptions === 'number' ? simResult.homeInterceptions : null, params.homeInterceptions != null ? params.homeInterceptions : existing.homeInterceptions);
+  const awayInterceptions = calcInterceptions(aTac, homePossession, homePasses, simResult && typeof simResult.awayInterceptions === 'number' ? simResult.awayInterceptions : null, params.awayInterceptions != null ? params.awayInterceptions : existing.awayInterceptions);
+
+  const calcClearances = (tac, oppCrosses, oppCorners, oppPoss, simVal, existingVal) => {
+    if (typeof existingVal === 'number' && !Number.isNaN(existingVal)) return Math.max(0, Math.round(existingVal));
+    const tacMult = tac === 'parkthebus' ? 1.32 : (tac === 'possession' ? 0.78 : 1.0);
+    const base = (8 + oppCrosses * 0.55 + oppCorners * 0.7 + (oppPoss - 50) * 0.14 + detInt(-2, 4)) * tacMult;
+    if (typeof simVal === 'number' && !Number.isNaN(simVal) && simVal > 0) {
+      const normSim = simVal > 45 ? (simVal * 0.12) : (simVal * 0.85);
+      return clamp(Math.round(base * 0.60 + clamp(normSim, 6, 32) * 0.40), 5, 36);
+    }
+    return clamp(Math.round(base), 5, 36);
+  };
+  const homeClearances = calcClearances(hTac, awayCrosses, awayCorners, awayPossession, simResult && typeof simResult.homeClearances === 'number' ? simResult.homeClearances : null, params.homeClearances != null ? params.homeClearances : existing.homeClearances);
+  const awayClearances = calcClearances(aTac, homeCrosses, homeCorners, homePossession, simResult && typeof simResult.awayClearances === 'number' ? simResult.awayClearances : null, params.awayClearances != null ? params.awayClearances : existing.awayClearances);
+
+  const calcBlocks = (oppShots, oppOnTarget, tac, simVal, existingVal) => {
+    const oppOffTarget = Math.max(0, oppShots - oppOnTarget);
+    if (typeof existingVal === 'number' && !Number.isNaN(existingVal)) return clamp(Math.round(existingVal), 0, oppOffTarget);
+    if (oppOffTarget <= 0) return 0;
+    if (typeof simVal === 'number' && !Number.isNaN(simVal)) return clamp(Math.round(simVal), 0, oppOffTarget);
+    const ratio = tac === 'parkthebus' ? 0.48 : 0.34;
+    return clamp(Math.round(oppOffTarget * ratio + detInt(0, 1)), 0, oppOffTarget);
+  };
+  const homeBlocks = calcBlocks(awayShots, awayOnTarget, hTac, simResult && typeof simResult.homeBlocks === 'number' ? simResult.homeBlocks : (apHome ? apHome.blocks : null), params.homeBlocks != null ? params.homeBlocks : existing.homeBlocks);
+  const awayBlocks = calcBlocks(homeShots, homeOnTarget, aTac, simResult && typeof simResult.awayBlocks === 'number' ? simResult.awayBlocks : (apAway ? apAway.blocks : null), params.awayBlocks != null ? params.awayBlocks : existing.awayBlocks);
+
+  // 16. イエローカード / 17. レッドカード（試合イベントと完全一致）
+  const yellowEvs = Array.isArray(params.yellowCardEvents) ? params.yellowCardEvents : (Array.isArray(existing.yellowCardEvents) ? existing.yellowCardEvents : null);
+  const redEvs = Array.isArray(params.redCardEvents) ? params.redCardEvents : (Array.isArray(existing.redCardEvents) ? existing.redCardEvents : null);
+  const hId = homeClub ? homeClub.id : (existing.homeId || null);
+  const aId = awayClub ? awayClub.id : (existing.awayId || null);
+  const countCardEvs = (evs, clubId, fallbackVal) => {
+    if (Array.isArray(evs) && clubId) {
+      return evs.filter(e => e && e.clubId === clubId).length;
+    }
+    return typeof fallbackVal === 'number' && !Number.isNaN(fallbackVal) ? Math.max(0, Math.round(fallbackVal)) : 0;
+  };
+  const homeYellowCards = countCardEvs(yellowEvs, hId, params.homeYellowCards != null ? params.homeYellowCards : existing.homeYellowCards);
+  const awayYellowCards = countCardEvs(yellowEvs, aId, params.awayYellowCards != null ? params.awayYellowCards : existing.awayYellowCards);
+  const homeRedCards = countCardEvs(redEvs, hId, params.homeRedCards != null ? params.homeRedCards : (existing.homeRedCards != null ? existing.homeRedCards : (existing.homeRedCard ? 1 : 0)));
+  const awayRedCards = countCardEvs(redEvs, aId, params.awayRedCards != null ? params.awayRedCards : (existing.awayRedCards != null ? existing.awayRedCards : (existing.awayRedCard ? 1 : 0)));
+
+  // 18. ファウル（カード数との整合保証）
+  const calcFouls = (tac, oppPoss, yellows, reds, existingVal) => {
+    const minFouls = yellows + reds * 2;
+    if (typeof existingVal === 'number' && !Number.isNaN(existingVal)) return Math.max(minFouls, Math.round(existingVal));
+    const tacAdd = tac === 'gegenpress' ? 2.5 : (tac === 'parkthebus' ? 1.8 : (tac === 'possession' ? -1.2 : 0));
+    const raw = Math.round(8.5 + (oppPoss - 50) * 0.08 + tacAdd + yellows * 1.4 + reds * 2.0 + detInt(-2, 3));
+    return clamp(Math.max(minFouls + (minFouls > 0 ? 2 : 0), raw), minFouls, 26);
+  };
+  const homeFouls = calcFouls(hTac, awayPossession, homeYellowCards, homeRedCards, params.homeFouls != null ? params.homeFouls : existing.homeFouls);
+  const awayFouls = calcFouls(aTac, homePossession, awayYellowCards, awayRedCards, params.awayFouls != null ? params.awayFouls : existing.awayFouls);
+
+  return {
+    homePossession, awayPossession,
+    homeXg, awayXg,
+    homeShots, awayShots,
+    homeOnTarget, awayOnTarget,
+    homeBigChances, awayBigChances,
+    homeWoodwork, awayWoodwork,
+    homePasses, awayPasses,
+    homePassAccuracy, awayPassAccuracy,
+    homeThroughPasses, awayThroughPasses,
+    homeCrosses, awayCrosses,
+    homeCorners, awayCorners,
+    homeOffsides, awayOffsides,
+    homeSaves, awaySaves,
+    homeTackles, awayTackles,
+    homeInterceptions, awayInterceptions,
+    homeClearances, awayClearances,
+    homeBlocks, awayBlocks,
+    homeFouls, awayFouls,
+    homeYellowCards, awayYellowCards,
+    homeRedCards, awayRedCards
+  };
+}
+
+function applyDetailedMatchTeamStats(target, stats) {
+  if (!target || !stats) return target;
+  Object.assign(target, stats);
+  return target;
+}
+
+/**
+ * クラブ単位シーズンチームスタッツ（club.seasonTeamStats[compKey]）の初期化・取得
+ */
+function _createEmptyClubTeamStatsBucket() {
+  return {
+    played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, cleanSheets: 0,
+    home: { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, pts: 0 },
+    away: { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, pts: 0 },
+    possessionSum: 0,
+    xgFor: 0, xgAgainst: 0,
+    shotsFor: 0, shotsAgainst: 0,
+    onTargetFor: 0, onTargetAgainst: 0,
+    bigChancesFor: 0, woodworkFor: 0,
+    passesFor: 0, passAccSum: 0,
+    throughPassesFor: 0, crossesFor: 0, cornersFor: 0, offsidesFor: 0,
+    savesFor: 0, tacklesFor: 0, interceptionsFor: 0, clearancesFor: 0, blocksFor: 0,
+    foulsFor: 0, yellowCards: 0, redCards: 0,
+    goalsByPeriod: [0, 0, 0, 0, 0, 0],
+    concededByPeriod: [0, 0, 0, 0, 0, 0],
+    goalTypes: { openPlay: 0, counter: 0, crossHeader: 0, longShot: 0, corner: 0, freeKick: 0, penalty: 0, rebound: 0 },
+    currentWinStreak: 0, maxWinStreak: 0,
+    currentUnbeatenStreak: 0, maxUnbeatenStreak: 0
+  };
+}
+
+function ensureClubSeasonTeamStatsBucket(club, compKey = 'all') {
+  if (!club || typeof club !== 'object') return null;
+  if (!club.seasonTeamStats || typeof club.seasonTeamStats !== 'object') {
+    club.seasonTeamStats = {};
+  }
+  const key = String(compKey || 'all');
+  if (!club.seasonTeamStats[key] || typeof club.seasonTeamStats[key] !== 'object') {
+    club.seasonTeamStats[key] = _createEmptyClubTeamStatsBucket();
+  }
+  return club.seasonTeamStats[key];
+}
+
+function _applyOneClubTeamStatsDelta(bucket, sideData) {
+  if (!bucket || !sideData) return;
+  const gf = Math.max(0, Number(sideData.gf) || 0);
+  const ga = Math.max(0, Number(sideData.ga) || 0);
+  const isWin = gf > ga;
+  const isDraw = gf === ga;
+  const isLoss = gf < ga;
+
+  bucket.played += 1;
+  bucket.gf += gf;
+  bucket.ga += ga;
+  if (isWin) bucket.won += 1;
+  else if (isDraw) bucket.drawn += 1;
+  else bucket.lost += 1;
+  if (ga === 0) bucket.cleanSheets += 1;
+
+  const venue = sideData.isHome ? bucket.home : bucket.away;
+  if (venue) {
+    venue.played += 1;
+    venue.gf += gf;
+    venue.ga += ga;
+    if (isWin) { venue.won += 1; venue.pts += 3; }
+    else if (isDraw) { venue.drawn += 1; venue.pts += 1; }
+    else venue.lost += 1;
+  }
+
+  bucket.possessionSum += Number(sideData.possession) || 0;
+  bucket.xgFor = Number((bucket.xgFor + (Number(sideData.xgFor) || 0)).toFixed(2));
+  bucket.xgAgainst = Number((bucket.xgAgainst + (Number(sideData.xgAgainst) || 0)).toFixed(2));
+  bucket.shotsFor += Number(sideData.shotsFor) || 0;
+  bucket.shotsAgainst += Number(sideData.shotsAgainst) || 0;
+  bucket.onTargetFor += Number(sideData.onTargetFor) || 0;
+  bucket.onTargetAgainst += Number(sideData.onTargetAgainst) || 0;
+  bucket.bigChancesFor += Number(sideData.bigChancesFor) || 0;
+  bucket.woodworkFor += Number(sideData.woodworkFor) || 0;
+  bucket.passesFor += Number(sideData.passesFor) || 0;
+  bucket.passAccSum += Number(sideData.passAcc) || 0;
+  bucket.throughPassesFor += Number(sideData.throughPassesFor) || 0;
+  bucket.crossesFor += Number(sideData.crossesFor) || 0;
+  bucket.cornersFor += Number(sideData.cornersFor) || 0;
+  bucket.offsidesFor += Number(sideData.offsidesFor) || 0;
+  bucket.savesFor += Number(sideData.savesFor) || 0;
+  bucket.tacklesFor += Number(sideData.tacklesFor) || 0;
+  bucket.interceptionsFor += Number(sideData.interceptionsFor) || 0;
+  bucket.clearancesFor += Number(sideData.clearancesFor) || 0;
+  bucket.blocksFor += Number(sideData.blocksFor) || 0;
+  bucket.foulsFor += Number(sideData.foulsFor) || 0;
+  bucket.yellowCards += Number(sideData.yellowCards) || 0;
+  bucket.redCards += Number(sideData.redCards) || 0;
+
+  const toPeriodIdx = (min) => {
+    const m = Math.max(1, Math.min(90, Number(min) || 45));
+    return Math.min(5, Math.floor((m - 1) / 15));
+  };
+  if (Array.isArray(sideData.scorersFor)) {
+    for (const s of sideData.scorersFor) {
+      if (!s) continue;
+      bucket.goalsByPeriod[toPeriodIdx(s.minute)] += 1;
+      const gt = (s.goalType && Object.prototype.hasOwnProperty.call(bucket.goalTypes, s.goalType)) ? s.goalType : 'openPlay';
+      bucket.goalTypes[gt] = (bucket.goalTypes[gt] || 0) + 1;
+    }
+  }
+  if (Array.isArray(sideData.scorersAgainst)) {
+    for (const s of sideData.scorersAgainst) {
+      if (!s) continue;
+      bucket.concededByPeriod[toPeriodIdx(s.minute)] += 1;
+    }
+  }
+
+  if (isWin) {
+    bucket.currentWinStreak += 1;
+    if (bucket.currentWinStreak > bucket.maxWinStreak) bucket.maxWinStreak = bucket.currentWinStreak;
+  } else {
+    bucket.currentWinStreak = 0;
+  }
+  if (!isLoss) {
+    bucket.currentUnbeatenStreak += 1;
+    if (bucket.currentUnbeatenStreak > bucket.maxUnbeatenStreak) bucket.maxUnbeatenStreak = bucket.currentUnbeatenStreak;
+  } else {
+    bucket.currentUnbeatenStreak = 0;
+  }
+}
+
+/**
+ * 1試合分のチームスタッツを両クラブの club.seasonTeamStats へ記録する
+ */
+function recordMatchTeamStatsForClubs(compKey, homeClub, awayClub, md) {
+  if (!md || md._teamStatsRecorded) return;
+  const resolvedKey = String(compKey || md.compKey || 'd1');
+  const isPreseason = Boolean(md.isPreseason || resolvedKey === 'preseasonCup');
+  const dStats = buildDetailedMatchTeamStats({
+    homeClub,
+    awayClub,
+    homeScore: md.homeScore,
+    awayScore: md.awayScore,
+    existing: md,
+    simResult: md._simResult || null,
+    homeScorers: md.homeScorers,
+    awayScorers: md.awayScorers,
+    yellowCardEvents: md.yellowCardEvents,
+    redCardEvents: md.redCardEvents,
+    compKey: resolvedKey,
+    week: md.week
+  });
+  applyDetailedMatchTeamStats(md, dStats);
+
+  const _findMirrorClubInstances = (club, compK) => {
+    const list = [];
+    const seen = new Set();
+    const pushIf = (obj) => {
+      if (!obj || typeof obj !== 'object' || seen.has(obj)) return;
+      seen.add(obj);
+      list.push(obj);
+    };
+    const cid = club && club.id ? String(club.id) : '';
+    if (cid && typeof getClubById === 'function') {
+      pushIf(getClubById(cid));
+    }
+    pushIf(club);
+    if (cid && typeof gameState !== 'undefined' && gameState) {
+      const compObj = gameState.competitions && gameState.competitions[compK];
+      if (compObj && Array.isArray(compObj.participants)) {
+        const part = compObj.participants.find(p => p && p.id === cid);
+        pushIf(part);
+      }
+      if (gameState.foreignLeagues && typeof gameState.foreignLeagues === 'object') {
+        for (const fl of Object.values(gameState.foreignLeagues)) {
+          if (!fl || typeof fl !== 'object') continue;
+          for (const dk of ['d1', 'd2', 'd3', 'd4']) {
+            const arr = fl[dk] && Array.isArray(fl[dk].clubs) ? fl[dk].clubs : null;
+            if (!arr) continue;
+            const fc = arr.find(c => c && c.id === cid);
+            if (fc) pushIf(fc);
+          }
+        }
+      }
+    }
+    return list;
+  };
+
+  const recordSide = (club, isHome) => {
+    if (!club || typeof club !== 'object') return;
+    const payload = isHome ? {
+      isHome: true,
+      gf: md.homeScore, ga: md.awayScore,
+      possession: dStats.homePossession,
+      xgFor: dStats.homeXg, xgAgainst: dStats.awayXg,
+      shotsFor: dStats.homeShots, shotsAgainst: dStats.awayShots,
+      onTargetFor: dStats.homeOnTarget, onTargetAgainst: dStats.awayOnTarget,
+      bigChancesFor: dStats.homeBigChances, woodworkFor: dStats.homeWoodwork,
+      passesFor: dStats.homePasses, passAcc: dStats.homePassAccuracy,
+      throughPassesFor: dStats.homeThroughPasses, crossesFor: dStats.homeCrosses,
+      cornersFor: dStats.homeCorners, offsidesFor: dStats.homeOffsides,
+      savesFor: dStats.homeSaves, tacklesFor: dStats.homeTackles,
+      interceptionsFor: dStats.homeInterceptions, clearancesFor: dStats.homeClearances,
+      blocksFor: dStats.homeBlocks, foulsFor: dStats.homeFouls,
+      yellowCards: dStats.homeYellowCards, redCards: dStats.homeRedCards,
+      scorersFor: md.homeScorers || [], scorersAgainst: md.awayScorers || []
+    } : {
+      isHome: false,
+      gf: md.awayScore, ga: md.homeScore,
+      possession: dStats.awayPossession,
+      xgFor: dStats.awayXg, xgAgainst: dStats.homeXg,
+      shotsFor: dStats.awayShots, shotsAgainst: dStats.homeShots,
+      onTargetFor: dStats.awayOnTarget, onTargetAgainst: dStats.homeOnTarget,
+      bigChancesFor: dStats.awayBigChances, woodworkFor: dStats.awayWoodwork,
+      passesFor: dStats.awayPasses, passAcc: dStats.awayPassAccuracy,
+      throughPassesFor: dStats.awayThroughPasses, crossesFor: dStats.awayCrosses,
+      cornersFor: dStats.awayCorners, offsidesFor: dStats.awayOffsides,
+      savesFor: dStats.awaySaves, tacklesFor: dStats.awayTackles,
+      interceptionsFor: dStats.awayInterceptions, clearancesFor: dStats.awayClearances,
+      blocksFor: dStats.awayBlocks, foulsFor: dStats.awayFouls,
+      yellowCards: dStats.awayYellowCards, redCards: dStats.awayRedCards,
+      scorersFor: md.awayScorers || [], scorersAgainst: md.homeScorers || []
+    };
+    const instances = _findMirrorClubInstances(club, resolvedKey);
+    const primary = instances[0] || club;
+    for (let idx = 1; idx < instances.length; idx++) {
+      const other = instances[idx];
+      if (!other || !other.seasonTeamStats) continue;
+      if (other.seasonTeamStats[resolvedKey] && other.seasonTeamStats[resolvedKey].played > 0) {
+        const curPrimary = primary.seasonTeamStats && primary.seasonTeamStats[resolvedKey];
+        if (!curPrimary || (curPrimary.played || 0) < other.seasonTeamStats[resolvedKey].played) {
+          if (!primary.seasonTeamStats || typeof primary.seasonTeamStats !== 'object') primary.seasonTeamStats = {};
+          primary.seasonTeamStats[resolvedKey] = other.seasonTeamStats[resolvedKey];
+        }
+      }
+      if (!isPreseason && other.seasonTeamStats.all && other.seasonTeamStats.all.played > 0) {
+        const curAll = primary.seasonTeamStats && primary.seasonTeamStats.all;
+        if (!curAll || (curAll.played || 0) < other.seasonTeamStats.all.played) {
+          if (!primary.seasonTeamStats || typeof primary.seasonTeamStats !== 'object') primary.seasonTeamStats = {};
+          primary.seasonTeamStats.all = other.seasonTeamStats.all;
+        }
+      }
+    }
+    const compBucket = ensureClubSeasonTeamStatsBucket(primary, resolvedKey);
+    if (compBucket) _applyOneClubTeamStatsDelta(compBucket, payload);
+    let allBucket = null;
+    if (!isPreseason) {
+      allBucket = ensureClubSeasonTeamStatsBucket(primary, 'all');
+      if (allBucket) _applyOneClubTeamStatsDelta(allBucket, payload);
+    }
+    for (let idx = 1; idx < instances.length; idx++) {
+      const other = instances[idx];
+      if (!other) continue;
+      if (!other.seasonTeamStats || typeof other.seasonTeamStats !== 'object') other.seasonTeamStats = {};
+      if (compBucket) other.seasonTeamStats[resolvedKey] = compBucket;
+      if (allBucket) other.seasonTeamStats.all = allBucket;
+    }
+  };
+
+  recordSide(homeClub, true);
+  recordSide(awayClub, false);
+  md._teamStatsRecorded = true;
+}
+
+if (typeof window !== 'undefined') {
+  window.buildDetailedMatchTeamStats = buildDetailedMatchTeamStats;
+  window.recordMatchTeamStatsForClubs = recordMatchTeamStatsForClubs;
+  window.ensureClubSeasonTeamStatsBucket = ensureClubSeasonTeamStatsBucket;
+}
+
+/**
+ * 選手個人詳細スタッツの空オブジェクト生成
+ */
+function createEmptyPlayerExtStats() {
+  return {
+    starts: 0,
+    subApps: 0,
+    minutes: 0,
+    shots: 0,
+    shotsOnTarget: 0,
+    xg: 0,
+    matchWinningGoals: 0,
+    pkGoals: 0,
+    dribbles: 0,
+    keyPasses: 0,
+    xa: 0,
+    passesAttempted: 0,
+    passesCompleted: 0,
+    crosses: 0,
+    longBallsCompleted: 0,
+    tackles: 0,
+    interceptions: 0,
+    clearances: 0,
+    blocks: 0,
+    aerialsWon: 0,
+    fouls: 0,
+    saves: 0,
+    goalsConceded: 0,
+    psxgFaced: 0,
+    pkSaves: 0
+  };
+}
+
+function ensurePlayerExtStats(p) {
+  if (!p || typeof p !== 'object') return null;
+  if (!p.seasonExtStats || typeof p.seasonExtStats !== 'object') {
+    p.seasonExtStats = createEmptyPlayerExtStats();
+  }
+  return p.seasonExtStats;
+}
+
+function _applyPlayerMatchStatToBucket(target, pm) {
+  if (!target || !pm) return;
+  target.starts = (target.starts || 0) + (pm.isSub ? 0 : 1);
+  target.subApps = (target.subApps || 0) + (pm.isSub ? 1 : 0);
+  target.minutes = (target.minutes || 0) + (pm.min || 0);
+  target.shots = (target.shots || 0) + (pm.sh || 0);
+  target.shotsOnTarget = (target.shotsOnTarget || 0) + (pm.sot || 0);
+  target.xg = Number(((target.xg || 0) + (pm.xg || 0)).toFixed(2));
+  target.matchWinningGoals = (target.matchWinningGoals || 0) + (pm.mwg || 0);
+  target.pkGoals = (target.pkGoals || 0) + (pm.pkg || 0);
+  target.dribbles = (target.dribbles || 0) + (pm.dr || 0);
+  target.keyPasses = (target.keyPasses || 0) + (pm.kp || 0);
+  target.xa = Number(((target.xa || 0) + (pm.xa || 0)).toFixed(2));
+  target.passesAttempted = (target.passesAttempted || 0) + (pm.pa || 0);
+  target.passesCompleted = (target.passesCompleted || 0) + (pm.pc || 0);
+  target.crosses = (target.crosses || 0) + (pm.cr || 0);
+  target.longBallsCompleted = (target.longBallsCompleted || 0) + (pm.lb || 0);
+  target.tackles = (target.tackles || 0) + (pm.tk || 0);
+  target.interceptions = (target.interceptions || 0) + (pm.ic || 0);
+  target.clearances = (target.clearances || 0) + (pm.cl || 0);
+  target.blocks = (target.blocks || 0) + (pm.bl || 0);
+  target.aerialsWon = (target.aerialsWon || 0) + (pm.aw || 0);
+  target.fouls = (target.fouls || 0) + (pm.fl || 0);
+  target.saves = (target.saves || 0) + (pm.sv || 0);
+  target.goalsConceded = (target.goalsConceded || 0) + (pm.gc || 0);
+  target.psxgFaced = Number(((target.psxgFaced || 0) + (pm.psxg || 0)).toFixed(2));
+  target.pkSaves = (target.pkSaves || 0) + (pm.pks || 0);
+}
+
+/**
+ * 1試合分の出場全選手の個人詳細スタッツをチームスタッツと整合性高く算出する
+ * 決定論的RNGにより、過去試合履歴からの再生成時も数値がブレない
+ */
+function buildPlayerMatchStatsForMatch(params = {}) {
+  const {
+    homeClub, awayClub,
+    homeStarters = [], awayStarters = [],
+    homeSubs = [], awaySubs = [],
+    homeSubEvents = [], awaySubEvents = [],
+    homeScore = 0, awayScore = 0,
+    homeScorers = [], awayScorers = [],
+    yellowCardEvents = [], redCardEvents = [],
+    cardsMap = null,
+    ratingRes = null,
+    dStats = null,
+    isExtraTime = false,
+    compKey = 'd1',
+    week = 0
+  } = params;
+
+  const fullMin = isExtraTime ? 120 : 90;
+  const resolvedStats = dStats || buildDetailedMatchTeamStats({
+    homeClub, awayClub, homeScore, awayScore,
+    homeScorers, awayScorers, yellowCardEvents, redCardEvents,
+    compKey, week
+  });
+
+  const seedKey = [
+    'pms',
+    (homeClub && homeClub.id) || 'H',
+    (awayClub && awayClub.id) || 'A',
+    compKey || 'd1',
+    week || 0,
+    homeScore,
+    awayScore,
+    resolvedStats.homeShots,
+    resolvedStats.awayShots
+  ].join('|');
+  const rng = _createStatsDetRng(seedKey);
+
+  const playerMatchStats = {};
+
+  const getPosGroup = (pos) => {
+    if (!pos) return 'MF';
+    if (pos === 'GK') return 'GK';
+    if (typeof POS_ROLE_GROUP !== 'undefined' && POS_ROLE_GROUP[pos]) return POS_ROLE_GROUP[pos];
+    if (['CB', 'LB', 'RB', 'LWB', 'RWB', 'SB'].includes(pos)) return 'DF';
+    if (['CF', 'ST', 'LW', 'RW', 'WG'].includes(pos)) return 'FW';
+    return 'MF';
+  };
+
+  const getPlayerAttr = (p, key, fallbackOvr = 70) => {
+    if (p && p.attributes && typeof p.attributes[key] === 'number') return p.attributes[key];
+    if (typeof getPlayerFiveAttributes === 'function' && p) {
+      const five = getPlayerFiveAttributes(p);
+      if (key === 'finishing' || key === 'shooting') return five.shooting || fallbackOvr;
+      if (key === 'passing') return five.passing || fallbackOvr;
+      if (key === 'dribbling') return five.dribbling || fallbackOvr;
+      if (key === 'defending') return five.defending || fallbackOvr;
+      if (key === 'pace') return five.pace || fallbackOvr;
+    }
+    return fallbackOvr;
+  };
+
+  const distributeInt = (total, entries, weightFn, key) => {
+    let rem = Math.max(0, Math.round(total));
+    if (rem <= 0 || entries.length === 0) return;
+    const weights = entries.map(e => Math.max(0, Number(weightFn(e)) || 0));
+    const wSum = weights.reduce((a, b) => a + b, 0);
+    if (wSum <= 0) return;
+    let allocated = 0;
+    for (let i = 0; i < entries.length; i++) {
+      const fl = Math.floor((rem * weights[i]) / wSum);
+      if (fl > 0) {
+        entries[i].stat[key] += fl;
+        allocated += fl;
+      }
+    }
+    let left = rem - allocated;
+    while (left > 0) {
+      let r = rng() * wSum;
+      let picked = entries.length - 1;
+      for (let i = 0; i < entries.length; i++) {
+        r -= weights[i];
+        if (r <= 0) { picked = i; break; }
+      }
+      entries[picked].stat[key] += 1;
+      left -= 1;
+    }
+  };
+
+  const processSide = (sideKey, club, starters, subs, subEvents, scorers, myScore, oppScore) => {
+    const isHome = sideKey === 'home';
+    const clubId = club ? club.id : null;
+    const subOutMinMap = new Map();
+    const subInMinMap = new Map();
+    (subEvents || []).forEach(ev => {
+      if (!ev) return;
+      const m = typeof ev.minute === 'number' ? clamp(Math.round(ev.minute), 1, fullMin - 1) : 68;
+      if (ev.outPlayer && ev.outPlayer.id) subOutMinMap.set(ev.outPlayer.id, m);
+      if (ev.inPlayer && ev.inPlayer.id) subInMinMap.set(ev.inPlayer.id, m);
+    });
+
+    const redMinMap = new Map();
+    const yellowCntMap = new Map();
+    const redCntMap = new Map();
+    (yellowCardEvents || []).forEach(ev => {
+      if (!ev || !ev.player || !ev.player.id) return;
+      if (clubId && ev.clubId && ev.clubId !== clubId) return;
+      yellowCntMap.set(ev.player.id, (yellowCntMap.get(ev.player.id) || 0) + 1);
+    });
+    (redCardEvents || []).forEach(ev => {
+      if (!ev || !ev.player || !ev.player.id) return;
+      if (clubId && ev.clubId && ev.clubId !== clubId) return;
+      redCntMap.set(ev.player.id, (redCntMap.get(ev.player.id) || 0) + 1);
+      if (typeof ev.minute === 'number') redMinMap.set(ev.player.id, clamp(Math.round(ev.minute), 1, fullMin));
+    });
+
+    const seen = new Set();
+    const entries = [];
+    const addPlayer = (p, isSub) => {
+      if (!p || !p.id || seen.has(p.id)) return;
+      seen.add(p.id);
+      const pos = p.assignedPos || p.primaryPosition || p.preferredPosition || p.pos || 'CM';
+      const group = getPosGroup(pos);
+      const ovr = (typeof getPlayerOverallRating === 'function') ? getPlayerOverallRating(p) : (p.ovr || 70);
+      let mins = fullMin;
+      if (!isSub) {
+        const outM = subOutMinMap.get(p.id);
+        const redM = redMinMap.get(p.id);
+        if (outM != null && redM != null) mins = Math.min(outM, redM);
+        else if (outM != null) mins = outM;
+        else if (redM != null) mins = redM;
+      } else {
+        const inM = subInMinMap.has(p.id) ? subInMinMap.get(p.id) : (typeof p.lastMatchSubMinute === 'number' ? p.lastMatchSubMinute : 68);
+        const endM = redMinMap.has(p.id) ? redMinMap.get(p.id) : fullMin;
+        mins = Math.max(1, endM - inM);
+      }
+
+      const yCnt = cardsMap && cardsMap[p.id] ? (cardsMap[p.id].yellow || 0) : (yellowCntMap.get(p.id) || 0);
+      const rCnt = cardsMap && cardsMap[p.id] ? (cardsMap[p.id].red || 0) : (redCntMap.get(p.id) || 0);
+      const isMom = Boolean(ratingRes && ratingRes.momPlayer && ratingRes.momPlayer.id === p.id);
+      const rat = typeof p.lastMatchRating === 'number' ? Number(p.lastMatchRating.toFixed(1)) : null;
+
+      const stat = {
+        min: mins,
+        isSub: isSub ? 1 : 0,
+        pos,
+        g: 0, a: 0, mwg: 0, pkg: 0,
+        sh: 0, sot: 0, xg: 0, dr: 0,
+        kp: 0, xa: 0, pa: 0, pc: 0, cr: 0, lb: 0,
+        tk: 0, ic: 0, cl: 0, bl: 0, aw: 0,
+        fl: 0, yc: yCnt, rc: rCnt,
+        sv: 0, gc: 0, psxg: 0, pks: 0,
+        rat,
+        isMom: isMom ? 1 : 0
+      };
+      entries.push({ p, pos, group, ovr, minRatio: mins / fullMin, stat });
+      playerMatchStats[p.id] = stat;
+    };
+
+    (starters || []).forEach(p => addPlayer(p, false));
+    (subs || []).forEach(p => addPlayer(p, true));
+    if (entries.length === 0) return;
+
+    const entryById = new Map(entries.map(e => [e.p.id, e]));
+
+    // 1. ゴール・アシスト・PK得点・決勝ゴール
+    const sortedScorers = (scorers || []).slice().sort((a, b) => (a.minute || 0) - (b.minute || 0));
+    const isWinner = myScore > oppScore;
+    const winningGoalIdx = isWinner ? oppScore : -1;
+    let totalGoalXg = 0;
+    sortedScorers.forEach((s, idx) => {
+      if (!s) return;
+      const scorerId = (s.scorer && s.scorer.id) || s.scorerId;
+      const assisterId = (s.assister && s.assister.id) || s.assisterId;
+      const gXg = typeof s.goalXg === 'number' ? s.goalXg : 0.24;
+      if (scorerId && entryById.has(scorerId)) {
+        const se = entryById.get(scorerId);
+        se.stat.g += 1;
+        se.stat.sot += 1;
+        se.stat.sh += 1;
+        se.stat.xg = Number((se.stat.xg + gXg).toFixed(2));
+        totalGoalXg += gXg;
+        if (s.goalType === 'penalty') se.stat.pkg += 1;
+        if (idx === winningGoalIdx) se.stat.mwg += 1;
+      }
+      if (assisterId && entryById.has(assisterId)) {
+        const ae = entryById.get(assisterId);
+        ae.stat.a += 1;
+        ae.stat.kp += 1;
+        const aXa = Number(clamp(gXg * 0.85, 0.08, 0.65).toFixed(2));
+        ae.stat.xa = Number((ae.stat.xa + aXa).toFixed(2));
+      }
+    });
+
+    const teamShots = isHome ? resolvedStats.homeShots : resolvedStats.awayShots;
+    const teamOnTarget = isHome ? resolvedStats.homeOnTarget : resolvedStats.awayOnTarget;
+    const teamXg = isHome ? resolvedStats.homeXg : resolvedStats.awayXg;
+    const teamPasses = isHome ? resolvedStats.homePasses : resolvedStats.awayPasses;
+    const teamPassAcc = isHome ? resolvedStats.homePassAccuracy : resolvedStats.awayPassAccuracy;
+    const teamCrosses = isHome ? resolvedStats.homeCrosses : resolvedStats.awayCrosses;
+    const teamThrough = isHome ? resolvedStats.homeThroughPasses : resolvedStats.awayThroughPasses;
+    const teamSaves = isHome ? resolvedStats.homeSaves : resolvedStats.awaySaves;
+    const teamTackles = isHome ? resolvedStats.homeTackles : resolvedStats.awayTackles;
+    const teamInterceptions = isHome ? resolvedStats.homeInterceptions : resolvedStats.awayInterceptions;
+    const teamClearances = isHome ? resolvedStats.homeClearances : resolvedStats.awayClearances;
+    const teamBlocks = isHome ? resolvedStats.homeBlocks : resolvedStats.awayBlocks;
+    const teamFouls = isHome ? resolvedStats.homeFouls : resolvedStats.awayFouls;
+    const oppXg = isHome ? resolvedStats.awayXg : resolvedStats.homeXg;
+
+    const outfield = entries.filter(e => e.group !== 'GK');
+    const gks = entries.filter(e => e.group === 'GK');
+    const atkPool = outfield.length > 0 ? outfield : entries;
+
+    // 2. 枠内シュート残余 ＆ 枠外シュート残余を配分
+    const shotWeight = (e) => {
+      const base = e.pos === 'CF' || e.pos === 'ST' ? 24 : (['LW', 'RW', 'WG'].includes(e.pos) ? 16 : (e.pos === 'AM' ? 14 : (['LM', 'RM', 'SM'].includes(e.pos) ? 9 : (e.pos === 'CM' ? 7 : (e.pos === 'DM' ? 3.5 : (e.group === 'DF' ? 2.2 : 0))))));
+      const atk = getPlayerAttr(e.p, 'finishing', e.ovr);
+      return base * Math.max(0.5, 0.65 + (atk - 65) * 0.02) * e.minRatio;
+    };
+    const remOnTarget = Math.max(0, teamOnTarget - sortedScorers.length);
+    const remOffTarget = Math.max(0, teamShots - teamOnTarget);
+    distributeInt(remOnTarget, atkPool, shotWeight, 'sot');
+    atkPool.forEach(e => { e.stat.sh = Math.max(e.stat.sh, e.stat.sot); });
+    distributeInt(remOffTarget, atkPool, shotWeight, 'sh');
+
+    // 個人xG残余配分（非ゴールシュートに比例）
+    const remXg = Math.max(0, Number((teamXg - totalGoalXg).toFixed(2)));
+    if (remXg > 0) {
+      let nonGoalShotWeightSum = 0;
+      const ngWeights = atkPool.map(e => {
+        const ngSot = Math.max(0, e.stat.sot - e.stat.g);
+        const ngOff = Math.max(0, e.stat.sh - e.stat.sot);
+        const w = ngSot * 2.2 + ngOff * 0.7;
+        nonGoalShotWeightSum += w;
+        return w;
+      });
+      if (nonGoalShotWeightSum > 0) {
+        atkPool.forEach((e, idx) => {
+          if (ngWeights[idx] <= 0) return;
+          const addXg = (remXg * ngWeights[idx]) / nonGoalShotWeightSum;
+          e.stat.xg = Number((e.stat.xg + addXg).toFixed(2));
+        });
+      }
+    }
+
+    // 3. ドリブル成功
+    const teamDribbles = clamp(Math.round(8 + (teamShots * 0.35) + (rng() * 5)), 5, 22);
+    distributeInt(teamDribbles, atkPool, (e) => {
+      const base = ['LW', 'RW', 'WG'].includes(e.pos) ? 20 : (['CF', 'ST', 'AM'].includes(e.pos) ? 14 : (['LM', 'RM', 'SM', 'LB', 'RB', 'LWB', 'RWB'].includes(e.pos) ? 10 : (e.pos === 'CM' ? 8 : 2)));
+      const drb = getPlayerAttr(e.p, 'dribbling', e.ovr);
+      return base * Math.max(0.45, 0.55 + (drb - 62) * 0.025) * e.minRatio;
+    }, 'dr');
+
+    // 4. キーパス ＆ 期待アシスト (xA)
+    const teamKeyPasses = Math.max(sortedScorers.filter(s => s && s.assister).length, Math.round(teamShots * 0.72 + teamThrough * 0.35));
+    const existingKp = entries.reduce((acc, e) => acc + e.stat.kp, 0);
+    distributeInt(Math.max(0, teamKeyPasses - existingKp), atkPool, (e) => {
+      const base = e.pos === 'AM' ? 20 : (['LW', 'RW', 'WG', 'CM'].includes(e.pos) ? 14 : (['LM', 'RM', 'SM', 'LB', 'RB', 'LWB', 'RWB'].includes(e.pos) ? 11 : (e.pos === 'DM' ? 7 : (['CF', 'ST'].includes(e.pos) ? 8 : 2.5))));
+      const pas = getPlayerAttr(e.p, 'passing', e.ovr);
+      return base * Math.max(0.5, 0.6 + (pas - 65) * 0.022) * e.minRatio;
+    }, 'kp');
+    atkPool.forEach(e => {
+      const extraKp = Math.max(0, e.stat.kp - e.stat.a);
+      if (extraKp > 0) {
+        const addXa = extraKp * (0.06 + rng() * 0.09);
+        e.stat.xa = Number((e.stat.xa + addXa).toFixed(2));
+      }
+    });
+
+    // 5. パス試行 ＆ パス成功
+    distributeInt(teamPasses, entries, (e) => {
+      const base = e.pos === 'CM' || e.pos === 'DM' ? 18 : (e.pos === 'CB' ? 15 : (['LB', 'RB', 'LWB', 'RWB', 'AM'].includes(e.pos) ? 13 : (['LM', 'RM', 'SM', 'LW', 'RW', 'WG'].includes(e.pos) ? 10 : (e.group === 'GK' ? 7 : 6))));
+      return base * e.minRatio;
+    }, 'pa');
+    entries.forEach(e => {
+      if (e.stat.pa <= 0) return;
+      const pas = getPlayerAttr(e.p, 'passing', e.ovr);
+      const posMod = e.pos === 'CB' || e.pos === 'DM' ? 4 : (['CF', 'ST'].includes(e.pos) ? -6 : (e.group === 'GK' ? -5 : 0));
+      const pAcc = clamp(teamPassAcc + posMod + (pas - 70) * 0.22 + (rng() * 6 - 3), 52, 97);
+      e.stat.pc = clamp(Math.round(e.stat.pa * (pAcc / 100)), 0, e.stat.pa);
+    });
+
+    // 6. クロス成功 ＆ ロングボール成功
+    const teamCrossCompleted = Math.max(0, Math.round(teamCrosses * (0.26 + rng() * 0.14)));
+    distributeInt(teamCrossCompleted, atkPool, (e) => {
+      const base = ['LW', 'RW', 'WG', 'LB', 'RB', 'LWB', 'RWB', 'LM', 'RM', 'SM'].includes(e.pos) ? 18 : (e.pos === 'AM' || e.pos === 'CM' ? 5 : 1);
+      return base * e.minRatio;
+    }, 'cr');
+    const teamLongBalls = clamp(Math.round(14 + teamPasses * 0.035), 8, 36);
+    distributeInt(teamLongBalls, entries, (e) => {
+      const base = e.group === 'GK' ? 16 : (e.pos === 'CB' || e.pos === 'DM' ? 13 : (e.pos === 'CM' ? 10 : (['LB', 'RB', 'LWB', 'RWB'].includes(e.pos) ? 7 : 2)));
+      return base * e.minRatio;
+    }, 'lb');
+
+    // 7. 守備スタッツ（タックル・インターセプト・クリア・ブロック・空中戦）
+    distributeInt(teamTackles, atkPool, (e) => {
+      const base = e.pos === 'DM' ? 18 : (['LB', 'RB', 'LWB', 'RWB'].includes(e.pos) ? 16 : (e.pos === 'CB' ? 13 : (e.pos === 'CM' ? 12 : (['LM', 'RM', 'SM'].includes(e.pos) ? 8 : 4))));
+      const def = getPlayerAttr(e.p, 'defending', e.ovr);
+      return base * Math.max(0.5, 0.6 + (def - 65) * 0.02) * e.minRatio;
+    }, 'tk');
+    distributeInt(teamInterceptions, atkPool, (e) => {
+      const base = e.pos === 'CB' || e.pos === 'DM' ? 18 : (['LB', 'RB', 'LWB', 'RWB', 'CM'].includes(e.pos) ? 12 : 4);
+      const def = getPlayerAttr(e.p, 'defending', e.ovr);
+      return base * Math.max(0.5, 0.6 + (def - 65) * 0.02) * e.minRatio;
+    }, 'ic');
+    distributeInt(teamClearances, entries, (e) => {
+      const base = e.pos === 'CB' ? 24 : (['LB', 'RB', 'LWB', 'RWB'].includes(e.pos) ? 11 : (e.pos === 'DM' ? 8 : (e.group === 'GK' ? 6 : 2)));
+      return base * e.minRatio;
+    }, 'cl');
+    distributeInt(teamBlocks, atkPool, (e) => {
+      const base = e.pos === 'CB' ? 22 : (e.pos === 'DM' ? 12 : (['LB', 'RB', 'LWB', 'RWB'].includes(e.pos) ? 10 : 3));
+      return base * e.minRatio;
+    }, 'bl');
+    const teamAerials = clamp(Math.round(12 + rng() * 10), 10, 26);
+    distributeInt(teamAerials, atkPool, (e) => {
+      const h = (e.p && typeof e.p.height === 'number') ? e.p.height : 180;
+      const heightMult = clamp(0.65 + (h - 172) * 0.035, 0.45, 1.85);
+      const base = e.pos === 'CB' ? 20 : (['CF', 'ST'].includes(e.pos) ? 15 : (e.pos === 'DM' ? 11 : 5));
+      return base * heightMult * e.minRatio;
+    }, 'aw');
+
+    // 8. GK専用（セーブ・失点・被xG・PKセーブ）
+    if (gks.length > 0) {
+      const gkMinSum = gks.reduce((acc, g) => acc + g.stat.min, 0) || fullMin;
+      distributeInt(teamSaves, gks, (g) => g.stat.min, 'sv');
+      distributeInt(oppScore, gks, (g) => g.stat.min, 'gc');
+      gks.forEach(g => {
+        g.stat.psxg = Number((oppXg * (g.stat.min / gkMinSum)).toFixed(2));
+      });
+    }
+
+    // 9. ファウル（カード所持者の下限を保証してから残余配分）
+    let minFoulsUsed = 0;
+    entries.forEach(e => {
+      const minF = e.stat.yc + e.stat.rc * 2;
+      if (minF > 0) {
+        e.stat.fl = minF;
+        minFoulsUsed += minF;
+      }
+    });
+    const remFouls = Math.max(0, teamFouls - minFoulsUsed);
+    distributeInt(remFouls, atkPool, (e) => {
+      const base = e.pos === 'DM' || e.pos === 'CB' ? 15 : (['CM', 'LB', 'RB', 'LWB', 'RWB'].includes(e.pos) ? 12 : (['CF', 'ST'].includes(e.pos) ? 9 : 7));
+      return base * e.minRatio;
+    }, 'fl');
+  };
+
+  processSide('home', homeClub, homeStarters, homeSubs, homeSubEvents, homeScorers, homeScore, awayScore);
+  processSide('away', awayClub, awayStarters, awaySubs, awaySubEvents, awayScorers, awayScore, homeScore);
+
+  return playerMatchStats;
+}
+
+if (typeof window !== 'undefined') {
+  window.createEmptyPlayerExtStats = createEmptyPlayerExtStats;
+  window.ensurePlayerExtStats = ensurePlayerExtStats;
+  window.buildPlayerMatchStatsForMatch = buildPlayerMatchStatsForMatch;
+}
+
+/**
  * 大会別個人スタッツ（gameState.competitionStats[compKey]）を取得・初期化
  */
 function ensureCompetitionStatsBucket(compKey) {
@@ -536,7 +1551,7 @@ function generateScorersForQuickMatch(homeClub, awayClub, homeScore, awayScore, 
 /**
  * 1試合分の選手スタッツを指定大会（compKey）の個人スタッツ台帳へ記録する
  */
-function recordCompetitionPlayerMatchStats(compKey, homeClub, awayClub, homeStarters, awayStarters, homeSubs, awaySubs, homeScore, awayScore, homeScorers, awayScorers, ratingRes, cardsMap = null) {
+function recordCompetitionPlayerMatchStats(compKey, homeClub, awayClub, homeStarters, awayStarters, homeSubs, awaySubs, homeScore, awayScore, homeScorers, awayScorers, ratingRes, cardsMap = null, playerMatchStats = null) {
   const bucket = ensureCompetitionStatsBucket(compKey);
   if (!bucket) return;
 
@@ -567,7 +1582,8 @@ function recordCompetitionPlayerMatchStats(compKey, homeClub, awayClub, homeStar
         cleanSheets: 0,
         momCount: 0,
         yellowCards: 0,
-        redCards: 0
+        redCards: 0,
+        ...createEmptyPlayerExtStats()
       };
     } else if (club) {
       bucket[pid].clubId = club.id;
@@ -596,6 +1612,9 @@ function recordCompetitionPlayerMatchStats(compKey, homeClub, awayClub, homeStar
       if (cardsMap && cardsMap[p.id]) {
         entry.yellowCards += cardsMap[p.id].yellow || 0;
         entry.redCards += cardsMap[p.id].red || 0;
+      }
+      if (playerMatchStats && playerMatchStats[p.id]) {
+        _applyPlayerMatchStatToBucket(entry, playerMatchStats[p.id]);
       }
     });
     (scorers || []).forEach(s => {
@@ -812,8 +1831,50 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
     updatePlayerMoraleAndStatuses(awayClub, awayStarters, awaySubs, awayScore > homeScore, homeScore === awayScore);
   }
 
+  const quickDetailTeamStats = buildDetailedMatchTeamStats({
+    homeClub,
+    awayClub,
+    homeScore,
+    awayScore,
+    homeScorers,
+    awayScorers,
+    yellowCardEvents,
+    redCardEvents,
+    simResult: options.simResult || null,
+    compKey: compKey || 'd1'
+  });
+  const playerMatchStats = buildPlayerMatchStatsForMatch({
+    homeClub,
+    awayClub,
+    homeStarters,
+    awayStarters,
+    homeSubs,
+    awaySubs,
+    homeSubEvents: homeSubRes.subEvents || [],
+    awaySubEvents: awaySubRes.subEvents || [],
+    homeScore,
+    awayScore,
+    homeScorers,
+    awayScorers,
+    yellowCardEvents,
+    redCardEvents,
+    cardsMap,
+    ratingRes,
+    dStats: quickDetailTeamStats,
+    isExtraTime: Boolean(options.isExtraTime),
+    compKey: compKey || 'd1'
+  });
+
+  if (recordOfficial) {
+    [...homeStarters, ...homeSubs, ...awayStarters, ...awaySubs].forEach(p => {
+      if (p && p.id && playerMatchStats[p.id]) {
+        _applyPlayerMatchStatToBucket(ensurePlayerExtStats(p), playerMatchStats[p.id]);
+      }
+    });
+  }
+
   if (compKey) {
-    recordCompetitionPlayerMatchStats(compKey, homeClub, awayClub, homeStarters, awayStarters, homeSubs, awaySubs, homeScore, awayScore, homeScorers, awayScorers, ratingRes, cardsMap);
+    recordCompetitionPlayerMatchStats(compKey, homeClub, awayClub, homeStarters, awayStarters, homeSubs, awaySubs, homeScore, awayScore, homeScorers, awayScorers, ratingRes, cardsMap, playerMatchStats);
   }
 
   return {
@@ -827,6 +1888,7 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
     awaySubEvents: awaySubRes.subEvents || [],
     yellowCardEvents,
     redCardEvents,
+    playerMatchStats,
     momPlayer: ratingRes.momPlayer,
     momClub: ratingRes.momClub,
     momRating: ratingRes.momRating
@@ -1115,10 +2177,12 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       redCardEvents: cupRatings.redCardEvents || [],
       homeScorers,
       awayScorers,
+      playerMatchStats: cupRatings.playerMatchStats || null,
       prizeText: `+${formatMoney(totalPreseasonIncome)}`,
       fanGainText: `${totalPreFanGain >= 0 ? '+' : ''}${totalPreFanGain.toLocaleString()}人`,
       _simResult: simRes._simResult || null
     };
+    recordMatchTeamStatsForClubs('preseasonCup', matchHomeClub, matchAwayClub, matchData);
     currentDay.matchResult = {
       ...matchData,
       _simResult: null,
@@ -1284,8 +2348,13 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       specialContext: sfEuro,
       homeScorers,
       awayScorers,
+      playerMatchStats: cupRatings.playerMatchStats || null,
       _simResult: simRes._simResult || null
     };
+    recordMatchTeamStatsForClubs(euroCompKey, matchData.homeClub, matchData.awayClub, matchData);
+    if (myMatch) {
+      applyDetailedMatchTeamStats(myMatch, buildDetailedMatchTeamStats({ homeClub: matchData.homeClub, awayClub: matchData.awayClub, existing: matchData }));
+    }
 
     currentDay.played = true;
     if (typeof generateCupMatchNews === 'function') {
@@ -1357,6 +2426,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       myMatch.leg1.ftHomeScore = autoLeg1.ftHomeScore;
       myMatch.leg1.ftAwayScore = autoLeg1.ftAwayScore;
       myMatch.leg1.played = true;
+      recordMatchTeamStatsForClubs(poEuroCompKey, myMatch.homeClub, myMatch.awayClub, myMatch.leg1);
     }
 
     let aggHomeBefore = 0;
@@ -1557,8 +2627,16 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       specialContext: sfPo,
       homeScorers,
       awayScorers,
+      playerMatchStats: poRatings.playerMatchStats || null,
       _simResult: simRes._simResult || null
     };
+    recordMatchTeamStatsForClubs(poEuroCompKey, matchHomeClub, matchAwayClub, matchData);
+    const poTargetObj = (isTwoLeg && activeLeg === 1 && myMatch.leg1)
+      ? myMatch.leg1
+      : ((isTwoLeg && activeLeg === 2 && myMatch.leg2) ? myMatch.leg2 : myMatch);
+    if (poTargetObj) {
+      applyDetailedMatchTeamStats(poTargetObj, buildDetailedMatchTeamStats({ homeClub: matchHomeClub, awayClub: matchAwayClub, existing: matchData }));
+    }
 
     currentDay.played = true;
     if (typeof generateCupMatchNews === 'function') {
@@ -1666,6 +2744,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     myMatch.leg1.ftHomeScore = autoLeg1.ftHomeScore;
     myMatch.leg1.ftAwayScore = autoLeg1.ftAwayScore;
     myMatch.leg1.played = true;
+    recordMatchTeamStatsForClubs(compType, myMatch.homeClub, myMatch.awayClub, myMatch.leg1);
   }
 
   let aggHomeBefore = 0;
@@ -1867,8 +2946,16 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     specialContext: sfKo,
     homeScorers,
     awayScorers,
+    playerMatchStats: cupFinalRatings.playerMatchStats || null,
     _simResult: simRes._simResult || null
   };
+  recordMatchTeamStatsForClubs(compType, matchHomeClub, matchAwayClub, matchData);
+  const koTargetObj = (isTwoLeg && activeLeg === 1 && myMatch.leg1)
+    ? myMatch.leg1
+    : ((isTwoLeg && activeLeg === 2 && myMatch.leg2) ? myMatch.leg2 : myMatch);
+  if (koTargetObj) {
+    applyDetailedMatchTeamStats(koTargetObj, buildDetailedMatchTeamStats({ homeClub: matchHomeClub, awayClub: matchAwayClub, existing: matchData }));
+  }
 
   currentDay.matchResult = {
     ...matchData,
@@ -2066,7 +3153,44 @@ function advanceFirstDivisionBackgroundWeek() {
     if (res.homeScore > res.awayScore) { h.won++; h.pts += 3; a.lost++; pushFormBg(h, 'W'); pushFormBg(a, 'L'); }
     else if (res.homeScore < res.awayScore) { a.won++; a.pts += 3; h.lost++; pushFormBg(h, 'L'); pushFormBg(a, 'W'); }
     else { h.drawn++; a.drawn++; h.pts += 1; a.pts += 1; pushFormBg(h, 'D'); pushFormBg(a, 'D'); }
-    processMatchScorersAndRatings(m, h, a, res.homeScore, res.awayScore, 'd1');
+    const bgRatings = processMatchScorersAndRatings(m, h, a, res.homeScore, res.awayScore, 'd1');
+    m.homePossession = res.homePossession;
+    m.awayPossession = res.awayPossession;
+    m.homeShots = res.homeShots;
+    m.awayShots = res.awayShots;
+    m.homeOnTarget = res.homeOnTarget;
+    m.awayOnTarget = res.awayOnTarget;
+    m.homeXg = res.homeXg;
+    m.awayXg = res.awayXg;
+    m.homePasses = res.homePasses;
+    m.awayPasses = res.awayPasses;
+    m.homePassAccuracy = res.homePassAccuracy;
+    m.awayPassAccuracy = res.awayPassAccuracy;
+    m.homeScorers = (bgRatings && bgRatings.homeScorers) || [];
+    m.awayScorers = (bgRatings && bgRatings.awayScorers) || [];
+    recordMatchTeamStatsForClubs('d1', h, a, {
+      week: playedSoFar + 1,
+      compKey: 'd1',
+      homeScore: res.homeScore,
+      awayScore: res.awayScore,
+      homePossession: res.homePossession,
+      awayPossession: res.awayPossession,
+      homeShots: res.homeShots,
+      awayShots: res.awayShots,
+      homeOnTarget: res.homeOnTarget,
+      awayOnTarget: res.awayOnTarget,
+      homeXg: res.homeXg,
+      awayXg: res.awayXg,
+      homePasses: res.homePasses,
+      awayPasses: res.awayPasses,
+      homePassAccuracy: res.homePassAccuracy,
+      awayPassAccuracy: res.awayPassAccuracy,
+      homeScorers: m.homeScorers,
+      awayScorers: m.awayScorers,
+      yellowCardEvents: m.yellowCardEvents || [],
+      redCardEvents: m.redCardEvents || []
+    });
+    applyDetailedMatchTeamStats(m, buildDetailedMatchTeamStats({ homeClub: h, awayClub: a, existing: m }));
   }
 }
 function playCurrentMatchday(skipAnimation = false, quickSummary = false) {
@@ -2378,36 +3502,36 @@ function simulateMatch(homeClub, awayClub) {
   const hForm = homeStats.formationKey;
   const aForm = awayStats.formationKey;
 
-  // 1. ポゼッション率（支配率）の算出
-  let homePossWeight = 50 + (homeStats.avgEffOvr - awayStats.avgEffOvr) * 0.9 + 1.5; // ホーム微優位
+  // 1. ポゼッション率（支配率）の算出（現実的なリーグ平均レンジ: 極端な対戦でも28%〜72%）
+  let homePossWeight = 50 + (homeStats.avgEffOvr - awayStats.avgEffOvr) * 0.55 + 1.0; // ホーム微優位
   if (hTactic === 'possession') {
-    homePossWeight += 8 + Math.max(0, (homeStats.cmDmPassScore - 62) * 0.35);
+    homePossWeight += 5 + Math.max(0, (homeStats.cmDmPassScore - 64) * 0.16);
   } else if (hTactic === 'gegenpress') {
-    homePossWeight += 4;
+    homePossWeight += 3;
   } else if (hTactic === 'wingplay') {
-    homePossWeight += 2;
+    homePossWeight += 1.5;
   } else if (hTactic === 'counter') {
-    homePossWeight -= 8;
+    homePossWeight -= 5;
   } else if (hTactic === 'parkthebus') {
-    homePossWeight -= 15;
+    homePossWeight -= 9;
   }
 
   if (aTactic === 'possession') {
-    homePossWeight -= (8 + Math.max(0, (awayStats.cmDmPassScore - 62) * 0.35));
+    homePossWeight -= (5 + Math.max(0, (awayStats.cmDmPassScore - 64) * 0.16));
   } else if (aTactic === 'gegenpress') {
-    homePossWeight -= 4;
+    homePossWeight -= 3;
   } else if (aTactic === 'wingplay') {
-    homePossWeight -= 2;
+    homePossWeight -= 1.5;
   } else if (aTactic === 'counter') {
-    homePossWeight += 8;
+    homePossWeight += 5;
   } else if (aTactic === 'parkthebus') {
-    homePossWeight += 15;
+    homePossWeight += 9;
   }
 
-  if (hForm === '4-1-2-3' || hForm === '3-5-2' || hForm === '4-3-1-2') homePossWeight += 2;
-  if (aForm === '4-1-2-3' || aForm === '3-5-2' || aForm === '4-3-1-2') homePossWeight -= 2;
+  if (hForm === '4-1-2-3' || hForm === '3-5-2' || hForm === '4-3-1-2') homePossWeight += 1.5;
+  if (aForm === '4-1-2-3' || aForm === '3-5-2' || aForm === '4-3-1-2') homePossWeight -= 1.5;
 
-  const homePossession = clamp(Math.round(homePossWeight + randInt(-2, 2)), 22, 78);
+  const homePossession = clamp(Math.round(homePossWeight + randInt(-2, 2)), 28, 72);
   const awayPossession = 100 - homePossession;
 
   // 2. 実効攻守と戦術・フォーメーション相性による得点期待値（Lambda）の算出
@@ -2577,25 +3701,27 @@ function simulateMatch(homeClub, awayClub) {
   const homeShots = Math.max(homeScore, clamp(baseHomeShots, 1, 28));
   const awayShots = Math.max(awayScore, clamp(baseAwayShots, 1, 26));
 
-  // 4. 枠内シュート数（スコア以上、シュート数以下の妥当な枠内率: 約35%〜55%）
-  const homeOnTarget = Math.max(homeScore, Math.min(homeShots, Math.round(homeShots * (0.35 + (homeStats.avgEffOvr / 250)) + randInt(0, 1))));
-  const awayOnTarget = Math.max(awayScore, Math.min(awayShots, Math.round(awayShots * (0.35 + (awayStats.avgEffOvr / 250)) + randInt(0, 1))));
+  // 4. 枠内シュート数（スコア以上、シュート数以下の妥当な枠内率: 約30%〜46%）
+  const homeSotRatio = clamp(0.28 + (homeStats.avgEffOvr - 60) * 0.0045 + (Math.random() * 0.08 - 0.04), 0.24, 0.50);
+  const awaySotRatio = clamp(0.28 + (awayStats.avgEffOvr - 60) * 0.0045 + (Math.random() * 0.08 - 0.04), 0.24, 0.50);
+  const homeOnTarget = Math.max(homeScore, Math.min(homeShots, Math.round(homeShots * homeSotRatio)));
+  const awayOnTarget = Math.max(awayScore, Math.min(awayShots, Math.round(awayShots * awaySotRatio)));
 
-  // 5. ゴール期待値（xG: Expected Goals）：シュート数、決定機、攻撃側OVR、戦術補正から小数第2位まで算出
-  const rawHomeXg = (homeLambda * 0.65) + (homeOnTarget * 0.12) + (homeShots * 0.04) + (homeScore > 0 ? (homeScore * 0.08) : 0) + (randInt(-5, 5) * 0.01);
-  const rawAwayXg = (awayLambda * 0.65) + (awayOnTarget * 0.12) + (awayShots * 0.04) + (awayScore > 0 ? (awayScore * 0.08) : 0) + (randInt(-5, 5) * 0.01);
-  const homeXg = Math.round(clamp(rawHomeXg, 0.12, 4.80) * 100) / 100;
-  const awayXg = Math.round(clamp(rawAwayXg, 0.10, 4.60) * 100) / 100;
+  // 5. ゴール期待値（xG: Expected Goals）：長期平均が実得点・lambdaと整合する現実レンジへ補正
+  const rawHomeXg = (homeLambda * 0.48) + (homeShots * 0.045) + (homeOnTarget * 0.05) + (randInt(-12, 12) * 0.01);
+  const rawAwayXg = (awayLambda * 0.48) + (awayShots * 0.045) + (awayOnTarget * 0.05) + (randInt(-12, 12) * 0.01);
+  const homeXg = Math.round(clamp(rawHomeXg, 0.08, 4.40) * 100) / 100;
+  const awayXg = Math.round(clamp(rawAwayXg, 0.08, 4.20) * 100) / 100;
 
   // 6. パス総数およびパス成功率：ボール支配率、中盤（CM/DM）の能力から算出
   const baseMatchPasses = 860 + randInt(-30, 30);
   const homePasses = Math.round(baseMatchPasses * (homePossession / 100));
   const awayPasses = Math.max(120, baseMatchPasses - homePasses);
 
-  const homePassAccBase = 76 + (homeStats.cmDmPassScore - 60) * 0.45 + (hTactic === 'possession' ? 4 : 0) - (aTactic === 'gegenpress' ? 3 : 0);
-  const awayPassAccBase = 76 + (awayStats.cmDmPassScore - 60) * 0.45 + (aTactic === 'possession' ? 4 : 0) - (hTactic === 'gegenpress' ? 3 : 0);
-  const homePassAccuracy = clamp(Math.round(homePassAccBase + randInt(-2, 2)), 68, 93);
-  const awayPassAccuracy = clamp(Math.round(awayPassAccBase + randInt(-2, 2)), 68, 93);
+  const homePassAccBase = 74 + (homeStats.cmDmPassScore - 65) * 0.32 + (hTactic === 'possession' ? 3 : 0) - (aTactic === 'gegenpress' ? 2.5 : 0) - (hTactic === 'parkthebus' ? 3 : 0);
+  const awayPassAccBase = 74 + (awayStats.cmDmPassScore - 65) * 0.32 + (aTactic === 'possession' ? 3 : 0) - (hTactic === 'gegenpress' ? 2.5 : 0) - (aTactic === 'parkthebus' ? 3 : 0);
+  const homePassAccuracy = clamp(Math.round(homePassAccBase + randInt(-2, 2)), 66, 91);
+  const awayPassAccuracy = clamp(Math.round(awayPassAccBase + randInt(-2, 2)), 66, 91);
 
   const isPlayerInvolvedSim = Boolean((homeClub && homeClub.isPlayer) || (awayClub && awayClub.isPlayer));
   const isFastFwdLeague = typeof isFastForwardingSeason !== 'undefined' && Boolean(isFastForwardingSeason);
@@ -2605,16 +3731,26 @@ function simulateMatch(homeClub, awayClub) {
       { ovr: Math.round(awayStats.avgEffOvr || 72), tactic: aTactic },
       { minutes: 90, seed: (Date.now() ^ Math.floor(Math.random() * 1000000)) >>> 0, recordFrames: true }
     );
+    const normalizePitchShots = (rawShots, rawOnT, score) => {
+      const safeRaw = Math.max(score, rawShots || 0);
+      const normShots = safeRaw > 16 ? Math.min(26, 16 + Math.round((safeRaw - 16) * 0.22)) : safeRaw;
+      const shots = Math.max(score, normShots);
+      const rawRatio = safeRaw > 0 ? clamp((rawOnT || 0) / safeRaw, 0.25, 0.48) : 0.36;
+      const onTarget = Math.max(score, Math.min(shots, Math.round(shots * rawRatio)));
+      return { shots, onTarget };
+    };
     const pHomeScore = pitchSim.homeGoals;
     const pAwayScore = pitchSim.awayGoals;
-    const pHomeShots = Math.max(pHomeScore, pitchSim.homeShots || 0);
-    const pAwayShots = Math.max(pAwayScore, pitchSim.awayShots || 0);
-    const pHomeOnTarget = Math.max(pHomeScore, Math.min(pHomeShots, pitchSim.homeOnTarget || 0));
-    const pAwayOnTarget = Math.max(pAwayScore, Math.min(pAwayShots, pitchSim.awayOnTarget || 0));
-    const pHomePoss = clamp(pitchSim.homePossession || homePossession, 22, 78);
+    const pHNorm = normalizePitchShots(pitchSim.homeShots, pitchSim.homeOnTarget, pHomeScore);
+    const pANorm = normalizePitchShots(pitchSim.awayShots, pitchSim.awayOnTarget, pAwayScore);
+    const pHomeShots = pHNorm.shots;
+    const pAwayShots = pANorm.shots;
+    const pHomeOnTarget = pHNorm.onTarget;
+    const pAwayOnTarget = pANorm.onTarget;
+    const pHomePoss = clamp(pitchSim.homePossession || homePossession, 28, 72);
     const pAwayPoss = 100 - pHomePoss;
-    const pHomeXg = Math.round(clamp((pHomeOnTarget * 0.24) + (pHomeShots * 0.05) + (pHomeScore * 0.22), 0.12, 4.80) * 100) / 100;
-    const pAwayXg = Math.round(clamp((pAwayOnTarget * 0.24) + (pAwayShots * 0.05) + (pAwayScore * 0.22), 0.10, 4.60) * 100) / 100;
+    const pHomeXg = Math.round(clamp((pHomeShots * 0.045) + (pHomeOnTarget * 0.14) + (pHomeScore * 0.20) + (randInt(-8, 8) * 0.01), 0.10, 4.40) * 100) / 100;
+    const pAwayXg = Math.round(clamp((pAwayShots * 0.045) + (pAwayOnTarget * 0.14) + (pAwayScore * 0.20) + (randInt(-8, 8) * 0.01), 0.10, 4.20) * 100) / 100;
     const pHomePasses = Math.round(baseMatchPasses * (pHomePoss / 100));
     const pAwayPasses = Math.max(120, baseMatchPasses - pHomePasses);
     return {
@@ -3257,6 +4393,45 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
         ? 'd2'
         : 'd1')
   );
+  const leagueDetailStats = buildDetailedMatchTeamStats({
+    homeClub,
+    awayClub,
+    homeScore,
+    awayScore,
+    existing: match,
+    simResult: simResult || null,
+    homeScorers,
+    awayScorers,
+    yellowCardEvents,
+    redCardEvents,
+    compKey: resolvedLeagueKey
+  });
+  const playerMatchStats = buildPlayerMatchStatsForMatch({
+    homeClub,
+    awayClub,
+    homeStarters,
+    awayStarters,
+    homeSubs,
+    awaySubs,
+    homeSubEvents: homeSubRes.subEvents || [],
+    awaySubEvents: awaySubRes.subEvents || [],
+    homeScore,
+    awayScore,
+    homeScorers,
+    awayScorers,
+    yellowCardEvents,
+    redCardEvents,
+    cardsMap,
+    ratingRes,
+    dStats: leagueDetailStats,
+    compKey: resolvedLeagueKey
+  });
+  [...homeStarters, ...homeSubs, ...awayStarters, ...awaySubs].forEach(p => {
+    if (p && p.id && playerMatchStats[p.id]) {
+      _applyPlayerMatchStatToBucket(ensurePlayerExtStats(p), playerMatchStats[p.id]);
+    }
+  });
+
   recordCompetitionPlayerMatchStats(
     resolvedLeagueKey,
     homeClub, awayClub,
@@ -3264,7 +4439,7 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
     homeSubs, awaySubs,
     homeScore, awayScore,
     homeScorers, awayScorers,
-    ratingRes, cardsMap
+    ratingRes, cardsMap, playerMatchStats
   );
 
   const isHomeWin = homeScore > awayScore;
@@ -3301,7 +4476,8 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
     homeSubEvents: homeSubRes.subEvents || [],
     awaySubEvents: awaySubRes.subEvents || [],
     yellowCardEvents,
-    redCardEvents
+    redCardEvents,
+    playerMatchStats
   };
 }
 
@@ -3599,12 +4775,15 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
     const awaySupportersDelta = awayClub.supporters - prevAwaySupporters;
 
     const leagueCompKey = leagueDivKey;
-    const { homeScorers, awayScorers, momPlayer, momClub, momRating } = processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awayScore, leagueCompKey, simResult._simResult || null);
+    const { homeScorers, awayScorers, momPlayer, momClub, momRating, playerMatchStats } = processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awayScore, leagueCompKey, simResult._simResult || null);
     match.homeScorers = homeScorers;
     match.awayScorers = awayScorers;
     match.momPlayer = momPlayer;
     match.momClub = momClub;
     match.momRating = momRating;
+    if (homeClub.isPlayer || awayClub.isPlayer) {
+      match.playerMatchStats = playerMatchStats;
+    }
 
     const matchObj = {
       week: weekIndex + 1,
@@ -3642,8 +4821,11 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
       specialContext: leagueSpecialCtx,
       homeScorers,
       awayScorers,
+      playerMatchStats: (homeClub.isPlayer || awayClub.isPlayer) ? (playerMatchStats || null) : null,
       _simResult: simResult._simResult || null
     };
+    recordMatchTeamStatsForClubs(leagueCompKey, homeClub, awayClub, matchObj);
+    applyDetailedMatchTeamStats(match, buildDetailedMatchTeamStats({ homeClub, awayClub, existing: matchObj }));
     results.push(matchObj);
 
     if (matchObj.isPlayerMatch) {
@@ -9318,6 +10500,13 @@ function buildKitUiTheme(kitObj, fallbackHex = '#2ecc71') {
   const barColor = lum < 38
     ? `rgb(${clampByte(rgb.r + 48)}, ${clampByte(rgb.g + 48)}, ${clampByte(rgb.b + 48)})`
     : primaryHex;
+  const pillRgb = lum < 48
+    ? { r: clampByte(rgb.r + 56), g: clampByte(rgb.g + 56), b: clampByte(rgb.b + 56) }
+    : rgb;
+  const pillLum = 0.299 * pillRgb.r + 0.587 * pillRgb.g + 0.114 * pillRgb.b;
+  const pillBg = lum < 48 ? `rgb(${pillRgb.r}, ${pillRgb.g}, ${pillRgb.b})` : primaryHex;
+  const pillText = pillLum >= 152 ? '#0d1117' : '#ffffff';
+  const pillBorder = `rgba(${borderRgb.r}, ${borderRgb.g}, ${borderRgb.b}, ${lum < 48 ? 0.90 : 0.65})`;
   const barBorder = `rgba(${borderRgb.r}, ${borderRgb.g}, ${borderRgb.b}, ${lum < 45 ? 0.85 : 0.45})`;
   const tintBg = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${lum < 38 ? 0.34 : 0.18})`;
   const tintHeaderBg = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${lum < 38 ? 0.42 : 0.24})`;
@@ -9325,7 +10514,7 @@ function buildKitUiTheme(kitObj, fallbackHex = '#2ecc71') {
   const tintSubBorder = `rgba(${borderRgb.r}, ${borderRgb.g}, ${borderRgb.b}, 0.28)`;
   const tintGlow = `rgba(${borderRgb.r}, ${borderRgb.g}, ${borderRgb.b}, 0.16)`;
 
-  const inlineVars = `--team-tint-bg:${tintBg};--team-tint-header-bg:${tintHeaderBg};--team-tint-border:${tintBorder};--team-tint-sub-border:${tintSubBorder};--team-tint-glow:${tintGlow};--team-accent-color:${accentColor};--team-bar-color:${barColor};--team-bar-border:${barBorder};`;
+  const inlineVars = `--team-tint-bg:${tintBg};--team-tint-header-bg:${tintHeaderBg};--team-tint-border:${tintBorder};--team-tint-sub-border:${tintSubBorder};--team-tint-glow:${tintGlow};--team-accent-color:${accentColor};--team-bar-color:${barColor};--team-bar-border:${barBorder};--team-pill-bg:${pillBg};--team-pill-text:${pillText};--team-pill-border:${pillBorder};`;
 
   return {
     primaryHex,
@@ -9333,6 +10522,9 @@ function buildKitUiTheme(kitObj, fallbackHex = '#2ecc71') {
     accentColor,
     barColor,
     barBorder,
+    pillBg,
+    pillText,
+    pillBorder,
     tintBg,
     tintHeaderBg,
     tintBorder,
@@ -9731,8 +10923,82 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
   const homeAvg = getAvgRatingInfo(homeClub, homeStarters, homeSubEntries);
   const awayAvg = getAvgRatingInfo(awayClub, awayStarters, awaySubEntries);
 
+  // 試合個人詳細スタッツマップの解決（既存データ優先、無ければ決定論的フォールバック生成）
+  const homePlayedSubs = homeAvg.benchEntries.filter(be => be.playedSub).map(be => be.p);
+  const awayPlayedSubs = awayAvg.benchEntries.filter(be => be.playedSub).map(be => be.p);
+  const pmMap = (md && md.playerMatchStats && Object.keys(md.playerMatchStats).length > 0)
+    ? md.playerMatchStats
+    : buildPlayerMatchStatsForMatch({
+        homeClub,
+        awayClub,
+        homeStarters,
+        awayStarters,
+        homeSubs: homePlayedSubs,
+        awaySubs: awayPlayedSubs,
+        homeSubEvents: (md && md.homeSubEvents) || [],
+        awaySubEvents: (md && md.awaySubEvents) || [],
+        homeScore: (md && md.homeScore) || 0,
+        awayScore: (md && md.awayScore) || 0,
+        homeScorers,
+        awayScorers,
+        yellowCardEvents: (md && md.yellowCardEvents) || [],
+        redCardEvents: (md && md.redCardEvents) || [],
+        ratingRes: md && md.momPlayer ? { momPlayer: md.momPlayer } : null,
+        isExtraTime: Boolean(md && md.isExtraTime),
+        compKey: (md && md.compKey) || 'd1',
+        week: (md && md.week) || 0
+      });
+
+  // 全選手（スタメン＋ベンチ）のインライン帯メタデータを構築
+  const stripEntriesById = {};
+  let defaultSelectedId = null;
+  let bestFallbackScore = -1;
+  const registerStripEntry = (p, club, isHome, isSub, played, inMin) => {
+    if (!p || !p.id) return;
+    const pm = played ? (pmMap[p.id] || null) : null;
+    const pos = (pm && pm.pos) || p.assignedPos || p.primaryPosition || p.pos || 'CM';
+    const scorersSide = isHome ? homeScorers : awayScorers;
+    const gCnt = played ? scorersSide.filter(s => s && s.scorer && s.scorer.id === p.id).length : 0;
+    const aCnt = played ? scorersSide.filter(s => s && s.assister && s.assister.id === p.id).length : 0;
+    const playedMins = pm ? pm.min : (played ? (isSub ? Math.max(1, 90 - (inMin || 68)) : 90) : 0);
+    const ratInfo = getRatInfo(p, isSub, playedMins, gCnt, aCnt, !played);
+    stripEntriesById[p.id] = {
+      p,
+      club,
+      isHome,
+      pos,
+      played,
+      pm,
+      rat: ratInfo.rat,
+      isMom: ratInfo.isMom,
+      pillClass: ratInfo.pillClass
+    };
+    if (played) {
+      if (ratInfo.isMom) {
+        defaultSelectedId = p.id;
+        bestFallbackScore = 999;
+      } else {
+        const score = (parseFloat(ratInfo.rat) || 0) + (club && club.isPlayer ? 0.5 : 0);
+        if (score > bestFallbackScore) {
+          bestFallbackScore = score;
+          defaultSelectedId = p.id;
+        }
+      }
+    }
+  };
+  homeStarters.forEach(p => registerStripEntry(p, homeClub, true, false, true, null));
+  awayStarters.forEach(p => registerStripEntry(p, awayClub, false, false, true, null));
+  homeAvg.benchEntries.forEach(be => registerStripEntry(be.p, homeClub, true, true, be.playedSub, be.inMinute));
+  awayAvg.benchEntries.forEach(be => registerStripEntry(be.p, awayClub, false, true, be.playedSub, be.inMinute));
+
+  const stripRenderId = `spms_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  if (!window._summaryPlayerStripRegistry) window._summaryPlayerStripRegistry = {};
+  const regKeys = Object.keys(window._summaryPlayerStripRegistry);
+  if (regKeys.length > 6) delete window._summaryPlayerStripRegistry[regKeys[0]];
+  window._summaryPlayerStripRegistry[stripRenderId] = stripEntriesById;
+
   return `
-    <div class="summary-rating-board-wrap">
+    <div class="summary-rating-board-wrap" data-strip-registry-id="${stripRenderId}">
       <div class="summary-pitch-card">
         ${buildTeamStripHtml(homeClub, true, homeAvg.avgStr, homeAvg.avgClass)}
         <div class="summary-full-pitch" role="region" aria-label="両チーム選手評価点ピッチボード">
@@ -9761,6 +11027,84 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
           ${buildSubsColHtml(awayClub, awayAvg.benchEntries, awayScorers, false)}
         </div>
       </div>
+      <div class="summary-player-match-popover hidden" id="summary-player-match-strip" data-selected-player-id="" role="dialog" aria-label="選択選手の試合個人スタッツ"></div>
+    </div>
+  `;
+}
+
+/**
+ * 試合サマリー「選手採点」タブ用：選択中選手のアイコン直下ポップアップHTMLを構築
+ */
+function buildSummaryPlayerMatchStripInnerHtml(entry) {
+  if (!entry || !entry.p) return '';
+  const { p, club, pos, played, pm, rat, isMom, pillClass } = entry;
+  const avatarHtml = typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(p, club, 'spms-avatar', 32) : '';
+  const embHtml = typeof getClubEmblemSvg === 'function' && club ? getClubEmblemSvg(club, 14, 'spms-emblem') : '';
+  const clubCode = club ? getClubShortCode(club) : '';
+  const numStr = p.squadNumber ? `#${p.squadNumber}` : '';
+  const isGk = pos === 'GK';
+
+  const cell = (label, val, toneCls = '') => `
+    <div class="spms-metric-cell">
+      <span class="spms-metric-label">${label}</span>
+      <span class="spms-metric-val mono ${toneCls}">${val}</span>
+    </div>
+  `;
+
+  let metricsHtml = '';
+  if (!played || !pm) {
+    metricsHtml = `<div class="spms-unused-note mono">この試合の出場はありません</div>`;
+  } else {
+    const passAcc = pm.pa > 0 ? Math.round((pm.pc / pm.pa) * 100) : 0;
+    if (isGk) {
+      metricsHtml = [
+        cell('出場', `${pm.min}'`),
+        cell('セーブ', `${pm.sv}`, pm.sv >= 3 ? 'accent-green' : ''),
+        cell('失点', `${pm.gc}`, pm.gc === 0 ? 'accent-green' : (pm.gc >= 3 ? 'text-danger' : '')),
+        cell('被xG', `${Number(pm.psxg || 0).toFixed(2)}`),
+        cell('パス成功率', pm.pa > 0 ? `${passAcc}%` : '-'),
+        cell('ロングボール', `${pm.lb}`),
+        cell('クリア', `${pm.cl}`)
+      ].join('');
+    } else {
+      metricsHtml = [
+        cell('出場', `${pm.min}'`),
+        cell('G', `${pm.g}`, pm.g > 0 ? 'accent-green' : ''),
+        cell('A', `${pm.a}`),
+        cell('シュート(枠内)', `${pm.sh}(${pm.sot})`),
+        cell('xG', `${Number(pm.xg || 0).toFixed(2)}`),
+        cell('キーパス', `${pm.kp}`),
+        cell('パス成功率', pm.pa > 0 ? `${passAcc}%` : '-'),
+        cell('ドリブル', `${pm.dr}`),
+        cell('タックル', `${pm.tk}`),
+        cell('インターセプト', `${pm.ic}`),
+        cell('クリア', `${pm.cl}`)
+      ].join('');
+    }
+  }
+
+  return `
+    <div class="spms-header">
+      <button type="button" class="spms-identity spms-identity-trigger" data-open-summary-profile="${p.id}" title="${p.name} のプロフィールを表示">
+        <span class="spms-avatar-wrap">${avatarHtml}</span>
+        <div class="spms-name-block">
+          <div class="spms-name-line">
+            ${embHtml}
+            <span class="spms-club mono">${clubCode}</span>
+            ${numStr ? `<span class="spms-num mono">${numStr}</span>` : ''}
+            <span class="spms-name">${p.name}</span>
+            <span class="pos-inline pos-${pos} mono spms-pos">${pos}</span>
+            ${isMom ? '<span class="spms-mom mono">MOM</span>' : ''}
+          </div>
+        </div>
+      </button>
+      <div class="spms-actions">
+        <span class="cd-node-ovr sbn-rating-pill sbts-avg-pill mono ${pillClass}">${rat}</span>
+        <button type="button" class="spms-close-btn mono" data-close-summary-popover aria-label="閉じる">✕</button>
+      </div>
+    </div>
+    <div class="spms-metrics-grid">
+      ${metricsHtml}
     </div>
   `;
 }
@@ -9797,29 +11141,33 @@ function buildMatchSummaryHtml(md) {
       }).join('')
     : '<div class="scorer-item" style="color:var(--text-muted);">-</div>';
 
-  // 枠内シュート数・xG・パス数の取得または算出（必ず スコア <= 枠内シュート <= 総シュート数 を保証）
-  const divProfSum = getMatchDivisionProfile(homeClub);
-  const statSotRatio = (divProfSum && typeof divProfSum.onTargetRatio === 'number') ? divProfSum.onTargetRatio : 0.44;
-  const avgNonGoalShotXg = (typeof MATCH_PATTERN_MODEL !== 'undefined' && MATCH_PATTERN_MODEL && typeof MATCH_PATTERN_MODEL.avgShotXg === 'number')
-    ? MATCH_PATTERN_MODEL.avgShotXg
-    : 0.095;
-  const safeHomeShots = Math.max(homeScore, typeof homeShots === 'number' ? homeShots : homeScore);
-  const safeAwayShots = Math.max(awayScore, typeof awayShots === 'number' ? awayShots : awayScore);
-  const rawHomeOnTarget = typeof md.homeOnTarget === 'number' ? md.homeOnTarget : Math.round(safeHomeShots * statSotRatio);
-  const rawAwayOnTarget = typeof md.awayOnTarget === 'number' ? md.awayOnTarget : Math.round(safeAwayShots * statSotRatio);
-  const homeOnTarget = Math.max(homeScore, Math.min(safeHomeShots, rawHomeOnTarget));
-  const awayOnTarget = Math.max(awayScore, Math.min(safeAwayShots, rawAwayOnTarget));
-  const calcTeamXg = (scorersList, score, shots) => {
-    const goalXgSum = (scorersList || []).reduce((acc, s) => acc + (typeof s.goalXg === 'number' ? s.goalXg : 0.24), 0);
-    const nonGoalShots = Math.max(0, shots - score);
-    return Number(Math.max(goalXgSum, goalXgSum + nonGoalShots * avgNonGoalShotXg).toFixed(2));
-  };
-  const homeXg = typeof md.homeXg === 'number' ? md.homeXg : calcTeamXg(homeScorers, homeScore, safeHomeShots);
-  const awayXg = typeof md.awayXg === 'number' ? md.awayXg : calcTeamXg(awayScorers, awayScore, safeAwayShots);
-  const homePasses = typeof md.homePasses === 'number' ? md.homePasses : Math.round(840 * (homePossession / 100));
-  const awayPasses = typeof md.awayPasses === 'number' ? md.awayPasses : Math.round(840 * (awayPossession / 100));
-  const homePassAccuracy = typeof md.homePassAccuracy === 'number' ? md.homePassAccuracy : 82;
-  const awayPassAccuracy = typeof md.awayPassAccuracy === 'number' ? md.awayPassAccuracy : 78;
+  // 詳細チームスタッツ19項目を一括取得・整合補完
+  const dStats = buildDetailedMatchTeamStats({
+    homeClub,
+    awayClub,
+    homeScore,
+    awayScore,
+    existing: md,
+    simResult: md._simResult || null,
+    homeScorers,
+    awayScorers,
+    yellowCardEvents: md.yellowCardEvents,
+    redCardEvents: md.redCardEvents,
+    compKey: md.compKey,
+    week: md.week
+  });
+  const safeHomePossession = dStats.homePossession;
+  const safeAwayPossession = dStats.awayPossession;
+  const safeHomeShots = dStats.homeShots;
+  const safeAwayShots = dStats.awayShots;
+  const homeOnTarget = dStats.homeOnTarget;
+  const awayOnTarget = dStats.awayOnTarget;
+  const homeXg = dStats.homeXg;
+  const awayXg = dStats.awayXg;
+  const homePasses = dStats.homePasses;
+  const awayPasses = dStats.awayPasses;
+  const homePassAccuracy = dStats.homePassAccuracy;
+  const awayPassAccuracy = dStats.awayPassAccuracy;
 
   const totalShots = Math.max(1, safeHomeShots + safeAwayShots);
   const homeShotsPct = Math.round((safeHomeShots / totalShots) * 100);
@@ -9943,7 +11291,10 @@ function buildMatchSummaryHtml(md) {
     `--${prefix}-kit-glow:${t.tintGlow}`,
     `--${prefix}-kit-accent:${t.accentColor}`,
     `--${prefix}-kit-bar:${t.barColor}`,
-    `--${prefix}-kit-bar-border:${t.barBorder}`
+    `--${prefix}-kit-bar-border:${t.barBorder}`,
+    `--${prefix}-kit-pill-bg:${t.pillBg}`,
+    `--${prefix}-kit-pill-text:${t.pillText}`,
+    `--${prefix}-kit-pill-border:${t.pillBorder}`
   ].join(';');
   const summaryWrapperVars = `${toSideCssVars('home', homeTheme)};${toSideCssVars('away', awayTheme)};`;
 
@@ -10045,35 +11396,114 @@ function buildMatchSummaryHtml(md) {
     </div>
   `;
 
+  const buildDetailStatRowsHtml = () => {
+    const buildPillRow = (label, homeDisp, awayDisp, homeCmp, awayCmp, lowerIsBetter = false) => {
+      let homeCls = '';
+      let awayCls = '';
+      if (homeCmp !== awayCmp) {
+        const homeBetter = lowerIsBetter ? (homeCmp < awayCmp) : (homeCmp > awayCmp);
+        if (homeBetter) {
+          homeCls = ' is-better is-better-home';
+          awayCls = ' is-worse';
+        } else {
+          awayCls = ' is-better is-better-away';
+          homeCls = ' is-worse';
+        }
+      }
+      return `
+        <div class="detail-stat-row">
+          <div class="detail-stat-side is-home">
+            <span class="detail-stat-val mono${homeCls}">${homeDisp}</span>
+          </div>
+          <span class="detail-stat-label">${label}</span>
+          <div class="detail-stat-side is-away">
+            <span class="detail-stat-val mono${awayCls}">${awayDisp}</span>
+          </div>
+        </div>
+      `;
+    };
+
+    const passHomeCmp = homePassAccuracy * 10000 + homePasses;
+    const passAwayCmp = awayPassAccuracy * 10000 + awayPasses;
+
+    const possessionBarHtml = `
+      <div class="detail-stat-possession-row">
+        <div class="stat-compare-labels mono">
+          <span class="stat-val-home" style="color:${homeTheme.accentColor};">${safeHomePossession}%</span>
+          <span class="detail-stat-label">ポゼッション率</span>
+          <span class="stat-val-away" style="color:${awayTheme.accentColor};">${safeAwayPossession}%</span>
+        </div>
+        <div class="stat-compare-bar-track">
+          <div class="stat-bar-home" style="width:${safeHomePossession}%;"></div>
+          <div class="stat-bar-away" style="width:${safeAwayPossession}%;"></div>
+        </div>
+      </div>
+    `;
+
+    const pillRows = [
+      buildPillRow('ゴール期待値', homeXg.toFixed(2), awayXg.toFixed(2), homeXg, awayXg, false),
+      buildPillRow('総シュート数', `${safeHomeShots}`, `${safeAwayShots}`, safeHomeShots, safeAwayShots, false),
+      buildPillRow('枠内シュート数', `${homeOnTarget}`, `${awayOnTarget}`, homeOnTarget, awayOnTarget, false),
+      buildPillRow('決定機', `${dStats.homeBigChances}`, `${dStats.awayBigChances}`, dStats.homeBigChances, dStats.awayBigChances, false),
+      buildPillRow('ポスト（バー）', `${dStats.homeWoodwork}`, `${dStats.awayWoodwork}`, dStats.homeWoodwork, dStats.awayWoodwork, false),
+      buildPillRow('パス数（成功率）', `${homePasses} (${homePassAccuracy}%)`, `${awayPasses} (${awayPassAccuracy}%)`, passHomeCmp, passAwayCmp, false),
+      buildPillRow('スルーパス', `${dStats.homeThroughPasses}`, `${dStats.awayThroughPasses}`, dStats.homeThroughPasses, dStats.awayThroughPasses, false),
+      buildPillRow('クロス', `${dStats.homeCrosses}`, `${dStats.awayCrosses}`, dStats.homeCrosses, dStats.awayCrosses, false),
+      buildPillRow('コーナー', `${dStats.homeCorners}`, `${dStats.awayCorners}`, dStats.homeCorners, dStats.awayCorners, false),
+      buildPillRow('オフサイド', `${dStats.homeOffsides}`, `${dStats.awayOffsides}`, dStats.homeOffsides, dStats.awayOffsides, true),
+      buildPillRow('GKセーブ', `${dStats.homeSaves}`, `${dStats.awaySaves}`, dStats.homeSaves, dStats.awaySaves, false),
+      buildPillRow('タックル成功', `${dStats.homeTackles}`, `${dStats.awayTackles}`, dStats.homeTackles, dStats.awayTackles, false),
+      buildPillRow('インターセプト', `${dStats.homeInterceptions}`, `${dStats.awayInterceptions}`, dStats.homeInterceptions, dStats.awayInterceptions, false),
+      buildPillRow('クリア', `${dStats.homeClearances}`, `${dStats.awayClearances}`, dStats.homeClearances, dStats.awayClearances, false),
+      buildPillRow('シュートブロック', `${dStats.homeBlocks}`, `${dStats.awayBlocks}`, dStats.homeBlocks, dStats.awayBlocks, false),
+      buildPillRow('ファウル', `${dStats.homeFouls}`, `${dStats.awayFouls}`, dStats.homeFouls, dStats.awayFouls, true),
+      buildPillRow('イエローカード', `${dStats.homeYellowCards}`, `${dStats.awayYellowCards}`, dStats.homeYellowCards, dStats.awayYellowCards, true),
+      buildPillRow('レッドカード', `${dStats.homeRedCards}`, `${dStats.awayRedCards}`, dStats.homeRedCards, dStats.awayRedCards, true)
+    ].join('');
+
+    return `${possessionBarHtml}<div class="summary-detail-stats-list">${pillRows}</div>`;
+  };
+
+  const miniScoreBarHtml = `
+    <div class="summary-mini-score-bar">
+      <span class="mini-score-club home mono ${homeClub.isPlayer ? 'accent-green' : ''}" style="color:${homeTheme.accentColor};">${getClubShortCode(homeClub)}</span>
+      <span class="mini-score-nums mono"><strong>${homeScore} - ${awayScore}</strong>${isEt ? ' <small>AET</small>' : ''}${hasPk ? ` <small>PK ${md.pkHome}-${md.pkAway}</small>` : ''}</span>
+      <span class="mini-score-club away mono ${awayClub.isPlayer ? 'accent-green' : ''}" style="color:${awayTheme.accentColor};">${getClubShortCode(awayClub)}</span>
+    </div>
+  `;
+
   return `
     <div class="summary-wrapper" style="${summaryWrapperVars}">
-      <!-- サマリー内タブ切り替えバー（スタッツ ⇄ 選手採点） -->
-      <div class="summary-subnav-bar">
-        <button type="button" class="summary-subnav-btn active" data-subnav="stats">
-          試合結果・チームスタッツ
+      <!-- サマリー内3タブ切り替えバー（試合概要 / 詳細スタッツ / 選手採点） -->
+      <div class="summary-subnav-bar" role="tablist" aria-label="試合サマリーメニュー">
+        <button type="button" class="summary-subnav-btn active" data-subnav="stats" role="tab" aria-selected="true">
+          試合概要
         </button>
-        <button type="button" class="summary-subnav-btn" data-subnav="ratings">
-          全選手評価点
+        <button type="button" class="summary-subnav-btn" data-subnav="details" role="tab" aria-selected="false">
+          詳細スタッツ
+        </button>
+        <button type="button" class="summary-subnav-btn" data-subnav="ratings" role="tab" aria-selected="false">
+          選手採点
         </button>
       </div>
 
-      <!-- タブ1：チームスタッツ ＆ ハイライト ＆ GM収支（元の左右2列黄金レイアウト） -->
+      <!-- タブ1：試合概要（左右2列レイアウト維持） -->
       <div class="summary-tab-pane" id="summary-tab-stats">
         <div class="summary-grid-layout">
-          <!-- 左列：スコアボード ＆ スタッツ比較 -->
+          <!-- 左列：スコアボード ＆ 主要スタッツ比較 -->
           <div class="summary-col-left">
             ${scoreHeroHtml}
             <div class="summary-section-card summary-stats-card">
               <div class="flat-section-label mono">チームスタッツ比較</div>
               <div class="stat-compare-row">
                 <div class="stat-compare-labels mono">
-                  <span class="stat-val-home" style="color:${homeTheme.accentColor};">${homePossession}%</span>
+                  <span class="stat-val-home" style="color:${homeTheme.accentColor};">${safeHomePossession}%</span>
                   <span style="color:var(--text-muted);font-size:9.5px;">ポゼッション率</span>
-                  <span class="stat-val-away" style="color:${awayTheme.accentColor};">${awayPossession}%</span>
+                  <span class="stat-val-away" style="color:${awayTheme.accentColor};">${safeAwayPossession}%</span>
                 </div>
                 <div class="stat-compare-bar-track">
-                  <div class="stat-bar-home" style="width:${homePossession}%;"></div>
-                  <div class="stat-bar-away" style="width:${awayPossession}%;"></div>
+                  <div class="stat-bar-home" style="width:${safeHomePossession}%;"></div>
+                  <div class="stat-bar-away" style="width:${safeAwayPossession}%;"></div>
                 </div>
               </div>
               <div class="stat-compare-row">
@@ -10109,6 +11539,10 @@ function buildMatchSummaryHtml(md) {
                   <div class="stat-bar-away" style="width:${awayPassesPct}%;"></div>
                 </div>
               </div>
+              <button type="button" class="summary-detail-jump-btn" data-jump-subnav="details">
+                <span>詳細スタッツを見る</span>
+                <span class="summary-detail-jump-chevron" aria-hidden="true">›</span>
+              </button>
             </div>
           </div>
 
@@ -10148,13 +11582,17 @@ function buildMatchSummaryHtml(md) {
         </div>
       </div>
 
-      <!-- タブ2：全選手評価点一覧 -->
-      <div class="summary-tab-pane hidden" id="summary-tab-ratings">
-        <div class="summary-mini-score-bar">
-          <span class="mini-score-club home mono ${homeClub.isPlayer ? 'accent-green' : ''}" style="color:${homeTheme.accentColor};">${getClubShortCode(homeClub)}</span>
-          <span class="mini-score-nums mono"><strong>${homeScore} - ${awayScore}</strong>${isEt ? ' <small>AET</small>' : ''}${hasPk ? ` <small>PK ${md.pkHome}-${md.pkAway}</small>` : ''}</span>
-          <span class="mini-score-club away mono ${awayClub.isPlayer ? 'accent-green' : ''}" style="color:${awayTheme.accentColor};">${getClubShortCode(awayClub)}</span>
+      <!-- タブ2：詳細スタッツ（指定19項目フラットリスト） -->
+      <div class="summary-tab-pane hidden" id="summary-tab-details">
+        ${miniScoreBarHtml}
+        <div class="summary-detail-stats-panel">
+          ${buildDetailStatRowsHtml()}
         </div>
+      </div>
+
+      <!-- タブ3：全選手評価点一覧 -->
+      <div class="summary-tab-pane hidden" id="summary-tab-ratings">
+        ${miniScoreBarHtml}
         ${ratingsHtml}
       </div>
     </div>
@@ -10333,17 +11771,36 @@ function transitionToMatchSummary(isQuickResult = false) {
 function bindSummarySubnavEvents(container) {
   if (!container) return;
   const tabBtns = container.querySelectorAll('.summary-subnav-btn');
+  const switchSummaryTab = (target) => {
+    tabBtns.forEach(b => {
+      const isActive = b.dataset.subnav === target;
+      b.classList.toggle('active', isActive);
+      b.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    });
+    const statsView = container.querySelector('#summary-tab-stats');
+    const detailsView = container.querySelector('#summary-tab-details');
+    const ratingsView = container.querySelector('#summary-tab-ratings');
+    if (statsView) statsView.classList.toggle('hidden', target !== 'stats');
+    if (detailsView) {
+      detailsView.classList.toggle('hidden', target !== 'details');
+      if (target === 'details') detailsView.scrollTop = 0;
+    }
+    if (ratingsView) ratingsView.classList.toggle('hidden', target !== 'ratings');
+    if (target === 'ratings' && typeof renderAvatarCanvases === 'function') {
+      renderAvatarCanvases(ratingsView || container);
+    }
+  };
+
   tabBtns.forEach(btn => {
     btn.addEventListener('click', () => {
-      const target = btn.dataset.subnav;
-      tabBtns.forEach(b => b.classList.toggle('active', b === btn));
-      const statsView = container.querySelector('#summary-tab-stats');
-      const ratingsView = container.querySelector('#summary-tab-ratings');
-      if (statsView) statsView.classList.toggle('hidden', target !== 'stats');
-      if (ratingsView) ratingsView.classList.toggle('hidden', target !== 'ratings');
-      if (target === 'ratings' && typeof renderAvatarCanvases === 'function') {
-        renderAvatarCanvases(ratingsView || container);
-      }
+      switchSummaryTab(btn.dataset.subnav);
+    });
+  });
+
+  container.querySelectorAll('[data-jump-subnav]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.jumpSubnav;
+      if (target) switchSummaryTab(target);
     });
   });
 
@@ -10351,14 +11808,105 @@ function bindSummarySubnavEvents(container) {
     renderAvatarCanvases(container);
   }
 
+  const boardWrap = container.querySelector('.summary-rating-board-wrap');
+  const stripEl = container.querySelector('#summary-player-match-strip');
+  const regId = boardWrap ? boardWrap.dataset.stripRegistryId : null;
+  const stripEntriesById = (regId && window._summaryPlayerStripRegistry && window._summaryPlayerStripRegistry[regId]) || null;
+
+  const syncSelectedNodeHighlight = (pid) => {
+    container.querySelectorAll('.summary-board-node[data-player-id], .summary-board-sub-row[data-player-id]').forEach(el => {
+      el.classList.toggle('is-selected', Boolean(pid && el.dataset.playerId === pid));
+    });
+  };
+
+  const closePlayerPopover = () => {
+    if (!stripEl) return;
+    stripEl.classList.add('hidden');
+    stripEl.dataset.selectedPlayerId = '';
+    syncSelectedNodeHighlight(null);
+  };
+
+  const positionPlayerPopover = (anchorEl) => {
+    if (!boardWrap || !stripEl || !anchorEl) return;
+    const wrapRect = boardWrap.getBoundingClientRect();
+    const elRect = anchorEl.getBoundingClientRect();
+    const wrapW = Math.max(240, wrapRect.width);
+    const popW = Math.min(330, Math.max(220, wrapW - 12));
+    stripEl.style.width = `${popW}px`;
+
+    const anchorCenterX = (elRect.left - wrapRect.left) + (elRect.width / 2);
+    const leftPx = clamp(anchorCenterX - (popW / 2), 6, Math.max(6, wrapW - popW - 6));
+    const topPx = (elRect.bottom - wrapRect.top) + 6;
+    const arrowX = clamp(anchorCenterX - leftPx, 18, popW - 18);
+
+    stripEl.style.left = `${Math.round(leftPx)}px`;
+    stripEl.style.top = `${Math.round(topPx)}px`;
+    stripEl.style.setProperty('--spms-arrow-x', `${Math.round(arrowX)}px`);
+
+    // 画面下端からはみ出す場合は控えめに視界内へ寄せる
+    const scrollHost = container.querySelector('#summary-tab-ratings');
+    if (scrollHost) {
+      const hostRect = scrollHost.getBoundingClientRect();
+      const popRect = stripEl.getBoundingClientRect();
+      if (popRect.bottom > hostRect.bottom - 8) {
+        scrollHost.scrollTop += (popRect.bottom - hostRect.bottom) + 16;
+      }
+    }
+  };
+
+  const bindStripActions = () => {
+    if (!stripEl) return;
+    const profBtn = stripEl.querySelector('[data-open-summary-profile]');
+    if (profBtn) {
+      profBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const targetPid = profBtn.dataset.openSummaryProfile;
+        if (targetPid && typeof openPlayerProfileModal === 'function') {
+          openPlayerProfileModal(targetPid);
+        }
+      });
+    }
+    const closeBtn = stripEl.querySelector('[data-close-summary-popover]');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closePlayerPopover();
+      });
+    }
+  };
+
   container.querySelectorAll('.summary-board-node[data-player-id], .summary-board-sub-row[data-player-id]').forEach(el => {
-    el.addEventListener('click', () => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
       const pid = el.dataset.playerId;
-      if (pid && typeof openPlayerProfileModal === 'function') {
+      if (!pid) return;
+      if (stripEl && stripEntriesById && stripEntriesById[pid]) {
+        // 同じ選手を再タップしたら閉じる
+        if (!stripEl.classList.contains('hidden') && stripEl.dataset.selectedPlayerId === pid) {
+          closePlayerPopover();
+          return;
+        }
+        stripEl.dataset.selectedPlayerId = pid;
+        stripEl.innerHTML = buildSummaryPlayerMatchStripInnerHtml(stripEntriesById[pid]);
+        stripEl.classList.remove('hidden');
+        syncSelectedNodeHighlight(pid);
+        bindStripActions();
+        if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(stripEl);
+        positionPlayerPopover(el);
+      } else if (typeof openPlayerProfileModal === 'function') {
         openPlayerProfileModal(pid);
       }
     });
   });
+
+  if (boardWrap && stripEl) {
+    boardWrap.addEventListener('click', (e) => {
+      if (stripEl.classList.contains('hidden')) return;
+      if (e.target.closest('#summary-player-match-strip')) return;
+      if (e.target.closest('.summary-board-node[data-player-id], .summary-board-sub-row[data-player-id]')) return;
+      closePlayerPopover();
+    });
+  }
 }
 
 /**
@@ -11069,6 +12617,23 @@ function playSimPitchMatchOn3d(options = {}) {
       mdSync.homePossession = clamp(simResult.homePossession, 22, 78);
       mdSync.awayPossession = 100 - mdSync.homePossession;
     }
+    const syncedDetail = buildDetailedMatchTeamStats({
+      homeClub: mdSync.homeClub,
+      awayClub: mdSync.awayClub,
+      homeScore: mdSync.homeScore,
+      awayScore: mdSync.awayScore,
+      homePossession: mdSync.homePossession,
+      homeShots: mdSync.homeShots,
+      awayShots: mdSync.awayShots,
+      homeOnTarget: mdSync.homeOnTarget,
+      awayOnTarget: mdSync.awayOnTarget,
+      yellowCardEvents: mdSync.yellowCardEvents,
+      redCardEvents: mdSync.redCardEvents,
+      simResult,
+      compKey: mdSync.compKey,
+      week: mdSync.week
+    });
+    applyDetailedMatchTeamStats(mdSync, syncedDetail);
     if (typeof simResult.homeGoals === 'number' && typeof simResult.awayGoals === 'number') {
       mdSync.score = `${simResult.homeGoals}-${simResult.awayGoals}`;
       mdSync.result = simResult.homeGoals > simResult.awayGoals ? 'W' : (simResult.homeGoals < simResult.awayGoals ? 'L' : 'D');

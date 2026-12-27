@@ -22,14 +22,15 @@ class TestBugfixesAndCompStats(unittest.TestCase):
     def test_1_shots_on_target_never_exceed_total_shots(self):
         """枠内シュート数が総シュート数を超えない共通関数・サマリー防御クランプが存在すること"""
         self.assertIn('function buildQuickMatchShotStats(', self.main_js)
+        self.assertIn('function buildDetailedMatchTeamStats(', self.main_js)
         self.assertIn('Math.max(homeScore, Math.min(homeShots, rawHOnTarget))', self.main_js)
-        self.assertIn('Math.max(homeScore, Math.min(safeHomeShots, rawHomeOnTarget))', self.main_js)
+        self.assertIn('Math.max(homeScore, Math.min(homeShots, Math.round(rawHOn)))', self.main_js)
         # 旧バグ式が残っていないこと
         self.assertNotIn('Math.round((simRes.homeShots || 8) * 0.45)', self.main_js)
 
     def test_2_mom_matches_highest_rated_crowned_player(self):
         """リーグ戦のmatchObjにmomPlayerが保存され、サマリーフォールバックからslice(0, 11)が排除されていること"""
-        self.assertIn('const { homeScorers, awayScorers, momPlayer, momClub, momRating } = processMatchScorersAndRatings(', self.main_js)
+        self.assertIn('const { homeScorers, awayScorers, momPlayer, momClub, momRating, playerMatchStats } = processMatchScorersAndRatings(', self.main_js)
         self.assertIn('const flaggedMom = allPlayed.find(x => x.p && x.p.isMOM);', self.main_js)
         self.assertNotIn('homeClub.players.slice(0, 11).map(p => ({ p, club: homeClub }))', self.main_js)
 
