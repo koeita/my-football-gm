@@ -7375,6 +7375,7 @@ function processSeasonEnd(isSkipped = false) {
 
   const playerAgingLogs = [];
   const playerRetirementLogs = [];
+  const playerRetirementEntries = [];
   const retiredPlayerClubIds = [];
   const retiredPlayerSnapshots = [];
   const preContractIds = new Set((gameState.preContractPlayers || []).map(x => x.id));
@@ -7434,6 +7435,28 @@ function processSeasonEnd(isSkipped = false) {
           playerRetirementLogs.push(
             `現役引退：${p.pos} ${p.name} (${p.age}歳) が現役を引退しました`
           );
+          playerRetirementEntries.push({
+            kind: 'player',
+            id: p.id,
+            name: p.name,
+            fullName: p.fullName || p.name,
+            pos: p.primaryPosition || p.pos || 'CM',
+            roleLabel: p.primaryPosition || p.pos || 'CM',
+            age: p.age,
+            statusLabel: '現役引退',
+            statusTone: 'muted',
+            snap: {
+              id: p.id,
+              name: p.name,
+              fullName: p.fullName || p.name,
+              pos: p.primaryPosition || p.pos || 'CM',
+              age: p.age,
+              nationality: p.nationality || 'England',
+              squadNumber: p.squadNumber || null,
+              avatarData: p.avatarData ? { ...p.avatarData } : null,
+              isYouthGraduate: Boolean(p.isYouthGraduate)
+            }
+          });
         }
         continue;
       }
@@ -7684,7 +7707,7 @@ function processSeasonEnd(isSkipped = false) {
   gameState.youthCandidates = [];
 
   if (typeof ageAndRenewCoachingStaffAtSeasonEnd === 'function') {
-    ageAndRenewCoachingStaffAtSeasonEnd(playerRetirementLogs);
+    ageAndRenewCoachingStaffAtSeasonEnd(playerRetirementLogs, playerRetirementEntries);
   }
 
   if (typeof allocateSeasonBudgets === 'function') {
@@ -7710,6 +7733,7 @@ function processSeasonEnd(isSkipped = false) {
     nextTransferBudget: playerClub.transferBudget || 0,
     nextWageBudgetWeekly: playerClub.wageBudgetWeekly || 0,
     retirementLogs: playerRetirementLogs,
+    retirementEntries: playerRetirementEntries,
     agingLogs: playerAgingLogs,
     awards: seasonAwardsObj
   };
@@ -33651,7 +33675,7 @@ async function extendPlayerManagerContract(options = {}) {
 /**
  * シーズン終了時の監督・コーチ陣の加齢および監督契約満了更新
  */
-function ageAndRenewCoachingStaffAtSeasonEnd(playerRetirementLogs = []) {
+function ageAndRenewCoachingStaffAtSeasonEnd(playerRetirementLogs = [], playerRetirementEntries = []) {
   const agedStaffIds = new Set();
   const managedClubs = typeof getAllManagedLeagueClubs === 'function' ? getAllManagedLeagueClubs() : (gameState.clubs || []);
   if (!Array.isArray(gameState.freeManagers)) gameState.freeManagers = [];
@@ -33771,10 +33795,50 @@ function ageAndRenewCoachingStaffAtSeasonEnd(playerRetirementLogs = []) {
           playerRetirementLogs.push(
             `勇退：${mgr.name}監督（${mgr.age}歳）が高齢のため新シーズン開幕前に勇退予定です（後任監督の招聘をご検討ください）`
           );
+          if (Array.isArray(playerRetirementEntries)) {
+            playerRetirementEntries.push({
+              kind: 'manager',
+              id: mgr.id,
+              name: mgr.name,
+              roleLabel: '監督',
+              age: mgr.age,
+              statusLabel: '勇退予定',
+              statusTone: 'gold',
+              snap: {
+                id: mgr.id,
+                name: mgr.name,
+                fullName: mgr.fullName || mgr.name,
+                age: mgr.age,
+                nationality: mgr.nationality || 'England',
+                isManager: true,
+                avatarData: mgr.avatarData ? { ...mgr.avatarData } : null
+              }
+            });
+          }
         } else if (mgr.contractYears === 0) {
           playerRetirementLogs.push(
             `契約満了：${mgr.name}監督（${mgr.age}歳）の契約が満了しました（契約延長または違約金 ${getCurrencySymbol()}0 で監督交代が可能です）`
           );
+          if (Array.isArray(playerRetirementEntries)) {
+            playerRetirementEntries.push({
+              kind: 'manager',
+              id: mgr.id,
+              name: mgr.name,
+              roleLabel: '監督',
+              age: mgr.age,
+              statusLabel: '契約満了',
+              statusTone: 'warn',
+              snap: {
+                id: mgr.id,
+                name: mgr.name,
+                fullName: mgr.fullName || mgr.name,
+                age: mgr.age,
+                nationality: mgr.nationality || 'England',
+                isManager: true,
+                avatarData: mgr.avatarData ? { ...mgr.avatarData } : null
+              }
+            });
+          }
         }
       } else {
         const mustReplace = mgr.age >= 70;
@@ -33835,15 +33899,56 @@ function ageAndRenewCoachingStaffAtSeasonEnd(playerRetirementLogs = []) {
         co.contractYears = Math.max(0, co.contractYears - 1);
 
         if (club.isPlayer) {
+          const coRole = co.roleLabel || cat;
           if (co.age >= 68) {
             co.contractYears = 0;
             playerRetirementLogs.push(
-              `勇退：${co.name}コーチ（${co.roleLabel || cat}・${co.age}歳）が高齢のため新シーズン開幕前に勇退予定です`
+              `勇退：${co.name}コーチ（${coRole}・${co.age}歳）が高齢のため新シーズン開幕前に勇退予定です`
             );
+            if (Array.isArray(playerRetirementEntries)) {
+              playerRetirementEntries.push({
+                kind: 'coach',
+                id: co.id,
+                name: co.name,
+                roleLabel: `${coRole}コーチ`,
+                age: co.age,
+                statusLabel: '勇退予定',
+                statusTone: 'gold',
+                snap: {
+                  id: co.id,
+                  name: co.name,
+                  fullName: co.fullName || co.name,
+                  age: co.age,
+                  nationality: co.nationality || 'England',
+                  isCoach: true,
+                  avatarData: co.avatarData ? { ...co.avatarData } : null
+                }
+              });
+            }
           } else if (co.contractYears === 0) {
             playerRetirementLogs.push(
-              `契約満了：${co.name}コーチ（${co.roleLabel || cat}・${co.age}歳）の契約が満了しました（新シーズン開幕時に更新・退任・交代を選択できます）`
+              `契約満了：${co.name}コーチ（${coRole}・${co.age}歳）の契約が満了しました（新シーズン開幕時に更新・退任・交代を選択できます）`
             );
+            if (Array.isArray(playerRetirementEntries)) {
+              playerRetirementEntries.push({
+                kind: 'coach',
+                id: co.id,
+                name: co.name,
+                roleLabel: `${coRole}コーチ`,
+                age: co.age,
+                statusLabel: '契約満了',
+                statusTone: 'warn',
+                snap: {
+                  id: co.id,
+                  name: co.name,
+                  fullName: co.fullName || co.name,
+                  age: co.age,
+                  nationality: co.nationality || 'England',
+                  isCoach: true,
+                  avatarData: co.avatarData ? { ...co.avatarData } : null
+                }
+              });
+            }
           }
           return co;
         }
@@ -56178,6 +56283,8 @@ const MOBILE_BOTTOM_SHEET_MODAL_IDS = new Set([
   'single-squad-num-modal-overlay',
   'trophy-room-modal',
   'trophy-detail-modal',
+  'bulk-renewal-modal',
+  'season-summary-hub-modal',
 ]);
 
 function isMobileBottomSheetOverlayActive(overlay) {
@@ -56203,6 +56310,8 @@ const BOTTOM_SHEET_FIXED_DRAG_SELECTOR = [
   '.club-identity-subnav',
   '.club-identity-hero-wrap',
   '.squad-num-modal-header',
+  '.season-hub-tabs',
+  '.bulk-renewal-summary',
 ].join(', ');
 
 let _isProgrammaticBottomSheetClose = false;
@@ -58312,7 +58421,7 @@ function openSeasonSummaryHubModal(ctx = {}) {
   };
 
   if (tagEl) tagEl.textContent = `${formatSeasonSlash(_seasonHubState.season)} シーズン終了`;
-  if (titleEl) titleEl.textContent = `${(_seasonHubState.club && _seasonHubState.club.name) || 'クラブ'} 年間総括ハブ`;
+  if (titleEl) titleEl.textContent = `${(_seasonHubState.club && _seasonHubState.club.name) || 'クラブ'} 年間総括`;
 
   if (!modal.dataset.hubBound) {
     modal.dataset.hubBound = '1';
@@ -58480,38 +58589,193 @@ function openSeasonSummaryHubModal(ctx = {}) {
           }).join('')
         : '';
 
-      const retLogs = Array.isArray(set.retirementLogs) ? set.retirementLogs : [];
-      const retBlock = `<div class="season-hub-section-title">引退・契約満了ログ</div>` +
-        (retLogs.length > 0
-          ? `<div class="summary-retirement-log">${retLogs.map(line => `<div>${line}</div>`).join('')}</div>`
-          : '<div class="text-muted" style="font-size:12.5px; padding:4px 0 8px;">今シーズンの現役引退選手はいません。</div>');
+      const resolveLegacyRetirementEntries = () => {
+        if (Array.isArray(set.retirementEntries) && set.retirementEntries.length > 0) {
+          return set.retirementEntries;
+        }
+        const rawLogs = Array.isArray(set.retirementLogs) ? set.retirementLogs : [];
+        if (rawLogs.length === 0) return [];
+        const hofPlayers = (gameState.clubHallOfFame && gameState.clubHallOfFame.players) ? Object.values(gameState.clubHallOfFame.players) : [];
+        const coachPool = [];
+        if (club && club.coaches) {
+          ['attacking', 'defending'].forEach(cat => {
+            (club.coaches[cat] || []).forEach(co => { if (co) coachPool.push({ co, cat }); });
+          });
+          ['goalkeeping', 'fitness'].forEach(cat => {
+            if (club.coaches[cat]) coachPool.push({ co: club.coaches[cat], cat });
+          });
+        }
+        return rawLogs.map(line => {
+          const text = String(line || '');
+          // 選手引退パターン: 現役引退：CB O. Mason (31歳) が現役を引退しました
+          let m = text.match(/^(現役引退)[：:]\s*([A-Z]{2,3})\s+(.+?)\s*[（(](\d+)歳[）)]/);
+          if (m) {
+            const [, statusLabel, pos, name, ageStr] = m;
+            const age = parseInt(ageStr, 10) || 33;
+            const leg = st.retiredLegends.find(x => x && x.name === name)
+              || hofPlayers.find(x => x && x.name === name);
+            return {
+              kind: 'player',
+              id: leg ? leg.id : null,
+              name,
+              pos,
+              roleLabel: pos,
+              age,
+              statusLabel,
+              statusTone: 'muted',
+              snap: {
+                id: leg ? leg.id : `ret_${name}`,
+                name,
+                fullName: (leg && leg.fullName) || name,
+                pos,
+                age,
+                nationality: (leg && leg.nationality) || 'England',
+                avatarData: (leg && (leg.avatarData || leg.avatarSpec)) ? { ...(leg.avatarData || leg.avatarSpec) } : null
+              }
+            };
+          }
+          // 監督パターン: 勇退/契約満了：〇〇監督（65歳）...
+          m = text.match(/^(勇退|契約満了)[：:]\s*(.+?)監督[（(](\d+)歳[）)]/);
+          if (m) {
+            const [, statusWord, name, ageStr] = m;
+            const age = parseInt(ageStr, 10) || 50;
+            const mgrObj = (club && club.manager && club.manager.name === name) ? club.manager : null;
+            return {
+              kind: 'manager',
+              id: mgrObj ? mgrObj.id : null,
+              name,
+              roleLabel: '監督',
+              age,
+              statusLabel: statusWord === '勇退' ? '勇退予定' : '契約満了',
+              statusTone: statusWord === '勇退' ? 'gold' : 'warn',
+              snap: mgrObj || { id: `ret_mgr_${name}`, name, age, isManager: true }
+            };
+          }
+          // コーチパターン: 勇退/契約満了：〇〇コーチ（オフェンス・60歳）...
+          m = text.match(/^(勇退|契約満了)[：:]\s*(.+?)コーチ[（(]([^・）)]+)[・\s]*(\d+)歳[）)]/);
+          if (m) {
+            const [, statusWord, name, roleRaw, ageStr] = m;
+            const age = parseInt(ageStr, 10) || 50;
+            const found = coachPool.find(x => x.co && x.co.name === name);
+            return {
+              kind: 'coach',
+              id: found ? found.co.id : null,
+              name,
+              roleLabel: `${roleRaw}コーチ`,
+              age,
+              statusLabel: statusWord === '勇退' ? '勇退予定' : '契約満了',
+              statusTone: statusWord === '勇退' ? 'gold' : 'warn',
+              snap: found ? found.co : { id: `ret_co_${name}`, name, age, isCoach: true }
+            };
+          }
+          return { kind: 'text', text };
+        });
+      };
+
+      const renderStaffOrPlayerAvatar = (ent) => {
+        if (!ent || !ent.snap) return '';
+        if (ent.kind === 'manager' && typeof getManagerAvatarHtml === 'function') {
+          return getManagerAvatarHtml(ent.snap, 'avatar-sm', 36);
+        }
+        if (ent.kind === 'coach' && typeof getCoachAvatarHtml === 'function') {
+          return getCoachAvatarHtml(ent.snap, 'avatar-sm', 36);
+        }
+        if (typeof getPlayerAvatarHtml === 'function') {
+          return getPlayerAvatarHtml(ent.snap, club, 'avatar-sm', 36);
+        }
+        return '';
+      };
+
+      const retEntries = resolveLegacyRetirementEntries();
+      const retBlock = `<div class="season-hub-section-title">引退・契約満了</div>` +
+        (retEntries.length > 0
+          ? `<div class="commercial-flat-list">${retEntries.map(ent => {
+              if (ent.kind === 'text') {
+                return `<div class="season-hub-entity-row"><div class="season-hub-entity-meta" style="white-space:normal;">${escapeCommHtml(ent.text)}</div></div>`;
+              }
+              const avHtml = renderStaffOrPlayerAvatar(ent);
+              const toneCls = ent.statusTone === 'gold'
+                ? 'season-hub-status-gold'
+                : (ent.statusTone === 'warn' ? 'season-hub-status-warn' : 'season-hub-status-muted');
+              const posInline = ent.kind === 'player' && ent.pos
+                ? `<span class="pos-inline pos-${escapeCommHtml(ent.pos)} mono" style="flex-shrink:0;">${escapeCommHtml(ent.pos)}</span>`
+                : '';
+              const canOpen = ent.kind === 'player' && ent.id && typeof findPlayerWithContextById === 'function' && findPlayerWithContextById(ent.id);
+              const nameEl = canOpen
+                ? `<button type="button" class="player-name-link clickable-player-name season-hub-entity-name" data-award-profile-id="${escapeCommHtml(ent.id)}">${escapeCommHtml(ent.name)}</button>`
+                : `<span class="season-hub-entity-name">${escapeCommHtml(ent.name)}</span>`;
+              const subText = ent.kind === 'player'
+                ? `${ent.age}歳`
+                : `${escapeCommHtml(ent.roleLabel || '')} · ${ent.age}歳`;
+              return `
+                <div class="season-hub-entity-row">
+                  <div class="season-hub-entity-left">
+                    ${avHtml ? `<div class="season-hub-entity-avatar">${avHtml}</div>` : ''}
+                    <div class="season-hub-entity-info">
+                      <div class="season-hub-entity-name-line">${posInline}${nameEl}</div>
+                      <div class="season-hub-entity-meta mono">${subText}</div>
+                    </div>
+                  </div>
+                  <div class="season-hub-entity-right ${toneCls}">${escapeCommHtml(ent.statusLabel)}</div>
+                </div>
+              `;
+            }).join('')}</div>`
+          : '<div class="text-muted" style="font-size:12.5px; padding:4px 0 8px;">今シーズンの引退・契約満了対象者はいません。</div>');
 
       const agingLogs = Array.isArray(set.agingLogs) ? set.agingLogs : [];
       const agingBlock = `<div class="season-hub-section-title">選手成長・加齢レポート (${agingLogs.length}名)</div>` +
         (agingLogs.length > 0
-          ? agingLogs.map(item => {
+          ? `<div class="commercial-flat-list">${agingLogs.map(item => {
               const safePos = escapeCommHtml(item.pos || 'CM');
               const safeName = escapeCommHtml(item.name || '');
-              const pid = item.id || ((club && club.players || []).find(pl => pl && pl.name === item.name) || {}).id || '';
+              const pObj = (club && Array.isArray(club.players))
+                ? club.players.find(pl => pl && ((item.id && pl.id === item.id) || pl.name === item.name))
+                : null;
+              const pid = item.id || (pObj ? pObj.id : '');
+              const avTarget = pObj || { id: pid || `ag_${item.name}`, name: item.name, pos: item.pos, age: item.age };
+              const avHtml = typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(avTarget, club, 'avatar-sm', 36) : '';
               const canOpenProfile = Boolean(pid && typeof findPlayerWithContextById === 'function' && findPlayerWithContextById(pid));
               const nameHtml = canOpenProfile
-                ? `<button type="button" class="player-name-link clickable-player-name aging-log-name" data-award-profile-id="${escapeCommHtml(pid)}">${safeName}</button>`
-                : `<span class="aging-log-name">${safeName}</span>`;
-              let ovrHtml;
+                ? `<button type="button" class="player-name-link clickable-player-name season-hub-entity-name" data-award-profile-id="${escapeCommHtml(pid)}">${safeName}</button>`
+                : `<span class="season-hub-entity-name">${safeName}</span>`;
+              let rightHtml;
               if (typeof item.ovrDiff === 'number' && typeof item.oldOvr === 'number' && typeof item.newOvr === 'number') {
                 const ovrClass = item.ovrDiff > 0 ? 'diff-up' : (item.ovrDiff < 0 ? 'diff-down' : 'aging-diff-flat');
                 const ovrValClass = typeof getOvrTextClass === 'function' ? getOvrTextClass(item.newOvr) : '';
                 const ovrSign = item.ovrDiff > 0 ? `+${item.ovrDiff}` : `${item.ovrDiff}`;
-                ovrHtml = `<span class="aging-log-ovr mono"><span class="aging-ovr-label">OVR</span> <strong class="${ovrValClass}">${item.newOvr}</strong><span class="${ovrClass}">(${ovrSign})</span></span>`;
+                rightHtml = `
+                  <div class="season-hub-aging-ovr mono">
+                    <span class="season-hub-aging-sub">OVR</span>
+                    <strong class="${ovrValClass}">${item.newOvr}</strong>
+                    <span class="${ovrClass}">(${ovrSign})</span>
+                  </div>
+                  <div class="season-hub-aging-sub mono">${item.oldOvr} → ${item.newOvr}</div>
+                `;
               } else {
                 const legacyClass = item.totalDiff > 0 ? 'diff-up' : (item.totalDiff < 0 ? 'diff-down' : 'aging-diff-flat');
-                ovrHtml = `<span class="aging-log-ovr mono ${legacyClass}">総合 ${escapeCommHtml(item.sign || '0')}</span>`;
+                rightHtml = `<div class="season-hub-aging-ovr mono ${legacyClass}">総合 ${escapeCommHtml(item.sign || '0')}</div>`;
               }
-              return `<div class="aging-log-row"><span class="aging-log-identity"><span class="aging-log-pos pos-inline pos-${safePos} mono">${safePos}</span>${nameHtml}<span class="aging-log-age mono">${item.age}歳</span></span>${ovrHtml}</div>`;
-            }).join('')
+              const growthTag = item.growthLabel ? ` · ${escapeCommHtml(item.growthLabel)}` : '';
+              return `
+                <div class="season-hub-entity-row">
+                  <div class="season-hub-entity-left">
+                    ${avHtml ? `<div class="season-hub-entity-avatar">${avHtml}</div>` : ''}
+                    <div class="season-hub-entity-info">
+                      <div class="season-hub-entity-name-line">
+                        <span class="pos-inline pos-${safePos} mono" style="flex-shrink:0;">${safePos}</span>
+                        ${nameHtml}
+                      </div>
+                      <div class="season-hub-entity-meta mono">${item.age}歳${growthTag}</div>
+                    </div>
+                  </div>
+                  <div class="season-hub-entity-right">${rightHtml}</div>
+                </div>
+              `;
+            }).join('')}</div>`
           : '<div class="text-muted" style="font-size:12.5px; padding:4px 0;">成長・加齢ログはありません。</div>');
 
       bodyEl.innerHTML = legendsBlock + retBlock + agingBlock;
+      if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(bodyEl);
       if (typeof bindAwardProfileClicks === 'function') bindAwardProfileClicks(bodyEl);
       bodyEl.querySelectorAll('[data-hub-retire-num]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -58538,18 +58802,36 @@ function openSeasonSummaryHubModal(ctx = {}) {
            </div>`
         : '';
       const offersHtml = st.jobOffers.length > 0
-        ? `<div class="season-hub-section-title">他クラブからのGM招聘オファー (${st.jobOffers.length}件)</div>` +
-          st.jobOffers.map((of, i) => `
-            <div class="season-hub-row">
-              <div class="season-hub-row-main">
-                <div class="season-hub-row-title">${escapeCommHtml(of.clubName || 'クラブ')}（${escapeCommHtml(of.leagueLabel || of.country || '')}）</div>
-                <div class="season-hub-row-sub mono">目標 ${escapeCommHtml(of.targetLabel || '-')} · 予算 ${formatMoney(of.funds || 0)}</div>
+        ? `<div class="season-hub-section-title">GM招聘オファー (${st.jobOffers.length}件)</div>` +
+          `<div class="commercial-flat-list">` +
+          st.jobOffers.map((of, i) => {
+            const clubObj = (typeof getClubById === 'function' ? getClubById(of.clubId) : null)
+              || (typeof findEuropeanClubDefinitionById === 'function' ? findEuropeanClubDefinitionById(of.clubId) : null)
+              || (typeof CLUB_DEFINITIONS !== 'undefined' && Array.isArray(CLUB_DEFINITIONS) ? CLUB_DEFINITIONS.find(c => c && c.id === of.clubId) : null);
+            const embHtml = (clubObj && typeof getClubEmblemSvg === 'function')
+              ? getClubEmblemSvg(clubObj, 34, 'gm-job-offer-emblem')
+              : '';
+            const divText = of.lastRankLabel || of.divisionLabel || of.leagueLabel || of.countryName || of.country || '';
+            const budgetVal = typeof of.transferBudget === 'number' ? of.transferBudget : (of.funds || 0);
+            const offerCountry = of.country || null;
+            return `
+              <div class="season-hub-entity-row">
+                <div class="season-hub-entity-left">
+                  ${embHtml ? `<div class="season-hub-offer-emblem">${embHtml}</div>` : ''}
+                  <div class="season-hub-entity-info">
+                    <div class="season-hub-entity-name-line">
+                      <span class="season-hub-entity-name">${escapeCommHtml(of.clubName || 'クラブ')}</span>
+                    </div>
+                    <div class="season-hub-entity-meta mono">${escapeCommHtml(divText)} · 予算 ${formatMoney(budgetVal, offerCountry)}</div>
+                  </div>
+                </div>
+                <div class="season-hub-entity-right">
+                  <button type="button" class="btn btn-secondary btn-sm" data-hub-open-offer="${i}">詳細</button>
+                </div>
               </div>
-              <div class="season-hub-row-right">
-                <button type="button" class="btn btn-secondary btn-sm" data-hub-open-offer="${i}">詳細確認</button>
-              </div>
-            </div>
-          `).join('')
+            `;
+          }).join('') +
+          `</div>`
         : '<div class="text-muted" style="padding:14px 0;">現在届いている他クラブからのGM招聘オファーはありません。</div>';
       bodyEl.innerHTML = pledgeHtml + offersHtml;
       bodyEl.querySelectorAll('[data-hub-open-offer]').forEach(btn => {
