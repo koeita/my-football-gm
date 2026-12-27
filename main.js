@@ -32417,7 +32417,12 @@ function initGame() {
       } else if (commercialOverlay && !commercialOverlay.classList.contains('hidden')) {
         if (typeof closeCommercialSetupModal === 'function') closeCommercialSetupModal();
       } else if (lineupPropOverlay && !lineupPropOverlay.classList.contains('hidden')) {
-        if (typeof closeGmLineupProposalModal === 'function') closeGmLineupProposalModal();
+        const pickerDrawer = document.getElementById('gm-prop-picker-drawer');
+        if (pickerDrawer && !pickerDrawer.classList.contains('hidden') && typeof closeGmLineupPicker === 'function') {
+          closeGmLineupPicker();
+        } else if (typeof closeGmLineupProposalModal === 'function') {
+          closeGmLineupProposalModal();
+        }
       } else if (gmJobOverlay && !gmJobOverlay.classList.contains('hidden')) {
         if (typeof closeGmJobOfferModal === 'function') closeGmJobOfferModal();
       } else if (pressConfOverlay && !pressConfOverlay.classList.contains('hidden')) {
@@ -38872,6 +38877,145 @@ function pruneExpiredNewsItems(maxAgeDays = 7) {
 }
 
 /**
+ * 短いニュース記事に実データ（クラブ状況・選手成績・監督方針など）から補足段落を補う
+ */
+function buildEnrichedNewsParagraphs(item) {
+  if (!item) return [];
+  const rawBody = String(item.body || item.lead || '').trim();
+  const baseParas = rawBody ? rawBody.split(/\n{2,}/).map(s => s.trim()).filter(Boolean) : [];
+  // 既に3段落以上の長文記事（試合詳報・特集コラム等）はそのまま維持
+  if (baseParas.length >= 3 && rawBody.length >= 160) {
+    return baseParas;
+  }
+
+  const out = [...baseParas];
+  const existingText = `${item.headline || ''} ${item.lead || ''} ${rawBody}`;
+  const pushUnique = (txt) => {
+    const clean = String(txt || '').trim();
+    if (!clean) return;
+    if (out.includes(clean)) return;
+    out.push(clean);
+  };
+
+  let club = null;
+  if (item.clubId && typeof getAllManagedLeagueClubs === 'function') {
+    club = getAllManagedLeagueClubs().find(c => c && c.id === item.clubId) || null;
+  }
+  if (!club && item.clubId && typeof gameState !== 'undefined' && Array.isArray(gameState.clubs)) {
+    club = gameState.clubs.find(c => c && c.id === item.clubId) || null;
+  }
+  if (!club && typeof getPlayerClub === 'function') {
+    club = getPlayerClub();
+  }
+
+  let player = null;
+  if (item.playerId && typeof findPlayerWithClub === 'function') {
+    const resolved = findPlayerWithClub(item.playerId);
+    if (resolved && resolved.player) {
+      player = resolved.player;
+      if (!item.clubId && resolved.club) club = resolved.club;
+    }
+  }
+  if (!player && item.playerId && club && Array.isArray(club.players)) {
+    player = club.players.find(p => p && p.id === item.playerId) || null;
+  }
+  if (!player && item.playerId && club && Array.isArray(club.youthSquad)) {
+    player = club.youthSquad.find(p => p && p.id === item.playerId) || null;
+  }
+
+  const divKey = (club && typeof getClubDivision === 'function') ? getClubDivision(club) : (typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1');
+  const divCode = typeof getDivisionCode === 'function' ? getDivisionCode(divKey) : 'ENG-D1';
+  const clubName = (club && club.name) ? club.name : 'クラブ';
+  const mgrName = (club && club.manager && club.manager.name) ? `${club.manager.name}監督` : '指揮官';
+  const tacticLabels = {
+    possession: 'ボール保持を軸とした攻撃',
+    gegenpress: '前線からのハイプレス',
+    counter: '縦への鋭いカウンター',
+    wingplay: 'サイドを起点とした崩し',
+    balanced: '攻守のバランスを重視したスタイル'
+  };
+  const tacticLabel = tacticLabels[(club && club.tactic) || 'balanced'] || '組織的なフットボール';
+
+  let rankStr = '';
+  if (club && typeof getLeagueClubsByDivision === 'function') {
+    const tbl = [...getLeagueClubsByDivision(divKey)].sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.gd || 0) - (a.gd || 0) || (b.gf || 0) - (a.gf || 0));
+    const idx = tbl.findIndex(c => c && c.id === club.id);
+    if (idx >= 0) {
+      const gdVal = club.gd || 0;
+      const gdSign = gdVal >= 0 ? `+${gdVal}` : `${gdVal}`;
+      rankStr = `${divCode}で現在${idx + 1}位（勝点${club.pts || 0} / 得失点差${gdSign}）`;
+    }
+  }
+  const targetStr = (club && club.targetLabel) ? `「${club.targetLabel}」` : '';
+  const cat = String(item.category || '');
+
+  if (cat.includes('移籍')) {
+    if (player) {
+      const pName = player.fullName || player.name;
+      const pPos = player.primaryPosition || player.pos || '選手';
+      const traits = Array.isArray(player.traits) && player.traits.length > 0 ? player.traits.slice(0, 2).join('・') : '';
+      const apps = player.appearances || 0;
+      const goals = player.goals || 0;
+      const assists = player.assists || 0;
+      const statPart = apps > 0 ? `今季はここまで${apps}試合で${goals}得点${assists}アシストを記録しており、` : '';
+      const traitPart = traits ? `「${traits}」を武器に、` : '';
+      pushUnique(`${pPos}の${pName}（${player.age || '-'}歳）は${traitPart}${statPart}${clubName}の${tacticLabel}において重要な戦力となる見込みだ。`);
+    } else if (club) {
+      pushUnique(`${clubName}はフロントと現場が連携し、スカッドの競争力維持と財務バランスの両立を図りながら補強方針を進めている。`);
+    }
+    if (rankStr && !existingText.includes('勝点')) {
+      pushUnique(`チームは${rankStr}につけており、${targetStr ? `目標である${targetStr}の達成へ向け、` : ''}今回の決断が後半戦および中長期の成績に与える影響に注目が集まっている。`);
+    } else {
+      pushUnique(`移籍市場関係者からも関心の高い動きとなっており、今後の起用法とチームへの順応ぶりが大きな見どころとなる。`);
+    }
+  } else if (cat.includes('選手') || cat.includes('引退')) {
+    if (player) {
+      const pName = player.fullName || player.name;
+      const apps = player.appearances || 0;
+      const goals = player.goals || 0;
+      const assists = player.assists || 0;
+      const avgRat = (typeof formatPlayerAverageRating === 'function') ? formatPlayerAverageRating(player, 1, '') : '';
+      if (apps > 0) {
+        pushUnique(`${pName}は今季公式戦${apps}試合に出場し${goals}得点${assists}アシスト${avgRat ? `（平均評価${avgRat}）` : ''}をマーク。ピッチ内外でチームを支える存在として評価を高めている。`);
+      } else {
+        pushUnique(`${pName}（${player.age || '-'}歳・${player.pos || ''}）は日々のトレーニングで高い意識を見せており、${mgrName}のもとでの今後の起用と成長に期待がかかる。`);
+      }
+    }
+    if (rankStr && !existingText.includes('勝点')) {
+      pushUnique(`${clubName}は${rankStr}。${targetStr ? `${targetStr}を目指すなかで、` : ''}スカッド全体の状態管理と主力・若手の融合がシーズン終盤の鍵を握る。`);
+    } else {
+      pushUnique(`クラブ関係者は「チーム一丸で最善の準備を続けていく」と語っており、サポーターからも温かい声援が送られている。`);
+    }
+  } else if (cat.includes('カップ')) {
+    if (club && rankStr && !existingText.includes('勝点')) {
+      pushUnique(`リーグ戦では${rankStr}と戦いが続く${clubName}にとって、短期決戦のカップ戦は勢いをもたらすと同時に、選手層の厚さが試される舞台でもある。`);
+    } else {
+      pushUnique(`一発勝負ならではの緊張感と番狂わせが起きやすい大会だけに、立ち上がりの集中力と交代カードの切り方が結果を大きく左右する。`);
+    }
+    pushUnique(`${mgrName}は「大会の重みを全員が理解している。次の戦いへ向け、疲労回復と戦術面の細かな修正を徹底したい」と意気込みを示した。`);
+  } else if (cat.includes('監督') || cat.includes('GM') || cat.includes('人事')) {
+    if (club && rankStr && !existingText.includes('勝点')) {
+      pushUnique(`${clubName}は現在${rankStr}に位置する。${targetStr ? `掲げる${targetStr}の達成を見据え、` : ''}${tacticLabel}を基盤としたチーム作りがどこまで浸透するかが焦点だ。`);
+    } else {
+      pushUnique(`新体制の舵取りに対するサポーターの関心は高く、最初の数試合での戦いぶりと補強・編成への方針表明が大きな注目を集めている。`);
+    }
+    pushUnique(`クラブ首脳陣は中長期的な競争力向上を掲げており、現場とフロントの一体感が今後の成否を分けることになる。`);
+  } else if (cat.includes('記者会見')) {
+    pushUnique(`${mgrName}およびフロントの発言を受け、SNSや現地メディアでは次戦の戦い方と今後のクラブ運営に関する議論が活発化している。`);
+    if (rankStr && !existingText.includes('勝点')) {
+      pushUnique(`${clubName}は${rankStr}。言葉通りの内容をピッチ上で示せるか、次節のパフォーマンスに視線が注がれている。`);
+    }
+  } else {
+    if (club && rankStr && !existingText.includes('勝点')) {
+      pushUnique(`現在の${clubName}は${rankStr}。${targetStr ? `今季目標の${targetStr}を視野に入れつつ、` : ''}一戦ごとに着実に勝点を積み上げたい局面だ。`);
+    }
+    pushUnique(`${mgrName}のもとで推進する${tacticLabel}の完成度と、連戦を乗り切るスカッドのマネジメントが今後の行方を左右しそうだ。`);
+  }
+
+  return out;
+}
+
+/**
  * ニュースフィードに記事を追加する（最大40件・7日間保持）
  */
 function addNewsItem({ category = 'リーグ', headline = '', lead = '', body = '', highlight = false, clubId = null, playerId = null, actionLabel = '' }) {
@@ -38893,6 +39037,11 @@ function addNewsItem({ category = 'リーグ', headline = '', lead = '', body = 
     actionLabel: actionLabel || (body ? '本文を読む' : ''),
     highlight: Boolean(highlight)
   };
+  const enriched = buildEnrichedNewsParagraphs(item);
+  if (enriched.length > 0) {
+    item.body = enriched.join('\n\n');
+    if (!item.actionLabel) item.actionLabel = '本文を読む';
+  }
   gameState.newsFeed.unshift(item);
   if (gameState.newsFeed.length > 40) {
     gameState.newsFeed = gameState.newsFeed.slice(0, 40);
@@ -42009,35 +42158,40 @@ function renderGmLineupPickerList(side) {
     const ovr = getPlayerOverallRating(p);
     const pos = isOut ? (p.assignedPos || p.pos) : p.pos;
     const fit = isOut ? { type: 'main' } : (typeof getPositionFitInfo === 'function' ? getPositionFitInfo(p, slotPos) : { type: 'main' });
-    const fitTxt = isOut ? `先発 ${p.assignedPos || p.pos}` : (fit.type === 'main' ? '本適性' : (fit.type === 'sub' ? 'サブ適性' : '適性外'));
-    const fitTone = fit.type === 'main' ? 'gm-prop-tone-good' : (fit.type === 'sub' ? 'gm-prop-tone-warn' : 'gm-prop-tone-bad');
+    const isSelected = p.id === selectedId;
+    const fitTxt = isSelected
+      ? '選択中'
+      : (isOut ? `先発 ${p.assignedPos || p.pos}` : (fit.type === 'main' ? '本適性' : (fit.type === 'sub' ? 'サブ適性' : '適性外')));
+    const fitTone = isSelected
+      ? 'gm-prop-tone-good'
+      : (fit.type === 'main' ? 'gm-prop-tone-good' : (fit.type === 'sub' ? 'gm-prop-tone-warn' : 'gm-prop-tone-bad'));
     const ratingVal = perf.recentAvg !== null ? perf.recentAvg : perf.seasonAvg;
     const ratingTxt = ratingVal !== null ? ratingVal.toFixed(1) : '-';
     const fat = p.fatigue || 0;
     const fatTone = fat >= 60 ? 'gm-prop-tone-bad' : (fat >= 45 ? 'gm-prop-tone-warn' : '');
-    const selectedClass = p.id === selectedId ? ' is-selected' : '';
+    const selectedClass = isSelected ? ' is-selected' : '';
     const unfitClass = (!isOut && fit.type === 'out') ? ' is-unfit' : '';
-    const slumpMark = perf.isConsecutiveSlump ? '<span class="gm-prop-tone-bad">不振</span>' : '';
+    const slumpMark = perf.isConsecutiveSlump ? '<span class="gm-prop-tone-bad gm-prop-picker-flag">不振</span>' : '';
     const avatarHtml = typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(p, club, 'gm-prop-picker-avatar', 36) : '';
     return `
       <button type="button" class="gm-prop-picker-row${selectedClass}${unfitClass}" data-pick-side="${side}" data-pick-id="${gmPropEsc(p.id)}">
+        <span class="gm-prop-picker-pos pos-inline pos-${gmPropEsc(pos)} mono">${gmPropEsc(pos)}</span>
         ${avatarHtml}
         <div class="gm-prop-picker-info">
           <div class="gm-prop-picker-name-line">
-            <span class="pos-inline pos-${gmPropEsc(pos)}">${gmPropEsc(pos)}</span>
             <span class="gm-prop-picker-name">${gmPropEsc(p.name)}</span>
             ${slumpMark}
           </div>
           <div class="gm-prop-picker-sub mono">
             <span>${p.age || '-'}歳</span>
-            <span>評 <b class="${gmPropRatingClass(ratingVal)}">${ratingTxt}</b></span>
-            <span>調 ${gmPropFormArrowHtml(p, { compact: true })}</span>
-            <span class="${fatTone}">疲 ${fat}</span>
+            <span>評価 <b class="${gmPropRatingClass(ratingVal)}">${ratingTxt}</b></span>
+            <span>調子 ${gmPropFormArrowHtml(p, { compact: true })}</span>
+            <span>疲労 <b class="${fatTone}">${fat}%</b></span>
           </div>
         </div>
         <div class="gm-prop-picker-ovr">
           <span class="gm-prop-picker-ovr-num ${gmPropOvrClass(ovr)} mono">${ovr}</span>
-          <span class="gm-prop-picker-fit ${isOut ? 'gm-prop-tone-mute' : fitTone}">${fitTxt}</span>
+          <span class="gm-prop-picker-fit ${(!isSelected && isOut) ? 'gm-prop-tone-mute' : fitTone}">${fitTxt}</span>
         </div>
       </button>
     `;
@@ -42138,7 +42292,14 @@ function bindGmLineupProposalModalEvents() {
   const closeBtn = document.getElementById('btn-close-gm-prop-modal');
   if (closeBtn) closeBtn.addEventListener('click', closeGmLineupProposalModal);
   modal.addEventListener('click', (e) => {
-    if (e.target === modal) closeGmLineupProposalModal();
+    if (e.target === modal) {
+      const pickerDrawer = document.getElementById('gm-prop-picker-drawer');
+      if (pickerDrawer && !pickerDrawer.classList.contains('hidden')) {
+        closeGmLineupPicker();
+      } else {
+        closeGmLineupProposalModal();
+      }
+    }
   });
 
   const modeTabs = document.getElementById('gm-prop-mode-tabs');
@@ -44475,8 +44636,9 @@ function openNewsDetailSheet(newsId) {
     '選手': 'comm-cat-league'
   };
   const thumb = resolveNewsVisualInfo(n);
-  const rawBodyText = String(n.body || n.lead || '');
-  const paragraphs = rawBodyText.split(/\n{2,}/).map(s => s.trim()).filter(Boolean);
+  const paragraphs = typeof buildEnrichedNewsParagraphs === 'function'
+    ? buildEnrichedNewsParagraphs(n)
+    : String(n.body || n.lead || '').split(/\n{2,}/).map(s => s.trim()).filter(Boolean);
   const leadSummary = n.lead && paragraphs.length > 1 ? n.lead : '';
   const bodyHtml = paragraphs.length > 1
     ? `
@@ -44491,7 +44653,7 @@ function openNewsDetailSheet(newsId) {
     : `
       <div class="comm-sheet-news-hero">
         ${thumb.html}
-        <p class="comm-sheet-body-text">${escapeCommHtml(rawBodyText)}</p>
+        <p class="comm-sheet-body-text">${escapeCommHtml(paragraphs[0] || '')}</p>
       </div>
     `;
 
@@ -44696,8 +44858,9 @@ function initOfficeCommAndSecretaryEvents() {
     let swipeStartY = 0;
     let swipeStartX = 0;
     let swipeStartTime = 0;
-    let swipeDeltaX = 0;
-    let isSwipingSheet = false;
+    let swipeDelta = 0;
+    let swipeAxis = null; // 'x' (右スワイプ) | 'y' (下スワイプ)
+    let startedInHeaderOrTop = false;
 
     sheetPanel.addEventListener('touchstart', (e) => {
       if (!e.touches || e.touches.length !== 1) return;
@@ -44705,8 +44868,11 @@ function initOfficeCommAndSecretaryEvents() {
       swipeStartY = t.clientY;
       swipeStartX = t.clientX;
       swipeStartTime = Date.now();
-      swipeDeltaX = 0;
-      isSwipingSheet = false;
+      swipeDelta = 0;
+      swipeAxis = null;
+      const inHeader = Boolean(e.target && e.target.closest && e.target.closest('.comm-sheet-swipe-header, .comm-sheet-header, .comm-sheet-title'));
+      const atScrollTop = !sheetBody || sheetBody.scrollTop <= 1;
+      startedInHeaderOrTop = inHeader || atScrollTop;
     }, { passive: true });
 
     sheetPanel.addEventListener('touchmove', (e) => {
@@ -44715,31 +44881,42 @@ function initOfficeCommAndSecretaryEvents() {
       const dy = t.clientY - swipeStartY;
       const dx = t.clientX - swipeStartX;
 
-      if (!isSwipingSheet) {
-        if (dx <= 0 || Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy)) return;
-        isSwipingSheet = true;
+      if (!swipeAxis) {
+        if (dx >= 8 && Math.abs(dx) > Math.abs(dy)) {
+          swipeAxis = 'x';
+        } else if (startedInHeaderOrTop && dy >= 8 && Math.abs(dy) > Math.abs(dx)) {
+          swipeAxis = 'y';
+        } else {
+          return;
+        }
       }
 
-      if (isSwipingSheet) {
-        swipeDeltaX = Math.max(0, dx);
+      if (swipeAxis === 'x') {
+        swipeDelta = Math.max(0, dx);
         if (e.cancelable) e.preventDefault();
         sheetPanel.style.transition = 'none';
-        sheetPanel.style.transform = `translateX(${swipeDeltaX}px)`;
+        sheetPanel.style.transform = `translateX(${swipeDelta}px)`;
+      } else if (swipeAxis === 'y') {
+        swipeDelta = Math.max(0, dy);
+        if (e.cancelable) e.preventDefault();
+        sheetPanel.style.transition = 'none';
+        sheetPanel.style.transform = `translateY(${swipeDelta}px)`;
       }
     }, { passive: false });
 
     const finishSwipe = () => {
-      if (!isSwipingSheet) return;
-      isSwipingSheet = false;
+      if (!swipeAxis) return;
+      const delta = swipeDelta;
+      swipeAxis = null;
+      swipeDelta = 0;
       const elapsed = Math.max(1, Date.now() - swipeStartTime);
-      const velocity = swipeDeltaX / elapsed;
-      if (swipeDeltaX >= 52 || (swipeDeltaX >= 22 && velocity > 0.35)) {
+      const velocity = delta / elapsed;
+      if (delta >= 52 || (delta >= 22 && velocity > 0.35)) {
         closeCommDetailSheet();
       } else {
         sheetPanel.style.transition = '';
         sheetPanel.style.transform = '';
       }
-      swipeDeltaX = 0;
     };
     sheetPanel.addEventListener('touchend', finishSwipe, { passive: true });
     sheetPanel.addEventListener('touchcancel', finishSwipe, { passive: true });
@@ -55650,6 +55827,13 @@ function clearBottomSheetInlineState(overlay, card) {
 
 function closeBottomSheetModalOverlay(overlay) {
   if (!overlay || overlay.classList.contains('hidden')) return;
+  if (overlay.id === 'gm-lineup-proposal-modal') {
+    const pickerDrawer = document.getElementById('gm-prop-picker-drawer');
+    if (pickerDrawer && !pickerDrawer.classList.contains('hidden') && typeof closeGmLineupPicker === 'function') {
+      closeGmLineupPicker();
+      return;
+    }
+  }
   _isProgrammaticBottomSheetClose = true;
   try {
     const closeBtn = overlay.querySelector(
@@ -55777,6 +55961,14 @@ function initMobileBottomSheetGestures() {
 
   function animateCloseOverlay(overlay, card, currentDy = 0) {
     if (!overlay || !card) return;
+    if (overlay.id === 'gm-lineup-proposal-modal') {
+      const pickerDrawer = document.getElementById('gm-prop-picker-drawer');
+      if (pickerDrawer && !pickerDrawer.classList.contains('hidden') && typeof closeGmLineupPicker === 'function') {
+        clearBottomSheetInlineState(overlay, card);
+        closeGmLineupPicker();
+        return;
+      }
+    }
     if (overlay._bsCloseTimer) clearTimeout(overlay._bsCloseTimer);
 
     const hasNavStack = typeof __modalNavStack !== 'undefined' && __modalNavStack.length > 0;
