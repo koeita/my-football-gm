@@ -10950,7 +10950,7 @@ function buildSummaryPlayerMatchStripInnerHtml(entry) {
 
   return `
     <div class="spms-header">
-      <div class="spms-identity">
+      <button type="button" class="spms-identity spms-identity-trigger" data-open-summary-profile="${p.id}" title="${p.name} のプロフィールを表示">
         <span class="spms-avatar-wrap">${avatarHtml}</span>
         <div class="spms-name-block">
           <div class="spms-name-line">
@@ -10962,13 +10962,9 @@ function buildSummaryPlayerMatchStripInnerHtml(entry) {
             ${isMom ? '<span class="spms-mom mono">MOM</span>' : ''}
           </div>
         </div>
-      </div>
+      </button>
       <div class="spms-actions">
         <span class="cd-node-ovr sbn-rating-pill sbts-avg-pill mono ${pillClass}">${rat}</span>
-        <button type="button" class="spms-profile-btn" data-open-summary-profile="${p.id}">
-          <span>詳細</span>
-          <span aria-hidden="true">›</span>
-        </button>
         <button type="button" class="spms-close-btn mono" data-close-summary-popover aria-label="閉じる">✕</button>
       </div>
     </div>
