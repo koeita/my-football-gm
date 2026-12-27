@@ -1228,6 +1228,25 @@ function resolveCompetitionShortLabel(compKey, compObj = null) {
   if (['d1', 'd2', 'd3', 'd4'].includes(compKey) && typeof getDivisionCode === 'function') {
     return getDivisionCode(compKey);
   }
+  if (typeof compKey === 'string' && compKey.startsWith('foreign:')) {
+    const parts = compKey.split(':');
+    const cc = String(parts[1] || '').toUpperCase();
+    const sub = String(parts[2] || '').toLowerCase();
+    if (/^d[1-4]$/.test(sub) && cc) {
+      return `${cc}-${sub.toUpperCase()}`;
+    }
+    if (sub === 'lcup') {
+      return 'L-CUP';
+    }
+    if (sub === 'cup' && cc) {
+      if (typeof getCountryLeagueConfig === 'function') {
+        const cfg = getCountryLeagueConfig(cc);
+        if (cfg && cfg.domesticCupCode) return cfg.domesticCupCode;
+      }
+      const cupFallback = { ENG: 'E-CUP', ESP: 'S-CUP', ITA: 'I-CUP', GER: 'G-CUP', FRA: 'F-CUP' };
+      return cupFallback[cc] || `${cc}-CUP`;
+    }
+  }
   if (compKey === 'nationalCup' && typeof getCountryLeagueConfig === 'function') {
     const cfg = getCountryLeagueConfig();
     if (cfg && cfg.domesticCupCode) return cfg.domesticCupCode;

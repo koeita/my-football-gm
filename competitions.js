@@ -2222,11 +2222,14 @@ function _buildForeignLeagueCupObject(cc, d1Clubs, d2Clubs) {
   });
 }
 
-function _advanceForeignCupRound(cupObj, roundKey, playerIndex = null) {
+function _advanceForeignCupRound(cupObj, roundKey, playerIndex = null, compKey = null) {
   if (!cupObj || !cupObj.rounds || !Array.isArray(cupObj.rounds[roundKey])) return;
   const matches = cupObj.rounds[roundKey];
   if (matches.length === 0) return;
 
+  const resolvedCompKey = compKey || (cupObj.country
+    ? `foreign:${cupObj.country}:${cupObj.shortCode === 'L-CUP' ? 'lcup' : 'cup'}`
+    : null);
   let pIndex = playerIndex;
   const winners = [];
   for (const m of matches) {
@@ -2256,8 +2259,8 @@ function _advanceForeignCupRound(cupObj, roundKey, playerIndex = null) {
         m.winnerId = pH > pA ? m.homeId : m.awayId;
       }
       if (!pIndex) pIndex = _buildForeignClubPlayersIndex();
-      _syncForeignClubMatchPlayerStats(m.homeClub, res.homeScore, res.awayScore, isHomeWin, isDraw, pIndex);
-      _syncForeignClubMatchPlayerStats(m.awayClub, res.awayScore, res.homeScore, isAwayWin, isDraw, pIndex);
+      _syncForeignClubMatchPlayerStats(m.homeClub, res.homeScore, res.awayScore, isHomeWin, isDraw, pIndex, resolvedCompKey);
+      _syncForeignClubMatchPlayerStats(m.awayClub, res.awayScore, res.homeScore, isAwayWin, isDraw, pIndex, resolvedCompKey);
     }
     const wClub = m.winnerId === m.homeId ? m.homeClub : m.awayClub;
     if (wClub) winners.push(wClub);
@@ -2291,7 +2294,7 @@ function _advanceForeignCupRound(cupObj, roundKey, playerIndex = null) {
   }
 }
 
-function _advanceForeignCupForDay(cupObj, dayIndex, syncAll = false, playerIndex = null) {
+function _advanceForeignCupForDay(cupObj, dayIndex, syncAll = false, playerIndex = null, compKey = null) {
   if (!cupObj || !cupObj.rounds) return;
   const offsets = cupObj.roundOffsets || FOREIGN_CUP_ROUND_OFFSETS;
   for (const rk of FOREIGN_CUP_ROUND_KEYS) {
@@ -2299,7 +2302,7 @@ function _advanceForeignCupForDay(cupObj, dayIndex, syncAll = false, playerIndex
     if (!syncAll && dayIndex < targetOff) break;
     const list = cupObj.rounds[rk];
     if (Array.isArray(list) && list.length > 0 && list.some(m => m && !m.played)) {
-      _advanceForeignCupRound(cupObj, rk, playerIndex);
+      _advanceForeignCupRound(cupObj, rk, playerIndex, compKey);
     }
   }
 }
@@ -2405,7 +2408,7 @@ function ensureForeignLeaguesInitialized(forceResetStats = false) {
         if (!entry.leagueCup || !entry.leagueCup.rounds) {
           entry.leagueCup = _buildForeignLeagueCupObject(cc, entry.d1.clubs, entry.d2.clubs);
           if (curDayIdx >= 0 && entry.leagueCup) {
-            _advanceForeignCupForDay(entry.leagueCup, curDayIdx, false, _buildForeignClubPlayersIndex());
+            _advanceForeignCupForDay(entry.leagueCup, curDayIdx, false, _buildForeignClubPlayersIndex(), `foreign:${cc}:lcup`);
           }
         } else if (entry.leagueCup.name === 'リーグ・トロフィー' || entry.leagueCup.name === 'リーグトロフィー' || entry.leagueCup.enName === 'LEAGUE TROPHY') {
           entry.leagueCup.name = 'リーグ・カップ';
@@ -2445,10 +2448,10 @@ function advanceForeignLeaguesForDay(dayIndex) {
       }
     }
     if (entry.cup) {
-      _advanceForeignCupForDay(entry.cup, dayIndex, false, sharedPlayerIndex);
+      _advanceForeignCupForDay(entry.cup, dayIndex, false, sharedPlayerIndex, `foreign:${cc}:cup`);
     }
     if (entry.leagueCup) {
-      _advanceForeignCupForDay(entry.leagueCup, dayIndex, false, sharedPlayerIndex);
+      _advanceForeignCupForDay(entry.leagueCup, dayIndex, false, sharedPlayerIndex, `foreign:${cc}:lcup`);
     }
   }
 }
@@ -2476,11 +2479,11 @@ function syncForeignLeaguesToSeasonEnd() {
     }
     if (entry.cup) {
       if (!sharedPlayerIndex) sharedPlayerIndex = _buildForeignClubPlayersIndex();
-      _advanceForeignCupForDay(entry.cup, 999, true, sharedPlayerIndex);
+      _advanceForeignCupForDay(entry.cup, 999, true, sharedPlayerIndex, `foreign:${cc}:cup`);
     }
     if (entry.leagueCup) {
       if (!sharedPlayerIndex) sharedPlayerIndex = _buildForeignClubPlayersIndex();
-      _advanceForeignCupForDay(entry.leagueCup, 999, true, sharedPlayerIndex);
+      _advanceForeignCupForDay(entry.leagueCup, 999, true, sharedPlayerIndex, `foreign:${cc}:lcup`);
     }
     if (entry.d1 && Array.isArray(entry.d1.clubs)) {
       entry.lastSeasonD1Order = _sortForeignClubs(entry.d1.clubs).map(c => c.id);

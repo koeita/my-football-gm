@@ -25773,7 +25773,57 @@ function resolvePlayerSeasonStatsView(player, compFilter = 'all') {
 
   const activeCompRow = compFilter !== 'all' ? compRows.find(r => r.compKey === compFilter) : null;
   const activeFilter = activeCompRow ? activeCompRow.compKey : 'all';
-  const view = activeCompRow ? activeCompRow.view : normalizeView(player || {}, false);
+  let baseView = activeCompRow ? activeCompRow.view : normalizeView(player || {}, false);
+  // 保険：全公式戦表示でseasonExtStatsが欠損している場合、competitionStatsの公式戦合算で拡張スタッツを補完
+  if (!activeCompRow && compRows.length > 0 && baseView.apps > 0 && !(ext && ((ext.minutes || 0) > 0 || (ext.starts || 0) > 0 || (ext.subApps || 0) > 0))) {
+    const sumKey = (k) => compRows.reduce((s, r) => s + (Number(r.view[k]) || 0), 0);
+    const aggStarts = sumKey('starts');
+    const aggSubApps = sumKey('subApps');
+    const aggMins = sumKey('minutes');
+    const aggShots = sumKey('shots');
+    const aggSot = sumKey('shotsOnTarget');
+    const aggXg = Number(sumKey('xg').toFixed(2));
+    const aggXa = Number(sumKey('xa').toFixed(2));
+    const aggPa = sumKey('passesAttempted');
+    const aggPc = sumKey('passesCompleted');
+    const aggSaves = sumKey('saves');
+    const aggGc = sumKey('goalsConceded');
+    const aggGoalsPrev = Number(sumKey('goalsPrevented').toFixed(2));
+    baseView = {
+      ...baseView,
+      starts: aggStarts > 0 ? aggStarts : baseView.starts,
+      subApps: aggSubApps > 0 ? aggSubApps : baseView.subApps,
+      minutes: aggMins > 0 ? aggMins : baseView.minutes,
+      shots: aggShots,
+      shotsOnTarget: aggSot,
+      xg: aggXg,
+      finishingDiff: Number((baseView.goals - aggXg).toFixed(2)),
+      shotConversionPct: aggShots > 0 ? Number(((baseView.goals / aggShots) * 100).toFixed(1)) : null,
+      matchWinningGoals: sumKey('matchWinningGoals'),
+      pkGoals: sumKey('pkGoals'),
+      dribbles: sumKey('dribbles'),
+      keyPasses: sumKey('keyPasses'),
+      xa: aggXa,
+      passesAttempted: aggPa,
+      passesCompleted: aggPc,
+      passAccuracyPct: aggPa > 0 ? Number(((aggPc / aggPa) * 100).toFixed(1)) : null,
+      crosses: sumKey('crosses'),
+      longBallsCompleted: sumKey('longBallsCompleted'),
+      tackles: sumKey('tackles'),
+      interceptions: sumKey('interceptions'),
+      clearances: sumKey('clearances'),
+      blocks: sumKey('blocks'),
+      aerialsWon: sumKey('aerialsWon'),
+      fouls: sumKey('fouls'),
+      saves: aggSaves,
+      goalsConceded: aggGc,
+      savePct: (aggSaves + aggGc) > 0 ? Number(((aggSaves / (aggSaves + aggGc)) * 100).toFixed(1)) : null,
+      concededPerGame: baseView.apps > 0 ? Number((aggGc / baseView.apps).toFixed(2)) : null,
+      goalsPrevented: aggGoalsPrev,
+      pkSaves: sumKey('pkSaves')
+    };
+  }
+  const view = baseView;
 
   return {
     posGroup,
@@ -27506,14 +27556,31 @@ function resolveClubDetailData(clubIdOrName) {
     }
   }
   if (euroDef) {
-    const euroPlayers = (Array.isArray(gameState.euroTransferList) ? gameState.euroTransferList : [])
-      .filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && (p.euroClubId === euroDef.id || p.clubId === euroDef.id));
+    const euroPlayersMap = new Map();
+    const pushEuroPlayer = (p) => {
+      if (!p || !p.id || p.isRetired || (p.loanStatus && p.loanStatus.isLoanOut)) return;
+      if (!euroPlayersMap.has(p.id)) euroPlayersMap.set(p.id, p);
+    };
+    (Array.isArray(gameState.euroTransferList) ? gameState.euroTransferList : []).forEach(p => {
+      if (p && (p.euroClubId === euroDef.id || p.clubId === euroDef.id)) pushEuroPlayer(p);
+    });
+    if (Array.isArray(euroDef.players)) {
+      euroDef.players.forEach(pushEuroPlayer);
+    }
+    if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
+      const compClub = getEuropeanCompetitionClubsWithPlayers().find(c => c && c.id === euroDef.id);
+      if (compClub && Array.isArray(compClub.players)) {
+        compClub.players.forEach(pushEuroPlayer);
+      }
+    }
+    const euroPlayers = Array.from(euroPlayersMap.values());
 
     const countryCode = euroDef.country || 'EUR';
     const countryName = typeof formatForeignClubCountryLabel === 'function'
       ? formatForeignClubCountryLabel(countryCode)
       : countryCode;
-    const leagueLabel = `${countryCode}-D1`;
+    const fDivKey = String(euroDef._foreignDivKey || euroDef.division || 'd1').toUpperCase();
+    const leagueLabel = `${countryCode}-${/^D[1-4]$/.test(fDivKey) ? fDivKey : 'D1'}`;
 
     // 決定論的フォーメーション選択
     const formKeys = ['4-3-3', '4-2-3-1', '4-4-2', '3-5-2'];

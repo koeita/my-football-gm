@@ -565,7 +565,6 @@ function compactPlayerForSave(p, compressHist = false) {
     delete rest.lastDiff;
     delete rest._hofSynced;
     delete rest._clubSeasonStats;
-    delete rest.seasonExtStats;
     delete rest.seasonPlayedClubs;
     delete rest.seasonClubStints;
     delete rest.injuryHistory;
@@ -1132,7 +1131,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
         const cleanBucket = {};
         for (const [pid, st] of Object.entries(bucket)) {
           if (!st || typeof st !== 'object') continue;
-          if ((st.appearances || 0) > 0 || (st.goals || 0) > 0 || (st.assists || 0) > 0 || (st.cleanSheets || 0) > 0 || (st.momCount || 0) > 0) {
+          if ((st.appearances || st.apps || 0) > 0 || (st.goals || 0) > 0 || (st.assists || 0) > 0 || (st.cleanSheets || 0) > 0 || (st.momCount || 0) > 0) {
             cleanBucket[pid] = st;
           }
         }
@@ -2222,6 +2221,61 @@ function loadGameFromStorage(targetSlot = null) {
           }
         });
       }
+    }
+    // 既存セーブ救済：compressHistで消失していた他チーム選手のseasonExtStatsをcompetitionStatsの公式戦合算から自動復元
+    if (gameState.competitionStats && typeof gameState.competitionStats === 'object') {
+      const extSumKeys = [
+        'starts', 'subApps', 'minutes', 'shots', 'shotsOnTarget', 'xg',
+        'matchWinningGoals', 'pkGoals', 'dribbles', 'keyPasses', 'xa',
+        'passesAttempted', 'passesCompleted', 'crosses', 'longBallsCompleted',
+        'tackles', 'interceptions', 'clearances', 'blocks', 'aerialsWon',
+        'fouls', 'saves', 'goalsConceded', 'psxgFaced', 'pkSaves'
+      ];
+      const extByPid = new Map();
+      for (const [ck, bucket] of Object.entries(gameState.competitionStats)) {
+        if (!ck || ck === 'preseasonCup' || !bucket || typeof bucket !== 'object') continue;
+        for (const [pid, rec] of Object.entries(bucket)) {
+          if (!pid || !rec || typeof rec !== 'object') continue;
+          let acc = extByPid.get(pid);
+          if (!acc) {
+            acc = {};
+            for (const k of extSumKeys) acc[k] = 0;
+            extByPid.set(pid, acc);
+          }
+          for (const k of extSumKeys) {
+            const v = Number(rec[k] || 0);
+            if (v > 0) acc[k] += v;
+          }
+        }
+      }
+      const restoreExtIfMissing = (p) => {
+        if (!p || !p.id) return;
+        const cur = p.seasonExtStats;
+        const hasData = cur && typeof cur === 'object' && ((cur.minutes || 0) > 0 || (cur.starts || 0) > 0 || (cur.subApps || 0) > 0);
+        if (hasData) return;
+        const agg = extByPid.get(p.id);
+        if (!agg) return;
+        if ((agg.minutes || 0) <= 0 && (agg.starts || 0) <= 0 && (agg.subApps || 0) <= 0 && (agg.shots || 0) <= 0 && (agg.saves || 0) <= 0) return;
+        agg.xg = Number((agg.xg || 0).toFixed(2));
+        agg.xa = Number((agg.xa || 0).toFixed(2));
+        agg.psxgFaced = Number((agg.psxgFaced || 0).toFixed(2));
+        p.seasonExtStats = { ...agg };
+      };
+      (gameState.clubs || []).forEach(c => {
+        if (!c || c.isPlayer || !Array.isArray(c.players)) return;
+        c.players.forEach(restoreExtIfMissing);
+      });
+      if (gameState.competitions) {
+        ['championship', 'leagueOne', 'leagueTwo'].forEach(dk => {
+          const clubs = gameState.competitions[dk] && gameState.competitions[dk].clubs;
+          if (!Array.isArray(clubs)) return;
+          clubs.forEach(c => {
+            if (!c || c.isPlayer || !Array.isArray(c.players)) return;
+            c.players.forEach(restoreExtIfMissing);
+          });
+        });
+      }
+      (gameState.euroTransferList || []).forEach(restoreExtIfMissing);
     }
     if (!gameState.scoutingIntel || typeof gameState.scoutingIntel !== 'object') gameState.scoutingIntel = {};
     if (!Array.isArray(gameState.activeScoutAssignments)) gameState.activeScoutAssignments = [];
