@@ -766,6 +766,11 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
         self.assertIn('main.js?v=20261227_1200', idx_src)
         self.assertIn('competitions.js?v=20261227_1200', idx_src)
         self.assertIn('match-engine.js?v=20261227_1200', idx_src)
+        css_src = self._read('style.css')
+        # .club-detail-body が flex column の圧縮を起こさないこと（ホーム/アウェイ表の高さ0潰れ防止）
+        self.assertIn('.club-detail-body {\n  display: block;', css_src.replace('\r\n', '\n'))
+        self.assertIn('.cd-venue-table-wrap {\n  display: block;\n  flex-shrink: 0;', css_src.replace('\r\n', '\n'))
+        self.assertIn('.pstat-comp-table-wrap {\n  flex-shrink: 0;', css_src.replace('\r\n', '\n'))
 
         script = r"""
         const fs = require('fs');

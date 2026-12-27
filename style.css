@@ -38083,6 +38083,7 @@ body::-webkit-scrollbar,
 }
 
 .club-detail-body {
+  display: block;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -47635,12 +47636,17 @@ body:not(.main-menu-active) .tab-view {
 }
 
 .pstat-comp-table-wrap {
+  flex-shrink: 0;
   overflow-x: auto;
+  width: 100%;
   margin-top: 4px;
 }
 .pstat-comp-table {
   width: 100%;
   font-size: 12px;
+}
+.pstat-comp-table thead th {
+  position: static;
 }
 .pstat-comp-table th {
   font-size: 10.5px;
@@ -47732,12 +47738,23 @@ body:not(.main-menu-active) .tab-view {
 
 /* クラブ詳細：ホーム/アウェイ・チーム分析・時間帯得失点・得点パターン・リーダーズ */
 .cd-venue-table-wrap {
+  display: block;
+  flex-shrink: 0;
+  width: 100%;
   overflow-x: auto;
   margin-bottom: 10px;
 }
 .cd-venue-table {
+  display: table;
   width: 100%;
   font-size: 12px;
+}
+.cd-venue-table thead th {
+  position: static;
+  background-color: transparent;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  padding: 5px 6px;
 }
 .cd-venue-table th {
   font-size: 10.5px;
@@ -47747,6 +47764,7 @@ body:not(.main-menu-active) .tab-view {
 .cd-venue-table td {
   padding: 7px 6px;
   white-space: nowrap;
+  color: var(--text-main);
 }
 .cd-rank-sub {
   font-size: 11px;
@@ -47756,6 +47774,7 @@ body:not(.main-menu-active) .tab-view {
 }
 
 .cd-period-chart {
+  flex-shrink: 0;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 6px;
@@ -47806,6 +47825,7 @@ body:not(.main-menu-active) .tab-view {
 }
 
 .cd-pattern-box {
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -47849,6 +47869,7 @@ body:not(.main-menu-active) .tab-view {
 }
 
 .cd-leaders-head {
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
