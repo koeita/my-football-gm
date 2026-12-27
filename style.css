@@ -50088,28 +50088,80 @@ body:not(.main-menu-active) #view-roster #pitch-container {
   background-color: transparent !important;
 }
 
-/* 主要パネルは背景の気配が透けつつ文字がクッキリ読める半透明ダークに統一 */
-body:not(.main-menu-active) .panel,
-body:not(.main-menu-active) .roster-subnav-bar,
+/* 主要パネルは背景の気配がしっかり透けつつ文字がクッキリ読める半透明ダークに統一（全5タブ共通・モーダル外のみ） */
 body:not(.main-menu-active) #view-office .secretary-briefing-bar,
 body:not(.main-menu-active) #view-office .office-matchday-section,
 body:not(.main-menu-active) #view-office .weekly-schedule-bar,
 body:not(.main-menu-active) #view-office .gm-tasks-panel,
 body:not(.main-menu-active) #view-office .office-comm-panel,
-body:not(.main-menu-active) #view-office .matchday-card-preview,
-body:not(.main-menu-active) .facilities-panel,
-body:not(.main-menu-active) .prestige-section-panel,
-body:not(.main-menu-active) .standings-panel,
-body:not(.main-menu-active) .market-panel,
-body:not(.main-menu-active) #view-roster .tb-pitch-wrap {
-  background: rgba(16, 20, 24, 0.66) !important;
-  background-color: rgba(16, 20, 24, 0.66) !important;
+body:not(.main-menu-active) #view-office .office-deadline-section,
+body:not(.main-menu-active) #view-office .office-overview-panel,
+body:not(.main-menu-active) #view-team .panel,
+body:not(.main-menu-active) #view-team .roster-subnav-bar,
+body:not(.main-menu-active) #view-roster .panel,
+body:not(.main-menu-active) #view-roster .roster-subnav-bar,
+body:not(.main-menu-active) #view-roster .tb-pitch-wrap,
+body:not(.main-menu-active) #view-roster .pitch-sub-box,
+body:not(.main-menu-active) #view-roster .pitch-reserves-box,
+body:not(.main-menu-active) #view-facilities .panel,
+body:not(.main-menu-active) #view-facilities .roster-subnav-bar,
+body:not(.main-menu-active) #view-facilities .facilities-panel,
+body:not(.main-menu-active) #view-facilities .prestige-section-panel,
+body:not(.main-menu-active) #view-market .panel,
+body:not(.main-menu-active) #view-market .roster-subnav-bar,
+body:not(.main-menu-active) #view-market .market-panel {
+  background: rgba(14, 18, 22, 0.56) !important;
+  background-color: rgba(14, 18, 22, 0.56) !important;
 }
 
-/* タブ下部のテーブルや一覧行は親パネルの透過を二重に濃くしないよう調整 */
-body:not(.main-menu-active) .standings-table,
-body:not(.main-menu-active) .standings-table tbody,
-body:not(.main-menu-active) .standings-table tr:not(.row-player-club),
-body:not(.main-menu-active) .data-table tbody tr:not(.row-player-club) {
+/* パネル内側のサブカード・ツールバー・日カード等は二重に濃くならない薄めの半透明に統一 */
+body:not(.main-menu-active) #view-office .matchday-card-preview,
+body:not(.main-menu-active) #view-office .day-card,
+body:not(.main-menu-active) #view-office .day-card.has-market-window,
+body:not(.main-menu-active) #view-roster .tactical-manager-banner,
+body:not(.main-menu-active) #view-roster .club-detail-pitch-footer.tb-pitch-footer,
+body:not(.main-menu-active) #view-roster .ui-inline-subtabs,
+body:not(.main-menu-active) #view-facilities .finance-inner-tabs,
+body:not(.main-menu-active) #view-facilities .finance-hero-col,
+body:not(.main-menu-active) #view-facilities .ui-stat-plate,
+body:not(.main-menu-active) #view-facilities .facility-card,
+body:not(.main-menu-active) #view-facilities .prestige-visual-card,
+body:not(.main-menu-active) #view-market .market-filter-bar,
+body:not(.main-menu-active) #view-market .offers-toggle-group,
+body:not(.main-menu-active) #view-market .ui-inline-subtabs {
+  background: rgba(18, 22, 27, 0.42) !important;
+  background-color: rgba(18, 22, 27, 0.42) !important;
+}
+
+/* 5タブ内テーブルのセル背景を透過（横スクロール固定列は可読性のため半透明ダーク） */
+body:not(.main-menu-active) :is(#view-office, #view-team, #view-roster, #view-facilities, #view-market) table,
+body:not(.main-menu-active) :is(#view-office, #view-team, #view-roster, #view-facilities, #view-market) thead,
+body:not(.main-menu-active) :is(#view-office, #view-team, #view-roster, #view-facilities, #view-market) tbody,
+body:not(.main-menu-active) :is(#view-office, #view-team, #view-roster, #view-facilities, #view-market) tr:not(.row-player-club) th,
+body:not(.main-menu-active) :is(#view-office, #view-team, #view-roster, #view-facilities, #view-market) tr:not(.row-player-club) td {
+  background: transparent !important;
   background-color: transparent !important;
+}
+
+body:not(.main-menu-active) :is(#view-office, #view-team, #view-roster, #view-facilities, #view-market) thead th {
+  background: rgba(14, 18, 22, 0.48) !important;
+  background-color: rgba(14, 18, 22, 0.48) !important;
+}
+
+body:not(.main-menu-active) :is(#view-office, #view-team, #view-roster, #view-facilities, #view-market) tr.row-player-club th,
+body:not(.main-menu-active) :is(#view-office, #view-team, #view-roster, #view-facilities, #view-market) tr.row-player-club td {
+  background: rgba(46, 204, 113, 0.16) !important;
+  background-color: rgba(46, 204, 113, 0.16) !important;
+}
+
+/* 施設・長期投資イラスト枠の角丸背面の透け感を整える */
+body:not(.main-menu-active) #view-facilities .facility-illus-wrap {
+  background: rgba(16, 20, 24, 0.48) !important;
+  background-color: rgba(16, 20, 24, 0.48) !important;
+}
+
+/* タブバーのボトムナビも5タブ背景と統一 */
+body:not(.main-menu-active) .tab-nav {
+  background: rgba(16, 20, 24, 0.62) !important;
+  background-color: rgba(16, 20, 24, 0.62) !important;
 }
