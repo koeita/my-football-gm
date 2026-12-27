@@ -3960,6 +3960,9 @@ function finishSkipRun() {
     openBoardCrisisModal();
     return;
   }
+  if (gameState.pendingManagerCrisis && !gameState.isGameOver && typeof checkAndShowManagerTrustCrisis === 'function') {
+    if (checkAndShowManagerTrustCrisis()) return;
+  }
   const hasElapsed = finishedState && finishedState.snapshot && (gameState.currentDayIndex || 0) > finishedState.snapshot.startIdx;
   if (!gameState.isSeasonOver && !gameState.isGameOver && hasElapsed) {
     openSkipReportModal(buildSkipReport(finishedState));
@@ -3979,7 +3982,7 @@ function stepSkipRun() {
 
   try {
     for (let i = 0; i < daysPerTick; i++) {
-      if (skipRunState.cancelled || gameState.isSeasonOver || gameState.isGameOver || gameState.pendingBoardCrisis) {
+      if (skipRunState.cancelled || gameState.isSeasonOver || gameState.isGameOver || gameState.pendingBoardCrisis || gameState.pendingManagerCrisis) {
         finishSkipRun();
         return;
       }
@@ -3996,7 +3999,7 @@ function stepSkipRun() {
       advanceOneSkipDay(skipRunState);
       skipRunState.steps++;
 
-      if (gameState.isSeasonOver || gameState.isGameOver) {
+      if (gameState.isSeasonOver || gameState.isGameOver || gameState.pendingBoardCrisis || gameState.pendingManagerCrisis) {
         finishSkipRun();
         return;
       }
@@ -4094,10 +4097,10 @@ function runFastForwardLoop(shouldContinue) {
 
   try {
     let safetyGuard = 0;
-    while (!gameState.isSeasonOver && !gameState.isGameOver && !gameState.pendingBoardCrisis && safetyGuard < 500 && shouldContinue()) {
+    while (!gameState.isSeasonOver && !gameState.isGameOver && !gameState.pendingBoardCrisis && !gameState.pendingManagerCrisis && safetyGuard < 500 && shouldContinue()) {
       safetyGuard++;
       advanceOneSkipDay(null);
-      if (gameState.isSeasonOver || gameState.isGameOver || gameState.pendingBoardCrisis) break;
+      if (gameState.isSeasonOver || gameState.isGameOver || gameState.pendingBoardCrisis || gameState.pendingManagerCrisis) break;
     }
   } finally {
     isFastForwardingSeason = false;
@@ -4112,6 +4115,8 @@ function runFastForwardLoop(shouldContinue) {
   renderAll();
   if (gameState.pendingBoardCrisis && !gameState.isGameOver && typeof openBoardCrisisModal === 'function') {
     openBoardCrisisModal();
+  } else if (gameState.pendingManagerCrisis && !gameState.isGameOver && typeof checkAndShowManagerTrustCrisis === 'function') {
+    checkAndShowManagerTrustCrisis();
   }
 }
 
@@ -4267,7 +4272,10 @@ function closeSkipToDateModal() {
  * 試合後のランダムGMイベントおよび欧州メガクラブ強奪オファー判定
  */
 function checkPostMatchEvents() {
-  if (typeof checkAndShowManagerTrustCrisis === 'function' && checkAndShowManagerTrustCrisis()) {
+  if (isFastForwardingSeason) {
+    // スキップ中は信頼度危機フラグが立っていれば stepSkipRun / finishSkipRun 側で停止して表示する
+    if (gameState.pendingManagerCrisis) return;
+  } else if (typeof checkAndShowManagerTrustCrisis === 'function' && checkAndShowManagerTrustCrisis()) {
     return;
   }
   // 第19節（前半戦終了・冬の移籍ウインドウ）は欧州メガクラブからの強奪オファーがGMタスク（CRITICAL）に届く
@@ -4284,9 +4292,9 @@ function checkPostMatchEvents() {
     const roll = Math.random();
     if (roll < 0.65) {
       if (!triggerYouthAwakeningEvent()) {
-        triggerSupporterPetitionEvent();
+        if (!isFastForwardingSeason) triggerSupporterPetitionEvent();
       }
-    } else {
+    } else if (!isFastForwardingSeason) {
       triggerSupporterPetitionEvent();
     }
   }
@@ -4444,7 +4452,9 @@ function triggerMegaOfferEvent(autoOpenModal = false) {
   };
 
   syncPendingMegaOfferToIncomingOffers();
-  renderAll();
+  if (!isFastForwardingSeason) {
+    renderAll();
+  }
 
   if (autoOpenModal) {
     openMegaOfferModal();
@@ -5174,6 +5184,36 @@ function triggerYouthAwakeningEvent() {
     const afterOvr = getPlayerOverallRating(youth);
     return { beforeOvr, afterOvr, beforePot, afterPot, gainedTrait };
   };
+
+  // スキップ中はモーダル・演出を出さず無料の通常覚醒を自動適用し、ログ・ニュース・受信箱へ記録する
+  if (typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason) {
+    const res = applyYouthAwakening(false);
+    const potText = res.afterPot !== res.beforePot ? ` / POT ${res.beforePot}→${res.afterPot}` : '';
+    const traitText = res.gainedTrait ? ` / 特徴「${res.gainedTrait}」習得` : '';
+    if (typeof addDailyLog === 'function') {
+      addDailyLog(`【ユース覚醒】U-21 ${youth.pos} ${youthDisplayName}（${youth.age}歳）が覚醒し、OVR ${res.beforeOvr}→${res.afterOvr}${potText}${traitText}へと成長しました。`);
+    }
+    if (typeof addNewsItem === 'function') {
+      addNewsItem({
+        category: '選手',
+        clubId: playerClub.id,
+        playerId: youth.id,
+        headline: `${playerClub.name}期待の${youth.name}が才能開花　練習で圧倒的な存在感`,
+        lead: `飛躍的な成長を達成${res.gainedTrait ? `・新特徴「${res.gainedTrait}」を習得` : ''}`,
+        body: `${playerClub.name}のU-21アカデミーに所属する${youth.pos} ${youthDisplayName}（${youth.age}歳）が練習で飛躍的な成長を遂げた。今後のトップチーム定着へ大きな期待が寄せられている。`,
+        highlight: true
+      });
+    }
+    if (typeof addInboxMessage === 'function') {
+      addInboxMessage({
+        senderType: 'secretary',
+        senderName: (typeof getActiveSecretary === 'function' && getActiveSecretary()) ? getActiveSecretary().name : '秘書',
+        title: `ユース覚醒：${youthDisplayName}`,
+        body: `U-21 ${youth.pos} ${youthDisplayName}（${youth.age}歳）が通常育成で覚醒しました（OVR ${res.beforeOvr}→${res.afterOvr}${potText}${traitText}）。`
+      });
+    }
+    return true;
+  }
 
   const handleAwakeningResult = (intensive) => {
     if (intensive) {

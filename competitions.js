@@ -900,9 +900,18 @@ function simQuickMatch(homeClub, awayClub, compCategory = 'league', isKnockout =
   if (isPlayerInvolvedQuick && !isFastFwd && typeof SimPitchEngine !== 'undefined' && SimPitchEngine && typeof SimPitchEngine.simulateMatch === 'function') {
     const hTacQuick = typeof normalizeTacticKey === 'function' ? normalizeTacticKey(homeClub && homeClub.tactic) : ((homeClub && homeClub.tactic) || 'possession');
     const aTacQuick = typeof normalizeTacticKey === 'function' ? normalizeTacticKey(awayClub && awayClub.tactic) : ((awayClub && awayClub.tactic) || 'possession');
+    const ovrPair = typeof computeCalibratedSimPitchOvrPair === 'function'
+      ? computeCalibratedSimPitchOvrPair(homeExp, awayExp)
+      : (() => {
+          const hd = Math.max(-6.5, Math.min(6.5, Math.log(Math.max(0.15, homeExp) / Math.max(0.15, awayExp)) * 2.9));
+          return {
+            homeOvr: Math.max(65, Math.min(85, Math.round((75 + hd) * 100) / 100)),
+            awayOvr: Math.max(65, Math.min(85, Math.round((75 - hd) * 100) / 100))
+          };
+        })();
     const pitchSim = SimPitchEngine.simulateMatch(
-      { ovr: Math.max(35, Math.round(simHp)), tactic: hTacQuick },
-      { ovr: Math.max(35, Math.round(simAp)), tactic: aTacQuick },
+      { ovr: ovrPair.homeOvr, tactic: hTacQuick },
+      { ovr: ovrPair.awayOvr, tactic: aTacQuick },
       { minutes: 90, seed: (Date.now() ^ Math.floor(Math.random() * 1000000)) >>> 0, recordFrames: !isFastFwd }
     );
     return {

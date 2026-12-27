@@ -3493,6 +3493,19 @@ function getTeamStarterStats(club) {
  * 2チームの「チーム戦術スタイル」×「フォーメーション実効OVR・適性値」から
  * ポゼッション率・シュート数・得失点を算出する数理モデル
  */
+function computeCalibratedSimPitchOvrPair(homeLambda, awayLambda) {
+  const safeH = Math.max(0.15, Number(homeLambda) || 1.35);
+  const safeA = Math.max(0.15, Number(awayLambda) || 1.25);
+  const logRatio = Math.log(safeH / safeA);
+  // SimPitchEngine 実測: ln(avgHG/avgAG) ≈ 0.172 * (simHomeOvr - simAwayOvr)
+  // よって片側オフセットは ln(λH/λA) * 2.9。極端な格差（カップ戦等）のみ ±6.5 でクランプ。
+  const halfDiff = clamp(logRatio * 2.9, -6.5, 6.5);
+  return {
+    homeOvr: clamp(Math.round((75 + halfDiff) * 100) / 100, 65, 85),
+    awayOvr: clamp(Math.round((75 - halfDiff) * 100) / 100, 65, 85)
+  };
+}
+
 function simulateMatch(homeClub, awayClub) {
   const homeStats = getTeamStarterStats(homeClub);
   const awayStats = getTeamStarterStats(awayClub);
@@ -3726,9 +3739,10 @@ function simulateMatch(homeClub, awayClub) {
   const isPlayerInvolvedSim = Boolean((homeClub && homeClub.isPlayer) || (awayClub && awayClub.isPlayer));
   const isFastFwdLeague = typeof isFastForwardingSeason !== 'undefined' && Boolean(isFastForwardingSeason);
   if (isPlayerInvolvedSim && !isFastFwdLeague && typeof SimPitchEngine !== 'undefined' && SimPitchEngine && typeof SimPitchEngine.simulateMatch === 'function') {
+    const { homeOvr: simHomeOvr, awayOvr: simAwayOvr } = computeCalibratedSimPitchOvrPair(homeLambda, awayLambda);
     const pitchSim = SimPitchEngine.simulateMatch(
-      { ovr: Math.round(homeStats.avgEffOvr || 72), tactic: hTactic },
-      { ovr: Math.round(awayStats.avgEffOvr || 72), tactic: aTactic },
+      { ovr: simHomeOvr, tactic: hTactic },
+      { ovr: simAwayOvr, tactic: aTactic },
       { minutes: 90, seed: (Date.now() ^ Math.floor(Math.random() * 1000000)) >>> 0, recordFrames: true }
     );
     const normalizePitchShots = (rawShots, rawOnT, score) => {
@@ -4885,6 +4899,8 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
         advanceOtherDivisionsOnMatchday(curDayForSync ? curDayForSync.dayOfWeek : 6, true);
       }
       processSeasonEnd(true);
+    } else if (typeof checkPostMatchEvents === 'function') {
+      checkPostMatchEvents();
     }
     if (!(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
       renderAll();
@@ -12539,26 +12555,7 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
             speed: 1.25,
             skipSpeed: 12.0,
             highlightMode: true,
-            simResult: (matchData && matchData._simResult) ? matchData._simResult : null,
-            onComplete: (simResult) => {
-              if (simResult && matchLiveState && matchLiveState.matchData) {
-                const md = matchLiveState.matchData;
-                if (!md.isExtraTime) {
-                  if (typeof simResult.homeGoals === 'number') {
-                    md.homeGoals = simResult.homeGoals;
-                    md.homeScore = simResult.homeGoals;
-                  }
-                  if (typeof simResult.awayGoals === 'number') {
-                    md.awayGoals = simResult.awayGoals;
-                    md.awayScore = simResult.awayGoals;
-                  }
-                  if (typeof simResult.homeGoals === 'number' && typeof simResult.awayGoals === 'number') {
-                    md.score = `${simResult.homeGoals}-${simResult.awayGoals}`;
-                    md.result = simResult.homeGoals > simResult.awayGoals ? 'W' : (simResult.homeGoals < simResult.awayGoals ? 'L' : 'D');
-                  }
-                }
-              }
-            }
+            simResult: (matchData && matchData._simResult) ? matchData._simResult : null
           });
         } else {
           startMatchLiveTimer();
@@ -12650,73 +12647,8 @@ function playSimPitchMatchOn3d(options = {}) {
     seed: options.seed != null ? options.seed : (Date.now() % 1000000),
     recordFrames: true
   });
-  if (simResult && typeof matchLiveState !== 'undefined' && matchLiveState && matchLiveState.matchData) {
-    const mdSync = matchLiveState.matchData;
-    if (!mdSync.isExtraTime) {
-      if (typeof simResult.homeGoals === 'number') {
-        mdSync.homeGoals = simResult.homeGoals;
-        mdSync.homeScore = simResult.homeGoals;
-      }
-      if (typeof simResult.awayGoals === 'number') {
-        mdSync.awayGoals = simResult.awayGoals;
-        mdSync.awayScore = simResult.awayGoals;
-      }
-    }
-    if (typeof simResult.homeShots === 'number') mdSync.homeShots = Math.max(mdSync.homeScore || 0, simResult.homeShots);
-    if (typeof simResult.awayShots === 'number') mdSync.awayShots = Math.max(mdSync.awayScore || 0, simResult.awayShots);
-    if (typeof simResult.homeOnTarget === 'number') mdSync.homeOnTarget = Math.max(mdSync.homeScore || 0, Math.min(mdSync.homeShots || 0, simResult.homeOnTarget));
-    if (typeof simResult.awayOnTarget === 'number') mdSync.awayOnTarget = Math.max(mdSync.awayScore || 0, Math.min(mdSync.awayShots || 0, simResult.awayOnTarget));
-    if (typeof simResult.homePossession === 'number') {
-      mdSync.homePossession = clamp(simResult.homePossession, 22, 78);
-      mdSync.awayPossession = 100 - mdSync.homePossession;
-    }
-    const syncedDetail = buildDetailedMatchTeamStats({
-      homeClub: mdSync.homeClub,
-      awayClub: mdSync.awayClub,
-      homeScore: mdSync.homeScore,
-      awayScore: mdSync.awayScore,
-      homePossession: mdSync.homePossession,
-      homeShots: mdSync.homeShots,
-      awayShots: mdSync.awayShots,
-      homeOnTarget: mdSync.homeOnTarget,
-      awayOnTarget: mdSync.awayOnTarget,
-      yellowCardEvents: mdSync.yellowCardEvents,
-      redCardEvents: mdSync.redCardEvents,
-      simResult,
-      compKey: mdSync.compKey,
-      week: mdSync.week
-    });
-    applyDetailedMatchTeamStats(mdSync, syncedDetail);
-    if (typeof simResult.homeGoals === 'number' && typeof simResult.awayGoals === 'number') {
-      mdSync.score = `${simResult.homeGoals}-${simResult.awayGoals}`;
-      mdSync.result = simResult.homeGoals > simResult.awayGoals ? 'W' : (simResult.homeGoals < simResult.awayGoals ? 'L' : 'D');
-    }
-    if (!options.simResult && Array.isArray(simResult.events)) {
-      const rebuildScorersFromSim = (sideKey, tokens, metaList) => {
-        const list = [];
-        for (const ev of simResult.events) {
-          if (!ev || ev.type !== 'goal' || ev.side !== sideKey) continue;
-          const minVal = Math.max(1, Math.min(90, Number(ev.minute) || (Math.floor((Number(ev.t) || 0) / 60) + 1)));
-          let playerObj = null;
-          if (Array.isArray(metaList) && Array.isArray(tokens) && ev.actorId != null) {
-            const idx = metaList.findIndex(m => m && m.id === ev.actorId);
-            if (idx >= 0 && tokens[idx] && tokens[idx].player) playerObj = tokens[idx].player;
-          }
-          if (!playerObj && Array.isArray(tokens) && tokens.length > 0) {
-            playerObj = (tokens[9] && tokens[9].player) || (tokens[8] && tokens[8].player) || tokens[0].player;
-          }
-          if (playerObj) list.push({ scorer: playerObj, assister: null, minute: minVal, goalType: 'openPlay' });
-        }
-        return list;
-      };
-      const syncedH = rebuildScorersFromSim('home', matchLiveState.homeBaseTokens, simResult.homeMeta);
-      const syncedA = rebuildScorersFromSim('away', matchLiveState.awayBaseTokens, simResult.awayMeta);
-      mdSync.homeScorers = syncedH;
-      mdSync.awayScorers = syncedA;
-      matchLiveState.homeScorers = syncedH;
-      matchLiveState.awayScorers = syncedA;
-    }
-  }
+  // 観戦再生は確定済みの matchData（スコア・シュート・枠内・支配率・得点者）を読み取り専用として扱い、
+  // 観戦とクイック結果の間で結果やスタッツが上書きされて食い違うのを防ぐ。
   const appearanceMeta = {
     home: buildAppearanceMeta(matchLiveState && matchLiveState.homeBaseTokens),
     away: buildAppearanceMeta(matchLiveState && matchLiveState.awayBaseTokens)
