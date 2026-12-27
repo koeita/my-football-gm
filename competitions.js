@@ -1961,8 +1961,9 @@ function _syncForeignClubMatchPlayerStats(club, scored, conceded, isWin, isDraw,
       ext.blocks += pos === 'CB' ? Math.round(0.8 * mr) : 0;
       ext.aerialsWon += (pos === 'CB' || pos === 'CF' || pos === 'ST') ? Math.round(2.1 * mr) : Math.round(0.6 * mr);
       ext.fouls += isGk ? 0 : Math.round(0.9 * mr);
+      const gkSaves = isGk ? Math.max(1, Math.round(2.6 + Math.random() * 2.5)) : 0;
       if (isGk) {
-        ext.saves += Math.max(1, Math.round(2.6 + Math.random() * 2.5));
+        ext.saves += gkSaves;
         ext.goalsConceded += safeConceded;
         ext.psxgFaced = Number((ext.psxgFaced + safeConceded * 0.8 + 0.45).toFixed(2));
       }
@@ -2004,7 +2005,7 @@ function _syncForeignClubMatchPlayerStats(club, scored, conceded, isWin, isDraw,
           e.aerialsWon = (e.aerialsWon || 0) + ((pos === 'CB' || pos === 'CF' || pos === 'ST') ? Math.round(2.1 * mr) : Math.round(0.6 * mr));
           e.fouls = (e.fouls || 0) + (isGk ? 0 : Math.round(0.9 * mr));
           if (isGk) {
-            e.saves = (e.saves || 0) + Math.max(1, Math.round(2.6 + Math.random() * 2.5));
+            e.saves = (e.saves || 0) + gkSaves;
             e.goalsConceded = (e.goalsConceded || 0) + safeConceded;
             e.psxgFaced = Number(((e.psxgFaced || 0) + safeConceded * 0.8 + 0.45).toFixed(2));
           }

@@ -26881,7 +26881,9 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 .hof-rank-stats {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -35449,17 +35451,17 @@ button.hof-record-name {
 
 .stats-ranking-table th.col-rank,
 .stats-ranking-table td.col-rank {
-  width: 30px !important;
-  min-width: 30px !important;
-  max-width: 30px !important;
+  width: 28px !important;
+  min-width: 28px !important;
+  max-width: 28px !important;
   text-align: center !important;
 }
 
 .stats-ranking-table th.col-pos,
 .stats-ranking-table td.col-pos {
-  width: 34px !important;
-  min-width: 34px !important;
-  max-width: 34px !important;
+  width: 32px !important;
+  min-width: 32px !important;
+  max-width: 32px !important;
   text-align: center !important;
 }
 
@@ -35483,7 +35485,7 @@ button.hof-record-name {
 
 .stats-ranking-table th.col-team,
 .stats-ranking-table td.col-team {
-  width: 28% !important;
+  width: 24% !important;
   min-width: 0 !important;
   max-width: none !important;
 }
@@ -35504,13 +35506,33 @@ button.hof-record-name {
 
 .stats-ranking-table th.col-num,
 .stats-ranking-table td.col-num {
-  width: 92px !important;
-  min-width: 92px !important;
-  max-width: 92px !important;
+  width: 66px !important;
+  min-width: 66px !important;
+  max-width: 66px !important;
   text-align: right !important;
   padding-left: 2px !important;
   padding-right: 6px !important;
   white-space: nowrap !important;
+}
+
+/* チームスタッツモード（4列）：クラブ名を広げ、試合列をスリム化 */
+.stats-ranking-table.is-team-mode th.col-team,
+.stats-ranking-table.is-team-mode td.col-team {
+  width: auto !important;
+}
+
+.stats-ranking-table.is-team-mode th.col-num:nth-child(3),
+.stats-ranking-table.is-team-mode td.col-num:nth-child(3) {
+  width: 44px !important;
+  min-width: 44px !important;
+  max-width: 44px !important;
+}
+
+.stats-ranking-table.is-team-mode th.col-num:nth-child(4),
+.stats-ranking-table.is-team-mode td.col-num:nth-child(4) {
+  width: 78px !important;
+  min-width: 78px !important;
+  max-width: 78px !important;
 }
 
 .stats-ranking-table th.col-num {
@@ -38730,6 +38752,8 @@ body::-webkit-scrollbar,
   font-weight: 700;
   text-align: right;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 #player-profile-modal .modal-card {
@@ -47483,6 +47507,7 @@ body:not(.main-menu-active) .tab-view {
 
 .pstat-comp-tabs {
   display: flex;
+  flex-shrink: 0;
   gap: 6px;
   overflow-x: auto;
   scrollbar-width: none;
@@ -47693,6 +47718,7 @@ body:not(.main-menu-active) .tab-view {
 
 .stats-domain-tabs {
   display: flex;
+  flex-shrink: 0;
   gap: 6px;
   padding: 6px 12px 4px;
   overflow-x: auto;
@@ -47878,6 +47904,7 @@ body:not(.main-menu-active) .tab-view {
 }
 .cd-leader-tabs {
   display: flex;
+  flex-shrink: 0;
   gap: 6px;
   overflow-x: auto;
   scrollbar-width: none;
@@ -47893,6 +47920,7 @@ body:not(.main-menu-active) .tab-view {
 /* スカッド一覧・クラブ詳細選手一覧 プリセット切替バー */
 .squad-preset-bar {
   display: flex;
+  flex-shrink: 0;
   gap: 6px;
   padding: 6px 12px;
   overflow-x: auto;

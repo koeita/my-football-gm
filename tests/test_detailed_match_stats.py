@@ -763,10 +763,11 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
         self.assertIn('recordMatchTeamStatsForClubs(compType, m.awayClub, m.homeClub, leg2Payload)', comp_src)
         self.assertIn('recordMatchTeamStatsForClubs(compType, m.homeClub, m.awayClub, koPayload)', comp_src)
         self.assertIn('seasonTeamStats: c.seasonTeamStats', comp_src)
-        self.assertIn('main.js?v=20261227_1230', idx_src)
-        self.assertIn('competitions.js?v=20261227_1230', idx_src)
+        self.assertIn('style.css?v=20261227_1240', idx_src)
+        self.assertIn('main.js?v=20261227_1240', idx_src)
+        self.assertIn('competitions.js?v=20261227_1240', idx_src)
         self.assertIn('storage.js?v=20261227_1230', idx_src)
-        self.assertIn('match-engine.js?v=20261227_1200', idx_src)
+        self.assertIn('match-engine.js?v=20261227_1240', idx_src)
         css_src = self._read('style.css')
         # .club-detail-body が flex column の圧縮を起こさないこと（ホーム/アウェイ表の高さ0潰れ防止）
         self.assertIn('.club-detail-body {\n  display: block;', css_src.replace('\r\n', '\n'))
@@ -1079,6 +1080,29 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
         self.assertFalse(out['unusedHasExt'])
         self.assertTrue(out['fwHasExt'])
         self.assertEqual(out['snapCtr']['maxPoints']['val'], 93)
+
+    def test_stats_realism_and_ui_fixes(self):
+        """監査修正: 枠内率・xG・ポゼッション・他国GKセーブ一致・/90符号・テーブルCSSを検証"""
+        me_src = self._read('match-engine.js')
+        main_src = self._read('main.js')
+        comp_src = self._read('competitions.js')
+        css_src = self._read('style.css')
+
+        # 1. 計算式是正の確認
+        self.assertNotIn('0.35 + (homeStats.avgEffOvr / 250)', me_src)
+        self.assertIn('normalizePitchShots', me_src)
+        self.assertIn('clamp(Math.round(homePossWeight + randInt(-2, 2)), 28, 72)', me_src)
+        self.assertIn('seasonExtStats: null', main_src)
+        self.assertIn('const gkSaves = isGk ? Math.max(1, Math.round(2.6 + Math.random() * 2.5)) : 0;', comp_src)
+        self.assertIn('e.saves = (e.saves || 0) + gkSaves;', comp_src)
+        self.assertIn("def.format === 'signed2' ? `${val > 0 ? '+' : ''}${val.toFixed(2)}` : val.toFixed(2)", main_src)
+
+        # 2. UI・CSS是正の確認
+        self.assertIn("rankingTableEl.classList.toggle('is-team-mode', scope === 'team');", main_src)
+        self.assertIn('.stats-ranking-table.is-team-mode', css_src)
+        self.assertIn('flex-shrink: 0;\n  gap: 6px;\n  overflow-x: auto;', css_src.replace('\r\n', '\n'))
+        self.assertIn('シュート / 枠内', main_src)
+        self.assertNotIn('シュート (枠内)</span>', main_src)
 
 
 if __name__ == '__main__':

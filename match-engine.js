@@ -222,7 +222,7 @@ function buildDetailedMatchTeamStats(params = {}) {
 
   // 2. 総シュート数・枠内シュート数
   const divProf = typeof getMatchDivisionProfile === 'function' ? getMatchDivisionProfile(homeClub) : null;
-  const sotRatio = (divProf && typeof divProf.onTargetRatio === 'number') ? divProf.onTargetRatio : 0.44;
+  const sotRatio = (divProf && typeof divProf.onTargetRatio === 'number') ? divProf.onTargetRatio : 0.37;
   const rawHShots = (typeof params.homeShots === 'number' && !Number.isNaN(params.homeShots))
     ? params.homeShots
     : ((typeof existing.homeShots === 'number' && !Number.isNaN(existing.homeShots))
@@ -277,9 +277,9 @@ function buildDetailedMatchTeamStats(params = {}) {
     if (typeof existingVal === 'number' && !Number.isNaN(existingVal)) {
       return Math.max(score, Math.min(Math.max(score, shots), Math.round(existingVal)));
     }
-    const missedBig = Math.max(0, Math.round((xg - score * 0.38) * 1.45) + (rng() < 0.35 ? 1 : 0));
+    const missedBig = Math.max(0, Math.round((xg - score * 0.45) * 1.15) + (rng() < 0.25 ? 1 : 0));
     const maxCap = Math.max(score, Math.min(shots, onTarget + 2));
-    return clamp(score + Math.min(missedBig, 4), score, maxCap);
+    return clamp(score + Math.min(missedBig, 3), score, maxCap);
   };
   const homeBigChances = calcBigChances(homeScore, homeOnTarget, homeXg, homeShots, params.homeBigChances != null ? params.homeBigChances : existing.homeBigChances);
   const awayBigChances = calcBigChances(awayScore, awayOnTarget, awayXg, awayShots, params.awayBigChances != null ? params.awayBigChances : existing.awayBigChances);
@@ -331,9 +331,13 @@ function buildDetailedMatchTeamStats(params = {}) {
   // 7. スルーパス
   const calcThroughPasses = (tac, poss, shots, simVal, existingVal) => {
     if (typeof existingVal === 'number' && !Number.isNaN(existingVal)) return Math.max(0, Math.round(existingVal));
-    if (typeof simVal === 'number' && !Number.isNaN(simVal) && simVal > 0) return clamp(Math.round(simVal * 0.45), 1, 14);
-    const tacAdd = tac === 'counter' ? 2.2 : (tac === 'possession' ? 1.5 : (tac === 'gegenpress' ? 1.2 : 0.4));
-    return clamp(Math.round(shots * 0.24 + (poss - 50) * 0.04 + tacAdd + detInt(-1, 2)), 0, 14);
+    if (typeof simVal === 'number' && !Number.isNaN(simVal) && simVal > 0) {
+      // SimPitchEngineのtick高密度カウンタ（90〜140）を実試合レンジ（1〜9）へ正規化
+      const scaled = simVal > 20 ? (simVal * 0.048) : (simVal * 0.45);
+      return clamp(Math.round(scaled), 1, 10);
+    }
+    const tacAdd = tac === 'counter' ? 1.8 : (tac === 'possession' ? 1.2 : (tac === 'gegenpress' ? 1.0 : 0.3));
+    return clamp(Math.round(shots * 0.20 + (poss - 50) * 0.03 + tacAdd + detInt(-1, 1)), 0, 10);
   };
   const homeThroughPasses = calcThroughPasses(hTac, homePossession, homeShots, simResult && typeof simResult.homeThroughPasses === 'number' ? simResult.homeThroughPasses : (apHome ? apHome.throughPasses : null), params.homeThroughPasses != null ? params.homeThroughPasses : existing.homeThroughPasses);
   const awayThroughPasses = calcThroughPasses(aTac, awayPossession, awayShots, simResult && typeof simResult.awayThroughPasses === 'number' ? simResult.awayThroughPasses : (apAway ? apAway.throughPasses : null), params.awayThroughPasses != null ? params.awayThroughPasses : existing.awayThroughPasses);
@@ -375,23 +379,25 @@ function buildDetailedMatchTeamStats(params = {}) {
   const calcTackles = (tac, oppPoss, simVal, existingVal) => {
     if (typeof existingVal === 'number' && !Number.isNaN(existingVal)) return Math.max(0, Math.round(existingVal));
     const tacAdd = tac === 'gegenpress' ? 3.5 : (tac === 'parkthebus' ? 2.5 : (tac === 'possession' ? -1.5 : 0));
-    const base = 13 + (oppPoss - 50) * 0.16 + tacAdd + detInt(-3, 3);
+    const base = 14 + (oppPoss - 50) * 0.14 + tacAdd + detInt(-3, 3);
     if (typeof simVal === 'number' && !Number.isNaN(simVal) && simVal > 0) {
-      return clamp(Math.round(base * 0.6 + Math.min(30, simVal * 0.55) * 0.4), 6, 30);
+      const normSim = simVal > 45 ? (simVal * 0.068) : (simVal * 0.55);
+      return clamp(Math.round(base * 0.65 + clamp(normSim, 8, 26) * 0.35), 8, 28);
     }
-    return clamp(Math.round(base), 6, 30);
+    return clamp(Math.round(base), 8, 28);
   };
   const homeTackles = calcTackles(hTac, awayPossession, simResult && typeof simResult.homeTackles === 'number' ? simResult.homeTackles : null, params.homeTackles != null ? params.homeTackles : existing.homeTackles);
   const awayTackles = calcTackles(aTac, homePossession, simResult && typeof simResult.awayTackles === 'number' ? simResult.awayTackles : null, params.awayTackles != null ? params.awayTackles : existing.awayTackles);
 
   const calcInterceptions = (tac, oppPoss, oppPasses, simVal, existingVal) => {
     if (typeof existingVal === 'number' && !Number.isNaN(existingVal)) return Math.max(0, Math.round(existingVal));
-    const tacAdd = tac === 'gegenpress' ? 2.2 : (tac === 'parkthebus' ? 1.8 : 0);
-    const base = 8 + (oppPoss - 50) * 0.12 + (oppPasses - 400) * 0.008 + tacAdd + detInt(-2, 3);
+    const tacAdd = tac === 'gegenpress' ? 2.0 : (tac === 'parkthebus' ? 1.6 : 0);
+    const base = 8.5 + (oppPoss - 50) * 0.10 + (oppPasses - 400) * 0.008 + tacAdd + detInt(-2, 3);
     if (typeof simVal === 'number' && !Number.isNaN(simVal) && simVal > 0) {
-      return clamp(Math.round(base * 0.65 + Math.min(24, simVal * 0.45) * 0.35), 4, 22);
+      const normSim = simVal > 40 ? (simVal * 0.055) : (simVal * 0.45);
+      return clamp(Math.round(base * 0.65 + clamp(normSim, 4, 20) * 0.35), 4, 20);
     }
-    return clamp(Math.round(base), 4, 22);
+    return clamp(Math.round(base), 4, 20);
   };
   const homeInterceptions = calcInterceptions(hTac, awayPossession, awayPasses, simResult && typeof simResult.homeInterceptions === 'number' ? simResult.homeInterceptions : null, params.homeInterceptions != null ? params.homeInterceptions : existing.homeInterceptions);
   const awayInterceptions = calcInterceptions(aTac, homePossession, homePasses, simResult && typeof simResult.awayInterceptions === 'number' ? simResult.awayInterceptions : null, params.awayInterceptions != null ? params.awayInterceptions : existing.awayInterceptions);
@@ -399,11 +405,12 @@ function buildDetailedMatchTeamStats(params = {}) {
   const calcClearances = (tac, oppCrosses, oppCorners, oppPoss, simVal, existingVal) => {
     if (typeof existingVal === 'number' && !Number.isNaN(existingVal)) return Math.max(0, Math.round(existingVal));
     const tacMult = tac === 'parkthebus' ? 1.32 : (tac === 'possession' ? 0.78 : 1.0);
-    const base = (8 + oppCrosses * 0.65 + oppCorners * 0.8 + (oppPoss - 50) * 0.16 + detInt(-2, 4)) * tacMult;
+    const base = (8 + oppCrosses * 0.55 + oppCorners * 0.7 + (oppPoss - 50) * 0.14 + detInt(-2, 4)) * tacMult;
     if (typeof simVal === 'number' && !Number.isNaN(simVal) && simVal > 0) {
-      return clamp(Math.round(base * 0.55 + Math.min(36, simVal * 0.9) * 0.45), 4, 42);
+      const normSim = simVal > 45 ? (simVal * 0.12) : (simVal * 0.85);
+      return clamp(Math.round(base * 0.60 + clamp(normSim, 6, 32) * 0.40), 5, 36);
     }
-    return clamp(Math.round(base), 4, 42);
+    return clamp(Math.round(base), 5, 36);
   };
   const homeClearances = calcClearances(hTac, awayCrosses, awayCorners, awayPossession, simResult && typeof simResult.homeClearances === 'number' ? simResult.homeClearances : null, params.homeClearances != null ? params.homeClearances : existing.homeClearances);
   const awayClearances = calcClearances(aTac, homeCrosses, homeCorners, homePossession, simResult && typeof simResult.awayClearances === 'number' ? simResult.awayClearances : null, params.awayClearances != null ? params.awayClearances : existing.awayClearances);
@@ -3495,36 +3502,36 @@ function simulateMatch(homeClub, awayClub) {
   const hForm = homeStats.formationKey;
   const aForm = awayStats.formationKey;
 
-  // 1. ポゼッション率（支配率）の算出
-  let homePossWeight = 50 + (homeStats.avgEffOvr - awayStats.avgEffOvr) * 0.9 + 1.5; // ホーム微優位
+  // 1. ポゼッション率（支配率）の算出（現実的なリーグ平均レンジ: 極端な対戦でも28%〜72%）
+  let homePossWeight = 50 + (homeStats.avgEffOvr - awayStats.avgEffOvr) * 0.55 + 1.0; // ホーム微優位
   if (hTactic === 'possession') {
-    homePossWeight += 8 + Math.max(0, (homeStats.cmDmPassScore - 62) * 0.35);
+    homePossWeight += 5 + Math.max(0, (homeStats.cmDmPassScore - 64) * 0.16);
   } else if (hTactic === 'gegenpress') {
-    homePossWeight += 4;
+    homePossWeight += 3;
   } else if (hTactic === 'wingplay') {
-    homePossWeight += 2;
+    homePossWeight += 1.5;
   } else if (hTactic === 'counter') {
-    homePossWeight -= 8;
+    homePossWeight -= 5;
   } else if (hTactic === 'parkthebus') {
-    homePossWeight -= 15;
+    homePossWeight -= 9;
   }
 
   if (aTactic === 'possession') {
-    homePossWeight -= (8 + Math.max(0, (awayStats.cmDmPassScore - 62) * 0.35));
+    homePossWeight -= (5 + Math.max(0, (awayStats.cmDmPassScore - 64) * 0.16));
   } else if (aTactic === 'gegenpress') {
-    homePossWeight -= 4;
+    homePossWeight -= 3;
   } else if (aTactic === 'wingplay') {
-    homePossWeight -= 2;
+    homePossWeight -= 1.5;
   } else if (aTactic === 'counter') {
-    homePossWeight += 8;
+    homePossWeight += 5;
   } else if (aTactic === 'parkthebus') {
-    homePossWeight += 15;
+    homePossWeight += 9;
   }
 
-  if (hForm === '4-1-2-3' || hForm === '3-5-2' || hForm === '4-3-1-2') homePossWeight += 2;
-  if (aForm === '4-1-2-3' || aForm === '3-5-2' || aForm === '4-3-1-2') homePossWeight -= 2;
+  if (hForm === '4-1-2-3' || hForm === '3-5-2' || hForm === '4-3-1-2') homePossWeight += 1.5;
+  if (aForm === '4-1-2-3' || aForm === '3-5-2' || aForm === '4-3-1-2') homePossWeight -= 1.5;
 
-  const homePossession = clamp(Math.round(homePossWeight + randInt(-2, 2)), 22, 78);
+  const homePossession = clamp(Math.round(homePossWeight + randInt(-2, 2)), 28, 72);
   const awayPossession = 100 - homePossession;
 
   // 2. 実効攻守と戦術・フォーメーション相性による得点期待値（Lambda）の算出
@@ -3694,25 +3701,27 @@ function simulateMatch(homeClub, awayClub) {
   const homeShots = Math.max(homeScore, clamp(baseHomeShots, 1, 28));
   const awayShots = Math.max(awayScore, clamp(baseAwayShots, 1, 26));
 
-  // 4. 枠内シュート数（スコア以上、シュート数以下の妥当な枠内率: 約35%〜55%）
-  const homeOnTarget = Math.max(homeScore, Math.min(homeShots, Math.round(homeShots * (0.35 + (homeStats.avgEffOvr / 250)) + randInt(0, 1))));
-  const awayOnTarget = Math.max(awayScore, Math.min(awayShots, Math.round(awayShots * (0.35 + (awayStats.avgEffOvr / 250)) + randInt(0, 1))));
+  // 4. 枠内シュート数（スコア以上、シュート数以下の妥当な枠内率: 約30%〜46%）
+  const homeSotRatio = clamp(0.28 + (homeStats.avgEffOvr - 60) * 0.0045 + (Math.random() * 0.08 - 0.04), 0.24, 0.50);
+  const awaySotRatio = clamp(0.28 + (awayStats.avgEffOvr - 60) * 0.0045 + (Math.random() * 0.08 - 0.04), 0.24, 0.50);
+  const homeOnTarget = Math.max(homeScore, Math.min(homeShots, Math.round(homeShots * homeSotRatio)));
+  const awayOnTarget = Math.max(awayScore, Math.min(awayShots, Math.round(awayShots * awaySotRatio)));
 
-  // 5. ゴール期待値（xG: Expected Goals）：シュート数、決定機、攻撃側OVR、戦術補正から小数第2位まで算出
-  const rawHomeXg = (homeLambda * 0.65) + (homeOnTarget * 0.12) + (homeShots * 0.04) + (homeScore > 0 ? (homeScore * 0.08) : 0) + (randInt(-5, 5) * 0.01);
-  const rawAwayXg = (awayLambda * 0.65) + (awayOnTarget * 0.12) + (awayShots * 0.04) + (awayScore > 0 ? (awayScore * 0.08) : 0) + (randInt(-5, 5) * 0.01);
-  const homeXg = Math.round(clamp(rawHomeXg, 0.12, 4.80) * 100) / 100;
-  const awayXg = Math.round(clamp(rawAwayXg, 0.10, 4.60) * 100) / 100;
+  // 5. ゴール期待値（xG: Expected Goals）：長期平均が実得点・lambdaと整合する現実レンジへ補正
+  const rawHomeXg = (homeLambda * 0.48) + (homeShots * 0.045) + (homeOnTarget * 0.05) + (randInt(-12, 12) * 0.01);
+  const rawAwayXg = (awayLambda * 0.48) + (awayShots * 0.045) + (awayOnTarget * 0.05) + (randInt(-12, 12) * 0.01);
+  const homeXg = Math.round(clamp(rawHomeXg, 0.08, 4.40) * 100) / 100;
+  const awayXg = Math.round(clamp(rawAwayXg, 0.08, 4.20) * 100) / 100;
 
   // 6. パス総数およびパス成功率：ボール支配率、中盤（CM/DM）の能力から算出
   const baseMatchPasses = 860 + randInt(-30, 30);
   const homePasses = Math.round(baseMatchPasses * (homePossession / 100));
   const awayPasses = Math.max(120, baseMatchPasses - homePasses);
 
-  const homePassAccBase = 76 + (homeStats.cmDmPassScore - 60) * 0.45 + (hTactic === 'possession' ? 4 : 0) - (aTactic === 'gegenpress' ? 3 : 0);
-  const awayPassAccBase = 76 + (awayStats.cmDmPassScore - 60) * 0.45 + (aTactic === 'possession' ? 4 : 0) - (hTactic === 'gegenpress' ? 3 : 0);
-  const homePassAccuracy = clamp(Math.round(homePassAccBase + randInt(-2, 2)), 68, 93);
-  const awayPassAccuracy = clamp(Math.round(awayPassAccBase + randInt(-2, 2)), 68, 93);
+  const homePassAccBase = 74 + (homeStats.cmDmPassScore - 65) * 0.32 + (hTactic === 'possession' ? 3 : 0) - (aTactic === 'gegenpress' ? 2.5 : 0) - (hTactic === 'parkthebus' ? 3 : 0);
+  const awayPassAccBase = 74 + (awayStats.cmDmPassScore - 65) * 0.32 + (aTactic === 'possession' ? 3 : 0) - (hTactic === 'gegenpress' ? 2.5 : 0) - (aTactic === 'parkthebus' ? 3 : 0);
+  const homePassAccuracy = clamp(Math.round(homePassAccBase + randInt(-2, 2)), 66, 91);
+  const awayPassAccuracy = clamp(Math.round(awayPassAccBase + randInt(-2, 2)), 66, 91);
 
   const isPlayerInvolvedSim = Boolean((homeClub && homeClub.isPlayer) || (awayClub && awayClub.isPlayer));
   const isFastFwdLeague = typeof isFastForwardingSeason !== 'undefined' && Boolean(isFastForwardingSeason);
@@ -3722,16 +3731,26 @@ function simulateMatch(homeClub, awayClub) {
       { ovr: Math.round(awayStats.avgEffOvr || 72), tactic: aTactic },
       { minutes: 90, seed: (Date.now() ^ Math.floor(Math.random() * 1000000)) >>> 0, recordFrames: true }
     );
+    const normalizePitchShots = (rawShots, rawOnT, score) => {
+      const safeRaw = Math.max(score, rawShots || 0);
+      const normShots = safeRaw > 16 ? Math.min(26, 16 + Math.round((safeRaw - 16) * 0.22)) : safeRaw;
+      const shots = Math.max(score, normShots);
+      const rawRatio = safeRaw > 0 ? clamp((rawOnT || 0) / safeRaw, 0.25, 0.48) : 0.36;
+      const onTarget = Math.max(score, Math.min(shots, Math.round(shots * rawRatio)));
+      return { shots, onTarget };
+    };
     const pHomeScore = pitchSim.homeGoals;
     const pAwayScore = pitchSim.awayGoals;
-    const pHomeShots = Math.max(pHomeScore, pitchSim.homeShots || 0);
-    const pAwayShots = Math.max(pAwayScore, pitchSim.awayShots || 0);
-    const pHomeOnTarget = Math.max(pHomeScore, Math.min(pHomeShots, pitchSim.homeOnTarget || 0));
-    const pAwayOnTarget = Math.max(pAwayScore, Math.min(pAwayShots, pitchSim.awayOnTarget || 0));
-    const pHomePoss = clamp(pitchSim.homePossession || homePossession, 22, 78);
+    const pHNorm = normalizePitchShots(pitchSim.homeShots, pitchSim.homeOnTarget, pHomeScore);
+    const pANorm = normalizePitchShots(pitchSim.awayShots, pitchSim.awayOnTarget, pAwayScore);
+    const pHomeShots = pHNorm.shots;
+    const pAwayShots = pANorm.shots;
+    const pHomeOnTarget = pHNorm.onTarget;
+    const pAwayOnTarget = pANorm.onTarget;
+    const pHomePoss = clamp(pitchSim.homePossession || homePossession, 28, 72);
     const pAwayPoss = 100 - pHomePoss;
-    const pHomeXg = Math.round(clamp((pHomeOnTarget * 0.24) + (pHomeShots * 0.05) + (pHomeScore * 0.22), 0.12, 4.80) * 100) / 100;
-    const pAwayXg = Math.round(clamp((pAwayOnTarget * 0.24) + (pAwayShots * 0.05) + (pAwayScore * 0.22), 0.10, 4.60) * 100) / 100;
+    const pHomeXg = Math.round(clamp((pHomeShots * 0.045) + (pHomeOnTarget * 0.14) + (pHomeScore * 0.20) + (randInt(-8, 8) * 0.01), 0.10, 4.40) * 100) / 100;
+    const pAwayXg = Math.round(clamp((pAwayShots * 0.045) + (pAwayOnTarget * 0.14) + (pAwayScore * 0.20) + (randInt(-8, 8) * 0.01), 0.10, 4.20) * 100) / 100;
     const pHomePasses = Math.round(baseMatchPasses * (pHomePoss / 100));
     const pAwayPasses = Math.max(120, baseMatchPasses - pHomePasses);
     return {

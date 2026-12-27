@@ -17779,6 +17779,8 @@ function renderLeagueStats(catKey = null) {
   const tbody = document.getElementById('top-scorers-tbody');
   const podiumEl = document.getElementById('stats-podium-strip');
   if (!tbody) return;
+  const rankingTableEl = theadEl && typeof theadEl.closest === 'function' ? theadEl.closest('table') : null;
+  if (rankingTableEl) rankingTableEl.classList.toggle('is-team-mode', scope === 'team');
 
   // ====== チームスタッツモード（ソートした指標のみ表示：4列） ======
   if (scope === 'team') {
@@ -17916,7 +17918,8 @@ function renderLeagueStats(catKey = null) {
         momCount: entry.momCount || 0,
         yellowCards: entry.yellowCards || 0,
         redCards: entry.redCards || 0,
-        fatigue: baseP ? baseP.fatigue : 0
+        fatigue: baseP ? baseP.fatigue : 0,
+        seasonExtStats: null
       };
       pushCandidate(
         compViewPlayer,
@@ -25571,7 +25574,7 @@ function buildPlayerProfileSeasonTabHtml(player, club, options = {}) {
   const formatMetricVal = (val, def) => {
     if (val === null || val === undefined || Number.isNaN(val)) return '-';
     if (mode === 'per90' && def.scalable) {
-      return val.toFixed(2);
+      return def.format === 'signed2' ? `${val > 0 ? '+' : ''}${val.toFixed(2)}` : val.toFixed(2);
     }
     if (def.format === 'pct') return `${val.toFixed(1)}%`;
     if (def.format === 'dec2') return val.toFixed(2);
@@ -27679,7 +27682,7 @@ function buildClubDetailStatsAnalyticsHtml(ctx, leaderTab = 'goals') {
         <div class="cd-kv-row"><span class="cd-kv-label">パス成功率</span><span class="cd-kv-val mono">${avgPassAcc.toFixed(1)}%<span class="cd-rank-sub">${calcLeagueRank(s => s.passAccSum / s.played, false)}</span></span></div>
         <div class="cd-kv-row"><span class="cd-kv-label">ゴール期待値 (xG)</span><span class="cd-kv-val mono">${avgXg.toFixed(2)}<span class="cd-rank-sub">${calcLeagueRank(s => s.xgFor / s.played, false)}</span></span></div>
         <div class="cd-kv-row"><span class="cd-kv-label">被xG</span><span class="cd-kv-val mono">${avgXga.toFixed(2)}<span class="cd-rank-sub">${calcLeagueRank(s => s.xgAgainst / s.played, true)}</span></span></div>
-        <div class="cd-kv-row"><span class="cd-kv-label">シュート (枠内)</span><span class="cd-kv-val mono">${avgShots.toFixed(1)} (${avgOnT.toFixed(1)})<span class="cd-rank-sub">${calcLeagueRank(s => s.shotsFor / s.played, false)}</span></span></div>
+        <div class="cd-kv-row"><span class="cd-kv-label">シュート / 枠内</span><span class="cd-kv-val mono">${avgShots.toFixed(1)} / ${avgOnT.toFixed(1)}<span class="cd-rank-sub">${calcLeagueRank(s => s.shotsFor / s.played, false)}</span></span></div>
         <div class="cd-kv-row"><span class="cd-kv-label">クリーンシート</span><span class="cd-kv-val mono">${sts.cleanSheets || 0}試合<span class="cd-rank-sub">${calcLeagueRank(s => s.cleanSheets || 0, false)}</span></span></div>
       </div>
     `;
