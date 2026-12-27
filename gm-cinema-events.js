@@ -820,6 +820,12 @@
       if (typeof options.onClose === 'function') options.onClose();
       return false;
     }
+    const hasInteractiveStep = steps.some(st => st && (st.kind === 'press3d' || st.kind === 'pledge_pick'));
+    const cinMode = (typeof appSettings !== 'undefined' && appSettings && appSettings.cinematicMode) ? appSettings.cinematicMode : 'all';
+    if (!hasInteractiveStep && cinMode === 'off') {
+      if (typeof options.onClose === 'function') options.onClose();
+      return false;
+    }
     bindEvents();
     _currentBgUrl = '';
     _state = {

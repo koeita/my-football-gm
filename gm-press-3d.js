@@ -1636,6 +1636,13 @@
       containerEl.appendChild(renderer.domElement);
       containerEl.classList.add('is-ready');
 
+      const canvasEl = renderer.domElement;
+      canvasEl.addEventListener('webglcontextlost', handleContextLost, false);
+      canvasEl.addEventListener('webglcontextrestored', handleContextRestored, false);
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+      }
+
       camera = new THREE.PerspectiveCamera(50, w / h, 0.08, 32);
       camera.position.set(0, 1.33, 0.12);
 
@@ -1673,6 +1680,35 @@
     }
   }
 
+  function handleContextLost(e) {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    if (mountContainer) mountContainer.classList.remove('is-ready');
+  }
+
+  function handleContextRestored() {
+    if (!renderer || !scene || !mountContainer || !mountContainer.isConnected) return;
+    mountContainer.classList.add('is-ready');
+    if (!rafId && (typeof document === 'undefined' || !document.hidden)) {
+      rafId = requestAnimationFrame(animate);
+    }
+  }
+
+  function handleVisibilityChange() {
+    if (typeof document === 'undefined') return;
+    if (document.hidden) {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    } else if (renderer && scene && mountContainer && mountContainer.isConnected && !rafId) {
+      rafId = requestAnimationFrame(animate);
+    }
+  }
+
   function clearPendingTimers() {
     while (pendingFlashTimers.length > 0) {
       clearTimeout(pendingFlashTimers.pop());
@@ -1691,6 +1727,9 @@
     }
     if (typeof window !== 'undefined') {
       window.removeEventListener('resize', syncSize);
+    }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     }
 
     activeFlashes = [];
@@ -1733,7 +1772,14 @@
     }
     if (renderer) {
       try {
+        if (renderer.domElement) {
+          renderer.domElement.removeEventListener('webglcontextlost', handleContextLost, false);
+          renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored, false);
+        }
         renderer.dispose();
+        if (typeof renderer.forceContextLoss === 'function') {
+          renderer.forceContextLoss();
+        }
         if (renderer.domElement && renderer.domElement.parentNode) {
           renderer.domElement.parentNode.removeChild(renderer.domElement);
         }

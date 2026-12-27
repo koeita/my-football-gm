@@ -3616,6 +3616,14 @@ function detectSkipStopReason(snapshot) {
       return '移籍市場の締切日';
     }
   }
+  if (s.board && club) {
+    if (typeof club.boardConfidence === 'number' && club.boardConfidence <= 35) {
+      return '理事会信頼度の警戒水準低下';
+    }
+    if (typeof club.funds === 'number' && club.funds < 0) {
+      return 'クラブ資金の赤字転落';
+    }
+  }
   return null;
 }
 
@@ -4279,10 +4287,12 @@ function checkPostMatchEvents() {
   } else if (typeof checkAndShowManagerTrustCrisis === 'function' && checkAndShowManagerTrustCrisis()) {
     return;
   }
-  // 第19節（前半戦終了・冬の移籍ウインドウ）は欧州メガクラブからの強奪オファーがGMタスク（CRITICAL）に届く
+  // 第19節（前半戦終了・冬の移籍ウインドウ）は確率55%で欧州メガクラブからの強奪オファーが届く
   if (gameState.currentWeek === Math.floor(gameState.totalWeeks / 2)) {
-    triggerMegaOfferEvent(!isFastForwardingSeason);
-    return;
+    if (Math.random() < 0.55) {
+      triggerMegaOfferEvent(!isFastForwardingSeason);
+      return;
+    }
   }
 
   // 全38/46節の長丁場に合わせ、試合後イベントではユース覚醒またはサポーター嘆願を発生（負傷判定は試合・週次練習側で実施）
@@ -4368,7 +4378,7 @@ function syncPendingMegaOfferToIncomingOffers() {
       negotiationHistory: [{ round: 1, side: 'cpu', fee: offer.offerAmount }],
       counterFee,
       daysLeft: 14,
-      dateStr: curDay ? curDay.formattedDate : '',
+      dateStr: curDay ? (curDay.displayDate || curDay.formattedDate || '') : '',
       status: 'pending',
       playerAvatarSnapshot: typeof buildOfferPlayerAvatarSnapshot === 'function' ? buildOfferPlayerAvatarSnapshot(target) : null
     };
@@ -4433,8 +4443,8 @@ function triggerMegaOfferEvent(autoOpenModal = false) {
   const feeFromContract = typeof calculateTransferFee === 'function' ? calculateTransferFee(target) : 0;
   const marketVal = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(target) : 0;
   const baseValue = Math.max(feeFromContract || 0, Math.round((marketVal || 0) * 0.85), 600);
-  // 通常の1.8倍〜2.4倍の破格オファー（ポンド建て、£0防止のため下限£1,000K保証）
-  const offerAmount = Math.max(1000, Math.round((baseValue * (1.8 + Math.random() * 0.6)) / 100) * 100);
+  // 通常の1.35倍〜1.70倍の破格オファー（上限£240M・下限£1,000K）
+  const offerAmount = clamp(Math.round((baseValue * (1.35 + Math.random() * 0.35)) / 100) * 100, 1000, 240000);
   const ovr = targetOvr;
   const avgRating = formatPlayerAverageRating(target, 1, 'N/A');
   const linkedOfferId = `mega_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -4633,7 +4643,7 @@ function rejectPendingMegaOffer(options = {}) {
     target.contractYears = Math.min(target.contractYears || 2, 2);
     const baseDemand = calculatePlayerDemandSalary(target);
     target.demandedSalary = Math.round((baseDemand * 1.12) / 50) * 50;
-    const reqWage = Math.max(5, Math.round(target.demandedSalary / 52));
+    const reqWage = Math.max(getMinWeeklyWageForDivision(), Math.round(target.demandedSalary / 52));
     const fanDeltaText = typeof formatGlobalFansDelta === 'function'
       ? formatGlobalFansDelta(playerClub, 250)
       : '+250人';
@@ -4917,6 +4927,9 @@ function processMatchInjuriesForClub(club, participants, context = {}) {
     facilityMult = clubDiv === 'd1' ? 0.82 : (clubDiv === 'd2' ? 0.90 : (clubDiv === 'd3' ? 0.96 : 1.00));
   }
 
+  const coachEffects = typeof getClubCoachingEffects === 'function' ? getClubCoachingEffects(club) : null;
+  const coachInjuryMult = (coachEffects && typeof coachEffects.injuryProbMult === 'number') ? coachEffects.injuryProbMult : 1.0;
+
   const baseProb = isPreseason ? 0.0035 : 0.010;
   const injuredResults = [];
   const seenIds = new Set();
@@ -4930,7 +4943,7 @@ function processMatchInjuriesForClub(club, participants, context = {}) {
     const riskMult = typeof getInjuryPronenessInfo === 'function' ? getInjuryPronenessInfo(p).riskMultiplier : 1.0;
     const f = typeof p.fatigue === 'number' ? p.fatigue : 30;
     const fatigueMult = f <= 30 ? 0.85 : (f <= 60 ? 1.0 + (f - 30) * 0.015 : 1.45 + (f - 60) * 0.035);
-    const prob = Math.min(0.18, baseProb * riskMult * fatigueMult * tacticMult * congestionMult * facilityMult);
+    const prob = Math.min(0.18, baseProb * riskMult * fatigueMult * tacticMult * congestionMult * facilityMult * coachInjuryMult);
 
     if (Math.random() < prob) {
       const spec = typeof rollInjurySeverityAndDetails === 'function'
@@ -5002,6 +5015,8 @@ function processWeeklyTrainingInjuries(suppressModal = false) {
     const facilityMult = isPlayer
       ? Math.max(0.55, 1 - (trainingLv - 1) * 0.05)
       : (clubDiv === 'd1' ? 0.85 : (clubDiv === 'd2' ? 0.92 : 1.00));
+    const coachEffects = typeof getClubCoachingEffects === 'function' ? getClubCoachingEffects(club) : null;
+    const coachInjuryMult = (coachEffects && typeof coachEffects.injuryProbMult === 'number') ? coachEffects.injuryProbMult : 1.0;
 
     for (const p of club.players) {
       if (!p || p.isRetired || p.onIntlDuty) continue;
@@ -5009,7 +5024,7 @@ function processWeeklyTrainingInjuries(suppressModal = false) {
       if (p.loanStatus && p.loanStatus.isLoanOut) continue;
 
       const riskMult = typeof getInjuryPronenessInfo === 'function' ? getInjuryPronenessInfo(p).riskMultiplier : 1.0;
-      const prob = 0.0021 * riskMult * facilityMult;
+      const prob = 0.0021 * riskMult * facilityMult * coachInjuryMult;
       if (Math.random() < prob) {
         const spec = typeof rollInjurySeverityAndDetails === 'function'
           ? rollInjurySeverityAndDetails(p, { source: 'training', division: clubDiv })
@@ -5372,7 +5387,7 @@ function triggerSupporterPetitionEvent() {
 
   const detailHtml = `
     <div class="event-modal-hero-visual">
-      <img src="assets/images/ui/event_medical.webp" alt="クラブメディカルルーム" width="640" height="360" loading="lazy" decoding="async">
+      <img src="assets/images/ui/event_boardroom.webp" alt="クラブ役員会議室" width="640" height="360" loading="lazy" decoding="async">
     </div>
     <div class="gm-modal-flat-list">
       <div class="gm-modal-flat-row">
@@ -7337,6 +7352,9 @@ function processSeasonEnd(isSkipped = false) {
   const promoRelResult = (typeof evaluatePromotionAndRelegation === 'function')
     ? evaluatePromotionAndRelegation()
     : ((typeof processPromotionAndRelegation === 'function') ? processPromotionAndRelegation() : null);
+  if (typeof updateClubReputationsAndTargetsAtSeasonEnd === 'function') {
+    updateClubReputationsAndTargetsAtSeasonEnd(standingsByDiv, promoRelResult);
+  }
   if (typeof processSeasonEndFinanceAndPSR === 'function') {
     const finRes = processSeasonEndFinanceAndPSR(sortedD1, sortedD2, sortedD3, sortedD4, promoRelResult);
     if (finRes && typeof finRes.playerSponsorIncome === 'number') {
@@ -7608,7 +7626,7 @@ function processSeasonEnd(isSkipped = false) {
           club.youthSquad = club.youthSquad.filter(yp => yp.age <= 21);
           for (const gy of graduatingYouths) {
             if (typeof releaseYouthToFreeMarket === 'function') {
-              releaseYouthToFreeMarket(club, gy, { silent: !club.isPlayer, reason: 'ユース卒業' });
+              releaseYouthToFreeMarket(club, gy, { silent: !club.isPlayer, reason: 'ユース卒業', toExpiredPool: true });
             }
           }
         }
@@ -7948,7 +7966,9 @@ function processSeasonEnd(isSkipped = false) {
   if (!gameState.isGameOver && typeof evaluateSeasonPledgeResult === 'function' && gameState.gmProfile && gameState.gmProfile.pressConference && gameState.gmProfile.pressConference.completed) {
     const evalSeasons = Array.isArray(gameState.gmProfile.pledgeEvaluatedSeasons) ? gameState.gmProfile.pledgeEvaluatedSeasons : [];
     const curFinSeason = Number(finishedSeasonNum || gameState.season || 1);
-    if (!evalSeasons.includes(curFinSeason)) {
+    const pledgeSeason = Number(gameState.gmProfile.pressConference.season || 1);
+    const shouldEvalPledge = !evalSeasons.includes(curFinSeason) && evalSeasons.length === 0 && curFinSeason === pledgeSeason;
+    if (shouldEvalPledge) {
       const targetRankNum = Number(playerClub.targetRank || 10);
       const rankNum = Number(playerRank || 10);
       const metLeagueTarget = rankNum <= targetRankNum;
@@ -8076,6 +8096,171 @@ function processSeasonEnd(isSkipped = false) {
   }
 }
 
+function getMinWeeklyWageForDivision(divKey = null) {
+  const d = divKey || (typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1');
+  if (d === 'd4') return 1;
+  if (d === 'd3') return 2;
+  if (d === 'd2') return 3;
+  return 5;
+}
+
+/**
+ * 毎シーズン末に全クラブのクラブ格（reputation）と残留クラブのオーナー目標（targetRank/targetLabel）を動的更新する
+ */
+function updateClubReputationsAndTargetsAtSeasonEnd(standingsByDiv, promoRelResult) {
+  if (!standingsByDiv || typeof standingsByDiv !== 'object') return;
+  const comps = gameState.competitions || {};
+  const winners = gameState.lastSeasonCupWinners || {};
+  const promotedIds = new Set();
+  const relegatedIds = new Set();
+  if (promoRelResult && typeof promoRelResult === 'object') {
+    ['d1Relegated', 'd2Relegated', 'd3Relegated', 'relegated'].forEach(k => {
+      if (Array.isArray(promoRelResult[k])) promoRelResult[k].forEach(c => { if (c && c.id) relegatedIds.add(c.id); });
+    });
+    ['d2Promoted', 'd3Promoted', 'd4Promoted', 'promoted'].forEach(k => {
+      if (Array.isArray(promoRelResult[k])) promoRelResult[k].forEach(c => { if (c && c.id) promotedIds.add(c.id); });
+    });
+  }
+
+  const euroParticipantTier = new Map();
+  const registerEuroTier = (compObj, tierBonus) => {
+    if (!compObj) return;
+    const list = Array.isArray(compObj.participants) ? compObj.participants : (Array.isArray(compObj.clubs) ? compObj.clubs : []);
+    list.forEach(c => {
+      if (c && c.id && (!euroParticipantTier.has(c.id) || euroParticipantTier.get(c.id) < tierBonus)) {
+        euroParticipantTier.set(c.id, tierBonus);
+      }
+    });
+  };
+  registerEuroTier(comps.championsCup, 120);
+  registerEuroTier(comps.europaCup, 70);
+  registerEuroTier(comps.conferenceCup, 40);
+
+  const divRepBounds = {
+    d1: [3200, 9500],
+    d2: [1400, 5800],
+    d3: [800, 3200],
+    d4: [500, 2000]
+  };
+  const cfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig() : null;
+  const useRelegationPlayoff = Boolean(cfg && cfg.useRelegationPlayoff);
+  const d1StayTarget = useRelegationPlayoff ? 15 : 17;
+
+  for (const divKey of ['d1', 'd2', 'd3', 'd4']) {
+    const stList = standingsByDiv[divKey] || [];
+    const total = stList.length || 20;
+    stList.forEach((club, idx) => {
+      if (!club) return;
+      const rank = idx + 1;
+      const isPromoted = promotedIds.has(club.id);
+      const isRelegated = relegatedIds.has(club.id);
+      const curRep = Number(club.reputation || (divKey === 'd1' ? 4500 : divKey === 'd2' ? 2400 : divKey === 'd3' ? 1400 : 800));
+      let delta = 0;
+
+      if (divKey === 'd1') {
+        if (rank === 1) delta += 420;
+        else if (rank <= 4) delta += 220;
+        else if (rank <= 7) delta += 100;
+        else if (rank <= 13) delta += 20;
+        else if (!isRelegated) delta -= 60;
+        if (isRelegated) delta -= 450;
+      } else if (divKey === 'd2') {
+        if (isPromoted) delta += 480;
+        else if (rank <= 8) delta += 120;
+        else if (rank <= 16) delta += 15;
+        else if (!isRelegated) delta -= 70;
+        if (isRelegated) delta -= 380;
+      } else if (divKey === 'd3') {
+        if (isPromoted) delta += 400;
+        else if (rank <= 7) delta += 90;
+        else if (rank <= 16) delta += 10;
+        else if (!isRelegated) delta -= 60;
+        if (isRelegated) delta -= 320;
+      } else {
+        if (isPromoted) delta += 350;
+        else if (rank <= 7) delta += 70;
+        else if (rank >= total - 3) delta -= 80;
+      }
+
+      if (euroParticipantTier.has(club.id)) delta += euroParticipantTier.get(club.id);
+      if (winners.championsCupId === club.id) delta += 550;
+      if (winners.europaCupId === club.id) delta += 320;
+      if (winners.conferenceCupId === club.id) delta += 200;
+      if (winners.nationalCupId === club.id) delta += 180;
+      if (winners.leagueCupId === club.id) delta += 110;
+
+      const nextDiv = isPromoted
+        ? (divKey === 'd4' ? 'd3' : divKey === 'd3' ? 'd2' : 'd1')
+        : (isRelegated ? (divKey === 'd1' ? 'd2' : divKey === 'd2' ? 'd3' : 'd4') : divKey);
+      const [minRep, maxRep] = divRepBounds[nextDiv] || [500, 9500];
+      let nextRep = curRep + delta;
+      // 昇格直後に下限を大きく下回っている場合は段階的に引き上げ
+      if (nextRep < minRep) {
+        nextRep = Math.round(nextRep + (minRep - nextRep) * 0.45);
+      }
+      club.reputation = clamp(Math.round(nextRep), 500, maxRep);
+
+      // 同一ディビジョン残留クラブの翌季目標を今季成績・クラブ格に応じて再設定
+      if (!isPromoted && !isRelegated) {
+        if (divKey === 'd1') {
+          if (rank === 1) {
+            club.targetRank = 1;
+            club.targetLabel = 'リーグ優勝（連覇）';
+          } else if (rank <= 2 || club.reputation >= 7600) {
+            club.targetRank = 2;
+            club.targetLabel = '2位以内（優勝争い）';
+          } else if (rank <= 5 || club.reputation >= 6400) {
+            club.targetRank = 4;
+            club.targetLabel = '4位以内（ECT出場圏）';
+          } else if (rank <= 8 || club.reputation >= 5200) {
+            club.targetRank = 6;
+            club.targetLabel = '6位以内（欧州大会圏）';
+          } else if (rank <= 13) {
+            club.targetRank = 10;
+            club.targetLabel = '10位以内（トップハーフ）';
+          } else {
+            club.targetRank = d1StayTarget;
+            club.targetLabel = `${d1StayTarget}位以内（残留）`;
+          }
+        } else if (divKey === 'd2') {
+          if (rank <= 6 || club.reputation >= 3600) {
+            club.targetRank = 6;
+            club.targetLabel = '6位以内（昇格PO圏）';
+          } else if (rank <= 14) {
+            club.targetRank = 12;
+            club.targetLabel = '12位以内（中位定着）';
+          } else {
+            club.targetRank = 21;
+            club.targetLabel = '21位以内（D2残留）';
+          }
+        } else if (divKey === 'd3') {
+          if (rank <= 6 || club.reputation >= 2100) {
+            club.targetRank = 6;
+            club.targetLabel = '6位以内（昇格PO圏）';
+          } else if (rank <= 14) {
+            club.targetRank = 12;
+            club.targetLabel = '12位以内（中位定着）';
+          } else {
+            club.targetRank = 20;
+            club.targetLabel = '20位以内（D3残留）';
+          }
+        } else {
+          if (rank <= 7 || club.reputation >= 1200) {
+            club.targetRank = 7;
+            club.targetLabel = '7位以内（昇格PO圏）';
+          } else if (rank <= 15) {
+            club.targetRank = 14;
+            club.targetLabel = '14位以内（中位定着）';
+          } else {
+            club.targetRank = 20;
+            club.targetLabel = '20位以内（残留・建て直し）';
+          }
+        }
+      }
+    });
+  }
+}
+
 /**
  * 選手の活躍度（今季得点・平均評価点・OVR）に応じた要求年俸（単位：£1K）を算出
  */
@@ -8083,15 +8268,24 @@ function calculatePlayerDemandSalary(player) {
   if (player.demandedSalary && player.demandedSalary > 0) {
     return player.demandedSalary;
   }
-  const assessed = calculatePlayerSalary(player);
-  const goalBonus = (player.goals || 0) * 90;
+  const pClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  const divKey = pClub && typeof getClubDivision === 'function' ? getClubDivision(pClub) : (typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1');
+  const divBonusScale = divKey === 'd4' ? 0.12 : divKey === 'd3' ? 0.22 : divKey === 'd2' ? 0.45 : 1.0;
+  const minWeekly = getMinWeeklyWageForDivision(divKey);
+  const minAnnual = minWeekly * 52;
+  const assessed = typeof calculatePlayerWage === 'function'
+    ? calculatePlayerWage(player, divKey) * 52
+    : calculatePlayerSalary(player);
+  const goalBonus = Math.round((player.goals || 0) * 90 * divBonusScale);
   const ratedApps = getPlayerRatedAppearances(player);
   const avgRatVal = getPlayerAverageRating(player);
   const avgRat = avgRatVal !== null ? avgRatVal : 6.4;
-  const ratingBonus = ratedApps >= 3 ? Math.max(0, Math.round((avgRat - 6.4) * 400)) : 0;
-  const baseDemand = Math.max(assessed, Math.round(player.salary * 1.05)) + goalBonus + ratingBonus;
+  const ratingBonus = ratedApps >= 3 ? Math.max(0, Math.round((avgRat - 6.4) * 400 * divBonusScale)) : 0;
+  const currentAnnual = typeof player.salary === 'number' && player.salary > 0 ? player.salary : ((player.wage || minWeekly) * 52);
+  const baseDemand = Math.max(assessed, Math.round(currentAnnual * 1.05)) + goalBonus + ratingBonus;
   const prideFactor = (player.megaOfferRejected ? 1.12 : 1.0) * (player.dramaLoyaltyBoost ? 0.90 : 1.0);
-  const demanded = Math.max(800, Math.round((baseDemand * prideFactor) / 50) * 50);
+  const stepUnit = divKey === 'd4' || divKey === 'd3' ? 10 : 50;
+  const demanded = Math.max(minAnnual, Math.round((baseDemand * prideFactor) / stepUnit) * stepUnit);
   player.demandedSalary = demanded;
   return demanded;
 }
@@ -8149,7 +8343,7 @@ function openContractNegotiationModal(playerId) {
     statusMessage = `2回連続の条件不一致により、#${target.squadNumber || '-'} ${target.name} の代理人は契約延長交渉を打ち切りました。オフシーズンにフリー移籍での退団が確定しています。`;
   } else if (failCount === 1) {
     statusType = 'warn';
-    statusMessage = `前回の提示額に不満を示し、要求週給が ${formatWage(Math.max(5, Math.round(demandedSalary / 52)))} に引き上げられています。今回合意できない場合は交渉決裂となります。`;
+    statusMessage = `前回の提示額に不満を示し、要求週給が ${formatWage(Math.max(getMinWeeklyWageForDivision(), Math.round(demandedSalary / 52)))} に引き上げられています。今回合意できない場合は交渉決裂となります。`;
   }
 
   gameState.negotiationSession = {
@@ -8316,6 +8510,12 @@ function toggleTransferListing(playerId) {
     return false;
   }
 
+  if (!p.transferListed && typeof isPlayerJustJoinedWindow === 'function' && isPlayerJustJoinedWindow(p)) {
+    if (typeof showToast === 'function') {
+      showToast('加入直後の選手は同一移籍期間中に売却放出リストへ登録できません', 'warning');
+    }
+    return false;
+  }
   p.transferListed = !p.transferListed;
   if (p.transferListed) {
     p.isLoanListed = false;
@@ -8687,7 +8887,7 @@ function openTransferNegotiationModal(candidateId) {
     : null;
   const rawDemandedFee = isFreeAgent ? 0 : calculateTransferFee(target);
   const demandedFee = (rivalInfo && rawDemandedFee > 0) ? Math.round(rawDemandedFee * 1.25) : rawDemandedFee;
-  const demandedWage = Math.max(5, Math.round((target.wage || 20) * (isFreeAgent ? 1.05 : 1.15)));
+  const demandedWage = Math.max(getMinWeeklyWageForDivision(), Math.round((target.wage || 20) * (isFreeAgent ? 1.05 : 1.15)));
   const demandedSalary = demandedWage * 52;
   const maxAllowedYears = isFreeAgent ? 3 : 4;
   const baseDemandY = (target.age >= 31)
@@ -8786,8 +8986,8 @@ function computeNegotiationCashflowWarning(session, playerClubOverride = null, t
 
   const safeBgt = getSafeTransferBudget(playerClub);
   if (isRenewal) {
-    const curWage = target.wage || Math.max(5, Math.round((target.salary || 0) / 52));
-    const newWage = Math.max(5, Math.round((session.offeredSalary || curWage * 52) / 52));
+    const curWage = target.wage || Math.max(getMinWeeklyWageForDivision(), Math.round((target.salary || 0) / 52));
+    const newWage = Math.max(getMinWeeklyWageForDivision(), Math.round((session.offeredSalary || curWage * 52) / 52));
     const addWeekly = newWage - curWage;
     if (addWeekly > 0 && typeof checkWageBudgetAvailability === 'function') {
       const wCheck = checkWageBudgetAvailability(playerClub, addWeekly);
@@ -8835,7 +9035,7 @@ function computeNegotiationCashflowWarning(session, playerClubOverride = null, t
     : 0;
   let weeklyAdd = 0;
   if (dType === 'loan') {
-    weeklyAdd = Math.max(5, Math.round((target.wage || 20) * ((session.loanCoveragePercent || 100) / 100)));
+    weeklyAdd = Math.max(getMinWeeklyWageForDivision(), Math.round((target.wage || 20) * ((session.loanCoveragePercent || 100) / 100)));
   } else if (dType !== 'buy') {
     weeklyAdd = session.offeredWage || Math.round((session.offeredSalary || 0) / 52) || 20;
   }
@@ -9140,8 +9340,8 @@ function renderNegotiationModal() {
   // スライダー範囲の算出（UIは週給 £1K単位で操作し、内部年俸と整合）
   const minSalary = Math.max(500, Math.round((session.demandedSalary * 0.65) / 50) * 50);
   const maxSalary = Math.max(minSalary + 1000, Math.round((session.demandedSalary * 1.55) / 50) * 50);
-  const curDemandedWage = Math.max(5, Math.round((session.demandedSalary || 500) / 52));
-  const curOfferedWage = session.offeredWage || Math.max(5, Math.round((session.offeredSalary || 500) / 52));
+  const curDemandedWage = Math.max(getMinWeeklyWageForDivision(), Math.round((session.demandedSalary || 500) / 52));
+  const curOfferedWage = session.offeredWage || Math.max(getMinWeeklyWageForDivision(), Math.round((session.offeredSalary || 500) / 52));
   const minWage = Math.max(10, Math.round(minSalary / 52));
   const maxWage = Math.max(minWage + 20, Math.round(maxSalary / 52));
 
@@ -9740,8 +9940,8 @@ function submitNegotiationOffer() {
     const target = playerClub.players.find(p => p.id === session.playerId);
     if (!target) return;
 
-    const nextWeeklyWage = Math.max(5, Math.round((session.offeredSalary || 0) / 52));
-    const prevWeeklyWage = target.wage || Math.max(5, Math.round((target.salary || 0) / 52));
+    const nextWeeklyWage = Math.max(getMinWeeklyWageForDivision(), Math.round((session.offeredSalary || 0) / 52));
+    const prevWeeklyWage = target.wage || Math.max(getMinWeeklyWageForDivision(), Math.round((target.salary || 0) / 52));
     const wageDelta = nextWeeklyWage - prevWeeklyWage;
     if (wageDelta > 0 && typeof checkWageBudgetAvailability === 'function') {
       const wageCheck = checkWageBudgetAvailability(playerClub, wageDelta);
@@ -9762,7 +9962,7 @@ function submitNegotiationOffer() {
       const prevYears = target.contractYears || 0;
       const newContractYears = Math.min(5, prevYears + session.offeredYears);
       target.salary = session.offeredSalary;
-      target.wage = Math.max(5, Math.round(session.offeredSalary / 52));
+      target.wage = Math.max(getMinWeeklyWageForDivision(), Math.round(session.offeredSalary / 52));
       target.contractYears = newContractYears;
       target.renewalFailCount = 0;
       target.demandedSalary = null;
@@ -9773,7 +9973,7 @@ function submitNegotiationOffer() {
 
       session.completed = true;
       session.statusType = 'success';
-      const agreedWageStr = formatWage(Math.max(5, Math.round(session.offeredSalary / 52)));
+      const agreedWageStr = formatWage(Math.max(getMinWeeklyWageForDivision(), Math.round(session.offeredSalary / 52)));
       const renewalTone = getPlayerDialogueTone(target);
       const renewalFallback = renewalTone === 'young'
         ? `ありがとうございます！${playerClub.name}でさらに成長したいので、${session.offeredYears}年延長・週給${agreedWageStr}の条件で喜んでサインしました！`
@@ -9787,7 +9987,7 @@ function submitNegotiationOffer() {
         renewalFallback,
         { tone: renewalTone }
       );
-      gameState.facilityFeedback = `【契約更新合意】#${target.squadNumber || '-'} ${target.name} と週給 ${formatWage(Math.max(5, Math.round(session.offeredSalary / 52)))}（${session.offeredYears}年契約締結 / 残り${newContractYears}年）で契約を更新しました。`;
+      gameState.facilityFeedback = `【契約更新合意】#${target.squadNumber || '-'} ${target.name} と週給 ${formatWage(Math.max(getMinWeeklyWageForDivision(), Math.round(session.offeredSalary / 52)))}（${session.offeredYears}年契約締結 / 残り${newContractYears}年）で契約を更新しました。`;
       if (typeof addNewsItem === 'function') {
         addNewsItem({
           category: '選手',
@@ -9808,7 +10008,7 @@ function submitNegotiationOffer() {
         });
       }
       const renewalOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(target) : '-';
-      const renewalWage = formatWage(Math.max(5, Math.round(session.offeredSalary / 52)));
+      const renewalWage = formatWage(Math.max(getMinWeeklyWageForDivision(), Math.round(session.offeredSalary / 52)));
       const renewalReplySpeech = session.statusMessage;
       const renewalDetailHtml = `
         <div class="gm-report-next-bar">
@@ -9847,7 +10047,7 @@ function submitNegotiationOffer() {
       target.contractYears = Math.min(target.contractYears, 1);
       session.completed = true;
       session.statusType = 'error';
-      const failedWageStr = formatWage(Math.max(5, Math.round(session.offeredSalary / 52)));
+      const failedWageStr = formatWage(Math.max(getMinWeeklyWageForDivision(), Math.round(session.offeredSalary / 52)));
       session.statusMessage = pickRoleDialogueText(
         'player',
         'contract_renewal_failed',
@@ -9860,9 +10060,9 @@ function submitNegotiationOffer() {
         generateEventSnsReactions('contract_refused', { club: playerClub, player: target });
       }
     } else {
-      const prevOfferedWageStr = formatWage(Math.max(5, Math.round(session.offeredSalary / 52)));
+      const prevOfferedWageStr = formatWage(Math.max(getMinWeeklyWageForDivision(), Math.round(session.offeredSalary / 52)));
       const raisedSalary = Math.round((session.demandedSalary * 1.08) / 50) * 50;
-      const raisedWage = Math.max(5, Math.round(raisedSalary / 52));
+      const raisedWage = Math.max(getMinWeeklyWageForDivision(), Math.round(raisedSalary / 52));
       target.demandedSalary = raisedSalary;
       session.demandedSalary = raisedSalary;
       session.offeredSalary = raisedSalary;
@@ -9905,7 +10105,7 @@ function submitNegotiationOffer() {
       renderNegotiationModal();
       return;
     }
-    const offeredWage = session.offeredWage || Math.max(5, Math.round((session.offeredSalary || 500) / 52));
+    const offeredWage = session.offeredWage || Math.max(getMinWeeklyWageForDivision(), Math.round((session.offeredSalary || 500) / 52));
     if (typeof checkWageBudgetAvailability === 'function') {
       const wCheck = checkWageBudgetAvailability(playerClub, offeredWage);
       if (!wCheck.ok) {
@@ -9915,11 +10115,11 @@ function submitNegotiationOffer() {
         return;
       }
     }
-    const demandedWage = session.demandedWage || Math.max(5, Math.round((session.demandedSalary || 500) / 52));
+    const demandedWage = session.demandedWage || Math.max(getMinWeeklyWageForDivision(), Math.round((session.demandedSalary || 500) / 52));
     const salaryYearFactor = session.offeredYears >= session.demandedYears ? 0.95 : 1.03;
     const statusFactor = session.squadStatus === 'key' ? 0.95 : (session.squadStatus === 'rotation' ? 1.04 : 1.0);
     const gmNegBonus = typeof getGmBackgroundPassive === 'function' ? (getGmBackgroundPassive(gameState).negotiationBonus || 0) : 0;
-    const requiredWage = Math.max(5, Math.round(demandedWage * salaryYearFactor * statusFactor * (1 - gmNegBonus)));
+    const requiredWage = Math.max(getMinWeeklyWageForDivision(), Math.round(demandedWage * salaryYearFactor * statusFactor * (1 - gmNegBonus)));
 
     if (offeredWage >= requiredWage) {
       offer.offeredWage = offeredWage;
@@ -10034,7 +10234,7 @@ function submitNegotiationOffer() {
   }
   if (dealType !== 'buy') {
     const offeredWageReq = dealType === 'loan'
-      ? Math.max(5, Math.round((target.wage || 20) * ((session.loanCoveragePercent || 100) / 100)))
+      ? Math.max(getMinWeeklyWageForDivision(), Math.round((target.wage || 20) * ((session.loanCoveragePercent || 100) / 100)))
       : (session.offeredWage || Math.round((session.offeredSalary || 0) / 52) || 20);
     if (typeof checkWageBudgetAvailability === 'function') {
       const wCheck = checkWageBudgetAvailability(playerClub, offeredWageReq);
@@ -10058,8 +10258,8 @@ function submitNegotiationOffer() {
   if (dealType === 'free_agent' || dealType === 'pre_contract') {
     const salaryYearFactor = session.offeredYears >= session.demandedYears ? 0.95 : 1.03;
     const requiredWage = dealType === 'free_agent'
-      ? Math.max(5, Math.round(demandedWage * 0.95))
-      : Math.max(5, Math.round(demandedWage * salaryYearFactor));
+      ? Math.max(getMinWeeklyWageForDivision(), Math.round(demandedWage * 0.95))
+      : Math.max(getMinWeeklyWageForDivision(), Math.round(demandedWage * salaryYearFactor));
     if (offeredWage >= requiredWage) {
       if (!Array.isArray(gameState.outgoingOffers)) gameState.outgoingOffers = [];
       const existingIdx = gameState.outgoingOffers.findIndex(o => o && o.playerId === target.id && (o.status === 'pending' || o.status === 'agreed' || o.status === 'cpu_counter'));
@@ -10160,9 +10360,11 @@ function submitNegotiationOffer() {
       willAgree = session.loanCoveragePercent >= requiredCoverage;
     }
   } else {
-    // 完全移籍 (BUY)：ステップ1はクラブ間（移籍金）の合意のみを判定
+    // 完全移籍 (BUY)：ステップ1はクラブ間（移籍金）の合意のみを判定（分割払い時は売手リスク分を上乗せ）
     const feeThresholdFactor = target.contractYears === 1 ? 0.90 : 0.95;
-    cpuFloorFee = Math.max(300, Math.min(demandedFee, Math.round((demandedFee * feeThresholdFactor) / 100) * 100));
+    const instYears = Number(session.installmentYears || 1);
+    const instPremium = instYears >= 3 ? 1.11 : (instYears === 2 ? 1.06 : 1.0);
+    cpuFloorFee = Math.max(300, Math.round((demandedFee * feeThresholdFactor * instPremium) / 100) * 100);
     willAgree = offeredFee >= cpuFloorFee;
   }
 
@@ -10666,7 +10868,7 @@ function openPersonalTermsNegotiationModal(offerId) {
   }
 
   const baseOvr = getPlayerOverallRating(target);
-  const demandedWage = offer.personalTermsDemandedWage || Math.max(5, Math.round((target.wage || offer.offeredWage || 20) * 1.15));
+  const demandedWage = offer.personalTermsDemandedWage || Math.max(getMinWeeklyWageForDivision(), Math.round((target.wage || offer.offeredWage || 20) * 1.15));
   const demandedSalary = demandedWage * 52;
   const demandedYears = clamp((target.age >= 31 ? 2 : (target.contractYears >= 3 ? 3 : 4)), 1, 4);
   const failCount = offer.personalTermsFailCount || 0;
@@ -10812,7 +11014,7 @@ function completeOutgoingTransferSigning(offerId) {
   }
 
   const reqWageOnSign = dealType === 'loan'
-    ? Math.max(5, Math.round((target.wage || 20) * ((offer.loanCoveragePercent || 100) / 100)))
+    ? Math.max(getMinWeeklyWageForDivision(), Math.round((target.wage || 20) * ((offer.loanCoveragePercent || 100) / 100)))
     : (offer.offeredWage || target.wage || 20);
   if (typeof checkWageBudgetAvailability === 'function') {
     const wCheck = checkWageBudgetAvailability(playerClub, reqWageOnSign);
@@ -11025,7 +11227,7 @@ function completeOutgoingTransferSigning(offerId) {
     const weeklyWage = target.wage || 20;
     const origYears = Math.max(1, target.contractYears || 2);
     const coveragePercent = offer.loanCoveragePercent || 100;
-    target.wage = Math.max(5, Math.round(weeklyWage * (coveragePercent / 100)));
+    target.wage = Math.max(getMinWeeklyWageForDivision(), Math.round(weeklyWage * (coveragePercent / 100)));
     target.adaptationDays = 25;
     target.loanTerms = {
       parentClubId: sellerClub ? sellerClub.id : 'EXT',
@@ -11352,8 +11554,8 @@ function getClubRealisticMaxTransferFee(club) {
     const baseCap = Math.round((club.transferBudget || club.funds || 6000) * 0.65);
     return clamp(baseCap, 1500, 15000);
   }
-  const rep = Number(club.reputation || club.power || 72);
-  if (rep < 75) {
+  const rep = Number(club.reputation || 4500);
+  if (rep < 5200) {
     const midCap = Math.round(Math.max(club.transferBudget || 18000, 15000) * 1.15);
     return clamp(midCap, 12000, 45000);
   }
@@ -11380,9 +11582,9 @@ function canClubRealisticallyBidForPlayer(club, target, estimatedFee) {
   if (buyerDivKey === 'd2') {
     return ovr < 79;
   }
-  const rep = Number(club.reputation || club.power || 74);
-  if (rep >= 80 && ovr < 68 && !(age <= 20 && ovr >= 64)) return false;
-  if (rep >= 72 && ovr < 63 && !(age <= 20 && ovr >= 60)) return false;
+  const rep = Number(club.reputation || 4500);
+  if (rep >= 6200 && ovr < 68 && !(age <= 20 && ovr >= 64)) return false;
+  if (rep >= 4500 && ovr < 63 && !(age <= 20 && ovr >= 60)) return false;
   return true;
 }
 
@@ -13416,9 +13618,16 @@ function releaseYouthToFreeMarket(club, youth, opts = {}) {
   youth.totalRating = 0;
   youth.cleanSheets = 0;
   youth.momCount = 0;
-  if (!Array.isArray(gameState.transferMarket)) gameState.transferMarket = [];
-  if (!gameState.transferMarket.some(p => p && p.id === youth.id)) {
-    gameState.transferMarket.push(youth);
+  if (opts.toExpiredPool) {
+    if (!Array.isArray(gameState.expiredMarketPool)) gameState.expiredMarketPool = [];
+    if (!gameState.expiredMarketPool.some(p => p && p.id === youth.id)) {
+      gameState.expiredMarketPool.push(youth);
+    }
+  } else {
+    if (!Array.isArray(gameState.transferMarket)) gameState.transferMarket = [];
+    if (!gameState.transferMarket.some(p => p && p.id === youth.id)) {
+      gameState.transferMarket.push(youth);
+    }
   }
   if (!opts.silent && typeof addDailyLog === 'function') {
     const reason = opts.reason || 'ユース退団';
@@ -14606,7 +14815,15 @@ function startNextSeason() {
   gameState.lastMatchTicker = null;
   gameState.lastSettlement = null;
   if (typeof ensureClubHallOfFame === 'function') {
-    ensureClubHallOfFame().seasonTopTransfer = null;
+    const hofNext = ensureClubHallOfFame();
+    hofNext.seasonTopTransfer = null;
+    if (hofNext.milestonesIssued && typeof hofNext.milestonesIssued === 'object') {
+      for (const mk of Object.keys(hofNext.milestonesIssued)) {
+        if (mk.startsWith('hat_') || mk.startsWith('streak_')) {
+          delete hofNext.milestonesIssued[mk];
+        }
+      }
+    }
   }
   if (typeof ensurePressConferenceState === 'function') {
     const pcsNext = ensurePressConferenceState();
@@ -14614,6 +14831,7 @@ function startNextSeason() {
     pcsNext.streakWin = 0;
     pcsNext.streakLoss = 0;
     pcsNext.queuedScenario = null;
+    pcsNext.triggeredKeys = {};
   }
   gameState.selectedPlayerId = null;
   gameState.selectedSlotIndex = null;
@@ -14657,6 +14875,12 @@ function startNextSeason() {
     (gameState.preContractPlayers || []).forEach(pl => { if (pl && pl.id) liveIds.add(pl.id); });
     for (const key of Object.keys(gameState.scoutingIntel)) {
       if (!liveIds.has(key)) delete gameState.scoutingIntel[key];
+    }
+    if (Array.isArray(gameState.sellOnRights)) {
+      gameState.sellOnRights = gameState.sellOnRights.filter(r => r && r.playerId && liveIds.has(r.playerId));
+    }
+    if (Array.isArray(gameState.targetShortlist)) {
+      gameState.targetShortlist = gameState.targetShortlist.filter(id => id && liveIds.has(id));
     }
   }
   if (playerClub && typeof playerClub.boardConfidence === 'number') {
@@ -14703,8 +14927,12 @@ function startNextSeason() {
   if (playerClub && playerClub.manager) {
     const pMgr = playerClub.manager;
     if ((pMgr.age || 45) >= 72) {
-      addDailyLog(`【監督退任】${pMgr.name}監督（${pMgr.age}歳）が勇退しました（経営 > 監督・指導陣）。`);
+      if (typeof syncManagerToClubHistory === 'function') {
+        syncManagerToClubHistory(playerClub, pMgr, { isCurrent: false });
+      }
+      addDailyLog(`【監督退任】${pMgr.name}監督（${pMgr.age}歳）が勇退しました。後任監督を招聘してください（経営 > 監督・指導陣）。`);
       playerClub.manager = null;
+      gameState.pendingManagerRenewalDecision = true;
     } else if ((pMgr.contractYears || 0) <= 0) {
       pMgr.contractYears = 0;
       gameState.pendingManagerRenewalDecision = true;
@@ -29817,7 +30045,15 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
   gameState.lastMatchTicker = null;
   gameState.lastSettlement = null;
   if (typeof ensureClubHallOfFame === 'function') {
-    ensureClubHallOfFame().seasonTopTransfer = null;
+    const hofNext = ensureClubHallOfFame();
+    hofNext.seasonTopTransfer = null;
+    if (hofNext.milestonesIssued && typeof hofNext.milestonesIssued === 'object') {
+      for (const mk of Object.keys(hofNext.milestonesIssued)) {
+        if (mk.startsWith('hat_') || mk.startsWith('streak_')) {
+          delete hofNext.milestonesIssued[mk];
+        }
+      }
+    }
   }
   if (typeof ensurePressConferenceState === 'function') {
     const pcsNext = ensurePressConferenceState();
@@ -29825,6 +30061,7 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
     pcsNext.streakWin = 0;
     pcsNext.streakLoss = 0;
     pcsNext.queuedScenario = null;
+    pcsNext.triggeredKeys = {};
   }
   gameState.selectedPlayerId = null;
   gameState.selectedSlotIndex = null;
@@ -32133,8 +32370,8 @@ function initGame() {
       if (!session || session.completed) return;
 
       if (e.target.id === 'neg-salary-slider' || e.target.id === 'neg-salary-input') {
-        const demandedWage = Math.max(5, Math.round((session.demandedSalary || 500) / 52));
-        const wageVal = Math.max(5, parseInt(e.target.value, 10) || demandedWage);
+        const demandedWage = Math.max(getMinWeeklyWageForDivision(), Math.round((session.demandedSalary || 500) / 52));
+        const wageVal = Math.max(getMinWeeklyWageForDivision(), parseInt(e.target.value, 10) || demandedWage);
         session.offeredWage = wageVal;
         session.offeredSalary = wageVal === demandedWage ? session.demandedSalary : wageVal * 52;
         const slider = document.getElementById('neg-salary-slider');
@@ -33390,42 +33627,57 @@ function ageAndRenewCoachingStaffAtSeasonEnd(playerRetirementLogs = []) {
     });
   }
 
-  const createReplacementFreeManager = () => {
+  const createReplacementFreeManager = (targetRankOverride = null) => {
     const db = (typeof MANAGERS_DATABASE !== 'undefined' && Array.isArray(MANAGERS_DATABASE) && MANAGERS_DATABASE.length > 0)
       ? MANAGERS_DATABASE
       : [{ nationality: 'England', age: 44, preferredFormation: '4-3-3', preferredTactic: 'possession', weeklyWage: 80, bio: '現代的な戦術眼と指導力でチームを牽引する指揮官。' }];
     const tpl = db[randInt(0, db.length - 1)];
     const formPool = ['4-3-3', '4-2-3-1', '4-4-2', '3-5-2', '3-4-3', '4-1-2-3', '5-3-2'];
     const tacPool = ['possession', 'gegenpress', 'counter', 'wingplay', 'parkthebus'];
-    const specPool = ['戦術家', 'モチベーター', '育成重視', '規律重視', 'バランス型'];
+    const specPool = ['戦術の鬼', '人心掌握', '育成の名匠', '規律重視'];
     const natPool = ['England', 'Spain', 'Italy', 'Germany', 'France', 'Portugal', 'Netherlands', 'Argentina', 'Croatia', 'Belgium', 'Japan'];
     const dynForm = formPool[randInt(0, formPool.length - 1)];
     const dynTac = tacPool[randInt(0, tacPool.length - 1)];
     const dynSpec = specPool[randInt(0, specPool.length - 1)];
-    const dynNat = Math.random() < 0.55 ? (tpl.nationality || natPool[randInt(0, natPool.length - 1)]) : natPool[randInt(0, natPool.length - 1)];
-    const baseStat = randInt(58, 86);
+    let rank = targetRankOverride;
+    if (!rank) {
+      const r = Math.random();
+      rank = r < 0.12 ? 'S' : (r < 0.38 ? 'A' : (r < 0.72 ? 'B' : 'C'));
+    }
+    const rankStatRange = { S: [82, 88], A: [74, 81], B: [66, 73], C: [56, 65] }[rank] || [66, 73];
+    const rankWageRange = { S: [95, 135], A: [55, 88], B: [26, 48], C: [10, 24] }[rank] || [26, 48];
+    const baseStat = randInt(rankStatRange[0], rankStatRange[1]);
+    const dynWage = randInt(rankWageRange[0], rankWageRange[1]);
     const dynStats = {
-      tactics: clamp(baseStat + randInt(-8, 10) + (dynSpec === '戦術家' ? 6 : 0), 45, 95),
-      motivation: clamp(baseStat + randInt(-8, 10) + (dynSpec === 'モチベーター' ? 6 : 0), 45, 95),
-      development: clamp(baseStat + randInt(-8, 10) + (dynSpec === '育成重視' ? 6 : 0), 45, 95),
-      discipline: clamp(baseStat + randInt(-8, 10) + (dynSpec === '規律重視' ? 6 : 0), 45, 95)
+      tactics: clamp(baseStat + randInt(-5, 6) + (dynSpec === '戦術の鬼' ? 5 : 0), 45, 95),
+      motivation: clamp(baseStat + randInt(-5, 6) + (dynSpec === '人心掌握' ? 5 : 0), 45, 95),
+      development: clamp(baseStat + randInt(-5, 6) + (dynSpec === '育成の名匠' ? 5 : 0), 45, 95),
+      discipline: clamp(baseStat + randInt(-5, 6) + (dynSpec === '規律重視' ? 5 : 0), 45, 95)
     };
-    // 20%の確率で元クラブ殿堂入りの引退選手から新世代監督を輩出
+    let dynNat = Math.random() < 0.55 ? (tpl.nationality || natPool[randInt(0, natPool.length - 1)]) : natPool[randInt(0, natPool.length - 1)];
+    let dynAge = randInt(36, 54);
+    // 20%の確率で元クラブ殿堂入りの引退選手から新世代監督を輩出（国籍・顔・年齢・フルネームを引き継ぐ）
     let legendBio = `${dynForm}を軸に独自アプローチでチームを構築する新世代指揮官。`;
-    let legendName = null;
+    let pickedLegend = null;
     if (Math.random() < 0.20 && gameState.clubHallOfFame && gameState.clubHallOfFame.players) {
       const retiredLegends = Object.values(gameState.clubHallOfFame.players)
         .filter(e => e && e.isRetired && e.name && !usedStaffNames.has(e.name) && (e.apps || 0) >= 60);
       if (retiredLegends.length > 0) {
-        const pickedLeg = retiredLegends[randInt(0, retiredLegends.length - 1)];
-        legendName = pickedLeg.name;
-        legendBio = `現役時代に通算${pickedLeg.apps}試合出場を果たした元名選手が指導者へ転身。`;
+        pickedLegend = retiredLegends[randInt(0, retiredLegends.length - 1)];
+        if (pickedLegend.nationality) dynNat = pickedLegend.nationality;
+        if (typeof pickedLegend.retiredAge === 'number' || typeof pickedLegend.age === 'number') {
+          const baseObAge = Number(pickedLegend.retiredAge || pickedLegend.age || 35);
+          dynAge = clamp(baseObAge + randInt(1, 4), 35, 55);
+        }
+        legendBio = `現役時代に通算${pickedLegend.apps}試合出場を果たした元名選手が指導者へ転身。`;
       }
     }
     const createdMgr = createManager({
       ...tpl,
+      rank,
+      weeklyWage: dynWage,
       nationality: dynNat,
-      age: randInt(36, 54),
+      age: dynAge,
       preferredFormation: dynForm,
       preferredTactic: dynTac,
       specialty: dynSpec,
@@ -33433,9 +33685,14 @@ function ageAndRenewCoachingStaffAtSeasonEnd(playerRetirementLogs = []) {
       bio: legendBio,
       contractYears: 3
     }, null, usedStaffNames);
-    if (legendName && createdMgr) {
-      createdMgr.name = legendName;
-      usedStaffNames.add(legendName);
+    if (pickedLegend && createdMgr) {
+      createdMgr.name = pickedLegend.name;
+      if (pickedLegend.fullName) createdMgr.fullName = pickedLegend.fullName;
+      if (pickedLegend.avatarSpec && typeof pickedLegend.avatarSpec === 'object') {
+        createdMgr.avatarData = { ...pickedLegend.avatarSpec };
+      }
+      createdMgr.isClubLegendOb = true;
+      usedStaffNames.add(pickedLegend.name);
     }
     return createdMgr;
   };
@@ -33481,9 +33738,15 @@ function ageAndRenewCoachingStaffAtSeasonEnd(playerRetirementLogs = []) {
             mgr.contractYears = randInt(2, 3);
             mgr.trust = clamp((mgr.trust || 75) + 3, 40, 100);
           } else {
-            let candidateIdx = gameState.freeManagers.findIndex(m => m && (m.age || 45) < 67);
+            const cDiv = typeof getClubDivision === 'function' ? getClubDivision(club) : (club.division || 'd1');
+            const cRep = Number(club.reputation || (cDiv === 'd1' ? 4500 : cDiv === 'd2' ? 2400 : cDiv === 'd3' ? 1400 : 800));
+            const allowedRanks = cDiv === 'd1'
+              ? (cRep >= 6200 ? ['S', 'A'] : ['A', 'B'])
+              : (cDiv === 'd2' ? ['B', 'C'] : ['C']);
+            let candidateIdx = gameState.freeManagers.findIndex(m => m && (m.age || 45) < 67 && allowedRanks.includes(m.rank || 'B'));
             if (candidateIdx === -1) {
-              gameState.freeManagers.push(createReplacementFreeManager());
+              const fallbackRank = allowedRanks[0];
+              gameState.freeManagers.push(createReplacementFreeManager(fallbackRank));
               candidateIdx = gameState.freeManagers.length - 1;
             }
             const nextMgr = gameState.freeManagers.splice(candidateIdx, 1)[0];
@@ -33594,8 +33857,11 @@ function ageAndRenewCoachingStaffAtSeasonEnd(playerRetirementLogs = []) {
     }
     return m.age < 70;
   });
-  while (gameState.freeManagers.length < 6) {
-    const rep = createReplacementFreeManager();
+  const desiredRankCycle = ['S', 'A', 'A', 'B', 'B', 'C'];
+  let cycleIdx = 0;
+  while (gameState.freeManagers.length < 14) {
+    const rep = createReplacementFreeManager(desiredRankCycle[cycleIdx % desiredRankCycle.length]);
+    cycleIdx++;
     agedStaffIds.add(rep.id);
     gameState.freeManagers.push(rep);
   }
@@ -33611,7 +33877,7 @@ function ageAndRenewCoachingStaffAtSeasonEnd(playerRetirementLogs = []) {
         }
         return co.age < 68;
       });
-      while (gameState.freeCoaches[cat].length < 2) {
+      while (gameState.freeCoaches[cat].length < 4) {
         const repCo = createReplacementFreeCoach(cat);
         agedStaffIds.add(repCo.id);
         gameState.freeCoaches[cat].push(repCo);
@@ -43737,7 +44003,7 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
     .sort((a, b) => getActive(a).length - getActive(b).length);
 
   if (criticalShortClubs.length === 0) {
-    const dailyProb = thinClubs.length > 0 ? 0.55 : 0.20;
+    const dailyProb = thinClubs.length > 0 ? 0.85 : 0.65;
     if (!forceDeadlineDeal && Math.random() > dailyProb) return null;
   }
 
@@ -43767,6 +44033,7 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
             const pos = picked.primaryPosition || picked.pos || 'CM';
             engSeller.players = engSeller.players.filter(p => p && p.id !== picked.id);
             engSeller.funds = (engSeller.funds || 0) + fee;
+            engSeller.seasonTransferProfit = (engSeller.seasonTransferProfit || 0) + fee;
             ensureValidSquadAndStarters(engSeller);
             if (typeof autoSelectStarters === 'function') autoSelectStarters(engSeller);
 
@@ -43845,15 +44112,21 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
     }
   }
 
+  const isNotPsrBanned = (c) => !(c && c.psrSanction && (c.psrSanction.transferBanWindows || 0) > 0);
   let buyer = null;
-  if (criticalShortClubs.length > 0) {
-    buyer = criticalShortClubs[0];
-  } else if (thinClubs.length > 0) {
-    buyer = thinClubs[randInt(0, Math.min(2, thinClubs.length - 1))];
+  const openCritical = criticalShortClubs.filter(isNotPsrBanned);
+  const openThin = thinClubs.filter(isNotPsrBanned);
+  if (openCritical.length > 0) {
+    buyer = openCritical[0];
+  } else if (openThin.length > 0) {
+    buyer = openThin[randInt(0, Math.min(2, openThin.length - 1))];
   } else {
-    const eligibleBuyers = allCpuClubs.filter(c => c.players.length < maxSquad);
+    const eligibleBuyers = allCpuClubs.filter(c => c.players.length < maxSquad && isNotPsrBanned(c));
     if (eligibleBuyers.length === 0) return null;
-    buyer = eligibleBuyers[randInt(0, eligibleBuyers.length - 1)];
+    // 資金余剰のある上位・中堅クラブが積極的に補強に動くよう重み付け
+    const richBuyers = eligibleBuyers.filter(c => (c.funds || 0) >= 20000);
+    const pool = (richBuyers.length > 0 && Math.random() < 0.65) ? richBuyers : eligibleBuyers;
+    buyer = pool[randInt(0, pool.length - 1)];
   }
   if (!buyer || buyer.players.length >= maxSquad) return null;
 
@@ -43875,6 +44148,21 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
     if (dfCount < 5) neededPos = 'CB';
     else if (mfCount < 5) neededPos = 'CM';
     else if (fwCount < 3) neededPos = 'CF';
+  } else if (Math.random() < 0.60) {
+    // スタメン最弱ポジションを狙い撃ち補強
+    const starters = buyerActive.filter(p => p && p.isStarter);
+    if (starters.length >= 11) {
+      let weakest = starters[0];
+      let minOvr = getPlayerOverallRating(weakest);
+      for (const sp of starters) {
+        const so = getPlayerOverallRating(sp);
+        if (so < minOvr) {
+          minOvr = so;
+          weakest = sp;
+        }
+      }
+      if (weakest && weakest.pos) neededPos = weakest.pos;
+    }
   }
 
   const finalizeCpuSigning = (playerObj, fromClubName = null) => {
@@ -53986,6 +54274,7 @@ function triggerPressConfFlash(modal) {
 function enqueueAwardPressConference({ category = '受賞会見', title = '', player = null, club = null, question = '', headline = '' }) {
   if (typeof openPressConferenceModal !== 'function') return false;
   if (typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason) return false;
+  if (typeof appSettings !== 'undefined' && appSettings && appSettings.pressConferenceEnabled === false) return false;
   const plName = (player && player.name) || '受賞選手';
   const scenario = {
     category,
@@ -55054,8 +55343,8 @@ function resolveRetirementConsultationDecision(playerId, decision, forceOutcome 
 
       let renewedMsg = '';
       if ((p.contractYears || 0) <= 1) {
-        const oldWage = p.wage || Math.max(5, Math.round((p.salary || 260) / 52));
-        const newWage = Math.max(5, Math.round(oldWage * 0.9));
+        const oldWage = p.wage || Math.max(getMinWeeklyWageForDivision(), Math.round((p.salary || 260) / 52));
+        const newWage = Math.max(getMinWeeklyWageForDivision(), Math.round(oldWage * 0.9));
         p.wage = newWage;
         p.salary = newWage * 52;
         p.contractYears = Math.max(2, (p.contractYears || 0) + 1);

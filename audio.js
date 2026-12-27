@@ -177,7 +177,8 @@ const SoundEngine = (() => {
 
   function isHttpEnvironment() {
     if (typeof window === 'undefined' || !window.location) return false;
-    return window.location.protocol === 'http:' || window.location.protocol === 'https:';
+    const proto = window.location.protocol;
+    return proto === 'http:' || proto === 'https:' || proto === 'capacitor:' || proto === 'ionic:';
   }
 
   function isFastForwardSuppressed(opts) {
@@ -1041,13 +1042,18 @@ const SoundEngine = (() => {
 
   function playGoalCheerRoarLayers(ctx, buf, offsetSec, startTime, nodeGain) {
     let layerCount = 0;
-    const attachAndTrack = (source, gainNode) => {
+    const attachAndTrack = (source, gainNode, extraNodes = []) => {
       layerCount += 1;
-      const entry = { source, gainNode };
+      const entry = { source, gainNode, extraNodes };
       state.activeBufferNodes.add(entry);
       source.onended = () => {
         state.activeBufferNodes.delete(entry);
         try { source.disconnect(); } catch (e) {}
+        if (Array.isArray(extraNodes)) {
+          for (let i = 0; i < extraNodes.length; i++) {
+            try { if (extraNodes[i]) extraNodes[i].disconnect(); } catch (e) {}
+          }
+        }
         try { gainNode.disconnect(); } catch (e) {}
       };
     };
@@ -1106,6 +1112,7 @@ const SoundEngine = (() => {
         g.gain.setValueAtTime(clampNum(nodeGain * ly.gainMul * 0.94, 0.05, 2.2), t0 + 2.4);
         g.gain.exponentialRampToValueAtTime(0.0008, t0 + 5.2);
 
+        const extraNodes = [];
         if (typeof ctx.createBiquadFilter === 'function') {
           const lowBoost = ctx.createBiquadFilter();
           lowBoost.type = 'lowshelf';
@@ -1123,12 +1130,14 @@ const SoundEngine = (() => {
           lp.frequency.setValueAtTime(4200, t0);
           lp.Q.setValueAtTime(0.65, t0);
 
+          extraNodes.push(lowBoost, vCut, lp);
           src.connect(lowBoost);
           lowBoost.connect(vCut);
           vCut.connect(lp);
           if (typeof ctx.createStereoPanner === 'function') {
             const pan = ctx.createStereoPanner();
             pan.pan.setValueAtTime(ly.pan, t0);
+            extraNodes.push(pan);
             lp.connect(pan);
             pan.connect(g);
           } else {
@@ -1138,7 +1147,7 @@ const SoundEngine = (() => {
           src.connect(g);
         }
         g.connect(state.seChannelGainNode);
-        attachAndTrack(src, g);
+        attachAndTrack(src, g, extraNodes);
         src.start(t0, ly.offset);
         src.stop(t0 + 5.3);
       });
@@ -1155,17 +1164,19 @@ const SoundEngine = (() => {
       cheerGain.gain.linearRampToValueAtTime(peakGain, startTime + 0.04);
       cheerGain.gain.setValueAtTime(peakGain * 0.90, startTime + Math.max(0.25, limitSec - 0.65));
       cheerGain.gain.exponentialRampToValueAtTime(0.0008, startTime + limitSec);
+      const cheerExtraNodes = [];
       if (typeof ctx.createBiquadFilter === 'function') {
         const clp = ctx.createBiquadFilter();
         clp.type = 'lowpass';
         clp.frequency.setValueAtTime(3600, startTime);
+        cheerExtraNodes.push(clp);
         cheerSrc.connect(clp);
         clp.connect(cheerGain);
       } else {
         cheerSrc.connect(cheerGain);
       }
       cheerGain.connect(state.seChannelGainNode);
-      attachAndTrack(cheerSrc, cheerGain);
+      attachAndTrack(cheerSrc, cheerGain, cheerExtraNodes);
       cheerSrc.start(startTime, offsetSec);
       cheerSrc.stop(startTime + limitSec + 0.04);
     }
@@ -1253,8 +1264,9 @@ const SoundEngine = (() => {
           lp.Q.setValueAtTime(0.7, startTime);
 
           src.connect(lp);
+          let pan = null;
           if (typeof ctx.createStereoPanner === 'function') {
-            const pan = ctx.createStereoPanner();
+            pan = ctx.createStereoPanner();
             pan.pan.setValueAtTime(ly.pan, startTime);
             lp.connect(pan);
             pan.connect(g);
@@ -1268,6 +1280,7 @@ const SoundEngine = (() => {
             state.activeBufferNodes.delete(entry);
             try { src.disconnect(); } catch (e) {}
             try { lp.disconnect(); } catch (e) {}
+            try { if (pan) pan.disconnect(); } catch (e) {}
             try { g.disconnect(); } catch (e) {}
           };
           src.start(startTime, ly.offset);
@@ -1636,6 +1649,11 @@ const SoundEngine = (() => {
       src.connect(bp);
       bp.connect(gain);
       gain.connect(dest);
+      src.onended = () => {
+        try { src.disconnect(); } catch (_) {}
+        try { bp.disconnect(); } catch (_) {}
+        try { gain.disconnect(); } catch (_) {}
+      };
       src.start(startAt);
       src.stop(startAt + durSec + 0.005);
     }
@@ -1707,6 +1725,10 @@ const SoundEngine = (() => {
         g.gain.exponentialRampToValueAtTime(0.0008, now + decays[i]);
         osc.connect(g);
         g.connect(ctx.destination);
+        osc.onended = () => {
+          try { osc.disconnect(); } catch (_) {}
+          try { g.disconnect(); } catch (_) {}
+        };
         osc.start(now);
         osc.stop(now + decays[i] + 0.02);
       }
@@ -1841,6 +1863,8 @@ const SoundEngine = (() => {
     setCrowdExcitement,
     playCrowdAnticipationSwell,
     syncFromSettings,
+    pauseForBackground: handleBackgroundPause,
+    resumeFromForeground: handleForegroundResume,
     getDebugState,
     manifest: AUDIO_MANIFEST
   };

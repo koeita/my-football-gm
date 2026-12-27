@@ -198,10 +198,17 @@
         AppPlugin.addListener('appStateChange', (stateInfo) => {
           const isActive = Boolean(stateInfo && stateInfo.isActive);
           if (!isActive) {
+            if (root.SoundEngine && typeof root.SoundEngine.pauseForBackground === 'function') {
+              try { root.SoundEngine.pauseForBackground(); } catch (_) {}
+            }
             if (typeof root.flushPendingAutoSave === 'function') {
               try { root.flushPendingAutoSave(); } catch (_) {}
             } else if (typeof root.saveGameToStorage === 'function' && root.gameState && root.gameState.hasStartedOnce) {
               try { root.saveGameToStorage(true); } catch (_) {}
+            }
+          } else {
+            if (root.SoundEngine && typeof root.SoundEngine.resumeFromForeground === 'function') {
+              try { root.SoundEngine.resumeFromForeground(); } catch (_) {}
             }
           }
         });

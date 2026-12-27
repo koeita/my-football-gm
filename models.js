@@ -4066,10 +4066,27 @@ function replenishCpuSquadToMinimum(club, minActive = CPU_MIN_ACTIVE_SQUAD_SIZE,
   const mfPositions = ['DM', 'CM', 'LM', 'RM', 'AM'];
   const fwPositions = ['LW', 'RW', 'CF'];
   const fallbackPositions = ['CB', 'CM', 'CF', 'LB', 'RB', 'DM', 'LW', 'RW', 'AM'];
+  const homeRatioByDiv = { d1: 0.48, d2: 0.75, d3: 0.82, d4: 0.88 };
+  const activeHomeNat = typeof getActiveHomeNationality === 'function' ? getActiveHomeNationality() : 'England';
+  const pickLeastPopulatedPos = (actList, candidates) => {
+    let bestPos = candidates[0];
+    let minCnt = Infinity;
+    for (const cPos of candidates) {
+      const cnt = actList.filter(p => p && p.pos === cPos).length;
+      if (cnt < minCnt) {
+        minCnt = cnt;
+        bestPos = cPos;
+      }
+    }
+    return bestPos;
+  };
 
   const createGraduate = (pos, ageRange = [17, 20]) => {
     const targetOvr = clamp(baseTierOvr + randInt(-4, 4), minGradOvr, maxGradOvr);
-    const p = createPlayer(pos, targetOvr + 2, false, nameSet, ageRange);
+    const forcedNat = typeof pickWeightedNationality === 'function'
+      ? pickWeightedNationality(homeRatioByDiv[clubDiv] || 0.55, activeHomeNat)
+      : null;
+    const p = createPlayer(pos, targetOvr + 2, false, nameSet, ageRange, null, forcedNat);
     p.clubId = club.id;
     p.isFreeAgent = false;
     p.contractYears = randInt(3, 5);
@@ -4104,10 +4121,10 @@ function replenishCpuSquadToMinimum(club, minActive = CPU_MIN_ACTIVE_SQUAD_SIZE,
     const mfCount = act.filter(p => mfPositions.includes(p.pos)).length;
     const fwCount = act.filter(p => fwPositions.includes(p.pos)).length;
     let nextPos;
-    if (dfCount < targetDf) nextPos = dfPositions[dfCount % dfPositions.length];
-    else if (mfCount < targetMf) nextPos = mfPositions[mfCount % mfPositions.length];
-    else if (fwCount < targetFw) nextPos = fwPositions[fwCount % fwPositions.length];
-    else nextPos = fallbackPositions[guard % fallbackPositions.length];
+    if (dfCount < targetDf) nextPos = pickLeastPopulatedPos(act, dfPositions);
+    else if (mfCount < targetMf) nextPos = pickLeastPopulatedPos(act, mfPositions);
+    else if (fwCount < targetFw) nextPos = pickLeastPopulatedPos(act, fwPositions);
+    else nextPos = pickLeastPopulatedPos(act, fallbackPositions);
     createGraduate(nextPos, [17, 20]);
     added++;
   }
@@ -4144,13 +4161,18 @@ function replenishCpuSquadOffseason(club, usedNames = null) {
   const fallbackPositions = ['CB', 'CM', 'CF', 'LB', 'RB', 'DM', 'LW', 'RW', 'AM'];
 
   // 長期高齢化防止：各CPUクラブにU-21世代が最低3名在籍するよう毎年若手枠を補充
+  const homeRatioByDivOff = { d1: 0.48, d2: 0.75, d3: 0.82, d4: 0.88 };
+  const activeHomeNatOff = typeof getActiveHomeNationality === 'function' ? getActiveHomeNationality() : 'England';
   let guard = 0;
   while (getClubActiveSquadPlayers(club).filter(p => (p.age || 25) <= 21).length < 3 && club.players.length < 27 && guard < 2) {
     guard++;
     const act = getClubActiveSquadPlayers(club);
     const pos = fallbackPositions[(act.length + guard) % fallbackPositions.length];
     const targetOvr = clamp(baseTierOvr + randInt(-4, 4), minGradOvr, maxGradOvr);
-    const p = createPlayer(pos, targetOvr + 2, false, nameSet, [17, 19]);
+    const forcedNatOff = typeof pickWeightedNationality === 'function'
+      ? pickWeightedNationality(homeRatioByDivOff[clubDiv] || 0.55, activeHomeNatOff)
+      : null;
+    const p = createPlayer(pos, targetOvr + 2, false, nameSet, [17, 19], null, forcedNatOff);
     p.clubId = club.id;
     p.isFreeAgent = false;
     p.contractYears = randInt(3, 5);
@@ -5532,8 +5554,9 @@ function getPotentialHeadroomFactor(player, curOvr) {
   if (gap >= 12) return 1.25;
   if (gap >= 6) return 1.05;
   if (gap >= 2) return 0.72;
-  if (gap >= 1) return 0.42;
-  return 0.14;
+  if (gap >= 1) return 0.40;
+  if (gap === 0) return 0.02;
+  return 0.0;
 }
 
 /**
@@ -5603,6 +5626,11 @@ function applyPostMatchRealTimeGrowth(player, club, rating, goals = 0, assists =
     } else if (curOvr >= 73) {
       divScale = 0.70;
     }
+  } else {
+    // 自クラブにも高OVR帯の成長減衰を適用し、全員OVR90+への過剰インフレを防ぐ
+    if (curOvr >= 88) divScale = 0.18;
+    else if (curOvr >= 83) divScale = 0.35;
+    else if (curOvr >= 78) divScale = 0.55;
   }
 
   const w = getPositionGrowthWeights(player.primaryPosition || player.pos || 'CM');
@@ -5757,11 +5785,24 @@ function shouldPlayerRetire(player, divKey = null) {
   const minFloorByDiv = { d1: 52, d2: 45, d3: 40, d4: 35 };
   const floorOvr = divKey && minFloorByDiv[divKey] ? minFloorByDiv[divKey] : 42;
   if ((player.age || 25) >= 31 && ovr < floorOvr && Math.random() < 0.60) return true;
-  if (player.age < 33) return false;
+  const isGk = (player.pos === 'GK' || player.primaryPosition === 'GK');
+  if (isGk) {
+    if (player.age < 35) return false;
+  } else if (player.age < 33) {
+    return false;
+  }
   let baseProb = 0.28;
-  if (player.age === 34) baseProb = 0.45;
-  else if (player.age === 35) baseProb = 0.65;
-  else if (player.age >= 36) baseProb = 0.85;
+  if (isGk) {
+    if (player.age === 35) baseProb = 0.22;
+    else if (player.age === 36) baseProb = 0.35;
+    else if (player.age === 37) baseProb = 0.50;
+    else if (player.age === 38) baseProb = 0.65;
+    else if (player.age >= 39) baseProb = 0.85;
+  } else {
+    if (player.age === 34) baseProb = 0.45;
+    else if (player.age === 35) baseProb = 0.65;
+    else if (player.age >= 36) baseProb = 0.85;
+  }
   if (ovr < floorOvr + 4) baseProb += 0.18;
 
   const normCurve = typeof normalizeGrowthCurveId === 'function' ? normalizeGrowthCurveId(player.growthCurve) : player.growthCurve;
@@ -7153,7 +7194,9 @@ function calculateProjectedMatchdayCommercial(club, options = {}) {
       enabledMerchCount += 1;
       merchRevenueK += revenueK;
       merchCostK += totalCostK;
-      if (netProfitK >= 0) {
+      if (priceRatio > 1.25) {
+        supporterMoodDelta -= Math.min(10, Math.round((priceRatio - 1.25) * 22));
+      } else if (netProfitK >= 0) {
         supporterMoodDelta += Math.round((item.supporterBonus || 0) * Math.min(1.2, supporterTurnoutPct / 80));
       }
     }
@@ -7831,10 +7874,18 @@ function evaluateClubPSR(club) {
   if (!club || !Array.isArray(club.psrHistory)) return { total3YrNet: 0, isBreach: false, pointsDeduction: 0 };
   const recent3 = club.psrHistory.slice(-3);
   const total3YrNet = recent3.reduce((acc, row) => acc + (row.netProfit || 0), 0);
-  const limit = typeof PSR_MAX_3YR_DEFICIT === 'number' ? PSR_MAX_3YR_DEFICIT : -105000;
+  const clubDiv = typeof getClubDivision === 'function' ? getClubDivision(club) : (club.division || 'd1');
+  const limitByDiv = {
+    d1: typeof PSR_MAX_3YR_DEFICIT === 'number' ? PSR_MAX_3YR_DEFICIT : -105000,
+    d2: -39000,
+    d3: -12000,
+    d4: -5000
+  };
+  const limit = limitByDiv[clubDiv] || -105000;
+  const severeMargin = clubDiv === 'd1' ? 30000 : (clubDiv === 'd2' ? 12000 : (clubDiv === 'd3' ? 4000 : 2000));
   const isBreach = total3YrNet < limit;
-  const pointsDeduction = isBreach ? (total3YrNet < limit - 30000 ? 10 : 6) : 0;
-  return { total3YrNet, isBreach, pointsDeduction };
+  const pointsDeduction = isBreach ? (total3YrNet < limit - severeMargin ? 10 : 6) : 0;
+  return { total3YrNet, isBreach, pointsDeduction, limit };
 }
 
 /**
@@ -8100,13 +8151,13 @@ function createYouthScoutProspect(regionDef, targetRole = 'ANY') {
     ensurePlayerAvatarData(prospect);
   }
   prospect.isHomegrown = (nat === activeHomeNat);
-  prospect.isYouthGraduate = true;
+  prospect.isYouthGraduate = (nat === activeHomeNat);
   prospect.promotedFromYouth = false;
   prospect.seasonHistory = [];
   prospect.careerStats = { appearances: 0, goals: 0, assists: 0 };
 
   // スカウト網・練習施設Lvと地域ボーナスを反映した能力＆ポテンシャル再評価
-  const boost = Math.floor((sLv - 1) * 0.55 + (tLv - 1) * 0.30 + (regionDef.potentialBonus || 0) * 0.6);
+  const boost = Math.floor((sLv - 1) * 0.45 + (tLv - 1) * 0.25 + (regionDef.potentialBonus || 0) * 0.5);
   const scoutCapByDiv = { d4: 55, d3: 61, d2: 67, d1: 74 };
   const sCap = scoutCapByDiv[pDiv] || 74;
   if (boost > 0) {
@@ -8117,10 +8168,10 @@ function createYouthScoutProspect(regionDef, targetRole = 'ANY') {
     }
     prospect.attributes = pAttrs;
   }
-  const sBonusRoll = Math.random() - ((sLv - 1) * 0.02) - ((regionDef.potentialBonus || 0) * 0.03);
-  if (sBonusRoll < 0.14) prospect.potential = 'S';
-  else if (sBonusRoll < 0.44) prospect.potential = 'A';
-  else if (sBonusRoll < 0.84) prospect.potential = 'B';
+  const sBonusRoll = Math.random() - ((sLv - 1) * 0.008) - ((regionDef.potentialBonus || 0) * 0.012);
+  if (sBonusRoll < 0.06) prospect.potential = 'S';
+  else if (sBonusRoll < 0.28) prospect.potential = 'A';
+  else if (sBonusRoll < 0.72) prospect.potential = 'B';
   else prospect.potential = 'C';
   prospect.potentialGrade = prospect.potential;
   if (typeof syncPlayerPotentialCap === 'function') {
