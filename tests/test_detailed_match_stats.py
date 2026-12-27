@@ -763,11 +763,11 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
         self.assertIn('recordMatchTeamStatsForClubs(compType, m.awayClub, m.homeClub, leg2Payload)', comp_src)
         self.assertIn('recordMatchTeamStatsForClubs(compType, m.homeClub, m.awayClub, koPayload)', comp_src)
         self.assertIn('seasonTeamStats: c.seasonTeamStats', comp_src)
-        self.assertIn('style.css?v=20261227_1240', idx_src)
-        self.assertIn('main.js?v=20261227_1240', idx_src)
-        self.assertIn('competitions.js?v=20261227_1240', idx_src)
-        self.assertIn('storage.js?v=20261227_1230', idx_src)
-        self.assertIn('match-engine.js?v=20261227_1820', idx_src)
+        self.assertIn('style.css?v=20261227_2325', idx_src)
+        self.assertIn('main.js?v=20261227_2355', idx_src)
+        self.assertIn('competitions.js?v=20261227_2359', idx_src)
+        self.assertIn('storage.js?v=20261227_2355', idx_src)
+        self.assertIn('match-engine.js?v=20261227_2355', idx_src)
         css_src = self._read('style.css')
         # .club-detail-body が flex column の圧縮を起こさないこと（ホーム/アウェイ表の高さ0潰れ防止）
         self.assertIn('.club-detail-body {\n  display: block;', css_src.replace('\r\n', '\n'))
@@ -1284,6 +1284,159 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
         self.assertEqual(out['oldSave']['hSot'], 4)
         self.assertEqual(out['oldSave']['aSot'], 2)
         self.assertTrue(out['htmlHasStrip'])
+
+    def test_other_team_stats_persistence_labels_and_foreign_cups(self):
+        """他チーム選手のseasonExtStats保存・competitionStats保持・他国大会ラベル・他国カップ集計・クラブ詳細選手マージを検証"""
+        storage_src = self._read('storage.js')
+        me_src = self._read('match-engine.js')
+        comp_src = self._read('competitions.js')
+        main_src = self._read('main.js')
+
+        # 1. storage.js: compressHistでseasonExtStatsを削除しない / appsキーで保持 / ロード時自動復元あり
+        compress_block = storage_src.split('if (compressHist) {', 1)[1].split('}', 1)[0]
+        self.assertNotIn('delete rest.seasonExtStats;', compress_block)
+        self.assertIn('(st.appearances || st.apps || 0) > 0', storage_src)
+        self.assertIn('const restoreExtIfMissing = (p) => {', storage_src)
+        self.assertIn("if (!ck || ck === 'preseasonCup'", storage_src)
+
+        # 2. competitions.js: 他国カップ戦でもcompKeyを_syncForeignClubMatchPlayerStatsへ渡す
+        self.assertIn("_syncForeignClubMatchPlayerStats(m.homeClub, res.homeScore, res.awayScore, isHomeWin, isDraw, pIndex, resolvedCompKey);", comp_src)
+        self.assertIn("_syncForeignClubMatchPlayerStats(m.awayClub, res.awayScore, res.homeScore, isAwayWin, isDraw, pIndex, resolvedCompKey);", comp_src)
+        self.assertIn("_advanceForeignCupForDay(entry.cup, dayIndex, false, sharedPlayerIndex, `foreign:${cc}:cup`);", comp_src)
+        self.assertIn("_advanceForeignCupForDay(entry.leagueCup, dayIndex, false, sharedPlayerIndex, `foreign:${cc}:lcup`);", comp_src)
+
+        # 3. main.js: 全公式戦表示のcompRowsフォールバック、他国クラブ詳細のc.playersマージ＆-D2表記
+        self.assertIn("const fDivKey = String(euroDef._foreignDivKey || euroDef.division || 'd1').toUpperCase();", main_src)
+        self.assertIn('const leagueLabel = `${countryCode}-${/^D[1-4]$/.test(fDivKey) ? fDivKey : \'D1\'}`;', main_src)
+        self.assertIn('getEuropeanCompetitionClubsWithPlayers', main_src)
+        self.assertIn('xa: aggXa,', main_src)
+
+        # 4. Node実行検証：resolveCompetitionShortLabel の他国キー変換 & compactPlayerForSave の seasonExtStats 保持
+        script = r"""
+        const fs = require('fs');
+        const vm = require('vm');
+        const ctx = vm.createContext({
+          console, Math, Number, String, Array, Object, Map, Set, Date, JSON,
+          window: {},
+          clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
+          getDivisionCode: (dk) => `ENG-${String(dk || 'd1').toUpperCase()}`,
+          getCountryLeagueConfig: (cc) => {
+            if (cc === 'ESP') return { domesticCupCode: 'S-CUP' };
+            if (cc === 'ITA') return { domesticCupCode: 'I-CUP' };
+            return null;
+          },
+          gameState: { clubs: [], matchHistory: [] },
+        });
+        ctx.window = ctx;
+        vm.runInContext(fs.readFileSync('./match-engine.js', 'utf8'), ctx);
+
+        const labels = {
+          espD1: ctx.resolveCompetitionShortLabel('foreign:ESP:d1'),
+          itaD2: ctx.resolveCompetitionShortLabel('foreign:ITA:d2'),
+          espCup: ctx.resolveCompetitionShortLabel('foreign:ESP:cup'),
+          fraLcup: ctx.resolveCompetitionShortLabel('foreign:FRA:lcup'),
+          gerCup: ctx.resolveCompetitionShortLabel('foreign:GER:cup'),
+          engD1: ctx.resolveCompetitionShortLabel('d1'),
+        };
+
+        const stSrc = fs.readFileSync('./storage.js', 'utf8');
+        const mFn = stSrc.match(/const PLAYER_SAVE_FALSE_DEFAULTS[\s\S]*?function compactPlayerForSave[\s\S]*?\n\}/);
+        const stCtx = vm.createContext({
+          console, Math, Number, String, Array, Object, Set, Map,
+          getPlayerFiveAttributes: () => ({ finishing: 70, dribbling: 70, passing: 70, pace: 70, defending: 70, stamina: 70 }),
+        });
+        const arraysEq = 'function arraysEqualShallow(a,b){return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);}';
+        const helpers = 'function isPlainEmptyTriStat(){return false;} function isDefaultContractClauses(){return false;}';
+        vm.runInContext(arraysEq + '\n' + helpers + '\n' + mFn[0], stCtx);
+        const cpuWithExt = stCtx.compactPlayerForSave({
+          id: 'p1', name: 'A', pos: 'CM', ovr: 78,
+          seasonExtStats: { minutes: 450, starts: 5, shots: 8, xg: 1.12 }
+        }, true);
+        const cpuEmptyExt = stCtx.compactPlayerForSave({
+          id: 'p2', name: 'B', pos: 'CB', ovr: 72,
+          seasonExtStats: { minutes: 0, starts: 0, shots: 0, xg: 0 }
+        }, true);
+
+        console.log(JSON.stringify({
+          labels,
+          keptExt: cpuWithExt.seasonExtStats || null,
+          droppedEmptyExt: !('seasonExtStats' in cpuEmptyExt)
+        }));
+        """
+        out = self._run_node(script)
+        self.assertEqual(out['labels'], {
+            'espD1': 'ESP-D1',
+            'itaD2': 'ITA-D2',
+            'espCup': 'S-CUP',
+            'fraLcup': 'L-CUP',
+            'gerCup': 'G-CUP',
+            'engD1': 'ENG-D1',
+        })
+        self.assertEqual(out['keptExt'], {'minutes': 450, 'starts': 5, 'shots': 8, 'xg': 1.12})
+        self.assertTrue(out['droppedEmptyExt'])
+
+    def test_lower_division_no_data_ui_and_foreign_promotion_fill(self):
+        """ENG 3・4部のクラブ詳細オープン・未登録クラブの『情報なし』表示・他国1部昇格クラブの自動選手補充を検証"""
+        main_src = self._read('main.js')
+        models_src = self._read('models.js')
+        comp_src = self._read('competitions.js')
+        storage_src = self._read('storage.js')
+        idx_src = self._read('index.html')
+
+        self.assertIn('const allDomestic = typeof getAllEnglishLeagueClubs === \'function\'', main_src)
+        self.assertIn('hasSquadData: players.length > 0,', main_src)
+        self.assertIn('<span>登録 <strong class="text-muted">情報なし</strong></span>', main_src)
+        self.assertIn('<div class="cd-flat-row text-muted" style="font-size:12px;">情報なし</div>', main_src)
+        self.assertIn('function generateEuropeanTransferList(existingUsedNames = null, scoutingLv = 1, options = null)', models_src)
+        self.assertIn('if (isSeasonRefresh && !isPre && !onlyMissingClubs)', models_src)
+        self.assertIn('if (!(onlyMissingClubs && clubPlayers.length > 0) && clubPlayers.length < targetSize)', models_src)
+        self.assertIn('generateEuropeanTransferList(null, 1, { onlyMissingClubs: true });', comp_src)
+        self.assertIn('generateEuropeanTransferList(null, 1, { onlyMissingClubs: true });', storage_src)
+        self.assertIn('models.js?v=20261227_2345', idx_src)
+
+    def test_audit_fixes_ai_dstats_autoleg1_foreign_cards_and_minutes(self):
+        """AI戦dStats一本化・2レグ第1戦自動消化の個人スタッツ記録・他国カード/MOM/合計一致・圧縮保持・欧州履歴・/90係数統一を検証"""
+        comp_src = self._read('competitions.js')
+        me_src = self._read('match-engine.js')
+        storage_src = self._read('storage.js')
+        main_src = self._read('main.js')
+
+        # 1. AI戦（下部リーグ・欧州LP・カップ2レグ・一発勝負）で dStats を展開
+        self.assertIn('...((quickStatRes && quickStatRes.dStats) || {}),', comp_src)
+        self.assertIn('...((euroQuickRes && euroQuickRes.dStats) || {}),', comp_src)
+        self.assertIn('...((leg1StatRes && leg1StatRes.dStats) || {}),', comp_src)
+        self.assertIn('...((leg2StatRes && leg2StatRes.dStats) || {}),', comp_src)
+        self.assertIn('...((koStatRes && koStatRes.dStats) || {}),', comp_src)
+
+        # 2. プレイヤー2レグ第1戦の自動消化で個人スタッツも記録
+        self.assertEqual(me_src.count('const autoLeg1Stats = simulateAndRecordQuickMatchPlayerStats('), 2)
+        self.assertIn("week: 'PO_L1',", me_src)
+        self.assertIn('week: `${roundKey}_L1`,', me_src)
+
+        # 3. 他国リーグ：カード/MOM加算とフルスカッド時のチーム/個人合計渡し
+        self.assertIn('function _awardForeignMatchMom(hAgg, aAgg, compKey = null)', comp_src)
+        self.assertIn('_awardForeignMatchMom(hAgg, aAgg, compKey);', comp_src)
+        self.assertIn('_awardForeignMatchMom(hCupAgg, aCupAgg, resolvedCompKey);', comp_src)
+        self.assertIn('function _reconcileForeignSideSavesAndBlocks(agg, expectedSaves, expectedBlocks)', comp_src)
+        self.assertIn('e.yellowCards = (e.yellowCards || 0) + pYc;', comp_src)
+        self.assertIn('e.redCards = (e.redCards || 0) + pRc;', comp_src)
+        self.assertIn('homeShots: Math.max(res.homeScore, hAgg.shots),', comp_src)
+        self.assertIn('awayShots: Math.max(res.awayScore, aAgg.shots),', comp_src)
+
+        # 4. storage.js compressHist が移籍内訳・直近評価点を消さない
+        compress_block = storage_src.split('if (compressHist) {', 1)[1].split('}', 1)[0]
+        self.assertNotIn('delete rest.seasonClubStints;', compress_block)
+        self.assertNotIn('delete rest.seasonPlayedClubs;', compress_block)
+        self.assertNotIn('delete rest.lastMatchRating;', compress_block)
+
+        # 5. main.js 欧州選手の履歴：44試合上限廃止・cleanSheets保存・推定MOM廃止
+        self.assertNotIn('const histApps = Math.min(44, ep.appearances || 0);', main_src)
+        self.assertIn('cleanSheets: ep.cleanSheets || 0,', main_src)
+        self.assertIn('const epMom = ep.momCount || 0;', main_src)
+
+        # 6. /90 分母フォールバック係数が starts*84 + subApps*24 / apps*84 で統一されていること
+        self.assertIn('if (starts > 0 || subApps > 0) return starts * 84 + subApps * 24;', main_src)
+        self.assertIn('return apps * 84;', main_src)
 
 
 if __name__ == '__main__':
