@@ -14785,6 +14785,7 @@ function startNextSeason() {
     club.ga = 0;
     club.gd = 0;
     club.recentForm = [];
+    club.seasonTeamStats = {};
     club.pts = (club.psrSanction && club.psrSanction.pointsDeductedThisSeason > 0)
       ? -club.psrSanction.pointsDeductedThisSeason
       : 0;
@@ -33397,6 +33398,36 @@ function openPastMatchSummaryModal(weekNum) {
         awayPasses: rawMatch.awayPasses || 420,
         homePassAccuracy: rawMatch.homePassAccuracy || 80,
         awayPassAccuracy: rawMatch.awayPassAccuracy || 78,
+        homeBigChances: rawMatch.homeBigChances,
+        awayBigChances: rawMatch.awayBigChances,
+        homeWoodwork: rawMatch.homeWoodwork,
+        awayWoodwork: rawMatch.awayWoodwork,
+        homeThroughPasses: rawMatch.homeThroughPasses,
+        awayThroughPasses: rawMatch.awayThroughPasses,
+        homeCrosses: rawMatch.homeCrosses,
+        awayCrosses: rawMatch.awayCrosses,
+        homeCorners: rawMatch.homeCorners,
+        awayCorners: rawMatch.awayCorners,
+        homeOffsides: rawMatch.homeOffsides,
+        awayOffsides: rawMatch.awayOffsides,
+        homeSaves: rawMatch.homeSaves,
+        awaySaves: rawMatch.awaySaves,
+        homeTackles: rawMatch.homeTackles,
+        awayTackles: rawMatch.awayTackles,
+        homeInterceptions: rawMatch.homeInterceptions,
+        awayInterceptions: rawMatch.awayInterceptions,
+        homeClearances: rawMatch.homeClearances,
+        awayClearances: rawMatch.awayClearances,
+        homeBlocks: rawMatch.homeBlocks,
+        awayBlocks: rawMatch.awayBlocks,
+        homeFouls: rawMatch.homeFouls,
+        awayFouls: rawMatch.awayFouls,
+        homeYellowCards: rawMatch.homeYellowCards,
+        awayYellowCards: rawMatch.awayYellowCards,
+        homeRedCards: rawMatch.homeRedCards,
+        awayRedCards: rawMatch.awayRedCards,
+        yellowCardEvents: rawMatch.yellowCardEvents || [],
+        redCardEvents: rawMatch.redCardEvents || [],
         isPlayerHome: rawMatch.homeId === playerClub.id,
         homeScorers: rawMatch.homeScorers || [],
         awayScorers: rawMatch.awayScorers || [],

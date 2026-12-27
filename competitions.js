@@ -1207,7 +1207,7 @@ function initLowerDivisionLeague(divKey, compKey, defs, name, shortName, fullRos
   } else {
     gameState.competitions[compKey].currentWeek = 0;
     gameState.competitions[compKey].clubs.forEach(c => {
-      c.division = divKey; c.played = 0; c.won = 0; c.drawn = 0; c.lost = 0; c.gf = 0; c.ga = 0; c.gd = 0; c.pts = 0;
+      c.division = divKey; c.played = 0; c.won = 0; c.drawn = 0; c.lost = 0; c.gf = 0; c.ga = 0; c.gd = 0; c.pts = 0; c.seasonTeamStats = {};
       initLightClubFields(c);
       if (shouldFullRoster || (Array.isArray(c.players) && c.players.length >= 11)) ensurePlayableClubStructure(c, divKey);
     });
@@ -1348,7 +1348,19 @@ function advanceLowerDivisionWeek(compKey, divKey) {
     }
 
     if (typeof simulateAndRecordQuickMatchPlayerStats === 'function' && Array.isArray(h.players) && h.players.length >= 11 && Array.isArray(a.players) && a.players.length >= 11) {
-      simulateAndRecordQuickMatchPlayerStats(divKey, h, a, res.homeScore, res.awayScore, { recordOfficial: true });
+      const quickStatRes = simulateAndRecordQuickMatchPlayerStats(divKey, h, a, res.homeScore, res.awayScore, { recordOfficial: true });
+      if (typeof recordMatchTeamStatsForClubs === 'function') {
+        recordMatchTeamStatsForClubs(divKey, h, a, {
+          week: comp.currentWeek,
+          compKey: divKey,
+          homeScore: res.homeScore,
+          awayScore: res.awayScore,
+          homeScorers: (quickStatRes && quickStatRes.homeScorers) || [],
+          awayScorers: (quickStatRes && quickStatRes.awayScorers) || [],
+          yellowCardEvents: (quickStatRes && quickStatRes.yellowCardEvents) || [],
+          redCardEvents: (quickStatRes && quickStatRes.redCardEvents) || []
+        });
+      }
     }
   }
 }

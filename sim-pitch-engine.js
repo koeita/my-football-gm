@@ -240,8 +240,8 @@
     let lastPossSide = 'home';
 
     const stats = {
-      home: { goals: 0, shots: 0, onTarget: 0, passes: 0, passCompleted: 0, clearances: 0, possTicks: 0, crosses: 0, cutbacks: 0, throughPasses: 0, oneTwos: 0, longShots: 0, headers: 0, volleys: 0, chips: 0, rebounds: 0, posts: 0, blocks: 0, freeKicks: 0, penalties: 0 },
-      away: { goals: 0, shots: 0, onTarget: 0, passes: 0, passCompleted: 0, clearances: 0, possTicks: 0, crosses: 0, cutbacks: 0, throughPasses: 0, oneTwos: 0, longShots: 0, headers: 0, volleys: 0, chips: 0, rebounds: 0, posts: 0, blocks: 0, freeKicks: 0, penalties: 0 }
+      home: { goals: 0, shots: 0, onTarget: 0, passes: 0, passCompleted: 0, clearances: 0, possTicks: 0, crosses: 0, cutbacks: 0, throughPasses: 0, oneTwos: 0, longShots: 0, headers: 0, volleys: 0, chips: 0, rebounds: 0, posts: 0, blocks: 0, freeKicks: 0, penalties: 0, corners: 0, saves: 0, tackles: 0, interceptions: 0 },
+      away: { goals: 0, shots: 0, onTarget: 0, passes: 0, passCompleted: 0, clearances: 0, possTicks: 0, crosses: 0, cutbacks: 0, throughPasses: 0, oneTwos: 0, longShots: 0, headers: 0, volleys: 0, chips: 0, rebounds: 0, posts: 0, blocks: 0, freeKicks: 0, penalties: 0, corners: 0, saves: 0, tackles: 0, interceptions: 0 }
     };
     const events = [];
     const frames = recordFrames ? [] : null;
@@ -1488,6 +1488,7 @@
               }
               if (canReach && rng() < saveProb) {
                 stats[atkSide].onTarget += 1;
+                stats[defSide].saves += 1;
                 const saveDirSign = hitY >= defGk.y ? 1 : -1;
                 const diveAct = (hitZ >= 0.85 && dyGk < 1.6)
                   ? 'jump_save'
@@ -1654,6 +1655,7 @@
           if (canReach && rng() < saveProb) {
             // GKセーブ（横っ飛びダイブ / ジャンプセーブを付与し、際どいコースはポスト外へ弾き出す）
             stats[scoringSide].onTarget += 1;
+            stats[defendingSide].saves += 1;
             const saveDirSign = ball.y >= defGk.y ? 1 : -1;
             const diveAct = (ball.z >= 0.85 && dyGk < 1.6)
               ? 'jump_save'
@@ -1688,6 +1690,7 @@
               ball.inFlight = false;
               ball.isShot = false;
               events.push({ type: 'save', side: defendingSide, minute, t: timeSec, actorId: defGk.id, actorName: defGk.name, x: defGk.x, y: defGk.y });
+              stats[cornerSide].corners += 1;
               events.push({ type: 'corner', side: cornerSide, minute, t: timeSec + 0.6, actorId: bestTaker ? bestTaker.id : null, x: cornerX, y: cornerY });
               outOfBoundsState = {
                 ticks: 0,
@@ -1818,6 +1821,7 @@
                 y: cornerY
               }
             };
+            stats[cornerSide].corners += 1;
             events.push({ type: 'corner', side: cornerSide, minute, t: timeSec, actorId: bestTaker ? bestTaker.id : null, x: cornerX, y: cornerY });
           } else {
             const gk = allPlayers.find(p => p.side === defendingSide && p.isGk);
@@ -2157,13 +2161,16 @@
               taker.actAnimTicks = 2;
             } else {
               const recvKind = ball.lastKind;
-              if ((recvKind === 'pass' || recvKind === 'cutback' || recvKind === 'through' || recvKind === 'one_two_return' || recvKind === 'throw_in' || isAerialCross) && taker.side === ball.lastTouchSide && taker.id !== ball.lastTouchId) {
+              const isPassLike = (recvKind === 'pass' || recvKind === 'cutback' || recvKind === 'through' || recvKind === 'one_two_return' || recvKind === 'throw_in' || isAerialCross);
+              if (isPassLike && taker.side === ball.lastTouchSide && taker.id !== ball.lastTouchId) {
                 stats[taker.side].passCompleted += 1;
                 if (!taker.isGk && (recvKind === 'cutback' || recvKind === 'one_two_return') && Math.abs(oppGx - taker.x) < 22) {
                   taker.oneTouchReadyTicks = 2;
                 } else if (!taker.isGk && recvKind === 'through' && Math.abs(oppGx - taker.x) < 34) {
                   taker.breakawayTicks = 12;
                 }
+              } else if (isPassLike && !taker.isGk && taker.side !== ball.lastTouchSide) {
+                stats[taker.side].interceptions += 1;
               }
               ball.holderId = taker.id;
               ball.lastTouchSide = taker.side;
@@ -2188,6 +2195,7 @@
           if (d < cfg.tackleRadius) {
             const ovrDiff = (o.ovr - holder.ovr) * 0.0065;
             if (rng() < clamp(cfg.tackleProbBase + ovrDiff, 0.05, 0.48)) {
+              stats[o.side].tackles += 1;
               holder.kickCooldown = 1.4;
               o.tackleProtect = 0.6;
               if (rng() < 0.34) {
@@ -2296,6 +2304,22 @@
       awayPassPct: stats.away.passes > 0 ? Math.round((stats.away.passCompleted / stats.away.passes) * 100) : 0,
       homeClearances: stats.home.clearances,
       awayClearances: stats.away.clearances,
+      homeCorners: stats.home.corners,
+      awayCorners: stats.away.corners,
+      homeSaves: stats.home.saves,
+      awaySaves: stats.away.saves,
+      homeTackles: stats.home.tackles,
+      awayTackles: stats.away.tackles,
+      homeInterceptions: stats.home.interceptions,
+      awayInterceptions: stats.away.interceptions,
+      homeWoodwork: stats.home.posts,
+      awayWoodwork: stats.away.posts,
+      homeBlocks: stats.home.blocks,
+      awayBlocks: stats.away.blocks,
+      homeCrosses: stats.home.crosses,
+      awayCrosses: stats.away.crosses,
+      homeThroughPasses: stats.home.throughPasses,
+      awayThroughPasses: stats.away.throughPasses,
       attackPatterns: {
         home: { crosses: stats.home.crosses, cutbacks: stats.home.cutbacks, throughPasses: stats.home.throughPasses, oneTwos: stats.home.oneTwos, longShots: stats.home.longShots, headers: stats.home.headers, volleys: stats.home.volleys, chips: stats.home.chips, rebounds: stats.home.rebounds, posts: stats.home.posts, blocks: stats.home.blocks, freeKicks: stats.home.freeKicks, penalties: stats.home.penalties, tactic: sideTactics.home.key },
         away: { crosses: stats.away.crosses, cutbacks: stats.away.cutbacks, throughPasses: stats.away.throughPasses, oneTwos: stats.away.oneTwos, longShots: stats.away.longShots, headers: stats.away.headers, volleys: stats.away.volleys, chips: stats.away.chips, rebounds: stats.away.rebounds, posts: stats.away.posts, blocks: stats.away.blocks, freeKicks: stats.away.freeKicks, penalties: stats.away.penalties, tactic: sideTactics.away.key }

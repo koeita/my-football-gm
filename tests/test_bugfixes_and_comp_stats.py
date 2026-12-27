@@ -22,8 +22,9 @@ class TestBugfixesAndCompStats(unittest.TestCase):
     def test_1_shots_on_target_never_exceed_total_shots(self):
         """枠内シュート数が総シュート数を超えない共通関数・サマリー防御クランプが存在すること"""
         self.assertIn('function buildQuickMatchShotStats(', self.main_js)
+        self.assertIn('function buildDetailedMatchTeamStats(', self.main_js)
         self.assertIn('Math.max(homeScore, Math.min(homeShots, rawHOnTarget))', self.main_js)
-        self.assertIn('Math.max(homeScore, Math.min(safeHomeShots, rawHomeOnTarget))', self.main_js)
+        self.assertIn('Math.max(homeScore, Math.min(homeShots, Math.round(rawHOn)))', self.main_js)
         # 旧バグ式が残っていないこと
         self.assertNotIn('Math.round((simRes.homeShots || 8) * 0.45)', self.main_js)
 
