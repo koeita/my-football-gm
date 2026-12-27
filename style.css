@@ -50007,18 +50007,22 @@ body:not(.main-menu-active) .tab-view {
    ========================================== */
 :root {
   --club-header-tint: #121417;
-  --club-header-border: rgba(255, 255, 255, 0.10);
-  --club-header-overscroll: #121417;
+  --club-header-tint-glass: rgba(24, 29, 36, 0.62);
+  --club-header-end-glass: rgba(24, 29, 36, 0.62);
+  --club-header-border: rgba(255, 255, 255, 0.11);
+  --club-header-overscroll: transparent;
 }
 
-.status-header {
-  background: linear-gradient(105deg, var(--club-header-tint, #121417) 0%, #121417 65%) !important;
-  background-color: #121417 !important;
-  border-bottom: 2px solid var(--club-header-border, rgba(255, 255, 255, 0.10)) !important;
+body:not(.main-menu-active) .status-header {
+  background: linear-gradient(105deg, var(--club-header-tint-glass, rgba(24, 29, 36, 0.78)) 0%, var(--club-header-end-glass, rgba(18, 22, 27, 0.78)) 68%) !important;
+  background-color: transparent !important;
+  backdrop-filter: blur(18px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+  border-bottom: 2px solid var(--club-header-border, rgba(255, 255, 255, 0.11)) !important;
 }
 
-.status-header::before {
-  background: var(--club-header-overscroll, #121417) !important;
+body:not(.main-menu-active) .status-header::before {
+  background: var(--club-header-overscroll, transparent) !important;
 }
 
 /* ホームタブのみ：iOSでも軽快・崩れない position: fixed 背面レイヤー */
