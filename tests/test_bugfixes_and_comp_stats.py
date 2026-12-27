@@ -30,7 +30,7 @@ class TestBugfixesAndCompStats(unittest.TestCase):
 
     def test_2_mom_matches_highest_rated_crowned_player(self):
         """リーグ戦のmatchObjにmomPlayerが保存され、サマリーフォールバックからslice(0, 11)が排除されていること"""
-        self.assertIn('const { homeScorers, awayScorers, momPlayer, momClub, momRating } = processMatchScorersAndRatings(', self.main_js)
+        self.assertIn('const { homeScorers, awayScorers, momPlayer, momClub, momRating, playerMatchStats } = processMatchScorersAndRatings(', self.main_js)
         self.assertIn('const flaggedMom = allPlayed.find(x => x.p && x.p.isMOM);', self.main_js)
         self.assertNotIn('homeClub.players.slice(0, 11).map(p => ({ p, club: homeClub }))', self.main_js)
 

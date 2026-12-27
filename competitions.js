@@ -1931,6 +1931,42 @@ function _syncForeignClubMatchPlayerStats(club, scored, conceded, isWin, isDraw,
       p.cleanSheets = (p.cleanSheets || 0) + 1;
       p.careerStats.cleanSheets = (p.careerStats.cleanSheets || 0) + 1;
     }
+    if (typeof ensurePlayerExtStats === 'function') {
+      const ext = ensurePlayerExtStats(p);
+      const mins = isStarterMatch ? (Math.random() < 0.25 ? 72 : 90) : 22;
+      const mr = mins / 90;
+      const isGk = pos === 'GK';
+      const isDef = ['CB', 'LB', 'RB', 'LWB', 'RWB', 'SB'].includes(pos);
+      const isFw = ['CF', 'ST', 'LW', 'RW', 'WG'].includes(pos);
+      const sh = isGk ? 0 : Math.max(gIn, Math.round((isFw ? 2.4 : (isDef ? 0.4 : 1.1)) * mr + Math.random()));
+      const sot = isGk ? 0 : Math.max(gIn, Math.min(sh, Math.round(sh * 0.44)));
+      const pa = Math.max(8, Math.round((isGk ? 26 : (isDef ? 48 : (isFw ? 24 : 46))) * mr));
+      const pc = Math.round(pa * clampFn(0.75 + (ovr - 70) * 0.005, 0.65, 0.92));
+      ext.starts += isStarterMatch ? 1 : 0;
+      ext.subApps += isStarterMatch ? 0 : 1;
+      ext.minutes += mins;
+      ext.shots += sh;
+      ext.shotsOnTarget += sot;
+      ext.xg = Number((ext.xg + gIn * 0.34 + Math.max(0, sh - gIn) * 0.09).toFixed(2));
+      ext.dribbles += isGk ? 0 : Math.round((isFw ? 1.8 : (isDef ? 0.4 : 1.1)) * mr);
+      ext.keyPasses += isGk ? 0 : Math.max(aIn, Math.round((isDef ? 0.5 : 1.3) * mr));
+      ext.xa = Number((ext.xa + aIn * 0.28 + (isGk ? 0 : 0.08 * mr)).toFixed(2));
+      ext.passesAttempted += pa;
+      ext.passesCompleted += pc;
+      ext.crosses += ['LW', 'RW', 'WG', 'LB', 'RB', 'LWB', 'RWB', 'LM', 'RM'].includes(pos) ? Math.round(1.2 * mr) : 0;
+      ext.longBallsCompleted += (isGk || pos === 'CB' || pos === 'DM') ? Math.round(2.4 * mr) : Math.round(0.6 * mr);
+      ext.tackles += isGk ? 0 : Math.round((isDef || pos === 'DM' ? 2.2 : 1.0) * mr);
+      ext.interceptions += isGk ? 0 : Math.round((isDef || pos === 'DM' ? 1.5 : 0.6) * mr);
+      ext.clearances += (pos === 'CB' ? Math.round(3.4 * mr) : (isDef || isGk ? Math.round(1.4 * mr) : 0));
+      ext.blocks += pos === 'CB' ? Math.round(0.8 * mr) : 0;
+      ext.aerialsWon += (pos === 'CB' || pos === 'CF' || pos === 'ST') ? Math.round(2.1 * mr) : Math.round(0.6 * mr);
+      ext.fouls += isGk ? 0 : Math.round(0.9 * mr);
+      if (isGk) {
+        ext.saves += Math.max(1, Math.round(2.6 + Math.random() * 2.5));
+        ext.goalsConceded += safeConceded;
+        ext.psxgFaced = Number((ext.psxgFaced + safeConceded * 0.8 + 0.45).toFixed(2));
+      }
+    }
   }
 }
 

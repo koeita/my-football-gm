@@ -7448,6 +7448,7 @@ function processSeasonEnd(isSkipped = false) {
           p.momCount = 0;
           p.yellowCards = 0;
           p.redCards = 0;
+          p.seasonExtStats = null;
           p.compYellowAccum = { league: 0, domesticCup: 0, euroCup: 0 };
           p.suspensionMatches = { league: 0, domesticCup: 0, euroCup: 0 };
           p._generatedInOffseasonOfSeason = finishedSeasonNum;
@@ -14297,6 +14298,7 @@ function startNextSeason() {
       p.momCount = 0;
       p._hofSynced = { apps: 0, ratedApps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
       p._clubSeasonStats = null;
+      p.seasonExtStats = null;
       p.yellowCards = 0;
       p.redCards = 0;
       p.compYellowAccum = { league: 0, domesticCup: 0, euroCup: 0 };
@@ -14443,6 +14445,7 @@ function startNextSeason() {
       p.momCount = 0;
       p._hofSynced = { apps: 0, ratedApps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
       p._clubSeasonStats = null;
+      p.seasonExtStats = null;
       p.yellowCards = 0;
       p.redCards = 0;
       p.compYellowAccum = { league: 0, domesticCup: 0, euroCup: 0 };
@@ -14518,6 +14521,7 @@ function startNextSeason() {
       p.momCount = 0;
       p._hofSynced = { apps: 0, ratedApps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
       p._clubSeasonStats = null;
+      p.seasonExtStats = null;
       p.yellowCards = 0;
       p.redCards = 0;
       p.compYellowAccum = { league: 0, domesticCup: 0, euroCup: 0 };
@@ -14871,6 +14875,7 @@ function startNextSeason() {
       p.cleanSheets = 0;
       p.momCount = 0;
       p.goalStreak = 0;
+      p.seasonExtStats = null;
       p._hofSynced = { apps: 0, ratedApps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
       p._clubSeasonStats = { season: gameState.season || 1, apps: 0, ratedApps: 0, goals: 0, assists: 0, cleanSheets: 0, momCount: 0, totalRating: 0 };
       p.yellowCards = 0;
@@ -15005,6 +15010,7 @@ function startNextSeason() {
       ep.momCount = 0;
       ep.yellowCards = 0;
       ep.redCards = 0;
+      ep.seasonExtStats = null;
       ep.compYellowAccum = { league: 0, domesticCup: 0, euroCup: 0 };
       ep.suspensionMatches = { league: 0, domesticCup: 0, euroCup: 0 };
     }
@@ -24251,6 +24257,460 @@ function restorePreviousModalFromNavStack() {
   return false;
 }
 
+/**
+ * 選手プロフィール「今季成績」タブ用：大会別・全公式戦の詳細スタッツビューを統合解決する
+ */
+function resolvePlayerSeasonStatsView(player, compFilter = 'all') {
+  const ext = (player && player.seasonExtStats && typeof player.seasonExtStats === 'object')
+    ? player.seasonExtStats
+    : {};
+  const primaryPos = (player && (player.primaryPosition || player.preferredPosition || player.pos)) || 'CM';
+  const posGroup = primaryPos === 'GK'
+    ? 'GK'
+    : ((typeof POS_ROLE_GROUP !== 'undefined' && POS_ROLE_GROUP[primaryPos]) ? POS_ROLE_GROUP[primaryPos] : (['CB', 'LB', 'RB', 'LWB', 'RWB', 'SB'].includes(primaryPos) ? 'DF' : (['CF', 'ST', 'LW', 'RW', 'WG'].includes(primaryPos) ? 'FW' : 'MF')));
+
+  const normalizeView = (raw, isCompEntry = false) => {
+    const apps = isCompEntry ? (raw.apps || 0) : (raw.appearances || 0);
+    const ratedApps = isCompEntry
+      ? (typeof raw.ratedApps === 'number' ? raw.ratedApps : apps)
+      : (typeof getPlayerRatedAppearances === 'function' ? getPlayerRatedAppearances(raw) : (raw.ratedAppearances || apps));
+    const totalRating = Number(raw.totalRating) || 0;
+    const avgRatingNum = ratedApps > 0 && totalRating > 0 ? Number((totalRating / ratedApps).toFixed(2)) : null;
+    const extSrc = isCompEntry ? raw : ext;
+    const starts = typeof extSrc.starts === 'number' && extSrc.starts > 0 ? extSrc.starts : (apps > 0 && !(extSrc.subApps > 0) ? apps : (extSrc.starts || 0));
+    const subApps = typeof extSrc.subApps === 'number' ? extSrc.subApps : Math.max(0, apps - starts);
+    const minutes = typeof extSrc.minutes === 'number' && extSrc.minutes > 0 ? extSrc.minutes : (apps > 0 ? (starts * 84 + subApps * 24) : 0);
+    const goals = raw.goals || 0;
+    const assists = raw.assists || 0;
+    const shots = extSrc.shots || 0;
+    const shotsOnTarget = extSrc.shotsOnTarget || 0;
+    const xg = Number((extSrc.xg || 0).toFixed(2));
+    const xa = Number((extSrc.xa || 0).toFixed(2));
+    const pa = extSrc.passesAttempted || 0;
+    const pc = extSrc.passesCompleted || 0;
+    const saves = extSrc.saves || 0;
+    const gc = extSrc.goalsConceded || 0;
+    const psxg = Number((extSrc.psxgFaced || 0).toFixed(2));
+    return {
+      apps,
+      starts,
+      subApps,
+      minutes,
+      ratedApps,
+      avgRatingNum,
+      avgRatingText: avgRatingNum !== null ? avgRatingNum.toFixed(2) : 'N/A',
+      goals,
+      assists,
+      cleanSheets: raw.cleanSheets || 0,
+      momCount: raw.momCount || 0,
+      yellowCards: raw.yellowCards || 0,
+      redCards: raw.redCards || 0,
+      shots,
+      shotsOnTarget,
+      xg,
+      finishingDiff: Number((goals - xg).toFixed(2)),
+      shotConversionPct: shots > 0 ? Number(((goals / shots) * 100).toFixed(1)) : null,
+      matchWinningGoals: extSrc.matchWinningGoals || 0,
+      pkGoals: extSrc.pkGoals || 0,
+      dribbles: extSrc.dribbles || 0,
+      keyPasses: extSrc.keyPasses || 0,
+      xa,
+      passesAttempted: pa,
+      passesCompleted: pc,
+      passAccuracyPct: pa > 0 ? Number(((pc / pa) * 100).toFixed(1)) : null,
+      crosses: extSrc.crosses || 0,
+      longBallsCompleted: extSrc.longBallsCompleted || 0,
+      tackles: extSrc.tackles || 0,
+      interceptions: extSrc.interceptions || 0,
+      clearances: extSrc.clearances || 0,
+      blocks: extSrc.blocks || 0,
+      aerialsWon: extSrc.aerialsWon || 0,
+      fouls: extSrc.fouls || 0,
+      saves,
+      goalsConceded: gc,
+      savePct: (saves + gc) > 0 ? Number(((saves / (saves + gc)) * 100).toFixed(1)) : null,
+      concededPerGame: apps > 0 ? Number((gc / apps).toFixed(2)) : null,
+      goalsPrevented: Number((psxg - gc).toFixed(2)),
+      pkSaves: extSrc.pkSaves || 0
+    };
+  };
+
+  // 出場実績のある公式大会を列挙（preseasonCupは除く）
+  const compOrder = ['d1', 'd2', 'd3', 'd4', 'nationalCup', 'leagueCup', 'leagueTrophy', 'championsCup', 'europaCup', 'conferenceCup'];
+  const compRows = [];
+  const compStatsAll = (typeof gameState !== 'undefined' && gameState && gameState.competitionStats) ? gameState.competitionStats : {};
+  const allKeys = Array.from(new Set([...compOrder, ...Object.keys(compStatsAll)])).filter(k => k && k !== 'preseasonCup');
+  for (const ck of allKeys) {
+    const bucket = compStatsAll[ck];
+    const entry = bucket && player && player.id ? bucket[player.id] : null;
+    if (entry && (entry.apps || 0) > 0) {
+      const label = typeof resolveCompetitionShortLabel === 'function' ? resolveCompetitionShortLabel(ck) : ck.toUpperCase();
+      compRows.push({
+        compKey: ck,
+        label,
+        view: normalizeView(entry, true)
+      });
+    }
+  }
+
+  const activeCompRow = compFilter !== 'all' ? compRows.find(r => r.compKey === compFilter) : null;
+  const activeFilter = activeCompRow ? activeCompRow.compKey : 'all';
+  const view = activeCompRow ? activeCompRow.view : normalizeView(player || {}, false);
+
+  return {
+    posGroup,
+    isGk: posGroup === 'GK',
+    isDf: posGroup === 'DF',
+    activeFilter,
+    view,
+    compRows
+  };
+}
+
+/**
+ * 同リーグ・同ポジション区分の比較母集団を構築（パーセンタイル算出用）
+ */
+function buildPlayerSeasonPercentilePool(player, club, compFilter = 'all') {
+  const targetPos = (player && (player.primaryPosition || player.preferredPosition || player.pos)) || 'CM';
+  const getGroup = (pos) => {
+    if (!pos) return 'MF';
+    if (pos === 'GK') return 'GK';
+    if (typeof POS_ROLE_GROUP !== 'undefined' && POS_ROLE_GROUP[pos]) return POS_ROLE_GROUP[pos];
+    if (['CB', 'LB', 'RB', 'LWB', 'RWB', 'SB'].includes(pos)) return 'DF';
+    if (['CF', 'ST', 'LW', 'RW', 'WG'].includes(pos)) return 'FW';
+    return 'MF';
+  };
+  const targetGroup = getGroup(targetPos);
+
+  const views = [];
+  if (compFilter !== 'all' && typeof gameState !== 'undefined' && gameState && gameState.competitionStats && gameState.competitionStats[compFilter]) {
+    const bucket = gameState.competitionStats[compFilter];
+    for (const entry of Object.values(bucket)) {
+      if (!entry || !(entry.apps > 0)) continue;
+      if (getGroup(entry.pos) !== targetGroup) continue;
+      views.push(resolvePlayerSeasonStatsView({ id: entry.id, pos: entry.pos }, compFilter).view);
+    }
+  } else {
+    let leagueClubs = [];
+    const divKey = (club && typeof getClubDivision === 'function') ? getClubDivision(club) : (typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1');
+    if (typeof getLeagueClubsByDivision === 'function') {
+      leagueClubs = getLeagueClubsByDivision(divKey) || [];
+    }
+    if (leagueClubs.length === 0 && typeof gameState !== 'undefined' && gameState && Array.isArray(gameState.clubs)) {
+      leagueClubs = gameState.clubs;
+    }
+    for (const c of leagueClubs) {
+      for (const pl of (c && c.players) || []) {
+        if (!pl || pl.isRetired || !(pl.appearances > 0)) continue;
+        const pPos = pl.primaryPosition || pl.preferredPosition || pl.pos;
+        if (getGroup(pPos) !== targetGroup) continue;
+        views.push(resolvePlayerSeasonStatsView(pl, 'all').view);
+      }
+    }
+  }
+  const qualified = views.filter(v => v && v.minutes >= 90);
+  return qualified.length >= 5 ? qualified : views.filter(v => v && v.apps >= 1);
+}
+
+/**
+ * 選手プロフィール「今季成績」タブHTMLを構築（GK専用シート / フィールド共通固定順 / パーセンタイルバー / 合計・/90切替 / 大会別内訳）
+ */
+function buildPlayerProfileSeasonTabHtml(player, club, options = {}) {
+  const compFilter = options.compFilter || 'all';
+  const mode = options.mode === 'per90' ? 'per90' : 'total';
+  const resolved = resolvePlayerSeasonStatsView(player, compFilter);
+  const { isGk, isDf, activeFilter, view, compRows } = resolved;
+  const pool = view.apps > 0 ? buildPlayerSeasonPercentilePool(player, club, activeFilter) : [];
+  const hasPool = pool.length >= 5 && view.apps > 0;
+  const canPer90 = view.minutes >= 45;
+
+  const getMetricValue = (v, def) => {
+    if (!v) return null;
+    const raw = def.get(v);
+    if (raw === null || raw === undefined || Number.isNaN(raw)) return null;
+    if (mode === 'per90' && def.scalable) {
+      if (!(v.minutes >= 45)) return null;
+      return (raw * 90) / v.minutes;
+    }
+    return raw;
+  };
+
+  const calcPercentile = (def) => {
+    if (!hasPool || def.noPercentile) return null;
+    const myVal = getMetricValue(view, def);
+    if (myVal === null) return null;
+    let total = 0;
+    let worse = 0;
+    let equal = 0;
+    for (const pv of pool) {
+      const val = getMetricValue(pv, def);
+      if (val === null) continue;
+      total += 1;
+      if (Math.abs(val - myVal) < 1e-6) {
+        equal += 1;
+      } else if (def.lowerIsBetter ? (val > myVal) : (val < myVal)) {
+        worse += 1;
+      }
+    }
+    if (total < 5) return null;
+    return clamp(Math.round(((worse + equal * 0.5) / total) * 100), 4, 99);
+  };
+
+  const formatMetricVal = (val, def) => {
+    if (val === null || val === undefined || Number.isNaN(val)) return '-';
+    if (mode === 'per90' && def.scalable) {
+      return val.toFixed(2);
+    }
+    if (def.format === 'pct') return `${val.toFixed(1)}%`;
+    if (def.format === 'dec2') return val.toFixed(2);
+    if (def.format === 'signed2') return `${val > 0 ? '+' : ''}${val.toFixed(2)}`;
+    return `${Math.round(val)}`;
+  };
+
+  const renderSection = (title, defs) => {
+    const rowsHtml = defs.map(def => {
+      const val = getMetricValue(view, def);
+      const disp = formatMetricVal(val, def);
+      const pct = calcPercentile(def);
+      let barCls = 'is-neutral';
+      if (pct !== null) {
+        barCls = pct >= 75 ? 'is-high' : (pct >= 40 ? 'is-mid' : 'is-low');
+      }
+      const valTone = (def.format === 'signed2' && typeof val === 'number')
+        ? (val > 0 ? 'accent-green' : (val < 0 ? 'text-danger' : ''))
+        : '';
+      return `
+        <div class="pstat-row">
+          <span class="pstat-label">${def.label}</span>
+          <div class="pstat-bar-wrap" title="${pct !== null ? `同ポジション内 上位${Math.max(1, 100 - pct)}%` : ''}">
+            <div class="pstat-bar-track">
+              <div class="pstat-bar-fill ${barCls}" style="width:${pct !== null ? pct : 0}%;"></div>
+            </div>
+          </div>
+          <span class="pstat-val mono ${valTone}">${disp}</span>
+        </div>
+      `;
+    }).join('');
+    return `
+      <div class="pstat-section">
+        <div class="pstat-section-head">
+          <span class="pstat-section-title">${title}</span>
+        </div>
+        <div class="pstat-list">${rowsHtml}</div>
+      </div>
+    `;
+  };
+
+  const gkSections = [
+    {
+      title: 'GK',
+      defs: [
+        { label: 'クリーンシート', get: v => v.cleanSheets, scalable: true },
+        { label: 'セーブ数', get: v => v.saves, scalable: true },
+        { label: 'セーブ率', get: v => v.savePct, format: 'pct', scalable: false },
+        { label: '失点数', get: v => v.goalsConceded, scalable: true, lowerIsBetter: true },
+        { label: '1試合平均失点', get: v => v.concededPerGame, format: 'dec2', scalable: false, lowerIsBetter: true },
+        { label: '防いだ失点 (被xG - 失点)', get: v => v.goalsPrevented, format: 'signed2', scalable: true },
+        { label: 'PKセーブ', get: v => v.pkSaves, scalable: false }
+      ]
+    },
+    {
+      title: 'パス',
+      defs: [
+        { label: 'パス成功率', get: v => v.passAccuracyPct, format: 'pct', scalable: false },
+        { label: 'ロングボール成功', get: v => v.longBallsCompleted, scalable: true },
+        { label: 'クリア', get: v => v.clearances, scalable: true }
+      ]
+    },
+    {
+      title: '反則',
+      defs: [
+        { label: 'ファウル', get: v => v.fouls, scalable: true, lowerIsBetter: true },
+        { label: 'イエローカード', get: v => v.yellowCards, scalable: true, lowerIsBetter: true },
+        { label: 'レッドカード', get: v => v.redCards, scalable: false, lowerIsBetter: true }
+      ]
+    }
+  ];
+
+  const defDefs = [
+    { label: 'タックル成功', get: v => v.tackles, scalable: true },
+    { label: 'インターセプト', get: v => v.interceptions, scalable: true },
+    { label: 'クリア', get: v => v.clearances, scalable: true },
+    { label: 'シュートブロック', get: v => v.blocks, scalable: true },
+    { label: '空中戦勝利', get: v => v.aerialsWon, scalable: true }
+  ];
+  if (isDf) {
+    defDefs.push({ label: 'クリーンシート', get: v => v.cleanSheets, scalable: true });
+  }
+
+  const fieldSections = [
+    {
+      title: '攻撃',
+      defs: [
+        { label: 'ゴール', get: v => v.goals, scalable: true },
+        { label: 'xG', get: v => v.xg, format: 'dec2', scalable: true },
+        { label: '決定力 (G - xG)', get: v => v.finishingDiff, format: 'signed2', scalable: true },
+        { label: '総シュート', get: v => v.shots, scalable: true },
+        { label: '枠内シュート', get: v => v.shotsOnTarget, scalable: true },
+        { label: 'シュート決定率', get: v => v.shotConversionPct, format: 'pct', scalable: false },
+        { label: '決勝ゴール', get: v => v.matchWinningGoals, scalable: false },
+        { label: 'PK得点', get: v => v.pkGoals, scalable: false },
+        { label: 'ドリブル成功', get: v => v.dribbles, scalable: true }
+      ]
+    },
+    {
+      title: 'パス',
+      defs: [
+        { label: 'アシスト', get: v => v.assists, scalable: true },
+        { label: '期待アシスト (xA)', get: v => v.xa, format: 'dec2', scalable: true },
+        { label: 'キーパス', get: v => v.keyPasses, scalable: true },
+        { label: 'パス成功率', get: v => v.passAccuracyPct, format: 'pct', scalable: false },
+        { label: 'クロス成功', get: v => v.crosses, scalable: true }
+      ]
+    },
+    {
+      title: '守備',
+      defs: defDefs
+    },
+    {
+      title: '反則',
+      defs: [
+        { label: 'ファウル', get: v => v.fouls, scalable: true, lowerIsBetter: true },
+        { label: 'イエローカード', get: v => v.yellowCards, scalable: true, lowerIsBetter: true },
+        { label: 'レッドカード', get: v => v.redCards, scalable: false, lowerIsBetter: true }
+      ]
+    }
+  ];
+
+  const activeSections = isGk ? gkSections : fieldSections;
+
+  const compTabsHtml = compRows.length > 0 ? `
+    <div class="ui-inline-subtabs pstat-comp-tabs" role="tablist" aria-label="大会フィルタ">
+      <button type="button" class="euro-phase-btn pstat-comp-btn ${activeFilter === 'all' ? 'active' : ''}" data-season-comp-filter="all" role="tab" aria-selected="${activeFilter === 'all' ? 'true' : 'false'}">全公式戦</button>
+      ${compRows.map(r => `
+        <button type="button" class="euro-phase-btn pstat-comp-btn ${activeFilter === r.compKey ? 'active' : ''}" data-season-comp-filter="${escapeCommHtml(r.compKey)}" role="tab" aria-selected="${activeFilter === r.compKey ? 'true' : 'false'}">${escapeCommHtml(r.label)}</button>
+      `).join('')}
+    </div>
+  ` : '';
+
+  const ratTier = typeof getRatingTierInfo === 'function' ? getRatingTierInfo(view.avgRatingText) : { textClass: '' };
+  const thirdPlateHtml = isGk
+    ? `<div class="ui-stat-plate is-highlight">
+         <span class="ui-plate-label">CS / セーブ</span>
+         <span class="ui-plate-val">${view.cleanSheets} <small class="pstat-plate-sep">/</small> ${view.saves}</span>
+       </div>`
+    : `<div class="ui-stat-plate is-highlight">
+         <span class="ui-plate-label">G / A</span>
+         <span class="ui-plate-val">${view.goals} <small class="pstat-plate-sep">/</small> <span class="text-cyan">${view.assists}</span></span>
+       </div>`;
+
+  const compBreakdownHtml = (activeFilter === 'all' && compRows.length > 0) ? `
+    <div class="pstat-section pstat-comp-breakdown">
+      <div class="pstat-section-head">
+        <span class="pstat-section-title">大会別内訳</span>
+      </div>
+      <div class="pstat-comp-table-wrap">
+        <table class="data-table pstat-comp-table">
+          <thead>
+            <tr>
+              <th>大会</th>
+              <th class="col-num">試</th>
+              <th class="col-num">分</th>
+              ${isGk
+                ? '<th class="col-num">CS</th><th class="col-num">セーブ</th><th class="col-num">失点</th>'
+                : '<th class="col-num">G</th><th class="col-num">A</th>'}
+              <th class="col-num">評価</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${compRows.map(r => {
+              const rv = r.view;
+              const rTier = typeof getRatingTierInfo === 'function' ? getRatingTierInfo(rv.avgRatingText) : { textClass: '' };
+              return `
+                <tr class="pstat-comp-row" data-season-comp-filter="${escapeCommHtml(r.compKey)}" role="button" tabindex="0">
+                  <td class="mono font-bold">${escapeCommHtml(r.label)}</td>
+                  <td class="col-num mono">${rv.apps}</td>
+                  <td class="col-num mono">${rv.minutes.toLocaleString()}'</td>
+                  ${isGk
+                    ? `<td class="col-num mono">${rv.cleanSheets}</td><td class="col-num mono accent-green">${rv.saves}</td><td class="col-num mono">${rv.goalsConceded}</td>`
+                    : `<td class="col-num mono ${rv.goals > 0 ? 'accent-green' : ''}">${rv.goals}</td><td class="col-num mono ${rv.assists > 0 ? 'text-cyan' : ''}">${rv.assists}</td>`}
+                  <td class="col-num mono ${rTier.textClass} font-bold">${rv.avgRatingText}</td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  ` : '';
+
+  return `
+    <div class="pstat-sheet" data-pstat-comp="${escapeCommHtml(activeFilter)}" data-pstat-mode="${mode}">
+      ${compTabsHtml}
+      <div class="ui-plate-grid cols-4 pstat-hero-plates">
+        <div class="ui-stat-plate">
+          <span class="ui-plate-label">出場 (先発)</span>
+          <span class="ui-plate-val">${view.apps} <small class="pstat-plate-sub">(${view.starts})</small></span>
+        </div>
+        <div class="ui-stat-plate">
+          <span class="ui-plate-label">出場時間</span>
+          <span class="ui-plate-val">${view.minutes.toLocaleString()}'</span>
+        </div>
+        ${thirdPlateHtml}
+        <div class="ui-stat-plate">
+          <span class="ui-plate-label">平均評価${view.momCount > 0 ? ` · MOM ${view.momCount}` : ''}</span>
+          <span class="ui-plate-val ${ratTier.textClass}">${view.avgRatingText}</span>
+        </div>
+      </div>
+
+      <div class="pstat-toolbar">
+        <span class="pstat-pool-meta mono">${hasPool ? `同ポジション比較 (${pool.length}名)` : '個人指標'}</span>
+        <div class="pstat-mode-toggle" role="group" aria-label="表示単位切替">
+          <button type="button" class="pstat-mode-btn ${mode === 'total' ? 'active' : ''}" data-season-mode="total">合計</button>
+          <button type="button" class="pstat-mode-btn ${mode === 'per90' ? 'active' : ''}" data-season-mode="per90" ${canPer90 ? '' : 'disabled'}>/90</button>
+        </div>
+      </div>
+
+      ${activeSections.map(sec => renderSection(sec.title, sec.defs)).join('')}
+      ${compBreakdownHtml}
+    </div>
+  `;
+}
+
+function bindPlayerProfileSeasonTabEvents(seasonPanelEl, player, club) {
+  if (!seasonPanelEl || !player) return;
+  const rerender = (nextComp, nextMode) => {
+    seasonPanelEl.innerHTML = buildPlayerProfileSeasonTabHtml(player, club, { compFilter: nextComp, mode: nextMode });
+    bindPlayerProfileSeasonTabEvents(seasonPanelEl, player, club);
+  };
+  const sheet = seasonPanelEl.querySelector('.pstat-sheet');
+  const curComp = (sheet && sheet.dataset.pstatComp) || 'all';
+  const curMode = (sheet && sheet.dataset.pstatMode) || 'total';
+
+  seasonPanelEl.querySelectorAll('[data-season-comp-filter]').forEach(el => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const targetComp = el.dataset.seasonCompFilter || 'all';
+      if (targetComp !== curComp) rerender(targetComp, curMode);
+    });
+  });
+
+  seasonPanelEl.querySelectorAll('[data-season-mode]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (btn.disabled) return;
+      const targetMode = btn.dataset.seasonMode === 'per90' ? 'per90' : 'total';
+      if (targetMode !== curMode) rerender(curComp, targetMode);
+    });
+  });
+}
+
+if (typeof window !== 'undefined') {
+  window.resolvePlayerSeasonStatsView = resolvePlayerSeasonStatsView;
+  window.buildPlayerSeasonPercentilePool = buildPlayerSeasonPercentilePool;
+  window.buildPlayerProfileSeasonTabHtml = buildPlayerProfileSeasonTabHtml;
+}
+
 function openPlayerProfileModal(playerId, navOptions = {}) {
   const existingModalEl = document.getElementById('player-profile-modal') || document.getElementById('player-profile-modal-overlay');
   const isAlreadyOpen = Boolean(existingModalEl && !existingModalEl.classList.contains('hidden') && !existingModalEl.classList.contains('is-modal-behind'));
@@ -24958,83 +25418,9 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
         ${abilityActionsHtml}
       </div>
 
-      <!-- タブ2：今季成績（数値プレート＋左見出し2カラム＋ゲージ） -->
+      <!-- タブ2：今季成績（GK専用 / フィールド共通固定順・パーセンタイルバー・大会フィルタ） -->
       <div class="profile-tab-panel hidden" data-profile-panel="season">
-        <div class="ui-kv-list">
-          <div class="ui-kv-row">
-            <div class="ui-kv-label accent-gold-bar">主要成績</div>
-            <div class="ui-kv-content">
-              <div class="ui-plate-grid cols-4">
-                <div class="ui-stat-plate">
-                  <span class="ui-plate-label">出場数</span>
-                  <span class="ui-plate-val">${p.appearances}</span>
-                </div>
-                <div class="ui-stat-plate is-highlight">
-                  <span class="ui-plate-label">ゴール</span>
-                  <span class="ui-plate-val">${p.goals}</span>
-                </div>
-                <div class="ui-stat-plate">
-                  <span class="ui-plate-label">アシスト</span>
-                  <span class="ui-plate-val text-cyan">${typeof p.assists === 'number' ? p.assists : 0}</span>
-                </div>
-                <div class="ui-stat-plate">
-                  <span class="ui-plate-label">平均評価</span>
-                  <span class="ui-plate-val ${getRatingTierInfo(avgRating).textClass}">${avgRating !== '-' ? avgRating : 'N/A'}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="ui-kv-row">
-            <div class="ui-kv-label accent-cyan-bar">貢献指標</div>
-            <div class="ui-kv-content">
-              <div class="ui-plate-grid cols-2">
-                <div class="ui-stat-plate">
-                  <span class="ui-plate-label">クリーンシート (CS)</span>
-                  <span class="ui-plate-val">${(['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB'].includes(primaryPos) || POS_ROLE_GROUP[primaryPos] === 'GK' || POS_ROLE_GROUP[primaryPos] === 'DF') ? (p.cleanSheets || 0) : '-'}</span>
-                </div>
-                <div class="ui-stat-plate">
-                  <span class="ui-plate-label">1試合得点</span>
-                  <span class="ui-plate-val">${goalsPerMatch}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="ui-kv-row">
-            <div class="ui-kv-label">状態</div>
-            <div class="ui-kv-content">
-              <div class="profile-condition-gauges-bar" style="border-bottom:none; padding:0;">
-                <div class="profile-cond-item">
-                  <div class="profile-cond-top">
-                    <span class="profile-cond-label">疲労</span>
-                    <span class="profile-cond-val mono" style="color:${pFtgStatus.color};">${pFtgVal} (${pFtgStatus.label})</span>
-                  </div>
-                  <div class="ui-slim-gauge"><div class="ui-slim-gauge-fill" style="width:${Math.max(4, pFtgVal)}%; background:${pFtgStatus.color};"></div></div>
-                </div>
-                <div class="profile-cond-item">
-                  <div class="profile-cond-top">
-                    <span class="profile-cond-label">士気</span>
-                    <span class="profile-cond-val mono" style="color:${pMoraleStatus.color};" title="${moraleDisplayText}">${moraleDisplayText}</span>
-                  </div>
-                  <div class="ui-slim-gauge"><div class="ui-slim-gauge-fill" style="width:${Math.max(4, pMoraleStatus.val)}%; background:${pMoraleStatus.color};"></div></div>
-                  ${moraleReasonNoteHtml}
-                </div>
-                <div class="profile-cond-item">
-                  <div class="profile-cond-top">
-                    <span class="profile-cond-label">調子</span>
-                    <span class="profile-cond-val mono" style="color:${pFormStatus.color};">${pFormStatus.arrow} ${pFormStatus.label}</span>
-                  </div>
-                  <div class="ui-slim-gauge"><div class="ui-slim-gauge-fill" style="width:${Math.max(4, pFormStatus.val)}%; background:${pFormStatus.color};"></div></div>
-                </div>
-              </div>
-              <div class="mono" style="margin-top:8px; display:flex; justify-content:space-between; gap:8px; font-size:11.5px;">
-                <span class="text-muted">${roleStatusText}${typeof buildPlayerRetirementOrListingLabelHtml === 'function' ? buildPlayerRetirementOrListingLabelHtml(p) : ''}</span>
-                <span class="${conditionClass} font-bold wage-nowrap">${conditionText}</span>
-              </div>
-            </div>
-          </div>
-        </div>
+        ${buildPlayerProfileSeasonTabHtml(p, ctx.club || null, { compFilter: 'all', mode: 'total' })}
       </div>
 
       <!-- タブ3：年別成績 -->
@@ -25098,6 +25484,12 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
         </div>
       </div>
     `;
+
+    // 今季成績タブ（大会フィルタ・合計/90切替・大会別内訳ジャンプ）のイベント登録
+    const seasonPanelEl = bodyEl.querySelector('[data-profile-panel="season"]');
+    if (seasonPanelEl) {
+      bindPlayerProfileSeasonTabEvents(seasonPanelEl, p, ctx.club || null);
+    }
 
     // ポジション特訓ボタンのイベント登録
     const btnStartTrain = bodyEl.querySelector(`.btn-start-training[data-player-id="${p.id}"]`);
@@ -33428,6 +33820,7 @@ function openPastMatchSummaryModal(weekNum) {
         awayRedCards: rawMatch.awayRedCards,
         yellowCardEvents: rawMatch.yellowCardEvents || [],
         redCardEvents: rawMatch.redCardEvents || [],
+        playerMatchStats: rawMatch.playerMatchStats || null,
         isPlayerHome: rawMatch.homeId === playerClub.id,
         homeScorers: rawMatch.homeScorers || [],
         awayScorers: rawMatch.awayScorers || [],

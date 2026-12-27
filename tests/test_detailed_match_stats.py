@@ -291,6 +291,277 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
         self.assertEqual(a_d1['away']['lost'], 1)
         self.assertEqual(a_d1['savesFor'], 4)
 
+    def test_phase2_player_match_stats_and_inline_strip(self):
+        """Phase 2: 試合個人詳細スタッツのチーム合計整合・決勝ゴール・途中出場時間・採点インライン帯を検証"""
+        script = r"""
+        const fs = require('fs');
+        const vm = require('vm');
+        const ctx = vm.createContext({
+          console, Math, Number, String, Array, Object, Map, Set, Date, JSON,
+          window: {},
+          clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
+          randInt: (lo, hi) => lo,
+          normalizeTacticKey: (t) => t || 'possession',
+          getClubShortCode: (c) => (c && c.shortCode) || 'CLB',
+          getClubEmblemSvg: () => '<svg></svg>',
+          getPlayerAvatarHtml: () => '<span></span>',
+          getPlayerClub: () => null,
+          formatMoney: (v) => `£${v}K`,
+          getRatingTierInfo: () => ({ textClass: 'rat-text-high' }),
+          ensureClubStartersForMatch: (c) => (c && c.players) || [],
+          POS_ORDER: { GK: 0, CB: 1, CM: 5, CF: 10 },
+          POS_ROLE_GROUP: { GK: 'GK', CB: 'DF', LB: 'DF', RB: 'DF', DM: 'MF', CM: 'MF', AM: 'MF', LW: 'FW', RW: 'FW', CF: 'FW' },
+          CLUB_DETAIL_FORMATION_COORDS: {},
+          gameState: { clubs: [], matchHistory: [], competitionStats: {} },
+        });
+        ctx.window = ctx;
+        vm.runInContext(fs.readFileSync('./match-engine.js', 'utf8'), ctx);
+
+        const posList = ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'CM', 'AM', 'LW', 'CF', 'RW'];
+        const mkSquad = (prefix) => {
+          const starters = posList.map((pos, i) => ({
+            id: `${prefix}_${i}`, name: `${prefix.toUpperCase()}${i}`, pos, primaryPosition: pos, assignedPos: pos,
+            slotIndex: i, squadNumber: i + 1, isStarter: true, ovr: 76, height: 182, lastMatchRating: i === 9 ? 8.6 : 7.0
+          }));
+          const sub = {
+            id: `${prefix}_sub1`, name: `${prefix.toUpperCase()}Sub`, pos: 'CF', primaryPosition: 'CF', assignedPos: 'CF',
+            slotIndex: null, squadNumber: 19, isStarter: false, isBench: true, ovr: 74, height: 179, lastMatchRating: 7.2
+          };
+          return { starters, sub, all: starters.concat([sub]) };
+        };
+        const hSq = mkSquad('h');
+        const aSq = mkSquad('a');
+        const homeClub = { id: 'c_home', name: 'ロンドン・FC', shortCode: 'LON', isPlayer: true, tactic: 'possession', formation: '4-3-3', players: hSq.all };
+        const awayClub = { id: 'c_away', name: 'マンチェ・C', shortCode: 'MNC', isPlayer: false, tactic: 'counter', formation: '4-3-3', players: aSq.all };
+
+        const dStats = ctx.buildDetailedMatchTeamStats({
+          homeClub, awayClub, homeScore: 2, awayScore: 1,
+          homePossession: 58, homeShots: 14, awayShots: 9, homeOnTarget: 6, awayOnTarget: 4,
+          homeXg: 1.85, awayXg: 0.92, homeTackles: 16, awayTackles: 19,
+          homeClearances: 14, awayClearances: 22, homeBlocks: 3, awayBlocks: 4,
+          homeFouls: 10, awayFouls: 12,
+          yellowCardEvents: [{ clubId: 'c_home', player: hSq.starters[5] }],
+          redCardEvents: [],
+          compKey: 'd1', week: 3
+        });
+
+        const homeScorers = [
+          { minute: 15, goalType: 'penalty', goalXg: 0.76, scorer: hSq.starters[9], assister: null },
+          { minute: 74, goalType: 'openPlay', goalXg: 0.32, scorer: hSq.sub, assister: hSq.starters[7] }
+        ];
+        const awayScorers = [
+          { minute: 40, goalType: 'openPlay', goalXg: 0.28, scorer: aSq.starters[9], assister: aSq.starters[8] }
+        ];
+        const homeSubEvents = [{ minute: 65, outPlayer: hSq.starters[8], inPlayer: hSq.sub }];
+
+        const pms1 = ctx.buildPlayerMatchStatsForMatch({
+          homeClub, awayClub,
+          homeStarters: hSq.starters, awayStarters: aSq.starters,
+          homeSubs: [hSq.sub], awaySubs: [],
+          homeSubEvents, awaySubEvents: [],
+          homeScore: 2, awayScore: 1,
+          homeScorers, awayScorers,
+          yellowCardEvents: [{ clubId: 'c_home', player: hSq.starters[5] }],
+          redCardEvents: [],
+          ratingRes: { momPlayer: hSq.starters[9] },
+          dStats, compKey: 'd1', week: 3
+        });
+        const pms2 = ctx.buildPlayerMatchStatsForMatch({
+          homeClub, awayClub,
+          homeStarters: hSq.starters, awayStarters: aSq.starters,
+          homeSubs: [hSq.sub], awaySubs: [],
+          homeSubEvents, awaySubEvents: [],
+          homeScore: 2, awayScore: 1,
+          homeScorers, awayScorers,
+          yellowCardEvents: [{ clubId: 'c_home', player: hSq.starters[5] }],
+          redCardEvents: [],
+          ratingRes: { momPlayer: hSq.starters[9] },
+          dStats, compKey: 'd1', week: 3
+        });
+
+        const sumHome = (k) => hSq.all.reduce((acc, p) => acc + ((pms1[p.id] && pms1[p.id][k]) || 0), 0);
+        const md = {
+          ...dStats,
+          homeClub, awayClub, homeScore: 2, awayScore: 1,
+          isPlayerHome: true, isPlayerMatch: true,
+          homeScorers, awayScorers, homeSubEvents, awaySubEvents: [],
+          yellowCardEvents: [{ clubId: 'c_home', player: hSq.starters[5] }],
+          redCardEvents: [],
+          momPlayer: hSq.starters[9], momClub: homeClub, momRating: '8.6',
+          playerMatchStats: pms1, compKey: 'd1', week: 3
+        };
+        const ratingsHtml = ctx.buildSummaryPlayerRatingsHtml(homeClub, awayClub, md);
+        const gkStripHtml = ctx.buildSummaryPlayerMatchStripInnerHtml({
+          p: hSq.starters[0], club: homeClub, pos: 'GK', played: true, pm: pms1[hSq.starters[0].id], rat: '7.4', isMom: false, pillClass: 'is-rat-high'
+        });
+
+        console.log(JSON.stringify({
+          deterministic: JSON.stringify(pms1) === JSON.stringify(pms2),
+          dStats,
+          sumShots: sumHome('sh'),
+          sumSot: sumHome('sot'),
+          sumTackles: sumHome('tk'),
+          sumClearances: sumHome('cl'),
+          sumBlocks: sumHome('bl'),
+          sumFouls: sumHome('fl'),
+          outMin: pms1[hSq.starters[8].id].min,
+          subMin: pms1[hSq.sub.id].min,
+          subMwg: pms1[hSq.sub.id].mwg,
+          pkGoal: pms1[hSq.starters[9].id].pkg,
+          gkSaves: pms1[hSq.starters[0].id].sv,
+          gkConceded: pms1[hSq.starters[0].id].gc,
+          assisterKp: pms1[hSq.starters[7].id].kp,
+          cardPlayerFouls: pms1[hSq.starters[5].id].fl,
+          ratingsHtml,
+          gkStripHtml
+        }));
+        """
+        out = self._run_node(script)
+        self.assertTrue(out['deterministic'])
+        self.assertEqual(out['sumShots'], out['dStats']['homeShots'])
+        self.assertEqual(out['sumSot'], out['dStats']['homeOnTarget'])
+        self.assertEqual(out['sumTackles'], out['dStats']['homeTackles'])
+        self.assertEqual(out['sumClearances'], out['dStats']['homeClearances'])
+        self.assertEqual(out['sumBlocks'], out['dStats']['homeBlocks'])
+        self.assertEqual(out['sumFouls'], out['dStats']['homeFouls'])
+        self.assertEqual(out['outMin'], 65)
+        self.assertEqual(out['subMin'], 25)
+        self.assertEqual(out['subMwg'], 1)
+        self.assertEqual(out['pkGoal'], 1)
+        self.assertEqual(out['gkSaves'], 3)  # 相手枠内4 - 失点1 = 3
+        self.assertEqual(out['gkConceded'], 1)
+        self.assertGreaterEqual(out['assisterKp'], 1)
+        self.assertGreaterEqual(out['cardPlayerFouls'], 1)
+
+        # インライン詳細帯HTML検証
+        self.assertIn('id="summary-player-match-strip"', out['ratingsHtml'])
+        self.assertIn('data-open-summary-profile="h_9"', out['ratingsHtml'])
+        self.assertIn('シュート(枠内)', out['ratingsHtml'])
+        self.assertIn('ドリブル', out['ratingsHtml'])
+        self.assertIn('セーブ', out['gkStripHtml'])
+        self.assertIn('ロングボール', out['gkStripHtml'])
+
+    def test_phase2_profile_season_sheet_field_and_gk(self):
+        """Phase 2: 選手プロフィール今季成績（状態ゲージ削除・GK専用/フィールド固定順・ドリブル攻撃配置・反則表記・/90・大会フィルタ）"""
+        script = r"""
+        const fs = require('fs');
+        const vm = require('vm');
+        const mainSrc = fs.readFileSync('./main.js', 'utf8');
+
+        // 対象3関数のみ安全に抽出してサンドボックス実行
+        const startIdx = mainSrc.indexOf('function resolvePlayerSeasonStatsView(');
+        const endIdx = mainSrc.indexOf('function openPlayerProfileModal(');
+        const sliceSrc = mainSrc.slice(startIdx, endIdx);
+
+        const mkFieldPlayer = (id, pos, goals, apps, mins) => ({
+          id, name: `Player ${id}`, pos, primaryPosition: pos,
+          appearances: apps, ratedAppearances: apps, goals, assists: Math.floor(goals / 2),
+          cleanSheets: pos === 'CB' ? 4 : 0, momCount: 2, totalRating: Number((apps * 7.3).toFixed(2)),
+          yellowCards: 2, redCards: 0,
+          seasonExtStats: {
+            starts: apps - 1, subApps: 1, minutes: mins,
+            shots: goals * 4 + 5, shotsOnTarget: goals * 2 + 2, xg: Number((goals * 0.85).toFixed(2)),
+            matchWinningGoals: 2, pkGoals: 1, dribbles: 18,
+            keyPasses: 20, xa: 3.1, passesAttempted: 420, passesCompleted: 356, crosses: 9, longBallsCompleted: 14,
+            tackles: 16, interceptions: 12, clearances: 19, blocks: 5, aerialsWon: 14,
+            fouls: 9, saves: 0, goalsConceded: 0, psxgFaced: 0, pkSaves: 0
+          }
+        });
+        const mkGkPlayer = (id, apps, mins, saves, gc) => ({
+          id, name: `GK ${id}`, pos: 'GK', primaryPosition: 'GK',
+          appearances: apps, ratedAppearances: apps, goals: 0, assists: 0,
+          cleanSheets: 5, momCount: 1, totalRating: Number((apps * 7.2).toFixed(2)),
+          yellowCards: 1, redCards: 0,
+          seasonExtStats: {
+            starts: apps, subApps: 0, minutes: mins,
+            shots: 0, shotsOnTarget: 0, xg: 0, matchWinningGoals: 0, pkGoals: 0, dribbles: 0,
+            keyPasses: 0, xa: 0, passesAttempted: 300, passesCompleted: 234, crosses: 0, longBallsCompleted: 42,
+            tackles: 0, interceptions: 0, clearances: 11, blocks: 0, aerialsWon: 0,
+            fouls: 1, saves, goalsConceded: gc, psxgFaced: Number((gc + 2.4).toFixed(2)), pkSaves: 1
+          }
+        });
+
+        const cf = mkFieldPlayer('cf1', 'CF', 10, 10, 860);
+        const cb = mkFieldPlayer('cb1', 'CB', 1, 10, 900);
+        const gk = mkGkPlayer('gk1', 10, 900, 34, 8);
+        const peerFws = [cf, mkFieldPlayer('cf2', 'CF', 4, 10, 800), mkFieldPlayer('cf3', 'CF', 6, 10, 850), mkFieldPlayer('cf4', 'CF', 8, 10, 820), mkFieldPlayer('cf5', 'CF', 3, 10, 750)];
+        const peerGks = [gk, mkGkPlayer('gk2', 10, 900, 28, 12), mkGkPlayer('gk3', 10, 900, 25, 14), mkGkPlayer('gk4', 10, 900, 31, 10), mkGkPlayer('gk5', 10, 900, 22, 16)];
+        const club = { id: 'c1', division: 'd1', players: [...peerFws, cb, ...peerGks] };
+
+        const ctx = vm.createContext({
+          console, Math, Number, String, Array, Object, Set, Map,
+          window: {},
+          clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
+          escapeCommHtml: (s) => String(s || ''),
+          resolveCompetitionShortLabel: (k) => k === 'd1' ? 'ENG-D1' : (k === 'championsCup' ? 'ECT' : k.toUpperCase()),
+          getRatingTierInfo: () => ({ textClass: 'rat-text-high' }),
+          getPlayerRatedAppearances: (p) => p.ratedAppearances || p.appearances || 0,
+          getClubDivision: () => 'd1',
+          getPlayerDivision: () => 'd1',
+          getLeagueClubsByDivision: () => [club],
+          POS_ROLE_GROUP: { GK: 'GK', CB: 'DF', CF: 'FW', CM: 'MF' },
+          gameState: {
+            clubs: [club],
+            competitionStats: {
+              d1: {
+                cf1: { id: 'cf1', pos: 'CF', apps: 8, ratedApps: 8, goals: 8, assists: 4, totalRating: 59.2, cleanSheets: 0, momCount: 2, yellowCards: 1, redCards: 0, starts: 8, subApps: 0, minutes: 720, shots: 32, shotsOnTarget: 16, xg: 6.4, matchWinningGoals: 2, pkGoals: 1, dribbles: 15, keyPasses: 16, xa: 2.4, passesAttempted: 320, passesCompleted: 270, crosses: 7, longBallsCompleted: 10, tackles: 12, interceptions: 8, clearances: 10, blocks: 3, aerialsWon: 10, fouls: 6, saves: 0, goalsConceded: 0, psxgFaced: 0, pkSaves: 0 }
+              },
+              championsCup: {
+                cf1: { id: 'cf1', pos: 'CF', apps: 2, ratedApps: 2, goals: 2, assists: 1, totalRating: 14.0, cleanSheets: 0, momCount: 0, yellowCards: 1, redCards: 0, starts: 1, subApps: 1, minutes: 140, shots: 13, shotsOnTarget: 6, xg: 2.1, matchWinningGoals: 0, pkGoals: 0, dribbles: 3, keyPasses: 4, xa: 0.7, passesAttempted: 100, passesCompleted: 86, crosses: 2, longBallsCompleted: 4, tackles: 4, interceptions: 4, clearances: 9, blocks: 2, aerialsWon: 4, fouls: 3, saves: 0, goalsConceded: 0, psxgFaced: 0, pkSaves: 0 }
+              }
+            }
+          }
+        });
+        ctx.window = ctx;
+        vm.runInContext(sliceSrc, ctx);
+
+        const cfAllHtml = ctx.buildPlayerProfileSeasonTabHtml(cf, club, { compFilter: 'all', mode: 'total' });
+        const cfPer90Html = ctx.buildPlayerProfileSeasonTabHtml(cf, club, { compFilter: 'all', mode: 'per90' });
+        const cfD1Html = ctx.buildPlayerProfileSeasonTabHtml(cf, club, { compFilter: 'd1', mode: 'total' });
+        const cbAllHtml = ctx.buildPlayerProfileSeasonTabHtml(cb, club, { compFilter: 'all', mode: 'total' });
+        const gkAllHtml = ctx.buildPlayerProfileSeasonTabHtml(gk, club, { compFilter: 'all', mode: 'total' });
+
+        console.log(JSON.stringify({ cfAllHtml, cfPer90Html, cfD1Html, cbAllHtml, gkAllHtml }));
+        """
+        out = self._run_node(script)
+
+        # 状態ゲージが含まれていないこと
+        self.assertNotIn('profile-condition-gauges-bar', out['cfAllHtml'])
+        self.assertNotIn('規律', out['cfAllHtml'])
+        self.assertNotIn('規律', out['gkAllHtml'])
+
+        # フィールド（CFもCBも同じ固定順: 攻撃 → パス → 守備 → 反則）
+        cf_titles = re.findall(r'<span class="pstat-section-title">([^<]+)</span>', out['cfAllHtml'])
+        cb_titles = re.findall(r'<span class="pstat-section-title">([^<]+)</span>', out['cbAllHtml'])
+        self.assertEqual(cf_titles, ['攻撃', 'パス', '守備', '反則', '大会別内訳'])
+        self.assertEqual(cb_titles, ['攻撃', 'パス', '守備', '反則'])
+
+        # ドリブル成功は「攻撃」に含まれ、「パス」に含まれないこと
+        atk_block = re.search(r'攻撃</span>[\s\S]*?(?=パス</span>)', out['cfAllHtml']).group(0)
+        pass_block = re.search(r'パス</span>[\s\S]*?(?=守備</span>)', out['cfAllHtml']).group(0)
+        self.assertIn('ドリブル成功', atk_block)
+        self.assertNotIn('ドリブル成功', pass_block)
+
+        # クリーンシートはDFには表示、FWには非表示
+        self.assertIn('クリーンシート', out['cbAllHtml'])
+        self.assertNotIn('クリーンシート', out['cfAllHtml'])
+
+        # GK専用シート（GK → パス → 反則）
+        gk_titles = re.findall(r'<span class="pstat-section-title">([^<]+)</span>', out['gkAllHtml'])
+        self.assertEqual(gk_titles, ['GK', 'パス', '反則'])
+        self.assertIn('セーブ率', out['gkAllHtml'])
+        self.assertIn('防いだ失点 (被xG - 失点)', out['gkAllHtml'])
+        self.assertIn('PKセーブ', out['gkAllHtml'])
+        self.assertIn('ロングボール成功', out['gkAllHtml'])
+
+        # パーセンタイルバー算出と /90 切替・大会フィルタ動作
+        self.assertIn('同ポジション比較 (5名)', out['cfAllHtml'])
+        self.assertIn('pstat-bar-fill is-high', out['cfAllHtml'])
+        self.assertIn('data-season-comp-filter="d1"', out['cfAllHtml'])
+        self.assertIn('data-season-comp-filter="championsCup"', out['cfAllHtml'])
+        self.assertNotIn('大会別内訳', out['cfD1Html'])  # 特定大会フィルタ時は内訳表非表示
+        self.assertIn('1.05', out['cfPer90Html'])  # 10G / 860分 * 90 = 1.05
+
 
 if __name__ == '__main__':
     unittest.main()
