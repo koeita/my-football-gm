@@ -273,7 +273,7 @@ const origLog = console.log;
 console.log = () => {};
 console.warn = () => {};
 
-const cupKeys = ['N-CUP', 'S-CUP', 'I-CUP', 'G-CUP', 'F-CUP'].map(sc => resolveCompKeyFromObj({ shortCode: sc }));
+const cupKeys = ['E-CUP', 'N-CUP', 'S-CUP', 'I-CUP', 'G-CUP', 'F-CUP'].map(sc => resolveCompKeyFromObj({ shortCode: sc }));
 const badSummaries = (typeof STADIUM_PRESETS !== 'undefined' ? STADIUM_PRESETS : [])
   .filter(p => p && typeof p.summary === 'string' && p.summary.includes('£'))
   .map(p => p.id);
@@ -297,7 +297,7 @@ console.log = origLog;
 console.log(JSON.stringify({ cupKeys, badSummaries, d2Slots, gerCabinetHtml, gerNewsHeadline, dlgLocalized }));
 """
         out = _json.loads(t4.run_vm_test(script).strip())
-        self.assertEqual(out['cupKeys'], ['nationalCup'] * 5)
+        self.assertEqual(out['cupKeys'], ['nationalCup'] * 6)
         self.assertEqual(out['badSummaries'], [])
         self.assertEqual(out['d2Slots'], ['league_d2'] * 5)
         self.assertIn('GER-D1', out['gerCabinetHtml'])

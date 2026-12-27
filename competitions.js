@@ -552,7 +552,7 @@ function getKnockoutRules(compType, roundKey = null, legNumber = null) {
     return { isKnockout: true, isTwoLeg: false, legNumber: null, extraTime: false, penalties: true };
   }
 
-  // ナショナルカップ（N-CUP）: 全ラウンド一発勝負・延長→PK
+  // 国内カップ戦（ENG: E-CUP / 他国: S-CUP 等）: 全ラウンド一発勝負・延長→PK
   if (ct === 'nationalCup') {
     return { isKnockout: true, isTwoLeg: false, legNumber: null, extraTime: true, penalties: true };
   }
@@ -2175,8 +2175,8 @@ function _buildForeignLeagueCupObject(cc, d1Clubs, d2Clubs) {
   const cfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(cc) : null;
   if (!(cfg ? Boolean(cfg.hasLeagueCup) : cc === 'ENG')) return null;
   return _buildForeignCupObject(cc, d1Clubs, d2Clubs, {
-    name: 'リーグ・トロフィー',
-    enName: 'LEAGUE TROPHY',
+    name: 'リーグ・カップ',
+    enName: 'LEAGUE CUP',
     shortCode: 'L-CUP',
     roundOffsets: FOREIGN_LEAGUE_CUP_ROUND_OFFSETS
   });
@@ -2367,6 +2367,9 @@ function ensureForeignLeaguesInitialized(forceResetStats = false) {
           if (curDayIdx >= 0 && entry.leagueCup) {
             _advanceForeignCupForDay(entry.leagueCup, curDayIdx, false, _buildForeignClubPlayersIndex());
           }
+        } else if (entry.leagueCup.name === 'リーグ・トロフィー' || entry.leagueCup.name === 'リーグトロフィー' || entry.leagueCup.enName === 'LEAGUE TROPHY') {
+          entry.leagueCup.name = 'リーグ・カップ';
+          entry.leagueCup.enName = 'LEAGUE CUP';
         }
       }
     }
@@ -2899,7 +2902,7 @@ function initDomesticCups() {
       : d2Defs.map(c => ({ ...c, division: 'd2' }));
     const regNeed = Math.max(0, 64 - p1Clubs.length - d2Clubs.length);
     const pool64 = [...p1Clubs, ...d2Clubs, ...buildRegionalCupClubs(activeCC, regNeed)].slice(0, 64);
-    const cupName = (cfg && cfg.domesticCupName) || 'ナショナル・カップ';
+    const cupName = (cfg && cfg.domesticCupName) || 'イングランド・カップ';
     const cupEnName = (cfg && cfg.domesticCupEnName) || `${activeCC} CUP`;
     const cupCode = (cfg && cfg.domesticCupCode) || 'S-CUP';
     gameState.competitions.leagueCup = null;
@@ -2936,10 +2939,10 @@ function initDomesticCups() {
   // R32（4回戦）: R3勝者(12) + D1(20) = 32クラブ（16試合）-> R16 -> QF -> SF -> FINAL
   const r1Pool = [...d3Clubs, ...d4Clubs];
 
-  // リーグ・トロフィー（L-CUP: 全92クラブ 3段階シード制）: 優勝特典: 賞金 + ECS出場権
+  // リーグ・カップ（L-CUP: 全92クラブ 3段階シード制）: 優勝特典: 賞金 + ECS出場権
   gameState.competitions.leagueCup = {
-    name: 'リーグ・トロフィー',
-    enName: 'LEAGUE TROPHY',
+    name: 'リーグ・カップ',
+    enName: 'LEAGUE CUP',
     shortCode: 'L-CUP',
     is92ClubSeeded: true,
     currentRoundKey: r1Pool.length >= 2 ? 'R1' : 'R32',
@@ -2957,11 +2960,11 @@ function initDomesticCups() {
     prizeMoney: 10000 // £10.0M
   };
 
-  // ナショナル・カップ（N-CUP: 全92クラブ 3段階シード制）: 優勝特典: 高額賞金 + EPC出場権
+  // イングランド・カップ（E-CUP: 全92クラブ 3段階シード制）: 優勝特典: 高額賞金 + EPC出場権
   gameState.competitions.nationalCup = {
-    name: 'ナショナル・カップ',
-    enName: 'NATIONAL CUP',
-    shortCode: 'N-CUP',
+    name: 'イングランド・カップ',
+    enName: 'ENGLAND CUP',
+    shortCode: 'E-CUP',
     is92ClubSeeded: true,
     currentRoundKey: r1Pool.length >= 2 ? 'R1' : 'R32',
     rounds: {
@@ -4141,7 +4144,7 @@ function resolveCompKeyFromObj(comp) {
   if (!comp) return '';
   const sc = comp.shortCode;
   if (sc === 'L-CUP') return 'leagueCup';
-  if (['N-CUP', 'S-CUP', 'I-CUP', 'G-CUP', 'F-CUP'].includes(sc)) return 'nationalCup';
+  if (['E-CUP', 'N-CUP', 'S-CUP', 'I-CUP', 'G-CUP', 'F-CUP'].includes(sc)) return 'nationalCup';
   if (sc === 'EFT') return 'leagueTrophy';
   if (sc === 'ECT') return 'championsCup';
   if (sc === 'EPC') return 'europaCup';
@@ -4352,7 +4355,7 @@ function advanceCupBracketIfRoundComplete(comp, roundKey) {
   if (nextKey) {
     if (!comp.rounds[nextKey] || comp.rounds[nextKey].length === 0) {
       let nextParticipants = [...winners];
-      const isDomesticCup = (comp.shortCode === 'L-CUP' || comp.shortCode === 'N-CUP');
+      const isDomesticCup = (comp.shortCode === 'L-CUP' || comp.shortCode === 'E-CUP' || comp.shortCode === 'N-CUP');
       if (comp.shortCode === 'EFT' && roundKey === 'R1' && nextKey === 'R32') {
         const d3Clubs = (gameState.competitions && gameState.competitions.leagueOne && Array.isArray(gameState.competitions.leagueOne.clubs))
           ? gameState.competitions.leagueOne.clubs

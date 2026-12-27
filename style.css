@@ -17041,6 +17041,7 @@ button.hidden,
 
 ,
 
+.badge-comp-e-cup,
 .badge-comp-n-cup,
 .badge-comp-nat {
   background: transparent;
@@ -22819,6 +22820,8 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
 }
 
 /* カレンダー・週間スケジュール 試合日の大会別背景色（全大会で色相を分離） */
+.day-card.match-comp-e-cup,
+.cal-day-cell.has-match.match-comp-e-cup,
 .day-card.match-comp-n-cup,
 .cal-day-cell.has-match.match-comp-n-cup,
 .day-card.match-comp-nat,
@@ -22826,6 +22829,8 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   background: rgba(184, 30, 61, 0.38) !important;
   border-color: rgba(239, 97, 126, 0.54) !important;
 }
+.day-card.match-comp-e-cup:hover,
+.cal-day-cell.has-match.match-comp-e-cup:hover,
 .day-card.match-comp-n-cup:hover,
 .cal-day-cell.has-match.match-comp-n-cup:hover,
 .day-card.match-comp-nat:hover,

@@ -83,11 +83,11 @@
       group: 'ENG',
       row: 0,
       code: 'L-CUP',
-      name: 'イングランド・リーグカップ',
+      name: 'リーグ・カップ',
       shortName: 'L-CUP',
       tier: 'standard',
       img: trophyImgUrl('trophy_eng_lcup.webp'),
-      requirement: 'イングランド・リーグカップ（L-CUP）で優勝する'
+      requirement: 'リーグ・カップ（L-CUP）で優勝する'
     },
     {
       id: 'eng_d2',
@@ -390,7 +390,7 @@
     if (t.includes('ECT')) return 'euro_ect';
     if (t.includes('EPC')) return 'euro_epc';
     if (t.includes('ECS')) return 'euro_ecs';
-    if (t.includes('L-CUP') || t.includes('リーグカップ')) return 'eng_lcup';
+    if (t.includes('L-CUP') || t.includes('リーグ・カップ') || t.includes('リーグカップ') || t.includes('リーグ・トロフィー')) return 'eng_lcup';
     if (t.includes('EFT') || t.includes('フットボール・トロフィー')) return 'eng_eft';
 
     const cc = detectCountryFromText(t, fallbackCountry);

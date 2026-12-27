@@ -1194,7 +1194,7 @@ const COMPETITION_SHORT_LABELS = {
   d3: 'ENG-D3',
   d4: 'ENG-D4',
   leagueCup: 'L-CUP',
-  nationalCup: 'N-CUP',
+  nationalCup: 'E-CUP',
   leagueTrophy: 'EFT',
   championsCup: 'ECT',
   europaCup: 'EPC',
@@ -1245,16 +1245,16 @@ function resolveMatchCompetitionMeta(matchData) {
   if (code === 'ECS' || title.includes('ECS') || title.includes('カンファレンス')) {
     return { compKey: 'conferenceCup', compLabel: 'ECS' };
   }
-  if (code === 'L-CUP' || title.includes('L-CUP') || title.includes('リーグ・トロフィー')) {
+  if (code === 'L-CUP' || title.includes('L-CUP') || title.includes('リーグ・カップ') || title.includes('リーグカップ') || title.includes('リーグ・トロフィー')) {
     return { compKey: 'leagueCup', compLabel: 'L-CUP' };
   }
   if (code === 'EFT' || title.includes('EFT') || title.includes('フットボール・トロフィー')) {
     return { compKey: 'leagueTrophy', compLabel: 'EFT' };
   }
-  const natCupCodes = ['N-CUP', 'S-CUP', 'I-CUP', 'G-CUP', 'F-CUP'];
+  const natCupCodes = ['E-CUP', 'N-CUP', 'S-CUP', 'I-CUP', 'G-CUP', 'F-CUP'];
   const matchedNatCode = natCupCodes.find(nc => code === nc || title.includes(nc));
-  if (matchedNatCode || title.includes('ナショナル・カップ') || title.includes('スペイン・カップ') || title.includes('イタリア・カップ') || title.includes('ドイツ・カップ') || title.includes('フランス・カップ')) {
-    const resolvedNat = matchedNatCode || resolveCompetitionShortLabel('nationalCup');
+  if (matchedNatCode || title.includes('イングランド・カップ') || title.includes('イングランドカップ') || title.includes('ナショナル・カップ') || title.includes('スペイン・カップ') || title.includes('イタリア・カップ') || title.includes('ドイツ・カップ') || title.includes('フランス・カップ')) {
+    const resolvedNat = (matchedNatCode === 'N-CUP' ? 'E-CUP' : matchedNatCode) || resolveCompetitionShortLabel('nationalCup');
     return { compKey: 'nationalCup', compLabel: resolvedNat };
   }
   const divMatch = title.match(/\b((?:ENG|ESP|ITA|GER|FRA)-D([1-4]))\b/i);
@@ -2670,7 +2670,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     return;
   }
 
-  // 3. 国内カップ戦（リーグ杯 / ナショナル杯）または欧州決勝トーナメント
+  // 3. 国内カップ戦（リーグ杯 / イングランド・カップ等）または欧州決勝トーナメント
   const compType = currentDay.cupCompType;
   const roundKey = currentDay.cupRoundKey;
   const legNum = currentDay.cupLeg ? Number(currentDay.cupLeg) : null;
@@ -2842,7 +2842,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
   if (roundLabelMap[roundKey]) {
     cupRoundTitle = roundLabelMap[roundKey];
   } else if (currentDay.cupLabel) {
-    cupRoundTitle = String(currentDay.cupLabel).replace(/^(?:L-CUP|N-CUP|S-CUP|I-CUP|G-CUP|F-CUP|EFT|ECT|EPC|ECS)\s+/, '').trim() || roundKey;
+    cupRoundTitle = String(currentDay.cupLabel).replace(/^(?:L-CUP|E-CUP|N-CUP|S-CUP|I-CUP|G-CUP|F-CUP|EFT|ECT|EPC|ECS)\s+/, '').trim() || roundKey;
   } else {
     cupRoundTitle = roundKey;
   }

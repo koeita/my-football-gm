@@ -102,22 +102,22 @@ const sandbox = {};
 vm.runInNewContext(src.slice(fnStart, fnEnd), sandbox);
 
 const titleCases = {
-  qf: sandbox.isTournamentFinalTitle('リーグ・トロフィー 準々決勝'),
-  sf: sandbox.isTournamentFinalTitle('リーグ・トロフィー 準決勝'),
+  qf: sandbox.isTournamentFinalTitle('リーグ・カップ 準々決勝'),
+  sf: sandbox.isTournamentFinalTitle('リーグ・カップ 準決勝'),
   sfLeg2: sandbox.isTournamentFinalTitle('L-CUP 準決勝 第2戦'),
   koR16: sandbox.isTournamentFinalTitle('ECT 決勝T 1回戦'),
   poFinal: sandbox.isTournamentFinalTitle('ENG-D2 昇格プレーオフ 決勝'),
-  lcupFinal: sandbox.isTournamentFinalTitle('リーグ・トロフィー 決勝'),
+  lcupFinal: sandbox.isTournamentFinalTitle('リーグ・カップ 決勝'),
   ncupFinal: sandbox.isTournamentFinalTitle('ナショナル・カップ 決勝'),
   eftFinal: sandbox.isTournamentFinalTitle('フットボール・トロフィー 決勝'),
   ectFinal: sandbox.isTournamentFinalTitle('ECT 決勝'),
   wctFinal: sandbox.isTournamentFinalTitle('WCT 決勝戦'),
 };
 const objCases = {
-  qfObj: sandbox.isTournamentFinalMatch({ compTitle: 'リーグ・トロフィー 準々決勝', week: 'QF', isTournamentFinal: false }),
-  qfNoFlag: sandbox.isTournamentFinalMatch({ compTitle: 'リーグ・トロフィー 準々決勝', week: 'QF' }),
-  finalObj: sandbox.isTournamentFinalMatch({ compTitle: 'リーグ・トロフィー 決勝', week: 'FINAL', isTournamentFinal: true }),
-  finalNoFlag: sandbox.isTournamentFinalMatch({ compTitle: 'リーグ・トロフィー 決勝', week: 'FINAL' }),
+  qfObj: sandbox.isTournamentFinalMatch({ compTitle: 'リーグ・カップ 準々決勝', week: 'QF', isTournamentFinal: false }),
+  qfNoFlag: sandbox.isTournamentFinalMatch({ compTitle: 'リーグ・カップ 準々決勝', week: 'QF' }),
+  finalObj: sandbox.isTournamentFinalMatch({ compTitle: 'リーグ・カップ 決勝', week: 'FINAL', isTournamentFinal: true }),
+  finalNoFlag: sandbox.isTournamentFinalMatch({ compTitle: 'リーグ・カップ 決勝', week: 'FINAL' }),
   poObj: sandbox.isTournamentFinalMatch({ compTitle: 'ENG-D2 昇格プレーオフ 決勝', week: 'FINAL' }),
 };
 console.log(JSON.stringify({ titleCases, objCases }));

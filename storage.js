@@ -1766,7 +1766,8 @@ function loadGameFromStorage(targetSlot = null) {
     markAllViewsDirty();
     syncManagerDelegationButtonUI();
 
-    // カップ戦のラウンドラベルの正規化（旧データの R32: 2回戦 ➔ 1回戦、R16: 3回戦 ➔ 2回戦）
+    // カップ戦のラウンドラベルおよび旧イングランド国内杯表記（N-CUP → E-CUP）の正規化
+    const loadedActiveCC = (gameState.activeCountry || 'ENG').toUpperCase();
     if (Array.isArray(gameState.calendar)) {
       gameState.calendar.forEach(d => {
         if (d.isCupMatchDay && d.cupRoundKey === 'R32' && (d.cupCompType === 'leagueCup' || d.cupCompType === 'nationalCup')) {
@@ -1778,7 +1779,28 @@ function loadGameFromStorage(targetSlot = null) {
             d.cupLabel = d.cupLabel.replace('3回戦', '2回戦');
           }
         }
+        if (loadedActiveCC === 'ENG' && d.isCupMatchDay && d.cupCompType === 'nationalCup') {
+          if (d.cupCode === 'N-CUP') d.cupCode = 'E-CUP';
+          if (typeof d.cupLabel === 'string') {
+            d.cupLabel = d.cupLabel.replace(/\bN-CUP\b/g, 'E-CUP').replace(/ナショナル・カップ|ナショナルカップ/g, 'イングランド・カップ');
+          }
+        }
       });
+    }
+    if (loadedActiveCC === 'ENG' && gameState.competitions && gameState.competitions.nationalCup) {
+      const nc = gameState.competitions.nationalCup;
+      if (nc.shortCode === 'N-CUP' || nc.name === 'ナショナル・カップ' || nc.name === 'ナショナルカップ' || nc.enName === 'NATIONAL CUP') {
+        nc.name = 'イングランド・カップ';
+        nc.enName = 'ENGLAND CUP';
+        nc.shortCode = 'E-CUP';
+      }
+    }
+    if (gameState.competitions && gameState.competitions.leagueCup) {
+      const lc = gameState.competitions.leagueCup;
+      if (lc.name === 'リーグ・トロフィー' || lc.name === 'リーグトロフィー' || lc.enName === 'LEAGUE TROPHY') {
+        lc.name = 'リーグ・カップ';
+        lc.enName = 'LEAGUE CUP';
+      }
     }
 
     // 大会データの整合性チェック＆クラブ参照の再水和（JSON.parse後のクローン分離を解消）

@@ -888,7 +888,7 @@ function getCalendarDayPlayerMatch(day) {
           compKey,
           comp,
           title: `${comp.name} ${roundText}${legSuffix}`,
-          compCode: comp.shortCode || (compKey === 'leagueCup' ? 'L-CUP' : (compKey === 'leagueTrophy' ? 'EFT' : 'N-CUP')),
+          compCode: comp.shortCode || (compKey === 'leagueCup' ? 'L-CUP' : (compKey === 'leagueTrophy' ? 'EFT' : 'E-CUP')),
           match: m,
           legNumber: legNum,
           isTwoLeg,
@@ -2926,10 +2926,10 @@ function getClubRecentOfficialMatches(clubOrId, maxCount = 6) {
     }
   }
 
-  // 4. 自国の国内カップ戦（N-CUP / L-CUP / EFT 等）
+  // 4. 自国の国内カップ戦（E-CUP / L-CUP / EFT 等）
   const domCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(activeCC) : null;
   const domCupMeta = [
-    ['nationalCup', domCfg ? domCfg.domesticCupCode : 'N-CUP'],
+    ['nationalCup', domCfg ? domCfg.domesticCupCode : 'E-CUP'],
     ['leagueCup', 'L-CUP'],
     ['leagueTrophy', 'EFT']
   ];
@@ -15513,8 +15513,8 @@ function syncCountryAwareUiControls() {
   const allowedDivs = cfg && Array.isArray(cfg.divisions) ? cfg.divisions : ['d1', 'd2', 'd3', 'd4'];
   const hasLeagueCup = cfg ? Boolean(cfg.hasLeagueCup) : true;
   const hasEft = cfg ? Boolean(cfg.hasEft) : true;
-  const cupName = cfg ? cfg.domesticCupName : 'ナショナル・カップ';
-  const cupCode = cfg ? cfg.domesticCupCode : 'N-CUP';
+  const cupName = cfg ? cfg.domesticCupName : 'イングランド・カップ';
+  const cupCode = cfg ? cfg.domesticCupCode : 'E-CUP';
 
   // iOS Safari は <option hidden disabled> を非表示にせず薄文字で表示するため、DOM から該当 <option> を完全に削除・再構築する
   ['standings-comp-select', 'stats-comp-select'].forEach(selId => {
@@ -15575,7 +15575,7 @@ function syncCountryAwareUiControls() {
             if (cCfg && cCfg.hasLeagueCup) {
               const lCupOpt = document.createElement('option');
               lCupOpt.value = `foreign:${cc}:leagueCup`;
-              lCupOpt.textContent = 'リーグ・トロフィー (L-CUP)';
+              lCupOpt.textContent = 'リーグ・カップ (L-CUP)';
               og.appendChild(lCupOpt);
             }
           }
@@ -16499,7 +16499,7 @@ function renderStandings() {
       if (statusText) {
         statusText.textContent = cupObj && cupObj.enName && cupObj.shortCode
           ? `${cupObj.enName} (${cupObj.shortCode})`
-          : (isLCup ? 'LEAGUE TROPHY (L-CUP)' : `${targetCC} CUP`);
+          : (isLCup ? 'LEAGUE CUP (L-CUP)' : `${targetCC} CUP`);
       }
       return;
     }
@@ -16621,7 +16621,7 @@ function renderStandings() {
       const domCompObj = gameState.competitions && gameState.competitions[curDom];
       statusText.textContent = domCompObj && domCompObj.enName && domCompObj.shortCode
         ? `${domCompObj.enName} (${domCompObj.shortCode})`
-        : (curDom === 'leagueCup' ? 'LEAGUE TROPHY (L-CUP)' : (curDom === 'leagueTrophy' ? 'FOOTBALL TROPHY (EFT)' : 'ENGLAND CUP (E-CUP)'));
+        : (curDom === 'leagueCup' ? 'LEAGUE CUP (L-CUP)' : (curDom === 'leagueTrophy' ? 'FOOTBALL TROPHY (EFT)' : 'ENGLAND CUP (E-CUP)'));
     }
   } else if (compView === 'europe') {
     // 欧州コンペ：全36チーム スイス方式リーグフェーズ（各8試合） ＆ 日程 ＆ 決勝トーナメント
@@ -17666,12 +17666,12 @@ function resolveStatsCompetitionAndRenderNav() {
       gameState.statsDomesticCup = 'nationalCup';
     }
     compKey = curDom;
-    const natCode = statsCountryCfg ? statsCountryCfg.domesticCupCode : 'N-CUP';
-    const natName = statsCountryCfg ? statsCountryCfg.domesticCupName : 'ナショナル・カップ';
+    const natCode = statsCountryCfg ? statsCountryCfg.domesticCupCode : 'E-CUP';
+    const natName = statsCountryCfg ? statsCountryCfg.domesticCupName : 'イングランド・カップ';
     compShortLabel = curDom === 'nationalCup' ? natCode : (curDom === 'leagueTrophy' ? 'EFT' : 'L-CUP');
     compFullLabel = curDom === 'nationalCup'
       ? `${natName} (${natCode})`
-      : (curDom === 'leagueTrophy' ? 'フットボール・トロフィー (EFT)' : 'リーグ・トロフィー (L-CUP)');
+      : (curDom === 'leagueTrophy' ? 'フットボール・トロフィー (EFT)' : 'リーグ・カップ (L-CUP)');
     selectValue = `domestic:${curDom}`;
   } else if (compGroup === 'europe') {
     if (!gameState.statsEuroCup && playerClub && gameState.competitions) {
@@ -26945,14 +26945,14 @@ function _collectClubCompetitionRecords(clubId, clubName) {
     return (clubId && w.id === clubId) || (clubName && w.name === clubName);
   };
 
-  // 1. 国内カップ戦（N-CUP / L-CUP / EFT）
+  // 1. 国内カップ戦（E-CUP / L-CUP / EFT）
   const domesticCups = [];
   const domCupCountryCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig() : null;
-  const natCupCode = domCupCountryCfg ? domCupCountryCfg.domesticCupCode : 'N-CUP';
-  const natCupName = domCupCountryCfg ? domCupCountryCfg.domesticCupName : 'ナショナル・カップ';
+  const natCupCode = domCupCountryCfg ? domCupCountryCfg.domesticCupCode : 'E-CUP';
+  const natCupName = domCupCountryCfg ? domCupCountryCfg.domesticCupName : 'イングランド・カップ';
   const domCupDefs = [
     ['nationalCup', natCupCode, natCupName],
-    ['leagueCup', 'L-CUP', 'リーグ・トロフィー'],
+    ['leagueCup', 'L-CUP', 'リーグ・カップ'],
     ['leagueTrophy', 'EFT', 'フットボール・トロフィー']
   ];
   const domOrder = ['R64', 'R1', 'R2', 'R3', 'R32', 'R16', 'QF', 'SF', 'FINAL'];
@@ -45208,7 +45208,7 @@ function recordClubSeasonTimelineEntry(playerClub, activeStandings, playerRank, 
     titles.push(`${divLabel} 優勝`);
   }
   const comps = gameState.competitions || {};
-  const hofNatCupCode = (typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig().domesticCupCode : 'N-CUP');
+  const hofNatCupCode = (typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig().domesticCupCode : 'E-CUP');
   const cupTitleMap = [
     { key: 'leagueCup', label: 'L-CUP 優勝' },
     { key: 'nationalCup', label: `${hofNatCupCode} 優勝` },
@@ -45500,7 +45500,7 @@ function getClubTrophySlotKeyByTitle(titleStr) {
   const t = String(titleStr || '').toUpperCase();
   if (t.includes('ECT')) return 'euro_ect';
   if (t.includes('EPC') || t.includes('ECS')) return 'euro_epc';
-  if (t.includes('N-CUP') || t.includes('L-CUP') || t.includes('EFT') || t.includes('CUP')) return 'cup_domestic';
+  if (t.includes('E-CUP') || t.includes('N-CUP') || t.includes('L-CUP') || t.includes('EFT') || t.includes('CUP')) return 'cup_domestic';
   if (/-D2\b/.test(t) || t.includes('セカンド')) return 'league_d2';
   if (/-D3\b/.test(t) || /-D4\b/.test(t) || t.includes('サード') || t.includes('フォース')) return 'league_d34';
   return 'league_d1';

@@ -38,13 +38,13 @@ class TestPrioritySCriticalBugFixes(unittest.TestCase):
         self.assertNotIn('createPlayer(pos, pc.id,', self.comp_js)
 
     def test_2_cup_and_euro_semifinal_schedule_and_bracket_progression(self):
-        """Bug 2: 全カップ戦（L-CUP, N-CUP, 欧州3大会）のカレンダーに準決勝(SF)が含まれ、決勝まで進行できること"""
-        # 欧州・L-CUP・N-CUP それぞれに roundKey: 'SF' が定義されていること
+        """Bug 2: 全カップ戦（L-CUP, E-CUP, 欧州3大会）のカレンダーに準決勝(SF)が含まれ、決勝まで進行できること"""
+        # 欧州・L-CUP・E-CUP それぞれに roundKey: 'SF' が定義されていること
         sf_matches = re.findall(r"roundKey:\s*'SF'", self.comp_js)
-        self.assertGreaterEqual(len(sf_matches), 3, "Euro, L-CUP, and N-CUP must all define roundKey: 'SF'")
+        self.assertGreaterEqual(len(sf_matches), 3, "Euro, L-CUP, and E-CUP must all define roundKey: 'SF'")
         self.assertIn("label: 'L-CUP 準決勝 第1戦'", self.comp_js)
         self.assertIn("label: 'L-CUP 準決勝 第2戦'", self.comp_js)
-        self.assertIn("label: 'N-CUP 準決勝'", self.comp_js)
+        self.assertIn("label: 'E-CUP 準決勝'", self.comp_js)
         self.assertIn('function advanceCupBracketIfRoundComplete(comp, roundKey)', self.comp_js)
         self.assertIn('function finalizeEuroPlayoffToR16(comp)', self.comp_js)
         # アウェイ勝利時の勝者反転バグが修正されていること
