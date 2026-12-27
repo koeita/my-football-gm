@@ -48729,3 +48729,194 @@ body:not(.main-menu-active) .tab-view {
     font-size: 11.5px !important;
   }
 }
+
+/* ==========================================================================
+   Phase 4A: 一括契約更新・スキッププリセット・シーズン末年間総括ハブ
+   ========================================================================== */
+.skip-preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.skip-preset-btn {
+  flex: 1 1 auto;
+  min-width: 76px;
+  white-space: nowrap;
+  font-size: 12px;
+  padding: 7px 10px;
+}
+
+.skip-preset-btn.is-active {
+  background: rgba(46, 204, 113, 0.16);
+  color: var(--accent-green);
+}
+
+.roster-expiring-toggle.active {
+  color: var(--warn-yellow);
+  background: rgba(251, 191, 36, 0.12);
+}
+
+.bulk-renewal-card,
+.season-hub-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: calc(100dvh - var(--safe-top, 0px) - var(--safe-bottom, 0px) - 24px);
+}
+
+.bulk-renewal-summary {
+  flex-shrink: 0;
+  padding: 10px 16px 8px;
+  background: #161a1e;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.bulk-renewal-body,
+.season-hub-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 8px 16px 14px;
+}
+
+.bulk-renewal-footer,
+.season-hub-footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 16px calc(10px + var(--safe-bottom, 0px));
+  background: #1a1d20;
+  border-top: 1px solid var(--border-color);
+}
+
+.bulk-renewal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+}
+
+.bulk-renewal-row.is-unchecked {
+  opacity: 0.45;
+}
+
+.bulk-renewal-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.bulk-renewal-check {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent-green);
+  flex-shrink: 0;
+}
+
+.bulk-renewal-info {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.bulk-renewal-name-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bulk-renewal-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bulk-renewal-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.bulk-renewal-right {
+  text-align: right;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.bulk-renewal-wage {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+.bulk-renewal-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.season-hub-subnav {
+  flex-shrink: 0;
+  padding: 0 12px;
+  background: #1a1d20;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.season-hub-section-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+  margin: 12px 0 6px;
+}
+
+.season-hub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.season-hub-row-main {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.season-hub-row-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.season-hub-row-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.season-hub-row-right {
+  flex-shrink: 0;
+  white-space: nowrap;
+  text-align: right;
+}

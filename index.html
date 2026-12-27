@@ -778,6 +778,7 @@
               <h2 class="panel-title">登録選手</h2>
               <span class="roster-total-count mono accent-green" id="roster-total-count" title="トップチーム登録合計人数（上限50名）">合計 0/50名</span>
               <button type="button" class="btn btn-secondary btn-sm" id="btn-open-squad-numbers">背番号</button>
+              <button type="button" class="btn btn-secondary btn-sm hidden" id="btn-open-bulk-player-renewal">一括契約更新</button>
             </div>
             <div class="team-power-badges">
               <span class="power-badge">陣形 <strong class="mono" id="roster-formation-label">4-3-3</strong></span>
@@ -794,6 +795,7 @@
             <button type="button" class="euro-phase-btn squad-preset-btn" data-roster-preset="pass" role="tab" aria-selected="false">パス</button>
             <button type="button" class="euro-phase-btn squad-preset-btn" data-roster-preset="defense" role="tab" aria-selected="false">守備・GK</button>
             <button type="button" class="euro-phase-btn squad-preset-btn" data-roster-preset="discipline" role="tab" aria-selected="false">出場・反則</button>
+            <button type="button" class="euro-phase-btn squad-preset-btn roster-expiring-toggle" id="btn-roster-filter-expiring" aria-pressed="false">契約残1年</button>
           </div>
           <div class="table-wrapper">
             <table class="data-table roster-table">
@@ -2493,6 +2495,12 @@
         <button type="button" class="btn-modal-close mono" id="btn-close-skip-date-modal" aria-label="閉じる" title="閉じる (Esc)">✕</button>
       </div>
       <div class="modal-body skip-date-modal-body">
+        <div class="skip-preset-bar" id="skip-preset-bar" role="group" aria-label="スキップ先プリセット">
+          <button type="button" class="btn btn-secondary btn-sm skip-preset-btn" data-skip-preset="next_match">次の試合</button>
+          <button type="button" class="btn btn-secondary btn-sm skip-preset-btn" data-skip-preset="next_window">次の移籍窓</button>
+          <button type="button" class="btn btn-secondary btn-sm skip-preset-btn" data-skip-preset="midseason">折り返し</button>
+          <button type="button" class="btn btn-secondary btn-sm skip-preset-btn" data-skip-preset="season_end">シーズン終了</button>
+        </div>
         <div class="season-calendar-view skip-cal-view" id="skip-cal-view">
           <div class="calendar-weekdays-row mono">
             <span class="cal-weekday col-sun">日</span>
@@ -2534,6 +2542,43 @@
         <button type="button" class="btn-modal-close mono" id="btn-close-skip-report" aria-label="閉じる" title="閉じる (Esc)">✕</button>
       </div>
       <div class="modal-body skip-report-body" id="skip-report-body"></div>
+    </div>
+  </div>
+
+  <!-- 一括契約更新モーダル（スタッフ一括延長 / 選手一括更新 共用） -->
+  <div id="bulk-renewal-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="bulk-renewal-modal-title">
+    <div class="modal-card info-popup-card bulk-renewal-card">
+      <div class="info-popup-header">
+        <div class="info-popup-title-wrap">
+          <span class="info-popup-tag mono" id="bulk-renewal-modal-tag">契約管理</span>
+          <h2 class="info-popup-title" id="bulk-renewal-modal-title">一括契約更新</h2>
+        </div>
+        <button type="button" class="btn-modal-close mono" id="btn-close-bulk-renewal-modal" aria-label="閉じる" title="閉じる (Esc)">✕</button>
+      </div>
+      <div class="bulk-renewal-summary" id="bulk-renewal-summary"></div>
+      <div class="info-popup-body bulk-renewal-body" id="bulk-renewal-body"></div>
+      <div class="modal-footer bulk-renewal-footer" id="bulk-renewal-footer"></div>
+    </div>
+  </div>
+
+  <!-- シーズン末 年間総括ハブモーダル -->
+  <div id="season-summary-hub-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="season-hub-title">
+    <div class="modal-card info-popup-card season-hub-card">
+      <div class="info-popup-header">
+        <div class="info-popup-title-wrap">
+          <span class="info-popup-tag mono" id="season-hub-tag">シーズン総括</span>
+          <h2 class="info-popup-title" id="season-hub-title">年間総括レポート</h2>
+        </div>
+        <button type="button" class="btn-modal-close mono" id="btn-close-season-hub" aria-label="閉じる" title="閉じる (Esc)">✕</button>
+      </div>
+      <div class="roster-subnav-bar season-hub-subnav" id="season-hub-subnav" role="tablist" aria-label="年間総括タブ">
+        <button type="button" class="roster-subtab-btn active" data-hub-tab="overview" role="tab" aria-selected="true">概要・収支</button>
+        <button type="button" class="roster-subtab-btn" data-hub-tab="awards" role="tab" aria-selected="false">表彰・MVP</button>
+        <button type="button" class="roster-subtab-btn" data-hub-tab="legends" role="tab" aria-selected="false">引退・殿堂</button>
+        <button type="button" class="roster-subtab-btn" data-hub-tab="career" role="tab" aria-selected="false">公約・去就</button>
+      </div>
+      <div class="info-popup-body season-hub-body" id="season-hub-body"></div>
+      <div class="modal-footer season-hub-footer" id="season-hub-footer"></div>
     </div>
   </div>
 
