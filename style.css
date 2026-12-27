@@ -32117,7 +32117,7 @@ button.hof-record-name {
   }
   .facilities-grid .facility-card {
     padding: 8px 4px !important;
-    gap: 8px !important;
+    gap: 5px !important;
     min-width: 0;
     justify-content: flex-start !important;
   }
@@ -32160,12 +32160,14 @@ button.hof-record-name {
   }
   .facilities-grid .facility-metric-row {
     flex-direction: column;
-    gap: 2px !important;
+    gap: 0 !important;
     flex: 0 0 auto !important;
     margin: 0 !important;
   }
   .facilities-grid .facility-metric-item {
     flex: 0 0 auto;
+    border-bottom: none !important;
+    padding: 0 !important;
   }
   .facilities-grid .facility-metric-item:last-child {
     margin-top: 0 !important;
@@ -32196,6 +32198,7 @@ button.hof-record-name {
     font-size: 9.5px !important;
     padding: 4px 0 0 !important;
     margin-top: 0 !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
   }
   .facilities-grid .facility-card-footer {
     margin-top: 4px !important;
@@ -49529,6 +49532,17 @@ body:not(.main-menu-active) .tab-view {
 
 .facilities-grid .facility-card {
   justify-content: flex-start;
+  gap: 6px;
+}
+
+.facilities-grid .facility-metric-row {
+  margin: 0;
+  gap: 0;
+}
+
+.facilities-grid .facility-metric-item {
+  border-bottom: none !important;
+  padding: 0 !important;
 }
 
 .facilities-grid .facility-effect-badge {
