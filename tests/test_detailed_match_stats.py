@@ -8,6 +8,10 @@ ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class TestDetailedMatchStatsPhase1(unittest.TestCase):
+    def _read(self, rel_path):
+        with open(os.path.join(ROOT_DIR, rel_path), 'r', encoding='utf-8') as f:
+            return f.read()
+
     def _run_node(self, script_body):
         res = subprocess.run(
             ['node', '-e', script_body],
@@ -747,6 +751,173 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
         self.assertIn('fouls', out['discCols'])
         self.assertEqual(out['sortedByKp'][0], 'mf')
         self.assertEqual(out['sortedBySv'][0], 'gk')
+
+    def test_cup_euro_team_stats_and_club_detail_venue_fallbacks(self):
+        """カップ戦・欧州コンペの他チームスタッツ集計およびクラブ詳細H/A戦績補完を検証"""
+        comp_src = self._read('competitions.js')
+        idx_src = self._read('index.html')
+
+        # AI同士の欧州リーグフェーズ・カップ戦でもチームスタッツが記録され、セーブ時も保持されること
+        self.assertIn('recordMatchTeamStatsForClubs(ek, m.homeClub, m.awayClub, euroMdPayload)', comp_src)
+        self.assertIn('recordMatchTeamStatsForClubs(compType, m.homeClub, m.awayClub, leg1Payload)', comp_src)
+        self.assertIn('recordMatchTeamStatsForClubs(compType, m.awayClub, m.homeClub, leg2Payload)', comp_src)
+        self.assertIn('recordMatchTeamStatsForClubs(compType, m.homeClub, m.awayClub, koPayload)', comp_src)
+        self.assertIn('seasonTeamStats: c.seasonTeamStats', comp_src)
+        self.assertIn('main.js?v=20261227_1200', idx_src)
+        self.assertIn('competitions.js?v=20261227_1200', idx_src)
+        self.assertIn('match-engine.js?v=20261227_1200', idx_src)
+
+        script = r"""
+        const fs = require('fs');
+        const vm = require('vm');
+        const mainSrc = fs.readFileSync('./main.js', 'utf8');
+        const sliceBetween = (startMark, endMark) => {
+          const i = mainSrc.indexOf(startMark);
+          const j = mainSrc.indexOf(endMark, i);
+          if (i === -1 || j === -1) throw new Error('Slice not found: ' + startMark);
+          return mainSrc.slice(i, j);
+        };
+        const sliceSrc = [
+          sliceBetween('const _isGkPlayerPos =', 'function resolveStatsCompetitionAndRenderNav('),
+          sliceBetween('let _activeClubDetailLeaderTab =', 'function renderClubDetailTabContent(')
+        ].join('\n');
+
+        const cPl = { id: 'c_pl', name: 'マンチェスター・B', division: 'd1', isPlayer: true, basePower: 82, played: 2, won: 2, drawn: 0, lost: 0, gf: 4, ga: 1, pts: 6, players: [],
+          // 途中記録（1試合分だけ stored がある既存セーブ想定）
+          seasonTeamStats: {
+            d1: { played: 1, won: 1, drawn: 0, lost: 0, gf: 2, ga: 0, cleanSheets: 1, home: { played: 1, won: 1, drawn: 0, lost: 0, gf: 2, ga: 0, pts: 3 }, away: { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, pts: 0 }, possessionSum: 60, xgFor: 1.8, xgAgainst: 0.4, shotsFor: 15, onTargetFor: 6, passAccSum: 86 },
+            championsCup: { played: 1, won: 1, drawn: 0, lost: 0, gf: 2, ga: 1, cleanSheets: 0, home: { played: 1, won: 1, drawn: 0, lost: 0, gf: 2, ga: 1, pts: 3 }, away: { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, pts: 0 }, possessionSum: 56, xgFor: 1.9, xgAgainst: 1.0, shotsFor: 14, onTargetFor: 5, passAccSum: 85 }
+          }
+        };
+        const cD1Ai = { id: 'c_ai1', name: 'ノースロンドン・R', division: 'd1', basePower: 79, played: 2, won: 1, drawn: 0, lost: 1, gf: 3, ga: 3, pts: 3, players: [] };
+        const cCupReg = { id: 'reg_1', name: '地域クラブ・FC', basePower: 61, players: [] };
+        const cEuro1 = { id: 'pt_01', name: 'リスボン・S', country: 'POR', basePower: 76, players: [] };
+        const cEuro2 = { id: 'nl_01', name: 'アムステルダム・A', country: 'NED', basePower: 75, players: [],
+          // プレイヤー戦1試合分だけ stored があるが、実際は2試合消化済み
+          seasonTeamStats: {
+            championsCup: { played: 1, won: 0, drawn: 0, lost: 1, gf: 1, ga: 2, cleanSheets: 0, home: { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, pts: 0 }, away: { played: 1, won: 0, drawn: 0, lost: 1, gf: 1, ga: 2, pts: 0 }, possessionSum: 44, xgFor: 1.0, xgAgainst: 1.9, shotsFor: 8, onTargetFor: 3, passAccSum: 79 }
+          }
+        };
+
+        const d1BgSched = [
+          [{ homeId: 'c_pl', awayId: 'c_ai1', homeScore: 2, awayScore: 0, played: true }],
+          [{ homeId: 'c_ai1', awayId: 'c_pl', homeScore: 1, awayScore: 2 }] // played 欠落でもスコアありで救済
+        ];
+
+        const gameState = {
+          clubs: [cPl, cD1Ai],
+          d1BackgroundSchedule: d1BgSched,
+          schedule: [],
+          foreignLeagues: {},
+          competitions: {
+            nationalCup: {
+              shortCode: 'N-CUP',
+              rounds: {
+                R64: [
+                  { homeId: 'c_pl', awayId: 'c_ai1', homeClub: cPl, awayClub: cD1Ai, homeScore: 3, awayScore: 1, played: true },
+                  { homeId: 'reg_1', awayId: 'c_ai1', homeClub: cCupReg, awayClub: cD1Ai, homeScore: 2, awayScore: 0, played: true }
+                ],
+                SF: [
+                  {
+                    isTwoLeg: true, homeId: 'c_pl', awayId: 'reg_1', homeClub: cPl, awayClub: cCupReg, played: true,
+                    leg1: { homeId: 'c_pl', awayId: 'reg_1', homeScore: 1, awayScore: 1, played: true },
+                    leg2: { homeId: 'reg_1', awayId: 'c_pl', homeScore: 0, awayScore: 2, played: true }
+                  }
+                ]
+              }
+            },
+            championsCup: {
+              shortCode: 'ECT',
+              participants: [cPl, cEuro1, cEuro2],
+              leagueSchedule: [
+                [
+                  { homeId: 'c_pl', awayId: 'nl_01', homeClub: cPl, awayClub: cEuro2, homeScore: 2, awayScore: 1, played: true }
+                ],
+                [
+                  { homeId: 'pt_01', awayId: 'nl_01', homeClub: cEuro1, awayClub: cEuro2, homeScore: 3, awayScore: 0, played: true }
+                ]
+              ],
+              playoffs: [
+                {
+                  isTwoLeg: true, homeId: 'nl_01', awayId: 'pt_01', homeClub: cEuro2, awayClub: cEuro1, played: true,
+                  leg1: { homeId: 'nl_01', awayId: 'pt_01', homeScore: 2, awayScore: 2, played: true },
+                  leg2: { homeId: 'pt_01', awayId: 'nl_01', homeScore: 1, awayScore: 0, played: true }
+                }
+              ],
+              rounds: {}
+            }
+          }
+        };
+
+        const ctx = vm.createContext({
+          console, Math, Number, String, Array, Object, Set, Map,
+          window: {},
+          clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
+          POS_ROLE_GROUP: { GK: 'GK', CB: 'DF', CM: 'MF', CF: 'FW' },
+          getPlayerDivision: () => 'd2', // D2所属中にD1クラブ詳細を開いたケース
+          getClubDivision: () => 'd1',
+          getLeagueClubsByDivision: () => [cPl, cD1Ai],
+          getAllManagedLeagueClubs: () => [cPl, cD1Ai],
+          getClubById: (id) => [cPl, cD1Ai].find(c => c.id === id) || null,
+          getPlayerOverallRating: () => 75,
+          getPlayerAverageRating: () => null,
+          formatPlayerAverageRating: () => '-',
+          formatStatsAvgRatingHtml: (r) => r,
+          getRatingTierInfo: () => ({ textClass: '' }),
+          getPlayerRatedAppearances: () => 0,
+          gameState
+        });
+        ctx.window = ctx;
+        vm.runInContext(sliceSrc, ctx);
+
+        // 1. D2在籍時にD1クラブ詳細を開いた場合でも d1BackgroundSchedule から全2試合のH/A戦績が出ること
+        const d1Analytics = ctx.buildClubDetailStatsAnalyticsHtml({ clubObj: cPl, isEuropean: false, players: [] }, 'goals');
+
+        // 2. 5大リーグ外の欧州クラブ詳細で、欧州コンペ(ECT)からH/A戦績が出ること
+        const nonTop5EuroAnalytics = ctx.buildClubDetailStatsAnalyticsHtml({ clubObj: cEuro1, isEuropean: true, players: [] }, 'goals');
+
+        // 3. 国内カップ戦(nationalCup)のチーム別スタッツ：地域クラブ含む全3クラブが正確な試合数で集計されること
+        const cupClubs = ctx._resolveStatsClubsForComp('nationalCup');
+        const cupMatches = ctx._collectPlayedMatchesForComp('nationalCup');
+        const cupSnaps = Object.fromEntries(cupClubs.map(c => [c.id, ctx._buildClubTeamStatsSnapshot(c, 'nationalCup', cupMatches)]));
+
+        // 4. 欧州コンペ(championsCup)のチーム別スタッツ：AI同士の試合・2レグPO・部分記録済みクラブも全試合数が正確に集計されること
+        const euroClubs = ctx._resolveStatsClubsForComp('championsCup');
+        const euroMatches = ctx._collectPlayedMatchesForComp('championsCup');
+        const euroSnaps = Object.fromEntries(euroClubs.map(c => [c.id, ctx._buildClubTeamStatsSnapshot(c, 'championsCup', euroMatches)]));
+
+        console.log(JSON.stringify({ d1Analytics, nonTop5EuroAnalytics, cupSnaps, euroSnaps }));
+        """
+        out = self._run_node(script)
+
+        # 1. D1バックグラウンド＆途中記録＆played欠落救済のH/A戦績検証
+        self.assertIn('ホーム / アウェイ別戦績', out['d1Analytics']['venueHtml'])
+        self.assertIn('2-0 (+2)', out['d1Analytics']['venueHtml'])
+        self.assertIn('2-1 (+1)', out['d1Analytics']['venueHtml'])
+
+        # 2. 5大リーグ外欧州クラブのECT H/A戦績検証（HOME 2試: 3-0, 1-0 = 4-0 (+4), AWAY 1試: 2-2 (0)）
+        self.assertIn('ホーム / アウェイ別戦績（ECT）', out['nonTop5EuroAnalytics']['venueHtml'])
+        self.assertIn('4-0 (+4)', out['nonTop5EuroAnalytics']['venueHtml'])
+        self.assertIn('2-2 (0)', out['nonTop5EuroAnalytics']['venueHtml'])
+
+        # 3. 国内カップ戦（一発勝負＋2レグ制＋地域クラブ）全3クラブ正確集計
+        cs = out['cupSnaps']
+        self.assertEqual(cs['c_pl']['played'], 3)
+        self.assertEqual(cs['c_pl']['gf'], 6)
+        self.assertEqual(cs['reg_1']['played'], 3)
+        self.assertEqual(cs['reg_1']['gf'], 3)
+        self.assertEqual(cs['c_ai1']['played'], 2)
+        self.assertEqual(cs['c_ai1']['ga'], 5)
+
+        # 4. 欧州コンペ（LP＋2レグPO＋部分記録済み他国クラブ）全3クラブ正確集計
+        es = out['euroSnaps']
+        self.assertEqual(es['c_pl']['played'], 1)
+        self.assertEqual(es['pt_01']['played'], 3)
+        self.assertEqual(es['pt_01']['gf'], 6)
+        self.assertEqual(es['pt_01']['cleanSheets'], 2)
+        self.assertEqual(es['nl_01']['played'], 4)  # stored.played=1 で止まらず全4試合(LP2+PO2)集計される
+        self.assertEqual(es['nl_01']['gf'], 3)
+        self.assertEqual(es['nl_01']['ga'], 8)
 
 
 if __name__ == '__main__':

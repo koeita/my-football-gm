@@ -619,6 +619,40 @@ function recordMatchTeamStatsForClubs(compKey, homeClub, awayClub, md) {
   });
   applyDetailedMatchTeamStats(md, dStats);
 
+  const _findMirrorClubInstances = (club, compK) => {
+    const list = [];
+    const seen = new Set();
+    const pushIf = (obj) => {
+      if (!obj || typeof obj !== 'object' || seen.has(obj)) return;
+      seen.add(obj);
+      list.push(obj);
+    };
+    const cid = club && club.id ? String(club.id) : '';
+    if (cid && typeof getClubById === 'function') {
+      pushIf(getClubById(cid));
+    }
+    pushIf(club);
+    if (cid && typeof gameState !== 'undefined' && gameState) {
+      const compObj = gameState.competitions && gameState.competitions[compK];
+      if (compObj && Array.isArray(compObj.participants)) {
+        const part = compObj.participants.find(p => p && p.id === cid);
+        pushIf(part);
+      }
+      if (gameState.foreignLeagues && typeof gameState.foreignLeagues === 'object') {
+        for (const fl of Object.values(gameState.foreignLeagues)) {
+          if (!fl || typeof fl !== 'object') continue;
+          for (const dk of ['d1', 'd2', 'd3', 'd4']) {
+            const arr = fl[dk] && Array.isArray(fl[dk].clubs) ? fl[dk].clubs : null;
+            if (!arr) continue;
+            const fc = arr.find(c => c && c.id === cid);
+            if (fc) pushIf(fc);
+          }
+        }
+      }
+    }
+    return list;
+  };
+
   const recordSide = (club, isHome) => {
     if (!club || typeof club !== 'object') return;
     const payload = isHome ? {
@@ -654,11 +688,39 @@ function recordMatchTeamStatsForClubs(compKey, homeClub, awayClub, md) {
       yellowCards: dStats.awayYellowCards, redCards: dStats.awayRedCards,
       scorersFor: md.awayScorers || [], scorersAgainst: md.homeScorers || []
     };
-    const compBucket = ensureClubSeasonTeamStatsBucket(club, resolvedKey);
+    const instances = _findMirrorClubInstances(club, resolvedKey);
+    const primary = instances[0] || club;
+    for (let idx = 1; idx < instances.length; idx++) {
+      const other = instances[idx];
+      if (!other || !other.seasonTeamStats) continue;
+      if (other.seasonTeamStats[resolvedKey] && other.seasonTeamStats[resolvedKey].played > 0) {
+        const curPrimary = primary.seasonTeamStats && primary.seasonTeamStats[resolvedKey];
+        if (!curPrimary || (curPrimary.played || 0) < other.seasonTeamStats[resolvedKey].played) {
+          if (!primary.seasonTeamStats || typeof primary.seasonTeamStats !== 'object') primary.seasonTeamStats = {};
+          primary.seasonTeamStats[resolvedKey] = other.seasonTeamStats[resolvedKey];
+        }
+      }
+      if (!isPreseason && other.seasonTeamStats.all && other.seasonTeamStats.all.played > 0) {
+        const curAll = primary.seasonTeamStats && primary.seasonTeamStats.all;
+        if (!curAll || (curAll.played || 0) < other.seasonTeamStats.all.played) {
+          if (!primary.seasonTeamStats || typeof primary.seasonTeamStats !== 'object') primary.seasonTeamStats = {};
+          primary.seasonTeamStats.all = other.seasonTeamStats.all;
+        }
+      }
+    }
+    const compBucket = ensureClubSeasonTeamStatsBucket(primary, resolvedKey);
     if (compBucket) _applyOneClubTeamStatsDelta(compBucket, payload);
+    let allBucket = null;
     if (!isPreseason) {
-      const allBucket = ensureClubSeasonTeamStatsBucket(club, 'all');
+      allBucket = ensureClubSeasonTeamStatsBucket(primary, 'all');
       if (allBucket) _applyOneClubTeamStatsDelta(allBucket, payload);
+    }
+    for (let idx = 1; idx < instances.length; idx++) {
+      const other = instances[idx];
+      if (!other) continue;
+      if (!other.seasonTeamStats || typeof other.seasonTeamStats !== 'object') other.seasonTeamStats = {};
+      if (compBucket) other.seasonTeamStats[resolvedKey] = compBucket;
+      if (allBucket) other.seasonTeamStats.all = allBucket;
     }
   };
 
@@ -2283,6 +2345,9 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       _simResult: simRes._simResult || null
     };
     recordMatchTeamStatsForClubs(euroCompKey, matchData.homeClub, matchData.awayClub, matchData);
+    if (myMatch) {
+      applyDetailedMatchTeamStats(myMatch, buildDetailedMatchTeamStats({ homeClub: matchData.homeClub, awayClub: matchData.awayClub, existing: matchData }));
+    }
 
     currentDay.played = true;
     if (typeof generateCupMatchNews === 'function') {
@@ -2354,6 +2419,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       myMatch.leg1.ftHomeScore = autoLeg1.ftHomeScore;
       myMatch.leg1.ftAwayScore = autoLeg1.ftAwayScore;
       myMatch.leg1.played = true;
+      recordMatchTeamStatsForClubs(poEuroCompKey, myMatch.homeClub, myMatch.awayClub, myMatch.leg1);
     }
 
     let aggHomeBefore = 0;
@@ -2557,7 +2623,13 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       playerMatchStats: poRatings.playerMatchStats || null,
       _simResult: simRes._simResult || null
     };
-    recordMatchTeamStatsForClubs(compType, matchHomeClub, matchAwayClub, matchData);
+    recordMatchTeamStatsForClubs(poEuroCompKey, matchHomeClub, matchAwayClub, matchData);
+    const poTargetObj = (isTwoLeg && activeLeg === 1 && myMatch.leg1)
+      ? myMatch.leg1
+      : ((isTwoLeg && activeLeg === 2 && myMatch.leg2) ? myMatch.leg2 : myMatch);
+    if (poTargetObj) {
+      applyDetailedMatchTeamStats(poTargetObj, buildDetailedMatchTeamStats({ homeClub: matchHomeClub, awayClub: matchAwayClub, existing: matchData }));
+    }
 
     currentDay.played = true;
     if (typeof generateCupMatchNews === 'function') {
@@ -2665,6 +2737,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     myMatch.leg1.ftHomeScore = autoLeg1.ftHomeScore;
     myMatch.leg1.ftAwayScore = autoLeg1.ftAwayScore;
     myMatch.leg1.played = true;
+    recordMatchTeamStatsForClubs(compType, myMatch.homeClub, myMatch.awayClub, myMatch.leg1);
   }
 
   let aggHomeBefore = 0;
@@ -2870,6 +2943,12 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     _simResult: simRes._simResult || null
   };
   recordMatchTeamStatsForClubs(compType, matchHomeClub, matchAwayClub, matchData);
+  const koTargetObj = (isTwoLeg && activeLeg === 1 && myMatch.leg1)
+    ? myMatch.leg1
+    : ((isTwoLeg && activeLeg === 2 && myMatch.leg2) ? myMatch.leg2 : myMatch);
+  if (koTargetObj) {
+    applyDetailedMatchTeamStats(koTargetObj, buildDetailedMatchTeamStats({ homeClub: matchHomeClub, awayClub: matchAwayClub, existing: matchData }));
+  }
 
   currentDay.matchResult = {
     ...matchData,
@@ -3067,7 +3146,44 @@ function advanceFirstDivisionBackgroundWeek() {
     if (res.homeScore > res.awayScore) { h.won++; h.pts += 3; a.lost++; pushFormBg(h, 'W'); pushFormBg(a, 'L'); }
     else if (res.homeScore < res.awayScore) { a.won++; a.pts += 3; h.lost++; pushFormBg(h, 'L'); pushFormBg(a, 'W'); }
     else { h.drawn++; a.drawn++; h.pts += 1; a.pts += 1; pushFormBg(h, 'D'); pushFormBg(a, 'D'); }
-    processMatchScorersAndRatings(m, h, a, res.homeScore, res.awayScore, 'd1');
+    const bgRatings = processMatchScorersAndRatings(m, h, a, res.homeScore, res.awayScore, 'd1');
+    m.homePossession = res.homePossession;
+    m.awayPossession = res.awayPossession;
+    m.homeShots = res.homeShots;
+    m.awayShots = res.awayShots;
+    m.homeOnTarget = res.homeOnTarget;
+    m.awayOnTarget = res.awayOnTarget;
+    m.homeXg = res.homeXg;
+    m.awayXg = res.awayXg;
+    m.homePasses = res.homePasses;
+    m.awayPasses = res.awayPasses;
+    m.homePassAccuracy = res.homePassAccuracy;
+    m.awayPassAccuracy = res.awayPassAccuracy;
+    m.homeScorers = (bgRatings && bgRatings.homeScorers) || [];
+    m.awayScorers = (bgRatings && bgRatings.awayScorers) || [];
+    recordMatchTeamStatsForClubs('d1', h, a, {
+      week: playedSoFar + 1,
+      compKey: 'd1',
+      homeScore: res.homeScore,
+      awayScore: res.awayScore,
+      homePossession: res.homePossession,
+      awayPossession: res.awayPossession,
+      homeShots: res.homeShots,
+      awayShots: res.awayShots,
+      homeOnTarget: res.homeOnTarget,
+      awayOnTarget: res.awayOnTarget,
+      homeXg: res.homeXg,
+      awayXg: res.awayXg,
+      homePasses: res.homePasses,
+      awayPasses: res.awayPasses,
+      homePassAccuracy: res.homePassAccuracy,
+      awayPassAccuracy: res.awayPassAccuracy,
+      homeScorers: m.homeScorers,
+      awayScorers: m.awayScorers,
+      yellowCardEvents: m.yellowCardEvents || [],
+      redCardEvents: m.redCardEvents || []
+    });
+    applyDetailedMatchTeamStats(m, buildDetailedMatchTeamStats({ homeClub: h, awayClub: a, existing: m }));
   }
 }
 function playCurrentMatchday(skipAnimation = false, quickSummary = false) {

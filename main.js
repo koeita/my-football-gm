@@ -17221,6 +17221,97 @@ const TEAM_STATS_DOMAINS = [
   { key: 'discipline', label: '反則', cats: ['teamCards', 'teamYellows', 'teamFouls'] }
 ];
 
+function _findAnyClubRefById(clubId, fallbackObj = null) {
+  if (!clubId) return fallbackObj;
+  const cid = typeof _canonicalizeClubLookupId === 'function' ? _canonicalizeClubLookupId(clubId) : clubId;
+  if (typeof getClubById === 'function') {
+    const dom = getClubById(cid);
+    if (dom) return dom;
+  }
+  if (typeof gameState !== 'undefined' && gameState && gameState.foreignLeagues && typeof gameState.foreignLeagues === 'object') {
+    for (const fl of Object.values(gameState.foreignLeagues)) {
+      if (!fl || typeof fl !== 'object') continue;
+      for (const dk of ['d1', 'd2', 'd3', 'd4']) {
+        const list = fl[dk] && Array.isArray(fl[dk].clubs) ? fl[dk].clubs : null;
+        if (!list) continue;
+        const found = list.find(c => c && c.id === cid);
+        if (found) return found;
+      }
+    }
+  }
+  if (fallbackObj && typeof fallbackObj === 'object') return fallbackObj;
+  if (typeof findEuropeanClubDefinitionById === 'function') {
+    const def = findEuropeanClubDefinitionById(cid);
+    if (def) return def;
+  }
+  return null;
+}
+
+function _collectPlayedMatchesForComp(compKey) {
+  const flat = [];
+  if (!compKey || typeof gameState === 'undefined' || !gameState) return flat;
+
+  const pushIfPlayed = (m, hIdOverride = null, aIdOverride = null) => {
+    if (!m || typeof m !== 'object') return;
+    const hasScore = typeof m.homeScore === 'number' && typeof m.awayScore === 'number';
+    if (!m.played && !hasScore) return;
+    if (!hasScore) return;
+    const hId = hIdOverride || m.homeId || (m.homeClub && m.homeClub.id) || null;
+    const aId = aIdOverride || m.awayId || (m.awayClub && m.awayClub.id) || null;
+    if (!hId || !aId) return;
+    flat.push({ ...m, homeId: hId, awayId: aId, played: true });
+  };
+
+  if (String(compKey).startsWith('foreign:') || ['d1', 'd2', 'd3', 'd4'].includes(compKey)) {
+    const sched = _resolveDivisionScheduleForComp(compKey);
+    if (Array.isArray(sched)) {
+      for (const week of sched) {
+        if (Array.isArray(week)) {
+          for (const m of week) pushIfPlayed(m);
+        } else {
+          pushIfPlayed(week);
+        }
+      }
+    }
+    return flat;
+  }
+
+  const comp = gameState.competitions && gameState.competitions[compKey];
+  if (!comp) return flat;
+
+  if (Array.isArray(comp.leagueSchedule)) {
+    for (const mdList of comp.leagueSchedule) {
+      if (!Array.isArray(mdList)) continue;
+      for (const m of mdList) pushIfPlayed(m);
+    }
+  } else if (Array.isArray(comp.leagueMatches)) {
+    for (const m of comp.leagueMatches) pushIfPlayed(m);
+  }
+
+  const scanKnockoutArr = (arr) => {
+    if (!Array.isArray(arr)) return;
+    for (const m of arr) {
+      if (!m) continue;
+      const baseH = m.homeId || (m.homeClub && m.homeClub.id) || null;
+      const baseA = m.awayId || (m.awayClub && m.awayClub.id) || null;
+      if (m.isTwoLeg) {
+        if (m.leg1) pushIfPlayed(m.leg1, m.leg1.homeId || baseH, m.leg1.awayId || baseA);
+        if (m.leg2) pushIfPlayed(m.leg2, m.leg2.homeId || baseA, m.leg2.awayId || baseH);
+      } else {
+        pushIfPlayed(m, baseH, baseA);
+      }
+    }
+  };
+
+  scanKnockoutArr(comp.playoffs);
+  if (comp.rounds && typeof comp.rounds === 'object') {
+    for (const rk of ['R64', 'R1', 'R2', 'R3', 'R32', 'R16', 'QF', 'SF', 'FINAL']) {
+      scanKnockoutArr(comp.rounds[rk]);
+    }
+  }
+  return flat;
+}
+
 function _resolveStatsClubsForComp(compKey) {
   if (String(compKey || '').startsWith('foreign:')) {
     const [, fCc, fDk] = String(compKey).split(':');
@@ -17233,10 +17324,61 @@ function _resolveStatsClubsForComp(compKey) {
     if (typeof getLeagueClubsByDivision === 'function') return getLeagueClubsByDivision(compKey) || [];
     return compKey === 'd1' ? (gameState.clubs || []) : [];
   }
+
   const compObj = gameState && gameState.competitions ? gameState.competitions[compKey] : null;
-  if (compObj && Array.isArray(compObj.participants) && compObj.participants.length > 0) {
-    return compObj.participants.map(p => (typeof getClubById === 'function' && p && p.id ? (getClubById(p.id) || p) : p)).filter(Boolean);
+  const clubById = new Map();
+  const addClub = (rawObj, fallbackId = null) => {
+    const cid = (rawObj && rawObj.id) || fallbackId;
+    if (!cid) return;
+    const canon = _findAnyClubRefById(cid, rawObj);
+    if (!canon) return;
+    if (!clubById.has(cid)) {
+      // participant 側にしか seasonTeamStats がない場合も参照できるように統合
+      if (rawObj && rawObj !== canon && rawObj.seasonTeamStats && rawObj.seasonTeamStats[compKey]) {
+        const rs = rawObj.seasonTeamStats[compKey];
+        const cs = canon.seasonTeamStats && canon.seasonTeamStats[compKey];
+        if (rs.played > 0 && (!cs || (cs.played || 0) < rs.played)) {
+          if (!canon.seasonTeamStats || typeof canon.seasonTeamStats !== 'object') canon.seasonTeamStats = {};
+          canon.seasonTeamStats[compKey] = rs;
+        }
+      }
+      clubById.set(cid, canon);
+    }
+  };
+
+  if (compObj) {
+    if (Array.isArray(compObj.participants)) {
+      compObj.participants.forEach(p => addClub(p, p && p.id));
+    }
+    if (Array.isArray(compObj.leagueSchedule)) {
+      compObj.leagueSchedule.forEach(md => {
+        if (!Array.isArray(md)) return;
+        md.forEach(m => {
+          if (!m) return;
+          addClub(m.homeClub, m.homeId);
+          addClub(m.awayClub, m.awayId);
+        });
+      });
+    }
+    if (Array.isArray(compObj.playoffs)) {
+      compObj.playoffs.forEach(m => {
+        if (!m) return;
+        addClub(m.homeClub, m.homeId);
+        addClub(m.awayClub, m.awayId);
+      });
+    }
+    if (compObj.rounds && typeof compObj.rounds === 'object') {
+      Object.values(compObj.rounds).forEach(arr => {
+        if (!Array.isArray(arr)) return;
+        arr.forEach(m => {
+          if (!m) return;
+          addClub(m.homeClub, m.homeId);
+          addClub(m.awayClub, m.awayId);
+        });
+      });
+    }
   }
+  if (clubById.size > 0) return Array.from(clubById.values());
   return typeof getAllManagedLeagueClubs === 'function' ? getAllManagedLeagueClubs() : (gameState.clubs || []);
 }
 
@@ -17250,6 +17392,14 @@ function _resolveDivisionScheduleForComp(compKey) {
   const playerDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
   if (compKey === playerDiv && gameState && Array.isArray(gameState.schedule) && gameState.schedule.length > 0) {
     return gameState.schedule;
+  }
+  if (compKey === 'd1' && gameState) {
+    if (Array.isArray(gameState.d1BackgroundSchedule) && gameState.d1BackgroundSchedule.length > 0) {
+      return gameState.d1BackgroundSchedule;
+    }
+    if (Array.isArray(gameState.schedule) && gameState.schedule.length > 0 && playerDiv === 'd1') {
+      return gameState.schedule;
+    }
   }
   const divToComp = { d1: 'premier', d2: 'championship', d3: 'leagueOne', d4: 'leagueTwo' };
   const ck = divToComp[compKey];
@@ -17267,129 +17417,214 @@ function _aggregateVenueAndScheduleStats(clubId, schedule) {
   const goalTypes = { openPlay: 0, counter: 0, crossHeader: 0, longShot: 0, corner: 0, freeKick: 0, penalty: 0, rebound: 0 };
   let cleanSheets = 0;
   let possSum = 0, possCnt = 0, xgFor = 0, xgAgainst = 0, xgCnt = 0;
-  let shotsFor = 0, onTargetFor = 0, shotsCnt = 0, passAccSum = 0, passesFor = 0, passCnt = 0;
+  let shotsFor = 0, shotsAgainst = 0, onTargetFor = 0, onTargetAgainst = 0, shotsCnt = 0;
+  let passAccSum = 0, passesFor = 0, passCnt = 0;
+  let bigChancesFor = 0, woodworkFor = 0, throughPassesFor = 0, crossesFor = 0, cornersFor = 0, offsidesFor = 0;
+  let savesFor = 0, tacklesFor = 0, interceptionsFor = 0, clearancesFor = 0, blocksFor = 0, foulsFor = 0, yellowCards = 0, redCards = 0;
+  let extCnt = 0;
   let hasPeriodData = false, hasPatternData = false;
 
-  if (!clubId || !Array.isArray(schedule)) {
-    return { home, away, cleanSheets, goalsByPeriod, concededByPeriod, goalTypes, hasPeriodData, hasPatternData, possSum, possCnt, xgFor, xgAgainst, xgCnt, shotsFor, onTargetFor, shotsCnt, passAccSum, passesFor, passCnt };
+  const targetCid = (typeof _canonicalizeClubLookupId === 'function' ? _canonicalizeClubLookupId(clubId) : clubId);
+  if (!targetCid || !Array.isArray(schedule)) {
+    return {
+      home, away, cleanSheets, goalsByPeriod, concededByPeriod, goalTypes, hasPeriodData, hasPatternData,
+      possSum, possCnt, xgFor, xgAgainst, xgCnt, shotsFor, shotsAgainst, onTargetFor, onTargetAgainst, shotsCnt,
+      passAccSum, passesFor, passCnt,
+      bigChancesFor, woodworkFor, throughPassesFor, crossesFor, cornersFor, offsidesFor,
+      savesFor, tacklesFor, interceptionsFor, clearancesFor, blocksFor, foulsFor, yellowCards, redCards, extCnt
+    };
   }
   const toPeriod = (min) => Math.min(5, Math.floor((Math.max(1, Math.min(90, Number(min) || 45)) - 1) / 15));
-  for (const week of schedule) {
-    if (!Array.isArray(week)) continue;
-    for (const m of week) {
-      if (!m || !m.played) continue;
-      const isH = m.homeId === clubId;
-      const isA = m.awayId === clubId;
-      if (!isH && !isA) continue;
-      const gf = Number(isH ? m.homeScore : m.awayScore) || 0;
-      const ga = Number(isH ? m.awayScore : m.homeScore) || 0;
-      const v = isH ? home : away;
-      v.played += 1;
-      v.gf += gf;
-      v.ga += ga;
-      if (gf > ga) { v.won += 1; v.pts += 3; }
-      else if (gf === ga) { v.drawn += 1; v.pts += 1; }
-      else v.lost += 1;
-      if (ga === 0) cleanSheets += 1;
+  const processMatch = (m) => {
+    if (!m || typeof m !== 'object') return;
+    const hasScore = typeof m.homeScore === 'number' && typeof m.awayScore === 'number';
+    if (!m.played && !hasScore) return;
+    if (!hasScore) return;
+    const rawH = m.homeId || (m.homeClub && m.homeClub.id) || null;
+    const rawA = m.awayId || (m.awayClub && m.awayClub.id) || null;
+    const hId = typeof _canonicalizeClubLookupId === 'function' ? _canonicalizeClubLookupId(rawH) : rawH;
+    const aId = typeof _canonicalizeClubLookupId === 'function' ? _canonicalizeClubLookupId(rawA) : rawA;
+    const isH = hId === targetCid;
+    const isA = aId === targetCid;
+    if (!isH && !isA) return;
+    const gf = Number(isH ? m.homeScore : m.awayScore) || 0;
+    const ga = Number(isH ? m.awayScore : m.homeScore) || 0;
+    const v = isH ? home : away;
+    v.played += 1;
+    v.gf += gf;
+    v.ga += ga;
+    if (gf > ga) { v.won += 1; v.pts += 3; }
+    else if (gf === ga) { v.drawn += 1; v.pts += 1; }
+    else v.lost += 1;
+    if (ga === 0) cleanSheets += 1;
 
-      const poss = isH ? m.homePossession : m.awayPossession;
-      if (typeof poss === 'number') { possSum += poss; possCnt += 1; }
-      const xf = isH ? m.homeXg : m.awayXg;
-      const xa = isH ? m.awayXg : m.homeXg;
-      if (typeof xf === 'number') { xgFor += xf; xgAgainst += (typeof xa === 'number' ? xa : ga * 0.9); xgCnt += 1; }
-      const sh = isH ? m.homeShots : m.awayShots;
-      const onT = isH ? m.homeOnTarget : m.awayOnTarget;
-      if (typeof sh === 'number') { shotsFor += sh; onTargetFor += (typeof onT === 'number' ? onT : Math.round(sh * 0.44)); shotsCnt += 1; }
-      const pa = isH ? m.homePassAccuracy : m.awayPassAccuracy;
-      const ps = isH ? m.homePasses : m.awayPasses;
-      if (typeof pa === 'number') { passAccSum += pa; passesFor += (typeof ps === 'number' ? ps : 420); passCnt += 1; }
+    const poss = isH ? m.homePossession : m.awayPossession;
+    if (typeof poss === 'number') { possSum += poss; possCnt += 1; }
+    const xf = isH ? m.homeXg : m.awayXg;
+    const xa = isH ? m.awayXg : m.homeXg;
+    if (typeof xf === 'number') { xgFor += xf; xgAgainst += (typeof xa === 'number' ? xa : ga * 0.9); xgCnt += 1; }
+    const sh = isH ? m.homeShots : m.awayShots;
+    const shA = isH ? m.awayShots : m.homeShots;
+    const onT = isH ? m.homeOnTarget : m.awayOnTarget;
+    const onTA = isH ? m.awayOnTarget : m.homeOnTarget;
+    if (typeof sh === 'number') {
+      shotsFor += sh;
+      shotsAgainst += (typeof shA === 'number' ? shA : Math.max(ga, 10));
+      onTargetFor += (typeof onT === 'number' ? onT : Math.round(sh * 0.44));
+      onTargetAgainst += (typeof onTA === 'number' ? onTA : Math.max(ga, 4));
+      shotsCnt += 1;
+    }
+    const pa = isH ? m.homePassAccuracy : m.awayPassAccuracy;
+    const ps = isH ? m.homePasses : m.awayPasses;
+    if (typeof pa === 'number') { passAccSum += pa; passesFor += (typeof ps === 'number' ? ps : 420); passCnt += 1; }
 
-      const scFor = isH ? m.homeScorers : m.awayScorers;
-      const scAg = isH ? m.awayScorers : m.homeScorers;
-      if (Array.isArray(scFor) && scFor.length > 0) {
-        hasPeriodData = true;
-        scFor.forEach(s => {
-          if (!s) return;
-          goalsByPeriod[toPeriod(s.minute)] += 1;
-          if (s.goalType && Object.prototype.hasOwnProperty.call(goalTypes, s.goalType)) {
-            goalTypes[s.goalType] += 1;
-            hasPatternData = true;
-          } else {
-            goalTypes.openPlay += 1;
-            hasPatternData = true;
-          }
-        });
-      }
-      if (Array.isArray(scAg) && scAg.length > 0) {
-        hasPeriodData = true;
-        scAg.forEach(s => { if (s) concededByPeriod[toPeriod(s.minute)] += 1; });
-      }
+    const bc = isH ? m.homeBigChances : m.awayBigChances;
+    if (typeof bc === 'number') {
+      bigChancesFor += bc;
+      woodworkFor += Number(isH ? m.homeWoodwork : m.awayWoodwork) || 0;
+      throughPassesFor += Number(isH ? m.homeThroughPasses : m.awayThroughPasses) || 0;
+      crossesFor += Number(isH ? m.homeCrosses : m.awayCrosses) || 0;
+      cornersFor += Number(isH ? m.homeCorners : m.awayCorners) || 0;
+      offsidesFor += Number(isH ? m.homeOffsides : m.awayOffsides) || 0;
+      savesFor += Number(isH ? m.homeSaves : m.awaySaves) || 0;
+      tacklesFor += Number(isH ? m.homeTackles : m.awayTackles) || 0;
+      interceptionsFor += Number(isH ? m.homeInterceptions : m.awayInterceptions) || 0;
+      clearancesFor += Number(isH ? m.homeClearances : m.awayClearances) || 0;
+      blocksFor += Number(isH ? m.homeBlocks : m.awayBlocks) || 0;
+      foulsFor += Number(isH ? m.homeFouls : m.awayFouls) || 0;
+      yellowCards += Number(isH ? m.homeYellowCards : m.awayYellowCards) || 0;
+      redCards += Number(isH ? m.homeRedCards : m.awayRedCards) || 0;
+      extCnt += 1;
+    }
+
+    const scFor = isH ? m.homeScorers : m.awayScorers;
+    const scAg = isH ? m.awayScorers : m.homeScorers;
+    if (Array.isArray(scFor) && scFor.length > 0) {
+      hasPeriodData = true;
+      scFor.forEach(s => {
+        if (!s) return;
+        goalsByPeriod[toPeriod(s.minute)] += 1;
+        if (s.goalType && Object.prototype.hasOwnProperty.call(goalTypes, s.goalType)) {
+          goalTypes[s.goalType] += 1;
+          hasPatternData = true;
+        } else {
+          goalTypes.openPlay += 1;
+          hasPatternData = true;
+        }
+      });
+    }
+    if (Array.isArray(scAg) && scAg.length > 0) {
+      hasPeriodData = true;
+      scAg.forEach(s => { if (s) concededByPeriod[toPeriod(s.minute)] += 1; });
+    }
+  };
+
+  for (const item of schedule) {
+    if (Array.isArray(item)) {
+      for (const m of item) processMatch(m);
+    } else if (item && typeof item === 'object') {
+      processMatch(item);
     }
   }
-  return { home, away, cleanSheets, goalsByPeriod, concededByPeriod, goalTypes, hasPeriodData, hasPatternData, possSum, possCnt, xgFor, xgAgainst, xgCnt, shotsFor, onTargetFor, shotsCnt, passAccSum, passesFor, passCnt };
+  return {
+    home, away, cleanSheets, goalsByPeriod, concededByPeriod, goalTypes, hasPeriodData, hasPatternData,
+    possSum, possCnt, xgFor, xgAgainst, xgCnt, shotsFor, shotsAgainst, onTargetFor, onTargetAgainst, shotsCnt,
+    passAccSum, passesFor, passCnt,
+    bigChancesFor, woodworkFor, throughPassesFor, crossesFor, cornersFor, offsidesFor,
+    savesFor, tacklesFor, interceptionsFor, clearancesFor, blocksFor, foulsFor, yellowCards, redCards, extCnt
+  };
 }
 
 function _buildClubTeamStatsSnapshot(club, compKey, scheduleOverride = null) {
   if (!club) return null;
   const stored = club.seasonTeamStats && club.seasonTeamStats[compKey];
-  if (stored && stored.played > 0) return stored;
 
   const isLeagueLike = ['d1', 'd2', 'd3', 'd4'].includes(compKey) || String(compKey || '').startsWith('foreign:');
-  const sched = scheduleOverride || _resolveDivisionScheduleForComp(compKey);
-  const agg = sched ? _aggregateVenueAndScheduleStats(club.id, sched) : null;
-  const p = (agg && (agg.home.played + agg.away.played) > 0)
-    ? (agg.home.played + agg.away.played)
-    : (isLeagueLike ? (club.played || 0) : 0);
+  const sched = scheduleOverride || _collectPlayedMatchesForComp(compKey);
+  const agg = (Array.isArray(sched) && sched.length > 0) ? _aggregateVenueAndScheduleStats(club.id, sched) : null;
+  const aggPlayed = agg ? (agg.home.played + agg.away.played) : 0;
+
+  // 記録済みバケットが実試合数以上ある場合は実測値をそのまま採用（ホーム/アウェイ欠落時のみ agg で補完）
+  if (stored && stored.played > 0 && stored.played >= aggPlayed) {
+    const storedVenuePlayed = ((stored.home && stored.home.played) || 0) + ((stored.away && stored.away.played) || 0);
+    if (storedVenuePlayed === 0 && aggPlayed > 0) {
+      return { ...stored, home: agg.home, away: agg.away };
+    }
+    return stored;
+  }
+
+  const p = aggPlayed > 0
+    ? aggPlayed
+    : (isLeagueLike ? (club.played || 0) : ((stored && stored.played) || 0));
   if (!(p > 0)) return null;
 
-  const gf = (agg && (agg.home.played + agg.away.played) > 0) ? (agg.home.gf + agg.away.gf) : (club.gf || 0);
-  const ga = (agg && (agg.home.played + agg.away.played) > 0) ? (agg.home.ga + agg.away.ga) : (club.ga || 0);
+  const gf = aggPlayed > 0 ? (agg.home.gf + agg.away.gf) : (club.gf || 0);
+  const ga = aggPlayed > 0 ? (agg.home.ga + agg.away.ga) : (club.ga || 0);
   const idHash = String(club.id || club.name || 'c').split('').reduce((acc, ch) => acc + ch.charCodeAt(0) * 13, 0);
   const powBias = clamp(((club.basePower || 68) - 68) * 0.45 + ((gf - ga) / Math.max(1, p)) * 3.2, -10, 12);
   const estPoss = clamp(50 + powBias + ((idHash % 5) - 2), 36, 66);
   const estPassAcc = clamp(79 + powBias * 0.45 + ((idHash % 3) - 1), 70, 90);
   const estShotsPerGame = clamp(11.2 + powBias * 0.25 + (gf / p) * 1.4, 7.5, 19.5);
 
-  const possSum = (agg && agg.possCnt === p) ? agg.possSum : Math.round(p * estPoss);
-  const passAccSum = (agg && agg.passCnt === p) ? agg.passAccSum : Math.round(p * estPassAcc);
-  const passesFor = (agg && agg.passCnt === p) ? agg.passesFor : Math.round(p * (estPoss * 8.4));
-  const shotsFor = (agg && agg.shotsCnt === p) ? agg.shotsFor : Math.max(gf, Math.round(p * estShotsPerGame));
-  const onTargetFor = (agg && agg.shotsCnt === p) ? agg.onTargetFor : Math.max(gf, Math.round(shotsFor * 0.43));
-  const xgFor = (agg && agg.xgCnt === p) ? Number(agg.xgFor.toFixed(2)) : Number(Math.max(0.2 * p, gf * 0.88 + shotsFor * 0.03).toFixed(2));
-  const xgAgainst = (agg && agg.xgCnt === p) ? Number(agg.xgAgainst.toFixed(2)) : Number(Math.max(0.2 * p, ga * 0.88 + p * 0.25).toFixed(2));
-  const csCount = (agg && (agg.home.played + agg.away.played) > 0) ? agg.cleanSheets : Math.max(0, Math.round(p * clamp(0.45 - (ga / p) * 0.22, 0.05, 0.6)));
+  const mergeRealAndEst = (realSum, realCnt, perGameEst) => {
+    const miss = Math.max(0, p - realCnt);
+    return realCnt >= p ? realSum : Math.round(realSum + miss * perGameEst);
+  };
+  const possSum = agg ? mergeRealAndEst(agg.possSum, agg.possCnt, estPoss) : Math.round(p * estPoss);
+  const passAccSum = agg ? mergeRealAndEst(agg.passAccSum, agg.passCnt, estPassAcc) : Math.round(p * estPassAcc);
+  const passesFor = agg ? mergeRealAndEst(agg.passesFor, agg.passCnt, estPoss * 8.4) : Math.round(p * (estPoss * 8.4));
+  const shotsFor = agg
+    ? Math.max(gf, mergeRealAndEst(agg.shotsFor, agg.shotsCnt, estShotsPerGame))
+    : Math.max(gf, Math.round(p * estShotsPerGame));
+  const shotsAgainst = agg && agg.shotsCnt > 0
+    ? Math.max(ga, mergeRealAndEst(agg.shotsAgainst, agg.shotsCnt, 23 - estShotsPerGame))
+    : Math.max(ga, Math.round(p * (23 - estShotsPerGame)));
+  const onTargetFor = agg
+    ? Math.max(gf, mergeRealAndEst(agg.onTargetFor, agg.shotsCnt, estShotsPerGame * 0.43))
+    : Math.max(gf, Math.round(shotsFor * 0.43));
+  const onTargetAgainst = agg && agg.shotsCnt > 0
+    ? Math.max(ga, mergeRealAndEst(agg.onTargetAgainst, agg.shotsCnt, 4.5))
+    : Math.max(ga, Math.round(p * 4.5));
+  const xgFor = agg && agg.xgCnt >= p
+    ? Number(agg.xgFor.toFixed(2))
+    : Number(((agg ? agg.xgFor : 0) + Math.max(0, p - (agg ? agg.xgCnt : 0)) * Math.max(0.2, (gf / p) * 0.88 + estShotsPerGame * 0.03)).toFixed(2));
+  const xgAgainst = agg && agg.xgCnt >= p
+    ? Number(agg.xgAgainst.toFixed(2))
+    : Number(((agg ? agg.xgAgainst : 0) + Math.max(0, p - (agg ? agg.xgCnt : 0)) * Math.max(0.2, (ga / p) * 0.88 + 0.25)).toFixed(2));
+  const csCount = aggPlayed > 0 ? agg.cleanSheets : Math.max(0, Math.round(p * clamp(0.45 - (ga / p) * 0.22, 0.05, 0.6)));
+  const extCnt = agg ? agg.extCnt : 0;
 
   return {
     played: p,
-    won: (agg && (agg.home.played + agg.away.played) > 0) ? (agg.home.won + agg.away.won) : (club.won || 0),
-    drawn: (agg && (agg.home.played + agg.away.played) > 0) ? (agg.home.drawn + agg.away.drawn) : (club.drawn || 0),
-    lost: (agg && (agg.home.played + agg.away.played) > 0) ? (agg.home.lost + agg.away.lost) : (club.lost || 0),
+    won: aggPlayed > 0 ? (agg.home.won + agg.away.won) : (club.won || 0),
+    drawn: aggPlayed > 0 ? (agg.home.drawn + agg.away.drawn) : (club.drawn || 0),
+    lost: aggPlayed > 0 ? (agg.home.lost + agg.away.lost) : (club.lost || 0),
     gf, ga,
     cleanSheets: csCount,
-    home: agg ? agg.home : { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, pts: 0 },
-    away: agg ? agg.away : { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, pts: 0 },
+    home: aggPlayed > 0 ? agg.home : { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, pts: 0 },
+    away: aggPlayed > 0 ? agg.away : { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, pts: 0 },
     possessionSum: possSum,
     xgFor, xgAgainst,
-    shotsFor, shotsAgainst: Math.max(ga, Math.round(p * (23 - estShotsPerGame))),
-    onTargetFor, onTargetAgainst: Math.max(ga, Math.round(p * 4.5)),
-    bigChancesFor: Math.max(gf, Math.round(xgFor * 1.45)),
-    woodworkFor: Math.round(p * 0.25),
+    shotsFor, shotsAgainst,
+    onTargetFor, onTargetAgainst,
+    bigChancesFor: Math.max(gf, mergeRealAndEst(agg ? agg.bigChancesFor : 0, extCnt, (xgFor / p) * 1.45)),
+    woodworkFor: mergeRealAndEst(agg ? agg.woodworkFor : 0, extCnt, 0.25),
     passesFor, passAccSum,
-    throughPassesFor: Math.round(p * (2.6 + Math.max(0, powBias * 0.12))),
-    crossesFor: Math.round(p * (11.5 + ((idHash % 5) - 2))),
-    cornersFor: Math.round(shotsFor * 0.36),
-    offsidesFor: Math.round(p * 1.8),
-    savesFor: Math.max(0, Math.round(p * 3.1)),
-    tacklesFor: Math.round(p * (15.5 - powBias * 0.15)),
-    interceptionsFor: Math.round(p * 9.8),
-    clearancesFor: Math.round(p * (16.5 - powBias * 0.25)),
-    blocksFor: Math.round(p * 3.2),
-    foulsFor: Math.round(p * 10.8),
-    yellowCards: Math.round(p * 1.7),
-    redCards: Math.floor(p / 14),
-    goalsByPeriod: (agg && agg.hasPeriodData) ? agg.goalsByPeriod : null,
-    concededByPeriod: (agg && agg.hasPeriodData) ? agg.concededByPeriod : null,
-    goalTypes: (agg && agg.hasPatternData) ? agg.goalTypes : null
+    throughPassesFor: mergeRealAndEst(agg ? agg.throughPassesFor : 0, extCnt, 2.6 + Math.max(0, powBias * 0.12)),
+    crossesFor: mergeRealAndEst(agg ? agg.crossesFor : 0, extCnt, 11.5 + ((idHash % 5) - 2)),
+    cornersFor: mergeRealAndEst(agg ? agg.cornersFor : 0, extCnt, (shotsFor / p) * 0.36),
+    offsidesFor: mergeRealAndEst(agg ? agg.offsidesFor : 0, extCnt, 1.8),
+    savesFor: Math.max(0, mergeRealAndEst(agg ? agg.savesFor : 0, extCnt, 3.1)),
+    tacklesFor: mergeRealAndEst(agg ? agg.tacklesFor : 0, extCnt, 15.5 - powBias * 0.15),
+    interceptionsFor: mergeRealAndEst(agg ? agg.interceptionsFor : 0, extCnt, 9.8),
+    clearancesFor: mergeRealAndEst(agg ? agg.clearancesFor : 0, extCnt, 16.5 - powBias * 0.25),
+    blocksFor: mergeRealAndEst(agg ? agg.blocksFor : 0, extCnt, 3.2),
+    foulsFor: mergeRealAndEst(agg ? agg.foulsFor : 0, extCnt, 10.8),
+    yellowCards: mergeRealAndEst(agg ? agg.yellowCards : 0, extCnt, 1.7),
+    redCards: extCnt >= p ? agg.redCards : (agg ? agg.redCards : 0) + Math.floor(Math.max(0, p - extCnt) / 14),
+    goalsByPeriod: (agg && agg.hasPeriodData) ? agg.goalsByPeriod : (stored && stored.goalsByPeriod ? stored.goalsByPeriod : null),
+    concededByPeriod: (agg && agg.hasPeriodData) ? agg.concededByPeriod : (stored && stored.concededByPeriod ? stored.concededByPeriod : null),
+    goalTypes: (agg && agg.hasPatternData) ? agg.goalTypes : (stored && stored.goalTypes ? stored.goalTypes : null)
   };
 }
 
@@ -17552,10 +17787,10 @@ function renderLeagueStats(catKey = null) {
       podiumEl.classList.add('hidden');
     }
     const clubs = _resolveStatsClubsForComp(compKey);
-    const sched = _resolveDivisionScheduleForComp(compKey);
+    const compMatches = _collectPlayedMatchesForComp(compKey);
     const teamRows = [];
     for (const c of clubs) {
-      const snap = _buildClubTeamStatsSnapshot(c, compKey, sched);
+      const snap = _buildClubTeamStatsSnapshot(c, compKey, compMatches);
       if (!snap || !(snap.played > 0)) continue;
       const score = config.getScore(snap);
       teamRows.push({ club: c, snap, score });
@@ -27326,32 +27561,51 @@ function buildClubDetailStatsAnalyticsHtml(ctx, leaderTab = 'goals') {
 
   const fMeta = ctx.foreignLeagueMeta || null;
   const statsTargetClub = (fMeta && fMeta.club) || club;
-  const compKey = fMeta
+  let compKey = fMeta
     ? `foreign:${fMeta.cc}:${fMeta.divKey}`
     : ((!ctx.isEuropean && typeof getClubDivision === 'function')
       ? getClubDivision(club)
       : (club.division || 'd1'));
-  const sched = (fMeta && fMeta.divObj && Array.isArray(fMeta.divObj.schedule))
+  let sched = (fMeta && fMeta.divObj && Array.isArray(fMeta.divObj.schedule))
     ? fMeta.divObj.schedule
     : _resolveDivisionScheduleForComp(compKey);
+  let venueTitleSuffix = '';
 
-  const storedSts = (statsTargetClub.seasonTeamStats && (statsTargetClub.seasonTeamStats[compKey] || statsTargetClub.seasonTeamStats[fMeta ? fMeta.divKey : compKey] || statsTargetClub.seasonTeamStats.all)) || null;
-  const fallbackSts = _buildClubTeamStatsSnapshot(statsTargetClub, compKey, sched);
-  const sts = (storedSts && storedSts.played > 0) ? storedSts : fallbackSts;
+  // 5大リーグ外の欧州クラブ（foreignLeagues 未所属）は参加中の欧州コンペから集計
+  if (ctx.isEuropean && !fMeta) {
+    const euroCompKeys = ['championsCup', 'europaCup', 'conferenceCup'];
+    const euroCodeMap = { championsCup: 'ECT', europaCup: 'EPC', conferenceCup: 'ECS' };
+    for (const ek of euroCompKeys) {
+      const eMatches = _collectPlayedMatchesForComp(ek);
+      const eAgg = _aggregateVenueAndScheduleStats(statsTargetClub.id, eMatches);
+      if ((eAgg.home.played + eAgg.away.played) > 0) {
+        compKey = ek;
+        sched = eMatches;
+        venueTitleSuffix = `（${euroCodeMap[ek] || ek}）`;
+        break;
+      }
+    }
+  }
+
+  const sts = _buildClubTeamStatsSnapshot(statsTargetClub, compKey, sched);
   const hasTeamStats = Boolean(sts && sts.played > 0);
 
-  // 1. ホーム / アウェイ別戦績（seasonTeamStats が未記録の既存セーブでも schedule から厳密集計）
-  let homeRec = (sts && sts.home && (sts.home.played > 0 || (sts.away && sts.away.played > 0))) ? sts.home : null;
-  let awayRec = (sts && sts.away && (sts.away.played > 0 || (sts.home && sts.home.played > 0))) ? sts.away : null;
-  if ((!homeRec || !awayRec) && sched) {
+  // 1. ホーム / アウェイ別戦績（リーグ日程／大会日程からの厳密集計を最優先し、既存セーブ・途中記録でも確実に表示）
+  let homeRec = null;
+  let awayRec = null;
+  if (sched) {
     const aggV = _aggregateVenueAndScheduleStats(statsTargetClub.id, sched);
     if ((aggV.home.played + aggV.away.played) > 0) {
       homeRec = aggV.home;
       awayRec = aggV.away;
     }
   }
+  if ((!homeRec || !awayRec) && sts && sts.home && sts.away && ((sts.home.played || 0) + (sts.away.played || 0)) > 0) {
+    homeRec = sts.home;
+    awayRec = sts.away;
+  }
   let venueHtml = '';
-  if (homeRec && awayRec && (homeRec.played > 0 || awayRec.played > 0)) {
+  if (homeRec && awayRec && ((homeRec.played || 0) + (awayRec.played || 0)) > 0) {
     const fmtRow = (label, v) => {
       const gd = (v.gf || 0) - (v.ga || 0);
       const gdStr = gd > 0 ? `+${gd}` : `${gd}`;
@@ -27366,7 +27620,7 @@ function buildClubDetailStatsAnalyticsHtml(ctx, leaderTab = 'goals') {
       `;
     };
     venueHtml = `
-      <div class="cd-section-title">ホーム / アウェイ別戦績</div>
+      <div class="cd-section-title">ホーム / アウェイ別戦績${venueTitleSuffix}</div>
       <div class="cd-venue-table-wrap">
         <table class="data-table cd-venue-table">
           <thead>
@@ -27387,16 +27641,16 @@ function buildClubDetailStatsAnalyticsHtml(ctx, leaderTab = 'goals') {
     `;
   }
 
-  // 2. チーム分析（1試合平均 ＋ リーグ内順位：自国・他国リーグ両対応）
+  // 2. チーム分析（1試合平均 ＋ リーグ内順位：自国・他国リーグ・欧州コンペ対応）
   let analyticsHtml = '';
   if (hasTeamStats) {
     const peerClubs = fMeta
       ? ((fMeta.divObj && Array.isArray(fMeta.divObj.clubs)) ? fMeta.divObj.clubs : _resolveStatsClubsForComp(compKey))
       : ((!ctx.isEuropean && typeof getLeagueClubsByDivision === 'function')
         ? (getLeagueClubsByDivision(compKey) || [])
-        : []);
+        : _resolveStatsClubsForComp(compKey));
     const peerSnaps = peerClubs
-      .map(c => ({ id: c.id, s: (c.seasonTeamStats && c.seasonTeamStats[compKey]) || _buildClubTeamStatsSnapshot(c, compKey, sched) }))
+      .map(c => ({ id: c.id, s: _buildClubTeamStatsSnapshot(c, compKey, sched) }))
       .filter(x => x.s && x.s.played > 0);
 
     const calcLeagueRank = (valFn, asc = false) => {
