@@ -24601,7 +24601,7 @@ function buildPlayerProfileSeasonTabHtml(player, club, options = {}) {
        </div>`
     : `<div class="ui-stat-plate is-highlight">
          <span class="ui-plate-label">G / A</span>
-         <span class="ui-plate-val">${view.goals} <small class="pstat-plate-sep">/</small> <span class="text-cyan">${view.assists}</span></span>
+         <span class="ui-plate-val">${view.goals} <small class="pstat-plate-sep">/</small> <span>${view.assists}</span></span>
        </div>`;
 
   const compBreakdownHtml = (activeFilter === 'all' && compRows.length > 0) ? `
@@ -24633,7 +24633,7 @@ function buildPlayerProfileSeasonTabHtml(player, club, options = {}) {
                   <td class="col-num mono">${rv.minutes.toLocaleString()}'</td>
                   ${isGk
                     ? `<td class="col-num mono">${rv.cleanSheets}</td><td class="col-num mono accent-green">${rv.saves}</td><td class="col-num mono">${rv.goalsConceded}</td>`
-                    : `<td class="col-num mono ${rv.goals > 0 ? 'accent-green' : ''}">${rv.goals}</td><td class="col-num mono ${rv.assists > 0 ? 'text-cyan' : ''}">${rv.assists}</td>`}
+                    : `<td class="col-num mono ${rv.goals > 0 ? 'accent-green' : ''}">${rv.goals}</td><td class="col-num mono">${rv.assists}</td>`}
                   <td class="col-num mono ${rTier.textClass} font-bold">${rv.avgRatingText}</td>
                 </tr>
               `;
@@ -25152,7 +25152,7 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
       <td class="mono col-num">${r.age}</td>
       <td class="mono col-num">${r.appearances}</td>
       <td class="mono col-num ${r.goals > 0 ? 'accent-green' : ''}">${r.goals}</td>
-      <td class="mono col-num ${r.assists > 0 ? 'text-cyan' : ''}">${r.assists || 0}</td>
+      <td class="mono col-num">${r.assists || 0}</td>
       <td class="mono col-num ${(r.momCount || 0) > 0 ? 'accent-gold' : ''}">${r.momCount || 0}</td>
       <td class="col-num yearly-table-rat ${ratInfo.textClass} font-bold">${ratDisp}</td>
       <td class="col-num yearly-table-ovr ${ovrInfo.cls}">${ovrInfo.html}</td>
@@ -25235,7 +25235,7 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
         <div class="fotmob-yearly-cols mono">
           <span class="fotmob-col-stat">${r.appearances}</span>
           <span class="fotmob-col-stat ${r.goals > 0 ? 'accent-green' : ''}">${r.goals}</span>
-          <span class="fotmob-col-stat ${(r.assists || 0) > 0 ? 'text-cyan' : ''}">${r.assists || 0}</span>
+          <span class="fotmob-col-stat">${r.assists || 0}</span>
           <span class="fotmob-col-stat ${(r.momCount || 0) > 0 ? 'accent-gold' : ''}">${r.momCount || 0}</span>
           <span class="fotmob-col-ovr ${ovrInfo.cls}" style="background:none;">${ovrInfo.html}</span>
           <span class="fotmob-col-rat"><span class="fotmob-rating-pill ${ratInfo.pillClass}">${ratDisp}</span></span>
@@ -25446,7 +25446,7 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
                   <td colspan="3">通算成績</td>
                   <td class="col-num">${totalAppsSum}</td>
                   <td class="col-num">${totalGoalsSum}</td>
-                  <td class="col-num text-cyan">${totalAssistsSum}</td>
+                  <td class="col-num">${totalAssistsSum}</td>
                   <td class="col-num">${totalMomSum}</td>
                   <td class="col-num">${careerAvgRating}</td>
                   <td class="col-num">-</td>

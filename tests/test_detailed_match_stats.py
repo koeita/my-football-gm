@@ -391,6 +391,9 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
           playerMatchStats: pms1, compKey: 'd1', week: 3
         };
         const ratingsHtml = ctx.buildSummaryPlayerRatingsHtml(homeClub, awayClub, md);
+        const fwStripHtml = ctx.buildSummaryPlayerMatchStripInnerHtml({
+          p: hSq.starters[9], club: homeClub, pos: 'CF', played: true, pm: pms1[hSq.starters[9].id], rat: '8.6', isMom: true, pillClass: 'is-rat-elite'
+        });
         const gkStripHtml = ctx.buildSummaryPlayerMatchStripInnerHtml({
           p: hSq.starters[0], club: homeClub, pos: 'GK', played: true, pm: pms1[hSq.starters[0].id], rat: '7.4', isMom: false, pillClass: 'is-rat-high'
         });
@@ -413,6 +416,7 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
           assisterKp: pms1[hSq.starters[7].id].kp,
           cardPlayerFouls: pms1[hSq.starters[5].id].fl,
           ratingsHtml,
+          fwStripHtml,
           gkStripHtml
         }));
         """
@@ -433,11 +437,12 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
         self.assertGreaterEqual(out['assisterKp'], 1)
         self.assertGreaterEqual(out['cardPlayerFouls'], 1)
 
-        # インライン詳細帯HTML検証
-        self.assertIn('id="summary-player-match-strip"', out['ratingsHtml'])
-        self.assertIn('data-open-summary-profile="h_9"', out['ratingsHtml'])
-        self.assertIn('シュート(枠内)', out['ratingsHtml'])
-        self.assertIn('ドリブル', out['ratingsHtml'])
+        # アイコン直下ポップアップHTML検証（初期はhidden、展開HTMLに詳細ボタン・閉じるボタン・項目含む）
+        self.assertIn('class="summary-player-match-popover hidden" id="summary-player-match-strip"', out['ratingsHtml'])
+        self.assertIn('data-open-summary-profile="h_9"', out['fwStripHtml'])
+        self.assertIn('data-close-summary-popover', out['fwStripHtml'])
+        self.assertIn('シュート(枠内)', out['fwStripHtml'])
+        self.assertIn('ドリブル', out['fwStripHtml'])
         self.assertIn('セーブ', out['gkStripHtml'])
         self.assertIn('ロングボール', out['gkStripHtml'])
 
@@ -525,8 +530,9 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
         """
         out = self._run_node(script)
 
-        # 状態ゲージが含まれていないこと
+        # 状態ゲージが含まれていないこと・アシストに青(text-cyan)が使われていないこと
         self.assertNotIn('profile-condition-gauges-bar', out['cfAllHtml'])
+        self.assertNotIn('text-cyan', out['cfAllHtml'])
         self.assertNotIn('規律', out['cfAllHtml'])
         self.assertNotIn('規律', out['gkAllHtml'])
 

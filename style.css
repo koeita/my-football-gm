@@ -47265,8 +47265,12 @@ body:not(.main-menu-active) .tab-view {
 }
 
 /* ==========================================================================
- * 試合サマリー「選手採点」：インライン試合個人スタッツ帯（方式A）
+ * 試合サマリー「選手採点」：アイコン直下ポップアップ（試合個人スタッツ）
  * ========================================================================== */
+.summary-rating-board-wrap {
+  position: relative;
+}
+
 .summary-board-node.is-selected .sbn-avatar-circle {
   box-shadow: 0 0 0 2px var(--accent-green);
 }
@@ -47274,17 +47278,59 @@ body:not(.main-menu-active) .tab-view {
   background: rgba(46, 204, 113, 0.10);
 }
 
-.summary-player-match-strip {
-  background: #161a1e;
-  border-top: 1px solid rgba(255, 255, 255, 0.10);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+.summary-player-match-popover {
+  position: absolute;
+  z-index: 40;
+  background: #1a1e23;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius-md);
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  box-sizing: border-box;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
 }
-.summary-player-match-strip.hidden {
+.summary-player-match-popover::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: var(--spms-arrow-x, 50%);
+  width: 10px;
+  height: 10px;
+  background: #1a1e23;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  transform: translateX(-50%) rotate(45deg);
+  pointer-events: none;
+}
+.summary-player-match-popover.hidden {
   display: none !important;
+}
+
+.spms-close-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 13px;
+  cursor: pointer;
+  flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.spms-close-btn::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+.spms-close-btn:hover {
+  color: var(--text-main);
 }
 
 .spms-header {
@@ -47417,7 +47463,7 @@ body:not(.main-menu-active) .tab-view {
 }
 
 @media (max-width: 480px) {
-  .summary-player-match-strip {
+  .summary-player-match-popover {
     padding: 8px 10px;
   }
   .spms-metrics-grid {

@@ -10862,10 +10862,6 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
   if (regKeys.length > 6) delete window._summaryPlayerStripRegistry[regKeys[0]];
   window._summaryPlayerStripRegistry[stripRenderId] = stripEntriesById;
 
-  const initialStripHtml = defaultSelectedId && stripEntriesById[defaultSelectedId]
-    ? buildSummaryPlayerMatchStripInnerHtml(stripEntriesById[defaultSelectedId])
-    : '';
-
   return `
     <div class="summary-rating-board-wrap" data-strip-registry-id="${stripRenderId}">
       <div class="summary-pitch-card">
@@ -10889,9 +10885,6 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
         </div>
         ${buildTeamStripHtml(awayClub, false, awayAvg.avgStr, awayAvg.avgClass)}
       </div>
-      <div class="summary-player-match-strip ${initialStripHtml ? '' : 'hidden'}" id="summary-player-match-strip" data-selected-player-id="${defaultSelectedId || ''}" role="region" aria-label="選択選手の試合個人スタッツ">
-        ${initialStripHtml}
-      </div>
       <div class="summary-board-subs-section">
         <div class="summary-board-subs-title mono">ベンチメンバー</div>
         <div class="summary-board-subs-grid">
@@ -10899,12 +10892,13 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
           ${buildSubsColHtml(awayClub, awayAvg.benchEntries, awayScorers, false)}
         </div>
       </div>
+      <div class="summary-player-match-popover hidden" id="summary-player-match-strip" data-selected-player-id="" role="dialog" aria-label="選択選手の試合個人スタッツ"></div>
     </div>
   `;
 }
 
 /**
- * 試合サマリー「選手採点」タブ用：選択中選手のインライン試合個人スタッツ帯HTMLを構築
+ * 試合サマリー「選手採点」タブ用：選択中選手のアイコン直下ポップアップHTMLを構築
  */
 function buildSummaryPlayerMatchStripInnerHtml(entry) {
   if (!entry || !entry.p) return '';
@@ -10941,10 +10935,10 @@ function buildSummaryPlayerMatchStripInnerHtml(entry) {
       metricsHtml = [
         cell('出場', `${pm.min}'`),
         cell('G', `${pm.g}`, pm.g > 0 ? 'accent-green' : ''),
-        cell('A', `${pm.a}`, pm.a > 0 ? 'text-cyan' : ''),
+        cell('A', `${pm.a}`),
         cell('シュート(枠内)', `${pm.sh}(${pm.sot})`),
         cell('xG', `${Number(pm.xg || 0).toFixed(2)}`),
-        cell('キーパス', `${pm.kp}`, pm.kp >= 2 ? 'text-cyan' : ''),
+        cell('キーパス', `${pm.kp}`),
         cell('パス成功率', pm.pa > 0 ? `${passAcc}%` : '-'),
         cell('ドリブル', `${pm.dr}`),
         cell('タックル', `${pm.tk}`),
@@ -10972,9 +10966,10 @@ function buildSummaryPlayerMatchStripInnerHtml(entry) {
       <div class="spms-actions">
         <span class="cd-node-ovr sbn-rating-pill sbts-avg-pill mono ${pillClass}">${rat}</span>
         <button type="button" class="spms-profile-btn" data-open-summary-profile="${p.id}">
-          <span>プロフィール</span>
+          <span>詳細</span>
           <span aria-hidden="true">›</span>
         </button>
+        <button type="button" class="spms-close-btn mono" data-close-summary-popover aria-label="閉じる">✕</button>
       </div>
     </div>
     <div class="spms-metrics-grid">
@@ -11692,11 +11687,43 @@ function bindSummarySubnavEvents(container) {
       el.classList.toggle('is-selected', Boolean(pid && el.dataset.playerId === pid));
     });
   };
-  if (stripEl && stripEl.dataset.selectedPlayerId) {
-    syncSelectedNodeHighlight(stripEl.dataset.selectedPlayerId);
-  }
 
-  const bindStripProfileTrigger = () => {
+  const closePlayerPopover = () => {
+    if (!stripEl) return;
+    stripEl.classList.add('hidden');
+    stripEl.dataset.selectedPlayerId = '';
+    syncSelectedNodeHighlight(null);
+  };
+
+  const positionPlayerPopover = (anchorEl) => {
+    if (!boardWrap || !stripEl || !anchorEl) return;
+    const wrapRect = boardWrap.getBoundingClientRect();
+    const elRect = anchorEl.getBoundingClientRect();
+    const wrapW = Math.max(240, wrapRect.width);
+    const popW = Math.min(330, Math.max(220, wrapW - 12));
+    stripEl.style.width = `${popW}px`;
+
+    const anchorCenterX = (elRect.left - wrapRect.left) + (elRect.width / 2);
+    const leftPx = clamp(anchorCenterX - (popW / 2), 6, Math.max(6, wrapW - popW - 6));
+    const topPx = (elRect.bottom - wrapRect.top) + 6;
+    const arrowX = clamp(anchorCenterX - leftPx, 18, popW - 18);
+
+    stripEl.style.left = `${Math.round(leftPx)}px`;
+    stripEl.style.top = `${Math.round(topPx)}px`;
+    stripEl.style.setProperty('--spms-arrow-x', `${Math.round(arrowX)}px`);
+
+    // 画面下端からはみ出す場合は控えめに視界内へ寄せる
+    const scrollHost = container.querySelector('#summary-tab-ratings');
+    if (scrollHost) {
+      const hostRect = scrollHost.getBoundingClientRect();
+      const popRect = stripEl.getBoundingClientRect();
+      if (popRect.bottom > hostRect.bottom - 8) {
+        scrollHost.scrollTop += (popRect.bottom - hostRect.bottom) + 16;
+      }
+    }
+  };
+
+  const bindStripActions = () => {
     if (!stripEl) return;
     const profBtn = stripEl.querySelector('[data-open-summary-profile]');
     if (profBtn) {
@@ -11708,25 +11735,47 @@ function bindSummarySubnavEvents(container) {
         }
       });
     }
+    const closeBtn = stripEl.querySelector('[data-close-summary-popover]');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closePlayerPopover();
+      });
+    }
   };
-  bindStripProfileTrigger();
 
   container.querySelectorAll('.summary-board-node[data-player-id], .summary-board-sub-row[data-player-id]').forEach(el => {
-    el.addEventListener('click', () => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
       const pid = el.dataset.playerId;
       if (!pid) return;
       if (stripEl && stripEntriesById && stripEntriesById[pid]) {
+        // 同じ選手を再タップしたら閉じる
+        if (!stripEl.classList.contains('hidden') && stripEl.dataset.selectedPlayerId === pid) {
+          closePlayerPopover();
+          return;
+        }
         stripEl.dataset.selectedPlayerId = pid;
-        stripEl.classList.remove('hidden');
         stripEl.innerHTML = buildSummaryPlayerMatchStripInnerHtml(stripEntriesById[pid]);
+        stripEl.classList.remove('hidden');
         syncSelectedNodeHighlight(pid);
-        bindStripProfileTrigger();
+        bindStripActions();
         if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(stripEl);
+        positionPlayerPopover(el);
       } else if (typeof openPlayerProfileModal === 'function') {
         openPlayerProfileModal(pid);
       }
     });
   });
+
+  if (boardWrap && stripEl) {
+    boardWrap.addEventListener('click', (e) => {
+      if (stripEl.classList.contains('hidden')) return;
+      if (e.target.closest('#summary-player-match-strip')) return;
+      if (e.target.closest('.summary-board-node[data-player-id], .summary-board-sub-row[data-player-id]')) return;
+      closePlayerPopover();
+    });
+  }
 }
 
 /**
