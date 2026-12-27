@@ -2773,6 +2773,299 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     return;
   }
 
+  // 2.5 昇格・入替プレーオフ（全5カ国レギュレーション準拠）
+  if (currentDay.cupCompType === 'promotionPlayoff') {
+    const comp = gameState.competitions && gameState.competitions.promotionPlayoff;
+    const roundKey = currentDay.cupRoundKey || 'SF';
+    const legNum = currentDay.cupLeg ? Number(currentDay.cupLeg) : null;
+    const roundMatches = comp && comp.rounds && Array.isArray(comp.rounds[roundKey]) ? comp.rounds[roundKey] : [];
+    const myMatch = roundMatches.find(m => m && (m.homeId === playerClub.id || m.awayId === playerClub.id));
+
+    if (!comp || !myMatch) {
+      if (comp && typeof advancePromotionPlayoffRound === 'function') {
+        advancePromotionPlayoffRound(roundKey, legNum, false);
+      }
+      currentDay.played = true;
+      if (!skipAnimation && !(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
+        renderAll();
+      }
+      return;
+    }
+
+    const isTwoLeg = Boolean(myMatch.isTwoLeg);
+    const activeLeg = isTwoLeg
+      ? (legNum || ((myMatch.leg1 && myMatch.leg1.played) ? 2 : 1))
+      : null;
+    const isHome = (isTwoLeg && activeLeg === 2)
+      ? (myMatch.awayId === playerClub.id)
+      : (myMatch.homeId === playerClub.id);
+    const oppClub = resolveCupOpponentClub(myMatch, myMatch.homeId === playerClub.id);
+    const matchHomeClub = isHome ? playerClub : oppClub;
+    const matchAwayClub = isHome ? oppClub : playerClub;
+    ensureClubStartersForMatch(playerClub);
+    ensureClubStartersForMatch(oppClub);
+
+    if (isTwoLeg && activeLeg === 2 && myMatch.leg1 && !myMatch.leg1.played) {
+      const autoLeg1 = simKnockoutMatch(myMatch.homeClub, myMatch.awayClub, 'promotionPlayoff', { roundKey, legNumber: 1 });
+      myMatch.leg1.homeScore = autoLeg1.homeScore;
+      myMatch.leg1.awayScore = autoLeg1.awayScore;
+      myMatch.leg1.ftHomeScore = autoLeg1.ftHomeScore;
+      myMatch.leg1.ftAwayScore = autoLeg1.ftAwayScore;
+      myMatch.leg1.played = true;
+    }
+
+    let aggHomeBefore = 0;
+    let aggAwayBefore = 0;
+    let leg1HomeForCurrent = null;
+    let leg1AwayForCurrent = null;
+    if (isTwoLeg && activeLeg === 2 && myMatch.leg1) {
+      aggHomeBefore = Number(myMatch.leg1.awayScore) || 0;
+      aggAwayBefore = Number(myMatch.leg1.homeScore) || 0;
+      leg1HomeForCurrent = aggHomeBefore;
+      leg1AwayForCurrent = aggAwayBefore;
+    }
+
+    const simRes = simKnockoutMatch(matchHomeClub, matchAwayClub, 'promotionPlayoff', {
+      roundKey,
+      legNumber: activeLeg,
+      aggHomeBefore,
+      aggAwayBefore
+    });
+    const homeScore = simRes.homeScore;
+    const awayScore = simRes.awayScore;
+
+    let userWon = false;
+    let userDraw = false;
+    let aggPlayer = null;
+    let aggOpp = null;
+    const myScore = isHome ? homeScore : awayScore;
+    const oppScore = isHome ? awayScore : homeScore;
+
+    if (isTwoLeg && activeLeg === 1) {
+      if (!myMatch.leg1) myMatch.leg1 = { played: false, homeId: myMatch.homeId, awayId: myMatch.awayId, homeScore: null, awayScore: null };
+      myMatch.leg1.homeScore = homeScore;
+      myMatch.leg1.awayScore = awayScore;
+      myMatch.leg1.ftHomeScore = simRes.ftHomeScore;
+      myMatch.leg1.ftAwayScore = simRes.ftAwayScore;
+      myMatch.leg1.played = true;
+      myMatch.aggHome = homeScore;
+      myMatch.aggAway = awayScore;
+      userWon = myScore > oppScore;
+      userDraw = myScore === oppScore;
+    } else if (isTwoLeg && activeLeg === 2) {
+      if (!myMatch.leg2) myMatch.leg2 = { played: false, homeId: myMatch.awayId, awayId: myMatch.homeId, homeScore: null, awayScore: null, ftHomeScore: null, ftAwayScore: null, isExtraTime: false, pkHome: null, pkAway: null, pkHistory: [] };
+      myMatch.leg2.homeScore = homeScore;
+      myMatch.leg2.awayScore = awayScore;
+      myMatch.leg2.ftHomeScore = simRes.ftHomeScore;
+      myMatch.leg2.ftAwayScore = simRes.ftAwayScore;
+      myMatch.leg2.isExtraTime = Boolean(simRes.isExtraTime);
+      myMatch.leg2.pkHome = simRes.pkHome;
+      myMatch.leg2.pkAway = simRes.pkAway;
+      myMatch.leg2.pkHistory = simRes.pkHistory || [];
+      myMatch.leg2.played = true;
+
+      myMatch.aggHome = (myMatch.leg1 ? (myMatch.leg1.homeScore || 0) : 0) + awayScore;
+      myMatch.aggAway = (myMatch.leg1 ? (myMatch.leg1.awayScore || 0) : 0) + homeScore;
+      myMatch.homeScore = myMatch.aggHome;
+      myMatch.awayScore = myMatch.aggAway;
+      myMatch.ftHomeScore = (myMatch.leg1 ? (myMatch.leg1.homeScore || 0) : 0) + (simRes.ftAwayScore != null ? simRes.ftAwayScore : awayScore);
+      myMatch.ftAwayScore = (myMatch.leg1 ? (myMatch.leg1.awayScore || 0) : 0) + (simRes.ftHomeScore != null ? simRes.ftHomeScore : homeScore);
+      myMatch.isExtraTime = Boolean(simRes.isExtraTime);
+      myMatch.pkHome = simRes.pkAway != null ? simRes.pkAway : null;
+      myMatch.pkAway = simRes.pkHome != null ? simRes.pkHome : null;
+      myMatch.pkHistory = simRes.pkHistory || [];
+      userWon = simRes.winnerId === playerClub.id;
+      myMatch.winnerId = simRes.winnerId;
+      myMatch.winnerClub = userWon ? playerClub : oppClub;
+      myMatch.played = true;
+      aggPlayer = isHome ? (aggHomeBefore + homeScore) : (aggAwayBefore + awayScore);
+      aggOpp = isHome ? (aggAwayBefore + awayScore) : (aggHomeBefore + homeScore);
+    } else {
+      myMatch.homeScore = homeScore;
+      myMatch.awayScore = awayScore;
+      myMatch.ftHomeScore = simRes.ftHomeScore;
+      myMatch.ftAwayScore = simRes.ftAwayScore;
+      myMatch.isExtraTime = Boolean(simRes.isExtraTime);
+      myMatch.pkHome = simRes.pkHome;
+      myMatch.pkAway = simRes.pkAway;
+      myMatch.pkHistory = simRes.pkHistory || [];
+      userWon = simRes.winnerId === playerClub.id;
+      myMatch.winnerId = simRes.winnerId;
+      myMatch.winnerClub = userWon ? playerClub : oppClub;
+      myMatch.played = true;
+    }
+
+    // 同ラウンドの他カード消化＆次ラウンド生成（敗退時は残りPOを裏完走）
+    if (typeof advancePromotionPlayoffRound === 'function') {
+      advancePromotionPlayoffRound(roundKey, activeLeg, true);
+    }
+
+    const cupRatings = simulateAndRecordQuickMatchPlayerStats(
+      'promotionPlayoff',
+      matchHomeClub,
+      matchAwayClub,
+      homeScore,
+      awayScore,
+      {
+        recordOfficial: true,
+        applyTraining: true,
+        week: isTwoLeg ? `${roundKey}_L${activeLeg}` : roundKey,
+        simResult: simRes._simResult || null,
+        homePossession: simRes.homePossession,
+        homeShots: simRes.homeShots,
+        awayShots: simRes.awayShots,
+        homeOnTarget: simRes.homeOnTarget,
+        awayOnTarget: simRes.awayOnTarget,
+        homeXg: simRes.homeXg,
+        awayXg: simRes.awayXg,
+        homeRedCard: Boolean(simRes.homeRedCard),
+        awayRedCard: Boolean(simRes.awayRedCard),
+        homeRedMinute: simRes.homeRedMinute || null,
+        awayRedMinute: simRes.awayRedMinute || null
+      }
+    );
+    const homeScorers = cupRatings.homeScorers || [];
+    const awayScorers = cupRatings.awayScorers || [];
+    applyPostMatchPlayerFatigue(
+      playerClub,
+      isHome ? cupRatings.homeStarters : cupRatings.awayStarters,
+      isHome ? cupRatings.homeSubs : cupRatings.awaySubs
+    );
+
+    const isFinalDecider = roundKey === 'FINAL' || (comp.type === 'relegation_playoff' && activeLeg === 2);
+    const basePoPrize = isFinalDecider ? (userWon ? 1500 : 400) : (userWon ? 400 : 150);
+    const poComm = (isHome && roundKey !== 'FINAL' && typeof calculateProjectedMatchdayCommercial === 'function')
+      ? calculateProjectedMatchdayCommercial(playerClub, { matchType: 'cup', opponentClub: oppClub, addVariance: true })
+      : null;
+    const gateIncome = poComm ? Math.max(0, poComm.netMatchdayIncomeK) : (isHome ? 350 : 0);
+    const totalIncome = basePoPrize + gateIncome;
+    playerClub.funds = (playerClub.funds || 0) + totalIncome;
+    const fanDelta = userWon ? (isFinalDecider ? 1200 : 450) : (userDraw ? 100 : -200);
+    if (typeof adjustClubSupporters === 'function') {
+      adjustClubSupporters(playerClub, fanDelta);
+    }
+    playerClub.morale = clamp((playerClub.morale || 70) + (userWon ? 8 : (userDraw ? 1 : -7)), 20, 100);
+
+    const roundLabel = comp.type === 'relegation_playoff'
+      ? `入替戦 第${activeLeg || 1}戦`
+      : (roundKey === 'QF' ? '準々決勝' : (roundKey === 'FINAL' ? '決勝' : `準決勝 第${activeLeg || 1}戦`));
+    const aggNote = (isTwoLeg && activeLeg === 2 && aggPlayer != null) ? `（2戦合計 ${aggPlayer}-${aggOpp}）` : '';
+    const pkNote = (simRes.pkHome != null && simRes.pkAway != null) ? ` PK(${isHome ? simRes.pkHome : simRes.pkAway}-${isHome ? simRes.pkAway : simRes.pkHome})` : '';
+    const resWord = (isTwoLeg && activeLeg === 1)
+      ? (userWon ? '先勝' : (userDraw ? '引き分け' : '敗戦'))
+      : (userWon ? (isFinalDecider ? '勝利・昇格/残留決定！' : '突破！') : '敗退');
+
+    if (typeof addDailyLog === 'function') {
+      addDailyLog(`【${comp.name} ${roundLabel}】vs ${oppClub.name} ${myScore}-${oppScore}${pkNote}${aggNote} ${resWord}`);
+    }
+
+    currentDay.played = true;
+
+    const poDetailStats = cupRatings.dStats || buildDetailedMatchTeamStats({
+      homeClub: matchHomeClub,
+      awayClub: matchAwayClub,
+      homeScore,
+      awayScore,
+      homeScorers,
+      awayScorers,
+      yellowCardEvents: cupRatings.yellowCardEvents || [],
+      redCardEvents: cupRatings.redCardEvents || [],
+      simResult: simRes._simResult || null,
+      compKey: 'promotionPlayoff',
+      week: roundKey
+    });
+    const twoLegContext = isTwoLeg ? {
+      isTwoLeg: true,
+      legNumber: activeLeg,
+      leg1HomeScore: leg1HomeForCurrent,
+      leg1AwayScore: leg1AwayForCurrent,
+      aggHomeBefore,
+      aggAwayBefore,
+      aggHomeAfter: aggHomeBefore + homeScore,
+      aggAwayAfter: aggAwayBefore + awayScore
+    } : null;
+
+    const matchData = {
+      week: roundKey,
+      compKey: 'promotionPlayoff',
+      compLabel: 'PO',
+      compTitle: `${comp.name} ${roundLabel}`,
+      compCode: 'PO',
+      isTournamentFinal: false,
+      isPlayoffFinal: isFinalDecider,
+      isTwoLeg,
+      legNumber: activeLeg,
+      twoLegContext,
+      canDrawThisLeg: Boolean(isTwoLeg && activeLeg === 1),
+      userWon,
+      homeClub: matchHomeClub,
+      awayClub: matchAwayClub,
+      homeScore,
+      awayScore,
+      ftHomeScore: simRes.ftHomeScore,
+      ftAwayScore: simRes.ftAwayScore,
+      isExtraTime: Boolean(simRes.isExtraTime),
+      pkHome: simRes.pkHome,
+      pkAway: simRes.pkAway,
+      pkHistory: simRes.pkHistory || [],
+      momPlayer: cupRatings.momPlayer,
+      momClub: cupRatings.momClub,
+      momRating: cupRatings.momRating,
+      ...poDetailStats,
+      isPlayerHome: isHome,
+      isPlayerMatch: true,
+      matchIncome: totalIncome,
+      prizeIncome: basePoPrize,
+      gateIncome,
+      playerSupportersDelta: fanDelta,
+      homeSubEvents: cupRatings.homeSubEvents || [],
+      awaySubEvents: cupRatings.awaySubEvents || [],
+      yellowCardEvents: cupRatings.yellowCardEvents || [],
+      redCardEvents: cupRatings.redCardEvents || [],
+      homeScorers,
+      awayScorers,
+      playerMatchStats: cupRatings.playerMatchStats || null,
+      prizeText: `+${formatMoney(totalIncome)}`,
+      fanGainText: `${fanDelta >= 0 ? '+' : ''}${fanDelta.toLocaleString()}人`,
+      _simResult: simRes._simResult || null
+    };
+    currentDay.matchResult = {
+      ...matchData,
+      _simResult: null,
+      isHome,
+      oppClub,
+      title: matchData.compTitle,
+      scorers: homeScorers.concat(awayScorers)
+    };
+
+    const canEndSeasonAfterPo = (gameState.currentWeek >= gameState.totalWeeks)
+      && (typeof hasRemainingCupMatches !== 'function' || !hasRemainingCupMatches());
+
+    if (skipAnimation) {
+      if (typeof handlePlayerMatchCompleted === 'function') {
+        handlePlayerMatchCompleted(matchData, { suppressModal: true, isSeasonClosing: canEndSeasonAfterPo });
+      }
+      if (canEndSeasonAfterPo) {
+        processSeasonEnd(true);
+      }
+      if (!(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
+        renderAll();
+      }
+      return;
+    }
+
+    openMatchEventModal(matchData, homeScorers, awayScorers, () => {
+      if (typeof handlePlayerMatchCompleted === 'function') {
+        handlePlayerMatchCompleted(matchData, { suppressModal: canEndSeasonAfterPo, isSeasonClosing: canEndSeasonAfterPo });
+      }
+      if (canEndSeasonAfterPo) {
+        processSeasonEnd(false);
+      }
+      renderAll();
+    }, { quickSummary });
+    return;
+  }
+
   // 3. 国内カップ戦（リーグ杯 / イングランド・カップ等）または欧州決勝トーナメント
   const compType = currentDay.cupCompType;
   const roundKey = currentDay.cupRoundKey;
@@ -2781,7 +3074,9 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
   if (!comp || !comp.rounds || !comp.rounds[roundKey]) {
     currentDay.played = true;
     if (gameState.currentWeek >= gameState.totalWeeks && (typeof hasRemainingCupMatches !== 'function' || !hasRemainingCupMatches())) {
-      processSeasonEnd(skipAnimation);
+      if (!(typeof maybeSchedulePlayerPromotionPlayoff === 'function' && maybeSchedulePlayerPromotionPlayoff())) {
+        processSeasonEnd(skipAnimation);
+      }
       if (!(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
         renderAll();
       }
@@ -2810,7 +3105,9 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     }
     currentDay.played = true;
     if (gameState.currentWeek >= gameState.totalWeeks && (typeof hasRemainingCupMatches !== 'function' || !hasRemainingCupMatches())) {
-      processSeasonEnd(skipAnimation);
+      if (!(typeof maybeSchedulePlayerPromotionPlayoff === 'function' && maybeSchedulePlayerPromotionPlayoff())) {
+        processSeasonEnd(skipAnimation);
+      }
       if (!(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
         renderAll();
       }
@@ -3102,10 +3399,12 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
   }
 
   if (skipAnimation) {
+    const poScheduledOnCupEnd = canEndSeasonAfterCup && typeof maybeSchedulePlayerPromotionPlayoff === 'function' && maybeSchedulePlayerPromotionPlayoff();
+    const effectiveEndAfterCup = canEndSeasonAfterCup && !poScheduledOnCupEnd;
     if (typeof handlePlayerMatchCompleted === 'function') {
-      handlePlayerMatchCompleted(matchData, { suppressModal: true, isSeasonClosing: canEndSeasonAfterCup });
+      handlePlayerMatchCompleted(matchData, { suppressModal: true, isSeasonClosing: effectiveEndAfterCup });
     }
-    if (canEndSeasonAfterCup) {
+    if (effectiveEndAfterCup) {
       processSeasonEnd(true);
     }
     if (!(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
@@ -3115,10 +3414,12 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
   }
 
   openMatchEventModal(matchData, homeScorers, awayScorers, () => {
+    const poScheduledOnCupEnd = canEndSeasonAfterCup && typeof maybeSchedulePlayerPromotionPlayoff === 'function' && maybeSchedulePlayerPromotionPlayoff();
+    const effectiveEndAfterCup = canEndSeasonAfterCup && !poScheduledOnCupEnd;
     if (typeof handlePlayerMatchCompleted === 'function') {
-      handlePlayerMatchCompleted(matchData, { suppressModal: canEndSeasonAfterCup, isSeasonClosing: canEndSeasonAfterCup });
+      handlePlayerMatchCompleted(matchData, { suppressModal: effectiveEndAfterCup, isSeasonClosing: effectiveEndAfterCup });
     }
-    if (canEndSeasonAfterCup) {
+    if (effectiveEndAfterCup) {
       processSeasonEnd(false);
     }
     renderAll();
@@ -3828,11 +4129,101 @@ function simulateMatch(homeClub, awayClub) {
     rawHomeLambda *= (1 + 0.28 * remainRatio);
   }
 
-  const homeLambda = clamp(rawHomeLambda, 0.18, 4.2);
-  const awayLambda = clamp(rawAwayLambda, 0.15, 4.0);
+  const baseHomeLambda = clamp(rawHomeLambda, 0.18, 4.2);
+  const baseAwayLambda = clamp(rawAwayLambda, 0.15, 4.0);
 
-  const homeScore = samplePoisson(homeLambda);
-  const awayScore = samplePoisson(awayLambda);
+  // --- 途中交代（subPolicy）＆ベンチ層・疲労度を反映した前後半2フェーズ得点シミュレーション ---
+  const computeSubPolicySecondHalfMult = (club, scoreDiffAtHalf) => {
+    const policy = (club && club.subPolicy) ? club.subPolicy : 'balanced';
+    const players = (club && Array.isArray(club.players)) ? club.players : [];
+    const starters = players.filter(p => p && p.isStarter && !p.isRetired && (p.assignedPos || p.pos) !== 'GK');
+    const isInj = (p) => (typeof isPlayerInjured === 'function' ? isPlayerInjured(p) : Boolean((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0));
+    const benchPool = players.filter(p =>
+      p && !p.isStarter && !p.isRetired &&
+      !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty && !isInj(p) &&
+      (p.primaryPosition || p.pos) !== 'GK'
+    );
+    const getOvr = (p) => (typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : (p.ovr || 65));
+    const starterAvg = starters.length > 0
+      ? starters.reduce((s, p) => s + getOvr(p), 0) / starters.length
+      : 68;
+    const starterAvgFatigue = starters.length > 0
+      ? starters.reduce((s, p) => s + (p.fatigue || 0), 0) / starters.length
+      : 20;
+
+    // フィールドベンチ上位4名でベンチ層を評価
+    const sortedBench = [...benchPool].sort((a, b) => getOvr(b) - getOvr(a));
+    const topBench = sortedBench.slice(0, 4);
+    const benchAvg = topBench.length > 0
+      ? topBench.reduce((s, p) => s + getOvr(p), 0) / topBench.length
+      : Math.max(45, starterAvg - 12);
+    // ベンチがスタメンに近いほど後半のフレッシュ投入が効く（-15〜+5 -> -0.05〜+0.06）
+    const benchQualityFactor = clamp((benchAvg - (starterAvg - 7)) / 120, -0.05, 0.06);
+    // スタメンが疲れているほど交代による後半リカバリー効果が大きくなる
+    const fatigueRelief = clamp((starterAvgFatigue - 25) / 500, 0, 0.07);
+
+    // ロール別ベンチ品質（守備固めはDF/DM、攻勢はFW/MF）
+    const roleGroupOf = (p) => (typeof POS_ROLE_GROUP !== 'undefined' && POS_ROLE_GROUP[p.primaryPosition || p.pos]) || 'MF';
+    const defBench = sortedBench.filter(p => roleGroupOf(p) === 'DF' || (p.primaryPosition || p.pos) === 'DM');
+    const atkBench = sortedBench.filter(p => roleGroupOf(p) === 'FW' || (p.primaryPosition || p.pos) === 'AM' || (p.primaryPosition || p.pos) === 'LW' || (p.primaryPosition || p.pos) === 'RW');
+    const defQuality = defBench.length > 0 ? clamp((getOvr(defBench[0]) - (starterAvg - 7)) / 140, -0.03, 0.05) : -0.02;
+    const atkQuality = atkBench.length > 0 ? clamp((getOvr(atkBench[0]) - (starterAvg - 7)) / 140, -0.03, 0.05) : -0.02;
+
+    let attMult = 1.0 + benchQualityFactor * 0.6 + fatigueRelief * 0.4;
+    let oppAttMult = 1.0 - benchQualityFactor * 0.5 - fatigueRelief * 0.4;
+
+    if (policy === 'fatigue') {
+      // 疲労温存重視：早期交代で後半の失速を防ぐが、ベンチ層が薄いと攻撃力はやや落ちる
+      attMult = 1.0 + benchQualityFactor * 1.15 + fatigueRelief * 0.9 - 0.025;
+      oppAttMult = 1.0 - benchQualityFactor * 0.7 - fatigueRelief * 0.8 + 0.015;
+    } else if (policy === 'defensive_lead') {
+      if (scoreDiffAtHalf > 0) {
+        // リード時守備固め：相手の後半得点を強く抑える代わり、自軍の追加点も抑制
+        attMult = 0.89 + benchQualityFactor * 0.4;
+        oppAttMult = clamp(0.84 - defQuality, 0.76, 0.92);
+      } else if (scoreDiffAtHalf === 0) {
+        attMult = 0.97 + benchQualityFactor * 0.5;
+        oppAttMult = 0.96 - defQuality * 0.5;
+      }
+    } else if (policy === 'attack_chase') {
+      if (scoreDiffAtHalf < 0) {
+        // ビハインド時攻勢：攻撃陣を早期投入して得点力を引き上げるが、カウンター被弾リスクも増す
+        attMult = clamp(1.15 + atkQuality + fatigueRelief * 0.5, 1.08, 1.24);
+        oppAttMult = clamp(1.12 - benchQualityFactor * 0.3, 1.05, 1.18);
+      } else if (scoreDiffAtHalf === 0) {
+        attMult = clamp(1.09 + atkQuality * 0.8, 1.04, 1.16);
+        oppAttMult = clamp(1.07 - benchQualityFactor * 0.2, 1.02, 1.12);
+      }
+    }
+
+    return {
+      policy,
+      attMult: clamp(attMult, 0.78, 1.26),
+      oppAttMult: clamp(oppAttMult, 0.75, 1.22)
+    };
+  };
+
+  // 前半（46%ウェイト）
+  const homeLambda1 = baseHomeLambda * 0.46;
+  const awayLambda1 = baseAwayLambda * 0.46;
+  const htHomeScore = samplePoisson(homeLambda1);
+  const htAwayScore = samplePoisson(awayLambda1);
+  const htDiff = htHomeScore - htAwayScore;
+
+  // 後半（54%ウェイト × 両チームの交代方針・ベンチ層補正）
+  const homeSubAdj = computeSubPolicySecondHalfMult(homeClub, htDiff);
+  const awaySubAdj = computeSubPolicySecondHalfMult(awayClub, -htDiff);
+  const homeLambda2 = clamp(baseHomeLambda * 0.54 * homeSubAdj.attMult * awaySubAdj.oppAttMult, 0.08, 2.8);
+  const awayLambda2 = clamp(baseAwayLambda * 0.54 * awaySubAdj.attMult * homeSubAdj.oppAttMult, 0.07, 2.6);
+
+  const shHomeScore = samplePoisson(homeLambda2);
+  const shAwayScore = samplePoisson(awayLambda2);
+
+  const homeLambda = clamp(homeLambda1 + homeLambda2, 0.18, 4.4);
+  const awayLambda = clamp(awayLambda1 + awayLambda2, 0.15, 4.2);
+
+  const homeScore = htHomeScore + shHomeScore;
+  const awayScore = htAwayScore + shAwayScore;
 
   // 3. シュート数の算出（ゲーゲンプレスでUP、ウルトラディフェンスで少なめ、スコア以上のシュート数を保証）
   let baseHomeShots = Math.round(homeLambda * 5.2 + (homePossession - 50) * 0.12 + randInt(1, 4));
@@ -5017,14 +5408,20 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
   const canEndSeasonNow = isFinalWeek && (typeof hasRemainingCupMatches !== 'function' || !hasRemainingCupMatches());
 
   if (skipAnimation) {
-    if (playerMatchData && typeof handlePlayerMatchCompleted === 'function') {
-      handlePlayerMatchCompleted(playerMatchData, { suppressModal: true, isSeasonClosing: canEndSeasonNow });
-    }
+    let effectiveEndNow = canEndSeasonNow;
     if (canEndSeasonNow) {
       if (typeof advanceOtherDivisionsOnMatchday === 'function') {
         const curDayForSync = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
         advanceOtherDivisionsOnMatchday(curDayForSync ? curDayForSync.dayOfWeek : 6, true);
       }
+      if (typeof maybeSchedulePlayerPromotionPlayoff === 'function' && maybeSchedulePlayerPromotionPlayoff()) {
+        effectiveEndNow = false;
+      }
+    }
+    if (playerMatchData && typeof handlePlayerMatchCompleted === 'function') {
+      handlePlayerMatchCompleted(playerMatchData, { suppressModal: true, isSeasonClosing: effectiveEndNow });
+    }
+    if (effectiveEndNow) {
       processSeasonEnd(true);
     } else if (typeof checkPostMatchEvents === 'function') {
       checkPostMatchEvents();
@@ -5037,10 +5434,12 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
 
   if (playerMatchData) {
     openMatchEventModal(playerMatchData, playerHomeScorers, playerAwayScorers, () => {
+      const poScheduled = canEndSeasonNow && typeof maybeSchedulePlayerPromotionPlayoff === 'function' && maybeSchedulePlayerPromotionPlayoff();
+      const effectiveEndNow = canEndSeasonNow && !poScheduled;
       if (typeof handlePlayerMatchCompleted === 'function') {
-        handlePlayerMatchCompleted(playerMatchData, { suppressModal: canEndSeasonNow, isSeasonClosing: canEndSeasonNow });
+        handlePlayerMatchCompleted(playerMatchData, { suppressModal: effectiveEndNow, isSeasonClosing: effectiveEndNow });
       }
-      if (canEndSeasonNow) {
+      if (effectiveEndNow) {
         processSeasonEnd(false);
       } else {
         checkPostMatchEvents();
@@ -5048,7 +5447,8 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
       renderAll();
     }, { quickSummary });
   } else {
-    if (canEndSeasonNow) {
+    const poScheduled = canEndSeasonNow && typeof maybeSchedulePlayerPromotionPlayoff === 'function' && maybeSchedulePlayerPromotionPlayoff();
+    if (canEndSeasonNow && !poScheduled) {
       processSeasonEnd(false);
     } else {
       checkPostMatchEvents();

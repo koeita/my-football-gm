@@ -884,7 +884,7 @@ function getCalendarDayPlayerMatch(day) {
         } else if (day.cupRoundKey === 'QF') {
           roundText = '準々決勝';
         } else if (day.cupRoundKey === 'SF') {
-          roundText = '準決勝';
+          roundText = (compKey === 'promotionPlayoff' && comp.type === 'relegation_playoff') ? '入替戦' : '準決勝';
         } else if (day.cupRoundKey === 'FINAL') {
           roundText = '決勝';
         } else {
@@ -900,7 +900,7 @@ function getCalendarDayPlayerMatch(day) {
           compKey,
           comp,
           title: `${comp.name} ${roundText}${legSuffix}`,
-          compCode: comp.shortCode || (compKey === 'leagueCup' ? 'L-CUP' : (compKey === 'leagueTrophy' ? 'EFT' : 'E-CUP')),
+          compCode: comp.shortCode || (compKey === 'promotionPlayoff' ? 'PO' : (compKey === 'leagueCup' ? 'L-CUP' : (compKey === 'leagueTrophy' ? 'EFT' : 'E-CUP'))),
           match: m,
           legNumber: legNum,
           isTwoLeg,
@@ -2044,8 +2044,20 @@ function advanceCalendarDay(skipRender = false) {
   if (typeof pruneExpiredNewsItems === 'function') pruneExpiredNewsItems(7);
   if (typeof processPendingJobApplications === 'function') processPendingJobApplications(false);
 
-  // シーズンカレンダーの終了判定（リーグ戦全節完了 かつ 残りのカップ戦・欧州コンペ完了時のみ終了）
+  // シーズンカレンダーの終了判定（リーグ戦全節完了 かつ 残りのカップ戦・欧州コンペ・昇格/入替PO完了時のみ終了）
   if (!nextDay || gameState.currentDayIndex >= gameState.calendar.length || (gameState.currentWeek >= gameState.totalWeeks && !hasRemainingCupMatches())) {
+    if (!gameState.isSeasonOver && typeof maybeSchedulePlayerPromotionPlayoff === 'function' && maybeSchedulePlayerPromotionPlayoff()) {
+      // 昇格・入替プレーオフが動的スケジュールされた場合はシーズン終了を保留して日程継続
+      if (gameState.currentDayIndex >= gameState.calendar.length) {
+        gameState.currentDayIndex = Math.max(0, gameState.calendar.length - 1);
+      }
+      stopAdvancingCalendar();
+      if (!skipRender) {
+        renderAll();
+        if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') saveGameToStorage(false);
+      }
+      return true;
+    }
     stopAdvancingCalendar();
     if (!gameState.isSeasonOver) {
       processSeasonEnd(Boolean(skipRender));
@@ -2343,6 +2355,11 @@ function advanceCalendarDay(skipRender = false) {
         advanceEuroPlayoffRound(nextDay.cupLeg || null);
       }
       nextDay.played = true;
+    } else if (nextDay.cupCompType === 'promotionPlayoff') {
+      if (typeof advancePromotionPlayoffRound === 'function') {
+        advancePromotionPlayoffRound(nextDay.cupRoundKey || 'SF', nextDay.cupLeg || null, false);
+      }
+      nextDay.played = true;
     } else if (nextDay.cupCompType === 'preseasonCup') {
       nextDay.played = true;
     } else if (typeof processCupMatchDay === 'function') {
@@ -2473,15 +2490,24 @@ function advanceCalendarDay(skipRender = false) {
   }
 
   if (gameState.currentWeek >= gameState.totalWeeks && !hasRemainingCupMatches() && !gameState.isSeasonOver) {
-    // リーグ全節・全カップ戦完了時は他イベント重複時も確実にシーズン終了へ移行
-    deferGmModalsUntilDaySlide = false;
-    stopAdvancingCalendar();
-    processSeasonEnd(Boolean(skipRender));
-    if (!skipRender) {
-      renderAll();
-      if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') saveGameToStorage(false);
+    if (typeof maybeSchedulePlayerPromotionPlayoff === 'function' && maybeSchedulePlayerPromotionPlayoff()) {
+      stopAdvancingCalendar();
+      if (!skipRender) {
+        renderAll();
+        if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') saveGameToStorage(false);
+      }
+      dayAdvanceResult = true;
+    } else {
+      // リーグ全節・全カップ戦完了時は他イベント重複時も確実にシーズン終了へ移行
+      deferGmModalsUntilDaySlide = false;
+      stopAdvancingCalendar();
+      processSeasonEnd(Boolean(skipRender));
+      if (!skipRender) {
+        renderAll();
+        if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') saveGameToStorage(false);
+      }
+      dayAdvanceResult = true;
     }
-    dayAdvanceResult = true;
   } else if (isNextDayMatch || eventTriggered) {
     if (gameState.hasStartedOnce) autoSaveDirty = true;
     if (!skipRender) {
@@ -3720,6 +3746,9 @@ function advanceOneSkipDay(stateRef = null) {
   const curIdx = gameState.currentDayIndex || 0;
   const curDay = getCurrentCalendarDay();
   if (!curDay) {
+    if (typeof maybeSchedulePlayerPromotionPlayoff === 'function' && maybeSchedulePlayerPromotionPlayoff()) {
+      return;
+    }
     processSeasonEnd(true);
     return;
   }
@@ -8181,8 +8210,8 @@ function processSeasonEnd(isSkipped = false) {
       season: finishedSeasonNum || gameState.season || 1,
       divCode: seasonDivLabel,
       rank: playerRank,
-      promoted: Boolean(promoRelResult && promoRelResult.playerPromoted),
-      relegated: Boolean(promoRelResult && promoRelResult.playerRelegated),
+      promoted: Boolean(promoRelResult && (promoRelResult.isPlayerPromoted || promoRelResult.playerPromoted)),
+      relegated: Boolean(promoRelResult && (promoRelResult.isPlayerRelegated || promoRelResult.playerRelegated)),
       pledgeEval: seasonPledgeEval
     }, proceedSeasonEndGuide);
     return;
@@ -8320,15 +8349,21 @@ function updateClubReputationsAndTargetsAtSeasonEnd(standingsByDiv, promoRelResu
             club.targetLabel = `${d1StayTarget}位以内（残留）`;
           }
         } else if (divKey === 'd2') {
-          if (rank <= 6 || club.reputation >= 3600) {
-            club.targetRank = 6;
-            club.targetLabel = '6位以内（昇格PO圏）';
-          } else if (rank <= 14) {
-            club.targetRank = 12;
-            club.targetLabel = '12位以内（中位定着）';
+          const d2MetaTarget = typeof getDivisionMeta === 'function' ? getDivisionMeta('d2') : null;
+          const isRelPoD2Target = Boolean(d2MetaTarget && d2MetaTarget.relegationPlayoff);
+          const d2PoEnd = (d2MetaTarget && d2MetaTarget.playoffEndRank) ? d2MetaTarget.playoffEndRank : (isRelPoD2Target ? 3 : 6);
+          const d2ClubCnt = (d2MetaTarget && (d2MetaTarget.clubCount || d2MetaTarget.clubsCount)) ? (d2MetaTarget.clubCount || d2MetaTarget.clubsCount) : 24;
+          const d2StayRank = d2ClubCnt <= 18 ? 15 : (d2ClubCnt <= 20 ? 17 : 21);
+          const d2MidRank = d2ClubCnt <= 18 ? 10 : 12;
+          if (rank <= d2PoEnd || club.reputation >= 3600) {
+            club.targetRank = d2PoEnd;
+            club.targetLabel = isRelPoD2Target ? '3位以内（入れ替え戦圏）' : `${d2PoEnd}位以内（昇格PO圏）`;
+          } else if (rank <= d2MidRank + 2) {
+            club.targetRank = d2MidRank;
+            club.targetLabel = `${d2MidRank}位以内（中位定着）`;
           } else {
-            club.targetRank = 21;
-            club.targetLabel = '21位以内（D2残留）';
+            club.targetRank = d2StayRank;
+            club.targetLabel = `${d2StayRank}位以内（D2残留）`;
           }
         } else if (divKey === 'd3') {
           if (rank <= 6 || club.reputation >= 2100) {
@@ -54769,7 +54804,7 @@ function flushQueuedPressConference() {
 
 function maybeTriggerPressConference(triggerType, payload = {}, options = {}) {
   if (typeof appSettings !== 'undefined' && appSettings.pressConferenceEnabled === false) return false;
-  if (typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason) return false;
+  if (!options.forceOpen && typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason) return false;
   if (gameState.isGameOver) return false;
 
   const scenario = buildPressConferenceScenario(triggerType, payload);
@@ -59123,7 +59158,6 @@ function openSeasonSummaryHubModal(ctx = {}, options = {}) {
     && gameState.seasonEndPressDoneSeason !== targetSeason
     && typeof maybeTriggerPressConference === 'function'
   ) {
-    gameState.seasonEndPressDoneSeason = targetSeason;
     const triggered = maybeTriggerPressConference(
       'season_end_review',
       {
@@ -59133,12 +59167,14 @@ function openSeasonSummaryHubModal(ctx = {}, options = {}) {
       },
       {
         ignoreBlocking: true,
+        forceOpen: true,
         onClose: () => {
           openSeasonSummaryHubModal(ctx, { skipPress: true });
         }
       }
     );
     if (triggered) {
+      gameState.seasonEndPressDoneSeason = targetSeason;
       if (typeof saveGameToStorage === 'function') saveGameToStorage(false);
       return true;
     }
