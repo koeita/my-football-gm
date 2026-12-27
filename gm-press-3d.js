@@ -1423,6 +1423,10 @@
     if (!window.THREE || !scene || reducedMotion) return;
     const THREE = window.THREE;
     const n = Math.max(1, Math.min(18, count));
+    if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.playCameraShutter === 'function') {
+      const burst = Math.max(1, Math.min(4, Math.round(n / 2)));
+      SoundEngine.playCameraShutter(burst);
+    }
     for (let i = 0; i < n; i++) {
       const delay = i === 0 ? 15 : Math.round(Math.random() * spreadMs);
       const tid = setTimeout(() => {
@@ -1581,6 +1585,9 @@
     if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.setBgmSuppressed === 'function') {
       SoundEngine.setBgmSuppressed('press3d', Boolean(suppressed));
     }
+    if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.setPressAmbience === 'function') {
+      SoundEngine.setPressAmbience(Boolean(suppressed));
+    }
   }
 
   async function mount(containerEl, options = {}) {
@@ -1640,6 +1647,12 @@
       lookTarget = { x: 0, y: 1.12, z: -4.2 };
 
       const initFlashCount = options.mood === 'celebration' ? 11 : (options.mood === 'crisis' ? 4 : 5);
+      if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.setPressAmbience === 'function') {
+        SoundEngine.setPressAmbience(true, options.mood || 'normal');
+      }
+      if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.playPressReaction === 'function') {
+        SoundEngine.playPressReaction(options.mood || 'normal');
+      }
       focusQuestion(options.questionIndex || 0, { flash: true, flashCount: initFlashCount });
 
       if (typeof ResizeObserver !== 'undefined') {
