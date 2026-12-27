@@ -49005,3 +49005,34 @@ body:not(.main-menu-active) .tab-view {
   white-space: nowrap;
   text-align: right;
 }
+
+@media (max-width: 768px) {
+  #season-summary-hub-modal.modal-overlay,
+  #bulk-renewal-modal.modal-overlay,
+  #skip-to-date-modal.modal-overlay {
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0;
+  }
+
+  #season-summary-hub-modal .season-hub-card,
+  #bulk-renewal-modal .bulk-renewal-card {
+    width: 100%;
+    max-width: 100%;
+    height: 78dvh;
+    min-height: 78dvh;
+    max-height: calc(100dvh - var(--safe-top, 0px) - 16px);
+    border-radius: 20px 20px 0 0;
+    margin: 0;
+  }
+
+  #skip-to-date-modal .skip-date-modal-card {
+    width: 100%;
+    max-width: 100%;
+    height: 84dvh;
+    min-height: 84dvh;
+    max-height: calc(100dvh - var(--safe-top, 0px) - 16px);
+    border-radius: 20px 20px 0 0;
+    margin: 0;
+  }
+}

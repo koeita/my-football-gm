@@ -57859,6 +57859,7 @@ function openBulkStaffRenewalModal() {
         `).join('')}
       </div>
     `;
+    if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(bodyEl);
     footerEl.innerHTML = `
       <button type="button" class="btn btn-primary" id="btn-bulk-staff-done-close">確認完了</button>
     `;
@@ -57913,6 +57914,7 @@ function openBulkStaffRenewalModal() {
         `).join('')}
       </div>
     `;
+    if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(bodyEl);
     footerEl.innerHTML = `
       <button type="button" class="btn btn-secondary" id="btn-bulk-staff-toggle-all">${selected.length === items.length ? '全解除' : '全選択'}</button>
       <button type="button" class="btn btn-primary" id="btn-bulk-staff-execute" ${selected.length === 0 ? 'disabled' : ''}>一括延長 (${selected.length}名)</button>
@@ -58025,6 +58027,7 @@ function openBulkPlayerRenewalModal() {
       demandSalary: demandWage * 52,
       demandYears,
       deltaWage: demandWage - curWage,
+      avatarHtml: typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(p, club, 'avatar-md', 40) : '',
       checked: true
     };
   });
@@ -58061,12 +58064,13 @@ function openBulkPlayerRenewalModal() {
           <label class="bulk-renewal-row ${it.checked ? '' : 'is-unchecked'}" data-bulk-idx="${i}">
             <div class="bulk-renewal-left">
               <input type="checkbox" class="bulk-renewal-check" data-bulk-idx="${i}" ${it.checked ? 'checked' : ''}>
+              ${it.avatarHtml ? `<div class="bulk-renewal-avatar">${it.avatarHtml}</div>` : ''}
               <div class="bulk-renewal-info">
                 <div class="bulk-renewal-name-line">
                   <span class="pos-inline pos-${escapeCommHtml(it.player.pos)}">${escapeCommHtml(it.player.pos)}</span>
                   <span class="bulk-renewal-name">${escapeCommHtml(it.player.name)}</span>
                 </div>
-                <div class="bulk-renewal-meta mono">${it.player.age}歳 · OVR ${it.ovr} · 希望 ${it.demandYears}年契約</div>
+                <div class="bulk-renewal-meta mono">${it.player.age}歳 · OVR ${it.ovr} · 希望 ${it.demandYears}年</div>
               </div>
             </div>
             <div class="bulk-renewal-right mono">
@@ -58077,6 +58081,7 @@ function openBulkPlayerRenewalModal() {
         `).join('')}
       </div>
     `;
+    if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(bodyEl);
 
     footerEl.innerHTML = `
       <button type="button" class="btn btn-secondary" id="btn-bulk-player-toggle-all">${selected.length === items.length ? '全解除' : '全選択'}</button>
@@ -58149,6 +58154,7 @@ function openBulkPlayerRenewalModal() {
             ${picked.map(it => `
               <div class="bulk-renewal-row" style="cursor:default;">
                 <div class="bulk-renewal-left">
+                  ${it.avatarHtml ? `<div class="bulk-renewal-avatar">${it.avatarHtml}</div>` : ''}
                   <div class="bulk-renewal-info">
                     <div class="bulk-renewal-name-line">
                       <span class="pos-inline pos-${escapeCommHtml(it.player.pos)}">${escapeCommHtml(it.player.pos)}</span>
@@ -58165,6 +58171,7 @@ function openBulkPlayerRenewalModal() {
             `).join('')}
           </div>
         `;
+        if (typeof renderAvatarCanvases === 'function') renderAvatarCanvases(bodyEl);
         footerEl.innerHTML = `
           <button type="button" class="btn btn-primary" id="btn-bulk-player-done-close">確認完了</button>
         `;
