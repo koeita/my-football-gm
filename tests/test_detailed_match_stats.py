@@ -767,7 +767,7 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
         self.assertIn('main.js?v=20261227_1240', idx_src)
         self.assertIn('competitions.js?v=20261227_1240', idx_src)
         self.assertIn('storage.js?v=20261227_1230', idx_src)
-        self.assertIn('match-engine.js?v=20261227_1240', idx_src)
+        self.assertIn('match-engine.js?v=20261227_1820', idx_src)
         css_src = self._read('style.css')
         # .club-detail-body が flex column の圧縮を起こさないこと（ホーム/アウェイ表の高さ0潰れ防止）
         self.assertIn('.club-detail-body {\n  display: block;', css_src.replace('\r\n', '\n'))
@@ -1103,6 +1103,187 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
         self.assertIn('flex-shrink: 0;\n  gap: 6px;\n  overflow-x: auto;', css_src.replace('\r\n', '\n'))
         self.assertIn('シュート / 枠内', main_src)
         self.assertNotIn('シュート (枠内)</span>', main_src)
+
+    def test_team_and_player_shot_consistency_all_paths(self):
+        """非リーグ戦dStats一本化・SimPitch正規化・得点者ID欠落エッジケース・旧セーブ再表示整合を検証"""
+        me_src = self._read('match-engine.js')
+        # 1. 非リーグ戦4経路で buildQuickMatchShotStats の二重生成と固定xG上書きが廃止されていること
+        self.assertNotIn('const shotStats = buildQuickMatchShotStats(', me_src)
+        self.assertNotIn('const euroShotStats = buildQuickMatchShotStats(', me_src)
+        self.assertNotIn('const poShotStats = buildQuickMatchShotStats(', me_src)
+        self.assertNotIn('const koShotStats = buildQuickMatchShotStats(', me_src)
+        self.assertNotIn('homeXg: Number((homeScore * 0.75 + 0.35).toFixed(2))', me_src)
+        self.assertIn('const preDetailStats = cupRatings.dStats ||', me_src)
+        self.assertIn('const euroDetailStats = cupRatings.dStats ||', me_src)
+        self.assertIn('const poDetailStats = poRatings.dStats ||', me_src)
+        self.assertIn('const koDetailStats = cupFinalRatings.dStats ||', me_src)
+        self.assertIn('if (match.week == null) match.week = weekIndex + 1;', me_src)
+
+        # 2. 実行検証（simResultなし / 生SimPitch _simResult / 得点者ID欠落 / 旧セーブ再表示）
+        script = r"""
+        const fs = require('fs');
+        const vm = require('vm');
+        const ctx = vm.createContext({
+          console, Math, Number, String, Array, Object, Map, Set, Date, JSON,
+          window: {},
+          clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
+          randInt: (lo, hi) => lo,
+          normalizeTacticKey: (t) => t || 'possession',
+          getClubShortCode: (c) => (c && c.shortCode) || 'CLB',
+          getClubEmblemSvg: () => '<svg></svg>',
+          getPlayerAvatarHtml: () => '<span></span>',
+          getPlayerClub: () => null,
+          formatMoney: (v) => `£${v}K`,
+          getRatingTierInfo: () => ({ textClass: 'rat-text-high' }),
+          ensureClubStartersForMatch: (c) => (c && c.players) ? c.players.slice(0, 11) : [],
+          executeAutoSubstitutions: () => ({ subsIn: [], subEvents: [] }),
+          generateMatchScorers: (club, score) => {
+            const out = [];
+            for (let i = 0; i < score; i++) {
+              const p = club.players[10 - (i % 4)];
+              out.push({ minute: 15 + i * 18, goalType: 'openPlay', scorer: p, goalXg: 0.25 });
+            }
+            return out;
+          },
+          calculateAndRecordMatchRatings: (hc, ac, hs, as, hSubs, aSubs) => ({
+            momPlayer: hc.players[10],
+            momClub: hc,
+            momRating: '7.8',
+            ratingsById: {}
+          }),
+          recordCompetitionPlayerMatchStats: () => {},
+          ensurePlayerExtStats: (p) => { if (!p.seasonExtStats) p.seasonExtStats = {}; return p.seasonExtStats; },
+          _applyPlayerMatchStatToBucket: () => {},
+          POS_ORDER: { GK: 0, CB: 1, CM: 5, CF: 10 },
+          POS_ROLE_GROUP: { GK: 'GK', CB: 'DF', LB: 'DF', RB: 'DF', CM: 'MF', DM: 'MF', AM: 'MF', CF: 'FW', ST: 'FW', LW: 'FW', RW: 'FW' },
+          getPlayerOverallRating: (p) => (p && p.ovr) || 74,
+          getPositionFitInfo: () => ({ type: 'main', factor: 1.0 }),
+          getEffectivePlayerRatingForSlot: (p) => (p && p.ovr) || 74,
+          getPlayerAttackEval: (p) => (p && p.ovr) || 74,
+          getPlayerDefenseEval: (p) => (p && p.ovr) || 74,
+          CLUB_DETAIL_FORMATION_COORDS: {},
+          gameState: { clubs: [], matchHistory: [] },
+        });
+        ctx.window = ctx;
+        vm.runInContext(fs.readFileSync('./match-engine.js', 'utf8'), ctx);
+
+        const mkPlayers = (prefix) => Array.from({ length: 14 }, (_, i) => ({
+          id: `${prefix}_${i}`,
+          name: `${prefix.toUpperCase()} Player ${i + 1}`,
+          pos: i === 0 ? 'GK' : (i <= 4 ? 'CB' : (i <= 7 ? 'CM' : 'CF')),
+          primaryPosition: i === 0 ? 'GK' : (i <= 4 ? 'CB' : (i <= 7 ? 'CM' : 'CF')),
+          assignedPos: i === 0 ? 'GK' : (i <= 4 ? 'CB' : (i <= 7 ? 'CM' : 'CF')),
+          slotIndex: i,
+          squadNumber: i + 1,
+          isStarter: i < 11,
+          isBench: i >= 11,
+          ovr: 74,
+          lastMatchRating: 7.0
+        }));
+        const sumSide = (club, pmMap, key) => club.players.reduce((s, p) => s + ((pmMap[p.id] && pmMap[p.id][key]) || 0), 0);
+
+        // A. カップ戦 simResult なし
+        const h1 = { id: 'c_h1', name: 'ロンドン・FC', shortCode: 'LON', isPlayer: true, tactic: 'possession', players: mkPlayers('h1') };
+        const a1 = { id: 'c_a1', name: 'マンチェ・C', shortCode: 'MNC', isPlayer: false, tactic: 'counter', players: mkPlayers('a1') };
+        const resPlain = ctx.simulateAndRecordQuickMatchPlayerStats('nationalCup', h1, a1, 2, 1, { recordOfficial: true, week: 'R16' });
+
+        // B. カップ戦 生 SimPitchEngine _simResult（高シュート数）
+        const h2 = { id: 'c_h2', name: 'リバプ・R', shortCode: 'LIV', isPlayer: true, tactic: 'gegenpress', players: mkPlayers('h2') };
+        const a2 = { id: 'c_a2', name: 'チェルシ・B', shortCode: 'CHE', isPlayer: false, tactic: 'parkthebus', players: mkPlayers('a2') };
+        const rawSim = { homeShots: 48, awayShots: 37, homeOnTarget: 29, awayOnTarget: 19, homePossession: 63, homeCorners: 18, awayCorners: 12 };
+        const resSim = ctx.simulateAndRecordQuickMatchPlayerStats('championsCup', h2, a2, 3, 1, { recordOfficial: true, week: 4, simResult: rawSim });
+
+        // C. 得点者ID欠落エッジケース
+        const h3 = { id: 'c_h3', name: 'ブライ・S', shortCode: 'BRI', players: mkPlayers('h3') };
+        const a3 = { id: 'c_a3', name: 'アスト・V', shortCode: 'AVL', players: mkPlayers('a3') };
+        const d3 = {
+          homeShots: 11, awayShots: 7, homeOnTarget: 5, awayOnTarget: 3,
+          homeXg: 1.5, awayXg: 0.7, homePasses: 420, awayPasses: 310,
+          homePassAccuracy: 82, awayPassAccuracy: 76, homeCrosses: 8, awayCrosses: 5,
+          homeThroughPasses: 2, awayThroughPasses: 1, homeSaves: 2, awaySaves: 3,
+          homeTackles: 12, awayTackles: 15, homeInterceptions: 8, awayInterceptions: 9,
+          homeClearances: 10, awayClearances: 14, homeBlocks: 2, awayBlocks: 3,
+          homeFouls: 9, awayFouls: 11
+        };
+        const pmMissing = ctx.buildPlayerMatchStatsForMatch({
+          homeClub: h3, awayClub: a3,
+          homeStarters: h3.players.slice(0, 11), awayStarters: a3.players.slice(0, 11),
+          homeScore: 2, awayScore: 1,
+          homeScorers: [
+            { minute: 20, goalType: 'openPlay', scorer: h3.players[10], goalXg: 0.3 },
+            { minute: 65, goalType: 'openPlay', scorer: { id: 'ghost_id', name: 'Ghost' }, goalXg: 0.3 }
+          ],
+          awayScorers: [{ minute: 40, goalType: 'openPlay', scorer: a3.players[10], goalXg: 0.25 }],
+          dStats: d3, compKey: 'd1', week: 2
+        });
+
+        // D. 旧セーブ再表示（playerMatchStats なし）
+        const h4 = { id: 'c_h4', name: 'ニューカ・W', shortCode: 'NEW', isPlayer: true, formation: '4-3-3', players: mkPlayers('h4') };
+        const a4 = { id: 'c_a4', name: 'リーズ・U', shortCode: 'LEE', isPlayer: false, formation: '4-3-3', players: mkPlayers('a4') };
+        const oldMd = {
+          week: 7, compKey: 'd1', homeScore: 1, awayScore: 0,
+          homeShots: 13, awayShots: 6, homeOnTarget: 4, awayOnTarget: 2,
+          homePossession: 58, awayPossession: 42, homeXg: 1.42, awayXg: 0.55,
+          homeScorers: [{ minute: 55, goalType: 'openPlay', scorer: h4.players[10], goalXg: 0.35 }],
+          awayScorers: []
+        };
+        let capturedOldDStats = null;
+        let capturedOldPm = null;
+        const origBuildPm = ctx.buildPlayerMatchStatsForMatch;
+        ctx.buildPlayerMatchStatsForMatch = (args) => {
+          capturedOldDStats = args && args.dStats ? args.dStats : null;
+          capturedOldPm = origBuildPm(args);
+          return capturedOldPm;
+        };
+        const ratingsHtml = ctx.buildSummaryPlayerRatingsHtml(h4, a4, oldMd);
+        ctx.buildPlayerMatchStatsForMatch = origBuildPm;
+
+        console.log(JSON.stringify({
+          plain: {
+            dStats: resPlain.dStats,
+            hSh: sumSide(h1, resPlain.playerMatchStats, 'sh'),
+            aSh: sumSide(a1, resPlain.playerMatchStats, 'sh'),
+            hSot: sumSide(h1, resPlain.playerMatchStats, 'sot'),
+            aSot: sumSide(a1, resPlain.playerMatchStats, 'sot'),
+          },
+          sim: {
+            dStats: resSim.dStats,
+            hSh: sumSide(h2, resSim.playerMatchStats, 'sh'),
+            aSh: sumSide(a2, resSim.playerMatchStats, 'sh'),
+            hSot: sumSide(h2, resSim.playerMatchStats, 'sot'),
+            aSot: sumSide(a2, resSim.playerMatchStats, 'sot'),
+          },
+          missing: {
+            dStats: d3,
+            hSh: sumSide(h3, pmMissing, 'sh'),
+            aSh: sumSide(a3, pmMissing, 'sh'),
+            hSot: sumSide(h3, pmMissing, 'sot'),
+            aSot: sumSide(a3, pmMissing, 'sot'),
+          },
+          oldSave: {
+            dStats: capturedOldDStats,
+            hSh: capturedOldPm ? sumSide(h4, capturedOldPm, 'sh') : -1,
+            aSh: capturedOldPm ? sumSide(a4, capturedOldPm, 'sh') : -1,
+            hSot: capturedOldPm ? sumSide(h4, capturedOldPm, 'sot') : -1,
+            aSot: capturedOldPm ? sumSide(a4, capturedOldPm, 'sot') : -1,
+          },
+          htmlHasStrip: ratingsHtml.length > 0 && Boolean(ratingsHtml.includes('summary-board-node')),
+        }));
+        """
+        out = self._run_node(script)
+        for label in ('plain', 'sim', 'missing'):
+            row = out[label]
+            self.assertEqual(row['hSh'], row['dStats']['homeShots'], f"{label} home shots mismatch")
+            self.assertEqual(row['aSh'], row['dStats']['awayShots'], f"{label} away shots mismatch")
+            self.assertEqual(row['hSot'], row['dStats']['homeOnTarget'], f"{label} home sot mismatch")
+            self.assertEqual(row['aSot'], row['dStats']['awayOnTarget'], f"{label} away sot mismatch")
+        self.assertLessEqual(out['sim']['dStats']['homeShots'], 26)
+        self.assertLessEqual(out['sim']['dStats']['awayShots'], 26)
+        self.assertEqual(out['oldSave']['hSh'], 13)
+        self.assertEqual(out['oldSave']['aSh'], 6)
+        self.assertEqual(out['oldSave']['hSot'], 4)
+        self.assertEqual(out['oldSave']['aSot'], 2)
+        self.assertTrue(out['htmlHasStrip'])
 
 
 if __name__ == '__main__':
