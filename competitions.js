@@ -5969,13 +5969,18 @@ function renderEuroSymmetricalBracketHtml(compKey) {
   let svgTexts = '';
   let hasPlayerInTree = false;
 
-  const escName = (str) => String(str || '').replace(/"/g, '&quot;');
+  const escName = (str) => String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const buildClubLinkAttrs = (club) => {
+    if (!club || (!club.id && !club.name)) return '';
+    return ` data-open-club-id="${escName(club.id || '')}" data-open-club-name="${escName(club.name || '')}"`;
+  };
 
   const renderNode = (x, yCenter, w, club, placeholder, opts = {}) => {
     const isPlayer = club ? isEuroTreePlayerClub(club, playerClub) : false;
     if (isPlayer) hasPlayerInTree = true;
     const cls = [
       'euro-tree-node',
+      club ? 'club-link-trigger' : '',
       isPlayer ? 'is-player-team' : '',
       opts.isWinner ? 'is-winner' : '',
       opts.isLoser ? 'is-loser' : '',
@@ -5985,7 +5990,8 @@ function renderEuroSymmetricalBracketHtml(compKey) {
     const labelText = club ? club.name : (placeholder || '未定');
     const topPx = Math.round(yCenter - halfH);
     const playerAttr = isPlayer ? ` data-tree-player="1" data-round-order="${opts.roundOrder || 1}"` : '';
-    return `<div class="${cls}" style="left:${x}px;top:${topPx}px;width:${w}px;" title="${escName(labelText)}"${playerAttr}>${emblem}<span class="euro-tree-node-name">${labelText}</span></div>`;
+    const clubAttr = buildClubLinkAttrs(club);
+    return `<div class="${cls}" style="left:${x}px;top:${topPx}px;width:${w}px;" title="${escName(labelText)}"${playerAttr}${clubAttr}>${emblem}<span class="euro-tree-node-name">${labelText}</span></div>`;
   };
 
   const addBranchConnector = (xFrom, xTo, xMid, yTop, yBot, yOut, slot, isRightSide) => {
@@ -6134,6 +6140,7 @@ function renderEuroSymmetricalBracketHtml(compKey) {
   const fAwayEmblem = fAway && typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(fAway, 18) : '';
   const fHomeRowCls = [
     'euro-tree-final-row',
+    fHome ? 'club-link-trigger' : '',
     fHomeIsPlayer ? 'is-player-team' : '',
     finalSlot.winnerSide === 'home' ? 'is-winner' : '',
     finalSlot.winnerSide === 'away' ? 'is-loser' : '',
@@ -6141,6 +6148,7 @@ function renderEuroSymmetricalBracketHtml(compKey) {
   ].filter(Boolean).join(' ');
   const fAwayRowCls = [
     'euro-tree-final-row',
+    fAway ? 'club-link-trigger' : '',
     fAwayIsPlayer ? 'is-player-team' : '',
     finalSlot.winnerSide === 'away' ? 'is-winner' : '',
     finalSlot.winnerSide === 'home' ? 'is-loser' : '',
@@ -6151,11 +6159,11 @@ function renderEuroSymmetricalBracketHtml(compKey) {
   const finalCardHtml = `
     <div class="euro-tree-final-card ${fHasPlayer ? 'is-player-match' : ''}"${fHasPlayer ? ' data-tree-player="1" data-round-order="4"' : ''}>
       <div class="euro-tree-final-head mono">FINAL</div>
-      <div class="${fHomeRowCls}" title="${escName(fHome ? fHome.name : '左山勝者')}">
+      <div class="${fHomeRowCls}" title="${escName(fHome ? fHome.name : '左山勝者')}"${buildClubLinkAttrs(fHome)}>
         <span class="euro-tree-final-team">${fHomeEmblem}<span class="euro-tree-node-name">${fHome ? fHome.name : '左山勝者'}</span></span>
         <span class="euro-tree-final-score mono">${finalSlot.played ? finalSlot.homeScore : '-'}</span>
       </div>
-      <div class="${fAwayRowCls}" title="${escName(fAway ? fAway.name : '右山勝者')}">
+      <div class="${fAwayRowCls}" title="${escName(fAway ? fAway.name : '右山勝者')}"${buildClubLinkAttrs(fAway)}>
         <span class="euro-tree-final-team">${fAwayEmblem}<span class="euro-tree-node-name">${fAway ? fAway.name : '右山勝者'}</span></span>
         <span class="euro-tree-final-score mono">${finalSlot.played ? finalSlot.awayScore : '-'}</span>
       </div>
@@ -6170,7 +6178,7 @@ function renderEuroSymmetricalBracketHtml(compKey) {
     ? `
       <div class="euro-tree-champion ${isChampionPlayer ? 'is-player-champion' : ''}">
         <div class="euro-tree-champion-top">${trophySvg}<span class="euro-tree-champion-tag mono">優勝</span></div>
-        <div class="euro-tree-champion-club">
+        <div class="euro-tree-champion-club club-link-trigger"${buildClubLinkAttrs(championClub)}>
           ${champEmblem}
           <span class="euro-tree-champion-name" title="${escName(championClub.name)}">${championClub.name}</span>
         </div>
@@ -6276,16 +6284,25 @@ function renderCupBracketHtml(compKey, overrideComp = null) {
   });
   html += `</div>`;
 
+  const escAttr = (str) => String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const buildCupClubAttrs = (club, fallbackId = '') => {
+    const cid = (club && club.id) || fallbackId || '';
+    const cname = (club && club.name) || '';
+    if (!cid && !cname) return '';
+    return ` data-open-club-id="${escAttr(cid)}" data-open-club-name="${escAttr(cname)}"`;
+  };
+
   if (comp.winner && activeRoundKey === 'FINAL') {
     const winnerClub = comp.winner;
     const isWinnerPlayer = Boolean(
       (playerClub && winnerClub.id === playerClub.id) || winnerClub.isPlayer
     );
     const winnerEmblem = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(winnerClub, 24) : '';
+    const winnerAttrs = buildCupClubAttrs(winnerClub);
     html += `
       <div class="cup-champion-bar ${isWinnerPlayer ? 'is-player-champion' : ''}">
         <span class="cup-champion-label mono">優勝</span>
-        <div class="cup-champion-club">
+        <div class="cup-champion-club ${winnerAttrs ? 'club-link-trigger' : ''}"${winnerAttrs}>
           ${winnerEmblem}
           <span class="cup-champion-name">${winnerClub.name || ''}</span>
         </div>
@@ -6336,16 +6353,19 @@ function renderCupBracketHtml(compKey, overrideComp = null) {
       ) || Boolean(m.awayClub && m.awayClub.isPlayer);
       const isMyMatch = isHomePlayer || isAwayPlayer;
 
+      const homeClubAttrs = buildCupClubAttrs(m.homeClub, m.homeId);
+      const awayClubAttrs = buildCupClubAttrs(m.awayClub, m.awayId);
+
       html += `
         <div class="bracket-match-card ${m.played ? 'played' : 'upcoming'} ${isMyMatch ? 'is-player-match' : ''}">
-          <div class="bracket-team-row ${homeWinner} ${homeLoser} ${isHomePlayer ? 'is-player-team' : ''}">
+          <div class="bracket-team-row ${homeWinner} ${homeLoser} ${isHomePlayer ? 'is-player-team' : ''} ${homeClubAttrs ? 'club-link-trigger' : ''}"${homeClubAttrs}>
             <div class="bracket-team-info">
               ${homeEmblem}
               <span class="bracket-team-name">${m.homeClub ? m.homeClub.name : 'TBD'}</span>
             </div>
             <span class="bracket-team-score mono">${homeScoreText}</span>
           </div>
-          <div class="bracket-team-row ${awayWinner} ${awayLoser} ${isAwayPlayer ? 'is-player-team' : ''}">
+          <div class="bracket-team-row ${awayWinner} ${awayLoser} ${isAwayPlayer ? 'is-player-team' : ''} ${awayClubAttrs ? 'club-link-trigger' : ''}"${awayClubAttrs}>
             <div class="bracket-team-info">
               ${awayEmblem}
               <span class="bracket-team-name">${m.awayClub ? m.awayClub.name : 'TBD'}</span>

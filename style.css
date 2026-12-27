@@ -14017,6 +14017,12 @@ button.hidden,
   transition: all 0.2s ease;
 }
 
+.btn-hire-manager:disabled,
+.btn-sign-coach:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .btn-hire-manager:hover {
   background: #27ae60;
   border-color: #27ae60;
@@ -14254,14 +14260,14 @@ button.hidden,
   margin-top: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   touch-action: pan-y !important;
   -webkit-overflow-scrolling: touch !important;
 }
 
 /* コーチ招聘モーダル */
 .coach-modal-card {
-  max-width: 560px;
+  max-width: 600px;
   width: 90%;
   max-height: 88vh;
   max-height: 88dvh;
@@ -37972,6 +37978,18 @@ body::-webkit-scrollbar,
 .club-link-trigger:hover {
   color: var(--accent-green);
   text-decoration: none;
+}
+
+.bracket-team-row.club-link-trigger:hover .bracket-team-name,
+.cup-champion-club.club-link-trigger:hover .cup-champion-name,
+.euro-tree-node.club-link-trigger:hover .euro-tree-node-name,
+.euro-tree-final-row.club-link-trigger:hover .euro-tree-node-name,
+.euro-tree-champion-club.club-link-trigger:hover .euro-tree-champion-name {
+  color: var(--accent-green);
+}
+
+.euro-tree-node.club-link-trigger:hover {
+  border-color: rgba(46, 204, 113, 0.45);
 }
 
 .club-detail-modal-card {
