@@ -1005,6 +1005,8 @@ function saveGameToStorage(force = false, targetSlot = null) {
         gmCareer: (gameState.gmCareer && typeof gameState.gmCareer === 'object') ? gameState.gmCareer : null,
         worldWinnersHistory: Array.isArray(gameState.worldWinnersHistory) ? gameState.worldWinnersHistory : [],
         seasonChronicleSummary: Array.isArray(gameState.seasonChronicleSummary) ? gameState.seasonChronicleSummary : [],
+        pendingJobApplications: Array.isArray(gameState.pendingJobApplications) ? gameState.pendingJobApplications : [],
+        seasonEndPressDoneSeason: typeof gameState.seasonEndPressDoneSeason === 'number' ? gameState.seasonEndPressDoneSeason : null,
         pressConferenceState: (gameState.pressConferenceState && typeof gameState.pressConferenceState === 'object') ? gameState.pressConferenceState : { lastDayIdx: -99, triggeredKeys: {}, streakWin: 0, streakLoss: 0 },
         rivalryRecord: (gameState.rivalryRecord && typeof gameState.rivalryRecord === 'object') ? gameState.rivalryRecord : {},
         pendingGmJobOffers: Array.isArray(gameState.pendingGmJobOffers) ? gameState.pendingGmJobOffers : []
@@ -1779,6 +1781,8 @@ function resetGameStateForLoad() {
     gmCareer: null,
     worldWinnersHistory: [],
     seasonChronicleSummary: [],
+    pendingJobApplications: [],
+    seasonEndPressDoneSeason: null,
     recordsSubtab: 'hall',
     hallOfFameSortKey: 'goals',
     selectedAwardSeason: null,
@@ -2283,6 +2287,8 @@ function loadGameFromStorage(targetSlot = null) {
     if (!gameState.clubHallOfFameByClubId || typeof gameState.clubHallOfFameByClubId !== 'object') gameState.clubHallOfFameByClubId = {};
     if (!Array.isArray(gameState.worldWinnersHistory)) gameState.worldWinnersHistory = [];
     if (!Array.isArray(gameState.seasonChronicleSummary)) gameState.seasonChronicleSummary = [];
+    if (!Array.isArray(gameState.pendingJobApplications)) gameState.pendingJobApplications = [];
+    if (typeof gameState.seasonEndPressDoneSeason !== 'number') gameState.seasonEndPressDoneSeason = null;
     if (typeof ensureGmCareer === 'function') ensureGmCareer();
     if (!gameState.pressConferenceState || typeof gameState.pressConferenceState !== 'object') {
       gameState.pressConferenceState = { lastDayIdx: -99, triggeredKeys: {}, streakWin: 0, streakLoss: 0 };

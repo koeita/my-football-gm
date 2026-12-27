@@ -310,6 +310,8 @@ const gameState = {
   gmCareer: null,
   worldWinnersHistory: [],
   seasonChronicleSummary: [],
+  pendingJobApplications: [],
+  seasonEndPressDoneSeason: null,
   recordsSubtab: 'hall',
   hallOfFameSortKey: 'goals',
   selectedAwardSeason: null
@@ -2020,6 +2022,7 @@ function advanceCalendarDay(skipRender = false) {
   gameState.currentDayIndex++;
   const nextDay = getCurrentCalendarDay();
   if (typeof pruneExpiredNewsItems === 'function') pruneExpiredNewsItems(7);
+  if (typeof processPendingJobApplications === 'function') processPendingJobApplications(false);
 
   // シーズンカレンダーの終了判定（リーグ戦全節完了 かつ 残りのカップ戦・欧州コンペ完了時のみ終了）
   if (!nextDay || gameState.currentDayIndex >= gameState.calendar.length || (gameState.currentWeek >= gameState.totalWeeks && !hasRemainingCupMatches())) {
@@ -8088,6 +8091,9 @@ function processSeasonEnd(isSkipped = false) {
 
   if (!gameState.isGameOver && typeof evaluateOffseasonGmJobOffers === 'function') {
     evaluateOffseasonGmJobOffers(playerClub, playerRank, wasDiv, finishedSeasonNum);
+  }
+  if (!gameState.isGameOver && typeof processPendingJobApplications === 'function') {
+    processPendingJobApplications(true);
   }
 
   if (!isSkipped && !gameState.isGameOver && typeof enqueueSeasonReviewDigest === 'function') {
@@ -30390,6 +30396,8 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
   gameState.gmCareer = null;
   gameState.worldWinnersHistory = [];
   gameState.seasonChronicleSummary = [];
+  gameState.pendingJobApplications = [];
+  gameState.seasonEndPressDoneSeason = null;
   if (typeof ensureGmCareer === 'function') ensureGmCareer();
   gameState.pressConferenceState = { lastDayIdx: -99, triggeredKeys: {}, streakWin: 0, streakLoss: 0, queuedScenario: null };
   gameState.rivalryRecord = {};
@@ -47891,6 +47899,7 @@ function renderClubRecordsView() {
         </div>
         <div class="gm-career-actions">
           <button type="button" class="btn btn-secondary btn-sm" data-open-job-market="1">転職・公募市場</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-open-trophy-room="career">偉業・トロフィー</button>
         </div>
       </div>
       <div class="ui-plate-grid cols-2" style="margin-bottom:14px;">
@@ -47899,60 +47908,48 @@ function renderClubRecordsView() {
           <span class="ui-plate-val mono">${gc.totalTitles || 0}冠 / ${gc.totalSeasonsCompleted || 0}季</span>
         </div>
         <div class="ui-stat-plate">
-          <span class="ui-plate-label">長期実績 / 制覇国</span>
+          <span class="ui-plate-label">経営実績 / 制覇国</span>
           <span class="ui-plate-val mono">${unlockedCount}/${catalog.length} · ${(gc.countriesWon || []).length}ヵ国</span>
         </div>
       </div>
       <div class="flat-section-label mono">歴任クラブ戦績</div>
       <div class="hof-manager-list">${tenuresHtml}</div>
-      <div class="flat-section-label mono" style="margin-top:14px;">GM長期チャレンジ実績 (${unlockedCount}/${catalog.length})</div>
+      <div class="flat-section-label mono" style="margin-top:14px;">GM経営・キャリア実績 (${unlockedCount}/${catalog.length})</div>
       <div class="hof-rank-list">${achRowsHtml}</div>
     `;
   } else if (subtab === 'best-xi') {
-    const xi = typeof computeClubBestXI === 'function' ? computeClubBestXI(hof) : { GK: [], DF: [], MF: [], FW: [] };
-    const totalPicked = xi.GK.length + xi.DF.length + xi.MF.length + xi.FW.length;
-    if (totalPicked === 0) {
+    const xiNodes = typeof computeClubBestXI === 'function' ? computeClubBestXI(hof) : [];
+    if (!Array.isArray(xiNodes) || xiNodes.length === 0) {
       contentHtml = '<div class="comm-empty-msg">試合を行うとクラブ殿堂データから歴代ベスト11（4-3-3）が自動選出されます。</div>';
     } else {
-      const renderGroup = (label, arr) => {
-        if (!arr || arr.length === 0) return '';
+      const nodesHtml = xiNodes.map(node => {
+        const spec = node.avatarSpec || { id: node.id, name: node.name, pos: node.pos || node.slotPos };
+        const avatarHtml = (typeof getPlayerAvatarHtml === 'function')
+          ? getPlayerAvatarHtml(spec, playerClub, 'avatar-sm awards-best11-avatar', 32)
+          : '';
+        const canOpen = Boolean(node.id && typeof findPlayerWithContextById === 'function' && findPlayerWithContextById(node.id));
+        const statTag = node.slotPos === 'GK'
+          ? `${node.apps || 0}試 ${node.cleanSheets || 0}CS`
+          : `${node.apps || 0}試 ${node.goals || 0}G ${node.assists || 0}A`;
         return `
-          <div class="best-xi-group-label mono">${label}</div>
-          ${arr.map(entry => {
-            const spec = entry.avatarSpec || { id: entry.id, name: entry.name, pos: entry.pos || 'CM' };
-            const avHtml = renderAwardPlayerAvatarHtml(entry.id, spec, playerClub, 30, 'awards-row-avatar');
-            const canOpen = Boolean(entry.id && typeof findPlayerWithContextById === 'function' && findPlayerWithContextById(entry.id));
-            const pidAttr = canOpen ? `data-award-profile-id="${escapeCommHtml(entry.id)}"` : '';
-            const nameEl = canOpen
-              ? `<button type="button" class="player-name-link clickable-player-name best-xi-name" ${pidAttr}>${escapeCommHtml(entry.name)}</button>`
-              : `<span class="best-xi-name">${escapeCommHtml(entry.name)}</span>`;
-            const statStr = entry._xiGroup === 'GK'
-              ? `${entry.apps || 0}試 · ${entry.cleanSheets || 0}CS`
-              : `${entry.apps || 0}試 · ${entry.goals || 0}G ${entry.assists || 0}A`;
-            return `
-              <div class="best-xi-row ${canOpen ? 'is-clickable' : ''}" ${pidAttr}>
-                <div class="best-xi-left">
-                  ${avHtml}
-                  <div class="best-xi-info">
-                    <div class="best-xi-name-line">
-                      <span class="pos-inline pos-${escapeCommHtml(entry.pos || 'CM')} mono">${escapeCommHtml(entry.pos || 'CM')}</span>
-                      ${nameEl}
-                    </div>
-                  </div>
-                </div>
-                <div class="best-xi-right mono">${statStr}</div>
-              </div>
-            `;
-          }).join('')}
+          <div class="awards-best11-node is-player-club ${canOpen ? 'is-clickable' : ''}" style="left:${node.x}%; top:${node.y}%;" ${canOpen ? `data-award-profile-id="${escapeCommHtml(node.id)}"` : ''}>
+            <div class="awards-best11-avatar-wrap">${avatarHtml}<span class="awards-best11-pos pos-${escapeCommHtml(node.slotPos)} mono">${escapeCommHtml(node.slotPos)}</span></div>
+            <div class="awards-best11-name">${escapeCommHtml(node.name)}</div>
+            <div class="awards-best11-sub mono">${statTag}</div>
+          </div>
         `;
-      };
+      }).join('');
+
       contentHtml = `
-        <div class="flat-section-label mono">${playerClub ? escapeCommHtml(playerClub.name) : ''} 歴代ベスト11（4-3-3）</div>
-        <div class="hof-rank-list">
-          ${renderGroup('FW (3)', xi.FW)}
-          ${renderGroup('MF (3)', xi.MF)}
-          ${renderGroup('DF (4)', xi.DF)}
-          ${renderGroup('GK (1)', xi.GK)}
+        <div class="awards-section-block">
+          <div class="flat-section-label mono">${playerClub ? escapeCommHtml(playerClub.name) : ''} 歴代ベストイレブン (4-3-3)</div>
+          <div class="awards-best11-pitch">
+            <div class="awards-pitch-midline" aria-hidden="true"></div>
+            <div class="awards-pitch-circle" aria-hidden="true"></div>
+            <div class="awards-pitch-box-top" aria-hidden="true"></div>
+            <div class="awards-pitch-box-bottom" aria-hidden="true"></div>
+            ${nodesHtml}
+          </div>
         </div>
       `;
     }
@@ -55154,10 +55151,26 @@ function bindGmJobOfferModalEvents() {
   if (closeBtn) closeBtn.addEventListener('click', closeGmJobOfferModal);
   if (declineBtn) {
     declineBtn.addEventListener('click', () => {
+      const offerCount = Array.isArray(gameState.pendingGmJobOffers) ? gameState.pendingGmJobOffers.length : 0;
+      const curClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
       gameState.pendingGmJobOffers = [];
+      if (gameState.lastSeasonSummaryHubCtx) {
+        gameState.lastSeasonSummaryHubCtx.jobOffers = [];
+      }
       closeGmJobOfferModal();
+      if (offerCount > 0 && typeof addDailyLog === 'function') {
+        addDailyLog(`【現クラブ続投】他クラブからのGM就任オファー（${offerCount}件）をすべて辞退し、${curClub ? curClub.name : '現クラブ'}での続投を決定しました。`);
+      }
+      if (offerCount > 0 && typeof addOfficeMessage === 'function') {
+        addOfficeMessage({
+          sender: 'クラブ理事会',
+          subject: `${curClub ? curClub.name : '現クラブ'}での続投を確認`,
+          body: `他クラブからのGM招聘オファー（${offerCount}件）をすべて辞退し、来季も当クラブの指揮を執る決断に感謝いたします。引き続き新シーズンの準備を進めてください。`,
+          priority: 'normal'
+        });
+      }
       if (typeof showToast === 'function') {
-        showToast('他クラブからのGMオファーを辞退し、現クラブへの残留を決定しました。', 'info');
+        showToast('全オファーを辞退し、現クラブでの続投を確定しました', 'warn');
       }
       if (typeof renderAll === 'function') renderAll();
       if (typeof saveGameToStorage === 'function') saveGameToStorage(false);
@@ -58634,7 +58647,8 @@ function closeSeasonSummaryHubModal(triggerPress = false) {
   _seasonHubState = null;
   if (typeof renderAll === 'function') renderAll();
   if (triggerPress && st && typeof maybeTriggerPressConference === 'function') {
-    if (typeof appSettings === 'undefined' || appSettings.pressConferenceEnabled !== false) {
+    if (gameState.seasonEndPressDoneSeason !== st.season && (typeof appSettings === 'undefined' || appSettings.pressConferenceEnabled !== false)) {
+      gameState.seasonEndPressDoneSeason = st.season;
       maybeTriggerPressConference('season_end_review', {
         achieved: st.rank <= ((st.club && st.club.targetRank) || 4),
         rank: st.rank,
@@ -59109,12 +59123,13 @@ function openSeasonSummaryHubModal(ctx = {}) {
     }
 
     const pressEnabled = typeof appSettings === 'undefined' || appSettings.pressConferenceEnabled !== false;
+    const pressAlreadyDone = gameState.seasonEndPressDoneSeason === st.season;
     footerEl.innerHTML = `
-      ${pressEnabled ? '<button type="button" class="btn btn-secondary" id="btn-season-hub-press">総括会見を開く</button>' : ''}
-      <button type="button" class="btn btn-primary" id="btn-season-hub-finish">オフシーズンへ進む</button>
+      ${pressEnabled ? `<button type="button" class="btn btn-secondary" id="btn-season-hub-press" ${pressAlreadyDone ? 'disabled' : ''}>${pressAlreadyDone ? '総括会見済' : '総括会見を開く'}</button>` : ''}
+      <button type="button" class="btn btn-primary" id="btn-season-hub-finish">閉じる</button>
     `;
     const pressBtn = document.getElementById('btn-season-hub-press');
-    if (pressBtn) pressBtn.addEventListener('click', () => closeSeasonSummaryHubModal(true));
+    if (pressBtn && !pressAlreadyDone) pressBtn.addEventListener('click', () => closeSeasonSummaryHubModal(true));
     const finBtn = document.getElementById('btn-season-hub-finish');
     if (finBtn) finBtn.addEventListener('click', () => closeSeasonSummaryHubModal(false));
   };
@@ -59471,20 +59486,13 @@ function evaluateGmAchievements(ctx = {}) {
   const promotedToD1 = Boolean(promoted && ctx.promoRelResult && ctx.promoRelResult.playerToDiv === 'd1');
   const clubStartedFromD4 = Boolean(club && gc.startedFromD4ClubIds.includes(club.id));
 
+  const uniqueClubIds = new Set((gc.clubTenures || []).map(t => t && t.clubId).filter(Boolean));
+  if (club && club.id) uniqueClubIds.add(club.id);
+
   const checks = {
-    first_league_title: () => Boolean(ctx.wonAnyLeague),
-    d1_champion: () => Boolean(ctx.wonD1),
-    domestic_cup_winner: () => Boolean(ctx.wonNatCup || ctx.wonLgCup),
-    domestic_double: () => Boolean(ctx.wonD1 && (ctx.wonNatCup || ctx.wonLgCup)),
-    continental_ect: () => Boolean(ctx.wonEct),
-    continental_epc_ecs: () => Boolean(ctx.wonEpc || ctx.wonEcs),
-    continental_treble: () => Boolean(ctx.wonD1 && (ctx.wonNatCup || ctx.wonLgCup) && ctx.wonEct),
     league_three_peat: () => (gc.consecutiveD1Titles || 0) >= 3,
-    invincible_season: () => Boolean(club && ctx.wonAnyLeague && (club.played || 0) >= 20 && (club.lost || 0) === 0),
     points_90_plus: () => Boolean(club && ctx.wasDiv === 'd1' && (club.pts || 0) >= 90),
     first_promotion: () => promoted,
-    climb_from_d4_to_d1: () => Boolean(clubStartedFromD4 && (promotedToD1 || ctx.wasDiv === 'd1')),
-    d4_to_ect_winner: () => Boolean(clubStartedFromD4 && ctx.wonEct),
     underdog_survival: () => Boolean(club && !ctx.promoRelResult?.isPlayerRelegated && (club.targetRank || 10) >= 16),
     youth_scorer: () => Boolean(club && ((club.players || []).some(p => p && p.isYouthGraduate && (hof.players[p.id]?.goals || p.goals || 0) >= 20) || hofPlayers.some(h => h.isYouthGraduate && (h.goals || 0) >= 20))),
     homegrown_core: () => Boolean(club && (club.players || []).filter(p => p && p.isYouthGraduate && !p.isRetired).length >= 5),
@@ -59499,7 +59507,7 @@ function evaluateGmAchievements(ctx = {}) {
     veteran_10_seasons: () => (gc.totalSeasonsCompleted || 0) >= 10,
     veteran_25_seasons: () => (gc.totalSeasonsCompleted || 0) >= 25,
     two_country_champ: () => Array.isArray(gc.countriesWon) && gc.countriesWon.length >= 2,
-    five_country_champ: () => Array.isArray(gc.countriesWon) && ['ENG', 'ESP', 'ITA', 'GER', 'FRA'].every(c => gc.countriesWon.includes(c))
+    multi_club_journey: () => uniqueClubIds.size >= 3
   };
 
   const newlyUnlocked = [];
@@ -59524,6 +59532,7 @@ function evaluateGmAchievements(ctx = {}) {
 
 function computeClubBestXI(hof) {
   const players = Object.values((hof && hof.players) || {}).filter(p => p && (p.apps || 0) > 0);
+  if (players.length === 0) return [];
   const posGroup = (pos) => {
     const p = String(pos || 'CM').toUpperCase();
     if (p === 'GK') return 'GK';
@@ -59544,19 +59553,47 @@ function computeClubBestXI(hof) {
     if (g === 'MF') return apps * 1.8 + goals * 3.2 + assists * 3.8 + mom * 7 + awards * 25;
     return apps * 1.6 + goals * 4.5 + assists * 3.0 + mom * 7 + awards * 25;
   };
-  const byGroup = { GK: [], DF: [], MF: [], FW: [] };
-  players.forEach(p => {
-    const g = posGroup(p.pos);
-    byGroup[g].push({ ...p, _xiScore: scoreFn(p), _xiGroup: g });
-  });
-  Object.keys(byGroup).forEach(g => byGroup[g].sort((a, b) => b._xiScore - a._xiScore));
+  const ranked = players
+    .map(p => ({ ...p, _xiScore: scoreFn(p), _xiGroup: posGroup(p.pos), _posUpper: String(p.pos || 'CM').toUpperCase() }))
+    .sort((a, b) => b._xiScore - a._xiScore);
 
-  return {
-    GK: byGroup.GK.slice(0, 1),
-    DF: byGroup.DF.slice(0, 4),
-    MF: byGroup.MF.slice(0, 3),
-    FW: byGroup.FW.slice(0, 3)
-  };
+  const slots = [
+    { slotPos: 'GK', targets: ['GK'], role: 'GK', x: 50, y: 86 },
+    { slotPos: 'LB', targets: ['LB', 'LWB', 'SB'], role: 'DF', x: 16, y: 66 },
+    { slotPos: 'CB', targets: ['CB'], role: 'DF', x: 38, y: 69 },
+    { slotPos: 'CB', targets: ['CB'], role: 'DF', x: 62, y: 69 },
+    { slotPos: 'RB', targets: ['RB', 'RWB', 'SB'], role: 'DF', x: 84, y: 66 },
+    { slotPos: 'CM', targets: ['DM', 'CM', 'LM'], role: 'MF', x: 24, y: 45 },
+    { slotPos: 'CM', targets: ['CM', 'DM', 'AM'], role: 'MF', x: 50, y: 49 },
+    { slotPos: 'CM', targets: ['AM', 'CM', 'RM'], role: 'MF', x: 76, y: 45 },
+    { slotPos: 'LW', targets: ['LW', 'LM', 'WG'], role: 'FW', x: 20, y: 20 },
+    { slotPos: 'ST', targets: ['ST', 'CF'], role: 'FW', x: 50, y: 14 },
+    { slotPos: 'RW', targets: ['RW', 'RM', 'WG'], role: 'FW', x: 80, y: 20 }
+  ];
+
+  const usedIds = new Set();
+  const slotPicked = new Array(slots.length).fill(null);
+
+  // 第1パス：本職ポジション一致を最優先で割り当て
+  for (let i = 0; i < slots.length; i++) {
+    const slot = slots[i];
+    const exact = ranked.find(p => !usedIds.has(p.id) && slot.targets.includes(p._posUpper));
+    if (exact) {
+      usedIds.add(exact.id);
+      slotPicked[i] = { ...exact, slotPos: slot.slotPos, x: slot.x, y: slot.y };
+    }
+  }
+  // 第2パス：空きスロットへ同ロール（GK/DF/MF/FW）の選手を補完
+  for (let i = 0; i < slots.length; i++) {
+    if (slotPicked[i]) continue;
+    const slot = slots[i];
+    const sameRole = ranked.find(p => !usedIds.has(p.id) && p._xiGroup === slot.role);
+    if (sameRole) {
+      usedIds.add(sameRole.id);
+      slotPicked[i] = { ...sameRole, slotPos: slot.slotPos, x: slot.x, y: slot.y };
+    }
+  }
+  return slotPicked.filter(Boolean);
 }
 
 // ==========================================================================
@@ -59674,29 +59711,163 @@ function collectJobMarketCandidates(tabKey) {
   return list;
 }
 
-function applyForJobMarketClub(item) {
+function submitJobMarketApplication(item) {
   if (!item || !item.clubId) return false;
+  if (!Array.isArray(gameState.pendingJobApplications)) gameState.pendingJobApplications = [];
+  const activeApps = gameState.pendingJobApplications.filter(a => a && (a.status === 'pending' || a.status === 'promised'));
+  if (activeApps.some(a => a.clubId === item.clubId)) return false;
+  if (activeApps.length >= 3) {
+    if (typeof showToast === 'function') showToast('同時に応募できるクラブは最大3件までです', 'warn');
+    return false;
+  }
+
+  const gc = ensureGmCareer();
+  const myPts = gc.reputationPts || 0;
+  if (myPts < (item.reqPts || 0)) return false;
+
+  const isOffseasonNow = Boolean(gameState.isSeasonOver);
+  const curDayIdx = Number(gameState.currentDayIndex || 0);
+  const appObj = {
+    clubId: item.clubId,
+    clubName: item.clubName,
+    country: item.country,
+    division: item.division,
+    divisionLabel: item.divisionLabel,
+    rankLabel: item.rankLabel,
+    basePower: item.basePower || 70,
+    transferBudget: item.transferBudget,
+    wageBudgetWeekly: item.wageBudgetWeekly,
+    targetLabel: item.targetLabel,
+    reqPts: item.reqPts || 0,
+    appliedSeason: gameState.season || 1,
+    appliedDayIndex: curDayIdx,
+    decisionDayIndex: isOffseasonNow ? curDayIdx : (curDayIdx + (typeof randInt === 'function' ? randInt(2, 4) : 3)),
+    status: 'pending'
+  };
+  gameState.pendingJobApplications.push(appObj);
+
+  if (typeof addDailyLog === 'function') {
+    addDailyLog(`【GM就任志願】${item.clubName}（${item.divisionLabel}）へGM就任を応募しました。`);
+  }
+
+  // オフシーズン（シーズン終了後）の応募は日付進行が止まっているため、応募時に理事会審査を実行して正式オファー一覧へ送る（即就任はしない）
+  if (isOffseasonNow) {
+    processPendingJobApplications(true);
+  }
+  if (typeof saveGameToStorage === 'function') saveGameToStorage(false);
+  return true;
+}
+
+function cancelJobMarketApplication(clubId) {
+  if (!Array.isArray(gameState.pendingJobApplications)) return;
+  gameState.pendingJobApplications = gameState.pendingJobApplications.filter(a => !(a && a.clubId === clubId && (a.status === 'pending' || a.status === 'promised')));
+  if (typeof saveGameToStorage === 'function') saveGameToStorage(false);
+}
+
+function _pushFormalOfferFromApplication(app) {
+  if (!app || !app.clubId) return;
   if (!Array.isArray(gameState.pendingGmJobOffers)) gameState.pendingGmJobOffers = [];
-  if (!gameState.pendingGmJobOffers.some(o => o && o.clubId === item.clubId)) {
+  if (!gameState.pendingGmJobOffers.some(o => o && o.clubId === app.clubId)) {
+    const activeCountry = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
     gameState.pendingGmJobOffers.push({
-      clubId: item.clubId,
-      clubName: item.clubName,
-      country: item.country,
-      isForeignCountry: item.country !== (typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG'),
-      division: item.division,
-      divisionLabel: item.divisionLabel,
-      lastRankLabel: item.rankLabel,
-      transferBudget: item.transferBudget,
-      wageBudgetWeekly: item.wageBudgetWeekly,
-      targetLabel: item.targetLabel,
-      reason: 'キャリア公募市場からの応募が承認されました'
+      clubId: app.clubId,
+      clubName: app.clubName,
+      country: app.country,
+      isForeignCountry: app.country !== activeCountry,
+      division: app.division,
+      divisionLabel: app.divisionLabel,
+      lastRankLabel: app.rankLabel || app.divisionLabel,
+      transferBudget: app.transferBudget,
+      wageBudgetWeekly: app.wageBudgetWeekly,
+      targetLabel: app.targetLabel,
+      reason: 'GM就任志願の審査を通過し、理事会から正式オファーが提示されました'
     });
   }
-  closeGmJobMarketModal();
-  if (typeof acceptGmJobOffer === 'function') {
-    return acceptGmJobOffer(item.clubId);
+  if (gameState.lastSeasonSummaryHubCtx) {
+    gameState.lastSeasonSummaryHubCtx.jobOffers = [...gameState.pendingGmJobOffers];
   }
-  return false;
+}
+
+function processPendingJobApplications(isSeasonEnd = false) {
+  if (!Array.isArray(gameState.pendingJobApplications) || gameState.pendingJobApplications.length === 0) return;
+  const gc = ensureGmCareer();
+  const myPts = gc.reputationPts || 0;
+  const curDayIdx = Number(gameState.currentDayIndex || 0);
+  const curSeason = Number(gameState.season || 1);
+
+  for (const app of gameState.pendingJobApplications) {
+    if (!app) continue;
+    // シーズン中内定済みの応募をシーズン末に正式オファー化
+    if (isSeasonEnd && app.status === 'promised') {
+      app.status = 'offered';
+      _pushFormalOfferFromApplication(app);
+      if (typeof addDailyLog === 'function') {
+        addDailyLog(`【正式オファー到着】内定していた ${app.clubName}（${app.divisionLabel}）から正式なGM就任オファーが届きました。`);
+      }
+      continue;
+    }
+    if (app.status !== 'pending') continue;
+    if (!isSeasonEnd && curDayIdx < (app.decisionDayIndex || 0)) continue;
+
+    // 審査判定：下部再建（reqPts === 0 && division !== 'd1'）は100%通過、D1は名声余裕度で判定
+    let acceptChance = 1.0;
+    if (app.division === 'd1') {
+      const margin = myPts - (app.reqPts || 0);
+      acceptChance = Math.min(0.96, Math.max(0.72, 0.78 + margin / 600));
+    }
+    const approved = Math.random() < acceptChance;
+
+    if (!approved) {
+      app.status = 'rejected';
+      if (typeof addDailyLog === 'function') {
+        addDailyLog(`【応募見送り】${app.clubName} 理事会は現体制維持を決め、GM応募は見送りとなりました。`);
+      }
+      if (typeof addOfficeMessage === 'function') {
+        addOfficeMessage({
+          sender: `${app.clubName} 理事会`,
+          subject: `GM就任志願の審査結果（見送り）`,
+          body: `ご応募ありがとうございました。慎重に検討した結果、今回は別候補・現体制を優先する判断となりました。今後のご活躍を祈念いたします。`,
+          priority: 'normal'
+        });
+      }
+      continue;
+    }
+
+    if (isSeasonEnd || gameState.isSeasonOver) {
+      app.status = 'offered';
+      _pushFormalOfferFromApplication(app);
+      if (typeof addDailyLog === 'function') {
+        addDailyLog(`【審査通過・正式オファー】${app.clubName}（${app.divisionLabel}）から正式なGM就任オファーが届きました。`);
+      }
+      if (typeof addOfficeMessage === 'function') {
+        addOfficeMessage({
+          sender: `${app.clubName} 理事会`,
+          subject: `【正式オファー】${app.clubName} GM就任のご案内`,
+          body: `ご応募いただいたGM職について理事会で承認されました。GM就任オファー一覧より条件をご確認のうえ、受諾または辞退をご回答ください。`,
+          priority: 'high'
+        });
+      }
+    } else {
+      app.status = 'promised';
+      app.promisedSeason = curSeason;
+      if (typeof addDailyLog === 'function') {
+        addDailyLog(`【来季オファー内定】${app.clubName}（${app.divisionLabel}）が就任志願を承認。シーズン終了後に正式オファーが届きます。`);
+      }
+      if (typeof addOfficeMessage === 'function') {
+        addOfficeMessage({
+          sender: `${app.clubName} 理事会`,
+          subject: `${app.clubName} より来季GMオファー内定のご連絡`,
+          body: `ご応募ありがとうございます。理事会で高く評価され、今シーズン終了後に正式なGM就任オファーを提示する方針が固まりました。今季終了後にオファー一覧をご確認ください。`,
+          priority: 'high'
+        });
+      }
+    }
+  }
+
+  // 古い完了済み・見送りレコードを適度に整理
+  if (gameState.pendingJobApplications.length > 20) {
+    gameState.pendingJobApplications = gameState.pendingJobApplications.slice(-20);
+  }
 }
 
 function openGmJobMarketModal(initialTab = null) {
@@ -59739,13 +59910,15 @@ function openGmJobMarketModal(initialTab = null) {
     const gc = ensureGmCareer();
     const myPts = gc.reputationPts || 0;
     const rankInfo = getGmRankTier(myPts);
-    const canApplyNow = Boolean(gameState.isSeasonOver || (typeof isOffseasonWindow === 'function' && isOffseasonWindow()));
+    const apps = Array.isArray(gameState.pendingJobApplications) ? gameState.pendingJobApplications : [];
+    const formalOffers = Array.isArray(gameState.pendingGmJobOffers) ? gameState.pendingGmJobOffers : [];
+    const activeAppCount = apps.filter(a => a && (a.status === 'pending' || a.status === 'promised')).length;
     const candidates = collectJobMarketCandidates(_gmJobMarketState.tab);
 
     const statusBarHtml = `
       <div class="job-market-status-bar mono">
         <span>現在ランク <strong class="${rankInfo.current.colorClass}">${escapeCommHtml(rankInfo.current.title)}</strong>（${myPts}pt）</span>
-        <span class="${canApplyNow ? 'accent-green' : 'text-muted'}">${canApplyNow ? '応募受付中' : 'オフシーズンに応募可'}</span>
+        <span class="accent-green">応募枠 ${activeAppCount}/3</span>
       </div>
     `;
 
@@ -59755,20 +59928,31 @@ function openGmJobMarketModal(initialTab = null) {
             ? getClubEmblemSvg(item.clubObj, 30, 'gm-job-offer-emblem')
             : '';
           const meetsPts = myPts >= item.reqPts;
-          const isConfirming = _gmJobMarketState.confirmClubId === item.clubId;
+          const existingOffer = formalOffers.find(o => o && o.clubId === item.clubId);
+          const existingApp = [...apps].reverse().find(a => a && a.clubId === item.clubId && a.appliedSeason === (gameState.season || 1));
           const divCls = _gmJobMarketState.tab === 'foreign_d1'
             ? 'accent-cyan'
             : (item.division !== 'd1' ? 'accent-gold' : 'accent-green');
+
           let rightHtml = '';
-          if (!canApplyNow) {
-            rightHtml = `<span class="job-market-req-note mono">${meetsPts ? '応募資格あり' : `要 ${item.reqPts}pt`}</span>`;
+          if (existingOffer) {
+            rightHtml = `<button type="button" class="btn btn-primary btn-sm" data-jm-open-offers="1">オファー確認</button>`;
+          } else if (existingApp && existingApp.status === 'pending') {
+            rightHtml = `
+              <span class="job-market-req-note mono accent-gold">理事会審査中</span>
+              <button type="button" class="btn btn-secondary btn-sm" data-jm-withdraw="${escapeCommHtml(item.clubId)}" style="font-size:11px;padding:2px 8px;">取下げ</button>
+            `;
+          } else if (existingApp && existingApp.status === 'promised') {
+            rightHtml = `
+              <span class="job-market-req-note mono accent-green">来季オファー内定</span>
+              <button type="button" class="btn btn-secondary btn-sm" data-jm-withdraw="${escapeCommHtml(item.clubId)}" style="font-size:11px;padding:2px 8px;">辞退</button>
+            `;
+          } else if (existingApp && existingApp.status === 'rejected') {
+            rightHtml = `<span class="job-market-req-note mono">今季見送り</span>`;
           } else if (!meetsPts) {
             rightHtml = `<span class="job-market-req-note mono">要名声 ${item.reqPts}pt</span>`;
-          } else if (isConfirming) {
-            rightHtml = `
-              <button type="button" class="btn btn-primary btn-sm" data-jm-confirm="${idx}">就任を確定</button>
-              <button type="button" class="btn btn-secondary btn-sm" data-jm-cancel="1" style="font-size:11px;padding:3px 8px;">戻す</button>
-            `;
+          } else if (activeAppCount >= 3) {
+            rightHtml = `<span class="job-market-req-note mono">応募枠上限</span>`;
           } else {
             rightHtml = `<button type="button" class="btn btn-secondary btn-sm" data-jm-apply="${idx}">応募する</button>`;
           }
@@ -59801,20 +59985,20 @@ function openGmJobMarketModal(initialTab = null) {
       btn.addEventListener('click', () => {
         const item = candidates[parseInt(btn.dataset.jmApply, 10)];
         if (!item) return;
-        _gmJobMarketState.confirmClubId = item.clubId;
+        submitJobMarketApplication(item);
         renderGmJobMarketBody();
       });
     });
-    bodyEl.querySelectorAll('[data-jm-cancel]').forEach(btn => {
+    bodyEl.querySelectorAll('[data-jm-withdraw]').forEach(btn => {
       btn.addEventListener('click', () => {
-        _gmJobMarketState.confirmClubId = null;
+        cancelJobMarketApplication(btn.dataset.jmWithdraw);
         renderGmJobMarketBody();
       });
     });
-    bodyEl.querySelectorAll('[data-jm-confirm]').forEach(btn => {
+    bodyEl.querySelectorAll('[data-jm-open-offers]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const item = candidates[parseInt(btn.dataset.jmConfirm, 10)];
-        if (item) applyForJobMarketClub(item);
+        closeGmJobMarketModal();
+        if (typeof openGmJobOfferModal === 'function') openGmJobOfferModal();
       });
     });
   };
