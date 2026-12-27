@@ -1026,6 +1026,9 @@ function saveGameToStorage(force = false, targetSlot = null) {
         seasonEndPressDoneSeason: typeof gameState.seasonEndPressDoneSeason === 'number' ? gameState.seasonEndPressDoneSeason : null,
         pressConferenceState: (gameState.pressConferenceState && typeof gameState.pressConferenceState === 'object') ? gameState.pressConferenceState : { lastDayIdx: -99, triggeredKeys: {}, streakWin: 0, streakLoss: 0 },
         rivalryRecord: (gameState.rivalryRecord && typeof gameState.rivalryRecord === 'object') ? gameState.rivalryRecord : {},
+        dynamicRivals: Array.isArray(gameState.dynamicRivals) ? gameState.dynamicRivals : [],
+        randomEventState: (gameState.randomEventState && typeof gameState.randomEventState === 'object') ? gameState.randomEventState : { seasonCount: 0, lastSeason: 1, cooldowns: {} },
+        legendSuccessorsGenerated: (gameState.legendSuccessorsGenerated && typeof gameState.legendSuccessorsGenerated === 'object') ? gameState.legendSuccessorsGenerated : {},
         pendingGmJobOffers: Array.isArray(gameState.pendingGmJobOffers) ? gameState.pendingGmJobOffers : []
       }
     };
@@ -1708,6 +1711,9 @@ function resetGameStateForLoad() {
     facilityCondition: { stadium: 100, training: 100, scouting: 100 },
     clubPrestige: { museumLevel: 0, legendStatues: [], satelliteClubs: [] },
     clubPrestigeByClubId: {},
+    dynamicRivals: [],
+    randomEventState: { seasonCount: 0, lastSeason: 1, cooldowns: {} },
+    legendSuccessorsGenerated: {},
     facilityFeedback: '',
     lastSettlement: null,
     lastSeasonSummaryHubCtx: null,
@@ -2407,6 +2413,17 @@ function loadGameFromStorage(targetSlot = null) {
       if (typeof gameState.pressConferenceState.streakLoss !== 'number') gameState.pressConferenceState.streakLoss = 0;
     }
     if (!gameState.rivalryRecord || typeof gameState.rivalryRecord !== 'object') gameState.rivalryRecord = {};
+    if (!Array.isArray(gameState.dynamicRivals)) gameState.dynamicRivals = [];
+    if (!gameState.randomEventState || typeof gameState.randomEventState !== 'object') {
+      gameState.randomEventState = { seasonCount: 0, lastSeason: 1, cooldowns: {} };
+    } else {
+      if (typeof gameState.randomEventState.seasonCount !== 'number') gameState.randomEventState.seasonCount = 0;
+      if (typeof gameState.randomEventState.lastSeason !== 'number') gameState.randomEventState.lastSeason = gameState.season || 1;
+      if (!gameState.randomEventState.cooldowns || typeof gameState.randomEventState.cooldowns !== 'object') gameState.randomEventState.cooldowns = {};
+    }
+    if (!gameState.legendSuccessorsGenerated || typeof gameState.legendSuccessorsGenerated !== 'object') {
+      gameState.legendSuccessorsGenerated = {};
+    }
     if (!Array.isArray(gameState.pendingGmJobOffers)) gameState.pendingGmJobOffers = [];
     if (!Array.isArray(gameState.pendingRetirementConsultations)) gameState.pendingRetirementConsultations = [];
     if (typeof gameState.totalPlayerMatchesPlayed !== 'number') gameState.totalPlayerMatchesPlayed = 0;
