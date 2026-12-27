@@ -4,12 +4,13 @@
 // ==========================================================================
 
 const DialogueStore = (() => {
-  const ASSET_VERSION = '20261210_0100';
+  const ASSET_VERSION = '20261228_0200';
   const ROLE_URLS = {
     secretary: `assets/dialogue/secretary.json?v=${ASSET_VERSION}`,
     manager: `assets/dialogue/manager.json?v=${ASSET_VERSION}`,
     player: `assets/dialogue/player.json?v=${ASSET_VERSION}`,
-    coach: `assets/dialogue/coach.json?v=${ASSET_VERSION}`
+    coach: `assets/dialogue/coach.json?v=${ASSET_VERSION}`,
+    press: `assets/dialogue/press.json?v=${ASSET_VERSION}`
   };
 
   const packs = Object.create(null);
@@ -217,7 +218,7 @@ const DialogueStore = (() => {
     window.location &&
     window.location.protocol !== 'file:'
   ) {
-    preload(['secretary', 'manager', 'player', 'coach']);
+    preload(['secretary', 'manager', 'player', 'coach', 'press']);
   }
 
   return {

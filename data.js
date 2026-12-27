@@ -5095,3 +5095,227 @@ const SATELLITE_CLUB_REGIONS = [
     shortTag: '物販 +4% · 発掘 +1'
   }
 ];
+
+// ==========================================================================
+// Phase 4E: 選手名プール大幅拡充（主要6カ国 姓85+/名45+、小国 姓25+/名20+）
+// ==========================================================================
+(() => {
+  if (typeof NATIONALITY_NAME_DATABASE === 'undefined' || !NATIONALITY_NAME_DATABASE) return;
+  const extraNames = {
+    England: {
+      firstNames: ['Benjamin', 'Alexander', 'Finley', 'Sebastian', 'Isaac', 'Theo', 'Max', 'Harrison', 'Logan', 'Joseph', 'Toby', 'Jude', 'Reuben', 'Owen', 'Connor', 'Nathan', 'Harvey', 'Lewis', 'Declan', 'Kieran'],
+      lastNames: ['Walker', 'Wright', 'Robinson', 'Thompson', 'White', 'Hall', 'Green', 'Wood', 'Clarke', 'Jackson', 'Harris', 'Martin', 'Lewis', 'King', 'Scott', 'Adams', 'Baker', 'Morris', 'Ward', 'Watson', 'Mitchell', 'Cook', 'Bell', 'Bailey', 'Richardson', 'Cox', 'Howard', 'Simpson', 'Ellis', 'Webb', 'Stevens', 'Murray', 'Ford', 'Hunt', 'Palmer', 'Holmes', 'Mills', 'Grant', 'Knight', 'Pearce', 'Barker', 'Walsh', 'Atkinson', 'Matthews', 'Bradley', 'harper', 'Lowe', 'Doyle', 'Fowler', 'Nolan', 'Sutton', 'Bates', 'Barton'].map(s => s[0].toUpperCase() + s.slice(1))
+    },
+    France: {
+      firstNames: ['Mathieu', 'Baptiste', 'Guillaume', 'Quentin', 'Damien', 'Kevin', 'Sebastien', 'Benjamin', 'Nicolas', 'Mael', 'Sacha', 'Gabin', 'Milo', 'Nolan', 'Lilian', 'Yanis', 'Corentin', 'Kylian', 'Axel', 'Tristan'],
+      lastNames: ['Martin', 'Bernard', 'Petit', 'Robert', 'Richard', 'Durand', 'Simon', 'Michel', 'Lefevre', 'David', 'Bertrand', 'Vincent', 'Morel', 'Andre', 'Mercier', 'Lambert', 'Bonnet', 'Dupont', 'Fontaine', 'Rousseau', 'Henry', 'Muller', 'Lemaire', 'Barbier', 'Arnaud', 'Aubert', 'Giraud', 'Leclerc', 'Lacroix', 'Bourgeois', 'Renaud', 'Lemoine', 'Perrot', 'Roche', 'Caron', 'Delacroix', 'Benoit', 'Meunier', 'Noel', 'Meyer', 'Blanchard', 'Prevost', 'Riviere', 'Lucas', 'Brun', 'Philippe', 'Boucher', 'Guillaume', 'Lecomte', 'Huet']
+    },
+    Spain: {
+      firstNames: ['Andres', 'Enrique', 'Victor', 'Oscar', 'Sergio', 'Iker', 'Unai', 'Gorka', 'Aitor', 'Mikel', 'Pau', 'Marc', 'Pol', 'Oriol', 'Jordi', 'Arnau', 'Cristian', 'Samuel', 'Ismael', 'Cesar'],
+      lastNames: ['Garcia', 'Martinez', 'Lopez', 'Sanchez', 'Perez', 'Gomez', 'Martin', 'Jimenez', 'Ruiz', 'Hernandez', 'Diaz', 'Moreno', 'Alvarez', 'Munoz', 'Romero', 'Alonso', 'Gutierrez', 'Rubio', 'Molina', 'Sanz', 'Iglesias', 'Nunez', 'Castillo', 'Santos', 'Guerrero', 'Lozano', 'Cano', 'Prieto', 'Mendez', 'Cruz', 'Calvo', 'Gallego', 'Vidal', 'Leon', 'Herrera', 'Marquez', 'Pena', 'Cabrera', 'Campos', 'Vega', 'Fuentes', 'Carrasco', 'Diez', 'Caballero', 'Nieto', 'Reyes', 'Pascual', 'Herrero', 'Gimenez', 'Vazquez', 'Suarez', 'Gil', 'Saez']
+    },
+    Germany: {
+      firstNames: ['Marius', 'Dominik', 'Patrick', 'Kevin', 'Dennis', 'Sven', 'Christian', 'Stefan', 'Martin', 'Andreas', 'Matthias', 'Daniel', 'Michael', 'Markus', 'Lasse', 'Hannes', 'Jannis', 'Lennart', 'Bastian', 'Hendrik'],
+      lastNames: ['Müller', 'Schmidt', 'Schneider', 'Fischer', 'Weber', 'Meyer', 'Wagner', 'Schulz', 'Schäfer', 'Koch', 'Bauer', 'Richter', 'Klein', 'Wolf', 'Schröder', 'Neumann', 'Schwarz', 'Zimmermann', 'Braun', 'Krüger', 'Hofmann', 'Hartmann', 'Lange', 'Schmitt', 'Werner', 'Schmitz', 'Krause', 'Meier', 'Lehmann', 'Schmid', 'Schulze', 'Maier', 'Köhler', 'Herrmann', 'König', 'Walter', 'Mayer', 'Huber', 'Kaiser', 'Fuchs', 'Peters', 'Lang', 'Scholz', 'Möller', 'Weiß', 'Jung', 'Hahn', 'Schubert', 'Vogel', 'Friedrich', 'Keller', 'Günther', 'Frank', 'Berger', 'Winkler', 'Roth', 'Beck', 'Lorenz', 'Baumann', 'Franke', 'Albrecht', 'Schuster', 'Simon', 'Ludwig', 'Böhm', 'Winter', 'Kraus', 'Martin', 'Schumacher', 'Krämer', 'Vogt', 'Stein', 'Jäger', 'Otto', 'Sommer', 'Groß', 'Seidel', 'Heinrich', 'Brandt', 'Haas', 'Schreiber', 'Graf', 'Dietrich', 'Ziegler', 'Kuhn']
+    },
+    Italy: {
+      firstNames: ['Giacomo', 'Francesco', 'Antonio', 'Stefano', 'Roberto', 'fabio', 'claudio', 'paolo', 'emanuele', 'cristian', 'valerio', 'alberto', 'enrico', 'claudio', 'diego', 'mirko', 'lorenzo', 'simone', 'vincenzo', 'salvatore'].map(s => s[0].toUpperCase() + s.slice(1)),
+      lastNames: ['Rossi', 'Russo', 'Ferrari', 'Esposito', 'Bianchi', 'Romano', 'Colombo', 'Ricci', 'Marino', 'Greco', 'Bruno', 'Gallo', 'Conti', 'De Luca', 'Mancini', 'Costa', 'Giordano', 'Rizzo', 'Lombardi', 'Moretti', 'Barbieri', 'Fontana', 'Santoro', 'Mariani', 'Rinaldi', 'Caruso', 'Ferrara', 'Galli', 'Martini', 'Leone', 'Longo', 'Gentile', 'Martinelli', 'Vitale', 'Lombardo', 'Serra', 'Coppola', 'De Santis', 'D Angelo', 'Marchetti', 'Parisi', 'Villa', 'Conte', 'Ferraro', 'Ferri', 'Fabbri', 'Bianco', 'Marini', 'Grasso', 'Valentini', 'Messina', 'Sala', 'De Angelis', 'Gatti', 'Pellegrini', 'Palumbo', 'Sanna', 'Farina', 'Rizzi', 'Monti', 'Cattaneo', 'Morelli', 'Amato', 'Silvestri', 'Mazza', 'Testa', 'Grassi', 'Pellegrino', 'Carbone', 'Giuliani', 'Benedetti', 'Barone', 'Rossetti', 'Caputo', 'Montanari', 'Guerra', 'Palmieri', 'Bernardi', 'Martino', 'Fiore', 'De Rosa', 'Ferretti', 'Bellini', 'Basile', 'Riva']
+    },
+    Brazil: {
+      firstNames: ['Kaio', 'Luan', 'Yuri', 'Caua', 'Kaua', 'Ruan', 'Joao', 'Miguel', 'Bernardo', 'Heitor', 'Enzo', 'Lorenzo', 'Theo', 'Breno', 'Cesar', 'Fabricio', 'Leandro', 'Marcelo', 'Danilo', 'Fernando'],
+      lastNames: ['Silva', 'Santos', 'Oliveira', 'Souza', 'Rodrigues', 'Ferreira', 'Alves', 'Pereira', 'Lima', 'Gomes', 'Costa', 'Ribeiro', 'Martins', 'Carvalho', 'Almeida', 'Lopes', 'Soares', 'Fernandes', 'Vieira', 'Barbosa', 'Rocha', 'Dias', 'Nascimento', 'Andrade', 'Moreira', 'Nunes', 'Marques', 'Machado', 'Mendes', 'Freitas', 'Cardoso', 'Ramos', 'Goncalves', 'Santana', 'Teixeira', 'Moraes', 'Azevedo', 'Cavalcante', 'Campos', 'Tavares', 'Melo', 'Batista', 'Duarte', 'Pinto', 'Brito', 'Siqueira', 'Lacerda', 'Borges', 'Queiroz', 'Bezerra', 'Cunha', 'Aguiar', 'Nogueira', 'Peixoto', 'Figueiredo', 'Sales', 'Macedo', 'Farias', 'Magalhaes', 'Guimaraes', 'Pacheco', 'Coelho', 'Vargas', 'Barreto', 'Rezende', 'Fonseca', 'Antunes', 'Silveira', 'Prado', 'Medeiros', 'Moura', 'Viana', 'Pinheiro', 'Braga', 'Sampaio', 'Lemos', 'Amaral', 'Torres', 'Vidal', 'Caldas']
+    },
+    Netherlands: {
+      firstNames: ['Noud', 'Owen', 'Gijs', 'Ties', 'Willem', 'Joris', 'Bas', 'Mark', 'Rik', 'Jeroen', 'Pieter', 'Wouter', 'Bart', 'Robin', 'Stefan'],
+      lastNames: ['van Dijk', 'de Vries', 'van den Berg', 'van der Berg', 'Kok', 'Jacobs', 'de Haan', 'Vermeulen', 'van der Heijden', 'van der Veen', 'Kuipers', 'Veenstra', 'van der Laan', 'de Jong', 'Kuiper', 'Timmermans', 'Groen', 'Gerritsen', 'Jonker', 'van Dam', 'Smeets', 'ter Horst', 'de Bruin', 'van der Wal', 'Vink']
+    },
+    Portugal: {
+      firstNames: ['Nuno', 'Rui', 'Hugo', 'Sergio', 'Vasco', 'Bernardo', 'Henrique', 'Filipe', 'Ricardo', 'Paulo', 'Jorge', 'David', 'Daniel', 'Simao', 'Dario'],
+      lastNames: ['Mendes', 'Nogueira', 'Figueiredo', 'Azevedo', 'Fonseca', 'Machado', 'Melo', 'Brito', 'Tavares', 'Queiroz', 'Lemos', 'Amaral', 'Campos', 'Morais', 'Vaz', 'Barros', 'Correia', 'Guedes', 'Leite', 'Miranda', 'Moura', 'Nunes', 'Paiva', 'Pacheco', 'Valente']
+    },
+    Argentina: {
+      firstNames: ['Federico', 'Esteban', 'Leandro', 'Cristian', 'Damián', 'Ezequiel', 'Hernan', 'Patricio', 'Sebastián', 'Alan', 'Kevin', 'Brian', 'Gaston', 'Mauro', 'Marcos'],
+      lastNames: ['Gonzalez', 'Rodriguez', 'Gomez', 'Fernandez', 'Lopez', 'Diaz', 'Martinez', 'Perez', 'Garcia', 'Sanchez', 'Romero', 'Sosa', 'Torres', 'Alvarez', 'Ruiz', 'Ramirez', 'Flores', 'Benitez', 'Acosta', 'Medina', 'Herrera', 'Suarez', 'Aguirre', 'Gimenez', 'Gutierrez']
+    },
+    Belgium: {
+      firstNames: ['Bram', 'Dries', 'Kobe', 'Seppe', 'Wout', 'Sander', 'Joren', 'Ward', 'Niels', 'Dieter', 'Stijn', 'Benoit', 'Thibaut', 'Loic', 'Florian'],
+      lastNames: ['Janssen', 'De Vries', 'Vermeulen', 'Smets', 'De Backer', 'Van Damme', 'Hermans', 'Pauwels', 'Aerts', 'De Vos', 'Verhoeven', 'De Bruyn', 'Vandenberghe', 'Cools', 'Timmermans', 'Stevens', 'Smet', 'Van Acker', 'Bogaert', 'De Clercq', 'Lambrechts', 'Michiels', 'Segers', 'Van Hove', 'Desmet']
+    },
+    Croatia: {
+      firstNames: ['Marko', 'Ivan', 'Luka', 'Filip', 'Josip', 'Antonio', 'Karlo', 'Petar', 'Matej', 'David', 'Bruno', 'Fran', 'Borna', 'Marin', 'Nikola'],
+      lastNames: ['Horvat', 'Kovacevic', 'Babic', 'Maric', 'Juric', 'Novak', 'Kovacic', 'Knezevic', 'Vukovic', 'Markovic', 'Petrovic', 'Matic', 'Tomic', 'Pavlovic', 'Kovac', 'Bozic', 'Blazevic', 'Grgic', 'Peric', 'Filipovic', 'Vidovic', 'Radic', 'Saric', 'Lovric', 'Kralj']
+    },
+    Japan: {
+      firstNames: ['Haruto', 'Yuto', 'Sota', 'Yuki', 'Hayato', 'Kaito', 'Ren', 'Riku', 'Takumi', 'Daiki', 'Shota', 'Kenta', 'Ryota', 'Kohei', 'Yuma'],
+      lastNames: ['Sato', 'Suzuki', 'Takahashi', 'Tanaka', 'Watanabe', 'Ito', 'Yamamoto', 'Nakamura', 'Kobayashi', 'Kato', 'Yoshida', 'Yamada', 'Sasaki', 'Yamaguchi', 'Matsumoto', 'Inoue', 'Kimura', 'Hayashi', 'Shimizu', 'Yamazaki', 'Mori', 'Abe', 'Ikeda', 'Hashimoto', 'Ishikawa']
+    },
+    Scotland: {
+      firstNames: ['Callum', 'Fraser', 'Craig', 'Ross', 'Scott', 'Grant', 'Jamie', 'Kieran', 'Ewan', 'Aidan', 'Finlay', 'Rory', 'Brodie', 'Gavin', 'Duncan'],
+      lastNames: ['MacLeod', 'Campbell', 'Stewart', 'Robertson', 'Thomson', 'Anderson', 'MacDonald', 'Reid', 'Murray', 'Clark', 'Ross', 'Walker', 'Paterson', 'Young']
+    },
+    Wales: {
+      firstNames: ['Gareth', 'Rhys', 'Owain', 'Dylan', 'Iwan', 'Bryn', 'Ioan', 'Caleb', 'Ellis', 'Harri'],
+      lastNames: ['Jones', 'Williams', 'Davies', 'Evans', 'Thomas', 'Roberts', 'Lewis', 'Hughes', 'Morgan', 'Griffiths', 'Edwards', 'Owen', 'James', 'Rees', 'Pritchard', 'Vaughan', 'Bowe', 'Pugh', 'Parry']
+    },
+    Ireland: {
+      firstNames: ['Conor', 'Sean', 'Cian', 'Oisin', 'Darragh', 'Liam', 'Niall', 'Ronan', 'Shane', 'Eoin'],
+      lastNames: ['Murphy', 'Kelly', 'O Sullivan', 'Walsh', 'Smith', 'O Brien', 'Byrne', 'Ryan', 'O Connor', 'O Neill', 'Reilly', 'Doyle', 'McCarthy', 'Gallagher']
+    },
+    Austria: {
+      firstNames: ['Lukas', 'Tobias', 'Maximilian', 'Jakob', 'David', 'Felix', 'Jonas', 'Paul', 'Florian', 'Stefan', 'Philipp', 'Christoph', 'Sebastian', 'Matthias', 'Dominik', 'Simon'],
+      lastNames: ['Gruber', 'Huber', 'Bauer', 'Wagner', 'Müller', 'Pichler', 'Steiner', 'Moser', 'Mayer', 'Hofer', 'Leitner', 'Berger', 'Fuchs', 'Eder']
+    },
+    Switzerland: {
+      firstNames: ['Noah', 'Liam', 'Matteo', 'Leon', 'Luca', 'Elias', 'Julian', 'Nico', 'Fabian', 'Sandro'],
+      lastNames: ['Müller', 'Meier', 'Schmid', 'Keller', 'Weber', 'Huber', 'Schneider', 'Meyer', 'Steiner', 'Fischer', 'Gerber', 'Brunner', 'Baumann', 'Frei']
+    },
+    Denmark: {
+      firstNames: ['William', 'Noah', 'Oscar', 'Lucas', 'Carl', 'Oliver', 'Emil', 'Alfred', 'Malthe', 'Valdemar'],
+      lastNames: ['Nielsen', 'Jensen', 'Hansen', 'Pedersen', 'Andersen', 'Christensen', 'Larsen', 'Sorensen', 'Rasmussen', 'Jorgensen', 'Petersen', 'Madsen', 'Kristensen', 'Olsen']
+    },
+    Norway: {
+      firstNames: ['Jakob', 'Emil', 'Noah', 'Oliver', 'Filip', 'William', 'Lucas', 'Liam', 'Henrik', 'Oskar'],
+      lastNames: ['Hansen', 'Johansen', 'Olsen', 'Larsen', 'Andersen', 'Pedersen', 'Nilsen', 'Kristiansen', 'Jensen', 'Karlsen', 'Johnsen', 'Pettersen', 'Eriksen', 'Berg']
+    },
+    Sweden: {
+      firstNames: ['William', 'Liam', 'Noah', 'Hugo', 'Oliver', 'Lucas', 'Nils', 'Matteo', 'Valter', 'August'],
+      lastNames: ['Andersson', 'Johansson', 'Karlsson', 'Nilsson', 'Eriksson', 'Larsson', 'Olsson', 'Persson', 'Svensson', 'Gustafsson', 'Pettersson', 'Jonsson', 'Jansson', 'Hansson']
+    },
+    Turkey: {
+      firstNames: ['Yusuf', 'Eymen', 'Omer', 'Mirac', 'Kerem', 'Mustafa', 'Emir', 'Aras', 'Ali', 'Cinar'],
+      lastNames: ['Yilmaz', 'Kaya', 'Demir', 'Celik', 'Sahin', 'Yildiz', 'Yildirim', 'Ozturk', 'Aydin', 'Ozdemir', 'Arslan', 'Dogan', 'Kilic', 'Aslan']
+    },
+    Greece: {
+      firstNames: ['Georgios', 'Konstantinos', 'Dimitrios', 'Ioannis', 'Nikolaos', 'Panagiotis', 'Vasileios', 'Christos', 'Athanasios', 'Michail'],
+      lastNames: ['Papadopoulos', 'Pappas', 'Nikolaou', 'Georgiou', 'Vlahos', 'Angelopoulos', 'Karagiannis', 'Dimitriou', 'Oikonomou', 'Papageorgiou', 'Makris', 'Petrou', 'Alexiou', 'Katsaros']
+    },
+    Ukraine: {
+      firstNames: ['Oleksandr', 'Artem', 'Maksym', 'Bohdan', 'Dmytro', 'Vladyslav', 'Nazar', 'Taras', 'Mykola', 'Yevhen'],
+      lastNames: ['Melnyk', 'Shevchenko', 'Boyko', 'Kovalenko', 'Bondarenko', 'Tkachenko', 'Kovalchuk', 'Kravchenko', 'Oliynyk', 'Shevchuk', 'Polishchuk', 'Savchenko', 'Rudenko', 'Moroz']
+    },
+    Poland: {
+      firstNames: ['Antoni', 'Jan', 'Aleksander', 'Franciszek', 'Nikodem', 'Jakub', 'Leon', 'Stanislaw', 'Mikolaj', 'Szymon'],
+      lastNames: ['Nowak', 'Kowalski', 'Wisniewski', 'Wojcik', 'Kowalczyk', 'Kaminski', 'Lewandowski', 'Zielinski', 'Szymanski', 'Wozniak', 'Dabrowski', 'Kozlowski', 'Jankowski', 'Mazur']
+    },
+    Czechia: {
+      firstNames: ['Jakub', 'Jan', 'Tomas', 'Matyas', 'Adam', 'Filip', 'Vojtech', 'Lukas', 'Martin', 'Matej', 'Ondrej', 'Marek', 'Petr'],
+      lastNames: ['Novak', 'Svoboda', 'Novotny', 'Dvorak', 'Cerny', 'Prochazka', 'Kucera', 'Vesely', 'Horak', 'Nemec', 'Pokorny', 'Marek', 'Pospisil', 'Hajek']
+    },
+    Serbia: {
+      firstNames: ['Luka', 'Lazar', 'Vuk', 'Stefan', 'Aleksa', 'Filip', 'Nikola', 'Marko', 'Milos', 'Uros'],
+      lastNames: ['Jovanovic', 'Petrovic', 'Nikolic', 'Markovic', 'Djordjevic', 'Stojanovic', 'Ilic', 'Stankovic', 'Pavlovic', 'Milosevic', 'Popovic', 'Radovic', 'Kostic', 'Todorovic']
+    },
+    Hungary: {
+      firstNames: ['Bence', 'Mate', 'Dominik', 'Levente', 'Noel', 'Daniel', 'Marcell', 'Adam', 'Olivér', 'Balazs'],
+      lastNames: ['Nagy', 'Kovacs', 'Toth', 'Szabo', 'Horvath', 'Varga', 'Kiss', 'Molnar', 'Nemeth', 'Farkas', 'Balogh', 'Papp', 'Takacs', 'Juhasz']
+    },
+    Romania: {
+      firstNames: ['Andrei', 'Alexandru', 'Stefan', 'David', 'Matei', 'Gabriel', 'Ionut', 'Cristian', 'Mihai', 'Vlad'],
+      lastNames: ['Popa', 'Popescu', 'Radu', 'Dumitru', 'Stan', 'Stoica', 'Gheorghe', 'Matei', 'Ciobanu', 'Ionescu', 'Rusu', 'Marin', 'Tudor', 'Dobre']
+    },
+    Bulgaria: {
+      firstNames: ['Aleksandar', 'Georgi', 'Martin', 'Kaloyan', 'Boris', 'Dimitar', 'Teodor', 'Daniel', 'Nikola', 'Viktor', 'Ivaylo', 'Petar'],
+      lastNames: ['Ivanov', 'Georgiev', 'Dimitrov', 'Petrov', 'Nikolov', 'Hristov', 'Stoyanov', 'Todorov', 'Iliev', 'Angelov', 'Vasilev', 'Atanasov', 'Kolev', 'Marin']
+    },
+    Slovakia: {
+      firstNames: ['Jakub', 'Samuel', 'Adam', 'Michal', 'Oliver', 'Filip', 'Tomas', 'Martin', 'Lukas', 'Matej'],
+      lastNames: ['Horvath', 'Kovac', 'Varga', 'Toth', 'Nagy', 'Balaz', 'Szabo', 'Molnar', 'Balog', 'Lukac', 'Novak', 'Kral', 'Bielik', 'Polak']
+    },
+    Slovenia: {
+      firstNames: ['Luka', 'Filip', 'Nik', 'Jakob', 'Mark', 'Liam', 'Lan', 'Oskar', 'Tim', 'Lovro'],
+      lastNames: ['Novak', 'Horvat', 'Kovac', 'Krajnc', 'Zupancic', 'Potocnik', 'Kovacic', 'Mlakar', 'Kos', 'Vidmar', 'Golob', 'Turk', 'Bozic', 'Kralj']
+    },
+    Cyprus: {
+      firstNames: ['Andreas', 'Giorgos', 'Michalis', 'Nikos', 'Costas', 'Christos', 'Panagiotis', 'Marios', 'Stavros', 'Kyriakos', 'Antonis', 'Sotiris'],
+      lastNames: ['Georgiou', 'Charalambous', 'Ioannou', 'Nicolaou', 'Christodoulou', 'Constantinou', 'Michael', 'Savva', 'Demetriou', 'Andreou', 'Kyriacou', 'Stylianou', 'Antoniou', 'Panayi', 'Hadjis']
+    },
+    Azerbaijan: {
+      firstNames: ['Ali', 'Huseyn', 'Yusif', 'Umid', 'Murad', 'Omar', 'Mahammad', 'Tunar', 'Rashad', 'Farid', 'Elvin', 'Kamran'],
+      lastNames: ['Mammadov', 'Aliyev', 'Hasanov', 'Huseynov', 'Quliyev', 'Rahimov', 'Karimov', 'Ibrahimov', 'Ahmadov', 'Jafarov', 'Mustafayev', 'Suleymanov', 'Babayev', 'Taghiyev', 'Rzayev']
+    },
+    Israel: {
+      firstNames: ['Noam', 'David', 'Uri', 'Ariel', 'Eitan', 'Daniel', 'Itai', 'Yonatan', 'Omer', 'Amit', 'Ido', 'Lavi'],
+      lastNames: ['Cohen', 'Levi', 'Mizrahi', 'Peretz', 'Biton', 'Dahan', 'Avraham', 'Friedman', 'Malka', 'Azulay', 'Katz', 'Yosef', 'Amar', 'Ohayon', 'Hadad']
+    },
+    Iceland: {
+      firstNames: ['Aron', 'Alexander', 'Emil', 'Kari', 'Viktor', 'Jon', 'Sigurdur', 'Gunnar', 'Olafur', 'Einar', 'Kristjan', 'Bjorn'],
+      lastNames: ['Jonsson', 'Sigurdsson', 'Gudmundsson', 'Einarsson', 'Gunnarsson', 'Olafsson', 'Magnusson', 'Kristjansson', 'Bjornsson', 'Stefansson', 'Johannsson', 'Halldorsson', 'Palson', 'Ragnarsson', 'Thorsson']
+    },
+    Finland: {
+      firstNames: ['Leo', 'Eino', 'Oliver', 'Elias', 'Onni', 'Vaino', 'Toivo', 'Oiva', 'Joel', 'Mikael', 'Aleksi', 'Lauri'],
+      lastNames: ['Korhonen', 'Virtanen', 'Makinen', 'Nieminen', 'Makela', 'Hamalainen', 'Laine', 'Heikkinen', 'Koskinen', 'Jarvinen', 'Lehtonen', 'Lehtinen', 'Saarinen', 'Salminen', 'Heinonen']
+    },
+    Uruguay: {
+      firstNames: ['Mateo', 'Bautista', 'Santiago', 'Felipe', 'Joaquin', 'Thiago', 'Lucas', 'Agustin', 'Ignacio', 'Martin'],
+      lastNames: ['Rodriguez', 'Gonzalez', 'Martinez', 'Fernandez', 'Perez', 'Garcia', 'Silva', 'Lopez', 'Pereira', 'Sosa', 'Diaz', 'Alvarez', 'Suarez', 'Mendez']
+    },
+    Colombia: {
+      firstNames: ['Santiago', 'Mateo', 'Samuel', 'Sebastian', 'Matias', 'Alejandro', 'Emiliano', 'Diego', 'Daniel', 'Nicolas'],
+      lastNames: ['Rodriguez', 'Martinez', 'Garcia', 'Gomez', 'Lopez', 'Gonzalez', 'Hernandez', 'Sanchez', 'Ramirez', 'Perez', 'Diaz', 'Torres', 'Rojas', 'Vargas']
+    },
+    Ecuador: {
+      firstNames: ['Mateo', 'Thiago', 'Liam', 'Dylan', 'Matias', 'Sebastian', 'Lucas', 'Samuel', 'Emiliano', 'Gael', 'Angel', 'Isaac'],
+      lastNames: ['Zambrano', 'Sanchez', 'Rodriguez', 'Garcia', 'Lopez', 'Mendoza', 'Cedeño', 'Vera', 'Chavez', 'Torres', 'Morales', 'Castro', 'Ortega', 'Salazar', 'Paredes']
+    },
+    Chile: {
+      firstNames: ['Mateo', 'Gaspar', 'Lucas', 'Santiago', 'Benjamin', 'Vicente', 'Agustin', 'Tomas', 'Maximo', 'Alonso', 'Joaquin', 'Martin'],
+      lastNames: ['Gonzalez', 'Munoz', 'Rojas', 'Diaz', 'Perez', 'Soto', 'Contreras', 'Silva', 'Martinez', 'Sepulveda', 'Morales', 'Rodriguez', 'Lopez', 'Fuentes', 'Hernandez']
+    },
+    Nigeria: {
+      firstNames: ['Chinedu', 'Emeka', 'Tunde', 'Sadiq', 'Ibrahim', 'Samuel', 'Victor', 'Emmanuel', 'Daniel', 'Joseph'],
+      lastNames: ['Okafor', 'Balogun', 'Adebayo', 'Ogunleye', 'Eze', 'Chukwu', 'Ibrahim', 'Musa', 'Abubakar', 'Olawale', 'Nwosu', 'Okonkwo', 'Suleiman', 'Bello']
+    },
+    Senegal: {
+      firstNames: ['Mamadou', 'Ibrahima', 'Cheikh', 'Ousmane', 'Moussa', 'Abdoulaye', 'Pape', 'Saliou', 'Modou', 'Lamine'],
+      lastNames: ['Ndiaye', 'Diop', 'Fall', 'Diallo', 'Ba', 'Sy', 'Sarr', 'Gueye', 'Faye', 'Mbaye', 'Cisse', 'Seck', 'Thiam', 'Diouf', 'Kouyate', 'Mendie', 'Samb', 'Niang']
+    },
+    Morocco: {
+      firstNames: ['Youssef', 'Mohamed', 'Amine', 'Adam', 'Rayan', 'Mehdi', 'Omar', 'Hamza', 'Ayoub', 'Anas'],
+      lastNames: ['Alaoui', 'Bennani', 'El Idrissi', 'Berrada', 'Tazi', 'Fassi', 'Benali', 'Chraibi', 'Kettani', 'Lahlou', 'Mansouri', 'El Amrani', 'Ziani', 'Haddad']
+    },
+    IvoryCoast: {
+      firstNames: ['Kouassi', 'Yao', 'Koffi', 'Serge', 'Franck', 'Wilfried', 'Max', 'Eric', 'Jean', 'Ibrahim'],
+      lastNames: ['Kone', 'Coulibaly', 'Traore', 'Diallo', 'Bamba', 'Toure', 'Yao', 'Kouassi', 'Koffi', 'N Guessan', 'Ouattara', 'Diabate', 'Fofana', 'Sangare']
+    },
+    Ghana: {
+      firstNames: ['Kwame', 'Kofi', 'Yaw', 'Kojo', 'Emmanuel', 'Samuel', 'Daniel', 'Joseph', 'Michael', 'Isaac'],
+      lastNames: ['Mensah', 'Osei', 'Boateng', 'Appiah', 'Owusu', 'Asante', 'Agyemang', 'Amoah', 'Frimpong', 'Adjei', 'Opoku', 'Darko', 'Boadu', 'Antwi']
+    },
+    Egypt: {
+      firstNames: ['Mohamed', 'Ahmed', 'Mahmoud', 'Omar', 'Youssef', 'Karim', 'Tarek', 'Mostafa', 'Hassan', 'Ali', 'Khaled', 'Amr'],
+      lastNames: ['Mohamed', 'Ahmed', 'Mahmoud', 'Hassan', 'Ibrahim', 'Ali', 'Sayed', 'Hussein', 'El-Sayed', 'Mostafa', 'Abdelrahman', 'Mansour', 'Nasser', 'Soliman', 'Fathy', 'Zaki', 'Gaber', 'El-Shenawy', 'Ashour']
+    },
+    Cameroon: {
+      firstNames: ['Samuel', 'Jean', 'Paul', 'Eric', 'Christian', 'Patrick', 'Michel', 'Franck', 'Andre', 'Olivier', 'Brice', 'Joel'],
+      lastNames: ['Nkomo', 'Mbarga', 'Atangana', 'Etoa', 'Fouda', 'Mvondo', 'Ndongo', 'Onana', 'Abanda', 'Biloa', 'Essomba', 'Mballa', 'Ndi', 'Tchatchoua', 'Kameni']
+    },
+    SouthKorea: {
+      firstNames: ['Minjun', 'Seojun', 'Doyun', 'Yejun', 'Siwoo', 'Hajun', 'Jiho', 'Juwon', 'Gunwoo', 'Hyunwoo', 'Jimin', 'Seunghyun'],
+      lastNames: ['Kim', 'Lee', 'Park', 'Choi', 'Jung', 'Kang', 'Cho', 'Yoon', 'Jang', 'Lim', 'Han', 'Oh', 'Seo', 'Shin', 'Kwon', 'Hwang', 'Ahn', 'Song', 'Ryu', 'Hong']
+    },
+    Australia: {
+      firstNames: ['Oliver', 'Noah', 'Jack', 'William', 'Leo', 'Lucas', 'Thomas', 'Henry', 'Charlie', 'James', 'Liam', 'Ethan'],
+      lastNames: ['Smith', 'Jones', 'Williams', 'Brown', 'Wilson', 'Taylor', 'Johnson', 'White', 'Martin', 'Anderson', 'Thompson', 'Nguyen', 'Thomas', 'Walker', 'Harris']
+    },
+    USA: {
+      firstNames: ['Liam', 'Noah', 'Oliver', 'Elijah', 'James', 'William', 'Benjamin', 'Lucas', 'Henry', 'Theodore'],
+      lastNames: ['Smith', 'Johnson', 'Williams', 'Brown', 'Jones', 'Garcia', 'Miller', 'Davis', 'Rodriguez', 'Martinez', 'Hernandez', 'Lopez', 'Gonzalez', 'Wilson']
+    },
+    Mexico: {
+      firstNames: ['Santiago', 'Mateo', 'Sebastian', 'Leonardo', 'Matias', 'Emiliano', 'Diego', 'Daniel', 'Miguel', 'Alexander', 'Alejandro', 'Gael'],
+      lastNames: ['Hernandez', 'Garcia', 'Martinez', 'Lopez', 'Gonzalez', 'Perez', 'Rodriguez', 'Sanchez', 'Ramirez', 'Cruz', 'Flores', 'Gomez', 'Morales', 'Vazquez', 'Reyes']
+    },
+    Canada: {
+      firstNames: ['Noah', 'Liam', 'Jackson', 'Lucas', 'Oliver', 'Benjamin', 'Leo', 'William', 'Theodore', 'Ethan', 'Owen', 'Nathan'],
+      lastNames: ['Smith', 'Brown', 'Tremblay', 'Martin', 'Roy', 'Gagnon', 'Lee', 'Wilson', 'Johnson', 'MacDonald', 'Taylor', 'Campbell', 'Anderson', 'Jones', 'Leblanc']
+    }
+  };
+  Object.keys(extraNames).forEach(nat => {
+    const base = NATIONALITY_NAME_DATABASE[nat];
+    const ex = extraNames[nat];
+    if (!base || !ex) return;
+    base.firstNames = [...new Set([...base.firstNames, ...(ex.firstNames || [])])];
+    base.lastNames = [...new Set([...base.lastNames, ...(ex.lastNames || [])])];
+  });
+})();
