@@ -50018,7 +50018,7 @@ body:not(.main-menu-active) .status-header {
   background-color: var(--club-header-tint-glass, rgba(24, 29, 36, 0.86)) !important;
   backdrop-filter: blur(18px) saturate(140%) !important;
   -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
-  border-bottom: 1px solid var(--club-header-border, rgba(255, 255, 255, 0.14)) !important;
+  border-bottom: none !important;
 }
 
 body:not(.main-menu-active) .status-header::before {
@@ -50213,19 +50213,20 @@ body:not(.main-menu-active) #view-office #btn-open-secretary-modal.secretary-bri
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
 
-/* 作戦ボード：親パネルのひと続き背景と四隅の飛び出しを解消し、各ブロックを独立した角丸半透明カードに分離 */
+/* 作戦ボード：親パネルのひと続き背景と四隅の飛び出しを解消し、各ブロックを独立した角丸半透明カードに分離（隙間はホーム基準に統一） */
 body:not(.main-menu-active) #view-roster #tactical-board-panel.tactical-board-panel {
   background: transparent !important;
   background-color: transparent !important;
   border: none !important;
   box-shadow: none !important;
+  margin-bottom: 0 !important;
 }
 body:not(.main-menu-active) #view-roster #tactical-manager-banner.tactical-manager-banner {
   background: rgba(14, 18, 22, 0.78) !important;
   background-color: rgba(14, 18, 22, 0.78) !important;
   border-radius: 12px !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  margin-bottom: 10px !important;
+  margin-bottom: var(--card-stack-gap, 6px) !important;
 }
 body:not(.main-menu-active) #view-roster .tb-pitch-wrap {
   background: rgba(14, 18, 22, 0.76) !important;
@@ -50240,12 +50241,44 @@ body:not(.main-menu-active) #view-roster .club-detail-pitch-footer.tb-pitch-foot
   border-radius: 0 0 13px 13px !important;
 }
 body:not(.main-menu-active) #view-roster .pitch-sub-box {
-  margin-top: 10px !important;
+  margin-top: var(--card-stack-gap, 6px) !important;
+  margin-bottom: 0 !important;
   border-radius: 14px !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
 
-/* 大会タブのカレンダー（#team-subview-schedule）：モーダル内カレンダーは保護しつつ半透明化 */
+/* 全タブのカード間ギャップをホームタブ基準（モバイル 6px / PC 8px）に統一 */
+:root {
+  --card-stack-gap: 8px;
+}
+@media (max-width: 768px) {
+  :root {
+    --card-stack-gap: 6px;
+  }
+}
+body:not(.main-menu-active) #view-office.office-hub-view,
+body:not(.main-menu-active) #view-team .team-subview,
+body:not(.main-menu-active) #view-facilities .facilities-subview,
+body:not(.main-menu-active) #view-market .market-subview {
+  gap: var(--card-stack-gap) !important;
+}
+body:not(.main-menu-active) #view-facilities .facilities-sub-panel-top,
+body:not(.main-menu-active) #view-facilities .panel + .panel,
+body:not(.main-menu-active) #view-team .panel + .panel,
+body:not(.main-menu-active) #view-market .panel + .panel,
+body:not(.main-menu-active) #view-roster .panel + .panel {
+  margin-top: var(--card-stack-gap) !important;
+}
+body:not(.main-menu-active) #view-facilities .panel,
+body:not(.main-menu-active) #view-team .panel,
+body:not(.main-menu-active) #view-market .panel {
+  margin-bottom: 0 !important;
+}
+body:not(.main-menu-active) #view-roster .tactical-board-grid {
+  gap: 0 !important;
+}
+
+/* 大会タブのカレンダー（#team-subview-schedule）：試合日（.has-match / .match-comp-*）の色は完全に保持しつつ通常日のみ半透明化 */
 body:not(.main-menu-active) #view-team #team-subview-schedule .schedule-view-controls {
   background: rgba(14, 18, 22, 0.76) !important;
   background-color: rgba(14, 18, 22, 0.76) !important;
@@ -50258,15 +50291,11 @@ body:not(.main-menu-active) #view-team #team-subview-schedule .calendar-weekdays
   background: rgba(14, 18, 22, 0.76) !important;
   background-color: rgba(14, 18, 22, 0.76) !important;
 }
-body:not(.main-menu-active) #view-team #team-subview-schedule .cal-day-cell:not(.is-current-day):not(.match-next) {
-  background: rgba(20, 25, 31, 0.42) !important;
-  background-color: rgba(20, 25, 31, 0.42) !important;
+body:not(.main-menu-active) #view-team #team-subview-schedule .cal-day-cell:not(.has-match):not(.is-current-day):not(.match-next) {
+  background: rgba(20, 25, 31, 0.36) !important;
+  background-color: rgba(20, 25, 31, 0.36) !important;
 }
-body:not(.main-menu-active) #view-team #team-subview-schedule .cal-day-cell.is-alt-month:not(.has-match):not(.is-current-day) {
-  background: rgba(14, 18, 22, 0.28) !important;
-  background-color: rgba(14, 18, 22, 0.28) !important;
-}
-body:not(.main-menu-active) #view-team #team-subview-schedule .cal-day-cell.has-match:not(.is-current-day):not(.match-next) {
-  background: rgba(24, 30, 38, 0.56) !important;
-  background-color: rgba(24, 30, 38, 0.56) !important;
+body:not(.main-menu-active) #view-team #team-subview-schedule .cal-day-cell.is-alt-month:not(.has-match):not(.is-current-day):not(.match-next) {
+  background: rgba(14, 18, 22, 0.24) !important;
+  background-color: rgba(14, 18, 22, 0.24) !important;
 }
