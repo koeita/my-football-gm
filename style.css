@@ -50469,3 +50469,42 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 :is(.roster-table, .cd-squad-table) :is(th, td).sq-col-wage {
   width: 80px !important; min-width: 80px !important; max-width: 80px !important;
 }
+
+/* 移籍市場・獲得ターゲット・ユース・順位表・スタッツランキング・選手/クラブ詳細の数値列も中央揃え＋左右対称パディングで統一 */
+:is(
+  .market-table,
+  .shortlist-table,
+  .youth-squad-table,
+  .youth-reports-table,
+  .standings-table,
+  .office-mini-standings-table,
+  .stats-ranking-table,
+  .pstat-comp-table,
+  .profile-yearly-table,
+  .cd-venue-table
+) :is(th.col-num, td.col-num, th.col-pts, td.col-pts) {
+  text-align: center !important;
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+}
+
+/* 財務履歴テーブルは金額の桁揃えを維持しつつ、見出しと数値の左右パディングを完全一致させる */
+.finance-history-table :is(th.col-num, td.col-num) {
+  text-align: right !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+}
+
+/* 移籍市場・獲得ターゲットの数値列幅（タブや文字長でラベルと数値が窮屈にならないよう整える） */
+:is(.market-table, .shortlist-table) :is(th, td).col-num {
+  white-space: nowrap;
+}
+:is(.market-table, .shortlist-table) thead th.col-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 順位表の右端（勝点）だけ端に張り付かないよう対称的な右余白を確保 */
+.standings-table :is(th.col-pts, td.col-pts) {
+  padding-left: 4px !important;
+  padding-right: 8px !important;
+}
