@@ -50154,7 +50154,7 @@ body:not(.main-menu-active) :is(#view-office, #view-team, #view-roster, #view-fa
   background-color: rgba(46, 204, 113, 0.18) !important;
 }
 
-/* 横スクロールテーブルの左固定列：後ろのスクロール文字が一切透けない完全不透明で固定 */
+/* 横スクロールテーブル（選手一覧・移籍市場）の左固定列：後ろのスクロール文字が一切透けない完全不透明で固定 */
 body:not(.main-menu-active) #view-roster .roster-table th.col-pos,
 body:not(.main-menu-active) #view-roster .roster-table td.col-pos,
 body:not(.main-menu-active) #view-roster .roster-table th.col-name,
@@ -50162,11 +50162,7 @@ body:not(.main-menu-active) #view-roster .roster-table td.col-name,
 body:not(.main-menu-active) #view-market .market-table th.col-pos,
 body:not(.main-menu-active) #view-market .market-table td.col-pos,
 body:not(.main-menu-active) #view-market .market-table th.col-name,
-body:not(.main-menu-active) #view-market .market-table td.col-name,
-body:not(.main-menu-active) #view-team .standings-table th.col-rank,
-body:not(.main-menu-active) #view-team .standings-table td.col-rank,
-body:not(.main-menu-active) #view-team .standings-table th.col-team,
-body:not(.main-menu-active) #view-team .standings-table td.col-team {
+body:not(.main-menu-active) #view-market .market-table td.col-name {
   background: #0f1318 !important;
   background-color: #0f1318 !important;
 }
@@ -50174,17 +50170,26 @@ body:not(.main-menu-active) #view-team .standings-table td.col-team {
 body:not(.main-menu-active) #view-roster .roster-table thead th.col-pos,
 body:not(.main-menu-active) #view-roster .roster-table thead th.col-name,
 body:not(.main-menu-active) #view-market .market-table thead th.col-pos,
-body:not(.main-menu-active) #view-market .market-table thead th.col-name,
-body:not(.main-menu-active) #view-team .standings-table thead th.col-rank,
-body:not(.main-menu-active) #view-team .standings-table thead th.col-team {
+body:not(.main-menu-active) #view-market .market-table thead th.col-name {
   background: #0d1116 !important;
   background-color: #0d1116 !important;
 }
 
-body:not(.main-menu-active) #view-team .standings-table tr.row-player-club td.col-rank,
-body:not(.main-menu-active) #view-team .standings-table tr.row-player-club td.col-team {
-  background: #142a1e !important;
-  background-color: #142a1e !important;
+/* 順位表（#view-team）：全列1画面に収まるため左2列（#・チーム）の不透明指定を外し、全列フラットに透過を統一 */
+body:not(.main-menu-active) #view-team .standings-table thead th.col-rank,
+body:not(.main-menu-active) #view-team .standings-table thead th.col-team {
+  background: rgba(14, 18, 22, 0.80) !important;
+  background-color: rgba(14, 18, 22, 0.80) !important;
+}
+body:not(.main-menu-active) #view-team .standings-table tbody tr:not(.row-player-club) td.col-rank,
+body:not(.main-menu-active) #view-team .standings-table tbody tr:not(.row-player-club) td.col-team {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+body:not(.main-menu-active) #view-team .standings-table tbody tr.row-player-club td.col-rank,
+body:not(.main-menu-active) #view-team .standings-table tbody tr.row-player-club td.col-team {
+  background: rgba(46, 204, 113, 0.18) !important;
+  background-color: rgba(46, 204, 113, 0.18) !important;
 }
 
 /* 施設・長期投資イラスト枠の角丸背面の透け感を整える */
@@ -50306,4 +50311,62 @@ body:not(.main-menu-active) #view-team #team-subview-schedule .cal-day-cell:not(
 body:not(.main-menu-active) #view-team #team-subview-schedule .cal-day-cell.is-alt-month:not(.has-match):not(.is-current-day):not(.match-next) {
   background: rgba(14, 18, 22, 0.24) !important;
   background-color: rgba(14, 18, 22, 0.24) !important;
+}
+
+/* 大会タブ（#view-team）のトーナメント表・日程リスト・スタッツ・記録・表彰も半透明に統一 */
+body:not(.main-menu-active) #view-team .cup-round-tabs,
+body:not(.main-menu-active) #view-team .cup-round-matches-grid:not(.is-final-round),
+body:not(.main-menu-active) #view-team .euro-schedule-list-wrapper,
+body:not(.main-menu-active) #view-team .euro-schedule-tabs,
+body:not(.main-menu-active) #view-team .euro-tree-viewport {
+  background: rgba(14, 18, 22, 0.56) !important;
+  background-color: rgba(14, 18, 22, 0.56) !important;
+}
+
+body:not(.main-menu-active) #view-team .cup-round-meta,
+body:not(.main-menu-active) #view-team .cup-champion-bar:not(.is-player-champion),
+body:not(.main-menu-active) #view-team .bracket-match-placeholder,
+body:not(.main-menu-active) #view-team .euro-tree-final-head {
+  background: rgba(18, 22, 27, 0.56) !important;
+  background-color: rgba(18, 22, 27, 0.56) !important;
+}
+
+body:not(.main-menu-active) #view-team .bracket-match-card:not(.is-player-match),
+body:not(.main-menu-active) #view-team .euro-tree-node:not(.is-player-team):not(.is-loser):not(.is-tbd),
+body:not(.main-menu-active) #view-team .euro-tree-champion:not(.is-player-champion):not(.is-empty),
+body:not(.main-menu-active) #view-team .euro-tree-final-card {
+  background: rgba(24, 29, 36, 0.62) !important;
+  background-color: rgba(24, 29, 36, 0.62) !important;
+}
+
+body:not(.main-menu-active) #view-team .bracket-match-card.is-player-match {
+  background: rgba(46, 204, 113, 0.14) !important;
+  background-color: rgba(46, 204, 113, 0.14) !important;
+}
+
+body:not(.main-menu-active) #view-team .euro-tree-node.is-loser,
+body:not(.main-menu-active) #view-team .euro-tree-node.is-tbd,
+body:not(.main-menu-active) #view-team .euro-tree-champion.is-empty {
+  background: rgba(16, 20, 25, 0.48) !important;
+  background-color: rgba(16, 20, 25, 0.48) !important;
+}
+
+body:not(.main-menu-active) #view-team .schedule-view-toggle,
+body:not(.main-menu-active) #view-team .pstat-mode-toggle {
+  background: rgba(18, 22, 27, 0.62) !important;
+  background-color: rgba(18, 22, 27, 0.62) !important;
+}
+
+body:not(.main-menu-active) #view-team .schedule-fixture-card:not(.fixture-next),
+body:not(.main-menu-active) #view-team .fixture-card:not(.fixture-next),
+body:not(.main-menu-active) #view-team .records-stat-box,
+body:not(.main-menu-active) #view-team .records-section,
+body:not(.main-menu-active) #view-team .trophy-cabinet-grid {
+  background: rgba(18, 22, 27, 0.56) !important;
+  background-color: rgba(18, 22, 27, 0.56) !important;
+}
+
+body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hover {
+  background: rgba(35, 39, 44, 0.68) !important;
+  background-color: rgba(35, 39, 44, 0.68) !important;
 }
