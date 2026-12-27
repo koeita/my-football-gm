@@ -48471,6 +48471,12 @@ body:not(.main-menu-active) .tab-view {
   opacity: 0.9;
 }
 
+.status-header {
+  border-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}
+
 .status-header .club-title > span,
 .status-header .gm-badge,
 .status-header .brand-top-row .target-rank-badge,
