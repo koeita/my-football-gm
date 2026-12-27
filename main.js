@@ -22763,9 +22763,9 @@ function renderFacilitiesAndYouth() {
         pipsHtml += `<span class="facility-pip ${i <= lv ? 'pip-active active' : ''}"></span>`;
       }
 
-      let btnLabel = isMax ? 'MAX達成' : `Lv.${lv + 1} 改修（${formatMoney(nextCost)}）`;
+      let btnLabel = isMax ? 'MAX' : `Lv.${lv + 1} ${formatMoney(nextCost)}`;
       if (!isMax && playerClub.funds < nextCost) {
-        btnLabel = `資金不足（${formatMoney(nextCost)}）`;
+        btnLabel = `不足 ${formatMoney(nextCost)}`;
       }
 
       const curEffect = typeof def.getEffectText === 'function' ? def.getEffectText(lv) : '';
@@ -22776,12 +22776,12 @@ function renderFacilitiesAndYouth() {
       const canReno = cond < 100 && playerClub.funds >= renoCost && !gameState.isGameOver && !gameState.isSimulating;
       const condRowHtml = showCondition
         ? `<div class="facility-cond-row mono">
-             <span class="metric-caption">設備状態</span>
-             <strong class="${condCls}">${cond}%${cond < 70 ? '（効率低下）' : ''}</strong>
+             <span class="metric-caption">状態</span>
+             <strong class="${condCls}">${cond}%${cond < 70 ? ' 低下' : ''}</strong>
            </div>`
         : '';
       const renoBtnHtml = cond < 100
-        ? `<button type="button" class="btn btn-secondary btn-sm btn-renovate-facility" data-renovate-facility="${key}" ${canReno ? '' : 'disabled'}>リノベ（${formatMoney(renoCost)}）</button>`
+        ? `<button type="button" class="btn btn-secondary btn-sm btn-renovate-facility" data-renovate-facility="${key}" ${canReno ? '' : 'disabled'}>リノベ ${formatMoney(renoCost)}</button>`
         : '';
 
       return `
@@ -60693,91 +60693,123 @@ function renderClubPrestigePanel(playerClub) {
     summaryMetaEl.textContent = `ミュージアム Lv.${curMuseum.level}/5 · 銅像 ${statues.length}/${statueCfg.maxStatues} · 提携 ${activeSats.length}/3`;
   }
 
-  const statuesRowsHtml = statues.map(st => {
-    const spec = st.avatarSpec || { id: st.playerId, name: st.playerName, pos: st.pos || 'CF' };
-    const avHtml = typeof renderAwardPlayerAvatarHtml === 'function'
-      ? renderAwardPlayerAvatarHtml(st.playerId, spec, playerClub, 28, 'awards-row-avatar')
-      : '';
-    return `
-      <div class="prestige-flat-row">
-        <div class="prestige-row-left">
-          ${avHtml}
-          <div class="prestige-row-info">
-            <div class="prestige-row-title">${escapeCommHtml(st.playerName || '')} <span class="pos-inline pos-${escapeCommHtml(st.pos || 'CF')} mono">${escapeCommHtml(st.pos || 'CF')}</span></div>
-            <div class="prestige-row-sub mono">${st.apps || 0}試 ${st.goals || 0}G · ${escapeCommHtml(st.builtYear || `S${st.builtSeason || 1}`)}建立</div>
+  const statuesRowsHtml = statues.length > 0
+    ? `<div class="prestige-statue-built-list">${statues.map(st => {
+        const spec = st.avatarSpec || { id: st.playerId, name: st.playerName, pos: st.pos || 'CF' };
+        const avHtml = typeof renderAwardPlayerAvatarHtml === 'function'
+          ? renderAwardPlayerAvatarHtml(st.playerId, spec, playerClub, 26, 'awards-row-avatar')
+          : '';
+        return `
+          <div class="prestige-sat-row">
+            <div class="prestige-sat-left">
+              ${avHtml}
+              <div class="prestige-sat-info">
+                <div class="prestige-sat-name">${escapeCommHtml(st.playerName || '')} <span class="pos-inline pos-${escapeCommHtml(st.pos || 'CF')} mono">${escapeCommHtml(st.pos || 'CF')}</span></div>
+                <div class="prestige-sat-tag mono">${st.apps || 0}試 ${st.goals || 0}G · ${escapeCommHtml(st.builtYear || `S${st.builtSeason || 1}`)}</div>
+              </div>
+            </div>
+            <div class="prestige-sat-right mono accent-gold">上限 +2,500</div>
           </div>
-        </div>
-        <div class="prestige-row-right mono accent-gold">ファン上限 +2,500</div>
-      </div>
-    `;
-  }).join('');
+        `;
+      }).join('')}</div>`
+    : '';
 
-  const statueBuilderHtml = nextStatueCost !== null
+  const statueActionHtml = nextStatueCost !== null
     ? (eligibleLegends.length > 0
         ? `
-          <div class="prestige-statue-builder">
-            <select id="prestige-statue-select" class="prestige-statue-select" aria-label="銅像建立レジェンド選択">
-              ${eligibleLegends.map(leg => `<option value="${escapeCommHtml(leg.id)}">${escapeCommHtml(leg.name)}（${escapeCommHtml(leg.pos)} · ${leg.apps || 0}試 ${leg.goals || 0}G）</option>`).join('')}
-            </select>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-build-legend-statue" ${canBuildStatue ? '' : 'disabled'}>建立（${formatMoney(nextStatueCost)}）</button>
-          </div>
+          <select id="prestige-statue-select" class="prestige-statue-select-compact" aria-label="銅像建立レジェンド選択">
+            ${eligibleLegends.map(leg => `<option value="${escapeCommHtml(leg.id)}">${escapeCommHtml(leg.name)} (${leg.apps || 0}試)</option>`).join('')}
+          </select>
+          <button type="button" class="btn btn-primary btn-sm prestige-card-btn" id="btn-build-legend-statue" ${canBuildStatue ? '' : 'disabled'}>建立 ${formatMoney(nextStatueCost)}</button>
         `
-        : '<div class="prestige-row-sub" style="padding:4px 0 8px;">殿堂入り引退選手（通算150試合以上・100得点以上・永久欠番など）が誕生すると銅像を建立できます。</div>')
-    : '<div class="prestige-row-sub accent-green" style="padding:4px 0 8px;">全5基のレジェンド銅像を建立済</div>';
+        : `<button type="button" class="btn btn-secondary btn-sm prestige-card-btn" disabled>対象レジェンド待ち</button>`)
+    : '<button type="button" class="btn btn-secondary btn-sm prestige-card-btn" disabled>全5基 建立済</button>';
 
   const satRowsHtml = satRegions.map(reg => {
     const isOn = activeSats.includes(reg.id);
     const canSign = !isOn && activeSats.length < 3 && (playerClub.funds || 0) >= reg.annualFee && !gameState.isGameOver && !gameState.isSimulating;
+    const tagText = reg.shortTag || reg.desc || '';
     return `
-      <div class="prestige-flat-row ${isOn ? 'is-active-partner' : ''}">
-        <div class="prestige-row-left">
-          <div class="prestige-row-info">
-            <div class="prestige-row-title">${escapeCommHtml(reg.name)} <span class="mono text-muted" style="font-size:11px;font-weight:400;">${escapeCommHtml(reg.partnerName)}</span></div>
-            <div class="prestige-row-sub">${escapeCommHtml(reg.desc)}</div>
+      <div class="prestige-sat-row ${isOn ? 'is-active-partner' : ''}">
+        <div class="prestige-sat-left">
+          <div class="prestige-sat-info">
+            <div class="prestige-sat-name">${escapeCommHtml(reg.name)}</div>
+            <div class="prestige-sat-tag mono">${escapeCommHtml(tagText)}</div>
           </div>
         </div>
-        <div class="prestige-row-right">
-          <span class="mono ${isOn ? 'accent-green' : 'accent-gold'}" style="font-size:11.5px;font-weight:700;">年額 ${formatMoney(reg.annualFee)}</span>
+        <div class="prestige-sat-right">
+          <span class="prestige-sat-fee mono ${isOn ? 'accent-green' : 'accent-gold'}">${formatMoney(reg.annualFee)}/年</span>
           ${isOn
-            ? `<button type="button" class="btn btn-secondary btn-sm" data-toggle-satellite="${escapeCommHtml(reg.id)}">契約解除</button>`
-            : `<button type="button" class="btn btn-primary btn-sm" data-toggle-satellite="${escapeCommHtml(reg.id)}" ${canSign ? '' : 'disabled'}>提携する</button>`}
+            ? `<button type="button" class="btn btn-secondary btn-sm prestige-sat-btn" data-toggle-satellite="${escapeCommHtml(reg.id)}">解除</button>`
+            : `<button type="button" class="btn btn-primary btn-sm prestige-sat-btn" data-toggle-satellite="${escapeCommHtml(reg.id)}" ${canSign ? '' : 'disabled'}>提携</button>`}
         </div>
       </div>
     `;
   }).join('');
 
+  let museumPipsHtml = '';
+  for (let i = 1; i <= 5; i++) {
+    museumPipsHtml += `<span class="facility-pip ${i <= curMuseum.level ? 'pip-active active' : ''}"></span>`;
+  }
+  let statuePipsHtml = '';
+  for (let i = 1; i <= statueCfg.maxStatues; i++) {
+    statuePipsHtml += `<span class="facility-pip ${i <= statues.length ? 'pip-active active' : ''}"></span>`;
+  }
+
   rootEl.innerHTML = `
-    <div class="prestige-section-head mono">
-      <span>クラブミュージアム</span>
-      <span class="${curMuseum.level >= 5 ? 'accent-green' : ''}">Lv.${curMuseum.level} / 5</span>
-    </div>
-    <div class="prestige-flat-row">
-      <div class="prestige-row-left">
-        <div class="prestige-row-info">
-          <div class="prestige-row-title">${escapeCommHtml(curMuseum.name)}</div>
-          <div class="prestige-row-sub">${escapeCommHtml(curMuseum.desc)}</div>
+    <div class="prestige-visual-grid">
+      <div class="prestige-visual-card">
+        <div class="facility-illus-wrap">
+          <img class="facility-illus-img" src="assets/images/facilities/museum.webp" alt="クラブミュージアム" width="800" height="450" decoding="async" />
+        </div>
+        <div class="prestige-card-head">
+          <strong class="prestige-card-title">ミュージアム</strong>
+          <span class="mono ${curMuseum.level >= 5 ? 'accent-gold' : 'accent-green'} prestige-card-lv">Lv.${curMuseum.level}/5</span>
+        </div>
+        <div class="facility-pips-row">${museumPipsHtml}</div>
+        <div class="prestige-card-stats mono">
+          <span>物販 <strong>+${curMuseum.merchPct || 0}%</strong></span>
+          <span>上限 <strong>+${(curMuseum.fanCapBonus || 0).toLocaleString()}</strong></span>
+        </div>
+        <div class="prestige-card-footer">
+          ${nextMuseum
+            ? `<button type="button" class="btn btn-primary btn-sm prestige-card-btn" id="btn-upgrade-museum" ${canUpgradeMuseum ? '' : 'disabled'}>Lv.${nextMuseum.level} ${formatMoney(nextMuseum.cost)}</button>`
+            : '<button type="button" class="btn btn-secondary btn-sm prestige-card-btn" disabled>MAX達成</button>'}
         </div>
       </div>
-      <div class="prestige-row-right">
-        ${nextMuseum
-          ? `<button type="button" class="btn btn-primary btn-sm" id="btn-upgrade-museum" ${canUpgradeMuseum ? '' : 'disabled'}>Lv.${nextMuseum.level}（${formatMoney(nextMuseum.cost)}）</button>`
-          : '<span class="mono accent-green" style="font-size:12px;font-weight:700;">MAX達成</span>'}
+
+      <div class="prestige-visual-card">
+        <div class="facility-illus-wrap">
+          <img class="facility-illus-img" src="assets/images/facilities/statue.webp" alt="レジェンド銅像" width="800" height="450" decoding="async" />
+        </div>
+        <div class="prestige-card-head">
+          <strong class="prestige-card-title">レジェンド銅像</strong>
+          <span class="mono ${statues.length >= statueCfg.maxStatues ? 'accent-gold' : 'accent-green'} prestige-card-lv">${statues.length}/${statueCfg.maxStatues}基</span>
+        </div>
+        <div class="facility-pips-row">${statuePipsHtml}</div>
+        <div class="prestige-card-stats mono">
+          <span>上限 <strong>+${(statues.length * 2500).toLocaleString()}</strong></span>
+          <span class="text-muted">150試/100G/欠番</span>
+        </div>
+        <div class="prestige-card-footer">
+          ${statueActionHtml}
+        </div>
       </div>
     </div>
 
-    <div class="prestige-section-head mono">
-      <span>レジェンド銅像建立</span>
-      <span>${statues.length} / ${statueCfg.maxStatues}基</span>
-    </div>
     ${statuesRowsHtml}
-    ${statueBuilderHtml}
 
-    <div class="prestige-section-head mono">
-      <span>海外提携（衛星）クラブ</span>
-      <span>${activeSats.length} / 3拠点${totalSatAnnual > 0 ? ` · 年額計 ${formatMoney(totalSatAnnual)}` : ''}</span>
-    </div>
-    <div class="commercial-flat-list">
-      ${satRowsHtml}
+    <div class="prestige-sat-section">
+      <div class="prestige-sat-header">
+        <img class="prestige-sat-thumb" src="assets/images/facilities/satellite.webp" alt="海外提携クラブ" width="800" height="450" decoding="async" />
+        <div class="prestige-sat-header-info">
+          <div class="prestige-sat-header-title">海外提携（衛星）クラブ</div>
+          <div class="prestige-sat-header-sub mono">${activeSats.length}/3拠点${totalSatAnnual > 0 ? ` · 計 ${formatMoney(totalSatAnnual)}/年` : ' · 年額自動更新'}</div>
+        </div>
+      </div>
+      <div class="prestige-sat-list">
+        ${satRowsHtml}
+      </div>
     </div>
   `;
 

@@ -5046,52 +5046,52 @@ const LEGEND_STATUE_CONFIG = {
 const SATELLITE_CLUB_REGIONS = [
   {
     id: 'south_america',
-    name: '南米提携アカデミー',
-    partnerName: 'サンパウロ・アトレチコ連携拠点',
+    name: '南米',
+    partnerName: '南米アカデミー',
     annualFee: 11000,
     merchPct: 3,
     youthPotBonus: 3,
     matchScoutRegions: ['south_america', 'brazil', 'argentina'],
-    desc: '南米地域のユース発掘POT大幅強化・物販 +3%'
+    shortTag: '南米POT +3 · 物販 +3%'
   },
   {
     id: 'europe_continental',
-    name: '欧州大陸提携クラブ',
-    partnerName: 'ベネルクス・ユース連携拠点',
+    name: '欧州大陸',
+    partnerName: '欧州育成提携',
     annualFee: 10000,
     merchPct: 3,
     youthPotBonus: 2,
     matchScoutRegions: ['europe', 'western_europe', 'northern_europe', 'domestic'],
-    desc: '欧州地域のユース発掘POT強化・物販 +3%'
+    shortTag: '欧州POT +2 · 物販 +3%'
   },
   {
     id: 'east_asia',
-    name: '東アジア商業・育成拠点',
-    partnerName: '東京・ソウル国際パートナーシップ',
+    name: '東アジア',
+    partnerName: 'アジア商業拠点',
     annualFee: 9000,
     merchPct: 5,
     youthPotBonus: 2,
     matchScoutRegions: ['asia', 'east_asia'],
-    desc: 'アジア商業物販 +5%・東アジアのユース発掘強化'
+    shortTag: '物販 +5% · 発掘 +2'
   },
   {
     id: 'africa',
-    name: 'アフリカ発掘ネットワーク',
-    partnerName: '西アフリカ・フィジカル育成提携',
+    name: 'アフリカ',
+    partnerName: '西アフリカ育成網',
     annualFee: 7000,
     merchPct: 2,
     youthPotBonus: 3,
     matchScoutRegions: ['africa'],
-    desc: 'アフリカの身体能力系ユース発掘POT大幅強化・物販 +2%'
+    shortTag: 'アフリカPOT +3 · 物販 +2%'
   },
   {
     id: 'north_america',
-    name: '北米ブランド展開拠点',
-    partnerName: 'ニューヨーク商業パートナーシップ',
+    name: '北米',
+    partnerName: '北米ブランド拠点',
     annualFee: 8000,
     merchPct: 4,
     youthPotBonus: 1,
     matchScoutRegions: ['north_america', 'americas'],
-    desc: '北米商業物販 +4%・ファン基盤拡大'
+    shortTag: '物販 +4% · 発掘 +1'
   }
 ];
