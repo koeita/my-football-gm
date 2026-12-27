@@ -447,7 +447,7 @@ console.log(JSON.stringify({
   hasPkScoreInSummary: html.includes('PK 4 - 2'),
   hasTwoLegAggInSummary: html.includes('2戦合計 2 - 2'),
   hasPkKickerBreakdown: html.includes('PK戦結果') && html.includes('ロンドン選手11') && html.includes('マドリード選手11'),
-  hasEt24MomentumSlots: (html.match(/momentum-slot/g) || []).length === 24,
+  hasEtMomentumWave: html.includes('momentum-wave-svg') && html.includes('data-max-minute="120"') && html.includes('has-extra-time') && mdEtPk.momentumBuckets.length === 120,
   ...liveRes
 }));
 """
@@ -456,7 +456,7 @@ console.log(JSON.stringify({
         self.assertTrue(res['hasPkScoreInSummary'])
         self.assertTrue(res['hasTwoLegAggInSummary'])
         self.assertTrue(res['hasPkKickerBreakdown'])
-        self.assertTrue(res['hasEt24MomentumSlots'])
+        self.assertTrue(res['hasEtMomentumWave'])
         self.assertEqual(res['etGoalsInTl'], 2)
         self.assertEqual(res['statusAfterEt1Kickoff'], 'EXTRA_FIRST_HALF')
         self.assertTrue(res['etExpanded'])
