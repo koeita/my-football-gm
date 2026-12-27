@@ -1595,6 +1595,31 @@ body {
   white-space: nowrap;
 }
 
+.shortlist-table td.col-name,
+.shortlist-table td.col-name .player-name-link,
+.shortlist-table td.col-name .player-name-text {
+  white-space: nowrap;
+}
+
+.shortlist-table td.col-name .shortlist-name-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.shortlist-table td.col-name .player-name-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.shortlist-table td.col-name .sub-badge {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .roster-listing-status-slot {
   display: inline-block;
   min-height: 15px;
