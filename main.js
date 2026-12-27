@@ -6323,76 +6323,26 @@ function showSecretaryOnboardingBriefing(playerClub) {
  */
 function showSecretaryAnnualContractModal(playerClub, mgr, seasonWish = null) {
   if (!playerClub) return;
-  const sec = typeof getActiveSecretary === 'function'
+  const prevSec = typeof getActiveSecretary === 'function'
     ? getActiveSecretary()
     : { id: 'sec_claire', name: 'C. Bennett', fullName: 'C. Bennett', roleLabel: '専属秘書', tone: 'polite' };
   const seasonNum = gameState.season || 2;
-  const renewDlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
-    ? SecretaryDialogue.getEventDialogue('secretary_contract_renewal', {
-        season: seasonNum,
-        clubName: playerClub.name
-      }, sec)
-    : { pages: [`GM、${formatSeasonSlash(seasonNum)} の開始にあたり、私との1年契約が満了を迎えました。今季も契約を延長するか、別の秘書をお選びください。費用は一切かかりません。`] };
 
-  const detailHtml = `
-    <div class="gm-modal-flat-list">
-      <div class="gm-modal-flat-row">
-        <span class="gm-modal-flat-label">担当秘書</span>
-        <span class="gm-modal-flat-val">${escapeCommHtml(sec.fullName || sec.name)}　${escapeCommHtml(sec.roleLabel || '秘書')}</span>
-      </div>
-      <div class="gm-modal-flat-row">
-        <span class="gm-modal-flat-label">契約形態</span>
-        <span class="gm-modal-flat-val">1年契約　毎季開幕時に更新</span>
-      </div>
-      <div class="gm-modal-flat-row">
-        <span class="gm-modal-flat-label">契約費用</span>
-        <span class="gm-modal-flat-val mono accent-green">${getCurrencySymbol()}0</span>
-      </div>
-    </div>
-  `;
-
-  showSecretaryModal({
-    topic: `${formatSeasonSlash(seasonNum)} 秘書契約更新`,
-    title: `${sec.name} 1年契約満了のご相談`,
-    speechPages: renewDlg.pages,
-    detailHtml,
-    actions: [
-      {
-        label: '契約を延長する',
-        className: 'btn btn-secondary',
-        onClick: () => {
-          gameState.secretaryContractSeason = seasonNum;
-          addDailyLog(`【秘書契約更新】${sec.name}（${sec.roleLabel || '秘書'}）と ${formatSeasonSlash(seasonNum)} の1年契約を延長しました（費用 ${getCurrencySymbol()}0）。`);
-          if (typeof renderSecretaryBriefing === 'function') renderSecretaryBriefing();
-          if (gameState.hasStartedOnce && typeof scheduleAutoSave === 'function') scheduleAutoSave(120);
-          showSecretaryClubOpeningBriefing(playerClub, playerClub.manager, false, seasonWish);
-        }
-      },
-      {
-        label: '別の秘書を選ぶ',
-        className: 'btn btn-secondary',
-        onClick: () => {
-          openSecretarySelectModal({
-            mode: 'renewal',
-            season: seasonNum,
-            onSelected: (nextSec) => {
-              gameState.secretaryContractSeason = seasonNum;
-              if (nextSec && nextSec.id === sec.id) {
-                addDailyLog(`【秘書契約更新】${nextSec.name}（${nextSec.roleLabel || '秘書'}）と ${formatSeasonSlash(seasonNum)} の1年契約を延長しました（費用 ${getCurrencySymbol()}0）。`);
-              } else if (nextSec) {
-                addDailyLog(`【秘書交代】${formatSeasonSlash(seasonNum)} より担当秘書を ${nextSec.name}（${nextSec.roleLabel || '秘書'}）へ交代しました（1年契約・費用 ${getCurrencySymbol()}0）。`);
-              }
-              if (typeof renderSecretaryBriefing === 'function') renderSecretaryBriefing();
-              if (gameState.hasStartedOnce && typeof scheduleAutoSave === 'function') scheduleAutoSave(120);
-              showSecretaryClubOpeningBriefing(playerClub, playerClub.manager, false, seasonWish);
-            },
-            onCancel: () => {
-              showSecretaryAnnualContractModal(playerClub, playerClub.manager, seasonWish);
-            }
-          });
-        }
+  openInitialStaffSetupModal(playerClub, {
+    mode: 'secretary',
+    isRenewal: true,
+    season: seasonNum,
+    onConfirmed: (nextSec) => {
+      gameState.secretaryContractSeason = seasonNum;
+      if (nextSec && nextSec.id === prevSec.id) {
+        addDailyLog(`【秘書契約更新】${nextSec.name}（${nextSec.roleLabel || '秘書'}）と ${formatSeasonSlash(seasonNum)} の1年契約を延長しました（費用 ${getCurrencySymbol()}0）。`);
+      } else if (nextSec) {
+        addDailyLog(`【秘書交代】${formatSeasonSlash(seasonNum)} より担当秘書を ${nextSec.name}（${nextSec.roleLabel || '秘書'}）へ交代しました（1年契約・費用 ${getCurrencySymbol()}0）。`);
       }
-    ]
+      if (typeof renderSecretaryBriefing === 'function') renderSecretaryBriefing();
+      if (gameState.hasStartedOnce && typeof scheduleAutoSave === 'function') scheduleAutoSave(120);
+      showSecretaryClubOpeningBriefing(playerClub, playerClub.manager, false, seasonWish);
+    }
   });
 }
 
@@ -34696,6 +34646,9 @@ function openInitialStaffSetupModal(club, options = {}) {
   const candSet = mode === 'staff' ? getOrBuildStaffCandidates() : { managerCandidates: [], coachCandidates: {} };
   window._preseasonStaffSetup = {
     mode,
+    isRenewal: Boolean(options && options.isRenewal),
+    season: (options && options.season) || gameState.season || 1,
+    onConfirmed: (options && typeof options.onConfirmed === 'function') ? options.onConfirmed : null,
     step: 1,
     selectedManagerIdx: 0,
     selectedSecretaryId: gameState.secretaryId || 'sec_claire',
@@ -34733,8 +34686,11 @@ function openInitialStaffSetupModal(club, options = {}) {
         52
       )).join('');
 
+      const secHeaderLabel = state.isRenewal
+        ? `${formatSeasonSlash(state.season)} 担当秘書　1年契約満了　延長または交代`
+        : 'サポート秘書　1年契約　毎季開幕時に更新';
       body.innerHTML = `
-        <div class="flat-section-label mono">サポート秘書　1年契約　毎季開幕時に更新</div>
+        <div class="flat-section-label mono">${secHeaderLabel}</div>
         <div style="display: flex; flex-direction: column;">${secretariesHtml}</div>
         <div class="gm-modal-flat-list" style="margin-top: 8px;">
           <div class="gm-modal-flat-row">
@@ -34907,13 +34863,20 @@ function openInitialStaffSetupModal(club, options = {}) {
         if (state.selectedSecretaryId) {
           gameState.secretaryId = state.selectedSecretaryId;
         }
-        gameState.secretaryContractSeason = gameState.season || 1;
+        gameState.secretaryContractSeason = state.season || gameState.season || 1;
         const chosenSec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : null;
+        modal.classList.add('hidden');
+        setBodyModalLock(false);
+        if (typeof state.onConfirmed === 'function') {
+          const cb = state.onConfirmed;
+          state.onConfirmed = null;
+          renderAll();
+          cb(chosenSec);
+          return;
+        }
         if (chosenSec && typeof addDailyLog === 'function') {
           addDailyLog(`PRE-SEASON：担当秘書として ${chosenSec.name} が着任しました（1年契約）。`);
         }
-        modal.classList.add('hidden');
-        setBodyModalLock(false);
         if (typeof switchTab === 'function') {
           switchTab('office');
         }
