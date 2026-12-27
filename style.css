@@ -49480,8 +49480,11 @@ body:not(.main-menu-active) .tab-view {
 }
 
 .best-xi-stat-pill {
-  color: var(--accent-green);
   font-size: 9.5px;
   min-width: 24px;
   text-align: center;
+}
+
+.cd-node-avatar-circle.is-player-best11 {
+  border-color: rgba(46, 204, 113, 0.72);
 }

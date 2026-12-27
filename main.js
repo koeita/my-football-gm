@@ -47052,19 +47052,27 @@ function evaluateAndRecordSeasonAwards(leagueClubs, divisionLabel, playerClub, s
     avatarSpec: buildAvatarSpecSnapshot(bestMgrCand.mgr)
   } : null;
 
-  // 年間ベストイレブン（4-3-3配置）
+  // 年間ベストイレブン（4-3-3 ハーフコート配置）
+  const preset433Coords = (typeof CLUB_DETAIL_FORMATION_COORDS !== 'undefined' && Array.isArray(CLUB_DETAIL_FORMATION_COORDS['4-3-3']))
+    ? CLUB_DETAIL_FORMATION_COORDS['4-3-3']
+    : [
+        { x: 50, y: 88 },
+        { x: 14, y: 68 }, { x: 38, y: 70 }, { x: 62, y: 70 }, { x: 86, y: 68 },
+        { x: 50, y: 52 }, { x: 26, y: 42 }, { x: 74, y: 42 },
+        { x: 18, y: 21 }, { x: 50, y: 14 }, { x: 82, y: 21 }
+      ];
   const best11Slots = [
-    { slotPos: 'GK', targets: ['GK'], role: 'GK', x: 50, y: 86 },
-    { slotPos: 'LB', targets: ['LB', 'LWB'], role: 'DF', x: 16, y: 66 },
-    { slotPos: 'CB', targets: ['CB'], role: 'DF', x: 38, y: 69 },
-    { slotPos: 'CB', targets: ['CB'], role: 'DF', x: 62, y: 69 },
-    { slotPos: 'RB', targets: ['RB', 'RWB'], role: 'DF', x: 84, y: 66 },
-    { slotPos: 'CM', targets: ['DM', 'CM', 'AM'], role: 'MF', x: 24, y: 45 },
-    { slotPos: 'CM', targets: ['CM', 'DM', 'AM'], role: 'MF', x: 50, y: 49 },
-    { slotPos: 'CM', targets: ['AM', 'CM', 'DM'], role: 'MF', x: 76, y: 45 },
-    { slotPos: 'LW', targets: ['LW', 'LM', 'ST', 'CF'], role: 'FW', x: 20, y: 20 },
-    { slotPos: 'ST', targets: ['ST', 'CF'], role: 'FW', x: 50, y: 14 },
-    { slotPos: 'RW', targets: ['RW', 'RM', 'ST', 'CF'], role: 'FW', x: 80, y: 20 }
+    { slotPos: 'GK', targets: ['GK'], role: 'GK', x: preset433Coords[0].x, y: preset433Coords[0].y },
+    { slotPos: 'LB', targets: ['LB', 'LWB'], role: 'DF', x: preset433Coords[1].x, y: preset433Coords[1].y },
+    { slotPos: 'CB', targets: ['CB'], role: 'DF', x: preset433Coords[2].x, y: preset433Coords[2].y },
+    { slotPos: 'CB', targets: ['CB'], role: 'DF', x: preset433Coords[3].x, y: preset433Coords[3].y },
+    { slotPos: 'RB', targets: ['RB', 'RWB'], role: 'DF', x: preset433Coords[4].x, y: preset433Coords[4].y },
+    { slotPos: 'CM', targets: ['DM', 'CM'], role: 'MF', x: preset433Coords[5].x, y: preset433Coords[5].y },
+    { slotPos: 'CM', targets: ['CM', 'DM', 'AM'], role: 'MF', x: preset433Coords[6].x, y: preset433Coords[6].y },
+    { slotPos: 'CM', targets: ['AM', 'CM', 'DM'], role: 'MF', x: preset433Coords[7].x, y: preset433Coords[7].y },
+    { slotPos: 'LW', targets: ['LW', 'LM', 'ST', 'CF'], role: 'FW', x: preset433Coords[8].x, y: preset433Coords[8].y },
+    { slotPos: 'ST', targets: ['ST', 'CF'], role: 'FW', x: preset433Coords[9].x, y: preset433Coords[9].y },
+    { slotPos: 'RW', targets: ['RW', 'RM', 'ST', 'CF'], role: 'FW', x: preset433Coords[10].x, y: preset433Coords[10].y }
   ];
   const matchesTargets = (p, targets) => {
     const pPositions = [
@@ -47192,31 +47200,84 @@ function evaluateAndRecordSeasonAwards(leagueClubs, divisionLabel, playerClub, s
 function buildBestElevenPitchHtml(awardsObj) {
   const best11 = (awardsObj && Array.isArray(awardsObj.bestEleven)) ? awardsObj.bestEleven : [];
   if (best11.length === 0) return '';
-  const nodesHtml = best11.map(node => {
+  const preset433 = (typeof CLUB_DETAIL_FORMATION_COORDS !== 'undefined' && Array.isArray(CLUB_DETAIL_FORMATION_COORDS['4-3-3']))
+    ? CLUB_DETAIL_FORMATION_COORDS['4-3-3']
+    : [
+        { x: 50, y: 88 },
+        { x: 14, y: 68 }, { x: 38, y: 70 }, { x: 62, y: 70 }, { x: 86, y: 68 },
+        { x: 50, y: 52 }, { x: 26, y: 42 }, { x: 74, y: 42 },
+        { x: 18, y: 21 }, { x: 50, y: 14 }, { x: 82, y: 21 }
+      ];
+
+  // 既存セーブの旧座標データでもハーフコート4-3-3座標へ綺麗に再マッピングする
+  const resolveCoord = (node, idx) => {
+    const pos = String(node.slotPos || '').toUpperCase();
+    const ox = Number(node.x);
+    if (pos === 'GK') return preset433[0];
+    if (pos === 'LB') return preset433[1];
+    if (pos === 'RB') return preset433[4];
+    if (pos === 'CB') return (Number.isFinite(ox) && ox > 50) ? preset433[3] : preset433[2];
+    if (pos === 'LW') return preset433[8];
+    if (pos === 'ST' || pos === 'CF') return preset433[9];
+    if (pos === 'RW') return preset433[10];
+    if (pos === 'CM' || pos === 'DM' || pos === 'AM') {
+      if (Number.isFinite(ox) && ox < 40) return preset433[6];
+      if (Number.isFinite(ox) && ox > 60) return preset433[7];
+      return preset433[5];
+    }
+    return preset433[idx] || { x: 50, y: 50 };
+  };
+
+  const nodesHtml = best11.map((node, idx) => {
     const clubObj = (typeof getClubById === 'function' ? getClubById(node.clubId) : null) || { id: node.clubId, name: node.clubName, primaryColor: node.clubPrimaryColor || '#2ecc71' };
     const avatarHtml = (typeof getPlayerAvatarHtml === 'function')
-      ? getPlayerAvatarHtml(node.avatarSpec || { id: node.playerId, name: node.name, pos: node.pos }, clubObj, 'avatar-sm awards-best11-avatar', 32)
+      ? getPlayerAvatarHtml(node.avatarSpec || { id: node.playerId, name: node.name, pos: node.pos }, clubObj, 'cd-pitch-avatar', 48)
       : '';
+    const shortName = String(node.name || '').split(' ').slice(-1)[0] || node.name || '';
     const canOpen = Boolean(node.playerId && typeof findPlayerWithContextById === 'function' && findPlayerWithContextById(node.playerId));
-    const statTag = node.slotPos === 'GK' ? `${node.cleanSheets || 0}CS / ${node.avgRating || '-'}` : `${node.goals || 0}G ${node.assists || 0}A`;
+    const statPill = node.slotPos === 'GK'
+      ? `${node.cleanSheets || 0}CS`
+      : (node.avgRating && node.avgRating !== '-' ? String(node.avgRating) : `${node.goals || 0}G`);
+    const titleStat = node.slotPos === 'GK'
+      ? `${node.cleanSheets || 0}CS / ${node.avgRating || '-'}`
+      : `${node.goals || 0}G ${node.assists || 0}A / ${node.avgRating || '-'}`;
+    const coord = resolveCoord(node, idx);
+    const clubCode = node.clubShortCode || '';
+    const ratInfo = (node.slotPos !== 'GK' && node.avgRating && node.avgRating !== '-' && typeof getRatingTierInfo === 'function')
+      ? getRatingTierInfo(node.avgRating)
+      : null;
+    const pillToneCls = ratInfo && ratInfo.textClass ? ratInfo.textClass : 'accent-green';
     return `
-      <div class="awards-best11-node ${node.isPlayerClub ? 'is-player-club' : ''} ${canOpen ? 'is-clickable' : ''}" style="left:${node.x}%; top:${node.y}%;" ${canOpen ? `data-award-profile-id="${escapeCommHtml(node.playerId)}"` : ''}>
-        <div class="awards-best11-avatar-wrap">${avatarHtml}<span class="awards-best11-pos pos-${escapeCommHtml(node.slotPos)} mono">${escapeCommHtml(node.slotPos)}</span></div>
-        <div class="awards-best11-name">${escapeCommHtml(node.name)}</div>
-        <div class="awards-best11-sub mono">${escapeCommHtml(node.clubShortCode)}　${statTag}</div>
-      </div>
+      <button type="button" class="club-detail-pitch-node ${node.isPlayerClub ? 'is-player-club' : ''} ${canOpen ? 'is-clickable' : ''}" style="left:${coord.x.toFixed(2)}%; top:${coord.y.toFixed(2)}%;" ${canOpen ? `data-award-profile-id="${escapeCommHtml(node.playerId)}"` : ''} title="${escapeCommHtml(node.name || '')} (${escapeCommHtml(clubCode)} / ${escapeCommHtml(node.slotPos)}) ${escapeCommHtml(titleStat)}">
+        <span class="cd-node-avatar-wrap">
+          <span class="cd-node-avatar-circle ${node.isPlayerClub ? 'is-player-best11' : ''}">${avatarHtml}</span>
+          <span class="cd-node-ovr mono best-xi-stat-pill ${pillToneCls}">${escapeCommHtml(statPill)}</span>
+        </span>
+        <span class="cd-node-label">${clubCode ? `<span class="cd-node-num mono">${escapeCommHtml(clubCode)}</span>` : ''}<span class="cd-node-name ${node.isPlayerClub ? 'accent-green' : ''}">${escapeCommHtml(shortName)}</span></span>
+      </button>
     `;
   }).join('');
 
+  const divLabel = escapeCommHtml(awardsObj.divisionLabel || 'ENG-D1');
+  const seasonYearText = awardsObj.seasonYear ? ` ${escapeCommHtml(awardsObj.seasonYear)}` : '';
   return `
     <div class="awards-section-block">
-      <div class="flat-section-label mono">年間ベストイレブン (${escapeCommHtml(awardsObj.divisionLabel || 'ENG-D1')}　4-3-3)</div>
-      <div class="awards-best11-pitch">
-        <div class="awards-pitch-midline" aria-hidden="true"></div>
-        <div class="awards-pitch-circle" aria-hidden="true"></div>
-        <div class="awards-pitch-box-top" aria-hidden="true"></div>
-        <div class="awards-pitch-box-bottom" aria-hidden="true"></div>
-        ${nodesHtml}
+      <div class="club-detail-pitch-wrap best-xi-pitch-wrap">
+        <div class="club-detail-pitch-stage">
+          <div class="cd-pitch-lines" aria-hidden="true">
+            <span class="cd-pitch-halfway-line"></span>
+            <span class="cd-pitch-center-circle"></span>
+            <span class="cd-pitch-center-dot"></span>
+            <span class="cd-pitch-pen-arc"></span>
+            <span class="cd-pitch-pen-box"></span>
+            <span class="cd-pitch-goal-box"></span>
+          </div>
+          ${nodesHtml}
+        </div>
+        <div class="club-detail-pitch-footer">
+          <span class="cd-pitch-footer-club">${divLabel}${seasonYearText} 年間ベスト11</span>
+          <span class="cd-pitch-footer-form mono">4-3-3</span>
+        </div>
       </div>
     </div>
   `;
