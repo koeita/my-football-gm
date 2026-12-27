@@ -6768,19 +6768,6 @@ const Stadium3DViewer = (() => {
     canvas.addEventListener('touchend', endPinch, { passive: true });
     canvas.addEventListener('touchcancel', endPinch, { passive: true });
 
-    // WebGLコンテキスト喪失時の安全な2Dフォールバック（クラッシュ・強制リロード防止）
-    canvas.addEventListener('webglcontextlost', (e) => {
-      if (e && typeof e.preventDefault === 'function') e.preventDefault();
-      stopLoop();
-      if (activeStageEl) activeStageEl.classList.remove('is-3d-active');
-    }, false);
-    canvas.addEventListener('webglcontextrestored', () => {
-      if (activeMountEl && activeMountEl.isConnected && getViewMode() === '3d') {
-        if (activeStageEl) activeStageEl.classList.add('is-3d-active');
-        startLoop();
-      }
-    }, false);
-
     canvas.addEventListener('pointermove', (e) => {
       if (isMatchCamInputLocked()) {
         isDragging = false;

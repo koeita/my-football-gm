@@ -1798,7 +1798,8 @@ function drawCoachBustOnContext(ctx, coach, club = null) {
 // ---------------------------------------------------------------------------
 const PLAYER_AVATAR_CANVAS_CACHE = new Map();
 const PLAYER_AVATAR_CACHE = new Map();
-const PLAYER_AVATAR_CACHE_LIMIT = 1500;
+const _IS_MOBILE_AVATAR_ENV = typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+const PLAYER_AVATAR_CACHE_LIMIT = _IS_MOBILE_AVATAR_ENV ? 360 : 1500;
 const PLAYER_AVATAR_LOOKUP = new Map();
 let sharedAvatarCanvas = null;
 
@@ -1825,6 +1826,7 @@ function getAvatarCacheKey(genes, kit, age, roleType = 'player') {
 function clearAvatarCache() {
   PLAYER_AVATAR_CANVAS_CACHE.clear();
   PLAYER_AVATAR_CACHE.clear();
+  PLAYER_AVATAR_LOOKUP.clear();
 }
 
 function getOrCreateMasterAvatarCanvas(genes, age, kit, roleType = 'player') {

@@ -153,10 +153,42 @@ function openSaveIdb() {
   });
 }
 
-function writeSaveToIndexedDB(payload, slotId = null, preSerialized = null) {
+const __lastNativeMirrorAtBySlot = {};
+const NATIVE_MIRROR_MIN_INTERVAL_MS = 15000;
+
+function cleanupActiveUiResourcesForSlotChange() {
+  if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.unmount === 'function') {
+    try { Stadium3DViewer.unmount(); } catch (_) {}
+  }
+  if (typeof GmPress3D !== 'undefined' && GmPress3D && typeof GmPress3D.unmount === 'function') {
+    try { GmPress3D.unmount(); } catch (_) {}
+  }
+  if (typeof clearAvatarCache === 'function') {
+    try { clearAvatarCache(); } catch (_) {}
+  }
+}
+
+function mirrorSaveToNativeIfNeeded(slotId, payloadObj, preSerialized = null, forceMirror = false) {
+  if (typeof AppNative === 'undefined' || !AppNative || typeof AppNative.mirrorSaveToNative !== 'function' || !AppNative.isNativePlatform()) {
+    return;
+  }
+  const now = Date.now();
+  const lastAt = __lastNativeMirrorAtBySlot[slotId] || 0;
+  if (!forceMirror && (now - lastAt) < NATIVE_MIRROR_MIN_INTERVAL_MS) {
+    return;
+  }
+  __lastNativeMirrorAtBySlot[slotId] = now;
+  try {
+    const mirrorJson = preSerialized || JSON.stringify(payloadObj);
+    AppNative.mirrorSaveToNative(slotId, mirrorJson);
+  } catch (_) {}
+}
+
+function writeSaveToIndexedDB(payload, slotId = null, preSerialized = null, opts = {}) {
   try {
     const id = normalizeSaveSlotId(slotId || getActiveSaveSlot());
     const key = getSlotStorageKey(id);
+    const forceMirror = Boolean(opts && opts.forceMirror);
     const cloned = preSerialized
       ? JSON.parse(preSerialized)
       : (typeof structuredClone === 'function' ? structuredClone(payload) : JSON.parse(JSON.stringify(payload)));
@@ -169,21 +201,28 @@ function writeSaveToIndexedDB(payload, slotId = null, preSerialized = null) {
         store.put(cloned, key);
         tx.oncomplete = () => {
           db.close();
-          if (typeof AppNative !== 'undefined' && AppNative && typeof AppNative.mirrorSaveToNative === 'function' && AppNative.isNativePlatform()) {
-            try {
-              const mirrorJson = preSerialized || JSON.stringify(cloned);
-              AppNative.mirrorSaveToNative(id, mirrorJson);
-            } catch (_) {}
-          }
+          mirrorSaveToNativeIfNeeded(id, cloned, preSerialized, forceMirror);
           resolve(true);
         };
-        tx.onerror = () => { db.close(); resolve(false); };
-        tx.onabort = () => { db.close(); resolve(false); };
+        tx.onerror = () => {
+          db.close();
+          mirrorSaveToNativeIfNeeded(id, cloned, preSerialized, true);
+          resolve(false);
+        };
+        tx.onabort = () => {
+          db.close();
+          mirrorSaveToNativeIfNeeded(id, cloned, preSerialized, true);
+          resolve(false);
+        };
       } catch (e) {
         try { db.close(); } catch (_) {}
+        mirrorSaveToNativeIfNeeded(id, cloned, preSerialized, true);
         resolve(false);
       }
-    })).catch(() => false);
+    })).catch(() => {
+      mirrorSaveToNativeIfNeeded(id, cloned, preSerialized, true);
+      return false;
+    });
   } catch (e) {
     return Promise.resolve(false);
   }
@@ -235,6 +274,40 @@ function purgeInactiveSlotsFromLocalStorage(activeSlotId) {
 function readSaveFromIndexedDB(slotId = null) {
   const id = normalizeSaveSlotId(slotId || getActiveSaveSlot());
   const key = getSlotStorageKey(id);
+  const readNativeMirror = () => {
+    if (typeof AppNative === 'undefined' || !AppNative || typeof AppNative.readMirroredSave !== 'function' || !AppNative.isNativePlatform()) {
+      return Promise.resolve(null);
+    }
+    return AppNative.readMirroredSave(id).then((raw) => {
+      if (!raw) return null;
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.state && Array.isArray(parsed.state.clubs)) {
+          return parsed;
+        }
+      } catch (_) {}
+      return null;
+    }).catch(() => null);
+  };
+  const pickBestSave = (idbRes, mirrorRes) => {
+    const idbValid = Boolean(idbRes && idbRes.state && Array.isArray(idbRes.state.clubs));
+    const mirrorValid = Boolean(mirrorRes && mirrorRes.state && Array.isArray(mirrorRes.state.clubs));
+    let best = null;
+    if (idbValid && mirrorValid) {
+      best = (Number(mirrorRes.savedAt) || 0) > (Number(idbRes.savedAt) || 0) ? mirrorRes : idbRes;
+    } else if (idbValid) {
+      best = idbRes;
+    } else if (mirrorValid) {
+      best = mirrorRes;
+    } else {
+      best = idbRes || null;
+    }
+    if (best && best.state && Array.isArray(best.state.clubs)) {
+      __idbCachedSavesBySlot[id] = best;
+      if (id === getActiveSaveSlot()) __idbCachedSave = best;
+    }
+    return best;
+  };
   return openSaveIdb().then(db => new Promise((resolve) => {
     try {
       const tx = db.transaction(IDB_STORE_NAME, 'readonly');
@@ -242,38 +315,18 @@ function readSaveFromIndexedDB(slotId = null) {
       const req = store.get(key);
       req.onsuccess = () => {
         const res = req.result || null;
-        if (res && res.state && Array.isArray(res.state.clubs)) {
-          __idbCachedSavesBySlot[id] = res;
-          if (id === getActiveSaveSlot()) __idbCachedSave = res;
-          db.close();
-          resolve(res);
-          return;
-        }
         db.close();
-        if (typeof AppNative !== 'undefined' && AppNative && typeof AppNative.readMirroredSave === 'function' && AppNative.isNativePlatform()) {
-          AppNative.readMirroredSave(id).then((raw) => {
-            if (!raw) { resolve(res); return; }
-            try {
-              const parsed = JSON.parse(raw);
-              if (parsed && parsed.state && Array.isArray(parsed.state.clubs)) {
-                __idbCachedSavesBySlot[id] = parsed;
-                if (id === getActiveSaveSlot()) __idbCachedSave = parsed;
-                resolve(parsed);
-                return;
-              }
-            } catch (_) {}
-            resolve(res);
-          }).catch(() => resolve(res));
-          return;
-        }
-        resolve(res);
+        readNativeMirror().then((mirrorRes) => resolve(pickBestSave(res, mirrorRes)));
       };
-      req.onerror = () => { db.close(); resolve(null); };
+      req.onerror = () => {
+        db.close();
+        readNativeMirror().then((mirrorRes) => resolve(pickBestSave(null, mirrorRes)));
+      };
     } catch (e) {
       try { db.close(); } catch (_) {}
-      resolve(null);
+      readNativeMirror().then((mirrorRes) => resolve(pickBestSave(null, mirrorRes)));
     }
-  })).catch(() => null);
+  })).catch(() => readNativeMirror().then((mirrorRes) => pickBestSave(null, mirrorRes)));
 }
 
 function deleteSaveFromIndexedDB(slotId = 'all') {
@@ -443,17 +496,21 @@ if (typeof window !== 'undefined' && !window.__autoSaveUnloadBound) {
 const PLAYER_SAVE_FALSE_DEFAULTS = [
   'isYouthGraduate', 'isRetired', 'isStarter', 'isYouth', 'isBench',
   'transferRequested', 'onIntlDuty', 'isFreeAgent', 'isLoanListed',
-  'transferListed', 'contractRefused', 'megaOfferRejected'
+  'transferListed', 'contractRefused', 'megaOfferRejected',
+  'isMOM', 'isBench', 'injurySpecialistUsed'
 ];
 const PLAYER_SAVE_NULL_DEFAULTS = [
   'lastDiff', 'unhappyReason', 'loanTerms', 'loanStatus',
-  'preContract', 'preContractDeparture', 'positionTraining', 'retirementStatus'
+  'preContract', 'preContractDeparture', 'positionTraining', 'retirementStatus',
+  'injuryType', 'lastMatchRating', 'lastMatchSubMinute', 'lastInjuryAftermath',
+  'intlDutyCode', 'lastClubName'
 ];
 const PLAYER_SAVE_ZERO_DEFAULTS = [
   'fatigue', 'injuryWeeks', 'injuryDays', 'appearances', 'goals', 'assists',
-  'totalRating', 'adaptationDays', 'yellowCards', 'redCards', 'cleanSheets', 'momCount'
+  'totalRating', 'adaptationDays', 'yellowCards', 'redCards', 'cleanSheets', 'momCount',
+  'injuryGrade', 'injuryInitialDays', 'goalStreak', 'ratedAppearances'
 ];
-const PLAYER_SAVE_EMPTY_ARRAY_DEFAULTS = ['subPositions', 'traits', 'awards'];
+const PLAYER_SAVE_EMPTY_ARRAY_DEFAULTS = ['subPositions', 'traits', 'awards', 'injuryHistory', 'seasonPlayedClubs', 'seasonClubStints'];
 
 function arraysEqualShallow(a, b) {
   if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
@@ -508,6 +565,22 @@ function compactPlayerForSave(p, compressHist = false) {
     delete rest.lastDiff;
     delete rest._hofSynced;
     delete rest._clubSeasonStats;
+    delete rest.seasonExtStats;
+    delete rest.seasonPlayedClubs;
+    delete rest.seasonClubStints;
+    delete rest.injuryHistory;
+    delete rest._careerOriginMeta;
+    delete rest._formerClubName;
+    delete rest._transferYear;
+    delete rest.lastMatchRating;
+    delete rest.lastMatchSubMinute;
+    delete rest.lastInjuryAftermath;
+    delete rest.isMOM;
+    delete rest.isBench;
+    delete rest.goalStreak;
+    if (rest.euroClubId && rest.clubId === rest.euroClubId) {
+      delete rest.clubId;
+    }
   }
 
   // 重複エイリアスの省略（元値と完全一致する場合のみ）
@@ -637,6 +710,9 @@ function hydrateCompactedPlayer(p) {
   } else if (p.careerStats === undefined) {
     p.careerStats = { appearances: 0, goals: 0, assists: 0 };
   }
+  if (p.euroClubId && p.clubId === undefined) {
+    p.clubId = p.euroClubId;
+  }
   if (p.name === undefined && p.firstName && p.lastName) {
     p.name = `${p.firstName[0]}. ${p.lastName}`;
   }
@@ -742,6 +818,32 @@ function hydrateCompactedPlayersInState(stateObj) {
   hydrateList(stateObj.preContractPlayers);
 }
 
+function compactCompetitionStatsForSave(compStats) {
+  if (!compStats || typeof compStats !== 'object') return {};
+  const out = {};
+  for (const [compKey, bucket] of Object.entries(compStats)) {
+    if (!bucket || typeof bucket !== 'object') continue;
+    const slimBucket = {};
+    let count = 0;
+    for (const [pid, rec] of Object.entries(bucket)) {
+      if (!rec || typeof rec !== 'object') continue;
+      const apps = Number(rec.appearances || rec.apps || 0);
+      const goals = Number(rec.goals || 0);
+      const assists = Number(rec.assists || 0);
+      if (apps <= 0 && goals <= 0 && assists <= 0) continue;
+      const slimRec = {};
+      for (const [fk, fv] of Object.entries(rec)) {
+        if (fv === 0 || fv === false || fv === null || fv === undefined || fv === '') continue;
+        slimRec[fk] = fv;
+      }
+      slimBucket[pid] = slimRec;
+      count++;
+    }
+    if (count > 0) out[compKey] = slimBucket;
+  }
+  return out;
+}
+
 function saveGameToStorage(force = false, targetSlot = null) {
   if (autoSaveDebounceTimer) {
     clearTimeout(autoSaveDebounceTimer);
@@ -794,7 +896,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
         selectedDomesticCup: gameState.selectedDomesticCup || 'leagueCup',
         selectedEuroCup: gameState.selectedEuroCup || gameState.selectedEuropeanCup || 'championsCup',
         selectedEuroSubtab: gameState.selectedEuroSubtab || gameState.euroViewMode || 'standings',
-        competitionStats: gameState.competitionStats || {},
+        competitionStats: compactCompetitionStatsForSave(gameState.competitionStats),
         statsCompView: gameState.statsCompView || 'league',
         statsLeagueDivision: gameState.statsLeagueDivision || null,
         statsDomesticCup: gameState.statsDomesticCup || 'leagueCup',
@@ -1092,7 +1194,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
       // 大容量時はJSON.stringify二重変換とlocalStorage溢れ試行をスキップし、IndexedDBへ直接保存してラグを回避
       // IDB書き込み完了前にlocalStorageを削除すると離脱時に消失するため、書き込み成功後にのみ削除する
       const savedTs = payload.savedAt;
-      writeSaveToIndexedDB(payload, slotId, null).then((ok) => {
+      writeSaveToIndexedDB(payload, slotId, null, { forceMirror: Boolean(force) }).then((ok) => {
         if (ok) {
           const curCached = __idbCachedSavesBySlot[slotId];
           if (!curCached || (curCached.savedAt || 0) >= savedTs) {
@@ -1111,7 +1213,7 @@ function saveGameToStorage(force = false, targetSlot = null) {
 
     const serialized = JSON.stringify(payload);
     // 全スロット本体はIndexedDBへ完全保存し、localStorageにはアクティブな1スロットのみ保持（溢れリトライを廃止）
-    writeSaveToIndexedDB(payload, slotId, serialized);
+    writeSaveToIndexedDB(payload, slotId, serialized, { forceMirror: Boolean(force) });
     purgeInactiveSlotsFromLocalStorage(slotId);
 
     let localStorageSaved = false;
@@ -1691,8 +1793,11 @@ function loadGameFromStorage(targetSlot = null) {
     if (typeof savedCounter === 'number') {
       playerIdCounter = savedCounter;
     }
+    const clonedState = typeof structuredClone === 'function'
+      ? structuredClone(state)
+      : JSON.parse(JSON.stringify(state));
     resetGameStateForLoad();
-    Object.assign(gameState, state);
+    Object.assign(gameState, clonedState);
     hydrateCompactedPlayersInState(gameState);
     if (!gameState.activeTab) gameState.activeTab = 'office';
     if (!gameState.teamSubtab) gameState.teamSubtab = 'standings';
@@ -1770,11 +1875,11 @@ function loadGameFromStorage(targetSlot = null) {
     const loadedActiveCC = (gameState.activeCountry || 'ENG').toUpperCase();
     if (Array.isArray(gameState.calendar)) {
       gameState.calendar.forEach(d => {
-        if (d.isCupMatchDay && d.cupRoundKey === 'R32' && (d.cupCompType === 'leagueCup' || d.cupCompType === 'nationalCup')) {
+        if (loadedActiveCC === 'ENG' && d.isCupMatchDay && d.cupRoundKey === 'R32' && (d.cupCompType === 'leagueCup' || d.cupCompType === 'nationalCup')) {
           if (d.cupLabel && d.cupLabel.includes('2回戦')) {
             d.cupLabel = d.cupLabel.replace('2回戦', '1回戦');
           }
-        } else if (d.isCupMatchDay && d.cupRoundKey === 'R16' && (d.cupCompType === 'leagueCup' || d.cupCompType === 'nationalCup')) {
+        } else if (loadedActiveCC === 'ENG' && d.isCupMatchDay && d.cupRoundKey === 'R16' && (d.cupCompType === 'leagueCup' || d.cupCompType === 'nationalCup')) {
           if (d.cupLabel && d.cupLabel.includes('3回戦')) {
             d.cupLabel = d.cupLabel.replace('3回戦', '2回戦');
           }
@@ -2399,7 +2504,7 @@ function renderSaveSlotsList(mode = _saveSlotsModalMode) {
         if (typeof stopAdvancingCalendar === 'function') stopAdvancingCalendar();
         if (typeof clearDeferredDaySlideModals === 'function') clearDeferredDaySlideModals();
         if (typeof gmModalQueue !== 'undefined' && Array.isArray(gmModalQueue)) gmModalQueue.length = 0;
-        if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.unmount === 'function') Stadium3DViewer.unmount();
+        cleanupActiveUiResourcesForSlotChange();
         if (loadGameFromStorage(sid)) {
           closeSaveSlotsModal();
           if (typeof hideMainMenuScreen === 'function') hideMainMenuScreen();
@@ -3133,7 +3238,7 @@ function initMainMenuAndModals() {
         if (typeof stopAdvancingCalendar === 'function') stopAdvancingCalendar();
         if (typeof clearDeferredDaySlideModals === 'function') clearDeferredDaySlideModals();
         if (typeof gmModalQueue !== 'undefined' && Array.isArray(gmModalQueue)) gmModalQueue.length = 0;
-        if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.unmount === 'function') Stadium3DViewer.unmount();
+        cleanupActiveUiResourcesForSlotChange();
         if (loadGameFromStorage(sid)) {
           if (typeof hideMainMenuScreen === 'function') hideMainMenuScreen();
           if (typeof switchTab === 'function') switchTab(gameState.activeTab || 'office');
@@ -3481,7 +3586,7 @@ function initMainMenuAndModals() {
     if (typeof stopAdvancingCalendar === 'function') stopAdvancingCalendar();
     if (typeof clearDeferredDaySlideModals === 'function') clearDeferredDaySlideModals();
     if (typeof gmModalQueue !== 'undefined' && Array.isArray(gmModalQueue)) gmModalQueue.length = 0;
-    if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.unmount === 'function') Stadium3DViewer.unmount();
+    cleanupActiveUiResourcesForSlotChange();
     autoSaveDirty = false;
     __idbCachedSave = null;
     Object.keys(__idbCachedSavesBySlot).forEach(k => delete __idbCachedSavesBySlot[k]);
@@ -3759,7 +3864,7 @@ async function importAllSaveDataFromJson(jsonText) {
     if (typeof stopAdvancingCalendar === 'function') stopAdvancingCalendar();
     if (typeof clearDeferredDaySlideModals === 'function') clearDeferredDaySlideModals();
     if (typeof gmModalQueue !== 'undefined' && Array.isArray(gmModalQueue)) gmModalQueue.length = 0;
-    if (typeof Stadium3DViewer !== 'undefined' && Stadium3DViewer && typeof Stadium3DViewer.unmount === 'function') Stadium3DViewer.unmount();
+    cleanupActiveUiResourcesForSlotChange();
     autoSaveDirty = false;
     if (typeof resetGameStateForLoad === 'function') resetGameStateForLoad();
     updateContinueButtonUI();
