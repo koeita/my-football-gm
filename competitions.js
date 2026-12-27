@@ -6236,13 +6236,24 @@ function processPromotionAndRelegation() {
 // 6. UI描画ヘルパー
 // ==========================================
 
-// セカンドディビジョン（ENG-D2）順位表
+// セカンドディビジョン（D2）順位表
 function renderChampionshipStandingsHtml() {
   const comp = gameState.competitions && gameState.competitions.championship;
+  const d1CodeTxt = typeof getDivisionCode === 'function' ? getDivisionCode('d1') : 'ENG-D1';
   const d2CodeTxt = typeof getDivisionCode === 'function' ? getDivisionCode('d2') : 'ENG-D2';
+  const d3CodeTxt = typeof getDivisionCode === 'function' ? getDivisionCode('d3') : 'ENG-D3';
   if (!comp || !comp.clubs) return `<p class="empty-state">セカンドディビジョン（${d2CodeTxt}）データがありません</p>`;
 
+  const d2Meta = typeof getDivisionMeta === 'function' ? getDivisionMeta('d2') : null;
+  const isRelPoD2 = Boolean(d2Meta && d2Meta.relegationPlayoff);
+  const autoPromoCount = (d2Meta && d2Meta.autoPromoteCount) ? d2Meta.autoPromoteCount : 2;
+  const poTeamsCount = (d2Meta && d2Meta.playoffTeamsCount) ? d2Meta.playoffTeamsCount : (isRelPoD2 ? 1 : 6);
+  const poEndRank = (d2Meta && d2Meta.playoffEndRank) ? d2Meta.playoffEndRank : (autoPromoCount + poTeamsCount);
+  const relCount = (d2Meta && typeof d2Meta.relegateCount === 'number') ? d2Meta.relegateCount : 0;
+
   const sorted = [...comp.clubs].sort((a, b) => (b.pts||0) - (a.pts||0) || (b.gd||0) - (a.gd||0) || (b.gf||0) - (a.gf||0));
+  const totalClubs = sorted.length || (d2Meta && d2Meta.clubCount) || 24;
+  const relStartRank = relCount > 0 ? (totalClubs + 1 - relCount) : (totalClubs + 1);
 
   let html = `
     <table class="data-table standings-table">
@@ -6268,7 +6279,12 @@ function renderChampionshipStandingsHtml() {
     const rankBadgeClass = rank === 1 ? 'rank-badge rank-1' : 'rank-badge';
     const gdSign = c.gd > 0 ? `+${c.gd}` : `${c.gd || 0}`;
     const emblemSvg = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(c, 20, 'standings-emblem') : '';
-    const zoneClass = [c.isPlayer ? 'row-player-club' : '', rank <= 2 ? 'zone-ucl' : (rank <= 6 ? 'zone-uel' : (rank >= 22 ? 'zone-rel' : ''))].filter(Boolean).join(' ');
+    const zoneClass = [
+      c.isPlayer ? 'row-player-club' : '',
+      rank <= autoPromoCount
+        ? 'zone-ucl'
+        : (rank <= poEndRank ? 'zone-uel' : (relCount > 0 && rank >= relStartRank ? 'zone-rel' : ''))
+    ].filter(Boolean).join(' ');
 
     html += `
       <tr class="${zoneClass}">
@@ -6286,13 +6302,20 @@ function renderChampionshipStandingsHtml() {
     `;
   });
 
+  const poLegendText = isRelPoD2
+    ? `3位: 昇格入れ替え戦（vs ${d1CodeTxt} 16位・2レグ）`
+    : `${autoPromoCount + 1}-${poEndRank}位: 昇格プレーオフ圏（${poTeamsCount === 6 ? '6チームPO・勝者1枠' : '4チームPO・勝者1枠'}）`;
+  const relLegendHtml = relCount > 0
+    ? `<div class="legend-item"><span class="legend-color-box zone-rel-bg"></span><span class="legend-text">${relStartRank}-${totalClubs}位: ${d3CodeTxt} 降格圏</span></div>`
+    : '';
+
   html += `
       </tbody>
     </table>
     <div class="standings-legend">
-      <div class="legend-item"><span class="legend-color-box zone-ucl-bg"></span><span class="legend-text">1-2位: ファーストディビジョン（${typeof getDivisionCode === 'function' ? getDivisionCode('d1') : 'ENG-D1'}）自動昇格</span></div>
-      <div class="legend-item"><span class="legend-color-box zone-uel-bg"></span><span class="legend-text">3-6位: 昇格プレーオフ圏（勝者1枠）</span></div>
-      <div class="legend-item"><span class="legend-color-box zone-rel-bg"></span><span class="legend-text">22-24位: 降格圏</span></div>
+      <div class="legend-item"><span class="legend-color-box zone-ucl-bg"></span><span class="legend-text">1-${autoPromoCount}位: ファーストディビジョン（${d1CodeTxt}）自動昇格</span></div>
+      <div class="legend-item"><span class="legend-color-box zone-uel-bg"></span><span class="legend-text">${poLegendText}</span></div>
+      ${relLegendHtml}
     </div>
   `;
   return html;
