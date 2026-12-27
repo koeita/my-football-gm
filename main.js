@@ -16207,11 +16207,84 @@ function updateNavigationTabBadges(playerClub, currentDay, squadCount) {
 }
 
 /**
+ * チームカラーをダークヘッダー向けに安全に混色してCSS変数へ反映する（白・黄・極黒クラブも自動補正）
+ */
+function applyClubHeaderThemeColors(club) {
+  if (!club || typeof document === 'undefined' || !document.documentElement) return;
+  const parseHex = (raw) => {
+    const s = String(raw || '').trim().replace(/^#/, '');
+    if (/^[0-9a-fA-F]{3}$/.test(s)) {
+      return [
+        parseInt(s[0] + s[0], 16),
+        parseInt(s[1] + s[1], 16),
+        parseInt(s[2] + s[2], 16)
+      ];
+    }
+    if (/^[0-9a-fA-F]{6}$/.test(s)) {
+      return [
+        parseInt(s.slice(0, 2), 16),
+        parseInt(s.slice(2, 4), 16),
+        parseInt(s.slice(4, 6), 16)
+      ];
+    }
+    return null;
+  };
+  const relLum = ([r, g, b]) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  const mixWithBase = ([r, g, b], ratio, base = [18, 20, 23]) => {
+    const nr = Math.round(r * ratio + base[0] * (1 - ratio));
+    const ng = Math.round(g * ratio + base[1] * (1 - ratio));
+    const nb = Math.round(b * ratio + base[2] * (1 - ratio));
+    return `rgb(${nr}, ${ng}, ${nb})`;
+  };
+
+  const conf = (typeof resolveClubEmblemConfig === 'function')
+    ? resolveClubEmblemConfig(club)
+    : ((typeof CLUB_EMBLEM_MAP !== 'undefined' && CLUB_EMBLEM_MAP[club.id]) || {});
+  const primRgb = parseHex(club.primaryColor || conf.primaryColor);
+  const secRgb = parseHex(club.secondaryColor || conf.secondaryColor);
+  const accRgb = parseHex(club.accentColor || conf.accentColor);
+
+  let chosen = primRgb || secRgb || accRgb || [46, 204, 113];
+  const pLum = primRgb ? relLum(primRgb) : 0.5;
+  // 白・黄など非常に明るいメインカラーはセカンダリ（紺・黒など）を優先して濁りを防ぐ
+  if (primRgb && pLum > 0.72) {
+    if (secRgb && relLum(secRgb) >= 0.04 && relLum(secRgb) <= 0.62) {
+      chosen = secRgb;
+    } else if (accRgb && relLum(accRgb) >= 0.06 && relLum(accRgb) <= 0.65) {
+      chosen = accRgb;
+    } else {
+      chosen = [100, 116, 139];
+    }
+  } else if (primRgb && pLum < 0.04) {
+    // ほぼ純黒の場合はセカンダリ・アクセントに色があれば少し拾う
+    if (secRgb && relLum(secRgb) > 0.08 && relLum(secRgb) < 0.72) {
+      chosen = secRgb;
+    } else if (accRgb && relLum(accRgb) > 0.08 && relLum(accRgb) < 0.78) {
+      chosen = accRgb;
+    } else {
+      chosen = [71, 85, 105];
+    }
+  }
+
+  const cLum = relLum(chosen);
+  const tintRatio = cLum > 0.55 ? 0.24 : (cLum > 0.35 ? 0.30 : 0.38);
+  const borderRatio = cLum > 0.55 ? 0.68 : 0.85;
+  const overscrollRatio = Math.max(0.14, tintRatio * 0.52);
+
+  const rootStyle = document.documentElement.style;
+  rootStyle.setProperty('--club-header-tint', mixWithBase(chosen, tintRatio));
+  rootStyle.setProperty('--club-header-border', mixWithBase(chosen, borderRatio));
+  rootStyle.setProperty('--club-header-overscroll', mixWithBase(chosen, overscrollRatio));
+}
+
+/**
  * 上部ステータスの描画
  */
 function renderHeader() {
   const playerClub = getPlayerClub();
   if (!playerClub) return;
+
+  applyClubHeaderThemeColors(playerClub);
 
   const currentDay = getCurrentCalendarDay();
   const payroll = getClubTotalPayroll(playerClub);

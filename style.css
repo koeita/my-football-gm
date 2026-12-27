@@ -50000,3 +50000,50 @@ body:not(.main-menu-active) .tab-view {
   text-align: right;
   white-space: nowrap;
 }
+
+/* ==========================================
+   ヘッダーチームカラー（案B：控えめグラデ＋下部ライン）
+   ＆ ホーム画面限定 GMオフィス夜景背景（案1）
+   ========================================== */
+:root {
+  --club-header-tint: #121417;
+  --club-header-border: rgba(255, 255, 255, 0.10);
+  --club-header-overscroll: #121417;
+}
+
+.status-header {
+  background: linear-gradient(105deg, var(--club-header-tint, #121417) 0%, #121417 65%) !important;
+  background-color: #121417 !important;
+  border-bottom: 2px solid var(--club-header-border, rgba(255, 255, 255, 0.10)) !important;
+}
+
+.status-header::before {
+  background: var(--club-header-overscroll, #121417) !important;
+}
+
+/* ホームタブのみ：iOSでも軽快・崩れない position: fixed 背面レイヤー */
+body:not(.main-menu-active)[data-active-tab="office"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(16, 19, 23, 0.34) 0%, rgba(16, 19, 23, 0.72) 52%, rgba(16, 19, 23, 0.94) 100%),
+    url('assets/images/ui/title_bg.webp') center top / cover no-repeat;
+}
+
+body:not(.main-menu-active)[data-active-tab="office"],
+body:not(.main-menu-active)[data-active-tab="office"] .app-container,
+body:not(.main-menu-active)[data-active-tab="office"] #view-office.office-hub-view {
+  background: transparent !important;
+}
+
+body:not(.main-menu-active)[data-active-tab="office"] #view-office .secretary-briefing-bar,
+body:not(.main-menu-active)[data-active-tab="office"] #view-office .office-matchday-section,
+body:not(.main-menu-active)[data-active-tab="office"] #view-office .weekly-schedule-bar,
+body:not(.main-menu-active)[data-active-tab="office"] #view-office .gm-tasks-panel,
+body:not(.main-menu-active)[data-active-tab="office"] #view-office .office-comm-panel,
+body:not(.main-menu-active)[data-active-tab="office"] #view-office .matchday-card-preview {
+  background: rgba(18, 22, 26, 0.72) !important;
+}
