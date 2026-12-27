@@ -2501,6 +2501,21 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       myMatch.leg1.ftHomeScore = autoLeg1.ftHomeScore;
       myMatch.leg1.ftAwayScore = autoLeg1.ftAwayScore;
       myMatch.leg1.played = true;
+      const autoLeg1Stats = simulateAndRecordQuickMatchPlayerStats(poEuroCompKey, myMatch.homeClub, myMatch.awayClub, autoLeg1.homeScore, autoLeg1.awayScore, {
+        recordOfficial: true,
+        week: 'PO_L1',
+        homePossession: autoLeg1.homePossession,
+        simResult: autoLeg1._simResult || null
+      });
+      if (autoLeg1Stats) {
+        if (autoLeg1Stats.dStats) Object.assign(myMatch.leg1, autoLeg1Stats.dStats);
+        myMatch.leg1.homeScorers = autoLeg1Stats.homeScorers || [];
+        myMatch.leg1.awayScorers = autoLeg1Stats.awayScorers || [];
+        myMatch.leg1.yellowCardEvents = autoLeg1Stats.yellowCardEvents || [];
+        myMatch.leg1.redCardEvents = autoLeg1Stats.redCardEvents || [];
+        myMatch.leg1.playerMatchStats = autoLeg1Stats.playerMatchStats || null;
+      }
+      myMatch.leg1.week = 'PO_L1';
       recordMatchTeamStatsForClubs(poEuroCompKey, myMatch.homeClub, myMatch.awayClub, myMatch.leg1);
     }
 
@@ -2832,6 +2847,21 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     myMatch.leg1.ftHomeScore = autoLeg1.ftHomeScore;
     myMatch.leg1.ftAwayScore = autoLeg1.ftAwayScore;
     myMatch.leg1.played = true;
+    const autoLeg1Stats = simulateAndRecordQuickMatchPlayerStats(compType, myMatch.homeClub, myMatch.awayClub, autoLeg1.homeScore, autoLeg1.awayScore, {
+      recordOfficial: true,
+      week: `${roundKey}_L1`,
+      homePossession: autoLeg1.homePossession,
+      simResult: autoLeg1._simResult || null
+    });
+    if (autoLeg1Stats) {
+      if (autoLeg1Stats.dStats) Object.assign(myMatch.leg1, autoLeg1Stats.dStats);
+      myMatch.leg1.homeScorers = autoLeg1Stats.homeScorers || [];
+      myMatch.leg1.awayScorers = autoLeg1Stats.awayScorers || [];
+      myMatch.leg1.yellowCardEvents = autoLeg1Stats.yellowCardEvents || [];
+      myMatch.leg1.redCardEvents = autoLeg1Stats.redCardEvents || [];
+      myMatch.leg1.playerMatchStats = autoLeg1Stats.playerMatchStats || null;
+    }
+    myMatch.leg1.week = `${roundKey}_L1`;
     recordMatchTeamStatsForClubs(compType, myMatch.homeClub, myMatch.awayClub, myMatch.leg1);
   }
 

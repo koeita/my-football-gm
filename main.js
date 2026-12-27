@@ -15224,14 +15224,10 @@ function startNextSeason() {
         const eDef = (typeof findEuropeanClubDefinitionById === 'function') ? findEuropeanClubDefinitionById(ep.euroClubId || ep.clubId) : null;
         const eClubName = (eDef && eDef.name) ? eDef.name : '欧州主要クラブ';
         if (!ep.seasonHistory.some(r => r && r.seasonYear === prevYearStr)) {
-          const histApps = Math.min(44, ep.appearances || 0);
+          const histApps = ep.appearances || 0;
           const prevAvg = histApps > 0 ? formatPlayerAverageRating(ep, 2, '-') : '-';
           const epOvr = getPlayerOverallRating(ep);
-          const epMom = (typeof ep.momCount === 'number' && ep.momCount > 0)
-            ? ep.momCount
-            : (typeof estimateHistoricalSeasonMomCount === 'function'
-              ? estimateHistoricalSeasonMomCount(histApps, ep.goals || 0, ep.assists || 0, prevAvg, epOvr, (ep.age || 25) * 47 + histApps)
-              : 0);
+          const epMom = ep.momCount || 0;
           const epStintRows = typeof getPlayerSeasonStintRows === 'function'
             ? getPlayerSeasonStintRows(ep, (gameState.season || 2) - 1, prevYearStr, eClubName, ep.age || 25, epOvr, [])
             : null;
@@ -15246,6 +15242,7 @@ function startNextSeason() {
               goals: ep.goals || 0,
               assists: ep.assists || 0,
               momCount: epMom,
+              cleanSheets: ep.cleanSheets || 0,
               avgRating: prevAvg,
               ovr: epOvr
             });
@@ -17080,7 +17077,11 @@ const _getPlayerMinutes = (p) => {
   const m = _getExtVal(p, 'minutes');
   if (m > 0) return m;
   const apps = p ? (p.appearances || 0) : 0;
-  return apps > 0 ? apps * 82 : 0;
+  if (apps <= 0) return 0;
+  const starts = _getExtVal(p, 'starts');
+  const subApps = _getExtVal(p, 'subApps');
+  if (starts > 0 || subApps > 0) return starts * 84 + subApps * 24;
+  return apps * 84;
 };
 
 const LEAGUE_STATS_CATEGORIES = {
