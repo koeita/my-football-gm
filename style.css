@@ -49650,8 +49650,61 @@ body:not(.main-menu-active) .tab-view {
   font-size: 11.5px;
 }
 
+.prestige-statue-built-section {
+  margin-top: 12px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.prestige-statue-built-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
 .prestige-statue-built-list {
-  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+}
+
+.prestige-statue-built-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.prestige-statue-built-row:last-child {
+  border-bottom: none;
+}
+
+.statue-pedestal-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.statue-bronze-avatar {
+  filter: sepia(0.82) saturate(0.75) brightness(1.06) contrast(1.08);
+  border-color: rgba(245, 158, 11, 0.55) !important;
+  image-rendering: pixelated;
+}
+
+.statue-pedestal-base {
+  display: block;
+  width: 24px;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, #b08d57 0%, #6b5230 100%);
 }
 
 .prestige-sat-section {
@@ -49712,6 +49765,15 @@ body:not(.main-menu-active) .tab-view {
 
 .prestige-sat-row.is-active-partner {
   background: rgba(46, 204, 113, 0.07);
+  padding-left: 8px;
+  padding-right: 8px;
+  margin-left: -6px;
+  margin-right: -6px;
+  border-radius: 6px;
+}
+
+.prestige-sat-row.is-stopping-partner {
+  background: rgba(251, 191, 36, 0.07);
   padding-left: 8px;
   padding-right: 8px;
   margin-left: -6px;

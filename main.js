@@ -60473,12 +60473,16 @@ function processFacilityConditionDecayAtSeasonEnd() {
 
 function getClubPrestigeState() {
   if (!gameState.clubPrestige || typeof gameState.clubPrestige !== 'object') {
-    gameState.clubPrestige = { museumLevel: 0, legendStatues: [], satelliteClubs: [] };
+    gameState.clubPrestige = { museumLevel: 0, legendStatues: [], satelliteClubs: [], satellitePendingCancel: [], satellitePaidSeasonById: {} };
   }
   const pr = gameState.clubPrestige;
   if (typeof pr.museumLevel !== 'number' || Number.isNaN(pr.museumLevel)) pr.museumLevel = 0;
   if (!Array.isArray(pr.legendStatues)) pr.legendStatues = [];
   if (!Array.isArray(pr.satelliteClubs)) pr.satelliteClubs = [];
+  if (!Array.isArray(pr.satellitePendingCancel)) pr.satellitePendingCancel = [];
+  if (!pr.satellitePaidSeasonById || typeof pr.satellitePaidSeasonById !== 'object') pr.satellitePaidSeasonById = {};
+  // 不整合ガード：契約中リストにないIDは更新停止予定からも除外
+  pr.satellitePendingCancel = pr.satellitePendingCancel.filter(id => pr.satelliteClubs.includes(id));
   return pr;
 }
 
@@ -60491,7 +60495,9 @@ function archiveCurrentClubPrestige(club) {
   gameState.clubPrestigeByClubId[club.id] = _deepCloneHofSafe({
     museumLevel: pr.museumLevel || 0,
     legendStatues: Array.isArray(pr.legendStatues) ? pr.legendStatues : [],
-    satelliteClubs: Array.isArray(pr.satelliteClubs) ? pr.satelliteClubs : []
+    satelliteClubs: Array.isArray(pr.satelliteClubs) ? pr.satelliteClubs : [],
+    satellitePendingCancel: Array.isArray(pr.satellitePendingCancel) ? pr.satellitePendingCancel : [],
+    satellitePaidSeasonById: pr.satellitePaidSeasonById || {}
   });
 }
 
@@ -60505,10 +60511,12 @@ function restoreClubPrestigeForClub(club) {
     gameState.clubPrestige = _deepCloneHofSafe({
       museumLevel: archived.museumLevel || 0,
       legendStatues: Array.isArray(archived.legendStatues) ? archived.legendStatues : [],
-      satelliteClubs: Array.isArray(archived.satelliteClubs) ? archived.satelliteClubs : []
+      satelliteClubs: Array.isArray(archived.satelliteClubs) ? archived.satelliteClubs : [],
+      satellitePendingCancel: Array.isArray(archived.satellitePendingCancel) ? archived.satellitePendingCancel : [],
+      satellitePaidSeasonById: archived.satellitePaidSeasonById || {}
     });
   } else {
-    gameState.clubPrestige = { museumLevel: 0, legendStatues: [], satelliteClubs: [] };
+    gameState.clubPrestige = { museumLevel: 0, legendStatues: [], satelliteClubs: [], satellitePendingCancel: [], satellitePaidSeasonById: {} };
   }
 }
 
@@ -60612,26 +60620,44 @@ function toggleSatelliteClubContract(regionId) {
   if (!def) return false;
   const pr = getClubPrestigeState();
   const isActive = pr.satelliteClubs.includes(regionId);
+  const isPendingCancel = pr.satellitePendingCancel.includes(regionId);
+  const curSeason = Number(gameState.season || 1);
 
   if (isActive) {
-    pr.satelliteClubs = pr.satelliteClubs.filter(id => id !== regionId);
-    if (typeof addDailyLog === 'function') {
-      addDailyLog(`【海外提携解除】${def.name}（${def.partnerName}）との年額提携契約を解除しました。`);
+    if (isPendingCancel) {
+      // 更新停止予約の取り消し（今季支払済のため追加費用ゼロ）
+      pr.satellitePendingCancel = pr.satellitePendingCancel.filter(id => id !== regionId);
+      if (typeof addDailyLog === 'function') {
+        addDailyLog(`【海外提携・更新再開】${def.name} の自動更新を再開しました（追加費用なし）。`);
+      }
+    } else {
+      // 今季末での更新停止を予約（今季中は効果維持・返金なし）
+      pr.satellitePendingCancel.push(regionId);
+      if (typeof addDailyLog === 'function') {
+        addDailyLog(`【海外提携・更新停止】${def.name} の来季以降の自動更新を停止しました（今季末まで有効）。`);
+      }
     }
   } else {
     if (pr.satelliteClubs.length >= 3) {
       if (typeof showToast === 'function') showToast('海外提携クラブは最大3拠点までです', 'warn');
       return false;
     }
-    if ((playerClub.funds || 0) < def.annualFee) {
-      if (typeof showToast === 'function') showToast('初年度契約料の資金が不足しています', 'warn');
-      return false;
+    const alreadyPaidThisSeason = pr.satellitePaidSeasonById[regionId] === curSeason;
+    if (!alreadyPaidThisSeason) {
+      if ((playerClub.funds || 0) < def.annualFee) {
+        if (typeof showToast === 'function') showToast('初年度契約料の資金が不足しています', 'warn');
+        return false;
+      }
+      playerClub.funds -= def.annualFee;
+      if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
+      pr.satellitePaidSeasonById[regionId] = curSeason;
     }
-    playerClub.funds -= def.annualFee;
-    if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
     pr.satelliteClubs.push(regionId);
+    pr.satellitePendingCancel = pr.satellitePendingCancel.filter(id => id !== regionId);
     if (typeof addDailyLog === 'function') {
-      addDailyLog(`【海外提携締結】${def.name}（${def.partnerName}）と年額契約を締結しました（初年度 ${formatMoney(def.annualFee)}）。`);
+      addDailyLog(alreadyPaidThisSeason
+        ? `【海外提携再開】${def.name} との提携を再開しました（今季支払済）。`
+        : `【海外提携締結】${def.name} と年額契約を締結しました（今季分 ${formatMoney(def.annualFee)}）。`);
     }
   }
 
@@ -60645,20 +60671,38 @@ function processSatelliteClubsAnnualRenewalAtSeasonEnd(playerClub) {
   const pr = getClubPrestigeState();
   if (!Array.isArray(pr.satelliteClubs) || pr.satelliteClubs.length === 0) return;
   const regions = typeof SATELLITE_CLUB_REGIONS !== 'undefined' ? SATELLITE_CLUB_REGIONS : [];
+  const cancelSet = new Set(Array.isArray(pr.satellitePendingCancel) ? pr.satellitePendingCancel : []);
+  const nextSeason = Number(gameState.season || 1) + 1;
+
+  const keptIds = [];
+  const endedNames = [];
+  const renewedNames = [];
   let totalFee = 0;
-  const names = [];
+
   pr.satelliteClubs.forEach(id => {
     const def = regions.find(r => r && r.id === id);
-    if (def) {
-      totalFee += def.annualFee || 0;
-      names.push(def.name);
+    if (!def) return;
+    if (cancelSet.has(id)) {
+      endedNames.push(def.name);
+      return;
     }
+    keptIds.push(id);
+    totalFee += def.annualFee || 0;
+    renewedNames.push(def.name);
+    pr.satellitePaidSeasonById[id] = nextSeason;
   });
+
+  pr.satelliteClubs = keptIds;
+  pr.satellitePendingCancel = [];
+
+  if (endedNames.length > 0 && typeof addDailyLog === 'function') {
+    addDailyLog(`【海外提携満了】更新停止予約により ${endedNames.join('・')} との提携が終了しました。`);
+  }
   if (totalFee > 0) {
     playerClub.funds = (playerClub.funds || 0) - totalFee;
     if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
     if (typeof addDailyLog === 'function') {
-      addDailyLog(`【海外提携年額更新】${names.join('・')} の年額契約料（計 ${formatMoney(totalFee)}）を精算しました。`);
+      addDailyLog(`【海外提携年額更新】${renewedNames.join('・')} の年額契約料（計 ${formatMoney(totalFee)}）を精算しました。`);
     }
   }
 }
@@ -60692,24 +60736,36 @@ function renderClubPrestigePanel(playerClub) {
   }
 
   const statuesRowsHtml = statues.length > 0
-    ? `<div class="prestige-statue-built-list">${statues.map(st => {
-        const spec = st.avatarSpec || { id: st.playerId, name: st.playerName, pos: st.pos || 'CF' };
-        const avHtml = typeof renderAwardPlayerAvatarHtml === 'function'
-          ? renderAwardPlayerAvatarHtml(st.playerId, spec, playerClub, 26, 'awards-row-avatar')
-          : '';
-        return `
-          <div class="prestige-sat-row">
-            <div class="prestige-sat-left">
-              ${avHtml}
-              <div class="prestige-sat-info">
-                <div class="prestige-sat-name">${escapeCommHtml(st.playerName || '')} <span class="pos-inline pos-${escapeCommHtml(st.pos || 'CF')} mono">${escapeCommHtml(st.pos || 'CF')}</span></div>
-                <div class="prestige-sat-tag mono">${st.apps || 0}試 ${st.goals || 0}G · ${escapeCommHtml(st.builtYear || `S${st.builtSeason || 1}`)}</div>
+    ? `
+      <div class="prestige-statue-built-section">
+        <div class="prestige-statue-built-head mono">
+          <span>建立済の銅像</span>
+          <span class="accent-gold">${statues.length} / ${statueCfg.maxStatues}基</span>
+        </div>
+        <div class="prestige-statue-built-list">
+          ${statues.map(st => {
+            const spec = st.avatarSpec || { id: st.playerId, name: st.playerName, pos: st.pos || 'CF' };
+            const avHtml = typeof renderAwardPlayerAvatarHtml === 'function'
+              ? renderAwardPlayerAvatarHtml(st.playerId, spec, playerClub, 30, 'awards-row-avatar statue-bronze-avatar')
+              : '';
+            return `
+              <div class="prestige-statue-built-row">
+                <div class="prestige-sat-left">
+                  <div class="statue-pedestal-wrap">${avHtml}<span class="statue-pedestal-base" aria-hidden="true"></span></div>
+                  <div class="prestige-sat-info">
+                    <div class="prestige-sat-name">${escapeCommHtml(st.playerName || '')} <span class="pos-inline pos-${escapeCommHtml(st.pos || 'CF')} mono">${escapeCommHtml(st.pos || 'CF')}</span></div>
+                    <div class="prestige-sat-tag mono">${st.apps || 0}試 ${st.goals || 0}G</div>
+                  </div>
+                </div>
+                <div class="prestige-sat-right">
+                  <span class="mono text-muted" style="font-size:11px;">${escapeCommHtml(st.builtYear || `S${st.builtSeason || 1}`)}建立</span>
+                </div>
               </div>
-            </div>
-            <div class="prestige-sat-right mono accent-gold">上限 +2,500</div>
-          </div>
-        `;
-      }).join('')}</div>`
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `
     : '';
 
   const statueActionHtml = nextStatueCost !== null
@@ -60723,12 +60779,23 @@ function renderClubPrestigePanel(playerClub) {
         : `<button type="button" class="btn btn-secondary btn-sm prestige-card-btn" disabled>対象レジェンド待ち</button>`)
     : '<button type="button" class="btn btn-secondary btn-sm prestige-card-btn" disabled>全5基 建立済</button>';
 
+  const pendingCancelSet = new Set(Array.isArray(pr.satellitePendingCancel) ? pr.satellitePendingCancel : []);
   const satRowsHtml = satRegions.map(reg => {
     const isOn = activeSats.includes(reg.id);
+    const isStopping = isOn && pendingCancelSet.has(reg.id);
     const canSign = !isOn && activeSats.length < 3 && (playerClub.funds || 0) >= reg.annualFee && !gameState.isGameOver && !gameState.isSimulating;
     const tagText = reg.shortTag || reg.desc || '';
+    const rowStateCls = isOn ? (isStopping ? 'is-stopping-partner' : 'is-active-partner') : '';
+    const feeHtml = isStopping
+      ? `<span class="prestige-sat-fee mono warn-yellow">今季末終了</span>`
+      : `<span class="prestige-sat-fee mono ${isOn ? 'accent-green' : 'accent-gold'}">${formatMoney(reg.annualFee)}/年</span>`;
+    const btnHtml = isOn
+      ? (isStopping
+          ? `<button type="button" class="btn btn-primary btn-sm prestige-sat-btn" data-toggle-satellite="${escapeCommHtml(reg.id)}">更新再開</button>`
+          : `<button type="button" class="btn btn-secondary btn-sm prestige-sat-btn" data-toggle-satellite="${escapeCommHtml(reg.id)}">更新停止</button>`)
+      : `<button type="button" class="btn btn-primary btn-sm prestige-sat-btn" data-toggle-satellite="${escapeCommHtml(reg.id)}" ${canSign ? '' : 'disabled'}>提携</button>`;
     return `
-      <div class="prestige-sat-row ${isOn ? 'is-active-partner' : ''}">
+      <div class="prestige-sat-row ${rowStateCls}">
         <div class="prestige-sat-left">
           <div class="prestige-sat-info">
             <div class="prestige-sat-name">${escapeCommHtml(reg.name)}</div>
@@ -60736,10 +60803,8 @@ function renderClubPrestigePanel(playerClub) {
           </div>
         </div>
         <div class="prestige-sat-right">
-          <span class="prestige-sat-fee mono ${isOn ? 'accent-green' : 'accent-gold'}">${formatMoney(reg.annualFee)}/年</span>
-          ${isOn
-            ? `<button type="button" class="btn btn-secondary btn-sm prestige-sat-btn" data-toggle-satellite="${escapeCommHtml(reg.id)}">解除</button>`
-            : `<button type="button" class="btn btn-primary btn-sm prestige-sat-btn" data-toggle-satellite="${escapeCommHtml(reg.id)}" ${canSign ? '' : 'disabled'}>提携</button>`}
+          ${feeHtml}
+          ${btnHtml}
         </div>
       </div>
     `;
@@ -60899,7 +60964,7 @@ function showPrestigeInfoPopup(key) {
       bodyHtml: `
         <div class="facility-popup-illus-wrap"><img class="facility-illus-img" src="assets/images/facilities/satellite.webp" alt="海外提携クラブ" width="800" height="450" /></div>
         <div class="info-popup-section">
-          <div class="info-popup-meta-row"><span class="info-popup-label">契約方式</span><strong class="info-popup-value">年額契約（シーズン末自動更新・随時解除可）</strong></div>
+          <div class="info-popup-meta-row"><span class="info-popup-label">契約方式</span><strong class="info-popup-value">年額契約（今季末自動更新・更新停止予約可）</strong></div>
           <div class="info-popup-meta-row" style="margin-top:8px;"><span class="info-popup-label">契約上限</span><strong class="info-popup-value mono">最大 3拠点</strong></div>
         </div>
         <div class="info-popup-desc-box">

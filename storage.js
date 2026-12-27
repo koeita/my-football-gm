@@ -2377,11 +2377,13 @@ function loadGameFromStorage(targetSlot = null) {
       });
     }
     if (!gameState.clubPrestige || typeof gameState.clubPrestige !== 'object') {
-      gameState.clubPrestige = { museumLevel: 0, legendStatues: [], satelliteClubs: [] };
+      gameState.clubPrestige = { museumLevel: 0, legendStatues: [], satelliteClubs: [], satellitePendingCancel: [], satellitePaidSeasonById: {} };
     } else {
       if (typeof gameState.clubPrestige.museumLevel !== 'number') gameState.clubPrestige.museumLevel = 0;
       if (!Array.isArray(gameState.clubPrestige.legendStatues)) gameState.clubPrestige.legendStatues = [];
       if (!Array.isArray(gameState.clubPrestige.satelliteClubs)) gameState.clubPrestige.satelliteClubs = [];
+      if (!Array.isArray(gameState.clubPrestige.satellitePendingCancel)) gameState.clubPrestige.satellitePendingCancel = [];
+      if (!gameState.clubPrestige.satellitePaidSeasonById || typeof gameState.clubPrestige.satellitePaidSeasonById !== 'object') gameState.clubPrestige.satellitePaidSeasonById = {};
     }
     if (!gameState.clubPrestigeByClubId || typeof gameState.clubPrestigeByClubId !== 'object') {
       gameState.clubPrestigeByClubId = {};
