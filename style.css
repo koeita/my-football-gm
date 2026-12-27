@@ -5772,6 +5772,71 @@ body.modal-open .tab-view {
   touch-action: pan-y;
 }
 
+.neg-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.neg-budget-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px 10px;
+  background: #161a1e;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-sm);
+}
+
+.neg-budget-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.neg-budget-label {
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.neg-budget-val {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.neg-sub-val {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.neg-static-val {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.neg-num-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.neg-num-unit {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
 .neg-grid {
   display: grid;
   grid-template-columns: 1fr 1.15fr;
@@ -5905,7 +5970,7 @@ body.modal-open .tab-view {
 }
 
 .neg-num-input {
-  width: 96px;
+  width: 78px;
   background-color: #161a1e;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: var(--radius-sm);
@@ -16556,43 +16621,42 @@ button.hidden,
   letter-spacing: 0.5px;
 }
 
-/* 交渉モーダル内 取引種別切り替えタブ */
+/* 交渉モーダル内 取引種別切り替えタブ（サブタブ同一セグメント型） */
 .neg-dealtype-tabs {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 14px;
-  padding: 4px;
-  background: rgba(13, 17, 23, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  gap: 3px;
+  margin-bottom: 10px;
+  padding: 3px;
+  background: #14181c;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 8px;
 }
 
 .btn-dealtype {
   flex: 1;
   background: transparent;
-  border: 1px solid transparent;
-  color: var(--text-muted, #8b949e);
+  border: none;
+  color: #8a94a0;
   font-size: 12px;
-  font-weight: 600;
-  padding: 6px 12px;
+  font-weight: 700;
+  padding: 7px 10px;
   border-radius: 6px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease;
   text-align: center;
 }
 
 .btn-dealtype:hover:not(:disabled) {
-  color: #f0f6fc;
-  background: rgba(255, 255, 255, 0.05);
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .btn-dealtype.active {
   background: rgba(46, 204, 113, 0.18);
   color: var(--accent-green, #2ecc71);
-  border-color: rgba(46, 204, 113, 0.4);
   font-weight: 700;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
 .neg-dealtype-pill {
