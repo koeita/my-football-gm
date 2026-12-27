@@ -2260,8 +2260,11 @@ function updateContinueButtonUI() {
     const embHtml = (summary.clubObj && typeof getClubEmblemSvg === 'function')
       ? getClubEmblemSvg(summary.clubObj, 18, 'menu-continue-emblem')
       : '';
+    const clubShortLabel = (typeof getClubShortCode === 'function')
+      ? getClubShortCode(summary.clubObj || summary.clubName)
+      : (summary.clubName || '');
     const escFn = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    metaEl.innerHTML = `${embHtml}<span class="menu-continue-club">${escFn(summary.clubName)}</span><span class="menu-continue-detail">${escFn(seasonText)} ${escFn(summary.weekLabel || '')}</span>`;
+    metaEl.innerHTML = `${embHtml}<span class="menu-continue-club">${escFn(clubShortLabel)}</span><span class="menu-continue-detail">${escFn(seasonText)} ${escFn(summary.weekLabel || '')}</span>`;
   } else {
     btnContinue.disabled = true;
     btnContinue.classList.add('is-disabled');
