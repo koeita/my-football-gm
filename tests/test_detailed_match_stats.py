@@ -765,7 +765,7 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
         self.assertIn('seasonTeamStats: c.seasonTeamStats', comp_src)
         self.assertIn('style.css?v=20261227_2325', idx_src)
         self.assertIn('main.js?v=20261227_2355', idx_src)
-        self.assertIn('competitions.js?v=20261227_2355', idx_src)
+        self.assertIn('competitions.js?v=20261227_2359', idx_src)
         self.assertIn('storage.js?v=20261227_2355', idx_src)
         self.assertIn('match-engine.js?v=20261227_2355', idx_src)
         css_src = self._read('style.css')
@@ -1414,7 +1414,10 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
         self.assertIn('week: `${roundKey}_L1`,', me_src)
 
         # 3. 他国リーグ：カード/MOM加算とフルスカッド時のチーム/個人合計渡し
-        self.assertIn('const momPick = (hAgg && hAgg.bestPlayer', comp_src)
+        self.assertIn('function _awardForeignMatchMom(hAgg, aAgg, compKey = null)', comp_src)
+        self.assertIn('_awardForeignMatchMom(hAgg, aAgg, compKey);', comp_src)
+        self.assertIn('_awardForeignMatchMom(hCupAgg, aCupAgg, resolvedCompKey);', comp_src)
+        self.assertIn('function _reconcileForeignSideSavesAndBlocks(agg, expectedSaves, expectedBlocks)', comp_src)
         self.assertIn('e.yellowCards = (e.yellowCards || 0) + pYc;', comp_src)
         self.assertIn('e.redCards = (e.redCards || 0) + pRc;', comp_src)
         self.assertIn('homeShots: Math.max(res.homeScore, hAgg.shots),', comp_src)
