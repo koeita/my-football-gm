@@ -50002,52 +50002,90 @@ body:not(.main-menu-active) .tab-view {
 }
 
 /* ==========================================
-   ヘッダーチームカラー（案B：控えめグラデ＋下部ライン）
-   ＆ ホーム画面限定 GMオフィス夜景背景（案1）
+   ヘッダーチームカラー（案A：全面ダーク混色＋すりガラス）
+   ＆ ボトムナビ全5タブ背景画像（軽量WebP・固定背面レイヤー）
    ========================================== */
 :root {
   --club-header-tint: #121417;
-  --club-header-tint-glass: rgba(24, 29, 36, 0.62);
-  --club-header-end-glass: rgba(24, 29, 36, 0.62);
-  --club-header-border: rgba(255, 255, 255, 0.11);
-  --club-header-overscroll: transparent;
+  --club-header-tint-glass: rgba(24, 29, 36, 0.86);
+  --club-header-end-glass: rgba(24, 29, 36, 0.86);
+  --club-header-border: rgba(255, 255, 255, 0.14);
+  --club-header-overscroll: #121417;
 }
 
 body:not(.main-menu-active) .status-header {
-  background: linear-gradient(105deg, var(--club-header-tint-glass, rgba(24, 29, 36, 0.78)) 0%, var(--club-header-end-glass, rgba(18, 22, 27, 0.78)) 68%) !important;
-  background-color: transparent !important;
+  background: var(--club-header-tint-glass, rgba(24, 29, 36, 0.86)) !important;
+  background-color: var(--club-header-tint-glass, rgba(24, 29, 36, 0.86)) !important;
   backdrop-filter: blur(18px) saturate(140%) !important;
   -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
-  border-bottom: 2px solid var(--club-header-border, rgba(255, 255, 255, 0.11)) !important;
+  border-bottom: 1px solid var(--club-header-border, rgba(255, 255, 255, 0.14)) !important;
 }
 
 body:not(.main-menu-active) .status-header::before {
-  background: var(--club-header-overscroll, transparent) !important;
+  background: var(--club-header-overscroll, #121417) !important;
 }
 
-/* ホームタブのみ：iOSでも軽快・崩れない position: fixed 背面レイヤー */
-body:not(.main-menu-active)[data-active-tab="office"]::before {
+/* ボトムナビ全5タブ共通：iOSでも崩れず軽快な position: fixed 背面レイヤー */
+body:not(.main-menu-active)::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background:
-    linear-gradient(180deg, rgba(16, 19, 23, 0.34) 0%, rgba(16, 19, 23, 0.72) 52%, rgba(16, 19, 23, 0.94) 100%),
-    url('assets/images/ui/title_bg.webp') center top / cover no-repeat;
+  background-position: center center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-color: #121417;
 }
 
-body:not(.main-menu-active)[data-active-tab="office"],
-body:not(.main-menu-active)[data-active-tab="office"] .app-container,
-body:not(.main-menu-active)[data-active-tab="office"] #view-office.office-hub-view {
+body:not(.main-menu-active)[data-active-tab="office"]::before {
+  background-image:
+    linear-gradient(180deg, rgba(14, 17, 21, 0.36) 0%, rgba(14, 17, 21, 0.56) 52%, rgba(14, 17, 21, 0.72) 100%),
+    url('assets/images/ui/bg_office.webp?v=20261228_0400');
+}
+
+body:not(.main-menu-active)[data-active-tab="team"]::before {
+  background-image:
+    linear-gradient(180deg, rgba(14, 17, 21, 0.42) 0%, rgba(14, 17, 21, 0.62) 55%, rgba(14, 17, 21, 0.76) 100%),
+    url('assets/images/ui/bg_team.webp?v=20261228_0400');
+}
+
+body:not(.main-menu-active)[data-active-tab="roster"]::before {
+  background-image:
+    linear-gradient(180deg, rgba(14, 17, 21, 0.44) 0%, rgba(14, 17, 21, 0.62) 55%, rgba(14, 17, 21, 0.76) 100%),
+    url('assets/images/ui/bg_roster.webp?v=20261228_0400');
+}
+
+body:not(.main-menu-active)[data-active-tab="facilities"]::before {
+  background-image:
+    linear-gradient(180deg, rgba(14, 17, 21, 0.42) 0%, rgba(14, 17, 21, 0.60) 55%, rgba(14, 17, 21, 0.76) 100%),
+    url('assets/images/ui/bg_facilities.webp?v=20261228_0400');
+}
+
+body:not(.main-menu-active)[data-active-tab="market"]::before {
+  background-image:
+    linear-gradient(180deg, rgba(14, 17, 21, 0.42) 0%, rgba(14, 17, 21, 0.62) 55%, rgba(14, 17, 21, 0.76) 100%),
+    url('assets/images/ui/bg_market.webp?v=20261228_0400');
+}
+
+/* 全タブの外側シェルを透過し、背面画像を生かす */
+body:not(.main-menu-active),
+body:not(.main-menu-active) .app-container,
+body:not(.main-menu-active) .tab-view {
   background: transparent !important;
 }
 
-body:not(.main-menu-active)[data-active-tab="office"] #view-office .secretary-briefing-bar,
-body:not(.main-menu-active)[data-active-tab="office"] #view-office .office-matchday-section,
-body:not(.main-menu-active)[data-active-tab="office"] #view-office .weekly-schedule-bar,
-body:not(.main-menu-active)[data-active-tab="office"] #view-office .gm-tasks-panel,
-body:not(.main-menu-active)[data-active-tab="office"] #view-office .office-comm-panel,
-body:not(.main-menu-active)[data-active-tab="office"] #view-office .matchday-card-preview {
-  background: rgba(18, 22, 26, 0.72) !important;
+/* 主要パネルは視認性を維持した半透明ダークに統一 */
+body:not(.main-menu-active) .panel,
+body:not(.main-menu-active) #view-office .secretary-briefing-bar,
+body:not(.main-menu-active) #view-office .office-matchday-section,
+body:not(.main-menu-active) #view-office .weekly-schedule-bar,
+body:not(.main-menu-active) #view-office .gm-tasks-panel,
+body:not(.main-menu-active) #view-office .office-comm-panel,
+body:not(.main-menu-active) #view-office .matchday-card-preview,
+body:not(.main-menu-active) .facilities-panel,
+body:not(.main-menu-active) .prestige-section-panel,
+body:not(.main-menu-active) .standings-panel,
+body:not(.main-menu-active) .market-panel {
+  background: rgba(18, 22, 26, 0.74) !important;
 }

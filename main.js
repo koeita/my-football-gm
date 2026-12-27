@@ -16267,11 +16267,11 @@ function applyClubHeaderThemeColors(club) {
   }
 
   const cLum = relLum(chosen);
-  const tintRatio = cLum > 0.55 ? 0.28 : (cLum > 0.35 ? 0.38 : 0.48);
-  const borderRatio = cLum > 0.55 ? 0.72 : 0.88;
-  const overscrollRatio = Math.max(0.16, tintRatio * 0.55);
+  const tintRatio = cLum > 0.55 ? 0.28 : (cLum > 0.35 ? 0.44 : 0.54);
+  const borderRatio = cLum > 0.55 ? 0.68 : 0.84;
+  const overscrollRatio = Math.max(0.22, tintRatio * 0.88);
 
-  const mixWithBaseRgba = ([r, g, b], ratio, alpha = 0.82, base = [18, 20, 23]) => {
+  const mixWithBaseRgba = ([r, g, b], ratio, alpha = 0.88, base = [18, 20, 23]) => {
     const nr = Math.round(r * ratio + base[0] * (1 - ratio));
     const ng = Math.round(g * ratio + base[1] * (1 - ratio));
     const nb = Math.round(b * ratio + base[2] * (1 - ratio));
@@ -16280,8 +16280,8 @@ function applyClubHeaderThemeColors(club) {
 
   const rootStyle = document.documentElement.style;
   rootStyle.setProperty('--club-header-tint', mixWithBase(chosen, tintRatio));
-  rootStyle.setProperty('--club-header-tint-glass', mixWithBaseRgba(chosen, tintRatio, 0.84));
-  rootStyle.setProperty('--club-header-end-glass', 'rgba(18, 22, 27, 0.78)');
+  rootStyle.setProperty('--club-header-tint-glass', mixWithBaseRgba(chosen, tintRatio, 0.88));
+  rootStyle.setProperty('--club-header-end-glass', mixWithBaseRgba(chosen, tintRatio, 0.88));
   rootStyle.setProperty('--club-header-border', mixWithBase(chosen, borderRatio));
   rootStyle.setProperty('--club-header-overscroll', mixWithBase(chosen, overscrollRatio));
 }
