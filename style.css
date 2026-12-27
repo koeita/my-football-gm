@@ -8037,13 +8037,13 @@ body.modal-open .tab-view {
 
   .youth-squad-table th {
     font-size: 9.5px !important;
-    padding: 5px 1px !important;
+    padding: 6px 2px !important;
     text-align: center !important;
     white-space: nowrap !important;
   }
 
   .youth-squad-table td {
-    padding: 4px 1px !important;
+    padding: 5px 2px !important;
     box-sizing: border-box !important;
     vertical-align: middle !important;
   }
@@ -8054,7 +8054,7 @@ body.modal-open .tab-view {
   }
 
   .youth-squad-table .col-pos {
-    width: 30px !important;
+    width: 28px !important;
     text-align: center !important;
     padding: 4px 1px !important;
   }
@@ -8072,6 +8072,7 @@ body.modal-open .tab-view {
     text-overflow: ellipsis !important;
     white-space: nowrap !important;
     padding-left: 2px !important;
+    padding-right: 4px !important;
   }
 
   .youth-squad-table .col-name .player-name-link {
@@ -8085,23 +8086,28 @@ body.modal-open .tab-view {
   }
 
   .youth-squad-table .col-youth-age {
-    width: 26px !important;
+    width: 34px !important;
     text-align: center !important;
-    font-size: 10px !important;
+    font-size: 10.5px !important;
     white-space: nowrap !important;
   }
 
   .youth-squad-table .col-youth-ovr {
-    width: 26px !important;
+    width: 48px !important;
     text-align: center !important;
     font-size: 11px !important;
     white-space: nowrap !important;
   }
 
+  .youth-squad-table .col-youth-ovr .ovr-cell-wrap {
+    justify-content: center !important;
+    gap: 3px !important;
+  }
+
   /* ポテンシャル・将来性・週給をモバイルでも見やすく表示 */
   .youth-squad-table .col-youth-pot {
     display: table-cell !important;
-    width: 28px !important;
+    width: 30px !important;
     text-align: center !important;
     font-size: 10.5px !important;
     white-space: nowrap !important;
@@ -8118,17 +8124,17 @@ body.modal-open .tab-view {
 
   .youth-squad-table .col-youth-wage {
     display: table-cell !important;
-    width: 36px !important;
+    width: 46px !important;
     text-align: center !important;
-    font-size: 9.5px !important;
+    font-size: 10px !important;
     white-space: nowrap !important;
     color: var(--accent-gold, #f1c40f) !important;
   }
 
   .youth-squad-table .col-action {
-    width: 72px !important;
+    width: 78px !important;
     text-align: center !important;
-    padding: 2px 2px !important;
+    padding: 3px 2px !important;
   }
 
   .youth-squad-table .col-action .youth-action-group {
@@ -29407,7 +29413,8 @@ button.hof-record-name {
 .press-conf-header-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   margin-bottom: 2px;
 }
 
@@ -45120,6 +45127,7 @@ body:not(.main-menu-active) .tab-view {
   display: none !important;
 }
 .gm-onboarding-head-left {
+  flex: 1 1 auto;
   min-width: 0;
 }
 .gm-onboarding-title {
@@ -45127,7 +45135,9 @@ body:not(.main-menu-active) .tab-view {
   font-size: 18px;
   font-weight: 900;
   color: var(--text-main);
-  line-height: 1.2;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+  word-break: keep-all;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
 }
 .gm-onboarding-head-right {
@@ -45141,6 +45151,26 @@ body:not(.main-menu-active) .tab-view {
   font-weight: 700;
   color: #cbd5e1;
   white-space: nowrap;
+}
+#gm-cinema-event-modal .gm-cinema-topbar {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 3px;
+}
+#gm-cinema-event-modal .gm-onboarding-head-left,
+#gm-cinema-event-modal .gm-onboarding-head-right {
+  width: 100%;
+  min-width: 0;
+  flex-shrink: 1;
+}
+#gm-cinema-event-modal .gm-onboarding-step {
+  display: block;
+  white-space: normal;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: rgba(203, 213, 225, 0.88);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
 }
 
 /* メイン領域：出自選択とプロローグはスクロールなしの1画面固定 */
@@ -45158,6 +45188,12 @@ body:not(.main-menu-active) .tab-view {
 }
 .gm-cinema-topbar.hidden + .gm-cinema-body {
   padding-top: calc(max(var(--safe-top, 0px), 14px) + 6px);
+}
+#gm-onboarding-modal[data-onb-phase="press"] .gm-cinema-body,
+#gm-cinema-event-modal[data-onb-phase="press"] .gm-cinema-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* 下部シングルアクションバー */
@@ -45535,14 +45571,15 @@ body:not(.main-menu-active) .tab-view {
 
 /* ---------- Scene 3: 一人称視点（POV）3D就任記者会見 HUD（シンプル＆視界重視） ---------- */
 .gm-pov-press-layout {
-  flex: 1 1 auto;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 10px;
-  min-height: 0;
+  min-height: 100%;
 }
 .gm-pov-question-hud {
+  flex-shrink: 0;
   background: rgba(10, 14, 20, 0.72);
   padding: 10px 14px;
   animation: gmNarrativeFadeUp 0.32s ease-out;
@@ -45555,11 +45592,17 @@ body:not(.main-menu-active) .tab-view {
   margin-bottom: 4px;
 }
 .gm-press-media-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 11.5px;
   font-weight: 800;
   color: var(--accent-green);
 }
 .gm-press-media-role {
+  flex-shrink: 0;
+  white-space: nowrap;
   font-size: 10.5px;
   color: #94a3b8;
 }
@@ -45570,11 +45613,12 @@ body:not(.main-menu-active) .tab-view {
   color: #ffffff;
 }
 .gm-pov-window-spacer {
-  flex: 1 1 auto;
-  min-height: 140px;
+  flex: 1 1 20px;
+  min-height: 20px;
   pointer-events: none;
 }
 .gm-pov-answer-dock {
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -46408,8 +46452,21 @@ body:not(.main-menu-active) .tab-view {
   .gm-cinema-topbar {
     padding: calc(max(var(--safe-top, 0px), 14px) + 4px) 14px 6px;
   }
+  .gm-onboarding-title {
+    font-size: 16px;
+  }
   .gm-cinema-body {
     padding: 4px 14px 8px;
+  }
+  .gm-press-question {
+    font-size: 13px;
+    line-height: 1.48;
+  }
+  .gm-press-opt-row {
+    padding: 9px 11px;
+  }
+  .gm-press-opt-label {
+    font-size: 12.5px;
   }
   .gm-cinema-topbar.hidden + .gm-cinema-body {
     padding-top: calc(max(var(--safe-top, 0px), 14px) + 6px);
@@ -47950,33 +48007,60 @@ body:not(.main-menu-active) .tab-view {
   flex-shrink: 0;
 }
 
-/* スカッド一覧・クラブ詳細選手一覧 プリセット切替バー */
-.squad-preset-bar {
+/* スカッド一覧・クラブ詳細選手一覧 プリセット切替バー（サブタブ同一セグメント型） */
+.squad-preset-bar.ui-inline-subtabs {
   display: flex;
+  align-items: center;
   flex-shrink: 0;
-  gap: 6px;
-  padding: 6px 12px;
+  gap: 3px;
+  padding: 3px;
+  margin: 8px 12px 6px;
+  background: #14181c;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
   overflow-x: auto;
   scrollbar-width: none;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  box-sizing: border-box;
 }
 .squad-preset-bar::-webkit-scrollbar {
   display: none;
 }
-.squad-preset-btn {
+.squad-preset-bar .squad-preset-btn.euro-phase-btn {
+  flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 10px;
+  border: none !important;
+  border-bottom: none !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  color: #8a94a0 !important;
+  font-size: 11.5px;
+  font-weight: 700;
   white-space: nowrap;
   flex-shrink: 0;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.squad-preset-bar .squad-preset-btn.euro-phase-btn:hover {
+  color: #e2e8f0 !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+}
+.squad-preset-bar .squad-preset-btn.euro-phase-btn.active {
+  background: rgba(46, 204, 113, 0.18) !important;
+  color: #2ecc71 !important;
+  border-bottom: none !important;
 }
 .cd-squad-controls-flex {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
 }
-.cd-squad-preset-bar {
-  padding: 0;
-  border-bottom: none;
+.cd-squad-preset-bar.ui-inline-subtabs {
+  width: 100%;
+  margin: 0;
 }
 
 @media (max-width: 480px) {
@@ -47990,8 +48074,15 @@ body:not(.main-menu-active) .tab-view {
   .stats-domain-tabs {
     padding: 6px 10px 4px;
   }
-  .squad-preset-bar {
-    padding: 6px 8px;
+  .squad-preset-bar.ui-inline-subtabs {
+    margin: 6px 8px;
+  }
+  .cd-squad-preset-bar.ui-inline-subtabs {
+    margin: 0;
+  }
+  .squad-preset-bar .squad-preset-btn.euro-phase-btn {
+    padding: 0 7px;
+    font-size: 11px;
   }
 }
 
