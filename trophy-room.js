@@ -772,14 +772,6 @@
         <div class="tr-shelves-wrap">
           ${shelvesHtml}
         </div>
-
-        <section class="tr-milestones-section">
-          <div class="tr-shelf-head">
-            <span class="tr-shelf-title">偉業プレート</span>
-            <span class="tr-shelf-count mono ${summary.milestoneCount === summary.milestoneTotal ? 'accent-green' : ''}">${summary.milestoneCount} / ${summary.milestoneTotal}</span>
-          </div>
-          <div class="tr-milestone-list">${milestonesHtml}</div>
-        </section>
       </div>
     `;
   }

@@ -921,6 +921,18 @@ function saveGameToStorage(force = false, targetSlot = null) {
         facilities: gameState.facilities,
         facilitiesVersion: gameState.facilitiesVersion || 2,
         lastSettlement: gameState.lastSettlement,
+        lastSeasonSummaryHubCtx: (gameState.lastSeasonSummaryHubCtx && typeof gameState.lastSeasonSummaryHubCtx === 'object')
+          ? {
+              season: gameState.lastSeasonSummaryHubCtx.season,
+              divLabel: gameState.lastSeasonSummaryHubCtx.divLabel,
+              rank: gameState.lastSeasonSummaryHubCtx.rank,
+              clubId: (gameState.lastSeasonSummaryHubCtx.club && gameState.lastSeasonSummaryHubCtx.club.id) || gameState.lastSeasonSummaryHubCtx.clubId || null,
+              retiredLegends: Array.isArray(gameState.lastSeasonSummaryHubCtx.retiredLegends) ? gameState.lastSeasonSummaryHubCtx.retiredLegends : [],
+              pledgeEval: gameState.lastSeasonSummaryHubCtx.pledgeEval || null,
+              promoRelResult: gameState.lastSeasonSummaryHubCtx.promoRelResult || null,
+              jobOffers: Array.isArray(gameState.lastSeasonSummaryHubCtx.jobOffers) ? gameState.lastSeasonSummaryHubCtx.jobOffers : []
+            }
+          : null,
         incomingOffers: gameState.incomingOffers || [],
         outgoingOffers: gameState.outgoingOffers || [],
         offersSubtab: gameState.offersSubtab || 'incoming',
@@ -1001,6 +1013,12 @@ function saveGameToStorage(force = false, targetSlot = null) {
         monthlyAwardsHistory: Array.isArray(gameState.monthlyAwardsHistory) ? gameState.monthlyAwardsHistory.slice(0, 24) : [],
         monthlyPlayerBaseline: (gameState.monthlyPlayerBaseline && typeof gameState.monthlyPlayerBaseline === 'object') ? gameState.monthlyPlayerBaseline : {},
         clubHallOfFame: (gameState.clubHallOfFame && typeof gameState.clubHallOfFame === 'object') ? gameState.clubHallOfFame : { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, titleRaceNewsSeason: null, seasonTimeline: [], seasonTopTransfer: null },
+        clubHallOfFameByClubId: (gameState.clubHallOfFameByClubId && typeof gameState.clubHallOfFameByClubId === 'object') ? gameState.clubHallOfFameByClubId : {},
+        gmCareer: (gameState.gmCareer && typeof gameState.gmCareer === 'object') ? gameState.gmCareer : null,
+        worldWinnersHistory: Array.isArray(gameState.worldWinnersHistory) ? gameState.worldWinnersHistory : [],
+        seasonChronicleSummary: Array.isArray(gameState.seasonChronicleSummary) ? gameState.seasonChronicleSummary : [],
+        pendingJobApplications: Array.isArray(gameState.pendingJobApplications) ? gameState.pendingJobApplications : [],
+        seasonEndPressDoneSeason: typeof gameState.seasonEndPressDoneSeason === 'number' ? gameState.seasonEndPressDoneSeason : null,
         pressConferenceState: (gameState.pressConferenceState && typeof gameState.pressConferenceState === 'object') ? gameState.pressConferenceState : { lastDayIdx: -99, triggeredKeys: {}, streakWin: 0, streakLoss: 0 },
         rivalryRecord: (gameState.rivalryRecord && typeof gameState.rivalryRecord === 'object') ? gameState.rivalryRecord : {},
         pendingGmJobOffers: Array.isArray(gameState.pendingGmJobOffers) ? gameState.pendingGmJobOffers : []
@@ -1684,6 +1702,7 @@ function resetGameStateForLoad() {
     facilitiesVersion: 2,
     facilityFeedback: '',
     lastSettlement: null,
+    lastSeasonSummaryHubCtx: null,
     selectedPlayerId: null,
     selectedSlotIndex: null,
     profileModalPlayerId: null,
@@ -1771,6 +1790,12 @@ function resetGameStateForLoad() {
     monthlyAwardsHistory: [],
     monthlyPlayerBaseline: {},
     clubHallOfFame: { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, titleRaceNewsSeason: null },
+    clubHallOfFameByClubId: {},
+    gmCareer: null,
+    worldWinnersHistory: [],
+    seasonChronicleSummary: [],
+    pendingJobApplications: [],
+    seasonEndPressDoneSeason: null,
     recordsSubtab: 'hall',
     hallOfFameSortKey: 'goals',
     selectedAwardSeason: null,
@@ -2272,6 +2297,21 @@ function loadGameFromStorage(targetSlot = null) {
       if (typeof gameState.clubHallOfFame.seasonTopTransfer === 'undefined') gameState.clubHallOfFame.seasonTopTransfer = null;
     }
     if (!Array.isArray(gameState.clubJournal)) gameState.clubJournal = [];
+    if (!gameState.clubHallOfFameByClubId || typeof gameState.clubHallOfFameByClubId !== 'object') gameState.clubHallOfFameByClubId = {};
+    if (!Array.isArray(gameState.worldWinnersHistory)) gameState.worldWinnersHistory = [];
+    if (!Array.isArray(gameState.seasonChronicleSummary)) gameState.seasonChronicleSummary = [];
+    if (!Array.isArray(gameState.pendingJobApplications)) gameState.pendingJobApplications = [];
+    if (typeof gameState.seasonEndPressDoneSeason !== 'number') gameState.seasonEndPressDoneSeason = null;
+    if (gameState.isSeasonOver && !gameState.isGameOver && gameState.lastSeasonSummaryHubCtx && typeof gameState.lastSeasonSummaryHubCtx === 'object') {
+      if (!gameState.lastSeasonSummaryHubCtx.settlement && gameState.lastSettlement) {
+        gameState.lastSeasonSummaryHubCtx.settlement = gameState.lastSettlement;
+      }
+      if (!gameState.lastSeasonSummaryHubCtx.awards && Array.isArray(gameState.seasonAwardsHistory)) {
+        const sNumHub = gameState.lastSeasonSummaryHubCtx.season || gameState.season || 1;
+        gameState.lastSeasonSummaryHubCtx.awards = gameState.seasonAwardsHistory.find(a => a && a.season === sNumHub) || null;
+      }
+    }
+    if (typeof ensureGmCareer === 'function') ensureGmCareer();
     if (!gameState.pressConferenceState || typeof gameState.pressConferenceState !== 'object') {
       gameState.pressConferenceState = { lastDayIdx: -99, triggeredKeys: {}, streakWin: 0, streakLoss: 0 };
     } else {
