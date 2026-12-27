@@ -32178,6 +32178,8 @@ button.hof-record-name {
     font-size: 9.5px !important;
     line-height: 1.25 !important;
     white-space: normal !important;
+    display: block;
+    min-height: 2.5em;
   }
   .facilities-grid .btn-upgrade-facility,
   .facilities-grid .btn-renovate-facility {
@@ -32193,10 +32195,10 @@ button.hof-record-name {
   .facilities-grid .facility-cond-row {
     font-size: 9.5px !important;
     padding: 4px 0 0 !important;
-    margin-top: 2px !important;
+    margin-top: 0 !important;
   }
   .facilities-grid .facility-card-footer {
-    margin-top: auto !important;
+    margin-top: 4px !important;
     display: flex !important;
     flex-direction: column !important;
     gap: 5px !important;
@@ -49515,7 +49517,7 @@ body:not(.main-menu-active) .tab-view {
   padding: 5px 0 0;
   font-size: 11px;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
-  margin-top: auto;
+  margin-top: 0;
 }
 
 .facility-card-footer {
@@ -49523,6 +49525,15 @@ body:not(.main-menu-active) .tab-view {
   flex-direction: column;
   gap: 5px;
   margin-top: 4px;
+}
+
+.facilities-grid .facility-card {
+  justify-content: flex-start;
+}
+
+.facilities-grid .facility-effect-badge {
+  display: block;
+  min-height: 2.5em;
 }
 
 .facility-card-footer .btn-upgrade-facility,
