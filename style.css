@@ -50370,3 +50370,13 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   background: rgba(35, 39, 44, 0.68) !important;
   background-color: rgba(35, 39, 44, 0.68) !important;
 }
+
+/* 順位表ヘッダーの大会セレクト：右側ステータステキストを非表示にして全幅表示し、長い大会名の省略を防ぐ */
+#team-subview-standings #standings-status-text {
+  display: none !important;
+}
+#team-subview-standings #standings-comp-select {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 100%;
+}
