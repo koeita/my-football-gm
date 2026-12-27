@@ -10105,6 +10105,7 @@ body.main-menu-active {
 
 .menu-continue-club {
   font-weight: 800;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -10158,11 +10159,19 @@ body.main-menu-active {
 
 .menu-list-main {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   min-width: 0;
   flex: 1 1 auto;
+}
+
+.menu-list-main .menu-btn-sub {
+  min-width: 0;
+  flex: 0 1 auto;
+  justify-content: flex-end;
+  text-align: right;
 }
 
 .menu-list-row-continue .menu-btn-sub {
@@ -10179,6 +10188,7 @@ body.main-menu-active {
 
 .menu-list-label {
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .menu-list-arrow {
