@@ -16480,7 +16480,6 @@ function renderSeasonSettlement() {
 
   if (!s._modalShown && !gameState.isGameOver && !gameState.pendingManagerCrisis) {
     s._modalShown = true;
-    openSeasonSettlementModal(hasAwards ? 'awards' : 'finance');
   }
 }
 
@@ -57916,7 +57915,7 @@ function openBulkStaffRenewalModal() {
     `;
     footerEl.innerHTML = `
       <button type="button" class="btn btn-secondary" id="btn-bulk-staff-toggle-all">${selected.length === items.length ? '全解除' : '全選択'}</button>
-      <button type="button" class="btn btn-primary" id="btn-bulk-staff-execute" ${selected.length === 0 ? 'disabled' : ''}>選択スタッフを一括延長 (${selected.length}名)</button>
+      <button type="button" class="btn btn-primary" id="btn-bulk-staff-execute" ${selected.length === 0 ? 'disabled' : ''}>一括延長 (${selected.length}名)</button>
     `;
 
     bodyEl.querySelectorAll('.bulk-renewal-check').forEach(chk => {
@@ -58045,8 +58044,8 @@ function openBulkPlayerRenewalModal() {
       summaryEl.innerHTML = `
         <div class="ui-plate-grid cols-2">
           <div class="ui-stat-plate is-highlight">
-            <span class="ui-plate-label">更新対象 / 追加週給</span>
-            <span class="ui-plate-val mono">${selected.length}名 · ${totalDeltaWage >= 0 ? '+' : ''}${formatWage(totalDeltaWage)}</span>
+            <span class="ui-plate-label">対象 ${selected.length}名 / 追加週給</span>
+            <span class="ui-plate-val mono">${totalDeltaWage >= 0 ? '+' : ''}${formatWage(totalDeltaWage)}</span>
           </div>
           <div class="ui-stat-plate">
             <span class="ui-plate-label">更新後の給与残枠</span>
@@ -58081,7 +58080,7 @@ function openBulkPlayerRenewalModal() {
 
     footerEl.innerHTML = `
       <button type="button" class="btn btn-secondary" id="btn-bulk-player-toggle-all">${selected.length === items.length ? '全解除' : '全選択'}</button>
-      <button type="button" class="btn btn-primary" id="btn-bulk-player-execute" ${selected.length === 0 || isOverBudget ? 'disabled' : ''}>${isOverBudget ? '給与枠超過' : `選択選手を一括更新 (${selected.length}名)`}</button>
+      <button type="button" class="btn btn-primary" id="btn-bulk-player-execute" ${selected.length === 0 || isOverBudget ? 'disabled' : ''}>${isOverBudget ? '給与枠超過' : `一括更新 (${selected.length}名)`}</button>
     `;
 
     bodyEl.querySelectorAll('.bulk-renewal-check').forEach(chk => {
@@ -58135,8 +58134,8 @@ function openBulkPlayerRenewalModal() {
           summaryEl.innerHTML = `
             <div class="ui-plate-grid cols-2">
               <div class="ui-stat-plate is-highlight">
-                <span class="ui-plate-label">更新完了 / 週給増減</span>
-                <span class="ui-plate-val mono accent-green">${picked.length}名 · ${totalDeltaWage >= 0 ? '+' : ''}${formatWage(totalDeltaWage)}</span>
+                <span class="ui-plate-label">更新 ${picked.length}名 / 週給増減</span>
+                <span class="ui-plate-val mono accent-green">${totalDeltaWage >= 0 ? '+' : ''}${formatWage(totalDeltaWage)}</span>
               </div>
               <div class="ui-stat-plate">
                 <span class="ui-plate-label">更新後の給与残枠</span>
@@ -58155,11 +58154,11 @@ function openBulkPlayerRenewalModal() {
                       <span class="pos-inline pos-${escapeCommHtml(it.player.pos)}">${escapeCommHtml(it.player.pos)}</span>
                       <span class="bulk-renewal-name">${escapeCommHtml(it.player.name)}</span>
                     </div>
-                    <div class="bulk-renewal-meta mono">新契約 ${it.demandYears}年 · 士気上昇</div>
+                    <div class="bulk-renewal-meta mono">新契約 ${it.demandYears}年 · 旧 ${formatWage(it.curWage)}</div>
                   </div>
                 </div>
                 <div class="bulk-renewal-right mono">
-                  <div class="bulk-renewal-wage accent-green">${formatWage(it.curWage)} → ${formatWage(it.demandWage)}</div>
+                  <div class="bulk-renewal-wage accent-green">${formatWage(it.demandWage)}</div>
                   <div class="bulk-renewal-sub ${it.deltaWage > 0 ? 'text-warn' : 'accent-green'}">${it.deltaWage >= 0 ? '+' : ''}${formatWage(it.deltaWage)}</div>
                 </div>
               </div>
@@ -58371,19 +58370,23 @@ function openSeasonSummaryHubModal(ctx = {}) {
         <div class="ui-kv-list" style="margin-top:10px;">
           <div class="ui-kv-row">
             <div class="ui-kv-label">リーグ戦績</div>
-            <div class="ui-kv-content mono">${club ? `${club.won || 0}勝 ${club.drawn || 0}分 ${club.lost || 0}敗 · 勝点${club.pts || 0} (得失 ${(club.gd || 0) >= 0 ? '+' : ''}${club.gd || 0})` : '-'}</div>
+            <div class="ui-kv-content mono">${club ? `${club.won || 0}勝${club.drawn || 0}分${club.lost || 0}敗 · 勝点${club.pts || 0}` : '-'}</div>
           </div>
           <div class="ui-kv-row">
             <div class="ui-kv-label">昇降格判定</div>
             <div class="ui-kv-content ${promoCls}" style="font-weight:700;">${promoText}</div>
           </div>
           <div class="ui-kv-row">
-            <div class="ui-kv-label">順位賞金 / スポンサー</div>
-            <div class="ui-kv-content mono">${formatMoney(set.prize || 0)} / ${formatMoney(set.sponsor || 0)}</div>
+            <div class="ui-kv-label">順位賞金</div>
+            <div class="ui-kv-content mono">${formatMoney(set.prize || 0)}</div>
           </div>
           <div class="ui-kv-row">
-            <div class="ui-kv-label">クラブ格 / 理事会信頼</div>
-            <div class="ui-kv-content mono">格付け ${club ? (club.reputation || '-') : '-'} · 信頼度 ${club ? (club.boardConfidence || 0) : 0}%</div>
+            <div class="ui-kv-label">スポンサー収入</div>
+            <div class="ui-kv-content mono">${formatMoney(set.sponsor || 0)}</div>
+          </div>
+          <div class="ui-kv-row">
+            <div class="ui-kv-label">クラブ格 / 信頼</div>
+            <div class="ui-kv-content mono">${club ? (club.reputation || '-') : '-'} / ${club ? (club.boardConfidence || 0) : 0}%</div>
           </div>
         </div>
       `;

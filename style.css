@@ -48778,10 +48778,14 @@ body:not(.main-menu-active) .tab-view {
 .bulk-renewal-stats-line {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px 8px;
   margin-top: 3px;
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--text-muted);
+}
+
+.bulk-renewal-stats-line span {
+  white-space: nowrap;
 }
 
 .bulk-renewal-actions {
@@ -48804,17 +48808,25 @@ body:not(.main-menu-active) .tab-view {
 
 .bulk-renewal-card,
 .season-hub-card {
+  width: min(520px, 94vw);
+  height: min(76dvh, 560px);
+  max-height: calc(100dvh - var(--safe-top, 0px) - var(--safe-bottom, 0px) - 24px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  max-height: calc(100dvh - var(--safe-top, 0px) - var(--safe-bottom, 0px) - 24px);
 }
 
 .bulk-renewal-summary {
   flex-shrink: 0;
-  padding: 10px 16px 8px;
+  padding: 10px 14px 8px;
   background: #161a1e;
   border-bottom: 1px solid var(--border-color);
+}
+
+.bulk-renewal-summary .ui-plate-val,
+.season-hub-body .ui-plate-val {
+  white-space: nowrap;
+  font-size: 16px;
 }
 
 .bulk-renewal-body,
@@ -48824,7 +48836,7 @@ body:not(.main-menu-active) .tab-view {
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  padding: 8px 16px 14px;
+  padding: 8px 14px 14px;
 }
 
 .bulk-renewal-footer,
@@ -48834,10 +48846,16 @@ body:not(.main-menu-active) .tab-view {
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  flex-wrap: wrap;
-  padding: 10px 16px calc(10px + var(--safe-bottom, 0px));
+  flex-wrap: nowrap;
+  padding: 10px 14px calc(10px + var(--safe-bottom, 0px));
   background: #1a1d20;
   border-top: 1px solid var(--border-color);
+}
+
+.bulk-renewal-footer .btn,
+.season-hub-footer .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .bulk-renewal-row {
@@ -48915,11 +48933,34 @@ body:not(.main-menu-active) .tab-view {
   white-space: nowrap;
 }
 
-.season-hub-subnav {
+.season-hub-tabs {
   flex-shrink: 0;
-  padding: 0 12px;
-  background: #1a1d20;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 6px 10px 0;
+  background: #161a1e;
   border-bottom: 1px solid var(--border-color);
+}
+
+.season-hub-tab-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 8px 4px 9px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  text-align: center;
+}
+
+.season-hub-tab-btn.active {
+  color: var(--accent-green);
+  border-bottom-color: var(--accent-green);
 }
 
 .season-hub-section-title {
