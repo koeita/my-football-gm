@@ -5041,41 +5041,212 @@ function collectMomentumGoalEvents(md, timelineByMinute) {
   return goals;
 }
 
-function buildMatchMomentumBuckets(matchData, timelineByMinute) {
-  const totalSlots = (matchData && matchData.isExtraTime) ? 24 : 18;
-  const buckets = new Array(totalSlots).fill(0);
-  const posBias = (((matchData && typeof matchData.homePossession === 'number') ? matchData.homePossession : 50) - 50) * 0.7;
+function buildMatchMomentumSeriesFromSim(simResult, matchData) {
+  const isET = Boolean(matchData && matchData.isExtraTime);
+  const totalMins = isET ? 120 : 90;
+  const frames = (simResult && Array.isArray(simResult.frames)) ? simResult.frames : [];
+  if (frames.length === 0) return null;
+
+  const pitchW = (typeof SimPitchEngine !== 'undefined' && SimPitchEngine && SimPitchEngine.PITCH_W) ? SimPitchEngine.PITCH_W : 105;
+  const homeIdSet = new Set();
+  const awayIdSet = new Set();
+  (Array.isArray(simResult.homeMeta) ? simResult.homeMeta : []).forEach(m => { if (m && m.id != null) homeIdSet.add(m.id); });
+  (Array.isArray(simResult.awayMeta) ? simResult.awayMeta : []).forEach(m => { if (m && m.id != null) awayIdSet.add(m.id); });
+
+  const sumScore = new Array(totalMins).fill(0);
+  const frameCount = new Array(totalMins).fill(0);
+
+  for (let i = 0; i < frames.length; i++) {
+    const f = frames[i];
+    if (!f) continue;
+    const mIdx = Math.max(0, Math.min(totalMins - 1, Math.floor((Number(f.t) || 0) / 60)));
+    let s = 0;
+    const bx = (f.ball && f.ball[0] != null) ? Number(f.ball[0]) : (pitchW * 0.5);
+    const normX = Math.max(-1, Math.min(1, ((bx / pitchW) - 0.5) * 2));
+    s += normX * 26;
+    if (f.holderId != null) {
+      if (homeIdSet.has(f.holderId)) {
+        s += 22;
+        if (normX > 0.35) s += 16 * normX;
+      } else if (awayIdSet.has(f.holderId)) {
+        s -= 22;
+        if (normX < -0.35) s += 16 * normX;
+      }
+    }
+    sumScore[mIdx] += s;
+    frameCount[mIdx] += 1;
+  }
+
+  const raw = new Array(totalMins).fill(0);
+  for (let m = 0; m < totalMins; m++) {
+    raw[m] = frameCount[m] > 0 ? (sumScore[m] / frameCount[m]) : 0;
+  }
+
+  const evList = Array.isArray(simResult.events) ? simResult.events : [];
+  for (let i = 0; i < evList.length; i++) {
+    const ev = evList[i];
+    if (!ev) continue;
+    const minNum = ev.minute != null ? Number(ev.minute) : (Math.floor((Number(ev.t) || 0) / 60) + 1);
+    const mIdx = Math.max(0, Math.min(totalMins - 1, Math.round(minNum) - 1));
+    const sign = ev.side === 'away' ? -1 : 1;
+    if (ev.type === 'goal') raw[mIdx] += sign * 62;
+    else if (ev.type === 'save' || ev.type === 'woodwork' || ev.type === 'big_chance') raw[mIdx] += sign * 38;
+    else if (ev.type === 'shot') raw[mIdx] += sign * 24;
+    else if (ev.type === 'corner' || ev.type === 'free_kick') raw[mIdx] += sign * 12;
+    else if (ev.type === 'red') raw[mIdx] -= sign * 36;
+  }
+
+  // 滑らかな移動平均（ピークを保ちつつ自然な山谷へ）
+  const smooth = new Array(totalMins).fill(0);
+  for (let m = 0; m < totalMins; m++) {
+    const prev = m > 0 ? raw[m - 1] : raw[m] * 0.5;
+    const cur = raw[m];
+    const next = m < totalMins - 1 ? raw[m + 1] : raw[m] * 0.5;
+    smooth[m] = prev * 0.22 + cur * 0.56 + next * 0.22;
+  }
+
+  const maxAbs = smooth.reduce((mx, v) => Math.max(mx, Math.abs(v)), 0);
+  const scale = maxAbs > 0 ? (92 / Math.max(maxAbs, 28)) : 1;
+  return smooth.map(v => clamp(Math.round(v * scale), -100, 100));
+}
+
+function buildMatchMomentumBuckets(matchData, timelineByMinute, simResult = null) {
+  if (simResult && Array.isArray(simResult.frames) && simResult.frames.length > 0) {
+    const simSeries = buildMatchMomentumSeriesFromSim(simResult, matchData);
+    if (simSeries && simSeries.length > 0) return simSeries;
+  }
+
+  const totalMins = (matchData && matchData.isExtraTime) ? 120 : 90;
+  const buckets = new Array(totalMins).fill(0);
+  const posBias = (((matchData && typeof matchData.homePossession === 'number') ? matchData.homePossession : 50) - 50) * 0.65;
   const phase = Math.random() * Math.PI * 2;
+  const phase2 = Math.random() * Math.PI * 2;
   let prev = posBias;
 
-  for (let b = 0; b < totalSlots; b++) {
-    const wave = Math.sin(phase + b * 0.85) * 34 + Math.cos(phase * 0.7 + b * 1.45) * 18;
-    let val = (prev * 0.28) + posBias + wave + randInt(-20, 20);
-    const startMin = b * 5 + 1;
-    const endMin = b * 5 + 5;
-    for (let m = startMin; m <= endMin; m++) {
-      const ev = timelineByMinute && timelineByMinute[m];
-      if (!ev) continue;
-      const sign = ev.side === 'home' ? 1 : -1;
-      if (ev.type === 'goal') val += sign * 72;
-      else if (ev.type === 'save') val += sign * 52;
-      else if (ev.type === 'shot') val += sign * 36;
-      else if (ev.type === 'red') val -= sign * 48;
+  for (let m = 0; m < totalMins; m++) {
+    const wave = Math.sin(phase + m * 0.24) * 26 + Math.cos(phase2 + m * 0.43) * 16 + Math.sin(phase * 0.5 + m * 0.11) * 12;
+    let val = (prev * 0.42) + posBias + wave + randInt(-14, 14);
+    const ev = timelineByMinute && timelineByMinute[m + 1];
+    if (ev) {
+      const sign = ev.side === 'away' ? -1 : 1;
+      if (ev.type === 'goal') val += sign * 70;
+      else if (ev.type === 'save') val += sign * 48;
+      else if (ev.type === 'shot') val += sign * 32;
+      else if (ev.type === 'red') val -= sign * 44;
     }
-    val = clamp(Math.round(val), -100, 100);
-    buckets[b] = val;
+    buckets[m] = val;
     prev = val;
   }
 
-  // 最大絶対値が90前後まで届くようスケーリングし、山谷の起伏をはっきりさせる
-  const maxAbs = buckets.reduce((mx, v) => Math.max(mx, Math.abs(v)), 0);
-  if (maxAbs > 0 && maxAbs < 85) {
-    const scale = 92 / maxAbs;
-    for (let b = 0; b < totalSlots; b++) {
-      buckets[b] = clamp(Math.round(buckets[b] * scale), -100, 100);
-    }
+  // 滑らか化
+  const smooth = new Array(totalMins).fill(0);
+  for (let m = 0; m < totalMins; m++) {
+    const p = m > 0 ? buckets[m - 1] : 0;
+    const c = buckets[m];
+    const n = m < totalMins - 1 ? buckets[m + 1] : 0;
+    smooth[m] = p * 0.24 + c * 0.52 + n * 0.24;
   }
-  return buckets;
+
+  const maxAbs = smooth.reduce((mx, v) => Math.max(mx, Math.abs(v)), 0);
+  const scale = maxAbs > 0 ? (92 / Math.max(maxAbs, 30)) : 1;
+  return smooth.map(v => clamp(Math.round(v * scale), -100, 100));
+}
+
+function buildMomentumSmoothAreaPath(series, width, height) {
+  const midY = height / 2;
+  const maxAmp = midY - 3;
+  const n = Array.isArray(series) ? series.length : 0;
+  if (n === 0) return `M 0 ${midY} L ${width} ${midY} Z`;
+
+  const pts = [{ x: 0, y: midY }];
+  for (let i = 0; i < n; i++) {
+    const v = Math.max(-100, Math.min(100, Number(series[i]) || 0));
+    const x = ((i + 0.5) / n) * width;
+    const y = midY - (v / 100) * maxAmp;
+    pts.push({ x, y });
+  }
+  pts.push({ x: width, y: midY });
+
+  // Catmull-Rom スプラインを3次ベジェ曲線へ変換（オーバーシュートを抑えた自然な曲線）
+  let d = `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = Math.max(1.5, Math.min(height - 1.5, p1.y + (p2.y - p0.y) / 6));
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = Math.max(1.5, Math.min(height - 1.5, p2.y - (p3.y - p1.y) / 6));
+    d += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+  }
+  d += ` L ${width.toFixed(2)} ${midY.toFixed(2)} L 0 ${midY.toFixed(2)} Z`;
+  return d;
+}
+
+function buildMomentumWaveMarkup(series, opts = {}) {
+  const isET = Boolean(opts.isExtraTime || (Array.isArray(series) && series.length > 90) || (Array.isArray(series) && series.length === 24));
+  const maxMinute = isET ? 120 : 90;
+  const uid = opts.uid || 'live';
+  const homeColor = opts.homeColor || '#2ecc71';
+  const awayColor = opts.awayColor || '#38bdf8';
+  const progressRatio = typeof opts.progressRatio === 'number' ? Math.max(0, Math.min(1, opts.progressRatio)) : 1;
+  const W = 360;
+  const H = 72;
+  const midY = H / 2;
+  const areaPath = buildMomentumSmoothAreaPath(series, W, H);
+  const htX = isET ? (W * (45 / 120)) : (W * 0.5);
+  const ft90X = isET ? (W * (90 / 120)) : null;
+  const progW = (progressRatio * W).toFixed(2);
+
+  const goals = Array.isArray(opts.goals) ? opts.goals : [];
+  const reds = Array.isArray(opts.reds) ? opts.reds : [];
+  const goalIconSvg = buildMomentumGoalIconSvg();
+  const redIconSvg = buildMomentumRedCardIconSvg();
+  const showAllMarkers = opts.showAllMarkers !== false;
+
+  const buildMarkersHtml = (items, type) => items.map((ev, idx) => {
+    if (!ev) return '';
+    const min = clamp(Number(ev.minute) || 1, 1, maxMinute);
+    const pct = Math.max(2.5, Math.min(97.5, ((min - 0.5) / maxMinute) * 100));
+    const sideCls = ev.side === 'away' ? 'down' : 'up';
+    const visCls = showAllMarkers ? 'is-visible' : '';
+    const tAttr = ev.t != null ? ` data-ev-t="${Number(ev.t).toFixed(2)}"` : '';
+    const svg = type === 'goal' ? goalIconSvg : redIconSvg;
+    return `<span class="momentum-wave-marker ${sideCls} ${visCls}" data-ev-type="${type}" data-ev-min="${min}" data-ev-idx="${idx}"${tAttr} style="left:${pct.toFixed(2)}%;">${svg}</span>`;
+  }).join('');
+
+  const markersHtml = buildMarkersHtml(goals, 'goal') + buildMarkersHtml(reds, 'red');
+  const axisHtml = isET
+    ? `<span class="momentum-axis-label">0'</span><span class="momentum-axis-dots" aria-hidden="true"></span><span class="momentum-axis-label">HT</span><span class="momentum-axis-dots" aria-hidden="true"></span><span class="momentum-axis-label">90'</span><span class="momentum-axis-dots" aria-hidden="true"></span><span class="momentum-axis-label">ET</span>`
+    : `<span class="momentum-axis-label">0'</span><span class="momentum-axis-dots" aria-hidden="true"></span><span class="momentum-axis-label">HT</span><span class="momentum-axis-dots" aria-hidden="true"></span><span class="momentum-axis-label">FT</span>`;
+
+  return `
+    <div class="momentum-wave-stage ${isET ? 'is-extra-time' : ''}" data-max-minute="${maxMinute}">
+      <div class="momentum-wave-markers">${markersHtml}</div>
+      <svg class="momentum-wave-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <clipPath id="mm-clip-up-${uid}">
+            <rect x="0" y="0" width="${W}" height="${midY}" />
+          </clipPath>
+          <clipPath id="mm-clip-down-${uid}">
+            <rect x="0" y="${midY}" width="${W}" height="${midY}" />
+          </clipPath>
+          <clipPath id="mm-clip-prog-${uid}">
+            <rect class="momentum-progress-rect" id="mm-prog-rect-${uid}" x="0" y="0" width="${progW}" height="${H}" />
+          </clipPath>
+        </defs>
+        <line x1="${htX.toFixed(2)}" y1="2" x2="${htX.toFixed(2)}" y2="${H - 2}" stroke="rgba(255,255,255,0.22)" stroke-width="1.2" stroke-dasharray="1.5 4.5" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+        ${ft90X != null ? `<line x1="${ft90X.toFixed(2)}" y1="2" x2="${ft90X.toFixed(2)}" y2="${H - 2}" stroke="rgba(255,255,255,0.22)" stroke-width="1.2" stroke-dasharray="1.5 4.5" stroke-linecap="round" vector-effect="non-scaling-stroke" />` : ''}
+        <line x1="0" y1="${midY}" x2="${W}" y2="${midY}" stroke="rgba(255,255,255,0.14)" stroke-width="1" vector-effect="non-scaling-stroke" />
+        <g clip-path="url(#mm-clip-prog-${uid})">
+          <path d="${areaPath}" fill="${homeColor}" fill-opacity="0.92" clip-path="url(#mm-clip-up-${uid})" />
+          <path d="${areaPath}" fill="${awayColor}" fill-opacity="0.92" clip-path="url(#mm-clip-down-${uid})" />
+        </g>
+      </svg>
+    </div>
+    <div class="momentum-wave-axis mono">${axisHtml}</div>
+  `;
 }
 
 function initMatchMomentumBar(matchData) {
@@ -5088,19 +5259,22 @@ function initMatchMomentumBar(matchData) {
   const homeColor = homeTheme.barColor || '#2ecc71';
   const awayColor = awayTheme.barColor || '#38bdf8';
 
-  matchLiveState.etMomentumExpanded = false;
-  barsEl.classList.remove('has-extra-time');
-  let html = '';
-  for (let i = 0; i < 18; i++) {
-    html += `
-      <div class="momentum-slot is-pending" data-bucket-idx="${i}">
-        <span class="momentum-goal-marks up" data-goal-count="0"></span>
-        <div class="momentum-half up"><div class="momentum-fill momentum-fill-home" style="background-color:${homeColor};height:0%;"></div></div>
-        <div class="momentum-half down"><div class="momentum-fill momentum-fill-away" style="background-color:${awayColor};height:0%;"></div></div>
-        <span class="momentum-goal-marks down" data-goal-count="0"></span>
-      </div>`;
-  }
-  barsEl.innerHTML = html;
+  const isET = Boolean(matchLiveState.etMomentumExpanded);
+  const buckets = Array.isArray(matchLiveState.momentumBuckets) ? matchLiveState.momentumBuckets : [];
+  const series = isET ? buckets : (buckets.length > 90 ? buckets.slice(0, 90) : buckets);
+
+  barsEl.classList.toggle('has-extra-time', isET);
+  barsEl.classList.add('is-wave-mode');
+  barsEl.innerHTML = buildMomentumWaveMarkup(series, {
+    uid: 'live',
+    isExtraTime: isET,
+    homeColor,
+    awayColor,
+    progressRatio: 0,
+    goals: matchLiveState.momentumGoals || [],
+    reds: matchLiveState.momentumReds || [],
+    showAllMarkers: false
+  });
 }
 
 function expandMomentumBarForExtraTime() {
@@ -5108,22 +5282,9 @@ function expandMomentumBarForExtraTime() {
   const barsEl = document.getElementById('match-momentum-bars');
   const md = matchLiveState.matchData;
   if (!barsEl || !md) return;
-  const { homeTheme, awayTheme } = resolveSummaryKitThemes(md.homeClub, md.awayClub);
-  const homeColor = homeTheme.barColor || '#2ecc71';
-  const awayColor = awayTheme.barColor || '#38bdf8';
   matchLiveState.etMomentumExpanded = true;
-  barsEl.classList.add('has-extra-time');
-  let extraHtml = '<div class="momentum-et-divider" aria-hidden="true"></div>';
-  for (let i = 18; i < 24; i++) {
-    extraHtml += `
-      <div class="momentum-slot is-pending is-extra-time" data-bucket-idx="${i}">
-        <span class="momentum-goal-marks up" data-goal-count="0"></span>
-        <div class="momentum-half up"><div class="momentum-fill momentum-fill-home" style="background-color:${homeColor};height:0%;"></div></div>
-        <div class="momentum-half down"><div class="momentum-fill momentum-fill-away" style="background-color:${awayColor};height:0%;"></div></div>
-        <span class="momentum-goal-marks down" data-goal-count="0"></span>
-      </div>`;
-  }
-  barsEl.insertAdjacentHTML('beforeend', extraHtml);
+  initMatchMomentumBar(md);
+  updateMatchMomentumBar(Math.max(90, matchLiveState.currentMinute || 90));
 }
 
 function updateMatchMomentumBar(minute, curTimeSec = null) {
@@ -5131,98 +5292,38 @@ function updateMatchMomentumBar(minute, curTimeSec = null) {
   const buckets = matchLiveState.momentumBuckets || [];
   if (!barsEl || buckets.length === 0) return;
 
-  const slotCount = barsEl.querySelectorAll('.momentum-slot').length || 18;
-  const maxMinute = slotCount > 18 ? 120 : 90;
-  const activeIdx = minute <= 0 ? -1 : Math.min(slotCount - 1, Math.floor((minute - 1) / 5));
-  const goalsUp = new Array(slotCount).fill(0);
-  const goalsDown = new Array(slotCount).fill(0);
-  const redsUp = new Array(slotCount).fill(0);
-  const redsDown = new Array(slotCount).fill(0);
-  (matchLiveState.momentumGoals || []).forEach(g => {
-    const goalReached = (curTimeSec != null && g && g.t != null) ? (g.t <= curTimeSec) : (g && g.minute <= minute);
-    if (goalReached && g.bucketIdx >= 0 && g.bucketIdx < slotCount) {
-      if (g.side === 'away') goalsDown[g.bucketIdx] += 1;
-      else goalsUp[g.bucketIdx] += 1;
-    }
-  });
-  (matchLiveState.momentumReds || []).forEach(r => {
-    const redReached = (curTimeSec != null && r && r.t != null) ? (r.t <= curTimeSec) : (r && r.minute <= minute);
-    if (redReached && r.bucketIdx >= 0 && r.bucketIdx < slotCount) {
-      if (r.side === 'away') redsDown[r.bucketIdx] += 1;
-      else redsUp[r.bucketIdx] += 1;
-    }
-  });
-  const goalIconSvg = buildMomentumGoalIconSvg();
-  const redIconSvg = buildMomentumRedCardIconSvg();
+  const progRect = document.getElementById('mm-prog-rect-live');
+  if (!progRect) {
+    if (matchLiveState.matchData) initMatchMomentumBar(matchLiveState.matchData);
+  }
+  const rectEl = document.getElementById('mm-prog-rect-live');
+  const stageEl = barsEl.querySelector('.momentum-wave-stage');
+  const maxMinute = stageEl ? (Number(stageEl.dataset.maxMinute) || 90) : (matchLiveState.etMomentumExpanded ? 120 : 90);
+  const ratio = curTimeSec != null
+    ? Math.max(0, Math.min(1, curTimeSec / (maxMinute * 60)))
+    : Math.max(0, Math.min(1, (Number(minute) || 0) / maxMinute));
+  if (rectEl) {
+    rectEl.setAttribute('width', (ratio * 360).toFixed(2));
+  }
 
-  const slots = barsEl.querySelectorAll('.momentum-slot');
-  let maxUpStack = 0;
-  let maxDownStack = 0;
-  slots.forEach((slot) => {
-    const idx = Number(slot.dataset.bucketIdx);
-    const homeFill = slot.querySelector('.momentum-fill-home');
-    const awayFill = slot.querySelector('.momentum-fill-away');
-    const marksUp = slot.querySelector('.momentum-goal-marks.up');
-    const marksDown = slot.querySelector('.momentum-goal-marks.down');
-
-    const upG = goalsUp[idx] || 0;
-    const upR = redsUp[idx] || 0;
-    const upTotal = upG + upR;
-    if (upTotal > maxUpStack) maxUpStack = upTotal;
-    const upSig = `${upG}|${upR}`;
-    if (marksUp && marksUp.dataset.markSig !== upSig) {
-      marksUp.dataset.markSig = upSig;
-      marksUp.dataset.goalCount = String(upG);
-      marksUp.classList.toggle('is-stacked', upTotal >= 3);
-      marksUp.innerHTML = (upG > 0 ? goalIconSvg.repeat(upG) : '')
-        + (upR > 0 ? redIconSvg.repeat(upR) : '');
-    }
-    const dnG = goalsDown[idx] || 0;
-    const dnR = redsDown[idx] || 0;
-    const dnTotal = dnG + dnR;
-    if (dnTotal > maxDownStack) maxDownStack = dnTotal;
-    const dnSig = `${dnG}|${dnR}`;
-    if (marksDown && marksDown.dataset.markSig !== dnSig) {
-      marksDown.dataset.markSig = dnSig;
-      marksDown.dataset.goalCount = String(dnG);
-      marksDown.classList.toggle('is-stacked', dnTotal >= 3);
-      marksDown.innerHTML = (dnG > 0 ? goalIconSvg.repeat(dnG) : '')
-        + (dnR > 0 ? redIconSvg.repeat(dnR) : '');
-    }
-
-    if (idx > activeIdx) {
-      slot.classList.add('is-pending');
-      slot.classList.remove('is-current');
-      if (homeFill) homeFill.style.height = '0%';
-      if (awayFill) awayFill.style.height = '0%';
-      return;
-    }
-    slot.classList.remove('is-pending');
-    slot.classList.toggle('is-current', idx === activeIdx && minute < maxMinute);
-    const val = buckets[idx] || 0;
-    const pct = Math.max(20, Math.min(100, Math.abs(val)));
-    if (val >= 0) {
-      if (homeFill) homeFill.style.height = `${pct}%`;
-      if (awayFill) awayFill.style.height = '0%';
-    } else {
-      if (homeFill) homeFill.style.height = '0%';
-      if (awayFill) awayFill.style.height = `${pct}%`;
-    }
+  const markers = barsEl.querySelectorAll('.momentum-wave-marker');
+  markers.forEach((el) => {
+    const evT = el.dataset.evT != null ? Number(el.dataset.evT) : null;
+    const evMin = Number(el.dataset.evMin) || 0;
+    const reached = (curTimeSec != null && evT != null)
+      ? (evT <= curTimeSec + 0.05)
+      : (evMin <= minute);
+    el.classList.toggle('is-visible', reached);
   });
-  barsEl.classList.toggle('has-stacked-up', maxUpStack >= 3);
-  barsEl.classList.toggle('has-stacked-down', maxDownStack >= 3);
-  if (maxUpStack >= 3) barsEl.style.setProperty('--stack-up', String(maxUpStack));
-  else barsEl.style.removeProperty('--stack-up');
-  if (maxDownStack >= 3) barsEl.style.setProperty('--stack-down', String(maxDownStack));
-  else barsEl.style.removeProperty('--stack-down');
 }
 
 function buildSummaryMomentumHtml(md, homeTheme, awayTheme) {
   if (!md) return '';
-  const expectedSlots = md.isExtraTime ? 24 : 18;
-  let buckets = (Array.isArray(md.momentumBuckets) && md.momentumBuckets.length === expectedSlots) ? md.momentumBuckets : null;
+  const isET = Boolean(md.isExtraTime);
+  const validLen = isET ? [24, 120] : [18, 90];
+  let buckets = (Array.isArray(md.momentumBuckets) && validLen.includes(md.momentumBuckets.length)) ? md.momentumBuckets : null;
   if (!buckets) {
-    const maxMin = md.isExtraTime ? 120 : 90;
+    const maxMin = isET ? 120 : 90;
     const pseudoTl = {};
     (md.homeScorers || []).forEach(g => {
       if (g && typeof g.minute === 'number') pseudoTl[clamp(g.minute, 1, maxMin)] = { type: 'goal', side: 'home' };
@@ -5234,73 +5335,25 @@ function buildSummaryMomentumHtml(md, homeTheme, awayTheme) {
     md.momentumBuckets = buckets;
   }
 
-  const slotCount = buckets.length;
   const goals = Array.isArray(md.momentumGoals) ? md.momentumGoals : collectMomentumGoalEvents(md, null);
   const reds = Array.isArray(md.momentumReds) ? md.momentumReds : collectMomentumRedEvents(md, null);
-  const goalsUp = new Array(slotCount).fill(0);
-  const goalsDown = new Array(slotCount).fill(0);
-  const redsUp = new Array(slotCount).fill(0);
-  const redsDown = new Array(slotCount).fill(0);
-  goals.forEach(g => {
-    if (g && g.bucketIdx >= 0 && g.bucketIdx < slotCount) {
-      if (g.side === 'away') goalsDown[g.bucketIdx] += 1;
-      else goalsUp[g.bucketIdx] += 1;
-    }
-  });
-  reds.forEach(r => {
-    if (r && r.bucketIdx >= 0 && r.bucketIdx < slotCount) {
-      if (r.side === 'away') redsDown[r.bucketIdx] += 1;
-      else redsUp[r.bucketIdx] += 1;
-    }
-  });
-  const goalIconSvg = buildMomentumGoalIconSvg();
-  const redIconSvg = buildMomentumRedCardIconSvg();
-
   const homeColor = (homeTheme && homeTheme.barColor) ? homeTheme.barColor : '#2ecc71';
   const awayColor = (awayTheme && awayTheme.barColor) ? awayTheme.barColor : '#38bdf8';
 
-  let maxUpStack = 0;
-  let maxDownStack = 0;
-  const slotsHtml = buckets.map((rawVal, idx) => {
-    const val = rawVal || 0;
-    const pct = Math.max(20, Math.min(100, Math.abs(val)));
-    const hPct = val >= 0 ? pct : 0;
-    const aPct = val < 0 ? pct : 0;
-    const upTotal = (goalsUp[idx] || 0) + (redsUp[idx] || 0);
-    const dnTotal = (goalsDown[idx] || 0) + (redsDown[idx] || 0);
-    if (upTotal > maxUpStack) maxUpStack = upTotal;
-    if (dnTotal > maxDownStack) maxDownStack = dnTotal;
-    const upIcons = (goalsUp[idx] > 0 ? goalIconSvg.repeat(goalsUp[idx]) : '')
-      + (redsUp[idx] > 0 ? redIconSvg.repeat(redsUp[idx]) : '');
-    const downIcons = (goalsDown[idx] > 0 ? goalIconSvg.repeat(goalsDown[idx]) : '')
-      + (redsDown[idx] > 0 ? redIconSvg.repeat(redsDown[idx]) : '');
-    const upSvg = upIcons ? `<span class="momentum-goal-marks up${upTotal >= 3 ? ' is-stacked' : ''}">${upIcons}</span>` : '';
-    const downSvg = downIcons ? `<span class="momentum-goal-marks down${dnTotal >= 3 ? ' is-stacked' : ''}">${downIcons}</span>` : '';
-    const divHtml = idx === 18 ? '<div class="momentum-et-divider" aria-hidden="true"></div>' : '';
-    return `${divHtml}
-      <div class="momentum-slot ${idx >= 18 ? 'is-extra-time' : ''}" data-bucket-idx="${idx}">
-        ${upSvg}
-        <div class="momentum-half up"><div class="momentum-fill momentum-fill-home" style="background-color:${homeColor};height:${hPct}%;"></div></div>
-        <div class="momentum-half down"><div class="momentum-fill momentum-fill-away" style="background-color:${awayColor};height:${aPct}%;"></div></div>
-        ${downSvg}
-      </div>`;
-  }).join('');
-
-  const axisHtml = slotCount > 18
-    ? `<span>0'</span><span>HT</span><span>90'</span><span>ET</span>`
-    : `<span>0'</span><span>HT</span><span>90'</span>`;
-  const stackCls = `${maxUpStack >= 3 ? ' has-stacked-up' : ''}${maxDownStack >= 3 ? ' has-stacked-down' : ''}`;
-  const stackStyleParts = [];
-  if (maxUpStack >= 3) stackStyleParts.push(`--stack-up:${maxUpStack}`);
-  if (maxDownStack >= 3) stackStyleParts.push(`--stack-down:${maxDownStack}`);
-  const stackStyleAttr = stackStyleParts.length > 0 ? ` style="${stackStyleParts.join(';')}"` : '';
+  const waveHtml = buildMomentumWaveMarkup(buckets, {
+    uid: 'summary',
+    isExtraTime: isET,
+    homeColor,
+    awayColor,
+    progressRatio: 1,
+    goals,
+    reds,
+    showAllMarkers: true
+  });
 
   return `
     <div class="summary-momentum-body">
-      <div class="summary-momentum-bars ${slotCount > 18 ? 'has-extra-time' : ''}${stackCls}" id="summary-momentum-bars"${stackStyleAttr}>${slotsHtml}</div>
-      <div class="summary-momentum-axis mono">
-        ${axisHtml}
-      </div>
+      <div class="summary-momentum-bars is-wave-mode ${isET ? 'has-extra-time' : ''}" id="summary-momentum-bars">${waveHtml}</div>
     </div>`;
 }
 
@@ -13270,22 +13323,29 @@ function playSimPitchMatchOn3d(options = {}) {
       const actualHomePoss = (typeof simResult.homePossession === 'number' && !Number.isNaN(simResult.homePossession))
         ? Math.max(22, Math.min(78, Math.round(simResult.homePossession)))
         : ((matchLiveState.matchData && typeof matchLiveState.matchData.homePossession === 'number') ? matchLiveState.matchData.homePossession : 50);
-      matchLiveState.momentumBuckets = buildMatchMomentumBuckets({ isExtraTime: false, homePossession: actualHomePoss }, simTimelineByMinute);
+      matchLiveState.momentumBuckets = buildMatchMomentumBuckets({ isExtraTime: false, homePossession: actualHomePoss }, simTimelineByMinute, simResult);
+      if (matchLiveState.matchData) {
+        matchLiveState.matchData.momentumBuckets = matchLiveState.momentumBuckets;
+      }
     }
     matchLiveState.momentumGoals = goalEvents.map(ev => {
       const sec = ev.t != null ? Number(ev.t) : Number(ev.minute || 0) * 60;
       const m = Math.max(1, Math.min(90, Number(ev.minute) || (Math.floor(sec / 60) + 1)));
       return { minute: m, t: sec, side: ev.side, bucketIdx: Math.max(0, Math.min(17, Math.floor((m - 1) / 5))) };
     });
+    if (matchLiveState.matchData) {
+      matchLiveState.matchData.momentumGoals = matchLiveState.momentumGoals;
+    }
     matchLiveState.momentumReds = collectMomentumRedEvents(matchLiveState.matchData, simTimelineByMinute);
     if (matchLiveState.matchData) {
       matchLiveState.matchData.momentumReds = matchLiveState.momentumReds;
     }
+    matchLiveState.etMomentumExpanded = false;
     if (typeof initMatchMomentumBar === 'function' && matchLiveState.matchData) {
       initMatchMomentumBar(matchLiveState.matchData);
     }
     if (typeof updateMatchMomentumBar === 'function') {
-      updateMatchMomentumBar(0);
+      updateMatchMomentumBar(0, 0);
     }
   }
   const pitchW = SimPitchEngine.PITCH_W || 105;
@@ -13568,6 +13628,10 @@ function playSimPitchMatchOn3d(options = {}) {
     }
     const frameIdx = Math.min(simResult.frames.length - 1, Math.floor(simTimeSec / SimPitchEngine.DT));
     const curFrame = simResult.frames[frameIdx];
+    if (typeof updateMatchMomentumBar === 'function') {
+      const liveMin = Math.max(1, Math.min(90, Math.floor(simTimeSec / 60) + 1));
+      updateMatchMomentumBar(liveMin, simTimeSec);
+    }
     if (frameIdx !== lastFrameIdx) {
       lastFrameIdx = frameIdx;
       if (curFrame) {
