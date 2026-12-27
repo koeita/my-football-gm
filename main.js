@@ -18662,7 +18662,7 @@ function renderMatchLog() {
                 <span class="matchday-upcoming-eyebrow mono">NEXT MATCH</span>
                 <span class="matchday-upcoming-title">${escapeCommHtml(nextMatchObj.title || '')}</span>
               </span>
-              <span class="matchday-upcoming-date mono"><span class="text-muted">${escapeCommHtml(nextDateShort)}</span> <strong style="color:#e2e8f0;">${countdownLabel}</strong></span>
+              <span class="matchday-upcoming-date mono"><strong style="color:#e2e8f0;">${countdownLabel}</strong></span>
             </div>
             <div class="matchday-upcoming-fixture">
               <div class="matchday-upcoming-opp">
@@ -54203,7 +54203,10 @@ function isBlockingModalVisibleForPress() {
   if (typeof CinematicOverlay !== 'undefined' && CinematicOverlay && typeof CinematicOverlay.isActive === 'function' && CinematicOverlay.isActive()) {
     return true;
   }
-  const visibleModals = document.querySelectorAll('.modal-overlay:not(.hidden)');
+  if (typeof GmCinemaEvents !== 'undefined' && GmCinemaEvents && typeof GmCinemaEvents.isOpen === 'function' && GmCinemaEvents.isOpen()) {
+    return true;
+  }
+  const visibleModals = document.querySelectorAll('.modal-overlay:not(.hidden), #gm-modal-overlay:not(.hidden), #comm-detail-sheet-overlay:not(.hidden)');
   return visibleModals.length > 0;
 }
 
