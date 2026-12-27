@@ -19804,8 +19804,8 @@ function renderRoster() {
           <tr>
             <th class="col-pos" data-roster-sort-col="pos">適性</th>
             <th class="col-name" data-roster-sort-col="name">選手名</th>
-            <th class="col-num" data-roster-sort-col="ovr">OVR</th>
-            ${rosterPresetCols.map(c => `<th class="col-num" data-roster-sort-col="${c.col}">${c.label}</th>`).join('')}
+            <th class="col-num sq-col-ovr" data-roster-sort-col="ovr">OVR</th>
+            ${rosterPresetCols.map(c => `<th class="col-num sq-col-${c.col}" data-roster-sort-col="${c.col}">${c.label}</th>`).join('')}
           </tr>
         `;
       } else {
@@ -19813,17 +19813,17 @@ function renderRoster() {
           <tr>
             <th class="col-pos" data-roster-sort-col="pos">適性</th>
             <th class="col-name" data-roster-sort-col="name">選手名</th>
-            <th class="col-num" data-roster-sort-col="age">年齢</th>
-            <th class="col-num" data-roster-sort-col="ovr">OVR</th>
-            <th class="col-num" data-roster-sort-col="apps">出場</th>
-            <th class="col-num" data-roster-sort-col="goals">得点</th>
-            <th class="col-num" data-roster-sort-col="rating">評価</th>
-            <th class="col-num" data-roster-sort-col="fatigue">疲労</th>
-            <th class="col-num" data-roster-sort-col="morale">士気</th>
-            <th class="col-num" data-roster-sort-col="form">調子</th>
-            <th class="col-num" data-roster-sort-col="contract">契約残</th>
-            <th class="col-num" data-roster-sort-col="val">市場価値</th>
-            <th class="col-num" data-roster-sort-col="wage">週給</th>
+            <th class="col-num sq-col-age" data-roster-sort-col="age">年齢</th>
+            <th class="col-num sq-col-ovr" data-roster-sort-col="ovr">OVR</th>
+            <th class="col-num sq-col-apps" data-roster-sort-col="apps">出場</th>
+            <th class="col-num sq-col-goals" data-roster-sort-col="goals">得点</th>
+            <th class="col-num sq-col-rating" data-roster-sort-col="rating">評価</th>
+            <th class="col-num sq-col-fatigue" data-roster-sort-col="fatigue">疲労</th>
+            <th class="col-num sq-col-morale" data-roster-sort-col="morale">士気</th>
+            <th class="col-num sq-col-form" data-roster-sort-col="form">調子</th>
+            <th class="col-num sq-col-contract" data-roster-sort-col="contract">契約残</th>
+            <th class="col-num sq-col-val" data-roster-sort-col="val">市場価値</th>
+            <th class="col-num sq-col-wage" data-roster-sort-col="wage">週給</th>
             <th class="col-action">契約</th>
           </tr>
         `;
@@ -19994,17 +19994,17 @@ function renderRoster() {
             <span class="roster-name-badges">${fitBadge}${trainingBadge}${injuryBadge}${intlDutyBadge}${refusedBadge}${moraleBadge}${loanInBadge}${loanOutBadge}${listingStatusSlotHtml}${preDepartBadge}</span>
           </div>
         </td>
-        <td class="col-num" style="white-space:nowrap;">${p.age}歳</td>
-        <td class="col-num">${ovrDisplay}</td>
-        <td class="col-num">${p.appearances}</td>
-        <td class="col-num"><strong>${p.goals}</strong></td>
-        <td class="col-num ${avgRatInfo.textClass} font-bold">${avgRating}</td>
-        <td class="col-num">${formatFatigueCellHtml(p)}</td>
-        <td class="col-num">${moraleCellHtml}</td>
-        <td class="col-num">${formCellHtml}</td>
-        <td class="col-num ${contractClass}">${contractText}</td>
-        <td class="col-num mono" style="white-space:nowrap;"><strong>${formatMoney(typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(p) : 0)}</strong></td>
-        <td class="col-num mono" title="年間総給与: ${formatMoney(p.salary)}">
+        <td class="col-num sq-col-age" style="white-space:nowrap;">${p.age}歳</td>
+        <td class="col-num sq-col-ovr">${ovrDisplay}</td>
+        <td class="col-num sq-col-apps">${p.appearances}</td>
+        <td class="col-num sq-col-goals"><strong>${p.goals}</strong></td>
+        <td class="col-num sq-col-rating ${avgRatInfo.textClass} font-bold">${avgRating}</td>
+        <td class="col-num sq-col-fatigue">${formatFatigueCellHtml(p)}</td>
+        <td class="col-num sq-col-morale">${moraleCellHtml}</td>
+        <td class="col-num sq-col-form">${formCellHtml}</td>
+        <td class="col-num sq-col-contract ${contractClass}">${contractText}</td>
+        <td class="col-num sq-col-val mono" style="white-space:nowrap;"><strong>${formatMoney(typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(p) : 0)}</strong></td>
+        <td class="col-num sq-col-wage mono" title="年間総給与: ${formatMoney(p.salary)}">
           <strong>${formatWage(p.wage || Math.round(p.salary / 52))}</strong><br>
           <span class="text-muted" style="font-size:10px;">(${formatMoney(p.salary)})</span>
         </td>
@@ -20026,9 +20026,9 @@ function renderRoster() {
 
     const presetCellsHtml = rosterPresetCols.map(c => {
       if (c.isRating) {
-        return `<td class="col-num mono ${avgRatInfo.textClass} font-bold">${avgRating}</td>`;
+        return `<td class="col-num sq-col-${c.col} mono ${avgRatInfo.textClass} font-bold">${avgRating}</td>`;
       }
-      return `<td class="col-num mono" style="white-space:nowrap;">${c.render(p)}</td>`;
+      return `<td class="col-num sq-col-${c.col} mono" style="white-space:nowrap;">${c.render(p)}</td>`;
     }).join('');
     return `
       <tr class="${rowClasses.join(' ')}" data-player-id="${p.id}">
@@ -20041,7 +20041,7 @@ function renderRoster() {
             <span class="roster-name-badges">${fitBadge}${trainingBadge}${injuryBadge}${intlDutyBadge}${refusedBadge}${moraleBadge}${loanInBadge}${loanOutBadge}${listingStatusSlotHtml}${preDepartBadge}</span>
           </div>
         </td>
-        <td class="col-num">${ovrDisplay}</td>
+        <td class="col-num sq-col-ovr">${ovrDisplay}</td>
         ${presetCellsHtml}
       </tr>
     `;
@@ -28515,8 +28515,8 @@ function renderClubDetailTabContent() {
       const contractCls = (!p.loanStatus?.isLoan && (p.contractYears ?? 2) <= 1) ? 'contract-expiring' : '';
       if (cdPresetCols) {
         const extraCells = cdPresetCols.map(c => c.isRating
-          ? `<td class="col-num mono ${avgRatInfo.textClass} font-bold">${avgRating}</td>`
-          : `<td class="col-num mono" style="white-space:nowrap;">${c.render(p)}</td>`
+          ? `<td class="col-num sq-col-${c.col} mono ${avgRatInfo.textClass} font-bold">${avgRating}</td>`
+          : `<td class="col-num sq-col-${c.col} mono" style="white-space:nowrap;">${c.render(p)}</td>`
         ).join('');
         return `
           <tr class="cd-squad-row" data-cd-player-id="${p.id}">
@@ -28528,7 +28528,7 @@ function renderClubDetailTabContent() {
                 </button>
               </div>
             </td>
-            <td class="col-num">${ovrBadgeHtml}</td>
+            <td class="col-num sq-col-ovr">${ovrBadgeHtml}</td>
             ${extraCells}
           </tr>
         `;
@@ -28543,14 +28543,14 @@ function renderClubDetailTabContent() {
               </button>
             </div>
           </td>
-          <td class="col-num" style="white-space:nowrap;">${p.age || 22}歳</td>
-          <td class="col-num">${ovrBadgeHtml}</td>
-          <td class="col-num">${apps}</td>
-          <td class="col-num"><strong>${goals}</strong></td>
-          <td class="col-num ${avgRatInfo.textClass} font-bold">${avgRating}</td>
-          <td class="col-num ${contractCls}" style="white-space:nowrap;">${contractText}</td>
-          <td class="col-num mono" style="white-space:nowrap;"><strong>${formatMoney(val)}</strong></td>
-          <td class="col-num mono" style="white-space:nowrap;">${formatWage(wageVal)}</td>
+          <td class="col-num sq-col-age" style="white-space:nowrap;">${p.age || 22}歳</td>
+          <td class="col-num sq-col-ovr">${ovrBadgeHtml}</td>
+          <td class="col-num sq-col-apps">${apps}</td>
+          <td class="col-num sq-col-goals"><strong>${goals}</strong></td>
+          <td class="col-num sq-col-rating ${avgRatInfo.textClass} font-bold">${avgRating}</td>
+          <td class="col-num sq-col-contract ${contractCls}" style="white-space:nowrap;">${contractText}</td>
+          <td class="col-num sq-col-val mono" style="white-space:nowrap;"><strong>${formatMoney(val)}</strong></td>
+          <td class="col-num sq-col-wage mono" style="white-space:nowrap;">${formatWage(wageVal)}</td>
         </tr>
       `;
     }).join('');
@@ -28559,20 +28559,20 @@ function renderClubDetailTabContent() {
       ? `<tr>
           <th class="col-pos" data-cd-sort-col="pos">適性</th>
           <th class="col-name" data-cd-sort-col="name">選手名</th>
-          <th class="col-num" data-cd-sort-col="ovr">OVR</th>
-          ${cdPresetCols.map(c => `<th class="col-num" data-cd-sort-col="${c.col}">${c.label}</th>`).join('')}
+          <th class="col-num sq-col-ovr" data-cd-sort-col="ovr">OVR</th>
+          ${cdPresetCols.map(c => `<th class="col-num sq-col-${c.col}" data-cd-sort-col="${c.col}">${c.label}</th>`).join('')}
         </tr>`
       : `<tr>
           <th class="col-pos" data-cd-sort-col="pos">適性</th>
           <th class="col-name" data-cd-sort-col="name">選手名</th>
-          <th class="col-num" data-cd-sort-col="age">年齢</th>
-          <th class="col-num" data-cd-sort-col="ovr">OVR</th>
-          <th class="col-num" data-cd-sort-col="apps">出場</th>
-          <th class="col-num" data-cd-sort-col="goals">得点</th>
-          <th class="col-num" data-cd-sort-col="rating">評価</th>
-          <th class="col-num" data-cd-sort-col="contract">契約残</th>
-          <th class="col-num" data-cd-sort-col="val">市場価値</th>
-          <th class="col-num" data-cd-sort-col="wage">週給</th>
+          <th class="col-num sq-col-age" data-cd-sort-col="age">年齢</th>
+          <th class="col-num sq-col-ovr" data-cd-sort-col="ovr">OVR</th>
+          <th class="col-num sq-col-apps" data-cd-sort-col="apps">出場</th>
+          <th class="col-num sq-col-goals" data-cd-sort-col="goals">得点</th>
+          <th class="col-num sq-col-rating" data-cd-sort-col="rating">評価</th>
+          <th class="col-num sq-col-contract" data-cd-sort-col="contract">契約残</th>
+          <th class="col-num sq-col-val" data-cd-sort-col="val">市場価値</th>
+          <th class="col-num sq-col-wage" data-cd-sort-col="wage">週給</th>
         </tr>`;
 
     bodyEl.innerHTML = `
