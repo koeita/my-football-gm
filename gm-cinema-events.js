@@ -991,6 +991,7 @@
     const isChampion = rank === 1;
     const isPromoted = Boolean(ctx.promoted);
     const isRelegated = Boolean(ctx.relegated);
+    const midAppt = ctx.midSeasonAppointment && ctx.midSeasonAppointment.clubId === club.id ? ctx.midSeasonAppointment : null;
 
     const sortedScorers = [...(club.players || [])]
       .filter(p => p && !p.isRetired)
@@ -1002,19 +1003,36 @@
 
     const outcomeTitle = isChampion
       ? `${divCode} 頂点に立つ`
-      : (isPromoted ? '悲願の昇格を掴み取る' : (isRelegated ? '苦渋の降格、再起を誓う' : `${divCode} 第${rank}位で完走`));
-
-    const page1Body = isChampion
-      ? `長いシーズンの幕が降りた。${club.name}は${divCode}の頂点に立ち、スタジアムは歓喜の渦に包まれた。${keyLine} ${gmName}が築き上げた編成は、最高の結果で結実した。`
       : (isPromoted
-        ? `最終節の笛が鳴った瞬間、${club.name}の昇格が決まった。${keyLine} ${gmName}が託された命題を果たし、クラブは新たなステージへ足を踏み入れる。`
+        ? '悲願の昇格を掴み取る'
         : (isRelegated
-          ? `厳しい現実が突きつけられた。${club.name}は${divCode}第${rank}位に沈み、カテゴリーを落とすこととなった。${keyLine} 痛みを糧に、再び這い上がるための再設計が始まる。`
-          : `全日程を終え、${club.name}は${divCode}第${rank}位でシーズンを締めくくった。${keyLine} 歓喜も悔しさも刻まれた1年が、次の挑戦への土台となる。`));
+          ? '苦渋の降格、再起を誓う'
+          : (midAppt
+            ? `途中就任の試練を越えて 第${rank}位`
+            : `${divCode} 第${rank}位で完走`)));
 
-    const pledgeText = ctx.pledgeEval && ctx.pledgeEval.summaryText
-      ? `就任時に掲げた公約は${ctx.pledgeEval.achievedCount}/${ctx.pledgeEval.totalCount}達成。${ctx.pledgeEval.summaryText}`
-      : `クラブの現在地を見極め、次なるシーズンに向けた強化方針を固める時期が来た。`;
+    let page1Body;
+    if (midAppt) {
+      const rankDiff = (midAppt.joinedRank || rank) - rank;
+      const climbText = rankDiff > 0
+        ? `就任時の${midAppt.joinedRank}位から${rankDiff}つ順位を押し上げ、最終${rank}位でシーズンを終えた。`
+        : `就任時の${midAppt.joinedRank}位から苦しい戦いを凌ぎ切り、最終${rank}位でシーズンを終えた。`;
+      page1Body = `第${midAppt.joinedWeek || 1}節の緊急就任から始まった難しい後半戦が幕を閉じた。${club.name}の立て直しを託された${gmName}は、${climbText}${keyLine}`;
+    } else {
+      page1Body = isChampion
+        ? `長いシーズンの幕が降りた。${club.name}は${divCode}の頂点に立ち、スタジアムは歓喜の渦に包まれた。${keyLine} ${gmName}が築き上げた編成は、最高の結果で結実した。`
+        : (isPromoted
+          ? `最終節の笛が鳴った瞬間、${club.name}の昇格が決まった。${keyLine} ${gmName}が託された命題を果たし、クラブは新たなステージへ足を踏み入れる。`
+          : (isRelegated
+            ? `厳しい現実が突きつけられた。${club.name}は${divCode}第${rank}位に沈み、カテゴリーを落とすこととなった。${keyLine} 痛みを糧に、再び這い上がるための再設計が始まる。`
+            : `全日程を終え、${club.name}は${divCode}第${rank}位でシーズンを締めくくった。${keyLine} 歓喜も悔しさも刻まれた1年が、次の挑戦への土台となる。`));
+    }
+
+    const pledgeText = midAppt
+      ? `シーズン途中の緊急登板を乗り越え、いよいよ来季から自らの手で編成と戦術をゼロから描く本格始動を迎える。`
+      : (ctx.pledgeEval && ctx.pledgeEval.summaryText
+        ? `就任時に掲げた公約は${ctx.pledgeEval.achievedCount}/${ctx.pledgeEval.totalCount}達成。${ctx.pledgeEval.summaryText}`
+        : `クラブの現在地を見極め、次なるシーズンに向けた強化方針を固める時期が来た。`);
     const fundsText = typeof formatMoney === 'function' ? formatMoney(club.funds || 0) : '£20.0M';
     const page2Body = `${pledgeText} 現在の保有資金は${fundsText}、理事会評価は${Math.round(club.boardConfidence || 70)}。スタンドの期待を胸に、${gmName}は次季の設計図を開いた。`;
 
@@ -1095,33 +1113,79 @@
     const gmName = (typeof gameState !== 'undefined' && gameState.gmName) || 'L. Vance';
     const targetClean = cleanLabel(nextClub.targetLabel || '上位進出');
     const emblemHtml = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(nextClub, 42) : '';
+    const isRescue = Boolean(ctx.isMidSeasonRescue);
+    const isRestart = Boolean(ctx.isOffseasonRestart);
+    const joinedWeek = ctx.joinedWeek || 1;
+    const joinedRank = ctx.joinedRank || 1;
+    const remainingWeeks = ctx.remainingWeeks || 0;
+
+    const introEyebrow = isRescue ? '緊急オファー' : (isRestart ? '再起の扉' : '深夜のオファー');
+    const introTitle = isRescue
+      ? `${nextClub.name} からの火消し要請`
+      : (isRestart ? `${nextClub.name} で再び挑む` : `${nextClub.name} からの電撃招聘`);
+    const introBody = isRescue
+      ? `${prevClubName}を離れ失意の中にあった${gmName}のもとへ、シーズン第${joinedWeek}節時点で${joinedRank}位に沈む${nextClub.name}の会長から緊急の電話が入った。「残り${remainingWeeks}試合、この危機を立て直せるのは君しかいない」。再起を懸けた火消し役としての挑戦が始まる。`
+      : (isRestart
+        ? `${prevClubName}での苦い退任からオフの充電期間を経て、${nextClub.name}の首脳陣が再び${gmName}に白羽の矢を立てた。「過去の経験すべてを糧に、このクラブを押し上げてほしい」。新シーズン開幕へ向けた再出発が決まった。`
+        : `${prevClubName}での確かな手腕は、他クラブの首脳陣の目にも留まっていた。深夜に届いた電話の主は${nextClub.name}の会長。「我々の新たな時代を君に託したい」。新たな挑戦への扉が開かれた。`);
+
+    const contractNote = isRescue
+      ? `シーズン第${joinedWeek}節（現在${joinedRank}位）からの途中就任として、当クラブの立て直しおよびフットボール部門の統括権限を委任する。`
+      : (isRestart
+        ? `新体制の再出発にあたり、当クラブの強化編成およびフットボール部門の統括権限を委任する。`
+        : `${prevClubName}での実績を評価し、当クラブの強化編成およびフットボール部門の統括権限を委任する。`);
+
+    const pressQuestion = isRescue
+      ? `${gmName}新GM、第${joinedWeek}節・${joinedRank}位という苦しい状況での電撃就任となりました。残り${remainingWeeks}試合、まずはどこから手を付けますか？`
+      : (isRestart
+        ? `${gmName}新GM、${prevClubName}退任を経ての再起となります。新天地${nextClub.name}でどのようなクラブを築いていきますか？`
+        : `${gmName}新GM、電撃就任おめでとうございます。${nextClub.name}で最初に何を変えていきたいですか？`);
+
+    const newsKicker = isRescue ? '緊急就任' : (isRestart ? '再起就任' : '電撃就任');
+    const newsHeadline = isRescue
+      ? `${nextClub.name}、火消し役として${gmName}GMを緊急招聘`
+      : (isRestart
+        ? `${gmName}氏が${nextClub.name}で再出発「結果で応える」`
+        : `${nextClub.name}に${gmName}新GMが電撃就任`);
+    const newsLead = isRescue
+      ? `第${joinedWeek}節時点で${joinedRank}位に低迷する${nextClub.name}が、${gmName}氏の途中就任を発表。「`
+      : (isRestart
+        ? `${prevClubName}退任後に休養していた${gmName}氏が${nextClub.name}の新GMに就任。「`
+        : `${prevClubName}を離れ新天地へ移った${gmName}氏が就任会見に臨み、「`);
 
     return openSequence([
       {
         type: 'narrative',
         bg: 'night',
         ambient: 'rain',
-        eyebrow: '深夜のオファー',
-        title: `${nextClub.name} からの電撃招聘`,
-        body: `${prevClubName}での確かな手腕は、他クラブの首脳陣の目にも留まっていた。深夜に届いた電話の主は${nextClub.name}の会長。「我々の新たな時代を君に託したい」。新たな挑戦への扉が開かれた。`
+        eyebrow: introEyebrow,
+        title: introTitle,
+        body: introBody
       },
       {
         type: 'contract',
         bg: 'signing',
-        docLabel: 'GENERAL MANAGER CONTRACT',
+        docLabel: isRescue ? 'EMERGENCY GM CONTRACT' : 'GENERAL MANAGER CONTRACT',
         docCode: `GM-${String(nextClub.code || nextClub.abbr || nextClub.shortName || nextClub.id || 'CLB').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)}`,
         clubName: nextClub.name,
         divCode,
         clubSealText: String(nextClub.code || nextClub.abbr || nextClub.shortName || divCode || 'CLUB').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4),
         avatarHtml: emblemHtml,
-        title: 'GM 就任契約書',
+        title: isRescue ? 'GM 途中就任契約書' : 'GM 就任契約書',
         subtitle: `${nextClub.name} · ${divCode}`,
-        rows: [
-          { label: '就任者', value: gmName },
-          { label: '所属', value: `${nextClub.name} / ${divCode}` },
-          { label: '今季目標', value: targetClean, accent: true }
-        ],
-        note: `${prevClubName}での実績を評価し、当クラブの強化編成およびフットボール部門の統括権限を委任する。`,
+        rows: isRescue
+          ? [
+              { label: '就任者', value: gmName },
+              { label: '所属', value: `${nextClub.name} / ${divCode}` },
+              { label: '就任時点', value: `第${joinedWeek}節・${joinedRank}位（残${remainingWeeks}試合）` },
+              { label: '暫定目標', value: targetClean, accent: true }
+            ]
+          : [
+              { label: '就任者', value: gmName },
+              { label: '所属', value: `${nextClub.name} / ${divCode}` },
+              { label: '今季目標', value: targetClean, accent: true }
+            ],
+        note: contractNote,
         signerLabel: '新GM 署名',
         signerName: gmName,
         buttonLabel: '署名して就任会見へ'
@@ -1130,40 +1194,67 @@
         type: 'press3d',
         club: nextClub,
         divCode,
-        mood: 'normal',
+        mood: isRescue ? 'crisis' : 'normal',
         questionIndex: 0,
-        headerTitle: `${nextClub.name} 就任会見`,
-        stepLabel: '新天地デビュー',
+        headerTitle: `${nextClub.name} ${isRescue ? '緊急就任会見' : '就任会見'}`,
+        stepLabel: isRescue ? '途中就任' : (isRestart ? '再起デビュー' : '新天地デビュー'),
         mediaName: 'デイリー・フットボール',
         reporterLabel: 'クラブ番記者',
-        question: `${gmName}新GM、電撃就任おめでとうございます。${nextClub.name}で最初に何を変えていきたいですか？`,
+        question: pressQuestion,
         buttonLabel: '翌朝の一面を見る',
-        choices: [
-          {
-            label: '即座に競争力を高め、目標の達成を最優先する',
-            reaction: '強気な所信表明に会場からフラッシュが一斉に焚かれた。',
-            bold: true,
-            stance: '即戦力・勝負宣言',
-            boardDelta: 3,
-            moraleDelta: 4
-          },
-          {
-            label: 'クラブの土台を見極め、持続的に勝てる組織を作る',
-            reaction: '落ち着いた語り口に地元記者が大きく頷いた。',
-            bold: false,
-            stance: '堅実再建宣言',
-            boardDelta: 2,
-            moraleDelta: 2
-          },
-          {
-            label: '若手と発掘力を活かし、新時代の象徴を育てる',
-            reaction: '未来志向の言葉にサポーターの期待が高まっている。',
-            bold: false,
-            stance: '育成刷新宣言',
-            boardDelta: 1,
-            moraleDelta: 3
-          }
-        ],
+        choices: isRescue
+          ? [
+              {
+                label: 'まずは守備と規律を立て直し、確実に勝ち点を拾う',
+                reaction: '現実的な再建策に記者席から納得の声が上がった。',
+                bold: false,
+                stance: '現実主義・立て直し',
+                boardDelta: 3,
+                moraleDelta: 3
+              },
+              {
+                label: '今の順位は本来の力ではない。ここから一気に巻き返す',
+                reaction: '強気な巻き返し宣言にフラッシュが一斉に焚かれた。',
+                bold: true,
+                stance: '逆襲宣言',
+                boardDelta: 2,
+                moraleDelta: 5
+              },
+              {
+                label: '来季を見据え、若手と現有戦力の見極めから始める',
+                reaction: '中長期的な視点にフロント陣も頷いている。',
+                bold: false,
+                stance: '来季見据えた再編',
+                boardDelta: 2,
+                moraleDelta: 2
+              }
+            ]
+          : [
+              {
+                label: '即座に競争力を高め、目標の達成を最優先する',
+                reaction: '強気な所信表明に会場からフラッシュが一斉に焚かれた。',
+                bold: true,
+                stance: '即戦力・勝負宣言',
+                boardDelta: 3,
+                moraleDelta: 4
+              },
+              {
+                label: 'クラブの土台を見極め、持続的に勝てる組織を作る',
+                reaction: '落ち着いた語り口に地元記者が大きく頷いた。',
+                bold: false,
+                stance: '堅実再建宣言',
+                boardDelta: 2,
+                moraleDelta: 2
+              },
+              {
+                label: '若手と発掘力を活かし、新時代の象徴を育てる',
+                reaction: '未来志向の言葉にサポーターの期待が高まっている。',
+                bold: false,
+                stance: '育成刷新宣言',
+                boardDelta: 1,
+                moraleDelta: 3
+              }
+            ],
         onCommit: (picked) => {
           if (picked && nextClub) {
             nextClub.boardConfidence = clamp(Math.round((nextClub.boardConfidence ?? 75) + (picked.boardDelta || 0)), 0, 100);
@@ -1171,25 +1262,27 @@
           return {
             divCode,
             dateText: getDateTextSafe(),
-            kicker: '電撃就任',
-            kickerTone: 'gold',
+            kicker: newsKicker,
+            kickerTone: isRescue ? 'danger' : 'gold',
             subKicker: `${nextClub.name} 新体制`,
-            headline: `${nextClub.name}に${gmName}新GMが電撃就任`,
+            headline: newsHeadline,
             byline: `${divCode}担当・本紙特派員`,
-            lead: `${prevClubName}を離れ新天地へ移った${gmName}氏が就任会見に臨み、「${picked ? picked.label : ''}」と新体制の指針を掲げた。`,
+            lead: `${newsLead}${picked ? picked.label : ''}」と新体制の指針を掲げた。`,
             photoBg: 'assets/images/ui/cin_signing_bg.webp',
             photoOverlayHtml: emblemHtml,
-            photoCaption: `新天地 ${nextClub.name} へ着任`,
+            photoCaption: isRescue ? `緊急登板 ${nextClub.name} へ着任` : `新天地 ${nextClub.name} へ着任`,
             sideNotes: [
               {
                 tag: '本紙解説',
                 source: '移籍・人事担当',
-                body: `${prevClubName}での実績を買われての抜擢。最初の移籍市場での動きに視線が集中している。`
+                body: isRescue
+                  ? `残り${remainingWeeks}試合での緊急登板。まずはロッカールームの立て直しと残留確保が至上命題となる。`
+                  : `${prevClubName}での経験を胸に挑む新天地。最初の移籍市場での動きに視線が集中している。`
               }
             ],
             deltas: picked ? [{ label: '理事会評価', val: `+${picked.boardDelta}`, pos: true }] : [],
-            indexPages: ['2面 就任会見全文', '3面 補強候補リスト', '5面 クラブ分析'],
-            earText: '2面 会見全文 / 3面 補強展望'
+            indexPages: ['2面 就任会見全文', '3面 戦力診断', '5面 クラブ分析'],
+            earText: '2面 会見全文 / 3面 戦力診断'
           };
         }
       },
@@ -1197,9 +1290,9 @@
         type: 'morning',
         bg: 'morning',
         meta: `${divCode} · ${getDateTextSafe()}`,
-        headline: `${nextClub.name}、${gmName}新GM体制が始動`,
+        headline: newsHeadline,
         lead: '',
-        buttonLabel: '新クラブハウスへ'
+        buttonLabel: isRescue ? '引き継ぎ報告へ' : '新クラブハウスへ'
       }
     ], { onClose });
   }
@@ -1549,8 +1642,9 @@
     p.achieved = achieved;
     const delta = achieved ? (p.type === 'youth_3' ? 12 : 14) : (p.type === 'youth_3' ? -12 : -14);
     club.boardConfidence = clamp(Math.round((club.boardConfidence ?? 50) + delta), 5, 100);
-    if (club.boardConfidence <= 10 && !gameState.isSeasonOver && !gameState.isGameOver) {
+    if (!achieved && club.boardConfidence <= 15 && !gameState.isSeasonOver && !gameState.isGameOver) {
       gameState.pendingBoardCrisis = true;
+      gameState.pendingBoardCrisisReason = 'pledge_failed';
     }
 
     const gmName = gameState.gmName || 'L. Vance';

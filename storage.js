@@ -1027,6 +1027,8 @@ function saveGameToStorage(force = false, targetSlot = null) {
         pressConferenceState: (gameState.pressConferenceState && typeof gameState.pressConferenceState === 'object') ? gameState.pressConferenceState : { lastDayIdx: -99, triggeredKeys: {}, streakWin: 0, streakLoss: 0 },
         rivalryRecord: (gameState.rivalryRecord && typeof gameState.rivalryRecord === 'object') ? gameState.rivalryRecord : {},
         dynamicRivals: Array.isArray(gameState.dynamicRivals) ? gameState.dynamicRivals : [],
+        midSeasonAppointment: (gameState.midSeasonAppointment && typeof gameState.midSeasonAppointment === 'object') ? gameState.midSeasonAppointment : null,
+        dismissedFromClubs: Array.isArray(gameState.dismissedFromClubs) ? gameState.dismissedFromClubs : [],
         randomEventState: (gameState.randomEventState && typeof gameState.randomEventState === 'object') ? gameState.randomEventState : { seasonCount: 0, lastSeason: 1, cooldowns: {} },
         legendSuccessorsGenerated: (gameState.legendSuccessorsGenerated && typeof gameState.legendSuccessorsGenerated === 'object') ? gameState.legendSuccessorsGenerated : {},
         pendingGmJobOffers: Array.isArray(gameState.pendingGmJobOffers) ? gameState.pendingGmJobOffers : []
@@ -1712,6 +1714,8 @@ function resetGameStateForLoad() {
     clubPrestige: { museumLevel: 0, legendStatues: [], satelliteClubs: [] },
     clubPrestigeByClubId: {},
     dynamicRivals: [],
+    midSeasonAppointment: null,
+    dismissedFromClubs: [],
     randomEventState: { seasonCount: 0, lastSeason: 1, cooldowns: {} },
     legendSuccessorsGenerated: {},
     facilityFeedback: '',
@@ -2414,6 +2418,8 @@ function loadGameFromStorage(targetSlot = null) {
     }
     if (!gameState.rivalryRecord || typeof gameState.rivalryRecord !== 'object') gameState.rivalryRecord = {};
     if (!Array.isArray(gameState.dynamicRivals)) gameState.dynamicRivals = [];
+    if (!gameState.midSeasonAppointment || typeof gameState.midSeasonAppointment !== 'object') gameState.midSeasonAppointment = null;
+    if (!Array.isArray(gameState.dismissedFromClubs)) gameState.dismissedFromClubs = [];
     if (!gameState.randomEventState || typeof gameState.randomEventState !== 'object') {
       gameState.randomEventState = { seasonCount: 0, lastSeason: 1, cooldowns: {} };
     } else {

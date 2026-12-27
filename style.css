@@ -37383,7 +37383,8 @@ body::-webkit-scrollbar,
   #trophy-detail-modal.modal-overlay,
   #bulk-renewal-modal.modal-overlay,
   #season-summary-hub-modal.modal-overlay,
-  #gm-job-market-modal.modal-overlay {
+  #gm-job-market-modal.modal-overlay,
+  #board-crisis-modal.modal-overlay {
     align-items: flex-end !important;
     justify-content: center !important;
     padding: max(var(--safe-top), 44px) 0 0 0 !important;
@@ -37419,7 +37420,8 @@ body::-webkit-scrollbar,
   #trophy-detail-modal .modal-card,
   #bulk-renewal-modal .modal-card,
   #season-summary-hub-modal .modal-card,
-  #gm-job-market-modal .modal-card {
+  #gm-job-market-modal .modal-card,
+  #board-crisis-modal .modal-card {
     width: 100% !important;
     max-width: 100% !important;
     margin: 0 !important;
@@ -37617,7 +37619,8 @@ body::-webkit-scrollbar,
   #trophy-detail-modal .modal-card,
   #bulk-renewal-modal .modal-card,
   #season-summary-hub-modal .modal-card,
-  #gm-job-market-modal .modal-card {
+  #gm-job-market-modal .modal-card,
+  #board-crisis-modal .modal-card {
     animation: none !important;
   }
   .is-subtab-enter-next,
@@ -46953,7 +46956,8 @@ body:not(.main-menu-active) .tab-view {
   #trophy-detail-modal.modal-overlay,
   #bulk-renewal-modal.modal-overlay,
   #season-summary-hub-modal.modal-overlay,
-  #gm-job-market-modal.modal-overlay {
+  #gm-job-market-modal.modal-overlay,
+  #board-crisis-modal.modal-overlay {
     align-items: flex-end !important;
     justify-content: center !important;
     padding: max(var(--safe-top, 0px), 44px) 0 0 0 !important;
@@ -49214,7 +49218,8 @@ body:not(.main-menu-active) .tab-view {
 @media (max-width: 768px) {
   #season-summary-hub-modal .season-hub-card,
   #bulk-renewal-modal .bulk-renewal-card,
-  #gm-job-market-modal .job-market-card {
+  #gm-job-market-modal .job-market-card,
+  #board-crisis-modal .board-crisis-modal-card {
     height: 84dvh !important;
     min-height: 84dvh !important;
     max-height: calc(100dvh - max(var(--safe-top, 0px), 44px)) !important;
@@ -49844,4 +49849,154 @@ body:not(.main-menu-active) .tab-view {
     font-size: 10.5px;
     padding: 5px 6px;
   }
+}
+
+/* ==========================================
+   解任ボトムシート ＆ 途中就任サマリー
+   ========================================== */
+#board-crisis-modal .board-crisis-modal-body {
+  padding: 12px 16px calc(20px + var(--safe-bottom, 0px));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.board-crisis-head-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 12px;
+}
+
+.board-crisis-head-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.board-crisis-club-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f0f6fc;
+  line-height: 1.3;
+}
+
+.board-crisis-reason-text {
+  font-size: 12.5px;
+  color: #b1bac4;
+  line-height: 1.5;
+  margin-top: 4px;
+}
+
+.board-crisis-metrics {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 8px 0 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 14px;
+  font-size: 12px;
+}
+
+.board-crisis-metric-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.board-crisis-metric-label {
+  color: #8b949e;
+}
+
+.board-crisis-metric-val {
+  font-weight: 700;
+  color: #f0f6fc;
+}
+
+.board-crisis-section-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #8b949e;
+  letter-spacing: 0.04em;
+  margin: 0 0 6px;
+}
+
+.board-crisis-offer-list {
+  margin-bottom: 16px;
+}
+
+.board-crisis-offer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.board-crisis-offer-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.board-crisis-offer-meta {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.board-crisis-offer-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f0f6fc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.board-crisis-offer-sub {
+  font-size: 11.5px;
+  color: #8b949e;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.board-crisis-offer-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.board-crisis-alt-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.season-hub-midseason-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+}
+
+.season-hub-midseason-label {
+  color: #8b949e;
+  white-space: nowrap;
+}
+
+.season-hub-midseason-val {
+  font-weight: 700;
+  color: #e6edf3;
+  text-align: right;
+  white-space: nowrap;
 }

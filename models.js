@@ -7961,35 +7961,72 @@ function updateBoardConfidenceAfterMatch(club, compCategory, won, drawn) {
   if (!club) return;
   ensureClubRealismFields(club);
   let rank = 0;
+  let totalClubs = 20;
+  const clubDiv = typeof getClubDivision === 'function' ? getClubDivision(club) : (club.division || 'd1');
+  const divMeta = typeof getDivisionMeta === 'function' ? getDivisionMeta(clubDiv) : null;
   const target = (club.boardExpectations && club.boardExpectations.targetRank) || club.targetRank || 8;
   if (compCategory === 'league' && typeof getSortedStandings === 'function') {
-    const clubDiv = typeof getClubDivision === 'function' ? getClubDivision(club) : (club.division || 'd1');
     const rawClubs = (clubDiv !== 'd1' && typeof getLeagueClubsByDivision === 'function')
       ? getLeagueClubsByDivision(clubDiv)
       : null;
     const table = (Array.isArray(rawClubs) && rawClubs.length > 0)
       ? [...rawClubs].sort((a, b) => (b.pts || 0) - (a.pts || 0) || (b.gd || 0) - (a.gd || 0))
       : getSortedStandings();
+    totalClubs = table.length || (divMeta && (divMeta.clubCount || divMeta.clubsCount)) || 20;
     rank = table.findIndex(c => c.id === club.id) + 1;
   }
+
+  const curWeek = (typeof gameState !== 'undefined' && gameState && typeof gameState.currentWeek === 'number') ? gameState.currentWeek : 0;
+  const totalWeeks = (typeof gameState !== 'undefined' && gameState && gameState.totalWeeks) ? gameState.totalWeeks : 38;
+  const relCount = (divMeta && typeof divMeta.relegateCount === 'number') ? divMeta.relegateCount : 3;
+  const isInRelegationDanger = relCount > 0 && rank > 0 && rank > (totalClubs - relCount);
+
   const isInToleranceZone = compCategory === 'league' && rank > 0 && rank <= target + 3;
   let delta = won ? 2 : (drawn ? 0 : (isInToleranceZone ? -1 : -2));
+
+  // 開幕から第8節までは順位の変動が大きいため、順位ペナルティを免除（目標圏内ボーナスのみ適用）
   if (compCategory === 'league' && rank > 0) {
-    if (rank <= target) delta += 1;
-    else if (rank >= 17 || rank >= target + 8) delta -= 2;
-    else if (rank >= target + 5) delta -= 1;
+    if (rank <= target) {
+      delta += 1;
+    } else if (curWeek >= 9) {
+      if ((isInRelegationDanger && target < totalClubs - relCount) || rank >= target + 6) {
+        delta -= 2;
+      } else if (rank >= target + 4) {
+        delta -= 1;
+      }
+    }
   }
+
   // 監督実データ統計（短命任期率に基づくプレッシャー係数）を順位未達時の理事会信頼低下に穏やかに反映
   if (delta < 0 && typeof MANAGER_PATTERN_MODEL !== 'undefined' && MANAGER_PATTERN_MODEL && MANAGER_PATTERN_MODEL.boardPressure) {
     const pScale = Number(MANAGER_PATTERN_MODEL.boardPressure.sackingPressureScale) || 1.0;
     delta = Math.round(delta * clamp(pScale, 0.9, 1.25));
   }
-  club.boardConfidence = clamp((club.boardConfidence ?? 75) + delta, 0, 100);
+
+  // 昇格初年度または途中就任シーズンの前半戦はハネムーン期間として減点を緩和（約0.7倍）
+  if (delta < 0 && club.isPlayer && typeof gameState !== 'undefined' && gameState) {
+    const isPromotedFirstYear = Boolean(gameState.lastPromotionRelegation && gameState.lastPromotionRelegation.isPlayerPromoted);
+    const isMidSeasonRescue = Boolean(gameState.midSeasonAppointment && gameState.midSeasonAppointment.season === gameState.season && gameState.midSeasonAppointment.clubId === club.id);
+    if ((isPromotedFirstYear && curWeek <= Math.floor(totalWeeks * 0.5)) || isMidSeasonRescue) {
+      delta = Math.ceil(delta * 0.7);
+    }
+  }
+
+  // 緊急理事会の短期公約（5試合の猶予期間）進行中は途中での強制解任をブロック
+  const hasActiveShortPledge = Boolean(
+    club.isPlayer && typeof gameState !== 'undefined' && gameState &&
+    gameState.gmShortTermPledge && gameState.gmShortTermPledge.active &&
+    gameState.gmShortTermPledge.clubId === club.id
+  );
+  const minConf = hasActiveShortPledge ? 11 : 0;
+  club.boardConfidence = clamp((club.boardConfidence ?? 75) + delta, minConf, 100);
+
   if (club.isPlayer && club.boardConfidence >= 25 && gameState.pendingBoardCrisis) {
     gameState.pendingBoardCrisis = false;
   }
-  if (club.isPlayer && club.boardConfidence <= 10 && !gameState.isSeasonOver && !gameState.isGameOver) {
+  if (club.isPlayer && !hasActiveShortPledge && club.boardConfidence <= 10 && !gameState.isSeasonOver && !gameState.isGameOver) {
     gameState.pendingBoardCrisis = true;
+    gameState.pendingBoardCrisisReason = 'confidence';
   }
 }
 
