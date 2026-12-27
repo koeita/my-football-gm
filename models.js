@@ -3270,14 +3270,34 @@ function generateTransferMarket() {
 /**
  * 欧州全135クラブ（4大リーグ各25名・その他欧州各23名）の常時フルスカッドを生成・オフシーズン補充する
  */
-function generateEuropeanTransferList(existingUsedNames = null, scoutingLv = 1) {
+function generateEuropeanTransferList(existingUsedNames = null, scoutingLv = 1, options = null) {
   if (typeof getEuropeanMajorClubDefinitions !== 'function') {
-    gameState.euroTransferList = [];
+    if (!(options && options.onlyMissingClubs)) gameState.euroTransferList = [];
     return;
   }
-  const euroClubs = getEuropeanMajorClubDefinitions();
-  if (!Array.isArray(euroClubs) || euroClubs.length === 0) {
-    gameState.euroTransferList = [];
+  const onlyMissingClubs = Boolean(options && options.onlyMissingClubs);
+  const euroClubsRaw = getEuropeanMajorClubDefinitions();
+  const euroClubIdSet = new Set();
+  const euroClubs = [];
+  for (const c of (Array.isArray(euroClubsRaw) ? euroClubsRaw : [])) {
+    if (!c || !c.id || euroClubIdSet.has(c.id)) continue;
+    euroClubIdSet.add(c.id);
+    euroClubs.push(c);
+  }
+  // 他国2部から1部へ昇格したクラブも選手生成対象に含める
+  if (typeof gameState !== 'undefined' && gameState && gameState.foreignLeagues && typeof gameState.foreignLeagues === 'object') {
+    const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
+    for (const [cc, entry] of Object.entries(gameState.foreignLeagues)) {
+      if (!entry || cc === activeCC || !entry.d1 || !Array.isArray(entry.d1.clubs)) continue;
+      for (const fc of entry.d1.clubs) {
+        if (!fc || !fc.id || euroClubIdSet.has(fc.id)) continue;
+        euroClubIdSet.add(fc.id);
+        euroClubs.push({ ...fc, country: fc.country || cc });
+      }
+    }
+  }
+  if (euroClubs.length === 0) {
+    if (!onlyMissingClubs) gameState.euroTransferList = [];
     return;
   }
 
@@ -3294,6 +3314,7 @@ function generateEuropeanTransferList(existingUsedNames = null, scoutingLv = 1) 
   const isSeasonRefresh = existingList.length >= euroClubs.length * 10;
   const playersByClub = new Map();
   const euroClubDefById = new Map();
+  const preservedOutsideEuro = [];
   for (const c of euroClubs) {
     playersByClub.set(c.id, []);
     euroClubDefById.set(c.id, c);
@@ -3304,7 +3325,7 @@ function generateEuropeanTransferList(existingUsedNames = null, scoutingLv = 1) 
     const isPre = Boolean(p.preContract || preContractIds.has(p.id));
     const cid = p.euroClubId || p.clubId;
     const clubDef = cid ? euroClubDefById.get(cid) : null;
-    if (isSeasonRefresh && !isPre) {
+    if (isSeasonRefresh && !isPre && !onlyMissingClubs) {
       const age = p.age || 25;
       const curOvr = getPlayerOverallRating(p);
       const clubBp = clubDef && typeof getCalibratedForeignClubPower === 'function'
@@ -3348,11 +3369,19 @@ function generateEuropeanTransferList(existingUsedNames = null, scoutingLv = 1) 
         }
       }
     }
-    if (!cid || !playersByClub.has(cid)) continue;
-    if (!isSeasonRefresh && !isPre) continue;
+    if (!cid || !playersByClub.has(cid)) {
+      if (onlyMissingClubs) preservedOutsideEuro.push(p);
+      continue;
+    }
+    if (!isSeasonRefresh && !isPre && !onlyMissingClubs) continue;
     playersByClub.get(cid).push(p);
     if (p.name) usedNames.add(p.name);
     if (p.fullName) usedNames.add(p.fullName);
+  }
+
+  if (onlyMissingClubs) {
+    const missingClubs = euroClubs.filter(c => (playersByClub.get(c.id) || []).length === 0);
+    if (missingClubs.length === 0) return;
   }
 
   const buildEuroPlayer = (clubDef, pos, isStarter, isU21, usedNums, mappedNat, euroHomeRatio) => {
@@ -3401,7 +3430,7 @@ function generateEuropeanTransferList(existingUsedNames = null, scoutingLv = 1) 
     const leagueProf = (typeof LEAGUE_NATIONALITY_PROFILES !== 'undefined' && mappedNat) ? LEAGUE_NATIONALITY_PROFILES[mappedNat] : null;
     const euroHomeRatio = leagueProf && typeof leagueProf.homeRatio === 'number' ? leagueProf.homeRatio : 0.62;
 
-    if (clubPlayers.length < targetSize) {
+    if (!(onlyMissingClubs && clubPlayers.length > 0) && clubPlayers.length < targetSize) {
       const compList = getSquadCompositionForTargetSize(targetSize);
       const posCounts = {};
       for (const ep of clubPlayers) {
@@ -3436,6 +3465,9 @@ function generateEuropeanTransferList(existingUsedNames = null, scoutingLv = 1) 
     }
   }
 
+  for (const p of preservedOutsideEuro) {
+    euroList.push(p);
+  }
   euroList.sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a));
   gameState.euroTransferList = euroList;
 

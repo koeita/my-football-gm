@@ -1375,6 +1375,25 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
         self.assertEqual(out['keptExt'], {'minutes': 450, 'starts': 5, 'shots': 8, 'xg': 1.12})
         self.assertTrue(out['droppedEmptyExt'])
 
+    def test_lower_division_no_data_ui_and_foreign_promotion_fill(self):
+        """ENG 3・4部のクラブ詳細オープン・未登録クラブの『情報なし』表示・他国1部昇格クラブの自動選手補充を検証"""
+        main_src = self._read('main.js')
+        models_src = self._read('models.js')
+        comp_src = self._read('competitions.js')
+        storage_src = self._read('storage.js')
+        idx_src = self._read('index.html')
+
+        self.assertIn('const allDomestic = typeof getAllEnglishLeagueClubs === \'function\'', main_src)
+        self.assertIn('hasSquadData: players.length > 0,', main_src)
+        self.assertIn('<span>登録 <strong class="text-muted">情報なし</strong></span>', main_src)
+        self.assertIn('<div class="cd-flat-row text-muted" style="font-size:12px;">情報なし</div>', main_src)
+        self.assertIn('function generateEuropeanTransferList(existingUsedNames = null, scoutingLv = 1, options = null)', models_src)
+        self.assertIn('if (isSeasonRefresh && !isPre && !onlyMissingClubs)', models_src)
+        self.assertIn('if (!(onlyMissingClubs && clubPlayers.length > 0) && clubPlayers.length < targetSize)', models_src)
+        self.assertIn('generateEuropeanTransferList(null, 1, { onlyMissingClubs: true });', comp_src)
+        self.assertIn('generateEuropeanTransferList(null, 1, { onlyMissingClubs: true });', storage_src)
+        self.assertIn('models.js?v=20261227_2345', idx_src)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -2636,6 +2636,10 @@ function processForeignLeaguesPromotionAndRelegation() {
       d3_d4: hasD3D4 ? { promotedIds: Array.from(d4ProIds), relegatedIds: Array.from(d3RelIds) } : null
     };
   }
+  // 他国2部から1部へ昇格したクラブに選手がいない場合、昇格直後に自動補充する
+  if (typeof generateEuropeanTransferList === 'function') {
+    generateEuropeanTransferList(null, 1, { onlyMissingClubs: true });
+  }
 }
 
 function snapshotActiveCountryToForeignLeague(prevCountry) {

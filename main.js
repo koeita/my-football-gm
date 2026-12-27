@@ -27465,9 +27465,11 @@ function resolveClubDetailData(clubIdOrName) {
   const query = String(clubIdOrName).trim();
   if (!query || query.includes('無所属') || query.includes('Free Agent')) return null;
 
-  const allDomestic = typeof getAllManagedLeagueClubs === 'function'
-    ? getAllManagedLeagueClubs()
-    : (Array.isArray(gameState.clubs) ? gameState.clubs : []);
+  const allDomestic = typeof getAllEnglishLeagueClubs === 'function'
+    ? getAllEnglishLeagueClubs()
+    : (typeof getAllManagedLeagueClubs === 'function'
+      ? getAllManagedLeagueClubs()
+      : (Array.isArray(gameState.clubs) ? gameState.clubs : []));
 
   const domClub = allDomestic.find(c => c && (c.id === query || c.name === query));
   if (domClub) {
@@ -27811,6 +27813,7 @@ function _buildUnifiedClubSummary(raw) {
 
   return {
     ...raw,
+    hasSquadData: players.length > 0,
     slottedStarters,
     totalMarketValue: totalVal,
     avgAge,
@@ -28121,38 +28124,46 @@ function buildClubDetailStatsAnalyticsHtml(ctx, leaderTab = 'goals') {
 
   // 5. チーム内リーダーズ（ミニタブ切替式）
   const players = Array.isArray(ctx.players) ? ctx.players : [];
-  const leaderTabs = [
-    { key: 'goals', label: '得点', filter: p => (p.goals || 0) > 0, sort: (a, b) => (b.goals || 0) - (a.goals || 0) || (b.assists || 0) - (a.assists || 0), fmt: p => `${p.goals}G (${p.appearances || 0}試)` },
-    { key: 'assists', label: 'アシスト', filter: p => (p.assists || 0) > 0, sort: (a, b) => (b.assists || 0) - (a.assists || 0) || (b.goals || 0) - (a.goals || 0), fmt: p => `${p.assists}A (${p.appearances || 0}試)` },
-    { key: 'rating', label: '評価', filter: p => (p.appearances || 0) > 0 && getPlayerAverageRating(p) !== null, sort: (a, b) => (getPlayerAverageRating(b) || 0) - (getPlayerAverageRating(a) || 0), fmt: p => `${formatPlayerAverageRating(p, 2, '-')} (${p.appearances || 0}試)` },
-    { key: 'pass', label: 'パス', filter: p => _getExtVal(p, 'keyPasses') > 0, sort: (a, b) => _getExtVal(b, 'keyPasses') - _getExtVal(a, 'keyPasses'), fmt: p => `KP ${_getExtVal(p, 'keyPasses')} (${p.appearances || 0}試)` },
-    { key: 'defense', label: '守備', filter: p => (_getExtVal(p, 'tackles') + _getExtVal(p, 'interceptions')) > 0, sort: (a, b) => (_getExtVal(b, 'tackles') + _getExtVal(b, 'interceptions')) - (_getExtVal(a, 'tackles') + _getExtVal(a, 'interceptions')), fmt: p => `奪取 ${_getExtVal(p, 'tackles') + _getExtVal(p, 'interceptions')} (${p.appearances || 0}試)` },
-    { key: 'gk', label: 'GK', filter: p => _isGkPlayerPos(p) && ((p.appearances || 0) > 0 || _getExtVal(p, 'saves') > 0), sort: (a, b) => _getExtVal(b, 'saves') - _getExtVal(a, 'saves') || (b.cleanSheets || 0) - (a.cleanSheets || 0), fmt: p => `SV ${_getExtVal(p, 'saves')} / ${p.cleanSheets || 0}CS` }
-  ];
-  const activeDef = leaderTabs.find(t => t.key === leaderTab) || leaderTabs[0];
-  const topList = players.filter(activeDef.filter).sort(activeDef.sort).slice(0, 3);
-  const rowsHtml = topList.length > 0
-    ? topList.map((p, idx) => `
-        <div class="cd-flat-row cd-squad-row" data-cd-player-id="${p.id}">
-          <div class="cd-squad-left">
-            <span class="cd-squad-num mono">${idx + 1}</span>
-            <span class="cd-squad-pos mono pos-inline pos-${p.primaryPosition || p.pos || 'CM'}">${p.primaryPosition || p.pos || 'CM'}</span>
-            <span class="cd-squad-name">${p.name}</span>
+  let leadersHtml = '';
+  if (players.length === 0) {
+    leadersHtml = `
+      <div class="cd-section-title">チーム内リーダーズ</div>
+      <div class="cd-flat-row text-muted" style="font-size:12px;">情報なし</div>
+    `;
+  } else {
+    const leaderTabs = [
+      { key: 'goals', label: '得点', filter: p => (p.goals || 0) > 0, sort: (a, b) => (b.goals || 0) - (a.goals || 0) || (b.assists || 0) - (a.assists || 0), fmt: p => `${p.goals}G (${p.appearances || 0}試)` },
+      { key: 'assists', label: 'アシスト', filter: p => (p.assists || 0) > 0, sort: (a, b) => (b.assists || 0) - (a.assists || 0) || (b.goals || 0) - (a.goals || 0), fmt: p => `${p.assists}A (${p.appearances || 0}試)` },
+      { key: 'rating', label: '評価', filter: p => (p.appearances || 0) > 0 && getPlayerAverageRating(p) !== null, sort: (a, b) => (getPlayerAverageRating(b) || 0) - (getPlayerAverageRating(a) || 0), fmt: p => `${formatPlayerAverageRating(p, 2, '-')} (${p.appearances || 0}試)` },
+      { key: 'pass', label: 'パス', filter: p => _getExtVal(p, 'keyPasses') > 0, sort: (a, b) => _getExtVal(b, 'keyPasses') - _getExtVal(a, 'keyPasses'), fmt: p => `KP ${_getExtVal(p, 'keyPasses')} (${p.appearances || 0}試)` },
+      { key: 'defense', label: '守備', filter: p => (_getExtVal(p, 'tackles') + _getExtVal(p, 'interceptions')) > 0, sort: (a, b) => (_getExtVal(b, 'tackles') + _getExtVal(b, 'interceptions')) - (_getExtVal(a, 'tackles') + _getExtVal(a, 'interceptions')), fmt: p => `奪取 ${_getExtVal(p, 'tackles') + _getExtVal(p, 'interceptions')} (${p.appearances || 0}試)` },
+      { key: 'gk', label: 'GK', filter: p => _isGkPlayerPos(p) && ((p.appearances || 0) > 0 || _getExtVal(p, 'saves') > 0), sort: (a, b) => _getExtVal(b, 'saves') - _getExtVal(a, 'saves') || (b.cleanSheets || 0) - (a.cleanSheets || 0), fmt: p => `SV ${_getExtVal(p, 'saves')} / ${p.cleanSheets || 0}CS` }
+    ];
+    const activeDef = leaderTabs.find(t => t.key === leaderTab) || leaderTabs[0];
+    const topList = players.filter(activeDef.filter).sort(activeDef.sort).slice(0, 3);
+    const rowsHtml = topList.length > 0
+      ? topList.map((p, idx) => `
+          <div class="cd-flat-row cd-squad-row" data-cd-player-id="${p.id}">
+            <div class="cd-squad-left">
+              <span class="cd-squad-num mono">${idx + 1}</span>
+              <span class="cd-squad-pos mono pos-inline pos-${p.primaryPosition || p.pos || 'CM'}">${p.primaryPosition || p.pos || 'CM'}</span>
+              <span class="cd-squad-name">${p.name}</span>
+            </div>
+            <span class="cd-kv-val mono">${activeDef.fmt(p)}</span>
           </div>
-          <span class="cd-kv-val mono">${activeDef.fmt(p)}</span>
-        </div>
-      `).join('')
-    : '<div class="cd-flat-row text-muted" style="font-size:12px;">今季記録なし</div>';
+        `).join('')
+      : '<div class="cd-flat-row text-muted" style="font-size:12px;">今季記録なし</div>';
 
-  const leadersHtml = `
-    <div class="cd-leaders-head">
-      <div class="cd-section-title" style="margin:0;">チーム内リーダーズ</div>
-      <div class="ui-inline-subtabs cd-leader-tabs" role="tablist" aria-label="チーム内リーダーズ切替">
-        ${leaderTabs.map(t => `<button type="button" class="euro-phase-btn cd-leader-btn ${t.key === activeDef.key ? 'active' : ''}" data-cd-leader-tab="${t.key}" role="tab" aria-selected="${t.key === activeDef.key ? 'true' : 'false'}">${t.label}</button>`).join('')}
+    leadersHtml = `
+      <div class="cd-leaders-head">
+        <div class="cd-section-title" style="margin:0;">チーム内リーダーズ</div>
+        <div class="ui-inline-subtabs cd-leader-tabs" role="tablist" aria-label="チーム内リーダーズ切替">
+          ${leaderTabs.map(t => `<button type="button" class="euro-phase-btn cd-leader-btn ${t.key === activeDef.key ? 'active' : ''}" data-cd-leader-tab="${t.key}" role="tab" aria-selected="${t.key === activeDef.key ? 'true' : 'false'}">${t.label}</button>`).join('')}
+        </div>
       </div>
-    </div>
-    ${rowsHtml}
-  `;
+      ${rowsHtml}
+    `;
+  }
 
   return { venueHtml, analyticsHtml, periodHtml, patternHtml, leadersHtml };
 }
@@ -28171,6 +28182,19 @@ function renderClubDetailTabContent() {
   const posOrderMap = { GK: 0, CB: 1, LB: 2, RB: 3, LWB: 4, RWB: 5, SB: 5, DF: 5, DM: 6, CM: 7, LM: 8, RM: 9, SM: 9, AM: 10, MF: 10, LW: 11, RW: 12, WG: 12, CF: 13, ST: 14, FW: 14 };
 
   if (tab === 'lineup') {
+    if (!ctx.hasSquadData) {
+      bodyEl.innerHTML = `
+        <div class="cd-section-title">予想スタメン</div>
+        <div class="cd-flat-row text-muted" style="font-size:12px;">情報なし</div>
+        <div class="cd-section-title">戦術・チーム概要</div>
+        <div class="cd-kv-grid">
+          <div class="cd-kv-row"><span class="cd-kv-label">登録選手</span><span class="cd-kv-val text-muted">情報なし</span></div>
+          ${ctx.managerName ? `<div class="cd-kv-row"><span class="cd-kv-label">監督</span><span class="cd-kv-val">${ctx.managerName}</span></div>` : ''}
+          <div class="cd-kv-row"><span class="cd-kv-label">クラブ総合力目安</span><span class="cd-kv-val mono">${ctx.ovrSummary ? ctx.ovrSummary.overall : '-'}</span></div>
+        </div>
+      `;
+      return;
+    }
     const captainId = ctx.clubObj && ctx.clubObj.roles ? ctx.clubObj.roles.captainId : null;
     const laidOutNodes = _layoutClubDetailPitchNodes(ctx.slottedStarters, ctx.formationKey);
     const nodesHtml = laidOutNodes.map(({ player, slot, x, y }) => {
@@ -28238,6 +28262,13 @@ function renderClubDetailTabContent() {
       </div>
     `;
   } else if (tab === 'squad') {
+    if (!ctx.hasSquadData) {
+      bodyEl.innerHTML = `
+        <div class="cd-section-title">選手一覧</div>
+        <div class="cd-flat-row text-muted" style="font-size:12px;">情報なし</div>
+      `;
+      return;
+    }
     const sortState = (_activeClubDetailSquadSort && typeof _activeClubDetailSquadSort === 'object')
       ? _activeClubDetailSquadSort
       : { col: 'pos', dir: 'asc' };
@@ -28540,21 +28571,25 @@ function openClubDetailModal(clubIdOrName, initialTab = 'lineup', navOptions = {
   }
   if (nameEl) nameEl.textContent = ctx.name;
   if (metaEl) {
-    metaEl.innerHTML = `
+    metaEl.innerHTML = ctx.hasSquadData
+      ? `
       <span>登録 <strong>${ctx.players.length}名</strong></span>
       <span>平均 <strong>${ctx.avgAge}歳</strong></span>
       <span>総市場価値 <strong>${formatMoney(ctx.totalMarketValue)}</strong></span>
-    `;
+    `
+      : `<span>登録 <strong class="text-muted">情報なし</strong></span>`;
   }
   if (ratingsEl) {
     const ov = ctx.ovrSummary;
     const tCls = (v) => (typeof getOvrTierClass === 'function' ? getOvrTierClass(v) : '');
-    ratingsEl.innerHTML = `
+    ratingsEl.innerHTML = ctx.hasSquadData
+      ? `
       <span class="cd-rate-item">総合 <strong class="${tCls(ov.overall)}">${ov.overall}</strong></span>
       <span class="cd-rate-item">ATK <strong class="${tCls(ov.atk)}">${ov.atk}</strong></span>
       <span class="cd-rate-item">MID <strong class="${tCls(ov.mid)}">${ov.mid}</strong></span>
       <span class="cd-rate-item">DEF <strong class="${tCls(ov.def)}">${ov.def}</strong></span>
-    `;
+    `
+      : `<span class="cd-rate-item">総合目安 <strong class="${tCls(ov.overall)}">${ov.overall}</strong></span>`;
   }
 
   // タブバーのアクティブ状態同期

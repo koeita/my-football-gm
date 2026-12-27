@@ -2277,6 +2277,10 @@ function loadGameFromStorage(targetSlot = null) {
       }
       (gameState.euroTransferList || []).forEach(restoreExtIfMissing);
     }
+    // 既存セーブ救済：他国1部に昇格済みで選手未生成のクラブのみ補充
+    if (typeof generateEuropeanTransferList === 'function' && Array.isArray(gameState.euroTransferList) && gameState.euroTransferList.length > 0) {
+      generateEuropeanTransferList(null, 1, { onlyMissingClubs: true });
+    }
     if (!gameState.scoutingIntel || typeof gameState.scoutingIntel !== 'object') gameState.scoutingIntel = {};
     if (!Array.isArray(gameState.activeScoutAssignments)) gameState.activeScoutAssignments = [];
     if (!Array.isArray(gameState.installments)) gameState.installments = [];
