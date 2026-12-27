@@ -861,6 +861,38 @@ function simQuickMatch(homeClub, awayClub, compCategory = 'league', isKnockout =
   prepareClubLineupForQuickMatch(homeClub, compCategory, matchContext);
   prepareClubLineupForQuickMatch(awayClub, compCategory, matchContext);
 
+  const isPlayerInvolvedQuick = Boolean((homeClub && homeClub.isPlayer) || (awayClub && awayClub.isPlayer));
+  if (isPlayerInvolvedQuick && typeof simulateMatch === 'function') {
+    if (typeof ensureClubStartersForMatch === 'function') {
+      ensureClubStartersForMatch(homeClub);
+      ensureClubStartersForMatch(awayClub);
+    }
+    const homeHas11 = homeClub && Array.isArray(homeClub.players) && homeClub.players.filter(p => p && p.isStarter && !p.isRetired).length >= 11;
+    const awayHas11 = awayClub && Array.isArray(awayClub.players) && awayClub.players.filter(p => p && p.isStarter && !p.isRetired).length >= 11;
+    if (homeHas11 && awayHas11) {
+      const fullRes = simulateMatch(homeClub, awayClub);
+      return {
+        homeScore: fullRes.homeScore,
+        awayScore: fullRes.awayScore,
+        homeRedCard: Boolean(fullRes.homeRedCard),
+        awayRedCard: Boolean(fullRes.awayRedCard),
+        homeRedMinute: fullRes.homeRedMinute || null,
+        awayRedMinute: fullRes.awayRedMinute || null,
+        _simResult: fullRes._simResult || null,
+        homePossession: fullRes.homePossession,
+        awayPossession: fullRes.awayPossession,
+        homeShots: fullRes.homeShots,
+        awayShots: fullRes.awayShots,
+        homeOnTarget: fullRes.homeOnTarget,
+        awayOnTarget: fullRes.awayOnTarget,
+        homeXg: fullRes.homeXg,
+        awayXg: fullRes.awayXg,
+        homeTactic: fullRes.homeTactic,
+        awayTactic: fullRes.awayTactic
+      };
+    }
+  }
+
   const homeBonus = isKnockout ? 1.0 : 2.5;
   const hp = getClubMatchPowerForSim(homeClub) + homeBonus;
   const ap = getClubMatchPowerForSim(awayClub);
@@ -895,7 +927,6 @@ function simQuickMatch(homeClub, awayClub, compCategory = 'league', isKnockout =
   homeExp = Math.max(0.18, Math.min(4.5, homeExp));
   awayExp = Math.max(0.15, Math.min(4.0, awayExp));
 
-  const isPlayerInvolvedQuick = Boolean((homeClub && homeClub.isPlayer) || (awayClub && awayClub.isPlayer));
   const isFastFwd = typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason;
   if (isPlayerInvolvedQuick && !isFastFwd && typeof SimPitchEngine !== 'undefined' && SimPitchEngine && typeof SimPitchEngine.simulateMatch === 'function') {
     const hTacQuick = typeof normalizeTacticKey === 'function' ? normalizeTacticKey(homeClub && homeClub.tactic) : ((homeClub && homeClub.tactic) || 'possession');
@@ -2476,6 +2507,21 @@ function processForeignLeaguesPromotionAndRelegation() {
     const d2Sorted = _sortForeignClubs(entry.d2.clubs);
 
     entry.lastSeasonD1Order = d1Sorted.map(c => c.id);
+
+    // 数十年単位で欧州の勢力図が変化するよう、成績・世代交代に応じて他国クラブの basePower を緩やかに動的変動
+    d1Sorted.forEach((fc, idx) => {
+      if (!fc || typeof fc.basePower !== 'number') return;
+      const perfDelta = idx < 4 ? 1 : (idx >= d1Sorted.length - 4 ? -1 : 0);
+      const cycleDelta = Math.floor(Math.random() * 3) - 1; // -1..+1
+      const totalDelta = perfDelta + cycleDelta;
+      fc.basePower = Math.max(60, Math.min(84, fc.basePower + totalDelta));
+    });
+    d2Sorted.forEach((fc, idx) => {
+      if (!fc || typeof fc.basePower !== 'number') return;
+      const perfDelta = idx < 3 ? 1 : (idx >= d2Sorted.length - 3 ? -1 : 0);
+      const cycleDelta = Math.floor(Math.random() * 3) - 1;
+      fc.basePower = Math.max(54, Math.min(72, fc.basePower + perfDelta + cycleDelta));
+    });
 
     let relegated = [];
     let promoted = [];

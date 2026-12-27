@@ -2863,7 +2863,7 @@ const MERCHANDISE_CATALOG = [
     maxPrice: 260,
     step: 5,
     baseBuyRate: 0.44,
-    elasticity: 0.85,
+    elasticity: 1.18,
     audienceScope: 'vip',
     supporterBonus: 6
   }

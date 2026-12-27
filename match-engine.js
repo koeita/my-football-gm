@@ -3504,11 +3504,11 @@ function getTeamStarterStats(club) {
     totalDef *= 1.10; // 堅守ブロック
     totalAtk *= 0.95;
   } else if (formationKey === '4-1-2-3') {
-    totalAtk *= 1.04; // 攻撃的ポゼッション
-    totalDef *= 1.02;
+    totalAtk *= 1.03; // 攻撃的ポゼッション（前掛かりトレードオフ）
+    totalDef *= 0.98;
   } else if (formationKey === '4-3-1-2') {
-    totalAtk *= 1.04; // 中央突破・中盤密集
-    totalDef *= 1.02;
+    totalAtk *= 1.03; // 中央突破・中盤密集（サイド手薄トレードオフ）
+    totalDef *= 0.98;
   }
 
   const count = starters.length || 1;
@@ -3677,8 +3677,8 @@ function simulateMatch(homeClub, awayClub) {
       attMult *= 1.04;
       oppAttMult *= (0.94 - midQuality * 0.05);
       if (myStats.avgEffOvr >= oppStats.avgEffOvr + 2) {
-        attMult *= 1.08;
-        oppAttMult *= 0.90;
+        attMult *= 1.03;
+        oppAttMult *= 0.96;
       }
       if (oppTac === 'parkthebus') {
         attMult *= 1.18;
