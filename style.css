@@ -50068,15 +50068,29 @@ body:not(.main-menu-active)[data-active-tab="market"]::before {
     url('assets/images/ui/bg_market.webp?v=20261228_0400');
 }
 
-/* 全タブの外側シェルを透過し、背面画像を生かす */
+/* 全タブの外側シェル（ID指定含む）を透過し、背面画像を生かす */
 body:not(.main-menu-active),
 body:not(.main-menu-active) .app-container,
-body:not(.main-menu-active) .tab-view {
+body:not(.main-menu-active) .tab-view,
+body:not(.main-menu-active) #view-office,
+body:not(.main-menu-active) #view-team,
+body:not(.main-menu-active) #view-roster,
+body:not(.main-menu-active) #view-facilities,
+body:not(.main-menu-active) #view-market,
+body:not(.main-menu-active) #view-team:not(.hidden),
+body:not(.main-menu-active) #view-roster:not(.hidden),
+body:not(.main-menu-active) #view-facilities:not(.hidden),
+body:not(.main-menu-active) #view-market:not(.hidden),
+body:not(.main-menu-active) #view-team .table-wrapper,
+body:not(.main-menu-active) #view-roster .tb-pitch-wrap,
+body:not(.main-menu-active) #view-roster #pitch-container {
   background: transparent !important;
+  background-color: transparent !important;
 }
 
-/* 主要パネルは視認性を維持した半透明ダークに統一 */
+/* 主要パネルは背景の気配が透けつつ文字がクッキリ読める半透明ダークに統一 */
 body:not(.main-menu-active) .panel,
+body:not(.main-menu-active) .roster-subnav-bar,
 body:not(.main-menu-active) #view-office .secretary-briefing-bar,
 body:not(.main-menu-active) #view-office .office-matchday-section,
 body:not(.main-menu-active) #view-office .weekly-schedule-bar,
@@ -50086,6 +50100,16 @@ body:not(.main-menu-active) #view-office .matchday-card-preview,
 body:not(.main-menu-active) .facilities-panel,
 body:not(.main-menu-active) .prestige-section-panel,
 body:not(.main-menu-active) .standings-panel,
-body:not(.main-menu-active) .market-panel {
-  background: rgba(18, 22, 26, 0.74) !important;
+body:not(.main-menu-active) .market-panel,
+body:not(.main-menu-active) #view-roster .tb-pitch-wrap {
+  background: rgba(16, 20, 24, 0.66) !important;
+  background-color: rgba(16, 20, 24, 0.66) !important;
+}
+
+/* タブ下部のテーブルや一覧行は親パネルの透過を二重に濃くしないよう調整 */
+body:not(.main-menu-active) .standings-table,
+body:not(.main-menu-active) .standings-table tbody,
+body:not(.main-menu-active) .standings-table tr:not(.row-player-club),
+body:not(.main-menu-active) .data-table tbody tr:not(.row-player-club) {
+  background-color: transparent !important;
 }
