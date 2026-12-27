@@ -50198,3 +50198,75 @@ body:not(.main-menu-active) .tab-nav {
   background: rgba(16, 20, 24, 0.80) !important;
   background-color: rgba(16, 20, 24, 0.80) !important;
 }
+
+/* ホームの秘書カード：外側セクションの四角い背景を消して内側ボタンのみ角丸半透明化 */
+body:not(.main-menu-active) #view-office .secretary-briefing-bar {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+body:not(.main-menu-active) #view-office #btn-open-secretary-modal.secretary-briefing-strip {
+  background: rgba(14, 18, 22, 0.78) !important;
+  background-color: rgba(14, 18, 22, 0.78) !important;
+  border-radius: 14px !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+/* 作戦ボード：親パネルのひと続き背景と四隅の飛び出しを解消し、各ブロックを独立した角丸半透明カードに分離 */
+body:not(.main-menu-active) #view-roster #tactical-board-panel.tactical-board-panel {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+body:not(.main-menu-active) #view-roster #tactical-manager-banner.tactical-manager-banner {
+  background: rgba(14, 18, 22, 0.78) !important;
+  background-color: rgba(14, 18, 22, 0.78) !important;
+  border-radius: 12px !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  margin-bottom: 10px !important;
+}
+body:not(.main-menu-active) #view-roster .tb-pitch-wrap {
+  background: rgba(14, 18, 22, 0.76) !important;
+  background-color: rgba(14, 18, 22, 0.76) !important;
+  border-radius: 14px !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  overflow: hidden !important;
+}
+body:not(.main-menu-active) #view-roster .club-detail-pitch-footer.tb-pitch-footer {
+  background: rgba(14, 18, 22, 0.60) !important;
+  background-color: rgba(14, 18, 22, 0.60) !important;
+  border-radius: 0 0 13px 13px !important;
+}
+body:not(.main-menu-active) #view-roster .pitch-sub-box {
+  margin-top: 10px !important;
+  border-radius: 14px !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+/* 大会タブのカレンダー（#team-subview-schedule）：モーダル内カレンダーは保護しつつ半透明化 */
+body:not(.main-menu-active) #view-team #team-subview-schedule .schedule-view-controls {
+  background: rgba(14, 18, 22, 0.76) !important;
+  background-color: rgba(14, 18, 22, 0.76) !important;
+}
+body:not(.main-menu-active) #view-team #team-subview-schedule #season-calendar-view {
+  background: rgba(14, 18, 22, 0.72) !important;
+  background-color: rgba(14, 18, 22, 0.72) !important;
+}
+body:not(.main-menu-active) #view-team #team-subview-schedule .calendar-weekdays-row {
+  background: rgba(14, 18, 22, 0.76) !important;
+  background-color: rgba(14, 18, 22, 0.76) !important;
+}
+body:not(.main-menu-active) #view-team #team-subview-schedule .cal-day-cell:not(.is-current-day):not(.match-next) {
+  background: rgba(20, 25, 31, 0.42) !important;
+  background-color: rgba(20, 25, 31, 0.42) !important;
+}
+body:not(.main-menu-active) #view-team #team-subview-schedule .cal-day-cell.is-alt-month:not(.has-match):not(.is-current-day) {
+  background: rgba(14, 18, 22, 0.28) !important;
+  background-color: rgba(14, 18, 22, 0.28) !important;
+}
+body:not(.main-menu-active) #view-team #team-subview-schedule .cal-day-cell.has-match:not(.is-current-day):not(.match-next) {
+  background: rgba(24, 30, 38, 0.56) !important;
+  background-color: rgba(24, 30, 38, 0.56) !important;
+}
