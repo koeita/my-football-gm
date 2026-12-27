@@ -48507,6 +48507,8 @@ body:not(.main-menu-active) .tab-view {
 
 .status-header .status-metrics-row-primary {
   grid-area: date !important;
+  align-self: center !important;
+  justify-self: center !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -48527,8 +48529,17 @@ body:not(.main-menu-active) .tab-view {
   flex-direction: row !important;
   align-items: center !important;
   justify-content: center !important;
+  align-self: center !important;
+  gap: 5px !important;
   margin: 0 !important;
   padding: 0 !important;
+  line-height: 1 !important;
+}
+
+.status-header .metric-box.metric-date::before {
+  width: 12px !important;
+  height: 12px !important;
+  align-self: center !important;
 }
 
 .status-header .metric-date .metric-value {
@@ -48536,6 +48547,7 @@ body:not(.main-menu-active) .tab-view {
   font-size: 13px !important;
   font-weight: 700 !important;
   letter-spacing: 0.02em;
+  line-height: 1 !important;
   color: var(--text-main) !important;
   white-space: nowrap !important;
   font-variant-numeric: tabular-nums;
