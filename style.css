@@ -50246,6 +50246,14 @@ body:not(.main-menu-active) #view-roster .pitch-sub-box {
   border-radius: 14px !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
+body:not(.main-menu-active) #view-roster #tactical-board-panel #tactical-side-column,
+body:not(.main-menu-active) #view-roster .tactical-side-column {
+  gap: var(--card-stack-gap, 6px) !important;
+}
+body:not(.main-menu-active) #view-roster #tactical-board-panel #tactical-side-column > .pitch-reserves-box,
+body:not(.main-menu-active) #view-roster .tactical-side-column > .pitch-reserves-box {
+  margin-top: 0 !important;
+}
 
 /* 全タブのカード間ギャップをホームタブ基準（モバイル 6px / PC 8px）に統一 */
 :root {
