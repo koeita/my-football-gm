@@ -53619,8 +53619,8 @@ function buildDramaConsultationEvent(club, preferredScenario = null) {
 
   if (chosen === 'D1_SLUMP_MEETING' && mgr) {
     const slumpIntro = lossStreak >= 2
-      ? pickRoleDialogueText('manager', 'drama_slump_intro_streak', { lossStreak }, `GM、公式戦${lossStreak}連敗と厳しい結果が続き、選手たちの間にも少し焦りが見え始めています。フロントとして今、現場へどのようなメッセージを送りますか？`)
-      : pickRoleDialogueText('manager', 'drama_slump_intro_normal', {}, `GM、これからの勝負どころを前に改めて現場の意思統一を図っておきたいと考えています。チームへのアプローチ方針をご指示ください。`);
+      ? pickPressDialogueText('drama_slump_streak', { lossStreak }, pickRoleDialogueText('manager', 'drama_slump_intro_streak', { lossStreak }, `GM、公式戦${lossStreak}連敗と厳しい結果が続き、選手たちの間にも少し焦りが見え始めています。フロントとして今、現場へどのようなメッセージを送りますか？`))
+      : pickPressDialogueText('drama_slump_normal', {}, pickRoleDialogueText('manager', 'drama_slump_intro_normal', {}, `GM、これからの勝負どころを前に改めて現場の意思統一を図っておきたいと考えています。チームへのアプローチ方針をご指示ください。`));
     return {
       id: `consult_drama_d1_${Date.now()}`,
       kind: 'drama',
@@ -53655,7 +53655,7 @@ function buildDramaConsultationEvent(club, preferredScenario = null) {
       senderName: `${captain.fullName || captain.name}`,
       topic: 'ロッカールーム報告',
       title: `${captain.name}：ロッカールーム結束の確認`,
-      speech: pickRoleDialogueText('player', 'drama_captain_unity', {}, `GM、少しお時間よろしいでしょうか。選手たちは次の試合へ向けてよくまとまっていますが、ここでクラブ首脳陣からの言葉をいただければさらに一体感が増すと思います。`, { tone: getPlayerDialogueTone(captain) }),
+      speech: pickPressDialogueText('drama_captain_unity', {}, pickRoleDialogueText('player', 'drama_captain_unity', {}, `GM、少しお時間よろしいでしょうか。選手たちは次の試合へ向けてよくまとまっていますが、ここでクラブ首脳陣からの言葉をいただければさらに一体感が増すと思います。`, { tone: getPlayerDialogueTone(captain) })),
       dutyTitle: `${captain.name} との面談`,
       dutyDesc: 'チーム全体の士気・方針に対するメッセージ確認',
       detailRows: [
@@ -53681,7 +53681,7 @@ function buildDramaConsultationEvent(club, preferredScenario = null) {
       senderName: `${starTarget.fullName || starTarget.name}`,
       topic: '1on1 本音面談',
       title: `${starTarget.name}：今後のクラブ野心と去就面談`,
-      speech: pickRoleDialogueText('player', 'drama_star_ambition', {}, `GM、最近他クラブからの関心を報じる記事が出て周囲が少し騒がしいですよね。僕自身はこのクラブでタイトルを獲りたいと思っていますが、今後のクラブの野心を聞かせてください。`, { tone: getPlayerDialogueTone(starTarget) }),
+      speech: pickPressDialogueText('drama_star_ambition', {}, pickRoleDialogueText('player', 'drama_star_ambition', {}, `GM、最近他クラブからの関心を報じる記事が出て周囲が少し騒がしいですよね。僕自身はこのクラブでタイトルを獲りたいと思っていますが、今後のクラブの野心を聞かせてください。`, { tone: getPlayerDialogueTone(starTarget) })),
       dutyTitle: `${starTarget.name} との1on1面談`,
       dutyDesc: '主力選手へのクラブビジョン伝達',
       detailRows: [
@@ -53707,7 +53707,7 @@ function buildDramaConsultationEvent(club, preferredScenario = null) {
       senderName: `${youngHopeful.fullName || youngHopeful.name}`,
       topic: '若手1on1アピール',
       title: `${youngHopeful.name}：出場チャンス直訴面談`,
-      speech: pickRoleDialogueText('player', 'drama_young_appeal', {}, `GM、最近の練習でかなり手応えを掴んでいます！先輩方も素晴らしい選手ばかりですが、近い公式戦でピッチに立って自分の成長を証明させていただけないでしょうか？`, { tone: getPlayerDialogueTone(youngHopeful) }),
+      speech: pickPressDialogueText('drama_young_appeal', {}, pickRoleDialogueText('player', 'drama_young_appeal', {}, `GM、最近の練習でかなり手応えを掴んでいます！先輩方も素晴らしい選手ばかりですが、近い公式戦でピッチに立って自分の成長を証明させていただけないでしょうか？`, { tone: getPlayerDialogueTone(youngHopeful) })),
       dutyTitle: `${youngHopeful.name} との面談`,
       dutyDesc: '若手選手からの出場チャンス直訴に対応',
       detailRows: [
@@ -54227,6 +54227,14 @@ function attachPressConfPresentationMeta(scenario, triggerType, payload, playerC
   return { ...scenario, triggerType, subType, speaker, mood };
 }
 
+function pickPressDialogueText(eventKey, ctx = {}, fallback = '') {
+  if (typeof DialogueStore !== 'undefined' && DialogueStore && typeof DialogueStore.pickText === 'function' && DialogueStore.hasPack('press')) {
+    const picked = DialogueStore.pickText('press', eventKey, ctx, { fallback });
+    if (picked) return picked;
+  }
+  return fallback;
+}
+
 function buildPressConferenceScenario(triggerType, payload = {}) {
   const playerClub = getPlayerClub();
   if (!playerClub) return null;
@@ -54239,13 +54247,21 @@ function buildPressConferenceScenario(triggerType, payload = {}) {
   const scenario = (() => {
   if (triggerType === 'preseason_launch') {
     const mgrName = (payload.mgr && payload.mgr.name) || (playerClub.manager && playerClub.manager.name) || '新監督';
+    const isDefendingChamp = Boolean(gameState.lastSettlement && Number(gameState.lastSettlement.rank) === 1);
+    const isPromotedSeason = Boolean(gameState.lastPromotionRelegation && gameState.lastPromotionRelegation.isPlayerPromoted);
+    const preKey = isDefendingChamp ? 'press_preseason_defending' : (isPromotedSeason ? 'press_preseason_promoted' : 'press_preseason_default');
+    const preQuestion = pickPressDialogueText(
+      preKey,
+      { mgrName, clubName, targetLabel },
+      `${mgrName}監督のもとで新体制がスタートしました。今季目標「${targetLabel}」に向けて、クラブとしてどの姿勢を前面に出しますか？`
+    );
     return {
       key: `preseason_${seasonNum}`,
       bypassCooldown: true,
       category: '新体制発足会見',
       dateLabel,
       title: `${clubName} 新シーズン方針会見`,
-      question: `${mgrName}監督のもとで新体制がスタートしました。今季目標「${targetLabel}」に向けて、クラブとしてどの姿勢を前面に出しますか？`,
+      question: preQuestion,
       choices: [
         {
           stance: '野心的宣言',
@@ -54284,9 +54300,10 @@ function buildPressConferenceScenario(triggerType, payload = {}) {
     const isReplacement = Boolean(payload.oldMgr);
     const oldMgrName = payload.oldMgr && payload.oldMgr.name ? payload.oldMgr.name : '前任監督';
     const dayStamp = curDay && typeof curDay.dayIndex === 'number' ? curDay.dayIndex : (gameState.currentWeek || 0);
-    const questionText = isReplacement
+    const fallbackMgrQ = isReplacement
       ? `${oldMgrName}前監督に代わる新指揮官として${mgrName}監督を迎えました。得意の「${formation} / ${tacticLbl}」を軸に、目標「${targetLabel}」へどうチームを導くお考えですか？`
       : `${clubName}の新指揮官に${mgrName}監督が就任しました。得意の「${formation} / ${tacticLbl}」を掲げる新体制で、目標「${targetLabel}」へどのようなサッカーを見せますか？`;
+    const questionText = pickPressDialogueText('press_manager_appointed', { mgrName, clubName, formation, tacticLbl, targetLabel }, fallbackMgrQ);
 
     return {
       key: `manager_appointed_${seasonNum}_${newMgr.id || mgrName}_${dayStamp}`,
@@ -54472,7 +54489,7 @@ function buildPressConferenceScenario(triggerType, payload = {}) {
         category: '優勝記者会見',
         dateLabel,
         title: `${payload.compLabel || 'カップ戦'} 優勝後会見`,
-        question: `見事なタイトル獲得となりました。この栄冠を今後のチーム運営へどうつなげますか？`,
+        question: pickPressDialogueText('press_cup_win', { compLabel: payload.compLabel || 'カップ戦', clubName }, `見事なタイトル獲得となりました。この栄冠を今後のチーム運営へどうつなげますか？`),
         choices: [
           {
             stance: '次冠への意欲',
@@ -54510,7 +54527,11 @@ function buildPressConferenceScenario(triggerType, payload = {}) {
         category: `${rivalLabel} 勝利会見`,
         dateLabel,
         title: `${oppName} との${rivalLabel}制覇後会見`,
-        question: `宿敵${oppName}を撃破しました。ファンが熱狂するこの勝利についてコメントをお願いします。`,
+        question: pickPressDialogueText(
+          (payload.rivalKey && String(payload.rivalKey).startsWith('dynamic_derby_')) ? 'press_derby_win_dynamic' : 'press_derby_win',
+          { rivalLabel: payload.rivalLabel || 'ダービー', oppName, clubName },
+          `宿敵${oppName}を撃破しました。ファンが熱狂するこの勝利についてコメントをお願いします。`
+        ),
         choices: [
           {
             stance: 'サポーターと歓喜共有',
@@ -54548,7 +54569,7 @@ function buildPressConferenceScenario(triggerType, payload = {}) {
         category: `${rivalLabel} 敗戦後会見`,
         dateLabel,
         title: `${oppName} との${rivalLabel}敗戦会見`,
-        question: `宿敵${oppName}に苦杯を喫しました。サポーターの落胆も大きい中、次へ向けた方針を聞かせてください。`,
+        question: pickPressDialogueText('press_derby_loss', { rivalLabel: payload.rivalLabel || 'ダービー', oppName, clubName }, `宿敵${oppName}に苦杯を喫しました。サポーターの落胆も大きい中、次へ向けた方針を聞かせてください。`),
         choices: [
           {
             stance: 'リベンジを宣言',
@@ -54585,7 +54606,7 @@ function buildPressConferenceScenario(triggerType, payload = {}) {
         category: '試合後会見',
         dateLabel,
         title: '厳しい結果が続いた後の会見',
-        question: `直近の試合で苦戦が続いています。巻き返しに向けたクラブ側の見解を求められています。`,
+        question: pickPressDialogueText('press_loss_streak', { clubName }, `直近の試合で苦戦が続いています。巻き返しに向けたクラブ側の見解を求められています。`),
         choices: [
           {
             stance: '現場全面擁護',
@@ -54658,13 +54679,20 @@ function buildPressConferenceScenario(triggerType, payload = {}) {
     const achieved = Boolean(payload.achieved);
     const rank = payload.rank || 1;
     const divLabel = payload.divLabel || (typeof getDivisionCode === 'function' ? getDivisionCode(typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1') : 'ENG-D1');
+    const seasonSlash = formatSeasonSlash(seasonNum);
+    const seKey = Number(rank) === 1 ? 'press_season_end_champion' : (achieved ? 'press_season_end_achieved' : 'press_season_end_missed');
+    const seQuestion = pickPressDialogueText(
+      seKey,
+      { divLabel, rank, targetLabel, seasonSlash, clubName },
+      `${divLabel} 第${rank}位で今シーズンを終えました（目標: ${targetLabel}）。今期の総括と来季への方針をお聞かせください。`
+    );
     return {
       key: `season_end_${seasonNum}`,
       bypassCooldown: true,
       category: 'シーズン総括会見',
       dateLabel,
-      title: `${formatSeasonSlash(seasonNum)} シーズン総括会見`,
-      question: `${divLabel} 第${rank}位で今シーズンを終えました（目標: ${targetLabel}）。今期の総括と来季への方針をお聞かせください。`,
+      title: `${seasonSlash} シーズン総括会見`,
+      question: seQuestion,
       choices: achieved
         ? [
             {
