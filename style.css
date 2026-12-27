@@ -47674,3 +47674,241 @@ body:not(.main-menu-active) .tab-view {
     font-size: 12.5px;
   }
 }
+
+/* ==========================================================================
+ * Phase 3: 大会スタッツ2段式・クラブ詳細分析・スカッドプリセット切替
+ * ========================================================================== */
+.stats-toolbar-top {
+  gap: 8px;
+}
+.stats-scope-toggle {
+  flex-shrink: 0;
+}
+
+.stats-domain-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 6px 12px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.stats-domain-tabs::-webkit-scrollbar {
+  display: none;
+}
+.stats-domain-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.stats-toolbar-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.stats-cat-select {
+  min-width: 140px;
+  max-width: 210px;
+}
+.stats-toolbar-sub-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.stats-team-row {
+  cursor: pointer;
+}
+.stats-team-row:hover {
+  background: rgba(46, 204, 113, 0.06);
+}
+.stats-sec-col {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* クラブ詳細：ホーム/アウェイ・チーム分析・時間帯得失点・得点パターン・リーダーズ */
+.cd-venue-table-wrap {
+  overflow-x: auto;
+  margin-bottom: 10px;
+}
+.cd-venue-table {
+  width: 100%;
+  font-size: 12px;
+}
+.cd-venue-table th {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  padding: 5px 6px;
+}
+.cd-venue-table td {
+  padding: 7px 6px;
+  white-space: nowrap;
+}
+.cd-rank-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-left: 2px;
+}
+
+.cd-period-chart {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px 4px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  margin-bottom: 6px;
+}
+.cd-period-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.cd-period-num {
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.cd-period-track {
+  width: 100%;
+  max-width: 28px;
+  height: 36px;
+  background: #202429;
+  border-radius: 3px;
+  display: flex;
+  overflow: hidden;
+}
+.cd-period-track.is-for {
+  align-items: flex-end;
+}
+.cd-period-track.is-against {
+  align-items: flex-start;
+}
+.cd-period-bar {
+  width: 100%;
+  border-radius: 2px;
+}
+.cd-period-bar.is-for {
+  background: var(--accent-green);
+}
+.cd-period-bar.is-against {
+  background: var(--danger-red);
+}
+.cd-period-axis {
+  font-size: 9.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.cd-pattern-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 0 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.cd-pattern-bar {
+  display: flex;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #24282c;
+  gap: 1px;
+}
+.cd-pattern-seg {
+  display: block;
+  height: 100%;
+}
+.cd-pattern-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.cd-pattern-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.cd-pattern-legend-item strong {
+  color: var(--text-main);
+}
+.cd-pattern-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.cd-leaders-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  margin-bottom: 4px;
+}
+.cd-leader-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cd-leader-tabs::-webkit-scrollbar {
+  display: none;
+}
+.cd-leader-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* スカッド一覧・クラブ詳細選手一覧 プリセット切替バー */
+.squad-preset-bar {
+  display: flex;
+  gap: 6px;
+  padding: 6px 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.squad-preset-bar::-webkit-scrollbar {
+  display: none;
+}
+.squad-preset-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.cd-squad-controls-flex {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cd-squad-preset-bar {
+  padding: 0;
+  border-bottom: none;
+}
+
+@media (max-width: 480px) {
+  .stats-toolbar-sub {
+    padding: 6px 10px;
+  }
+  .stats-cat-select {
+    min-width: 120px;
+    font-size: 12px;
+  }
+  .stats-domain-tabs {
+    padding: 6px 10px 4px;
+  }
+  .squad-preset-bar {
+    padding: 6px 8px;
+  }
+}

@@ -486,7 +486,7 @@
       <div class="roster-subnav-bar team-subnav-bar" id="team-subnav-bar" role="tablist" aria-label="大会メニュー">
         <button type="button" class="roster-subtab-btn active" data-team-subtab="standings" id="team-subtab-btn-standings" role="tab" aria-selected="true">順位表</button>
         <button type="button" class="roster-subtab-btn" data-team-subtab="schedule" id="team-subtab-btn-schedule" role="tab" aria-selected="false">日程・結果</button>
-        <button type="button" class="roster-subtab-btn" data-team-subtab="stats" id="team-subtab-btn-stats" role="tab" aria-selected="false">個人スタッツ</button>
+        <button type="button" class="roster-subtab-btn" data-team-subtab="stats" id="team-subtab-btn-stats" role="tab" aria-selected="false">スタッツ</button>
         <button type="button" class="roster-subtab-btn" data-team-subtab="records" id="team-subtab-btn-records" role="tab" aria-selected="false">記録・表彰</button>
       </div>
 
@@ -593,12 +593,12 @@
         </div>
       </div>
 
-      <!-- サブタブ3：個人スタッツ（大会別ランキング・個人記録） -->
+      <!-- サブタブ3：スタッツ（個人 / チーム 2段式ランキング） -->
       <div class="team-subview hidden" id="team-subview-stats" role="tabpanel">
         <div class="panel stats-ranking-panel">
-          <div class="panel-header ui-header-toolbar">
+          <div class="panel-header ui-header-toolbar stats-toolbar-top">
             <div class="ui-header-select-group">
-              <select id="stats-comp-select" class="ui-header-select mono" aria-label="個人スタッツ大会選択">
+              <select id="stats-comp-select" class="ui-header-select mono" aria-label="スタッツ大会選択">
                 <optgroup label="リーグ">
                   <option value="league:d1">ファースト (ENG-D1)</option>
                   <option value="league:d2">セカンド (ENG-D2)</option>
@@ -616,16 +616,34 @@
                   <option value="europe:conferenceCup">ユーロ・カンファレンス・シールド (ECS)</option>
                 </optgroup>
               </select>
-              <select id="stats-category-select" class="ui-header-select" aria-label="スタッツ指標選択">
-                <option value="goals">得点</option>
-                <option value="assists">アシスト</option>
-                <option value="ratings">平均評価点</option>
-                <option value="cleansheets">クリーンシート</option>
-                <option value="moms">MOM</option>
-              </select>
             </div>
-            <span class="panel-subtitle mono" id="stats-panel-subtitle">TOP 10</span>
+            <div class="pstat-mode-toggle stats-scope-toggle" id="stats-scope-toggle" role="group" aria-label="個人・チーム切替">
+              <button type="button" class="pstat-mode-btn active" data-stats-scope="player">個人</button>
+              <button type="button" class="pstat-mode-btn" data-stats-scope="team">チーム</button>
+            </div>
           </div>
+
+          <!-- 領域タブ（2段式フィルタ第1段） -->
+          <div class="ui-inline-subtabs stats-domain-tabs" id="stats-domain-tabs" role="tablist" aria-label="スタッツ領域"></div>
+
+          <!-- 指標セレクト ＋ 合計/90切替（2段式フィルタ第2段） -->
+          <div class="stats-toolbar-sub">
+            <select id="stats-category-select" class="ui-header-select stats-cat-select" aria-label="スタッツ指標選択">
+              <option value="goals">得点</option>
+              <option value="assists">アシスト</option>
+              <option value="ratings">平均評価点</option>
+              <option value="cleansheets">クリーンシート</option>
+              <option value="moms">MOM</option>
+            </select>
+            <div class="stats-toolbar-sub-right">
+              <div class="pstat-mode-toggle" id="stats-per90-toggle" role="group" aria-label="表示単位切替">
+                <button type="button" class="pstat-mode-btn active" data-stats-per90="0">合計</button>
+                <button type="button" class="pstat-mode-btn" data-stats-per90="1">/90</button>
+              </div>
+              <span class="panel-subtitle mono" id="stats-panel-subtitle">TOP 20</span>
+            </div>
+          </div>
+
           <div class="stats-podium-strip hidden" id="stats-podium-strip" aria-label="上位3選手表彰台"></div>
           <div class="table-wrapper">
             <table class="data-table top-scorers-table stats-ranking-table">
@@ -635,6 +653,7 @@
                   <th class="col-pos">適性</th>
                   <th class="col-name">選手名</th>
                   <th class="col-team">所属クラブ</th>
+                  <th class="col-num">副指標</th>
                   <th class="col-num">ゴール</th>
                 </tr>
               </thead>
@@ -752,6 +771,13 @@
             </div>
           </div>
           <div id="roster-nat-warning-banner" class="nationality-rule-warning hidden"></div>
+          <div class="ui-inline-subtabs squad-preset-bar" id="roster-preset-bar" role="tablist" aria-label="スカッド表示プリセット">
+            <button type="button" class="euro-phase-btn squad-preset-btn active" data-roster-preset="basic" role="tab" aria-selected="true">基本</button>
+            <button type="button" class="euro-phase-btn squad-preset-btn" data-roster-preset="attack" role="tab" aria-selected="false">攻撃</button>
+            <button type="button" class="euro-phase-btn squad-preset-btn" data-roster-preset="pass" role="tab" aria-selected="false">パス</button>
+            <button type="button" class="euro-phase-btn squad-preset-btn" data-roster-preset="defense" role="tab" aria-selected="false">守備・GK</button>
+            <button type="button" class="euro-phase-btn squad-preset-btn" data-roster-preset="discipline" role="tab" aria-selected="false">出場・反則</button>
+          </div>
           <div class="table-wrapper">
             <table class="data-table roster-table">
               <thead>

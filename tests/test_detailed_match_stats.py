@@ -568,6 +568,160 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
         self.assertNotIn('大会別内訳', out['cfD1Html'])  # 特定大会フィルタ時は内訳表非表示
         self.assertIn('1.05', out['cfPer90Html'])  # 10G / 860分 * 90 = 1.05
 
+    def test_phase3_tournament_stats_club_analytics_and_squad_presets(self):
+        """Phase 3: 大会スタッツ(個人6領域/チーム4領域)・クラブ詳細分析・スカッド5プリセットとソートを検証"""
+        with open(os.path.join(ROOT_DIR, 'index.html'), 'r', encoding='utf-8') as f:
+            html = f.read()
+        self.assertIn('id="team-subtab-btn-stats" role="tab" aria-selected="false">スタッツ</button>', html)
+        self.assertIn('id="stats-scope-toggle"', html)
+        self.assertIn('id="stats-domain-tabs"', html)
+        self.assertIn('id="stats-per90-toggle"', html)
+        self.assertIn('id="roster-preset-bar"', html)
+
+        script = r"""
+        const fs = require('fs');
+        const vm = require('vm');
+        const mainSrc = fs.readFileSync('./main.js', 'utf8');
+
+        // 1. 大会スタッツ定義の抽出
+        const s1 = mainSrc.indexOf('const _isGkPlayerPos =');
+        const e1 = mainSrc.indexOf('function resolveStatsCompetitionAndRenderNav(');
+        // 2. スカッドプリセット＆ソートの抽出
+        const s2 = mainSrc.indexOf('let _rosterSortState =');
+        const e2 = mainSrc.indexOf('function _syncSquadSortHeaderLabels(');
+        // 3. クラブ詳細分析ヘルパーの抽出
+        const s3 = mainSrc.indexOf('let _activeClubDetailLeaderTab =');
+        const e3 = mainSrc.indexOf('function renderClubDetailTabContent(');
+
+        const sliceSrc = mainSrc.slice(s1, e1) + '\n' + mainSrc.slice(s2, e2) + '\n' + mainSrc.slice(s3, e3);
+
+        const mkP = (id, pos, g, a, xg, kp, tk, sv, fl) => ({
+          id, name: `P_${id}`, pos, primaryPosition: pos,
+          appearances: 10, ratedAppearances: 10, goals: g, assists: a,
+          cleanSheets: pos === 'GK' ? 5 : 2, momCount: g > 5 ? 3 : 0,
+          totalRating: 72, yellowCards: fl > 8 ? 2 : 0, redCards: 0,
+          seasonExtStats: {
+            starts: 10, subApps: 0, minutes: 900,
+            shots: g * 3 + 4, shotsOnTarget: g * 2 + 1, xg,
+            matchWinningGoals: 1, pkGoals: 0, dribbles: 12,
+            keyPasses: kp, xa: Number((kp * 0.12).toFixed(2)),
+            passesAttempted: 400, passesCompleted: 340, crosses: 6, longBallsCompleted: 18,
+            tackles: tk, interceptions: 10, clearances: 14, blocks: 4, aerialsWon: 11,
+            fouls: fl, saves: sv, goalsConceded: pos === 'GK' ? 8 : 0, psxgFaced: 10.5, pkSaves: 0
+          }
+        });
+        const pFw = mkP('fw', 'CF', 9, 3, 7.8, 12, 6, 0, 7);
+        const pMf = mkP('mf', 'CM', 2, 7, 2.1, 28, 22, 0, 11);
+        const pGk = mkP('gk', 'GK', 0, 0, 0, 1, 0, 38, 1);
+
+        const clubA = {
+          id: 'c_a', name: 'ロンドン・FC', division: 'd1', isPlayer: true,
+          players: [pFw, pMf, pGk],
+          seasonTeamStats: {
+            d1: {
+              played: 10, won: 7, drawn: 2, lost: 1, gf: 20, ga: 8, cleanSheets: 5,
+              home: { played: 5, won: 4, drawn: 1, lost: 0, gf: 12, ga: 3, pts: 13 },
+              away: { played: 5, won: 3, drawn: 1, lost: 1, gf: 8, ga: 5, pts: 10 },
+              possessionSum: 580, xgFor: 18.4, xgAgainst: 9.2,
+              shotsFor: 148, shotsAgainst: 82, onTargetFor: 62, onTargetAgainst: 32,
+              bigChancesFor: 28, woodworkFor: 4, passesFor: 5100, passAccSum: 860,
+              throughPassesFor: 42, crossesFor: 130, cornersFor: 64, offsidesFor: 18,
+              savesFor: 24, tacklesFor: 160, interceptionsFor: 110, clearancesFor: 140, blocksFor: 28,
+              foulsFor: 96, yellowCards: 14, redCards: 0,
+              goalsByPeriod: [2, 3, 4, 3, 5, 3],
+              concededByPeriod: [1, 1, 2, 1, 2, 1],
+              goalTypes: { openPlay: 10, counter: 4, crossHeader: 3, longShot: 1, corner: 1, freeKick: 0, penalty: 1, rebound: 0 }
+            }
+          }
+        };
+        const clubB = {
+          id: 'c_b', name: 'マンチェ・C', division: 'd1', isPlayer: false,
+          players: [],
+          seasonTeamStats: {
+            d1: {
+              played: 10, won: 5, drawn: 2, lost: 3, gf: 14, ga: 12, cleanSheets: 2,
+              possessionSum: 510, xgFor: 13.0, xgAgainst: 13.4,
+              shotsFor: 110, onTargetFor: 44, passAccSum: 800
+            }
+          }
+        };
+
+        const ctx = vm.createContext({
+          console, Math, Number, String, Array, Object, Set, Map,
+          window: {},
+          POS_ROLE_GROUP: { GK: 'GK', CB: 'DF', CM: 'MF', CF: 'FW' },
+          getClubDivision: () => 'd1',
+          getLeagueClubsByDivision: () => [clubA, clubB],
+          getPlayerOverallRating: () => 80,
+          getPlayerAverageRating: (p) => p.appearances > 0 ? p.totalRating / p.appearances : null,
+          formatPlayerAverageRating: (p, d) => (p.totalRating / p.appearances).toFixed(d),
+          formatStatsAvgRatingHtml: (r) => `<strong>${r}</strong>`,
+          getRatingTierInfo: () => ({ textClass: 'rat-text-high' }),
+          getPlayerRatedAppearances: (p) => p.ratedAppearances || p.appearances || 0,
+          gameState: { clubs: [clubA, clubB] }
+        });
+        ctx.window = ctx;
+        vm.runInContext(sliceSrc, ctx);
+        const exported = vm.runInContext('({ PLAYER_STATS_DOMAINS, TEAM_STATS_DOMAINS, TEAM_STATS_CATEGORIES, SQUAD_STATS_PRESETS })', ctx);
+
+        const pDomains = exported.PLAYER_STATS_DOMAINS;
+        const tDomains = exported.TEAM_STATS_DOMAINS;
+        const analytics = ctx.buildClubDetailStatsAnalyticsHtml({ clubObj: clubA, isEuropean: false, players: clubA.players }, 'pass');
+        const gkLeader = ctx.buildClubDetailStatsAnalyticsHtml({ clubObj: clubA, isEuropean: false, players: clubA.players }, 'gk');
+
+        const atkCols = ctx._buildSquadPresetColumns('attack').map(c => c.col);
+        const passCols = ctx._buildSquadPresetColumns('pass').map(c => c.col);
+        const defCols = ctx._buildSquadPresetColumns('defense').map(c => c.col);
+        const discCols = ctx._buildSquadPresetColumns('discipline').map(c => c.col);
+        const sortedByKp = ctx._sortSquadPlayersList(clubA.players, { col: 'keyPasses', dir: 'desc' }).map(p => p.id);
+        const sortedBySv = ctx._sortSquadPlayersList(clubA.players, { col: 'saves', dir: 'desc' }).map(p => p.id);
+
+        console.log(JSON.stringify({
+          pDomainLabels: pDomains.map(d => d.label),
+          pAttackCats: pDomains.find(d => d.key === 'attack').cats,
+          pPassCats: pDomains.find(d => d.key === 'pass').cats,
+          tDomainLabels: tDomains.map(d => d.label),
+          teamGaAsc: Boolean(exported.TEAM_STATS_CATEGORIES.teamGa.asc),
+          analytics,
+          gkLeaderHtml: gkLeader.leadersHtml,
+          presetLabels: exported.SQUAD_STATS_PRESETS.map(p => p.label),
+          atkCols, passCols, defCols, discCols,
+          sortedByKp, sortedBySv
+        }));
+        """
+        out = self._run_node(script)
+
+        # 大会スタッツ領域・配置検証
+        self.assertEqual(out['pDomainLabels'], ['主要', '攻撃', 'パス', '守備', 'GK', '反則'])
+        self.assertEqual(out['tDomainLabels'], ['攻撃', 'パス', '守備', '反則'])
+        self.assertIn('dribbles', out['pAttackCats'])
+        self.assertNotIn('dribbles', out['pPassCats'])
+        self.assertTrue(out['teamGaAsc'])
+
+        # クラブ詳細分析検証
+        a = out['analytics']
+        self.assertIn('HOME', a['venueHtml'])
+        self.assertIn('AWAY', a['venueHtml'])
+        self.assertIn('13pt', a['venueHtml'])
+        self.assertIn('58.0%', a['analyticsHtml'])
+        self.assertIn('(1位)', a['analyticsHtml'])
+        self.assertIn('0-15', a['periodHtml'])
+        self.assertIn('76-90', a['periodHtml'])
+        self.assertIn('オープン', a['patternHtml'])
+        self.assertIn('カウンター', a['patternHtml'])
+        self.assertIn('KP 28', a['leadersHtml'])
+        self.assertIn('SV 38 / 5CS', out['gkLeaderHtml'])
+
+        # スカッド5プリセットとソート検証
+        self.assertEqual(out['presetLabels'], ['基本', '攻撃', 'パス', '守備・GK', '出場・反則'])
+        self.assertIn('dribbles', out['atkCols'])
+        self.assertNotIn('dribbles', out['passCols'])
+        self.assertIn('keyPasses', out['passCols'])
+        self.assertIn('saves', out['defCols'])
+        self.assertIn('fouls', out['discCols'])
+        self.assertEqual(out['sortedByKp'][0], 'mf')
+        self.assertEqual(out['sortedBySv'][0], 'gk')
+
 
 if __name__ == '__main__':
     unittest.main()
