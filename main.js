@@ -54059,9 +54059,23 @@ function openPressConferenceModal(scenario) {
   }
   if (footerEl) footerEl.classList.add('hidden');
   if (closeTopEl) closeTopEl.classList.add('hidden');
+  if (typeof SoundEngine !== 'undefined' && SoundEngine) {
+    if (typeof SoundEngine.setPressAmbience === 'function') {
+      SoundEngine.setPressAmbience(true, scenario.mood || 'normal');
+    }
+    if (typeof SoundEngine.playCameraShutter === 'function') {
+      SoundEngine.playCameraShutter(2);
+    }
+    if (typeof SoundEngine.playPressReaction === 'function') {
+      SoundEngine.playPressReaction(scenario.mood || 'normal');
+    }
+  }
 
   const finishPressModal = () => {
     modal.classList.add('hidden');
+    if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.setPressAmbience === 'function') {
+      SoundEngine.setPressAmbience(false);
+    }
     if (typeof flushNextGmModalOrUnlock === 'function') {
       flushNextGmModalOrUnlock();
     } else if (typeof setBodyModalLock === 'function') {

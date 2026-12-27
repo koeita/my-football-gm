@@ -155,7 +155,11 @@ const SoundEngine = (() => {
     shortNoiseBuffer: null,
     shortNoiseSampleRate: 0,
     lastSfxBackend: null,
-    lastLoopBackend: null
+    lastLoopBackend: null,
+    pressAmbienceActive: false,
+    pressAmbienceMood: 'normal',
+    pressAmbienceEntry: null,
+    lastShutterAt: 0
   };
 
   function clampNum(v, min, max) {
@@ -475,6 +479,13 @@ const SoundEngine = (() => {
       ensurePlaybackAudioSession();
     }
     applyTrackVolumes();
+    if (state.pressAmbienceActive) {
+      if (state.settings.soundEnabled && state.unlocked && !state.pausedByBackground) {
+        startOrUpdatePressAmbienceNode();
+      } else {
+        stopPressAmbienceNode(true);
+      }
+    }
     if (state.settings.soundEnabled && state.unlocked && !state.pausedByBackground) {
       ensureCurrentSceneLoopRunning();
     }
@@ -517,7 +528,7 @@ const SoundEngine = (() => {
       const ctx = state.audioCtx;
       const loopDef = state.activeLoopNode ? AUDIO_MANIFEST[state.activeLoopNode.key] : null;
       const bgmActive = Boolean(loopDef && loopDef.channel === 'bgm');
-      const seActive = Boolean(state.activeBufferNodes.size > 0 || (loopDef && loopDef.channel !== 'bgm'));
+      const seActive = Boolean(state.activeBufferNodes.size > 0 || state.pressAmbienceEntry || (loopDef && loopDef.channel !== 'bgm'));
       const anyActive = Boolean(bgmActive || seActive);
 
       smoothSetGainParam(state.masterGainNode.gain, state.masterGainTarget, ctx, anyActive);
@@ -527,6 +538,7 @@ const SoundEngine = (() => {
     }
 
     if (!state.settings.soundEnabled || state.effectiveSeFactor <= 0.0005) {
+      stopPressAmbienceNode(true);
       stopAllActiveBufferNodes();
     }
 
@@ -1436,6 +1448,7 @@ const SoundEngine = (() => {
       clearTimeout(state.duckTimerId);
       state.duckTimerId = null;
     }
+    stopPressAmbienceNode(true);
     stopAllActiveBufferNodes();
     if (state.audioCtx && state.audioCtx.state === 'running' && typeof state.audioCtx.suspend === 'function') {
       state.audioCtx.suspend().catch(() => {});
@@ -1454,9 +1467,13 @@ const SoundEngine = (() => {
       state.audioCtx.resume().then(() => {
         applyTrackVolumes();
         ensureCurrentSceneLoopRunning();
+        if (state.pressAmbienceActive) startOrUpdatePressAmbienceNode();
       }).catch(() => {});
     }
     applyTrackVolumes();
+    if (state.pressAmbienceActive && state.settings.soundEnabled && state.unlocked && !needsContextResume(state.audioCtx)) {
+      startOrUpdatePressAmbienceNode();
+    }
   }
 
   function isCancelControl(btn) {
@@ -1580,6 +1597,10 @@ const SoundEngine = (() => {
     const ctx = ensureAudioContext();
     if (!ctx) return false;
 
+    const nowMs = Date.now();
+    if ((nowMs - (state.lastShutterAt || 0)) < 120) return false;
+    state.lastShutterAt = nowMs;
+
     const scale = typeof getChannelScale === 'function' ? getChannelScale('se') : 0.7;
     if (scale <= 0) return false;
     const usesSeChannel = Boolean(state.seChannelGainNode);
@@ -1695,6 +1716,118 @@ const SoundEngine = (() => {
     }
   }
 
+  function stopPressAmbienceNode(immediate = false) {
+    const entry = state.pressAmbienceEntry;
+    state.pressAmbienceEntry = null;
+    if (!entry) return;
+    try {
+      const ctx = state.audioCtx;
+      if (!immediate && ctx && entry.gainNode && entry.gainNode.gain) {
+        const now = ctx.currentTime;
+        entry.gainNode.gain.cancelScheduledValues(now);
+        entry.gainNode.gain.setTargetAtTime(0.0001, now, 0.14);
+        setTimeout(() => {
+          try { entry.source.stop(); } catch (_) {}
+          try { entry.source.disconnect(); } catch (_) {}
+          try { entry.lpFilter.disconnect(); } catch (_) {}
+          try { entry.gainNode.disconnect(); } catch (_) {}
+        }, 420);
+        return;
+      }
+      try { entry.source.stop(); } catch (_) {}
+      try { entry.source.disconnect(); } catch (_) {}
+      try { entry.lpFilter.disconnect(); } catch (_) {}
+      try { entry.gainNode.disconnect(); } catch (_) {}
+    } catch (_) {}
+  }
+
+  function startOrUpdatePressAmbienceNode() {
+    if (!state.pressAmbienceActive || !state.settings.soundEnabled || !state.unlocked || state.pausedByBackground) {
+      stopPressAmbienceNode(true);
+      return false;
+    }
+    const ctx = ensureAudioContext();
+    if (!ctx) return false;
+    if (needsContextResume(ctx)) {
+      ctx.resume().catch(() => {});
+    }
+    const scale = typeof getChannelScale === 'function' ? getChannelScale('se') : 0.7;
+    if (scale <= 0) {
+      stopPressAmbienceNode(true);
+      return false;
+    }
+    const moodMult = state.pressAmbienceMood === 'celebration' ? 1.25 : (state.pressAmbienceMood === 'crisis' ? 1.15 : 1.0);
+    const usesSeChannel = Boolean(state.seChannelGainNode);
+    const targetGain = clampNum((usesSeChannel ? 0.068 : 0.068 * scale) * moodMult, 0.01, 0.16);
+
+    if (state.pressAmbienceEntry && state.pressAmbienceEntry.ctx === ctx) {
+      try {
+        state.pressAmbienceEntry.gainNode.gain.setTargetAtTime(targetGain, ctx.currentTime, 0.25);
+        return true;
+      } catch (_) {
+        stopPressAmbienceNode(true);
+      }
+    }
+
+    stopPressAmbienceNode(true);
+    try {
+      const buf = getOrCreatePinkNoiseBuffer(ctx);
+      if (!buf) return false;
+      const source = ctx.createBufferSource();
+      source.buffer = buf;
+      source.loop = true;
+
+      // 室内会見場らしい落ち着いた低いざわめき・空調の空気感
+      const lpFilter = ctx.createBiquadFilter();
+      lpFilter.type = 'lowpass';
+      lpFilter.frequency.setValueAtTime(state.pressAmbienceMood === 'crisis' ? 560 : 480, ctx.currentTime);
+      lpFilter.Q.setValueAtTime(0.7, ctx.currentTime);
+
+      const gainNode = ctx.createGain();
+      gainNode.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gainNode.gain.setTargetAtTime(targetGain, ctx.currentTime, 0.28);
+
+      const dest = state.seChannelGainNode || ctx.destination;
+      source.connect(lpFilter);
+      lpFilter.connect(gainNode);
+      gainNode.connect(dest);
+      source.start(0);
+
+      state.pressAmbienceEntry = { ctx, source, lpFilter, gainNode };
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /**
+   * 記者会見会場の控えめな環境音（室内の空気感・ざわめき）をON/OFF
+   */
+  function setPressAmbience(active, mood = 'normal') {
+    state.pressAmbienceActive = Boolean(active);
+    if (mood) state.pressAmbienceMood = String(mood);
+    if (!state.pressAmbienceActive) {
+      stopPressAmbienceNode(false);
+      return true;
+    }
+    return startOrUpdatePressAmbienceNode();
+  }
+
+  /**
+   * 記者会見の雰囲気・回答に応じた会場リアクションSE（拍手／どよめき）
+   */
+  function playPressReaction(mood = 'normal') {
+    if (!state.settings.soundEnabled || !state.unlocked || state.pausedByBackground) return false;
+    if (isFastForwardSuppressed({})) return false;
+    if (mood === 'celebration') {
+      return playSfx('sfx_applause', { volumeScale: 0.45, cooldownMs: 800 });
+    }
+    if (mood === 'crisis') {
+      return playSfx('sfx_crowd_groan', { volumeScale: 0.42, cooldownMs: 800 });
+    }
+    return false;
+  }
+
   return {
     init,
     unlock,
@@ -1703,6 +1836,8 @@ const SoundEngine = (() => {
     playSfx,
     playPostHitSound,
     playCameraShutter,
+    setPressAmbience,
+    playPressReaction,
     setCrowdExcitement,
     playCrowdAnticipationSwell,
     syncFromSettings,

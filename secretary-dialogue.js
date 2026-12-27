@@ -72,7 +72,8 @@ const SecretaryDialogue = (() => {
  case 'secretary_contract_renewal': {
         const season = ctx.season || 2;
         const formatSeasonLabelText = (s) => (typeof formatSeasonSlash === 'function' ? formatSeasonSlash(s) : `${2025 + (Number(s) || 1)}/${String((2026 + (Number(s) || 1)) % 100).padStart(2, '0')}`);
- const jsonHit = tryPickJsonPages('secretary_contract_renewal', { secName, clubName, season }, sec);
+        const seasonLabel = formatSeasonLabelText(season);
+ const jsonHit = tryPickJsonPages('secretary_contract_renewal', { secName, clubName, season: seasonLabel }, sec);
         if (jsonHit) return jsonHit;
         return {
           pages: pickByTone(sec, {
@@ -111,7 +112,7 @@ const SecretaryDialogue = (() => {
         const jsonHit = tryPickJsonPages(
  isFirst ? 'club_opening_first' : 'club_opening_season',
           {
-            season,
+            season: formatSeasonLabelText(season),
             mgrName,
             wishPosText: wishPos,
             spClause: pickByTone(sec, { active: spClause, calm: p2CalmSp, polite: p2PoliteSp })
