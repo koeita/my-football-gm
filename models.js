@@ -9357,10 +9357,8 @@ function evaluateSquadPromises(phase = 'midseason') {
   const evalKey = `s${gameState.season || 1}_${phase}`;
   if (gameState.promiseEvalHistory[evalKey]) return [];
 
-  const teamMatches = Math.max(
-    Number(playerClub.played || 0),
-    Number(gameState.totalPlayerMatchesThisSeason || 0)
-  );
+  const curSeason = Number(gameState.season || 1);
+  const teamMatches = Number(playerClub.played || 0);
   if (teamMatches < 5) return [];
 
   gameState.promiseEvalHistory[evalKey] = true;
@@ -9370,11 +9368,23 @@ function evaluateSquadPromises(phase = 'midseason') {
     if (!p || p.isRetired || (p.loanStatus && (p.loanStatus.isLoan || p.loanStatus.isLoanOut))) continue;
     const prom = p.squadPromise;
     if (!prom || !prom.requiredRate || prom.requiredRate <= 0) continue;
+    // シーズンを跨いでいる場合は警告フラグをリセット（新シーズンに継続判定）
+    if (prom.season && prom.season < curSeason) {
+      prom.season = curSeason;
+      prom.warningSent = false;
+      prom.broken = false;
+    }
 
     const apps = Math.max(0, Number(p.appearances || 0));
     const rate = apps / Math.max(1, teamMatches);
     const agent = getPlayerAgent(p);
     const meta = SQUAD_STATUS_PROMISE_META[prom.status] || SQUAD_STATUS_PROMISE_META.first_team;
+
+    // 怪我離脱中の選手は警告対象から除外
+    const isInjured = typeof isPlayerInjured === 'function'
+      ? isPlayerInjured(p)
+      : Boolean((p.injuryDays && p.injuryDays > 0) || (p.injuryWeeks && p.injuryWeeks > 0));
+    if (isInjured && rate < prom.requiredRate) continue;
 
     if (rate >= prom.requiredRate) {
       adjustAgentRelation(agent.id, 6);
@@ -9399,7 +9409,7 @@ function evaluateSquadPromises(phase = 'midseason') {
           senderName: `代理人 ${agent.name}`,
           title: `出場機会の確約について：${p.name}`,
           body: `${p.name}との「${meta.label}（出場${reqPct}%以上）」の約束に対し、現在の出場率は${ratePct}%に留まっています。今後の起用改善を強く求めます。`,
-          actionType: 'goto-roster-board',
+          actionType: 'goto-pitch',
           actionLabel: '作戦ボードへ',
           actionPayload: null
         });

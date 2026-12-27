@@ -9164,6 +9164,7 @@ function computeNegotiationCashflowWarning(session, playerClubOverride = null, t
 
   const isRenewal = session.mode === 'renewal';
   const isPersonalTerms = session.mode === 'personal_terms';
+  const isAgentApproach = session.mode === 'agent_approach';
   let target = targetOverride;
   if (!target) {
     if (isRenewal) {
@@ -9176,6 +9177,22 @@ function computeNegotiationCashflowWarning(session, playerClubOverride = null, t
   if (!target) return { visible: false, isCritical: false, text: '' };
 
   const safeBgt = getSafeTransferBudget(playerClub);
+  if (isAgentApproach) {
+    const retainer = Math.max(50, Number(session.approachRetainerFee) || 50);
+    if ((playerClub.funds || 0) < retainer) {
+      return {
+        visible: true,
+        isCritical: true,
+        text: `資金不足：口利き料（${formatMoney(retainer)}）がクラブ総資金（${formatMoney(playerClub.funds || 0)}）を超えています。`
+      };
+    }
+    const weeklyAddAp = session.offeredWage || Math.round((session.offeredSalary || 0) / 52) || 20;
+    if (typeof checkWageBudgetAvailability === 'function') {
+      const wCheckAp = checkWageBudgetAvailability(playerClub, weeklyAddAp);
+      if (!wCheckAp.ok) return { visible: true, isCritical: true, text: wCheckAp.reason };
+    }
+    return { visible: false, isCritical: false, text: '' };
+  }
   if (isRenewal) {
     const curWage = target.wage || Math.max(getMinWeeklyWageForDivision(), Math.round((target.salary || 0) / 52));
     const newWage = Math.max(getMinWeeklyWageForDivision(), Math.round((session.offeredSalary || curWage * 52) / 52));
@@ -9190,12 +9207,20 @@ function computeNegotiationCashflowWarning(session, playerClubOverride = null, t
         };
       }
     }
-    const estReserveImpact = Math.max(0, addWeekly) * 20;
+    const renUpfront = Math.max(0, Number(session.offeredSigningBonus) || 0) + Math.max(0, Number(session.agentFee) || 0);
+    if (renUpfront > 0 && (playerClub.funds || 0) < renUpfront) {
+      return {
+        visible: true,
+        isCritical: true,
+        text: `資金不足：一時金＋代理人手数料（${formatMoney(renUpfront)}）がクラブ総資金（${formatMoney(playerClub.funds || 0)}）を超えています。`
+      };
+    }
+    const estReserveImpact = Math.max(0, addWeekly) * 20 + renUpfront;
     if (estReserveImpact > 0 && (safeBgt - estReserveImpact) < 0) {
       return {
         visible: true,
         isCritical: false,
-        text: `運転資金注意：昇給分（+${formatWage(addWeekly)}）により週次決済の運転余力（${formatMoney(safeBgt)}）を圧迫する見込みです。`
+        text: `運転資金注意：昇給分と一時金・手数料（${formatMoney(renUpfront)}）により運転余力（${formatMoney(safeBgt)}）を圧迫する見込みです。`
       };
     }
     return { visible: false, isCritical: false, text: '' };
@@ -9208,6 +9233,17 @@ function computeNegotiationCashflowWarning(session, playerClubOverride = null, t
       if (!wCheck.ok) {
         return { visible: true, isCritical: true, text: wCheck.reason };
       }
+    }
+    const ptFee = typeof getTransferUpfrontAmount === 'function'
+      ? getTransferUpfrontAmount(session.agreedFee || session.offeredFee || 0, session.installmentYears || 1)
+      : (session.agreedFee || session.offeredFee || 0);
+    const ptUpfront = ptFee + Math.max(0, Number(session.offeredSigningBonus) || 0) + Math.max(0, Number(session.agentFee) || 0);
+    if (ptUpfront > (playerClub.funds || 0)) {
+      return {
+        visible: true,
+        isCritical: true,
+        text: `資金不足：移籍金頭金・一時金・手数料合計（${formatMoney(ptUpfront)}）がクラブ総資金（${formatMoney(playerClub.funds || 0)}）を超えています。`
+      };
     }
     if ((weeklyAdd * 12) > safeBgt) {
       return {
@@ -9224,11 +9260,21 @@ function computeNegotiationCashflowWarning(session, playerClubOverride = null, t
   const feeCost = dType === 'buy'
     ? (typeof getTransferUpfrontAmount === 'function' ? getTransferUpfrontAmount(session.offeredFee || 0, instYears) : (session.offeredFee || 0))
     : 0;
+  const dirAgentUpfront = (dType === 'free_agent' || dType === 'pre_contract')
+    ? (Math.max(0, Number(session.offeredSigningBonus) || 0) + Math.max(0, Number(session.agentFee) || 0))
+    : 0;
   let weeklyAdd = 0;
   if (dType === 'loan') {
     weeklyAdd = Math.max(getMinWeeklyWageForDivision(), Math.round((target.wage || 20) * ((session.loanCoveragePercent || 100) / 100)));
   } else if (dType !== 'buy') {
     weeklyAdd = session.offeredWage || Math.round((session.offeredSalary || 0) / 52) || 20;
+  }
+  if (dirAgentUpfront > 0 && dirAgentUpfront > (playerClub.funds || 0)) {
+    return {
+      visible: true,
+      isCritical: true,
+      text: `資金不足：一時金＋代理人手数料（${formatMoney(dirAgentUpfront)}）がクラブ総資金（${formatMoney(playerClub.funds || 0)}）を超えています。`
+    };
   }
 
   if (dType === 'buy' && typeof checkTransferBudgetAvailability === 'function') {
@@ -9694,7 +9740,7 @@ function renderNegotiationModal() {
       <div class="neg-control-group">
         <div class="neg-control-header">
           <span class="neg-control-label">延長年数</span>
-          <span class="mono neg-sub-val" id="neg-offered-years-display">+${session.offeredYears}年（計${curContractY + session.offeredYears}年）</span>
+          <span class="mono neg-sub-val" id="neg-offered-years-display">+${session.offeredYears}年（計${Math.min(5, curContractY + session.offeredYears)}年）</span>
         </div>
         <div class="neg-years-group" id="neg-years-group">
           ${yearsButtonsHtml}
@@ -10119,6 +10165,8 @@ function renderNegotiationModal() {
       btn.addEventListener('click', (e) => {
         const dType = e.currentTarget.dataset.dealType;
         session.dealType = dType;
+        session.demandedSigningBonus = 0;
+        session.offeredSigningBonus = undefined;
         if (dType === 'loan') {
           session.offeredFee = 0;
         } else if (dType === 'pre_contract' || dType === 'free_agent') {
@@ -10570,6 +10618,7 @@ function submitNegotiationOffer() {
       const raisedWage = Math.max(getMinWeeklyWageForDivision(), Math.round(raisedSalary / 52));
       target.demandedSalary = raisedSalary;
       session.demandedSalary = raisedSalary;
+      session.demandedWage = raisedWage;
       session.offeredSalary = raisedSalary;
       session.offeredWage = raisedWage;
       session.statusType = 'warn';
@@ -11567,17 +11616,23 @@ function completeOutgoingTransferSigning(offerId) {
   }
 
   const upfrontFeeRequired = getTransferUpfrontAmount(offer.offeredFee, offer.installmentYears || 1);
+  const agentExtraRequired = Math.max(0, Number(offer.signingBonus) || 0) + Math.max(0, Number(offer.agentFee) || 0);
   if (dealType === 'buy') {
+    const totalUpfrontCheck = upfrontFeeRequired + agentExtraRequired;
     if (typeof checkTransferBudgetAvailability === 'function') {
       const tCheck = checkTransferBudgetAvailability(playerClub, upfrontFeeRequired);
       if (!tCheck.ok) {
         showAppAlert(tCheck.reason);
         return;
       }
-    } else if (playerClub.funds < upfrontFeeRequired) {
-      showAppAlert(`頭金（${formatMoney(upfrontFeeRequired)}）に対して資金が不足しています（現在資金: ${formatMoney(playerClub.funds)}）。`);
+    }
+    if ((playerClub.funds || 0) < totalUpfrontCheck) {
+      showAppAlert(`頭金・一時金・代理人手数料の合計（${formatMoney(totalUpfrontCheck)}）に対してクラブ総資金が不足しています（現在資金: ${formatMoney(playerClub.funds || 0)}）。`);
       return;
     }
+  } else if ((dealType === 'free_agent' || dealType === 'pre_contract') && agentExtraRequired > (playerClub.funds || 0)) {
+    showAppAlert(`一時金・代理人手数料の合計（${formatMoney(agentExtraRequired)}）に対してクラブ総資金が不足しています（現在資金: ${formatMoney(playerClub.funds || 0)}）。`);
+    return;
   }
 
   // 対象選手を相手クラブ・欧州リスト・無所属市場から一元取得
@@ -11607,15 +11662,18 @@ function completeOutgoingTransferSigning(offerId) {
   }
 
   if (dealType === 'buy' || dealType === 'loan') {
-    const hasPreApproachBuy = dealType === 'buy' && Boolean(session.agentApproachAgreed);
+    const hasPreApproachBuy = dealType === 'buy' && Boolean(
+      target.agentApproachAgreed
+      && target.agentApproachAgreed.clubId === playerClub.id
+      && target.agentApproachAgreed.season === gameState.season
+    );
     if (!hasPreApproachBuy && typeof evaluateTransferAvailability === 'function') {
       const avail = evaluateTransferAvailability(sellerClub, target, dealType, playerClub);
       if (!avail.allowed) {
-        session.dealBlocked = true;
-        session.dealBlockedReason = avail.reason;
-        session.statusType = avail.loanException ? 'warn' : 'error';
-        session.statusMessage = avail.reason;
-        renderNegotiationModal();
+        showAppAlert(avail.reason);
+        offer.status = 'cancelled';
+        updateMarketBadges();
+        renderAll();
         return;
       }
     }
@@ -33402,7 +33460,41 @@ function initGame() {
         });
         const yrDisp = document.getElementById('neg-offered-years-display');
         if (yrDisp) {
-          yrDisp.innerHTML = `<strong>${session.offeredYears}年契約</strong>`;
+          if (session.mode === 'renewal') {
+            const pClubYr = getPlayerClub();
+            const tYr = pClubYr && pClubYr.players.find(pl => pl.id === session.playerId);
+            const curY = (tYr && tYr.contractYears) || 0;
+            yrDisp.textContent = `+${session.offeredYears}年（計${Math.min(5, curY + session.offeredYears)}年）`;
+          } else {
+            yrDisp.innerHTML = `<strong>${session.offeredYears}年契約</strong>`;
+          }
+        }
+        if (typeof computeAgentContractTerms === 'function') {
+          const pClubAg = getPlayerClub();
+          const tAg = session.mode === 'renewal'
+            ? (pClubAg && pClubAg.players.find(pl => pl.id === session.playerId))
+            : (typeof findTransferTargetWithSeller === 'function' ? (findTransferTargetWithSeller(session.playerId)?.player || null) : null);
+          if (tAg) {
+            const tmAg = session.mode === 'agent_approach'
+              ? 'agent_approach'
+              : (session.mode === 'renewal' ? 'renewal' : (session.dealType === 'free_agent' ? 'free_agent' : (session.dealType === 'pre_contract' ? 'pre_contract' : 'personal_terms')));
+            const recalcAg = computeAgentContractTerms({
+              player: tAg,
+              mode: tmAg,
+              demandedWage: session.demandedWage || Math.round((session.demandedSalary || 500) / 52),
+              offeredWage: session.offeredWage || Math.round((session.offeredSalary || 500) / 52),
+              offeredYears: session.offeredYears,
+              agreedFee: session.agreedFee || session.demandedFee || 0,
+              squadStatus: session.squadStatus || 'first_team',
+              desiredSquadStatus: session.desiredSquadStatus || 'first_team'
+            });
+            session.agentFee = recalcAg.agentFee;
+            const feeDisp = document.getElementById('neg-agent-fee-display');
+            const totDisp = document.getElementById('neg-agent-total-display');
+            if (feeDisp) feeDisp.textContent = formatMoney(recalcAg.agentFee);
+            if (totDisp) totDisp.textContent = formatMoney(Math.max(0, Number(session.offeredSigningBonus) || 0) + recalcAg.agentFee);
+            if (typeof refreshNegCashflowWarning === 'function') refreshNegCashflowWarning(negModalBody);
+          }
         }
       }
     });
@@ -41106,6 +41198,7 @@ function ensureMonthlyLedger(forceReset = false, customDay = null) {
       payrollPaid: 0,
       transferInFee: 0,
       transferOutFee: 0,
+      otherExpense: 0,
       supportersDelta: 0,
       matches: []
     };
@@ -59770,8 +59863,12 @@ function openBulkPlayerRenewalModal() {
 
   const minWage = typeof getMinWeeklyWageForDivision === 'function' ? getMinWeeklyWageForDivision() : 5;
   const items = targets.map(p => {
-    const demandSalary = calculatePlayerDemandSalary(p);
-    const demandWage = Math.max(minWage, Math.round(demandSalary / 52));
+    const baseDemandSalary = calculatePlayerDemandSalary(p);
+    const agInfo = typeof getPlayerAgent === 'function' ? getPlayerAgent(p) : null;
+    const agCfg = agInfo && typeof getAgentTypeConfig === 'function' ? getAgentTypeConfig(agInfo) : null;
+    const agRel = agInfo && typeof getAgentRelationTier === 'function' ? getAgentRelationTier(agInfo.id) : null;
+    const adjDemandSalary = Math.round(baseDemandSalary * (agRel ? agRel.wageMult : 1.0) * (agCfg ? agCfg.renewalWageMult : 1.0));
+    const demandWage = Math.max(minWage, Math.round(adjDemandSalary / 52));
     const curWage = p.wage || Math.max(minWage, Math.round((p.salary || 0) / 52));
     const demandYears = calculatePlayerDemandYears(p);
     const desiredStatus = typeof getDesiredSquadStatusForPlayer === 'function' ? getDesiredSquadStatusForPlayer(p, club) : 'first_team';
