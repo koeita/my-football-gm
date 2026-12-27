@@ -763,8 +763,9 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
         self.assertIn('recordMatchTeamStatsForClubs(compType, m.awayClub, m.homeClub, leg2Payload)', comp_src)
         self.assertIn('recordMatchTeamStatsForClubs(compType, m.homeClub, m.awayClub, koPayload)', comp_src)
         self.assertIn('seasonTeamStats: c.seasonTeamStats', comp_src)
-        self.assertIn('main.js?v=20261227_1200', idx_src)
-        self.assertIn('competitions.js?v=20261227_1200', idx_src)
+        self.assertIn('main.js?v=20261227_1230', idx_src)
+        self.assertIn('competitions.js?v=20261227_1230', idx_src)
+        self.assertIn('storage.js?v=20261227_1230', idx_src)
         self.assertIn('match-engine.js?v=20261227_1200', idx_src)
         css_src = self._read('style.css')
         # .club-detail-body が flex column の圧縮を起こさないこと（ホーム/アウェイ表の高さ0潰れ防止）
@@ -923,6 +924,161 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
         self.assertEqual(es['nl_01']['played'], 4)  # stored.played=1 で止まらず全4試合(LP2+PO2)集計される
         self.assertEqual(es['nl_01']['gf'], 3)
         self.assertEqual(es['nl_01']['ga'], 8)
+
+    def test_phase4_records_manager_career_and_save_compat(self):
+        """Phase 4: クラブ歴代記録・個人単年拡張レコード・監督キャリア戦績・セーブ互換を検証"""
+        comp_src = self._read('competitions.js')
+        self.assertGreaterEqual(comp_src.count('c.seasonTeamStats = {};'), 3)
+
+        script = r"""
+        const fs = require('fs');
+        const vm = require('vm');
+        const mainSrc = fs.readFileSync('./main.js', 'utf8');
+        const storageSrc = fs.readFileSync('./storage.js', 'utf8');
+        const sliceBetween = (src, startMark, endMark) => {
+          const i = src.indexOf(startMark);
+          const j = src.indexOf(endMark, i);
+          if (i === -1 || j === -1) throw new Error('Slice not found: ' + startMark);
+          return src.slice(i, j);
+        };
+
+        const hofSlice = sliceBetween(mainSrc, 'function ensureClubHallOfFame()', 'function buildCurrentSeasonTimelinePreview(');
+        const syncSlice = sliceBetween(mainSrc, 'function updateSingleSeasonRecordIfHigher(', 'function recordPlayerMilestoneEvent(');
+        const compactSlice = sliceBetween(storageSrc, 'const PLAYER_SAVE_FALSE_DEFAULTS =', 'function hydrateCompactedPlayersInState(');
+        const snapSlice = sliceBetween(storageSrc, 'function extractHallOfFameSnapshot(', 'function updateCareerRecordsFromCurrentState(');
+
+        const mgr1 = { id: 'mgr_1', name: 'A. ストラテジスト', nationality: 'England', trust: 85 };
+        const mgr2 = { id: 'mgr_2', name: 'B. タクティシャン', nationality: 'Spain', trust: 80 };
+        const pFw = {
+          id: 'p_fw', name: 'S. Striker', pos: 'CF', primaryPosition: 'CF',
+          appearances: 30, ratedAppearances: 30, goals: 26, assists: 8, cleanSheets: 0, momCount: 7, totalRating: 234,
+          seasonExtStats: { xg: 22.45, keyPasses: 48, tackles: 18, saves: 0 }
+        };
+        const pGk = {
+          id: 'p_gk', name: 'G. Keeper', pos: 'GK', primaryPosition: 'GK',
+          appearances: 32, ratedAppearances: 32, goals: 0, assists: 0, cleanSheets: 18, momCount: 3, totalRating: 230.4,
+          seasonExtStats: { xg: 0, keyPasses: 2, tackles: 0, saves: 112 }
+        };
+        const pUnused = {
+          id: 'p_0', name: 'U. Bench', pos: 'CB', primaryPosition: 'CB',
+          appearances: 0, goals: 0, assists: 0,
+          attributes: { finishing: 40, dribbling: 50, passing: 55, pace: 60, defending: 70, stamina: 72 },
+          seasonExtStats: { starts: 0, minutes: 0, shots: 0, xg: 0, keyPasses: 0, tackles: 0, saves: 0 }
+        };
+        const club = {
+          id: 'c_my', name: 'マンチェスター・B', division: 'd1', isPlayer: true,
+          played: 38, won: 29, drawn: 6, lost: 3, gf: 88, ga: 24, gd: 64, pts: 93, funds: 120000,
+          manager: mgr1,
+          players: [pFw, pGk, pUnused],
+          seasonTeamStats: {
+            d1: { played: 38, cleanSheets: 19, possessionSum: 2280, xgFor: 79.5, xgAgainst: 27.2, maxWinStreak: 8, maxUnbeatenStreak: 15 }
+          }
+        };
+
+        const ctx = vm.createContext({
+          console, Math, Number, String, Array, Object, Set, Map,
+          window: {},
+          clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
+          getCurrentSeasonYearStr: () => '2026-27',
+          getDivisionCode: () => 'ENG-D1',
+          getClubDivision: () => 'd1',
+          getCountryLeagueConfig: () => ({ domesticCupCode: 'N-CUP' }),
+          getPlayerOverallRating: () => 82,
+          getPlayerRatedAppearances: (p) => p.ratedAppearances || p.appearances || 0,
+          buildAvatarSpecSnapshot: (p) => ({ id: p.id, name: p.name, pos: p.pos }),
+          getPlayerFiveAttributes: (p) => p.attributes || { finishing: 60, dribbling: 60, passing: 60, pace: 60, defending: 60, stamina: 60 },
+          gameState: {
+            season: 1,
+            clubHallOfFame: {},
+            competitions: {
+              nationalCup: { winner: club }
+            }
+          }
+        });
+        ctx.window = ctx;
+        vm.runInContext(hofSlice + '\n' + syncSlice + '\n' + compactSlice + '\n' + snapSlice, ctx);
+
+        // 1. 公式戦3連勝（プレシーズン1試合は無視される）＋大勝＋入場者数記録
+        ctx.recordManagerAndClubMatchRecords(club, { isPreseason: true, compKey: 'preseasonCup', homeScore: 5, awayScore: 0 }, { isHome: true, myScore: 5, oppScore: 0, userWon: true, userDraw: false });
+        ctx.recordManagerAndClubMatchRecords(club, { compKey: 'd1', compLabel: 'ENG-D1', awayClub: { name: 'ロンドン・FC' }, commercialBreakdown: { totalAttendance: 54200 } }, { isHome: true, myScore: 5, oppScore: 0, userWon: true, userDraw: false });
+        ctx.recordManagerAndClubMatchRecords(club, { compKey: 'nationalCup', compLabel: 'N-CUP', awayClub: { name: 'リバプール・R' } }, { isHome: false, myScore: 2, oppScore: 1, userWon: true, userDraw: false });
+        ctx.recordManagerAndClubMatchRecords(club, { compKey: 'championsCup', compLabel: 'ECT', awayClub: { name: 'マドリード・R' } }, { isHome: true, myScore: 1, oppScore: 1, userWon: false, userDraw: true });
+
+        // 2. 選手単年拡張レコード同期
+        ctx.syncPlayerClubStatsToHallOfFame(club);
+
+        // 3. シーズン終了記録（リーグ優勝＋N-CUP優勝の2冠）
+        const tlEntry = ctx.recordClubSeasonTimelineEntry(club, new Array(20), 1, 'd1', 1, '2026-27', null);
+
+        // 4. 監督交代による歴代監督履歴保存
+        ctx.syncManagerToClubHistory(club, mgr1, { isCurrent: false });
+        club.manager = mgr2;
+        ctx.syncManagerToClubHistory(club, mgr2, { isCurrent: true });
+
+        // 5. セーブ互換：空 seasonExtStats の圧縮と、非空 seasonExtStats の保持
+        const compUnused = ctx.compactPlayerForSave(pUnused, false);
+        const compFw = ctx.compactPlayerForSave(pFw, false);
+        const snap = ctx.extractHallOfFameSnapshot(ctx.gameState.clubHallOfFame, club.name);
+
+        console.log(JSON.stringify({
+          ctr: ctx.gameState.clubHallOfFame.clubTeamRecords,
+          ssr: ctx.gameState.clubHallOfFame.singleSeasonRecords,
+          mgr1Rec: mgr1.careerRecord,
+          mgrHist: ctx.gameState.clubHallOfFame.managerHistory,
+          tlEntry,
+          unusedHasExt: 'seasonExtStats' in compUnused,
+          fwHasExt: 'seasonExtStats' in compFw,
+          snapCtr: snap.clubTeamRecords
+        }));
+        """
+        out = self._run_node(script)
+
+        # クラブチーム記録
+        ctr = out['ctr']
+        self.assertEqual(ctr['maxPoints']['val'], 93)
+        self.assertEqual(ctr['maxGoalsFor']['val'], 88)
+        self.assertEqual(ctr['minGoalsAgainst']['val'], 24)
+        self.assertEqual(ctr['maxCleanSheets']['val'], 19)
+        self.assertEqual(ctr['maxWinStreak']['val'], 8)
+        self.assertEqual(ctr['maxUnbeatenStreak']['val'], 15)
+        self.assertEqual(ctr['biggestWin']['score'], '5-0')
+        self.assertEqual(ctr['biggestWin']['opponent'], 'ロンドン・FC')
+        self.assertEqual(ctr['highestAttendance']['val'], 54200)
+
+        # 個人単年拡張レコード
+        ssr = out['ssr']
+        self.assertAlmostEqual(ssr['mostXg']['val'], 22.45, places=2)
+        self.assertEqual(ssr['mostKeyPasses']['val'], 48)
+        self.assertEqual(ssr['mostTackles']['val'], 18)
+        self.assertEqual(ssr['mostSaves']['val'], 112)
+
+        # 監督キャリア戦績（プレシーズン除外：3試合 2勝1分0敗、リーグ/カップ/欧州分別、2冠）
+        mr = out['mgr1Rec']
+        self.assertEqual(mr['matches'], 3)
+        self.assertEqual(mr['won'], 2)
+        self.assertEqual(mr['drawn'], 1)
+        self.assertEqual(mr['lost'], 0)
+        self.assertEqual(mr['leagueWon'], 1)
+        self.assertEqual(mr['cupWon'], 1)
+        self.assertEqual(mr['euroMatches'], 1)
+        self.assertEqual(mr['maxWinStreak'], 2)
+        self.assertEqual(mr['maxUnbeatenStreak'], 3)
+        self.assertEqual(mr['seasonsManaged'], 1)
+        self.assertEqual(len(mr['titles']), 2)
+
+        # 歴代監督履歴
+        self.assertEqual(len(out['mgrHist']), 2)
+        self.assertFalse(out['mgrHist'][0]['isCurrent'])
+        self.assertTrue(out['mgrHist'][1]['isCurrent'])
+
+        # タイムライン拡張スナップショット
+        self.assertEqual(out['tlEntry']['cleanSheets'], 19)
+        self.assertEqual(out['tlEntry']['avgPossession'], 60.0)
+
+        # セーブ互換（空 seasonExtStats 省略・非空保持・スナップショット保持）
+        self.assertFalse(out['unusedHasExt'])
+        self.assertTrue(out['fwHasExt'])
+        self.assertEqual(out['snapCtr']['maxPoints']['val'], 93)
 
 
 if __name__ == '__main__':

@@ -2309,7 +2309,7 @@ function ensureForeignLeaguesInitialized(forceResetStats = false) {
           c.division = dk;
           c.played = 0; c.won = 0; c.drawn = 0; c.lost = 0;
           c.gf = 0; c.ga = 0; c.gd = 0; c.pts = 0;
-          c.prevRank = null; c.recentForm = [];
+          c.prevRank = null; c.recentForm = []; c.seasonTeamStats = {};
         });
         divObj.currentWeek = 0;
         const rounds = Math.max(2, (divObj.clubs.length - 1) * 2);
@@ -2546,7 +2546,7 @@ function processForeignLeaguesPromotionAndRelegation() {
         c.division = dk;
         c.played = 0; c.won = 0; c.drawn = 0; c.lost = 0;
         c.gf = 0; c.ga = 0; c.gd = 0; c.pts = 0;
-        c.prevRank = null; c.recentForm = [];
+        c.prevRank = null; c.recentForm = []; c.seasonTeamStats = {};
       });
       const rounds = Math.max(2, (list.length - 1) * 2);
       return {

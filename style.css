@@ -47933,3 +47933,63 @@ body:not(.main-menu-active) .tab-view {
     padding: 6px 8px;
   }
 }
+
+/* ==========================================================================
+ * Phase 4: 監督キャリア戦績・クラブ歴代監督履歴
+ * ========================================================================== */
+.mgr-record-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.mgr-record-inline > span {
+  white-space: nowrap;
+}
+.hof-manager-list {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 14px;
+}
+.hof-manager-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+  min-width: 0;
+}
+.hof-manager-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.hof-manager-name {
+  color: var(--text-main);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.hof-manager-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 480px) {
+  .hof-manager-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+}

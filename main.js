@@ -33194,6 +33194,39 @@ function renderManagerManagementPanel() {
     const rDev = getStaffStatRank(mStats.development);
     const rDis = getStaffStatRank(mStats.discipline);
 
+    const mgrRec = (typeof ensureManagerCareerRecord === 'function') ? ensureManagerCareerRecord(mgr) : (mgr.careerRecord || null);
+    const mgrMatches = mgrRec ? (mgrRec.matches || 0) : 0;
+    const mgrWinRate = mgrMatches > 0 ? `${Math.round(((mgrRec.won || 0) / mgrMatches) * 100)}%` : '-';
+    const mgrPpg = mgrMatches > 0 ? (((mgrRec.won || 0) * 3 + (mgrRec.drawn || 0)) / mgrMatches).toFixed(2) : '-';
+    const mgrTitlesCount = (mgrRec && Array.isArray(mgrRec.titles)) ? mgrRec.titles.length : 0;
+    const mgrRecordKvHtml = `
+          <div class="ui-kv-row">
+            <div class="ui-kv-label">指揮戦績</div>
+            <div class="ui-kv-content">
+              <div class="ui-plate-grid">
+                <div class="ui-stat-plate">
+                  <span class="ui-plate-label">公式戦</span>
+                  <span class="ui-plate-val">${mgrMatches}試合</span>
+                </div>
+                <div class="ui-stat-plate is-highlight">
+                  <span class="ui-plate-label">勝率</span>
+                  <span class="ui-plate-val ${mgrMatches > 0 && ((mgrRec.won || 0) / mgrMatches) >= 0.5 ? 'accent-green' : ''}">${mgrWinRate}</span>
+                </div>
+                <div class="ui-stat-plate">
+                  <span class="ui-plate-label">平均勝点</span>
+                  <span class="ui-plate-val">${mgrPpg}</span>
+                </div>
+              </div>
+              <div class="mgr-record-inline mono">
+                <span><span class="text-muted">戦績</span> <strong>${mgrRec ? mgrRec.won : 0}勝 ${mgrRec ? mgrRec.drawn : 0}分 ${mgrRec ? mgrRec.lost : 0}敗</strong></span>
+                <span><span class="text-muted">得失点</span> <strong>${mgrRec ? mgrRec.gf : 0}-${mgrRec ? mgrRec.ga : 0}</strong></span>
+                <span><span class="text-muted">最長無敗</span> <strong>${mgrRec ? (mgrRec.maxUnbeatenStreak || 0) : 0}試合</strong></span>
+                <span><span class="text-muted">タイトル</span> <strong class="${mgrTitlesCount > 0 ? 'accent-gold' : ''}">${mgrTitlesCount}冠</strong></span>
+              </div>
+            </div>
+          </div>
+    `;
+
     currentCardHtml = `
       <div class="manager-current-card" style="flex-direction:column; align-items:stretch; border:none; background:transparent; padding:4px 0;">
         <div style="display:flex; align-items:center; gap:12px; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.08);">
@@ -33247,6 +33280,7 @@ function renderManagerManagementPanel() {
               </div>
             </div>
           </div>
+          ${mgrRecordKvHtml}
         </div>
         <div class="manager-current-actions" style="display: flex; gap: 10px; flex-wrap: wrap;">
           ${(mgr.contractYears || 0) <= 1 ? `
@@ -33779,6 +33813,9 @@ async function sackCurrentManager() {
   club.funds -= fee;
   if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(club);
   const sacked = club.manager;
+  if (typeof syncManagerToClubHistory === 'function') {
+    syncManagerToClubHistory(club, sacked, { isCurrent: false });
+  }
   club.manager = null;
   club.promisedTacticalPlan = null;
   sacked.trust = 70;
@@ -33826,6 +33863,9 @@ async function hireNewManager(managerId) {
     club.funds -= fee;
     if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(club);
     oldMgr.trust = 70;
+    if (typeof syncManagerToClubHistory === 'function') {
+      syncManagerToClubHistory(club, oldMgr, { isCurrent: false });
+    }
     gameState.freeManagers.push(oldMgr);
     club.promisedTacticalPlan = null;
     buyoutMsg = `（前任違約金 ${getCurrencySymbol()}${fee.toLocaleString()}k 支払）`;
@@ -33843,6 +33883,10 @@ async function hireNewManager(managerId) {
   }
   newMgr.contractYears = 3;
   club.manager = newMgr;
+  if (typeof ensureManagerCareerRecord === 'function') ensureManagerCareerRecord(newMgr);
+  if (typeof syncManagerToClubHistory === 'function') {
+    syncManagerToClubHistory(club, newMgr, { isCurrent: true });
+  }
   gameState.pendingManagerRenewalDecision = false;
 
   // 新監督の得意陣形・戦術に初期同期（新体制の戦術浸透度は最大65%から再定着）
@@ -41043,6 +41087,9 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
   if (typeof recordOfficialPlayerMatchHistory === 'function') {
     recordOfficialPlayerMatchHistory(matchData, playerClub, { isHome, myScore, oppScore, hasPk, isTwoLegSecond, userWon, userDraw });
   }
+  if (!matchData.isPreseason && typeof recordManagerAndClubMatchRecords === 'function') {
+    recordManagerAndClubMatchRecords(playerClub, matchData, { isHome, myScore, oppScore, userWon, userDraw });
+  }
 
   const prizeIncome = Number(matchData.prizeIncome) || 0;
   const gateIncome = Number(matchData.gateIncome) || 0;
@@ -44950,15 +44997,194 @@ function buildSnsAccountAvatarHtml(post, playerClub) {
 // ==========================================================================
 function ensureClubHallOfFame() {
   if (!gameState.clubHallOfFame || typeof gameState.clubHallOfFame !== 'object') {
-    gameState.clubHallOfFame = { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, titleRaceNewsSeason: null, seasonTimeline: [], seasonTopTransfer: null };
+    gameState.clubHallOfFame = {
+      players: {},
+      singleSeasonRecords: {},
+      clubTeamRecords: {},
+      managerHistory: [],
+      _liveStreak: { win: 0, unbeaten: 0 },
+      milestonesIssued: {},
+      titleRaceNewsSeason: null,
+      seasonTimeline: [],
+      seasonTopTransfer: null
+    };
   }
   const hof = gameState.clubHallOfFame;
   if (!hof.players || typeof hof.players !== 'object') hof.players = {};
   if (!hof.singleSeasonRecords || typeof hof.singleSeasonRecords !== 'object') hof.singleSeasonRecords = {};
+  if (!hof.clubTeamRecords || typeof hof.clubTeamRecords !== 'object') hof.clubTeamRecords = {};
+  if (!Array.isArray(hof.managerHistory)) hof.managerHistory = [];
+  if (!hof._liveStreak || typeof hof._liveStreak !== 'object') hof._liveStreak = { win: 0, unbeaten: 0 };
   if (!hof.milestonesIssued || typeof hof.milestonesIssued !== 'object') hof.milestonesIssued = {};
   if (!Array.isArray(hof.seasonTimeline)) hof.seasonTimeline = [];
   if (typeof hof.seasonTopTransfer === 'undefined') hof.seasonTopTransfer = null;
   return hof;
+}
+
+function ensureManagerCareerRecord(mgr) {
+  if (!mgr || typeof mgr !== 'object') return null;
+  if (!mgr.careerRecord || typeof mgr.careerRecord !== 'object') {
+    mgr.careerRecord = {
+      matches: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, cleanSheets: 0,
+      leagueMatches: 0, leagueWon: 0, leagueDrawn: 0, leagueLost: 0,
+      cupMatches: 0, cupWon: 0, euroMatches: 0, euroWon: 0,
+      currentWinStreak: 0, maxWinStreak: 0,
+      currentUnbeatenStreak: 0, maxUnbeatenStreak: 0,
+      seasonsManaged: 0, titles: []
+    };
+  }
+  const rec = mgr.careerRecord;
+  if (!Array.isArray(rec.titles)) rec.titles = [];
+  return rec;
+}
+
+function syncManagerToClubHistory(club, mgr, { isCurrent = true } = {}) {
+  if (!club || !mgr || !mgr.name) return null;
+  const hof = ensureClubHallOfFame();
+  const rec = ensureManagerCareerRecord(mgr);
+  const seasonYear = getCurrentSeasonYearStr(gameState.season || 1);
+  const mgrKey = mgr.id || mgr.name;
+  let entry = hof.managerHistory.find(m => m && m.id === mgrKey && m.clubId === club.id && m.isCurrent);
+  if (!entry) {
+    entry = hof.managerHistory.find(m => m && m.id === mgrKey && m.clubId === club.id);
+  }
+  if (!entry) {
+    entry = {
+      id: mgrKey,
+      name: mgr.name,
+      nationality: mgr.nationality || '',
+      clubId: club.id || '',
+      clubName: club.name || '',
+      fromSeasonYear: seasonYear,
+      toSeasonYear: seasonYear,
+      matches: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, cleanSheets: 0,
+      maxWinStreak: 0, maxUnbeatenStreak: 0,
+      titles: [],
+      isCurrent: Boolean(isCurrent)
+    };
+    hof.managerHistory.push(entry);
+  }
+  entry.name = mgr.name;
+  entry.nationality = mgr.nationality || entry.nationality || '';
+  entry.toSeasonYear = seasonYear;
+  entry.matches = rec.matches || 0;
+  entry.won = rec.won || 0;
+  entry.drawn = rec.drawn || 0;
+  entry.lost = rec.lost || 0;
+  entry.gf = rec.gf || 0;
+  entry.ga = rec.ga || 0;
+  entry.cleanSheets = rec.cleanSheets || 0;
+  entry.maxWinStreak = rec.maxWinStreak || 0;
+  entry.maxUnbeatenStreak = rec.maxUnbeatenStreak || 0;
+  entry.titles = Array.isArray(rec.titles) ? [...rec.titles] : [];
+  entry.isCurrent = Boolean(isCurrent);
+  if (isCurrent) {
+    hof.managerHistory.forEach(m => {
+      if (m && m !== entry && m.clubId === club.id) m.isCurrent = false;
+    });
+  }
+  return entry;
+}
+
+function recordManagerAndClubMatchRecords(playerClub, matchData, { isHome = true, myScore = 0, oppScore = 0, userWon = false, userDraw = false } = {}) {
+  if (!playerClub || !matchData || matchData.isPreseason) return;
+  const hof = ensureClubHallOfFame();
+  const ctr = hof.clubTeamRecords;
+  const seasonYear = getCurrentSeasonYearStr(gameState.season || 1);
+  const compKey = String(matchData.compKey || 'league');
+  const isEuro = ['championsCup', 'europaCup', 'conferenceCup', 'euroPlayoff', 'euroLeaguePhase'].includes(compKey) || Boolean(matchData.isEuroLeague);
+  const isDomCup = ['leagueCup', 'nationalCup', 'leagueTrophy'].includes(compKey);
+  const isLeague = !isEuro && !isDomCup;
+
+  // 1. クラブ公式戦連勝・無敗・最大得点差勝利・最多入場者数
+  if (userWon) {
+    hof._liveStreak.win = (hof._liveStreak.win || 0) + 1;
+    hof._liveStreak.unbeaten = (hof._liveStreak.unbeaten || 0) + 1;
+  } else if (userDraw) {
+    hof._liveStreak.win = 0;
+    hof._liveStreak.unbeaten = (hof._liveStreak.unbeaten || 0) + 1;
+  } else {
+    hof._liveStreak.win = 0;
+    hof._liveStreak.unbeaten = 0;
+  }
+  if (hof._liveStreak.win > ((ctr.maxWinStreak && ctr.maxWinStreak.val) || 0)) {
+    ctr.maxWinStreak = { val: hof._liveStreak.win, seasonYear };
+  }
+  if (hof._liveStreak.unbeaten > ((ctr.maxUnbeatenStreak && ctr.maxUnbeatenStreak.val) || 0)) {
+    ctr.maxUnbeatenStreak = { val: hof._liveStreak.unbeaten, seasonYear };
+  }
+
+  const diff = (Number(myScore) || 0) - (Number(oppScore) || 0);
+  if (diff > 0) {
+    const curBig = ctr.biggestWin;
+    if (!curBig || diff > (curBig.diff || 0) || (diff === (curBig.diff || 0) && Number(myScore) > (curBig.gf || 0))) {
+      const oppObj = isHome ? matchData.awayClub : matchData.homeClub;
+      ctr.biggestWin = {
+        diff,
+        gf: Number(myScore) || 0,
+        ga: Number(oppScore) || 0,
+        score: `${myScore}-${oppScore}`,
+        opponent: (oppObj && oppObj.name) || '相手クラブ',
+        compLabel: matchData.compLabel || '公式戦',
+        seasonYear
+      };
+    }
+  }
+  const attendance = isHome && matchData.commercialBreakdown ? Number(matchData.commercialBreakdown.totalAttendance || 0) : 0;
+  if (attendance > ((ctr.highestAttendance && ctr.highestAttendance.val) || 0)) {
+    const oppObj = matchData.awayClub;
+    ctr.highestAttendance = {
+      val: attendance,
+      opponent: (oppObj && oppObj.name) || '相手クラブ',
+      compLabel: matchData.compLabel || '公式戦',
+      seasonYear
+    };
+  }
+
+  // 2. 現監督キャリア戦績
+  const mgr = playerClub.manager;
+  if (mgr) {
+    const rec = ensureManagerCareerRecord(mgr);
+    rec.matches += 1;
+    rec.gf += Number(myScore) || 0;
+    rec.ga += Number(oppScore) || 0;
+    if ((Number(oppScore) || 0) === 0) rec.cleanSheets += 1;
+    if (userWon) {
+      rec.won += 1;
+      rec.currentWinStreak = (rec.currentWinStreak || 0) + 1;
+      rec.currentUnbeatenStreak = (rec.currentUnbeatenStreak || 0) + 1;
+      if (rec.currentWinStreak > (rec.maxWinStreak || 0)) rec.maxWinStreak = rec.currentWinStreak;
+      if (rec.currentUnbeatenStreak > (rec.maxUnbeatenStreak || 0)) rec.maxUnbeatenStreak = rec.currentUnbeatenStreak;
+    } else if (userDraw) {
+      rec.drawn += 1;
+      rec.currentWinStreak = 0;
+      rec.currentUnbeatenStreak = (rec.currentUnbeatenStreak || 0) + 1;
+      if (rec.currentUnbeatenStreak > (rec.maxUnbeatenStreak || 0)) rec.maxUnbeatenStreak = rec.currentUnbeatenStreak;
+    } else {
+      rec.lost += 1;
+      rec.currentWinStreak = 0;
+      rec.currentUnbeatenStreak = 0;
+    }
+    if (isLeague) {
+      rec.leagueMatches += 1;
+      if (userWon) rec.leagueWon += 1;
+      else if (userDraw) rec.leagueDrawn += 1;
+      else rec.leagueLost += 1;
+    } else if (isEuro) {
+      rec.euroMatches += 1;
+      if (userWon) rec.euroWon += 1;
+    } else if (isDomCup) {
+      rec.cupMatches += 1;
+      if (userWon) rec.cupWon += 1;
+    }
+    syncManagerToClubHistory(playerClub, mgr, { isCurrent: true });
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.ensureManagerCareerRecord = ensureManagerCareerRecord;
+  window.syncManagerToClubHistory = syncManagerToClubHistory;
+  window.recordManagerAndClubMatchRecords = recordManagerAndClubMatchRecords;
 }
 
 function recordClubSeasonTimelineEntry(playerClub, activeStandings, playerRank, wasDivOrBool, seasonNum, yearStr, seasonAwardsObj, promoRelOverride = null) {
@@ -45023,9 +45249,61 @@ function recordClubSeasonTimelineEntry(playerClub, activeStandings, playerRank, 
     seasonStatusLabel = '降格決定';
   }
 
+  const seasonTeamSnap = (typeof _buildClubTeamStatsSnapshot === 'function')
+    ? _buildClubTeamStatsSnapshot(playerClub, resolvedDiv)
+    : ((playerClub.seasonTeamStats && playerClub.seasonTeamStats[resolvedDiv]) || null);
+  const seasonCs = seasonTeamSnap ? (seasonTeamSnap.cleanSheets || 0) : 0;
+  const seasonAvgPoss = (seasonTeamSnap && seasonTeamSnap.played > 0)
+    ? Number((seasonTeamSnap.possessionSum / seasonTeamSnap.played).toFixed(1))
+    : null;
+  const seasonXgFor = seasonTeamSnap ? Number((seasonTeamSnap.xgFor || 0).toFixed(1)) : null;
+  const seasonXgAgainst = seasonTeamSnap ? Number((seasonTeamSnap.xgAgainst || 0).toFixed(1)) : null;
+
+  // クラブチーム記録（単年最多勝点・最多得点・最少失点・最多クリーンシート）を更新
+  const ctr = hof.clubTeamRecords;
+  const resolvedYearStr = yearStr || getCurrentSeasonYearStr(sNum);
+  const curPts = Number(playerClub.pts || 0);
+  const curGf = Number(playerClub.gf || 0);
+  const curGa = Number(playerClub.ga || 0);
+  const curPlayed = Number(playerClub.played || 0);
+  if (curPlayed > 0) {
+    if (curPts > ((ctr.maxPoints && ctr.maxPoints.val) || -1)) {
+      ctr.maxPoints = { val: curPts, seasonYear: resolvedYearStr, division: divLabel };
+    }
+    if (curGf > ((ctr.maxGoalsFor && ctr.maxGoalsFor.val) || -1)) {
+      ctr.maxGoalsFor = { val: curGf, seasonYear: resolvedYearStr, division: divLabel };
+    }
+    if (curPlayed >= 30 && (!ctr.minGoalsAgainst || curGa < ctr.minGoalsAgainst.val)) {
+      ctr.minGoalsAgainst = { val: curGa, seasonYear: resolvedYearStr, division: divLabel };
+    }
+    if (seasonCs > ((ctr.maxCleanSheets && ctr.maxCleanSheets.val) || 0)) {
+      ctr.maxCleanSheets = { val: seasonCs, seasonYear: resolvedYearStr, division: divLabel };
+    }
+    if (seasonTeamSnap) {
+      if ((seasonTeamSnap.maxWinStreak || 0) > ((ctr.maxWinStreak && ctr.maxWinStreak.val) || 0)) {
+        ctr.maxWinStreak = { val: seasonTeamSnap.maxWinStreak, seasonYear: resolvedYearStr };
+      }
+      if ((seasonTeamSnap.maxUnbeatenStreak || 0) > ((ctr.maxUnbeatenStreak && ctr.maxUnbeatenStreak.val) || 0)) {
+        ctr.maxUnbeatenStreak = { val: seasonTeamSnap.maxUnbeatenStreak, seasonYear: resolvedYearStr };
+      }
+    }
+  }
+
+  // 現監督の指揮シーズン数・獲得タイトルを同期
+  if (playerClub.manager && typeof ensureManagerCareerRecord === 'function') {
+    const mRec = ensureManagerCareerRecord(playerClub.manager);
+    mRec.seasonsManaged = (mRec.seasonsManaged || 0) + 1;
+    titles.forEach(t => {
+      const tagged = `${resolvedYearStr} ${t}`;
+      if (!mRec.titles.includes(tagged)) mRec.titles.push(tagged);
+    });
+    if (mRec.titles.length > 30) mRec.titles = mRec.titles.slice(-30);
+    syncManagerToClubHistory(playerClub, playerClub.manager, { isCurrent: true });
+  }
+
   const entry = {
     season: sNum,
-    yearStr: yearStr || getCurrentSeasonYearStr(sNum),
+    yearStr: resolvedYearStr,
     clubId: playerClub.id || '',
     clubName: playerClub.name || '',
     managerName: (playerClub.manager && playerClub.manager.name) ? playerClub.manager.name : '',
@@ -45036,12 +45314,16 @@ function recordClubSeasonTimelineEntry(playerClub, activeStandings, playerRank, 
     achieved: Number(playerRank || 1) <= targetRank,
     outcomeLabel: seasonStatusLabel,
     funds: Math.round(Number(playerClub.funds || 0)),
-    played: Number(playerClub.played || 0),
+    played: curPlayed,
     won: Number(playerClub.won || 0),
     drawn: Number(playerClub.drawn || 0),
     lost: Number(playerClub.lost || 0),
-    pts: Number(playerClub.pts || 0),
+    pts: curPts,
     gd: Number(playerClub.gd || 0),
+    cleanSheets: seasonCs,
+    avgPossession: seasonAvgPoss,
+    xgFor: seasonXgFor,
+    xgAgainst: seasonXgAgainst,
     titles,
     mvpName,
     mvpStat,
@@ -45525,6 +45807,21 @@ function syncPlayerClubStatsToHallOfFame(playerClub, { retiredIds = null } = {})
     updateSingleSeasonRecordIfHigher(ssr, 'mostCleanSheets', { playerId: p.id, name: p.name, pos: entry.pos, val: clubCs, seasonYear: seasonYearStr, avatarSpec: pAvatarSnap });
     if (clubApps >= 15 && avgNum > 0) {
       updateSingleSeasonRecordIfHigher(ssr, 'bestAvgRating', { playerId: p.id, name: p.name, pos: entry.pos, val: avgNum, seasonYear: seasonYearStr, avatarSpec: pAvatarSnap });
+    }
+    const ext = p.seasonExtStats && typeof p.seasonExtStats === 'object' ? p.seasonExtStats : null;
+    if (ext) {
+      if ((ext.xg || 0) > 0) {
+        updateSingleSeasonRecordIfHigher(ssr, 'mostXg', { playerId: p.id, name: p.name, pos: entry.pos, val: Number((ext.xg || 0).toFixed(2)), seasonYear: seasonYearStr, avatarSpec: pAvatarSnap });
+      }
+      if ((ext.keyPasses || 0) > 0) {
+        updateSingleSeasonRecordIfHigher(ssr, 'mostKeyPasses', { playerId: p.id, name: p.name, pos: entry.pos, val: Math.round(ext.keyPasses || 0), seasonYear: seasonYearStr, avatarSpec: pAvatarSnap });
+      }
+      if ((ext.tackles || 0) > 0) {
+        updateSingleSeasonRecordIfHigher(ssr, 'mostTackles', { playerId: p.id, name: p.name, pos: entry.pos, val: Math.round(ext.tackles || 0), seasonYear: seasonYearStr, avatarSpec: pAvatarSnap });
+      }
+      if ((entry.pos === 'GK' || p.pos === 'GK') && (ext.saves || 0) > 0) {
+        updateSingleSeasonRecordIfHigher(ssr, 'mostSaves', { playerId: p.id, name: p.name, pos: 'GK', val: Math.round(ext.saves || 0), seasonYear: seasonYearStr, avatarSpec: pAvatarSnap });
+      }
     }
   }
 
@@ -46378,11 +46675,33 @@ function renderClubRecordsView() {
     const allHof = Object.values(hof.players || {}).filter(Boolean);
     allHof.sort((a, b) => (b[sortKey] || 0) - (a[sortKey] || 0) || (b.apps || 0) - (a.apps || 0));
 
+    const ctr = hof.clubTeamRecords || {};
+    const teamRecordRows = [
+      { label: '単年最多勝点', text: ctr.maxPoints ? `<strong class="accent-gold">${ctr.maxPoints.val}pt</strong> <span class="text-muted">(${escapeCommHtml(ctr.maxPoints.seasonYear || '')})</span>` : null },
+      { label: '単年最多得点', text: ctr.maxGoalsFor ? `<strong class="accent-gold">${ctr.maxGoalsFor.val}得点</strong> <span class="text-muted">(${escapeCommHtml(ctr.maxGoalsFor.seasonYear || '')})</span>` : null },
+      { label: '単年最少失点', text: ctr.minGoalsAgainst ? `<strong class="accent-green">${ctr.minGoalsAgainst.val}失点</strong> <span class="text-muted">(${escapeCommHtml(ctr.minGoalsAgainst.seasonYear || '')})</span>` : null },
+      { label: '単年最多完封', text: ctr.maxCleanSheets ? `<strong class="accent-green">${ctr.maxCleanSheets.val}試合</strong> <span class="text-muted">(${escapeCommHtml(ctr.maxCleanSheets.seasonYear || '')})</span>` : null },
+      { label: '最長連勝記録', text: ctr.maxWinStreak ? `<strong class="accent-green">${ctr.maxWinStreak.val}連勝</strong> <span class="text-muted">(${escapeCommHtml(ctr.maxWinStreak.seasonYear || '')})</span>` : null },
+      { label: '最長無敗記録', text: ctr.maxUnbeatenStreak ? `<strong class="accent-green">${ctr.maxUnbeatenStreak.val}試合</strong> <span class="text-muted">(${escapeCommHtml(ctr.maxUnbeatenStreak.seasonYear || '')})</span>` : null },
+      { label: '最大得点差勝利', text: ctr.biggestWin ? `<strong class="accent-gold">${escapeCommHtml(ctr.biggestWin.score)}</strong> <span class="hof-record-name">vs ${escapeCommHtml(ctr.biggestWin.opponent || '')}</span>` : null },
+      { label: '最多入場者数', text: ctr.highestAttendance ? `<strong class="accent-gold">${Number(ctr.highestAttendance.val || 0).toLocaleString()}人</strong> <span class="text-muted">(${escapeCommHtml(ctr.highestAttendance.seasonYear || '')})</span>` : null }
+    ];
+    const teamRecordsHtml = teamRecordRows.map(item => `
+      <div class="hof-record-row">
+        <span class="hof-record-label">${item.label}</span>
+        <span class="hof-record-val mono">${item.text || '<span class="text-muted">記録待ち</span>'}</span>
+      </div>
+    `).join('');
+
     const recordItems = [
       { label: '単年最多得点', rec: ssr.mostGoals, suffix: 'G' },
       { label: '単年最多アシスト', rec: ssr.mostAssists, suffix: 'A' },
       { label: '単年最多完封', rec: ssr.mostCleanSheets, suffix: 'CS' },
-      { label: '単年最高評価点', rec: ssr.bestAvgRating, suffix: '' }
+      { label: '単年最高評価点', rec: ssr.bestAvgRating, suffix: '' },
+      { label: '単年最多xG', rec: ssr.mostXg, suffix: '' },
+      { label: '単年最多キーパス', rec: ssr.mostKeyPasses, suffix: '' },
+      { label: '単年最多タックル', rec: ssr.mostTackles, suffix: '' },
+      { label: '単年最多セーブ', rec: ssr.mostSaves, suffix: '' }
     ];
     const ssrHtml = recordItems.map(item => {
       let valHtml = '<span class="hof-record-val mono text-muted">記録待ち</span>';
@@ -46432,7 +46751,8 @@ function renderClubRecordsView() {
           <div class="hof-rank-stats mono">
             <span class="hof-stat-cell ${sortKey === 'apps' ? 'is-focus' : ''}">${entry.apps || 0}試</span>
             <span class="hof-stat-cell ${sortKey === 'goals' ? 'is-focus accent-green' : ''}">${entry.goals || 0}G</span>
-            <span class="hof-stat-cell ${sortKey === 'assists' ? 'is-focus text-cyan' : ''}">${entry.assists || 0}A</span>
+            <span class="hof-stat-cell ${sortKey === 'assists' ? 'is-focus' : ''}">${entry.assists || 0}A</span>
+            <span class="hof-stat-cell ${sortKey === 'cleanSheets' ? 'is-focus accent-green' : ''}">${entry.cleanSheets || 0}CS</span>
             <span class="hof-stat-cell ${sortKey === 'momCount' ? 'is-focus accent-gold' : ''}">${entry.momCount || 0}MOM</span>
           </div>
         </div>
@@ -46466,16 +46786,50 @@ function renderClubRecordsView() {
       `
       : '';
 
+    const mgrHistList = (Array.isArray(hof.managerHistory) ? hof.managerHistory : [])
+      .filter(m => m && (!playerClub || !m.clubId || m.clubId === playerClub.id))
+      .sort((a, b) => (b.isCurrent ? 1 : 0) - (a.isCurrent ? 1 : 0) || (b.matches || 0) - (a.matches || 0));
+    const mgrHistHtml = mgrHistList.length > 0
+      ? `
+        <div class="flat-section-label mono">歴代監督戦績</div>
+        <div class="hof-manager-list">
+          ${mgrHistList.map(m => {
+            const mp = m.matches || 0;
+            const wr = mp > 0 ? `${Math.round(((m.won || 0) / mp) * 100)}%` : '-';
+            const tCnt = Array.isArray(m.titles) ? m.titles.length : 0;
+            const periodStr = m.fromSeasonYear === m.toSeasonYear ? (m.fromSeasonYear || '') : `${m.fromSeasonYear || ''}〜${m.toSeasonYear || ''}`;
+            return `
+              <div class="hof-manager-row">
+                <div class="hof-manager-left">
+                  <strong class="hof-manager-name">${escapeCommHtml(m.name || '')}</strong>
+                  <span class="mono ${m.isCurrent ? 'accent-green' : 'text-muted'}" style="font-size:11px;">${m.isCurrent ? '現任' : escapeCommHtml(periodStr)}</span>
+                  ${tCnt > 0 ? `<span class="mono accent-gold" style="font-size:11px;font-weight:700;">${tCnt}冠</span>` : ''}
+                </div>
+                <div class="hof-manager-right mono">
+                  <span>${mp}試 ${m.won || 0}勝${m.drawn || 0}分${m.lost || 0}敗</span>
+                  <strong class="${mp > 0 && ((m.won || 0) / mp) >= 0.5 ? 'accent-green' : ''}">勝率 ${wr}</strong>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `
+      : '';
+
     contentHtml = `
       ${retiredNumbersHtml}
-      <div class="flat-section-label mono">クラブ単年レコード</div>
+      <div class="flat-section-label mono">クラブチーム記録</div>
+      <div class="hof-records-grid">${teamRecordsHtml}</div>
+      <div class="flat-section-label mono">クラブ個人単年レコード</div>
       <div class="hof-records-grid">${ssrHtml}</div>
+      ${mgrHistHtml}
       <div class="hof-metric-bar">
         <span class="flat-section-label mono" style="margin:0;">クラブ通算ランキング (${playerClub ? escapeCommHtml(playerClub.name) : ''})</span>
         <div class="inbox-filter-group">
           <button type="button" class="btn-inbox-filter ${sortKey === 'goals' ? 'active' : ''}" data-hof-sort="goals">得点</button>
           <button type="button" class="btn-inbox-filter ${sortKey === 'assists' ? 'active' : ''}" data-hof-sort="assists">アシスト</button>
           <button type="button" class="btn-inbox-filter ${sortKey === 'apps' ? 'active' : ''}" data-hof-sort="apps">出場</button>
+          <button type="button" class="btn-inbox-filter ${sortKey === 'cleanSheets' ? 'active' : ''}" data-hof-sort="cleanSheets">完封</button>
           <button type="button" class="btn-inbox-filter ${sortKey === 'momCount' ? 'active' : ''}" data-hof-sort="momCount">MOM</button>
         </div>
       </div>
