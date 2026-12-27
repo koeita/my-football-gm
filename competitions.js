@@ -1757,7 +1757,7 @@ function _pickWeightedFromEntries(entries, virtualOtherWeight = 0) {
 /**
  * 他国リーグ／カップの1試合結果（スコア・勝敗）を、そのクラブに紐づく既存選手（euroTransferList 等）の成績へ同期反映する
  */
-function _syncForeignClubMatchPlayerStats(club, scored, conceded, isWin, isDraw, playerIndex) {
+function _syncForeignClubMatchPlayerStats(club, scored, conceded, isWin, isDraw, playerIndex, compKey = null) {
   if (!club || !club.id || !playerIndex) return;
   const clubPlayers = playerIndex.get(club.id);
   if (!clubPlayers || clubPlayers.length === 0) return;
@@ -1966,11 +1966,55 @@ function _syncForeignClubMatchPlayerStats(club, scored, conceded, isWin, isDraw,
         ext.goalsConceded += safeConceded;
         ext.psxgFaced = Number((ext.psxgFaced + safeConceded * 0.8 + 0.45).toFixed(2));
       }
+      if (compKey && typeof ensureCompetitionStatsBucket === 'function') {
+        const bkt = ensureCompetitionStatsBucket(compKey);
+        if (bkt) {
+          if (!bkt[p.id]) {
+            bkt[p.id] = {
+              id: p.id, name: p.name, fullName: p.fullName || p.name, nationality: p.nationality || null,
+              pos, squadNumber: p.squadNumber || null, clubId: club.id, clubName: club.name, isPlayerClub: false,
+              apps: 0, ratedApps: 0, goals: 0, assists: 0, totalRating: 0, cleanSheets: 0, momCount: 0, yellowCards: 0, redCards: 0,
+              ...(typeof createEmptyPlayerExtStats === 'function' ? createEmptyPlayerExtStats() : {})
+            };
+          }
+          const e = bkt[p.id];
+          e.apps += 1;
+          e.ratedApps = (e.ratedApps || 0) + 1;
+          e.goals += gIn;
+          e.assists += aIn;
+          e.totalRating = Number(((e.totalRating || 0) + rat).toFixed(2));
+          if (isStarterMatch && isDefOrGk && safeConceded === 0) e.cleanSheets += 1;
+          e.starts = (e.starts || 0) + (isStarterMatch ? 1 : 0);
+          e.subApps = (e.subApps || 0) + (isStarterMatch ? 0 : 1);
+          e.minutes = (e.minutes || 0) + mins;
+          e.shots = (e.shots || 0) + sh;
+          e.shotsOnTarget = (e.shotsOnTarget || 0) + sot;
+          e.xg = Number(((e.xg || 0) + gIn * 0.34 + Math.max(0, sh - gIn) * 0.09).toFixed(2));
+          e.dribbles = (e.dribbles || 0) + (isGk ? 0 : Math.round((isFw ? 1.8 : (isDef ? 0.4 : 1.1)) * mr));
+          e.keyPasses = (e.keyPasses || 0) + (isGk ? 0 : Math.max(aIn, Math.round((isDef ? 0.5 : 1.3) * mr)));
+          e.xa = Number(((e.xa || 0) + aIn * 0.28 + (isGk ? 0 : 0.08 * mr)).toFixed(2));
+          e.passesAttempted = (e.passesAttempted || 0) + pa;
+          e.passesCompleted = (e.passesCompleted || 0) + pc;
+          e.crosses = (e.crosses || 0) + (['LW', 'RW', 'WG', 'LB', 'RB', 'LWB', 'RWB', 'LM', 'RM'].includes(pos) ? Math.round(1.2 * mr) : 0);
+          e.longBallsCompleted = (e.longBallsCompleted || 0) + ((isGk || pos === 'CB' || pos === 'DM') ? Math.round(2.4 * mr) : Math.round(0.6 * mr));
+          e.tackles = (e.tackles || 0) + (isGk ? 0 : Math.round((isDef || pos === 'DM' ? 2.2 : 1.0) * mr));
+          e.interceptions = (e.interceptions || 0) + (isGk ? 0 : Math.round((isDef || pos === 'DM' ? 1.5 : 0.6) * mr));
+          e.clearances = (e.clearances || 0) + (pos === 'CB' ? Math.round(3.4 * mr) : (isDef || isGk ? Math.round(1.4 * mr) : 0));
+          e.blocks = (e.blocks || 0) + (pos === 'CB' ? Math.round(0.8 * mr) : 0);
+          e.aerialsWon = (e.aerialsWon || 0) + ((pos === 'CB' || pos === 'CF' || pos === 'ST') ? Math.round(2.1 * mr) : Math.round(0.6 * mr));
+          e.fouls = (e.fouls || 0) + (isGk ? 0 : Math.round(0.9 * mr));
+          if (isGk) {
+            e.saves = (e.saves || 0) + Math.max(1, Math.round(2.6 + Math.random() * 2.5));
+            e.goalsConceded = (e.goalsConceded || 0) + safeConceded;
+            e.psxgFaced = Number(((e.psxgFaced || 0) + safeConceded * 0.8 + 0.45).toFixed(2));
+          }
+        }
+      }
     }
   }
 }
 
-function _advanceForeignDivOneWeek(divObj, playerIndex = null) {
+function _advanceForeignDivOneWeek(divObj, playerIndex = null, compKey = null) {
   if (!divObj || !Array.isArray(divObj.clubs) || !Array.isArray(divObj.schedule)) return;
   const weekIdx = divObj.currentWeek || 0;
   if (weekIdx >= divObj.schedule.length) return;
@@ -2025,10 +2069,34 @@ function _advanceForeignDivOneWeek(divObj, playerIndex = null) {
     if (a.recentForm.length > 5) a.recentForm.shift();
 
     // 方式A: 該当クラブの既存選手（移籍リスト・欧州戦クラブ）のみチーム得失点と同期更新
-    _syncForeignClubMatchPlayerStats(h, res.homeScore, res.awayScore, isHomeWin, isDraw, pIndex);
-    _syncForeignClubMatchPlayerStats(a, res.awayScore, res.homeScore, isAwayWin, isDraw, pIndex);
+    _syncForeignClubMatchPlayerStats(h, res.homeScore, res.awayScore, isHomeWin, isDraw, pIndex, compKey);
+    _syncForeignClubMatchPlayerStats(a, res.awayScore, res.homeScore, isAwayWin, isDraw, pIndex, compKey);
+
+    if (typeof recordMatchTeamStatsForClubs === 'function') {
+      const mkSimpleScorers = (cnt, seedBase) => {
+        const list = [];
+        const types = ['openPlay', 'openPlay', 'counter', 'crossHeader', 'corner', 'longShot', 'penalty'];
+        for (let gi = 0; gi < cnt; gi++) {
+          list.push({ minute: 5 + ((seedBase * 19 + gi * 23) % 83), goalType: types[(seedBase + gi * 3) % types.length] });
+        }
+        return list;
+      };
+      const fKey = compKey || (divObj && divObj.country && divObj.division ? `foreign:${divObj.country}:${divObj.division}` : 'foreign_div');
+      recordMatchTeamStatsForClubs(fKey, h, a, {
+        week: weekIdx + 1,
+        compKey: fKey,
+        homeScore: res.homeScore,
+        awayScore: res.awayScore,
+        homeScorers: mkSimpleScorers(res.homeScore, weekIdx * 7 + (h.played || 1)),
+        awayScorers: mkSimpleScorers(res.awayScore, weekIdx * 11 + (a.played || 1))
+      });
+    }
   }
   divObj.currentWeek = weekIdx + 1;
+}
+
+if (typeof window !== 'undefined') {
+  window._buildForeignClubPlayersIndex = _buildForeignClubPlayersIndex;
 }
 
 
@@ -2271,7 +2339,7 @@ function ensureForeignLeaguesInitialized(forceResetStats = false) {
             let guard = 0;
             while ((divObj.currentWeek || 0) < targetW && guard < 60) {
               guard++;
-              _advanceForeignDivOneWeek(divObj, pIdx);
+              _advanceForeignDivOneWeek(divObj, pIdx, `foreign:${cc}:${dk}`);
             }
           }
           continue;
@@ -2329,7 +2397,7 @@ function advanceForeignLeaguesForDay(dayIndex) {
       while ((divObj.currentWeek || 0) < targetW && guard < 60) {
         guard++;
         if (!sharedPlayerIndex) sharedPlayerIndex = _buildForeignClubPlayersIndex();
-        _advanceForeignDivOneWeek(divObj, sharedPlayerIndex);
+        _advanceForeignDivOneWeek(divObj, sharedPlayerIndex, `foreign:${cc}:${dk}`);
       }
     }
     if (entry.cup) {
@@ -2359,7 +2427,7 @@ function syncForeignLeaguesToSeasonEnd() {
       while ((divObj.currentWeek || 0) < divObj.schedule.length && guard < 60) {
         guard++;
         if (!sharedPlayerIndex) sharedPlayerIndex = _buildForeignClubPlayersIndex();
-        _advanceForeignDivOneWeek(divObj, sharedPlayerIndex);
+        _advanceForeignDivOneWeek(divObj, sharedPlayerIndex, `foreign:${cc}:${dk}`);
       }
     }
     if (entry.cup) {

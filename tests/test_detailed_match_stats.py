@@ -577,6 +577,8 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
         self.assertIn('id="stats-domain-tabs"', html)
         self.assertIn('id="stats-per90-toggle"', html)
         self.assertIn('id="roster-preset-bar"', html)
+        # 個人スタッツ表は5列のみ（副指標列なし）
+        self.assertNotIn('<th class="col-num">副指標</th>', html)
 
         script = r"""
         const fs = require('fs');
@@ -649,6 +651,7 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
         const ctx = vm.createContext({
           console, Math, Number, String, Array, Object, Set, Map,
           window: {},
+          clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
           POS_ROLE_GROUP: { GK: 'GK', CB: 'DF', CM: 'MF', CF: 'FW' },
           getClubDivision: () => 'd1',
           getLeagueClubsByDivision: () => [clubA, clubB],
@@ -669,6 +672,20 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
         const analytics = ctx.buildClubDetailStatsAnalyticsHtml({ clubObj: clubA, isEuropean: false, players: clubA.players }, 'pass');
         const gkLeader = ctx.buildClubDetailStatsAnalyticsHtml({ clubObj: clubA, isEuropean: false, players: clubA.players }, 'gk');
 
+        // 他国クラブ＆既存セーブ(seasonTeamStats未記録)でも schedule からホーム/アウェイ別戦績＆チーム分析が出ること
+        const fClub1 = { id: 'esp_1', name: 'マドリード・R', played: 2, won: 2, drawn: 0, lost: 0, gf: 5, ga: 1, pts: 6, basePower: 77 };
+        const fClub2 = { id: 'esp_2', name: 'バルセロナ・C', played: 2, won: 0, drawn: 0, lost: 2, gf: 1, ga: 5, pts: 0, basePower: 75 };
+        const fSched = [
+          [{ homeId: 'esp_1', awayId: 'esp_2', homeScore: 3, awayScore: 0, played: true }],
+          [{ homeId: 'esp_2', awayId: 'esp_1', homeScore: 1, awayScore: 2, played: true }]
+        ];
+        const foreignAnalytics = ctx.buildClubDetailStatsAnalyticsHtml({
+          clubObj: { id: 'esp_1', name: 'マドリード・R' },
+          isEuropean: true,
+          players: [pFw],
+          foreignLeagueMeta: { cc: 'ESP', divKey: 'd1', club: fClub1, divObj: { clubs: [fClub1, fClub2], schedule: fSched } }
+        }, 'goals');
+
         const atkCols = ctx._buildSquadPresetColumns('attack').map(c => c.col);
         const passCols = ctx._buildSquadPresetColumns('pass').map(c => c.col);
         const defCols = ctx._buildSquadPresetColumns('defense').map(c => c.col);
@@ -683,6 +700,7 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
           tDomainLabels: tDomains.map(d => d.label),
           teamGaAsc: Boolean(exported.TEAM_STATS_CATEGORIES.teamGa.asc),
           analytics,
+          foreignAnalytics,
           gkLeaderHtml: gkLeader.leadersHtml,
           presetLabels: exported.SQUAD_STATS_PRESETS.map(p => p.label),
           atkCols, passCols, defCols, discCols,
@@ -711,6 +729,14 @@ class TestDetailedMatchStatsPhase1(unittest.TestCase):
         self.assertIn('カウンター', a['patternHtml'])
         self.assertIn('KP 28', a['leadersHtml'])
         self.assertIn('SV 38 / 5CS', out['gkLeaderHtml'])
+
+        # 他国クラブ＆既存セーブからのホーム/アウェイ戦績・チーム分析補完検証
+        fa = out['foreignAnalytics']
+        self.assertIn('HOME', fa['venueHtml'])
+        self.assertIn('AWAY', fa['venueHtml'])
+        self.assertIn('3-0 (+3)', fa['venueHtml'])
+        self.assertIn('2-1 (+1)', fa['venueHtml'])
+        self.assertIn('(1位)', fa['analyticsHtml'])
 
         # スカッド5プリセットとソート検証
         self.assertEqual(out['presetLabels'], ['基本', '攻撃', 'パス', '守備・GK', '出場・反則'])
