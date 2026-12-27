@@ -4988,7 +4988,15 @@ const GM_RANK_TIERS = [
 ];
 
 const GM_ACHIEVEMENTS_CATALOG = [
-  // チーム記録・昇格再建（トロフィールームのタイトル・偉業プレートと重複しない経営・記録系）
+  // 偉業（旧トロフィールームの偉業プレートを統合）
+  { id: 'domestic_double', category: '偉業', name: '国内二冠', desc: '同一シーズンに1部リーグと国内カップを制覇する', pts: 160 },
+  { id: 'season_treble', category: '偉業', name: 'シーズン三冠', desc: '同一シーズンに公式タイトルを3冠以上獲得する', pts: 300 },
+  { id: 'unbeaten_league', category: '偉業', name: '無敗優勝', desc: 'リーグ戦を無敗（0敗）で制覇する', pts: 280 },
+  { id: 'euro_sweep', category: '偉業', name: '欧州三大会制覇', desc: 'ECT・EPC・ECS の全3大会を獲得する', pts: 350 },
+  { id: 'eng_pyramid', category: '偉業', name: 'イングランド下剋上', desc: 'ENG-D3 または D4 と ENG-D1 の両方を制覇する', pts: 260 },
+  { id: 'five_nations_d1', category: '偉業', name: '欧州五大リーグ完全制覇', desc: 'ENG・ESP・ITA・GER・FRA の全1部リーグを制覇する', pts: 500 },
+
+  // チーム記録・昇格再建
   { id: 'league_three_peat', category: '記録', name: '王朝樹立（D1三連覇）', desc: '1部リーグで3シーズン連続優勝を達成する', pts: 220 },
   { id: 'points_90_plus', category: '記録', name: '圧倒的覇者', desc: 'D1で勝点90以上を記録する', pts: 140 },
   { id: 'first_promotion', category: '再建', name: '昇格の立役者', desc: '下部ディビジョンから上位リーグへ昇格する', pts: 80 },

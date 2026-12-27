@@ -921,6 +921,18 @@ function saveGameToStorage(force = false, targetSlot = null) {
         facilities: gameState.facilities,
         facilitiesVersion: gameState.facilitiesVersion || 2,
         lastSettlement: gameState.lastSettlement,
+        lastSeasonSummaryHubCtx: (gameState.lastSeasonSummaryHubCtx && typeof gameState.lastSeasonSummaryHubCtx === 'object')
+          ? {
+              season: gameState.lastSeasonSummaryHubCtx.season,
+              divLabel: gameState.lastSeasonSummaryHubCtx.divLabel,
+              rank: gameState.lastSeasonSummaryHubCtx.rank,
+              clubId: (gameState.lastSeasonSummaryHubCtx.club && gameState.lastSeasonSummaryHubCtx.club.id) || gameState.lastSeasonSummaryHubCtx.clubId || null,
+              retiredLegends: Array.isArray(gameState.lastSeasonSummaryHubCtx.retiredLegends) ? gameState.lastSeasonSummaryHubCtx.retiredLegends : [],
+              pledgeEval: gameState.lastSeasonSummaryHubCtx.pledgeEval || null,
+              promoRelResult: gameState.lastSeasonSummaryHubCtx.promoRelResult || null,
+              jobOffers: Array.isArray(gameState.lastSeasonSummaryHubCtx.jobOffers) ? gameState.lastSeasonSummaryHubCtx.jobOffers : []
+            }
+          : null,
         incomingOffers: gameState.incomingOffers || [],
         outgoingOffers: gameState.outgoingOffers || [],
         offersSubtab: gameState.offersSubtab || 'incoming',
@@ -1690,6 +1702,7 @@ function resetGameStateForLoad() {
     facilitiesVersion: 2,
     facilityFeedback: '',
     lastSettlement: null,
+    lastSeasonSummaryHubCtx: null,
     selectedPlayerId: null,
     selectedSlotIndex: null,
     profileModalPlayerId: null,
@@ -2289,6 +2302,15 @@ function loadGameFromStorage(targetSlot = null) {
     if (!Array.isArray(gameState.seasonChronicleSummary)) gameState.seasonChronicleSummary = [];
     if (!Array.isArray(gameState.pendingJobApplications)) gameState.pendingJobApplications = [];
     if (typeof gameState.seasonEndPressDoneSeason !== 'number') gameState.seasonEndPressDoneSeason = null;
+    if (gameState.isSeasonOver && !gameState.isGameOver && gameState.lastSeasonSummaryHubCtx && typeof gameState.lastSeasonSummaryHubCtx === 'object') {
+      if (!gameState.lastSeasonSummaryHubCtx.settlement && gameState.lastSettlement) {
+        gameState.lastSeasonSummaryHubCtx.settlement = gameState.lastSettlement;
+      }
+      if (!gameState.lastSeasonSummaryHubCtx.awards && Array.isArray(gameState.seasonAwardsHistory)) {
+        const sNumHub = gameState.lastSeasonSummaryHubCtx.season || gameState.season || 1;
+        gameState.lastSeasonSummaryHubCtx.awards = gameState.seasonAwardsHistory.find(a => a && a.season === sNumHub) || null;
+      }
+    }
     if (typeof ensureGmCareer === 'function') ensureGmCareer();
     if (!gameState.pressConferenceState || typeof gameState.pressConferenceState !== 'object') {
       gameState.pressConferenceState = { lastDayIdx: -99, triggeredKeys: {}, streakWin: 0, streakLoss: 0 };

@@ -48885,6 +48885,10 @@ body:not(.main-menu-active) .tab-view {
   padding: 8px 14px 14px;
 }
 
+.season-hub-body {
+  padding-bottom: calc(18px + var(--safe-bottom, 0px));
+}
+
 .bulk-renewal-footer,
 .season-hub-footer {
   flex-shrink: 0;
@@ -49470,56 +49474,14 @@ body:not(.main-menu-active) .tab-view {
   text-align: right;
 }
 
-/* 歴代ベスト11（フラット整列・顔付き） */
-.best-xi-group-label {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--text-muted);
-  padding: 10px 0 4px;
-  letter-spacing: 0.04em;
+/* 歴代ベスト11（ハーフコート作戦ボード流用） */
+.best-xi-pitch-wrap {
+  margin-top: 4px;
 }
 
-.best-xi-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 9px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.best-xi-left {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.best-xi-info {
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.best-xi-name-line {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-}
-
-.best-xi-name {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: var(--text-main);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.best-xi-right {
-  flex-shrink: 0;
-  white-space: nowrap;
-  font-size: 12px;
-  color: var(--text-main);
+.best-xi-stat-pill {
+  color: var(--accent-green);
+  font-size: 9.5px;
+  min-width: 24px;
+  text-align: center;
 }

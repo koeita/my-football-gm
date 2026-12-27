@@ -14278,8 +14278,11 @@ function handleGmDutyAction(actionKey) {
   }
 
   if (actionKey === 'open-season-summary-hub') {
-    if (gameState.lastSeasonSummaryHubCtx && typeof openSeasonSummaryHubModal === 'function') {
-      openSeasonSummaryHubModal(gameState.lastSeasonSummaryHubCtx);
+    const hubCtx = (typeof resolveSeasonSummaryHubCtx === 'function')
+      ? resolveSeasonSummaryHubCtx()
+      : gameState.lastSeasonSummaryHubCtx;
+    if (hubCtx && typeof openSeasonSummaryHubModal === 'function') {
+      openSeasonSummaryHubModal(hubCtx);
     }
     return;
   }
@@ -21687,7 +21690,7 @@ function renderGmDuties() {
       desc: `資金 ${formatMoney(playerClub.funds)} の債務超過によりキャリア終了となりました`,
       action: 'restart-game'
     });
-  } else if (gameState.isSeasonOver && gameState.lastSeasonSummaryHubCtx) {
+  } else if (gameState.isSeasonOver && (gameState.lastSeasonSummaryHubCtx || gameState.lastSettlement)) {
     duties.push({
       level: 'normal',
       badge: '総括',
@@ -47841,6 +47844,7 @@ function renderClubRecordsView() {
       ${chronicleHtml}
     `;
   } else if (subtab === 'gm-career') {
+    if (typeof syncGmAchievementsFromTrophyRoom === 'function') syncGmAchievementsFromTrophyRoom();
     const gc = typeof ensureGmCareer === 'function' ? ensureGmCareer() : { reputationPts: 0, clubTenures: [], unlockedAchievements: {}, countriesWon: [], totalSeasonsCompleted: 0, totalTitles: 0 };
     const rankInfo = typeof getGmRankTier === 'function' ? getGmRankTier(gc.reputationPts || 0) : { current: { title: '新人GM', badge: 'RANK I', colorClass: 'text-muted' }, next: null };
     const catalog = (typeof GM_ACHIEVEMENTS_CATALOG !== 'undefined' && Array.isArray(GM_ACHIEVEMENTS_CATALOG)) ? GM_ACHIEVEMENTS_CATALOG : [];
@@ -47899,7 +47903,6 @@ function renderClubRecordsView() {
         </div>
         <div class="gm-career-actions">
           <button type="button" class="btn btn-secondary btn-sm" data-open-job-market="1">転職・公募市場</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-open-trophy-room="career">偉業・トロフィー</button>
         </div>
       </div>
       <div class="ui-plate-grid cols-2" style="margin-bottom:14px;">
@@ -47908,13 +47911,13 @@ function renderClubRecordsView() {
           <span class="ui-plate-val mono">${gc.totalTitles || 0}冠 / ${gc.totalSeasonsCompleted || 0}季</span>
         </div>
         <div class="ui-stat-plate">
-          <span class="ui-plate-label">経営実績 / 制覇国</span>
+          <span class="ui-plate-label">偉業・実績 / 制覇国</span>
           <span class="ui-plate-val mono">${unlockedCount}/${catalog.length} · ${(gc.countriesWon || []).length}ヵ国</span>
         </div>
       </div>
       <div class="flat-section-label mono">歴任クラブ戦績</div>
       <div class="hof-manager-list">${tenuresHtml}</div>
-      <div class="flat-section-label mono" style="margin-top:14px;">GM経営・キャリア実績 (${unlockedCount}/${catalog.length})</div>
+      <div class="flat-section-label mono" style="margin-top:14px;">GM偉業・実績 (${unlockedCount}/${catalog.length})</div>
       <div class="hof-rank-list">${achRowsHtml}</div>
     `;
   } else if (subtab === 'best-xi') {
@@ -47924,31 +47927,49 @@ function renderClubRecordsView() {
     } else {
       const nodesHtml = xiNodes.map(node => {
         const spec = node.avatarSpec || { id: node.id, name: node.name, pos: node.pos || node.slotPos };
+        const shortName = String(node.name || '').split(' ').slice(-1)[0] || node.name || '';
         const avatarHtml = (typeof getPlayerAvatarHtml === 'function')
-          ? getPlayerAvatarHtml(spec, playerClub, 'avatar-sm awards-best11-avatar', 32)
+          ? getPlayerAvatarHtml(spec, playerClub, 'cd-pitch-avatar', 48)
           : '';
         const canOpen = Boolean(node.id && typeof findPlayerWithContextById === 'function' && findPlayerWithContextById(node.id));
-        const statTag = node.slotPos === 'GK'
+        const statPillText = node.slotPos === 'GK'
+          ? `${node.cleanSheets || 0}CS`
+          : `${node.goals || 0}G`;
+        const titleStat = node.slotPos === 'GK'
           ? `${node.apps || 0}試 ${node.cleanSheets || 0}CS`
           : `${node.apps || 0}試 ${node.goals || 0}G ${node.assists || 0}A`;
+        const numHtml = node.squadNumber ? `<span class="cd-node-num mono">${escapeCommHtml(String(node.squadNumber))}</span>` : '';
         return `
-          <div class="awards-best11-node is-player-club ${canOpen ? 'is-clickable' : ''}" style="left:${node.x}%; top:${node.y}%;" ${canOpen ? `data-award-profile-id="${escapeCommHtml(node.id)}"` : ''}>
-            <div class="awards-best11-avatar-wrap">${avatarHtml}<span class="awards-best11-pos pos-${escapeCommHtml(node.slotPos)} mono">${escapeCommHtml(node.slotPos)}</span></div>
-            <div class="awards-best11-name">${escapeCommHtml(node.name)}</div>
-            <div class="awards-best11-sub mono">${statTag}</div>
-          </div>
+          <button type="button" class="club-detail-pitch-node ${canOpen ? 'is-clickable' : ''}" style="left:${node.x.toFixed(2)}%; top:${node.y.toFixed(2)}%;" ${canOpen ? `data-award-profile-id="${escapeCommHtml(node.id)}"` : ''} title="${escapeCommHtml(node.name || '')} (${escapeCommHtml(node.slotPos)}) ${escapeCommHtml(titleStat)}">
+            <span class="cd-node-avatar-wrap">
+              <span class="cd-node-avatar-circle">${avatarHtml}</span>
+              <span class="cd-node-ovr mono best-xi-stat-pill">${escapeCommHtml(statPillText)}</span>
+            </span>
+            <span class="cd-node-label">${numHtml}<span class="cd-node-name">${escapeCommHtml(shortName)}</span></span>
+          </button>
         `;
       }).join('');
 
+      const emblemSvg = (typeof getClubEmblemSvg === 'function' && playerClub)
+        ? getClubEmblemSvg(playerClub, 18)
+        : '';
       contentHtml = `
-        <div class="awards-section-block">
-          <div class="flat-section-label mono">${playerClub ? escapeCommHtml(playerClub.name) : ''} 歴代ベストイレブン (4-3-3)</div>
-          <div class="awards-best11-pitch">
-            <div class="awards-pitch-midline" aria-hidden="true"></div>
-            <div class="awards-pitch-circle" aria-hidden="true"></div>
-            <div class="awards-pitch-box-top" aria-hidden="true"></div>
-            <div class="awards-pitch-box-bottom" aria-hidden="true"></div>
+        <div class="club-detail-pitch-wrap best-xi-pitch-wrap">
+          <div class="club-detail-pitch-stage">
+            <div class="cd-pitch-lines" aria-hidden="true">
+              <span class="cd-pitch-halfway-line"></span>
+              <span class="cd-pitch-center-circle"></span>
+              <span class="cd-pitch-center-dot"></span>
+              <span class="cd-pitch-pen-arc"></span>
+              <span class="cd-pitch-pen-box"></span>
+              <span class="cd-pitch-goal-box"></span>
+            </div>
             ${nodesHtml}
+          </div>
+          <div class="club-detail-pitch-footer">
+            ${emblemSvg ? `<span class="cd-pitch-footer-emblem">${emblemSvg}</span>` : ''}
+            <span class="cd-pitch-footer-club">${playerClub ? escapeCommHtml(playerClub.name) : ''} 歴代ベスト11</span>
+            <span class="cd-pitch-footer-form mono">4-3-3</span>
           </div>
         </div>
       `;
@@ -54397,7 +54418,7 @@ function flushQueuedPressConference() {
   return true;
 }
 
-function maybeTriggerPressConference(triggerType, payload = {}) {
+function maybeTriggerPressConference(triggerType, payload = {}, options = {}) {
   if (typeof appSettings !== 'undefined' && appSettings.pressConferenceEnabled === false) return false;
   if (typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason) return false;
   if (gameState.isGameOver) return false;
@@ -54417,11 +54438,11 @@ function maybeTriggerPressConference(triggerType, payload = {}) {
   pcs.triggeredKeys[scenario.key] = true;
   pcs.lastDayIdx = dayIdx;
 
-  if (isBlockingModalVisibleForPress()) {
+  if (isBlockingModalVisibleForPress() && !options.ignoreBlocking) {
     pcs.queuedScenario = scenario;
     return true;
   }
-  openPressConferenceModal(scenario);
+  openPressConferenceModal(scenario, options);
   return true;
 }
 
@@ -54690,13 +54711,22 @@ function enqueueAwardPressConference({ category = '受賞会見', title = '', pl
   return true;
 }
 
-function openPressConferenceModal(scenario) {
+let _pressModalOnCloseCb = null;
+
+function openPressConferenceModal(scenario, options = {}) {
   if (!scenario) return;
+  const onCloseCb = (options && typeof options.onClose === 'function') ? options.onClose : null;
   if (typeof GmCinemaEvents !== 'undefined' && typeof GmCinemaEvents.openPress3D === 'function' && Array.isArray(scenario.choices) && scenario.choices.length > 0) {
-    if (GmCinemaEvents.openPress3D(scenario)) return;
+    if (GmCinemaEvents.openPress3D(scenario, { onClose: onCloseCb })) return;
   }
+  _pressModalOnCloseCb = onCloseCb;
   const modal = document.getElementById('press-conference-modal');
-  if (!modal) return;
+  if (!modal) {
+    const cb = _pressModalOnCloseCb;
+    _pressModalOnCloseCb = null;
+    if (cb) cb();
+    return;
+  }
 
   const catEl = document.getElementById('press-conf-category');
   const dateEl = document.getElementById('press-conf-date');
@@ -54768,6 +54798,14 @@ function openPressConferenceModal(scenario) {
     modal.classList.add('hidden');
     if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.setPressAmbience === 'function') {
       SoundEngine.setPressAmbience(false);
+    }
+    const cb = _pressModalOnCloseCb;
+    _pressModalOnCloseCb = null;
+    if (cb) {
+      if (typeof renderAll === 'function') renderAll();
+      if (typeof saveGameToStorage === 'function') saveGameToStorage(false);
+      cb();
+      return;
     }
     if (typeof flushNextGmModalOrUnlock === 'function') {
       flushNextGmModalOrUnlock();
@@ -58638,41 +58676,105 @@ function syncSkipPresetBar() {
 
 let _seasonHubState = null;
 
-function closeSeasonSummaryHubModal(triggerPress = false) {
+function resolveSeasonSummaryHubCtx() {
+  if (gameState.lastSeasonSummaryHubCtx && typeof gameState.lastSeasonSummaryHubCtx === 'object') {
+    const raw = gameState.lastSeasonSummaryHubCtx;
+    const club = raw.club || (raw.clubId && typeof getClubById === 'function' ? getClubById(raw.clubId) : null) || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
+    const season = raw.season || gameState.season || 1;
+    const awards = raw.awards || (Array.isArray(gameState.seasonAwardsHistory) ? gameState.seasonAwardsHistory.find(a => a && a.season === season) : null) || null;
+    return {
+      ...raw,
+      club,
+      season,
+      settlement: raw.settlement || gameState.lastSettlement || null,
+      awards,
+      jobOffers: Array.isArray(gameState.pendingGmJobOffers) ? gameState.pendingGmJobOffers : (Array.isArray(raw.jobOffers) ? raw.jobOffers : [])
+    };
+  }
+  if (!gameState.isSeasonOver || !gameState.lastSettlement) return null;
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  const season = gameState.lastSettlement.season || gameState.season || 1;
+  const activeCountry = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
+  const divKey = gameState.playerDivision || (club && club.division) || 'd1';
+  const divLabel = typeof getDivisionCode === 'function' ? getDivisionCode(divKey, activeCountry) : `${activeCountry}-${String(divKey).toUpperCase()}`;
+  const awards = Array.isArray(gameState.seasonAwardsHistory)
+    ? (gameState.seasonAwardsHistory.find(a => a && a.season === season) || null)
+    : null;
+  const rebuilt = {
+    club,
+    season,
+    divLabel,
+    rank: gameState.lastSettlement.rank || 1,
+    settlement: gameState.lastSettlement,
+    awards,
+    retiredLegends: [],
+    pledgeEval: null,
+    promoRelResult: gameState.lastPromotionRelegation || null,
+    jobOffers: Array.isArray(gameState.pendingGmJobOffers) ? gameState.pendingGmJobOffers : []
+  };
+  gameState.lastSeasonSummaryHubCtx = rebuilt;
+  return rebuilt;
+}
+
+function closeSeasonSummaryHubModal() {
   const modal = document.getElementById('season-summary-hub-modal');
   const wasOpen = Boolean(modal && !modal.classList.contains('hidden'));
   if (modal) modal.classList.add('hidden');
   if (wasOpen && typeof setBodyModalLock === 'function') setBodyModalLock(false);
-  const st = _seasonHubState;
   _seasonHubState = null;
   if (typeof renderAll === 'function') renderAll();
-  if (triggerPress && st && typeof maybeTriggerPressConference === 'function') {
-    if (gameState.seasonEndPressDoneSeason !== st.season && (typeof appSettings === 'undefined' || appSettings.pressConferenceEnabled !== false)) {
-      gameState.seasonEndPressDoneSeason = st.season;
-      maybeTriggerPressConference('season_end_review', {
-        achieved: st.rank <= ((st.club && st.club.targetRank) || 4),
-        rank: st.rank,
-        divLabel: st.divLabel
-      });
-    }
-  }
 }
 
-function openSeasonSummaryHubModal(ctx = {}) {
+function openSeasonSummaryHubModal(ctx = {}, options = {}) {
   const modal = document.getElementById('season-summary-hub-modal');
   const tagEl = document.getElementById('season-hub-tag');
   const titleEl = document.getElementById('season-hub-title');
   const subnavEl = document.getElementById('season-hub-subnav');
   const bodyEl = document.getElementById('season-hub-body');
-  const footerEl = document.getElementById('season-hub-footer');
-  if (!modal || !bodyEl || !footerEl) return false;
+  if (!modal || !bodyEl) return false;
+
+  const targetSeason = ctx.season || gameState.season || 1;
+  const targetClub = ctx.club || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
+  const targetRank = ctx.rank || 1;
+  const targetDivLabel = ctx.divLabel || 'ENG-D1';
+
+  // 年間総括が初めて開くタイミングで、設定ONかつ未実施なら総括会見を1回強制起動し、終了後に年間総括ハブを表示する
+  const skipPressOnce = Boolean(options && options.skipPress);
+  const pressEnabled = typeof appSettings === 'undefined' || appSettings.pressConferenceEnabled !== false;
+  if (
+    !skipPressOnce
+    && !gameState.isGameOver
+    && pressEnabled
+    && gameState.seasonEndPressDoneSeason !== targetSeason
+    && typeof maybeTriggerPressConference === 'function'
+  ) {
+    gameState.seasonEndPressDoneSeason = targetSeason;
+    const triggered = maybeTriggerPressConference(
+      'season_end_review',
+      {
+        achieved: targetRank <= ((targetClub && targetClub.targetRank) || 4),
+        rank: targetRank,
+        divLabel: targetDivLabel
+      },
+      {
+        ignoreBlocking: true,
+        onClose: () => {
+          openSeasonSummaryHubModal(ctx, { skipPress: true });
+        }
+      }
+    );
+    if (triggered) {
+      if (typeof saveGameToStorage === 'function') saveGameToStorage(false);
+      return true;
+    }
+  }
 
   _seasonHubState = {
     tab: 'overview',
-    club: ctx.club || (typeof getPlayerClub === 'function' ? getPlayerClub() : null),
-    season: ctx.season || gameState.season || 1,
-    divLabel: ctx.divLabel || 'ENG-D1',
-    rank: ctx.rank || 1,
+    club: targetClub,
+    season: targetSeason,
+    divLabel: targetDivLabel,
+    rank: targetRank,
     settlement: ctx.settlement || gameState.lastSettlement || null,
     awards: ctx.awards || null,
     retiredLegends: Array.isArray(ctx.retiredLegends) ? ctx.retiredLegends : [],
@@ -58687,9 +58789,9 @@ function openSeasonSummaryHubModal(ctx = {}) {
   if (!modal.dataset.hubBound) {
     modal.dataset.hubBound = '1';
     const closeBtn = document.getElementById('btn-close-season-hub');
-    if (closeBtn) closeBtn.addEventListener('click', () => closeSeasonSummaryHubModal(false));
+    if (closeBtn) closeBtn.addEventListener('click', () => closeSeasonSummaryHubModal());
     modal.addEventListener('click', (e) => {
-      if (e.target === modal) closeSeasonSummaryHubModal(false);
+      if (e.target === modal) closeSeasonSummaryHubModal();
     });
     if (subnavEl) {
       subnavEl.addEventListener('click', (e) => {
@@ -59122,16 +59224,9 @@ function openSeasonSummaryHubModal(ctx = {}) {
       });
     }
 
-    const pressEnabled = typeof appSettings === 'undefined' || appSettings.pressConferenceEnabled !== false;
-    const pressAlreadyDone = gameState.seasonEndPressDoneSeason === st.season;
-    footerEl.innerHTML = `
-      ${pressEnabled ? `<button type="button" class="btn btn-secondary" id="btn-season-hub-press" ${pressAlreadyDone ? 'disabled' : ''}>${pressAlreadyDone ? '総括会見済' : '総括会見を開く'}</button>` : ''}
-      <button type="button" class="btn btn-primary" id="btn-season-hub-finish">閉じる</button>
-    `;
-    const pressBtn = document.getElementById('btn-season-hub-press');
-    if (pressBtn && !pressAlreadyDone) pressBtn.addEventListener('click', () => closeSeasonSummaryHubModal(true));
-    const finBtn = document.getElementById('btn-season-hub-finish');
-    if (finBtn) finBtn.addEventListener('click', () => closeSeasonSummaryHubModal(false));
+    if (st.tab === 'career') {
+      // フッター削除済
+    }
   };
 
   renderSeasonSummaryHubBody();
@@ -59489,7 +59584,21 @@ function evaluateGmAchievements(ctx = {}) {
   const uniqueClubIds = new Set((gc.clubTenures || []).map(t => t && t.clubId).filter(Boolean));
   if (club && club.id) uniqueClubIds.add(club.id);
 
+  // 旧トロフィールーム偉業プレートからの判定ストア（このキャリア）
+  const trStore = (typeof TrophyRoom !== 'undefined' && TrophyRoom && typeof TrophyRoom.getStoreForScope === 'function')
+    ? TrophyRoom.getStoreForScope('career')
+    : null;
+  const hasTrMilestone = (mid) => Boolean(trStore && trStore.milestones && trStore.milestones[mid]);
+  const hasTrTrophy = (tid) => Boolean(trStore && trStore.trophies && trStore.trophies[tid] && trStore.trophies[tid].count > 0);
+  const seasonOfficialTitlesCount = (ctx.wonD1 ? 1 : 0) + (ctx.wonNatCup ? 1 : 0) + (ctx.wonLgCup ? 1 : 0) + (ctx.wonEct ? 1 : 0) + (ctx.wonEpc ? 1 : 0) + (ctx.wonEcs ? 1 : 0);
+
   const checks = {
+    domestic_double: () => Boolean(hasTrMilestone('domestic_double') || (ctx.wonD1 && ctx.wonNatCup)),
+    season_treble: () => Boolean(hasTrMilestone('season_treble') || seasonOfficialTitlesCount >= 3),
+    unbeaten_league: () => Boolean(hasTrMilestone('unbeaten_league') || (club && ctx.wonAnyLeague && (club.played || 0) >= 20 && (club.lost || 0) === 0)),
+    euro_sweep: () => Boolean(hasTrMilestone('euro_sweep') || (hasTrTrophy('euro_ect') && hasTrTrophy('euro_epc') && hasTrTrophy('euro_ecs'))),
+    eng_pyramid: () => Boolean(hasTrMilestone('eng_pyramid') || ((hasTrTrophy('eng_d3') || hasTrTrophy('eng_d4')) && hasTrTrophy('eng_d1'))),
+    five_nations_d1: () => Boolean(hasTrMilestone('five_nations_d1') || (Array.isArray(gc.countriesWon) && ['ENG', 'ESP', 'ITA', 'GER', 'FRA'].every(c => gc.countriesWon.includes(c)))),
     league_three_peat: () => (gc.consecutiveD1Titles || 0) >= 3,
     points_90_plus: () => Boolean(club && ctx.wasDiv === 'd1' && (club.pts || 0) >= 90),
     first_promotion: () => promoted,
@@ -59530,6 +59639,33 @@ function evaluateGmAchievements(ctx = {}) {
   return newlyUnlocked;
 }
 
+function syncGmAchievementsFromTrophyRoom() {
+  if (typeof TrophyRoom === 'undefined' || !TrophyRoom || typeof TrophyRoom.getStoreForScope !== 'function') return [];
+  const catalog = (typeof GM_ACHIEVEMENTS_CATALOG !== 'undefined' && Array.isArray(GM_ACHIEVEMENTS_CATALOG))
+    ? GM_ACHIEVEMENTS_CATALOG
+    : [];
+  if (catalog.length === 0) return [];
+  const gc = ensureGmCareer();
+  const trStore = TrophyRoom.getStoreForScope('career');
+  if (!trStore) return [];
+  const ms = trStore.milestones || {};
+  const synced = [];
+  const milestoneIds = ['domestic_double', 'season_treble', 'unbeaten_league', 'euro_sweep', 'eng_pyramid', 'five_nations_d1'];
+  for (const mid of milestoneIds) {
+    if (!ms[mid] || gc.unlockedAchievements[mid]) continue;
+    const ach = catalog.find(a => a && a.id === mid);
+    if (!ach) continue;
+    gc.unlockedAchievements[mid] = {
+      season: gameState.season || 1,
+      seasonYear: ms[mid].seasonYear || '',
+      clubName: ms[mid].clubName || ''
+    };
+    gc.reputationPts = (gc.reputationPts || 0) + (ach.pts || 100);
+    synced.push(ach);
+  }
+  return synced;
+}
+
 function computeClubBestXI(hof) {
   const players = Object.values((hof && hof.players) || {}).filter(p => p && (p.apps || 0) > 0);
   if (players.length === 0) return [];
@@ -59557,18 +59693,26 @@ function computeClubBestXI(hof) {
     .map(p => ({ ...p, _xiScore: scoreFn(p), _xiGroup: posGroup(p.pos), _posUpper: String(p.pos || 'CM').toUpperCase() }))
     .sort((a, b) => b._xiScore - a._xiScore);
 
+  const preset433 = (typeof CLUB_DETAIL_FORMATION_COORDS !== 'undefined' && Array.isArray(CLUB_DETAIL_FORMATION_COORDS['4-3-3']))
+    ? CLUB_DETAIL_FORMATION_COORDS['4-3-3']
+    : [
+        { x: 50, y: 88 },
+        { x: 14, y: 68 }, { x: 38, y: 70 }, { x: 62, y: 70 }, { x: 86, y: 68 },
+        { x: 50, y: 52 }, { x: 26, y: 42 }, { x: 74, y: 42 },
+        { x: 18, y: 21 }, { x: 50, y: 14 }, { x: 82, y: 21 }
+      ];
   const slots = [
-    { slotPos: 'GK', targets: ['GK'], role: 'GK', x: 50, y: 86 },
-    { slotPos: 'LB', targets: ['LB', 'LWB', 'SB'], role: 'DF', x: 16, y: 66 },
-    { slotPos: 'CB', targets: ['CB'], role: 'DF', x: 38, y: 69 },
-    { slotPos: 'CB', targets: ['CB'], role: 'DF', x: 62, y: 69 },
-    { slotPos: 'RB', targets: ['RB', 'RWB', 'SB'], role: 'DF', x: 84, y: 66 },
-    { slotPos: 'CM', targets: ['DM', 'CM', 'LM'], role: 'MF', x: 24, y: 45 },
-    { slotPos: 'CM', targets: ['CM', 'DM', 'AM'], role: 'MF', x: 50, y: 49 },
-    { slotPos: 'CM', targets: ['AM', 'CM', 'RM'], role: 'MF', x: 76, y: 45 },
-    { slotPos: 'LW', targets: ['LW', 'LM', 'WG'], role: 'FW', x: 20, y: 20 },
-    { slotPos: 'ST', targets: ['ST', 'CF'], role: 'FW', x: 50, y: 14 },
-    { slotPos: 'RW', targets: ['RW', 'RM', 'WG'], role: 'FW', x: 80, y: 20 }
+    { slotPos: 'GK', targets: ['GK'], role: 'GK', x: preset433[0].x, y: preset433[0].y },
+    { slotPos: 'LB', targets: ['LB', 'LWB', 'SB'], role: 'DF', x: preset433[1].x, y: preset433[1].y },
+    { slotPos: 'CB', targets: ['CB'], role: 'DF', x: preset433[2].x, y: preset433[2].y },
+    { slotPos: 'CB', targets: ['CB'], role: 'DF', x: preset433[3].x, y: preset433[3].y },
+    { slotPos: 'RB', targets: ['RB', 'RWB', 'SB'], role: 'DF', x: preset433[4].x, y: preset433[4].y },
+    { slotPos: 'CM', targets: ['DM', 'CM'], role: 'MF', x: preset433[5].x, y: preset433[5].y },
+    { slotPos: 'CM', targets: ['CM', 'LM', 'DM'], role: 'MF', x: preset433[6].x, y: preset433[6].y },
+    { slotPos: 'CM', targets: ['AM', 'RM', 'CM'], role: 'MF', x: preset433[7].x, y: preset433[7].y },
+    { slotPos: 'LW', targets: ['LW', 'LM', 'WG'], role: 'FW', x: preset433[8].x, y: preset433[8].y },
+    { slotPos: 'ST', targets: ['ST', 'CF'], role: 'FW', x: preset433[9].x, y: preset433[9].y },
+    { slotPos: 'RW', targets: ['RW', 'RM', 'WG'], role: 'FW', x: preset433[10].x, y: preset433[10].y }
   ];
 
   const usedIds = new Set();
