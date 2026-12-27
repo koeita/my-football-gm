@@ -1001,6 +1001,10 @@ function saveGameToStorage(force = false, targetSlot = null) {
         monthlyAwardsHistory: Array.isArray(gameState.monthlyAwardsHistory) ? gameState.monthlyAwardsHistory.slice(0, 24) : [],
         monthlyPlayerBaseline: (gameState.monthlyPlayerBaseline && typeof gameState.monthlyPlayerBaseline === 'object') ? gameState.monthlyPlayerBaseline : {},
         clubHallOfFame: (gameState.clubHallOfFame && typeof gameState.clubHallOfFame === 'object') ? gameState.clubHallOfFame : { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, titleRaceNewsSeason: null, seasonTimeline: [], seasonTopTransfer: null },
+        clubHallOfFameByClubId: (gameState.clubHallOfFameByClubId && typeof gameState.clubHallOfFameByClubId === 'object') ? gameState.clubHallOfFameByClubId : {},
+        gmCareer: (gameState.gmCareer && typeof gameState.gmCareer === 'object') ? gameState.gmCareer : null,
+        worldWinnersHistory: Array.isArray(gameState.worldWinnersHistory) ? gameState.worldWinnersHistory : [],
+        seasonChronicleSummary: Array.isArray(gameState.seasonChronicleSummary) ? gameState.seasonChronicleSummary : [],
         pressConferenceState: (gameState.pressConferenceState && typeof gameState.pressConferenceState === 'object') ? gameState.pressConferenceState : { lastDayIdx: -99, triggeredKeys: {}, streakWin: 0, streakLoss: 0 },
         rivalryRecord: (gameState.rivalryRecord && typeof gameState.rivalryRecord === 'object') ? gameState.rivalryRecord : {},
         pendingGmJobOffers: Array.isArray(gameState.pendingGmJobOffers) ? gameState.pendingGmJobOffers : []
@@ -1771,6 +1775,10 @@ function resetGameStateForLoad() {
     monthlyAwardsHistory: [],
     monthlyPlayerBaseline: {},
     clubHallOfFame: { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, titleRaceNewsSeason: null },
+    clubHallOfFameByClubId: {},
+    gmCareer: null,
+    worldWinnersHistory: [],
+    seasonChronicleSummary: [],
     recordsSubtab: 'hall',
     hallOfFameSortKey: 'goals',
     selectedAwardSeason: null,
@@ -2272,6 +2280,10 @@ function loadGameFromStorage(targetSlot = null) {
       if (typeof gameState.clubHallOfFame.seasonTopTransfer === 'undefined') gameState.clubHallOfFame.seasonTopTransfer = null;
     }
     if (!Array.isArray(gameState.clubJournal)) gameState.clubJournal = [];
+    if (!gameState.clubHallOfFameByClubId || typeof gameState.clubHallOfFameByClubId !== 'object') gameState.clubHallOfFameByClubId = {};
+    if (!Array.isArray(gameState.worldWinnersHistory)) gameState.worldWinnersHistory = [];
+    if (!Array.isArray(gameState.seasonChronicleSummary)) gameState.seasonChronicleSummary = [];
+    if (typeof ensureGmCareer === 'function') ensureGmCareer();
     if (!gameState.pressConferenceState || typeof gameState.pressConferenceState !== 'object') {
       gameState.pressConferenceState = { lastDayIdx: -99, triggeredKeys: {}, streakWin: 0, streakLoss: 0 };
     } else {

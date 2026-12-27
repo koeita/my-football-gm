@@ -17,7 +17,7 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=20261222_2012">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261222_2012">
   <link rel="stylesheet" href="assets/fonts/fonts.css?v=20261223_2315">
-  <link rel="stylesheet" href="style.css?v=20261227_2110">
+  <link rel="stylesheet" href="style.css?v=20261227_2200">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -2582,6 +2582,28 @@
     </div>
   </div>
 
+  <!-- キャリア転職・公募（Job Market）ボトムシートモーダル -->
+  <div id="gm-job-market-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gm-job-market-title">
+    <div class="modal-card info-popup-card job-market-card">
+      <div class="info-popup-header">
+        <div class="info-popup-title-wrap">
+          <span class="info-popup-tag mono" id="gm-job-market-tag">CAREER JOB MARKET</span>
+          <h2 class="info-popup-title" id="gm-job-market-title">キャリア転職・公募市場</h2>
+        </div>
+        <button type="button" class="btn-modal-close mono" id="btn-close-gm-job-market" aria-label="閉じる" title="閉じる (Esc)">✕</button>
+      </div>
+      <div class="job-market-tabs season-hub-tabs" id="gm-job-market-subnav" role="tablist" aria-label="転職市場タブ">
+        <button type="button" class="season-hub-tab-btn active" data-jm-tab="domestic_d1" role="tab" aria-selected="true">国内1部</button>
+        <button type="button" class="season-hub-tab-btn" data-jm-tab="domestic_lower" role="tab" aria-selected="false">下部再建</button>
+        <button type="button" class="season-hub-tab-btn" data-jm-tab="foreign_d1" role="tab" aria-selected="false">海外5大リーグ</button>
+      </div>
+      <div class="info-popup-body job-market-body" id="gm-job-market-body"></div>
+      <div class="modal-footer job-market-footer" id="gm-job-market-footer">
+        <button type="button" class="btn btn-secondary" id="btn-cancel-gm-job-market">閉じる</button>
+      </div>
+    </div>
+  </div>
+
   <!-- スキップ前 未設定確認モーダル -->
   <div id="skip-confirm-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="skip-confirm-title">
     <div class="modal-card skip-confirm-card">
@@ -2653,7 +2675,7 @@
     </div>
   </div>
 
-  <script src="data.js?v=20261227_2110"></script>
+  <script src="data.js?v=20261227_2200"></script>
   <script src="calendar-rules.js?v=20261221_0100"></script>
   <script src="national-teams.js?v=20261216_0205"></script>
   <script src="avatar.js?v=20261227_2110"></script>
@@ -2668,7 +2690,7 @@
   <script src="ios-native.js?v=20261227_2110"></script>
   <script src="sim-pitch-engine.js?v=20261225_1645"></script>
   <script src="match-engine.js?v=20261227_2110"></script>
-  <script src="storage.js?v=20261227_2110"></script>
+  <script src="storage.js?v=20261227_2200"></script>
   <div id="cinematic-overlay" class="cinematic-overlay hidden" role="dialog" aria-modal="true" aria-live="polite"></div>
 
   <div id="app-dialog-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="app-dialog-message">
@@ -2692,6 +2714,6 @@
   <script src="gm-cinema-events.js?v=20261227_2110"></script>
   <script src="stadium-3d.js?v=20261227_2110"></script>
   <script src="trophy-room.js?v=20261226_1855"></script>
-  <script src="main.js?v=20261227_2110"></script>
+  <script src="main.js?v=20261227_2200"></script>
 </body>
 </html>

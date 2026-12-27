@@ -4973,3 +4973,56 @@ const SNS_DYNAMIC_DICTIONARY = {
     }
   }
 };
+
+// ==========================================================================
+// Phase 4B: GM名声ランク ＆ 長期チャレンジ実績カタログ（28項目）
+// ==========================================================================
+const GM_RANK_TIERS = [
+  { id: 'rookie', minPts: 0, title: '新人GM', badge: 'RANK I', colorClass: 'text-muted' },
+  { id: 'rising', minPts: 120, title: '気鋭のフロント', badge: 'RANK II', colorClass: 'accent-cyan' },
+  { id: 'established', minPts: 300, title: '実力派GM', badge: 'RANK III', colorClass: 'accent-green' },
+  { id: 'mastermind', minPts: 600, title: '敏腕ディレクター', badge: 'RANK IV', colorClass: 'accent-green' },
+  { id: 'architect', minPts: 1000, title: '常勝の設計者', badge: 'RANK V', colorClass: 'accent-gold' },
+  { id: 'maestro', minPts: 1600, title: '欧州の巨匠', badge: 'RANK VI', colorClass: 'accent-gold' },
+  { id: 'legend', minPts: 2500, title: '殿堂入りレジェンド', badge: 'LEGEND', colorClass: 'ovr-tier-elite' }
+];
+
+const GM_ACHIEVEMENTS_CATALOG = [
+  // タイトル・栄冠
+  { id: 'first_league_title', category: 'タイトル', name: '初戴冠', desc: 'いずれかのディビジョンでリーグ優勝を達成する', pts: 60 },
+  { id: 'd1_champion', category: 'タイトル', name: 'トップリーグ王者', desc: '1部リーグ（D1）で優勝を達成する', pts: 120 },
+  { id: 'domestic_cup_winner', category: 'タイトル', name: 'カップ戦制覇', desc: '国内カップまたはリーグカップを制覇する', pts: 80 },
+  { id: 'domestic_double', category: 'タイトル', name: '国内二冠', desc: '同一シーズンにD1優勝と国内カップ制覇を達成する', pts: 160 },
+  { id: 'continental_ect', category: 'タイトル', name: '欧州の頂点', desc: '欧州最上位大会（ECT）で優勝する', pts: 240 },
+  { id: 'continental_epc_ecs', category: 'タイトル', name: '欧州タイトル獲得', desc: 'EPCまたはECSで優勝する', pts: 130 },
+  { id: 'continental_treble', category: 'タイトル', name: '伝説の三冠（トレブル）', desc: '同一シーズンにD1・国内カップ・ECTを全制覇する', pts: 350 },
+  { id: 'league_three_peat', category: 'タイトル', name: '王朝樹立（D1三連覇）', desc: '1部リーグで3シーズン連続優勝を達成する', pts: 220 },
+  { id: 'invincible_season', category: 'タイトル', name: '無敗優勝', desc: 'リーグ戦を0敗で優勝する', pts: 280 },
+  { id: 'points_90_plus', category: 'タイトル', name: '圧倒的覇者', desc: 'D1で勝点90以上を記録する', pts: 140 },
+
+  // 昇格・再建
+  { id: 'first_promotion', category: '昇格・再建', name: '昇格の立役者', desc: '下部ディビジョンから上位リーグへ昇格する', pts: 70 },
+  { id: 'climb_from_d4_to_d1', category: '昇格・再建', name: '4部からの下剋上', desc: '4部（D4）から指揮して1部（D1）昇格を達成する', pts: 250 },
+  { id: 'd4_to_ect_winner', category: '昇格・再建', name: '究極のシンデレラ', desc: '4部（D4）から始めたクラブでECT制覇を成し遂げる', pts: 400 },
+  { id: 'underdog_survival', category: '昇格・再建', name: '残留請負人', desc: '昇格初年度または目標16位以下のシーズンで残留を達成する', pts: 70 },
+
+  // 育成・レジェンド
+  { id: 'youth_scorer', category: '育成・殿堂', name: 'アカデミーの星', desc: 'ユース出身選手がクラブ通算20得点以上を記録する', pts: 90 },
+  { id: 'homegrown_core', category: '育成・殿堂', name: '育成の名門', desc: 'ユース出身選手を5名以上トップチームに定着させる', pts: 100 },
+  { id: 'club_legend_150', category: '育成・殿堂', name: 'クラブの象徴', desc: '通算150試合以上出場のレジェンドを輩出する', pts: 120 },
+  { id: 'retired_number_honor', category: '育成・殿堂', name: '永遠の背番号', desc: '功労選手の背番号を永久欠番に認定する', pts: 100 },
+  { id: 'golden_boot_club', category: '育成・殿堂', name: '得点王輩出', desc: '自クラブからリーグ得点王を輩出する', pts: 90 },
+  { id: 'mvp_club', category: '育成・殿堂', name: '年間MVP輩出', desc: '自クラブからリーグ年間MVPを輩出する', pts: 110 },
+
+  // 財務・経営
+  { id: 'profit_tycoon', category: '財務・経営', name: '盤石の財政基盤', desc: '総資金 £200M（€200M）以上を達成する', pts: 100 },
+  { id: 'transfer_merchant', category: '財務・経営', name: '移籍市場の魔術師', desc: 'キャリア累計の選手売却益が £150M（€150M）に到達する', pts: 120 },
+  { id: 'full_facility_max', category: '財務・経営', name: '世界最高峰のインフラ', desc: 'スタジアム・練習施設・スカウト網をすべてLv.10にする', pts: 180 },
+  { id: 'supporters_100k', category: '財務・経営', name: '熱狂のサポーター', desc: 'クラブのサポーター数を10万人以上にする', pts: 90 },
+
+  // キャリア・旅路
+  { id: 'veteran_10_seasons', category: 'キャリア', name: '10年の軌跡', desc: 'GMとして通算10シーズンを指揮する', pts: 100 },
+  { id: 'veteran_25_seasons', category: 'キャリア', name: '四半世紀の名将', desc: 'GMとして通算25シーズンを指揮する', pts: 220 },
+  { id: 'two_country_champ', category: 'キャリア', name: '二ヵ国制覇', desc: '異なる2ヵ国の1部リーグ（D1）で優勝を達成する', pts: 220 },
+  { id: 'five_country_champ', category: 'キャリア', name: '欧州5大リーグ完全制覇', desc: 'ENG・ESP・ITA・GER・FRA 全5ヵ国のD1で優勝を達成する', pts: 500 }
+];

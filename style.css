@@ -37361,7 +37361,8 @@ body::-webkit-scrollbar,
   #trophy-room-modal.modal-overlay,
   #trophy-detail-modal.modal-overlay,
   #bulk-renewal-modal.modal-overlay,
-  #season-summary-hub-modal.modal-overlay {
+  #season-summary-hub-modal.modal-overlay,
+  #gm-job-market-modal.modal-overlay {
     align-items: flex-end !important;
     justify-content: center !important;
     padding: max(var(--safe-top), 44px) 0 0 0 !important;
@@ -37396,7 +37397,8 @@ body::-webkit-scrollbar,
   #trophy-room-modal .modal-card,
   #trophy-detail-modal .modal-card,
   #bulk-renewal-modal .modal-card,
-  #season-summary-hub-modal .modal-card {
+  #season-summary-hub-modal .modal-card,
+  #gm-job-market-modal .modal-card {
     width: 100% !important;
     max-width: 100% !important;
     margin: 0 !important;
@@ -37593,7 +37595,8 @@ body::-webkit-scrollbar,
   #trophy-room-modal .modal-card,
   #trophy-detail-modal .modal-card,
   #bulk-renewal-modal .modal-card,
-  #season-summary-hub-modal .modal-card {
+  #season-summary-hub-modal .modal-card,
+  #gm-job-market-modal .modal-card {
     animation: none !important;
   }
   .is-subtab-enter-next,
@@ -46928,7 +46931,8 @@ body:not(.main-menu-active) .tab-view {
   #trophy-room-modal.modal-overlay,
   #trophy-detail-modal.modal-overlay,
   #bulk-renewal-modal.modal-overlay,
-  #season-summary-hub-modal.modal-overlay {
+  #season-summary-hub-modal.modal-overlay,
+  #gm-job-market-modal.modal-overlay {
     align-items: flex-end !important;
     justify-content: center !important;
     padding: max(var(--safe-top, 0px), 44px) 0 0 0 !important;
@@ -49184,7 +49188,8 @@ body:not(.main-menu-active) .tab-view {
 
 @media (max-width: 768px) {
   #season-summary-hub-modal .season-hub-card,
-  #bulk-renewal-modal .bulk-renewal-card {
+  #bulk-renewal-modal .bulk-renewal-card,
+  #gm-job-market-modal .job-market-card {
     height: 84dvh !important;
     min-height: 84dvh !important;
     max-height: calc(100dvh - max(var(--safe-top, 0px), 44px)) !important;
@@ -49197,4 +49202,307 @@ body:not(.main-menu-active) .tab-view {
     max-height: calc(100dvh - max(var(--safe-top, 0px), 44px)) !important;
     padding-bottom: 0 !important;
   }
+}
+
+/* ==========================================================================
+   Phase 4B: Job Market・GMキャリア・実績・歴代王者年表・歴代ベスト11
+   ========================================================================== */
+.job-market-card {
+  width: min(620px, calc(100vw - 24px));
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.job-market-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 16px 18px;
+}
+
+.job-market-footer {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 16px calc(10px + var(--safe-bottom, 0px));
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: #1a1d20;
+}
+
+.job-market-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.job-market-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.job-market-row:last-child {
+  border-bottom: none;
+}
+
+.job-market-row-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.job-market-emblem {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.job-market-info {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.job-market-club-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.job-market-club-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.job-market-div-code {
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.job-market-meta {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.job-market-row-right {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.job-market-req-note {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* GMキャリア・実績画面 */
+.gm-career-hero-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  background: #161a1e;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: var(--radius-md);
+  margin-bottom: 14px;
+}
+
+.gm-career-rank-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.2;
+}
+
+.gm-career-rank-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+
+.gm-career-actions {
+  flex-shrink: 0;
+}
+
+.gm-ach-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.gm-ach-row.is-locked {
+  opacity: 0.48;
+}
+
+.gm-ach-left {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.gm-ach-title-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gm-ach-cat {
+  font-size: 11px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.gm-ach-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.gm-ach-desc {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.gm-ach-right {
+  flex-shrink: 0;
+  text-align: right;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+/* 歴代王者年表 */
+.world-winners-season-block {
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.world-winners-season-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.world-winners-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+}
+
+@media (max-width: 480px) {
+  .world-winners-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.world-winners-cell {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 12px;
+}
+
+.world-winners-comp {
+  color: var(--text-muted);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.world-winners-club {
+  color: var(--text-main);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* 歴代ベスト11（フラット整列・顔付き） */
+.best-xi-group-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 10px 0 4px;
+  letter-spacing: 0.04em;
+}
+
+.best-xi-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.best-xi-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.best-xi-info {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.best-xi-name-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.best-xi-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.best-xi-right {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text-main);
 }
