@@ -177,6 +177,19 @@ function _createStatsDetRng(seedStr) {
 }
 
 /**
+ * SimPitchEngineの高密度シュート・枠内シュート数を実試合レンジへ正規化（スコア <= 枠内 <= 総シュート）
+ */
+function normalizePitchShots(rawShots, rawOnT, score) {
+  const safeScore = Math.max(0, Number(score) || 0);
+  const safeRaw = Math.max(safeScore, Number(rawShots) || 0);
+  const normShots = safeRaw > 16 ? Math.min(26, 16 + Math.round((safeRaw - 16) * 0.22)) : safeRaw;
+  const shots = Math.max(safeScore, Math.round(normShots));
+  const rawRatio = safeRaw > 0 ? clamp((Number(rawOnT) || 0) / safeRaw, 0.25, 0.48) : 0.36;
+  const onTarget = Math.max(safeScore, Math.min(shots, Math.round(shots * rawRatio)));
+  return { shots, onTarget };
+}
+
+/**
  * 試合詳細チームスタッツ19項目を整合性保証付きで算出・補完する共通関数
  * - 2Dライブ試合（simResult）の実測値、既存確定値（existing）、戦術・スコア・カードイベントを統合
  * - 厳密整合: 支配率合計100 / 得点 <= 枠内 <= 総シュート / GKセーブ = 相手枠内 - 失点 / ブロック <= 相手枠外 / ファウル >= カード数
@@ -223,16 +236,20 @@ function buildDetailedMatchTeamStats(params = {}) {
   // 2. 総シュート数・枠内シュート数
   const divProf = typeof getMatchDivisionProfile === 'function' ? getMatchDivisionProfile(homeClub) : null;
   const sotRatio = (divProf && typeof divProf.onTargetRatio === 'number') ? divProf.onTargetRatio : 0.37;
+  const hasSimHShots = Boolean(simResult && typeof simResult.homeShots === 'number' && !Number.isNaN(simResult.homeShots));
+  const hasSimAShots = Boolean(simResult && typeof simResult.awayShots === 'number' && !Number.isNaN(simResult.awayShots));
+  const simHNorm = hasSimHShots ? normalizePitchShots(simResult.homeShots, simResult.homeOnTarget, homeScore) : null;
+  const simANorm = hasSimAShots ? normalizePitchShots(simResult.awayShots, simResult.awayOnTarget, awayScore) : null;
   const rawHShots = (typeof params.homeShots === 'number' && !Number.isNaN(params.homeShots))
     ? params.homeShots
     : ((typeof existing.homeShots === 'number' && !Number.isNaN(existing.homeShots))
       ? existing.homeShots
-      : ((simResult && typeof simResult.homeShots === 'number') ? simResult.homeShots : (homeScore * 3 + detInt(4, 9))));
+      : (simHNorm ? simHNorm.shots : (homeScore * 3 + detInt(4, 9))));
   const rawAShots = (typeof params.awayShots === 'number' && !Number.isNaN(params.awayShots))
     ? params.awayShots
     : ((typeof existing.awayShots === 'number' && !Number.isNaN(existing.awayShots))
       ? existing.awayShots
-      : ((simResult && typeof simResult.awayShots === 'number') ? simResult.awayShots : (awayScore * 3 + detInt(3, 8))));
+      : (simANorm ? simANorm.shots : (awayScore * 3 + detInt(3, 8))));
   const homeShots = Math.max(homeScore, Math.round(rawHShots));
   const awayShots = Math.max(awayScore, Math.round(rawAShots));
 
@@ -240,12 +257,12 @@ function buildDetailedMatchTeamStats(params = {}) {
     ? params.homeOnTarget
     : ((typeof existing.homeOnTarget === 'number' && !Number.isNaN(existing.homeOnTarget))
       ? existing.homeOnTarget
-      : ((simResult && typeof simResult.homeOnTarget === 'number') ? simResult.homeOnTarget : Math.round(homeShots * sotRatio)));
+      : (simHNorm ? simHNorm.onTarget : Math.round(homeShots * sotRatio)));
   const rawAOn = (typeof params.awayOnTarget === 'number' && !Number.isNaN(params.awayOnTarget))
     ? params.awayOnTarget
     : ((typeof existing.awayOnTarget === 'number' && !Number.isNaN(existing.awayOnTarget))
       ? existing.awayOnTarget
-      : ((simResult && typeof simResult.awayOnTarget === 'number') ? simResult.awayOnTarget : Math.round(awayShots * sotRatio)));
+      : (simANorm ? simANorm.onTarget : Math.round(awayShots * sotRatio)));
   const homeOnTarget = Math.max(homeScore, Math.min(homeShots, Math.round(rawHOn)));
   const awayOnTarget = Math.max(awayScore, Math.min(awayShots, Math.round(rawAOn)));
 
@@ -985,6 +1002,7 @@ function buildPlayerMatchStatsForMatch(params = {}) {
     const isWinner = myScore > oppScore;
     const winningGoalIdx = isWinner ? oppScore : -1;
     let totalGoalXg = 0;
+    let attributedGoals = 0;
     sortedScorers.forEach((s, idx) => {
       if (!s) return;
       const scorerId = (s.scorer && s.scorer.id) || s.scorerId;
@@ -997,6 +1015,7 @@ function buildPlayerMatchStatsForMatch(params = {}) {
         se.stat.sh += 1;
         se.stat.xg = Number((se.stat.xg + gXg).toFixed(2));
         totalGoalXg += gXg;
+        attributedGoals += 1;
         if (s.goalType === 'penalty') se.stat.pkg += 1;
         if (idx === winningGoalIdx) se.stat.mwg += 1;
       }
@@ -1034,8 +1053,8 @@ function buildPlayerMatchStatsForMatch(params = {}) {
       const atk = getPlayerAttr(e.p, 'finishing', e.ovr);
       return base * Math.max(0.5, 0.65 + (atk - 65) * 0.02) * e.minRatio;
     };
-    const remOnTarget = Math.max(0, teamOnTarget - sortedScorers.length);
-    const remOffTarget = Math.max(0, teamShots - teamOnTarget);
+    const remOnTarget = Math.max(0, teamOnTarget - attributedGoals);
+    const remOffTarget = Math.max(0, teamShots - Math.max(teamOnTarget, attributedGoals));
     distributeInt(remOnTarget, atkPool, shotWeight, 'sot');
     atkPool.forEach(e => { e.stat.sh = Math.max(e.stat.sh, e.stat.sot); });
     distributeInt(remOffTarget, atkPool, shotWeight, 'sh');
@@ -1831,6 +1850,7 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
     updatePlayerMoraleAndStatuses(awayClub, awayStarters, awaySubs, awayScore > homeScore, homeScore === awayScore);
   }
 
+  const resolvedWeek = options.week != null ? options.week : 0;
   const quickDetailTeamStats = buildDetailedMatchTeamStats({
     homeClub,
     awayClub,
@@ -1840,8 +1860,16 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
     awayScorers,
     yellowCardEvents,
     redCardEvents,
+    homePossession: options.homePossession,
+    homeShots: options.homeShots,
+    awayShots: options.awayShots,
+    homeOnTarget: options.homeOnTarget,
+    awayOnTarget: options.awayOnTarget,
+    homeXg: options.homeXg,
+    awayXg: options.awayXg,
     simResult: options.simResult || null,
-    compKey: compKey || 'd1'
+    compKey: compKey || 'd1',
+    week: resolvedWeek
   });
   const playerMatchStats = buildPlayerMatchStatsForMatch({
     homeClub,
@@ -1862,7 +1890,8 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
     ratingRes,
     dStats: quickDetailTeamStats,
     isExtraTime: Boolean(options.isExtraTime),
-    compKey: compKey || 'd1'
+    compKey: compKey || 'd1',
+    week: resolvedWeek
   });
 
   if (recordOfficial) {
@@ -1888,6 +1917,7 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
     awaySubEvents: awaySubRes.subEvents || [],
     yellowCardEvents,
     redCardEvents,
+    dStats: quickDetailTeamStats,
     playerMatchStats,
     momPlayer: ratingRes.momPlayer,
     momClub: ratingRes.momClub,
@@ -2034,7 +2064,15 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       {
         recordOfficial: false,
         applyTraining: true,
+        week: roundNum,
         simResult: simRes._simResult || null,
+        homePossession: simRes.homePossession,
+        homeShots: simRes.homeShots,
+        awayShots: simRes.awayShots,
+        homeOnTarget: simRes.homeOnTarget,
+        awayOnTarget: simRes.awayOnTarget,
+        homeXg: simRes.homeXg,
+        awayXg: simRes.awayXg,
         homeRedCard: Boolean(simRes.homeRedCard),
         awayRedCard: Boolean(simRes.awayRedCard),
         homeRedMinute: simRes.homeRedMinute || null,
@@ -2138,7 +2176,19 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       scorers: homeScorers.concat(awayScorers)
     };
 
-    const shotStats = buildQuickMatchShotStats(homeScore, awayScore, simRes);
+    const preDetailStats = cupRatings.dStats || buildDetailedMatchTeamStats({
+      homeClub: matchHomeClub,
+      awayClub: matchAwayClub,
+      homeScore,
+      awayScore,
+      homeScorers,
+      awayScorers,
+      yellowCardEvents: cupRatings.yellowCardEvents || [],
+      redCardEvents: cupRatings.redCardEvents || [],
+      simResult: simRes._simResult || null,
+      compKey: 'preseasonCup',
+      week: roundNum
+    });
     const matchData = {
       week: roundNum,
       compKey: 'preseasonCup',
@@ -2155,14 +2205,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       momPlayer: cupRatings.momPlayer,
       momClub: cupRatings.momClub,
       momRating: cupRatings.momRating,
-      homePossession: simRes.homePossession || (userWon ? 54 : 46),
-      awayPossession: 100 - (simRes.homePossession || (userWon ? 54 : 46)),
-      homeShots: shotStats.homeShots,
-      awayShots: shotStats.awayShots,
-      homeOnTarget: shotStats.homeOnTarget,
-      awayOnTarget: shotStats.awayOnTarget,
-      homeXg: Number((homeScore * 0.75 + 0.35).toFixed(2)),
-      awayXg: Number((awayScore * 0.75 + 0.35).toFixed(2)),
+      ...preDetailStats,
       isPlayerHome: isHome,
       isPlayerMatch: true,
       matchIncome: totalPreseasonIncome,
@@ -2278,7 +2321,15 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       {
         recordOfficial: true,
         applyTraining: true,
+        week: euroMd,
         simResult: simRes._simResult || null,
+        homePossession: simRes.homePossession,
+        homeShots: simRes.homeShots,
+        awayShots: simRes.awayShots,
+        homeOnTarget: simRes.homeOnTarget,
+        awayOnTarget: simRes.awayOnTarget,
+        homeXg: simRes.homeXg,
+        awayXg: simRes.awayXg,
         homeRedCard: Boolean(simRes.homeRedCard),
         awayRedCard: Boolean(simRes.awayRedCard),
         homeRedMinute: simRes.homeRedMinute || null,
@@ -2311,7 +2362,19 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     const euroFin = applyCupMatchFinancialsAndSupporters(playerClub, isHome, userWon, userDraw, 'euroLeague', { opponentClub: oppClub, specialContext: sfEuro });
     addDailyLog(`【${comp.name} 第${euroMd}節】vs ${oppClub.name} (${isHome ? 'H' : 'A'}) ${myScore}-${oppScore} で${resText}`);
 
-    const euroShotStats = buildQuickMatchShotStats(homeScore, awayScore, simRes);
+    const euroDetailStats = cupRatings.dStats || buildDetailedMatchTeamStats({
+      homeClub: isHome ? playerClub : oppClub,
+      awayClub: isHome ? oppClub : playerClub,
+      homeScore,
+      awayScore,
+      homeScorers,
+      awayScorers,
+      yellowCardEvents: cupRatings.yellowCardEvents || [],
+      redCardEvents: cupRatings.redCardEvents || [],
+      simResult: simRes._simResult || null,
+      compKey: euroCompKey,
+      week: euroMd
+    });
     const matchData = {
       week: euroMd,
       compKey: euroCompKey,
@@ -2327,14 +2390,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       momPlayer: cupRatings.momPlayer,
       momClub: cupRatings.momClub,
       momRating: cupRatings.momRating,
-      homePossession: simRes.homePossession || (userWon ? 54 : 46),
-      awayPossession: 100 - (simRes.homePossession || (userWon ? 54 : 46)),
-      homeShots: euroShotStats.homeShots,
-      awayShots: euroShotStats.awayShots,
-      homeOnTarget: euroShotStats.homeOnTarget,
-      awayOnTarget: euroShotStats.awayOnTarget,
-      homeXg: Number((homeScore * 0.75 + 0.35).toFixed(2)),
-      awayXg: Number((awayScore * 0.75 + 0.35).toFixed(2)),
+      ...euroDetailStats,
       isPlayerHome: isHome,
       isPlayerMatch: true,
       matchIncome: euroFin.matchIncome,
@@ -2525,10 +2581,18 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       {
         recordOfficial: true,
         applyTraining: true,
+        week: 'PO',
         ftHomeScore: simRes.ftHomeScore,
         ftAwayScore: simRes.ftAwayScore,
         isExtraTime: simRes.isExtraTime,
         simResult: simRes._simResult || null,
+        homePossession: simRes.homePossession,
+        homeShots: simRes.homeShots,
+        awayShots: simRes.awayShots,
+        homeOnTarget: simRes.homeOnTarget,
+        awayOnTarget: simRes.awayOnTarget,
+        homeXg: simRes.homeXg,
+        awayXg: simRes.awayXg,
         homeRedCard: Boolean(simRes.homeRedCard),
         awayRedCard: Boolean(simRes.awayRedCard),
         homeRedMinute: simRes.homeRedMinute || null,
@@ -2566,7 +2630,19 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     const poFin = applyCupMatchFinancialsAndSupporters(playerClub, isHome, userWon, userDraw, 'euroPlayoff', { opponentClub: oppClub, specialContext: sfPo });
     addDailyLog(`【${comp.name} PO${legTitleSuffix}】vs ${oppClub.name} (${isHome ? 'H' : 'A'}) ${myScore}-${oppScore}${etText}${pkText}${aggLogText} で${resText}`);
 
-    const poShotStats = buildQuickMatchShotStats(homeScore, awayScore, simRes);
+    const poDetailStats = poRatings.dStats || buildDetailedMatchTeamStats({
+      homeClub: matchHomeClub,
+      awayClub: matchAwayClub,
+      homeScore,
+      awayScore,
+      homeScorers,
+      awayScorers,
+      yellowCardEvents: poRatings.yellowCardEvents || [],
+      redCardEvents: poRatings.redCardEvents || [],
+      simResult: simRes._simResult || null,
+      compKey: poEuroCompKey,
+      week: 'PO'
+    });
     const twoLegContext = isTwoLeg ? {
       isTwoLeg: true,
       leg: activeLeg,
@@ -2606,14 +2682,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       momPlayer: poRatings.momPlayer,
       momClub: poRatings.momClub,
       momRating: poRatings.momRating,
-      homePossession: simRes.homePossession || (userWon ? 53 : 47),
-      awayPossession: 100 - (simRes.homePossession || (userWon ? 53 : 47)),
-      homeShots: poShotStats.homeShots,
-      awayShots: poShotStats.awayShots,
-      homeOnTarget: poShotStats.homeOnTarget,
-      awayOnTarget: poShotStats.awayOnTarget,
-      homeXg: Number((homeScore * 0.75 + 0.35).toFixed(2)),
-      awayXg: Number((awayScore * 0.75 + 0.35).toFixed(2)),
+      ...poDetailStats,
       isPlayerHome: isHome,
       isPlayerMatch: true,
       matchIncome: poFin.matchIncome,
@@ -2797,10 +2866,18 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     {
       recordOfficial: true,
       applyTraining: true,
+      week: roundKey,
       ftHomeScore: simRes.ftHomeScore,
       ftAwayScore: simRes.ftAwayScore,
       isExtraTime: simRes.isExtraTime,
       simResult: simRes._simResult || null,
+      homePossession: simRes.homePossession,
+      homeShots: simRes.homeShots,
+      awayShots: simRes.awayShots,
+      homeOnTarget: simRes.homeOnTarget,
+      awayOnTarget: simRes.awayOnTarget,
+      homeXg: simRes.homeXg,
+      awayXg: simRes.awayXg,
       homeRedCard: Boolean(simRes.homeRedCard),
       awayRedCard: Boolean(simRes.awayRedCard),
       homeRedMinute: simRes.homeRedMinute || null,
@@ -2884,7 +2961,19 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     }
   }
 
-  const koShotStats = buildQuickMatchShotStats(homeScore, awayScore, simRes);
+  const koDetailStats = cupFinalRatings.dStats || buildDetailedMatchTeamStats({
+    homeClub: matchHomeClub,
+    awayClub: matchAwayClub,
+    homeScore,
+    awayScore,
+    homeScorers,
+    awayScorers,
+    yellowCardEvents: cupFinalRatings.yellowCardEvents || [],
+    redCardEvents: cupFinalRatings.redCardEvents || [],
+    simResult: simRes._simResult || null,
+    compKey: compType,
+    week: roundKey
+  });
   const twoLegContext = isTwoLeg ? {
     isTwoLeg: true,
     leg: activeLeg,
@@ -2925,14 +3014,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     momPlayer: cupFinalRatings.momPlayer,
     momClub: cupFinalRatings.momClub,
     momRating: cupFinalRatings.momRating,
-    homePossession: simRes.homePossession || (userWon ? 52 : 48),
-    awayPossession: 100 - (simRes.homePossession || (userWon ? 52 : 48)),
-    homeShots: koShotStats.homeShots,
-    awayShots: koShotStats.awayShots,
-    homeOnTarget: koShotStats.homeOnTarget,
-    awayOnTarget: koShotStats.awayOnTarget,
-    homeXg: Number((homeScore * 0.75 + 0.35).toFixed(2)),
-    awayXg: Number((awayScore * 0.75 + 0.35).toFixed(2)),
+    ...koDetailStats,
     isPlayerHome: isHome,
     isPlayerMatch: true,
     matchIncome: koFin.matchIncome,
@@ -3745,14 +3827,6 @@ function simulateMatch(homeClub, awayClub) {
       { ovr: simAwayOvr, tactic: aTactic },
       { minutes: 90, seed: (Date.now() ^ Math.floor(Math.random() * 1000000)) >>> 0, recordFrames: true }
     );
-    const normalizePitchShots = (rawShots, rawOnT, score) => {
-      const safeRaw = Math.max(score, rawShots || 0);
-      const normShots = safeRaw > 16 ? Math.min(26, 16 + Math.round((safeRaw - 16) * 0.22)) : safeRaw;
-      const shots = Math.max(score, normShots);
-      const rawRatio = safeRaw > 0 ? clamp((rawOnT || 0) / safeRaw, 0.25, 0.48) : 0.36;
-      const onTarget = Math.max(score, Math.min(shots, Math.round(shots * rawRatio)));
-      return { shots, onTarget };
-    };
     const pHomeScore = pitchSim.homeGoals;
     const pAwayScore = pitchSim.awayGoals;
     const pHNorm = normalizePitchShots(pitchSim.homeShots, pitchSim.homeOnTarget, pHomeScore);
@@ -4407,6 +4481,7 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
         ? 'd2'
         : 'd1')
   );
+  const resolvedWeek = (match && match.week != null) ? match.week : 0;
   const leagueDetailStats = buildDetailedMatchTeamStats({
     homeClub,
     awayClub,
@@ -4418,7 +4493,8 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
     awayScorers,
     yellowCardEvents,
     redCardEvents,
-    compKey: resolvedLeagueKey
+    compKey: resolvedLeagueKey,
+    week: resolvedWeek
   });
   const playerMatchStats = buildPlayerMatchStatsForMatch({
     homeClub,
@@ -4438,7 +4514,8 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
     cardsMap,
     ratingRes,
     dStats: leagueDetailStats,
-    compKey: resolvedLeagueKey
+    compKey: resolvedLeagueKey,
+    week: resolvedWeek
   });
   [...homeStarters, ...homeSubs, ...awayStarters, ...awaySubs].forEach(p => {
     if (p && p.id && playerMatchStats[p.id]) {
@@ -4789,6 +4866,7 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
     const awaySupportersDelta = awayClub.supporters - prevAwaySupporters;
 
     const leagueCompKey = leagueDivKey;
+    if (match.week == null) match.week = weekIndex + 1;
     const { homeScorers, awayScorers, momPlayer, momClub, momRating, playerMatchStats } = processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awayScore, leagueCompKey, simResult._simResult || null);
     match.homeScorers = homeScorers;
     match.awayScorers = awayScorers;
@@ -10997,26 +11075,47 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
   const awayPlayedSubs = awayAvg.benchEntries.filter(be => be.playedSub).map(be => be.p);
   const pmMap = (md && md.playerMatchStats && Object.keys(md.playerMatchStats).length > 0)
     ? md.playerMatchStats
-    : buildPlayerMatchStatsForMatch({
-        homeClub,
-        awayClub,
-        homeStarters,
-        awayStarters,
-        homeSubs: homePlayedSubs,
-        awaySubs: awayPlayedSubs,
-        homeSubEvents: (md && md.homeSubEvents) || [],
-        awaySubEvents: (md && md.awaySubEvents) || [],
-        homeScore: (md && md.homeScore) || 0,
-        awayScore: (md && md.awayScore) || 0,
-        homeScorers,
-        awayScorers,
-        yellowCardEvents: (md && md.yellowCardEvents) || [],
-        redCardEvents: (md && md.redCardEvents) || [],
-        ratingRes: md && md.momPlayer ? { momPlayer: md.momPlayer } : null,
-        isExtraTime: Boolean(md && md.isExtraTime),
-        compKey: (md && md.compKey) || 'd1',
-        week: (md && md.week) || 0
-      });
+    : (() => {
+        const fbWeek = (md && md.week != null) ? md.week : 0;
+        const fbCompKey = (md && md.compKey) || 'd1';
+        const fbScoreH = (md && md.homeScore) || 0;
+        const fbScoreA = (md && md.awayScore) || 0;
+        const fbDStats = buildDetailedMatchTeamStats({
+          homeClub,
+          awayClub,
+          homeScore: fbScoreH,
+          awayScore: fbScoreA,
+          existing: md || {},
+          simResult: (md && md._simResult) || null,
+          homeScorers,
+          awayScorers,
+          yellowCardEvents: (md && md.yellowCardEvents) || [],
+          redCardEvents: (md && md.redCardEvents) || [],
+          compKey: fbCompKey,
+          week: fbWeek
+        });
+        return buildPlayerMatchStatsForMatch({
+          homeClub,
+          awayClub,
+          homeStarters,
+          awayStarters,
+          homeSubs: homePlayedSubs,
+          awaySubs: awayPlayedSubs,
+          homeSubEvents: (md && md.homeSubEvents) || [],
+          awaySubEvents: (md && md.awaySubEvents) || [],
+          homeScore: fbScoreH,
+          awayScore: fbScoreA,
+          homeScorers,
+          awayScorers,
+          yellowCardEvents: (md && md.yellowCardEvents) || [],
+          redCardEvents: (md && md.redCardEvents) || [],
+          ratingRes: md && md.momPlayer ? { momPlayer: md.momPlayer } : null,
+          dStats: fbDStats,
+          isExtraTime: Boolean(md && md.isExtraTime),
+          compKey: fbCompKey,
+          week: fbWeek
+        });
+      })();
 
   // 全選手（スタメン＋ベンチ）のインライン帯メタデータを構築
   const stripEntriesById = {};
