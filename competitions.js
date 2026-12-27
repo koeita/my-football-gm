@@ -5189,7 +5189,7 @@ function rehydrateCompetitionsClubRefs() {
     if (m.otherAwayClub || oAwayId) m.otherAwayClub = resolveClubRef(m.otherAwayClub, oAwayId);
   };
 
-  ['leagueCup', 'nationalCup', 'leagueTrophy', 'championsCup', 'europaCup', 'conferenceCup'].forEach(k => {
+  ['leagueCup', 'nationalCup', 'leagueTrophy', 'championsCup', 'europaCup', 'conferenceCup', 'promotionPlayoff'].forEach(k => {
     const comp = gameState.competitions[k];
     if (!comp) return;
     if (Array.isArray(comp.participants)) {
@@ -5255,6 +5255,10 @@ function rehydrateCompetitionsClubRefs() {
     if (Array.isArray(pre.matches)) {
       pre.matches.forEach(relinkMatch);
     }
+  }
+  const promoPo = gameState.competitions.promotionPlayoff;
+  if (promoPo && promoPo.resultSummary && promoPo.resultSummary.winner) {
+    promoPo.resultSummary.winner = resolveClubRef(promoPo.resultSummary.winner, promoPo.resultSummary.winner.id || promoPo.resultSummary.winnerId);
   }
   if (gameState.competitions._foreignClubPlayers) {
     delete gameState.competitions._foreignClubPlayers;
@@ -5436,6 +5440,503 @@ function runRelegationPlayoffTwoLeg(d1Club, d2Club) {
   };
 }
 
+// ============================================================
+// プレイアブル昇格・入替プレーオフ（全5カ国レギュレーション準拠）
+// - ENG-D2: 6チーム制（3〜8位：QF一発→リシードSF2レグ→決勝中立地）
+// - ENG-D3 (3〜6位) / ENG-D4 (4〜7位) / ESP-D2 (3〜6位) / ITA-D2 (3〜6位): 4チーム制（SF2レグ→決勝中立地）
+// - GER / FRA: D1 16位 vs D2 3位 の2レグ入れ替え戦（D1 16位・D2 3位のどちらでもプレイアブル）
+// ============================================================
+function ensureCalendarDaysUpTo(targetIdx) {
+  if (!gameState || !Array.isArray(gameState.calendar) || gameState.calendar.length === 0) return;
+  const dayNames = ['日', '月', '火', '水', '木', '金', '土'];
+  while (gameState.calendar.length <= targetIdx) {
+    const last = gameState.calendar[gameState.calendar.length - 1];
+    const nextDate = new Date(last.year, (last.month || 5) - 1, (last.day || 1) + 1);
+    const y = nextDate.getFullYear();
+    const m = nextDate.getMonth() + 1;
+    const d = nextDate.getDate();
+    const dow = nextDate.getDay();
+    const dowName = dayNames[dow];
+    gameState.calendar.push({
+      dayIndex: gameState.calendar.length,
+      year: y,
+      month: m,
+      day: d,
+      dayOfWeek: dow,
+      dayOfWeekName: dowName,
+      dateKey: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+      displayDate: `${y}年${m}月${d}日(${dowName})`,
+      isMatchDay: false,
+      matchWeek: null,
+      matchFixture: null,
+      isCupMatchDay: false,
+      cupCompType: null,
+      cupRoundKey: null,
+      cupLabel: null,
+      cupCode: null,
+      cupLeg: null,
+      windowOpen: false,
+      isTransferDeadline: false,
+      isIntlBreak: false,
+      played: false,
+      eventType: 'training',
+      matchResult: null
+    });
+  }
+}
+
+function buildPromotionPlayoffResultSummary(comp) {
+  if (!comp) return null;
+  if (comp.type === 'relegation_playoff') {
+    const sfMatch = comp.rounds && Array.isArray(comp.rounds.SF) ? comp.rounds.SF[0] : null;
+    if (!sfMatch || !sfMatch.played) return null;
+    const d1Club = sfMatch.homeClub || (typeof getClubById === 'function' ? getClubById(sfMatch.homeId) : null);
+    const d2Club = sfMatch.awayClub || (typeof getClubById === 'function' ? getClubById(sfMatch.awayId) : null);
+    const l1 = sfMatch.leg1 || { homeScore: 0, awayScore: 0 };
+    const l2 = sfMatch.leg2 || { homeScore: 0, awayScore: 0 };
+    const d1Agg = (l1.homeScore || 0) + (l2.awayScore || 0);
+    const d2Agg = (l1.awayScore || 0) + (l2.homeScore || 0);
+    const winner = sfMatch.winnerClub || (sfMatch.winnerId === (d2Club && d2Club.id) ? d2Club : d1Club);
+    const d2Won = Boolean(winner && d2Club && winner.id === d2Club.id);
+    const decidedByPk = l2.pkHome != null && l2.pkAway != null;
+    return {
+      type: 'relegation_playoff',
+      d1ClubId: d1Club ? d1Club.id : sfMatch.homeId,
+      d1ClubName: d1Club ? d1Club.name : '',
+      d2ClubId: d2Club ? d2Club.id : sfMatch.awayId,
+      d2ClubName: d2Club ? d2Club.name : '',
+      leg1: `${l1.homeScore ?? 0}-${l1.awayScore ?? 0}`,
+      leg2: `${l2.homeScore ?? 0}-${l2.awayScore ?? 0}`,
+      d1Agg,
+      d2Agg,
+      isExtraTime: Boolean(l2.isExtraTime || sfMatch.isExtraTime),
+      decidedByPk,
+      pkScore: decidedByPk ? `${l2.pkHome}-${l2.pkAway}` : null,
+      winner,
+      winnerId: winner ? winner.id : (d1Club ? d1Club.id : null),
+      winnerName: winner ? winner.name : (d1Club ? d1Club.name : ''),
+      d2Promoted: d2Won
+    };
+  }
+
+  const finMatch = comp.rounds && Array.isArray(comp.rounds.FINAL) ? comp.rounds.FINAL[0] : null;
+  if (!finMatch || !finMatch.played) return null;
+  const finWinner = finMatch.winnerClub || (typeof getClubById === 'function' ? getClubById(finMatch.winnerId) : null) || finMatch.homeClub;
+  const eliminators = (comp.rounds && Array.isArray(comp.rounds.QF) ? comp.rounds.QF : []).map(m => {
+    const hClub = m.homeClub || (typeof getClubById === 'function' ? getClubById(m.homeId) : null);
+    const aClub = m.awayClub || (typeof getClubById === 'function' ? getClubById(m.awayId) : null);
+    const wClub = m.winnerClub || (typeof getClubById === 'function' ? getClubById(m.winnerId) : null);
+    return {
+      homeId: m.homeId,
+      homeName: hClub ? hClub.name : '',
+      homeRank: m.homeRank || null,
+      awayId: m.awayId,
+      awayName: aClub ? aClub.name : '',
+      awayRank: m.awayRank || null,
+      homeScore: m.homeScore ?? 0,
+      awayScore: m.awayScore ?? 0,
+      isExtraTime: Boolean(m.isExtraTime),
+      decidedByPk: m.pkHome != null && m.pkAway != null,
+      pkScore: (m.pkHome != null && m.pkAway != null) ? `${m.pkHome}-${m.pkAway}` : null,
+      winnerId: m.winnerId || (wClub ? wClub.id : null),
+      winnerName: wClub ? wClub.name : ''
+    };
+  });
+  const semifinals = (comp.rounds && Array.isArray(comp.rounds.SF) ? comp.rounds.SF : []).map(m => {
+    const lowClub = m.homeClub || (typeof getClubById === 'function' ? getClubById(m.homeId) : null);
+    const highClub = m.awayClub || (typeof getClubById === 'function' ? getClubById(m.awayId) : null);
+    const wClub = m.winnerClub || (typeof getClubById === 'function' ? getClubById(m.winnerId) : null);
+    const l1 = m.leg1 || { homeScore: 0, awayScore: 0 };
+    const l2 = m.leg2 || { homeScore: 0, awayScore: 0 };
+    const lowAgg = (l1.homeScore || 0) + (l2.awayScore || 0);
+    const highAgg = (l1.awayScore || 0) + (l2.homeScore || 0);
+    const decidedByPk = l2.pkHome != null && l2.pkAway != null;
+    return {
+      lowSeedName: lowClub ? lowClub.name : '',
+      highSeedName: highClub ? highClub.name : '',
+      leg1: `${l1.homeScore ?? 0}-${l1.awayScore ?? 0}`,
+      leg2: `${l2.homeScore ?? 0}-${l2.awayScore ?? 0}`,
+      agg: `${lowAgg}-${highAgg}`,
+      isExtraTime: Boolean(l2.isExtraTime || m.isExtraTime),
+      decidedByPk,
+      pkScore: decidedByPk ? `${l2.pkAway}-${l2.pkHome}` : null,
+      winnerId: m.winnerId || (wClub ? wClub.id : null),
+      winnerName: wClub ? wClub.name : ''
+    };
+  });
+  const fHome = finMatch.homeClub || (typeof getClubById === 'function' ? getClubById(finMatch.homeId) : null);
+  const fAway = finMatch.awayClub || (typeof getClubById === 'function' ? getClubById(finMatch.awayId) : null);
+  return {
+    divKey: comp.divKey,
+    format: comp.type,
+    autoCount: comp.autoCount || 2,
+    playoffStartRank: comp.playoffStartRank || 3,
+    playoffEndRank: comp.playoffEndRank || 6,
+    participants: (comp.participants || []).map((c, idx) => ({ id: c.id, name: c.name, rank: c._poRank || ((comp.autoCount || 2) + idx + 1) })),
+    eliminators,
+    semifinals,
+    finalMatch: {
+      homeId: finMatch.homeId,
+      homeName: fHome ? fHome.name : '',
+      awayId: finMatch.awayId,
+      awayName: fAway ? fAway.name : '',
+      homeScore: finMatch.homeScore ?? 0,
+      awayScore: finMatch.awayScore ?? 0,
+      ftHomeScore: finMatch.ftHomeScore ?? finMatch.homeScore ?? 0,
+      ftAwayScore: finMatch.ftAwayScore ?? finMatch.awayScore ?? 0,
+      isExtraTime: Boolean(finMatch.isExtraTime),
+      decidedByPk: finMatch.pkHome != null && finMatch.pkAway != null,
+      pkScore: (finMatch.pkHome != null && finMatch.pkAway != null) ? `${finMatch.pkHome}-${finMatch.pkAway}` : null,
+      winnerId: finWinner ? finWinner.id : finMatch.winnerId,
+      winnerName: finWinner ? finWinner.name : ''
+    },
+    winner: finWinner
+  };
+}
+
+function simPromotionPlayoffSingleMatchObj(m, roundKey, legNumber = null) {
+  if (!m) return;
+  const hClub = m.homeClub || (typeof getClubById === 'function' ? getClubById(m.homeId) : null);
+  const aClub = m.awayClub || (typeof getClubById === 'function' ? getClubById(m.awayId) : null);
+  if (!hClub || !aClub) return;
+
+  if (m.isTwoLeg) {
+    if ((legNumber === 1 || legNumber == null) && m.leg1 && !m.leg1.played) {
+      const r1 = simKnockoutMatch(hClub, aClub, 'promotionPlayoff', { roundKey, legNumber: 1 });
+      m.leg1.played = true;
+      m.leg1.homeScore = r1.homeScore;
+      m.leg1.awayScore = r1.awayScore;
+    }
+    if ((legNumber === 2 || legNumber == null) && m.leg2 && !m.leg2.played) {
+      if (m.leg1 && !m.leg1.played) {
+        const r1 = simKnockoutMatch(hClub, aClub, 'promotionPlayoff', { roundKey, legNumber: 1 });
+        m.leg1.played = true;
+        m.leg1.homeScore = r1.homeScore;
+        m.leg1.awayScore = r1.awayScore;
+      }
+      const r2 = simKnockoutMatch(aClub, hClub, 'promotionPlayoff', {
+        roundKey,
+        legNumber: 2,
+        aggHomeBefore: m.leg1 ? m.leg1.awayScore : 0,
+        aggAwayBefore: m.leg1 ? m.leg1.homeScore : 0
+      });
+      m.leg2.played = true;
+      m.leg2.homeScore = r2.homeScore;
+      m.leg2.awayScore = r2.awayScore;
+      m.leg2.ftHomeScore = r2.ftHomeScore;
+      m.leg2.ftAwayScore = r2.ftAwayScore;
+      m.leg2.isExtraTime = Boolean(r2.isExtraTime);
+      m.leg2.pkHome = r2.pkHome;
+      m.leg2.pkAway = r2.pkAway;
+      m.aggHome = (m.leg1 ? m.leg1.homeScore : 0) + r2.awayScore;
+      m.aggAway = (m.leg1 ? m.leg1.awayScore : 0) + r2.homeScore;
+      m.homeScore = m.aggHome;
+      m.awayScore = m.aggAway;
+      m.isExtraTime = Boolean(r2.isExtraTime);
+      m.pkHome = r2.pkAway;
+      m.pkAway = r2.pkHome;
+      const wClub = r2.winnerClub || (m.aggHome > m.aggAway ? hClub : aClub);
+      m.winnerId = wClub.id;
+      m.winnerClub = wClub;
+      m.played = true;
+    }
+  } else if (!m.played) {
+    const r = simKnockoutMatch(hClub, aClub, 'promotionPlayoff', { roundKey });
+    m.homeScore = r.homeScore;
+    m.awayScore = r.awayScore;
+    m.ftHomeScore = r.ftHomeScore;
+    m.ftAwayScore = r.ftAwayScore;
+    m.isExtraTime = Boolean(r.isExtraTime);
+    m.pkHome = r.pkHome;
+    m.pkAway = r.pkAway;
+    const wClub = r.winnerClub || (r.winnerId === hClub.id ? hClub : aClub);
+    m.winnerId = wClub.id;
+    m.winnerClub = wClub;
+    m.played = true;
+  }
+}
+
+function buildPromotionPlayoffSfFromQf(comp) {
+  if (!comp || comp.type !== '6-team' || !comp.rounds || !Array.isArray(comp.rounds.QF)) return;
+  if (Array.isArray(comp.rounds.SF) && comp.rounds.SF.length > 0) return;
+  if (!comp.rounds.QF.every(m => m && m.played)) return;
+  const qf1 = comp.rounds.QF[0];
+  const qf2 = comp.rounds.QF[1];
+  const w1 = qf1.winnerClub || (typeof getClubById === 'function' ? getClubById(qf1.winnerId) : null);
+  const w2 = qf2.winnerClub || (typeof getClubById === 'function' ? getClubById(qf2.winnerId) : null);
+  const s1 = qf1.winnerId === qf1.homeId ? 2 : 5; // 5位(idx2) or 8位(idx5)
+  const s2 = qf2.winnerId === qf2.homeId ? 3 : 4; // 6位(idx3) or 7位(idx4)
+  const [higherAdv, lowerAdv] = s1 < s2 ? [w1, w2] : [w2, w1];
+  const seed3 = comp.participants && comp.participants[0];
+  const seed4 = comp.participants && comp.participants[1];
+  if (lowerAdv && seed3 && higherAdv && seed4) {
+    comp.rounds.SF = [
+      createKnockoutPairMatch(lowerAdv, seed3, true),
+      createKnockoutPairMatch(higherAdv, seed4, true)
+    ];
+  }
+}
+
+function markRemainingPromotionPlayoffDaysPlayed() {
+  if (!gameState || !Array.isArray(gameState.calendar)) return;
+  gameState.calendar.forEach(d => {
+    if (d && d.cupCompType === 'promotionPlayoff') {
+      d.played = true;
+    }
+  });
+}
+
+function finishRemainingPromotionPlayoffInBackground(comp) {
+  if (!comp || comp.completed) return;
+  if (comp.type === '6-team' && comp.rounds && Array.isArray(comp.rounds.QF)) {
+    comp.rounds.QF.forEach(m => { if (!m.played) simPromotionPlayoffSingleMatchObj(m, 'QF'); });
+    buildPromotionPlayoffSfFromQf(comp);
+  }
+  if (comp.rounds && Array.isArray(comp.rounds.SF)) {
+    comp.rounds.SF.forEach(m => { if (!m.played) simPromotionPlayoffSingleMatchObj(m, 'SF', null); });
+  }
+  if (comp.type !== 'relegation_playoff') {
+    if ((!comp.rounds.FINAL || comp.rounds.FINAL.length === 0) && comp.rounds.SF && comp.rounds.SF.length >= 2) {
+      const wA = comp.rounds.SF[0].winnerClub || (typeof getClubById === 'function' ? getClubById(comp.rounds.SF[0].winnerId) : null);
+      const wB = comp.rounds.SF[1].winnerClub || (typeof getClubById === 'function' ? getClubById(comp.rounds.SF[1].winnerId) : null);
+      if (wA && wB) {
+        comp.rounds.FINAL = [createKnockoutPairMatch(wA, wB, false)];
+      }
+    }
+    if (comp.rounds && Array.isArray(comp.rounds.FINAL)) {
+      comp.rounds.FINAL.forEach(m => { if (!m.played) simPromotionPlayoffSingleMatchObj(m, 'FINAL'); });
+    }
+  }
+  comp.completed = true;
+  comp.resultSummary = buildPromotionPlayoffResultSummary(comp);
+  comp.winner = comp.resultSummary ? comp.resultSummary.winner : null;
+  markRemainingPromotionPlayoffDaysPlayed();
+}
+
+function advancePromotionPlayoffRound(roundKey, legNumber = null, skipPlayerMatch = false) {
+  const comp = gameState && gameState.competitions && gameState.competitions.promotionPlayoff;
+  if (!comp || comp.completed) return;
+  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  const pId = playerClub ? playerClub.id : null;
+  const matches = comp.rounds && Array.isArray(comp.rounds[roundKey]) ? comp.rounds[roundKey] : [];
+
+  matches.forEach(m => {
+    if (!m) return;
+    const isPlayer = pId && (m.homeId === pId || m.awayId === pId);
+    if (skipPlayerMatch && isPlayer) return;
+    simPromotionPlayoffSingleMatchObj(m, roundKey, legNumber);
+  });
+
+  if (roundKey === 'QF' && matches.every(m => m && m.played)) {
+    buildPromotionPlayoffSfFromQf(comp);
+    const playerSurvived = pId && Array.isArray(comp.rounds.SF) && comp.rounds.SF.some(m => m.homeId === pId || m.awayId === pId);
+    if (!playerSurvived) {
+      finishRemainingPromotionPlayoffInBackground(comp);
+    }
+  } else if (roundKey === 'SF') {
+    const allSfDone = matches.length > 0 && matches.every(m => m && m.played);
+    if (allSfDone) {
+      if (comp.type === 'relegation_playoff') {
+        comp.completed = true;
+        comp.resultSummary = buildPromotionPlayoffResultSummary(comp);
+        comp.winner = comp.resultSummary ? comp.resultSummary.winner : null;
+        markRemainingPromotionPlayoffDaysPlayed();
+      } else {
+        const wA = matches[0] && (matches[0].winnerClub || (typeof getClubById === 'function' ? getClubById(matches[0].winnerId) : null));
+        const wB = matches[1] && (matches[1].winnerClub || (typeof getClubById === 'function' ? getClubById(matches[1].winnerId) : null));
+        if (wA && wB && (!comp.rounds.FINAL || comp.rounds.FINAL.length === 0)) {
+          comp.rounds.FINAL = [createKnockoutPairMatch(wA, wB, false)];
+        }
+        const playerSurvived = pId && Array.isArray(comp.rounds.FINAL) && comp.rounds.FINAL.some(m => m.homeId === pId || m.awayId === pId);
+        if (!playerSurvived) {
+          finishRemainingPromotionPlayoffInBackground(comp);
+        }
+      }
+    }
+  } else if (roundKey === 'FINAL' && matches.every(m => m && m.played)) {
+    comp.completed = true;
+    comp.resultSummary = buildPromotionPlayoffResultSummary(comp);
+    comp.winner = comp.resultSummary ? comp.resultSummary.winner : null;
+    markRemainingPromotionPlayoffDaysPlayed();
+  }
+}
+
+function maybeSchedulePlayerPromotionPlayoff() {
+  if (!gameState || gameState.isSeasonOver || gameState.isGameOver) return false;
+  if (!gameState.competitions) gameState.competitions = {};
+  if (gameState.competitions.promotionPlayoff) {
+    // 既に生成済み：未完了で残りPO日程がある場合はシーズン終了を保留
+    const existing = gameState.competitions.promotionPlayoff;
+    if (!existing.completed) {
+      const curIdx = Math.max(0, gameState.currentDayIndex || 0);
+      const hasPendingPoDay = Array.isArray(gameState.calendar) && gameState.calendar.some((d, idx) => idx >= curIdx && d && d.cupCompType === 'promotionPlayoff' && !d.played);
+      if (hasPendingPoDay) return true;
+      finishRemainingPromotionPlayoffInBackground(existing);
+    }
+    return false;
+  }
+
+  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!playerClub) return false;
+
+  const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
+  const countryCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(activeCC) : null;
+  const useRelegationPlayoff = Boolean(countryCfg && countryCfg.relegationPlayoff);
+  const playerDiv = typeof getPlayerDivision === 'function' ? getPlayerDivision() : 'd1';
+
+  // 他ディビジョンの残節を完走させて順位表を確定（特にGER/FRAのD1 16位 vs D2 3位判定に必須）
+  if (typeof advanceIndependentOtherDivisionsForDay === 'function') {
+    const maxCalIdx = Array.isArray(gameState.calendar) ? gameState.calendar.length + 30 : 400;
+    advanceIndependentOtherDivisionsForDay(maxCalIdx);
+  }
+  const catchUpLower = (divCompKey, advanceFn) => {
+    const lc = gameState.competitions && gameState.competitions[divCompKey];
+    if (!lc || !Array.isArray(lc.schedule) || typeof advanceFn !== 'function') return;
+    let guard = 0;
+    while ((lc.currentWeek || 0) < lc.schedule.length && guard < 60) {
+      advanceFn();
+      guard++;
+    }
+  };
+  if (playerDiv !== 'd2') catchUpLower('championship', typeof advanceChampionshipWeek === 'function' ? advanceChampionshipWeek : null);
+  if (activeCC === 'ENG' && playerDiv !== 'd3') catchUpLower('leagueOne', typeof advanceLeagueOneWeek === 'function' ? advanceLeagueOneWeek : null);
+  if (activeCC === 'ENG' && playerDiv !== 'd4') catchUpLower('leagueTwo', typeof advanceLeagueTwoWeek === 'function' ? advanceLeagueTwoWeek : null);
+
+  const p1Sorted = typeof getSortedStandings === 'function' ? getSortedStandings() : sortDivStandingsList(gameState.clubs);
+  const defaultD2Defs = getCountryD2Definitions(activeCC);
+  const p2Sorted = sortDivStandingsList((gameState.competitions && gameState.competitions.championship && gameState.competitions.championship.clubs) || defaultD2Defs);
+  const p3Sorted = activeCC === 'ENG' ? sortDivStandingsList((gameState.competitions && gameState.competitions.leagueOne && gameState.competitions.leagueOne.clubs) || LEAGUE_ONE_CLUBS_DEFINITIONS) : [];
+  const p4Sorted = activeCC === 'ENG' ? sortDivStandingsList((gameState.competitions && gameState.competitions.leagueTwo && gameState.competitions.leagueTwo.clubs) || LEAGUE_TWO_CLUBS_DEFINITIONS) : [];
+
+  const curIdx = Math.max(0, gameState.currentDayIndex || 0);
+  const assignPoDay = (offsetDays, roundKey, legNum, label) => {
+    const targetIdx = curIdx + offsetDays;
+    ensureCalendarDaysUpTo(targetIdx);
+    const d = gameState.calendar[targetIdx];
+    d.isCupMatchDay = true;
+    d.cupCompType = 'promotionPlayoff';
+    d.cupRoundKey = roundKey;
+    d.cupLeg = legNum;
+    d.cupLabel = label;
+    d.cupCode = 'PO';
+    d.played = false;
+  };
+
+  // パターン1: GER / FRA の 1部16位 vs 2部3位 2レグ入れ替え戦
+  if (useRelegationPlayoff) {
+    const d1PoClub = p1Sorted[Math.max(0, p1Sorted.length - 3)] || null;
+    const d2PoClub = p2Sorted[2] || null;
+    if (!d1PoClub || !d2PoClub) return false;
+    const playerInRelPo = (d1PoClub.id === playerClub.id || d2PoClub.id === playerClub.id);
+    if (!playerInRelPo) return false;
+
+    const d1Code = typeof getDivisionCode === 'function' ? getDivisionCode('d1') : `${activeCC}-D1`;
+    const d2Code = typeof getDivisionCode === 'function' ? getDivisionCode('d2') : `${activeCC}-D2`;
+    const matchObj = createKnockoutPairMatch(d1PoClub, d2PoClub, true);
+    gameState.competitions.promotionPlayoff = {
+      type: 'relegation_playoff',
+      divKey: 'd2',
+      name: `${d1Code} / ${d2Code} 入替プレーオフ`,
+      shortCode: 'PO',
+      participants: [d1PoClub, d2PoClub],
+      rounds: { SF: [matchObj] },
+      completed: false,
+      resultSummary: null,
+      winner: null
+    };
+    assignPoDay(4, 'SF', 1, '入替PO 第1戦');
+    assignPoDay(8, 'SF', 2, '入替PO 第2戦');
+    if (typeof addDailyLog === 'function') {
+      const oppName = d1PoClub.id === playerClub.id ? d2PoClub.name : d1PoClub.name;
+      addDailyLog(`【入替プレーオフ】${d1Code}・${d2Code} 残留/昇格を懸けた2レグ入替戦（vs ${oppName}）の日程が組まれました。`);
+    }
+    return true;
+  }
+
+  // パターン2: D2〜D4 の昇格プレーオフ（ENG-D2: 6チーム制 / ENG-D3, ENG-D4, ESP-D2, ITA-D2: 4チーム制）
+  if (playerDiv === 'd1') return false;
+  const divMap = {
+    d2: { sorted: p2Sorted, autoCount: 2 },
+    d3: { sorted: p3Sorted, autoCount: 2 },
+    d4: { sorted: p4Sorted, autoCount: 3 }
+  };
+  const info = divMap[playerDiv];
+  if (!info || !Array.isArray(info.sorted)) return false;
+
+  const divMeta = typeof getDivisionMeta === 'function' ? getDivisionMeta(playerDiv) : null;
+  const poTeamCount = (divMeta && divMeta.playoffTeamsCount) ? divMeta.playoffTeamsCount : (playerDiv === 'd2' ? 6 : 4);
+  const autoCount = info.autoCount;
+  if (info.sorted.length < autoCount + poTeamCount) return false;
+
+  const poClubs = info.sorted.slice(autoCount, autoCount + poTeamCount);
+  const playerPoIdx = poClubs.findIndex(c => c && c.id === playerClub.id);
+  if (playerPoIdx < 0) return false;
+
+  poClubs.forEach((c, idx) => { c._poRank = autoCount + idx + 1; });
+  const divCode = typeof getDivisionCode === 'function' ? getDivisionCode(playerDiv) : playerDiv.toUpperCase();
+  const isSixTeam = poTeamCount === 6;
+
+  const comp = {
+    type: isSixTeam ? '6-team' : '4-team',
+    divKey: playerDiv,
+    autoCount,
+    playoffStartRank: autoCount + 1,
+    playoffEndRank: autoCount + poTeamCount,
+    name: `${divCode} 昇格プレーオフ`,
+    shortCode: 'PO',
+    participants: poClubs,
+    rounds: { QF: [], SF: [], FINAL: [] },
+    completed: false,
+    resultSummary: null,
+    winner: null
+  };
+
+  if (isSixTeam) {
+    // 6チーム制（ENG-D2 3〜8位）：5位vs8位、6位vs7位（上位ホーム1発）
+    const qf1 = createKnockoutPairMatch(poClubs[2], poClubs[5], false);
+    qf1.homeRank = autoCount + 3;
+    qf1.awayRank = autoCount + 6;
+    const qf2 = createKnockoutPairMatch(poClubs[3], poClubs[4], false);
+    qf2.homeRank = autoCount + 4;
+    qf2.awayRank = autoCount + 5;
+    comp.rounds.QF = [qf1, qf2];
+
+    if (playerPoIdx >= 2) {
+      // プレイヤーは5〜8位：QF（1発）から指揮
+      gameState.competitions.promotionPlayoff = comp;
+      assignPoDay(4, 'QF', null, '昇格PO 準々決勝');
+      assignPoDay(8, 'SF', 1, '昇格PO 準決勝 第1戦');
+      assignPoDay(12, 'SF', 2, '昇格PO 準決勝 第2戦');
+      assignPoDay(19, 'FINAL', null, '昇格PO 決勝');
+    } else {
+      // プレイヤーは3〜4位（準決勝シード）：QFを裏で消化してSF対戦相手を確定
+      simPromotionPlayoffSingleMatchObj(qf1, 'QF');
+      simPromotionPlayoffSingleMatchObj(qf2, 'QF');
+      buildPromotionPlayoffSfFromQf(comp);
+      gameState.competitions.promotionPlayoff = comp;
+      assignPoDay(5, 'SF', 1, '昇格PO 準決勝 第1戦');
+      assignPoDay(9, 'SF', 2, '昇格PO 準決勝 第2戦');
+      assignPoDay(16, 'FINAL', null, '昇格PO 決勝');
+    }
+  } else {
+    // 4チーム制：PO4位vsPO1位、PO3位vsPO2位（下位シード第1戦H）
+    comp.rounds.SF = [
+      createKnockoutPairMatch(poClubs[3], poClubs[0], true),
+      createKnockoutPairMatch(poClubs[2], poClubs[1], true)
+    ];
+    gameState.competitions.promotionPlayoff = comp;
+    assignPoDay(5, 'SF', 1, '昇格PO 準決勝 第1戦');
+    assignPoDay(9, 'SF', 2, '昇格PO 準決勝 第2戦');
+    assignPoDay(16, 'FINAL', null, '昇格PO 決勝');
+  }
+
+  if (typeof addDailyLog === 'function') {
+    const rankStr = `${autoCount + playerPoIdx + 1}位`;
+    addDailyLog(`【昇格プレーオフ進出】${divCode}を${rankStr}で終え、昇格プレーオフ（${isSixTeam ? '6クラブ制' : '4クラブ制'}）へ進出しました！`);
+  }
+  return true;
+}
+
 function evaluatePromotionAndRelegation() {
   const activeCC = typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG';
   const countryCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(activeCC) : null;
@@ -5447,6 +5948,12 @@ function evaluatePromotionAndRelegation() {
   const p3Sorted = hasD3D4 ? sortDivStandingsList((gameState.competitions && gameState.competitions.leagueOne && gameState.competitions.leagueOne.clubs) || LEAGUE_ONE_CLUBS_DEFINITIONS) : [];
   const p4Sorted = hasD3D4 ? sortDivStandingsList((gameState.competitions && gameState.competitions.leagueTwo && gameState.competitions.leagueTwo.clubs) || LEAGUE_TWO_CLUBS_DEFINITIONS) : [];
 
+  const playedPo = gameState && gameState.competitions && gameState.competitions.promotionPlayoff;
+  if (playedPo && !playedPo.completed) {
+    finishRemainingPromotionPlayoffInBackground(playedPo);
+  }
+  const playedPoSummary = (playedPo && playedPo.completed && playedPo.resultSummary) ? playedPo.resultSummary : null;
+
   let d1Rel;
   let d2Auto = p2Sorted.slice(0, 2);
   let d2Po = null;
@@ -5456,7 +5963,9 @@ function evaluatePromotionAndRelegation() {
     const d1AutoRel = p1Sorted.slice(Math.max(0, p1Sorted.length - 2));
     const d1PoClub = p1Sorted[Math.max(0, p1Sorted.length - 3)] || null;
     const d2PoClub = p2Sorted[2] || null;
-    d2Po = runRelegationPlayoffTwoLeg(d1PoClub, d2PoClub);
+    d2Po = (playedPoSummary && playedPoSummary.type === 'relegation_playoff')
+      ? playedPoSummary
+      : runRelegationPlayoffTwoLeg(d1PoClub, d2PoClub);
     if (d2Po && d2Po.d2Promoted && d1PoClub && d2PoClub) {
       d1Rel = [d1PoClub, ...d1AutoRel];
       d2Pro = [...d2Auto, d2PoClub];
@@ -5466,18 +5975,24 @@ function evaluatePromotionAndRelegation() {
     }
   } else {
     d1Rel = p1Sorted.slice(Math.max(0, p1Sorted.length - 3));
-    d2Po = runDivisionPromotionPlayoff(p2Sorted, 'd2', 2);
+    d2Po = (playedPoSummary && playedPoSummary.divKey === 'd2' && playedPoSummary.type !== 'relegation_playoff')
+      ? playedPoSummary
+      : runDivisionPromotionPlayoff(p2Sorted, 'd2', 2);
     d2Pro = [...d2Auto, (d2Po && d2Po.winner) ? d2Po.winner : p2Sorted[2]].filter(Boolean);
   }
 
   const d2Rel = hasD3D4 ? p2Sorted.slice(Math.max(0, p2Sorted.length - 3)) : [];
   const d3Auto = hasD3D4 ? p3Sorted.slice(0, 2) : [];
-  const d3Po = hasD3D4 ? runDivisionPromotionPlayoff(p3Sorted, 'd3', 2) : null;
+  const d3Po = hasD3D4
+    ? ((playedPoSummary && playedPoSummary.divKey === 'd3') ? playedPoSummary : runDivisionPromotionPlayoff(p3Sorted, 'd3', 2))
+    : null;
   const d3Pro = hasD3D4 ? [...d3Auto, (d3Po && d3Po.winner) ? d3Po.winner : p3Sorted[2]].filter(Boolean) : [];
 
   const d3Rel = hasD3D4 ? p3Sorted.slice(Math.max(0, p3Sorted.length - 4)) : [];
   const d4Auto = hasD3D4 ? p4Sorted.slice(0, 3) : [];
-  const d4Po = hasD3D4 ? runDivisionPromotionPlayoff(p4Sorted, 'd4', 3) : null;
+  const d4Po = hasD3D4
+    ? ((playedPoSummary && playedPoSummary.divKey === 'd4') ? playedPoSummary : runDivisionPromotionPlayoff(p4Sorted, 'd4', 3))
+    : null;
   const d4Pro = hasD3D4 ? [...d4Auto, (d4Po && d4Po.winner) ? d4Po.winner : p4Sorted[3]].filter(Boolean) : [];
 
   const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : gameState.clubs.find(c => c && c.isPlayer);
@@ -6654,6 +7169,9 @@ window.finalizeEuroLeaguePhaseToKnockout = finalizeEuroLeaguePhaseToKnockout;
 window.advanceEuroPlayoffRound = advanceEuroPlayoffRound;
 window.finalizeEuroPlayoffToR16 = finalizeEuroPlayoffToR16;
 window.runDivisionPromotionPlayoff = runDivisionPromotionPlayoff;
+window.maybeSchedulePlayerPromotionPlayoff = maybeSchedulePlayerPromotionPlayoff;
+window.advancePromotionPlayoffRound = advancePromotionPlayoffRound;
+window.finishRemainingPromotionPlayoffInBackground = finishRemainingPromotionPlayoffInBackground;
 window.evaluatePromotionAndRelegation = evaluatePromotionAndRelegation;
 window.processPromotionAndRelegation = processPromotionAndRelegation;
 window.ensurePlayableClubStructure = ensurePlayableClubStructure;

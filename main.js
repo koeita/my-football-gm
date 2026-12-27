@@ -884,7 +884,7 @@ function getCalendarDayPlayerMatch(day) {
         } else if (day.cupRoundKey === 'QF') {
           roundText = '準々決勝';
         } else if (day.cupRoundKey === 'SF') {
-          roundText = '準決勝';
+          roundText = (compKey === 'promotionPlayoff' && comp.type === 'relegation_playoff') ? '入替戦' : '準決勝';
         } else if (day.cupRoundKey === 'FINAL') {
           roundText = '決勝';
         } else {
@@ -900,7 +900,7 @@ function getCalendarDayPlayerMatch(day) {
           compKey,
           comp,
           title: `${comp.name} ${roundText}${legSuffix}`,
-          compCode: comp.shortCode || (compKey === 'leagueCup' ? 'L-CUP' : (compKey === 'leagueTrophy' ? 'EFT' : 'E-CUP')),
+          compCode: comp.shortCode || (compKey === 'promotionPlayoff' ? 'PO' : (compKey === 'leagueCup' ? 'L-CUP' : (compKey === 'leagueTrophy' ? 'EFT' : 'E-CUP'))),
           match: m,
           legNumber: legNum,
           isTwoLeg,
@@ -2044,8 +2044,20 @@ function advanceCalendarDay(skipRender = false) {
   if (typeof pruneExpiredNewsItems === 'function') pruneExpiredNewsItems(7);
   if (typeof processPendingJobApplications === 'function') processPendingJobApplications(false);
 
-  // シーズンカレンダーの終了判定（リーグ戦全節完了 かつ 残りのカップ戦・欧州コンペ完了時のみ終了）
+  // シーズンカレンダーの終了判定（リーグ戦全節完了 かつ 残りのカップ戦・欧州コンペ・昇格/入替PO完了時のみ終了）
   if (!nextDay || gameState.currentDayIndex >= gameState.calendar.length || (gameState.currentWeek >= gameState.totalWeeks && !hasRemainingCupMatches())) {
+    if (!gameState.isSeasonOver && typeof maybeSchedulePlayerPromotionPlayoff === 'function' && maybeSchedulePlayerPromotionPlayoff()) {
+      // 昇格・入替プレーオフが動的スケジュールされた場合はシーズン終了を保留して日程継続
+      if (gameState.currentDayIndex >= gameState.calendar.length) {
+        gameState.currentDayIndex = Math.max(0, gameState.calendar.length - 1);
+      }
+      stopAdvancingCalendar();
+      if (!skipRender) {
+        renderAll();
+        if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') saveGameToStorage(false);
+      }
+      return true;
+    }
     stopAdvancingCalendar();
     if (!gameState.isSeasonOver) {
       processSeasonEnd(Boolean(skipRender));
@@ -2343,6 +2355,11 @@ function advanceCalendarDay(skipRender = false) {
         advanceEuroPlayoffRound(nextDay.cupLeg || null);
       }
       nextDay.played = true;
+    } else if (nextDay.cupCompType === 'promotionPlayoff') {
+      if (typeof advancePromotionPlayoffRound === 'function') {
+        advancePromotionPlayoffRound(nextDay.cupRoundKey || 'SF', nextDay.cupLeg || null, false);
+      }
+      nextDay.played = true;
     } else if (nextDay.cupCompType === 'preseasonCup') {
       nextDay.played = true;
     } else if (typeof processCupMatchDay === 'function') {
@@ -2473,15 +2490,24 @@ function advanceCalendarDay(skipRender = false) {
   }
 
   if (gameState.currentWeek >= gameState.totalWeeks && !hasRemainingCupMatches() && !gameState.isSeasonOver) {
-    // リーグ全節・全カップ戦完了時は他イベント重複時も確実にシーズン終了へ移行
-    deferGmModalsUntilDaySlide = false;
-    stopAdvancingCalendar();
-    processSeasonEnd(Boolean(skipRender));
-    if (!skipRender) {
-      renderAll();
-      if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') saveGameToStorage(false);
+    if (typeof maybeSchedulePlayerPromotionPlayoff === 'function' && maybeSchedulePlayerPromotionPlayoff()) {
+      stopAdvancingCalendar();
+      if (!skipRender) {
+        renderAll();
+        if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') saveGameToStorage(false);
+      }
+      dayAdvanceResult = true;
+    } else {
+      // リーグ全節・全カップ戦完了時は他イベント重複時も確実にシーズン終了へ移行
+      deferGmModalsUntilDaySlide = false;
+      stopAdvancingCalendar();
+      processSeasonEnd(Boolean(skipRender));
+      if (!skipRender) {
+        renderAll();
+        if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') saveGameToStorage(false);
+      }
+      dayAdvanceResult = true;
     }
-    dayAdvanceResult = true;
   } else if (isNextDayMatch || eventTriggered) {
     if (gameState.hasStartedOnce) autoSaveDirty = true;
     if (!skipRender) {
@@ -3720,6 +3746,9 @@ function advanceOneSkipDay(stateRef = null) {
   const curIdx = gameState.currentDayIndex || 0;
   const curDay = getCurrentCalendarDay();
   if (!curDay) {
+    if (typeof maybeSchedulePlayerPromotionPlayoff === 'function' && maybeSchedulePlayerPromotionPlayoff()) {
+      return;
+    }
     processSeasonEnd(true);
     return;
   }
