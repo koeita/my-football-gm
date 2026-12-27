@@ -32417,7 +32417,12 @@ function initGame() {
       } else if (commercialOverlay && !commercialOverlay.classList.contains('hidden')) {
         if (typeof closeCommercialSetupModal === 'function') closeCommercialSetupModal();
       } else if (lineupPropOverlay && !lineupPropOverlay.classList.contains('hidden')) {
-        if (typeof closeGmLineupProposalModal === 'function') closeGmLineupProposalModal();
+        const pickerDrawer = document.getElementById('gm-prop-picker-drawer');
+        if (pickerDrawer && !pickerDrawer.classList.contains('hidden') && typeof closeGmLineupPicker === 'function') {
+          closeGmLineupPicker();
+        } else if (typeof closeGmLineupProposalModal === 'function') {
+          closeGmLineupProposalModal();
+        }
       } else if (gmJobOverlay && !gmJobOverlay.classList.contains('hidden')) {
         if (typeof closeGmJobOfferModal === 'function') closeGmJobOfferModal();
       } else if (pressConfOverlay && !pressConfOverlay.classList.contains('hidden')) {
@@ -42143,7 +42148,14 @@ function bindGmLineupProposalModalEvents() {
   const closeBtn = document.getElementById('btn-close-gm-prop-modal');
   if (closeBtn) closeBtn.addEventListener('click', closeGmLineupProposalModal);
   modal.addEventListener('click', (e) => {
-    if (e.target === modal) closeGmLineupProposalModal();
+    if (e.target === modal) {
+      const pickerDrawer = document.getElementById('gm-prop-picker-drawer');
+      if (pickerDrawer && !pickerDrawer.classList.contains('hidden')) {
+        closeGmLineupPicker();
+      } else {
+        closeGmLineupProposalModal();
+      }
+    }
   });
 
   const modeTabs = document.getElementById('gm-prop-mode-tabs');
@@ -55655,6 +55667,13 @@ function clearBottomSheetInlineState(overlay, card) {
 
 function closeBottomSheetModalOverlay(overlay) {
   if (!overlay || overlay.classList.contains('hidden')) return;
+  if (overlay.id === 'gm-lineup-proposal-modal') {
+    const pickerDrawer = document.getElementById('gm-prop-picker-drawer');
+    if (pickerDrawer && !pickerDrawer.classList.contains('hidden') && typeof closeGmLineupPicker === 'function') {
+      closeGmLineupPicker();
+      return;
+    }
+  }
   _isProgrammaticBottomSheetClose = true;
   try {
     const closeBtn = overlay.querySelector(
@@ -55782,6 +55801,14 @@ function initMobileBottomSheetGestures() {
 
   function animateCloseOverlay(overlay, card, currentDy = 0) {
     if (!overlay || !card) return;
+    if (overlay.id === 'gm-lineup-proposal-modal') {
+      const pickerDrawer = document.getElementById('gm-prop-picker-drawer');
+      if (pickerDrawer && !pickerDrawer.classList.contains('hidden') && typeof closeGmLineupPicker === 'function') {
+        clearBottomSheetInlineState(overlay, card);
+        closeGmLineupPicker();
+        return;
+      }
+    }
     if (overlay._bsCloseTimer) clearTimeout(overlay._bsCloseTimer);
 
     const hasNavStack = typeof __modalNavStack !== 'undefined' && __modalNavStack.length > 0;
