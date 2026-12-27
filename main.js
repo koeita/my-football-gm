@@ -42009,35 +42009,40 @@ function renderGmLineupPickerList(side) {
     const ovr = getPlayerOverallRating(p);
     const pos = isOut ? (p.assignedPos || p.pos) : p.pos;
     const fit = isOut ? { type: 'main' } : (typeof getPositionFitInfo === 'function' ? getPositionFitInfo(p, slotPos) : { type: 'main' });
-    const fitTxt = isOut ? `先発 ${p.assignedPos || p.pos}` : (fit.type === 'main' ? '本適性' : (fit.type === 'sub' ? 'サブ適性' : '適性外'));
-    const fitTone = fit.type === 'main' ? 'gm-prop-tone-good' : (fit.type === 'sub' ? 'gm-prop-tone-warn' : 'gm-prop-tone-bad');
+    const isSelected = p.id === selectedId;
+    const fitTxt = isSelected
+      ? '選択中'
+      : (isOut ? `先発 ${p.assignedPos || p.pos}` : (fit.type === 'main' ? '本適性' : (fit.type === 'sub' ? 'サブ適性' : '適性外')));
+    const fitTone = isSelected
+      ? 'gm-prop-tone-good'
+      : (fit.type === 'main' ? 'gm-prop-tone-good' : (fit.type === 'sub' ? 'gm-prop-tone-warn' : 'gm-prop-tone-bad'));
     const ratingVal = perf.recentAvg !== null ? perf.recentAvg : perf.seasonAvg;
     const ratingTxt = ratingVal !== null ? ratingVal.toFixed(1) : '-';
     const fat = p.fatigue || 0;
     const fatTone = fat >= 60 ? 'gm-prop-tone-bad' : (fat >= 45 ? 'gm-prop-tone-warn' : '');
-    const selectedClass = p.id === selectedId ? ' is-selected' : '';
+    const selectedClass = isSelected ? ' is-selected' : '';
     const unfitClass = (!isOut && fit.type === 'out') ? ' is-unfit' : '';
-    const slumpMark = perf.isConsecutiveSlump ? '<span class="gm-prop-tone-bad">不振</span>' : '';
+    const slumpMark = perf.isConsecutiveSlump ? '<span class="gm-prop-tone-bad gm-prop-picker-flag">不振</span>' : '';
     const avatarHtml = typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(p, club, 'gm-prop-picker-avatar', 36) : '';
     return `
       <button type="button" class="gm-prop-picker-row${selectedClass}${unfitClass}" data-pick-side="${side}" data-pick-id="${gmPropEsc(p.id)}">
+        <span class="gm-prop-picker-pos pos-inline pos-${gmPropEsc(pos)} mono">${gmPropEsc(pos)}</span>
         ${avatarHtml}
         <div class="gm-prop-picker-info">
           <div class="gm-prop-picker-name-line">
-            <span class="pos-inline pos-${gmPropEsc(pos)}">${gmPropEsc(pos)}</span>
             <span class="gm-prop-picker-name">${gmPropEsc(p.name)}</span>
             ${slumpMark}
           </div>
           <div class="gm-prop-picker-sub mono">
             <span>${p.age || '-'}歳</span>
-            <span>評 <b class="${gmPropRatingClass(ratingVal)}">${ratingTxt}</b></span>
-            <span>調 ${gmPropFormArrowHtml(p, { compact: true })}</span>
-            <span class="${fatTone}">疲 ${fat}</span>
+            <span>評価 <b class="${gmPropRatingClass(ratingVal)}">${ratingTxt}</b></span>
+            <span>調子 ${gmPropFormArrowHtml(p, { compact: true })}</span>
+            <span>疲労 <b class="${fatTone}">${fat}%</b></span>
           </div>
         </div>
         <div class="gm-prop-picker-ovr">
           <span class="gm-prop-picker-ovr-num ${gmPropOvrClass(ovr)} mono">${ovr}</span>
-          <span class="gm-prop-picker-fit ${isOut ? 'gm-prop-tone-mute' : fitTone}">${fitTxt}</span>
+          <span class="gm-prop-picker-fit ${(!isSelected && isOut) ? 'gm-prop-tone-mute' : fitTone}">${fitTxt}</span>
         </div>
       </button>
     `;

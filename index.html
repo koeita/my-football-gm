@@ -2173,14 +2173,6 @@
             </button>
           </div>
 
-          <div class="gm-prop-picker-drawer hidden" id="gm-prop-picker-drawer">
-            <div class="gm-prop-picker-head">
-              <span class="gm-prop-picker-title" id="gm-prop-picker-title">候補一覧</span>
-              <button type="button" class="btn-modal-close gm-prop-picker-close mono" id="gm-prop-picker-close" aria-label="閉じる" title="閉じる">✕</button>
-            </div>
-            <div class="gm-prop-picker-list" id="gm-prop-picker-list"></div>
-          </div>
-
           <div class="gm-prop-section-head">能力・状態比較</div>
           <div class="gm-prop-compare-box" id="gm-prop-compare-box"></div>
 
@@ -2255,6 +2247,15 @@
       <div class="gm-prop-footer">
         <div class="gm-prop-likelihood-row" id="gm-prop-likelihood-box"></div>
         <button type="button" class="btn btn-primary gm-prop-submit-btn" id="btn-submit-gm-lineup-proposal">この起用を提案する</button>
+      </div>
+
+      <div class="gm-prop-picker-drawer hidden" id="gm-prop-picker-drawer" role="dialog" aria-label="選手を選択">
+        <div class="gm-prop-picker-head">
+          <button type="button" class="gm-prop-picker-back mono" id="gm-prop-picker-close" aria-label="戻る">&lt; 戻る</button>
+          <span class="gm-prop-picker-title" id="gm-prop-picker-title">候補一覧</span>
+          <span class="gm-prop-picker-head-spacer" aria-hidden="true"></span>
+        </div>
+        <div class="gm-prop-picker-list" id="gm-prop-picker-list"></div>
       </div>
     </div>
   </div>
