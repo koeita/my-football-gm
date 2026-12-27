@@ -16240,9 +16240,10 @@ function applyClubHeaderThemeColors(club) {
   const conf = (typeof resolveClubEmblemConfig === 'function')
     ? resolveClubEmblemConfig(club)
     : ((typeof CLUB_EMBLEM_MAP !== 'undefined' && CLUB_EMBLEM_MAP[club.id]) || {});
-  const primRgb = parseHex(club.primaryColor || conf.primaryColor);
-  const secRgb = parseHex(club.secondaryColor || conf.secondaryColor);
-  const accRgb = parseHex(club.accentColor || conf.accentColor);
+  const customEmb = (club.emblem && (club.emblem._customized || club.customIdentity)) ? club.emblem : null;
+  const primRgb = parseHex((customEmb && customEmb.primaryColor) || conf.primaryColor || club.primaryColor);
+  const secRgb = parseHex((customEmb && customEmb.secondaryColor) || conf.secondaryColor || club.secondaryColor);
+  const accRgb = parseHex((customEmb && customEmb.accentColor) || conf.accentColor || club.accentColor);
 
   let chosen = primRgb || secRgb || accRgb || [46, 204, 113];
   const pLum = primRgb ? relLum(primRgb) : 0.5;
@@ -58505,8 +58506,10 @@ function applyPlayerClubIdentity(club, nextEmblem, nextKit, options = {}) {
     }
   }
 
+  if (typeof applyClubHeaderThemeColors === 'function') applyClubHeaderThemeColors(club);
   if (typeof markAllViewsDirty === 'function') markAllViewsDirty();
   if (typeof renderAll === 'function') renderAll();
+  if (typeof renderHeader === 'function') renderHeader();
   if (typeof syncActiveStadium3dIfNeeded === 'function') syncActiveStadium3dIfNeeded();
   if (typeof saveGameToStorage === 'function') saveGameToStorage(true);
   return true;
