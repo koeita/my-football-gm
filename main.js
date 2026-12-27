@@ -4031,7 +4031,8 @@ function stepSkipRun() {
   } catch (err) {
     console.error('Error in stepSkipRun:', err);
     if (skipRunState) {
-      skipRunState.stopReason = 'スキップ処理エラーにより停止';
+      const errMsg = err && err.message ? String(err.message).slice(0, 80) : String(err || 'unknown').slice(0, 80);
+      skipRunState.stopReason = `スキップ処理エラーにより停止（${errMsg}）`;
     }
     finishSkipRun();
   }
@@ -4423,7 +4424,12 @@ function triggerMegaOfferEvent(autoOpenModal = false) {
     if (targetOvr < 74 && !((target.age || 25) <= 21 && targetOvr >= 70)) return;
   }
 
-  const megaClubObj = gameState.europeanMegaClubs[randInt(0, gameState.europeanMegaClubs.length - 1)];
+  const megaClubPool = (Array.isArray(gameState.europeanMegaClubs) && gameState.europeanMegaClubs.length > 0)
+    ? gameState.europeanMegaClubs
+    : ((typeof EUROPEAN_MEGA_CLUBS !== 'undefined' && Array.isArray(EUROPEAN_MEGA_CLUBS)) ? EUROPEAN_MEGA_CLUBS : []);
+  if (megaClubPool.length === 0) return;
+  const megaClubObj = megaClubPool[randInt(0, megaClubPool.length - 1)];
+  if (!megaClubObj) return;
   const feeFromContract = typeof calculateTransferFee === 'function' ? calculateTransferFee(target) : 0;
   const marketVal = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(target) : 0;
   const baseValue = Math.max(feeFromContract || 0, Math.round((marketVal || 0) * 0.85), 600);
