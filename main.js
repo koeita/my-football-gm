@@ -21464,11 +21464,11 @@ function renderYouthScoutingPanel() {
   const reportsHtml = reports.length === 0
     ? `<div class="mono text-muted" style="font-size: 11px; padding: 8px 0;">発掘レポートなし</div>`
     : `
-      <div class="table-container">
-        <table class="data-table youth-table youth-reports-table">
+      <div class="table-scroll-container">
+        <table class="data-table youth-squad-table youth-reports-table">
           <thead>
             <tr>
-              <th class="col-pos">POS</th>
+              <th class="col-pos">適性</th>
               <th class="col-name">選手名</th>
               <th class="col-num col-youth-age">年齢</th>
               <th class="col-num col-youth-ovr">OVR</th>
@@ -21482,7 +21482,7 @@ function renderYouthScoutingPanel() {
               const yPot = y.potential || 'B';
               const yPotCls = `stat-rank-${['S', 'A', 'B', 'C', 'D', 'E'].includes(yPot) ? yPot : 'B'}`;
               const succHtml = y.successorOf && y.successorOf.name
-                ? `<span class="mono accent-gold" style="font-size:10px;font-weight:700;margin-left:4px;">再来</span>`
+                ? `<span class="youth-awakened-tag">再来</span>`
                 : '';
               return `
                 <tr class="clickable-youth-row" data-profile-id="${y.id}" style="cursor: pointer;">
@@ -21493,12 +21493,12 @@ function renderYouthScoutingPanel() {
                     </button>
                   </td>
                   <td class="col-num col-youth-age">${y.age}歳</td>
-                  <td class="col-num col-youth-ovr"><span class="ovr-cell-badge ${getOvrTierClass(ovr)}">${ovr}</span></td>
+                  <td class="col-num col-youth-ovr"><span class="ovr-cell-wrap"><span class="ovr-cell-badge ${getOvrTierClass(ovr)}">${ovr}</span></span></td>
                   <td class="col-num col-youth-pot"><span class="youth-pot-val ${yPotCls}">${yPot}</span></td>
                   <td class="col-action">
                     <div class="youth-action-group" style="display:flex; gap:4px; justify-content:center;">
-                      <button type="button" class="btn btn-primary btn-sm mono btn-sign-youth-report" data-report-id="${y.id}" ${youthFull ? 'disabled' : ''}>${youthFull ? '満員' : '入団'}</button>
-                      <button type="button" class="btn btn-secondary btn-sm mono btn-dismiss-youth-report" data-report-id="${y.id}">見送り</button>
+                      <button type="button" class="btn btn-primary btn-sm btn-sign-youth-report" data-report-id="${y.id}" ${youthFull ? 'disabled' : ''}>${youthFull ? '満員' : '入団'}</button>
+                      <button type="button" class="btn btn-secondary btn-sm btn-dismiss-youth-report" data-report-id="${y.id}">見送</button>
                     </div>
                   </td>
                 </tr>
@@ -61345,7 +61345,7 @@ function triggerRandomGmEventById(eventId, options = {}) {
   const star = _getEventStarPlayer(playerClub);
   const captain = _getEventCaptainOrSenior(playerClub);
 
-  const finishAndRecord = (cooldownSeasons, logMsg) => {
+  const finishAndRecord = (cooldownSeasons, logMsg, replyOpts = null) => {
     if (!force) {
       st.seasonCount = (st.seasonCount || 0) + 1;
       st.cooldowns[eventId] = curSeason + cooldownSeasons;
@@ -61353,14 +61353,30 @@ function triggerRandomGmEventById(eventId, options = {}) {
     if (logMsg && typeof addDailyLog === 'function') addDailyLog(logMsg);
     if (typeof renderAll === 'function') renderAll();
     if (typeof saveGameToStorage === 'function') saveGameToStorage(false);
+    if (replyOpts && typeof showSecretaryModal === 'function') {
+      const rowsHtml = Array.isArray(replyOpts.rows) && replyOpts.rows.length > 0
+        ? `<div class="gm-modal-flat-list">${replyOpts.rows.map(r => `<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">${escapeCommHtml(r.label)}</span><span class="gm-modal-flat-val mono ${r.cls || ''}">${escapeCommHtml(r.val)}</span></div>`).join('')}</div>`
+        : '';
+      showSecretaryModal({
+        allowDuringSkip: true,
+        speaker: replyOpts.speaker,
+        topic: replyOpts.topic || '対応完了',
+        title: replyOpts.title || '対応を決定しました',
+        speechPages: [replyOpts.speech || '承知しました。直ちに手続きを進めます。'],
+        detailHtml: rowsHtml,
+        actions: [{ label: '確認', className: 'btn btn-primary' }]
+      });
+    }
   };
+
+  const secSpeaker = { kind: 'secretary', person: sec, name: sec ? sec.name : '秘書', roleLabel: '経営企画室', club: playerClub };
 
   if (eventId === 'owner_takeover') {
     const investAmt = Math.round((35000 + Math.random() * 25000) * divMoneyScale / 500) * 500;
     const strictRank = Math.max(1, Math.min((playerClub.targetRank || 6) - 2, 4));
     showSecretaryModal({
       allowDuringSkip: force,
-      speaker: { kind: 'secretary', person: sec, name: sec ? sec.name : '秘書', roleLabel: '経営企画室', club: playerClub },
+      speaker: secSpeaker,
       topic: 'オーナー交代・投資打診',
       title: '海外コンソーシアムからの資本提携案',
       speechPages: [
@@ -61384,7 +61400,16 @@ function triggerRandomGmEventById(eventId, options = {}) {
             if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
             playerClub.targetRank = strictRank;
             playerClub.targetLabel = strictRank === 1 ? 'リーグ優勝' : `${strictRank}位以内`;
-            finishAndRecord(5, `【資本提携合意】コンソーシアムからの出資（+${formatMoney(investAmt)}）を受諾。目標が${playerClub.targetLabel}へ引き上げられました。`);
+            finishAndRecord(5, `【資本提携合意】コンソーシアムからの出資（+${formatMoney(investAmt)}）を受諾。目標が${playerClub.targetLabel}へ引き上げられました。`, {
+              speaker: secSpeaker,
+              topic: 'オーナー交代・投資打診',
+              title: '資本提携が成立しました',
+              speech: `承知いたしました。コンソーシアムとの合意手続きを完了させ、資金がクラブ口座へ反映されます。新目標の達成に向けて、補強戦略を練り直しましょう。`,
+              rows: [
+                { label: '資金変動', val: `+${formatMoney(investAmt)}`, cls: 'accent-green' },
+                { label: '新目標順位', val: playerClub.targetLabel, cls: 'warn-yellow' }
+              ]
+            });
           }
         },
         {
@@ -61392,7 +61417,13 @@ function triggerRandomGmEventById(eventId, options = {}) {
           className: 'btn btn-secondary',
           onClick: () => {
             playerClub.boardConfidence = clamp((playerClub.boardConfidence ?? 75) + 4, 0, 100);
-            finishAndRecord(4, `【現行体制維持】外部コンソーシアムからの資本提携案を丁重に辞退しました（理事会評価+4）。`);
+            finishAndRecord(4, `【現行体制維持】外部コンソーシアムからの資本提携案を丁重に辞退しました（理事会評価+4）。`, {
+              speaker: secSpeaker,
+              topic: 'オーナー交代・投資打診',
+              title: '現行体制の維持を決定',
+              speech: `先方へ丁重に辞退の旨をお伝えします。既存理事会もGMの一貫した経営姿勢を評価しているようです。`,
+              rows: [{ label: '理事会評価', val: '+4', cls: 'accent-green' }]
+            });
           }
         }
       ]
@@ -61404,9 +61435,10 @@ function triggerRandomGmEventById(eventId, options = {}) {
     if (!mgr) return false;
     const compFee = Math.max(1500, Math.round(((mgr.salary || 40) * 52) * 0.65 / 100) * 100);
     const raiseWeekly = Math.max(5, Math.round((mgr.salary || 30) * 0.2));
+    const mgrSpeaker = { kind: 'manager', person: mgr, name: mgr.name, roleLabel: 'トップチーム監督', club: playerClub };
     showSecretaryModal({
       allowDuringSkip: force,
-      speaker: { kind: 'manager', person: mgr, name: mgr.name, roleLabel: 'トップチーム監督', club: playerClub },
+      speaker: mgrSpeaker,
       topic: '監督引き抜きオファー',
       title: `${mgr.name}監督へ欧州強豪から正式打診`,
       speechPages: [
@@ -61429,7 +61461,17 @@ function triggerRandomGmEventById(eventId, options = {}) {
             mgr.salary = (mgr.salary || 30) + raiseWeekly;
             mgr.trust = clamp((mgr.trust ?? 70) + 10, 0, 100);
             (playerClub.players || []).forEach(p => { if (p && !p.isRetired) p.morale = clamp((p.morale ?? 75) + 4, 10, 99); });
-            finishAndRecord(3, `【監督慰留成功】${mgr.name}監督への引き抜き打診を退け、昇給で続投を確約しました。`);
+            finishAndRecord(3, `【監督慰留成功】${mgr.name}監督への引き抜き打診を退け、昇給で続投を確約しました。`, {
+              speaker: mgrSpeaker,
+              topic: '監督引き抜きオファー',
+              title: `${mgr.name}監督の続投が確定`,
+              speech: `ありがとうございます、GM。その信頼に必ず結果で応えます。オファーは断り、ここでもう一度頂点を目指しましょう。`,
+              rows: [
+                { label: '監督週給', val: `+${formatWage(raiseWeekly)}`, cls: 'warn-yellow' },
+                { label: '監督信頼度', val: '+10', cls: 'accent-green' },
+                { label: '全選手士気', val: '+4', cls: 'accent-green' }
+              ]
+            });
           }
         },
         {
@@ -61440,7 +61482,16 @@ function triggerRandomGmEventById(eventId, options = {}) {
             if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
             const oldName = mgr.name;
             playerClub.manager = null;
-            finishAndRecord(3, `【監督引き抜き成立】${oldName}監督が違約金 ${formatMoney(compFee)} で他国強豪へ移籍。後任監督の選任が必要です。`);
+            finishAndRecord(3, `【監督引き抜き成立】${oldName}監督が違約金 ${formatMoney(compFee)} で他国強豪へ移籍。後任監督の選任が必要です。`, {
+              speaker: mgrSpeaker,
+              topic: '監督引き抜きオファー',
+              title: `${oldName}監督の退任が決定`,
+              speech: `これまでのご支援に感謝します。クラブの未来を応援しています。ありがとうございました。`,
+              rows: [
+                { label: '違約金収入', val: `+${formatMoney(compFee)}`, cls: 'accent-green' },
+                { label: '監督人事', val: '後任の選任が必要', cls: 'warn-yellow' }
+              ]
+            });
           }
         }
       ]
@@ -61451,9 +61502,10 @@ function triggerRandomGmEventById(eventId, options = {}) {
   if (eventId === 'star_boycott') {
     if (!star) return false;
     const fineAmt = Math.max(100, Math.round((star.wage || 40) * 2));
+    const starSpeaker = { kind: 'player', person: star, name: star.name, roleLabel: `${star.pos} · OVR ${getPlayerOverallRating(star)}`, club: playerClub };
     showSecretaryModal({
       allowDuringSkip: force,
-      speaker: { kind: 'player', person: star, name: star.name, roleLabel: `${star.pos} · OVR ${getPlayerOverallRating(star)}`, club: playerClub },
+      speaker: starSpeaker,
       topic: '主力選手の移籍強行',
       title: `${star.name} が練習合流を拒否`,
       speechPages: [
@@ -61476,7 +61528,17 @@ function triggerRandomGmEventById(eventId, options = {}) {
             playerClub.funds = (playerClub.funds || 0) + fineAmt;
             playerClub.boardConfidence = clamp((playerClub.boardConfidence ?? 75) + 3, 0, 100);
             star.morale = clamp((star.morale ?? 70) - 12, 10, 99);
-            finishAndRecord(3, `【規律処分】練習合流を拒否した ${star.name} に罰金 ${formatMoney(fineAmt)} を科し、チーム規律を示しました。`);
+            finishAndRecord(3, `【規律処分】練習合流を拒否した ${star.name} に罰金 ${formatMoney(fineAmt)} を科し、チーム規律を示しました。`, {
+              speaker: starSpeaker,
+              topic: '主力選手の移籍強行',
+              title: '規律処分を言い渡しました',
+              speech: `……分かりました。処分は受け入れますが、この件が完全に終わったとは思わないでください。`,
+              rows: [
+                { label: '罰金収入', val: `+${formatMoney(fineAmt)}`, cls: 'accent-green' },
+                { label: '理事会評価', val: '+3', cls: 'accent-green' },
+                { label: `${star.name} 士気`, val: '-12', cls: 'text-danger' }
+              ]
+            });
           }
         },
         {
@@ -61485,7 +61547,13 @@ function triggerRandomGmEventById(eventId, options = {}) {
           onClick: () => {
             star.morale = clamp((star.morale ?? 70) + 8, 10, 99);
             if (typeof calculateClubChemistryAndFamiliarity === 'function') calculateClubChemistryAndFamiliarity(playerClub);
-            finishAndRecord(3, `【和解成立】${star.name} と直接面談を行い、クラブでの役割を再確認して練習合流を引き出しました。`);
+            finishAndRecord(3, `【和解成立】${star.name} と直接面談を行い、クラブでの役割を再確認して練習合流を引き出しました。`, {
+              speaker: starSpeaker,
+              topic: '主力選手の移籍強行',
+              title: '和解・練習合流に合意',
+              speech: `……GMがそこまで真剣に話してくれるなら、もう一度ピッチで全力を尽くします。明日から全体練習に戻ります。`,
+              rows: [{ label: `${star.name} 士気`, val: '+8', cls: 'accent-green' }]
+            });
           }
         },
         {
@@ -61494,7 +61562,16 @@ function triggerRandomGmEventById(eventId, options = {}) {
           onClick: () => {
             star.isTransferListed = true;
             star.morale = clamp((star.morale ?? 70) + 4, 10, 99);
-            finishAndRecord(3, `【放出方針決定】移籍を強く希望した ${star.name} を放出リストへ登録しました。`);
+            finishAndRecord(3, `【放出方針決定】移籍を強く希望した ${star.name} を放出リストへ登録しました。`, {
+              speaker: starSpeaker,
+              topic: '主力選手の移籍強行',
+              title: '放出リスト登録を了承',
+              speech: `判断に感謝します。移籍が決まるまではプロとして練習にも試合にも全力で取り組みます。`,
+              rows: [
+                { label: '移籍設定', val: '放出リスト登録', cls: 'accent-gold' },
+                { label: `${star.name} 士気`, val: '+4', cls: 'accent-green' }
+              ]
+            });
           }
         }
       ]
@@ -61505,9 +61582,10 @@ function triggerRandomGmEventById(eventId, options = {}) {
   if (eventId === 'dressing_room_rift') {
     const spkObj = captain || star;
     if (!spkObj) return false;
+    const capSpeaker = { kind: 'player', person: spkObj, name: spkObj.name, roleLabel: 'チーム主将', club: playerClub };
     showSecretaryModal({
       allowDuringSkip: force,
-      speaker: { kind: 'player', person: spkObj, name: spkObj.name, roleLabel: 'チーム主将', club: playerClub },
+      speaker: capSpeaker,
       topic: '更衣室の派閥対立',
       title: 'ロッカールーム内の不協和音',
       speechPages: [
@@ -61529,7 +61607,16 @@ function triggerRandomGmEventById(eventId, options = {}) {
           onClick: () => {
             (playerClub.players || []).forEach(p => { if (p && !p.isRetired) p.morale = clamp((p.morale ?? 75) + 4, 10, 99); });
             playerClub.chemistry = clamp((playerClub.chemistry || 70) + 4, 0, 100);
-            finishAndRecord(3, `【更衣室結束】${spkObj.name} を中心に選手間の対話が行われ、チームの一体感が回復しました。`);
+            finishAndRecord(3, `【更衣室結束】${spkObj.name} を中心に選手間の対話が行われ、チームの一体感が回復しました。`, {
+              speaker: capSpeaker,
+              topic: '更衣室の派閥対立',
+              title: '主将主導で結束を回復',
+              speech: `任せてください。ベテランとも若手とも本音で話し合って、全員が同じ方向を向けるようにまとめます。`,
+              rows: [
+                { label: '全選手士気', val: '+4', cls: 'accent-green' },
+                { label: 'チーム連携', val: '+4', cls: 'accent-green' }
+              ]
+            });
           }
         },
         {
@@ -61538,7 +61625,16 @@ function triggerRandomGmEventById(eventId, options = {}) {
           onClick: () => {
             playerClub.boardConfidence = clamp((playerClub.boardConfidence ?? 75) + 2, 0, 100);
             playerClub.chemistry = clamp((playerClub.chemistry || 70) + 2, 0, 100);
-            finishAndRecord(3, `【全体ミーティング】GM主導で全体ミーティングを実施し、目標と規律を再共有しました。`);
+            finishAndRecord(3, `【全体ミーティング】GM主導で全体ミーティングを実施し、目標と規律を再共有しました。`, {
+              speaker: capSpeaker,
+              topic: '更衣室の派閥対立',
+              title: '全体ミーティングを実施',
+              speech: `GMから直接方針を伝えてもらえて、みんなも気持ちが引き締まったと思います。次の試合に集中しましょう。`,
+              rows: [
+                { label: '理事会評価', val: '+2', cls: 'accent-green' },
+                { label: 'チーム連携', val: '+2', cls: 'accent-green' }
+              ]
+            });
           }
         },
         {
@@ -61546,7 +61642,13 @@ function triggerRandomGmEventById(eventId, options = {}) {
           className: 'btn btn-secondary',
           onClick: () => {
             if (mgr) mgr.trust = clamp((mgr.trust ?? 70) + 6, 0, 100);
-            finishAndRecord(3, `【現場一任】ロッカールームの立て直しを監督陣へ一任しました（監督信頼UP）。`);
+            finishAndRecord(3, `【現場一任】ロッカールームの立て直しを監督陣へ一任しました（監督信頼UP）。`, {
+              speaker: capSpeaker,
+              topic: '更衣室の派閥対立',
+              title: '監督陣へ対応を一任',
+              speech: `了解しました。監督の指示に従い、ピッチで一つになれるよう自分もサポートします。`,
+              rows: [{ label: '監督信頼度', val: '+6', cls: 'accent-green' }]
+            });
           }
         }
       ]
@@ -61584,7 +61686,16 @@ function triggerRandomGmEventById(eventId, options = {}) {
           onClick: () => {
             (playerClub.players || []).forEach(p => { if (p && !p.isRetired) p.morale = clamp((p.morale ?? 75) + 6, 10, 99); });
             if (typeof adjustClubSupporters === 'function') adjustClubSupporters(playerClub, 350);
-            finishAndRecord(2, `【ダービー舌戦】${rivalName} の挑発に強気で応戦。選手士気とサポーターの熱量が高まりました。`);
+            finishAndRecord(2, `【ダービー舌戦】${rivalName} の挑発に強気で応戦。選手士気とサポーターの熱量が高まりました。`, {
+              speaker: spk,
+              topic: 'ダービー前哨戦',
+              title: '強気なコメントで応戦',
+              speech: `いい覚悟ですね。選手たちの目つきも変わりました。スタジアムを味方につけて必ず叩きましょう。`,
+              rows: [
+                { label: '全選手士気', val: '+6', cls: 'accent-green' },
+                { label: 'サポーター', val: '+350人', cls: 'accent-green' }
+              ]
+            });
           }
         },
         {
@@ -61593,7 +61704,16 @@ function triggerRandomGmEventById(eventId, options = {}) {
           onClick: () => {
             playerClub.boardConfidence = clamp((playerClub.boardConfidence ?? 75) + 3, 0, 100);
             playerClub.chemistry = clamp((playerClub.chemistry || 70) + 2, 0, 100);
-            finishAndRecord(2, `【大人の対応】${rivalName} の挑発を冷静に受け流し、ピッチ上の準備に集中させました。`);
+            finishAndRecord(2, `【大人の対応】${rivalName} の挑発を冷静に受け流し、ピッチ上の準備に集中させました。`, {
+              speaker: spk,
+              topic: 'ダービー前哨戦',
+              title: '冷静にスルーし準備に集中',
+              speech: `賢明な判断です。言葉ではなくピッチの結果で答えを見せましょう。`,
+              rows: [
+                { label: '理事会評価', val: '+3', cls: 'accent-green' },
+                { label: 'チーム連携', val: '+2', cls: 'accent-green' }
+              ]
+            });
           }
         }
       ]
@@ -61603,9 +61723,10 @@ function triggerRandomGmEventById(eventId, options = {}) {
 
   if (eventId === 'spot_sponsor_deal') {
     const bonusAmt = Math.max(800, Math.round((4500 + Math.random() * 5500) * divMoneyScale / 100) * 100);
+    const bizSpeaker = { kind: 'secretary', person: sec, name: sec ? sec.name : '秘書', roleLabel: '商業パートナー部門', club: playerClub };
     showSecretaryModal({
       allowDuringSkip: force,
-      speaker: { kind: 'secretary', person: sec, name: sec ? sec.name : '秘書', roleLabel: '商業パートナー部門', club: playerClub },
+      speaker: bizSpeaker,
       topic: '臨時スポンサー案件',
       title: '大手グローバル企業からの単年スポット契約',
       speechPages: [
@@ -61627,7 +61748,13 @@ function triggerRandomGmEventById(eventId, options = {}) {
           onClick: () => {
             playerClub.funds = (playerClub.funds || 0) + bonusAmt;
             if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
-            finishAndRecord(3, `【臨時スポンサー締結】単年スポット契約を受諾し、${formatMoney(bonusAmt)} の臨時収入を獲得しました。`);
+            finishAndRecord(3, `【臨時スポンサー締結】単年スポット契約を受諾し、${formatMoney(bonusAmt)} の臨時収入を獲得しました。`, {
+              speaker: bizSpeaker,
+              topic: '臨時スポンサー案件',
+              title: 'スポット契約を締結',
+              speech: `契約書を締結しました。一時金の入金が完了していますので、補強や設備投資にご活用ください。`,
+              rows: [{ label: '臨時収入', val: `+${formatMoney(bonusAmt)}`, cls: 'accent-green' }]
+            });
           }
         },
         {
@@ -61636,7 +61763,16 @@ function triggerRandomGmEventById(eventId, options = {}) {
           onClick: () => {
             if (typeof adjustClubSupporters === 'function') adjustClubSupporters(playerClub, 450);
             playerClub.reputation = Math.min(9999, (playerClub.reputation || 5000) + 60);
-            finishAndRecord(3, `【ブランド重視】臨時スポット契約を辞退し、クラブの伝統とブランドイメージを守りました。`);
+            finishAndRecord(3, `【ブランド重視】臨時スポット契約を辞退し、クラブの伝統とブランドイメージを守りました。`, {
+              speaker: bizSpeaker,
+              topic: '臨時スポンサー案件',
+              title: '案件を辞退しブランドを重視',
+              speech: `承知いたしました。クラブの理念を守る決断として、地元サポーターからも好意的な反応が寄せられています。`,
+              rows: [
+                { label: 'サポーター', val: '+450人', cls: 'accent-green' },
+                { label: 'クラブ格', val: '+60', cls: 'accent-green' }
+              ]
+            });
           }
         }
       ]
@@ -61647,9 +61783,10 @@ function triggerRandomGmEventById(eventId, options = {}) {
   if (eventId === 'discipline_scandal') {
     const targetPl = star || captain;
     if (!targetPl) return false;
+    const prSpeaker = { kind: 'secretary', person: sec, name: sec ? sec.name : '秘書', roleLabel: '広報・法務室', club: playerClub };
     showSecretaryModal({
       allowDuringSkip: force,
-      speaker: { kind: 'secretary', person: sec, name: sec ? sec.name : '秘書', roleLabel: '広報・法務室', club: playerClub },
+      speaker: prSpeaker,
       topic: '規律違反・報道対応',
       title: `${targetPl.name} の深夜外出報道`,
       speechPages: [
@@ -61671,7 +61808,16 @@ function triggerRandomGmEventById(eventId, options = {}) {
           onClick: () => {
             playerClub.boardConfidence = clamp((playerClub.boardConfidence ?? 75) + 5, 0, 100);
             targetPl.morale = clamp((targetPl.morale ?? 75) - 8, 10, 99);
-            finishAndRecord(3, `【規律対応】${targetPl.name} へ厳正処分を科し、クラブのコンプライアンス姿勢を示しました（理事会評価+5）。`);
+            finishAndRecord(3, `【規律対応】${targetPl.name} へ厳正処分を科し、クラブのコンプライアンス姿勢を示しました（理事会評価+5）。`, {
+              speaker: prSpeaker,
+              topic: '規律違反・報道対応',
+              title: '公式処分を発表しました',
+              speech: `厳正な処分内容を公表しました。理事会やスポンサーからは迅速かつ毅然とした対応が高く評価されています。`,
+              rows: [
+                { label: '理事会評価', val: '+5', cls: 'accent-green' },
+                { label: `${targetPl.name} 士気`, val: '-8', cls: 'text-danger' }
+              ]
+            });
           }
         },
         {
@@ -61680,7 +61826,16 @@ function triggerRandomGmEventById(eventId, options = {}) {
           onClick: () => {
             if (typeof adjustClubSupporters === 'function') adjustClubSupporters(playerClub, -250);
             targetPl.morale = clamp((targetPl.morale ?? 75) + 3, 10, 99);
-            finishAndRecord(3, `【内部注意】${targetPl.name} をクラブ内厳重注意に留め、戦力への影響を最小限に抑えました。`);
+            finishAndRecord(3, `【内部注意】${targetPl.name} をクラブ内厳重注意に留め、戦力への影響を最小限に抑えました。`, {
+              speaker: prSpeaker,
+              topic: '規律違反・報道対応',
+              title: '内部注意で事態を収束',
+              speech: `公式声明では内部対応と説明しました。一部サポーターから厳しい声もありますが、選手本人は反省の色を見せています。`,
+              rows: [
+                { label: 'サポーター', val: '-250人', cls: 'text-danger' },
+                { label: `${targetPl.name} 士気`, val: '+3', cls: 'accent-green' }
+              ]
+            });
           }
         }
       ]
@@ -61690,9 +61845,10 @@ function triggerRandomGmEventById(eventId, options = {}) {
 
   if (eventId === 'pitch_medical_crisis') {
     const repairCost = Math.max(400, Math.round(2800 * divMoneyScale / 100) * 100);
+    const facSpeaker = { kind: 'secretary', person: sec, name: sec ? sec.name : '秘書', roleLabel: '施設管理・メディカル', club: playerClub };
     showSecretaryModal({
       allowDuringSkip: force,
-      speaker: { kind: 'secretary', person: sec, name: sec ? sec.name : '秘書', roleLabel: '施設管理・メディカル', club: playerClub },
+      speaker: facSpeaker,
       topic: '練習場ピッチ不良',
       title: '練習グラウンドの芝状態が悪化',
       speechPages: [
@@ -61715,7 +61871,16 @@ function triggerRandomGmEventById(eventId, options = {}) {
             playerClub.funds = (playerClub.funds || 0) - repairCost;
             if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
             (playerClub.players || []).forEach(p => { if (p && !p.isRetired) p.fatigue = Math.max(0, (p.fatigue || 0) - 10); });
-            finishAndRecord(3, `【練習場緊急補修】${formatMoney(repairCost)} を投じて芝を修復し、選手のコンディションを保護しました。`);
+            finishAndRecord(3, `【練習場緊急補修】${formatMoney(repairCost)} を投じて芝を修復し、選手のコンディションを保護しました。`, {
+              speaker: facSpeaker,
+              topic: '練習場ピッチ不良',
+              title: 'グラウンドの緊急補修を手配',
+              speech: `専門業者を手配し、芝の張り替えと排水改善を進めます。選手たちの負担も大きく軽減されるはずです。`,
+              rows: [
+                { label: '補修費用', val: `-${formatMoney(repairCost)}`, cls: 'warn-yellow' },
+                { label: '全選手疲労', val: '-10', cls: 'accent-green' }
+              ]
+            });
           }
         },
         {
@@ -61723,7 +61888,13 @@ function triggerRandomGmEventById(eventId, options = {}) {
           className: 'btn btn-secondary',
           onClick: () => {
             (playerClub.players || []).forEach(p => { if (p && !p.isRetired) p.fatigue = Math.max(0, (p.fatigue || 0) - 4); });
-            finishAndRecord(3, `【負荷軽減対応】練習強度を一時的に落とし、予算を抑えながらコンディション維持を図りました。`);
+            finishAndRecord(3, `【負荷軽減対応】練習強度を一時的に落とし、予算を抑えながらコンディション維持を図りました。`, {
+              speaker: facSpeaker,
+              topic: '練習場ピッチ不良',
+              title: '練習メニューを調整しました',
+              speech: `メディカル陣と連携して軽いメニュー中心に切り替えました。当面の予算は抑えられています。`,
+              rows: [{ label: '全選手疲労', val: '-4', cls: 'accent-green' }]
+            });
           }
         }
       ]
@@ -61733,9 +61904,10 @@ function triggerRandomGmEventById(eventId, options = {}) {
 
   if (eventId === 'community_outreach') {
     const eventCost = Math.max(200, Math.round(1200 * divMoneyScale / 50) * 50);
+    const locSpeaker = { kind: 'secretary', person: sec, name: sec ? sec.name : '秘書', roleLabel: '地域連携室', club: playerClub };
     showSecretaryModal({
       allowDuringSkip: force,
-      speaker: { kind: 'secretary', person: sec, name: sec ? sec.name : '秘書', roleLabel: '地域連携室', club: playerClub },
+      speaker: locSpeaker,
       topic: '地域コミュニティ活動',
       title: '地元ジュニアサッカー教室・市民感謝祭',
       speechPages: [
@@ -61759,7 +61931,17 @@ function triggerRandomGmEventById(eventId, options = {}) {
             if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(playerClub);
             if (typeof adjustClubSupporters === 'function') adjustClubSupporters(playerClub, 750);
             playerClub.boardConfidence = clamp((playerClub.boardConfidence ?? 75) + 4, 0, 100);
-            finishAndRecord(2, `【地域感謝祭開催】大規模な市民交流イベントを成功させ、地元サポーターの支持が大きく高まりました。`);
+            finishAndRecord(2, `【地域感謝祭開催】大規模な市民交流イベントを成功させ、地元サポーターの支持が大きく高まりました。`, {
+              speaker: locSpeaker,
+              topic: '地域コミュニティ活動',
+              title: '市民感謝祭を盛況のうちに開催',
+              speech: `多くの子どもたちと市民が集まり、街全体が大盛り上がりでした。これからも地域に愛されるクラブであり続けましょう。`,
+              rows: [
+                { label: '開催費用', val: `-${formatMoney(eventCost)}`, cls: 'warn-yellow' },
+                { label: 'サポーター', val: '+750人', cls: 'accent-green' },
+                { label: '理事会評価', val: '+4', cls: 'accent-green' }
+              ]
+            });
           }
         },
         {
@@ -61767,7 +61949,13 @@ function triggerRandomGmEventById(eventId, options = {}) {
           className: 'btn btn-secondary',
           onClick: () => {
             if (typeof adjustClubSupporters === 'function') adjustClubSupporters(playerClub, 200);
-            finishAndRecord(2, `【地域交流実施】通常規模で地元の子どもたち向けサッカー教室を開催しました。`);
+            finishAndRecord(2, `【地域交流実施】通常規模で地元の子どもたち向けサッカー教室を開催しました。`, {
+              speaker: locSpeaker,
+              topic: '地域コミュニティ活動',
+              title: 'サッカー教室を実施しました',
+              speech: `コンパクトな開催でしたが、参加した子どもたちにはとても喜んでもらえました。`,
+              rows: [{ label: 'サポーター', val: '+200人', cls: 'accent-green' }]
+            });
           }
         }
       ]

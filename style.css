@@ -9313,7 +9313,8 @@ body.is-tactical-dragging .bench-sub-item * {
     border: 1.5px solid #3a3f45 !important;
   }
 
-  #youth-squad-tbody .player-avatar.table-avatar {
+  #youth-squad-tbody .player-avatar.table-avatar,
+  .youth-reports-table .player-avatar.table-avatar {
     width: 22px !important;
     height: 22px !important;
   }
