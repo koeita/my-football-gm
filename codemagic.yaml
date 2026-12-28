@@ -1,0 +1,45 @@
+workflows:
+  ios-release:
+    name: iOS Release (TestFlight / App Store)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: footballgm_asc
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.koeita.footballgm
+      node: 22
+      xcode: latest
+      vars:
+        BUNDLE_ID: "com.koeita.footballgm"
+        XCODE_PROJECT: "ios/App/App.xcodeproj"
+        XCODE_SCHEME: "App"
+    scripts:
+      - name: Install npm dependencies
+        script: npm ci
+      - name: Build strict-offline web bundle
+        script: npm run build:ios-web:strict
+      - name: Sync Capacitor iOS (SPM)
+        script: npx cap sync ios
+      - name: Apply code signing settings to Xcode project
+        script: xcode-project use-profiles --project "$XCODE_PROJECT"
+      - name: Set build number from Codemagic / App Store Connect
+        script: |
+          LATEST_BUILD=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo "0")
+          NEXT_BUILD=$((LATEST_BUILD + 1))
+          cd ios/App
+          agvtool new-version -all "$NEXT_BUILD"
+      - name: Build signed IPA
+        script: |
+          xcode-project build-ipa \
+            --project "$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        expire_build_submitted_for_review: true

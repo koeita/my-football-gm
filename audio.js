@@ -191,13 +191,14 @@ const SoundEngine = (() => {
   }
 
   /**
-   * iOS Safari（17+）でマナーモード中もWeb Audio再生を許可するため playback セッションを設定
+   * iOS Safari（17+）でマナーモード（サイレントスイッチ）に従うよう ambient セッションを設定
    */
   function ensurePlaybackAudioSession() {
     try {
-      if (typeof navigator !== 'undefined' && navigator.audioSession && state.settings.soundEnabled) {
-        if (navigator.audioSession.type !== 'playback') {
-          navigator.audioSession.type = 'playback';
+      // iOSサイレントスイッチ（マナーモード）に従い、他アプリの音楽を止めない ambient を使用
+      if (typeof navigator !== 'undefined' && navigator.audioSession) {
+        if (navigator.audioSession.type !== 'ambient') {
+          navigator.audioSession.type = 'ambient';
         }
       }
     } catch (e) {}

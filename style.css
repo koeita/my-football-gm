@@ -10023,7 +10023,7 @@ body.main-menu-active {
 
 .main-menu-screen::before {
   content: '';
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 1;
   background: linear-gradient(
@@ -10341,6 +10341,11 @@ body.main-menu-active {
   display: flex;
   flex-direction: column;
   width: 100%;
+  max-height: min(50dvh, 410px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 .menu-slot-row {
   padding: 13px 4px;
@@ -32426,7 +32431,7 @@ button.hof-record-name {
 }
 
 .glossary-kv-label {
-  width: 58px;
+  width: 84px;
   flex-shrink: 0;
   font-size: 11px;
   font-weight: 700;
@@ -37384,7 +37389,9 @@ body::-webkit-scrollbar,
   #bulk-renewal-modal.modal-overlay,
   #season-summary-hub-modal.modal-overlay,
   #gm-job-market-modal.modal-overlay,
-  #board-crisis-modal.modal-overlay {
+  #board-crisis-modal.modal-overlay,
+  #monetization-shop-modal.modal-overlay,
+  #player-editor-modal.modal-overlay {
     align-items: flex-end !important;
     justify-content: center !important;
     padding: max(var(--safe-top), 44px) 0 0 0 !important;
@@ -37421,7 +37428,9 @@ body::-webkit-scrollbar,
   #bulk-renewal-modal .modal-card,
   #season-summary-hub-modal .modal-card,
   #gm-job-market-modal .modal-card,
-  #board-crisis-modal .modal-card {
+  #board-crisis-modal .modal-card,
+  #monetization-shop-modal .modal-card,
+  #player-editor-modal .modal-card {
     width: 100% !important;
     max-width: 100% !important;
     margin: 0 !important;
@@ -37499,6 +37508,8 @@ body::-webkit-scrollbar,
   #sponsor-selection-modal .sponsor-slot-tabs,
   #commercial-setup-modal .info-popup-header,
   #commercial-setup-modal .commercial-subnav,
+  #monetization-shop-modal .info-popup-header,
+  #player-editor-modal .info-popup-header,
   #club-identity-modal .info-popup-header,
   #club-identity-modal .club-identity-subnav,
   #club-identity-modal .club-identity-hero-wrap,
@@ -37531,6 +37542,9 @@ body::-webkit-scrollbar,
   #commercial-setup-modal .commercial-modal-body,
   #club-identity-modal .club-identity-modal-body,
   #save-slots-modal .modal-body,
+  #save-slots-modal .save-slots-body,
+  #monetization-shop-modal .shop-modal-body,
+  #player-editor-modal .player-editor-body,
   #squad-number-modal-overlay .squad-num-modal-body,
   #single-squad-num-modal-overlay .single-squad-num-body,
   #trophy-room-modal .modal-body,
@@ -37556,7 +37570,9 @@ body::-webkit-scrollbar,
   #squad-number-modal-overlay .modal-card::before,
   #single-squad-num-modal-overlay .modal-card::before,
   #trophy-room-modal .modal-card::before,
-  #trophy-detail-modal .modal-card::before {
+  #trophy-detail-modal .modal-card::before,
+  #monetization-shop-modal .modal-card::before,
+  #player-editor-modal .modal-card::before {
     content: "";
     display: block;
     width: 36px;
@@ -37620,7 +37636,9 @@ body::-webkit-scrollbar,
   #bulk-renewal-modal .modal-card,
   #season-summary-hub-modal .modal-card,
   #gm-job-market-modal .modal-card,
-  #board-crisis-modal .modal-card {
+  #board-crisis-modal .modal-card,
+  #monetization-shop-modal .modal-card,
+  #player-editor-modal .modal-card {
     animation: none !important;
   }
   .is-subtab-enter-next,
@@ -38057,43 +38075,77 @@ body::-webkit-scrollbar,
 
 .club-identity-hero-wrap {
   flex-shrink: 0;
-  padding: 10px 16px;
+  padding: 8px 14px;
   background: #1a1d20;
   border-bottom: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.club-identity-hero-compact {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.club-identity-hero-compact.is-zoomed {
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.club-identity-preview-main {
+  width: 92px;
+  height: 92px;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.club-identity-preview-main.is-zoomed {
+  width: 196px;
+  height: 196px;
+  padding: 10px;
+}
+
+.club-identity-hero-side {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.club-identity-hero {
-  display: flex;
+.club-identity-hero-compact.is-zoomed .club-identity-hero-side {
+  width: 100%;
   align-items: center;
-  justify-content: center;
-  padding: 12px 14px;
 }
 
-.club-identity-preview-main {
-  width: 154px;
-  height: 154px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.club-identity-tools-bar {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
+.club-identity-target-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .club-identity-tools-row {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+.club-identity-hero-compact.is-zoomed .club-identity-tools-row {
+  justify-content: center;
 }
 
 .club-identity-clash-warning {
@@ -38177,9 +38229,49 @@ body::-webkit-scrollbar,
   gap: 5px;
 }
 
+.club-identity-modal-body .ui-kv-row.is-stacked {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 6px;
+}
+
+.club-identity-modal-body .ui-kv-row.is-stacked .ui-kv-label {
+  width: auto !important;
+  padding-top: 0;
+}
+
+.club-identity-modal-body .ui-kv-row.is-stacked .ui-kv-content {
+  width: 100% !important;
+  min-width: 0;
+}
+
+.club-identity-away-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.club-identity-name-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.club-identity-name-wrap .club-identity-name-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+}
+
 .club-identity-swatch {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 4px;
   border: 1px solid rgba(255, 255, 255, 0.22);
   padding: 0;
@@ -38195,8 +38287,8 @@ body::-webkit-scrollbar,
 
 .club-identity-part-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-  gap: 4px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
   width: 100%;
 }
 
@@ -38217,10 +38309,12 @@ body::-webkit-scrollbar,
   -webkit-tap-highlight-color: transparent;
 }
 
-.club-identity-part-btn > span {
+.club-identity-part-btn > span:not(.ci-owners-lock) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .club-identity-part-btn.is-selected {
@@ -38282,22 +38376,19 @@ body::-webkit-scrollbar,
   .club-identity-hero-wrap {
     padding: 8px 12px;
   }
-  .club-identity-hero {
-    padding: 10px 12px;
-  }
   .club-identity-preview-main {
-    width: 128px;
-    height: 128px;
+    width: 88px;
+    height: 88px;
   }
-  .club-identity-preview-main svg {
-    max-width: 122px;
-    max-height: 126px;
+  .club-identity-preview-main.is-zoomed {
+    width: 184px;
+    height: 184px;
   }
   .club-identity-modal-body {
     padding: 4px 12px 12px;
   }
   .club-identity-part-grid {
-    grid-template-columns: repeat(auto-fill, minmax(102px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .club-identity-modal-footer {
     padding: 10px 12px;
@@ -44273,33 +44364,43 @@ body:not(.main-menu-active) .tab-view {
   border-bottom: none !important;
 }
 
-/* セーブスロットシート（タイトル画面統一・すりガラス＆フラットリスト） */
+/* セーブスロットシート（タイトル画面統一・10枠スクロールでも背景が途切れない構成） */
 #save-slots-modal .save-slots-modal-card {
-  background: rgba(18, 22, 28, 0.88) !important;
-  backdrop-filter: blur(22px) saturate(135%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(135%) !important;
+  background: rgba(18, 22, 28, 0.96) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border: 1px solid rgba(255, 255, 255, 0.10) !important;
   border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
   border-radius: 14px !important;
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55) !important;
   max-width: 440px;
-  overflow: hidden;
+  max-height: min(82dvh, 660px);
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
 }
 #save-slots-modal .save-slots-modal-card::before {
   display: none !important;
   content: none !important;
 }
 #save-slots-modal .profile-top-club-bar {
-  background: transparent !important;
+  background: rgba(18, 22, 28, 0.98) !important;
   border-top: none !important;
-  border-bottom: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
   padding: 14px 12px 10px 18px !important;
   min-height: 0 !important;
   align-items: center !important;
+  flex-shrink: 0 !important;
 }
 #save-slots-modal .save-slots-body {
-  padding: 0 18px 18px 18px !important;
-  background: transparent !important;
+  padding: 0 18px calc(18px + var(--safe-bottom, 0px)) 18px !important;
+  background: rgba(18, 22, 28, 0.96) !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior: contain !important;
+  touch-action: pan-y !important;
 }
 #save-slots-modal .save-slots-title {
   margin: 0 !important;
@@ -46957,7 +47058,9 @@ body:not(.main-menu-active) .tab-view {
   #bulk-renewal-modal.modal-overlay,
   #season-summary-hub-modal.modal-overlay,
   #gm-job-market-modal.modal-overlay,
-  #board-crisis-modal.modal-overlay {
+  #board-crisis-modal.modal-overlay,
+  #monetization-shop-modal.modal-overlay,
+  #player-editor-modal.modal-overlay {
     align-items: flex-end !important;
     justify-content: center !important;
     padding: max(var(--safe-top, 0px), 44px) 0 0 0 !important;
@@ -50682,4 +50785,365 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   white-space: nowrap;
   flex-shrink: 0;
   margin-left: 2px;
+}
+
+/* ==========================================
+   ストア・拡張パック・リワード導線・選手編集UI（DESIGN.md 準拠）
+   ========================================== */
+.shop-modal-card,
+.player-editor-modal-card {
+  max-width: 460px;
+  width: 100%;
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #1a1d20 !important;
+}
+
+.shop-modal-body,
+.player-editor-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 16px 16px;
+  background: #1a1d20;
+}
+
+.shop-modal-footer,
+.player-editor-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 16px calc(10px + var(--safe-bottom, 0px));
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.shop-dev-note {
+  font-size: 10.5px;
+  color: var(--warn-yellow);
+  padding: 0 0 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  margin-bottom: 6px;
+}
+
+.shop-product-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.shop-product-row.is-featured-bundle {
+  background: rgba(46, 204, 113, 0.06);
+  margin: 0 -16px;
+  padding: 12px 16px;
+}
+
+.shop-save-inline {
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.shop-bundle-note {
+  color: var(--warn-yellow);
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.shop-product-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.shop-product-title-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.shop-product-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.shop-price-inline,
+.shop-owned-inline {
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.shop-product-perks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.shop-product-action {
+  flex-shrink: 0;
+}
+
+.shop-custom-section {
+  margin-top: 14px;
+}
+
+.shop-custom-section.is-locked {
+  opacity: 0.45;
+}
+
+.shop-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.reward-inline-btn {
+  color: var(--accent-gold) !important;
+  border-color: rgba(245, 158, 11, 0.45) !important;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.sponsor-reroll-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+/* 旧プロフ/クラブ詳細内インライン編集ボタンの互換（最上部バー .btn-modal-top-action へ移行済み） */
+
+.btn-modal-top-action {
+  background: #22272e;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--text-main);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  margin-right: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn-modal-top-action::after {
+  content: "";
+  position: absolute;
+  inset: -6px -4px;
+}
+.btn-modal-top-action:hover,
+.btn-modal-top-action:active {
+  background: #2c333c;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.shop-owned-note {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+.settings-owners-rules-container {
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.settings-owners-rules-container .role-select,
+#monetization-shop-modal .role-select {
+  min-width: 132px;
+}
+.settings-subsection-head {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-green);
+  padding: 4px 0 4px;
+  letter-spacing: 0.03em;
+}
+
+/* モバイルのボトムシート規定は共通セクション（37370付近）へ統合済み */
+#club-identity-modal.modal-overlay {
+  z-index: 34200 !important;
+}
+#monetization-shop-modal.modal-overlay {
+  z-index: 35000 !important;
+}
+#player-editor-modal.modal-overlay {
+  z-index: 35500 !important;
+}
+
+.player-editor-body .ui-kv-row.is-stacked {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 6px;
+}
+
+.player-editor-body .ui-kv-row.is-stacked .ui-kv-label {
+  width: auto !important;
+  padding-top: 0;
+}
+
+.player-editor-body .ui-kv-row.is-stacked .ui-kv-content {
+  width: 100% !important;
+  min-width: 0;
+}
+
+.player-editor-hero-compact {
+  align-items: center;
+}
+
+.player-editor-preview-btn {
+  width: 84px !important;
+  min-width: 84px !important;
+  max-width: 84px !important;
+  height: 84px !important;
+  flex: 0 0 84px !important;
+  padding: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.player-editor-preview-btn.is-zoomed {
+  width: 168px !important;
+  min-width: 168px !important;
+  max-width: 168px !important;
+  height: 168px !important;
+  flex: 0 0 168px !important;
+  padding: 8px;
+}
+
+.player-editor-preview-btn canvas {
+  width: 74px;
+  height: 74px;
+  display: block;
+  object-fit: contain;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.player-editor-preview-btn.is-zoomed canvas {
+  width: 152px;
+  height: 152px;
+}
+
+.pe-swatch-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.pe-color-swatch {
+  width: 21px;
+  height: 21px;
+  border-radius: 5px;
+}
+
+.player-editor-hero-compact.is-zoomed .club-identity-hero-side {
+  width: 100%;
+  align-items: center;
+}
+
+.pe-hair-thumb-canvas {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.player-editor-preview {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 0 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 12px;
+}
+
+.player-editor-preview canvas {
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.player-editor-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.player-editor-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.player-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.club-identity-name-input {
+  width: 100%;
+  max-width: 220px;
+  height: 32px;
+  padding: 0 10px;
+  background: #161a1e;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius-control);
+  color: var(--text-main);
+  font-size: 13px;
+  font-weight: 700;
+}
+.club-identity-name-input:focus {
+  border-color: var(--accent-green);
+  outline: none;
+}
+.club-identity-name-input:disabled {
+  opacity: 0.5;
+}
+
+.club-identity-part-btn.is-owners-locked {
+  opacity: 0.58;
+  position: relative;
+}
+.ci-owners-lock {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--accent-gold);
+  margin-left: auto;
+  white-space: nowrap;
+  flex-shrink: 0;
 }

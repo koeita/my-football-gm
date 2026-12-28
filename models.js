@@ -8021,10 +8021,19 @@ function updateBoardConfidenceAfterMatch(club, compCategory, won, drawn) {
   const minConf = hasActiveShortPledge ? 11 : 0;
   club.boardConfidence = clamp((club.boardConfidence ?? 75) + delta, minConf, 100);
 
+  const customRules = (club.isPlayer && typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.getCustomRules === 'function')
+    ? AppMonetization.getCustomRules()
+    : { noSacking: false, boardTolerance: 1.0 };
+  if (club.isPlayer && customRules.noSacking) {
+    gameState.pendingBoardCrisis = false;
+    club.boardConfidence = Math.max(40, club.boardConfidence || 40);
+    return;
+  }
   if (club.isPlayer && club.boardConfidence >= 25 && gameState.pendingBoardCrisis) {
     gameState.pendingBoardCrisis = false;
   }
-  if (club.isPlayer && !hasActiveShortPledge && club.boardConfidence <= 10 && !gameState.isSeasonOver && !gameState.isGameOver) {
+  const sackThreshold = Math.max(3, Math.round(10 / Math.max(0.8, customRules.boardTolerance || 1.0)));
+  if (club.isPlayer && !hasActiveShortPledge && club.boardConfidence <= sackThreshold && !gameState.isSeasonOver && !gameState.isGameOver) {
     gameState.pendingBoardCrisis = true;
     gameState.pendingBoardCrisisReason = 'confidence';
   }
@@ -8218,7 +8227,11 @@ function getEffectiveBenchLimit(club) {
 function getYouthScoutMaxSlots() {
   const sLv = (typeof gameState !== 'undefined' && gameState.facilities && gameState.facilities.scouting)
     ? gameState.facilities.scouting : 1;
-  return 1 + Math.floor((sLv - 1) / 3); // Lv1-3: 1枠, Lv4-6: 2枠, Lv7-9: 3枠, Lv10: 4枠
+  const curSeason = (typeof gameState !== 'undefined' && gameState.season) ? Number(gameState.season) : 1;
+  const bonusSeason = (typeof gameState !== 'undefined' && Number(gameState.bonusYouthScoutSlotsSeasonNum) === curSeason)
+    ? Math.max(0, Number(gameState.bonusYouthScoutSlotsSeason) || 0)
+    : 0;
+  return 1 + Math.floor((sLv - 1) / 3) + bonusSeason; // Lv1-3: 1枠, Lv4-6: 2枠, Lv7-9: 3枠, Lv10: 4枠（+リワード1枠）
 }
 
 function createYouthScoutProspect(regionDef, targetRole = 'ANY') {

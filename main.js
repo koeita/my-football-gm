@@ -5018,7 +5018,10 @@ function processMatchInjuriesForClub(club, participants, context = {}) {
     const riskMult = typeof getInjuryPronenessInfo === 'function' ? getInjuryPronenessInfo(p).riskMultiplier : 1.0;
     const f = typeof p.fatigue === 'number' ? p.fatigue : 30;
     const fatigueMult = f <= 30 ? 0.85 : (f <= 60 ? 1.0 + (f - 30) * 0.015 : 1.45 + (f - 60) * 0.035);
-    const prob = Math.min(0.18, baseProb * riskMult * fatigueMult * tacticMult * congestionMult * facilityMult * coachInjuryMult);
+    const customInjMult = (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.getCustomRules === 'function')
+      ? Number(AppMonetization.getCustomRules().injuryRateMult ?? 1.0)
+      : 1.0;
+    const prob = Math.min(0.18, baseProb * riskMult * fatigueMult * tacticMult * congestionMult * facilityMult * coachInjuryMult * customInjMult);
 
     if (Math.random() < prob) {
       const spec = typeof rollInjurySeverityAndDetails === 'function'
@@ -7260,7 +7263,7 @@ function showAppInfoPopup() {
       </div>
       <div class="glossary-kv-row">
         <span class="glossary-kv-label">プライバシー</span>
-        <span class="glossary-kv-text">個人情報・位置情報・広告ID・利用履歴などの収集および外部送信は一切行いません。すべてのセーブデータは端末内のみに保存されます。</span>
+        <span class="glossary-kv-text">セーブデータと設定は端末内のみに保存されます。広告配信（Google AdMob）およびアプリ内課金処理（RevenueCat）を利用する場合、各SDKが規定の範囲で識別子・購入情報を扱うことがあります。</span>
       </div>
       <div class="glossary-kv-row">
         <span class="glossary-kv-label">バックアップ</span>
@@ -15556,6 +15559,7 @@ function startNextSeason() {
   gameState.pendingGmJobOffers = [];
   gameState.pendingLineupConsultation = null;
   gameState.gmLineupProposalMatchCount = 0;
+  gameState.gmProposalBonusMatchCount = 0;
   gameState.trackedLineupProposals = [];
   gameState.pendingRetirementConsultations = [];
   if (typeof getAllManagedLeagueClubs === 'function') {
@@ -15633,7 +15637,22 @@ function startNextSeason() {
   for (const c of getAllManagedLeagueClubs()) {
     if (!c) continue;
     if (c.budgetAllocatedForSeason !== gameState.season) {
+      const prevTransferBudget = Math.max(0, Number(c.transferBudget) || 0);
       if (typeof allocateSeasonBudgets === 'function') allocateSeasonBudgets(c);
+      if (c.isPlayer && typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.getCustomRules === 'function') {
+        const fMult = Number(AppMonetization.getCustomRules().fundsMult || 1.0);
+        if (fMult !== 1.0) {
+          // 累積貯金への複利インフレを防ぐため、今シーズンの配分移籍予算ベースにのみ倍率調整を適用
+          const baseSeasonBudget = Math.max(2000, Number(c.transferBudget) || prevTransferBudget || 2000);
+          const budgetDelta = Math.round(baseSeasonBudget * (fMult - 1.0));
+          c.funds = Math.max(0, Math.round((Number(c.funds) || 0) + budgetDelta));
+          c.transferBudget = Math.max(0, Math.round((Number(c.transferBudget) || 0) + budgetDelta));
+          if (typeof addDailyLog === 'function') {
+            addDailyLog(`【オーナーズ設定】新シーズン資金倍率 ${fMult}x を適用しました（調整額: ${budgetDelta >= 0 ? '+' : ''}${formatMoney(budgetDelta)}）。`);
+          }
+        }
+      }
+      if (typeof syncTransferBudgetWithFunds === 'function') syncTransferBudgetWithFunds(c);
       c.budgetAllocatedForSeason = gameState.season;
     } else {
       if (typeof ensureClubBudgetFields === 'function') ensureClubBudgetFields(c);
@@ -17351,7 +17370,7 @@ function renderStandings() {
           return `
             <tr class="${rowClass}">
               <td class="col-rank"><span class="rank-cell-inner"><span class="${rankBadgeClass}">${rank}</span>${rankDeltaHtml}</span></td>
-              <td class="col-team"><span class="team-cell-wrap club-link-trigger" data-open-club-id="${club.id}">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-main"><span class="team-name-text">${club.name}</span>${formDots}</span></span></td>
+              <td class="col-team" title="${club.name}"><span class="team-cell-wrap club-link-trigger" data-open-club-id="${club.id}">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-main"><span class="team-name-text">${getClubShortDisplayName(club)}</span>${formDots}</span></span></td>
               <td class="col-num col-played">${club.played}</td>
               <td class="col-num col-won">${club.won}</td>
               <td class="col-num col-drawn">${club.drawn}</td>
@@ -17427,7 +17446,7 @@ function renderStandings() {
           return `
             <tr class="${rowClass}">
               <td class="col-rank"><span class="rank-cell-inner"><span class="${rankBadgeClass}">${rank}</span>${rankDeltaHtml}</span></td>
-              <td class="col-team"><span class="team-cell-wrap club-link-trigger" data-open-club-id="${club.id}">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-main"><span class="team-name-text">${club.name}</span>${formDots}</span></span></td>
+              <td class="col-team" title="${club.name}"><span class="team-cell-wrap club-link-trigger" data-open-club-id="${club.id}">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-main"><span class="team-name-text">${getClubShortDisplayName(club)}</span>${formDots}</span></span></td>
               <td class="col-num col-played">${club.played || 0}</td>
               <td class="col-num col-won">${club.won || 0}</td>
               <td class="col-num col-drawn">${club.drawn || 0}</td>
@@ -17569,7 +17588,7 @@ function renderStandings() {
         return `
           <tr class="${zoneClass}">
             <td class="col-rank"><span class="rank-cell-inner"><span class="${rankBadgeClass}">${rank}</span>${rankDeltaHtml}</span></td>
-            <td class="col-team"><span class="team-cell-wrap club-link-trigger" data-open-club-id="${club.id}">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-main"><span class="team-name-text">${club.name}</span>${formDots}</span></span></td>
+            <td class="col-team" title="${club.name}"><span class="team-cell-wrap club-link-trigger" data-open-club-id="${club.id}">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-main"><span class="team-name-text">${getClubShortDisplayName(club)}</span>${formDots}</span></span></td>
             <td class="col-num col-played">${club.played || 0}</td>
             <td class="col-num col-won">${club.won || 0}</td>
             <td class="col-num col-drawn">${club.drawn || 0}</td>
@@ -20867,7 +20886,7 @@ function renderShortlist() {
             ${preContractBadge}${freeBadge}${bargainBadge}${failedBadge}${offerStatusBadge}
           </div>
         </td>
-        <td class="col-team" title="${clubName}"><span class="team-cell-wrap ${!isFree ? 'club-link-trigger' : ''}" ${!isFree ? `data-open-club-id="${(ctx.club && ctx.club.id) || ''}" data-open-club-name="${clubName}"` : ''}>${getClubEmblemSvg(ctx.club || clubName, 18, 'market-club-emblem')}<span class="team-name-text">${clubName}</span></span></td>
+        <td class="col-team" title="${clubName}"><span class="team-cell-wrap ${!isFree ? 'club-link-trigger' : ''}" ${!isFree ? `data-open-club-id="${(ctx.club && ctx.club.id) || ''}" data-open-club-name="${clubName}"` : ''}>${getClubEmblemSvg(ctx.club || clubName, 18, 'market-club-emblem')}<span class="team-name-text">${(!isFree && ctx.club) ? getClubShortDisplayName(ctx.club) : clubName}</span></span></td>
         <td class="col-num">${p.age}歳</td>
         <td class="col-num">${footBadge}</td>
         <td class="col-num">${scoutView.isScouted
@@ -21964,7 +21983,7 @@ function renderMarket() {
             <span class="roster-name-badges">${preContractBadge}${freeBadge}${euroBadge}${d2Badge}${bargainBadge}${myClubBadge}${failedBadge}</span>
           </div>
         </td>
-        <td class="col-team" title="${c.name}"><span class="team-cell-wrap ${!p.isFreeAgent ? 'club-link-trigger' : ''}" ${!p.isFreeAgent ? `data-open-club-id="${c.id || ''}" data-open-club-name="${c.name}"` : ''}>${getClubEmblemSvg(c, 18, 'market-club-emblem')}<span class="team-name-text">${c.name}</span></span></td>
+        <td class="col-team" title="${c.name}"><span class="team-cell-wrap ${!p.isFreeAgent ? 'club-link-trigger' : ''}" ${!p.isFreeAgent ? `data-open-club-id="${c.id || ''}" data-open-club-name="${c.name}"` : ''}>${getClubEmblemSvg(c, 18, 'market-club-emblem')}<span class="team-name-text">${p.isFreeAgent ? c.name : getClubShortDisplayName(c)}</span></span></td>
         <td class="col-num">${p.age}歳</td>
         <td class="col-num">${footBadge}</td>
         <td class="col-num">${scoutView.isScouted
@@ -22177,8 +22196,17 @@ function renderYouthScoutingPanel() {
       <div>
         <h2 class="panel-title">ユーススカウト派遣</h2>
       </div>
-      <div class="team-power-badges">
+      <div class="team-power-badges" style="gap:6px; align-items:center;">
         <span class="power-badge">派遣枠 <strong class="mono ${getStaffCountStatusClass(activeTasks.length, maxSlots)}">${activeTasks.length} / ${maxSlots}</strong></span>
+        ${(() => {
+          const curS = Number(gameState.season || 1);
+          const alreadyBoosted = Number(gameState.bonusYouthScoutSlotsSeasonNum) === curS && Number(gameState.bonusYouthScoutSlotsSeason) >= 1;
+          if (alreadyBoosted || gameState.isGameOver) return '';
+          const lbl = (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.getRewardActionLabel === 'function')
+            ? AppMonetization.getRewardActionLabel('+1枠')
+            : '広告で+1枠';
+          return `<button type="button" class="btn btn-secondary btn-sm mono reward-inline-btn" id="btn-reward-youth-scout-slot">${lbl}</button>`;
+        })()}
       </div>
     </div>
     <div class="panel-body">
@@ -22266,6 +22294,23 @@ function renderYouthScoutingPanel() {
         showToast(res.reason || 'スカウトを派遣できませんでした', 'warn');
       }
       renderAll();
+    });
+  }
+
+  const rewardScoutBtn = document.getElementById('btn-reward-youth-scout-slot');
+  if (rewardScoutBtn && typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.claimRewardedBenefit === 'function') {
+    rewardScoutBtn.addEventListener('click', () => {
+      AppMonetization.claimRewardedBenefit('youth_scout_slot', (res) => {
+        gameState.bonusYouthScoutSlotsSeasonNum = Number(gameState.season || 1);
+        gameState.bonusYouthScoutSlotsSeason = 1;
+        if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') {
+          saveGameToStorage(true);
+        }
+        if (typeof showToast === 'function') {
+          showToast(res && res.skippedAd ? '今シーズンのユーススカウト派遣枠を+1しました' : '特典適用：今シーズンのユーススカウト派遣枠が+1されました', 'success');
+        }
+        renderYouthScoutingPanel();
+      });
     });
   }
 
@@ -22530,7 +22575,7 @@ function renderGmDuties() {
         const oppId = myFixture.homeId === playerClub.id ? myFixture.awayId : myFixture.homeId;
         const oppClub = getClubById(oppId);
         const venue = myFixture.homeId === playerClub.id ? 'H' : 'A';
-        if (oppClub) opponentText = `vs ${oppClub.name} (${venue})`;
+        if (oppClub) opponentText = `vs ${getClubShortDisplayName(oppClub)} (${venue})`;
       }
     }
     criticalDuty = {
@@ -22712,15 +22757,16 @@ function renderGmDuties() {
     });
   }
   if (!gameState.isSeasonOver && !gameState.isGameOver && playerClub && playerClub.manager) {
+    const maxProps = typeof getGmProposalMaxCount === 'function' ? getGmProposalMaxCount() : 2;
     const usedProps = Number(gameState.gmLineupProposalMatchCount || 0);
-    const remProps = Math.max(0, 2 - usedProps);
+    const remProps = Math.max(0, maxProps - usedProps);
     duties.push({
       level: 'optional',
       badge: '任意',
       title: '監督へ起用・戦術を提案',
       desc: remProps > 0
-        ? `次戦に向けて先発・陣形・戦術を監督へ協議（残り${remProps}/2件）`
-        : '次戦までの監督提案枠（2件）は使用済みです',
+        ? `次戦に向けて先発・陣形・戦術を監督へ協議（残り${remProps}/${maxProps}件）`
+        : `次戦までの監督提案枠（${maxProps}件）は使用済みです`,
       action: 'open-gm-lineup-proposal'
     });
   }
@@ -27168,6 +27214,22 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
       ? `<span class="profile-bio-chip accent-gold" style="font-weight:700;">${escapeCommHtml(p.successorOf.name)} の再来</span>`
       : '';
     bioRowEl.innerHTML = youthMetaHtml + succChipHtml;
+    const editPlBtn = document.getElementById('btn-open-player-editor');
+    if (editPlBtn) {
+      const isOwnedEditablePlayer = !isArchivedPlayer && !isMarket && (
+        (playerClub && Array.isArray(playerClub.players) && playerClub.players.some(pl => pl && pl.id === p.id))
+        || (playerClub && Array.isArray(playerClub.youthSquad) && playerClub.youthSquad.some(y => y && y.id === p.id))
+      );
+      const canEditPlayerOwners = isOwnedEditablePlayer && typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasOwnersPack === 'function' && AppMonetization.hasOwnersPack();
+      editPlBtn.classList.toggle('hidden', !canEditPlayerOwners);
+      editPlBtn.dataset.editPlayerId = p.id;
+      editPlBtn.onclick = canEditPlayerOwners
+        ? (ev) => {
+            ev.stopPropagation();
+            if (typeof openPlayerEditorModal === 'function') openPlayerEditorModal(p.id);
+          }
+        : null;
+    }
   }
 
   // 6大能力パラメータの六角形レーダーチャート（決定力・ドリブル・パス・守備・スピード・スタミナ）
@@ -29355,6 +29417,19 @@ function openClubDetailModal(clubIdOrName, initialTab = 'lineup', navOptions = {
     `
       : `<span class="cd-rate-item">総合目安 <strong class="${tCls(ov.overall)}">${ov.overall}</strong></span>`;
   }
+  const editClubBtn = document.getElementById('btn-cd-edit-club');
+  if (editClubBtn) {
+    const canEditAnyClub = Boolean(ctx.clubObj && typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasOwnersPack === 'function' && AppMonetization.hasOwnersPack());
+    editClubBtn.classList.toggle('hidden', !canEditAnyClub);
+    editClubBtn.onclick = (canEditAnyClub && ctx.clubObj)
+      ? (ev) => {
+          ev.stopPropagation();
+          if (typeof openClubIdentityModal === 'function') {
+            openClubIdentityModal('emblem', ctx.clubObj);
+          }
+        }
+      : null;
+  }
 
   // タブバーのアクティブ状態同期
   const subnav = document.getElementById('club-detail-subnav-bar');
@@ -29488,8 +29563,11 @@ function closeClubDetailModal(options = {}) {
 
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') {
-      const profileModal = document.getElementById('player-profile-modal');
-      if (profileModal && !profileModal.classList.contains('hidden')) return;
+      const topOverlayIds = ['player-editor-modal', 'monetization-shop-modal', 'club-identity-modal', 'player-profile-modal'];
+      if (topOverlayIds.some(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+      })) return;
       const clubModal = document.getElementById('club-detail-modal');
       if (clubModal && !clubModal.classList.contains('hidden')) {
         closeClubDetailModal();
@@ -29916,6 +29994,14 @@ function renderIntroClubDetail() {
   const stadiumText = stPreset ? `${stPreset.name} (${Number(stPreset.capacity || 20000).toLocaleString()}席)` : 'ヘリテージ・ブリック・グラウンド (20,000席)';
 
 
+  const effectiveIntroFunds = (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.applyFundsMultiplier === 'function')
+    ? AppMonetization.applyFundsMultiplier(club.initialFunds)
+    : club.initialFunds;
+  const introFundsMult = (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasOwnersPack === 'function' && AppMonetization.hasOwnersPack())
+    ? Number(AppMonetization.getCustomRules().fundsMult || 1.0)
+    : 1.0;
+  const introFundsMultTag = introFundsMult !== 1.0 ? ` <span class="mono accent-gold" style="font-size:10px;">(${introFundsMult}x)</span>` : '';
+
   detailEl.innerHTML = `
     <div class="detail-header-card">
       <div class="detail-title-row">
@@ -29935,7 +30021,7 @@ function renderIntroClubDetail() {
     <div class="detail-metrics-grid">
       <div class="detail-metric-card highlight">
         <span class="detail-metric-label">初期クラブ資金</span>
-        <span class="detail-metric-val mono">${formatMoney(club.initialFunds)}</span>
+        <span class="detail-metric-val mono">${formatMoney(effectiveIntroFunds)}${introFundsMultTag}</span>
       </div>
       <div class="detail-metric-card">
         <span class="detail-metric-label">理事会目標</span>
@@ -29962,7 +30048,7 @@ function renderIntroClubDetail() {
   `;
 
   if (summaryEl) {
-    summaryEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;vertical-align:middle;">${getClubEmblemSvg(club, 20, 'intro-summary-emblem')}選択: <strong class="accent-green">${club.name}</strong></span> <span class="summary-sep">/</span> 目標: <strong>${club.targetLabel}</strong> <span class="summary-sep">/</span> 予算: <strong class="accent-gold">${formatMoney(club.initialFunds)}</strong>`;
+    summaryEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;vertical-align:middle;">${getClubEmblemSvg(club, 20, 'intro-summary-emblem')}選択: <strong class="accent-green">${club.name}</strong></span> <span class="summary-sep">/</span> 目標: <strong>${club.targetLabel}</strong> <span class="summary-sep">/</span> 予算: <strong class="accent-gold">${formatMoney(effectiveIntroFunds)}</strong>${introFundsMultTag}`;
   }
 }
 
@@ -31117,7 +31203,9 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
       division: 'd1',
       basePower: def.basePower,
       isPlayer,
-      funds: def.initialFunds,
+      funds: (isPlayer && typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.applyFundsMultiplier === 'function')
+        ? AppMonetization.applyFundsMultiplier(def.initialFunds)
+        : def.initialFunds,
       supporters: def.supporters,
       targetRank: def.targetRank,
       targetLabel: def.targetLabel,
@@ -31179,7 +31267,9 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
     if (chosenLower) {
       chosenLower.isPlayer = true;
       chosenLower.division = startDiv;
-      chosenLower.funds = validClub.initialFunds;
+      chosenLower.funds = (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.applyFundsMultiplier === 'function')
+        ? AppMonetization.applyFundsMultiplier(validClub.initialFunds)
+        : validClub.initialFunds;
       chosenLower.supporters = validClub.supporters;
       chosenLower.targetRank = validClub.targetRank;
       chosenLower.targetLabel = validClub.targetLabel;
@@ -31247,6 +31337,7 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
   gameState.monthlyReports = [];
   gameState.pendingLineupConsultation = null;
   gameState.gmLineupProposalMatchCount = 0;
+  gameState.gmProposalBonusMatchCount = 0;
   gameState.trackedLineupProposals = [];
   gameState.pendingSponsorSlots = [];
   gameState.sponsorDeadlineDayIndex = null;
@@ -33735,6 +33826,23 @@ function initGame() {
       const recordsOverlay = document.getElementById('records-modal-overlay');
       const settingsOverlay = document.getElementById('settings-modal-overlay');
       const saveSlotsOverlay = document.getElementById('save-slots-modal');
+      const playerEditorOverlayTop = document.getElementById('player-editor-modal');
+      const shopOverlayTop = document.getElementById('monetization-shop-modal');
+      const clubIdentityOverlayTop = document.getElementById('club-identity-modal');
+      if (playerEditorOverlayTop && !playerEditorOverlayTop.classList.contains('hidden')) {
+        if (typeof closePlayerEditorModal === 'function') closePlayerEditorModal();
+        return;
+      }
+      if (shopOverlayTop && !shopOverlayTop.classList.contains('hidden')) {
+        if (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.closeShopModal === 'function') {
+          AppMonetization.closeShopModal();
+        }
+        return;
+      }
+      if (clubIdentityOverlayTop && !clubIdentityOverlayTop.classList.contains('hidden')) {
+        if (typeof closeClubIdentityModal === 'function') closeClubIdentityModal();
+        return;
+      }
       const commercialOverlay = document.getElementById('commercial-setup-modal');
       const lineupPropOverlay = document.getElementById('gm-lineup-proposal-modal');
       const gmJobOverlay = document.getElementById('gm-job-offer-modal');
@@ -38171,23 +38279,46 @@ function getAvailableSponsorOffers(club, slotKey) {
   const basePool = (eligiblePool.length >= needCount ? eligiblePool : templates).slice();
 
   const seasonNum = (typeof gameState !== 'undefined' && typeof gameState.season === 'number') ? gameState.season : 1;
-  const seedStr = `sp_rot_${(club && club.id) || 'club'}_s${seasonNum}_${slotKey}`;
-  let seedHash = 2166136261;
-  for (let i = 0; i < seedStr.length; i++) {
-    seedHash ^= seedStr.charCodeAt(i);
-    seedHash = Math.imul(seedHash, 16777619);
-  }
-  const nextRand = () => {
-    seedHash = (Math.imul(seedHash, 1664525) + 1013904223) >>> 0;
-    return seedHash / 4294967296;
+  const rerollCount = (typeof gameState !== 'undefined' && gameState.sponsorRerollCountBySlot && gameState.sponsorRerollCountBySlot[slotKey])
+    ? Number(gameState.sponsorRerollCountBySlot[slotKey])
+    : 0;
+  const baseSeedPrefix = `sp_rot_${(club && club.id) || 'club'}_s${seasonNum}_${slotKey}`;
+  const shuffleWithSeed = (arr, seedStr) => {
+    const out = arr.slice();
+    let seedHash = 2166136261;
+    for (let i = 0; i < seedStr.length; i++) {
+      seedHash ^= seedStr.charCodeAt(i);
+      seedHash = Math.imul(seedHash, 16777619);
+    }
+    const nextRand = () => {
+      seedHash = (Math.imul(seedHash, 1664525) + 1013904223) >>> 0;
+      return seedHash / 4294967296;
+    };
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(nextRand() * (i + 1));
+      const tmp = out[i];
+      out[i] = out[j];
+      out[j] = tmp;
+    }
+    return out;
   };
-  for (let i = basePool.length - 1; i > 0; i--) {
-    const j = Math.floor(nextRand() * (i + 1));
-    const tmp = basePool[i];
-    basePool[i] = basePool[j];
-    basePool[j] = tmp;
+  const keyOfTpl = (t) => String((t && (t.id || t.name)) || '');
+  const initialShuffled = shuffleWithSeed(basePool, `${baseSeedPrefix}_r0`);
+  let pickedTemplates;
+  if (rerollCount <= 0) {
+    pickedTemplates = initialShuffled.slice(0, needCount);
+  } else {
+    const excludeKeys = new Set(initialShuffled.slice(0, needCount).map(keyOfTpl));
+    if (rerollCount > 1) {
+      const prevShuffled = shuffleWithSeed(basePool, `${baseSeedPrefix}_r${rerollCount - 1}`);
+      prevShuffled.slice(0, needCount).forEach(t => excludeKeys.add(keyOfTpl(t)));
+    }
+    const freshPool = basePool.filter(t => !excludeKeys.has(keyOfTpl(t)));
+    const freshShuffled = shuffleWithSeed(freshPool, `${baseSeedPrefix}_r${rerollCount}`);
+    const fallbackPool = basePool.filter(t => excludeKeys.has(keyOfTpl(t)));
+    const fallbackShuffled = shuffleWithSeed(fallbackPool, `${baseSeedPrefix}_r${rerollCount}_fb`);
+    pickedTemplates = freshShuffled.concat(fallbackShuffled).slice(0, needCount);
   }
-  const pickedTemplates = basePool.slice(0, needCount);
   const matchBoostPct = slotKey === 'chest' ? 8 : (slotKey === 'stadium' ? 6 : 4);
 
   const bonusProfile = typeof resolveClubSponsorBonusProfile === 'function'
@@ -38648,7 +38779,44 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
       listHtml = `<div class="sponsor-options-list">${allRowsHtml}</div>`;
       bodyEl.innerHTML = `${payoutSummaryHtml}<div class="sponsor-modal-list-scroll">${listHtml}</div>`;
     } else {
-      bodyEl.innerHTML = `${payoutSummaryHtml}<div class="sponsor-slot-tabs">${tabsHtml}</div><div class="sponsor-modal-list-scroll">${listHtml}</div>`;
+      const rerollCountMap = gameState.sponsorRerollCountBySlot || {};
+      const slotRerollUsed = Number(rerollCountMap[st.activeSlot] || 0) >= 1;
+      const rerollLabel = (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.getRewardActionLabel === 'function')
+        ? AppMonetization.getRewardActionLabel('候補を入れ替える')
+        : '広告で候補を入れ替える';
+      const rerollBarHtml = slotRerollUsed
+        ? `<div class="sponsor-reroll-bar"><span class="text-muted mono" style="font-size:11px;">この枠の候補は入れ替え済み</span></div>`
+        : `<div class="sponsor-reroll-bar"><span class="text-muted" style="font-size:11px;">候補一覧</span><button type="button" class="btn btn-secondary btn-sm mono reward-inline-btn" id="btn-reward-sponsor-reroll">${rerollLabel}</button></div>`;
+      bodyEl.innerHTML = `${payoutSummaryHtml}<div class="sponsor-slot-tabs">${tabsHtml}</div>${rerollBarHtml}<div class="sponsor-modal-list-scroll">${listHtml}</div>`;
+    }
+
+    const rerollBtn = bodyEl.querySelector('#btn-reward-sponsor-reroll');
+    if (rerollBtn && typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.claimRewardedBenefit === 'function') {
+      rerollBtn.addEventListener('click', () => {
+        const slotKey = st.activeSlot;
+        AppMonetization.claimRewardedBenefit('sponsor_reroll', (res) => {
+          if (!gameState.sponsorRerollCountBySlot || typeof gameState.sponsorRerollCountBySlot !== 'object') {
+            gameState.sponsorRerollCountBySlot = {};
+          }
+          gameState.sponsorRerollCountBySlot[slotKey] = Number(gameState.sponsorRerollCountBySlot[slotKey] || 0) + 1;
+          if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') {
+            saveGameToStorage(true);
+          }
+          const nextOffers = getAvailableSponsorOffers(st.club, slotKey);
+          if (slotKey === 'partners') {
+            const existingCount = (st.club.sponsors.partners || []).filter(Boolean).length;
+            const needCount = Math.max(0, 2 - existingCount);
+            const existingNames = new Set((st.club.sponsors.partners || []).filter(Boolean).map(p => p.name));
+            st.selectedBySlot.partners = nextOffers.filter(o => !existingNames.has(o.name)).slice(0, needCount).map(o => o.id);
+          } else {
+            st.selectedBySlot[slotKey] = nextOffers[0] ? nextOffers[0].id : null;
+          }
+          if (typeof showToast === 'function') {
+            showToast(res && res.skippedAd ? 'スポンサー候補を再抽選しました' : '特典適用：スポンサー候補を再抽選しました', 'success');
+          }
+          renderSponsorModal();
+        });
+      });
     }
 
     bodyEl.querySelectorAll('[data-sponsor-tab]').forEach(btn => {
@@ -42912,6 +43080,7 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
     }
   }
   gameState.gmLineupProposalMatchCount = 0;
+  gameState.gmProposalBonusMatchCount = 0;
   const curDayForCupSummary = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
   if (curDayForCupSummary && curDayForCupSummary.isCupMatchDay) {
     const oppClubForSummary = matchData.isPlayerHome ? matchData.awayClub : matchData.homeClub;
@@ -43753,14 +43922,20 @@ function gmPropPosLine(pos) {
   return 'MF';
 }
 
+function getGmProposalMaxCount() {
+  const bonus = (typeof gameState !== 'undefined' && gameState) ? Math.max(0, Number(gameState.gmProposalBonusMatchCount) || 0) : 0;
+  return 2 + bonus;
+}
+
 function renderGmProposalHeaderAndManager(club) {
+  const maxProps = getGmProposalMaxCount();
   const used = Number((gameState && gameState.gmLineupProposalMatchCount) || 0);
-  const rem = Math.max(0, 2 - used);
+  const rem = Math.max(0, maxProps - used);
   const quotaEl = document.getElementById('gm-prop-quota-label');
   const barsEl = document.getElementById('gm-prop-quota-bars');
-  if (quotaEl) quotaEl.textContent = `残り ${rem}/2`;
+  if (quotaEl) quotaEl.textContent = `残り ${rem}/${maxProps}`;
   if (barsEl) {
-    barsEl.innerHTML = [0, 1].map(i => `<span class="gm-prop-quota-bar${i < rem ? ' is-filled' : ''}"></span>`).join('');
+    barsEl.innerHTML = Array.from({ length: maxProps }, (_, i) => `<span class="gm-prop-quota-bar${i < rem ? ' is-filled' : ''}"></span>`).join('');
   }
 
   const stripEl = document.getElementById('gm-prop-manager-strip');
@@ -43837,14 +44012,26 @@ function renderGmProposalLikelihoodFooter(evalRes, rem, mode) {
   }
   if (submitBtn) {
     if (rem <= 0) {
-      submitBtn.disabled = true;
-      submitBtn.textContent = '次戦の提案枠を使用済み';
+      const canRewardProp = (Number(gameState.gmProposalBonusMatchCount) || 0) < 1;
+      if (canRewardProp) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.getRewardActionLabel === 'function')
+          ? AppMonetization.getRewardActionLabel('提案枠+1回')
+          : '広告を見て提案枠+1回';
+        submitBtn.dataset.rewardProposalBoost = '1';
+      } else {
+        submitBtn.disabled = true;
+        submitBtn.textContent = '次戦の提案枠を使用済み';
+        delete submitBtn.dataset.rewardProposalBoost;
+      }
     } else if (mode === 'tactics' && evalRes && evalRes.decision === 'noop') {
       submitBtn.disabled = true;
       submitBtn.textContent = '陣形か戦術を変更してください';
+      delete submitBtn.dataset.rewardProposalBoost;
     } else {
       submitBtn.disabled = false;
       submitBtn.textContent = mode === 'tactics' ? 'この戦術変更を提案する' : 'この起用を提案する';
+      delete submitBtn.dataset.rewardProposalBoost;
     }
   }
 }
@@ -44131,6 +44318,17 @@ function bindGmLineupProposalModalEvents() {
   const submitBtn = document.getElementById('btn-submit-gm-lineup-proposal');
   if (submitBtn) {
     submitBtn.addEventListener('click', () => {
+      if (submitBtn.dataset.rewardProposalBoost === '1' && typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.claimRewardedBenefit === 'function') {
+        AppMonetization.claimRewardedBenefit('proposal_plus_one', (res) => {
+          gameState.gmProposalBonusMatchCount = 1;
+          if (typeof showToast === 'function') {
+            showToast(res && res.skippedAd ? '次戦の監督提案枠を+1回しました' : '特典適用：次戦の監督提案枠が+1回されました', 'success');
+          }
+          if (activeGmProposalMode === 'tactics') renderGmTacticalProposalPreview();
+          else renderGmLineupProposalPreview(false);
+        });
+        return;
+      }
       if (activeGmProposalMode === 'tactics') {
         submitGmTacticalProposal();
       } else {
@@ -44254,7 +44452,7 @@ function renderGmTacticalProposalPreview() {
   renderGmProposalHeaderAndManager(club);
 
   const used = Number((gameState && gameState.gmLineupProposalMatchCount) || 0);
-  const rem = Math.max(0, 2 - used);
+  const rem = Math.max(0, getGmProposalMaxCount() - used);
 
   const curForm = club.formation || '4-3-3';
   const curTac = normalizeTacticKey(club.tactic || 'possession');
@@ -44394,9 +44592,10 @@ function renderGmTacticalProposalPreview() {
 function submitGmTacticalProposal(formationOverride = null, tacticOverride = null, stanceOverride = null) {
   const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
   if (!club || !club.manager) return null;
+  const maxProps = getGmProposalMaxCount();
   const used = Number((gameState && gameState.gmLineupProposalMatchCount) || 0);
-  if (used >= 2) {
-    if (typeof showToast === 'function') showToast('次の試合までの監督提案は2件までです。', 'warning');
+  if (used >= maxProps) {
+    if (typeof showToast === 'function') showToast(`次の試合までの監督提案は${maxProps}件までです。`, 'warning');
     return null;
   }
 
@@ -44496,7 +44695,7 @@ function renderGmLineupProposalPreview(refreshInOptions = false) {
   renderGmProposalHeaderAndManager(club);
 
   const used = Number((gameState && gameState.gmLineupProposalMatchCount) || 0);
-  const rem = Math.max(0, 2 - used);
+  const rem = Math.max(0, getGmProposalMaxCount() - used);
 
   const outP = (club.players || []).find(p => p && p.id === outSel.value);
   const slotPos = outP ? (outP.assignedPos || outP.pos) : 'CM';
@@ -44667,9 +44866,10 @@ function renderGmLineupProposalPreview(refreshInOptions = false) {
 function submitGmLineupProposal(outIdOverride = null, inIdOverride = null, stanceOverride = null) {
   const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
   if (!club || !club.manager) return null;
+  const maxProps = getGmProposalMaxCount();
   const used = Number((gameState && gameState.gmLineupProposalMatchCount) || 0);
-  if (used >= 2) {
-    if (typeof showToast === 'function') showToast('次の試合までの起用提案は2件までです。', 'warning');
+  if (used >= maxProps) {
+    if (typeof showToast === 'function') showToast(`次の試合までの起用提案は${maxProps}件までです。`, 'warning');
     return null;
   }
 
@@ -58021,6 +58221,8 @@ const MOBILE_BOTTOM_SHEET_MODAL_IDS = new Set([
   'bulk-renewal-modal',
   'season-summary-hub-modal',
   'gm-job-market-modal',
+  'monetization-shop-modal',
+  'player-editor-modal',
 ]);
 
 function isMobileBottomSheetOverlayActive(overlay) {
@@ -58057,7 +58259,7 @@ function resetBottomSheetScrollPositions(overlay) {
   if (!overlay) return;
   overlay.scrollTop = 0;
   overlay.querySelectorAll(
-    '.modal-body, .info-popup-body, .profile-modal-body, .manager-modal-body, .coach-modal-body, .negotiation-modal-body, .squad-num-modal-body, .single-squad-num-body, .sponsor-modal-body, .commercial-modal-body, .club-identity-modal-body'
+    '.modal-body, .info-popup-body, .profile-modal-body, .manager-modal-body, .coach-modal-body, .negotiation-modal-body, .squad-num-modal-body, .single-squad-num-body, .sponsor-modal-body, .commercial-modal-body, .club-identity-modal-body, .shop-modal-body, .player-editor-body, .save-slots-body'
   ).forEach((el) => {
     if (el) el.scrollTop = 0;
   });
@@ -58929,9 +59131,13 @@ if (typeof document !== 'undefined') {
 // ==========================================================================
 
 let _clubIdentityDraft = null;
+let _clubIdentityTargetClub = null;
 
 function isClubIdentityEditablePeriod() {
   if (typeof gameState === 'undefined' || !gameState) return false;
+  if (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasOwnersPack === 'function' && AppMonetization.hasOwnersPack()) {
+    return true;
+  }
   if (gameState.isSeasonOver || gameState.isGameOver || gameState.pendingInitialStaffSetup) return false;
   const deadlineIdx = typeof resolvePreseasonSetupDeadlineDayIndex === 'function'
     ? resolvePreseasonSetupDeadlineDayIndex()
@@ -59002,6 +59208,13 @@ function getDefaultClubIdentityForClub(club) {
   };
 }
 
+function getClubShortDisplayName(club) {
+  if (!club) return '';
+  if (typeof club === 'string') return club;
+  const d = (typeof club.displayShortName === 'string') ? club.displayShortName.trim() : '';
+  return d || String(club.name || '');
+}
+
 function createClubIdentityDraft(club, initialSubtab = 'emblem') {
   const resolvedEmb = typeof resolveClubEmblemConfig === 'function'
     ? resolveClubEmblemConfig(club)
@@ -59025,6 +59238,8 @@ function createClubIdentityDraft(club, initialSubtab = 'emblem') {
 
   return {
     subtab: ['emblem', 'home', 'away'].includes(initialSubtab) ? initialSubtab : 'emblem',
+    clubName: String((club && club.name) || '').trim(),
+    displayShortName: String((club && club.displayShortName) || '').trim(),
     emblem: {
       shape: resolvedEmb.shape || 'shield',
       primaryColor: resolvedEmb.primaryColor || '#1e3a8a',
@@ -59078,8 +59293,21 @@ function applyPlayerClubIdentity(club, nextEmblem, nextKit, options = {}) {
     _customized: true
   };
 
+  const cleanClubName = (typeof options.clubName === 'string' && options.clubName.trim())
+    ? options.clubName.trim().slice(0, 24)
+    : null;
+  const hasShortDisplayOpt = Object.prototype.hasOwnProperty.call(options, 'displayShortName');
+  const cleanDisplayShort = hasShortDisplayOpt
+    ? String(options.displayShortName || '').trim().slice(0, 12)
+    : null;
+
   const syncTarget = (target) => {
     if (!target || typeof target !== 'object') return;
+    if (cleanClubName) target.name = cleanClubName;
+    if (hasShortDisplayOpt) {
+      if (cleanDisplayShort) target.displayShortName = cleanDisplayShort;
+      else delete target.displayShortName;
+    }
     target.customIdentity = true;
     target.emblem = Object.assign({}, embObj);
     target.kit = {
@@ -59114,25 +59342,28 @@ function applyPlayerClubIdentity(club, nextEmblem, nextKit, options = {}) {
   }
 
   const curSeason = Number((typeof gameState !== 'undefined' && gameState.season) || 1);
-  const firstUpdateThisSeason = Number(gameState.lastIdentityCustomizedSeason || 0) !== curSeason;
-  gameState.lastIdentityCustomizedSeason = curSeason;
-
-  if (!options.silent) {
-    if (typeof addDailyLog === 'function') {
-      addDailyLog(firstUpdateThisSeason
-        ? `【新デザイン発表】${formatSeasonSlash(curSeason)} の新エンブレム（${cleanCode}）および Home / Away ユニフォームを発表しました。`
-        : `【クラブデザイン更新】エンブレム・ユニフォーム（Home / Away）のデザインを更新しました。`);
+  if (club.isPlayer) {
+    const firstUpdateThisSeason = Number(gameState.lastIdentityCustomizedSeason || 0) !== curSeason;
+    gameState.lastIdentityCustomizedSeason = curSeason;
+    if (!options.silent) {
+      if (typeof addDailyLog === 'function') {
+        addDailyLog(firstUpdateThisSeason
+          ? `【新デザイン発表】${formatSeasonSlash(curSeason)} の${club.name}新エンブレム（${cleanCode}）および Home / Away ユニフォームを発表しました。`
+          : `【クラブデザイン更新】${club.name}のデザインを更新しました。`);
+      }
+      if (firstUpdateThisSeason && typeof generateEventSnsReactions === 'function') {
+        generateEventSnsReactions('club_identity_updated', { club, season: curSeason });
+      }
     }
-    if (firstUpdateThisSeason && typeof generateEventSnsReactions === 'function') {
-      generateEventSnsReactions('club_identity_updated', { club, season: curSeason });
-    }
+    if (typeof applyClubHeaderThemeColors === 'function') applyClubHeaderThemeColors(club);
+    if (typeof syncActiveStadium3dIfNeeded === 'function') syncActiveStadium3dIfNeeded();
+  } else if (!options.silent && typeof addDailyLog === 'function') {
+    addDailyLog(`【クラブ編集】${club.name}（${cleanCode}）の名称・デザインを更新しました。`);
   }
 
-  if (typeof applyClubHeaderThemeColors === 'function') applyClubHeaderThemeColors(club);
   if (typeof markAllViewsDirty === 'function') markAllViewsDirty();
   if (typeof renderAll === 'function') renderAll();
   if (typeof renderHeader === 'function') renderHeader();
-  if (typeof syncActiveStadium3dIfNeeded === 'function') syncActiveStadium3dIfNeeded();
   if (typeof saveGameToStorage === 'function') saveGameToStorage(true);
   return true;
 }
@@ -59175,9 +59406,11 @@ function syncClubIdentityPreviewDom(club) {
 
   const mainStage = modal.querySelector('#club-identity-preview-main');
   if (mainStage) {
+    const isZoomed = mainStage.classList.contains('is-zoomed');
     if (subtab === 'emblem') {
+      const embSz = isZoomed ? 168 : 78;
       mainStage.innerHTML = typeof getClubEmblemSvgFromConfig === 'function'
-        ? getClubEmblemSvgFromConfig(emb, 114, 'club-identity-preview-emblem')
+        ? getClubEmblemSvgFromConfig(emb, embSz, 'club-identity-preview-emblem')
         : '';
     } else {
       const sideKit = subtab === 'away' ? aKit : hKit;
@@ -59188,12 +59421,16 @@ function syncClubIdentityPreviewDom(club) {
           emblemConfig: emb,
           overrideKitSpec: sideKit,
           overrideCode: emb.code,
-          width: 138,
-          height: 150,
+          width: isZoomed ? 174 : 76,
+          height: isZoomed ? 188 : 84,
           allowGkOverride: false
         })
         : '';
     }
+  }
+  const targetNameEl = modal.querySelector('#club-identity-target-name');
+  if (targetNameEl) {
+    targetNameEl.textContent = _clubIdentityDraft.clubName || club.name || '';
   }
 
   const clashWarn = modal.querySelector('#club-identity-clash-warning');
@@ -59205,9 +59442,10 @@ function syncClubIdentityPreviewDom(club) {
 
 function renderClubIdentityModal() {
   const modal = document.getElementById('club-identity-modal');
-  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  const club = _clubIdentityTargetClub || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
   if (!modal || !club || !_clubIdentityDraft) return;
 
+  const isOwners = typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasOwnersPack === 'function' && AppMonetization.hasOwnersPack();
   const editable = isClubIdentityEditablePeriod();
   const subtab = _clubIdentityDraft.subtab;
   const emb = _clubIdentityDraft.emblem;
@@ -59215,7 +59453,9 @@ function renderClubIdentityModal() {
 
   const statusEl = modal.querySelector('#club-identity-modal-status');
   if (statusEl) {
-    statusEl.textContent = editable ? `${formatSeasonSlash(gameState.season || 1)} 開幕前編集` : '開幕後は閲覧専用';
+    statusEl.textContent = isOwners
+      ? '常時編集可'
+      : (editable ? `${formatSeasonSlash(gameState.season || 1)} 開幕前` : '閲覧専用');
     statusEl.className = `club-identity-modal-status mono ${editable ? 'accent-green' : 'text-muted'}`;
   }
 
@@ -59231,22 +59471,28 @@ function renderClubIdentityModal() {
 
   const embCatalog = (typeof EMBLEM_PARTS_CATALOG !== 'undefined' && EMBLEM_PARTS_CATALOG) ? EMBLEM_PARTS_CATALOG : { shapes: [], patterns: [], motifs: [], banners: [] };
   const kitCatalog = (typeof KIT_PARTS_CATALOG !== 'undefined' && KIT_PARTS_CATALOG) ? KIT_PARTS_CATALOG : { patterns: [], collars: [], sleeves: [] };
+  const ownersShapeIds = new Set(['laurel-circle', 'crown-shield']);
+  const ownersEmbPatIds = new Set(['checkers', 'cross', 'saltire']);
+  const ownersKitPatIds = new Set(['checkers', 'cross', 'sash-diagonal']);
+  const renderPartLockTag = (locked) => locked ? '<span class="ci-owners-lock mono">限定</span>' : '';
 
   let rowsHtml = '';
   if (subtab === 'emblem') {
     const shapeChips = embCatalog.shapes.map(s => {
       const sel = emb.shape === s.id;
+      const locked = !isOwners && ownersShapeIds.has(s.id);
       const thumb = typeof getClubEmblemSvgFromConfig === 'function'
         ? getClubEmblemSvgFromConfig({ ...emb, shape: s.id, banner: 'none', motif: 'none' }, 26, '')
         : '';
-      return `<button type="button" class="club-identity-part-btn ${sel ? 'is-selected' : ''}" data-identity-part="emblem.shape" data-value="${s.id}" ${editable ? '' : 'disabled'}>${thumb}<span>${s.label}</span></button>`;
+      return `<button type="button" class="club-identity-part-btn ${sel ? 'is-selected' : ''} ${locked ? 'is-owners-locked' : ''}" data-identity-part="emblem.shape" data-value="${s.id}" ${locked ? 'data-owners-locked="1"' : ''} ${editable ? '' : 'disabled'}>${thumb}<span>${s.label}</span>${renderPartLockTag(locked)}</button>`;
     }).join('');
     const patChips = embCatalog.patterns.map(p => {
       const sel = emb.pattern === p.id;
+      const locked = !isOwners && ownersEmbPatIds.has(p.id);
       const thumb = typeof getClubEmblemSvgFromConfig === 'function'
         ? getClubEmblemSvgFromConfig({ ...emb, pattern: p.id, banner: 'none', motif: 'none' }, 26, '')
         : '';
-      return `<button type="button" class="club-identity-part-btn ${sel ? 'is-selected' : ''}" data-identity-part="emblem.pattern" data-value="${p.id}" ${editable ? '' : 'disabled'}>${thumb}<span>${p.label}</span></button>`;
+      return `<button type="button" class="club-identity-part-btn ${sel ? 'is-selected' : ''} ${locked ? 'is-owners-locked' : ''}" data-identity-part="emblem.pattern" data-value="${p.id}" ${locked ? 'data-owners-locked="1"' : ''} ${editable ? '' : 'disabled'}>${thumb}<span>${p.label}</span>${renderPartLockTag(locked)}</button>`;
     }).join('');
     const motifChips = embCatalog.motifs.map(m => {
       const sel = emb.motif === m.id;
@@ -59260,7 +59506,27 @@ function renderClubIdentityModal() {
       return `<button type="button" class="club-identity-chip-btn ${sel ? 'is-selected' : ''}" data-identity-part="emblem.banner" data-value="${b.id}" ${editable ? '' : 'disabled'}>${b.label}</button>`;
     }).join('');
 
+    const curClubNameVal = _clubIdentityDraft.clubName || club.name || '';
+    const curShortDispVal = _clubIdentityDraft.displayShortName || '';
     rowsHtml = `
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">クラブ名</div>
+        <div class="ui-kv-content">
+          <div class="club-identity-name-wrap">
+            <input type="text" class="club-identity-name-input" id="input-club-identity-name" maxlength="24" value="${escapeCommHtml(curClubNameVal)}" ${editable ? '' : 'disabled'} autocomplete="off" spellcheck="false" placeholder="正式名">
+            <span class="club-identity-code-hint text-muted mono" id="club-identity-name-count">${curClubNameVal.length}/24</span>
+          </div>
+        </div>
+      </div>
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">短縮表示名</div>
+        <div class="ui-kv-content">
+          <div class="club-identity-name-wrap">
+            <input type="text" class="club-identity-name-input" id="input-club-identity-short-display" maxlength="12" value="${escapeCommHtml(curShortDispVal)}" ${editable ? '' : 'disabled'} autocomplete="off" spellcheck="false" placeholder="順位表・市場用（任意）">
+            <span class="club-identity-code-hint text-muted mono" id="club-identity-short-disp-count">${curShortDispVal.length}/12</span>
+          </div>
+        </div>
+      </div>
       <div class="ui-kv-row">
         <div class="ui-kv-label">クラブ略称</div>
         <div class="ui-kv-content">
@@ -59282,19 +59548,19 @@ function renderClubIdentityModal() {
         <div class="ui-kv-label">アクセント</div>
         <div class="ui-kv-content">${buildClubIdentitySwatchRowHtml('emblem.accentColor', emb.accentColor, !editable)}</div>
       </div>
-      <div class="ui-kv-row">
+      <div class="ui-kv-row is-stacked">
         <div class="ui-kv-label">形状 (${embCatalog.shapes.length})</div>
         <div class="ui-kv-content"><div class="club-identity-part-grid">${shapeChips}</div></div>
       </div>
-      <div class="ui-kv-row">
+      <div class="ui-kv-row is-stacked">
         <div class="ui-kv-label">背景柄 (${embCatalog.patterns.length})</div>
         <div class="ui-kv-content"><div class="club-identity-part-grid">${patChips}</div></div>
       </div>
-      <div class="ui-kv-row">
+      <div class="ui-kv-row is-stacked">
         <div class="ui-kv-label">モチーフ (${embCatalog.motifs.length})</div>
         <div class="ui-kv-content"><div class="club-identity-part-grid">${motifChips}</div></div>
       </div>
-      <div class="ui-kv-row">
+      <div class="ui-kv-row is-stacked">
         <div class="ui-kv-label">帯スタイル</div>
         <div class="ui-kv-content"><div class="club-identity-chip-grid">${bannerChips}</div></div>
       </div>
@@ -59303,10 +59569,11 @@ function renderClubIdentityModal() {
     const sideKey = subtab === 'away' ? 'away' : 'home';
     const kitPatChips = kitCatalog.patterns.map(p => {
       const sel = sideKit.pattern === p.id;
+      const locked = !isOwners && ownersKitPatIds.has(p.id);
       const thumb = typeof buildClubUniformSvg === 'function'
         ? buildClubUniformSvg(club, { squadNumber: 10 }, { kitType: sideKey, viewSide: 'front', emblemConfig: emb, overrideKitSpec: { ...sideKit, pattern: p.id }, width: 28, height: 31, compact: true, hideName: true, allowGkOverride: false })
         : '';
-      return `<button type="button" class="club-identity-part-btn ${sel ? 'is-selected' : ''}" data-identity-part="${sideKey}.pattern" data-value="${p.id}" ${editable ? '' : 'disabled'}>${thumb}<span>${p.label}</span></button>`;
+      return `<button type="button" class="club-identity-part-btn ${sel ? 'is-selected' : ''} ${locked ? 'is-owners-locked' : ''}" data-identity-part="${sideKey}.pattern" data-value="${p.id}" ${locked ? 'data-owners-locked="1"' : ''} ${editable ? '' : 'disabled'}>${thumb}<span>${p.label}</span>${renderPartLockTag(locked)}</button>`;
     }).join('');
     const collarChips = kitCatalog.collars.map(c => {
       const sel = sideKit.collar === c.id;
@@ -59317,7 +59584,11 @@ function renderClubIdentityModal() {
       return `<button type="button" class="club-identity-chip-btn ${sel ? 'is-selected' : ''}" data-identity-part="${sideKey}.sleeve" data-value="${s.id}" ${editable ? '' : 'disabled'}>${s.label}</button>`;
     }).join('');
 
+    const awayCopyBar = (subtab === 'away' && editable)
+      ? `<div class="club-identity-away-bar"><span class="text-muted" style="font-size:11px;">Homeの配色をベースに反転</span><button type="button" class="btn btn-secondary btn-sm" id="btn-identity-copy-home-invert">Home反転コピー</button></div>`
+      : '';
     rowsHtml = `
+      ${awayCopyBar}
       <div class="ui-kv-row">
         <div class="ui-kv-label">ベース色</div>
         <div class="ui-kv-content">${buildClubIdentitySwatchRowHtml(`${sideKey}.primary`, sideKit.primary, !editable)}</div>
@@ -59330,15 +59601,15 @@ function renderClubIdentityModal() {
         <div class="ui-kv-label">襟・袖色</div>
         <div class="ui-kv-content">${buildClubIdentitySwatchRowHtml(`${sideKey}.accent`, sideKit.accent, !editable)}</div>
       </div>
-      <div class="ui-kv-row">
+      <div class="ui-kv-row is-stacked">
         <div class="ui-kv-label">柄 (${kitCatalog.patterns.length})</div>
         <div class="ui-kv-content"><div class="club-identity-part-grid">${kitPatChips}</div></div>
       </div>
-      <div class="ui-kv-row">
+      <div class="ui-kv-row is-stacked">
         <div class="ui-kv-label">襟型 (${kitCatalog.collars.length})</div>
         <div class="ui-kv-content"><div class="club-identity-chip-grid">${collarChips}</div></div>
       </div>
-      <div class="ui-kv-row">
+      <div class="ui-kv-row is-stacked">
         <div class="ui-kv-label">袖 (${kitCatalog.sleeves.length})</div>
         <div class="ui-kv-content"><div class="club-identity-chip-grid">${sleeveChips}</div></div>
       </div>
@@ -59348,10 +59619,6 @@ function renderClubIdentityModal() {
   bodyEl.innerHTML = `<div class="ui-kv-list">${rowsHtml}</div>`;
   bodyEl.scrollTop = prevScrollTop;
 
-  const invertCopyBtn = modal.querySelector('#btn-identity-copy-home-invert');
-  if (invertCopyBtn) {
-    invertCopyBtn.classList.toggle('hidden', subtab !== 'away' || !editable);
-  }
   const randomBtn = modal.querySelector('#btn-identity-randomize');
   const swapBtn = modal.querySelector('#btn-identity-swap-colors');
   const resetBtn = modal.querySelector('#btn-identity-reset');
@@ -59393,6 +59660,15 @@ function bindClubIdentityModalEvents() {
       closeClubIdentityModal();
       return;
     }
+    const previewTap = e.target.closest('#club-identity-preview-main');
+    if (previewTap) {
+      previewTap.classList.toggle('is-zoomed');
+      const heroWrap = modal.querySelector('.club-identity-hero-compact');
+      if (heroWrap) heroWrap.classList.toggle('is-zoomed', previewTap.classList.contains('is-zoomed'));
+      const activeClub = _clubIdentityTargetClub || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
+      if (activeClub) syncClubIdentityPreviewDom(activeClub);
+      return;
+    }
     const tabEl = e.target.closest('[data-identity-tab]');
     if (tabEl && tabEl.dataset.identityTab && _clubIdentityDraft) {
       _clubIdentityDraft.subtab = tabEl.dataset.identityTab;
@@ -59400,11 +59676,17 @@ function bindClubIdentityModalEvents() {
       return;
     }
     if (!isClubIdentityEditablePeriod() || !_clubIdentityDraft) return;
-    const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+    const club = _clubIdentityTargetClub || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
     if (!club) return;
 
     const partBtn = e.target.closest('[data-identity-part]');
     if (partBtn && partBtn.dataset.identityPart) {
+      if (partBtn.dataset.ownersLocked === '1') {
+        if (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.openShopModal === 'function') {
+          AppMonetization.openShopModal();
+        }
+        return;
+      }
       setNestedField(partBtn.dataset.identityPart, partBtn.dataset.value);
       const container = partBtn.parentElement;
       if (container) {
@@ -59468,13 +59750,19 @@ function bindClubIdentityModalEvents() {
         const cands = pal.filter(c => typeof getColorDistance === 'function' ? getColorDistance(avoidHex, c) >= minDist : c !== avoidHex);
         return pick(cands.length > 0 ? cands : pal);
       };
+      const isOwnersRand = typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasOwnersPack === 'function' && AppMonetization.hasOwnersPack();
+      const lockedShapes = new Set(['laurel-circle', 'crown-shield']);
+      const lockedEmbPats = new Set(['checkers', 'cross', 'saltire']);
+      const lockedKitPats = new Set(['checkers', 'cross', 'sash-diagonal']);
       const st = _clubIdentityDraft.subtab;
       if (st === 'emblem' && typeof EMBLEM_PARTS_CATALOG !== 'undefined') {
         const pCol = pick(pal);
         const sCol = pickDistColor(pCol, 120);
         const aCol = pick(pal.filter(c => c !== pCol));
-        _clubIdentityDraft.emblem.shape = pick(EMBLEM_PARTS_CATALOG.shapes).id;
-        _clubIdentityDraft.emblem.pattern = pick(EMBLEM_PARTS_CATALOG.patterns).id;
+        const shapePool = isOwnersRand ? EMBLEM_PARTS_CATALOG.shapes : EMBLEM_PARTS_CATALOG.shapes.filter(x => !lockedShapes.has(x.id));
+        const patPool = isOwnersRand ? EMBLEM_PARTS_CATALOG.patterns : EMBLEM_PARTS_CATALOG.patterns.filter(x => !lockedEmbPats.has(x.id));
+        _clubIdentityDraft.emblem.shape = pick(shapePool.length ? shapePool : EMBLEM_PARTS_CATALOG.shapes).id;
+        _clubIdentityDraft.emblem.pattern = pick(patPool.length ? patPool : EMBLEM_PARTS_CATALOG.patterns).id;
         _clubIdentityDraft.emblem.motif = pick(EMBLEM_PARTS_CATALOG.motifs).id;
         _clubIdentityDraft.emblem.banner = pick(EMBLEM_PARTS_CATALOG.banners).id;
         _clubIdentityDraft.emblem.primaryColor = pCol;
@@ -59487,10 +59775,11 @@ function bindClubIdentityModalEvents() {
           : pick(pal);
         const sCol = pickDistColor(pCol, 120);
         const aCol = pick(pal.filter(c => c !== pCol));
+        const kitPatPool = isOwnersRand ? KIT_PARTS_CATALOG.patterns : KIT_PARTS_CATALOG.patterns.filter(x => !lockedKitPats.has(x.id));
         side.primary = pCol;
         side.secondary = sCol;
         side.accent = aCol;
-        side.pattern = pick(KIT_PARTS_CATALOG.patterns).id;
+        side.pattern = pick(kitPatPool.length ? kitPatPool : KIT_PARTS_CATALOG.patterns).id;
         side.collar = pick(KIT_PARTS_CATALOG.collars).id;
         side.sleeve = pick(KIT_PARTS_CATALOG.sleeves).id;
       }
@@ -59509,18 +59798,45 @@ function bindClubIdentityModalEvents() {
     }
 
     if (e.target.closest('#btn-confirm-club-identity')) {
-      applyPlayerClubIdentity(club, _clubIdentityDraft.emblem, _clubIdentityDraft.kit);
+      applyPlayerClubIdentity(club, _clubIdentityDraft.emblem, _clubIdentityDraft.kit, {
+        clubName: _clubIdentityDraft.clubName,
+        displayShortName: _clubIdentityDraft.displayShortName
+      });
       closeClubIdentityModal();
+      const clubDetailModalEl = document.getElementById('club-detail-modal');
+      if (clubDetailModalEl && !clubDetailModalEl.classList.contains('hidden') && _activeClubDetailContext && typeof openClubDetailModal === 'function') {
+        openClubDetailModal(club.id, _activeClubDetailTab || 'lineup');
+      }
       if (typeof showToast === 'function') {
-        showToast('エンブレム・ユニフォーム設定を保存しました', 'success');
+        showToast(`${_clubIdentityDraft.clubName || club.name} の設定を保存しました`, 'success');
       }
     }
   });
 
   modal.addEventListener('input', (e) => {
     if (!isClubIdentityEditablePeriod() || !_clubIdentityDraft) return;
-    const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+    const club = _clubIdentityTargetClub || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
     if (!club) return;
+
+    const nameInp = e.target.closest('#input-club-identity-name');
+    if (nameInp) {
+      const nextVal = String(nameInp.value || '').slice(0, 24);
+      _clubIdentityDraft.clubName = nextVal;
+      const cntEl = modal.querySelector('#club-identity-name-count');
+      if (cntEl) cntEl.textContent = `${nextVal.length}/24`;
+      const targetNameEl = modal.querySelector('#club-identity-target-name');
+      if (targetNameEl) targetNameEl.textContent = nextVal || club.name || '';
+      return;
+    }
+
+    const shortDispInp = e.target.closest('#input-club-identity-short-display');
+    if (shortDispInp) {
+      const nextVal = String(shortDispInp.value || '').slice(0, 12);
+      _clubIdentityDraft.displayShortName = nextVal;
+      const cntEl = modal.querySelector('#club-identity-short-disp-count');
+      if (cntEl) cntEl.textContent = `${nextVal.length}/12`;
+      return;
+    }
 
     const codeInp = e.target.closest('#input-club-identity-code');
     if (codeInp) {
@@ -59561,10 +59877,11 @@ function bindClubIdentityModalEvents() {
   });
 }
 
-function openClubIdentityModal(initialSubtab = 'emblem') {
-  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+function openClubIdentityModal(initialSubtab = 'emblem', targetClubOverride = null) {
+  const club = targetClubOverride || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
   const modal = document.getElementById('club-identity-modal');
   if (!club || !modal) return;
+  _clubIdentityTargetClub = club;
   bindClubIdentityModalEvents();
   _clubIdentityDraft = createClubIdentityDraft(club, initialSubtab);
   renderClubIdentityModal();
@@ -60209,6 +60526,9 @@ function closeSeasonSummaryHubModal() {
 }
 
 function openSeasonSummaryHubModal(ctx = {}, options = {}) {
+  if (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.showInterstitialIfEligible === 'function') {
+    AppMonetization.showInterstitialIfEligible('season_end');
+  }
   const modal = document.getElementById('season-summary-hub-modal');
   const tagEl = document.getElementById('season-hub-tag');
   const titleEl = document.getElementById('season-hub-title');
@@ -63140,4 +63460,320 @@ function maybeTriggerRandomGmEvent() {
   if (eligible.length === 0) return false;
   const picked = eligible[randInt(0, eligible.length - 1)];
   return triggerRandomGmEventById(picked, { force: false });
+}
+
+// ==========================================================================
+// オーナーズ拡張パック：自クラブ＆ユース選手の名前・顔編集モーダル ＆ ストア設定連携
+// ==========================================================================
+function closePlayerEditorModal() {
+  const modal = document.getElementById('player-editor-modal');
+  const wasOpen = Boolean(modal && !modal.classList.contains('hidden'));
+  if (modal) modal.classList.add('hidden');
+  if (wasOpen && typeof setBodyModalLock === 'function') setBodyModalLock(false);
+}
+
+function openPlayerEditorModal(playerId) {
+  if (typeof AppMonetization === 'undefined' || !AppMonetization || !AppMonetization.hasOwnersPack()) {
+    if (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.openShopModal === 'function') {
+      AppMonetization.openShopModal();
+    }
+    return false;
+  }
+  const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  if (!club) return false;
+  const target = (club.players || []).find(p => p && p.id === playerId)
+    || (club.youthSquad || []).find(y => y && y.id === playerId)
+    || null;
+  if (!target) return false;
+
+  if (!target.avatarData && typeof generateAvatarData === 'function') {
+    target.avatarData = generateAvatarData(target.nationality || 'England', target.age || 22);
+  }
+  const draft = {
+    name: target.name || '',
+    fullName: target.fullName || target.name || '',
+    avatarData: Object.assign({}, target.avatarData || {})
+  };
+
+  let modal = document.getElementById('player-editor-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'player-editor-modal';
+    modal.className = 'modal-overlay hidden';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'player-editor-title');
+    modal.innerHTML = `
+      <div class="modal-card player-editor-modal-card">
+        <div class="info-popup-header">
+          <div class="info-popup-title-wrap">
+            <h2 class="info-popup-title" id="player-editor-title">選手の名前・顔編集</h2>
+          </div>
+          <button type="button" class="btn-modal-close mono" id="btn-close-player-editor" aria-label="閉じる">✕</button>
+        </div>
+        <div class="club-identity-hero-wrap player-editor-hero-wrap" id="player-editor-hero-wrap"></div>
+        <div class="player-editor-body" id="player-editor-body"></div>
+        <div class="player-editor-footer">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-player-editor-save">確定して保存</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    modal.querySelector('#btn-close-player-editor').addEventListener('click', closePlayerEditorModal);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closePlayerEditorModal();
+    });
+  }
+
+  const hairStyles = (typeof AVATAR_HAIR_STYLES !== 'undefined' && Array.isArray(AVATAR_HAIR_STYLES))
+    ? AVATAR_HAIR_STYLES.map(v => ({ value: v, label: (typeof AVATAR_HAIR_STYLE_LABELS !== 'undefined' && AVATAR_HAIR_STYLE_LABELS[v]) || v }))
+    : [{ value: 'short', label: '短髪' }];
+  const hairColors = (typeof AVATAR_HAIR_COLORS !== 'undefined' && Array.isArray(AVATAR_HAIR_COLORS))
+    ? AVATAR_HAIR_COLORS.map(x => ({ value: x.key, label: x.label || x.key, base: x.base || '#1a1a1a' }))
+    : [{ value: 'black', label: '黒', base: '#1a1a1a' }];
+  const skinTones = (typeof AVATAR_SKIN_TONES !== 'undefined' && Array.isArray(AVATAR_SKIN_TONES))
+    ? AVATAR_SKIN_TONES.map(x => ({ value: x.key, label: x.label || x.key, base: x.base || '#d29462' }))
+    : [{ value: 'fair', label: '色白', base: '#f0c5a3' }];
+  const facialLabels = { none: 'なし', stubble: '無精ヒゲ', mustache: '口ヒゲ', goatee: 'アゴヒゲ', beard: 'ヒゲ', full_beard: 'フルビアード' };
+  const facialHairs = ((typeof AVATAR_FACIAL_HAIR !== 'undefined' && Array.isArray(AVATAR_FACIAL_HAIR)) ? AVATAR_FACIAL_HAIR : ['none'])
+    .map(v => ({ value: v, label: facialLabels[v] || v }));
+  const accLabels = { none: 'なし', glasses: 'メガネ', round_glasses: '丸メガネ', band: 'ヘアバンド', hairtie: 'ヘアタイ' };
+  const accessories = ((typeof AVATAR_ACCESSORIES !== 'undefined' && Array.isArray(AVATAR_ACCESSORIES)) ? AVATAR_ACCESSORIES : ['none'])
+    .map(v => ({ value: v, label: accLabels[v] || v }));
+
+  const heroEl = modal.querySelector('#player-editor-hero-wrap');
+  const bodyEl = modal.querySelector('#player-editor-body');
+  if (!heroEl || !bodyEl) return false;
+
+  const drawMainPreview = () => {
+    const cv = heroEl.querySelector('#player-editor-canvas');
+    if (cv && typeof generatePlayerAvatar === 'function') {
+      const zoomed = cv.closest('.player-editor-preview-btn')?.classList.contains('is-zoomed');
+      const sz = zoomed ? 156 : 74;
+      cv.width = sz;
+      cv.height = sz;
+      generatePlayerAvatar({ ...target, avatarData: draft.avatarData }, cv, club, sz);
+    }
+  };
+
+  const drawHairThumbs = () => {
+    if (typeof generatePlayerAvatar !== 'function') return;
+    bodyEl.querySelectorAll('.pe-hair-thumb-canvas').forEach(cv => {
+      const hs = cv.dataset.hairStyle;
+      generatePlayerAvatar({ ...target, avatarData: { ...draft.avatarData, hairStyle: hs } }, cv, club, 30);
+    });
+  };
+
+  const syncSelectedStates = () => {
+    bodyEl.querySelectorAll('[data-pe-key]').forEach(btn => {
+      const k = btn.dataset.peKey;
+      const v = btn.dataset.peVal;
+      const cur = String(draft.avatarData[k] || (k === 'facialHair' || k === 'accessories' ? 'none' : ''));
+      btn.classList.toggle('is-selected', cur === String(v));
+    });
+    const skinLbl = bodyEl.querySelector('#pe-skin-label');
+    if (skinLbl) skinLbl.textContent = (skinTones.find(s => s.value === (draft.avatarData.skinColor || 'tan')) || {}).label || '';
+    const hcLbl = bodyEl.querySelector('#pe-haircolor-label');
+    if (hcLbl) hcLbl.textContent = (hairColors.find(c => c.value === draft.avatarData.hairColor) || {}).label || '';
+  };
+
+  heroEl.innerHTML = `
+    <div class="club-identity-hero-compact player-editor-hero-compact">
+      <button type="button" class="summary-hero-box player-editor-preview-btn" id="player-editor-preview-btn" aria-label="アバターを拡大・縮小" title="タップで拡大・縮小">
+        <canvas id="player-editor-canvas" width="74" height="74"></canvas>
+      </button>
+      <div class="club-identity-hero-side">
+        <div class="club-identity-target-name" id="player-editor-name-preview">${escapeCommHtml(draft.name)}</div>
+        <div class="mono text-muted" style="font-size:11px;">#${target.squadNumber || '-'} ${escapeCommHtml(target.pos || '')} · ${target.age || 20}歳</div>
+        <div class="club-identity-tools-row">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-player-editor-random">顔ランダム</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const colorSwatchHtml = (key, list, curVal) => list.map(it => {
+    const sel = String(curVal || '') === String(it.value);
+    return `<button type="button" class="club-identity-swatch pe-color-swatch ${sel ? 'is-selected' : ''}" data-pe-key="${key}" data-pe-val="${escapeCommHtml(it.value)}" style="background:${it.base};" aria-label="${escapeCommHtml(it.label)}" title="${escapeCommHtml(it.label)}"></button>`;
+  }).join('');
+
+  const curSkinVal = draft.avatarData.skinColor || draft.avatarData.skinTone || 'tan';
+  const curHairVal = draft.avatarData.hairStyle || hairStyles[0].value;
+  const curHairColVal = draft.avatarData.hairColor || hairColors[0].value;
+  const curFacialVal = draft.avatarData.facialHair || 'none';
+  const curAccVal = draft.avatarData.accessories || 'none';
+
+  const hairGridHtml = hairStyles.map(h => {
+    const sel = String(curHairVal) === String(h.value);
+    return `<button type="button" class="club-identity-part-btn pe-hair-btn ${sel ? 'is-selected' : ''}" data-pe-key="hairStyle" data-pe-val="${escapeCommHtml(h.value)}"><canvas class="pe-hair-thumb-canvas" data-hair-style="${escapeCommHtml(h.value)}" width="30" height="30"></canvas><span>${escapeCommHtml(h.label)}</span></button>`;
+  }).join('');
+
+  const chipGroupHtml = (key, list, curVal) => list.map(it => {
+    const sel = String(curVal || 'none') === String(it.value);
+    return `<button type="button" class="club-identity-chip-btn ${sel ? 'is-selected' : ''}" data-pe-key="${key}" data-pe-val="${escapeCommHtml(it.value)}">${escapeCommHtml(it.label)}</button>`;
+  }).join('');
+
+  bodyEl.innerHTML = `
+    <div class="ui-kv-list">
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">表示名</div>
+        <div class="ui-kv-content">
+          <div class="club-identity-name-wrap">
+            <input type="text" id="pe-input-name" class="club-identity-name-input" maxlength="20" value="${escapeCommHtml(draft.name)}" placeholder="例：T. Yamada">
+            <span class="club-identity-code-hint text-muted mono" id="pe-name-count">${draft.name.length}/20</span>
+          </div>
+        </div>
+      </div>
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">フルネーム</div>
+        <div class="ui-kv-content">
+          <div class="club-identity-name-wrap">
+            <input type="text" id="pe-input-fullname" class="club-identity-name-input" maxlength="32" value="${escapeCommHtml(draft.fullName)}">
+            <span class="club-identity-code-hint text-muted mono" id="pe-fullname-count">${draft.fullName.length}/32</span>
+          </div>
+        </div>
+      </div>
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">肌トーン</div>
+        <div class="ui-kv-content">
+          <div class="pe-swatch-line">
+            <div class="club-identity-swatches">${colorSwatchHtml('skinColor', skinTones, curSkinVal)}</div>
+            <span class="club-identity-code-hint text-muted" id="pe-skin-label">${escapeCommHtml((skinTones.find(s => s.value === curSkinVal) || {}).label || '')}</span>
+          </div>
+        </div>
+      </div>
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">髪色</div>
+        <div class="ui-kv-content">
+          <div class="pe-swatch-line">
+            <div class="club-identity-swatches">${colorSwatchHtml('hairColor', hairColors, curHairColVal)}</div>
+            <span class="club-identity-code-hint text-muted" id="pe-haircolor-label">${escapeCommHtml((hairColors.find(c => c.value === curHairColVal) || {}).label || '')}</span>
+          </div>
+        </div>
+      </div>
+      <div class="ui-kv-row is-stacked">
+        <div class="ui-kv-label">髪型 (${hairStyles.length})</div>
+        <div class="ui-kv-content"><div class="club-identity-part-grid">${hairGridHtml}</div></div>
+      </div>
+      <div class="ui-kv-row is-stacked">
+        <div class="ui-kv-label">ヒゲ</div>
+        <div class="ui-kv-content"><div class="club-identity-chip-grid">${chipGroupHtml('facialHair', facialHairs, curFacialVal)}</div></div>
+      </div>
+      <div class="ui-kv-row is-stacked">
+        <div class="ui-kv-label">アクセサリ</div>
+        <div class="ui-kv-content"><div class="club-identity-chip-grid">${chipGroupHtml('accessories', accessories, curAccVal)}</div></div>
+      </div>
+    </div>
+  `;
+
+  drawMainPreview();
+  drawHairThumbs();
+  syncSelectedStates();
+
+  const previewBtn = heroEl.querySelector('#player-editor-preview-btn');
+  if (previewBtn) {
+    previewBtn.addEventListener('click', () => {
+      previewBtn.classList.toggle('is-zoomed');
+      const compactWrap = heroEl.querySelector('.player-editor-hero-compact');
+      if (compactWrap) compactWrap.classList.toggle('is-zoomed', previewBtn.classList.contains('is-zoomed'));
+      drawMainPreview();
+    });
+  }
+
+  const nameInp = bodyEl.querySelector('#pe-input-name');
+  const fullInp = bodyEl.querySelector('#pe-input-fullname');
+  if (nameInp) {
+    nameInp.addEventListener('input', () => {
+      draft.name = nameInp.value;
+      const prev = heroEl.querySelector('#player-editor-name-preview');
+      if (prev) prev.textContent = draft.name || target.name;
+      const cnt = bodyEl.querySelector('#pe-name-count');
+      if (cnt) cnt.textContent = `${draft.name.length}/20`;
+    });
+  }
+  if (fullInp) {
+    fullInp.addEventListener('input', () => {
+      draft.fullName = fullInp.value;
+      const cnt = bodyEl.querySelector('#pe-fullname-count');
+      if (cnt) cnt.textContent = `${draft.fullName.length}/32`;
+    });
+  }
+
+  bodyEl.onclick = (e) => {
+    const btn = e.target.closest('[data-pe-key]');
+    if (!btn) return;
+    const key = btn.dataset.peKey;
+    const val = btn.dataset.peVal;
+    draft.avatarData[key] = val;
+    syncSelectedStates();
+    drawMainPreview();
+    if (key === 'skinColor' || key === 'hairColor' || key === 'facialHair' || key === 'accessories') {
+      drawHairThumbs();
+    }
+  };
+
+  const randBtn = heroEl.querySelector('#btn-player-editor-random');
+  if (randBtn) {
+    randBtn.onclick = () => {
+      if (typeof generateAvatarData === 'function') {
+        draft.avatarData = generateAvatarData(target.nationality || 'England', target.age || 22);
+        syncSelectedStates();
+        drawMainPreview();
+        drawHairThumbs();
+      }
+    };
+  }
+
+  const saveBtn = modal.querySelector('#btn-player-editor-save');
+  saveBtn.onclick = () => {
+    const cleanName = String(draft.name || '').trim();
+    const cleanFull = String(draft.fullName || '').trim();
+    if (cleanName) target.name = cleanName;
+    if (cleanFull) target.fullName = cleanFull;
+    target.avatarData = Object.assign({}, draft.avatarData);
+    if (typeof clearAvatarCache === 'function') clearAvatarCache();
+    closePlayerEditorModal();
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof openPlayerProfileModal === 'function' && gameState.profileModalPlayerId === target.id) {
+      openPlayerProfileModal(target.id);
+    }
+    if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') saveGameToStorage(false);
+    if (typeof showToast === 'function') showToast('選手の名前・顔を保存しました', 'success');
+  };
+
+  modal.classList.remove('hidden');
+  if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+  return true;
+}
+
+function bindSettingsMonetizationButtons() {
+  const openBtn = document.getElementById('btn-settings-open-shop');
+  if (openBtn && !openBtn.dataset.shopBound) {
+    openBtn.dataset.shopBound = '1';
+    openBtn.addEventListener('click', () => {
+      if (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.openShopModal === 'function') {
+        AppMonetization.openShopModal();
+      }
+    });
+  }
+  const restoreBtn = document.getElementById('btn-settings-restore-purchases');
+  if (restoreBtn && !restoreBtn.dataset.restoreBound) {
+    restoreBtn.dataset.restoreBound = '1';
+    restoreBtn.addEventListener('click', () => {
+      if (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.restorePurchases === 'function') {
+        AppMonetization.restorePurchases();
+      }
+    });
+  }
+  if (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.renderSettingsMonetizationSection === 'function') {
+    AppMonetization.renderSettingsMonetizationSection();
+  }
+}
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindSettingsMonetizationButtons, { once: true });
+  } else {
+    bindSettingsMonetizationButtons();
+  }
 }
