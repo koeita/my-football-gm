@@ -59558,7 +59558,11 @@ function renderClubIdentityModal() {
       return `<button type="button" class="club-identity-chip-btn ${sel ? 'is-selected' : ''}" data-identity-part="${sideKey}.sleeve" data-value="${s.id}" ${editable ? '' : 'disabled'}>${s.label}</button>`;
     }).join('');
 
+    const awayCopyBar = (subtab === 'away' && editable)
+      ? `<div class="club-identity-away-bar"><span class="text-muted" style="font-size:11px;">Homeの配色をベースに反転</span><button type="button" class="btn btn-secondary btn-sm" id="btn-identity-copy-home-invert">Home反転コピー</button></div>`
+      : '';
     rowsHtml = `
+      ${awayCopyBar}
       <div class="ui-kv-row">
         <div class="ui-kv-label">ベース色</div>
         <div class="ui-kv-content">${buildClubIdentitySwatchRowHtml(`${sideKey}.primary`, sideKit.primary, !editable)}</div>
@@ -59589,10 +59593,6 @@ function renderClubIdentityModal() {
   bodyEl.innerHTML = `<div class="ui-kv-list">${rowsHtml}</div>`;
   bodyEl.scrollTop = prevScrollTop;
 
-  const invertCopyBtn = modal.querySelector('#btn-identity-copy-home-invert');
-  if (invertCopyBtn) {
-    invertCopyBtn.classList.toggle('hidden', subtab !== 'away' || !editable);
-  }
   const randomBtn = modal.querySelector('#btn-identity-randomize');
   const swapBtn = modal.querySelector('#btn-identity-swap-colors');
   const resetBtn = modal.querySelector('#btn-identity-reset');
@@ -63473,10 +63473,10 @@ function openPlayerEditorModal(playerId) {
           </div>
           <button type="button" class="btn-modal-close mono" id="btn-close-player-editor" aria-label="閉じる">✕</button>
         </div>
+        <div class="club-identity-hero-wrap player-editor-hero-wrap" id="player-editor-hero-wrap"></div>
         <div class="player-editor-body" id="player-editor-body"></div>
         <div class="player-editor-footer">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-player-editor-random">顔ランダム</button>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-player-editor-save">保存する</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-player-editor-save">確定して保存</button>
         </div>
       </div>
     `;
@@ -63491,11 +63491,11 @@ function openPlayerEditorModal(playerId) {
     ? AVATAR_HAIR_STYLES.map(v => ({ value: v, label: (typeof AVATAR_HAIR_STYLE_LABELS !== 'undefined' && AVATAR_HAIR_STYLE_LABELS[v]) || v }))
     : [{ value: 'short', label: '短髪' }];
   const hairColors = (typeof AVATAR_HAIR_COLORS !== 'undefined' && Array.isArray(AVATAR_HAIR_COLORS))
-    ? AVATAR_HAIR_COLORS.map(x => ({ value: x.key, label: x.label || x.key }))
-    : [{ value: 'black', label: '黒' }];
+    ? AVATAR_HAIR_COLORS.map(x => ({ value: x.key, label: x.label || x.key, base: x.base || '#1a1a1a' }))
+    : [{ value: 'black', label: '黒', base: '#1a1a1a' }];
   const skinTones = (typeof AVATAR_SKIN_TONES !== 'undefined' && Array.isArray(AVATAR_SKIN_TONES))
-    ? AVATAR_SKIN_TONES.map(x => ({ value: x.key, label: x.label || x.key }))
-    : [{ value: 'fair', label: '色白' }];
+    ? AVATAR_SKIN_TONES.map(x => ({ value: x.key, label: x.label || x.key, base: x.base || '#d29462' }))
+    : [{ value: 'fair', label: '色白', base: '#f0c5a3' }];
   const facialLabels = { none: 'なし', stubble: '無精ヒゲ', mustache: '口ヒゲ', goatee: 'アゴヒゲ', beard: 'ヒゲ', full_beard: 'フルビアード' };
   const facialHairs = ((typeof AVATAR_FACIAL_HAIR !== 'undefined' && Array.isArray(AVATAR_FACIAL_HAIR)) ? AVATAR_FACIAL_HAIR : ['none'])
     .map(v => ({ value: v, label: facialLabels[v] || v }));
@@ -63503,77 +63503,188 @@ function openPlayerEditorModal(playerId) {
   const accessories = ((typeof AVATAR_ACCESSORIES !== 'undefined' && Array.isArray(AVATAR_ACCESSORIES)) ? AVATAR_ACCESSORIES : ['none'])
     .map(v => ({ value: v, label: accLabels[v] || v }));
 
-  const optsHtml = (arr, cur) => arr.map(it => `<option value="${escapeCommHtml(it.value)}" ${String(cur || '') === String(it.value) ? 'selected' : ''}>${escapeCommHtml(it.label)}</option>`).join('');
-
+  const heroEl = modal.querySelector('#player-editor-hero-wrap');
   const bodyEl = modal.querySelector('#player-editor-body');
-  const drawPreview = () => {
-    const cv = bodyEl.querySelector('#player-editor-canvas');
+  if (!heroEl || !bodyEl) return false;
+
+  const drawMainPreview = () => {
+    const cv = heroEl.querySelector('#player-editor-canvas');
     if (cv && typeof generatePlayerAvatar === 'function') {
-      generatePlayerAvatar({ ...target, avatarData: draft.avatarData }, cv, club, 64);
+      const zoomed = cv.closest('.player-editor-preview-btn')?.classList.contains('is-zoomed');
+      const sz = zoomed ? 156 : 74;
+      cv.width = sz;
+      cv.height = sz;
+      generatePlayerAvatar({ ...target, avatarData: draft.avatarData }, cv, club, sz);
     }
   };
 
-  bodyEl.innerHTML = `
-    <div class="player-editor-preview">
-      <canvas id="player-editor-canvas" width="64" height="64"></canvas>
-      <div style="min-width:0; flex:1;">
+  const drawHairThumbs = () => {
+    if (typeof generatePlayerAvatar !== 'function') return;
+    bodyEl.querySelectorAll('.pe-hair-thumb-canvas').forEach(cv => {
+      const hs = cv.dataset.hairStyle;
+      generatePlayerAvatar({ ...target, avatarData: { ...draft.avatarData, hairStyle: hs } }, cv, club, 30);
+    });
+  };
+
+  const syncSelectedStates = () => {
+    bodyEl.querySelectorAll('[data-pe-key]').forEach(btn => {
+      const k = btn.dataset.peKey;
+      const v = btn.dataset.peVal;
+      const cur = String(draft.avatarData[k] || (k === 'facialHair' || k === 'accessories' ? 'none' : ''));
+      btn.classList.toggle('is-selected', cur === String(v));
+    });
+    const skinLbl = bodyEl.querySelector('#pe-skin-label');
+    if (skinLbl) skinLbl.textContent = (skinTones.find(s => s.value === (draft.avatarData.skinColor || 'tan')) || {}).label || '';
+    const hcLbl = bodyEl.querySelector('#pe-haircolor-label');
+    if (hcLbl) hcLbl.textContent = (hairColors.find(c => c.value === draft.avatarData.hairColor) || {}).label || '';
+  };
+
+  heroEl.innerHTML = `
+    <div class="club-identity-hero-compact player-editor-hero-compact">
+      <button type="button" class="summary-hero-box player-editor-preview-btn" id="player-editor-preview-btn" aria-label="アバターを拡大・縮小" title="タップで拡大・縮小">
+        <canvas id="player-editor-canvas" width="74" height="74"></canvas>
+      </button>
+      <div class="club-identity-hero-side">
+        <div class="club-identity-target-name" id="player-editor-name-preview">${escapeCommHtml(draft.name)}</div>
         <div class="mono text-muted" style="font-size:11px;">#${target.squadNumber || '-'} ${escapeCommHtml(target.pos || '')} · ${target.age || 20}歳</div>
-        <strong id="player-editor-name-preview" style="font-size:15px;">${escapeCommHtml(draft.name)}</strong>
+        <div class="club-identity-tools-row">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-player-editor-random">顔ランダム</button>
+        </div>
       </div>
     </div>
-    <div class="player-editor-field">
-      <label class="player-editor-label" for="pe-input-name">表示名（例：T. Yamada）</label>
-      <input type="text" id="pe-input-name" class="settings-select" maxlength="20" value="${escapeCommHtml(draft.name)}">
-    </div>
-    <div class="player-editor-field">
-      <label class="player-editor-label" for="pe-input-fullname">フルネーム</label>
-      <input type="text" id="pe-input-fullname" class="settings-select" maxlength="32" value="${escapeCommHtml(draft.fullName)}">
-    </div>
-    <div class="player-editor-grid">
-      <label class="player-editor-field"><span class="player-editor-label">肌トーン</span><select id="pe-sel-skin" class="settings-select">${optsHtml(skinTones, draft.avatarData.skinColor || draft.avatarData.skinTone || 'tan')}</select></label>
-      <label class="player-editor-field"><span class="player-editor-label">髪型</span><select id="pe-sel-hair" class="settings-select">${optsHtml(hairStyles, draft.avatarData.hairStyle)}</select></label>
-      <label class="player-editor-field"><span class="player-editor-label">髪色</span><select id="pe-sel-haircolor" class="settings-select">${optsHtml(hairColors, draft.avatarData.hairColor)}</select></label>
-      <label class="player-editor-field"><span class="player-editor-label">ヒゲ</span><select id="pe-sel-facial" class="settings-select">${optsHtml(facialHairs, draft.avatarData.facialHair || 'none')}</select></label>
-      <label class="player-editor-field"><span class="player-editor-label">アクセサリ</span><select id="pe-sel-acc" class="settings-select">${optsHtml(accessories, draft.avatarData.accessories || 'none')}</select></label>
+  `;
+
+  const colorSwatchHtml = (key, list, curVal) => list.map(it => {
+    const sel = String(curVal || '') === String(it.value);
+    return `<button type="button" class="club-identity-swatch pe-color-swatch ${sel ? 'is-selected' : ''}" data-pe-key="${key}" data-pe-val="${escapeCommHtml(it.value)}" style="background:${it.base};" aria-label="${escapeCommHtml(it.label)}" title="${escapeCommHtml(it.label)}"></button>`;
+  }).join('');
+
+  const curSkinVal = draft.avatarData.skinColor || draft.avatarData.skinTone || 'tan';
+  const curHairVal = draft.avatarData.hairStyle || hairStyles[0].value;
+  const curHairColVal = draft.avatarData.hairColor || hairColors[0].value;
+  const curFacialVal = draft.avatarData.facialHair || 'none';
+  const curAccVal = draft.avatarData.accessories || 'none';
+
+  const hairGridHtml = hairStyles.map(h => {
+    const sel = String(curHairVal) === String(h.value);
+    return `<button type="button" class="club-identity-part-btn pe-hair-btn ${sel ? 'is-selected' : ''}" data-pe-key="hairStyle" data-pe-val="${escapeCommHtml(h.value)}"><canvas class="pe-hair-thumb-canvas" data-hair-style="${escapeCommHtml(h.value)}" width="30" height="30"></canvas><span>${escapeCommHtml(h.label)}</span></button>`;
+  }).join('');
+
+  const chipGroupHtml = (key, list, curVal) => list.map(it => {
+    const sel = String(curVal || 'none') === String(it.value);
+    return `<button type="button" class="club-identity-chip-btn ${sel ? 'is-selected' : ''}" data-pe-key="${key}" data-pe-val="${escapeCommHtml(it.value)}">${escapeCommHtml(it.label)}</button>`;
+  }).join('');
+
+  bodyEl.innerHTML = `
+    <div class="ui-kv-list">
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">表示名</div>
+        <div class="ui-kv-content">
+          <div class="club-identity-name-wrap">
+            <input type="text" id="pe-input-name" class="club-identity-name-input" maxlength="20" value="${escapeCommHtml(draft.name)}" placeholder="例：T. Yamada">
+            <span class="club-identity-code-hint text-muted mono" id="pe-name-count">${draft.name.length}/20</span>
+          </div>
+        </div>
+      </div>
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">フルネーム</div>
+        <div class="ui-kv-content">
+          <div class="club-identity-name-wrap">
+            <input type="text" id="pe-input-fullname" class="club-identity-name-input" maxlength="32" value="${escapeCommHtml(draft.fullName)}">
+            <span class="club-identity-code-hint text-muted mono" id="pe-fullname-count">${draft.fullName.length}/32</span>
+          </div>
+        </div>
+      </div>
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">肌トーン</div>
+        <div class="ui-kv-content">
+          <div class="pe-swatch-line">
+            <div class="club-identity-swatches">${colorSwatchHtml('skinColor', skinTones, curSkinVal)}</div>
+            <span class="club-identity-code-hint text-muted" id="pe-skin-label">${escapeCommHtml((skinTones.find(s => s.value === curSkinVal) || {}).label || '')}</span>
+          </div>
+        </div>
+      </div>
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">髪色</div>
+        <div class="ui-kv-content">
+          <div class="pe-swatch-line">
+            <div class="club-identity-swatches">${colorSwatchHtml('hairColor', hairColors, curHairColVal)}</div>
+            <span class="club-identity-code-hint text-muted" id="pe-haircolor-label">${escapeCommHtml((hairColors.find(c => c.value === curHairColVal) || {}).label || '')}</span>
+          </div>
+        </div>
+      </div>
+      <div class="ui-kv-row is-stacked">
+        <div class="ui-kv-label">髪型 (${hairStyles.length})</div>
+        <div class="ui-kv-content"><div class="club-identity-part-grid">${hairGridHtml}</div></div>
+      </div>
+      <div class="ui-kv-row is-stacked">
+        <div class="ui-kv-label">ヒゲ</div>
+        <div class="ui-kv-content"><div class="club-identity-chip-grid">${chipGroupHtml('facialHair', facialHairs, curFacialVal)}</div></div>
+      </div>
+      <div class="ui-kv-row is-stacked">
+        <div class="ui-kv-label">アクセサリ</div>
+        <div class="ui-kv-content"><div class="club-identity-chip-grid">${chipGroupHtml('accessories', accessories, curAccVal)}</div></div>
+      </div>
     </div>
   `;
-  drawPreview();
+
+  drawMainPreview();
+  drawHairThumbs();
+  syncSelectedStates();
+
+  const previewBtn = heroEl.querySelector('#player-editor-preview-btn');
+  if (previewBtn) {
+    previewBtn.addEventListener('click', () => {
+      previewBtn.classList.toggle('is-zoomed');
+      const compactWrap = heroEl.querySelector('.player-editor-hero-compact');
+      if (compactWrap) compactWrap.classList.toggle('is-zoomed', previewBtn.classList.contains('is-zoomed'));
+      drawMainPreview();
+    });
+  }
 
   const nameInp = bodyEl.querySelector('#pe-input-name');
   const fullInp = bodyEl.querySelector('#pe-input-fullname');
-  nameInp.addEventListener('input', () => {
-    draft.name = nameInp.value;
-    const prev = bodyEl.querySelector('#player-editor-name-preview');
-    if (prev) prev.textContent = draft.name || target.name;
-  });
-  fullInp.addEventListener('input', () => { draft.fullName = fullInp.value; });
-
-  const bindSel = (selId, key) => {
-    const el = bodyEl.querySelector(selId);
-    if (!el) return;
-    el.addEventListener('change', () => {
-      draft.avatarData[key] = el.value;
-      drawPreview();
+  if (nameInp) {
+    nameInp.addEventListener('input', () => {
+      draft.name = nameInp.value;
+      const prev = heroEl.querySelector('#player-editor-name-preview');
+      if (prev) prev.textContent = draft.name || target.name;
+      const cnt = bodyEl.querySelector('#pe-name-count');
+      if (cnt) cnt.textContent = `${draft.name.length}/20`;
     });
-  };
-  bindSel('#pe-sel-skin', 'skinColor');
-  bindSel('#pe-sel-hair', 'hairStyle');
-  bindSel('#pe-sel-haircolor', 'hairColor');
-  bindSel('#pe-sel-facial', 'facialHair');
-  bindSel('#pe-sel-acc', 'accessories');
+  }
+  if (fullInp) {
+    fullInp.addEventListener('input', () => {
+      draft.fullName = fullInp.value;
+      const cnt = bodyEl.querySelector('#pe-fullname-count');
+      if (cnt) cnt.textContent = `${draft.fullName.length}/32`;
+    });
+  }
 
-  const randBtn = modal.querySelector('#btn-player-editor-random');
-  randBtn.onclick = () => {
-    if (typeof generateAvatarData === 'function') {
-      draft.avatarData = generateAvatarData(target.nationality || 'England', target.age || 22);
-      bodyEl.querySelector('#pe-sel-skin').value = draft.avatarData.skinColor || skinTones[0].value;
-      bodyEl.querySelector('#pe-sel-hair').value = draft.avatarData.hairStyle || hairStyles[0].value;
-      bodyEl.querySelector('#pe-sel-haircolor').value = draft.avatarData.hairColor || hairColors[0].value;
-      bodyEl.querySelector('#pe-sel-facial').value = draft.avatarData.facialHair || 'none';
-      bodyEl.querySelector('#pe-sel-acc').value = draft.avatarData.accessories || 'none';
-      drawPreview();
+  bodyEl.onclick = (e) => {
+    const btn = e.target.closest('[data-pe-key]');
+    if (!btn) return;
+    const key = btn.dataset.peKey;
+    const val = btn.dataset.peVal;
+    draft.avatarData[key] = val;
+    syncSelectedStates();
+    drawMainPreview();
+    if (key === 'skinColor' || key === 'hairColor' || key === 'facialHair' || key === 'accessories') {
+      drawHairThumbs();
     }
   };
+
+  const randBtn = heroEl.querySelector('#btn-player-editor-random');
+  if (randBtn) {
+    randBtn.onclick = () => {
+      if (typeof generateAvatarData === 'function') {
+        draft.avatarData = generateAvatarData(target.nationality || 'England', target.age || 22);
+        syncSelectedStates();
+        drawMainPreview();
+        drawHairThumbs();
+      }
+    };
+  }
 
   const saveBtn = modal.querySelector('#btn-player-editor-save');
   saveBtn.onclick = () => {

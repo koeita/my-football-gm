@@ -38246,6 +38246,15 @@ body::-webkit-scrollbar,
   min-width: 0;
 }
 
+.club-identity-away-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
 .club-identity-name-wrap {
   display: flex;
   align-items: center;
@@ -50984,6 +50993,91 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 }
 #player-editor-modal.modal-overlay {
   z-index: 35500 !important;
+}
+
+.player-editor-body .ui-kv-row.is-stacked {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 6px;
+}
+
+.player-editor-body .ui-kv-row.is-stacked .ui-kv-label {
+  width: auto !important;
+  padding-top: 0;
+}
+
+.player-editor-body .ui-kv-row.is-stacked .ui-kv-content {
+  width: 100% !important;
+  min-width: 0;
+}
+
+.player-editor-hero-compact {
+  align-items: center;
+}
+
+.player-editor-preview-btn {
+  width: 84px !important;
+  min-width: 84px !important;
+  max-width: 84px !important;
+  height: 84px !important;
+  flex: 0 0 84px !important;
+  padding: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.player-editor-preview-btn.is-zoomed {
+  width: 168px !important;
+  min-width: 168px !important;
+  max-width: 168px !important;
+  height: 168px !important;
+  flex: 0 0 168px !important;
+  padding: 8px;
+}
+
+.player-editor-preview-btn canvas {
+  width: 74px;
+  height: 74px;
+  display: block;
+  object-fit: contain;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.player-editor-preview-btn.is-zoomed canvas {
+  width: 152px;
+  height: 152px;
+}
+
+.pe-swatch-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.pe-color-swatch {
+  width: 21px;
+  height: 21px;
+  border-radius: 5px;
+}
+
+.player-editor-hero-compact.is-zoomed .club-identity-hero-side {
+  width: 100%;
+  align-items: center;
+}
+
+.pe-hair-thumb-canvas {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 .player-editor-preview {
