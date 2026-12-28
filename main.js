@@ -22754,15 +22754,16 @@ function renderGmDuties() {
     });
   }
   if (!gameState.isSeasonOver && !gameState.isGameOver && playerClub && playerClub.manager) {
+    const maxProps = typeof getGmProposalMaxCount === 'function' ? getGmProposalMaxCount() : 2;
     const usedProps = Number(gameState.gmLineupProposalMatchCount || 0);
-    const remProps = Math.max(0, 2 - usedProps);
+    const remProps = Math.max(0, maxProps - usedProps);
     duties.push({
       level: 'optional',
       badge: '任意',
       title: '監督へ起用・戦術を提案',
       desc: remProps > 0
-        ? `次戦に向けて先発・陣形・戦術を監督へ協議（残り${remProps}/2件）`
-        : '次戦までの監督提案枠（2件）は使用済みです',
+        ? `次戦に向けて先発・陣形・戦術を監督へ協議（残り${remProps}/${maxProps}件）`
+        : `次戦までの監督提案枠（${maxProps}件）は使用済みです`,
       action: 'open-gm-lineup-proposal'
     });
   }
@@ -27209,21 +27210,22 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
     const succChipHtml = (p.successorOf && p.successorOf.name)
       ? `<span class="profile-bio-chip accent-gold" style="font-weight:700;">${escapeCommHtml(p.successorOf.name)} の再来</span>`
       : '';
-    const isOwnedEditablePlayer = !isArchivedPlayer && !isMarket && (
-      (playerClub && Array.isArray(playerClub.players) && playerClub.players.some(pl => pl && pl.id === p.id))
-      || (playerClub && Array.isArray(playerClub.youthSquad) && playerClub.youthSquad.some(y => y && y.id === p.id))
-    );
-    const canEditPlayerOwners = isOwnedEditablePlayer && typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasOwnersPack === 'function' && AppMonetization.hasOwnersPack();
-    const editPlayerBtnHtml = canEditPlayerOwners
-      ? `<button type="button" class="btn btn-secondary btn-sm mono profile-edit-player-btn" id="btn-open-player-editor" data-edit-player-id="${escapeCommHtml(p.id)}">名前・顔編集</button>`
-      : '';
-    bioRowEl.innerHTML = youthMetaHtml + succChipHtml + editPlayerBtnHtml;
-    const editPlBtn = bioRowEl.querySelector('#btn-open-player-editor');
+    bioRowEl.innerHTML = youthMetaHtml + succChipHtml;
+    const editPlBtn = document.getElementById('btn-open-player-editor');
     if (editPlBtn) {
-      editPlBtn.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        if (typeof openPlayerEditorModal === 'function') openPlayerEditorModal(p.id);
-      });
+      const isOwnedEditablePlayer = !isArchivedPlayer && !isMarket && (
+        (playerClub && Array.isArray(playerClub.players) && playerClub.players.some(pl => pl && pl.id === p.id))
+        || (playerClub && Array.isArray(playerClub.youthSquad) && playerClub.youthSquad.some(y => y && y.id === p.id))
+      );
+      const canEditPlayerOwners = isOwnedEditablePlayer && typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasOwnersPack === 'function' && AppMonetization.hasOwnersPack();
+      editPlBtn.classList.toggle('hidden', !canEditPlayerOwners);
+      editPlBtn.dataset.editPlayerId = p.id;
+      editPlBtn.onclick = canEditPlayerOwners
+        ? (ev) => {
+            ev.stopPropagation();
+            if (typeof openPlayerEditorModal === 'function') openPlayerEditorModal(p.id);
+          }
+        : null;
     }
   }
 
@@ -29403,27 +29405,27 @@ function openClubDetailModal(clubIdOrName, initialTab = 'lineup', navOptions = {
   if (ratingsEl) {
     const ov = ctx.ovrSummary;
     const tCls = (v) => (typeof getOvrTierClass === 'function' ? getOvrTierClass(v) : '');
-    const canEditAnyClub = Boolean(ctx.clubObj && typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasOwnersPack === 'function' && AppMonetization.hasOwnersPack());
-    const editClubBtnHtml = canEditAnyClub
-      ? `<button type="button" class="btn btn-secondary btn-sm mono cd-edit-club-btn" id="btn-cd-edit-club">編集</button>`
-      : '';
-    ratingsEl.innerHTML = (ctx.hasSquadData
+    ratingsEl.innerHTML = ctx.hasSquadData
       ? `
       <span class="cd-rate-item">総合 <strong class="${tCls(ov.overall)}">${ov.overall}</strong></span>
       <span class="cd-rate-item">ATK <strong class="${tCls(ov.atk)}">${ov.atk}</strong></span>
       <span class="cd-rate-item">MID <strong class="${tCls(ov.mid)}">${ov.mid}</strong></span>
       <span class="cd-rate-item">DEF <strong class="${tCls(ov.def)}">${ov.def}</strong></span>
     `
-      : `<span class="cd-rate-item">総合目安 <strong class="${tCls(ov.overall)}">${ov.overall}</strong></span>`) + editClubBtnHtml;
-    const editClubBtn = ratingsEl.querySelector('#btn-cd-edit-club');
-    if (editClubBtn && ctx.clubObj) {
-      editClubBtn.addEventListener('click', () => {
-        closeClubDetailModal();
-        if (typeof openClubIdentityModal === 'function') {
-          openClubIdentityModal('emblem', ctx.clubObj);
+      : `<span class="cd-rate-item">総合目安 <strong class="${tCls(ov.overall)}">${ov.overall}</strong></span>`;
+  }
+  const editClubBtn = document.getElementById('btn-cd-edit-club');
+  if (editClubBtn) {
+    const canEditAnyClub = Boolean(ctx.clubObj && typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasOwnersPack === 'function' && AppMonetization.hasOwnersPack());
+    editClubBtn.classList.toggle('hidden', !canEditAnyClub);
+    editClubBtn.onclick = (canEditAnyClub && ctx.clubObj)
+      ? (ev) => {
+          ev.stopPropagation();
+          if (typeof openClubIdentityModal === 'function') {
+            openClubIdentityModal('emblem', ctx.clubObj);
+          }
         }
-      });
-    }
+      : null;
   }
 
   // タブバーのアクティブ状態同期
@@ -29558,8 +29560,11 @@ function closeClubDetailModal(options = {}) {
 
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') {
-      const profileModal = document.getElementById('player-profile-modal');
-      if (profileModal && !profileModal.classList.contains('hidden')) return;
+      const topOverlayIds = ['player-editor-modal', 'monetization-shop-modal', 'club-identity-modal', 'player-profile-modal'];
+      if (topOverlayIds.some(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+      })) return;
       const clubModal = document.getElementById('club-detail-modal');
       if (clubModal && !clubModal.classList.contains('hidden')) {
         closeClubDetailModal();
@@ -29986,6 +29991,14 @@ function renderIntroClubDetail() {
   const stadiumText = stPreset ? `${stPreset.name} (${Number(stPreset.capacity || 20000).toLocaleString()}席)` : 'ヘリテージ・ブリック・グラウンド (20,000席)';
 
 
+  const effectiveIntroFunds = (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.applyFundsMultiplier === 'function')
+    ? AppMonetization.applyFundsMultiplier(club.initialFunds)
+    : club.initialFunds;
+  const introFundsMult = (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasOwnersPack === 'function' && AppMonetization.hasOwnersPack())
+    ? Number(AppMonetization.getCustomRules().fundsMult || 1.0)
+    : 1.0;
+  const introFundsMultTag = introFundsMult !== 1.0 ? ` <span class="mono accent-gold" style="font-size:10px;">(${introFundsMult}x)</span>` : '';
+
   detailEl.innerHTML = `
     <div class="detail-header-card">
       <div class="detail-title-row">
@@ -30005,7 +30018,7 @@ function renderIntroClubDetail() {
     <div class="detail-metrics-grid">
       <div class="detail-metric-card highlight">
         <span class="detail-metric-label">初期クラブ資金</span>
-        <span class="detail-metric-val mono">${formatMoney(club.initialFunds)}</span>
+        <span class="detail-metric-val mono">${formatMoney(effectiveIntroFunds)}${introFundsMultTag}</span>
       </div>
       <div class="detail-metric-card">
         <span class="detail-metric-label">理事会目標</span>
@@ -30032,7 +30045,7 @@ function renderIntroClubDetail() {
   `;
 
   if (summaryEl) {
-    summaryEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;vertical-align:middle;">${getClubEmblemSvg(club, 20, 'intro-summary-emblem')}選択: <strong class="accent-green">${club.name}</strong></span> <span class="summary-sep">/</span> 目標: <strong>${club.targetLabel}</strong> <span class="summary-sep">/</span> 予算: <strong class="accent-gold">${formatMoney(club.initialFunds)}</strong>`;
+    summaryEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;vertical-align:middle;">${getClubEmblemSvg(club, 20, 'intro-summary-emblem')}選択: <strong class="accent-green">${club.name}</strong></span> <span class="summary-sep">/</span> 目標: <strong>${club.targetLabel}</strong> <span class="summary-sep">/</span> 予算: <strong class="accent-gold">${formatMoney(effectiveIntroFunds)}</strong>${introFundsMultTag}`;
   }
 }
 
@@ -31187,7 +31200,9 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
       division: 'd1',
       basePower: def.basePower,
       isPlayer,
-      funds: def.initialFunds,
+      funds: (isPlayer && typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.applyFundsMultiplier === 'function')
+        ? AppMonetization.applyFundsMultiplier(def.initialFunds)
+        : def.initialFunds,
       supporters: def.supporters,
       targetRank: def.targetRank,
       targetLabel: def.targetLabel,
@@ -31249,7 +31264,9 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
     if (chosenLower) {
       chosenLower.isPlayer = true;
       chosenLower.division = startDiv;
-      chosenLower.funds = validClub.initialFunds;
+      chosenLower.funds = (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.applyFundsMultiplier === 'function')
+        ? AppMonetization.applyFundsMultiplier(validClub.initialFunds)
+        : validClub.initialFunds;
       chosenLower.supporters = validClub.supporters;
       chosenLower.targetRank = validClub.targetRank;
       chosenLower.targetLabel = validClub.targetLabel;
@@ -33806,6 +33823,23 @@ function initGame() {
       const recordsOverlay = document.getElementById('records-modal-overlay');
       const settingsOverlay = document.getElementById('settings-modal-overlay');
       const saveSlotsOverlay = document.getElementById('save-slots-modal');
+      const playerEditorOverlayTop = document.getElementById('player-editor-modal');
+      const shopOverlayTop = document.getElementById('monetization-shop-modal');
+      const clubIdentityOverlayTop = document.getElementById('club-identity-modal');
+      if (playerEditorOverlayTop && !playerEditorOverlayTop.classList.contains('hidden')) {
+        if (typeof closePlayerEditorModal === 'function') closePlayerEditorModal();
+        return;
+      }
+      if (shopOverlayTop && !shopOverlayTop.classList.contains('hidden')) {
+        if (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.closeShopModal === 'function') {
+          AppMonetization.closeShopModal();
+        }
+        return;
+      }
+      if (clubIdentityOverlayTop && !clubIdentityOverlayTop.classList.contains('hidden')) {
+        if (typeof closeClubIdentityModal === 'function') closeClubIdentityModal();
+        return;
+      }
       const commercialOverlay = document.getElementById('commercial-setup-modal');
       const lineupPropOverlay = document.getElementById('gm-lineup-proposal-modal');
       const gmJobOverlay = document.getElementById('gm-job-offer-modal');
@@ -38725,11 +38759,11 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
       const rerollCountMap = gameState.sponsorRerollCountBySlot || {};
       const slotRerollUsed = Number(rerollCountMap[st.activeSlot] || 0) >= 1;
       const rerollLabel = (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.getRewardActionLabel === 'function')
-        ? AppMonetization.getRewardActionLabel('候補リロール')
-        : '広告で候補リロール';
+        ? AppMonetization.getRewardActionLabel('候補を入れ替える')
+        : '広告で候補を入れ替える';
       const rerollBarHtml = slotRerollUsed
-        ? `<div class="sponsor-reroll-bar"><span class="text-muted mono" style="font-size:11px;">この枠のリロールは使用済み</span></div>`
-        : `<div class="sponsor-reroll-bar"><span class="text-muted" style="font-size:11px;">別のスポンサー候補を探す</span><button type="button" class="btn btn-secondary btn-sm mono reward-inline-btn" id="btn-reward-sponsor-reroll">${rerollLabel}</button></div>`;
+        ? `<div class="sponsor-reroll-bar"><span class="text-muted mono" style="font-size:11px;">この枠の候補は入れ替え済み</span></div>`
+        : `<div class="sponsor-reroll-bar"><span class="text-muted" style="font-size:11px;">候補一覧</span><button type="button" class="btn btn-secondary btn-sm mono reward-inline-btn" id="btn-reward-sponsor-reroll">${rerollLabel}</button></div>`;
       bodyEl.innerHTML = `${payoutSummaryHtml}<div class="sponsor-slot-tabs">${tabsHtml}</div>${rerollBarHtml}<div class="sponsor-modal-list-scroll">${listHtml}</div>`;
     }
 
@@ -44635,7 +44669,7 @@ function renderGmLineupProposalPreview(refreshInOptions = false) {
   renderGmProposalHeaderAndManager(club);
 
   const used = Number((gameState && gameState.gmLineupProposalMatchCount) || 0);
-  const rem = Math.max(0, 2 - used);
+  const rem = Math.max(0, getGmProposalMaxCount() - used);
 
   const outP = (club.players || []).find(p => p && p.id === outSel.value);
   const slotPos = outP ? (outP.assignedPos || outP.pos) : 'CM';
@@ -58161,6 +58195,8 @@ const MOBILE_BOTTOM_SHEET_MODAL_IDS = new Set([
   'bulk-renewal-modal',
   'season-summary-hub-modal',
   'gm-job-market-modal',
+  'monetization-shop-modal',
+  'player-editor-modal',
 ]);
 
 function isMobileBottomSheetOverlayActive(overlay) {
@@ -58197,7 +58233,7 @@ function resetBottomSheetScrollPositions(overlay) {
   if (!overlay) return;
   overlay.scrollTop = 0;
   overlay.querySelectorAll(
-    '.modal-body, .info-popup-body, .profile-modal-body, .manager-modal-body, .coach-modal-body, .negotiation-modal-body, .squad-num-modal-body, .single-squad-num-body, .sponsor-modal-body, .commercial-modal-body, .club-identity-modal-body'
+    '.modal-body, .info-popup-body, .profile-modal-body, .manager-modal-body, .coach-modal-body, .negotiation-modal-body, .squad-num-modal-body, .single-squad-num-body, .sponsor-modal-body, .commercial-modal-body, .club-identity-modal-body, .shop-modal-body, .player-editor-body, .save-slots-body'
   ).forEach((el) => {
     if (el) el.scrollTop = 0;
   });
@@ -59695,6 +59731,10 @@ function bindClubIdentityModalEvents() {
     if (e.target.closest('#btn-confirm-club-identity')) {
       applyPlayerClubIdentity(club, _clubIdentityDraft.emblem, _clubIdentityDraft.kit, { clubName: _clubIdentityDraft.clubName });
       closeClubIdentityModal();
+      const clubDetailModalEl = document.getElementById('club-detail-modal');
+      if (clubDetailModalEl && !clubDetailModalEl.classList.contains('hidden') && _activeClubDetailContext && typeof openClubDetailModal === 'function') {
+        openClubDetailModal(club.id, _activeClubDetailTab || 'lineup');
+      }
       if (typeof showToast === 'function') {
         showToast(`${_clubIdentityDraft.clubName || club.name} の設定を保存しました`, 'success');
       }
@@ -63381,7 +63421,6 @@ function openPlayerEditorModal(playerId) {
       <div class="modal-card player-editor-modal-card">
         <div class="info-popup-header">
           <div class="info-popup-title-wrap">
-            <span class="info-popup-tag mono">OWNERS EDIT</span>
             <h2 class="info-popup-title" id="player-editor-title">選手の名前・顔編集</h2>
           </div>
           <button type="button" class="btn-modal-close mono" id="btn-close-player-editor" aria-label="閉じる">✕</button>
@@ -63495,6 +63534,7 @@ function openPlayerEditorModal(playerId) {
     if (cleanName) target.name = cleanName;
     if (cleanFull) target.fullName = cleanFull;
     target.avatarData = Object.assign({}, draft.avatarData);
+    if (typeof clearAvatarCache === 'function') clearAvatarCache();
     closePlayerEditorModal();
     if (typeof renderAll === 'function') renderAll();
     if (typeof openPlayerProfileModal === 'function' && gameState.profileModalPlayerId === target.id) {

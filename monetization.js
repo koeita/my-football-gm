@@ -339,8 +339,16 @@
     }
   }
 
+  function applyFundsMultiplier(baseFunds) {
+    const base = Number(baseFunds) || 0;
+    if (!hasOwnersPack()) return base;
+    const fMult = Number(state.customRules.fundsMult || 1.0);
+    if (!Number.isFinite(fMult) || fMult === 1.0) return base;
+    return Math.max(0, Math.round(base * fMult));
+  }
+
   function getRewardActionLabel(baseLabel = '実行') {
-    return hasRemoveAds() ? `${baseLabel}（即適用）` : `広告を見て${baseLabel}`;
+    return hasRemoveAds() ? String(baseLabel) : `広告で${baseLabel}`;
   }
 
   async function claimRewardedBenefit(benefitKey, onReward) {
@@ -415,7 +423,6 @@
       <div class="modal-card shop-modal-card">
         <div class="info-popup-header">
           <div class="info-popup-title-wrap">
-            <span class="info-popup-tag mono">STORE</span>
             <h2 class="info-popup-title" id="shop-modal-title">ストア・拡張パック</h2>
           </div>
           <button type="button" class="btn-modal-close mono" id="btn-close-shop-modal" aria-label="閉じる">✕</button>
@@ -441,16 +448,94 @@
     return modal;
   }
 
+  function buildOwnersRulesRowsHtml(prefix, ownsOwners) {
+    const rules = getCustomRules();
+    const dis = ownsOwners ? '' : 'disabled';
+    return `
+        <div class="settings-row">
+          <div class="settings-label-col"><span class="settings-label">解任なし（オーナー保護）</span></div>
+          <div class="settings-control-col">
+            <label class="settings-toggle-label settings-switch-label mono">
+              <input type="checkbox" id="${prefix}-no-sacking" class="settings-switch-input" ${rules.noSacking ? 'checked' : ''} ${dis}>
+              <span class="settings-switch-text">${rules.noSacking ? 'ON' : 'OFF'}</span>
+              <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
+            </label>
+          </div>
+        </div>
+        <div class="settings-row">
+          <div class="settings-label-col">
+            <span class="settings-label">資金倍率</span>
+            <span class="text-muted" style="font-size:10.5px;">新規開始・翌シーズン開幕時に適用</span>
+          </div>
+          <div class="settings-control-col">
+            <select id="${prefix}-funds" class="role-select mono" ${dis}>
+              <option value="0.7" ${rules.fundsMult === 0.7 ? 'selected' : ''}>0.7x（厳格）</option>
+              <option value="1" ${rules.fundsMult === 1.0 ? 'selected' : ''}>1.0x（標準）</option>
+              <option value="1.5" ${rules.fundsMult === 1.5 ? 'selected' : ''}>1.5x（潤沢）</option>
+              <option value="2.5" ${rules.fundsMult === 2.5 ? 'selected' : ''}>2.5x（富豪）</option>
+            </select>
+          </div>
+        </div>
+        <div class="settings-row">
+          <div class="settings-label-col"><span class="settings-label">理事会評価の寛容度</span></div>
+          <div class="settings-control-col">
+            <select id="${prefix}-board" class="role-select mono" ${dis}>
+              <option value="0.8" ${rules.boardTolerance === 0.8 ? 'selected' : ''}>厳格</option>
+              <option value="1" ${rules.boardTolerance === 1.0 ? 'selected' : ''}>標準</option>
+              <option value="1.5" ${rules.boardTolerance === 1.5 ? 'selected' : ''}>寛容</option>
+              <option value="2" ${rules.boardTolerance === 2.0 ? 'selected' : ''}>超寛容</option>
+            </select>
+          </div>
+        </div>
+        <div class="settings-row">
+          <div class="settings-label-col"><span class="settings-label">怪我発生頻度</span></div>
+          <div class="settings-control-col">
+            <select id="${prefix}-injury" class="role-select mono" ${dis}>
+              <option value="0" ${rules.injuryRateMult === 0 ? 'selected' : ''}>なし</option>
+              <option value="0.5" ${rules.injuryRateMult === 0.5 ? 'selected' : ''}>少なめ (0.5x)</option>
+              <option value="1" ${rules.injuryRateMult === 1.0 ? 'selected' : ''}>標準 (1.0x)</option>
+              <option value="1.5" ${rules.injuryRateMult === 1.5 ? 'selected' : ''}>リアル (1.5x)</option>
+            </select>
+          </div>
+        </div>
+    `;
+  }
+
+  function bindOwnersRulesControls(container, prefix, onAfterChange) {
+    if (!container) return;
+    const syncDependents = () => {
+      if (typeof root.renderIntroClubDetail === 'function') {
+        const intro = document.getElementById('intro-modal-overlay');
+        if (intro && !intro.classList.contains('hidden')) root.renderIntroClubDetail();
+      }
+      if (typeof onAfterChange === 'function') onAfterChange();
+    };
+    const noSack = container.querySelector(`#${prefix}-no-sacking`);
+    if (noSack) {
+      noSack.addEventListener('change', () => {
+        setCustomRules({ noSacking: Boolean(noSack.checked) });
+        const txt = noSack.parentElement && noSack.parentElement.querySelector('.settings-switch-text');
+        if (txt) txt.textContent = noSack.checked ? 'ON' : 'OFF';
+        syncDependents();
+      });
+    }
+    const fSel = container.querySelector(`#${prefix}-funds`);
+    if (fSel) fSel.addEventListener('change', () => { setCustomRules({ fundsMult: Number(fSel.value) }); syncDependents(); });
+    const bSel = container.querySelector(`#${prefix}-board`);
+    if (bSel) bSel.addEventListener('change', () => { setCustomRules({ boardTolerance: Number(bSel.value) }); syncDependents(); });
+    const iSel = container.querySelector(`#${prefix}-injury`);
+    if (iSel) iSel.addEventListener('change', () => { setCustomRules({ injuryRateMult: Number(iSel.value) }); syncDependents(); });
+  }
+
   function renderShopModal() {
     const bodyEl = document.getElementById('shop-modal-body');
     if (!bodyEl) return;
     const ownsRemove = hasRemoveAds();
     const ownsOwners = hasOwnersPack();
-    const rules = getCustomRules();
     const liveMode = isLivePurchasesAvailable();
 
     bodyEl.innerHTML = `
-      ${liveMode ? '' : '<div class="shop-dev-note mono">開発プレビュー：テスト用モック購入が動作します</div>'}
+      ${liveMode ? '' : '<div class="shop-dev-note mono">開発プレビュー：テスト用購入が動作します</div>'}
       <div class="commercial-flat-list">
         <div class="shop-product-row">
           <div class="shop-product-info">
@@ -459,8 +544,8 @@
               ${ownsRemove ? '<span class="shop-owned-inline accent-green">有効中</span>' : '<span class="shop-price-inline mono">¥480〜</span>'}
             </div>
             <div class="shop-product-perks">
-              <span>全画面広告を完全非表示</span>
-              <span>リワード特典を視聴なしで即適用</span>
+              <span>全画面広告を非表示</span>
+              <span>リワード特典を広告視聴なしで利用</span>
             </div>
           </div>
           <div class="shop-product-action">
@@ -494,49 +579,7 @@
           <span>オーナーズ設定</span>
           ${ownsOwners ? '<span class="accent-green mono">解放済</span>' : '<span class="text-muted mono">拡張パック専用</span>'}
         </div>
-        <div class="settings-row">
-          <div class="settings-label-col"><span class="settings-label">解任なし（オーナー保護）</span></div>
-          <div class="settings-control-col">
-            <label class="settings-toggle-label settings-switch-label mono">
-              <input type="checkbox" id="owners-rule-no-sacking" class="settings-switch-input" ${rules.noSacking ? 'checked' : ''} ${ownsOwners ? '' : 'disabled'}>
-              <span class="settings-switch-text">${rules.noSacking ? 'ON' : 'OFF'}</span>
-              <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
-            </label>
-          </div>
-        </div>
-        <div class="settings-row">
-          <div class="settings-label-col"><span class="settings-label">新シーズン資金倍率</span></div>
-          <div class="settings-control-col">
-            <select id="owners-rule-funds" class="role-select mono" ${ownsOwners ? '' : 'disabled'}>
-              <option value="0.7" ${rules.fundsMult === 0.7 ? 'selected' : ''}>0.7x（厳格）</option>
-              <option value="1" ${rules.fundsMult === 1.0 ? 'selected' : ''}>1.0x（標準）</option>
-              <option value="1.5" ${rules.fundsMult === 1.5 ? 'selected' : ''}>1.5x（潤沢）</option>
-              <option value="2.5" ${rules.fundsMult === 2.5 ? 'selected' : ''}>2.5x（富豪）</option>
-            </select>
-          </div>
-        </div>
-        <div class="settings-row">
-          <div class="settings-label-col"><span class="settings-label">理事会評価の寛容度</span></div>
-          <div class="settings-control-col">
-            <select id="owners-rule-board" class="role-select mono" ${ownsOwners ? '' : 'disabled'}>
-              <option value="0.8" ${rules.boardTolerance === 0.8 ? 'selected' : ''}>厳格</option>
-              <option value="1" ${rules.boardTolerance === 1.0 ? 'selected' : ''}>標準</option>
-              <option value="1.5" ${rules.boardTolerance === 1.5 ? 'selected' : ''}>寛容</option>
-              <option value="2" ${rules.boardTolerance === 2.0 ? 'selected' : ''}>超寛容</option>
-            </select>
-          </div>
-        </div>
-        <div class="settings-row">
-          <div class="settings-label-col"><span class="settings-label">怪我発生頻度</span></div>
-          <div class="settings-control-col">
-            <select id="owners-rule-injury" class="role-select mono" ${ownsOwners ? '' : 'disabled'}>
-              <option value="0" ${rules.injuryRateMult === 0 ? 'selected' : ''}>なし</option>
-              <option value="0.5" ${rules.injuryRateMult === 0.5 ? 'selected' : ''}>少なめ (0.5x)</option>
-              <option value="1" ${rules.injuryRateMult === 1.0 ? 'selected' : ''}>標準 (1.0x)</option>
-              <option value="1.5" ${rules.injuryRateMult === 1.5 ? 'selected' : ''}>リアル (1.5x)</option>
-            </select>
-          </div>
-        </div>
+        ${buildOwnersRulesRowsHtml('owners-rule', ownsOwners)}
       </div>
     `;
 
@@ -546,19 +589,9 @@
       });
     });
 
-    const noSack = bodyEl.querySelector('#owners-rule-no-sacking');
-    if (noSack) {
-      noSack.addEventListener('change', () => {
-        setCustomRules({ noSacking: Boolean(noSack.checked) });
-        renderShopModal();
-      });
-    }
-    const fSel = bodyEl.querySelector('#owners-rule-funds');
-    if (fSel) fSel.addEventListener('change', () => setCustomRules({ fundsMult: Number(fSel.value) }));
-    const bSel = bodyEl.querySelector('#owners-rule-board');
-    if (bSel) bSel.addEventListener('change', () => setCustomRules({ boardTolerance: Number(bSel.value) }));
-    const iSel = bodyEl.querySelector('#owners-rule-injury');
-    if (iSel) iSel.addEventListener('change', () => setCustomRules({ injuryRateMult: Number(iSel.value) }));
+    bindOwnersRulesControls(bodyEl, 'owners-rule', () => {
+      renderSettingsMonetizationSection();
+    });
   }
 
   function openShopModal() {
@@ -577,16 +610,37 @@
 
   function renderSettingsMonetizationSection() {
     const statusEl = document.getElementById('settings-monetization-status');
-    if (!statusEl) return;
-    if (hasOwnersPack()) {
-      statusEl.textContent = 'オーナーズ拡張パック有効';
-      statusEl.className = 'mono accent-green';
-    } else if (hasRemoveAds()) {
-      statusEl.textContent = '広告削除パック有効';
-      statusEl.className = 'mono accent-green';
-    } else {
-      statusEl.textContent = '無料プラン（広告あり）';
-      statusEl.className = 'mono text-muted';
+    const ownsOwners = hasOwnersPack();
+    if (statusEl) {
+      if (ownsOwners) {
+        statusEl.textContent = 'オーナーズ拡張パック有効';
+        statusEl.className = 'mono accent-green';
+      } else if (hasRemoveAds()) {
+        statusEl.textContent = '広告削除パック有効';
+        statusEl.className = 'mono accent-green';
+      } else {
+        statusEl.textContent = '無料プラン（広告あり）';
+        statusEl.className = 'mono text-muted';
+      }
+    }
+    const rulesWrap = document.getElementById('settings-owners-rules-container');
+    if (rulesWrap) {
+      if (ownsOwners) {
+        rulesWrap.classList.remove('hidden');
+        rulesWrap.innerHTML = `
+          <div class="settings-subsection-head">
+            <span>オーナーズ設定</span>
+          </div>
+          ${buildOwnersRulesRowsHtml('settings-owners-rule', true)}
+        `;
+        bindOwnersRulesControls(rulesWrap, 'settings-owners-rule', () => {
+          const shopModal = document.getElementById('monetization-shop-modal');
+          if (shopModal && !shopModal.classList.contains('hidden')) renderShopModal();
+        });
+      } else {
+        rulesWrap.classList.add('hidden');
+        rulesWrap.innerHTML = '';
+      }
     }
   }
 
@@ -607,6 +661,7 @@
     getMaxSaveSlots,
     getCustomRules,
     setCustomRules,
+    applyFundsMultiplier,
     purchase,
     restorePurchases,
     showInterstitialIfEligible,

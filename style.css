@@ -37384,7 +37384,9 @@ body::-webkit-scrollbar,
   #bulk-renewal-modal.modal-overlay,
   #season-summary-hub-modal.modal-overlay,
   #gm-job-market-modal.modal-overlay,
-  #board-crisis-modal.modal-overlay {
+  #board-crisis-modal.modal-overlay,
+  #monetization-shop-modal.modal-overlay,
+  #player-editor-modal.modal-overlay {
     align-items: flex-end !important;
     justify-content: center !important;
     padding: max(var(--safe-top), 44px) 0 0 0 !important;
@@ -37421,7 +37423,9 @@ body::-webkit-scrollbar,
   #bulk-renewal-modal .modal-card,
   #season-summary-hub-modal .modal-card,
   #gm-job-market-modal .modal-card,
-  #board-crisis-modal .modal-card {
+  #board-crisis-modal .modal-card,
+  #monetization-shop-modal .modal-card,
+  #player-editor-modal .modal-card {
     width: 100% !important;
     max-width: 100% !important;
     margin: 0 !important;
@@ -37499,6 +37503,8 @@ body::-webkit-scrollbar,
   #sponsor-selection-modal .sponsor-slot-tabs,
   #commercial-setup-modal .info-popup-header,
   #commercial-setup-modal .commercial-subnav,
+  #monetization-shop-modal .info-popup-header,
+  #player-editor-modal .info-popup-header,
   #club-identity-modal .info-popup-header,
   #club-identity-modal .club-identity-subnav,
   #club-identity-modal .club-identity-hero-wrap,
@@ -37531,6 +37537,9 @@ body::-webkit-scrollbar,
   #commercial-setup-modal .commercial-modal-body,
   #club-identity-modal .club-identity-modal-body,
   #save-slots-modal .modal-body,
+  #save-slots-modal .save-slots-body,
+  #monetization-shop-modal .shop-modal-body,
+  #player-editor-modal .player-editor-body,
   #squad-number-modal-overlay .squad-num-modal-body,
   #single-squad-num-modal-overlay .single-squad-num-body,
   #trophy-room-modal .modal-body,
@@ -37556,7 +37565,9 @@ body::-webkit-scrollbar,
   #squad-number-modal-overlay .modal-card::before,
   #single-squad-num-modal-overlay .modal-card::before,
   #trophy-room-modal .modal-card::before,
-  #trophy-detail-modal .modal-card::before {
+  #trophy-detail-modal .modal-card::before,
+  #monetization-shop-modal .modal-card::before,
+  #player-editor-modal .modal-card::before {
     content: "";
     display: block;
     width: 36px;
@@ -37620,7 +37631,9 @@ body::-webkit-scrollbar,
   #bulk-renewal-modal .modal-card,
   #season-summary-hub-modal .modal-card,
   #gm-job-market-modal .modal-card,
-  #board-crisis-modal .modal-card {
+  #board-crisis-modal .modal-card,
+  #monetization-shop-modal .modal-card,
+  #player-editor-modal .modal-card {
     animation: none !important;
   }
   .is-subtab-enter-next,
@@ -44273,33 +44286,43 @@ body:not(.main-menu-active) .tab-view {
   border-bottom: none !important;
 }
 
-/* セーブスロットシート（タイトル画面統一・すりガラス＆フラットリスト） */
+/* セーブスロットシート（タイトル画面統一・10枠スクロールでも背景が途切れない構成） */
 #save-slots-modal .save-slots-modal-card {
-  background: rgba(18, 22, 28, 0.88) !important;
-  backdrop-filter: blur(22px) saturate(135%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(135%) !important;
+  background: rgba(18, 22, 28, 0.96) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border: 1px solid rgba(255, 255, 255, 0.10) !important;
   border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
   border-radius: 14px !important;
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55) !important;
   max-width: 440px;
-  overflow: hidden;
+  max-height: min(82dvh, 660px);
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
 }
 #save-slots-modal .save-slots-modal-card::before {
   display: none !important;
   content: none !important;
 }
 #save-slots-modal .profile-top-club-bar {
-  background: transparent !important;
+  background: rgba(18, 22, 28, 0.98) !important;
   border-top: none !important;
-  border-bottom: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
   padding: 14px 12px 10px 18px !important;
   min-height: 0 !important;
   align-items: center !important;
+  flex-shrink: 0 !important;
 }
 #save-slots-modal .save-slots-body {
-  padding: 0 18px 18px 18px !important;
-  background: transparent !important;
+  padding: 0 18px calc(18px + var(--safe-bottom, 0px)) 18px !important;
+  background: rgba(18, 22, 28, 0.96) !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior: contain !important;
+  touch-action: pan-y !important;
 }
 #save-slots-modal .save-slots-title {
   margin: 0 !important;
@@ -46957,7 +46980,9 @@ body:not(.main-menu-active) .tab-view {
   #bulk-renewal-modal.modal-overlay,
   #season-summary-hub-modal.modal-overlay,
   #gm-job-market-modal.modal-overlay,
-  #board-crisis-modal.modal-overlay {
+  #board-crisis-modal.modal-overlay,
+  #monetization-shop-modal.modal-overlay,
+  #player-editor-modal.modal-overlay {
     align-items: flex-end !important;
     justify-content: center !important;
     padding: max(var(--safe-top, 0px), 44px) 0 0 0 !important;
@@ -50807,13 +50832,59 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
 
-.profile-edit-player-btn,
-.cd-edit-club-btn {
-  margin-left: auto;
-  padding: 2px 8px;
-  font-size: 10.5px;
+/* 旧プロフ/クラブ詳細内インライン編集ボタンの互換（最上部バー .btn-modal-top-action へ移行済み） */
+
+.btn-modal-top-action {
+  background: transparent;
+  border: none;
+  color: var(--accent-green);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 8px;
+  margin-right: 2px;
+  cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn-modal-top-action::after {
+  content: "";
+  position: absolute;
+  inset: -6px -4px;
+}
+.btn-modal-top-action:hover,
+.btn-modal-top-action:active {
+  background: rgba(46, 204, 113, 0.12);
+}
+
+.settings-owners-rules-container {
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.settings-owners-rules-container .role-select,
+#monetization-shop-modal .role-select {
+  min-width: 132px;
+}
+.settings-subsection-head {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-green);
+  padding: 4px 0 4px;
+  letter-spacing: 0.03em;
+}
+
+/* モバイルのボトムシート規定は共通セクション（37370付近）へ統合済み */
+#club-identity-modal.modal-overlay {
+  z-index: 34200 !important;
+}
+#monetization-shop-modal.modal-overlay {
+  z-index: 35000 !important;
+}
+#player-editor-modal.modal-overlay {
+  z-index: 35500 !important;
 }
 
 .player-editor-preview {
@@ -50849,23 +50920,6 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-}
-
-@media (max-width: 768px) {
-  #monetization-shop-modal .shop-modal-card,
-  #player-editor-modal .player-editor-modal-card {
-    border-radius: 20px 20px 0 0;
-    margin-top: auto;
-    max-width: 100%;
-  }
-}
-
-/* 選手プロフィール（z-index: 33200）より確実に前面へ表示 */
-#monetization-shop-modal.modal-overlay {
-  z-index: 35000 !important;
-}
-#player-editor-modal.modal-overlay {
-  z-index: 35500 !important;
 }
 
 .club-identity-name-input {
