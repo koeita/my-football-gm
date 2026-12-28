@@ -50683,3 +50683,219 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   flex-shrink: 0;
   margin-left: 2px;
 }
+
+/* ==========================================
+   ストア・拡張パック・リワード導線・選手編集UI（DESIGN.md 準拠）
+   ========================================== */
+.shop-modal-card,
+.player-editor-modal-card {
+  max-width: 460px;
+  width: 100%;
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.shop-modal-body,
+.player-editor-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 16px 16px;
+}
+
+.shop-modal-footer,
+.player-editor-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 16px calc(10px + var(--safe-bottom, 0px));
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.shop-dev-note {
+  font-size: 10.5px;
+  color: var(--warn-yellow);
+  padding: 0 0 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  margin-bottom: 6px;
+}
+
+.shop-product-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.shop-product-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.shop-product-title-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.shop-product-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.shop-price-inline,
+.shop-owned-inline {
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.shop-product-perks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.shop-product-action {
+  flex-shrink: 0;
+}
+
+.shop-custom-section {
+  margin-top: 14px;
+}
+
+.shop-custom-section.is-locked {
+  opacity: 0.45;
+}
+
+.shop-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.reward-inline-btn {
+  color: var(--accent-gold) !important;
+  border-color: rgba(245, 158, 11, 0.45) !important;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.sponsor-reroll-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.profile-edit-player-btn,
+.cd-edit-club-btn {
+  margin-left: auto;
+  padding: 2px 8px;
+  font-size: 10.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.player-editor-preview {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 0 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 12px;
+}
+
+.player-editor-preview canvas {
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.player-editor-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.player-editor-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.player-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 768px) {
+  #monetization-shop-modal .shop-modal-card,
+  #player-editor-modal .player-editor-modal-card {
+    border-radius: 20px 20px 0 0;
+    margin-top: auto;
+    max-width: 100%;
+  }
+}
+
+/* 選手プロフィール（z-index: 33200）より確実に前面へ表示 */
+#monetization-shop-modal.modal-overlay {
+  z-index: 35000 !important;
+}
+#player-editor-modal.modal-overlay {
+  z-index: 35500 !important;
+}
+
+.club-identity-name-input {
+  width: 100%;
+  max-width: 220px;
+  height: 32px;
+  padding: 0 10px;
+  background: #161a1e;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius-control);
+  color: var(--text-main);
+  font-size: 13px;
+  font-weight: 700;
+}
+.club-identity-name-input:focus {
+  border-color: var(--accent-green);
+  outline: none;
+}
+.club-identity-name-input:disabled {
+  opacity: 0.5;
+}
+
+.club-identity-part-btn.is-owners-locked {
+  opacity: 0.58;
+  position: relative;
+}
+.ci-owners-lock {
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--accent-gold);
+  margin-left: 2px;
+  white-space: nowrap;
+}

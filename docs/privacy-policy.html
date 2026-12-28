@@ -31,11 +31,7 @@
       border-radius: 14px;
       padding: 28px 24px;
     }
-    h1 {
-      margin: 0 0 6px;
-      font-size: 22px;
-      font-weight: 800;
-    }
+    h1 { margin: 0 0 6px; font-size: 22px; font-weight: 800; }
     .sub {
       color: var(--muted);
       font-size: 13px;
@@ -62,18 +58,24 @@
 <body>
   <main>
     <h1>プライバシーポリシー</h1>
-    <p class="sub">対象アプリ：サッカークラブ経営日誌（iOS） ／ 最終更新日：2026年12月25日</p>
+    <p class="sub">対象アプリ：サッカークラブ経営日誌（iOS） ／ 最終更新日：2026年12月28日</p>
 
-    <h2>1. 個人情報の収集について</h2>
-    <p>「サッカークラブ経営日誌」（以下「本アプリ」）は、完全オフラインで動作するシングルプレイ用ゲームアプリです。開発者は、本アプリを通じて氏名・メールアドレス・位置情報・広告識別子・利用履歴などの個人情報を一切収集、保存、送信しません。</p>
+    <h2>1. セーブデータと個人情報の取り扱い</h2>
+    <p>「サッカークラブ経営日誌」（以下「本アプリ」）は、ゲーム進行データ・殿堂記録・環境設定をすべてユーザーの端末内（IndexedDB およびアプリ専用ストレージ領域）のみに保存します。開発者が氏名・メールアドレス・位置情報などの個人情報を独自サーバーへ送信・保存することはありません。</p>
+    <p>設定画面の「データ書き出し」機能を使用した場合に限り、ユーザー自身の操作によりバックアップ用 JSON ファイルが保存または共有されます。</p>
 
-    <h2>2. セーブデータの保存場所</h2>
-    <p>ゲームの進行データ、殿堂記録、環境設定はすべてユーザーの端末内（IndexedDB およびアプリ専用ストレージ領域）のみに保存されます。外部サーバーへの自動送信は行いません。設定画面の「データ書き出し」機能を使用した場合に限り、ユーザー自身の操作によりバックアップ用 JSON ファイルが保存または共有されます。</p>
-
-    <h2>3. 第三者提供・解析・広告</h2>
+    <h2>2. 広告配信について</h2>
+    <p>本アプリは無料版の運営のため、Google LLC が提供する広告配信サービス（Google AdMob）を利用します。広告配信の最適化・不正防止・効果測定の目的で、広告識別子（IDFA：App Tracking Transparency で許可された場合のみ）、端末情報、広告表示履歴などが Google LLC により処理される場合があります。</p>
     <ul>
-      <li>本アプリは第三者のアクセス解析 SDK、クラッシュ収集 SDK、広告 SDK、トラッキング機能を一切組み込んでいません。</li>
-      <li>App Tracking Transparency（ATT）による追跡は行いません。</li>
+      <li><a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google プライバシーポリシー</a></li>
+      <li>広告のトラッキング許可は iOS の「設定 &gt; プライバシーとセキュリティ &gt; トラッキング」からいつでも変更できます。</li>
+      <li>「広告削除パック」または「オーナーズ拡張パック」を購入すると、広告配信は停止されます。</li>
+    </ul>
+
+    <h2>3. アプリ内課金（買い切り）について</h2>
+    <p>本アプリのアプリ内課金（広告削除パック・オーナーズ拡張パック）は、Apple の App Store 決済基盤および購入管理サービス（RevenueCat）を通じて処理されます。クレジットカード情報などの決済情報を開発者が取得することはありません。機種変更時は設定画面の「購入を復元」から権利を復元できます。</p>
+    <ul>
+      <li><a href="https://www.revenuecat.com/privacy/" target="_blank" rel="noopener">RevenueCat プライバシーポリシー</a></li>
     </ul>
 
     <h2>4. お問い合わせ</h2>
@@ -81,9 +83,10 @@
 
     <section class="en" lang="en">
       <h1>Privacy Policy (English)</h1>
-      <p class="sub">App: Football Club Management Diary (iOS) / Last Updated: December 25, 2026</p>
-      <p>This app is a completely offline single-player simulation game. The developer does not collect, store, track, or transmit any personal data, analytics, advertising identifiers, or usage telemetry.</p>
-      <p>All game save data and settings remain strictly on your device. Backup files are exported only when explicitly initiated by the user.</p>
+      <p class="sub">App: Football Club Management Diary (iOS) / Last Updated: December 28, 2026</p>
+      <p>Game save data and settings are stored strictly on your device. The developer does not collect or store personal information such as your name or email address on any external server.</p>
+      <p>The free version displays ads via Google AdMob, which may process advertising identifiers (only when authorized via App Tracking Transparency), device info, and ad interaction data in accordance with Google's privacy policy.</p>
+      <p>Optional one-time in-app purchases are processed securely through Apple's App Store and RevenueCat. No payment card information is ever accessed by the developer.</p>
     </section>
   </main>
 </body>

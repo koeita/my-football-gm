@@ -1,0 +1,610 @@
+'use strict';
+
+/**
+ * monetization.js
+ * 広告（@capacitor-community/admob）および買い切り課金（@revenuecat/purchases-capacitor）の統合ブリッジ。
+ * - ブラウザ／開発環境／APIキー未設定時は安全なモックモードで動作し、本番ID・キー差し替えだけでそのまま稼働する。
+ * - 購入権利（entitlement）はセーブデータと独立した localStorage に永続化し、全セーブスロット共通で有効。
+ */
+(function (root) {
+  const STORAGE_KEY = 'footballgm_monetization_v1';
+
+  // ===== 本番リリース時にここを差し替える =====
+  const REVENUECAT_IOS_API_KEY = ''; // 例: 'appl_xxxxxxxxxxxxxxxxxxxx'（空の間はモックモード）
+  const ADMOB_CONFIG = {
+    isTesting: true, // 本番配信時は false
+    iosAppId: 'ca-app-pub-3940256099942544~1458002511', // Google公式テストApp ID
+    iosInterstitialId: 'ca-app-pub-3940256099942544/4411468910', // Google公式テストID
+    iosRewardedId: 'ca-app-pub-3940256099942544/1712485313' // Google公式テストID
+  };
+  const PRODUCT_IDS = {
+    removeAds: 'com.koeita.footballgm.remove_ads',
+    ownersPack: 'com.koeita.footballgm.owners_pack'
+  };
+  const ENTITLEMENTS = {
+    removeAds: 'remove_ads',
+    ownersPack: 'owners_pack'
+  };
+  const INTERSTITIAL_COOLDOWN_MS = 5 * 60 * 1000; // 5分クールダウン
+
+  const DEFAULT_CUSTOM_RULES = {
+    noSacking: false,
+    fundsMult: 1.0,
+    boardTolerance: 1.0,
+    injuryRateMult: 1.0
+  };
+
+  let state = {
+    removeAds: false,
+    ownersPack: false,
+    customRules: { ...DEFAULT_CUSTOM_RULES },
+    lastInterstitialAt: 0
+  };
+
+  let adMobInitialized = false;
+  let revenueCatInitialized = false;
+  let isBusy = false;
+
+  function loadState() {
+    try {
+      const raw = root.localStorage ? root.localStorage.getItem(STORAGE_KEY) : null;
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        state.removeAds = Boolean(parsed.removeAds);
+        state.ownersPack = Boolean(parsed.ownersPack);
+        state.lastInterstitialAt = Number(parsed.lastInterstitialAt) || 0;
+        if (parsed.customRules && typeof parsed.customRules === 'object') {
+          state.customRules = {
+            noSacking: Boolean(parsed.customRules.noSacking),
+            fundsMult: [0.7, 1.0, 1.5, 2.5].includes(Number(parsed.customRules.fundsMult)) ? Number(parsed.customRules.fundsMult) : 1.0,
+            boardTolerance: [0.8, 1.0, 1.5, 2.0].includes(Number(parsed.customRules.boardTolerance)) ? Number(parsed.customRules.boardTolerance) : 1.0,
+            injuryRateMult: [0.0, 0.5, 1.0, 1.5].includes(Number(parsed.customRules.injuryRateMult)) ? Number(parsed.customRules.injuryRateMult) : 1.0
+          };
+        }
+      }
+    } catch (_) {}
+  }
+
+  function saveState() {
+    try {
+      if (root.localStorage) {
+        root.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+    } catch (_) {}
+  }
+
+  function getCapacitor() {
+    return (typeof root !== 'undefined' && root.Capacitor) ? root.Capacitor : null;
+  }
+
+  function getPlugin(name) {
+    const cap = getCapacitor();
+    if (!cap || !cap.Plugins) return null;
+    return cap.Plugins[name] || null;
+  }
+
+  function isNativeIos() {
+    const cap = getCapacitor();
+    if (!cap) return false;
+    try {
+      return typeof cap.getPlatform === 'function' && cap.getPlatform() === 'ios';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function hasOwnersPack() {
+    return Boolean(state.ownersPack);
+  }
+
+  function hasRemoveAds() {
+    return Boolean(state.removeAds || state.ownersPack);
+  }
+
+  function getMaxSaveSlots() {
+    return hasOwnersPack() ? 10 : 3;
+  }
+
+  function getCustomRules() {
+    if (!hasOwnersPack()) return { ...DEFAULT_CUSTOM_RULES };
+    return { ...DEFAULT_CUSTOM_RULES, ...state.customRules };
+  }
+
+  function setCustomRules(partial) {
+    if (!hasOwnersPack() || !partial || typeof partial !== 'object') return getCustomRules();
+    const next = { ...state.customRules };
+    if (typeof partial.noSacking === 'boolean') next.noSacking = partial.noSacking;
+    if (typeof partial.fundsMult === 'number' && [0.7, 1.0, 1.5, 2.5].includes(partial.fundsMult)) next.fundsMult = partial.fundsMult;
+    if (typeof partial.boardTolerance === 'number' && [0.8, 1.0, 1.5, 2.0].includes(partial.boardTolerance)) next.boardTolerance = partial.boardTolerance;
+    if (typeof partial.injuryRateMult === 'number' && [0.0, 0.5, 1.0, 1.5].includes(partial.injuryRateMult)) next.injuryRateMult = partial.injuryRateMult;
+    state.customRules = next;
+    saveState();
+    return getCustomRules();
+  }
+
+  function notify(msg, type = 'info') {
+    if (typeof root.showToast === 'function') {
+      root.showToast(msg, type);
+    } else if (typeof root.showAppAlert === 'function') {
+      root.showAppAlert(msg);
+    }
+  }
+
+  function refreshUI() {
+    try {
+      if (typeof renderShopModal === 'function') renderShopModal();
+    } catch (_) {}
+    try {
+      if (typeof renderSettingsMonetizationSection === 'function') renderSettingsMonetizationSection();
+    } catch (_) {}
+    try {
+      if (typeof root.renderAll === 'function') root.renderAll();
+    } catch (_) {}
+  }
+
+  function applyEntitlements(entitlementsObj) {
+    if (!entitlementsObj || typeof entitlementsObj !== 'object') return;
+    const active = entitlementsObj.active || entitlementsObj;
+    const nextOwners = Boolean(active[ENTITLEMENTS.ownersPack]);
+    const nextRemove = Boolean(active[ENTITLEMENTS.removeAds] || nextOwners);
+    state.ownersPack = nextOwners;
+    state.removeAds = nextRemove;
+    saveState();
+  }
+
+  async function initRevenueCat() {
+    if (revenueCatInitialized) return true;
+    if (!isNativeIos() || !REVENUECAT_IOS_API_KEY) return false;
+    const Purchases = getPlugin('Purchases');
+    if (!Purchases || typeof Purchases.configure !== 'function') return false;
+    try {
+      await Purchases.configure({ apiKey: REVENUECAT_IOS_API_KEY });
+      const info = await Purchases.getCustomerInfo();
+      if (info && info.customerInfo && info.customerInfo.entitlements) {
+        applyEntitlements(info.customerInfo.entitlements);
+      }
+      revenueCatInitialized = true;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function initAdMob() {
+    if (adMobInitialized) return true;
+    if (!isNativeIos()) return false;
+    const AdMob = getPlugin('AdMob');
+    if (!AdMob || typeof AdMob.initialize !== 'function') return false;
+    try {
+      await AdMob.initialize({
+        initializeForTesting: Boolean(ADMOB_CONFIG.isTesting)
+      });
+      adMobInitialized = true;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function requestTrackingIfNeeded() {
+    if (!isNativeIos()) return;
+    const AdMob = getPlugin('AdMob');
+    if (!AdMob || typeof AdMob.requestTrackingAuthorization !== 'function') return;
+    try {
+      await AdMob.requestTrackingAuthorization();
+    } catch (_) {}
+  }
+
+  async function initAll() {
+    loadState();
+    await initRevenueCat();
+    if (!hasRemoveAds()) {
+      await initAdMob();
+    }
+  }
+
+  function isLivePurchasesAvailable() {
+    return Boolean(isNativeIos() && REVENUECAT_IOS_API_KEY && getPlugin('Purchases'));
+  }
+
+  async function purchase(productKey) {
+    if (isBusy) return false;
+    if (productKey !== 'removeAds' && productKey !== 'ownersPack') return false;
+    if (productKey === 'removeAds' && hasRemoveAds()) {
+      notify('広告削除はすでに有効です', 'info');
+      return true;
+    }
+    if (productKey === 'ownersPack' && hasOwnersPack()) {
+      notify('オーナーズ拡張パックはすでに購入済みです', 'info');
+      return true;
+    }
+
+    isBusy = true;
+    try {
+      const live = await initRevenueCat();
+      if (live) {
+        const Purchases = getPlugin('Purchases');
+        const offerings = await Purchases.getOfferings();
+        const targetId = PRODUCT_IDS[productKey];
+        const pkgList = (offerings && offerings.current && Array.isArray(offerings.current.availablePackages))
+          ? offerings.current.availablePackages
+          : [];
+        const matched = pkgList.find(p => p && p.product && p.product.identifier === targetId) || null;
+        if (!matched) {
+          notify('商品情報の取得に失敗しました。通信環境をご確認ください。', 'error');
+          return false;
+        }
+        const res = await Purchases.purchasePackage({ aPackage: matched });
+        if (res && res.customerInfo && res.customerInfo.entitlements) {
+          applyEntitlements(res.customerInfo.entitlements);
+        }
+      } else {
+        // ブラウザ・開発テスト用モック購入
+        if (productKey === 'ownersPack') {
+          state.ownersPack = true;
+          state.removeAds = true;
+        } else {
+          state.removeAds = true;
+        }
+        saveState();
+      }
+      if (root.AppNative && typeof root.AppNative.hapticNotification === 'function') {
+        root.AppNative.hapticNotification('success');
+      }
+      notify(
+        productKey === 'ownersPack'
+          ? 'オーナーズ拡張パックを有効化しました（テスト/モック含む）'
+          : '広告削除パックを有効化しました',
+        'success'
+      );
+      refreshUI();
+      return true;
+    } catch (err) {
+      const msg = String((err && err.message) || '').toLowerCase();
+      if (!msg.includes('cancel')) {
+        notify('購入処理を完了できませんでした。', 'error');
+      }
+      return false;
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  async function restorePurchases() {
+    if (isBusy) return false;
+    isBusy = true;
+    try {
+      const live = await initRevenueCat();
+      if (live) {
+        const Purchases = getPlugin('Purchases');
+        const res = await Purchases.restorePurchases();
+        if (res && res.customerInfo && res.customerInfo.entitlements) {
+          applyEntitlements(res.customerInfo.entitlements);
+        }
+        notify(
+          hasOwnersPack()
+            ? 'オーナーズ拡張パックを復元しました'
+            : (hasRemoveAds() ? '広告削除パックを復元しました' : '復元可能な購入履歴はありませんでした'),
+          hasRemoveAds() ? 'success' : 'info'
+        );
+      } else {
+        notify(
+          hasOwnersPack()
+            ? 'オーナーズ拡張パック（有効中）を確認しました'
+            : (hasRemoveAds() ? '広告削除パック（有効中）を確認しました' : '購入済みのアイテムはありません（モック環境）'),
+          hasRemoveAds() ? 'success' : 'info'
+        );
+      }
+      refreshUI();
+      return true;
+    } catch (_) {
+      notify('購入の復元に失敗しました。通信環境をご確認ください。', 'error');
+      return false;
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  async function showInterstitialIfEligible(reason = 'transition') {
+    if (hasRemoveAds()) return false;
+    const gs = root.gameState;
+    if (!gs || (Number(gs.totalPlayerMatchesPlayed) || 0) < 3) return false;
+    const now = Date.now();
+    if ((now - (state.lastInterstitialAt || 0)) < INTERSTITIAL_COOLDOWN_MS) return false;
+
+    const ok = await initAdMob();
+    if (!ok) {
+      // Web・シミュレータ非ネイティブ時は表示せずクールダウンのみ記録（邪魔しない）
+      state.lastInterstitialAt = now;
+      saveState();
+      return false;
+    }
+    const AdMob = getPlugin('AdMob');
+    if (!AdMob || typeof AdMob.prepareInterstitial !== 'function' || typeof AdMob.showInterstitial !== 'function') {
+      return false;
+    }
+    try {
+      await requestTrackingIfNeeded();
+      await AdMob.prepareInterstitial({
+        adId: ADMOB_CONFIG.iosInterstitialId,
+        isTesting: Boolean(ADMOB_CONFIG.isTesting)
+      });
+      await AdMob.showInterstitial();
+      state.lastInterstitialAt = now;
+      saveState();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function getRewardActionLabel(baseLabel = '実行') {
+    return hasRemoveAds() ? `${baseLabel}（即適用）` : `広告を見て${baseLabel}`;
+  }
+
+  async function claimRewardedBenefit(benefitKey, onReward) {
+    if (isBusy) return false;
+    if (typeof onReward !== 'function') return false;
+
+    // 広告削除 or オーナーズパック購入済みなら動画視聴なしで即受け取り
+    if (hasRemoveAds()) {
+      onReward({ skippedAd: true, benefitKey });
+      if (root.AppNative && typeof root.AppNative.hapticNotification === 'function') {
+        root.AppNative.hapticNotification('success');
+      }
+      return true;
+    }
+
+    isBusy = true;
+    try {
+      const ok = await initAdMob();
+      if (ok) {
+        const AdMob = getPlugin('AdMob');
+        await requestTrackingIfNeeded();
+        await AdMob.prepareRewardVideoAd({
+          adId: ADMOB_CONFIG.iosRewardedId,
+          isTesting: Boolean(ADMOB_CONFIG.isTesting)
+        });
+        await AdMob.showRewardVideoAd();
+        onReward({ skippedAd: false, benefitKey });
+        return true;
+      }
+      // ブラウザ／開発環境モック：即時完了シミュレーション
+      onReward({ skippedAd: false, mock: true, benefitKey });
+      return true;
+    } catch (_) {
+      notify('広告を読み込めませんでした。しばらくしてからお試しください。', 'warning');
+      return false;
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  // ===== ショップ＆拡張設定モーダル（単層ボトムシート・DESIGN.md 準拠） =====
+  function ensureShopModalDom() {
+    let modal = document.getElementById('monetization-shop-modal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'monetization-shop-modal';
+    modal.className = 'modal-overlay hidden';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'shop-modal-title');
+    modal.innerHTML = `
+      <div class="modal-card shop-modal-card">
+        <div class="info-popup-header">
+          <div class="info-popup-title-wrap">
+            <span class="info-popup-tag mono">STORE</span>
+            <h2 class="info-popup-title" id="shop-modal-title">ストア・拡張パック</h2>
+          </div>
+          <button type="button" class="btn-modal-close mono" id="btn-close-shop-modal" aria-label="閉じる">✕</button>
+        </div>
+        <div class="shop-modal-body" id="shop-modal-body"></div>
+        <div class="shop-modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-shop-restore">購入を復元</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    const closeBtn = modal.querySelector('#btn-close-shop-modal');
+    if (closeBtn) closeBtn.addEventListener('click', closeShopModal);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeShopModal();
+    });
+    const restoreBtn = modal.querySelector('#btn-shop-restore');
+    if (restoreBtn) {
+      restoreBtn.addEventListener('click', () => {
+        restorePurchases();
+      });
+    }
+    return modal;
+  }
+
+  function renderShopModal() {
+    const bodyEl = document.getElementById('shop-modal-body');
+    if (!bodyEl) return;
+    const ownsRemove = hasRemoveAds();
+    const ownsOwners = hasOwnersPack();
+    const rules = getCustomRules();
+    const liveMode = isLivePurchasesAvailable();
+
+    bodyEl.innerHTML = `
+      ${liveMode ? '' : '<div class="shop-dev-note mono">開発プレビュー：テスト用モック購入が動作します</div>'}
+      <div class="commercial-flat-list">
+        <div class="shop-product-row">
+          <div class="shop-product-info">
+            <div class="shop-product-title-line">
+              <strong class="shop-product-name">広告削除パック</strong>
+              ${ownsRemove ? '<span class="shop-owned-inline accent-green">有効中</span>' : '<span class="shop-price-inline mono">¥480〜</span>'}
+            </div>
+            <div class="shop-product-perks">
+              <span>全画面広告を完全非表示</span>
+              <span>リワード特典を視聴なしで即適用</span>
+            </div>
+          </div>
+          <div class="shop-product-action">
+            <button type="button" class="btn ${ownsRemove ? 'btn-secondary' : 'btn-primary'} btn-sm" data-shop-buy="removeAds" ${ownsRemove ? 'disabled' : ''}>${ownsRemove ? '購入済' : '購入'}</button>
+          </div>
+        </div>
+
+        <div class="shop-product-row">
+          <div class="shop-product-info">
+            <div class="shop-product-title-line">
+              <strong class="shop-product-name">オーナーズ拡張パック</strong>
+              ${ownsOwners ? '<span class="shop-owned-inline accent-green">有効中</span>' : '<span class="shop-price-inline mono accent-gold">¥980〜</span>'}
+            </div>
+            <div class="shop-product-perks">
+              <span>広告削除パックの全内容</span>
+              <span>解任なし（オーナー保護）・カスタム難易度</span>
+              <span>全クラブ編集解放（名称・エンブレム・カラー）</span>
+              <span>セーブスロット拡張（3枠 → 10枠）</span>
+              <span>限定エンブレム・ユニフォーム柄</span>
+              <span>自クラブ・ユース選手の名前・顔編集</span>
+            </div>
+          </div>
+          <div class="shop-product-action">
+            <button type="button" class="btn ${ownsOwners ? 'btn-secondary' : 'btn-primary'} btn-sm" data-shop-buy="ownersPack" ${ownsOwners ? 'disabled' : ''}>${ownsOwners ? '購入済' : '購入'}</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="shop-custom-section ${ownsOwners ? '' : 'is-locked'}">
+        <div class="shop-section-head">
+          <span>オーナーズ設定</span>
+          ${ownsOwners ? '<span class="accent-green mono">解放済</span>' : '<span class="text-muted mono">拡張パック専用</span>'}
+        </div>
+        <div class="settings-row">
+          <div class="settings-label-col"><span class="settings-label">解任なし（オーナー保護）</span></div>
+          <div class="settings-control-col">
+            <label class="settings-toggle-label settings-switch-label mono">
+              <input type="checkbox" id="owners-rule-no-sacking" class="settings-switch-input" ${rules.noSacking ? 'checked' : ''} ${ownsOwners ? '' : 'disabled'}>
+              <span class="settings-switch-text">${rules.noSacking ? 'ON' : 'OFF'}</span>
+              <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
+            </label>
+          </div>
+        </div>
+        <div class="settings-row">
+          <div class="settings-label-col"><span class="settings-label">新シーズン資金倍率</span></div>
+          <div class="settings-control-col">
+            <select id="owners-rule-funds" class="role-select mono" ${ownsOwners ? '' : 'disabled'}>
+              <option value="0.7" ${rules.fundsMult === 0.7 ? 'selected' : ''}>0.7x（厳格）</option>
+              <option value="1" ${rules.fundsMult === 1.0 ? 'selected' : ''}>1.0x（標準）</option>
+              <option value="1.5" ${rules.fundsMult === 1.5 ? 'selected' : ''}>1.5x（潤沢）</option>
+              <option value="2.5" ${rules.fundsMult === 2.5 ? 'selected' : ''}>2.5x（富豪）</option>
+            </select>
+          </div>
+        </div>
+        <div class="settings-row">
+          <div class="settings-label-col"><span class="settings-label">理事会評価の寛容度</span></div>
+          <div class="settings-control-col">
+            <select id="owners-rule-board" class="role-select mono" ${ownsOwners ? '' : 'disabled'}>
+              <option value="0.8" ${rules.boardTolerance === 0.8 ? 'selected' : ''}>厳格</option>
+              <option value="1" ${rules.boardTolerance === 1.0 ? 'selected' : ''}>標準</option>
+              <option value="1.5" ${rules.boardTolerance === 1.5 ? 'selected' : ''}>寛容</option>
+              <option value="2" ${rules.boardTolerance === 2.0 ? 'selected' : ''}>超寛容</option>
+            </select>
+          </div>
+        </div>
+        <div class="settings-row">
+          <div class="settings-label-col"><span class="settings-label">怪我発生頻度</span></div>
+          <div class="settings-control-col">
+            <select id="owners-rule-injury" class="role-select mono" ${ownsOwners ? '' : 'disabled'}>
+              <option value="0" ${rules.injuryRateMult === 0 ? 'selected' : ''}>なし</option>
+              <option value="0.5" ${rules.injuryRateMult === 0.5 ? 'selected' : ''}>少なめ (0.5x)</option>
+              <option value="1" ${rules.injuryRateMult === 1.0 ? 'selected' : ''}>標準 (1.0x)</option>
+              <option value="1.5" ${rules.injuryRateMult === 1.5 ? 'selected' : ''}>リアル (1.5x)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    `;
+
+    bodyEl.querySelectorAll('[data-shop-buy]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        purchase(btn.dataset.shopBuy);
+      });
+    });
+
+    const noSack = bodyEl.querySelector('#owners-rule-no-sacking');
+    if (noSack) {
+      noSack.addEventListener('change', () => {
+        setCustomRules({ noSacking: Boolean(noSack.checked) });
+        renderShopModal();
+      });
+    }
+    const fSel = bodyEl.querySelector('#owners-rule-funds');
+    if (fSel) fSel.addEventListener('change', () => setCustomRules({ fundsMult: Number(fSel.value) }));
+    const bSel = bodyEl.querySelector('#owners-rule-board');
+    if (bSel) bSel.addEventListener('change', () => setCustomRules({ boardTolerance: Number(bSel.value) }));
+    const iSel = bodyEl.querySelector('#owners-rule-injury');
+    if (iSel) iSel.addEventListener('change', () => setCustomRules({ injuryRateMult: Number(iSel.value) }));
+  }
+
+  function openShopModal() {
+    const modal = ensureShopModalDom();
+    renderShopModal();
+    modal.classList.remove('hidden');
+    if (typeof root.setBodyModalLock === 'function') root.setBodyModalLock(true);
+  }
+
+  function closeShopModal() {
+    const modal = document.getElementById('monetization-shop-modal');
+    const wasOpen = Boolean(modal && !modal.classList.contains('hidden'));
+    if (modal) modal.classList.add('hidden');
+    if (wasOpen && typeof root.setBodyModalLock === 'function') root.setBodyModalLock(false);
+  }
+
+  function renderSettingsMonetizationSection() {
+    const statusEl = document.getElementById('settings-monetization-status');
+    if (!statusEl) return;
+    if (hasOwnersPack()) {
+      statusEl.textContent = 'オーナーズ拡張パック有効';
+      statusEl.className = 'mono accent-green';
+    } else if (hasRemoveAds()) {
+      statusEl.textContent = '広告削除パック有効';
+      statusEl.className = 'mono accent-green';
+    } else {
+      statusEl.textContent = '無料プラン（広告あり）';
+      statusEl.className = 'mono text-muted';
+    }
+  }
+
+  // 開発／テスト用フック
+  function _resetForTest() {
+    state = { removeAds: false, ownersPack: false, customRules: { ...DEFAULT_CUSTOM_RULES }, lastInterstitialAt: 0 };
+    saveState();
+    refreshUI();
+  }
+
+  root.AppMonetization = {
+    PRODUCT_IDS,
+    ENTITLEMENTS,
+    ADMOB_CONFIG,
+    initAll,
+    hasRemoveAds,
+    hasOwnersPack,
+    getMaxSaveSlots,
+    getCustomRules,
+    setCustomRules,
+    purchase,
+    restorePurchases,
+    showInterstitialIfEligible,
+    claimRewardedBenefit,
+    getRewardActionLabel,
+    requestTrackingIfNeeded,
+    openShopModal,
+    closeShopModal,
+    renderSettingsMonetizationSection,
+    _resetForTest
+  };
+
+  loadState();
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => { initAll(); }, { once: true });
+    } else {
+      initAll();
+    }
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

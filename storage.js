@@ -104,9 +104,17 @@ function showAppConfirm(message, options = {}) {
   });
 }
 
+function getEffectiveSaveSlotCount() {
+  if (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.getMaxSaveSlots === 'function') {
+    return AppMonetization.getMaxSaveSlots();
+  }
+  return SAVE_SLOT_COUNT;
+}
+
 function normalizeSaveSlotId(slotId) {
   const n = Number(slotId);
-  if (n >= 1 && n <= SAVE_SLOT_COUNT) return Math.floor(n);
+  const maxSlots = getEffectiveSaveSlotCount();
+  if (n >= 1 && n <= maxSlots) return Math.floor(n);
   return 1;
 }
 
@@ -233,7 +241,8 @@ function writeSaveToIndexedDB(payload, slotId = null, preSerialized = null, opts
  */
 function purgeInactiveSlotsFromLocalStorage(activeSlotId) {
   const activeId = normalizeSaveSlotId(activeSlotId || getActiveSaveSlot());
-  for (let otherId = 1; otherId <= SAVE_SLOT_COUNT; otherId++) {
+  const maxSlots = getEffectiveSaveSlotCount();
+  for (let otherId = 1; otherId <= maxSlots; otherId++) {
     if (otherId === activeId) continue;
     const otherKey = getSlotStorageKey(otherId);
     let rawOther = null;
@@ -329,9 +338,16 @@ function readSaveFromIndexedDB(slotId = null) {
   })).catch(() => readNativeMirror().then((mirrorRes) => pickBestSave(null, mirrorRes)));
 }
 
+function getConfiguredSaveSlotIds() {
+  const maxSlots = (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.getMaxSaveSlots === 'function')
+    ? AppMonetization.getMaxSaveSlots()
+    : 3;
+  return Array.from({ length: maxSlots }, (_, i) => i + 1);
+}
+
 function deleteSaveFromIndexedDB(slotId = 'all') {
   const targetSlots = slotId === 'all'
-    ? [1, 2, 3]
+    ? getConfiguredSaveSlotIds()
     : [normalizeSaveSlotId(slotId || getActiveSaveSlot())];
   targetSlots.forEach((id) => {
     __idbCachedSavesBySlot[id] = null;
@@ -356,7 +372,7 @@ function deleteSaveFromIndexedDB(slotId = 'all') {
 
 function hydrateSaveFromIndexedDBAsync() {
   if (__idbHydratePromise) return __idbHydratePromise;
-  __idbHydratePromise = Promise.all([1, 2, 3].map(id => readSaveFromIndexedDB(id))).then((results) => {
+  __idbHydratePromise = Promise.all(getConfiguredSaveSlotIds().map(id => readSaveFromIndexedDB(id))).then((results) => {
     __idbHydratePromise = null;
     const activeId = getActiveSaveSlot();
     __idbCachedSave = __idbCachedSavesBySlot[activeId] || null;
@@ -1031,6 +1047,10 @@ function saveGameToStorage(force = false, targetSlot = null) {
         dismissedFromClubs: Array.isArray(gameState.dismissedFromClubs) ? gameState.dismissedFromClubs : [],
         agentRelations: (gameState.agentRelations && typeof gameState.agentRelations === 'object') ? gameState.agentRelations : {},
         promiseEvalHistory: (gameState.promiseEvalHistory && typeof gameState.promiseEvalHistory === 'object') ? gameState.promiseEvalHistory : {},
+        gmProposalBonusMatchCount: Number(gameState.gmProposalBonusMatchCount) || 0,
+        sponsorRerollCountBySlot: (gameState.sponsorRerollCountBySlot && typeof gameState.sponsorRerollCountBySlot === 'object') ? gameState.sponsorRerollCountBySlot : {},
+        bonusYouthScoutSlotsSeason: Number(gameState.bonusYouthScoutSlotsSeason) || 0,
+        bonusYouthScoutSlotsSeasonNum: Number(gameState.bonusYouthScoutSlotsSeasonNum) || 0,
         randomEventState: (gameState.randomEventState && typeof gameState.randomEventState === 'object') ? gameState.randomEventState : { seasonCount: 0, lastSeason: 1, cooldowns: {} },
         legendSuccessorsGenerated: (gameState.legendSuccessorsGenerated && typeof gameState.legendSuccessorsGenerated === 'object') ? gameState.legendSuccessorsGenerated : {},
         pendingGmJobOffers: Array.isArray(gameState.pendingGmJobOffers) ? gameState.pendingGmJobOffers : []
@@ -1356,8 +1376,9 @@ function getSavedGameSummary(slotId = null) {
 
 function getAllSaveSlotSummaries() {
   const activeId = getActiveSaveSlot();
+  const maxSlots = getEffectiveSaveSlotCount();
   const list = [];
-  for (let id = 1; id <= SAVE_SLOT_COUNT; id++) {
+  for (let id = 1; id <= maxSlots; id++) {
     list.push({
       slotId: id,
       isActive: id === activeId,
@@ -1720,6 +1741,10 @@ function resetGameStateForLoad() {
     dismissedFromClubs: [],
     agentRelations: {},
     promiseEvalHistory: {},
+    gmProposalBonusMatchCount: 0,
+    sponsorRerollCountBySlot: {},
+    bonusYouthScoutSlotsSeason: 0,
+    bonusYouthScoutSlotsSeasonNum: 0,
     randomEventState: { seasonCount: 0, lastSeason: 1, cooldowns: {} },
     legendSuccessorsGenerated: {},
     facilityFeedback: '',
@@ -2426,6 +2451,10 @@ function loadGameFromStorage(targetSlot = null) {
     if (!Array.isArray(gameState.dismissedFromClubs)) gameState.dismissedFromClubs = [];
     if (!gameState.agentRelations || typeof gameState.agentRelations !== 'object') gameState.agentRelations = {};
     if (!gameState.promiseEvalHistory || typeof gameState.promiseEvalHistory !== 'object') gameState.promiseEvalHistory = {};
+    if (typeof gameState.gmProposalBonusMatchCount !== 'number') gameState.gmProposalBonusMatchCount = 0;
+    if (!gameState.sponsorRerollCountBySlot || typeof gameState.sponsorRerollCountBySlot !== 'object') gameState.sponsorRerollCountBySlot = {};
+    if (typeof gameState.bonusYouthScoutSlotsSeason !== 'number') gameState.bonusYouthScoutSlotsSeason = 0;
+    if (typeof gameState.bonusYouthScoutSlotsSeasonNum !== 'number') gameState.bonusYouthScoutSlotsSeasonNum = 0;
     if (!gameState.randomEventState || typeof gameState.randomEventState !== 'object') {
       gameState.randomEventState = { seasonCount: 0, lastSeason: 1, cooldowns: {} };
     } else {
@@ -3731,7 +3760,7 @@ function initMainMenuAndModals() {
   const btnConfirmReset = document.getElementById('btn-confirm-reset-all-data');
   const executeResetAllData = () => {
     try {
-      for (let sid = 1; sid <= SAVE_SLOT_COUNT; sid++) {
+      for (let sid = 1; sid <= 10; sid++) {
         localStorage.removeItem(getSlotStorageKey(sid));
       }
       localStorage.removeItem(ACTIVE_SLOT_STORAGE_KEY);
@@ -3814,7 +3843,7 @@ async function buildSaveBackupPayload() {
   }
 
   const slots = {};
-  for (let sid = 1; sid <= SAVE_SLOT_COUNT; sid++) {
+  for (let sid = 1; sid <= getEffectiveSaveSlotCount(); sid++) {
     let idbData = null;
     try {
       idbData = await readSaveFromIndexedDB(sid);
