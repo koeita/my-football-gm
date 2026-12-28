@@ -17370,7 +17370,7 @@ function renderStandings() {
           return `
             <tr class="${rowClass}">
               <td class="col-rank"><span class="rank-cell-inner"><span class="${rankBadgeClass}">${rank}</span>${rankDeltaHtml}</span></td>
-              <td class="col-team"><span class="team-cell-wrap club-link-trigger" data-open-club-id="${club.id}">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-main"><span class="team-name-text">${club.name}</span>${formDots}</span></span></td>
+              <td class="col-team" title="${club.name}"><span class="team-cell-wrap club-link-trigger" data-open-club-id="${club.id}">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-main"><span class="team-name-text">${getClubShortDisplayName(club)}</span>${formDots}</span></span></td>
               <td class="col-num col-played">${club.played}</td>
               <td class="col-num col-won">${club.won}</td>
               <td class="col-num col-drawn">${club.drawn}</td>
@@ -17446,7 +17446,7 @@ function renderStandings() {
           return `
             <tr class="${rowClass}">
               <td class="col-rank"><span class="rank-cell-inner"><span class="${rankBadgeClass}">${rank}</span>${rankDeltaHtml}</span></td>
-              <td class="col-team"><span class="team-cell-wrap club-link-trigger" data-open-club-id="${club.id}">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-main"><span class="team-name-text">${club.name}</span>${formDots}</span></span></td>
+              <td class="col-team" title="${club.name}"><span class="team-cell-wrap club-link-trigger" data-open-club-id="${club.id}">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-main"><span class="team-name-text">${getClubShortDisplayName(club)}</span>${formDots}</span></span></td>
               <td class="col-num col-played">${club.played || 0}</td>
               <td class="col-num col-won">${club.won || 0}</td>
               <td class="col-num col-drawn">${club.drawn || 0}</td>
@@ -17588,7 +17588,7 @@ function renderStandings() {
         return `
           <tr class="${zoneClass}">
             <td class="col-rank"><span class="rank-cell-inner"><span class="${rankBadgeClass}">${rank}</span>${rankDeltaHtml}</span></td>
-            <td class="col-team"><span class="team-cell-wrap club-link-trigger" data-open-club-id="${club.id}">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-main"><span class="team-name-text">${club.name}</span>${formDots}</span></span></td>
+            <td class="col-team" title="${club.name}"><span class="team-cell-wrap club-link-trigger" data-open-club-id="${club.id}">${getClubEmblemSvg(club, 20, 'standings-emblem')}<span class="team-name-main"><span class="team-name-text">${getClubShortDisplayName(club)}</span>${formDots}</span></span></td>
             <td class="col-num col-played">${club.played || 0}</td>
             <td class="col-num col-won">${club.won || 0}</td>
             <td class="col-num col-drawn">${club.drawn || 0}</td>
@@ -20886,7 +20886,7 @@ function renderShortlist() {
             ${preContractBadge}${freeBadge}${bargainBadge}${failedBadge}${offerStatusBadge}
           </div>
         </td>
-        <td class="col-team" title="${clubName}"><span class="team-cell-wrap ${!isFree ? 'club-link-trigger' : ''}" ${!isFree ? `data-open-club-id="${(ctx.club && ctx.club.id) || ''}" data-open-club-name="${clubName}"` : ''}>${getClubEmblemSvg(ctx.club || clubName, 18, 'market-club-emblem')}<span class="team-name-text">${clubName}</span></span></td>
+        <td class="col-team" title="${clubName}"><span class="team-cell-wrap ${!isFree ? 'club-link-trigger' : ''}" ${!isFree ? `data-open-club-id="${(ctx.club && ctx.club.id) || ''}" data-open-club-name="${clubName}"` : ''}>${getClubEmblemSvg(ctx.club || clubName, 18, 'market-club-emblem')}<span class="team-name-text">${(!isFree && ctx.club) ? getClubShortDisplayName(ctx.club) : clubName}</span></span></td>
         <td class="col-num">${p.age}歳</td>
         <td class="col-num">${footBadge}</td>
         <td class="col-num">${scoutView.isScouted
@@ -21983,7 +21983,7 @@ function renderMarket() {
             <span class="roster-name-badges">${preContractBadge}${freeBadge}${euroBadge}${d2Badge}${bargainBadge}${myClubBadge}${failedBadge}</span>
           </div>
         </td>
-        <td class="col-team" title="${c.name}"><span class="team-cell-wrap ${!p.isFreeAgent ? 'club-link-trigger' : ''}" ${!p.isFreeAgent ? `data-open-club-id="${c.id || ''}" data-open-club-name="${c.name}"` : ''}>${getClubEmblemSvg(c, 18, 'market-club-emblem')}<span class="team-name-text">${c.name}</span></span></td>
+        <td class="col-team" title="${c.name}"><span class="team-cell-wrap ${!p.isFreeAgent ? 'club-link-trigger' : ''}" ${!p.isFreeAgent ? `data-open-club-id="${c.id || ''}" data-open-club-name="${c.name}"` : ''}>${getClubEmblemSvg(c, 18, 'market-club-emblem')}<span class="team-name-text">${p.isFreeAgent ? c.name : getClubShortDisplayName(c)}</span></span></td>
         <td class="col-num">${p.age}歳</td>
         <td class="col-num">${footBadge}</td>
         <td class="col-num">${scoutView.isScouted
@@ -22575,7 +22575,7 @@ function renderGmDuties() {
         const oppId = myFixture.homeId === playerClub.id ? myFixture.awayId : myFixture.homeId;
         const oppClub = getClubById(oppId);
         const venue = myFixture.homeId === playerClub.id ? 'H' : 'A';
-        if (oppClub) opponentText = `vs ${oppClub.name} (${venue})`;
+        if (oppClub) opponentText = `vs ${getClubShortDisplayName(oppClub)} (${venue})`;
       }
     }
     criticalDuty = {
@@ -59208,6 +59208,13 @@ function getDefaultClubIdentityForClub(club) {
   };
 }
 
+function getClubShortDisplayName(club) {
+  if (!club) return '';
+  if (typeof club === 'string') return club;
+  const d = (typeof club.displayShortName === 'string') ? club.displayShortName.trim() : '';
+  return d || String(club.name || '');
+}
+
 function createClubIdentityDraft(club, initialSubtab = 'emblem') {
   const resolvedEmb = typeof resolveClubEmblemConfig === 'function'
     ? resolveClubEmblemConfig(club)
@@ -59232,6 +59239,7 @@ function createClubIdentityDraft(club, initialSubtab = 'emblem') {
   return {
     subtab: ['emblem', 'home', 'away'].includes(initialSubtab) ? initialSubtab : 'emblem',
     clubName: String((club && club.name) || '').trim(),
+    displayShortName: String((club && club.displayShortName) || '').trim(),
     emblem: {
       shape: resolvedEmb.shape || 'shield',
       primaryColor: resolvedEmb.primaryColor || '#1e3a8a',
@@ -59288,10 +59296,18 @@ function applyPlayerClubIdentity(club, nextEmblem, nextKit, options = {}) {
   const cleanClubName = (typeof options.clubName === 'string' && options.clubName.trim())
     ? options.clubName.trim().slice(0, 24)
     : null;
+  const hasShortDisplayOpt = Object.prototype.hasOwnProperty.call(options, 'displayShortName');
+  const cleanDisplayShort = hasShortDisplayOpt
+    ? String(options.displayShortName || '').trim().slice(0, 12)
+    : null;
 
   const syncTarget = (target) => {
     if (!target || typeof target !== 'object') return;
     if (cleanClubName) target.name = cleanClubName;
+    if (hasShortDisplayOpt) {
+      if (cleanDisplayShort) target.displayShortName = cleanDisplayShort;
+      else delete target.displayShortName;
+    }
     target.customIdentity = true;
     target.emblem = Object.assign({}, embObj);
     target.kit = {
@@ -59491,13 +59507,23 @@ function renderClubIdentityModal() {
     }).join('');
 
     const curClubNameVal = _clubIdentityDraft.clubName || club.name || '';
+    const curShortDispVal = _clubIdentityDraft.displayShortName || '';
     rowsHtml = `
       <div class="ui-kv-row">
         <div class="ui-kv-label">クラブ名</div>
         <div class="ui-kv-content">
           <div class="club-identity-name-wrap">
-            <input type="text" class="club-identity-name-input" id="input-club-identity-name" maxlength="24" value="${escapeCommHtml(curClubNameVal)}" ${editable ? '' : 'disabled'} autocomplete="off" spellcheck="false" placeholder="クラブ名">
+            <input type="text" class="club-identity-name-input" id="input-club-identity-name" maxlength="24" value="${escapeCommHtml(curClubNameVal)}" ${editable ? '' : 'disabled'} autocomplete="off" spellcheck="false" placeholder="正式名">
             <span class="club-identity-code-hint text-muted mono" id="club-identity-name-count">${curClubNameVal.length}/24</span>
+          </div>
+        </div>
+      </div>
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">短縮表示名</div>
+        <div class="ui-kv-content">
+          <div class="club-identity-name-wrap">
+            <input type="text" class="club-identity-name-input" id="input-club-identity-short-display" maxlength="12" value="${escapeCommHtml(curShortDispVal)}" ${editable ? '' : 'disabled'} autocomplete="off" spellcheck="false" placeholder="順位表・市場用（任意）">
+            <span class="club-identity-code-hint text-muted mono" id="club-identity-short-disp-count">${curShortDispVal.length}/12</span>
           </div>
         </div>
       </div>
@@ -59772,7 +59798,10 @@ function bindClubIdentityModalEvents() {
     }
 
     if (e.target.closest('#btn-confirm-club-identity')) {
-      applyPlayerClubIdentity(club, _clubIdentityDraft.emblem, _clubIdentityDraft.kit, { clubName: _clubIdentityDraft.clubName });
+      applyPlayerClubIdentity(club, _clubIdentityDraft.emblem, _clubIdentityDraft.kit, {
+        clubName: _clubIdentityDraft.clubName,
+        displayShortName: _clubIdentityDraft.displayShortName
+      });
       closeClubIdentityModal();
       const clubDetailModalEl = document.getElementById('club-detail-modal');
       if (clubDetailModalEl && !clubDetailModalEl.classList.contains('hidden') && _activeClubDetailContext && typeof openClubDetailModal === 'function') {
@@ -59797,6 +59826,15 @@ function bindClubIdentityModalEvents() {
       if (cntEl) cntEl.textContent = `${nextVal.length}/24`;
       const targetNameEl = modal.querySelector('#club-identity-target-name');
       if (targetNameEl) targetNameEl.textContent = nextVal || club.name || '';
+      return;
+    }
+
+    const shortDispInp = e.target.closest('#input-club-identity-short-display');
+    if (shortDispInp) {
+      const nextVal = String(shortDispInp.value || '').slice(0, 12);
+      _clubIdentityDraft.displayShortName = nextVal;
+      const cntEl = modal.querySelector('#club-identity-short-disp-count');
+      if (cntEl) cntEl.textContent = `${nextVal.length}/12`;
       return;
     }
 
