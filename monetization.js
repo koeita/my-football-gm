@@ -362,13 +362,33 @@
       if (ok) {
         const AdMob = getPlugin('AdMob');
         await requestTrackingIfNeeded();
-        await AdMob.prepareRewardVideoAd({
-          adId: ADMOB_CONFIG.iosRewardedId,
-          isTesting: Boolean(ADMOB_CONFIG.isTesting)
-        });
-        await AdMob.showRewardVideoAd();
-        onReward({ skippedAd: false, benefitKey });
-        return true;
+        let rewardEarned = false;
+        const handles = [];
+        if (typeof AdMob.addListener === 'function') {
+          try {
+            handles.push(await AdMob.addListener('onRewardedVideoAdReward', () => {
+              rewardEarned = true;
+            }));
+          } catch (_) {}
+        }
+        try {
+          await AdMob.prepareRewardVideoAd({
+            adId: ADMOB_CONFIG.iosRewardedId,
+            isTesting: Boolean(ADMOB_CONFIG.isTesting)
+          });
+          await AdMob.showRewardVideoAd();
+        } finally {
+          for (const h of handles) {
+            try { if (h && typeof h.remove === 'function') await h.remove(); } catch (_) {}
+          }
+        }
+        // リスナー対応時は報酬イベント受信時のみ付与（途中閉じで誤付与しない）
+        if (handles.length === 0 || rewardEarned) {
+          onReward({ skippedAd: false, benefitKey });
+          return true;
+        }
+        notify('広告を最後まで視聴すると特典を受け取れます', 'info');
+        return false;
       }
       // ブラウザ／開発環境モック：即時完了シミュレーション
       onReward({ skippedAd: false, mock: true, benefitKey });

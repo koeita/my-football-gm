@@ -15637,18 +15637,18 @@ function startNextSeason() {
   for (const c of getAllManagedLeagueClubs()) {
     if (!c) continue;
     if (c.budgetAllocatedForSeason !== gameState.season) {
+      const prevTransferBudget = Math.max(0, Number(c.transferBudget) || 0);
       if (typeof allocateSeasonBudgets === 'function') allocateSeasonBudgets(c);
       if (c.isPlayer && typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.getCustomRules === 'function') {
         const fMult = Number(AppMonetization.getCustomRules().fundsMult || 1.0);
         if (fMult !== 1.0) {
-          const baseFunds = Math.max(0, Number(c.funds) || 0);
-          const nextFunds = Math.round(baseFunds * fMult);
-          c.funds = nextFunds;
-          if (typeof c.transferBudget === 'number') {
-            c.transferBudget = Math.max(0, Math.round(c.transferBudget * fMult));
-          }
+          // 累積貯金への複利インフレを防ぐため、今シーズンの配分移籍予算ベースにのみ倍率調整を適用
+          const baseSeasonBudget = Math.max(2000, Number(c.transferBudget) || prevTransferBudget || 2000);
+          const budgetDelta = Math.round(baseSeasonBudget * (fMult - 1.0));
+          c.funds = Math.max(0, Math.round((Number(c.funds) || 0) + budgetDelta));
+          c.transferBudget = Math.max(0, Math.round((Number(c.transferBudget) || 0) + budgetDelta));
           if (typeof addDailyLog === 'function') {
-            addDailyLog(`【オーナーズ設定】新シーズン資金倍率 ${fMult}x を適用しました（総資金: ${formatMoney(nextFunds)}）。`);
+            addDailyLog(`【オーナーズ設定】新シーズン資金倍率 ${fMult}x を適用しました（調整額: ${budgetDelta >= 0 ? '+' : ''}${formatMoney(budgetDelta)}）。`);
           }
         }
       }
@@ -59264,25 +59264,28 @@ function applyPlayerClubIdentity(club, nextEmblem, nextKit, options = {}) {
   }
 
   const curSeason = Number((typeof gameState !== 'undefined' && gameState.season) || 1);
-  const firstUpdateThisSeason = Number(gameState.lastIdentityCustomizedSeason || 0) !== curSeason;
-  gameState.lastIdentityCustomizedSeason = curSeason;
-
-  if (!options.silent) {
-    if (typeof addDailyLog === 'function') {
-      addDailyLog(firstUpdateThisSeason
-        ? `【新デザイン発表】${formatSeasonSlash(curSeason)} の新エンブレム（${cleanCode}）および Home / Away ユニフォームを発表しました。`
-        : `【クラブデザイン更新】エンブレム・ユニフォーム（Home / Away）のデザインを更新しました。`);
+  if (club.isPlayer) {
+    const firstUpdateThisSeason = Number(gameState.lastIdentityCustomizedSeason || 0) !== curSeason;
+    gameState.lastIdentityCustomizedSeason = curSeason;
+    if (!options.silent) {
+      if (typeof addDailyLog === 'function') {
+        addDailyLog(firstUpdateThisSeason
+          ? `【新デザイン発表】${formatSeasonSlash(curSeason)} の${club.name}新エンブレム（${cleanCode}）および Home / Away ユニフォームを発表しました。`
+          : `【クラブデザイン更新】${club.name}のデザインを更新しました。`);
+      }
+      if (firstUpdateThisSeason && typeof generateEventSnsReactions === 'function') {
+        generateEventSnsReactions('club_identity_updated', { club, season: curSeason });
+      }
     }
-    if (firstUpdateThisSeason && typeof generateEventSnsReactions === 'function') {
-      generateEventSnsReactions('club_identity_updated', { club, season: curSeason });
-    }
+    if (typeof applyClubHeaderThemeColors === 'function') applyClubHeaderThemeColors(club);
+    if (typeof syncActiveStadium3dIfNeeded === 'function') syncActiveStadium3dIfNeeded();
+  } else if (!options.silent && typeof addDailyLog === 'function') {
+    addDailyLog(`【クラブ編集】${club.name}（${cleanCode}）の名称・デザインを更新しました。`);
   }
 
-  if (typeof applyClubHeaderThemeColors === 'function') applyClubHeaderThemeColors(club);
   if (typeof markAllViewsDirty === 'function') markAllViewsDirty();
   if (typeof renderAll === 'function') renderAll();
   if (typeof renderHeader === 'function') renderHeader();
-  if (typeof syncActiveStadium3dIfNeeded === 'function') syncActiveStadium3dIfNeeded();
   if (typeof saveGameToStorage === 'function') saveGameToStorage(true);
   return true;
 }
@@ -59642,13 +59645,19 @@ function bindClubIdentityModalEvents() {
         const cands = pal.filter(c => typeof getColorDistance === 'function' ? getColorDistance(avoidHex, c) >= minDist : c !== avoidHex);
         return pick(cands.length > 0 ? cands : pal);
       };
+      const isOwnersRand = typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasOwnersPack === 'function' && AppMonetization.hasOwnersPack();
+      const lockedShapes = new Set(['laurel-circle', 'crown-shield']);
+      const lockedEmbPats = new Set(['checkers', 'cross', 'saltire']);
+      const lockedKitPats = new Set(['checkers', 'cross', 'sash-diagonal']);
       const st = _clubIdentityDraft.subtab;
       if (st === 'emblem' && typeof EMBLEM_PARTS_CATALOG !== 'undefined') {
         const pCol = pick(pal);
         const sCol = pickDistColor(pCol, 120);
         const aCol = pick(pal.filter(c => c !== pCol));
-        _clubIdentityDraft.emblem.shape = pick(EMBLEM_PARTS_CATALOG.shapes).id;
-        _clubIdentityDraft.emblem.pattern = pick(EMBLEM_PARTS_CATALOG.patterns).id;
+        const shapePool = isOwnersRand ? EMBLEM_PARTS_CATALOG.shapes : EMBLEM_PARTS_CATALOG.shapes.filter(x => !lockedShapes.has(x.id));
+        const patPool = isOwnersRand ? EMBLEM_PARTS_CATALOG.patterns : EMBLEM_PARTS_CATALOG.patterns.filter(x => !lockedEmbPats.has(x.id));
+        _clubIdentityDraft.emblem.shape = pick(shapePool.length ? shapePool : EMBLEM_PARTS_CATALOG.shapes).id;
+        _clubIdentityDraft.emblem.pattern = pick(patPool.length ? patPool : EMBLEM_PARTS_CATALOG.patterns).id;
         _clubIdentityDraft.emblem.motif = pick(EMBLEM_PARTS_CATALOG.motifs).id;
         _clubIdentityDraft.emblem.banner = pick(EMBLEM_PARTS_CATALOG.banners).id;
         _clubIdentityDraft.emblem.primaryColor = pCol;
@@ -59661,10 +59670,11 @@ function bindClubIdentityModalEvents() {
           : pick(pal);
         const sCol = pickDistColor(pCol, 120);
         const aCol = pick(pal.filter(c => c !== pCol));
+        const kitPatPool = isOwnersRand ? KIT_PARTS_CATALOG.patterns : KIT_PARTS_CATALOG.patterns.filter(x => !lockedKitPats.has(x.id));
         side.primary = pCol;
         side.secondary = sCol;
         side.accent = aCol;
-        side.pattern = pick(KIT_PARTS_CATALOG.patterns).id;
+        side.pattern = pick(kitPatPool.length ? kitPatPool : KIT_PARTS_CATALOG.patterns).id;
         side.collar = pick(KIT_PARTS_CATALOG.collars).id;
         side.sleeve = pick(KIT_PARTS_CATALOG.sleeves).id;
       }
@@ -63391,22 +63401,22 @@ function openPlayerEditorModal(playerId) {
   }
 
   const hairStyles = (typeof AVATAR_HAIR_STYLES !== 'undefined' && Array.isArray(AVATAR_HAIR_STYLES))
-    ? AVATAR_HAIR_STYLES.map(x => typeof x === 'string' ? x : (x.key || x.id || x.name)).filter(Boolean)
-    : ['short', 'fade', 'part', 'curly', 'slick', 'buzz'];
+    ? AVATAR_HAIR_STYLES.map(v => ({ value: v, label: (typeof AVATAR_HAIR_STYLE_LABELS !== 'undefined' && AVATAR_HAIR_STYLE_LABELS[v]) || v }))
+    : [{ value: 'short', label: '短髪' }];
   const hairColors = (typeof AVATAR_HAIR_COLORS !== 'undefined' && Array.isArray(AVATAR_HAIR_COLORS))
-    ? AVATAR_HAIR_COLORS.map(x => typeof x === 'string' ? x : (x.key || x.id || x.name)).filter(Boolean)
-    : ['black', 'brown', 'light_brown', 'blond', 'platinum', 'auburn'];
+    ? AVATAR_HAIR_COLORS.map(x => ({ value: x.key, label: x.label || x.key }))
+    : [{ value: 'black', label: '黒' }];
   const skinTones = (typeof AVATAR_SKIN_TONES !== 'undefined' && Array.isArray(AVATAR_SKIN_TONES))
-    ? AVATAR_SKIN_TONES.map(x => typeof x === 'string' ? x : (x.key || x.id || x.name)).filter(Boolean)
-    : ['fair', 'tan', 'olive', 'dark_brown', 'deep_black'];
-  const facialHairs = (typeof AVATAR_FACIAL_HAIR !== 'undefined' && Array.isArray(AVATAR_FACIAL_HAIR))
-    ? AVATAR_FACIAL_HAIR
-    : ['none', 'stubble', 'mustache', 'goatee', 'beard', 'full_beard'];
-  const accessories = (typeof AVATAR_ACCESSORIES !== 'undefined' && Array.isArray(AVATAR_ACCESSORIES))
-    ? AVATAR_ACCESSORIES
-    : ['none', 'glasses', 'round_glasses', 'band', 'hairtie'];
+    ? AVATAR_SKIN_TONES.map(x => ({ value: x.key, label: x.label || x.key }))
+    : [{ value: 'fair', label: '色白' }];
+  const facialLabels = { none: 'なし', stubble: '無精ヒゲ', mustache: '口ヒゲ', goatee: 'アゴヒゲ', beard: 'ヒゲ', full_beard: 'フルビアード' };
+  const facialHairs = ((typeof AVATAR_FACIAL_HAIR !== 'undefined' && Array.isArray(AVATAR_FACIAL_HAIR)) ? AVATAR_FACIAL_HAIR : ['none'])
+    .map(v => ({ value: v, label: facialLabels[v] || v }));
+  const accLabels = { none: 'なし', glasses: 'メガネ', round_glasses: '丸メガネ', band: 'ヘアバンド', hairtie: 'ヘアタイ' };
+  const accessories = ((typeof AVATAR_ACCESSORIES !== 'undefined' && Array.isArray(AVATAR_ACCESSORIES)) ? AVATAR_ACCESSORIES : ['none'])
+    .map(v => ({ value: v, label: accLabels[v] || v }));
 
-  const optsHtml = (arr, cur) => arr.map(v => `<option value="${escapeCommHtml(v)}" ${String(cur || '') === String(v) ? 'selected' : ''}>${escapeCommHtml(v)}</option>`).join('');
+  const optsHtml = (arr, cur) => arr.map(it => `<option value="${escapeCommHtml(it.value)}" ${String(cur || '') === String(it.value) ? 'selected' : ''}>${escapeCommHtml(it.label)}</option>`).join('');
 
   const bodyEl = modal.querySelector('#player-editor-body');
   const drawPreview = () => {
@@ -63433,11 +63443,11 @@ function openPlayerEditorModal(playerId) {
       <input type="text" id="pe-input-fullname" class="settings-select" maxlength="32" value="${escapeCommHtml(draft.fullName)}">
     </div>
     <div class="player-editor-grid">
-      <label class="player-editor-field"><span class="player-editor-label">肌トーン</span><select id="pe-sel-skin" class="settings-select mono">${optsHtml(skinTones, draft.avatarData.skinTone || draft.avatarData.skin)}</select></label>
-      <label class="player-editor-field"><span class="player-editor-label">髪型</span><select id="pe-sel-hair" class="settings-select mono">${optsHtml(hairStyles, draft.avatarData.hairStyle)}</select></label>
-      <label class="player-editor-field"><span class="player-editor-label">髪色</span><select id="pe-sel-haircolor" class="settings-select mono">${optsHtml(hairColors, draft.avatarData.hairColor)}</select></label>
-      <label class="player-editor-field"><span class="player-editor-label">ヒゲ</span><select id="pe-sel-facial" class="settings-select mono">${optsHtml(facialHairs, draft.avatarData.facialHair || 'none')}</select></label>
-      <label class="player-editor-field"><span class="player-editor-label">アクセサリ</span><select id="pe-sel-acc" class="settings-select mono">${optsHtml(accessories, draft.avatarData.accessories || 'none')}</select></label>
+      <label class="player-editor-field"><span class="player-editor-label">肌トーン</span><select id="pe-sel-skin" class="settings-select">${optsHtml(skinTones, draft.avatarData.skinColor || draft.avatarData.skinTone || 'tan')}</select></label>
+      <label class="player-editor-field"><span class="player-editor-label">髪型</span><select id="pe-sel-hair" class="settings-select">${optsHtml(hairStyles, draft.avatarData.hairStyle)}</select></label>
+      <label class="player-editor-field"><span class="player-editor-label">髪色</span><select id="pe-sel-haircolor" class="settings-select">${optsHtml(hairColors, draft.avatarData.hairColor)}</select></label>
+      <label class="player-editor-field"><span class="player-editor-label">ヒゲ</span><select id="pe-sel-facial" class="settings-select">${optsHtml(facialHairs, draft.avatarData.facialHair || 'none')}</select></label>
+      <label class="player-editor-field"><span class="player-editor-label">アクセサリ</span><select id="pe-sel-acc" class="settings-select">${optsHtml(accessories, draft.avatarData.accessories || 'none')}</select></label>
     </div>
   `;
   drawPreview();
@@ -63456,11 +63466,10 @@ function openPlayerEditorModal(playerId) {
     if (!el) return;
     el.addEventListener('change', () => {
       draft.avatarData[key] = el.value;
-      if (key === 'skinTone') draft.avatarData.skin = el.value;
       drawPreview();
     });
   };
-  bindSel('#pe-sel-skin', 'skinTone');
+  bindSel('#pe-sel-skin', 'skinColor');
   bindSel('#pe-sel-hair', 'hairStyle');
   bindSel('#pe-sel-haircolor', 'hairColor');
   bindSel('#pe-sel-facial', 'facialHair');
@@ -63470,9 +63479,9 @@ function openPlayerEditorModal(playerId) {
   randBtn.onclick = () => {
     if (typeof generateAvatarData === 'function') {
       draft.avatarData = generateAvatarData(target.nationality || 'England', target.age || 22);
-      bodyEl.querySelector('#pe-sel-skin').value = draft.avatarData.skinTone || draft.avatarData.skin || skinTones[0];
-      bodyEl.querySelector('#pe-sel-hair').value = draft.avatarData.hairStyle || hairStyles[0];
-      bodyEl.querySelector('#pe-sel-haircolor').value = draft.avatarData.hairColor || hairColors[0];
+      bodyEl.querySelector('#pe-sel-skin').value = draft.avatarData.skinColor || skinTones[0].value;
+      bodyEl.querySelector('#pe-sel-hair').value = draft.avatarData.hairStyle || hairStyles[0].value;
+      bodyEl.querySelector('#pe-sel-haircolor').value = draft.avatarData.hairColor || hairColors[0].value;
       bodyEl.querySelector('#pe-sel-facial').value = draft.avatarData.facialHair || 'none';
       bodyEl.querySelector('#pe-sel-acc').value = draft.avatarData.accessories || 'none';
       drawPreview();

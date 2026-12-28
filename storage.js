@@ -3969,7 +3969,7 @@ function parseSaveBackupJson(jsonText) {
   }
   const normalizedSlots = {};
   let validCount = 0;
-  for (let sid = 1; sid <= SAVE_SLOT_COUNT; sid++) {
+  for (let sid = 1; sid <= 10; sid++) {
     const candidate = parsed.slots[String(sid)];
     if (isValidSaveSlotPayload(candidate)) {
       normalizedSlots[sid] = candidate;
@@ -4006,7 +4006,7 @@ async function importAllSaveDataFromJson(jsonText) {
 
   try {
     await deleteSaveFromIndexedDB('all');
-    for (let sid = 1; sid <= SAVE_SLOT_COUNT; sid++) {
+    for (let sid = 1; sid <= 10; sid++) {
       try { localStorage.removeItem(getSlotStorageKey(sid)); } catch (e) {}
       __idbCachedSavesBySlot[sid] = null;
     }
@@ -4014,7 +4014,7 @@ async function importAllSaveDataFromJson(jsonText) {
 
     let restoredActive = parsed.activeSlot;
     if (!parsed.slots[restoredActive]) {
-      for (let sid = 1; sid <= SAVE_SLOT_COUNT; sid++) {
+      for (let sid = 1; sid <= 10; sid++) {
         if (parsed.slots[sid]) {
           restoredActive = sid;
           break;
@@ -4023,7 +4023,7 @@ async function importAllSaveDataFromJson(jsonText) {
     }
     setActiveSaveSlot(restoredActive);
 
-    for (let sid = 1; sid <= SAVE_SLOT_COUNT; sid++) {
+    for (let sid = 1; sid <= 10; sid++) {
       const slotData = parsed.slots[sid];
       if (!slotData) continue;
       const serialized = JSON.stringify(slotData);
