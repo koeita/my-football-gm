@@ -27,6 +27,11 @@
     ownersPack: 'owners_pack',
     ownersComplete: 'owners_complete'
   };
+  const DEFAULT_PRICES = {
+    removeAds: '¥480',
+    ownersPack: '¥780',
+    ownersComplete: '¥980'
+  };
   const INTERSTITIAL_COOLDOWN_MS = 5 * 60 * 1000; // 5分クールダウン
 
   const DEFAULT_CUSTOM_RULES = {
@@ -46,6 +51,10 @@
   let adMobInitialized = false;
   let revenueCatInitialized = false;
   let isBusy = false;
+  let storePrices = { removeAds: null, ownersPack: null, ownersComplete: null };
+  let storePriceValues = { removeAds: null, ownersPack: null, ownersComplete: null };
+  let storeCurrencyCode = null;
+  let offeringsFetched = false;
 
   function loadState() {
     try {
@@ -160,6 +169,66 @@
     saveState();
   }
 
+  async function fetchOfferingsPrices(force = false) {
+    if (!revenueCatInitialized) return false;
+    if (offeringsFetched && !force) return true;
+    const Purchases = getPlugin('Purchases');
+    if (!Purchases || typeof Purchases.getOfferings !== 'function') return false;
+    try {
+      const offerings = await Purchases.getOfferings();
+      const pkgList = (offerings && offerings.current && Array.isArray(offerings.current.availablePackages))
+        ? offerings.current.availablePackages
+        : [];
+      for (const key of ['removeAds', 'ownersPack', 'ownersComplete']) {
+        const targetId = PRODUCT_IDS[key];
+        const matched = pkgList.find(p => p && p.product && p.product.identifier === targetId);
+        if (matched && matched.product) {
+          if (typeof matched.product.priceString === 'string' && matched.product.priceString) {
+            storePrices[key] = matched.product.priceString;
+          }
+          if (typeof matched.product.price === 'number' && Number.isFinite(matched.product.price)) {
+            storePriceValues[key] = matched.product.price;
+          }
+          if (!storeCurrencyCode && typeof matched.product.currencyCode === 'string' && matched.product.currencyCode) {
+            storeCurrencyCode = matched.product.currencyCode;
+          }
+        }
+      }
+      offeringsFetched = true;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function getDisplayPrice(productKey) {
+    return storePrices[productKey] || DEFAULT_PRICES[productKey] || '';
+  }
+
+  function getCompleteBundleSaveLabel() {
+    const pRem = storePriceValues.removeAds;
+    const pOwn = storePriceValues.ownersPack;
+    const pCom = storePriceValues.ownersComplete;
+    if (typeof pRem === 'number' && typeof pOwn === 'number' && typeof pCom === 'number') {
+      const diff = (pRem + pOwn) - pCom;
+      if (diff <= 0) return '';
+      if (storeCurrencyCode === 'JPY') {
+        return `¥${Math.round(diff).toLocaleString()}お得`;
+      }
+      try {
+        if (storeCurrencyCode && typeof Intl !== 'undefined' && typeof Intl.NumberFormat === 'function') {
+          const formatted = new Intl.NumberFormat(undefined, { style: 'currency', currency: storeCurrencyCode }).format(diff);
+          return `${formatted}お得`;
+        }
+      } catch (_) {}
+      return 'セットでお得';
+    }
+    if (storePrices.ownersComplete || storePrices.removeAds || storePrices.ownersPack) {
+      return 'セットでお得';
+    }
+    return '¥280お得';
+  }
+
   async function initRevenueCat() {
     if (revenueCatInitialized) return true;
     if (!isNativeIos() || !REVENUECAT_IOS_API_KEY) return false;
@@ -172,6 +241,7 @@
         applyEntitlements(info.customerInfo.entitlements);
       }
       revenueCatInitialized = true;
+      await fetchOfferingsPrices();
       return true;
     } catch (_) {
       return false;
@@ -256,6 +326,13 @@
         if (res && res.customerInfo && res.customerInfo.entitlements) {
           applyEntitlements(res.customerInfo.entitlements);
         }
+      } else if (isNativeIos()) {
+        // 本番iOS端末ではストア未接続時にモック購入へフォールバックしない
+        const errMsg = REVENUECAT_IOS_API_KEY
+          ? 'ストアに接続できませんでした。通信環境をご確認ください。'
+          : '現在ストアの準備中です。しばらくしてからお試しください。';
+        notify(errMsg, 'error');
+        return false;
       } else {
         // ブラウザ・開発テスト用モック購入
         if (productKey === 'ownersComplete') {
@@ -305,6 +382,13 @@
             ? 'オーナーズ拡張パックを復元しました'
             : (hasRemoveAds() ? '広告削除パックを復元しました' : '復元可能な購入履歴はありませんでした'));
         notify(restoreMsg, (hasRemoveAds() || hasOwnersPack()) ? 'success' : 'info');
+      } else if (isNativeIos()) {
+        // 本番iOS端末ではストア未接続時にモック復元へフォールバックしない
+        const errMsg = REVENUECAT_IOS_API_KEY
+          ? 'ストアに接続できませんでした。通信環境をご確認ください。'
+          : '現在ストアの準備中です。しばらくしてからお試しください。';
+        notify(errMsg, 'error');
+        return false;
       } else {
         const mockMsg = hasCompletePack()
           ? 'オーナーズ完全版（有効中）を確認しました'
@@ -413,6 +497,10 @@
           return true;
         }
         notify('広告を最後まで視聴すると特典を受け取れます', 'info');
+        return false;
+      } else if (isNativeIos()) {
+        // 本番iOS端末ではAdMob未初期化・オフライン時に無料リワード付与しない
+        notify('広告を読み込めませんでした。通信環境をご確認のうえお試しください。', 'warning');
         return false;
       }
       // ブラウザ／開発環境モック：即時完了シミュレーション
@@ -559,8 +647,18 @@
         ? '<button type="button" class="btn btn-secondary btn-sm" disabled>対象外</button>'
         : '<button type="button" class="btn btn-primary btn-sm" data-shop-buy="ownersComplete">購入</button>');
 
+    const completePrice = getDisplayPrice('ownersComplete');
+    const removePrice = getDisplayPrice('removeAds');
+    const ownersPrice = getDisplayPrice('ownersPack');
+    const saveLabel = getCompleteBundleSaveLabel();
+    const devNoteHtml = liveMode
+      ? ''
+      : (isNativeIos()
+        ? '<div class="shop-dev-note mono">ストア接続準備中（テスト環境）</div>'
+        : '<div class="shop-dev-note mono">開発プレビュー：テスト用購入が動作します</div>');
+
     bodyEl.innerHTML = `
-      ${liveMode ? '' : '<div class="shop-dev-note mono">開発プレビュー：テスト用購入が動作します</div>'}
+      ${devNoteHtml}
       <div class="commercial-flat-list">
         <div class="shop-product-row is-featured-bundle">
           <div class="shop-product-info">
@@ -568,7 +666,7 @@
               <strong class="shop-product-name">オーナーズ完全版</strong>
               ${ownsComplete
                 ? '<span class="shop-owned-inline accent-green">有効中</span>'
-                : '<span class="shop-price-inline mono accent-gold">¥980</span><span class="shop-save-inline mono accent-green">¥280お得</span>'}
+                : `<span class="shop-price-inline mono accent-gold">${completePrice}</span>${saveLabel ? `<span class="shop-save-inline mono accent-green">${saveLabel}</span>` : ''}`}
             </div>
             <div class="shop-product-perks">
               <span>広告削除パック ＋ オーナーズ拡張パックの全内容</span>
@@ -583,7 +681,7 @@
           <div class="shop-product-info">
             <div class="shop-product-title-line">
               <strong class="shop-product-name">広告削除パック</strong>
-              ${ownsRemove ? '<span class="shop-owned-inline accent-green">有効中</span>' : '<span class="shop-price-inline mono">¥480</span>'}
+              ${ownsRemove ? '<span class="shop-owned-inline accent-green">有効中</span>' : `<span class="shop-price-inline mono">${removePrice}</span>`}
             </div>
             <div class="shop-product-perks">
               <span>全画面広告を非表示</span>
@@ -599,7 +697,7 @@
           <div class="shop-product-info">
             <div class="shop-product-title-line">
               <strong class="shop-product-name">オーナーズ拡張パック</strong>
-              ${ownsOwners ? '<span class="shop-owned-inline accent-green">有効中</span>' : '<span class="shop-price-inline mono">¥780</span>'}
+              ${ownsOwners ? '<span class="shop-owned-inline accent-green">有効中</span>' : `<span class="shop-price-inline mono">${ownersPrice}</span>`}
             </div>
             <div class="shop-product-perks">
               <span>解任なし（オーナー保護）・カスタム難易度</span>
@@ -642,6 +740,14 @@
     renderShopModal();
     modal.classList.remove('hidden');
     if (typeof root.setBodyModalLock === 'function') root.setBodyModalLock(true);
+    if (isNativeIos() && !offeringsFetched) {
+      initRevenueCat().then((ok) => {
+        if (!ok) return;
+        return fetchOfferingsPrices().then((fetched) => {
+          if (fetched) renderShopModal();
+        });
+      }).catch(() => {});
+    }
   }
 
   function closeShopModal() {
@@ -718,6 +824,8 @@
     openShopModal,
     closeShopModal,
     renderSettingsMonetizationSection,
+    getDisplayPrice,
+    fetchOfferingsPrices,
     _resetForTest
   };
 

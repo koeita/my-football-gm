@@ -119,7 +119,15 @@
     if (!isNativePlatform()) return false;
     const Filesystem = getPlugin('Filesystem');
     if (!Filesystem || typeof Filesystem.deleteFile !== 'function') return false;
-    const targets = slotId === 'all' ? [1, 2, 3] : [Number(slotId) || 1];
+    const maxSlots = Math.max(
+      10,
+      (root.AppMonetization && typeof root.AppMonetization.getMaxSaveSlots === 'function')
+        ? Number(root.AppMonetization.getMaxSaveSlots()) || 10
+        : 10
+    );
+    const targets = slotId === 'all'
+      ? Array.from({ length: maxSlots }, (_, i) => i + 1)
+      : [Number(slotId) || 1];
     for (const sid of targets) {
       try {
         await Filesystem.deleteFile({
