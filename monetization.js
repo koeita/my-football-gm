@@ -19,11 +19,13 @@
   };
   const PRODUCT_IDS = {
     removeAds: 'com.koeita.footballgm.remove_ads',
-    ownersPack: 'com.koeita.footballgm.owners_pack'
+    ownersPack: 'com.koeita.footballgm.owners_pack',
+    ownersComplete: 'com.koeita.footballgm.owners_complete'
   };
   const ENTITLEMENTS = {
     removeAds: 'remove_ads',
-    ownersPack: 'owners_pack'
+    ownersPack: 'owners_pack',
+    ownersComplete: 'owners_complete'
   };
   const INTERSTITIAL_COOLDOWN_MS = 5 * 60 * 1000; // 5分クールダウン
 
@@ -99,7 +101,11 @@
   }
 
   function hasRemoveAds() {
-    return Boolean(state.removeAds || state.ownersPack);
+    return Boolean(state.removeAds);
+  }
+
+  function hasCompletePack() {
+    return Boolean(state.removeAds && state.ownersPack);
   }
 
   function getMaxSaveSlots() {
@@ -146,8 +152,9 @@
   function applyEntitlements(entitlementsObj) {
     if (!entitlementsObj || typeof entitlementsObj !== 'object') return;
     const active = entitlementsObj.active || entitlementsObj;
-    const nextOwners = Boolean(active[ENTITLEMENTS.ownersPack]);
-    const nextRemove = Boolean(active[ENTITLEMENTS.removeAds] || nextOwners);
+    const nextComplete = Boolean(active[ENTITLEMENTS.ownersComplete]);
+    const nextOwners = Boolean(nextComplete || active[ENTITLEMENTS.ownersPack]);
+    const nextRemove = Boolean(nextComplete || active[ENTITLEMENTS.removeAds]);
     state.ownersPack = nextOwners;
     state.removeAds = nextRemove;
     saveState();
@@ -210,14 +217,24 @@
 
   async function purchase(productKey) {
     if (isBusy) return false;
-    if (productKey !== 'removeAds' && productKey !== 'ownersPack') return false;
+    if (productKey !== 'removeAds' && productKey !== 'ownersPack' && productKey !== 'ownersComplete') return false;
     if (productKey === 'removeAds' && hasRemoveAds()) {
-      notify('広告削除はすでに有効です', 'info');
+      notify('広告削除パックはすでに有効です', 'info');
       return true;
     }
     if (productKey === 'ownersPack' && hasOwnersPack()) {
       notify('オーナーズ拡張パックはすでに購入済みです', 'info');
       return true;
+    }
+    if (productKey === 'ownersComplete') {
+      if (hasCompletePack()) {
+        notify('オーナーズ完全版はすでに有効です', 'info');
+        return true;
+      }
+      if (hasRemoveAds() || hasOwnersPack()) {
+        notify('単品購入済みのため、もう一方の単品パックをご購入ください', 'info');
+        return false;
+      }
     }
 
     isBusy = true;
@@ -241,9 +258,11 @@
         }
       } else {
         // ブラウザ・開発テスト用モック購入
-        if (productKey === 'ownersPack') {
+        if (productKey === 'ownersComplete') {
           state.ownersPack = true;
           state.removeAds = true;
+        } else if (productKey === 'ownersPack') {
+          state.ownersPack = true;
         } else {
           state.removeAds = true;
         }
@@ -252,12 +271,10 @@
       if (root.AppNative && typeof root.AppNative.hapticNotification === 'function') {
         root.AppNative.hapticNotification('success');
       }
-      notify(
-        productKey === 'ownersPack'
-          ? 'オーナーズ拡張パックを有効化しました（テスト/モック含む）'
-          : '広告削除パックを有効化しました',
-        'success'
-      );
+      const doneMsg = productKey === 'ownersComplete'
+        ? 'オーナーズ完全版を有効化しました'
+        : (productKey === 'ownersPack' ? 'オーナーズ拡張パックを有効化しました' : '広告削除パックを有効化しました');
+      notify(doneMsg, 'success');
       refreshUI();
       return true;
     } catch (err) {
@@ -282,19 +299,19 @@
         if (res && res.customerInfo && res.customerInfo.entitlements) {
           applyEntitlements(res.customerInfo.entitlements);
         }
-        notify(
-          hasOwnersPack()
+        const restoreMsg = hasCompletePack()
+          ? 'オーナーズ完全版を復元しました'
+          : (hasOwnersPack()
             ? 'オーナーズ拡張パックを復元しました'
-            : (hasRemoveAds() ? '広告削除パックを復元しました' : '復元可能な購入履歴はありませんでした'),
-          hasRemoveAds() ? 'success' : 'info'
-        );
+            : (hasRemoveAds() ? '広告削除パックを復元しました' : '復元可能な購入履歴はありませんでした'));
+        notify(restoreMsg, (hasRemoveAds() || hasOwnersPack()) ? 'success' : 'info');
       } else {
-        notify(
-          hasOwnersPack()
+        const mockMsg = hasCompletePack()
+          ? 'オーナーズ完全版（有効中）を確認しました'
+          : (hasOwnersPack()
             ? 'オーナーズ拡張パック（有効中）を確認しました'
-            : (hasRemoveAds() ? '広告削除パック（有効中）を確認しました' : '購入済みのアイテムはありません（モック環境）'),
-          hasRemoveAds() ? 'success' : 'info'
-        );
+            : (hasRemoveAds() ? '広告削除パック（有効中）を確認しました' : '購入済みのアイテムはありません（モック環境）'));
+        notify(mockMsg, (hasRemoveAds() || hasOwnersPack()) ? 'success' : 'info');
       }
       refreshUI();
       return true;
@@ -532,16 +549,41 @@
     if (!bodyEl) return;
     const ownsRemove = hasRemoveAds();
     const ownsOwners = hasOwnersPack();
+    const ownsComplete = hasCompletePack();
+    const partialOwned = !ownsComplete && (ownsRemove || ownsOwners);
     const liveMode = isLivePurchasesAvailable();
+
+    const completeActionBtn = ownsComplete
+      ? '<button type="button" class="btn btn-secondary btn-sm" disabled>購入済</button>'
+      : (partialOwned
+        ? '<button type="button" class="btn btn-secondary btn-sm" disabled>対象外</button>'
+        : '<button type="button" class="btn btn-primary btn-sm" data-shop-buy="ownersComplete">購入</button>');
 
     bodyEl.innerHTML = `
       ${liveMode ? '' : '<div class="shop-dev-note mono">開発プレビュー：テスト用購入が動作します</div>'}
       <div class="commercial-flat-list">
+        <div class="shop-product-row is-featured-bundle">
+          <div class="shop-product-info">
+            <div class="shop-product-title-line">
+              <strong class="shop-product-name">オーナーズ完全版</strong>
+              ${ownsComplete
+                ? '<span class="shop-owned-inline accent-green">有効中</span>'
+                : '<span class="shop-price-inline mono accent-gold">¥980</span><span class="shop-save-inline mono accent-green">¥280お得</span>'}
+            </div>
+            <div class="shop-product-perks">
+              <span>広告削除パック ＋ オーナーズ拡張パックの全内容</span>
+              <span>両方まとめてお得に解放</span>
+              ${partialOwned ? '<span class="shop-bundle-note">単品購入済みのため、未購入の単品をご利用ください</span>' : ''}
+            </div>
+          </div>
+          <div class="shop-product-action">${completeActionBtn}</div>
+        </div>
+
         <div class="shop-product-row">
           <div class="shop-product-info">
             <div class="shop-product-title-line">
               <strong class="shop-product-name">広告削除パック</strong>
-              ${ownsRemove ? '<span class="shop-owned-inline accent-green">有効中</span>' : '<span class="shop-price-inline mono">¥480〜</span>'}
+              ${ownsRemove ? '<span class="shop-owned-inline accent-green">有効中</span>' : '<span class="shop-price-inline mono">¥480</span>'}
             </div>
             <div class="shop-product-perks">
               <span>全画面広告を非表示</span>
@@ -557,10 +599,9 @@
           <div class="shop-product-info">
             <div class="shop-product-title-line">
               <strong class="shop-product-name">オーナーズ拡張パック</strong>
-              ${ownsOwners ? '<span class="shop-owned-inline accent-green">有効中</span>' : '<span class="shop-price-inline mono accent-gold">¥980〜</span>'}
+              ${ownsOwners ? '<span class="shop-owned-inline accent-green">有効中</span>' : '<span class="shop-price-inline mono">¥780</span>'}
             </div>
             <div class="shop-product-perks">
-              <span>広告削除パックの全内容</span>
               <span>解任なし（オーナー保護）・カスタム難易度</span>
               <span>全クラブ編集解放（名称・エンブレム・カラー）</span>
               <span>セーブスロット拡張（3枠 → 10枠）</span>
@@ -579,7 +620,7 @@
         : `<div class="shop-custom-section is-locked">
         <div class="shop-section-head">
           <span>オーナーズ設定</span>
-          <span class="text-muted mono">拡張パック専用</span>
+          <span class="text-muted mono">拡張パック / 完全版</span>
         </div>
         ${buildOwnersRulesRowsHtml('owners-rule', false)}
       </div>`}
@@ -614,8 +655,11 @@
     const statusEl = document.getElementById('settings-monetization-status');
     const ownsOwners = hasOwnersPack();
     if (statusEl) {
-      if (ownsOwners) {
-        statusEl.textContent = 'オーナーズ拡張パック有効';
+      if (hasCompletePack()) {
+        statusEl.textContent = 'オーナーズ完全版有効';
+        statusEl.className = 'mono accent-green';
+      } else if (ownsOwners) {
+        statusEl.textContent = 'オーナーズ拡張パック有効（広告あり）';
         statusEl.className = 'mono accent-green';
       } else if (hasRemoveAds()) {
         statusEl.textContent = '広告削除パック有効';
@@ -660,6 +704,7 @@
     initAll,
     hasRemoveAds,
     hasOwnersPack,
+    hasCompletePack,
     getMaxSaveSlots,
     getCustomRules,
     setCustomRules,
