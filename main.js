@@ -7263,7 +7263,7 @@ function showAppInfoPopup() {
       </div>
       <div class="glossary-kv-row">
         <span class="glossary-kv-label">プライバシー</span>
-        <span class="glossary-kv-text">個人情報・位置情報・広告ID・利用履歴などの収集および外部送信は一切行いません。すべてのセーブデータは端末内のみに保存されます。</span>
+        <span class="glossary-kv-text">セーブデータと設定は端末内のみに保存されます。広告配信（Google AdMob）およびアプリ内課金処理（RevenueCat）を利用する場合、各SDKが規定の範囲で識別子・購入情報を扱うことがあります。</span>
       </div>
       <div class="glossary-kv-row">
         <span class="glossary-kv-label">バックアップ</span>
@@ -22303,6 +22303,9 @@ function renderYouthScoutingPanel() {
       AppMonetization.claimRewardedBenefit('youth_scout_slot', (res) => {
         gameState.bonusYouthScoutSlotsSeasonNum = Number(gameState.season || 1);
         gameState.bonusYouthScoutSlotsSeason = 1;
+        if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') {
+          saveGameToStorage(true);
+        }
         if (typeof showToast === 'function') {
           showToast(res && res.skippedAd ? '今シーズンのユーススカウト派遣枠を+1しました' : '特典適用：今シーズンのユーススカウト派遣枠が+1されました', 'success');
         }
@@ -38279,23 +38282,43 @@ function getAvailableSponsorOffers(club, slotKey) {
   const rerollCount = (typeof gameState !== 'undefined' && gameState.sponsorRerollCountBySlot && gameState.sponsorRerollCountBySlot[slotKey])
     ? Number(gameState.sponsorRerollCountBySlot[slotKey])
     : 0;
-  const seedStr = `sp_rot_${(club && club.id) || 'club'}_s${seasonNum}_${slotKey}_r${rerollCount}`;
-  let seedHash = 2166136261;
-  for (let i = 0; i < seedStr.length; i++) {
-    seedHash ^= seedStr.charCodeAt(i);
-    seedHash = Math.imul(seedHash, 16777619);
-  }
-  const nextRand = () => {
-    seedHash = (Math.imul(seedHash, 1664525) + 1013904223) >>> 0;
-    return seedHash / 4294967296;
+  const baseSeedPrefix = `sp_rot_${(club && club.id) || 'club'}_s${seasonNum}_${slotKey}`;
+  const shuffleWithSeed = (arr, seedStr) => {
+    const out = arr.slice();
+    let seedHash = 2166136261;
+    for (let i = 0; i < seedStr.length; i++) {
+      seedHash ^= seedStr.charCodeAt(i);
+      seedHash = Math.imul(seedHash, 16777619);
+    }
+    const nextRand = () => {
+      seedHash = (Math.imul(seedHash, 1664525) + 1013904223) >>> 0;
+      return seedHash / 4294967296;
+    };
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(nextRand() * (i + 1));
+      const tmp = out[i];
+      out[i] = out[j];
+      out[j] = tmp;
+    }
+    return out;
   };
-  for (let i = basePool.length - 1; i > 0; i--) {
-    const j = Math.floor(nextRand() * (i + 1));
-    const tmp = basePool[i];
-    basePool[i] = basePool[j];
-    basePool[j] = tmp;
+  const keyOfTpl = (t) => String((t && (t.id || t.name)) || '');
+  const initialShuffled = shuffleWithSeed(basePool, `${baseSeedPrefix}_r0`);
+  let pickedTemplates;
+  if (rerollCount <= 0) {
+    pickedTemplates = initialShuffled.slice(0, needCount);
+  } else {
+    const excludeKeys = new Set(initialShuffled.slice(0, needCount).map(keyOfTpl));
+    if (rerollCount > 1) {
+      const prevShuffled = shuffleWithSeed(basePool, `${baseSeedPrefix}_r${rerollCount - 1}`);
+      prevShuffled.slice(0, needCount).forEach(t => excludeKeys.add(keyOfTpl(t)));
+    }
+    const freshPool = basePool.filter(t => !excludeKeys.has(keyOfTpl(t)));
+    const freshShuffled = shuffleWithSeed(freshPool, `${baseSeedPrefix}_r${rerollCount}`);
+    const fallbackPool = basePool.filter(t => excludeKeys.has(keyOfTpl(t)));
+    const fallbackShuffled = shuffleWithSeed(fallbackPool, `${baseSeedPrefix}_r${rerollCount}_fb`);
+    pickedTemplates = freshShuffled.concat(fallbackShuffled).slice(0, needCount);
   }
-  const pickedTemplates = basePool.slice(0, needCount);
   const matchBoostPct = slotKey === 'chest' ? 8 : (slotKey === 'stadium' ? 6 : 4);
 
   const bonusProfile = typeof resolveClubSponsorBonusProfile === 'function'
@@ -38776,6 +38799,9 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
             gameState.sponsorRerollCountBySlot = {};
           }
           gameState.sponsorRerollCountBySlot[slotKey] = Number(gameState.sponsorRerollCountBySlot[slotKey] || 0) + 1;
+          if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') {
+            saveGameToStorage(true);
+          }
           const nextOffers = getAvailableSponsorOffers(st.club, slotKey);
           if (slotKey === 'partners') {
             const existingCount = (st.club.sponsors.partners || []).filter(Boolean).length;

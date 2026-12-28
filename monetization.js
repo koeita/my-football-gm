@@ -574,13 +574,15 @@
         </div>
       </div>
 
-      <div class="shop-custom-section ${ownsOwners ? '' : 'is-locked'}">
+      ${ownsOwners
+        ? '<div class="shop-owned-note">オーナーズ設定は「環境設定」からいつでも変更できます。</div>'
+        : `<div class="shop-custom-section is-locked">
         <div class="shop-section-head">
           <span>オーナーズ設定</span>
-          ${ownsOwners ? '<span class="accent-green mono">解放済</span>' : '<span class="text-muted mono">拡張パック専用</span>'}
+          <span class="text-muted mono">拡張パック専用</span>
         </div>
-        ${buildOwnersRulesRowsHtml('owners-rule', ownsOwners)}
-      </div>
+        ${buildOwnersRulesRowsHtml('owners-rule', false)}
+      </div>`}
     `;
 
     bodyEl.querySelectorAll('[data-shop-buy]').forEach(btn => {

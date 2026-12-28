@@ -10023,7 +10023,7 @@ body.main-menu-active {
 
 .main-menu-screen::before {
   content: '';
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 1;
   background: linear-gradient(
@@ -10341,6 +10341,11 @@ body.main-menu-active {
   display: flex;
   flex-direction: column;
   width: 100%;
+  max-height: min(50dvh, 410px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 .menu-slot-row {
   padding: 13px 4px;
@@ -32426,7 +32431,7 @@ button.hof-record-name {
 }
 
 .glossary-kv-label {
-  width: 58px;
+  width: 84px;
   flex-shrink: 0;
   font-size: 11px;
   font-weight: 700;
@@ -50835,13 +50840,13 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 /* 旧プロフ/クラブ詳細内インライン編集ボタンの互換（最上部バー .btn-modal-top-action へ移行済み） */
 
 .btn-modal-top-action {
-  background: transparent;
-  border: none;
-  color: var(--accent-green);
-  font-size: 12px;
+  background: #22272e;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--text-main);
+  font-size: 11.5px;
   font-weight: 700;
-  padding: 4px 8px;
-  margin-right: 2px;
+  padding: 4px 10px;
+  margin-right: 4px;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
@@ -50856,9 +50861,18 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 }
 .btn-modal-top-action:hover,
 .btn-modal-top-action:active {
-  background: rgba(46, 204, 113, 0.12);
+  background: #2c333c;
+  border-color: rgba(255, 255, 255, 0.28);
 }
 
+.shop-owned-note {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
 .settings-owners-rules-container {
   margin-top: 2px;
   padding-top: 6px;
