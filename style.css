@@ -38075,43 +38075,77 @@ body::-webkit-scrollbar,
 
 .club-identity-hero-wrap {
   flex-shrink: 0;
-  padding: 10px 16px;
+  padding: 8px 14px;
   background: #1a1d20;
   border-bottom: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.club-identity-hero-compact {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.club-identity-hero-compact.is-zoomed {
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.club-identity-preview-main {
+  width: 92px;
+  height: 92px;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.club-identity-preview-main.is-zoomed {
+  width: 196px;
+  height: 196px;
+  padding: 10px;
+}
+
+.club-identity-hero-side {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.club-identity-hero {
-  display: flex;
+.club-identity-hero-compact.is-zoomed .club-identity-hero-side {
+  width: 100%;
   align-items: center;
-  justify-content: center;
-  padding: 12px 14px;
 }
 
-.club-identity-preview-main {
-  width: 154px;
-  height: 154px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.club-identity-tools-bar {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
+.club-identity-target-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .club-identity-tools-row {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+.club-identity-hero-compact.is-zoomed .club-identity-tools-row {
+  justify-content: center;
 }
 
 .club-identity-clash-warning {
@@ -38195,9 +38229,40 @@ body::-webkit-scrollbar,
   gap: 5px;
 }
 
+.club-identity-modal-body .ui-kv-row.is-stacked {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 6px;
+}
+
+.club-identity-modal-body .ui-kv-row.is-stacked .ui-kv-label {
+  width: auto !important;
+  padding-top: 0;
+}
+
+.club-identity-modal-body .ui-kv-row.is-stacked .ui-kv-content {
+  width: 100% !important;
+  min-width: 0;
+}
+
+.club-identity-name-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.club-identity-name-wrap .club-identity-name-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+}
+
 .club-identity-swatch {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 4px;
   border: 1px solid rgba(255, 255, 255, 0.22);
   padding: 0;
@@ -38213,8 +38278,8 @@ body::-webkit-scrollbar,
 
 .club-identity-part-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-  gap: 4px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
   width: 100%;
 }
 
@@ -38235,10 +38300,12 @@ body::-webkit-scrollbar,
   -webkit-tap-highlight-color: transparent;
 }
 
-.club-identity-part-btn > span {
+.club-identity-part-btn > span:not(.ci-owners-lock) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .club-identity-part-btn.is-selected {
@@ -38300,22 +38367,19 @@ body::-webkit-scrollbar,
   .club-identity-hero-wrap {
     padding: 8px 12px;
   }
-  .club-identity-hero {
-    padding: 10px 12px;
-  }
   .club-identity-preview-main {
-    width: 128px;
-    height: 128px;
+    width: 88px;
+    height: 88px;
   }
-  .club-identity-preview-main svg {
-    max-width: 122px;
-    max-height: 126px;
+  .club-identity-preview-main.is-zoomed {
+    width: 184px;
+    height: 184px;
   }
   .club-identity-modal-body {
     padding: 4px 12px 12px;
   }
   .club-identity-part-grid {
-    grid-template-columns: repeat(auto-fill, minmax(102px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .club-identity-modal-footer {
     padding: 10px 12px;
@@ -50982,9 +51046,10 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   position: relative;
 }
 .ci-owners-lock {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 800;
   color: var(--accent-gold);
-  margin-left: 2px;
+  margin-left: auto;
   white-space: nowrap;
+  flex-shrink: 0;
 }

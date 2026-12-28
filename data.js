@@ -520,7 +520,7 @@ const EMBLEM_PARTS_CATALOG = {
     { id: 'ring', label: '内周リング' },
     { id: 'pinstripes', label: 'ピンストライプ' },
     { id: 'hoops', label: '太ボーダー' },
-    { id: 'cross', label: 'セントジョージ十字' },
+    { id: 'cross', label: '十字' },
     { id: 'saltire', label: '斜め十字' },
     { id: 'checkers', label: '市松チェッカー' },
     { id: 'center-band', label: '中央縦帯' }

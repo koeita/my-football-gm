@@ -59390,9 +59390,11 @@ function syncClubIdentityPreviewDom(club) {
 
   const mainStage = modal.querySelector('#club-identity-preview-main');
   if (mainStage) {
+    const isZoomed = mainStage.classList.contains('is-zoomed');
     if (subtab === 'emblem') {
+      const embSz = isZoomed ? 168 : 78;
       mainStage.innerHTML = typeof getClubEmblemSvgFromConfig === 'function'
-        ? getClubEmblemSvgFromConfig(emb, 114, 'club-identity-preview-emblem')
+        ? getClubEmblemSvgFromConfig(emb, embSz, 'club-identity-preview-emblem')
         : '';
     } else {
       const sideKit = subtab === 'away' ? aKit : hKit;
@@ -59403,12 +59405,16 @@ function syncClubIdentityPreviewDom(club) {
           emblemConfig: emb,
           overrideKitSpec: sideKit,
           overrideCode: emb.code,
-          width: 138,
-          height: 150,
+          width: isZoomed ? 174 : 76,
+          height: isZoomed ? 188 : 84,
           allowGkOverride: false
         })
         : '';
     }
+  }
+  const targetNameEl = modal.querySelector('#club-identity-target-name');
+  if (targetNameEl) {
+    targetNameEl.textContent = _clubIdentityDraft.clubName || club.name || '';
   }
 
   const clashWarn = modal.querySelector('#club-identity-clash-warning');
@@ -59432,8 +59438,8 @@ function renderClubIdentityModal() {
   const statusEl = modal.querySelector('#club-identity-modal-status');
   if (statusEl) {
     statusEl.textContent = isOwners
-      ? `${club.name}（常時編集可）`
-      : (editable ? `${formatSeasonSlash(gameState.season || 1)} 開幕前編集` : '開幕後は閲覧専用');
+      ? '常時編集可'
+      : (editable ? `${formatSeasonSlash(gameState.season || 1)} 開幕前` : '閲覧専用');
     statusEl.className = `club-identity-modal-status mono ${editable ? 'accent-green' : 'text-muted'}`;
   }
 
@@ -59484,12 +59490,14 @@ function renderClubIdentityModal() {
       return `<button type="button" class="club-identity-chip-btn ${sel ? 'is-selected' : ''}" data-identity-part="emblem.banner" data-value="${b.id}" ${editable ? '' : 'disabled'}>${b.label}</button>`;
     }).join('');
 
+    const curClubNameVal = _clubIdentityDraft.clubName || club.name || '';
     rowsHtml = `
       <div class="ui-kv-row">
         <div class="ui-kv-label">クラブ名</div>
         <div class="ui-kv-content">
-          <div class="club-identity-code-wrap">
-            <input type="text" class="club-identity-name-input" id="input-club-identity-name" maxlength="24" value="${escapeCommHtml(_clubIdentityDraft.clubName || club.name || '')}" ${editable ? '' : 'disabled'} autocomplete="off" spellcheck="false" placeholder="クラブ名">
+          <div class="club-identity-name-wrap">
+            <input type="text" class="club-identity-name-input" id="input-club-identity-name" maxlength="24" value="${escapeCommHtml(curClubNameVal)}" ${editable ? '' : 'disabled'} autocomplete="off" spellcheck="false" placeholder="クラブ名">
+            <span class="club-identity-code-hint text-muted mono" id="club-identity-name-count">${curClubNameVal.length}/24</span>
           </div>
         </div>
       </div>
@@ -59514,19 +59522,19 @@ function renderClubIdentityModal() {
         <div class="ui-kv-label">アクセント</div>
         <div class="ui-kv-content">${buildClubIdentitySwatchRowHtml('emblem.accentColor', emb.accentColor, !editable)}</div>
       </div>
-      <div class="ui-kv-row">
+      <div class="ui-kv-row is-stacked">
         <div class="ui-kv-label">形状 (${embCatalog.shapes.length})</div>
         <div class="ui-kv-content"><div class="club-identity-part-grid">${shapeChips}</div></div>
       </div>
-      <div class="ui-kv-row">
+      <div class="ui-kv-row is-stacked">
         <div class="ui-kv-label">背景柄 (${embCatalog.patterns.length})</div>
         <div class="ui-kv-content"><div class="club-identity-part-grid">${patChips}</div></div>
       </div>
-      <div class="ui-kv-row">
+      <div class="ui-kv-row is-stacked">
         <div class="ui-kv-label">モチーフ (${embCatalog.motifs.length})</div>
         <div class="ui-kv-content"><div class="club-identity-part-grid">${motifChips}</div></div>
       </div>
-      <div class="ui-kv-row">
+      <div class="ui-kv-row is-stacked">
         <div class="ui-kv-label">帯スタイル</div>
         <div class="ui-kv-content"><div class="club-identity-chip-grid">${bannerChips}</div></div>
       </div>
@@ -59563,15 +59571,15 @@ function renderClubIdentityModal() {
         <div class="ui-kv-label">襟・袖色</div>
         <div class="ui-kv-content">${buildClubIdentitySwatchRowHtml(`${sideKey}.accent`, sideKit.accent, !editable)}</div>
       </div>
-      <div class="ui-kv-row">
+      <div class="ui-kv-row is-stacked">
         <div class="ui-kv-label">柄 (${kitCatalog.patterns.length})</div>
         <div class="ui-kv-content"><div class="club-identity-part-grid">${kitPatChips}</div></div>
       </div>
-      <div class="ui-kv-row">
+      <div class="ui-kv-row is-stacked">
         <div class="ui-kv-label">襟型 (${kitCatalog.collars.length})</div>
         <div class="ui-kv-content"><div class="club-identity-chip-grid">${collarChips}</div></div>
       </div>
-      <div class="ui-kv-row">
+      <div class="ui-kv-row is-stacked">
         <div class="ui-kv-label">袖 (${kitCatalog.sleeves.length})</div>
         <div class="ui-kv-content"><div class="club-identity-chip-grid">${sleeveChips}</div></div>
       </div>
@@ -59624,6 +59632,15 @@ function bindClubIdentityModalEvents() {
     }
     if (e.target.closest('#btn-close-club-identity-modal')) {
       closeClubIdentityModal();
+      return;
+    }
+    const previewTap = e.target.closest('#club-identity-preview-main');
+    if (previewTap) {
+      previewTap.classList.toggle('is-zoomed');
+      const heroWrap = modal.querySelector('.club-identity-hero-compact');
+      if (heroWrap) heroWrap.classList.toggle('is-zoomed', previewTap.classList.contains('is-zoomed'));
+      const activeClub = _clubIdentityTargetClub || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
+      if (activeClub) syncClubIdentityPreviewDom(activeClub);
       return;
     }
     const tabEl = e.target.closest('[data-identity-tab]');
@@ -59774,7 +59791,12 @@ function bindClubIdentityModalEvents() {
 
     const nameInp = e.target.closest('#input-club-identity-name');
     if (nameInp) {
-      _clubIdentityDraft.clubName = String(nameInp.value || '').slice(0, 24);
+      const nextVal = String(nameInp.value || '').slice(0, 24);
+      _clubIdentityDraft.clubName = nextVal;
+      const cntEl = modal.querySelector('#club-identity-name-count');
+      if (cntEl) cntEl.textContent = `${nextVal.length}/24`;
+      const targetNameEl = modal.querySelector('#club-identity-target-name');
+      if (targetNameEl) targetNameEl.textContent = nextVal || club.name || '';
       return;
     }
 
