@@ -30817,12 +30817,12 @@ function openIntroModal(allowCancel = false) {
 function confirmIntroAndStartGame() {
   const inputGm = document.getElementById('input-gm-name');
   const rawName = inputGm ? inputGm.value.trim() : '';
-  gameState.gmName = rawName.length > 0 ? rawName : 'L. Vance';
+  const chosenGmName = rawName.length > 0 ? rawName : 'L. Vance';
+  const chosenClubId = gameState.selectedClubId;
 
   const overlay = document.getElementById('intro-modal-overlay');
   if (overlay) overlay.classList.add('hidden');
   setBodyModalLock(false);
-  gameState.hasStartedOnce = true;
 
   if (window._pendingNewCareerSlot && typeof setActiveSaveSlot === 'function') {
     setActiveSaveSlot(window._pendingNewCareerSlot);
@@ -30832,7 +30832,7 @@ function confirmIntroAndStartGame() {
   if (typeof hideMainMenuScreen === 'function') {
     hideMainMenuScreen();
   }
-  setupNewGame(gameState.selectedClubId);
+  setupNewGame(chosenClubId, { gmName: chosenGmName, hasStartedOnce: true });
   const playerClub = getPlayerClub();
   if (playerClub) {
     gameState.pendingInitialStaffSetup = true;
@@ -31737,9 +31737,24 @@ function finalizeGmOnboardingAndProceed({ skipped = false } = {}) {
  * 指定されたクラブIDをプレイヤー担当クラブとして新規ゲームをセットアップ
  */
 function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
+  const resolvedClubId = playerClubId || gameState.selectedClubId;
+  const resolvedGmName = (options && typeof options.gmName === 'string' && options.gmName.trim())
+    ? options.gmName.trim()
+    : (gameState.gmName || 'L. Vance');
+  const resolvedStarted = (options && typeof options.hasStartedOnce === 'boolean')
+    ? options.hasStartedOnce
+    : false;
   if (typeof stopAdvancingCalendar === 'function') {
     stopAdvancingCalendar();
   }
+  if (typeof cleanupActiveUiResourcesForSlotChange === 'function') {
+    cleanupActiveUiResourcesForSlotChange();
+  }
+  if (typeof resetGameStateForLoad === 'function') {
+    resetGameStateForLoad();
+  }
+  gameState.gmName = resolvedGmName;
+  gameState.hasStartedOnce = resolvedStarted;
   resetTabScrollPositions();
   const usedNames = new Set();
   playerIdCounter = 1;
@@ -31747,17 +31762,17 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
   const optCountry = (options && options.country && typeof COUNTRY_LEAGUE_CONFIGS !== 'undefined' && COUNTRY_LEAGUE_CONFIGS[String(options.country).toUpperCase()])
     ? String(options.country).toUpperCase()
     : null;
-  const activeCC = optCountry || detectCountryCodeFromClubId(playerClubId);
+  const activeCC = optCountry || detectCountryCodeFromClubId(resolvedClubId);
   const isNonEngCountry = activeCC !== 'ENG';
   const activeCountryCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(activeCC) : null;
   gameState.activeCountry = activeCC;
 
   const countryD1Defs = getPlayableD1IntroClubDefinitions(activeCC);
   const countryD2Defs = getLowerDivisionIntroClubDefinitions('d2', activeCC);
-  const d4DefMatch = isNonEngCountry ? null : (getLowerDivisionIntroClubDefinitions('d4', 'ENG').find(d => d.id === playerClubId) || null);
-  const d3DefMatch = isNonEngCountry ? null : (getLowerDivisionIntroClubDefinitions('d3', 'ENG').find(d => d.id === playerClubId) || null);
-  const d2DefMatch = countryD2Defs.find(d => d.id === playerClubId) || null;
-  const d1DefMatch = countryD1Defs.find(d => d.id === playerClubId) || null;
+  const d4DefMatch = isNonEngCountry ? null : (getLowerDivisionIntroClubDefinitions('d4', 'ENG').find(d => d.id === resolvedClubId) || null);
+  const d3DefMatch = isNonEngCountry ? null : (getLowerDivisionIntroClubDefinitions('d3', 'ENG').find(d => d.id === resolvedClubId) || null);
+  const d2DefMatch = countryD2Defs.find(d => d.id === resolvedClubId) || null;
+  const d1DefMatch = countryD1Defs.find(d => d.id === resolvedClubId) || null;
   const lowerDefMatch = d4DefMatch || d3DefMatch || d2DefMatch;
   const startDiv = d1DefMatch ? 'd1' : (d4DefMatch ? 'd4' : (d3DefMatch ? 'd3' : (d2DefMatch ? 'd2' : 'd1')));
   const isLowerStart = startDiv !== 'd1';
@@ -31858,6 +31873,8 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
   gameState.transferMarket = [];
   gameState.euroTransferList = [];
   gameState.youthCandidates = [];
+  gameState.activeYouthScouts = [];
+  gameState.youthScoutReports = [];
   gameState.marketFilter = {
     category: 'ALL',
     clubId: 'ALL',

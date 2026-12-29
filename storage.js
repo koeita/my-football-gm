@@ -474,6 +474,33 @@ function cleanupActiveUiResourcesForSlotChange() {
   if (typeof clearAvatarCache === 'function') {
     try { clearAvatarCache(); } catch (_) {}
   }
+  if (typeof window !== 'undefined') {
+    window._youthScoutDraft = null;
+  }
+  if (typeof clearDeferredDaySlideModals === 'function') {
+    try { clearDeferredDaySlideModals(); } catch (_) {}
+  }
+  if (typeof gmModalQueue !== 'undefined' && Array.isArray(gmModalQueue)) {
+    gmModalQueue.length = 0;
+  }
+  if (typeof pendingModalCallbacks !== 'undefined' && Array.isArray(pendingModalCallbacks)) {
+    pendingModalCallbacks.length = 0;
+  }
+  if (typeof markAllViewsDirty === 'function') {
+    try { markAllViewsDirty(); } catch (_) {}
+  }
+  try {
+    if (typeof lastRenderedWeeklyDayIndex !== 'undefined') lastRenderedWeeklyDayIndex = null;
+  } catch (_) {}
+  try {
+    if (typeof autoSaveDirty !== 'undefined') autoSaveDirty = false;
+  } catch (_) {}
+  try {
+    if (typeof _gmOnboardingState !== 'undefined') _gmOnboardingState = null;
+  } catch (_) {}
+  try {
+    if (typeof activeCounterOfferId !== 'undefined') activeCounterOfferId = null;
+  } catch (_) {}
 }
 
 function mirrorSaveToNativeIfNeeded(slotId, payloadObj, preSerialized = null, forceMirror = false) {
@@ -1129,6 +1156,7 @@ function hydrateCompactedPlayersInState(stateObj) {
   hydrateList(stateObj.transferMarket);
   hydrateList(stateObj.euroTransferList);
   hydrateList(stateObj.youthCandidates);
+  hydrateList(stateObj.youthScoutReports);
   hydrateList(stateObj.preContractPlayers);
 }
 
@@ -1392,7 +1420,13 @@ function saveGameToStorage(force = false, targetSlot = null) {
         nationalTournamentHistory: Array.isArray(gameState.nationalTournamentHistory) ? gameState.nationalTournamentHistory.slice(0, 60) : [],
         pendingBoardCrisis: Boolean(gameState.pendingBoardCrisis),
         pendingDeadlineOffer: Boolean(gameState.pendingDeadlineOffer),
+        lastDeadlineDayIndex: typeof gameState.lastDeadlineDayIndex === 'number' ? gameState.lastDeadlineDayIndex : null,
         deadlineDayState: gameState.deadlineDayState || null,
+        _secAlertsShown: (gameState._secAlertsShown && typeof gameState._secAlertsShown === 'object') ? { ...gameState._secAlertsShown } : {},
+        _identityInboxSentSeason: typeof gameState._identityInboxSentSeason === 'number' ? gameState._identityInboxSentSeason : null,
+        leagueTitleClinchedSeason: typeof gameState.leagueTitleClinchedSeason === 'number' ? gameState.leagueTitleClinchedSeason : null,
+        recentConsultedPlayerIds: Array.isArray(gameState.recentConsultedPlayerIds) ? [...gameState.recentConsultedPlayerIds] : [],
+        lastConflictCoachCategory: gameState.lastConflictCoachCategory || null,
         windowTransferRecap: gameState.windowTransferRecap || { signings: [], departures: [] },
         secretaryId: gameState.secretaryId || 'sec_claire',
         secretaryContractSeason: Number(gameState.secretaryContractSeason || gameState.season || 1),
@@ -2189,13 +2223,22 @@ function resetGameStateForLoad() {
     nationalTournamentHistory: [],
     pendingBoardCrisis: false,
     pendingDeadlineOffer: false,
+    lastDeadlineDayIndex: null,
     deadlineDayState: null,
+    _secAlertsShown: {},
+    _identityInboxSentSeason: null,
+    _plannedCupSlots: null,
+    leagueTitleClinchedSeason: null,
+    hasPreContractDepartureThisSeason: false,
     windowTransferRecap: { signings: [], departures: [] },
     secretaryId: 'sec_claire',
     secretaryContractSeason: 1,
     inboxMessages: [],
     newsFeed: [],
     snsFeed: [],
+    snsRecentSignatures: [],
+    snsRecentPartKeys: [],
+    lastAmbientSnsDayIndex: null,
     snsUnreadCount: 0,
     managerWishes: null,
     officeCommTab: 'messages',
@@ -2217,6 +2260,7 @@ function resetGameStateForLoad() {
     consultationSeq: 0,
     recentConsultedPlayerIds: [],
     lastConflictCoachCategory: null,
+    pendingRetirementConsultations: [],
     pendingSponsorSlots: [],
     sponsorDeadlineDayIndex: null,
     sponsorWindowClosed: false,
@@ -2228,18 +2272,34 @@ function resetGameStateForLoad() {
     commercialSubtab: 'stadium',
     selectedStadiumPreviewId: null,
     activeTicketSeatZone: null,
+    rosterSubtab: 'board',
+    selectedCompView: 'league',
+    selectedLeagueDivision: null,
+    selectedDomesticCup: 'leagueCup',
+    selectedEuroCup: 'championsCup',
+    selectedEuroSubtab: 'standings',
     selectedCupRounds: {},
     selectedEuroScheduleRound: {},
+    competitions: null,
+    d1BackgroundSchedule: null,
+    lastPromotionRelegation: null,
+    freeManagers: [],
+    freeCoaches: null,
+    d2PowerCalibratedV1: true,
+    euroPowerCalibratedV1: true,
     seasonAwardsHistory: [],
     monthlyAwardsHistory: [],
     monthlyPlayerBaseline: {},
-    clubHallOfFame: { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, titleRaceNewsSeason: null },
+    clubHallOfFame: { players: {}, singleSeasonRecords: {}, milestonesIssued: {}, titleRaceNewsSeason: null, seasonTimeline: [], seasonTopTransfer: null },
     clubHallOfFameByClubId: {},
     gmCareer: null,
     worldWinnersHistory: [],
     seasonChronicleSummary: [],
     pendingJobApplications: [],
+    pendingGmJobOffers: [],
     seasonEndPressDoneSeason: null,
+    pressConferenceState: { lastDayIdx: -99, triggeredKeys: {}, streakWin: 0, streakLoss: 0 },
+    rivalryRecord: {},
     recordsSubtab: 'hall',
     hallOfFameSortKey: 'goals',
     selectedAwardSeason: null,
@@ -2265,6 +2325,7 @@ function loadGameFromStorage(targetSlot = null) {
     const clonedState = typeof structuredClone === 'function'
       ? structuredClone(state)
       : JSON.parse(JSON.stringify(state));
+    cleanupActiveUiResourcesForSlotChange();
     resetGameStateForLoad();
     Object.assign(gameState, clonedState);
     hydrateCompactedPlayersInState(gameState);
