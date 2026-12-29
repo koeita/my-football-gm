@@ -29858,20 +29858,6 @@ function openClubDetailModal(clubIdOrName, initialTab = 'lineup', navOptions = {
     `
       : `<span class="cd-rate-item">総合目安 <strong class="${tCls(ov.overall)}">${ov.overall}</strong></span>`;
   }
-  const editClubBtn = document.getElementById('btn-cd-edit-club');
-  if (editClubBtn) {
-    const canEditAnyClub = Boolean(ctx.clubObj && typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasOwnersPack === 'function' && AppMonetization.hasOwnersPack());
-    editClubBtn.classList.toggle('hidden', !canEditAnyClub);
-    editClubBtn.onclick = (canEditAnyClub && ctx.clubObj)
-      ? (ev) => {
-          ev.stopPropagation();
-          if (typeof openClubIdentityModal === 'function') {
-            openClubIdentityModal('emblem', ctx.clubObj);
-          }
-        }
-      : null;
-  }
-
   // タブバーのアクティブ状態同期
   const subnav = document.getElementById('club-detail-subnav-bar');
   if (subnav) {
@@ -59865,9 +59851,6 @@ function isClubIdentityEditablePeriod() {
     return hasOwners;
   }
   if (typeof gameState === 'undefined' || !gameState) return false;
-  if (hasOwners) {
-    return true;
-  }
   if (gameState.isSeasonOver || gameState.isGameOver || gameState.pendingInitialStaffSetup) return false;
   const deadlineIdx = typeof resolvePreseasonSetupDeadlineDayIndex === 'function'
     ? resolvePreseasonSetupDeadlineDayIndex()
@@ -60197,9 +60180,7 @@ function renderClubIdentityModal() {
   if (statusEl) {
     statusEl.textContent = _clubIdentityMode === 'global'
       ? '全セーブ共通'
-      : (isOwners
-        ? '常時編集可'
-        : (editable ? `${formatSeasonSlash(gameState.season || 1)} 開幕前` : '閲覧専用'));
+      : (editable ? `${formatSeasonSlash(gameState.season || 1)} 開幕前` : '閲覧専用');
     statusEl.className = `club-identity-modal-status mono ${editable ? 'accent-green' : 'text-muted'}`;
   }
 
