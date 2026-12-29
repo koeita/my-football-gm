@@ -22267,19 +22267,36 @@ function renderYouthSquad() {
   if (typeof renderYouthScoutingPanel === 'function') renderYouthScoutingPanel();
 }
 
-const YOUTH_SCOUT_MAP_COORDS = {
-  england:        { x: 171, y: 40, short: '自国' },
-  uk_ireland:     { x: 163, y: 38, short: '英愛' },
-  iberia:         { x: 166, y: 56, short: 'イベリア' },
-  italy:          { x: 185, y: 55, short: 'イタリア' },
-  central_europe: { x: 183, y: 44, short: '中欧' },
-  nordic:         { x: 188, y: 26, short: '北欧' },
-  eastern_europe: { x: 204, y: 43, short: '東欧' },
-  south_america:  { x: 112, y: 106, short: '南米' },
-  africa:         { x: 189, y: 89, short: 'アフリカ' },
-  east_asia:      { x: 292, y: 56, short: '東アジア' },
-  north_america:  { x: 74,  y: 55, short: '北中米' }
+const YOUTH_SCOUT_HOME_COORDS = {
+  ENG: { x: 169, y: 68, geo: '51.5°N  0.1°W' },
+  ESP: { x: 164, y: 84, geo: '40.4°N  3.7°W' },
+  GER: { x: 182, y: 69, geo: '51.2°N 10.4°E' },
+  ITA: { x: 184, y: 82, geo: '41.9°N 12.5°E' },
+  FRA: { x: 173, y: 75, geo: '48.9°N  2.4°E' }
 };
+
+const YOUTH_SCOUT_MAP_COORDS = {
+  england:        { x: 169, y: 68,  short: '自国',     geo: '51.5°N  0.1°W' },
+  uk_ireland:     { x: 163, y: 65,  short: '英愛',     geo: '53.3°N  6.3°W' },
+  iberia:         { x: 164, y: 84,  short: 'イベリア', geo: '40.4°N  3.7°W' },
+  italy:          { x: 184, y: 82,  short: 'イタリア', geo: '41.9°N 12.5°E' },
+  central_europe: { x: 179, y: 71,  short: '中欧',     geo: '50.8°N  7.1°E' },
+  nordic:         { x: 189, y: 51,  short: '北欧',     geo: '59.3°N 18.1°E' },
+  eastern_europe: { x: 195, y: 76,  short: '東欧',     geo: '45.8°N 16.0°E' },
+  south_america:  { x: 112, y: 142, short: '南米',     geo: '23.5°S 46.6°W' },
+  africa:         { x: 176, y: 118, short: 'アフリカ', geo: ' 6.5°N  3.4°E' },
+  east_asia:      { x: 313, y: 86,  short: '東アジア', geo: '35.7°N 139.7°E' },
+  north_america:  { x: 73,  y: 84,  short: '北中米',   geo: '39.8°N 98.6°W' }
+};
+
+function resolveYouthScoutMapPoint(regionId) {
+  if (regionId === 'england') {
+    const cc = (typeof getActiveCountry === 'function' ? getActiveCountry() : 'ENG') || 'ENG';
+    const home = YOUTH_SCOUT_HOME_COORDS[cc] || YOUTH_SCOUT_HOME_COORDS.ENG;
+    return { x: home.x, y: home.y, short: '自国', geo: home.geo };
+  }
+  return YOUTH_SCOUT_MAP_COORDS[regionId] || YOUTH_SCOUT_MAP_COORDS.england;
+}
 
 function getYouthScoutRegionShortName(reg) {
   if (!reg) return '';
@@ -22289,73 +22306,75 @@ function getYouthScoutRegionShortName(reg) {
   return String(reg.name || reg.id || '').replace(/\s*\(.*?\)\s*/g, '').slice(0, 6);
 }
 
-function buildYouthScoutWorldMapSvg(regions, selectedRegionId) {
+function buildYouthScoutWorldMapSvg(regions, selectedRegionId, activeTasks = []) {
   const activeId = YOUTH_SCOUT_MAP_COORDS[selectedRegionId] ? selectedRegionId : (regions[0] ? regions[0].id : 'england');
-  const origin = YOUTH_SCOUT_MAP_COORDS.england;
-  const target = YOUTH_SCOUT_MAP_COORDS[activeId] || origin;
-  const showRoute = activeId !== 'england';
-  const midX = (origin.x + target.x) / 2;
-  const dist = Math.hypot(target.x - origin.x, target.y - origin.y);
-  const midY = Math.max(8, Math.min(origin.y, target.y) - Math.min(30, dist * 0.28));
+  const origin = resolveYouthScoutMapPoint('england');
+  const target = resolveYouthScoutMapPoint(activeId);
+  const activeRegionSet = new Set((Array.isArray(activeTasks) ? activeTasks : []).map(t => t && t.regionId).filter(Boolean));
+
+  const buildArcPath = (fromPt, toPt) => {
+    const dx = toPt.x - fromPt.x;
+    const dy = toPt.y - fromPt.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 4) return '';
+    const midX = (fromPt.x + toPt.x) / 2;
+    const lift = Math.min(34, Math.max(8, dist * 0.24));
+    const midY = Math.max(8, Math.min(fromPt.y, toPt.y) - lift);
+    return `M${fromPt.x},${fromPt.y} Q${midX.toFixed(1)},${midY.toFixed(1)} ${toPt.x},${toPt.y}`;
+  };
+
+  const activeRoutesHtml = Array.from(activeRegionSet).map(rid => {
+    if (rid === activeId) return '';
+    const pt = resolveYouthScoutMapPoint(rid);
+    const d = buildArcPath(origin, pt);
+    return d ? `<path d="${d}" fill="none" stroke="rgba(243,156,18,0.45)" stroke-width="1" stroke-dasharray="2.5 3"/>` : '';
+  }).join('');
+
+  const selectedRoutePath = activeId !== 'england' ? buildArcPath(origin, target) : '';
 
   const pinsHtml = regions.map(r => {
-    const pt = YOUTH_SCOUT_MAP_COORDS[r.id];
+    const pt = resolveYouthScoutMapPoint(r.id);
     if (!pt) return '';
     const isSel = r.id === activeId;
+    const isBusy = activeRegionSet.has(r.id);
     if (isSel) {
       return `
         <g class="ys-map-pin is-selected" data-ys-map-region="${r.id}">
-          <circle cx="${pt.x}" cy="${pt.y}" r="14" fill="rgba(46,204,113,0.14)" stroke="rgba(46,204,113,0.55)" stroke-width="1"/>
-          <circle cx="${pt.x}" cy="${pt.y}" r="7.5" fill="rgba(46,204,113,0.28)" stroke="#2ecc71" stroke-width="1.2"/>
-          <line x1="${pt.x - 17}" y1="${pt.y}" x2="${pt.x - 10}" y2="${pt.y}" stroke="#2ecc71" stroke-width="1"/>
-          <line x1="${pt.x + 10}" y1="${pt.y}" x2="${pt.x + 17}" y2="${pt.y}" stroke="#2ecc71" stroke-width="1"/>
-          <line x1="${pt.x}" y1="${pt.y - 17}" x2="${pt.x}" y2="${pt.y - 10}" stroke="#2ecc71" stroke-width="1"/>
-          <line x1="${pt.x}" y1="${pt.y + 10}" x2="${pt.x}" y2="${pt.y + 17}" stroke="#2ecc71" stroke-width="1"/>
-          <circle cx="${pt.x}" cy="${pt.y}" r="3.4" fill="#2ecc71"/>
+          <circle class="ys-radar-ring" cx="${pt.x}" cy="${pt.y}" r="14" fill="none" stroke="rgba(46,204,113,0.65)" stroke-width="1"/>
+          <circle cx="${pt.x}" cy="${pt.y}" r="11" fill="rgba(46,204,113,0.16)" stroke="rgba(46,204,113,0.58)" stroke-width="0.9"/>
+          <circle cx="${pt.x}" cy="${pt.y}" r="5.5" fill="rgba(46,204,113,0.32)" stroke="#2ecc71" stroke-width="1.1"/>
+          <line x1="${pt.x - 16}" y1="${pt.y}" x2="${pt.x - 9}" y2="${pt.y}" stroke="#2ecc71" stroke-width="1"/>
+          <line x1="${pt.x + 9}" y1="${pt.y}" x2="${pt.x + 16}" y2="${pt.y}" stroke="#2ecc71" stroke-width="1"/>
+          <line x1="${pt.x}" y1="${pt.y - 16}" x2="${pt.x}" y2="${pt.y - 9}" stroke="#2ecc71" stroke-width="1"/>
+          <line x1="${pt.x}" y1="${pt.y + 9}" x2="${pt.x}" y2="${pt.y + 16}" stroke="#2ecc71" stroke-width="1"/>
+          <circle cx="${pt.x}" cy="${pt.y}" r="2.8" fill="#2ecc71"/>
+        </g>`;
+    }
+    if (isBusy) {
+      return `
+        <g class="ys-map-pin is-active-task" data-ys-map-region="${r.id}" style="cursor:pointer;">
+          <circle cx="${pt.x}" cy="${pt.y}" r="10" fill="transparent"/>
+          <circle cx="${pt.x}" cy="${pt.y}" r="5.5" fill="rgba(243,156,18,0.22)" stroke="#f39c12" stroke-width="1"/>
+          <circle cx="${pt.x}" cy="${pt.y}" r="2.4" fill="#f39c12"/>
         </g>`;
     }
     return `
       <g class="ys-map-pin" data-ys-map-region="${r.id}" style="cursor:pointer;">
         <circle cx="${pt.x}" cy="${pt.y}" r="9" fill="transparent"/>
-        <circle cx="${pt.x}" cy="${pt.y}" r="2.6" fill="rgba(226,232,240,0.42)"/>
+        <circle cx="${pt.x}" cy="${pt.y}" r="3.6" fill="rgba(17,22,27,0.72)" stroke="rgba(226,232,240,0.45)" stroke-width="0.9"/>
+        <circle cx="${pt.x}" cy="${pt.y}" r="1.5" fill="rgba(226,232,240,0.82)"/>
       </g>`;
   }).join('');
 
+  const originPinHtml = activeId !== 'england'
+    ? `<circle cx="${origin.x}" cy="${origin.y}" r="2.6" fill="#e2e8f0" stroke="#11161b" stroke-width="0.9"/>`
+    : '';
+
   return `
-    <svg class="ys-world-map-svg" viewBox="0 0 360 176" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <rect width="360" height="176" fill="#13171b"/>
-      <g stroke="rgba(255,255,255,0.045)" stroke-width="0.7">
-        <line x1="0" y1="38" x2="360" y2="38"/>
-        <line x1="0" y1="76" x2="360" y2="76"/>
-        <line x1="0" y1="114" x2="360" y2="114"/>
-        <line x1="0" y1="152" x2="360" y2="152"/>
-        <line x1="72" y1="0" x2="72" y2="176"/>
-        <line x1="144" y1="0" x2="144" y2="176"/>
-        <line x1="216" y1="0" x2="216" y2="176"/>
-        <line x1="288" y1="0" x2="288" y2="176"/>
-      </g>
-      <g fill="#232a31" stroke="rgba(255,255,255,0.09)" stroke-width="0.7" stroke-linejoin="round">
-        <!-- North America -->
-        <path d="M20,24 L92,16 L116,32 L106,52 L88,68 L74,78 L62,72 L52,58 L30,48 Z"/>
-        <!-- Greenland -->
-        <path d="M118,12 L144,10 L138,26 L120,24 Z"/>
-        <!-- South America -->
-        <path d="M84,82 L116,84 L132,102 L122,126 L108,144 L96,138 L92,114 L82,96 Z"/>
-        <!-- Europe -->
-        <path d="M158,28 L182,16 L208,22 L214,38 L206,54 L190,58 L178,54 L160,60 L156,48 Z"/>
-        <!-- UK/Ireland -->
-        <path d="M160,34 L168,32 L173,42 L166,44 L160,41 Z"/>
-        <!-- Africa -->
-        <path d="M158,66 L194,64 L214,82 L210,108 L194,132 L180,128 L172,102 L156,88 Z"/>
-        <!-- Asia -->
-        <path d="M212,20 L292,18 L322,36 L306,62 L286,74 L264,78 L244,86 L228,74 L216,58 L208,42 Z"/>
-        <!-- Japan / East Asia islands -->
-        <path d="M294,46 L302,48 L300,62 L292,60 Z"/>
-        <!-- SE Asia / Oceania -->
-        <path d="M266,86 L284,88 L280,98 L264,95 Z"/>
-        <path d="M284,106 L326,104 L334,126 L310,136 L288,128 Z"/>
-      </g>
-      ${showRoute ? `<path d="M${origin.x},${origin.y} Q${midX.toFixed(1)},${midY.toFixed(1)} ${target.x},${target.y}" fill="none" stroke="rgba(46,204,113,0.65)" stroke-width="1.2" stroke-dasharray="3 3"/>` : ''}
+    <svg class="ys-world-map-svg" viewBox="0 0 360 202.5" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      ${activeRoutesHtml}
+      ${selectedRoutePath ? `<path class="ys-route-arc" d="${selectedRoutePath}" fill="none" stroke="#2ecc71" stroke-width="1.3" stroke-dasharray="3.5 3" stroke-linecap="round"/>` : ''}
+      ${originPinHtml}
       ${pinsHtml}
     </svg>
   `;
@@ -22550,7 +22569,9 @@ function renderYouthScoutingPanel() {
 
       <div class="ys-map-card">
         <div class="ys-map-wrap" id="youth-scout-map-wrap">
-          ${buildYouthScoutWorldMapSvg(regions, draft.regionId)}
+          <img class="ys-world-map-img" src="assets/images/ui/scout_world_map.webp" alt="" draggable="false" decoding="async">
+          ${buildYouthScoutWorldMapSvg(regions, draft.regionId, activeTasks)}
+          <div class="ys-map-geo mono" id="ys-map-geo">${escapeCommHtml(resolveYouthScoutMapPoint(draft.regionId).geo || '')}</div>
           <div class="ys-map-hud">
             <div class="ys-map-hud-title">${escapeCommHtml(selRegionObj ? selRegionObj.name : '')}</div>
             <div class="ys-map-hud-stats mono">
@@ -22632,7 +22653,9 @@ function renderYouthScoutingPanel() {
     if (mapWrap) {
       const regObj = regions.find(r => r.id === regionId);
       const svgOld = mapWrap.querySelector('.ys-world-map-svg');
-      if (svgOld) svgOld.outerHTML = buildYouthScoutWorldMapSvg(regions, regionId);
+      if (svgOld) svgOld.outerHTML = buildYouthScoutWorldMapSvg(regions, regionId, activeTasks);
+      const geoEl = mapWrap.querySelector('#ys-map-geo');
+      if (geoEl) geoEl.textContent = resolveYouthScoutMapPoint(regionId).geo || '';
       const titleEl = mapWrap.querySelector('.ys-map-hud-title');
       if (titleEl && regObj) titleEl.textContent = regObj.name;
       const potStrong = mapWrap.querySelector('.ys-map-hud-stats strong.accent-green');
