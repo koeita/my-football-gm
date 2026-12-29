@@ -17,7 +17,7 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=20261222_2012">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261222_2012">
   <link rel="stylesheet" href="assets/fonts/fonts.css?v=20261223_2315">
-  <link rel="stylesheet" href="style.css?v=20261229_1840">
+  <link rel="stylesheet" href="style.css?v=20261229_1900">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -2452,6 +2452,12 @@
         <!-- 下部コントロールバー -->
         <div class="match-live-controls">
           <div class="match-live-action-right">
+            <button type="button" class="btn btn-secondary btn-sm mono hidden" id="btn-match-toggle-pause" aria-pressed="false" title="試合を一時停止 / 再開">
+              <span class="match-pause-icon" id="match-pause-icon" aria-hidden="true">
+                <svg viewBox="0 0 16 16" width="11" height="11" fill="currentColor"><rect x="3" y="2.5" width="3.5" height="11" rx="0.8"/><rect x="9.5" y="2.5" width="3.5" height="11" rx="0.8"/></svg>
+              </span>
+              <span id="match-pause-label">停止</span>
+            </button>
             <button type="button" class="btn btn-secondary btn-sm mono" id="btn-match-skip-to-summary" title="試合経過をスキップして結果サマリーを表示">結果へ</button>
           </div>
         </div>
@@ -2743,7 +2749,7 @@
   <script src="ios-native.js?v=20261229_0225"></script>
   <script src="monetization.js?v=20261229_1840"></script>
   <script src="sim-pitch-engine.js?v=20261229_1600"></script>
-  <script src="match-engine.js?v=20261229_1700"></script>
+  <script src="match-engine.js?v=20261229_1900"></script>
   <script src="storage.js?v=20261229_1840"></script>
   <div id="cinematic-overlay" class="cinematic-overlay hidden" role="dialog" aria-modal="true" aria-live="polite"></div>
 
@@ -2768,6 +2774,6 @@
   <script src="gm-cinema-events.js?v=20261229_1600"></script>
   <script src="stadium-3d.js?v=20261229_1600"></script>
   <script src="trophy-room.js?v=20261227_2310"></script>
-  <script src="main.js?v=20261229_1840"></script>
+  <script src="main.js?v=20261229_1900"></script>
 </body>
 </html>

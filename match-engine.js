@@ -12434,12 +12434,15 @@ function transitionToMatchSummary(isQuickResult = false) {
   const phasePitch = document.getElementById('match-phase-pitch');
   const phaseSummary = document.getElementById('match-phase-summary');
   const btnSkip = document.getElementById('btn-match-skip-to-summary');
+  const btnPause = document.getElementById('btn-match-toggle-pause');
   const btnClose = document.getElementById('btn-close-match-modal');
   const summaryBody = document.getElementById('match-summary-body');
 
+  if (typeof syncMatchPauseButtonUi === 'function') syncMatchPauseButtonUi(false, false);
   if (phasePitch) phasePitch.classList.add('hidden');
   if (phaseSummary) phaseSummary.classList.remove('hidden');
   if (btnSkip) btnSkip.classList.add('hidden');
+  if (btnPause) btnPause.classList.add('hidden');
   if (btnClose) btnClose.classList.add('hidden'); // ユーザー指示：マッチサマリー右上の✕ボタンをなくす
   if (!summaryBody || !matchLiveState.matchData) return;
 
@@ -13236,6 +13239,12 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
         transitionToMatchSummary();
       });
     }
+    const btnPauseInit = document.getElementById('btn-match-toggle-pause');
+    if (btnPauseInit) {
+      btnPauseInit.addEventListener('click', () => {
+        if (typeof toggleSimPitchPause === 'function') toggleSimPitchPause();
+      });
+    }
     const btnResume = document.getElementById('btn-match-resume-second-half');
     if (btnResume) {
       btnResume.addEventListener('click', () => {
@@ -13303,6 +13312,36 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
 let _simPitchRafId = null;
 let _simPitchWasTimerRunning = false;
 let _simPitchHalftimeResumeFn = null;
+let _simPitchUserPaused = false;
+let _simPitchPauseToggleFn = null;
+
+function syncMatchPauseButtonUi(paused, visible = true) {
+  if (typeof document === 'undefined') return;
+  const btn = document.getElementById('btn-match-toggle-pause');
+  const iconEl = document.getElementById('match-pause-icon');
+  const labelEl = document.getElementById('match-pause-label');
+  const clockEl = document.getElementById('match-live-clock');
+  if (btn) {
+    btn.classList.toggle('hidden', !visible);
+    btn.classList.toggle('is-paused', Boolean(paused));
+    btn.setAttribute('aria-pressed', paused ? 'true' : 'false');
+    btn.disabled = !visible;
+  }
+  if (iconEl) {
+    iconEl.innerHTML = paused
+      ? '<svg viewBox="0 0 16 16" width="11" height="11" fill="currentColor"><polygon points="4,2.5 13,8 4,13.5"/></svg>'
+      : '<svg viewBox="0 0 16 16" width="11" height="11" fill="currentColor"><rect x="3" y="2.5" width="3.5" height="11" rx="0.8"/><rect x="9.5" y="2.5" width="3.5" height="11" rx="0.8"/></svg>';
+  }
+  if (labelEl) labelEl.textContent = paused ? '再開' : '停止';
+  if (clockEl) clockEl.classList.toggle('is-paused', Boolean(paused && visible));
+}
+
+function toggleSimPitchPause() {
+  if (typeof _simPitchPauseToggleFn === 'function') {
+    return _simPitchPauseToggleFn();
+  }
+  return false;
+}
 
 function stopSimPitchPlayback() {
   if (_simPitchRafId) {
@@ -13325,6 +13364,9 @@ function stopSimPitchPlayback() {
   }
   _simPitchWasTimerRunning = false;
   _simPitchHalftimeResumeFn = null;
+  _simPitchUserPaused = false;
+  _simPitchPauseToggleFn = null;
+  syncMatchPauseButtonUi(false, false);
 }
 
 function playSimPitchMatchOn3d(options = {}) {
@@ -13764,8 +13806,11 @@ function playSimPitchMatchOn3d(options = {}) {
       htDetails.innerHTML = buildHalftimeDetailsHtml(mdClubs);
     }
     htOverlay.classList.remove('hidden');
+    syncMatchPauseButtonUi(false, false);
     _simPitchHalftimeResumeFn = () => {
       simHalftimePaused = false;
+      _simPitchUserPaused = false;
+      syncMatchPauseButtonUi(false, true);
       lastTs = performance.now();
       if (afterResumeTargetSec != null && afterResumeTargetSec > htSec + 1) {
         const jumpSpan = afterResumeTargetSec - htSec;
@@ -14188,7 +14233,7 @@ function playSimPitchMatchOn3d(options = {}) {
   const step = (ts) => {
     const dtReal = Math.min(0.1, Math.max(0, (ts - lastTs) / 1000));
     lastTs = ts;
-    if (simHalftimePaused) {
+    if (simHalftimePaused || _simPitchUserPaused) {
       return;
     }
     if (goalPreCelRoll > 0) {
@@ -14531,6 +14576,28 @@ function playSimPitchMatchOn3d(options = {}) {
     }
     _simPitchRafId = requestAnimationFrame(step);
   };
+  _simPitchUserPaused = false;
+  _simPitchPauseToggleFn = () => {
+    if (simHalftimePaused) return false;
+    _simPitchUserPaused = !_simPitchUserPaused;
+    if (_simPitchUserPaused) {
+      if (_simPitchRafId) {
+        cancelAnimationFrame(_simPitchRafId);
+        _simPitchRafId = null;
+      }
+      lastCrowdLevel = 0;
+      if (typeof SoundEngine !== 'undefined' && SoundEngine && typeof SoundEngine.setCrowdExcitement === 'function') {
+        SoundEngine.setCrowdExcitement(0);
+      }
+      syncMatchPauseButtonUi(true, true);
+    } else {
+      syncMatchPauseButtonUi(false, true);
+      lastTs = performance.now();
+      _simPitchRafId = requestAnimationFrame(step);
+    }
+    return _simPitchUserPaused;
+  };
+  syncMatchPauseButtonUi(false, true);
   _simPitchRafId = requestAnimationFrame(step);
   return simResult;
 }

@@ -5398,11 +5398,12 @@ function triggerYouthAwakeningEvent() {
         <span class="gm-modal-flat-val accent-gold">${escapeCommHtml(candidateTrait)}</span>
       </div>`
     : '';
+  const youthProfileLinkHtml = `<button type="button" class="gm-consult-player-name-link" data-consult-player-id="${escapeCommHtml(youth.id)}" title="${escapeCommHtml(youthDisplayName)}のプロフィールを開く">${escapeCommHtml(youthDisplayName)}</button>`;
   const detailHtml = `
     <div class="gm-modal-flat-list">
-      <div class="gm-modal-flat-row">
+      <div class="gm-modal-flat-row is-player-link">
         <span class="gm-modal-flat-label">対象選手</span>
-        <span class="gm-modal-flat-val">U-21 ${escapeCommHtml(youth.pos)} ${escapeCommHtml(youthDisplayName)}（${youth.age}歳）</span>
+        <span class="gm-modal-flat-val gm-consult-player-val">U-21 ${escapeCommHtml(youth.pos)}&nbsp;${youthProfileLinkHtml}（${youth.age}歳）</span>
       </div>
       <div class="gm-modal-flat-row">
         <span class="gm-modal-flat-label">現在評価</span>
@@ -22265,6 +22266,120 @@ function renderYouthSquad() {
   if (typeof renderYouthScoutingPanel === 'function') renderYouthScoutingPanel();
 }
 
+const YOUTH_SCOUT_MAP_COORDS = {
+  england:        { x: 171, y: 40, short: '自国' },
+  uk_ireland:     { x: 163, y: 38, short: '英愛' },
+  iberia:         { x: 166, y: 56, short: 'イベリア' },
+  italy:          { x: 185, y: 55, short: 'イタリア' },
+  central_europe: { x: 183, y: 44, short: '中欧' },
+  nordic:         { x: 188, y: 26, short: '北欧' },
+  eastern_europe: { x: 204, y: 43, short: '東欧' },
+  south_america:  { x: 112, y: 106, short: '南米' },
+  africa:         { x: 189, y: 89, short: 'アフリカ' },
+  east_asia:      { x: 292, y: 56, short: '東アジア' },
+  north_america:  { x: 74,  y: 55, short: '北中米' }
+};
+
+function getYouthScoutRegionShortName(reg) {
+  if (!reg) return '';
+  if (YOUTH_SCOUT_MAP_COORDS[reg.id] && YOUTH_SCOUT_MAP_COORDS[reg.id].short) {
+    return YOUTH_SCOUT_MAP_COORDS[reg.id].short;
+  }
+  return String(reg.name || reg.id || '').replace(/\s*\(.*?\)\s*/g, '').slice(0, 6);
+}
+
+function buildYouthScoutWorldMapSvg(regions, selectedRegionId) {
+  const activeId = YOUTH_SCOUT_MAP_COORDS[selectedRegionId] ? selectedRegionId : (regions[0] ? regions[0].id : 'england');
+  const origin = YOUTH_SCOUT_MAP_COORDS.england;
+  const target = YOUTH_SCOUT_MAP_COORDS[activeId] || origin;
+  const showRoute = activeId !== 'england';
+  const midX = (origin.x + target.x) / 2;
+  const dist = Math.hypot(target.x - origin.x, target.y - origin.y);
+  const midY = Math.max(8, Math.min(origin.y, target.y) - Math.min(30, dist * 0.28));
+
+  const pinsHtml = regions.map(r => {
+    const pt = YOUTH_SCOUT_MAP_COORDS[r.id];
+    if (!pt) return '';
+    const isSel = r.id === activeId;
+    if (isSel) {
+      return `
+        <g class="ys-map-pin is-selected" data-ys-map-region="${r.id}">
+          <circle cx="${pt.x}" cy="${pt.y}" r="14" fill="rgba(46,204,113,0.14)" stroke="rgba(46,204,113,0.55)" stroke-width="1"/>
+          <circle cx="${pt.x}" cy="${pt.y}" r="7.5" fill="rgba(46,204,113,0.28)" stroke="#2ecc71" stroke-width="1.2"/>
+          <line x1="${pt.x - 17}" y1="${pt.y}" x2="${pt.x - 10}" y2="${pt.y}" stroke="#2ecc71" stroke-width="1"/>
+          <line x1="${pt.x + 10}" y1="${pt.y}" x2="${pt.x + 17}" y2="${pt.y}" stroke="#2ecc71" stroke-width="1"/>
+          <line x1="${pt.x}" y1="${pt.y - 17}" x2="${pt.x}" y2="${pt.y - 10}" stroke="#2ecc71" stroke-width="1"/>
+          <line x1="${pt.x}" y1="${pt.y + 10}" x2="${pt.x}" y2="${pt.y + 17}" stroke="#2ecc71" stroke-width="1"/>
+          <circle cx="${pt.x}" cy="${pt.y}" r="3.4" fill="#2ecc71"/>
+        </g>`;
+    }
+    return `
+      <g class="ys-map-pin" data-ys-map-region="${r.id}" style="cursor:pointer;">
+        <circle cx="${pt.x}" cy="${pt.y}" r="9" fill="transparent"/>
+        <circle cx="${pt.x}" cy="${pt.y}" r="2.6" fill="rgba(226,232,240,0.42)"/>
+      </g>`;
+  }).join('');
+
+  return `
+    <svg class="ys-world-map-svg" viewBox="0 0 360 176" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width="360" height="176" fill="#13171b"/>
+      <g stroke="rgba(255,255,255,0.045)" stroke-width="0.7">
+        <line x1="0" y1="38" x2="360" y2="38"/>
+        <line x1="0" y1="76" x2="360" y2="76"/>
+        <line x1="0" y1="114" x2="360" y2="114"/>
+        <line x1="0" y1="152" x2="360" y2="152"/>
+        <line x1="72" y1="0" x2="72" y2="176"/>
+        <line x1="144" y1="0" x2="144" y2="176"/>
+        <line x1="216" y1="0" x2="216" y2="176"/>
+        <line x1="288" y1="0" x2="288" y2="176"/>
+      </g>
+      <g fill="#232a31" stroke="rgba(255,255,255,0.09)" stroke-width="0.7" stroke-linejoin="round">
+        <!-- North America -->
+        <path d="M20,24 L92,16 L116,32 L106,52 L88,68 L74,78 L62,72 L52,58 L30,48 Z"/>
+        <!-- Greenland -->
+        <path d="M118,12 L144,10 L138,26 L120,24 Z"/>
+        <!-- South America -->
+        <path d="M84,82 L116,84 L132,102 L122,126 L108,144 L96,138 L92,114 L82,96 Z"/>
+        <!-- Europe -->
+        <path d="M158,28 L182,16 L208,22 L214,38 L206,54 L190,58 L178,54 L160,60 L156,48 Z"/>
+        <!-- UK/Ireland -->
+        <path d="M160,34 L168,32 L173,42 L166,44 L160,41 Z"/>
+        <!-- Africa -->
+        <path d="M158,66 L194,64 L214,82 L210,108 L194,132 L180,128 L172,102 L156,88 Z"/>
+        <!-- Asia -->
+        <path d="M212,20 L292,18 L322,36 L306,62 L286,74 L264,78 L244,86 L228,74 L216,58 L208,42 Z"/>
+        <!-- Japan / East Asia islands -->
+        <path d="M294,46 L302,48 L300,62 L292,60 Z"/>
+        <!-- SE Asia / Oceania -->
+        <path d="M266,86 L284,88 L280,98 L264,95 Z"/>
+        <path d="M284,106 L326,104 L334,126 L310,136 L288,128 Z"/>
+      </g>
+      ${showRoute ? `<path d="M${origin.x},${origin.y} Q${midX.toFixed(1)},${midY.toFixed(1)} ${target.x},${target.y}" fill="none" stroke="rgba(46,204,113,0.65)" stroke-width="1.2" stroke-dasharray="3 3"/>` : ''}
+      ${pinsHtml}
+    </svg>
+  `;
+}
+
+function buildYouthScoutRolePitchSvg(roleKey) {
+  const highlights = {
+    ANY: '<rect x="4" y="4" width="40" height="56" rx="2" fill="rgba(46,204,113,0.16)" stroke="rgba(46,204,113,0.5)" stroke-width="0.9"/><circle cx="24" cy="14" r="2.2" fill="#2ecc71"/><circle cx="15" cy="30" r="2.2" fill="#2ecc71"/><circle cx="33" cy="30" r="2.2" fill="#2ecc71"/><circle cx="15" cy="46" r="2.2" fill="#2ecc71"/><circle cx="33" cy="46" r="2.2" fill="#2ecc71"/><circle cx="24" cy="56" r="2.2" fill="#2ecc71"/>',
+    FW:  '<rect x="5" y="5" width="38" height="17" rx="2" fill="rgba(46,204,113,0.28)" stroke="#2ecc71" stroke-width="0.9"/><circle cx="13" cy="14" r="2.5" fill="#2ecc71"/><circle cx="24" cy="11" r="2.7" fill="#2ecc71"/><circle cx="35" cy="14" r="2.5" fill="#2ecc71"/>',
+    MF:  '<rect x="5" y="22" width="38" height="20" rx="2" fill="rgba(46,204,113,0.28)" stroke="#2ecc71" stroke-width="0.9"/><circle cx="13" cy="32" r="2.5" fill="#2ecc71"/><circle cx="24" cy="30" r="2.6" fill="#2ecc71"/><circle cx="35" cy="32" r="2.5" fill="#2ecc71"/>',
+    DF:  '<rect x="5" y="41" width="38" height="13" rx="2" fill="rgba(46,204,113,0.28)" stroke="#2ecc71" stroke-width="0.9"/><circle cx="11" cy="47.5" r="2.3" fill="#2ecc71"/><circle cx="19.5" cy="47.5" r="2.3" fill="#2ecc71"/><circle cx="28.5" cy="47.5" r="2.3" fill="#2ecc71"/><circle cx="37" cy="47.5" r="2.3" fill="#2ecc71"/>',
+    GK:  '<rect x="13" y="52" width="22" height="9" rx="1.5" fill="rgba(46,204,113,0.34)" stroke="#2ecc71" stroke-width="0.9"/><circle cx="24" cy="56.5" r="2.9" fill="#2ecc71"/>'
+  };
+  return `
+    <svg class="ys-role-pitch-svg" viewBox="0 0 48 64" aria-hidden="true">
+      <rect x="1.5" y="1.5" width="45" height="61" rx="3" fill="#17201c" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
+      <line x1="2" y1="32" x2="46" y2="32" stroke="rgba(255,255,255,0.16)" stroke-width="0.8"/>
+      <circle cx="24" cy="32" r="6" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="0.8"/>
+      <rect x="11" y="2" width="26" height="10" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="0.8"/>
+      <rect x="11" y="52" width="26" height="10" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="0.8"/>
+      ${highlights[roleKey] || highlights.ANY}
+    </svg>
+  `;
+}
+
 function renderYouthScoutingPanel() {
   const container = document.getElementById('youth-scouting-panel');
   const reportsContainer = document.getElementById('youth-reports-panel');
@@ -22277,9 +22392,54 @@ function renderYouthScoutingPanel() {
   const reports = Array.isArray(gameState.youthScoutReports) ? gameState.youthScoutReports : [];
   const canDispatch = activeTasks.length < maxSlots && !gameState.isGameOver && !gameState.isSimulating;
 
+  if (!window._youthScoutDraft || typeof window._youthScoutDraft !== 'object') {
+    window._youthScoutDraft = {
+      regionId: regions[0] ? regions[0].id : 'england',
+      role: 'ANY',
+      months: 3
+    };
+  }
+  const draft = window._youthScoutDraft;
+  if (!regions.some(r => r.id === draft.regionId) && regions[0]) {
+    draft.regionId = regions[0].id;
+  }
+  if (!['ANY', 'FW', 'MF', 'DF', 'GK'].includes(draft.role)) draft.role = 'ANY';
+  if (![3, 6, 9].includes(Number(draft.months))) draft.months = 3;
+
   const regionOptionsHtml = regions.map(r =>
-    `<option value="${r.id}">${r.name} (基本 ${formatMoney(r.cost)}〜)</option>`
+    `<option value="${r.id}" ${r.id === draft.regionId ? 'selected' : ''}>${r.name} (基本 ${formatMoney(r.cost)}〜)</option>`
   ).join('');
+
+  const roleDefs = [
+    { key: 'ANY', label: '全POS' },
+    { key: 'FW', label: 'FW' },
+    { key: 'MF', label: 'MF' },
+    { key: 'DF', label: 'DF' },
+    { key: 'GK', label: 'GK' }
+  ];
+  const roleTilesHtml = roleDefs.map(rd => `
+    <button type="button" class="ys-role-tile ${draft.role === rd.key ? 'is-active' : ''}" data-ys-role="${rd.key}">
+      ${buildYouthScoutRolePitchSvg(rd.key)}
+      <span class="ys-role-label mono">${rd.label}</span>
+    </button>
+  `).join('');
+
+  const regionChipsHtml = regions.map(r => {
+    const shortName = getYouthScoutRegionShortName(r);
+    const potTag = r.potentialBonus >= 3 ? `+${r.potentialBonus}` : (r.potentialBonus > 0 ? `+${r.potentialBonus}` : '');
+    return `
+      <button type="button" class="ys-region-chip ${draft.regionId === r.id ? 'is-active' : ''}" data-ys-region="${r.id}">
+        <span class="ys-region-chip-name">${escapeCommHtml(shortName)}</span>
+        <span class="ys-region-chip-meta mono">${formatMoney(r.cost)}${potTag ? ` · POT${potTag}` : ''}</span>
+      </button>
+    `;
+  }).join('');
+
+  const selRegionObj = regions.find(r => r.id === draft.regionId) || regions[0] || null;
+  const selPotBonus = selRegionObj && selRegionObj.potentialBonus ? `+${selRegionObj.potentialBonus}` : '標準';
+  const selInitCost = selRegionObj && typeof getYouthScoutMissionCost === 'function'
+    ? getYouthScoutMissionCost(selRegionObj, draft.months)
+    : (selRegionObj ? selRegionObj.cost : 400);
 
   const tasksHtml = activeTasks.length === 0
     ? `<div class="mono text-muted" style="font-size: 11px; padding: 6px 0;">派遣中のスカウトなし</div>`
@@ -22373,34 +22533,51 @@ function renderYouthScoutingPanel() {
       </div>
     </div>
     <div class="panel-body">
-      <div class="youth-scout-controls">
-        <div>
-          <label class="mono text-muted" style="font-size:10.5px; display:block; margin-bottom:4px;">派遣地域（発掘傾向）</label>
-          <select id="youth-scout-region-select" class="settings-select" style="width:100%;">${regionOptionsHtml}</select>
+      <select id="youth-scout-region-select" class="hidden" aria-hidden="true" tabindex="-1">${regionOptionsHtml}</select>
+      <select id="youth-scout-role-select" class="hidden" aria-hidden="true" tabindex="-1">
+        <option value="ANY" ${draft.role === 'ANY' ? 'selected' : ''}>ANY</option>
+        <option value="FW" ${draft.role === 'FW' ? 'selected' : ''}>FW</option>
+        <option value="MF" ${draft.role === 'MF' ? 'selected' : ''}>MF</option>
+        <option value="DF" ${draft.role === 'DF' ? 'selected' : ''}>DF</option>
+        <option value="GK" ${draft.role === 'GK' ? 'selected' : ''}>GK</option>
+      </select>
+      <select id="youth-scout-duration-select" class="hidden" aria-hidden="true" tabindex="-1">
+        <option value="3" ${Number(draft.months) === 3 ? 'selected' : ''}>3ヶ月</option>
+        <option value="6" ${Number(draft.months) === 6 ? 'selected' : ''}>6ヶ月</option>
+        <option value="9" ${Number(draft.months) === 9 ? 'selected' : ''}>9ヶ月</option>
+      </select>
+
+      <div class="ys-map-card">
+        <div class="ys-map-wrap" id="youth-scout-map-wrap">
+          ${buildYouthScoutWorldMapSvg(regions, draft.regionId)}
+          <div class="ys-map-hud">
+            <div class="ys-map-hud-title">${escapeCommHtml(selRegionObj ? selRegionObj.name : '')}</div>
+            <div class="ys-map-hud-stats mono">
+              <span>POT補正 <strong class="accent-green">${selPotBonus}</strong></span>
+              <span>費用 <strong id="ys-hud-cost">${formatMoney(selInitCost)}</strong></span>
+            </div>
+          </div>
         </div>
-        <div>
-          <label class="mono text-muted" style="font-size:10.5px; display:block; margin-bottom:4px;">狙うポジション</label>
-          <select id="youth-scout-role-select" class="settings-select" style="width:100%;">
-            <option value="ANY">全ポジション (ANY)</option>
-            <option value="FW">FW (CF / WG)</option>
-            <option value="MF">MF (AM / CM / DM)</option>
-            <option value="DF">DF (CB / SB)</option>
-            <option value="GK">GK</option>
-          </select>
+        <div class="ys-region-strip" role="radiogroup" aria-label="派遣地域">${regionChipsHtml}</div>
+        <div class="ys-region-desc" id="youth-scout-cost-preview"></div>
+      </div>
+
+      <div class="ys-section-block">
+        <div class="ys-section-label">ターゲットポジション</div>
+        <div class="ys-role-grid" role="radiogroup" aria-label="狙うポジション">${roleTilesHtml}</div>
+      </div>
+
+      <div class="ys-dispatch-row">
+        <div class="ys-duration-seg" role="radiogroup" aria-label="派遣期間">
+          <button type="button" class="ys-dur-btn mono ${Number(draft.months) === 3 ? 'is-active' : ''}" data-ys-months="3">3ヶ月</button>
+          <button type="button" class="ys-dur-btn mono ${Number(draft.months) === 6 ? 'is-active' : ''}" data-ys-months="6">6ヶ月</button>
+          <button type="button" class="ys-dur-btn mono ${Number(draft.months) === 9 ? 'is-active' : ''}" data-ys-months="9">9ヶ月</button>
         </div>
-        <div>
-          <label class="mono text-muted" style="font-size:10.5px; display:block; margin-bottom:4px;">派遣期間（毎月報告）</label>
-          <select id="youth-scout-duration-select" class="settings-select" style="width:100%;">
-            <option value="3">3ヶ月 (90日 / 計3回)</option>
-            <option value="6">6ヶ月 (180日 / 計6回)</option>
-            <option value="9">9ヶ月 (270日 / 計9回)</option>
-          </select>
-        </div>
-        <button type="button" class="btn btn-primary mono" id="btn-dispatch-youth-scout" ${canDispatch ? '' : 'disabled'}>
-          スカウト派遣
+        <button type="button" class="btn btn-primary mono ys-dispatch-btn" id="btn-dispatch-youth-scout" ${canDispatch ? '' : 'disabled'}>
+          派遣する
         </button>
       </div>
-      <div class="mono text-muted" id="youth-scout-cost-preview" style="font-size:10.5px; margin-top:6px;"></div>
+
       <div style="margin-top:10px; display:flex; flex-direction:column; gap:6px;">
         ${tasksHtml}
       </div>
@@ -22432,16 +22609,71 @@ function renderYouthScoutingPanel() {
   }
 
   const regSelEl = document.getElementById('youth-scout-region-select');
+  const roleSelEl = document.getElementById('youth-scout-role-select');
   const durSelEl = document.getElementById('youth-scout-duration-select');
   const previewEl = document.getElementById('youth-scout-cost-preview');
   const updateCostPreview = () => {
-    if (!previewEl || !regSelEl || !durSelEl) return;
+    if (!regSelEl || !durSelEl) return;
     const regObj = (typeof getYouthScoutRegionDef === 'function' ? getYouthScoutRegionDef(regSelEl.value) : (typeof YOUTH_SCOUT_REGIONS !== 'undefined' && YOUTH_SCOUT_REGIONS[regSelEl.value])) || null;
     const months = parseInt(durSelEl.value, 10) || 3;
     const cost = typeof getYouthScoutMissionCost === 'function' ? getYouthScoutMissionCost(regObj, months) : 400;
-    previewEl.textContent = `派遣費用: ${formatMoney(cost)} ／ 30日ごとに定期レポートが届きます（${regObj ? regObj.desc : ''}）`;
+    const hudCostEl = document.getElementById('ys-hud-cost');
+    if (hudCostEl) hudCostEl.textContent = formatMoney(cost);
+    if (previewEl) {
+      previewEl.textContent = `${regObj ? regObj.desc : ''}（30日ごとに定期レポート・計${months}回）`;
+    }
   };
-  if (regSelEl) regSelEl.addEventListener('change', updateCostPreview);
+  const selectRegion = (regionId) => {
+    if (!regionId || !regions.some(r => r.id === regionId)) return;
+    draft.regionId = regionId;
+    if (regSelEl) regSelEl.value = regionId;
+    const mapWrap = document.getElementById('youth-scout-map-wrap');
+    if (mapWrap) {
+      const regObj = regions.find(r => r.id === regionId);
+      const svgOld = mapWrap.querySelector('.ys-world-map-svg');
+      if (svgOld) svgOld.outerHTML = buildYouthScoutWorldMapSvg(regions, regionId);
+      const titleEl = mapWrap.querySelector('.ys-map-hud-title');
+      if (titleEl && regObj) titleEl.textContent = regObj.name;
+      const potStrong = mapWrap.querySelector('.ys-map-hud-stats strong.accent-green');
+      if (potStrong && regObj) potStrong.textContent = regObj.potentialBonus ? `+${regObj.potentialBonus}` : '標準';
+      mapWrap.querySelectorAll('[data-ys-map-region]').forEach(pin => {
+        pin.addEventListener('click', () => selectRegion(pin.dataset.ysMapRegion));
+      });
+    }
+    container.querySelectorAll('[data-ys-region]').forEach(btn => {
+      const isAct = btn.dataset.ysRegion === regionId;
+      btn.classList.toggle('is-active', isAct);
+      if (isAct && typeof btn.scrollIntoView === 'function') {
+        btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
+    });
+    updateCostPreview();
+  };
+  container.querySelectorAll('[data-ys-region]').forEach(btn => {
+    btn.addEventListener('click', () => selectRegion(btn.dataset.ysRegion));
+  });
+  container.querySelectorAll('[data-ys-map-region]').forEach(pin => {
+    pin.addEventListener('click', () => selectRegion(pin.dataset.ysMapRegion));
+  });
+  container.querySelectorAll('[data-ys-role]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const rKey = btn.dataset.ysRole;
+      if (!rKey) return;
+      draft.role = rKey;
+      if (roleSelEl) roleSelEl.value = rKey;
+      container.querySelectorAll('[data-ys-role]').forEach(b => b.classList.toggle('is-active', b === btn));
+    });
+  });
+  container.querySelectorAll('[data-ys-months]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const mVal = parseInt(btn.dataset.ysMonths, 10) || 3;
+      draft.months = mVal;
+      if (durSelEl) durSelEl.value = String(mVal);
+      container.querySelectorAll('[data-ys-months]').forEach(b => b.classList.toggle('is-active', b === btn));
+      updateCostPreview();
+    });
+  });
+  if (regSelEl) regSelEl.addEventListener('change', () => selectRegion(regSelEl.value));
   if (durSelEl) durSelEl.addEventListener('change', updateCostPreview);
   updateCostPreview();
 
@@ -27739,15 +27971,22 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
   const youthMinPromoAge = typeof YOUTH_MIN_PROMOTION_AGE === 'number' ? YOUTH_MIN_PROMOTION_AGE : 16;
   const isYouthUnderAge = isYouth && (p.age || 18) < youthMinPromoAge;
   const abilityActionsHtml = isArchivedPlayer ? '' : (isYouth ? `
-    <div class="profile-ability-actions">
-      <button type="button" class="btn ${isYouthUnderAge ? 'btn-secondary' : 'btn-primary'} mono btn-modal-promote-youth" data-youth-id="${p.id}" style="flex: 1; font-weight: 700; padding: 9px 12px;" ${isYouthUnderAge ? 'disabled' : ''}>
-        ${isYouthUnderAge
-          ? `トップ昇格は${youthMinPromoAge}歳から（現在 ${p.age}歳）`
-          : `トップチームへ昇格 (契約金 ${getCurrencySymbol()}40k　週給 ${getCurrencySymbol()}${p.wage || 2.5}k　3年)`}
-      </button>
-      <button type="button" class="btn btn-danger-outline mono btn-modal-release-youth" data-youth-id="${p.id}" style="font-weight: 700; padding: 9px 14px;">
-        放出
-      </button>
+    <div class="profile-youth-action-wrap">
+      ${!isYouthUnderAge
+        ? `<div class="profile-youth-terms mono">
+            <span>契約金 <strong>${getCurrencySymbol()}40k</strong></span>
+            <span>週給 <strong>${getCurrencySymbol()}${p.wage || 2.5}k</strong></span>
+            <span>期間 <strong>3年</strong></span>
+          </div>`
+        : `<div class="profile-youth-terms mono">昇格は <strong>${youthMinPromoAge}歳</strong> から（現在 ${p.age}歳）</div>`}
+      <div class="profile-ability-actions is-youth-actions">
+        <button type="button" class="btn ${isYouthUnderAge ? 'btn-secondary' : 'btn-primary'} btn-modal-promote-youth" data-youth-id="${p.id}" ${isYouthUnderAge ? 'disabled' : ''}>
+          ${isYouthUnderAge ? '昇格対象外' : 'トップチームへ昇格'}
+        </button>
+        <button type="button" class="btn btn-danger-outline btn-modal-release-youth" data-youth-id="${p.id}">
+          放出
+        </button>
+      </div>
     </div>
   ` : (!isMyClubPlayer && !isCandidate ? (() => {
     const activeScout = (gameState.activeScoutAssignments || []).find(a => a.playerId === p.id);
