@@ -9161,6 +9161,77 @@ function isTransferWindowCurrentlyOpen() {
   return Boolean(day.windowOpen);
 }
 
+function isNegotiationFeeHidden(target, sellerClub, playerClub, session = null) {
+  if (!target) return false;
+  if (session && (session.mode === 'renewal' || session.mode === 'personal_terms' || session.isFreeAgent)) return false;
+  if (session && session.dealType && session.dealType !== 'buy') return false;
+  // 放出リスト掲載・契約最終年（残1年以下）は売り側が売却意思を示しているため公開
+  if (target.transferListed || target.retirementStatus === 'transfer_pushed') return false;
+  if ((target.contractYears || 0) <= 1) return false;
+
+  const isRival = Boolean(
+    (session && session.isRivalClub)
+    || (sellerClub && playerClub && typeof getRivalryInfo === 'function' && getRivalryInfo(playerClub.id, sellerClub.id))
+  );
+  if (isRival) return true;
+  if ((target.contractYears || 0) >= 3) return true;
+
+  const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(target) : (target.ovr || 70);
+  if (target.isStarter || ovr >= 78) return true;
+
+  if (sellerClub) {
+    const bp = Number(sellerClub.basePower || 0);
+    const rep = Number(sellerClub.reputation || 0);
+    if (bp >= 76 || rep >= 6500) return true;
+  }
+  return false;
+}
+
+function isNegotiationLoanCoverageHidden(target, sellerClub, playerClub, session = null) {
+  if (!target) return false;
+  if (target.transferListed || target.loanListed) return false;
+  const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(target) : (target.ovr || 70);
+  if (target.isStarter || ovr >= 76) return true;
+  if (session && session.isRivalClub) return true;
+  if (sellerClub && (Number(sellerClub.basePower || 0) >= 76 || Number(sellerClub.reputation || 0) >= 6500)) return true;
+  return false;
+}
+
+function isNegotiationWageHidden(target, agentObj, agentRel, session = null) {
+  if (!target) return false;
+  // 自クラブ選手の契約更新は身内のため隠さない
+  if (session && session.mode === 'renewal') return false;
+  const ag = agentObj || (typeof getPlayerAgent === 'function' ? getPlayerAgent(target) : null);
+  const rel = agentRel || (ag && typeof getAgentRelationTier === 'function' ? getAgentRelationTier(ag.id) : null);
+  const agType = (ag && ag.type) || 'balanced';
+  const relKey = (rel && rel.key) || 'neutral';
+
+  if (agType === 'super') return true;
+  if (agType === 'balanced') return relKey !== 'good';
+  if (agType === 'career' || agType === 'loyal') return relKey === 'wary';
+  return false;
+}
+
+function getNegotiationUnrevealedAnchorFee(target) {
+  const mv = (target && typeof calculatePlayerMarketValue === 'function')
+    ? calculatePlayerMarketValue(target)
+    : 1000;
+  return Math.max(300, Math.round(Math.max(300, mv || 1000) / 100) * 100);
+}
+
+function getNegotiationUnrevealedAnchorWage(target, isFreeAgent = false) {
+  const minW = typeof getMinWeeklyWageForDivision === 'function' ? getMinWeeklyWageForDivision() : 10;
+  const rawW = (target && target.wage) || Math.round(((target && target.salary) || 0) / 52) || 0;
+  if (rawW > 0) return Math.max(minW, Math.round(rawW));
+  const mv = (target && typeof calculatePlayerMarketValue === 'function') ? calculatePlayerMarketValue(target) : 2000;
+  return Math.max(minW, Math.round((mv * (isFreeAgent ? 0.0025 : 0.003)) || 20));
+}
+
+function getNegotiationUnrevealedAnchorBonus(anchorWage, mode = 'personal_terms') {
+  const ratio = (mode === 'free_agent' || mode === 'pre_contract') ? 0.35 : 0.20;
+  return Math.max(25, Math.round((Math.max(10, anchorWage) * 52 * ratio) / 25) * 25);
+}
+
 function openTransferNegotiationModal(candidateId) {
   if (gameState.isGameOver || gameState.isSimulating) return;
 
@@ -9248,6 +9319,28 @@ function openTransferNegotiationModal(candidateId) {
     : null;
 
   const clubName = isFreeAgent ? '無所属 (Free Agent)' : (sellerClub ? sellerClub.name : '相手クラブ');
+  const initFeeHidden = !isFreeAgent && isNegotiationFeeHidden(target, sellerClub, playerClub, {
+    mode: 'transfer',
+    dealType: 'buy',
+    isFreeAgent,
+    isRivalClub: Boolean(rivalInfo)
+  });
+  const initAgentObj = agentTerms ? agentTerms.agent : (typeof getPlayerAgent === 'function' ? getPlayerAgent(target) : null);
+  const initAgentRel = initAgentObj && typeof getAgentRelationTier === 'function' ? getAgentRelationTier(initAgentObj.id) : null;
+  const initWageHidden = isNegotiationWageHidden(target, initAgentObj, initAgentRel, { mode: 'transfer', dealType });
+  const initOfferedFee = dealType === 'buy'
+    ? (initFeeHidden ? getNegotiationUnrevealedAnchorFee(target) : demandedFee)
+    : 0;
+  const initOfferedWage = preApproach
+    ? preApproach.wage
+    : (initWageHidden ? getNegotiationUnrevealedAnchorWage(target, isFreeAgent) : demandedWage);
+  const initOfferedSalary = initOfferedWage * 52;
+  const initOfferedBonus = preApproach
+    ? preApproach.signingBonus
+    : (initWageHidden
+      ? getNegotiationUnrevealedAnchorBonus(initOfferedWage, agentTermsMode)
+      : (agentTerms ? agentTerms.demandedSigningBonus : 0));
+
   let statusType = 'info';
   let statusMessage = '';
 
@@ -9281,10 +9374,10 @@ function openTransferNegotiationModal(candidateId) {
     sellerClubName: clubName,
     isRivalClub: Boolean(rivalInfo),
     rivalLabel: rivalInfo ? rivalInfo.label : '',
-    offeredWage: demandedWage,
-    offeredSalary: demandedSalary,
+    offeredWage: initOfferedWage,
+    offeredSalary: initOfferedSalary,
     offeredYears: demandedYears,
-    offeredFee: demandedFee,
+    offeredFee: initOfferedFee,
     demandedWage,
     demandedSalary,
     demandedYears,
@@ -9293,7 +9386,7 @@ function openTransferNegotiationModal(candidateId) {
     squadStatus: initSquadStatus,
     desiredSquadStatus,
     demandedSigningBonus: preApproach ? preApproach.signingBonus : (agentTerms ? agentTerms.demandedSigningBonus : 0),
-    offeredSigningBonus: preApproach ? preApproach.signingBonus : (agentTerms ? agentTerms.demandedSigningBonus : 0),
+    offeredSigningBonus: initOfferedBonus,
     agentFee: preApproach ? preApproach.agentFee : (agentTerms ? agentTerms.agentFee : 0),
     approachRetainerFee: agentTerms ? agentTerms.approachRetainerFee : 50,
     agentApproachUsed: Boolean(preApproach || (target._agentApproachFailedSeason === gameState.season && target._agentApproachFailedClubId === playerClub.id)),
@@ -9761,12 +9854,20 @@ function renderNegotiationModal() {
         desiredSquadStatus: desiredStatusKey
       })
     : null;
+  const feeHidden = !isRenewal && !isPersonalTerms && !isAgentApproach && session.dealType === 'buy'
+    && isNegotiationFeeHidden(target, sellerClub, playerClub, session);
+  const loanHidden = !isRenewal && !isPersonalTerms && !isAgentApproach && session.dealType === 'loan'
+    && isNegotiationLoanCoverageHidden(target, sellerClub, playerClub, session);
+  const wageHidden = !isRenewal && isNegotiationWageHidden(target, agentObj, agentRel, session);
+
   if (liveAgentTerms) {
     if (typeof session.demandedSigningBonus !== 'number' || session.demandedSigningBonus <= 0) {
       session.demandedSigningBonus = liveAgentTerms.demandedSigningBonus;
     }
     if (typeof session.offeredSigningBonus !== 'number') {
-      session.offeredSigningBonus = session.demandedSigningBonus;
+      session.offeredSigningBonus = wageHidden
+        ? getNegotiationUnrevealedAnchorBonus(curOfferedWage, termsMode)
+        : session.demandedSigningBonus;
     }
     session.agentFee = liveAgentTerms.agentFee;
     session.approachRetainerFee = 0;
@@ -9778,15 +9879,32 @@ function renderNegotiationModal() {
     : { wage: rawBaseDemandedWage, annual: rawBaseDemandedWage * 52, demandedYears: session.demandedYears || 3 };
   const curDemandedWage = effDemand.wage;
 
-  // スライダー範囲の算出（UIは週給 £1K単位で操作し、実効要求額を確実にカバー）
-  const minWage = Math.max(10, Math.round(Math.min(curDemandedWage, curOfferedWage) * 0.65));
-  const maxWage = Math.max(minWage + 20, Math.round(Math.max(curDemandedWage, curOfferedWage) * 1.55));
+  // スライダー範囲の算出（非公開時は正解から中点逆算できないよう市場価値・現週給基準の広めレンジを使用）
+  const anchorWageForRange = wageHidden ? getNegotiationUnrevealedAnchorWage(target, Boolean(session.isFreeAgent)) : curDemandedWage;
+  const minWage = wageHidden
+    ? Math.max(10, Math.round(Math.min(anchorWageForRange, curOfferedWage) * 0.6))
+    : Math.max(10, Math.round(Math.min(curDemandedWage, curOfferedWage) * 0.65));
+  const maxWage = wageHidden
+    ? Math.max(minWage + 40, Math.round(Math.max(anchorWageForRange * 2.2, curOfferedWage * 1.6, curDemandedWage * 1.45)))
+    : Math.max(minWage + 20, Math.round(Math.max(curDemandedWage, curOfferedWage) * 1.55));
 
-  const minFee = (isRenewal || isPersonalTerms) ? 0 : Math.max(300, Math.round((session.demandedFee * 0.55) / 100) * 100);
-  const maxFee = (isRenewal || isPersonalTerms) ? 0 : Math.max(minFee + 2000, Math.round((session.demandedFee * 1.35) / 100) * 100);
+  const anchorFeeForRange = feeHidden ? getNegotiationUnrevealedAnchorFee(target) : (session.demandedFee || 1000);
+  const minFee = (isRenewal || isPersonalTerms)
+    ? 0
+    : (feeHidden
+      ? Math.max(300, Math.round((Math.min(anchorFeeForRange, session.offeredFee || anchorFeeForRange) * 0.55) / 100) * 100)
+      : Math.max(300, Math.round((session.demandedFee * 0.55) / 100) * 100));
+  const maxFee = (isRenewal || isPersonalTerms)
+    ? 0
+    : (feeHidden
+      ? Math.max(minFee + 3000, Math.round((Math.max(anchorFeeForRange * 2.2, (session.demandedFee || anchorFeeForRange) * 1.35, (session.offeredFee || anchorFeeForRange) * 1.4)) / 100) * 100)
+      : Math.max(minFee + 2000, Math.round((session.demandedFee * 1.35) / 100) * 100));
   const demBonus = Math.max(25, Number(session.demandedSigningBonus) || 25);
-  const offBonus = Math.max(0, Number(session.offeredSigningBonus ?? demBonus));
-  const maxBonus = Math.max(demBonus + 200, Math.round((demBonus * 2.2) / 25) * 25);
+  const offBonus = Math.max(0, Number(session.offeredSigningBonus ?? (wageHidden ? getNegotiationUnrevealedAnchorBonus(curOfferedWage, termsMode) : demBonus)));
+  const anchorBonusForRange = wageHidden ? getNegotiationUnrevealedAnchorBonus(anchorWageForRange, termsMode) : demBonus;
+  const maxBonus = wageHidden
+    ? Math.max(anchorBonusForRange + 400, Math.round((Math.max(anchorBonusForRange * 3.0, demBonus * 1.8, offBonus * 1.6)) / 25) * 25)
+    : Math.max(demBonus + 200, Math.round((demBonus * 2.2) / 25) * 25);
   const curAgentFee = Math.max(0, Number(session.agentFee) || 0);
   const desiredMeta = (typeof SQUAD_STATUS_PROMISE_META !== 'undefined' && SQUAD_STATUS_PROMISE_META[desiredStatusKey])
     ? SQUAD_STATUS_PROMISE_META[desiredStatusKey]
@@ -9795,7 +9913,7 @@ function renderNegotiationModal() {
   const buildAgentBonusAndPromiseHtml = (includeReleaseClause = false) => `
     <div class="neg-control-group">
       <div class="neg-control-header">
-        <span class="neg-control-label">契約一時金 <span class="neg-inline-hint">希望 ${formatMoney(demBonus)}</span></span>
+        <span class="neg-control-label">契約一時金${wageHidden ? '' : ` <span class="neg-inline-hint">希望 ${formatMoney(demBonus)}</span>`}</span>
         <span class="neg-control-val" id="neg-offered-bonus-display">${formatMoney(offBonus)}</span>
       </div>
       <div class="neg-slider-row">
@@ -10097,18 +10215,19 @@ function renderNegotiationModal() {
     </div>
   `;
 
-  // 相手側要求（今決めるべき最重要の1〜2指標のみに絞る）
+  // 相手側要求（今決めるべき最重要の1〜2指標のみに絞る・非公開時は ??? 表示）
+  const hiddenMaskHtml = '<span class="text-muted mono">???</span>';
   let demandRowsHtml = '';
   if (isAgentApproach) {
     demandRowsHtml = `
       <div class="ui-plate-grid cols-2">
         <div class="ui-stat-plate is-gold">
           <span class="ui-plate-label">本人希望週給</span>
-          <span class="ui-plate-val" id="neg-demanded-wage-display">${formatWage(curDemandedWage)}</span>
+          <span class="ui-plate-val" id="neg-demanded-wage-display">${wageHidden ? hiddenMaskHtml : formatWage(curDemandedWage)}</span>
         </div>
         <div class="ui-stat-plate is-highlight">
           <span class="ui-plate-label">希望契約一時金</span>
-          <span class="ui-plate-val">${formatMoney(demBonus)}</span>
+          <span class="ui-plate-val">${wageHidden ? hiddenMaskHtml : formatMoney(demBonus)}</span>
         </div>
       </div>
     `;
@@ -10117,7 +10236,7 @@ function renderNegotiationModal() {
       <div class="ui-plate-grid cols-2">
         <div class="ui-stat-plate is-gold">
           <span class="ui-plate-label">希望週給</span>
-          <span class="ui-plate-val" id="neg-demanded-wage-display">${formatWage(curDemandedWage)}</span>
+          <span class="ui-plate-val" id="neg-demanded-wage-display">${wageHidden ? hiddenMaskHtml : formatWage(curDemandedWage)}</span>
         </div>
         <div class="ui-stat-plate is-highlight">
           <span class="ui-plate-label">希望契約 / 合意額</span>
@@ -10144,11 +10263,11 @@ function renderNegotiationModal() {
       <div class="ui-plate-grid cols-2">
         <div class="ui-stat-plate is-gold">
           <span class="ui-plate-label">要求週給負担</span>
-          <span class="ui-plate-val accent-gold">${session.demandedLoanCoverage}%+</span>
+          <span class="ui-plate-val ${loanHidden ? '' : 'accent-gold'}">${loanHidden ? hiddenMaskHtml : `${session.demandedLoanCoverage}%+`}</span>
         </div>
         <div class="ui-stat-plate">
           <span class="ui-plate-label">負担目安</span>
-          <span class="ui-plate-val">${formatWage(reqCoverageAmt)}</span>
+          <span class="ui-plate-val">${loanHidden ? hiddenMaskHtml : formatWage(reqCoverageAmt)}</span>
         </div>
       </div>
     `;
@@ -10157,7 +10276,7 @@ function renderNegotiationModal() {
       <div class="ui-plate-grid cols-2">
         <div class="ui-stat-plate is-gold">
           <span class="ui-plate-label">希望週給</span>
-          <span class="ui-plate-val" id="neg-demanded-wage-display">${formatWage(curDemandedWage)}</span>
+          <span class="ui-plate-val" id="neg-demanded-wage-display">${wageHidden ? hiddenMaskHtml : formatWage(curDemandedWage)}</span>
         </div>
         <div class="ui-stat-plate is-highlight">
           <span class="ui-plate-label">合流時期</span>
@@ -10170,7 +10289,7 @@ function renderNegotiationModal() {
       <div class="ui-plate-grid cols-2">
         <div class="ui-stat-plate is-gold">
           <span class="ui-plate-label">希望週給</span>
-          <span class="ui-plate-val" id="neg-demanded-wage-display">${formatWage(curDemandedWage)}</span>
+          <span class="ui-plate-val" id="neg-demanded-wage-display">${wageHidden ? hiddenMaskHtml : formatWage(curDemandedWage)}</span>
         </div>
         <div class="ui-stat-plate is-highlight">
           <span class="ui-plate-label">移籍金</span>
@@ -10183,7 +10302,7 @@ function renderNegotiationModal() {
       <div class="ui-plate-grid cols-2">
         <div class="ui-stat-plate is-gold">
           <span class="ui-plate-label">要求移籍金</span>
-          <span class="ui-plate-val">${formatMoney(session.demandedFee)}</span>
+          <span class="ui-plate-val">${feeHidden ? hiddenMaskHtml : formatMoney(session.demandedFee)}</span>
         </div>
         <div class="ui-stat-plate">
           <span class="ui-plate-label">対象契約</span>
@@ -10338,7 +10457,8 @@ function renderNegotiationModal() {
         } else if (dType === 'pre_contract' || dType === 'free_agent') {
           session.offeredFee = 0;
         } else {
-          session.offeredFee = session.demandedFee;
+          const swFeeHidden = isNegotiationFeeHidden(target, sellerClub, playerClub, session);
+          session.offeredFee = swFeeHidden ? getNegotiationUnrevealedAnchorFee(target) : session.demandedFee;
         }
         if (session.mode === 'transfer' && !session.completed && typeof evaluateTransferAvailability === 'function') {
           const resolvedSw = findTransferTargetWithSeller(session.playerId);
@@ -10572,12 +10692,15 @@ function submitNegotiationOffer() {
       };
       session.agentApproachAgreed = targetAp.agentApproachAgreed;
       session.demandedFee = discountedFee;
-      session.offeredFee = discountedFee;
+      const apFeeHidden = isNegotiationFeeHidden(targetAp, sellerAp, playerClub, { ...session, mode: 'transfer', dealType: 'buy' });
+      session.offeredFee = apFeeHidden ? getNegotiationUnrevealedAnchorFee(targetAp) : discountedFee;
       session.dealBlocked = false;
       session.dealBlockedReason = '';
       session.mode = 'transfer';
       session.statusType = 'success';
-      session.statusMessage = `${agentAp ? agentAp.name : '代理人'}経由で${targetAp.name}と個人条件を仮合意！本人の移籍希望により、${session.sellerClubName}の要求移籍金が${Math.round(discountPct * 100)}%下がりました（${formatMoney(discountedFee)}）。`;
+      session.statusMessage = apFeeHidden
+        ? `${agentAp ? agentAp.name : '代理人'}経由で${targetAp.name}と個人条件を仮合意！本人の移籍希望により、${session.sellerClubName}の要求水準が約${Math.round(discountPct * 100)}%下がりました。`
+        : `${agentAp ? agentAp.name : '代理人'}経由で${targetAp.name}と個人条件を仮合意！本人の移籍希望により、${session.sellerClubName}の要求移籍金が${Math.round(discountPct * 100)}%下がりました（${formatMoney(discountedFee)}）。`;
       if (agentAp && typeof adjustAgentRelation === 'function') adjustAgentRelation(agentAp.id, 8);
       addDailyLog(`【先行アプローチ成功】${targetAp.name}と代理人経由で個人条件を仮合意（要求移籍金 -${Math.round(discountPct * 100)}%）。`);
     } else {
@@ -10596,10 +10719,13 @@ function submitNegotiationOffer() {
         session.failCount = targetAp.transferFailCount;
         const hikedFee = Math.round((session.demandedFee * 1.10) / 100) * 100;
         session.demandedFee = hikedFee;
-        session.offeredFee = hikedFee;
+        const apFailFeeHidden = isNegotiationFeeHidden(targetAp, sellerAp, playerClub, { ...session, mode: 'transfer', dealType: 'buy' });
+        session.offeredFee = apFailFeeHidden ? getNegotiationUnrevealedAnchorFee(targetAp) : hikedFee;
         session.mode = 'transfer';
         session.statusType = 'warn';
-        session.statusMessage = `先行アプローチはまとまらず、${session.sellerClubName}に接触が発覚しました。態度を硬化させた相手は要求移籍金を+10%（${formatMoney(hikedFee)}）へ引き上げました。`;
+        session.statusMessage = apFailFeeHidden
+          ? `先行アプローチはまとまらず、${session.sellerClubName}に接触が発覚しました。態度を硬化させた相手は要求水準を+10%引き上げました。`
+          : `先行アプローチはまとまらず、${session.sellerClubName}に接触が発覚しました。態度を硬化させた相手は要求移籍金を+10%（${formatMoney(hikedFee)}）へ引き上げました。`;
       }
       addDailyLog(`【先行アプローチ失敗】${targetAp.name}への先行接触が相手クラブに発覚し、条件が硬化しました。`);
     }
@@ -10862,6 +10988,7 @@ function submitNegotiationOffer() {
       return;
     }
 
+    const ptWageHidden = isNegotiationWageHidden(target, agentPt, relPt, session);
     const nextCounterWage = Math.min(
       demandedWage,
       Math.max(requiredWage, Math.round((offeredWage + demandedWage) / 2))
@@ -10869,17 +10996,24 @@ function submitNegotiationOffer() {
     offer.personalTermsDemandedWage = nextCounterWage;
     session.demandedWage = nextCounterWage;
     session.demandedSalary = nextCounterWage * 52;
-    session.offeredWage = nextCounterWage;
-    session.offeredSalary = nextCounterWage * 52;
     const rem = Math.max(1, (session.maxRounds || 3) - session.failCount);
     session.statusType = 'warn';
-    session.statusMessage = pickRoleDialogueText(
-      'player',
-      'transfer_terms_counter',
-      { offeredWageText: formatWage(offeredWage), nextCounterWageText: formatWage(nextCounterWage), demandedYears: session.demandedYears, rem },
-      `「移籍には前向きですが、週給${formatWage(offeredWage)}では少し足りません。${formatWage(nextCounterWage)}・${session.demandedYears}年契約なら合意できます。」（残り${rem}回）`,
-      { tone: getPlayerDialogueTone(target) }
-    );
+    if (ptWageHidden) {
+      const gapRatio = (requiredWage - offeredWage) / Math.max(1, requiredWage);
+      session.statusMessage = gapRatio <= 0.15
+        ? `「週給${formatWage(offeredWage)}ではあと一歩届きません。もう少し上積みしていただければ合意できそうです。」（残り${rem}回）`
+        : `「移籍には前向きですが、週給${formatWage(offeredWage)}ではクライアントの評価と開きがあります。条件の見直しをお願いします。」（残り${rem}回）`;
+    } else {
+      session.offeredWage = nextCounterWage;
+      session.offeredSalary = nextCounterWage * 52;
+      session.statusMessage = pickRoleDialogueText(
+        'player',
+        'transfer_terms_counter',
+        { offeredWageText: formatWage(offeredWage), nextCounterWageText: formatWage(nextCounterWage), demandedYears: session.demandedYears, rem },
+        `「移籍には前向きですが、週給${formatWage(offeredWage)}では少し足りません。${formatWage(nextCounterWage)}・${session.demandedYears}年契約なら合意できます。」（残り${rem}回）`,
+        { tone: getPlayerDialogueTone(target) }
+      );
+    }
     renderNegotiationModal();
     return;
   }
@@ -11039,22 +11173,31 @@ function submitNegotiationOffer() {
       renderAll();
       return;
     }
+    const dirWageHidden = isNegotiationWageHidden(target, agentDir, relDir, session);
     const nextCounterWage = Math.min(
       demandedWage,
       Math.max(requiredWage, Math.round((offeredWage + demandedWage) / 2))
     );
     session.demandedWage = nextCounterWage;
     session.demandedSalary = nextCounterWage * 52;
-    session.offeredWage = nextCounterWage;
-    session.offeredSalary = nextCounterWage * 52;
+    const remDir = Math.max(1, 3 - session.failCount);
     session.statusType = 'warn';
-    session.statusMessage = pickRoleDialogueText(
-      'player',
-      'direct_terms_counter',
-      { offeredWageText: formatWage(offeredWage), nextCounterWageText: formatWage(nextCounterWage), rem: Math.max(1, 3 - session.failCount) },
-      `「加入の意思はありますが、週給${formatWage(offeredWage)}では納得できません。${formatWage(nextCounterWage)}をご検討いただけませんか。」（残り${Math.max(1, 3 - session.failCount)}回）`,
-      { tone: getPlayerDialogueTone(target) }
-    );
+    if (dirWageHidden) {
+      const gapRatioDir = (requiredWage - offeredWage) / Math.max(1, requiredWage);
+      session.statusMessage = gapRatioDir <= 0.15
+        ? `「加入には前向きですが、週給${formatWage(offeredWage)}ではあと少し足りません。上積みをご検討ください。」（残り${remDir}回）`
+        : `「週給${formatWage(offeredWage)}ではクライアントの希望水準と開きがあります。条件を見直していただけますか。」（残り${remDir}回）`;
+    } else {
+      session.offeredWage = nextCounterWage;
+      session.offeredSalary = nextCounterWage * 52;
+      session.statusMessage = pickRoleDialogueText(
+        'player',
+        'direct_terms_counter',
+        { offeredWageText: formatWage(offeredWage), nextCounterWageText: formatWage(nextCounterWage), rem: remDir },
+        `「加入の意思はありますが、週給${formatWage(offeredWage)}では納得できません。${formatWage(nextCounterWage)}をご検討いただけませんか。」（残り${remDir}回）`,
+        { tone: getPlayerDialogueTone(target) }
+      );
+    }
     renderNegotiationModal();
     return;
   }
@@ -11644,6 +11787,14 @@ function openPersonalTermsNegotiationModal(offerId) {
       })
     : null;
 
+  const ptInitAgent = agentTermsPt ? agentTermsPt.agent : (typeof getPlayerAgent === 'function' ? getPlayerAgent(target) : null);
+  const ptInitRel = ptInitAgent && typeof getAgentRelationTier === 'function' ? getAgentRelationTier(ptInitAgent.id) : null;
+  const ptInitWageHidden = isNegotiationWageHidden(target, ptInitAgent, ptInitRel, { mode: 'personal_terms', dealType: 'buy' });
+  const ptAnchorWage = getNegotiationUnrevealedAnchorWage(target, false);
+  const ptInitBonus = ptInitWageHidden
+    ? getNegotiationUnrevealedAnchorBonus(ptAnchorWage, 'personal_terms')
+    : (agentTermsPt ? agentTermsPt.demandedSigningBonus : 0);
+
   gameState.negotiationSession = {
     mode: 'personal_terms',
     offerId: offer.id,
@@ -11657,8 +11808,8 @@ function openPersonalTermsNegotiationModal(offerId) {
     agreedFee: offer.offeredFee || 0,
     offeredFee: offer.offeredFee || 0,
     demandedFee: offer.offeredFee || 0,
-    offeredWage: demandedWage,
-    offeredSalary: demandedSalary,
+    offeredWage: ptInitWageHidden ? ptAnchorWage : demandedWage,
+    offeredSalary: (ptInitWageHidden ? ptAnchorWage : demandedWage) * 52,
     offeredYears: offer.offeredYears || demandedYears,
     demandedWage,
     demandedSalary,
@@ -11666,7 +11817,7 @@ function openPersonalTermsNegotiationModal(offerId) {
     squadStatus: initStatusPt,
     desiredSquadStatus: desiredStatusPt,
     demandedSigningBonus: agentTermsPt ? agentTermsPt.demandedSigningBonus : 0,
-    offeredSigningBonus: agentTermsPt ? agentTermsPt.demandedSigningBonus : 0,
+    offeredSigningBonus: ptInitBonus,
     agentFee: agentTermsPt ? agentTermsPt.agentFee : 0,
     releaseClause: offer.releaseClause || null,
     installmentYears: offer.installmentYears || 1,
@@ -11678,9 +11829,11 @@ function openPersonalTermsNegotiationModal(offerId) {
     statusType: 'info',
     statusMessage: `クラブ間移籍金（${formatMoney(offer.offeredFee || 0)}）は合意済みです。代理人を通じて週給・契約年数を合意すると正式加入となります。`
   };
-  const initEffPt = computeEffectiveDemandedWageForSession(gameState.negotiationSession, target);
-  gameState.negotiationSession.offeredWage = initEffPt.wage;
-  gameState.negotiationSession.offeredSalary = initEffPt.annual;
+  if (!ptInitWageHidden) {
+    const initEffPt = computeEffectiveDemandedWageForSession(gameState.negotiationSession, target);
+    gameState.negotiationSession.offeredWage = initEffPt.wage;
+    gameState.negotiationSession.offeredSalary = initEffPt.annual;
+  }
 
   renderNegotiationModal();
   const modalEl = document.getElementById('negotiation-modal');
@@ -34087,7 +34240,8 @@ function initGame() {
         if (tB && typeof computeEffectiveDemandedWageForSession === 'function') {
           const effB = computeEffectiveDemandedWageForSession(session, tB);
           const demWDisp = document.getElementById('neg-demanded-wage-display');
-          if (demWDisp) demWDisp.textContent = formatWage(effB.wage);
+          const hideWageB = isNegotiationWageHidden(tB, null, null, session);
+          if (demWDisp && !hideWageB) demWDisp.textContent = formatWage(effB.wage);
         }
       }
 
@@ -34102,7 +34256,8 @@ function initGame() {
         if (tTmp && typeof computeEffectiveDemandedWageForSession === 'function') {
           const effSt = computeEffectiveDemandedWageForSession(session, tTmp);
           const demWDisp = document.getElementById('neg-demanded-wage-display');
-          if (demWDisp) demWDisp.textContent = formatWage(effSt.wage);
+          const hideWageSt = isNegotiationWageHidden(tTmp, null, null, session);
+          if (demWDisp && !hideWageSt) demWDisp.textContent = formatWage(effSt.wage);
           const sSlider = document.getElementById('neg-salary-slider');
           const sInput = document.getElementById('neg-salary-input');
           if (sSlider && Number(sSlider.max) < effSt.wage) sSlider.max = String(Math.round(effSt.wage * 1.4));
@@ -34176,7 +34331,8 @@ function initGame() {
             if (typeof computeEffectiveDemandedWageForSession === 'function') {
               const effYr = computeEffectiveDemandedWageForSession(session, tAg);
               const demWDispYr = document.getElementById('neg-demanded-wage-display');
-              if (demWDispYr) demWDispYr.textContent = formatWage(effYr.wage);
+              const hideWageYr = isNegotiationWageHidden(tAg, null, null, session);
+              if (demWDispYr && !hideWageYr) demWDispYr.textContent = formatWage(effYr.wage);
             }
             const tmAg = session.mode === 'agent_approach'
               ? 'agent_approach'
