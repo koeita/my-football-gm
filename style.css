@@ -42718,29 +42718,25 @@ body::-webkit-scrollbar,
 }
 @keyframes settingsPanelPopIn {
   from {
-    opacity: 0.55;
-    transform: translate3d(-10px, 0, 0);
+    opacity: 0.4;
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
   }
 }
 @keyframes settingsPanelPushIn {
   from {
-    opacity: 0.55;
-    transform: translate3d(12px, 0, 0);
+    opacity: 0.4;
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
   }
 }
 #settings-modal-overlay .settings-nav-root.is-settings-pop-in {
-  animation: settingsPanelPopIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: settingsPanelPopIn 0.12s ease-out;
 }
 #settings-modal-overlay .settings-subpanel.is-settings-push-in {
-  animation: settingsPanelPushIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: settingsPanelPushIn 0.12s ease-out;
 }
 #settings-modal-overlay .settings-nav-summary.accent-green {
   color: #2ecc71;

@@ -1103,7 +1103,6 @@
         settingsOverlay.classList.remove('is-modal-behind');
         settingsOverlay.classList.add('is-modal-nav-silent');
         if (typeof root.updateSettingsNavSummaries === 'function') root.updateSettingsNavSummaries();
-        setTimeout(() => settingsOverlay.classList.remove('is-modal-nav-silent'), 220);
       }
     }
     if (wasOpen && typeof root.setBodyModalLock === 'function') root.setBodyModalLock(false);

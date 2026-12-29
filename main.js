@@ -6623,7 +6623,6 @@ function closeInfoPopup() {
       settingsOverlay.classList.remove('is-modal-behind');
       settingsOverlay.classList.add('is-modal-nav-silent');
       if (typeof updateSettingsNavSummaries === 'function') updateSettingsNavSummaries();
-      setTimeout(() => settingsOverlay.classList.remove('is-modal-nav-silent'), 220);
     }
   }
   if (typeof setBodyModalLock === 'function') setBodyModalLock(false);
@@ -22642,7 +22641,7 @@ function renderYouthScoutingPanel() {
     const hudCostEl = document.getElementById('ys-hud-cost');
     if (hudCostEl) hudCostEl.textContent = formatMoney(cost);
     if (previewEl) {
-      previewEl.textContent = `${regObj ? regObj.desc : ''}（30日ごとに定期レポート・計${months}回）`;
+      previewEl.textContent = regObj && regObj.desc ? regObj.desc : '';
     }
   };
   const selectRegion = (regionId) => {
@@ -30065,6 +30064,7 @@ function getPlayableD1IntroClubDefinitions(countryCode = 'ENG') {
       supporters,
       defaultTactic: tactics[idx % tactics.length],
       defaultFormation: formations[idx % formations.length],
+      desc: `${c.city || cName}を本拠地とする${cName}1部（${cc}-D1）所属クラブ。`,
       description: `${c.city || cName}を本拠地とする${cName}1部（${cc}-D1）所属クラブ。`
     };
   });
@@ -30457,7 +30457,7 @@ function renderIntroClubDetail() {
           </div>
         </div>
       </div>
-      <p class="detail-club-desc">${club.desc}</p>
+      <p class="detail-club-desc">${club.desc || club.description || ''}</p>
     </div>
 
     <div class="detail-metrics-grid">
@@ -59018,6 +59018,7 @@ function initMobileBottomSheetGestures() {
       }
     }
     if (overlay.id === 'settings-modal-overlay' && typeof isSettingsSubpanelOpen === 'function' && isSettingsSubpanelOpen()) {
+      overlay.classList.add('is-modal-nav-silent');
       if (typeof saveSettingsToStorage === 'function') saveSettingsToStorage();
       if (typeof setSettingsModalPanel === 'function') setSettingsModalPanel(null);
       overlay.classList.remove('is-bottomsheet-dragging', 'is-bottomsheet-closing', 'is-bottomsheet-closing-to-stack');
@@ -59037,7 +59038,10 @@ function initMobileBottomSheetGestures() {
           }
         }, 175);
       } else {
-        clearBottomSheetInlineState(overlay, card);
+        overlay.classList.remove('is-bottomsheet-settling');
+        overlay.classList.add('is-bottomsheet-settled');
+        card.style.transform = '';
+        card.style.transition = '';
       }
       return;
     }

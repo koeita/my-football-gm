@@ -3243,6 +3243,7 @@ function setSettingsModalPanel(panelKey = null, options = {}) {
     navRoot.classList.toggle('hidden', isSub);
     navRoot.classList.remove('is-settings-pop-in');
     if (!isSub && prevIsSub && options && options.animate !== false) {
+      overlay.classList.add('is-modal-nav-silent');
       void navRoot.offsetWidth;
       navRoot.classList.add('is-settings-pop-in');
     }
@@ -3285,6 +3286,9 @@ function setSettingsModalPanel(panelKey = null, options = {}) {
 function openSettingsModal() {
   loadSettingsFromStorage();
   const overlay = document.getElementById('settings-modal-overlay');
+  if (overlay) {
+    overlay.classList.remove('is-modal-nav-silent', 'is-modal-behind', 'is-bottomsheet-settled', 'is-bottomsheet-settling');
+  }
   const soundCheck = document.getElementById('setting-sound-enabled');
   const soundLabel = document.getElementById('setting-sound-enabled-label');
   const bgmInput = document.getElementById('setting-bgm-volume');
