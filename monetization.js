@@ -50,11 +50,16 @@
 
   let adMobInitialized = false;
   let revenueCatInitialized = false;
+  let revenueCatInitPromise = null;
+  let customerInfoListenerRegistered = false;
   let isBusy = false;
+  let busyAction = null;
+  let lastFeedback = null;
   let storePrices = { removeAds: null, ownersPack: null, ownersComplete: null };
   let storePriceValues = { removeAds: null, ownersPack: null, ownersComplete: null };
   let storeCurrencyCode = null;
   let offeringsFetched = false;
+  const SUPPORT_EMAIL = 'footballgm.support@gmail.com';
 
   function loadState() {
     try {
@@ -138,12 +143,103 @@
     return getCustomRules();
   }
 
-  function notify(msg, type = 'info') {
-    if (typeof root.showToast === 'function') {
-      root.showToast(msg, type);
-    } else if (typeof root.showAppAlert === 'function') {
-      root.showAppAlert(msg);
+  function isShopModalOpen() {
+    if (typeof document === 'undefined') return false;
+    const modal = document.getElementById('monetization-shop-modal');
+    return Boolean(modal && !modal.classList.contains('hidden'));
+  }
+
+  function renderShopFeedbackBanner() {
+    if (typeof document === 'undefined') return;
+    const banner = document.getElementById('shop-feedback-banner');
+    if (!banner) return;
+    if (!lastFeedback || !lastFeedback.message) {
+      banner.className = 'shop-feedback-banner hidden';
+      banner.textContent = '';
+      return;
     }
+    const tone = ['success', 'info', 'warning', 'error'].includes(lastFeedback.type)
+      ? lastFeedback.type
+      : 'info';
+    banner.className = `shop-feedback-banner is-${tone}`;
+    banner.textContent = lastFeedback.message;
+  }
+
+  function setShopFeedback(message, type = 'info') {
+    lastFeedback = message ? { message: String(message), type } : null;
+    renderShopFeedbackBanner();
+  }
+
+  function showMonetizationToast(message, type = 'info') {
+    if (typeof document === 'undefined' || !document.body) {
+      if (typeof root.showToast === 'function') {
+        root.showToast(message, type);
+      } else if (typeof root.showAppAlert === 'function') {
+        root.showAppAlert(message);
+      }
+      return;
+    }
+    const safeType = ['success', 'info', 'warning', 'error'].includes(type) ? type : 'info';
+    let container = document.getElementById('toast-container');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'toast-container';
+      document.body.appendChild(container);
+    }
+    const toast = document.createElement('div');
+    toast.className = `toast-item toast-${safeType}`;
+    toast.textContent = String(message);
+    toast.setAttribute('role', safeType === 'error' ? 'alert' : 'status');
+    container.appendChild(toast);
+    const raf = typeof root.requestAnimationFrame === 'function'
+      ? root.requestAnimationFrame.bind(root)
+      : (cb) => setTimeout(cb, 0);
+    raf(() => {
+      toast.classList.add('show');
+    });
+    const durationMs = (safeType === 'error' || safeType === 'warning') ? 4200 : 3200;
+    setTimeout(() => {
+      toast.classList.remove('show');
+      setTimeout(() => {
+        if (toast.parentNode) toast.parentNode.removeChild(toast);
+      }, 300);
+    }, durationMs);
+  }
+
+  function notify(msg, type = 'info') {
+    const text = String(msg || '');
+    if (!text) return;
+    if (isShopModalOpen()) {
+      setShopFeedback(text, type);
+      return;
+    }
+    showMonetizationToast(text, type);
+  }
+
+  function syncBusyUI() {
+    if (typeof document === 'undefined') return;
+    const settingsRestoreBtn = document.getElementById('btn-settings-restore-purchases');
+    if (settingsRestoreBtn) {
+      settingsRestoreBtn.disabled = Boolean(isBusy);
+      settingsRestoreBtn.textContent = (isBusy && busyAction === 'restore') ? '復元中...' : '復元';
+    }
+    const modal = document.getElementById('monetization-shop-modal');
+    if (modal) {
+      const shopRestoreBtn = modal.querySelector('#btn-shop-restore');
+      if (shopRestoreBtn) {
+        shopRestoreBtn.disabled = Boolean(isBusy);
+        shopRestoreBtn.textContent = (isBusy && busyAction === 'restore') ? '復元中...' : '購入を復元';
+      }
+      if (!modal.classList.contains('hidden')) {
+        renderShopModal();
+      }
+    }
+  }
+
+  function setBusy(nextBusy, action = null) {
+    isBusy = Boolean(nextBusy);
+    busyAction = isBusy ? action : null;
+    syncBusyUI();
   }
 
   function refreshUI() {
@@ -159,14 +255,89 @@
   }
 
   function applyEntitlements(entitlementsObj) {
-    if (!entitlementsObj || typeof entitlementsObj !== 'object') return;
+    if (!entitlementsObj || typeof entitlementsObj !== 'object') return false;
     const active = entitlementsObj.active || entitlementsObj;
     const nextComplete = Boolean(active[ENTITLEMENTS.ownersComplete]);
     const nextOwners = Boolean(nextComplete || active[ENTITLEMENTS.ownersPack]);
     const nextRemove = Boolean(nextComplete || active[ENTITLEMENTS.removeAds]);
+    const changed = (nextOwners !== state.ownersPack) || (nextRemove !== state.removeAds);
     state.ownersPack = nextOwners;
     state.removeAds = nextRemove;
     saveState();
+    return changed;
+  }
+
+  function checkOwnershipGuard(productKey) {
+    if (productKey === 'removeAds' && hasRemoveAds()) {
+      return { blocked: true, result: true, message: '広告削除パックはすでに有効です。', type: 'info' };
+    }
+    if (productKey === 'ownersPack' && hasOwnersPack()) {
+      return { blocked: true, result: true, message: 'オーナーズ拡張パックはすでに購入済みです。', type: 'info' };
+    }
+    if (productKey === 'ownersComplete') {
+      if (hasCompletePack()) {
+        return { blocked: true, result: true, message: 'オーナーズ完全版はすでに有効です。', type: 'info' };
+      }
+      if (hasRemoveAds() || hasOwnersPack()) {
+        return { blocked: true, result: false, message: '単品購入済みのため、もう一方の単品パックをご購入ください。', type: 'info' };
+      }
+    }
+    return { blocked: false, result: null, message: '', type: 'info' };
+  }
+
+  function classifyPurchaseError(err) {
+    const code = (err && err.code != null) ? String(err.code) : '';
+    const readable = String((err && (err.readableErrorCode || (err.userInfo && err.userInfo.readableErrorCode))) || '');
+    const msg = String((err && err.message) || '').toLowerCase();
+    const isCancelled = Boolean(
+      (err && (err.userCancelled === true || (err.info && err.info.userCancelled === true))) ||
+      code === '1' ||
+      code === 'PURCHASE_CANCELLED' ||
+      readable === 'PURCHASE_CANCELLED_ERROR' ||
+      msg.includes('cancel') ||
+      msg.includes('キャンセル')
+    );
+    if (isCancelled) return { kind: 'cancelled', message: '', type: 'info' };
+    if (code === '6' || readable === 'PRODUCT_ALREADY_PURCHASED_ERROR') {
+      return { kind: 'already_purchased', message: 'すでに購入済みのため、購入状態を復元します。', type: 'info' };
+    }
+    if (code === '20' || readable === 'PAYMENT_PENDING_ERROR') {
+      return { kind: 'pending', message: 'お支払いの承認待ちです（ファミリー共有など）。承認完了後に自動で反映されます。', type: 'info' };
+    }
+    if (code === '3' || readable === 'PURCHASE_NOT_ALLOWED_ERROR') {
+      return { kind: 'not_allowed', message: 'この端末ではアプリ内課金が制限されています（スクリーンタイム設定などをご確認ください）。', type: 'warning' };
+    }
+    if (code === '10' || code === '35' || readable === 'NETWORK_ERROR' || readable === 'OFFLINE_CONNECTION_ERROR') {
+      return { kind: 'network', message: '通信環境をご確認のうえ、もう一度お試しください。', type: 'error' };
+    }
+    if (code === '32' || readable === 'PRODUCT_REQUEST_TIMED_OUT_ERROR') {
+      return { kind: 'timeout', message: 'ストアへの接続がタイムアウトしました。通信環境をご確認のうえお試しください。', type: 'error' };
+    }
+    if (code === '15' || readable === 'OPERATION_ALREADY_IN_PROGRESS_ERROR') {
+      return { kind: 'in_progress', message: '購入処理を続行中です。しばらくお待ちください。', type: 'info' };
+    }
+    if (code === '5' || readable === 'PRODUCT_NOT_AVAILABLE_FOR_PURCHASE_ERROR') {
+      return { kind: 'unavailable', message: '現在この商品は購入できません。しばらくしてからお試しください。', type: 'error' };
+    }
+    if (code === '2' || readable === 'STORE_PROBLEM_ERROR') {
+      return { kind: 'store_problem', message: 'App Store側で一時的な問題が発生しています。しばらくしてからお試しください。', type: 'error' };
+    }
+    return { kind: 'unknown', message: '購入処理を完了できませんでした。しばらくしてから再度お試しください。', type: 'error' };
+  }
+
+  function classifyRestoreError(err) {
+    const code = (err && err.code != null) ? String(err.code) : '';
+    const readable = String((err && (err.readableErrorCode || (err.userInfo && err.userInfo.readableErrorCode))) || '');
+    if (code === '10' || code === '35' || readable === 'NETWORK_ERROR' || readable === 'OFFLINE_CONNECTION_ERROR') {
+      return '通信環境をご確認のうえ、購入の復元をお試しください。';
+    }
+    if (code === '15' || readable === 'OPERATION_ALREADY_IN_PROGRESS_ERROR') {
+      return '復元処理を続行中です。しばらくお待ちください。';
+    }
+    if (code === '32' || readable === 'PRODUCT_REQUEST_TIMED_OUT_ERROR') {
+      return 'ストアへの接続がタイムアウトしました。通信環境をご確認のうえお試しください。';
+    }
+    return '購入の復元に失敗しました。通信環境をご確認のうえお試しください。';
   }
 
   async function fetchOfferingsPrices(force = false) {
@@ -231,21 +402,47 @@
 
   async function initRevenueCat() {
     if (revenueCatInitialized) return true;
+    if (revenueCatInitPromise) return revenueCatInitPromise;
     if (!isNativeIos() || !REVENUECAT_IOS_API_KEY) return false;
     const Purchases = getPlugin('Purchases');
     if (!Purchases || typeof Purchases.configure !== 'function') return false;
-    try {
-      await Purchases.configure({ apiKey: REVENUECAT_IOS_API_KEY });
-      const info = await Purchases.getCustomerInfo();
-      if (info && info.customerInfo && info.customerInfo.entitlements) {
-        applyEntitlements(info.customerInfo.entitlements);
+    revenueCatInitPromise = (async () => {
+      try {
+        await Purchases.configure({ apiKey: REVENUECAT_IOS_API_KEY });
+        if (!customerInfoListenerRegistered && typeof Purchases.addCustomerInfoUpdateListener === 'function') {
+          try {
+            await Purchases.addCustomerInfoUpdateListener((payload) => {
+              const ci = (payload && payload.customerInfo) ? payload.customerInfo : payload;
+              const ents = (ci && ci.entitlements) ? ci.entitlements : null;
+              if (!ents) return;
+              const prevRemove = state.removeAds;
+              const prevOwners = state.ownersPack;
+              const changed = applyEntitlements(ents);
+              if (changed) {
+                refreshUI();
+                const newlyUnlocked = (!prevRemove && state.removeAds) || (!prevOwners && state.ownersPack);
+                if (newlyUnlocked && !isBusy) {
+                  notify('購入内容が反映されました。', 'success');
+                }
+              }
+            });
+            customerInfoListenerRegistered = true;
+          } catch (_) {}
+        }
+        const info = await Purchases.getCustomerInfo();
+        if (info && info.customerInfo && info.customerInfo.entitlements) {
+          applyEntitlements(info.customerInfo.entitlements);
+        }
+        revenueCatInitialized = true;
+        await fetchOfferingsPrices();
+        return true;
+      } catch (_) {
+        return false;
+      } finally {
+        revenueCatInitPromise = null;
       }
-      revenueCatInitialized = true;
-      await fetchOfferingsPrices();
-      return true;
-    } catch (_) {
-      return false;
-    }
+    })();
+    return revenueCatInitPromise;
   }
 
   async function initAdMob() {
@@ -285,33 +482,82 @@
     return Boolean(isNativeIos() && REVENUECAT_IOS_API_KEY && getPlugin('Purchases'));
   }
 
-  async function purchase(productKey) {
-    if (isBusy) return false;
-    if (productKey !== 'removeAds' && productKey !== 'ownersPack' && productKey !== 'ownersComplete') return false;
-    if (productKey === 'removeAds' && hasRemoveAds()) {
-      notify('広告削除パックはすでに有効です', 'info');
-      return true;
-    }
-    if (productKey === 'ownersPack' && hasOwnersPack()) {
-      notify('オーナーズ拡張パックはすでに購入済みです', 'info');
-      return true;
-    }
-    if (productKey === 'ownersComplete') {
-      if (hasCompletePack()) {
-        notify('オーナーズ完全版はすでに有効です', 'info');
-        return true;
-      }
-      if (hasRemoveAds() || hasOwnersPack()) {
-        notify('単品購入済みのため、もう一方の単品パックをご購入ください', 'info');
-        return false;
-      }
-    }
-
-    isBusy = true;
+  async function runRestorePurchasesInternal({ autoFromPurchase = false } = {}) {
+    busyAction = 'restore';
+    syncBusyUI();
     try {
       const live = await initRevenueCat();
       if (live) {
         const Purchases = getPlugin('Purchases');
+        const res = await Purchases.restorePurchases();
+        if (res && res.customerInfo && res.customerInfo.entitlements) {
+          applyEntitlements(res.customerInfo.entitlements);
+        }
+        const prefix = autoFromPurchase ? 'すでに購入済みのため、' : '';
+        const restoreMsg = hasCompletePack()
+          ? `${prefix}オーナーズ完全版を復元しました`
+          : (hasOwnersPack() && !hasRemoveAds()
+            ? `${prefix}オーナーズ拡張パックを復元しました`
+            : (hasRemoveAds()
+              ? `${prefix}広告削除パックを復元しました`
+              : (autoFromPurchase
+                ? '購入履歴を確認できませんでした。少し時間をおいて「購入を復元」をお試しください。'
+                : '復元可能な購入履歴はありませんでした')));
+        notify(restoreMsg, (hasRemoveAds() || hasOwnersPack()) ? 'success' : 'info');
+      } else if (isNativeIos()) {
+        // 本番iOS端末ではストア未接続時にモック復元へフォールバックしない
+        const errMsg = REVENUECAT_IOS_API_KEY
+          ? 'ストアに接続できませんでした。通信環境をご確認ください。'
+          : '現在ストアの準備中です。しばらくしてからお試しください。';
+        notify(errMsg, 'error');
+        return false;
+      } else {
+        const mockMsg = hasCompletePack()
+          ? 'オーナーズ完全版（有効中）を確認しました'
+          : (hasOwnersPack()
+            ? 'オーナーズ拡張パック（有効中）を確認しました'
+            : (hasRemoveAds() ? '広告削除パック（有効中）を確認しました' : '購入済みのアイテムはありません（モック環境）'));
+        notify(mockMsg, (hasRemoveAds() || hasOwnersPack()) ? 'success' : 'info');
+      }
+      refreshUI();
+      return true;
+    } catch (err) {
+      notify(classifyRestoreError(err), 'error');
+      return false;
+    }
+  }
+
+  async function purchase(productKey) {
+    if (isBusy) return false;
+    if (productKey !== 'removeAds' && productKey !== 'ownersPack' && productKey !== 'ownersComplete') return false;
+    const initialGuard = checkOwnershipGuard(productKey);
+    if (initialGuard.blocked) {
+      notify(initialGuard.message, initialGuard.type);
+      return initialGuard.result;
+    }
+
+    setBusy(true, `purchase:${productKey}`);
+    try {
+      const wasInitialized = revenueCatInitialized;
+      const live = await initRevenueCat();
+      if (live) {
+        const Purchases = getPlugin('Purchases');
+        // 購入直前にオンラインの最新購入状態を再確認（再インストール直後の誤購入・重複防止）
+        if (wasInitialized && typeof Purchases.getCustomerInfo === 'function') {
+          try {
+            const latestInfo = await Purchases.getCustomerInfo();
+            if (latestInfo && latestInfo.customerInfo && latestInfo.customerInfo.entitlements) {
+              applyEntitlements(latestInfo.customerInfo.entitlements);
+            }
+          } catch (_) {}
+        }
+        const postSyncGuard = checkOwnershipGuard(productKey);
+        if (postSyncGuard.blocked) {
+          refreshUI();
+          notify(postSyncGuard.message, postSyncGuard.type);
+          return postSyncGuard.result;
+        }
+
         const offerings = await Purchases.getOfferings();
         const targetId = PRODUCT_IDS[productKey];
         const pkgList = (offerings && offerings.current && Array.isArray(offerings.current.availablePackages))
@@ -355,63 +601,28 @@
       refreshUI();
       return true;
     } catch (err) {
-      const msg = String((err && err.message) || '').toLowerCase();
-      const code = String((err && err.code) || '');
-      const isCancelled = Boolean(
-        (err && (err.userCancelled === true || (err.info && err.info.userCancelled === true))) ||
-        code === '1' ||
-        code === 'PURCHASE_CANCELLED' ||
-        msg.includes('cancel') ||
-        msg.includes('キャンセル')
-      );
-      if (!isCancelled) {
-        notify('購入処理を完了できませんでした。', 'error');
+      const classified = classifyPurchaseError(err);
+      if (classified.kind === 'cancelled') {
+        return false;
       }
+      if (classified.kind === 'already_purchased') {
+        notify(classified.message, classified.type);
+        return await runRestorePurchasesInternal({ autoFromPurchase: true });
+      }
+      notify(classified.message, classified.type);
       return false;
     } finally {
-      isBusy = false;
+      setBusy(false);
     }
   }
 
   async function restorePurchases() {
     if (isBusy) return false;
-    isBusy = true;
+    setBusy(true, 'restore');
     try {
-      const live = await initRevenueCat();
-      if (live) {
-        const Purchases = getPlugin('Purchases');
-        const res = await Purchases.restorePurchases();
-        if (res && res.customerInfo && res.customerInfo.entitlements) {
-          applyEntitlements(res.customerInfo.entitlements);
-        }
-        const restoreMsg = hasCompletePack()
-          ? 'オーナーズ完全版を復元しました'
-          : (hasOwnersPack()
-            ? 'オーナーズ拡張パックを復元しました'
-            : (hasRemoveAds() ? '広告削除パックを復元しました' : '復元可能な購入履歴はありませんでした'));
-        notify(restoreMsg, (hasRemoveAds() || hasOwnersPack()) ? 'success' : 'info');
-      } else if (isNativeIos()) {
-        // 本番iOS端末ではストア未接続時にモック復元へフォールバックしない
-        const errMsg = REVENUECAT_IOS_API_KEY
-          ? 'ストアに接続できませんでした。通信環境をご確認ください。'
-          : '現在ストアの準備中です。しばらくしてからお試しください。';
-        notify(errMsg, 'error');
-        return false;
-      } else {
-        const mockMsg = hasCompletePack()
-          ? 'オーナーズ完全版（有効中）を確認しました'
-          : (hasOwnersPack()
-            ? 'オーナーズ拡張パック（有効中）を確認しました'
-            : (hasRemoveAds() ? '広告削除パック（有効中）を確認しました' : '購入済みのアイテムはありません（モック環境）'));
-        notify(mockMsg, (hasRemoveAds() || hasOwnersPack()) ? 'success' : 'info');
-      }
-      refreshUI();
-      return true;
-    } catch (_) {
-      notify('購入の復元に失敗しました。通信環境をご確認ください。', 'error');
-      return false;
+      return await runRestorePurchasesInternal({ autoFromPurchase: false });
     } finally {
-      isBusy = false;
+      setBusy(false);
     }
   }
 
@@ -483,7 +694,7 @@
       return true;
     }
 
-    isBusy = true;
+    setBusy(true, `reward:${benefitKey}`);
     try {
       const ok = await initAdMob();
       if (ok) {
@@ -545,7 +756,7 @@
       }
       return false;
     } finally {
-      isBusy = false;
+      setBusy(false);
     }
   }
 
@@ -567,9 +778,16 @@
           </div>
           <button type="button" class="btn-modal-close mono" id="btn-close-shop-modal" aria-label="閉じる">✕</button>
         </div>
+        <div class="shop-feedback-banner hidden" id="shop-feedback-banner" role="status" aria-live="polite"></div>
         <div class="shop-modal-body" id="shop-modal-body"></div>
         <div class="shop-modal-footer">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-shop-restore">購入を復元</button>
+          <div class="shop-legal-note">
+            <span>すべて買い切り（自動更新なし）です。機種変更時は同じ Apple Account で復元できます。</span>
+            <span>お問い合わせ：<a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></span>
+          </div>
+          <div class="shop-modal-footer-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-shop-restore">購入を復元</button>
+          </div>
         </div>
       </div>
     `;
@@ -676,11 +894,15 @@
     const partialOwned = !ownsComplete && (ownsRemove || ownsOwners);
     const liveMode = isLivePurchasesAvailable();
 
+    const completeBusy = isBusy && busyAction === 'purchase:ownersComplete';
+    const removeBusy = isBusy && busyAction === 'purchase:removeAds';
+    const ownersBusy = isBusy && busyAction === 'purchase:ownersPack';
+
     const completeActionBtn = ownsComplete
       ? '<button type="button" class="btn btn-secondary btn-sm" disabled>購入済</button>'
       : (partialOwned
         ? '<button type="button" class="btn btn-secondary btn-sm" disabled>対象外</button>'
-        : '<button type="button" class="btn btn-primary btn-sm" data-shop-buy="ownersComplete">購入</button>');
+        : `<button type="button" class="btn btn-primary btn-sm" data-shop-buy="ownersComplete" ${isBusy ? 'disabled' : ''}>${completeBusy ? '処理中...' : '購入'}</button>`);
 
     const completePrice = getDisplayPrice('ownersComplete');
     const removePrice = getDisplayPrice('removeAds');
@@ -724,7 +946,7 @@
             </div>
           </div>
           <div class="shop-product-action">
-            <button type="button" class="btn ${ownsRemove ? 'btn-secondary' : 'btn-primary'} btn-sm" data-shop-buy="removeAds" ${ownsRemove ? 'disabled' : ''}>${ownsRemove ? '購入済' : '購入'}</button>
+            <button type="button" class="btn ${ownsRemove ? 'btn-secondary' : 'btn-primary'} btn-sm" data-shop-buy="removeAds" ${(ownsRemove || isBusy) ? 'disabled' : ''}>${ownsRemove ? '購入済' : (removeBusy ? '処理中...' : '購入')}</button>
           </div>
         </div>
 
@@ -743,7 +965,7 @@
             </div>
           </div>
           <div class="shop-product-action">
-            <button type="button" class="btn ${ownsOwners ? 'btn-secondary' : 'btn-primary'} btn-sm" data-shop-buy="ownersPack" ${ownsOwners ? 'disabled' : ''}>${ownsOwners ? '購入済' : '購入'}</button>
+            <button type="button" class="btn ${ownsOwners ? 'btn-secondary' : 'btn-primary'} btn-sm" data-shop-buy="ownersPack" ${(ownsOwners || isBusy) ? 'disabled' : ''}>${ownsOwners ? '購入済' : (ownersBusy ? '処理中...' : '購入')}</button>
           </div>
         </div>
       </div>
@@ -772,8 +994,11 @@
 
   function openShopModal() {
     const modal = ensureShopModalDom();
+    if (!isBusy) setShopFeedback('', 'info');
     renderShopModal();
+    renderShopFeedbackBanner();
     modal.classList.remove('hidden');
+    syncBusyUI();
     if (typeof root.setBodyModalLock === 'function') root.setBodyModalLock(true);
     if (isNativeIos() && !offeringsFetched) {
       initRevenueCat().then((ok) => {
@@ -861,6 +1086,7 @@
     renderSettingsMonetizationSection,
     getDisplayPrice,
     fetchOfferingsPrices,
+    _classifyPurchaseError: classifyPurchaseError,
     _resetForTest
   };
 

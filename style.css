@@ -50821,6 +50821,66 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   flex-shrink: 0;
 }
 
+.shop-modal-footer {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  background: #1a1d20;
+}
+
+.shop-modal-footer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.shop-legal-note {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.shop-legal-note a {
+  color: var(--accent-green);
+  text-decoration: none;
+  word-break: break-all;
+}
+
+.shop-feedback-banner {
+  padding: 8px 16px;
+  font-size: 12px;
+  line-height: 1.45;
+  font-weight: 600;
+  background: #24282c;
+  color: #e2e8f0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid #3498db;
+  flex-shrink: 0;
+}
+
+.shop-feedback-banner.is-success {
+  border-left-color: var(--accent-green);
+  color: #d8f8e4;
+}
+
+.shop-feedback-banner.is-info {
+  border-left-color: #3498db;
+  color: #d7ecfa;
+}
+
+.shop-feedback-banner.is-warning {
+  border-left-color: var(--warn-yellow);
+  color: #fef3c7;
+}
+
+.shop-feedback-banner.is-error {
+  border-left-color: var(--danger-red);
+  color: #fadbd8;
+}
+
 .shop-dev-note {
   font-size: 10.5px;
   color: var(--warn-yellow);
