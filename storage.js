@@ -3176,6 +3176,69 @@ function syncSkipStopCheckboxes() {
   });
 }
 
+const SETTINGS_PANEL_TITLES = {
+  store: 'ストア・拡張',
+  sound: 'サウンド',
+  match: '試合・演出',
+  guide: 'ガイド・アプリ情報',
+  data: 'データ管理'
+};
+
+function updateSettingsNavSummaries() {
+  const storeSum = document.getElementById('settings-nav-summary-store');
+  if (storeSum) {
+    const hasComplete = typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasCompletePack === 'function' && AppMonetization.hasCompletePack();
+    const hasOwners = typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasOwnersPack === 'function' && AppMonetization.hasOwnersPack();
+    const hasRemove = typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasRemoveAds === 'function' && AppMonetization.hasRemoveAds();
+    storeSum.textContent = hasComplete ? '完全版' : (hasOwners ? '拡張パック' : (hasRemove ? '広告削除' : '無料プラン'));
+  }
+  const soundSum = document.getElementById('settings-nav-summary-sound');
+  if (soundSum) {
+    const enabled = appSettings.soundEnabled !== false;
+    const bgm = typeof appSettings.bgmVolume === 'number' ? appSettings.bgmVolume : 60;
+    soundSum.textContent = enabled ? `ON · BGM ${bgm}%` : 'OFF';
+  }
+  const matchSum = document.getElementById('settings-nav-summary-match');
+  if (matchSum) {
+    const is3d = appSettings.stadium3dEnabled !== false;
+    const qMap = { low: '軽量', standard: '標準', high: '高画質' };
+    const cMap = { tv: 'TV', vip: 'VIP席', bench: 'ベンチ裏', goal: 'ゴール裏' };
+    const qLbl = qMap[appSettings.stadium3dQuality] || '標準';
+    const cLbl = cMap[appSettings.matchCameraMode] || 'TV';
+    matchSum.textContent = is3d ? `3D ${qLbl} · ${cLbl}` : '2D表示';
+  }
+}
+
+function setSettingsModalPanel(panelKey = null) {
+  const overlay = document.getElementById('settings-modal-overlay');
+  if (!overlay) return;
+  const navRoot = document.getElementById('settings-nav-root');
+  const backBtn = document.getElementById('btn-settings-back');
+  const titleEl = document.getElementById('settings-modal-title');
+  const bodyEl = overlay.querySelector('.settings-modal-body');
+  const subpanels = overlay.querySelectorAll('.settings-subpanel[data-settings-panel]');
+  const isSub = Boolean(panelKey && SETTINGS_PANEL_TITLES[panelKey]);
+
+  if (navRoot) navRoot.classList.toggle('hidden', isSub);
+  subpanels.forEach(sp => {
+    sp.classList.toggle('hidden', !isSub || sp.dataset.settingsPanel !== panelKey);
+  });
+  if (backBtn) backBtn.classList.toggle('hidden', !isSub);
+  if (titleEl) titleEl.textContent = isSub ? SETTINGS_PANEL_TITLES[panelKey] : '環境設定';
+  const footerEl = document.getElementById('settings-modal-footer');
+  if (footerEl) {
+    const mainMenuEl = document.getElementById('main-menu-screen');
+    const isOnMainMenu = Boolean(mainMenuEl && !mainMenuEl.classList.contains('hidden'));
+    footerEl.classList.toggle('hidden', isSub || isOnMainMenu);
+  }
+  if (!isSub) {
+    const resetBar = document.getElementById('settings-reset-confirm-bar');
+    if (resetBar) resetBar.classList.add('hidden');
+    updateSettingsNavSummaries();
+  }
+  if (bodyEl) bodyEl.scrollTop = 0;
+}
+
 function openSettingsModal() {
   loadSettingsFromStorage();
   const overlay = document.getElementById('settings-modal-overlay');
@@ -3354,7 +3417,21 @@ function openSettingsModal() {
           closeSettingsModal();
         }
       });
+      overlay.querySelectorAll('[data-settings-nav]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetPanel = btn.dataset.settingsNav;
+          if (targetPanel) setSettingsModalPanel(targetPanel);
+        });
+      });
+      const backBtn = document.getElementById('btn-settings-back');
+      if (backBtn) {
+        backBtn.addEventListener('click', () => {
+          setSettingsModalPanel(null);
+        });
+      }
     }
+    setSettingsModalPanel(null);
+    updateSettingsNavSummaries();
     const bodyEl = overlay.querySelector('.settings-modal-body');
     overlay.classList.remove('hidden');
     if (bodyEl) bodyEl.scrollTop = 0;
@@ -3365,6 +3442,7 @@ function openSettingsModal() {
 function closeSettingsModal() {
   const overlay = document.getElementById('settings-modal-overlay');
   if (overlay) overlay.classList.add('hidden');
+  setSettingsModalPanel(null);
   const resetBar = document.getElementById('settings-reset-confirm-bar');
   if (resetBar) resetBar.classList.add('hidden');
   setBodyModalLock(false);

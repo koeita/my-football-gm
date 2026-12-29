@@ -17,7 +17,7 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=20261222_2012">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261222_2012">
   <link rel="stylesheet" href="assets/fonts/fonts.css?v=20261223_2315">
-  <link rel="stylesheet" href="style.css?v=20261229_1630">
+  <link rel="stylesheet" href="style.css?v=20261229_1720">
 </head>
 <body data-active-tab="office" class="main-menu-active">
   <!-- メインメニュー（タイトル画面） -->
@@ -1698,6 +1698,10 @@
     <div class="modal-card settings-modal-card">
       <div class="profile-modal-header">
         <div class="profile-header-left">
+          <button type="button" class="settings-back-btn hidden" id="btn-settings-back" aria-label="設定一覧へ戻る">
+            <span aria-hidden="true">‹</span>
+            <span>戻る</span>
+          </button>
           <div class="profile-identity">
             <span class="hidden modal-category mono">SYSTEM PREFERENCES</span>
             <h2 class="profile-player-name" id="settings-modal-title">環境設定</h2>
@@ -1706,207 +1710,271 @@
         <button type="button" class="btn-modal-close mono" id="btn-close-settings-modal" aria-label="閉じる">✕</button>
       </div>
       <div class="modal-body settings-modal-body">
-        <div id="settings-mobile-header-summary" class="settings-mobile-header-summary hidden" aria-label="クラブステータス詳細"></div>
+        <!-- トップ画面：クラブサマリー＋カテゴリ一覧＋タイトル画面ボタン -->
+        <div id="settings-nav-root" class="settings-nav-root">
+          <div id="settings-mobile-header-summary" class="settings-mobile-header-summary hidden" aria-label="クラブステータス詳細"></div>
 
-        <div class="settings-section-head">ストア・拡張</div>
-        <div class="settings-row">
-          <div class="settings-label-col">
-            <span class="settings-label">現在のプラン</span>
-            <span id="settings-monetization-status" class="mono text-muted" style="font-size:11px;">無料プラン（広告あり）</span>
+          <div class="settings-nav-list" role="menu" aria-label="設定カテゴリ一覧">
+            <button type="button" class="settings-row settings-row-action settings-nav-item" data-settings-nav="store">
+              <span class="settings-label-col">
+                <span class="settings-label">ストア・拡張</span>
+              </span>
+              <span class="settings-control-col">
+                <span class="settings-nav-summary mono" id="settings-nav-summary-store">無料プラン</span>
+                <span class="settings-row-chevron" aria-hidden="true">›</span>
+              </span>
+            </button>
+            <button type="button" class="settings-row settings-row-action settings-nav-item" data-settings-nav="sound">
+              <span class="settings-label-col">
+                <span class="settings-label">サウンド</span>
+              </span>
+              <span class="settings-control-col">
+                <span class="settings-nav-summary mono" id="settings-nav-summary-sound">ON</span>
+                <span class="settings-row-chevron" aria-hidden="true">›</span>
+              </span>
+            </button>
+            <button type="button" class="settings-row settings-row-action settings-nav-item" data-settings-nav="match">
+              <span class="settings-label-col">
+                <span class="settings-label">試合・演出</span>
+              </span>
+              <span class="settings-control-col">
+                <span class="settings-nav-summary mono" id="settings-nav-summary-match">3D 標準</span>
+                <span class="settings-row-chevron" aria-hidden="true">›</span>
+              </span>
+            </button>
+            <button type="button" class="settings-row settings-row-action settings-nav-item" data-settings-nav="guide">
+              <span class="settings-label-col">
+                <span class="settings-label">ガイド・アプリ情報</span>
+              </span>
+              <span class="settings-control-col">
+                <span class="settings-nav-summary mono">v1.0.0</span>
+                <span class="settings-row-chevron" aria-hidden="true">›</span>
+              </span>
+            </button>
+            <button type="button" class="settings-row settings-row-action settings-nav-item" data-settings-nav="data">
+              <span class="settings-label-col">
+                <span class="settings-label">データ管理</span>
+              </span>
+              <span class="settings-control-col">
+                <span class="settings-nav-summary">書き出し・初期化</span>
+                <span class="settings-row-chevron" aria-hidden="true">›</span>
+              </span>
+            </button>
           </div>
-          <div class="settings-control-col" style="gap:6px;">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-settings-restore-purchases">復元</button>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-settings-open-shop">ストア</button>
-          </div>
-        </div>
-        <div id="settings-owners-rules-container" class="settings-owners-rules-container hidden"></div>
 
-        <div class="settings-section-head">サウンド</div>
-        <div class="settings-row">
-          <div class="settings-label-col">
-            <span class="settings-label">サウンド再生</span>
-          </div>
-          <div class="settings-control-col">
-            <label class="settings-toggle-label settings-switch-label mono">
-              <input type="checkbox" id="setting-sound-enabled" class="settings-switch-input" checked>
-              <span class="settings-switch-text" id="setting-sound-enabled-label">ON</span>
-              <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
-            </label>
-          </div>
-        </div>
-        <div class="settings-row">
-          <div class="settings-label-col">
-            <span class="settings-label">BGM</span>
-          </div>
-          <div class="settings-control-col mono">
-            <input type="range" id="setting-bgm-volume" min="0" max="100" value="60" class="settings-range">
-            <span id="setting-bgm-volume-val" class="mono settings-volume-val">60%</span>
-          </div>
-        </div>
-        <div class="settings-row">
-          <div class="settings-label-col">
-            <span class="settings-label">効果音</span>
-          </div>
-          <div class="settings-control-col mono">
-            <input type="range" id="setting-se-volume" min="0" max="100" value="80" class="settings-range">
-            <span id="setting-se-volume-val" class="mono settings-volume-val">80%</span>
-            <button type="button" class="btn btn-secondary btn-sm btn-settings-sound-test" id="btn-test-sound-se">試聴</button>
-          </div>
+          <button type="button" class="hidden" id="btn-return-title" aria-hidden="true" tabindex="-1"></button>
         </div>
 
-        <div class="settings-section-head">試合・演出</div>
-        <div class="settings-row">
-          <div class="settings-label-col">
-            <span class="settings-label">ハーフタイム自動進行</span>
-          </div>
-          <div class="settings-control-col">
-            <label class="settings-toggle-label settings-switch-label mono">
-              <input type="checkbox" id="setting-auto-halftime" class="settings-switch-input">
-              <span class="settings-switch-text" id="setting-auto-halftime-label">OFF</span>
-              <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
-            </label>
-          </div>
-        </div>
-        <div class="settings-row">
-          <div class="settings-label-col">
-            <span class="settings-label">イベント演出</span>
-          </div>
-          <div class="settings-control-col">
-            <select id="setting-cinematic-mode" class="gm-prop-hidden-select" aria-hidden="true" tabindex="-1">
-              <option value="all">すべて表示</option>
-              <option value="major">重要イベントのみ</option>
-              <option value="off">オフ</option>
-            </select>
-            <div class="settings-seg-group" id="setting-cinematic-mode-seg" role="radiogroup" aria-label="イベント演出">
-              <button type="button" class="settings-seg-btn" data-cinematic-val="all">全て</button>
-              <button type="button" class="settings-seg-btn" data-cinematic-val="major">重要</button>
-              <button type="button" class="settings-seg-btn" data-cinematic-val="off">オフ</button>
+        <!-- サブ画面1：ストア・拡張 -->
+        <div class="settings-subpanel hidden" data-settings-panel="store">
+          <div class="settings-row">
+            <div class="settings-label-col">
+              <span class="settings-label">現在のプラン</span>
+              <span id="settings-monetization-status" class="mono text-muted" style="font-size:11px;">無料プラン（広告あり）</span>
+            </div>
+            <div class="settings-control-col" style="gap:6px;">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-settings-restore-purchases">復元</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-settings-open-shop">ストア</button>
             </div>
           </div>
+          <div id="settings-owners-rules-container" class="settings-owners-rules-container hidden"></div>
         </div>
-        <div class="settings-row">
-          <div class="settings-label-col">
-            <span class="settings-label">記者会見イベント</span>
-          </div>
-          <div class="settings-control-col">
-            <label class="settings-toggle-label settings-switch-label mono">
-              <input type="checkbox" id="setting-press-conference" class="settings-switch-input">
-              <span class="settings-switch-text" id="setting-press-conference-label">ON</span>
-              <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
-            </label>
-          </div>
-        </div>
-        <div class="settings-row">
-          <div class="settings-label-col">
-            <span class="settings-label">3Dスタジアム表示</span>
-          </div>
-          <div class="settings-control-col">
-            <label class="settings-toggle-label settings-switch-label mono">
-              <input type="checkbox" id="setting-stadium-3d" class="settings-switch-input" checked>
-              <span class="settings-switch-text" id="setting-stadium-3d-label">ON</span>
-              <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
-            </label>
-          </div>
-        </div>
-        <div class="settings-row" id="setting-stadium-3d-quality-row">
-          <div class="settings-label-col">
-            <span class="settings-label">3D画質</span>
-          </div>
-          <div class="settings-control-col">
-            <select id="setting-stadium-3d-quality" class="gm-prop-hidden-select" aria-hidden="true" tabindex="-1">
-              <option value="low">軽量</option>
-              <option value="standard" selected>標準</option>
-              <option value="high">高画質</option>
-            </select>
-            <div class="settings-seg-group" id="setting-stadium-3d-quality-seg" role="radiogroup" aria-label="3D画質">
-              <button type="button" class="settings-seg-btn" data-quality-val="low">軽量</button>
-              <button type="button" class="settings-seg-btn" data-quality-val="standard">標準</button>
-              <button type="button" class="settings-seg-btn" data-quality-val="high">高画質</button>
+
+        <!-- サブ画面2：サウンド -->
+        <div class="settings-subpanel hidden" data-settings-panel="sound">
+          <div class="settings-row">
+            <div class="settings-label-col">
+              <span class="settings-label">サウンド再生</span>
+            </div>
+            <div class="settings-control-col">
+              <label class="settings-toggle-label settings-switch-label mono">
+                <input type="checkbox" id="setting-sound-enabled" class="settings-switch-input" checked>
+                <span class="settings-switch-text" id="setting-sound-enabled-label">ON</span>
+                <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
+              </label>
             </div>
           </div>
-        </div>
-        <div class="settings-row" id="setting-match-camera-mode-row">
-          <div class="settings-label-col">
-            <span class="settings-label">観戦位置</span>
+          <div class="settings-row">
+            <div class="settings-label-col">
+              <span class="settings-label">BGM</span>
+            </div>
+            <div class="settings-control-col mono">
+              <input type="range" id="setting-bgm-volume" min="0" max="100" value="60" class="settings-range">
+              <span id="setting-bgm-volume-val" class="mono settings-volume-val">60%</span>
+            </div>
           </div>
-          <div class="settings-control-col">
-            <select id="setting-match-camera-mode" class="gm-prop-hidden-select" aria-hidden="true" tabindex="-1">
-              <option value="tv" selected>TV画面</option>
-              <option value="vip">VIP席</option>
-              <option value="bench">ベンチ裏</option>
-              <option value="goal">ゴール裏</option>
-            </select>
-            <div class="settings-seg-group settings-seg-group-compact" id="setting-match-camera-mode-seg" role="radiogroup" aria-label="観戦位置">
-              <button type="button" class="settings-seg-btn" data-cam-mode-val="tv">TV</button>
-              <button type="button" class="settings-seg-btn" data-cam-mode-val="vip">VIP席</button>
-              <button type="button" class="settings-seg-btn" data-cam-mode-val="bench">ベンチ裏</button>
-              <button type="button" class="settings-seg-btn" data-cam-mode-val="goal">ゴール裏</button>
+          <div class="settings-row">
+            <div class="settings-label-col">
+              <span class="settings-label">効果音</span>
+            </div>
+            <div class="settings-control-col mono">
+              <input type="range" id="setting-se-volume" min="0" max="100" value="80" class="settings-range">
+              <span id="setting-se-volume-val" class="mono settings-volume-val">80%</span>
+              <button type="button" class="btn btn-secondary btn-sm btn-settings-sound-test" id="btn-test-sound-se">試聴</button>
             </div>
           </div>
         </div>
 
-        <div class="settings-section-head">ガイド・メニュー</div>
-        <button type="button" class="settings-row settings-row-action" id="btn-open-glossary-modal">
-          <span class="settings-label-col">
-            <span class="settings-label">クラブ経営ガイド</span>
-          </span>
-          <span class="settings-control-col">
-            <span class="settings-row-chevron" aria-hidden="true">›</span>
-          </span>
-        </button>
-        <button type="button" class="settings-row settings-row-action" id="btn-open-app-info-modal">
-          <span class="settings-label-col">
-            <span class="settings-label">アプリ情報・プライバシー</span>
-            <span class="settings-desc mono">v1.0.0</span>
-          </span>
-          <span class="settings-control-col">
-            <span class="settings-row-chevron" aria-hidden="true">›</span>
-          </span>
-        </button>
-        <button type="button" class="settings-row settings-row-action settings-title-return-row" id="btn-settings-return-title">
-          <span class="settings-label-col">
-            <span class="settings-label">タイトル画面</span>
-          </span>
-          <span class="settings-control-col">
-            <span class="settings-row-chevron" aria-hidden="true">›</span>
-          </span>
-        </button>
-        <button type="button" class="hidden" id="btn-return-title" aria-hidden="true" tabindex="-1"></button>
+        <!-- サブ画面3：試合・演出 -->
+        <div class="settings-subpanel hidden" data-settings-panel="match">
+          <div class="settings-row">
+            <div class="settings-label-col">
+              <span class="settings-label">ハーフタイム自動進行</span>
+            </div>
+            <div class="settings-control-col">
+              <label class="settings-toggle-label settings-switch-label mono">
+                <input type="checkbox" id="setting-auto-halftime" class="settings-switch-input">
+                <span class="settings-switch-text" id="setting-auto-halftime-label">OFF</span>
+                <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
+              </label>
+            </div>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label-col">
+              <span class="settings-label">イベント演出</span>
+            </div>
+            <div class="settings-control-col">
+              <select id="setting-cinematic-mode" class="gm-prop-hidden-select" aria-hidden="true" tabindex="-1">
+                <option value="all">すべて表示</option>
+                <option value="major">重要イベントのみ</option>
+                <option value="off">オフ</option>
+              </select>
+              <div class="settings-seg-group" id="setting-cinematic-mode-seg" role="radiogroup" aria-label="イベント演出">
+                <button type="button" class="settings-seg-btn" data-cinematic-val="all">全て</button>
+                <button type="button" class="settings-seg-btn" data-cinematic-val="major">重要</button>
+                <button type="button" class="settings-seg-btn" data-cinematic-val="off">オフ</button>
+              </div>
+            </div>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label-col">
+              <span class="settings-label">記者会見イベント</span>
+            </div>
+            <div class="settings-control-col">
+              <label class="settings-toggle-label settings-switch-label mono">
+                <input type="checkbox" id="setting-press-conference" class="settings-switch-input">
+                <span class="settings-switch-text" id="setting-press-conference-label">ON</span>
+                <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
+              </label>
+            </div>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label-col">
+              <span class="settings-label">3Dスタジアム表示</span>
+            </div>
+            <div class="settings-control-col">
+              <label class="settings-toggle-label settings-switch-label mono">
+                <input type="checkbox" id="setting-stadium-3d" class="settings-switch-input" checked>
+                <span class="settings-switch-text" id="setting-stadium-3d-label">ON</span>
+                <span class="delegation-toggle-track" aria-hidden="true"><span class="delegation-toggle-thumb"></span></span>
+              </label>
+            </div>
+          </div>
+          <div class="settings-row" id="setting-stadium-3d-quality-row">
+            <div class="settings-label-col">
+              <span class="settings-label">3D画質</span>
+            </div>
+            <div class="settings-control-col">
+              <select id="setting-stadium-3d-quality" class="gm-prop-hidden-select" aria-hidden="true" tabindex="-1">
+                <option value="low">軽量</option>
+                <option value="standard" selected>標準</option>
+                <option value="high">高画質</option>
+              </select>
+              <div class="settings-seg-group" id="setting-stadium-3d-quality-seg" role="radiogroup" aria-label="3D画質">
+                <button type="button" class="settings-seg-btn" data-quality-val="low">軽量</button>
+                <button type="button" class="settings-seg-btn" data-quality-val="standard">標準</button>
+                <button type="button" class="settings-seg-btn" data-quality-val="high">高画質</button>
+              </div>
+            </div>
+          </div>
+          <div class="settings-row" id="setting-match-camera-mode-row">
+            <div class="settings-label-col">
+              <span class="settings-label">観戦位置</span>
+            </div>
+            <div class="settings-control-col">
+              <select id="setting-match-camera-mode" class="gm-prop-hidden-select" aria-hidden="true" tabindex="-1">
+                <option value="tv" selected>TV画面</option>
+                <option value="vip">VIP席</option>
+                <option value="bench">ベンチ裏</option>
+                <option value="goal">ゴール裏</option>
+              </select>
+              <div class="settings-seg-group settings-seg-group-compact" id="setting-match-camera-mode-seg" role="radiogroup" aria-label="観戦位置">
+                <button type="button" class="settings-seg-btn" data-cam-mode-val="tv">TV</button>
+                <button type="button" class="settings-seg-btn" data-cam-mode-val="vip">VIP席</button>
+                <button type="button" class="settings-seg-btn" data-cam-mode-val="bench">ベンチ裏</button>
+                <button type="button" class="settings-seg-btn" data-cam-mode-val="goal">ゴール裏</button>
+              </div>
+            </div>
+          </div>
+        </div>
 
-        <div class="settings-section-head">データ</div>
-        <button type="button" class="settings-row settings-row-action" id="btn-export-save-data">
-          <span class="settings-label-col">
-            <span class="settings-label">データ書き出し</span>
-          </span>
-          <span class="settings-control-col">
-            <span class="settings-row-chevron" aria-hidden="true">›</span>
-          </span>
-        </button>
-        <button type="button" class="settings-row settings-row-action" id="btn-import-save-data">
-          <span class="settings-label-col">
-            <span class="settings-label">データ読み込み</span>
-          </span>
-          <span class="settings-control-col">
-            <span class="settings-row-chevron" aria-hidden="true">›</span>
-          </span>
-        </button>
-        <input type="file" id="input-import-save-file" accept=".json,application/json" hidden>
-        <div class="settings-row settings-danger-zone">
-          <div class="settings-label-col">
-            <span class="settings-label">全データ初期化</span>
-            <span class="settings-desc">進行データと殿堂記録を消去</span>
+        <!-- サブ画面4：ガイド・アプリ情報 -->
+        <div class="settings-subpanel hidden" data-settings-panel="guide">
+          <button type="button" class="settings-row settings-row-action" id="btn-open-glossary-modal">
+            <span class="settings-label-col">
+              <span class="settings-label">クラブ経営ガイド</span>
+            </span>
+            <span class="settings-control-col">
+              <span class="settings-row-chevron" aria-hidden="true">›</span>
+            </span>
+          </button>
+          <button type="button" class="settings-row settings-row-action" id="btn-open-app-info-modal">
+            <span class="settings-label-col">
+              <span class="settings-label">アプリ情報・プライバシー</span>
+              <span class="settings-desc mono">v1.0.0</span>
+            </span>
+            <span class="settings-control-col">
+              <span class="settings-row-chevron" aria-hidden="true">›</span>
+            </span>
+          </button>
+        </div>
+
+        <!-- サブ画面5：データ管理 -->
+        <div class="settings-subpanel hidden" data-settings-panel="data">
+          <button type="button" class="settings-row settings-row-action" id="btn-export-save-data">
+            <span class="settings-label-col">
+              <span class="settings-label">データ書き出し</span>
+            </span>
+            <span class="settings-control-col">
+              <span class="settings-row-chevron" aria-hidden="true">›</span>
+            </span>
+          </button>
+          <button type="button" class="settings-row settings-row-action" id="btn-import-save-data">
+            <span class="settings-label-col">
+              <span class="settings-label">データ読み込み</span>
+            </span>
+            <span class="settings-control-col">
+              <span class="settings-row-chevron" aria-hidden="true">›</span>
+            </span>
+          </button>
+          <input type="file" id="input-import-save-file" accept=".json,application/json" hidden>
+          <div class="settings-row settings-danger-zone">
+            <div class="settings-label-col">
+              <span class="settings-label">全データ初期化</span>
+              <span class="settings-desc">進行データと殿堂記録を消去</span>
+            </div>
+            <div class="settings-control-col">
+              <button type="button" class="btn btn-danger btn-sm" id="btn-reset-all-data">初期化</button>
+            </div>
           </div>
-          <div class="settings-control-col">
-            <button type="button" class="btn btn-danger btn-sm" id="btn-reset-all-data">初期化</button>
+          <div class="inline-confirm-bar hidden" id="settings-reset-confirm-bar" role="region" aria-label="初期化の確認">
+            <span class="inline-confirm-text">全セーブデータと殿堂記録を完全に消去しますか？</span>
+            <div class="inline-confirm-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-reset-all-data">キャンセル</button>
+              <button type="button" class="btn btn-danger btn-sm" id="btn-confirm-reset-all-data">消去する</button>
+            </div>
           </div>
         </div>
-        <div class="inline-confirm-bar hidden" id="settings-reset-confirm-bar" role="region" aria-label="初期化の確認">
-          <span class="inline-confirm-text">全セーブデータと殿堂記録を完全に消去しますか？</span>
-          <div class="inline-confirm-actions">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-reset-all-data">キャンセル</button>
-            <button type="button" class="btn btn-danger btn-sm" id="btn-confirm-reset-all-data">消去する</button>
-          </div>
-        </div>
+      </div>
+      <div class="settings-modal-footer settings-title-return-row" id="settings-modal-footer">
+        <button type="button" class="settings-title-return-btn" id="btn-settings-return-title">
+          <svg class="settings-title-return-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 16H4.5A1.5 1.5 0 0 1 3 14.5v-9A1.5 1.5 0 0 1 4.5 4H8"/>
+            <path d="M12.5 13.5 16 10l-3.5-3.5"/>
+            <path d="M16 10H7.5"/>
+          </svg>
+          <span>タイトル画面へ戻る</span>
+        </button>
       </div>
     </div>
   </div>
@@ -2684,7 +2752,7 @@
   <script src="monetization.js?v=20261229_1310"></script>
   <script src="sim-pitch-engine.js?v=20261229_1600"></script>
   <script src="match-engine.js?v=20261229_1700"></script>
-  <script src="storage.js?v=20261229_1700"></script>
+  <script src="storage.js?v=20261229_1720"></script>
   <div id="cinematic-overlay" class="cinematic-overlay hidden" role="dialog" aria-modal="true" aria-live="polite"></div>
 
   <div id="app-dialog-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="app-dialog-message">
