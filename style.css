@@ -25778,11 +25778,25 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   margin-top: 1px;
 }
 
+#negotiation-modal .negotiation-modal-card {
+  height: min(88dvh, 740px);
+  max-height: 90vh;
+}
+
+#negotiation-modal .profile-top-club-bar,
+#negotiation-modal .profile-modal-header,
+#negotiation-modal .profile-modal-footer {
+  flex-shrink: 0;
+}
+
 #negotiation-modal .negotiation-modal-body,
 #incoming-offer-modal .incoming-offer-body {
   padding: 12px 16px 14px;
   gap: 10px;
   background-color: #1c2024;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 /* 取引種別タブをフラット下線スタイルに統一 */
@@ -25904,8 +25918,14 @@ body[data-active-tab="roster"][data-roster-subtab="board"] .pitch-node.bench-sub
   margin-bottom: 12px;
 }
 
+@media (max-width: 768px) {
+  #negotiation-modal .negotiation-modal-card {
+    height: min(90dvh, 748px) !important;
+    max-height: calc(100dvh - max(var(--safe-top), 44px)) !important;
+  }
+}
+
 @media (max-width: 480px) {
-  #negotiation-modal .negotiation-modal-card,
   #incoming-offer-modal .incoming-offer-card {
     height: auto !important;
     max-height: 88vh !important;
