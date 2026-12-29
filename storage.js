@@ -2311,6 +2311,31 @@ function loadGameFromStorage(targetSlot = null) {
     if (!Array.isArray(gameState.matchHistory)) gameState.matchHistory = [];
     if (!gameState.competitionStats || typeof gameState.competitionStats !== 'object') gameState.competitionStats = {};
     hydrateCompetitionStatsInState(gameState);
+    // 既存セーブ救済: 非フリー所属選手の契約残り0年（欧州クラブ選手の未更新等）と、非最終日の pendingDeadlineOffer 固着を自動修復
+    if (Array.isArray(gameState.euroTransferList)) {
+      gameState.euroTransferList.forEach((ep, idx) => {
+        if (ep && !ep.isFreeAgent && !ep.isRetired && !ep.preContract && (typeof ep.contractYears !== 'number' || ep.contractYears <= 0)) {
+          ep.contractYears = 1 + (idx % 3);
+        }
+      });
+    }
+    if (!gameState.isSeasonOver && typeof getAllManagedLeagueClubs === 'function') {
+      getAllManagedLeagueClubs().forEach(c => {
+        if (!c || c.isPlayer || !Array.isArray(c.players)) return;
+        c.players.forEach((pl, idx) => {
+          if (pl && !pl.isFreeAgent && !pl.isRetired && !pl.preContract && (typeof pl.contractYears !== 'number' || pl.contractYears <= 0)) {
+            pl.contractYears = 1 + (idx % 3);
+          }
+        });
+      });
+    }
+    const loadedCurDay = (Array.isArray(gameState.calendar) && gameState.calendar[gameState.currentDayIndex || 0])
+      ? gameState.calendar[gameState.currentDayIndex || 0]
+      : null;
+    if (loadedCurDay && !loadedCurDay.isTransferDeadline && gameState.pendingDeadlineOffer) {
+      gameState.pendingDeadlineOffer = false;
+      gameState.deadlineDayState = null;
+    }
     if (!gameState.statsCompView) gameState.statsCompView = 'league';
     if (!gameState.activeCountry || (typeof COUNTRY_LEAGUE_CONFIGS !== 'undefined' && !COUNTRY_LEAGUE_CONFIGS[gameState.activeCountry])) {
       gameState.activeCountry = 'ENG';

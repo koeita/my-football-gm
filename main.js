@@ -1423,20 +1423,6 @@ function resetAllNegotiationFailedFlags() {
   }
   clearList(gameState.transferMarket);
   clearList(gameState.euroTransferList);
-  if (Array.isArray(gameState.youthScoutReports)) {
-    const repFound = gameState.youthScoutReports.find(p => p && p.id === playerId);
-    if (repFound) {
-      const pClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
-      return {
-        player: repFound,
-        club: pClub,
-        clubName: `${repFound.scoutRegionName || '発掘'} スカウト候補`,
-        isMarket: true,
-        isPlayerClub: false,
-        isYouth: true
-      };
-    }
-  }
   if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
     for (const ec of getEuropeanCompetitionClubsWithPlayers()) if (ec && Array.isArray(ec.players)) clearList(ec.players);
   }
@@ -2441,8 +2427,9 @@ function advanceCalendarDay(skipRender = false) {
       eventTriggered = true;
     }
   }
-  if (nextDay.isTransferDeadline && !gameState.pendingDeadlineOffer) {
+  if (nextDay.isTransferDeadline && (!gameState.pendingDeadlineOffer || gameState.lastDeadlineDayIndex !== nextDay.dayIndex)) {
     gameState.pendingDeadlineOffer = true;
+    gameState.lastDeadlineDayIndex = nextDay.dayIndex;
     const isSkipTargetDay = Boolean(skipRunState && !skipRunState.toSeasonEnd && (gameState.currentDayIndex || 0) >= skipRunState.targetIdx);
     const allowDeadlineState = !isFastForwardingSeason || isSkipTargetDay || (typeof getSkipStopSettings === 'function' && getSkipStopSettings().deadline);
     if (allowDeadlineState) {
@@ -15846,21 +15833,7 @@ function startNextSeason() {
           }
         }
       }
-      if (Array.isArray(gameState.youthScoutReports)) {
-    const repFound = gameState.youthScoutReports.find(p => p && p.id === playerId);
-    if (repFound) {
-      const pClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
-      return {
-        player: repFound,
-        club: pClub,
-        clubName: `${repFound.scoutRegionName || '発掘'} スカウト候補`,
-        isMarket: true,
-        isPlayerClub: false,
-        isYouth: true
-      };
-    }
-  }
-  if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
+      if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
         for (const euroClub of getEuropeanCompetitionClubsWithPlayers()) {
           if (Array.isArray(euroClub.players) && euroClub.players.some(x => x && x.id === p.id)) {
             euroClub.players = euroClub.players.filter(x => x && x.id !== p.id);
@@ -16349,6 +16322,33 @@ function startNextSeason() {
       if (typeof ep.contractYears === 'number' && ep.contractYears > 0) {
         ep.contractYears = Math.max(0, ep.contractYears - 1);
       }
+      if (!ep.isFreeAgent && !ep.preContract && (typeof ep.contractYears !== 'number' || ep.contractYears <= 0)) {
+        // 欧州クラブ所属選手が契約満了(0年)のまま残らないよう、一部はフリー移籍市場へ放出し残りは所属クラブと自動更新
+        const epOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(ep) : (ep.ovr || 70);
+        const canReleaseEuroFree = Array.isArray(gameState.transferMarket)
+          && gameState.transferMarket.length < 28
+          && epOvr <= 76
+          && Math.random() < 0.08;
+        if (canReleaseEuroFree) {
+          const prevEuroDef = (typeof findEuropeanClubDefinitionById === 'function')
+            ? findEuropeanClubDefinitionById(ep.euroClubId || ep.clubId)
+            : null;
+          ep.lastClubName = (prevEuroDef && prevEuroDef.name) ? prevEuroDef.name : (ep.lastClubName || '欧州クラブ');
+          ep.lastClubId = ep.euroClubId || ep.clubId || null;
+          ep.isFreeAgent = true;
+          ep.isEuroListed = false;
+          ep.euroClubId = null;
+          ep.clubId = null;
+          ep.contractYears = 0;
+          ep.transferFee = 0;
+          if (!gameState.transferMarket.some(x => x && x.id === ep.id)) {
+            gameState.transferMarket.push(ep);
+          }
+          ep._releasedToFreeThisOffseason = true;
+        } else {
+          ep.contractYears = randInt(2, 4);
+        }
+      }
       ep.appearances = 0;
       ep.ratedAppearances = 0;
       ep.goals = 0;
@@ -16361,6 +16361,10 @@ function startNextSeason() {
       ep.seasonExtStats = null;
       ep.compYellowAccum = { league: 0, domesticCup: 0, euroCup: 0 };
       ep.suspensionMatches = { league: 0, domesticCup: 0, euroCup: 0 };
+    }
+    gameState.euroTransferList = gameState.euroTransferList.filter(ep => ep && !ep._releasedToFreeThisOffseason);
+    if (Array.isArray(gameState.transferMarket)) {
+      gameState.transferMarket.forEach(fp => { if (fp && fp._releasedToFreeThisOffseason) delete fp._releasedToFreeThisOffseason; });
     }
   }
 
@@ -29097,21 +29101,7 @@ function resolveClubDetailData(clubIdOrName) {
     if (Array.isArray(euroDef.players)) {
       euroDef.players.forEach(pushEuroPlayer);
     }
-    if (Array.isArray(gameState.youthScoutReports)) {
-    const repFound = gameState.youthScoutReports.find(p => p && p.id === playerId);
-    if (repFound) {
-      const pClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
-      return {
-        player: repFound,
-        club: pClub,
-        clubName: `${repFound.scoutRegionName || '発掘'} スカウト候補`,
-        isMarket: true,
-        isPlayerClub: false,
-        isYouth: true
-      };
-    }
-  }
-  if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
+    if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
       const compClub = getEuropeanCompetitionClubsWithPlayers().find(c => c && c.id === euroDef.id);
       if (compClub && Array.isArray(compClub.players)) {
         compClub.players.forEach(pushEuroPlayer);
@@ -46729,21 +46719,7 @@ function simulateCpuTransferNewsDaily(dayObj, forceDeadlineDeal = false) {
       const epFee = typeof calculateTransferFee === 'function' ? calculateTransferFee(ep) : 12000;
       const epOvr = getPlayerOverallRating(ep);
       gameState.euroTransferList = gameState.euroTransferList.filter(x => x && x.id !== ep.id);
-      if (Array.isArray(gameState.youthScoutReports)) {
-    const repFound = gameState.youthScoutReports.find(p => p && p.id === playerId);
-    if (repFound) {
-      const pClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
-      return {
-        player: repFound,
-        club: pClub,
-        clubName: `${repFound.scoutRegionName || '発掘'} スカウト候補`,
-        isMarket: true,
-        isPlayerClub: false,
-        isYouth: true
-      };
-    }
-  }
-  if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
+      if (typeof getEuropeanCompetitionClubsWithPlayers === 'function') {
         for (const ec of getEuropeanCompetitionClubsWithPlayers()) {
           if (ec && Array.isArray(ec.players) && ec.players.some(x => x && x.id === ep.id)) {
             ec.players = ec.players.filter(x => x && x.id !== ep.id);

@@ -3867,7 +3867,28 @@ function playCurrentMatchday(skipAnimation = false, quickSummary = false) {
  * チームのスタメン11名の戦術・フォーメーション・複数ポジション適性(100%/92%/80%)・6大能力・怪我状態を考慮した実効能力を計算
  */
 function getTeamStarterStats(club) {
-  const starters = club.players.filter(p => p.isStarter && !p.isRetired);
+  if (!club || !Array.isArray(club.players) || club.players.length === 0) {
+    const bp = Number((club && (club.avgOvr || club.basePower)) || 70);
+    const tac = typeof normalizeTacticKey === 'function' ? normalizeTacticKey(club && club.tactic) : 'possession';
+    const fKey = (club && club.formation && typeof FORMATIONS !== 'undefined' && FORMATIONS[club.formation]) ? club.formation : '4-3-3';
+    return {
+      atk: bp,
+      def: bp,
+      sta: bp,
+      avgEffOvr: bp,
+      cmDmPassScore: bp,
+      fwPaceScore: bp,
+      wideOvrScore: bp,
+      tactic: tac,
+      formationKey: fKey,
+      startersCount: 0,
+      avgFatigue: 0,
+      tacticBonus: 0,
+      teamChemistry: 75,
+      staminaConsumptionRate: tac === 'gegenpress' ? 1.30 : (tac === 'counter' ? 0.78 : (tac === 'parkthebus' ? 0.90 : 1.00))
+    };
+  }
+  const starters = club.players.filter(p => p && p.isStarter && !p.isRetired);
   const tactic = normalizeTacticKey(club.tactic);
   const formationKey = (club.formation && FORMATIONS[club.formation]) ? club.formation : '4-3-3';
 
@@ -4098,8 +4119,8 @@ function computeCalibratedSimPitchOvrPair(homeLambda, awayLambda) {
 
 function computeModelHomePossession(homeClub, awayClub, options = {}) {
   const opts = options || {};
-  const homeStats = opts.homeStats || (homeClub && typeof getTeamStarterStats === 'function' ? getTeamStarterStats(homeClub) : null);
-  const awayStats = opts.awayStats || (awayClub && typeof getTeamStarterStats === 'function' ? getTeamStarterStats(awayClub) : null);
+  const homeStats = opts.homeStats || (homeClub && Array.isArray(homeClub.players) && homeClub.players.length > 0 && typeof getTeamStarterStats === 'function' ? getTeamStarterStats(homeClub) : null);
+  const awayStats = opts.awayStats || (awayClub && Array.isArray(awayClub.players) && awayClub.players.length > 0 && typeof getTeamStarterStats === 'function' ? getTeamStarterStats(awayClub) : null);
   const hOvr = homeStats && typeof homeStats.avgEffOvr === 'number'
     ? homeStats.avgEffOvr
     : Number((homeClub && (homeClub.avgOvr || homeClub.basePower)) || 70);
@@ -4740,52 +4761,96 @@ function executeAutoSubstitutions(club, starters, bench, matchMinute = 68, score
   if (Math.random() < 0.35) desiredCount = Math.min(5, desiredCount + 1);
   desiredCount = Math.min(remainSlots, desiredCount, availBench.length);
 
-  const outCandidates = starters
+  const getPosSubOutBias = (pos) => {
+    if (pos === 'CB') return -13;
+    if (pos === 'LW' || pos === 'RW' || pos === 'WG' || pos === 'LM' || pos === 'RM' || pos === 'SM') return 10;
+    if (pos === 'CF' || pos === 'ST' || pos === 'AM') return 9;
+    if (pos === 'LB' || pos === 'RB' || pos === 'LWB' || pos === 'RWB' || pos === 'SB') return 7;
+    if (pos === 'CM' || pos === 'DM') return 7;
+    return 4;
+  };
+
+  const outScored = starters
     .filter(p => p && (p.assignedPos || p.pos) !== 'GK')
-    .sort((a, b) => {
-      const ftgDiff = (b.fatigue || 0) - (a.fatigue || 0);
-      if (policy === 'fatigue') return ftgDiff;
-      const roleA = POS_ROLE_GROUP[a.assignedPos || a.pos] || 'MF';
-      const roleB = POS_ROLE_GROUP[b.assignedPos || b.pos] || 'MF';
-      if (policy === 'defensive_lead' && scoreDiff > 0) {
-        return (roleB === 'FW' ? 20 : 0) - (roleA === 'FW' ? 20 : 0) + ftgDiff * 0.5;
+    .map(p => {
+      const pos = p.assignedPos || p.pos || 'CM';
+      const role = POS_ROLE_GROUP[pos] || 'MF';
+      const ftg = p.fatigue || 0;
+      const sta = typeof getPlayerStaminaVal === 'function' ? getPlayerStaminaVal(p) : 70;
+      const posBias = getPosSubOutBias(pos);
+      const jitter = (Math.random() - 0.5) * 10;
+      let score = 0;
+
+      if (policy === 'fatigue') {
+        score = ftg * 1.15 + (pos === 'CB' ? -9 : posBias * 0.5) + jitter;
+      } else if (policy === 'defensive_lead' && scoreDiff > 0) {
+        const leadBonus = role === 'FW' ? 14 : ((pos === 'AM' || pos === 'LM' || pos === 'RM') ? 7 : 0);
+        const cbHold = pos === 'CB' ? -18 : posBias * 0.55;
+        score = ftg * 0.65 + leadBonus + cbHold + jitter;
+      } else if (policy === 'attack_chase' && scoreDiff <= 0) {
+        const chaseBonus = (pos === 'LB' || pos === 'RB' || pos === 'LWB' || pos === 'RWB' || pos === 'DM')
+          ? 11
+          : (pos === 'CB' ? -8 : posBias * 0.75);
+        score = ftg * 0.65 + (75 - sta) * 0.2 + chaseBonus + jitter;
+      } else {
+        score = ftg * 0.85 + (75 - sta) * 0.25 + posBias + jitter;
       }
-      if (policy === 'attack_chase' && scoreDiff <= 0) {
-        return (roleB === 'DF' ? 20 : 0) - (roleA === 'DF' ? 20 : 0) + ftgDiff * 0.5;
-      }
-      const aSta = typeof getPlayerStaminaVal === 'function' ? getPlayerStaminaVal(a) : 70;
-      const bSta = typeof getPlayerStaminaVal === 'function' ? getPlayerStaminaVal(b) : 70;
-      return ftgDiff + (aSta - bSta) * 0.3;
-    });
+      return { p, pos, role, score };
+    })
+    .sort((a, b) => b.score - a.score);
 
   const subsIn = [];
   const subEvents = [];
   const usedBenchIds = new Set();
+  let cbSubbedOutCount = 0;
 
-  for (let i = 0; i < desiredCount; i++) {
-    const outP = outCandidates[i];
-    if (!outP) break;
-    const outRole = POS_ROLE_GROUP[outP.assignedPos || outP.pos] || 'MF';
-    let targetRole = outRole;
-    if (policy === 'defensive_lead' && scoreDiff > 0 && i === 0) targetRole = 'DF';
-    if (policy === 'attack_chase' && scoreDiff <= 0 && i === 0) targetRole = 'FW';
+  for (const cand of outScored) {
+    if (subsIn.length >= desiredCount) break;
+    const outP = cand.p;
+    if (!outP) continue;
+    const outPos = cand.pos;
+    const outRole = cand.role;
+    const subIdx = subsIn.length;
 
     const pool = availBench.filter(b => !usedBenchIds.has(b.id));
     if (pool.length === 0) break;
-    const roleMatches = pool.filter(b => (POS_ROLE_GROUP[b.primaryPosition || b.pos] || 'MF') === targetRole);
-    const pickPool = roleMatches.length > 0 ? roleMatches : pool;
+
+    let targetRole = outRole;
+    if (policy === 'defensive_lead' && scoreDiff > 0 && subIdx === 0) targetRole = 'DF';
+    if (policy === 'attack_chase' && scoreDiff <= 0 && subIdx === 0) targetRole = 'FW';
+
+    // CB交代は1試合最大1名まで、かつ攻撃投入時以外はベンチにDF控えがいる場合のみ実施
+    if (outPos === 'CB') {
+      if (cbSubbedOutCount >= 1) continue;
+      const isAttackSwap = policy === 'attack_chase' && scoreDiff <= 0 && subIdx === 0;
+      const hasBenchDf = pool.some(b => (POS_ROLE_GROUP[b.primaryPosition || b.pos] || 'MF') === 'DF');
+      if (!isAttackSwap && !hasBenchDf) continue;
+    }
+
+    let pickPool = [];
+    if (targetRole === 'DF' && outPos === 'CB') {
+      const exactCb = pool.filter(b => (b.primaryPosition || b.pos) === 'CB');
+      pickPool = exactCb.length > 0 ? exactCb : pool.filter(b => (POS_ROLE_GROUP[b.primaryPosition || b.pos] || 'MF') === 'DF');
+    } else if (targetRole === 'DF' && outPos !== 'CB') {
+      const exactSb = pool.filter(b => ['LB', 'RB', 'LWB', 'RWB', 'SB'].includes(b.primaryPosition || b.pos));
+      pickPool = exactSb.length > 0 ? exactSb : pool.filter(b => (POS_ROLE_GROUP[b.primaryPosition || b.pos] || 'MF') === 'DF');
+    } else {
+      pickPool = pool.filter(b => (POS_ROLE_GROUP[b.primaryPosition || b.pos] || 'MF') === targetRole);
+    }
+    if (pickPool.length === 0) pickPool = pool;
     pickPool.sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a));
     const inP = pickPool[0];
     if (!inP) break;
 
+    if (outPos === 'CB') cbSubbedOutCount++;
     usedBenchIds.add(inP.id);
     const stateKey = scoreDiff > 0 ? 'leading' : (scoreDiff < 0 ? 'trailing' : 'tied');
     const subBins = (typeof MATCH_PATTERN_MODEL !== 'undefined' && MATCH_PATTERN_MODEL && MATCH_PATTERN_MODEL.subMinuteBins5ByState)
       ? MATCH_PATTERN_MODEL.subMinuteBins5ByState[stateKey]
       : null;
     const min = subBins
-      ? clamp(sampleMinuteFrom5MinBins(subBins, Math.max(52, (matchMinute || 58) - 4 + i * 3), 89), 52, 89)
-      : clamp((matchMinute || 65) + i * 5 + randInt(0, 4), 55, 89);
+      ? clamp(sampleMinuteFrom5MinBins(subBins, Math.max(52, (matchMinute || 58) - 4 + subIdx * 3), 89), 52, 89)
+      : clamp((matchMinute || 65) + subIdx * 5 + randInt(0, 4), 55, 89);
     inP.lastMatchSubMinute = min;
     subsIn.push(inP);
     subEvents.push({ minute: min, clubId: club.id, outPlayer: outP, inPlayer: inP });
