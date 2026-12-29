@@ -9,8 +9,308 @@ const ACTIVE_SLOT_STORAGE_KEY = 'my_football_gm_active_slot_v1';
 const SAVE_SLOT_COUNT = 3;
 const RECORDS_STORAGE_KEY = 'my_football_gm_records_v1';
 const SETTINGS_STORAGE_KEY = 'my_football_gm_settings_v1';
+const GLOBAL_CLUB_OVERRIDES_KEY = 'footballgm_global_club_overrides_v1';
 const IDB_DB_NAME = 'my_football_gm_idb_v1';
 const IDB_STORE_NAME = 'saves';
+
+let _globalClubOverridesCache = null;
+
+function loadGlobalClubOverrides() {
+  if (_globalClubOverridesCache && typeof _globalClubOverridesCache === 'object') {
+    return _globalClubOverridesCache;
+  }
+  try {
+    const raw = localStorage.getItem(GLOBAL_CLUB_OVERRIDES_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        _globalClubOverridesCache = parsed;
+        return _globalClubOverridesCache;
+      }
+    }
+  } catch (e) {}
+  _globalClubOverridesCache = {};
+  return _globalClubOverridesCache;
+}
+
+function saveGlobalClubOverrides(map) {
+  const safeMap = (map && typeof map === 'object' && !Array.isArray(map)) ? map : {};
+  _globalClubOverridesCache = safeMap;
+  try {
+    if (Object.keys(safeMap).length === 0) {
+      localStorage.removeItem(GLOBAL_CLUB_OVERRIDES_KEY);
+    } else {
+      localStorage.setItem(GLOBAL_CLUB_OVERRIDES_KEY, JSON.stringify(safeMap));
+    }
+  } catch (e) {}
+  try {
+    updateMainMenuClubEditorBadge();
+  } catch (e) {}
+  try {
+    if (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.renderSettingsMonetizationSection === 'function') {
+      AppMonetization.renderSettingsMonetizationSection();
+    }
+  } catch (e) {}
+  return safeMap;
+}
+
+function getGlobalClubOverride(clubId) {
+  if (!clubId) return null;
+  const map = loadGlobalClubOverrides();
+  return (map && map[clubId] && typeof map[clubId] === 'object') ? map[clubId] : null;
+}
+
+function getGlobalClubOverrideCount() {
+  const map = loadGlobalClubOverrides();
+  return Object.keys(map || {}).length;
+}
+
+function setGlobalClubOverride(clubId, nextEmblem, nextKit, options = {}) {
+  if (!clubId || !nextEmblem || !nextKit) return false;
+  const cleanCode = String(nextEmblem.code || options.shortCode || 'LFC')
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toUpperCase()
+    .slice(0, 4) || 'LFC';
+  const embObj = {
+    shape: nextEmblem.shape || 'shield',
+    primaryColor: nextEmblem.primaryColor || '#1e3a8a',
+    secondaryColor: nextEmblem.secondaryColor || '#ffffff',
+    accentColor: nextEmblem.accentColor || '#f5c542',
+    pattern: nextEmblem.pattern || 'solid',
+    motif: nextEmblem.motif || 'star-1',
+    banner: nextEmblem.banner || 'band',
+    code: cleanCode,
+    symbol: cleanCode,
+    _customized: true
+  };
+  const buildKitSide = (src, fallbackPat) => ({
+    primary: (src && src.primary) || embObj.primaryColor,
+    secondary: (src && src.secondary) || embObj.secondaryColor,
+    accent: (src && src.accent) || embObj.accentColor,
+    pattern: (src && src.pattern) || fallbackPat || 'solid',
+    collar: (src && src.collar) || 'crew',
+    sleeve: (src && src.sleeve) || 'standard',
+    _customized: true
+  });
+  const kitObj = {
+    home: buildKitSide(nextKit.home, embObj.pattern),
+    away: buildKitSide(nextKit.away, 'solid'),
+    _customized: true
+  };
+  const cleanName = (typeof options.clubName === 'string' && options.clubName.trim())
+    ? options.clubName.trim().slice(0, 24)
+    : null;
+  const cleanDisplayShort = (typeof options.displayShortName === 'string')
+    ? options.displayShortName.trim().slice(0, 12)
+    : '';
+  const entry = {
+    shortCode: cleanCode,
+    emblem: embObj,
+    kit: kitObj,
+    updatedAt: Date.now()
+  };
+  if (cleanName) entry.name = cleanName;
+  if (cleanDisplayShort) entry.displayShortName = cleanDisplayShort;
+
+  const map = { ...loadGlobalClubOverrides() };
+  map[clubId] = entry;
+  saveGlobalClubOverrides(map);
+  return true;
+}
+
+function removeGlobalClubOverride(clubId) {
+  if (!clubId) return false;
+  const map = { ...loadGlobalClubOverrides() };
+  if (!Object.prototype.hasOwnProperty.call(map, clubId)) return false;
+  delete map[clubId];
+  saveGlobalClubOverrides(map);
+  return true;
+}
+
+function clearAllGlobalClubOverrides() {
+  saveGlobalClubOverrides({});
+  return true;
+}
+
+function applyGlobalClubOverrideToClubObj(club) {
+  if (!club || typeof club !== 'object' || !club.id) return club;
+  const ov = getGlobalClubOverride(club.id);
+  if (!ov) return club;
+  if (typeof ov.name === 'string' && ov.name.trim()) {
+    club.name = ov.name.trim().slice(0, 24);
+  }
+  if (typeof ov.displayShortName === 'string' && ov.displayShortName.trim()) {
+    club.displayShortName = ov.displayShortName.trim().slice(0, 12);
+  } else {
+    delete club.displayShortName;
+  }
+  if (ov.emblem && typeof ov.emblem === 'object') {
+    const embCopy = Object.assign({}, ov.emblem, { _customized: true });
+    club.emblem = embCopy;
+    club.accentColor = embCopy.accentColor || club.accentColor;
+    club.pattern = embCopy.pattern || club.pattern;
+    club.shape = embCopy.shape || club.shape;
+    if (embCopy.code) {
+      club.shortCode = embCopy.code;
+      club.shortName = embCopy.code;
+    }
+  }
+  if (ov.kit && typeof ov.kit === 'object') {
+    const homeCopy = Object.assign({}, ov.kit.home || {}, { _customized: true });
+    const awayCopy = Object.assign({}, ov.kit.away || {}, { _customized: true });
+    club.kit = { home: homeCopy, away: awayCopy, _customized: true };
+    if (homeCopy.primary) club.primaryColor = homeCopy.primary;
+    if (homeCopy.secondary) club.secondaryColor = homeCopy.secondary;
+  } else if (ov.emblem) {
+    if (ov.emblem.primaryColor) club.primaryColor = ov.emblem.primaryColor;
+    if (ov.emblem.secondaryColor) club.secondaryColor = ov.emblem.secondaryColor;
+  }
+  if (ov.shortCode) {
+    club.shortCode = ov.shortCode;
+    club.shortName = ov.shortCode;
+  }
+  club.customIdentity = true;
+  return club;
+}
+
+function applyGlobalClubOverridesToCurrentGameState(options = {}) {
+  const opts = options || {};
+  if (typeof gameState === 'undefined' || !gameState) return 0;
+  const map = loadGlobalClubOverrides();
+  const overrideIds = Object.keys(map || {});
+  if (overrideIds.length === 0) return 0;
+
+  const visited = new Set();
+  const appliedIds = new Set();
+
+  const touchClub = (c) => {
+    if (!c || typeof c !== 'object' || visited.has(c)) return;
+    visited.add(c);
+    if (c.id && map[c.id]) {
+      applyGlobalClubOverrideToClubObj(c);
+      appliedIds.add(c.id);
+    }
+  };
+
+  const touchMatch = (m) => {
+    if (!m || typeof m !== 'object' || visited.has(m)) return;
+    visited.add(m);
+    if (m.homeClub) touchClub(m.homeClub);
+    if (m.awayClub) touchClub(m.awayClub);
+    if (m.otherHomeClub) touchClub(m.otherHomeClub);
+    if (m.otherAwayClub) touchClub(m.otherAwayClub);
+    if (m.homeId && map[m.homeId] && map[m.homeId].name && typeof m.homeName === 'string') {
+      m.homeName = map[m.homeId].name;
+    }
+    if (m.awayId && map[m.awayId] && map[m.awayId].name && typeof m.awayName === 'string') {
+      m.awayName = map[m.awayId].name;
+    }
+  };
+
+  const touchComp = (comp) => {
+    if (!comp || typeof comp !== 'object' || visited.has(comp)) return;
+    visited.add(comp);
+    if (Array.isArray(comp.clubs)) comp.clubs.forEach(touchClub);
+    if (Array.isArray(comp.participants)) comp.participants.forEach(touchClub);
+    if (Array.isArray(comp.standings)) {
+      comp.standings.forEach(r => {
+        if (!r || typeof r !== 'object') return;
+        if (r.club) touchClub(r.club);
+        else if (r.id) touchClub(r);
+      });
+    }
+    if (Array.isArray(comp.matches)) comp.matches.forEach(touchMatch);
+    if (Array.isArray(comp.playoffMatches)) comp.playoffMatches.forEach(touchMatch);
+    if (Array.isArray(comp.rounds)) {
+      comp.rounds.forEach(rd => {
+        if (!rd || typeof rd !== 'object') return;
+        if (Array.isArray(rd.matches)) rd.matches.forEach(touchMatch);
+        if (Array.isArray(rd.ties)) rd.ties.forEach(touchMatch);
+      });
+    }
+    if (comp.leaguePhase) touchComp(comp.leaguePhase);
+    if (comp.knockout) touchComp(comp.knockout);
+    if (comp.playoff) touchComp(comp.playoff);
+  };
+
+  if (Array.isArray(gameState.clubs)) gameState.clubs.forEach(touchClub);
+  if (gameState.competitions && typeof gameState.competitions === 'object') {
+    Object.values(gameState.competitions).forEach(touchComp);
+  }
+  if (gameState.foreignLeagues && typeof gameState.foreignLeagues === 'object') {
+    Object.values(gameState.foreignLeagues).forEach(entry => {
+      if (!entry || typeof entry !== 'object') return;
+      ['d1', 'd2', 'd3', 'd4', 'cup', 'leagueCup'].forEach(k => {
+        if (entry[k]) touchComp(entry[k]);
+      });
+    });
+  }
+
+  // 市場・欧州選手リストにキャッシュされたクラブ名も同期
+  const syncPlayerList = (list) => {
+    if (!Array.isArray(list)) return;
+    list.forEach(p => {
+      if (!p || typeof p !== 'object' || !p.clubId) return;
+      const ov = map[p.clubId];
+      if (ov && ov.name && typeof p.clubName === 'string') {
+        p.clubName = ov.name;
+      }
+    });
+  };
+  syncPlayerList(gameState.transferMarket);
+  syncPlayerList(gameState.euroTransferList);
+
+  if (appliedIds.size > 0) {
+    if (typeof clearAvatarCache === 'function') clearAvatarCache();
+    const pClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+    if (pClub && appliedIds.has(pClub.id)) {
+      if (typeof applyClubHeaderThemeColors === 'function') applyClubHeaderThemeColors(pClub);
+      if (typeof syncActiveStadium3dIfNeeded === 'function') syncActiveStadium3dIfNeeded();
+    }
+    if (!opts.skipRender) {
+      if (typeof markAllViewsDirty === 'function') markAllViewsDirty();
+      if (typeof renderAll === 'function') renderAll();
+      if (typeof renderHeader === 'function') renderHeader();
+    }
+    if (!opts.skipSave && typeof saveGameToStorage === 'function') {
+      saveGameToStorage(true);
+    }
+  }
+  return appliedIds.size;
+}
+
+function updateMainMenuClubEditorBadge() {
+  const metaEl = document.getElementById('menu-club-editor-meta');
+  if (!metaEl) return;
+  const ownsOwners = typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasOwnersPack === 'function' && AppMonetization.hasOwnersPack();
+  if (!ownsOwners) {
+    metaEl.textContent = 'オーナーズ拡張';
+    metaEl.classList.remove('accent-green');
+    return;
+  }
+  const cnt = getGlobalClubOverrideCount();
+  if (cnt > 0) {
+    metaEl.textContent = `全セーブ共通 · ${cnt}件編集済`;
+    metaEl.classList.add('accent-green');
+  } else {
+    metaEl.textContent = '全セーブ共通';
+    metaEl.classList.remove('accent-green');
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.GLOBAL_CLUB_OVERRIDES_KEY = GLOBAL_CLUB_OVERRIDES_KEY;
+  window.loadGlobalClubOverrides = loadGlobalClubOverrides;
+  window.saveGlobalClubOverrides = saveGlobalClubOverrides;
+  window.getGlobalClubOverride = getGlobalClubOverride;
+  window.getGlobalClubOverrideCount = getGlobalClubOverrideCount;
+  window.setGlobalClubOverride = setGlobalClubOverride;
+  window.removeGlobalClubOverride = removeGlobalClubOverride;
+  window.clearAllGlobalClubOverrides = clearAllGlobalClubOverrides;
+  window.applyGlobalClubOverrideToClubObj = applyGlobalClubOverrideToClubObj;
+  window.applyGlobalClubOverridesToCurrentGameState = applyGlobalClubOverridesToCurrentGameState;
+  window.updateMainMenuClubEditorBadge = updateMainMenuClubEditorBadge;
+}
 
 let __idbCachedSave = null;
 const __idbCachedSavesBySlot = { 1: null, 2: null, 3: null };
@@ -2912,6 +3212,7 @@ function showMainMenuScreen() {
   document.body.classList.add('main-menu-active');
   showMainMenuRoot();
   updateContinueButtonUI();
+  updateMainMenuClubEditorBadge();
   if (typeof TrophyRoom !== 'undefined' && typeof TrophyRoom.updateMainMenuTrophyBadge === 'function') {
     TrophyRoom.updateMainMenuTrophyBadge();
   }
@@ -3551,6 +3852,22 @@ function initMainMenuAndModals() {
     });
   }
 
+  const btnClubEditor = document.getElementById('btn-menu-club-editor');
+  if (btnClubEditor) {
+    btnClubEditor.addEventListener('click', () => {
+      const ownsOwners = typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasOwnersPack === 'function' && AppMonetization.hasOwnersPack();
+      if (!ownsOwners) {
+        if (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.openShopModal === 'function') {
+          AppMonetization.openShopModal();
+        }
+        return;
+      }
+      if (typeof openGlobalClubEditorModal === 'function') {
+        openGlobalClubEditorModal({ fromTitle: true });
+      }
+    });
+  }
+
   const btnSettings = document.getElementById('btn-menu-settings');
   if (btnSettings) {
     btnSettings.addEventListener('click', openSettingsModal);
@@ -3958,6 +4275,12 @@ async function buildSaveBackupPayload() {
     if (rawSet) settings = JSON.parse(rawSet);
   } catch (e) {}
 
+  let globalClubOverrides = null;
+  try {
+    const ovMap = loadGlobalClubOverrides();
+    if (ovMap && Object.keys(ovMap).length > 0) globalClubOverrides = ovMap;
+  } catch (e) {}
+
   return {
     app: SAVE_BACKUP_APP_ID,
     formatVersion: SAVE_BACKUP_FORMAT_VERSION,
@@ -3965,7 +4288,8 @@ async function buildSaveBackupPayload() {
     activeSlot: getActiveSaveSlot(),
     slots,
     records,
-    settings
+    settings,
+    globalClubOverrides
   };
 }
 
@@ -3983,7 +4307,8 @@ async function exportAllSaveDataAsJson() {
   try {
     const backup = await buildSaveBackupPayload();
     const hasAnySlot = Object.values(backup.slots).some(isValidSaveSlotPayload);
-    if (!hasAnySlot && !backup.records) {
+    const hasGlobalClubs = Boolean(backup.globalClubOverrides && Object.keys(backup.globalClubOverrides).length > 0);
+    if (!hasAnySlot && !backup.records && !hasGlobalClubs) {
       await showAppAlert('書き出すセーブデータが見つかりません。', { title: 'データ書き出し' });
       return false;
     }
@@ -4060,7 +4385,8 @@ function parseSaveBackupJson(jsonText) {
       normalizedSlots[sid] = null;
     }
   }
-  if (validCount === 0 && !parsed.records) {
+  const hasGlobalOverrides = Boolean(parsed.globalClubOverrides && typeof parsed.globalClubOverrides === 'object' && !Array.isArray(parsed.globalClubOverrides) && Object.keys(parsed.globalClubOverrides).length > 0);
+  if (validCount === 0 && !parsed.records && !hasGlobalOverrides) {
     return { ok: false, error: '復元可能なセーブデータが含まれていません。' };
   }
   return {
@@ -4069,7 +4395,8 @@ function parseSaveBackupJson(jsonText) {
     slots: normalizedSlots,
     validSlotCount: validCount,
     records: (parsed.records && typeof parsed.records === 'object') ? parsed.records : null,
-    settings: (parsed.settings && typeof parsed.settings === 'object') ? parsed.settings : null
+    settings: (parsed.settings && typeof parsed.settings === 'object') ? parsed.settings : null,
+    globalClubOverrides: hasGlobalOverrides ? parsed.globalClubOverrides : null
   };
 }
 
@@ -4125,6 +4452,9 @@ async function importAllSaveDataFromJson(jsonText) {
     if (parsed.settings) {
       try { localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(parsed.settings)); } catch (e) {}
       loadSettingsFromStorage();
+    }
+    if (parsed.globalClubOverrides) {
+      saveGlobalClubOverrides(parsed.globalClubOverrides);
     }
 
     if (typeof stopAdvancingCalendar === 'function') stopAdvancingCalendar();

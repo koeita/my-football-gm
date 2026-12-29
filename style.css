@@ -37426,6 +37426,7 @@ body::-webkit-scrollbar,
   #secretary-select-modal.modal-overlay,
   #sponsor-selection-modal.modal-overlay,
   #commercial-setup-modal.modal-overlay,
+  #global-club-editor-modal.modal-overlay,
   #club-identity-modal.modal-overlay,
   #save-slots-modal.modal-overlay,
   #squad-number-modal-overlay.modal-overlay,
@@ -37465,6 +37466,7 @@ body::-webkit-scrollbar,
   #secretary-select-modal .modal-card,
   #sponsor-selection-modal .modal-card,
   #commercial-setup-modal .modal-card,
+  #global-club-editor-modal .modal-card,
   #club-identity-modal .modal-card,
   #save-slots-modal .modal-card,
   #squad-number-modal-overlay .modal-card,
@@ -37556,6 +37558,9 @@ body::-webkit-scrollbar,
   #commercial-setup-modal .commercial-subnav,
   #monetization-shop-modal .info-popup-header,
   #player-editor-modal .info-popup-header,
+  #global-club-editor-modal .info-popup-header,
+  #global-club-editor-modal .global-club-country-tabs,
+  #global-club-editor-modal .global-club-editor-controls,
   #club-identity-modal .info-popup-header,
   #club-identity-modal .club-identity-subnav,
   #club-identity-modal .club-identity-hero-wrap,
@@ -37586,6 +37591,7 @@ body::-webkit-scrollbar,
   #secretary-select-modal .info-popup-body,
   #sponsor-selection-modal .sponsor-modal-body,
   #commercial-setup-modal .commercial-modal-body,
+  #global-club-editor-modal .global-club-editor-body,
   #club-identity-modal .club-identity-modal-body,
   #save-slots-modal .modal-body,
   #save-slots-modal .save-slots-body,
@@ -37612,6 +37618,7 @@ body::-webkit-scrollbar,
   #secretary-select-modal .modal-card::before,
   #sponsor-selection-modal .modal-card::before,
   #commercial-setup-modal .modal-card::before,
+  #global-club-editor-modal .modal-card::before,
   #club-identity-modal .modal-card::before,
   #squad-number-modal-overlay .modal-card::before,
   #single-squad-num-modal-overlay .modal-card::before,
@@ -37667,6 +37674,7 @@ body::-webkit-scrollbar,
   #secretary-select-modal .modal-card,
   #sponsor-selection-modal .modal-card,
   #commercial-setup-modal .modal-card,
+  #global-club-editor-modal .modal-card,
   #club-identity-modal .modal-card,
   #save-slots-modal .modal-card,
   #squad-number-modal-overlay .modal-card,
@@ -51301,6 +51309,9 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 }
 
 /* モバイルのボトムシート規定は共通セクション（37370付近）へ統合済み */
+#global-club-editor-modal.modal-overlay {
+  z-index: 34100 !important;
+}
 #club-identity-modal.modal-overlay {
   z-index: 34200 !important;
 }
@@ -51623,6 +51634,7 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   #secretary-select-modal .modal-card,
   #sponsor-selection-modal .modal-card,
   #commercial-setup-modal .modal-card,
+  #global-club-editor-modal .modal-card,
   #club-identity-modal .modal-card,
   #squad-number-modal-overlay .modal-card,
   #single-squad-num-modal-overlay .modal-card,
@@ -51652,6 +51664,7 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   #secretary-select-modal .info-popup-header,
   #sponsor-selection-modal .info-popup-header,
   #commercial-setup-modal .info-popup-header,
+  #global-club-editor-modal .info-popup-header,
   #club-identity-modal .info-popup-header,
   #squad-number-modal-overlay .modal-header,
   #single-squad-num-modal-overlay .modal-header,
@@ -51696,6 +51709,7 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   #secretary-select-modal .info-popup-title-wrap,
   #sponsor-selection-modal .info-popup-title-wrap,
   #commercial-setup-modal .info-popup-title-wrap,
+  #global-club-editor-modal .info-popup-title-wrap,
   #club-identity-modal .info-popup-title-wrap,
   #bulk-renewal-modal .info-popup-title-wrap,
   #season-summary-hub-modal .info-popup-title-wrap,
@@ -51734,6 +51748,7 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   #secretary-select-modal .info-popup-title,
   #sponsor-selection-modal .info-popup-title,
   #commercial-setup-modal .info-popup-title,
+  #global-club-editor-modal .info-popup-title,
   #club-identity-modal .info-popup-title,
   #bulk-renewal-modal .info-popup-title,
   #season-summary-hub-modal .info-popup-title,
@@ -52123,4 +52138,262 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   font-weight: 700;
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+/* ==========================================================================
+   全セーブ共通 クラブ編集一覧モーダル (#global-club-editor-modal)
+   ========================================================================== */
+.global-club-editor-card {
+  max-width: 680px;
+  width: calc(100% - 20px);
+  height: 82vh;
+  max-height: 760px;
+  display: flex;
+  flex-direction: column;
+  background-color: #1a1d20;
+  overflow: hidden;
+}
+
+.global-club-editor-status {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.global-club-editor-status.has-edits {
+  color: var(--accent-green);
+}
+
+.global-club-country-tabs {
+  flex-shrink: 0;
+  background: #1a1d20;
+  border-bottom: 1px solid var(--border-color);
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.global-club-country-tabs .commercial-subtab-btn {
+  padding: 9px 2px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.global-club-editor-controls {
+  flex-shrink: 0;
+  padding: 8px 14px;
+  background: #1a1d20;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.global-club-div-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.global-club-div-row.hidden {
+  display: none;
+}
+
+.gce-div-btn {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 6px;
+  border-radius: 6px;
+  border: none;
+  background: #24282c;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  text-align: center;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.gce-div-btn.is-active {
+  background: rgba(46, 204, 113, 0.18);
+  color: var(--accent-green);
+}
+
+.global-club-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.global-club-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-color);
+  background: #161a1e;
+  color: var(--text-main);
+  font-size: 12.5px;
+  outline: none;
+}
+.global-club-search-input:focus {
+  border-color: var(--border-focus);
+}
+
+.global-club-edited-toggle {
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-color);
+  background: #24282c;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.global-club-edited-toggle.is-active {
+  border-color: rgba(46, 204, 113, 0.45);
+  background: rgba(46, 204, 113, 0.15);
+  color: var(--accent-green);
+}
+
+.global-club-editor-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 0 14px;
+}
+
+.gce-club-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 2px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+}
+.gce-club-row:last-child {
+  border-bottom: none;
+}
+.gce-club-row:active {
+  background: rgba(255, 255, 255, 0.04);
+}
+.gce-club-row.is-edited {
+  background: rgba(46, 204, 113, 0.05);
+}
+
+.gce-club-emblem {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gce-club-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gce-club-name-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.gce-club-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gce-club-short-disp {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.gce-club-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.gce-club-right {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gce-edited-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent-green);
+  white-space: nowrap;
+}
+
+.gce-row-arrow {
+  font-size: 13px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.gce-empty-state {
+  padding: 36px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.global-club-editor-footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #1a1d20;
+  border-top: 1px solid var(--border-color);
+}
+
+.global-club-editor-footer-note {
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.settings-owners-divider {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+@media (max-width: 768px) {
+  #global-club-editor-modal .global-club-editor-card {
+    height: calc(100dvh - max(var(--safe-top), 44px)) !important;
+    max-height: calc(100dvh - max(var(--safe-top), 44px)) !important;
+  }
 }

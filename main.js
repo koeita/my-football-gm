@@ -30004,7 +30004,7 @@ function closeClubDetailModal(options = {}) {
 
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') {
-      const topOverlayIds = ['player-editor-modal', 'monetization-shop-modal', 'club-identity-modal', 'player-profile-modal'];
+      const topOverlayIds = ['player-editor-modal', 'monetization-shop-modal', 'club-identity-modal', 'global-club-editor-modal', 'player-profile-modal'];
       if (topOverlayIds.some(id => {
         const el = document.getElementById(id);
         return el && !el.classList.contains('hidden');
@@ -30033,7 +30033,10 @@ function detectCountryCodeFromClubId(clubId) {
 
 function getPlayableD1IntroClubDefinitions(countryCode = 'ENG') {
   const cc = String(countryCode || 'ENG').toUpperCase();
-  if (cc === 'ENG') return CLUB_DEFINITIONS;
+  const applyGlobalOv = (obj) => (typeof applyGlobalClubOverrideToClubObj === 'function'
+    ? applyGlobalClubOverrideToClubObj({ ...obj })
+    : { ...obj });
+  if (cc === 'ENG') return CLUB_DEFINITIONS.map(applyGlobalOv);
   const cfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig(cc) : null;
   const cName = cfg ? cfg.name : cc;
   const defs = typeof getCountryD1Definitions === 'function' ? getCountryD1Definitions(cc) : [];
@@ -30053,7 +30056,10 @@ function getPlayableD1IntroClubDefinitions(countryCode = 'ENG') {
       : { initialFunds: 95000, supporters: 25000 };
     const initialFunds = econ.initialFunds;
     const supporters = econ.supporters;
-    return {
+    const customDesc = (typeof getClubCustomDescription === 'function' ? getClubCustomDescription(c.id, '') : '')
+      || c.desc
+      || `${c.city || cName}を本拠地とする${cName}1部（${cc}-D1）所属クラブ。`;
+    return applyGlobalOv({
       ...c,
       country: cc,
       division: 'd1',
@@ -30064,9 +30070,9 @@ function getPlayableD1IntroClubDefinitions(countryCode = 'ENG') {
       supporters,
       defaultTactic: tactics[idx % tactics.length],
       defaultFormation: formations[idx % formations.length],
-      desc: `${c.city || cName}を本拠地とする${cName}1部（${cc}-D1）所属クラブ。`,
-      description: `${c.city || cName}を本拠地とする${cName}1部（${cc}-D1）所属クラブ。`
-    };
+      desc: customDesc,
+      description: customDesc
+    });
   });
 }
 
@@ -30184,7 +30190,10 @@ function getLowerDivisionIntroClubDefinitions(divKey = 'd2', countryCode = null)
     const emblem = (typeof CLUB_EMBLEM_MAP !== 'undefined' && CLUB_EMBLEM_MAP[c.id])
       ? CLUB_EMBLEM_MAP[c.id]
       : { symbol: c.shortName, primaryColor: c.primaryColor, secondaryColor: c.secondaryColor, pattern: c.pattern, shape: c.shape };
-    return {
+    const lowerCustomDesc = (typeof getClubCustomDescription === 'function' ? getClubCustomDescription(c.id, '') : '')
+      || c.desc
+      || `${c.city}を本拠地に${nextCode}昇格を目指す${divName}所属クラブ。`;
+    const clubEntry = {
       ...c,
       division: key,
       category,
@@ -30195,9 +30204,13 @@ function getLowerDivisionIntroClubDefinitions(divKey = 'd2', countryCode = null)
       supporters,
       defaultFormation: formations[idx % formations.length],
       defaultTactic: tactics[idx % tactics.length],
-      desc: `${c.city}を本拠地に${nextCode}昇格を目指す${divName}所属クラブ。`,
+      desc: lowerCustomDesc,
+      description: lowerCustomDesc,
       emblem
     };
+    return typeof applyGlobalClubOverrideToClubObj === 'function'
+      ? applyGlobalClubOverrideToClubObj(clubEntry)
+      : clubEntry;
   });
 }
 
@@ -31670,6 +31683,9 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
     if (typeof autoSelectStarters === 'function') {
       autoSelectStarters(club);
     }
+    if (typeof applyGlobalClubOverrideToClubObj === 'function') {
+      applyGlobalClubOverrideToClubObj(club);
+    }
     return club;
   });
 
@@ -31737,6 +31753,9 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
     if (typeof initSeasonCompetitions === 'function') {
       initSeasonCompetitions();
     }
+  }
+  if (typeof applyGlobalClubOverridesToCurrentGameState === 'function') {
+    applyGlobalClubOverridesToCurrentGameState({ silent: true, skipRender: true, skipSave: true });
   }
   if (typeof ensureClubRealismFields === 'function') {
     getAllManagedLeagueClubs().forEach(c => ensureClubRealismFields(c));
@@ -34304,6 +34323,7 @@ function initGame() {
       const playerEditorOverlayTop = document.getElementById('player-editor-modal');
       const shopOverlayTop = document.getElementById('monetization-shop-modal');
       const clubIdentityOverlayTop = document.getElementById('club-identity-modal');
+      const globalClubEditorTop = document.getElementById('global-club-editor-modal');
       if (playerEditorOverlayTop && !playerEditorOverlayTop.classList.contains('hidden')) {
         if (typeof closePlayerEditorModal === 'function') closePlayerEditorModal();
         return;
@@ -34316,6 +34336,10 @@ function initGame() {
       }
       if (clubIdentityOverlayTop && !clubIdentityOverlayTop.classList.contains('hidden')) {
         if (typeof closeClubIdentityModal === 'function') closeClubIdentityModal();
+        return;
+      }
+      if (globalClubEditorTop && !globalClubEditorTop.classList.contains('hidden')) {
+        if (typeof closeGlobalClubEditorModal === 'function') closeGlobalClubEditorModal();
         return;
       }
       const commercialOverlay = document.getElementById('commercial-setup-modal');
@@ -58784,6 +58808,7 @@ const MOBILE_BOTTOM_SHEET_MODAL_IDS = new Set([
   'secretary-select-modal',
   'sponsor-selection-modal',
   'commercial-setup-modal',
+  'global-club-editor-modal',
   'club-identity-modal',
   'save-slots-modal',
   'squad-number-modal-overlay',
@@ -58819,6 +58844,9 @@ const BOTTOM_SHEET_FIXED_DRAG_SELECTOR = [
   '.club-identity-modal-header',
   '.club-identity-subnav',
   '.club-identity-hero-wrap',
+  '.global-club-editor-header',
+  '.global-club-country-tabs',
+  '.global-club-editor-controls',
   '.squad-num-modal-header',
   '.season-hub-tabs',
   '.job-market-tabs',
@@ -58831,7 +58859,7 @@ function resetBottomSheetScrollPositions(overlay) {
   if (!overlay) return;
   overlay.scrollTop = 0;
   overlay.querySelectorAll(
-    '.modal-body, .info-popup-body, .profile-modal-body, .manager-modal-body, .coach-modal-body, .negotiation-modal-body, .squad-num-modal-body, .single-squad-num-body, .sponsor-modal-body, .commercial-modal-body, .club-identity-modal-body, .shop-modal-body, .player-editor-body, .save-slots-body'
+    '.modal-body, .info-popup-body, .profile-modal-body, .manager-modal-body, .coach-modal-body, .negotiation-modal-body, .squad-num-modal-body, .single-squad-num-body, .sponsor-modal-body, .commercial-modal-body, .club-identity-modal-body, .global-club-editor-body, .shop-modal-body, .player-editor-body, .save-slots-body'
   ).forEach((el) => {
     if (el) el.scrollTop = 0;
   });
@@ -59804,10 +59832,40 @@ if (typeof document !== 'undefined') {
 
 let _clubIdentityDraft = null;
 let _clubIdentityTargetClub = null;
+let _clubIdentityMode = 'save'; // 'save' | 'global'
+
+function findRawClubDefinitionById(clubId) {
+  if (!clubId) return null;
+  const pools = [
+    typeof CLUB_DEFINITIONS !== 'undefined' ? CLUB_DEFINITIONS : null,
+    typeof CHAMPIONSHIP_CLUBS_DEFINITIONS !== 'undefined' ? CHAMPIONSHIP_CLUBS_DEFINITIONS : null,
+    typeof LEAGUE_ONE_CLUBS_DEFINITIONS !== 'undefined' ? LEAGUE_ONE_CLUBS_DEFINITIONS : null,
+    typeof LEAGUE_TWO_CLUBS_DEFINITIONS !== 'undefined' ? LEAGUE_TWO_CLUBS_DEFINITIONS : null,
+    typeof getCountryD1Definitions === 'function' ? getCountryD1Definitions('ESP') : null,
+    typeof getCountryD1Definitions === 'function' ? getCountryD1Definitions('GER') : null,
+    typeof getCountryD1Definitions === 'function' ? getCountryD1Definitions('ITA') : null,
+    typeof getCountryD1Definitions === 'function' ? getCountryD1Definitions('FRA') : null,
+    typeof getCountryD2Definitions === 'function' ? getCountryD2Definitions('ESP') : null,
+    typeof getCountryD2Definitions === 'function' ? getCountryD2Definitions('GER') : null,
+    typeof getCountryD2Definitions === 'function' ? getCountryD2Definitions('ITA') : null,
+    typeof getCountryD2Definitions === 'function' ? getCountryD2Definitions('FRA') : null,
+    typeof OTHER_EURO_CLUBS_DEFINITIONS !== 'undefined' ? OTHER_EURO_CLUBS_DEFINITIONS : null
+  ];
+  for (const list of pools) {
+    if (!Array.isArray(list)) continue;
+    const hit = list.find(c => c && c.id === clubId);
+    if (hit) return hit;
+  }
+  return null;
+}
 
 function isClubIdentityEditablePeriod() {
+  const hasOwners = typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasOwnersPack === 'function' && AppMonetization.hasOwnersPack();
+  if (_clubIdentityMode === 'global') {
+    return hasOwners;
+  }
   if (typeof gameState === 'undefined' || !gameState) return false;
-  if (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasOwnersPack === 'function' && AppMonetization.hasOwnersPack()) {
+  if (hasOwners) {
     return true;
   }
   if (gameState.isSeasonOver || gameState.isGameOver || gameState.pendingInitialStaffSetup) return false;
@@ -59821,14 +59879,7 @@ function isClubIdentityEditablePeriod() {
 
 function getDefaultClubIdentityForClub(club) {
   const cid = (club && club.id) || '';
-  const allBigFive = typeof getAllBigFiveClubs === 'function' ? getAllBigFiveClubs() : [];
-  const baseDef = (typeof CLUB_DEFINITIONS !== 'undefined' && CLUB_DEFINITIONS.find(c => c.id === cid))
-    || allBigFive.find(c => c.id === cid)
-    || (typeof getLowerDivisionIntroClubDefinitions === 'function'
-      ? (getLowerDivisionIntroClubDefinitions('d2').find(c => c.id === cid)
-        || getLowerDivisionIntroClubDefinitions('d3').find(c => c.id === cid)
-        || getLowerDivisionIntroClubDefinitions('d4').find(c => c.id === cid))
-      : null);
+  const baseDef = findRawClubDefinitionById(cid);
   const rawEmb = (cid && typeof CLUB_EMBLEM_MAP !== 'undefined' && CLUB_EMBLEM_MAP[cid])
     || (baseDef && baseDef.emblem)
     || null;
@@ -59858,6 +59909,8 @@ function getDefaultClubIdentityForClub(club) {
   })();
 
   return {
+    name: (baseDef && baseDef.name) || (club && club.name) || '',
+    displayShortName: '',
     emblem,
     kit: {
       home: {
@@ -60044,8 +60097,25 @@ function closeClubIdentityModal() {
   const modal = document.getElementById('club-identity-modal');
   if (!modal) return;
   const wasOpen = !modal.classList.contains('hidden');
+  const fromGlobalEditor = modal.dataset.openedFromGlobalEditor === '1';
   modal.classList.add('hidden');
-  if (wasOpen && typeof setBodyModalLock === 'function') setBodyModalLock(false);
+  modal.classList.remove('is-modal-stacked-top');
+  delete modal.dataset.openedFromGlobalEditor;
+  _clubIdentityMode = 'save';
+
+  if (fromGlobalEditor) {
+    const gceModal = document.getElementById('global-club-editor-modal');
+    if (gceModal && !gceModal.classList.contains('hidden')) {
+      gceModal.classList.remove('is-modal-behind');
+      gceModal.classList.add('is-modal-nav-silent');
+      renderGlobalClubEditorModal();
+      return;
+    }
+  }
+  if (wasOpen && typeof setBodyModalLock === 'function') {
+    const stillOpen = document.querySelector('.modal-overlay:not(.hidden)');
+    if (!stillOpen) setBodyModalLock(false);
+  }
 }
 
 function buildClubIdentitySwatchRowHtml(fieldKey, currentHex, disabled) {
@@ -60125,9 +60195,11 @@ function renderClubIdentityModal() {
 
   const statusEl = modal.querySelector('#club-identity-modal-status');
   if (statusEl) {
-    statusEl.textContent = isOwners
-      ? '常時編集可'
-      : (editable ? `${formatSeasonSlash(gameState.season || 1)} 開幕前` : '閲覧専用');
+    statusEl.textContent = _clubIdentityMode === 'global'
+      ? '全セーブ共通'
+      : (isOwners
+        ? '常時編集可'
+        : (editable ? `${formatSeasonSlash(gameState.season || 1)} 開幕前` : '閲覧専用'));
     statusEl.className = `club-identity-modal-status mono ${editable ? 'accent-green' : 'text-muted'}`;
   }
 
@@ -60301,6 +60373,13 @@ function renderClubIdentityModal() {
   if (saveBtn) {
     saveBtn.classList.toggle('hidden', !editable);
   }
+  const clearGlobalBtn = modal.querySelector('#btn-identity-clear-global-override');
+  if (clearGlobalBtn) {
+    const hasGlobalOv = _clubIdentityMode === 'global'
+      && typeof getGlobalClubOverride === 'function'
+      && Boolean(getGlobalClubOverride(club.id));
+    clearGlobalBtn.classList.toggle('hidden', !hasGlobalOv);
+  }
   const footHint = modal.querySelector('#club-identity-footer-hint');
   if (footHint) {
     footHint.textContent = '';
@@ -60462,14 +60541,49 @@ function bindClubIdentityModalEvents() {
     if (e.target.closest('#btn-identity-reset')) {
       const def = getDefaultClubIdentityForClub(club);
       const st = _clubIdentityDraft.subtab;
-      if (st === 'emblem') _clubIdentityDraft.emblem = Object.assign({}, def.emblem);
+      if (st === 'emblem') {
+        _clubIdentityDraft.emblem = Object.assign({}, def.emblem);
+        if (def.name) _clubIdentityDraft.clubName = def.name;
+        _clubIdentityDraft.displayShortName = '';
+      }
       else if (st === 'home') _clubIdentityDraft.kit.home = Object.assign({}, def.kit.home);
       else if (st === 'away') _clubIdentityDraft.kit.away = Object.assign({}, def.kit.away);
       renderClubIdentityModal();
       return;
     }
 
+    if (e.target.closest('#btn-identity-clear-global-override')) {
+      if (_clubIdentityMode === 'global' && typeof removeGlobalClubOverride === 'function') {
+        removeGlobalClubOverride(club.id);
+        const def = getDefaultClubIdentityForClub(club);
+        _clubIdentityDraft.clubName = def.name || club.name || '';
+        _clubIdentityDraft.displayShortName = '';
+        _clubIdentityDraft.emblem = Object.assign({}, def.emblem);
+        _clubIdentityDraft.kit.home = Object.assign({}, def.kit.home);
+        _clubIdentityDraft.kit.away = Object.assign({}, def.kit.away);
+        renderClubIdentityModal();
+        if (typeof showToast === 'function') {
+          showToast(`${_clubIdentityDraft.clubName} を初期値に戻しました`, 'info');
+        }
+      }
+      return;
+    }
+
     if (e.target.closest('#btn-confirm-club-identity')) {
+      const savedName = _clubIdentityDraft.clubName || club.name || '';
+      if (_clubIdentityMode === 'global') {
+        if (typeof setGlobalClubOverride === 'function') {
+          setGlobalClubOverride(club.id, _clubIdentityDraft.emblem, _clubIdentityDraft.kit, {
+            clubName: _clubIdentityDraft.clubName,
+            displayShortName: _clubIdentityDraft.displayShortName
+          });
+        }
+        closeClubIdentityModal();
+        if (typeof showToast === 'function') {
+          showToast(`${savedName} の共通クラブ設定を保存しました`, 'success');
+        }
+        return;
+      }
       applyPlayerClubIdentity(club, _clubIdentityDraft.emblem, _clubIdentityDraft.kit, {
         clubName: _clubIdentityDraft.clubName,
         displayShortName: _clubIdentityDraft.displayShortName
@@ -60480,7 +60594,7 @@ function bindClubIdentityModalEvents() {
         openClubDetailModal(club.id, _activeClubDetailTab || 'lineup');
       }
       if (typeof showToast === 'function') {
-        showToast(`${_clubIdentityDraft.clubName || club.name} の設定を保存しました`, 'success');
+        showToast(`${savedName} の設定を保存しました`, 'success');
       }
     }
   });
@@ -60549,11 +60663,25 @@ function bindClubIdentityModalEvents() {
   });
 }
 
-function openClubIdentityModal(initialSubtab = 'emblem', targetClubOverride = null) {
+function openClubIdentityModal(initialSubtab = 'emblem', targetClubOverride = null, options = {}) {
+  const opts = options || {};
+  const mode = opts.mode === 'global' ? 'global' : 'save';
   const club = targetClubOverride || (typeof getPlayerClub === 'function' ? getPlayerClub() : null);
   const modal = document.getElementById('club-identity-modal');
   if (!club || !modal) return;
+  _clubIdentityMode = mode;
   _clubIdentityTargetClub = club;
+
+  const gceModal = document.getElementById('global-club-editor-modal');
+  if (mode === 'global' && gceModal && !gceModal.classList.contains('hidden')) {
+    gceModal.classList.add('is-modal-behind');
+    modal.dataset.openedFromGlobalEditor = '1';
+    modal.classList.add('is-modal-stacked-top');
+  } else {
+    delete modal.dataset.openedFromGlobalEditor;
+    modal.classList.remove('is-modal-stacked-top');
+  }
+
   bindClubIdentityModalEvents();
   _clubIdentityDraft = createClubIdentityDraft(club, initialSubtab);
   renderClubIdentityModal();
@@ -60561,13 +60689,319 @@ function openClubIdentityModal(initialSubtab = 'emblem', targetClubOverride = nu
   if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
 }
 
+// ==========================================================================
+// 全セーブ共通 クラブ編集一覧モーダル (#global-club-editor-modal)
+// ==========================================================================
+let _gceState = {
+  country: 'ENG',
+  division: 'd1',
+  searchQuery: '',
+  editedOnly: false
+};
+
+function getGlobalClubEditorCatalogEntries() {
+  const entries = [];
+  const pushList = (list, country, division, divLabel) => {
+    if (!Array.isArray(list)) return;
+    list.forEach(raw => {
+      if (!raw || !raw.id) return;
+      entries.push({ raw, country, division, divLabel });
+    });
+  };
+  if (typeof CLUB_DEFINITIONS !== 'undefined') pushList(CLUB_DEFINITIONS, 'ENG', 'd1', 'ENG-D1');
+  if (typeof CHAMPIONSHIP_CLUBS_DEFINITIONS !== 'undefined') pushList(CHAMPIONSHIP_CLUBS_DEFINITIONS, 'ENG', 'd2', 'ENG-D2');
+  if (typeof LEAGUE_ONE_CLUBS_DEFINITIONS !== 'undefined') pushList(LEAGUE_ONE_CLUBS_DEFINITIONS, 'ENG', 'd3', 'ENG-D3');
+  if (typeof LEAGUE_TWO_CLUBS_DEFINITIONS !== 'undefined') pushList(LEAGUE_TWO_CLUBS_DEFINITIONS, 'ENG', 'd4', 'ENG-D4');
+  ['ESP', 'GER', 'ITA', 'FRA'].forEach(cc => {
+    if (typeof getCountryD1Definitions === 'function') pushList(getCountryD1Definitions(cc), cc, 'd1', `${cc}-D1`);
+    if (typeof getCountryD2Definitions === 'function') pushList(getCountryD2Definitions(cc), cc, 'd2', `${cc}-D2`);
+  });
+  if (typeof OTHER_EURO_CLUBS_DEFINITIONS !== 'undefined') {
+    OTHER_EURO_CLUBS_DEFINITIONS.forEach(raw => {
+      if (!raw || !raw.id) return;
+      entries.push({ raw, country: 'OTHER', division: 'other', divLabel: raw.country || 'EUR' });
+    });
+  }
+  return entries;
+}
+
+function buildGlobalClubPreviewObj(raw) {
+  const base = { ...raw };
+  if (typeof applyGlobalClubOverrideToClubObj === 'function') {
+    applyGlobalClubOverrideToClubObj(base);
+  }
+  return base;
+}
+
+function renderGlobalClubEditorModal() {
+  const modal = document.getElementById('global-club-editor-modal');
+  if (!modal) return;
+  const overrides = typeof loadGlobalClubOverrides === 'function' ? loadGlobalClubOverrides() : {};
+  const editedCount = Object.keys(overrides).length;
+
+  const statusEl = modal.querySelector('#global-club-editor-status');
+  if (statusEl) {
+    statusEl.textContent = editedCount > 0 ? `${editedCount}件編集済` : '全セーブ共通';
+    statusEl.classList.toggle('has-edits', editedCount > 0);
+  }
+
+  const resetAllBtn = modal.querySelector('#btn-gce-reset-all');
+  if (resetAllBtn) {
+    resetAllBtn.classList.toggle('hidden', editedCount === 0);
+  }
+
+  modal.querySelectorAll('[data-gce-country]').forEach(btn => {
+    const act = btn.dataset.gceCountry === _gceState.country;
+    btn.classList.toggle('active', act);
+    btn.setAttribute('aria-selected', act ? 'true' : 'false');
+  });
+
+  const divRow = modal.querySelector('#global-club-div-row');
+  if (divRow) {
+    if (_gceState.country === 'OTHER') {
+      divRow.classList.add('hidden');
+      divRow.innerHTML = '';
+    } else {
+      const divs = _gceState.country === 'ENG'
+        ? [
+            { id: 'd1', label: '1部 (D1)' },
+            { id: 'd2', label: '2部 (D2)' },
+            { id: 'd3', label: '3部 (D3)' },
+            { id: 'd4', label: '4部 (D4)' }
+          ]
+        : [
+            { id: 'd1', label: '1部 (D1)' },
+            { id: 'd2', label: '2部 (D2)' }
+          ];
+      if (!divs.some(d => d.id === _gceState.division)) {
+        _gceState.division = 'd1';
+      }
+      divRow.classList.remove('hidden');
+      divRow.innerHTML = divs.map(d => {
+        const act = _gceState.division === d.id;
+        return `<button type="button" class="gce-div-btn ${act ? 'is-active' : ''}" data-gce-div="${d.id}">${d.label}</button>`;
+      }).join('');
+    }
+  }
+
+  const editedToggle = modal.querySelector('#btn-gce-edited-only');
+  if (editedToggle) {
+    editedToggle.classList.toggle('is-active', _gceState.editedOnly);
+    editedToggle.setAttribute('aria-pressed', _gceState.editedOnly ? 'true' : 'false');
+  }
+
+  const listEl = modal.querySelector('#global-club-editor-list');
+  if (!listEl) return;
+  const allEntries = getGlobalClubEditorCatalogEntries();
+  const q = String(_gceState.searchQuery || '').trim().toLowerCase();
+
+  const filtered = allEntries.filter(ent => {
+    const isEdited = Boolean(overrides[ent.raw.id]);
+    if (_gceState.editedOnly && !isEdited) return false;
+    if (q) {
+      const ov = overrides[ent.raw.id];
+      const hay = [
+        ent.raw.name,
+        ent.raw.shortName,
+        ent.raw.city,
+        ent.divLabel,
+        ov && ov.name,
+        ov && ov.displayShortName,
+        ov && ov.shortCode
+      ].filter(Boolean).join(' ').toLowerCase();
+      return hay.includes(q);
+    }
+    if (_gceState.editedOnly) return true;
+    if (ent.country !== _gceState.country) return false;
+    if (_gceState.country !== 'OTHER' && ent.division !== _gceState.division) return false;
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = `<div class="gce-empty-state">${_gceState.editedOnly ? '編集済みのクラブはありません' : '該当するクラブが見つかりません'}</div>`;
+    return;
+  }
+
+  const esc = (s) => (typeof escapeCommHtml === 'function')
+    ? escapeCommHtml(s)
+    : String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+  listEl.innerHTML = filtered.map(ent => {
+    const clubObj = buildGlobalClubPreviewObj(ent.raw);
+    const isEdited = Boolean(overrides[ent.raw.id]);
+    const embHtml = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(clubObj, 26, '') : '';
+    const code = (clubObj.emblem && clubObj.emblem.code) || clubObj.shortCode || clubObj.shortName || '';
+    const shortDispHtml = clubObj.displayShortName
+      ? `<span class="gce-club-short-disp">(${esc(clubObj.displayShortName)})</span>`
+      : '';
+    const origNameHint = (isEdited && clubObj.name !== ent.raw.name)
+      ? `<span>元: ${esc(ent.raw.name)}</span>`
+      : '';
+    return `
+      <button type="button" class="gce-club-row ${isEdited ? 'is-edited' : ''}" data-gce-club-id="${esc(ent.raw.id)}">
+        <span class="gce-club-emblem">${embHtml}</span>
+        <span class="gce-club-main">
+          <span class="gce-club-name-line">
+            <span class="gce-club-name">${esc(clubObj.name)}</span>
+            ${shortDispHtml}
+          </span>
+          <span class="gce-club-sub mono">
+            <span>${esc(ent.divLabel)}</span>
+            <span>${esc(code)}</span>
+            ${origNameHint}
+          </span>
+        </span>
+        <span class="gce-club-right">
+          ${isEdited ? '<span class="gce-edited-label">編集済</span>' : ''}
+          <span class="gce-row-arrow mono" aria-hidden="true">&gt;</span>
+        </span>
+      </button>
+    `;
+  }).join('');
+}
+
+function bindGlobalClubEditorModalEvents() {
+  const modal = document.getElementById('global-club-editor-modal');
+  if (!modal || modal._gceBound) return;
+  modal._gceBound = true;
+
+  modal.addEventListener('click', async (e) => {
+    if (e.target === modal || e.target.closest('#btn-close-global-club-editor')) {
+      closeGlobalClubEditorModal();
+      return;
+    }
+    const countryBtn = e.target.closest('[data-gce-country]');
+    if (countryBtn && countryBtn.dataset.gceCountry) {
+      _gceState.country = countryBtn.dataset.gceCountry;
+      _gceState.division = 'd1';
+      _gceState.editedOnly = false;
+      renderGlobalClubEditorModal();
+      const bodyEl = modal.querySelector('#global-club-editor-list');
+      if (bodyEl) bodyEl.scrollTop = 0;
+      return;
+    }
+    const divBtn = e.target.closest('[data-gce-div]');
+    if (divBtn && divBtn.dataset.gceDiv) {
+      _gceState.division = divBtn.dataset.gceDiv;
+      renderGlobalClubEditorModal();
+      const bodyEl = modal.querySelector('#global-club-editor-list');
+      if (bodyEl) bodyEl.scrollTop = 0;
+      return;
+    }
+    if (e.target.closest('#btn-gce-edited-only')) {
+      _gceState.editedOnly = !_gceState.editedOnly;
+      renderGlobalClubEditorModal();
+      const bodyEl = modal.querySelector('#global-club-editor-list');
+      if (bodyEl) bodyEl.scrollTop = 0;
+      return;
+    }
+    if (e.target.closest('#btn-gce-reset-all')) {
+      const cnt = typeof getGlobalClubOverrideCount === 'function' ? getGlobalClubOverrideCount() : 0;
+      if (cnt <= 0) return;
+      const ok = typeof showAppConfirm === 'function'
+        ? await showAppConfirm(`編集済みの${cnt}クラブをすべて初期値に戻しますか？\n（既存セーブのデータは変更されません）`, { okText: 'すべて戻す', danger: true })
+        : true;
+      if (!ok) return;
+      if (typeof clearAllGlobalClubOverrides === 'function') clearAllGlobalClubOverrides();
+      renderGlobalClubEditorModal();
+      if (typeof showToast === 'function') showToast('共通クラブ編集をすべて初期値に戻しました', 'info');
+      return;
+    }
+    const clubRow = e.target.closest('[data-gce-club-id]');
+    if (clubRow && clubRow.dataset.gceClubId) {
+      const cid = clubRow.dataset.gceClubId;
+      const raw = findRawClubDefinitionById(cid);
+      if (!raw) return;
+      const previewObj = buildGlobalClubPreviewObj(raw);
+      openClubIdentityModal('emblem', previewObj, { mode: 'global' });
+    }
+  });
+
+  const searchInput = modal.querySelector('#input-global-club-search');
+  if (searchInput) {
+    searchInput.addEventListener('input', () => {
+      _gceState.searchQuery = searchInput.value || '';
+      renderGlobalClubEditorModal();
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (modal.classList.contains('hidden')) return;
+    const identityModal = document.getElementById('club-identity-modal');
+    if (identityModal && !identityModal.classList.contains('hidden')) return;
+    closeGlobalClubEditorModal();
+  });
+}
+
+function openGlobalClubEditorModal(options = {}) {
+  const opts = options || {};
+  const ownsOwners = typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasOwnersPack === 'function' && AppMonetization.hasOwnersPack();
+  if (!ownsOwners) {
+    if (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.openShopModal === 'function') {
+      AppMonetization.openShopModal();
+    }
+    return;
+  }
+  const modal = document.getElementById('global-club-editor-modal');
+  if (!modal) return;
+
+  const settingsOverlay = document.getElementById('settings-modal-overlay');
+  if (opts.fromSettings && settingsOverlay && !settingsOverlay.classList.contains('hidden')) {
+    settingsOverlay.classList.add('is-modal-behind');
+    modal.dataset.openedFromSettings = '1';
+    modal.classList.add('is-modal-stacked-top');
+  } else {
+    delete modal.dataset.openedFromSettings;
+    modal.classList.remove('is-modal-stacked-top');
+  }
+
+  modal.classList.remove('is-modal-nav-silent', 'is-modal-behind');
+  bindGlobalClubEditorModalEvents();
+  const searchInput = modal.querySelector('#input-global-club-search');
+  if (searchInput) searchInput.value = _gceState.searchQuery || '';
+  renderGlobalClubEditorModal();
+  modal.classList.remove('hidden');
+  if (typeof setBodyModalLock === 'function') setBodyModalLock(true);
+}
+
+function closeGlobalClubEditorModal() {
+  const modal = document.getElementById('global-club-editor-modal');
+  if (!modal) return;
+  const wasOpen = !modal.classList.contains('hidden');
+  const fromSettings = modal.dataset.openedFromSettings === '1';
+  modal.classList.add('hidden');
+  modal.classList.remove('is-modal-stacked-top', 'is-modal-nav-silent', 'is-modal-behind');
+  delete modal.dataset.openedFromSettings;
+
+  if (fromSettings) {
+    const settingsOverlay = document.getElementById('settings-modal-overlay');
+    if (settingsOverlay && !settingsOverlay.classList.contains('hidden')) {
+      settingsOverlay.classList.remove('is-modal-behind');
+      settingsOverlay.classList.add('is-modal-nav-silent');
+      if (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.renderSettingsMonetizationSection === 'function') {
+        AppMonetization.renderSettingsMonetizationSection();
+      }
+      return;
+    }
+  }
+  if (wasOpen && typeof setBodyModalLock === 'function') {
+    const stillOpen = document.querySelector('.modal-overlay:not(.hidden)');
+    if (!stillOpen) setBodyModalLock(false);
+  }
+}
+
 if (typeof window !== 'undefined') {
+  window.findRawClubDefinitionById = findRawClubDefinitionById;
   window.isClubIdentityEditablePeriod = isClubIdentityEditablePeriod;
   window.getDefaultClubIdentityForClub = getDefaultClubIdentityForClub;
   window.createClubIdentityDraft = createClubIdentityDraft;
   window.applyPlayerClubIdentity = applyPlayerClubIdentity;
   window.openClubIdentityModal = openClubIdentityModal;
   window.closeClubIdentityModal = closeClubIdentityModal;
+  window.openGlobalClubEditorModal = openGlobalClubEditorModal;
+  window.closeGlobalClubEditorModal = closeGlobalClubEditorModal;
+  window.renderGlobalClubEditorModal = renderGlobalClubEditorModal;
 }
 
 // ==========================================================================

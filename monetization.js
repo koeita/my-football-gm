@@ -250,6 +250,9 @@
       if (typeof renderSettingsMonetizationSection === 'function') renderSettingsMonetizationSection();
     } catch (_) {}
     try {
+      if (typeof root.updateMainMenuClubEditorBadge === 'function') root.updateMainMenuClubEditorBadge();
+    } catch (_) {}
+    try {
       if (typeof root.renderAll === 'function') root.renderAll();
     } catch (_) {}
   }
@@ -922,6 +925,38 @@
             </select>
           </div>
         </div>
+        ${(() => {
+          const ovCount = (typeof root.getGlobalClubOverrideCount === 'function') ? root.getGlobalClubOverrideCount() : 0;
+          const hasActiveCareer = (typeof root.getPlayerClub === 'function') && Boolean(root.getPlayerClub());
+          const isInCareer = (typeof document !== 'undefined' && !document.body.classList.contains('main-menu-active'))
+            && hasActiveCareer;
+          const editSub = ovCount > 0 ? `${ovCount}件編集済 · 全セーブ共通` : '全セーブ共通';
+          const applyDis = (!ownsOwners || ovCount === 0) ? 'disabled' : '';
+          const applySub = ovCount > 0 ? `編集済 ${ovCount}クラブを現在データへ上書き` : '反映できる編集データがありません';
+          const applyRow = isInCareer ? `
+            <div class="settings-row">
+              <div class="settings-label-col">
+                <span class="settings-label">共通編集をこのセーブへ反映</span>
+                <span class="text-muted" style="font-size:10.5px;">${applySub}</span>
+              </div>
+              <div class="settings-control-col">
+                <button type="button" class="btn btn-secondary btn-sm" id="${prefix}-apply-global-clubs" ${applyDis}>反映</button>
+              </div>
+            </div>
+          ` : '';
+          return `
+            <div class="settings-row settings-owners-divider">
+              <div class="settings-label-col">
+                <span class="settings-label">共通クラブ編集</span>
+                <span class="text-muted" style="font-size:10.5px;">${editSub}</span>
+              </div>
+              <div class="settings-control-col">
+                <button type="button" class="btn btn-secondary btn-sm" id="${prefix}-open-global-clubs" ${dis}>開く</button>
+              </div>
+            </div>
+            ${applyRow}
+          `;
+        })()}
     `;
   }
 
@@ -949,6 +984,33 @@
     if (bSel) bSel.addEventListener('change', () => { setCustomRules({ boardTolerance: Number(bSel.value) }); syncDependents(); });
     const iSel = container.querySelector(`#${prefix}-injury`);
     if (iSel) iSel.addEventListener('change', () => { setCustomRules({ injuryRateMult: Number(iSel.value) }); syncDependents(); });
+
+    const openGlobalBtn = container.querySelector(`#${prefix}-open-global-clubs`);
+    if (openGlobalBtn) {
+      openGlobalBtn.addEventListener('click', () => {
+        if (typeof root.openGlobalClubEditorModal === 'function') {
+          root.openGlobalClubEditorModal({ fromSettings: true });
+        }
+      });
+    }
+
+    const applyGlobalBtn = container.querySelector(`#${prefix}-apply-global-clubs`);
+    if (applyGlobalBtn) {
+      applyGlobalBtn.addEventListener('click', async () => {
+        const cnt = (typeof root.getGlobalClubOverrideCount === 'function') ? root.getGlobalClubOverrideCount() : 0;
+        if (cnt <= 0) return;
+        const ok = (typeof root.showAppConfirm === 'function')
+          ? await root.showAppConfirm(`共通クラブ編集（${cnt}クラブ）を現在のセーブデータへ反映しますか？`, { okText: '反映する' })
+          : true;
+        if (!ok) return;
+        const applied = (typeof root.applyGlobalClubOverridesToCurrentGameState === 'function')
+          ? root.applyGlobalClubOverridesToCurrentGameState()
+          : 0;
+        if (typeof root.showToast === 'function') {
+          root.showToast(applied > 0 ? `${applied}クラブに共通編集を反映しました` : '反映対象のクラブが見つかりませんでした', applied > 0 ? 'success' : 'info');
+        }
+      });
+    }
   }
 
   function renderShopModal() {
