@@ -5328,9 +5328,9 @@ body.modal-open .tab-view {
   background-color: rgba(10, 12, 16, 0.68) !important;
   backdrop-filter: blur(8px) !important;
   -webkit-backdrop-filter: blur(8px) !important;
-  overscroll-behavior-x: none !important;
-  overscroll-behavior-y: auto !important;
-  touch-action: pan-y !important;
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  touch-action: none !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -5342,14 +5342,17 @@ body.modal-open .tab-view {
 }
 
 .modal-card,
-.profile-modal-card,
+.profile-modal-card {
+  overscroll-behavior: none !important;
+  touch-action: none !important;
+}
+
 .modal-body,
 .profile-modal-body,
 .coach-modal-body,
 .manager-modal-body {
   touch-action: pan-y !important;
-  overscroll-behavior-x: none !important;
-  overscroll-behavior-y: auto !important;
+  overscroll-behavior: contain !important;
   -webkit-overflow-scrolling: touch !important;
 }
 
@@ -37616,14 +37619,8 @@ body::-webkit-scrollbar,
   #trophy-detail-modal .modal-card::before,
   #monetization-shop-modal .modal-card::before,
   #player-editor-modal .modal-card::before {
-    content: "";
-    display: block;
-    width: 36px;
-    height: 4px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.22);
-    margin: 8px auto 2px;
-    flex-shrink: 0;
+    content: none !important;
+    display: none !important;
   }
 
   #player-profile-modal .profile-top-club-bar,
@@ -42646,8 +42643,8 @@ body::-webkit-scrollbar,
   background: #171b20 !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
   color: #e2e8f0;
-  height: min(82dvh, 660px) !important;
-  max-height: min(82dvh, 660px) !important;
+  height: min(80dvh, 560px) !important;
+  max-height: min(80dvh, 560px) !important;
   display: flex !important;
   flex-direction: column !important;
 }
@@ -42664,20 +42661,22 @@ body::-webkit-scrollbar,
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 5px 10px 5px 7px;
-  background: #24282c;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 6px 8px 6px 4px;
+  background: transparent;
+  border: none;
   border-radius: 7px;
-  color: #e2e8f0;
-  font-size: 12px;
+  color: #9aa4af;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
   line-height: 1;
 }
+#settings-modal-overlay .settings-back-btn:hover,
 #settings-modal-overlay .settings-back-btn:active {
-  background: #2e343a;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
 }
 #settings-modal-overlay #settings-modal-title {
   color: #e2e8f0;
@@ -42685,7 +42684,7 @@ body::-webkit-scrollbar,
   letter-spacing: 0.02em;
 }
 #settings-modal-overlay .settings-modal-body {
-  padding: 12px 16px 14px !important;
+  padding: 10px 16px 12px !important;
   gap: 0 !important;
   flex: 1 1 auto !important;
   min-height: 0 !important;
@@ -42699,14 +42698,75 @@ body::-webkit-scrollbar,
   min-height: 46px;
 }
 #settings-modal-overlay .settings-nav-summary {
-  font-size: 11.5px;
+  font-size: 12px;
   color: #8b949e;
   white-space: nowrap;
   margin-right: 4px;
 }
+#settings-modal-overlay .settings-nav-summary.accent-green {
+  color: #2ecc71;
+  font-weight: 700;
+}
 #settings-modal-overlay .settings-subpanel {
   display: flex;
   flex-direction: column;
+}
+#settings-modal-overlay .settings-row-stacked {
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+}
+#settings-modal-overlay .settings-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+#settings-modal-overlay .settings-range-wrap {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  padding: 2px 0;
+}
+#settings-modal-overlay .settings-range.settings-range-full {
+  width: 100% !important;
+  height: 30px;
+}
+#settings-modal-overlay .settings-range.settings-range-full::-webkit-slider-runnable-track {
+  height: 6px;
+}
+#settings-modal-overlay .settings-range.settings-range-full::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+}
+#settings-modal-overlay .settings-range.settings-range-full::-moz-range-track {
+  height: 6px;
+}
+#settings-modal-overlay .settings-range.settings-range-full::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+}
+#settings-modal-overlay .settings-seg-group.settings-seg-group-full {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+  gap: 3px;
+}
+#settings-modal-overlay .settings-seg-group.settings-seg-group-full .settings-seg-btn {
+  width: 100%;
+  text-align: center;
+  padding: 7px 4px;
+  font-size: 11.5px;
+}
+#settings-modal-overlay .btn-settings-sound-test {
+  background: #24282c !important;
+  color: #e2e8f0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 7px !important;
+  padding: 5px 12px !important;
+  min-height: 28px;
 }
 #settings-modal-overlay .settings-modal-footer {
   flex-shrink: 0;
@@ -42714,7 +42774,8 @@ body::-webkit-scrollbar,
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   background: #171b20;
 }
-#settings-modal-overlay .settings-title-return-btn {
+#settings-modal-overlay .settings-title-return-btn,
+#settings-modal-overlay .settings-sub-back-footer-btn {
   width: 100%;
   min-height: 44px;
   display: inline-flex;
@@ -42723,7 +42784,7 @@ body::-webkit-scrollbar,
   gap: 8px;
   padding: 10px 16px;
   background: #24282c;
-  border: 1px solid rgba(255, 255, 255, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 10px;
   color: #f0f3f6;
   font-size: 13.5px;
@@ -42733,7 +42794,9 @@ body::-webkit-scrollbar,
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 #settings-modal-overlay .settings-title-return-btn:hover,
-#settings-modal-overlay .settings-title-return-btn:active {
+#settings-modal-overlay .settings-title-return-btn:active,
+#settings-modal-overlay .settings-sub-back-footer-btn:hover,
+#settings-modal-overlay .settings-sub-back-footer-btn:active {
   background: #2d3339;
   border-color: rgba(46, 204, 113, 0.55);
 }
@@ -42742,14 +42805,39 @@ body::-webkit-scrollbar,
   flex-shrink: 0;
 }
 
-/* クラブ情報サマリー：2×3 角丸ダークタイル + 資金ワイド強調タイル */
+/* クラブ情報コンパクトヘッダー（フラット・枠線なし） */
 #settings-modal-overlay .settings-mobile-header-summary:not(.hidden) {
+  display: block;
+  padding: 2px 0 12px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+#settings-modal-overlay .settings-mh-compact {
   display: flex;
   flex-direction: column;
+  gap: 6px;
+}
+#settings-modal-overlay .settings-mh-club-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 10px;
-  padding: 0 0 14px;
-  margin-bottom: 4px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  min-width: 0;
+}
+#settings-modal-overlay .settings-mh-season {
+  font-size: 11px;
+  color: #8b949e;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#settings-modal-overlay .settings-mh-sub-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 11px;
+  color: #8b949e;
+  line-height: 1.35;
 }
 #settings-modal-overlay .settings-mh-brand {
   display: flex;
@@ -44368,13 +44456,12 @@ body:not(.main-menu-active) .tab-view {
   color: #e2e8f0 !important;
 }
 
-/* 6. 補助テキストボタン（キャンセル・元に戻す・試聴・開く・戻る） */
+/* 6. 補助テキストボタン（キャンセル・元に戻す・開く・戻る） */
 #app-dialog-cancel-btn,
 #btn-reset-budget-reallocation,
 #btn-close-comm-sheet,
 #btn-back-to-mgr-step,
-#settings-modal-overlay .btn-settings-sound-test,
-#settings-modal-overlay .settings-control-col .btn-secondary {
+#settings-modal-overlay .settings-control-col .btn-secondary:not(.btn-settings-sound-test) {
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
@@ -44385,8 +44472,7 @@ body:not(.main-menu-active) .tab-view {
 #btn-reset-budget-reallocation:hover:not(:disabled),
 #btn-close-comm-sheet:hover:not(:disabled),
 #btn-back-to-mgr-step:hover:not(:disabled),
-#settings-modal-overlay .btn-settings-sound-test:hover:not(:disabled),
-#settings-modal-overlay .settings-control-col .btn-secondary:hover:not(:disabled) {
+#settings-modal-overlay .settings-control-col .btn-secondary:not(.btn-settings-sound-test):hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.06) !important;
   color: #e2e8f0 !important;
 }
@@ -51411,4 +51497,252 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 
 .stadium-3d-player-label.is-active .s3d-lbl-name {
   max-width: 96px;
+}
+
+/* ==========================================================================
+   全モーダル固定徹底（定例会モーダル含む）＆ ボトムシート統一スリムヘッダー
+   ========================================================================== */
+#gm-modal-overlay.modal-overlay {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  touch-action: none !important;
+}
+
+.gm-secretary-modal-card {
+  max-height: calc(100dvh - max(var(--safe-top, 0px), 16px) - max(var(--safe-bottom, 0px), 16px)) !important;
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  touch-action: none !important;
+}
+
+.gm-secretary-modal-card .gm-modal-header-row,
+.gm-secretary-modal-card .gm-modal-secretary-row,
+.gm-secretary-modal-card .gm-vn-sticky-footer {
+  touch-action: none !important;
+  overscroll-behavior: none !important;
+}
+
+.gm-secretary-modal-card .gm-vn-stage-body {
+  overscroll-behavior: contain !important;
+  touch-action: pan-y !important;
+}
+
+.gm-secretary-modal-card.is-detail-step .gm-vn-stage-body,
+.gm-secretary-modal-card.is-no-speaker .gm-vn-stage-body {
+  overflow: hidden !important;
+  touch-action: none !important;
+  overscroll-behavior: none !important;
+}
+
+.gm-secretary-modal-card.is-detail-step .gm-vn-dialogue-card,
+.gm-secretary-modal-card.is-no-speaker .gm-vn-dialogue-card {
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  touch-action: pan-y !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+
+/* 全モーダルの内部スクロール領域はバウンドを親へ伝播させない */
+.modal-overlay .modal-body,
+.modal-overlay .info-popup-body,
+.modal-overlay .profile-modal-body,
+.modal-overlay .negotiation-modal-body,
+.modal-overlay .manager-modal-body,
+.modal-overlay .coach-modal-body,
+.modal-overlay .sponsor-modal-list-scroll,
+.modal-overlay .commercial-modal-body,
+.modal-overlay .club-identity-modal-body,
+.modal-overlay .shop-modal-body,
+.modal-overlay .player-editor-body,
+.modal-overlay .save-slots-body,
+.modal-overlay .squad-num-modal-body,
+.modal-overlay .single-squad-num-body,
+.modal-overlay .trophy-detail-modal-body,
+.modal-overlay .job-market-body,
+.modal-overlay .bulk-renewal-body,
+.modal-overlay .season-hub-body,
+.modal-overlay .staff-setup-body,
+.modal-overlay .board-crisis-modal-body,
+.modal-overlay .season-summary-modal-body {
+  overscroll-behavior: contain !important;
+  touch-action: pan-y !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+
+/* 全ボトムシート統一スリムヘッダー（選手プロフィール .profile-top-club-bar 基準） */
+@media (max-width: 768px) {
+  #info-popup-modal .modal-card,
+  #settings-modal-overlay .modal-card,
+  #records-modal-overlay .modal-card,
+  #gm-lineup-proposal-modal .modal-card,
+  #skip-to-date-modal .modal-card,
+  #skip-report-modal .modal-card,
+  #skip-confirm-modal .modal-card,
+  #fixture-preview-modal .modal-card,
+  #past-match-modal .modal-card,
+  #manager-hire-modal .modal-card,
+  #coach-hire-modal .modal-card,
+  #secretary-select-modal .modal-card,
+  #sponsor-selection-modal .modal-card,
+  #commercial-setup-modal .modal-card,
+  #club-identity-modal .modal-card,
+  #squad-number-modal-overlay .modal-card,
+  #single-squad-num-modal-overlay .modal-card,
+  #trophy-room-modal .modal-card,
+  #trophy-detail-modal .modal-card,
+  #bulk-renewal-modal .modal-card,
+  #season-summary-hub-modal .modal-card,
+  #gm-job-market-modal .modal-card,
+  #board-crisis-modal .modal-card,
+  #monetization-shop-modal .modal-card,
+  #player-editor-modal .modal-card,
+  #initial-staff-setup-modal .modal-card {
+    border-top: none !important;
+  }
+
+  #info-popup-modal .info-popup-header,
+  #settings-modal-overlay .profile-modal-header,
+  #records-modal-overlay .profile-modal-header,
+  #gm-lineup-proposal-modal .info-popup-header,
+  #skip-to-date-modal .info-popup-header,
+  #skip-report-modal .info-popup-header,
+  #skip-confirm-modal .info-popup-header,
+  #fixture-preview-modal .info-popup-header,
+  #past-match-modal .info-popup-header,
+  #manager-hire-modal .info-popup-header,
+  #coach-hire-modal .info-popup-header,
+  #secretary-select-modal .info-popup-header,
+  #sponsor-selection-modal .info-popup-header,
+  #commercial-setup-modal .info-popup-header,
+  #club-identity-modal .info-popup-header,
+  #squad-number-modal-overlay .modal-header,
+  #single-squad-num-modal-overlay .modal-header,
+  #trophy-room-modal .profile-modal-header,
+  #trophy-detail-modal .profile-modal-header,
+  #bulk-renewal-modal .info-popup-header,
+  #season-summary-hub-modal .info-popup-header,
+  #gm-job-market-modal .info-popup-header,
+  #board-crisis-modal .info-popup-header,
+  #monetization-shop-modal .info-popup-header,
+  #player-editor-modal .info-popup-header,
+  #initial-staff-setup-modal .info-popup-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    padding: 7px 14px !important;
+    min-height: 42px !important;
+    background: #1c2024 !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.10) !important;
+    border-top-left-radius: 20px !important;
+    border-top-right-radius: 20px !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+    flex-shrink: 0 !important;
+    touch-action: none !important;
+  }
+
+  #save-slots-modal .profile-top-club-bar,
+  #gm-job-offer-modal .profile-top-club-bar {
+    border-top: 1px solid rgba(255, 255, 255, 0.10) !important;
+  }
+
+  #info-popup-modal .info-popup-title-wrap,
+  #gm-lineup-proposal-modal .info-popup-title-wrap,
+  #skip-to-date-modal .info-popup-title-wrap,
+  #skip-report-modal .info-popup-title-wrap,
+  #skip-confirm-modal .info-popup-title-wrap,
+  #fixture-preview-modal .info-popup-title-wrap,
+  #past-match-modal .info-popup-title-wrap,
+  #manager-hire-modal .info-popup-title-wrap,
+  #coach-hire-modal .info-popup-title-wrap,
+  #secretary-select-modal .info-popup-title-wrap,
+  #sponsor-selection-modal .info-popup-title-wrap,
+  #commercial-setup-modal .info-popup-title-wrap,
+  #club-identity-modal .info-popup-title-wrap,
+  #bulk-renewal-modal .info-popup-title-wrap,
+  #season-summary-hub-modal .info-popup-title-wrap,
+  #gm-job-market-modal .info-popup-title-wrap,
+  #board-crisis-modal .info-popup-title-wrap,
+  #monetization-shop-modal .info-popup-title-wrap,
+  #player-editor-modal .info-popup-title-wrap,
+  #initial-staff-setup-modal .info-popup-title-wrap {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px !important;
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+  }
+
+  #bulk-renewal-modal .info-popup-tag,
+  #season-summary-hub-modal .info-popup-tag,
+  #gm-job-market-modal .info-popup-tag {
+    display: none !important;
+  }
+
+  #info-popup-modal .info-popup-title,
+  #settings-modal-overlay #settings-modal-title,
+  #records-modal-overlay .profile-player-name,
+  #trophy-room-modal .profile-player-name,
+  #trophy-detail-modal .profile-player-name,
+  #gm-lineup-proposal-modal .info-popup-title,
+  #skip-to-date-modal .info-popup-title,
+  #skip-report-modal .info-popup-title,
+  #skip-confirm-modal .info-popup-title,
+  #fixture-preview-modal .info-popup-title,
+  #past-match-modal .info-popup-title,
+  #manager-hire-modal .info-popup-title,
+  #coach-hire-modal .info-popup-title,
+  #secretary-select-modal .info-popup-title,
+  #sponsor-selection-modal .info-popup-title,
+  #commercial-setup-modal .info-popup-title,
+  #club-identity-modal .info-popup-title,
+  #bulk-renewal-modal .info-popup-title,
+  #season-summary-hub-modal .info-popup-title,
+  #gm-job-market-modal .info-popup-title,
+  #board-crisis-modal .info-popup-title,
+  #monetization-shop-modal .info-popup-title,
+  #player-editor-modal .info-popup-title,
+  #initial-staff-setup-modal .info-popup-title,
+  #squad-number-modal-overlay .modal-title,
+  #single-squad-num-modal-overlay .modal-title {
+    font-size: 13.5px !important;
+    font-weight: 800 !important;
+    line-height: 1.25 !important;
+    letter-spacing: 0.02em !important;
+    margin: 0 !important;
+    color: #f1f5f9 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  /* 全ボトムシートの閉じるボタンを選手プロフィール基準（28px丸ボタン）に統一 */
+  .modal-overlay .profile-top-club-bar .btn-modal-close,
+  .modal-overlay .info-popup-header .btn-modal-close,
+  .modal-overlay .profile-modal-header .btn-modal-close,
+  .modal-overlay .modal-header .btn-modal-close {
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+    min-height: 28px !important;
+    border-radius: 999px !important;
+    font-size: 13px !important;
+    line-height: 1 !important;
+    padding: 0 !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    color: #e2e8f0 !important;
+    flex-shrink: 0 !important;
+  }
+
+  #settings-modal-overlay .settings-back-btn {
+    padding: 4px 6px 4px 2px !important;
+    font-size: 12.5px !important;
+  }
+}
+
+#save-slots-modal .profile-top-club-bar,
+#gm-job-offer-modal .profile-top-club-bar {
+  border-top: 1px solid rgba(255, 255, 255, 0.10) !important;
 }

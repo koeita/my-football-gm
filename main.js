@@ -58779,6 +58779,61 @@ function initMobileBottomSheetGestures() {
     }
   }, true);
 
+  // 定例会モーダル等を含む全モーダルで、内部スクロール以外のドラッグによるモーダル自体・背景の縦移動を防止
+  let lockTouchStartY = 0;
+  let lockScrollEl = null;
+  let lockOverlayEl = null;
+  function findVerticalScrollContainer(target, stopEl) {
+    let el = target;
+    while (el && el !== stopEl && el !== document.body && el !== document.documentElement) {
+      if (el.scrollHeight > el.clientHeight + 1) {
+        const st = window.getComputedStyle(el);
+        const oy = st ? st.overflowY : '';
+        if (oy === 'auto' || oy === 'scroll') return el;
+      }
+      el = el.parentElement;
+    }
+    return null;
+  }
+  document.addEventListener('touchstart', (e) => {
+    lockScrollEl = null;
+    lockOverlayEl = null;
+    if (e.touches.length !== 1) return;
+    const overlay = e.target && e.target.closest ? e.target.closest('.modal-overlay:not(.hidden)') : null;
+    if (!overlay) return;
+    // モバイルボトムシートのカード内操作は下のスワイプ閉じハンドラに委ねる（背景や非ボトムシートは完全ロック）
+    const card = overlay.querySelector('.modal-card');
+    if (isMobileBottomSheetOverlayActive(overlay) && card && card.contains(e.target)) return;
+    lockOverlayEl = overlay;
+    lockTouchStartY = e.touches[0].clientY;
+    lockScrollEl = (card && card.contains(e.target)) ? findVerticalScrollContainer(e.target, card) : null;
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!lockOverlayEl || e.touches.length !== 1) return;
+    if (lockOverlayEl.classList.contains('hidden')) {
+      lockOverlayEl = null;
+      return;
+    }
+    if (!lockScrollEl) {
+      if (e.cancelable) e.preventDefault();
+      return;
+    }
+    const dy = e.touches[0].clientY - lockTouchStartY;
+    const atTop = lockScrollEl.scrollTop <= 0;
+    const atBottom = lockScrollEl.scrollTop + lockScrollEl.clientHeight >= lockScrollEl.scrollHeight - 1;
+    if ((atTop && dy > 0) || (atBottom && dy < 0)) {
+      if (e.cancelable) e.preventDefault();
+    }
+  }, { passive: false });
+  document.addEventListener('touchend', () => {
+    lockOverlayEl = null;
+    lockScrollEl = null;
+  }, { passive: true });
+  document.addEventListener('touchcancel', () => {
+    lockOverlayEl = null;
+    lockScrollEl = null;
+  }, { passive: true });
+
   // 下スワイプ開始
   document.addEventListener('touchstart', (e) => {
     if (e.touches.length !== 1) {
@@ -58832,8 +58887,16 @@ function initMobileBottomSheetGestures() {
     prevY = touch.clientY;
 
     if (!isDragging) {
-      if (dy < 0 || dx > dy) {
-        // 上方向スクロールや横スワイプは通常操作へ譲る
+      if (dy < 0) {
+        if (startedInFixedHeader || !findVerticalScrollContainer(startTarget, activeCard)) {
+          if (e.cancelable) e.preventDefault();
+          return;
+        }
+        // 本文スクロール領域の上方向スクロールは通常操作へ譲る
+        isTracking = false;
+        return;
+      }
+      if (dx > dy) {
         isTracking = false;
         return;
       }

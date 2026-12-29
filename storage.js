@@ -3177,20 +3177,30 @@ function syncSkipStopCheckboxes() {
 }
 
 const SETTINGS_PANEL_TITLES = {
-  store: 'ストア・拡張',
+  owners: 'オーナーズ設定',
   sound: 'サウンド',
   match: '試合・演出',
-  guide: 'ガイド・アプリ情報',
   data: 'データ管理'
 };
 
+let activeSettingsPanelKey = null;
+
+function syncSoundVolumeRowsDisabled(enabled) {
+  const bgmRow = document.getElementById('setting-bgm-volume-row');
+  const seRow = document.getElementById('setting-se-volume-row');
+  const bgmInput = document.getElementById('setting-bgm-volume');
+  const seInput = document.getElementById('setting-se-volume');
+  const testBtn = document.getElementById('btn-test-sound-se');
+  if (bgmRow) bgmRow.classList.toggle('is-disabled', !enabled);
+  if (seRow) seRow.classList.toggle('is-disabled', !enabled);
+  if (bgmInput) bgmInput.disabled = !enabled;
+  if (seInput) seInput.disabled = !enabled;
+  if (testBtn) testBtn.disabled = !enabled;
+}
+
 function updateSettingsNavSummaries() {
-  const storeSum = document.getElementById('settings-nav-summary-store');
-  if (storeSum) {
-    const hasComplete = typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasCompletePack === 'function' && AppMonetization.hasCompletePack();
-    const hasOwners = typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasOwnersPack === 'function' && AppMonetization.hasOwnersPack();
-    const hasRemove = typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.hasRemoveAds === 'function' && AppMonetization.hasRemoveAds();
-    storeSum.textContent = hasComplete ? '完全版' : (hasOwners ? '拡張パック' : (hasRemove ? '広告削除' : '無料プラン'));
+  if (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.renderSettingsMonetizationSection === 'function') {
+    AppMonetization.renderSettingsMonetizationSection();
   }
   const soundSum = document.getElementById('settings-nav-summary-sound');
   if (soundSum) {
@@ -3218,6 +3228,7 @@ function setSettingsModalPanel(panelKey = null) {
   const bodyEl = overlay.querySelector('.settings-modal-body');
   const subpanels = overlay.querySelectorAll('.settings-subpanel[data-settings-panel]');
   const isSub = Boolean(panelKey && SETTINGS_PANEL_TITLES[panelKey]);
+  activeSettingsPanelKey = isSub ? panelKey : null;
 
   if (navRoot) navRoot.classList.toggle('hidden', isSub);
   subpanels.forEach(sp => {
@@ -3226,10 +3237,20 @@ function setSettingsModalPanel(panelKey = null) {
   if (backBtn) backBtn.classList.toggle('hidden', !isSub);
   if (titleEl) titleEl.textContent = isSub ? SETTINGS_PANEL_TITLES[panelKey] : '環境設定';
   const footerEl = document.getElementById('settings-modal-footer');
+  const titleBtn = document.getElementById('btn-settings-return-title');
+  const footerBackBtn = document.getElementById('btn-settings-footer-back');
   if (footerEl) {
     const mainMenuEl = document.getElementById('main-menu-screen');
     const isOnMainMenu = Boolean(mainMenuEl && !mainMenuEl.classList.contains('hidden'));
-    footerEl.classList.toggle('hidden', isSub || isOnMainMenu);
+    if (isSub) {
+      footerEl.classList.remove('hidden');
+      if (titleBtn) titleBtn.classList.add('hidden');
+      if (footerBackBtn) footerBackBtn.classList.remove('hidden');
+    } else {
+      footerEl.classList.toggle('hidden', isOnMainMenu);
+      if (titleBtn) titleBtn.classList.toggle('hidden', isOnMainMenu);
+      if (footerBackBtn) footerBackBtn.classList.add('hidden');
+    }
   }
   if (!isSub) {
     const resetBar = document.getElementById('settings-reset-confirm-bar');
@@ -3253,6 +3274,7 @@ function openSettingsModal() {
   const soundEnabled = appSettings.soundEnabled !== false;
   if (soundCheck) soundCheck.checked = soundEnabled;
   if (soundLabel) soundLabel.textContent = soundEnabled ? 'ON' : 'OFF';
+  syncSoundVolumeRowsDisabled(soundEnabled);
   const bgmVolVal = typeof appSettings.bgmVolume === 'number' ? appSettings.bgmVolume : 60;
   if (bgmInput) bgmInput.value = bgmVolVal;
   if (bgmVal) bgmVal.textContent = `${bgmVolVal}%`;
@@ -3360,48 +3382,16 @@ function openSettingsModal() {
         : '';
 
       summaryEl.innerHTML = `
-        <div class="settings-mh-brand">
-          <div class="settings-mh-title-row">
+        <div class="settings-mh-compact">
+          <div class="settings-mh-club-row">
             <div class="settings-mh-club">${clubHtml}</div>
-            <span class="settings-mh-gm mono">GM: <strong>${esc(gmName)}</strong>${gmBgShort ? ` <span class="text-muted">(${esc(gmBgShort)})</span>` : ''}</span>
+            <span class="settings-mh-season mono">${esc(season)}${matchweek ? ` · ${esc(matchweek)}` : ''}</span>
           </div>
-          <div class="settings-mh-meta-row mono">
+          <div class="settings-mh-sub-row mono">
             <span class="settings-mh-league">${esc(leagueLabel)}</span>
             <span class="settings-mh-fin ${finColorCls}">${esc(finText)}</span>
             <span class="settings-mh-target">${esc(targetRank)}</span>
-          </div>
-        </div>
-        <div class="settings-mh-grid">
-          <div class="settings-mh-item">
-            <span class="settings-mh-label mono">シーズン</span>
-            <span class="settings-mh-val mono">${esc(season)}</span>
-          </div>
-          <div class="settings-mh-item">
-            <span class="settings-mh-label mono">日付</span>
-            <span class="settings-mh-val mono">${esc(curDate)}</span>
-          </div>
-          <div class="settings-mh-item">
-            <span class="settings-mh-label mono">日程</span>
-            <span class="settings-mh-val mono">${esc(matchweek)}</span>
-          </div>
-          <div class="settings-mh-item">
-            <span class="settings-mh-label mono">週給総額</span>
-            <span class="settings-mh-val mono">${esc(payroll)}</span>
-          </div>
-          <div class="settings-mh-item">
-            <span class="settings-mh-label mono">登録選手</span>
-            <span class="settings-mh-val mono">${esc(squad)}</span>
-          </div>
-          <div class="settings-mh-item">
-            <span class="settings-mh-label mono">ファン総数</span>
-            <span class="settings-mh-val mono">${esc(supporters)}</span>
-          </div>
-          <div class="settings-mh-item settings-mh-item-wide">
-            <span class="settings-mh-label mono">資金</span>
-            <span class="settings-mh-val mono">
-              <strong class="${fundsCls}">${esc(fundsText)}</strong>
-              <span class="settings-mh-sub ${safeCls}">(${esc(safeBudget)})</span>
-            </span>
+            <span class="settings-mh-gm">GM: <strong>${esc(gmName)}</strong>${gmBgShort ? ` (${esc(gmBgShort)})` : ''}</span>
           </div>
         </div>
       `;
@@ -3429,6 +3419,22 @@ function openSettingsModal() {
           setSettingsModalPanel(null);
         });
       }
+      const footerBackBtn = document.getElementById('btn-settings-footer-back');
+      if (footerBackBtn) {
+        footerBackBtn.addEventListener('click', () => {
+          setSettingsModalPanel(null);
+        });
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const ov = document.getElementById('settings-modal-overlay');
+        if (!ov || ov.classList.contains('hidden')) return;
+        if (activeSettingsPanelKey) {
+          e.preventDefault();
+          e.stopPropagation();
+          setSettingsModalPanel(null);
+        }
+      }, true);
     }
     setSettingsModalPanel(null);
     updateSettingsNavSummaries();
@@ -3558,6 +3564,7 @@ function initMainMenuAndModals() {
     soundCheck.addEventListener('change', (e) => {
       appSettings.soundEnabled = !!e.target.checked;
       if (soundLabel) soundLabel.textContent = appSettings.soundEnabled ? 'ON' : 'OFF';
+      syncSoundVolumeRowsDisabled(appSettings.soundEnabled);
       if (appSettings.soundEnabled && typeof SoundEngine !== 'undefined' && SoundEngine) {
         SoundEngine.unlock();
       }

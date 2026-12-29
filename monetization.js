@@ -1088,29 +1088,28 @@
     const ownsOwners = hasOwnersPack();
     if (statusEl) {
       if (hasCompletePack()) {
-        statusEl.textContent = 'オーナーズ完全版有効';
-        statusEl.className = 'mono accent-green';
+        statusEl.textContent = '完全版';
+        statusEl.className = 'settings-nav-summary mono accent-green';
       } else if (ownsOwners) {
-        statusEl.textContent = 'オーナーズ拡張パック有効（広告あり）';
-        statusEl.className = 'mono accent-green';
+        statusEl.textContent = '拡張パック';
+        statusEl.className = 'settings-nav-summary mono accent-green';
       } else if (hasRemoveAds()) {
-        statusEl.textContent = '広告削除パック有効';
-        statusEl.className = 'mono accent-green';
+        statusEl.textContent = '広告削除';
+        statusEl.className = 'settings-nav-summary mono accent-green';
       } else {
-        statusEl.textContent = '無料プラン（広告あり）';
-        statusEl.className = 'mono text-muted';
+        statusEl.textContent = '無料プラン';
+        statusEl.className = 'settings-nav-summary mono';
       }
+    }
+    const ownersNavBtn = document.getElementById('btn-settings-nav-owners');
+    if (ownersNavBtn) {
+      ownersNavBtn.classList.toggle('hidden', !ownsOwners);
     }
     const rulesWrap = document.getElementById('settings-owners-rules-container');
     if (rulesWrap) {
       if (ownsOwners) {
         rulesWrap.classList.remove('hidden');
-        rulesWrap.innerHTML = `
-          <div class="settings-subsection-head">
-            <span>オーナーズ設定</span>
-          </div>
-          ${buildOwnersRulesRowsHtml('settings-owners-rule', true)}
-        `;
+        rulesWrap.innerHTML = buildOwnersRulesRowsHtml('settings-owners-rule', true);
         bindOwnersRulesControls(rulesWrap, 'settings-owners-rule', () => {
           const shopModal = document.getElementById('monetization-shop-modal');
           if (shopModal && !shopModal.classList.contains('hidden')) renderShopModal();
