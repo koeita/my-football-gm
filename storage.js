@@ -347,7 +347,7 @@ function getConfiguredSaveSlotIds() {
 
 function deleteSaveFromIndexedDB(slotId = 'all') {
   const targetSlots = slotId === 'all'
-    ? getConfiguredSaveSlotIds()
+    ? Array.from({ length: 10 }, (_, i) => i + 1)
     : [normalizeSaveSlotId(slotId || getActiveSaveSlot())];
   targetSlots.forEach((id) => {
     __idbCachedSavesBySlot[id] = null;
@@ -372,7 +372,8 @@ function deleteSaveFromIndexedDB(slotId = 'all') {
 
 function hydrateSaveFromIndexedDBAsync() {
   if (__idbHydratePromise) return __idbHydratePromise;
-  __idbHydratePromise = Promise.all(getConfiguredSaveSlotIds().map(id => readSaveFromIndexedDB(id))).then((results) => {
+  const allSlotIds = Array.from({ length: 10 }, (_, i) => i + 1);
+  __idbHydratePromise = Promise.all(allSlotIds.map(id => readSaveFromIndexedDB(id))).then((results) => {
     __idbHydratePromise = null;
     const activeId = getActiveSaveSlot();
     __idbCachedSave = __idbCachedSavesBySlot[activeId] || null;
@@ -3843,7 +3844,7 @@ async function buildSaveBackupPayload() {
   }
 
   const slots = {};
-  for (let sid = 1; sid <= getEffectiveSaveSlotCount(); sid++) {
+  for (let sid = 1; sid <= 10; sid++) {
     let idbData = null;
     try {
       idbData = await readSaveFromIndexedDB(sid);

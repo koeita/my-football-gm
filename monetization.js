@@ -356,7 +356,15 @@
       return true;
     } catch (err) {
       const msg = String((err && err.message) || '').toLowerCase();
-      if (!msg.includes('cancel')) {
+      const code = String((err && err.code) || '');
+      const isCancelled = Boolean(
+        (err && (err.userCancelled === true || (err.info && err.info.userCancelled === true))) ||
+        code === '1' ||
+        code === 'PURCHASE_CANCELLED' ||
+        msg.includes('cancel') ||
+        msg.includes('キャンセル')
+      );
+      if (!isCancelled) {
         notify('購入処理を完了できませんでした。', 'error');
       }
       return false;
@@ -416,27 +424,37 @@
 
     const ok = await initAdMob();
     if (!ok) {
-      // Web・シミュレータ非ネイティブ時は表示せずクールダウンのみ記録（邪魔しない）
-      state.lastInterstitialAt = now;
-      saveState();
+      // Web・非ネイティブ環境のみクールダウン記録（ネイティブiOSのオフライン失敗時は記録しない）
+      if (!isNativeIos()) {
+        state.lastInterstitialAt = now;
+        saveState();
+      }
       return false;
     }
     const AdMob = getPlugin('AdMob');
     if (!AdMob || typeof AdMob.prepareInterstitial !== 'function' || typeof AdMob.showInterstitial !== 'function') {
       return false;
     }
+    let pausedAudio = false;
     try {
       await requestTrackingIfNeeded();
       await AdMob.prepareInterstitial({
         adId: ADMOB_CONFIG.iosInterstitialId,
         isTesting: Boolean(ADMOB_CONFIG.isTesting)
       });
+      if (root.SoundEngine && typeof root.SoundEngine.pauseForBackground === 'function') {
+        try { root.SoundEngine.pauseForBackground(); pausedAudio = true; } catch (_) {}
+      }
       await AdMob.showInterstitial();
       state.lastInterstitialAt = now;
       saveState();
       return true;
     } catch (_) {
       return false;
+    } finally {
+      if (pausedAudio && root.SoundEngine && typeof root.SoundEngine.resumeFromForeground === 'function') {
+        try { root.SoundEngine.resumeFromForeground(); } catch (_) {}
+      }
     }
   }
 
@@ -480,18 +498,29 @@
             }));
           } catch (_) {}
         }
+        let pausedAudio = false;
+        let showRes = null;
         try {
           await AdMob.prepareRewardVideoAd({
             adId: ADMOB_CONFIG.iosRewardedId,
             isTesting: Boolean(ADMOB_CONFIG.isTesting)
           });
-          await AdMob.showRewardVideoAd();
+          if (root.SoundEngine && typeof root.SoundEngine.pauseForBackground === 'function') {
+            try { root.SoundEngine.pauseForBackground(); pausedAudio = true; } catch (_) {}
+          }
+          showRes = await AdMob.showRewardVideoAd();
+          if (showRes && (typeof showRes.amount === 'number' || typeof showRes.type === 'string')) {
+            rewardEarned = true;
+          }
         } finally {
+          if (pausedAudio && root.SoundEngine && typeof root.SoundEngine.resumeFromForeground === 'function') {
+            try { root.SoundEngine.resumeFromForeground(); } catch (_) {}
+          }
           for (const h of handles) {
             try { if (h && typeof h.remove === 'function') await h.remove(); } catch (_) {}
           }
         }
-        // リスナー対応時は報酬イベント受信時のみ付与（途中閉じで誤付与しない）
+        // リスナー対応時は報酬イベントまたは報酬オブジェクト受信時のみ付与（途中閉じで誤付与しない）
         if (handles.length === 0 || rewardEarned) {
           onReward({ skippedAd: false, benefitKey });
           return true;
@@ -506,8 +535,14 @@
       // ブラウザ／開発環境モック：即時完了シミュレーション
       onReward({ skippedAd: false, mock: true, benefitKey });
       return true;
-    } catch (_) {
-      notify('広告を読み込めませんでした。しばらくしてからお試しください。', 'warning');
+    } catch (err) {
+      const code = String((err && err.code) || '');
+      const msg = String((err && err.message) || '').toLowerCase();
+      if (code === 'REWARDED_AD_CANCELLED' || msg.includes('dismissed before earning')) {
+        notify('広告を最後まで視聴すると特典を受け取れます', 'info');
+      } else {
+        notify('広告を読み込めませんでした。しばらくしてからお試しください。', 'warning');
+      }
       return false;
     } finally {
       isBusy = false;

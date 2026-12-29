@@ -3,7 +3,7 @@ import AVFoundation
 import Capacitor
 
 class AppDelegate: NSObject, UIApplicationDelegate {
-    private func configureAmbientAudioSession() {
+    func configureAmbientAudioSession() {
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.ambient, options: [.mixWithOthers])
