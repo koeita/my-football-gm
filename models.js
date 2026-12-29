@@ -7178,13 +7178,26 @@ function calculateProjectedMatchdayCommercial(club, options = {}) {
       ratingClass = 'accent-green';
       zoneMood = 5;
     } else if (effectiveRatio <= 1.22) {
-      ratingLabel = '強気';
-      ratingClass = 'accent-gold';
-      zoneMood = -10;
+      if (occupancyPct >= 95) {
+        // ほぼ満員〜満員の強い需要に支えられている場合は適正として扱う
+        ratingLabel = '適正';
+        ratingClass = 'accent-green';
+        zoneMood = 2;
+      } else {
+        ratingLabel = '強気';
+        ratingClass = 'accent-gold';
+        zoneMood = -10;
+      }
     } else {
-      ratingLabel = '割高';
-      ratingClass = 'accent-red';
-      zoneMood = -28;
+      if (occupancyPct >= 92) {
+        ratingLabel = '強気';
+        ratingClass = 'accent-gold';
+        zoneMood = -6;
+      } else {
+        ratingLabel = '割高';
+        ratingClass = 'accent-red';
+        zoneMood = -28;
+      }
     }
 
     totalAttendance += attendance;

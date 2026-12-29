@@ -52411,9 +52411,28 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+#sponsor-selection-modal .sponsor-select-card {
+  height: min(620px, 86vh);
+  height: min(620px, 86dvh);
+  max-height: 90vh;
+}
+
+#sponsor-selection-modal .info-popup-header,
+#sponsor-selection-modal .sponsor-payout-bar,
+#sponsor-selection-modal .sponsor-slot-tabs,
+#sponsor-selection-modal .sponsor-reroll-bar,
+#sponsor-selection-modal .sponsor-modal-footer {
+  flex-shrink: 0;
+}
+
 @media (max-width: 768px) {
   #global-club-editor-modal .global-club-editor-card {
     height: calc(100dvh - max(var(--safe-top), 44px)) !important;
+    max-height: calc(100dvh - max(var(--safe-top), 44px)) !important;
+  }
+
+  #sponsor-selection-modal .sponsor-select-card {
+    height: min(86dvh, 660px) !important;
     max-height: calc(100dvh - max(var(--safe-top), 44px)) !important;
   }
 }

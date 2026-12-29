@@ -50586,6 +50586,9 @@ function getCommercialTicketReactionMessage(proj, activeZone) {
     return `${activeZone.name}の価格がかなり高めで、空席とサポーターの不満が出やすい設定です。`;
   }
   if (activeZone.ratingLabel === '強気') {
+    if (activeZone.occupancyPct >= 90) {
+      return `${activeZone.name}は高めの設定ですが需要が強く、高い稼働率を維持できています。`;
+    }
     return `${activeZone.name}はやや強気な設定です。単価増を狙えますが集客は抑えられます。`;
   }
   if (activeZone.ratingLabel === '良心的') {
