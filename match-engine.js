@@ -13633,6 +13633,75 @@ function playSimPitchMatchOn3d(options = {}) {
     }
     return null;
   };
+
+  // 途中交代イベント（homeSubEvents / awaySubEvents）を時間順で管理し、3D/2Dラベル・見た目・実況へ即時反映
+  const simSubEvents = [];
+  if (mdClubs) {
+    const pushSubs = (list, side) => {
+      if (!Array.isArray(list)) return;
+      for (const s of list) {
+        if (!s || !s.outPlayer || !s.inPlayer) continue;
+        const m = Math.max(1, Math.min(89, Number(s.minute) || 65));
+        simSubEvents.push({ side, minute: m, sec: m * 60, outPlayer: s.outPlayer, inPlayer: s.inPlayer, applied: false });
+      }
+    };
+    pushSubs(mdClubs.homeSubEvents, 'home');
+    pushSubs(mdClubs.awaySubEvents, 'away');
+    simSubEvents.sort((a, b) => a.sec - b.sec);
+  }
+  const applySimSubsUpTo = (curSec, emitLog = true) => {
+    for (const sub of simSubEvents) {
+      if (sub.applied || sub.sec > curSec) continue;
+      sub.applied = true;
+      const side = sub.side;
+      const tokenList = (typeof matchLiveState !== 'undefined' && matchLiveState)
+        ? (side === 'away' ? matchLiveState.awayBaseTokens : matchLiveState.homeBaseTokens)
+        : null;
+      const metaList = side === 'away' ? simResult.awayMeta : simResult.homeMeta;
+      const appList = appearanceMeta && appearanceMeta[side] ? appearanceMeta[side] : null;
+      const vfList = reusableVf ? (side === 'away' ? reusableVf.awayPlayers : reusableVf.homePlayers) : null;
+      let slotIdx = -1;
+      if (Array.isArray(tokenList)) {
+        slotIdx = tokenList.findIndex(t => t && t.player && t.player.id === sub.outPlayer.id);
+      }
+      if (slotIdx < 0 && Array.isArray(metaList)) {
+        slotIdx = metaList.findIndex(m => m && String(m.id) === String(sub.outPlayer.id));
+      }
+      if (slotIdx >= 0) {
+        const inp = sub.inPlayer;
+        const rawInName = inp && inp.name ? String(inp.name).trim() : '';
+        const shortInName = rawInName.includes('・') ? rawInName.split('・').pop() : (rawInName.includes(' ') ? rawInName.split(' ').pop() : rawInName);
+        const inApp = (typeof resolvePlayer3dAppearance === 'function')
+          ? resolvePlayer3dAppearance(inp)
+          : { skinColor: '#d29462', hairColor: '#1a1a1a', isBald: false };
+        const inNum = inp ? (inp.squadNumber || slotIdx + 1) : (slotIdx + 1);
+        const inName = shortInName || `P${slotIdx + 1}`;
+        if (Array.isArray(tokenList) && tokenList[slotIdx]) {
+          tokenList[slotIdx].player = inp;
+          if (tokenList[slotIdx].el) tokenList[slotIdx].el.textContent = String(inNum);
+        }
+        if (Array.isArray(appList) && appList[slotIdx]) {
+          appList[slotIdx].number = inNum;
+          appList[slotIdx].name = inName;
+          appList[slotIdx].skinColor = inApp.skinColor;
+          appList[slotIdx].hairColor = inApp.hairColor;
+          appList[slotIdx].isBald = Boolean(inApp.isBald);
+        }
+        if (Array.isArray(vfList) && vfList[slotIdx]) {
+          vfList[slotIdx].number = inNum;
+          vfList[slotIdx].name = inName;
+          vfList[slotIdx].skinColor = inApp.skinColor;
+          vfList[slotIdx].hairColor = inApp.hairColor;
+          vfList[slotIdx].isBald = Boolean(inApp.isBald);
+        }
+      }
+      if (emitLog && typeof appendLiveCommentary === 'function') {
+        const teamLbl = side === 'home' ? homeTeamName : awayTeamName;
+        const minLbl = `${String(sub.minute).padStart(2, '0')}'`;
+        appendLiveCommentary(minLbl, `【選手交代】${teamLbl}：${sub.outPlayer.name} OUT → ${sub.inPlayer.name} IN`, '');
+      }
+    }
+  };
   const resolveSimActorName = (ev) => {
     const side = ev.side === 'away' ? 'away' : 'home';
     const metaList = side === 'away' ? simResult.awayMeta : simResult.homeMeta;
@@ -13711,6 +13780,7 @@ function playSimPitchMatchOn3d(options = {}) {
   };
   const pickTpl = (list, seed) => list[Math.abs(seed) % list.length];
   const emitSimCommentaryUpTo = (curSec, silent = false) => {
+    applySimSubsUpTo(curSec, !silent);
     if (typeof appendLiveCommentary !== 'function') return;
     if (!simHalfTimeLogged && curSec >= 45 * 60) {
       simHalfTimeLogged = true;
@@ -14291,6 +14361,7 @@ function playSimPitchMatchOn3d(options = {}) {
     if (frameIdx !== lastFrameIdx) {
       lastFrameIdx = frameIdx;
       if (curFrame) {
+        applySimSubsUpTo(curFrame.t || 0, true);
         updateCrowdAnticipation(curFrame.t || 0, curFrame.ball, Boolean(curFrame.holderId));
         const totalClockSec = Math.max(0, Math.floor(curFrame.t || 0));
         if (totalClockSec !== lastShownSec) {

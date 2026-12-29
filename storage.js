@@ -423,7 +423,8 @@ function loadSettingsFromStorage() {
       if (typeof parsed.soundEnabled === 'boolean') appSettings.soundEnabled = parsed.soundEnabled;
       if (typeof parsed.bgmVolume === 'number') appSettings.bgmVolume = parsed.bgmVolume;
       if (typeof parsed.seVolume === 'number') appSettings.seVolume = parsed.seVolume;
-      if (typeof parsed.autoSaveEnabled === 'boolean') appSettings.autoSaveEnabled = parsed.autoSaveEnabled;
+      // オートセーブは手動セーブ非搭載のため常にON固定
+      appSettings.autoSaveEnabled = true;
       if (typeof parsed.matchSpeed === 'number') appSettings.matchSpeed = parsed.matchSpeed;
       if (typeof parsed.autoHalftimeResume === 'boolean') appSettings.autoHalftimeResume = parsed.autoHalftimeResume;
       if (parsed.cinematicMode === 'all' || parsed.cinematicMode === 'major' || parsed.cinematicMode === 'off') appSettings.cinematicMode = parsed.cinematicMode;
@@ -3184,8 +3185,6 @@ function openSettingsModal() {
   const bgmVal = document.getElementById('setting-bgm-volume-val');
   const seInput = document.getElementById('setting-se-volume');
   const seVal = document.getElementById('setting-se-volume-val');
-  const autoSaveCheck = document.getElementById('setting-autosave-enabled');
-  const autoSaveLabel = document.getElementById('setting-autosave-label');
   const autoHtCheck = document.getElementById('setting-auto-halftime');
   const autoHtLabel = document.getElementById('setting-auto-halftime-label');
   const soundEnabled = appSettings.soundEnabled !== false;
@@ -3197,8 +3196,6 @@ function openSettingsModal() {
   const seVolVal = typeof appSettings.seVolume === 'number' ? appSettings.seVolume : 80;
   if (seInput) seInput.value = seVolVal;
   if (seVal) seVal.textContent = `${seVolVal}%`;
-  if (autoSaveCheck) autoSaveCheck.checked = appSettings.autoSaveEnabled;
-  if (autoSaveLabel) autoSaveLabel.textContent = appSettings.autoSaveEnabled ? 'ON' : 'OFF';
   if (autoHtCheck) autoHtCheck.checked = Boolean(appSettings.autoHalftimeResume);
   if (autoHtLabel) autoHtLabel.textContent = appSettings.autoHalftimeResume ? 'ON' : 'OFF';
   const cinematicSelect = document.getElementById('setting-cinematic-mode');
@@ -3518,16 +3515,6 @@ function initMainMenuAndModals() {
         SoundEngine.unlock();
         SoundEngine.playSfx('ui_tap', { allowDuringSkip: true, cooldownMs: 0 });
       }
-    });
-  }
-
-  const autoSaveCheck = document.getElementById('setting-autosave-enabled');
-  const autoSaveLabel = document.getElementById('setting-autosave-label');
-  if (autoSaveCheck) {
-    autoSaveCheck.addEventListener('change', (e) => {
-      appSettings.autoSaveEnabled = !!e.target.checked;
-      if (autoSaveLabel) autoSaveLabel.textContent = appSettings.autoSaveEnabled ? 'ON' : 'OFF';
-      saveSettingsToStorage();
     });
   }
 

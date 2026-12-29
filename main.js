@@ -15693,6 +15693,9 @@ function startNextSeason() {
   gameState.pendingLineupConsultation = null;
   gameState.gmLineupProposalMatchCount = 0;
   gameState.gmProposalBonusMatchCount = 0;
+  gameState.sponsorRerollCountBySlot = {};
+  gameState.bonusYouthScoutSlotsSeason = 0;
+  gameState.bonusYouthScoutSlotsSeasonNum = 0;
   gameState.trackedLineupProposals = [];
   gameState.pendingRetirementConsultations = [];
   if (typeof getAllManagedLeagueClubs === 'function') {
@@ -31486,6 +31489,14 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
   gameState.pendingLineupConsultation = null;
   gameState.gmLineupProposalMatchCount = 0;
   gameState.gmProposalBonusMatchCount = 0;
+  gameState.sponsorRerollCountBySlot = {};
+  gameState.bonusYouthScoutSlotsSeason = 0;
+  gameState.bonusYouthScoutSlotsSeasonNum = 0;
+  gameState.agentRelations = {};
+  gameState.promiseEvalHistory = {};
+  gameState.midSeasonAppointment = null;
+  gameState.dismissedFromClubs = [];
+  gameState._lastManagerWishDedupKey = null;
   gameState.trackedLineupProposals = [];
   gameState.pendingSponsorSlots = [];
   gameState.sponsorDeadlineDayIndex = null;
@@ -44528,6 +44539,9 @@ function bindGmLineupProposalModalEvents() {
       if (submitBtn.dataset.rewardProposalBoost === '1' && typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.claimRewardedBenefit === 'function') {
         AppMonetization.claimRewardedBenefit('proposal_plus_one', (res) => {
           gameState.gmProposalBonusMatchCount = 1;
+          if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') {
+            saveGameToStorage(true);
+          }
           if (typeof showToast === 'function') {
             showToast(res && res.skippedAd ? '次戦の監督提案枠を+1回しました' : '特典適用：次戦の監督提案枠が+1回されました', 'success');
           }
