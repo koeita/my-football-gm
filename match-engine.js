@@ -44,6 +44,79 @@ const GOAL_TYPE_META = {
   rebound: { tag: '', phrases: ['GKが弾いたこぼれ球に素早く詰めた！', '混戦のセカンドボールを押し込んだ！'] }
 };
 
+function resolveClubPkKicker(club, activePool = []) {
+  const pool = Array.isArray(activePool) ? activePool.filter(Boolean) : [];
+  if (pool.length === 0) return null;
+  const designatedId = club && club.roles && club.roles.pkKickerId ? String(club.roles.pkKickerId) : null;
+  if (designatedId) {
+    const hit = pool.find(p => p && p.id != null && String(p.id) === designatedId && (p.assignedPos || p.pos) !== 'GK');
+    if (hit) return hit;
+  }
+  const nonGk = pool.filter(p => (p.assignedPos || p.primaryPosition || p.pos) !== 'GK');
+  const cands = nonGk.length > 0 ? nonGk : pool;
+  const posScore = (pos) => {
+    if (pos === 'CF' || pos === 'ST' || pos === 'SS') return 26;
+    if (pos === 'AM' || pos === 'CAM') return 20;
+    if (pos === 'LW' || pos === 'RW' || pos === 'WG') return 18;
+    if (pos === 'LM' || pos === 'RM' || pos === 'CM') return 10;
+    if (pos === 'DM' || pos === 'CDM') return 2;
+    return -24; // DF/CB/SBは優先度を下げる
+  };
+  const scoreOf = (p) => {
+    const pos = p.assignedPos || p.primaryPosition || p.pos || 'CM';
+    const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : (p.ovr || 65);
+    const attrs = typeof getPlayerFiveAttributes === 'function' ? getPlayerFiveAttributes(p) : null;
+    const fin = attrs ? attrs.finishing : ovr;
+    return posScore(pos) + fin * 0.6 + ovr * 0.4;
+  };
+  return cands.slice().sort((a, b) => scoreOf(b) - scoreOf(a))[0] || cands[0];
+}
+
+function buildSimPitchTeamPayload(club, calibratedOvr, tactic, startersList) {
+  const formKey = (club && club.formation && typeof FORMATIONS !== 'undefined' && FORMATIONS[club.formation])
+    ? club.formation
+    : '4-3-3';
+  const formDef = (typeof FORMATIONS !== 'undefined' && FORMATIONS[formKey]) ? FORMATIONS[formKey] : null;
+  const slots = (formDef && Array.isArray(formDef.slots) && formDef.slots.length === 11) ? formDef.slots : null;
+  const starters = Array.isArray(startersList) && startersList.length >= 11
+    ? startersList.slice(0, 11)
+    : (club ? ensureClubStartersForMatch(club) : []);
+  const rawOvrs = starters.map(p => (p && typeof getPlayerOverallRating === 'function') ? getPlayerOverallRating(p) : ((p && p.ovr) || calibratedOvr));
+  const avgRawOvr = rawOvrs.length > 0 ? (rawOvrs.reduce((s, v) => s + v, 0) / rawOvrs.length) : calibratedOvr;
+
+  const players = starters.map((p, idx) => {
+    const slot = slots ? slots[idx] : null;
+    const role = (slot && slot.pos) || (p && (p.assignedPos || p.primaryPosition || p.pos)) || (idx === 0 ? 'GK' : 'CM');
+    const isGk = role === 'GK' || idx === 0;
+    const baseX = slot
+      ? (isGk ? 0.04 : clamp(0.10 + ((86 - slot.y) / 76) * 0.64, 0.14, 0.76))
+      : undefined;
+    const baseY = slot
+      ? clamp(slot.x / 100, 0.12, 0.88)
+      : undefined;
+    const diff = clamp((rawOvrs[idx] - avgRawOvr) * 0.45, -6, 6);
+    const effOvr = clamp(Math.round(calibratedOvr + diff), 48, 99);
+    const rawName = p && p.name ? String(p.name).trim() : '';
+    const shortName = rawName.includes('・') ? rawName.split('・').pop() : (rawName.includes(' ') ? rawName.split(' ').pop() : rawName);
+    return {
+      id: (p && p.id != null) ? p.id : `${(club && club.id) || 'team'}_${idx}`,
+      name: shortName || `P${idx + 1}`,
+      role,
+      ovr: effOvr,
+      baseX,
+      baseY
+    };
+  });
+
+  return {
+    ovr: calibratedOvr,
+    tactic,
+    players,
+    pkKickerId: (club && club.roles && club.roles.pkKickerId) ? club.roles.pkKickerId : null,
+    setPieceKickerId: (club && club.roles && club.roles.setPieceKickerId) ? club.roles.setPieceKickerId : null
+  };
+}
+
 function pickWeightedGoalType(tactic = 'balanced', scorer = null) {
   const mModel = (typeof MATCH_PATTERN_MODEL !== 'undefined' && MATCH_PATTERN_MODEL) ? MATCH_PATTERN_MODEL : null;
   const baseTypes = (mModel && mModel.goalTypes) ? mModel.goalTypes : {
@@ -1538,12 +1611,40 @@ function generateScorersForQuickMatch(homeClub, awayClub, homeScore, awayScore, 
         ? [...starters.slice(0, Math.max(6, 11 - subs.length)), ...subs]
         : starters;
       let p = null;
-      if (simEv && Array.isArray(simMeta) && simEv.actorId != null) {
-        const mIdx = simMeta.findIndex(m => m && m.id === simEv.actorId);
-        if (mIdx >= 0 && starters[mIdx]) p = starters[mIdx];
+      if (simEv && simEv.actorId != null) {
+        p = activePool.find(x => x && String(x.id) === String(simEv.actorId))
+          || starters.find(x => x && String(x.id) === String(simEv.actorId))
+          || null;
+        if (!p && Array.isArray(simMeta)) {
+          const mIdx = simMeta.findIndex(m => m && String(m.id) === String(simEv.actorId));
+          if (mIdx >= 0 && starters[mIdx]) p = starters[mIdx];
+        }
       }
       if (!p) p = pickScorer(activePool, club);
-      const gMeta = pickWeightedGoalType(club && club.tactic, p);
+      let gMeta = pickWeightedGoalType(club && club.tactic, p);
+      if (simEv && simEv.shotKind === 'pk') {
+        const pkMeta = GOAL_TYPE_META.penalty || GOAL_TYPE_META.openPlay;
+        gMeta = {
+          goalType: 'penalty',
+          goalTag: pkMeta.tag,
+          goalPhrase: pkMeta.phrases[randInt(0, pkMeta.phrases.length - 1)],
+          goalXg: 0.76,
+          noAssist: true
+        };
+      } else if (simEv && simEv.shotKind === 'fk') {
+        const fkMeta = GOAL_TYPE_META.freeKick || GOAL_TYPE_META.openPlay;
+        gMeta = {
+          goalType: 'freeKick',
+          goalTag: fkMeta.tag,
+          goalPhrase: fkMeta.phrases[randInt(0, fkMeta.phrases.length - 1)],
+          goalXg: 0.08,
+          noAssist: true
+        };
+      } else if (gMeta.goalType === 'penalty') {
+        // PK得点の場合は必ずチームのPKキッカー（DF除外）へ差し替え
+        const pkPlayer = resolveClubPkKicker(club, activePool);
+        if (pkPlayer) p = pkPlayer;
+      }
       const assister = gMeta.noAssist ? null : pickAssister(activePool, p, club);
       if (recordOfficial) {
         if (p) {
@@ -4262,9 +4363,11 @@ function simulateMatch(homeClub, awayClub) {
   const isFastFwdLeague = typeof isFastForwardingSeason !== 'undefined' && Boolean(isFastForwardingSeason);
   if (isPlayerInvolvedSim && !isFastFwdLeague && typeof SimPitchEngine !== 'undefined' && SimPitchEngine && typeof SimPitchEngine.simulateMatch === 'function') {
     const { homeOvr: simHomeOvr, awayOvr: simAwayOvr } = computeCalibratedSimPitchOvrPair(homeLambda, awayLambda);
+    const simHomeStarters = ensureClubStartersForMatch(homeClub);
+    const simAwayStarters = ensureClubStartersForMatch(awayClub);
     const pitchSim = SimPitchEngine.simulateMatch(
-      { ovr: simHomeOvr, tactic: hTactic },
-      { ovr: simAwayOvr, tactic: aTactic },
+      buildSimPitchTeamPayload(homeClub, simHomeOvr, hTactic, simHomeStarters),
+      buildSimPitchTeamPayload(awayClub, simAwayOvr, aTactic, simAwayStarters),
       { minutes: 90, seed: (Date.now() ^ Math.floor(Math.random() * 1000000)) >>> 0, recordFrames: true }
     );
     const pHomeScore = pitchSim.homeGoals;
@@ -4699,16 +4802,44 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
         ? sideStarters.map(p => (p && subMap.has(p.id)) ? subMap.get(p.id) : p)
         : sideStarters;
       let scorer = null;
-      if (simEv && Array.isArray(simMeta) && simEv.actorId != null) {
-        const mIdx = simMeta.findIndex(m => m && m.id === simEv.actorId);
-        if (mIdx >= 0 && sideStarters[mIdx]) {
-          scorer = sideStarters[mIdx];
+      if (simEv && simEv.actorId != null) {
+        scorer = activePitchPlayers.find(x => x && String(x.id) === String(simEv.actorId))
+          || sideStarters.find(x => x && String(x.id) === String(simEv.actorId))
+          || null;
+        if (!scorer && Array.isArray(simMeta)) {
+          const mIdx = simMeta.findIndex(m => m && String(m.id) === String(simEv.actorId));
+          if (mIdx >= 0 && sideStarters[mIdx]) {
+            scorer = activePitchPlayers[mIdx] || sideStarters[mIdx];
+          }
         }
       }
       if (!scorer) scorer = getScorer(activePitchPlayers, sideTactic);
       if (scorer) {
-        const gMeta = pickWeightedGoalType(sideTactic, scorer);
         const sideClubRef = sideKey === 'home' ? homeClub : awayClub;
+        let gMeta = pickWeightedGoalType(sideTactic, scorer);
+        if (simEv && simEv.shotKind === 'pk') {
+          const pkMeta = GOAL_TYPE_META.penalty || GOAL_TYPE_META.openPlay;
+          gMeta = {
+            goalType: 'penalty',
+            goalTag: pkMeta.tag,
+            goalPhrase: pkMeta.phrases[randInt(0, pkMeta.phrases.length - 1)],
+            goalXg: 0.76,
+            noAssist: true
+          };
+        } else if (simEv && simEv.shotKind === 'fk') {
+          const fkMeta = GOAL_TYPE_META.freeKick || GOAL_TYPE_META.openPlay;
+          gMeta = {
+            goalType: 'freeKick',
+            goalTag: fkMeta.tag,
+            goalPhrase: fkMeta.phrases[randInt(0, fkMeta.phrases.length - 1)],
+            goalXg: 0.08,
+            noAssist: true
+          };
+        } else if (gMeta.goalType === 'penalty') {
+          // PK得点時は必ずチームの指定PKキッカー（DF/GK除外）が蹴るよう整合
+          const pkPlayer = resolveClubPkKicker(sideClubRef, activePitchPlayers);
+          if (pkPlayer) scorer = pkPlayer;
+        }
         scorer.goals = (scorer.goals || 0) + 1;
         if (!scorer.careerStats) scorer.careerStats = { appearances: scorer.appearances || 0, goals: 0, assists: scorer.assists || 0 };
         scorer.careerStats.goals = (scorer.careerStats.goals || 0) + 1;
@@ -6244,13 +6375,62 @@ function ensureClubStartersForMatch(club) {
     }
     let resolvedStarters;
     if (starters.length === 11) {
-      resolvedStarters = starters;
+      resolvedStarters = starters.slice();
     } else if (starters.length > 0 && starters.length <= 11) {
-      const remaining = targetClub.players.filter(p => !starters.some(s => s.id === p.id) && !p.isRetired);
+      const remaining = targetClub.players.filter(p => !starters.some(s => s.id === p.id) && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
       resolvedStarters = starters.concat(remaining.slice(0, 11 - starters.length));
     } else {
       resolvedStarters = targetClub.players.slice(0, 11);
     }
+
+    // フォーメーションのスロット順（0:GK 〜 10:FW）に厳密整列させ、配列順ズレによるポジション崩壊を防ぐ
+    if (resolvedStarters.length === 11) {
+      const formKey = (targetClub.formation && typeof FORMATIONS !== 'undefined' && FORMATIONS[targetClub.formation])
+        ? targetClub.formation
+        : '4-3-3';
+      const slots = (typeof FORMATIONS !== 'undefined' && FORMATIONS[formKey] && Array.isArray(FORMATIONS[formKey].slots))
+        ? FORMATIONS[formKey].slots
+        : null;
+      const hasValidUniqueSlots = resolvedStarters.every(p => p && Number.isInteger(p.slotIndex) && p.slotIndex >= 0 && p.slotIndex < 11)
+        && new Set(resolvedStarters.map(p => p.slotIndex)).size === 11;
+      if (hasValidUniqueSlots) {
+        resolvedStarters.sort((a, b) => a.slotIndex - b.slotIndex);
+      } else if (slots && slots.length === 11) {
+        const ordered = new Array(11).fill(null);
+        const unassigned = [];
+        for (const p of resolvedStarters) {
+          if (p && Number.isInteger(p.slotIndex) && p.slotIndex >= 0 && p.slotIndex < 11 && !ordered[p.slotIndex]) {
+            ordered[p.slotIndex] = p;
+          } else {
+            unassigned.push(p);
+          }
+        }
+        // まずGKスロット（0）にGKを確実に割り当てる
+        if (!ordered[0] && unassigned.length > 0) {
+          const gkIdx = unassigned.findIndex(p => p && (p.assignedPos === 'GK' || p.primaryPosition === 'GK' || p.pos === 'GK'));
+          ordered[0] = unassigned.splice(gkIdx >= 0 ? gkIdx : 0, 1)[0];
+        }
+        // 残りの空きスロットをポジション適性が高い順に埋める
+        for (let sIdx = 0; sIdx < 11; sIdx++) {
+          if (ordered[sIdx] || unassigned.length === 0) continue;
+          const slotPos = slots[sIdx].pos;
+          let bestU = 0;
+          let bestScore = -Infinity;
+          for (let u = 0; u < unassigned.length; u++) {
+            const cand = unassigned[u];
+            const eff = typeof getEffectivePlayerRatingForSlot === 'function'
+              ? getEffectivePlayerRatingForSlot(cand, slotPos)
+              : ((cand && (cand.assignedPos || cand.pos) === slotPos) ? 100 : 50);
+            const exactBonus = (cand && (cand.assignedPos === slotPos || cand.primaryPosition === slotPos || cand.pos === slotPos)) ? 25 : 0;
+            const sc = eff + exactBonus;
+            if (sc > bestScore) { bestScore = sc; bestU = u; }
+          }
+          ordered[sIdx] = unassigned.splice(bestU, 1)[0];
+        }
+        resolvedStarters = ordered.filter(Boolean);
+      }
+    }
+
     applyForeignEuroMatchFatigueBaseline(targetClub, resolvedStarters);
     return resolvedStarters;
   }
@@ -11000,8 +11180,6 @@ function startPenaltyShootoutStage() {
   if (popupEl) popupEl.classList.add('hidden');
   const clockEl = document.getElementById('match-live-clock');
   if (clockEl) clockEl.textContent = 'PK';
-  const speedWrap = document.querySelector('#match-event-modal .speed-btn-group');
-  if (speedWrap) speedWrap.classList.add('hidden');
 
   const stageEl = document.getElementById('match-pk-stage');
   if (stageEl) stageEl.classList.remove('hidden');
@@ -11377,7 +11555,7 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
       const { rat, isMom, pillClass } = getRatInfo(p, false, 90, goalsCount, assistsCount, false);
       const shortName = String(p.name || '').split(' ').slice(-1)[0] || p.name;
       const isCap = Boolean(captainId && p.id === captainId);
-      const capHtml = isCap ? '<span class="cd-node-cap" title="主将">C</span>' : '';
+      const capHtml = isCap ? `<span class="cd-node-cap is-armband" title="主将" aria-label="主将">${typeof getUiIconSvg === 'function' ? getUiIconSvg('captain-band', { size: 15 }) : 'C'}</span>` : '';
       const avatarHtml = typeof getPlayerAvatarHtml === 'function'
         ? getPlayerAvatarHtml(p, club, 'cd-pitch-avatar', 40)
         : '';
@@ -11461,7 +11639,7 @@ function buildSummaryPlayerRatingsHtml(homeClub, awayClub, md, resolvedKits = nu
           const { rat, isMom, pillClass } = getRatInfo(p, true, playedMins, goalsCount, assistsCount, !playedSub);
           const shortName = String(p.name || '').split(' ').slice(-1)[0] || p.name;
           const isCap = Boolean(captainId && p.id === captainId);
-          const capHtml = isCap ? '<span class="cd-node-cap sbsr-cap" title="主将">C</span>' : '';
+          const capHtml = isCap ? `<span class="cd-node-cap sbsr-cap is-armband" title="主将" aria-label="主将">${typeof getUiIconSvg === 'function' ? getUiIconSvg('captain-band', { size: 13 }) : 'C'}</span>` : '';
           const avatarHtml = typeof getPlayerAvatarHtml === 'function'
             ? getPlayerAvatarHtml(p, club, 'cd-pitch-avatar', 32)
             : '';
@@ -12681,12 +12859,12 @@ function openMatchPrecheckModal() {
     const cornerHtml = typeof _buildTacticalBoardLeftCornerHtml === 'function'
       ? _buildTacticalBoardLeftCornerHtml(p, precheckDiscCat)
       : (pInjured ? '<span class="tb-node-corner-badge is-inj" title="負傷離脱中">+</span>' : '');
-    const capHtml = (captainId && p.id === captainId) ? '<span class="cd-node-cap" title="主将">C</span>' : '';
+    const capHtml = (captainId && p.id === captainId) ? `<span class="cd-node-cap is-armband" title="主将" aria-label="主将">${typeof getUiIconSvg === 'function' ? getUiIconSvg('captain-band', { size: 15 }) : 'C'}</span>` : '';
     const numHtml = p.squadNumber ? `<span class="cd-node-num mono">${p.squadNumber}</span>` : '';
     const flagHtml = typeof getPlayerFlagBadgeHtml === 'function' ? getPlayerFlagBadgeHtml(p) : '';
 
     startersPitchNodesHtml += `
-      <div class="pitch-node club-detail-pitch-node tb-fotmob-node precheck-pitch-node pos-group-${roleGroup} ${pInjured ? 'is-injured' : ''}" style="left:${posCoord.x}%; top:${posCoord.y}%;" title="${p.name} (${slot.pos})">
+      <div class="pitch-node club-detail-pitch-node tb-fotmob-node precheck-pitch-node pos-group-${roleGroup} ${pInjured ? 'is-injured' : ''}" data-precheck-player-id="${p.id}" role="button" tabindex="0" style="left:${posCoord.x}%; top:${posCoord.y}%; cursor:pointer;" title="${p.name} (${slot.pos})">
         <span class="cd-node-avatar-wrap">
           <span class="cd-node-avatar-circle">${avatarHtml}</span>
           ${cornerHtml}
@@ -12804,6 +12982,24 @@ function openMatchPrecheckModal() {
     renderAvatarCanvases(body);
   }
 
+  // ピッチ上の選手ノードタップで選手詳細プロフィールを開く
+  body.querySelectorAll('.precheck-pitch-node[data-precheck-player-id]').forEach(nodeEl => {
+    const openProf = (e) => {
+      e.stopPropagation();
+      const pid = nodeEl.dataset.precheckPlayerId;
+      if (pid && typeof openPlayerProfileModal === 'function') {
+        openPlayerProfileModal(pid);
+      }
+    };
+    nodeEl.addEventListener('click', openProf);
+    nodeEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openProf(e);
+      }
+    });
+  });
+
   // イベントバインド
   if (modal) {
     modal.onclick = (e) => {
@@ -12902,7 +13098,7 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
 
   matchLiveState.minute = 0;
   matchLiveState.status = 'FIRST_HALF';
-  matchLiveState.speed = appSettings.matchSpeed || 2;
+  matchLiveState.speed = 2;
   matchLiveState.matchData = matchData;
   matchLiveState.homeScorers = homeScorers || [];
   matchLiveState.awayScorers = awayScorers || [];
@@ -13015,8 +13211,6 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
   if (miniBannerResetEl) { miniBannerResetEl.classList.add('hidden'); miniBannerResetEl.innerHTML = ''; }
   const pitchResetEl = document.getElementById('match-2d-pitch');
   if (pitchResetEl) pitchResetEl.classList.remove('is-pk-active', 'is-3d-loading');
-  const speedWrapEl = document.querySelector('#match-event-modal .speed-btn-group');
-  if (speedWrapEl) speedWrapEl.classList.remove('hidden');
   if (typeof updateMatchLiveScoreboardBanner === 'function') updateMatchLiveScoreboardBanner();
 
   const feedEl = document.getElementById('match-live-commentary-feed');
@@ -13064,25 +13258,7 @@ function openMatchEventModal(matchData, homeScorers, awayScorers, onComplete, op
         closeMatchEventModal();
       });
     }
-    document.querySelectorAll('#match-event-modal .btn-speed').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const sp = Number(btn.dataset.speed) || 1;
-        matchLiveState.speed = sp;
-        document.querySelectorAll('#match-event-modal .btn-speed').forEach(b => {
-          b.classList.toggle('active', Number(b.dataset.speed) === sp);
-        });
-        if (['FIRST_HALF', 'SECOND_HALF', 'EXTRA_FIRST_HALF', 'EXTRA_SECOND_HALF'].includes(matchLiveState.status)
-          && !matchLiveState.goalFreezeActive
-          && !matchLiveState.highlightActive) {
-          startMatchLiveTimer();
-        }
-      });
-    });
   }
-
-  document.querySelectorAll('#match-event-modal .btn-speed').forEach(b => {
-    b.classList.toggle('active', Number(b.dataset.speed) === matchLiveState.speed);
-  });
 
   modal.classList.remove('hidden');
   if (options && options.quickSummary) {

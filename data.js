@@ -3301,15 +3301,45 @@ const YOUTH_SCOUT_REGIONS = {
     potentialBonus: 2,
     desc: '技術と戦術眼に優れた技巧派MF/WGの発掘率が高い。'
   },
+  italy: {
+    id: 'italy',
+    name: 'イタリア (ITA)',
+    cost: 800,
+    days: 20,
+    nationalities: ['Italy'],
+    homeProb: 0.10,
+    potentialBonus: 2,
+    desc: '戦術理解と守備組織力に優れたCB・GK・レジスタを発掘。'
+  },
   central_europe: {
     id: 'central_europe',
-    name: '中欧・北欧 (GER/FRA/NED/DEN)',
+    name: '中欧 (GER/FRA/NED/BEL)',
     cost: 900,
     days: 21,
-    nationalities: ['Germany', 'France', 'Netherlands', 'Belgium', 'Switzerland', 'Austria', 'Denmark', 'Norway', 'Sweden'],
+    nationalities: ['Germany', 'France', 'Netherlands', 'Belgium', 'Switzerland', 'Austria'],
     homeProb: 0.08,
     potentialBonus: 2,
     desc: '欧州主要育成国から完成度の高い万能タレントを発掘。'
+  },
+  nordic: {
+    id: 'nordic',
+    name: '北欧 (DEN/NOR/SWE)',
+    cost: 700,
+    days: 19,
+    nationalities: ['Denmark', 'Norway', 'Sweden', 'Finland', 'Iceland'],
+    homeProb: 0.12,
+    potentialBonus: 2,
+    desc: 'サイズと走力・規律を兼ね備えた堅実な大型選手を発掘。'
+  },
+  eastern_europe: {
+    id: 'eastern_europe',
+    name: '東欧・バルカン (CRO/SRB/POL)',
+    cost: 750,
+    days: 20,
+    nationalities: ['Croatia', 'Serbia', 'Poland', 'CzechRepublic', 'Ukraine', 'Hungary'],
+    homeProb: 0.08,
+    potentialBonus: 2,
+    desc: '強靭なメンタリティと技巧を併せ持つ中盤・ストライカーの宝庫。'
   },
   south_america: {
     id: 'south_america',
@@ -3320,6 +3350,36 @@ const YOUTH_SCOUT_REGIONS = {
     homeProb: 0.05,
     potentialBonus: 4,
     desc: '費用と日数は掛かるが、最高ランク（S/A）の天才アタッカー発掘率が最も高い。'
+  },
+  africa: {
+    id: 'africa',
+    name: 'アフリカ (NGA/SEN/MAR/CIV)',
+    cost: 850,
+    days: 24,
+    nationalities: ['Nigeria', 'Senegal', 'Morocco', 'IvoryCoast', 'Ghana', 'Egypt', 'Cameroon'],
+    homeProb: 0.05,
+    potentialBonus: 3,
+    desc: '爆発的なスピードと身体能力を備えた規格外の原石を発掘。'
+  },
+  east_asia: {
+    id: 'east_asia',
+    name: '東アジア (JPN/KOR)',
+    cost: 800,
+    days: 24,
+    nationalities: ['Japan', 'SouthKorea'],
+    homeProb: 0.05,
+    potentialBonus: 2,
+    desc: '献身性と敏捷性、高いテクニックを誇る俊敏なMF/WGを発掘。'
+  },
+  north_america: {
+    id: 'north_america',
+    name: '北中米 (USA/MEX/CAN)',
+    cost: 750,
+    days: 22,
+    nationalities: ['USA', 'Mexico', 'Canada'],
+    homeProb: 0.06,
+    potentialBonus: 2,
+    desc: '機動力とアスリート能力に秀でた若手タレントを発掘。'
   }
 };
 

@@ -4011,6 +4011,9 @@ function ensureValidSquadAndStarters(club, noticeLogs = null, options = null) {
   currentReserves.forEach(p => { p.isBench = false; });
 
   assignStartersToFormationSlots(club, false);
+  if (typeof autoAssignClubRoles === 'function') {
+    autoAssignClubRoles(club);
+  }
 }
 
 /**
@@ -4032,6 +4035,7 @@ function initPromotedYouthCareerFields(player, clubName, seasonOffset = null) {
   player.youthPromotedAge = player.age || 18;
   if (clubName) {
     player.lastClubName = clubName;
+    player.youthOriginClubName = clubName;
   }
   player.seasonHistory = [];
   player.valueHistory = null;
@@ -7684,22 +7688,43 @@ function autoAssignClubRoles(club) {
   if (!club.roles) club.roles = { captainId: null, pkKickerId: null, setPieceKickerId: null };
   const active = club.players.filter(p => p && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut));
   if (active.length === 0) return;
-  const hasId = (id) => id && active.some(p => p.id === id);
+  const isInj = (p) => Boolean((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0);
+  const healthyActive = active.filter(p => !isInj(p));
+  const starters = healthyActive.filter(p => p.isStarter);
+  const rolePool = starters.length >= 8 ? starters : (healthyActive.length > 0 ? healthyActive : active);
+  const isRoleHolderValid = (id) => {
+    if (!id) return false;
+    const p = active.find(x => x.id === id);
+    if (!p) return false;
+    if (isInj(p) && healthyActive.length > 0) return false;
+    // スタメンから外れている場合（控え落ち）は健康なスタメンへ自動切替
+    if (starters.length >= 8 && !p.isStarter) return false;
+    return true;
+  };
 
-  if (!hasId(club.roles.captainId)) {
-    const cap = [...active].sort((a, b) => ((b.age >= 25 ? 10 : 0) + getPlayerOverallRating(b)) - ((a.age >= 25 ? 10 : 0) + getPlayerOverallRating(a)))[0];
+  if (!isRoleHolderValid(club.roles.captainId)) {
+    const cap = [...rolePool].sort((a, b) => ((b.age >= 25 ? 10 : 0) + getPlayerOverallRating(b)) - ((a.age >= 25 ? 10 : 0) + getPlayerOverallRating(a)))[0];
     club.roles.captainId = cap ? cap.id : null;
   }
-  if (!hasId(club.roles.pkKickerId)) {
-    const pk = [...active].filter(p => (p.primaryPosition || p.pos) !== 'GK').sort((a, b) => (getPlayerFiveAttributes(b).finishing || 50) - (getPlayerFiveAttributes(a).finishing || 50))[0] || active[0];
+  const nonGkPool = rolePool.filter(p => (p.assignedPos || p.primaryPosition || p.pos) !== 'GK');
+  const kickPool = nonGkPool.length > 0 ? nonGkPool : rolePool;
+  if (!isRoleHolderValid(club.roles.pkKickerId)) {
+    const pkPosBonus = (p) => {
+      const pos = p.assignedPos || p.primaryPosition || p.pos || 'CM';
+      if (pos === 'CF' || pos === 'ST' || pos === 'SS') return 18;
+      if (pos === 'AM' || pos === 'CAM' || pos === 'LW' || pos === 'RW') return 12;
+      if (pos === 'LM' || pos === 'RM' || pos === 'CM') return 4;
+      return -10;
+    };
+    const pk = [...kickPool].sort((a, b) => ((getPlayerFiveAttributes(b).finishing || 50) + pkPosBonus(b)) - ((getPlayerFiveAttributes(a).finishing || 50) + pkPosBonus(a)))[0] || rolePool[0];
     club.roles.pkKickerId = pk ? pk.id : null;
   }
-  if (!hasId(club.roles.setPieceKickerId)) {
-    const sp = [...active].filter(p => (p.primaryPosition || p.pos) !== 'GK').sort((a, b) => {
-      const sa = (getPlayerFiveAttributes(a).passing || 50) + (['AM', 'CM', 'LW', 'RW', 'LM', 'RM'].includes(a.primaryPosition || a.pos) ? 8 : 0);
-      const sb = (getPlayerFiveAttributes(b).passing || 50) + (['AM', 'CM', 'LW', 'RW', 'LM', 'RM'].includes(b.primaryPosition || b.pos) ? 8 : 0);
+  if (!isRoleHolderValid(club.roles.setPieceKickerId)) {
+    const sp = [...kickPool].sort((a, b) => {
+      const sa = (getPlayerFiveAttributes(a).passing || 50) + (['AM', 'CM', 'LW', 'RW', 'LM', 'RM'].includes(a.assignedPos || a.primaryPosition || a.pos) ? 10 : 0);
+      const sb = (getPlayerFiveAttributes(b).passing || 50) + (['AM', 'CM', 'LW', 'RW', 'LM', 'RM'].includes(b.assignedPos || b.primaryPosition || b.pos) ? 10 : 0);
       return sb - sa;
-    })[0] || active[0];
+    })[0] || rolePool[0];
     club.roles.setPieceKickerId = sp ? sp.id : null;
   }
 }
@@ -7788,8 +7813,17 @@ function assignScoutToPlayer(playerId) {
 function advanceScoutingProgressDaily() {
   if (typeof gameState === 'undefined' || !Array.isArray(gameState.activeScoutAssignments) || gameState.activeScoutAssignments.length === 0) return;
   if (!gameState.scoutingIntel) gameState.scoutingIntel = {};
+  const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
+  const ownedIds = new Set(playerClub && Array.isArray(playerClub.players) ? playerClub.players.map(p => p && p.id).filter(Boolean) : []);
   const remaining = [];
+  const completedReports = [];
   for (const task of gameState.activeScoutAssignments) {
+    if (!task || !task.playerId) continue;
+    // 調査完了前にすでに自クラブへ加入済みの選手はタスクを静かに解除（調査結果を出さない）
+    if (ownedIds.has(task.playerId)) {
+      gameState.scoutingIntel[task.playerId] = { progress: 100, level: 2, discoveredAtDay: gameState.currentDayIndex || 0 };
+      continue;
+    }
     task.daysRemaining = Math.max(0, (task.daysRemaining || 1) - 1);
     const doneRatio = 1 - (task.daysRemaining / Math.max(1, task.totalDays || 5));
     const intel = gameState.scoutingIntel[task.playerId] || { progress: 0, level: 0, discoveredAtDay: null };
@@ -7802,9 +7836,12 @@ function advanceScoutingProgressDaily() {
       gameState.scoutingIntel[task.playerId] = intel;
       if (typeof findTransferTargetWithSeller === 'function') {
         const res = findTransferTargetWithSeller(task.playerId);
-        const pName = res && res.player ? res.player.name : task.playerId;
-        const pPos = res && res.player ? (res.player.primaryPosition || res.player.pos || '') : '';
-        const pOvr = res && res.player && typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(res.player) : null;
+        if (!res || !res.player) continue;
+        const p = res.player;
+        const pName = p.name || task.playerId;
+        const pPos = p.primaryPosition || p.pos || '';
+        const pOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(p) : null;
+        completedReports.push({ playerId: task.playerId, player: p, club: res.sellerClub || null, name: pName, pos: pPos, ovr: pOvr });
         if (typeof addDailyLog === 'function') {
           addDailyLog(`【スカウト報告】${pName} の詳細調査が完了し、全能力・成長曲線・契約条件が判明しました。`);
         }
@@ -7819,28 +7856,6 @@ function advanceScoutingProgressDaily() {
             actionPayload: task.playerId
           });
         }
-        if (typeof showSecretaryModal === 'function') {
-          showSecretaryModal({
-            topic: 'スカウト報告',
-            title: `詳細調査完了：${pPos ? pPos + ' ' : ''}${pName}`,
-            speech: `チーフスカウトより ${pName} の詳細調査レポートが届きました。実力評価と契約条件のすべてが判明しております。`,
-            detailHtml: `<div class="gm-modal-flat-list"><div class="gm-modal-flat-row"><span class="gm-modal-flat-label">調査対象選手</span><span class="gm-modal-flat-val">${pPos ? pPos + ' ' : ''}${pName}${pOvr ? ` (OVR ${pOvr})` : ''}</span></div></div>`,
-            actions: [
-              {
-                label: '選手詳細を確認する',
-                className: 'btn btn-primary',
-                onClick: () => {
-                  if (typeof openPlayerProfileModal === 'function') openPlayerProfileModal(task.playerId);
-                }
-              },
-              {
-                label: '後で確認する',
-                className: 'btn btn-secondary',
-                onClick: () => { if (typeof renderAll === 'function') renderAll(); }
-              }
-            ]
-          });
-        }
       }
     } else {
       gameState.scoutingIntel[task.playerId] = intel;
@@ -7848,6 +7863,66 @@ function advanceScoutingProgressDaily() {
     }
   }
   gameState.activeScoutAssignments = remaining;
+
+  // 同日完了したスカウトレポートを1つのモーダルに集約して表示
+  if (completedReports.length > 0 && typeof showSecretaryModal === 'function') {
+    const isSingle = completedReports.length === 1;
+    const first = completedReports[0];
+    const rowsHtml = completedReports.map(r => {
+      const avHtml = typeof getPlayerAvatarHtml === 'function' ? getPlayerAvatarHtml(r.player, r.club, 'avatar-xs', 28) : '';
+      const ovrCls = r.ovr && typeof getOvrTierClass === 'function' ? getOvrTierClass(r.ovr) : '';
+      const posBadge = r.pos ? `<span class="pos-inline pos-${r.pos} mono" style="font-weight:800;margin-right:4px;">${r.pos}</span>` : '';
+      return `
+        <div class="gm-modal-flat-row" style="cursor:pointer;" data-open-player-id="${r.playerId}">
+          <span class="gm-modal-flat-label" style="display:inline-flex;align-items:center;gap:8px;color:var(--text-main);">
+            ${avHtml}
+            <span>${posBadge}<strong>${r.name}</strong> <span class="text-muted mono" style="font-size:11px;">${r.player.age || '-'}歳</span></span>
+          </span>
+          <span class="gm-modal-flat-val mono ${ovrCls}">OVR ${r.ovr || '-'}</span>
+        </div>
+      `;
+    }).join('');
+    showSecretaryModal({
+      topic: 'スカウト報告',
+      title: isSingle
+        ? `詳細調査完了：${first.pos ? first.pos + ' ' : ''}${first.name}`
+        : `詳細調査完了（${completedReports.length}名）`,
+      speech: isSingle
+        ? `チーフスカウトより ${first.name} の詳細調査レポートが届きました。実力評価と契約条件のすべてが判明しております。`
+        : `チーフスカウトより本日 ${completedReports.length}名 の詳細調査レポートが届きました。各選手の実力評価と契約条件が判明しております。`,
+      detailHtml: `<div class="gm-modal-flat-list">${rowsHtml}</div>`,
+      actions: isSingle
+        ? [
+            {
+              label: '選手詳細を確認する',
+              className: 'btn btn-primary',
+              onClick: () => {
+                if (typeof openPlayerProfileModal === 'function') openPlayerProfileModal(first.playerId);
+              }
+            },
+            {
+              label: '閉じる',
+              className: 'btn btn-secondary',
+              onClick: () => { if (typeof renderAll === 'function') renderAll(); }
+            }
+          ]
+        : [
+            {
+              label: '獲得ターゲットを見る',
+              className: 'btn btn-primary',
+              onClick: () => {
+                if (typeof switchTab === 'function') switchTab('market');
+                if (typeof renderAll === 'function') renderAll();
+              }
+            },
+            {
+              label: '閉じる',
+              className: 'btn btn-secondary',
+              onClick: () => { if (typeof renderAll === 'function') renderAll(); }
+            }
+          ]
+    });
+  }
 }
 
 /**
@@ -8583,7 +8658,7 @@ function getSecretaryBriefingText(club) {
     ? club.players.filter(p => p && p.isStarter && (p.injuryWeeks || 0) > 0)
     : [];
   const expiringCount = club && Array.isArray(club.players)
-    ? club.players.filter(p => p && p.contractYears <= 1 && !p.contractRefused && !(p.loanStatus && p.loanStatus.isLoan)).length
+    ? club.players.filter(p => p && p.contractYears <= 1 && !p.contractRefused && !(p.loanStatus && (p.loanStatus.isLoan || p.loanStatus.isLoanOut))).length
     : 0;
 
   if (typeof gameState !== 'undefined' && gameState.isGameOver) {
@@ -9250,8 +9325,8 @@ function computeAgentContractTerms(opts = {}) {
   const maxFeeCap = agreedFee > 0 ? Math.max(150, Math.round(agreedFee * 0.12)) : Math.max(150, Math.round(annualOffered * 0.45));
   const agentFee = clamp(Math.max(20, Math.round(rawAgentFee / 10) * 10), 20, maxFeeCap);
 
-  // 先行アプローチの口利き料（不成立時でも掛かる小額手数料）
-  const approachRetainerFee = Math.max(50, Math.round((Math.max(agreedFee, annualDemanded * 2) * 0.015 * cfg.approachFeeMult) / 10) * 10);
+  // 先行アプローチの口利き料は廃止（失敗時は相手発覚リスクのみ）
+  const approachRetainerFee = 0;
 
   return {
     agent,
@@ -9283,6 +9358,14 @@ function getAgentSquadPromiseWageFactor(offeredStatus, desiredStatus, agentType 
 function getAgentIntroSpeech(agent, mode, relTier, player) {
   const cfg = getAgentTypeConfig(agent);
   const pName = (player && player.name) || 'クライアント';
+  if (mode === 'personal_terms') {
+    if (relTier && relTier.key === 'good') return `「クラブ間はまとまった。これまでの信頼関係もあるし、${pName}の待遇面を気持ちよく詰めよう。」`;
+    if (relTier && relTier.key === 'wary') return `「クラブ間合意は把握しているが、待遇面の妥協はしない。${pName}に見合う条件を提示してくれ。」`;
+    if (cfg.key === 'super') return `「クラブ間がまとまった以上、ここからは我々の時間だ。${pName}に相応しい週給と一時金を用意してほしい。」`;
+    if (cfg.key === 'career') return `「クラブ間の話は済んだな。${pName}が新天地で主役を張れる役割と待遇を確約してほしい。」`;
+    if (cfg.key === 'loyal') return `「新天地での挑戦に向け、${pName}が落ち着いてプレーできる誠実な条件を整えたい。」`;
+    return `「クラブ間合意の知らせは受けている。${pName}の個人条件をまとめて契約を仕上げよう。」`;
+  }
   if (mode === 'agent_approach') {
     if (cfg.key === 'super') return `「クラブ間が難航しているようだな。先に条件を固めれば、${pName}の移籍希望を通じて価格を動かせる。」`;
     if (cfg.key === 'career') return `「${pName}は出場機会を求めている。役割を確約してくれるなら、本人を説得して移籍を後押ししよう。」`;

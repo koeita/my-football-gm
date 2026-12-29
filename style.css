@@ -11075,7 +11075,7 @@ body.main-menu-active {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 18px;
+  padding: calc(max(var(--safe-top, 0px), env(safe-area-inset-top, 0px), 10px) + 6px) 18px 12px;
   background-color: #101316;
   border-bottom: 1px solid #282e35;
   gap: 8px;
@@ -29415,12 +29415,9 @@ button.hof-record-name {
   white-space: nowrap;
 }
 
-.compare-vs-name.is-target {
-  color: #2ecc71;
-}
-
+.compare-vs-name.is-target,
 .compare-vs-name.is-cand {
-  color: #60a5fa;
+  color: #f0f3f6;
 }
 
 .compare-vs-ovr {
@@ -29428,6 +29425,10 @@ button.hof-record-name {
   font-weight: 800;
   color: #f0f3f6;
   white-space: nowrap;
+}
+
+.compare-vs-ovr.is-stat-win {
+  color: #2ecc71;
 }
 
 .compare-vs-center {
@@ -29507,9 +29508,13 @@ button.hof-record-name {
 .compare-stat-val {
   font-size: 11.5px;
   font-weight: 700;
-  color: #cbd5e1;
+  color: #f0f3f6;
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.compare-stat-val.is-stat-win {
+  color: #2ecc71;
 }
 
 .compare-stat-val.is-left {
@@ -29550,32 +29555,25 @@ button.hof-record-name {
   transition: width 0.2s ease;
 }
 
-.compare-bar-fill.is-target,
-.compare-bar-fill.is-target.is-win {
+.compare-bar-fill.is-target.is-win,
+.compare-bar-fill.is-cand.is-win {
   background: #2ecc71 !important;
   opacity: 1 !important;
 }
 
+.compare-bar-fill.is-target,
 .compare-bar-fill.is-cand,
-.compare-bar-fill.is-cand.is-win {
-  background: #38bdf8 !important;
-  opacity: 1 !important;
-}
-
 .compare-bar-fill.is-lose,
 .compare-bar-fill.is-tie,
 .compare-bar-fill.is-target.is-estimated.is-lose,
 .compare-bar-fill.is-target.is-estimated.is-tie {
-  background: rgba(255, 255, 255, 0.16) !important;
+  background: rgba(255, 255, 255, 0.18) !important;
   opacity: 1 !important;
 }
 
-.is-win-target {
-  color: #2ecc71 !important;
-}
-
+.is-win-target,
 .is-win-cand {
-  color: #60a5fa !important;
+  color: #f0f3f6 !important;
 }
 
 .profile-compare-diff {
@@ -31433,7 +31431,7 @@ button.hof-record-name {
 .finance-range-slider::-webkit-slider-runnable-track {
   height: 8px;
   border-radius: 4px;
-  background: #475569;
+  background: linear-gradient(90deg, #2ecc71 0%, #2ecc71 var(--slider-pct, 50%), #475569 var(--slider-pct, 50%), #475569 100%);
 }
 
 .finance-range-slider::-webkit-slider-thumb {
@@ -31451,7 +31449,7 @@ button.hof-record-name {
 .finance-range-slider::-moz-range-track {
   height: 8px;
   border-radius: 4px;
-  background: #475569;
+  background: linear-gradient(90deg, #2ecc71 0%, #2ecc71 var(--slider-pct, 50%), #475569 var(--slider-pct, 50%), #475569 100%);
 }
 
 .finance-range-slider::-moz-range-thumb {
@@ -33835,6 +33833,9 @@ button.hof-record-name {
 .counter-offer-card-size {
   max-width: 480px;
   width: 92vw;
+  max-height: min(86dvh, 660px);
+  display: flex;
+  flex-direction: column;
 }
 
 .counter-offer-modal-title {
@@ -33844,7 +33845,11 @@ button.hof-record-name {
 }
 
 .counter-offer-modal-body {
-  padding: 12px 16px 16px;
+  padding: 12px 14px 16px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .counter-offer-player-info {
@@ -33860,9 +33865,9 @@ button.hof-record-name {
 
 .counter-fee-compare-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr);
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   margin-bottom: 12px;
 }
 
@@ -33870,7 +33875,7 @@ button.hof-record-name {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding: 10px 11px;
+  padding: 8px 9px;
   background: #161a1e;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: var(--radius-sm);
@@ -33885,15 +33890,17 @@ button.hof-record-name {
 .counter-fee-arrow {
   text-align: center;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .counter-fee-delta {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   color: var(--accent-green);
-  white-space: nowrap;
+  white-space: normal;
+  word-break: keep-all;
+  line-height: 1.25;
   font-variant-numeric: tabular-nums;
 }
 
@@ -33909,7 +33916,7 @@ button.hof-record-name {
 }
 
 .counter-offer-label-sm {
-  font-size: 10.5px;
+  font-size: 10px;
   color: var(--text-muted);
   font-weight: 600;
   white-space: nowrap;
@@ -33919,9 +33926,11 @@ button.hof-record-name {
 
 .counter-offer-current-val {
   font-weight: 700;
-  font-size: 17px;
+  font-size: 15px;
   color: #cbd5e1;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
 }
 
@@ -33933,12 +33942,13 @@ button.hof-record-name {
 .counter-offer-target-val {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 20px;
+  font-size: 17px;
   font-weight: 800;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   color: var(--text-main);
   white-space: nowrap;
-  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .counter-preset-btns {
@@ -36824,7 +36834,9 @@ body::-webkit-scrollbar,
   border-color: rgba(255, 255, 255, 0.16);
 }
 
-.match-2d-pitch.is-3d-loading::before {
+.match-2d-pitch.is-3d-loading::before,
+.commercial-stadium-stage.is-3d-loading::before,
+.commercial-seatmap-stage.is-3d-loading::before {
   content: 'LOADING STADIUM...';
   position: absolute;
   inset: 0;
@@ -36838,6 +36850,13 @@ body::-webkit-scrollbar,
   letter-spacing: 0.12em;
   color: #8b949e;
   background: #13181d;
+}
+
+.commercial-stadium-stage.is-3d-loading .commercial-stadium-2d-layer,
+.commercial-seatmap-stage.is-3d-loading .commercial-seatmap-2d-layer,
+.commercial-seatmap-stage.is-3d-loading svg {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .match-2d-pitch.is-3d-active .match-3d-mount {
@@ -43963,7 +43982,7 @@ body:not(.main-menu-active) .tab-view {
     border-bottom: 1px solid rgba(255, 255, 255, 0.11) !important;
   }
   body:not(.main-menu-active) .status-header::before {
-    background: transparent !important;
+    background: inherit !important;
   }
   body:not(.main-menu-active) .tab-nav {
     background: rgba(24, 29, 36, 0.62) !important;
@@ -44831,7 +44850,7 @@ body:not(.main-menu-active) .tab-view {
 /* 左上最上段：節バッジ・会場名（コンパクト・透過ダーク・緑ラインなし） */
 #match-event-modal:has(#match-phase-pitch:not(.hidden)) .match-modal-header {
   position: fixed;
-  top: max(env(safe-area-inset-top, 0px), 10px);
+  top: calc(max(var(--safe-top, 0px), env(safe-area-inset-top, 0px), 10px) + 4px);
   left: max(env(safe-area-inset-left, 0px), 10px);
   z-index: 26;
   padding: 3px 9px;
@@ -46929,15 +46948,13 @@ body:not(.main-menu-active) .tab-view {
   }
 }
 
-/* PWA スタンドアロン起動時（ホーム画面追加）：
-   - black 再追加後（--safe-top = 0px）は余計な空きゼロ（12px / 6px）
-   - black-translucent 未再追加端末（--safe-top ≈ 59px）は OS ぼかし帯（〜86pt）を確実に抜ける高さへ自動調整 */
+/* PWA / Capacitor ネイティブ起動時のセーフエリア調整（過剰乗算を廃止し Dynamic Island 直下へ適正配置） */
 @media all and (display-mode: standalone) {
   :root {
-    --pwa-safe-top: max(12px, calc(var(--safe-top, 0px) * 1.48));
-    --pwa-header-top: max(6px, calc(var(--safe-top, 0px) * 1.48));
+    --pwa-safe-top: calc(max(var(--safe-top, 0px), env(safe-area-inset-top, 0px), 10px) + 6px);
+    --pwa-header-top: max(6px, var(--safe-top, 0px), env(safe-area-inset-top, 0px));
     --header-content-h: 74px !important;
-    --header-total-h: calc(max(6px, var(--safe-top, 0px) * 1.48) + 74px) !important;
+    --header-total-h: calc(max(6px, var(--safe-top, 0px), env(safe-area-inset-top, 0px)) + 74px) !important;
   }
   .status-header {
     padding-top: var(--pwa-header-top) !important;
@@ -51206,4 +51223,74 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   margin-left: auto;
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+/* ==========================================================================
+   3D試合観戦 選手頭上DOMラベル（3D画質低下時も常にRetina解像度で鮮明表示）
+   ========================================================================== */
+.stadium-3d-labels-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 6;
+}
+
+.stadium-3d-player-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px 2px 0;
+  background: rgba(18, 20, 23, 0.84);
+  color: #f0f3f6;
+  font-size: 10px;
+  line-height: 1.15;
+  font-weight: 700;
+  white-space: nowrap;
+  will-change: transform;
+  -webkit-font-smoothing: antialiased;
+}
+
+.stadium-3d-player-label.is-active {
+  background: rgba(18, 20, 23, 0.92);
+  padding: 2px 7px 2px 0;
+  font-size: 11px;
+  z-index: 2;
+}
+
+.stadium-3d-player-label .s3d-lbl-bar {
+  display: inline-block;
+  width: 3px;
+  align-self: stretch;
+  flex-shrink: 0;
+  margin-right: 2px;
+}
+
+.stadium-3d-player-label.is-active .s3d-lbl-bar {
+  width: 4px;
+  margin-right: 3px;
+}
+
+.stadium-3d-player-label .s3d-lbl-num {
+  color: #fbbf24;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.stadium-3d-player-label.is-active .s3d-lbl-num {
+  color: #f39c12;
+}
+
+.stadium-3d-player-label .s3d-lbl-name {
+  color: #f0f3f6;
+  max-width: 78px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stadium-3d-player-label.is-active .s3d-lbl-name {
+  max-width: 96px;
 }

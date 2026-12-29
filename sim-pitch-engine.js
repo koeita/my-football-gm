@@ -128,11 +128,44 @@
     });
   }
 
+  // ロール種別ヘルパー（全8フォーメーションのポジションに対応）
+  function isRoleFw(role) {
+    return role === 'CF' || role === 'ST' || role === 'SS';
+  }
+  function isRoleWideAtk(role) {
+    return role === 'LW' || role === 'RW' || role === 'WG';
+  }
+  function isRoleWideMid(role) {
+    return role === 'LM' || role === 'RM' || role === 'SM';
+  }
+  function isRoleAm(role) {
+    return role === 'AM' || role === 'CAM';
+  }
+  function isRoleCm(role) {
+    return role === 'CM';
+  }
+  function isRoleDm(role) {
+    return role === 'DM' || role === 'CDM';
+  }
+  function isRoleFb(role) {
+    return role === 'LB' || role === 'RB' || role === 'LWB' || role === 'RWB' || role === 'SB';
+  }
+  function isRoleCb(role) {
+    return role === 'CB';
+  }
+  function isRoleDef(role) {
+    return isRoleCb(role) || isRoleFb(role);
+  }
+  function isRoleAtk(role) {
+    return isRoleFw(role) || isRoleWideAtk(role) || isRoleAm(role);
+  }
+
   function resetKickoff(players, ball, kickSide) {
     const cx = PITCH_W / 2;
     const cy = PITCH_H / 2;
     const safeCircleR = 10.2; // センターサークル半径(9.15m)の外側に全員整列させる
-    const kicker = players.find(p => p.side === kickSide && !p.isGk && (p.role === 'CF' || p.idx === 9))
+    const kicker = players.find(p => p.side === kickSide && !p.isGk && isRoleFw(p.role))
+      || players.find(p => p.side === kickSide && !p.isGk && (isRoleAm(p.role) || p.idx === 9))
       || players.find(p => p.side === kickSide && !p.isGk);
     for (const p of players) {
       const isHome = p.side === 'home';
@@ -202,6 +235,44 @@
     const awayPlayers = buildTeamPlayers(awayTeam, 'away', cfg);
     const allPlayers = homePlayers.concat(awayPlayers);
     const playerById = new Map(allPlayers.map(p => [p.id, p]));
+    const designatedPkId = {
+      home: homeTeam && homeTeam.pkKickerId ? String(homeTeam.pkKickerId) : null,
+      away: awayTeam && awayTeam.pkKickerId ? String(awayTeam.pkKickerId) : null
+    };
+    const designatedSpId = {
+      home: homeTeam && homeTeam.setPieceKickerId ? String(homeTeam.setPieceKickerId) : null,
+      away: awayTeam && awayTeam.setPieceKickerId ? String(awayTeam.setPieceKickerId) : null
+    };
+    const pickDesignatedPkTaker = (sideKey, fallback) => {
+      const list = (sideKey === 'home' ? homePlayers : awayPlayers).filter(m => !m.isGk);
+      if (designatedPkId[sideKey]) {
+        const hit = list.find(m => String(m.id) === designatedPkId[sideKey]);
+        if (hit) return hit;
+      }
+      const pkRank = (m) => {
+        if (isRoleFw(m.role)) return 16;
+        if (isRoleAm(m.role)) return 12;
+        if (isRoleWideAtk(m.role)) return 10;
+        if (isRoleWideMid(m.role) || isRoleCm(m.role)) return 4;
+        if (isRoleDm(m.role)) return -4;
+        return -18; // DFには蹴らせない
+      };
+      return list.slice().sort((a, b) => (pkRank(b) + b.ovr) - (pkRank(a) + a.ovr))[0] || fallback;
+    };
+    const pickDesignatedSetPieceTaker = (sideKey, x, y, fallback) => {
+      const list = (sideKey === 'home' ? homePlayers : awayPlayers).filter(m => !m.isGk);
+      if (designatedSpId[sideKey]) {
+        const hit = list.find(m => String(m.id) === designatedSpId[sideKey]);
+        if (hit) return hit;
+      }
+      const spRank = (m) => {
+        if (isRoleAm(m.role) || isRoleCm(m.role) || isRoleWideAtk(m.role) || isRoleWideMid(m.role)) return 5;
+        if (isRoleFb(m.role) || isRoleDm(m.role)) return 2;
+        if (isRoleFw(m.role)) return 0;
+        return -8;
+      };
+      return list.slice().sort((a, b) => (spRank(b) + b.ovr * 0.25 - dist2(b.x, b.y, x, y) * 0.6) - (spRank(a) + a.ovr * 0.25 - dist2(a.x, a.y, x, y) * 0.6))[0] || fallback;
+    };
 
     const ball = {
       x: PITCH_W / 2,
@@ -604,14 +675,14 @@
       if (!p.isGk && oppDistX > 16 && oppDistX < 76) {
         // 相手最終DFライン（CB/SBの中で最もゴール寄りのライン）を推定
         let oppDefLineX = isHome ? PITCH_W - 18 : 18;
-        const oppDefXs = opps.filter(o => o.role === 'CB' || o.role === 'LB' || o.role === 'RB').map(o => o.x);
+        const oppDefXs = opps.filter(o => isRoleDef(o.role)).map(o => o.x);
         if (oppDefXs.length > 0) {
           oppDefLineX = isHome ? Math.max(...oppDefXs) : Math.min(...oppDefXs);
         }
         let bestRunner = null;
         let bestThroughScore = -Infinity;
         for (const m of mates) {
-          if (m.role !== 'CF' && m.role !== 'LW' && m.role !== 'RW' && m.role !== 'CM') continue;
+          if (!isRoleFw(m.role) && !isRoleWideAtk(m.role) && !isRoleWideMid(m.role) && !isRoleAm(m.role) && !isRoleCm(m.role)) continue;
           const adv = (m.x - p.x) * dir;
           if (adv < 7 || adv > 38) continue;
           const spaceAhead = isHome ? (PITCH_W - 8 - m.x) : (m.x - 8);
@@ -671,8 +742,8 @@
         const isCrossFromWide = distGoal < 28 && Math.abs(p.y - oppGoalY) > 15;
         const mateInBox = dist2(m.x, m.y, oppGoalX, oppGoalY) < 16.5 && Math.abs(m.y - oppGoalY) < 16;
         const crossBonus = (isCrossFromWide && mateInBox) ? 9.5 : 0;
-        // 中央からフリーのサイド（WG/SB）へ展開するボーナス（wingplay で強化）
-        const isWideTarget = (m.role === 'LW' || m.role === 'RW' || m.role === 'LB' || m.role === 'RB') && Math.abs(m.y - oppGoalY) > 15;
+        // 中央からフリーのサイド（WG/SM/SB）へ展開するボーナス（wingplay で強化）
+        const isWideTarget = (isRoleWideAtk(m.role) || isRoleWideMid(m.role) || isRoleFb(m.role)) && Math.abs(m.y - oppGoalY) > 15;
         const wideSwitchBonus = (Math.abs(p.y - oppGoalY) < 14 && isWideTarget && minOppD > 4.5) ? (3.8 * tac.wingDrive) : 0;
         const score = advance * 0.65 + Math.min(minOppD, 12) * 1.25 - blockedPenalty - Math.abs(d - 14) * 0.30 + crossBonus + wideSwitchBonus + (rng() - 0.5) * 6;
         if (score > bestScore) {
@@ -1077,12 +1148,12 @@
             }
           } else if (setPieceState.type === 'corner') {
             if (p.side === spSide) {
-              if (p.role === 'CF' || p.role === 'CB' || p.role === 'LW' || p.role === 'RW') {
+              if (isRoleFw(p.role) || isRoleCb(p.role) || isRoleWideAtk(p.role) || isRoleAm(p.role)) {
                 const tx = oppGx - dir * (7.5 + (p.idx % 3) * 2.4);
                 const ty = clamp(PITCH_H / 2 + ((p.idx % 5) - 2) * 3.6, 18, PITCH_H - 18);
                 movePlayerToward(p, tx, ty, 0.90);
               } else {
-                const tx = oppGx - dir * (p.role === 'DM' ? 24 : 18);
+                const tx = oppGx - dir * (isRoleDm(p.role) ? 24 : 18);
                 const ty = clamp(p.anchorY, 12, PITCH_H - 12);
                 movePlayerToward(p, tx, ty, 0.82);
               }
@@ -1120,28 +1191,28 @@
             const ownGxGk = spIsHome ? 0 : PITCH_W;
             if (p.side === spSide) {
               let tx, ty;
-              if (p.role === 'CB') {
+              if (isRoleCb(p.role)) {
                 tx = ownGxGk + dir * 24;
                 ty = clamp(p.anchorY < PITCH_H / 2 ? 22 : (PITCH_H - 22), 12, PITCH_H - 12);
-              } else if (p.role === 'LB' || p.role === 'RB') {
+              } else if (isRoleFb(p.role)) {
                 tx = ownGxGk + dir * 32;
                 ty = clamp(p.anchorY < PITCH_H / 2 ? 9 : (PITCH_H - 9), 6, PITCH_H - 6);
-              } else if (p.role === 'DM' || p.role === 'CM') {
-                tx = ownGxGk + dir * (p.role === 'DM' ? 43 : 51);
+              } else if (isRoleDm(p.role) || isRoleCm(p.role) || isRoleWideMid(p.role)) {
+                tx = ownGxGk + dir * (isRoleDm(p.role) ? 43 : 51);
                 ty = clamp(p.anchorY, 12, PITCH_H - 12);
               } else {
-                // FW/WGはハーフウェイを越えて中盤〜前線の競り合い位置へ押し上げる
-                tx = ownGxGk + dir * (p.role === 'CF' ? 62 : 58);
+                // FW/WG/AMはハーフウェイを越えて中盤〜前線の競り合い位置へ押し上げる
+                tx = ownGxGk + dir * (isRoleFw(p.role) ? 62 : 58);
                 ty = clamp(p.anchorY, 10, PITCH_H - 10);
               }
               movePlayerToward(p, tx, ty, 1.05);
             } else {
               // 相手側もペナルティエリア前から中盤・自陣方向へラインを引き上げて密集を解消
               let tx, ty;
-              if (p.role === 'CF' || p.role === 'LW' || p.role === 'RW') {
+              if (isRoleAtk(p.role)) {
                 tx = ownGxGk + dir * 30;
                 ty = clamp(p.anchorY, 10, PITCH_H - 10);
-              } else if (p.role === 'DM' || p.role === 'CM') {
+              } else if (isRoleDm(p.role) || isRoleCm(p.role) || isRoleWideMid(p.role)) {
                 tx = ownGxGk + dir * 52;
                 ty = clamp(p.anchorY, 12, PITCH_H - 12);
               } else {
@@ -1981,10 +2052,10 @@
           } else if (isAtk && nearest1 && p.id === nearest1.id && !holder) {
             // ルーズボールを追いに行く
             movePlayerToward(p, ball.x, ball.y, 0.98);
-          } else if (inSideTransition && !inOppFinalThird && (p.role === 'CF' || p.role === 'LW' || p.role === 'RW')) {
+          } else if (inSideTransition && !inOppFinalThird && (isRoleFw(p.role) || isRoleWideAtk(p.role) || isRoleAm(p.role))) {
             // カウンター・トランジション時の裏抜けスプリント
-            const runX = clamp(ball.x + dir * (p.role === 'CF' ? 24 : 20), 10, PITCH_W - 10);
-            const runY = p.role === 'CF'
+            const runX = clamp(ball.x + dir * (isRoleFw(p.role) ? 24 : 20), 10, PITCH_W - 10);
+            const runY = isRoleFw(p.role)
               ? clamp(PITCH_H / 2 + (ball.y < PITCH_H / 2 ? 4 : -4), 16, PITCH_H - 16)
               : clamp(p.anchorY, 7, PITCH_H - 7);
             movePlayerToward(p, runX, runY, 1.02);
@@ -1992,18 +2063,18 @@
             // 守備側ファイナルサード密集ブロック（ボックス内〜バイタルをコンパクトに固める）
             const ballSideShiftY = (ball.y - PITCH_H / 2) * 0.34;
             let tx, ty;
-            if (p.role === 'CB') {
+            if (isRoleCb(p.role)) {
               tx = ownGx + dir * (8.5 + (p.idx % 2) * 2.2);
               ty = clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.42 + ballSideShiftY * 0.65, 14, PITCH_H - 14);
-            } else if (p.role === 'LB' || p.role === 'RB') {
+            } else if (isRoleFb(p.role)) {
               tx = ownGx + dir * 11.5;
               ty = clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.56 + ballSideShiftY * 0.75, 10, PITCH_H - 10);
-            } else if (p.role === 'DM' || p.role === 'CM') {
-              tx = ownGx + dir * (p.role === 'DM' ? 16.5 : 19.5);
+            } else if (isRoleDm(p.role) || isRoleCm(p.role) || isRoleWideMid(p.role)) {
+              tx = ownGx + dir * (isRoleDm(p.role) ? 16.5 : 19.5);
               ty = clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.52 + ballSideShiftY * 0.85, 12, PITCH_H - 12);
             } else {
-              // FW/WGも中盤付近まで戻ってカウンター待機
-              tx = ownGx + dir * (p.role === 'CF' ? 38 : 28);
+              // FW/WG/AMも中盤付近まで戻ってカウンター待機
+              tx = ownGx + dir * (isRoleFw(p.role) ? 38 : 28);
               ty = clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.72 + ballSideShiftY * 0.4, 8, PITCH_H - 8);
             }
             movePlayerToward(p, tx, ty, 0.86);
@@ -2011,16 +2082,20 @@
             // 攻撃側ファイナルサード密集（ボックス内ニア/ファー/バイタルへ飛び込む）
             const ballIsTop = ball.y < PITCH_H / 2;
             let tx, ty;
-            if (p.role === 'CF') {
+            if (isRoleFw(p.role)) {
               tx = oppGx - dir * 9.5;
-              ty = clamp(PITCH_H / 2 + (ballIsTop ? 3.5 : -3.5), GOAL_Y_MIN - 4, GOAL_Y_MAX + 4);
-            } else if (p.role === 'LW' || p.role === 'RW') {
+              ty = clamp(p.anchorY * 0.45 + (PITCH_H / 2 + (ballIsTop ? 3.5 : -3.5)) * 0.55, GOAL_Y_MIN - 6, GOAL_Y_MAX + 6);
+            } else if (isRoleWideAtk(p.role) || isRoleWideMid(p.role)) {
               const isSameSide = (p.anchorY < PITCH_H / 2) === ballIsTop;
-              tx = oppGx - dir * (isSameSide ? 13.5 : 10.5);
+              const wideDepth = isRoleWideMid(p.role) ? (isSameSide ? 16.5 : 14.5) : (isSameSide ? 13.5 : 10.5);
+              tx = oppGx - dir * wideDepth;
               ty = isSameSide
                 ? clamp(ballIsTop ? 13 : PITCH_H - 13, 6, PITCH_H - 6)
                 : clamp(PITCH_H / 2 + (ballIsTop ? 9.5 : -9.5), 14, PITCH_H - 14);
-            } else if (p.role === 'CM') {
+            } else if (isRoleAm(p.role)) {
+              tx = oppGx - dir * 15.5;
+              ty = clamp(PITCH_H / 2 + (ballIsTop ? -3.0 : 3.0), 14, PITCH_H - 14);
+            } else if (isRoleCm(p.role)) {
               const isNearCm = (p.anchorY < PITCH_H / 2) === ballIsTop;
               const ballWide = Math.abs(ball.y - PITCH_H / 2) > 15;
               // サイド突破時は1枚がペナルティスポット後方（マイナス折り返し地点）へ、もう1枚はバイタル中央へ
@@ -2028,10 +2103,10 @@
               ty = ballWide
                 ? (isNearCm ? clamp(PITCH_H / 2 + (ballIsTop ? -2.5 : 2.5), 16, PITCH_H - 16) : clamp(PITCH_H / 2 + (ballIsTop ? 7.5 : -7.5), 14, PITCH_H - 14))
                 : clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.55 + (ball.y - PITCH_H / 2) * 0.2, 12, PITCH_H - 12);
-            } else if (p.role === 'DM') {
+            } else if (isRoleDm(p.role)) {
               tx = oppGx - dir * 26;
               ty = clamp(PITCH_H / 2 + (ball.y - PITCH_H / 2) * 0.35, 16, PITCH_H - 16);
-            } else if (p.role === 'LB' || p.role === 'RB') {
+            } else if (isRoleFb(p.role)) {
               tx = oppGx - dir * 29;
               ty = clamp(p.anchorY + (ball.y - PITCH_H / 2) * 0.15, 6, PITCH_H - 6);
             } else {
@@ -2040,7 +2115,7 @@
               ty = clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.65, 16, PITCH_H - 16);
             }
             movePlayerToward(p, tx, ty, 0.88);
-          } else if (isAtk && (p.role === 'CF' || p.role === 'LW' || p.role === 'RW') && ballXRatio * dir > 0.1) {
+          } else if (isAtk && (isRoleFw(p.role) || isRoleWideAtk(p.role) || isRoleAm(p.role)) && ballXRatio * dir > 0.1) {
             // 前線サポートラン
             const tx = clamp(p.anchorX + ballXRatio * 20, 12, PITCH_W - 12);
             const ty = clamp(p.anchorY + (ball.y - PITCH_H / 2) * 0.25, 6, PITCH_H - 6);
@@ -2212,12 +2287,11 @@
               const inOppPenBox = Math.abs(holderOppGx - holder.x) <= 16.5 && Math.abs(holder.y - PITCH_H / 2) <= 20.15;
               const distOppG = dist2(holder.x, holder.y, holderOppGx, PITCH_H / 2);
               if (inOppPenBox && rng() < 0.00038) {
-                // ペナルティキック獲得
+                // ペナルティキック獲得（指定PKキッカーを最優先）
                 const pkSide = holder.side;
                 const pkX = holderIsHome ? (PITCH_W - 11.0) : 11.0;
                 const pkY = PITCH_H / 2;
-                const cands = (holderIsHome ? homePlayers : awayPlayers).filter(m => !m.isGk);
-                const pkTaker = cands.slice().sort((a, b) => ((b.role === 'CF' ? 8 : 0) + b.ovr) - ((a.role === 'CF' ? 8 : 0) + a.ovr))[0] || holder;
+                const pkTaker = pickDesignatedPkTaker(pkSide, holder);
                 ball.x = pkX; ball.y = pkY; ball.z = 0;
                 ball.vx = 0; ball.vy = 0; ball.vz = 0;
                 ball.holderId = null;
@@ -2228,12 +2302,11 @@
                 events.push({ type: 'penalty', side: pkSide, minute, t: timeSec, actorId: pkTaker.id, actorName: pkTaker.name, x: pkX, y: pkY });
                 break;
               } else if (!inOppPenBox && distOppG >= 17.5 && distOppG <= 31.0 && Math.abs(holder.y - PITCH_H / 2) <= 20 && rng() < 0.0022) {
-                // 直接フリーキック獲得
+                // 直接フリーキック獲得（指定セットプレーキッカーを最優先）
                 const fkSide = holder.side;
                 const fkX = clamp(holder.x, 8, PITCH_W - 8);
                 const fkY = clamp(holder.y, 8, PITCH_H - 8);
-                const cands = (holderIsHome ? homePlayers : awayPlayers).filter(m => !m.isGk);
-                const fkTaker = cands.slice().sort((a, b) => ((b.role === 'CM' || b.role === 'LW' || b.role === 'RW' ? 4 : 0) + b.ovr * 0.25 - dist2(b.x, b.y, fkX, fkY) * 0.8) - ((a.role === 'CM' || a.role === 'LW' || a.role === 'RW' ? 4 : 0) + a.ovr * 0.25 - dist2(a.x, a.y, fkX, fkY) * 0.8))[0] || holder;
+                const fkTaker = pickDesignatedSetPieceTaker(fkSide, fkX, fkY, holder);
                 ball.x = fkX; ball.y = fkY; ball.z = 0;
                 ball.vx = 0; ball.vy = 0; ball.vz = 0;
                 ball.holderId = null;

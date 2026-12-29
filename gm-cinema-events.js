@@ -1416,10 +1416,32 @@
         bg: 'morning',
         divCode,
         dateText: dateStr,
-        kicker: '電撃獲得',
+        kicker: (() => {
+          const feeNum = Number(fee) || 0;
+          const ageNum = Number(pl.age) || 24;
+          if (feeNum >= 50000) return '大型補強';
+          if (ageNum <= 21) return '逸材確保';
+          const kickers = ['移籍成立', '完全移籍', '電撃獲得', '待望の補強'];
+          const seed = String(pl.id || pl.name || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+          return kickers[seed % kickers.length];
+        })(),
         kickerTone: 'gold',
-        subKicker: `${club.name} 大型補強`,
-        headline: `${club.name}電撃獲得　${pl.fullName || pl.name}加入が決定`,
+        subKicker: `${club.name} 戦力強化`,
+        headline: (() => {
+          const feeNum = Number(fee) || 0;
+          const ageNum = Number(pl.age) || 24;
+          const pFull = pl.fullName || pl.name;
+          if (feeNum >= 50000) return `${club.name}、${pFull}を大型補強　${feeText}で決着`;
+          if (ageNum <= 21) return `${club.name}が逸材${pFull}を確保　未来を託す契約`;
+          const variants = [
+            `${club.name}、${pFull}の完全移籍を発表　新戦力合流`,
+            `${club.name}が${pos}の${pFull}を獲得　戦力強化へ前進`,
+            `${club.name}、待望の${pFull}獲得が決定　${years}年契約`,
+            `${club.name}が${pFull}を電撃獲得　加入が正式決定`
+          ];
+          const seed = String(pl.id || pl.name || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+          return variants[seed % variants.length];
+        })(),
         byline: '移籍市場担当・本紙特派員',
         lead: `${club.name}は${feeText}で${pos}の${pl.fullName || pl.name}を獲得し、${years}年契約を結んだ。${gmName}GMが仕掛けた大型補強により、今季の戦力図が大きく塗り替わる。`,
         photoBg: 'assets/images/ui/cin_signing_bg.webp',

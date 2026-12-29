@@ -666,6 +666,7 @@ function selectPkKickerPool(club) {
     }));
   }
   const pool = active.length >= 5 ? active : nonRetired;
+  const designatedPkId = club && club.roles && club.roles.pkKickerId ? String(club.roles.pkKickerId) : null;
   const scored = pool.map(p => {
     const pos = p.primaryPosition || p.assignedPos || p.pos || 'MF';
     const isGk = pos === 'GK';
@@ -674,13 +675,14 @@ function selectPkKickerPool(club) {
     const atk = pAttrs ? (pAttrs.finishing * 0.65 + pAttrs.passing * 0.35) : ovr;
     const ment = p.mentality || (pAttrs ? pAttrs.stamina : ovr);
     const posBias = isGk ? -25 : ((pos === 'CF' || pos === 'ST' || pos === 'AM' || pos === 'LW' || pos === 'RW') ? 8 : (pos === 'CM' || pos === 'DM' || pos === 'LM' || pos === 'RM' ? 3 : -2));
+    const isDesignated = designatedPkId && p.id && String(p.id) === designatedPkId;
     return {
       id: p.id || `${club.id}_${p.name}`,
       name: p.name || '選手',
       pos,
       squadNumber: p.squadNumber || null,
-      pkSkill: ovr * 0.55 + atk * 0.30 + ment * 0.15 + posBias,
-      sortScore: atk * 0.65 + ovr * 0.35 + posBias * 2
+      pkSkill: ovr * 0.55 + atk * 0.30 + ment * 0.15 + posBias + (isDesignated ? 3 : 0),
+      sortScore: (isDesignated ? 10000 : 0) + atk * 0.65 + ovr * 0.35 + posBias * 2
     };
   }).sort((a, b) => b.sortScore - a.sortScore);
   return scored.slice(0, Math.min(11, scored.length));

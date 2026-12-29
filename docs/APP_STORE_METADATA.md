@@ -66,6 +66,6 @@ Bundle ID: `com.koeita.footballgm`
 - アプリ内課金は非消費型（買い切り）3商品で、設定画面の「ストア」から購入でき、「復元」ボタンからいつでも復元できます。
 - 審査中に広告表示や課金を確認される際は、初回起動から「次へ」でゲームを開始し、右上歯車アイコン（設定）→「ストア」をご確認ください。
 
-## 7. URL（公開URLへ差し替えて登録）
-- **プライバシーポリシーURL**: `https://<YOUR-DOMAIN>/privacy-policy.html`
-- **サポートURL**: `https://<YOUR-DOMAIN>/support.html`
+## 7. URL（公開済み）
+- **プライバシーポリシーURL**: `https://footballgm-support.koeita.workers.dev/privacy-policy.html`
+- **サポートURL**: `https://footballgm-support.koeita.workers.dev/support.html`
