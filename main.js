@@ -23093,12 +23093,24 @@ function renderFinanceBudgetPanel() {
   const transferCls = getTransferBudgetStatusClass(summary.transferBudget);
   const wageRemCls = getWageRemainingStatusClass(summary.remainingWageWeekly);
 
-  // 予算配分スライダー計算
+  // 予算配分スライダー計算（移籍0〜週給0の全幅ではなく、現在値を中心に現実的な調整幅で細かく操作できるレンジ）
   const step = summary.stepTransfer || 52;
-  const pool = Math.max(0, summary.maxTransferBudget - summary.minTransferBudget);
+  const hardMin = summary.minTransferBudget;
+  const hardMax = summary.maxTransferBudget;
+  const leftAvail = Math.max(0, summary.transferBudget - hardMin);
+  const rightAvail = Math.max(0, hardMax - summary.transferBudget);
+  const baseHalfSpan = Math.max(step * 50, Math.round((Math.max(summary.annualPayroll * 0.22, summary.transferBudget * 0.20)) / step) * step);
+  const leftSpan = Math.min(leftAvail, Math.max(Math.round((rightAvail * 1.4) / step) * step, baseHalfSpan));
+  const rightSpan = Math.min(rightAvail, Math.max(Math.round((leftSpan * 1.4) / step) * step, baseHalfSpan));
+  const sliderMinTransfer = summary.transferBudget - leftSpan;
+  const sliderMaxTransfer = summary.transferBudget + rightSpan;
+  const maxAddWageWeekly = Math.round(leftSpan / step);
+  const maxAddTransferK = rightSpan;
+
+  const pool = Math.max(0, sliderMaxTransfer - sliderMinTransfer);
   const calcSliderTrackPct = (tVal) => {
     if (pool <= 0) return 50;
-    const pct = ((tVal - summary.minTransferBudget) / pool) * 100;
+    const pct = ((tVal - sliderMinTransfer) / pool) * 100;
     return Math.max(0, Math.min(100, Number(pct.toFixed(1))));
   };
   const initSliderPct = calcSliderTrackPct(summary.transferBudget);
@@ -23183,16 +23195,16 @@ function renderFinanceBudgetPanel() {
             id="finance-budget-slider"
             class="finance-range-slider"
             style="--slider-pct:${initSliderPct}%"
-            min="${summary.minTransferBudget}"
-            max="${summary.maxTransferBudget}"
+            min="${sliderMinTransfer}"
+            max="${sliderMaxTransfer}"
             step="${step}"
             value="${summary.transferBudget}"
             aria-label="移籍予算と週給予算の配分スライダー"
             ${summary.canReallocate ? '' : 'disabled'}
           >
-          <div class="finance-slider-bounds">
-            <span>← 週給枠を増やす</span>
-            <span>移籍予算を増やす →</span>
+          <div class="finance-slider-bounds mono">
+            <span>← 週給 ${maxAddWageWeekly > 0 ? `+${formatWage(maxAddWageWeekly).replace('/週', '')}` : '上限'}</span>
+            <span>移籍 ${maxAddTransferK > 0 ? `+${formatMoney(maxAddTransferK)}` : '上限'} →</span>
           </div>
         </div>
         <div class="finance-apply-row">
@@ -23472,7 +23484,7 @@ function renderFinanceBudgetPanel() {
   const deltaWageEl = document.getElementById('finance-delta-wage');
 
   const updatePreview = (rawVal) => {
-    const clamped = Math.max(summary.minTransferBudget, Math.min(summary.maxTransferBudget, Number(rawVal) || 0));
+    const clamped = Math.max(sliderMinTransfer, Math.min(sliderMaxTransfer, Number(rawVal) || 0));
     const stepDiff = Math.round((clamped - summary.transferBudget) / step);
     const nextTransfer = summary.transferBudget + stepDiff * step;
     const nextWage = summary.wageBudgetWeekly - stepDiff;
@@ -23524,9 +23536,9 @@ function renderFinanceBudgetPanel() {
       const rect = sliderEl.getBoundingClientRect();
       if (!rect || rect.width <= 0) return;
       const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-      const rawTarget = summary.minTransferBudget + (summary.maxTransferBudget - summary.minTransferBudget) * ratio;
+      const rawTarget = sliderMinTransfer + (sliderMaxTransfer - sliderMinTransfer) * ratio;
       const stepDiff = Math.round((rawTarget - summary.transferBudget) / step);
-      const snapped = Math.max(summary.minTransferBudget, Math.min(summary.maxTransferBudget, summary.transferBudget + stepDiff * step));
+      const snapped = Math.max(sliderMinTransfer, Math.min(sliderMaxTransfer, summary.transferBudget + stepDiff * step));
       sliderEl.value = snapped;
       updatePreview(snapped);
     };
@@ -38762,13 +38774,17 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
         </div>
       `).join('');
 
+      const isFullPicked = effectiveNeedCount > 0 && pickedIds.length >= effectiveNeedCount;
       const newHtml = effectiveNeedCount > 0 ? offers.map(o => {
         const isSel = pickedIds.includes(o.id);
+        const isDimmed = !isSel && isFullPicked;
         return `
-          <div class="sponsor-option-row ${isSel ? 'is-selected' : ''}"
+          <div class="sponsor-option-row is-partner-pick ${isSel ? 'is-selected' : ''} ${isDimmed ? 'is-limit-dimmed' : ''}"
                data-sponsor-pick="${o.id}"
-               role="button"
+               role="checkbox"
+               aria-checked="${isSel ? 'true' : 'false'}"
                tabindex="0">
+            <span class="sponsor-pick-check ${isSel ? 'is-checked' : ''}" aria-hidden="true">${isSel ? '✓' : ''}</span>
             ${typeof getSponsorLogoSvg === 'function' ? `<div class="sponsor-option-logo">${getSponsorLogoSvg(o, o.sector)}</div>` : ''}
             <div class="sponsor-option-main">
               <div class="sponsor-option-top">
@@ -38793,14 +38809,14 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
         ? `<div class="sponsor-expired-empty">受付終了（期限 ${st.deadlineLabel}）</div>`
         : '';
 
-      const partnerLeftLabel = curIsEditable && effectiveNeedCount > 0
-        ? `あと ${effectiveNeedCount}社選択`
+      const partnerCountLabel = curIsEditable && effectiveNeedCount > 0
+        ? `選択中 <strong class="${pickedIds.length >= effectiveNeedCount ? 'accent-green' : 'accent-gold'}">${pickedIds.length}/${effectiveNeedCount}社</strong>`
         : (existingPartners.length >= 2 ? '2社契約済' : '受付終了');
 
       listHtml = `
         <div class="sponsor-slot-summary">
-          <span class="mono">${partnerLeftLabel}</span>
-          ${deadlineMetaHtml || ''}
+          ${deadlineMetaHtml || '<span class="mono">受付終了</span>'}
+          <span class="mono">${partnerCountLabel}</span>
         </div>
         <div class="sponsor-options-list">${existingHtml}${newHtml}${expiredEmptyHtml}</div>
       `;
@@ -38995,10 +39011,16 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
           const curArr = Array.isArray(st.selectedBySlot.partners) ? [...st.selectedBySlot.partners] : [];
           const idx = curArr.indexOf(pickId);
           if (idx >= 0) {
-            if (curArr.length > 1) curArr.splice(idx, 1);
-          } else {
-            if (curArr.length >= maxPick) curArr.shift();
+            // 選択済みをタップしたら素直に解除
+            curArr.splice(idx, 1);
+          } else if (curArr.length < maxPick) {
             curArr.push(pickId);
+          } else {
+            // 上限到達時は勝手に上書きせず案内
+            if (typeof showToast === 'function') {
+              showToast(`パートナーは${maxPick}社まで選択できます。変更する場合は選択中の社を先にタップして解除してください。`, 'info');
+            }
+            return;
           }
           st.selectedBySlot.partners = curArr;
         } else {
@@ -39013,12 +39035,19 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
     if (sponsorFooterEl) {
       sponsorFooterEl.classList.toggle('hidden', st.editableSet.size === 0);
     }
+    const partnerNeedRemain = (() => {
+      if (!st.editableSet.has('partners')) return 0;
+      const exCnt = (st.club.sponsors.partners || []).filter(Boolean).length;
+      const needCnt = Math.max(0, 2 - exCnt);
+      const curPickedCnt = Array.isArray(st.selectedBySlot.partners) ? st.selectedBySlot.partners.length : 0;
+      return Math.max(0, needCnt - curPickedCnt);
+    })();
     const confirmBtn = document.getElementById('btn-confirm-sponsor-modal');
     if (confirmBtn) {
-      confirmBtn.disabled = st.editableSet.size === 0;
+      confirmBtn.disabled = st.editableSet.size === 0 || partnerNeedRemain > 0;
       confirmBtn.textContent = st.editableSet.size === 0
         ? (st.isWindowExpired ? '受付終了' : 'すべて契約中')
-        : '契約を確定する';
+        : (partnerNeedRemain > 0 ? `パートナーをあと${partnerNeedRemain}社選択` : '契約を確定する');
     }
     const deferBtnInRender = document.getElementById('btn-defer-sponsor-modal');
     if (deferBtnInRender) {
@@ -60479,14 +60508,16 @@ function openBulkPlayerRenewalModal() {
                 <div class="bulk-renewal-name-line">
                   <span class="pos-inline pos-${escapeCommHtml(it.player.pos)}">${escapeCommHtml(it.player.pos)}</span>
                   <span class="bulk-renewal-name">${escapeCommHtml(it.player.name)}</span>
+                </div>
+                <div class="bulk-renewal-meta mono">
+                  <span>${it.player.age}歳 · OVR ${it.ovr} · ${it.demandYears}年</span>
                   ${it.agentCfg ? `<span class="bulk-renewal-agent-tag ${it.agentCfg.colorClass}">代理人:${it.agentCfg.shortLabel}</span>` : ''}
                 </div>
-                <div class="bulk-renewal-meta mono">${it.player.age}歳 · OVR ${it.ovr} · ${it.demandYears}年</div>
               </div>
             </div>
             <div class="bulk-renewal-right mono">
-              <div class="bulk-renewal-wage">${formatWage(it.demandWage)}</div>
-              <div class="bulk-renewal-sub ${it.deltaWage > 0 ? 'text-warn' : 'accent-green'}">${it.deltaWage >= 0 ? '+' : ''}${formatWage(it.deltaWage)} · 一時金+手数料 ${formatMoney(it.upfrontTotal)}</div>
+              <div class="bulk-renewal-wage">${formatWage(it.demandWage)} <span class="bulk-renewal-delta ${it.deltaWage > 0 ? 'text-warn' : 'accent-green'}">(${it.deltaWage >= 0 ? '+' : ''}${formatWage(it.deltaWage).replace('/週', '')})</span></div>
+              <div class="bulk-renewal-sub">一時金+手数料 ${formatMoney(it.upfrontTotal)}</div>
             </div>
           </label>
         `).join('')}
