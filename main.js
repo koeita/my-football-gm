@@ -2106,11 +2106,13 @@ function advanceCalendarDay(skipRender = false) {
     }
     stopAdvancingCalendar();
     if (!gameState.isSeasonOver) {
-      processSeasonEnd(Boolean(skipRender));
+      processSeasonEnd(Boolean(isFastForwardingSeason));
     }
     if (!skipRender) {
       renderAll();
-      if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') saveGameToStorage(false);
+    }
+    if (!isFastForwardingSeason && gameState.hasStartedOnce && typeof saveGameToStorage === 'function') {
+      saveGameToStorage(false);
     }
     return true;
   }
@@ -2528,10 +2530,12 @@ function advanceCalendarDay(skipRender = false) {
       // リーグ全節・全カップ戦完了時は他イベント重複時も確実にシーズン終了へ移行
       deferGmModalsUntilDaySlide = false;
       stopAdvancingCalendar();
-      processSeasonEnd(Boolean(skipRender));
+      processSeasonEnd(Boolean(isFastForwardingSeason));
       if (!skipRender) {
         renderAll();
-        if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') saveGameToStorage(false);
+      }
+      if (!isFastForwardingSeason && gameState.hasStartedOnce && typeof saveGameToStorage === 'function') {
+        saveGameToStorage(false);
       }
       dayAdvanceResult = true;
     }
@@ -7501,6 +7505,9 @@ function processSeasonEnd(isSkipped = false) {
   }
   gameState.paidPayrollWeeks = 52;
 
+  const seasonTargetRank = playerClub ? (playerClub.targetRank || 4) : 4;
+  const seasonTargetLabel = playerClub ? (playerClub.targetLabel || `${seasonTargetRank}位以内`) : `${seasonTargetRank}位以内`;
+
   // 昇降格判定（PO勝者含む）を先に確定し、スポンサー昇格ボーナスの精算に反映させる
   const promoRelResult = (typeof evaluatePromotionAndRelegation === 'function')
     ? evaluatePromotionAndRelegation()
@@ -7863,9 +7870,11 @@ function processSeasonEnd(isSkipped = false) {
   gameState.lastSettlement = {
     season: gameState.season,
     rank: playerRank,
-    targetRank: playerClub.targetRank,
-    targetLabel: playerClub.targetLabel,
-    targetAchieved: playerRank <= playerClub.targetRank,
+    targetRank: seasonTargetRank,
+    targetLabel: seasonTargetLabel,
+    targetAchieved: playerRank <= seasonTargetRank,
+    nextTargetRank: (playerClub && typeof playerClub._nextSeasonTargetRank === 'number') ? playerClub._nextSeasonTargetRank : seasonTargetRank,
+    nextTargetLabel: (playerClub && playerClub._nextSeasonTargetLabel) ? playerClub._nextSeasonTargetLabel : seasonTargetLabel,
     targetBonus,
     prize: playerPrize,
     sponsorIncome: playerSponsorIncome,
@@ -8172,7 +8181,7 @@ function processSeasonEnd(isSkipped = false) {
     const pledgeSeason = Number(gameState.gmProfile.pressConference.season || 1);
     const shouldEvalPledge = !evalSeasons.includes(curFinSeason) && evalSeasons.length === 0 && curFinSeason === pledgeSeason;
     if (shouldEvalPledge) {
-      const targetRankNum = Number(playerClub.targetRank || 10);
+      const targetRankNum = Number(seasonTargetRank || playerClub.targetRank || 10);
       const rankNum = Number(playerRank || 10);
       const metLeagueTarget = rankNum <= targetRankNum;
       const beatLeagueTarget = rankNum < targetRankNum || rankNum === 1;
@@ -8278,7 +8287,7 @@ function processSeasonEnd(isSkipped = false) {
   };
 
   if (!isSkipped && !gameState.isGameOver && typeof GmCinemaEvents !== 'undefined' && typeof GmCinemaEvents.openSeasonEpilogue === 'function') {
-    GmCinemaEvents.openSeasonEpilogue({
+    const epilogueOpened = GmCinemaEvents.openSeasonEpilogue({
       club: playerClub,
       season: finishedSeasonNum || gameState.season || 1,
       divCode: seasonDivLabel,
@@ -8290,7 +8299,7 @@ function processSeasonEnd(isSkipped = false) {
         ? gameState.midSeasonAppointment
         : null
     }, proceedSeasonEndGuide);
-    return;
+    if (epilogueOpened !== false) return;
   }
 
   if (!isSkipped && !gameState.isGameOver) {
@@ -8402,27 +8411,29 @@ function updateClubReputationsAndTargetsAtSeasonEnd(standingsByDiv, promoRelResu
       }
       club.reputation = clamp(Math.round(nextRep), 500, maxRep);
 
-      // 同一ディビジョン残留クラブの翌季目標を今季成績・クラブ格に応じて再設定
+      // 同一ディビジョン残留クラブの翌季目標を今季成績・クラブ格に応じて算出し、次シーズン開幕時に反映する（今季総括での目標すり替わりを防止）
       if (!isPromoted && !isRelegated) {
+        let nextTRank = club.targetRank;
+        let nextTLabel = club.targetLabel;
         if (divKey === 'd1') {
           if (rank === 1) {
-            club.targetRank = 1;
-            club.targetLabel = 'リーグ優勝（連覇）';
+            nextTRank = 1;
+            nextTLabel = 'リーグ優勝（連覇）';
           } else if (rank <= 2 || club.reputation >= 7600) {
-            club.targetRank = 2;
-            club.targetLabel = '2位以内（優勝争い）';
+            nextTRank = 2;
+            nextTLabel = '2位以内（優勝争い）';
           } else if (rank <= 5 || club.reputation >= 6400) {
-            club.targetRank = 4;
-            club.targetLabel = '4位以内（ECT出場圏）';
+            nextTRank = 4;
+            nextTLabel = '4位以内（ECT出場圏）';
           } else if (rank <= 8 || club.reputation >= 5200) {
-            club.targetRank = 6;
-            club.targetLabel = '6位以内（欧州大会圏）';
+            nextTRank = 6;
+            nextTLabel = '6位以内（欧州大会圏）';
           } else if (rank <= 13) {
-            club.targetRank = 10;
-            club.targetLabel = '10位以内（トップハーフ）';
+            nextTRank = 10;
+            nextTLabel = '10位以内（トップハーフ）';
           } else {
-            club.targetRank = d1StayTarget;
-            club.targetLabel = `${d1StayTarget}位以内（残留）`;
+            nextTRank = d1StayTarget;
+            nextTLabel = `${d1StayTarget}位以内（残留）`;
           }
         } else if (divKey === 'd2') {
           const d2MetaTarget = typeof getDivisionMeta === 'function' ? getDivisionMeta('d2') : null;
@@ -8432,38 +8443,40 @@ function updateClubReputationsAndTargetsAtSeasonEnd(standingsByDiv, promoRelResu
           const d2StayRank = d2ClubCnt <= 18 ? 15 : (d2ClubCnt <= 20 ? 17 : 21);
           const d2MidRank = d2ClubCnt <= 18 ? 10 : 12;
           if (rank <= d2PoEnd || club.reputation >= 3600) {
-            club.targetRank = d2PoEnd;
-            club.targetLabel = isRelPoD2Target ? '3位以内（入れ替え戦圏）' : `${d2PoEnd}位以内（昇格PO圏）`;
+            nextTRank = d2PoEnd;
+            nextTLabel = isRelPoD2Target ? '3位以内（入れ替え戦圏）' : `${d2PoEnd}位以内（昇格PO圏）`;
           } else if (rank <= d2MidRank + 2) {
-            club.targetRank = d2MidRank;
-            club.targetLabel = `${d2MidRank}位以内（中位定着）`;
+            nextTRank = d2MidRank;
+            nextTLabel = `${d2MidRank}位以内（中位定着）`;
           } else {
-            club.targetRank = d2StayRank;
-            club.targetLabel = `${d2StayRank}位以内（D2残留）`;
+            nextTRank = d2StayRank;
+            nextTLabel = `${d2StayRank}位以内（D2残留）`;
           }
         } else if (divKey === 'd3') {
           if (rank <= 6 || club.reputation >= 2100) {
-            club.targetRank = 6;
-            club.targetLabel = '6位以内（昇格PO圏）';
+            nextTRank = 6;
+            nextTLabel = '6位以内（昇格PO圏）';
           } else if (rank <= 14) {
-            club.targetRank = 12;
-            club.targetLabel = '12位以内（中位定着）';
+            nextTRank = 12;
+            nextTLabel = '12位以内（中位定着）';
           } else {
-            club.targetRank = 20;
-            club.targetLabel = '20位以内（D3残留）';
+            nextTRank = 20;
+            nextTLabel = '20位以内（D3残留）';
           }
         } else {
           if (rank <= 7 || club.reputation >= 1200) {
-            club.targetRank = 7;
-            club.targetLabel = '7位以内（昇格PO圏）';
+            nextTRank = 7;
+            nextTLabel = '7位以内（昇格PO圏）';
           } else if (rank <= 15) {
-            club.targetRank = 14;
-            club.targetLabel = '14位以内（中位定着）';
+            nextTRank = 14;
+            nextTLabel = '14位以内（中位定着）';
           } else {
-            club.targetRank = 20;
-            club.targetLabel = '20位以内（残留・建て直し）';
+            nextTRank = 20;
+            nextTLabel = '20位以内（残留・建て直し）';
           }
         }
+        club._nextSeasonTargetRank = nextTRank;
+        club._nextSeasonTargetLabel = nextTLabel;
       }
     });
   }
@@ -15960,7 +15973,14 @@ function startNextSeason() {
   gameState.pendingRetirementConsultations = [];
   if (typeof getAllManagedLeagueClubs === 'function') {
     for (const mc of getAllManagedLeagueClubs()) {
-      if (!mc || !Array.isArray(mc.players)) continue;
+      if (!mc) continue;
+      if (typeof mc._nextSeasonTargetRank === 'number') {
+        mc.targetRank = mc._nextSeasonTargetRank;
+        if (mc._nextSeasonTargetLabel) mc.targetLabel = mc._nextSeasonTargetLabel;
+        delete mc._nextSeasonTargetRank;
+        delete mc._nextSeasonTargetLabel;
+      }
+      if (!Array.isArray(mc.players)) continue;
       mc.players.forEach(pl => {
         if (pl && pl.retirementStatus) pl.retirementStatus = null;
       });
@@ -61917,6 +61937,11 @@ function openSeasonSummaryHubModal(ctx = {}, options = {}) {
   // 年間総括が初めて開くタイミングで、設定ONかつ未実施なら総括会見を1回強制起動し、終了後に年間総括ハブを表示する
   const skipPressOnce = Boolean(options && options.skipPress);
   const pressEnabled = typeof appSettings === 'undefined' || appSettings.pressConferenceEnabled !== false;
+  const evalSeasonTargetRank = (ctx.settlement && typeof ctx.settlement.targetRank === 'number')
+    ? ctx.settlement.targetRank
+    : ((gameState.lastSettlement && typeof gameState.lastSettlement.targetRank === 'number')
+      ? gameState.lastSettlement.targetRank
+      : ((targetClub && targetClub.targetRank) || 4));
   if (
     !skipPressOnce
     && !gameState.isGameOver
@@ -61927,7 +61952,7 @@ function openSeasonSummaryHubModal(ctx = {}, options = {}) {
     const triggered = maybeTriggerPressConference(
       'season_end_review',
       {
-        achieved: targetRank <= ((targetClub && targetClub.targetRank) || 4),
+        achieved: targetRank <= evalSeasonTargetRank,
         rank: targetRank,
         divLabel: targetDivLabel
       },

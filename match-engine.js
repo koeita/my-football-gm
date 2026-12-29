@@ -3204,7 +3204,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
         handlePlayerMatchCompleted(matchData, { suppressModal: true, isSeasonClosing: canEndSeasonAfterPo });
       }
       if (canEndSeasonAfterPo) {
-        processSeasonEnd(true);
+        processSeasonEnd(Boolean(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason));
       }
       if (!(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
         renderAll();
@@ -3233,7 +3233,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     currentDay.played = true;
     if (gameState.currentWeek >= gameState.totalWeeks && (typeof hasRemainingCupMatches !== 'function' || !hasRemainingCupMatches())) {
       if (!(typeof maybeSchedulePlayerPromotionPlayoff === 'function' && maybeSchedulePlayerPromotionPlayoff())) {
-        processSeasonEnd(skipAnimation);
+        processSeasonEnd(Boolean(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason));
       }
       if (!(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
         renderAll();
@@ -3264,7 +3264,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     currentDay.played = true;
     if (gameState.currentWeek >= gameState.totalWeeks && (typeof hasRemainingCupMatches !== 'function' || !hasRemainingCupMatches())) {
       if (!(typeof maybeSchedulePlayerPromotionPlayoff === 'function' && maybeSchedulePlayerPromotionPlayoff())) {
-        processSeasonEnd(skipAnimation);
+        processSeasonEnd(Boolean(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason));
       }
       if (!(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
         renderAll();
@@ -3563,7 +3563,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       handlePlayerMatchCompleted(matchData, { suppressModal: true, isSeasonClosing: effectiveEndAfterCup });
     }
     if (effectiveEndAfterCup) {
-      processSeasonEnd(true);
+      processSeasonEnd(Boolean(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason));
     }
     if (!(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason)) {
       renderAll();
@@ -5718,7 +5718,7 @@ function playNextMatchweek(skipAnimation = false, quickSummary = false) {
       handlePlayerMatchCompleted(playerMatchData, { suppressModal: true, isSeasonClosing: effectiveEndNow });
     }
     if (effectiveEndNow) {
-      processSeasonEnd(true);
+      processSeasonEnd(Boolean(typeof isFastForwardingSeason !== 'undefined' && isFastForwardingSeason));
     } else if (typeof checkPostMatchEvents === 'function') {
       checkPostMatchEvents();
     }
