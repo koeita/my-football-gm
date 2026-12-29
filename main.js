@@ -355,9 +355,62 @@ function getMaxConcurrentPositionTrainingSlots() {
   return 2;
 }
 
+function findPlayerForPositionTraining(club, playerId) {
+  if (!club || !playerId) return null;
+  const topPlayer = Array.isArray(club.players) ? club.players.find(p => p && p.id === playerId) : null;
+  if (topPlayer) return { player: topPlayer, isYouth: false };
+  const youthPlayer = Array.isArray(club.youthSquad) ? club.youthSquad.find(p => p && p.id === playerId) : null;
+  if (youthPlayer) return { player: youthPlayer, isYouth: true };
+  return null;
+}
+
 function getActivePositionTrainingCount(club) {
-  if (!club || !Array.isArray(club.players)) return 0;
-  return club.players.filter(pl => pl && !(pl.loanStatus && pl.loanStatus.isLoanOut) && pl.positionTraining && pl.positionTraining.active && pl.positionTraining.targetPos).length;
+  if (!club) return 0;
+  const topCount = Array.isArray(club.players)
+    ? club.players.filter(pl => pl && !(pl.loanStatus && pl.loanStatus.isLoanOut) && pl.positionTraining && pl.positionTraining.active && pl.positionTraining.targetPos).length
+    : 0;
+  const youthCount = Array.isArray(club.youthSquad)
+    ? club.youthSquad.filter(pl => pl && pl.positionTraining && pl.positionTraining.active && pl.positionTraining.targetPos).length
+    : 0;
+  return topCount + youthCount;
+}
+
+function advancePlayerPositionTrainingDaily(club, p, isYouth = false) {
+  if (!club || !club.isPlayer || !p || !p.positionTraining || !p.positionTraining.active || !p.positionTraining.targetPos) return false;
+  const cEff = typeof getClubCoachingEffects === 'function' ? getClubCoachingEffects(club) : { analysisBonus: 0 };
+  const baseTrainStep = 2 + Math.round((cEff.analysisBonus || 0) * 3);
+  const ageMod = (p.age <= 23) ? 1 : ((p.age >= 30) ? -1 : 0);
+  const formBonus = (typeof getPlayerFormValue === 'function' && getPlayerFormValue(p) >= 80) ? 1 : 0;
+  const dailyTrainStep = Math.max(1, baseTrainStep + ageMod + formBonus);
+  p.positionTraining.progress = Math.min(100, (p.positionTraining.progress || 0) + dailyTrainStep);
+  if (p.positionTraining.progress >= 100) {
+    const tPos = p.positionTraining.targetPos;
+    const mode = p.positionTraining.mode || 'sub';
+    if (!Array.isArray(p.secondaryPositions)) p.secondaryPositions = [];
+    if (!Array.isArray(p.majorPositions)) {
+      const pri = p.primaryPosition || p.preferredPosition || p.pos;
+      p.majorPositions = [pri];
+    }
+
+    if (!Array.isArray(p.mainPositions)) p.mainPositions = [...(p.majorPositions || [p.pos])];
+    if (!Array.isArray(p.subPositions)) p.subPositions = [...(p.secondaryPositions || [])];
+
+    const labelName = isYouth ? `ユース ${p.name}` : `#${p.squadNumber || '-'} ${p.name}`;
+    if (mode === 'major') {
+      if (!p.mainPositions.includes(tPos)) p.mainPositions.push(tPos);
+      p.subPositions = p.subPositions.filter(pos => pos !== tPos);
+      addDailyLog(`【適性習得報告】コーチ陣より、${labelName} が [${tPos}] を本職水準で完全にモノにしたとの報告が上がりました。`);
+    } else {
+      if (!p.subPositions.includes(tPos)) p.subPositions.push(tPos);
+      addDailyLog(`【適性習得報告】${labelName} がトレーニングを通じて [${tPos}] でのプレー感覚を掴み、サブポジションとして実戦起用可能な水準に達しました。`);
+    }
+    p.majorPositions = p.mainPositions;
+    p.secondaryPositions = p.subPositions;
+    p.positionTrainingCount = (p.positionTrainingCount || 0) + 1;
+    p.positionTraining = null;
+    return true;
+  }
+  return false;
 }
 
 function getEligiblePositionTrainingTargets(player) {
@@ -390,8 +443,10 @@ function getEligiblePositionTrainingTargets(player) {
 function startPlayerPositionTraining(playerId, targetPos) {
   const playerClub = getPlayerClub();
   if (!playerClub) return false;
-  const player = playerClub.players.find(p => p.id === playerId);
-  if (!player) return false;
+  const found = findPlayerForPositionTraining(playerClub, playerId);
+  if (!found || !found.player) return false;
+  const { player, isYouth } = found;
+  if (!isYouth && player.loanStatus && player.loanStatus.isLoanOut) return false;
   const primary = player.primaryPosition || player.preferredPosition || player.pos;
   if (primary === 'GK') return false;
 
@@ -435,8 +490,10 @@ function startPlayerPositionTraining(playerId, targetPos) {
   };
 
   const modeLabel = mode === 'major' ? '本適性への昇格' : 'サブ適性の新規習得';
-  addDailyLog(`【特訓開始】#${player.squadNumber || '-'} ${player.name} が [${normTarget}] の${modeLabel}トレーニングを開始しました！`);
+  const labelName = isYouth ? `ユース ${player.name}` : `#${player.squadNumber || '-'} ${player.name}`;
+  addDailyLog(`【特訓開始】${labelName} が [${normTarget}] の${modeLabel}トレーニングを開始しました！`);
   renderRoster();
+  if (isYouth && typeof renderYouthSquad === 'function') renderYouthSquad();
   openPlayerProfileModal(playerId);
   return true;
 }
@@ -447,14 +504,17 @@ function startPlayerPositionTraining(playerId, targetPos) {
 function cancelPlayerPositionTraining(playerId) {
   const playerClub = getPlayerClub();
   if (!playerClub) return false;
-  const player = playerClub.players.find(p => p.id === playerId);
-  if (!player) return false;
+  const found = findPlayerForPositionTraining(playerClub, playerId);
+  if (!found || !found.player) return false;
+  const { player, isYouth } = found;
 
   if (player.positionTraining) {
     const cancelledPos = player.positionTraining.targetPos;
     player.positionTraining = null;
-    addDailyLog(`【特訓中止】#${player.squadNumber || '-'} ${player.name} の [${cancelledPos}] 特訓を中止しました。`);
+    const labelName = isYouth ? `ユース ${player.name}` : `#${player.squadNumber || '-'} ${player.name}`;
+    addDailyLog(`【特訓中止】${labelName} の [${cancelledPos}] 特訓を中止しました。`);
     renderRoster();
+    if (isYouth && typeof renderYouthSquad === 'function') renderYouthSquad();
     openPlayerProfileModal(playerId);
   }
   return true;
@@ -2106,37 +2166,14 @@ function advanceCalendarDay(skipRender = false) {
         }
       }
       // ポジション特訓の平日練習進行（平日1日あたり基本 +2%、若手ほど速くベテランは緩やか）
-      if (club.isPlayer && p.positionTraining && p.positionTraining.active && p.positionTraining.targetPos) {
-        const cEff = typeof getClubCoachingEffects === 'function' ? getClubCoachingEffects(club) : { analysisBonus: 0 };
-        const baseTrainStep = 2 + Math.round((cEff.analysisBonus || 0) * 3);
-        const ageMod = (p.age <= 23) ? 1 : ((p.age >= 30) ? -1 : 0);
-        const formBonus = (typeof getPlayerFormValue === 'function' && getPlayerFormValue(p) >= 80) ? 1 : 0;
-        const dailyTrainStep = Math.max(1, baseTrainStep + ageMod + formBonus);
-        p.positionTraining.progress = Math.min(100, (p.positionTraining.progress || 0) + dailyTrainStep);
-        if (p.positionTraining.progress >= 100) {
-          const tPos = p.positionTraining.targetPos;
-          const mode = p.positionTraining.mode || 'sub';
-          if (!Array.isArray(p.secondaryPositions)) p.secondaryPositions = [];
-          if (!Array.isArray(p.majorPositions)) {
-            const pri = p.primaryPosition || p.preferredPosition || p.pos;
-            p.majorPositions = [pri];
-          }
-
-          if (!Array.isArray(p.mainPositions)) p.mainPositions = [...(p.majorPositions || [p.pos])];
-          if (!Array.isArray(p.subPositions)) p.subPositions = [...(p.secondaryPositions || [])];
-
-          if (mode === 'major') {
-            if (!p.mainPositions.includes(tPos)) p.mainPositions.push(tPos);
-            p.subPositions = p.subPositions.filter(pos => pos !== tPos);
-            addDailyLog(`【適性習得報告】コーチ陣より、#${p.squadNumber || '-'} ${p.name} が [${tPos}] を本職水準で完全にモノにしたとの報告が上がりました。`);
-          } else {
-            if (!p.subPositions.includes(tPos)) p.subPositions.push(tPos);
-            addDailyLog(`【適性習得報告】#${p.squadNumber || '-'} ${p.name} がトレーニングを通じて [${tPos}] でのプレー感覚を掴み、サブポジションとして実戦起用可能な水準に達しました。`);
-          }
-          p.majorPositions = p.mainPositions;
-          p.secondaryPositions = p.subPositions;
-          p.positionTrainingCount = (p.positionTrainingCount || 0) + 1;
-          p.positionTraining = null;
+      if (club.isPlayer && !(p.loanStatus && p.loanStatus.isLoanOut) && p.positionTraining && p.positionTraining.active && p.positionTraining.targetPos) {
+        advancePlayerPositionTrainingDaily(club, p, false);
+      }
+    }
+    if (club.isPlayer && Array.isArray(club.youthSquad)) {
+      for (const yp of club.youthSquad) {
+        if (yp && yp.positionTraining && yp.positionTraining.active && yp.positionTraining.targetPos) {
+          advancePlayerPositionTrainingDaily(club, yp, true);
         }
       }
     }
@@ -2392,8 +2429,8 @@ function advanceCalendarDay(skipRender = false) {
   // 3. 次の日の試合判定および重要オファー返答イベント判定
   const isNextDayMatch = Boolean((nextDay.isMatchDay || isNextDayCupPlayerMatch) && !nextDay.played);
 
-  if (outgoingResponded) {
-    // 送信オファーの回答が返ってきた場合は確実にカレンダー進行を停止
+  if (outgoingResponded || incomingResponded) {
+    // 送受信オファーの回答（上乗せ返答・逆提示・合意・決裂）が返ってきた場合は確実にカレンダー進行を停止
     stopAdvancingCalendar();
     eventTriggered = true;
   }
@@ -3642,6 +3679,14 @@ function captureSkipSnapshot() {
   const club = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
   const curIdx = gameState.currentDayIndex || 0;
   const curDay = getCurrentCalendarDay();
+  const incomingStatusMap = new Map();
+  (gameState.incomingOffers || []).forEach(o => {
+    if (o && o.id) incomingStatusMap.set(o.id, o.status || 'pending');
+  });
+  const outgoingStatusMap = new Map();
+  (gameState.outgoingOffers || []).forEach(o => {
+    if (o && o.id) outgoingStatusMap.set(o.id, o.status || 'pending');
+  });
   return {
     startIdx: curIdx,
     startDate: curDay ? (curDay.displayDate || '') : '',
@@ -3649,6 +3694,8 @@ function captureSkipSnapshot() {
     rank: getPlayerLeagueRank(),
     injuredIds: new Set(club ? (club.players || []).filter(p => p && (p.injuryDays || 0) > 0).map(p => p.id) : []),
     incomingOfferIds: new Set((gameState.incomingOffers || []).map(o => o && o.id).filter(Boolean)),
+    incomingStatusMap,
+    outgoingStatusMap,
     hadBoardCrisis: Boolean(gameState.pendingBoardCrisis)
   };
 }
@@ -3664,6 +3711,18 @@ function detectSkipStopReason(snapshot) {
   if (s.offers) {
     const hasNewOffer = (gameState.incomingOffers || []).some(o => o && o.id && !snapshot.incomingOfferIds.has(o.id));
     if (hasNewOffer) return '自クラブ選手へのオファー到着';
+    const incomingRepliedOffer = (gameState.incomingOffers || []).find(o => {
+      if (!o || !o.id) return false;
+      const prevSt = snapshot.incomingStatusMap ? snapshot.incomingStatusMap.get(o.id) : null;
+      return prevSt === 'negotiating' && (o.status === 'counter_agreed' || o.status === 'cpu_revised' || o.status === 'counter_rejected');
+    });
+    if (incomingRepliedOffer) return `上乗せ交渉の返答到着（${incomingRepliedOffer.playerName}）`;
+    const outgoingRepliedOffer = (gameState.outgoingOffers || []).find(o => {
+      if (!o || !o.id) return false;
+      const prevSt = snapshot.outgoingStatusMap ? snapshot.outgoingStatusMap.get(o.id) : null;
+      return prevSt === 'pending' && (o.status === 'agreed' || o.status === 'cpu_counter' || o.status === 'rejected');
+    });
+    if (outgoingRepliedOffer) return `送信オファーの返答到着（${outgoingRepliedOffer.playerName}）`;
   }
   if (s.injury && club) {
     const injuredStarter = (club.players || []).find(p =>
@@ -4413,10 +4472,9 @@ function syncPendingMegaOfferToIncomingOffers() {
   }
 
   if (!offer.offerAmount || offer.offerAmount <= 0) {
-    const feeFromContract = typeof calculateTransferFee === 'function' ? calculateTransferFee(target) : 0;
     const marketVal = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(target) : 0;
-    const baseValue = Math.max(feeFromContract || 0, Math.round((marketVal || 0) * 0.85), 600);
-    offer.offerAmount = Math.max(1000, Math.round((baseValue * 2.0) / 100) * 100);
+    const baseValue = Math.max(marketVal || 0, 600);
+    offer.offerAmount = clamp(Math.round((baseValue * 1.25) / 100) * 100, 1000, 200000);
   }
 
   const linkedId = offer.linkedOfferId || `mega_${target.id}_${String(offer.megaClubName || 'club').replace(/\s+/g, '')}`;
@@ -4426,7 +4484,10 @@ function syncPendingMegaOfferToIncomingOffers() {
     o && (o.id === linkedId || (o.isMegaOfferEvent && o.playerId === target.id && o.status !== 'accepted' && o.status !== 'rejected' && o.status !== 'cancelled'))
   );
   const ovr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(target) : (offer.ovr || 75);
-  const counterFee = Math.max(1200, Math.round((offer.offerAmount * 1.2) / 100) * 100);
+  const counterFee = Math.max(1200, Math.round((offer.offerAmount * 1.15) / 100) * 100);
+  const targetMarketVal = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(target) : 0;
+  const megaCpuMaxCap = targetMarketVal > 0 ? Math.round((targetMarketVal * 1.48) / 100) * 100 : Math.round((offer.offerAmount * 1.18) / 100) * 100;
+  const resolvedMegaCpuMax = Math.max(offer.offerAmount + 500, Math.min(megaCpuMaxCap, Math.round((offer.offerAmount * 1.16) / 100) * 100));
   if (!linked) {
     const curDay = typeof getCurrentCalendarDay === 'function' ? getCurrentCalendarDay() : null;
     linked = {
@@ -4447,7 +4508,7 @@ function syncPendingMegaOfferToIncomingOffers() {
       baseFee: offer.offerAmount,
       offerFee: offer.offerAmount,
       initialOfferFee: offer.offerAmount,
-      cpuMaxFee: Math.max(offer.offerAmount + 500, Math.round((offer.offerAmount * 1.32) / 100) * 100),
+      cpuMaxFee: resolvedMegaCpuMax,
       round: 1,
       maxRounds: 3,
       negotiationHistory: [{ round: 1, side: 'cpu', fee: offer.offerAmount }],
@@ -4472,7 +4533,7 @@ function syncPendingMegaOfferToIncomingOffers() {
       offer.offerAmount = linked.offerFee;
     }
     if (!linked.cpuMaxFee && linked.offerFee > 0) {
-      linked.cpuMaxFee = Math.max(linked.offerFee + 500, Math.round((linked.offerFee * 1.32) / 100) * 100);
+      linked.cpuMaxFee = resolvedMegaCpuMax;
     }
   }
 }
@@ -4516,11 +4577,10 @@ function triggerMegaOfferEvent(autoOpenModal = false) {
   if (megaClubPool.length === 0) return;
   const megaClubObj = megaClubPool[randInt(0, megaClubPool.length - 1)];
   if (!megaClubObj) return;
-  const feeFromContract = typeof calculateTransferFee === 'function' ? calculateTransferFee(target) : 0;
   const marketVal = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(target) : 0;
-  const baseValue = Math.max(feeFromContract || 0, Math.round((marketVal || 0) * 0.85), 600);
-  // 通常の1.35倍〜1.70倍の破格オファー（上限£240M・下限£1,000K）
-  const offerAmount = clamp(Math.round((baseValue * (1.35 + Math.random() * 0.35)) / 100) * 100, 1000, 240000);
+  const baseValue = Math.max(marketVal || 0, 600);
+  // 市場価値の1.18倍〜1.34倍の大型オファー（上限£200M・下限£1,000K）
+  const offerAmount = clamp(Math.round((baseValue * (1.18 + Math.random() * 0.16)) / 100) * 100, 1000, 200000);
   const ovr = targetOvr;
   const avgRating = formatPlayerAverageRating(target, 1, 'N/A');
   const linkedOfferId = `mega_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -11272,19 +11332,19 @@ function updateOutgoingOffersExpiry(opts = {}) {
           offer.hasCountered = true;
           offer.counterFee = clampedCounter;
           offer.lastCpuCounterFee = clampedCounter;
-          offer.pendingDays = 3;
+          offer.pendingDays = 5;
           if (!Array.isArray(offer.negotiationHistory)) offer.negotiationHistory = [];
           offer.negotiationHistory.push({ round: curRound, side: 'cpu', fee: clampedCounter });
 
           hadResponseToday = true;
           respondedItems.push({ offer, outcome: '逆提示', color: '#f59e0b', fee: offer.counterFee });
-          addDailyLog(`【相手からの逆提示】${offer.sellerClubName} から ${offer.playerName} の移籍金として ${formatMoney(offer.counterFee)} の逆提示が届きました。「オファー」タブより受諾・再提示・撤回を選べます。`);
+          addDailyLog(`【相手からの逆提示】${offer.sellerClubName} から ${offer.playerName} の移籍金として ${formatMoney(offer.counterFee)} の逆提示が届きました（回答期限: 5日）。「オファー」タブより受諾・再提示・撤回を選べます。`);
           if (typeof addInboxMessage === 'function') {
             addInboxMessage({
               senderType: 'board',
               senderName: '強化・移籍部門',
               title: `移籍金の逆提示：${offer.playerName}`,
-              body: `${offer.sellerClubName}から${offer.playerName}の移籍金として ${formatMoney(offer.counterFee)} の逆提示が届きました。受諾または再提示・撤回をご選択ください。`,
+              body: `${offer.sellerClubName}から${offer.playerName}の移籍金として ${formatMoney(offer.counterFee)} の逆提示が届きました（回答期限: 5日間）。受諾または再提示・撤回をご選択ください。`,
               actionType: 'goto-market-offers',
               actionLabel: 'オファー画面へ',
               actionPayload: 'outgoing'
@@ -12482,29 +12542,40 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
   const marketVal = calculatePlayerMarketValue(target);
   const contractYrs = target.contractYears !== undefined ? target.contractYears : 2;
   const isExpiring = contractYrs <= 1;
-  // 売却側評価（契約保護・主力・若手プレミアム）を適正反映し、買い叩きを防止
-  const contractProtectMult = contractYrs >= 4 ? 1.14 : (contractYrs === 3 ? 1.07 : (contractYrs === 2 ? 1.0 : 0.85));
-  const starterPrem = target.isStarter ? 1.08 : 1.0;
-  const youthPrem = (targetAge <= 22 && targetOvr >= 72) ? 1.10 : 1.0;
-  const fairBaseVal = Math.round(marketVal * contractProtectMult * starterPrem * youthPrem);
+  // 売却側評価（市場価値を基準に、契約保護・主力・若手プレミアムは緩やかに加算して過度な高騰を防止）
+  const contractAdj = contractYrs >= 4 ? 0.06 : (contractYrs === 3 ? 0.03 : (contractYrs === 2 ? 0 : -0.14));
+  const starterAdj = target.isStarter ? 0.04 : 0;
+  const youthAdj = (targetAge <= 22 && targetOvr >= 72) ? 0.05 : 0;
+  const premiumMult = clamp(1.0 + contractAdj + starterAdj + youthAdj, 0.84, 1.12);
+  const fairBaseVal = Math.round(marketVal * premiumMult);
   let multiplier;
   if (typeof opts.feeMultMin === 'number' && typeof opts.feeMultMax === 'number') {
     multiplier = opts.feeMultMin + Math.random() * Math.max(0.05, opts.feeMultMax - opts.feeMultMin);
   } else if (target.retirementStatus === 'transfer_pushed') {
-    multiplier = 0.65 + Math.random() * 0.22;
+    multiplier = 0.62 + Math.random() * 0.18;
   } else if (target.transferListed) {
-    multiplier = isExpiring ? (0.76 + Math.random() * 0.16) : (0.88 + Math.random() * 0.22);
+    multiplier = isExpiring ? (0.72 + Math.random() * 0.14) : (0.82 + Math.random() * 0.16);
   } else if (isExpiring) {
-    multiplier = 0.84 + Math.random() * 0.16;
+    multiplier = 0.76 + Math.random() * 0.16;
   } else {
-    multiplier = 0.96 + Math.random() * 0.36;
+    multiplier = 0.86 + Math.random() * 0.20;
   }
 
   const baseValue = calculateTransferFee(target);
   const evalBase = (target.transferListed || target.retirementStatus === 'transfer_pushed' || isExpiring) ? marketVal : fairBaseVal;
+  const maxInitialCap = target.retirementStatus === 'transfer_pushed'
+    ? Math.round((marketVal * 0.88) / 100) * 100
+    : (target.transferListed
+      ? Math.round((marketVal * 1.02) / 100) * 100
+      : (isExpiring
+        ? Math.round((marketVal * 0.95) / 100) * 100
+        : Math.round((marketVal * 1.22) / 100) * 100));
   let offerFee = Math.round((evalBase * multiplier) / 100) * 100;
+  if (marketVal > 0 && !(typeof opts.feeMultMin === 'number' && typeof opts.feeMultMax === 'number')) {
+    offerFee = Math.min(offerFee, Math.max(300, maxInitialCap));
+  }
   offerFee = clamp(offerFee, 300, 180000);
-  const minAcceptableBid = Math.max(300, Math.round((evalBase * 0.78) / 100) * 100);
+  const minAcceptableBid = Math.max(300, Math.round((evalBase * 0.76) / 100) * 100);
 
   let buyerClubName = '';
   let buyerClubCountry = (typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig().name : 'イングランド');
@@ -12581,15 +12652,23 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
   }
 
   const counterMax = selectedCpuClub
-    ? Math.max(offerFee + 200, Math.round(getClubRealisticMaxTransferFee(selectedCpuClub) * 1.15))
+    ? Math.max(offerFee + 200, Math.round(getClubRealisticMaxTransferFee(selectedCpuClub) * 1.12))
     : (selectedForeignClub
-      ? Math.max(offerFee + 200, Math.round(getForeignClubRealisticMaxTransferFee(selectedForeignClub) * 1.15))
+      ? Math.max(offerFee + 200, Math.round(getForeignClubRealisticMaxTransferFee(selectedForeignClub) * 1.12))
       : 125000);
-  const counterFee = clamp(Math.round((offerFee * 1.18) / 100) * 100, offerFee + 200, Math.min(125000, counterMax));
+  const counterFee = clamp(Math.round((offerFee * 1.15) / 100) * 100, offerFee + 200, Math.min(125000, counterMax));
   const headRoomMult = isMegaClub
-    ? (1.28 + Math.random() * 0.14)
-    : (target.transferListed ? (1.15 + Math.random() * 0.12) : (1.22 + Math.random() * 0.16));
-  const cpuMaxFee = clamp(Math.round((offerFee * headRoomMult) / 100) * 100, offerFee + 200, Math.min(125000, Math.max(offerFee + 200, counterMax)));
+    ? (1.14 + Math.random() * 0.10)
+    : (target.transferListed ? (1.06 + Math.random() * 0.08) : (1.10 + Math.random() * 0.10));
+  const marketCpuMaxCap = marketVal > 0
+    ? Math.round((marketVal * (target.transferListed ? 1.12 : (isExpiring ? 1.08 : (isMegaClub ? 1.38 : 1.30)))) / 100) * 100
+    : 125000;
+  const rawCpuMax = Math.round((offerFee * headRoomMult) / 100) * 100;
+  const cpuMaxFee = clamp(
+    Math.min(rawCpuMax, Math.max(offerFee + 200, marketCpuMaxCap)),
+    offerFee + 200,
+    Math.min(125000, Math.max(offerFee + 200, counterMax))
+  );
   const avatarSnap = buildOfferPlayerAvatarSnapshot(target);
 
   const newOffer = {
@@ -12850,6 +12929,10 @@ function showIncomingOffersSecretarySummaryModal(events) {
       const outcomeLabel = ev.outcomeLabel || '交渉回答';
       const outcomeColor = ev.outcomeColor || '#f59e0b';
       const feeText = ev.feeText || (o.offerFee ? formatMoney(o.offerFee) : '');
+      const showReplyDeadline = o.status === 'counter_agreed' || o.status === 'cpu_revised';
+      const replyDlText = showReplyDeadline
+        ? (typeof formatOfferDeadlineLabel === 'function' ? formatOfferDeadlineLabel(o, o.daysLeft || 5) : `残${o.daysLeft || 5}日`)
+        : '';
       const dlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
         ? SecretaryDialogue.getEventDialogue('incoming_offer_reply', {
             buyerClubName: o.buyerClubName,
@@ -12866,6 +12949,7 @@ function showIncomingOffersSecretarySummaryModal(events) {
           <div class="gm-modal-flat-list">
             <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">対象選手</span><span class="gm-modal-flat-val">${escapeCommHtml(posStr)} #${numStr} ${escapeCommHtml(o.playerName)}</span></div>
             <div class="gm-modal-flat-row"><span class="gm-modal-flat-label">回答結果</span><span class="gm-modal-flat-val mono" style="color:${outcomeColor};">${escapeCommHtml(outcomeLabel)}${feeText ? `　${escapeCommHtml(feeText)}` : ''}</span></div>
+            ${replyDlText ? `<div class="gm-modal-flat-row"><span class="gm-modal-flat-label">回答期限</span><span class="gm-modal-flat-val mono">${escapeCommHtml(replyDlText)}</span></div>` : ''}
           </div>
         `,
         actions: [openIncomingTabAction, ackAction]
@@ -13126,12 +13210,12 @@ function updateIncomingOffersExpiry(opts = {}) {
           offer.status = 'counter_agreed';
           offer.prevOfferFee = offer.offerFee;
           offer.offerFee = demanded;
-          offer.daysLeft = offer.isMegaOfferEvent ? Math.max(offer.daysLeft || 7, 7) : 3;
+          offer.daysLeft = offer.isMegaOfferEvent ? Math.max(offer.daysLeft || 7, 7) : 5;
           offer.negotiationHistory.push({ round: curRound, side: 'cpu_accept', fee: demanded });
           if (offer.isMegaOfferEvent && gameState.pendingMegaOffer && gameState.pendingMegaOffer.linkedOfferId === offer.id) {
             gameState.pendingMegaOffer.offerAmount = offer.offerFee;
           }
-          addDailyLog(`【上乗せ合意！】${offer.buyerClubName} が ${offer.playerName} の要求移籍金 ${formatMoney(offer.offerFee)} を受け入れました！`);
+          addDailyLog(`【上乗せ合意！】${offer.buyerClubName} が ${offer.playerName} の要求移籍金 ${formatMoney(offer.offerFee)} を受け入れました（回答期限: ${offer.daysLeft}日）。`);
           replyEvents.push({
             kind: 'reply',
             offer,
@@ -13139,6 +13223,17 @@ function updateIncomingOffersExpiry(opts = {}) {
             outcomeColor: '#2ecc71',
             feeText: formatMoney(offer.offerFee)
           });
+          if (typeof addInboxMessage === 'function') {
+            addInboxMessage({
+              senderType: 'board',
+              senderName: '強化・移籍部門',
+              title: `上乗せ要求合意：${offer.playerName}`,
+              body: `${offer.buyerClubName}が${offer.playerName}の上乗せ要求額 ${formatMoney(offer.offerFee)} を承諾しました（回答期限: ${offer.daysLeft}日間）。オファー画面より最終承諾・拒否をご選択ください。`,
+              actionType: 'goto-market-offers',
+              actionLabel: 'オファーを確認',
+              actionPayload: 'incoming'
+            });
+          }
           active.push(offer);
         } else if (canCompromise) {
           const blend = curRound <= 2 ? 0.65 : 0.85;
@@ -13147,12 +13242,12 @@ function updateIncomingOffersExpiry(opts = {}) {
           offer.prevOfferFee = offer.offerFee;
           offer.offerFee = revisedFee;
           offer.status = 'cpu_revised';
-          offer.daysLeft = offer.isMegaOfferEvent ? Math.max(offer.daysLeft || 7, 7) : 3;
+          offer.daysLeft = offer.isMegaOfferEvent ? Math.max(offer.daysLeft || 7, 7) : 5;
           offer.negotiationHistory.push({ round: curRound, side: 'cpu', fee: revisedFee });
           if (offer.isMegaOfferEvent && gameState.pendingMegaOffer && gameState.pendingMegaOffer.linkedOfferId === offer.id) {
             gameState.pendingMegaOffer.offerAmount = revisedFee;
           }
-          addDailyLog(`【折衷案提示】${offer.buyerClubName} は ${offer.playerName} への提示額を ${formatMoney(revisedFee)} まで引き上げて再提示してきました。`);
+          addDailyLog(`【折衷案提示】${offer.buyerClubName} は ${offer.playerName} への提示額を ${formatMoney(revisedFee)} まで引き上げて再提示してきました（回答期限: ${offer.daysLeft}日）。`);
           replyEvents.push({
             kind: 'reply',
             offer,
@@ -13165,7 +13260,7 @@ function updateIncomingOffersExpiry(opts = {}) {
               senderType: 'board',
               senderName: '強化・移籍部門',
               title: `買取オファー折衷再提示：${offer.playerName}`,
-              body: `${offer.buyerClubName}から${offer.playerName}について ${formatMoney(revisedFee)} への増額再提示が届きました。承諾・再交渉・拒否を選べます。`,
+              body: `${offer.buyerClubName}から${offer.playerName}について ${formatMoney(revisedFee)} への増額再提示が届きました（回答期限: ${offer.daysLeft}日間）。承諾・再交渉・拒否を選べます。`,
               actionType: 'goto-market-offers',
               actionLabel: 'オファーを確認',
               actionPayload: 'incoming'
@@ -13186,6 +13281,17 @@ function updateIncomingOffersExpiry(opts = {}) {
             outcomeColor: '#ef4444',
             feeText: '相手撤退'
           });
+          if (typeof addInboxMessage === 'function') {
+            addInboxMessage({
+              senderType: 'board',
+              senderName: '強化・移籍部門',
+              title: `上乗せ交渉決裂：${offer.playerName}`,
+              body: `${offer.buyerClubName}は${offer.playerName}への増額要求に応じず、獲得オファーを撤回しました。`,
+              actionType: 'goto-market-offers',
+              actionLabel: 'オファーを確認',
+              actionPayload: 'incoming'
+            });
+          }
           active.push(offer);
         }
         continue;
@@ -13972,6 +14078,7 @@ function submitCounterOffer() {
   offer.round = (offer.round || 1) + 1;
   offer.pendingDays = timing.pendingDays;
   offer.pendingHours = timing.pendingHours;
+  offer.daysLeft = offer.isMegaOfferEvent ? Math.max(offer.daysLeft || 7, 7) : 5;
   if (!Array.isArray(offer.negotiationHistory)) offer.negotiationHistory = [];
   offer.negotiationHistory.push({ round: offer.round, side: 'player', fee: demandedFee });
 
@@ -22238,13 +22345,16 @@ function renderYouthSquad() {
     ` : `<button type="button" class="btn btn-secondary btn-sm" disabled>枠上限</button>`);
 
     const awakenedHtml = y.hasAwakened ? '<span class="youth-awakened-tag">覚醒</span>' : '';
+    const youthTrainHtml = (y.positionTraining && y.positionTraining.active && y.positionTraining.targetPos)
+      ? `<span class="mono" style="margin-left:5px;font-size:10px;color:#38bdf8;font-weight:700;white-space:nowrap;">特訓:${escapeCommHtml(y.positionTraining.targetPos)} ${Math.min(100, Math.round(y.positionTraining.progress || 0))}%</span>`
+      : '';
 
     return `
       <tr class="clickable-youth-row" data-profile-id="${y.id}" style="cursor: pointer;">
         <td class="col-pos"><span class="pos-tag pos-${y.pos}">${y.pos}</span></td>
         <td class="col-name">
           <button type="button" class="player-name-link clickable-player-name" data-profile-id="${y.id}" title="詳細プロフィールを表示">
-            ${getPlayerAvatarHtml(y, playerClub, 'avatar-sm table-avatar')}${y.name}${awakenedHtml}
+            ${getPlayerAvatarHtml(y, playerClub, 'avatar-sm table-avatar')}${y.name}${awakenedHtml}${youthTrainHtml}
           </button>
         </td>
         <td class="col-num col-youth-age">${y.age}歳</td>
@@ -27671,9 +27781,9 @@ function openPlayerProfileModal(playerId, navOptions = {}) {
   const scoutAttrRanges = getPlayerScoutAttrRanges(p, attrs, scoutView);
   const hexagonChartHtml = buildPlayerHexagonChartSvg(attrs, scoutAttrRanges);
 
-  // ポジション特訓・適性強化セクション（自クラブ選手のみに表示）
+  // ポジション特訓・適性強化セクション（自クラブ選手・ユース選手に表示、レンタル放出中・引退・スカウト候補は除外）
   let trainingSectionHtml = '';
-  if (isMyClubPlayer && !isCandidate && primaryPos !== 'GK') {
+  if (isMyClubPlayer && !isCandidate && !isArchivedPlayer && !(p.loanStatus && p.loanStatus.isLoanOut) && primaryPos !== 'GK') {
     const { upgradeCandidates, newSubCandidates } = getEligiblePositionTrainingTargets(p);
     const completedTrainCount = p.positionTrainingCount || 0;
     const maxTrainSlots = getMaxConcurrentPositionTrainingSlots();
