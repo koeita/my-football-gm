@@ -3185,6 +3185,10 @@ const SETTINGS_PANEL_TITLES = {
 
 let activeSettingsPanelKey = null;
 
+function isSettingsSubpanelOpen() {
+  return Boolean(activeSettingsPanelKey);
+}
+
 function syncSoundVolumeRowsDisabled(enabled) {
   const bgmRow = document.getElementById('setting-bgm-volume-row');
   const seRow = document.getElementById('setting-se-volume-row');
@@ -3428,7 +3432,7 @@ function openSettingsModal() {
       document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
         const ov = document.getElementById('settings-modal-overlay');
-        if (!ov || ov.classList.contains('hidden')) return;
+        if (!ov || ov.classList.contains('hidden') || ov.classList.contains('is-modal-behind')) return;
         if (activeSettingsPanelKey) {
           e.preventDefault();
           e.stopPropagation();
@@ -3447,7 +3451,10 @@ function openSettingsModal() {
 
 function closeSettingsModal() {
   const overlay = document.getElementById('settings-modal-overlay');
-  if (overlay) overlay.classList.add('hidden');
+  if (overlay) {
+    overlay.classList.add('hidden');
+    overlay.classList.remove('is-modal-behind', 'is-modal-nav-silent');
+  }
   setSettingsModalPanel(null);
   const resetBar = document.getElementById('settings-reset-confirm-bar');
   if (resetBar) resetBar.classList.add('hidden');

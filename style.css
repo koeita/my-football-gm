@@ -51272,6 +51272,9 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 #monetization-shop-modal.modal-overlay {
   z-index: 35000 !important;
 }
+#info-popup-modal.modal-overlay {
+  z-index: 35200 !important;
+}
 #player-editor-modal.modal-overlay {
   z-index: 35500 !important;
 }

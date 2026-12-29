@@ -6579,6 +6579,19 @@ function showInfoPopup({ title, tag, bodyHtml }) {
   const overlay = document.getElementById('info-popup-modal');
   if (!overlay) return;
 
+  const alreadyFromSettings = !overlay.classList.contains('hidden') && overlay.dataset.openedFromSettings === '1';
+  const settingsOverlay = document.getElementById('settings-modal-overlay');
+  if ((settingsOverlay && !settingsOverlay.classList.contains('hidden') && !settingsOverlay.classList.contains('is-modal-behind')) || alreadyFromSettings) {
+    if (settingsOverlay && !settingsOverlay.classList.contains('hidden')) {
+      settingsOverlay.classList.add('is-modal-behind');
+    }
+    overlay.dataset.openedFromSettings = '1';
+    overlay.classList.add('is-modal-stacked-top');
+  } else {
+    delete overlay.dataset.openedFromSettings;
+    overlay.classList.remove('is-modal-stacked-top');
+  }
+
   const tagEl = document.getElementById('info-popup-tag');
   if (tagEl) tagEl.textContent = tag || 'INFO';
 
@@ -6597,7 +6610,20 @@ function showInfoPopup({ title, tag, bodyHtml }) {
  */
 function closeInfoPopup() {
   const overlay = document.getElementById('info-popup-modal');
-  if (overlay) overlay.classList.add('hidden');
+  const fromSettings = Boolean(overlay && overlay.dataset.openedFromSettings === '1');
+  if (overlay) {
+    overlay.classList.add('hidden');
+    overlay.classList.remove('is-modal-stacked-top');
+    delete overlay.dataset.openedFromSettings;
+  }
+  if (fromSettings) {
+    const settingsOverlay = document.getElementById('settings-modal-overlay');
+    if (settingsOverlay) {
+      settingsOverlay.classList.remove('is-modal-behind');
+      settingsOverlay.classList.add('is-modal-nav-silent');
+      setTimeout(() => settingsOverlay.classList.remove('is-modal-nav-silent'), 220);
+    }
+  }
   if (typeof setBodyModalLock === 'function') setBodyModalLock(false);
 }
 
@@ -33877,18 +33903,18 @@ function initGame() {
     });
   }
   const btnOpenGlossaryModal = document.getElementById('btn-open-glossary-modal');
-  if (btnOpenGlossaryModal) {
+  if (btnOpenGlossaryModal && !btnOpenGlossaryModal.dataset.settingsInfoBound) {
+    btnOpenGlossaryModal.dataset.settingsInfoBound = '1';
     btnOpenGlossaryModal.addEventListener('click', () => {
       if (typeof saveSettingsToStorage === 'function') saveSettingsToStorage();
-      if (typeof closeSettingsModal === 'function') closeSettingsModal();
       showGlossaryListPopup();
     });
   }
   const btnOpenAppInfoModal = document.getElementById('btn-open-app-info-modal');
-  if (btnOpenAppInfoModal) {
+  if (btnOpenAppInfoModal && !btnOpenAppInfoModal.dataset.settingsInfoBound) {
+    btnOpenAppInfoModal.dataset.settingsInfoBound = '1';
     btnOpenAppInfoModal.addEventListener('click', () => {
       if (typeof saveSettingsToStorage === 'function') saveSettingsToStorage();
-      if (typeof closeSettingsModal === 'function') closeSettingsModal();
       showAppInfoPopup();
     });
   }
@@ -58585,6 +58611,11 @@ function closeBottomSheetModalOverlay(overlay) {
       return;
     }
   }
+  if (overlay.id === 'settings-modal-overlay' && typeof isSettingsSubpanelOpen === 'function' && isSettingsSubpanelOpen()) {
+    if (typeof saveSettingsToStorage === 'function') saveSettingsToStorage();
+    if (typeof setSettingsModalPanel === 'function') setSettingsModalPanel(null);
+    return;
+  }
   _isProgrammaticBottomSheetClose = true;
   try {
     const closeBtn = overlay.querySelector(
@@ -58719,6 +58750,12 @@ function initMobileBottomSheetGestures() {
         closeGmLineupPicker();
         return;
       }
+    }
+    if (overlay.id === 'settings-modal-overlay' && typeof isSettingsSubpanelOpen === 'function' && isSettingsSubpanelOpen()) {
+      clearBottomSheetInlineState(overlay, card);
+      if (typeof saveSettingsToStorage === 'function') saveSettingsToStorage();
+      if (typeof setSettingsModalPanel === 'function') setSettingsModalPanel(null);
+      return;
     }
     if (overlay._bsCloseTimer) clearTimeout(overlay._bsCloseTimer);
 

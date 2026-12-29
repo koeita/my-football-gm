@@ -1060,6 +1060,18 @@
 
   function openShopModal() {
     const modal = ensureShopModalDom();
+    const alreadyFromSettings = !modal.classList.contains('hidden') && modal.dataset.openedFromSettings === '1';
+    const settingsOverlay = typeof document !== 'undefined' ? document.getElementById('settings-modal-overlay') : null;
+    if ((settingsOverlay && !settingsOverlay.classList.contains('hidden') && !settingsOverlay.classList.contains('is-modal-behind')) || alreadyFromSettings) {
+      if (settingsOverlay && !settingsOverlay.classList.contains('hidden')) {
+        settingsOverlay.classList.add('is-modal-behind');
+      }
+      modal.dataset.openedFromSettings = '1';
+      modal.classList.add('is-modal-stacked-top');
+    } else {
+      delete modal.dataset.openedFromSettings;
+      modal.classList.remove('is-modal-stacked-top');
+    }
     if (!isBusy) setShopFeedback('', 'info');
     renderShopModal();
     renderShopFeedbackBanner();
@@ -1079,7 +1091,20 @@
   function closeShopModal() {
     const modal = document.getElementById('monetization-shop-modal');
     const wasOpen = Boolean(modal && !modal.classList.contains('hidden'));
-    if (modal) modal.classList.add('hidden');
+    const fromSettings = Boolean(modal && modal.dataset.openedFromSettings === '1');
+    if (modal) {
+      modal.classList.add('hidden');
+      modal.classList.remove('is-modal-stacked-top');
+      delete modal.dataset.openedFromSettings;
+    }
+    if (fromSettings && typeof document !== 'undefined') {
+      const settingsOverlay = document.getElementById('settings-modal-overlay');
+      if (settingsOverlay) {
+        settingsOverlay.classList.remove('is-modal-behind');
+        settingsOverlay.classList.add('is-modal-nav-silent');
+        setTimeout(() => settingsOverlay.classList.remove('is-modal-nav-silent'), 220);
+      }
+    }
     if (wasOpen && typeof root.setBodyModalLock === 'function') root.setBodyModalLock(false);
   }
 
