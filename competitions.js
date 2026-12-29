@@ -1919,14 +1919,14 @@ function _simLightweightForeignMatch(h, a) {
 
 
 const FOREIGN_GOAL_POS_WEIGHTS = {
-  CF: 22, ST: 22,
-  LW: 16, RW: 16, WG: 16,
-  AM: 13,
-  LM: 8.5, RM: 8.5, SM: 8.5,
-  CM: 6.0,
-  DM: 3.0,
+  CF: 16.5, ST: 16.5,
+  LW: 17.5, RW: 17.5, WG: 17.5,
+  AM: 14.5,
+  LM: 10.5, RM: 10.5, SM: 10.5,
+  CM: 8.5,
+  DM: 4.0,
   CB: 3.5,
-  LB: 2.6, RB: 2.6, LWB: 2.6, RWB: 2.6, SB: 2.6,
+  LB: 3.0, RB: 3.0, LWB: 3.2, RWB: 3.2, SB: 3.0,
   GK: 0
 };
 

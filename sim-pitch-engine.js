@@ -578,20 +578,21 @@
           shotKind = 'close';
         } else if (isCutInShot) {
           // サイドから斜めに切れ込んだ直後のカットイン・コントロールシュート
-          shootProb = (hasShootingLane ? 0.046 : 0.012) * angleFactor;
+          shootProb = (hasShootingLane ? 0.048 : 0.013) * angleFactor;
           shotKind = 'cutin';
         } else if (inBox) {
           const distBoost = clamp(1.15 - (distGoal - 8) / 16, 0.45, 1.15);
           shootProb = Math.min(0.030, 0.010 * distBoost * angleFactor * pressureFactor);
           shotKind = 'box';
-        } else if (Math.abs(p.y - oppGoalY) < 17.0) {
-          // エリア外バイタル〜29mのミドルシュート（コースが空いているとき積極的に狙う）
+        } else if (Math.abs(p.y - oppGoalY) < 17.5) {
+          // エリア外バイタル〜29mのミドルシュート（AM・CMを中心にコースが空いているとき狙う）
           const distFalloff = clamp(1.0 - (distGoal - 17.5) / 13.0, 0.25, 1.0);
-          shootProb = (hasShootingLane ? 0.009 : 0.002) * distFalloff * angleFactor * tac.longShot;
+          const midLongBonus = (isRoleAm(p.role) || isRoleCm(p.role)) ? 1.45 : (isRoleDm(p.role) ? 1.05 : 0.90);
+          shootProb = (hasShootingLane ? 0.010 : 0.002) * distFalloff * angleFactor * tac.longShot * midLongBonus;
           shotKind = 'long';
         }
         if (rng() < shootProb) {
-          const onTargetRate = shotKind === 'close' ? 0.50 : (shotKind === 'cutin' ? 0.46 : (shotKind === 'box' ? 0.46 : 0.38));
+          const onTargetRate = shotKind === 'close' ? 0.50 : (shotKind === 'cutin' ? 0.49 : (shotKind === 'box' ? 0.46 : 0.39));
           let targetY;
           if (shotKind === 'cutin' && rng() < onTargetRate) {
             // カットインはファーサイド（逆サイドポスト際）を狙う巻きシュート
@@ -631,9 +632,9 @@
         for (const m of mates) {
           const mOppX = Math.abs(oppGoalX - m.x);
           const mAbsY = Math.abs(m.y - oppGoalY);
-          if (mOppX < 14.5 && mAbsY < 13.5) {
+          if (mOppX < 15.8 && mAbsY < 14.5) {
             boxTargets.push(m);
-          } else if (mOppX >= 9.5 && mOppX <= 22 && mAbsY < 15.0) {
+          } else if (mOppX >= 9.0 && mOppX <= 23.0 && mAbsY < 16.0) {
             cutbackTargets.push(m);
           }
         }
@@ -699,7 +700,13 @@
             if (od < minSpotOpp) minSpotOpp = od;
           }
           if (minSpotOpp < 3.0) continue;
-          const sc = minSpotOpp * 1.8 + adv * 0.35 + (relLine > -2 ? 4.5 : 0);
+          // ウイングのダイアゴナルランや2列目の飛び出しにも均等にスルーパスが出るようバランス調整
+          const roleThroughBias = isRoleWideAtk(m.role)
+            ? 2.5
+            : ((isRoleAm(m.role) || isRoleWideMid(m.role))
+              ? 2.6
+              : (isRoleCm(m.role) ? 2.4 : 0.0));
+          const sc = minSpotOpp * 1.8 + adv * 0.26 + (relLine > -3 ? 2.6 : 0) + roleThroughBias + (rng() - 0.5) * 4.5;
           if (sc > bestThroughScore) {
             bestThroughScore = sc;
             bestRunner = { m, spotX, spotY };
@@ -1535,6 +1542,8 @@
               const isChipShot = ball.lastShotKind === 'chip';
               const isVolleyShot = ball.lastShotKind === 'volley';
               const isReboundShot = ball.lastShotKind === 'rebound';
+              const isCutInShotKind = ball.lastShotKind === 'cutin';
+              const isLongShotKind = ball.lastShotKind === 'long';
               const isHighDangerShot = ball.lastShotKind === 'breakaway' || ball.lastShotKind === 'one_touch';
               const canReach = inSaveY && inSaveZ && dyGk <= 4.2 && dxGk <= 8.5 && !(isChipShot && hitZ > 2.28);
               let saveProb = 0;
@@ -1546,13 +1555,17 @@
                 } else if (isReboundShot) {
                   saveProb = clamp(0.72 - dyGk * 0.078 + ovrBonus, 0.32, 0.84);
                 } else if (isChipShot) {
-                  saveProb = clamp(0.80 - dyGk * 0.072 + ovrBonus, 0.42, 0.89);
+                  saveProb = clamp(0.855 - dyGk * 0.068 + ovrBonus, 0.48, 0.92);
+                } else if (isCutInShotKind) {
+                  saveProb = clamp(0.885 - dyGk * 0.072 - Math.max(0, shotSpeed - 25) * 0.011 + ovrBonus, 0.48, 0.93);
                 } else if (isVolleyShot) {
-                  saveProb = clamp(0.81 - dyGk * 0.075 + ovrBonus, 0.42, 0.90);
+                  saveProb = clamp(0.82 - dyGk * 0.074 + ovrBonus, 0.44, 0.91);
                 } else if (isHeaderShot) {
                   saveProb = clamp(0.84 - dyGk * 0.070 + ovrBonus, 0.46, 0.92);
+                } else if (isLongShotKind) {
+                  saveProb = clamp(0.90 - dyGk * 0.072 - Math.max(0, shotSpeed - 26) * 0.011 + ovrBonus, 0.50, 0.94);
                 } else if (isHighDangerShot) {
-                  saveProb = clamp(0.87 - dyGk * 0.074 - Math.max(0, shotSpeed - 25) * 0.011 + ovrBonus, 0.46, 0.93);
+                  saveProb = clamp(0.895 - dyGk * 0.070 - Math.max(0, shotSpeed - 25) * 0.011 + ovrBonus, 0.50, 0.94);
                 } else {
                   saveProb = clamp(0.92 - dyGk * 0.070 - Math.max(0, shotSpeed - 25) * 0.011 + ovrBonus, 0.52, 0.95);
                 }
@@ -2052,12 +2065,14 @@
           } else if (isAtk && nearest1 && p.id === nearest1.id && !holder) {
             // ルーズボールを追いに行く
             movePlayerToward(p, ball.x, ball.y, 0.98);
-          } else if (inSideTransition && !inOppFinalThird && (isRoleFw(p.role) || isRoleWideAtk(p.role) || isRoleAm(p.role))) {
-            // カウンター・トランジション時の裏抜けスプリント
-            const runX = clamp(ball.x + dir * (isRoleFw(p.role) ? 24 : 20), 10, PITCH_W - 10);
+          } else if (inSideTransition && !inOppFinalThird && (isRoleFw(p.role) || isRoleWideAtk(p.role) || isRoleWideMid(p.role) || isRoleAm(p.role))) {
+            // カウンター・トランジション時の裏抜けスプリント（ウイング・SHは斜めにハーフスペースへ抜け出す）
+            const runX = clamp(ball.x + dir * (isRoleFw(p.role) ? 21 : (isRoleWideAtk(p.role) ? 23 : 19)), 10, PITCH_W - 10);
             const runY = isRoleFw(p.role)
-              ? clamp(PITCH_H / 2 + (ball.y < PITCH_H / 2 ? 4 : -4), 16, PITCH_H - 16)
-              : clamp(p.anchorY, 7, PITCH_H - 7);
+              ? clamp(PITCH_H / 2 + (ball.y < PITCH_H / 2 ? 5.5 : -5.5), 16, PITCH_H - 16)
+              : (isRoleWideAtk(p.role) || isRoleWideMid(p.role)
+                ? clamp(PITCH_H / 2 + (p.anchorY < PITCH_H / 2 ? -11.5 : 11.5), 10, PITCH_H - 10)
+                : clamp(PITCH_H / 2 + (ball.y < PITCH_H / 2 ? -3.5 : 3.5), 14, PITCH_H - 14));
             movePlayerToward(p, runX, runY, 1.02);
           } else if (!isAtk && inOwnFinalThird) {
             // 守備側ファイナルサード密集ブロック（ボックス内〜バイタルをコンパクトに固める）
@@ -2079,42 +2094,46 @@
             }
             movePlayerToward(p, tx, ty, 0.86);
           } else if (isAtk && inOppFinalThird) {
-            // 攻撃側ファイナルサード密集（ボックス内ニア/ファー/バイタルへ飛び込む）
+            // 攻撃側ファイナルサード密集（CF・逆サイドWG・インサイドハーフがバランス良くボックス内へ飛び込む）
             const ballIsTop = ball.y < PITCH_H / 2;
+            const teamHasAm = team.some(m => !m.isGk && isRoleAm(m.role));
             let tx, ty;
             if (isRoleFw(p.role)) {
-              tx = oppGx - dir * 9.5;
-              ty = clamp(p.anchorY * 0.45 + (PITCH_H / 2 + (ballIsTop ? 3.5 : -3.5)) * 0.55, GOAL_Y_MIN - 6, GOAL_Y_MAX + 6);
+              tx = oppGx - dir * 10.6;
+              ty = clamp(p.anchorY * 0.48 + (PITCH_H / 2 + (ballIsTop ? -2.8 : 2.8)) * 0.52, GOAL_Y_MIN - 6.5, GOAL_Y_MAX + 6.5);
             } else if (isRoleWideAtk(p.role) || isRoleWideMid(p.role)) {
               const isSameSide = (p.anchorY < PITCH_H / 2) === ballIsTop;
-              const wideDepth = isRoleWideMid(p.role) ? (isSameSide ? 16.5 : 14.5) : (isSameSide ? 13.5 : 10.5);
+              // 逆サイドWG/SHはファーポスト前へ絞り込み、クロスや折り返しを押し込む
+              const wideDepth = isRoleWideMid(p.role) ? (isSameSide ? 15.5 : 11.2) : (isSameSide ? 13.0 : 8.8);
               tx = oppGx - dir * wideDepth;
               ty = isSameSide
-                ? clamp(ballIsTop ? 13 : PITCH_H - 13, 6, PITCH_H - 6)
-                : clamp(PITCH_H / 2 + (ballIsTop ? 9.5 : -9.5), 14, PITCH_H - 14);
+                ? clamp(ballIsTop ? 13.5 : PITCH_H - 13.5, 6, PITCH_H - 6)
+                : clamp(PITCH_H / 2 + (ballIsTop ? 5.6 : -5.6), 14, PITCH_H - 14);
             } else if (isRoleAm(p.role)) {
-              tx = oppGx - dir * 15.5;
-              ty = clamp(PITCH_H / 2 + (ballIsTop ? -3.0 : 3.0), 14, PITCH_H - 14);
+              tx = oppGx - dir * 13.8;
+              ty = clamp(PITCH_H / 2 + (ballIsTop ? -2.5 : 2.5), 14, PITCH_H - 14);
             } else if (isRoleCm(p.role)) {
               const isNearCm = (p.anchorY < PITCH_H / 2) === ballIsTop;
-              const ballWide = Math.abs(ball.y - PITCH_H / 2) > 15;
-              // サイド突破時は1枚がペナルティスポット後方（マイナス折り返し地点）へ、もう1枚はバイタル中央へ
-              tx = oppGx - dir * (ballWide ? (isNearCm ? 14.0 : 19.5) : (isNearCm ? 15.5 : 20.5));
+              const ballWide = Math.abs(ball.y - PITCH_H / 2) > 14;
+              // 4-3-3等のAM不在時はボール側CMが積極的にボックス内へ飛び込み、もう1枚はバイタル中央へ
+              const nearDepth = teamHasAm ? (ballWide ? 14.0 : 15.5) : (ballWide ? 11.5 : 12.8);
+              const farDepth = teamHasAm ? (ballWide ? 19.0 : 20.0) : (ballWide ? 16.5 : 17.5);
+              tx = oppGx - dir * (isNearCm ? nearDepth : farDepth);
               ty = ballWide
-                ? (isNearCm ? clamp(PITCH_H / 2 + (ballIsTop ? -2.5 : 2.5), 16, PITCH_H - 16) : clamp(PITCH_H / 2 + (ballIsTop ? 7.5 : -7.5), 14, PITCH_H - 14))
-                : clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.55 + (ball.y - PITCH_H / 2) * 0.2, 12, PITCH_H - 12);
+                ? (isNearCm ? clamp(PITCH_H / 2 + (ballIsTop ? -2.2 : 2.2), 16, PITCH_H - 16) : clamp(PITCH_H / 2 + (ballIsTop ? 6.0 : -6.0), 14, PITCH_H - 14))
+                : clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.48 + (ball.y - PITCH_H / 2) * 0.22, 12, PITCH_H - 12);
             } else if (isRoleDm(p.role)) {
-              tx = oppGx - dir * 26;
+              tx = oppGx - dir * 24.5;
               ty = clamp(PITCH_H / 2 + (ball.y - PITCH_H / 2) * 0.35, 16, PITCH_H - 16);
             } else if (isRoleFb(p.role)) {
-              tx = oppGx - dir * 29;
+              tx = oppGx - dir * 27.5;
               ty = clamp(p.anchorY + (ball.y - PITCH_H / 2) * 0.15, 6, PITCH_H - 6);
             } else {
               // CBはハーフウェイ付近まで押し上げてリスク管理
               tx = oppGx - dir * 44;
               ty = clamp(PITCH_H / 2 + (p.anchorY - PITCH_H / 2) * 0.65, 16, PITCH_H - 16);
             }
-            movePlayerToward(p, tx, ty, 0.88);
+            movePlayerToward(p, tx, ty, 0.89);
           } else if (isAtk && (isRoleFw(p.role) || isRoleWideAtk(p.role) || isRoleAm(p.role)) && ballXRatio * dir > 0.1) {
             // 前線サポートラン
             const tx = clamp(p.anchorX + ballXRatio * 20, 12, PITCH_W - 12);

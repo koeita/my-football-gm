@@ -117,7 +117,27 @@ function buildSimPitchTeamPayload(club, calibratedOvr, tactic, startersList) {
   };
 }
 
-function pickWeightedGoalType(tactic = 'balanced', scorer = null) {
+function pickWeightedGoalType(tactic = 'balanced', scorer = null, options = {}) {
+  const opts = options || {};
+  const simShotKind = opts.simShotKind || null;
+  if (simShotKind) {
+    const mappedKey = simShotKind === 'pk' ? 'penalty'
+      : (simShotKind === 'fk' ? 'freeKick'
+        : (simShotKind === 'header' ? 'crossHeader'
+          : (simShotKind === 'long' ? 'longShot'
+            : (simShotKind === 'rebound' ? 'rebound'
+              : ((simShotKind === 'breakaway' || simShotKind === 'chip') ? 'counter' : 'openPlay')))));
+    const mappedMeta = GOAL_TYPE_META[mappedKey] || GOAL_TYPE_META.openPlay;
+    const avgXgMap = { penalty: 0.76, freeKick: 0.08, crossHeader: 0.14, longShot: 0.06, rebound: 0.28, counter: 0.24, openPlay: 0.18 };
+    const baseXg = avgXgMap[mappedKey] || 0.18;
+    return {
+      goalType: mappedKey,
+      goalTag: mappedMeta.tag,
+      goalPhrase: mappedMeta.phrases[randInt(0, mappedMeta.phrases.length - 1)],
+      goalXg: mappedKey === 'penalty' ? 0.76 : Number(clamp(baseXg * (0.85 + Math.random() * 0.3), 0.04, 0.85).toFixed(2)),
+      noAssist: mappedKey === 'penalty' || mappedKey === 'freeKick'
+    };
+  }
   const mModel = (typeof MATCH_PATTERN_MODEL !== 'undefined' && MATCH_PATTERN_MODEL) ? MATCH_PATTERN_MODEL : null;
   const baseTypes = (mModel && mModel.goalTypes) ? mModel.goalTypes : {
     openPlay: { share: 0.42, avgXg: 0.18 },
@@ -139,6 +159,7 @@ function pickWeightedGoalType(tactic = 'balanced', scorer = null) {
   const entries = [];
   let total = 0;
   for (const [key, info] of Object.entries(baseTypes)) {
+    if (opts.excludePenalty && key === 'penalty') continue;
     let w = Math.max(0.005, Number(info.share) || 0.05) * (Number(tacMults[key]) || 1.0);
     if ((key === 'crossHeader' || key === 'corner') && height >= 186) w *= 1.38;
     if ((key === 'crossHeader' || key === 'corner') && pos === 'CB') w *= 2.4;
@@ -1478,14 +1499,14 @@ function selectWeightedMatchScorer(starters, rawTactic = 'balanced') {
   const pool = candidates.length > 0 ? candidates : starters;
 
   const basePosWeight = {
-    CF: 22, ST: 22,
-    LW: 16, RW: 16, WG: 16,
-    AM: 13,
-    LM: 8.5, RM: 8.5, SM: 8.5,
-    CM: 6.0,
-    DM: 3.0,
+    CF: 16.5, ST: 16.5,
+    LW: 17.5, RW: 17.5, WG: 17.5,
+    AM: 14.5,
+    LM: 10.5, RM: 10.5, SM: 10.5,
+    CM: 8.5,
+    DM: 4.0,
     CB: 3.5,
-    LB: 2.6, RB: 2.6, LWB: 2.6, RWB: 2.6, SB: 2.6
+    LB: 3.0, RB: 3.0, LWB: 3.2, RWB: 3.2, SB: 3.0
   };
 
   let totalWeight = 0;
@@ -1494,19 +1515,21 @@ function selectWeightedMatchScorer(starters, rawTactic = 'balanced') {
     const roleGroup = (typeof POS_ROLE_GROUP !== 'undefined' && POS_ROLE_GROUP[pos]) ? POS_ROLE_GROUP[pos] : 'MF';
     let w = basePosWeight[pos];
     if (typeof w !== 'number') {
-      w = roleGroup === 'FW' ? 20 : (roleGroup === 'DF' ? 2.8 : 6.0);
+      w = roleGroup === 'FW' ? 16.5 : (roleGroup === 'DF' ? 3.0 : 7.5);
     }
 
     if (tactic === 'counter') {
-      if (roleGroup === 'FW') w *= 1.15;
-      else if (pos === 'AM') w *= 1.05;
+      if (['LW', 'RW', 'WG'].includes(pos)) w *= 1.15;
+      else if (roleGroup === 'FW') w *= 1.08;
+      else if (pos === 'AM') w *= 1.08;
     } else if (tactic === 'wingplay') {
-      if (['LW', 'RW', 'WG', 'LM', 'RM', 'SM', 'LWB', 'RWB'].includes(pos)) w *= 1.15;
+      if (['LW', 'RW', 'WG', 'LM', 'RM', 'SM', 'LWB', 'RWB'].includes(pos)) w *= 1.18;
     } else if (tactic === 'gegenpress') {
-      if (roleGroup === 'FW') w *= 1.08;
-      else if (pos === 'AM' || pos === 'CM') w *= 1.05;
+      if (roleGroup === 'FW') w *= 1.05;
+      else if (pos === 'AM' || pos === 'CM') w *= 1.10;
     } else if (tactic === 'possession') {
-      if (pos === 'AM' || pos === 'CM') w *= 1.10;
+      if (pos === 'AM' || pos === 'CM') w *= 1.14;
+      else if (['LW', 'RW', 'WG'].includes(pos)) w *= 1.06;
     }
 
     const playerOvr = (typeof getPlayerOverallRating === 'function')
@@ -1514,7 +1537,7 @@ function selectWeightedMatchScorer(starters, rawTactic = 'balanced') {
       : (typeof p.ovr === 'number' ? p.ovr : 70);
     const atkVal = typeof getPlayerAttackEval === 'function' ? getPlayerAttackEval(p) : playerOvr;
     const skillVal = playerOvr * 0.60 + atkVal * 0.40;
-    const attrFactor = Math.max(0.60, Math.min(1.45, 0.65 + (skillVal - 74) * 0.032));
+    const attrFactor = Math.max(0.72, Math.min(1.26, 0.78 + (skillVal - 74) * 0.020));
     const subMul = (typeof p._subWeightMul === 'number') ? p._subWeightMul : 1.0;
     const finalW = Math.max(0.1, w * attrFactor * subMul);
     totalWeight += finalW;
@@ -1621,27 +1644,11 @@ function generateScorersForQuickMatch(homeClub, awayClub, homeScore, awayScore, 
         }
       }
       if (!p) p = pickScorer(activePool, club);
-      let gMeta = pickWeightedGoalType(club && club.tactic, p);
-      if (simEv && simEv.shotKind === 'pk') {
-        const pkMeta = GOAL_TYPE_META.penalty || GOAL_TYPE_META.openPlay;
-        gMeta = {
-          goalType: 'penalty',
-          goalTag: pkMeta.tag,
-          goalPhrase: pkMeta.phrases[randInt(0, pkMeta.phrases.length - 1)],
-          goalXg: 0.76,
-          noAssist: true
-        };
-      } else if (simEv && simEv.shotKind === 'fk') {
-        const fkMeta = GOAL_TYPE_META.freeKick || GOAL_TYPE_META.openPlay;
-        gMeta = {
-          goalType: 'freeKick',
-          goalTag: fkMeta.tag,
-          goalPhrase: fkMeta.phrases[randInt(0, fkMeta.phrases.length - 1)],
-          goalXg: 0.08,
-          noAssist: true
-        };
-      } else if (gMeta.goalType === 'penalty') {
-        // PK得点の場合は必ずチームのPKキッカー（DF除外）へ差し替え
+      let gMeta = pickWeightedGoalType(club && club.tactic, p, simEv
+        ? { simShotKind: simEv.shotKind || 'open', excludePenalty: simEv.shotKind !== 'pk' }
+        : {});
+      if (!simEv && gMeta.goalType === 'penalty') {
+        // 物理シムを経由しないクイック試合のPK得点のみチームのPKキッカー（DF除外）へ差し替え
         const pkPlayer = resolveClubPkKicker(club, activePool);
         if (pkPlayer) p = pkPlayer;
       }
@@ -4816,27 +4823,11 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
       if (!scorer) scorer = getScorer(activePitchPlayers, sideTactic);
       if (scorer) {
         const sideClubRef = sideKey === 'home' ? homeClub : awayClub;
-        let gMeta = pickWeightedGoalType(sideTactic, scorer);
-        if (simEv && simEv.shotKind === 'pk') {
-          const pkMeta = GOAL_TYPE_META.penalty || GOAL_TYPE_META.openPlay;
-          gMeta = {
-            goalType: 'penalty',
-            goalTag: pkMeta.tag,
-            goalPhrase: pkMeta.phrases[randInt(0, pkMeta.phrases.length - 1)],
-            goalXg: 0.76,
-            noAssist: true
-          };
-        } else if (simEv && simEv.shotKind === 'fk') {
-          const fkMeta = GOAL_TYPE_META.freeKick || GOAL_TYPE_META.openPlay;
-          gMeta = {
-            goalType: 'freeKick',
-            goalTag: fkMeta.tag,
-            goalPhrase: fkMeta.phrases[randInt(0, fkMeta.phrases.length - 1)],
-            goalXg: 0.08,
-            noAssist: true
-          };
-        } else if (gMeta.goalType === 'penalty') {
-          // PK得点時は必ずチームの指定PKキッカー（DF/GK除外）が蹴るよう整合
+        let gMeta = pickWeightedGoalType(sideTactic, scorer, simEv
+          ? { simShotKind: simEv.shotKind || 'open', excludePenalty: simEv.shotKind !== 'pk' }
+          : {});
+        if (!simEv && gMeta.goalType === 'penalty') {
+          // 物理シムを経由しない試合のPK得点のみチームの指定PKキッカー（DF/GK除外）へ整合
           const pkPlayer = resolveClubPkKicker(sideClubRef, activePitchPlayers);
           if (pkPlayer) scorer = pkPlayer;
         }
