@@ -3210,7 +3210,9 @@ function updateSettingsNavSummaries() {
   if (soundSum) {
     const enabled = appSettings.soundEnabled !== false;
     const bgm = typeof appSettings.bgmVolume === 'number' ? appSettings.bgmVolume : 60;
-    soundSum.textContent = enabled ? `ON · BGM ${bgm}%` : 'OFF';
+    soundSum.innerHTML = enabled
+      ? `ON<span class="settings-nav-sep" aria-hidden="true">・</span>BGM ${bgm}%`
+      : 'OFF';
   }
   const matchSum = document.getElementById('settings-nav-summary-match');
   if (matchSum) {
@@ -3219,11 +3221,13 @@ function updateSettingsNavSummaries() {
     const cMap = { tv: 'TV', vip: 'VIP席', bench: 'ベンチ裏', goal: 'ゴール裏' };
     const qLbl = qMap[appSettings.stadium3dQuality] || '標準';
     const cLbl = cMap[appSettings.matchCameraMode] || 'TV';
-    matchSum.textContent = is3d ? `3D ${qLbl} · ${cLbl}` : '2D表示';
+    matchSum.innerHTML = is3d
+      ? `3D ${qLbl}<span class="settings-nav-sep" aria-hidden="true">・</span>${cLbl}`
+      : '2D表示';
   }
 }
 
-function setSettingsModalPanel(panelKey = null) {
+function setSettingsModalPanel(panelKey = null, options = {}) {
   const overlay = document.getElementById('settings-modal-overlay');
   if (!overlay) return;
   const navRoot = document.getElementById('settings-nav-root');
@@ -3231,12 +3235,26 @@ function setSettingsModalPanel(panelKey = null) {
   const titleEl = document.getElementById('settings-modal-title');
   const bodyEl = overlay.querySelector('.settings-modal-body');
   const subpanels = overlay.querySelectorAll('.settings-subpanel[data-settings-panel]');
+  const prevIsSub = Boolean(activeSettingsPanelKey);
   const isSub = Boolean(panelKey && SETTINGS_PANEL_TITLES[panelKey]);
   activeSettingsPanelKey = isSub ? panelKey : null;
 
-  if (navRoot) navRoot.classList.toggle('hidden', isSub);
+  if (navRoot) {
+    navRoot.classList.toggle('hidden', isSub);
+    navRoot.classList.remove('is-settings-pop-in');
+    if (!isSub && prevIsSub && options && options.animate !== false) {
+      void navRoot.offsetWidth;
+      navRoot.classList.add('is-settings-pop-in');
+    }
+  }
   subpanels.forEach(sp => {
-    sp.classList.toggle('hidden', !isSub || sp.dataset.settingsPanel !== panelKey);
+    const showSp = isSub && sp.dataset.settingsPanel === panelKey;
+    sp.classList.toggle('hidden', !showSp);
+    sp.classList.remove('is-settings-push-in');
+    if (showSp && options && options.animate !== false) {
+      void sp.offsetWidth;
+      sp.classList.add('is-settings-push-in');
+    }
   });
   if (backBtn) backBtn.classList.toggle('hidden', !isSub);
   if (titleEl) titleEl.textContent = isSub ? SETTINGS_PANEL_TITLES[panelKey] : '環境設定';
@@ -3389,7 +3407,7 @@ function openSettingsModal() {
         <div class="settings-mh-compact">
           <div class="settings-mh-club-row">
             <div class="settings-mh-club">${clubHtml}</div>
-            <span class="settings-mh-season mono">${esc(season)}${matchweek ? ` · ${esc(matchweek)}` : ''}</span>
+            <span class="settings-mh-season mono">${esc(season)}${matchweek ? `<span class="settings-nav-sep" aria-hidden="true">・</span>${esc(matchweek)}` : ''}</span>
           </div>
           <div class="settings-mh-sub-row mono">
             <span class="settings-mh-league">${esc(leagueLabel)}</span>
@@ -3408,7 +3426,11 @@ function openSettingsModal() {
       overlay.addEventListener('click', (e) => {
         if (e.target === overlay) {
           saveSettingsToStorage();
-          closeSettingsModal();
+          if (activeSettingsPanelKey) {
+            setSettingsModalPanel(null);
+          } else {
+            closeSettingsModal();
+          }
         }
       });
       overlay.querySelectorAll('[data-settings-nav]').forEach(btn => {
@@ -3849,14 +3871,27 @@ function initMainMenuAndModals() {
 
   const btnCloseSet = document.getElementById('btn-close-settings-modal');
   const btnCloseSetFooter = document.getElementById('btn-close-settings-footer');
-  if (btnCloseSet) btnCloseSet.addEventListener('click', () => { saveSettingsToStorage(); closeSettingsModal(); });
+  if (btnCloseSet) {
+    btnCloseSet.addEventListener('click', () => {
+      saveSettingsToStorage();
+      if (activeSettingsPanelKey) {
+        setSettingsModalPanel(null);
+      } else {
+        closeSettingsModal();
+      }
+    });
+  }
   if (btnCloseSetFooter) btnCloseSetFooter.addEventListener('click', () => { saveSettingsToStorage(); closeSettingsModal(); });
   const setOverlayEl = document.getElementById('settings-modal-overlay');
   if (setOverlayEl) {
     setOverlayEl.addEventListener('click', (e) => {
       if (e.target === setOverlayEl) {
         saveSettingsToStorage();
-        closeSettingsModal();
+        if (activeSettingsPanelKey) {
+          setSettingsModalPanel(null);
+        } else {
+          closeSettingsModal();
+        }
       }
     });
   }

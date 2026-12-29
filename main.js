@@ -6622,6 +6622,7 @@ function closeInfoPopup() {
     if (settingsOverlay) {
       settingsOverlay.classList.remove('is-modal-behind');
       settingsOverlay.classList.add('is-modal-nav-silent');
+      if (typeof updateSettingsNavSummaries === 'function') updateSettingsNavSummaries();
       setTimeout(() => settingsOverlay.classList.remove('is-modal-nav-silent'), 220);
     }
   }
@@ -58952,9 +58953,12 @@ function initMobileBottomSheetGestures() {
 
   function updateOverlayBackdropForDrag(overlay, dy, cardHeight) {
     if (!overlay) return;
+    const isStacked = overlay.classList.contains('is-modal-stacked-top');
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const baseAlpha = isStacked ? 0.32 : (isMobile ? 0.80 : 0.68);
     const denom = Math.max(240, cardHeight * 0.78);
     const ratio = Math.max(0, Math.min(1, dy / denom));
-    const alpha = Math.max(0, 0.68 * (1 - ratio));
+    const alpha = Math.max(0, baseAlpha * (1 - ratio));
     overlay.style.backgroundColor = `rgba(10, 12, 16, ${alpha.toFixed(3)})`;
   }
 
@@ -58991,14 +58995,33 @@ function initMobileBottomSheetGestures() {
       }
     }
     if (overlay.id === 'settings-modal-overlay' && typeof isSettingsSubpanelOpen === 'function' && isSettingsSubpanelOpen()) {
-      clearBottomSheetInlineState(overlay, card);
       if (typeof saveSettingsToStorage === 'function') saveSettingsToStorage();
       if (typeof setSettingsModalPanel === 'function') setSettingsModalPanel(null);
+      overlay.classList.remove('is-bottomsheet-dragging', 'is-bottomsheet-closing', 'is-bottomsheet-closing-to-stack');
+      overlay.style.backgroundColor = '';
+      overlay.style.backdropFilter = '';
+      overlay.style.webkitBackdropFilter = '';
+      if (currentDy > 0) {
+        overlay.classList.add('is-bottomsheet-settling');
+        card.style.transition = 'transform 0.16s cubic-bezier(0.16, 1, 0.3, 1)';
+        card.style.transform = 'translate3d(0, 0, 0)';
+        setTimeout(() => {
+          if (!overlay.classList.contains('is-bottomsheet-closing') && !overlay.classList.contains('hidden')) {
+            overlay.classList.remove('is-bottomsheet-settling');
+            overlay.classList.add('is-bottomsheet-settled');
+            card.style.transform = '';
+            card.style.transition = '';
+          }
+        }, 175);
+      } else {
+        clearBottomSheetInlineState(overlay, card);
+      }
       return;
     }
     if (overlay._bsCloseTimer) clearTimeout(overlay._bsCloseTimer);
 
-    const hasNavStack = typeof __modalNavStack !== 'undefined' && __modalNavStack.length > 0;
+    const hasNavStack = (typeof __modalNavStack !== 'undefined' && __modalNavStack.length > 0)
+      || overlay.classList.contains('is-modal-stacked-top');
     const cardHeight = card.getBoundingClientRect().height || 480;
     const remaining = Math.max(0, cardHeight - currentDy);
     const durationMs = hasNavStack
