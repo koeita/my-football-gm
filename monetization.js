@@ -681,19 +681,34 @@
     return hasRemoveAds() ? String(baseLabel) : `広告で${baseLabel}`;
   }
 
-  async function claimRewardedBenefit(benefitKey, onReward) {
+  async function claimRewardedBenefit(benefitKey, onReward, options = {}) {
     if (isBusy) return false;
     if (typeof onReward !== 'function') return false;
 
-    // 広告削除 or オーナーズパック購入済みなら動画視聴なしで即受け取り
+    // 広告削除パック購入済みなら動画視聴なしで即受け取り
     if (hasRemoveAds()) {
-      onReward({ skippedAd: true, benefitKey });
+      try {
+        onReward({ skippedAd: true, benefitKey });
+      } catch (_) {}
       if (root.AppNative && typeof root.AppNative.hapticNotification === 'function') {
         root.AppNative.hapticNotification('success');
       }
       return true;
     }
 
+    const triggerEl = (options && options.triggerEl && typeof options.triggerEl === 'object')
+      ? options.triggerEl
+      : null;
+    let prevTriggerText = null;
+    let prevTriggerDisabled = false;
+    if (triggerEl && 'disabled' in triggerEl) {
+      prevTriggerDisabled = Boolean(triggerEl.disabled);
+      prevTriggerText = typeof triggerEl.textContent === 'string' ? triggerEl.textContent : null;
+      triggerEl.disabled = true;
+      if (prevTriggerText !== null) triggerEl.textContent = '広告読込中...';
+    }
+
+    let rewardApplied = false;
     setBusy(true, `reward:${benefitKey}`);
     try {
       const ok = await initAdMob();
@@ -701,11 +716,39 @@
         const AdMob = getPlugin('AdMob');
         await requestTrackingIfNeeded();
         let rewardEarned = false;
+        let adDismissed = false;
+        let hasRewardListener = false;
+        let hasDismissListener = false;
+        let resolveDismissed = null;
+        const dismissedPromise = new Promise((resolve) => {
+          resolveDismissed = resolve;
+        });
+        const markDismissed = () => {
+          if (adDismissed) return;
+          adDismissed = true;
+          if (resolveDismissed) {
+            const fn = resolveDismissed;
+            resolveDismissed = null;
+            fn();
+          }
+        };
         const handles = [];
         if (typeof AdMob.addListener === 'function') {
           try {
             handles.push(await AdMob.addListener('onRewardedVideoAdReward', () => {
               rewardEarned = true;
+            }));
+            hasRewardListener = true;
+          } catch (_) {}
+          try {
+            handles.push(await AdMob.addListener('onRewardedVideoAdDismissed', () => {
+              markDismissed();
+            }));
+            hasDismissListener = true;
+          } catch (_) {}
+          try {
+            handles.push(await AdMob.addListener('onRewardedVideoAdFailedToShow', () => {
+              markDismissed();
             }));
           } catch (_) {}
         }
@@ -723,6 +766,14 @@
           if (showRes && (typeof showRes.amount === 'number' || typeof showRes.type === 'string')) {
             rewardEarned = true;
           }
+          // iOS では報酬獲得時点で showRewardVideoAd() が先に resolve されるため、
+          // 広告画面が閉じられてから音声再開・報酬適用・トースト表示を行う
+          if (hasDismissListener && !adDismissed) {
+            await Promise.race([
+              dismissedPromise,
+              new Promise((resolve) => setTimeout(resolve, 15000))
+            ]);
+          }
         } finally {
           if (pausedAudio && root.SoundEngine && typeof root.SoundEngine.resumeFromForeground === 'function') {
             try { root.SoundEngine.resumeFromForeground(); } catch (_) {}
@@ -732,8 +783,14 @@
           }
         }
         // リスナー対応時は報酬イベントまたは報酬オブジェクト受信時のみ付与（途中閉じで誤付与しない）
-        if (handles.length === 0 || rewardEarned) {
-          onReward({ skippedAd: false, benefitKey });
+        if (!hasRewardListener || rewardEarned) {
+          rewardApplied = true;
+          try {
+            onReward({ skippedAd: false, benefitKey });
+          } catch (_) {}
+          if (root.AppNative && typeof root.AppNative.hapticNotification === 'function') {
+            root.AppNative.hapticNotification('success');
+          }
           return true;
         }
         notify('広告を最後まで視聴すると特典を受け取れます', 'info');
@@ -744,7 +801,10 @@
         return false;
       }
       // ブラウザ／開発環境モック：即時完了シミュレーション
-      onReward({ skippedAd: false, mock: true, benefitKey });
+      rewardApplied = true;
+      try {
+        onReward({ skippedAd: false, mock: true, benefitKey });
+      } catch (_) {}
       return true;
     } catch (err) {
       const code = String((err && err.code) || '');
@@ -756,6 +816,12 @@
       }
       return false;
     } finally {
+      if (!rewardApplied && triggerEl && triggerEl.isConnected && 'disabled' in triggerEl) {
+        triggerEl.disabled = prevTriggerDisabled;
+        if (prevTriggerText !== null && triggerEl.textContent === '広告読込中...') {
+          triggerEl.textContent = prevTriggerText;
+        }
+      }
       setBusy(false);
     }
   }

@@ -22437,6 +22437,8 @@ function renderYouthScoutingPanel() {
   const rewardScoutBtn = document.getElementById('btn-reward-youth-scout-slot');
   if (rewardScoutBtn && typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.claimRewardedBenefit === 'function') {
     rewardScoutBtn.addEventListener('click', () => {
+      const curS = Number(gameState.season || 1);
+      if (Number(gameState.bonusYouthScoutSlotsSeasonNum) === curS && Number(gameState.bonusYouthScoutSlotsSeason) >= 1) return;
       AppMonetization.claimRewardedBenefit('youth_scout_slot', (res) => {
         gameState.bonusYouthScoutSlotsSeasonNum = Number(gameState.season || 1);
         gameState.bonusYouthScoutSlotsSeason = 1;
@@ -22447,7 +22449,7 @@ function renderYouthScoutingPanel() {
           showToast(res && res.skippedAd ? '今シーズンのユーススカウト派遣枠を+1しました' : '特典適用：今シーズンのユーススカウト派遣枠が+1されました', 'success');
         }
         renderYouthScoutingPanel();
-      });
+      }, { triggerEl: rewardScoutBtn });
     });
   }
 
@@ -38963,10 +38965,13 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
     } else {
       const rerollCountMap = gameState.sponsorRerollCountBySlot || {};
       const slotRerollUsed = Number(rerollCountMap[st.activeSlot] || 0) >= 1;
+      const canRerollCurrentSlot = curIsEditable && (
+        st.activeSlot !== 'partners' || ((st.club.sponsors.partners || []).filter(Boolean).length < 2)
+      );
       const rerollLabel = (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.getRewardActionLabel === 'function')
         ? AppMonetization.getRewardActionLabel('候補を入れ替える')
         : '広告で候補を入れ替える';
-      const rerollBarHtml = slotRerollUsed
+      const rerollBarHtml = (!canRerollCurrentSlot || slotRerollUsed)
         ? ''
         : `<div class="sponsor-reroll-bar"><button type="button" class="btn btn-secondary btn-sm mono reward-inline-btn" id="btn-reward-sponsor-reroll">${rerollLabel}</button></div>`;
       bodyEl.innerHTML = `${payoutSummaryHtml}<div class="sponsor-slot-tabs">${tabsHtml}</div>${rerollBarHtml}<div class="sponsor-modal-list-scroll">${listHtml}</div>`;
@@ -38981,6 +38986,12 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
     if (rerollBtn && typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.claimRewardedBenefit === 'function') {
       rerollBtn.addEventListener('click', () => {
         const slotKey = st.activeSlot;
+        const isStillEditable = st.editableSet.has(slotKey) && (
+          slotKey !== 'partners' || ((st.club.sponsors.partners || []).filter(Boolean).length < 2)
+        );
+        if (!isStillEditable) return;
+        const usedCnt = Number((gameState.sponsorRerollCountBySlot && gameState.sponsorRerollCountBySlot[slotKey]) || 0);
+        if (usedCnt >= 1) return;
         AppMonetization.claimRewardedBenefit('sponsor_reroll', (res) => {
           if (!gameState.sponsorRerollCountBySlot || typeof gameState.sponsorRerollCountBySlot !== 'object') {
             gameState.sponsorRerollCountBySlot = {};
@@ -38991,18 +39002,18 @@ function openSponsorSelectionModal(club = null, targetSlots = null) {
           }
           const nextOffers = getAvailableSponsorOffers(st.club, slotKey);
           if (slotKey === 'partners') {
-            const existingCount = (st.club.sponsors.partners || []).filter(Boolean).length;
-            const needCount = Math.max(0, 2 - existingCount);
-            const existingNames = new Set((st.club.sponsors.partners || []).filter(Boolean).map(p => p.name));
-            st.selectedBySlot.partners = nextOffers.filter(o => !existingNames.has(o.name)).slice(0, needCount).map(o => o.id);
+            st.selectedBySlot.partners = [];
           } else {
             st.selectedBySlot[slotKey] = nextOffers[0] ? nextOffers[0].id : null;
           }
           if (typeof showToast === 'function') {
             showToast(res && res.skippedAd ? 'スポンサー候補を再抽選しました' : '特典適用：スポンサー候補を再抽選しました', 'success');
           }
-          renderSponsorModal();
-        });
+          const modalElNow = document.getElementById('sponsor-selection-modal');
+          if (window._sponsorSelectionState === st && modalElNow && !modalElNow.classList.contains('hidden')) {
+            renderSponsorModal();
+          }
+        }, { triggerEl: rerollBtn });
       });
     }
 
@@ -40610,6 +40621,11 @@ function handleBoardRelegationRestart(newClubId, options = {}) {
   gameState.sellOnRights = [];
   gameState.preContractPlayers = [];
   gameState.pendingLineupConsultation = null;
+  gameState.gmLineupProposalMatchCount = 0;
+  gameState.gmProposalBonusMatchCount = 0;
+  gameState.sponsorRerollCountBySlot = {};
+  gameState.bonusYouthScoutSlotsSeason = 0;
+  gameState.bonusYouthScoutSlotsSeasonNum = 0;
   gameState.managerWishes = null;
   gameState.monthlyLedger = null;
   gameState.monthlyReports = [];
@@ -44235,7 +44251,7 @@ function renderGmProposalLikelihoodFooter(evalRes, rem, mode) {
         submitBtn.disabled = false;
         submitBtn.textContent = (typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.getRewardActionLabel === 'function')
           ? AppMonetization.getRewardActionLabel('提案枠+1回')
-          : '広告を見て提案枠+1回';
+          : '広告で提案枠+1回';
         submitBtn.dataset.rewardProposalBoost = '1';
       } else {
         submitBtn.disabled = true;
@@ -44537,6 +44553,7 @@ function bindGmLineupProposalModalEvents() {
   if (submitBtn) {
     submitBtn.addEventListener('click', () => {
       if (submitBtn.dataset.rewardProposalBoost === '1' && typeof AppMonetization !== 'undefined' && AppMonetization && typeof AppMonetization.claimRewardedBenefit === 'function') {
+        if ((Number(gameState.gmProposalBonusMatchCount) || 0) >= 1) return;
         AppMonetization.claimRewardedBenefit('proposal_plus_one', (res) => {
           gameState.gmProposalBonusMatchCount = 1;
           if (gameState.hasStartedOnce && typeof saveGameToStorage === 'function') {
@@ -44545,9 +44562,13 @@ function bindGmLineupProposalModalEvents() {
           if (typeof showToast === 'function') {
             showToast(res && res.skippedAd ? '次戦の監督提案枠を+1回しました' : '特典適用：次戦の監督提案枠が+1回されました', 'success');
           }
-          if (activeGmProposalMode === 'tactics') renderGmTacticalProposalPreview();
-          else renderGmLineupProposalPreview(false);
-        });
+          if (typeof renderGmDuties === 'function') renderGmDuties();
+          const modalNow = document.getElementById('gm-lineup-proposal-modal');
+          if (modalNow && !modalNow.classList.contains('hidden')) {
+            if (activeGmProposalMode === 'tactics') renderGmTacticalProposalPreview();
+            else renderGmLineupProposalPreview(false);
+          }
+        }, { triggerEl: submitBtn });
         return;
       }
       if (activeGmProposalMode === 'tactics') {
@@ -57407,6 +57428,11 @@ function acceptGmJobOffer(targetClubId) {
   gameState.incomingTransferOffer = null;
   gameState.pendingMegaOffer = null;
   gameState.pendingLineupConsultation = null;
+  gameState.gmLineupProposalMatchCount = 0;
+  gameState.gmProposalBonusMatchCount = 0;
+  gameState.sponsorRerollCountBySlot = {};
+  gameState.bonusYouthScoutSlotsSeason = 0;
+  gameState.bonusYouthScoutSlotsSeasonNum = 0;
   gameState.pendingBoardCrisis = false;
   gameState.installments = [];
   gameState.sellOnRights = [];
