@@ -26915,18 +26915,19 @@ function resolvePlayerSeasonStatsView(player, compFilter = 'all') {
     : ((typeof POS_ROLE_GROUP !== 'undefined' && POS_ROLE_GROUP[primaryPos]) ? POS_ROLE_GROUP[primaryPos] : (['CB', 'LB', 'RB', 'LWB', 'RWB', 'SB'].includes(primaryPos) ? 'DF' : (['CF', 'ST', 'LW', 'RW', 'WG'].includes(primaryPos) ? 'FW' : 'MF')));
 
   const normalizeView = (raw, isCompEntry = false) => {
-    const apps = isCompEntry ? (raw.apps || 0) : (raw.appearances || 0);
+    const fn = (v) => (typeof v === 'number' && Number.isFinite(v)) ? v : 0;
+    const apps = isCompEntry ? fn(raw.apps) : fn(raw.appearances);
     const ratedApps = isCompEntry
-      ? (typeof raw.ratedApps === 'number' ? raw.ratedApps : apps)
-      : (typeof getPlayerRatedAppearances === 'function' ? getPlayerRatedAppearances(raw) : (raw.ratedAppearances || apps));
-    const totalRating = Number(raw.totalRating) || 0;
+      ? (typeof raw.ratedApps === 'number' && Number.isFinite(raw.ratedApps) ? raw.ratedApps : apps)
+      : (typeof getPlayerRatedAppearances === 'function' ? getPlayerRatedAppearances(raw) : (fn(raw.ratedAppearances) || apps));
+    const totalRating = fn(raw.totalRating);
     const avgRatingNum = ratedApps > 0 && totalRating > 0 ? Number((totalRating / ratedApps).toFixed(2)) : null;
     const extSrc = isCompEntry ? raw : ext;
-    const starts = typeof extSrc.starts === 'number' && extSrc.starts > 0 ? extSrc.starts : (apps > 0 && !(extSrc.subApps > 0) ? apps : (extSrc.starts || 0));
-    const subApps = typeof extSrc.subApps === 'number' ? extSrc.subApps : Math.max(0, apps - starts);
-    const minutes = typeof extSrc.minutes === 'number' && extSrc.minutes > 0 ? extSrc.minutes : (apps > 0 ? (starts * 84 + subApps * 24) : 0);
-    const goals = raw.goals || 0;
-    const assists = raw.assists || 0;
+    const starts = typeof extSrc.starts === 'number' && Number.isFinite(extSrc.starts) && extSrc.starts > 0 ? extSrc.starts : (apps > 0 && !(extSrc.subApps > 0) ? apps : fn(extSrc.starts));
+    const subApps = typeof extSrc.subApps === 'number' && Number.isFinite(extSrc.subApps) ? extSrc.subApps : Math.max(0, apps - starts);
+    const minutes = typeof extSrc.minutes === 'number' && Number.isFinite(extSrc.minutes) && extSrc.minutes > 0 ? extSrc.minutes : (apps > 0 ? (starts * 84 + subApps * 24) : 0);
+    const goals = fn(raw.goals);
+    const assists = fn(raw.assists);
     const shots = extSrc.shots || 0;
     const shotsOnTarget = extSrc.shotsOnTarget || 0;
     const xg = Number((extSrc.xg || 0).toFixed(2));
@@ -28585,11 +28586,16 @@ function _collectClubCompetitionRecords(clubId, clubName) {
           const sAg = isH ? (m.awayScore ?? 0) : (m.homeScore ?? 0);
           gf += sFor;
           ga += sAg;
-          const wonTie = m.winner ? isClubWinner(m.winner) : (sFor > sAg);
+          const tieWinner = m.winner || m.winnerClub || m.winnerId;
+          const hasPkScore = m.pkHome != null && m.pkAway != null && m.pkHome !== m.pkAway;
+          const wonTie = tieWinner
+            ? isClubWinner(tieWinner)
+            : (hasPkScore ? (isH ? m.pkHome > m.pkAway : m.pkAway > m.pkHome) : (sFor > sAg));
           if (sFor > sAg) won++;
           else if (sFor === sAg) drawn++;
           else lost++;
-          if (!wonTie) eliminatedRound = rk;
+          if (wonTie) eliminatedRound = null;
+          else eliminatedRound = rk;
         } else {
           hasUpcoming = true;
         }
@@ -28662,7 +28668,13 @@ function _collectClubCompetitionRecords(clubId, clubName) {
             if (sFor > sAg) koWon++;
             else if (sFor === sAg) koDrawn++;
             else koLost++;
-            if (tie.winner && !isClubWinner(tie.winner)) koEliminated = rk;
+            const tieWinner = tie.winner || tie.winnerClub || tie.winnerId;
+            const hasPkScore = tie.pkHome != null && tie.pkAway != null && tie.pkHome !== tie.pkAway;
+            const wonTie = tieWinner
+              ? isClubWinner(tieWinner)
+              : (hasPkScore ? (isH ? tie.pkHome > tie.pkAway : tie.pkAway > tie.pkHome) : (sFor > sAg));
+            if (wonTie) koEliminated = null;
+            else koEliminated = rk;
           }
         }
       }
@@ -28951,7 +28963,17 @@ function resolveClubDetailData(clubIdOrName) {
             if (sF > sA) cWon++;
             else if (sF === sA) cDrawn++;
             else cLost++;
-            if (m.winnerId && m.winnerId !== euroDef.id) cElim = rk;
+            const fTieWinner = m.winnerId || (m.winnerClub && m.winnerClub.id) || (m.winner && (typeof m.winner === 'string' ? m.winner : m.winner.id));
+            if (fTieWinner) {
+              if (fTieWinner === euroDef.id) cElim = null;
+              else cElim = rk;
+            } else if (m.pkHome != null && m.pkAway != null && m.pkHome !== m.pkAway) {
+              const pkWon = isH ? m.pkHome > m.pkAway : m.pkAway > m.pkHome;
+              if (pkWon) cElim = null;
+              else cElim = rk;
+            } else if (sF < sA) {
+              cElim = rk;
+            }
           } else {
             cHasUpcoming = true;
           }
@@ -43788,6 +43810,9 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
     );
   }
 
+  const playerShort = typeof getClubShortCode === 'function' ? getClubShortCode(playerClub) : (playerClub.shortCode || playerClub.name);
+  const oppShort = typeof getClubShortCode === 'function' ? getClubShortCode(oppClub || oppName) : oppName;
+
   showSecretaryModal({
     variant: 'match-report',
     topic: matchData.isPreseason ? '試合後報告（WCT）' : '試合後報告',
@@ -43801,9 +43826,9 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
             <span class="gm-report-sb-outcome ${resultColorCls}">${resultLabel}</span>
           </div>
           <div class="gm-report-sb-main">
-            <span class="gm-report-sb-team">${escapeCommHtml(playerClub.name)}</span>
+            <span class="gm-report-sb-team mono" title="${escapeCommHtml(playerClub.name)}">${escapeCommHtml(playerShort)}</span>
             <span class="gm-report-sb-score mono ${resultColorCls}">${myScore} - ${oppScore}${(etSuffix || pkSuffix || aggSuffix) ? `<small>${escapeCommHtml(`${etSuffix}${pkSuffix}${aggSuffix}`.trim())}</small>` : ''}</span>
-            <span class="gm-report-sb-team is-opp">${escapeCommHtml(oppName)}</span>
+            <span class="gm-report-sb-team mono is-opp" title="${escapeCommHtml(oppName)}">${escapeCommHtml(oppShort)}</span>
           </div>
           ${matchData.momPlayer ? `<div class="gm-report-sb-mom"><span>MOM</span><strong>${escapeCommHtml(matchData.momPlayer.name)}</strong></div>` : ''}
         </div>

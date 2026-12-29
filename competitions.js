@@ -2340,38 +2340,39 @@ function _syncForeignClubMatchPlayerStats(club, scored, conceded, isWin, isDraw,
           };
         }
         const e = bkt[p.id];
+        const sn = (v) => (typeof v === 'number' && Number.isFinite(v)) ? v : 0;
         bktEntryRef = e;
-        e.apps += 1;
-        e.ratedApps = (e.ratedApps || 0) + 1;
-        e.goals += gIn;
-        e.assists += aIn;
-        e.totalRating = Number(((e.totalRating || 0) + rat).toFixed(2));
-        if (isStarterMatch && isDefOrGk && safeConceded === 0) e.cleanSheets += 1;
-        e.yellowCards = (e.yellowCards || 0) + pYc;
-        e.redCards = (e.redCards || 0) + pRc;
-        e.starts = (e.starts || 0) + (isStarterMatch ? 1 : 0);
-        e.subApps = (e.subApps || 0) + (isStarterMatch ? 0 : 1);
-        e.minutes = (e.minutes || 0) + mins;
-        e.shots = (e.shots || 0) + sh;
-        e.shotsOnTarget = (e.shotsOnTarget || 0) + sot;
-        e.xg = Number(((e.xg || 0) + pXg).toFixed(2));
-        e.dribbles = (e.dribbles || 0) + pDr;
-        e.keyPasses = (e.keyPasses || 0) + pKp;
-        e.xa = Number(((e.xa || 0) + pXa).toFixed(2));
-        e.passesAttempted = (e.passesAttempted || 0) + pa;
-        e.passesCompleted = (e.passesCompleted || 0) + pc;
-        e.crosses = (e.crosses || 0) + pCr;
-        e.longBallsCompleted = (e.longBallsCompleted || 0) + pLb;
-        e.tackles = (e.tackles || 0) + pTk;
-        e.interceptions = (e.interceptions || 0) + pIc;
-        e.clearances = (e.clearances || 0) + pCl;
-        e.blocks = (e.blocks || 0) + pBl;
-        e.aerialsWon = (e.aerialsWon || 0) + pAw;
-        e.fouls = (e.fouls || 0) + pFl;
+        e.apps = sn(e.apps) + 1;
+        e.ratedApps = sn(e.ratedApps) + 1;
+        e.goals = sn(e.goals) + gIn;
+        e.assists = sn(e.assists) + aIn;
+        e.totalRating = Number((sn(e.totalRating) + rat).toFixed(2));
+        if (isStarterMatch && isDefOrGk && safeConceded === 0) e.cleanSheets = sn(e.cleanSheets) + 1;
+        e.yellowCards = sn(e.yellowCards) + pYc;
+        e.redCards = sn(e.redCards) + pRc;
+        e.starts = sn(e.starts) + (isStarterMatch ? 1 : 0);
+        e.subApps = sn(e.subApps) + (isStarterMatch ? 0 : 1);
+        e.minutes = sn(e.minutes) + mins;
+        e.shots = sn(e.shots) + sh;
+        e.shotsOnTarget = sn(e.shotsOnTarget) + sot;
+        e.xg = Number((sn(e.xg) + pXg).toFixed(2));
+        e.dribbles = sn(e.dribbles) + pDr;
+        e.keyPasses = sn(e.keyPasses) + pKp;
+        e.xa = Number((sn(e.xa) + pXa).toFixed(2));
+        e.passesAttempted = sn(e.passesAttempted) + pa;
+        e.passesCompleted = sn(e.passesCompleted) + pc;
+        e.crosses = sn(e.crosses) + pCr;
+        e.longBallsCompleted = sn(e.longBallsCompleted) + pLb;
+        e.tackles = sn(e.tackles) + pTk;
+        e.interceptions = sn(e.interceptions) + pIc;
+        e.clearances = sn(e.clearances) + pCl;
+        e.blocks = sn(e.blocks) + pBl;
+        e.aerialsWon = sn(e.aerialsWon) + pAw;
+        e.fouls = sn(e.fouls) + pFl;
         if (isGk) {
-          e.saves = (e.saves || 0) + gkSaves;
-          e.goalsConceded = (e.goalsConceded || 0) + safeConceded;
-          e.psxgFaced = Number(((e.psxgFaced || 0) + safeConceded * 0.8 + 0.45).toFixed(2));
+          e.saves = sn(e.saves) + gkSaves;
+          e.goalsConceded = sn(e.goalsConceded) + safeConceded;
+          e.psxgFaced = Number((sn(e.psxgFaced) + safeConceded * 0.8 + 0.45).toFixed(2));
         }
       }
     }
@@ -2395,7 +2396,7 @@ function _awardForeignMatchMom(hAgg, aAgg, compKey = null) {
   momPick.careerStats.momCount = (momPick.careerStats.momCount || 0) + 1;
   if (compKey && typeof ensureCompetitionStatsBucket === 'function') {
     const bktMom = ensureCompetitionStatsBucket(compKey);
-    if (bktMom && bktMom[momPick.id]) bktMom[momPick.id].momCount = (bktMom[momPick.id].momCount || 0) + 1;
+    if (bktMom && bktMom[momPick.id]) bktMom[momPick.id].momCount = ((typeof bktMom[momPick.id].momCount === 'number' && Number.isFinite(bktMom[momPick.id].momCount)) ? bktMom[momPick.id].momCount : 0) + 1;
   }
   return momPick;
 }

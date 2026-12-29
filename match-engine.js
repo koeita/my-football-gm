@@ -1476,11 +1476,22 @@ function applyOfficialAppearancesAndTraining(club, starters = [], playedSubs = [
     p.careerStats.appearances = (p.careerStats.appearances || 0) + 1;
   };
 
+  const seenAppIds = new Set();
   (starters || []).forEach(p => {
+    if (p && p.id != null) {
+      if (seenAppIds.has(p.id)) return;
+      seenAppIds.add(p.id);
+    }
     bumpApps(p);
     advancePosTraining(p);
   });
-  (playedSubs || []).forEach(p => bumpApps(p));
+  (playedSubs || []).forEach(p => {
+    if (p && p.id != null) {
+      if (seenAppIds.has(p.id)) return;
+      seenAppIds.add(p.id);
+    }
+    bumpApps(p);
+  });
 }
 /**
  * カップ戦・欧州戦・2部背景進行用のスコアラー＆アシスター自動選定
@@ -1742,30 +1753,40 @@ function recordCompetitionPlayerMatchStats(compKey, homeClub, awayClub, homeStar
     return bucket[pid];
   };
 
+  const safeNum = (v) => (typeof v === 'number' && Number.isFinite(v)) ? v : 0;
+
   const recordSide = (club, starters, subs, conceded, scorers) => {
+    const seenPlayedIds = new Set();
     const allPlayed = [...(starters || []).map(p => ({ p, isStarter: true })), ...(subs || []).map(p => ({ p, isStarter: false }))];
     allPlayed.forEach(({ p, isStarter }) => {
-      if (!p || !p.id) return;
+      if (!p || !p.id || seenPlayedIds.has(p.id)) return;
+      seenPlayedIds.add(p.id);
       const entry = getOrCreateEntry(p, club);
-      entry.apps += 1;
+      entry.apps = safeNum(entry.apps) + 1;
       if (p.lastMatchRating !== null) {
-        const rat = typeof p.lastMatchRating === 'number' ? p.lastMatchRating : (isStarter ? 6.7 : 6.6);
-        entry.totalRating = Number((entry.totalRating + rat).toFixed(2));
-        entry.ratedApps = (entry.ratedApps || 0) + 1;
+        const rat = typeof p.lastMatchRating === 'number' && Number.isFinite(p.lastMatchRating) ? p.lastMatchRating : (isStarter ? 6.7 : 6.6);
+        entry.totalRating = Number((safeNum(entry.totalRating) + rat).toFixed(2));
+        entry.ratedApps = safeNum(entry.ratedApps) + 1;
       }
-      if (isStarter && conceded === 0 && isDefOrGk(p)) entry.cleanSheets += 1;
-      if (ratingRes && ratingRes.momPlayer && ratingRes.momPlayer.id === p.id) entry.momCount += 1;
+      if (isStarter && conceded === 0 && isDefOrGk(p)) entry.cleanSheets = safeNum(entry.cleanSheets) + 1;
+      if (ratingRes && ratingRes.momPlayer && ratingRes.momPlayer.id === p.id) entry.momCount = safeNum(entry.momCount) + 1;
       if (cardsMap && cardsMap[p.id]) {
-        entry.yellowCards += cardsMap[p.id].yellow || 0;
-        entry.redCards += cardsMap[p.id].red || 0;
+        entry.yellowCards = safeNum(entry.yellowCards) + safeNum(cardsMap[p.id].yellow);
+        entry.redCards = safeNum(entry.redCards) + safeNum(cardsMap[p.id].red);
       }
       if (playerMatchStats && playerMatchStats[p.id]) {
         _applyPlayerMatchStatToBucket(entry, playerMatchStats[p.id]);
       }
     });
     (scorers || []).forEach(s => {
-      if (s && s.scorer && s.scorer.id) getOrCreateEntry(s.scorer, club).goals += 1;
-      if (s && s.assister && s.assister.id) getOrCreateEntry(s.assister, club).assists += 1;
+      if (s && s.scorer && s.scorer.id) {
+        const scEntry = getOrCreateEntry(s.scorer, club);
+        scEntry.goals = safeNum(scEntry.goals) + 1;
+      }
+      if (s && s.assister && s.assister.id) {
+        const asEntry = getOrCreateEntry(s.assister, club);
+        asEntry.assists = safeNum(asEntry.assists) + 1;
+      }
     });
   };
 
@@ -1800,14 +1821,15 @@ function simulateAndRecordQuickMatchPlayerStats(compKey, homeClub, awayClub, hom
   const awayStarters = ensureClubStartersForMatch(awayClub);
   const homeBenchLimit = typeof getEffectiveBenchLimit === 'function' ? getEffectiveBenchLimit(homeClub) : 9;
   const awayBenchLimit = typeof getEffectiveBenchLimit === 'function' ? getEffectiveBenchLimit(awayClub) : 9;
-  const getBenchForQuick = (c, limit) => {
-    const elig = (c.players || []).filter(p => !p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty && !(typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, compCat)));
+  const getBenchForQuick = (c, starters, limit) => {
+    const starterIds = new Set((starters || []).filter(Boolean).map(p => p.id));
+    const elig = (c.players || []).filter(p => p && !p.isStarter && !starterIds.has(p.id) && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty && !(typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, compCat)));
     const benchSet = elig.filter(p => p.isBench !== false);
     const reserveSet = elig.filter(p => p.isBench === false);
     return benchSet.concat(reserveSet).slice(0, limit);
   };
-  const homeBench = getBenchForQuick(homeClub, homeBenchLimit);
-  const awayBench = getBenchForQuick(awayClub, awayBenchLimit);
+  const homeBench = getBenchForQuick(homeClub, homeStarters, homeBenchLimit);
+  const awayBench = getBenchForQuick(awayClub, awayStarters, awayBenchLimit);
   const homeSubRes = typeof executeAutoSubstitutions === 'function' ? executeAutoSubstitutions(homeClub, homeStarters, homeBench, 62, homeScore - awayScore, homeClub.subPolicy, 0) : { subsIn: [] };
   const awaySubRes = typeof executeAutoSubstitutions === 'function' ? executeAutoSubstitutions(awayClub, awayStarters, awayBench, 62, awayScore - homeScore, awayClub.subPolicy, 0) : { subsIn: [] };
   const homeSubs = homeSubRes.subsIn || [];
@@ -4623,7 +4645,8 @@ function executeAutoSubstitutions(club, starters, bench, matchMinute = 68, score
   if (remainSlots <= 0 || bench.length === 0) return { subsIn: [], subEvents: [] };
 
   const policy = subPolicy || club.subPolicy || 'balanced';
-  const availBench = bench.filter(p => p && !p.isRetired && !(p.injuryDays > 0 || p.injuryWeeks > 0) && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty && (p.primaryPosition || p.pos) !== 'GK');
+  const starterIdSet = new Set(starters.filter(Boolean).map(p => p.id));
+  const availBench = bench.filter(p => p && !starterIdSet.has(p.id) && !p.isRetired && !(p.injuryDays > 0 || p.injuryWeeks > 0) && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty && (p.primaryPosition || p.pos) !== 'GK');
   if (availBench.length === 0) return { subsIn: [], subEvents: [] };
 
   let desiredCount = 3;
@@ -4757,8 +4780,10 @@ function processMatchScorersAndRatings(match, homeClub, awayClub, homeScore, awa
   const homeBenchLimit = typeof getEffectiveBenchLimit === 'function' ? getEffectiveBenchLimit(homeClub) : 9;
   const awayBenchLimit = typeof getEffectiveBenchLimit === 'function' ? getEffectiveBenchLimit(awayClub) : 9;
   const isBenchPlayerInjured = (p) => (typeof isPlayerInjured === 'function' ? isPlayerInjured(p) : Boolean(p && ((p.injuryDays || 0) > 0 || (p.injuryWeeks || 0) > 0)));
-  const homeBench = homeClub.players.filter(p => !p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty && !isBenchPlayerInjured(p) && !(typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, compCat))).slice(0, homeBenchLimit);
-  const awayBench = awayClub.players.filter(p => !p.isStarter && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty && !isBenchPlayerInjured(p) && !(typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, compCat))).slice(0, awayBenchLimit);
+  const homeStarterIds = new Set(homeStarters.filter(Boolean).map(p => p.id));
+  const awayStarterIds = new Set(awayStarters.filter(Boolean).map(p => p.id));
+  const homeBench = homeClub.players.filter(p => p && !p.isStarter && !homeStarterIds.has(p.id) && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty && !isBenchPlayerInjured(p) && !(typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, compCat))).slice(0, homeBenchLimit);
+  const awayBench = awayClub.players.filter(p => p && !p.isStarter && !awayStarterIds.has(p.id) && !p.isRetired && !(p.loanStatus && p.loanStatus.isLoanOut) && !p.onIntlDuty && !isBenchPlayerInjured(p) && !(typeof isPlayerSuspendedForComp === 'function' && isPlayerSuspendedForComp(p, compCat))).slice(0, awayBenchLimit);
 
   const homeSubRes = executeAutoSubstitutions(homeClub, homeStarters, homeBench, 62, homeScore - awayScore, homeClub.subPolicy, 0);
   const awaySubRes = executeAutoSubstitutions(awayClub, awayStarters, awayBench, 62, awayScore - homeScore, awayClub.subPolicy, 0);

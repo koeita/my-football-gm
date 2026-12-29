@@ -1132,6 +1132,19 @@ function hydrateCompactedPlayersInState(stateObj) {
   hydrateList(stateObj.preContractPlayers);
 }
 
+const COMP_STATS_BASE_NUM_KEYS = [
+  'apps', 'ratedApps', 'goals', 'assists', 'totalRating',
+  'cleanSheets', 'momCount', 'yellowCards', 'redCards'
+];
+
+const COMP_STATS_EXT_NUM_KEYS = [
+  'starts', 'subApps', 'minutes', 'shots', 'shotsOnTarget', 'xg',
+  'matchWinningGoals', 'pkGoals', 'dribbles', 'keyPasses', 'xa',
+  'passesAttempted', 'passesCompleted', 'crosses', 'longBallsCompleted',
+  'tackles', 'interceptions', 'clearances', 'blocks', 'aerialsWon',
+  'fouls', 'saves', 'goalsConceded', 'psxgFaced', 'pkSaves'
+];
+
 function compactCompetitionStatsForSave(compStats) {
   if (!compStats || typeof compStats !== 'object') return {};
   const out = {};
@@ -1144,10 +1157,13 @@ function compactCompetitionStatsForSave(compStats) {
       const apps = Number(rec.appearances || rec.apps || 0);
       const goals = Number(rec.goals || 0);
       const assists = Number(rec.assists || 0);
-      if (apps <= 0 && goals <= 0 && assists <= 0) continue;
+      const cs = Number(rec.cleanSheets || 0);
+      const mom = Number(rec.momCount || 0);
+      if (apps <= 0 && goals <= 0 && assists <= 0 && cs <= 0 && mom <= 0) continue;
       const slimRec = {};
       for (const [fk, fv] of Object.entries(rec)) {
         if (fv === 0 || fv === false || fv === null || fv === undefined || fv === '') continue;
+        if (typeof fv === 'number' && !Number.isFinite(fv)) continue;
         slimRec[fk] = fv;
       }
       slimBucket[pid] = slimRec;
@@ -1156,6 +1172,97 @@ function compactCompetitionStatsForSave(compStats) {
     if (count > 0) out[compKey] = slimBucket;
   }
   return out;
+}
+
+function hydrateCompetitionStatsInState(stateObj) {
+  if (!stateObj || typeof stateObj !== 'object') return;
+  if (!stateObj.competitionStats || typeof stateObj.competitionStats !== 'object') {
+    stateObj.competitionStats = {};
+    return;
+  }
+  const allNumKeys = [...COMP_STATS_BASE_NUM_KEYS, ...COMP_STATS_EXT_NUM_KEYS];
+  // 既存セーブ救済のため、0復元前の「null / NaN（汚染確定）」と「undefined（圧縮欠損）」を記録
+  const missingByPidField = new Map();
+  const trackFields = ['goals', 'assists', 'cleanSheets', 'momCount', 'yellowCards', 'redCards'];
+
+  const compStats = stateObj.competitionStats;
+  for (const [ck, bucket] of Object.entries(compStats)) {
+    if (!bucket || typeof bucket !== 'object') continue;
+    const isOfficial = ck && ck !== 'preseasonCup' && !ck.startsWith('foreign:');
+    for (const [pid, rec] of Object.entries(bucket)) {
+      if (!rec || typeof rec !== 'object') continue;
+      if (isOfficial) {
+        for (const fk of trackFields) {
+          const raw = rec[fk];
+          const isExplicitBad = raw === null || (typeof raw === 'number' && !Number.isFinite(raw));
+          const isMissing = raw === undefined;
+          if (isExplicitBad || isMissing) {
+            let pMap = missingByPidField.get(pid);
+            if (!pMap) { pMap = {}; missingByPidField.set(pid, pMap); }
+            if (!pMap[fk]) pMap[fk] = [];
+            pMap[fk].push({ ck, rec, explicitBad: isExplicitBad });
+          }
+        }
+      }
+      for (const k of allNumKeys) {
+        const v = rec[k];
+        if (typeof v !== 'number' || !Number.isFinite(v)) {
+          rec[k] = 0;
+        }
+      }
+      if (typeof rec.apps !== 'number' || !Number.isFinite(rec.apps)) {
+        rec.apps = (typeof rec.appearances === 'number' && Number.isFinite(rec.appearances)) ? rec.appearances : 0;
+      }
+    }
+  }
+
+  // 選手レコード（全公式戦合計）から、欠損/NaN汚染で失われていた大会別数値を自動復元
+  const allClubs = [];
+  if (Array.isArray(stateObj.clubs)) allClubs.push(...stateObj.clubs);
+  if (stateObj.competitions && typeof stateObj.competitions === 'object') {
+    ['championship', 'leagueOne', 'leagueTwo'].forEach(dk => {
+      const clubs = stateObj.competitions[dk] && stateObj.competitions[dk].clubs;
+      if (Array.isArray(clubs)) allClubs.push(...clubs);
+    });
+  }
+  const leagueKeys = new Set(['d1', 'd2', 'd3', 'd4']);
+  const officialKeys = Object.keys(compStats).filter(ck => ck && ck !== 'preseasonCup' && !ck.startsWith('foreign:'));
+  const visitedPlayers = new Set();
+  for (const club of allClubs) {
+    if (!club || !Array.isArray(club.players)) continue;
+    for (const p of club.players) {
+      if (!p || !p.id || visitedPlayers.has(p.id)) continue;
+      visitedPlayers.add(p.id);
+      const pMissing = missingByPidField.get(p.id);
+      if (!pMissing) continue;
+      for (const fk of trackFields) {
+        const missList = pMissing[fk];
+        if (!missList || missList.length === 0) continue;
+        const playerTotal = Number(p[fk]);
+        if (!Number.isFinite(playerTotal) || playerTotal <= 0) continue;
+        let knownSum = 0;
+        for (const ck of officialKeys) {
+          const rec = compStats[ck] && compStats[ck][p.id];
+          if (rec && Number.isFinite(rec[fk])) knownSum += rec[fk];
+        }
+        const diff = Math.round(playerTotal - knownSum);
+        if (diff <= 0) continue;
+        const explicitBads = missList.filter(m => m.explicitBad);
+        const leagueMiss = missList.filter(m => leagueKeys.has(m.ck));
+        let target = null;
+        if (explicitBads.length === 1) {
+          target = explicitBads[0];
+        } else if (missList.length === 1) {
+          target = missList[0];
+        } else if (leagueMiss.length === 1 && (leagueMiss[0].rec.apps || 0) > 0) {
+          target = leagueMiss[0];
+        }
+        if (target && target.rec) {
+          target.rec[fk] = diff;
+        }
+      }
+    }
+  }
 }
 
 function saveGameToStorage(force = false, targetSlot = null) {
@@ -1458,21 +1565,9 @@ function saveGameToStorage(force = false, targetSlot = null) {
     payload.state.d1BackgroundSchedule = slimScheduleWeeks(gameState.d1BackgroundSchedule, true);
     payload.state.lastWeekResults = slimMatchList(gameState.lastWeekResults);
     payload.state.matchHistory = slimMatchList(gameState.matchHistory);
-    // competitionStats から出場0・得点0・アシスト0の空レコードを除外して容量削減
+    // competitionStats から出場0・得点0・アシスト0の空レコードを除外し、NaN等を排除して容量削減
     if (payload.state.competitionStats && typeof payload.state.competitionStats === 'object') {
-      const prunedCompStats = {};
-      for (const [ck, bucket] of Object.entries(payload.state.competitionStats)) {
-        if (!bucket || typeof bucket !== 'object') continue;
-        const cleanBucket = {};
-        for (const [pid, st] of Object.entries(bucket)) {
-          if (!st || typeof st !== 'object') continue;
-          if ((st.appearances || st.apps || 0) > 0 || (st.goals || 0) > 0 || (st.assists || 0) > 0 || (st.cleanSheets || 0) > 0 || (st.momCount || 0) > 0) {
-            cleanBucket[pid] = st;
-          }
-        }
-        prunedCompStats[ck] = cleanBucket;
-      }
-      payload.state.competitionStats = prunedCompStats;
+      payload.state.competitionStats = compactCompetitionStatsForSave(payload.state.competitionStats);
     }
 
     // シリアライズ容量削減（元データ破壊なし）：
@@ -2215,6 +2310,7 @@ function loadGameFromStorage(targetSlot = null) {
     if (!Array.isArray(gameState.preContractPlayers)) gameState.preContractPlayers = [];
     if (!Array.isArray(gameState.matchHistory)) gameState.matchHistory = [];
     if (!gameState.competitionStats || typeof gameState.competitionStats !== 'object') gameState.competitionStats = {};
+    hydrateCompetitionStatsInState(gameState);
     if (!gameState.statsCompView) gameState.statsCompView = 'league';
     if (!gameState.activeCountry || (typeof COUNTRY_LEAGUE_CONFIGS !== 'undefined' && !COUNTRY_LEAGUE_CONFIGS[gameState.activeCountry])) {
       gameState.activeCountry = 'ENG';
