@@ -871,12 +871,13 @@ function getCalendarDayPlayerMatch(day) {
           if (m) {
             const isHome = m.homeId === playerClub.id;
             const oppClub = resolveMatchOpponent(m, m.homeId === playerClub.id);
+            const euroCode = comp.shortCode || (typeof resolveCompetitionShortLabel === 'function' ? resolveCompetitionShortLabel(ek, comp) : (ek === 'europaCup' ? 'EPC' : (ek === 'conferenceCup' ? 'ECS' : 'ECT')));
             return {
               type: 'euroLeague',
               compKey: ek,
               comp,
-              title: `${comp.name} 第${md}節`,
-              compCode: comp.shortCode || 'ECT',
+              title: `${euroCode} 第${md}節`,
+              compCode: euroCode,
               match: m,
               isHome,
               oppClub,
@@ -903,12 +904,13 @@ function getCalendarDayPlayerMatch(day) {
               ? (legNum === 1 ? Boolean((m.leg1 && m.leg1.played) || day.played) : (legNum === 2 ? Boolean((m.leg2 && m.leg2.played) || day.played) : Boolean(m.played || day.played)))
               : Boolean(m.played || day.played);
             const legTitle = (legNum === 1 || legNum === 2) ? ` 第${legNum}戦` : '';
+            const euroPoCode = comp.shortCode || (typeof resolveCompetitionShortLabel === 'function' ? resolveCompetitionShortLabel(ek, comp) : (ek === 'europaCup' ? 'EPC' : (ek === 'conferenceCup' ? 'ECS' : 'ECT')));
             return {
               type: 'euroPlayoff',
               compKey: ek,
               comp,
-              title: `${comp.name} 決勝T進出プレーオフ${legTitle}`,
-              compCode: comp.shortCode || 'ECT',
+              title: `${euroPoCode} PO${legTitle}`,
+              compCode: euroPoCode,
               match: m,
               legNumber: legNum,
               isTwoLeg,
@@ -963,12 +965,13 @@ function getCalendarDayPlayerMatch(day) {
           ? (legNum === 1 ? Boolean((m.leg1 && m.leg1.played) || day.played) : (legNum === 2 ? Boolean((m.leg2 && m.leg2.played) || day.played) : Boolean(m.played || day.played)))
           : Boolean(m.played || day.played);
 
+        const cupCode = comp.shortCode || (typeof resolveCompetitionShortLabel === 'function' ? resolveCompetitionShortLabel(compKey, comp) : (compKey === 'promotionPlayoff' ? 'PO' : (compKey === 'leagueCup' ? 'L-CUP' : (compKey === 'leagueTrophy' ? 'EFT' : 'E-CUP'))));
         return {
           type: 'cup',
           compKey,
           comp,
-          title: `${comp.name} ${roundText}${legSuffix}`,
-          compCode: comp.shortCode || (compKey === 'promotionPlayoff' ? 'PO' : (compKey === 'leagueCup' ? 'L-CUP' : (compKey === 'leagueTrophy' ? 'EFT' : 'E-CUP'))),
+          title: `${cupCode} ${roundText}${legSuffix}`,
+          compCode: cupCode,
           match: m,
           legNumber: legNum,
           isTwoLeg,
@@ -20518,13 +20521,26 @@ function renderLeagueStats(catKey = null) {
     return;
   }
 
+  const resolveStatsClubShortCode = (clubRef, clubId, clubName) => {
+    const resolved = (clubRef && typeof clubRef === 'object')
+      ? clubRef
+      : ((clubId && typeof _findAnyClubRefById === 'function' ? _findAnyClubRefById(clubId) : null) || clubRef || clubName);
+    if (typeof resolveClubEmblemConfig === 'function') {
+      const embConf = resolveClubEmblemConfig(resolved);
+      if (embConf && embConf.code) return String(embConf.code).slice(0, 4).toUpperCase();
+    }
+    if (typeof getClubShortCode === 'function') return getClubShortCode(resolved);
+    return clubName || '';
+  };
+
   if (podiumEl) {
     const top3 = top20.slice(0, 3);
     podiumEl.classList.remove('hidden');
     podiumEl.innerHTML = top3.map((item, idx) => {
       const rankNum = idx + 1;
       const pCtx = findPlayerWithContextById(item.player.id);
-      const clubObj = (pCtx && pCtx.club) || item.clubName;
+      const clubObj = (pCtx && pCtx.club) || (item.clubId && typeof _findAnyClubRefById === 'function' ? _findAnyClubRefById(item.clubId) : null) || item.clubName;
+      const clubShort = resolveStatsClubShortCode(clubObj, item.clubId, item.clubName);
       const bustHtml = typeof getPlayerBustHtml === 'function'
         ? getPlayerBustHtml(item.player, clubObj, 'stats-podium-bust')
         : getPlayerAvatarHtml(item.player, clubObj, 'avatar-md');
@@ -20541,7 +20557,7 @@ function renderLeagueStats(catKey = null) {
           </div>
           <div class="stats-podium-info">
             <div class="stats-podium-name">${posBadgeHtml}<span class="stats-podium-name-text">${escapeCommHtml(item.player.name)}</span></div>
-            <div class="stats-podium-club" data-open-club-id="${escapeCommHtml((clubObj && clubObj.id) || item.clubId || '')}" data-open-club-name="${escapeCommHtml(item.clubName || '')}">${embHtml}<span>${escapeCommHtml(item.clubName)}</span></div>
+            <div class="stats-podium-club" data-open-club-id="${escapeCommHtml((clubObj && clubObj.id) || item.clubId || '')}" data-open-club-name="${escapeCommHtml(item.clubName || '')}" title="${escapeCommHtml(item.clubName || '')}">${embHtml}<span class="mono">${escapeCommHtml(clubShort)}</span></div>
           </div>
           <div class="stats-podium-score mono">${config.formatScore(item.score, item.player, isPer90)}</div>
         </div>
@@ -20563,6 +20579,8 @@ function renderLeagueStats(catKey = null) {
     const rank = rankBase + idx;
     const rankClass = rank === 1 ? 'rank-badge rank-1' : (rank <= 3 ? 'rank-badge rank-2' : 'rank-badge');
     const rowClass = item.isPlayerClub ? 'row-player-club' : '';
+    const clubRef = (item.clubId && typeof _findAnyClubRefById === 'function' ? _findAnyClubRefById(item.clubId) : null) || item.clubName;
+    const clubShort = resolveStatsClubShortCode(clubRef, item.clubId, item.clubName);
 
     return `
       <tr class="${rowClass}">
@@ -20573,7 +20591,7 @@ function renderLeagueStats(catKey = null) {
             ${getPlayerAvatarHtml(item.player, null, 'avatar-sm table-avatar')}${item.player.name}
           </button>
         </td>
-        <td class="col-team"><span class="team-cell-wrap">${getClubEmblemSvg(item.clubName, 16, 'scorers-emblem')}<span class="team-name-text">${item.clubName}</span></span></td>
+        <td class="col-team" title="${escapeCommHtml(item.clubName || '')}"><span class="team-cell-wrap">${getClubEmblemSvg(clubRef, 16, 'scorers-emblem')}<span class="team-name-text mono">${escapeCommHtml(clubShort)}</span></span></td>
         <td class="col-num mono">${config.formatScore(item.score, item.player, isPer90)}</td>
       </tr>
     `;
@@ -39605,8 +39623,9 @@ function openPastMatchSummaryModal(weekNum) {
   if (title) {
     const matchDays = (gameState.calendar || []).filter(d => d.isMatchDay);
     const dayInfo = matchDays[weekNum - 1];
-    const dateStr = dayInfo ? ` / ${dayInfo.month}月${dayInfo.day}日 (${dayInfo.dayOfWeekName})` : '';
-    title.textContent = `第${weekNum}節 公式戦サマリー${dateStr}`;
+    const divCode = typeof getDivisionCode === 'function' ? getDivisionCode(getPlayerDivision()) : 'ENG-D1';
+    const dateStr = dayInfo ? ` · ${dayInfo.month}/${dayInfo.day}(${dayInfo.dayOfWeekName})` : '';
+    title.textContent = `${divCode} 第${weekNum}節 サマリー${dateStr}`;
   }
 
   const hydrateClubPlayersForSummary = (clubObj) => {
@@ -39752,7 +39771,7 @@ function openPastCupMatchSummaryModal(dayIndex) {
   if (dayObj.matchResult && dayObj.matchResult.homeClub && dayObj.matchResult.awayClub && dayObj.matchResult.homeScore != null && dayObj.matchResult.awayScore != null) {
     matchData = {
       ...dayObj.matchResult,
-      compTitle: dayObj.matchResult.compTitle || (matchInfo && matchInfo.title) || dayObj.matchResult.title || '公式戦'
+      compTitle: (matchInfo && matchInfo.title) || dayObj.matchResult.compTitle || dayObj.matchResult.title || '公式戦'
     };
   } else if (matchInfo && matchInfo.oppClub) {
     const scoreInfo = resolveCalendarCupDisplayScore(matchInfo, dayObj, playerClub);
@@ -39832,9 +39851,8 @@ function openPastCupMatchSummaryModal(dayIndex) {
   }
 
   if (title) {
-    const dateStr = ` / ${dayObj.month}月${dayObj.day}日 (${dayObj.dayOfWeekName || ''})`;
-    const suffix = matchData.isPreseason ? '試合サマリー' : '公式戦サマリー';
-    title.textContent = `${matchData.compTitle || 'カップ戦'} ${suffix}${dateStr}`;
+    const dateStr = ` · ${dayObj.month}/${dayObj.day}(${dayObj.dayOfWeekName || ''})`;
+    title.textContent = `${matchData.compTitle || '公式戦'} サマリー${dateStr}`;
   }
 
   const hydrateClubPlayersForSummary = (clubObj) => {
@@ -40550,8 +40568,9 @@ function openPendingMatchPreview(weekNum) {
   const dayInfo = matchDays[weekNum - 1];
   const dateStr = dayInfo ? `${dayInfo.month}月${dayInfo.day}日 (${dayInfo.dayOfWeekName})` : `第${weekNum}節`;
 
+  const leagueDivCode = typeof getDivisionCode === 'function' ? getDivisionCode(getPlayerDivision()) : 'ENG-D1';
   renderFixtureScoutingModal({
-    titleText: `第${weekNum}節 対戦スカウティングレポート`,
+    titleText: `${leagueDivCode} 第${weekNum}節 スカウティング`,
     match,
     playerClub,
     oppClub,
@@ -40601,7 +40620,7 @@ function openCupMatchPreview(dayIndex) {
   }
 
   renderFixtureScoutingModal({
-    titleText: `${matchInfo.title} 対戦スカウティングレポート${scoreSuffix}`,
+    titleText: `${matchInfo.title} スカウティング${scoreSuffix}`,
     match,
     playerClub,
     oppClub,
@@ -46098,10 +46117,10 @@ function handlePlayerMatchCompleted(matchData, { suppressModal = false, isSeason
   const fanStr = typeof formatGlobalFansDelta === 'function' ? formatGlobalFansDelta(playerClub, supportersDelta) : `${supportersDelta >= 0 ? '+' : ''}${supportersDelta.toLocaleString()}人`;
   const incomeSubNote = matchData.isPreseason
     ? (gateIncome > 0 && prizeIncome > 0
-      ? `賞金+${formatMoney(prizeIncome)}　入場+${formatMoney(gateIncome)}`
+      ? `賞金 +${formatMoney(prizeIncome)}\n入場 +${formatMoney(gateIncome)}`
       : (gateIncome > 0 ? '入場・グッズ収入' : 'WCT大会賞金'))
     : (isHome && matchData.commercialBreakdown
-      ? `入場${(matchData.commercialBreakdown.totalAttendance || 0).toLocaleString()}人(${matchData.commercialBreakdown.fillRatePct || 0}%)　チケット+${formatMoney(matchData.commercialBreakdown.ticketRevenueK)}`
+      ? `入場 ${(matchData.commercialBreakdown.totalAttendance || 0).toLocaleString()}人 (${matchData.commercialBreakdown.fillRatePct || 0}%)\nチケット +${formatMoney(matchData.commercialBreakdown.ticketRevenueK)}`
       : (isHome ? '入場料・グッズ・放映' : 'アウェイ放映権料'));
   const fanDeltaCls = supportersDelta >= 0 ? 'accent-green' : 'text-danger';
   const activeMgr = playerClub && playerClub.manager ? playerClub.manager : null;
@@ -51582,17 +51601,18 @@ function buildBestElevenPitchHtml(awardsObj) {
       : `${node.goals || 0}G ${node.assists || 0}A / ${node.avgRating || '-'}`;
     const coord = resolveCoord(node, idx);
     const clubCode = node.clubShortCode || '';
+    const clubEmblemHtml = typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(clubObj, 13, 'best-xi-club-emblem') : '';
     const ratInfo = (node.slotPos !== 'GK' && node.avgRating && node.avgRating !== '-' && typeof getRatingTierInfo === 'function')
       ? getRatingTierInfo(node.avgRating)
       : null;
     const pillToneCls = ratInfo && ratInfo.textClass ? ratInfo.textClass : 'accent-green';
     return `
-      <button type="button" class="club-detail-pitch-node ${node.isPlayerClub ? 'is-player-club' : ''} ${canOpen ? 'is-clickable' : ''}" style="left:${coord.x.toFixed(2)}%; top:${coord.y.toFixed(2)}%;" ${canOpen ? `data-award-profile-id="${escapeCommHtml(node.playerId)}"` : ''} title="${escapeCommHtml(node.name || '')} (${escapeCommHtml(clubCode)} / ${escapeCommHtml(node.slotPos)}) ${escapeCommHtml(titleStat)}">
+      <button type="button" class="club-detail-pitch-node ${node.isPlayerClub ? 'is-player-club' : ''} ${canOpen ? 'is-clickable' : ''}" style="left:${coord.x.toFixed(2)}%; top:${coord.y.toFixed(2)}%;" ${canOpen ? `data-award-profile-id="${escapeCommHtml(node.playerId)}"` : ''} title="${escapeCommHtml(node.name || '')} (${escapeCommHtml(node.clubName || clubCode)} / ${escapeCommHtml(node.slotPos)}) ${escapeCommHtml(titleStat)}">
         <span class="cd-node-avatar-wrap">
           <span class="cd-node-avatar-circle ${node.isPlayerClub ? 'is-player-best11' : ''}">${avatarHtml}</span>
           <span class="cd-node-ovr mono best-xi-stat-pill ${pillToneCls}">${escapeCommHtml(statPill)}</span>
         </span>
-        <span class="cd-node-label">${clubCode ? `<span class="cd-node-num mono">${escapeCommHtml(clubCode)}</span>` : ''}<span class="cd-node-name ${node.isPlayerClub ? 'accent-green' : ''}">${escapeCommHtml(shortName)}</span></span>
+        <span class="cd-node-label">${clubEmblemHtml}<span class="cd-node-name ${node.isPlayerClub ? 'accent-green' : ''}">${escapeCommHtml(shortName)}</span></span>
       </button>
     `;
   }).join('');
@@ -51646,7 +51666,6 @@ function buildSeasonAwardsHtml(awardsObj) {
           ${avatarHtml}
           ${emblemHtml}
           ${nameHtml}
-          <span class="awards-club-code mono" ${(clubObj || winner.clubName) ? `data-open-club-id="${escapeCommHtml((clubObj && clubObj.id) || winner.clubId || '')}" data-open-club-name="${escapeCommHtml(winner.clubName || '')}"` : ''}>${escapeCommHtml(winner.clubShortCode || winner.clubName || '')}</span>
         </div>
         <span class="awards-stat-inline mono">${escapeCommHtml(statText)}</span>
       </div>
@@ -51671,7 +51690,6 @@ function buildSeasonAwardsHtml(awardsObj) {
         ${mgrAvatarHtml}
         ${(typeof getClubEmblemSvg === 'function' && mgrClubObj) ? getClubEmblemSvg(mgrClubObj, 18, 'awards-club-emblem') : ''}
         <span class="awards-winner-name">${escapeCommHtml(mgr.name)}</span>
-        <span class="awards-club-code mono">${escapeCommHtml(mgr.clubShortCode || mgr.clubName)}</span>
       </div>
       <span class="awards-stat-inline mono">${mgr.rank}位　${mgr.pts}pt (${mgr.won}勝${mgr.drawn}分${mgr.lost}敗)</span>
     </div>

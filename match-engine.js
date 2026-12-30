@@ -2555,11 +2555,13 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       compKey: euroCompKey,
       week: euroMd
     });
+    const euroShortLabel = resolveCompetitionShortLabel(euroCompKey, comp);
     const matchData = {
       week: euroMd,
       compKey: euroCompKey,
-      compLabel: resolveCompetitionShortLabel(euroCompKey, comp),
-      compTitle: `${comp.name} リーグフェーズ第${euroMd}節`,
+      compLabel: euroShortLabel,
+      compCode: euroShortLabel,
+      compTitle: `${euroShortLabel} 第${euroMd}節`,
       isEuroLeague: true,
       isKnockout: false,
       userWon,
@@ -2851,11 +2853,13 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       aggOpp: activeLeg === 2 ? aggOpp : oppScore
     } : null;
 
+    const poEuroShortLabel = resolveCompetitionShortLabel(poEuroCompKey, comp);
     const matchData = {
       week: 'PO',
       compKey: poEuroCompKey,
-      compLabel: resolveCompetitionShortLabel(poEuroCompKey, comp),
-      compTitle: `${comp.name} 決勝T進出プレーオフ${legTitleSuffix}`,
+      compLabel: poEuroShortLabel,
+      compCode: poEuroShortLabel,
+      compTitle: `${poEuroShortLabel} PO${legTitleSuffix}`,
       isEuroLeague: false,
       isKnockout: true,
       isTwoLeg,
@@ -3150,7 +3154,7 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
       week: roundKey,
       compKey: 'promotionPlayoff',
       compLabel: 'PO',
-      compTitle: `${comp.name} ${roundLabel}`,
+      compTitle: `PO ${roundLabel}`,
       compCode: 'PO',
       isTournamentFinal: false,
       isPlayoffFinal: isFinalDecider,
@@ -3494,11 +3498,13 @@ function playCurrentCupMatchday(skipAnimation = false, quickSummary = false) {
     aggOpp
   } : null;
 
+  const koShortLabel = resolveCompetitionShortLabel(compType, comp);
   const matchData = {
     week: roundKey,
     compKey: compType,
-    compLabel: resolveCompetitionShortLabel(compType, comp),
-    compTitle: `${comp.name} ${fullRoundTitle}`,
+    compLabel: koShortLabel,
+    compCode: koShortLabel,
+    compTitle: `${koShortLabel} ${fullRoundTitle}`,
     isEuroLeague: false,
     isKnockout: true,
     isTournamentFinal: roundKey === 'FINAL',
