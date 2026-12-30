@@ -251,6 +251,14 @@ const gameState = {
     clubId: 'ALL',
     position: 'ALL',
     ageRange: 'ALL',
+    ageMin: null,
+    ageMax: null,
+    ovrMin: null,
+    ovrMax: null,
+    valueMin: null,
+    valueMax: null,
+    wageMin: null,
+    wageMax: null,
     statusFilter: 'ALL',
     sortKey: 'ovr-desc',
     searchQuery: ''
@@ -17468,6 +17476,62 @@ function resetTabScrollPositions() {
   for (const k of Object.keys(tabScrollPositions)) {
     tabScrollPositions[k] = 0;
   }
+  if (typeof document === 'undefined') return;
+
+  const resetDomScrolls = () => {
+    try {
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        try {
+          window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        } catch (_) {
+          window.scrollTo(0, 0);
+        }
+      }
+      if (document.documentElement) {
+        document.documentElement.scrollTop = 0;
+        document.documentElement.scrollLeft = 0;
+      }
+      if (document.body) {
+        document.body.scrollTop = 0;
+        document.body.scrollLeft = 0;
+      }
+      const scrollSelectors = [
+        '.tab-view',
+        '.team-subview',
+        '.roster-subview',
+        '.market-subview',
+        '.facilities-subview',
+        '[id$="-subview-standings"]',
+        '[id$="-subview-schedule"]',
+        '[id$="-subview-stats"]',
+        '[id$="-subview-records"]',
+        '[id$="-subview-board"]',
+        '[id$="-subview-players"]',
+        '[id$="-subview-tactics"]',
+        '[id$="-subview-market"]',
+        '[id$="-subview-shortlist"]',
+        '[id$="-subview-offers"]',
+        '[id$="-subview-finance"]',
+        '[id$="-subview-commercial"]',
+        '[id$="-subview-staff"]',
+        '[id$="-subview-youth"]',
+        '.table-wrapper',
+        '.weekly-schedule-track',
+        '.roster-subnav-bar',
+        '.squad-preset-bar'
+      ].join(',');
+      document.querySelectorAll(scrollSelectors).forEach((el) => {
+        if (!el) return;
+        if (el.scrollTop) el.scrollTop = 0;
+        if (el.scrollLeft) el.scrollLeft = 0;
+      });
+    } catch (_) {}
+  };
+
+  resetDomScrolls();
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(resetDomScrolls);
+  }
 }
 
 /**
@@ -17513,9 +17577,9 @@ function switchTab(tabName) {
     }
   }
 
-  // 1. 直前のタブのスクロール位置を保存（モバイル App Shell 時はタブビュー自身の scrollTop）
+  // 1. 直前のタブのスクロール位置を保存（同一タブ再選択時はリセット直後の上書きを防ぐ）
   const previousTab = gameState.activeTab;
-  if (previousTab) {
+  if (previousTab && previousTab !== tabName) {
     const prevEl = _getTabScrollEl(previousTab);
     const currentScrollY = prevEl
       ? prevEl.scrollTop
@@ -22850,13 +22914,109 @@ function updateMarketSortHeaderIndicators(sortKey) {
   });
 }
 
+const MARKET_VALUE_RANGE_STEPS = [0, 500, 1000, 2000, 3000, 5000, 10000, 15000, 20000, 30000, 50000, 75000, 100000, 150000];
+const MARKET_WAGE_RANGE_STEPS = [5, 10, 20, 30, 50, 75, 100, 150, 200, 300];
+
+function parseOptionalMarketNum(raw) {
+  if (raw === null || raw === undefined || raw === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
+}
+
+function normalizeMarketRangeBounds(minVal, maxVal) {
+  const lo = parseOptionalMarketNum(minVal);
+  const hi = parseOptionalMarketNum(maxVal);
+  if (lo !== null && hi !== null && lo > hi) {
+    return { min: hi, max: lo };
+  }
+  return { min: lo, max: hi };
+}
+
+function formatMarketMoneyStep(valK) {
+  const sym = typeof getCurrencySymbol === 'function' ? getCurrencySymbol() : '£';
+  const n = Number(valK);
+  if (!Number.isFinite(n) || n <= 0) return `${sym}0`;
+  if (n >= 1000) {
+    const m = n / 1000;
+    return `${sym}${Number.isInteger(m) ? m : m.toFixed(1)}M`;
+  }
+  return `${sym}${Math.round(n)}K`;
+}
+
+function formatMarketWageStep(valK) {
+  const sym = typeof getCurrencySymbol === 'function' ? getCurrencySymbol() : '£';
+  return `${sym}${Math.round(Number(valK) || 0)}k`;
+}
+
+function formatMarketRangeChipValue(minVal, maxVal, fmt) {
+  const { min, max } = normalizeMarketRangeBounds(minVal, maxVal);
+  if (min !== null && max !== null) return `${fmt(min)}〜${fmt(max)}`;
+  if (min !== null) return `${fmt(min)}〜`;
+  if (max !== null) return `〜${fmt(max)}`;
+  return '';
+}
+
+function migrateLegacyMarketAgeRange(mf) {
+  if (!mf || !mf.ageRange || mf.ageRange === 'ALL') return;
+  if (parseOptionalMarketNum(mf.ageMin) === null && parseOptionalMarketNum(mf.ageMax) === null) {
+    if (mf.ageRange === 'U21') { mf.ageMax = 21; }
+    else if (mf.ageRange === 'U23') { mf.ageMax = 23; }
+    else if (mf.ageRange === 'PRIME') { mf.ageMin = 24; mf.ageMax = 29; }
+    else if (mf.ageRange === 'VET') { mf.ageMin = 30; }
+  }
+  mf.ageRange = 'ALL';
+}
+
+function syncMarketRangeFilterControls(mf) {
+  if (!mf || typeof document === 'undefined') return;
+  const sym = typeof getCurrencySymbol === 'function' ? getCurrencySymbol() : '£';
+
+  const populateSelect = (el, emptyLabel, steps, fmt) => {
+    if (!el) return;
+    const cacheKey = `${sym}_${steps.length}_${emptyLabel}`;
+    if (el.dataset.rangeCacheKey !== cacheKey) {
+      el.innerHTML = `<option value="">${emptyLabel}</option>` +
+        steps.map(v => `<option value="${v}">${fmt(v)}</option>`).join('');
+      el.dataset.rangeCacheKey = cacheKey;
+    }
+  };
+
+  const valMinEl = document.getElementById('market-filter-val-min');
+  const valMaxEl = document.getElementById('market-filter-val-max');
+  const wageMinEl = document.getElementById('market-filter-wage-min');
+  const wageMaxEl = document.getElementById('market-filter-wage-max');
+  populateSelect(valMinEl, '下限なし', MARKET_VALUE_RANGE_STEPS, formatMarketMoneyStep);
+  populateSelect(valMaxEl, '上限なし', MARKET_VALUE_RANGE_STEPS, formatMarketMoneyStep);
+  populateSelect(wageMinEl, '下限なし', MARKET_WAGE_RANGE_STEPS, formatMarketWageStep);
+  populateSelect(wageMaxEl, '上限なし', MARKET_WAGE_RANGE_STEPS, formatMarketWageStep);
+
+  const syncVal = (id, raw) => {
+    const el = document.getElementById(id);
+    if (!el || document.activeElement === el) return;
+    const nextStr = parseOptionalMarketNum(raw) !== null ? String(raw) : '';
+    if (el.value !== nextStr) el.value = nextStr;
+  };
+  syncVal('market-filter-age-min', mf.ageMin);
+  syncVal('market-filter-age-max', mf.ageMax);
+  syncVal('market-filter-ovr-min', mf.ovrMin);
+  syncVal('market-filter-ovr-max', mf.ovrMax);
+  syncVal('market-filter-val-min', mf.valueMin);
+  syncVal('market-filter-val-max', mf.valueMax);
+  syncVal('market-filter-wage-min', mf.wageMin);
+  syncVal('market-filter-wage-max', mf.wageMax);
+}
+
 function updateMarketFilterToggleLabel() {
   const mf = (typeof gameState !== 'undefined' && gameState.marketFilter) ? gameState.marketFilter : {};
+  migrateLegacyMarketAgeRange(mf);
   let activeCount = 0;
   if (mf.category && mf.category !== 'ALL') activeCount++;
   if ((mf.clubId && mf.clubId !== 'ALL') || (mf.club && mf.club !== 'ALL')) activeCount++;
   if ((mf.position && mf.position !== 'ALL') || (mf.pos && mf.pos !== 'ALL')) activeCount++;
-  if (mf.ageRange && mf.ageRange !== 'ALL') activeCount++;
+  if (parseOptionalMarketNum(mf.ageMin) !== null || parseOptionalMarketNum(mf.ageMax) !== null) activeCount++;
+  if (parseOptionalMarketNum(mf.ovrMin) !== null || parseOptionalMarketNum(mf.ovrMax) !== null) activeCount++;
+  if (parseOptionalMarketNum(mf.valueMin) !== null || parseOptionalMarketNum(mf.valueMax) !== null) activeCount++;
+  if (parseOptionalMarketNum(mf.wageMin) !== null || parseOptionalMarketNum(mf.wageMax) !== null) activeCount++;
   if (mf.nationality && mf.nationality !== 'ALL') activeCount++;
   if (mf.statusFilter && mf.statusFilter !== 'ALL') activeCount++;
   const sortKey = mf.sortKey || mf.sort || 'ovr-desc';
@@ -22892,6 +23052,7 @@ function renderMarketActiveFilters() {
   const container = document.getElementById('market-active-filters');
   if (!container) return;
   const mf = (typeof gameState !== 'undefined' && gameState.marketFilter) ? gameState.marketFilter : {};
+  migrateLegacyMarketAgeRange(mf);
   const items = [];
 
   const searchVal = String(mf.searchQuery || mf.search || '').trim();
@@ -22909,8 +23070,21 @@ function renderMarketActiveFilters() {
   if (posVal && posVal !== 'ALL') {
     items.push({ key: 'position', label: 'ポジション', val: posVal });
   }
-  if (mf.ageRange && mf.ageRange !== 'ALL') {
-    items.push({ key: 'ageRange', label: '年齢', val: getSelectedOptionShortLabel('market-filter-age', mf.ageRange) });
+  const ageChip = formatMarketRangeChipValue(mf.ageMin, mf.ageMax, v => `${Math.round(v)}歳`);
+  if (ageChip) {
+    items.push({ key: 'ageBand', label: '年齢', val: ageChip });
+  }
+  const ovrChip = formatMarketRangeChipValue(mf.ovrMin, mf.ovrMax, v => `${Math.round(v)}`);
+  if (ovrChip) {
+    items.push({ key: 'ovrBand', label: 'OVR', val: ovrChip });
+  }
+  const valChip = formatMarketRangeChipValue(mf.valueMin, mf.valueMax, formatMarketMoneyStep);
+  if (valChip) {
+    items.push({ key: 'valueBand', label: '市場価値', val: valChip });
+  }
+  const wageChip = formatMarketRangeChipValue(mf.wageMin, mf.wageMax, v => `${formatMarketWageStep(v)}/週`);
+  if (wageChip) {
+    items.push({ key: 'wageBand', label: '週給', val: wageChip });
   }
   if (mf.nationality && mf.nationality !== 'ALL') {
     items.push({ key: 'nationality', label: '国籍', val: getSelectedOptionShortLabel('market-filter-nationality', mf.nationality) });
@@ -22985,10 +23159,8 @@ function renderMarket() {
   if (catSelect && catSelect.value !== mf.category) {
     catSelect.value = mf.category;
   }
-  const ageSelect = document.getElementById('market-filter-age');
-  if (ageSelect && ageSelect.value !== mf.ageRange) {
-    ageSelect.value = mf.ageRange;
-  }
+  migrateLegacyMarketAgeRange(mf);
+  syncMarketRangeFilterControls(mf);
   const statusSelect = document.getElementById('market-filter-status');
   if (statusSelect && statusSelect.value !== mf.statusFilter) {
     statusSelect.value = mf.statusFilter;
@@ -23166,6 +23338,10 @@ function renderMarket() {
       };
   const divOrderMap = { ENG_D1: 1, ENG_D2: 2, ENG_D3: 3, ENG_D4: 4 };
   const playerDivOrder = divOrderMap[`ENG_${playerDivNow.toUpperCase()}`] || 1;
+  const ageBounds = normalizeMarketRangeBounds(mf.ageMin, mf.ageMax);
+  const ovrBounds = normalizeMarketRangeBounds(mf.ovrMin, mf.ovrMax);
+  const valBounds = normalizeMarketRangeBounds(mf.valueMin, mf.valueMax);
+  const wageBounds = normalizeMarketRangeBounds(mf.wageMin, mf.wageMax);
   let filtered = allEntries.filter(entry => {
     const p = entry.player;
     const c = entry.club;
@@ -23188,12 +23364,33 @@ function renderMarket() {
       const matchSecondary = Array.isArray(p.secondaryPositions) && p.secondaryPositions.includes(mf.position);
       if (!matchPrimary && !matchSecondary) return false;
     }
-    if (mf.ageRange && mf.ageRange !== 'ALL') {
+    if (ageBounds.min !== null || ageBounds.max !== null) {
       const age = p.age || 25;
-      if (mf.ageRange === 'U21' && age > 21) return false;
-      if (mf.ageRange === 'U23' && age > 23) return false;
-      if (mf.ageRange === 'PRIME' && (age < 24 || age > 29)) return false;
-      if (mf.ageRange === 'VET' && age < 30) return false;
+      if (ageBounds.min !== null && age < ageBounds.min) return false;
+      if (ageBounds.max !== null && age > ageBounds.max) return false;
+    }
+    if (ovrBounds.min !== null || ovrBounds.max !== null) {
+      if (entry.isMyClub || typeof getPlayerScoutedView !== 'function') {
+        const realOvr = getPlayerOverallRating(p);
+        if (ovrBounds.min !== null && realOvr < ovrBounds.min) return false;
+        if (ovrBounds.max !== null && realOvr > ovrBounds.max) return false;
+      } else {
+        const sv = getPlayerScoutedView(p, false);
+        const estLo = sv && sv.isScouted ? getPlayerOverallRating(p) : (sv ? sv.ovrMin : getPlayerOverallRating(p));
+        const estHi = sv && sv.isScouted ? getPlayerOverallRating(p) : (sv ? sv.ovrMax : getPlayerOverallRating(p));
+        if (ovrBounds.min !== null && estHi < ovrBounds.min) return false;
+        if (ovrBounds.max !== null && estLo > ovrBounds.max) return false;
+      }
+    }
+    if (valBounds.min !== null || valBounds.max !== null) {
+      const marketVal = typeof calculatePlayerMarketValue === 'function' ? calculatePlayerMarketValue(p) : calculateTransferFee(p);
+      if (valBounds.min !== null && marketVal < valBounds.min) return false;
+      if (valBounds.max !== null && marketVal > valBounds.max) return false;
+    }
+    if (wageBounds.min !== null || wageBounds.max !== null) {
+      const weeklyWage = p.wage || Math.round((p.salary || 0) / 52);
+      if (wageBounds.min !== null && weeklyWage < wageBounds.min) return false;
+      if (wageBounds.max !== null && weeklyWage > wageBounds.max) return false;
     }
     if (mf.nationality && mf.nationality !== 'ALL') {
       const fallbackNat = typeof getActiveHomeNationality === 'function' ? getActiveHomeNationality() : 'England';
@@ -31921,7 +32118,14 @@ function confirmIntroAndStartGame() {
       });
     }
   }
+  if (typeof switchTeamSubtab === 'function') switchTeamSubtab('standings', false);
+  if (typeof switchRosterSubtab === 'function') switchRosterSubtab('board', false);
+  if (typeof switchMarketSubtab === 'function') switchMarketSubtab('market', false);
+  if (typeof switchFacilitiesSubtab === 'function') switchFacilitiesSubtab('finance', false);
+  if (typeof switchTab === 'function') switchTab('office');
+  resetTabScrollPositions();
   renderAll();
+  resetTabScrollPositions();
   if (typeof saveGameToStorage === 'function') {
     saveGameToStorage(true);
   }
@@ -34905,7 +35109,14 @@ function initGame() {
   const marketFilterCategory = document.getElementById('market-filter-category');
   const marketFilterClub = document.getElementById('market-filter-club');
   const marketFilterPos = document.getElementById('market-filter-pos');
-  const marketFilterAge = document.getElementById('market-filter-age');
+  const marketFilterAgeMin = document.getElementById('market-filter-age-min');
+  const marketFilterAgeMax = document.getElementById('market-filter-age-max');
+  const marketFilterOvrMin = document.getElementById('market-filter-ovr-min');
+  const marketFilterOvrMax = document.getElementById('market-filter-ovr-max');
+  const marketFilterValMin = document.getElementById('market-filter-val-min');
+  const marketFilterValMax = document.getElementById('market-filter-val-max');
+  const marketFilterWageMin = document.getElementById('market-filter-wage-min');
+  const marketFilterWageMax = document.getElementById('market-filter-wage-max');
   const marketFilterNationality = document.getElementById('market-filter-nationality');
   const marketFilterStatus = document.getElementById('market-filter-status');
   const marketFilterSort = document.getElementById('market-filter-sort');
@@ -34950,12 +35161,48 @@ function initGame() {
       resetMarketAndRender();
     });
   }
-  if (marketFilterAge) {
-    marketFilterAge.addEventListener('change', (e) => {
-      gameState.marketFilter.ageRange = e.target.value;
+  const bindRangeNumberInput = (el, fieldKey) => {
+    if (!el) return;
+    let debounceTimer = null;
+    const applyVal = () => {
+      const parsed = parseOptionalMarketNum(el.value.trim());
+      gameState.marketFilter[fieldKey] = parsed;
+      if (fieldKey === 'ageMin' || fieldKey === 'ageMax') {
+        gameState.marketFilter.ageRange = 'ALL';
+      }
+      resetMarketAndRender();
+    };
+    el.addEventListener('input', () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null;
+        applyVal();
+      }, 180);
+    });
+    el.addEventListener('change', () => {
+      if (debounceTimer) {
+        clearTimeout(debounceTimer);
+        debounceTimer = null;
+      }
+      applyVal();
+    });
+  };
+  bindRangeNumberInput(marketFilterAgeMin, 'ageMin');
+  bindRangeNumberInput(marketFilterAgeMax, 'ageMax');
+  bindRangeNumberInput(marketFilterOvrMin, 'ovrMin');
+  bindRangeNumberInput(marketFilterOvrMax, 'ovrMax');
+
+  const bindRangeSelect = (el, fieldKey) => {
+    if (!el) return;
+    el.addEventListener('change', (e) => {
+      gameState.marketFilter[fieldKey] = parseOptionalMarketNum(e.target.value);
       resetMarketAndRender();
     });
-  }
+  };
+  bindRangeSelect(marketFilterValMin, 'valueMin');
+  bindRangeSelect(marketFilterValMax, 'valueMax');
+  bindRangeSelect(marketFilterWageMin, 'wageMin');
+  bindRangeSelect(marketFilterWageMax, 'wageMax');
   if (marketFilterNationality) {
     marketFilterNationality.addEventListener('change', (e) => {
       gameState.marketFilter.nationality = e.target.value;
@@ -35019,8 +35266,23 @@ function initGame() {
       } else if (key === 'position') {
         gameState.marketFilter.position = 'ALL';
         gameState.marketFilter.pos = 'ALL';
-      } else if (key === 'ageRange') {
+      } else if (key === 'ageBand' || key === 'ageRange') {
         gameState.marketFilter.ageRange = 'ALL';
+        gameState.marketFilter.ageMin = null;
+        gameState.marketFilter.ageMax = null;
+        if (marketFilterAgeMin) marketFilterAgeMin.value = '';
+        if (marketFilterAgeMax) marketFilterAgeMax.value = '';
+      } else if (key === 'ovrBand') {
+        gameState.marketFilter.ovrMin = null;
+        gameState.marketFilter.ovrMax = null;
+        if (marketFilterOvrMin) marketFilterOvrMin.value = '';
+        if (marketFilterOvrMax) marketFilterOvrMax.value = '';
+      } else if (key === 'valueBand') {
+        gameState.marketFilter.valueMin = null;
+        gameState.marketFilter.valueMax = null;
+      } else if (key === 'wageBand') {
+        gameState.marketFilter.wageMin = null;
+        gameState.marketFilter.wageMax = null;
       } else if (key === 'nationality') {
         gameState.marketFilter.nationality = 'ALL';
       } else if (key === 'statusFilter') {
@@ -35041,6 +35303,14 @@ function initGame() {
         position: 'ALL',
         pos: 'ALL',
         ageRange: 'ALL',
+        ageMin: null,
+        ageMax: null,
+        ovrMin: null,
+        ovrMax: null,
+        valueMin: null,
+        valueMax: null,
+        wageMin: null,
+        wageMax: null,
         nationality: 'ALL',
         statusFilter: 'ALL',
         sortKey: 'ovr-desc',
@@ -35050,6 +35320,10 @@ function initGame() {
         displayLimit: 120
       };
       if (marketFilterSearch) marketFilterSearch.value = '';
+      if (marketFilterAgeMin) marketFilterAgeMin.value = '';
+      if (marketFilterAgeMax) marketFilterAgeMax.value = '';
+      if (marketFilterOvrMin) marketFilterOvrMin.value = '';
+      if (marketFilterOvrMax) marketFilterOvrMax.value = '';
       renderMarket();
     });
   }

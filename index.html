@@ -953,17 +953,6 @@
             </div>
 
             <div class="filter-group">
-              <label class="filter-label mono">年齢</label>
-              <select id="market-filter-age" class="market-select mono">
-                <option value="ALL">全年齢</option>
-                <option value="U21">U-21 (21歳以下)</option>
-                <option value="U23">U-23 (23歳以下)</option>
-                <option value="PRIME">24〜29歳</option>
-                <option value="VET">30歳以上</option>
-              </select>
-            </div>
-
-            <div class="filter-group">
               <label class="filter-label mono">国籍</label>
               <select id="market-filter-nationality" class="market-select mono">
                 <option value="ALL">全国籍</option>
@@ -1017,7 +1006,51 @@
                   <option value="shortlist-desc">獲得候補優先</option>
                 </optgroup>
               </select>
+            </div>
+
+            <div class="filter-group filter-group-range">
+              <label class="filter-label mono" for="market-filter-age-min">年齢</label>
+              <div class="market-range-pair">
+                <input type="number" id="market-filter-age-min" class="market-range-input mono" inputmode="numeric" min="15" max="45" placeholder="下限" aria-label="年齢 下限">
+                <span class="market-range-sep" aria-hidden="true">〜</span>
+                <input type="number" id="market-filter-age-max" class="market-range-input mono" inputmode="numeric" min="15" max="45" placeholder="上限" aria-label="年齢 上限">
               </div>
+            </div>
+
+            <div class="filter-group filter-group-range">
+              <label class="filter-label mono" for="market-filter-ovr-min">OVR</label>
+              <div class="market-range-pair">
+                <input type="number" id="market-filter-ovr-min" class="market-range-input mono" inputmode="numeric" min="40" max="99" placeholder="下限" aria-label="OVR 下限">
+                <span class="market-range-sep" aria-hidden="true">〜</span>
+                <input type="number" id="market-filter-ovr-max" class="market-range-input mono" inputmode="numeric" min="40" max="99" placeholder="上限" aria-label="OVR 上限">
+              </div>
+            </div>
+
+            <div class="filter-group filter-group-range">
+              <label class="filter-label mono" for="market-filter-val-min">市場価値</label>
+              <div class="market-range-pair">
+                <select id="market-filter-val-min" class="market-select market-range-select mono" aria-label="市場価値 下限">
+                  <option value="">下限なし</option>
+                </select>
+                <span class="market-range-sep" aria-hidden="true">〜</span>
+                <select id="market-filter-val-max" class="market-select market-range-select mono" aria-label="市場価値 上限">
+                  <option value="">上限なし</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="filter-group filter-group-range">
+              <label class="filter-label mono" for="market-filter-wage-min">週給</label>
+              <div class="market-range-pair">
+                <select id="market-filter-wage-min" class="market-select market-range-select mono" aria-label="週給 下限">
+                  <option value="">下限なし</option>
+                </select>
+                <span class="market-range-sep" aria-hidden="true">〜</span>
+                <select id="market-filter-wage-max" class="market-select market-range-select mono" aria-label="週給 上限">
+                  <option value="">上限なし</option>
+                </select>
+              </div>
+            </div>
             </div>
           </div>
 

@@ -512,6 +512,9 @@ function cleanupActiveUiResourcesForSlotChange() {
   if (typeof markAllViewsDirty === 'function') {
     try { markAllViewsDirty(); } catch (_) {}
   }
+  if (typeof resetTabScrollPositions === 'function') {
+    try { resetTabScrollPositions(); } catch (_) {}
+  }
   try {
     if (typeof lastRenderedWeeklyDayIndex !== 'undefined') lastRenderedWeeklyDayIndex = null;
   } catch (_) {}
@@ -2246,6 +2249,14 @@ function resetGameStateForLoad() {
       clubId: 'ALL',
       position: 'ALL',
       ageRange: 'ALL',
+      ageMin: null,
+      ageMax: null,
+      ovrMin: null,
+      ovrMax: null,
+      valueMin: null,
+      valueMax: null,
+      wageMin: null,
+      wageMax: null,
       statusFilter: 'ALL',
       sortKey: 'ovr-desc',
       searchQuery: ''
