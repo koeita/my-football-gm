@@ -31446,6 +31446,9 @@ function openGmOnboardingModal(club) {
     prologuePage: 0,
     isSigningAnim: false,
     pressIndex: 0,
+    pressArmedVal: null,
+    pressSpoken: false,
+    pressNextReadyAt: 0,
     answers: {
       pledgeTransfer: null,
       pledgeManager: null,
@@ -31496,6 +31499,9 @@ function _advanceGmOnboardingStep() {
         _gmOnboardingState.isSigningAnim = false;
         _gmOnboardingState.phase = 'press';
         _gmOnboardingState.pressIndex = 0;
+        _gmOnboardingState.pressArmedVal = null;
+        _gmOnboardingState.pressSpoken = false;
+        _gmOnboardingState.pressNextReadyAt = 0;
         renderGmOnboardingModal();
       }, 680);
       return;
@@ -31503,6 +31509,9 @@ function _advanceGmOnboardingStep() {
     _triggerGmCinemaScreenFlash();
     st.phase = 'press';
     st.pressIndex = 0;
+    st.pressArmedVal = null;
+    st.pressSpoken = false;
+    st.pressNextReadyAt = 0;
     renderGmOnboardingModal();
     return;
   }
@@ -31513,6 +31522,9 @@ function _advanceGmOnboardingStep() {
     if (curQ && !st.answers[curQ.field]) {
       st.answers[curQ.field] = curQ.options[1].value;
     }
+    st.pressArmedVal = null;
+    st.pressSpoken = false;
+    st.pressNextReadyAt = 0;
     if (st.pressIndex < questions.length - 1) {
       st.pressIndex += 1;
       renderGmOnboardingModal({ focusOnlyQuestionChange: true });
@@ -31556,12 +31568,20 @@ function _bindGmOnboardingModalEvents() {
       }
       const pressOpt = e.target.closest('[data-press-field][data-press-val]');
       if (pressOpt && _gmOnboardingState.phase === 'press') {
+        if (_gmOnboardingState.pressSpoken) return;
         const field = pressOpt.dataset.pressField;
         const val = pressOpt.dataset.pressVal;
+        if (_gmOnboardingState.pressArmedVal !== val) {
+          _gmOnboardingState.pressArmedVal = val;
+          renderGmOnboardingModal({ keepPress3DCamera: true });
+          return;
+        }
         _gmOnboardingState.answers[field] = val;
+        _gmOnboardingState.pressSpoken = true;
+        _gmOnboardingState.pressNextReadyAt = Date.now() + 280;
         if (typeof GmPress3D !== 'undefined' && GmPress3D.isMounted()) {
-          const isBold = val === 'ambitious' || val === 'win_now' || val === 'results_first';
-          GmPress3D.onAnswerSelected(isBold ? 'bold' : 'normal');
+          const tone = pressOpt.dataset.pressTone || ((val === 'ambitious' || val === 'win_now' || val === 'results_first') ? 'bold' : 'normal');
+          GmPress3D.onAnswerSelected(tone);
         }
         renderGmOnboardingModal({ keepPress3DCamera: true });
         return;
@@ -31576,12 +31596,17 @@ function _bindGmOnboardingModalEvents() {
 
     const canTapAdvance = (target) => {
       if (!_gmOnboardingState || _gmOnboardingState.isSigningAnim) return false;
-      if (_gmOnboardingState.phase !== 'prologue' || _gmOnboardingState.prologuePage >= 2) return false;
       if (target && target.closest && target.closest('button')) return false;
-      return true;
+      if (_gmOnboardingState.phase === 'prologue' && _gmOnboardingState.prologuePage < 2) return true;
+      if (_gmOnboardingState.phase === 'press' && _gmOnboardingState.pressSpoken && Date.now() >= (_gmOnboardingState.pressNextReadyAt || 0)) return true;
+      return false;
     };
 
     const runTapAdvance = () => {
+      if (_gmOnboardingState && _gmOnboardingState.phase === 'press') {
+        _advanceGmOnboardingStep();
+        return;
+      }
       if (!_gmOnbStreamDone) {
         _completeGmTextStreamNow();
       } else {
@@ -31638,7 +31663,8 @@ function renderGmOnboardingModal(renderOpts = {}) {
 
   if (modalEl) {
     modalEl.setAttribute('data-onb-phase', st.phase);
-    const isNarrativeTap = st.phase === 'prologue' && st.prologuePage < 2;
+    const isNarrativeTap = (st.phase === 'prologue' && st.prologuePage < 2)
+      || (st.phase === 'press' && Boolean(st.pressSpoken));
     modalEl.setAttribute('data-narrative-tap', isNarrativeTap ? '1' : '0');
   }
 
@@ -31801,7 +31827,7 @@ function renderGmOnboardingModal(renderOpts = {}) {
     return;
   }
 
-  // Scene 3: 一人称視点（First-Person POV）3D就任記者会見（シンプルHUD）
+  // Scene 3: 一人称視点（First-Person POV）3D就任記者会見（円形方針3択 → 浮き上がり＆意図確認 → 再タップ発言）
   if (st.phase === 'press') {
     _clearGmTextStream();
     _stopGmAmbientCanvas();
@@ -31813,30 +31839,110 @@ function renderGmOnboardingModal(renderOpts = {}) {
     const questions = buildPressConferenceQuestions(ctx);
     const qIdx = clamp(st.pressIndex, 0, questions.length - 1);
     const curQ = questions[qIdx];
-    const selectedVal = st.answers[curQ.field];
+    const armedVal = st.pressArmedVal || null;
+    const selectedVal = st.answers[curQ.field] || null;
+    const isSpoken = Boolean(st.pressSpoken && selectedVal);
     const selectedOpt = curQ.options.find(o => o.value === selectedVal) || null;
 
     if (headerEl) headerEl.classList.remove('hidden');
-    if (footerEl) footerEl.classList.remove('hidden');
+    if (footerEl) footerEl.classList.add('hidden');
     if (titleEl) titleEl.textContent = '就任記者会見';
     if (stepEl) stepEl.textContent = `${qIdx + 1} / ${questions.length}`;
-    if (nextBtn) {
-      nextBtn.textContent = qIdx < questions.length - 1 ? '次へ' : '会見を終える';
-      nextBtn.disabled = !selectedOpt;
-    }
 
-    const optsHtml = curQ.options.map(opt => {
-      const isSelected = opt.value === selectedVal;
-      return `
-        <button type="button" class="gm-press-opt-row ${isSelected ? 'is-selected' : ''}" data-press-field="${curQ.field}" data-press-val="${opt.value}" aria-pressed="${isSelected ? 'true' : 'false'}">
-          <span class="gm-press-opt-label">「${esc(opt.label)}」</span>
-        </button>
-      `;
+    const getOrbIcon = (k) => (typeof GmCinemaEvents !== 'undefined' && typeof GmCinemaEvents.getPressOrbIconSvg === 'function')
+      ? GmCinemaEvents.getPressOrbIconSvg(k)
+      : '';
+
+    const progressHtml = questions.map((_, idx) => {
+      const cls = idx < qIdx ? 'is-done' : (idx === qIdx ? 'is-current' : '');
+      return `<span class="gm-press-prog-seg ${cls}"></span>`;
     }).join('');
 
+    let dockHtml = '';
+    if (isSpoken && selectedOpt) {
+      const reactionToneCls = selectedOpt.tone === 'bold'
+        ? 'is-bold'
+        : (selectedOpt.tone === 'calm' ? 'is-calm' : '');
+      const impactParts = [];
+      const bDelta = Number(selectedOpt.boardDelta || 0);
+      const tDelta = Number(selectedOpt.trustDelta || 0);
+      if (bDelta !== 0) {
+        impactParts.push(`<span class="gm-press-meta-pair"><span class="gm-press-meta-label">理事会</span><span class="gm-press-meta-val ${bDelta < 0 ? 'is-neg' : ''}">${bDelta > 0 ? '+' : ''}${bDelta}</span></span>`);
+      }
+      if (tDelta !== 0) {
+        impactParts.push(`<span class="gm-press-meta-pair"><span class="gm-press-meta-label">監督信頼</span><span class="gm-press-meta-val ${tDelta < 0 ? 'is-neg' : ''}">${tDelta > 0 ? '+' : ''}${tDelta}</span></span>`);
+      }
+      const impactHtml = impactParts.length > 0
+        ? impactParts.join('')
+        : '<span class="gm-press-meta-label">影響なし</span>';
+      dockHtml = `
+        <div class="gm-press-reaction ${reactionToneCls}" role="status" aria-live="polite">
+          <p class="gm-press-speech-quote">「${esc(selectedOpt.label)}」</p>
+          <div class="gm-press-reaction-foot mono">
+            <div class="gm-press-reaction-meta-inline">${impactHtml}</div>
+            <span class="gm-prologue-tap-hint is-ready">TAP</span>
+          </div>
+        </div>
+      `;
+    } else {
+      const orbsHtml = curQ.options.map(opt => {
+        const isArmed = opt.value === armedVal;
+        const isDim = Boolean(armedVal) && !isArmed;
+        const toneVal = opt.tone || 'normal';
+        const orbName = opt.orbLabel || opt.stance || opt.pledgeLabel || '';
+        return `
+          <button type="button" class="gm-press-orb ${isArmed ? 'is-armed' : ''} ${isDim ? 'is-dimmed' : ''}" data-press-field="${curQ.field}" data-press-val="${opt.value}" data-press-tone="${toneVal}" aria-pressed="${isArmed ? 'true' : 'false'}">
+            <span class="gm-press-orb-circle">
+              <span class="gm-press-orb-ico">${getOrbIcon(opt.icon || 'mic')}</span>
+              <span class="gm-press-orb-name">${esc(orbName)}</span>
+            </span>
+            <span class="gm-press-orb-cue mono">${isArmed ? `${getOrbIcon('mic_sm')}<span>発言</span>` : ''}</span>
+          </button>
+        `;
+      }).join('');
+
+      dockHtml = `
+        <div class="gm-press-orb-row ${armedVal ? 'has-armed' : ''}" role="group" aria-label="発言方針">
+          ${orbsHtml}
+        </div>
+      `;
+    }
+
+    const qKey = String(curQ.id || qIdx);
+    const existingLayout = bodyEl.querySelector('.gm-pov-press-layout');
+    const existingDock = existingLayout && existingLayout.dataset.pressQKey === qKey
+      ? existingLayout.querySelector('.gm-pov-answer-dock')
+      : null;
+
+    if (existingDock) {
+      if (isSpoken) {
+        existingDock.innerHTML = dockHtml;
+      } else {
+        const existingOrbRow = existingDock.querySelector('.gm-press-orb-row');
+        if (existingOrbRow) {
+          existingOrbRow.classList.toggle('has-armed', Boolean(armedVal));
+          existingOrbRow.querySelectorAll('.gm-press-orb').forEach(btn => {
+            const isArmed = btn.dataset.pressVal === armedVal;
+            const isDim = Boolean(armedVal) && !isArmed;
+            btn.classList.toggle('is-armed', isArmed);
+            btn.classList.toggle('is-dimmed', isDim);
+            btn.setAttribute('aria-pressed', isArmed ? 'true' : 'false');
+            const cueEl = btn.querySelector('.gm-press-orb-cue');
+            if (cueEl) {
+              cueEl.innerHTML = isArmed ? `${getOrbIcon('mic_sm')}<span>発言</span>` : '';
+            }
+          });
+        } else {
+          existingDock.innerHTML = dockHtml;
+        }
+      }
+      return;
+    }
+
     bodyEl.innerHTML = `
-      <div class="gm-pov-press-layout">
+      <div class="gm-pov-press-layout" data-press-q-key="${esc(qKey)}">
         <div class="gm-pov-question-hud">
+          <div class="gm-press-progress" aria-hidden="true">${progressHtml}</div>
           <div class="gm-press-media mono">
             <span class="gm-press-media-name">${esc(curQ.mediaName)}</span>
             <span class="gm-press-media-role">${esc(curQ.reporterLabel)}</span>
@@ -31847,14 +31953,7 @@ function renderGmOnboardingModal(renderOpts = {}) {
         <div class="gm-pov-window-spacer" aria-hidden="true"></div>
 
         <div class="gm-pov-answer-dock">
-          ${selectedOpt ? `
-            <div class="gm-press-reaction">
-              <p class="gm-press-reaction-text">${esc(selectedOpt.reaction)}</p>
-            </div>
-          ` : ''}
-          <div class="gm-press-options" role="radiogroup" aria-label="記者会見の発言">
-            ${optsHtml}
-          </div>
+          ${dockHtml}
         </div>
       </div>
     `;
