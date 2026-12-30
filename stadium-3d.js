@@ -8,7 +8,7 @@ const Stadium3DViewer = (() => {
   const THREE_SCRIPT_URL = 'assets/vendor/three.min.js';
   const GLTF_LOADER_SCRIPT_URL = 'assets/vendor/GLTFLoader.js';
   const GLB_MODEL_BASE_URL = 'assets/models/stadiums';
-  const GLB_ASSET_VERSION = '20261231-seated-sectors-v2';
+  const GLB_ASSET_VERSION = '20261231-seated-sectors-v3';
 
   const SUPPORTED_STADIUM_IDS = [
     'community_park',
@@ -700,7 +700,7 @@ const Stadium3DViewer = (() => {
   }
 
   function normalizeQualityMode(mode) {
-    return (mode === 'low' || mode === 'high') ? mode : 'standard';
+    return (mode === 'low' || mode === 'standard' || mode === 'high') ? mode : 'high';
   }
 
   function getQualityMode() {
@@ -708,7 +708,7 @@ const Stadium3DViewer = (() => {
     if (typeof appSettings !== 'undefined' && appSettings && appSettings.stadium3dQuality) {
       return normalizeQualityMode(appSettings.stadium3dQuality);
     }
-    return 'standard';
+    return 'high';
   }
 
   function getQualityProfile() {

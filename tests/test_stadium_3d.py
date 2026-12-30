@@ -78,7 +78,7 @@ class TestStadium3DViewer(unittest.TestCase):
 
         self.assertIn('id="setting-stadium-3d-quality"', self.html)
         self.assertIn('id="setting-stadium-3d-quality-seg"', self.html)
-        self.assertIn("stadium3dQuality: 'standard'", self.storage_js)
+        self.assertIn("stadium3dQuality: 'high'", self.storage_js)
         self.assertIn('parsed.stadium3dQuality', self.storage_js)
         self.assertIn('Stadium3DViewer.setQualityMode', self.storage_js)
         self.assertIn('function getQualityProfile(', self.stadium3d_js)
@@ -152,13 +152,13 @@ class TestStadium3DViewer(unittest.TestCase):
         for sym in [
             'def gen_aisle_image(',
             'Mat_Aisle',
-            'Mat_VomitoryDark',
             'Bowl_Aisles',
-            'Bowl_VomitoryOpenings',
+            'Bowl_AisleRails',
             'Bowl_FrontParapet',
             '_Step_Blocks',
         ]:
             self.assertIn(sym, gen_py, f'Missing GLB sector symbol: {sym}')
+        self.assertNotIn('Bowl_VomitoryOpenings', gen_py)
 
         for sym in [
             'function extractStadiumSeatSlots(',
