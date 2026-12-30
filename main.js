@@ -7384,9 +7384,13 @@ function showSecretaryClubOpeningBriefing(playerClub, mgr, isFirstCareer = false
     detailHtml: buildWishModalDetailHtml(playerClub, activeWish),
     actions: [
       {
-        label: skipInitialPress ? 'ホームへ進む' : (pressEnabled ? '新体制会見へ進む' : '承知した'),
+        label: skipInitialPress ? '顔合わせへ進む' : (pressEnabled ? '新体制会見へ進む' : '承知した'),
         className: 'btn btn-primary',
         onClick: () => {
+          if (skipInitialPress && typeof startPostStaffFirstMeetings === 'function') {
+            startPostStaffFirstMeetings(playerClub, mgr);
+            return;
+          }
           if (skipInitialPress && typeof switchTab === 'function') {
             switchTab('office');
           }
@@ -7398,6 +7402,192 @@ function showSecretaryClubOpeningBriefing(playerClub, mgr, isFirstCareer = false
       }
     ]
   });
+}
+
+/**
+ * 監督・コーチ選任完了後の初対面イベント（秘書紹介 → 新監督あいさつ → 秘書紹介 → 主将との初面談3択）
+ */
+function resolveClubCaptainPlayer(club) {
+  if (!club || !Array.isArray(club.players)) return null;
+  const active = club.players.filter(p => p && !p.isRetired);
+  if (active.length === 0) return null;
+  const capId = club.roles && club.roles.captainId;
+  if (capId) {
+    const found = active.find(p => p.id === capId);
+    if (found) return found;
+  }
+  return [...active].sort((a, b) => {
+    const ageDiff = (b.age || 0) - (a.age || 0);
+    if (Math.abs(ageDiff) >= 3) return ageDiff;
+    return (typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(b) - getPlayerOverallRating(a) : 0);
+  })[0] || null;
+}
+
+function startPostStaffFirstMeetings(playerClub, mgr) {
+  if (!playerClub || typeof showGmModal !== 'function') {
+    if (typeof switchTab === 'function') switchTab('office');
+    if (typeof renderAll === 'function') renderAll();
+    return;
+  }
+  const sec = typeof getActiveSecretary === 'function'
+    ? getActiveSecretary()
+    : { name: 'C. Bennett', tone: 'polite' };
+  const resolvedMgr = mgr || playerClub.manager;
+  const bgId = (gameState.gmProfile && gameState.gmProfile.backgroundId) || 'club_insider';
+  const storyCtx = typeof _buildGmOnboardingContext === 'function'
+    ? _buildGmOnboardingContext(playerClub, bgId)
+    : { clubName: playerClub.name, gmName: gameState.gmName || 'L. Vance', backgroundId: bgId, sparks: [] };
+  const tacticLabel = resolvedMgr && typeof getManagerTacticLabel === 'function'
+    ? getManagerTacticLabel(resolvedMgr.preferredTactic)
+    : ((resolvedMgr && resolvedMgr.preferredTactic) || 'バランス');
+  const meetingCtx = Object.assign({}, storyCtx, {
+    mgrName: resolvedMgr ? resolvedMgr.name : '新監督',
+    formation: resolvedMgr ? (resolvedMgr.preferredFormation || '4-3-3') : '4-3-3',
+    tacticLabel,
+    pressConference: (gameState.gmProfile && gameState.gmProfile.pressConference) || {}
+  });
+
+  const openCaptainTalk = (captain) => {
+    const capData = buildCaptainGreetingData(Object.assign({}, meetingCtx, {
+      captainName: captain.fullName || captain.name
+    }));
+
+    showGmModal({
+      category: 'ロッカールーム初対面',
+      title: `主将 ${captain.fullName || captain.name}`,
+      speaker: { kind: 'player', person: captain, roleLabel: '主将', club: playerClub },
+      speechPages: capData.pages,
+      actions: capData.choices.map((ch) => ({
+        label: ch.label,
+        className: 'btn btn-secondary',
+        onClick: () => {
+          if (playerClub.manager && typeof playerClub.manager.trust === 'number' && ch.trustDelta) {
+            playerClub.manager.trust = clamp(Math.round(playerClub.manager.trust + ch.trustDelta), 30, 99);
+          }
+          if (typeof playerClub.boardConfidence === 'number' && ch.boardDelta) {
+            playerClub.boardConfidence = clamp(Math.round(playerClub.boardConfidence + ch.boardDelta), 30, 99);
+          }
+          if (typeof addJournalEntry === 'function') {
+            addJournalEntry({
+              uniqueKey: `captain_first_talk_${playerClub.id}_${gameState.season || 1}`,
+              category: 'club',
+              title: '主将との初面談',
+              detail: ch.journalDetail,
+              isPinned: true
+            });
+          }
+          if (typeof saveGameToStorage === 'function') saveGameToStorage(true);
+          showGmModal({
+            category: '主将の返答',
+            title: captain.fullName || captain.name,
+            speaker: { kind: 'player', person: captain, roleLabel: '主将', club: playerClub },
+            speechPages: [ch.reply],
+            detailHtml: `
+              <div class="gm-modal-flat-list">
+                <div class="gm-modal-flat-row">
+                  <span class="gm-modal-flat-label">選択した方針</span>
+                  <span class="gm-modal-flat-val accent-green">${escapeCommHtml(ch.sub)}</span>
+                </div>
+              </div>
+            `,
+            actions: [
+              {
+                label: 'ホームへ進む',
+                className: 'btn btn-primary',
+                onClick: () => {
+                  if (typeof switchTab === 'function') switchTab('office');
+                  if (typeof renderAll === 'function') renderAll();
+                }
+              }
+            ]
+          });
+        }
+      }))
+    });
+  };
+
+  const openCaptainSceneViaSecretary = () => {
+    const captain = resolveClubCaptainPlayer(playerClub);
+    if (!captain || typeof buildCaptainGreetingData !== 'function') {
+      if (typeof switchTab === 'function') switchTab('office');
+      if (typeof renderAll === 'function') renderAll();
+      return;
+    }
+    const captainName = captain.fullName || captain.name;
+    if (typeof showSecretaryModal === 'function') {
+      const introDlg = (typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue)
+        ? SecretaryDialogue.getEventDialogue('intro_club_captain', { captainName }, sec)
+        : { pages: [`続きまして、キャプテンの ${captainName} 選手をご案内いたします。`] };
+      showSecretaryModal({
+        topic: '主将のご紹介',
+        title: `主将 ${captainName}`,
+        speechPages: introDlg.pages,
+        actions: [
+          {
+            label: '主将と話す',
+            className: 'btn btn-primary',
+            onClick: () => openCaptainTalk(captain)
+          }
+        ]
+      });
+    } else {
+      openCaptainTalk(captain);
+    }
+  };
+
+  const openManagerTalk = () => {
+    const mgrPages = buildManagerFirstMeetingText(meetingCtx);
+    showGmModal({
+      category: '新体制 顔合わせ',
+      title: `${resolvedMgr.name} 監督`,
+      speaker: { kind: 'manager', person: resolvedMgr, roleLabel: '監督', club: playerClub },
+      speechPages: mgrPages,
+      detailHtml: `
+        <div class="gm-modal-flat-list">
+          <div class="gm-modal-flat-row">
+            <span class="gm-modal-flat-label">基本陣形 / 戦術</span>
+            <span class="gm-modal-flat-val mono">${escapeCommHtml(meetingCtx.formation)} / ${escapeCommHtml(meetingCtx.tacticLabel)}</span>
+          </div>
+          ${(storyCtx.sparks && storyCtx.sparks[0]) ? `
+          <div class="gm-modal-flat-row">
+            <span class="gm-modal-flat-label">最優先の火種</span>
+            <span class="gm-modal-flat-val accent-gold">${escapeCommHtml(storyCtx.sparks[0].shortNote || storyCtx.sparks[0].label)}</span>
+          </div>` : ''}
+        </div>
+      `,
+      actions: [
+        {
+          label: '次へ',
+          className: 'btn btn-primary',
+          onClick: openCaptainSceneViaSecretary
+        }
+      ]
+    });
+  };
+
+  if (resolvedMgr && typeof buildManagerFirstMeetingText === 'function') {
+    if (typeof showSecretaryModal === 'function') {
+      const introMgrDlg = (typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue)
+        ? SecretaryDialogue.getEventDialogue('intro_new_manager', { mgrName: resolvedMgr.name }, sec)
+        : { pages: [`GM、新監督の ${resolvedMgr.name} 氏をお通ししております。`] };
+      showSecretaryModal({
+        topic: '監督のご紹介',
+        title: `${resolvedMgr.name} 監督`,
+        speechPages: introMgrDlg.pages,
+        actions: [
+          {
+            label: '監督と話す',
+            className: 'btn btn-primary',
+            onClick: openManagerTalk
+          }
+        ]
+      });
+    } else {
+      openManagerTalk();
+    }
+  } else {
+    openCaptainSceneViaSecretary();
+  }
 }
 
 /**
@@ -31771,7 +31961,8 @@ const GM_CINEMA_BACKGROUNDS = {
   background: 'assets/images/ui/title_bg.webp',
   prologue_0: 'assets/images/ui/cin_deadline_bg.webp',
   prologue_1: 'assets/images/ui/event_boardroom.webp',
-  prologue_2: 'assets/images/ui/cin_signing_bg.webp',
+  prologue_2: 'assets/images/ui/cin_tunnel_bg.webp',
+  prologue_3: 'assets/images/ui/cin_signing_bg.webp',
   press_summary: 'assets/images/ui/prologue_morning_press.webp'
 };
 
@@ -31792,7 +31983,7 @@ function _completeGmTextStreamNow() {
       spans.forEach(sp => sp.classList.add('is-shown'));
     } else if (_gmOnbStreamFullText) {
       const esc = typeof escapeCommHtml === 'function' ? escapeCommHtml : (v => String(v || ''));
-      targetEl.innerHTML = esc(_gmOnbStreamFullText);
+      targetEl.innerHTML = esc(_gmOnbStreamFullText).replace(/\n/g, '<br>');
     }
   }
   const tapEl = document.getElementById('gm-prologue-tap-hint');
@@ -31814,7 +32005,7 @@ function _startGmTextStream(fullText) {
   const chars = Array.from(_gmOnbStreamFullText);
 
   // 最初から全文のレイアウト枠を確定配置し、文字のopacityだけを順次点灯して改行時のスライドを完全防止する
-  targetEl.innerHTML = chars.map(ch => `<span class="gm-stream-ch">${esc(ch)}</span>`).join('');
+  targetEl.innerHTML = chars.map(ch => ch === '\n' ? '<br>' : `<span class="gm-stream-ch">${esc(ch)}</span>`).join('');
   const spans = Array.from(targetEl.querySelectorAll('.gm-stream-ch'));
 
   const reduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -32016,21 +32207,87 @@ function _buildGmOnboardingContext(club, backgroundId) {
   const divLabel = typeof getDivisionCode === 'function'
     ? getDivisionCode(typeof getPlayerDivision === 'function' ? getPlayerDivision() : (gameState.playerDivision || 'd1'))
     : 'ENG-D1';
-  const sortedPlayers = [...(club && Array.isArray(club.players) ? club.players : [])]
-    .filter(p => p && !p.isRetired)
+  const activePlayers = [...(club && Array.isArray(club.players) ? club.players : [])]
+    .filter(p => p && !p.isRetired);
+  const sortedPlayers = [...activePlayers]
     .sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a));
+  // チーム最高評価の選手を主軸として選出（GK/DF/MF/FWいずれでも自然な表現を使用）
   const ace = sortedPlayers[0] || null;
+  const captain = (typeof resolveClubCaptainPlayer === 'function')
+    ? resolveClubCaptainPlayer(club)
+    : sortedPlayers[0] || null;
+  // 残り1年・負傷離脱の主力は可能な限り主将以外の選手を優先し、主将本人の場合は isCaptain フラグを明示する
+  const expiringCandidates = sortedPlayers.filter(p => (p.contractYears || 0) <= 1 && getPlayerOverallRating(p) >= 68);
+  const expiringRaw = expiringCandidates.find(p => !captain || p.id !== captain.id) || expiringCandidates[0] || null;
+  const injuredCandidates = sortedPlayers.filter(p => p.injury && p.injury.daysRemaining > 0);
+  const injuredRaw = injuredCandidates.find(p => !captain || p.id !== captain.id) || injuredCandidates[0] || null;
+  const youthList = (club && Array.isArray(club.youthSquad) ? club.youthSquad : [])
+    .filter(Boolean)
+    .sort((a, b) => (b.potential || getPlayerOverallRating(b) || 0) - (a.potential || getPlayerOverallRating(a) || 0));
+  const youthRaw = youthList[0] || null;
+  const top11 = sortedPlayers.slice(0, 11);
+  const starterAvgAge = top11.length > 0
+    ? top11.reduce((sum, p) => sum + (Number(p.age) || 25), 0) / top11.length
+    : 25;
+
+  const payroll = (club && typeof getClubWeeklyPayroll === 'function') ? getClubWeeklyPayroll(club) : 0;
+  const wageBudget = club ? (Number(club.wageBudgetWeekly) || 0) : 0;
+  const isWageTight = Boolean(wageBudget > 0 && payroll >= wageBudget * 0.9);
+  const safeBudget = (club && typeof getSafeTransferBudget === 'function')
+    ? getSafeTransferBudget(club)
+    : (club ? (club.funds || 0) : 0);
+  const isFundsTight = Boolean(club && ((club.funds || 0) < 6000 || safeBudget < 4000));
+
+  let firstDerby = null;
+  if (club && Array.isArray(gameState.calendar) && typeof getCalendarDayPlayerMatch === 'function' && typeof evaluateSpecialFixtureContext === 'function') {
+    for (let i = 0; i < Math.min(gameState.calendar.length, 160); i++) {
+      const d = gameState.calendar[i];
+      if (!d || d.played || (!d.isMatchDay && !d.isCupMatchDay)) continue;
+      const mInfo = getCalendarDayPlayerMatch(d);
+      if (!mInfo || !mInfo.oppClub) continue;
+      const home = mInfo.isHome ? club : mInfo.oppClub;
+      const away = mInfo.isHome ? mInfo.oppClub : club;
+      const sf = evaluateSpecialFixtureContext(home, away, mInfo);
+      if (sf && (sf.kind === 'derby' || sf.kind === 'classic')) {
+        firstDerby = {
+          oppName: mInfo.oppClub.name || '強敵',
+          label: sf.label || 'ダービー戦',
+          dateLabel: d.displayDate || d.formattedDate || ''
+        };
+        break;
+      }
+    }
+  }
+
   const scenarioId = resolvePlayerClubScenarioId(club);
-  return {
+  const baseCtx = {
     clubName: club ? club.name : 'クラブ',
     gmName: gameState.gmName || 'L. Vance',
     divCode: divLabel,
     targetLabel: (club && club.targetLabel) || '上位進出',
     aceName: ace ? (ace.fullName || ace.name) : '主力選手',
+    captainName: captain ? (captain.fullName || captain.name) : '',
     fundsText: typeof formatMoney === 'function' ? formatMoney(club ? (club.funds || 0) : 0) : '£20.0M',
     backgroundId: backgroundId || (gameState.gmProfile && gameState.gmProfile.backgroundId) || 'club_insider',
-    clubScenarioId: scenarioId
+    clubScenarioId: scenarioId,
+    expiringStar: expiringRaw ? {
+      name: expiringRaw.fullName || expiringRaw.name,
+      ovr: getPlayerOverallRating(expiringRaw),
+      contractYears: expiringRaw.contractYears || 0,
+      isCaptain: Boolean(captain && expiringRaw.id === captain.id)
+    } : null,
+    injuredStar: injuredRaw ? {
+      name: injuredRaw.fullName || injuredRaw.name,
+      isCaptain: Boolean(captain && injuredRaw.id === captain.id)
+    } : null,
+    youthProspect: youthRaw ? { name: youthRaw.fullName || youthRaw.name, age: youthRaw.age || 18 } : null,
+    starterAvgAge,
+    isWageTight,
+    isFundsTight,
+    firstDerby
   };
+  baseCtx.sparks = typeof extractClubOpeningSparks === 'function' ? extractClubOpeningSparks(baseCtx) : [];
+  return baseCtx;
 }
 
 function openGmOnboardingModal(club) {
@@ -32087,17 +32344,18 @@ function _advanceGmOnboardingStep() {
   }
 
   if (st.phase === 'prologue') {
+    const prologueLastIdx = 3;
     // 文字がまだ流れている途中ならまず全文を即時表示する
-    if (st.prologuePage < 2 && !_gmOnbStreamDone) {
+    if (st.prologuePage < prologueLastIdx && !_gmOnbStreamDone) {
       _completeGmTextStreamNow();
       return;
     }
-    if (st.prologuePage < 2) {
+    if (st.prologuePage < prologueLastIdx) {
       st.prologuePage += 1;
       renderGmOnboardingModal();
       return;
     }
-    // Page 3（契約書）から署名アニメーション→カメラフラッシュ→一人称3D記者会見へ！
+    // 最終ページ（契約書）から署名アニメーション→カメラフラッシュ→一人称3D記者会見へ！
     const sigBox = document.getElementById('gm-signature-box');
     const reduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (sigBox && !reduced) {
@@ -32209,7 +32467,7 @@ function _bindGmOnboardingModalEvents() {
     const canTapAdvance = (target) => {
       if (!_gmOnboardingState || _gmOnboardingState.isSigningAnim) return false;
       if (target && target.closest && target.closest('button')) return false;
-      if (_gmOnboardingState.phase === 'prologue' && _gmOnboardingState.prologuePage < 2) return true;
+      if (_gmOnboardingState.phase === 'prologue' && _gmOnboardingState.prologuePage < 3) return true;
       if (_gmOnboardingState.phase === 'press' && _gmOnboardingState.pressSpoken && Date.now() >= (_gmOnboardingState.pressNextReadyAt || 0)) return true;
       return false;
     };
@@ -32275,7 +32533,7 @@ function renderGmOnboardingModal(renderOpts = {}) {
 
   if (modalEl) {
     modalEl.setAttribute('data-onb-phase', st.phase);
-    const isNarrativeTap = (st.phase === 'prologue' && st.prologuePage < 2)
+    const isNarrativeTap = (st.phase === 'prologue' && st.prologuePage < 3)
       || (st.phase === 'press' && Boolean(st.pressSpoken));
     modalEl.setAttribute('data-narrative-tap', isNarrativeTap ? '1' : '0');
   }
@@ -32589,20 +32847,9 @@ function renderGmOnboardingModal(renderOpts = {}) {
     nextBtn.disabled = false;
   }
 
-  const paperHtml = (typeof GmCinemaEvents !== 'undefined' && typeof GmCinemaEvents.buildMorningNewspaperHtml === 'function')
-    ? GmCinemaEvents.buildMorningNewspaperHtml({
-        edition: '最終版',
-        divCode: ctx.divCode,
-        dateText: '2026.07.01',
-        kicker: '独占',
-        kickerTone: 'gold',
-        subKicker: `${ctx.clubName} 新GM就任`,
-        headline: outcome.pressHeadline,
-        byline: `${ctx.clubName}番・本紙特派員`,
-        lead: outcome.pressBody,
-        photoBg: 'assets/images/ui/title_bg.webp',
-        photoOverlayHtml: typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(st.club, 50) : '',
-        photoCaption: `就任会見に臨む ${ctx.gmName} 新GM`,
+  const paperDetails = (typeof buildPressNewspaperDetails === 'function')
+    ? buildPressNewspaperDetails(outcome, ctx)
+    : {
         sideNotes: [
           {
             tag: '本紙解説',
@@ -32616,7 +32863,27 @@ function renderGmOnboardingModal(renderOpts = {}) {
           }
         ],
         indexPages: ['2面 会見一問一答', '3面 今夏の補強予算', '5面 チーム戦力分析'],
-        earText: '2面 会見全文 / 3面 予算分析'
+        earText: '2面 会見全文 / 3面 予算分析',
+        photoCaption: `就任会見に臨む ${ctx.gmName} 新GM`
+      };
+
+  const paperHtml = (typeof GmCinemaEvents !== 'undefined' && typeof GmCinemaEvents.buildMorningNewspaperHtml === 'function')
+    ? GmCinemaEvents.buildMorningNewspaperHtml({
+        edition: '最終版',
+        divCode: ctx.divCode,
+        dateText: '2026.07.01',
+        kicker: '独占',
+        kickerTone: 'gold',
+        subKicker: `${ctx.clubName} 新GM就任`,
+        headline: outcome.pressHeadline,
+        byline: `${ctx.clubName}番・本紙特派員`,
+        lead: outcome.pressBody,
+        photoBg: 'assets/images/ui/title_bg.webp',
+        photoOverlayHtml: typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(st.club, 50) : '',
+        photoCaption: paperDetails.photoCaption,
+        sideNotes: paperDetails.sideNotes,
+        indexPages: paperDetails.indexPages,
+        earText: paperDetails.earText
       })
     : `
       <div class="gm-morning-stage">
@@ -32695,13 +32962,16 @@ function finalizeGmOnboardingAndProceed({ skipped = false } = {}) {
   }
   gameState._pendingInitialManagerTrustDelta = trustDelta;
 
-  // クラブ経営日誌（巻頭ピン留め）を出自・背景・公約込みで更新
+  // クラブ経営日誌（巻頭ピン留め）を出自・背景・公約・就任時の火種込みで更新
   if (typeof addJournalEntry === 'function') {
+    const sparkNotes = Array.isArray(ctx.sparks) && ctx.sparks.length > 0
+      ? ` ／ 焦点：${ctx.sparks.map(sp => sp.shortNote || sp.label).join('・')}`
+      : '';
     addJournalEntry({
       uniqueKey: `gm_appointment_${playerClub.id}_${gameState.season || 1}`,
       category: 'club',
       title: `GM就任：${prologue.pairTitle}`,
-      detail: `${gameState.gmName}（${bgDef.shortTitle}）が就任。公約：${outcome.pledgeLabels.join('・')}`,
+      detail: `${gameState.gmName}（${bgDef.shortTitle}）が就任。公約：${outcome.pledgeLabels.join('・')}${sparkNotes}`,
       isPinned: true
     });
   }

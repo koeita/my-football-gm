@@ -55,6 +55,28 @@ const SecretaryDialogue = (() => {
         };
       }
 
+      case 'intro_new_manager': {
+        const mgrName = ctx.mgrName || '新監督';
+        return {
+          pages: pickByTone(sec, {
+            active: [`GM、さっそく新監督の ${mgrName} さんがいらっしゃっています！まずは直接ご挨拶を済ませましょう！`],
+            calm: [`GM、新監督の ${mgrName} 氏が到着しております。執務室へご案内しますので、まず顔合わせをお願いします。`],
+            polite: [`GM、ただいま新監督の ${mgrName} 氏をお通ししております。まずは直接ご挨拶をお済ませくださいませ。`]
+          })
+        };
+      }
+
+      case 'intro_club_captain': {
+        const captainName = ctx.captainName || '主将';
+        return {
+          pages: pickByTone(sec, {
+            active: [`続いて、ロッカールームをまとめるキャプテンの ${captainName} 選手が待っていますよ！選手側の声も直接聞いてみましょう！`],
+            calm: [`続けて、主将の ${captainName} 選手をご案内します。現場の空気を把握するためにも、初動の認識を揃えておきましょう。`],
+            polite: [`続きまして、チームをまとめるキャプテンの ${captainName} 選手がお待ちでございます。新体制に向けた現場の声もお聞きくださいませ。`]
+          })
+        };
+      }
+
  case 'onboarding': {
  const secRole = ctx.secRole || (sec && sec.roleLabel) || 'チーフセクレタリー';
  const secSpecialty = ctx.secSpecialty || (sec && sec.specialty) || '財務・日程管理';

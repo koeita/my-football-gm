@@ -46361,8 +46361,9 @@ body:not(.main-menu-active) .tab-view {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
-  padding: clamp(20px, 5vh, 56px) 6px 24px;
+  justify-content: center;
+  padding: clamp(24px, 6vh, 52px) 8px clamp(28px, 6vh, 52px);
+  overflow-y: auto;
   cursor: pointer;
   touch-action: manipulation;
   user-select: none;
@@ -46417,10 +46418,11 @@ body:not(.main-menu-active) .tab-view {
 }
 .gm-prologue-stream-text {
   margin: 0;
-  min-height: 124px;
-  font-size: clamp(14.5px, 3.9vw, 16.5px);
-  line-height: 1.95;
+  min-height: 168px;
+  font-size: clamp(14px, 3.8vw, 16px);
+  line-height: 1.9;
   color: #f8fafc;
+  white-space: pre-line;
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.98), 0 0 24px rgba(0, 0, 0, 0.85);
   letter-spacing: 0.025em;
 }
