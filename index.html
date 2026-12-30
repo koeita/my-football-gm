@@ -1775,6 +1775,14 @@
                 <span class="settings-row-chevron" aria-hidden="true">›</span>
               </span>
             </button>
+            <button type="button" class="settings-row settings-row-action settings-nav-item" id="btn-open-tab-tour">
+              <span class="settings-label-col">
+                <span class="settings-label">各タブ案内を再表示</span>
+              </span>
+              <span class="settings-control-col">
+                <span class="settings-row-chevron" aria-hidden="true">›</span>
+              </span>
+            </button>
             <button type="button" class="settings-row settings-row-action settings-nav-item" id="btn-open-app-info-modal">
               <span class="settings-label-col">
                 <span class="settings-label">アプリ情報・プライバシー</span>
@@ -2797,6 +2805,40 @@
   <script src="match-engine.js?v=20261230_1850"></script>
   <script src="storage.js?v=20261230_2224"></script>
   <div id="cinematic-overlay" class="cinematic-overlay hidden" role="dialog" aria-modal="true" aria-live="polite"></div>
+
+  <!-- 各タブ案内チュートリアル オーバーレイ（軽量コーチマーク） -->
+  <div id="tab-tour-overlay" class="tab-tour-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tab-tour-title">
+    <div class="tab-tour-dim tab-tour-dim-top" id="tab-tour-dim-top" aria-hidden="true"></div>
+    <div class="tab-tour-dim tab-tour-dim-bottom" id="tab-tour-dim-bottom" aria-hidden="true"></div>
+    <div class="tab-tour-dim tab-tour-dim-left" id="tab-tour-dim-left" aria-hidden="true"></div>
+    <div class="tab-tour-dim tab-tour-dim-right" id="tab-tour-dim-right" aria-hidden="true"></div>
+    <div class="tab-tour-spotlight" id="tab-tour-spotlight" aria-hidden="true"></div>
+    <div class="tab-tour-card" id="tab-tour-card">
+      <div class="tab-tour-header">
+        <div class="tab-tour-title-wrap">
+          <div class="tab-tour-title-group">
+            <span class="tab-tour-section" id="tab-tour-section">ホーム</span>
+            <h2 class="tab-tour-title" id="tab-tour-title">次戦と日程進行</h2>
+          </div>
+          <span class="tab-tour-progress mono" id="tab-tour-progress">1 / 12</span>
+        </div>
+      </div>
+      <div class="tab-tour-speech-row">
+        <div class="tab-tour-avatar" id="tab-tour-avatar" aria-hidden="true"></div>
+        <div class="tab-tour-speech-body">
+          <div class="tab-tour-sec-name mono" id="tab-tour-sec-name"></div>
+          <p class="tab-tour-text" id="tab-tour-text"></p>
+        </div>
+      </div>
+      <div class="tab-tour-footer">
+        <button type="button" class="tab-tour-skip-btn" id="btn-tab-tour-skip">スキップ</button>
+        <div class="tab-tour-nav-actions">
+          <button type="button" class="btn btn-secondary btn-sm hidden" id="btn-tab-tour-prev">戻る</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-tab-tour-next">次へ</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <div id="app-dialog-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="app-dialog-message">
     <div class="modal-card app-dialog-card">

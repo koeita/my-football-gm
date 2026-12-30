@@ -33,7 +33,10 @@ const forbidden = ['プレミアリーグ', 'チャンピオンズリーグ', '�
 const issues = [];
 
 if (bgs.length !== 5) issues.push('bg count != 5');
-if (scs.length !== 6) issues.push('scenario count != 6');
+if (scs.length !== 7) issues.push('scenario count != 7');
+if (story.resolveClubScenarioId(null, 'd2', 'title_ucl') !== 'lower_relegation_rebound') issues.push('d2 title_ucl mapping mismatch');
+if (story.resolveClubScenarioId(null, 'd2', 'euro_race') !== 'lower_promotion_push') issues.push('d2 euro_race mapping mismatch');
+if (story.resolveClubScenarioId(null, 'd2', 'mid_table') !== 'lower_grassroots_rebuild') issues.push('d2 mid_table mapping mismatch');
 
 let matrixCount = 0;
 for (const bg of bgs) {
@@ -115,7 +118,7 @@ console.log(JSON.stringify({ matrixCount, pressCount, issues }));
 """
         res = subprocess.run(['node', '-e', script], cwd=ROOT_DIR, capture_output=True, text=True, encoding='utf-8', check=True)
         payload = json.loads(res.stdout.strip())
-        self.assertEqual(payload['matrixCount'], 30)
+        self.assertEqual(payload['matrixCount'], 35)
         self.assertEqual(payload['pressCount'], 27)
         self.assertEqual(payload['issues'], [], f"Story data issues: {payload['issues']}")
 

@@ -5779,6 +5779,10 @@ function isAnyBlockingOverlayOpen(excludeId = null) {
   if (commSheetEl && !commSheetEl.classList.contains('hidden') && (!excludeId || commSheetEl.id !== excludeId)) {
     return true;
   }
+  const tabTourEl = document.getElementById('tab-tour-overlay');
+  if (tabTourEl && !tabTourEl.classList.contains('hidden') && (!excludeId || tabTourEl.id !== excludeId)) {
+    return true;
+  }
   const openOverlays = document.querySelectorAll('.modal-overlay:not(.hidden)');
   for (const el of openOverlays) {
     if (!el) continue;
@@ -6558,16 +6562,558 @@ function buildWishModalDetailHtml(playerClub, wish) {
 }
 
 /**
- * 秘書着任直後のオンボーディング案内モーダル（執務室の業務タスクへ誘導）
+ * 各タブ案内チュートリアル（ホーム → 大会 → スカッド → 移籍 → クラブ）
  */
-function showSecretaryOnboardingBriefing(playerClub) {
-  if (!playerClub || typeof showSecretaryModal !== 'function') return;
+const TAB_TOUR_STEPS = [
+  {
+    key: 'office_matchday',
+    tab: 'office',
+    section: 'ホーム',
+    title: '次戦と日程進行',
+    targetId: 'office-matchday-section',
+    highlightTab: 'office'
+  },
+  {
+    key: 'office_tasks',
+    tab: 'office',
+    section: 'ホーム',
+    title: '優先事項',
+    targetId: 'gm-tasks-panel',
+    highlightTab: 'office'
+  },
+  {
+    key: 'office_comm',
+    tab: 'office',
+    section: 'ホーム',
+    title: 'クラブ通信',
+    targetId: 'office-comm-panel',
+    highlightTab: 'office'
+  },
+  {
+    key: 'team_standings',
+    tab: 'team',
+    subtab: 'standings',
+    section: '大会',
+    title: '順位表',
+    targetId: 'team-subtab-btn-standings',
+    highlightTab: 'team'
+  },
+  {
+    key: 'team_schedule',
+    tab: 'team',
+    subtab: 'schedule',
+    section: '大会',
+    title: '日程・結果',
+    targetId: 'team-subtab-btn-schedule',
+    highlightTab: 'team'
+  },
+  {
+    key: 'roster_board',
+    tab: 'roster',
+    subtab: 'board',
+    section: 'スカッド',
+    title: '作戦ボード',
+    targetId: 'subtab-btn-board',
+    highlightTab: 'roster'
+  },
+  {
+    key: 'roster_players',
+    tab: 'roster',
+    subtab: 'players',
+    section: 'スカッド',
+    title: '選手一覧',
+    targetId: 'subtab-btn-players',
+    highlightTab: 'roster'
+  },
+  {
+    key: 'market_search',
+    tab: 'market',
+    subtab: 'market',
+    section: '移籍',
+    title: '選手市場',
+    targetId: 'market-subtab-btn-market',
+    highlightTab: 'market'
+  },
+  {
+    key: 'market_offers',
+    tab: 'market',
+    subtab: 'offers',
+    section: '移籍',
+    title: 'オファー',
+    targetId: 'market-subtab-btn-offers',
+    highlightTab: 'market'
+  },
+  {
+    key: 'facilities_finance',
+    tab: 'facilities',
+    subtab: 'finance',
+    section: 'クラブ',
+    title: '財務・予算',
+    targetId: 'facilities-subtab-btn-finance',
+    highlightTab: 'facilities'
+  },
+  {
+    key: 'facilities_commercial',
+    tab: 'facilities',
+    subtab: 'commercial',
+    section: 'クラブ',
+    title: '施設・興行',
+    targetId: 'facilities-subtab-btn-commercial',
+    highlightTab: 'facilities'
+  },
+  {
+    key: 'facilities_staff',
+    tab: 'facilities',
+    subtab: 'staff',
+    section: 'クラブ',
+    title: '監督・指導陣',
+    targetId: 'facilities-subtab-btn-staff',
+    highlightTab: 'facilities'
+  }
+];
+
+let _tabTourState = null;
+let _tabTourEventsBound = false;
+
+function markTabTutorialCompleted() {
+  if (typeof appSettings !== 'undefined' && appSettings && !appSettings.tabTutorialCompleted) {
+    appSettings.tabTutorialCompleted = true;
+    if (typeof saveSettingsToStorage === 'function') {
+      saveSettingsToStorage();
+    }
+  }
+}
+
+function _applyTabTourSubtab(step) {
+  if (!step || !step.subtab) return;
+  if (step.tab === 'team' && typeof switchTeamSubtab === 'function') {
+    switchTeamSubtab(step.subtab, true);
+  } else if (step.tab === 'roster' && typeof switchRosterSubtab === 'function') {
+    switchRosterSubtab(step.subtab, true);
+  } else if (step.tab === 'market' && typeof switchMarketSubtab === 'function') {
+    switchMarketSubtab(step.subtab, true);
+  } else if (step.tab === 'facilities' && typeof switchFacilitiesSubtab === 'function') {
+    switchFacilitiesSubtab(step.subtab, true);
+  }
+}
+
+function _resolveTabTourTargetEl(step) {
+  if (!step) return null;
+  if (step.targetId) {
+    const el = document.getElementById(step.targetId);
+    if (el) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) return el;
+    }
+  }
+  const tabBtn = document.getElementById(`tab-btn-${step.highlightTab || step.tab}`);
+  return tabBtn || null;
+}
+
+function _getTabTourViewportBounds() {
+  const vw = window.innerWidth || document.documentElement.clientWidth || 375;
+  const vh = window.innerHeight || document.documentElement.clientHeight || 667;
+  let safeTop = 0;
+  let safeBottom = vh;
+
+  const isMobile = vw <= 768;
+  const headerWrap = document.querySelector('.header-nav-sticky-wrapper');
+  const statusHeader = document.querySelector('.status-header');
+  const tabNav = document.getElementById('main-tab-nav');
+  const alertBanner = document.getElementById('financial-alert-banner');
+
+  if (!isMobile && headerWrap) {
+    const r = headerWrap.getBoundingClientRect();
+    if (r.height > 0 && r.top <= vh * 0.2 && r.bottom > safeTop && r.bottom < vh * 0.45) {
+      safeTop = Math.ceil(r.bottom);
+    }
+  } else {
+    [headerWrap, statusHeader].forEach((el) => {
+      if (!el) return;
+      const cs = window.getComputedStyle ? window.getComputedStyle(el) : null;
+      const isPinned = cs ? (cs.position === 'fixed' || cs.position === 'sticky') : true;
+      if (!isPinned) return;
+      const r = el.getBoundingClientRect();
+      if (r.height > 0 && r.top <= vh * 0.2 && r.bottom > safeTop && r.bottom < vh * 0.45) {
+        safeTop = Math.ceil(r.bottom);
+      }
+    });
+  }
+
+  // 上部ナビが下部固定でないモバイル構造だった場合も、status-header の高さを最低限確保
+  if (safeTop === 0 && statusHeader) {
+    const r = statusHeader.getBoundingClientRect();
+    if (r.height > 0 && r.top <= vh * 0.2 && r.bottom < vh * 0.45) {
+      safeTop = Math.ceil(r.bottom);
+    }
+  }
+
+  if (alertBanner && !alertBanner.classList.contains('hidden')) {
+    const r = alertBanner.getBoundingClientRect();
+    if (r.height > 0 && r.top >= safeTop - 4 && r.bottom > safeTop && r.bottom < vh * 0.5) {
+      safeTop = Math.ceil(r.bottom);
+    }
+  }
+
+  if (isMobile && tabNav) {
+    const r = tabNav.getBoundingClientRect();
+    if (r.height > 0 && r.top > vh * 0.5 && r.top < safeBottom) {
+      safeBottom = Math.floor(r.top);
+    }
+  }
+
+  return { vw, vh, safeTop, safeBottom, isMobile };
+}
+
+function _getTabTourScrollContainer(step, targetEl) {
+  if (!step) return null;
+  if (typeof _getTabScrollEl === 'function') {
+    const el = _getTabScrollEl(step.tab);
+    if (el && el.scrollHeight > el.clientHeight + 1) return el;
+  }
+  const activeView = document.getElementById(`view-${step.tab}`);
+  if (activeView && activeView.scrollHeight > activeView.clientHeight + 1) return activeView;
+  let cur = targetEl ? targetEl.parentElement : null;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    const style = window.getComputedStyle ? window.getComputedStyle(cur) : null;
+    const ovY = style ? style.overflowY : '';
+    if ((ovY === 'auto' || ovY === 'scroll') && cur.scrollHeight > cur.clientHeight + 1) {
+      return cur;
+    }
+    cur = cur.parentElement;
+  }
+  return null;
+}
+
+function _scrollTabTourTargetIntoView(step) {
+  if (!step) return;
+  const targetEl = step.targetId ? document.getElementById(step.targetId) : null;
+  const activeView = document.getElementById(`view-${step.tab}`);
+  const bounds = _getTabTourViewportBounds();
+  if (!targetEl) {
+    if (activeView) activeView.scrollTop = 0;
+    return;
+  }
+  if (step.subtab) {
+    if (activeView) activeView.scrollTop = 0;
+    if (typeof targetEl.scrollIntoView === 'function') {
+      try {
+        targetEl.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' });
+      } catch (e) {
+        try { targetEl.scrollIntoView(false); } catch (e2) {}
+      }
+    }
+    return;
+  }
+
+  const desiredTop = bounds.safeTop + 8;
+  const scrollContainer = _getTabTourScrollContainer(step, targetEl);
+  const rect = targetEl.getBoundingClientRect();
+  const deltaY = rect.top - desiredTop;
+
+  if (scrollContainer) {
+    const maxScroll = Math.max(0, scrollContainer.scrollHeight - scrollContainer.clientHeight);
+    scrollContainer.scrollTop = clamp(Math.round(scrollContainer.scrollTop + deltaY), 0, maxScroll);
+  } else {
+    const curY = window.scrollY || document.documentElement.scrollTop || 0;
+    try {
+      window.scrollTo({ top: Math.max(0, Math.round(curY + deltaY)), behavior: 'instant' });
+    } catch (e) {
+      window.scrollTo(0, Math.max(0, Math.round(curY + deltaY)));
+    }
+  }
+}
+
+function updateTabTourSpotlight() {
+  if (!_tabTourState) return;
+  const overlay = document.getElementById('tab-tour-overlay');
+  if (!overlay || overlay.classList.contains('hidden')) return;
+  const step = TAB_TOUR_STEPS[_tabTourState.stepIndex];
+  const targetEl = _resolveTabTourTargetEl(step);
+  const dimTop = document.getElementById('tab-tour-dim-top');
+  const dimBottom = document.getElementById('tab-tour-dim-bottom');
+  const dimLeft = document.getElementById('tab-tour-dim-left');
+  const dimRight = document.getElementById('tab-tour-dim-right');
+  const spot = document.getElementById('tab-tour-spotlight');
+  const card = document.getElementById('tab-tour-card');
+  if (!dimTop || !dimBottom || !dimLeft || !dimRight || !spot) return;
+
+  const { vw, vh, safeTop, safeBottom } = _getTabTourViewportBounds();
+  if (card) {
+    card.style.setProperty('--tour-safe-top', `${safeTop}px`);
+  }
+
+  const rect = targetEl ? targetEl.getBoundingClientRect() : null;
+
+  if (!rect || rect.width <= 0 || rect.height <= 0) {
+    dimTop.style.cssText = `top:0;left:0;width:${vw}px;height:${vh}px;`;
+    dimBottom.style.cssText = 'top:0;left:0;width:0;height:0;';
+    dimLeft.style.cssText = 'top:0;left:0;width:0;height:0;';
+    dimRight.style.cssText = 'top:0;left:0;width:0;height:0;';
+    spot.style.display = 'none';
+    if (card) card.classList.remove('is-pos-top');
+    return;
+  }
+
+  const pad = step && step.subtab ? 3 : 4;
+  const isContentTarget = Boolean(step && !step.subtab);
+  const minTopLimit = isContentTarget ? safeTop + 2 : 0;
+  const rawTop = Math.max(minTopLimit, Math.floor(rect.top - pad));
+  const rawBottom = Math.min(safeBottom - 2, Math.ceil(rect.bottom + pad));
+
+  // カード配置（上／下）を先に決めて、下配置時にグリーン枠がカード裏へ潜らないようにする
+  const preliminaryCenterY = (rawTop + Math.max(rawTop, rawBottom)) / 2;
+  const shouldPlaceTop = isContentTarget
+    ? false
+    : preliminaryCenterY > safeTop + (safeBottom - safeTop) * 0.56;
+
+  if (card) {
+    card.classList.toggle('is-pos-top', shouldPlaceTop);
+  }
+
+  let maxBottomLimit = safeBottom - 2;
+  if (card && !shouldPlaceTop) {
+    const cardRect = card.getBoundingClientRect();
+    if (cardRect.height > 0 && cardRect.top > minTopLimit + 60) {
+      maxBottomLimit = Math.min(maxBottomLimit, Math.floor(cardRect.top - 8));
+    }
+  }
+
+  const top = Math.min(rawTop, maxBottomLimit);
+  const clampedBottom = Math.min(rawBottom, maxBottomLimit);
+  const bottom = Math.max(top, clampedBottom);
+  const left = Math.max(0, Math.floor(rect.left - pad));
+  const right = Math.min(vw, Math.ceil(rect.right + pad));
+  const width = Math.max(0, right - left);
+  const height = Math.max(0, bottom - top);
+
+  if (height <= 2 || width <= 2) {
+    dimTop.style.cssText = `top:0;left:0;width:${vw}px;height:${vh}px;`;
+    dimBottom.style.cssText = 'top:0;left:0;width:0;height:0;';
+    dimLeft.style.cssText = 'top:0;left:0;width:0;height:0;';
+    dimRight.style.cssText = 'top:0;left:0;width:0;height:0;';
+    spot.style.display = 'none';
+    return;
+  }
+
+  dimTop.style.cssText = `top:0;left:0;width:${vw}px;height:${top}px;`;
+  dimBottom.style.cssText = `top:${bottom}px;left:0;width:${vw}px;height:${Math.max(0, vh - bottom)}px;`;
+  dimLeft.style.cssText = `top:${top}px;left:0;width:${left}px;height:${height}px;`;
+  dimRight.style.cssText = `top:${top}px;left:${right}px;width:${Math.max(0, vw - right)}px;height:${height}px;`;
+
+  spot.style.display = 'block';
+  spot.style.top = `${top}px`;
+  spot.style.left = `${left}px`;
+  spot.style.width = `${width}px`;
+  spot.style.height = `${height}px`;
+}
+
+function _clearTabTourTargetHighlight() {
+  document.querySelectorAll('.tab-btn.is-tour-target').forEach(el => {
+    el.classList.remove('is-tour-target');
+  });
+}
+
+function renderTabTourStep() {
+  if (!_tabTourState) return;
+  const idx = clamp(_tabTourState.stepIndex, 0, TAB_TOUR_STEPS.length - 1);
+  _tabTourState.stepIndex = idx;
+  const step = TAB_TOUR_STEPS[idx];
+  const total = TAB_TOUR_STEPS.length;
+
+  if (typeof switchTab === 'function') {
+    switchTab(step.tab);
+  }
+  _applyTabTourSubtab(step);
+
+  _clearTabTourTargetHighlight();
+  const targetTabBtn = document.getElementById(`tab-btn-${step.highlightTab || step.tab}`);
+  if (targetTabBtn) targetTabBtn.classList.add('is-tour-target');
+
+  const sectionEl = document.getElementById('tab-tour-section');
+  const titleEl = document.getElementById('tab-tour-title');
+  const progressEl = document.getElementById('tab-tour-progress');
+  const avatarEl = document.getElementById('tab-tour-avatar');
+  const secNameEl = document.getElementById('tab-tour-sec-name');
+  const textEl = document.getElementById('tab-tour-text');
+  const prevBtn = document.getElementById('btn-tab-tour-prev');
+  const nextBtn = document.getElementById('btn-tab-tour-next');
+
+  const sec = typeof getActiveSecretary === 'function'
+    ? getActiveSecretary()
+    : { name: 'C. Bennett', tone: 'polite' };
+
+  if (sectionEl) sectionEl.textContent = step.section || '';
+  if (titleEl) titleEl.textContent = step.title;
+  if (progressEl) progressEl.textContent = `${idx + 1} / ${total}`;
+  if (avatarEl) {
+    const avatarHtml = typeof getSecretaryAvatarHtml === 'function'
+      ? getSecretaryAvatarHtml(sec, 'avatar-sm', 40)
+      : '';
+    avatarEl.innerHTML = avatarHtml;
+    if (typeof renderAvatarCanvases === 'function') {
+      renderAvatarCanvases(avatarEl);
+    }
+  }
+  if (secNameEl) {
+    secNameEl.textContent = sec ? sec.name : '';
+  }
+  if (textEl) {
+    const msg = (typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue && typeof SecretaryDialogue.getTabTourStepDialogue === 'function')
+      ? SecretaryDialogue.getTabTourStepDialogue(step.key, sec)
+      : `${step.title}です。`;
+    textEl.textContent = msg;
+  }
+  if (prevBtn) {
+    prevBtn.classList.toggle('hidden', idx === 0);
+  }
+  if (nextBtn) {
+    nextBtn.textContent = idx >= total - 1 ? '完了' : '次へ';
+  }
+
+  requestAnimationFrame(() => {
+    _scrollTabTourTargetIntoView(step);
+    requestAnimationFrame(() => updateTabTourSpotlight());
+  });
+}
+
+function _bindTabTourEvents() {
+  if (_tabTourEventsBound) return;
+  _tabTourEventsBound = true;
+
+  const btnSkip = document.getElementById('btn-tab-tour-skip');
+  const btnPrev = document.getElementById('btn-tab-tour-prev');
+  const btnNext = document.getElementById('btn-tab-tour-next');
+
+  if (btnSkip) {
+    btnSkip.addEventListener('click', () => {
+      if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_tap');
+      finishTabTour({ skipped: true });
+    });
+  }
+  if (btnPrev) {
+    btnPrev.addEventListener('click', () => {
+      if (!_tabTourState || _tabTourState.stepIndex <= 0) return;
+      if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_tap');
+      _tabTourState.stepIndex -= 1;
+      renderTabTourStep();
+    });
+  }
+  if (btnNext) {
+    btnNext.addEventListener('click', () => {
+      if (!_tabTourState) return;
+      if (typeof SoundEngine !== 'undefined' && SoundEngine) SoundEngine.playSfx('ui_tap');
+      if (_tabTourState.stepIndex >= TAB_TOUR_STEPS.length - 1) {
+        finishTabTour({ skipped: false });
+      } else {
+        _tabTourState.stepIndex += 1;
+        renderTabTourStep();
+      }
+    });
+  }
+
+  window.addEventListener('resize', () => {
+    if (_tabTourState) updateTabTourSpotlight();
+  });
+  window.addEventListener('scroll', () => {
+    if (_tabTourState) updateTabTourSpotlight();
+  }, { passive: true, capture: true });
+  document.addEventListener('keydown', (e) => {
+    if (!_tabTourState) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      finishTabTour({ skipped: true });
+    }
+  });
+}
+
+function startTabTour({ onComplete = null, replayMode = false } = {}) {
+  const overlay = document.getElementById('tab-tour-overlay');
+  if (!overlay) {
+    markTabTutorialCompleted();
+    if (typeof onComplete === 'function') onComplete();
+    return;
+  }
+  if (typeof stopAdvancingCalendar === 'function') {
+    stopAdvancingCalendar();
+  }
+  _bindTabTourEvents();
+  _tabTourState = {
+    stepIndex: 0,
+    onComplete: typeof onComplete === 'function' ? onComplete : null,
+    prevTab: gameState.activeTab || 'office',
+    prevTeamSubtab: gameState.teamSubtab || 'standings',
+    prevRosterSubtab: gameState.rosterSubtab || 'board',
+    prevMarketSubtab: gameState.marketSubtab || 'market',
+    prevFacilitiesSubtab: gameState.facilitiesSubtab || 'finance',
+    replayMode: Boolean(replayMode)
+  };
+  overlay.classList.remove('hidden');
+  if (typeof setBodyModalLock === 'function') {
+    setBodyModalLock(true);
+  }
+  renderTabTourStep();
+}
+
+function finishTabTour({ skipped = false } = {}) {
+  const st = _tabTourState;
+  _tabTourState = null;
+  const overlay = document.getElementById('tab-tour-overlay');
+  if (overlay) overlay.classList.add('hidden');
+  _clearTabTourTargetHighlight();
+  markTabTutorialCompleted();
+
+  if (st && st.replayMode) {
+    if (st.prevTeamSubtab && typeof switchTeamSubtab === 'function') switchTeamSubtab(st.prevTeamSubtab, false);
+    if (st.prevRosterSubtab && typeof switchRosterSubtab === 'function') switchRosterSubtab(st.prevRosterSubtab, false);
+    if (st.prevMarketSubtab && typeof switchMarketSubtab === 'function') switchMarketSubtab(st.prevMarketSubtab, false);
+    if (st.prevFacilitiesSubtab && typeof switchFacilitiesSubtab === 'function') switchFacilitiesSubtab(st.prevFacilitiesSubtab, false);
+    if (st.prevTab && typeof switchTab === 'function') switchTab(st.prevTab);
+  }
+
+  if (st && typeof st.onComplete === 'function') {
+    if (typeof setBodyModalLock === 'function') {
+      setBodyModalLock(false);
+    }
+    st.onComplete({ skipped: Boolean(skipped) });
+    return;
+  }
+
+  if (typeof flushNextGmModalOrUnlock === 'function') {
+    flushNextGmModalOrUnlock();
+  } else if (typeof setBodyModalLock === 'function') {
+    setBodyModalLock(false);
+  }
+}
+
+function closeTabTourSilently() {
+  _tabTourState = null;
+  const overlay = document.getElementById('tab-tour-overlay');
+  if (overlay) overlay.classList.add('hidden');
+  _clearTabTourTargetHighlight();
+}
+
+/**
+ * 秘書着任直後の自己紹介モーダル（単一ボタンで12ステップのタブ案内ツアーへ直行）
+ */
+function showSecretaryIntroBeforeTour(playerClub) {
+  if (!playerClub || typeof showSecretaryModal !== 'function') {
+    if (typeof startTabTour === 'function' && playerClub) {
+      startTabTour({
+        replayMode: false,
+        onComplete: () => {
+          if (typeof showSecretaryOnboardingBriefing === 'function') {
+            showSecretaryOnboardingBriefing(playerClub);
+          }
+        }
+      });
+    }
+    return;
+  }
   const sec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : { name: 'C. Bennett', tone: 'polite' };
   const spWin = typeof getSponsorContractWindowInfo === 'function'
     ? getSponsorContractWindowInfo()
     : { deadlineLabel: '8/31', daysLeft: 61, pendingSlots: gameState.pendingSponsorSlots || [] };
-  const safeBudget = typeof getSafeTransferBudget === 'function' ? getSafeTransferBudget(playerClub) : (playerClub.funds || 0);
-
   const dlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
     ? SecretaryDialogue.getEventDialogue('onboarding', {
         clubName: playerClub.name,
@@ -6575,7 +7121,72 @@ function showSecretaryOnboardingBriefing(playerClub) {
         secRole: sec.roleLabel || 'チーフセクレタリー',
         secSpecialty: sec.specialty || '財務・日程管理'
       }, sec)
-    : { pages: [`GM、${playerClub.name} の担当秘書 ${sec.name} です。まずは「クラブ ＞ 監督・指導陣」タブで監督とコーチ陣を招聘してみましょう。`] };
+    : { pages: [`GM、${playerClub.name} の担当秘書 ${sec.name} です。まずは各画面の役割をご案内します。`] };
+
+  const allPages = Array.isArray(dlg.pages) ? dlg.pages : [];
+  const introPage = allPages.length > 0 ? allPages[0] : `GM、${playerClub.name} の担当秘書 ${sec.name} です。`;
+  const remainingPages = allPages.length > 1 ? allPages.slice(1) : null;
+
+  showSecretaryModal({
+    topic: '秘書着任挨拶',
+    title: `${playerClub.name} 担当秘書`,
+    speechPages: [introPage],
+    actions: [
+      {
+        label: '次へ',
+        className: 'btn btn-primary',
+        onClick: () => {
+          if (typeof startTabTour === 'function') {
+            startTabTour({
+              replayMode: false,
+              onComplete: () => {
+                if (typeof showSecretaryOnboardingBriefing === 'function') {
+                  showSecretaryOnboardingBriefing(playerClub, {
+                    afterTour: true,
+                    briefingPages: remainingPages
+                  });
+                }
+              }
+            });
+          } else if (typeof showSecretaryOnboardingBriefing === 'function') {
+            showSecretaryOnboardingBriefing(playerClub, {
+              afterTour: true,
+              briefingPages: remainingPages
+            });
+          }
+        }
+      }
+    ]
+  });
+}
+
+/**
+ * 秘書着任直後のオンボーディング案内モーダル（執務室の業務タスクへ誘導）
+ */
+function showSecretaryOnboardingBriefing(playerClub, opts = {}) {
+  if (!playerClub || typeof showSecretaryModal !== 'function') return;
+  const sec = typeof getActiveSecretary === 'function' ? getActiveSecretary() : { name: 'C. Bennett', tone: 'polite' };
+  const spWin = typeof getSponsorContractWindowInfo === 'function'
+    ? getSponsorContractWindowInfo()
+    : { deadlineLabel: '8/31', daysLeft: 61, pendingSlots: gameState.pendingSponsorSlots || [] };
+  const safeBudget = typeof getSafeTransferBudget === 'function' ? getSafeTransferBudget(playerClub) : (playerClub.funds || 0);
+
+  let speechPages = null;
+  if (opts && Array.isArray(opts.briefingPages) && opts.briefingPages.length > 0) {
+    speechPages = opts.briefingPages;
+  } else {
+    const dlg = typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue
+      ? SecretaryDialogue.getEventDialogue('onboarding', {
+          clubName: playerClub.name,
+          deadlineLabel: spWin.deadlineLabel,
+          secRole: sec.roleLabel || 'チーフセクレタリー',
+          secSpecialty: sec.specialty || '財務・日程管理'
+        }, sec)
+      : { pages: [`GM、${playerClub.name} の担当秘書 ${sec.name} です。まずは「クラブ ＞ 監督・指導陣」タブで監督とコーチ陣を招聘してみましょう。`] };
+    speechPages = (opts && opts.afterTour && Array.isArray(dlg.pages) && dlg.pages.length > 1)
+      ? dlg.pages.slice(1)
+      : dlg.pages;
+  }
 
   const detailHtml = `
     <div class="event-modal-hero-visual">
@@ -6610,9 +7221,9 @@ function showSecretaryOnboardingBriefing(playerClub) {
   `;
 
   showSecretaryModal({
-    topic: '秘書着任挨拶・業務案内',
+    topic: (opts && opts.afterTour) ? '業務案内' : '秘書着任挨拶・業務案内',
     title: `${playerClub.name} 業務スタート`,
-    speechPages: dlg.pages,
+    speechPages,
     detailHtml,
     actions: [
       {
@@ -6773,9 +7384,13 @@ function showSecretaryClubOpeningBriefing(playerClub, mgr, isFirstCareer = false
     detailHtml: buildWishModalDetailHtml(playerClub, activeWish),
     actions: [
       {
-        label: skipInitialPress ? 'ホームへ進む' : (pressEnabled ? '新体制会見へ進む' : '承知した'),
+        label: skipInitialPress ? '顔合わせへ進む' : (pressEnabled ? '新体制会見へ進む' : '承知した'),
         className: 'btn btn-primary',
         onClick: () => {
+          if (skipInitialPress && typeof startPostStaffFirstMeetings === 'function') {
+            startPostStaffFirstMeetings(playerClub, mgr);
+            return;
+          }
           if (skipInitialPress && typeof switchTab === 'function') {
             switchTab('office');
           }
@@ -6787,6 +7402,192 @@ function showSecretaryClubOpeningBriefing(playerClub, mgr, isFirstCareer = false
       }
     ]
   });
+}
+
+/**
+ * 監督・コーチ選任完了後の初対面イベント（秘書紹介 → 新監督あいさつ → 秘書紹介 → 主将との初面談3択）
+ */
+function resolveClubCaptainPlayer(club) {
+  if (!club || !Array.isArray(club.players)) return null;
+  const active = club.players.filter(p => p && !p.isRetired);
+  if (active.length === 0) return null;
+  const capId = club.roles && club.roles.captainId;
+  if (capId) {
+    const found = active.find(p => p.id === capId);
+    if (found) return found;
+  }
+  return [...active].sort((a, b) => {
+    const ageDiff = (b.age || 0) - (a.age || 0);
+    if (Math.abs(ageDiff) >= 3) return ageDiff;
+    return (typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(b) - getPlayerOverallRating(a) : 0);
+  })[0] || null;
+}
+
+function startPostStaffFirstMeetings(playerClub, mgr) {
+  if (!playerClub || typeof showGmModal !== 'function') {
+    if (typeof switchTab === 'function') switchTab('office');
+    if (typeof renderAll === 'function') renderAll();
+    return;
+  }
+  const sec = typeof getActiveSecretary === 'function'
+    ? getActiveSecretary()
+    : { name: 'C. Bennett', tone: 'polite' };
+  const resolvedMgr = mgr || playerClub.manager;
+  const bgId = (gameState.gmProfile && gameState.gmProfile.backgroundId) || 'club_insider';
+  const storyCtx = typeof _buildGmOnboardingContext === 'function'
+    ? _buildGmOnboardingContext(playerClub, bgId)
+    : { clubName: playerClub.name, gmName: gameState.gmName || 'L. Vance', backgroundId: bgId, sparks: [] };
+  const tacticLabel = resolvedMgr && typeof getManagerTacticLabel === 'function'
+    ? getManagerTacticLabel(resolvedMgr.preferredTactic)
+    : ((resolvedMgr && resolvedMgr.preferredTactic) || 'バランス');
+  const meetingCtx = Object.assign({}, storyCtx, {
+    mgrName: resolvedMgr ? resolvedMgr.name : '新監督',
+    formation: resolvedMgr ? (resolvedMgr.preferredFormation || '4-3-3') : '4-3-3',
+    tacticLabel,
+    pressConference: (gameState.gmProfile && gameState.gmProfile.pressConference) || {}
+  });
+
+  const openCaptainTalk = (captain) => {
+    const capData = buildCaptainGreetingData(Object.assign({}, meetingCtx, {
+      captainName: captain.fullName || captain.name
+    }));
+
+    showGmModal({
+      category: 'ロッカールーム初対面',
+      title: `主将 ${captain.fullName || captain.name}`,
+      speaker: { kind: 'player', person: captain, roleLabel: '主将', club: playerClub },
+      speechPages: capData.pages,
+      actions: capData.choices.map((ch) => ({
+        label: ch.label,
+        className: 'btn btn-secondary',
+        onClick: () => {
+          if (playerClub.manager && typeof playerClub.manager.trust === 'number' && ch.trustDelta) {
+            playerClub.manager.trust = clamp(Math.round(playerClub.manager.trust + ch.trustDelta), 30, 99);
+          }
+          if (typeof playerClub.boardConfidence === 'number' && ch.boardDelta) {
+            playerClub.boardConfidence = clamp(Math.round(playerClub.boardConfidence + ch.boardDelta), 30, 99);
+          }
+          if (typeof addJournalEntry === 'function') {
+            addJournalEntry({
+              uniqueKey: `captain_first_talk_${playerClub.id}_${gameState.season || 1}`,
+              category: 'club',
+              title: '主将との初面談',
+              detail: ch.journalDetail,
+              isPinned: true
+            });
+          }
+          if (typeof saveGameToStorage === 'function') saveGameToStorage(true);
+          showGmModal({
+            category: '主将の返答',
+            title: captain.fullName || captain.name,
+            speaker: { kind: 'player', person: captain, roleLabel: '主将', club: playerClub },
+            speechPages: [ch.reply],
+            detailHtml: `
+              <div class="gm-modal-flat-list">
+                <div class="gm-modal-flat-row">
+                  <span class="gm-modal-flat-label">選択した方針</span>
+                  <span class="gm-modal-flat-val accent-green">${escapeCommHtml(ch.sub)}</span>
+                </div>
+              </div>
+            `,
+            actions: [
+              {
+                label: 'ホームへ進む',
+                className: 'btn btn-primary',
+                onClick: () => {
+                  if (typeof switchTab === 'function') switchTab('office');
+                  if (typeof renderAll === 'function') renderAll();
+                }
+              }
+            ]
+          });
+        }
+      }))
+    });
+  };
+
+  const openCaptainSceneViaSecretary = () => {
+    const captain = resolveClubCaptainPlayer(playerClub);
+    if (!captain || typeof buildCaptainGreetingData !== 'function') {
+      if (typeof switchTab === 'function') switchTab('office');
+      if (typeof renderAll === 'function') renderAll();
+      return;
+    }
+    const captainName = captain.fullName || captain.name;
+    if (typeof showSecretaryModal === 'function') {
+      const introDlg = (typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue)
+        ? SecretaryDialogue.getEventDialogue('intro_club_captain', { captainName }, sec)
+        : { pages: [`続きまして、キャプテンの ${captainName} 選手をご案内いたします。`] };
+      showSecretaryModal({
+        topic: '主将のご紹介',
+        title: `主将 ${captainName}`,
+        speechPages: introDlg.pages,
+        actions: [
+          {
+            label: '主将と話す',
+            className: 'btn btn-primary',
+            onClick: () => openCaptainTalk(captain)
+          }
+        ]
+      });
+    } else {
+      openCaptainTalk(captain);
+    }
+  };
+
+  const openManagerTalk = () => {
+    const mgrPages = buildManagerFirstMeetingText(meetingCtx);
+    showGmModal({
+      category: '新体制 顔合わせ',
+      title: `${resolvedMgr.name} 監督`,
+      speaker: { kind: 'manager', person: resolvedMgr, roleLabel: '監督', club: playerClub },
+      speechPages: mgrPages,
+      detailHtml: `
+        <div class="gm-modal-flat-list">
+          <div class="gm-modal-flat-row">
+            <span class="gm-modal-flat-label">基本陣形 / 戦術</span>
+            <span class="gm-modal-flat-val mono">${escapeCommHtml(meetingCtx.formation)} / ${escapeCommHtml(meetingCtx.tacticLabel)}</span>
+          </div>
+          ${(storyCtx.sparks && storyCtx.sparks[0]) ? `
+          <div class="gm-modal-flat-row">
+            <span class="gm-modal-flat-label">最優先の火種</span>
+            <span class="gm-modal-flat-val accent-gold">${escapeCommHtml(storyCtx.sparks[0].shortNote || storyCtx.sparks[0].label)}</span>
+          </div>` : ''}
+        </div>
+      `,
+      actions: [
+        {
+          label: '次へ',
+          className: 'btn btn-primary',
+          onClick: openCaptainSceneViaSecretary
+        }
+      ]
+    });
+  };
+
+  if (resolvedMgr && typeof buildManagerFirstMeetingText === 'function') {
+    if (typeof showSecretaryModal === 'function') {
+      const introMgrDlg = (typeof SecretaryDialogue !== 'undefined' && SecretaryDialogue)
+        ? SecretaryDialogue.getEventDialogue('intro_new_manager', { mgrName: resolvedMgr.name }, sec)
+        : { pages: [`GM、新監督の ${resolvedMgr.name} 氏をお通ししております。`] };
+      showSecretaryModal({
+        topic: '監督のご紹介',
+        title: `${resolvedMgr.name} 監督`,
+        speechPages: introMgrDlg.pages,
+        actions: [
+          {
+            label: '監督と話す',
+            className: 'btn btn-primary',
+            onClick: openManagerTalk
+          }
+        ]
+      });
+    } else {
+      openManagerTalk();
+    }
+  } else {
+    openCaptainSceneViaSecretary();
+  }
 }
 
 /**
@@ -31160,7 +31961,8 @@ const GM_CINEMA_BACKGROUNDS = {
   background: 'assets/images/ui/title_bg.webp',
   prologue_0: 'assets/images/ui/cin_deadline_bg.webp',
   prologue_1: 'assets/images/ui/event_boardroom.webp',
-  prologue_2: 'assets/images/ui/cin_signing_bg.webp',
+  prologue_2: 'assets/images/ui/cin_tunnel_bg.webp',
+  prologue_3: 'assets/images/ui/cin_signing_bg.webp',
   press_summary: 'assets/images/ui/prologue_morning_press.webp'
 };
 
@@ -31181,7 +31983,7 @@ function _completeGmTextStreamNow() {
       spans.forEach(sp => sp.classList.add('is-shown'));
     } else if (_gmOnbStreamFullText) {
       const esc = typeof escapeCommHtml === 'function' ? escapeCommHtml : (v => String(v || ''));
-      targetEl.innerHTML = esc(_gmOnbStreamFullText);
+      targetEl.innerHTML = esc(_gmOnbStreamFullText).replace(/\n/g, '<br>');
     }
   }
   const tapEl = document.getElementById('gm-prologue-tap-hint');
@@ -31203,7 +32005,7 @@ function _startGmTextStream(fullText) {
   const chars = Array.from(_gmOnbStreamFullText);
 
   // 最初から全文のレイアウト枠を確定配置し、文字のopacityだけを順次点灯して改行時のスライドを完全防止する
-  targetEl.innerHTML = chars.map(ch => `<span class="gm-stream-ch">${esc(ch)}</span>`).join('');
+  targetEl.innerHTML = chars.map(ch => ch === '\n' ? '<br>' : `<span class="gm-stream-ch">${esc(ch)}</span>`).join('');
   const spans = Array.from(targetEl.querySelectorAll('.gm-stream-ch'));
 
   const reduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -31405,21 +32207,87 @@ function _buildGmOnboardingContext(club, backgroundId) {
   const divLabel = typeof getDivisionCode === 'function'
     ? getDivisionCode(typeof getPlayerDivision === 'function' ? getPlayerDivision() : (gameState.playerDivision || 'd1'))
     : 'ENG-D1';
-  const sortedPlayers = [...(club && Array.isArray(club.players) ? club.players : [])]
-    .filter(p => p && !p.isRetired)
+  const activePlayers = [...(club && Array.isArray(club.players) ? club.players : [])]
+    .filter(p => p && !p.isRetired);
+  const sortedPlayers = [...activePlayers]
     .sort((a, b) => getPlayerOverallRating(b) - getPlayerOverallRating(a));
+  // チーム最高評価の選手を主軸として選出（GK/DF/MF/FWいずれでも自然な表現を使用）
   const ace = sortedPlayers[0] || null;
+  const captain = (typeof resolveClubCaptainPlayer === 'function')
+    ? resolveClubCaptainPlayer(club)
+    : sortedPlayers[0] || null;
+  // 残り1年・負傷離脱の主力は可能な限り主将以外の選手を優先し、主将本人の場合は isCaptain フラグを明示する
+  const expiringCandidates = sortedPlayers.filter(p => (p.contractYears || 0) <= 1 && getPlayerOverallRating(p) >= 68);
+  const expiringRaw = expiringCandidates.find(p => !captain || p.id !== captain.id) || expiringCandidates[0] || null;
+  const injuredCandidates = sortedPlayers.filter(p => p.injury && p.injury.daysRemaining > 0);
+  const injuredRaw = injuredCandidates.find(p => !captain || p.id !== captain.id) || injuredCandidates[0] || null;
+  const youthList = (club && Array.isArray(club.youthSquad) ? club.youthSquad : [])
+    .filter(Boolean)
+    .sort((a, b) => (b.potential || getPlayerOverallRating(b) || 0) - (a.potential || getPlayerOverallRating(a) || 0));
+  const youthRaw = youthList[0] || null;
+  const top11 = sortedPlayers.slice(0, 11);
+  const starterAvgAge = top11.length > 0
+    ? top11.reduce((sum, p) => sum + (Number(p.age) || 25), 0) / top11.length
+    : 25;
+
+  const payroll = (club && typeof getClubWeeklyPayroll === 'function') ? getClubWeeklyPayroll(club) : 0;
+  const wageBudget = club ? (Number(club.wageBudgetWeekly) || 0) : 0;
+  const isWageTight = Boolean(wageBudget > 0 && payroll >= wageBudget * 0.9);
+  const safeBudget = (club && typeof getSafeTransferBudget === 'function')
+    ? getSafeTransferBudget(club)
+    : (club ? (club.funds || 0) : 0);
+  const isFundsTight = Boolean(club && ((club.funds || 0) < 6000 || safeBudget < 4000));
+
+  let firstDerby = null;
+  if (club && Array.isArray(gameState.calendar) && typeof getCalendarDayPlayerMatch === 'function' && typeof evaluateSpecialFixtureContext === 'function') {
+    for (let i = 0; i < Math.min(gameState.calendar.length, 160); i++) {
+      const d = gameState.calendar[i];
+      if (!d || d.played || (!d.isMatchDay && !d.isCupMatchDay)) continue;
+      const mInfo = getCalendarDayPlayerMatch(d);
+      if (!mInfo || !mInfo.oppClub) continue;
+      const home = mInfo.isHome ? club : mInfo.oppClub;
+      const away = mInfo.isHome ? mInfo.oppClub : club;
+      const sf = evaluateSpecialFixtureContext(home, away, mInfo);
+      if (sf && (sf.kind === 'derby' || sf.kind === 'classic')) {
+        firstDerby = {
+          oppName: mInfo.oppClub.name || '強敵',
+          label: sf.label || 'ダービー戦',
+          dateLabel: d.displayDate || d.formattedDate || ''
+        };
+        break;
+      }
+    }
+  }
+
   const scenarioId = resolvePlayerClubScenarioId(club);
-  return {
+  const baseCtx = {
     clubName: club ? club.name : 'クラブ',
     gmName: gameState.gmName || 'L. Vance',
     divCode: divLabel,
     targetLabel: (club && club.targetLabel) || '上位進出',
     aceName: ace ? (ace.fullName || ace.name) : '主力選手',
+    captainName: captain ? (captain.fullName || captain.name) : '',
     fundsText: typeof formatMoney === 'function' ? formatMoney(club ? (club.funds || 0) : 0) : '£20.0M',
     backgroundId: backgroundId || (gameState.gmProfile && gameState.gmProfile.backgroundId) || 'club_insider',
-    clubScenarioId: scenarioId
+    clubScenarioId: scenarioId,
+    expiringStar: expiringRaw ? {
+      name: expiringRaw.fullName || expiringRaw.name,
+      ovr: getPlayerOverallRating(expiringRaw),
+      contractYears: expiringRaw.contractYears || 0,
+      isCaptain: Boolean(captain && expiringRaw.id === captain.id)
+    } : null,
+    injuredStar: injuredRaw ? {
+      name: injuredRaw.fullName || injuredRaw.name,
+      isCaptain: Boolean(captain && injuredRaw.id === captain.id)
+    } : null,
+    youthProspect: youthRaw ? { name: youthRaw.fullName || youthRaw.name, age: youthRaw.age || 18 } : null,
+    starterAvgAge,
+    isWageTight,
+    isFundsTight,
+    firstDerby
   };
+  baseCtx.sparks = typeof extractClubOpeningSparks === 'function' ? extractClubOpeningSparks(baseCtx) : [];
+  return baseCtx;
 }
 
 function openGmOnboardingModal(club) {
@@ -31476,17 +32344,18 @@ function _advanceGmOnboardingStep() {
   }
 
   if (st.phase === 'prologue') {
+    const prologueLastIdx = 3;
     // 文字がまだ流れている途中ならまず全文を即時表示する
-    if (st.prologuePage < 2 && !_gmOnbStreamDone) {
+    if (st.prologuePage < prologueLastIdx && !_gmOnbStreamDone) {
       _completeGmTextStreamNow();
       return;
     }
-    if (st.prologuePage < 2) {
+    if (st.prologuePage < prologueLastIdx) {
       st.prologuePage += 1;
       renderGmOnboardingModal();
       return;
     }
-    // Page 3（契約書）から署名アニメーション→カメラフラッシュ→一人称3D記者会見へ！
+    // 最終ページ（契約書）から署名アニメーション→カメラフラッシュ→一人称3D記者会見へ！
     const sigBox = document.getElementById('gm-signature-box');
     const reduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (sigBox && !reduced) {
@@ -31598,7 +32467,7 @@ function _bindGmOnboardingModalEvents() {
     const canTapAdvance = (target) => {
       if (!_gmOnboardingState || _gmOnboardingState.isSigningAnim) return false;
       if (target && target.closest && target.closest('button')) return false;
-      if (_gmOnboardingState.phase === 'prologue' && _gmOnboardingState.prologuePage < 2) return true;
+      if (_gmOnboardingState.phase === 'prologue' && _gmOnboardingState.prologuePage < 3) return true;
       if (_gmOnboardingState.phase === 'press' && _gmOnboardingState.pressSpoken && Date.now() >= (_gmOnboardingState.pressNextReadyAt || 0)) return true;
       return false;
     };
@@ -31664,7 +32533,7 @@ function renderGmOnboardingModal(renderOpts = {}) {
 
   if (modalEl) {
     modalEl.setAttribute('data-onb-phase', st.phase);
-    const isNarrativeTap = (st.phase === 'prologue' && st.prologuePage < 2)
+    const isNarrativeTap = (st.phase === 'prologue' && st.prologuePage < 3)
       || (st.phase === 'press' && Boolean(st.pressSpoken));
     modalEl.setAttribute('data-narrative-tap', isNarrativeTap ? '1' : '0');
   }
@@ -31978,20 +32847,9 @@ function renderGmOnboardingModal(renderOpts = {}) {
     nextBtn.disabled = false;
   }
 
-  const paperHtml = (typeof GmCinemaEvents !== 'undefined' && typeof GmCinemaEvents.buildMorningNewspaperHtml === 'function')
-    ? GmCinemaEvents.buildMorningNewspaperHtml({
-        edition: '最終版',
-        divCode: ctx.divCode,
-        dateText: '2026.07.01',
-        kicker: '独占',
-        kickerTone: 'gold',
-        subKicker: `${ctx.clubName} 新GM就任`,
-        headline: outcome.pressHeadline,
-        byline: `${ctx.clubName}番・本紙特派員`,
-        lead: outcome.pressBody,
-        photoBg: 'assets/images/ui/title_bg.webp',
-        photoOverlayHtml: typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(st.club, 50) : '',
-        photoCaption: `就任会見に臨む ${ctx.gmName} 新GM`,
+  const paperDetails = (typeof buildPressNewspaperDetails === 'function')
+    ? buildPressNewspaperDetails(outcome, ctx)
+    : {
         sideNotes: [
           {
             tag: '本紙解説',
@@ -32005,7 +32863,27 @@ function renderGmOnboardingModal(renderOpts = {}) {
           }
         ],
         indexPages: ['2面 会見一問一答', '3面 今夏の補強予算', '5面 チーム戦力分析'],
-        earText: '2面 会見全文 / 3面 予算分析'
+        earText: '2面 会見全文 / 3面 予算分析',
+        photoCaption: `就任会見に臨む ${ctx.gmName} 新GM`
+      };
+
+  const paperHtml = (typeof GmCinemaEvents !== 'undefined' && typeof GmCinemaEvents.buildMorningNewspaperHtml === 'function')
+    ? GmCinemaEvents.buildMorningNewspaperHtml({
+        edition: '最終版',
+        divCode: ctx.divCode,
+        dateText: '2026.07.01',
+        kicker: '独占',
+        kickerTone: 'gold',
+        subKicker: `${ctx.clubName} 新GM就任`,
+        headline: outcome.pressHeadline,
+        byline: `${ctx.clubName}番・本紙特派員`,
+        lead: outcome.pressBody,
+        photoBg: 'assets/images/ui/title_bg.webp',
+        photoOverlayHtml: typeof getClubEmblemSvg === 'function' ? getClubEmblemSvg(st.club, 50) : '',
+        photoCaption: paperDetails.photoCaption,
+        sideNotes: paperDetails.sideNotes,
+        indexPages: paperDetails.indexPages,
+        earText: paperDetails.earText
       })
     : `
       <div class="gm-morning-stage">
@@ -32084,13 +32962,16 @@ function finalizeGmOnboardingAndProceed({ skipped = false } = {}) {
   }
   gameState._pendingInitialManagerTrustDelta = trustDelta;
 
-  // クラブ経営日誌（巻頭ピン留め）を出自・背景・公約込みで更新
+  // クラブ経営日誌（巻頭ピン留め）を出自・背景・公約・就任時の火種込みで更新
   if (typeof addJournalEntry === 'function') {
+    const sparkNotes = Array.isArray(ctx.sparks) && ctx.sparks.length > 0
+      ? ` ／ 焦点：${ctx.sparks.map(sp => sp.shortNote || sp.label).join('・')}`
+      : '';
     addJournalEntry({
       uniqueKey: `gm_appointment_${playerClub.id}_${gameState.season || 1}`,
       category: 'club',
       title: `GM就任：${prologue.pairTitle}`,
-      detail: `${gameState.gmName}（${bgDef.shortTitle}）が就任。公約：${outcome.pledgeLabels.join('・')}`,
+      detail: `${gameState.gmName}（${bgDef.shortTitle}）が就任。公約：${outcome.pledgeLabels.join('・')}${sparkNotes}`,
       isPinned: true
     });
   }
@@ -32127,6 +33008,9 @@ function setupNewGame(playerClubId = gameState.selectedClubId, options = {}) {
     : false;
   if (typeof stopAdvancingCalendar === 'function') {
     stopAdvancingCalendar();
+  }
+  if (typeof closeTabTourSilently === 'function') {
+    closeTabTourSilently();
   }
   if (typeof cleanupActiveUiResourcesForSlotChange === 'function') {
     cleanupActiveUiResourcesForSlotChange();
@@ -34859,6 +35743,17 @@ function initGame() {
     btnOpenGlossaryModal.addEventListener('click', () => {
       if (typeof saveSettingsToStorage === 'function') saveSettingsToStorage();
       showGlossaryListPopup();
+    });
+  }
+  const btnOpenTabTour = document.getElementById('btn-open-tab-tour');
+  if (btnOpenTabTour && !btnOpenTabTour.dataset.settingsInfoBound) {
+    btnOpenTabTour.dataset.settingsInfoBound = '1';
+    btnOpenTabTour.addEventListener('click', () => {
+      if (typeof saveSettingsToStorage === 'function') saveSettingsToStorage();
+      if (typeof closeSettingsModal === 'function') closeSettingsModal();
+      if (typeof startTabTour === 'function') {
+        startTabTour({ replayMode: true });
+      }
     });
   }
   const btnOpenAppInfoModal = document.getElementById('btn-open-app-info-modal');
@@ -37999,7 +38894,18 @@ function openInitialStaffSetupModal(club, options = {}) {
         if (typeof saveGameToStorage === 'function') {
           saveGameToStorage(true);
         }
-        if (typeof showSecretaryOnboardingBriefing === 'function' && playerClub) {
+        if (typeof showSecretaryIntroBeforeTour === 'function' && playerClub) {
+          showSecretaryIntroBeforeTour(playerClub);
+        } else if (typeof startTabTour === 'function' && playerClub) {
+          startTabTour({
+            replayMode: false,
+            onComplete: () => {
+              if (typeof showSecretaryOnboardingBriefing === 'function') {
+                showSecretaryOnboardingBriefing(playerClub, { afterTour: true });
+              }
+            }
+          });
+        } else if (typeof showSecretaryOnboardingBriefing === 'function' && playerClub) {
           showSecretaryOnboardingBriefing(playerClub);
         } else if (gameState.pendingInitialStaffSetup && typeof navigateToInitialStaffSetupTab === 'function') {
           navigateToInitialStaffSetupTab();

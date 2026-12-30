@@ -1,6 +1,6 @@
 /**
  * GM就任ストーリー・出自（バックグラウンド）・クラブシナリオ・就任記者会見データモジュール
- * 5出自 × 6クラブシナリオ = 30パターンの掛け合わせ物語と、ニュース・SNS・受信箱・日誌・公約評価を提供する。
+ * 5出自 × 7クラブシナリオ = 35パターンの掛け合わせ物語と、ニュース・SNS・受信箱・日誌・公約評価を提供する。
  */
 (function (global) {
   'use strict';
@@ -128,6 +128,14 @@
       crisisHook: '昇格組・下位クラブにとって1部の壁は厚く、資金力でも戦力層でも大きく見劣りしている。',
       boardExpectation: '限られた資金を1ポンドも無駄にせず、まずは何としても1部残留の切符を掴み取ってほしい。'
     },
+    lower_relegation_rebound: {
+      id: 'lower_relegation_rebound',
+      label: '降格からの即時復帰',
+      shortBadge: '降格組・1年復帰',
+      contextSummary: '昨季、上のカテゴリーから痛恨の降格。収入減と主力流出の逆風を受けながら、1年での返り咲きを託される。',
+      crisisHook: '昨季の降格という現実を受け、クラブは前体制を解体。再び上の舞台へ戻るための全面刷新に踏み切った。',
+      boardExpectation: '降格のショックを引きずる余裕はない。戦力の流出を最小限に抑え、1年で必ず上のカテゴリーへ戻してほしい。'
+    },
     lower_promotion_push: {
       id: 'lower_promotion_push',
       label: '昇格必達の命題',
@@ -163,7 +171,7 @@
         pairTitle: '欧州の扉をこじ開ける元主力',
         hookSummary: 'あと一歩が届かない古巣に、現場を知るOBが勝負強さを注入する。',
         page1: '{clubName}のユニフォームを脱いで数年。欧州圏の入り口で足踏みを続ける古巣から、{gmName}のもとへGM就任の打診が届いた。フロントの机上論だけでは越えられない壁がある――そう考えた理事会が、ロッカールームの言葉を知る元主力に再起を託したのだ。',
-        page2: '面談で示された目標は{divCode}での{targetLabel}。資金は{fundsText}、エース{aceName}を中心に戦える骨格はあるが、上位陣との差は紙一重だ。「現場の熱量を高めつつ、欧州で戦える選手層を整えてほしい」。会長の言葉に、かつての悔しさが蘇った。',
+        page2: '面談で示された目標は{divCode}での{targetLabel}。資金は{fundsText}、主軸の{aceName}を中心に戦える骨格はあるが、上位陣との差は紙一重だ。「現場の熱量を高めつつ、欧州で戦える選手層を整えてほしい」。会長の言葉に、かつての悔しさが蘇った。',
         boardLetter: 'クラブの空気を誰より知る君に、欧州定着への最後の一押しを託した。現場との信頼を強みに、{targetLabel}を現実のものにしてほしい。',
         newsAngle: '欧州大会常連化を狙うクラブが、象徴的OBをGMに抜擢。選手・監督との心理的距離の近さが停滞打破の鍵となるか注目される。',
         snsPos: '{gmName}の就任は熱すぎる！{aceName}たち主力もきっとモチベーション上がるはず。',
@@ -173,7 +181,7 @@
         pairTitle: '停滞する古巣に火を灯す帰還',
         hookSummary: '中位に甘んじる古巣の意識を変えるため、元ヒーローが立ち上がる。',
         page1: 'ここ数年、{clubName}は可もなく不可もない中位が定位置になっていた。危機感を抱いた理事会が白羽の矢を立てたのが、かつて闘志あふれるプレーで愛されたOBの{gmName}だ。「ぬるま湯の空気を変えられるのは、このクラブの誇りを知る君だ」。その一言が背中を押した。',
-        page2: '提示された資金は{fundsText}、今季目標は{targetLabel}。エース{aceName}を軸に上を狙うポテンシャルはあるものの、フロントとしての実績はまだ白紙だ。理事会は「情熱だけでは勝てない。冷静な編成でクラブの基準を引き上げろ」と現実的な注文を付けた。',
+        page2: '提示された資金は{fundsText}、今季目標は{targetLabel}。中心選手の{aceName}を軸に上を狙うポテンシャルはあるものの、フロントとしての実績はまだ白紙だ。理事会は「情熱だけでは勝てない。冷静な編成でクラブの基準を引き上げろ」と現実的な注文を付けた。',
         boardLetter: 'クラブの基準をもう一段引き上げるために君を招いた。ファンの期待を追い風にしつつ、計画的なチーム強化を進めてほしい。',
         newsAngle: '中位脱却を目指す{clubName}がOBの{gmName}氏を招聘。クラブのアイデンティティ再構築に向けた象徴的な人事と受け止められている。',
         snsPos: 'ここ数年パッとしなかったから{gmName}の帰還は最高のニュース！クラブの空気を変えてくれ！',
@@ -189,6 +197,16 @@
         snsPos: 'この苦しい時期に引き受けてくれた{gmName}には感謝しかない！絶対に1部に残ろう！',
         snsCrit: '気合いと団結だけじゃ残留できないぞ。限られた予算でしっかり戦力を補ってくれ。'
       },
+      lower_relegation_rebound: {
+        pairTitle: '降格の屈辱を晴らす古巣帰還',
+        hookSummary: '上のカテゴリーから落ちた古巣を1年で戻すため、元主力が立ち上がる。',
+        page1: '昨季の最終節、スタジアムを包んだのは降格の静寂だった。上のカテゴリーから滑り落ちた{clubName}は、揺らぐ誇りをつなぎ止める切り札として往年のOBである{gmName}を呼び戻した。「この街をこのまま沈ませるわけにはいかない」――胸の奥に火が灯った。',
+        page2: '面談の席に漂うのは危機感そのものだった。保有資金{fundsText}、主軸の{aceName}をはじめ残留した戦力はカテゴリー屈指だが、降格に伴う収入減と流出の噂が絶えない。目標は{divCode}での{targetLabel}ただ一つ。「1年で戻れなければ、クラブは本当に小さくなる」。会長の言葉が重く響いた。',
+        boardLetter: '降格という苦い現実の中で古巣へ戻ってくれたことに感謝する。現場とサポーターの傷を癒やす方法はただ一つ、1年での{targetLabel}を果たすことだ。',
+        newsAngle: '昨季降格の痛手から再起を図るクラブが、象徴的OBを新GMに抜擢。サポーターの結束を取り戻し、1年での復帰を果たせるか注目される。',
+        snsPos: '降格して落ち込んでたけど、{gmName}が帰ってきてくれたなら話は別だ！1年で必ず戻ろう！',
+        snsCrit: '降格の現実を甘く見るなよ。気持ちだけじゃ{divCode}は抜け出せない、現実的な補強を見せてくれ。'
+      },
       lower_promotion_push: {
         pairTitle: '古巣を本来あるべき舞台へ',
         hookSummary: '下部リーグに沈む名門を昇格へ導くため、往年の名手が帰ってきた。',
@@ -203,7 +221,7 @@
         pairTitle: '街のクラブを再生させる元英雄',
         hookSummary: '財政難の古巣へOBが帰還。ゼロからの再建にすべてを懸ける。',
         page1: '資金難と主力流出に苦しむ{clubName}から、かつてチームを支えた{gmName}のもとへ悲痛な要請が届いた。華やかなオファーではない。それでも「自分を育ててくれたクラブを見捨てられない」と、再建の旗振り役を引き受けた。',
-        page2: '手元の資金は{fundsText}。エース{aceName}を中心に若手を育てながら、まずは{divCode}で{targetLabel}を目指す地道な道のりだ。会長は「派手な約束はいらない。再び街が誇れるクラブを一緒に作ってほしい」と静かに握手を交わした。',
+        page2: '手元の資金は{fundsText}。主軸の{aceName}を中心に若手を育てながら、まずは{divCode}で{targetLabel}を目指す地道な道のりだ。会長は「派手な約束はいらない。再び街が誇れるクラブを一緒に作ってほしい」と静かに握手を交わした。',
         boardLetter: '厳しい懐事情の中で戻ってきてくれたことに心から感謝する。焦らず、しかし着実にクラブの未来を築いていこう。',
         newsAngle: '再建途上の{clubName}がOBの{gmName}氏を新GMに迎えた。限られた資源の中で育成と団結をどう形にするかが問われる。',
         snsPos: 'お金もないのに戻ってきてくれた{gmName}を全力で応援する！ここから這い上がろう！',
@@ -225,7 +243,7 @@
         pairTitle: '市場の歪みを突く欧州戦略家',
         hookSummary: '予算差をデータと発掘力で埋め、欧州常連への突破口を開く。',
         page1: '上位勢に資金力で劣る{clubName}が欧州圏定着へ向け打ち出した秘策が、データ分析官{gmName}のGM登用だった。過小評価された才能を見抜く独自の指標が、オーナー陣の目に留まったのだ。',
-        page2: '手元の資金は{fundsText}、エース{aceName}を活かす適材適所の補強が鍵を握る。目標は{divCode}での{targetLabel}。「ビッグクラブと同じ土俵で金を使うな。一歩先を読むスカウト網で勝て」という会長の指示は、まさに{gmName}の土俵だった。',
+        page2: '手元の資金は{fundsText}、主軸の{aceName}を活かす適材適所の補強が鍵を握る。目標は{divCode}での{targetLabel}。「ビッグクラブと同じ土俵で金を使うな。一歩先を読むスカウト網で勝て」という会長の指示は、まさに{gmName}の土俵だった。',
         boardLetter: '資金の差を知恵で埋めるのが君の役割だ。効率的なスカウトと育成で、{targetLabel}を実現してほしい。',
         newsAngle: '欧州出場権を狙う{clubName}が分析畑の{gmName}氏を招聘。データ主導のスマートな補強路線への転換が鮮明となった。',
         snsPos: '理にかなった人選だ！コスパ抜群の掘り出し物をガンガン見つけてくれ！',
@@ -251,6 +269,16 @@
         snsPos: 'お金がないクラブほどデータ分析が効くはず！隠れた実力者を獲ってきてくれ！',
         snsCrit: 'データで掘り出し物を探す時間があるのか？残留争いは泥臭い即戦力も必要だぞ。'
       },
+      lower_relegation_rebound: {
+        pairTitle: '降格の敗因を解体する再設計',
+        hookSummary: '感覚任せの運営で降格したクラブに、データ分析官が合理的な復帰計画を持ち込む。',
+        page1: '昨季、上のカテゴリーから降格した{clubName}の敗因は明確だった――場当たり的な補強と戦術の迷走だ。同じ過ちを断ち切るため、理事会はデータ分析官出身の{gmName}にクラブ再建の全権を委ねる決断を下した。',
+        page2: '提示された資金は{fundsText}、目標は{divCode}での{targetLabel}。中心選手の{aceName}を軸に戦える戦力はあるが、降格後の移籍市場は高給選手の整理と的確な補充が鍵を握る。「感情ではなく根拠で動け。1年で上の舞台へ戻る設計図を描いてくれ」。冷静な頭脳戦の幕が上がった。',
+        boardLetter: '降格の教訓を活かし、感情論を排した合理的な編成体制を築くために君を招いた。データとスカウトの力で、1年での{targetLabel}を確実に仕留めてほしい。',
+        newsAngle: '降格のショックから脱するため、クラブはデータ分析出身の新GMを招聘。降格組特有の編成難題を合理的な手法で解けるかが焦点だ。',
+        snsPos: '昨季みたいな行き当たりばったりの補強はもう懲り懲り。{gmName}の緻密な再設計に期待する！',
+        snsCrit: '降格直後のタフな{divCode}で机上のデータだけで戦えるのか？まずは結果で証明してほしい。'
+      },
       lower_promotion_push: {
         pairTitle: '緻密な設計図で昇格を射抜く',
         hookSummary: '下部リーグの混沌をデータで制し、確実な昇格シナリオを描く。',
@@ -265,7 +293,7 @@
         pairTitle: '原石発掘で蘇る地域クラブ',
         hookSummary: 'ゼロからの再建にデータの光を当て、育成と発掘で這い上がる。',
         page1: '資金も知名度も乏しい{clubName}が生き残る道は、他クラブが見落とす原石を誰より早く見つけることだけだった。その切り札として、下部リーグ分析で名を知られた{gmName}が新GMに招かれた。',
-        page2: '保有資金は{fundsText}。エース{aceName}と共に戦う若手とフリー選手の選別がすべてを決める。「まずは{targetLabel}。そして数年後に売れる選手、戦える選手を育ててくれ」。小さな会議室で、長い再建物語の1ページ目が開かれた。',
+        page2: '保有資金は{fundsText}。主軸の{aceName}と共に戦う若手とフリー選手の選別がすべてを決める。「まずは{targetLabel}。そして数年後に売れる選手、戦える選手を育ててくれ」。小さな会議室で、長い再建物語の1ページ目が開かれた。',
         boardLetter: '限られた資源を最大限に活かす知恵を君に求めている。発掘と育成を武器に、着実に{targetLabel}を目指してほしい。',
         newsAngle: '再建期の{clubName}がデータ分析官出身の{gmName}氏を招聘。無名選手の育成と発掘を軸にした長期再建へ舵を切る。',
         snsPos: 'うちみたいなクラブには最高のGMタイプ！無名の逸材をどんどん発掘してくれ！',
@@ -287,7 +315,7 @@
         pairTitle: '稼ぐ力で上位の壁を砕く経営者',
         hookSummary: '商業と財務を底上げし、欧州強豪と張り合える土台を作る。',
         page1: '欧州の舞台で上位陣と渡り合うには、ピッチ外で稼ぐ力が不可欠だった。{clubName}の理事会は企業再生の実績を持つ{gmName}を新GMに迎え、収益構造からの抜本強化に踏み切った。',
-        page2: '資金{fundsText}、エース{aceName}を擁するチームに求められるのは{divCode}での{targetLabel}。会長は「スポンサー契約と興行でクラブの器を広げ、その利益をピッチへ還元してくれ」と明確な指針を示した。',
+        page2: '資金{fundsText}、主軸の{aceName}を擁するチームに求められるのは{divCode}での{targetLabel}。会長は「スポンサー契約と興行でクラブの器を広げ、その利益をピッチへ還元してくれ」と明確な指針を示した。',
         boardLetter: 'クラブの収益力を一段階引き上げ、欧州で戦い続けられる財務基盤を築いてほしい。{targetLabel}の達成を期待している。',
         newsAngle: '欧州定着を狙う{clubName}が経営再建のプロ{gmName}氏を登用。商業面の強化から戦力拡充へ繋げる手腕に注目が集まる。',
         snsPos: '興行やスポンサーが伸びれば移籍予算も増える！堅実な成長に期待してる！',
@@ -313,11 +341,21 @@
         snsPos: '身の丈に合った経営でしぶとく生き残ろう！スポンサー収入の底上げに期待！',
         snsCrit: '赤字回避も大事だけど、補強をケチって降格したら元も子もないぞ！'
       },
+      lower_relegation_rebound: {
+        pairTitle: '降格ショックを乗り越える経営再建',
+        hookSummary: '放映権収入が急減した降格クラブを、財務のプロが立て直しながら即時復帰へ導く。',
+        page1: '降格がもたらす最大の危機は、順位表よりも財務諸表に表れる。上のカテゴリーからの転落で収入が激減した{clubName}は、経営破綻のリスクを断ちつつ1年での復帰を目指すため、企業再生のプロである{gmName}を新GMに迎えた。',
+        page2: '手元の資金は{fundsText}、主軸の{aceName}を擁する陣容の維持コストは決して軽くない。だが目標は妥協なしの{targetLabel}だ。「出血を止めながら勝てる編成を作れるのは君だけだ」。会長から渡された収支計画書には、1年以内の復帰が絶対条件として刻まれていた。',
+        boardLetter: '降格に伴う収入減と戦力維持の板挟みという極めて難しい局面だ。君の財務規律と経営手腕でクラブを守り抜き、必ず1年で{targetLabel}を成し遂げてほしい。',
+        newsAngle: '降格後の財政調整と即時復帰という二兎を追うため、財務の専門家をGMに起用。高給選手の整理と補強のバランスが最大の焦点となる。',
+        snsPos: '降格して一番怖いのはそのまま財政破綻すること。{gmName}に経営を立て直してもらいながら1年で戻ろう！',
+        snsCrit: '黒字化ばかり優先して主力を全部売られたら昇格なんて無理だぞ。勝負どころではしっかり投資してくれ。'
+      },
       lower_promotion_push: {
         pairTitle: '万全の財務で昇格戦線を制す',
         hookSummary: '商業力と規律でライバルを圧倒し、昇格後の1部も見据える。',
         page1: '昇格を急ぐあまり財務を傷めるクラブは多い。{clubName}は過去の過ちを繰り返さぬよう、経営再建の実績を持つ{gmName}を新GMに迎え、盤石の体制で{divCode}制覇へ挑む決断を下した。',
-        page2: '資金は{fundsText}、エース{aceName}を軸に昇格を狙う布陣。目標は{targetLabel}。「昇格して終わりではない。上のカテゴリーでも戦える経営基盤を今から作ってほしい」と会長は語った。',
+        page2: '資金は{fundsText}、中心選手の{aceName}を軸に昇格を狙う布陣。目標は{targetLabel}。「昇格して終わりではない。上のカテゴリーでも戦える経営基盤を今から作ってほしい」と会長は語った。',
         boardLetter: '昇格とその先の定着を見据えたクラブ運営を君に任せる。商業・財務の両面からチームを押し上げ、{targetLabel}を達成せよ。',
         newsAngle: '昇格候補{clubName}が経営再建のプロ{gmName}氏を招聘。収益力を武器に安定した昇格プロジェクトを推し進める構えだ。',
         snsPos: '昇格したあとも生き残れるクラブにしてくれそう！まずは今季しっかり昇格だ！',
@@ -359,7 +397,7 @@
         pairTitle: '市場の仕掛け人が中位を揺さぶる',
         hookSummary: '巧妙な売買サイクルで戦力を刷新し、中位の常識を覆す。',
         page1: '毎年似た顔ぶれで中位に留まる{clubName}に風穴を開けるべく、理事会は移籍市場の仕掛け人{gmName}を新GMに招聘した。代理人の立場からフロント側へ転身した異例の挑戦だ。',
-        page2: '保有資金は{fundsText}、エース{aceName}の周囲をどう入れ替えるかが腕の見せどころ。目標は{targetLabel}。「売るべき選手を高く売り、狙った獲物を逃さず獲れ」。交渉テーブルこそが戦場となる。',
+        page2: '保有資金は{fundsText}、主軸の{aceName}の周囲をどう入れ替えるかが腕の見せどころ。目標は{targetLabel}。「売るべき選手を高く売り、狙った獲物を逃さず獲れ」。交渉テーブルこそが戦場となる。',
         boardLetter: '停滞したチーム構成に新風を吹き込むため、市場に精通した君を招いた。巧みな編成で{targetLabel}の先を目指してほしい。',
         newsAngle: '刷新を図る{clubName}が元敏腕代理人の{gmName}氏を登用。積極的な選手売買によるチーム変革が予想される。',
         snsPos: '市場をかき回してくれそうな面白いGM！夏ウィンドウの動きに大注目だ！',
@@ -374,6 +412,16 @@
         newsAngle: '残留争いに挑む{clubName}は元代理人{gmName}氏をGMに任命。フリー移籍やローン交渉での巧みな立ち回りが生命線となる。',
         snsPos: '予算が少なくても交渉力があれば実力者を呼べるはず！ローン補強とか期待してる！',
         snsCrit: '寄せ集めの短期補強ばっかりだと団結できるのか？監督とよく相談してくれよな。'
+      },
+      lower_relegation_rebound: {
+        pairTitle: '降格組の流出危機を逆手に取る交渉術',
+        hookSummary: '主力引き抜きが相次ぐ降格直後の夏、元敏腕代理人が市場を制して1年復帰を狙う。',
+        page1: '上のカテゴリーから降格した直後のクラブは、移籍市場の格好の標的になる。主力引き抜きの打診が殺到する中、{clubName}は守勢に回るのをやめ、市場の裏表を知り尽くす元敏腕代理人{gmName}を新GMに据えた。',
+        page2: '保有資金は{fundsText}。主軸の{aceName}を残すか、高値で売却して複数ポジションを刷新するか――すべての判断が{divCode}での{targetLabel}に直結する。「流出を恐れず、むしろ今夏の市場で一段強いスカッドを組んでくれ」。激しい交渉戦が今始まる。',
+        boardLetter: '降格直後の厳しい移籍市場を制するには、君の交渉力と人脈が不可欠だ。的確な引き留めと補強で、1年での{targetLabel}を確実に掴み取ってほしい。',
+        newsAngle: '降格による主力流出が懸念される中、元代理人のGM就任は異例の攻め手。売却益を活かした電撃補強で即時復帰を狙う構えだ。',
+        snsPos: '降格組だからって買い叩かれるのはごめんだ！{gmName}の交渉力でむしろ最強のスカッドを作ってくれ！',
+        snsCrit: '選手の入れ替えが激しくなりすぎるとチームがバラバラになるぞ。芯になる選手はしっかり残してほしい。'
       },
       lower_promotion_push: {
         pairTitle: '市場のコネクションで昇格を決める',
@@ -401,7 +449,7 @@
         pairTitle: '激震のビッグクラブを支える生え抜き',
         hookSummary: '前GM電撃退任の混乱を収め、クラブを知り尽くす実務家が頂点へ挑む。',
         page1: '前GMの突然の辞任で揺れる{clubName}。外部からの派手な招聘ではなく、理事会が最終的に信頼を寄せたのは、広報・スカウト補佐・運営を歴任してきた生え抜き職員{gmName}の内部昇格だった。',
-        page2: '資金は{fundsText}、エース{aceName}をはじめタレントは揃っている。求められるのは{divCode}での{targetLabel}。「クラブの文化も弱点も一番知っているのは君だ。混乱を収め、頂点へ導いてくれ」。静かな覚悟で重責を引き受けた。',
+        page2: '資金は{fundsText}、主軸の{aceName}をはじめタレントは揃っている。求められるのは{divCode}での{targetLabel}。「クラブの文化も弱点も一番知っているのは君だ。混乱を収め、頂点へ導いてくれ」。静かな覚悟で重責を引き受けた。',
         boardLetter: 'クラブへの忠誠とこれまでの実務力を評価し、最高責任者の座を託した。組織を一つに束ね、{targetLabel}を達成してほしい。',
         newsAngle: '前GM退任を受け、{clubName}は内部昇格で{gmName}氏を新GMに任命。組織の継続性と現場との安定感を重視した手堅い選択と評される。',
         snsPos: '裏方としてずっとクラブを支えてくれた{gmName}なら信頼できる！落ち着いて王座を狙おう！',
@@ -421,7 +469,7 @@
         pairTitle: '内側からクラブを革新する昇格',
         hookSummary: '現場の課題を誰より知る職員が、自らの手で停滞の壁を打ち破る。',
         page1: '{clubName}の事務局で長年働いてきた{gmName}は、クラブがなぜ中位から抜け出せないのかを誰より間近で見てきた。体制刷新の節目に、ついに自らがトップとして改革を主導する機会が巡ってきた。',
-        page2: '資金{fundsText}、エース{aceName}を擁して目指すのは{targetLabel}。会長は「外からの借り物ではなく、我々自身の力で変わるときだ。君が温めてきた改善策を実行に移してくれ」と背中を押した。',
+        page2: '資金{fundsText}、主軸の{aceName}を擁して目指すのは{targetLabel}。会長は「外からの借り物ではなく、我々自身の力で変わるときだ。君が温めてきた改善策を実行に移してくれ」と背中を押した。',
         boardLetter: 'クラブの課題を最もよく知る君に、刷新の舵取りを任せる。安定感と新しい挑戦のバランスを取り、{targetLabel}を目指してほしい。',
         newsAngle: '{clubName}は内部昇格で{gmName}氏を新GMに据えた。クラブ内部の課題意識を活かした着実な改革に期待が寄せられている。',
         snsPos: 'ずっと現場を支えてきた人の昇格は素直に応援したい！中位から一歩上へ行こう！',
@@ -437,6 +485,16 @@
         snsPos: 'クラブ愛と実務力のある{gmName}なら安心だ！全員一丸で残留を掴み取ろう！',
         snsCrit: '結束力は大事だけど、1部の厳しい市場でどれだけ勝負手を打てるかが鍵だな。'
       },
+      lower_relegation_rebound: {
+        pairTitle: '降格の悔しさを胸に、生え抜きの再起',
+        hookSummary: '降格の瞬間をクラブの内側で見届けた実務家が、1年復帰の重責を引き受ける。',
+        page1: '昨季の降格が決まった夜、誰もいなくなったクラブハウスで最後まで後片付けをしていたのが{gmName}だった。外部からの大物招聘ではなく、この悔しさを誰よりも知る生え抜き職員に再起を託す――それが理事会の選んだ答えだった。',
+        page2: '保有資金は{fundsText}、主軸の{aceName}をはじめ、雪辱を誓う選手たちはまだここにいる。目標は{divCode}での{targetLabel}。「降格の痛みを忘れない君だからこそ、地に足のついた再建ができるはずだ」。静かな決意を胸に、1年での帰還へ向けた戦いが始まる。',
+        boardLetter: '昨季の降格という苦難をクラブの内側から支え続けてくれたことに感謝する。この悔しさを原動力に変え、必ず1年で{targetLabel}を成し遂げよう。',
+        newsAngle: '降格の衝撃を受けたクラブが、内部昇格による結束路線を選択。クラブ事情を熟知する新GMのもと、1年での即時復帰を目指す。',
+        snsPos: '降格の悔しさを一番分かっている{gmName}になら任せられる。クラブ一丸で1年で戻ろう！',
+        snsCrit: '内部昇格で本当に空気を変えられるのか？降格の傷を断ち切るだけの思い切った決断を見せてくれ。'
+      },
       lower_promotion_push: {
         pairTitle: '悲願の昇格へ、叩き上げの決断',
         hookSummary: '昇格を逃した悔しさを一番知る内部昇格GMが、悲願達成へ挑む。',
@@ -451,7 +509,7 @@
         pairTitle: '街とクラブを守り抜く生え抜き',
         hookSummary: '最も苦しい時期を支え続けた職員が、クラブ再建の先頭に立つ。',
         page1: '人が去っていく苦しい時代にも、{clubName}の事務所に残り続けた{gmName}。前任者の退任を受け、「このクラブを次に繋げられるのは君しかいない」とGMの重責を託された。',
-        page2: '手元の資金は{fundsText}。エース{aceName}やアカデミーの若者たちと歩む地道な再建だ。目標は{targetLabel}。派手な魔法はなくとも、一つひとつの仕事を丁寧に積み上げれば必ず道は開ける。',
+        page2: '手元の資金は{fundsText}。主軸の{aceName}やアカデミーの若者たちと歩む地道な再建だ。目標は{targetLabel}。派手な魔法はなくとも、一つひとつの仕事を丁寧に積み上げれば必ず道は開ける。',
         boardLetter: '最も苦しい時期にクラブを支え続けてくれたことに感謝する。君の誠実な仕事ぶりで、まずは{targetLabel}を着実に掴み取ってほしい。',
         newsAngle: '再建途上の{clubName}がクラブ職員出身の{gmName}氏を新GMに任命。地域と現場に寄り添った堅実な再出発となる。',
         snsPos: '苦しい時に残ってくれた{gmName}がGMになってくれて本当に嬉しい！一歩ずつ行こう！',
@@ -653,7 +711,10 @@
       if (cat === 'relegation') return 'd1_survival_fight';
       return 'd1_mid_rebuild';
     }
-    if (cat === 'title_ucl' || cat === 'euro_race') {
+    if (cat === 'title_ucl') {
+      return 'lower_relegation_rebound';
+    }
+    if (cat === 'euro_race') {
       return 'lower_promotion_push';
     }
     return 'lower_grassroots_rebuild';
@@ -730,6 +791,300 @@
     return stripped || '上位進出';
   }
 
+  // プロローグ各ページを厚くする出自別・シナリオ別の追加描写（2段落目）
+  const PROLOGUE_BG_PAGE1_TAIL = {
+    club_legend: 'かつて背番号を背負って駆けたピッチの記憶が蘇る。古巣を愛する声と同じくらい、「元選手にフロントが務まるのか」という冷ややかな視線もあることは痛いほど分かっていた。',
+    data_analyst: 'これまでモニター越しに何千もの試合と数字を分解してきたが、これからは決断の責任そのものを背負うことになる。伝統を重んじる世界が、数字を武器とする異端児をどう受け入れるか――試される時が来た。',
+    turnaround_exec: '幾つかの組織を立て直してきた経験はある。しかしフットボールの世界は財務諸表だけでは動かない。赤字を減らすだけでは許されず、毎週末の90分間でサポーターの心を震わせなければならない。',
+    super_agent: '裏方として何十件もの移籍交渉をまとめてきた自負はある。だがクラブの看板を背負う立場となれば、短期の取引だけでなく数年先のチーム像とファンからの信頼までを同時に守る必要がある。',
+    club_insider: '誰よりも早くクラブハウスへ出勤し、誰よりも遅く明かりを落としてきた日々が報われた形だ。だが裏方として支えることと、全責任を負う頂点に立つことの間には、想像以上に深い溝が横たわっている。'
+  };
+
+  const PROLOGUE_SC_PAGE2_TAIL = {
+    d1_title_pressure: '街角の売店には、早くも新体制の成否を問う見出しが並んでいる。一つひとつの補強、一試合ごとの結果が、翌朝には厳しく採点される日々がすぐそこまで迫っていた。',
+    d1_euro_ambition: '強豪ひしめく{divCode}で定位置を築くのは容易ではない。主力だけでなく、長いシーズンと過密日程を戦い抜く層の厚みと、ここ一番で勝ち切る勝負強さの両方が求められている。',
+    d1_mid_rebuild: '「悪くはない」という言葉は、いつしかこのクラブの言い訳になっていた。現状に甘んじる空気を断ち切り、もう一度スタジアムを熱狂で満員にするには、痛みを伴う決断も避けて通れない。',
+    d1_survival_fight: '残留争いに敗れれば、クラブの財政も選手たちの誇りも大きく傷つく。大言壮語はいらない。開幕から1ポイントでも多く積み上げるため、今夏の準備で一歩も踏み外すことは許されない。',
+    lower_relegation_rebound: '降格の痛手はまだ街にもスタジアムにも残っている。放映権や商業収入が落ち込む現実の中で、1年以内に上の舞台へ戻れるかどうかがクラブの未来を左右する。',
+    lower_promotion_push: '昇格を逃した昨季の傷は、まだ街にもロッカールームにも残っている。だがだからこそ、今季のファンは誰よりも熱い。迷いなく前を向ける体制を、開幕までに必ず組み上げなければならない。',
+    lower_grassroots_rebuild: '巨大な資本はなくとも、この街に根付いた誇りと声援だけは失われていない。派手な補強に頼らず、確かな目と粘り強い育成で、一歩ずつクラブの土台を築き直す長い旅が始まる。'
+  };
+
+  /**
+   * 実データ（契約・財政・負傷・年齢・ダービー・ユース・主将）から就任時の「火種」を優先度順に最大2件抽出
+   */
+  function extractClubOpeningSparks(clubData = {}) {
+    const sparks = [];
+    const players = Array.isArray(clubData.players) ? clubData.players : [];
+    const youth = Array.isArray(clubData.youthPlayers) ? clubData.youthPlayers : [];
+    const captainName = clubData.captainName || '';
+    const aceName = clubData.aceName || '';
+    const firstDerby = clubData.firstDerby || null;
+
+    // 1. 契約最終年の主力
+    const expiringStar = clubData.expiringStar || players.find(p => p && p.contractYears <= 1 && p.ovr >= 70);
+    if (expiringStar && expiringStar.name) {
+      const isCaptainSelf = Boolean(expiringStar.isCaptain || (captainName && expiringStar.name === captainName));
+      sparks.push({
+        id: 'expiring_star',
+        label: '契約最終年の主力',
+        shortNote: `${expiringStar.name}（残1年）`,
+        isCaptainSelf,
+        prologueText: `まず目を引いたのは契約台帳だった。チームの軸である${expiringStar.name}の契約が残り1年を切っている。このまま手を打たなければ、冬以降は移籍金ゼロで他クラブへ流出する現実が迫っていた。`,
+        paperNote: `主力${expiringStar.name}の契約問題が最優先課題として浮上している。残留交渉か売却決断か、初動が問われる。`,
+        captainLine: isCaptainSelf
+          ? `実は私自身の契約も最終年に入っております。他の選手たちも含め、新体制で現有戦力がどう位置づけられるのか関心が集まっています。`
+          : `${expiringStar.name}の契約が最終年に入っていることもあり、ロッカールームでも今後の編成方針を気にかける声が出ております。`
+      });
+    }
+
+    // 2. 財政・給与枠の逼迫
+    if (clubData.isWageTight || clubData.isFundsTight) {
+      sparks.push({
+        id: 'tight_budget',
+        label: '財政・給与の制約',
+        shortNote: '予算余力に限り',
+        prologueText: `財務レポートの数字は想像以上にシビアだった。補強に大きく動けるほどの余力はなく、給与枠とのバランスを崩せば一気に経営が傾く。売るべき選手と残すべき選手の見極めが、最初から試される。`,
+        paperNote: `予算制約が厳しい中、今夏の補強は売却益と給与整理を伴う緻密な立ち回りが不可欠とみられている。`,
+        captainLine: `クラブの財政状況が楽ではないことは、選手たちも理解しております。限られた条件の中でどうチームを作っていくのか、皆が注目しております。`
+      });
+    }
+
+    // 3. 負傷離脱中の主力
+    if (clubData.injuredStar && clubData.injuredStar.name) {
+      const isCaptainSelf = Boolean(clubData.injuredStar.isCaptain || (captainName && clubData.injuredStar.name === captainName));
+      sparks.push({
+        id: 'injured_star',
+        label: '主力の開幕前離脱',
+        shortNote: `${clubData.injuredStar.name} 離脱中`,
+        isCaptainSelf,
+        prologueText: `メディカル報告の1行目に、主力${clubData.injuredStar.name}の名前があった。開幕を前に戦線を離れている事実は重い。復帰を待つか、代役を市場で確保するか、限られた時間で判断を下さなければならない。`,
+        paperNote: `主軸${clubData.injuredStar.name}の負傷離脱により、代役確保と選手層の底上げが急務となっている。`,
+        captainLine: isCaptainSelf
+          ? `開幕前に私自身が負傷離脱しており、申し訳なく思っております。その分、代わりに出場機会を掴もうとしている選手たちの意欲は高まっております。`
+          : `${clubData.injuredStar.name}が開幕前に負傷離脱している状況ですが、控えの選手たちも含めてチーム全体で補おうとしております。`
+      });
+    }
+
+    // 4. 直近のダービー／注目カード
+    if (firstDerby && firstDerby.oppName) {
+      const derbyLabel = firstDerby.label || 'ダービー戦';
+      sparks.push({
+        id: 'early_derby',
+        label: `注目の${derbyLabel}`,
+        shortNote: `vs ${firstDerby.oppName}`,
+        prologueText: `日程表の序盤に赤線が引かれていた。${firstDerby.dateLabel ? `${firstDerby.dateLabel}、` : ''}宿敵${firstDerby.oppName}との${derbyLabel}が待っている。街の空気を一気に味方につけるか、序盤から逆風を浴びるか――最初の大きな分水嶺だ。`,
+        paperNote: `序盤戦の注目は${firstDerby.oppName}との${derbyLabel}。新体制の真価が最初のビッグマッチで試される。`,
+        captainLine: `序盤から${firstDerby.oppName}との${derbyLabel}が控えております。この街のファンにとって特別な一戦ですので、開幕から万全の状態で臨みたいところです。`
+      });
+    }
+
+    // 5. ユースの有望株
+    const youthProspect = clubData.youthProspect || youth[0];
+    if (youthProspect && youthProspect.name) {
+      sparks.push({
+        id: 'youth_prospect',
+        label: 'アカデミーの逸材',
+        shortNote: `${youthProspect.name}（${youthProspect.age || 18}歳）`,
+        prologueText: `アカデミーの育成記録に、気になる名前が躍っていた。${youthProspect.age || 18}歳の${youthProspect.name}。トップチームへの昇格を心待ちにする若き原石に、どのタイミングで舞台を与えるのかも新GMの楽しみな仕事だ。`,
+        paperNote: `下部組織の有望株${youthProspect.name}の処遇にも注目が集まる。育成重視か即戦力重視かの色が見えそうだ。`,
+        captainLine: `アカデミーの${youthProspect.name}をはじめ、若い選手たちもトップ昇格を目指して良い動きを見せております。`
+      });
+    }
+
+    // 6. 世代交代（主力平均年齢が高め）
+    if (Number(clubData.starterAvgAge || 0) >= 28.2) {
+      sparks.push({
+        id: 'aging_squad',
+        label: '世代交代の課題',
+        shortNote: `平均${Number(clubData.starterAvgAge).toFixed(1)}歳`,
+        prologueText: `スカッド一覧を眺めると、主力の平均年齢は${Number(clubData.starterAvgAge).toFixed(1)}歳に達していた。経験値は申し分ないが、長いシーズンと数年先を見据えれば、若手へのバトンタッチを少しずつ始めなければならない。`,
+        paperNote: `主力陣の高齢化が指摘される中、目先の勝ち点と将来への若返りをどう両立するかが鍵を握る。`,
+        captainLine: `ベテランの経験はこのチームの強みですが、将来に向けた世代交代を意識する時期に来ていることも感じております。`
+      });
+    }
+
+    // 7. フォールバック（常に1件は返す）
+    if (sparks.length === 0) {
+      const watchName = captainName || aceName || '主力選手';
+      sparks.push({
+        id: 'captain_gaze',
+        label: '新体制への視線',
+        shortNote: `${watchName}らの期待と警戒`,
+        prologueText: `まだ監督もコーチも決まっていない更衣室に、選手たちの静かな期待と警戒が混ざり合っている。主軸の${watchName}をはじめ、全員が「この新GMは何を変え、何を守るのか」をじっと見極めていた。`,
+        paperNote: `まずは指導陣の選任と夏の補強方針が焦点だ。主軸の${watchName}を中心に、どこまで結束を高められるかが試される。`,
+        captainLine: `体制が大きく切り替わったばかりですので、選手たちも今季のクラブがどちらへ向かうのかを静かに見守っております。`
+      });
+    }
+
+    return sparks.slice(0, 2);
+  }
+
+  /**
+   * 記者会見後の朝刊詳細（案4：会見の選択・出自・火種に応じて解説と世論を大きく変化させる）
+   */
+  function buildPressNewspaperDetails(outcome = {}, ctx = {}) {
+    const bgDef = getGmBackgroundDef(ctx.backgroundId);
+    const clubName = ctx.clubName || 'クラブ';
+    const sparks = Array.isArray(ctx.sparks) && ctx.sparks.length > 0
+      ? ctx.sparks
+      : extractClubOpeningSparks(ctx);
+    const mainSpark = sparks[0];
+    const secondSpark = sparks[1] || null;
+
+    let deskBody = '';
+    if (outcome.pledgeTarget === 'ambitious') {
+      deskBody = `掲げた強気の宣言は退路を断つ覚悟の表れだ。${bgDef.shortTitle}の${ctx.gmName || '新GM'}が結果を逃せば批判は倍増する一方、掴み取れば一気に時代を築く。`;
+    } else if (outcome.pledgeTarget === 'foundation') {
+      deskBody = `現実路線で土台を固める姿勢を打ち出した。派手さはないが、中長期の安定とクラブの軸を取り戻すには理にかなった第一声といえる。`;
+    } else {
+      deskBody = `目標達成を明確に掲げた堅実な会見となった。${bgDef.shortTitle}としての強みを、まずは夏の市場と指導陣の選任でどう示すかが問われる。`;
+    }
+
+    let fanVoice = '';
+    if (outcome.pledgeTransfer === 'win_now') {
+      fanVoice = `「即戦力を獲ると言い切ってくれたのが嬉しい。今夏の本気度を楽しみに待っている」`;
+    } else if (outcome.pledgeTransfer === 'youth_project') {
+      fanVoice = `「若手と育成に本気で賭けるなら応援する。アカデミーの選手たちが輝くシーズンにしてほしい」`;
+    } else {
+      fanVoice = `「資金を守りながら戦うのは難しいが、クラブを潰さない経営も大事だ。賢い補強に期待したい」`;
+    }
+
+    let rivalOrFieldNote = '';
+    if (outcome.pledgeManager === 'results_first') {
+      rivalOrFieldNote = `「結果がすべて」の厳しい基準を明言したことで、指導陣候補やロッカールームには緊張感が走っている。`;
+    } else if (outcome.pledgeManager === 'trust_manager') {
+      rivalOrFieldNote = `現場の裁量を尊重する姿勢は監督候補から好評を得やすい。あとは適切な指揮官を選べるかに懸かる。`;
+    } else {
+      rivalOrFieldNote = `対話とデータを重視する新方針に、クラブ内外からは近代的なフロント運営への期待が寄せられている。`;
+    }
+
+    const sideNotes = [
+      {
+        tag: '本紙解説',
+        source: 'フットボール部デスク',
+        body: deskBody
+      },
+      {
+        tag: '現地の声',
+        source: `${clubName} サポーター`,
+        body: `${fanVoice} ${rivalOrFieldNote}`
+      }
+    ];
+
+    if (mainSpark) {
+      sideNotes.push({
+        tag: mainSpark.label,
+        source: '今夏の焦点',
+        body: secondSpark ? `${mainSpark.paperNote}` : mainSpark.paperNote
+      });
+    }
+
+    const indexPages = [
+      '2面 会見一問一答',
+      mainSpark ? `3面 ${mainSpark.label}` : '3面 今夏の補強予算',
+      secondSpark ? `5面 ${secondSpark.label}` : '5面 チーム戦力分析'
+    ];
+    const earText = mainSpark
+      ? `2面 会見全文 / 3面 ${mainSpark.label}`
+      : '2面 会見全文 / 3面 予算分析';
+
+    return {
+      sideNotes,
+      indexPages,
+      earText,
+      photoCaption: `${clubName} 就任会見（${(outcome.pledgeLabels || []).join('・')}）`
+    };
+  }
+
+  /**
+   * 監督選任完了後の初対面あいさつ（案3：会見の公約・出自・監督方針を反映）
+   */
+  function buildManagerFirstMeetingText(ctx = {}) {
+    const gmName = ctx.gmName || 'GM';
+    const mgrName = ctx.mgrName || '監督';
+    const formation = ctx.formation || '4-3-3';
+    const tacticLabel = ctx.tacticLabel || 'バランス';
+    const pc = ctx.pressConference || {};
+    const bgDef = getGmBackgroundDef(ctx.backgroundId);
+
+    let pledgeReaction = 'フロントと現場で同じ方向を向いて、まずは開幕に向けて良い準備を進めましょう。';
+    if (pc.pledgeManager === 'results_first') {
+      pledgeReaction = '会見での「結果がすべて」という言葉、拝見しました。厳しい世界であることは承知の上です。結果でお返ししますよ。';
+    } else if (pc.pledgeManager === 'trust_manager') {
+      pledgeReaction = '現場の裁量を任せると明言してくださったのは心強い。ピッチ上のことは私に任せてください。';
+    } else if (pc.pledgeTransfer === 'youth_project') {
+      pledgeReaction = '若手と育成に力を入れる方針には賛成です。伸び盛りの選手に積極的に機会を与えましょう。';
+    } else if (pc.pledgeTransfer === 'win_now') {
+      pledgeReaction = '即戦力を揃えて勝負に出るという宣言、私も同じ考えです。まずは必要なピースを市場で探しましょう。';
+    }
+
+    const bgLine = bgDef.managerWishIntro || '';
+    return [
+      `${gmName}さん、改めまして新監督の${mgrName}です。基本布陣は「${formation} / ${tacticLabel}」を軸に、このチームの長所を引き出していきます。`,
+      `${pledgeReaction}${bgLine ? ` ${bgLine}` : ''}`
+    ];
+  }
+
+  /**
+   * 主将とのロッカールーム初対面イベント（案3：自然な敬語・火種共有＋噛み合う3択の方針宣言）
+   */
+  function buildCaptainGreetingData(ctx = {}) {
+    const clubName = ctx.clubName || 'クラブ';
+    const captainName = ctx.captainName || '主将';
+    const mgrName = ctx.mgrName || '新監督';
+    const sparks = Array.isArray(ctx.sparks) && ctx.sparks.length > 0
+      ? ctx.sparks
+      : extractClubOpeningSparks(ctx);
+    const spark = sparks[0];
+    const pc = ctx.pressConference || {};
+
+    let opener = `はじめまして、GM。キャプテンを務めております${captainName}です。新体制のスタートにあたり、現場を代表してご挨拶に伺いました。`;
+    if (pc.pledgeTarget === 'ambitious') {
+      opener = `はじめまして、GM。キャプテンの${captainName}です。就任会見での力強い目標宣言、ロッカールームでも大きな話題になっております。`;
+    } else if (pc.pledgeManager === 'results_first') {
+      opener = `はじめまして、GM。キャプテンの${captainName}です。「結果ですべてを評価する」という会見のお言葉に、選手たちも背筋が伸びております。`;
+    }
+
+    const contextLine = spark && spark.captainLine
+      ? spark.captainLine
+      : `${mgrName}監督のもとで新たなスタートを切るにあたり、選手たちもクラブの方向性に注目しております。`;
+    const questionLine = `${contextLine} 今季の${clubName}の編成やチーム作りにおいて、GMが現有戦力に対して最も重視される方針をお聞かせいただけますでしょうか。`;
+
+    return {
+      pages: [opener, questionLine],
+      choices: [
+        {
+          id: 'unite_locker',
+          label: '現有戦力の結束と主力の慰留を最優先に進める',
+          sub: '監督信頼度 +3 / 理事会評価 +0',
+          trustDelta: 3,
+          boardDelta: 0,
+          reply: `ありがとうございます。そのお言葉を伺えて安心いたしました。私からも選手たちへ伝え、開幕に向けてチームの一体感を高めてまいります。`,
+          journalDetail: `主将${captainName}との初面談で「現有戦力の結束・慰留重視」を伝達`
+        },
+        {
+          id: 'healthy_competition',
+          label: '実績や契約年数に関わらず、公平な競争で序列を決める',
+          sub: '監督信頼度 +1 / 理事会評価 +2',
+          trustDelta: 1,
+          boardDelta: 2,
+          reply: `承知いたしました。健全な競争こそ強いチームの条件だと私も思います。${mgrName}監督のもとで、全員がピッチで価値を示せるよう引き締めてまいります。`,
+          journalDetail: `主将${captainName}との初面談で「公平な競争」を宣言`
+        },
+        {
+          id: 'club_standard',
+          label: 'クラブの将来を見据え、必要なら入れ替えも辞さない',
+          sub: '監督信頼度 -1 / 理事会評価 +4',
+          trustDelta: -1,
+          boardDelta: 4,
+          reply: `厳しい方針ですが、それだけの覚悟で就任されたのだと受け止めました。プロとして結果でお応えできるよう、ロッカールーム全体で気を引き締めます。`,
+          journalDetail: `主将${captainName}との初面談で「将来を見据えた刷新姿勢」を明言`
+        }
+      ]
+    };
+  }
+
   function buildGmPrologueData(ctx = {}) {
     const bgDef = getGmBackgroundDef(ctx.backgroundId);
     const scDef = getClubScenarioDef(ctx.clubScenarioId);
@@ -743,24 +1098,44 @@
       aceName: ctx.aceName || '主力選手',
       fundsText: ctx.fundsText || '£20.0M'
     };
+    const sparks = Array.isArray(ctx.sparks) && ctx.sparks.length > 0
+      ? ctx.sparks
+      : extractClubOpeningSparks(ctx);
+    const mainSpark = sparks[0];
+    const secondSpark = sparks[1] || null;
+
+    const p1Tail = _fillTemplate(PROLOGUE_BG_PAGE1_TAIL[bgDef.id] || PROLOGUE_BG_PAGE1_TAIL.club_insider, vars);
+    const p2Tail = _fillTemplate(PROLOGUE_SC_PAGE2_TAIL[scDef.id] || PROLOGUE_SC_PAGE2_TAIL.d1_mid_rebuild, vars);
+    const p3Lead = mainSpark ? mainSpark.prologueText : '';
+    const p3Tail = secondSpark
+      ? secondSpark.prologueText
+      : `まだ指導陣は空席のままだ。クラブの未来を誰に託し、どう再設計していくのか――${vars.gmName}の長い1年目が、静かな朝のクラブハウスから始まろうとしていた。`;
+
     return {
       background: bgDef,
       scenario: scDef,
       cleanTargetLabel: cleanTarget,
       pairTitle: entry.pairTitle,
       hookSummary: _fillTemplate(entry.hookSummary, vars),
+      sparks,
       pages: [
         {
           eyebrow: '6月下旬 — 招聘の打診',
           title: entry.pairTitle,
-          body: _fillTemplate(entry.page1, vars),
+          body: `${_fillTemplate(entry.page1, vars)}\n\n${p1Tail}`,
           footnote: `${vars.clubName} / ${scDef.label}`
         },
         {
           eyebrow: '理事会面談 — 託された課題',
           title: `${vars.divCode} 目標 ${cleanTarget}`,
-          body: _fillTemplate(entry.page2, vars),
+          body: `${_fillTemplate(entry.page2, vars)}\n\n${p2Tail}`,
           footnote: `保有資金 ${vars.fundsText} ・ 主軸 ${vars.aceName}`
+        },
+        {
+          eyebrow: '7月1日 未明 — ロッカールームの火種',
+          title: mainSpark ? mainSpark.label : '最初の一歩',
+          body: `${p3Lead}\n\n${p3Tail}`,
+          footnote: secondSpark ? `${mainSpark.shortNote} ・ ${secondSpark.shortNote}` : (mainSpark ? mainSpark.shortNote : `${vars.clubName}`)
         },
         {
           eyebrow: '7月1日 — GM就任契約書',
@@ -959,6 +1334,10 @@
     normalizeGmProfile,
     getGmStoryEntry,
     buildGmPrologueData,
+    extractClubOpeningSparks,
+    buildPressNewspaperDetails,
+    buildManagerFirstMeetingText,
+    buildCaptainGreetingData,
     buildPressConferenceQuestions,
     buildPressConferenceOutcome,
     getGmBackgroundPassive,

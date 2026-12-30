@@ -43,6 +43,40 @@ const SecretaryDialogue = (() => {
  const deadlineLabel = ctx.deadlineLabel || '8/31';
 
     switch (eventKey) {
+      case 'tab_tour_prompt': {
+        const jsonHit = tryPickJsonPages('tab_tour_prompt', { secName, clubName }, sec);
+        if (jsonHit) return jsonHit;
+        return {
+          pages: pickByTone(sec, {
+            active: [`GM、${clubName} へようこそ！担当秘書の ${secName} です！監督やコーチを選ぶ前に、5つの画面をサクッと案内しましょうか？`],
+            calm: [`GM、${clubName} 担当秘書の ${secName} です。指導陣の選任へ移る前に、5つの画面の構成を簡潔にご案内しますか。`],
+            polite: [`GM、${clubName} へようこそ。担当秘書の ${secName} でございます。指導陣の選任へ進む前に、5つの画面の役割を軽くご案内いたしましょうか。`]
+          })
+        };
+      }
+
+      case 'intro_new_manager': {
+        const mgrName = ctx.mgrName || '新監督';
+        return {
+          pages: pickByTone(sec, {
+            active: [`GM、さっそく新監督の ${mgrName} さんがいらっしゃっています！まずは直接ご挨拶を済ませましょう！`],
+            calm: [`GM、新監督の ${mgrName} 氏が到着しております。執務室へご案内しますので、まず顔合わせをお願いします。`],
+            polite: [`GM、ただいま新監督の ${mgrName} 氏をお通ししております。まずは直接ご挨拶をお済ませくださいませ。`]
+          })
+        };
+      }
+
+      case 'intro_club_captain': {
+        const captainName = ctx.captainName || '主将';
+        return {
+          pages: pickByTone(sec, {
+            active: [`続いて、ロッカールームをまとめるキャプテンの ${captainName} 選手が待っていますよ！選手側の声も直接聞いてみましょう！`],
+            calm: [`続けて、主将の ${captainName} 選手をご案内します。現場の空気を把握するためにも、初動の認識を揃えておきましょう。`],
+            polite: [`続きまして、チームをまとめるキャプテンの ${captainName} 選手がお待ちでございます。新体制に向けた現場の声もお聞きくださいませ。`]
+          })
+        };
+      }
+
  case 'onboarding': {
  const secRole = ctx.secRole || (sec && sec.roleLabel) || 'チーフセクレタリー';
  const secSpecialty = ctx.secSpecialty || (sec && sec.specialty) || '財務・日程管理';
@@ -1041,9 +1075,126 @@ const SecretaryDialogue = (() => {
     });
   }
 
+  function getTabTourStepDialogue(stepKey, sec = null) {
+    const keyMap = {
+      office_matchday: 'tab_tour_office_matchday',
+      office_tasks: 'tab_tour_office_tasks',
+      office_comm: 'tab_tour_office_comm',
+      team_standings: 'tab_tour_team_standings',
+      team_schedule: 'tab_tour_team_schedule',
+      roster_board: 'tab_tour_roster_board',
+      roster_players: 'tab_tour_roster_players',
+      market_search: 'tab_tour_market_search',
+      market_offers: 'tab_tour_market_offers',
+      facilities_finance: 'tab_tour_facilities_finance',
+      facilities_commercial: 'tab_tour_facilities_commercial',
+      facilities_staff: 'tab_tour_facilities_staff',
+      office: 'tab_tour_office',
+      team: 'tab_tour_team',
+      roster: 'tab_tour_roster',
+      market: 'tab_tour_market',
+      facilities: 'tab_tour_facilities'
+    };
+    const jsonKey = keyMap[stepKey];
+    if (jsonKey) {
+      const hit = tryPickJsonText(jsonKey, {}, sec);
+      if (hit) return hit;
+    }
+    const fallbacks = {
+      office_matchday: {
+        active: 'まずはここで次の試合と日程進行をチェックです！一気に次戦まで進めたり、+1日ずつや日付指定スキップも使い分けられますよ！',
+        calm: '次戦情報と日程進行の操作部です。次戦へ進める、+1日進める、日付指定スキップの3通りを目的に応じて使い分けます。',
+        polite: 'まずはこちらで次戦の相手と日時をご確認いただけます。次の試合まで一気に進めるほか、1日ずつ進行したり日付を指定して進めることも可能でございます。'
+      },
+      office_tasks: {
+        active: 'ここが優先事項リストです！指導陣の招聘やスポンサー契約、興行計画、到着オファーなど、今やるべきことが自動で並びます！',
+        calm: '優先事項の一覧です。指導陣編成、スポンサー契約、興行計画、交渉対応など未処理の重要タスクが優先度順に並びます。',
+        polite: '優先事項には、監督・コーチ陣の招聘やスポンサー契約、興行計画、届いたオファーなど今対応すべき重要業務が並びます。'
+      },
+      office_comm: {
+        active: 'ここがクラブ通信です！受信箱の連絡や最新ニュース、サポーターのSNS反応までまとめてチェックできますよ！',
+        calm: '受信箱、ニュース、SNSの反応を集約した情報欄です。理事会や現場からの連絡、世論の推移をここで確認します。',
+        polite: 'クラブ通信では、理事会や現場からの受信箱、最新ニュース、サポーターのSNS反応をまとめてご覧いただけます。'
+      },
+      team_standings: {
+        active: '大会タブの順位表です！リーグやカップ戦の現在地、勝ち点差、目標順位や昇降格ラインがひと目で分かりますよ！',
+        calm: 'リーグおよびカップ戦の順位表です。勝ち点、得失点差、大会出場圏や昇降格ラインと目標順位の乖離を確認します。',
+        polite: '大会タブの順位表でございます。リーグ戦やカップ戦の現在順位、勝ち点、昇降格圏や出場圏のラインをご確認いただけます。'
+      },
+      team_schedule: {
+        active: 'ここが日程・結果です！今後の連戦や過去の試合スコアが見られて、試合をタップすれば詳細データも振り返れます！',
+        calm: '公式戦の日程と結果一覧です。連戦の過密具合や過去の試合詳細を確認できます。隣のスタッツ・記録・表彰で個人成績や歴代履歴も参照できます。',
+        polite: '日程・結果では、今季の公式戦カレンダーや過去の試合スコアを確認できます。隣のスタッツや記録・表彰もあわせてご活用くださいませ。'
+      },
+      roster_board: {
+        active: 'スカッドの作戦ボードです！今のフォーメーションや先発11名、適性ポジションや疲労状態までピッチ上でまる分かりですよ！',
+        calm: '作戦ボードです。フォーメーション、先発配置、ポジション適性、疲労および負傷状況をピッチ上で一覧できます。',
+        polite: 'スカッドタブの作戦ボードでございます。先発11名の配置、ポジション適性、疲労や負傷の状態をピッチ上でご確認いただけます。'
+      },
+      roster_players: {
+        active: 'ここが選手一覧です！全員の能力・年齢・週給・契約年数をまとめて比べられて、契約更新や放出リスト登録もここからできます！',
+        calm: '所属全選手の能力、年齢、週給、契約残年数を比較する一覧です。各選手の詳細から契約更新や放出・レンタル設定を行います。',
+        polite: '選手一覧では、所属選手全員の能力・年齢・週給・契約残年数を比較できます。契約更新や放出リストの設定も各選手から行えます。'
+      },
+      market_search: {
+        active: '移籍の選手市場です！ポジションや年齢、評価、市場価値で絞り込んで、世界中の選手やフリー選手を探せますよ！',
+        calm: '選手市場です。ポジション、年齢、評価、予算等の条件で検索し、獲得打診や獲得ターゲットへの登録を行います。',
+        polite: '移籍タブの選手市場でございます。ポジションや年齢、評価値、移籍金などで候補を絞り込み、獲得オファーやターゲット登録が可能です。'
+      },
+      market_offers: {
+        active: 'ここがオファー管理です！自分が送った獲得オファーの返事や、他クラブからの買取・レンタル打診が全部ここに届きます！',
+        calm: '送受信オファーの管理窓口です。獲得交渉の回答確認、最終契約の締結、ならびに他クラブからの獲得・レンタル打診を処理します。',
+        polite: 'オファーでは、こちらから送った獲得交渉の返答や、他クラブから届いた買取・レンタル打診への回答をまとめて管理できます。'
+      },
+      facilities_finance: {
+        active: 'クラブタブの財務・予算です！総資金だけでなく、週給を引いた安全移籍予算や週給残枠、PSR収支までここで確認できます！',
+        calm: '財務・予算画面です。クラブ資金、安全移籍予算、週給残枠、PSR規律の収支状況、ならびにスポンサー契約を統括します。',
+        polite: 'クラブタブの財務・予算でございます。クラブ資金、安全移籍予算、週給枠、3年累積のPSR収支やスポンサー契約をご確認いただけます。'
+      },
+      facilities_commercial: {
+        active: 'ここが施設・興行です！スタジアムやチケット・グッズの興行計画から、練習場・スカウト施設の強化まで全部ここで操作できます！',
+        calm: '施設・興行画面です。スタジアム・チケット・グッズの興行設定と、練習・スカウト設備の投資を行います。ユース育成・昇格はユースタブで管理します。',
+        polite: '施設・興行では、スタジアムやチケット価格、グッズ販売の興行計画、練習施設やスカウト設備の強化を行えます。隣のユースでは育成選手の昇格を扱います。'
+      },
+      facilities_staff: {
+        active: 'そして最後がここ、監督・指導陣です！日程を進めるには、監督1人と4部門のコーチ4人を全員そろえる必要があります！',
+        calm: '監督・指導陣の画面です。カレンダー進行の前提条件として、監督1名と4部門それぞれのコーチ計4名の招聘が必須となります。',
+        polite: '最後にご案内するのが監督・指導陣でございます。日程を進めるには監督1名と、オフェンス・ディフェンス・GK・フィジカルのコーチ4名を招聘していただく必要がございます。'
+      },
+      office: {
+        active: 'ここが毎日の拠点です！日程を進めたり、次の試合や優先事項、ニュースやSNSの反応をまとめてチェックできます！',
+        calm: '日々の進行拠点です。日程の進行、次戦カード、優先事項、ならびにニュース・SNSの要約をここで確認します。',
+        polite: '日々の執務拠点でございます。日程進行や次戦の確認、優先事項やニュース・SNSの閲覧をこちらで行います。'
+      },
+      team: {
+        active: 'リーグやカップ戦の順位表、日程・結果、得点ランキングや歴代記録まで全部ここでチェックできます！',
+        calm: 'リーグおよびカップ戦の順位表、日程・結果、スタッツ、歴代記録と表彰履歴を閲覧する画面です。',
+        polite: '参加しているリーグやカップ戦の順位表、日程・結果、選手スタッツや歴代記録をご覧いただけます。'
+      },
+      roster: {
+        active: '所属メンバーのまとめ画面です！作戦ボードでスタメンを見たり、選手一覧からコンディションや契約を確認したりできます！',
+        calm: '所属スカッドを統括する画面です。作戦ボード、選手一覧、戦術方針の3領域から編成と状態を確認します。',
+        polite: '所属選手の管理画面でございます。作戦ボードでの先発構成や、選手一覧、戦術方針をご確認・調整いただけます。'
+      },
+      market: {
+        active: '選手の獲得・売却を行う移籍の窓口です！選手市場で狙い目を探したり、ターゲット登録やオファー交渉を進められます！',
+        calm: '補強および放出の交渉窓口です。選手市場の検索、獲得ターゲットの追跡、送受信オファーの処理を行います。',
+        polite: '選手の獲得と放出を行う窓口でございます。選手市場の検索やターゲット登録、送受信オファーの交渉を進められます。'
+      },
+      facilities: {
+        active: '財務・予算、施設・興行、監督・指導陣、ユースをまとめて管理する画面です！このあとすぐ、ここで監督とコーチを招聘しましょう！',
+        calm: '財務・予算、施設・興行、監督・指導陣、ユースの4部門を統括します。この後の監督・コーチ招聘もこの領域で行います。',
+        polite: '財務・予算、施設・興行、監督・指導陣、ユースを統括する画面でございます。まもなくこちらの監督・指導陣から体制を整えてまいります。'
+      }
+    };
+    const entry = fallbacks[stepKey] || fallbacks.office_matchday;
+    return pickByTone(sec, entry);
+  }
+
   return {
     getTone,
     getEventDialogue,
-    getOfficeBriefingAdvice
+    getOfficeBriefingAdvice,
+    getTabTourStepDialogue
   };
 })();

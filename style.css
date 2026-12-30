@@ -46362,7 +46362,8 @@ body:not(.main-menu-active) .tab-view {
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  padding: clamp(20px, 5vh, 56px) 6px 24px;
+  padding: clamp(20px, 5vh, 48px) 8px 28px;
+  overflow-y: auto;
   cursor: pointer;
   touch-action: manipulation;
   user-select: none;
@@ -46417,10 +46418,11 @@ body:not(.main-menu-active) .tab-view {
 }
 .gm-prologue-stream-text {
   margin: 0;
-  min-height: 124px;
-  font-size: clamp(14.5px, 3.9vw, 16.5px);
-  line-height: 1.95;
+  min-height: 168px;
+  font-size: clamp(14px, 3.8vw, 16px);
+  line-height: 1.9;
   color: #f8fafc;
+  white-space: pre-line;
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.98), 0 0 24px rgba(0, 0, 0, 0.85);
   letter-spacing: 0.025em;
 }
@@ -54192,5 +54194,222 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   .match-summary-footer,
   .season-summary-modal-footer {
     padding-bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55)) !important;
+  }
+}
+
+/* ==========================================================================
+   各タブ案内チュートリアル（軽量コーチマーク）
+   ========================================================================== */
+.tab-tour-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 32500;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.tab-tour-overlay.hidden {
+  display: none !important;
+}
+
+.tab-tour-dim {
+  position: fixed;
+  background: rgba(10, 12, 16, 0.56);
+  pointer-events: auto;
+}
+
+.tab-tour-spotlight {
+  position: fixed;
+  border: 2px solid var(--accent-green);
+  border-radius: var(--radius-control);
+  background: rgba(46, 204, 113, 0.08);
+  pointer-events: none;
+  box-sizing: border-box;
+  transition: top 0.18s ease, left 0.18s ease, width 0.18s ease, height 0.18s ease;
+}
+
+.tab-tour-card {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  top: auto;
+  transform: translateX(-50%);
+  width: min(500px, calc(100vw - 24px));
+  background: #1a1d20;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-modal);
+  color: var(--text-main);
+  padding: 14px 16px 12px;
+  box-sizing: border-box;
+  z-index: 2;
+}
+
+.tab-tour-card.is-pos-top {
+  top: calc(var(--tour-safe-top, var(--header-total-h, 64px)) + 12px);
+  bottom: auto;
+}
+
+.tab-tour-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.tab-tour-title-wrap {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  width: 100%;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tab-tour-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tab-tour-section {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tab-tour-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-main);
+  letter-spacing: 0.02em;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab-tour-progress {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-green);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tab-tour-speech-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.tab-tour-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: #24282c;
+}
+
+.tab-tour-avatar img,
+.tab-tour-avatar canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+.tab-tour-speech-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.tab-tour-sec-name {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 3px;
+}
+
+.tab-tour-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text-main);
+}
+
+.tab-tour-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.tab-tour-skip-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tab-tour-skip-btn:hover {
+  color: var(--text-main);
+}
+
+.tab-tour-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.tab-tour-nav-actions .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tab-btn.is-tour-target {
+  color: var(--accent-green) !important;
+}
+
+@media (max-width: 768px) {
+  .tab-tour-card {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    transform: none;
+    bottom: calc(var(--tab-nav-total-h, 60px) + 12px);
+    padding: 13px 14px 11px;
+  }
+
+  .tab-tour-card.is-pos-top {
+    top: calc(var(--tour-safe-top, var(--header-total-h, 64px)) + 10px);
+    bottom: auto;
+  }
+
+  .tab-tour-title {
+    font-size: 15px;
+  }
+
+  .tab-tour-text {
+    font-size: 13px;
   }
 }
