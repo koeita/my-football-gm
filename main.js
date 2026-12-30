@@ -21741,7 +21741,7 @@ function renderRoster() {
     if (warnBannerEl) {
       if (natEval.isWarning) {
         const msgs = [];
-        if (natEval.excessSenior > 0) msgs.push(`22歳以上シニア登録上限（${natEval.maxSenior}名）を ${natEval.excessSenior}名 超過`);
+        if (natEval.excessSenior > 0) msgs.push(`22歳以上登録上限（${natEval.maxSenior}名）を ${natEval.excessSenior}名 超過`);
         if (natEval.excessNonHg > 0) {
           msgs.push(isNonEuRule
             ? `EU外（非EU）外国人上限（${natEval.maxNonHg}名）を ${natEval.excessNonHg}名 超過`
@@ -21997,7 +21997,9 @@ function renderRoster() {
     const rosterCountryCfg = typeof getCountryLeagueConfig === 'function' ? getCountryLeagueConfig() : null;
     const rosterRegRule = (rosterCountryCfg && rosterCountryCfg.registrationRule) || 'hg';
     const maxNonEuTip = (rosterCountryCfg && rosterCountryCfg.maxForeignSlots) || 3;
-    const hgTag = rosterRegRule === 'open'
+    const isU21Exempt = typeof isPlayerU21Exempt === 'function' && isPlayerU21Exempt(p);
+    // 21歳以下（U21枠免除）は年齢列で判別でき登録枠を消費しないためラベルを出さず、22歳以上の枠対象のみ表示
+    const hgTag = (rosterRegRule === 'open' || isU21Exempt)
       ? ''
       : (rosterRegRule === 'non_eu'
         ? ((typeof isPlayerEuEligible === 'function' && !isPlayerEuEligible(p))
@@ -22006,9 +22008,7 @@ function renderRoster() {
         : ((typeof isPlayerHomegrown === 'function' && isPlayerHomegrown(p))
           ? `<span class="badge-hg" title="ホームグロウン（自国籍または自クラブユース昇格）">HG</span>`
           : ''));
-    const u21Tag = (typeof isPlayerU21Exempt === 'function' && isPlayerU21Exempt(p))
-      ? `<span class="badge-u21" title="21歳以下：25人シニア枠・非HG枠免除">U21</span>`
-      : '';
+    const u21Tag = '';
 
     if (!rosterPresetCols) {
       return `
