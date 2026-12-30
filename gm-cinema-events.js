@@ -14,6 +14,7 @@
   };
 
   let _state = null;
+  let _seqCounter = 0;
   let _eventsBound = false;
   let _streamTimer = null;
   let _streamDone = true;
@@ -484,7 +485,8 @@
     const phaseAttr = step.type === 'press3d' ? 'press' : 'prologue';
     if (modalEl) {
       modalEl.setAttribute('data-onb-phase', phaseAttr);
-      modalEl.setAttribute('data-narrative-tap', step.type === 'narrative' ? '1' : '0');
+      const isTapReady = step.type === 'narrative' || (step.type === 'press3d' && Boolean(step.spoken));
+      modalEl.setAttribute('data-narrative-tap', isTapReady ? '1' : '0');
     }
 
     // 1. 背景＋非スライド文字ストリーミングページ（タップ送り）
@@ -550,7 +552,7 @@
       return;
     }
 
-    // 3. 一人称視点3D記者会見
+    // 3. 一人称視点3D記者会見（横並び円形方針3択 → 1タップ浮き上がり＋意図確認 → 再タップ発言＆反応）
     if (step.type === 'press3d') {
       clearStream();
       stopAmbient();
@@ -558,29 +560,94 @@
       if (!opts.keepPress3DCamera) {
         sync3DStage(step);
       }
+      const armedIdx = typeof step.armedIdx === 'number' ? step.armedIdx : -1;
       const selectedIdx = typeof step.selectedIdx === 'number' ? step.selectedIdx : -1;
+      const isSpoken = Boolean(step.spoken && selectedIdx >= 0);
       const selectedChoice = selectedIdx >= 0 ? (step.choices || [])[selectedIdx] : null;
 
       if (headerEl) headerEl.classList.remove('hidden');
-      if (footerEl) footerEl.classList.remove('hidden');
+      if (footerEl) footerEl.classList.add('hidden');
       if (titleEl) titleEl.textContent = step.headerTitle || '記者会見';
       if (stepEl) stepEl.textContent = step.stepLabel || '';
-      if (nextBtn) {
-        nextBtn.textContent = step.buttonLabel || '次へ';
-        nextBtn.disabled = !selectedChoice;
+
+      const renderImpactPairs = (items) => (Array.isArray(items) && items.length > 0)
+        ? items.map(it => `<span class="gm-press-meta-pair"><span class="gm-press-meta-label">${escHtml(it.label)}</span><span class="gm-press-meta-val ${it.tone ? `is-${it.tone}` : ''}">${escHtml(it.text)}</span></span>`).join('')
+        : '';
+
+      let dockHtml = '';
+      if (isSpoken && selectedChoice) {
+        const selToneCls = selectedChoice.tone === 'bold'
+          ? 'is-bold'
+          : (selectedChoice.tone === 'calm' ? 'is-calm' : '');
+        const impactPairsHtml = renderImpactPairs(selectedChoice.impactItems)
+          || '<span class="gm-press-meta-label">影響なし</span>';
+        dockHtml = `
+          <div class="gm-press-reaction ${selToneCls}" role="status" aria-live="polite">
+            <p class="gm-press-speech-quote">「${escHtml(selectedChoice.label || '')}」</p>
+            <div class="gm-press-reaction-foot mono">
+              <div class="gm-press-reaction-meta-inline">${impactPairsHtml}</div>
+              <span class="gm-prologue-tap-hint is-ready">TAP</span>
+            </div>
+          </div>
+        `;
+      } else {
+        const orbsHtml = (step.choices || []).map((c, idx) => {
+          const isArmed = idx === armedIdx;
+          const isDim = armedIdx >= 0 && !isArmed;
+          const toneVal = c.tone || (c.bold ? 'bold' : 'normal');
+          const iconSvg = getPressOrbIconSvg(c.icon || 'mic');
+          return `
+            <button type="button" class="gm-press-orb ${isArmed ? 'is-armed' : ''} ${isDim ? 'is-dimmed' : ''}" data-ce-press-idx="${idx}" data-ce-press-tone="${toneVal}" aria-pressed="${isArmed ? 'true' : 'false'}">
+              <span class="gm-press-orb-circle">
+                <span class="gm-press-orb-ico">${iconSvg}</span>
+                <span class="gm-press-orb-name">${escHtml(c.orbLabel || c.stance || '')}</span>
+              </span>
+              <span class="gm-press-orb-cue mono">${isArmed ? `${getPressOrbIconSvg('mic_sm')}<span>発言</span>` : ''}</span>
+            </button>
+          `;
+        }).join('');
+
+        dockHtml = `
+          <div class="gm-press-orb-row ${armedIdx >= 0 ? 'has-armed' : ''}" role="group" aria-label="発言方針">
+            ${orbsHtml}
+          </div>
+        `;
       }
 
-      const optsHtml = (step.choices || []).map((c, idx) => {
-        const isSel = idx === selectedIdx;
-        return `
-          <button type="button" class="gm-press-opt-row ${isSel ? 'is-selected' : ''}" data-ce-press-idx="${idx}" aria-pressed="${isSel ? 'true' : 'false'}">
-            <span class="gm-press-opt-label">「${escHtml(c.label)}」</span>
-          </button>
-        `;
-      }).join('');
+      const qKey = `ce_${_state.seqId || 0}_${_state.index}`;
+      const existingLayout = bodyEl.querySelector('.gm-pov-press-layout');
+      const existingDock = existingLayout && existingLayout.dataset.pressQKey === qKey
+        ? existingLayout.querySelector('.gm-pov-answer-dock')
+        : null;
+
+      if (existingDock) {
+        if (isSpoken) {
+          existingDock.innerHTML = dockHtml;
+        } else {
+          const existingOrbRow = existingDock.querySelector('.gm-press-orb-row');
+          if (existingOrbRow) {
+            existingOrbRow.classList.toggle('has-armed', armedIdx >= 0);
+            existingOrbRow.querySelectorAll('.gm-press-orb').forEach(btn => {
+              const btnIdx = Number(btn.dataset.cePressIdx);
+              const isArmed = btnIdx === armedIdx;
+              const isDim = armedIdx >= 0 && !isArmed;
+              btn.classList.toggle('is-armed', isArmed);
+              btn.classList.toggle('is-dimmed', isDim);
+              btn.setAttribute('aria-pressed', isArmed ? 'true' : 'false');
+              const cueEl = btn.querySelector('.gm-press-orb-cue');
+              if (cueEl) {
+                cueEl.innerHTML = isArmed ? `${getPressOrbIconSvg('mic_sm')}<span>発言</span>` : '';
+              }
+            });
+          } else {
+            existingDock.innerHTML = dockHtml;
+          }
+        }
+        return;
+      }
 
       bodyEl.innerHTML = `
-        <div class="gm-pov-press-layout">
+        <div class="gm-pov-press-layout" data-press-q-key="${escHtml(qKey)}">
           <div class="gm-pov-question-hud">
             <div class="gm-press-media mono">
               <span class="gm-press-media-name">${escHtml(step.mediaName || 'デイリー・フットボール')}</span>
@@ -590,14 +657,7 @@
           </div>
           <div class="gm-pov-window-spacer" aria-hidden="true"></div>
           <div class="gm-pov-answer-dock">
-            ${selectedChoice && selectedChoice.reaction ? `
-              <div class="gm-press-reaction">
-                <p class="gm-press-reaction-text">${escHtml(selectedChoice.reaction)}</p>
-              </div>
-            ` : ''}
-            <div class="gm-press-options" role="radiogroup" aria-label="記者会見の発言">
-              ${optsHtml}
-            </div>
+            ${dockHtml}
           </div>
         </div>
       `;
@@ -785,12 +845,20 @@
 
         const pressBtn = e.target.closest('[data-ce-press-idx]');
         if (pressBtn && step.type === 'press3d') {
+          if (step.spoken) return;
           const idx = Number(pressBtn.dataset.cePressIdx);
+          if (step.armedIdx !== idx) {
+            step.armedIdx = idx;
+            renderCurrentStep({ keepPress3DCamera: true });
+            return;
+          }
           step.selectedIdx = idx;
+          step.spoken = true;
+          step.nextReadyAt = Date.now() + 280;
           if (typeof GmPress3D !== 'undefined' && GmPress3D.isMounted()) {
             const c = (step.choices || [])[idx];
-            const isBold = Boolean(c && (c.bold || idx === 0));
-            GmPress3D.onAnswerSelected(isBold ? 'bold' : 'normal');
+            const tone = (c && c.tone) || (c && (c.bold || idx === 0) ? 'bold' : 'normal');
+            GmPress3D.onAnswerSelected(tone);
           }
           renderCurrentStep({ keepPress3DCamera: true });
           return;
@@ -812,9 +880,15 @@
       const canTapAdvance = (target) => {
         if (!_state || _state.isAnimating) return false;
         const step = _state.steps[_state.index];
-        if (!step || step.type !== 'narrative') return false;
-        if (target && target.closest && target.closest('button')) return false;
-        return true;
+        if (!step) return false;
+        if (step.type === 'narrative') {
+          return !(target && target.closest && target.closest('button'));
+        }
+        if (step.type === 'press3d' && step.spoken) {
+          if (Date.now() < (step.nextReadyAt || 0)) return false;
+          return !(target && target.closest && target.closest('button'));
+        }
+        return false;
       };
 
       modal.addEventListener('pointerdown', (e) => {
@@ -867,6 +941,7 @@
     bindEvents();
     _currentBgUrl = '';
     _state = {
+      seqId: ++_seqCounter,
       steps,
       index: 0,
       isAnimating: false,
@@ -886,6 +961,173 @@
     if (/優勝|戴冠|昇格|連勝|勝利|撃破|受賞|戴冠|大勝|celebration/i.test(text)) return 'celebration';
     if (/連敗|敗戦|降格|危機|不振|解任|大敗|crisis/i.test(text)) return 'crisis';
     return 'normal';
+  }
+
+  function getPressOrbIconSvg(kind) {
+    const k = String(kind || 'mic');
+    if (k === 'mic_sm') {
+      return '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="21"/></svg>';
+    }
+    const base = 'viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+    switch (k) {
+      case 'bolt':
+        return `<svg ${base}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
+      case 'sprout':
+        return `<svg ${base}><path d="M12 21V9"/><path d="M12 13C12 8.5 8.5 6 4 6c0 4.5 2.5 7 8 7z"/><path d="M12 10C12 6.5 15 4 19 4c0 3.5-2 6-7 6z"/></svg>`;
+      case 'scale':
+        return `<svg ${base}><line x1="12" y1="3" x2="12" y2="20"/><line x1="6" y1="20" x2="18" y2="20"/><line x1="4" y1="7" x2="20" y2="7"/><path d="M4 7l-2 6h6l-2-6z"/><path d="M20 7l-2 6h6l-2-6z"/></svg>`;
+      case 'shield':
+        return `<svg ${base}><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/></svg>`;
+      case 'handshake':
+        return `<svg ${base}><circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/></svg>`;
+      case 'flame':
+        return `<svg ${base}><path d="M12 3c2.8 3.2 5 6 5 9.5a5 5 0 0 1-10 0c0-2 .8-3.7 2-5 .3 1.4 1.2 2.2 2.2 2.2.8-2.3.8-4.4.8-6.7z"/></svg>`;
+      case 'crown':
+        return `<svg ${base}><path d="M3 17l2-9 5 4 2-6 2 6 5-4 2 9H3z"/><line x1="4" y1="20" x2="20" y2="20"/></svg>`;
+      case 'target':
+        return `<svg ${base}><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg>`;
+      default:
+        return `<svg ${base}><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>`;
+    }
+  }
+
+  function toCompactOrbLabel(stance) {
+    const s = String(stance || '').trim();
+    if (s.length <= 6) return s;
+    const compactMap = [
+      [/新監督の哲学を全面支持/, '哲学を支持'],
+      [/目標達成への現実路線/, '現実路線'],
+      [/選手との融合・結束を重視/, '結束重視'],
+      [/守備連携の構築重視/, '守備連携'],
+      [/最終ラインの競争歓迎/, 'DF競争歓迎'],
+      [/守備戦術の浸透重視/, '守備浸透'],
+      [/中盤の心臓に指名/, '中盤の軸'],
+      [/中盤の競争と厚み/, '中盤の競争'],
+      [/システム適応を重視/, '戦術適応'],
+      [/攻撃連携の融合重視/, '攻撃連携'],
+      [/サポーターと歓喜共有/, '歓喜を共有'],
+      [/チームの団結を称賛/, '団結を称賛'],
+      [/補強・見直し示唆/, '補強・見直し'],
+      [/手応えと上積み強調/, '上積み強調'],
+      [/さらなる躍進を約束/, '躍進を約束'],
+      [/責任を受け止め改善/, '責任と改善'],
+      [/現有戦力への信頼/, '現有信頼']
+    ];
+    for (const [re, rep] of compactMap) {
+      if (re.test(s)) return rep;
+    }
+    return s.replace(/を全面支持|を重視|を強調|を宣言|を約束|を称賛/g, '').slice(0, 7);
+  }
+
+  function toPressIntentText(c, stance) {
+    const lead = String((c && c.newsLead) || '').trim();
+    if (lead) {
+      return lead
+        .replace(/打ち出した。?$/, '打ち出す。')
+        .replace(/明言した。?$/, '明言する。')
+        .replace(/発表した。?$/, '発表する。')
+        .replace(/示した。?$/, '示す。')
+        .replace(/訴えた。?$/, '訴える。')
+        .replace(/語った。?$/, '語る。')
+        .replace(/寄せた。?$/, '寄せる。')
+        .replace(/向けた。?$/, '向ける。')
+        .replace(/膨らませた。?$/, '膨らませる。')
+        .replace(/ねぎらった。?$/, 'ねぎらう。')
+        .replace(/約束した。?$/, '約束する。')
+        .replace(/強調した。?$/, '強調する。')
+        .replace(/宣言した。?$/, '宣言する。')
+        .replace(/伝えた。?$/, '伝える。');
+    }
+    return `${stance || 'この方針'}を前面に出して見解を伝える。`;
+  }
+
+  function pickPressOrbIconKey(stance, tone) {
+    const s = String(stance || '');
+    if (/育成|若手/.test(s)) return 'sprout';
+    if (/財務|規律|現実|冷静|引き締め|基盤/.test(s)) return 'scale';
+    if (/擁護|保護|信頼|感謝|土台|守備|守護神/.test(s)) return 'shield';
+    if (/融合|結束|連携|団結|共有|協調|サポーター/.test(s)) return 'handshake';
+    if (/覇権|躍進|王|エース|次冠|野心|超え/.test(s)) return 'crown';
+    if (/厳格|危機|リベンジ|刷新|結果|競争/.test(s)) return 'flame';
+    if (/即戦力|補強|攻|哲学/.test(s)) return 'bolt';
+    if (tone === 'bold') return 'bolt';
+    if (tone === 'calm') return 'shield';
+    return 'target';
+  }
+
+  function buildPress3DChoicePresentation(c, mood, idx) {
+    const eff = (c && c.effects) || {};
+    const stance = cleanLabel((c && c.stance) || '');
+    const board = Number(eff.board || 0);
+    const fansPct = Number(eff.fansPct || 0);
+    const chem = Number(eff.chem || 0);
+
+    const isBold = fansPct >= 1.5 || board <= -1 || (idx === 0 && fansPct >= 1.2);
+    const isCalm = !isBold && (chem >= 3 || (board >= 2 && fansPct <= 1.0));
+    const tone = isBold ? 'bold' : (isCalm ? 'calm' : 'normal');
+
+    let reactionTag = '記者陣がメモ';
+    let reaction = '';
+    if (mood === 'celebration') {
+      if (tone === 'bold') {
+        reactionTag = 'フラッシュ集中';
+        reaction = '言葉が落ちた瞬間、カメラのフラッシュが一斉に弾けた。高揚感に包まれた会場から大きな拍手が湧き上がる。';
+      } else if (tone === 'calm') {
+        reactionTag = '温かい拍手';
+        reaction = '浮き足立たない言葉に、番記者たちが揃って頷いた。チームへの敬意がにじむ受け答えが心地よい余韻を残す。';
+      } else {
+        reactionTag = '祝福ムード';
+        reaction = '和やかな空気のなか、記者陣が次々とペンを走らせた。翌朝の一面を飾る見出しが確かな輪郭を帯びていく。';
+      }
+    } else if (mood === 'crisis') {
+      if (tone === 'bold') {
+        reactionTag = '場内ざわめく';
+        reaction = '踏み込んだ一言に記者席が一瞬ざわめいた。最前列から立て続けにシャッター音が響き、速報のキーボード音が走る。';
+      } else if (tone === 'calm') {
+        reactionTag = '静かな説得力';
+        reaction = '張り詰めていた空気がわずかに緩んだ。正面から現状を見据える姿勢に、最前列の記者も静かに頷きながらメモを取る。';
+      } else {
+        reactionTag = '緊張が続く';
+        reaction = '厳しい視線が注がれるなか、記者陣は一言も聞き漏らすまいと録音マイクを前へ傾けた。';
+      }
+    } else {
+      if (tone === 'bold') {
+        reactionTag = 'フラッシュ集中';
+        reaction = '力強い宣言にカメラのシャッターが一斉に重なった。記者席のあちこちで速報見出しを打ち込む音が響き渡る。';
+      } else if (tone === 'calm') {
+        reactionTag = '納得の空気';
+        reaction = '落ち着いた語り口に会場が静かに聴き入った。現場とクラブの軸を見据えた発言に、番記者が大きく頷く。';
+      } else {
+        reactionTag = '堅実な手応え';
+        reaction = '現実的かつ筋の通った言葉に記者陣が素早くメモを取った。手堅いクラブ運営への信頼が伝わる一幕となった。';
+      }
+    }
+
+    const impactItems = [];
+    if (board !== 0) {
+      impactItems.push({ label: '理事会', text: `${board > 0 ? '+' : ''}${board}`, tone: board > 0 ? 'pos' : 'neg' });
+    }
+    if (fansPct !== 0) {
+      impactItems.push({ label: 'ファン', text: `${fansPct > 0 ? '+' : ''}${fansPct.toFixed(1)}%`, tone: fansPct > 0 ? 'pos' : 'neg' });
+    }
+    if (chem !== 0) {
+      const moraleDelta = Math.round(chem * 2);
+      impactItems.push({ label: '士気', text: `${moraleDelta > 0 ? '+' : ''}${moraleDelta}`, tone: moraleDelta > 0 ? 'pos' : 'neg' });
+    }
+
+    return {
+      stance,
+      orbLabel: toCompactOrbLabel(stance),
+      icon: pickPressOrbIconKey(stance, tone),
+      intent: toPressIntentText(c, stance),
+      label: c.speech || stance || '',
+      reaction,
+      reactionTag,
+      impactItems,
+      tone,
+      bold: isBold,
+      rawChoice: c
+    };
   }
 
   function openPress3D(scenario, options = {}) {
@@ -912,12 +1154,7 @@
       reporterLabel: moodRoleLabel,
       question: scenario.question || '',
       buttonLabel: '翌朝の一面を見る',
-      choices: scenario.choices.map(c => ({
-        label: c.speech || c.stance || '',
-        reaction: c.hint ? `${c.stance}の姿勢に会場が反応した。${c.hint}` : `${c.stance}の発言に記者陣がメモを走らせた。`,
-        rawChoice: c,
-        bold: Boolean(c.effects && ((c.effects.board || 0) >= 3 || (c.effects.fansPct || 0) >= 1.5))
-      })),
+      choices: scenario.choices.map((c, idx) => buildPress3DChoicePresentation(c, mood, idx)),
       onCommit: (picked) => {
         const choice = picked && picked.rawChoice ? picked.rawChoice : null;
         if (!choice) return null;
@@ -1778,6 +2015,7 @@
     recordMatchForShortTermPledge,
     buildOfficialContractHtml,
     buildMorningNewspaperHtml,
+    getPressOrbIconSvg,
     isOpen,
     detectPressMood
   };

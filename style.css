@@ -45906,6 +45906,41 @@ body:not(.main-menu-active) .tab-view {
 .gm-cinema-3d-mount.hidden {
   display: none !important;
 }
+.gm-press-3d-loading {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.gm-cinema-overlay.is-press3d-loading .gm-press-3d-loading {
+  opacity: 1;
+}
+.gm-press-3d-spinner {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  border-top-color: var(--accent-green);
+  animation: gmPressSpin 0.8s linear infinite;
+}
+@keyframes gmPressSpin {
+  to { transform: rotate(360deg); }
+}
+.gm-press-3d-loading-text {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(240, 243, 246, 0.82);
+  white-space: nowrap;
+}
 .gm-cinema-vignette {
   position: absolute;
   inset: 0;
@@ -46458,21 +46493,43 @@ body:not(.main-menu-active) .tab-view {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   min-height: 100%;
 }
 .gm-pov-question-hud {
   flex-shrink: 0;
-  background: rgba(10, 14, 20, 0.72);
-  padding: 10px 14px;
-  animation: gmNarrativeFadeUp 0.32s ease-out;
+  background: rgba(16, 20, 26, 0.74);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 10px 14px 11px;
+  animation: gmNarrativeFadeUp 0.28s ease-out;
+}
+.gm-press-progress {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 7px;
+}
+.gm-press-prog-seg {
+  flex: 1 1 0;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  transition: background-color 0.22s ease;
+}
+.gm-press-prog-seg.is-done {
+  background: rgba(46, 204, 113, 0.50);
+}
+.gm-press-prog-seg.is-current {
+  background: var(--accent-green);
 }
 .gm-press-media {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 4px;
+  margin-bottom: 5px;
 }
 .gm-press-media-name {
   min-width: 0;
@@ -46481,76 +46538,216 @@ body:not(.main-menu-active) .tab-view {
   white-space: nowrap;
   font-size: 11.5px;
   font-weight: 800;
+  letter-spacing: 0.03em;
   color: var(--accent-green);
 }
 .gm-press-media-role {
   flex-shrink: 0;
   white-space: nowrap;
   font-size: 10.5px;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 .gm-press-question {
   margin: 0;
   font-size: 13.5px;
-  line-height: 1.55;
-  color: #ffffff;
+  font-weight: 600;
+  line-height: 1.54;
+  color: var(--text-main);
 }
 .gm-pov-window-spacer {
-  flex: 1 1 20px;
-  min-height: 20px;
+  flex: 1 1 24px;
+  min-height: 24px;
   pointer-events: none;
 }
 .gm-pov-answer-dock {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
+  padding-bottom: calc(max(var(--safe-bottom, 0px), 14px) + 4px);
 }
-.gm-press-reaction {
-  padding: 8px 12px;
-  background: rgba(12, 16, 22, 0.82);
+@keyframes gmReactionReveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
-.gm-press-reaction-text {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.48;
-  color: #f1f5f9;
+@keyframes gmOrbRise {
+  from {
+    transform: translateY(0) scale(0.98);
+  }
+  to {
+    transform: translateY(-10px) scale(1.04);
+  }
 }
-.gm-press-options {
+@keyframes gmLiveDotPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+/* 横並び円形3択ボタン（1タップで浮き上がり → 再タップで発言） */
+.gm-press-orb-row {
   display: flex;
-  flex-direction: column;
-  background: rgba(10, 14, 20, 0.80);
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  align-items: flex-end;
+  justify-content: center;
+  gap: 18px;
+  padding: 12px 4px 2px;
 }
-.gm-press-opt-row {
-  width: 100%;
-  text-align: left;
+.gm-press-orb {
+  appearance: none;
+  -webkit-appearance: none;
   background: transparent;
   border: none;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 11px 12px;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
   cursor: pointer;
   touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color 0.14s ease;
+  transition: opacity 0.16s ease, transform 0.16s ease;
 }
-.gm-press-opt-row:last-child {
-  border-bottom: none;
+.gm-press-orb.is-dimmed {
+  opacity: 0.44;
+  transform: scale(0.95);
 }
-.gm-press-opt-row:hover {
-  background: rgba(255, 255, 255, 0.05);
+.gm-press-orb.is-dimmed:hover {
+  opacity: 0.78;
 }
-.gm-press-opt-row.is-selected {
-  background: rgba(46, 204, 113, 0.14);
+.gm-press-orb-circle {
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: rgba(20, 24, 30, 0.86);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px;
+  box-sizing: border-box;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.18s ease;
 }
-.gm-press-opt-label {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text-main);
-  line-height: 1.35;
+.gm-press-orb:hover .gm-press-orb-circle {
+  border-color: rgba(255, 255, 255, 0.36);
+  background: rgba(28, 34, 42, 0.90);
 }
-.gm-press-opt-row.is-selected .gm-press-opt-label {
+.gm-press-orb.is-armed .gm-press-orb-circle {
+  background: rgba(22, 34, 30, 0.94);
+  border: 2px solid var(--accent-green);
+  transform: translateY(-10px) scale(1.04);
+  animation: gmOrbRise 0.20s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.gm-press-orb-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #cbd5e1;
+  flex-shrink: 0;
+  transition: color 0.16s ease;
+}
+.gm-press-orb.is-armed .gm-press-orb-ico {
   color: var(--accent-green);
+}
+.gm-press-orb-name {
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.22;
+  color: var(--text-main);
+  text-align: center;
+  word-break: keep-all;
+}
+.gm-press-orb.is-armed .gm-press-orb-name {
+  color: #ffffff;
+}
+.gm-press-orb-cue {
+  min-height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--accent-green);
+  white-space: nowrap;
+}
+
+/* 発言確定後の「セリフ ＋ 影響」パネル */
+.gm-press-reaction {
+  padding: 12px 14px 10px;
+  background: rgba(14, 18, 24, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-top: 1px solid rgba(46, 204, 113, 0.34);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  animation: gmReactionReveal 0.22s ease-out;
+}
+.gm-press-reaction.is-bold {
+  border-top-color: rgba(245, 158, 11, 0.45);
+}
+.gm-press-reaction.is-calm {
+  border-top-color: rgba(125, 211, 252, 0.38);
+}
+.gm-press-speech-quote {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.56;
+  color: #ffffff;
+}
+.gm-press-reaction-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11.5px;
+}
+.gm-press-reaction-meta-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  min-width: 0;
+}
+.gm-press-meta-pair {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.gm-press-meta-label {
+  color: var(--text-muted);
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.gm-press-meta-val {
+  color: var(--accent-green);
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.gm-press-meta-val.is-warn {
+  color: var(--warn-yellow);
+}
+.gm-press-meta-val.is-neg {
+  color: var(--danger-red);
 }
 
 /* ---------- Scene 4: 翌朝の一面（朝刊スポーツ紙シンプル表示） ---------- */
@@ -47341,15 +47538,32 @@ body:not(.main-menu-active) .tab-view {
   .gm-cinema-body {
     padding: 4px 14px 8px;
   }
+  .gm-pov-question-hud {
+    padding: 8px 12px 9px;
+  }
   .gm-press-question {
-    font-size: 13px;
+    font-size: 12.8px;
     line-height: 1.48;
   }
-  .gm-press-opt-row {
-    padding: 9px 11px;
+  .gm-press-orb-row {
+    gap: 14px;
+    padding: 10px 2px 0;
   }
-  .gm-press-opt-label {
-    font-size: 12.5px;
+  .gm-press-orb-circle {
+    width: 84px;
+    height: 84px;
+    padding: 6px;
+    gap: 4px;
+  }
+  .gm-press-orb-name {
+    font-size: 11px;
+  }
+  .gm-press-reaction {
+    padding: 11px 12px 9px;
+  }
+  .gm-press-speech-quote {
+    font-size: 13px;
+    line-height: 1.5;
   }
   .gm-cinema-topbar.hidden + .gm-cinema-body {
     padding-top: calc(max(var(--safe-top, 0px), 14px) + 6px);

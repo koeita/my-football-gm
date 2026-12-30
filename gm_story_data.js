@@ -471,33 +471,51 @@
       options: [
         {
           value: 'win_now',
-          label: '即戦力重視で最短距離の強化を図る',
+          orbLabel: '即戦力補強',
+          stance: '即戦力重視',
+          icon: 'bolt',
+          intent: '今夏の市場で実績ある即戦力を獲りにいき、最短距離でチーム力を引き上げる姿勢を打ち出す。',
+          label: '結果で応える。今夏の市場で勝てる即戦力を確実に整える',
           sub: '公約：即戦力補強',
           pledgeLabel: '即戦力重視',
           quote: '勝てる戦力を市場で確実に整える',
+          tone: 'bold',
+          reactionTag: '場内どよめく',
           boardDelta: 1,
           trustDelta: 2,
-          reaction: '会場からどよめきが起き、記者陣が即座にペンを走らせた。「今夏の市場で積極的に動く構えのようだ」'
+          reaction: '最前列からシャッター音が重なり、記者陣が一斉にキーボードを叩き始めた。「今夏の市場で大きく動く構えだ」と速報が走る。'
         },
         {
           value: 'youth_project',
-          label: '若手発掘とユース育成で未来を築く',
+          orbLabel: '若手育成',
+          stance: '若手・育成路線',
+          icon: 'sprout',
+          intent: '派手な大型補強を抑え、若手発掘とアカデミー昇格をクラブの柱に据える長期路線を示す。',
+          label: '目先の派手さより、若手発掘とアカデミーでクラブの未来を築く',
           sub: '公約：育成路線',
           pledgeLabel: '若手・育成軸',
           quote: 'アカデミーと若手の力で新しい時代を築く',
+          tone: 'normal',
+          reactionTag: '地元紙が頷く',
           boardDelta: 1,
           trustDelta: 0,
-          reaction: '地元紙の記者が大きく頷いた。「目先の派手さより、クラブの未来を見据えた長期プロジェクトを宣言した」'
+          reaction: '地元紙の記者が深く頷きながらメモを走らせた。育成への明確な投資姿勢に、会見場から静かな共感が広がる。'
         },
         {
           value: 'financial_discipline',
-          label: '規律ある財務で掘り出し物を見極める',
+          orbLabel: '財務規律',
+          stance: '財務規律',
+          icon: 'scale',
+          intent: '無謀な出費を戒め、予算規律を守りながら掘り出し物を見極める堅実経営を強調する。',
+          label: '身の丈を守り、規律ある財務で価値ある戦力を見極める',
           sub: '公約：財務健全',
           pledgeLabel: '財務規律重視',
           quote: '規律ある経営と賢明な補強で戦う',
+          tone: 'calm',
+          reactionTag: '冷静な評価',
           boardDelta: 3,
           trustDelta: -1,
-          reaction: '経済担当記者が満足そうにメモを取る一方、最前列の地元記者はやや慎重な表情を見せた。'
+          reaction: '経済担当記者が満足そうに頷く一方、最前列の番記者はやや慎重な眼差しでペンを動かした。'
         }
       ]
     },
@@ -510,33 +528,51 @@
       options: [
         {
           value: 'trust_manager',
-          label: 'ピッチのことは監督の裁量を全面尊重する',
+          orbLabel: '監督へ一任',
+          stance: '現場裁量を尊重',
+          icon: 'shield',
+          intent: 'ピッチ上の采配や起用は監督の裁量に委ね、フロントは勝てる環境づくりに徹する立場を明言する。',
+          label: 'ピッチの判断は監督に託す。フロントは勝てる環境づくりに徹する',
           sub: '現場尊重スタンス',
           pledgeLabel: '現場裁量尊重',
           quote: '監督が集中できる環境をフロントが全力で支える',
+          tone: 'calm',
+          reactionTag: '現場への信頼',
           boardDelta: -1,
           trustDelta: 5,
-          reaction: '「現場への強い信頼を示しましたね」と記者。ロッカールームには好意的に受け止められそうだ。'
+          reaction: '「現場の全権を尊重する明快なスタンスですね」とデスクが頷く。ロッカールームにも好意的に伝わりそうだ。'
         },
         {
           value: 'collaborate',
-          label: 'データと対話を重ね、二人三脚で方針を共有する',
+          orbLabel: '対話と協調',
+          stance: '対話とデータ協調',
+          icon: 'handshake',
+          intent: 'データ分析と密な対話を軸に、監督と二人三脚で戦術と編成の方向性を揃える考えを示す。',
+          label: 'データと対話を重ね、監督と二人三脚でクラブの軸を揃える',
           sub: '協調バランス型',
           pledgeLabel: '現場・フロント協調',
           quote: '対話とデータで監督と一つの方向を向く',
+          tone: 'normal',
+          reactionTag: '納得の空気',
           boardDelta: 2,
           trustDelta: 2,
-          reaction: '落ち着いた受け答えに会場は納得の空気。「近代的なクラブ運営の姿勢がうかがえる」と好評価だ。'
+          reaction: '落ち着いた受け答えに会場の空気が和らぐ。近代的なフロント運営への期待が、記者の手元に書き留められた。'
         },
         {
           value: 'results_first',
-          label: '情に流されず、結果がすべての実力主義を貫く',
+          orbLabel: '結果至上',
+          stance: '厳格・結果至上',
+          icon: 'flame',
+          intent: '情や過去の実績に流されず、立場を問わず結果のみを厳格な評価基準とする覚悟を突きつける。',
+          label: '馴れ合いは作らない。立場を問わず結果ですべてを評価する',
           sub: '厳格・結果至上主義',
           pledgeLabel: '結果至上主義',
           quote: '馴れ合いは不要、結果ですべてを評価する',
+          tone: 'bold',
+          reactionTag: '緊張が走る',
           boardDelta: 4,
           trustDelta: -4,
-          reaction: '会場の空気が一瞬ピンと張り詰めた。「監督にも選手にも厳しい基準を課す覚悟を示した」と速報が打たれた。'
+          reaction: '会場の空気が一瞬で張り詰めた。カメラのシャッターが立て続けに切れ、「監督にも厳しい基準を課す覚悟」と速報が打たれる。'
         }
       ]
     },
@@ -549,33 +585,51 @@
       options: [
         {
           value: 'ambitious',
-          label: '目標を上回る躍進を必ず見せる',
+          orbLabel: '目標超え',
+          stance: '目標超え宣言',
+          icon: 'crown',
+          intent: '{targetLabel}を通過点と位置づけ、さらに上の順位へ挑む強気な姿勢をサポーターへ約束する。',
+          label: '{targetLabel}は通過点にすぎない。さらなる高みを必ず見せる',
           sub: '強気宣言（達成時高評価 / 未達時厳格）',
           pledgeLabel: '目標超え宣言',
           quote: '{targetLabel}は通過点、さらなる高みへ挑む',
+          tone: 'bold',
+          reactionTag: 'フラッシュ集中',
           boardDelta: 1,
           trustDelta: 1,
-          reaction: 'フラッシュが一斉に焚かれた。「新GM、就任初日から堂々の強気宣言！」――翌朝の一面見出しが確定した。'
+          reaction: '一斉にフラッシュが焚かれ、会見場が白く弾けた。「新GM、初日から堂々の強気宣言」――翌朝の一面見出しが決まった瞬間だ。'
         },
         {
           value: 'realistic',
-          label: '掲げた目標を確実に達成することに集中する',
+          orbLabel: '目標必達',
+          stance: '目標必達',
+          icon: 'target',
+          intent: '大言壮語を避け、まずは{targetLabel}を確実に掴み取る現実的な決意を一戦必勝で伝える。',
+          label: 'まずは{targetLabel}を確実に掴み取る。一戦ずつ結果で証明する',
           sub: '堅実宣言（標準バランス）',
           pledgeLabel: '目標必達',
           quote: 'まずは{targetLabel}を確実に掴み取る',
+          tone: 'normal',
+          reactionTag: '堅実な手応え',
           boardDelta: 2,
           trustDelta: 1,
-          reaction: '番記者は静かに頷いた。「地に足のついた言葉で、クラブの現在地を冷静に見据えている印象だ」'
+          reaction: '番記者が静かに頷き、メモを閉じた。大言壮語を避け、クラブの現在地を見据えた現実的な言葉が好印象を残した。'
         },
         {
           value: 'foundation',
-          label: '結果だけでなく、誇れる土台と戦う姿勢を示す',
+          orbLabel: '土台重視',
+          stance: '土台と戦う姿勢',
+          icon: 'shield',
+          intent: '目先の順位以上に、90分間誇れるフットボールと長く戦い抜けるクラブの土台を築く誓いを語る。',
+          label: '順位以上に、90分間誇れるフットボールと揺るがない土台を築く',
           sub: '土台重視（序盤の重圧軽減）',
           pledgeLabel: '土台と姿勢重視',
           quote: '90分間戦い抜く誇り高きクラブを築き上げる',
+          tone: 'calm',
+          reactionTag: '静かな拍手',
           boardDelta: 0,
           trustDelta: 2,
-          reaction: '誠実なトーンに会場から控えめな拍手が起きた。派手さはないが、堅実な支持を集めそうだ。'
+          reaction: '誠実な語り口に、会場の奥から控えめな拍手が起きた。派手な言葉はなくとも、長く支持される言葉として響いた。'
         }
       ]
     }
@@ -724,11 +778,12 @@
   }
 
   function buildPressConferenceQuestions(ctx = {}) {
+    const cleanTarget = _cleanPrologueTargetLabel(ctx.targetLabel || '上位進出');
     const vars = {
       clubName: ctx.clubName || 'クラブ',
       gmName: ctx.gmName || 'L. Vance',
       divCode: ctx.divCode || 'ENG-D1',
-      targetLabel: ctx.targetLabel || '上位進出'
+      targetLabel: cleanTarget
     };
     return GM_PRESS_CONFERENCE_QUESTIONS.map(q => ({
       id: q.id,
@@ -738,7 +793,10 @@
       question: _fillTemplate(q.questionTemplate, vars),
       options: q.options.map(opt => ({
         ...opt,
-        quote: _fillTemplate(opt.quote, vars)
+        intent: _fillTemplate(opt.intent || '', vars),
+        label: _fillTemplate(opt.label, vars),
+        quote: _fillTemplate(opt.quote, vars),
+        reaction: _fillTemplate(opt.reaction, vars)
       }))
     }));
   }
