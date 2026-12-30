@@ -60198,27 +60198,49 @@ function getDefaultClubIdentityForClub(club) {
     return { primary: ap, secondary: baseHome.primary };
   })();
 
+  const baseHomeObj = {
+    primary: baseHome.primary,
+    secondary: baseHome.secondary,
+    accent: baseHome.accent || emblem.accentColor,
+    shortsColor: baseHome.shortsColor || baseHome.secondary,
+    socksColor: baseHome.socksColor || baseHome.primary,
+    pattern: baseHome.pattern || emblem.pattern || 'solid',
+    collar: baseHome.collar || 'crew',
+    sleeve: baseHome.sleeve || 'standard'
+  };
+  const baseAwayObj = {
+    primary: baseAway.primary,
+    secondary: baseAway.secondary,
+    accent: baseAway.accent || emblem.accentColor,
+    shortsColor: baseAway.shortsColor || baseAway.secondary,
+    socksColor: baseAway.socksColor || baseAway.primary,
+    pattern: baseAway.pattern || 'solid',
+    collar: baseAway.collar || 'crew',
+    sleeve: baseAway.sleeve || 'standard'
+  };
+  const rawThird = (mapKit && mapKit.third)
+    || (typeof buildDefaultThirdKit === 'function'
+      ? buildDefaultThirdKit(baseHomeObj, baseAwayObj, emblem.accentColor)
+      : { primary: '#111827', secondary: '#f8fafc', accent: emblem.accentColor, shortsColor: '#111827', socksColor: '#111827' });
+  const baseThirdObj = {
+    primary: rawThird.primary,
+    secondary: rawThird.secondary,
+    accent: rawThird.accent || emblem.accentColor,
+    shortsColor: rawThird.shortsColor || rawThird.secondary,
+    socksColor: rawThird.socksColor || rawThird.primary,
+    pattern: rawThird.pattern || 'solid',
+    collar: rawThird.collar || 'crew',
+    sleeve: rawThird.sleeve || 'standard'
+  };
+
   return {
     name: (baseDef && baseDef.name) || (club && club.name) || '',
     displayShortName: '',
     emblem,
     kit: {
-      home: {
-        primary: baseHome.primary,
-        secondary: baseHome.secondary,
-        accent: baseHome.accent || emblem.accentColor,
-        pattern: baseHome.pattern || emblem.pattern || 'solid',
-        collar: baseHome.collar || 'crew',
-        sleeve: baseHome.sleeve || 'standard'
-      },
-      away: {
-        primary: baseAway.primary,
-        secondary: baseAway.secondary,
-        accent: baseAway.accent || emblem.accentColor,
-        pattern: baseAway.pattern || 'solid',
-        collar: baseAway.collar || 'crew',
-        sleeve: baseAway.sleeve || 'standard'
-      }
+      home: baseHomeObj,
+      away: baseAwayObj,
+      third: baseThirdObj
     }
   };
 }
@@ -60241,18 +60263,29 @@ function createClubIdentityDraft(club, initialSubtab = 'emblem') {
   const normalizeSide = (side, fallbackPattern) => {
     const rawPat = (side && side.pattern) || fallbackPattern || 'solid';
     const isSleeveSplit = rawPat === 'sleeve-split';
+    const pri = (side && side.primary) || '#1e3a8a';
+    const sec = (side && side.secondary) || '#ffffff';
     return {
-      primary: (side && side.primary) || '#1e3a8a',
-      secondary: (side && side.secondary) || '#ffffff',
+      primary: pri,
+      secondary: sec,
       accent: (side && side.accent) || resolvedEmb.accentColor || '#f5c542',
+      shortsColor: (side && side.shortsColor) || sec,
+      socksColor: (side && side.socksColor) || pri,
       pattern: isSleeveSplit ? 'solid' : rawPat,
       collar: (side && side.collar) || 'crew',
       sleeve: (side && side.sleeve) || (isSleeveSplit ? 'raglan' : 'standard')
     };
   };
 
+  const homeNorm = normalizeSide(resolvedKit.home, resolvedEmb.pattern || 'solid');
+  const awayNorm = normalizeSide(resolvedKit.away, 'solid');
+  const thirdFallback = typeof buildDefaultThirdKit === 'function'
+    ? buildDefaultThirdKit(homeNorm, awayNorm, resolvedEmb.accentColor)
+    : { primary: '#111827', secondary: '#f8fafc', accent: resolvedEmb.accentColor || '#f5c542', shortsColor: '#111827', socksColor: '#111827' };
+  const thirdNorm = normalizeSide(resolvedKit.third || thirdFallback, 'solid');
+
   return {
-    subtab: ['emblem', 'home', 'away'].includes(initialSubtab) ? initialSubtab : 'emblem',
+    subtab: ['emblem', 'home', 'away', 'third'].includes(initialSubtab) ? initialSubtab : 'emblem',
     clubName: String((club && club.name) || '').trim(),
     displayShortName: String((club && club.displayShortName) || '').trim(),
     emblem: {
@@ -60266,8 +60299,9 @@ function createClubIdentityDraft(club, initialSubtab = 'emblem') {
       code: String(resolvedEmb.code || (club && club.shortCode) || 'LFC').slice(0, 4).toUpperCase()
     },
     kit: {
-      home: normalizeSide(resolvedKit.home, resolvedEmb.pattern || 'solid'),
-      away: normalizeSide(resolvedKit.away, 'solid')
+      home: homeNorm,
+      away: awayNorm,
+      third: thirdNorm
     }
   };
 }
@@ -60292,19 +60326,33 @@ function applyPlayerClubIdentity(club, nextEmblem, nextKit, options = {}) {
     _customized: true
   };
 
-  const buildKitSide = (src, fallbackPat) => ({
-    primary: (src && src.primary) || embObj.primaryColor,
-    secondary: (src && src.secondary) || embObj.secondaryColor,
-    accent: (src && src.accent) || embObj.accentColor,
-    pattern: (src && src.pattern) || fallbackPat || 'solid',
-    collar: (src && src.collar) || 'crew',
-    sleeve: (src && src.sleeve) || 'standard',
-    _customized: true
-  });
+  const buildKitSide = (src, fallbackPat, fallbackDef) => {
+    const pri = (src && src.primary) || (fallbackDef && fallbackDef.primary) || embObj.primaryColor;
+    const sec = (src && src.secondary) || (fallbackDef && fallbackDef.secondary) || embObj.secondaryColor;
+    return {
+      primary: pri,
+      secondary: sec,
+      accent: (src && src.accent) || (fallbackDef && fallbackDef.accent) || embObj.accentColor,
+      shortsColor: (src && src.shortsColor) || (fallbackDef && fallbackDef.shortsColor) || sec,
+      socksColor: (src && src.socksColor) || (fallbackDef && fallbackDef.socksColor) || pri,
+      pattern: (src && src.pattern) || fallbackPat || 'solid',
+      collar: (src && src.collar) || 'crew',
+      sleeve: (src && src.sleeve) || 'standard',
+      _customized: true
+    };
+  };
+
+  const homeBuilt = buildKitSide(nextKit.home, embObj.pattern, null);
+  const awayBuilt = buildKitSide(nextKit.away, 'solid', null);
+  const thirdFallback = typeof buildDefaultThirdKit === 'function'
+    ? buildDefaultThirdKit(homeBuilt, awayBuilt, embObj.accentColor)
+    : { primary: '#111827', secondary: '#f8fafc', accent: embObj.accentColor, shortsColor: '#111827', socksColor: '#111827' };
+  const thirdBuilt = buildKitSide(nextKit.third, 'solid', thirdFallback);
 
   const kitObj = {
-    home: buildKitSide(nextKit.home, embObj.pattern),
-    away: buildKitSide(nextKit.away, 'solid'),
+    home: homeBuilt,
+    away: awayBuilt,
+    third: thirdBuilt,
     _customized: true
   };
 
@@ -60328,6 +60376,7 @@ function applyPlayerClubIdentity(club, nextEmblem, nextKit, options = {}) {
     target.kit = {
       home: Object.assign({}, kitObj.home),
       away: Object.assign({}, kitObj.away),
+      third: Object.assign({}, kitObj.third),
       _customized: true
     };
     target.primaryColor = kitObj.home.primary;
@@ -60435,17 +60484,20 @@ function syncClubIdentityPreviewDom(club) {
   const emb = _clubIdentityDraft.emblem;
   const hKit = _clubIdentityDraft.kit.home;
   const aKit = _clubIdentityDraft.kit.away;
+  const tKit = _clubIdentityDraft.kit.third;
 
   const mainStage = modal.querySelector('#club-identity-preview-main');
   if (mainStage) {
     const isZoomed = mainStage.classList.contains('is-zoomed');
-    if (subtab === 'emblem') {
+    const isKitTab = subtab === 'home' || subtab === 'away' || subtab === 'third';
+    mainStage.classList.toggle('is-full-kit', isKitTab);
+    if (!isKitTab) {
       const embSz = isZoomed ? 168 : 78;
       mainStage.innerHTML = typeof getClubEmblemSvgFromConfig === 'function'
         ? getClubEmblemSvgFromConfig(emb, embSz, 'club-identity-preview-emblem')
         : '';
     } else {
-      const sideKit = subtab === 'away' ? aKit : hKit;
+      const sideKit = subtab === 'away' ? aKit : (subtab === 'third' ? tKit : hKit);
       mainStage.innerHTML = typeof buildClubUniformSvg === 'function'
         ? buildClubUniformSvg(club, { name: club.shortName || emb.code || 'CLUB', squadNumber: 10 }, {
           kitType: subtab,
@@ -60453,8 +60505,9 @@ function syncClubIdentityPreviewDom(club) {
           emblemConfig: emb,
           overrideKitSpec: sideKit,
           overrideCode: emb.code,
-          width: isZoomed ? 174 : 76,
-          height: isZoomed ? 188 : 84,
+          showFullKit: true,
+          width: isZoomed ? 124 : 52,
+          height: isZoomed ? 225 : 94,
           allowGkOverride: false
         })
         : '';
@@ -60467,8 +60520,16 @@ function syncClubIdentityPreviewDom(club) {
 
   const clashWarn = modal.querySelector('#club-identity-clash-warning');
   if (clashWarn && typeof getColorDistance === 'function') {
-    const dist = getColorDistance(hKit.primary, aKit.primary);
-    clashWarn.classList.toggle('hidden', dist >= 125);
+    if (subtab === 'third' && tKit) {
+      const dH = getColorDistance(tKit.primary, hKit.primary);
+      const dA = getColorDistance(tKit.primary, aKit.primary);
+      clashWarn.textContent = 'HOME・AWAYと色が近いため自動切替時に選ばれにくい場合があります';
+      clashWarn.classList.toggle('hidden', dH >= 120 || dA >= 120);
+    } else {
+      const dist = getColorDistance(hKit.primary, aKit.primary);
+      clashWarn.textContent = 'H/Aの色差が近いため試合時に3RDまたは自動補色へ切替わる場合があります';
+      clashWarn.classList.toggle('hidden', dist >= 125);
+    }
   }
 }
 
@@ -60481,7 +60542,8 @@ function renderClubIdentityModal() {
   const editable = isClubIdentityEditablePeriod();
   const subtab = _clubIdentityDraft.subtab;
   const emb = _clubIdentityDraft.emblem;
-  const sideKit = subtab === 'away' ? _clubIdentityDraft.kit.away : _clubIdentityDraft.kit.home;
+  const sideKeyResolved = (subtab === 'away' || subtab === 'third') ? subtab : 'home';
+  const sideKit = _clubIdentityDraft.kit[sideKeyResolved] || _clubIdentityDraft.kit.home;
 
   const statusEl = modal.querySelector('#club-identity-modal-status');
   if (statusEl) {
@@ -60598,7 +60660,7 @@ function renderClubIdentityModal() {
       </div>
     `;
   } else {
-    const sideKey = subtab === 'away' ? 'away' : 'home';
+    const sideKey = sideKeyResolved;
     const kitPatChips = kitCatalog.patterns.map(p => {
       const sel = sideKit.pattern === p.id;
       const locked = !isOwners && ownersKitPatIds.has(p.id);
@@ -60622,7 +60684,7 @@ function renderClubIdentityModal() {
     rowsHtml = `
       ${awayCopyBar}
       <div class="ui-kv-row">
-        <div class="ui-kv-label">ベース色</div>
+        <div class="ui-kv-label">シャツ主色</div>
         <div class="ui-kv-content">${buildClubIdentitySwatchRowHtml(`${sideKey}.primary`, sideKit.primary, !editable)}</div>
       </div>
       <div class="ui-kv-row">
@@ -60632,6 +60694,14 @@ function renderClubIdentityModal() {
       <div class="ui-kv-row">
         <div class="ui-kv-label">襟・袖色</div>
         <div class="ui-kv-content">${buildClubIdentitySwatchRowHtml(`${sideKey}.accent`, sideKit.accent, !editable)}</div>
+      </div>
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">ズボン色</div>
+        <div class="ui-kv-content">${buildClubIdentitySwatchRowHtml(`${sideKey}.shortsColor`, sideKit.shortsColor || sideKit.secondary, !editable)}</div>
+      </div>
+      <div class="ui-kv-row">
+        <div class="ui-kv-label">ソックス色</div>
+        <div class="ui-kv-content">${buildClubIdentitySwatchRowHtml(`${sideKey}.socksColor`, sideKit.socksColor || sideKit.primary, !editable)}</div>
       </div>
       <div class="ui-kv-row is-stacked">
         <div class="ui-kv-label">柄 (${kitCatalog.patterns.length})</div>
@@ -60688,6 +60758,7 @@ function bindClubIdentityModalEvents() {
     if (scope === 'emblem') _clubIdentityDraft.emblem[prop] = val;
     else if (scope === 'home') _clubIdentityDraft.kit.home[prop] = val;
     else if (scope === 'away') _clubIdentityDraft.kit.away[prop] = val;
+    else if (scope === 'third') _clubIdentityDraft.kit.third[prop] = val;
   };
 
   modal.addEventListener('click', (e) => {
@@ -60762,7 +60833,7 @@ function bindClubIdentityModalEvents() {
         _clubIdentityDraft.emblem.primaryColor = _clubIdentityDraft.emblem.secondaryColor;
         _clubIdentityDraft.emblem.secondaryColor = tmp;
       } else {
-        const side = st === 'away' ? _clubIdentityDraft.kit.away : _clubIdentityDraft.kit.home;
+        const side = st === 'away' ? _clubIdentityDraft.kit.away : (st === 'third' ? _clubIdentityDraft.kit.third : _clubIdentityDraft.kit.home);
         const tmp = side.primary;
         side.primary = side.secondary;
         side.secondary = tmp;
@@ -60776,6 +60847,8 @@ function bindClubIdentityModalEvents() {
       _clubIdentityDraft.kit.away.primary = h.secondary;
       _clubIdentityDraft.kit.away.secondary = h.primary;
       _clubIdentityDraft.kit.away.accent = h.accent;
+      _clubIdentityDraft.kit.away.shortsColor = h.primary;
+      _clubIdentityDraft.kit.away.socksColor = h.secondary;
       renderClubIdentityModal();
       return;
     }
@@ -60808,16 +60881,26 @@ function bindClubIdentityModalEvents() {
         _clubIdentityDraft.emblem.secondaryColor = sCol;
         _clubIdentityDraft.emblem.accentColor = aCol;
       } else if (typeof KIT_PARTS_CATALOG !== 'undefined') {
-        const side = st === 'away' ? _clubIdentityDraft.kit.away : _clubIdentityDraft.kit.home;
-        const pCol = st === 'away'
-          ? pickDistColor(_clubIdentityDraft.kit.home.primary, 140)
-          : pick(pal);
+        const side = st === 'away' ? _clubIdentityDraft.kit.away : (st === 'third' ? _clubIdentityDraft.kit.third : _clubIdentityDraft.kit.home);
+        let pCol = pick(pal);
+        if (st === 'away') {
+          pCol = pickDistColor(_clubIdentityDraft.kit.home.primary, 140);
+        } else if (st === 'third') {
+          const hPri = _clubIdentityDraft.kit.home.primary;
+          const aPri = _clubIdentityDraft.kit.away.primary;
+          const farBoth = pal.filter(c => typeof getColorDistance === 'function'
+            ? (getColorDistance(hPri, c) >= 130 && getColorDistance(aPri, c) >= 130)
+            : (c !== hPri && c !== aPri));
+          pCol = farBoth.length > 0 ? pick(farBoth) : pickDistColor(hPri, 130);
+        }
         const sCol = pickDistColor(pCol, 120);
         const aCol = pick(pal.filter(c => c !== pCol));
         const kitPatPool = isOwnersRand ? KIT_PARTS_CATALOG.patterns : KIT_PARTS_CATALOG.patterns.filter(x => !lockedKitPats.has(x.id));
         side.primary = pCol;
         side.secondary = sCol;
         side.accent = aCol;
+        side.shortsColor = Math.random() < 0.65 ? sCol : pCol;
+        side.socksColor = Math.random() < 0.7 ? pCol : sCol;
         side.pattern = pick(kitPatPool.length ? kitPatPool : KIT_PARTS_CATALOG.patterns).id;
         side.collar = pick(KIT_PARTS_CATALOG.collars).id;
         side.sleeve = pick(KIT_PARTS_CATALOG.sleeves).id;
@@ -60836,6 +60919,7 @@ function bindClubIdentityModalEvents() {
       }
       else if (st === 'home') _clubIdentityDraft.kit.home = Object.assign({}, def.kit.home);
       else if (st === 'away') _clubIdentityDraft.kit.away = Object.assign({}, def.kit.away);
+      else if (st === 'third') _clubIdentityDraft.kit.third = Object.assign({}, def.kit.third);
       renderClubIdentityModal();
       return;
     }
@@ -60849,6 +60933,7 @@ function bindClubIdentityModalEvents() {
         _clubIdentityDraft.emblem = Object.assign({}, def.emblem);
         _clubIdentityDraft.kit.home = Object.assign({}, def.kit.home);
         _clubIdentityDraft.kit.away = Object.assign({}, def.kit.away);
+        _clubIdentityDraft.kit.third = Object.assign({}, def.kit.third);
         renderClubIdentityModal();
         if (typeof showToast === 'function') {
           showToast(`${_clubIdentityDraft.clubName} を初期値に戻しました`, 'info');

@@ -3081,10 +3081,12 @@ function extractUniformBackName(playerObj) {
 
 function resolveUniformStyleSpec(club, playerObj, options = {}) {
   const safeHex = (val, fallback) => (/^#[0-9a-fA-F]{6}$/.test(String(val || '').trim()) ? String(val).trim() : fallback);
-  const kitType = options.kitType === 'away' ? 'away' : 'home';
+  const kitType = (options.kitType === 'away' || options.kitType === 'third') ? options.kitType : 'home';
   let kitPrimary = '#2ecc71';
   let kitSecondary = '#ffffff';
   let kitAccent = '#f39c12';
+  let shortsColor = null;
+  let socksColor = null;
   let pattern = 'solid';
   let collar = 'crew';
   let sleeve = 'standard';
@@ -3100,16 +3102,20 @@ function resolveUniformStyleSpec(club, playerObj, options = {}) {
     kitPrimary = safeHex(ov.primary, kitPrimary);
     kitSecondary = safeHex(ov.secondary, kitSecondary);
     kitAccent = safeHex(ov.accent, kitSecondary);
+    shortsColor = safeHex(ov.shortsColor, kitSecondary);
+    socksColor = safeHex(ov.socksColor, kitPrimary);
     pattern = ov.pattern || 'solid';
     collar = ov.collar || 'crew';
     sleeve = ov.sleeve || 'standard';
   } else if (typeof resolveClubKit === 'function' && resolvedClub) {
     const kitSpec = resolveClubKit(resolvedClub);
-    const sideSpec = kitSpec && (kitType === 'away' ? kitSpec.away : kitSpec.home);
+    const sideSpec = kitSpec && (kitSpec[kitType] || kitSpec.home);
     if (sideSpec) {
       kitPrimary = safeHex(sideSpec.primary, kitPrimary);
       kitSecondary = safeHex(sideSpec.secondary, kitSecondary);
       kitAccent = safeHex(sideSpec.accent, (emb && emb.accentColor) ? safeHex(emb.accentColor, kitSecondary) : kitSecondary);
+      shortsColor = safeHex(sideSpec.shortsColor, kitSecondary);
+      socksColor = safeHex(sideSpec.socksColor, kitPrimary);
       if (sideSpec.pattern) pattern = sideSpec.pattern;
       if (sideSpec.collar) collar = sideSpec.collar;
       if (sideSpec.sleeve) sleeve = sideSpec.sleeve;
@@ -3119,11 +3125,14 @@ function resolveUniformStyleSpec(club, playerObj, options = {}) {
     kitSecondary = safeHex(resolvedClub.secondaryColor || (emb && emb.secondaryColor), kitSecondary);
   }
 
+  if (!shortsColor) shortsColor = kitSecondary;
+  if (!socksColor) socksColor = kitPrimary;
+
   if (!options.overrideKitSpec && emb) {
     if (!resolvedClub || !resolvedClub.kit || !(resolvedClub.kit[kitType] && resolvedClub.kit[kitType].accent)) {
       kitAccent = safeHex(emb.accentColor, kitAccent);
     }
-    if ((!resolvedClub || !resolvedClub.kit || !(resolvedClub.kit[kitType] && resolvedClub.kit[kitType].pattern)) && emb.pattern) {
+    if (kitType === 'home' && (!resolvedClub || !resolvedClub.kit || !(resolvedClub.kit[kitType] && resolvedClub.kit[kitType].pattern)) && emb.pattern) {
       pattern = emb.pattern;
     }
     if (emb.code || emb.symbol) clubCode = String(emb.code || emb.symbol).slice(0, 4).toUpperCase();
@@ -3145,6 +3154,8 @@ function resolveUniformStyleSpec(club, playerObj, options = {}) {
       primary: baseHex,
       secondary: subHex,
       accent: kitPrimary,
+      shortsColor: '#111827',
+      socksColor: '#111827',
       pattern: 'sleeve-split',
       collar: 'crew',
       sleeve: 'standard',
@@ -3158,6 +3169,8 @@ function resolveUniformStyleSpec(club, playerObj, options = {}) {
     primary: kitPrimary,
     secondary: kitSecondary,
     accent: kitAccent,
+    shortsColor,
+    socksColor,
     pattern,
     collar,
     sleeve,
@@ -3482,14 +3495,56 @@ function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
     ? `<text x="120" y="204" text-anchor="middle" fill="${spec.accent}" stroke="rgba(10,14,20,0.75)" stroke-width="2.6" paint-order="stroke fill" font-size="13.5" font-weight="800" letter-spacing="3.2" font-family="'Barlow Condensed',monospace" opacity="0.92">${spec.clubCode}</text>`
     : '';
 
-  const cls = ['club-uniform-svg', isFront ? 'is-front-view' : 'is-back-view', options.extraClass || ''].filter(Boolean).join(' ');
+  const showFullKit = Boolean(options.showFullKit);
+  const kitTypeLabel = spec.kitType === 'away' ? 'AWAY' : (spec.kitType === 'third' ? '3RD' : 'HOME');
+  const cls = ['club-uniform-svg', isFront ? 'is-front-view' : 'is-back-view', showFullKit ? 'is-full-kit' : '', options.extraClass || ''].filter(Boolean).join(' ');
   const ariaLabel = isFront
-    ? `${spec.clubCode} ユニフォーム (${spec.kitType === 'away' ? 'AWAY' : 'HOME'}) フロント`
-    : `${spec.clubCode} ユニフォーム (${spec.kitType === 'away' ? 'AWAY' : 'HOME'}) #${numStr}`;
+    ? `${spec.clubCode} ユニフォーム (${kitTypeLabel}) フロント`
+    : `${spec.clubCode} ユニフォーム (${kitTypeLabel}) #${numStr}`;
 
-  // 240x260 スタイリッシュなアスレチック・プロシルエット
+  // 240x260 スタイリッシュなアスレチック・プロシルエット（全身時は 240x436）
   const bodyPathD = 'M84 24.5 Q120 33 156 24.5 Q176 28.5 194 38 L224 96 Q209 107 192 112 L180 88 Q177 152 181 232 Q120 243 59 232 Q63 152 60 88 L48 112 Q31 107 16 96 L46 38 Q64 28.5 84 24.5 Z';
   const torsoPathD = 'M84 24.5 Q120 33 156 24.5 L182 34 L181 232 Q120 243 59 232 L58 34 Z';
+  const shortsPathD = 'M64 252 Q120 258 176 252 L188 335 Q158 344 127 337 L120 303 L113 337 Q82 344 52 335 Z';
+  const leftSockPathD = 'M77 354 L106 354 L104 409 Q103 422 92 422 L73 422 Q64 422 66 413 L75 404 Z';
+  const rightSockPathD = 'M134 354 L163 354 L165 404 L174 413 Q176 422 167 422 L148 422 Q137 422 136 409 Z';
+  const viewBoxStr = showFullKit ? '0 0 240 436' : '0 0 240 260';
+
+  const shortsSocksHtml = showFullKit ? `
+      <g filter="url(#${uid}_drop)">
+        <!-- ズボン（ショートパンツ） -->
+        <g clip-path="url(#${uid}_shorts)">
+          <rect x="48" y="248" width="144" height="102" fill="${spec.shortsColor}"/>
+          <!-- ウエストゴム帯 -->
+          <path d="M62 252 Q120 258 178 252 L179 266 Q120 272 61 266 Z" fill="rgba(0,0,0,0.16)"/>
+          <path d="M62 265 Q120 271 178 265" stroke="rgba(255,255,255,0.14)" stroke-width="1" fill="none"/>
+          <!-- 中央立体シーム＆裾ステッチ -->
+          <path d="M120 267 L120 304" stroke="rgba(0,0,0,0.28)" stroke-width="1.4" fill="none"/>
+          <path d="M52 329 Q82 338 113 331" stroke="rgba(0,0,0,0.24)" stroke-width="1.1" stroke-dasharray="3 2" fill="none"/>
+          <path d="M127 331 Q158 338 188 329" stroke="rgba(0,0,0,0.24)" stroke-width="1.1" stroke-dasharray="3 2" fill="none"/>
+          <rect x="48" y="248" width="144" height="102" fill="url(#${uid}_shade3d)" opacity="0.82"/>
+          <rect x="48" y="248" width="144" height="102" fill="url(#${uid}_vert3d)" opacity="0.65"/>
+        </g>
+        <path d="${shortsPathD}" fill="none" stroke="rgba(255,255,255,0.20)" stroke-width="1.4" stroke-linejoin="round"/>
+
+        <!-- ソックス（左右一対） -->
+        <g clip-path="url(#${uid}_sock_l)">
+          <rect x="62" y="350" width="48" height="76" fill="${spec.socksColor}"/>
+          <rect x="62" y="354" width="48" height="10" fill="rgba(0,0,0,0.16)"/>
+          <path d="M75 365 L107 365" stroke="rgba(255,255,255,0.18)" stroke-width="1.2" fill="none"/>
+          <rect x="62" y="350" width="48" height="76" fill="url(#${uid}_shade3d)" opacity="0.68"/>
+        </g>
+        <path d="${leftSockPathD}" fill="none" stroke="rgba(255,255,255,0.20)" stroke-width="1.3" stroke-linejoin="round"/>
+
+        <g clip-path="url(#${uid}_sock_r)">
+          <rect x="130" y="350" width="48" height="76" fill="${spec.socksColor}"/>
+          <rect x="130" y="354" width="48" height="10" fill="rgba(0,0,0,0.16)"/>
+          <path d="M133 365 L165 365" stroke="rgba(255,255,255,0.18)" stroke-width="1.2" fill="none"/>
+          <rect x="130" y="350" width="48" height="76" fill="url(#${uid}_shade3d)" opacity="0.68"/>
+        </g>
+        <path d="${rightSockPathD}" fill="none" stroke="rgba(255,255,255,0.20)" stroke-width="1.3" stroke-linejoin="round"/>
+      </g>
+  ` : '';
 
   // 脇下の通気レーザーホール（極小ドット列・非コンパクト時のみ）
   const ventDotsHtml = !compact
@@ -3519,7 +3574,7 @@ function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
     : '';
 
   return `
-    <svg class="${cls}" viewBox="0 0 240 260" width="${width}" height="${height}" role="img" aria-label="${ariaLabel}">
+    <svg class="${cls}" viewBox="${viewBoxStr}" width="${width}" height="${height}" role="img" aria-label="${ariaLabel}">
       <defs>
         <clipPath id="${uid}_body">
           <path d="${bodyPathD}"/>
@@ -3527,6 +3582,16 @@ function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
         <clipPath id="${uid}_torso">
           <path d="${torsoPathD}"/>
         </clipPath>
+        ${showFullKit ? `
+        <clipPath id="${uid}_shorts">
+          <path d="${shortsPathD}"/>
+        </clipPath>
+        <clipPath id="${uid}_sock_l">
+          <path d="${leftSockPathD}"/>
+        </clipPath>
+        <clipPath id="${uid}_sock_r">
+          <path d="${rightSockPathD}"/>
+        </clipPath>` : ''}
         <pattern id="${uid}_weave" width="5" height="5" patternUnits="userSpaceOnUse">
           <path d="M0 5 L5 0 M-1 1 L1 -1 M4 6 L6 4" stroke="#ffffff" stroke-width="0.5" opacity="0.035"/>
         </pattern>
@@ -3608,6 +3673,7 @@ function buildClubUniformSvg(club, playerOrOpts = {}, options = {}) {
         ${backNumberHtml}
         ${codeBadgeHtml}
       </g>
+      ${shortsSocksHtml}
     </svg>
   `.trim();
 }

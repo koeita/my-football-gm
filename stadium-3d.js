@@ -1082,6 +1082,8 @@ const Stadium3DViewer = (() => {
 
   function buildTeamKitMaterials3d(THREE, kitSpec, fieldHex, secHex, gkHex, gkSecHex) {
     const accHex = parseSafeColor(kitSpec && kitSpec.accent, secHex);
+    const shortsHex = parseSafeColor(kitSpec && kitSpec.shortsColor, secHex);
+    const socksHex = parseSafeColor(kitSpec && kitSpec.socksColor, fieldHex);
     const pattern = String((kitSpec && kitSpec.pattern) || 'solid').toLowerCase();
     const sleeveStyle = String((kitSpec && kitSpec.sleeve) || '').toLowerCase();
     const bodyTex = createKitPatternTexture3d(THREE, kitSpec, fieldHex, secHex, accHex);
@@ -1095,7 +1097,7 @@ const Stadium3DViewer = (() => {
       envMapIntensity: 0.25
     });
     const fieldShorts = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(secHex),
+      color: new THREE.Color(shortsHex),
       roughness: 0.76,
       metalness: 0.0,
       envMapIntensity: 0.25
@@ -1107,7 +1109,7 @@ const Stadium3DViewer = (() => {
       envMapIntensity: 0.25
     });
     const fieldSocks = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(fieldHex),
+      color: new THREE.Color(socksHex),
       roughness: 0.78,
       metalness: 0.0,
       envMapIntensity: 0.22

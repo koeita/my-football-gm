@@ -343,6 +343,88 @@ function isKitColorClash(hex1, hex2) {
   return false;
 }
 
+function buildDefaultThirdKit(homeKit, awayKit, accentColor) {
+  const hPri = (homeKit && homeKit.primary) || '#1e3a8a';
+  const aPri = (awayKit && awayKit.primary) || '#f8fafc';
+  const candidates = [
+    '#111827', '#f8fafc', '#f5c542', '#10b981', '#1d4ed8',
+    '#be123c', '#7c3aed', '#0f766e', '#ea580c', '#334155'
+  ];
+  let bestHex = '#111827';
+  let bestMinDist = -1;
+  for (const hex of candidates) {
+    const dHome = getColorDistance(hex, hPri);
+    const dAway = getColorDistance(hex, aPri);
+    const minD = Math.min(dHome, dAway);
+    if (minD > bestMinDist) {
+      bestMinDist = minD;
+      bestHex = hex;
+    }
+  }
+  const bLum = getColorLuminance(bestHex);
+  let secHex = (accentColor && getColorDistance(bestHex, accentColor) >= 120)
+    ? accentColor
+    : (bLum >= 145 ? '#111827' : '#f8fafc');
+  if (getColorDistance(bestHex, secHex) < 100) {
+    secHex = bLum >= 145 ? '#111827' : '#f8fafc';
+  }
+  const accHex = (accentColor && getColorDistance(bestHex, accentColor) >= 85) ? accentColor : secHex;
+  const shortsColor = bLum >= 175 ? secHex : bestHex;
+  const socksColor = bestHex;
+  return {
+    primary: bestHex,
+    secondary: secHex,
+    accent: accHex,
+    shortsColor,
+    socksColor,
+    pattern: 'solid',
+    collar: 'crew',
+    sleeve: 'standard'
+  };
+}
+
+function normalizeKitSideSpec(side, fallbackPrimary, fallbackSecondary, fallbackAccent, fallbackPattern) {
+  const pri = (side && side.primary) || fallbackPrimary || '#1e3a8a';
+  const sec = (side && side.secondary) || fallbackSecondary || '#ffffff';
+  const acc = (side && side.accent) || fallbackAccent || sec;
+  return {
+    primary: pri,
+    secondary: sec,
+    accent: acc,
+    shortsColor: (side && side.shortsColor) || sec,
+    socksColor: (side && side.socksColor) || pri,
+    pattern: (side && side.pattern) || fallbackPattern || 'solid',
+    collar: (side && side.collar) || 'crew',
+    sleeve: (side && side.sleeve) || 'standard',
+    _customized: Boolean(side && side._customized)
+  };
+}
+
+function ensureFullClubKitSpec(rawKit, accentHint) {
+  const rawHome = (rawKit && rawKit.home) || { primary: '#1e3a8a', secondary: '#ffffff' };
+  const home = normalizeKitSideSpec(rawHome, rawHome.primary, rawHome.secondary, accentHint || rawHome.secondary, rawHome.pattern || 'solid');
+  const rawAway = (rawKit && rawKit.away) || (() => {
+    const pLum = getColorLuminance(home.primary);
+    const sDist = getColorDistance(home.primary, home.secondary);
+    let awayPrimary = sDist >= 130 ? home.secondary : (pLum >= 145 ? '#162032' : '#f8fafc');
+    if (getColorDistance(home.primary, awayPrimary) < 130) {
+      awayPrimary = pLum >= 145 ? '#111827' : '#f8fafc';
+    }
+    return { primary: awayPrimary, secondary: home.primary };
+  })();
+  const away = normalizeKitSideSpec(rawAway, rawAway.primary, rawAway.secondary, accentHint || rawAway.secondary, rawAway.pattern || 'solid');
+  const defThird = buildDefaultThirdKit(home, away, accentHint || home.accent);
+  const third = (rawKit && rawKit.third)
+    ? normalizeKitSideSpec(rawKit.third, defThird.primary, defThird.secondary, defThird.accent, rawKit.third.pattern || 'solid')
+    : defThird;
+  return {
+    home,
+    away,
+    third,
+    _customized: Boolean(rawKit && rawKit._customized)
+  };
+}
+
 function resolveClubKit(clubOrId) {
   let clubObj = null;
   let clubId = '';
@@ -360,22 +442,26 @@ function resolveClubKit(clubOrId) {
     }
   }
 
+  const embHint = (clubObj && clubObj.emblem) || (clubId && CLUB_EMBLEM_MAP[clubId]) || null;
+  const accHint = (embHint && embHint.accentColor) || (clubObj && clubObj.accentColor) || null;
+
   if (clubObj && clubObj.kit && clubObj.kit.home && clubObj.kit.away) {
     const isCustom = Boolean(
       clubObj.customIdentity ||
       clubObj.kit._customized ||
       clubObj.kit.home._customized ||
-      clubObj.kit.away._customized
+      clubObj.kit.away._customized ||
+      (clubObj.kit.third && clubObj.kit.third._customized)
     );
     if (isCustom || !clubId || !CLUB_KIT_MAP[clubId]) {
-      return clubObj.kit;
+      return ensureFullClubKitSpec(clubObj.kit, accHint);
     }
   }
   if (clubId && CLUB_KIT_MAP[clubId]) {
-    return CLUB_KIT_MAP[clubId];
+    return ensureFullClubKitSpec(CLUB_KIT_MAP[clubId], accHint);
   }
   if (clubObj && clubObj.kit && clubObj.kit.home && clubObj.kit.away) {
-    return clubObj.kit;
+    return ensureFullClubKitSpec(clubObj.kit, accHint);
   }
 
   // 名前やIDから既知のクラブを検索
@@ -386,9 +472,12 @@ function resolveClubKit(clubOrId) {
       || allBigFive.find(c => c.id === clubId || c.name === clubName);
     if (matched) {
       if (matched.kit && matched.kit.home && matched.kit.away && (matched.customIdentity || matched.kit._customized)) {
-        return matched.kit;
+        return ensureFullClubKitSpec(matched.kit, (matched.emblem && matched.emblem.accentColor) || matched.accentColor || accHint);
       }
-      if (matched.id && CLUB_KIT_MAP[matched.id]) return CLUB_KIT_MAP[matched.id];
+      if (matched.id && CLUB_KIT_MAP[matched.id]) {
+        const mEmb = CLUB_EMBLEM_MAP[matched.id];
+        return ensureFullClubKitSpec(CLUB_KIT_MAP[matched.id], (mEmb && mEmb.accentColor) || accHint);
+      }
       clubObj = matched;
     }
   }
@@ -405,45 +494,74 @@ function resolveClubKit(clubOrId) {
   }
   const awaySecondary = pColor;
 
-  return {
+  return ensureFullClubKitSpec({
     home: { primary: pColor, secondary: sColor },
     away: { primary: awayPrimary, secondary: awaySecondary }
-  };
+  }, (emb && emb.accentColor) || accHint);
 }
 
-function resolveMatchKits(homeClub, awayClub) {
+function pickAutoNonClashKitType(kitSpec, opponentPrimaryHex, preferredOrder = ['home', 'away', 'third']) {
+  const spec = ensureFullClubKitSpec(kitSpec);
+  for (const kt of preferredOrder) {
+    const cand = spec[kt];
+    if (cand && !isKitColorClash(opponentPrimaryHex, cand.primary)) {
+      return kt;
+    }
+  }
+  return 'fallback';
+}
+
+function resolveMatchKits(homeClub, awayClub, options = {}) {
+  const opts = options || {};
   const hKitSpec = resolveClubKit(homeClub);
   const aKitSpec = resolveClubKit(awayClub);
+  const validTypes = new Set(['home', 'away', 'third']);
 
+  const reqHomeType = validTypes.has(opts.homeKitType) ? opts.homeKitType : 'home';
+  const reqAwayType = validTypes.has(opts.awayKitType) ? opts.awayKitType : null;
+
+  const homeCand = hKitSpec[reqHomeType] || hKitSpec.home;
   const homeActive = {
-    primary: hKitSpec.home.primary,
-    secondary: hKitSpec.home.secondary,
-    accent: hKitSpec.home.accent || hKitSpec.home.secondary,
-    pattern: hKitSpec.home.pattern || null,
-    sleeve: hKitSpec.home.sleeve || null,
-    collar: hKitSpec.home.collar || null,
-    text: getContrastTextColor(hKitSpec.home.primary)
+    primary: homeCand.primary,
+    secondary: homeCand.secondary,
+    accent: homeCand.accent || homeCand.secondary,
+    shortsColor: homeCand.shortsColor || homeCand.secondary,
+    socksColor: homeCand.socksColor || homeCand.primary,
+    pattern: homeCand.pattern || null,
+    sleeve: homeCand.sleeve || null,
+    collar: homeCand.collar || null,
+    text: getContrastTextColor(homeCand.primary),
+    kitType: reqHomeType
   };
 
-  let awayCand = aKitSpec.home;
-  if (isKitColorClash(homeActive.primary, awayCand.primary)) {
-    awayCand = aKitSpec.away;
-  }
-  if (isKitColorClash(homeActive.primary, awayCand.primary)) {
-    const hLum = getColorLuminance(homeActive.primary);
-    awayCand = hLum >= 140
-      ? { primary: '#111827', secondary: '#f5c542', accent: '#f5c542', pattern: 'solid' }
-      : { primary: '#f8fafc', secondary: '#1e293b', accent: '#1e293b', pattern: 'solid' };
+  let resolvedAwayType = reqAwayType;
+  let awayCand = null;
+  if (resolvedAwayType && aKitSpec[resolvedAwayType]) {
+    awayCand = aKitSpec[resolvedAwayType];
+  } else {
+    const autoType = pickAutoNonClashKitType(aKitSpec, homeActive.primary, ['home', 'away', 'third']);
+    resolvedAwayType = autoType;
+    if (autoType !== 'fallback' && aKitSpec[autoType]) {
+      awayCand = aKitSpec[autoType];
+    } else {
+      const hLum = getColorLuminance(homeActive.primary);
+      awayCand = hLum >= 140
+        ? { primary: '#111827', secondary: '#f5c542', accent: '#f5c542', shortsColor: '#111827', socksColor: '#111827', pattern: 'solid' }
+        : { primary: '#f8fafc', secondary: '#1e293b', accent: '#1e293b', shortsColor: '#1e293b', socksColor: '#f8fafc', pattern: 'solid' };
+    }
   }
 
   const awayActive = {
     primary: awayCand.primary,
     secondary: awayCand.secondary,
     accent: awayCand.accent || awayCand.secondary,
+    shortsColor: awayCand.shortsColor || awayCand.secondary,
+    socksColor: awayCand.socksColor || awayCand.primary,
     pattern: awayCand.pattern || null,
     sleeve: awayCand.sleeve || null,
     collar: awayCand.collar || null,
-    text: getContrastTextColor(awayCand.primary)
+    text: getContrastTextColor(awayCand.primary),
+    kitType: resolvedAwayType
   };
 
   const gkCandidates = [
@@ -474,6 +592,9 @@ function resolveMatchKits(homeClub, awayClub) {
   return {
     home: homeActive,
     away: awayActive,
+    homeKitType: reqHomeType,
+    awayKitType: resolvedAwayType,
+    isClash: isKitColorClash(homeActive.primary, awayActive.primary),
     homeGk,
     awayGk
   };
@@ -483,6 +604,8 @@ if (typeof window !== 'undefined') {
   window.CLUB_KIT_MAP = CLUB_KIT_MAP;
   window.getColorDistance = getColorDistance;
   window.getContrastTextColor = getContrastTextColor;
+  window.buildDefaultThirdKit = buildDefaultThirdKit;
+  window.pickAutoNonClashKitType = pickAutoNonClashKitType;
   window.resolveClubKit = resolveClubKit;
   window.resolveMatchKits = resolveMatchKits;
 }
