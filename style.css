@@ -7344,7 +7344,8 @@ body.modal-open .tab-view {
 
   .standings-table,
   .roster-table,
-  .market-table {
+  .market-table,
+  .shortlist-table {
     min-width: 580px !important;
     border-collapse: separate !important;
     border-spacing: 0 !important;
@@ -8606,9 +8607,11 @@ body.is-tactical-dragging .bench-sub-item * {
     background: #1a2720 !important;
   }
 
-  /* 選手市場テーブル：適性列・選手名列のsticky固定（モバイル） */
+  /* 選手市場・獲得ターゲットテーブル：適性列・選手名列のsticky固定（モバイル） */
   .market-table th.col-pos,
-  .market-table td.col-pos {
+  .market-table td.col-pos,
+  .shortlist-table th.col-pos,
+  .shortlist-table td.col-pos {
     position: -webkit-sticky !important;
     position: sticky !important;
     left: 0 !important;
@@ -8618,14 +8621,17 @@ body.is-tactical-dragging .bench-sub-item * {
     background-clip: border-box !important;
   }
 
-  .market-table thead th.col-pos {
+  .market-table thead th.col-pos,
+  .shortlist-table thead th.col-pos {
     top: 0 !important;
     z-index: 20 !important;
     background: #22272e !important;
   }
 
   .market-table th.col-name,
-  .market-table td.col-name {
+  .market-table td.col-name,
+  .shortlist-table th.col-name,
+  .shortlist-table td.col-name {
     position: -webkit-sticky !important;
     position: sticky !important;
     left: 42px !important;
@@ -8642,7 +8648,8 @@ body.is-tactical-dragging .bench-sub-item * {
     background-clip: border-box !important;
   }
 
-  .market-table thead th.col-name {
+  .market-table thead th.col-name,
+  .shortlist-table thead th.col-name {
     top: 0 !important;
     z-index: 20 !important;
     background: #22272e !important;
@@ -9355,7 +9362,11 @@ body.is-tactical-dragging .bench-sub-item * {
   .market-table th.col-pos,
   .market-table td.col-pos,
   .market-table th.col-name,
-  .market-table td.col-name {
+  .market-table td.col-name,
+  .shortlist-table th.col-pos,
+  .shortlist-table td.col-pos,
+  .shortlist-table th.col-name,
+  .shortlist-table td.col-name {
     background-clip: border-box !important;
     border-bottom: 1px solid #2a2e33 !important;
     border-left: none !important;
@@ -9368,7 +9379,9 @@ body.is-tactical-dragging .bench-sub-item * {
   .roster-table th.col-pos,
   .roster-table td.col-pos,
   .market-table th.col-pos,
-  .market-table td.col-pos {
+  .market-table td.col-pos,
+  .shortlist-table th.col-pos,
+  .shortlist-table td.col-pos {
     border-right: none !important;
     box-shadow: none !important;
   }
@@ -9378,7 +9391,9 @@ body.is-tactical-dragging .bench-sub-item * {
   .roster-table th.col-name,
   .roster-table td.col-name,
   .market-table th.col-name,
-  .market-table td.col-name {
+  .market-table td.col-name,
+  .shortlist-table th.col-name,
+  .shortlist-table td.col-name {
     border-right: 2px solid #3a3f45 !important;
     box-shadow: 4px 0 6px rgba(0, 0, 0, 0.5) !important;
   }
@@ -9388,7 +9403,9 @@ body.is-tactical-dragging .bench-sub-item * {
   .roster-table thead th.col-pos,
   .roster-table thead th.col-name,
   .market-table thead th.col-pos,
-  .market-table thead th.col-name {
+  .market-table thead th.col-name,
+  .shortlist-table thead th.col-pos,
+  .shortlist-table thead th.col-name {
     border-bottom: 2px solid #33383e !important;
   }
 
@@ -9397,20 +9414,24 @@ body.is-tactical-dragging .bench-sub-item * {
   .roster-table tbody tr:last-child td.col-pos,
   .roster-table tbody tr:last-child td.col-name,
   .market-table tbody tr:last-child td.col-pos,
-  .market-table tbody tr:last-child td.col-name {
+  .market-table tbody tr:last-child td.col-name,
+  .shortlist-table tbody tr:last-child td.col-pos,
+  .shortlist-table tbody tr:last-child td.col-name {
     border-bottom: none !important;
   }
 
   /* 非固定セルの罫線も同じ不透明色に揃えて、固定列との境目で線の濃さが変わらないようにする */
   .standings-table tbody td,
   .roster-table tbody td,
-  .market-table tbody td {
+  .market-table tbody td,
+  .shortlist-table tbody td {
     border-bottom-color: #2a2e33 !important;
   }
 
   .standings-table thead th,
   .roster-table thead th,
-  .market-table thead th {
+  .market-table thead th,
+  .shortlist-table thead th {
     border-bottom: 2px solid #33383e !important;
   }
 }
@@ -9812,8 +9833,46 @@ body.is-tactical-dragging .bench-sub-item * {
   }
 
   .market-table td.col-name .sub-badge,
-  .market-table td.col-name .roster-name-badges {
+  .market-table td.col-name .roster-name-badges,
+  .shortlist-table td.col-name .sub-badge {
     display: none !important;
+  }
+
+  .shortlist-table td.col-name .shortlist-name-wrap {
+    display: flex !important;
+    align-items: center !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .shortlist-table td.col-name .player-name-link {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-align: left !important;
+  }
+
+  .shortlist-table td.col-name .player-avatar.table-avatar {
+    width: 24px !important;
+    height: 24px !important;
+    flex-shrink: 0 !important;
+    margin: 0 !important;
+  }
+
+  .shortlist-table td.col-name .player-name-text {
+    display: block !important;
+    min-width: 0 !important;
+    font-size: 11px !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
   }
 
   /* --- 順位表 --- */
@@ -49644,7 +49703,7 @@ body:not(.main-menu-active) .tab-view {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 12px 16px 18px;
+  padding: 12px 16px calc(18px + var(--safe-bottom, 0px));
 }
 
 .job-market-footer {
@@ -50555,7 +50614,11 @@ body:not(.main-menu-active) #view-roster .roster-table td.col-name,
 body:not(.main-menu-active) #view-market .market-table th.col-pos,
 body:not(.main-menu-active) #view-market .market-table td.col-pos,
 body:not(.main-menu-active) #view-market .market-table th.col-name,
-body:not(.main-menu-active) #view-market .market-table td.col-name {
+body:not(.main-menu-active) #view-market .market-table td.col-name,
+body:not(.main-menu-active) #view-market .shortlist-table th.col-pos,
+body:not(.main-menu-active) #view-market .shortlist-table td.col-pos,
+body:not(.main-menu-active) #view-market .shortlist-table th.col-name,
+body:not(.main-menu-active) #view-market .shortlist-table td.col-name {
   background: #0f1318 !important;
   background-color: #0f1318 !important;
 }
@@ -50563,7 +50626,9 @@ body:not(.main-menu-active) #view-market .market-table td.col-name {
 body:not(.main-menu-active) #view-roster .roster-table thead th.col-pos,
 body:not(.main-menu-active) #view-roster .roster-table thead th.col-name,
 body:not(.main-menu-active) #view-market .market-table thead th.col-pos,
-body:not(.main-menu-active) #view-market .market-table thead th.col-name {
+body:not(.main-menu-active) #view-market .market-table thead th.col-name,
+body:not(.main-menu-active) #view-market .shortlist-table thead th.col-pos,
+body:not(.main-menu-active) #view-market .shortlist-table thead th.col-name {
   background: #0d1116 !important;
   background-color: #0d1116 !important;
 }
@@ -53420,6 +53485,7 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 .standings-table tbody tr:not(:last-child) td,
 .roster-table tbody tr:not(:last-child) td,
 .market-table tbody tr:not(:last-child) td,
+.shortlist-table tbody tr:not(:last-child) td,
 .cd-squad-table tbody tr:not(:last-child) td {
   border-bottom-color: rgba(255, 255, 255, 0.06) !important;
 }
@@ -53428,6 +53494,7 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
 .standings-table thead th,
 .roster-table thead th,
 .market-table thead th,
+.shortlist-table thead th,
 .cd-squad-table thead th {
   border-bottom-width: 1px !important;
   border-bottom-color: rgba(255, 255, 255, 0.08) !important;
