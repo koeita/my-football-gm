@@ -1517,7 +1517,7 @@ function advanceDeadlineHour(skipRender = false) {
     if (Array.isArray(gameState.outgoingOffers)) {
       gameState.outgoingOffers.forEach(o => {
         if (o && (o.dealType === 'buy' || o.dealType === 'loan' || !o.dealType) && (o.status === 'pending' || o.status === 'cpu_counter' || o.status === 'agreed')) {
-          o.status = 'expired';
+          stampOfferClosed(o, 'expired');
           o.resolvedDayIndex = gameState.currentDayIndex;
         }
       });
@@ -1525,7 +1525,7 @@ function advanceDeadlineHour(skipRender = false) {
     if (Array.isArray(gameState.incomingOffers)) {
       gameState.incomingOffers.forEach(o => {
         if (o && (o.status === 'pending' || o.status === 'negotiating' || o.status === 'cpu_revised' || o.status === 'counter_agreed' || o.status === 'personal_terms')) {
-          o.status = 'expired';
+          stampOfferClosed(o, 'expired');
         }
       });
     }
@@ -4615,7 +4615,7 @@ function syncPendingMegaOfferToIncomingOffers() {
   if (!offer) {
     for (const inc of gameState.incomingOffers) {
       if (inc && inc.isMegaOfferEvent && (inc.status === 'pending' || inc.status === 'negotiating' || inc.status === 'cpu_revised' || inc.status === 'counter_agreed' || inc.status === 'personal_terms')) {
-        inc.status = 'cancelled';
+        stampOfferClosed(inc, 'cancelled');
       }
     }
     return;
@@ -4625,7 +4625,7 @@ function syncPendingMegaOfferToIncomingOffers() {
   if (!target) {
     for (const inc of gameState.incomingOffers) {
       if (inc && inc.isMegaOfferEvent && (inc.status === 'pending' || inc.status === 'negotiating' || inc.status === 'cpu_revised' || inc.status === 'counter_agreed' || inc.status === 'personal_terms')) {
-        inc.status = 'cancelled';
+        stampOfferClosed(inc, 'cancelled');
       }
     }
     gameState.pendingMegaOffer = null;
@@ -4876,7 +4876,7 @@ function acceptPendingMegaOffer(options = {}) {
       if (!linkedInc.playerAvatarSnapshot && typeof buildOfferPlayerAvatarSnapshot === 'function') {
         linkedInc.playerAvatarSnapshot = buildOfferPlayerAvatarSnapshot(target);
       }
-      linkedInc.status = 'accepted';
+      stampOfferClosed(linkedInc, 'accepted');
       linkedInc.offerFee = offer.offerAmount;
     }
     if (typeof cancelOtherIncomingOffersForPlayer === 'function') {
@@ -4958,7 +4958,7 @@ function rejectPendingMegaOffer(options = {}) {
   if (Array.isArray(gameState.incomingOffers)) {
     for (const inc of gameState.incomingOffers) {
       if (inc && (inc.id === offer.linkedOfferId || (inc.isMegaOfferEvent && inc.playerId === offer.playerId))) {
-        inc.status = 'rejected';
+        stampOfferClosed(inc, 'rejected');
       }
     }
   }
@@ -9133,7 +9133,7 @@ function processSeasonEnd(isSkipped = false, options = null) {
     for (const o of gameState.outgoingOffers) {
       if (!o) continue;
       if ((o.dealType === 'buy' || o.dealType === 'loan' || !o.dealType) && (o.status === 'pending' || o.status === 'cpu_counter' || o.status === 'agreed')) {
-        o.status = 'expired';
+        stampOfferClosed(o, 'expired');
       }
     }
   }
@@ -9141,7 +9141,7 @@ function processSeasonEnd(isSkipped = false, options = null) {
     for (const o of gameState.incomingOffers) {
       if (!o) continue;
       if (o.status === 'pending' || o.status === 'negotiating' || o.status === 'cpu_revised' || o.status === 'counter_agreed' || o.status === 'personal_terms') {
-        o.status = 'expired';
+        stampOfferClosed(o, 'expired');
       }
     }
   }
@@ -11891,7 +11891,7 @@ function submitNegotiationOffer() {
     const resolved = findTransferTargetWithSeller(session.playerId);
     const target = resolved ? resolved.player : null;
     if (!target) {
-      offer.status = 'cancelled';
+      stampOfferClosed(offer, 'cancelled');
       closeNegotiationModal();
       renderAll();
       return;
@@ -11947,7 +11947,7 @@ function submitNegotiationOffer() {
     const tooLow = offeredWage < Math.round(demandedWage * 0.65);
 
     if (tooLow || session.failCount >= (session.maxRounds || 3)) {
-      offer.status = 'rejected';
+      stampOfferClosed(offer, 'rejected');
       offer.resolvedDayIndex = gameState.currentDayIndex;
       target.negotiationFailed = true;
       if (agentPt && typeof adjustAgentRelation === 'function') adjustAgentRelation(agentPt.id, -15);
@@ -12300,7 +12300,7 @@ function updateOutgoingOffersExpiry(opts = {}) {
     if (offer.status === 'agreed') {
       if (isHourlyTick) {
         if (windowClosedForDeal) {
-          offer.status = 'expired';
+          stampOfferClosed(offer, 'expired');
           offer.resolvedDayIndex = gameState.currentDayIndex;
         }
         continue;
@@ -12308,7 +12308,7 @@ function updateOutgoingOffersExpiry(opts = {}) {
       if (typeof offer.agreedDaysLeft !== 'number') offer.agreedDaysLeft = 5;
       offer.agreedDaysLeft -= 1;
       if (offer.agreedDaysLeft <= 0 || windowClosedForDeal) {
-        offer.status = 'expired';
+        stampOfferClosed(offer, 'expired');
         offer.resolvedDayIndex = gameState.currentDayIndex;
         addDailyLog(`【オファー失効】${offer.sellerClubName} との ${offer.playerName} 獲得合意は契約確定期限${windowClosedForDeal ? '（移籍市場閉幕）' : ''}により失効しました。`);
       }
@@ -12318,14 +12318,14 @@ function updateOutgoingOffersExpiry(opts = {}) {
     if (offer.status === 'cpu_counter') {
       if (isHourlyTick) {
         if (windowClosedForDeal) {
-          offer.status = 'expired';
+          stampOfferClosed(offer, 'expired');
           offer.resolvedDayIndex = gameState.currentDayIndex;
         }
         continue;
       }
       offer.pendingDays = (offer.pendingDays ?? 1) - 1;
       if (offer.pendingDays <= 0 || windowClosedForDeal) {
-        offer.status = 'expired';
+        stampOfferClosed(offer, 'expired');
         offer.resolvedDayIndex = gameState.currentDayIndex;
         addDailyLog(`【逆提示失効】${offer.sellerClubName} からの ${offer.playerName} 逆提示は回答期限経過${windowClosedForDeal ? '（移籍市場閉幕）' : ''}により失効しました。`);
       }
@@ -12335,7 +12335,7 @@ function updateOutgoingOffersExpiry(opts = {}) {
     if (offer.status !== 'pending') continue;
 
     if (windowClosedForDeal) {
-      offer.status = 'expired';
+      stampOfferClosed(offer, 'expired');
       offer.resolvedDayIndex = gameState.currentDayIndex;
       addDailyLog(`【オファー失効】移籍市場閉幕に伴い、${offer.sellerClubName} への ${offer.playerName} 獲得オファーは失効しました。`);
       continue;
@@ -12363,7 +12363,7 @@ function updateOutgoingOffersExpiry(opts = {}) {
         if (respTarget && respSeller) {
           const sellerFloorCheck = validateCpuSellerDeparture(respSeller, respTarget);
           if (!sellerFloorCheck.ok) {
-            offer.status = 'rejected';
+            stampOfferClosed(offer, 'rejected');
             offer.rejectionReason = sellerFloorCheck.reason;
             hadResponseToday = true;
             respondedItems.push({ offer, outcome: '決裂', color: '#ef4444', fee: offer.offeredFee });
@@ -12469,7 +12469,7 @@ function updateOutgoingOffersExpiry(opts = {}) {
             });
           }
         } else {
-          offer.status = 'rejected';
+          stampOfferClosed(offer, 'rejected');
           if (dealType === 'buy' && !offer.rejectionReason) {
             if (tooLow) offer.rejectionReason = '提示額が希望額から大きく乖離しているため交渉打ち切り';
             else if (noConcession) offer.rejectionReason = '再提示での歩み寄りが見られないため交渉終了';
@@ -12588,7 +12588,7 @@ function acceptCpuCounterOffer(offerId) {
 
   const dealType = offer.dealType || 'buy';
   if ((dealType === 'buy' || dealType === 'loan') && !isTransferWindowCurrentlyOpen()) {
-    offer.status = 'expired';
+    stampOfferClosed(offer, 'expired');
     showAppAlert('移籍ウィンドウ期間外のため、この交渉は失効しました。');
     updateMarketBadges();
     renderAll();
@@ -12644,7 +12644,7 @@ function submitOutgoingCounterOffer(offerId, nextFee) {
 
   const dealType = offer.dealType || 'buy';
   if ((dealType === 'buy' || dealType === 'loan') && !isTransferWindowCurrentlyOpen()) {
-    offer.status = 'expired';
+    stampOfferClosed(offer, 'expired');
     showAppAlert('移籍ウィンドウ期間外のため、この交渉は失効しました。');
     updateMarketBadges();
     renderAll();
@@ -12704,7 +12704,7 @@ function openPersonalTermsNegotiationModal(offerId) {
     return;
   }
   if (!isTransferWindowCurrentlyOpen()) {
-    offer.status = 'expired';
+    stampOfferClosed(offer, 'expired');
     showAppAlert('移籍ウィンドウ期間外のため、この交渉は失効しました。');
     updateMarketBadges();
     renderAll();
@@ -12718,7 +12718,7 @@ function openPersonalTermsNegotiationModal(offerId) {
   const sellerClub = resolved ? resolved.sellerClub : null;
   if (!target) {
     showAppAlert('対象選手が見つかりませんでした。');
-    offer.status = 'cancelled';
+    stampOfferClosed(offer, 'cancelled');
     updateMarketBadges();
     renderAll();
     return;
@@ -12871,7 +12871,7 @@ function completeOutgoingTransferSigning(offerId) {
     return;
   }
   if ((dealType === 'buy' || dealType === 'loan') && !isTransferWindowCurrentlyOpen()) {
-    offer.status = 'expired';
+    stampOfferClosed(offer, 'expired');
     showAppAlert('移籍ウィンドウ期間外のため、この合意は失効しました。');
     updateMarketBadges();
     renderAll();
@@ -12921,7 +12921,7 @@ function completeOutgoingTransferSigning(offerId) {
 
   if (!target) {
     showAppAlert('対象選手が見つかりませんでした。');
-    offer.status = 'cancelled';
+    stampOfferClosed(offer, 'cancelled');
     renderAll();
     return;
   }
@@ -12947,7 +12947,7 @@ function completeOutgoingTransferSigning(offerId) {
       const avail = evaluateTransferAvailability(sellerClub, target, dealType, playerClub);
       if (!avail.allowed) {
         showAppAlert(avail.reason);
-        offer.status = 'cancelled';
+        stampOfferClosed(offer, 'cancelled');
         updateMarketBadges();
         renderAll();
         return;
@@ -12956,7 +12956,7 @@ function completeOutgoingTransferSigning(offerId) {
     const sellerCheck = validateCpuSellerDeparture(sellerClub, target);
     if (!sellerCheck.ok) {
       showAppAlert(sellerCheck.reason);
-      offer.status = 'cancelled';
+      stampOfferClosed(offer, 'cancelled');
       updateMarketBadges();
       renderAll();
       return;
@@ -12993,7 +12993,7 @@ function completeOutgoingTransferSigning(offerId) {
       gameState.targetShortlist = gameState.targetShortlist.filter(id => id !== target.id);
     }
 
-    offer.status = 'signed';
+    stampOfferClosed(offer, 'signed');
     addDailyLog(`【事前合意締結完了】${target.pos} ${target.name} と来シーズンの事前合意（ボスマン移籍）を締結しました！来季7月1日付で正式合流（内定済）となります。`);
     const preOvr = typeof getPlayerOverallRating === 'function' ? getPlayerOverallRating(target) : 70;
     const isStarPre = Number(preOvr) >= 82;
@@ -13311,7 +13311,7 @@ function completeOutgoingTransferSigning(offerId) {
     gameState.targetShortlist = gameState.targetShortlist.filter(id => id !== target.id);
   }
 
-  offer.status = 'signed';
+  stampOfferClosed(offer, 'signed');
 
   if (dealType === 'loan') {
     addDailyLog(`【レンタル加入】${target.pos} #${target.squadNumber} ${target.name} が1年間の期限付き移籍（レンタル）で加入！週給負担率: ${offer.loanCoveragePercent}%。`);
@@ -13491,6 +13491,32 @@ function completeOutgoingTransferSigning(offerId) {
 /**
  * 送信オファーの撤回・キャンセル
  */
+/**
+ * オファー終了時に完了時刻・単調増加シーケンスを記録する（一覧で新しい順に上へ積むため）
+ */
+function stampOfferClosed(offer, status) {
+  if (!offer || typeof offer !== 'object') return offer;
+  offer.status = status;
+  offer.closedAt = Date.now();
+  if (typeof gameState === 'object' && gameState) {
+    let maxSeq = (typeof gameState._offerClosedSeq === 'number' && Number.isFinite(gameState._offerClosedSeq)) ? gameState._offerClosedSeq : 0;
+    const lists = [gameState.incomingOffers, gameState.outgoingOffers];
+    for (const list of lists) {
+      if (!Array.isArray(list)) continue;
+      for (const item of list) {
+        const seq = item && typeof item.closedSeq === 'number' && Number.isFinite(item.closedSeq) ? item.closedSeq : 0;
+        if (seq > maxSeq) maxSeq = seq;
+      }
+    }
+    gameState._offerClosedSeq = maxSeq + 1;
+    offer.closedSeq = gameState._offerClosedSeq;
+    if (typeof gameState.currentDayIndex === 'number') {
+      offer.resolvedDayIndex = gameState.currentDayIndex;
+    }
+  }
+  return offer;
+}
+
 function cancelOutgoingOffer(offerId) {
   if (gameState.isGameOver || gameState.isSimulating) return;
   if (!Array.isArray(gameState.outgoingOffers)) return;
@@ -13498,7 +13524,7 @@ function cancelOutgoingOffer(offerId) {
   const offer = gameState.outgoingOffers.find(o => o.id === offerId);
   if (!offer) return;
 
-  offer.status = 'cancelled';
+  stampOfferClosed(offer, 'cancelled');
   addDailyLog(`【オファー撤回】${offer.sellerClubName}の ${offer.playerName} に対するオファーを撤回しました。`);
   updateMarketBadges();
   renderAll();
@@ -13828,7 +13854,7 @@ function generateIncomingOfferForPlayer(target, opts = {}) {
     playerAvatarSnapshot: avatarSnap
   };
 
-  gameState.incomingOffers.push(newOffer);
+  gameState.incomingOffers.unshift(newOffer);
   stopAdvancingCalendar();
   addDailyLog(`【オファー着信】${buyerClubName} から ${target.pos} #${target.squadNumber || '-'} ${target.name} に対し 移籍金${formatMoney(offerFee)} の獲得打診（回答期限: 5日）`);
   if (typeof addInboxMessage === 'function') {
@@ -14242,7 +14268,7 @@ function updateIncomingOffersExpiry(opts = {}) {
 
   for (const offer of gameState.incomingOffers) {
     if (!isWindowOpenNow && (offer.status === 'personal_terms' || offer.status === 'negotiating' || offer.status === 'pending' || offer.status === 'cpu_revised' || offer.status === 'counter_agreed')) {
-      offer.status = 'expired';
+      stampOfferClosed(offer, 'expired');
       expired.push(offer);
       continue;
     }
@@ -14267,7 +14293,7 @@ function updateIncomingOffersExpiry(opts = {}) {
         const playerClub = typeof getPlayerClub === 'function' ? getPlayerClub() : null;
         const target = playerClub ? (playerClub.players || []).find(p => p && p.id === offer.playerId) : null;
         if (!playerClub || !target) {
-          offer.status = 'cancelled';
+          stampOfferClosed(offer, 'cancelled');
           active.push(offer);
           continue;
         }
@@ -14275,7 +14301,7 @@ function updateIncomingOffersExpiry(opts = {}) {
         if (ptRes.agreed) {
           finalizeIncomingOfferTransfer(offer);
         } else {
-          offer.status = 'personal_rejected';
+          stampOfferClosed(offer, 'personal_rejected');
           offer.personalRejectReason = ptRes.rejectReason || '個人条件が合意せず破談';
           if (offer.isMegaOfferEvent && gameState.pendingMegaOffer && gameState.pendingMegaOffer.linkedOfferId === offer.id) {
             gameState.pendingMegaOffer = null;
@@ -14397,7 +14423,7 @@ function updateIncomingOffersExpiry(opts = {}) {
           active.push(offer);
         } else {
           // 決裂・相手撤退（履歴として残す）
-          offer.status = 'counter_rejected';
+          stampOfferClosed(offer, 'counter_rejected');
           if (offer.isMegaOfferEvent && gameState.pendingMegaOffer && gameState.pendingMegaOffer.linkedOfferId === offer.id) {
             gameState.pendingMegaOffer = null;
           }
@@ -14441,7 +14467,7 @@ function updateIncomingOffersExpiry(opts = {}) {
       }
       offer.daysLeft -= 1;
       if (offer.daysLeft <= 0) {
-        offer.status = 'expired';
+        stampOfferClosed(offer, 'expired');
         expired.push(offer);
         active.push(offer); // 履歴として残す
       } else {
@@ -14503,7 +14529,7 @@ function cancelOtherIncomingOffersForPlayer(playerId, exceptOfferId = null, { cl
   if (Array.isArray(gameState.incomingOffers)) {
     gameState.incomingOffers.forEach(o => {
       if (o && o.id !== exceptOfferId && o.playerId === playerId && (o.status === 'pending' || o.status === 'negotiating' || o.status === 'cpu_revised' || o.status === 'counter_agreed' || o.status === 'personal_terms')) {
-        o.status = 'cancelled';
+        stampOfferClosed(o, 'cancelled');
       }
     });
   }
@@ -14630,7 +14656,7 @@ function finalizeIncomingOfferTransfer(offer) {
   if (!playerClub) return false;
   const target = playerClub.players.find(p => p.id === offer.playerId);
   if (!target) {
-    offer.status = 'cancelled';
+    stampOfferClosed(offer, 'cancelled');
     updateMarketBadges();
     renderAll();
     return false;
@@ -14638,7 +14664,7 @@ function finalizeIncomingOfferTransfer(offer) {
 
   const check = validatePlayerDeparture(playerClub, target, { isLoanTransfer: Boolean(offer.isLoanOffer) });
   if (!check.ok) {
-    offer.status = 'cancelled';
+    stampOfferClosed(offer, 'cancelled');
     addDailyLog(`【放出中止】チーム編成条件（${check.reason}）により ${target.name} の ${offer.buyerClubName} 移籍は取り消されました。`);
     updateMarketBadges();
     renderAll();
@@ -14660,7 +14686,7 @@ function finalizeIncomingOfferTransfer(offer) {
     target.isLoanListed = false;
     target.transferListed = false;
     target.positionTraining = null;
-    offer.status = 'accepted';
+    stampOfferClosed(offer, 'accepted');
     cancelOtherIncomingOffersForPlayer(target.id, offer.id, { clearModalOffers: false });
     ensureValidSquadAndStarters(playerClub);
 
@@ -14679,7 +14705,7 @@ function finalizeIncomingOfferTransfer(offer) {
   const saleFee = offer.offerFee || offer.counterFee || 0;
   const saleRes = completeIncomingSaleToBuyer(playerClub, target, offer.buyerClubId, saleFee, 1.3) || { addedTransferBudget: saleFee, retentionRate: 1 };
 
-  offer.status = 'accepted';
+  stampOfferClosed(offer, 'accepted');
   if (offer.isMegaOfferEvent && gameState.pendingMegaOffer && (gameState.pendingMegaOffer.linkedOfferId === offer.id || gameState.pendingMegaOffer.playerId === target.id)) {
     gameState.pendingMegaOffer = null;
   }
@@ -14718,7 +14744,7 @@ function acceptIncomingOffer(offerId) {
   const offer = gameState.incomingOffers[idx];
   if (offer.status !== 'pending' && offer.status !== 'cpu_revised' && offer.status !== 'counter_agreed') return;
   if (typeof isTransferWindowCurrentlyOpen === 'function' && !isTransferWindowCurrentlyOpen()) {
-    offer.status = 'expired';
+    stampOfferClosed(offer, 'expired');
     if (typeof showToast === 'function') showToast('移籍ウィンドウ閉幕後のため、このオファーは失効しました。', 'warning');
     updateMarketBadges();
     renderAll();
@@ -14727,7 +14753,7 @@ function acceptIncomingOffer(offerId) {
 
   const target = playerClub.players.find(p => p.id === offer.playerId);
   if (!target) {
-    offer.status = 'cancelled';
+    stampOfferClosed(offer, 'cancelled');
     updateMarketBadges();
     renderAll();
     return;
@@ -14739,7 +14765,7 @@ function acceptIncomingOffer(offerId) {
   const check = validatePlayerDeparture(playerClub, target, { isLoanTransfer: Boolean(offer.isLoanOffer) });
   if (!check.ok) {
     if (target.loanStatus && (target.loanStatus.isLoan || (offer.isLoanOffer && target.loanStatus.isLoanOut))) {
-      offer.status = 'cancelled';
+      stampOfferClosed(offer, 'cancelled');
       updateMarketBadges();
       renderAll();
     }
@@ -14781,7 +14807,7 @@ function rejectIncomingOffer(offerId) {
 
   const wasNegotiating = offer.status === 'negotiating';
   const wasPersonalTerms = offer.status === 'personal_terms';
-  offer.status = 'rejected';
+  stampOfferClosed(offer, 'rejected');
   if (offer.isMegaOfferEvent && gameState.pendingMegaOffer && (gameState.pendingMegaOffer.linkedOfferId === offer.id || gameState.pendingMegaOffer.playerId === offer.playerId)) {
     const playerClub = getPlayerClub();
     const target = playerClub ? playerClub.players.find(p => p.id === offer.playerId) : null;
@@ -15187,7 +15213,7 @@ function submitCounterOffer() {
     return;
   }
   if (typeof isTransferWindowCurrentlyOpen === 'function' && !isTransferWindowCurrentlyOpen()) {
-    offer.status = 'expired';
+    stampOfferClosed(offer, 'expired');
     closeCounterOfferModal();
     if (typeof showToast === 'function') showToast('移籍ウィンドウ閉幕後のため、上乗せ交渉を送信できません。', 'warning');
     updateMarketBadges();
@@ -15479,7 +15505,7 @@ function counterDemandIncomingOffer() {
   if (isSuccess) {
     // 合意・売却
     const counterSaleRes = completeIncomingSaleToBuyer(playerClub, target, offer.buyerClubId, offer.counterFee, 1.4) || { addedTransferBudget: offer.counterFee, retentionRate: 1 };
-    offer.status = 'accepted';
+    stampOfferClosed(offer, 'accepted');
     cancelOtherIncomingOffersForPlayer(target.id, offer.id || null);
     gameState.incomingTransferOffer = null;
 
@@ -15509,7 +15535,7 @@ function counterDemandIncomingOffer() {
   } else {
     // 相手クラブ撤退・破談
     target.megaOfferRejected = true;
-    offer.status = 'rejected';
+    stampOfferClosed(offer, 'rejected');
     gameState.incomingTransferOffer = null;
     addDailyLog(`【交渉決裂】${offer.buyerClubName} は当クラブの増額要求（${formatMoney(offer.counterFee)}）を法外として交渉から即座に撤退しました。`);
 
@@ -17021,14 +17047,14 @@ function startNextSeason() {
   if (Array.isArray(gameState.incomingOffers)) {
     for (const o of gameState.incomingOffers) {
       if (o && (o.status === 'pending' || o.status === 'negotiating' || o.status === 'cpu_revised' || o.status === 'counter_agreed' || o.status === 'personal_terms')) {
-        o.status = 'expired';
+        stampOfferClosed(o, 'expired');
       }
     }
   }
   if (Array.isArray(gameState.outgoingOffers)) {
     for (const o of gameState.outgoingOffers) {
       if (o && (o.status === 'pending' || o.status === 'cpu_counter' || o.status === 'agreed')) {
-        o.status = 'expired';
+        stampOfferClosed(o, 'expired');
       }
     }
   }
@@ -22542,16 +22568,41 @@ function renderIncomingOffers() {
     return { target: found, club: foundClub, avatarTarget };
   };
 
-  const orderActiveOffersFirst = (list, activeStatuses) => {
+  const orderActiveOffersFirst = (list, activeStatuses, legacyNewerAtEnd = false) => {
     const active = [];
     const closed = [];
-    (list || []).forEach(o => {
+    (list || []).forEach((o, idx) => {
       if (!o) return;
       const st = o.status || 'pending';
       if (activeStatuses.has(st)) active.push(o);
-      else closed.push(o);
+      else closed.push({ offer: o, idx });
     });
-    return active.concat(closed);
+    const toFiniteNum = (v) => (typeof v === 'number' && Number.isFinite(v)) ? v : null;
+    closed.sort((a, b) => {
+      const aSeq = toFiniteNum(a.offer.closedSeq);
+      const bSeq = toFiniteNum(b.offer.closedSeq);
+      if (aSeq !== null || bSeq !== null) {
+        if (aSeq === null) return 1;
+        if (bSeq === null) return -1;
+        if (aSeq !== bSeq) return bSeq - aSeq;
+      }
+      const aAt = toFiniteNum(a.offer.closedAt);
+      const bAt = toFiniteNum(b.offer.closedAt);
+      if (aAt !== null || bAt !== null) {
+        if (aAt === null) return 1;
+        if (bAt === null) return -1;
+        if (aAt !== bAt) return bAt - aAt;
+      }
+      const aDay = toFiniteNum(a.offer.resolvedDayIndex);
+      const bDay = toFiniteNum(b.offer.resolvedDayIndex);
+      if (aDay !== null || bDay !== null) {
+        if (aDay === null) return 1;
+        if (bDay === null) return -1;
+        if (aDay !== bDay) return bDay - aDay;
+      }
+      return legacyNewerAtEnd ? (b.idx - a.idx) : (a.idx - b.idx);
+    });
+    return active.concat(closed.map(item => item.offer));
   };
 
   if (subtab === 'outgoing') {
@@ -22566,7 +22617,7 @@ function renderIncomingOffers() {
       `;
       return;
     }
-    const offers = orderActiveOffersFirst(rawOffers, outgoingActiveStatuses);
+    const offers = orderActiveOffersFirst(rawOffers, outgoingActiveStatuses, false);
 
     container.innerHTML = offers.map(offer => {
       const isClosedOffer = !outgoingActiveStatuses.has(offer.status || 'pending');
@@ -22713,7 +22764,7 @@ function renderIncomingOffers() {
     `;
     return;
   }
-  const offers = orderActiveOffersFirst(rawIncomingOffers, incomingActiveStatuses);
+  const offers = orderActiveOffersFirst(rawIncomingOffers, incomingActiveStatuses, true);
 
   container.innerHTML = offers.map(offer => {
     const isClosedOffer = !incomingActiveStatuses.has(offer.status || 'pending');
