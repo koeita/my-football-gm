@@ -6571,8 +6571,7 @@ const TAB_TOUR_STEPS = [
     section: 'ホーム',
     title: '次戦と日程進行',
     targetId: 'office-matchday-section',
-    highlightTab: 'office',
-    hint: '次戦へ進める · +1日進める · 日付指定スキップ'
+    highlightTab: 'office'
   },
   {
     key: 'office_tasks',
@@ -6580,8 +6579,7 @@ const TAB_TOUR_STEPS = [
     section: 'ホーム',
     title: '優先事項',
     targetId: 'gm-tasks-panel',
-    highlightTab: 'office',
-    hint: '指導陣の招聘 · スポンサー契約 · 興行計画 · 重要オファー'
+    highlightTab: 'office'
   },
   {
     key: 'office_comm',
@@ -6589,8 +6587,7 @@ const TAB_TOUR_STEPS = [
     section: 'ホーム',
     title: 'クラブ通信',
     targetId: 'office-comm-panel',
-    highlightTab: 'office',
-    hint: '受信箱 · ニュース · SNS反応'
+    highlightTab: 'office'
   },
   {
     key: 'team_standings',
@@ -6599,8 +6596,7 @@ const TAB_TOUR_STEPS = [
     section: '大会',
     title: '順位表',
     targetId: 'team-subtab-btn-standings',
-    highlightTab: 'team',
-    hint: '現在順位 · 勝ち点 · 目標圏内 · 昇降格ライン'
+    highlightTab: 'team'
   },
   {
     key: 'team_schedule',
@@ -6609,8 +6605,7 @@ const TAB_TOUR_STEPS = [
     section: '大会',
     title: '日程・結果',
     targetId: 'team-subtab-btn-schedule',
-    highlightTab: 'team',
-    hint: '同じ列にスタッツ · 記録・表彰'
+    highlightTab: 'team'
   },
   {
     key: 'roster_board',
@@ -6619,8 +6614,7 @@ const TAB_TOUR_STEPS = [
     section: 'スカッド',
     title: '作戦ボード',
     targetId: 'subtab-btn-board',
-    highlightTab: 'roster',
-    hint: '先発配置 · ポジション適性 · 疲労・怪我'
+    highlightTab: 'roster'
   },
   {
     key: 'roster_players',
@@ -6629,8 +6623,7 @@ const TAB_TOUR_STEPS = [
     section: 'スカッド',
     title: '選手一覧',
     targetId: 'subtab-btn-players',
-    highlightTab: 'roster',
-    hint: '契約更新 · 放出リスト · 隣に戦術タブ'
+    highlightTab: 'roster'
   },
   {
     key: 'market_search',
@@ -6639,8 +6632,7 @@ const TAB_TOUR_STEPS = [
     section: '移籍',
     title: '選手市場',
     targetId: 'market-subtab-btn-market',
-    highlightTab: 'market',
-    hint: '条件検索 · 獲得ターゲット · 冬以降の事前合意'
+    highlightTab: 'market'
   },
   {
     key: 'market_offers',
@@ -6649,8 +6641,7 @@ const TAB_TOUR_STEPS = [
     section: '移籍',
     title: 'オファー',
     targetId: 'market-subtab-btn-offers',
-    highlightTab: 'market',
-    hint: '送信交渉の返答 · 最終契約 · 受信オファー対応'
+    highlightTab: 'market'
   },
   {
     key: 'facilities_finance',
@@ -6659,8 +6650,7 @@ const TAB_TOUR_STEPS = [
     section: 'クラブ',
     title: '財務・予算',
     targetId: 'facilities-subtab-btn-finance',
-    highlightTab: 'facilities',
-    hint: '安全移籍予算 · 週給残枠 · PSR収支 · スポンサー'
+    highlightTab: 'facilities'
   },
   {
     key: 'facilities_commercial',
@@ -6669,8 +6659,7 @@ const TAB_TOUR_STEPS = [
     section: 'クラブ',
     title: '施設・興行',
     targetId: 'facilities-subtab-btn-commercial',
-    highlightTab: 'facilities',
-    hint: 'スタジアム・チケット・グッズ · 施設強化 · 隣にユース'
+    highlightTab: 'facilities'
   },
   {
     key: 'facilities_staff',
@@ -6679,9 +6668,7 @@ const TAB_TOUR_STEPS = [
     section: 'クラブ',
     title: '監督・指導陣',
     targetId: 'facilities-subtab-btn-staff',
-    highlightTab: 'facilities',
-    hint: '監督1名 · 4部門コーチ各1名（計4名）',
-    emphasizeHint: true
+    highlightTab: 'facilities'
   }
 ];
 
@@ -6946,7 +6933,6 @@ function renderTabTourStep() {
   const sectionEl = document.getElementById('tab-tour-section');
   const titleEl = document.getElementById('tab-tour-title');
   const progressEl = document.getElementById('tab-tour-progress');
-  const subtabsEl = document.getElementById('tab-tour-subtabs');
   const avatarEl = document.getElementById('tab-tour-avatar');
   const secNameEl = document.getElementById('tab-tour-sec-name');
   const textEl = document.getElementById('tab-tour-text');
@@ -6960,12 +6946,6 @@ function renderTabTourStep() {
   if (sectionEl) sectionEl.textContent = step.section || '';
   if (titleEl) titleEl.textContent = step.title;
   if (progressEl) progressEl.textContent = `${idx + 1} / ${total}`;
-  if (subtabsEl) {
-    const hintText = step.hint ? escapeCommHtml(step.hint) : '';
-    subtabsEl.innerHTML = step.emphasizeHint && hintText
-      ? `<strong>${hintText}</strong>`
-      : hintText;
-  }
   if (avatarEl) {
     const avatarHtml = typeof getSecretaryAvatarHtml === 'function'
       ? getSecretaryAvatarHtml(sec, 'avatar-sm', 40)

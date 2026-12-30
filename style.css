@@ -54301,30 +54301,13 @@ body:not(.main-menu-active) #view-team .schedule-fixture-card.fixture-played:hov
   flex-shrink: 0;
 }
 
-.tab-tour-subtabs {
-  margin-top: 8px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--text-muted);
-}
-
-.tab-tour-subtabs:empty {
-  display: none;
-}
-
-.tab-tour-subtabs strong {
-  color: var(--accent-green);
-  font-weight: 700;
-}
-
 .tab-tour-speech-row {
   display: flex;
   align-items: flex-start;
   gap: 10px;
   margin-top: 10px;
-  padding-bottom: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .tab-tour-avatar {

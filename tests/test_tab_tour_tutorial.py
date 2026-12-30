@@ -30,7 +30,6 @@ class TestTabTourTutorial(unittest.TestCase):
             'id="tab-tour-section"',
             'id="tab-tour-title"',
             'id="tab-tour-progress"',
-            'id="tab-tour-subtabs"',
             'id="tab-tour-avatar"',
             'id="tab-tour-text"',
             'id="btn-tab-tour-skip"',
